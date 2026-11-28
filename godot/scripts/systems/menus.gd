@@ -49,6 +49,7 @@ var title_buttons: VBoxContainer
 var pause_buttons: VBoxContainer
 var continue_btn: Button
 var settings_hint: Label
+var settings_scroll: ScrollContainer
 var setting_rows := {}      # key -> { slider/check, value label }
 var state := ""             # "", "title", "pause", "settings"
 var settings_from := ""
@@ -331,7 +332,12 @@ func _open_settings() -> void:
 	state = "settings"
 	settings_root.visible = true
 	_sync_rows()
-	(setting_rows.difficulty.ctl as Control).grab_focus()
+	var first := "difficulty"
+	for a in OS.get_cmdline_user_args(): if a.begins_with("--settings-focus="): first = a.substr(17)   # test shots
+	var fc: Control = setting_rows.get(first, setting_rows.difficulty).ctl
+	fc.grab_focus()
+	# the card was hidden until now: scroll the focused row into view once it is laid out
+	get_tree().process_frame.connect(func(): if fc.has_focus(): settings_scroll.ensure_control_visible(fc), CONNECT_ONE_SHOT)
 	Snd.play("ui_select", -6)
 
 func _close_settings() -> void:
@@ -528,7 +534,14 @@ func _build_ui() -> void:
 	# the rows scroll (drag on touch; the pad and keys scroll to the focused row)
 	var scroll := ScrollContainer.new(); scroll.custom_minimum_size = Vector2(700, 400); scroll.follow_focus = true
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	outer.add_child(scroll)
+	outer.add_child(scroll); settings_scroll = scroll
+	# a thumb-wide scroll bar in the HUD colours
+	var vb := scroll.get_v_scroll_bar(); vb.custom_minimum_size.x = 16
+	var trk := StyleBoxFlat.new(); trk.bg_color = Color(0.1, 0.18, 0.26, 0.8); trk.set_corner_radius_all(8)
+	var grb := StyleBoxFlat.new(); grb.bg_color = Color(CYAN, 0.75); grb.set_corner_radius_all(8)
+	var grh := grb.duplicate(); grh.bg_color = GOLD
+	vb.add_theme_stylebox_override("scroll", trk)
+	for k in ["grabber", "grabber_highlight", "grabber_pressed"]: vb.add_theme_stylebox_override(k, grh if k != "grabber" else grb)
 	var sv := VBoxContainer.new(); sv.add_theme_constant_override("separation", 10); sv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(sv)
 	_section(sv, "GAMEPLAY")
