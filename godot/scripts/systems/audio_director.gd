@@ -5,7 +5,9 @@ extends Node
 ## - Music: while Snd.music("skyharbor") is asked for, plays the area's theme (audio/music/area_<area>)
 ##   and crossfades between themes as the hero moves (frantic panic themes while the city is under attack,
 ##   the calmer area_<a>_calm themes once the Crane Bot is down or with `-- --calm-music`); when live bots are close it swaps to the area's
-##   combat track with an alert stinger, and back a few seconds after the fight.
+##   combat track with an alert stinger, and back a few seconds after the fight. The Crew Chief fight gets
+##   its own brassy march (audio/music/boss_chief, art/music_chief.py) that lifts when it calls in its
+##   reinforcements at half health; `--no-chief-music` keeps the area's combat track.
 ## - Ambience: one looping bed per area (audio/sfx/amb_<area>), each faded by distance to that area's
 ##   islands, plus random positional one-shots (birds, gulls, horns, clanks), more wind up high, and
 ##   per-area reverb on the World bus.
@@ -95,6 +97,8 @@ func _ready() -> void:
 	Game.player_respawned.connect(func(_p): Snd.play("area_whoosh", -12.0, 0.05, 0.5))
 	Game.boss_started.connect(func(_n): Snd.sting("sting_alert", 0.0, 4.0, 1.0); alert_cd = 30.0; boss_phase2 = false; boss_last = false)
 	Game.boss_defeated.connect(func(_n): boss_last = false)
+	Game.boss_started.connect(func(n: String): if n == "CREW CHIEF": chief_fight = true)
+	Game.boss_defeated.connect(func(n: String): if n == "CREW CHIEF": chief_fight = false)
 	Game.boss_health.connect(_on_boss_health)
 	Game.boss_defeated.connect(func(n: String): if n == "CRANE BOT": calm = true)
 	get_tree().node_added.connect(_on_node_added)
@@ -282,8 +286,18 @@ func _shop_open() -> bool:
 	var g: Node = Game.main.get_node_or_null("Gizmart") if Game.main else null
 	return g != null and g.get("open_i") != null and int(g.open_i) >= 0
 
+## the Crew Chief's fight: on from its boss_started until it's beaten (or gone: a reload, a test teardown)
+var chief_fight := false
+var chief_music := not OS.get_cmdline_user_args().has("--no-chief-music")
+
+func _chief_alive() -> bool:
+	for b in get_tree().get_nodes_in_group("bots"):
+		if b.get("dead") != true and b.get_script() and b.get_script().resource_path.ends_with("enemy_chief.gd"): return true
+	return false
+
 func _music_for() -> String:
 	if _shop_open() and Snd.has_music("shop"): return "shop"
+	if chief_fight and chief_music and Snd.has_music("boss_chief"): return "boss_chief"
 	var a := area if AREAS.has(area) else "plaza"
 	if combat: return AREAS[a].combat
 	if calm and Snd.has_music("area_%s_calm" % a): return "area_%s_calm" % a
@@ -373,7 +387,8 @@ func _update_lift(dt: float) -> void:
 	Snd.music_lift = move_toward(Snd.music_lift, want, dt * (0.8 if want > Snd.music_lift else 0.4))
 
 func _on_boss_health(_n: String, frac: float) -> void:
-	if lift_on and not boss_last and frac > 0.0 and frac <= 0.25:
+	# the Crew Chief lifts its march when it calls everybody in (half health), not just for the last quarter
+	if lift_on and not boss_last and frac > 0.0 and frac <= (0.5 if _n == "CREW CHIEF" and chief_music else 0.25):
 		boss_last = true
 		Snd.sting("sting_alert", 0.0, 4.0, 0.8)
 	if boss_phase2 or frac > 0.5 or Snd.music_name != "boss" or not Snd.has_music("boss_b"): return
@@ -611,6 +626,7 @@ func _process(dt: float) -> void:
 		else: cand = area; cand_t = 0.0
 		_update_combat(0.2)
 		_update_lift(0.2)
+		if chief_fight and not _chief_alive(): chief_fight = false; boss_last = false
 		_update_music()
 		if debug and Engine.get_process_frames() % 120 < 12: _print_state()
 	_update_beds(dt)
@@ -625,7 +641,7 @@ func _process(dt: float) -> void:
 func _print_state() -> void:
 	var w := {}
 	for a in bed_w: if bed_w[a] > 0.01: w[a] = snappedf(bed_w[a], 0.01)
-	print("[audio] area=%s island=%s combat=%s track=%s music=%s beds=%s verb=%.2f lp=%d" % [area, cur_island, combat, Snd.track, Snd.music_name, w, verb, lowpass])
+	print("[audio] area=%s island=%s combat=%s track=%s music=%s beds=%s verb=%.2f lp=%d lift=%.2f" % [area, cur_island, combat, Snd.track, Snd.music_name, w, verb, lowpass, Snd.music_lift])
 
 # ------------------------------------------------------------------ self test
 func _self_test() -> void:
