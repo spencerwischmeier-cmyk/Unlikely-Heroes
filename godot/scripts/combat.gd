@@ -20,6 +20,18 @@ signal weapon_xp(id: String, level: int, frac: float)
 signal weapon_level_up(id: String, level: int)
 
 const MAX_HULL := 8
+## Difficulty (Game.difficulty): enemy damage multiplier (fractions carry over between hits), how far
+## apart enemy shots are spaced and how many bots may aim at once, the hull size, and whether reaching
+## a checkpoint tops the hull up. Normal (index 1) is the game as tuned and changes nothing.
+const DIFF := [
+	{ name = "RELAXED", dmg = 0.5, gap = 1.75, aimers = 1, hull = 10, cp_refill = true },
+	{ name = "NORMAL", dmg = 1.0, gap = 1.0, aimers = 2, hull = 8, cp_refill = false },
+	{ name = "SPICY", dmg = 1.5, gap = 0.7, aimers = 3, hull = 6, cp_refill = false },
+]
+var max_hull := MAX_HULL
+var dmg_carry := 0.0
+var dmg_taken := 0          # hull lost to hits this run (tests read it)
+var shots_fired := 0
 var player: CharacterBody3D
 var nuts := 0
 var hull := MAX_HULL
@@ -77,6 +89,8 @@ var ammo_mat: StandardMaterial3D
 
 func _ready() -> void:
 	no_turns = OS.get_cmdline_user_args().has("--no-turns")
+	apply_difficulty()
+	Game.checkpoint_reached.connect(func(_p): if diff().cp_refill and hull > 0 and hull < max_hull: heal(max_hull))
 	Game.nuts_changed.connect(_on_nuts)
 	Game.item_unlocked.connect(_on_unlocked)
 	# bots sometimes drop an ammo canister (only when an owned weapon is short)
@@ -534,10 +548,12 @@ func claim_aim(who: Node3D, dur: float) -> bool:
 	if not aim_wait.has(id): aim_wait[id] = now
 	var waited: float = (now - aim_wait[id]) / 1000.0
 	# low on hull: one shooter at a time, so a bad moment can be fought out of instead of piling on
-	var cap := 1 if hull <= 2 else MAX_AIMERS
-	var ok := aimers.size() < cap and now - last_shot_ms > int(SHOT_GAP * 1000.0)
+	var d := diff()
+	var gap := int(SHOT_GAP * float(d.gap) * 1000.0)
+	var cap := 1 if hull <= 2 else int(d.aimers)
+	var ok := aimers.size() < cap and now - last_shot_ms > gap
 	var ends := now + int(dur * 1000.0)
-	for k in aimers: if absi(aimers[k] - ends) < int(SHOT_GAP * 1000.0): ok = false   # would fire on the same beat
+	for k in aimers: if absi(aimers[k] - ends) < gap: ok = false   # would fire on the same beat
 	if ok and waited < OFFSCREEN_WAIT:
 		var cam := get_viewport().get_camera_3d()
 		if cam and not cam.is_position_in_frustum(who.global_position): ok = false
@@ -554,6 +570,7 @@ func enemy_shot(from: Vector3, to: Vector3) -> void:
 	mi.global_basis = Basis(Quaternion(Vector3.UP, dir)).scaled(Vector3(1.4, 0.7, 1.4))
 	var l := OmniLight3D.new(); l.light_color = Color(1, 0.3, 0.2); l.light_energy = 2.0; l.omni_range = 3.5; mi.add_child(l)
 	shots.append({ node = mi, vel = dir * 17.0, life = 3.0 })
+	shots_fired += 1
 	last_shot_ms = Time.get_ticks_msec(); if OS.get_cmdline_user_args().has("--shot-log"): print("[shot] t=%.2f aimers %d" % [last_shot_ms / 1000.0, aimers.size()])
 	Snd.at("hornet_shot", from, -4, 0.1, 0.02)
 
@@ -592,6 +609,12 @@ func _close_call() -> void:
 func hurt_player(n: int, from = null, force := false) -> void:
 	if (invuln > 0.0 and not force) or hull <= 0: return
 	if Engine.has_meta("et_log"): print("[hurt-src] ", get_stack().slice(1, 3).map(func(f): return "%s:%d" % [f.function, f.line]))
+	var d := diff()
+	if float(d.dmg) != 1.0:
+		var f: float = n * float(d.dmg) + dmg_carry
+		n = int(floor(f)); dmg_carry = f - n
+	if Engine.has_meta("et_log"): print("[dmg] %d (%s) hull %d -> %d" % [n, d.name, hull, hull - n])
+	dmg_taken += n
 	hull -= n; invuln = 0.9; Snd.play("hurt", -2); Game.player_hurt.emit(hull)
 	if from is Vector3: Game.player_hit_from.emit(from)
 	if hull <= 2: Snd.bark("dodger", "low", 0.6)
@@ -606,14 +629,27 @@ func hurt_player(n: int, from = null, force := false) -> void:
 		if Game.player_downed.get_connections().is_empty(): revive()
 		else: Game.player_downed.emit()
 
+func diff() -> Dictionary:
+	return DIFF[clampi(Game.difficulty, 0, DIFF.size() - 1)]
+
+## Re-reads Game.difficulty: resizes the hull (a bigger hull adds the extra cells, a smaller one trims).
+func apply_difficulty() -> void:
+	var want: int = diff().hull
+	if want == max_hull: return
+	var old := max_hull
+	max_hull = want
+	if hull > 0: hull = clampi(hull + (want - old if want > old else 0), 1, max_hull)
+	dmg_carry = 0.0
+	hull_changed.emit(hull, true)
+
 ## Back on your feet at the last checkpoint with a full hull.
 func revive() -> void:
-	hull = MAX_HULL; invuln = 1.5
+	hull = max_hull; invuln = 1.5; dmg_carry = 0.0
 	hull_changed.emit(hull, true)
 	if player: player.respawn()
 
 func heal(n: int) -> void:
-	hull = mini(MAX_HULL, hull + n); hull_changed.emit(hull, true)
+	hull = mini(max_hull, hull + n); hull_changed.emit(hull, true)
 
 # ---------- sprockets, repair cells and ammo ----------
 func drop_nuts(pos: Vector3, n: int) -> void:

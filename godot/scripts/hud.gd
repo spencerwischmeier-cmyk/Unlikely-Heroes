@@ -27,6 +27,8 @@ const COLLECT_KINDS := [["washer", Color(0.95, 0.8, 0.4)], ["page", Color(1.0, 0
 var combat: Node3D
 var player: Node3D
 var subtitles := true
+var sub_large := false     # settings: bigger subtitle text
+var sub_solid := false     # settings: an opaque subtitle backing instead of the see-through one
 
 var head: Font
 var body: Font
@@ -161,7 +163,7 @@ func _ready() -> void:
 	toast_box.offset_left = -440; toast_box.offset_right = -18; toast_box.offset_top = 146; toast_box.offset_bottom = 560
 	toast_box.add_theme_constant_override("separation", 10); toast_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(toast_box)
-	for i in (combat.MAX_HULL if combat and "MAX_HULL" in combat else 8): cell_flash.append(0.0)
+	for i in (combat.max_hull if combat and "max_hull" in combat else 8): cell_flash.append(0.0)
 	hull_max = cell_flash.size(); hull = hull_max
 	# events
 	Snd.line_started.connect(_subtitle)
@@ -250,6 +252,9 @@ func _nuts(n: int) -> void:
 	nut_last = n
 
 func _hull(h: int, healed: bool) -> void:
+	# the difficulty setting can change the hull size: grow or trim the ring of cells to match
+	if combat and "max_hull" in combat and int(combat.max_hull) != cell_flash.size():
+		cell_flash.resize(int(combat.max_hull)); cell_flash.fill(0.0); hull_max = cell_flash.size()
 	for i in cell_flash.size():
 		if (i < hull) != (i < h): cell_flash[i] = 1.0
 	hull = h
@@ -1230,14 +1235,14 @@ func _draw_banner() -> void:
 func _draw_subs() -> void:
 	if sub_a <= 0.0: return
 	var ci := subs
-	var fs := 25
-	var wrap := 620.0
+	var fs := 34 if sub_large else 25
+	var wrap := 760.0 if sub_large else 620.0
 	var sz := body.get_multiline_string_size(sub_text, HORIZONTAL_ALIGNMENT_CENTER, wrap, fs)
 	var w := minf(wrap, sz.x) + 56.0
 	var h := sz.y + 28.0
 	var r := Rect2(520 - w * 0.5, 160 - h, w, h)
-	ci.draw_colored_polygon(HD.rrect(r.grow(2), 16), Color(HD.INK, 0.6 * sub_a))
-	ci.draw_colored_polygon(HD.rrect(r, 14), Color(0.03, 0.05, 0.11, 0.72 * sub_a))
+	ci.draw_colored_polygon(HD.rrect(r.grow(2), 16), Color(HD.INK, (0.95 if sub_solid else 0.6) * sub_a))
+	ci.draw_colored_polygon(HD.rrect(r, 14), Color(0.03, 0.05, 0.11, (0.97 if sub_solid else 0.72) * sub_a))
 	ci.draw_multiline_string_outline(body, Vector2(r.position.x + 28, r.position.y + 14 + body.get_ascent(fs)), sub_text, HORIZONTAL_ALIGNMENT_CENTER, w - 56, fs, -1, 6, Color(HD.INK, sub_a))
 	ci.draw_multiline_string(body, Vector2(r.position.x + 28, r.position.y + 14 + body.get_ascent(fs)), sub_text, HORIZONTAL_ALIGNMENT_CENTER, w - 56, fs, -1, Color(1, 1, 1, sub_a))
 	if sub_who != "":
