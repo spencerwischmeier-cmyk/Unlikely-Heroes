@@ -171,6 +171,30 @@ const MOODS := {
 		"ssr": false,
 		"fill_energy": 0.3,
 	},
+	# the Signal Mast (scripts/level/mast/mast_look.gd): a high, cool broadcast-station air, steel-blue haze so
+	# the red signal lamps and the neon call letters read through it, a touch more bloom on the glows
+	"mast": {
+		"rect": Rect2(0, -74, 56, 40),
+		"fade": 7.0,
+		"off_flag": "--no-mast-look",
+		"env": {
+			"tonemap_exposure": 0.86,
+			"adjustment_contrast": 1.16,
+			"adjustment_saturation": 1.08,
+			"volumetric_fog_density": 0.0028,
+			"volumetric_fog_albedo": Color(0.84, 0.9, 1.0),
+			"volumetric_fog_anisotropy": 0.7,
+			"fog_light_color": Color(0.74, 0.84, 0.98),
+			"fog_sun_scatter": 0.26,
+			"ssao_intensity": 2.4,
+			"ssil_intensity": 1.15,
+			"glow_intensity": 1.15,
+			"glow_bloom": 0.18,
+		},
+		"sun_color": Color(1.0, 0.9, 0.8),
+		"ssr": false,
+		"fill_energy": 0.32,
+	},
 	# the sky routes: the Skyline Cableway is high, airy and bright, a clean blue haze with the gardens' gold;
 	# the balloon barge is festive, warm and rosy; the dish rail down to the Crane Yard is crisp steel-blue
 	# with the signal lamps glowing through it

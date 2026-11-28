@@ -97,7 +97,7 @@ static func _collect(n: Node, xf: Transform3D, by_mat: Dictionary, order: Array,
 				var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
 				by_mat[m] = st; order.append(m)
 			(by_mat[m] as SurfaceTool).append_from(mi.mesh, s, here)
-	elif n is Node3D and n.get_child_count() == 0 and (n.name.begins_with("light_") or n.name == "sign"):
+	elif n is Node3D and n.get_child_count() == 0 and (n.name.begins_with("light_") or n.name.begins_with("lamp_") or n.name.begins_with("cable_") or n.name == "sign"):
 		marks[String(n.name)] = here.origin
 	for c in n.get_children(): _collect(c, here, by_mat, order, marks)
 
