@@ -828,11 +828,17 @@ var _warned := {}       # bot instance id -> true while its off-screen wind-up i
 func _draw_threats() -> void:
 	var st = Game.story if "story" in Game else null
 	var cam := get_viewport().get_camera_3d()
-	if st == null or not is_instance_valid(st) or not "alive" in st or cam == null or player == null: return
+	if cam == null or player == null: return
+	var list: Array = st.alive if st != null and is_instance_valid(st) and "alive" in st else []
+	# a bot winding up a shot gets its warning even outside a story fight (skirmishes, side bots)
+	if not no_aim_warn and combat and combat.has_method("is_aiming"):
+		var extra := get_tree().get_nodes_in_group("bots").filter(func(x): return combat.is_aiming(x) and not list.has(x))
+		if not extra.is_empty(): list = extra + list
+	if list.is_empty(): return
 	var vs := threats.size
 	var ctr := vs * 0.5
 	var shown := 0
-	for b in st.alive:
+	for b in list:
 		if shown >= 8: break
 		if not is_instance_valid(b) or not (b is Node3D) or b.get("dead") == true: continue
 		var wp: Vector3 = (b as Node3D).global_position + Vector3(0, 1, 0)
