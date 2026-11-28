@@ -99,7 +99,7 @@ static func traversal_cases(moves: Dictionary) -> Dictionary:
 	# Pigeon Park: glide off the Lug Nut roof, then hop the stepping pad back to the junkyard bridge
 	# Pigeon Park: glide/double jump off the Lug Nut roof, then the stepping pad back to the junkyard bridge
 	out["plaza_park"] = [Vector3(-17.5, H + 0.1, 44.6), 0.0, _tap(0.8), PARK_Y, PARK]
-	out["plaza_park_back"] = [Vector3(-9.5, 0.1, 55.5), PI / 2, _tap(0.5), 0.0, Rect2(-5, 53, 5, 5)]
+	out["plaza_park_back"] = [Vector3(-9.5, 0.1, 55.5), PI / 2, _tap(0.8), 0.0, Rect2(-5, 53, 5, 5)]
 	out["plaza_park_pad"] = [Vector3(-14.0, PARK_Y + 0.1, 55.5), PI / 2, _tap(0.35), 0.0, Rect2(-10.5, 54, 3, 3)]
 	return out
 

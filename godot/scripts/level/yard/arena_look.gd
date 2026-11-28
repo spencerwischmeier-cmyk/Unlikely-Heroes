@@ -52,7 +52,7 @@ static func steel_mat(key: String, unit: bool) -> ShaderMaterial:
 	var k := key + ("|u" if unit else "")
 	if _steel.has(k): return _steel[k]
 	var p: Array = PAINTS[key]
-	var m := ShaderMaterial.new(); m.shader = load(STEEL_SHADER)
+	var m := ShaderMaterial.new(); m.shader = preload("res://scripts/level/compat_slots.gd").shader(STEEL_SHADER)
 	m.set_shader_parameter("paint", p[0]); m.set_shader_parameter("paint_metal", p[1]); m.set_shader_parameter("paint_rough", p[2])
 	m.set_shader_parameter("chip", p[3]); m.set_shader_parameter("rust", p[4]); m.set_shader_parameter("streaks", p[5])
 	m.set_shader_parameter("hazard", p[6])
@@ -81,7 +81,7 @@ static func _materials(L: Node3D, region: Rect2) -> int:
 		elif g is MeshInstance3D:
 			g.material_override = steel_mat(key, false)
 			var mesh: Mesh = (g as MeshInstance3D).mesh
-			if mesh is BoxMesh: g.set_instance_shader_parameter("box_half", (mesh as BoxMesh).size * 0.5)
+			if mesh is BoxMesh: preload("res://scripts/level/compat_slots.gd").set_box_half(g, (mesh as BoxMesh).size * 0.5)
 		else: continue
 		count += 1
 	return count

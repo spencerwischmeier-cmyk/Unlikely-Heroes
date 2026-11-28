@@ -77,6 +77,7 @@ func flush() -> void:
 		if not big and not path.contains("stall"):
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
+		preload("res://scripts/level/look_trim.gd").tune(mi, big)   # phones: shorter, no fade
 	batches.clear()
 
 ## a crane on a lattice footing dropping into the clouds; the crane itself turns slowly (its own node)
