@@ -28,6 +28,7 @@ static func _load_bits() -> void:
 static func burst(parent: Node, pos: Vector3, scale := 1.0, livery_mats: Array = [], count := 10, parts: Array = [], eye := false) -> Node3D:
 	if parent == null or not parent.is_inside_tree(): return null
 	_load_bits()
+	count = preload("res://scripts/device.gd").scale(count, 3)   # fewer loose bits in browsers and on phones
 	var b: Node3D = load("res://scripts/chars/scrap_burst.gd").new()
 	b.name = "ScrapBurst"
 	parent.add_child(b)
