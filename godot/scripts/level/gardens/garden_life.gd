@@ -282,7 +282,7 @@ func _process(dt: float) -> void:
 	if amb:
 		var d := eye.distance_to(amb_center)
 		var want := lerpf(-6.0, -40.0, clampf((d - amb_radius * 0.5) / amb_radius, 0.0, 1.0))
-		amb.volume_db = move_toward(amb.volume_db, want, dt * 20.0)
+		Snd.fade_db(amb, want, dt * 20.0)   # only touches the player on a real change (snd.gd)
 
 func _oneshot(s: AudioStream, db: float) -> void:
 	var p := AudioStreamPlayer.new(); p.stream = s; p.volume_db = db; p.pitch_scale = randf_range(0.95, 1.1)

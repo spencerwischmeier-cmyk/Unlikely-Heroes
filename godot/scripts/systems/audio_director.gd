@@ -428,7 +428,7 @@ func _update_beds(dt: float) -> void:
 		var lin: float = bed_w[a] * (1.0 - quiet)
 		if lin > 0.01:
 			if not p.playing: p.play(randf() * maxf(p.stream.get_length() - 1.0, 0.0))
-			p.volume_db = AREAS[a].amb_db + linear_to_db(lin) - (5.0 if _area_has_own_bed(a) else 0.0)
+			Snd.set_db(p, AREAS[a].amb_db + linear_to_db(lin) - (5.0 if _area_has_own_bed(a) else 0.0))   # only on a real change (snd.gd)
 		elif p.playing:
 			p.stop()
 

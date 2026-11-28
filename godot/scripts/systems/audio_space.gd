@@ -158,7 +158,7 @@ func _update_routes(dt: float) -> void:
 				p = AudioStreamPlayer.new(); p.stream = s; p.bus = "Amb"; p.volume_db = -60.0; p.name = b
 				add_child(p); beds[b] = p
 			if not p.playing: p.play(randf() * maxf(p.stream.get_length() - 1.0, 0.0))
-			p.volume_db = float(ROUTE_BEDS[b][1]) + linear_to_db(bed_w[b])
+			Snd.set_db(p, float(ROUTE_BEDS[b][1]) + linear_to_db(bed_w[b]))   # only on a real change (snd.gd)
 		elif p and p.playing:
 			p.stop()
 

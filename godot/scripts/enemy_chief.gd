@@ -9,7 +9,7 @@ extends "res://scripts/enemy_crew_roller.gd"
 ##   Orders      it lifts the megaphone and shouts (~0.7 s): RALLY! (its rollers speed up and glow, and a
 ##               fresh one is whistled in if the squad is short) or WELD IT! (its welder welds right now)
 ##   Half health "EVERYBODY IN!": two more rollers drop in (once)
-##   Defeat      the hat flies off, the squad panics and scatters (they pop, dropping their sprockets)
+##   Defeat      the hat flies off, the squad panics and scatters (they pop; runaways drop nothing)
 ## Spawned by main.spawn_bot("chief", ...); `--no-crew-chief` spawns an ordinary Work Crew instead.
 
 const NAME := "CREW CHIEF"
@@ -42,7 +42,7 @@ var squad_spawned := false
 
 func _ready() -> void:
 	super._ready()
-	hp = CHIEF_HP; max_hp = CHIEF_HP; nuts = 30
+	hp = CHIEF_HP; max_hp = CHIEF_HP; nuts = 16     # the wave pays what the two hornets it replaced did
 	model_scale = SCALE
 	burst_scale = 1.6; scrap_count = 18
 	stagger_time = 0.12
@@ -285,7 +285,7 @@ func die(self_destruct := false) -> void:
 		b.set("stun", 1.5)
 		if combat: combat.float_text(b.center() + Vector3(0, 0.9, 0), "!", Color(1, 0.9, 0.35), 56)
 		var tm := get_tree().create_timer(randf_range(0.6, 1.4))
-		tm.timeout.connect(b.die.bind(false))     # bound to the bot: it's dropped if the bot is gone
+		tm.timeout.connect(b.die.bind(true))     # they ran for it: no sprockets (bound to the bot, dropped if it is gone)
 	FX.slow(0.35, 0.5)
 
 func _death_fx(self_destruct: bool) -> void:
