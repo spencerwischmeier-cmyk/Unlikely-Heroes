@@ -84,7 +84,7 @@ func _setup() -> void:
 	arena = Game.level.islands.get("arena", Rect2(-18, -112, 36, 30))
 	if flags.has("probe"): _probe_edges.call_deferred()
 	var c := arena.get_center()
-	if mode == "skirmish": return     # --enemy-test=skirmish --at=<route>: the autoplayer fights a route skirmish where Vesk starts
+	if mode == "skirmish": print("[enemy-test] vesk starts at ", Game.player.global_position.snapped(Vector3(0.1, 0.1, 0.1))); return     # --enemy-test=skirmish --at=<route>: the autoplayer fights a route skirmish where Vesk starts
 	_place_player(Vector3(c.x, 0.1, arena.end.y - 3.0), PI)
 	if mode == "tour": _place_player(Vector3(c.x + 3.5, 0.1, c.y + 3.0), PI)
 	match mode:
@@ -262,7 +262,7 @@ func _autoplay(dt: float) -> void:
 	if mode == "skirmish":     # the "arena" is the skirmish's own deck (the cableway station is only 8 m across)
 		var rs: Node = Game.main.get_node_or_null("RouteSkirmish")
 		if rs and not (rs.get("active") as Dictionary).is_empty(): arena = (rs.active.rect as Rect2).grow(3.5)
-		elif Game.story and Game.story.active and Game.story.index >= 0:   # a story fight (e.g. --story-from=mast_pylon)
+		elif Game.story and Game.story.index >= 0 and Game.story.index < Game.story.zones.size():   # a story fight (e.g. --story-from=mast_pylon)
 			arena = (Game.story.zones[Game.story.index].rect as Rect2).grow(3.5)
 	var edge := arena.size.x > 0.0 and not arena.grow(-4.5).has_point(Vector2(pp.x, pp.z)) and not flags.has("noedge")
 	if edge and mode == "skirmish": _ap_hold("move_left", false); _ap_hold("move_right", false)
