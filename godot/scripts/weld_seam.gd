@@ -60,7 +60,8 @@ func _ready() -> void:
 	chalk.mesh = dashes
 	add_child(chalk)
 	# the weld line itself, grown along -Z (local forward) as the bead runs
-	line_mat = _mat(Color(1.0, 0.55, 0.15), 6.0, false)
+	line_mat = _mat(Color(1.0, 0.42, 0.06), 1.8, false)
+	line_mat.albedo_color = Color(0.55, 0.14, 0.03)     # a deep orange that the glow can't bleach white
 	var lm := BoxMesh.new(); lm.size = Vector3(0.2, 0.05, 1.0)
 	line = MeshInstance3D.new(); line.mesh = lm; line.material_override = line_mat; line.visible = false
 	line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -127,9 +128,9 @@ func _physics_process(dt: float) -> void:
 			cool_t += dt
 			var k := clampf(cool_t / COOL_T, 0.0, 1.0)
 			# white-hot -> orange -> a dull red -> scorched dark, then it fades out
-			line_mat.emission = Color(1.0, 0.55, 0.15).lerp(Color(0.6, 0.12, 0.05), k)
-			line_mat.emission_energy_multiplier = lerpf(4.0, 0.0, k)
-			line_mat.albedo_color = Color(1.0, 0.55, 0.15).lerp(Color(0.12, 0.1, 0.09), k)
+			line_mat.emission = Color(1.0, 0.42, 0.06).lerp(Color(0.6, 0.12, 0.05), k)
+			line_mat.emission_energy_multiplier = lerpf(1.8, 0.0, k)
+			line_mat.albedo_color = Color(0.55, 0.14, 0.03).lerp(Color(0.12, 0.1, 0.09), k)
 			if cool_t > COOL_T:
 				line.scale.x = maxf(0.01, 1.0 - (cool_t - COOL_T) * 1.5)
 				if cool_t > COOL_T + 0.65: queue_free()

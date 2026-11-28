@@ -1,7 +1,7 @@
 extends SceneTree
 ## Character turntable shots in the game renderer, without loading the level (fast).
 ##   xvfb-run -a godot --path . --rendering-driver vulkan --resolution 960x540 -s res://scripts/chars/char_preview.gd -- \
-##       --out=/abs/shot.png --set=bots|gizmart|dodger|dodger_moods|dodger_turn|grudd|crane [--frames=40]
+##       --out=/abs/shot.png --set=bots|welder|gizmart|dodger|dodger_moods|dodger_turn|grudd|crane [--frames=40]
 ## Lights the set like Skyharbor at golden hour (warm low sun, blue sky fill).
 
 var out := "/tmp/char_preview.png"
@@ -53,6 +53,13 @@ func _initialize() -> void:
 			var sb := StaticBody3D.new(); var cs := CollisionShape3D.new(); var bx := BoxShape3D.new(); bx.size = Vector3(40, 1, 40)
 			cs.shape = bx; cs.position.y = -0.5; sb.add_child(cs); root3.add_child(sb)
 			_aim(cam, Vector3(0.2, 2.2, 7.5), Vector3(0.2, 0.9, 0))
+		"welder":
+			# Spot Welder: one hovering, one mid-telegraph (mask down, torch hot) over its seam
+			var sb := StaticBody3D.new(); var cs := CollisionShape3D.new(); var bx := BoxShape3D.new(); bx.size = Vector3(40, 1, 40)
+			cs.shape = bx; cs.position.y = -0.5; sb.add_child(cs); root3.add_child(sb)
+			_add_script("res://scripts/enemy_welder.gd", Vector3(-1.1, 1.35, 0), 0.5)
+			_add_script("res://scripts/enemy_welder.gd", Vector3(1.2, 1.35, -0.3), -0.35)
+			_aim(cam, Vector3(0.1, 1.9, 5.6), Vector3(0.1, 1.0, 0))
 		"gizmart":
 			var g: Node3D = load("res://scripts/chars/gizmart_actor.gd").new(); root3.add_child(g)
 			g.rotation.y = 0.35
@@ -138,6 +145,13 @@ func _process(_dt: float) -> bool:
 			if c: c.queue_free(); a.set("cable", null)
 		Engine.set_meta("bot_variant", 0)
 		_add_script("res://scripts/enemy_roller.gd", Vector3(2.9, 1.6, -0.6), -0.3)
+	if which == "welder" and n == 2:
+		var w: Node3D = actors[1]
+		w.set("state", "aim"); w.set("heat", 2); w.mask.rotation.x = 0.35; w.eyes[0].color = Color(0.55, 0.85, 1.0)
+		w.tip_mat.emission_energy_multiplier = 10.0
+		var sm: Node3D = load("res://scripts/weld_seam.gd").new()
+		sm.set("a", Vector3(-2.5, 0.0, 1.2)); sm.set("b", Vector3(3.0, 0.0, 0.9)); root3.add_child(sm)
+		sm.set("state", "run"); sm.set("t", 0.0); sm.line.visible = true; sm.bead.visible = true
 	if which == "break" and n == 6:
 		for a in actors: a.call("_burst")
 		for a in actors: a.visible = false

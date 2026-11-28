@@ -41,6 +41,7 @@ var bottle_mat: StandardMaterial3D
 var visor: StandardMaterial3D
 var tip_light: OmniLight3D
 var mask: Node3D
+var tip: Node3D
 var bottle: Node3D
 
 func _ready() -> void:
@@ -63,11 +64,10 @@ func _build() -> void:
 	var shell := add_prop(body, ball_mesh(0.42), mustard, Vector3.ZERO, Vector3.ZERO, 0.25)
 	shell.scale = Vector3(1.12, 0.82, 1.0)
 	add_prop(body, cyl(0.47, 0.09), Color(0.08, 0.08, 0.09), Vector3(0, -0.04, 0), Vector3.ZERO, 0.3)   # hazard band
-	for x in [-0.25, 0.0, 0.25]:   # stripes on the band
-		add_prop(body, box(Vector3(0.07, 0.095, 0.95)), mustard, Vector3(x, -0.04, 0), Vector3(0, 0.6, 0), 0.25)
 	# the welding mask: a dark hinged plate with a narrow visor slit
 	mask = Node3D.new(); mask.position = Vector3(0, 0.12, 0.3); body.add_child(mask)
-	add_prop(mask, box(Vector3(0.52, 0.36, 0.1)), Color(0.2, 0.22, 0.24), Vector3(0, -0.05, 0.08), Vector3(-0.15, 0, 0), 0.5)
+	add_prop(mask, box(Vector3(0.5, 0.3, 0.08)), Color(0.2, 0.22, 0.24), Vector3(0, -0.03, 0.08), Vector3.ZERO, 0.5)
+	add_prop(mask, box(Vector3(0.5, 0.06, 0.12)), Color(0.88, 0.63, 0.16), Vector3(0, 0.13, 0.08), Vector3.ZERO, 0.3)   # brim
 	for x in [-0.29, 0.29]: add_prop(mask, cyl(0.05, 0.06), Color(0.15, 0.16, 0.18), Vector3(x, 0.0, 0.0), Vector3(0, 0, PI / 2), 0.7)
 	visor = add_eye(mask, Vector3(0, -0.02, 0.14), 0.06, Color(1, 0.62, 0.15), 5.0, 0.4)
 	(eyes[-1].node as Node3D).scale.x = 3.2
@@ -86,15 +86,22 @@ func _build() -> void:
 		add_prop(r, box(Vector3(0.44, 0.015, 0.06)), Color(0.85, 0.85, 0.82), Vector3.ZERO, Vector3.ZERO, 0.5)
 		add_prop(r, box(Vector3(0.06, 0.015, 0.44)), Color(0.85, 0.85, 0.82), Vector3.ZERO, Vector3.ZERO, 0.5)
 		rotors.append(r)
-	# torch arm: an elbow under the chin, a nozzle and a hot tip
-	arm = Node3D.new(); arm.position = Vector3(0, -0.28, 0.12); body.add_child(arm)
+	# torch arm: a shoulder under the chin, an upper arm reaching forward, an elbow, a nozzle pointing down
+	# at the floor, a hot tip, and a gas hose looping back to the bottle
+	arm = Node3D.new(); arm.position = Vector3(0, -0.26, 0.1); body.add_child(arm)
+	var steel := Color(0.3, 0.3, 0.32)
 	add_prop(arm, ball_mesh(0.07), Color(0.2, 0.2, 0.22), Vector3.ZERO, Vector3.ZERO, 0.8)
-	add_prop(arm, cyl(0.035, 0.42), Color(0.3, 0.3, 0.32), Vector3(0, -0.2, 0.06), Vector3(0.3, 0, 0), 0.8)
-	add_prop(arm, cyl(0.025, 0.14, 0.06), Color(0.7, 0.55, 0.25), Vector3(0, -0.44, 0.13), Vector3(0.3, 0, 0), 0.9)
-	tip_mat = add_prop(arm, ball_mesh(0.045), Color(0.6, 0.85, 1.0), Vector3(0, -0.52, 0.16), Vector3.ZERO, 0.0, 2.0).material_override
+	add_prop(arm, cyl(0.035, 0.3), steel, Vector3(0, -0.08, 0.13), Vector3(1.05, 0, 0), 0.8)
+	add_prop(arm, ball_mesh(0.05), Color(0.2, 0.2, 0.22), Vector3(0, -0.15, 0.26), Vector3.ZERO, 0.8)
+	add_prop(arm, cyl(0.03, 0.18), steel, Vector3(0, -0.24, 0.29), Vector3(0.3, 0, 0), 0.8)
+	add_prop(arm, cyl(0.022, 0.12, 0.055), Color(0.75, 0.58, 0.25), Vector3(0, -0.36, 0.32), Vector3(0.3, 0, 0), 0.9)
+	tip = Node3D.new(); tip.position = Vector3(0, -0.43, 0.34); arm.add_child(tip)
+	tip_mat = add_prop(tip, ball_mesh(0.04), Color(0.6, 0.85, 1.0), Vector3.ZERO, Vector3.ZERO, 0.0, 2.0).material_override
+	var hose := TorusMesh.new(); hose.inner_radius = 0.2; hose.outer_radius = 0.235; hose.rings = 14; hose.ring_segments = 6
+	add_prop(body, hose, Color(0.12, 0.12, 0.13), Vector3(0.3, -0.18, -0.12), Vector3(0, 0.4, PI / 2), 0.2)
 	if Device.tier() != "phone":
 		tip_light = OmniLight3D.new(); tip_light.light_color = Color(0.6, 0.8, 1.0); tip_light.light_energy = 0.0; tip_light.omni_range = 3.0
-		tip_light.position = Vector3(0, -0.52, 0.16); arm.add_child(tip_light)
+		tip.add_child(tip_light)
 	for m in flash_mats: if chunk_mats.size() < 3: chunk_mats.append(m)
 	break_parts = [bottle, mask]
 
@@ -234,7 +241,7 @@ func _spit() -> void:
 	heat = mini(HEAT_MAX, heat + 1)
 	tip_mat.emission_energy_multiplier = 3.0
 	if tip_light: tip_light.light_energy = 1.0
-	FX.sparks(global_position + Vector3(0, -0.6, 0), Color(0.7, 0.9, 1.0), 10, 5.0)
+	FX.sparks(tip.global_position, Color(0.7, 0.9, 1.0), 10, 5.0)
 	velocity -= (seam_a - global_position).normalized() * 1.2     # recoil
 
 func _start_vent() -> void:
@@ -269,10 +276,15 @@ func _animate(dt: float) -> void:
 		elif state == "weld": swing = -0.6
 		arm.rotation.x = lerpf(arm.rotation.x, swing, 1.0 - exp(-8.0 * dt))
 	if state == "aim" and randf() < (0.5 if Device.tier() != "phone" else 0.2):
-		FX.sparks(arm.global_position + arm.global_basis * Vector3(0, -0.52, 0.16), Color(0.7, 0.9, 1.0), 2, 2.0)
+		FX.sparks(tip.global_position, Color(0.7, 0.9, 1.0), 2, 2.0)
 	if state == "arrive":
 		var k := clampf(1.0 - st_t, 0.0, 1.0)
 		eye_open = 0.1 if k < 0.6 else 1.0
+
+## Caught venting: a style bonus (fight_reward.gd pays "vent_kill").
+func die(self_destruct := false) -> void:
+	if not dead and not self_destruct and state == "vent": Game.combat_event.emit("vent_kill", center())
+	super.die(self_destruct)
 
 func _death_fx(self_destruct: bool) -> void:
 	if seam and is_instance_valid(seam): seam.fizzle()
