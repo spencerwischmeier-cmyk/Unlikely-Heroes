@@ -58,6 +58,8 @@ func _init() -> void:
 	if a.has("--no-move-sfx"): sets.append(MOVE_SFX)
 	if a.has("--no-secret-sting"): sets.append(["secret_found"])
 	for st in sets: for n in st: muted[n] = true
+## footstep sets recorded softer than the rest (loudness audit: concrete ~7 dB, tile ~5 dB under stone/wood/metal)
+const STEP_TRIM := {"step_concrete": 5.0, "step_tile": 3.5}
 ## music lift (audio_director: FINAL WAVE and the boss's last stand): extra dB and a touch of speed on the playing track
 var music_lift := 0.0
 ## big hits briefly push the music down (how many dB), so they land with weight
@@ -155,6 +157,7 @@ func _free_player(arr: Array, n: String):
 
 func play(n: String, db := 0.0, pitch_var := 0.06, gap := 0.03, pitch_base := 1.0) -> void:
 	if n == "step_metal" and _dir(): n = "step_" + director.surface()
+	if n.begins_with("step_"): db += STEP_TRIM.get(n, 0.0)
 	if n == "land" and _dir(): director.landed(db)
 	if not _ok(n, gap): return
 	var pitch := pitch_base + randf_range(-pitch_var, pitch_var)
