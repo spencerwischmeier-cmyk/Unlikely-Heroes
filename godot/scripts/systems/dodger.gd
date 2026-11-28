@@ -213,6 +213,8 @@ const CALL_GAP := {"welder_seen": 25.0, "welder_vent": 10.0, "plated_seen": 25.0
 const CALL_FACE := {"welder_seen": "surprised", "welder_vent": "happy", "plated_seen": "surprised", "plated_crack": "happy", "boss_phase2": "surprised", "boss_quake": "surprised"}
 static var _no_calls := OS.get_cmdline_user_args().has("--no-dodger-calls")
 ## voice file kind per call (`--no-call-voice`: text only, as before)
+## combat events Vesk also has a line for (vesk_calls.gd kind)
+const VESK_SHARED := {"plated_crack": "crack"}
 const CALL_VOICE := {"plated_seen": "plated", "plated_crack": "crack", "boss_phase2": "phase2", "boss_quake": "quake"}
 static var _no_call_voice := OS.get_cmdline_user_args().has("--no-call-voice")
 
@@ -221,6 +223,14 @@ func _on_combat_event(kind: String, _at: Vector3) -> void:
 	var now := Time.get_ticks_msec() / 1000.0
 	if now < float(call_cd.get(kind, -1.0)): return
 	var first := not calls_seen.has(kind)
+	# a moment Vesk reacts to as well: they take turns leading (systems/vesk_calls.gd); on his turn Dodger
+	# holds back, and now and then chips in with a short line after him
+	if VESK_SHARED.has(kind) and not first and Game.main:
+		var vc: Node = Game.main.get_node_or_null("VeskCalls")
+		if vc and vc.has_method("leads") and vc.leads(VESK_SHARED[kind]):
+			call_cd[kind] = now + float(CALL_GAP.get(kind, 10.0))
+			if randf() < 0.4: get_tree().create_timer(3.4).timeout.connect(_follow_up.bind(kind))
+			return
 	if not first and kind != "boss_quake" and randf() > 0.6: return
 	# a warning always gets through; chatter waits for a quiet moment
 	if kind != "boss_quake" and Snd.voice_player and Snd.voice_player.playing:
@@ -238,6 +248,13 @@ func _on_combat_event(kind: String, _at: Vector3) -> void:
 	else: Snd.line_started.emit("dodger_call_" + kind, "dodger", set_[i])
 	_emote(CALL_FACE.get(kind, "surprised"), 1.6)
 	if kind != "boss_quake": bark_cd = maxf(bark_cd, 3.0)
+
+## Dodger's short line after Vesk led a shared moment (only if the air is clear by then)
+func _follow_up(kind: String) -> void:
+	if state != "follow" or Game.input_locked or (Snd.voice_player and Snd.voice_player.playing): return
+	var n: int = (CALLS[kind][1] as Array).size()
+	var vid := "dodger_%s_%d" % [CALL_VOICE.get(kind, kind), randi() % n + 1]
+	if not _no_call_voice and ResourceLoader.exists("res://audio/voice/%s.ogg" % vid): Snd.voice(vid)
 
 # ---------------------------------------------------------------- combo meter and shot ratings
 func _on_kill(_bot: Node, pos: Vector3, _kind: String) -> void:
