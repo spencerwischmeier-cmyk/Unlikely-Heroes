@@ -181,6 +181,17 @@ func _build(L: Node3D) -> void:
 		put("dk_bollard", b[0], b[1])
 	var lc := put("dk_lantern", Vector3(90.6, 6, -31.0), -PI / 4)
 	light(lc * Vector3(0.7, 2.78, 0), warm, 1.0, 6.0)
+	# a freight shed along the back (north) edge, facing the pier, and lanterns at the east corners
+	var shed := put("dk_wh_front_a", Vector3(100.4, 6, -46.9), 0.0)
+	label("PIER C  SKY FREIGHT", shed * Vector3(-2.2, 5.6, 0.2), 0.0, 60, 0.0058)
+	light(shed * Vector3(-2.2, 6.0, 1.0), warm, 1.0, 7.0)
+	for l in [[Vector3(105.5, 6, -31.0), -3 * PI / 4], [Vector3(105.6, 6, -45.6), 3 * PI / 4]]:
+		var x := put("dk_lantern", l[0], l[1])
+		light(x * Vector3(0.7, 2.78, 0), warm, 1.0, 6.0)
+	put("dk_crates_b", Vector3(91.2, 6, -44.6), 0.9)
+	put("dk_barrels", Vector3(105.0, 6, -42.6), 1.7)
+	put("res://models/market/mk_baskets.glb", Vector3(104.8, 6, -34.6), 2.0)
+	_bunting(Vector3(105.5, 9.2, -31.2), Vector3(105.6, 9.2, -38.6), 0.5)
 	# ---------------- the cranes, between the piers
 	crane(Vector3(83.0, 0.0, 41.0), PI - 0.5, 0.4, 46.0, "OLD MAGGIE")   # over Pier A, clear of the warehouse roofs
 	crane(Vector3(99.0, 4.0, -13.0), 0.0, 0.6, 52.0, "BERTHA")         # east of Pier B
