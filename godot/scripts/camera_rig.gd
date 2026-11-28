@@ -18,6 +18,8 @@ var shake_t := 0.0                # runs the smooth shake noise
 var lead := Vector3.ZERO          # the framing drifts a little ahead of a run so you see where you're going
 var dip := 0.0                    # camera dips on hard landings
 var recenter := not OS.get_cmdline_user_args().has("--no-cam-recenter")   # non-controller run recentering
+var no_cam_moves := OS.get_cmdline_user_args().has("--no-cam-moves")   # no slide drop / rail-catch follow / flip hold
+var slide_drop := 0.0
 
 var pitch_node := Node3D.new()
 var arm := SpringArm3D.new()
@@ -137,7 +139,8 @@ func update(dt: float, p) -> void:
 		pitch = lerpf(pitch, clampf(asin(clampf(to2.y, -1.0, 1.0)), -0.7, 0.55), k * 0.5)
 	# while running with a controller and not steering the view, swing in behind the run
 	var hv := Vector2(p.velocity.x, p.velocity.z)
-	if p.using_pad and look_idle > 0.7 and p.aim_hold <= 0.0 and not p.riding and hv.length() > 3.0:
+	# (held off for a moment after a wall kick or rail hop, so a flip in direction does not whip the view round)
+	if p.using_pad and look_idle > 0.7 and p.aim_hold <= 0.0 and not p.riding and hv.length() > 3.0 and (p.cam_hold <= 0.0 or no_cam_moves):
 		yaw += angle_difference(yaw, atan2(hv.x, hv.y)) * (1.0 - exp(-0.9 * dt)) * minf(1.0, (hv.length() - 3.0) / 4.0)
 	# mouse / keyboard / touch: once the view has been left alone for a moment, drift in behind a run
 	# (gentler, and never swings round when he runs back toward the camera)
@@ -148,7 +151,8 @@ func update(dt: float, p) -> void:
 	pitch = clampf(pitch, -0.7, 0.55)
 
 	shoulder = lerpf(shoulder, 0.95 if p.aim_hold > 0.0 else 0.55, 1.0 - exp(-5.0 * dt))
-	var pos: Vector3 = p.global_position
+	# follow the body as drawn: a rail catch snaps him sideways and eases the model over (vis_off); track that
+	var pos: Vector3 = p.global_position + (Vector3(p.vis_off.x, 0, p.vis_off.z) if not no_cam_moves else Vector3.ZERO)
 	var foot := pos.y
 	if not (p.grounded or p.riding):
 		foot = minf(maxf(cam_y, pos.y - 1.5), pos.y)
@@ -162,7 +166,8 @@ func update(dt: float, p) -> void:
 		lead_to = lead_to.limit_length(0.7)
 	lead = lead.lerp(lead_to, 1.0 - exp(-2.5 * dt))
 	dip = lerpf(dip, float(p.land_t) * 0.22, 1.0 - exp(-(30.0 if p.land_t > dip else 6.0) * dt))
-	var tgt := Vector3(pos.x, cam_y + 1.55 - dip, pos.z) + right * -shoulder + lead
+	slide_drop = lerpf(slide_drop, (0.4 if p.sliding else 0.0) if not no_cam_moves else 0.0, 1.0 - exp(-8.0 * dt))
+	var tgt := Vector3(pos.x, cam_y + 1.55 - dip - slide_drop, pos.z) + right * -shoulder + lead
 	var g := global_position
 	g.x = lerpf(g.x, tgt.x, 1.0 - exp(-13.0 * dt))
 	g.z = lerpf(g.z, tgt.z, 1.0 - exp(-13.0 * dt))
