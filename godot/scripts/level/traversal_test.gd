@@ -118,7 +118,9 @@ func _physics_process(dt: float) -> void:
 	t += dt
 	if OS.get_cmdline_user_args().has("--trace") and Engine.get_physics_frames() % 6 == 0:
 		var p: CharacterBody3D = Game.player
-		print("   t=%.2f pos=%s vel=%s gr=%s jumps=%d" % [t, p.global_position, p.velocity, p.grounded, p.jumps])
+		var col := p.get_last_slide_collision()
+		var on: String = str(col.get_collider().name) + "@" + str(col.get_collider().global_position.snapped(Vector3.ONE * 0.05)) + _shape_of(col.get_collider()) if col and col.get_collider() else "-"
+		print("   t=%.2f pos=%s vel=%s gr=%s jumps=%d on=%s" % [t, p.global_position, p.velocity, p.grounded, p.jumps, on])
 	if t < 0.0:
 		Game.player.velocity = Vector3.ZERO
 		return
@@ -129,3 +131,8 @@ func _physics_process(dt: float) -> void:
 		if s[2]: Input.action_press(s[1])
 		else: Input.action_release(s[1])
 		step_i += 1
+
+func _shape_of(o: Object) -> String:
+	for c in (o as Node).get_children():
+		if c is CollisionShape3D and c.shape is BoxShape3D: return " box " + str((c.shape as BoxShape3D).size)
+	return ""
