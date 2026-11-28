@@ -641,6 +641,7 @@ var moves_list: VBoxContainer
 var moves_tab := "moves"
 var moves_tabs: Array = []
 var moves_dev := 0
+var moves_hint: Label
 var _rows_drawn := 0      # (for --moves-menu)
 
 func _build_moves() -> void:
@@ -665,7 +666,7 @@ func _build_moves() -> void:
 	moves_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	moves_scroll.add_child(moves_list)
 	var hint := _label(15, Color(0.8, 0.88, 0.95, 0.7), false)
-	hint.text = "Left / right: page    Up / down or drag: scroll    Esc / B: back"
+	moves_hint = hint
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(hint)
 
 ## 0 keyboard, 1 pad, 2 touch
@@ -690,10 +691,11 @@ func _close_moves() -> void:
 func _moves_show(tab: String) -> void:
 	moves_tab = tab
 	moves_dev = _device()
+	moves_hint.text = ["Left / right: page    Up / down or mouse wheel: scroll    Esc: back", "D-pad left / right: page    Up / down: scroll    B: back", "Tap a tab to switch pages    Drag to scroll    BACK to return"][moves_dev]
 	for c in moves_list.get_children(): c.queue_free()
 	var rows: Array = MOVES if tab == "moves" else BOTS
 	for i in rows.size():
-		var row := Control.new(); row.custom_minimum_size = Vector2(1070, 88)
+		var row := Control.new(); row.custom_minimum_size = Vector2(1070, 100)
 		row.mouse_filter = Control.MOUSE_FILTER_PASS   # drags fall through to the scroll (touch)
 		row.draw.connect((_draw_move_row if tab == "moves" else _draw_bot_row).bind(row, rows[i]))
 		moves_list.add_child(row)
@@ -717,7 +719,7 @@ func _draw_move_row(row: Control, m: Array) -> void:
 	HD.badge(row, bc, 24, GOLD)
 	HD.icon(row, m[1], bc, 14, GOLD)
 	HD.text(row, font, Vector2(r.position.x + 80, r.position.y + 32), m[0], 23, Color(1, 0.88, 0.5), 0, 6)
-	_wrap(row, m[3], Vector2(r.position.x + 80, r.position.y + 56), 640, 16)
+	_wrap(row, m[3], Vector2(r.position.x + 80, r.position.y + 58), 640, 17)
 	# the buttons, right-aligned: keycaps for actions, small words between
 	var pad := moves_dev == 1
 	var parts := []
@@ -748,7 +750,7 @@ func _draw_bot_row(row: Control, b: Array) -> void:
 	HD.badge(row, bc, 24, col, 1.0 if met else 0.7)
 	HD.icon(row, "boss" if met else "lock", bc, 14, col)
 	HD.text(row, font, Vector2(r.position.x + 80, r.position.y + 32), b[1] if met else "? ? ?", 23, col.lightened(0.25), 0, 6)
-	_wrap(row, b[3] if met else "Not met yet. Its tips go here once you run into one.", Vector2(r.position.x + 80, r.position.y + 56), 960, 16)
+	_wrap(row, b[3] if met else "Not met yet. Its tips go here once you run into one.", Vector2(r.position.x + 80, r.position.y + 58), 960, 17)
 
 func _wrap(ci: CanvasItem, s: String, pos: Vector2, width: float, size: int) -> void:
 	ci.draw_multiline_string_outline(body, pos, s, HORIZONTAL_ALIGNMENT_LEFT, width, size, 2, 4, HD.INK)
