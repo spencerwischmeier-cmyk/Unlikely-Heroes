@@ -858,7 +858,7 @@ static func _story(L: Node3D) -> void:
 	L.zones.insert(at, { id = "mast_pylon", name = "RELAY PYLON", rect = P1, y = P1_Y, y_range = 3.0, skippable = true,
 		objective = "Take the catwalk and the cable east to the relay pylon",
 		enter_lines = ["sky_mast_pylon_1", "sky_mast_pylon_2"], clear_lines = ["sky_mast_pylon_clear_1"],
-		waves = [{ roller = 2 }, { hornet = 2 }] })
+		waves = [{ roller = 2 }, { chief = 1 }] })     # the Crew Chief mini-boss drops in with its squad (enemy_chief.gd)
 	L.zones[at + 1]["guards"] = [{ rect = L.islands.dish_deck, y = 20.0, hornet = 2 }, { rect = P2, y = P2_Y, hornet = 1 }]
 
 static func _debug(L: Node3D) -> void:

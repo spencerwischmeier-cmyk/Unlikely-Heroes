@@ -5,6 +5,7 @@ extends Node
 ##   boss2   as boss, then knocks it to 50% after the intro: watch the jib rip and phase 2
 ##   crew    a Work Crew of three marches at Vesk in the empty arena and builds barricades
 ##   bots    Scrap Rollers and Tin Hornets in the arena
+##   chief   the Crew Chief mini-boss and its squad (boss bar; fight time printed when done)
 ##   welder  two Spot Welders and a Scrap Roller (the autoplayer hops the weld beads)
 ##   skirmish  with --at=lantern|gangway|cableway: no arena, the route skirmish there is fought (use --et-bot)
 ##   mix     a Work Crew plus a Scrap Roller, a Plated Roller and a Tin Hornet
@@ -70,7 +71,7 @@ func _ready() -> void:
 	print("[enemy-test] mode ", mode, " flags ", flags)
 	Engine.set_meta("et_log", true)
 	Snd.line_started.connect(func(id, _sp, txt): if String(id).begins_with("dodger_call"): print("[enemy-test] dodger: ", txt))
-	Game.player_fell.connect(func(): print("[enemy-test] vesk fell off, last pos ", ap_last, " arena ", arena))
+	Game.player_fell.connect(func(): print("[enemy-test] vesk fell off, last pos ", ap_last, " respawn ", Game.player.respawn_pos, " arena ", arena))
 	Game.player_hurt.connect(func(h): hurts += 1; print("[enemy-test] vesk hurt, hull ", h, " t=", snappedf(float(n) / Engine.physics_ticks_per_second, 0.01)))
 	Game.bot_killed.connect(func(b, _p, k): kills += 1; print("[enemy-test] killed ", k, " returned_to_sender=", b.get_meta("returned_to_sender", false)))
 	Game.slam_landed.connect(func(hit): print("[enemy-test] slam landed hit=", hit, " t=", snappedf(float(n) / Engine.physics_ticks_per_second, 0.01)))
@@ -100,6 +101,8 @@ func _setup() -> void:
 			if mode == "mix":
 				for i in 2: Game.main.spawn_bot("roller" if i == 0 else "plated", Vector3(c.x - 6 + i * 12, 0, c.y + 4), arena)
 				Game.main.spawn_bot("hornet", Vector3(c.x + 6, 0, c.y), arena)
+		"chief":
+			Game.main.spawn_bot("chief", Vector3(c.x, 0, c.y - 6), arena)
 		"welder":
 			for i in 2: Game.main.spawn_bot("welder", Vector3(c.x - 5 + i * 10, 0, c.y - 4), arena)
 			Game.main.spawn_bot("roller", Vector3(c.x, 0, c.y - 8), arena)
@@ -122,7 +125,7 @@ func _check_done() -> void:
 	elif mode == "skirmish" and t > 3.0:
 		var rs: Node = Game.main.get_node_or_null("RouteSkirmish")
 		if rs and (rs.get("active") as Dictionary).is_empty() and int(rs.get("started")) > 0: why = "skirmish over"
-	elif mode in ["crew", "mix", "bots", "plated", "welder"] and t > 2.0:
+	elif mode in ["crew", "mix", "bots", "plated", "welder", "chief"] and t > 2.0:
 		if get_tree().get_nodes_in_group("bots").filter(func(b): return not b.dead).is_empty() \
 				and get_tree().get_nodes_in_group("crews").is_empty():
 			why = "all bots cleared"
@@ -259,6 +262,8 @@ func _autoplay(dt: float) -> void:
 	if mode == "skirmish":     # the "arena" is the skirmish's own deck (the cableway station is only 8 m across)
 		var rs: Node = Game.main.get_node_or_null("RouteSkirmish")
 		if rs and not (rs.get("active") as Dictionary).is_empty(): arena = (rs.active.rect as Rect2).grow(3.5)
+		elif Game.story and Game.story.active and Game.story.index >= 0:   # a story fight (e.g. --story-from=mast_pylon)
+			arena = (Game.story.zones[Game.story.index].rect as Rect2).grow(3.5)
 	var edge := arena.size.x > 0.0 and not arena.grow(-4.5).has_point(Vector2(pp.x, pp.z)) and not flags.has("noedge")
 	if edge and mode == "skirmish": _ap_hold("move_left", false); _ap_hold("move_right", false)
 	_ap_hold("move_back", roller_close and best.get("state") != "fuse" and not edge)
