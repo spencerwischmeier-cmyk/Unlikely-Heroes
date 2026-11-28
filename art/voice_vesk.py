@@ -106,6 +106,21 @@ LINES = {
     'vesk_levelup_1': "[surprised, impressed] Huh. That actually feels better.",
     'vesk_levelup_2': "[excited, grinning] Now we are talking! [chuckles] Mostly to myself.",
     'vesk_levelup_3': "[pleased laugh] Tuned it up. Like riding a bike. [mischievous] A bike that shoots.",
+    # ---- fight barks (2026-11-28, systems/vesk_calls.gd): Plated Roller cracked, Quake Stomp jumped,
+    #      FIGHT CLEAR, a route skirmish starting
+    'vesk_crack_1': "[smug] Shell's off. [mocking] Now you're just a ball.",
+    'vesk_crack_2': "[satisfied grunt] Cracked like a walnut.",
+    'vesk_crack_3': "[dry, sarcastic] Nice armour. Was.",
+    'vesk_quakeJump_1': "[effort] Hup! [scoffs] Missed me.",
+    'vesk_quakeJump_2': "[breathless, cocky] Too slow, big guy.",
+    'vesk_quakeJump_3': "[grunting as he lands] Oof. [annoyed] My knees are retired too.",
+    'vesk_clear_1': "[exhales, dusting off his hands] Done. [grumbling] Where's my coffee?",
+    'vesk_clear_2': "[gruff, satisfied] That's that.",
+    'vesk_clear_3': "[sarcastic] Another fun day off.",
+    'vesk_clear_4': "[tired chuckle] Still got it. [grumbling] Unfortunately.",
+    'vesk_skirmish_1': "[annoyed groan] Can't even cross a bridge in peace.",
+    'vesk_skirmish_2': "[exasperated] More of them? [growling] Fine.",
+    'vesk_skirmish_3': "[wary] Company. [cracks his knuckles] Alright.",
 }
 
 def strip(t): return re.sub(r'\[[^\]]*\]\s*', '', t).replace('...', '').strip()

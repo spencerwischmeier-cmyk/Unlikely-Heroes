@@ -191,7 +191,6 @@
  "platedFirst": ["[alarmed] Plated one! Bolts just bounce off. Wrench it, or stomp it!"],
  "plated": ["[scoffs] Another tin can. Wrench it!", "[urgent] Armoured roller! Crack the shell!", "[amused] That one's wearing a saucepan. Wrench!"],
  "crackFirst": ["[delighted] Shell's off! Now it's just a regular grumpy ball."],
- "crack": ["[cheering] Cracked it!", "[laughing] Peeled like a tin of beans!", "[gleeful] Ha! No more armour for you."],
  "phase2First": ["[shocked] It ripped its own arm off. [pause] That's... commitment. [urgent] Grind the track rail!"],
  "phase2": ["[nervous] Here we go again!"],
  "quakeFirst": ["[shouting] It's rearing up! Jump the shockwaves, jump!"],
@@ -203,7 +202,11 @@
  "overheat": ["[panicked, shaking his hand] Hot, hot, hot!", "[frustrated, blowing on it] Gotta let it cool."],
  "buy": ["[reluctant sigh] Fine. I'll take it.", "[suspicious, grumbling] This better work."],
  "empty": ["[annoyed] Out. [sarcastic] Of course it is.", "[frustrated] Empty! [shouting] Somebody find me a crate.", "[dry, sarcastic] Click. That's the sound of bad planning."],
- "levelup": ["[surprised, impressed] Huh. That actually feels better.", "[excited, grinning] Now we are talking! [chuckles] Mostly to myself.", "[pleased laugh] Tuned it up. Like riding a bike. [mischievous] A bike that shoots."]
+ "levelup": ["[surprised, impressed] Huh. That actually feels better.", "[excited, grinning] Now we are talking! [chuckles] Mostly to myself.", "[pleased laugh] Tuned it up. Like riding a bike. [mischievous] A bike that shoots."],
+ "crack": ["[smug] Shell's off. [mocking] Now you're just a ball.", "[satisfied grunt] Cracked like a walnut.", "[dry, sarcastic] Nice armour. Was."],
+ "quakeJump": ["[effort] Hup! [scoffs] Missed me.", "[breathless, cocky] Too slow, big guy.", "[grunting as he lands] Oof. [annoyed] My knees are retired too."],
+ "clear": ["[exhales, dusting off his hands] Done. [grumbling] Where's my coffee?", "[gruff, satisfied] That's that.", "[sarcastic] Another fun day off.", "[tired chuckle] Still got it. [grumbling] Unfortunately."],
+ "skirmish": ["[annoyed groan] Can't even cross a bridge in peace.", "[exasperated] More of them? [growling] Fine.", "[wary] Company. [cracks his knuckles] Alright."]
 },
 "gizmart": {
  "hello": ["Welcome, welcome, valued customer! Gizmart has everything a hero needs!", "[cheerful] Ding ding! A shopper! Step right up!", "Back again? I knew you couldn't resist my selection!"],
