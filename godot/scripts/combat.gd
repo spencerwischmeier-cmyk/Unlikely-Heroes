@@ -19,22 +19,22 @@ signal ammo_changed(id: String, ammo: int, max_ammo: int)
 signal weapon_xp(id: String, level: int, frac: float)
 signal weapon_level_up(id: String, level: int)
 
-const MAX_HULL := 8
+const _BASE_HULL := 8   # Normal's hull; internal: read max_hull, which follows the difficulty
 ## Difficulty (Game.difficulty): enemy damage multiplier (fractions carry over between hits), how far
 ## apart enemy shots are spaced and how many bots may aim at once, the hull size, and whether reaching
 ## a checkpoint tops the hull up. Normal (index 1) is the game as tuned and changes nothing.
 const DIFF := [
 	{ name = "RELAXED", dmg = 0.5, gap = 1.75, aimers = 1, hull = 10, cp_refill = true },
 	{ name = "NORMAL", dmg = 1.0, gap = 1.0, aimers = 2, hull = 8, cp_refill = false },
-	{ name = "SPICY", dmg = 1.5, gap = 0.7, aimers = 3, hull = 6, cp_refill = false },
+	{ name = "SPICY", dmg = 1.5, gap = 0.7, aimers = 2, hull = 6, cp_refill = false },
 ]
-var max_hull := MAX_HULL
+var max_hull := _BASE_HULL
 var dmg_carry := 0.0
 var dmg_taken := 0          # hull lost to hits this run (tests read it)
 var shots_fired := 0
 var player: CharacterBody3D
 var nuts := 0
-var hull := MAX_HULL
+var hull := _BASE_HULL
 var invuln := 0.0
 var nut_chain := 0
 var nut_last := 0
@@ -561,6 +561,11 @@ func claim_aim(who: Node3D, dur: float) -> bool:
 	aim_wait.erase(id)
 	aimers[id] = now + int(dur * 1000.0)
 	return true
+
+## True while `who` holds an aim turn (winding up a shot), for the HUD's off-screen warning.
+func is_aiming(who: Node) -> bool:
+	var id := who.get_instance_id()
+	return aimers.has(id) and aimers[id] >= Time.get_ticks_msec()
 
 func enemy_shot(from: Vector3, to: Vector3) -> void:
 	var dir := (to - from).normalized()

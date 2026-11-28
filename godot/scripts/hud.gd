@@ -820,7 +820,11 @@ func _draw_boss_scrapped() -> void:
 
 # ---------------------------------------------------------------- off-screen threats
 ## Bots in the current fight that are off-screen show as small red chevrons on an oval round the
-## crosshair, pointing at them (closer = bigger and brighter). Up to eight.
+## crosshair, pointing at them (closer = bigger and brighter). Up to eight. A bot that is winding up a
+## shot at Vesk from off-screen gets a fat amber chevron that throbs, with a "!" behind it, so the
+## shot nobody saw coming gets seen coming (--no-aim-warn: plain chevrons only).
+var no_aim_warn := OS.get_cmdline_user_args().has("--no-aim-warn")
+var _warned := {}       # bot instance id -> true while its off-screen wind-up is flagged (for the test log)
 func _draw_threats() -> void:
 	var st = Game.story if "story" in Game else null
 	var cam := get_viewport().get_camera_3d()
@@ -849,11 +853,27 @@ func _draw_threats() -> void:
 		var near := clampf(1.0 - dist / 40.0, 0.0, 1.0)
 		var sz := 11.0 + 7.0 * near
 		var al := 0.45 + 0.5 * near
+		var aiming: bool = not no_aim_warn and combat != null and combat.has_method("is_aiming") and combat.is_aiming(b)
+		var id: int = b.get_instance_id()
+		if aiming:
+			sz = 19.0 + 5.0 * near + 3.0 * absf(sin(t * 14.0)); al = 1.0
+			if not _warned.has(id):
+				if _warned.size() > 32: _warned.clear()
+				_warned[id] = true
+				if Engine.has_meta("et_log"): print("[aim-warn] off-screen wind-up from ", b.name)
+		elif _warned.has(id): _warned.erase(id)
 		var sd := Vector2(-d.y, d.x)
 		var pts := PackedVector2Array([p + d * sz, p - d * sz * 0.4 + sd * sz, p - d * sz * 0.1, p - d * sz * 0.4 - sd * sz])
 		var po := PackedVector2Array([p + d * (sz + 3), p - d * (sz * 0.4 + 2) + sd * (sz + 3), p - d * (sz * 0.1 - 1), p - d * (sz * 0.4 + 2) - sd * (sz + 3)])
 		threats.draw_colored_polygon(po, Color(HD.INK, al))
-		threats.draw_colored_polygon(pts, Color(1, 0.3, 0.22, al).lerp(Color(1, 0.75, 0.5, al), 0.3 * (0.5 + 0.5 * sin(t * 8.0))))
+		if aiming:
+			threats.draw_colored_polygon(pts, Color(1, 0.72, 0.2).lerp(Color(1, 0.95, 0.7), 0.5 + 0.5 * sin(t * 14.0)))
+			var bang := p - d * (sz + 14.0)
+			threats.draw_circle(bang, 11.0, HD.INK)
+			threats.draw_circle(bang, 8.5, Color(1, 0.72, 0.2))
+			HD.text(threats, head, bang + Vector2(0, 6), "!", 17, HD.INK, 1, 0)
+		else:
+			threats.draw_colored_polygon(pts, Color(1, 0.3, 0.22, al).lerp(Color(1, 0.75, 0.5, al), 0.3 * (0.5 + 0.5 * sin(t * 8.0))))
 		shown += 1
 
 # ---------------------------------------------------------------- checkpoint chip
