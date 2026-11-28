@@ -7,6 +7,8 @@ in final coordinates:
 
 - `w_routes.gd`  the transition routes between areas (tram viaduct + Scrapline Halt + Sorting Works in the
   Junkyard, lantern bridge, freight gangway, freight approach, cableway, balloon line, dish rail)
+- `w_secrets.gd` optional traversal secrets (wall-kick flue, slide-under sign, twin-line rail hop, pop line),
+  each with a cache and a washer; `--no-secrets` leaves them out
 - `x_chaos.gd`   panic leftovers scattered inside the areas (`layout/scatter.gd` checks each against the geometry)
 - `y_ground.gd`  per-area floors and clutter
 - `zz_panic.gd`  citizens, air traffic, evacuation, sirens
