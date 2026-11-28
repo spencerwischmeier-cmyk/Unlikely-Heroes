@@ -54,7 +54,7 @@ static func _flue(L, live, brick: Material, dark: Material, deck: Material) -> v
 # ------------------------------------------------------------ Fallen Tram Sign: slide under
 static func _tram_sign(L, live, dark: Material, paint: Material) -> void:
 	# the Scrapline viaduct's west lane: a tram billboard came down across it, its underside 1.2 m off the deck
-	var z0 := 55.0; var z1 := 58.6
+	var z0 := 59.5; var z1 := 63.1
 	L.box(Vector3(-2.15, 1.33, (z0 + z1) / 2), Vector3(3.7, 0.26, z1 - z0), paint)
 	L.box(Vector3(-2.15, 1.47, (z0 + z1) / 2), Vector3(3.5, 0.04, z1 - z0 - 0.3), L.glow_warm, false)
 	for z in [z0 + 0.3, z1 - 0.3]:   # its crumpled legs at the lane's inner edge
@@ -63,12 +63,11 @@ static func _tram_sign(L, live, dark: Material, paint: Material) -> void:
 	lab.modulate = Color(0.15, 0.12, 0.1); lab.outline_size = 0; lab.rotation = Vector3(-PI / 2, -PI / 2, 0)
 	lab.position = Vector3(-2.15, 1.5, (z0 + z1) / 2); L.add_child(lab)
 	# chalk on the deck: scuffs and an arrow on both sides
-	L.label("SLIDE  >>", Vector3(-2.1, 0.0, z1 + 4.5), 0.9, Color(1, 1, 0.92), -PI / 2)
-	L.label("<<  SLIDE", Vector3(-2.1, 0.0, z0 - 4.5), 0.9, Color(1, 1, 0.92), -PI / 2)
-	L.label("= = =", Vector3(-2.1, 0.0, z1 + 0.8), 1.0, Color(0.9, 0.9, 0.85), 0.0)
+	L.label("-  SLIDE  -", Vector3(-2.1, 0.0, z0 - 4.5), 0.9, Color(1, 1, 0.92), -PI / 2)
+	L.label("= = =", Vector3(-2.1, 0.0, z0 - 0.8), 1.0, Color(0.9, 0.9, 0.85), 0.0)
 	_cache(L, live, "sign", Vector3(-3.3, 0.0, (z0 + z1) / 2), PI / 2, 0.55)
 	L.pickup_spots.append({ kind = "washer", id = "sec_sign", pos = Vector3(-2.0, 0.55, (z0 + z1) / 2) })
-	live.lines.append({ pos = Vector3(-2, 0, z1 + 3.0), r = 6.0, key = "sign", text = "Something shiny under that sign. Dash, then keep holding it - slide!" })
+	live.lines.append({ pos = Vector3(-2, 0, z0 - 3.5), r = 6.0, key = "sign", text = "Something shiny under that sign. Dash, then keep holding it - slide!" })
 
 # ------------------------------------------------------------ Twin Lines: rail hop to a bonus roost
 static func _twin_lines(L, live, dark: Material, deck: Material) -> void:
@@ -119,7 +118,7 @@ static func traversal_cases(_moves: Dictionary) -> Dictionary:
 	return {
 		secret_flue_kick = [Vector3(3, 0.1, -22.75), PI, kick, 6.2, Rect2(0.5, -28.7, 5, 5), true, 4.0],
 		# run, dash and hold it: slide under the fallen sign (standing, he can't get past it)
-		secret_sign_slide = [Vector3(-2.1, 0.1, 64), PI, [[0.0, "move_forward", true], [0.2, "dash", true], [1.5, "dash", false], [1.5, "move_forward", false]], 0.0, Rect2(-5, 34, 10, 20), true, 3.0],
+		secret_sign_slide = [Vector3(-2.1, 0.1, 52), 0.0, [[0.0, "move_forward", true], [0.2, "dash", true], [0.9, "dash", false], [0.9, "move_forward", false]], 0.0, Rect2(-4, 63.4, 4, 3.6), true, 3.0],
 		# ride the near line, hop across to its twin, ride it to the roost
 		secret_twin_hop = [Vector3(7, 0.1, 38.5), 0.0, [[0.0, "move_forward", true], [1.0, "jump", true], [1.0, "move_left", true], [1.05, "jump", false], [1.4, "move_left", false], [3.0, "move_forward", false]], 4.0, Rect2(10.3, 76.25, 6, 7.5), true, 6.0],
 		# ride the pop line and jump right at its end: the pop carries him up onto the ledge
