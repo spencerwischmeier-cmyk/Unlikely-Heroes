@@ -5,6 +5,7 @@ extends Node
 ##   boss2   as boss, then knocks it to 50% after the intro: watch the jib rip and phase 2
 ##   crew    a Work Crew of three marches at Vesk in the empty arena and builds barricades
 ##   bots    Scrap Rollers and Tin Hornets in the arena
+##   skirmish  with --at=lantern|gangway|cableway: no arena, the route skirmish there is fought (use --et-bot)
 ##   mix     a Work Crew plus a Scrap Roller, a Plated Roller and a Tin Hornet
 ##   plated  three Plated Rollers (armoured: bolts glance off, a wrench/stomp/slam cracks the shell)
 ##   tour    the whole boss fight in order: intro, a magnet slam, the phase change, a jib sweep that
@@ -80,6 +81,7 @@ func _setup() -> void:
 	arena = Game.level.islands.get("arena", Rect2(-18, -112, 36, 30))
 	if flags.has("probe"): _probe_edges.call_deferred()
 	var c := arena.get_center()
+	if mode == "skirmish": return     # --enemy-test=skirmish --at=<route>: the autoplayer fights a route skirmish where Vesk starts
 	_place_player(Vector3(c.x, 0.1, arena.end.y - 3.0), PI)
 	if mode == "tour": _place_player(Vector3(c.x + 3.5, 0.1, c.y + 3.0), PI)
 	match mode:
@@ -112,6 +114,9 @@ func _check_done() -> void:
 	var why := ""
 	if boss:
 		if not is_instance_valid(boss) or (seen.has("dying") and boss.state == "off"): why = "boss defeated"
+	elif mode == "skirmish" and t > 3.0:
+		var rs: Node = Game.main.get_node_or_null("RouteSkirmish")
+		if rs and (rs.get("active") as Dictionary).is_empty() and int(rs.get("started")) > 0: why = "skirmish over"
 	elif mode in ["crew", "mix", "bots", "plated"] and t > 2.0:
 		if get_tree().get_nodes_in_group("bots").filter(func(b): return not b.dead).is_empty() \
 				and get_tree().get_nodes_in_group("crews").is_empty():
@@ -235,7 +240,11 @@ func _autoplay(dt: float) -> void:
 	_ap_hold("move_left", ap_strafe < 0.0); _ap_hold("move_right", ap_strafe > 0.0)
 	var roller_close: bool = best.has_method("_launch") and bd < 5.0
 	# near the arena edge (circle-strafing drifts outward): step back in toward the fight
+	if mode == "skirmish":     # the "arena" is the skirmish's own deck (the cableway station is only 8 m across)
+		var rs: Node = Game.main.get_node_or_null("RouteSkirmish")
+		if rs and not (rs.get("active") as Dictionary).is_empty(): arena = (rs.active.rect as Rect2).grow(3.5)
 	var edge := arena.size.x > 0.0 and not arena.grow(-4.5).has_point(Vector2(pp.x, pp.z)) and not flags.has("noedge")
+	if edge and mode == "skirmish": _ap_hold("move_left", false); _ap_hold("move_right", false)
 	_ap_hold("move_back", roller_close and best.get("state") != "fuse" and not edge)
 	_ap_hold("move_forward", edge)
 	ap_dash_cd -= dt
