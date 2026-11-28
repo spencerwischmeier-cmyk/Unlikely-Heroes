@@ -23,7 +23,7 @@ var envelope: Node3D
 var env_base := Vector3.ZERO
 var ships: Array = []      # [node, centre, radius, height, speed, phase]
 var lamps: Array = []      # [light, base energy, phase]
-var t := 0.0
+var t := 17.0   # the cable car starts out mid-span
 var _cam_check := 0.0
 var _near := true
 
@@ -46,6 +46,7 @@ func _setup(L: Node3D) -> void:
 	_airships()
 	for l in Look.lamps:
 		if is_instance_valid(l): lamps.append([l, (l as OmniLight3D).light_energy, randf() * 10.0])
+	print("[route-life] cable car %s, envelope %s, %d airships, %d flickering lamps" % [car != null, envelope != null, ships.size(), lamps.size()])
 
 # ------------------------------------------------------------------ the cable car
 func _cable_car(L: Node3D) -> void:
