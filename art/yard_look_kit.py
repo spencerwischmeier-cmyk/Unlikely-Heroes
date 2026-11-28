@@ -15,6 +15,9 @@ lettering), light_* (OmniLights), beam (floodlight aim).
                     gooseneck lamps (lettering in the game)
   yd_tool_cart      a wheeled tool cart: drawers, a vice, wrenches, an oil can
   yd_warn_sign      a yellow warning board on a post (joke text in the game)
+  yd_goliath        a goliath gantry over the lift bridge: lattice legs into the clouds, a striped box girder
+                    at 20 m with a sign board, sodium work lamps, an operator cab
+  yd_goliath_load   its trolley with a container slung on ropes (travels along the beam in the game)
 
 Run: python3 art/yard_look_kit.py [prop names...]      (pip bpy works headless)
 """
@@ -227,7 +230,67 @@ def warn_sign():
     p.finish()
 
 
-ALL = [pad, site_office, canteen, barrier, flood_tower, billboard, tool_cart, warn_sign]
+ALL = [pad, site_office, canteen, barrier, flood_tower, billboard, tool_cart, warn_sign]  # (+ the goliath below)
+
+
+def goliath():
+    """a goliath gantry over the lift bridge: two lattice legs 20.5 m apart (x +-10.25) standing on footings deep
+    in the clouds, a box-girder beam at 20 m, sodium work lamps under it, red beacons at the ends; the trolley
+    and its load are yd_goliath_load (they travel in the game)"""
+    p = Prop('yd_goliath'); y_ = K('paint', YEL); ir = K('metal', IRON); hz = K('paint', DARK)
+    S = 10.25; TOP = 20.0
+    for sx in (-1, 1):
+        x = sx * S
+        for dz in (-1.2, 1.2):
+            for dx in (-0.8, 0.8):
+                rod(p, (x + dx * 1.6, -26.0, dz * 1.4), (x + dx, TOP, dz), 0.12, y_)
+        for k in range(16):
+            y0 = -26.0 + k * (TOP + 26.0) / 16; y1 = y0 + (TOP + 26.0) / 16
+            rod(p, (x - 0.9, y0, -1.25), (x + 0.9, y1, -1.25), 0.05, ir)
+            rod(p, (x - 0.9, y0, 1.25), (x + 0.9, y1, 1.25), 0.05, ir)
+            rod(p, (x - 0.9, y1, -1.2), (x - 0.9, y1, 1.2), 0.04, ir)
+            rod(p, (x + 0.9, y1, -1.2), (x + 0.9, y1, 1.2), 0.04, ir)
+        # a hazard-striped knee brace up to the beam
+        rod(p, (x, TOP - 5.0, 0), (x - sx * 3.5, TOP, 0), 0.16, y_)
+    # the beam: a yellow box girder with hazard stripes along the bottom, a walkway on top
+    box(p, (2 * S + 4.0, 2.4, 2.2), y_, (0, TOP + 1.2, 0), b=0.06)
+    stripes(p, (2 * S + 4.0, 0.35, 0.06), (0, TOP + 0.2, 1.12), [YEL, DARK], 0, 36)
+    stripes(p, (2 * S + 4.0, 0.35, 0.06), (0, TOP + 0.2, -1.12), [YEL, DARK], 0, 36)
+    box(p, (2 * S + 4.0, 0.08, 1.0), K('metal', STEEL), (0, TOP + 2.45, 0.6), b=0.01)
+    for k in range(12):
+        x = -S - 1.5 + k * (2 * S + 3.0) / 11
+        rod(p, (x, TOP + 2.45, 1.1), (x, TOP + 3.4, 1.1), 0.025, y_)
+    rod(p, (-S - 2.0, TOP + 3.4, 1.1), (S + 2.0, TOP + 3.4, 1.1), 0.025, y_)
+    # the sign board on the front face (+Z), lettering in the game
+    box(p, (12.0, 1.7, 0.12), hz, (0, TOP + 1.2, 1.16), b=0.02)
+    p.mark('sign', (0, TOP + 1.2, 1.25))
+    # sodium work lamps under the beam
+    for i, x in enumerate((-6.0, 0.0, 6.0)):
+        box(p, (0.9, 0.3, 0.6), ir, (x, TOP - 0.15, 0.6), b=0.02)
+        box(p, (0.75, 0.05, 0.45), K('glow', 0xffa040), (x, TOP - 0.32, 0.6), b=0, seg=1)
+        p.mark('light_%d' % i, (x, TOP - 1.0, 0.6))
+    p.mark('lamp_l', (-S - 2.0, TOP + 2.6, 0))
+    p.mark('lamp_r', (S + 2.0, TOP + 2.6, 0))
+    # an operator's cab hung under the east end
+    box(p, (2.4, 2.0, 2.0), K('paint', ORANGE), (S - 3.0, TOP - 1.2, 0.2), b=0.05)
+    box(p, (2.2, 0.8, 0.05), K('glow', 0xffd9a0), (S - 3.0, TOP - 1.0, 1.22), b=0, seg=1)
+    p.finish()
+
+
+def goliath_load():
+    """the gantry's trolley with a container slung under it on four ropes (origin at the trolley, on the beam)"""
+    p = Prop('yd_goliath_load'); ir = K('metal', IRON)
+    box(p, (3.0, 1.2, 2.8), K('paint', DARK), (0, 0.4, 0), b=0.05)
+    for sx in (-1, 1): cyl(p, 0.4, 2.9, K('metal', STEEL), (sx * 0.9, 0.4, 0), RX, seg=12, b=0.01)
+    box(p, (2.2, 0.4, 1.4), K('paint', YEL), (0, -8.0, 0), b=0.04)
+    for sx in (-1, 1):
+        rod(p, (sx * 0.6, -0.2, 0), (sx * 0.6, -7.8, 0), 0.03, ir)
+        for sz in (-1, 1): rod(p, (sx * 0.8, -8.2, sz * 0.5), (sx * 2.6, -9.6, sz * 1.0), 0.02, ir)
+    container_box(p, (0, -11.0, 0), 0x2f6f9e, L=6.0, H=2.6, W=2.4)
+    p.finish()
+
+
+ALL += [goliath, goliath_load]
 
 if __name__ == '__main__':
     want = [a for a in sys.argv[1:] if not a.startswith('-')]
