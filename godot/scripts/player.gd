@@ -138,6 +138,9 @@ var sliding := false
 var low := false             # the short capsule is on (sliding, or still under something after a slide)
 var slide_vis := 0.0
 var slide_puff := 0.0
+var slide_rel := 0.0           # time since dash was let go mid-slide (a short grace so a thumb can move to JUMP)
+const SLIDE_GRACE := 0.12
+var cam_hold := 0.0           # > 0 just after a wall kick or rail hop: the camera does not swing after the flip
 var body_shape: CollisionShape3D
 var body_cap: CapsuleShape3D
 const SLIDE_MAX := 20.0
@@ -267,7 +270,7 @@ func _physics_process(dt: float) -> void:
 			_post(dt); return
 
 	# --- grind rails ---
-	rail_cool -= dt; last_rail_t -= dt
+	rail_cool -= dt; last_rail_t -= dt; cam_hold -= dt
 	if riding:
 		if jump_buf > 0.0:
 			jump_buf = 0.0; riding = false; rail_cool = 0.45
@@ -302,7 +305,7 @@ func _physics_process(dt: float) -> void:
 		dash_t -= dt
 		if dash_t <= 0.0 and grounded and not _no_slide:
 			if Input.is_action_pressed("dash") and hs > 8.0: _slide_start()
-			elif hs > 8.0: _hint("slide", "SLIDE", "Keep holding dash at the end of a dash to slide under gaps.")
+			elif hs > 8.0: _hint("slide", "SLIDE", "Keep holding %s at the end of a dash to slide under gaps." % _btn("dash"))
 	elif sliding and grounded:
 		_slide_step(dt, wish)
 	elif grounded:
@@ -387,7 +390,7 @@ func _physics_process(dt: float) -> void:
 			var wn := get_wall_normal()
 			if absf(wn.y) < 0.3 and (kick_n == Vector3.ZERO or Vector3(wn.x, 0, wn.z).normalized().dot(kick_n) < 0.5):
 				wall_t = 0.14; wall_n = Vector3(wn.x, 0, wn.z).normalized()
-				if not _no_wall_kick: _hint("wall_kick", "WALL KICK", "Out of jumps against a wall? Jump again to kick off it.")
+				if not _no_wall_kick: _hint("wall_kick", "WALL KICK", "Out of jumps against a wall? Press %s again to kick off it." % _btn("jump"))
 	else:
 		wall_t = 0.0; kick_n = Vector3.ZERO
 	if grounded:
@@ -431,14 +434,14 @@ func _physics_process(dt: float) -> void:
 ## Wall kick: with the double jump spent and a wall at his side, a jump kicks Vesk up and away from it.
 ## Kicks can zig-zag between two walls but never off the same wall twice running.
 func _wall_kick() -> void:
-	jump_buf = 0.0; wall_t = 0.0; kick_n = wall_n
+	jump_buf = 0.0; wall_t = 0.0; kick_n = wall_n; cam_hold = 0.6
 	velocity.x = wall_n.x * 7.5; velocity.z = wall_n.z * 7.5
 	velocity.y = 9.0
 	jump_cut = true; long_jump = false; ledge_used = false
 	face_yaw = atan2(wall_n.x, wall_n.z)
 	jet_burst = 0.8; flip_t = 0.0
 	FX.dust(global_position + Vector3(0, 0.9, 0) - wall_n * 0.35, 5, 0.6, wall_n + Vector3.UP * 0.3, 40.0)
-	Snd.play("double_jump", -4, 0.1); Snd.play("land", -10)
+	Snd.play("double_jump", -4, 0.1); Snd.play("move_wall_kick" if Snd.has_sound("move_wall_kick") else "land", -6 if Snd.has_sound("move_wall_kick") else -10, 0.08)
 	if OS.get_cmdline_user_args().has("--trace"): print("   WALL KICK n=%s at %s" % [wall_n, global_position])
 
 ## true when this ground jump comes right on a landing (within PERFECT_WIN) after real air time
@@ -455,8 +458,9 @@ func _perfect_landing() -> void:
 	hv = hv.normalized() * keep
 	velocity.x = hv.x; velocity.z = hv.y
 	FX.dust(global_position, 4, 0.6)
-	Snd.play("dash", -12, 0.05, 0.0, 1.3)
-	_hint("perfect", "PERFECT LANDING", "Jump right as you land to keep your speed.")
+	if Snd.has_sound("move_perfect_land"): Snd.play("move_perfect_land", -8, 0.03, 0.0)
+	else: Snd.play("dash", -12, 0.05, 0.0, 1.3)
+	_hint("perfect", "PERFECT LANDING", "Press %s right as you land to keep your speed." % _btn("jump"))
 	if OS.get_cmdline_user_args().has("--trace"): print("   PERFECT LANDING %.1f m/s at %s" % [keep, global_position])
 	land_age = 9.0; land_hs = 0.0
 
@@ -471,22 +475,23 @@ func _rail_trick(wish: Vector3) -> void:
 	if OS.get_cmdline_user_args().has("--trace"): print("   RAIL TRICK side=%.1f left=%.1f" % [side.length(), left])
 	if side.length() > 3.0:
 		velocity += side.normalized() * 6.5
-		last_rail = rail; last_rail_t = 0.8; rail_cool = 0.1
-		_hint("rail_switch", "RAIL HOP", "Steer as you jump off a rail to hop onto the next one.")
+		last_rail = rail; last_rail_t = 0.8; rail_cool = 0.1; cam_hold = 0.5
+		Snd.play("move_rail_hop" if Snd.has_sound("move_rail_hop") else "rail_spark", -6, 0.08, 0.1)
+		_hint("rail_switch", "RAIL HOP", "%s sideways and press %s on a rail to hop onto the next one." % [_btn("stick"), _btn("jump")])
 	elif left < 3.5:
 		var hv := Vector2(velocity.x, velocity.z) * 1.15
 		velocity.x = hv.x; velocity.z = hv.y; velocity.y += 2.0
 		jet_burst = 1.0
 		FX.sparks(global_position, Color(1, 0.8, 0.4), 12, 5.0)
-		Snd.play("dash", -6)
-		_hint("rail_pop", "RAIL POP", "Jump right at the end of a rail for a burst of speed.")
+		Snd.play("move_rail_pop" if Snd.has_sound("move_rail_pop") else "dash", -4 if Snd.has_sound("move_rail_pop") else -6)
+		_hint("rail_pop", "RAIL POP", "Press %s right at the end of a rail for a burst of speed." % _btn("jump"))
 	else:
-		_hint("rail_switch", "RAIL HOP", "Steer as you jump off a rail to hop onto the next one.")
+		_hint("rail_switch", "RAIL HOP", "%s sideways and press %s on a rail to hop onto the next one." % [_btn("stick"), _btn("jump")])
 
 func _slide_start() -> void:
-	sliding = true; _set_low(true)
+	sliding = true; _set_low(true); slide_rel = 0.0
 	Snd.play("land", -8, 0.1)
-	_hint("slide", "SLIDE", "Hold dash after a dash to slide: under gaps, faster down ramps. Jump out to keep the speed.")
+	_hint("slide", "SLIDE", "Hold %s after a dash to slide: under gaps, faster down ramps. Press %s mid-slide to jump out with the speed." % [_btn("dash"), _btn("jump")])
 
 ## Sliding: little friction, gravity pulls him faster down a slope, the stick steers gently. Lets go when
 ## dash is released or he slows down (he stands back up once there is headroom).
@@ -503,7 +508,8 @@ func _slide_step(dt: float, wish: Vector3) -> void:
 		v = Vector3(sin(turned), 0, cos(turned)) * v.length()
 	v = v.limit_length(SLIDE_MAX)
 	velocity.x = v.x; velocity.z = v.z
-	if (not Input.is_action_pressed("dash")) or v.length() < 4.0:
+	slide_rel = 0.0 if Input.is_action_pressed("dash") else slide_rel + dt
+	if slide_rel > SLIDE_GRACE or v.length() < 4.0:
 		sliding = false
 	slide_puff -= dt
 	if slide_puff <= 0.0 and not _no_move_fx:
@@ -529,6 +535,15 @@ func _hint(key: String, title: String, sub: String) -> void:
 	if Game.data.collected.get(k, false): return
 	Game.data.collected[k] = true
 	Game.hud.toast(title, sub, Color(0.55, 0.9, 1.0), 3.2, "up")
+
+## The button for an action as the player sees it right now: the on-screen button on touch, the pad
+## button with a controller (Xbox letters), the key on keyboard.
+func _btn(a: String) -> String:
+	if preload("res://scripts/device.gd").touch():
+		return { jump = "JUMP", dash = "DASH", stick = "Push the stick" }.get(a, a.to_upper())
+	if using_pad:
+		return { jump = "A", dash = "B", stick = "Push the stick" }.get(a, a.to_upper())
+	return { jump = "Space", dash = "Shift", stick = "Hold A or D" }.get(a, a.to_upper())
 
 ## A jump that comes up just short of a ledge (double jump already spent, Vesk pressed against its face
 ## and heading for it, the lip within LEDGE_MAX of his feet) pops him up onto it instead of sliding down.

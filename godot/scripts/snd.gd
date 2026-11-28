@@ -44,6 +44,19 @@ const LAYERS := {
 const BOSS_SFX := ["boss_armor_clang", "crane_jam_sputter", "boss_hiccup", "boss_phase_roar", "crane_alarm_whoop",
 	"crane_rearup_groan", "quake_crash", "quake_rumble", "armor_clatter"]
 var boss_sfx_off := OS.get_cmdline_user_args().has("--no-boss-sfx")
+## the Spot Welder's own cues and the new moves' (2026-11-28 round B). Their flags make has_sound() say no,
+## so callers' fallbacks ("x" if Snd.has_sound("x") else old) play the old sound for before/after.
+const WELDER_SFX := ["welder_torch_flare", "weld_bead_run", "weld_seam_cool", "welder_vent_steam", "welder_die"]
+const MOVE_SFX := ["move_wall_kick", "move_rail_hop", "move_rail_pop", "move_perfect_land", "slide_stone", "slide_metal",
+	"slide_wood", "slide_gravel"]
+var muted := {}
+func _init() -> void:
+	var a := OS.get_cmdline_user_args()
+	var sets := []
+	if a.has("--no-boss-sfx"): sets.append(BOSS_SFX)
+	if a.has("--no-welder-sfx"): sets.append(WELDER_SFX)
+	if a.has("--no-move-sfx"): sets.append(MOVE_SFX)
+	for st in sets: for n in st: muted[n] = true
 ## music lift (audio_director: FINAL WAVE and the boss's last stand): extra dB and a touch of speed on the playing track
 var music_lift := 0.0
 ## big hits briefly push the music down (how many dB), so they land with weight
@@ -111,11 +124,11 @@ func _dir() -> bool:
 	return director != null and is_instance_valid(director)
 
 func has_sound(n: String) -> bool:
+	if muted.has(n): return false
 	return streams.has(n) or groups.has(n)
 
 func _ok(n: String, gap: float) -> bool:
 	if not has_sound(n): return false
-	if boss_sfx_off and n in BOSS_SFX: return false
 	var now := Time.get_ticks_msec() / 1000.0
 	if now - last.get(n, -9.0) < gap: return false
 	last[n] = now; return true
@@ -171,7 +184,7 @@ func _play3(c: String, pos: Vector3, db: float, pitch: float, key: String) -> vo
 func _layers(n: String, db: float, pitch: float, pos) -> void:
 	for l in LAYERS.get(n, []):
 		var ln: String = l[0]
-		if not has_sound(ln) or (boss_sfx_off and ln in BOSS_SFX): continue
+		if not has_sound(ln): continue
 		var c := pick(ln)
 		if l[2] <= 0.0: _layer_now(c, db + l[1], pitch, ln, pos)
 		else: get_tree().create_timer(l[2], true, false, true).timeout.connect(_layer_now.bind(c, db + l[1], pitch, ln, pos))
@@ -182,7 +195,7 @@ func _layer_now(c: String, db: float, pitch: float, key: String, pos) -> void:
 
 ## A held loop (grind, glide, ambience). Fades in and out.
 func loop(n: String, on: bool, db := 0.0) -> void:
-	if not streams.has(n): return
+	if not streams.has(n) or muted.has(n): return
 	var p: AudioStreamPlayer = loops.get(n)
 	if p == null:
 		if not on: return
