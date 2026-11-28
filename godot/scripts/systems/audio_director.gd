@@ -88,7 +88,7 @@ func _ready() -> void:
 	calm = args.has("--calm-music")
 	Game.zone_cleared.connect(_on_zone_cleared)
 	Game.item_unlocked.connect(func(_id): Snd.sting("sting_unlock", -2.0))
-	Game.collectible_found.connect(func(_k, _id): Snd.sting("sting_secret", -3.0))
+	Game.collectible_found.connect(_on_found)
 	Game.bot_killed.connect(_on_bot_killed)
 	Game.zone_entered.connect(_on_zone_entered)
 	Game.cutscene_started.connect(func(id): cut_id = id)
@@ -332,6 +332,12 @@ func _update_combat(dt: float) -> void:
 			var now := Time.get_ticks_msec() / 1000.0
 			# the fight ended because the bots got scrapped (not a zone clear, not running away): a little "phew"
 			if Snd.adaptive and now - last_kill_t < 7.0 and now - last_clear_t > 10.0: Snd.sting("sting_calm", -5.0, 5.0)
+
+## a secret's cache opening gets its own small discovery sting (sfx/secret_found; `--no-secret-sting`: the old one)
+func _on_found(kind: String, _id: String) -> void:
+	if debug or OS.get_cmdline_user_args().has("--space-debug"): print("[audio] found ", kind, " ", _id, " secret_found=", Snd.has_sound("secret_found"))
+	if kind == "cache" and Snd.has_sound("secret_found"): Snd.play("secret_found", -3.0, 0.0, 0.0)
+	else: Snd.sting("sting_secret", -3.0)
 
 func _on_zone_cleared(id: String) -> void:
 	var kind := ""
