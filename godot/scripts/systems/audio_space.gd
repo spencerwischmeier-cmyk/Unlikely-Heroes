@@ -72,7 +72,7 @@ func _ready() -> void:
 	mast_on = not all_off and not args.has("--no-mast-amb")
 	if chief_on: Game.combat_event.connect(func(kind: String, at: Vector3):
 		if kind == "chief_down":
-			Snd.at("chief_defeat_deflate", at + Vector3(0, 1, 0), 2.0, 0.03, 0.5)
+			Snd.at("chief_defeat_deflate", at + Vector3(0, 1, 0), -1.0, 0.03, 0.5)
 			if debug: print("[audio-space] chief deflate"))
 	if debug: Snd.line_started.connect(func(id, sp, _t): print("[audio-space] line %s (%s) voiced=%s" % [id, sp, Snd.voice_player != null and Snd.voice_player.playing]))
 	if debug: print("[audio-space] route=%s cover=%s windup=%s" % [route_on, cover_on, windup_on])
@@ -158,7 +158,7 @@ func _update_routes(dt: float) -> void:
 				p = AudioStreamPlayer.new(); p.stream = s; p.bus = "Amb"; p.volume_db = -60.0; p.name = b
 				add_child(p); beds[b] = p
 			if not p.playing: p.play(randf() * maxf(p.stream.get_length() - 1.0, 0.0))
-			p.volume_db = float(ROUTE_BEDS[b][1]) + linear_to_db(bed_w[b])
+			Snd.set_db(p, float(ROUTE_BEDS[b][1]) + linear_to_db(bed_w[b]))   # only on a real change (snd.gd)
 		elif p and p.playing:
 			p.stop()
 
@@ -286,9 +286,9 @@ func _update_boss(dt: float) -> void:
 	var st := String(b.get("state"))
 	if st != boss_state:
 		match st:
-			"rip": Snd.at("boss_phase_roar", c, 5.0, 0.03, 1.0)
+			"rip": Snd.at("boss_phase_roar", c, 2.0, 0.03, 1.0)
 			"quake_wind": Snd.at("crane_rearup_groan", base + Vector3(0, 1, 0), 2.0, 0.05, 0.5)
-			"quake": Snd.at("quake_crash", base + Vector3(0, 0.5, 0), 5.0, 0.05, 0.5)
+			"quake": Snd.at("quake_crash", base + Vector3(0, 0.5, 0), 3.5, 0.05, 0.5)
 		if debug: print("[audio-space] boss state ", st)
 		boss_state = st
 	var rings: int = (b.get("quake_rings") as Array).size()
@@ -349,7 +349,7 @@ func _update_seams() -> void:
 			p.global_position = n.bead_pos() + Vector3(0, 0.15, 0)
 		elif p:
 			p.queue_free(); e[1] = null
-		if st == "cool" and e[2] == "run": Snd.at("weld_seam_cool", n.bead_pos() + Vector3(0, 0.1, 0), -4.0, 0.1, 0.1)
+		if st == "cool" and e[2] == "run": Snd.at("weld_seam_cool", n.bead_pos() + Vector3(0, 0.1, 0), -1.5, 0.1, 0.1)
 		e[2] = st
 
 func _on_node_added(n: Node) -> void:
@@ -373,9 +373,9 @@ func _update_chief() -> void:
 		if br != e[0]:
 			match br:
 				"fan_wind": Snd.at("chief_beacon_alarm", c + Vector3(0, 1.2, 0), 0.0, 0.03, 0.3)
-				"rev": Snd.at("chief_engine_rev", c, 2.0, 0.05, 0.3)
-				"charge": Snd.at("chief_skid_charge", c, 2.0, 0.05, 0.3)
-				"dazed": Snd.at("chief_bonk", c + Vector3(0, 0.8, 0), 3.0, 0.05, 0.3)
+				"rev": Snd.at("chief_engine_rev", c, -1.0, 0.05, 0.3)
+				"charge": Snd.at("chief_skid_charge", c, -1.5, 0.05, 0.3)
+				"dazed": Snd.at("chief_bonk", c + Vector3(0, 0.8, 0), 0.0, 0.05, 0.3)
 				"order": _chief_say(b, "weld" if String(b.get("order_kind")) == "weld" else "rally")
 			if debug: print("[audio-space] chief ", br)
 		var rf: bool = b.get("reinforced") == true
@@ -406,11 +406,12 @@ var birds_t := 10.0
 const FISH_STALLS := [Vector3(69.6, 1.4, 41.6), Vector3(104.4, 7.4, -36.6)]
 const MOORING := [Vector3(79.2, 1.6, 18.8), Vector3(95.3, 5.6, -13.6), Vector3(105.4, 7.6, -40.2)]
 
+## an ambient loop at a spot: on the Amb bus, so it ducks under dialogue, dips in the pause menu and muffles under cover
 func _loop3(n: String, pos: Vector3, db: float, unit: float, maxd: float, parent: Node) -> AudioStreamPlayer3D:
 	if not Snd.streams.has(n): return null
 	var s: AudioStream = Snd.streams[n].duplicate()
 	if "loop" in s: s.loop = true
-	var p := AudioStreamPlayer3D.new(); p.stream = s; p.bus = "World"; p.volume_db = db; p.unit_size = unit; p.max_distance = maxd
+	var p := AudioStreamPlayer3D.new(); p.stream = s; p.bus = "Amb"; p.volume_db = db; p.unit_size = unit; p.max_distance = maxd
 	p.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
 	parent.add_child(p); p.global_position = pos
 	p.play(randf() * maxf(s.get_length() - 1.0, 0.0))
@@ -485,7 +486,7 @@ func _update_mast(dt: float) -> void:
 		relay_t = randf_range(3.5, 8.0)
 		var r: Vector3 = MAST_RELAYS.pick_random()
 		if r.distance_to(pp) < 24.0:
-			Snd.at("mast_relay_click", r, -3.0, 0.08, 0.3)
+			Snd.at("mast_relay_click", r, 1.0, 0.08, 0.3)
 			if debug: print("[audio-space] relay click ", r)
 	chatter_t -= dt
 	if chatter_t <= 0.0:
