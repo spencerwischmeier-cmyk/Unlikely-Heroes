@@ -61,6 +61,9 @@ func _ready() -> void:
 		_show_title.call_deferred()
 	if args.has("--auto-continue"): get_tree().create_timer(1.0, true).timeout.connect(func(): _start(true))
 	if args.has("--pause-menu"): get_tree().create_timer(1.2).timeout.connect(open_pause)
+	for a in args:
+		if a == "--moves-menu" or a.begins_with("--moves-menu="):
+			get_tree().create_timer(a.substr(13).to_float() if a.contains("=") else 1.2).timeout.connect(_moves_test)
 	if args.has("--settings"): get_tree().create_timer(1.2).timeout.connect(func(): open_pause(); _open_settings())
 
 # ---------------------------------------------------------------- audio buses + settings
@@ -116,7 +119,7 @@ func _process(dt: float) -> void:
 		bb.queue_redraw()
 	if state == "pause" and pause_art: pause_art.queue_redraw()
 	route_t -= dt
-	if route_t <= 0.0: route_t = 0.5; _route_snd()
+	if route_t <= 0.0: route_t = 0.5; _route_snd(); _note_bots()
 	# the cutscene player has its own subtitle label: hide it when subtitles are off
 	if not settings.subtitles:
 		if cutscenes == null: cutscenes = get_parent().get_node_or_null("Cutscenes")
@@ -137,11 +140,15 @@ func _input(e: InputEvent) -> void:
 				else: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE   # never trap the mouse (cutscenes etc.); a click recaptures it
 			"pause": close_pause(); get_viewport().set_input_as_handled()
 			"settings": _close_settings(); get_viewport().set_input_as_handled()
+			"moves": _close_moves(); get_viewport().set_input_as_handled()
+	elif state == "moves" and _moves_input(e):
+		get_viewport().set_input_as_handled()
 	elif e.is_action_pressed("ui_cancel") and not (e is InputEventKey):
 		# pad B backs out (Esc already handled as "pause")
 		match state:
 			"pause": close_pause(); get_viewport().set_input_as_handled()
 			"settings": _close_settings(); get_viewport().set_input_as_handled()
+			"moves": _close_moves(); get_viewport().set_input_as_handled()
 
 func _notification(what: int) -> void:
 	# alt-tab / clicking another window always frees the mouse
@@ -412,10 +419,12 @@ func _build_ui() -> void:
 	pause_art.add_child(pause_buttons)
 	pause_buttons.add_child(_button("RESUME", close_pause, "play"))
 	pause_buttons.add_child(_button("SETTINGS", _open_settings, "sliders"))
+	pause_buttons.add_child(_button("MOVES & BOT FILE", _open_moves, "star"))
 	pause_buttons.add_child(_button("RESTART FROM CHECKPOINT", _restart_checkpoint, "restart"))
 	pause_buttons.add_child(_button("QUIT TO TITLE", _quit_to_title, "home"))
 	pause_buttons.add_child(_button("QUIT GAME", func(): Game.save(); get_tree().quit(), "power"))
-	for b in pause_buttons.get_children(): (b as Control).custom_minimum_size = Vector2(440, 62)
+	pause_buttons.add_theme_constant_override("separation", 6)
+	for b in pause_buttons.get_children(): (b as Control).custom_minimum_size = Vector2(440, 58)
 	# ---- settings ----
 	settings_root = Control.new(); _full(settings_root); settings_root.visible = false; layer.add_child(settings_root)
 	var dim2 := ColorRect.new(); dim2.color = Color(0.0, 0.02, 0.05, 0.65); _full(dim2); dim2.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -438,6 +447,8 @@ func _build_ui() -> void:
 	var sh := _label(15, Color(0.8, 0.88, 0.95, 0.7), false)
 	sh.text = "Up / down to choose    left / right to change    Esc / B to go back"
 	sh.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; sv.add_child(sh)
+
+	_build_moves()
 
 ## Settings card: an empty box for the margins, with a HUD-style panel drawn behind its rows.
 func _panel_box() -> StyleBox:
@@ -581,3 +592,194 @@ static func _thousands(n: int) -> String:
 		out = "," + s.substr(s.length() - 3) + out
 		s = s.substr(0, s.length() - 3)
 	return s + out
+
+# ---------------------------------------------------------------- moves list + bot file
+## Pause > MOVES & BOT FILE: every move with the buttons for the device in use right now (touch
+## buttons, pad buttons or keys) and a line on what it does; and a tip for each bot Vesk has met
+## (a bot counts as met once it has been within 35 m of him; remembered in the save as "seen:<kind>").
+## Left / right (or the tabs) switch pages, up / down (or a drag) scroll, Esc / B goes back.
+## `--moves-menu` opens it after a moment and prints what it built (headless check).
+
+## [name, icon, button tokens, description]; "@x" tokens are actions drawn as keys, the rest small words
+const MOVES := [
+	["JUMP + JETPACK", "up", ["@jump", "x2"], "Hop, then press again in the air to fire the jetpack for a second jump."],
+	["GLIDE", "jet", ["@jump", "hold"], "After the jetpack jump, hold jump while falling to float down slowly."],
+	["DASH", "dash", ["@dash"], "A quick burst along the ground or through the air."],
+	["LONG JUMP", "dash", ["@dash", "then", "@jump"], "Jump straight out of a running dash to fly much further."],
+	["SLIDE", "dash", ["@dash", "hold"], "Keep holding dash as a dash ends: slide under low gaps and pick up speed downhill. Jump out to keep it."],
+	["WALL KICK", "up", ["@jump", "at a wall"], "Out of jumps against a wall? Jump again to kick off it. Bounce between two close walls to climb."],
+	["PERFECT LANDING", "star", ["@jump", "as you land"], "Jump the moment you touch down to keep your speed, and a little more."],
+	["RAIL GRIND", "bolt", ["land on a rail", "@dash"], "Land on or run onto a glowing rail to grind along it. Dash on the rail for a burst of speed."],
+	["RAIL HOP", "bolt", ["@stick", "+", "@jump"], "Steer sideways as you jump off a rail to hop across to a rail beside it."],
+	["RAIL POP", "bolt", ["@jump", "at the end"], "Jump right at the end of a rail for an extra burst of speed and height."],
+	["HOOK SWING", "flag", ["@hook", "then", "@jump"], "Near a hook ring, latch on and swing. Jump to let go and fly on."],
+	["WRENCH COMBO", "hull", ["@melee", "x3"], "Three swings in a row: the third is a spinning finisher."],
+	["AIR SLAM", "hull", ["@melee", "high up"], "Swing high in the air to plunge down with a shockwave."],
+	["STOMP", "hull", ["land on a bot"], "Come down on a ground bot from above to stomp it."],
+	["CLOSE CALL", "dash", ["@dash", "through a shot"], "Dash through a shot at the last moment: time slows for a breath."],
+	["RETURN TO SENDER", "boss", ["@melee", "a Scrap Roller"], "Wrench a Scrap Roller to bat it away: it blows up on the next bot it hits."],
+]
+## [seen key, name, colour, how to beat it]
+const BOTS := [
+	["roller", "SCRAP ROLLER", Color(1.0, 0.55, 0.3), "Rolls at you and blows up. Step out of the red ring, or wrench it back at its friends."],
+	["plated", "PLATED ROLLER", Color(0.75, 0.8, 0.9), "Bolts just TINK off. Crack the plates with a heavy hit (wrench, stomp, air slam, lobber), then finish it."],
+	["hornet", "TIN HORNET", Color(1.0, 0.8, 0.3), "Circles and shoots. When its red aim line freezes, sidestep or jump. Hit it while it charges to stagger it."],
+	["welder", "SPOT WELDER", Color(0.55, 0.85, 1.0), "Welds a line along the floor at you: hop the bead or step off the chalk. After three seams it overheats: wrench it then."],
+	["crew", "WORK CREW", Color(1.0, 0.75, 0.25), "Three hard-hats build barricades and fire rivets over them. Get round the side, and move when a hat lamp flares."],
+	["chief", "CREW CHIEF", Color(1.0, 0.45, 0.3), "Runs a squad. Step out of its red charge lane: if it hits a wall it is dazed and takes double damage."],
+	["crane", "CRANE BOT", Color(1.0, 0.35, 0.3), "Leave the red ring before the magnet drops, and wrench its Scrap Rollers back into the crane for big damage."],
+]
+## per device: keyboard, pad, touch
+const KEYS := {
+	jump = ["Space", "A", "JUMP"], dash = ["Shift", "B", "DASH"], melee = ["F", "X", "HIT"], hook = ["E", "Y", "USE"],
+	stick = ["A / D", "L-STICK", "STICK"],
+}
+
+var moves_root: Control
+var moves_scroll: ScrollContainer
+var moves_list: VBoxContainer
+var moves_tab := "moves"
+var moves_tabs: Array = []
+var moves_dev := 0
+var _rows_drawn := 0      # (for --moves-menu)
+
+func _build_moves() -> void:
+	moves_root = Control.new(); _full(moves_root); moves_root.visible = false; layer.add_child(moves_root)
+	var dim := ColorRect.new(); dim.color = Color(0.0, 0.02, 0.05, 0.7); _full(dim); dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	moves_root.add_child(dim)
+	var card := PanelContainer.new(); card.add_theme_stylebox_override("panel", _panel_box())
+	_center(card, Vector2(1180, 690)); moves_root.add_child(card)
+	card.draw.connect(_draw_card.bind(card))
+	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 10); card.add_child(v)
+	var top := HBoxContainer.new(); top.add_theme_constant_override("separation", 12); v.add_child(top)
+	for t in [["MOVES", "moves", "up"], ["BOT FILE", "bots", "boss"]]:
+		var b := _button(t[0], _moves_show.bind(t[1]), t[2]); b.custom_minimum_size = Vector2(300, 58)
+		b.set_meta("tab", t[1]); top.add_child(b); moves_tabs.append(b)
+	var fill := Control.new(); fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL; top.add_child(fill)
+	var back := _button("BACK", _close_moves, "home"); back.custom_minimum_size = Vector2(240, 58); top.add_child(back)
+	moves_scroll = ScrollContainer.new(); moves_scroll.custom_minimum_size = Vector2(1090, 520)
+	moves_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	moves_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.add_child(moves_scroll)
+	moves_list = VBoxContainer.new(); moves_list.add_theme_constant_override("separation", 8)
+	moves_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	moves_scroll.add_child(moves_list)
+	var hint := _label(15, Color(0.8, 0.88, 0.95, 0.7), false)
+	hint.text = "Left / right: page    Up / down or drag: scroll    Esc / B: back"
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(hint)
+
+## 0 keyboard, 1 pad, 2 touch
+func _device() -> int:
+	if preload("res://scripts/device.gd").touch(): return 2
+	if Game.player != null and "using_pad" in Game.player and Game.player.using_pad: return 1
+	return 0
+
+func _open_moves() -> void:
+	if state != "pause": return
+	state = "moves"
+	pause_root.visible = false
+	moves_root.visible = true
+	_moves_show(moves_tab)
+	Snd.play("ui_select", -6)
+
+func _close_moves() -> void:
+	moves_root.visible = false
+	state = "pause"; pause_root.visible = true; pause_buttons.get_child(2).grab_focus()
+	Snd.play("ui_back", -6)
+
+func _moves_show(tab: String) -> void:
+	moves_tab = tab
+	moves_dev = _device()
+	for c in moves_list.get_children(): c.queue_free()
+	var rows: Array = MOVES if tab == "moves" else BOTS
+	for i in rows.size():
+		var row := Control.new(); row.custom_minimum_size = Vector2(1070, 88)
+		row.mouse_filter = Control.MOUSE_FILTER_PASS   # drags fall through to the scroll (touch)
+		row.draw.connect((_draw_move_row if tab == "moves" else _draw_bot_row).bind(row, rows[i]))
+		moves_list.add_child(row)
+	moves_scroll.scroll_vertical = 0
+	for b in moves_tabs:
+		if b.get_meta("tab") == tab: (b as Button).grab_focus()
+
+## up / down scroll, left / right switch pages (focus stays on the tab buttons)
+func _moves_input(e: InputEvent) -> bool:
+	if e.is_action_pressed("ui_down"): moves_scroll.scroll_vertical += 96; return true
+	if e.is_action_pressed("ui_up"): moves_scroll.scroll_vertical -= 96; return true
+	if e.is_action_pressed("ui_right") or e.is_action_pressed("ui_left"):
+		_moves_show("bots" if moves_tab == "moves" else "moves"); Snd.play("ui_move", -8); return true
+	return false
+
+func _draw_move_row(row: Control, m: Array) -> void:
+	_rows_drawn += 1
+	var r := Rect2(Vector2(4, 4), row.size - Vector2(8, 8))
+	HD.panel(row, r, CYAN, 12, 0.0, 0.92)
+	var bc := Vector2(r.position.x + 40, r.get_center().y)
+	HD.badge(row, bc, 24, GOLD)
+	HD.icon(row, m[1], bc, 14, GOLD)
+	HD.text(row, font, Vector2(r.position.x + 80, r.position.y + 32), m[0], 23, Color(1, 0.88, 0.5), 0, 6)
+	_wrap(row, m[3], Vector2(r.position.x + 80, r.position.y + 56), 640, 16)
+	# the buttons, right-aligned: keycaps for actions, small words between
+	var pad := moves_dev == 1
+	var parts := []
+	var w := 0.0
+	for t in m[2]:
+		var s: String = t
+		if s.begins_with("@"):
+			var k: String = KEYS[s.substr(1)][moves_dev]
+			var kw := 36.0 if pad and k in ["A", "B", "X", "Y"] else maxf(34.0, font.get_string_size(k, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 18.0)
+			parts.append([true, k, kw]); w += kw + 10
+		else:
+			var tw := body.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+			parts.append([false, s, tw]); w += tw + 10
+	var x := r.end.x - 20 - w
+	var cy := r.get_center().y
+	for p in parts:
+		if p[0]: HD.keycap(row, Vector2(x + p[2] * 0.5, cy), p[1], pad)
+		else: HD.text(row, body, Vector2(x, cy + 6), p[1], 16, Color(0.85, 0.92, 1.0), 0, 4)
+		x += p[2] + 10
+
+func _draw_bot_row(row: Control, b: Array) -> void:
+	_rows_drawn += 1
+	var met := bot_seen(b[0])
+	var r := Rect2(Vector2(4, 4), row.size - Vector2(8, 8))
+	var col: Color = b[2] if met else Color(0.5, 0.55, 0.62)
+	HD.panel(row, r, col, 12, 0.0, 0.92 if met else 0.6)
+	var bc := Vector2(r.position.x + 40, r.get_center().y)
+	HD.badge(row, bc, 24, col, 1.0 if met else 0.7)
+	HD.icon(row, "boss" if met else "lock", bc, 14, col)
+	HD.text(row, font, Vector2(r.position.x + 80, r.position.y + 32), b[1] if met else "? ? ?", 23, col.lightened(0.25), 0, 6)
+	_wrap(row, b[3] if met else "Not met yet. Its tips go here once you run into one.", Vector2(r.position.x + 80, r.position.y + 56), 960, 16)
+
+func _wrap(ci: CanvasItem, s: String, pos: Vector2, width: float, size: int) -> void:
+	ci.draw_multiline_string_outline(body, pos, s, HORIZONTAL_ALIGNMENT_LEFT, width, size, 2, 4, HD.INK)
+	ci.draw_multiline_string(body, pos, s, HORIZONTAL_ALIGNMENT_LEFT, width, size, 2, Color(0.9, 0.96, 1.0))
+
+static func bot_seen(key: String) -> bool:
+	return Game.data.collected.get("seen:" + key, false)
+
+## twice a second: any bot within 35 m of Vesk counts as met (remembered in the save)
+func _note_bots() -> void:
+	if state != "" or Game.player == null or not is_instance_valid(Game.player): return
+	var pp: Vector3 = Game.player.global_position
+	for b in get_tree().get_nodes_in_group("bots") + get_tree().get_nodes_in_group("boss"):
+		if not (b is Node3D) or (b as Node3D).global_position.distance_to(pp) > 35.0: continue
+		var k := ""
+		if b.has_method("kind"):
+			k = b.kind()
+			if k == "roller" and b.get("plated") == true: k = "plated"
+			elif k == "crew_roller": k = "crew"
+		elif b.is_in_group("boss"): k = "crane"
+		if k == "" or bot_seen(k): continue
+		Game.data.collected["seen:" + k] = true
+		if Game.hud and Game.hud.has_method("toast_small"): Game.hud.toast_small("BOT FILE: tips added (pause menu)", CYAN)
+
+func _moves_test() -> void:
+	open_pause(); _open_moves()
+	await get_tree().process_frame
+	var n1 := moves_list.get_child_count()
+	_moves_show("bots")
+	for i in 3: await get_tree().process_frame
+	var met := BOTS.filter(func(b): return bot_seen(b[0])).size()
+	var seen := BOTS.filter(func(b): return bot_seen(b[0])).map(func(b): return b[0])
+	print("[menus] moves page: %d moves, %d bots (%d met: %s), device %d, rows drawn %d, state %s" % [n1, moves_list.get_child_count(), met, ", ".join(seen), moves_dev, _rows_drawn, state])
+	if DisplayServer.get_name() == "headless": get_tree().quit()

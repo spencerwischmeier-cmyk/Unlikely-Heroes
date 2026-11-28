@@ -47,8 +47,8 @@ static func _flue(L, live, brick: Material, dark: Material, deck: Material) -> v
 	_chalk(L, "KICK!", Vector3(3, 3.1, -21.82), PI, 0.9)
 	L.label("^ ^ ^", Vector3(3, 0.0, -22.75), 1.2, Color(1, 1, 0.92), PI / 2)
 	L.hint_sign("SIGNAL FLUE - out of jumps against a wall? Jump again to kick off it", Vector3(-0.8, 0, -29.6), PI / 2)
-	_cache(L, live, "flue", Vector3(4.4, 6.2, -27.6), PI / 2)
-	L.pickup_spots.append({ kind = "washer", id = "sec_flue", pos = Vector3(1.8, 7.0, -26.0) })
+	_cache(L, live, "flue", Vector3(3.0, 6.2, -26.5), PI / 2)          # where a climb lands
+	L.pickup_spots.append({ kind = "washer", id = "sec_flue", pos = Vector3(3.0, 7.0, -24.9) })
 	live.lines.append({ pos = Vector3(2, 0, -25), r = 7.0, key = "flue", text = "Two walls that close together? Bounce between them. Kick, kick, kick." })
 
 # ------------------------------------------------------------ Fallen Tram Sign: slide under
@@ -84,8 +84,8 @@ static func _twin_lines(L, live, dark: Material, deck: Material) -> void:
 	L.cyl(Vector3(13.3, 1.6, 80), 2.6, 0.15, 3.8, dark, 8)
 	L.box(Vector3(13.3, 4.02, 80), Vector3(6.05, 0.05, 7.55), L.glow_warm, false)
 	L.box(Vector3(13.3, 4.5, 83.65), Vector3(6, 1.0, 0.2), dark)             # a low parapet at the far end
-	_cache(L, live, "twin", Vector3(14.9, 4.0, 82.6), PI)
-	L.pickup_spots.append({ kind = "washer", id = "sec_twin", pos = Vector3(12.3, 4.8, 81.5) })
+	_cache(L, live, "twin", Vector3(12.8, 4.0, 82.9), 0.0)          # against the far parapet, in line with the rail
+	L.pickup_spots.append({ kind = "washer", id = "sec_twin", pos = Vector3(12.8, 4.8, 81.0) })
 	live.lines.append({ pos = Vector3(8, 0, 42), r = 6.0, key = "twin", text = "That near line's snapped. Hop to the other one before you run out of rail!" })
 
 # ------------------------------------------------------------ Pop Line: rail-end launch to a ledge
@@ -102,8 +102,8 @@ static func _pop_line(L, live, dark: Material, deck: Material) -> void:
 	L.box(c + Vector3(0, 0.75, 2.9), Vector3(6, 1.0, 0.2), dark)          # a low parapet on the far sides
 	L.box(c + Vector3(-2.9, 0.75, 0), Vector3(0.2, 1.0, 5.6), dark)
 	L.hint_sign("POP LINE - jump right at the end of the rail", Vector3(-27.5, 0, 35.9), 0.0)
-	_cache(L, live, "pop", c + Vector3(-1.8, 0.25, 1.9), PI * 0.75)
-	L.pickup_spots.append({ kind = "washer", id = "sec_pop", pos = c + Vector3(0.6, 1.05, -0.4) })
+	_cache(L, live, "pop", Vector3(-41.6, 4.8, 55.6), PI * 0.75)          # where the launch carries him
+	L.pickup_spots.append({ kind = "washer", id = "sec_pop", pos = Vector3(-40.7, 5.6, 54.4) })
 	live.lines.append({ pos = Vector3(-30, 0, 34), r = 5.0, key = "pop", text = "That line just stops. Jump right at the end and it'll fling you!" })
 
 # ------------------------------------------------------------ traversal cases (final coordinates)
@@ -116,13 +116,13 @@ static func traversal_cases(_moves: Dictionary) -> Dictionary:
 		kick.append([t, "jump", true]); kick.append([t + 0.05, "jump", false]); t += 0.1
 	kick.insert(5, [0.6, "move_forward", false])
 	return {
-		secret_flue_kick = [Vector3(3, 0.1, -22.75), PI, kick, 6.2, Rect2(0.5, -28.7, 5, 5), true, 4.0],
+		secret_flue_kick = [Vector3(3, 0.1, -22.75), PI, kick, 6.2, Rect2(0.5, -28.7, 5, 5), true, 4.0, ["cache:sec_flue", "washer:sec_flue"]],
 		# run, dash and hold it: slide under the fallen sign (standing, he can't get past it)
-		secret_sign_slide = [Vector3(-2.1, 0.1, 52), 0.0, [[0.0, "move_forward", true], [0.2, "dash", true], [0.8, "dash", false], [0.8, "move_forward", false]], 0.0, Rect2(-4, 63.4, 4, 3.6), true, 3.0],
+		secret_sign_slide = [Vector3(-2.1, 0.1, 52), 0.0, [[0.0, "move_forward", true], [0.2, "dash", true], [0.8, "dash", false], [0.8, "move_forward", false]], 0.0, Rect2(-4, 63.4, 4, 3.6), true, 3.0, ["cache:sec_sign", "washer:sec_sign"]],
 		# ride the near line, hop across to its twin, ride it to the roost
-		secret_twin_hop = [Vector3(7, 0.1, 38.5), 0.0, [[0.0, "move_forward", true], [1.0, "jump", true], [1.0, "move_left", true], [1.05, "jump", false], [1.4, "move_left", false], [3.0, "move_forward", false]], 4.0, Rect2(10.3, 76.25, 6, 7.5), true, 6.0],
+		secret_twin_hop = [Vector3(7, 0.1, 38.5), 0.0, [[0.0, "move_forward", true], [1.0, "jump", true], [1.0, "move_left", true], [1.05, "jump", false], [1.4, "move_left", false], [4.6, "move_forward", false]], 4.0, Rect2(10.3, 76.25, 6, 7.5), true, 6.0, ["cache:sec_twin", "washer:sec_twin"]],
 		# ride the pop line and jump right at its end: the pop carries him up onto the ledge
-		secret_pop_line = [Vector3(-30, 0.1, 31.5), 0.0, [[0.0, "move_forward", true], [1.75, "jump", true], [1.85, "jump", false], [2.35, "move_forward", false]], 4.8, Rect2(-44.65, 50.35, 6, 6), true, 4.5],
+		secret_pop_line = [Vector3(-30, 0.1, 31.5), 0.0, [[0.0, "move_forward", true], [1.75, "jump", true], [1.85, "jump", false], [3.4, "move_forward", false]], 4.8, Rect2(-44.65, 50.35, 6, 6), true, 4.5, ["cache:sec_pop", "washer:sec_pop"]],
 	}
 
 # ------------------------------------------------------------ bits
@@ -151,12 +151,17 @@ class Live extends Node:
 			if Game.is_collected("cache", "sec_" + c.id): _open(c, false)
 
 	func _physics_process(dt: float) -> void:
-		_t -= dt
-		if _t > 0.0: return
-		_t = 0.2
 		var p = Game.player
 		if p == null: return
 		var pos: Vector3 = p.global_position
+		# caches every frame (a slide passes one in a few frames); the Dodger lines a few times a second
+		for c in caches:
+			if c.open: continue
+			if pos.distance_to(c.pos) < 1.6:
+				_open(c, true)
+		_t -= dt
+		if _t > 0.0: return
+		_t = 0.2
 		for l in lines:
 			if l.get("done", false): continue
 			if Vector2(pos.x - l.pos.x, pos.z - l.pos.z).length() < l.r and absf(pos.y - l.pos.y) < 4.0:
@@ -165,10 +170,6 @@ class Live extends Node:
 				if Game.data.collected.get(k, false) or OS.get_cmdline_user_args().has("--no-move-hints"): continue
 				Game.data.collected[k] = true
 				if Game.hud and Game.hud.has_method("_subtitle"): Game.hud._subtitle("", "dodger", l.text)
-		for c in caches:
-			if c.open: continue
-			if pos.distance_to(c.pos) < 1.6:
-				_open(c, true)
 
 	func _open(c: Dictionary, burst: bool) -> void:
 		c.open = true

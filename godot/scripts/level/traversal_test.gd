@@ -4,7 +4,8 @@ extends Node
 ## places Vesk, plays scripted input and prints PASS/FAIL with where he ended up. Added by the level
 ## only when the flag is given.
 
-# name: [start, yaw, script, expect_y, expect_rect, final := false, time_limit := 3.5 (8 for rail*/hooks*)]
+# name: [start, yaw, script, expect_y, expect_rect, final := false, time_limit := 3.5 (8 for rail*/hooks*),
+#        pickups := [] ("kind:id" keys, e.g. "washer:sec_flue", that must be collected by the end)]
 # Positions are the areas' ORIGINAL coordinates and are moved with the area by the Spread pass
 # (scripts/level/layout/spread.gd) unless `final` is true (the routes between areas are built in final space).
 # script steps: [time, action, press(bool)]; "hook" presses only fire once a hook is in reach
@@ -84,7 +85,14 @@ func _finish() -> void:
 	var pos := p.global_position
 	var r: Rect2 = c[4]
 	var ok: bool = r.grow(0.3).has_point(Vector2(pos.x, pos.z)) and absf(pos.y - c[3]) < 0.4
+	var missed := []
+	if c.size() > 7:
+		for key in c[7]:
+			var kv: PackedStringArray = String(key).split(":", true, 1)
+			if not Game.is_collected(kv[0], kv[1]): missed.append(key)
+	ok = ok and missed.is_empty()
 	var line := "[traverse] %s %s  end=(%.1f, %.1f, %.1f) want y=%.1f in %s" % ["PASS" if ok else "FAIL", order[cur], pos.x, pos.y, pos.z, c[3], r]
+	if c.size() > 7: line += ("  pickups ok" if missed.is_empty() else "  MISSED %s" % [missed])
 	print(line); results.append(ok)
 	if not ok:
 		var q := PhysicsRayQueryParameters3D.create(pos + Vector3(0, 0.5, 0), pos - Vector3(0, 2.0, 0)); q.exclude = [p.get_rid()]

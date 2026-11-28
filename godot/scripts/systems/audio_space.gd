@@ -26,7 +26,10 @@ extends Node
 ## - Docks (scripts/level/docks/docks_look.gd): a motor whine on each named crane that swells as it slews,
 ##   fish-market murmur at the two sky-fish stalls, rope creaks at the mooring posts and seabird flocks
 ##   overhead. `--no-docks-amb`.
-## `--no-audio-space` turns all of it off. `--space-debug` prints the state every 2 s; `--space-probe` visits the
+## - Signal Mast (scripts/level/mast/mast_look.gd): a transformer buzz over the line crew's yard, antenna hum
+##   at the antenna farm and up the spire, relay clicks from the junction cabinets and the station office,
+##   and short radio-chatter bleeps from the office and the kiosks. `--no-mast-amb`.
+## `--no-audio-space` turns all of it off. `--space-debug` prints the state every 2 s; `--space-at=x,y,z` drops Vesk on a spot; `--space-probe` visits the
 ## ground tour spots (scripts/level/ground/ground.gd TOUR), prints island / surface / route beds / cover there, and quits.
 
 ## bed -> [island name prefixes, dB at full weight]
@@ -66,6 +69,7 @@ func _ready() -> void:
 	cable_on = not all_off and not args.has("--no-cableway-hum")
 	chief_on = not all_off and not args.has("--no-chief-sfx")
 	docks_on = not all_off and not args.has("--no-docks-amb")
+	mast_on = not all_off and not args.has("--no-mast-amb")
 	if chief_on: Game.combat_event.connect(func(kind: String, at: Vector3):
 		if kind == "chief_down":
 			Snd.at("chief_defeat_deflate", at + Vector3(0, 1, 0), 2.0, 0.03, 0.5)
@@ -73,6 +77,7 @@ func _ready() -> void:
 	if debug: Snd.line_started.connect(func(id, sp, _t): print("[audio-space] line %s (%s) voiced=%s" % [id, sp, Snd.voice_player != null and Snd.voice_player.playing]))
 	if debug: print("[audio-space] route=%s cover=%s windup=%s" % [route_on, cover_on, windup_on])
 	if args.has("--space-probe"): _probe.call_deferred()
+	for a in args: if a.begins_with("--space-at="): _place.call_deferred(a.substr(11))
 	get_tree().node_added.connect(_on_node_added)
 	if cover_on:
 		Snd._fx(AudioServer.get_bus_index("Amb"), "AudioEffectLowPassFilter", {"cutoff_hz": 20500.0, "resonance": 0.5})
@@ -101,6 +106,7 @@ func _process(dt: float) -> void:
 	_update_seams()
 	if chief_on: _update_chief()
 	if docks_on: _update_docks(dt)
+	if mast_on: _update_mast(dt)
 	if debug:
 		dbg_t -= dt
 		if dbg_t <= 0.0:
@@ -222,6 +228,18 @@ func _windup(b: Node3D, key: String) -> void:
 		"crane_spray": Snd.at("enemy_windup_charge", c, 0.0, 0.04, 0.3)
 
 # ------------------------------------------------------------------ probe
+## `--space-at=x,y,z`: drops Vesk there after a second (to listen to one spot's ambience)
+func _place(xyz: String) -> void:
+	while not _level_ok(): await get_tree().create_timer(0.5).timeout
+	await get_tree().create_timer(1.5).timeout
+	var v := xyz.split_floats(",")
+	if v.size() != 3: return
+	for k in 10:   # a few frames: the start-of-level placement can still be settling
+		Game.input_locked = false
+		Game.player.global_position = Vector3(v[0], v[1], v[2]); Game.player.velocity = Vector3.ZERO
+		await get_tree().physics_frame
+	if debug: print("[audio-space] placed at ", Game.player.global_position)
+
 func _probe() -> void:
 	await get_tree().create_timer(1.5).timeout
 	if not _level_ok(): print("[audio-space] probe: no level"); get_tree().quit(1); return
@@ -420,7 +438,7 @@ func _update_docks(dt: float) -> void:
 		p.pitch_scale = 0.85 + 0.25 * float(e[3])
 	var pp: Vector3 = Game.player.global_position
 	var d := _director()
-	if debug and Engine.get_process_frames() % 180 == 0:
+	if debug and d and d.area == "docks" and Engine.get_process_frames() % 180 == 0:
 		print("[audio-space] docks area=%s cranes=%s" % [d.area if d else "?", crane_snd.map(func(e): return "%.2f" % e[3])])
 	var at_docks: bool = d != null and d.area == "docks"
 	rope_t -= dt
@@ -437,3 +455,43 @@ func _update_docks(dt: float) -> void:
 			var a := randf() * TAU
 			Snd.at("docks_skybirds", pp + Vector3(cos(a) * 14.0, randf_range(8.0, 14.0), sin(a) * 14.0), -4.0, 0.1, 1.0)
 			if debug: print("[audio-space] skybirds")
+
+# ------------------------------------------------------------------ Signal Mast
+var mast_on := true
+var mast_done := false
+var relay_t := 3.0
+var chatter_t := 6.0
+# final coordinates, from mast_look.gd (the yard, the antenna farm, the office, the kiosks)
+const MAST_YARD := Vector3(2.9, 6.6, -41.0)
+const MAST_FARM := Vector3(4.0, 11.0, -63.5)
+const MAST_RELAYS := [Vector3(2.4, 6.0, -41.0), Vector3(37.4, 4.0, -48.0), Vector3(26.0, 10.0, -57.7)]
+const MAST_RADIOS := [Vector3(26.0, 10.5, -57.0), Vector3(6.6, 7.0, -41.0), Vector3(1.6, 8.0, -61.2), Vector3(37.0, 5.0, -50.6)]
+
+func _update_mast(dt: float) -> void:
+	if not mast_done:
+		mast_done = true
+		if Game.level.get_node_or_null("MastLook") == null:
+			if debug: print("[audio-space] no MastLook under ", Game.level.name)
+			mast_on = false; return
+		_loop3("mast_transformer_buzz", MAST_YARD, -4.0, 3.5, 26.0, self)
+		_loop3("mast_antenna_hum", MAST_FARM, -6.0, 6.0, 45.0, self)
+		# the antenna spire (mast_build.gd's SPIRE, carried along by the Spread pass), up near its top
+		var sp: Vector3 = preload("res://scripts/level/layout/spread.gd").at(Vector3(20.6, 0.0, -40.6))
+		_loop3("mast_antenna_hum", Vector3(sp.x, 30.0, sp.z), -2.0, 10.0, 60.0, self)
+		if debug: print("[audio-space] mast: spire at ", sp)
+	var pp: Vector3 = Game.player.global_position
+	relay_t -= dt
+	if relay_t <= 0.0:
+		relay_t = randf_range(3.5, 8.0)
+		var r: Vector3 = MAST_RELAYS.pick_random()
+		if r.distance_to(pp) < 24.0:
+			Snd.at("mast_relay_click", r, -3.0, 0.08, 0.3)
+			if debug: print("[audio-space] relay click ", r)
+	chatter_t -= dt
+	if chatter_t <= 0.0:
+		chatter_t = randf_range(7.0, 15.0)
+		var c: Vector3 = MAST_RADIOS.pick_random()
+		var d := _director()
+		if c.distance_to(pp) < 28.0 and not (d and d.combat):
+			Snd.at("mast_radio_chatter", c, -5.0, 0.12, 1.0)
+			if debug: print("[audio-space] radio chatter ", c)
