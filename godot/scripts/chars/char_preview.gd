@@ -1,7 +1,7 @@
 extends SceneTree
 ## Character turntable shots in the game renderer, without loading the level (fast).
 ##   xvfb-run -a godot --path . --rendering-driver vulkan --resolution 960x540 -s res://scripts/chars/char_preview.gd -- \
-##       --out=/abs/shot.png --set=bots|welder|welder_tell|welder_seam|plated_before|plated_after|gizmart|dodger|dodger_moods|dodger_turn|grudd|crane [--frames=40]
+##       --out=/abs/shot.png --set=bots|welder|welder_tell|welder_seam|plated_before|plated_after|chief|gizmart|dodger|dodger_moods|dodger_turn|grudd|crane [--frames=40]
 ## Lights the set like Skyharbor at golden hour (warm low sun, blue sky fill).
 
 var out := "/tmp/char_preview.png"
@@ -72,6 +72,14 @@ func _initialize() -> void:
 				var r: Node3D = load("res://scripts/enemy_roller.gd").new(); r.set("plated", true)
 				root3.add_child(r); r.rotation.y = 0.5; actors.append(r)
 				_aim(cam, Vector3(0.4, 1.5, 3.4), Vector3(0, 0.6, 0))
+		"chief":
+			# the Crew Chief (megaphone up, giving an order) with its squad
+			var sb := StaticBody3D.new(); var cs := CollisionShape3D.new(); var bx := BoxShape3D.new(); bx.size = Vector3(40, 1, 40)
+			cs.shape = bx; cs.position.y = -0.5; sb.add_child(cs); root3.add_child(sb)
+			_add_script("res://scripts/enemy_chief.gd", Vector3(0, 0, 0), 0.25)
+			_add_script("res://scripts/enemy_roller.gd", Vector3(-1.9, 0, 0.9), 0.4)
+			_add_script("res://scripts/enemy_welder.gd", Vector3(1.9, 1.35, 0.6), -0.4)
+			_aim(cam, Vector3(0.3, 2.1, 6.4), Vector3(0, 1.0, 0))
 		"gizmart":
 			var g: Node3D = load("res://scripts/chars/gizmart_actor.gd").new(); root3.add_child(g)
 			g.rotation.y = 0.35
@@ -173,6 +181,11 @@ func _process(_dt: float) -> bool:
 		sm.pose(1.0, 3.2 if which == "welder_seam" else -1.0)
 	if which == "plated_after" and n == frames - 8:
 		actors[0].call("_crack", actors[0].global_position + Vector3(0.5, 0.5, 0.5), Vector3(-1, 0, -1), true)
+	if which == "chief" and n == 3:
+		for a in actors:
+			var c = a.get("cable")
+			if c: c.queue_free(); a.set("cable", null)
+		actors[0].horn.rotation.x = -0.9
 	if which == "break" and n == 6:
 		for a in actors: a.call("_burst")
 		for a in actors: a.visible = false

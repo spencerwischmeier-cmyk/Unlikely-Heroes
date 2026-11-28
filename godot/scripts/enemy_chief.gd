@@ -14,7 +14,7 @@ extends "res://scripts/enemy_crew_roller.gd"
 
 const NAME := "CREW CHIEF"
 const CHIEF_HP := 40.0
-const SCALE := 1.55
+const SCALE := 1.75
 const FAN_WIND := 0.4      # beacon flashing before the riveter starts cocking (then WIND 0.6)
 const REV_T := 0.9
 const CHARGE_T := 1.1
@@ -55,14 +55,16 @@ func _ready() -> void:
 	beacon = Node3D.new(); beacon.position = Vector3(0, 1.08, 0); head.add_child(beacon)
 	add_prop(beacon, cyl(0.07, 0.06, 0.09), Color(0.17, 0.19, 0.22), Vector3.ZERO, Vector3.ZERO, 0.7)
 	beacon_mat = add_prop(beacon, ball_mesh(0.085), Color(1, 0.55, 0.1), Vector3(0, 0.08, 0), Vector3.ZERO, 0.0, 3.0).material_override
-	horn = Node3D.new(); horn.position = Vector3(0.52, 0.55, 0.05); head.add_child(horn)
-	add_prop(horn, cyl(0.035, 0.16), Color(0.2, 0.2, 0.22), Vector3(0, -0.06, 0), Vector3.ZERO, 0.6)
-	var bell := add_prop(horn, cyl(0.15, 0.3, 0.05), Color(0.95, 0.95, 0.92), Vector3(0, 0.05, 0.16), Vector3(PI / 2, 0, 0), 0.3)
-	bell.scale = Vector3(1, 1, 1)
-	add_prop(horn, cyl(0.155, 0.04), Color(0.85, 0.2, 0.12), Vector3(0, 0.05, 0.3), Vector3(PI / 2, 0, 0), 0.3)
+	# the megaphone: held out at its side, bell turned outward so the cone reads in silhouette
+	var holder := Node3D.new(); holder.position = Vector3(0.55, 0.5, 0.05); holder.rotation.y = 0.75; head.add_child(holder)
+	horn = Node3D.new(); holder.add_child(horn)
+	add_prop(horn, cyl(0.035, 0.16), Color(0.2, 0.2, 0.22), Vector3(0, -0.08, 0), Vector3.ZERO, 0.6)
+	add_prop(horn, cyl(0.05, 0.12), Color(0.85, 0.2, 0.12), Vector3(0, 0.02, 0.02), Vector3(PI / 2, 0, 0), 0.3)
+	add_prop(horn, cyl(0.17, 0.32, 0.05), Color(0.95, 0.95, 0.92), Vector3(0, 0.02, 0.24), Vector3(PI / 2, 0, 0), 0.3)
+	add_prop(horn, cyl(0.175, 0.035), Color(0.85, 0.2, 0.12), Vector3(0, 0.02, 0.4), Vector3(PI / 2, 0, 0), 0.3)
 	var lbl := Label3D.new(); lbl.text = "CHIEF"; lbl.font_size = 40; lbl.outline_size = 8
 	lbl.modulate = Color(0.1, 0.1, 0.1); lbl.outline_modulate = Color(1, 0.85, 0.3)
-	lbl.position = Vector3(0, 0.93, 0.47); lbl.rotation.x = -0.35; lbl.pixel_size = 0.004
+	lbl.position = Vector3(0, 0.95, 0.43); lbl.rotation.x = -0.45; lbl.pixel_size = 0.004
 	head.add_child(lbl)
 	lane_mat = StandardMaterial3D.new(); lane_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	lane_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; lane_mat.albedo_color = Color(1, 0.2, 0.12, 0.0)
