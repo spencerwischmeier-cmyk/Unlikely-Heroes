@@ -361,7 +361,7 @@ static func _arch_garlands(root: Node3D) -> Array:
 
 # ------------------------------------------------------------------ surfaces
 static func _surf(kind: int, col: Color, moss: float, unit: bool, extra := {}) -> ShaderMaterial:
-	var m := ShaderMaterial.new(); m.shader = load(SURF_SHADER)
+	var m := ShaderMaterial.new(); m.shader = preload("res://scripts/level/compat_slots.gd").shader(SURF_SHADER)
 	m.set_shader_parameter("kind", kind)
 	m.set_shader_parameter("base_col", col)
 	m.set_shader_parameter("moss", moss)
@@ -370,7 +370,7 @@ static func _surf(kind: int, col: Color, moss: float, unit: bool, extra := {}) -
 	return m
 
 static func _steel(unit: bool) -> ShaderMaterial:
-	var m := ShaderMaterial.new(); m.shader = load(STEEL_SHADER)
+	var m := ShaderMaterial.new(); m.shader = preload("res://scripts/level/compat_slots.gd").shader(STEEL_SHADER)
 	m.set_shader_parameter("paint", Color(0.11, 0.25, 0.19))
 	m.set_shader_parameter("paint_metal", 0.15); m.set_shader_parameter("paint_rough", 0.4)
 	m.set_shader_parameter("chip", 0.75); m.set_shader_parameter("rust", 0.35); m.set_shader_parameter("streaks", 0.5)
@@ -399,7 +399,7 @@ static func _surfaces(K, root: Node3D) -> int:
 		elif gi is MeshInstance3D:
 			gi.material_override = pair[0]
 			var mesh: Mesh = (gi as MeshInstance3D).mesh
-			if mesh is BoxMesh: gi.set_instance_shader_parameter("box_half", (mesh as BoxMesh).size * 0.5)
+			if mesh is BoxMesh: preload("res://scripts/level/compat_slots.gd").set_box_half(gi, (mesh as BoxMesh).size * 0.5)
 		else: continue
 		n += 1
 	# a richer lawn

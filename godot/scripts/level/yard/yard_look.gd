@@ -84,6 +84,7 @@ func flush() -> void:
 		mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		if not big: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
+		preload("res://scripts/level/look_trim.gd").tune(mi, big)   # phones: shorter, no fade
 	batches.clear()
 
 func _process(dt: float) -> void:
