@@ -28,6 +28,7 @@ var last_total := -1
 var count_t := 0.0          # sprockets still count toward the fight for a moment after the clear
 var close_t := -10.0
 var stamp_t := 0.0
+var _cleared := false
 var stamp := {}
 var head: Font
 var body: Font
@@ -59,13 +60,21 @@ func _fight_zone(id: String) -> bool:
 	return false
 
 func _on_zone_entered(id: String) -> void:
-	if not _fight_zone(id): return
-	in_fight = true; fight_best = 0; fight_nuts = 0; fight_style = 0; count_t = 0.0
+	if _fight_zone(id): begin_fight()
 
 func _on_zone_cleared(id: String) -> void:
-	if not in_fight or not _fight_zone(id): return
+	if _fight_zone(id): finish_fight("FIGHT CLEAR")
+
+## Start counting a fight (story zones; route skirmishes call this too).
+func begin_fight() -> void:
+	if off: return
+	in_fight = true; fight_best = 0; fight_nuts = 0; fight_style = 0; count_t = 0.0
+
+## The fight is over: stamp `title` with its figures a moment later.
+func finish_fight(title: String) -> void:
+	if off or not in_fight: return
 	in_fight = false; count_t = 2.6     # the last sprockets still flying in count too
-	stamp = { best = fight_best, nuts = fight_nuts, style = fight_style }
+	stamp = { best = fight_best, nuts = fight_nuts, style = fight_style, title = title }
 	get_tree().create_timer(1.3).timeout.connect(_show_stamp)
 
 func _on_nuts(total: int) -> void:
@@ -115,8 +124,10 @@ func _process(dt: float) -> void:
 	if stamp_t > 0.0:
 		stamp_t -= dt
 		card.queue_redraw()
-	elif card.visible:
-		card.queue_redraw()
+		_cleared = false
+	elif not _cleared:
+		# one last redraw clears the stamp; after that the card stays still (it was redrawn every frame)
+		card.queue_redraw(); _cleared = true
 
 func _draw_stamp() -> void:
 	if stamp_t <= 0.0 or stamp.is_empty() or get_tree().paused: return
@@ -132,7 +143,7 @@ func _draw_stamp() -> void:
 	var r := Rect2(-w * 0.5, -h * 0.5, w, h)
 	var gold := Color(1.0, 0.82, 0.3)
 	HD.panel(card, r, gold, 14, 0.1, a * 0.95)
-	HD.text(card, head, Vector2(0, -6), "FIGHT CLEAR", 38, gold.lerp(Color.WHITE, 0.3), 1, 7, a)
+	HD.text(card, head, Vector2(0, -6), String(stamp.get("title", "FIGHT CLEAR")), 38, gold.lerp(Color.WHITE, 0.3), 1, 7, a)
 	var line := "BEST CHAIN x%d    +%d SPROCKETS" % [int(stamp.best), int(stamp.nuts)]
 	if int(stamp.style) > 0: line += "    STYLE x%d" % int(stamp.style)
 	HD.text(card, body, Vector2(0, 30), line, 17, Color(0.92, 0.94, 1.0), 1, 4, a)

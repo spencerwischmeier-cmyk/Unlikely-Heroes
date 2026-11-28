@@ -195,7 +195,7 @@ func _start(continue_game: bool) -> void:
 	else:
 		Game.reset_save()
 		Game.data.nuts = 0; Game.data.unlocked = {"arc_lancer": true}; Game.data.collected = {}; Game.data.completed = {}
-		Game.data.checkpoint = -1; Game.data.erase("weapons"); Game.data.erase("weapon"); Game.data.erase("gripes")
+		Game.data.checkpoint = -1; Game.data.erase("weapons"); Game.data.erase("weapon"); Game.data.erase("gripes"); Game.data.erase("skirmishes")
 		Game.data.erase("checkpoint_pos"); Game.data.erase("checkpoint_yaw")
 	if Game.combat and Game.combat.has_method("reload_from_save"): Game.combat.reload_from_save()
 	Game.add_nuts(0)
