@@ -32,6 +32,14 @@ const SPOTS := [
 	["docks_pier_c", Vector3(96.0, 6.1, -38.0), Vector3(100, 6, -40), 0.0, Vector3(84, 13, -24)],
 	["docks_cranes", Vector3(87.0, 4.1, -8.0), Vector3(92, 6, -12), 0.0, Vector3(101, 17, 5)],
 	["docks_blimp", Vector3(69.0, 0.1, 22.0), Vector3(84, 9, 18), 0.0, Vector3(66, 4, 26)],
+	# the Signal Mast look (scripts/level/mast/mast_look.gd)
+	["mast_gallery", Vector3(28.0, 8.1, -41.0), Vector3(20, 9, -50), 0.0, Vector3(31, 11.5, -33)],
+	["mast_wide", Vector3(28.0, 8.1, -41.0), Vector3(22, 8, -50), 0.0, Vector3(52, 20, -18)],
+	["mast_landing", Vector3(34.0, 3.1, -46.0), Vector3(26, 8, -50), 0.0, Vector3(42, 7, -36)],
+	["mast_west", Vector3(14.0, 8.1, -44.0), Vector3(22, 8, -48), 0.0, Vector3(2, 14, -34)],
+	["mast_north", Vector3(20.0, 8.1, -56.0), Vector3(20, 8, -46), 0.0, Vector3(14, 15, -72)],
+	["mast_office", Vector3(26.0, 8.1, -44.0), Vector3(25, 12, -58), 0.0, Vector3(31, 11, -37)],
+	["mast_farm", Vector3(14.0, 8.1, -44.0), Vector3(5, 7, -54), 0.0, Vector3(22, 15, -38)],
 	["viaduct_masts", Vector3(1.5, 0.1, 91.0), Vector3(0, 3.5, 66), -0.02],
 ]
 var only := []
