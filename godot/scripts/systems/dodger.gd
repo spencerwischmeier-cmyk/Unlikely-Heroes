@@ -193,7 +193,7 @@ func _bark(who: String, kind: String, chance: float) -> void:
 	Snd.bark(who, kind)
 	if who == "dodger": bark_cd = 4.0
 
-## Fight reactions (Plated Rollers, the Crane Bot's phase change and Quake Stomp): text barks in the
+## Fight reactions (Plated Rollers, Spot Welders, the Crane Bot's phase change and Quake Stomp): text barks in the
 ## subtitle strip, voiced, and a face. `--no-dodger-calls` turns them off.
 var call_cd := {}
 var calls_seen := {}
@@ -203,10 +203,14 @@ const CALLS := {
 	"plated_crack": [["Shell's off! Now it's just a regular grumpy ball."],
 		["Cracked it!", "Peeled like a tin of beans!", "Ha! No more armour for you."]],
 	"boss_phase2": [["It ripped its own arm off. That's... commitment. Grind the track rail!"], ["Here we go again!"]],
+	"welder_seen": [["Spot Welder! It torches a line across the floor. Hop the bead when it gets to you!"],
+		["Welder! Watch the chalk line!", "Hot bead coming! Hop!", "Sparky's back. Feet up!"]],
+	"welder_vent": [["It's overheated and venting! Smack it while it cools off!"],
+		["Steam's up! Wrench it!", "It's cooling off, get in there!", "Overheated! Now!"]],
 	"boss_quake": [["It's rearing up! Jump the shockwaves, jump!"], ["Jump! Jump!", "Shockwaves! Up, up!", "Rings again! Hop!"]],
 }
-const CALL_GAP := {"plated_seen": 25.0, "plated_crack": 12.0, "boss_phase2": 999.0, "boss_quake": 6.0}
-const CALL_FACE := {"plated_seen": "surprised", "plated_crack": "happy", "boss_phase2": "surprised", "boss_quake": "surprised"}
+const CALL_GAP := {"welder_seen": 25.0, "welder_vent": 10.0, "plated_seen": 25.0, "plated_crack": 12.0, "boss_phase2": 999.0, "boss_quake": 6.0}
+const CALL_FACE := {"welder_seen": "surprised", "welder_vent": "happy", "plated_seen": "surprised", "plated_crack": "happy", "boss_phase2": "surprised", "boss_quake": "surprised"}
 static var _no_calls := OS.get_cmdline_user_args().has("--no-dodger-calls")
 ## voice file kind per call (`--no-call-voice`: text only, as before)
 const CALL_VOICE := {"plated_seen": "plated", "plated_crack": "crack", "boss_phase2": "phase2", "boss_quake": "quake"}
