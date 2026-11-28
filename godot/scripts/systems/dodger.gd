@@ -207,10 +207,14 @@ const CALLS := {
 		["Welder! Watch the chalk line!", "Hot bead coming! Hop!", "Sparky's back. Feet up!"]],
 	"welder_vent": [["It's overheated and venting! Smack it while it cools off!"],
 		["Steam's up! Wrench it!", "It's cooling off, get in there!", "Overheated! Now!"]],
+	"chief_seen": [["That's the Crew Chief! Knock out the boss and the whole crew falls apart!"], ["The Chief again!"]],
+	"chief_rally": [["He's rallying them! Go for the Chief!"], ["Rally call! Hit the boss!", "He's whipping them up again!", "Megaphone! Ugh."]],
+	"chief_dazed": [["Ha! Bulldozed a railing. Hit him while he's seeing stars!"], ["He's dazed! Now!", "Wall one, Chief nil!", "Seeing stars! Hit him!"]],
+	"chief_down": [["Chief's down! Look at them run!"], ["Crew's scattering!"]],
 	"boss_quake": [["It's rearing up! Jump the shockwaves, jump!"], ["Jump! Jump!", "Shockwaves! Up, up!", "Rings again! Hop!"]],
 }
-const CALL_GAP := {"welder_seen": 25.0, "welder_vent": 10.0, "plated_seen": 25.0, "plated_crack": 12.0, "boss_phase2": 999.0, "boss_quake": 6.0}
-const CALL_FACE := {"welder_seen": "surprised", "welder_vent": "happy", "plated_seen": "surprised", "plated_crack": "happy", "boss_phase2": "surprised", "boss_quake": "surprised"}
+const CALL_GAP := {"chief_seen": 999.0, "chief_rally": 9.0, "chief_dazed": 8.0, "chief_down": 999.0, "welder_seen": 25.0, "welder_vent": 10.0, "plated_seen": 25.0, "plated_crack": 12.0, "boss_phase2": 999.0, "boss_quake": 6.0}
+const CALL_FACE := {"chief_seen": "surprised", "chief_rally": "angry", "chief_dazed": "happy", "chief_down": "happy", "welder_seen": "surprised", "welder_vent": "happy", "plated_seen": "surprised", "plated_crack": "happy", "boss_phase2": "surprised", "boss_quake": "surprised"}
 static var _no_calls := OS.get_cmdline_user_args().has("--no-dodger-calls")
 ## voice file kind per call (`--no-call-voice`: text only, as before)
 const CALL_VOICE := {"plated_seen": "plated", "plated_crack": "crack", "boss_phase2": "phase2", "boss_quake": "quake"}

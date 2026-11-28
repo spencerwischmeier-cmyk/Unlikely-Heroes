@@ -47,14 +47,14 @@ func _ready() -> void:
 	global_position = a
 	basis = Basis.looking_at(dir, Vector3.UP)
 	# the chalk preview: a thin dashed strip (a striped texture would cost a texture; dashes are boxes)
-	chalk_mat = _mat(Color(1.0, 0.85, 0.55, 0.0), 0.0, true)
+	chalk_mat = _mat(Color(0.55, 0.85, 1.0, 0.0), 0.0, true)     # arc-blue chalk: stands out on wood, stone and steel
 	chalk = MeshInstance3D.new(); chalk.material_override = chalk_mat; chalk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var dashes := ArrayMesh.new()
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var n := maxi(1, int(length / 0.6))
 	for i in n:
 		var z0 := -(i * 0.6 + 0.1); var z1 := z0 - 0.35
-		for v in [Vector3(-0.06, 0, z0), Vector3(0.06, 0, z0), Vector3(0.06, 0, z1), Vector3(-0.06, 0, z0), Vector3(0.06, 0, z1), Vector3(-0.06, 0, z1)]:
+		for v in [Vector3(-0.09, 0, z0), Vector3(0.09, 0, z0), Vector3(0.09, 0, z1), Vector3(-0.09, 0, z0), Vector3(0.09, 0, z1), Vector3(-0.09, 0, z1)]:
 			st.add_vertex(v + Vector3(0, 0.035, 0))
 	st.commit(dashes)
 	chalk.mesh = dashes
@@ -84,6 +84,16 @@ func bead_pos() -> Vector3:
 
 func hot() -> bool:
 	return state == "run"
+
+## Previews: hold a pose (chalk showing, or the bead `run_to` metres along) without simulating.
+func pose(preview_k: float, run_to := -1.0) -> void:
+	set_physics_process(false)
+	chalk_mat.albedo_color.a = 0.25 + 0.5 * preview_k
+	if run_to >= 0.0:
+		state = "run"; front = run_to; chalk_mat.albedo_color.a = 0.2
+		bead.visible = true; line.visible = true
+		bead.position = Vector3(0, 0.1, -front)
+		line.scale.z = maxf(0.01, front); line.position = Vector3(0, 0.03, -front * 0.5)
 
 ## Called by the welder when it is knocked out of the weld mid-preview: the seam fizzles.
 func fizzle() -> void:

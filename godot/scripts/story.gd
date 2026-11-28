@@ -12,7 +12,7 @@ extends Node
 ##
 ## Zone dictionary keys (all optional except id/rect):
 ##   id, name, rect (Rect2 on XZ), y (floor height, default 0), objective (shown while heading there),
-##   enter_lines / clear_lines (voice ids), waves (Array of {roller:int, plated:int, hornet:int, welder:int, crew:int}),
+##   enter_lines / clear_lines (voice ids), waves (Array of {roller:int, plated:int, hornet:int, welder:int, crew:int, chief:int}),
 ##   unlock_rails (Array of rail indexes), open_gates (Array of gate ids, calls level.open_gate),
 ##   power (Array of mover ids, calls level.power), grants (Array of item ids, Game.unlock),
 ##   relay_pos (Vector3), boss_pos (Vector3),
@@ -73,6 +73,12 @@ func play_cutscene(id: String) -> void:
 func start() -> void:
 	zones = Game.level.zones
 	debug_auto = OS.get_cmdline_user_args().has("--story-auto")
+	# --story-from=<zone id>: debug start, every zone before it counts as done (use with --at=<spot>)
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--story-from="):
+			for z in zones:
+				if z.id == a.substr(13): break
+				(Game.data.completed as Dictionary)["%s:%s" % [Game.data.level, z.id]] = true
 	Game.cutscene_started.emit("intro")
 	if Game.main.has_method("has_cutscenes") and Game.main.has_cutscenes():
 		await Game.cutscene_finished
@@ -130,7 +136,7 @@ func _physics_process(dt: float) -> void:
 		if wave < waves.size():
 			_spawn_wave(z, waves[wave]); wave += 1; wave_age = 0.0
 			var w: Dictionary = waves[wave - 1]
-			wave_size = int(w.get("roller", 0)) + int(w.get("plated", 0)) + int(w.get("hornet", 0)) + int(w.get("welder", 0)) + int(w.get("crew", 0)) * 3
+			wave_size = int(w.get("roller", 0)) + int(w.get("plated", 0)) + int(w.get("hornet", 0)) + int(w.get("welder", 0)) + int(w.get("chief", 0)) + int(w.get("crew", 0)) * 3
 			# pacing: a big wave earns a longer breather before the next one (a small one keeps the pressure on)
 			wave_delay = 1.2 if no_pacing else clampf(0.7 + 0.3 * wave_size, 0.9, 2.4)
 		elif alive.is_empty():
@@ -221,7 +227,7 @@ func _switched(z: Dictionary, sw: Node3D) -> void:
 func _spawn_in(r: Rect2, y: float, w: Dictionary) -> void:
 	var n := 0
 	var base := randf() * TAU
-	for kind in ["roller", "plated", "hornet", "welder", "crew"]:
+	for kind in ["roller", "plated", "hornet", "welder", "crew", "chief"]:
 		for i in int(w.get(kind, 0)):
 			alive.append(Game.main.spawn_bot(kind, _spawn_spot(r, y, base + TAU * float(n) / 5.0), r)); n += 1
 
