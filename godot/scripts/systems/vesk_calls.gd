@@ -19,6 +19,8 @@ var dodger_until := 0.0         # quiet until then (Dodger just spoke)
 var last_stamp := 0.0
 var last_clear := -99.0
 var skirmish_was := false
+var _tick := 0.0
+var every_frame := OS.get_cmdline_user_args().has("--no-lite-extra")
 var ring_seen := {}             # quake rings already judged
 var turn := {}                  # kind -> true when it's Vesk's turn to lead
 var counts := {}                # "kind:outcome" -> n (debug summary)
@@ -123,9 +125,13 @@ func _on_zone_cleared(id: String) -> void:
 	Snd.bark("vesk", "clear")
 	_count("clear:spoken_before_story")
 
-func _process(_dt: float) -> void:
+func _process(dt: float) -> void:
 	if not on or Game.main == null: return
 	if _talking(): last_busy = _now()
+	# 10 Hz is plenty for the checks below (two node lookups and a group query each time)
+	_tick -= dt
+	if _tick > 0.0 and not every_frame: return
+	_tick = 0.1
 	# FIGHT CLEAR / SKIRMISH CLEAR stamp (a story fight's clear is handled in _on_zone_cleared)
 	var fr: Node = Game.main.get_node_or_null("FightReward")
 	if fr and fr.get("stamp_t") != null:

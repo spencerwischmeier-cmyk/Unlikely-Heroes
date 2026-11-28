@@ -12,6 +12,10 @@ var _spark_mesh: Mesh
 var _fire_mesh: Mesh
 var _smoke_mesh: Mesh
 var _chunk_mesh: Mesh
+var _fade_curve: Curve
+## web/phone: one-shot bursts use fewer particles (Device.scale) and phones skip the explosion flash light;
+## `--no-lite-extra` turns that off
+var _lite_fx: bool = preload("res://scripts/device.gd").tier() != "pc" and not OS.get_cmdline_user_args().has("--no-lite-extra")
 
 func _ready() -> void:
 	var q := QuadMesh.new(); q.size = Vector2(0.12, 0.12)
@@ -58,7 +62,7 @@ func _emit(pos: Vector3, mesh: Mesh, mat: Material, amount: int, life: float, sp
 	var p := CPUParticles3D.new()
 	p.mesh = mesh
 	p.material_override = mat
-	p.amount = amount
+	p.amount = preload("res://scripts/device.gd").scale(amount, 1) if _lite_fx else amount
 	p.lifetime = life
 	p.one_shot = true
 	p.explosiveness = 0.95
@@ -69,8 +73,9 @@ func _emit(pos: Vector3, mesh: Mesh, mat: Material, amount: int, life: float, sp
 	p.scale_amount_min = scale.x; p.scale_amount_max = scale.y
 	p.damping_min = 1.0; p.damping_max = 3.0
 	if fade:
-		var cr := Curve.new(); cr.add_point(Vector2(0, 1)); cr.add_point(Vector2(1, 0))
-		p.scale_amount_curve = cr
+		if _fade_curve == null:
+			_fade_curve = Curve.new(); _fade_curve.add_point(Vector2(0, 1)); _fade_curve.add_point(Vector2(1, 0))
+		p.scale_amount_curve = _fade_curve   # one shared curve, not a new one per burst
 	p.local_coords = false
 	add_child(p)
 	p.global_position = pos
@@ -103,6 +108,7 @@ func explosion(pos: Vector3, scale := 1.0, chunk_mats: Array = []) -> void:
 	var c := _emit(pos, _chunk_mesh, chunk_mat, 12, 1.4, Vector2(4, 9) * scale, Vector3(0, -18, 0), Vector2(0.6, 1.8) * scale, 70, Vector3.UP, false)
 	c.angular_velocity_min = -720; c.angular_velocity_max = 720
 	c.particle_flag_rotate_y = true
+	if _lite_fx and preload("res://scripts/device.gd").phone(): ring(pos, Color(1, 0.7, 0.3), scale); return   # no flash light on phones
 	var light := OmniLight3D.new(); light.light_color = Color(1, 0.6, 0.25); light.light_energy = 8.0 * scale; light.omni_range = 9 * scale
 	add_child(light); light.global_position = pos
 	var tw := create_tween(); tw.tween_property(light, "light_energy", 0.0, 0.35); tw.tween_callback(light.queue_free)

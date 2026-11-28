@@ -56,6 +56,7 @@ func _init() -> void:
 	if a.has("--no-boss-sfx"): sets.append(BOSS_SFX)
 	if a.has("--no-welder-sfx"): sets.append(WELDER_SFX)
 	if a.has("--no-move-sfx"): sets.append(MOVE_SFX)
+	if a.has("--no-secret-sting"): sets.append(["secret_found"])
 	for st in sets: for n in st: muted[n] = true
 ## music lift (audio_director: FINAL WAVE and the boss's last stand): extra dB and a touch of speed on the playing track
 var music_lift := 0.0

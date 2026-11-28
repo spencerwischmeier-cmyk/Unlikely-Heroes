@@ -19,6 +19,13 @@ extends Node
 ##   terminal (positions as in scripts/level/routes/routes_look.gd _cableway). `--no-cableway-hum`.
 ## - Spot Welder seams (scripts/weld_seam.gd): a crackling bead loop that rides along with the bead while it
 ##   runs (weld_bead_run), then a sizzle with cooling ticks where it stopped (weld_seam_cool). `--no-welder-sfx`.
+## - Crew Chief (enemy_chief.gd), read off its moves: a beacon strobe alarm on the rivet-fan tell, an engine
+##   rev then a skid as the bulldoze charge goes, a dazed bonk when it hits a railing, megaphone orders in a
+##   library robot voice (audio/voice/chief_<rally|weld|everybody>_<n>, art/voice_chief.py) and a deflating
+##   flop when it's beaten. `--no-chief-sfx`.
+## - Docks (scripts/level/docks/docks_look.gd): a motor whine on each named crane that swells as it slews,
+##   fish-market murmur at the two sky-fish stalls, rope creaks at the mooring posts and seabird flocks
+##   overhead. `--no-docks-amb`.
 ## `--no-audio-space` turns all of it off. `--space-debug` prints the state every 2 s; `--space-probe` visits the
 ## ground tour spots (scripts/level/ground/ground.gd TOUR), prints island / surface / route beds / cover there, and quits.
 
@@ -57,6 +64,12 @@ func _ready() -> void:
 	windup_on = not all_off and not args.has("--no-windup-sfx")
 	debug = args.has("--space-debug")
 	cable_on = not all_off and not args.has("--no-cableway-hum")
+	chief_on = not all_off and not args.has("--no-chief-sfx")
+	docks_on = not all_off and not args.has("--no-docks-amb")
+	if chief_on: Game.combat_event.connect(func(kind: String, at: Vector3):
+		if kind == "chief_down":
+			Snd.at("chief_defeat_deflate", at + Vector3(0, 1, 0), 2.0, 0.03, 0.5)
+			if debug: print("[audio-space] chief deflate"))
 	if debug: Snd.line_started.connect(func(id, sp, _t): print("[audio-space] line %s (%s) voiced=%s" % [id, sp, Snd.voice_player != null and Snd.voice_player.playing]))
 	if debug: print("[audio-space] route=%s cover=%s windup=%s" % [route_on, cover_on, windup_on])
 	if args.has("--space-probe"): _probe.call_deferred()
@@ -86,6 +99,8 @@ func _process(dt: float) -> void:
 	if windup_on: _update_boss(dt)
 	if cable_on and not cable_done: _cableway()
 	_update_seams()
+	if chief_on: _update_chief()
+	if docks_on: _update_docks(dt)
 	if debug:
 		dbg_t -= dt
 		if dbg_t <= 0.0:
@@ -323,3 +338,102 @@ func _on_node_added(n: Node) -> void:
 	if not (n is Node3D) or n.get_script() == null: return
 	if (n.get_script() as Script).resource_path.ends_with("weld_seam.gd") and Snd.has_sound("weld_bead_run"):
 		seams[n.get_instance_id()] = [n, null, ""]
+
+# ------------------------------------------------------------------ Crew Chief
+var chief_on := true
+var chiefs := {}             # instance id -> [last brain, reinforced]
+var chief_voice: AudioStreamPlayer3D
+
+func _update_chief() -> void:
+	for b in get_tree().get_nodes_in_group("bots"):
+		var sc: Script = b.get_script()
+		if sc == null or not sc.resource_path.ends_with("enemy_chief.gd") or b.get("dead") == true: continue
+		var id: int = b.get_instance_id()
+		var e: Array = chiefs.get(id, ["", false])
+		var br := String(b.get("brain"))
+		var c: Vector3 = b.center()
+		if br != e[0]:
+			match br:
+				"fan_wind": Snd.at("chief_beacon_alarm", c + Vector3(0, 1.2, 0), 0.0, 0.03, 0.3)
+				"rev": Snd.at("chief_engine_rev", c, 2.0, 0.05, 0.3)
+				"charge": Snd.at("chief_skid_charge", c, 2.0, 0.05, 0.3)
+				"dazed": Snd.at("chief_bonk", c + Vector3(0, 0.8, 0), 3.0, 0.05, 0.3)
+				"order": _chief_say(b, "weld" if String(b.get("order_kind")) == "weld" else "rally")
+			if debug: print("[audio-space] chief ", br)
+		var rf: bool = b.get("reinforced") == true
+		if rf and not e[1]: _chief_say(b, "everybody")
+		chiefs[id] = [br, rf]
+
+func _chief_say(b: Node3D, kind: String) -> void:
+	var ids := []
+	for i in range(1, 5):
+		if ResourceLoader.exists("res://audio/voice/chief_%s_%d.ogg" % [kind, i]): ids.append("chief_%s_%d" % [kind, i])
+	if ids.is_empty(): return
+	if chief_voice == null:
+		chief_voice = AudioStreamPlayer3D.new(); chief_voice.bus = "World"; chief_voice.unit_size = 9.0; chief_voice.max_distance = 60.0
+		chief_voice.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
+		add_child(chief_voice)
+	chief_voice.stream = load("res://audio/voice/%s.ogg" % ids.pick_random())
+	chief_voice.volume_db = 2.0; chief_voice.pitch_scale = randf_range(0.97, 1.03)
+	chief_voice.global_position = b.center() + Vector3(0, 1.0, 0)
+	chief_voice.play()
+	if debug: print("[audio-space] chief says ", chief_voice.stream.resource_path.get_file())
+
+# ------------------------------------------------------------------ docks
+var docks_on := true
+var docks_done := false
+var crane_snd: Array = []    # [crane node, player, last yaw, level]
+var rope_t := 6.0
+var birds_t := 10.0
+const FISH_STALLS := [Vector3(69.6, 1.4, 41.6), Vector3(104.4, 7.4, -36.6)]
+const MOORING := [Vector3(79.2, 1.6, 18.8), Vector3(95.3, 5.6, -13.6), Vector3(105.4, 7.6, -40.2)]
+
+func _loop3(n: String, pos: Vector3, db: float, unit: float, maxd: float, parent: Node) -> AudioStreamPlayer3D:
+	if not Snd.streams.has(n): return null
+	var s: AudioStream = Snd.streams[n].duplicate()
+	if "loop" in s: s.loop = true
+	var p := AudioStreamPlayer3D.new(); p.stream = s; p.bus = "World"; p.volume_db = db; p.unit_size = unit; p.max_distance = maxd
+	p.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
+	parent.add_child(p); p.global_position = pos
+	p.play(randf() * maxf(s.get_length() - 1.0, 0.0))
+	return p
+
+func _update_docks(dt: float) -> void:
+	if not docks_done:
+		docks_done = true
+		var dl: Node = Game.level.get_node_or_null("DocksLook")
+		if dl == null: docks_on = false; return
+		for c in dl.get("cranes"):
+			var node: Node3D = c[0]
+			var p := _loop3("docks_crane_motor", node.global_position + Vector3(0, 9.0, 0), -40.0, 10.0, 70.0, self)
+			if p: crane_snd.append([node, p, node.rotation.y, 0.0])
+		for f in FISH_STALLS: _loop3("docks_fish_market", f, -5.0, 6.0, 38.0, self)
+		if debug: print("[audio-space] docks: %d cranes" % crane_snd.size())
+	for e in crane_snd:
+		var node: Node3D = e[0]
+		if not is_instance_valid(node): continue
+		var w := absf(angle_difference(float(e[2]), node.rotation.y)) / maxf(dt, 0.001)
+		e[2] = node.rotation.y
+		e[3] = move_toward(float(e[3]), clampf(w / 0.07, 0.0, 1.0), dt * 1.5)
+		var p: AudioStreamPlayer3D = e[1]
+		p.volume_db = -12.0 + linear_to_db(maxf(float(e[3]), 0.02))
+		p.pitch_scale = 0.85 + 0.25 * float(e[3])
+	var pp: Vector3 = Game.player.global_position
+	var d := _director()
+	if debug and Engine.get_process_frames() % 180 == 0:
+		print("[audio-space] docks area=%s cranes=%s" % [d.area if d else "?", crane_snd.map(func(e): return "%.2f" % e[3])])
+	var at_docks: bool = d != null and d.area == "docks"
+	rope_t -= dt
+	if rope_t <= 0.0:
+		rope_t = randf_range(5.0, 11.0)
+		var m: Vector3 = MOORING.pick_random()
+		if m.distance_to(pp) < 32.0:
+			Snd.at("docks_rope_creak", m, -2.0, 0.1, 0.5)
+			if debug: print("[audio-space] rope creak ", m)
+	birds_t -= dt
+	if birds_t <= 0.0:
+		birds_t = randf_range(14.0, 26.0)
+		if at_docks and not (d and d.combat):
+			var a := randf() * TAU
+			Snd.at("docks_skybirds", pp + Vector3(cos(a) * 14.0, randf_range(8.0, 14.0), sin(a) * 14.0), -4.0, 0.1, 1.0)
+			if debug: print("[audio-space] skybirds")
