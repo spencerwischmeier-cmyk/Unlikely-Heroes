@@ -147,7 +147,7 @@ void vertex() {
 	float ph = o.x * 0.37 + o.z * 0.53;
 	float w = mode < 0.5 ? clamp(-VERTEX.y * 2.0, 0.0, 1.0) : clamp((VERTEX.x - 0.12) * 1.3, 0.0, 1.0);
 	float s = sin(TIME * (mode < 0.5 ? 3.1 : 1.7) + ph + VERTEX.y * 1.3 + VERTEX.x * 2.0);
-	VERTEX.z += s * w * (mode < 0.5 ? 0.14 : 0.12);
+	VERTEX.z += s * w * (mode < 0.5 ? 0.14 : 0.06);
 	VERTEX.x += mode < 0.5 ? s * w * 0.04 : 0.0;
 }
 vec4 tri_a() {
