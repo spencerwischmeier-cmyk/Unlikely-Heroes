@@ -40,6 +40,10 @@ const SPOTS := [
 	["mast_north", Vector3(20.0, 8.1, -56.0), Vector3(20, 8, -46), 0.0, Vector3(14, 15, -72)],
 	["mast_office", Vector3(26.0, 8.1, -44.0), Vector3(25, 12, -58), 0.0, Vector3(31, 11, -37)],
 	["mast_farm", Vector3(14.0, 8.1, -44.0), Vector3(5, 7, -54), 0.0, Vector3(22, 15, -38)],
+	# the Dock Plaza hub
+	["plaza_hub", Vector3(0.0, 0.1, 50.0), Vector3(0, 1, 30), 0.0, Vector3(6, 16, 62)],
+	["plaza_north", Vector3(0.0, 0.1, 36.0), Vector3(-3, 3, 15), 0.0, Vector3(1.5, 2.6, 23.5)],
+	["plaza_south", Vector3(0.0, 0.1, 36.0), Vector3(-4.7, 3, 43), 0.0, Vector3(-0.5, 2.6, 35.5)],
 	["viaduct_masts", Vector3(1.5, 0.1, 91.0), Vector3(0, 3.5, 66), -0.02],
 ]
 var only := []
