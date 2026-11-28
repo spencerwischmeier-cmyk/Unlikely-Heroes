@@ -294,7 +294,7 @@ func _apply(dt: float) -> void:
 func _overlays() -> void:
 	black.color.a = fade
 	(vignette.material as ShaderMaterial).set_shader_parameter("amount", 0.55 * clampf(bars, 0, 1))
-	flash.color.a = white
+	flash.color.a = white * (0.35 if Game.reduce_flash else 1.0)
 	var vs := root_ui.size
 	var h := vs.y * 0.105 * bars
 	bar_top.position = Vector2.ZERO; bar_top.size = Vector2(vs.x, h)

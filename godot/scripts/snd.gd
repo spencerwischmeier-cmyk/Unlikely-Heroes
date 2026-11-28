@@ -58,6 +58,8 @@ func _init() -> void:
 	if a.has("--no-move-sfx"): sets.append(MOVE_SFX)
 	if a.has("--no-secret-sting"): sets.append(["secret_found"])
 	for st in sets: for n in st: muted[n] = true
+## footstep sets recorded softer than the rest (loudness audit: concrete ~7 dB, tile ~5 dB under stone/wood/metal)
+const STEP_TRIM := {"step_concrete": 5.0, "step_tile": 3.5}
 ## music lift (audio_director: FINAL WAVE and the boss's last stand): extra dB and a touch of speed on the playing track
 var music_lift := 0.0
 ## big hits briefly push the music down (how many dB), so they land with weight
@@ -155,6 +157,7 @@ func _free_player(arr: Array, n: String):
 
 func play(n: String, db := 0.0, pitch_var := 0.06, gap := 0.03, pitch_base := 1.0) -> void:
 	if n == "step_metal" and _dir(): n = "step_" + director.surface()
+	if n.begins_with("step_"): db += STEP_TRIM.get(n, 0.0)
 	if n == "land" and _dir(): director.landed(db)
 	if not _ok(n, gap): return
 	var pitch := pitch_base + randf_range(-pitch_var, pitch_var)
@@ -207,12 +210,33 @@ func loop(n: String, on: bool, db := 0.0) -> void:
 	p.set_meta("on", on); p.set_meta("want", db)
 	if on and not p.playing: p.play()
 
+## Each volume_db write on a playing AudioStreamPlayer hands the audio thread a freshly allocated
+## bus-volume block (the old one is freed a couple of frames later). Loops, music stems and beds were
+## rewritten every frame even when nothing changed (headless runs hundreds of frames a second), so
+## per-frame volumes go through set_db()/fade_db(): the player is only touched when the level moves
+## by DB_STEP (an inaudible step) or reaches its target. This also stopped a rare worker-thread crash
+## (a segfault copying a playback's bus names, about 4 in 45 long headless runs before, 0 in 150 after).
+const DB_STEP := 0.2
+func set_db(p: Node, db: float) -> void:
+	var cur: float = p.volume_db
+	if absf(cur - db) >= DB_STEP or (db <= -59.9 and cur != db): p.volume_db = db
+
+## move_toward for a player's volume: the exact level is kept in a meta, the player gets set_db()
+## (and the exact target once it gets there).
+func fade_db(p: Node, target: float, step: float) -> float:
+	var cur: float = move_toward(float(p.get_meta("_db", p.volume_db)), target, step)
+	p.set_meta("_db", cur)
+	if cur == target:
+		if float(p.volume_db) != target: p.volume_db = target
+	else: set_db(p, cur)
+	return cur
+
 func _process(dt: float) -> void:
 	for n in loops:
 		var p: AudioStreamPlayer = loops[n]
 		var target: float = (p.get_meta("want") + loop_extra.get(n, 0.0)) if p.get_meta("on") else -40.0
-		p.volume_db = move_toward(p.volume_db, target, dt * 60.0)
-		if not p.get_meta("on") and p.volume_db <= -39.5 and p.playing: p.stop()
+		var v := fade_db(p, target, dt * 60.0)
+		if not p.get_meta("on") and v <= -39.5 and p.playing: p.stop()
 	_music_process(dt)
 	_duck_process(dt)
 
@@ -351,8 +375,8 @@ func _music_process(dt: float) -> void:
 		var want := 1.0 if k == track else 0.0
 		tr.fade = move_toward(tr.fade, want, dt * tr.rate)
 		var p: AudioStreamPlayer = tr.p
-		p.volume_db = music_db + tr.db + linear_to_db(maxf(tr.fade, 0.001)) - sting_depth * sting_duck - impact \
-			+ (2.5 * music_lift if k == track else 0.0)
+		set_db(p, music_db + tr.db + linear_to_db(maxf(tr.fade, 0.001)) - sting_depth * sting_duck - impact \
+			+ (2.5 * music_lift if k == track else 0.0))
 		p.pitch_scale = 1.0 + (0.03 * music_lift if k == track else 0.0)
 		if tr.fade <= 0.0 and p.playing:
 			tr.pos = p.get_playback_position(); p.stop()

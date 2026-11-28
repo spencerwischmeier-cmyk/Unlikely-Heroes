@@ -282,10 +282,12 @@ func _damage_fx(dt: float) -> void:
 		turn.rotation.x = rock.x * 0.08; turn.rotation.z = rock.y * 0.08
 		for i in alarm_lights.size():
 			var l: OmniLight3D = alarm_lights[i]
-			if is_instance_valid(l): l.light_energy = maxf(0.0, sin(t * 5.0 + i * PI * 0.5)) * 2.5
+			# (flashing lights reduced in settings: a slow, dimmer swell instead of the sweep)
+			if is_instance_valid(l): l.light_energy = (0.6 + 0.4 * sin(t * 1.6 + i * PI * 0.5)) * 1.1 if Game.reduce_flash else maxf(0.0, sin(t * 5.0 + i * PI * 0.5)) * 2.5
 	if lamp_mat:
 		var alarm := phase == 2 or state in ["slam", "spray", "sweep_wind", "sweep", "crew", "stunned", "dying", "rip", "quake_wind"]
-		lamp_mat.emission_energy_multiplier = (9.0 if fmod(t, 0.36) < 0.18 else 1.0) if alarm else 0.6
+		if alarm and Game.reduce_flash: lamp_mat.emission_energy_multiplier = 2.5 + 1.5 * sin(t * 2.4)
+		else: lamp_mat.emission_energy_multiplier = (9.0 if fmod(t, 0.36) < 0.18 else 1.0) if alarm else 0.6
 	if state in ["off", "intro"] or stacks.is_empty(): return
 	# slam tell: the magnet crackles and its coil arcs while it charges over Vesk
 	if state == "slam" and randf() < dt * (14.0 if st_t < 0.6 else 6.0):

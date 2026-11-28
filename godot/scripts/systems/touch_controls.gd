@@ -291,10 +291,12 @@ func _process(dt: float) -> void:
 func _aim_assist(dt: float) -> void:
 	var cam = Game.cam
 	if cam == null or not cam.has_method("aim_dir"): return
+	var st: float = cam.assist_strength if "assist_strength" in cam else 1.0   # settings: off / low / full / strong
+	if st <= 0.0: return
 	var from: Vector3 = cam.camera.global_position
 	var fwd: Vector3 = cam.aim_dir()
 	var best: Node3D = null
-	var best_a := ASSIST_CONE
+	var best_a := ASSIST_CONE * (1.3 if st > 1.0 else 1.0)
 	for b in get_tree().get_nodes_in_group("bots"):
 		if not (b is Node3D) or b.is_in_group("dead") or not b.has_method("center"): continue
 		var to: Vector3 = b.center() - from
@@ -306,7 +308,7 @@ func _aim_assist(dt: float) -> void:
 	var to2: Vector3 = (best.center() - from).normalized()
 	var want_yaw := atan2(to2.x, to2.z)   # the rig looks along (sin yaw, cos yaw)
 	var want_pitch := asin(clampf(to2.y, -1.0, 1.0))
-	var k := 1.0 - exp(-6.0 * dt)
+	var k := 1.0 - exp(-6.0 * st * dt)
 	cam.yaw += angle_difference(cam.yaw, want_yaw) * k
 	cam.pitch = lerpf(cam.pitch, clampf(want_pitch, -0.7, 0.55), k * 0.6)
 

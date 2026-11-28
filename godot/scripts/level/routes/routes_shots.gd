@@ -40,6 +40,18 @@ const SPOTS := [
 	["mast_north", Vector3(20.0, 8.1, -56.0), Vector3(20, 8, -46), 0.0, Vector3(14, 15, -72)],
 	["mast_office", Vector3(26.0, 8.1, -44.0), Vector3(25, 12, -58), 0.0, Vector3(31, 11, -37)],
 	["mast_farm", Vector3(14.0, 8.1, -44.0), Vector3(5, 7, -54), 0.0, Vector3(22, 15, -38)],
+	# the Dock Plaza hub
+	["plaza_hub", Vector3(0.0, 0.1, 50.0), Vector3(0, 1, 30), 0.0, Vector3(6, 16, 62)],
+	["plaza_north", Vector3(0.0, 0.1, 36.0), Vector3(-3, 3, 15), 0.0, Vector3(1.5, 2.6, 23.5)],
+	["plaza_south", Vector3(0.0, 0.1, 36.0), Vector3(-4.7, 3, 43), 0.0, Vector3(-0.5, 2.6, 35.5)],
+	# the Crane Yard look (scripts/level/yard/yard_look.gd)
+	["yard_gate", Vector3(0.0, 0.1, -100.0), Vector3(0, 1, -106), 0.0, Vector3(16, 9, -86)],
+	["yard_gate_low", Vector3(-6.0, 0.1, -92.0), Vector3(-2, 2, -110), 0.0, Vector3(-6, 2.4, -90)],
+	["yard_row", Vector3(-44.0, 0.1, -110.0), Vector3(-44, 0, -122), 0.0, Vector3(-22, 14, -96)],
+	["yard_approach", Vector3(-6.0, 0.1, -70.0), Vector3(0, 3, -95), 0.0, Vector3(0, 14, -58)],
+	["yard_office", Vector3(0.0, 0.1, -100.0), Vector3(25, 3, -95), 0.0, Vector3(10, 6, -84)],
+	["yard_billboard", Vector3(-6.0, 0.1, -68.0), Vector3(-18, 7, -84), 0.0, Vector3(-5, 2.6, -66)],
+	["yard_wide", Vector3(0.0, 0.1, -100.0), Vector3(-20, 0, -115), 0.0, Vector3(30, 26, -70)],
 	["viaduct_masts", Vector3(1.5, 0.1, 91.0), Vector3(0, 3.5, 66), -0.02],
 ]
 var only := []
