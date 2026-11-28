@@ -74,7 +74,7 @@ func center() -> Vector3:
 func _build_plates() -> void:
 	armor = 3.0; nuts = 7; scrap_count = 12; pace *= 0.82
 	burst_color = Color(0.75, 0.85, 1.0)
-	plate_mat = StandardMaterial3D.new(); plate_mat.albedo_color = Color(0.46, 0.5, 0.56); plate_mat.metallic = 0.85; plate_mat.roughness = 0.32
+	plate_mat = StandardMaterial3D.new(); plate_mat.albedo_color = Color(0.6, 0.64, 0.7); plate_mat.metallic = 0.55; plate_mat.roughness = 0.4   # reads as steel without reflections too (compat)
 	plate_mat.emission_enabled = true; plate_mat.emission = Color.WHITE; plate_mat.emission_energy_multiplier = 0.0
 	flash_mats.append(plate_mat)
 	var rivet := StandardMaterial3D.new(); rivet.albedo_color = Color(0.85, 0.68, 0.3); rivet.metallic = 0.9; rivet.roughness = 0.3
@@ -89,11 +89,11 @@ func _build_plates() -> void:
 			r.position = Vector3(cos(a) * 0.22, 0.04, sin(a) * 0.22); pl.add_child(r)
 		host.add_child(pl); plates.append(pl)
 	if cap:
-		var brow := MeshInstance3D.new(); brow.mesh = box(Vector3(0.62, 0.13, 0.1)); brow.material_override = plate_mat
-		brow.position = Vector3(0, 0.96, 0.4); brow.rotation.x = -0.35; cap.add_child(brow); plates.append(brow)
+		var brow := MeshInstance3D.new(); brow.mesh = box(Vector3(0.5, 0.09, 0.07)); brow.material_override = plate_mat
+		brow.position = Vector3(0, 0.92, 0.44); brow.rotation.x = -0.5; cap.add_child(brow); plates.append(brow)
 		for x in [-0.5, 0.5]:
-			var ch := MeshInstance3D.new(); ch.mesh = box(Vector3(0.08, 0.3, 0.42)); ch.material_override = plate_mat
-			ch.position = Vector3(x, 0.72, 0.12); cap.add_child(ch); plates.append(ch)
+			var ch := MeshInstance3D.new(); ch.mesh = box(Vector3(0.05, 0.2, 0.3)); ch.material_override = plate_mat
+			ch.position = Vector3(x * 0.94, 0.74, 0.12); cap.add_child(ch); plates.append(ch)
 	break_parts = break_parts + plates
 
 ## The plates crack and burst off; it reels, then comes on angrier and quicker.

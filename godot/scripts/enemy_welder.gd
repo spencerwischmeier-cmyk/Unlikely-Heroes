@@ -61,7 +61,8 @@ func _build() -> void:
 	model = Node3D.new(); add_child(model)
 	body = Node3D.new(); model.add_child(body)
 	var mustard := Color(0.88, 0.63, 0.16)
-	var shell := add_prop(body, ball_mesh(0.42), mustard, Vector3.ZERO, Vector3.ZERO, 0.25)
+	var smooth := SphereMesh.new(); smooth.radius = 0.42; smooth.height = 0.84; smooth.radial_segments = 24; smooth.rings = 12
+	var shell := add_prop(body, smooth, mustard, Vector3.ZERO, Vector3.ZERO, 0.25)
 	shell.scale = Vector3(1.12, 0.82, 1.0)
 	add_prop(body, cyl(0.47, 0.09), Color(0.08, 0.08, 0.09), Vector3(0, -0.04, 0), Vector3.ZERO, 0.3)   # hazard band
 	# the welding mask: a dark hinged plate with a narrow visor slit
@@ -69,8 +70,8 @@ func _build() -> void:
 	add_prop(mask, box(Vector3(0.5, 0.3, 0.08)), Color(0.2, 0.22, 0.24), Vector3(0, -0.03, 0.08), Vector3.ZERO, 0.5)
 	add_prop(mask, box(Vector3(0.5, 0.06, 0.12)), Color(0.88, 0.63, 0.16), Vector3(0, 0.13, 0.08), Vector3.ZERO, 0.3)   # brim
 	for x in [-0.29, 0.29]: add_prop(mask, cyl(0.05, 0.06), Color(0.15, 0.16, 0.18), Vector3(x, 0.0, 0.0), Vector3(0, 0, PI / 2), 0.7)
-	visor = add_eye(mask, Vector3(0, -0.02, 0.14), 0.06, Color(1, 0.62, 0.15), 5.0, 0.4)
-	(eyes[-1].node as Node3D).scale.x = 3.2
+	visor = add_eye(mask, Vector3(0, -0.02, 0.13), 0.045, Color(1, 0.62, 0.15), 3.0, 0.4)
+	(eyes[-1].node as Node3D).scale.x = 4.2
 	# gas bottle on its back (glows with heat) and a little steam stack on top
 	bottle = Node3D.new(); bottle.position = Vector3(0, 0.08, -0.4); bottle.rotation.x = -0.3; body.add_child(bottle)
 	var bm := add_prop(bottle, cyl(0.13, 0.5), Color(0.72, 0.18, 0.14), Vector3.ZERO, Vector3.ZERO, 0.35, 0.01)
@@ -155,7 +156,7 @@ func _physics_process(dt: float) -> void:
 		"aim":
 			# hold still, torch flaring, mask down
 			var k := 1.0 - clampf(st_t / AIM_T, 0.0, 1.0)
-			tip_mat.emission_energy_multiplier = 2.0 + k * 10.0
+			tip_mat.emission_energy_multiplier = 2.0 + k * 5.0
 			if tip_light: tip_light.light_energy = k * 2.5
 			if st_t <= 0.0: _spit()
 		"weld":

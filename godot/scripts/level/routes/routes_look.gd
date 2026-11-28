@@ -177,7 +177,8 @@ static func build(L: Node3D) -> void:
 	var t0 := Time.get_ticks_msec()
 	_L = L
 	root = Node3D.new(); root.name = "RoutesLook"; L.add_child(root)
-	n_lights = 0; n_props = 0; lamps.clear()
+	n_lights = 0; n_props = 0
+	lamps = lamps.filter(func(l): return is_instance_valid(l))   # (the docks look adds its lanterns first)
 	_railings()
 	for d in decks:
 		match d[0]:

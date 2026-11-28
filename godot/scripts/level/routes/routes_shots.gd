@@ -25,6 +25,13 @@ const SPOTS := [
 	["barge_wide", Vector3(59.0, 3.1, -34.0), Vector3(55, 10, -36), 0.0, Vector3(84, 12, -6)],
 	["cable_station", Vector3(-27.0, 6.7, -40.0), Vector3(-25, 9, -40), 0.0, Vector3(-40, 13, -50)],
 	["dish_side", Vector3(20.0, 20.1, -48.5), Vector3(10, 8, -76), 0.0, Vector3(34, 15, -88)],
+	# the Cargo Docks look (scripts/level/docks/docks_look.gd)
+	["docks_plaza", Vector3(60.0, 0.1, 30.0), Vector3(80, 2, 34), 0.0, Vector3(59.5, 3.4, 27.5)],
+	["docks_south", Vector3(68.0, 0.1, 30.0), Vector3(70, 2, 42), 0.0, Vector3(66, 5.5, 21)],
+	["docks_wide", Vector3(60.0, 0.1, 30.0), Vector3(78, 2, 30), 0.0, Vector3(48, 15, 6)],
+	["docks_pier_c", Vector3(96.0, 6.1, -38.0), Vector3(100, 6, -40), 0.0, Vector3(84, 13, -24)],
+	["docks_cranes", Vector3(87.0, 4.1, -8.0), Vector3(92, 6, -12), 0.0, Vector3(101, 17, 5)],
+	["docks_blimp", Vector3(69.0, 0.1, 22.0), Vector3(84, 9, 18), 0.0, Vector3(66, 4, 26)],
 	["viaduct_masts", Vector3(1.5, 0.1, 91.0), Vector3(0, 3.5, 66), -0.02],
 ]
 var only := []
