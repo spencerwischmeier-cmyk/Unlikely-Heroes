@@ -81,7 +81,8 @@ func _start(s: Dictionary, r: Rect2, p: Vector3) -> void:
 	if test_mode != "": _test.call_deferred()
 	var fr: Node = Game.main.get_node_or_null("FightReward")
 	if fr and fr.has_method("begin_fight"): fr.begin_fight()
-	if randf() < 0.7: Snd.bark("dodger", "spawn")
+	var vc: Node = Game.main.get_node_or_null("VeskCalls") if Game.main else null
+	if not (vc and vc.has_method("leads") and vc.leads("skirmish")) and randf() < 0.7: Snd.bark("dodger", "spawn")
 	if log_on: print("[skirmish] %s started: %s" % [s.id, s.bots])
 	if OS.get_cmdline_user_args().has("--skirmish-test"):
 		get_tree().create_timer(4.0).timeout.connect(func():

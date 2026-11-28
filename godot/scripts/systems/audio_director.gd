@@ -531,6 +531,7 @@ func _update_emitters() -> void:
 				_attach(c, "relay_hum", -6.0, 5.0, 40.0, Vector3(0, 1.5, 0))
 
 # ------------------------------------------------------------------ hero
+const SLIDES := ["slide_stone", "slide_metal", "slide_wood", "slide_gravel"]
 func _update_hero() -> void:
 	var pl := Game.player
 	var paused := get_tree().paused or Game.input_locked
@@ -552,6 +553,13 @@ func _update_hero() -> void:
 	Snd.loop("rail_spark", riding and not paused, -17.0)
 	var rsp: AudioStreamPlayer = Snd.loops.get("rail_spark")
 	if rsp and gl: rsp.pitch_scale = gl.pitch_scale
+	# sliding: a scrape loop for the floor under him (slide_stone / metal / wood / gravel)
+	var sl: bool = not paused and pl.get("sliding") == true and grounded
+	var want_slide := ""
+	if sl:
+		var sf := surface()
+		want_slide = "slide_metal" if sf == "metal" else ("slide_wood" if sf == "wood" else ("slide_gravel" if sf in ["gravel", "grass"] else "slide_stone"))
+	for n in SLIDES: Snd.loop(n, n == want_slide, -8.0)
 	var gli: AudioStreamPlayer = Snd.loops.get("glide")
 	Snd.loop("glide_wind", gli != null and gli.get_meta("on") and not paused, -15.0)
 	# low hull: a heartbeat and the music goes muffled

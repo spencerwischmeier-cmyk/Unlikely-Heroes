@@ -17,6 +17,8 @@ extends Node
 ##   on big hits, the JAMMED sputter and the death hiccups. All of them: `--no-boss-sfx` (snd.gd BOSS_SFX).
 ## - Skyline Cableway: a low bullwheel / machine hum from the two cable towers over the station and the
 ##   terminal (positions as in scripts/level/routes/routes_look.gd _cableway). `--no-cableway-hum`.
+## - Spot Welder seams (scripts/weld_seam.gd): a crackling bead loop that rides along with the bead while it
+##   runs (weld_bead_run), then a sizzle with cooling ticks where it stopped (weld_seam_cool). `--no-welder-sfx`.
 ## `--no-audio-space` turns all of it off. `--space-debug` prints the state every 2 s; `--space-probe` visits the
 ## ground tour spots (scripts/level/ground/ground.gd TOUR), prints island / surface / route beds / cover there, and quits.
 
@@ -58,6 +60,7 @@ func _ready() -> void:
 	if debug: Snd.line_started.connect(func(id, sp, _t): print("[audio-space] line %s (%s) voiced=%s" % [id, sp, Snd.voice_player != null and Snd.voice_player.playing]))
 	if debug: print("[audio-space] route=%s cover=%s windup=%s" % [route_on, cover_on, windup_on])
 	if args.has("--space-probe"): _probe.call_deferred()
+	get_tree().node_added.connect(_on_node_added)
 	if cover_on:
 		Snd._fx(AudioServer.get_bus_index("Amb"), "AudioEffectLowPassFilter", {"cutoff_hz": 20500.0, "resonance": 0.5})
 
@@ -82,6 +85,7 @@ func _process(dt: float) -> void:
 	if windup_on and (_every_frame or not _lite or Engine.get_process_frames() % 2 == 0): _update_windups()
 	if windup_on: _update_boss(dt)
 	if cable_on and not cable_done: _cableway()
+	_update_seams()
 	if debug:
 		dbg_t -= dt
 		if dbg_t <= 0.0:
@@ -288,3 +292,34 @@ func _cableway() -> void:
 		Game.level.add_child(p); p.global_position = CABLE_TOWERS[i]
 		p.play(randf() * maxf(s.get_length() - 1.0, 0.0))
 	if debug: print("[audio-space] cableway hum at ", CABLE_TOWERS)
+
+# ------------------------------------------------------------------ weld seams
+var seams := {}            # seam instance id -> [seam, AudioStreamPlayer3D, last state]
+
+func _update_seams() -> void:
+	for id in seams.keys():
+		var e: Array = seams[id]
+		var n = e[0]
+		if not is_instance_valid(n):
+			if e[1] and is_instance_valid(e[1]): (e[1] as Node).queue_free()
+			seams.erase(id); continue
+		var st := String(n.get("state"))
+		var p: AudioStreamPlayer3D = e[1]
+		if st == "run":
+			if p == null:
+				var s: AudioStream = Snd.streams["weld_bead_run"].duplicate()
+				if "loop" in s: s.loop = true
+				p = AudioStreamPlayer3D.new(); p.stream = s; p.bus = "World"; p.unit_size = 4.0; p.max_distance = 35.0
+				p.volume_db = -4.0; p.pitch_scale = randf_range(0.95, 1.08)
+				add_child(p); e[1] = p; p.play(randf() * 1.5)
+				if debug: print("[audio-space] weld bead run")
+			p.global_position = n.bead_pos() + Vector3(0, 0.15, 0)
+		elif p:
+			p.queue_free(); e[1] = null
+		if st == "cool" and e[2] == "run": Snd.at("weld_seam_cool", n.bead_pos() + Vector3(0, 0.1, 0), -4.0, 0.1, 0.1)
+		e[2] = st
+
+func _on_node_added(n: Node) -> void:
+	if not (n is Node3D) or n.get_script() == null: return
+	if (n.get_script() as Script).resource_path.ends_with("weld_seam.gd") and Snd.has_sound("weld_bead_run"):
+		seams[n.get_instance_id()] = [n, null, ""]
