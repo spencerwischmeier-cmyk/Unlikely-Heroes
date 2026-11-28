@@ -54,6 +54,7 @@ var hurts := 0
 var max_shake := 0.0      # settings check: peak camera trauma
 var flash_jump := 0.0     # biggest one-frame jump in a boss lamp / Chief beacon glow (flashing lights setting)
 var flash_last := {}
+var downs := 0
 var flash_n := 0          # frames where a glow jumped by more than 2 (a strobe makes many)
 
 func _ready() -> void:
@@ -76,6 +77,7 @@ func _ready() -> void:
 	Engine.set_meta("et_log", true)
 	Snd.line_started.connect(func(id, _sp, txt): if String(id).begins_with("dodger_call"): print("[enemy-test] dodger: ", txt))
 	Game.player_fell.connect(func(): print("[enemy-test] vesk fell off, last pos ", ap_last, " respawn ", Game.player.respawn_pos, " arena ", arena))
+	Game.player_downed.connect(func(): downs += 1; print("[enemy-test] vesk knocked out"))
 	Game.player_hurt.connect(func(h): hurts += 1; print("[enemy-test] vesk hurt, hull ", h, " t=", snappedf(float(n) / Engine.physics_ticks_per_second, 0.01)))
 	Game.bot_killed.connect(func(b, _p, k): kills += 1; print("[enemy-test] killed ", k, " returned_to_sender=", b.get_meta("returned_to_sender", false)))
 	Game.slam_landed.connect(func(hit): print("[enemy-test] slam landed hit=", hit, " t=", snappedf(float(n) / Engine.physics_ticks_per_second, 0.01)))
@@ -138,8 +140,8 @@ func _check_done() -> void:
 	print("[enemy-test] done (%s) t=%.2f kills %d vesk hits %d hops %d" % [why, t, kills, hurts, ap_hops])
 	if Game.combat:
 		var c = Game.combat
-		print("[enemy-test] settings: difficulty %s max_hull %d hull %d damage taken %d shots fired %d | shake x%.2f peak trauma %.2f | hit-stop %s, hit-stop %.2f s slow-mo %.2f s | flashing %s (biggest glow jump %.2f, %d jumps > 2) | aim assist %.2f | subs large %s solid %s" % [
-			c.diff().name, c.max_hull, c.hull, c.dmg_taken, c.shots_fired, Game.shake_scale, max_shake,
+		print("[enemy-test] settings: difficulty %s max_hull %d hull %d damage taken %d knockouts %d shots fired %d | shake x%.2f peak trauma %.2f | hit-stop %s, hit-stop %.2f s slow-mo %.2f s | flashing %s (biggest glow jump %.2f, %d jumps > 2) | aim assist %.2f | subs large %s solid %s" % [
+			c.diff().name, c.max_hull, c.hull, c.dmg_taken, downs, c.shots_fired, Game.shake_scale, max_shake,
 			"reduced" if Game.hitstop_reduced else "on", FX.stop_total, FX.slow_total, "reduced" if Game.reduce_flash else "on", flash_jump, flash_n,
 			Game.cam.assist_strength if Game.cam and "assist_strength" in Game.cam else -1.0,
 			Game.hud.sub_large if Game.hud else false, Game.hud.sub_solid if Game.hud else false])
