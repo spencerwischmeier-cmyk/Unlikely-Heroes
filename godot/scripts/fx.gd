@@ -8,6 +8,8 @@ var hitstop := 0.0
 ## brief slow motion (scale, real seconds left), e.g. a close-call dodge
 var slow_scale := 1.0
 var slow_t := 0.0
+var stop_total := 0.0   # hit-stop and slow-mo requested so far (seconds; slow-mo weighted by how slow), for tests
+var slow_total := 0.0
 var _spark_mesh: Mesh
 var _fire_mesh: Mesh
 var _smoke_mesh: Mesh
@@ -142,12 +144,16 @@ func ring(pos: Vector3, color: Color, scale := 1.0) -> void:
 	tw.chain().tween_callback(mi.queue_free)
 
 func shake(n: float) -> void:
-	shake_request = maxf(shake_request, n)
+	shake_request = maxf(shake_request, n * Game.shake_scale)
 
 func stop(t: float) -> void:
+	if Game.hitstop_reduced: t *= 0.35
+	stop_total += t
 	hitstop = maxf(hitstop, t)
 
 func slow(scale: float, t: float) -> void:
+	if Game.hitstop_reduced: scale = lerpf(scale, 1.0, 0.6); t *= 0.5
+	slow_total += t * (1.0 - scale)
 	slow_scale = scale; slow_t = maxf(slow_t, t)
 
 ## Directional spark spray (hit reactions): sparks fly back along `dir` (the way the hit came from).

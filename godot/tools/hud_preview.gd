@@ -149,7 +149,7 @@ func _ready() -> void:
 			wp.hold_debug = true
 			await get_tree().create_timer(0.05).timeout
 			wp.point = Vector2(0.75, 0.66).normalized() * 150.0 if state == "wheel" else Vector2(0, 1) * 150.0
-		"pause", "settings", "title":
+		"pause", "settings", "title", "moves", "bots", "moves_pad":
 			Game.data.unlocked = {"arc_lancer": true, "scatter_bloom": true, "thump_lobber": true}
 			combat.current = "scatter_bloom"; combat.lv = 3; combat.am = 19; combat.mx = 32
 			Game.objective_set.emit("row", "Find Dodger on top of the scrap pile (WASD to run, Space to jump, hold it to go higher)")
@@ -161,6 +161,12 @@ func _ready() -> void:
 			else:
 				mn.open_pause()
 				if state == "settings": mn._open_settings()
+				elif state in ["moves", "bots", "moves_pad"]:
+					# the pause menu's MOVES & BOT FILE page (add --touch=1 for the touch buttons)
+					player.using_pad = state == "moves_pad"
+					for k in ["roller", "plated", "hornet", "welder"]: Game.data.collected["seen:" + k] = true
+					mn._open_moves()
+					if state == "bots": mn._moves_show("bots")
 				else: mn.pause_buttons.get_child(1).grab_focus()
 		"waypoint", "waypoint_edge":
 			var cam := Camera3D.new(); add_child(cam); cam.current = true

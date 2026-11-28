@@ -28,6 +28,30 @@ const MOODS := {
 		"ssr": true,                    # oil puddles and wet patches reflect (on while the mood is mostly in)
 		"fill_energy": 0.22,
 	},
+	# the Crane Yard outside the arena (scripts/level/yard/yard_look.gd): a dusty work-site afternoon, amber haze
+	# off the floodlights, heavier contact shadows round the containers; the arena's own grade wins inside it
+	"yard_site": {
+		"rect": Rect2(-62, -116, 92, 46),
+		"fade": 8.0,
+		"off_flag": "--no-yard-look",
+		"env": {
+			"tonemap_exposure": 0.8,
+			"adjustment_contrast": 1.18,
+			"adjustment_saturation": 1.04,
+			"volumetric_fog_density": 0.0034,
+			"volumetric_fog_albedo": Color(1.0, 0.9, 0.76),
+			"volumetric_fog_anisotropy": 0.72,
+			"fog_light_color": Color(0.92, 0.78, 0.6),
+			"fog_sun_scatter": 0.34,
+			"ssao_intensity": 2.8,
+			"ssil_intensity": 1.3,
+			"glow_intensity": 1.05,
+			"glow_bloom": 0.16,
+		},
+		"sun_color": Color(1.0, 0.82, 0.6),
+		"ssr": false,
+		"fill_energy": 0.24,
+	},
 	# the Crane Bot arena and the foundry behind it: darker, smokier, redder; the floodlight beams and the
 	# molten glow cut through the haze (scripts/level/yard/arena_look.gd dresses the stage to match)
 	"arena": {

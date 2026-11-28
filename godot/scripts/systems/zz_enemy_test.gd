@@ -51,6 +51,10 @@ var seen := {}
 var jump_phase := 0
 var kills := 0
 var hurts := 0
+var max_shake := 0.0      # settings check: peak camera trauma
+var flash_jump := 0.0     # biggest one-frame jump in a boss lamp / Chief beacon glow (flashing lights setting)
+var flash_last := {}
+var flash_n := 0          # frames where a glow jumped by more than 2 (a strobe makes many)
 
 func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
@@ -132,6 +136,13 @@ func _check_done() -> void:
 	if why == "" and cap > 0.0 and t >= cap: why = "time cap"
 	if why == "": return
 	print("[enemy-test] done (%s) t=%.2f kills %d vesk hits %d hops %d" % [why, t, kills, hurts, ap_hops])
+	if Game.combat:
+		var c = Game.combat
+		print("[enemy-test] settings: difficulty %s max_hull %d hull %d damage taken %d shots fired %d | shake x%.2f peak trauma %.2f | hit-stop %s, hit-stop %.2f s slow-mo %.2f s | flashing %s (biggest glow jump %.2f, %d jumps > 2) | aim assist %.2f | subs large %s solid %s" % [
+			c.diff().name, c.max_hull, c.hull, c.dmg_taken, c.shots_fired, Game.shake_scale, max_shake,
+			"reduced" if Game.hitstop_reduced else "on", FX.stop_total, FX.slow_total, "reduced" if Game.reduce_flash else "on", flash_jump, flash_n,
+			Game.cam.assist_strength if Game.cam and "assist_strength" in Game.cam else -1.0,
+			Game.hud.sub_large if Game.hud else false, Game.hud.sub_solid if Game.hud else false])
 	set_physics_process(false)
 	get_tree().quit.call_deferred(0)
 
@@ -142,8 +153,18 @@ func _place_player(p: Vector3, yaw: float) -> void:
 
 func _physics_process(dt: float) -> void:
 	n += 1
+	if Game.cam and "shake" in Game.cam: max_shake = maxf(max_shake, Game.cam.shake)
+	for b in get_tree().get_nodes_in_group("bots") + ([boss] if boss and is_instance_valid(boss) else []):
+		for k in ["lamp_mat", "beacon_mat"]:
+			var m = b.get(k) if is_instance_valid(b) else null
+			if m is StandardMaterial3D:
+				var id: int = m.get_instance_id()
+				if flash_last.has(id):
+					var j := absf(m.emission_energy_multiplier - flash_last[id])
+					flash_jump = maxf(flash_jump, j); if j > 2.0: flash_n += 1
+				flash_last[id] = m.emission_energy_multiplier
 	_check_done()
-	if flags.has("god") and Game.combat: Game.combat.hull = Game.combat.MAX_HULL
+	if flags.has("god") and Game.combat: Game.combat.hull = Game.combat.max_hull
 	if boss and is_instance_valid(boss):
 		var s := "%s p%d" % [boss.state, boss.phase]
 		state_t += dt

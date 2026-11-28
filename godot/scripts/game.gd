@@ -45,6 +45,13 @@ var story: Node
 ## True while a cutscene or menu owns the screen: player input and bot AI should pause.
 var input_locked := false
 
+## Player options set from the settings menu (menus.gd). The defaults are the game as tuned.
+## difficulty: 0 Relaxed, 1 Normal, 2 Spicy (combat.gd reads it through combat.diff()).
+var difficulty := 1
+var shake_scale := 1.0          # screen shake: 0 off, 0.5 low, 1 full
+var hitstop_reduced := false    # hit-stop and slow-mo shortened and softened
+var reduce_flash := false       # boss alarm strobes and the Chief's beacon pulse slowly instead
+
 # ---- progress that is saved ----
 var data := {
 	"nuts": 0,

@@ -19,7 +19,22 @@ const CYAN := Color(0.45, 0.95, 1.0)
 const GOLD := Color(1.0, 0.82, 0.3)
 const PAUSE_SIZE := Vector2(1160, 640)
 
-var settings := { look = 100.0, invert_y = false, aim_assist = true, master = 100.0, music = 80.0, sfx = 100.0, voice = 100.0, subtitles = true }
+var settings := { look = 100.0, invert_y = false, aim_assist = 2, master = 100.0, music = 80.0, sfx = 100.0, voice = 100.0, subtitles = true,
+	difficulty = 1, shake = 2, hitstop = 0, sub_size = 0, sub_bg = 0, flashing = 0 }
+## Choice rows (a value cycles through these). Every default is the game as it was tuned.
+const CHOICES := {
+	difficulty = ["RELAXED", "NORMAL", "SPICY"],
+	shake = ["OFF", "LOW", "FULL"],
+	hitstop = ["ON", "REDUCED"],
+	sub_size = ["NORMAL", "LARGE"],
+	sub_bg = ["SOFT", "SOLID"],
+	flashing = ["ON", "REDUCED"],
+	aim_assist = ["OFF", "LOW", "FULL", "STRONG"],
+}
+const CHOICE_DEFAULTS := { difficulty = 1, shake = 2, hitstop = 0, sub_size = 0, sub_bg = 0, flashing = 0, aim_assist = 2 }
+const CHOICE_HINTS := {
+	difficulty = ["Bots hit softer and take turns, a bigger hull, checkpoints patch you up.", "The game as tuned.", "Harder hits, quicker shots, a smaller hull."],
+}
 
 var layer: CanvasLayer
 var font: Font
@@ -33,6 +48,8 @@ var settings_root: Control
 var title_buttons: VBoxContainer
 var pause_buttons: VBoxContainer
 var continue_btn: Button
+var settings_hint: Label
+var settings_scroll: ScrollContainer
 var setting_rows := {}      # key -> { slider/check, value label }
 var state := ""             # "", "title", "pause", "settings"
 var settings_from := ""
@@ -65,6 +82,7 @@ func _ready() -> void:
 		if a == "--moves-menu" or a.begins_with("--moves-menu="):
 			get_tree().create_timer(a.substr(13).to_float() if a.contains("=") else 1.2).timeout.connect(_moves_test)
 	if args.has("--settings"): get_tree().create_timer(1.2).timeout.connect(func(): open_pause(); _open_settings())
+	if args.has("--settings-test"): get_tree().create_timer(1.2).timeout.connect(_settings_test)
 
 # ---------------------------------------------------------------- audio buses + settings
 func _ensure_buses() -> void:
@@ -84,8 +102,29 @@ func _route_snd() -> void:
 
 func _load_settings() -> void:
 	var cf := ConfigFile.new()
-	if cf.load(SETTINGS_PATH) != OK: return
-	for k in settings: settings[k] = cf.get_value("settings", k, settings[k])
+	if cf.load(SETTINGS_PATH) == OK:
+		for k in settings: settings[k] = cf.get_value("settings", k, settings[k])
+	# older saves stored aim assist as on/off
+	if settings.aim_assist is bool: settings.aim_assist = 2 if settings.aim_assist else 0
+	for k in CHOICES: settings[k] = clampi(int(settings[k]), 0, (CHOICES[k] as Array).size() - 1)
+	_cli_settings()
+
+## Test overrides: --set-<key>=<value>, e.g. --set-difficulty=spicy, --set-shake=0, --set-look=150 (not saved
+## unless the settings menu is opened and closed). --no-play-options puts every choice row back to its default.
+func _cli_settings() -> void:
+	for a in OS.get_cmdline_user_args():
+		if not a.begins_with("--set-") or not a.contains("="): continue
+		var k := a.substr(6, a.find("=") - 6).replace("-", "_")
+		var v := a.substr(a.find("=") + 1)
+		if not settings.has(k): push_warning("menus: no setting '%s'" % k); continue
+		if CHOICES.has(k):
+			var i: int = (CHOICES[k] as Array).find(v.to_upper())
+			settings[k] = clampi(i if i >= 0 else v.to_int(), 0, (CHOICES[k] as Array).size() - 1)
+		elif settings[k] is bool: settings[k] = v in ["1", "on", "true", "yes"]
+		else: settings[k] = v.to_float()
+		print("[settings] %s = %s" % [k, settings[k]])
+	if OS.get_cmdline_user_args().has("--no-play-options"):
+		for k in CHOICE_DEFAULTS: settings[k] = CHOICE_DEFAULTS[k]
 
 func _save_settings() -> void:
 	var cf := ConfigFile.new()
@@ -106,8 +145,22 @@ func _apply_settings() -> void:
 		Game.cam.mouse_sens = 0.0024 * settings.look / 100.0
 		Game.cam.pad_sens = settings.look / 100.0
 		Game.cam.invert_y = settings.invert_y
-		if "aim_assist" in Game.cam: Game.cam.aim_assist = settings.get("aim_assist", true)
-	if Game.hud and "subtitles" in Game.hud: Game.hud.subtitles = settings.subtitles
+		if "aim_assist" in Game.cam: Game.cam.aim_assist = int(settings.aim_assist) > 0
+		if "assist_strength" in Game.cam: Game.cam.assist_strength = [0.0, 0.5, 1.0, 1.5][int(settings.aim_assist)]
+	if Game.hud and "subtitles" in Game.hud:
+		Game.hud.subtitles = settings.subtitles
+		Game.hud.sub_large = int(settings.sub_size) == 1; Game.hud.sub_solid = int(settings.sub_bg) == 1
+	if cutscenes == null: cutscenes = get_parent().get_node_or_null("Cutscenes")
+	if cutscenes and "sub_rt" in cutscenes and cutscenes.sub_rt:
+		var fs := 36 if int(settings.sub_size) == 1 else 27
+		cutscenes.sub_rt.add_theme_font_size_override("normal_font_size", fs); cutscenes.sub_rt.add_theme_font_size_override("italics_font_size", fs)
+		cutscenes.sub.offset_top = -116 if fs > 27 else -92
+	Game.shake_scale = [0.0, 0.5, 1.0][int(settings.shake)]
+	Game.hitstop_reduced = int(settings.hitstop) == 1
+	Game.reduce_flash = int(settings.flashing) == 1
+	if Game.difficulty != int(settings.difficulty):
+		Game.difficulty = int(settings.difficulty)
+		if Game.combat and Game.combat.has_method("apply_difficulty"): Game.combat.apply_difficulty()
 	_route_snd()
 
 func _process(dt: float) -> void:
@@ -261,7 +314,7 @@ func close_pause() -> void:
 func _restart_checkpoint() -> void:
 	close_pause()
 	if Game.player: Game.player.respawn()
-	if Game.combat: Game.combat.heal(Game.combat.MAX_HULL)
+	if Game.combat: Game.combat.heal(Game.combat.max_hull)
 
 func _quit_to_title() -> void:
 	Game.save()
@@ -279,7 +332,12 @@ func _open_settings() -> void:
 	state = "settings"
 	settings_root.visible = true
 	_sync_rows()
-	(setting_rows.look.ctl as Control).grab_focus()
+	var first := "difficulty"
+	for a in OS.get_cmdline_user_args(): if a.begins_with("--settings-focus="): first = a.substr(17)   # test shots
+	var fc: Control = setting_rows.get(first, setting_rows.difficulty).ctl
+	fc.grab_focus()
+	# the card was hidden until now: scroll the focused row into view once it is laid out
+	get_tree().process_frame.connect(func(): if fc.has_focus(): settings_scroll.ensure_control_visible(fc), CONNECT_ONE_SHOT)
 	Snd.play("ui_select", -6)
 
 func _close_settings() -> void:
@@ -296,6 +354,10 @@ func _sync_rows() -> void:
 	for k in setting_rows:
 		var r: Dictionary = setting_rows[k]
 		if r.ctl is HSlider: (r.ctl as HSlider).set_value_no_signal(settings[k]); r.val.text = "%d%%" % int(settings[k])
+		elif CHOICES.has(k):
+			(r.ctl as Button).text = CHOICES[k][int(settings[k])]; (r.ctl as Button).queue_redraw()
+			r.val.text = ""
+			if CHOICE_HINTS.has(k) and settings_hint: settings_hint.text = CHOICE_HINTS[k][int(settings[k])]
 		else: (r.ctl as CheckButton).set_pressed_no_signal(settings[k]); r.val.text = "ON" if settings[k] else "OFF"
 
 func _set_opt(k: String, v) -> void:
@@ -304,6 +366,41 @@ func _set_opt(k: String, v) -> void:
 	_apply_settings()
 	if k in ["sfx", "master"]: Snd.play("ui_move", -4, 0.0, 0.08)
 	elif k == "voice": Snd.bark("dodger", "rate", 1.0)
+	elif k == "shake": FX.shake(0.9)
+	elif CHOICES.has(k): Snd.play("ui_move", -6, 0.0, 0.05)
+
+## --settings-test: opens the menu, steps every choice row with right / left key presses and a tap on
+## its left third, then saves, reloads and prints what was applied.
+func _settings_test() -> void:
+	var old_file := FileAccess.get_file_as_bytes(SETTINGS_PATH) if FileAccess.file_exists(SETTINGS_PATH) else PackedByteArray()
+	open_pause(); _open_settings()
+	await get_tree().process_frame
+	for k in CHOICES:
+		var b: Button = setting_rows[k].ctl
+		b.grab_focus()
+		var before := int(settings[k])
+		for act in ["ui_right", "ui_right", "ui_left"]:
+			var ev := InputEventAction.new(); ev.action = act; ev.pressed = true
+			b.gui_input.emit(ev)
+		var after_keys := int(settings[k])
+		var tap := InputEventMouseButton.new(); tap.button_index = MOUSE_BUTTON_LEFT; tap.pressed = true; tap.position = Vector2(10, 10)
+		b.gui_input.emit(tap)
+		print("[settings-test] %s: %s -> keys %s -> tap-left %s (button reads '%s', %s px)" % [k, CHOICES[k][before], CHOICES[k][after_keys], CHOICES[k][int(settings[k])], b.text, b.size])
+	_set_opt("difficulty", 2); _set_opt("shake", 0); _set_opt("flashing", 1)
+	print("[settings-test] applied: difficulty %d max_hull %s shake x%.1f flash reduced %s hitstop reduced %s assist %s subs large %s" % [Game.difficulty,
+		Game.combat.max_hull if Game.combat else "-", Game.shake_scale, Game.reduce_flash, Game.hitstop_reduced,
+		Game.cam.assist_strength if Game.cam else "-", Game.hud.sub_large if Game.hud else "-"])
+	var keep := settings.duplicate()
+	_close_settings()
+	for k in CHOICE_DEFAULTS: settings[k] = CHOICE_DEFAULTS[k]
+	_load_settings()
+	var same := true
+	for k in keep: if keep[k] != settings[k]: same = false; print("[settings-test] reload mismatch ", k, " ", keep[k], " vs ", settings[k])
+	print("[settings-test] saved and reloaded ok: ", same)
+	# leave the player's real settings file as it was found
+	if old_file.is_empty(): DirAccess.remove_absolute(ProjectSettings.globalize_path(SETTINGS_PATH))
+	else: FileAccess.open(SETTINGS_PATH, FileAccess.WRITE).store_buffer(old_file)
+	get_tree().quit()
 
 # ---------------------------------------------------------------- UI
 func _label(size: int, color: Color, bold := true) -> Label:
@@ -432,16 +529,42 @@ func _build_ui() -> void:
 	var sp := PanelContainer.new(); sp.add_theme_stylebox_override("panel", _panel_box())
 	_center(sp, Vector2(780, 650)); settings_root.add_child(sp)
 	sp.draw.connect(_draw_card.bind(sp))
-	var sv := VBoxContainer.new(); sv.add_theme_constant_override("separation", 10); sp.add_child(sv)
-	var st := _label(44, Color(1, 0.72, 0.25)); st.text = "SETTINGS"; st.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; sv.add_child(st)
+	var outer := VBoxContainer.new(); outer.add_theme_constant_override("separation", 10); sp.add_child(outer)
+	var st := _label(44, Color(1, 0.72, 0.25)); st.text = "SETTINGS"; st.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; outer.add_child(st)
+	# the rows scroll (drag on touch; the pad and keys scroll to the focused row)
+	var scroll := ScrollContainer.new(); scroll.custom_minimum_size = Vector2(700, 400); scroll.follow_focus = true
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	outer.add_child(scroll); settings_scroll = scroll
+	# a thumb-wide scroll bar in the HUD colours
+	var vb := scroll.get_v_scroll_bar(); vb.custom_minimum_size.x = 16
+	var trk := StyleBoxFlat.new(); trk.bg_color = Color(0.1, 0.18, 0.26, 0.8); trk.set_corner_radius_all(8)
+	var grb := StyleBoxFlat.new(); grb.bg_color = Color(CYAN, 0.75); grb.set_corner_radius_all(8)
+	var grh := grb.duplicate(); grh.bg_color = GOLD
+	vb.add_theme_stylebox_override("scroll", trk)
+	for k in ["grabber", "grabber_highlight", "grabber_pressed"]: vb.add_theme_stylebox_override(k, grh if k != "grabber" else grb)
+	var sv := VBoxContainer.new(); sv.add_theme_constant_override("separation", 10); sv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(sv)
+	_section(sv, "GAMEPLAY")
+	_choice_row(sv, "difficulty", "DIFFICULTY")
+	settings_hint = _label(16, Color(0.8, 0.88, 0.95, 0.75), false); settings_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	settings_hint.custom_minimum_size = Vector2(640, 0); sv.add_child(settings_hint)
+	_section(sv, "CONTROLS")
 	_slider_row(sv, "look", "LOOK SENSITIVITY", 20, 250)
 	_check_row(sv, "invert_y", "INVERT LOOK Y")
-	_check_row(sv, "aim_assist", "CONTROLLER AIM ASSIST")
+	_choice_row(sv, "aim_assist", "AIM ASSIST")
+	_section(sv, "SOUND")
 	_slider_row(sv, "master", "MASTER VOLUME", 0, 100)
 	_slider_row(sv, "music", "MUSIC VOLUME", 0, 100)
 	_slider_row(sv, "sfx", "EFFECTS VOLUME", 0, 100)
 	_slider_row(sv, "voice", "VOICE VOLUME", 0, 100)
+	_section(sv, "ACCESSIBILITY")
 	_check_row(sv, "subtitles", "SUBTITLES")
+	_choice_row(sv, "sub_size", "SUBTITLE SIZE")
+	_choice_row(sv, "sub_bg", "SUBTITLE BACKING")
+	_choice_row(sv, "shake", "SCREEN SHAKE")
+	_choice_row(sv, "hitstop", "HIT-STOP / SLOW-MO")
+	_choice_row(sv, "flashing", "FLASHING LIGHTS")
+	sv = outer
 	var back := _button("BACK", _close_settings); back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	sv.add_child(back)
 	var sh := _label(15, Color(0.8, 0.88, 0.95, 0.7), false)
@@ -486,6 +609,43 @@ func _slider_row(parent: Control, key: String, text: String, lo: float, hi: floa
 	s.value_changed.connect(func(x): _set_opt(key, x))
 	s.mouse_entered.connect(func(): s.grab_focus())
 	setting_rows[key] = { ctl = s, val = v }
+
+func _section(parent: Control, text: String) -> void:
+	var l := _label(18, Color(1, 0.72, 0.25, 0.85)); l.text = text; parent.add_child(l)
+
+## A choice row: one wide button showing the value. Tap / A / Enter steps forward, left / right step
+## either way, and a tap on its left third steps back, so it works the same with a thumb.
+func _choice_row(parent: Control, key: String, text: String) -> void:
+	var h := _row(parent, text)
+	var b := Button.new(); b.focus_mode = Control.FOCUS_ALL; b.custom_minimum_size = Vector2(300, 48)
+	b.add_theme_font_override("font", font); b.add_theme_font_size_override("font_size", 22)
+	for c in ["font_color", "font_focus_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color"]:
+		b.add_theme_color_override(c, Color(0, 0, 0, 0))
+	var e := StyleBoxEmpty.new()
+	for c in ["normal", "hover", "focus", "pressed", "hover_pressed"]: b.add_theme_stylebox_override(c, e)
+	b.draw.connect(func():
+		var foc := b.has_focus()
+		var r := Rect2(Vector2(4, 4), b.size - Vector2(8, 8))
+		HD.panel(b, r, GOLD if foc else CYAN, 10, 0.0, 1.0)
+		var cy := r.get_center().y
+		HD.text(b, font, Vector2(r.position.x + 20, cy + 8), "<", 24, Color(GOLD if foc else CYAN, 0.9), 0, 5)
+		HD.text(b, font, Vector2(r.end.x - 20, cy + 8), ">", 24, Color(GOLD if foc else CYAN, 0.9), 2, 5)
+		HD.text(b, font, Vector2(r.get_center().x, cy + 8), b.text, 22, Color(1, 0.9, 0.55) if foc else Color(0.9, 0.96, 1.0), 1, 5))
+	var n: int = (CHOICES[key] as Array).size()
+	var step := func(d: int): _set_opt(key, posmod(int(settings[key]) + d, n))
+	b.gui_input.connect(func(ev: InputEvent):
+		if ev.is_action_pressed("ui_left") and not ev.is_echo(): step.call(-1); b.accept_event()
+		elif ev.is_action_pressed("ui_right") and not ev.is_echo(): step.call(1); b.accept_event()
+		elif ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+			# (taps arrive here too, as emulated mouse clicks)
+			b.grab_focus(); step.call(-1 if ev.position.x < b.size.x / 3.0 else 1); b.accept_event())
+	b.pressed.connect(func(): step.call(1))   # keys / pad accept (mouse and touch are taken above)
+	b.focus_entered.connect(func(): b.queue_redraw(); if CHOICE_HINTS.has(key) and settings_hint: settings_hint.text = CHOICE_HINTS[key][int(settings[key])])
+	b.focus_exited.connect(b.queue_redraw)
+	b.mouse_entered.connect(func(): b.grab_focus())
+	h.add_child(b)
+	var v := _label(22, Color(1, 0.85, 0.4)); v.custom_minimum_size = Vector2(40, 0); h.add_child(v)
+	setting_rows[key] = { ctl = b, val = v }
 
 func _check_row(parent: Control, key: String, text: String) -> void:
 	var h := _row(parent, text)
@@ -641,6 +801,7 @@ var moves_list: VBoxContainer
 var moves_tab := "moves"
 var moves_tabs: Array = []
 var moves_dev := 0
+var moves_hint: Label
 var _rows_drawn := 0      # (for --moves-menu)
 
 func _build_moves() -> void:
@@ -665,7 +826,7 @@ func _build_moves() -> void:
 	moves_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	moves_scroll.add_child(moves_list)
 	var hint := _label(15, Color(0.8, 0.88, 0.95, 0.7), false)
-	hint.text = "Left / right: page    Up / down or drag: scroll    Esc / B: back"
+	moves_hint = hint
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(hint)
 
 ## 0 keyboard, 1 pad, 2 touch
@@ -690,10 +851,11 @@ func _close_moves() -> void:
 func _moves_show(tab: String) -> void:
 	moves_tab = tab
 	moves_dev = _device()
+	moves_hint.text = ["Left / right: page    Up / down or mouse wheel: scroll    Esc: back", "D-pad left / right: page    Up / down: scroll    B: back", "Tap a tab to switch pages    Drag to scroll    BACK to return"][moves_dev]
 	for c in moves_list.get_children(): c.queue_free()
 	var rows: Array = MOVES if tab == "moves" else BOTS
 	for i in rows.size():
-		var row := Control.new(); row.custom_minimum_size = Vector2(1070, 88)
+		var row := Control.new(); row.custom_minimum_size = Vector2(1070, 100)
 		row.mouse_filter = Control.MOUSE_FILTER_PASS   # drags fall through to the scroll (touch)
 		row.draw.connect((_draw_move_row if tab == "moves" else _draw_bot_row).bind(row, rows[i]))
 		moves_list.add_child(row)
@@ -717,7 +879,7 @@ func _draw_move_row(row: Control, m: Array) -> void:
 	HD.badge(row, bc, 24, GOLD)
 	HD.icon(row, m[1], bc, 14, GOLD)
 	HD.text(row, font, Vector2(r.position.x + 80, r.position.y + 32), m[0], 23, Color(1, 0.88, 0.5), 0, 6)
-	_wrap(row, m[3], Vector2(r.position.x + 80, r.position.y + 56), 640, 16)
+	_wrap(row, m[3], Vector2(r.position.x + 80, r.position.y + 58), 640, 17)
 	# the buttons, right-aligned: keycaps for actions, small words between
 	var pad := moves_dev == 1
 	var parts := []
@@ -748,7 +910,7 @@ func _draw_bot_row(row: Control, b: Array) -> void:
 	HD.badge(row, bc, 24, col, 1.0 if met else 0.7)
 	HD.icon(row, "boss" if met else "lock", bc, 14, col)
 	HD.text(row, font, Vector2(r.position.x + 80, r.position.y + 32), b[1] if met else "? ? ?", 23, col.lightened(0.25), 0, 6)
-	_wrap(row, b[3] if met else "Not met yet. Its tips go here once you run into one.", Vector2(r.position.x + 80, r.position.y + 56), 960, 16)
+	_wrap(row, b[3] if met else "Not met yet. Its tips go here once you run into one.", Vector2(r.position.x + 80, r.position.y + 58), 960, 17)
 
 func _wrap(ci: CanvasItem, s: String, pos: Vector2, width: float, size: int) -> void:
 	ci.draw_multiline_string_outline(body, pos, s, HORIZONTAL_ALIGNMENT_LEFT, width, size, 2, 4, HD.INK)

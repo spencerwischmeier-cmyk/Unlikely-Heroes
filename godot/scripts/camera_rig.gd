@@ -14,6 +14,7 @@ var mouse_sens := 0.0024
 var pad_sens := 1.0
 var invert_y := false
 var aim_assist := true            # controller only: the view slows over a bot and leans onto it while firing
+var assist_strength := 1.0        # settings: 0.5 low, 1 full (as tuned), 1.5 strong
 var shake_t := 0.0                # runs the smooth shake noise
 var lead := Vector3.ZERO          # the framing drifts a little ahead of a run so you see where you're going
 var dip := 0.0                    # camera dips on hard landings
@@ -122,9 +123,9 @@ func update(dt: float, p) -> void:
 	var ly := Input.get_axis("look_up", "look_down")
 	var friction := 1.0
 	var assist_bot: Node3D = null
-	if p.using_pad and aim_assist:
-		assist_bot = _assist_target(0.14, 60.0)
-		if assist_bot: friction = 0.55
+	if p.using_pad and aim_assist and assist_strength > 0.0:
+		assist_bot = _assist_target(0.14 * (1.3 if assist_strength > 1.0 else 1.0), 60.0)
+		if assist_bot: friction = 1.0 - 0.45 * assist_strength
 	if absf(lx) + absf(ly) > 0.05:
 		look_idle = 0.0
 		yaw -= signf(lx) * pow(absf(lx), 1.8) * 3.4 * pad_sens * dt * friction
@@ -134,7 +135,7 @@ func update(dt: float, p) -> void:
 	# controller aim assist: while firing, ease the crosshair onto the bot nearest to it
 	if assist_bot and p.aim_hold > 0.5:
 		var to2: Vector3 = (assist_bot.center() - camera.global_position).normalized()
-		var k := 1.0 - exp(-4.5 * dt)
+		var k := 1.0 - exp(-4.5 * assist_strength * dt)
 		yaw += angle_difference(yaw, atan2(to2.x, to2.z)) * k
 		pitch = lerpf(pitch, clampf(asin(clampf(to2.y, -1.0, 1.0)), -0.7, 0.55), k * 0.5)
 	# while running with a controller and not steering the view, swing in behind the run

@@ -98,4 +98,4 @@ func _physics_process(dt: float) -> void:
 		model.position.y = lerpf(-1.3, 0.0, rise)
 		col.position.y = lerpf(-0.65, 0.65, rise)
 		model.position.x = sin(t * 60.0) * 0.04 * shake
-	if lamp_mat: lamp_mat.emission_energy_multiplier = 6.0 if fmod(t, 0.8) < 0.4 else 1.0
+	if lamp_mat: lamp_mat.emission_energy_multiplier = (3.0 + 1.5 * sin(t * 2.0) if Game.reduce_flash else (6.0 if fmod(t, 0.8) < 0.4 else 1.0))
