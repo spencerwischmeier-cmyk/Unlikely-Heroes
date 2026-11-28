@@ -58,6 +58,42 @@ func _ready() -> void:
 	Game.cutscene_finished.connect(func(_id): in_cutscene = false)
 	if Device.touch(): _enable()
 	else: pad.visible = false
+	if OS.get_cmdline_user_args().has("--touch-selftest"): _selftest.call_deferred()
+
+## Debug: `-- --touch=1 --touch-selftest` drives the on-screen pad with fake touches (stick forward, then
+## DASH held down) at the slide-under sign on the viaduct and prints whether Vesk slid under it, then quits.
+func _selftest() -> void:
+	while Game.player == null: await get_tree().process_frame
+	for i in 90: await get_tree().physics_frame
+	var p = Game.player
+	p.global_position = Vector3(-2.1, 0.1, 52); p.velocity = Vector3.ZERO; p.face_yaw = 0.0; Game.cam.yaw = 0.0
+	for i in 20: await get_tree().physics_frame
+	var to_screen := pad.get_global_transform_with_canvas()
+	var s := pad.size
+	var stick0 := Vector2(250, s.y - 230)
+	_fake_touch(0, to_screen * stick0, true)
+	_fake_drag(0, to_screen * (stick0 + Vector2(0, -110)))
+	await get_tree().create_timer(0.25).timeout
+	_fake_touch(1, to_screen * _btn_pos(buttons.dash), true)
+	await get_tree().create_timer(0.35).timeout
+	var held_ok := Input.is_action_pressed("dash")
+	var slid: bool = p.sliding
+	await get_tree().create_timer(0.3).timeout
+	_fake_touch(1, to_screen * _btn_pos(buttons.dash), false)
+	_fake_touch(0, to_screen * stick0, false)
+	await get_tree().create_timer(0.8).timeout
+	var z: float = p.global_position.z
+	var ok := held_ok and slid and z > 63.4 and not Input.is_action_pressed("dash")
+	print("[touch-selftest] %s  dash held=%s slid=%s end z=%.1f (sign ends at 63.1)" % ["PASS" if ok else "FAIL", held_ok, slid, z])
+	get_tree().quit()
+
+func _fake_touch(i: int, at: Vector2, down: bool) -> void:
+	var e := InputEventScreenTouch.new(); e.index = i; e.position = at; e.pressed = down
+	_input(e)   # straight into the pad handler (headless runs have no window to route screen events)
+
+func _fake_drag(i: int, at: Vector2) -> void:
+	var e := InputEventScreenDrag.new(); e.index = i; e.position = at
+	_input(e)
 
 func _add(id: String, label: String, actions: Array, pos: Vector2, corner: Vector2, r: float) -> void:
 	buttons[id] = { label = label, actions = actions, pos = pos, corner = corner, r = r, held = -1, t = 0.0, hold = false }

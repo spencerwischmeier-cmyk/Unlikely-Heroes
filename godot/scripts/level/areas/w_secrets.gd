@@ -118,7 +118,7 @@ static func traversal_cases(_moves: Dictionary) -> Dictionary:
 	return {
 		secret_flue_kick = [Vector3(3, 0.1, -22.75), PI, kick, 6.2, Rect2(0.5, -28.7, 5, 5), true, 4.0],
 		# run, dash and hold it: slide under the fallen sign (standing, he can't get past it)
-		secret_sign_slide = [Vector3(-2.1, 0.1, 52), 0.0, [[0.0, "move_forward", true], [0.2, "dash", true], [0.9, "dash", false], [0.9, "move_forward", false]], 0.0, Rect2(-4, 63.4, 4, 3.6), true, 3.0],
+		secret_sign_slide = [Vector3(-2.1, 0.1, 52), 0.0, [[0.0, "move_forward", true], [0.2, "dash", true], [0.8, "dash", false], [0.8, "move_forward", false]], 0.0, Rect2(-4, 63.4, 4, 3.6), true, 3.0],
 		# ride the near line, hop across to its twin, ride it to the roost
 		secret_twin_hop = [Vector3(7, 0.1, 38.5), 0.0, [[0.0, "move_forward", true], [1.0, "jump", true], [1.0, "move_left", true], [1.05, "jump", false], [1.4, "move_left", false], [3.0, "move_forward", false]], 4.0, Rect2(10.3, 76.25, 6, 7.5), true, 6.0],
 		# ride the pop line and jump right at its end: the pop carries him up onto the ledge
