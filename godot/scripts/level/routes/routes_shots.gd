@@ -51,6 +51,7 @@ const SPOTS := [
 	["yard_approach", Vector3(-6.0, 0.1, -70.0), Vector3(0, 3, -95), 0.0, Vector3(0, 14, -58)],
 	["yard_office", Vector3(0.0, 0.1, -100.0), Vector3(25, 3, -95), 0.0, Vector3(10, 6, -84)],
 	["yard_billboard", Vector3(-6.0, 0.1, -68.0), Vector3(-18, 7, -84), 0.0, Vector3(-5, 2.6, -66)],
+	["yard_arrival", Vector3(-6.0, 0.1, -62.0), Vector3(-3, 7, -95), 0.0],
 	["yard_wide", Vector3(0.0, 0.1, -100.0), Vector3(-20, 0, -115), 0.0, Vector3(30, 26, -70)],
 	["viaduct_masts", Vector3(1.5, 0.1, 91.0), Vector3(0, 3.5, 66), -0.02],
 ]
