@@ -30,6 +30,10 @@ var players: Array[AudioStreamPlayer3D] = []
 var cd := {"gasp": 0.0, "whoa": 0.0, "cheer": 0.0}
 var last_stamp := 0.0
 var dbg_t := 2.0
+var clear_t := 0.0
+var _misses := 0
+## web/phone: the walla measure runs at 2 Hz instead of 4 (`--no-lite-extra`: 4 Hz everywhere)
+var LITE: bool = preload("res://scripts/device.gd").lite() and not OS.get_cmdline_user_args().has("--no-lite-extra")
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
@@ -46,9 +50,9 @@ func _ready() -> void:
 func _find_crowd() -> void:
 	find_t -= get_process_delta_time()
 	if find_t > 0.0 or Game.level == null or not is_instance_valid(Game.level): return
-	find_t = 2.0
+	find_t = minf(2.0 + _misses * 2.0, 10.0); _misses += 1   # back off: a recursive find over the whole level
 	var pn: Node = Game.level.find_child("Crowd", true, false)
-	if pn and pn.get("people") != null: crowd = pn
+	if pn and pn.get("people") != null: crowd = pn; _misses = 0
 
 func _people() -> Array:
 	return crowd.people if crowd and is_instance_valid(crowd) and crowd.get("people") != null else []
@@ -59,13 +63,14 @@ func _process(dt: float) -> void:
 	var pp: Vector3 = Game.player.global_position
 	tick -= dt
 	if tick <= 0.0:
-		tick = 0.25
+		tick = 0.5 if LITE else 0.25
 		_measure(pp)
 	for k in cd: cd[k] -= dt
+	clear_t -= dt
 	if walla_on: _update_walla(dt)
 	if react_on:
 		_check_whoa(pp)
-		_check_clear(pp)
+		if clear_t <= 0.0: clear_t = 0.2; _check_clear(pp)   # the stamp check looks a node up: a few times a second is plenty
 	if debug:
 		dbg_t -= dt
 		if dbg_t <= 0.0:
@@ -159,7 +164,7 @@ func _check_whoa(pp: Vector3) -> void:
 	var v: Vector3 = Game.player.velocity
 	if Vector2(v.x, v.z).length() < 13.0 and v.length() < 15.0: return
 	var p := _near(pp, 7.0)
-	if p.is_empty() or _busy(): return
+	if p.is_empty() or _busy(): cd.whoa = 0.3; return   # nobody near: look again in a moment, not every frame
 	cd.whoa = 4.0
 	if randf() > 0.6: return
 	if _react(p, "whoa", -1.0, "wave"): cd.whoa = randf_range(9.0, 14.0)

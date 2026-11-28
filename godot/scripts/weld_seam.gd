@@ -41,7 +41,7 @@ static func lay(parent: Node, combat_: Node3D, player_: CharacterBody3D, from: V
 
 func _ready() -> void:
 	add_to_group("weld_seams")
-	phone = Device.tier() == "phone"
+	phone = Device.tier() != "pc" and not OS.get_cmdline_user_args().has("--no-lite-extra")   # web too: fewer spark bursts
 	var d := b - a; d.y = 0
 	length = maxf(0.5, d.length()); dir = d / length
 	global_position = a

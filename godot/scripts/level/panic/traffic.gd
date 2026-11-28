@@ -273,6 +273,13 @@ func _lane_xf(c: Dictionary) -> Transform3D:
 	return Transform3D(b, p)
 
 var _no_lod := OS.get_cmdline_user_args().has("--no-traffic-lod")
+var _puff_half: bool = Device.tier() != "pc" and not OS.get_cmdline_user_args().has("--no-lite-extra")
+var _puff_dt := 0.0
+var _trail_gap: float = 1.5 if (_puff_half and Device.phone()) else 1.0
+var _puff_frame := 0
+var _time_it := OS.get_cmdline_user_args().has("--traffic-time")   # prints the puff loop cost every 300 frames
+var _puff_us := 0
+var _puff_n := 0
 var _frame := 0
 func _cars(dt: float, pp: Vector3) -> void:
 	var base: Transform3D = get_meta("car_base")
@@ -496,7 +503,7 @@ func _ships(dt: float, pp: Vector3) -> void:
 		# contrail
 		s.puff_t -= dt
 		if s.puff_t <= 0.0:
-			s.puff_t = 0.12 if s.kind != "freighter" else 0.09
+			s.puff_t = (0.12 if s.kind != "freighter" else 0.09) * _trail_gap   # phones: a sparser contrail (fewer live puffs)
 			var tail: Vector3 = n.global_transform * Vector3(0, 0, s.len * 0.55)
 			var size: float = s.len * 0.6
 			_puff(tail, Vector3(rng.randf_range(-0.5, 0.5), 0.6, rng.randf_range(-0.5, 0.5)), Color(1, 1, 1, 0.7), size, 10.0)
@@ -511,5 +518,13 @@ func _process(dt: float) -> void:
 	if not headless: car_mm.buffer = car_buf
 	_ships(dt, pp)
 	puff_dirty = false
-	_puffs(dt)
+	# web/phone: the contrail puffs (about a thousand live, slow drifting smoke) step every other frame with
+	# the time saved up, so the loop and the 90 KB buffer upload run at half rate (`--no-lite-extra`: every frame)
+	_puff_dt += dt; _puff_frame += 1
+	var _t0 := Time.get_ticks_usec() if _time_it else 0
+	if not _puff_half or _puff_frame % 2 == 0:
+		_puffs(_puff_dt); _puff_dt = 0.0
+	if _time_it:
+		_puff_us += Time.get_ticks_usec() - _t0; _puff_n += 1
+		if _puff_n >= 300: print("[traffic-time] puffs %.3f ms avg a frame" % (_puff_us / 1000.0 / _puff_n)); _puff_us = 0; _puff_n = 0
 	if puff_dirty and not headless: puffs.buffer = puff_buf

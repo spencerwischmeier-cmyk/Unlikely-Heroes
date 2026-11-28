@@ -15,6 +15,8 @@ var next_ok := {}               # kind -> time it may speak again
 var dodger_until := 0.0         # quiet until then (Dodger just spoke)
 var last_stamp := 0.0
 var skirmish_was := false
+var _tick := 0.0
+var every_frame := OS.get_cmdline_user_args().has("--no-lite-extra")
 var ring_seen := {}             # quake rings already judged
 
 func _ready() -> void:
@@ -59,8 +61,12 @@ func _try(kind: String, tries: int) -> void:
 	Snd.bark("vesk", kind)
 	if debug: print("[vesk-calls] %s spoken" % kind)
 
-func _process(_dt: float) -> void:
+func _process(dt: float) -> void:
 	if not on or Game.main == null: return
+	# 10 Hz is plenty for these checks (two node lookups and a group query each time)
+	_tick -= dt
+	if _tick > 0.0 and not every_frame: return
+	_tick = 0.1
 	# FIGHT CLEAR (and SKIRMISH CLEAR) stamp went up
 	var fr: Node = Game.main.get_node_or_null("FightReward")
 	if fr and fr.get("stamp_t") != null:

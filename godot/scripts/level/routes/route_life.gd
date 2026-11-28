@@ -26,6 +26,11 @@ var lamps: Array = []      # [light, base energy, phase]
 var t := 17.0   # the cable car starts out mid-span
 var _cam_check := 0.0
 var _near := true
+var _near_lamps: Array = []
+var _flick_frame := 0
+const LAMP_NEAR := 45.0   # flicker reaches no further than this (lamps fade out by 50-62 m; on phones by 36)
+var _lite := Device.lite()
+var _all_lamps := OS.get_cmdline_user_args().has("--no-lite-extra")   # the old way: every lamp, every frame
 
 static func on() -> bool:
 	return Look.life_on()
@@ -46,6 +51,15 @@ func _setup(L: Node3D) -> void:
 	_airships()
 	for l in Look.lamps:
 		if is_instance_valid(l): lamps.append([l, (l as OmniLight3D).light_energy, randf() * 10.0])
+	# phones: the docks dressing's lamps stand close together (7 round Pier A); keep every other one lit,
+	# the lantern meshes still glow (like routes_look's _thin for the route lamps)
+	if Device.phone() and not _all_lamps:
+		var k := 0
+		for e in lamps:
+			var l: Node = e[0]
+			if l.get_parent() and l.get_parent().name == "DocksLook":
+				k += 1
+				if k % 2 == 0: (l as Light3D).visible = false
 	print("[route-life] cable car %s, envelope %s, %d airships, %d flickering lamps" % [car != null, envelope != null, ships.size(), lamps.size()])
 
 # ------------------------------------------------------------------ the cable car
@@ -251,16 +265,21 @@ func _process(dt: float) -> void:
 		node.position = c + Vector3(cos(a) * r, float(sp[3]) + sin(t * 0.2 + float(sp[5])) * 2.0, sin(a) * r)
 		var dir := Vector3(-sin(a), 0, cos(a)) * signf(float(sp[4]))
 		node.rotation.y = atan2(dir.x, dir.z)
-	# lantern flicker, only when the camera is near the routes (checked a few times a second)
+	# lantern flicker, only for the lamps near the camera (the list is rebuilt a few times a second; hidden
+	# lamps, e.g. the ones thinned out on phones, are skipped), and every other frame on web/phone
 	_cam_check -= dt
 	if _cam_check <= 0.0 and cam:
 		_cam_check = 0.4
 		_near = false
+		_near_lamps.clear()
 		for e in lamps:
-			if is_instance_valid(e[0]) and (e[0] as Node3D).global_position.distance_to(cam.global_position) < 60.0:
-				_near = true; break
-	if _near:
-		for e in lamps:
+			if not is_instance_valid(e[0]): continue
+			var l: OmniLight3D = e[0]
+			if l.global_position.distance_to(cam.global_position) < (60.0 if _all_lamps else LAMP_NEAR) and (_all_lamps or l.is_visible_in_tree()):
+				_near = true; _near_lamps.append(e)
+	_flick_frame += 1
+	if _near and (_all_lamps or not _lite or _flick_frame % 2 == 0):
+		for e in (lamps if _all_lamps else _near_lamps):
 			var l: OmniLight3D = e[0]
 			if not is_instance_valid(l): continue
 			var ph: float = e[2]

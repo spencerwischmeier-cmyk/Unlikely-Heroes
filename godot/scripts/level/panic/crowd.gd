@@ -27,6 +27,10 @@ const ACTIVE_D_PC := 70.0
 const SHOW_D_PC := 105.0
 ## browsers and phones animate and show people over a shorter distance (Device.reach(); `--no-lite-extra` keeps the PC distances)
 static var _lite_k: float = 1.0 if OS.get_cmdline_user_args().has("--no-lite-extra") else Device.reach()
+## `--crowd-time`: prints the average cost of the people-vs-people push every 300 frames
+var _time_it := OS.get_cmdline_user_args().has("--crowd-time")
+var _sep_us := 0
+var _sep_n := 0
 static var ACTIVE_D: float = ACTIVE_D_PC * _lite_k
 static var SHOW_D: float = SHOW_D_PC * _lite_k
 const CELL := 1.0
@@ -338,7 +342,11 @@ func _process(dt: float) -> void:
 			if b is Node3D and b.is_inside_tree() and not b.is_in_group("dead"): bots.append((b as Node3D).global_position)
 	path_budget = 3
 	for p in people: _step(p, dt, pp)
+	var _t0 := Time.get_ticks_usec() if _time_it else 0
 	_separate(pp)
+	if _time_it:
+		_sep_us += Time.get_ticks_usec() - _t0; _sep_n += 1
+		if _sep_n >= 300: print("[crowd-time] separate %.3f ms avg over %d people" % [_sep_us / 1000.0 / _sep_n, people.size()]); _sep_us = 0; _sep_n = 0
 	_boarding(dt)
 	_barks(dt, pp)
 
@@ -464,7 +472,13 @@ func _face(p: Dictionary, dir: Vector3, dt: float, rate: float) -> void:
 	p.yaw = lerp_angle(p.yaw, atan2(dir.x, dir.z), 1.0 - exp(-rate * dt))
 
 ## keep people out of each other and out of Vesk's way
+## People are bucketed on a 0.75 m grid first so each only checks the 3x3 cells round it, not everyone
+## (it was O(n^2): ~1 ms a frame for the PC's 80 people here, several times that on a phone's CPU).
+## `--no-crowd-grid`: the old all-pairs loop.
+var _no_grid := OS.get_cmdline_user_args().has("--no-crowd-grid")
+var _grid := {}
 func _separate(pp: Vector3) -> void:
+	if not _no_grid: _separate_grid(pp); return
 	var n := people.size()
 	for i in n:
 		var a: Dictionary = people[i]
@@ -488,6 +502,47 @@ func _separate(pp: Vector3) -> void:
 				if b.state != "queue":
 					var nb: Vector3 = b.pos - k
 					if _walk_at(ly, _cell(ly, nb)) != 0: b.pos = nb
+		if push != Vector3.ZERO:
+			var na: Vector3 = a.pos + push
+			if _walk_at(ly, _cell(ly, na)) != 0: a.pos = na
+
+func _separate_grid(pp: Vector3) -> void:
+	const G := 0.75
+	_grid.clear()
+	var n := people.size()
+	for i in n:
+		var a: Dictionary = people[i]
+		if not a.active or a.state == "gone" or a.state == "board": continue
+		var key := Vector3i(a.layer, floori(a.pos.x / G), floori(a.pos.z / G))
+		if _grid.has(key): (_grid[key] as Array).append(i)
+		else: _grid[key] = [i]
+	for i in n:
+		var a: Dictionary = people[i]
+		if not a.active or a.state == "gone" or a.state == "board": continue
+		var ly: Dictionary = layers[a.layer]
+		var push := Vector3.ZERO
+		var dp: Vector3 = a.pos - pp; dp.y = 0
+		var pd := dp.length()
+		if pd < 1.1 and absf(a.pos.y - pp.y) < 2.0:
+			push += (dp / maxf(pd, 0.05)) * (1.1 - pd) * 0.6
+			if a.state == "react" or a.state == "queue":
+				if a.anim != "cower" and a.anim != "hop": _play(a, "hop")
+		var cx := floori(a.pos.x / G); var cz := floori(a.pos.z / G)
+		for gx in range(cx - 1, cx + 2):
+			for gz in range(cz - 1, cz + 2):
+				var cell = _grid.get(Vector3i(a.layer, gx, gz))
+				if cell == null: continue
+				for j in cell:
+					if j <= i: continue
+					var b: Dictionary = people[j]
+					var dv: Vector3 = a.pos - b.pos; dv.y = 0
+					var dd := dv.length()
+					if dd < 0.75 and dd > 0.001:
+						var k := dv / dd * (0.75 - dd) * 0.5
+						if a.state != "queue": push += k
+						if b.state != "queue":
+							var nb: Vector3 = b.pos - k
+							if _walk_at(ly, _cell(ly, nb)) != 0: b.pos = nb
 		if push != Vector3.ZERO:
 			var na: Vector3 = a.pos + push
 			if _walk_at(ly, _cell(ly, na)) != 0: a.pos = na
