@@ -121,10 +121,28 @@ func _birds() -> void:
 # ------------------------------------------------------------------ swaying cloth
 const SWAY_SHADER := """
 shader_type spatial;
+render_mode cull_disabled;
+// the cloth's own look (mats.gd surface(): colour x triplanar weave texture in object space, roughness map,
+// rim, emission), with the flutter added
 uniform vec4 albedo : source_color = vec4(1.0);
+uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D rough_tex : hint_roughness_r, filter_linear_mipmap, repeat_enable;
+uniform float use_tex = 0.0;
+uniform float use_rough_tex = 0.0;
+uniform float uv_scale = 0.5;
 uniform float rough = 0.85;
+uniform float metal = 0.0;
+uniform float rim_amt = 0.0;
+uniform float rim_tint_amt = 0.5;
+uniform vec4 emit : source_color = vec4(0.0, 0.0, 0.0, 1.0);
+uniform float emit_energy = 0.0;
 uniform float mode = 0.0;   // 0: hangs down from the origin (pennants), 1: flies out along +X (banners)
+varying vec3 tri_pos;
+varying vec3 tri_w;
 void vertex() {
+	tri_pos = VERTEX * uv_scale;
+	tri_w = pow(abs(NORMAL), vec3(4.0));
+	tri_w /= max(dot(tri_w, vec3(1.0)), 0.0001);
 	vec3 o = MODEL_MATRIX[3].xyz;
 	float ph = o.x * 0.37 + o.z * 0.53;
 	float w = mode < 0.5 ? clamp(-VERTEX.y * 2.0, 0.0, 1.0) : clamp((VERTEX.x - 0.12) * 1.3, 0.0, 1.0);
@@ -132,8 +150,45 @@ void vertex() {
 	VERTEX.z += s * w * (mode < 0.5 ? 0.14 : 0.12);
 	VERTEX.x += mode < 0.5 ? s * w * 0.04 : 0.0;
 }
-void fragment() { ALBEDO = albedo.rgb; ROUGHNESS = rough; }
+vec4 tri_a() {
+	return texture(albedo_tex, tri_pos.zy) * tri_w.x + texture(albedo_tex, tri_pos.xz) * tri_w.y + texture(albedo_tex, tri_pos.xy) * tri_w.z;
+}
+float tri_r() {
+	return texture(rough_tex, tri_pos.zy).r * tri_w.x + texture(rough_tex, tri_pos.xz).r * tri_w.y + texture(rough_tex, tri_pos.xy).r * tri_w.z;
+}
+void fragment() {
+	vec3 c = albedo.rgb;
+	if (use_tex > 0.5) c *= tri_a().rgb;
+	ALBEDO = c;
+	float r = rough;
+	if (use_rough_tex > 0.5) r = clamp(rough * tri_r(), 0.0, 1.0);
+	ROUGHNESS = r;
+	METALLIC = metal;
+	RIM = rim_amt;
+	RIM_TINT = rim_tint_amt;
+	EMISSION = emit.rgb * emit_energy;
+}
 """
+
+## each cloth surface gets the sway shader with its own material's colour, texture, roughness, rim and emission
+func _sway_material(m: Material, mode: float, sh: Shader) -> Material:
+	if not (m is BaseMaterial3D): return m   # (not a kit material: leave it still rather than lose its look)
+	var b := m as BaseMaterial3D
+	var sm := ShaderMaterial.new(); sm.shader = sh
+	sm.set_shader_parameter("albedo", b.albedo_color)
+	if b.albedo_texture:
+		sm.set_shader_parameter("albedo_tex", b.albedo_texture); sm.set_shader_parameter("use_tex", 1.0)
+		sm.set_shader_parameter("uv_scale", b.uv1_scale.x)
+	if b.roughness_texture:
+		sm.set_shader_parameter("rough_tex", b.roughness_texture); sm.set_shader_parameter("use_rough_tex", 1.0)
+	sm.set_shader_parameter("rough", b.roughness)
+	sm.set_shader_parameter("metal", b.metallic)
+	if b.rim_enabled:
+		sm.set_shader_parameter("rim_amt", b.rim); sm.set_shader_parameter("rim_tint_amt", b.rim_tint)
+	if b.emission_enabled:
+		sm.set_shader_parameter("emit", b.emission); sm.set_shader_parameter("emit_energy", b.emission_energy_multiplier)
+	sm.set_shader_parameter("mode", mode)
+	return sm
 
 func _sway() -> void:
 	var sh := Shader.new(); sh.code = SWAY_SHADER
@@ -146,13 +201,7 @@ func _sway() -> void:
 		var mesh: ArrayMesh = Look._kits[path].mesh
 		if mesh == null: continue
 		for s in mesh.get_surface_count():
-			var m := mesh.surface_get_material(s)
-			var sm := ShaderMaterial.new(); sm.shader = sh
-			var c := Color(0.8, 0.8, 0.8)
-			if m is BaseMaterial3D: c = (m as BaseMaterial3D).albedo_color
-			sm.set_shader_parameter("albedo", c)
-			sm.set_shader_parameter("mode", mode)
-			mesh.surface_set_material(s, sm)
+			mesh.surface_set_material(s, _sway_material(mesh.surface_get_material(s), mode, sh))
 
 # ------------------------------------------------------------------ airships far out
 func _airships() -> void:
