@@ -231,7 +231,7 @@ func _start_aim(pp: Vector3, again := false) -> void:
 	visor.emission = Color(0.55, 0.85, 1.0)
 	eyes[0].color = Color(0.55, 0.85, 1.0)
 	mask.rotation.x = 0.35     # flips down
-	Snd.at("yard_weld", global_position, -6, 0.1, 0.1)
+	Snd.at("welder_torch_flare" if Snd.has_sound("welder_torch_flare") else "yard_weld", global_position, -4, 0.1, 0.1)
 	if not no_tells: Snd.at("enemy_windup_charge", global_position, -8, 0.15, 0.1)
 	if not announced:
 		announced = true
@@ -248,7 +248,7 @@ func _spit() -> void:
 func _start_vent() -> void:
 	state = "vent"; st_t = VENT_T; steam_t = 0.0
 	if Engine.has_meta("et_log"): print("[welder] vent")
-	Snd.at("os_hiss", global_position, -2, 0.1, 0.1)
+	Snd.at("welder_vent_steam" if Snd.has_sound("welder_vent_steam") else "os_hiss", global_position, -2, 0.1, 0.1)
 	Snd.at("chars_grudd_steam", global_position, -4, 0.1, 0.1)
 	FX.ring(Vector3(global_position.x, floor_y + 0.05, global_position.z), Color(0.9, 0.9, 0.95), 0.8)
 	Game.combat_event.emit("welder_vent", global_position)
@@ -290,7 +290,7 @@ func die(self_destruct := false) -> void:
 func _death_fx(self_destruct: bool) -> void:
 	if seam and is_instance_valid(seam): seam.fizzle()
 	_release_aim()
-	Snd.at("os_hiss", center(), -4, 0.1, 0.0)
+	Snd.at("welder_die" if Snd.has_sound("welder_die") else "os_hiss", center(), -2, 0.1, 0.0)
 	FX.sparks(center(), Color(1, 0.7, 0.3), 14, 6)
 	_burst()
 	queue_free()

@@ -441,7 +441,7 @@ func _wall_kick() -> void:
 	face_yaw = atan2(wall_n.x, wall_n.z)
 	jet_burst = 0.8; flip_t = 0.0
 	FX.dust(global_position + Vector3(0, 0.9, 0) - wall_n * 0.35, 5, 0.6, wall_n + Vector3.UP * 0.3, 40.0)
-	Snd.play("double_jump", -4, 0.1); Snd.play("land", -10)
+	Snd.play("double_jump", -4, 0.1); Snd.play("move_wall_kick" if Snd.has_sound("move_wall_kick") else "land", -6 if Snd.has_sound("move_wall_kick") else -10, 0.08)
 	if OS.get_cmdline_user_args().has("--trace"): print("   WALL KICK n=%s at %s" % [wall_n, global_position])
 
 ## true when this ground jump comes right on a landing (within PERFECT_WIN) after real air time
@@ -458,7 +458,8 @@ func _perfect_landing() -> void:
 	hv = hv.normalized() * keep
 	velocity.x = hv.x; velocity.z = hv.y
 	FX.dust(global_position, 4, 0.6)
-	Snd.play("dash", -12, 0.05, 0.0, 1.3)
+	if Snd.has_sound("move_perfect_land"): Snd.play("move_perfect_land", -8, 0.03, 0.0)
+	else: Snd.play("dash", -12, 0.05, 0.0, 1.3)
 	_hint("perfect", "PERFECT LANDING", "Press %s right as you land to keep your speed." % _btn("jump"))
 	if OS.get_cmdline_user_args().has("--trace"): print("   PERFECT LANDING %.1f m/s at %s" % [keep, global_position])
 	land_age = 9.0; land_hs = 0.0
@@ -475,13 +476,14 @@ func _rail_trick(wish: Vector3) -> void:
 	if side.length() > 3.0:
 		velocity += side.normalized() * 6.5
 		last_rail = rail; last_rail_t = 0.8; rail_cool = 0.1; cam_hold = 0.5
+		Snd.play("move_rail_hop" if Snd.has_sound("move_rail_hop") else "rail_spark", -6, 0.08, 0.1)
 		_hint("rail_switch", "RAIL HOP", "%s sideways and press %s on a rail to hop onto the next one." % [_btn("stick"), _btn("jump")])
 	elif left < 3.5:
 		var hv := Vector2(velocity.x, velocity.z) * 1.15
 		velocity.x = hv.x; velocity.z = hv.y; velocity.y += 2.0
 		jet_burst = 1.0
 		FX.sparks(global_position, Color(1, 0.8, 0.4), 12, 5.0)
-		Snd.play("dash", -6)
+		Snd.play("move_rail_pop" if Snd.has_sound("move_rail_pop") else "dash", -4 if Snd.has_sound("move_rail_pop") else -6)
 		_hint("rail_pop", "RAIL POP", "Press %s right at the end of a rail for a burst of speed." % _btn("jump"))
 	else:
 		_hint("rail_switch", "RAIL HOP", "%s sideways and press %s on a rail to hop onto the next one." % [_btn("stick"), _btn("jump")])
