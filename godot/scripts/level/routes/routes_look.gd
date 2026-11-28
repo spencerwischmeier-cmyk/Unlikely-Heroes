@@ -121,6 +121,7 @@ static func light(pos: Vector3, c: Color, energy := 1.4, rng := 8.0) -> OmniLigh
 	root.add_child(l)
 	n_lights += 1
 	lamps.append(l)
+	_thin(l)
 	return l
 
 static func spot(pos: Vector3, target: Vector3, c: Color, energy := 3.0, rng := 18.0, angle := 38.0) -> SpotLight3D:
@@ -132,7 +133,14 @@ static func spot(pos: Vector3, target: Vector3, c: Color, energy := 3.0, rng := 
 	l.global_position = pos
 	l.look_at(target, Vector3.UP if absf((target - pos).normalized().y) < 0.98 else Vector3.RIGHT)
 	n_lights += 1
+	_thin(l)
 	return l
+
+## Phones: every other route lamp stays dark (its glowing fixture still shows); per-pixel lights are the
+## dearest thing on the phone renderer. `--no-lite-extra` keeps them all.
+static func _thin(l: Light3D) -> void:
+	if n_lights % 2 == 0 and preload("res://scripts/device.gd").phone() and not OS.get_cmdline_user_args().has("--no-lite-extra"):
+		l.visible = false
 
 static func label(text: String, pos: Vector3, yaw: float, size := 64, px := 0.006, c := Color(1, 0.9, 0.62), outline := Color(0.18, 0.08, 0.03)) -> void:
 	var l := Label3D.new(); l.text = text; l.font_size = size; l.pixel_size = px

@@ -68,11 +68,18 @@ func _level_ok() -> bool:
 	return Game.level != null and is_instance_valid(Game.level) and "islands" in Game.level \
 		and Game.player != null and is_instance_valid(Game.player)
 
+var _route_acc := 0.0
+var _every_frame := OS.get_cmdline_user_args().has("--audio-space-every-frame")
+var _lite: bool = preload("res://scripts/device.gd").lite()
+
 func _process(dt: float) -> void:
 	if not _level_ok(): return
-	if route_on: _update_routes(dt)
+	# the route beds fade over seconds: 10 updates a second is plenty (they looped every island each frame).
+	# Browsers/phones also check enemy wind-ups every other frame. `--audio-space-every-frame` restores both.
+	_route_acc += dt
+	if route_on and (_route_acc >= 0.1 or _every_frame): _update_routes(_route_acc); _route_acc = 0.0
 	if cover_on: _update_cover(dt)
-	if windup_on: _update_windups()
+	if windup_on and (_every_frame or not _lite or Engine.get_process_frames() % 2 == 0): _update_windups()
 	if windup_on: _update_boss(dt)
 	if cable_on and not cable_done: _cableway()
 	if debug:

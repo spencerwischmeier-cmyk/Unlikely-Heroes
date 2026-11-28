@@ -508,7 +508,7 @@ func _tick_quakes(dt: float) -> void:
 		var n: MeshInstance3D = q.node
 		n.scale = Vector3(r, 0.35 + 0.2 * sin(r), r)
 		n.transparency = 1.0 - clampf(1.2 - r / 18.0, 0.0, 0.9) / 0.9
-		if randf() < 0.6:
+		if randf() < (0.25 if Device.phone() else 0.6):   # dust along the ring: a new particle system each, so phones get fewer
 			var a := randf() * TAU
 			FX.puff(Vector3(position.x + cos(a) * r, position.y + 0.2, position.z + sin(a) * r), Color(0.85, 0.75, 0.6))
 		if not q.hit and absf(dist - r) < 0.6 and p.y - position.y < 0.55 and combat.invuln <= 0.0:

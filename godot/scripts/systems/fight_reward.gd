@@ -28,6 +28,7 @@ var last_total := -1
 var count_t := 0.0          # sprockets still count toward the fight for a moment after the clear
 var close_t := -10.0
 var stamp_t := 0.0
+var _cleared := false
 var stamp := {}
 var head: Font
 var body: Font
@@ -123,8 +124,10 @@ func _process(dt: float) -> void:
 	if stamp_t > 0.0:
 		stamp_t -= dt
 		card.queue_redraw()
-	elif card.visible:
-		card.queue_redraw()
+		_cleared = false
+	elif not _cleared:
+		# one last redraw clears the stamp; after that the card stays still (it was redrawn every frame)
+		card.queue_redraw(); _cleared = true
 
 func _draw_stamp() -> void:
 	if stamp_t <= 0.0 or stamp.is_empty() or get_tree().paused: return

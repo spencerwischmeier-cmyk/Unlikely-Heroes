@@ -30,7 +30,7 @@ var _listed := 0
 var _mm_boxes := {}
 func _aabb(gi: GeometryInstance3D) -> AABB:
 	var b := gi.get_aabb()
-	if b.size != Vector3.ZERO or not (gi is MultiMeshInstance3D): return b
+	if not (gi is MultiMeshInstance3D): return b
 	var mm := (gi as MultiMeshInstance3D).multimesh
 	if mm == null or mm.mesh == null or mm.instance_count == 0: return b
 	if _mm_boxes.has(mm): return _mm_boxes[mm]

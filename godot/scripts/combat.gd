@@ -629,9 +629,11 @@ func drop_nuts(pos: Vector3, n: int) -> void:
 		pickups.append({ node = mi, vel = Vector3(cos(a) * sp, randf_range(6, 9.5), sin(a) * sp), t = 0.0, kind = "nut",
 			spin = Vector3(randf_range(-10, 10), randf_range(-10, 10), 0), pull = 0.55 + float(i) * 0.06 + randf_range(0.0, 0.15)})
 
+var _cell_mesh: PrismMesh
+var _ammo_cap: CylinderMesh
 func drop_cell(pos: Vector3) -> void:
-	var m := PrismMesh.new(); m.size = Vector3(0.35, 0.35, 0.35)
-	var mi := MeshInstance3D.new(); mi.mesh = m; mi.material_override = cell_mat
+	if _cell_mesh == null: _cell_mesh = PrismMesh.new(); _cell_mesh.size = Vector3(0.35, 0.35, 0.35)   # built once, shared
+	var mi := MeshInstance3D.new(); mi.mesh = _cell_mesh; mi.material_override = cell_mat
 	add_child(mi); mi.global_position = pos
 	pickups.append({ node = mi, vel = Vector3(randf_range(-1, 1), 5, randf_range(-1, 1)), t = 0.0, kind = "cell", spin = Vector3(0, 3, 0) })
 
@@ -639,8 +641,8 @@ func drop_cell(pos: Vector3) -> void:
 func drop_ammo(pos: Vector3) -> void:
 	if neediest_weapon() == "": return
 	var mi := MeshInstance3D.new(); mi.mesh = ammo_mesh; mi.material_override = ammo_mat
-	var cap := CylinderMesh.new(); cap.top_radius = 0.08; cap.bottom_radius = 0.08; cap.height = 0.26
-	var cm := MeshInstance3D.new(); cm.mesh = cap; cm.material_override = gold_mat; cm.rotation.z = PI / 2; mi.add_child(cm)
+	if _ammo_cap == null: _ammo_cap = CylinderMesh.new(); _ammo_cap.top_radius = 0.08; _ammo_cap.bottom_radius = 0.08; _ammo_cap.height = 0.26
+	var cm := MeshInstance3D.new(); cm.mesh = _ammo_cap; cm.material_override = gold_mat; cm.rotation.z = PI / 2; mi.add_child(cm)
 	add_child(mi); mi.global_position = pos
 	pickups.append({ node = mi, vel = Vector3(randf_range(-1.5, 1.5), 5.5, randf_range(-1.5, 1.5)), t = 0.0, kind = "ammo", spin = Vector3(0, 4, 0) })
 
