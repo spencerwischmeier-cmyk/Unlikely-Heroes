@@ -6,6 +6,7 @@ extends RefCounted
 
 const M := preload("res://scripts/mats.gd")
 const Anim := preload("res://scripts/level/docks/anim.gd")
+const Skyline := preload("res://scripts/level/docks/skyline_look.gd")
 
 const CLOUD_SEA := """
 shader_type spatial;
@@ -117,7 +118,8 @@ static func _towers(root: Node3D) -> void:
 	var dome := SphereMesh.new(); dome.radius = 1.0; dome.height = 1.0; dome.is_hemisphere = true; dome.radial_segments = 16; dome.rings = 6
 	var band := TorusMesh.new(); band.inner_radius = 0.92; band.outer_radius = 1.0; band.rings = 16; band.ring_segments = 4
 	var spire := CylinderMesh.new(); spire.top_radius = 0.0; spire.bottom_radius = 1.0; spire.height = 1.0; spire.radial_segments = 8; spire.rings = 1
-	var body_mat := M.std(Color.WHITE, 0.5, 0.4); body_mat.vertex_color_use_as_albedo = true
+	var flat := M.std(Color.WHITE, 0.5, 0.4); flat.vertex_color_use_as_albedo = true
+	var body_mat: Material = flat
 	var dome_mat := M.std(Color(0.6, 0.85, 1.0), 0.3, 0.1); dome_mat.vertex_color_use_as_albedo = true
 	var win := M.glow(Color(1.0, 0.82, 0.5), 1.6)
 	var tints := [Color(0.72, 0.81, 0.88), Color(0.62, 0.77, 0.85), Color(0.84, 0.89, 0.92), Color(0.9, 0.82, 0.72), Color(0.78, 0.74, 0.8)]
@@ -144,11 +146,14 @@ static func _towers(root: Node3D) -> void:
 		if rng.randf() < 0.45:
 			var sh := r * rng.randf_range(1.5, 3.0)
 			spires.append([Transform3D(Basis().scaled(Vector3(r * 0.12, sh, r * 0.12)), Vector3(p.x, cur_b + r * 0.4 + sh / 2, p.z)), c])
+	var spire_mat: Material = body_mat
+	if Skyline.on():   # window grids, palette bands, billboards and aircraft lights in one shader (skyline_look.gd)
+		body_mat = Skyline.material(0); spire_mat = Skyline.material(1)
 	_mm(root, cyl, body_mat, bodies)
 	_mm(root, taper, body_mat, tapers)
 	_mm(root, dome, dome_mat, domes)
 	_mm(root, band, win, bands)
-	_mm(root, spire, body_mat, spires)
+	_mm(root, spire, spire_mat, spires)
 
 static func _mm(root: Node3D, mesh: Mesh, mat: Material, items: Array, custom := false) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = custom
