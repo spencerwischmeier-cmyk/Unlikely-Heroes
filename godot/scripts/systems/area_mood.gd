@@ -147,6 +147,30 @@ const MOODS := {
 	},
 	"freight_gangway": FREIGHT_GANGWAY,
 	"freight_approach": FREIGHT_APPROACH,
+	# the Cargo Docks (scripts/level/docks/docks_look.gd): a bright harbour morning, clean blue-green haze off the
+	# clouds, crisp contact shadows under the cranes and stalls, the painted warehouses and crates saturated
+	"docks": {
+		"rect": Rect2(57, -48, 51, 94),
+		"fade": 8.0,
+		"off_flag": "--no-docks-look",
+		"env": {
+			"tonemap_exposure": 0.87,
+			"adjustment_contrast": 1.14,
+			"adjustment_saturation": 1.16,
+			"volumetric_fog_density": 0.0024,
+			"volumetric_fog_albedo": Color(0.9, 0.96, 1.0),
+			"volumetric_fog_anisotropy": 0.72,
+			"fog_light_color": Color(0.8, 0.9, 0.98),
+			"fog_sun_scatter": 0.3,
+			"ssao_intensity": 2.6,
+			"ssil_intensity": 1.25,
+			"glow_intensity": 1.0,
+			"glow_bloom": 0.14,
+		},
+		"sun_color": Color(1.0, 0.88, 0.7),
+		"ssr": false,
+		"fill_energy": 0.3,
+	},
 	# the sky routes: the Skyline Cableway is high, airy and bright, a clean blue haze with the gardens' gold;
 	# the balloon barge is festive, warm and rosy; the dish rail down to the Crane Yard is crisp steel-blue
 	# with the signal lamps glowing through it
