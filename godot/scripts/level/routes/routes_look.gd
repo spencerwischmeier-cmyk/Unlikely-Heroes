@@ -37,11 +37,16 @@ static var _stone := {}
 static var root: Node3D
 static var batches := {}         # "zone|path" -> Array[Transform3D]
 static var n_lights := 0
+static var lamps: Array = []     # the lantern OmniLights, for route_life.gd's flicker
 static var n_props := 0
 static var _L: Node3D
 
 static func on() -> bool:
 	return not OS.get_cmdline_user_args().has("--no-routes-look")
+
+## route_life.gd: moving cable car, birds, sway, bobbing envelope, airships, lantern flicker
+static func life_on() -> bool:
+	return sky_on() and not OS.get_cmdline_user_args().has("--no-route-life")
 
 static func sky_on() -> bool:
 	return on() and not OS.get_cmdline_user_args().has("--no-routes-sky")
@@ -115,6 +120,7 @@ static func light(pos: Vector3, c: Color, energy := 1.4, rng := 8.0) -> OmniLigh
 	l.position = pos
 	root.add_child(l)
 	n_lights += 1
+	lamps.append(l)
 	return l
 
 static func spot(pos: Vector3, target: Vector3, c: Color, energy := 3.0, rng := 18.0, angle := 38.0) -> SpotLight3D:
@@ -163,7 +169,7 @@ static func build(L: Node3D) -> void:
 	var t0 := Time.get_ticks_msec()
 	_L = L
 	root = Node3D.new(); root.name = "RoutesLook"; L.add_child(root)
-	n_lights = 0; n_props = 0
+	n_lights = 0; n_props = 0; lamps.clear()
 	_railings()
 	for d in decks:
 		match d[0]:
@@ -459,7 +465,7 @@ static func _cableway() -> void:
 	# a mid-span tower carrying the haul rope, standing clear of the grind cable
 	var haul_a := Vector3(-24.5, 11.5, -42.0); var haul_b := Vector3(4.5, 11.0, -55.0)
 	var hp := haul_a.lerp(haul_b, 0.776)
-	var foot := Vector3(hp.x, -26.0, hp.z - 2.4)
+	var foot := Vector3(hp.x, -26.0, hp.z - (1.7 if life_on() else 2.4))
 	var top := _pylon("cableway", foot, hp.y + 0.22, 2.4)
 	_arm("cableway", Vector3(foot.x, hp.y + 0.22, foot.z), hp)
 	light(top + Vector3(0, 0.5, 0), warm, 1.0, 6.0)
