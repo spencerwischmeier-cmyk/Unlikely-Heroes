@@ -22,6 +22,7 @@ var skirmish_was := false
 var ring_seen := {}             # quake rings already judged
 var turn := {}                  # kind -> true when it's Vesk's turn to lead
 var counts := {}                # "kind:outcome" -> n (debug summary)
+var last_busy := -99.0          # last time a voice line was playing
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
@@ -114,7 +115,8 @@ func _on_zone_cleared(id: String) -> void:
 	if not fight or Game.input_locked: return
 	last_clear = _now()
 	if _now() < float(next_ok.get("clear", 0.0)): return
-	if _queued() or _now() < dodger_until - 1.5:
+	# needs about a second of quiet on the voice channel (nothing playing or queued)
+	if _queued() or _now() - last_busy < 0.9:
 		_count("clear:story_busy"); _want("clear"); return
 	if randf() > float(CALLS.clear[1]): _count("clear:lost_roll"); return
 	next_ok["clear"] = _now() + float(CALLS.clear[2])
@@ -123,6 +125,7 @@ func _on_zone_cleared(id: String) -> void:
 
 func _process(_dt: float) -> void:
 	if not on or Game.main == null: return
+	if _talking(): last_busy = _now()
 	# FIGHT CLEAR / SKIRMISH CLEAR stamp (a story fight's clear is handled in _on_zone_cleared)
 	var fr: Node = Game.main.get_node_or_null("FightReward")
 	if fr and fr.get("stamp_t") != null:
