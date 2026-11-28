@@ -51,7 +51,7 @@ func _ready() -> void:
 	chalk = MeshInstance3D.new(); chalk.material_override = chalk_mat; chalk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var dashes := ArrayMesh.new()
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var n := int(length / 0.6)
+	var n := maxi(1, int(length / 0.6))
 	for i in n:
 		var z0 := -(i * 0.6 + 0.1); var z1 := z0 - 0.35
 		for v in [Vector3(-0.06, 0, z0), Vector3(0.06, 0, z0), Vector3(0.06, 0, z1), Vector3(-0.06, 0, z0), Vector3(0.06, 0, z1), Vector3(-0.06, 0, z1)]:
