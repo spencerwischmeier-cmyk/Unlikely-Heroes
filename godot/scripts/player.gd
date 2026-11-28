@@ -118,6 +118,29 @@ var _no_move_fx := _args.has("--no-move-fx")          # landing / skid / run-sta
 var _no_body_lean := _args.has("--no-body-lean")      # lean into speeding up, rock back when stopping, skid lean
 var _no_snap_smooth := _args.has("--no-snap-smooth")  # rail catches ease the body onto the rail; the hook rope shoots out
 var _no_swing_carry := _args.has("--no-swing-carry")
+# traversal moves (2026-11-28 push): each has its own flag
+var _no_wall_kick := _args.has("--no-wall-kick")        # jump off a wall once the double jump is spent
+var _no_perfect_land := _args.has("--no-perfect-landing")  # jump the moment you land: keep (and add to) the run speed
+var _no_rail_tricks := _args.has("--no-rail-tricks")    # steer while jumping off a rail to hop sideways; jump at a rail's end to pop
+var _no_move_hints := _args.has("--no-move-hints")      # one-time HUD hints for the moves above
+var wall_t := 0.0            # > 0 for a moment after touching a wall in the air
+var wall_n := Vector3.ZERO
+var kick_n := Vector3.ZERO   # the wall last kicked off (no kicking the same wall twice in a row)
+var land_age := 9.0          # time on the ground since the last landing
+var air_hs := 0.0            # horizontal speed while airborne
+var land_hs := 0.0           # speed he came down with on the last real landing (what a perfect landing keeps)
+const PERFECT_WIN := 0.12
+const PERFECT_CAP := 13.0
+# slide: keep holding dash at the end of a ground dash to drop into a slide (low enough for gaps, keeps
+# momentum and picks up speed down ramps). `--no-slide`
+var _no_slide := _args.has("--no-slide")
+var sliding := false
+var low := false             # the short capsule is on (sliding, or still under something after a slide)
+var slide_vis := 0.0
+var slide_puff := 0.0
+var body_shape: CollisionShape3D
+var body_cap: CapsuleShape3D
+const SLIDE_MAX := 20.0
 var vis_off := Vector3.ZERO  # body offset that eases to zero (hides the snap when a rail catches him)
 var rail_fresh := false
 var skid_t := 0.0            # > 0 while skidding through a sharp reversal
@@ -132,6 +155,7 @@ func _ready() -> void:
 	var cap := CapsuleShape3D.new(); cap.radius = 0.38; cap.height = 1.7
 	cs.shape = cap; cs.position.y = 0.85
 	add_child(cs)
+	body_shape = cs; body_cap = cap
 	floor_snap_length = 0.35
 	floor_max_angle = deg_to_rad(50)
 	floor_stop_on_slope = true
@@ -249,6 +273,7 @@ func _physics_process(dt: float) -> void:
 			jump_buf = 0.0; riding = false; rail_cool = 0.45
 			velocity.y = maxf(velocity.y, 0.0) + JUMP; jumps = 1; jump_cut = true; long_jump = false
 			Snd.play("jump", -4)
+			if not _no_rail_tricks: _rail_trick(wish)
 		else:
 			# dash on a rail: a burst of speed (it eases back to the rail's normal top speed)
 			dash_cd -= dt
@@ -275,6 +300,11 @@ func _physics_process(dt: float) -> void:
 	var hs := Vector2(velocity.x, velocity.z).length()
 	if dash_t > 0.0:
 		dash_t -= dt
+		if dash_t <= 0.0 and grounded and not _no_slide:
+			if Input.is_action_pressed("dash") and hs > 8.0: _slide_start()
+			elif hs > 8.0: _hint("slide", "SLIDE", "Keep holding dash at the end of a dash to slide under gaps.")
+	elif sliding and grounded:
+		_slide_step(dt, wish)
 	elif grounded:
 		# turn the run direction smoothly instead of sliding through a stop; get up to speed fast
 		var want := Vector2(wish.x, wish.z).length()
@@ -310,16 +340,20 @@ func _physics_process(dt: float) -> void:
 	if jump_buf > 0.0:
 		if grounded or coyote > 0.0:
 			jump_buf = 0.0; grounded = false; coyote = 0.0; jumps = 1; jump_cut = false; jump_age = 0.0
+			sliding = false
 			if since_dash < 0.28 and hs > 9.0:
 				var d := Vector3(velocity.x, 0, velocity.z).normalized()
 				velocity.x = d.x * LONG_SPEED; velocity.z = d.z * LONG_SPEED; velocity.y = LONG_UP
 				long_jump = true; dash_t = 0.0; Snd.play("double_jump", -2)
 			else:
 				velocity.y = JUMP; long_jump = false; Snd.play("jump", -4)
+				if not _no_perfect_land and grounded_jump_ok(): _perfect_landing()
 		elif jumps < 2:
 			jump_buf = 0.0; velocity.y = BOOST; jumps = 2; jet_t = 0.35; jump_cut = true; long_jump = false
 			if Vector2(velocity.x, velocity.z).length() > 3.0 and aim_hold <= 0.0: flip_t = 0.42
 			Snd.play("double_jump", -3)
+		elif not _no_wall_kick and wall_t > 0.0 and slam == 0:
+			_wall_kick()
 	jump_age += dt
 	if not jump_held and not jump_cut and jump_age > 0.09 and not grounded and velocity.y > 0.0 and jumps == 1 and not long_jump:
 		velocity.y *= 0.55; jump_cut = true
@@ -343,8 +377,23 @@ func _physics_process(dt: float) -> void:
 	if grounded: _edge_slip(dt, wish)
 	if not grounded and vy_before < -2.0: _stomp()
 	if grounded and slam == 2: _slam_land()
+	if low and not sliding: _try_stand()
+	if sliding and not grounded: sliding = false
+	land_age += dt
+	if not grounded:
+		air_hs = Vector2(velocity.x, velocity.z).length()
+		wall_t -= dt
+		if is_on_wall() and jumps >= 2 and not riding and swing_hook == null:
+			var wn := get_wall_normal()
+			if absf(wn.y) < 0.3 and (kick_n == Vector3.ZERO or Vector3(wn.x, 0, wn.z).normalized().dot(kick_n) < 0.5):
+				wall_t = 0.14; wall_n = Vector3(wn.x, 0, wn.z).normalized()
+				if not _no_wall_kick: _hint("wall_kick", "WALL KICK", "Out of jumps against a wall? Jump again to kick off it.")
+	else:
+		wall_t = 0.0; kick_n = Vector3.ZERO
 	if grounded:
 		if not was_grounded:
+			land_age = 0.0
+			land_hs = air_hs if vy_before < -3.0 else 0.0   # only a real drop counts (not being placed or stepping down)
 			if vy_before < -6.0: land_t = clampf(-vy_before / 20.0, 0.3, 1.0)
 			if vy_before < -7.0 and not _no_move_fx:
 				var imp := clampf(-vy_before / 20.0, 0.4, 1.0)
@@ -378,6 +427,108 @@ func _physics_process(dt: float) -> void:
 		step_t -= dt * hs2 / 8.4
 		if step_t <= 0.0: step_t = 0.3; Snd.play("step_metal", -12, 0.12)
 	_post(dt)
+
+## Wall kick: with the double jump spent and a wall at his side, a jump kicks Vesk up and away from it.
+## Kicks can zig-zag between two walls but never off the same wall twice running.
+func _wall_kick() -> void:
+	jump_buf = 0.0; wall_t = 0.0; kick_n = wall_n
+	velocity.x = wall_n.x * 7.5; velocity.z = wall_n.z * 7.5
+	velocity.y = 9.0
+	jump_cut = true; long_jump = false; ledge_used = false
+	face_yaw = atan2(wall_n.x, wall_n.z)
+	jet_burst = 0.8; flip_t = 0.0
+	FX.dust(global_position + Vector3(0, 0.9, 0) - wall_n * 0.35, 5, 0.6, wall_n + Vector3.UP * 0.3, 40.0)
+	Snd.play("double_jump", -4, 0.1); Snd.play("land", -10)
+	if OS.get_cmdline_user_args().has("--trace"): print("   WALL KICK n=%s at %s" % [wall_n, global_position])
+
+## true when this ground jump comes right on a landing (within PERFECT_WIN) after real air time
+func grounded_jump_ok() -> bool:
+	return land_age <= PERFECT_WIN and land_hs > 6.0 and wish_dir().length() > 4.0
+
+## Perfect landing: jumping the moment Vesk lands keeps the speed he came down with, plus a touch more
+## (up to PERFECT_CAP), so a run of well-timed hops carries momentum instead of stalling on each landing.
+func _perfect_landing() -> void:
+	var hv := Vector2(velocity.x, velocity.z)
+	if hv.length() < 0.5: return
+	var keep := minf(maxf(land_hs, hv.length()) * 1.04 + 0.3, PERFECT_CAP)
+	if keep <= hv.length(): return
+	hv = hv.normalized() * keep
+	velocity.x = hv.x; velocity.z = hv.y
+	FX.dust(global_position, 4, 0.6)
+	Snd.play("dash", -12, 0.05, 0.0, 1.3)
+	_hint("perfect", "PERFECT LANDING", "Jump right as you land to keep your speed.")
+	if OS.get_cmdline_user_args().has("--trace"): print("   PERFECT LANDING %.1f m/s at %s" % [keep, global_position])
+	land_age = 9.0; land_hs = 0.0
+
+## Jumping off a rail: steering sideways hops toward a rail beside this one (a short window to catch it),
+## and a jump in the last few metres of a rail pops Vesk off with extra speed.
+func _rail_trick(wish: Vector3) -> void:
+	var tan := _rail_tangent()
+	var th := Vector3(tan.x, 0, tan.z).normalized()
+	var side := wish - th * wish.dot(th)
+	side.y = 0
+	var left: float = rail.length - rail_off if rail_dir > 0.0 else rail_off
+	if OS.get_cmdline_user_args().has("--trace"): print("   RAIL TRICK side=%.1f left=%.1f" % [side.length(), left])
+	if side.length() > 3.0:
+		velocity += side.normalized() * 6.5
+		last_rail = rail; last_rail_t = 0.8; rail_cool = 0.1
+		_hint("rail_switch", "RAIL HOP", "Steer as you jump off a rail to hop onto the next one.")
+	elif left < 3.5:
+		var hv := Vector2(velocity.x, velocity.z) * 1.15
+		velocity.x = hv.x; velocity.z = hv.y; velocity.y += 2.0
+		jet_burst = 1.0
+		FX.sparks(global_position, Color(1, 0.8, 0.4), 12, 5.0)
+		Snd.play("dash", -6)
+		_hint("rail_pop", "RAIL POP", "Jump right at the end of a rail for a burst of speed.")
+	else:
+		_hint("rail_switch", "RAIL HOP", "Steer as you jump off a rail to hop onto the next one.")
+
+func _slide_start() -> void:
+	sliding = true; _set_low(true)
+	Snd.play("land", -8, 0.1)
+	_hint("slide", "SLIDE", "Hold dash after a dash to slide: under gaps, faster down ramps. Jump out to keep the speed.")
+
+## Sliding: little friction, gravity pulls him faster down a slope, the stick steers gently. Lets go when
+## dash is released or he slows down (he stands back up once there is headroom).
+func _slide_step(dt: float, wish: Vector3) -> void:
+	var v := Vector3(velocity.x, 0, velocity.z)
+	var n := get_floor_normal()
+	var down := Vector3(0, -GRAV, 0)
+	var along := down - n * n.dot(down)          # gravity along the floor
+	v += Vector3(along.x, 0, along.z) * dt * 0.9
+	v *= exp(-0.8 * dt)
+	if wish.length() > 1.0 and v.length() > 0.5:
+		var cur := atan2(v.x, v.z)
+		var turned := cur + clampf(angle_difference(cur, atan2(wish.x, wish.z)), -2.2 * dt, 2.2 * dt)
+		v = Vector3(sin(turned), 0, cos(turned)) * v.length()
+	v = v.limit_length(SLIDE_MAX)
+	velocity.x = v.x; velocity.z = v.z
+	if (not Input.is_action_pressed("dash")) or v.length() < 4.0:
+		sliding = false
+	slide_puff -= dt
+	if slide_puff <= 0.0 and not _no_move_fx:
+		slide_puff = 0.08
+		FX.dust(global_position, 2, 0.5, Vector3.UP, 60.0)
+
+func _set_low(on: bool) -> void:
+	low = on
+	if body_cap == null: return
+	body_cap.height = 1.0 if on else 1.7
+	body_shape.position.y = 0.5 if on else 0.85
+
+## stand back up once nothing is overhead
+func _try_stand() -> void:
+	var q := PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 0.9, 0), global_position + Vector3(0, 1.8, 0))
+	q.collision_mask = 1; q.exclude = [get_rid()]
+	if get_world_3d().direct_space_state.intersect_ray(q).is_empty(): _set_low(false)
+
+## A small one-time HUD hint for a move (remembered in the save).
+func _hint(key: String, title: String, sub: String) -> void:
+	if _no_move_hints or Game.hud == null or not Game.hud.has_method("toast"): return
+	var k := "hint:" + key
+	if Game.data.collected.get(k, false): return
+	Game.data.collected[k] = true
+	Game.hud.toast(title, sub, Color(0.55, 0.9, 1.0), 3.2, "up")
 
 ## A jump that comes up just short of a ledge (double jump already spent, Vesk pressed against its face
 ## and heading for it, the lip within LEDGE_MAX of his feet) pops him up onto it instead of sliding down.
@@ -498,6 +649,7 @@ func _edge_slip(dt: float, wish: Vector3) -> void:
 
 func respawn() -> void:
 	slam = 0
+	sliding = false; _set_low(false)
 	global_position = respawn_pos; velocity = Vector3.ZERO; riding = false; swing_hook = null; rope.visible = false
 	dash_t = 0.0; long_jump = false; jumps = 0
 	if not is_nan(respawn_yaw): cam.yaw = respawn_yaw; face_yaw = respawn_yaw
@@ -745,7 +897,7 @@ func _animate(dt: float) -> void:
 	elif swing_hook: _play("swing", 0.12)
 	elif riding: _play("grind", 0.15)
 	elif dashing and not grounded: _play("dash", 0.08)
-	elif dash_t > 0.0: _play("dash", 0.05)
+	elif dash_t > 0.0 or sliding: _play("dash", 0.05)
 	elif not grounded:
 		if jumps == 2 and vy < 0.0 and Input.is_action_pressed("jump"): _play("glide", 0.2)
 		elif vy > 1.0: _play("jump", 0.08)
@@ -795,9 +947,10 @@ func _animate(dt: float) -> void:
 		if skid_puff <= 0.0:
 			skid_puff = 0.07
 			FX.dust(global_position + Vector3(fwd2.x, 0, fwd2.y) * 0.25, 2, 0.55, Vector3.UP, 60.0)
-	body.rotation = Vector3(-fl + flip + acc_lean, 0, lean)
+	slide_vis = lerpf(slide_vis, 1.0 if low else 0.0, 1.0 - exp(-14.0 * dt))
+	body.rotation = Vector3(-fl + flip + acc_lean - slide_vis * 0.75, 0, lean)
 	vis_off *= exp(-12.0 * dt)
-	model.position = vis_off
+	model.position = vis_off + Vector3(0, -0.1 * slide_vis, 0)
 	# the flip turns about Vesk's middle, not his feet
 	var piv := Vector3(0, 0.85, 0)
 	body.position = piv - Basis.from_euler(body.rotation) * piv if flip != 0.0 else Vector3.ZERO
