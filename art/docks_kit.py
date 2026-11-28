@@ -291,10 +291,34 @@ def lantern():
     p.finish()
 
 
+def blimp():
+    """a little cargo blimp to moor at the posts (origin at the envelope centre, nose toward -Z): a striped
+    spindle, fins, a cab slung under it with lit windows, a prop at the tail, a mooring cone at the nose"""
+    p = Prop('dk_blimp'); gd = K('brass'); ir = K('metal', IRON)
+    L = 8.0; R = 1.7; n = 10
+    for k in range(n):
+        z0 = -L / 2 + L * k / n; z1 = z0 + L / n
+        r0 = R * math.sqrt(max(0.0, 1 - (2 * z0 / L) ** 2)); r1 = R * math.sqrt(max(0.0, 1 - (2 * z1 / L) ** 2))
+        cyl(p, max(r0, 0.04), L / n, K('cloth', [SAFFRON, CREAM][k % 2]), (0, 0, (z0 + z1) / 2), RX, r2=max(r1, 0.04), seg=18, b=0, cap=False)
+    cyl(p, 0.25, 0.4, gd, (0, 0, -L / 2), RX, r2=0.04, seg=10, b=0)
+    for a in (0, math.pi / 2, math.pi, 3 * math.pi / 2):
+        box(p, (0.06, 1.0, 1.2), K('paint', TEAL), (math.cos(a) * 0.75, math.sin(a) * 0.75, L / 2 - 0.5), rot=(0, 0, a + math.pi / 2), b=0.02)
+    for sx in (-1, 1): rod(p, (sx * 0.5, -R + 0.1, -1.2), (sx * 0.4, -R - 0.6, -0.8), 0.025, ir)
+    box(p, (1.0, 0.7, 2.2), K('paint', NAVY), (0, -R - 0.85, 0), b=0.05)
+    for sx in (-1, 1): box(p, (0.04, 0.3, 1.6), K('glow', AMBER), (sx * 0.51, -R - 0.8, 0), b=0, seg=1)
+    tor(p, 0.35, 0.04, gd, (0, -R - 0.85, 1.25), RX if False else (0, 0, 0), seg=14, tube=5)
+    box(p, (0.6, 0.06, 0.08), K('metal', STEEL), (0, -R - 0.85, 1.3), b=0, seg=1)
+    p.mark('nose', (0, 0, -L / 2 - 0.3))
+    p.finish()
+
+
 ALL = [crane, lambda: wh_front('dk_wh_front_a', 0x3f7f86, CREAM, RUST), lambda: wh_front('dk_wh_front_b', 0xb5563a, CREAM, TEAL),
        bollard, mooring_post, fish_stall, lambda: crates('dk_crates_a', [TEAL, SAFFRON], 3), lambda: crates('dk_crates_b', [RUST, NAVY], 9),
-       barrels, net_rack, lantern]
+       barrels, net_rack, lantern, blimp]
 
 if __name__ == '__main__':
-    for f in ALL: f()
+    want = [a for a in sys.argv[1:] if not a.startswith('-')]
+    for f in ALL:
+        if want and getattr(f, '__name__', '') not in want: continue
+        f()
     print('total tris', sum(sk.TRIS.values()))

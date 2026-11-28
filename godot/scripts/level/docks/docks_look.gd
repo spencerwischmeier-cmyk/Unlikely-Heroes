@@ -17,6 +17,7 @@ const DK := "res://models/dockskit/"
 
 var batches := {}        # path -> Array[Transform3D]
 var cranes: Array = []   # [node, base yaw, amplitude, period, phase]
+var blimps: Array = []   # [node, rope, home, post head, base yaw, phase]
 var n_props := 0
 var n_lights := 0
 var t := 0.0
@@ -95,8 +96,37 @@ func crane(pos: Vector3, yaw: float, amp: float, period: float, plate: String) -
 	n_props += 1
 	cranes.append([mi, yaw, amp, period, randf() * TAU])
 
+func blimp(home: Vector3, post: Vector3) -> void:
+	var mesh: Mesh = RL.kit(DK + "dk_blimp.glb").mesh
+	if mesh == null: return
+	var mi := MeshInstance3D.new(); mi.mesh = mesh; mi.name = "MooredBlimp"; mi.position = home
+	var d := post - home
+	var yaw := atan2(-d.x, -d.z)
+	mi.rotation.y = yaw; mi.visibility_range_end = 300.0
+	add_child(mi)
+	var rope := MeshInstance3D.new(); var cm := CylinderMesh.new()
+	cm.top_radius = 0.035; cm.bottom_radius = 0.035; cm.height = 1.0; cm.radial_segments = 5; cm.rings = 1
+	var rm := StandardMaterial3D.new(); rm.albedo_color = Color(0.79, 0.66, 0.45); rm.roughness = 0.9
+	cm.material = rm; rope.mesh = cm; rope.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(rope)
+	n_props += 2
+	blimps.append([mi, rope, home, post, yaw, randf() * TAU])
+
 func _process(dt: float) -> void:
 	t += dt
+	for b in blimps:
+		var mi: Node3D = b[0]; var rope: Node3D = b[1]
+		var ph: float = b[5]
+		mi.position = (b[2] as Vector3) + Vector3(sin(t * 0.31 + ph) * 0.4, sin(t * 0.53 + ph) * 0.5, cos(t * 0.27 + ph) * 0.4)
+		mi.rotation = Vector3(sin(t * 0.4 + ph) * 0.03, float(b[4]) + sin(t * 0.21 + ph) * 0.12, sin(t * 0.47 + ph) * 0.04)
+		# the line from the post's ring to the blimp's nose
+		var nose := mi.global_transform * Vector3(0, 0, -4.3)
+		var a: Vector3 = b[3]
+		rope.global_position = (a + nose) * 0.5
+		var ln := a.distance_to(nose)
+		var up := (nose - a).normalized()
+		var side := up.cross(Vector3.FORWARD if absf(up.z) < 0.9 else Vector3.RIGHT).normalized()
+		rope.global_basis = Basis(side, up, side.cross(up)).orthonormalized().scaled_local(Vector3(1, ln, 1))
 	for c in cranes:
 		var mi: Node3D = c[0]
 		# slew out, hold, slew back: a smoothed sine reads like a driver at work
@@ -155,6 +185,9 @@ func _build(L: Node3D) -> void:
 	crane(Vector3(83.0, 0.0, 41.0), PI - 0.5, 0.4, 46.0, "OLD MAGGIE")   # over Pier A, clear of the warehouse roofs
 	crane(Vector3(99.0, 4.0, -13.0), 0.0, 0.6, 52.0, "BERTHA")         # east of Pier B
 	crane(Vector3(88.0, 6.0, -49.5), PI / 2, 0.5, 40.0, "GRUMPY GULL")  # south of Pier C, swinging out to sea
+	# little cargo blimps riding at the mooring posts (over the canyon's stacks / out over the clouds)
+	blimp(Vector3(85.5, 11.5, 18.0), Vector3(79.2, 6.5, 18.8))
+	blimp(Vector3(111.5, 15.0, -40.5), Vector3(105.4, 12.5, -40.2))
 	flush()
 
 ## pennants on a sagging line (the routes kit's pennants; route_life sways them)
