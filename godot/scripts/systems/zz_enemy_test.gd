@@ -5,6 +5,7 @@ extends Node
 ##   boss2   as boss, then knocks it to 50% after the intro: watch the jib rip and phase 2
 ##   crew    a Work Crew of three marches at Vesk in the empty arena and builds barricades
 ##   bots    Scrap Rollers and Tin Hornets in the arena
+##   welder  two Spot Welders and a Scrap Roller (the autoplayer hops the weld beads)
 ##   skirmish  with --at=lantern|gangway|cableway: no arena, the route skirmish there is fought (use --et-bot)
 ##   mix     a Work Crew plus a Scrap Roller, a Plated Roller and a Tin Hornet
 ##   plated  three Plated Rollers (armoured: bolts glance off, a wrench/stomp/slam cracks the shell)
@@ -21,6 +22,7 @@ extends Node
 ##   --et-skip1           tour: skip the phase 1 slam and go straight to the phase change
 ##   --et-cam             a fixed overview camera on the fight (for screenshots); --et-close: close-up on the nearest bot
 ##   --et-jump            Vesk double-jumps over the sweeping jib (on in tour mode)
+##   --et-nojump          the autoplayer doesn't hop Spot Welder beads
 ##   --et-noedge          the autoplayer doesn't step back from the arena edge (tests the boss arena lip)
 ##   --et-bot             a simple autoplayer fights: aims at the nearest bot, fires, strafes, dashes away
 ##                        from fusing rollers and locked-on hornets, wrenches rollers that get close
@@ -98,6 +100,9 @@ func _setup() -> void:
 			if mode == "mix":
 				for i in 2: Game.main.spawn_bot("roller" if i == 0 else "plated", Vector3(c.x - 6 + i * 12, 0, c.y + 4), arena)
 				Game.main.spawn_bot("hornet", Vector3(c.x + 6, 0, c.y), arena)
+		"welder":
+			for i in 2: Game.main.spawn_bot("welder", Vector3(c.x - 5 + i * 10, 0, c.y - 4), arena)
+			Game.main.spawn_bot("roller", Vector3(c.x, 0, c.y - 8), arena)
 		"plated":
 			for i in 3: Game.main.spawn_bot("plated", Vector3(c.x - 5 + i * 5, 0, c.y - 4), arena)
 		"bots":
@@ -117,13 +122,13 @@ func _check_done() -> void:
 	elif mode == "skirmish" and t > 3.0:
 		var rs: Node = Game.main.get_node_or_null("RouteSkirmish")
 		if rs and (rs.get("active") as Dictionary).is_empty() and int(rs.get("started")) > 0: why = "skirmish over"
-	elif mode in ["crew", "mix", "bots", "plated"] and t > 2.0:
+	elif mode in ["crew", "mix", "bots", "plated", "welder"] and t > 2.0:
 		if get_tree().get_nodes_in_group("bots").filter(func(b): return not b.dead).is_empty() \
 				and get_tree().get_nodes_in_group("crews").is_empty():
 			why = "all bots cleared"
 	if why == "" and cap > 0.0 and t >= cap: why = "time cap"
 	if why == "": return
-	print("[enemy-test] done (%s) t=%.2f kills %d vesk hits %d" % [why, t, kills, hurts])
+	print("[enemy-test] done (%s) t=%.2f kills %d vesk hits %d hops %d" % [why, t, kills, hurts, ap_hops])
 	set_physics_process(false)
 	get_tree().quit.call_deferred(0)
 
@@ -199,6 +204,7 @@ func _ap_hold(a: String, on: bool) -> void:
 	elif not on and Input.is_action_pressed(a): Input.action_release(a)
 
 var ap_qjump := 0
+var ap_hops := 0
 var ap_last := Vector3.ZERO
 func _autoplay(dt: float) -> void:
 	var pl := Game.player
@@ -213,6 +219,16 @@ func _autoplay(dt: float) -> void:
 			if gap > 0.4 and gap < 2.2: soon = true
 		if soon and ap_qjump == 0 and pl.is_on_floor():
 			Input.action_press("jump"); ap_qjump = 1; print("[enemy-test] jump a quake ring")
+	# Spot Welder seams: hop the bead as it arrives (it runs at 9 m/s), step off a chalk line under us
+	for s in get_tree().get_nodes_in_group("weld_seams"):
+		if flags.has("nojump"): break
+		var rel: Vector3 = pp - s.a; rel.y = 0
+		var along: float = rel.dot(s.dir)
+		var side: float = (rel - s.dir * along).length()
+		if side > 0.9 or pp.y - s.a.y > 0.4: continue
+		var ahead: float = along - float(s.front)
+		if s.state == "run" and ahead > 0.2 and ahead < 2.2 and ap_qjump == 0 and pl.is_on_floor():
+			Input.action_press("jump"); ap_qjump = 1; ap_hops += 1
 	if ap_qjump > 0:
 		ap_qjump += 1
 		if ap_qjump > 12: Input.action_release("jump"); ap_qjump = 0
