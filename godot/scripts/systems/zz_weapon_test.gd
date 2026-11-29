@@ -24,7 +24,7 @@ var base := {}
 var lv_case := 0
 
 const SETTLE := 1.2
-const SLOT := 2.0
+const SLOT := 2.6
 const CASES := ["lancer", "vent", "scatter", "punch", "lobber", "airburst", "seeker", "hive_lock", "levels"]
 
 func _ready() -> void:
@@ -78,7 +78,7 @@ func _physics_process(dt: float) -> void:
 	if step_t >= _dur(CASES[step]) + (SETTLE if CASES[step] != "levels" else 0.0): _check(CASES[step]); _next()
 
 func _dur(cs: String) -> float:
-	return { lancer = 1.6, vent = 5.0, scatter = 1.6, punch = 1.0, lobber = 3.0, airburst = 2.5, seeker = 3.0, hive_lock = 4.2, levels = 40.0 }.get(cs, 2.0)
+	return { lancer = 1.6, vent = 5.0, scatter = 1.6, punch = 1.0, lobber = 3.0, airburst = 2.5, seeker = 3.0, hive_lock = 4.2, levels = 52.0 }.get(cs, 2.0)
 
 func _fwd() -> Vector3:
 	return Vector3(sin(p.face_yaw), 0, cos(p.face_yaw))
@@ -165,7 +165,7 @@ func _levels(dt: float) -> void:
 		var id: String = c.ORDER[lv_case / 5]
 		var k := "%s_V%d" % [id, lv_case % 5 + 1]
 		var ph := fmod(step_t, SLOT) - SETTLE * 0.6
-		if ph > 0.0: _fire(dt, ph < 1.1, 0)
+		if ph > 0.0: _fire(dt, ph < 0.9, 0)
 		lv_dmg[k] = dmg
 
 func _check(cs: String) -> void:
