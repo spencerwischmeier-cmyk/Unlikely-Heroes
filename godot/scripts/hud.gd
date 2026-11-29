@@ -1045,6 +1045,8 @@ func _draw_cross() -> void:
 ## Where the current objective is in the world: the next story zone's centre while you travel to it.
 ## Hidden during fights, cutscenes and once you are standing in the zone.
 func _objective_world() -> Variant:
+	var wf := _wayfinding()
+	if wf: return wf.target()   # systems/wayfinding.gd: also the next switch of an "activate" goal, and route way-ins
 	var st = Game.story if "story" in Game else null
 	if st == null or not is_instance_valid(st) or not "zones" in st: return null
 	if st.active: return null
@@ -1055,6 +1057,10 @@ func _objective_world() -> Variant:
 	var r: Rect2 = z.rect
 	return Vector3(r.get_center().x, float(z.get("y", 0.0)) + 2.0, r.get_center().y)
 
+func _wayfinding() -> Node:
+	var wf: Node = Game.main.get_node_or_null("Wayfinding") if Game.main else null
+	return wf if wf and wf.is_on() else null
+
 func _update_waypoint(dt: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	var w = _objective_world()
@@ -1063,6 +1069,9 @@ func _update_waypoint(dt: float) -> void:
 		var wp: Vector3 = w
 		wp_dist = player.global_position.distance_to(wp)
 		if wp_dist < 9.0: show = false
+		# with wayfinding on, the in-world beacons lead; the marker only comes up when idle or wandering
+		var wf := _wayfinding()
+		if wf and not wf.hud_marker_wanted(): show = false
 	wp_a = move_toward(wp_a, 1.0 if show else 0.0, dt * 3.0)
 	if not show: return
 	var wpos: Vector3 = w
