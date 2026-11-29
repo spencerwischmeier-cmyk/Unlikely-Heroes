@@ -212,6 +212,14 @@
  ["sp_gate_rumble","vesk","[low, uneasy] Feel that? Something big is pacing in there."],
  ["sp_gate_done","dodger","[triumphant, then nervous] Lock's cut! [pause] Why is the ground still shaking?"]
 ],
+"shift": [
+ ["cs_sh_vesk_1","vesk","[quiet, almost admiring, turning a metal plate over] Triple bead weld. [beat] Nobody welds like this anymore."],
+ ["cs_sh_dodger_1","dodger","[matter-of-fact] You do."],
+ ["cs_sh_vesk_2","vesk","[long pause] ... [gruff, closing the subject] Like I said. Nobody."],
+ ["cs_sh_grudd_1","speaker","[cheerful, booming, through static] Attention, crew! Shift two starts in five minutes. Report to the mast. No dawdling!"],
+ ["cs_sh_dodger_2","dodger","[reading aloud, chirpy] Little stamp on the back. Inspected and approved. [beat, a bit puzzled] Huh. Who inspects the inspectors?"],
+ ["cs_sh_vesk_3","vesk","[low, gruff] Ride home first. Questions later."]
+],
 "dodger": {
  "pingFirst": ["[excited] Ooh, new trick! Hit my ping button and I'll sniff out bots, shiny stuff, and which way we're going!"],
  "ping": ["[upbeat] Ping! Got 'em marked.", "[playful] Boop! Everybody light up.", "[smug] Scanning... yep. Trouble."],

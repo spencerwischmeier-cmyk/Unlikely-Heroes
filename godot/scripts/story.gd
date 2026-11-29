@@ -59,7 +59,9 @@ var boss_pos := Vector3.ZERO
 var boss_dropped := false
 var boss_zone: Dictionary = {}
 
-const CUT_AFTER := {"mast": "broadcast"}
+## zone id -> cutscene played when it clears (turbines: "shift", scene_shift.gd; mast: "broadcast").
+## `--no-cut-<id>` turns one off (the zone's clear_lines play instead).
+const CUT_AFTER := {"turbines": "shift", "mast": "broadcast"}
 
 func _cuts_on() -> bool:
 	return Game.main.has_method("has_cutscenes") and Game.main.has_cutscenes() and not OS.get_cmdline_user_args().has("--no-cutscenes")
@@ -315,7 +317,7 @@ func _clear(z: Dictionary) -> void:
 	Game.complete(z.id); Game.zone_cleared.emit(z.id)
 	if OS.get_cmdline_user_args().has("--reward-log"): print("[reward] zone %s cleared, wallet %d" % [z.id, Game.nuts()])
 	_apply_effects(z)
-	if CUT_AFTER.has(z.id) and _cuts_on():
+	if CUT_AFTER.has(z.id) and _cuts_on() and not OS.get_cmdline_user_args().has("--no-cut-" + CUT_AFTER[z.id]):
 		play_cutscene(CUT_AFTER[z.id])
 	else:
 		for l in z.get("clear_lines", []): Game.say(l)

@@ -3,6 +3,8 @@ extends Node
 ## clock that drives camera moves, actor tweens, letterbox, subtitles and overlays, so everything can
 ## be skipped or fast-forwarded. The scenes themselves live in scripts/cutscene/scene_*.gd:
 ##   intro        the sky city, Vesk's quiet morning, the 8:00:00 signal, bots go haywire, Dodger crashes
+##   shift        after the dock turbines restart: a scrapped crew bot's plate, its speaker calls shift two
+##                to the mast, Dodger reads the inspection stamp (scene_shift.gd)
 ##   broadcast    after the relay dish is aligned: Foreman Grudd's hologram broadcast over the mast
 ##   crane_intro  entering the Crane Yard: the Crane Bot drops in (the real boss), Grudd on the PA
 ##   outro        after the Crane Bot: Grudd's radio rant, Nana Quill, liftoff, Grudd's office, next time
@@ -13,7 +15,9 @@ extends Node
 ## speaking actor gets `talk` (nods, eye pulse, loudspeaker pump).
 ## Skip: hold Jump / Esc / Enter (a press shows the prompt). Debug: --cut=<id> plays one at start
 ##   (pair with --no-bots), --cut-t=<seconds> fast-forwards into it, --cut-hold freezes it there
-##   (screenshots), --no-cutscenes finishes them at once.
+##   (screenshots), --cut-stills=<dir> (with --cut=<id>) runs the scene through and saves a still 0.8 s
+##   after every camera cut, then quits (staging review without a full render), --no-cutscenes finishes them at once, --no-cut-<id> finishes just that one (story then
+##   plays the zone's old clear lines instead, see story.gd CUT_AFTER).
 
 const M := preload("res://scripts/mats.gd")
 const VeskActor := preload("res://scripts/cutscene/vesk_actor.gd")
@@ -23,14 +27,16 @@ const GruddActor := preload("res://scripts/cutscene/grudd_actor.gd")
 const Props := preload("res://scripts/cutscene/props.gd")
 const SCENES := {
 	"intro": "res://scripts/cutscene/scene_intro.gd",
+	"shift": "res://scripts/cutscene/scene_shift.gd",
 	"broadcast": "res://scripts/cutscene/scene_broadcast.gd",
 	"crane_intro": "res://scripts/cutscene/scene_crane.gd",
 	"outro": "res://scripts/cutscene/scene_outro.gd",
 }
 
-const SPEAKER_NAMES := {"vesk": "VESK", "dodger": "DODGER", "grudd": "FOREMAN GRUDD", "gizmart": "GIZMART", "nana": "NANA QUILL", "narrator": ""}
+const SPEAKER_NAMES := {"vesk": "VESK", "dodger": "DODGER", "grudd": "FOREMAN GRUDD", "gizmart": "GIZMART", "nana": "NANA QUILL", "narrator": "", "speaker": "BOT SPEAKER"}
 const SPEAKER_COLORS := {"vesk": Color(1, 0.62, 0.25), "dodger": Color(0.5, 0.9, 1), "grudd": Color(1, 0.42, 0.3),
-	"gizmart": Color(0.6, 1, 0.5), "nana": Color(0.75, 1, 0.7), "narrator": Color(0.92, 0.92, 0.88)}
+	"gizmart": Color(0.6, 1, 0.5), "nana": Color(0.75, 1, 0.7), "narrator": Color(0.92, 0.92, 0.88),
+	"speaker": Color(0.95, 0.55, 0.45)}
 const SKIP_HOLD := 0.7
 
 var playing := ""
@@ -133,7 +139,7 @@ func _ready() -> void:
 
 func _on_started(id: String) -> void:
 	if playing != "": return
-	if start_args.has("no-cutscenes") or not SCENES.has(id):
+	if start_args.has("no-cutscenes") or start_args.has("no-cut-" + id) or not SCENES.has(id):
 		_emit_finished.call_deferred(id); return
 	_run(id)
 
@@ -168,7 +174,14 @@ func wait(t: float) -> void:
 	var end := ct + t
 	while ct < end - 0.0001 and playing != "":
 		if seek > 0.0:
-			var d := minf(seek, end - ct); ct += d; seek -= d; _eval()
+			var d := minf(seek, end - ct)
+			var still: float = still_at[0] if not still_at.is_empty() else INF
+			if still <= ct + d: d = maxf(0.0, still - ct)
+			ct += d; seek -= d; _eval()
+			if not still_at.is_empty() and ct >= still_at[0] - 0.0001:
+				still_at.pop_front()
+				for i in 8: _apply(0.0); await get_tree().process_frame
+				get_viewport().get_texture().get_image().save_png("%s/%s_%05.1f.png" % [start_args["cut-stills"], playing, ct])
 		else:
 			await get_tree().process_frame
 
@@ -194,7 +207,10 @@ func fx(f: Callable) -> void:
 	if not ffwd(): f.call()
 
 # ---------------------------------------------------------------- camera language
+var still_at: Array = []   # --cut-stills: clock times still to save
+
 func cut(pos: Vector3, look: Vector3, fov := -1.0) -> void:
+	if start_args.has("cut-stills") and start_args.get("cut", "") == playing: still_at.append(ct + 0.8)
 	if start_args.has("cut-log"): print("[cut] %s t=%.1f" % [playing, ct])
 	for p in ["cam_pos", "cam_look", "cam_roll", "orbit_a"]: setv(self, p, get(p))
 	cam_pos = pos; cam_look = look; cam_roll = 0.0
@@ -327,6 +343,8 @@ func _run(id: String) -> void:
 	if skip_hint: skip_hint.text = "HOLD THE SCREEN TO SKIP" if preload("res://scripts/device.gd").touch() else "HOLD  JUMP / ESC / CLICK  TO SKIP"
 	seek = float(start_args.get("cut-t", 0.0)) if start_args.get("cut", "") == id else 0.0
 	if start_args.has("cut-fast"): seek = 1e6   # flow tests: run every scene instantly
+	if start_args.has("cut-stills") and start_args.get("cut", "") == id:
+		seek = 1e6; still_at.clear(); DirAccess.make_dir_recursive_absolute(start_args["cut-stills"])
 	Game.input_locked = true
 	await get_tree().process_frame   # story is still between emitting cutscene_started and awaiting the finish
 	if id != "intro" and seek <= 0.0:
@@ -389,6 +407,7 @@ func _finish(id: String) -> void:
 	Snd.loop("wind_loop", true, -16)
 	playing = ""
 	Game.cutscene_finished.emit(id)
+	if start_args.has("cut-stills") and start_args.get("cut", "") == id: get_tree().quit(); return
 	# ease from the cutscene camera into the gameplay camera, open the letterbox, fade in
 	var game_cam: Camera3D = Game.cam.camera if Game.cam and "camera" in Game.cam else null
 	var oc := cam
