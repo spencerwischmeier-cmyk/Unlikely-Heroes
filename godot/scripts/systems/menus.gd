@@ -255,10 +255,11 @@ func _start(continue_game: bool) -> void:
 		_place_at_checkpoint()
 	else:
 		Game.reset_save()
-		Game.data.nuts = 0; Game.data.unlocked = {"arc_lancer": true}; Game.data.collected = {}; Game.data.completed = {}
-		Game.data.checkpoint = -1; Game.data.erase("weapons"); Game.data.erase("weapon"); Game.data.erase("gripes"); Game.data.erase("skirmishes")
-		Game.data.erase("checkpoint_pos"); Game.data.erase("checkpoint_yaw")
+		Game.reset_data()
 	if Game.combat and Game.combat.has_method("reload_from_save"): Game.combat.reload_from_save()
+	# systems that built their pieces before the save was read (spy cams ...) catch up
+	for c in get_parent().get_children():
+		if c != Game.combat and c.has_method("reload_from_save"): c.reload_from_save()
 	Game.add_nuts(0)
 	var col := get_parent().get_node_or_null("Collectibles")
 	if col and col.has_method("refresh"): col.refresh()
@@ -319,6 +320,8 @@ func _restart_checkpoint() -> void:
 
 func _quit_to_title() -> void:
 	Game.save()
+	Game.reset_data()     # the reloaded scene starts blank, like a fresh launch (Continue reads the file back)
+	for n in Snd.loops: Snd.loop(n, false)     # held loops (grind, weld, heartbeat...) fade out under the title
 	state = ""
 	get_tree().paused = false
 	Game.input_locked = false
