@@ -61,15 +61,21 @@ func _ranges(root: Node) -> void:
 			gi.visibility_range_end_margin = minf(gi.visibility_range_end_margin, 4.0)
 			n_cut += 1
 
-## pickups, markers and anything that glows keep their distance (they are what Vesk looks for)
+## scripts whose nodes hold plain dressing (looks, area life, chaos clusters)
+const DRESSING_SCRIPTS := ["chaos.gd", "docks_look.gd", "mast_look.gd", "yard_look.gd", "anim.gd", "garden_life.gd", "terrace_life.gd"]
+
+## pickups, markers, gameplay pieces and anything that glows keep their distance (they are what Vesk looks for)
 func _keep(gi: GeometryInstance3D) -> bool:
 	var m: Material = gi.material_override
 	if m == null and gi is MeshInstance3D and (gi as MeshInstance3D).mesh and (gi as MeshInstance3D).mesh.get_surface_count() > 0:
 		m = (gi as MeshInstance3D).get_active_material(0)
 	if m is BaseMaterial3D and ((m as BaseMaterial3D).emission_enabled or (m as BaseMaterial3D).shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED): return true
+	if gi.get_script() != null: return true
 	var p := gi.get_parent()
 	while p and p != Game.level:
 		if p is Area3D: return true
+		# gameplay things (crates, switch targets, gates, movers) are scripted: only still dressing is trimmed
+		if p.get_script() != null and not DRESSING_SCRIPTS.has(String(p.get_script().resource_path).get_file()): return true
 		p = p.get_parent()
 	return false
 
