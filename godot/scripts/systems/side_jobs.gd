@@ -127,8 +127,7 @@ static func rows() -> Array:
 				if r.has("best"): best = "BEST %d/%d" % [int(r.best), j.total]
 				target = "CLEAR %d   GOLD %d" % [j.par, j.gold]
 			"count":
-				var hit = Game.data.get("side_jobs", {}).get("cams_hit", []) if Game.data.get("side_jobs", {}) is Dictionary else []
-				best = "%d/%d SMASHED" % [(hit as Array).size() if hit is Array else 0, j.total]
+				best = "%d/%d SMASHED" % [_cams_hit().size(), j.total]
 				target = "ALL %d" % j.total
 		out.append({ id = j.id, name = j.name, where = j.where, goal = j.goal, icon = j.icon, done = bool(r.get("done", false)),
 			gold = bool(r.get("gold", false)), best = best, target = target })
@@ -301,10 +300,32 @@ func _build_cams() -> void:
 		cams.append(cam)
 		i += 1
 
-func _cams_hit() -> Array:
+## Continue / New Game (menus.gd): the cams were built before the save was read; match them to it now.
+func reload_from_save() -> void:
+	if off: return
+	if not run.is_empty(): _abort("")
+	var hit: Array = _cams_hit()
+	for cam in cams:
+		var sb: StaticBody3D = cam.find_children("*", "StaticBody3D", true, false)[0]
+		var want: bool = cam.index in hit
+		if want == cam.dead: continue
+		cam.dead = want
+		var hd: Node3D = cam.head_n
+		if want:
+			sb.collision_layer = 0; hd.rotation = Vector3(1.2, 2.0, 0.6); hd.position.y = 0.38 - 0.25
+			for g in ["targets", "switches", "ping_reveal"]: cam.remove_from_group(g)
+		else:
+			sb.collision_layer = 4; hd.rotation = Vector3.ZERO; hd.position.y = 0.38
+			for g in ["targets", "switches", "ping_reveal"]: cam.add_to_group(g)
+			cam.set_meta("ping_icon", "boss")
+
+static func _cams_hit() -> Array:
 	var d = Game.data.get("side_jobs", {})
 	var h = d.get("cams_hit", []) if d is Dictionary else []
-	return h if h is Array else []
+	var out: Array = []
+	if h is Array:      # a save read back from JSON holds floats (0.0 is not `in` [0]): whole numbers, once each
+		for x in h: if not int(x) in out: out.append(int(x))
+	return out
 
 func _cam_smashed(cam: SpyCam) -> void:
 	var hit := _cams_hit().duplicate()

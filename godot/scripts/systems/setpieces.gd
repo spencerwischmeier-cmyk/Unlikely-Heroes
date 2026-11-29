@@ -183,6 +183,10 @@ func _on_respawn(_p: Vector3) -> void:
 	if run.id == "lift": _lift_home(true)
 	_finish(false)
 
+## the weld loop is one of Snd's global loops, which play on through the pause menu: hush it there
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PAUSED and run.get("id", "") == "gate": Snd.loop("weld_bead_run", false)
+
 func _physics_process(dt: float) -> void:
 	if get_tree().paused: return
 	_tick_beat(dt)
@@ -192,7 +196,9 @@ func _physics_process(dt: float) -> void:
 	if result.get("t", 0.0) > 0.0:
 		result.t -= dt; card.queue_redraw()
 	if run.is_empty() or Game.player == null: return
-	if Game.input_locked and beat.is_empty(): return      # a menu or a cutscene owns the screen
+	if Game.input_locked and beat.is_empty():      # a menu or a cutscene owns the screen
+		if run.id == "gate": Snd.loop("weld_bead_run", false)
+		return
 	run.t += dt
 	match run.id:
 		"drum": _drum_tick(dt)
