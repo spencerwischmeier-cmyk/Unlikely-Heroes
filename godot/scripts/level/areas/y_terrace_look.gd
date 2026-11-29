@@ -9,6 +9,8 @@ extends RefCounted
 ## shadows (look_trim.gd).
 ##   --no-terrace-look      leave the look as it was (for before/after shots)
 ##   --no-rooftop-run       leave the rooftop run out
+##   --no-market-audio      leave the market's stall bed, parasol wind, kettle, lantern clinks and the Lantern
+##                          Line jingle out (scripts/level/terrace/terrace_audio.gd; --no-new-sfx2 mutes them too)
 ##   --terrace-shots=<p>    visit a few terrace viewpoints, save <p>_<spot>.png with the fps, then quit
 ##                          (--terrace-only=a,b to pick spots, --market-fast for slow software renders)
 
@@ -17,6 +19,7 @@ const Look := preload("res://scripts/level/terrace/terrace_look.gd")
 const Run := preload("res://scripts/level/terrace/rooftop_run.gd")
 const Shots := preload("res://scripts/level/terrace/market_shots.gd")
 const Trim := preload("res://scripts/level/look_trim.gd")
+const Audio := preload("res://scripts/level/terrace/terrace_audio.gd")
 
 ## [name, player position, look-at point, camera pitch]; a 5th element = a free camera at that position
 const SPOTS := [
@@ -43,6 +46,10 @@ static func build(L) -> void:
 			var inst := 0
 			for mi: MultiMeshInstance3D in r.find_children("*", "MultiMeshInstance3D", true, false): inst += mi.multimesh.instance_count
 			print("[terrace-look] %d batches, %d pieces, %d bodies" % [r.find_children("*", "MultiMeshInstance3D", true, false).size(), inst, r.find_children("*", "StaticBody3D", true, false).size()])
+	if Audio.on():
+		var au: Node = Audio.new(); au.name = "TerraceAudio"; au.L = L
+		if run: au.line_curve = Run.line_curve
+		L.add_child(au)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--terrace-shots="):
 			var s: Node = Shots.new(); s.prefix = a.substr(16); s.name = "TerraceShots"

@@ -29,6 +29,7 @@ const RAIL := [Vector3(-60.0, 10.75, 20.4), Vector3(-60.2, 10.6, 23.4), Vector3(
 const WASHER := Vector3(-63.5, 7.75, 28.2)
 
 static var _mats := {}
+static var line_curve: Curve3D
 
 static func on() -> bool:
 	var a := OS.get_cmdline_user_args()
@@ -74,7 +75,8 @@ static func _spring_awning(L: Node3D) -> void:
 		var l := OmniLight3D.new(); l.light_color = Color(0.5, 1, 0.6); l.light_energy = 1.2; l.omni_range = 3.5; l.position = Vector3(0, 0.6, 0.6)
 		l.distance_fade_enabled = true; l.distance_fade_begin = 35.0; l.distance_fade_length = 10.0
 		n.add_child(l)
-	L.bouncers.append({ pos = Vector3(x, AWNING_Y, mid_z), power = BOUNCE, node = n, squash = 0.0 })
+	# snd: player.gd plays it for this bouncer (a taut-canvas thump, terrace_audio.gd's set; bounce_pad without it)
+	L.bouncers.append({ pos = Vector3(x, AWNING_Y, mid_z), power = BOUNCE, node = n, squash = 0.0, snd = "mk_awning_boing" })
 
 ## stripes (teal, cream), brass side rails and coil springs, and the green bounce trim, merged into one mesh
 static func _awning_mesh(d: float) -> Mesh:
@@ -144,7 +146,8 @@ static func _ladder() -> void:
 
 # ------------------------------------------------------------------ 3. the Lantern Line
 static func _lantern_line(L: Node3D) -> void:
-	L.rail(RAIL)
+	var ri: int = L.rail(RAIL)
+	line_curve = L.rails[ri].curve        # terrace_audio.gd jingles the lanterns while Vesk rides this one
 	# lanterns hung under the line, a brass stop at its top end
 	var len := 0.0
 	for i in RAIL.size() - 1: len += (RAIL[i + 1] as Vector3).distance_to(RAIL[i])

@@ -420,7 +420,7 @@ func _physics_process(dt: float) -> void:
 		for b in level.bouncers:
 			if Vector2(global_position.x - b.pos.x, global_position.z - b.pos.z).length() < 1.15 and absf(global_position.y - b.pos.y) < 0.6:
 				velocity.y = b.power; grounded = false; jumps = 1; jump_cut = true; long_jump = false; coyote = 0.0
-				b.squash = 1.0; Snd.play("bounce_pad", -1); slam = 0
+				b.squash = 1.0; Snd.play(Snd.alt(b.get("snd", "bounce_pad"), "bounce_pad"), -1); slam = 0
 
 	# --- fell off ---
 	if global_position.y < -25.0:
