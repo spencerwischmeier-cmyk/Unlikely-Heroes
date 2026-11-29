@@ -71,7 +71,7 @@ var sweep := false
 var _sw_k := -1
 var _sw_f := 0
 var _sw_rows: Array = []
-var _sw_acc := [0.0, 0.0, 0.0]
+var _sw_acc := [0.0, 0.0, 0.0, 0.0]
 var _sw_ready := false
 func _sweep_step() -> void:
 	if not _sw_ready:
@@ -88,12 +88,13 @@ func _sweep_step() -> void:
 		_sw_acc[0] += Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
 		_sw_acc[1] += RenderingServer.viewport_get_render_info(get_viewport().get_viewport_rid(), RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME)
 		_sw_acc[2] += 1.0
+		_sw_acc[3] += script_us / 1000.0
 	if _sw_f < 12: return
 	var vp := get_viewport().get_viewport_rid()
 	var sh_d := RenderingServer.viewport_get_render_info(vp, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME)
 	var vis_d := RenderingServer.viewport_get_render_info(vp, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME)
-	var r := [_sw_acc[0] / _sw_acc[2], Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME), script_us / 1000.0, _sw_acc[1] / _sw_acc[2], sh_d]
-	_sw_acc = [0.0, 0.0, 0.0]
+	var r := [_sw_acc[0] / _sw_acc[2], Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME), _sw_acc[3] / _sw_acc[2], _sw_acc[1] / _sw_acc[2], sh_d]
+	_sw_acc = [0.0, 0.0, 0.0, 0.0]
 	_sw_rows.append(r)
 	print("[sweep] heading %d draws %d (view %d, other %d) objs %d scripts %.1fms" % [_sw_k, r[0], r[3], r[0] - r[3], r[1], r[2]])
 	_sw_k += 1; _sw_f = 0
