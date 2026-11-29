@@ -3,8 +3,8 @@ extends Node
 ## the level costs a draw per material in the colour pass and again in every sun-shadow split it falls in;
 ## on a phone the frame rate tracks that count. This pass:
 ##  - the sun's shadow is one cascade over the nearest 32 m instead of two over 55 m (every caster was drawn
-##    twice), on a 4096 map with the cheap soft filter: at a phone's render size it reads the same next to
-##    Vesk, and the 8192 map with the high filter was a lot of GPU memory and fill for a phone
+##    twice), with the cheap soft filter (and at most a 4096 map; the web build exports 2048): at a phone's
+##    render size it reads the same next to Vesk
 ##  - small things stop drawing a little sooner (under 1 m: 28 m, under 2.5 m: 42 m, under 6 m: 70 m,
 ##    under 15 m: 105 m, inside the phone fog); big pieces (buildings, islands, the skyline) keep theirs
 ##  - small hanging signs (Label3D, and their boards) stop drawing past 50 m, mid-sized ones past 85 m;
@@ -40,7 +40,9 @@ func _sun() -> void:
 	sun.directional_shadow_max_distance = shadow_d
 	if shadow_d <= 0.0: sun.shadow_enabled = false
 	sun.directional_shadow_fade_start = 0.85
-	RenderingServer.directional_shadow_atlas_set_size(4096, true)
+	# the PC project asks for an 8192 map; the web build already exports with 2048
+	if int(ProjectSettings.get_setting("rendering/lights_and_shadows/directional_shadow/size", 4096)) > 4096:
+		RenderingServer.directional_shadow_atlas_set_size(4096, true)
 	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_LOW)
 
 func _ranges(root: Node) -> void:

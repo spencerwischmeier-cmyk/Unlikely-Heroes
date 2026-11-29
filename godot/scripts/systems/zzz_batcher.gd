@@ -129,7 +129,7 @@ const SKIP_NAMES := ["skyworld", "chaos", "panic", "crowd", "porch_chair", "aren
 
 func _collect(n: Node, referenced: Dictionary, _unused: bool) -> void:
 	for c in n.get_children():
-		if referenced.has(c) or c.get_meta_list().size() > 0: continue
+		if referenced.has(c) or not _meta_ok(c): continue
 		if c.get_script() != null and not (unroll and _life_ok(c)): continue
 		if c is AnimatableBody3D or c is RigidBody3D or c is CharacterBody3D or c is Skeleton3D: continue
 		if c is CanvasItem or c is AnimationMixer or c is GPUParticles3D or c is CPUParticles3D: continue
@@ -140,6 +140,12 @@ func _collect(n: Node, referenced: Dictionary, _unused: bool) -> void:
 		if c is Node3D and not (c as Node3D).visible: continue
 		if c is MeshInstance3D and _mergeable(c as MeshInstance3D): cands.append([c, (c as Node3D).global_transform, 0])
 		if c.get_child_count() > 0: _collect(c, referenced, false)
+
+## no notes, or (phones) only the box size the web build stores as a note in place of the shader value
+func _meta_ok(n: Node) -> bool:
+	var ml := n.get_meta_list()
+	if ml.is_empty(): return true
+	return unroll and ml.size() == 1 and ml[0] == &"box_half"
 
 func _mergeable(mi: MeshInstance3D) -> bool:
 	if mi.mesh == null or not mi.visible or mi.skin != null: return false
@@ -167,10 +173,17 @@ func _world_shader(m: Material) -> bool:
 	if sh == null: return false
 	if _shader_ok.has(sh): return _shader_ok[sh]
 	var c := sh.code
-	var ok := c.contains("const vec3 box_half = vec3(0.0);") and not c.contains("instance uniform") \
+	# the box size is a constant here (compat_slots.gd) or, in the web build, a plain uniform left at 0
+	# (web/patch_project.py turns instance uniforms into uniforms and their setters into metas)
+	var ok := (c.contains("const vec3 box_half = vec3(0.0);") or c.contains("uniform vec3 box_half = vec3(0.0);")) and not c.contains("instance uniform") \
 		and not c.contains("blend_add") and not c.contains("ALPHA") and not c.contains("INSTANCE_") and not c.contains("NODE_")
 	_shader_ok[sh] = ok
-	return ok and float((m as ShaderMaterial).get_shader_parameter("unit_half") if (m as ShaderMaterial).get_shader_parameter("unit_half") != null else 0.0) == 0.0
+	if not ok: return false
+	var sm := m as ShaderMaterial
+	var bh = sm.get_shader_parameter("box_half")
+	if bh is Vector3 and bh != Vector3.ZERO: return false
+	var uh = sm.get_shader_parameter("unit_half")
+	return uh == null or float(uh) == 0.0
 var _shader_ok := {}
 
 ## Phones: still multimeshes (see the top). Same rules as single pieces, except that a chaos.gd parent is
