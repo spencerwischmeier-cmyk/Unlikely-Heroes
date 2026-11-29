@@ -219,6 +219,10 @@ func _tick(dt: float) -> void:
 		var fight: bool = active and cur == id
 		if fight:
 			var w: int = int(s.get("wave"))
+			# a set piece (HOLD THE GATE) sends its own waves and restarts on a failure: those count too
+			var sp: Node = Game.main.get_node_or_null("Setpieces") if Game.main else null
+			if sp and sp.has_method("running") and sp.running() and sp.run.zone.get("id", "") == id:
+				w = int(sp.run.get("wave", 0)) + 100 * (int(sp.run.get("try", 0)) + 1)
 			if w != e.wave:
 				e.wave = w
 				for h in e.items: h.reset()

@@ -7,6 +7,7 @@ extends Node
 ##   --qa-continue   a save with smashed spy cams, CONTINUE from the title: those cams stay smashed
 ##   --qa-ko=<drum|gate|job>   knocked out mid set piece / mid side job: the run resets, its loops stop,
 ##                   input and time scale come back
+##   --qa-gate-hazards  a fuel can used up in HOLD THE GATE is back for the next try / wave
 ##   --qa-pause      the pause menu (all pages) opened during HOLD THE GATE: the weld loop goes quiet
 ## `--qa-nodes` (any run, e.g. with --story-auto): samples the node / orphan / 3D-sound counts every 10 s and
 ## prints the trend at exit (leak watch).
@@ -26,6 +27,7 @@ func _ready() -> void:
 			"--qa-continue": _run.call_deferred(_continue)
 			"--qa-ko": _run.call_deferred(_ko.bind(a.get_slice("=", 1)))
 			"--qa-pause": _run.call_deferred(_pause)
+			"--qa-gate-hazards": _run.call_deferred(_gate_hazards)
 
 func _run(fn: Callable) -> void:
 	await _wait(1.5)
@@ -152,6 +154,32 @@ func _ko(which: String) -> void:
 	_check(not Game.input_locked, "input unlocked")
 	_check(is_equal_approx(Engine.time_scale, 1.0), "time scale back to 1 (%.2f)" % Engine.time_scale)
 	_check(Game.combat.hull == Game.combat.max_hull, "hull full after revive")
+
+# ---------------------------------------------------------------- hazards inside a set piece
+func _gate_hazards() -> void:
+	var sp := _sys("Setpieces")
+	var hz := _sys("Hazards")
+	var e: Dictionary = hz.zones.get("yard_gate", {})
+	_check(not e.is_empty(), "yard gate has hazards")
+	if e.is_empty(): return
+	var barrels: Array = e.items.filter(func(h): return h.get_script() == preload("res://scripts/level/hazards/kinds.gd").VoltBarrel)
+	_check(not barrels.is_empty(), "yard gate has fuel cans")
+	if barrels.is_empty(): return
+	sp._goto_zone("yard_gate")
+	var isl: Rect2 = sp.lay.gate.rect
+	sp._tp(Vector3(isl.get_center().x + 2.0, 0.1, isl.get_center().y), -PI / 2)
+	await _until(func(): return sp.run.get("phase", "") == "hold", 14.0)
+	var b: Node3D = barrels[0]
+	b.damage(5.0, b.global_position, Vector3.ZERO)
+	await _wait(2.0)
+	_check(b.used_up(), "fuel can went up")
+	_knock_out()
+	await _until(func(): return sp.run.is_empty(), 4.0)
+	await _wait(2.5)
+	sp._tp(Vector3(isl.get_center().x + 2.0, 0.1, isl.get_center().y), -PI / 2)
+	await _until(func(): return sp.run.get("phase", "") == "hold", 14.0)
+	await _wait(0.5)
+	_check(not b.used_up(), "fuel can back for the retry (try %d)" % int(sp.run.get("try", 0)))
 
 # ---------------------------------------------------------------- pause menu while a piece runs
 func _pause() -> void:
