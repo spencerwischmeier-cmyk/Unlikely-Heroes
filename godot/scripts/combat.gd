@@ -29,6 +29,11 @@ const DIFF := [
 	{ name = "SPICY", dmg = 1.5, gap = 0.7, aimers = 2, hull = 6, cp_refill = false },
 ]
 var max_hull := _BASE_HULL
+# upgrade knobs, set by systems/upgrades.gd (defaults = no upgrades)
+var hull_bonus := 0          # extra hull cells (Hull Plates)
+var ammo_mult := 1.0         # magazine size (Ammo Pouch)
+var wrench_dash := false     # a wrench hit readies the dash (Spark Wrench)
+var magnet := 1.0            # pickup pull radius (Scrap Magnet)
 var dmg_carry := 0.0
 var dmg_taken := 0          # hull lost to hits this run (tests read it)
 var shots_fired := 0
@@ -177,7 +182,7 @@ func xp_frac(id: String) -> float:
 	return clampf(float(xp - lo) / float(hi - lo), 0.0, 1.0)
 
 func max_ammo_of(id: String, xp: int) -> int:
-	return WEAPONS[id].ammo[level_for_xp(xp) - 1]
+	return int(round(WEAPONS[id].ammo[level_for_xp(xp) - 1] * ammo_mult))
 
 func max_ammo(id: String) -> int:
 	return max_ammo_of(id, wdata[id].xp)
@@ -471,6 +476,7 @@ func melee(origin: Vector3, facing: Vector3, step := 1) -> bool:
 	var any := false
 	var fin := step >= 3
 	var reach := 3.2 if fin else 2.6
+	var hit_bot := false
 	for t in get_tree().get_nodes_in_group("targets"):
 		if t.dead: continue
 		var c: Vector3 = t.center()
@@ -481,11 +487,12 @@ func melee(origin: Vector3, facing: Vector3, step := 1) -> bool:
 			var push := facing if not fin or d.length() < 0.1 else d.normalized()
 			t.damage((4.0 if fin else 3.0) if t.is_in_group("boss") else (3.0 if fin else 2.0), c, push)
 			FX.sparks(c, Color(1, 0.95, 0.7), 22 if fin else 16, 7 if fin else 6)
-			any = true
+			any = true; hit_bot = hit_bot or not t.is_in_group("crate")
 	if fin: FX.ring(origin + Vector3(0, 0.1, 0), Color(1, 0.85, 0.45), 0.8)
 	if any:
 		FX.stop(0.09 if fin else 0.05); FX.shake(0.8 if fin else 0.45)
 		Snd.play("melee_hit", 0 if fin else -2, 0.08, 0.0)
+		if wrench_dash and player and hit_bot: player.dash_cd = 0.0
 	return any
 
 ## Vesk's air slam landing: everything on the ground within reach takes a knock outward.
@@ -639,7 +646,7 @@ func diff() -> Dictionary:
 
 ## Re-reads Game.difficulty: resizes the hull (a bigger hull adds the extra cells, a smaller one trims).
 func apply_difficulty() -> void:
-	var want: int = diff().hull
+	var want: int = diff().hull + hull_bonus
 	if want == max_hull: return
 	var old := max_hull
 	max_hull = want
@@ -776,7 +783,7 @@ func _physics_process(dt: float) -> void:
 			p.t += dt
 			var pos: Vector3 = p.node.global_position
 			var d := pos.distance_to(target)
-			if p.t > float(p.get("pull", 0.5)) and (d < (10.0 if p.kind == "nut" else 3.5) or (p.kind == "nut" and p.t > 2.2)):
+			if p.t > float(p.get("pull", 0.5)) and (d < (10.0 if p.kind == "nut" else 3.5) * magnet or (p.kind == "nut" and p.t > 2.2)):
 				p.vel = p.vel.lerp((target - pos).normalized() * maxf(14.0, 30.0 - d * 1.5), 1.0 - exp(-10.0 * dt))
 			else:
 				p.vel.y -= 20.0 * dt
