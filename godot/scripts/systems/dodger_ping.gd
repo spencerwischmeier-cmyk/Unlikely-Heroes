@@ -241,6 +241,7 @@ func _stun(b: Node, o: Vector3) -> bool:
 		b.startle_cd = 1.5
 	return false
 
+const MAX_PINS := 14
 func _reveal(o: Vector3) -> int:
 	var n := 0
 	var col := get_parent().get_node_or_null("Collectibles")
@@ -257,11 +258,15 @@ func _reveal(o: Vector3) -> int:
 			if not c.get("open", true): n += _add_reveal(c.pos + Vector3(0, 0.6, 0), "star", Color(1.0, 0.85, 0.4), o)
 	for x in get_tree().get_nodes_in_group("ping_reveal"):
 		if x is Node3D and x.is_visible_in_tree(): n += _add_reveal(x.global_position, String(x.get_meta("ping_icon", "star")), PING_COL, o)
+	# keep the nearest pins only, so a crowded spot can't push close finds off the list
+	if reveals.size() > MAX_PINS:
+		reveals.sort_custom(func(a, b): return (a.pos as Vector3).distance_squared_to(o) < (b.pos as Vector3).distance_squared_to(o))
+		reveals.resize(MAX_PINS)
 	return n
 
 ## returns 1 if it counts as a find (crates show, but only treasure counts for Dodger's line)
 func _add_reveal(p: Vector3, icon: String, c: Color, o: Vector3, counts := true) -> int:
-	if p.distance_to(o) > REVEAL_R or reveals.size() >= 14: return 0
+	if p.distance_to(o) > REVEAL_R: return 0
 	reveals.append({ pos = p, icon = icon, col = c, t = REVEAL_T, born = p.distance_to(o) / 40.0 })
 	FX.sparks(p, PING_COL, 6, 2.5)
 	return 1 if counts else 0
