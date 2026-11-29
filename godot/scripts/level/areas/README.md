@@ -15,4 +15,5 @@ in final coordinates:
 - `zzz_perf.gd`  draw distances for small pieces
 
 Code that keeps its own world positions written for the old layout converts them with `Spread.at(pos)`.
+- `w_side_jobs.gd` five optional side jobs (layout + still dressing; logic in `systems/side_jobs.gd`), `--no-challenges`
 Flags: `--no-spread`, `--no-chaos`, `--no-cull`, `--layout-map=<png> [--map-box=x0,z0,x1,z1] [--map-px=2]`.
