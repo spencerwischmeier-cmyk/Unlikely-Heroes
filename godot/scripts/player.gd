@@ -71,6 +71,8 @@ var dash_t := 0.0
 var dash_cd := 0.0
 var dash_buf := 0.0
 var since_dash := 9.0
+var dash_cool := 0.6           # dash recharge; the Spring Coil upgrade shortens it (systems/upgrades.gd)
+var glide_fall := 3.0          # glide sink speed; the Glide Fins upgrade lowers it
 var jet_t := 0.0
 var land_t := 0.0
 var step_t := 0.0
@@ -297,7 +299,7 @@ func _physics_process(dt: float) -> void:
 		dash_buf = 0.0
 		var dir := wish.normalized() if wish.length() > 0.8 else Vector3(sin(face_yaw), 0, cos(face_yaw))
 		velocity.x = dir.x * 18.0; velocity.z = dir.z * 18.0
-		dash_t = 0.16; dash_cd = 0.6; since_dash = 0.0; Snd.play("dash", -3)
+		dash_t = 0.16; dash_cd = dash_cool; since_dash = 0.0; Snd.play("dash", -3)
 		if combat: combat.invuln = maxf(combat.invuln, 0.25)   # a dash slips through shots and blasts
 
 	var hs := Vector2(velocity.x, velocity.z).length()
@@ -364,7 +366,7 @@ func _physics_process(dt: float) -> void:
 	var gliding := not grounded and velocity.y < 0.0 and jump_held and jumps == 2
 	var g := 0.35 if gliding else (0.7 if absf(velocity.y) < 2.5 else (1.25 if velocity.y < 0.0 else 1.0))
 	velocity.y -= GRAV * dt * g
-	if gliding: velocity.y = maxf(velocity.y, -3.0)
+	if gliding: velocity.y = maxf(velocity.y, -glide_fall)
 	velocity.y = maxf(velocity.y, -30.0)
 
 	if ledge_t > 0.0:

@@ -711,6 +711,7 @@ func _draw_pause() -> void:
 	# arsenal
 	HD.icon(ci, "ammo", Vector2(x0 + 10, cr.position.y + 262), 12, CYAN)
 	HD.text(ci, font, Vector2(x0 + 32, cr.position.y + 270), "ARSENAL", 20, CYAN, 0, 5)
+	_draw_upgrades(ci, Vector2(cr.end.x - 26, cr.position.y + 262))
 	var c := Game.combat
 	if c == null or not "ORDER" in c: return
 	var n: int = c.ORDER.size()
@@ -750,6 +751,22 @@ func _draw_pause() -> void:
 		HD.keycap(ci, Vector2(x + kw * 0.5, hy), pair[0], pad)
 		x += kw + 10
 		x += HD.text(ci, font, Vector2(x, hy + 7), pair[1], 18, Color(0.9, 0.96, 1.0), 0, 5) + 30
+
+## Vesk's upgrades (systems/upgrades.gd) as a strip of emblems, right-aligned at `at` (the
+## owned ones lit, the rest dim), with a "KIT 3/7" count.
+func _draw_upgrades(ci: CanvasItem, at: Vector2) -> void:
+	const Upg := preload("res://scripts/systems/upgrades.gd")
+	if Upg.is_off(): return
+	var ids: Array = Upg.ITEMS.keys()
+	var x := at.x - 15.0
+	for i in range(ids.size() - 1, -1, -1):
+		var it: Dictionary = Upg.ITEMS[ids[i]]
+		var own: bool = Upg.on(ids[i])
+		var col: Color = it.color if own else Color(0.42, 0.47, 0.55)
+		HD.badge(ci, Vector2(x, at.y), 15, col, 1.0 if own else 0.4)
+		Upg.draw_icon(ci, it.icon if own else "lock", Vector2(x, at.y), 9.5 if own else 7.0, col, 1.0 if own else 0.55)
+		x -= 35.0
+	HD.text(ci, font, Vector2(x + 6, at.y + 7), "UPGRADES %d/%d" % [Upg.owned().size(), ids.size()], 16, GOLD, 2, 4)
 
 static func _thousands(n: int) -> String:
 	var s := str(n)
