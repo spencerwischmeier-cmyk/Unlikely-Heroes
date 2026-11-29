@@ -54,7 +54,7 @@ func _ready() -> void:
 	_add("melee", "HIT", ["melee"], Vector2(-462, -112), Vector2(1, 1), 52)
 	_add("use", "USE", ["hook", "interact"], Vector2(-300, -400), Vector2(1, 1), 48)
 	_add("weapon", "GUN", [], Vector2(-470, -300), Vector2(1, 1), 50)
-	_add("ping", "PING", ["dodger_ping"], Vector2(-140, -480), Vector2(1, 1), 42)
+	_add("ping", "PING", ["dodger_ping"], Vector2(-140, -462), Vector2(1, 1), 42)
 	_add("pause", "II", ["pause"], Vector2(-52, 178), Vector2(1, 0), 32)
 	_add("close", "BACK", ["dash"], Vector2(-120, -140), Vector2(1, 1), 60)
 	Game.cutscene_started.connect(func(_id): in_cutscene = true; _release_all())
