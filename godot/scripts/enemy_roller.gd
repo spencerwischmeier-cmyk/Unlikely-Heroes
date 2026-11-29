@@ -15,6 +15,9 @@ extends "res://scripts/enemy.gd"
 ## different sides instead of queueing in a line, and only two commit to a rush at once (one when his
 ## hull is low); the rest prowl a ring about four metres out, revving and hopping, until a slot frees.
 ## A roller that takes a hit and survives backs off for a moment, then comes again.
+## Detour: a roller that rolls into a stall, crate or wall on its way to Vesk (pushing, not getting
+## closer) peels off along the obstacle for a moment and tries the other way if that is blocked too,
+## instead of grinding against it for the rest of the fight (`--no-roller-detour` off).
 
 const SPEED := 4.4
 const FUSE := 0.8
@@ -47,6 +50,11 @@ var committed := false    # rushing in (at most MAX_RUSH at once)
 var wait_hop := 1.0
 var backoff := 0.0        # backing off after a hit
 const MAX_RUSH := 2
+static var no_detour: bool = OS.get_cmdline_user_args().has("--no-roller-detour")
+var stuck_t := 0.0        # Detour: time spent pushing into something without closing in
+var detour_t := 0.0
+var detour_dir := Vector3.ZERO
+var detour_n := 0         # detours in a row (flips side each time)
 const RUSH_R := 3.8
 
 func _ready() -> void:
@@ -252,6 +260,7 @@ func _physics_process(dt: float) -> void:
 				var dirn := to.normalized()
 				var side := Vector3(-dirn.z, 0, dirn.x) * flank * clampf((dist - 3.0) / 6.0, 0.0, 0.8)
 				var want := (dirn + side + sep).normalized() * SPEED * pace * (1.15 if dist < 5.0 else 1.0)
+				if not no_detour: want = _detour(want, dirn, dist, dt)
 				velocity.x = lerpf(velocity.x, want.x, 1.0 - exp(-2.5 * dt))
 				velocity.z = lerpf(velocity.z, want.z, 1.0 - exp(-2.5 * dt))
 			roll_snd -= dt
@@ -305,6 +314,34 @@ func _pack_steer(dirn: Vector3, dist: float, dt: float) -> Vector3:
 	var to := goal - global_position; to.y = 0
 	var sp := SPEED * pace * clampf(to.length() / 1.5, 0.35, 1.0)
 	return ((to.normalized() if to.length() > 0.05 else Vector3.ZERO) + sep).normalized() * sp
+
+## Detour: blocked by something between it and Vesk, it rolls along the obstacle (the side nearer its
+## own way in first) for about a second, then heads straight in again.
+func _detour(want: Vector3, dirn: Vector3, dist: float, dt: float) -> Vector3:
+	var flat := Vector2(velocity.x, velocity.z).length()
+	if detour_t > 0.0:
+		detour_t -= dt
+		if is_on_wall() and flat < 0.8 and detour_t < 0.7:     # that way is blocked too: try the other
+			detour_n += 1; _pick_detour(dirn)
+		return (detour_dir + dirn * 0.25 + sep * 0.5).normalized() * SPEED * pace
+	if is_on_wall() and flat < 1.2 and dist > 2.6: stuck_t += dt
+	else:
+		stuck_t = maxf(0.0, stuck_t - dt * 0.5)
+		if stuck_t <= 0.0: detour_n = 0
+	if stuck_t > 0.45:
+		stuck_t = 0.0; detour_n += 1; _pick_detour(dirn)
+	return want
+
+func _pick_detour(dirn: Vector3) -> void:
+	var n := get_wall_normal(); n.y = 0
+	if n.length() < 0.1: n = -dirn
+	n = n.normalized()
+	var tg := Vector3(-n.z, 0, n.x)
+	var s := signf(tg.dot(dirn) + flank * 0.3)
+	if s == 0.0: s = 1.0
+	if detour_n % 2 == 0: s = -s
+	detour_dir = (tg * s + n * 0.35).normalized()
+	detour_t = randf_range(0.9, 1.4) * (1.0 + 0.4 * minf(2.0, float(detour_n - 1)))
 
 func _spin(dt: float) -> void:
 	var sp := Vector2(velocity.x, velocity.z).length()

@@ -26,6 +26,11 @@ extends Node3D
 ## arena; the death throes hiccup and the last blast throws the cab and magnet.
 ## The cab is the weak point. Intro: it drops out of the sky onto a warning ring. Death: it shakes
 ## itself apart, tips over and bursts.
+## Breather (`--no-boss-repair`): when the outriggers slam down at the phase change, the torn jib's tool
+## locker bursts and tosses repair cells (3 on Relaxed and Normal, 2 on Spicy) to land beside Vesk, so a
+## player who scraped through phase 1 starts phase 2 with a little hull back (a full hull gains nothing).
+## Sweep grace (`--no-sweep-grace`): the jib hits Vesk at most once per sweep; the hit throws him clear,
+## and a second lap catching him while he is still getting up read as unfair (it was 1 in 5 hit sweeps).
 ##
 ## Finale kit (scripts/chars/crane_finale.gd, `--no-boss-mechanics`): yard magnets, the overhead crane's
 ## counterweight, blast shutters (Vent Lance), rivet buzzers (Airburst / Hive Lock), a magnet short (Petal Punch),
@@ -48,6 +53,10 @@ const JIB_DOWN := 1.15         # jib height while sweeping
 const SWEEP_HIT_Y := 1.55      # Vesk's feet must be above this to clear the sweeping jib
 const CAB_STRIKE := 24.0
 const PULL_R := 12.0           # magnet reach for crates
+const REPAIR_CELLS := [3, 3, 2]  # Breather: cells tossed at the phase change (Relaxed, Normal, Spicy)
+static var no_repair: bool = OS.get_cmdline_user_args().has("--no-boss-repair")
+static var no_sweep_grace: bool = OS.get_cmdline_user_args().has("--no-sweep-grace")
+var sweep_hit_done := false     # Sweep grace: this sweep has already hit Vesk
 
 var combat: Node3D
 var player: CharacterBody3D
@@ -876,7 +885,7 @@ func _pick_attack(speed: float, angry: bool) -> void:
 			Snd.at("crane_warn", center(), 3, 0.0)
 			Snd.at("enemy_windup_slam" if Snd.has_sound("enemy_windup_slam") else "chars_crane_roar", center(), 0, 0.05)
 		"sweep":
-			state = "sweep_wind"; st_t = 1.4
+			state = "sweep_wind"; st_t = 1.4; sweep_hit_done = false
 			sweep_dir = 1.0 if randf() < 0.5 else -1.0
 			sweep_goal = TAU * (1.5 if angry else 1.0)
 			FX.warn_ring(Vector3(position.x, position.y, position.z), JIB_Z + BOOM + 1.2, 1.4, Color(1, 0.25, 0.12))
@@ -936,12 +945,14 @@ func _sweep_hit(a0: float, a1: float) -> void:
 	var r := d.length()
 	if r < 2.0 or r > JIB_Z + BOOM + 1.3: return
 	if p.y - position.y > SWEEP_HIT_Y or combat.invuln > 0.0: return
+	if sweep_hit_done and not no_sweep_grace: return
 	var ap := atan2(d.x, d.y)
 	var da0 := angle_difference(a0, ap)
 	var da1 := angle_difference(a1, ap)
 	var crossed := signf(da0) != signf(da1) and absf(da0) < 1.5
 	if crossed or absf(da1) * r < 0.55:
 		combat.hurt_player(2, position)
+		sweep_hit_done = true
 		var out := Vector3(d.x, 0, d.y).normalized()
 		var tang := Vector3(cos(a1), 0, -sin(a1)) * sweep_dir
 		player.velocity += out * 5.0 + tang * 6.0 + Vector3(0, 7.0, 0)
@@ -1032,6 +1043,7 @@ func _rip(dt: float, to_hero: Vector3) -> void:
 			_alarm_on()
 			Snd.at("zone_alarm", position, -2, 0.0)
 		Game.combat_event.emit("boss_phase2", position)
+		if not no_repair: _toss_repair()
 		if fin: fin.phase2()
 		rail_path.visible = true; _rail_lock(false); _rail_on(true); rail_cd = 0.0
 		Snd.at("rail_unlock", position, 2)
@@ -1039,6 +1051,32 @@ func _rip(dt: float, to_hero: Vector3) -> void:
 	if st_t <= 0.0:
 		state = "idle"; st_t = 1.0
 		last_attack = "spray"   # open phase 2 with a sweep more often than not
+
+## Breather: the tool locker on the torn jib bursts and lobs repair cells out to land round Vesk
+## (a couple of metres from him, on the crane's side), where they home in on him as pickups do.
+func _toss_repair() -> void:
+	if combat == null or not combat.has_method("drop_cell") or player == null: return
+	var n: int = REPAIR_CELLS[clampi(Game.difficulty, 0, REPAIR_CELLS.size() - 1)]
+	var from := stub.global_position if stub else center()
+	var hero := player.global_position
+	var to := hero - from; to.y = 0
+	var base := atan2(-to.x, -to.z) if to.length() > 0.5 else randf() * TAU     # Vesk's side facing the crane
+	FX.sparks(from, Color(0.4, 1.0, 0.6), 14, 5.0)
+	Snd.at("cell_pickup", from, 0, 0.1, 0.0)
+	for i in n:
+		# a little fan on the crane's side of him, inside the pickup pull (3.5 m) so they come to him
+		var a := base + (float(i) - (n - 1) * 0.5) * 0.9 + randf_range(-0.15, 0.15)
+		var land := hero + Vector3(sin(a), 0, cos(a)) * randf_range(1.6, 2.4)
+		if area.size.x > 0:
+			land.x = clampf(land.x, area.position.x + 1.5, area.end.x - 1.5)
+			land.z = clampf(land.z, area.position.y + 1.5, area.end.y - 1.5)
+		combat.drop_cell(from)
+		var p: Dictionary = combat.pickups[combat.pickups.size() - 1]
+		var tt := 0.9 + i * 0.12                       # flight time (pickups fall at 20 m/s2)
+		var d := land - from
+		p.vel = Vector3(d.x / tt, (d.y + 0.5 * 20.0 * tt * tt) / tt, d.z / tt)
+		p.pull = tt + 0.1                              # it lands before it homes in on Vesk
+	if Engine.has_meta("et_log"): print("[boss] repair cells tossed: %d" % n)
 
 # ---------- death ----------
 func _start_dying() -> void:

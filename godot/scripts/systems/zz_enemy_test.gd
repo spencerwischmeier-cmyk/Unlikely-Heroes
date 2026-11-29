@@ -30,6 +30,8 @@ extends Node
 ##   --et-nojump          the autoplayer doesn't hop Spot Welder beads
 ##   --et-noedge          the autoplayer doesn't step back from the arena edge (tests the boss arena lip)
 ##   --et-bot             a simple autoplayer fights: aims at the nearest bot, fires, strafes, dashes away
+##                        (a bot it can't see from the camera counts as 6 m further off, so it shoots the hornet
+##                        in view rather than a roller behind a stall; `--et-blind` keeps plain nearest-first)
 ##                        from fusing rollers and locked-on hornets, wrenches rollers that get close
 ##   --et-diag            every few seconds print where each live bot is relative to Vesk (range, height, line of sight)
 ##   --et-weak            handicap the autoplayer toward an average player: slow, wobbly aim, fires in bursts,
@@ -219,7 +221,13 @@ func _physics_process(dt: float) -> void:
 			if b.dead: continue
 			var q := PhysicsRayQueryParameters3D.create(pp0 + Vector3(0, 1.2, 0), b.center()); q.collision_mask = 1
 			var h := sp.intersect_ray(q)
-			print("[diag] t=%d %s d=%.1f dy=%.1f hp=%.1f los=%s state=%s" % [n / 60, b.kind(), (b.global_position - pp0).length(), b.global_position.y - pp0.y, b.hp, h.is_empty(), b.get("state")])
+			# and from the camera (where the crosshair ray starts): what blocks it, if anything
+			var qc := PhysicsRayQueryParameters3D.create(Game.cam.camera.global_position, b.center()); qc.collision_mask = 1
+			var hc := sp.intersect_ray(qc)
+			var cam_los: String = "true" if hc.is_empty() else "blocked by %s" % (hc.collider as Node).name
+			var mv := ""
+			if b is CharacterBody3D: mv = " v=%.1f wall=%s" % [Vector2(b.velocity.x, b.velocity.z).length(), (b as CharacterBody3D).is_on_wall()]
+			print("[diag] t=%d %s d=%.1f dy=%.1f hp=%.1f los=%s cam=%s state=%s%s" % [n / 60, b.kind(), (b.global_position - pp0).length(), b.global_position.y - pp0.y, b.hp, h.is_empty(), cam_los, b.get("state"), mv])
 	_check_done()
 	if flags.has("god") and Game.combat: Game.combat.hull = Game.combat.max_hull
 	if boss and is_instance_valid(boss):
@@ -340,6 +348,18 @@ var deck_spot := Vector3.ZERO
 var deck_exits := 0
 var ap_hops := 0
 var ap_last := Vector3.ZERO
+## Camera line of sight to a bot (world geometry only), cached for a few frames.
+var ap_seen := {}
+func _ap_sees(b: Node3D) -> bool:
+	if flags.has("blind"): return true
+	var id := b.get_instance_id()
+	var e: Array = ap_seen.get(id, [-100, true])
+	if n - int(e[0]) < 12: return e[1]
+	var q := PhysicsRayQueryParameters3D.create(Game.cam.camera.global_position, b.center()); q.collision_mask = 1
+	var ok: bool = Game.main.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+	ap_seen[id] = [n, ok]
+	return ok
+
 func _autoplay(dt: float) -> void:
 	var pl := Game.player
 	var pp := pl.global_position
@@ -374,7 +394,7 @@ func _autoplay(dt: float) -> void:
 		if b.dead: continue
 		var d: float = (b.global_position - pp).length()
 		# a tethered Patch Drone counts as much nearer (the autoplayer hits it first, as a player should)
-		var pri := d - (6.0 if b.get("state") == "tether" and b.has_method("shielding") else 0.0)
+		var pri := d - (6.0 if b.get("state") == "tether" and b.has_method("shielding") else 0.0) + (6.0 if not _ap_sees(b) else 0.0)
 		if pri < bd: bd = pri; best = b
 		if b.get("state") == "fuse" and d < 3.2: threat = true
 		if b.get("aiming") and float(b.get("fire_t")) < 0.3: threat = true
