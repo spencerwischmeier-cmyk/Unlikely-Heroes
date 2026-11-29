@@ -379,7 +379,7 @@ func _process(dt: float) -> void:
 		if pen_open: target = sl.target + Vector3(sin(t * 3.0) * 10.0, 0, cos(t * 2.3) * 8.0)
 		n.look_at(target, Vector3.UP)
 		n.rotate_object_local(Vector3.UP, PI)
-	if arena_bridge:
+	if arena_bridge and not arena_bridge.has_meta("finale"):   # the boss finale kit drives it during the fight
 		var u := 0.5 - 0.5 * cos(t / 34.0 * TAU)
 		arena_bridge.position.z = lerpf(-108.0, -86.0, u)
 		arena_trolley.position.x = sin(t * TAU / 21.0) * 14.0

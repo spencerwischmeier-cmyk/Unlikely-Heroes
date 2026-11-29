@@ -27,6 +27,10 @@ extends Node3D
 ## The cab is the weak point. Intro: it drops out of the sky onto a warning ring. Death: it shakes
 ## itself apart, tips over and bursts.
 ##
+## Finale kit (scripts/chars/crane_finale.gd, `--no-boss-mechanics`): yard magnets, the overhead crane's
+## counterweight, blast shutters (Vent Lance), rivet buzzers (Airburst / Hive Lock), a magnet short (Petal Punch),
+## a Dodger Ping weak point and Patch Drones late in phase 2. It stuns the crane through kit_stun().
+##
 ## API used by story.gd: combat, player, spawn_roller (Callable(pos)), spawn(pos, area), signals
 ## half and dead_at(pos); also center()/damage()/dead for the "targets" group. Emits Game.boss_health.
 
@@ -34,6 +38,7 @@ signal dead_at(pos: Vector3)
 signal half
 
 const MagnetCrate := preload("res://scripts/magnet_crate.gd")
+const Finale := preload("res://scripts/chars/crane_finale.gd")
 const NAME := "CRANE BOT"
 const BOSS_HP := 200.0
 const BOOM := 10.0
@@ -126,6 +131,11 @@ static var no_lip := OS.get_cmdline_user_args().has("--no-arena-lip")
 var lip: MultiMeshInstance3D    # glowing hazard lip round the arena rim while the fight is on
 var lip_mat: StandardMaterial3D
 var floor_y := 0.0              # arena floor height (the crane itself starts high up, dropping in)
+var fin: Node3D                 # the finale kit (crane_finale.gd), null with --no-boss-mechanics
+var stun_immune := 0.0          # after a stun the kit can't stun it again for a moment
+var heal_left := 0.0            # how much Patch Drones may still mend (each call-in sets a budget)
+var patch_by: Node3D = null     # a Patch Drone taped to it (enemy_patch.gd sets this)
+var no_number_frame := -1       # combat skips its damage number this frame (the kit shows its own)
 
 func _m(c: Color, metal := 0.5, rough := 0.4) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new(); m.albedo_color = c; m.metallic = metal; m.roughness = rough
@@ -360,6 +370,8 @@ func _hide() -> void:
 	dead = true; state = "off"
 	body.process_mode = Node.PROCESS_MODE_DISABLED; hitbox.process_mode = Node.PROCESS_MODE_DISABLED
 	_rail_on(false)
+	if fin and is_instance_valid(fin): fin.cleanup(); fin.queue_free()
+	fin = null
 
 func spawn(pos: Vector3, area_: Rect2) -> void:
 	area = area_; floor_y = pos.y
@@ -377,6 +389,11 @@ func spawn(pos: Vector3, area_: Rect2) -> void:
 	if not no_lip: _build_lip.call_deferred()
 	Snd.at("crane_warn", Vector3(pos.x, 2, pos.z), 2, 0.0)
 	_spawn_crates()
+	stun_immune = 0.0; heal_left = 0.0
+	if fin and is_instance_valid(fin): fin.cleanup(); fin.queue_free()
+	fin = null
+	if not Finale.off() and area.size.x > 0.0:
+		fin = Finale.new(); get_parent().add_child(fin); fin.setup(self)
 
 func _spawn_crates() -> void:
 	for c in crates: if is_instance_valid(c): c.queue_free()
@@ -400,7 +417,40 @@ func center() -> Vector3:
 func damage(amount: float, _point: Vector3, _dir: Vector3) -> bool:
 	if dead or state in ["off", "intro", "rip", "dying"]: return false
 	Game.bot_hit.emit(self, amount)
-	return _hurt(amount * (1.5 if stun_t > 0.0 else 1.0))
+	var a := amount
+	if fin: a = fin.on_damage(amount, _point)
+	return _hurt(a * (1.5 if stun_t > 0.0 else 1.0))
+
+func kind() -> String:
+	return "crane"
+
+## Patch Drone repair (enemy_patch.gd calls this while taped on): the crane mends from the call-in's budget,
+## never past half health.
+func patch_heal(n: float) -> void:
+	if dead or state in ["dying", "off"] or heal_left <= 0.0: return
+	var h := minf(minf(heal_left, BOSS_HP * 0.5 - hp), n * [2.6, 3.6, 4.6][clampi(Game.difficulty, 0, 2)])
+	if h <= 0.0: return
+	hp += h; heal_left -= h
+	if fin: fin.stats["hp mended"] = float(fin.stats.get("hp mended", 0.0)) + h
+	Game.boss_health.emit(NAME, maxf(0.0, hp / BOSS_HP))
+
+## A stun from the finale kit (snagged, crushed, shorted...): whatever it was doing stops, it sags and sparks
+## and takes extra damage. A short immunity follows each stun. Returns false if it can't be stunned now.
+func kit_stun(secs: float, text: String, col: Color) -> bool:
+	if dead or state in ["off", "intro", "rip", "dying"] or pending_rip: return false
+	if stun_immune > 0.0 or state == "stunned":
+		if text != "" and combat: combat.float_text(center() + Vector3(0, 2.2, 0), text, col, 44)
+		return false
+	warn.visible = false; _fan_hide(); sprays = 0
+	cab_glow.emission_energy_multiplier = 0.5
+	for c in crates: c.charge = 0.0
+	rotation.x = 0.0
+	state = "stunned"; stun_t = maxf(stun_t, secs)
+	FX.sparks(center(), Color(1, 0.85, 0.5), 18, 6.0)
+	Snd.at("crane_stun", center(), 2, 0.05)
+	rock_v += Vector2(-2.0, randf_range(-1.5, 1.5))
+	if text != "" and combat: combat.float_text(center() + Vector3(0, 2.2, 0), text, col, 52)
+	return true
 
 func _hurt(amount: float) -> bool:
 	hp -= amount; flash = 1.0
@@ -625,6 +675,7 @@ func _physics_process(dt: float) -> void:
 	t += dt; st_t -= dt
 	flash = maxf(0.0, flash - dt * 7.0)
 	stun_t = maxf(0.0, stun_t - dt)
+	stun_immune = maxf(0.0, stun_immune - dt)
 	for m in flash_mats: m.emission_energy_multiplier = flash * 1.5 + (0.12 + sin(t * 25.0) * 0.1 if stun_t > 0.0 else 0.0)
 	crates = crates.filter(func(c): return is_instance_valid(c) and not c.dead)
 	var hero := player.global_position
@@ -635,6 +686,7 @@ func _physics_process(dt: float) -> void:
 	var speed := 1.35 if phase == 2 else 1.0
 	if pending_rip and state not in ["intro", "rip", "dying"]: _start_rip()
 	if not Game.input_locked: _tick_quakes(dt)
+	if fin and state not in ["intro", "dying"] and not Game.input_locked: fin.tick(dt)
 	match state:
 		"intro": _intro(dt, to_hero)
 		"dying":
@@ -686,6 +738,7 @@ func _fight(dt: float, hero: Vector3, hero_flat: Vector3, to_hero: Vector3, hd: 
 	if area.size.x > 0:
 		position.x = clampf(position.x, area.position.x + 3, area.end.x - 3)
 		position.z = clampf(position.z, area.position.y + 3, area.end.y - 3)
+	if fin and phase == 1: position = fin.keep_clear(position)
 	if state not in ["sweep_wind", "sweep", "sweep_end", "stunned"]:
 		var aim := lock if (state == "slam" and st_t < 0.4) else hero_flat
 		var want_turn := atan2(aim.x - position.x, aim.z - position.z)
@@ -770,10 +823,13 @@ func _fight(dt: float, hero: Vector3, hero_flat: Vector3, to_hero: Vector3, hd: 
 		"quake":
 			if st_t <= 0.0: state = "idle"; st_t = randf_range(1.0, 1.4) / speed
 		"stunned":
+			if phase == 1: pitch += (0.25 - pitch) * (1.0 - exp(-4.0 * dt))
 			jib_h += (0.45 - jib_h) * (1.0 - exp(-8.0 * dt))
 			if randf() < dt * 10.0: FX.sparks(center() + Vector3(randf_range(-1, 1), randf_range(-0.5, 1), randf_range(-1, 1)), Color(1, 0.8, 0.4), 8, 5.0)
 			if randf() < dt * 6.0: FX.smoke_trail(center() + Vector3(0, 1.2, 0), 1.5)
-			if stun_t <= 0.0: state = "idle"; st_t = 0.6; Snd.at("crane_warn", center(), 0, 0.0)
+			if stun_t <= 0.0: state = "idle"; st_t = 0.6; stun_immune = Finale.STUN_IMMUNE; Snd.at("crane_warn", center(), 0, 0.0)
+		"shutter":
+			if st_t <= 0.0: state = "idle"; st_t = 0.5
 		"idle":
 			if phase == 1: pitch += (0.55 - pitch) * (1.0 - exp(-2.0 * dt))
 			else: jib_h += (JIB_UP - jib_h) * (1.0 - exp(-3.0 * dt))
@@ -797,11 +853,14 @@ func _pick_attack(speed: float, angry: bool) -> void:
 		opts = ["sweep", "sweep", "spray"]
 		if _bots_in_arena() < 3: opts.append("crew")
 		if angry and not no_feel: opts.append("quake"); opts.append("quake")
+		if fin and fin.can_shutter(): opts.append("shutter")
+		if fin and fin.shut_t > 0.0: opts.erase("spray")     # the rivet port is behind the plate
 	var nxt: String = opts.pick_random()
 	if nxt == last_attack and randf() < 0.7:
 		var others := opts.filter(func(o): return o != nxt)
 		if not others.is_empty(): nxt = others.pick_random()
-	if force_next != "" and not (force_next in ["sweep", "quake"] and phase == 1) and not (force_next == "slam" and phase == 2): nxt = force_next
+	if force_next == "shutter" and not (fin and fin.can_shutter()): nxt = "sweep" if phase == 2 else nxt
+	elif force_next != "" and not (force_next in ["sweep", "quake", "shutter"] and phase == 1) and not (force_next == "slam" and phase == 2): nxt = force_next
 	last_attack = nxt; state = nxt
 	match nxt:
 		"slam":
@@ -809,6 +868,7 @@ func _pick_attack(speed: float, angry: bool) -> void:
 			if not said_slam: said_slam = true; Game.say("boss_slam")
 		"spray": st_t = 0.8; sprays = 2 if (phase == 2 or angry) else 1
 		"crew": st_t = 1.2
+		"shutter": st_t = 0.7; fin.shutter_down()
 		"quake":
 			state = "quake_wind"; st_t = 1.1
 			Game.combat_event.emit("boss_quake", position)
@@ -832,7 +892,7 @@ func _magnet_slam(dt: float, hero: Vector3, speed: float) -> void:
 			var hp_ := Vector3(mag.x, position.y, mag.z)
 			FX.explosion(hp_ + Vector3(0, 0.3, 0), 1.2); FX.ring(hp_ + Vector3(0, 0.06, 0), Color(1, 0.3, 0.2), 1.3); FX.shake(1.3); Snd.at("crane_slam", hp_, 4)
 			if Vector2(hero.x - hp_.x, hero.z - hp_.z).length() < 2.2 and hero.y < position.y + 1.4: combat.hurt_player(2, hp_)
-			state = "hold"; st_t = 1.0 / speed; warn.visible = false
+			state = "hold"; st_t = (1.35 if fin and fin.proxy else 1.0) / speed; warn.visible = false
 			_pull_crates(hp_)
 	elif state == "hold":
 		if st_t <= 0.0:
@@ -889,6 +949,7 @@ func _sweep_hit(a0: float, a1: float) -> void:
 		Snd.at("melee_hit", p, 2)
 
 func _cab_strike() -> void:
+	if fin: fin.cab_struck()
 	_hurt(CAB_STRIKE)
 	if combat: combat.damage_number(center() + Vector3(0, 1.2, 0), CAB_STRIKE, hp <= 0.0)
 	FX.explosion(center() + Vector3(0, 1.0, 0), 1.3, flash_mats.slice(0, 1)); FX.stop(0.12); FX.shake(1.6)
@@ -971,6 +1032,7 @@ func _rip(dt: float, to_hero: Vector3) -> void:
 			_alarm_on()
 			Snd.at("zone_alarm", position, -2, 0.0)
 		Game.combat_event.emit("boss_phase2", position)
+		if fin: fin.phase2()
 		rail_path.visible = true; _rail_lock(false); _rail_on(true); rail_cd = 0.0
 		Snd.at("rail_unlock", position, 2)
 		if Game.hud and Game.hud.has_method("show_banner"): Game.hud.show_banner("GRIND THE TRACK RAIL", "Ride it up and ram the cab. Double jump the jib!", Color(1, 0.75, 0.3))
