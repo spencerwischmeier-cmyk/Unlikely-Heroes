@@ -51,6 +51,7 @@ func _ready() -> void:
 	model_scale = SCALE
 	burst_scale = 1.6; scrap_count = 18
 	stagger_time = 0.12
+	react_mass = 2.5     # flinches, but no staggers, wear or ledge falls (it has a boss bar)
 	for c in get_children():
 		if c is CollisionShape3D:
 			var sh := SphereShape3D.new(); sh.radius = 0.55 * SCALE

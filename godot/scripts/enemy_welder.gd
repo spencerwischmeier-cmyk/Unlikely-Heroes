@@ -47,6 +47,7 @@ var bottle: Node3D
 func _ready() -> void:
 	hp = 5.0; max_hp = 5.0; nuts = 8
 	stagger_time = 0.3
+	flier = true; hull_r = 0.38; react_mass = 1.2
 	burst_color = Color(1, 0.6, 0.2)
 	burst_scale = 0.9
 	scrap_count = 10
@@ -298,5 +299,4 @@ func _death_fx(self_destruct: bool) -> void:
 	_release_aim()
 	Snd.at("welder_die" if Snd.has_sound("welder_die") else "os_hiss", center(), -2, 0.1, 0.0)
 	FX.sparks(center(), Color(1, 0.7, 0.3), 14, 6)
-	_burst()
-	queue_free()
+	_break_up(self_destruct)

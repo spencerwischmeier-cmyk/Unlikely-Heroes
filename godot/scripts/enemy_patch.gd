@@ -57,6 +57,7 @@ var bubble: MeshInstance3D
 func _ready() -> void:
 	hp = 3.0; max_hp = 3.0; nuts = 6
 	stagger_time = 0.25
+	flier = true; hull_r = 0.32
 	burst_color = Color(0.35, 1.0, 0.85)
 	burst_scale = 0.7
 	scrap_count = 8
@@ -392,12 +393,11 @@ func die(self_destruct := false) -> void:
 	if not dead and not self_destruct and state == "tether": Game.combat_event.emit("patch_cut", center())
 	super.die(self_destruct)
 
-func _death_fx(_self_destruct: bool) -> void:
+func _death_fx(self_destruct: bool) -> void:
 	_drop_ward()
 	Snd.at(Snd.alt("patch_scrap", "rail_spark"), center(), -4 if not Snd.has_sound("patch_scrap") else -1, 0.1, 0.1)
 	FX.sparks(center(), Color(0.45, 1.0, 0.88), 14, 5)
-	_burst()
-	queue_free()
+	_break_up(self_destruct)
 
 func _exit_tree() -> void:
 	if bubble and is_instance_valid(bubble): bubble.queue_free()

@@ -803,7 +803,9 @@ func _step_rail(dt: float) -> void:
 	velocity = tan * rail_dir * rail_speed
 	grounded = true; jumps = 0; coyote = 0.12
 	if Vector2(velocity.x, velocity.z).length() > 2.0:
-		cam.yaw += angle_difference(cam.yaw, atan2(velocity.x, velocity.z)) * (1.0 - exp(-1.1 * dt))
+		# camera polish: you can look around on a rail; it swings back behind the ride after a short idle
+		var idle_k: float = clampf((cam.look_idle - 0.5) / 0.8, 0.0, 1.0) if cam.get("polish") else 1.0
+		cam.yaw += angle_difference(cam.yaw, atan2(velocity.x, velocity.z)) * (1.0 - exp(-1.1 * dt)) * idle_k
 	if done:
 		last_rail = rail; last_rail_t = 1.2
 		riding = false; rail_cool = 0.45; velocity.y += 3.0; grounded = false; jumps = 1

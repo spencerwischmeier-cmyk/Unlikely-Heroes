@@ -1,6 +1,18 @@
 extends Node3D
 ## Third-person camera: over Vesk's shoulder, trails a little behind his movement, pulls in
 ## in front of walls, and eases in behind him while you run with a controller.
+##
+## Camera polish (off with `--no-camera-polish`; `--camera-test` measures it, see systems/zz_camera_test.gd):
+##  - fights: the framing leans toward the nearest bots and pulls back a little when several are around,
+##    then eases back once it's quiet (critically damped springs, no snaps; boss fights keep their own feel)
+##  - runs: look-ahead weighted to the side you're running across the screen; recentres behind a run on
+##    jumps and (in player.gd) on rails only after you've left the view alone for a moment
+##  - height: small hops and steps don't bob the view; long drops are followed tightly with a slight look down
+##  - walls: pulls in smoothly (never inside the wall, never a one-frame pop) and waits a beat before easing out
+##  - cost: the bot scan runs ~7 times a second; ray/shape queries and exclude lists are cached (no per-frame
+##    allocations); phones cast one sight line a frame instead of two
+
+const Device := preload("res://scripts/device.gd")
 
 var target: Node3D
 var yaw := PI
@@ -22,6 +34,34 @@ var recenter := not OS.get_cmdline_user_args().has("--no-cam-recenter")   # non-
 var no_cam_moves := OS.get_cmdline_user_args().has("--no-cam-moves")   # no slide drop / rail-catch follow / flip hold
 var slide_drop := 0.0
 var kick := 0.0                   # weapon recoil (systems/weapon_feel.gd, already scaled by the shake setting): a quick pitch-up and nudge back
+var polish := not OS.get_cmdline_user_args().has("--no-camera-polish")   # the camera feel pass (header)
+
+# --- polish state (all value types: nothing allocated per frame) ---
+var _scan_t := 0.0
+var _thr_w := 0.0                 # weighted threat count near Vesk (last scan)
+var _thr_c := Vector3.ZERO        # weighted centre of those threats
+var _thr_boss := false            # a boss is up: no yaw nudging, smaller pull-back
+var _quiet_t := 0.0               # time since the last scan that found a threat
+var _zoom := Vector2.ZERO         # (value, velocity) extra boom length for a crowd
+var _fo := Vector3.ZERO           # framing offset toward the threats, and its velocity
+var _fo_v := Vector3.ZERO
+var _lead_v := Vector3.ZERO       # look-ahead spring velocity
+var _tilt := Vector2.ZERO         # look-down on long drops (radians, velocity)
+var _fall_from := 0.0             # height a fall started at (for "big drop" detection)
+var _clear_t := 0.0               # boom: time the lens has been clear (eases out after a beat)
+var _ex: Array[RID] = []          # boom: cached exclude list (refreshed when the target count changes)
+var _ex_n := -1
+var _ex_t := 0.0
+var _rq := PhysicsRayQueryParameters3D.new()
+var _sight := Vector2(-1.0, -1.0) # last hit distance per sight line (-1 = clear), for phones' alternate casts
+var _sight_tot := Vector2.ZERO
+var _sight_i := 0
+var _lite := false
+var _soft := SphereShape3D.new()
+var _gr_t := 0
+var _boom_v := 0.0
+var _zoom_hold := 0.0
+var _ground_y := -INF
 
 var pitch_node := Node3D.new()
 var arm := SpringArm3D.new()
@@ -38,6 +78,10 @@ func _ready() -> void:
 	# so the camera doesn't snap in and out behind railings and posts
 	arm.collision_mask = 0
 	_probe.radius = 0.16
+	_rq.collision_mask = 1
+	_soft.radius = 1.1
+	_lite = Device.phone()
+	Game.boss_started.connect(func(_n): _scan_t = 0.0)
 	camera.fov = 58
 	camera.current = true
 	camera.far = 2500
@@ -72,6 +116,7 @@ var _boom_q := PhysicsShapeQueryParameters3D.new()
 ## Camera distance after walls: pulls in at once when something is in the way, eases back out over
 ## about half a second once it clears.
 func _boom(dt: float, want: float) -> float:
+	if polish: return _boom_polish(dt, want)
 	var from := pitch_node.global_position
 	var dir := pitch_node.global_basis.z
 	_boom_q.shape = _probe
@@ -112,6 +157,104 @@ func _boom(dt: float, want: float) -> float:
 	else: _boom_len = lerpf(_boom_len, want_len, 1.0 - exp(-4.0 * dt))
 	return _boom_len
 
+## The polished boom: same casts, cached queries; pulls in smoothly but capped so the lens is never inside
+## the wall (the probe already stops 0.26 short of the surface), and eases out only after a short clear beat.
+func _boom_polish(dt: float, want: float) -> float:
+	var from := pitch_node.global_position
+	var dir := pitch_node.global_basis.z
+	_refresh_ex(dt)
+	_boom_q.shape = _probe
+	_boom_q.transform = Transform3D(Basis(), from)
+	_boom_q.motion = dir * want
+	_boom_q.collision_mask = 1
+	_boom_q.exclude = _ex
+	var space := get_world_3d().direct_space_state
+	var r := space.cast_motion(_boom_q)
+	var free := want * (r[0] if r.size() > 0 else 1.0)
+	free = maxf(free - 0.1, 0.3)
+	var want_len := free
+	# a wider probe sees a post or a corner coming a beat early, so the lens is already in when the
+	# hard probe touches it (no pop); it only eases, the hard probe still decides what's solid
+	_boom_q.shape = _soft
+	var r2 := space.cast_motion(_boom_q)
+	_boom_q.shape = _probe
+	if r2.size() > 0 and r2[0] < 1.0:
+		want_len = minf(want_len, maxf(want * r2[0] + 0.1, minf(1.5, free)))
+	if target:
+		var at := from + dir * free
+		_rq.exclude = _ex
+		# two sight lines (chest, head); phones cast one per frame and keep the other's last answer
+		for i in 2:
+			if _lite and i != _sight_i: continue
+			var eye: Vector3 = target.global_position + Vector3(0, 1.0 if i == 0 else 1.6, 0)
+			_rq.from = eye; _rq.to = at
+			var h := space.intersect_ray(_rq)
+			_sight[i] = eye.distance_to(h.position) if h else -1.0
+			_sight_tot[i] = eye.distance_to(at)
+		_sight_i = 1 - _sight_i
+		var hd := maxf(_sight.x, _sight.y)
+		if hd >= 0.0:
+			var tot := _sight_tot.x if _sight.x >= _sight.y else _sight_tot.y
+			_occl_t += dt
+			if _occl_t > 0.12:
+				want_len = maxf(free * hd / maxf(tot, 0.01) - 0.35, minf(OCCL_MIN, free))
+		else:
+			_occl_t = 0.0
+	if want_len < _boom_len - 0.05: _clear_t = 0.0
+	else: _clear_t += dt
+	var was := _boom_len
+	if want_len < _boom_len:
+		# in: critically damped (even the first frame is gentle); a sudden hard hit is capped so the lens
+		# stops just short of what the probe touched (never inside), keeping the spring's speed continuous
+		var bs := _spring(Vector2(_boom_len, _boom_v), want_len, 9.0, dt)
+		_boom_len = bs.x; _boom_v = bs.y
+	elif _clear_t > 0.25:
+		# out: slower, after a short clear beat, and never past the target
+		var bs2 := _spring(Vector2(_boom_len, _boom_v), want_len, 3.4, dt)
+		_boom_len = minf(bs2.x, want_len); _boom_v = bs2.y if bs2.x < want_len else 0.0
+	else:
+		_boom_v = 0.0
+	if _boom_len > free + 0.2:
+		_boom_len = free + 0.2
+		_boom_v = (_boom_len - was) / dt
+	return _boom_len
+
+func _refresh_ex(dt: float) -> void:
+	_ex_t -= dt
+	var n := get_tree().get_node_count_in_group("targets")
+	if n == _ex_n and _ex_t > 0.0: return
+	_ex_n = n; _ex_t = 1.0
+	_ex = []
+	if target: _ex.append(target.get_rid())
+	for b in get_tree().get_nodes_in_group("targets"):
+		if b is CollisionObject3D: _ex.append((b as CollisionObject3D).get_rid())
+
+## critically damped spring on a scalar: s = (value, velocity)
+static func _spring(s: Vector2, to: float, w: float, dt: float) -> Vector2:
+	var x := s.x - to
+	var e := exp(-w * dt)
+	var tmp := (s.y + w * x) * dt
+	return Vector2(to + (x + tmp) * e, (s.y - w * tmp) * e)
+
+## Fights: every ~0.15 s, weigh the live bots near Vesk (closer = heavier) into a count and a centre.
+func _scan_threats(pos: Vector3) -> void:
+	_thr_w = 0.0; _thr_boss = false
+	var c := Vector3.ZERO
+	if not camera.current: return
+	for b in get_tree().get_nodes_in_group("bots"):
+		if not (b is Node3D) or b.get("dead") or b.is_in_group("dead"): continue
+		var bp: Vector3 = (b as Node3D).global_position
+		var d := Vector2(bp.x - pos.x, bp.z - pos.z).length()
+		if d > 17.0 or absf(bp.y - pos.y) > 9.0: continue
+		var w := clampf(1.25 - d / 17.0, 0.25, 1.0)
+		_thr_w += w; c += bp * w
+	for b in get_tree().get_nodes_in_group("boss"):
+		if not (b is Node3D) or b.get("dead") == true: continue
+		var bp2: Vector3 = (b as Node3D).global_position
+		if Vector2(bp2.x - pos.x, bp2.z - pos.z).length() > 45.0: continue
+		_thr_boss = true
+	if _thr_w > 0.0: _thr_c = c / _thr_w
+
 func snap(p: Node3D) -> void:
 	cam_y = p.global_position.y
 	var right := Vector3(-cos(yaw), 0, sin(yaw))
@@ -150,6 +293,13 @@ func update(dt: float, p) -> void:
 		var dd := angle_difference(yaw, atan2(hv.x, hv.y))
 		if absf(dd) < 2.0:
 			yaw += dd * (1.0 - exp(-0.55 * dt)) * minf(1.0, (look_idle - 1.4) / 1.0) * minf(1.0, (hv.length() - 4.0) / 4.0)
+	# polish: the same drift carries on through jumps (softer, and only when the jump already heads roughly
+	# away from the lens, so it tidies a drifted view rather than swinging it)
+	elif polish and recenter and not p.using_pad and look_idle > 1.4 and p.aim_hold <= 0.0 and not p.riding and not p.grounded and p.cam_hold <= 0.0 and hv.length() > 4.0:
+		var da := angle_difference(yaw, atan2(hv.x, hv.y))
+		if absf(da) < 1.0:
+			yaw += da * (1.0 - exp(-0.35 * dt)) * minf(1.0, (look_idle - 1.4) / 1.0)
+	if polish: _frame_fight(dt, p, hv)
 	pitch = clampf(pitch, -0.7, 0.55)
 
 	shoulder = lerpf(shoulder, 0.95 if p.aim_hold > 0.0 else 0.55, 1.0 - exp(-5.0 * dt))
@@ -159,6 +309,30 @@ func update(dt: float, p) -> void:
 	if not (p.grounded or p.riding):
 		foot = minf(maxf(cam_y, pos.y - 1.5), pos.y)
 	var rate := 10.0 if (p.grounded or p.riding) else (12.0 if pos.y < cam_y else 3.0)
+	if polish:
+		var dy := foot - cam_y
+		if p.grounded or p.riding:
+			# steps, kerbs and little hop landings ease in; real height changes still catch up quickly
+			# (slopes keep about the old lag: the gap there settles where the rate is near the old 10)
+			rate = lerpf(3.5, 10.0, clampf((absf(dy) - 0.12) / 0.5, 0.0, 1.0)) if not p.riding else 10.0
+			_fall_from = pos.y
+		else:
+			_fall_from = maxf(_fall_from, pos.y)
+			if dy < 0.0 or p.velocity.y < -6.0:
+				# falling below the take-off height: follow, and tighter the longer the drop gets
+				var k := clampf((_fall_from - pos.y - 1.0) / 4.0, 0.0, 1.0)
+				rate = lerpf(6.0, 14.0, k)
+				# a long drop: lead the fall by its speed (cancels the follow lag) but never below the
+				# ground he'll land on (one ray down every few frames, only while dropping)
+				if k > 0.0 and p.velocity.y < -6.0:
+					_gr_t -= 1
+					if _gr_t <= 0:
+						_gr_t = 4
+						_rq.exclude = _ex
+						_rq.from = pos + Vector3(0, 0.3, 0); _rq.to = pos + Vector3(0, -60, 0)
+						var h := get_world_3d().direct_space_state.intersect_ray(_rq)
+						_ground_y = (h.position as Vector3).y if h else -INF
+					foot = maxf(pos.y + p.velocity.y * 0.13 * k, maxf(_ground_y, pos.y - 4.0))
 	cam_y = lerpf(cam_y, foot, 1.0 - exp(-rate * dt))
 	var right := Vector3(-cos(yaw), 0, sin(yaw))
 	# lead: drift a little ahead of a run (not while aiming, grinding or swinging, which have their own framing)
@@ -166,18 +340,45 @@ func update(dt: float, p) -> void:
 	if p.aim_hold <= 0.0 and hv.length() > 2.0:
 		lead_to = Vector3(hv.x, 0, hv.y) * 0.05
 		lead_to = lead_to.limit_length(0.7)
-	lead = lead.lerp(lead_to, 1.0 - exp(-2.5 * dt))
+	if polish:
+		lead_to = Vector3.ZERO
+		if p.aim_hold <= 0.0 and hv.length() > 2.0:
+			# look-ahead: more for running across the screen, less when running back at the lens
+			var v3 := Vector3(hv.x, 0, hv.y)
+			var f := forward()
+			var along := v3.dot(f)
+			var side := v3 - f * along
+			lead_to = (f * along * (0.065 if along > 0.0 else 0.03) + side * 0.085).limit_length(1.15)
+		# critically damped: no kink when the run turns or stops
+		var e := exp(-3.0 * dt)
+		var x := lead - lead_to
+		var tmp := (_lead_v + x * 3.0) * dt
+		lead = lead_to + (x + tmp) * e
+		_lead_v = (_lead_v - tmp * 3.0) * e
+	else:
+		lead = lead.lerp(lead_to, 1.0 - exp(-2.5 * dt))
 	dip = lerpf(dip, float(p.land_t) * 0.22, 1.0 - exp(-(30.0 if p.land_t > dip else 6.0) * dt))
 	slide_drop = lerpf(slide_drop, (0.4 if p.sliding else 0.0) if not no_cam_moves else 0.0, 1.0 - exp(-8.0 * dt))
 	var tgt := Vector3(pos.x, cam_y + 1.55 - dip - slide_drop, pos.z) + right * -shoulder + lead
+	if polish: tgt += _fo
 	var g := global_position
 	g.x = lerpf(g.x, tgt.x, 1.0 - exp(-13.0 * dt))
 	g.z = lerpf(g.z, tgt.z, 1.0 - exp(-13.0 * dt))
 	g.y = lerpf(g.y, tgt.y, 1.0 - exp(-16.0 * dt))
 	global_position = g
 	rotation = Vector3(0, yaw + PI, 0)
-	pitch_node.rotation = Vector3(pitch, 0, 0)
-	arm.spring_length = _boom(dt, 4.3 - maxf(0.0, pitch) * 2.4)
+	if polish:
+		# long drops: tilt a touch down to show where he'll land (not while aiming; off with shake off)
+		var fall := _fall_from - pos.y
+		var tilt_to := 0.0
+		if not (p.grounded or p.riding) and p.velocity.y < -8.0 and fall > 2.5 and p.aim_hold <= 0.0 and Game.shake_scale > 0.0:
+			tilt_to = -0.16 * clampf((fall - 2.5) / 4.0, 0.0, 1.0)
+		_tilt = _spring(_tilt, tilt_to, 4.0, dt)
+		pitch_node.rotation = Vector3(pitch + _tilt.x, 0, 0)
+		arm.spring_length = _boom(dt, 4.3 - maxf(0.0, pitch) * 2.4 + _zoom.x)
+	else:
+		pitch_node.rotation = Vector3(pitch, 0, 0)
+		arm.spring_length = _boom(dt, 4.3 - maxf(0.0, pitch) * 2.4)
 	var speed_fov := clampf((hv.length() - 9.0) / 8.0, 0.0, 1.0) * 8.0
 	fov_kick = lerpf(fov_kick, speed_fov, 1.0 - exp(-4.0 * dt))
 	camera.fov = 58.0 + fov_kick
@@ -195,6 +396,38 @@ func update(dt: float, p) -> void:
 		camera.rotation.x += kick * 0.012
 		camera.position.z += kick * 0.05
 		kick = maxf(0.0, kick - dt * (6.0 + 8.0 * kick))
+
+## Fights: pull the boom back a little for a crowd and lean the framing toward the threats; after a fight
+## hold a moment, then ease back. Only nudges the view's direction when it's been left alone, nobody's
+## aiming, there's no boss and the threats sit off to one side (never swings round to behind).
+func _frame_fight(dt: float, p, hv: Vector2) -> void:
+	var pos: Vector3 = p.global_position
+	_scan_t -= dt
+	if _scan_t <= 0.0:
+		_scan_t = 0.15
+		_scan_threats(pos)
+		_quiet_t = 0.0 if _thr_w > 0.0 else _quiet_t + 0.15
+	var zoom_to := 0.0
+	var fo_to := Vector3.ZERO
+	if _thr_w > 0.0 or _quiet_t < 0.9:
+		var n := _thr_w
+		if n > 0.0: _zoom_hold = clampf((n - 1.0) * 0.5, 0.0, 1.0 if _thr_boss else 1.5)
+		zoom_to = _zoom_hold   # (held through a short lull, so a wave dying and the next arriving don't pump)
+		var to := _thr_c - pos; to.y = 0.0
+		if to.length() > 0.5:
+			fo_to = (to * 0.12).limit_length(1.1)
+		# the nudge: slow, and fades in with how long the view's been left alone
+		if not _thr_boss and n > 0.0 and look_idle > 2.0 and p.aim_hold <= 0.0 and p.cam_hold <= 0.0 and not p.riding and hv.length() < 6.0 and Game.shake_scale > 0.0:
+			var dd := angle_difference(yaw, atan2(to.x, to.z))
+			if absf(dd) > 0.55 and absf(dd) < 2.0:
+				yaw += (dd - signf(dd) * 0.55) * (1.0 - exp(-0.3 * dt)) * minf(1.0, (look_idle - 2.0) / 1.5)
+	_zoom = _spring(_zoom, zoom_to, 1.4 if zoom_to > _zoom.x else 0.9, dt)
+	var w := 1.6 if fo_to.length() > _fo.length() else 1.0
+	var e := exp(-w * dt)
+	var x := _fo - fo_to
+	var tmp := (_fo_v + x * w) * dt
+	_fo = fo_to + (x + tmp) * e
+	_fo_v = (_fo_v - tmp * w) * e
 
 ## The bot closest to the crosshair within `cone` radians (and in sight), for controller aim assist.
 func _assist_target(cone: float, rng: float) -> Node3D:
