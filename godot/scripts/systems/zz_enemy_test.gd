@@ -5,7 +5,8 @@ extends Node
 ##   boss2   as boss, then knocks it to 50% after the intro: watch the jib rip and phase 2
 ##   crew    a Work Crew of three marches at Vesk in the empty arena and builds barricades
 ##   bots    Scrap Rollers and Tin Hornets in the arena
-##   chief   the Crew Chief mini-boss and its squad (boss bar; fight time printed when done)
+##   chief   the Crew Chief mini-boss and its squad (boss bar; fight time printed when done), on the Relay
+##           Pylon deck with its hazards as in the story (`--et-yard`: in the empty Crane Yard arena as before)
 ##   welder  two Spot Welders and a Scrap Roller (the autoplayer hops the weld beads)
 ##   skirmish  with --at=lantern|gangway|cableway: no arena, the route skirmish there is fought (use --et-bot)
 ##   patch   two Patch Drones with a Spot Welder, a Plated Roller and a Scrap Roller to look after
@@ -40,6 +41,7 @@ extends Node
 ## Prints "[enemy-test]" lines for boss state changes, hits on Vesk and kills.
 
 const CraneBot := preload("res://scripts/cranebot.gd")
+const ChiefKit := preload("res://scripts/chars/chief_kit.gd")
 
 var mode := ""
 var flags := {}
@@ -117,7 +119,19 @@ func _setup() -> void:
 				for i in 2: Game.main.spawn_bot("roller" if i == 0 else "plated", Vector3(c.x - 6 + i * 12, 0, c.y + 4), arena)
 				Game.main.spawn_bot("hornet", Vector3(c.x + 6, 0, c.y), arena)
 		"chief":
-			Game.main.spawn_bot("chief", Vector3(c.x, 0, c.y - 6), arena)
+			var L: Node3D = Game.level
+			if not flags.has("yard") and L.islands.has("mast_pylon"):
+				var pr: Rect2 = L.islands.mast_pylon; var py: float = L.heights.get("mast_pylon", 13.0)
+				var pc := pr.get_center()
+				deck_spot = Vector3(pc.x - 2.5, py + 0.1, pc.y + 0.5)     # (clear of the cable's rail end)
+				deck = pr; deck_y = py
+				_place_player(deck_spot, PI * 0.5)
+				var dg: Node = Game.main.get_node_or_null("Dodger")
+				if dg and dg.get("state") == "crashed": dg.set("state", "follow")
+				Game.main.spawn_bot("chief", Vector3(pc.x + 1.0, py, pc.y - 2.0), pr)
+				arena = pr.grow(1.5)     # (the autoplayer's edge rule: the deck is railed, only 10.5 m across)
+			else:
+				Game.main.spawn_bot("chief", Vector3(c.x, 0, c.y - 6), arena)
 		"welder":
 			for i in 2: Game.main.spawn_bot("welder", Vector3(c.x - 5 + i * 10, 0, c.y - 4), arena)
 			Game.main.spawn_bot("roller", Vector3(c.x, 0, c.y - 8), arena)
@@ -151,7 +165,7 @@ func _check_done() -> void:
 			why = "all bots cleared"
 	if why == "" and cap > 0.0 and t >= cap: why = "time cap"
 	if why == "": return
-	print("[enemy-test] done (%s) t=%.2f kills %d vesk hits %d hops %d" % [why, t, kills, hurts, ap_hops])
+	print("[enemy-test] done (%s) t=%.2f kills %d vesk hits %d hops %d%s" % [why, t, kills, hurts, ap_hops, (" deck exits %d" % deck_exits) if deck.size.x > 0.0 else ""])
 	if not kit_stats.is_empty(): print("[enemy-test] boss kit: ", kit_stats, " vents ", Game.combat.vents, " airbursts ", Game.combat.airbursts, " punches ", Game.combat.punches, " locked volleys ", Game.combat.locked_volleys)
 	if Game.combat:
 		var c = Game.combat
@@ -217,6 +231,7 @@ func _physics_process(dt: float) -> void:
 		if c.get_meta("et_last", "") != cs:
 			c.set_meta("et_last", cs); print("[enemy-test] t=%.2f crew %s" % [float(n) / Engine.physics_ticks_per_second, cs])
 	if flags.has("bot"): _autoplay(dt)
+	else: _deck_check()
 	if flags.has("stomp"):
 		stomp_t -= dt
 		if stomp_t <= 0.0:
@@ -248,13 +263,27 @@ func _ap_hold(a: String, on: bool) -> void:
 	if on and not Input.is_action_pressed(a): Input.action_press(a)
 	elif not on and Input.is_action_pressed(a): Input.action_release(a)
 
+## chief mode: the autoplayer backs off the deck's open edges or grabs the cable now and then: back on the deck
+func _deck_check() -> bool:
+	var pl := Game.player
+	var pp := pl.global_position
+	if deck.size.x <= 0.0 or (pp.y > deck_y - 3.0 and deck.grow(1.5).has_point(Vector2(pp.x, pp.z))): return false
+	deck_exits += 1; print("[enemy-test] left the deck at ", pp.snapped(Vector3(0.1, 0.1, 0.1)), ": put back")
+	pl.respawn_pos = deck_spot; pl.respawn()     # (respawn() also drops a cable ride)
+	return true
+
 var ap_qjump := 0
+var deck := Rect2()           # chief mode: the pylon deck (the autoplayer is put back on it if it leaves)
+var deck_y := 0.0
+var deck_spot := Vector3.ZERO
+var deck_exits := 0
 var ap_hops := 0
 var ap_last := Vector3.ZERO
 func _autoplay(dt: float) -> void:
 	var pl := Game.player
 	var pp := pl.global_position
 	if pp.y > -2.0: ap_last = pp
+	if _deck_check(): return
 	# quake rings (boss last stand): hop each one as it arrives
 	if boss and is_instance_valid(boss) and not boss.quake_rings.is_empty():
 		var dq := Vector2(pp.x - boss.global_position.x, pp.z - boss.global_position.z).length()
@@ -294,6 +323,10 @@ func _autoplay(dt: float) -> void:
 			if b.dead: continue
 			var pri: float = (b.global_position - pp).length() - 5.0
 			if pri < bd: bd = pri; best = b
+	# the Crew Chief's pylon: set off the junction / counterweight when the Chief is in reach
+	if mode == "chief" and not flags.has("nokit"):
+		var hz: Node3D = ChiefKit.ap_pick(get_tree(), pp)
+		if hz: best = hz; bd = (hz.global_position - pp).length()
 	if best == null and boss and is_instance_valid(boss) and not boss.dead and boss.state not in ["off", "intro", "dying"]:
 		best = boss; bd = (boss.global_position - pp).length()
 	if kit and best == boss:
@@ -316,7 +349,7 @@ func _autoplay(dt: float) -> void:
 	var k := 1.0 - exp(-7.0 * dt)
 	Game.cam.yaw += angle_difference(Game.cam.yaw, atan2(to.x, to.z)) * k
 	Game.cam.pitch = lerpf(Game.cam.pitch, asin(clampf(to.y, -1, 1)), k)
-	var vent: bool = kit != null and float(kit.shut_t) > 0.0 and Game.combat.current == "arc_lancer" and Game.combat.heat >= Game.combat.VENT_MIN + 0.05 and Game.combat.fire_held >= Game.combat.VENT_HOLD
+	var vent: bool = ((kit != null and float(kit.shut_t) > 0.0) or (mode == "chief" and not flags.has("nokit") and ChiefKit.ap_shielded(get_tree()))) and Game.combat.current == "arc_lancer" and Game.combat.heat >= Game.combat.VENT_MIN + 0.05 and Game.combat.fire_held >= Game.combat.VENT_HOLD
 	_ap_hold("fire", not flags.has("dodge") and not flags.has("slam") and not vent)
 	ap_strafe_t -= dt
 	if ap_strafe_t <= 0.0: ap_strafe_t = randf_range(1.2, 2.6); ap_strafe = -ap_strafe
@@ -387,6 +420,15 @@ func _overview(at: Vector3) -> void:
 			cam.look_at(bc + Vector3(0, 0.3, 0))
 			return
 	var mid := (at + Game.player.global_position) * 0.5
+	if deck.size.x > 0.0:
+		# the pylon deck is small: from Vesk's side of the Chief, a little off his shoulder, so its front shows
+		var ch: Node3D = null
+		for b in get_tree().get_nodes_in_group("bots"): if not b.dead and b.get("kit") != null: ch = b
+		if ch:
+			var d: Vector3 = ch.kit.chief_fwd()
+			cam.global_position = ch.global_position + d * 6.0 + d.cross(Vector3.UP) * 3.0 + Vector3(0, 3.2, 0)
+			cam.look_at(ch.global_position + Vector3(0, 1.0, 0))
+			return
 	cam.global_position = mid + Vector3(15, 10, 9)
 	cam.look_at(mid + Vector3(0, 1.2, 0))
 
