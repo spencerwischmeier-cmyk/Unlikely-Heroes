@@ -103,6 +103,7 @@ func flush() -> void:
 			mm.set_instance_transform(i, xfs[i])
 			lo = lo.min(xfs[i].origin); hi = hi.max(xfs[i].origin)
 		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.name = "Chaos_" + k
+		mi.set_meta("xfs", xfs)   # where each one is (systems/liberation.gd tidies some away; the dummy renderer can't read them back)
 		mi.visibility_range_end = 150.0; mi.visibility_range_end_margin = 10.0
 		mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		add_child(mi)

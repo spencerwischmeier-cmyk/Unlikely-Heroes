@@ -71,6 +71,7 @@ var lowpass := 20500.0
 var fountain_done := false
 var boss_phase2 := false
 var calm := false           # the Crane Bot is down: the panic themes give way to the calmer area_<a>_calm ones
+var calm_areas := {}        # areas Vesk has liberated (systems/liberation.gd): their calm theme plays already
 var cut_id := ""
 var listen_pos := Vector3.ZERO
 var listen_area := ""
@@ -300,7 +301,7 @@ func _music_for() -> String:
 	if chief_fight and chief_music and Snd.has_music("boss_chief"): return "boss_chief"
 	var a := area if AREAS.has(area) else "plaza"
 	if combat: return AREAS[a].combat
-	if calm and Snd.has_music("area_%s_calm" % a): return "area_%s_calm" % a
+	if (calm or calm_areas.has(a)) and Snd.has_music("area_%s_calm" % a): return "area_%s_calm" % a
 	return "area_" + a
 
 func pick_track(fade := 2.0) -> void:

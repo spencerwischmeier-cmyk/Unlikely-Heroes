@@ -26,6 +26,7 @@ var want_lin := 0.0
 var centre := Vector3.ZERO
 var want_centre := Vector3.ZERO
 var calm_k := 0.0
+var lib_k := 0.0             # share of the people near Vesk whose area he has liberated (systems/liberation.gd): they sound relieved too
 var players: Array[AudioStreamPlayer3D] = []
 var cd := {"gasp": 0.0, "whoa": 0.0, "cheer": 0.0}
 var last_stamp := 0.0
@@ -79,15 +80,17 @@ func _process(dt: float) -> void:
 
 # ------------------------------------------------------------------ walla
 func _measure(pp: Vector3) -> void:
-	var w := 0.0; var c := Vector3.ZERO
+	var w := 0.0; var c := Vector3.ZERO; var wl := 0.0
 	for p in _people():
 		if not p.active or p.state == "gone": continue
 		var d: float = (p.pos as Vector3).distance_to(pp)
 		if d > R: continue
 		var k := 1.0 - d / R
 		w += k; c += (p.pos as Vector3) * k
+		if p.get("lib", false): wl += k
 	want_lin = clampf(w / 6.0, 0.0, 1.0)
 	if Game.input_locked: want_lin *= 0.5
+	lib_k = wl / w if w > 0.01 else lib_k
 	if w > 0.01: want_centre = c / w
 	elif centre == Vector3.ZERO: want_centre = pp
 
@@ -104,7 +107,7 @@ func _walla_player(n: String) -> AudioStreamPlayer3D:
 func _update_walla(dt: float) -> void:
 	walla_lin = move_toward(walla_lin, want_lin, dt * 0.5)
 	centre = want_centre if centre == Vector3.ZERO else centre.lerp(want_centre, 1.0 - exp(-1.5 * dt))
-	calm_k = move_toward(calm_k, 1.0 if crowd.get("calm") == true else 0.0, dt * 0.2)
+	calm_k = move_toward(calm_k, 1.0 if crowd.get("calm") == true else lib_k, dt * 0.2)
 	for n in ["crowd_walla_panic", "crowd_walla_cheer"]:
 		var k := walla_lin * (calm_k if n == "crowd_walla_cheer" else 1.0 - calm_k)
 		var p := _walla_player(n)
