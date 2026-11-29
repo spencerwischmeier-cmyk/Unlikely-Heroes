@@ -227,6 +227,7 @@ func _death_fx(self_destruct: bool) -> void:
 	# a spiral, a dead drop like a stone with a wing gone limp, or popping in mid-air
 	fall_kind = "spiral" if HitReact.off else HitReact.pick(self, ["spiral", "drop", "pop"])
 	if fall_kind == "pop":
+		Snd.at("hr_popapart", center(), -4, 0.1, 0.05)
 		FX.stop(kill_stop() * 0.6); _burst(true); queue_free(); return
 	fall_t = 1.1; spin_v = randf_range(8, 12) * (1 if randf() < 0.5 else -1)
 	velocity = velocity * 0.4 + Vector3(0, 2.0, 0)
@@ -235,7 +236,9 @@ func _death_fx(self_destruct: bool) -> void:
 		velocity = last_push * 3.0 + Vector3(0, -1.0, 0)
 	FX.sparks(center(), Color(1, 0.6, 0.3), 14, 6)
 	Snd.at("explode_small", center(), -6, 0.2)
-	Snd.at("chars_hornet_dive", center(), -4, 0.0, 0.1)
+	if fall_kind == "drop" and Snd.has_sound("hr_hornet_drop"):
+		Snd.at("hr_hornet_drop", center(), -1, 0.08, 0.1)   # drops like a stone: the engine cuts out (chars/hit_react.gd)
+	else: Snd.at("chars_hornet_dive", center(), -4, 0.0, 0.1)
 
 func _fall(dt: float) -> void:
 	fall_t -= dt; t += dt

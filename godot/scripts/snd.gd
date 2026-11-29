@@ -59,6 +59,11 @@ const MOVE_SFX := ["move_wall_kick", "move_rail_hop", "move_rail_pop", "move_per
 const NEW_SFX := ["hz_", "patch_", "job_"]
 const NEW_VOICE := ["mabbet_", "courier_", "dodger_patch", "dodger_job", "vesk_job"]
 var new_sfx_off := OS.get_cmdline_user_args().has("--no-new-sfx")
+## the second 2026-11-29 pass (art/sfx_new_features2.py): bot hit reactions and deaths (hr_*, chars/hit_react.gd)
+## and the Market Terrace (mk_*, level/terrace/terrace_audio.gd and the spring awning). `--no-new-sfx2` mutes
+## them; callers fall back to what they played before (Snd.alt).
+const NEW_SFX2 := ["hr_", "mk_"]
+var new_sfx2_off := OS.get_cmdline_user_args().has("--no-new-sfx2")
 var snd_log := OS.get_cmdline_user_args().has("--snd-log")   # print every one-shot that plays (checks/tests)
 func is_new(n: String, prefixes: Array = NEW_SFX) -> bool:
 	for p in prefixes: if n.begins_with(p): return true
@@ -98,7 +103,8 @@ func _impact(depth: float, pos) -> void:
 ## how many copies of one sound may ring at once (the oldest is cut)
 const MAX_INST := {"step": 2, "blaster": 3, "bolt_hit": 3, "nut_pickup": 3, "melee_hit": 3, "debris": 2,
 	"explode_sub": 2, "hornet_buzz": 2, "roller_roll": 2, "crane_move": 2,
-	"hz_cover_chip": 2, "hz_short_zap": 2, "patch_chirp": 2, "job_card_hit": 3}
+	"hz_cover_chip": 2, "hz_short_zap": 2, "patch_chirp": 2, "job_card_hit": 3,
+	"hr_sputter": 1, "hr_panel_pop": 2, "hr_ledge_fall": 2, "hr_": 3, "mk_": 2}
 
 var streams := {}
 var groups := {}          # name -> [variant names]
@@ -154,7 +160,7 @@ func _dir() -> bool:
 	return director != null and is_instance_valid(director)
 
 func has_sound(n: String) -> bool:
-	if muted.has(n) or (new_sfx_off and is_new(n)): return false
+	if muted.has(n) or (new_sfx_off and is_new(n)) or (new_sfx2_off and is_new(n, NEW_SFX2)): return false
 	return streams.has(n) or groups.has(n)
 
 func _ok(n: String, gap: float) -> bool:
@@ -228,7 +234,7 @@ func _layer_now(c: String, db: float, pitch: float, key: String, pos) -> void:
 
 ## A held loop (grind, glide, ambience). Fades in and out.
 func loop(n: String, on: bool, db := 0.0) -> void:
-	if not streams.has(n) or muted.has(n) or (new_sfx_off and is_new(n)): return
+	if not streams.has(n) or muted.has(n) or (new_sfx_off and is_new(n)) or (new_sfx2_off and is_new(n, NEW_SFX2)): return
 	var p: AudioStreamPlayer = loops.get(n)
 	if p == null:
 		if not on: return
