@@ -467,6 +467,7 @@ class Piece extends Node3D:
 	func damage(_a: float, _p: Vector3, _d: Vector3) -> bool: return false
 	func _target(on: bool) -> void:
 		dead = not on
+		set_meta("no_ping", true)   # Dodger Ping must not pin kit pieces as sprocket crates
 		if on: add_to_group("targets"); add_to_group("crate")
 		else: remove_from_group("targets"); remove_from_group("crate")
 	func hit_body(size: Vector3, at: Vector3, solid: bool, host: Node3D = null) -> StaticBody3D:
