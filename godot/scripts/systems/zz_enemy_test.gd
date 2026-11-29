@@ -12,6 +12,8 @@ extends Node
 ##   patch   two Patch Drones with a Spot Welder, a Plated Roller and a Scrap Roller to look after
 ##   mix     a Work Crew plus a Scrap Roller, a Plated Roller and a Tin Hornet
 ##   plated  three Plated Rollers (armoured: bolts glance off, a wrench/stomp/slam cracks the shell)
+##   zone    with --story-from=<zone id> (no --no-bots): Vesk is put into that story zone and fights its real
+##           waves where they really happen (the boss zone too); ends when the zone clears (balance runs)
 ##   tour    the whole boss fight in order: intro, a magnet slam, the phase change, a jib sweep that
 ##           Vesk double-jumps over, then a ride up the track rail into the cab (good with --et-snap)
 ## Extra flags:
@@ -29,6 +31,9 @@ extends Node
 ##   --et-noedge          the autoplayer doesn't step back from the arena edge (tests the boss arena lip)
 ##   --et-bot             a simple autoplayer fights: aims at the nearest bot, fires, strafes, dashes away
 ##                        from fusing rollers and locked-on hornets, wrenches rollers that get close
+##   --et-diag            every few seconds print where each live bot is relative to Vesk (range, height, line of sight)
+##   --et-weak            handicap the autoplayer toward an average player: slow, wobbly aim, fires in bursts,
+##                        no dodge dashes, no Vent Lance / Dodger ping / boss-kit tricks (balance runs)
 ##   --et-secs=<s>        quit after s game seconds (headless runs default to 240) with a summary line
 ##   --et-stay            don't quit by itself when the fight is over
 ##   --et-nokit           the autoplayer ignores the boss finale kit (crane_finale.gd); by default it shoots the
@@ -82,6 +87,7 @@ func _ready() -> void:
 			var kv := part.split("@")
 			snaps.append([kv[0], float(kv[1]) if kv.size() > 1 else 0.5, false])
 	print("[enemy-test] mode ", mode, " flags ", flags)
+	weak = flags.has("weak")
 	Engine.set_meta("et_log", true)
 	Snd.line_started.connect(func(id, _sp, txt): if String(id).begins_with("dodger_call"): print("[enemy-test] dodger: ", txt))
 	Game.player_fell.connect(func(): print("[enemy-test] vesk fell off, last pos ", ap_last, " respawn ", Game.player.respawn_pos, " arena ", arena))
@@ -98,7 +104,8 @@ func _setup() -> void:
 	arena = Game.level.islands.get("arena", Rect2(-18, -112, 36, 30))
 	if flags.has("probe"): _probe_edges.call_deferred()
 	var c := arena.get_center()
-	if mode == "skirmish": print("[enemy-test] vesk starts at ", Game.player.global_position.snapped(Vector3(0.1, 0.1, 0.1))); return     # --enemy-test=skirmish --at=<route>: the autoplayer fights a route skirmish where Vesk starts
+	if mode == "skirmish": print("[enemy-test] vesk starts at ", Game.player.global_position.snapped(Vector3(0.1, 0.1, 0.1))); return
+	if mode == "zone": _zone_setup(); return     # --enemy-test=skirmish --at=<route>: the autoplayer fights a route skirmish where Vesk starts
 	_place_player(Vector3(c.x, 0.1, arena.end.y - 3.0), PI)
 	if mode == "tour": _place_player(Vector3(c.x + 3.5, 0.1, c.y + 3.0), PI)
 	match mode:
@@ -154,7 +161,8 @@ func _check_done() -> void:
 	var t := float(n) / Engine.physics_ticks_per_second
 	var cap := float(flags.get("secs", "240" if DisplayServer.get_name() == "headless" else "0"))
 	var why := ""
-	if boss:
+	if mode == "zone" and zone_done: why = "zone cleared"
+	elif boss:
 		if not is_instance_valid(boss) or (seen.has("dying") and boss.state == "off"): why = "boss defeated"
 	elif mode == "skirmish" and t > 3.0:
 		var rs: Node = Game.main.get_node_or_null("RouteSkirmish")
@@ -165,6 +173,10 @@ func _check_done() -> void:
 			why = "all bots cleared"
 	if why == "" and cap > 0.0 and t >= cap: why = "time cap"
 	if why == "": return
+	if mode == "zone" and Game.combat:
+		print("[balance] zone %s diff %s weak %s upg %s result %s fight_t %.1f dmg %d downs %d hits %d kills %d max_hull %d sprockets %d" % [zone_id, Game.combat.diff().name,
+			flags.has("weak"), not Game.data.unlocked.keys().filter(func(k): return String(k).begins_with("hull_plate")).is_empty(), why,
+			t - zone_t0 if zone_t0 >= 0.0 else -1.0, Game.combat.dmg_taken, downs, hurts, kills, Game.combat.max_hull, Game.nuts()] + (" deck_exits %d" % deck_exits))
 	print("[enemy-test] done (%s) t=%.2f kills %d vesk hits %d hops %d%s" % [why, t, kills, hurts, ap_hops, (" deck exits %d" % deck_exits) if deck.size.x > 0.0 else ""])
 	if not kit_stats.is_empty(): print("[enemy-test] boss kit: ", kit_stats, " vents ", Game.combat.vents, " airbursts ", Game.combat.airbursts, " punches ", Game.combat.punches, " locked volleys ", Game.combat.locked_volleys)
 	if Game.combat:
@@ -194,6 +206,15 @@ func _physics_process(dt: float) -> void:
 					var j := absf(m.emission_energy_multiplier - flash_last[id])
 					flash_jump = maxf(flash_jump, j); if j > 2.0: flash_n += 1
 				flash_last[id] = m.emission_energy_multiplier
+	if mode == "zone": _zone_step()
+	if flags.has("diag") and n % 240 == 0 and Game.player:     # --et-diag: every 4 s, where the live bots are relative to Vesk
+		var pp0: Vector3 = Game.player.global_position
+		var sp := Game.main.get_world_3d().direct_space_state
+		for b in get_tree().get_nodes_in_group("bots"):
+			if b.dead: continue
+			var q := PhysicsRayQueryParameters3D.create(pp0 + Vector3(0, 1.2, 0), b.center()); q.collision_mask = 1
+			var h := sp.intersect_ray(q)
+			print("[diag] t=%d %s d=%.1f dy=%.1f hp=%.1f los=%s state=%s" % [n / 60, b.kind(), (b.global_position - pp0).length(), b.global_position.y - pp0.y, b.hp, h.is_empty(), b.get("state")])
 	_check_done()
 	if flags.has("god") and Game.combat: Game.combat.hull = Game.combat.max_hull
 	if boss and is_instance_valid(boss):
@@ -252,6 +273,40 @@ func _physics_process(dt: float) -> void:
 				break
 
 var stomp_t := 3.0
+var weak := false
+var weak_t := 0.0
+var zone_id := ""
+var zone_done := false
+var zone_t0 := -1.0
+var zone_placed := false
+
+## zone mode: wait for the story to head to the zone, then put Vesk in it (the story starts it as he enters)
+func _zone_setup() -> void:
+	for a in OS.get_cmdline_user_args(): if a.begins_with("--story-from="): zone_id = a.substr(13)
+	Game.zone_cleared.connect(func(id): if id == zone_id: zone_done = true)
+	Game.zone_entered.connect(func(id): if id == zone_id: zone_t0 = float(n) / Engine.physics_ticks_per_second)
+	var dg: Node = Game.main.get_node_or_null("Dodger")
+	if dg and dg.get("state") == "crashed" and zone_id not in ["junkyard"]: dg.set("state", "follow")
+
+func _zone_step() -> void:
+	var st: Node = Game.story
+	if st == null or st.index < 0 or st.index >= st.zones.size(): return
+	var z: Dictionary = st.zones[st.index]
+	if not zone_placed and z.id == zone_id:
+		zone_placed = true
+		var r: Rect2 = z.rect
+		arena = r
+		print("[balance] zone %s kind '%s' waves %s" % [zone_id, z.get("kind", ""), z.get("waves", z.get("guards", []))])
+		var cr := get_tree().get_nodes_in_group("crate")
+		print("[balance] crates in the level: %d (big %d)" % [cr.size(), cr.filter(func(x): return x.get("big")).size()])
+		var c := r.get_center()
+		_place_player(Vector3(c.x, float(z.get("y", 0.0)) + 0.3, c.y + r.size.y * 0.25), PI)
+		if zone_id == "mast_pylon":     # the railed pylon deck: as chief mode, put the autoplayer back if it walks off
+			var pc := r.get_center()
+			deck = r; deck_y = float(z.get("y", 0.0)); deck_spot = Vector3(pc.x - 2.5, deck_y + 0.1, pc.y + 0.5)
+			_place_player(deck_spot, PI * 0.5)
+			arena = r.grow(1.5)
+	if zone_placed and boss == null and st.get("boss") and is_instance_valid(st.boss) and st.boss_dropped: boss = st.boss
 var kit_stats := {}
 var ap_ping := 0
 var ap_strafe := 1.0
@@ -317,14 +372,14 @@ func _autoplay(dt: float) -> void:
 		if pri < bd: bd = pri; best = b
 		if b.get("state") == "fuse" and d < 3.2: threat = true
 		if b.get("aiming") and float(b.get("fire_t")) < 0.3: threat = true
-	var kit: Node = boss.fin if boss and is_instance_valid(boss) and boss.get("fin") and is_instance_valid(boss.fin) and not flags.has("nokit") else null
+	var kit: Node = boss.fin if boss and is_instance_valid(boss) and boss.get("fin") and is_instance_valid(boss.fin) and not flags.has("nokit") and not weak else null
 	if kit:
 		for b in get_tree().get_nodes_in_group("boss_parts"):
 			if b.dead: continue
 			var pri: float = (b.global_position - pp).length() - 5.0
 			if pri < bd: bd = pri; best = b
 	# the Crew Chief's pylon: set off the junction / counterweight when the Chief is in reach
-	if mode == "chief" and not flags.has("nokit"):
+	if (mode == "chief" or (mode == "zone" and zone_id == "mast_pylon")) and not flags.has("nokit") and not weak:
 		var hz: Node3D = ChiefKit.ap_pick(get_tree(), pp)
 		if hz: best = hz; bd = (hz.global_position - pp).length()
 	if best == null and boss and is_instance_valid(boss) and not boss.dead and boss.state not in ["off", "intro", "dying"]:
@@ -341,19 +396,26 @@ func _autoplay(dt: float) -> void:
 			if ap_ping == 0: Input.action_release("dodger_ping")
 		elif pn and pn.is_unlocked() and pn.charge >= pn.MAX and boss.state not in ["rip", "intro"]:
 			Input.action_press("dodger_ping"); ap_ping = 2; print("[enemy-test] ping")
+	if best == null and mode == "zone" and Game.story:     # an "activate" zone: shoot its switches once the guards are down
+		for sw in Game.story.switches:
+			if is_instance_valid(sw) and not sw.dead and (sw.global_position - pp).length() < bd: bd = (sw.global_position - pp).length(); best = sw
 	if best: bd = (best.global_position - pp).length()
 	if best == null:
 		for a in ["fire", "move_left", "move_right", "move_back", "move_forward", "dash", "melee"]: _ap_hold(a, false)
 		return
 	var to: Vector3 = (best.center() - Game.cam.camera.global_position).normalized()
-	var k := 1.0 - exp(-7.0 * dt)
-	Game.cam.yaw += angle_difference(Game.cam.yaw, atan2(to.x, to.z)) * k
+	var k := 1.0 - exp(-(2.5 if weak else 7.0) * dt)
+	var wob := 0.0
+	if weak: weak_t += dt; wob = sin(weak_t * 1.7) * 0.07 + sin(weak_t * 4.3) * 0.04     # a hand that drifts off target
+	Game.cam.yaw += angle_difference(Game.cam.yaw, atan2(to.x, to.z) + wob) * k
 	Game.cam.pitch = lerpf(Game.cam.pitch, asin(clampf(to.y, -1, 1)), k)
-	var vent: bool = ((kit != null and float(kit.shut_t) > 0.0) or (mode == "chief" and not flags.has("nokit") and ChiefKit.ap_shielded(get_tree()))) and Game.combat.current == "arc_lancer" and Game.combat.heat >= Game.combat.VENT_MIN + 0.05 and Game.combat.fire_held >= Game.combat.VENT_HOLD
-	_ap_hold("fire", not flags.has("dodge") and not flags.has("slam") and not vent)
+	var vent: bool = not weak and ((kit != null and float(kit.shut_t) > 0.0) or (mode == "chief" and not flags.has("nokit") and ChiefKit.ap_shielded(get_tree()))) and Game.combat.current == "arc_lancer" and Game.combat.heat >= Game.combat.VENT_MIN + 0.05 and Game.combat.fire_held >= Game.combat.VENT_HOLD
+	var burst := fmod(weak_t, 1.9) < 1.25 if weak else true     # weak: fires in bursts, not non-stop
+	_ap_hold("fire", not flags.has("dodge") and not flags.has("slam") and not vent and burst)
 	ap_strafe_t -= dt
 	if ap_strafe_t <= 0.0: ap_strafe_t = randf_range(1.2, 2.6); ap_strafe = -ap_strafe
-	_ap_hold("move_left", ap_strafe < 0.0); _ap_hold("move_right", ap_strafe > 0.0)
+	var still := weak and fmod(weak_t, 5.0) < 2.2     # weak: plants its feet to aim for a while
+	_ap_hold("move_left", ap_strafe < 0.0 and not still); _ap_hold("move_right", ap_strafe > 0.0 and not still)
 	var roller_close: bool = best.has_method("_launch") and bd < 5.0
 	# near the arena edge (circle-strafing drifts outward): step back in toward the fight
 	if mode == "skirmish":     # the "arena" is the skirmish's own deck (the cableway station is only 8 m across)
@@ -386,7 +448,7 @@ func _autoplay(dt: float) -> void:
 		for sh in Game.combat.shots:
 			var to_me: Vector3 = pp + Vector3(0, 0.9, 0) - sh.node.global_position
 			if to_me.length() < 3.0 and to_me.dot(sh.vel) > 0.0: threat = true
-	if threat and ap_dash_cd <= 0.0: Input.action_press("dash"); ap_dash_cd = 0.7
+	if threat and ap_dash_cd <= 0.0 and not weak: Input.action_press("dash"); ap_dash_cd = 0.7
 	# --et-slam: every few seconds near a ground bot: jump, double jump, slam down onto it
 	if flags.has("slam"):
 		ap_slam_t -= dt
