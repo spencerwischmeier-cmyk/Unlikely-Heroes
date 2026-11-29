@@ -8,6 +8,10 @@ extends Node
 ## - particle effects (smoke, sparks, dust) spawn fewer particles
 ## - the 3D view renders at a lower resolution that adapts to keep the frame rate up (the HUD stays sharp)
 ## Citizens and sky traffic are thinned where they spawn (level/panic/crowd.gd, traffic.gd use Device.scale).
+## - phones: the small pieces of fight hazards and side jobs (hazards.gd, side_jobs.gd: barrels, vents, cams,
+##   pads, gates; each one is several little meshes) stop drawing at 40-60 m instead of 90 m, and the hazards
+##   (built under Main a moment after load) get swept at all: they used to keep every shadow and draw at any
+##   distance (`--no-phone-feature-reach` puts both back, to compare)
 
 const Device := preload("res://scripts/device.gd")
 
@@ -23,6 +27,7 @@ var _done := {}      # instance ids already tuned
 ## `--no-lite-extra`: the 2026-11-28 additions off (particle draw distance, shorter phone lamp reach,
 ## no shadows from props under 4 m on phones) for before/after comparisons
 var no_lite_extra := OS.get_cmdline_user_args().has("--no-lite-extra")
+var feature_reach := not OS.get_cmdline_user_args().has("--no-phone-feature-reach")
 
 func _ready() -> void:
 	if not Device.lite(): queue_free(); return
@@ -34,6 +39,9 @@ func _ready() -> void:
 	_sweep(Game.level if Game.level else get_parent())
 	# things built after the level (cutscene sets, bosses, effects) get the same treatment
 	get_tree().node_added.connect(_on_node_added)
+	# the fight hazards are built under Main a few physics frames in, which can land before the line above
+	# (several physics steps run in the long first frame): sweep them once they exist
+	if feature_reach: get_tree().create_timer(1.0, true).timeout.connect(func(): for r in _feature_roots(): _sweep(r))
 	print("[quality] %s tier, 3D scale %.2f" % [tier, scale_3d])
 
 func _environment() -> void:
@@ -136,7 +144,11 @@ func _tune(n: Node) -> void:
 	var big := maxf(ab.size.x * sc.x, maxf(ab.size.y * sc.y, ab.size.z * sc.z))
 	if gi is MultiMeshInstance3D:
 		big = 6.0   # instanced crowds / clutter: judge by the batch, not one piece
-	if gi.visibility_range_end > 0.0:
+	if phone and feature_reach and big < 4.0 and _in_feature(gi):
+		# fight hazards / side-job props: dozens of little meshes each, only worth drawing up close
+		gi.visibility_range_end = 40.0 if big < 1.2 else 60.0
+		gi.visibility_range_end_margin = 4.0
+	elif gi.visibility_range_end > 0.0:
 		gi.visibility_range_end *= reach
 	elif big < 15.0 and not (gi is MultiMeshInstance3D):
 		gi.visibility_range_end = (230.0 if big >= 6.0 else 150.0) * reach
@@ -145,6 +157,24 @@ func _tune(n: Node) -> void:
 	var no_shadow_under := (2.5 if no_lite_extra else 4.0) if phone else (0.0 if no_lite_extra else 1.2)
 	if big < no_shadow_under and gi.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:
 		gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+## under the fight hazards (systems/hazards.gd) or the side jobs (systems/side_jobs.gd)
+func _feature_roots() -> Array:
+	var roots := []
+	if Game.main:
+		for sys in ["Hazards", "SideJobs"]:
+			var s = Game.main.get_node_or_null(sys)
+			if s and "root" in s and s.root is Node and is_instance_valid(s.root): roots.append(s.root)
+	return roots
+
+func _in_feature(n: Node) -> bool:
+	var roots := _feature_roots()
+	if roots.is_empty(): return false
+	var p := n.get_parent()
+	while p:
+		if roots.has(p): return true
+		p = p.get_parent()
+	return false
 
 func _in_sky(n: Node) -> bool:
 	var p := n.get_parent()

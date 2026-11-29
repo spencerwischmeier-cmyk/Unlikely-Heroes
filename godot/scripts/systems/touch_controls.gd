@@ -196,8 +196,11 @@ func _visible_buttons() -> Array:
 	return []
 
 ## systems/dodger_ping.gd, once Dodger is flying with Vesk
+var _ping_node: Node
 func _ping() -> Node:
-	return Game.main.get_node_or_null("DodgerPing") if Game.main else null
+	if _ping_node == null or not is_instance_valid(_ping_node):   # looked up once, not several times a frame
+		_ping_node = Game.main.get_node_or_null("DodgerPing") if Game.main else null
+	return _ping_node
 
 func _ping_on() -> bool:
 	var p := _ping()
