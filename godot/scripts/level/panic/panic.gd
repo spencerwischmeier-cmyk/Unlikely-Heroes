@@ -203,7 +203,7 @@ func _test(dt: float) -> void:
 			print("[panic-test] visible %s crowd ready %s near Vesk %d player %s" % [is_visible_in_tree(), crowd.ready_, near, Game.player.global_position])
 		print("[panic-test] t=%.0f people %s queue %d shuttle %s ships up %d cars %d (off lane %d) puffs live %d fps %d" % [t, states, boarded,
 			evac.state if evac else "-", flying, traffic.cars.size() if traffic else 0, hay,
-			traffic.puff_data.filter(func(x): return x.life > 0.0).size() if traffic else 0, Engine.get_frames_per_second()])
+			traffic.puff_live if traffic else 0, Engine.get_frames_per_second()])
 	if _test_t <= 0.0: get_tree().quit()
 
 ## debug: --panic-cam=x,y,z,tx,ty,tz looks from x,y,z at tx,ty,tz (screenshots with --shot)
