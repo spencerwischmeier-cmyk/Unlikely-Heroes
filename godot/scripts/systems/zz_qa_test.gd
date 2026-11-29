@@ -8,6 +8,7 @@ extends Node
 ##   --qa-ko=<drum|gate|job>   knocked out mid set piece / mid side job: the run resets, its loops stop,
 ##                   input and time scale come back
 ##   --qa-gate-hazards  a fuel can used up in HOLD THE GATE is back for the next try / wave
+##   --qa-tip-job   (with --liberate=docks) no grateful-citizen tip walks into the Pop-Up Gallery while it runs
 ##   --qa-pause      the pause menu (all pages) opened during HOLD THE GATE: the weld loop goes quiet
 ## `--qa-nodes` (any run, e.g. with --story-auto): samples the node / orphan / 3D-sound counts every 10 s and
 ## prints the trend at exit (leak watch).
@@ -28,6 +29,7 @@ func _ready() -> void:
 			"--qa-ko": _run.call_deferred(_ko.bind(a.get_slice("=", 1)))
 			"--qa-pause": _run.call_deferred(_pause)
 			"--qa-gate-hazards": _run.call_deferred(_gate_hazards)
+			"--qa-tip-job": _run.call_deferred(_tip_job)
 
 func _run(fn: Callable) -> void:
 	await _wait(1.5)
@@ -154,6 +156,27 @@ func _ko(which: String) -> void:
 	_check(not Game.input_locked, "input unlocked")
 	_check(is_equal_approx(Engine.time_scale, 1.0), "time scale back to 1 (%.2f)" % Engine.time_scale)
 	_check(Game.combat.hull == Game.combat.max_hull, "hull full after revive")
+
+# ---------------------------------------------------------------- liberation tip vs a side job
+func _tip_job() -> void:
+	var lib := _sys("Liberation")
+	var jobs := _sys("SideJobs")
+	await _until(func(): return lib.lib.has("docks") and jobs.popups.size() > 0 and lib.crowd != null and lib.crowd.get("ready_") == true, 20.0)
+	_check(lib.lib.has("docks"), "docks liberated")
+	var pad: Vector3 = jobs.pads.gallery.pos
+	Game.player.respawn_pos = pad + Vector3(0, 0.3, 0); Game.player.respawn()
+	await _wait(9.0)      # (a tip waits 8 s after the area is freed)
+	jobs._start("gallery"); jobs.run.phase = "go"
+	var tipped := false
+	var end := Time.get_ticks_msec() + 14000
+	while Time.get_ticks_msec() < end and not jobs.run.is_empty():
+		jobs.run.next_pop = 99.0     # (no pop-ups: the run just stays on)
+		if not lib.tipping.is_empty(): tipped = true
+		await get_tree().physics_frame
+	_check(not tipped, "no tip started during the gallery run")
+	jobs._abort("")
+	var ok := await _until(func(): return not lib.tipping.is_empty() or lib.tipped("docks"), 20.0)
+	_check(ok, "the tip comes once the job is over")
 
 # ---------------------------------------------------------------- hazards inside a set piece
 func _gate_hazards() -> void:
