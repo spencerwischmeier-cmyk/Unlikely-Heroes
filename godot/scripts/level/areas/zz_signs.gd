@@ -392,7 +392,7 @@ static func _box(parent: Node3D, size: Vector3, pos: Vector3, mat: Material) -> 
 
 const ICON := "res://textures/signs/grudd_icon.png"
 
-## the company's own lettering (gate, billboard, gantry, freight sheds) carries the hook-nut mark
+## the company's own lettering (gate, billboard, gantry, freight sheds) carries the hard hat mark
 static func _is_grudd(l: Label3D) -> bool:
 	if args_has("--no-grudd-logo"): return false
 	var t := l.text.to_upper()
@@ -402,7 +402,7 @@ static func _is_grudd(l: Label3D) -> bool:
 static func args_has(a: String) -> bool:
 	return OS.get_cmdline_user_args().has(a)
 
-## the mark to the left of the first line, a cap height and a half tall; the lettering shifts right to make room
+## the mark to the left of the first line; the lettering shifts right to make room
 static func _logo_beside(l: Label3D) -> void:
 	var f: Font = l.font
 	var first := l.text.split("\n")[0]
@@ -410,7 +410,7 @@ static func _logo_beside(l: Label3D) -> void:
 	var tw := f.get_string_size(first, HORIZONTAL_ALIGNMENT_LEFT, -1, l.font_size).x * px
 	var lines := l.text.split("\n").size()
 	var lh := f.get_height(l.font_size) * px
-	var s := lh * (1.25 if lines == 1 else 1.6)
+	var s := lh * (1.6 if lines == 1 else 2.0)  # square texture; the hard hat fills its width, about half its height
 	var shift := s * 0.6
 	l.position += l.transform.basis * Vector3(shift, 0, 0) / l.scale.x
 	var sp := Sprite3D.new()
