@@ -23,6 +23,7 @@ var landed := false
 var chat_t := 0.0             # >0 while turned to grumble at a crewmate
 var chat_cd := 0.0
 var chat_dir := Vector3.ZERO
+var backoff := 0.0            # ducks back a step after a hit (the crew reads this)
 
 func _ready() -> void:
 	hp = 3.0; max_hp = 3.0; nuts = 5
@@ -92,6 +93,11 @@ func _build_arm(head: Node3D) -> Node3D:
 func center() -> Vector3:
 	return global_position + Vector3(0, 0.6, 0)
 
+func damage(amount: float, point: Vector3, dir: Vector3) -> bool:
+	var killed := super.damage(amount, point, dir)
+	if not killed and not no_tactics: backoff = 0.6
+	return killed
+
 ## Wind up and fire a rivet at Vesk (called by the crew).
 func fire() -> void:
 	if shoot_t < 0.0 and not dead and combat.claim_aim(self, WIND + 0.1):
@@ -103,7 +109,7 @@ func _physics_process(dt: float) -> void:
 	if dead: return
 	tick_common(dt)
 	if paused(): return
-	bump_cd -= dt
+	bump_cd -= dt; backoff = maxf(0.0, backoff - dt)
 	var on_floor := is_on_floor()
 	if on_floor and not landed:
 		landed = true; FX.puff(global_position + Vector3(0, 0.1, 0), Color(1, 0.85, 0.5)); Snd.at("land", global_position, -6)

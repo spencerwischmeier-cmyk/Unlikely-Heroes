@@ -4,6 +4,11 @@ extends CharacterBody3D
 ## Subclasses override _death_fx() for a custom death (the hornet falls in flames first) and may
 ## override center(), knock() and damage().
 ##
+## Group tactics (`--no-bot-tactics` turns these off): a bot near Vesk's dash line flinches aside, a
+## close call flusters the bots nearby, and subclasses back off briefly after a hit (see each bot).
+## Patch Drone (enemy_patch.gd): `patch_by` is set while a drone is tethered to this bot; patch_guard()
+## soaks light hits while it holds and lets a heavy hit through (which snaps the tether).
+##
 ## Dying: die() marks the bot dead at once (the story counts it), takes it out of the "targets" and
 ## "bots" groups, drops sprockets and emits `died` and Game.bot_killed, then plays _death_fx().
 
@@ -50,6 +55,11 @@ static var _no_wear := OS.get_cmdline_user_args().has("--no-bot-wear")
 static var _no_react := OS.get_cmdline_user_args().has("--no-bot-react")
 static var _no_weight := OS.get_cmdline_user_args().has("--no-hit-weight")
 static var no_tells := OS.get_cmdline_user_args().has("--no-tells")   # extra audio cues before attacks
+static var no_tactics := OS.get_cmdline_user_args().has("--no-bot-tactics")
+var patch_by: Node3D = null       # a Patch Drone tethered to this bot (it repairs and shields it)
+var guard_frame := -1
+var guard_out := -1.0
+var last_dash := 9.0              # Vesk's since_dash last tick (a drop means he just dashed)
 var last_hit := 1.0               # size of the last hit (a heavy finishing blow freezes the frame longer)
 
 ## True for roughly `chance` of spawns. Previews force it with Engine meta "bot_variant" (0 or 1).
@@ -63,6 +73,40 @@ func _init() -> void:
 	add_to_group("targets")
 	add_to_group("bots")
 	if not _no_react: Game.bot_killed.connect(_on_peer_down)
+	if not no_tactics: Game.close_call.connect(_on_close_call)
+
+## Vesk dashed through a shot: the bots close by are rattled ("?!" over one of them, a flinch).
+func _on_close_call() -> void:
+	if dead or paused() or not is_inside_tree() or not can_startle() or startle_cd > 0.0: return
+	var away := global_position - player.global_position; away.y = 0
+	var d := away.length()
+	if d > 9.0: return
+	startle_cd = 1.5
+	_startle(away.normalized() if d > 0.05 else Vector3.FORWARD, 0.4)
+	_flustered()
+	if combat and randf() < 0.5: combat.float_text(center() + Vector3(0, 0.9, 0), "?!", Color(0.6, 0.9, 1.0), 48)
+
+## Subclass hook: a close call just happened near this bot (hornets lose their rhythm).
+func _flustered() -> void:
+	pass
+
+## Vesk dashes at this bot: if it is in his path and a few metres off, it flinches aside (not every time).
+func _dash_check() -> void:
+	var sd = player.get("since_dash")
+	if sd == null: return
+	var now := float(sd)
+	var started := now < last_dash - 0.05
+	last_dash = now
+	if not started or startle_cd > 0.0 or not can_startle(): return
+	var to := global_position - player.global_position; to.y = 0
+	var d := to.length()
+	if d < 2.2 or d > 6.5 or absf(global_position.y - player.global_position.y) > 3.0: return
+	var dv: Vector3 = player.velocity; dv.y = 0
+	if dv.length() < 2.0 or dv.normalized().dot(to / d) < 0.8 or randf() > 0.55: return
+	startle_cd = 1.2
+	var side := Vector3(-dv.z, 0, dv.x).normalized()
+	if side.dot(to) < 0.0: side = -side
+	_startle(side, 0.35)
 
 ## A crewmate blows up close by: the bot flinches with a little hop and a "!" (enemies react to each other).
 func _on_peer_down(bot: Node, pos: Vector3, _kind: String) -> void:
@@ -130,6 +174,7 @@ func kind() -> String:
 ## returns true if this hit destroyed the bot
 func damage(amount: float, point: Vector3, dir: Vector3) -> bool:
 	if dead: return false
+	amount = patch_guard(amount, point)
 	Game.bot_hit.emit(self, amount)
 	hp -= amount; flash = 1.0; pop = 1.0; last_hit = amount
 	var push := dir; push.y = 0
@@ -144,6 +189,27 @@ func damage(amount: float, point: Vector3, dir: Vector3) -> bool:
 		die()
 		return true
 	return false
+
+## Patch Drone shield. Light hits are mostly soaked (a teal ping and "PATCHED" instead of a number);
+## a heavy hit (wrench, stomp, slam, lobber) breaks through in full and snaps the drone's tether.
+## Safe to call twice for one hit (a subclass that guards before calling super.damage()).
+func patch_guard(amount: float, point: Vector3) -> float:
+	var f := Engine.get_physics_frames()
+	if f == guard_frame and is_equal_approx(amount, guard_out): return amount
+	if patch_by == null or not is_instance_valid(patch_by) or not patch_by.call("shielding", self): return amount
+	guard_frame = f
+	if amount >= 1.5:
+		patch_by.call("snap", true)
+		guard_out = amount
+		return amount
+	no_number_frame = f
+	patch_by.call("soak", point)
+	guard_out = amount * 0.35
+	return guard_out
+
+## Patch Drone repair (hp per call; plated rollers get their plating topped up too).
+func patch_heal(n: float) -> void:
+	hp = minf(max_hp, hp + n)
 
 func knock(v: Vector3) -> void:
 	velocity += v * 2.6
@@ -191,6 +257,7 @@ func tick_common(dt: float) -> void:
 	pop = maxf(0.0, pop - dt * 7.0)
 	stun = maxf(0.0, stun - dt)
 	startle_cd = maxf(0.0, startle_cd - dt)
+	if not no_tactics and not dead and player and not paused(): _dash_check()
 	if not _no_wear and not dead and hp < max_hp and hp <= max_hp * 0.5 and not paused(): _wear(dt)
 	# springy lean: a hit knocks the bot back and it wobbles upright again (overshoots once or twice)
 	lean_v += (-lean * 170.0 - lean_v * 11.0) * dt

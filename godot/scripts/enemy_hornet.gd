@@ -5,6 +5,9 @@ extends "res://scripts/enemy.gd"
 ##   Hit         it is batted off course and wobbles; a hit while charging staggers it and delays the shot
 ##   Hurt        badly hurt (half health) it breaks off: drops its aim, peels away to a wide, high strafe
 ##               for a moment, smoking, then comes back (`--no-bot-react` turns it and flinches off)
+##   Sight       it checks it can see Vesk; with a wall or crate in the way it slides round its circle
+##               and climbs until it has a clear line before it asks for a shot (`--no-bot-tactics` off)
+##   Rattled     a close call nearby makes it wobble and lose its rhythm (the next shot comes later)
 ##   Death       it spins down trailing smoke and bursts when it hits the ground (or after a moment)
 
 const AIM_T := 0.95       # how long the aim line shows before the shot
@@ -34,6 +37,9 @@ var dart_t := 0.0         # after a shot it darts sideways to a new spot
 var turn_t := 4.0
 var retreat_t := 0.0      # peeling away after a bad hit
 var retreated := false
+var los_t := 0.0
+var blocked := false      # no clear line to Vesk: reposition before shooting
+var climb := 0.0
 
 func _ready() -> void:
 	hp = 4.0; max_hp = 4.0; nuts = 8
@@ -88,6 +94,18 @@ func damage(amount: float, point: Vector3, dir: Vector3) -> bool:
 func can_startle() -> bool:
 	return not aiming and spawn_t <= 0.0
 
+func _flustered() -> void:
+	fire_t = maxf(fire_t, AIM_T + randf_range(0.6, 1.0)); orbit_dir = -orbit_dir
+
+## Line of sight to Vesk (a few times a second): world geometry only.
+func _check_los(hero_c: Vector3) -> void:
+	los_t -= get_physics_process_delta_time()
+	if los_t > 0.0: return
+	los_t = 0.3
+	var q := PhysicsRayQueryParameters3D.create(global_position, hero_c); q.collision_mask = 1
+	q.exclude = [player.get_rid()]
+	blocked = not get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
 func _startle(away: Vector3, k: float) -> void:
 	velocity += away * (3.0 + k * 3.0) + Vector3(0, 2.5 + k * 2.0, 0)
 	wobble = 1.0; pop = maxf(pop, 0.5); stun = maxf(stun, 0.25)
@@ -111,9 +129,11 @@ func _physics_process(dt: float) -> void:
 	dart_t = maxf(0.0, dart_t - dt)
 	retreat_t = maxf(0.0, retreat_t - dt)
 	var rk := minf(1.0, retreat_t / 0.6)    # eases back in over the last moment
-	orbit_a += dt * orbit_spd * orbit_dir * (1.0 + dart_t * 5.0 + rk * 1.6)
+	if not no_tactics and spawn_t <= 0.0: _check_los(hero_c)
+	climb = lerpf(climb, 2.5 if blocked else 0.0, 1.0 - exp(-1.5 * dt))
+	orbit_a += dt * orbit_spd * orbit_dir * (1.0 + dart_t * 5.0 + rk * 1.6 + (2.2 if blocked else 0.0))
 	var rr := orbit_r + rk * 6.0
-	var want := Vector3(hp_.x + cos(orbit_a) * rr, hp_.y + height + rk * 2.5 + sin(t * 1.3) * 0.5, hp_.z + sin(orbit_a) * rr)
+	var want := Vector3(hp_.x + cos(orbit_a) * rr, hp_.y + height + climb + rk * 2.5 + sin(t * 1.3) * 0.5, hp_.z + sin(orbit_a) * rr)
 	var steer := (want - global_position) * (3.0 if spawn_t > 0.0 else 1.4)
 	var away := global_position - hero_c
 	if away.length() < 6.0: steer += away.normalized() * (6.0 - away.length()) * 4.0
@@ -132,7 +152,14 @@ func _physics_process(dt: float) -> void:
 	if buzz_t <= 0.0: buzz_t = randf_range(2.5, 4.5); Snd.at("hornet_buzz", global_position, -10, 0.12, 0.3)
 	# attack: charge with an aim line, freeze the aim, fire
 	if spawn_t <= 0.0: fire_t -= dt
-	if not aiming and fire_t < AIM_T and fire_t > 0.0 and not combat.claim_aim(self, AIM_T + 0.1):
+	if blocked and aiming and fire_t > LOCK_T:
+		# lost sight mid-charge: drop the aim, hand the turn back and find a clear line
+		aiming = false; aim_line.visible = false
+		(combat.aimers as Dictionary).erase(get_instance_id())
+		fire_t = AIM_T + randf_range(0.3, 0.6)
+	if blocked and not aiming and fire_t < AIM_T and fire_t > 0.0:
+		fire_t = AIM_T + randf_range(0.12, 0.3)    # no clear shot: keep moving
+	elif not aiming and fire_t < AIM_T and fire_t > 0.0 and not combat.claim_aim(self, AIM_T + 0.1):
 		fire_t = AIM_T + randf_range(0.12, 0.35)    # someone else has the shot: keep circling a moment
 	if fire_t < AIM_T and fire_t > 0.0:
 		if not aiming:

@@ -14,9 +14,9 @@ extends CanvasLayer
 
 const HD := preload("res://scripts/ui/hud_draw.gd")
 const STAMP_T := 3.4
-const BONUS := {"plated_smash": 3, "close_call_kill": 3, "sender_kill": 2, "final_blow": 4, "vent_kill": 2, "env_kill": 2}   # extra nuts (x10 sprockets)
+const BONUS := {"plated_smash": 3, "close_call_kill": 3, "sender_kill": 2, "final_blow": 4, "vent_kill": 2, "env_kill": 2, "patch_cut": 2}   # extra nuts (x10 sprockets)
 const FINISH_CHAIN := 5      # the final blow pays only on a hit chain of at least this
-const WORDS := {"plated_smash": "SHELL SMASH!", "close_call_kill": "CLOSE CALL KILL!", "sender_kill": "RETURN TO SENDER!", "final_blow": "FINISHER!", "vent_kill": "COOLED OFF!", "env_kill": "ENVIRONMENTAL!"}
+const WORDS := {"plated_smash": "SHELL SMASH!", "close_call_kill": "CLOSE CALL KILL!", "sender_kill": "RETURN TO SENDER!", "final_blow": "FINISHER!", "vent_kill": "COOLED OFF!", "env_kill": "ENVIRONMENTAL!", "patch_cut": "TAPE CUT!"}
 
 var off := OS.get_cmdline_user_args().has("--no-fight-reward")
 var log_on := OS.get_cmdline_user_args().has("--reward-log")

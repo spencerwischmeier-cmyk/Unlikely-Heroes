@@ -11,6 +11,10 @@ extends "res://scripts/enemy.gd"
 ## them do wear the plates through). A heavy hit (wrench, stomp, air slam, lobber, a batted shot)
 ## cracks the shell at once: the plates burst off, it reels dizzy for a moment, then charges, angry and
 ## faster, as a plain roller (a second wrench sends it back). `--no-plated` spawns plain rollers instead.
+## Pack tactics (`--no-bot-tactics` turns them off): rollers spread round Vesk to come at him from
+## different sides instead of queueing in a line, and only two commit to a rush at once (one when his
+## hull is low); the rest prowl a ring about four metres out, revving and hopping, until a slot frees.
+## A roller that takes a hit and survives backs off for a moment, then comes again.
 
 const SPEED := 4.4
 const FUSE := 0.8
@@ -38,6 +42,12 @@ var plates: Array = []
 var plate_mat: StandardMaterial3D
 var daze := 0.0           # reeling after its shell cracks
 var angry := false
+var approach_a := 0.0     # bearing round Vesk it is coming in from (spread apart from the others)
+var committed := false    # rushing in (at most MAX_RUSH at once)
+var wait_hop := 1.0
+var backoff := 0.0        # backing off after a hit
+const MAX_RUSH := 2
+const RUSH_R := 3.8
 
 func _ready() -> void:
 	hp = 2.0; max_hp = 2.0; nuts = 4
@@ -143,6 +153,7 @@ func can_startle() -> bool:
 ## A wrench hit (heavy and up close) launches the roller instead of breaking it.
 func damage(amount: float, point: Vector3, dir: Vector3) -> bool:
 	if dead: return false
+	amount = patch_guard(amount, point)
 	if armor > 0.0:
 		Game.bot_hit.emit(self, amount)
 		if amount >= 1.5 or armor - amount * 0.3 <= 0.0: _crack(point, dir, amount >= 1.5)
@@ -154,7 +165,34 @@ func damage(amount: float, point: Vector3, dir: Vector3) -> bool:
 		Game.bot_hit.emit(self, amount)
 		_launch(d.normalized())
 		return true
-	return super.damage(amount, point, dir)
+	var killed := super.damage(amount, point, dir)
+	if not killed and not no_tactics and state == "chase" and not angry and daze <= 0.0:
+		backoff = randf_range(0.55, 0.8); committed = false
+	return killed
+
+## Repair from a Patch Drone also tops up worn plating (the plates stay on while there is any left).
+func patch_heal(n: float) -> void:
+	super.patch_heal(n)
+	if armor > 0.0: armor = minf(3.0, armor + n)
+
+## Every 0.2 s: pick a bearing away from the other rollers' and work out whether it may rush yet.
+func _tactics() -> void:
+	var pp := player.global_position
+	var me := global_position - pp; me.y = 0
+	var my_a := atan2(me.z, me.x)
+	var push := 0.0
+	var rushing := 0
+	for b in get_tree().get_nodes_in_group("bots"):
+		if b == self or b.dead or not b.has_method("_launch"): continue
+		var o: Vector3 = (b as Node3D).global_position - pp; o.y = 0
+		if o.length() > 12.0: continue
+		var da := angle_difference(atan2(o.z, o.x), my_a)
+		if absf(da) < 1.3: push += signf(da if absf(da) > 0.01 else flank) * (1.3 - absf(da))
+		if b.state == "fuse" or b.committed: rushing += 1
+	approach_a = my_a + clampf(push, -1.2, 1.2) * 0.8
+	var cap := 1 if combat and int(combat.get("hull")) <= 2 else MAX_RUSH
+	if committed: committed = me.length() < RUSH_R + 1.5
+	elif me.length() < RUSH_R + 0.6 and rushing < cap and backoff <= 0.0: committed = true
 
 func _launch(d: Vector3) -> void:
 	dead = true
@@ -245,6 +283,28 @@ func _physics_process(dt: float) -> void:
 	_spin(dt)
 	if bulb_mat: bulb_mat.emission_energy_multiplier = (8.0 if fmod(t, 1.1) < 0.12 else 0.6) if state != "fuse" else (12.0 if sin(t * 50.0) > 0.0 else 0.5)
 	if global_position.y < -40.0: die(true)
+
+## Pack steering: back off after a hit; otherwise come in along its own bearing, and if it may not
+## rush yet, prowl the ring (circling, revving, hopping) until a slot frees.
+func _pack_steer(dirn: Vector3, dist: float, dt: float) -> Vector3:
+	var pp := player.global_position
+	if backoff > 0.0:
+		return (-dirn + sep * 0.5).normalized() * SPEED * 0.75
+	if committed or dist < 2.4:
+		return (dirn + sep * 0.6).normalized() * SPEED * pace * 1.15
+	var ring := RUSH_R + 0.8
+	if dist < ring + 2.0:
+		# waiting its turn: circle round slowly at the ring, with the odd impatient hop
+		approach_a += dt * 0.55 * (1.0 if flank >= 0.0 else -1.0)
+		wait_hop -= dt
+		if wait_hop <= 0.0 and is_on_floor():
+			wait_hop = randf_range(1.1, 2.2); velocity.y = 3.2; pop = maxf(pop, 0.5)
+			Snd.at("chars_roller_hop", global_position, -12, 0.15, 0.1)
+	var r := ring if dist < ring + 2.0 else clampf(dist * 0.5, ring, 7.0)
+	var goal := pp + Vector3(cos(approach_a), 0, sin(approach_a)) * r
+	var to := goal - global_position; to.y = 0
+	var sp := SPEED * pace * clampf(to.length() / 1.5, 0.35, 1.0)
+	return ((to.normalized() if to.length() > 0.05 else Vector3.ZERO) + sep).normalized() * sp
 
 func _spin(dt: float) -> void:
 	var sp := Vector2(velocity.x, velocity.z).length()
