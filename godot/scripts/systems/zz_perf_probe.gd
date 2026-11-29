@@ -161,6 +161,7 @@ func _process(dt: float) -> void:
 	if bisect: _bisect(dt); return
 	t += dt; acc_t += dt; frames += 1
 	_spike(dt)
+	if t > 3.0: _acc_frame()
 	if spike_marks:
 		if smarks.is_empty() and t > 2.5: _place_smarks()
 	if Game.cam and t > 2.0: Game.cam.yaw += dt * 0.35
@@ -226,6 +227,11 @@ func _check_smarks() -> void:
 	arr.sort_custom(func(a, b): return a.t < b.t)
 	if arr.size() < 2: return
 	var total: float = (arr.back().t - arr[0].t) / 1000.0
+	if marks_avg:
+		_ma_n += 1
+		for i in range(1, arr.size()):
+			var k: String = arr[i - 1].label
+			_ma[k] = _ma.get(k, 0.0) + (arr[i].t - arr[i - 1].t) / 1000.0
 	if total < 12.0: return
 	var gaps: Array = []
 	for i in range(1, arr.size()): gaps.append([(arr[i].t - arr[i - 1].t) / 1000.0, arr[i - 1].label, arr[i].label])
@@ -233,6 +239,48 @@ func _check_smarks() -> void:
 	var out := PackedStringArray()
 	for g in gaps.slice(0, 4): out.append("%.1fms after %s (before %s)" % g)
 	print("[marks] t=%.2f callbacks %.1fms: %s" % [t, total, " | ".join(out)])
+
+## Every frame after the load: script time (process callbacks + the physics callbacks since the last
+## frame), summed for an average, a 95th percentile and the worst; printed when the game quits (also when
+## another tool, like the enemy test, ends the run).
+var _fr_scr: PackedFloat32Array = []
+var _fr_proc: PackedFloat32Array = []
+var _fr_phys_last := -1
+var _fr_pf_last := 0
+var _fr_phys_sum := 0.0
+var _fr_steps := 0
+func _acc_frame() -> void:
+	var ph := phys_us - _fr_phys_last
+	var pf := Engine.get_physics_frames()
+	var first := _fr_phys_last < 0
+	var steps := pf - _fr_pf_last
+	_fr_phys_last = phys_us; _fr_pf_last = pf
+	if first: return
+	_fr_scr.append((script_us + ph) / 1000.0)
+	_fr_proc.append(script_us / 1000.0)
+	_fr_phys_sum += ph / 1000.0; _fr_steps += steps
+
+## `--marks-avg` (with --spike-marks): also averages every stretch of the tree over the whole run and
+## prints the 30 costliest when the game quits (where the steady per-frame script time goes)
+var marks_avg := OS.get_cmdline_user_args().has("--marks-avg")
+var _ma := {}
+var _ma_n := 0
+
+func _exit_tree() -> void:
+	if marks_avg and _ma_n > 0:
+		var ks := _ma.keys(); ks.sort_custom(func(a, b): return _ma[a] > _ma[b])
+		print("[marks-avg] %d frames" % _ma_n)
+		for k in ks.slice(0, 30): print("[marks-avg] %6.3fms  after %s" % [_ma[k] / _ma_n, k])
+	if _fr_scr.size() < 10 or bisect or sweep: return
+	var st := func(arr: PackedFloat32Array) -> Array:
+		var a := Array(arr); a.sort()
+		var sum := 0.0
+		for v in a: sum += v
+		return [sum / a.size(), a[int(a.size() * 0.95)], a.back()]
+	var all_: Array = st.call(_fr_scr)
+	var pr: Array = st.call(_fr_proc)
+	print("[perf] FRAMES %d | process callbacks avg %.2fms p95 %.2fms worst %.1fms | physics callbacks %.2fms per step (%d steps) | both per frame avg %.2fms worst %.1fms" % [
+		_fr_scr.size(), pr[0], pr[1], pr[2], _fr_phys_sum / maxf(_fr_steps, 1), _fr_steps, all_[0], all_[2]])
 
 ## A frame over 30 ms prints what it was made of: our scripts, physics (and how many physics steps
 ## it had to catch up), the renderer's CPU and GPU time for the last frame, node count change, draws.
