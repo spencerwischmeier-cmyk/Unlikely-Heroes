@@ -1,7 +1,7 @@
 # Crew Chief's megaphone orders (systems/audio_space.gd plays them on its "order" move and the half-health
 # reinforcement): short robotic shouts in an ElevenLabs library robot voice (not the main cast), run through a
 # megaphone chain (band-pass, a little drive) -> godot/audio/voice/chief_<kind>_<n>.ogg at about -14 LUFS.
-#   python3 art/voice_chief.py
+#   python3 art/voice_chief.py [kind ...]   (only those kinds, e.g. `line medic`)
 import json, os, subprocess, urllib.request, concurrent.futures as cf
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'godot', 'audio', 'voice')
 TMP = '/tmp/claude-0/el/chief'
@@ -11,6 +11,8 @@ L = {
  'rally': ["RALLY! RALLY!", "Rally up, crew!", "Move it, move it!"],
  'weld': ["Weld it! Weld it!", "Get welding! Now!", "Seal 'em in!"],
  'everybody': ["EVERYBODY IN!", "All hands! Everybody in!"],
+ 'line': ["Hold the line!", "Nobody gets past!"],        # its hoarding panel goes up (chars/chief_kit.gd)
+ 'medic': ["MEDIC! MEDIC!", "Somebody tape me up!"],     # it whistles for a Patch Drone
 }
 MEGAPHONE = 'highpass=f=420,lowpass=f=3600,acompressor=threshold=-18dB:ratio=6:attack=3:release=60,volume=6dB,alimiter=limit=0.7,aecho=0.8:0.5:18:0.18'
 
@@ -38,7 +40,9 @@ def gen(kind, i):
     return name, f'in={li:.1f} gain={gain:.1f}'
 
 if __name__ == '__main__':
-    jobs = [(k, i) for k in L for i in range(len(L[k]))]
+    import sys
+    kinds = sys.argv[1:] or list(L)
+    jobs = [(k, i) for k in kinds for i in range(len(L[k]))]
     with cf.ThreadPoolExecutor(4) as ex:
         for f in cf.as_completed([ex.submit(gen, *j) for j in jobs]):
             try: print(*f.result(), flush=True)
