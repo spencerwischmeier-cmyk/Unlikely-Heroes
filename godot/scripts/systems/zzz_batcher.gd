@@ -164,27 +164,35 @@ func _mergeable(mi: MeshInstance3D) -> bool:
 		if mi.mesh is ArrayMesh and (mi.mesh as ArrayMesh).surface_get_primitive_type(s) != Mesh.PRIMITIVE_TRIANGLES: return false
 	return true
 
-## Phones: the painted steel shader (Crane Yard girders, hulls, cranes) as the compat renderer loads it
-## (systems: level/compat_slots.gd turns its per-piece box size into a constant 0) works from world
-## position and normal only, so its pieces merge like plain ones (per shared material).
+## Phones: shaders that work from world position and normal only (worn_surface; painted_steel as the
+## compat renderer loads it, with its per-piece box size a constant 0, see level/compat_slots.gd) give the
+## same picture once their pieces are merged, so those merge like plain ones (per shared material).
 func _world_shader(m: Material) -> bool:
 	if not (m is ShaderMaterial) or (m as ShaderMaterial).next_pass != null: return false
-	var sh := (m as ShaderMaterial).shader
-	if sh == null: return false
-	if _shader_ok.has(sh): return _shader_ok[sh]
-	var c := sh.code
-	# the box size is a constant here (compat_slots.gd) or, in the web build, a plain uniform left at 0
-	# (web/patch_project.py turns instance uniforms into uniforms and their setters into metas)
-	var ok := (c.contains("const vec3 box_half = vec3(0.0);") or c.contains("uniform vec3 box_half = vec3(0.0);")) and not c.contains("instance uniform") \
-		and not c.contains("blend_add") and not c.contains("ALPHA") and not c.contains("INSTANCE_") and not c.contains("NODE_")
-	_shader_ok[sh] = ok
-	if not ok: return false
 	var sm := m as ShaderMaterial
-	var bh = sm.get_shader_parameter("box_half")
-	if bh is Vector3 and bh != Vector3.ZERO: return false
-	var uh = sm.get_shader_parameter("unit_half")
-	return uh == null or float(uh) == 0.0
-var _shader_ok := {}
+	if sm.shader == null: return false
+	if not _shader_kind.has(sm.shader): _shader_kind[sm.shader] = _kind_of(sm.shader.code)
+	match int(_shader_kind[sm.shader]):
+		1: return true
+		2:
+			var bh = sm.get_shader_parameter("box_half")
+			if bh is Vector3 and bh != Vector3.ZERO: return false
+			var uh = sm.get_shader_parameter("unit_half")
+			return uh == null or float(uh) == 0.0
+	return false
+var _shader_kind := {}
+
+## 1: world position and normal only (worn_surface); 2: painted_steel with its box size constant (here,
+## compat_slots.gd) or a plain uniform left at 0 (the web build: web/patch_project.py turns instance
+## uniforms into uniforms and their setters into metas); 0: anything else
+func _kind_of(c: String) -> int:
+	if c.contains("instance uniform") or c.contains("blend_add"): return 0
+	var rx := RegEx.create_from_string("\\b(UV|UV2|COLOR|ALPHA|INSTANCE_ID|INSTANCE_CUSTOM|NODE_POSITION_WORLD|NODE_POSITION_VIEW)\\b|\\bVERTEX\\s*[+\\-*/]?=(?!=)")
+	if c.count("MODEL_MATRIX") == 2 and c.contains("wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;") \
+		and c.contains("wnrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);") and rx.search(c) == null: return 1
+	if (c.contains("const vec3 box_half = vec3(0.0);") or c.contains("uniform vec3 box_half = vec3(0.0);")) \
+		and not c.contains("ALPHA") and not c.contains("INSTANCE_") and not c.contains("NODE_"): return 2
+	return 0
 
 ## Phones: still multimeshes (see the top). Same rules as single pieces, except that a chaos.gd parent is
 ## fine and the build-time notes "xfs" (chaos.gd) and "xforms" (tkit.gd, read by the ground pass) are too.
@@ -222,7 +230,8 @@ func _mm_ok(mmi: MultiMeshInstance3D) -> bool:
 	if mmi.material_overlay != null or mmi.visibility_range_begin > 0.0 or mmi.get_child_count() > 0: return _no("overlay/range begin/children")
 	for s in mm.mesh.get_surface_count():
 		var m := _mm_mat(mmi, s)
-		if not (m is StandardMaterial3D): return _no("not standard material")
+		if _world_shader(m): continue
+		if not (m is StandardMaterial3D): return _no("not standard material " + (((m as ShaderMaterial).shader.resource_path.get_file() if (m as ShaderMaterial).shader else "?") if m is ShaderMaterial else m.get_class() if m else "none"))
 		var sm := m as StandardMaterial3D
 		if sm.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED or sm.billboard_mode != BaseMaterial3D.BILLBOARD_DISABLED or sm.next_pass != null: return _no("transparent")
 		if mm.mesh is ArrayMesh and (mm.mesh as ArrayMesh).surface_get_primitive_type(s) != Mesh.PRIMITIVE_TRIANGLES: return _no("not triangles")
