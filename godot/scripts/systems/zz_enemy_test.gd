@@ -8,6 +8,7 @@ extends Node
 ##   chief   the Crew Chief mini-boss and its squad (boss bar; fight time printed when done)
 ##   welder  two Spot Welders and a Scrap Roller (the autoplayer hops the weld beads)
 ##   skirmish  with --at=lantern|gangway|cableway: no arena, the route skirmish there is fought (use --et-bot)
+##   patch   two Patch Drones with a Spot Welder, a Plated Roller and a Scrap Roller to look after
 ##   mix     a Work Crew plus a Scrap Roller, a Plated Roller and a Tin Hornet
 ##   plated  three Plated Rollers (armoured: bolts glance off, a wrench/stomp/slam cracks the shell)
 ##   tour    the whole boss fight in order: intro, a magnet slam, the phase change, a jib sweep that
@@ -21,7 +22,7 @@ extends Node
 ##   --et-fast            allow many physics steps per rendered frame (slow software renders reach the
 ##                        interesting part sooner)
 ##   --et-skip1           tour: skip the phase 1 slam and go straight to the phase change
-##   --et-cam             a fixed overview camera on the fight (for screenshots); --et-close: close-up on the nearest bot
+##   --et-cam             a fixed overview camera on the fight (for screenshots); --et-close[=kind]: close-up on the nearest bot
 ##   --et-jump            Vesk double-jumps over the sweeping jib (on in tour mode)
 ##   --et-nojump          the autoplayer doesn't hop Spot Welder beads
 ##   --et-noedge          the autoplayer doesn't step back from the arena edge (tests the boss arena lip)
@@ -112,6 +113,11 @@ func _setup() -> void:
 		"welder":
 			for i in 2: Game.main.spawn_bot("welder", Vector3(c.x - 5 + i * 10, 0, c.y - 4), arena)
 			Game.main.spawn_bot("roller", Vector3(c.x, 0, c.y - 8), arena)
+		"patch":
+			Game.main.spawn_bot("welder", Vector3(c.x - 5, 0, c.y - 6), arena)
+			Game.main.spawn_bot("plated", Vector3(c.x + 5, 0, c.y - 5), arena)
+			Game.main.spawn_bot("roller", Vector3(c.x, 0, c.y - 8), arena)
+			for i in 2: Game.main.spawn_bot("patch", Vector3(c.x - 3 + i * 6, 0, c.y - 9), arena)
 		"plated":
 			for i in 3: Game.main.spawn_bot("plated", Vector3(c.x - 5 + i * 5, 0, c.y - 4), arena)
 		"bots":
@@ -131,7 +137,7 @@ func _check_done() -> void:
 	elif mode == "skirmish" and t > 3.0:
 		var rs: Node = Game.main.get_node_or_null("RouteSkirmish")
 		if rs and (rs.get("active") as Dictionary).is_empty() and int(rs.get("started")) > 0: why = "skirmish over"
-	elif mode in ["crew", "mix", "bots", "plated", "welder", "chief"] and t > 2.0:
+	elif mode in ["crew", "mix", "bots", "plated", "welder", "chief", "patch"] and t > 2.0:
 		if get_tree().get_nodes_in_group("bots").filter(func(b): return not b.dead).is_empty() \
 				and get_tree().get_nodes_in_group("crews").is_empty():
 			why = "all bots cleared"
@@ -264,11 +270,14 @@ func _autoplay(dt: float) -> void:
 	for b in get_tree().get_nodes_in_group("bots"):
 		if b.dead: continue
 		var d: float = (b.global_position - pp).length()
-		if d < bd: bd = d; best = b
+		# a tethered Patch Drone counts as much nearer (the autoplayer hits it first, as a player should)
+		var pri := d - (6.0 if b.get("state") == "tether" and b.has_method("shielding") else 0.0)
+		if pri < bd: bd = pri; best = b
 		if b.get("state") == "fuse" and d < 3.2: threat = true
 		if b.get("aiming") and float(b.get("fire_t")) < 0.3: threat = true
 	if best == null and boss and is_instance_valid(boss) and not boss.dead and boss.state not in ["off", "intro", "dying"]:
 		best = boss; bd = (boss.global_position - pp).length()
+	if best: bd = (best.global_position - pp).length()
 	if best == null:
 		for a in ["fire", "move_left", "move_right", "move_back", "move_forward", "dash", "melee"]: _ap_hold(a, false)
 		return
@@ -338,10 +347,11 @@ func _overview(at: Vector3) -> void:
 		# --et-close: a close-up on the nearest bot (for looking at models and hit reactions)
 		var nb: Node3D = null
 		for b in get_tree().get_nodes_in_group("bots"):
+			if flags.close != "1" and b.kind() != flags.close: continue     # --et-close=<kind>: that kind only
 			if not b.dead and (nb == null or b.global_position.distance_to(Game.player.global_position) < nb.global_position.distance_to(Game.player.global_position)): nb = b
 		if nb:
 			var bc: Vector3 = nb.center()
-			cam.global_position = bc + Vector3(2.2, 1.3, 2.6)
+			cam.global_position = bc + Vector3(2.2, 1.3, 2.6) * (1.0 if flags.close == "1" else 2.0)
 			cam.look_at(bc + Vector3(0, 0.3, 0))
 			return
 	var mid := (at + Game.player.global_position) * 0.5
