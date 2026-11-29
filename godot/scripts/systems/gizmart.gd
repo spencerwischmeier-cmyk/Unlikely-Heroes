@@ -7,11 +7,11 @@ extends Node
 
 const ITEMS := {
 	"scatter_bloom": { name = "SCATTER BLOOM", price = 300, kind = "Weapon",
-		desc = "Fires a fan of petal-shaped shrapnel. Close range, big bloom. Pollen not included." },
+		desc = "Fires a fan of petal-shaped shrapnel. Close range, big bloom. Point-blank blasts shove bots back." },
 	"thump_lobber": { name = "THUMP LOBBER", price = 600, kind = "Weapon",
-		desc = "Lobs bouncing thump-bombs over cover. Arcs, bounces, thumps. Mostly in that order." },
+		desc = "Lobs bouncing thump-bombs over cover. Arcs, bounces, thumps. Press again to pop it in the air." },
 	"seeker_hive": { name = "SEEKER HIVE", price = 900, kind = "Weapon",
-		desc = "Releases a swarm of homing micro-drones. They find the bots so you don't have to." },
+		desc = "Releases a swarm of homing micro-drones. Hold fire to lock on, let go to send them." },
 }
 const RANGE := 2.8
 const GizmartActor := preload("res://scripts/chars/gizmart_actor.gd")
