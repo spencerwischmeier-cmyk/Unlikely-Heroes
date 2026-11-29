@@ -128,6 +128,10 @@ func _ready() -> void:
 		p.attenuation_filter_cutoff_hz = 9000.0; p.attenuation_filter_db = -18.0
 		world.add_child(p); pool3.append(p)
 	_load_loop_points()
+	# headless runs: hold the mixer lock over AudioServer.update() (engine use-after-free, see mix_guard.gd)
+	var MixGuard: GDScript = load("res://scripts/mix_guard.gd")
+	if MixGuard.wanted():
+		var g: Node = MixGuard.new(); g.name = "MixGuard"; add_child(g)
 
 func _build_groups() -> void:
 	var re := RegEx.create_from_string("^(.+)_(\\d+)$")
