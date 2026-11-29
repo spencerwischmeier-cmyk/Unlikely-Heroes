@@ -321,6 +321,7 @@ func _restart_checkpoint() -> void:
 func _quit_to_title() -> void:
 	Game.save()
 	Game.reset_data()     # the reloaded scene starts blank, like a fresh launch (Continue reads the file back)
+	for n in Snd.loops: Snd.loop(n, false)     # held loops (grind, weld, heartbeat...) fade out under the title
 	state = ""
 	get_tree().paused = false
 	Game.input_locked = false

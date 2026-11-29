@@ -12,6 +12,8 @@ extends Node
 ##   --qa-restart-job  pause menu > Restart from checkpoint during the Pop-Up Gallery calls the job off
 ##   --qa-boss-ko   (with --story-from=yard --at=arena) knocked out three times in the Crane Bot fight: the fight,
 ##                  its finale kit and the node count hold steady
+##   --qa-quit-loops  grinding a rail during HOLD THE GATE, pause, Quit to Title: no held loop (grind, weld)
+##                  plays on in the pause menu or on the title screen
 ##   --qa-pause      the pause menu (all pages) opened during HOLD THE GATE: the weld loop goes quiet
 ## `--qa-nodes` (any run, e.g. with --story-auto): samples the node / orphan / 3D-sound counts every 10 s and
 ## prints the trend at exit (leak watch).
@@ -25,6 +27,8 @@ var t := 0.0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	if args.has("--qa-quit-loops") and int(Game.get_meta("qa_stage", 0)) == 1:
+		Game.set_meta("qa_loops_at_title", (Snd.loops.keys() as Array).filter(func(n): return _loop_on(n) and not n in ["wind_loop", "city_loop"]))
 	for a in args:
 		match a.get_slice("=", 0):
 			"--qa-newgame": _run.call_deferred(_newgame)
@@ -35,6 +39,7 @@ func _ready() -> void:
 			"--qa-tip-job": _run.call_deferred(_tip_job)
 			"--qa-restart-job": _run.call_deferred(_restart_job)
 			"--qa-boss-ko": _run.call_deferred(_boss_ko)
+			"--qa-quit-loops": _run.call_deferred(_quit_loops)
 
 func _run(fn: Callable) -> void:
 	await _wait(1.5)
@@ -161,6 +166,32 @@ func _ko(which: String) -> void:
 	_check(not Game.input_locked, "input unlocked")
 	_check(is_equal_approx(Engine.time_scale, 1.0), "time scale back to 1 (%.2f)" % Engine.time_scale)
 	_check(Game.combat.hull == Game.combat.max_hull, "hull full after revive")
+
+# ---------------------------------------------------------------- held loops vs pause / Quit to Title
+func _quit_loops() -> void:
+	var menus := _sys("Menus")
+	if int(Game.get_meta("qa_stage", 0)) == 1:
+		fails.append_array(Game.get_meta("qa_fails", []))
+		# (checked in _ready, before anything in the new scene runs: what the title screen would hear)
+		var on: Array = Game.get_meta("qa_loops_at_title", [])
+		_check(on.is_empty(), "no held loop left on after Quit to Title (%s)" % [on])
+		return
+	var sp := _sys("Setpieces")
+	sp._goto_zone("yard_gate")
+	var isl: Rect2 = sp.lay.gate.rect
+	sp._tp(Vector3(isl.get_center().x + 2.0, 0.1, isl.get_center().y), -PI / 2)
+	await _until(func(): return sp.run.get("phase", "") == "hold", 14.0)
+	await _wait(1.0)
+	Snd.loop("grind_loop", true, -6)      # as player.gd holds it while riding a rail (it stops updating once paused)
+	Game.player.set_physics_process(false)
+	await _wait(0.3)
+	_check(_loop_on("weld_bead_run") and _loop_on("grind_loop"), "weld and grind loops on")
+	menus.open_pause()
+	await _wait(1.0)
+	var on := (Snd.loops.keys() as Array).filter(func(n): return _loop_on(n) and not n in ["wind_loop", "city_loop"])
+	_check(on.is_empty(), "held loops quiet in the pause menu (%s)" % [on])
+	Game.set_meta("qa_stage", 1); Game.set_meta("qa_fails", fails.duplicate())
+	menus._quit_to_title()
 
 # ---------------------------------------------------------------- knocked out in the boss fight
 func _boss_ko() -> void:
