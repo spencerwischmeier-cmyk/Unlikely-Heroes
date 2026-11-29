@@ -207,6 +207,11 @@ func _physics_process(dt: float) -> void:
 					flash_jump = maxf(flash_jump, j); if j > 2.0: flash_n += 1
 				flash_last[id] = m.emission_energy_multiplier
 	if mode == "zone": _zone_step()
+	if flags.has("diag") and n % 30 == 0 and not nan_seen:     # --et-diag: name the first node whose transform went non-finite
+		for nd in Game.main.find_children("*", "Node3D", true, false):
+			var gp: Vector3 = (nd as Node3D).global_position
+			if not gp.is_finite() or not (nd as Node3D).global_basis.x.is_finite():
+				nan_seen = true; print("[diag] non-finite transform: ", nd.get_path(), " parent ", nd.get_parent().get_script().resource_path if nd.get_parent().get_script() else nd.get_parent().name); break
 	if flags.has("diag") and n % 240 == 0 and Game.player:     # --et-diag: every 4 s, where the live bots are relative to Vesk
 		var pp0: Vector3 = Game.player.global_position
 		var sp := Game.main.get_world_3d().direct_space_state
@@ -274,6 +279,7 @@ func _physics_process(dt: float) -> void:
 
 var stomp_t := 3.0
 var weak := false
+var nan_seen := false
 var weak_t := 0.0
 var zone_id := ""
 var zone_done := false

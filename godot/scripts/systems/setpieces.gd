@@ -756,8 +756,20 @@ func _gate_wave(w: Dictionary) -> void:
 			var x := isl.end.x - randf_range(3.0, 7.0)
 			var b: Node3D = Game.main.spawn_bot(kind, Vector3(x, 0.0, z), isl)
 			if b: run.bots.append(b)
+			if b and run.try > 0: _retry_pay.call_deferred(b)
 			n += 1
 	_log("gate wave %d: %s" % [run.wave + 1, w])
+
+## Balance (2026-11-29): a retry after going down re-sends every wave, and each paid out in full, so losing the
+## gate on purpose farmed ~500 sprockets a try (measured: 1,400-4,000 from one gate on two or three tries).
+## Retry waves pay a third (at least one sprocket pickup each).
+const RETRY_PAY := 0.33
+func _retry_pay(b: Node) -> void:
+	if not is_instance_valid(b): return
+	for x in [b] + (b.get("members") if b.get("members") is Array else []):
+		if is_instance_valid(x) and "nuts" in x and not x.has_meta("retry_pay"):
+			x.set_meta("retry_pay", true); x.nuts = maxi(1, int(round(int(x.nuts) * RETRY_PAY)))
+			_log("gate retry: %s pays %d" % [x.name, x.nuts])
 
 func _gate_cut() -> void:
 	var g: Dictionary = lay.gate
