@@ -9,6 +9,11 @@ extends Node
 ##   "activate" hit every switch in `switches` (wrench or bolt); optional `guards` spawn at the start
 ##   "relay"    a shootable relay target must be destroyed
 ##   "boss"     the Crane Bot fight; beating it completes the level
+##   "setpiece" a scripted set piece run by systems/setpieces.gd (key `piece`: drum | lift | gate; zones added or
+##              converted by level/areas/w_setpieces.gd). Entering starts it; the piece calls setpiece_done(z)
+##              when it is won and setpiece_reset(z) after a failure (re-entering the zone starts it again).
+##              A set piece is never replayed on Continue when a later zone is already done, and it is passed
+##              over if Vesk reaches the next zone without it (e.g. walks home instead of riding the lift).
 ##
 ## Zone dictionary keys (all optional except id/rect):
 ##   id, name, rect (Rect2 on XZ), y (floor height, default 0), objective (shown while heading there),
@@ -91,11 +96,28 @@ func _resume() -> void:
 	var done: Array = []
 	while index + 1 < zones.size():
 		var z: Dictionary = zones[index + 1]
-		if z.get("kind", "") == "boss" or not Game.is_complete(z.id): break
+		if z.get("kind", "") == "boss" or not (Game.is_complete(z.id) or _setpiece_passed(index + 1)): break
 		index += 1
 		_apply_effects(z, true); done.append(z.id)
 	if not done.is_empty(): Game.progress_restored.emit(done)
 	if index >= 0: print("[story] resumed after zone %d (%s)" % [index, zones[index].id])
+
+## a set piece that an old save already went past (a later zone is done): not replayed on Continue
+func _setpiece_passed(i: int) -> bool:
+	if zones[i].get("kind", "") != "setpiece": return false
+	for j in range(i + 1, zones.size()):
+		if zones[j].get("kind", "") != "boss" and Game.is_complete(zones[j].id): return true
+	return false
+
+func _setpieces() -> Node:
+	return Game.main.get_node_or_null("Setpieces") if Game.main else null
+
+## systems/setpieces.gd: the running set piece was won / failed (it starts again when Vesk re-enters the zone)
+func setpiece_done(z: Dictionary) -> void:
+	if active and index < zones.size() and zones[index] == z: _clear(z)
+
+func setpiece_reset(z: Dictionary) -> void:
+	if active and index < zones.size() and zones[index] == z: active = false
 
 func current_id() -> String:
 	return zones[index].id if index >= 0 and index < zones.size() else ""
@@ -120,11 +142,13 @@ func _physics_process(dt: float) -> void:
 	if z.is_empty(): return
 	if not active:
 		if _inside(z, p): _begin(z)
+		elif z.get("kind", "") == "setpiece" and index + 1 < zones.size() and _inside(zones[index + 1], p):
+			Game.complete(z.id); _advance()      # went round the set piece: on with the story
 		return
 	# fight in progress
 	alive = alive.filter(func(b): return is_instance_valid(b) and not b.dead)
 	var kind: String = z.get("kind", "")
-	if kind == "relay" or kind == "boss" or kind == "activate": return
+	if kind == "relay" or kind == "boss" or kind == "activate" or kind == "setpiece": return
 	var waves: Array = z.get("waves", [])
 	wave_age += dt
 	# the next wave rolls in while the last straggler of a big wave is still up, so a fight flows
@@ -181,6 +205,10 @@ func _begin(z: Dictionary) -> void:
 				_spawn_in(g.rect, g.get("y", 0.0), g)
 			_progress(z)
 			if list.is_empty(): _clear(z)
+		"setpiece":
+			var sp := _setpieces()
+			if sp and sp.has_method("begin"): sp.begin(z)
+			else: _clear(z)
 		"relay":
 			relay = Relay.new(); Game.main.add_child(relay); relay.global_position = z.relay_pos
 			relay.destroyed.connect(func(): _clear(z))
@@ -323,6 +351,10 @@ func _debug_step(dt: float, z: Dictionary) -> void:
 		Game.player.global_position = Vector3(c.x, z.get("y", 0.0) + 0.3, c.y); Game.player.velocity = Vector3.ZERO
 		return
 	match kind:
+		"setpiece":
+			var sp := _setpieces()
+			if sp and sp.has_method("debug_finish"): sp.debug_finish(z)
+			else: _clear(z)
 		"activate":
 			for sw in switches: if is_instance_valid(sw) and not sw.dead: sw.damage(1.0, sw.center(), Vector3.ZERO); return
 		"":
