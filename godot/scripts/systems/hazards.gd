@@ -7,6 +7,8 @@ extends Node
 ##   Market Terrace  canisters, a steam grate, a crate barricade
 ##   Roof Gardens    two irrigation sprinklers that short bots out, a water geyser grate
 ##   Yard Gate / Container Row   magnet cranes, volt barrels, steam vents, a concrete barricade
+##   Relay Pylon     a live cable junction, a counterweight on a jib, cable-drum cover (level/hazards/pylon_kinds.gd;
+##                   the Crew Chief reacts to them, chars/chief_kit.gd; `--no-chief-hazards` leaves the deck bare)
 ## Bots blunder into them too (vents and sprinklers run on a timer during a fight, barrels go up when a bot
 ## blows up beside them, the Plated Roller's return blast sets them off). A kill by a hazard pays the
 ## "env_kill" style bonus ("ENVIRONMENTAL!", systems/fight_reward.gd) and every hazard hit feeds the hit
@@ -23,6 +25,7 @@ extends Node
 ## of each going off, saved after a moment; needs a rendering run, e.g. xvfb-run with gl_compatibility).
 
 const Kinds := preload("res://scripts/level/hazards/kinds.gd")
+const PylonKinds := preload("res://scripts/level/hazards/pylon_kinds.gd")
 
 const LAYOUT := {
 	"junkyard": { theme = "junk", items = [
@@ -56,8 +59,13 @@ const LAYOUT := {
 		["vent", Vector2(-6, -5)],
 		["barrel", Vector2(6, 0)], ["barrel", Vector2(6.8, 0.8)],
 		["cover", Vector2(-2, 11), { yaw = 0.0 }] ] },
+	# Relay Pylon (Crew Chief): a live cable junction, a counterweight on a jib, cable-drum cover (pylon_kinds.gd)
+	"mast_pylon": { theme = "pylon", items = [
+		["junction", Vector2(-3.0, -1.0), { side = Vector3(-1, 0, 0) }],
+		["counterweight", Vector2(2.0, 0.5), { side = Vector3(0, 0, -1) }],
+		["cover", Vector2(0.5, 3.6), { yaw = 0.0 }] ] },
 }
-const FOOT := { barrel = 0.45, vent = 0.0, cover = 1.2, cargo = 1.0, magnet = 1.0, sprinkler = 0.3 }
+const FOOT := { barrel = 0.45, vent = 0.0, cover = 1.2, cargo = 1.0, magnet = 1.0, sprinkler = 0.3, junction = 0.6, counterweight = 1.0 }
 const NEAR_R := 48.0          # hazards of a zone tick while Vesk is this close to the zone
 
 var off := false
@@ -111,6 +119,7 @@ func _place() -> void:
 	var marks := _marks(L)
 	for z in L.zones:
 		if not LAYOUT.has(z.id): continue
+		if z.id == "mast_pylon" and (OS.get_cmdline_user_args().has("--no-chief-kit") or OS.get_cmdline_user_args().has("--no-chief-hazards")): continue
 		var spec: Dictionary = LAYOUT[z.id]
 		var r: Rect2 = z.rect; var y: float = z.get("y", 0.0)
 		var entry := { rect = r, y = y, items = [], wave = 0 }
@@ -143,6 +152,8 @@ func _make(kind: String, opt: Dictionary) -> Node3D:
 		"cover": h = Kinds.Cover.new()
 		"cargo": h = Kinds.HangingCargo.new()
 		"magnet": h = Kinds.MagnetCrane.new()
+		"junction": h = PylonKinds.CableJunction.new()
+		"counterweight": h = PylonKinds.Counterweight.new()
 		_: h = Kinds.Sprinkler.new()
 	if opt.has("side"): h.set("side", opt.side)
 	h.name = "Hazard_" + kind
@@ -191,7 +202,7 @@ func _ok(kind: String, p: Vector3, y: float, marks: Array, opt: Dictionary) -> b
 	qp.transform = Transform3D(Basis(Vector3.UP, opt.get("yaw", 0.0)), p + Vector3(0, 0.25 + size.y / 2, 0))
 	if not space.intersect_shape(qp, 1).is_empty(): return false
 	# a jib or crane post stands off to the side: it needs floor and room too
-	if opt.has("side"):
+	if opt.has("side") and kind != "junction":     # (a junction's "side" is only where its cables run)
 		var post: Vector3 = p + (opt.side as Vector3) * (3.2 if kind == "magnet" else 2.6)
 		if not _floor(post, y): return false
 		shape.size = Vector3(1.0, 3.0, 1.0)
@@ -258,6 +269,7 @@ func blast_wave(src: Node3D, at: Vector3, r: float) -> void:
 		if h is Kinds.VoltBarrel: h.ignite(0.22)
 		elif h is Kinds.Cover: h.damage(3.0, (h as Node3D).global_position + Vector3(0, 0.6, 0), ((h as Node3D).global_position - at).normalized())
 		elif h is Kinds.SteamVent and h.state == "idle": h.hiss(0.3)
+		elif h.has_method("shock"): h.shock()
 
 ## a bot that blows up right beside a barrel sets it off (bots blunder into the hazards too)
 func _bot_burst_near(pos: Vector3) -> void:
@@ -277,6 +289,7 @@ func _run_test() -> void:
 	res.append(await _t_magnet())
 	res.append(await _t_sprinkler())
 	res.append(await _t_cover())
+	res.append(await _t_junction())
 	res.append(_t_layout())
 	var ok := res.filter(func(r): return r[1]).size()
 	for r in res: print("[hazard-test] %s %s %s" % ["PASS" if r[1] else "FAIL", r[0], r[2]])
@@ -433,6 +446,22 @@ func _t_cover() -> Array:
 	h.reset()
 	var back: bool = not h.dead and h.bodies[0].collision_layer != 0
 	return ["cover", chipped and broke and back, "shot chipped it %s, broke %s, rebuilt %s" % [chipped, broke, back]]
+
+func _t_junction() -> Array:
+	var h := _first(PylonKinds.CableJunction)
+	if h == null: return ["junction", false, "none placed"]
+	_park_player(h.global_position + Vector3(0, 0.2, 7))
+	var b := await _bot_at(h.global_position + Vector3(1.8, 0, 0.6))
+	if b == null: return ["junction", false, "no bot"]
+	var hp0: float = b.get("hp")
+	Game.combat.melee(h.global_position + Vector3(-1.5, 0, 0), Vector3(1, 0, 0))   # a wrench swing trips it
+	var tripped: bool = h.state == "over"
+	await _wait(1.3)
+	var zapped: bool = not is_instance_valid(b) or b.get("dead") or float(b.get("hp")) < hp0
+	var cool: bool = h.state == "cool"
+	_drop(b)
+	h.reset(); await _wait(0.9)
+	return ["junction", tripped and zapped and cool and h.state == "ready", "tripped %s zapped %s cooled %s ready again %s" % [tripped, zapped, cool, h.state == "ready"]]
 
 func _t_layout() -> Array:
 	var per := []
