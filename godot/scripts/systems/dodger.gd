@@ -149,13 +149,19 @@ func _follow(dt: float) -> void:
 	var zipping := zip_t > 0.0
 	var goal := zip_to if zipping else _target()
 	var p := drone.global_position
-	if p.distance_to(goal) > 16.0 and not zipping:
+	# too far behind (a respawn, a long zip target, or the state went bad): pop back next to Vesk
+	if not (p.is_finite() and vel.is_finite()) or p.distance_to(goal) > (40.0 if zipping else 16.0):
 		FX.puff(goal, Color(0.6, 0.9, 1.0)); drone.global_position = goal; vel = Vector3.ZERO; return
-	# critically damped spring toward the shoulder spot
-	var k := 70.0 if zipping else 38.0
-	var acc := (goal - p) * k - vel * 2.0 * sqrt(k)
-	vel += acc * dt
-	drone.global_position = p + vel * dt
+	# critically damped spring toward the shoulder spot, solved exactly over the frame. (The old explicit
+	# step blew up past dt ~0.24 s with the zip stiffness; set pieces re-zip Dodger every tick, so one long
+	# frame - a hitch, a slow phone, --et-fast - sent him off to infinity and the renderer spammed
+	# "instance_set_transform: !v.is_finite()".)
+	var w := sqrt(70.0 if zipping else 38.0)
+	var x0 := p - goal
+	var j := vel + x0 * w
+	var e := exp(-w * dt)
+	drone.global_position = goal + (x0 + j * dt) * e
+	vel = (vel - j * (w * dt)) * e
 	# look at the nearest bot in a fight, else the way Vesk faces
 	var look_yaw: float = Game.player.get("face_yaw") if Game.player.get("face_yaw") != null else drone.rotation.y
 	var b := _nearest_bot(22.0)

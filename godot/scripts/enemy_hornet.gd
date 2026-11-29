@@ -144,7 +144,8 @@ func _physics_process(dt: float) -> void:
 	else: velocity *= exp(-1.5 * dt)
 	global_position += velocity * dt
 	spawn_t -= dt
-	look_at(hero_c, Vector3.UP, true)
+	var face := hero_c - global_position
+	if face.length_squared() > 0.01 and absf(face.normalized().y) < 0.995: look_at(hero_c, Vector3.UP, true)   # not straight above/below Vesk
 	wobble = maxf(0.0, wobble - dt * 2.0)
 	if inner:
 		inner.rotation.z = clampf(-velocity.x * 0.05, -0.5, 0.5) + sin(t * 2.0) * 0.08 + sin(t * 30.0) * wobble * 0.5

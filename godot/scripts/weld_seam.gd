@@ -43,7 +43,10 @@ func _ready() -> void:
 	add_to_group("weld_seams")
 	phone = Device.tier() != "pc" and not OS.get_cmdline_user_args().has("--no-lite-extra")   # web too: fewer spark bursts
 	var d := b - a; d.y = 0
-	length = maxf(0.5, d.length()); dir = d / length
+	# a seam with no length (a == b) has no direction: give it a short default one
+	# (a zero dir made Basis.looking_at() fail and the bead sit still)
+	if d.length() < 0.05: d = Vector3.FORWARD * 0.5
+	length = maxf(0.5, d.length()); dir = d.normalized()
 	global_position = a
 	basis = Basis.looking_at(dir, Vector3.UP)
 	# the chalk preview: a thin dashed strip (a striped texture would cost a texture; dashes are boxes)
