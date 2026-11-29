@@ -8,6 +8,14 @@ extends Node3D
 ##   scatter_bloom  a fan of pellets, short range, big hits            V5 "FULL BLOOM": pellets pierce, petal ring
 ##   thump_lobber   arcing bomb that bounces once and thumps (splash)  V5 "THUMP CLUSTER": splits into 3 bomblets
 ##   seeker_hive    a swarm of homing micro-drones                     V5 "QUEEN HIVE": 6 drones that re-target
+## Secondaries, all on the fire button (no extra buttons; the wheel, HUD panel and reticle show them):
+##   arc_lancer     VENT LANCE   let go of fire while the heat is past half: the heat leaves as one piercing
+##                               lance (hits hard enough to crack plating). Overheating loses it.      --no-lance-vent
+##   scatter_bloom  PETAL PUNCH  a point-blank blast also shoves the bots in front back and hits harder --no-petal-punch
+##   thump_lobber   AIRBURST     press fire again while a bomb is flying to set it off in the air      --no-airburst
+##   seeker_hive    HIVE LOCK    keep holding fire to paint locks on bots near the crosshair, let go (or fill
+##                               up) to send a homing drone at each lock, harder hitting, for one round  --no-hive-lock
+## `--no-weapon-secondaries` turns all four off. Muzzle flash, recoil, trails and impacts: systems/weapon_feel.gd.
 ## Each weapon levels V1-V5 through kills (weapon XP). Ammo, XP and the held weapon are saved in
 ## Game.data.weapons / Game.data.weapon. A weapon is usable once Game.has(id).
 
@@ -54,6 +62,20 @@ const WEAPONS := {
 ## kills needed (in total) to reach V2, V3, V4, V5
 const XP_STEPS := [5, 12, 22, 35]
 const GOLD := Color(1.0, 0.82, 0.3)
+## the secondary of each weapon: its name and the short how-to the wheel, HUD and shop show
+const SECONDARY := {
+	"arc_lancer": { name = "VENT LANCE", how = "Fire till it runs hot, then let go", flag = "--no-lance-vent" },
+	"scatter_bloom": { name = "PETAL PUNCH", how = "Blast up close to shove bots back", flag = "--no-petal-punch" },
+	"thump_lobber": { name = "AIRBURST", how = "Press fire again to pop it mid-air", flag = "--no-airburst" },
+	"seeker_hive": { name = "HIVE LOCK", how = "Hold fire on bots to lock, let go", flag = "--no-hive-lock" },
+}
+## what each level adds (the level-up card says it), index = level - 1
+const PERKS := {
+	"arc_lancer": ["", "Faster bolts, cooler coils.", "Fatter bolts. Vent Lance pierces 3 bots.", "Harder hits, slower heat.", "ARC STORM: bolts and lances arc to a 2nd bot!"],
+	"scatter_bloom": ["", "+1 pellet, tighter bloom.", "+1 pellet. Petal Punch shoves harder.", "+1 pellet, longer Punch reach.", "FULL BLOOM: 14 piercing pellets!"],
+	"thump_lobber": ["", "Bigger thump, bigger mag.", "Bigger blast. Airbursts reach further.", "Faster lobs, bigger blast.", "THUMP CLUSTER: every bomb splits in 3!"],
+	"seeker_hive": ["", "+1 drone, +1 lock.", "Faster locks, harder drones.", "+1 drone, +1 lock.", "QUEEN HIVE: 6 drones, 7 locks, re-targeting!"],
+}
 
 var current := "arc_lancer"
 var wheel_open := false          # set by the weapon wheel: no firing while it is up
@@ -65,6 +87,31 @@ var overheated := false
 var cool := 0.0
 const LANCER_INTERVAL := 0.12
 const LANCER_DMG := 1.0
+
+# ---- weapon feel and secondaries (see the header)
+var feel: Node = null            # systems/weapon_feel.gd registers itself: muzzle flash, recoil, trails, impacts
+var fire_kick := 1.0             # how hard the last shot kicked (player.gd's arm and gun recoil read it)
+var sec_off := {}                # weapon id -> true when its secondary is switched off by a flag
+var fire_prev := false
+var fire_held := 0.0             # seconds the fire button has been held
+const VENT_MIN := 0.45           # Vent Lance: heat needed when fire is let go
+const VENT_HOLD := 0.3
+var vents := 0                   # counts for the weapon test
+var punches := 0
+var airbursts := 0
+var locked_volleys := 0
+# Hive Lock
+var locks: Array = []            # painted targets in order (a bot can carry 2)
+var lock_t := 0.0
+var lock_idle := 0.0
+var lock_full_t := 0.0
+var hive_hold := 0.0             # held time since the last volley
+var hive_first := false          # this hold's opening volley hasn't gone out yet (it waits out the cooldown)
+const LOCK_START := 0.28
+const LOCK_MAX := [3, 4, 4, 5, 7]
+var lance_mat: StandardMaterial3D
+var bomb_band: TorusMesh
+var _lite_lights: bool = preload("res://scripts/device.gd").tier() == "phone"
 
 var bolts: Array = []       # player projectiles { node, vel, life, dmg, wpn, kind, ... }
 var shots: Array = []       # enemy shots
@@ -89,6 +136,9 @@ var ammo_mat: StandardMaterial3D
 
 func _ready() -> void:
 	no_turns = OS.get_cmdline_user_args().has("--no-turns")
+	var args := OS.get_cmdline_user_args()
+	for id in SECONDARY:
+		if args.has("--no-weapon-secondaries") or args.has(SECONDARY[id].flag): sec_off[id] = true
 	apply_difficulty()
 	Game.checkpoint_reached.connect(func(_p): if diff().cp_refill and hull > 0 and hull < max_hull: heal(max_hull))
 	Game.nuts_changed.connect(_on_nuts)
@@ -106,6 +156,8 @@ func _ready() -> void:
 	bomb_glow = _glow(Color(0.6, 1.0, 0.4), 6.0)
 	drone_mat = _glow(Color(1.0, 0.8, 0.3), 6.0)
 	shot_mat = _glow(Color(1.0, 0.25, 0.15), 8.0)
+	lance_mat = _glow(Color(0.85, 1.0, 1.0), 12.0)
+	bomb_band = TorusMesh.new(); bomb_band.inner_radius = 0.17; bomb_band.outer_radius = 0.23   # one band for every bomb
 	nut_mesh = TorusMesh.new(); nut_mesh.inner_radius = 0.07; nut_mesh.outer_radius = 0.17; nut_mesh.ring_segments = 6; nut_mesh.rings = 6
 	nut_mat = StandardMaterial3D.new(); nut_mat.albedo_color = Color(1.0, 0.76, 0.24); nut_mat.metallic = 1.0; nut_mat.roughness = 0.22
 	nut_mat.emission_enabled = true; nut_mat.emission = Color(0.4, 0.22, 0.0); nut_mat.emission_energy_multiplier = 0.6
@@ -269,16 +321,32 @@ func neediest_weapon() -> String:
 # ---------- firing ----------
 func try_fire(dt: float, want: bool, muzzle: Vector3, aim_point: Vector3, aim_dir: Vector3) -> bool:
 	cool -= dt
+	# the fire button's edges drive the secondaries
+	var pressed := want and not fire_prev
+	var released := fire_prev and not want
+	var held_before := fire_held
+	fire_prev = want
+	fire_held = fire_held + dt if want else 0.0
 	# the lancer cools down whatever is held
 	if overheated:
 		heat -= dt * 0.55
 		if heat <= 0.45: overheated = false
 	elif not (want and current == "arc_lancer") or cool > 0.0:
 		heat = maxf(0.0, heat - dt * (0.5 if cool < -0.4 or current != "arc_lancer" else 0.1))
-	if wheel_open or Game.input_locked: return false
-	if not want or cool > 0.0: return false
+	if wheel_open or Game.input_locked:
+		locks.clear(); hive_hold = 0.0
+		return false
 	var dir := (aim_point - muzzle).normalized()
 	if dir.dot(aim_dir) < 0.3: dir = aim_dir
+	match current:
+		"arc_lancer":
+			if released and _vent_ok(held_before): return _fire_vent(muzzle, dir)
+		"thump_lobber":
+			if pressed and _airburst(): return false
+		"seeker_hive":
+			var r := _hive_lock(dt, want, pressed, released, muzzle, dir)
+			if r >= 0: return r == 1
+	if not want or cool > 0.0: return false
 	match current:
 		"arc_lancer": return _fire_lancer(muzzle, dir)
 		"scatter_bloom", "thump_lobber", "seeker_hive":
@@ -293,10 +361,12 @@ func try_fire(dt: float, want: bool, muzzle: Vector3, aim_point: Vector3, aim_di
 			if ok:
 				wdata[current].ammo -= 1
 				_store(); ammo_changed.emit(current, wdata[current].ammo, max_ammo(current))
+				if feel: feel.on_fire(current, muzzle, dir, level(current), "")
 			return ok
 	return false
 
 func _light(parent: Node3D, c: Color, e: float, r: float) -> void:
+	if _lite_lights: return   # phones: no light per projectile (each one is extra work per pixel)
 	var l := OmniLight3D.new(); l.light_color = c; l.light_energy = e; l.omni_range = r; parent.add_child(l)
 
 func _spawn(mesh: Mesh, mat: Material, pos: Vector3, dir: Vector3) -> MeshInstance3D:
@@ -321,8 +391,33 @@ func _fire_lancer(muzzle: Vector3, dir: Vector3) -> bool:
 	_light(mi, Color(1, 0.85, 0.4) if v5 else Color(0.4, 0.95, 1), 1.5, 3.0)
 	bolts.append({ node = mi, vel = dir * 75.0, life = 1.6, dmg = LANCER_DMG + 0.15 * (lv - 1) + (0.1 if v5 else 0.0),
 		wpn = "arc_lancer", kind = "bolt", chain = v5 })
-	FX.sparks(muzzle, Color(1, 0.85, 0.4) if v5 else Color(0.6, 0.98, 1.0), 4, 3.0)
-	Snd.play("blaster", -9, 0.07, 0.0)
+	fire_kick = 0.55 + 0.05 * lv
+	if feel: feel.on_fire("arc_lancer", muzzle, dir, lv, "", mi)
+	else:
+		FX.sparks(muzzle, Color(1, 0.85, 0.4) if v5 else Color(0.6, 0.98, 1.0), 4, 3.0)
+		Snd.play("blaster", -9, 0.07, 0.0)
+	return true
+
+## Vent Lance: the heat leaves as one piercing lance. Hotter = harder (2.0 + 4 x heat), pierces 2 bots (3 at V3,
+## 4 at V5) and, at V5, arcs on like the bolts.
+func _vent_ok(held: float) -> bool:
+	return not sec_off.has("arc_lancer") and current == "arc_lancer" and not overheated and heat >= VENT_MIN and held >= VENT_HOLD
+
+func _fire_vent(muzzle: Vector3, dir: Vector3) -> bool:
+	var lv := level("arc_lancer")
+	var h := heat
+	heat *= 0.2; cool = maxf(cool, 0.22)
+	var mi := _spawn(bolt_mesh, lance_mat, muzzle, dir)
+	mi.scale = Vector3(3.0, 2.4, 3.0)
+	_light(mi, Color(0.7, 1.0, 1.0), 3.0, 4.0)
+	bolts.append({ node = mi, vel = dir * 105.0, life = 1.0, dmg = snappedf(2.0 + 4.0 * h + 0.3 * (lv - 1), 0.1),
+		wpn = "arc_lancer", kind = "lance", pierce = 2 + (1 if lv >= 3 else 0) + (1 if lv >= 5 else 0), chain = lv >= 5 })
+	vents += 1
+	fire_kick = 2.0
+	FX.shake(0.3 + 0.2 * h)
+	if feel: feel.on_fire("arc_lancer", muzzle, dir, lv, "vent", mi)
+	else: Snd.play("blaster", -2, 0.0, 0.0, 0.7)
+	Game.combat_event.emit("lance_vent", muzzle)
 	return true
 
 func _fire_scatter(muzzle: Vector3, dir: Vector3) -> bool:
@@ -341,14 +436,49 @@ func _fire_scatter(muzzle: Vector3, dir: Vector3) -> bool:
 		var mi := _spawn(pellet_mesh, gold_mat if v5 else pellet_mat, muzzle, d)
 		bolts.append({ node = mi, vel = d * randf_range(52.0, 60.0), life = 0.36 + 0.02 * lv, dmg = 0.6 + 0.08 * (lv - 1),
 			wpn = "scatter_bloom", kind = "pellet", pierce = 1 if v5 else 0 })
+		if feel: feel.trail(mi, "pellet", lv)
 	var fl := _spawn(pellet_mesh, gold_mat if v5 else pellet_mat, muzzle, Vector3.ZERO); fl.scale = Vector3.ONE * 4.0
 	_light(fl, weapon_color("scatter_bloom"), 4.0, 5.0)
 	var tw := fl.create_tween(); tw.tween_property(fl, "scale", Vector3.ONE * 0.1, 0.09); tw.tween_callback(fl.queue_free)
 	FX.sparks(muzzle, weapon_color("scatter_bloom"), 14 if v5 else 8, 7.0)
 	if v5: FX.ring(muzzle, GOLD, 0.35)
-	Snd.play("scatter_fire", -4, 0.06, 0.0)
+	if feel == null: Snd.play("scatter_fire", -4, 0.06, 0.0)
 	FX.shake(0.25)
+	fire_kick = 1.5 + 0.08 * lv
+	if not sec_off.has("scatter_bloom"): _petal_punch(muzzle, dir, lv)
 	return true
+
+## Petal Punch: bots right in front of the muzzle take an extra hit (1.5+, enough to crack plating) and are
+## shoved back with a little hop, so the Bloom clears space when they crowd in. Bosses take the hit, not the shove.
+var _punch_text_t := 0
+func _petal_punch(muzzle: Vector3, dir: Vector3, lv: int) -> void:
+	var reach := 3.4 + 0.25 * (lv - 1)
+	var flat := Vector3(dir.x, 0, dir.z).normalized() if Vector2(dir.x, dir.z).length() > 0.05 else Vector3.FORWARD
+	var n := 0
+	for t in get_tree().get_nodes_in_group("targets"):
+		if t.dead or t.is_in_group("crate") or t.is_in_group("switches"): continue
+		var boss: bool = t.is_in_group("boss")
+		var c: Vector3 = t.center()
+		var d := c - muzzle
+		var l := d.length()
+		if l > reach + (2.0 if boss else 0.0): continue
+		if l > 0.4 and d.normalized().dot(dir) < 0.55: continue
+		var push := Vector3(d.x, 0, d.z).normalized() if Vector2(d.x, d.z).length() > 0.1 else flat
+		_hit(t, (1.0 if boss else 1.5 + 0.25 * (lv - 1)), c, push, "scatter_bloom")
+		if not boss and not t.dead and t.has_method("knock"): t.knock(push * (2.6 + 0.3 * lv) + Vector3(0, 0.9, 0))
+		n += 1
+		if n >= 4: break
+	if n == 0: return
+	punches += 1
+	FX.ring(muzzle + flat * 1.2 - Vector3(0, 0.5, 0), weapon_color("scatter_bloom"), 0.55)
+	FX.stop(0.035)
+	FX.shake(0.45)
+	Snd.play("scatter_punch", -1, 0.05, 0.0, 0.9)
+	var now := Time.get_ticks_msec()
+	if now - _punch_text_t > 1600:
+		_punch_text_t = now
+		float_text(muzzle + flat * 1.6 + Vector3(0, 0.4, 0), "PETAL PUNCH!", weapon_color("scatter_bloom").lightened(0.3), 38)
+	Game.combat_event.emit("petal_punch", muzzle)
 
 func _fire_lobber(muzzle: Vector3, aim_point: Vector3, dir: Vector3) -> bool:
 	var lv := level("thump_lobber")
@@ -360,14 +490,45 @@ func _fire_lobber(muzzle: Vector3, aim_point: Vector3, dir: Vector3) -> bool:
 	_spawn_bomb(muzzle, vel, lv, false)
 	FX.sparks(muzzle, weapon_color("thump_lobber"), 6, 3.0)
 	FX.puff(muzzle, Color(0.8, 0.95, 0.8))
-	Snd.play("lobber_fire", -3, 0.08, 0.0)
+	if feel == null: Snd.play("lobber_fire", -3, 0.08, 0.0)
+	fire_kick = 1.25 + 0.05 * lv
 	return true
+
+## Airburst: a fresh press of fire while a big bomb is in the air sets the newest one off right there, with
+## a wider blast (x1.25): for hornets, bots behind cover and bots that dodge the bounce.
+func _airburst() -> bool:
+	if sec_off.has("thump_lobber"): return false
+	for i in range(bolts.size() - 1, -1, -1):
+		var b: Dictionary = bolts[i]
+		if b.kind != "bomb" or b.small or not is_instance_valid(b.node): continue
+		if 1.6 - float(b.life) < 0.12: continue
+		var pos: Vector3 = b.node.global_position
+		b.radius = float(b.radius) * 1.25
+		var sa: Array = []
+		_bomb_burst(b, pos, sa)
+		for s in sa: _spawn_bomb(s[0], s[1], s[2], true)
+		b.node.queue_free(); bolts.remove_at(i)
+		cool = maxf(cool, 0.2)
+		airbursts += 1
+		FX.ring(pos, weapon_color("thump_lobber").lightened(0.3), 1.2)
+		Snd.at("lobber_airburst" if Snd.has_sound("lobber_airburst") else "explode_small", pos, 0, 0.08, 0.0)
+		float_text(pos + Vector3(0, 0.8, 0), "AIRBURST!", weapon_color("thump_lobber").lightened(0.3), 40)
+		Game.combat_event.emit("airburst", pos)
+		return true
+	return false
+
+## True while a big lobber bomb is in the air (the reticle offers the airburst).
+func bomb_in_flight() -> bool:
+	for b in bolts:
+		if b.kind == "bomb" and not b.small and 1.6 - float(b.life) >= 0.12: return true
+	return false
 
 func _spawn_bomb(pos: Vector3, vel: Vector3, lv: int, small: bool) -> void:
 	var mi := _spawn(bomb_mesh, bomb_mat, pos, Vector3.ZERO)
 	if small: mi.scale = Vector3.ONE * 0.6
-	var band := TorusMesh.new(); band.inner_radius = 0.17; band.outer_radius = 0.23
-	var bm := MeshInstance3D.new(); bm.mesh = band; bm.material_override = gold_mat if lv >= 5 else bomb_glow; mi.add_child(bm)
+	elif lv > 1: mi.scale = Vector3.ONE * (1.0 + 0.06 * (lv - 1))   # each level's bomb is a bit chunkier
+	var bm := MeshInstance3D.new(); bm.mesh = bomb_band; bm.material_override = gold_mat if lv >= 5 else bomb_glow; mi.add_child(bm)
+	bm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_light(mi, weapon_color("thump_lobber"), 1.2, 3.0)
 	bolts.append({ node = mi, vel = vel, life = 0.9 if small else 1.6, dmg = (2.0 if small else 4.0 + 0.6 * (lv - 1)),
 		wpn = "thump_lobber", kind = "bomb", radius = (2.2 if small else 3.2 + 0.3 * (lv - 1)), bounces = 1, lv = lv, small = small,
@@ -392,6 +553,8 @@ func _fire_seeker(muzzle: Vector3, dir: Vector3) -> bool:
 	cool = 0.6 - 0.03 * (lv - 1)
 	var n: int = [2, 3, 3, 4, 6][lv - 1]
 	var side := Vector3.UP.cross(dir).normalized()
+	hive_hold = 0.0; locks.clear(); hive_first = false
+	fire_kick = 0.8 + 0.05 * lv
 	for i in n:
 		var a := (float(i) / n - 0.5) * 1.6
 		var d := (dir + side * sin(a) * 0.9 + Vector3.UP * (0.35 + 0.2 * cos(a * 3.0))).normalized()
@@ -399,9 +562,129 @@ func _fire_seeker(muzzle: Vector3, dir: Vector3) -> bool:
 		_light(mi, weapon_color("seeker_hive"), 0.9, 2.5)
 		bolts.append({ node = mi, vel = d * 16.0, life = 3.2, dmg = 1.3 + 0.15 * (lv - 1), wpn = "seeker_hive", kind = "seeker",
 			target = _seek_target(muzzle + dir * 6.0, dir, 40.0, []), t = 0.0, retarget = 1 if v5 else 0, wob = randf() * TAU })
+		if feel: feel.trail(mi, "seeker", lv)
 	FX.sparks(muzzle, weapon_color("seeker_hive"), 6, 3.0)
-	Snd.play("seeker_fire", -5, 0.1, 0.0)
+	if feel == null: Snd.play("seeker_fire", -5, 0.1, 0.0)
 	return true
+
+## Hive Lock. Returns -1 to let the normal volley code run (the first press, empty, or no secondary), 0 for
+## "no shot this frame" and 1 when a locked volley went out. Holding past LOCK_START paints a lock every
+## ~0.2 s on the bot nearest the crosshair (in sight, within 45 m; a bot can carry 2). Letting go, a full
+## set held for 0.3 s, or 1 s without a new lock sends one drone per lock (x1.35 damage, sharper homing) for
+## one round. Held with nothing to lock for 0.9 s, it falls back to a plain volley, so holding still fights.
+func _hive_lock(dt: float, want: bool, pressed: bool, released: bool, muzzle: Vector3, dir: Vector3) -> int:
+	if sec_off.has("seeker_hive") or wdata["seeker_hive"].ammo <= 0:
+		locks.clear(); return -1
+	locks = locks.filter(func(t): return is_instance_valid(t) and not t.dead)
+	if pressed:
+		locks.clear(); hive_hold = 0.0; hive_first = true
+		return -1
+	if want and hive_first: return -1
+	if released:
+		var fired := _fire_locked(muzzle, dir) if not locks.is_empty() else false
+		locks.clear(); hive_hold = 0.0
+		return 1 if fired else 0
+	if not want: return 0
+	hive_hold += dt
+	if hive_hold < LOCK_START: return 0
+	var lv := level("seeker_hive")
+	var mx: int = LOCK_MAX[lv - 1]
+	lock_t -= dt
+	lock_idle += dt
+	if locks.size() < mx and lock_t <= 0.0:
+		lock_t = 0.2 - 0.012 * (lv - 1)
+		var t := _lock_pick(muzzle, dir)
+		if t:
+			locks.append(t); lock_idle = 0.0
+			if locks.size() >= mx:
+				lock_full_t = 0.0
+				Snd.play("hive_lock_full" if Snd.has_sound("hive_lock_full") else "ui_select", -4, 0.0, 0.0)
+			else: Snd.play("hive_lock" if Snd.has_sound("hive_lock") else "ui_move", -6, 0.0, 0.0, 1.0 + 0.07 * locks.size())
+	if locks.size() >= mx: lock_full_t += dt
+	if not locks.is_empty() and (lock_full_t >= 0.3 and locks.size() >= mx or lock_idle >= 1.0):
+		var fired := _fire_locked(muzzle, dir)
+		locks.clear(); hive_hold = 0.0
+		return 1 if fired else 0
+	if locks.is_empty() and hive_hold >= LOCK_START + 0.9: return -1   # nothing to lock: plain volleys
+	return 0
+
+func _lock_pick(muzzle: Vector3, dir: Vector3) -> Node3D:
+	var best: Node3D = null
+	var bs := INF
+	var space := get_world_3d().direct_space_state
+	for t in get_tree().get_nodes_in_group("targets"):
+		if t.dead or t.is_in_group("crate") or t.is_in_group("switches"): continue
+		var n := locks.count(t)
+		if n >= 2: continue
+		var c: Vector3 = t.center()
+		var d := c - muzzle
+		var l := d.length()
+		if l > 45.0 or l < 0.5: continue
+		var ang := acos(clampf(d.normalized().dot(dir), -1.0, 1.0))
+		var allow := 0.17 + atan(1.2 / l)    # ~10 degrees, wider up close
+		if ang > allow: continue
+		var s := ang + n * 0.5          # a fresh bot beats a second lock on the same one
+		if s >= bs: continue
+		var q := PhysicsRayQueryParameters3D.create(muzzle, c, 1)
+		if player: q.exclude = [player.get_rid()]
+		if not space.intersect_ray(q).is_empty(): continue
+		bs = s; best = t
+	return best
+
+func _fire_locked(muzzle: Vector3, dir: Vector3) -> bool:
+	if locks.is_empty() or wdata["seeker_hive"].ammo <= 0: return false
+	var lv := level("seeker_hive")
+	var v5 := lv >= 5
+	var side := Vector3.UP.cross(dir).normalized()
+	var n := locks.size()
+	for i in n:
+		var a := (float(i) / maxf(1.0, n - 1) - 0.5) * 2.0 if n > 1 else 0.0
+		var d := (dir + side * a * 0.8 + Vector3.UP * (0.45 + 0.15 * absf(a))).normalized()
+		var mi := _spawn(drone_mesh, gold_mat if v5 else drone_mat, muzzle + d * 0.2, d)
+		mi.scale = Vector3.ONE * 1.25
+		bolts.append({ node = mi, vel = d * 18.0, life = 3.6, dmg = snappedf((1.3 + 0.15 * (lv - 1)) * 1.35, 0.1), wpn = "seeker_hive", kind = "seeker",
+			target = locks[i], t = 0.0, retarget = 1 if v5 else 0, wob = randf() * TAU, locked = true })
+		if feel: feel.trail(mi, "seeker", lv)
+	wdata["seeker_hive"].ammo -= 1
+	_store(); ammo_changed.emit("seeker_hive", wdata["seeker_hive"].ammo, max_ammo("seeker_hive"))
+	cool = maxf(cool, 0.4)
+	locked_volleys += 1
+	fire_kick = 1.3
+	FX.sparks(muzzle, weapon_color("seeker_hive"), 10, 4.0)
+	if feel: feel.on_fire("seeker_hive", muzzle, dir, lv, "locked")
+	else: Snd.play("seeker_fire", -2, 0.05, 0.0)
+	Game.combat_event.emit("hive_lock", muzzle)
+	return true
+
+## What the HUD shows about the held weapon's secondary: name, how-to, and its live state
+## (ready: the move would go off now; frac: charge 0..1; count/max: Hive Lock's locks).
+func secondary_state() -> Dictionary:
+	var id := current
+	var st := { id = id, name = SECONDARY[id].name, how = SECONDARY[id].how, on = not sec_off.has(id), ready = false, frac = 0.0, count = 0, max = 0 }
+	if not st.on: return st
+	match id:
+		"arc_lancer":
+			st.frac = clampf(heat / VENT_MIN, 0.0, 1.0) if not overheated else 0.0
+			st.ready = not overheated and heat >= VENT_MIN and fire_held >= VENT_HOLD
+		"scatter_bloom":
+			st.ready = wdata[id].ammo > 0 and _punch_in_reach()
+		"thump_lobber":
+			st.ready = bomb_in_flight()
+		"seeker_hive":
+			st.count = locks.size(); st.max = LOCK_MAX[level(id) - 1]
+			st.ready = st.count > 0
+			st.frac = float(st.count) / st.max
+	return st
+
+func _punch_in_reach() -> bool:
+	if player == null: return false
+	var reach := 3.4 + 0.25 * (level("scatter_bloom") - 1) + 0.6
+	var f := Vector3(sin(player.face_yaw), 0, cos(player.face_yaw))
+	for t in get_tree().get_nodes_in_group("bots"):
+		if t.dead: continue
+		var d: Vector3 = (t.center() as Vector3) - player.global_position - Vector3(0, 1.0, 0)
+		if d.length() < reach and Vector3(d.x, 0, d.z).normalized().dot(f) > 0.4: return true
+	return false
 
 func _seek_target(origin: Vector3, dir: Vector3, max_d: float, skip: Array) -> Node3D:
 	var best: Node3D = null
@@ -833,8 +1116,11 @@ func _step_projectiles(dt: float, space: PhysicsDirectSpaceState3D) -> void:
 				if tg and b.t > 0.12:
 					want = ((tg.center() as Vector3) - from).normalized()
 				var wob := Vector3(sin(b.t * 13.0 + b.wob), cos(b.t * 11.0 + b.wob), 0) * 0.12
-				b.vel = b.vel.normalized().slerp((want + wob).normalized(), 1.0 - exp(-(7.0 if b.t > 0.12 else 1.0) * dt)) * spd
-				if b.node.get_child_count() > 0 and randf() < 0.4: FX.sparks(from, weapon_color("seeker_hive"), 1, 1.0)
+				# homing tightens as the drone flies, so it closes in instead of circling a bot it overshot
+				var turn := ((11.0 if b.get("locked", false) else 7.0) + 10.0 * clampf(b.t - 0.3, 0.0, 0.6)) if b.t > 0.12 else 1.0
+				b.vel = b.vel.normalized().slerp((want + wob).normalized(), 1.0 - exp(-turn * dt)) * spd * (1.15 if b.get("locked", false) else 1.0)
+				if b.vel.length() > 0.1: b.node.global_basis = Basis(Quaternion(Vector3.UP, b.vel.normalized())) * Basis.from_scale(b.node.scale)
+				if feel == null and b.node.get_child_count() > 0 and randf() < 0.4: FX.sparks(from, weapon_color("seeker_hive"), 1, 1.0)
 		var to: Vector3 = from + b.vel * dt
 		var q := PhysicsRayQueryParameters3D.create(from, to)
 		q.collision_mask = 1 | 4
@@ -842,10 +1128,15 @@ func _step_projectiles(dt: float, space: PhysicsDirectSpaceState3D) -> void:
 		if player: ex = ex + [player.get_rid()]
 		q.exclude = ex
 		var hit := space.intersect_ray(q)
-		if b.kind == "seeker" and not hit and b.target and is_instance_valid(b.target) and not b.target.dead:
-			# proximity fuse so drones never orbit a target
-			if (b.target.center() as Vector3).distance_to(to) < 0.6:
-				hit = { position = to, collider = b.target, normal = -b.vel.normalized() }
+		if b.kind == "seeker" and (not hit or _target_of(hit.collider) == null) and b.target and is_instance_valid(b.target) and not b.target.dead:
+			# proximity fuse so drones never orbit a target (checked along the whole step, so a drone diving
+			# onto a bot doesn't hit the floor at its feet first)
+			var tc: Vector3 = b.target.center()
+			var seg := to - from
+			var k := clampf((tc - from).dot(seg) / maxf(seg.length_squared(), 1e-6), 0.0, 1.0)
+			var close := from + seg * k
+			if close.distance_to(tc) < 0.8 and (not hit or from.distance_to(close) <= from.distance_to(hit.position) + 0.6):
+				hit = { position = close, collider = b.target, normal = -b.vel.normalized() }
 		if hit:
 			var t := _target_of(hit.collider)
 			match b.kind:
@@ -857,20 +1148,23 @@ func _step_projectiles(dt: float, space: PhysicsDirectSpaceState3D) -> void:
 						b.node.global_position = hit.position + nrm * 0.22
 						Snd.at("lobber_bounce", hit.position, -4, 0.15, 0.05)
 						continue
+					if feel and t == null: feel.impact(hit.position, hit.normal, hit.collider, b.wpn, b.kind, b.lv)
 					_bomb_burst(b, hit.position + (hit.normal as Vector3) * 0.2, spawn_after)
 					b.node.queue_free(); bolts.remove_at(i); continue
 				_:
 					if t and not t.dead:
 						var kill := _hit(t, b.dmg, hit.position, b.vel.normalized(), b.wpn)
 						if b.get("chain", false): _chain_arc(t, hit.position, b.dmg * 0.7)
-						if b.get("pierce", 0) > 0 and not kill:
+						if feel: feel.hit_bot(hit.position, b.vel.normalized(), b.wpn, b.kind, kill)
+						if b.get("pierce", 0) > 0 and (not kill or b.kind == "lance"):
 							b.pierce -= 1
 							var rid_ex: Array = b.get("exclude", [])
 							rid_ex.append(hit.rid); b.exclude = rid_ex
 							b.node.global_position = hit.position + b.vel.normalized() * 0.05
-							FX.sparks(hit.position, GOLD, 6, 4)
+							FX.sparks(hit.position, GOLD if b.kind != "lance" else Color(0.7, 1, 1), 6, 4)
 							continue
 						Snd.at("bolt_hit", hit.position, -6, 0.12, 0.04)
+					elif feel: feel.impact(hit.position, hit.normal, hit.collider, b.wpn, b.kind, level(b.wpn))
 					FX.sparks(hit.position, weapon_color(b.wpn), 8 if b.kind != "pellet" else 3, 4)
 					b.node.queue_free(); bolts.remove_at(i); continue
 		b.node.global_position = to

@@ -21,6 +21,7 @@ var dip := 0.0                    # camera dips on hard landings
 var recenter := not OS.get_cmdline_user_args().has("--no-cam-recenter")   # non-controller run recentering
 var no_cam_moves := OS.get_cmdline_user_args().has("--no-cam-moves")   # no slide drop / rail-catch follow / flip hold
 var slide_drop := 0.0
+var kick := 0.0                   # weapon recoil (systems/weapon_feel.gd, already scaled by the shake setting): a quick pitch-up and nudge back
 
 var pitch_node := Node3D.new()
 var arm := SpringArm3D.new()
@@ -190,6 +191,10 @@ func update(dt: float, p) -> void:
 		shake = maxf(0.0, shake - dt * 3.0)
 	else:
 		camera.position = Vector3.ZERO; camera.rotation = Vector3.ZERO
+	if kick > 0.001:
+		camera.rotation.x += kick * 0.012
+		camera.position.z += kick * 0.05
+		kick = maxf(0.0, kick - dt * (6.0 + 8.0 * kick))
 
 ## The bot closest to the crosshair within `cone` radians (and in sight), for controller aim assist.
 func _assist_target(cone: float, rng: float) -> Node3D:
