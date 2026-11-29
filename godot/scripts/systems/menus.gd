@@ -78,6 +78,7 @@ func _ready() -> void:
 		_hold_intro()
 		_show_title.call_deferred()
 	if args.has("--auto-continue"): get_tree().create_timer(1.0, true).timeout.connect(func(): _start(true))
+	if args.has("--auto-new"): get_tree().create_timer(1.0, true).timeout.connect(func(): _start(false))   # test: press New Game
 	if args.has("--pause-menu"): get_tree().create_timer(1.2).timeout.connect(open_pause)
 	for a in args:
 		if a == "--moves-menu" or a.begins_with("--moves-menu="):

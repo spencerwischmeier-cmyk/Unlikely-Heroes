@@ -70,6 +70,28 @@ static func _save_path() -> String:
 		if a.begins_with("--save="): return "user://%s.json" % a.substr(7).get_file().get_basename()
 	return "user://save.json"
 
+## `--mem-log`: print static memory (MB) and object/resource counts every 2 s, plus any frame that grows memory
+## by more than 8 MB (read with the log lines around it to see who allocated it). For memory hunts on phones.
+var _mem_last := 0
+
+func _ready() -> void:
+	if not OS.get_cmdline_user_args().has("--mem-log"): return
+	_mem_last = OS.get_static_memory_usage()
+	var t := Timer.new(); t.wait_time = 2.0; t.process_mode = Node.PROCESS_MODE_ALWAYS; add_child(t); t.start()
+	t.timeout.connect(func(): print("[mem] t=%.0f static %.1f MB  peak %.1f MB  objects %d  resources %d  nodes %d" % [
+		Time.get_ticks_msec() / 1000.0, OS.get_static_memory_usage() / 1e6, OS.get_static_memory_peak_usage() / 1e6,
+		Performance.get_monitor(Performance.OBJECT_COUNT), Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT),
+		Performance.get_monitor(Performance.OBJECT_NODE_COUNT)]))
+	set_process(true)
+	process_mode = Node.PROCESS_MODE_ALWAYS
+
+func _process(_dt: float) -> void:
+	if _mem_last == 0: return
+	var m := OS.get_static_memory_usage()
+	if absi(m - _mem_last) > 8_000_000:
+		print("[mem] frame %d: %+.1f MB -> %.1f MB" % [Engine.get_process_frames(), (m - _mem_last) / 1e6, m / 1e6])
+	_mem_last = m
+
 func add_nuts(n: int) -> void:
 	data.nuts = maxi(0, int(data.nuts) + n); nuts_changed.emit(data.nuts)
 

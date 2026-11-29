@@ -465,54 +465,67 @@ func _merge() -> void:
 	# the heavy part (moving every vertex into the batch's space) runs on worker threads where the
 	# platform has them, otherwise a few ms per frame
 	_jobs = jobs
+	var root := Node3D.new(); root.name = "StaticBatches"
+	Game.level.add_child(root)
+	var st := { made = 0, dropped = 0 }
+	var gone := {}
+	var t_build := 0
 	if OS.has_feature("threads") and not OS.get_cmdline_user_args().has("--batch-no-threads"):
 		var tid := WorkerThreadPool.add_group_task(_build_job, jobs.size(), -1, true, "batcher")
 		while not WorkerThreadPool.is_group_task_completed(tid): await get_tree().process_frame
 		WorkerThreadPool.wait_for_group_task_completion(tid)
+		t_build = Time.get_ticks_msec() - t0 - t_group - t_fetch
+		# hand the meshes to the renderer and retire the originals, a slice per frame
+		var slice_t := Time.get_ticks_usec()
+		for job in jobs:
+			if Time.get_ticks_usec() - slice_t > SLICE_US:
+				await get_tree().process_frame
+				slice_t = Time.get_ticks_usec()
+			_upload(job, root, need, gone, st)
 	else:
+		# no threads (web): build each batch and hand it over at once, so only one batch's merged
+		# vertex arrays exist at a time (building them all first peaked at ~200 MB on the phone build,
+		# and wasm memory never shrinks again)
 		var st0 := Time.get_ticks_usec()
 		for i in jobs.size():
 			_build_job(i)
+			_upload(jobs[i], root, need, gone, st)
 			if Time.get_ticks_usec() - st0 > SLICE_US: await get_tree().process_frame; st0 = Time.get_ticks_usec()
-	var t_build := Time.get_ticks_msec() - t0 - t_group - t_fetch
-	# hand the meshes to the renderer and retire the originals, a slice per frame
-	var root := Node3D.new(); root.name = "StaticBatches"
-	Game.level.add_child(root)
-	var made := 0
-	var dropped := 0
-	var gone := {}
-	var slice_t := Time.get_ticks_usec()
-	for job in jobs:
-		if Time.get_ticks_usec() - slice_t > SLICE_US:
-			await get_tree().process_frame
-			slice_t = Time.get_ticks_usec()
-		var g: Dictionary = job.g
-		var ok := job.out != null
-		for p in g.parts: if not is_instance_valid(p[0]) or not (p[0] as Node).is_inside_tree(): ok = false
-		if not ok: continue
-		var src: GeometryInstance3D = g.src
-		var am := ArrayMesh.new()
-		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, job.out)
-		am.surface_set_material(0, _batch_mat(g.mk, g.mat))
-		job.out = null; job.parts = []
-		var out := MeshInstance3D.new(); out.mesh = am; out.name = "Batch%d" % made
-		out.cast_shadow = src.cast_shadow; out.layers = src.layers; out.gi_mode = src.gi_mode
-		out.visibility_range_end = src.visibility_range_end
-		out.visibility_range_end_margin = src.visibility_range_end_margin
-		out.visibility_range_fade_mode = src.visibility_range_fade_mode if src is MeshInstance3D else GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
-		out.position = job.origin
-		root.add_child(out)
-		made += 1
-		for p in g.parts:
-			var mi: GeometryInstance3D = p[0]
-			gone[mi] = int(gone.get(mi, 0)) + 1
-			if gone[mi] == need.get(mi, 1):
-				dropped += 1
-				if mi is MultiMeshInstance3D: mi.queue_free(); continue
-				# a piece that holds other nodes (its collision, child pieces) stays as an empty holder
-				if mi.get_child_count() > 0: (mi as MeshInstance3D).mesh = null
-				else: mi.queue_free()
+		t_build = Time.get_ticks_msec() - t0 - t_group - t_fetch
+	var made: int = st.made
+	var dropped: int = st.dropped
 	_jobs = []; _arr_cache.clear()
-	if log_on: print("[batch] timings: group %d ms, fetch %d ms, build %d ms, upload %d ms" % [t_group, t_fetch, t_build, Time.get_ticks_msec() - t0 - t_group - t_fetch - t_build])
+	if log_on: print("[batch] timings: group %d ms, fetch %d ms, build+upload %d ms" % [t_group, t_fetch, t_build])
 	if log_on: print("[batch] %d batches replace %d of %d pieces (%d moved/hidden, skipped) in %d ms" % [made, dropped, cands.size(), moved, Time.get_ticks_msec() - t0])
 	done = true
+
+## one built batch -> a MeshInstance3D under `root`; the pieces it replaces go once all their surfaces are in
+func _upload(job: Dictionary, root: Node3D, need: Dictionary, gone: Dictionary, st: Dictionary) -> void:
+	var g: Dictionary = job.g
+	var ok: bool = job.out != null
+	for p in g.parts: if not is_instance_valid(p[0]) or not (p[0] as Node).is_inside_tree(): ok = false
+	if not ok:
+		job.out = null; job.parts = []
+		return
+	var src: GeometryInstance3D = g.src
+	var am := ArrayMesh.new()
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, job.out)
+	am.surface_set_material(0, _batch_mat(g.mk, g.mat))
+	job.out = null; job.parts = []
+	var out := MeshInstance3D.new(); out.mesh = am; out.name = "Batch%d" % st.made
+	out.cast_shadow = src.cast_shadow; out.layers = src.layers; out.gi_mode = src.gi_mode
+	out.visibility_range_end = src.visibility_range_end
+	out.visibility_range_end_margin = src.visibility_range_end_margin
+	out.visibility_range_fade_mode = src.visibility_range_fade_mode if src is MeshInstance3D else GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+	out.position = job.origin
+	root.add_child(out)
+	st.made += 1
+	for p in g.parts:
+		var mi: GeometryInstance3D = p[0]
+		gone[mi] = int(gone.get(mi, 0)) + 1
+		if gone[mi] == need.get(mi, 1):
+			st.dropped += 1
+			if mi is MultiMeshInstance3D: mi.queue_free(); continue
+			# a piece that holds other nodes (its collision, child pieces) stays as an empty holder
+			if mi.get_child_count() > 0: (mi as MeshInstance3D).mesh = null
+			else: mi.queue_free()

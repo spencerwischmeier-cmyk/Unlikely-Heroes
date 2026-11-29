@@ -40,7 +40,7 @@ body { touch-action: none; overscroll-behavior: none; -webkit-user-select: none;
 <div id="rotate">Turn your phone sideways to play.</div>
 <script src="index.js"></script>
 <script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":139680432,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"serviceWorker":"index.service.worker.js"};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":139682384,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"serviceWorker":"index.service.worker.js"};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 const statusEl = document.getElementById('status');
@@ -67,15 +67,32 @@ async function fetchPack(onProgress) {
   const info = all.variants ? all.variants[variant] : all;
   const out = new Uint8Array(info.size);
   let done = 0, at = 0;
+  // Phones on cellular drop connections mid-download. Each part is retried a few times, picking up
+  // where it stopped (a Range request) when the server allows it, else starting that part again.
+  // Retries carry ?retry=N so the service worker passes them straight to the network.
   for (const part of info.parts) {
-    const res = await fetch(part.file);
-    if (!res.ok) throw new Error('Could not download ' + part.file + ' (' + res.status + ')');
-    const reader = res.body.getReader();
+    const start = at;
+    let got = 0, tries = 0;
     for (;;) {
-      const { done: end, value } = await reader.read();
-      if (end) break;
-      out.set(value, at); at += value.length; done += value.length;
-      onProgress(done, info.size);
+      try {
+        const url = tries ? part.file + '?retry=' + tries : part.file;
+        const res = await fetch(url, got ? { headers: { Range: 'bytes=' + got + '-' }, cache: 'no-store' } : (tries ? { cache: 'no-store' } : {}));
+        if (!res.ok) throw new Error('Could not download ' + part.file + ' (' + res.status + ')');
+        if (got && res.status !== 206) { done -= got; got = 0; at = start; }   // no resume: this part from the top
+        const reader = res.body.getReader();
+        for (;;) {
+          const { done: end, value } = await reader.read();
+          if (end) break;
+          out.set(value, at); at += value.length; done += value.length; got += value.length;
+          onProgress(done, info.size);
+        }
+        if (part.size && got < part.size) throw new Error('Connection dropped');
+        break;
+      } catch (e) {
+        if (++tries > 6) throw new Error('The download keeps failing (' + (e && e.message || e) + '). Check your connection and reload.');
+        statusEl.textContent = 'Connection hiccup, retrying (' + tries + ')...';
+        await new Promise(r => setTimeout(r, 1000 * Math.min(8, 2 ** tries)));
+      }
     }
   }
   if (at !== info.size) throw new Error('Game data incomplete, please reload.');
@@ -111,7 +128,9 @@ playBtn.addEventListener('click', async () => {
   try { if (el.requestFullscreen && matchMedia('(pointer: coarse)').matches) await el.requestFullscreen({ navigationUI: 'hide' }); } catch (e) {}
   try { if (screen.orientation && screen.orientation.lock) await screen.orientation.lock('landscape'); } catch (e) {}
   try {
-    await engine.start({ args: ['--main-pack', GODOT_CONFIG.mainPack || 'index.pck'], canvas: document.getElementById('canvas') });
+    // ?args=--mem-log,--auto-new passes test flags to the game (debugging on real phones)
+    const extra = (new URLSearchParams(location.search).get('args') || '').split(',').filter(a => /^--[a-z0-9-]+(=[\w.-]*)?$/.test(a));
+    await engine.start({ args: ['--main-pack', GODOT_CONFIG.mainPack || 'index.pck'].concat(extra.length ? ['--'].concat(extra) : []), canvas: document.getElementById('canvas') });
     boot.remove();
     document.body.classList.add('running');
   } catch (e) {
