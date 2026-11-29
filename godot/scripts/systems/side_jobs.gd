@@ -287,7 +287,7 @@ func _build_cams() -> void:
 		if i in hit:
 			cam.dead = true; sb.collision_layer = 0; hd.rotation = Vector3(1.2, 2.0, 0.6); hd.position.y -= 0.25
 		else:
-			cam.add_to_group("targets"); cam.add_to_group("switches"); cam.add_to_group("ping_reveal")
+			cam.add_to_group("targets"); cam.add_to_group("switches"); cam.add_to_group("ping_reveal"); cam.set_meta("ping_icon", "boss")
 		cams.append(cam)
 		i += 1
 
@@ -355,6 +355,7 @@ func _build_drone() -> void:
 		drone_rotors.append(rot)
 	var lamp := _mesh(SphereMesh.new(), mats.red, Vector3(0, 0.05, 0.37), drone); lamp.scale = Vector3.ONE * 0.12
 	drone.add_to_group("ping_reveal")
+	drone.set_meta("ping_icon", "flag")
 
 func _drone_at(dist: float) -> Vector3:
 	var pts: Array = lay.courier.path
