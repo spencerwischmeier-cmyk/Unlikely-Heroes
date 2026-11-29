@@ -159,6 +159,7 @@ func _ready() -> void:
 	Game.player_fell.connect(func(): _abort("FELL OFF THE COURSE"))
 	Game.player_downed.connect(func(): _abort("KNOCKED OUT"))
 	Game.cutscene_started.connect(func(_id): _abort(""))
+	Game.player_respawned.connect(func(_p): _abort("BACK AT THE CHECKPOINT"))    # pause menu > Restart from checkpoint
 	Game.slam_landed.connect(_on_slam)
 	_build.call_deferred()
 	if test_on: _test.call_deferred()

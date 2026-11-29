@@ -9,6 +9,7 @@ extends Node
 ##                   input and time scale come back
 ##   --qa-gate-hazards  a fuel can used up in HOLD THE GATE is back for the next try / wave
 ##   --qa-tip-job   (with --liberate=docks) no grateful-citizen tip walks into the Pop-Up Gallery while it runs
+##   --qa-restart-job  pause menu > Restart from checkpoint during the Pop-Up Gallery calls the job off
 ##   --qa-pause      the pause menu (all pages) opened during HOLD THE GATE: the weld loop goes quiet
 ## `--qa-nodes` (any run, e.g. with --story-auto): samples the node / orphan / 3D-sound counts every 10 s and
 ## prints the trend at exit (leak watch).
@@ -30,6 +31,7 @@ func _ready() -> void:
 			"--qa-pause": _run.call_deferred(_pause)
 			"--qa-gate-hazards": _run.call_deferred(_gate_hazards)
 			"--qa-tip-job": _run.call_deferred(_tip_job)
+			"--qa-restart-job": _run.call_deferred(_restart_job)
 
 func _run(fn: Callable) -> void:
 	await _wait(1.5)
@@ -157,6 +159,21 @@ func _ko(which: String) -> void:
 	_check(is_equal_approx(Engine.time_scale, 1.0), "time scale back to 1 (%.2f)" % Engine.time_scale)
 	_check(Game.combat.hull == Game.combat.max_hull, "hull full after revive")
 
+# ---------------------------------------------------------------- Restart from checkpoint mid job
+func _restart_job() -> void:
+	var jobs := _sys("SideJobs")
+	await _until(func(): return jobs.popups.size() > 0, 5.0)
+	var pad: Vector3 = jobs.pads.gallery.pos
+	Game.player.respawn_pos = pad + Vector3(0, 0.3, 0); Game.player.respawn()
+	await _wait(0.3)
+	Game.player.respawn_pos = pad + Vector3(6, 0.3, 0)      # a checkpoint close by (inside the job's 30 m leash)
+	jobs._start("gallery"); jobs.run.phase = "go"
+	await _wait(1.0)
+	_sys("Menus").open_pause(); await _wait(0.2)
+	_sys("Menus")._restart_checkpoint()
+	await _wait(0.5)
+	_check(jobs.run.is_empty(), "job called off by Restart from checkpoint")
+
 # ---------------------------------------------------------------- liberation tip vs a side job
 func _tip_job() -> void:
 	var lib := _sys("Liberation")
@@ -237,11 +254,15 @@ func _process(dt: float) -> void:
 		objects = int(Performance.get_monitor(Performance.OBJECT_COUNT)),
 		snd3 = get_tree().root.find_children("*", "AudioStreamPlayer3D", true, false).size(),
 		zone = Game.story.current_id() if Game.story else "" }
+	var T = preload("res://scripts/systems/teach.gd").inst
+	if T and not T.queue.is_empty():
+		print("[qa-nodes] teach queue: %s" % [T.queue.map(func(q): return "%s (%.0f s old)" % [q.key, T.t - float(q.born)])])
 	samples.append(s)
 	print("[qa-nodes] %4ds %-12s nodes %6d orphans %5d objects %7d 3d-snd %4d" % [s.t, s.zone, s.nodes, s.orphans, s.objects, s.snd3])
 
 func _exit_tree() -> void:
 	if not nodes_on or samples.size() < 2: return
+
 	var a: Dictionary = samples[0]; var b: Dictionary = samples[-1]
 	var peak := 0
 	for s in samples: peak = maxi(peak, int(s.nodes))
