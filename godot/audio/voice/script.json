@@ -200,6 +200,18 @@
  ["banter_secret_pop_2","dodger","[gleeful] And you never turn down a dare."],
  ["banter_secret_pop_3","vesk","[grumbling] I do now. [sighs] Fine."]
 ],
+"setpiece": [
+ ["sp_drum_1","dodger","[panicking] Vesk! Big rolling thing! Behind you! RUN!"],
+ ["sp_drum_2","vesk","[running, out of breath, grumbling] I. Hate. Running."],
+ ["sp_drum_3","dodger","[relieved, giddy] Cable drum: flattened. Somebody up there really wants us gone."],
+ ["sp_lift_1","dodger","[alarmed] Tow barge! Grudd's hooked the lift! Smash the clamps!"],
+ ["sp_lift_2","vesk","[gruff, annoyed] Nobody tows my ride."],
+ ["sp_lift_fail","dodger","[dizzy] Aaand we're back at the pier. Again!"],
+ ["sp_gate_1","dodger","[urgent] Gate's jammed! I'll cut the lock. Keep the bots behind the line!"],
+ ["sp_gate_stall","dodger","[yelping] Bot over the line! I can't work like this!"],
+ ["sp_gate_rumble","vesk","[low, uneasy] Feel that? Something big is pacing in there."],
+ ["sp_gate_done","dodger","[triumphant, then nervous] Lock's cut! [pause] Why is the ground still shaking?"]
+],
 "dodger": {
  "pingFirst": ["[excited] Ooh, new trick! Hit my ping button and I'll sniff out bots, shiny stuff, and which way we're going!"],
  "ping": ["[upbeat] Ping! Got 'em marked.", "[playful] Boop! Everybody light up.", "[smug] Scanning... yep. Trouble."],
