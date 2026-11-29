@@ -176,7 +176,7 @@ func _check_done() -> void:
 	if mode == "zone" and Game.combat:
 		print("[balance] zone %s diff %s weak %s upg %s result %s fight_t %.1f dmg %d downs %d hits %d kills %d max_hull %d sprockets %d" % [zone_id, Game.combat.diff().name,
 			flags.has("weak"), not Game.data.unlocked.keys().filter(func(k): return String(k).begins_with("hull_plate")).is_empty(), why,
-			t - zone_t0 if zone_t0 >= 0.0 else -1.0, Game.combat.dmg_taken, downs, hurts, kills, Game.combat.max_hull, Game.nuts()] + (" deck_exits %d" % deck_exits))
+			t - zone_t0 if zone_t0 >= 0.0 else -1.0, Game.combat.dmg_taken, downs, hurts, kills, Game.combat.max_hull, Game.nuts()] + (" deck_exits %d" % deck_exits) + (" travels %d" % travels))
 	print("[enemy-test] done (%s) t=%.2f kills %d vesk hits %d hops %d%s" % [why, t, kills, hurts, ap_hops, (" deck exits %d" % deck_exits) if deck.size.x > 0.0 else ""])
 	if not kit_stats.is_empty(): print("[enemy-test] boss kit: ", kit_stats, " vents ", Game.combat.vents, " airbursts ", Game.combat.airbursts, " punches ", Game.combat.punches, " locked volleys ", Game.combat.locked_volleys)
 	if Game.combat:
@@ -402,9 +402,15 @@ func _autoplay(dt: float) -> void:
 			if ap_ping == 0: Input.action_release("dodger_ping")
 		elif pn and pn.is_unlocked() and pn.charge >= pn.MAX and boss.state not in ["rip", "intro"]:
 			Input.action_press("dodger_ping"); ap_ping = 2; print("[enemy-test] ping")
-	if best == null and mode == "zone" and Game.story:     # an "activate" zone: shoot its switches once the guards are down
-		for sw in Game.story.switches:
-			if is_instance_valid(sw) and not sw.dead and (sw.global_position - pp).length() < bd: bd = (sw.global_position - pp).length(); best = sw
+	act_zone = mode == "zone" and Game.story and Game.story.active and Game.story.current_id() == zone_id and Game.story.zones[Game.story.index].get("kind", "") == "activate"
+	if act_zone:
+		for sp in Game.story.zones[Game.story.index].switches:     # the pier Vesk is on is the arena (he may ride a rail on)
+			var isl: String = sp.get("squad", {}).get("island", "")
+			var ir: Rect2 = Game.level.islands.get(isl, Rect2())
+			if ir.size.x > 0.0 and ir.has_point(Vector2(pp.x, pp.z)) and absf(pp.y - float(Game.level.heights.get(isl, 0.0))) < 2.0: arena = ir
+		var sw_pick := _ap_switch(pp, best, bd)
+		if sw_pick: best = sw_pick; bd = (best.global_position - pp).length()
+		elif best and not _ap_engageable(best, pp): best = null; bd = INF
 	if best: bd = (best.global_position - pp).length()
 	if best == null:
 		for a in ["fire", "move_left", "move_right", "move_back", "move_forward", "dash", "melee"]: _ap_hold(a, false)
@@ -420,7 +426,13 @@ func _autoplay(dt: float) -> void:
 	_ap_hold("fire", not flags.has("dodge") and not flags.has("slam") and not vent and burst)
 	ap_strafe_t -= dt
 	if ap_strafe_t <= 0.0: ap_strafe_t = randf_range(1.2, 2.6); ap_strafe = -ap_strafe
-	var still := weak and fmod(weak_t, 5.0) < 2.2     # weak: plants its feet to aim for a while
+	# a small deck (the dish deck): turn the strafe round before it carries Vesk over the side, as a player would
+	var small := arena.size.x > 0.0 and (arena.size.x < 12.0 or arena.size.y < 12.0)
+	if small:
+		var rt: Vector3 = Game.cam.camera.global_basis.x; rt.y = 0.0
+		var ahead := pp + rt.normalized() * ap_strafe * 1.6
+		if not arena.grow(-0.9).has_point(Vector2(ahead.x, ahead.z)): ap_strafe = -ap_strafe; ap_strafe_t = randf_range(1.2, 2.6)
+	var still := (weak and fmod(weak_t, 5.0) < 2.2) or perch     # weak: plants its feet to aim for a while
 	_ap_hold("move_left", ap_strafe < 0.0 and not still); _ap_hold("move_right", ap_strafe > 0.0 and not still)
 	var roller_close: bool = best.has_method("_launch") and bd < 5.0
 	# near the arena edge (circle-strafing drifts outward): step back in toward the fight
@@ -429,10 +441,24 @@ func _autoplay(dt: float) -> void:
 		if rs and not (rs.get("active") as Dictionary).is_empty(): arena = (rs.active.rect as Rect2).grow(3.5)
 		elif Game.story and Game.story.index >= 0 and Game.story.index < Game.story.zones.size():   # a story fight (e.g. --story-from=mast_pylon)
 			arena = (Game.story.zones[Game.story.index].rect as Rect2).grow(3.5)
-	var edge := arena.size.x > 0.0 and not arena.grow(-4.5).has_point(Vector2(pp.x, pp.z)) and not flags.has("noedge")
+	var em := minf(4.5, minf(arena.size.x, arena.size.y) * 0.3)
+	var edge := arena.size.x > 0.0 and not small and not arena.grow(-em).has_point(Vector2(pp.x, pp.z)) and not flags.has("noedge")
+	if perch:     # a small perch (the spire lookout): plant the feet, no strafing off the edge
+		_ap_hold("move_left", false); _ap_hold("move_right", false); edge = false
 	if edge and mode == "skirmish": _ap_hold("move_left", false); _ap_hold("move_right", false)
-	_ap_hold("move_back", roller_close and best.get("state") != "fuse" and not edge)
-	_ap_hold("move_forward", edge)
+	if edge and act_zone:
+		# activate zones spread over small piers: at the edge, step back in toward the middle of the pier
+		# (not toward the target, which may be a hornet out over the drop)
+		var cf: Vector3 = -Game.cam.camera.global_basis.z; cf.y = 0.0
+		var cr: Vector3 = Game.cam.camera.global_basis.x; cr.y = 0.0
+		var ac := arena.get_center()
+		var toc := Vector3(ac.x - pp.x, 0, ac.y - pp.z).normalized()
+		var f := cf.normalized().dot(toc); var r := cr.normalized().dot(toc)
+		_ap_hold("move_forward", f > 0.3); _ap_hold("move_back", f < -0.3)
+		_ap_hold("move_right", r > 0.3); _ap_hold("move_left", r < -0.3)
+	else:
+		_ap_hold("move_back", roller_close and best.get("state") != "fuse" and not edge)
+		_ap_hold("move_forward", edge)
 	ap_dash_cd -= dt
 	_ap_hold("dash", false)
 	# --et-parry: swing the wrench just as an enemy shot arrives
@@ -471,6 +497,54 @@ func _autoplay(dt: float) -> void:
 				if ap_slam_t <= 0.0: Input.action_release("melee"); ap_slam = 0; ap_slam_t = 3.0
 		return
 	_ap_hold("melee", best.has_method("_launch") and bd < 2.3 and best.get("state") == "chase")
+
+## activate zones (--enemy-test=zone on turbines / mast): the autoplayer plays the objective like a player. It
+## fights the bots that can reach it, whacks a switch it is standing at, and once nothing is left to fight it
+## heads for the next switch: walks if it is close, else travels there (a teleport to the switch's `stand`
+## spot: the rails and climbs in between are the traversal test's job). It waits out a spin-up it started.
+var perch := false
+var act_zone := false
+var travels := 0
+var ap_wait := 0.0
+func _ap_engageable(b: Node3D, pp: Vector3) -> bool:
+	var d: Vector3 = b.global_position - pp
+	if Vector2(d.x, d.z).length() > 30.0: return false
+	return b.get("flier") or absf(d.y) < 4.0
+
+func _ap_switch(pp: Vector3, best: Node3D, bd: float) -> Node3D:
+	var st: Node = Game.story
+	var z: Dictionary = st.zones[st.index]
+	var near_sw: Node3D = null
+	var next_sw: Node3D = null
+	var nd := INF
+	for sw in st.switches:
+		if not is_instance_valid(sw) or sw.dead: continue
+		var d: float = (sw.global_position - pp).length()
+		if d < 3.2 and absf(sw.global_position.y - pp.y) < 1.5: near_sw = sw
+		if d < nd: nd = d; next_sw = sw
+	if near_sw: return near_sw          # standing at it: whack it first
+	if best and _ap_engageable(best, pp): return null
+	var sz: Node = Game.main.get_node_or_null("SkyZones")
+	if sz and not sz.off:
+		for s in sz.tb: if s.state == "spin": ap_wait = 1.0
+	ap_wait -= get_physics_process_delta_time()
+	if ap_wait > 0.0 or next_sw == null: return null
+	var dv: Vector3 = next_sw.global_position - pp
+	if Vector2(dv.x, dv.z).length() < 12.0 and absf(dv.y) < 1.5: return next_sw
+	var i := int(next_sw.get_meta("index"))
+	var spec: Dictionary = z.switches[i]
+	var to: Vector3 = spec.get("stand", next_sw.global_position + next_sw.global_basis.z * 3.0 + Vector3(0, 0.3, 0))
+	travels += 1
+	print("[enemy-test] travel to switch %d at %s" % [i, to.snapped(Vector3(0.1, 0.1, 0.1))])
+	_place_player(to, atan2(to.x - next_sw.global_position.x, to.z - next_sw.global_position.z))
+	var sq: Dictionary = spec.get("squad", {})
+	var L: Node = Game.level
+	if sq.has("island") and L.islands.has(sq.island): arena = L.islands[sq.island]
+	elif L.islands.has("dish_deck") and (L.islands.dish_deck as Rect2).has_point(Vector2(to.x, to.z)) and absf(to.y - 20.3) < 1.0: arena = L.islands.dish_deck
+	else: arena = Rect2()
+	perch = arena.size.x < 5.0 or arena.size.y < 5.0     # the spire lookout: plant the feet
+	ap_wait = 0.6
+	return null
 
 func _overview(at: Vector3) -> void:
 	if cam == null:
