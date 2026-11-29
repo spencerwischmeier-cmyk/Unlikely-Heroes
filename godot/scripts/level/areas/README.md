@@ -11,6 +11,9 @@ in final coordinates:
   each with a cache and a washer; `--no-secrets` leaves them out
 - `x_chaos.gd`   panic leftovers scattered inside the areas (`layout/scatter.gd` checks each against the geometry)
 - `y_ground.gd`  per-area floors and clutter
+- `y_terrace_look.gd` the Market Terrace look (tile mosaics, light pools, Parasol Lane, lantern crown, planters,
+  flower cart) and the Rooftop Run (spring awning, ladder ledge grab, Lantern Line), `--no-terrace-look`,
+  `--no-rooftop-run`
 - `zz_panic.gd`  citizens, air traffic, evacuation, sirens
 - `zz_wayfind.gd` wayfinding route cues: painted chevrons, bunting, amber glints on hooks/rail starts (no colliders;
   the beacons and Dodger's glance live in `systems/wayfinding.gd`), `--no-wayfinding`
