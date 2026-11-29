@@ -5,6 +5,7 @@ extends Node
 ##   Snd.loop("name", on)      a held loop (grind, glide, ambience); fades in and out
 ##   Snd.music("track")        crossfade to audio/music/<track>; "skyharbor" hands the music to the
 ##                             adaptive director (per-area themes and a combat layer, see audio_director.gd)
+##   Snd.loop3(n, node)    a looped 3D sound riding on a node (caller frees it)
 ##   Snd.sting("name")         a short musical stinger over the music (the music dips under it)
 ##   Snd.voice(id) / bark()    voice lines; music and ambience duck under them
 ##
@@ -39,6 +40,9 @@ const LAYERS := {
 	"seeker_fire": [["seeker_whir", -6.0, 0.02]],
 	"armor_crack": [["armor_clatter", -3.0, 0.22]],
 	"quake_crash": [["explode_sub", -3.0, 0.0], ["debris", -6.0, 0.12]],
+	"hz_volt_blast": [["explode_sub", -4.0, 0.0], ["debris", -10.0, 0.1]],
+	"hz_cargo_crash": [["explode_sub", -9.0, 0.0]],
+	"hz_magnet_clang": [["armor_clatter", -6.0, 0.18]],
 }
 ## the Crane Bot fight's own cues (2026-11-28 round 2); `--no-boss-sfx` mutes them for before/after
 const BOSS_SFX := ["boss_armor_clang", "crane_jam_sputter", "boss_hiccup", "boss_phase_roar", "crane_alarm_whoop",
@@ -49,6 +53,23 @@ var boss_sfx_off := OS.get_cmdline_user_args().has("--no-boss-sfx")
 const WELDER_SFX := ["welder_torch_flare", "weld_bead_run", "weld_seam_cool", "welder_vent_steam", "welder_die"]
 const MOVE_SFX := ["move_wall_kick", "move_rail_hop", "move_rail_pop", "move_perfect_land", "slide_stone", "slide_metal",
 	"slide_wood", "slide_gravel"]
+## the 2026-11-29 feature sounds (fight hazards hz_*, Patch Drone patch_*, side jobs job_*; art/sfx_new_features.py)
+## and their voice lines (art/voice_new_features.py). `--no-new-sfx` mutes them all: callers written as
+## Snd.alt("new", "old") then play the placeholder they had before, voice lines fall back to subtitles only.
+const NEW_SFX := ["hz_", "patch_", "job_"]
+const NEW_VOICE := ["mabbet_", "courier_", "dodger_patch", "dodger_job", "vesk_job"]
+var new_sfx_off := OS.get_cmdline_user_args().has("--no-new-sfx")
+var snd_log := OS.get_cmdline_user_args().has("--snd-log")   # print every one-shot that plays (checks/tests)
+func is_new(n: String, prefixes: Array = NEW_SFX) -> bool:
+	for p in prefixes: if n.begins_with(p): return true
+	return false
+## n if it can play, else the fallback (for before/after flags)
+func alt(n: String, fallback: String) -> String:
+	return n if has_sound(n) else fallback
+## a voice line file that exists and isn't switched off
+func has_voice(id: String) -> bool:
+	if new_sfx_off and is_new(id, NEW_VOICE): return false
+	return ResourceLoader.exists("res://audio/voice/%s.ogg" % id)
 var muted := {}
 func _init() -> void:
 	var a := OS.get_cmdline_user_args()
@@ -64,7 +85,8 @@ const STEP_TRIM := {"step_concrete": 5.0, "step_tile": 3.5}
 var music_lift := 0.0
 ## big hits briefly push the music down (how many dB), so they land with weight
 const IMPACTS := {"explode_big": 4.0, "crane_slam": 4.0, "relay_destroy": 5.0, "boss_defeat": 6.0, "lobber_explode": 2.0,
-	"hurt": 2.5, "crate_break": 1.0}
+	"hurt": 2.5, "crate_break": 1.0, "hz_volt_blast": 4.0, "hz_cargo_crash": 3.0, "hz_magnet_clang": 2.0, "hz_cover_break": 1.0,
+	"job_stamp": 1.0}
 var impact := 0.0
 func _impact(depth: float, pos) -> void:
 	var near := 1.0
@@ -75,7 +97,8 @@ func _impact(depth: float, pos) -> void:
 
 ## how many copies of one sound may ring at once (the oldest is cut)
 const MAX_INST := {"step": 2, "blaster": 3, "bolt_hit": 3, "nut_pickup": 3, "melee_hit": 3, "debris": 2,
-	"explode_sub": 2, "hornet_buzz": 2, "roller_roll": 2, "crane_move": 2}
+	"explode_sub": 2, "hornet_buzz": 2, "roller_roll": 2, "crane_move": 2,
+	"hz_cover_chip": 2, "hz_short_zap": 2, "patch_chirp": 2, "job_card_hit": 3}
 
 var streams := {}
 var groups := {}          # name -> [variant names]
@@ -127,14 +150,16 @@ func _dir() -> bool:
 	return director != null and is_instance_valid(director)
 
 func has_sound(n: String) -> bool:
-	if muted.has(n): return false
+	if muted.has(n) or (new_sfx_off and is_new(n)): return false
 	return streams.has(n) or groups.has(n)
 
 func _ok(n: String, gap: float) -> bool:
 	if not has_sound(n): return false
 	var now := Time.get_ticks_msec() / 1000.0
 	if now - last.get(n, -9.0) < gap: return false
-	last[n] = now; return true
+	last[n] = now
+	if snd_log: print("[snd] ", n)
+	return true
 
 func _cap(n: String) -> int:
 	for k in MAX_INST:
@@ -199,7 +224,7 @@ func _layer_now(c: String, db: float, pitch: float, key: String, pos) -> void:
 
 ## A held loop (grind, glide, ambience). Fades in and out.
 func loop(n: String, on: bool, db := 0.0) -> void:
-	if not streams.has(n) or muted.has(n): return
+	if not streams.has(n) or muted.has(n) or (new_sfx_off and is_new(n)): return
 	var p: AudioStreamPlayer = loops.get(n)
 	if p == null:
 		if not on: return
@@ -209,6 +234,27 @@ func loop(n: String, on: bool, db := 0.0) -> void:
 		p.set_meta("want", db)
 	p.set_meta("on", on); p.set_meta("want", db)
 	if on and not p.playing: p.play()
+
+## A looped 3D sound riding on a node (a sprinkler's spray, a drone's hum): returns the player (already playing,
+## from a random spot in the loop) or null when the sound is missing or muted. The caller frees it (queue_free).
+## World bus, so it gets the reverb and ducks under dialogue like the one-shots.
+var _loop_streams := {}
+func loop3(n: String, parent: Node3D, db := 0.0, unit := 5.0, max_d := 40.0, pitch := 1.0) -> AudioStreamPlayer3D:
+	if not has_sound(n) or parent == null: return null
+	var c := pick(n)
+	if not streams.has(c): return null
+	var s: AudioStream = _loop_streams.get(c)
+	if s == null:
+		s = (streams[c] as AudioStream).duplicate()
+		if "loop" in s: s.loop = true
+		_loop_streams[c] = s
+	if snd_log: print("[snd] loop3 ", n)
+	var p := AudioStreamPlayer3D.new(); p.stream = s; p.bus = "World"; p.volume_db = db; p.pitch_scale = pitch
+	p.unit_size = unit; p.max_distance = max_d; p.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
+	p.attenuation_filter_cutoff_hz = 9000.0; p.attenuation_filter_db = -18.0
+	parent.add_child(p)
+	p.play(randf() * maxf(s.get_length() - 0.5, 0.0))
+	return p
 
 ## Each volume_db write on a playing AudioStreamPlayer hands the audio thread a freshly allocated
 ## bus-volume block (the old one is freed a couple of frames later). Loops, music stems and beds were
@@ -422,7 +468,7 @@ func subtitle(id: String) -> String:
 func voice(id: String, interrupt := false) -> float:
 	_load_script()
 	var path := "res://audio/voice/%s.ogg" % id
-	if not ResourceLoader.exists(path): return 0.0
+	if not has_voice(id): return 0.0
 	if voice_player == null:
 		voice_player = AudioStreamPlayer.new(); voice_player.bus = "Voice"; add_child(voice_player)
 		voice_player.finished.connect(func(): if not voice_queue.is_empty(): _voice_now(voice_queue.pop_front()))

@@ -12,6 +12,9 @@ extends "res://scripts/enemy.gd"
 ##   Alone      with nobody left to patch it panics: flies low, dithering, easy to swat
 ## main.spawn_bot("patch", ...); `--no-patch` spawns nothing in its place; `--enemy-test=patch` tests it.
 ## Dodger's ping (dodger_ping.gd) calls ping_stun(): the drone drops its tape and wobbles.
+## Sound (art/sfx_new_features.py, `--no-new-sfx` for the old placeholders): a chirp and a tape zip on the tell,
+## a repair hum loop on the drone while tethered, a twangy snap (plus a bubble pop on a burst), a worried warble
+## now and then when it's alone, a sad boop when it's scrapped. Dodger calls it out (voiced, dodger.gd patch_seen).
 
 const LINK_T := 0.55       # tell: eye wide, chirp, tape spooling out
 const RELINK_T := 1.7      # after a snap
@@ -39,6 +42,8 @@ var announced := false
 var soak_t := 0.0
 var blob_t := 0.0
 var link_k := 0.0          # 0..1 how far the tape has spooled out
+var hum: AudioStreamPlayer3D   # repair hum loop while tethered (patch_hum)
+var panic_t := 0.0
 
 var body: Node3D
 var rotor: Node3D
@@ -152,7 +157,10 @@ func snap(burst := false) -> void:
 			FX.ring(c, Color(0.45, 1.0, 0.88), 0.7)
 			FX.sparks(c, Color(0.45, 1.0, 0.88), 10, 4.0)
 			if burst and combat: combat.float_text(c + Vector3(0, 0.9, 0), "POP!", Color(0.6, 1.0, 0.9), 44)
-	Snd.at("rail_spark", global_position, -6, 0.15, 0.1)
+	if Snd.has_sound("patch_snap"):
+		Snd.at("patch_snap", global_position, -3, 0.12, 0.1)
+		if burst and ward and is_instance_valid(ward): Snd.at("patch_bubble_pop", ward.center(), -2, 0.1, 0.1)
+	else: Snd.at("rail_spark", global_position, -6, 0.15, 0.1)
 	_drop_ward()
 	state = "seek"; st_t = RELINK_T; seek_t = 0.0
 	wobble = 1.0
@@ -164,6 +172,8 @@ func ping_stun(secs: float) -> void:
 func _drop_ward() -> void:
 	if bubble and is_instance_valid(bubble): bubble.queue_free()
 	bubble = null
+	if hum and is_instance_valid(hum): hum.queue_free()
+	hum = null
 	if ward and is_instance_valid(ward) and ward.get("patch_by") == self: ward.set("patch_by", null)
 	ward = null
 	link_k = 0.0
@@ -230,7 +240,7 @@ func _physics_process(dt: float) -> void:
 	if ward and (not is_instance_valid(ward) or ward.dead or ward.get("state") == "launched"):
 		if state == "tether" or state == "link":
 			if Engine.has_meta("et_log"): print("[patch] ward lost")
-			Snd.at("rail_spark", global_position, -8, 0.15, 0.1)
+			Snd.at(Snd.alt("patch_snap", "rail_spark"), global_position, -8, 0.15, 0.1)
 		_drop_ward(); state = "seek"; st_t = 0.6
 	var goal := global_position
 	match state:
@@ -243,9 +253,14 @@ func _physics_process(dt: float) -> void:
 				seek_t = 0.4
 				var w := _pick_ward()
 				if w: ward = w; ward.set("patch_by", self); state = "seek"; alone_t = 0.0
-				elif state != "alone": state = "alone"; alone_t = 0.0
+				elif state != "alone": state = "alone"; alone_t = 0.0; panic_t = 0.0
 			if state == "alone":
 				alone_t += dt
+				# nobody left to patch: a worried warble now and then (patch_panic)
+				panic_t -= dt
+				if panic_t <= 0.0:
+					panic_t = randf_range(3.5, 5.5)
+					Snd.at(Snd.alt("patch_panic", ""), global_position, -3, 0.08, 0.6)
 				# nobody to patch: dither about low, keeping away from Vesk (easy to swat)
 				var a := atan2(global_position.z - pp.z, global_position.x - pp.x) + sin(t * 0.7) * 0.8
 				var r := 6.5 if alone_t < 5.0 else 4.5
@@ -290,8 +305,12 @@ func _start_link() -> void:
 	state = "link"; st_t = LINK_T
 	pop = 0.7; eye_open = 1.0
 	if eye_m: eye_m.emission_energy_multiplier = 10.0
-	Snd.at("hook_lock", global_position, -6, 0.1, 0.2)
-	Snd.at("rail_unlock" if Snd.has_sound("rail_unlock") else "hook_lock", global_position, -12, 0.1, 0.1)
+	if Snd.has_sound("patch_chirp"):
+		Snd.at("patch_chirp", global_position, -3, 0.1, 0.2)
+		Snd.at("patch_tape_shoot", global_position, -4, 0.08, 0.15)
+	else:
+		Snd.at("hook_lock", global_position, -6, 0.1, 0.2)
+		Snd.at("rail_unlock" if Snd.has_sound("rail_unlock") else "hook_lock", global_position, -12, 0.1, 0.1)
 	if not announced:
 		announced = true
 		Game.combat_event.emit("patch_seen", global_position)
@@ -307,6 +326,8 @@ func _start_tether() -> void:
 	ward.add_child(bubble); bubble.global_position = ward.center(); bubble.scale = Vector3.ONE * 0.2
 	FX.sparks(ward.center(), Color(0.45, 1.0, 0.88), 10, 3.0)
 	Snd.at("chars_roller_hop", ward.center(), -10, 0.2, 0.3)
+	# a soft repair hum rides on the drone while the tape holds (stopped in _drop_ward)
+	if hum == null: hum = Snd.loop3("patch_hum", self, -3.0, 4.0, 30.0, randf_range(0.95, 1.08))
 
 ## The tape: a sagging curve from the nozzle to the ward, spooling out during the link, with repair
 ## blobs sliding down it while tethered.
@@ -373,7 +394,7 @@ func die(self_destruct := false) -> void:
 
 func _death_fx(_self_destruct: bool) -> void:
 	_drop_ward()
-	Snd.at("rail_spark", center(), -4, 0.1, 0.1)
+	Snd.at(Snd.alt("patch_scrap", "rail_spark"), center(), -4 if not Snd.has_sound("patch_scrap") else -1, 0.1, 0.1)
 	FX.sparks(center(), Color(0.45, 1.0, 0.88), 14, 5)
 	_burst()
 	queue_free()

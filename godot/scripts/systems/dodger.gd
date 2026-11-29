@@ -230,7 +230,7 @@ static var _no_calls := OS.get_cmdline_user_args().has("--no-dodger-calls")
 ## voice file kind per call (`--no-call-voice`: text only, as before)
 ## combat events Vesk also has a line for (vesk_calls.gd kind)
 const VESK_SHARED := {"plated_crack": "crack"}
-const CALL_VOICE := {"plated_seen": "plated", "plated_crack": "crack", "boss_phase2": "phase2", "boss_quake": "quake"}
+const CALL_VOICE := {"plated_seen": "plated", "plated_crack": "crack", "boss_phase2": "phase2", "boss_quake": "quake", "patch_seen": "patch"}
 static var _no_call_voice := OS.get_cmdline_user_args().has("--no-call-voice")
 
 func _on_combat_event(kind: String, _at: Vector3) -> void:
@@ -250,8 +250,10 @@ func _on_combat_event(kind: String, _at: Vector3) -> void:
 	# a warning always gets through; chatter waits for a quiet moment
 	if kind != "boss_quake" and Snd.voice_player and Snd.voice_player.playing:
 		# the phase change is worth waiting for: try again once the current line is over
-		if kind == "boss_phase2" and int(call_cd.get("retry", 0)) < 4:
-			call_cd["retry"] = int(call_cd.get("retry", 0)) + 1
+		# (so is the first sighting of a new enemy: the "how to beat it" line)
+		var rk := "retry_" + kind
+		if (kind == "boss_phase2" or (first and kind.ends_with("_seen"))) and int(call_cd.get(rk, 0)) < (4 if kind == "boss_phase2" else 16):
+			call_cd[rk] = int(call_cd.get(rk, 0)) + 1
 			get_tree().create_timer(1.2).timeout.connect(_on_combat_event.bind(kind, _at))
 		return
 	call_cd[kind] = now + float(CALL_GAP.get(kind, 10.0)); calls_seen[kind] = true
@@ -259,7 +261,7 @@ func _on_combat_event(kind: String, _at: Vector3) -> void:
 	var i := randi() % set_.size()
 	# voiced (audio/voice/dodger_<kind>_<n>, art/voice_dodger_calls.py): Snd.voice shows the same line as the subtitle
 	var vid := "dodger_%s%s_%d" % [CALL_VOICE.get(kind, kind), "First" if first else "", i + 1]
-	if not _no_call_voice and ResourceLoader.exists("res://audio/voice/%s.ogg" % vid): Snd.voice(vid, kind == "boss_quake")
+	if not _no_call_voice and Snd.has_voice(vid): Snd.voice(vid, kind == "boss_quake")
 	else: Snd.line_started.emit("dodger_call_" + kind, "dodger", set_[i])
 	_emote(CALL_FACE.get(kind, "surprised"), 1.6)
 	if kind != "boss_quake": bark_cd = maxf(bark_cd, 3.0)
@@ -269,7 +271,7 @@ func _follow_up(kind: String) -> void:
 	if state != "follow" or Game.input_locked or (Snd.voice_player and Snd.voice_player.playing): return
 	var n: int = (CALLS[kind][1] as Array).size()
 	var vid := "dodger_%s_%d" % [CALL_VOICE.get(kind, kind), randi() % n + 1]
-	if not _no_call_voice and ResourceLoader.exists("res://audio/voice/%s.ogg" % vid): Snd.voice(vid)
+	if not _no_call_voice and Snd.has_voice(vid): Snd.voice(vid)
 
 # ---------------------------------------------------------------- combo meter and shot ratings
 func _on_kill(_bot: Node, pos: Vector3, _kind: String) -> void:

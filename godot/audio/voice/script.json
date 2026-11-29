@@ -226,7 +226,11 @@
  "phase2First": ["[shocked] It ripped its own arm off. [pause] That's... commitment. [urgent] Grind the track rail!"],
  "phase2": ["[nervous] Here we go again!"],
  "quakeFirst": ["[shouting] It's rearing up! Jump the shockwaves, jump!"],
- "quake": ["[shouting] Jump! Jump!", "[urgent] Shockwaves! Up, up!", "[shouting] Rings again! Hop!"]
+ "quake": ["[shouting] Jump! Jump!", "[urgent] Shockwaves! Up, up!", "[shouting] Rings again! Hop!"],
+ "patchFirst": ["[alarmed] Patch Drone! It's taping that bot back together. Swat the drone first!"],
+ "patch": ["[urgent] Patcher! Get the little one!", "[shouting] Cut the tape!", "[alarmed] Medic bot! Hit it first!"],
+ "jobSprint": ["[excited] A starter's pad! Hop on and we race the overhead cable to the plaza. Dash on the line to go faster!"],
+ "jobGallery": ["[delighted] A pop-up gallery! Cardboard Grudds. [mischievous] Stand on the pad and knock 'em flat before they duck."]
 },
 "vesk": {
  "hurt": ["[grunts in pain] Ugh!", "[yelps, angry] Hey!", "[grunts, offended] Rude!", "[pained groan] Oof. My back.", "[angry growl] Watch it, tin can!", "[sharp hiss of pain] Agh, that stings!"],
@@ -238,7 +242,8 @@
  "crack": ["[smug] Shell's off. [mocking] Now you're just a ball.", "[satisfied grunt] Cracked like a walnut.", "[dry, sarcastic] Nice armour. Was."],
  "quakeJump": ["[effort] Hup! [scoffs] Missed me.", "[breathless, cocky] Too slow, big guy.", "[grunting as he lands] Oof. [annoyed] My knees are retired too."],
  "clear": ["[exhales, dusting off his hands] Done. [grumbling] Where's my coffee?", "[gruff, satisfied] That's that.", "[sarcastic] Another fun day off.", "[tired chuckle] Still got it. [grumbling] Unfortunately."],
- "skirmish": ["[annoyed groan] Can't even cross a bridge in peace.", "[exasperated] More of them? [growling] Fine.", "[wary] Company. [cracks his knuckles] Alright."]
+ "skirmish": ["[annoyed groan] Can't even cross a bridge in peace.", "[exasperated] More of them? [growling] Fine.", "[wary] Company. [cracks his knuckles] Alright."],
+ "jobStamps": ["[gruff, interested] Press stamps. [thoughtful] Bet they'd go off with a proper slam from up high. Five of 'em, before the horn."]
 },
 "gizmart": {
  "hello": ["Welcome, welcome, valued customer! Gizmart has everything a hero needs!", "[cheerful] Ding ding! A shopper! Step right up!", "Back again? I knew you couldn't resist my selection!"],
@@ -247,5 +252,17 @@
  "bye": ["Come back soon, and bring sprockets!", "Thank you for shopping at Gizmart! Have a haywire-free day!"],
  "upgrade": ["[delighted] Ooh, an upgrade! Installed with only minimal sparking!", "[proud] Bolted on and good as new! Well, good as slightly used!", "[fast salesman patter] A better you, for only all of your sprockets!"],
  "restock": ["[excited] Fresh stock, just in! Gizmart restocks faster than Grudd breaks things!", "[cheerful] New shelves, new deals! Take a peek, valued customer!"]
+},
+"mabbet": {
+ "cams": ["[calling out, cheeky] Oi, big fella! Grudd's bolted snoop-cams all over my plaza. [indignant] Six of 'em! Smash the lot and I'll make it worth your while."],
+ "camsDone": ["[cackling with delight] That's the lot! Grudd's blind as a brick now. Here, take these, and this lucky washer I found in the till."],
+ "smash": ["[cackles] Ha! That's one less peeper!", "[delighted] Smashin'! Literally!", "[cheering] Go on, love, give it what for!"],
+ "nag": ["[grumbling] Still more o' them peepers about, love.", "[suspicious, muttering] I can feel 'em watchin' me till."],
+ "bye": ["[warmly] Mind how you go, sweetheart!", "[cheerful] Ta-ra, big fella! Come back when you're passing."]
+},
+"courier": {
+ "hello": ["GRUDD EXPRESS. PARCEL FOR THE SIGNAL MAST. NOBODY BEATS GRUDD EXPRESS. STEP ON THE PAD IF YOU DISAGREE."],
+ "win": ["DELIVERED. ON TIME. AS ALWAYS."],
+ "lose": ["[glitching] PARCEL... LATE? THIS IS... NOT IN MY PROGRAMMING."]
 }
 }
