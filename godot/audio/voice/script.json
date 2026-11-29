@@ -201,6 +201,10 @@
  ["banter_secret_pop_3","vesk","[grumbling] I do now. [sighs] Fine."]
 ],
 "dodger": {
+ "pingFirst": ["[excited] Ooh, new trick! Hit my ping button and I'll sniff out bots, shiny stuff, and which way we're going!"],
+ "ping": ["[upbeat] Ping! Got 'em marked.", "[playful] Boop! Everybody light up.", "[smug] Scanning... yep. Trouble."],
+ "pingFind": ["[excited] Ooh! Something shiny nearby!", "[sly] Hidden stash. I can smell the sprockets."],
+ "pingTrail": ["[sighs] We're going in circles. Follow the dots, big guy!"],
  "spawn": ["Hey, bolt-brains! Over here! No, the other over here!", "Incoming bots. Try to look busy.", "More of them? Somebody's factory is working overtime.", "Rust buckets at twelve o'clock. Also two, four and nine.", "Bots inbound. I'll supervise.", "Oh good, a crowd. I love an audience."],
  "taunt": ["You call that rolling? My grandma had better bearings!", "Nice paint job. Did a toaster pick it?", "Beep boop, you're scrap.", "I've seen scarier vending machines. Actually, I know one."],
  "hurt": ["Ow! I mean, you. Ow for you.", "That looked expensive.", "Maybe try being somewhere else when they shoot?", "Hull dented. Pride also dented."],

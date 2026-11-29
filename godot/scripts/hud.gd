@@ -443,6 +443,9 @@ func _state_sig() -> int:
 	if combat:
 		var id: String = combat.current
 		vals.append([id, combat.overheated, combat.ammo(id) if combat.uses_ammo(id) else 0, combat.level(id), combat.xp_frac(id)])
+		if combat.has_method("secondary_state"):
+			var ss: Dictionary = combat.secondary_state()
+			vals.append([ss.ready, ss.count, snappedf(ss.frac, 0.1)])
 	var st = Game.story
 	if st and st.get("active"): vals.append([st.get("index"), st.get("wave"), st.get("alive").size()])
 	return hash(vals)
@@ -726,7 +729,33 @@ func _draw_weapon() -> void:
 	var lr := Rect2(mc.x - 30 * ls, mc.y + 36, 60 * ls, 28 * ls)
 	HD.panel(ci, lr, GOLD if maxed else Color.WHITE, 9, 0.0, 1.0, Color(0.55, 0.4, 0.08, 0.97) if maxed else HD.PANEL_TOP, Color(0.3, 0.2, 0.04, 0.97) if maxed else HD.PANEL_BOT)
 	HD.text(ci, head, Vector2(mc.x, lr.position.y + 22 * ls), "V%d" % lv, int(20 * ls), GOLD if maxed else Color.WHITE, 1, 5)
+	_draw_secondary_tag(ci, id, wc)
 	ci.draw_set_transform(Vector2.ZERO)
+
+## The secondary's tag on top of the weapon panel: its name, and a live readout (lit when it would go off
+## now; Hive Lock shows its lock pips). See combat.gd SECONDARY.
+func _draw_secondary_tag(ci: Control, id: String, wc: Color) -> void:
+	if not combat.has_method("secondary_state"): return
+	var st: Dictionary = combat.secondary_state()
+	if not st.on: return
+	var nm: String = st.name
+	var w := head.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
+	var extra := 0.0
+	if st.max > 0: extra = st.max * 11.0 + 6.0
+	var r := Rect2(30, 6, w + 44 + extra, 24)
+	var lit: bool = st.ready
+	var acc := wc.lightened(0.3) if lit else wc.darkened(0.15)
+	HD.panel(ci, r, acc, 8, 0.12, 1.0, wc.darkened(0.35) if lit else HD.PANEL_TOP, wc.darkened(0.7) if lit else HD.PANEL_BOT)
+	HD.icon(ci, "star" if lit else "dash", Vector2(r.position.x + 15, r.get_center().y), 7, GOLD if lit else wc)
+	HD.text(ci, head, Vector2(r.position.x + 28, r.position.y + 18), nm, 15, Color.WHITE if lit else wc.lightened(0.25), 0, 4)
+	if st.max > 0:
+		for i in st.max:
+			var pc := Vector2(r.position.x + 36 + w + i * 11.0, r.get_center().y)
+			ci.draw_circle(pc, 4.5, HD.INK, true, -1, true)
+			ci.draw_circle(pc, 3.2, wc.lightened(0.3) if i < st.count else HD.SLOT, true, -1, true)
+	elif id == "arc_lancer" and st.frac > 0.0:
+		var bx := r.end.x - 14
+		ci.draw_arc(Vector2(bx, r.get_center().y), 6, -PI / 2, -PI / 2 + TAU * st.frac, 16, Color(0.75, 1, 1) if lit else Color(0.45, 0.95, 1, 0.6), 2.5, true)
 
 # ---------------------------------------------------------------- draw: boss
 ## Boss bar: a red plate with the boss badge. The name types in and the bar fills up when the fight
@@ -1156,6 +1185,7 @@ func _draw_lvup() -> void:
 			ci.draw_circle(pc, 7, Color(HD.INK, a), true, -1, true)
 			ci.draw_circle(pc, 5, Color(HD.SLOT, a), true, -1, true)
 	var sub := "Evolved into its final form!" if maxed else "Bigger magazine, harder hits."
+	if "PERKS" in combat and combat.PERKS.has(lv_id) and combat.PERKS[lv_id][lv_level - 1] != "": sub = combat.PERKS[lv_id][lv_level - 1]
 	HD.text(ci, body, Vector2(x, r.position.y + 96), sub, 15, Color(0.85, 0.92, 1.0), 0, 4, a)
 
 # ---------------------------------------------------------------- area results

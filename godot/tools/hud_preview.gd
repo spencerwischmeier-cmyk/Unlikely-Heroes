@@ -42,6 +42,15 @@ class MockCombat extends Node3D:
 	func uses_ammo(id: String) -> bool: return id != "arc_lancer"
 	func ammo(_id: String) -> int: return am
 	func max_ammo(_id: String) -> int: return mx
+	# secondaries (combat.gd SECONDARY / PERKS): --sec-ready lights the HUD tag, the seeker shows 2 locks
+	const SECONDARY: Dictionary = preload("res://scripts/combat.gd").SECONDARY
+	const PERKS: Dictionary = preload("res://scripts/combat.gd").PERKS
+	var sec_off := {}
+	var sec_ready := OS.get_cmdline_user_args().has("--sec-ready")
+	func secondary_state() -> Dictionary:
+		var st := { id = current, name = SECONDARY[current].name, how = SECONDARY[current].how, on = true, ready = sec_ready, frac = 1.0 if sec_ready else 0.5, count = 0, max = 0 }
+		if current == "seeker_hive": st.max = 4; st.count = 2; st.ready = true
+		return st
 
 class MockPlayer extends CharacterBody3D:
 	var hook_target: Node3D = null

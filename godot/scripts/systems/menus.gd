@@ -5,7 +5,7 @@ extends Node
 ## Title screen ("UNLIKELY HEROES": Continue / New Game / Settings / Quit, plays Snd.music("title"))
 ##   shows on normal runs only. It holds the story's opening cutscene until a game is started:
 ##   New Game wipes the save and plays the intro, Continue loads the save and skips it.
-## Pause menu (Esc / pad Start): Resume, Settings, Restart from checkpoint, Quit to title.
+## Pause menu (Esc / pad Start): Resume, Settings, Moves / bot file / side jobs, Restart from checkpoint, Quit to title.
 ## Settings: look sensitivity, invert Y, master / music / sfx / voice volume, subtitles. Saved in
 ##   user://settings.cfg. Audio buses "Music", "SFX" and "Voice" are created at runtime if missing
 ##   and Snd's players are routed onto them.
@@ -15,6 +15,7 @@ extends Node
 const SETTINGS_PATH := "user://settings.cfg"
 const BUSES := ["Music", "SFX", "Voice"]
 const HD := preload("res://scripts/ui/hud_draw.gd")
+const Jobs := preload("res://scripts/systems/side_jobs.gd")
 const CYAN := Color(0.45, 0.95, 1.0)
 const GOLD := Color(1.0, 0.82, 0.3)
 const PAUSE_SIZE := Vector2(1160, 640)
@@ -516,7 +517,7 @@ func _build_ui() -> void:
 	pause_art.add_child(pause_buttons)
 	pause_buttons.add_child(_button("RESUME", close_pause, "play"))
 	pause_buttons.add_child(_button("SETTINGS", _open_settings, "sliders"))
-	pause_buttons.add_child(_button("MOVES & BOT FILE", _open_moves, "star"))
+	pause_buttons.add_child(_button("MOVES & BOT FILE" if Jobs.rows().is_empty() else "MOVES, BOTS & JOBS", _open_moves, "star"))
 	pause_buttons.add_child(_button("RESTART FROM CHECKPOINT", _restart_checkpoint, "restart"))
 	pause_buttons.add_child(_button("QUIT TO TITLE", _quit_to_title, "home"))
 	pause_buttons.add_child(_button("QUIT GAME", func(): Game.save(); get_tree().quit(), "power"))
@@ -681,6 +682,10 @@ func _draw_pause() -> void:
 	var x0 := cr.position.x + 26
 	HD.icon(ci, "flag", Vector2(x0 + 12, cr.position.y + 34), 14, GOLD)
 	HD.text(ci, font, Vector2(x0 + 36, cr.position.y + 42), "CURRENT JOB", 20, GOLD, 0, 5)
+	if not Jobs.rows().is_empty():   # side jobs done (the list is on the MOVES page's SIDE JOBS tab)
+		var jd: Vector2i = Jobs.done_count()
+		var jw := HD.text(ci, font, Vector2(cr.end.x - 26, cr.position.y + 42), "SIDE JOBS %d/%d" % [jd.x, jd.y], 20, Color(0.55, 1.0, 0.55), 2, 5)
+		HD.icon(ci, "star", Vector2(cr.end.x - 40 - jw, cr.position.y + 34), 12, Color(0.55, 1.0, 0.55))
 	var obj := ""
 	if Game.hud and "obj_text" in Game.hud: obj = Game.hud.obj_text
 	if obj == "": obj = "Explore Skyharbor."
@@ -692,6 +697,7 @@ func _draw_pause() -> void:
 	var counts: Array = Game.hud.collect_counts if Game.hud and "collect_counts" in Game.hud else []
 	for k in counts:
 		tiles.append([k[0], k[1], "%d/%d" % [k[2], k[3]], "LUCKY WASHERS" if k[0] == "washer" else ("PAGES" if k[0] == "page" else str(k[0]).to_upper())])
+
 	var tw := (cr.size.x - 52 - 16.0 * (tiles.size() - 1)) / maxf(1.0, tiles.size())
 	for i in tiles.size():
 		var tl: Array = tiles[i]
@@ -778,6 +784,7 @@ const MOVES := [
 	["STOMP", "hull", ["land on a bot"], "Come down on a ground bot from above to stomp it."],
 	["CLOSE CALL", "dash", ["@dash", "through a shot"], "Dash through a shot at the last moment: time slows for a breath."],
 	["RETURN TO SENDER", "boss", ["@melee", "a Scrap Roller"], "Wrench a Scrap Roller to bat it away: it blows up on the next bot it hits."],
+	["DODGER PING", "dodger", ["@ping", "when charged"], "Once Dodger flies: marks bots, stuns flyers, reveals hidden finds and shows the way when you're lost. Fight and explore to charge it."],
 ]
 ## [seen key, name, colour, how to beat it]
 const BOTS := [
@@ -785,6 +792,7 @@ const BOTS := [
 	["plated", "PLATED ROLLER", Color(0.75, 0.8, 0.9), "Bolts just TINK off. Crack the plates with a heavy hit (wrench, stomp, air slam, lobber), then finish it."],
 	["hornet", "TIN HORNET", Color(1.0, 0.8, 0.3), "Circles and shoots. When its red aim line freezes, sidestep or jump. Hit it while it charges to stagger it."],
 	["welder", "SPOT WELDER", Color(0.55, 0.85, 1.0), "Welds a line along the floor at you: hop the bead or step off the chalk. After three seams it overheats: wrench it then."],
+	["patch", "PATCH DRONE", Color(0.45, 1.0, 0.88), "Tapes itself to another bot: mends it and soaks your bolts. Hit the drone first (one hit snaps the tape), or wrench the bot to pop the bubble."],
 	["crew", "WORK CREW", Color(1.0, 0.75, 0.25), "Three hard-hats build barricades and fire rivets over them. Get round the side, and move when a hat lamp flares."],
 	["chief", "CREW CHIEF", Color(1.0, 0.45, 0.3), "Runs a squad. Step out of its red charge lane: if it hits a wall it is dazed and takes double damage."],
 	["crane", "CRANE BOT", Color(1.0, 0.35, 0.3), "Leave the red ring before the magnet drops, and wrench its Scrap Rollers back into the crane for big damage."],
@@ -792,7 +800,7 @@ const BOTS := [
 ## per device: keyboard, pad, touch
 const KEYS := {
 	jump = ["Space", "A", "JUMP"], dash = ["Shift", "B", "DASH"], melee = ["F", "X", "HIT"], hook = ["E", "Y", "USE"],
-	stick = ["A / D", "L-STICK", "STICK"],
+	ping = ["R", "RB", "PING"], stick = ["A / D", "L-STICK", "STICK"],
 }
 
 var moves_root: Control
@@ -813,8 +821,10 @@ func _build_moves() -> void:
 	card.draw.connect(_draw_card.bind(card))
 	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 10); card.add_child(v)
 	var top := HBoxContainer.new(); top.add_theme_constant_override("separation", 12); v.add_child(top)
-	for t in [["MOVES", "moves", "up"], ["BOT FILE", "bots", "boss"]]:
-		var b := _button(t[0], _moves_show.bind(t[1]), t[2]); b.custom_minimum_size = Vector2(300, 58)
+	var tabs := [["MOVES", "moves", "up"], ["BOT FILE", "bots", "boss"]]
+	if not Jobs.rows().is_empty(): tabs.append(["SIDE JOBS", "jobs", "flag"])   # systems/side_jobs.gd
+	for t in tabs:
+		var b := _button(t[0], _moves_show.bind(t[1]), t[2]); b.custom_minimum_size = Vector2(300 if tabs.size() < 3 else 262, 58)
 		b.set_meta("tab", t[1]); top.add_child(b); moves_tabs.append(b)
 	var fill := Control.new(); fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL; top.add_child(fill)
 	var back := _button("BACK", _close_moves, "home"); back.custom_minimum_size = Vector2(240, 58); top.add_child(back)
@@ -853,11 +863,11 @@ func _moves_show(tab: String) -> void:
 	moves_dev = _device()
 	moves_hint.text = ["Left / right: page    Up / down or mouse wheel: scroll    Esc: back", "D-pad left / right: page    Up / down: scroll    B: back", "Tap a tab to switch pages    Drag to scroll    BACK to return"][moves_dev]
 	for c in moves_list.get_children(): c.queue_free()
-	var rows: Array = MOVES if tab == "moves" else BOTS
+	var rows: Array = MOVES if tab == "moves" else (BOTS if tab == "bots" else Jobs.rows())
 	for i in rows.size():
 		var row := Control.new(); row.custom_minimum_size = Vector2(1070, 100)
 		row.mouse_filter = Control.MOUSE_FILTER_PASS   # drags fall through to the scroll (touch)
-		row.draw.connect((_draw_move_row if tab == "moves" else _draw_bot_row).bind(row, rows[i]))
+		row.draw.connect((_draw_move_row if tab == "moves" else (_draw_bot_row if tab == "bots" else _draw_job_row)).bind(row, rows[i]))
 		moves_list.add_child(row)
 	moves_scroll.scroll_vertical = 0
 	for b in moves_tabs:
@@ -868,7 +878,9 @@ func _moves_input(e: InputEvent) -> bool:
 	if e.is_action_pressed("ui_down"): moves_scroll.scroll_vertical += 96; return true
 	if e.is_action_pressed("ui_up"): moves_scroll.scroll_vertical -= 96; return true
 	if e.is_action_pressed("ui_right") or e.is_action_pressed("ui_left"):
-		_moves_show("bots" if moves_tab == "moves" else "moves"); Snd.play("ui_move", -8); return true
+		var ids: Array = moves_tabs.map(func(b): return b.get_meta("tab"))
+		var k := ids.find(moves_tab) + (1 if e.is_action_pressed("ui_right") else -1)
+		_moves_show(ids[posmod(k, ids.size())]); Snd.play("ui_move", -8); return true
 	return false
 
 func _draw_move_row(row: Control, m: Array) -> void:
@@ -912,6 +924,23 @@ func _draw_bot_row(row: Control, b: Array) -> void:
 	HD.text(row, font, Vector2(r.position.x + 80, r.position.y + 32), b[1] if met else "? ? ?", 23, col.lightened(0.25), 0, 6)
 	_wrap(row, b[3] if met else "Not met yet. Its tips go here once you run into one.", Vector2(r.position.x + 80, r.position.y + 58), 960, 17)
 
+## a side job (systems/side_jobs.gd rows()): done / gold / to do, where it is, its best and its targets
+func _draw_job_row(row: Control, j: Dictionary) -> void:
+	_rows_drawn += 1
+	var r := Rect2(Vector2(4, 4), row.size - Vector2(8, 8))
+	var col: Color = GOLD if j.gold else (Color(0.55, 1.0, 0.55) if j.done else CYAN)
+	HD.panel(row, r, col, 12, 0.0, 0.92)
+	var bc := Vector2(r.position.x + 40, r.get_center().y)
+	HD.badge(row, bc, 24, col)
+	HD.icon(row, "star" if j.gold else j.icon, bc, 14, col)
+	var w := HD.text(row, font, Vector2(r.position.x + 80, r.position.y + 32), j.name, 23, col.lightened(0.25), 0, 6)
+	HD.text(row, body, Vector2(r.position.x + 92 + w, r.position.y + 31), j.where.to_upper(), 15, Color(0.8, 0.88, 1.0), 0, 4)
+	_wrap(row, j.goal, Vector2(r.position.x + 80, r.position.y + 58), 640, 17)
+	var tag: String = "GOLD!" if j.gold else ("DONE" if j.done else "NOT DONE")
+	HD.text(row, font, Vector2(r.end.x - 20, r.position.y + 34), tag, 24, col if j.done else Color(0.75, 0.8, 0.88), 2, 6)
+	if j.best != "": HD.text(row, font, Vector2(r.end.x - 20, r.position.y + 60), j.best, 18, Color.WHITE, 2, 5)
+	HD.text(row, body, Vector2(r.end.x - 20, r.position.y + 82), j.target, 13, Color(0.8, 0.88, 1.0), 2, 4)
+
 func _wrap(ci: CanvasItem, s: String, pos: Vector2, width: float, size: int) -> void:
 	ci.draw_multiline_string_outline(body, pos, s, HORIZONTAL_ALIGNMENT_LEFT, width, size, 2, 4, HD.INK)
 	ci.draw_multiline_string(body, pos, s, HORIZONTAL_ALIGNMENT_LEFT, width, size, 2, Color(0.9, 0.96, 1.0))
@@ -943,5 +972,11 @@ func _moves_test() -> void:
 	for i in 3: await get_tree().process_frame
 	var met := BOTS.filter(func(b): return bot_seen(b[0])).size()
 	var seen := BOTS.filter(func(b): return bot_seen(b[0])).map(func(b): return b[0])
-	print("[menus] moves page: %d moves, %d bots (%d met: %s), device %d, rows drawn %d, state %s" % [n1, moves_list.get_child_count(), met, ", ".join(seen), moves_dev, _rows_drawn, state])
+	var nb := moves_list.get_child_count()
+	var nj := 0
+	if moves_tabs.size() > 2:
+		_moves_show("jobs")
+		for i in 3: await get_tree().process_frame
+		nj = moves_list.get_child_count()
+	print("[menus] moves page: %d moves, %d bots (%d met: %s), %d side jobs, device %d, rows drawn %d, state %s" % [n1, nb, met, ", ".join(seen), nj, moves_dev, _rows_drawn, state])
 	if DisplayServer.get_name() == "headless": get_tree().quit()

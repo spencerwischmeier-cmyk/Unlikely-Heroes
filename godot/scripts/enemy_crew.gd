@@ -7,6 +7,8 @@ extends Node3D
 ##
 ## Spawning: main.spawn_bot("crew", pos, zone) calls Crew.spawn(); it returns this crew node, which
 ## counts as `dead` once all three rollers are down (so story waves can wait on it) and has die().
+## Behind the barricades the crew doesn't stand like statues: each one shuffles along its slot and
+## ducks back a step after being hit (`--no-bot-tactics` holds them still as before).
 
 const Member := preload("res://scripts/enemy_crew_roller.gd")
 const Barricade := preload("res://scripts/crew_barricade.gd")
@@ -132,7 +134,12 @@ func _line_up(target: Vector3, speed: float) -> void:
 			m.goal = ahead.global_position + back * SPACING
 
 func _hold_slot(m: CharacterBody3D, i: int) -> void:
-	if i < slots.size(): m.goal = slots[i]
+	if i < slots.size():
+		m.goal = slots[i]
+		if state == "hold" and not m.no_tactics:
+			var side := Vector3(line_n.z, 0, -line_n.x)
+			var tt := Time.get_ticks_msec() / 1000.0
+			m.goal += side * sin(tt * 0.9 + i * 2.1) * 0.4 - line_n * (0.9 if m.backoff > 0.0 else 0.0)
 	m.has_goal = true; m.speed_mul = 1.2; m.face_dir = line_n
 
 func _fire_turns(dt: float, gap: float, max_d: float) -> void:

@@ -376,3 +376,15 @@ func _draw_wheel() -> void:
 	HD.panel(ci, hr2, Color(0.45, 0.95, 1.0), 12, 0.12, 0.95)
 	HD.keycap(ci, Vector2(hr2.position.x + 12 + kw / 2, hy), "LB" if pad else "Q", false)
 	HD.text(ci, font, Vector2(hr2.position.x + 24 + kw, hy + 7), hint, 18, Color(0.9, 0.97, 1.0), 0, 5)
+	# the picked weapon's secondary (combat.gd SECONDARY): its name and how to do it, under the hint
+	if sel >= 0 and "SECONDARY" in c and c.usable(c.ORDER[sel]) and not c.sec_off.has(c.ORDER[sel]):
+		var sid: String = c.ORDER[sel]
+		var sc: Color = c.weapon_color(sid)
+		var sec: Dictionary = c.SECONDARY[sid]
+		var nw := font.get_string_size(sec.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+		var bw := body_font.get_string_size(sec.how, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
+		var sr := Rect2(O.x - (nw + bw + 56) / 2, hy + 26, nw + bw + 56, 32)
+		HD.panel(ci, sr, sc, 10, 0.12, 0.95)
+		HD.icon(ci, "star", Vector2(sr.position.x + 16, sr.get_center().y), 8, sc)
+		HD.text(ci, font, Vector2(sr.position.x + 30, sr.position.y + 22), sec.name, 16, sc.lightened(0.3), 0, 4)
+		HD.text(ci, body_font, Vector2(sr.position.x + 40 + nw, sr.position.y + 21), sec.how, 14, Color(0.88, 0.94, 1.0), 0, 4)

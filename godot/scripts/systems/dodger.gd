@@ -137,13 +137,22 @@ func _process(dt: float) -> void:
 	_tick_combo(dt)
 	_tick_ui(dt)
 
+## Dodger Ping (systems/dodger_ping.gd): fly to a spot for a moment, then back to the shoulder.
+var zip_t := 0.0
+var zip_to := Vector3.ZERO
+func ping_zip(to: Vector3, secs: float) -> void:
+	if state != "follow": return
+	zip_to = to; zip_t = secs
+
 func _follow(dt: float) -> void:
-	var goal := _target()
+	zip_t -= dt
+	var zipping := zip_t > 0.0
+	var goal := zip_to if zipping else _target()
 	var p := drone.global_position
-	if p.distance_to(goal) > 16.0:
+	if p.distance_to(goal) > 16.0 and not zipping:
 		FX.puff(goal, Color(0.6, 0.9, 1.0)); drone.global_position = goal; vel = Vector3.ZERO; return
 	# critically damped spring toward the shoulder spot
-	var k := 38.0
+	var k := 70.0 if zipping else 38.0
 	var acc := (goal - p) * k - vel * 2.0 * sqrt(k)
 	vel += acc * dt
 	drone.global_position = p + vel * dt
@@ -205,6 +214,8 @@ const CALLS := {
 	"boss_phase2": [["It ripped its own arm off. That's... commitment. Grind the track rail!"], ["Here we go again!"]],
 	"welder_seen": [["Spot Welder! It torches a line across the floor. Hop the bead when it gets to you!"],
 		["Welder! Watch the chalk line!", "Hot bead coming! Hop!", "Sparky's back. Feet up!"]],
+	"patch_seen": [["Patch Drone! It's taping that bot back together. Swat the drone first!"],
+		["Patcher! Get the little one!", "Cut the tape!", "Medic bot! Hit it first!"]],
 	"welder_vent": [["It's overheated and venting! Smack it while it cools off!"],
 		["Steam's up! Wrench it!", "It's cooling off, get in there!", "Overheated! Now!"]],
 	"chief_seen": [["That's the Crew Chief! Knock out the boss and the whole crew falls apart!"], ["The Chief again!"]],
@@ -213,8 +224,8 @@ const CALLS := {
 	"chief_down": [["Chief's down! Look at them run!"], ["Crew's scattering!"]],
 	"boss_quake": [["It's rearing up! Jump the shockwaves, jump!"], ["Jump! Jump!", "Shockwaves! Up, up!", "Rings again! Hop!"]],
 }
-const CALL_GAP := {"chief_seen": 999.0, "chief_rally": 9.0, "chief_dazed": 8.0, "chief_down": 999.0, "welder_seen": 25.0, "welder_vent": 10.0, "plated_seen": 25.0, "plated_crack": 12.0, "boss_phase2": 999.0, "boss_quake": 6.0}
-const CALL_FACE := {"chief_seen": "surprised", "chief_rally": "angry", "chief_dazed": "happy", "chief_down": "happy", "welder_seen": "surprised", "welder_vent": "happy", "plated_seen": "surprised", "plated_crack": "happy", "boss_phase2": "surprised", "boss_quake": "surprised"}
+const CALL_GAP := {"chief_seen": 999.0, "chief_rally": 9.0, "chief_dazed": 8.0, "chief_down": 999.0, "welder_seen": 25.0, "patch_seen": 25.0, "welder_vent": 10.0, "plated_seen": 25.0, "plated_crack": 12.0, "boss_phase2": 999.0, "boss_quake": 6.0}
+const CALL_FACE := {"chief_seen": "surprised", "chief_rally": "angry", "chief_dazed": "happy", "chief_down": "happy", "welder_seen": "surprised", "patch_seen": "surprised", "welder_vent": "happy", "plated_seen": "surprised", "plated_crack": "happy", "boss_phase2": "surprised", "boss_quake": "surprised"}
 static var _no_calls := OS.get_cmdline_user_args().has("--no-dodger-calls")
 ## voice file kind per call (`--no-call-voice`: text only, as before)
 ## combat events Vesk also has a line for (vesk_calls.gd kind)

@@ -297,6 +297,15 @@ static func icon(ci: CanvasItem, kind: String, c: Vector2, s: float, col: Color,
 		"home":   # quit to title: a little house
 			_shape(ci, c, s, [Vector2(0, -0.95), Vector2(0.9, -0.1), Vector2(0.65, -0.1), Vector2(0.65, 0.85), Vector2(-0.65, 0.85), Vector2(-0.65, -0.1), Vector2(-0.9, -0.1)], col, alpha)
 			ci.draw_rect(Rect2(c + Vector2(-0.2, 0.25) * s, Vector2(0.4, 0.6) * s), _fade(INK, alpha))
+		"dodger":   # Dodger Ping: the drone's egg shell with side jet pods, a dark lens and radar arcs in `col`
+			# (the lens stays ink + a white glint: Dodger's eye colour is never used on the HUD)
+			for sx in [-1.0, 1.0]:
+				_disc(ci, c + Vector2(sx * 0.78, 0.22) * s, s * 0.26, Color(0.72, 0.76, 0.84), alpha)
+			_shape(ci, c, s, _circle_pts(14, 0.66, Vector2(0, 0.05), 0.88), Color(0.92, 0.94, 0.98), alpha)
+			ci.draw_circle(c + Vector2(0, 0.02) * s, s * 0.3, _fade(INK, alpha), true, -1, true)
+			ci.draw_circle(c + Vector2(-0.09, -0.08) * s, s * 0.09, Color(1, 1, 1, 0.85 * alpha), true, -1, true)
+			for k in 2:
+				ci.draw_arc(c + Vector2(0, 0.05) * s, s * (0.86 + k * 0.2), -PI * 0.78, -PI * 0.22, 10, _fade(col, alpha * (0.9 - k * 0.35)), maxf(1.5, s * 0.1), true)
 		"power":   # quit game: power symbol
 			ci.draw_arc(c, s * 0.7, -PI * 0.3, PI * 1.3, 24, _fade(INK, alpha), s * 0.4, true)
 			ci.draw_arc(c, s * 0.7, -PI * 0.3, PI * 1.3, 24, _fade(col, alpha), s * 0.22, true)

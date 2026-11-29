@@ -124,7 +124,11 @@ func knock(v: Vector3) -> void:
 
 func damage(amount: float, point: Vector3, dir: Vector3) -> bool:
 	if state == "vent": amount *= 1.5      # overheated and wide open
-	return super.damage(amount, point, dir)
+	var killed := super.damage(amount, point, dir)
+	# hit while it hovers: it backs off to a spot further out (`--no-bot-tactics` off)
+	if not killed and not no_tactics and state == "hover" and player:
+		_pick_spot(player.global_position, 2.0)
+	return killed
 
 func can_startle() -> bool:
 	return state in ["hover", "arrive"]
@@ -152,7 +156,9 @@ func _physics_process(dt: float) -> void:
 			if spot_t <= 0.0 or global_position.distance_to(spot) < 0.6: _pick_spot(pp)
 			if st_t <= 0.0 and stun <= 0.0:
 				if combat.claim_aim(self, AIM_T + 1.4): _start_aim(pp)
-				else: st_t = randf_range(0.3, 0.6)
+				else:
+					st_t = randf_range(0.3, 0.6)
+					if not no_tactics and spot_t > 0.8 and randf() < 0.35: _pick_spot(pp)   # not its turn: drift somewhere new
 		"aim":
 			# hold still, torch flaring, mask down
 			var k := 1.0 - clampf(st_t / AIM_T, 0.0, 1.0)
@@ -203,9 +209,9 @@ func _probe_floor() -> void:
 		spot = Vector3(zone.get_center().x, floor_y, zone.get_center().y); spot_t = 1.5
 
 ## A spot to one side of Vesk, about six metres off, inside the zone.
-func _pick_spot(pp: Vector3) -> void:
-	var a := atan2(global_position.z - pp.z, global_position.x - pp.x) + randf_range(-1.1, 1.1)
-	var r := randf_range(5.0, 7.0)
+func _pick_spot(pp: Vector3, extra := 0.0) -> void:
+	var a := atan2(global_position.z - pp.z, global_position.x - pp.x) + randf_range(-1.1, 1.1) * (0.4 if extra > 0.0 else 1.0)
+	var r := randf_range(5.0, 7.0) + extra
 	spot = pp + Vector3(cos(a) * r, 0, sin(a) * r)
 	if zone.size.x > 0.0:
 		spot.x = clampf(spot.x, zone.position.x + 1.5, zone.end.x - 1.5)

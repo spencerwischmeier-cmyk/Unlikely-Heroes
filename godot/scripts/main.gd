@@ -9,6 +9,7 @@ const Hud := preload("res://scripts/hud.gd")
 const Roller := preload("res://scripts/enemy_roller.gd")
 const Hornet := preload("res://scripts/enemy_hornet.gd")
 const Welder := preload("res://scripts/enemy_welder.gd")
+const Patch := preload("res://scripts/enemy_patch.gd")
 const Chief := preload("res://scripts/enemy_chief.gd")
 const Story := preload("res://scripts/story.gd")
 var story: Node
@@ -151,7 +152,9 @@ func spawn_bot(kind: String, pos: Vector3, zone := Rect2()) -> Node3D:
 	if kind == "plated": kind = "roller"
 	# Spot Welder (`--no-welder` spawns a Tin Hornet instead)
 	if kind == "welder" and OS.get_cmdline_user_args().has("--no-welder"): kind = "hornet"
-	var b: Node3D = (Roller if kind == "roller" else Welder if kind == "welder" else Chief if kind == "chief" else Hornet).new()
+	# Patch Drone (`--no-patch`: nothing comes in its place)
+	if kind == "patch" and OS.get_cmdline_user_args().has("--no-patch"): return null
+	var b: Node3D = (Roller if kind == "roller" else Patch if kind == "patch" else Welder if kind == "welder" else Chief if kind == "chief" else Hornet).new()
 	b.combat = combat; b.player = player; b.zone = zone
 	if plated: b.set("plated", true)
 	add_child(b)
