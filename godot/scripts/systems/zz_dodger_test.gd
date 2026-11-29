@@ -31,6 +31,7 @@ var _clip := 0
 var _face := 0
 var _occl := 0
 var _lens := 0
+var _lmin := INF
 var _dmin := INF
 var _dmax := 0.0
 var _dsum := 0.0
@@ -108,7 +109,7 @@ func _reset(at: Vector3, yaw: float) -> void:
 		life.idle_t = 0.0; life.poi_on = false; life.poi_k = 0.0; life.hide_t = 0.0; life.hide_k = 0.0; life.reach = 0.7
 		life.side = 1.0; life.side_w = 1.0
 	for i in 40: _step(at, Vector3.ZERO, yaw, false)
-	_n = 0; _clip = 0; _face = 0; _occl = 0; _lens = 0; _dmin = INF; _dmax = 0.0; _dsum = 0.0; _us = 0
+	_n = 0; _clip = 0; _face = 0; _occl = 0; _lens = 0; _lmin = INF; _dmin = INF; _dmax = 0.0; _dsum = 0.0; _us = 0
 
 func _step(pos: Vector3, vel: Vector3, cam_yaw = null, count := true) -> void:
 	p.global_position = O + pos; p.velocity = vel; p.grounded = true
@@ -128,6 +129,7 @@ func _step(pos: Vector3, vel: Vector3, cam_yaw = null, count := true) -> void:
 	_dmin = minf(_dmin, dd); _dmax = maxf(_dmax, dd); _dsum += dd
 	if dd < 0.6: _face += 1
 	if dp.distance_to(c.global_position) < 1.0: _lens += 1
+	_lmin = minf(_lmin, dp.distance_to(c.global_position))
 	_sq.transform = Transform3D(Basis(), dp)
 	if not p.get_world_3d().direct_space_state.intersect_shape(_sq, 1).is_empty(): _clip += 1
 	# in the camera's sight line to Vesk's body: within his silhouette's width (~0.3 m) of a line from the
@@ -142,7 +144,7 @@ func _step(pos: Vector3, vel: Vector3, cam_yaw = null, count := true) -> void:
 
 func _put(k: String) -> void:
 	if not res.has(k): res[k] = {}
-	res[k][mode] = "clip %3d  face %3d  occl %3d  lens %3d  dist %.2f / %.2f / %.2f m  cost %.0f us" % [_clip, _face, _occl, _lens,
+	res[k][mode] = "clip %3d  face %3d  occl %3d  lens %3d (closest %.2f m)  dist %.2f / %.2f / %.2f m  cost %.0f us" % [_clip, _face, _occl, _lens, _lmin,
 		_dmin, _dsum / maxf(1, _n), _dmax, float(_us) / maxf(1, _n)]
 	if not tot.has(mode): tot[mode] = {clip = 0, face = 0, occl = 0, lens = 0, frames = 0, dmin = INF, dmax = 0.0, us = 0}
 	var T: Dictionary = tot[mode]

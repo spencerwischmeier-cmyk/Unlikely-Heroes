@@ -22,7 +22,7 @@ const Spots := preload("res://scripts/systems/landmark_banter.gd")
 const R := 0.3                  # Dodger's body radius for wall checks (0.75 scale egg + pods)
 const FACE_MIN := 0.78          # closest he comes to Vesk's head
 const HEAD_Y := 1.55
-const LENS_MIN := 1.25          # closest he comes to the camera
+const LENS_MIN := 1.7           # closest he comes to the camera
 
 var d: Node                     # systems/dodger.gd
 var phone := Device.phone()
@@ -171,13 +171,17 @@ func _goal(dt: float, pl: Node3D, head: Vector3) -> Vector3:
 	var idle_out := clampf((idle_t - 2.0) / 3.0, 0.0, 1.0) * reach
 	var lat := lerpf(0.72, 1.3, reach) + 0.25 * idle_out
 	# the camera pulled in close (a wall behind Vesk): come in tighter so he doesn't fill the lens
+	# (and drifts up and a little past him, further from the lens, rather than out to the side)
 	var lens := _lens()
-	if lens != Vector3.INF: lat *= clampf(lens.distance_to(head) / 3.6, 0.6, 1.0)
+	var near_k := 0.0
+	if lens != Vector3.INF: near_k = clampf((3.4 - lens.distance_to(head)) / 1.8, 0.0, 1.0)
+	lat *= lerpf(1.0, 0.6, near_k)
 	var up := lerpf(0.2, 0.45, reach) - 0.1 * minf(hs / 9.0, 1.0)
 	up = minf(up, free[2] - R - 0.15)                    # low ceilings
 	var g := head + right * side_w * lat + Vector3(0, up, 0)
 	g -= fwd * (0.15 + 0.3 * minf(hs / 9.0, 1.0)) * reach
 	g -= hv * 0.035                                       # trails the run a little
+	g += fwd * 0.75 * near_k + Vector3(0, 0.15 * near_k, 0)
 	# a lazy figure-eight drift so he never hangs dead still
 	g += right * sin(t * 0.63) * 0.12 * reach + Vector3(0, sin(t * 1.07) * 0.08, 0) + fwd * sin(t * 0.41) * 0.14 * reach
 	# idle: drifts a little toward whatever he's looking at
