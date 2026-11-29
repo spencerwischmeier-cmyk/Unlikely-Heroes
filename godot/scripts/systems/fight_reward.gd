@@ -3,7 +3,7 @@ extends CanvasLayer
 ##   Style bonus   flashy kills pay extra sprockets on the spot (a gold "STYLE" word and a nut burst):
 ##                 a Plated Roller's shell cracked by a wrench/stomp/slam, a kill within 2 s of a
 ##                 close-call dodge, a Return to Sender kill, and the final blow of a fight when it caps
-##                 a hit chain of 5+. Economy (2026-11-28): bot drops alone still buy the Plaza shop items
+##                 a hit chain of 5+, and a kill by a fight-space hazard (systems/hazards.gd: "env_kill"). Economy (2026-11-28): bot drops alone still buy the Plaza shop items
 ##                 at the same points as before; a stylish player picks up roughly 200-400 extra
 ##                 over the level (6 shells x30, 9 finishers x40 at most, 20 a Return to Sender), under a
 ##                 tenth of the ~5,000 the level drops, so the Thump Lobber comes about one fight earlier.
@@ -14,9 +14,9 @@ extends CanvasLayer
 
 const HD := preload("res://scripts/ui/hud_draw.gd")
 const STAMP_T := 3.4
-const BONUS := {"plated_smash": 3, "close_call_kill": 3, "sender_kill": 2, "final_blow": 4, "vent_kill": 2}   # extra nuts (x10 sprockets)
+const BONUS := {"plated_smash": 3, "close_call_kill": 3, "sender_kill": 2, "final_blow": 4, "vent_kill": 2, "env_kill": 2}   # extra nuts (x10 sprockets)
 const FINISH_CHAIN := 5      # the final blow pays only on a hit chain of at least this
-const WORDS := {"plated_smash": "SHELL SMASH!", "close_call_kill": "CLOSE CALL KILL!", "sender_kill": "RETURN TO SENDER!", "final_blow": "FINISHER!", "vent_kill": "COOLED OFF!"}
+const WORDS := {"plated_smash": "SHELL SMASH!", "close_call_kill": "CLOSE CALL KILL!", "sender_kill": "RETURN TO SENDER!", "final_blow": "FINISHER!", "vent_kill": "COOLED OFF!", "env_kill": "ENVIRONMENTAL!"}
 
 var off := OS.get_cmdline_user_args().has("--no-fight-reward")
 var log_on := OS.get_cmdline_user_args().has("--reward-log")
