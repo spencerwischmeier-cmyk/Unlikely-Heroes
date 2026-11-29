@@ -217,6 +217,7 @@ func hint_sign(text: String, pos: Vector3, yaw := 0.0, color := Color(1, 0.88, 0
 	var l := Label3D.new(); l.text = text; l.font_size = 48; l.pixel_size = 0.005
 	l.modulate = color; l.outline_size = 10; l.position = Vector3(0, 2.2, 0.08); l.width = 420.0
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.double_sided = false
+	l.set_meta("hint", true)
 	n.add_child(l)
 	var l2: Label3D = l.duplicate(); l2.rotation.y = PI; l2.position.z = -0.08; n.add_child(l2)
 
