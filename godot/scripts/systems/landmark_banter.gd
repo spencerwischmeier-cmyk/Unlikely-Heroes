@@ -40,7 +40,7 @@ func _ready() -> void:
 	debug = args.has("--banter-debug")
 	on = not args.has("--no-landmark-banter")
 	for a in args:
-		if a.begins_with("--traverse") or a.begins_with("--enemy-test") or a == "--story-auto": on = false
+		if a.begins_with("--traverse") or a.begins_with("--enemy-test") or (a == "--story-auto" and not OS.get_cmdline_user_args().has("--teach-pace")): on = false
 	# `--banter-test`: on even with test flags, and nothing read from / written to the save
 	test = args.has("--banter-test")
 	if test: on = true
