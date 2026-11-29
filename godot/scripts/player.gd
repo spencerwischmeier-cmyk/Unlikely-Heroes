@@ -680,6 +680,7 @@ func _muzzle() -> Vector3:
 	var t := skel.global_transform * skel.get_bone_global_pose(i)
 	return t.origin + t.basis.y.normalized() * 0.42
 
+var _no_wfeel := OS.get_cmdline_user_args().has("--no-weapon-feel")
 func _combat(dt: float, wish: Vector3) -> void:
 	if combat == null: return
 	# what's under the crosshair
@@ -690,7 +691,7 @@ func _combat(dt: float, wish: Vector3) -> void:
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
 	aim_point = hit.position if hit else from + dir * 150.0
 	if combat.try_fire(dt, Input.is_action_pressed("fire") and swing_hook == null and not Game.input_locked, _muzzle(), aim_point, dir):
-		weapon_kick = 1.0
+		weapon_kick = maxf(weapon_kick, float(combat.fire_kick) if not _no_wfeel else 1.0)   # each weapon kicks its own amount
 	# melee: a wide swing with a small lunge toward the nearest bot
 	melee_cd -= dt; combo_window -= dt
 	# a press a moment early (mid-swing) is kept and fires when the swing allows, so combos flow
@@ -880,6 +881,7 @@ func _pose_gun_arm(dt: float, aiming: bool) -> void:
 	arm_hold = lerpf(arm_hold, want, 1.0 - exp(-14.0 * dt))
 	if arm_hold < 0.02: return
 	var p := pitch_s * 0.8 + (0.0 if aiming else -0.15)
+	if not _no_wfeel: p += minf(weapon_kick, 2.0) * 0.12   # recoil: the forearm and hand jerk up and settle
 	var dirs := [Vector3(-0.18, -0.8, 0.45).normalized(), Vector3(0.12, sin(p), cos(p)).normalized(), Vector3(0.05, sin(p), cos(p)).normalized()]
 	var parent_b := skel.get_bone_global_pose(skel.get_bone_parent(arm_bones[0])).basis.orthonormalized()
 	for k in 3:
@@ -1022,7 +1024,7 @@ func _weapon_look(holder: Node3D, id: String, lv: int) -> void:
 func _update_weapon(dt: float) -> void:
 	if gun_bone < 0 or combat == null: return
 	held_weapon = combat.current
-	weapon_kick = maxf(0.0, weapon_kick - dt * 9.0)
+	weapon_kick = maxf(0.0, weapon_kick - dt * (9.0 if _no_wfeel else 7.0 + 4.0 * weapon_kick))
 	var t := skel.global_transform * skel.get_bone_global_pose(gun_bone)
 	var f := t.basis.y.normalized()
 	var up := body.global_transform.basis.y.normalized()
@@ -1030,6 +1032,8 @@ func _update_weapon(dt: float) -> void:
 	up = f.cross(right).normalized()
 	var b := Basis(right, up, f)
 	var origin := t.origin - f * 0.07 * weapon_kick
+	if not _no_wfeel and weapon_kick > 0.01:
+		b = b.rotated(right, -0.1 * minf(weapon_kick, 2.0))   # the muzzle flips up a touch
 	for id in weapon_models:
 		var h: Node3D = weapon_models[id]
 		h.visible = id == held_weapon
