@@ -59,7 +59,7 @@ func run() -> void:
 	Props.sphere(bot, 0.06, bot_light, Vector3(0, 0.62, 0.46))
 	Props.cyl(bot, 0.12, 0.03, M.std(Color(0.12, 0.12, 0.13), 0.6, 0.5), Vector3(0, 0.4, 0.52), Vector3(PI / 2, 0, 0))
 	var bot_head := bot_pos + U * 0.4
-	# the plate he pulled off it (in his right hand)
+	# the plate he pulled off it (in his left hand)
 	var plate := _plate()
 	var hand := _attach(vesk, plate)
 	var hold: float = float(C.start_args.get("shift-hold", 1.6))   # cs_drink time where the hand is up at his chest
@@ -74,6 +74,9 @@ func run() -> void:
 	C.fx(func(): Snd.at("mast_dish_powerup", tb + U * 6.0, -4))
 	vesk.look_point = rotor_at; dodger.look_target = null
 	dodger.look_dir = Vector2(0, 0.5)
+	# Dodger swoops down into the shot from the rotor
+	dodger.global_position = dpos + U * 4.0 + f * 2.0 + r * 2.0
+	C.tw(dodger, "global_position", dpos, 2.6, 1.6, Tween.TRANS_CUBIC, Tween.EASE_OUT)
 	await C.wait(2.4)
 	await C.say("sky_turbines_done_1", 0.5)
 	# 2. two-shot: Vesk, the scrapped bot at his feet, Dodger. He looks down at what's in his hand.
@@ -86,10 +89,10 @@ func run() -> void:
 	await C.wait(1.4)
 	# 3. the plate: insert, shallow focus, his thumb turns it over
 	var hp: Vector3 = hand.global_position
-	var ins := hp + f * 0.6 + r * 0.25 + U * 0.2
-	C.cut(ins, hp, 30.0)
+	var ins := hp + f * 0.95 + r * 0.3 + U * 0.25
+	C.cut(ins, hp, 32.0)
 	C.focus(1.0)
-	C.move(ins - f * 0.12, hp, 4.5, 27.0)
+	C.move(ins - f * 0.15, hp, 4.5, 28.0)
 	C.tw(plate, "rotation:z", 0.35, 2.0, 0.3)
 	var l1: float = C.say_async("cs_sh_vesk_1")
 	await C.wait(l1 * 0.45)
@@ -100,7 +103,7 @@ func run() -> void:
 	# 4. "You do." Dodger, flat and sure
 	var dv := (head - dpos).normalized()
 	var dperp := dv.cross(U).normalized()
-	C.cut(dpos + dv * 1.5 + f * 1.0 + U * 0.1, dpos, 32.0)
+	C.cut(dpos + (dv * 2.2 + f * 1.8).normalized() * 4.2 + U * 0.2, dpos, 30.0)
 	dodger.act("squint")
 	await C.say("cs_sh_dodger_1", 0.9)
 	# 5. a long beat on Vesk. He looks off over the clouds, not at either of them.
@@ -144,13 +147,14 @@ func run() -> void:
 	vesk.look_point = Vector3.INF; vesk.look_target = bot
 	C.turn_to(vesk, bot_pos, 0.3)
 	var gl: float = vesk.gesture("cs_stomp", 0.2, "idle")
-	await C.wait(maxf(0.45, gl * 0.4))
+	await C.wait(1.0 if gl > 0.0 else 0.45)   # the heel comes down about a second into cs_stomp
 	C.fx(func(): Snd.at("impact_metal", bot_head, 0); Snd.at("chars_bot_break", bot_head, -4); FX.sparks(bot_head + U * 0.2, Color(1, 0.7, 0.3), 14, 5.0))
 	C.setv(bot_light, "emission_energy_multiplier", 0.0)
 	C.setv(C, "shake", 0.6)
 	C.tw(bot, "rotation:x", 0.6, 0.15)
 	dodger.act("hop")
-	await C.wait(maxf(0.9, gl * 0.6))
+	await C.wait(1.3)
+	vesk.play("idle", 0.4)
 	# 9. Dodger floats down over the plate in Vesk's hand and reads the back of it
 	C.turn_to(vesk, stand + f * 3.0, 0.4)
 	vesk.gesture("cs_drink", 0.4, "idle"); vesk.hold_at = hold
@@ -227,14 +231,14 @@ func _plate() -> Node3D:
 	Props.label(p, "INSPECTED\nAPPROVED", Vector3(0, -0.008, 0), 44, Color(0.55, 0.12, 0.08), 0.0016, Vector3(PI / 2, 0, 0))
 	return p
 
-## put a prop in Vesk's right hand (the blaster grip bone); returns the node that follows the hand
+## put a prop in Vesk's left hand (the one cs_drink raises when he stands); returns the node that follows the hand
 func _attach(vesk: Node3D, prop: Node3D) -> Node3D:
 	var sk: Skeleton3D = vesk.get("sk")
 	if sk == null:
 		C.actor(prop, vesk.global_position + Vector3(0.3, 1.0, 0.3)); return prop
-	var ba := BoneAttachment3D.new(); ba.bone_name = "gun"; sk.add_child(ba)
+	var ba := BoneAttachment3D.new(); ba.bone_name = "mixamorig_LeftHand" if sk.find_bone("mixamorig_LeftHand") >= 0 else "gun"; sk.add_child(ba)
 	ba.add_child(prop)
-	prop.position = Vector3(0, 0.03, 0.06)
+	prop.position = Vector3(0, 0.1, 0.04)
 	return prop
 
 ## a floor point near p at about height y (rays down; falls back to p)
