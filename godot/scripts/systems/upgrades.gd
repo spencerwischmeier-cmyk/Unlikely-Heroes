@@ -111,7 +111,11 @@ func _restock_toast(zone: String) -> void:
 	for id in ITEMS:
 		if ITEMS[id].get("after", "") == zone and not Game.has(id): names.append(ITEMS[id].name)
 	if names.is_empty() or Game.hud == null or not Game.hud.has_method("toast_small"): return
-	get_tree().create_timer(4.0).timeout.connect(func(): Game.hud.toast_small("GIZMART RESTOCKED: " + ", ".join(names), Color(0.55, 1.0, 0.45)))
+	# a note, not a lesson: the teaching director slots it into a quiet moment (and drops it if none comes)
+	var show := func():
+		Game.hud.toast_small("GIZMART RESTOCKED: " + ", ".join(names), Color(0.55, 1.0, 0.45))
+		return 1.9
+	get_tree().create_timer(4.0).timeout.connect(func(): preload("res://scripts/systems/teach.gd").request("restock_" + zone, show, { prio = 3, ttl = 40.0, persist = false }))
 
 func _restock_log(zone: String) -> void:
 	for id in ITEMS:

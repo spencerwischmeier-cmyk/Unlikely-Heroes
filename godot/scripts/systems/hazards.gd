@@ -79,6 +79,18 @@ func _ready() -> void:
 	test_on = args.has("--hazard-test")
 	if off: set_physics_process(false); return
 	Game.bot_killed.connect(_on_killed)
+	Game.zone_entered.connect(_teach)
+
+## First fight with hazards after the junkyard (which teaches the wrench): one card on what they are for,
+## through the teaching director (systems/teach.gd), as the fight opens. Listed on the pause MOVES page after.
+func _teach(id: String) -> void:
+	if id == "junkyard" or not zones.has(id) or (zones[id].items as Array).is_empty() or test_on: return
+	var T := preload("res://scripts/systems/teach.gd")
+	if T.seen("hazards") or Game.hud == null or not Game.hud.has_method("toast"): return
+	var show := func():
+		Game.hud.toast("HAZARDS", "Fuel cans, steam grates and hanging crates fight for you: wrench or shoot one when bots crowd it.", Color(1.0, 0.7, 0.3), 5.5, "bolt")
+		return 6.0
+	T.request("hazards", show, { prio = 1, ttl = 20.0, fight_ok = true, dur = 6.0 })
 
 func _physics_process(dt: float) -> void:
 	_frames += 1

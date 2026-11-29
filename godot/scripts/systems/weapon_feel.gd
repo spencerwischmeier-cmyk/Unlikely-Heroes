@@ -17,6 +17,7 @@ extends Node
 
 const Device := preload("res://scripts/device.gd")
 const HD := preload("res://scripts/ui/hud_draw.gd")
+const Teach := preload("res://scripts/systems/teach.gd")
 
 var on := not OS.get_cmdline_user_args().has("--no-weapon-feel")
 var phone := Device.phone()
@@ -92,6 +93,10 @@ func _ready() -> void:
 	overlay.draw.connect(_draw_overlay)
 	layer.add_child(overlay)
 	combat.weapon_changed.connect(_on_equip)
+	# the starting Arc Lancer is in hand before this connects: its trick is taught once Dodger flies
+	if Teach.on() and not combat.sec_off.has("arc_lancer"):
+		if Game.is_complete("dodger_launch"): _on_equip.call_deferred("arc_lancer")
+		else: _lance_wait()
 
 # ---------------------------------------------------------------- materials (built once per colour)
 func _mat(c: Color, energy: float, billboard: bool, tex: Texture2D) -> StandardMaterial3D:
@@ -330,12 +335,30 @@ func _on_equip(id: String) -> void:
 	if Game.hud == null or not Game.hud.has_method("toast") or combat.sec_off.has(id): return
 	var seen = Game.data.get("sec_hints", {})
 	if not (seen is Dictionary): seen = {}
-	if seen.get(id, false): return
-	seen[id] = true; Game.data["sec_hints"] = seen
-	var sec: Dictionary = combat.SECONDARY[id]
-	var how: String = sec.how
-	if Device.touch(): how = how.replace("Press fire", "Tap FIRE").replace("fire", "FIRE")   # the on-screen button's name
-	Game.hud.toast("TRICK: " + sec.name, how + ".", combat.weapon_color(id), 4.5, HD.weapon_icon(id))
+	if seen.get(id, false) or Teach.seen("trick_" + id): return
+	# taught in the next calm moment after the weapon is first in hand (bought at Gizmart: right after the
+	# shop closes). The starting Arc Lancer waits until Dodger is flying: the junkyard teaches the basics.
+	if Teach.on() and id == "arc_lancer" and not Game.is_complete("dodger_launch"):
+		_lance_wait()
+		return
+	var show := func():
+		var s2 = Game.data.get("sec_hints", {})
+		if not (s2 is Dictionary): s2 = {}
+		s2[id] = true; Game.data["sec_hints"] = s2
+		var sec: Dictionary = combat.SECONDARY[id]
+		var how: String = sec.how
+		if Device.touch(): how = how.replace("Press fire", "Tap FIRE").replace("fire", "FIRE")   # the on-screen button's name
+		Game.hud.toast("TRICK: " + sec.name, how + ".", combat.weapon_color(id), 4.5, HD.weapon_icon(id))
+		return 5.0
+	Teach.request("trick_" + id, show, { prio = 1, dur = 5.0 })
+
+func _lance_wait() -> void:
+	if not Game.zone_cleared.is_connected(_lance_later): Game.zone_cleared.connect(_lance_later)
+
+func _lance_later(z: String) -> void:
+	if z != "dodger_launch": return
+	Game.zone_cleared.disconnect(_lance_later)
+	_on_equip("arc_lancer")
 
 var _ov_on := false
 var _vent_was := false

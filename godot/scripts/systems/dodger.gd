@@ -265,6 +265,8 @@ func _on_combat_event(kind: String, _at: Vector3) -> void:
 	else: Snd.line_started.emit("dodger_call_" + kind, "dodger", set_[i])
 	_emote(CALL_FACE.get(kind, "surprised"), 1.6)
 	if kind != "boss_quake": bark_cd = maxf(bark_cd, 3.0)
+	# a first sighting's "how to beat it" line is a teaching moment: the director spaces hints after it
+	if first and kind.ends_with("_seen"): preload("res://scripts/systems/teach.gd").note("call_" + kind, 4.5)
 
 ## Dodger's short line after Vesk led a shared moment (only if the air is clear by then)
 func _follow_up(kind: String) -> void:

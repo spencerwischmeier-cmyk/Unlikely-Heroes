@@ -15,6 +15,7 @@ extends Node
 
 const HD := preload("res://scripts/ui/hud_draw.gd")
 const Device := preload("res://scripts/device.gd")
+const Teach := preload("res://scripts/systems/teach.gd")
 const ACTION := "dodger_ping"
 const PING_COL := Color(0.62, 1.0, 0.35)     # lime (deliberately not Dodger's lens colour)
 const MAX := 100.0
@@ -112,7 +113,7 @@ func _process(dt: float) -> void:
 			var step := Vector2(p.x - last_pos.x, p.z - last_pos.z).length()
 			if step < 1.5: charge = minf(MAX, charge + step * 0.5)   # walking, riding, flying (not respawn jumps)
 		_track_stall(dt, p)
-		if not Game.data.collected.get(HINT_KEY, false) and since_unlock > 5.0: _tutorial()
+		if not Game.data.collected.get(HINT_KEY, false) and _tutorial_due(): _tutorial()
 		if Input.is_action_just_pressed(ACTION): try_ping()
 	last_pos = p
 	var full := charge >= MAX
@@ -123,9 +124,21 @@ func _process(dt: float) -> void:
 		if dr and dr.has_method("_emote"): dr._emote("happy", 1.0)
 	was_full = full
 
+## When to teach it. With the teaching director it waits for the Dock Plaza fight to be won (the first
+## breather after the launch, and the Cargo Docks ahead are where a ping pays off), or 3 minutes of flying
+## (a save that skipped ahead); without, 5 s after the launch as before.
+func _tutorial_due() -> bool:
+	if not Teach.on(): return since_unlock > 5.0
+	return Game.is_complete("plaza") or since_unlock > 180.0
+
 ## first use: Dodger explains it (voiced) and a toast names the button; the pip starts full
 func _tutorial() -> void:
-	if Snd.voice_player and Snd.voice_player.playing and since_unlock < 20.0: return
+	if not Teach.on():
+		if Snd.voice_player and Snd.voice_player.playing and since_unlock < 20.0: return
+		_tutorial_show(); return
+	Teach.request("dodger_ping", _tutorial_show, { prio = 1, dur = 7.5 })
+
+func _tutorial_show() -> float:
 	Game.data.collected[HINT_KEY] = true
 	charge = MAX
 	Snd.voice("dodger_pingFirst_1")
@@ -133,6 +146,7 @@ func _tutorial() -> void:
 	if dr and dr.has_method("_emote"): dr._emote("happy", 2.0)
 	if Game.hud and Game.hud.has_method("toast"):
 		Game.hud.toast("DODGER PING", "%s: Dodger marks bots, stuns flyers and sniffs out secrets. Charges as you fight and explore." % key_name(), PING_COL, 7.0, "dodger")
+	return 7.5
 
 ## how long Vesk has gone without getting any closer to the objective (fights and arrival reset it)
 func _track_stall(dt: float, p: Vector3) -> void:
@@ -149,7 +163,8 @@ func _track_stall(dt: float, p: Vector3) -> void:
 		stall_t += dt
 	if stall_t > STALL_T and charge >= MAX and not nudged:
 		nudged = true
-		if Game.hud and Game.hud.has_method("toast"): Game.hud.toast("LOST?", "%s: Dodger Ping shows the way." % key_name(), PING_COL, 4.0, "dodger")
+		if Game.hud and Game.hud.has_method("toast"):
+			Teach.request("lost", func(): Game.hud.toast("LOST?", "%s: Dodger Ping shows the way." % key_name(), PING_COL, 4.0, "dodger"), { prio = 2, ttl = 15.0, dur = 4.5, persist = false })
 
 func _objective() -> Variant:
 	if Game.hud and Game.hud.has_method("_objective_world"): return Game.hud._objective_world()
@@ -484,6 +499,7 @@ func _selftest() -> void:
 	var was_locked := not is_unlocked() if dr.state == "crashed" else true
 	dr.state = "follow"
 	Game.data.collected.erase(HINT_KEY)
+	Game.data.completed["%s:plaza" % Game.data.level] = true    # (the teaching director holds it until the plaza is won)
 	for i in 100:   # the tutorial waits ~5 s, and for a quiet moment in the voice channel
 		await get_tree().create_timer(0.25).timeout
 		if Game.data.collected.get(HINT_KEY, false): break
