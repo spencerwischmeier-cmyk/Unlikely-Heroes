@@ -10,6 +10,8 @@ extends Node
 ##   --qa-gate-hazards  a fuel can used up in HOLD THE GATE is back for the next try / wave
 ##   --qa-tip-job   (with --liberate=docks) no grateful-citizen tip walks into the Pop-Up Gallery while it runs
 ##   --qa-restart-job  pause menu > Restart from checkpoint during the Pop-Up Gallery calls the job off
+##   --qa-boss-ko   (with --story-from=yard --at=arena) knocked out three times in the Crane Bot fight: the fight,
+##                  its finale kit and the node count hold steady
 ##   --qa-pause      the pause menu (all pages) opened during HOLD THE GATE: the weld loop goes quiet
 ## `--qa-nodes` (any run, e.g. with --story-auto): samples the node / orphan / 3D-sound counts every 10 s and
 ## prints the trend at exit (leak watch).
@@ -32,6 +34,7 @@ func _ready() -> void:
 			"--qa-gate-hazards": _run.call_deferred(_gate_hazards)
 			"--qa-tip-job": _run.call_deferred(_tip_job)
 			"--qa-restart-job": _run.call_deferred(_restart_job)
+			"--qa-boss-ko": _run.call_deferred(_boss_ko)
 
 func _run(fn: Callable) -> void:
 	await _wait(1.5)
@@ -158,6 +161,31 @@ func _ko(which: String) -> void:
 	_check(not Game.input_locked, "input unlocked")
 	_check(is_equal_approx(Engine.time_scale, 1.0), "time scale back to 1 (%.2f)" % Engine.time_scale)
 	_check(Game.combat.hull == Game.combat.max_hull, "hull full after revive")
+
+# ---------------------------------------------------------------- knocked out in the boss fight
+func _boss_ko() -> void:
+	var st := Game.story
+	var ok := await _until(func(): return st.boss != null and is_instance_valid(st.boss) and st.boss.get("state") not in ["intro", ""] and st.boss.get("fin") != null, 40.0)
+	_check(ok, "boss fight on with its finale kit")
+	if not ok: return
+	var boss: Node3D = st.boss
+	await _wait(4.0)
+	var n0 := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+	for i in 3:
+		_knock_out()
+		await _until(func(): return _sys("Knockout").busy, 2.0)
+		await _until(func(): return not _sys("Knockout").busy, 6.0)
+		await _wait(3.0)
+		# walk back in: the arena spot
+		Game.player.respawn_pos = st.zones[st.index].boss_pos + Vector3(0, 0.2, 8); Game.player.respawn()
+		await _wait(3.0)
+	var fins := Game.main.find_children("*", "Node3D", false, false).filter(func(n): return n.get_script() == preload("res://scripts/chars/crane_finale.gd"))
+	_check(is_instance_valid(boss) and not boss.dead and st.active and st.boss == boss, "same boss fight still on")
+	_check(fins.size() == 1, "one finale kit (%d)" % fins.size())
+	_check(not Game.input_locked and is_equal_approx(Engine.time_scale, 1.0), "input and time scale back")
+	var n1 := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+	print("[qa]   nodes %d -> %d after 3 knockouts" % [n0, n1])
+	_check(n1 - n0 < 300, "no node pile-up (%+d)" % (n1 - n0))
 
 # ---------------------------------------------------------------- Restart from checkpoint mid job
 func _restart_job() -> void:
