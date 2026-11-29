@@ -244,6 +244,8 @@
  "hello": ["Welcome, welcome, valued customer! Gizmart has everything a hero needs!", "[cheerful] Ding ding! A shopper! Step right up!", "Back again? I knew you couldn't resist my selection!"],
  "buy": ["[delighted] Sold! Excellent choice! No refunds!", "Cha-ching! Pleasure doing business!", "A fine purchase! Your sprockets are safe with me. Forever."],
  "poor": ["[sympathetic] Ooh, not enough sprockets. Go smash some bots and come back!", "Sorry, friend. Gizmart does not do credit."],
- "bye": ["Come back soon, and bring sprockets!", "Thank you for shopping at Gizmart! Have a haywire-free day!"]
+ "bye": ["Come back soon, and bring sprockets!", "Thank you for shopping at Gizmart! Have a haywire-free day!"],
+ "upgrade": ["[delighted] Ooh, an upgrade! Installed with only minimal sparking!", "[proud] Bolted on and good as new! Well, good as slightly used!", "[fast salesman patter] A better you, for only all of your sprockets!"],
+ "restock": ["[excited] Fresh stock, just in! Gizmart restocks faster than Grudd breaks things!", "[cheerful] New shelves, new deals! Take a peek, valued customer!"]
 }
 }
