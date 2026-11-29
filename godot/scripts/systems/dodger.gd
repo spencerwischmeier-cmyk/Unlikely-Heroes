@@ -5,8 +5,12 @@ extends Node
 ## multi-kills) and barks: taunts, falls, grinds, Vesk's kills and overheats. His eye flickers orange
 ## when Shard 1 is read off the relay dish.
 ## Debug: --combo-demo fakes a chain of kills a second after the start (for screenshots).
+## Life layer (scripts/dodger_life.gd, `--no-dodger-life` for the old shoulder spring): organic follow that
+## keeps out of walls, Vesk's face and the camera's view of him, reactions to Vesk's big moments, and an idle
+## look-around. `--dodger-test` (systems/zz_dodger_test.gd) measures it against the old follow.
 
 const DroneActor := preload("res://scripts/cutscene/drone_actor.gd")
+const DodgerLife := preload("res://scripts/dodger_life.gd")
 const COMBO_TIME := 3.0
 const RATE_SCORES := [3, 5, 6, 7, 8, 9, 10]   # dodger_rate_1..7
 
@@ -31,6 +35,7 @@ var was_riding := false
 var was_hot := false
 var orange_t := 0.0
 var demo := false
+var life: RefCounted = null      # dodger_life.gd (null with --no-dodger-life)
 
 # UI
 var layer: CanvasLayer
@@ -71,6 +76,7 @@ func _ready() -> void:
 	Game.cutscene_started.connect(func(_id): if drone: drone.visible = false)
 	Game.cutscene_finished.connect(func(_id): if drone: drone.visible = true)
 	_build_ui()
+	if not args.has("--no-dodger-life"): life = DodgerLife.new(self)
 	if args.has("--combo-demo"): _combo_demo()
 
 func _place_start() -> void:
@@ -145,17 +151,24 @@ func ping_zip(to: Vector3, secs: float) -> void:
 	zip_to = to; zip_t = secs
 
 func _follow(dt: float) -> void:
+	if life: life.follow(dt); return
 	zip_t -= dt
 	var zipping := zip_t > 0.0
 	var goal := zip_to if zipping else _target()
 	var p := drone.global_position
-	if p.distance_to(goal) > 16.0 and not zipping:
+	# too far behind (a respawn, a long zip target, or the state went bad): pop back next to Vesk
+	if not (p.is_finite() and vel.is_finite()) or p.distance_to(goal) > (40.0 if zipping else 16.0):
 		FX.puff(goal, Color(0.6, 0.9, 1.0)); drone.global_position = goal; vel = Vector3.ZERO; return
-	# critically damped spring toward the shoulder spot
-	var k := 70.0 if zipping else 38.0
-	var acc := (goal - p) * k - vel * 2.0 * sqrt(k)
-	vel += acc * dt
-	drone.global_position = p + vel * dt
+	# critically damped spring toward the shoulder spot, solved exactly over the frame. (The old explicit
+	# step blew up past dt ~0.24 s with the zip stiffness; set pieces re-zip Dodger every tick, so one long
+	# frame - a hitch, a slow phone, --et-fast - sent him off to infinity and the renderer spammed
+	# "instance_set_transform: !v.is_finite()".)
+	var w := sqrt(70.0 if zipping else 38.0)
+	var x0 := p - goal
+	var j := vel + x0 * w
+	var e := exp(-w * dt)
+	drone.global_position = goal + (x0 + j * dt) * e
+	vel = (vel - j * (w * dt)) * e
 	# look at the nearest bot in a fight, else the way Vesk faces
 	var look_yaw: float = Game.player.get("face_yaw") if Game.player.get("face_yaw") != null else drone.rotation.y
 	var b := _nearest_bot(22.0)
@@ -291,6 +304,7 @@ func _on_kill(_bot: Node, pos: Vector3, _kind: String) -> void:
 	if combo in [3, 6, 10]: Snd.at("chars_dodger_happy", drone.global_position, -8, 0.05, 1.0)
 	meter.set_meta("pop", 1.0)
 	if combo in [3, 6, 10]: _bark("dodger", "combo", 0.8)
+	if life and combo in [3, 6, 10]: life.react("hop")
 	var pl := Game.player
 	var air: bool = not pl.is_on_floor() and pl.get("riding") != true
 	pending.append({ air = air, dist = pl.global_position.distance_to(pos) })

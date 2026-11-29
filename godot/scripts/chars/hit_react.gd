@@ -10,6 +10,11 @@ extends RefCounted
 ##              shudders, sparks and its eyes flicker (smoke wisps come from enemy.gd's _wear()).
 ##   death()    a few ways to go per type (pop apart, topple over, spin out, get launched by a heavy blow,
 ##              sputter down for hover bots), never the same one twice in a row for a type.
+## Sound (hr_*, art/sfx_new_features2.py; `--no-new-sfx2` puts back the older placeholders): a clank when the
+## panel pops off, a quiet sputter-and-crackle with the battered shudder (one at a time across all bots, near
+## the camera only), a sound per death (topple thud, spin-out whir, pop-apart burst, launch whoosh, a hover
+## bot's engine cutting out) and a falling whistle-wail when a bot goes over a ledge. Variants never repeat
+## back to back (Snd.pick) and the pitch varies a little.
 ## Cost: no new materials (the loose panel uses the bot's own paint and one shared mesh), death tweens on
 ## the bot itself, debris and sparks from the pooled FX/ScrapBurst; phones skip the in-between sparks.
 
@@ -38,15 +43,14 @@ static func on_hit(bot: Node, amount: float, point: Vector3, push: Vector3) -> v
 	bot.twist_v += clampf(side * 6.0, -1.0, 1.0) * (2.0 + 4.0 * p) + randf_range(-0.6, 0.6) * p
 	if bot.loose: bot.loose_v += randf_range(5.0, 9.0) * (1.0 if randf() < 0.5 else -1.0) * (0.5 + p)
 	if not bot.flier and bot.react_mass < 2.0 and bot.is_on_floor():
-		var edge := not _floor_at(bot, bot.global_position + push * 1.1)
 		if heavy:
 			# stagger: a hop back, a longer stun, and a shove that can carry it over an edge
 			bot.velocity += push * (1.0 + 1.2 * p) + Vector3(0, 1.6 + 1.0 * p, 0)
 			bot.stun = maxf(bot.stun, 0.3 + 0.05 * p)
 			bot.knocked_t = 1.8
 			bot.ledge_pos = bot.global_position
-		elif edge:
-			# light hits never shove a bot off a ledge: it teeters instead
+		elif not _floor_at(bot, bot.global_position + push * 1.1):
+			# light hits never shove a bot off a ledge: it teeters instead (the floor ray only for light hits)
 			bot.velocity.x *= 0.2; bot.velocity.z *= 0.2
 			bot.twist_v += 3.0
 	elif heavy:
@@ -63,13 +67,14 @@ static func _wear_stage(bot: Node, push: Vector3) -> void:
 	var c: Vector3 = bot.center()
 	if bot.wear_stage < 1:
 		# a panel pops off, and another is left hanging by a corner
-		Snd.at("chars_bot_break", c, -14, 0.15, 0.1)
+		_snd("hr_panel_pop", "chars_bot_break", c, -5.0, -14.0, 0.12, 0.08)
 		ScrapBurst.burst(bot.get_parent(), c + push * 0.2, 0.55 * bot.burst_scale, bot.chunk_mats, 2)
 		_hang_panel(bot, push)
 	if st >= 2:
 		FX.sparks(c, Color(1, 0.75, 0.35), 8, 4.0)
 		FX.wisp(c + Vector3(0, 0.3, 0), 0.8 * bot.burst_scale)
 		bot.hic_t = 0.4
+		_sputter(c)
 	bot.wear_stage = st
 
 static func _hang_panel(bot: Node, push: Vector3) -> void:
@@ -93,13 +98,22 @@ static func _hang_panel(bot: Node, push: Vector3) -> void:
 	bot.break_parts.append(hinge)
 
 ## Per physics tick (from enemy.tick_common): springs, the loose panel, the low-health shudder, ledge falls.
-static func tick(bot: Node, dt: float) -> void:
+## Returns false while the bot is at rest (springs settled, no loose panel, shudder or knock): nothing to
+## do or pose then (most bots, most ticks), so enemy.gd skips pose().
+static func tick(bot: Node, dt: float) -> bool:
 	var fl: Vector3 = bot.flinch; var fv: Vector3 = bot.flinch_v
+	var tw: float = bot.twist; var twv: float = bot.twist_v
+	if bot.loose == null and bot.wear_stage < 2 and bot.shudder <= 0.0 and bot.knocked_t <= 0.0 and bot.tumble == 0.0 \
+			and fl.length_squared() < 1e-8 and fv.length_squared() < 1e-6 and absf(tw) < 1e-4 and absf(twv) < 1e-3:
+		if fl == Vector3.ZERO and fv == Vector3.ZERO and tw == 0.0 and twv == 0.0: return false
+		bot.flinch = Vector3.ZERO; bot.flinch_v = Vector3.ZERO; bot.twist = 0.0; bot.twist_v = 0.0
+		return true     # one last pose at exactly rest
 	fv += (-fl * 240.0 - fv * 17.0) * dt
 	fl = (fl + fv * dt).limit_length(0.35)
 	bot.flinch = fl; bot.flinch_v = fv
-	bot.twist_v += (-bot.twist * 150.0 - bot.twist_v * 10.0) * dt
-	bot.twist = clampf(bot.twist + bot.twist_v * dt, -0.7, 0.7)
+	twv += (-tw * 150.0 - twv * 10.0) * dt
+	bot.twist_v = twv
+	bot.twist = clampf(tw + twv * dt, -0.7, 0.7)
 	if bot.loose:
 		var sp: float = Vector2(bot.velocity.x, bot.velocity.z).length()
 		bot.loose_v += (-(bot.loose_a - 0.25) * 55.0 - bot.loose_v * 2.5 + sin(bot.t * 13.0) * sp * 2.0) * dt
@@ -111,14 +125,18 @@ static func tick(bot: Node, dt: float) -> void:
 		if bot.hic_t <= 0.0:
 			bot.hic_t = randf_range(1.2, 2.2); bot.shudder = 0.28
 			if not _phone: FX.sparks(bot.center() + Vector3(0, 0.3, 0), Color(1, 0.8, 0.4), 4, 2.5)
+			if randf() < 0.5: _sputter(bot.center())
 	bot.shudder = maxf(0.0, bot.shudder - dt)
 	bot.knocked_t = maxf(0.0, bot.knocked_t - dt)
-	if bot.flier or bot.react_mass >= 2.0: return
+	if bot.flier or bot.react_mass >= 2.0: return true
 	if bot.is_on_floor():
 		bot.tumble = 0.0
-		return
+		return true
 	# knocked off an edge: it tumbles and flails, then breaks up below the ledge
 	if bot.knocked_t > 0.0 and bot.ledge_pos != Vector3.INF and bot.global_position.y < bot.ledge_pos.y - 1.6:
+		if bot.tumble == 0.0 and not bot.has_meta("hr_fell"):
+			bot.set_meta("hr_fell", true)
+			Snd.at("hr_ledge_fall", bot.center(), -1.0, 0.1, 0.25)
 		bot.tumble += dt * 9.0
 		bot.knocked_t = maxf(bot.knocked_t, 0.5)
 		if bot.global_position.y < bot.ledge_pos.y - 6.0:
@@ -126,6 +144,7 @@ static func tick(bot: Node, dt: float) -> void:
 				bot.combat.drop_nuts(bot.ledge_pos + Vector3(0, 0.6, 0), bot.nuts); bot.nuts = 0
 			bot.death_mode = "pop"
 			bot.die()
+	return true
 
 ## Model transform extras on top of enemy.gd's lean and squash.
 static func pose(bot: Node) -> void:
@@ -159,6 +178,8 @@ static func death(bot: Node) -> void:
 	if bot.last_hit >= HEAVY: opts.append("launch")
 	var v: String = bot.death_mode if bot.death_mode != "" else pick(bot, opts)
 	if v == "pop" or bot.model == null:
+		# a ledge fall ends in a pop far below: its whistle already said it
+		if not bot.has_meta("hr_fell"): Snd.at("hr_popapart", bot.center(), -4.0, 0.1, 0.05)
 		bot._burst(); bot.queue_free(); return
 	FX.stop(bot.kill_stop() * 0.8)
 	var m: Node3D = bot.model
@@ -175,10 +196,12 @@ static func death(bot: Node) -> void:
 		"topple":
 			dur = 0.36
 			FX.sparks(c, Color(1, 0.8, 0.4), 8, 4.0)
-			Snd.at("chars_bot_break", c, -10, 0.15, 0.05)
+			Snd.at("chars_bot_break", c, -10 if not Snd.has_sound("hr_topple") else -16, 0.15, 0.05)
 			tw.tween_property(m, "rotation", r0 + axis * 1.45, dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 			tw.tween_property(m, "position", p0 + inv * (push * 0.35) + Vector3(0, -0.15, 0), dur)
-			tw.tween_callback(func(): FX.dust(bot.global_position, 6, 0.8)).set_delay(dur - 0.02)
+			tw.tween_callback(func():
+				FX.dust(bot.global_position, 6, 0.8)
+				Snd.at("hr_topple", bot.global_position + Vector3(0, 0.4, 0), -2.0, 0.1, 0.05)).set_delay(dur - 0.02)
 		"spin":
 			dur = 0.46
 			var dist := _clear(bot, push, 1.4)
@@ -188,7 +211,7 @@ static func death(bot: Node) -> void:
 			tw.tween_property(m, "position:y", p0.y, dur * 0.5).set_ease(Tween.EASE_IN).set_delay(dur * 0.45)
 			if not _phone:
 				for i in 3: tw.tween_callback(func(): FX.sparks(bot.center(), Color(1, 0.75, 0.3), 5, 4.0)).set_delay(0.08 + i * 0.12)
-			Snd.at("chars_hornet_dive" if bot.flier else "roller_roll", c, -8, 0.2, 0.05)
+			_snd("hr_spinout", "chars_hornet_dive" if bot.flier else "roller_roll", c, -3.0, -8.0, 0.15, 0.05)
 		"launch":
 			dur = 0.42
 			var dist := _clear(bot, push, 3.2)
@@ -198,11 +221,12 @@ static func death(bot: Node) -> void:
 			tw.tween_property(bot, "global_position:y", gp.y + 0.1, dur * 0.5).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN).set_delay(dur * 0.5)
 			tw.tween_property(m, "rotation", r0 + axis * 6.5, dur)
 			FX.sparks(c, Color(1, 0.95, 0.7), 12, 7.0)
+			Snd.at("hr_launch", c, -2.0, 0.12, 0.05)
 		"sputter":
 			dur = 0.44
 			var drop := _drop_to(bot)
 			FX.smoke_trail(c, 0.7)
-			Snd.at("os_hiss", c, -10, 0.2, 0.05)
+			_snd("hr_hornet_drop", "os_hiss", c, -3.0, -10.0, 0.12, 0.05)
 			tw.tween_property(bot, "global_position:y", gp.y - drop, dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 			tw.tween_property(m, "rotation", r0 + axis * 0.9 + Vector3(0, 2.5, 0), dur)
 			if not _phone: tw.tween_callback(func(): FX.smoke_trail(bot.center(), 0.7)).set_delay(dur * 0.5)
@@ -233,3 +257,16 @@ static func _drop_to(bot: Node) -> float:
 	var q := PhysicsRayQueryParameters3D.create(p, p + Vector3(0, -5, 0)); q.collision_mask = 1
 	var hit: Dictionary = bot.get_world_3d().direct_space_state.intersect_ray(q)
 	return clampf(p.y - (hit.position as Vector3).y - 0.3, 0.0, 4.0) if hit else 1.5
+
+## ---- Sound
+
+## n (a new hr_* set) at db_new, or the older placeholder at db_old when the new set is switched off
+static func _snd(n: String, fallback: String, at: Vector3, db_new: float, db_old: float, pv: float, gap: float) -> void:
+	if Snd.has_sound(n): Snd.at(n, at, db_new, pv, gap)
+	else: Snd.at(fallback, at, db_old, pv, gap)
+
+## the battered sputter: quiet, near the camera only, and never more than one every 2 s across all bots
+static func _sputter(at: Vector3) -> void:
+	var cam := Snd.get_viewport().get_camera_3d()
+	if cam and cam.global_position.distance_to(at) > 26.0: return
+	Snd.at("hr_sputter", at, -11.0, 0.15, 2.0)

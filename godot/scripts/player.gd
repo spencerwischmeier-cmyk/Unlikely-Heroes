@@ -134,6 +134,7 @@ var kick_n := Vector3.ZERO   # the wall last kicked off (no kicking the same wal
 var land_age := 9.0          # time on the ground since the last landing
 var air_hs := 0.0            # horizontal speed while airborne
 var land_hs := 0.0           # speed he came down with on the last real landing (what a perfect landing keeps)
+var perfect_n := 0           # perfect landings so far (Dodger cheers each one: systems/dodger_life.gd polls it)
 const PERFECT_WIN := 0.12
 const PERFECT_CAP := 13.0
 # slide: keep holding dash at the end of a ground dash to drop into a slide (low enough for gaps, keeps
@@ -420,7 +421,7 @@ func _physics_process(dt: float) -> void:
 		for b in level.bouncers:
 			if Vector2(global_position.x - b.pos.x, global_position.z - b.pos.z).length() < 1.15 and absf(global_position.y - b.pos.y) < 0.6:
 				velocity.y = b.power; grounded = false; jumps = 1; jump_cut = true; long_jump = false; coyote = 0.0
-				b.squash = 1.0; Snd.play("bounce_pad", -1); slam = 0
+				b.squash = 1.0; Snd.play(Snd.alt(b.get("snd", "bounce_pad"), "bounce_pad"), -1); slam = 0
 
 	# --- fell off ---
 	if global_position.y < -25.0:
@@ -465,6 +466,7 @@ func _perfect_landing() -> void:
 	if keep <= hv.length(): return
 	hv = hv.normalized() * keep
 	velocity.x = hv.x; velocity.z = hv.y
+	perfect_n += 1
 	FX.dust(global_position, 4, 0.6)
 	if Snd.has_sound("move_perfect_land"): Snd.play("move_perfect_land", -8, 0.03, 0.0)
 	else: Snd.play("dash", -12, 0.05, 0.0, 1.3)

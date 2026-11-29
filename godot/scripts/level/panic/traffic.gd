@@ -75,7 +75,15 @@ var cars: Array = []          # { lane, d, speed, side, up, hue, mode: "lane"|"h
 var car_mm: MultiMesh
 var ships: Array = []         # { node, glow: MeshInstance3D, p0, p1, p2, dur, u, puff_t, scale, big }
 var puffs: MultiMesh
-var puff_data: Array = []     # { pos: Vector3, vel: Vector3, age: float, life: float, size: float, col: Color }
+# contrail and smoke puffs, one slot each (packed arrays: a Dictionary per puff made the per-frame loop over
+# all 1400 slots cost most of a millisecond on the PC)
+var pf_pos := PackedVector3Array()
+var pf_vel := PackedVector3Array()
+var pf_age := PackedFloat32Array()
+var pf_life := PackedFloat32Array()   # 0 = free slot
+var pf_size := PackedFloat32Array()
+var pf_col := PackedColorArray()
+var puff_live := 0
 var puff_next := 0
 var haywire_t := 9.0
 var ship_t := 1.0
@@ -277,8 +285,9 @@ var _puff_half: bool = Device.tier() != "pc" and not OS.get_cmdline_user_args().
 var _puff_dt := 0.0
 var _trail_gap: float = 1.5 if (_puff_half and Device.phone()) else 1.0
 var _puff_frame := 0
-var _time_it := OS.get_cmdline_user_args().has("--traffic-time")   # prints the puff loop cost every 300 frames
+var _time_it := OS.get_cmdline_user_args().has("--traffic-time")   # prints the puff and car loop costs every 300 frames
 var _puff_us := 0
+var _cars_us := 0
 var _puff_n := 0
 var _frame := 0
 func _cars(dt: float, pp: Vector3) -> void:
@@ -372,35 +381,46 @@ func _build_puffs() -> void:
 	mmi.custom_aabb = AABB(Vector3(-3000, -2000, -3000), Vector3(6000, 4000, 6000))
 	mmi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(mmi)
-	puff_data.resize(MAX_PUFFS)
+	pf_pos.resize(MAX_PUFFS); pf_vel.resize(MAX_PUFFS); pf_age.resize(MAX_PUFFS); pf_life.resize(MAX_PUFFS)
+	pf_size.resize(MAX_PUFFS); pf_col.resize(MAX_PUFFS)
+	pf_age.fill(1.0); pf_life.fill(0.0); pf_size.fill(0.0); pf_col.fill(Color(1, 1, 1, 0))
 	for i in MAX_PUFFS:
-		puff_data[i] = { pos = Vector3.ZERO, vel = Vector3.ZERO, age = 1.0, life = 0.0, size = 0.0, col = Color(1, 1, 1, 0) }
 		puffs.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 0.001), Vector3(0, -3000, 0)))
 	puff_buf.resize(MAX_PUFFS * 16); puff_buf.fill(0.0)
 	for i in MAX_PUFFS: _put(puff_buf, i * 16, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 0.001), Vector3(0, -3000, 0)))
 
 func _puff(pos: Vector3, vel: Vector3, col: Color, size: float, life: float) -> void:
-	var p: Dictionary = puff_data[puff_next]
+	var i := puff_next
 	puff_next = (puff_next + 1) % MAX_PUFFS
-	p.pos = pos; p.vel = vel; p.age = 0.0; p.life = life; p.size = size; p.col = col
+	if pf_life[i] <= 0.0: puff_live += 1
+	pf_pos[i] = pos; pf_vel[i] = vel; pf_age[i] = 0.0; pf_life[i] = life; pf_size[i] = size; pf_col[i] = col
 
 func _puffs(dt: float) -> void:
+	if puff_live <= 0: return
+	puff_dirty = true
 	for i in MAX_PUFFS:
-		var p: Dictionary = puff_data[i]
-		if p.life <= 0.0: continue
-		puff_dirty = true
-		p.age += dt
-		var u: float = p.age / p.life
+		var life := pf_life[i]
+		if life <= 0.0: continue
+		var age := pf_age[i] + dt
+		var u := age / life
+		var o := i * 16
 		if u >= 1.0:
-			p.life = 0.0
-			_put(puff_buf, i * 16, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 0.001), Vector3(0, -3000, 0)))
+			pf_life[i] = 0.0; puff_live -= 1
+			puff_buf[o] = 0.001; puff_buf[o + 1] = 0.0; puff_buf[o + 2] = 0.0; puff_buf[o + 3] = 0.0
+			puff_buf[o + 4] = 0.0; puff_buf[o + 5] = 0.001; puff_buf[o + 6] = 0.0; puff_buf[o + 7] = -3000.0
+			puff_buf[o + 8] = 0.0; puff_buf[o + 9] = 0.0; puff_buf[o + 10] = 0.001; puff_buf[o + 11] = 0.0
 			continue
-		p.pos += p.vel * dt
-		var s: float = p.size * (0.6 + u * 1.8)
-		_put(puff_buf, i * 16, Transform3D(Basis.IDENTITY.scaled(Vector3(s, s, s)), p.pos))
-		var c: Color = p.col
-		puff_buf[i * 16 + 12] = c.r; puff_buf[i * 16 + 13] = c.g; puff_buf[i * 16 + 14] = c.b
-		puff_buf[i * 16 + 15] = c.a * (1.0 - u) * minf(1.0, u * 8.0 + 0.2)
+		pf_age[i] = age
+		var pos := pf_pos[i] + pf_vel[i] * dt
+		pf_pos[i] = pos
+		var sc := pf_size[i] * (0.6 + u * 1.8)
+		# a uniform scale at pos (the same 3x4 rows _put writes); the basis is diagonal
+		puff_buf[o] = sc; puff_buf[o + 1] = 0.0; puff_buf[o + 2] = 0.0; puff_buf[o + 3] = pos.x
+		puff_buf[o + 4] = 0.0; puff_buf[o + 5] = sc; puff_buf[o + 6] = 0.0; puff_buf[o + 7] = pos.y
+		puff_buf[o + 8] = 0.0; puff_buf[o + 9] = 0.0; puff_buf[o + 10] = sc; puff_buf[o + 11] = pos.z
+		var c := pf_col[i]
+		puff_buf[o + 12] = c.r; puff_buf[o + 13] = c.g; puff_buf[o + 14] = c.b
+		puff_buf[o + 15] = c.a * (1.0 - u) * minf(1.0, u * 8.0 + 0.2)
 
 # ------------------------------------------------------------------ the exodus
 func _ship_model(kind: String) -> Node3D:
@@ -514,7 +534,9 @@ func _process(dt: float) -> void:
 	t += dt
 	var pl: Node3D = Game.player
 	var pp: Vector3 = pl.global_position if pl else Vector3.ZERO
+	var _tc := Time.get_ticks_usec() if _time_it else 0
 	_cars(dt, pp)
+	if _time_it: _cars_us += Time.get_ticks_usec() - _tc
 	if not headless: car_mm.buffer = car_buf
 	_ships(dt, pp)
 	puff_dirty = false
@@ -526,5 +548,7 @@ func _process(dt: float) -> void:
 		_puffs(_puff_dt); _puff_dt = 0.0
 	if _time_it:
 		_puff_us += Time.get_ticks_usec() - _t0; _puff_n += 1
-		if _puff_n >= 300: print("[traffic-time] puffs %.3f ms avg a frame" % (_puff_us / 1000.0 / _puff_n)); _puff_us = 0; _puff_n = 0
+		if _puff_n >= 300:
+			print("[traffic-time] puffs %.3f ms, cars %.3f ms avg a frame (%d puffs live)" % [_puff_us / 1000.0 / _puff_n, _cars_us / 1000.0 / _puff_n, puff_live])
+			_puff_us = 0; _cars_us = 0; _puff_n = 0
 	if puff_dirty and not headless: puffs.buffer = puff_buf

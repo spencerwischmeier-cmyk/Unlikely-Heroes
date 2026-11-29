@@ -11,6 +11,7 @@ func _ready() -> void:
 		elif a.begins_with("--draw-audit-under="): _under = a.substr(19)
 		elif a.begins_with("--draw-audit="): on = true; radius = float(a.substr(13))
 		if a.begins_with("--draw-audit-yaw="): _yaw = float(a.substr(17))
+		if a == "--iu-audit": on = true; _iu = true
 	if not on: return
 	await get_tree().create_timer(3.0).timeout
 	# wait for the static batcher to finish so the counts match what the player sees
@@ -25,8 +26,43 @@ func _ready() -> void:
 		for i in 6: await get_tree().process_frame
 		var c3 := get_viewport().get_camera_3d()
 		if c3: _planes = c3.get_frustum()
-	_audit(radius)
+	if _iu: _iu_audit()
+	else: _audit(radius)
 	get_tree().quit()
+
+## `--iu-audit`: counts the pieces that take shader instance-uniform slots (the compat renderer has 4096
+## in all; past that pieces read another piece's values), by shader and by where they live
+var _iu := false
+func _iu_audit() -> void:
+	var by_sh := {}
+	var by_at := {}
+	var total := 0
+	for g in get_tree().root.find_children("*", "GeometryInstance3D", true, false):
+		var gi := g as GeometryInstance3D
+		var mats: Array = [gi.material_override, gi.material_overlay]
+		if gi is MeshInstance3D and (gi as MeshInstance3D).mesh:
+			var mi := gi as MeshInstance3D
+			for i in mi.mesh.get_surface_count(): mats.append(mi.get_surface_override_material(i)); mats.append(mi.mesh.surface_get_material(i))
+		var slots := 0
+		var name_ := ""
+		var seen := {}
+		for m in mats:
+			if not (m is ShaderMaterial) or (m as ShaderMaterial).shader == null or seen.has(m): continue
+			seen[m] = true
+			var sh: Shader = (m as ShaderMaterial).shader
+			var n := sh.code.count("instance uniform")
+			if n > 0: slots += n; name_ = sh.resource_path.get_file() if sh.resource_path != "" else "(built) " + sh.code.substr(0, 20)
+		if slots == 0: continue
+		total += slots
+		by_sh[name_] = by_sh.get(name_, 0) + slots
+		var parts := String(gi.get_path()).split("/")
+		var k := "/".join(parts.slice(3, 6)) if parts.size() > 5 else String(gi.get_path())
+		k = RegEx.create_from_string("[0-9@]+").sub(k, "#", true)
+		by_at[k] = by_at.get(k, 0) + slots
+	print("[iu] total %d slots (limit 4096)" % total)
+	for k in by_sh: print("[iu] shader %-28s %d" % [k, by_sh[k]])
+	var rows := by_at.keys(); rows.sort_custom(func(a, b): return by_at[a] > by_at[b])
+	for k in rows.slice(0, 30): print("[iu] %5d  %s" % [by_at[k], k])
 
 ## `--draw-audit-under=<node name>` also lists the first 40 drawn pieces under that node (size, distance, range)
 var _under := ""

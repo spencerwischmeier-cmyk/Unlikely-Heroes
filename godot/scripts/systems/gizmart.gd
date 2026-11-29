@@ -13,15 +13,16 @@ const ITEMS := {
 	"scatter_bloom": { name = "SCATTER BLOOM", price = 300, kind = "Weapon",
 		desc = "Fires a fan of petal-shaped shrapnel. Close range, big bloom. Point-blank blasts shove bots back." },
 	"thump_lobber": { name = "THUMP LOBBER", price = 600, kind = "Weapon",
-		desc = "Lobs bouncing thump-bombs over cover. Arcs, bounces, thumps. Press again to pop it in the air." },
+		desc = "Lobs bouncing thump-bombs over cover. Arcs, bounces, thumps. {fire} again to pop it in the air." },
 	"seeker_hive": { name = "SEEKER HIVE", price = 900, kind = "Weapon",
-		desc = "Releases a swarm of homing micro-drones. Hold fire to lock on, let go to send them." },
+		desc = "Releases a swarm of homing micro-drones. Hold {fire} to lock on, let go to send them." },
 }
 const RANGE := 2.8
 const Upg := preload("res://scripts/systems/upgrades.gd")
 const MAX_ROWS := 4
 const GizmartActor := preload("res://scripts/chars/gizmart_actor.gd")
 const Device := preload("res://scripts/device.gd")
+const HintDev := preload("res://scripts/level/hint_devices.gd")
 
 var kiosks: Array = []        # { node: Node3D, spot: Dictionary, front: Vector3 }
 var near := -1
@@ -151,6 +152,17 @@ func _close() -> void:
 	Input.mouse_mode = prev_mouse
 	Snd.play("ui_back", -4)
 	if not (Snd.voice_player and Snd.voice_player.playing): Snd.bark("gizmart", "bye")
+
+## A blurb with its "{fire}" button worded for the device in hand (hint_devices.gd's rule: touch, pad, keyboard),
+## e.g. "Click again" / "Pull RT again" / "Tap FIRE again". The token may start a sentence or sit mid-sentence.
+func _desc(d: String) -> String:
+	if not d.contains("{fire}"): return d
+	var dev := HintDev.device()
+	var start := HintDev.pick({ kb = "Click", pad = "Pull RT", touch = "Tap FIRE" }, dev)
+	var mid := HintDev.pick({ kb = "the mouse button", pad = "RT", touch = "FIRE" }, dev)
+	var i := d.find("{fire}")
+	var sentence_start := i == 0 or d.substr(maxi(0, i - 2), 2) == ". "
+	return d.replace("{fire}", start if sentence_start else mid)
 
 ## A weapon from ITEMS or an upgrade from systems/upgrades.gd (its price follows the difficulty).
 func _item(id: String) -> Dictionary:
@@ -530,7 +542,7 @@ func _draw_row(b: Button, id: String) -> void:
 	var tr := Rect2(nx + nw + 12, r.position.y + 20, tw, 22)
 	b.draw_colored_polygon(HD.rrect(tr, 8), Color(wc.darkened(0.55), 0.9 * a))
 	HD.text(b, font, Vector2(tr.get_center().x, tr.position.y + 16), tag, 13, wc.lightened(0.3), 1, 0, a)
-	b.draw_multiline_string(bf, Vector2(nx, r.position.y + 62), it.desc, HORIZONTAL_ALIGNMENT_LEFT, 470, 16, 2, Color(0.78, 0.92, 0.82, a))
+	b.draw_multiline_string(bf, Vector2(nx, r.position.y + 62), _desc(String(it.desc)), HORIZONTAL_ALIGNMENT_LEFT, 470, 16, 2, Color(0.78, 0.92, 0.82, a))
 	# price tag / owned stamp
 	var pc := Vector2(r.end.x - 92, r.get_center().y)
 	if owned:

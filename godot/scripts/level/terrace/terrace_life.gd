@@ -77,10 +77,28 @@ func _physics_process(dt: float) -> void:
 			_lift_snd = 1.2
 			Snd.at("terrace_updraft", p.global_position, -6, 0.1, 0.0)
 
+## the terrace's middle (where its moving dressing is); past FAR_D from it the dressing animates every
+## other frame (poses come from _t, so nothing drifts; `--no-life-lod` animates every frame)
+var _mid := Vector3.INF
+const FAR_D := 75.0
+var _skip_dt := 0.0
+static var _no_lod: bool = OS.get_cmdline_user_args().has("--no-life-lod")
+
 func _process(dt: float) -> void:
 	_t += dt
+	if _mid == Vector3.INF:
+		var acc := Vector3.ZERO; var n_ := 0
+		for g in gulls: acc += to_global(g.c); n_ += 1
+		for s_ in swingers: if is_instance_valid(s_.node): acc += (s_.node as Node3D).global_position; n_ += 1
+		for f in fans: acc += to_global(f.pos); n_ += 1
+		_mid = acc / n_ if n_ > 0 else global_position
+	var pl: Node3D = Game.player
+	if not _no_lod and pl and pl.global_position.distance_to(_mid) > FAR_D and Engine.get_process_frames() % 2 == 1:
+		kettle_t -= dt; _skip_dt += dt
+		return
 	for f in fans:
-		if f.rotor: (f.rotor as Node3D).rotate_y(dt * 11.0)
+		if f.rotor: (f.rotor as Node3D).rotate_y((dt + _skip_dt) * 11.0)
+	_skip_dt = 0.0
 	for s in swingers:
 		var n: Node3D = s.node
 		n.rotation.z = sin(_t * s.speed + s.phase) * s.amp
@@ -123,4 +141,4 @@ func _process(dt: float) -> void:
 	if kettle_t <= 0.0:
 		kettle_t = randf_range(18.0, 30.0)
 		if p and to_local(p.global_position).distance_to(kettle_pos) < 26.0:
-			Snd.at("terrace_kettle", to_global(kettle_pos), -4, 0.05, 0.0)
+			Snd.at("terrace_kettle", to_global(kettle_pos), -13, 0.05, 0.0)

@@ -24,6 +24,8 @@ extends Node
 ##   switches (Array of {pos: Vector3, yaw: float, label: String}) for "activate",
 ##   guards (Array of {rect: Rect2, y: float, roller: int, hornet: int}) bots spawned when an
 ##     "activate" zone starts, progress_text (objective text while switching, "%d/%d" is filled in),
+##   driver (String) name of a system node that runs the switches' extras (see driver()); per switch it may
+##     read more keys (systems/sky_zones.gd: hold, squad, stand; zone: squads),
 ##   skippable (bool) this zone may be skipped if the player reaches a later `skip_to` zone first,
 ##   skip_to (bool) entering this zone early skips the skippable zones before it,
 ##   banner (String) clear banner, default "AREA CLEAR" ("" for none; reach zones default to none),
@@ -205,6 +207,8 @@ func _begin(z: Dictionary) -> void:
 				switches.append(sw)
 			for g in z.get("guards", []):
 				_spawn_in(g.rect, g.get("y", 0.0), g)
+			var d := driver(z)
+			if d and d.has_method("begin"): d.begin(z)
 			_progress(z)
 			if list.is_empty(): _clear(z)
 		"setpiece":
@@ -246,7 +250,22 @@ func _progress(z: Dictionary) -> void:
 	var txt: String = z.get("progress_text", z.get("objective", "") + " (%d/%d)")
 	Game.objective_set.emit(z.id, txt % [switched, total])
 
+## The zone's `driver` system (a node under Main, e.g. "SkyZones", systems/sky_zones.gd) runs its switches'
+## extras: begin(z) when the zone starts, thrown(z, sw) -> true when it takes the switch over (a spin-up) and
+## calls switch_done(z, sw) itself once the switch has finished.
+func driver(z: Dictionary) -> Node:
+	var id: String = z.get("driver", "")
+	if id == "" or Game.main == null: return null
+	var d: Node = Game.main.get_node_or_null(id)
+	return d if d and d.has_method("thrown") and not d.get("off") else null
+
 func _switched(z: Dictionary, sw: Node3D) -> void:
+	if not active or zones[index] != z: return
+	var d := driver(z)
+	if d and d.thrown(z, sw): return
+	switch_done(z, sw)
+
+func switch_done(z: Dictionary, sw: Node3D) -> void:
 	if not active or zones[index] != z: return
 	switched += 1
 	var total: int = z.get("switches", []).size()

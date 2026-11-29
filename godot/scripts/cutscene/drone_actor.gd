@@ -8,6 +8,10 @@ extends Node3D
 ##   emote("happy" | "angry" | "surprised" | "sad" | "smug" | "sleepy" | "neutral", seconds)
 ##   look_dir: a direction (-1..1 on x/y); he turns his whole head toward it (he wanders on his own otherwise).
 ##   eye_color, orange (0..1, Grudd's broadcast flicker), hover (bob), tilt (extra body tilt), dim (0..1 eye fade)
+##   body-language layer (all default to rest; the follower's systems/dodger_life.gd drives them, cutscenes may too):
+##   pose_pos / pose_rot (extra model offset / rotation: hops, spins, flinches), aperture (lens size multiplier,
+##   like an iris opening or closing; never its colour), squint (0..1 extra top-lid close), jet_lean (x/z tilt of
+##   the jet flames, they swing against his acceleration like little fins), jet_kick (extra jet power, a puff)
 ## The old shell is kept as models/chars/dodger_body_old.glb.
 
 const M := preload("res://scripts/mats.gd")
@@ -59,6 +63,13 @@ var _wander_t := 1.0
 var _blink := 2.5
 var _bob_t := randf() * 10.0
 var _burst := 0.0             # jet burst on a new face (decays)
+var pose_pos := Vector3.ZERO
+var pose_rot := Vector3.ZERO
+var aperture := 1.0
+var squint := 0.0
+var jet_lean := Vector2.ZERO
+var jet_kick := 0.0
+var _jet_holders: Array = []
 
 func _ready() -> void:
 	model = Node3D.new(); model.name = "DodgerModel"; add_child(model)
@@ -88,7 +99,7 @@ func _ready() -> void:
 ## A glowing flame cone under each jet pod (points down; length follows the jet power).
 func _build_jets() -> void:
 	for p in NOZZLES:
-		var holder := Node3D.new(); holder.position = p; model.add_child(holder)
+		var holder := Node3D.new(); holder.position = p; model.add_child(holder); _jet_holders.append(holder)
 		for layer in 2:
 			var c := CylinderMesh.new(); c.top_radius = 0.05 if layer == 0 else 0.026; c.bottom_radius = 0.004
 			c.height = 0.15 if layer == 0 else 0.08; c.radial_segments = 12; c.rings = 1
@@ -136,7 +147,7 @@ func _tick_face(dt: float) -> void:
 	var bl := 0.0
 	if _blink < 0.13: bl = 1.0 - absf(_blink - 0.065) / 0.065
 	if _blink <= 0.0: _blink = randf_range(2.0, 5.0) if randf() > 0.2 else 0.25
-	var top_c := clampf(maxf(cur[0], bl), 0.0, 1.0)
+	var top_c := clampf(maxf(cur[0] + squint * (1.0 - cur[0]) * 0.6, bl), 0.0, 1.0)
 	var bot_c := clampf(maxf(cur[1], bl * 0.6), 0.0, 1.0)
 	(lid_top.get_parent() as Node3D).rotation = Vector3(lerpf(-PI * 0.5, PI * 0.47, top_c), 0, 0)
 	lid_top.rotation = Vector3(0, 0, cur[2])
@@ -144,7 +155,7 @@ func _tick_face(dt: float) -> void:
 	lid_bot.rotation = Vector3(0, 0, PI - cur[2] * 0.5)
 	lid_top.visible = top_c > 0.02; lid_bot.visible = bot_c > 0.02
 	# lens shape: size, squash (wide and flat = squint/grin, tall = startled) and a small raise/drop
-	var s: float = cur[3]
+	var s: float = cur[3] * aperture
 	lens.scale = Vector3(s * cur[4], 0.45, s * cur[5])
 	lens.position.y = cur[6]
 	# no pupil: he glances by turning his whole head (small saccades unless told where to look)
@@ -170,9 +181,9 @@ func _process(dt: float) -> void:
 	var rat: float = cur[12]
 	var shake := Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * 0.012 * rat
 	model.position = (Vector3(sin(_bob_t * 1.6) * float(cur[16]), bob - float(cur[13]), 0) + shake) * hover \
-		+ Vector3(0, _burst * 0.06 * hover, 0)
+		+ Vector3(0, _burst * 0.06 * hover, 0) + pose_pos
 	model.rotation = Vector3(sin(t * 1.3) * 0.05 * hover + tilt.x + cur[7] - _head_look.y * 0.22 + randf_range(-0.04, 0.04) * rat,
-		tilt.y + _head_look.x * 0.3, sin(_bob_t * 1.7) * 0.08 * hover + tilt.z + cur[8] + sin(_bob_t * 1.6) * float(cur[16]) * 2.5)
+		tilt.y + _head_look.x * 0.3, sin(_bob_t * 1.7) * 0.08 * hover + tilt.z + cur[8] + sin(_bob_t * 1.6) * float(cur[16]) * 2.5) + pose_rot
 	var c := eye_color
 	if orange > 0.01:
 		_flick -= dt
@@ -184,7 +195,8 @@ func _process(dt: float) -> void:
 	eye_mat.albedo_color = Color.BLACK; eye_mat.emission = c; eye_mat.emission_energy_multiplier = e
 	eye_light.light_color = c; eye_light.light_energy = 0.8 * (1.0 - dim) * glow
 	# jets: flicker, follow the mood's power and bursts; die out when he's down (hover 0)
-	var pw: float = (cur[9] + _burst * 1.4) * hover
+	var pw: float = (cur[9] + _burst * 1.4 + jet_kick) * hover
+	for h in _jet_holders: (h as Node3D).rotation = Vector3(jet_lean.x, 0, jet_lean.y)
 	if face == "sad" and fmod(t, 1.7) < 0.12: pw *= 0.15        # sad: the jets sputter
 	if face == "angry": pw *= 0.8 + 0.5 * absf(sin(t * 23.0))    # angry: the jets roar in hard pulses
 	for f in jets:

@@ -29,6 +29,9 @@ const SHOW_D_PC := 105.0
 static var _lite_k: float = 1.0 if OS.get_cmdline_user_args().has("--no-lite-extra") else Device.reach()
 ## `--crowd-time`: prints the average cost of the people-vs-people push every 300 frames
 var _time_it := OS.get_cmdline_user_args().has("--crowd-time")
+## people far out of range (frozen anyway) are looked at every 5-8 frames instead of every frame;
+## `--no-crowd-skip` checks them all every frame, as before
+var _no_skip := OS.get_cmdline_user_args().has("--no-crowd-skip")
 var _sep_us := 0
 var _sep_n := 0
 static var ACTIVE_D: float = ACTIVE_D_PC * _lite_k
@@ -255,7 +258,7 @@ func _spawn(zone: Dictionary, role: String, species_ := "") -> Dictionary:
 		speed = 5.0, anim = "", role = role, active = true, luggage = null, slot = -1, flee_from = Vector3.ZERO,
 		run_clip = "run" if rng.randf() < 0.6 else "run2", rate = rng.randf_range(0.9, 1.12), threat_t = rng.randf(), want_path = false,
 		dest = Vector2i(-1, -1), react = "look",
-		meshes = node.find_children("*", "MeshInstance3D", true, false), near = true, shad = true, adt = 0.0, phase = people.size() % 3 }
+		meshes = node.find_children("*", "MeshInstance3D", true, false), near = true, shad = true, adt = 0.0, phase = people.size() % 3, skip = 0 }
 	if role == "evac":
 		p.luggage = _luggage(node, 1.7)
 		p.luggage.visible = false
@@ -380,6 +383,7 @@ func _step(p: Dictionary, dt: float, pp: Vector3) -> void:
 		p.t -= dt
 		if p.t <= 0.0: _respawn(p, pp)
 		return
+	if p.skip > 0: p.skip -= 1; return
 	var d := Vector2(p.pos.x - pp.x, p.pos.z - pp.z).length()
 	var act := d < ACTIVE_D and absf(p.pos.y - pp.y) < 30.0
 	if act != p.active:
@@ -388,7 +392,10 @@ func _step(p: Dictionary, dt: float, pp: Vector3) -> void:
 	p.node.visible = d < SHOW_D
 	_lod(p, d, dt)
 	# far away people stand still, except those on their way somewhere (evacuees must still reach the queue)
-	if not act and p.state != "walk": return
+	if not act and p.state != "walk":
+		# well out of range and standing still: look again in a few frames (staggered), not every frame
+		if d > ACTIVE_D + 6.0 and not _no_skip: p.skip = 4 + (int(p.node.get_instance_id()) + Engine.get_process_frames()) % 4
+		return
 	# threats: a bot close by makes people duck and run (queuers just flinch)
 	p.threat_t -= dt
 	if p.threat_t <= 0.0:
