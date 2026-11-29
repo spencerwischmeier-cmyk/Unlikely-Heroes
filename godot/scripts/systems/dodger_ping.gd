@@ -256,7 +256,7 @@ func _reveal(o: Vector3) -> int:
 		for c in sec.caches:
 			if not c.get("open", true): n += _add_reveal(c.pos + Vector3(0, 0.6, 0), "star", Color(1.0, 0.85, 0.4), o)
 	for x in get_tree().get_nodes_in_group("ping_reveal"):
-		if x is Node3D and x.is_visible_in_tree(): n += _add_reveal(x.global_position, String(x.get_meta("ping_icon", "star")), PING_COL, o)
+		if x is Node3D and x.is_visible_in_tree() and x.get("dead") != true: n += _add_reveal(x.global_position, String(x.get_meta("ping_icon", "star")), PING_COL, o)
 	return n
 
 ## returns 1 if it counts as a find (crates show, but only treasure counts for Dodger's line)
