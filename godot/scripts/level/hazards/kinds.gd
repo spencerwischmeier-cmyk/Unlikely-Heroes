@@ -153,8 +153,8 @@ class VoltBarrel extends Hazard:
 		state = "fuse"; fuse = t
 		set_target(false)
 		warn = FX.warn_ring(global_position, R, t, Color(0.3, 0.9, 1.0))
-		Snd.at("roller_fuse", center(), -2, 0.1, 0.0)
-		Snd.at("mast_spark", center(), -6, 0.1, 0.0)
+		Snd.at(Snd.alt("hz_volt_fuse", "roller_fuse"), center(), -2, 0.1, 0.06)
+		Snd.at("mast_spark", center(), -8, 0.1, 0.06)
 
 	func tick(dt: float, _fight: bool) -> void:
 		if state == "gone": gone_t += dt
@@ -180,7 +180,7 @@ class VoltBarrel extends Hazard:
 		FX.ring(global_position + Vector3(0, 0.1, 0), Color(0.35, 0.9, 1.0), 1.3)
 		FX.sparks(c, Color(0.55, 0.95, 1.0), 24, 9.0)
 		FX.shake(0.9)
-		Snd.at("explode_big", c, 0, 0.1, 0.0)
+		Snd.at(Snd.alt("hz_volt_blast", "explode_big"), c, 0, 0.1, 0.12)   # a chain of barrels doesn't stack blasts
 		for e in bots_near(c, R):
 			var b: Node3D = e[0]
 			var f := clampf(1.0 - float(e[1]) / R, 0.0, 1.0)
@@ -257,7 +257,7 @@ class SteamVent extends Hazard:
 	func hiss(dur: float) -> void:
 		state = "hiss"; t = dur
 		for s in slots: (s as MeshInstance3D).material_override = warm_mat
-		Snd.at("os_hiss" if not water else "fountain", center(), -3, 0.1, 0.0)
+		Snd.at(Snd.alt("hz_vent_hiss" if not water else "hz_sprinkler_prime", "os_hiss" if not water else "fountain"), center(), -3, 0.12, 0.25)
 
 	func tick(dt: float, fight: bool) -> void:
 		match state:
@@ -283,8 +283,8 @@ class SteamVent extends Hazard:
 		column.emitting = true
 		pad.pos = global_position + Vector3(0, 0.08, 0)
 		if Game.level and not (pad in Game.level.bouncers): Game.level.bouncers.append(pad)
-		Snd.at("welder_vent_steam" if not water else "gardens_waterfall", center(), 0, 0.1, 0.0)
-		Snd.at("terrace_updraft", center(), -6, 0.1, 0.0)
+		Snd.at(Snd.alt("hz_vent_blast" if not water else "hz_geyser_blast", "welder_vent_steam" if not water else "gardens_waterfall"), center(), 0, 0.1, 0.25)
+		Snd.at("terrace_updraft", center(), -8, 0.1, 0.25)
 		FX.ring(global_position + Vector3(0, 0.1, 0), Color(0.8, 0.92, 1.0), 0.6)
 		_launch_step()
 
@@ -370,7 +370,7 @@ class HangingCargo extends Hazard:
 		state = "creak"; t = 0.22
 		set_target(false)
 		Snd.at("docks_rope_creak", center(), 0, 0.1, 0.0)
-		Snd.at("hook_latch", center(), -2, 0.1, 0.0)
+		Snd.at(Snd.alt("hz_cargo_latch", "hook_latch"), center(), -1, 0.1, 0.05)
 		FX.sparks(center() + Vector3(0, 0.7, 0), Color(1, 0.8, 0.4), 10, 4.0)
 		return false
 
@@ -400,7 +400,7 @@ class HangingCargo extends Hazard:
 		var c := global_position + Vector3(0, 0.3, 0)
 		FX.dust(global_position, 14, 1.6); FX.ring(c, Color(1, 0.8, 0.45), 1.0)
 		FX.shake(1.0)
-		Snd.at("yard_crate_land", c, 2, 0.1, 0.0); Snd.at("land_heavy", c, 0, 0.1, 0.0)
+		Snd.at(Snd.alt("hz_cargo_crash", "yard_crate_land"), c, 1, 0.08, 0.1); Snd.at("land_heavy", c, -2, 0.1, 0.1)
 		for e in bots_near(c, CRUSH, 2.6):
 			var b: Node3D = e[0]
 			var out: Vector3 = b.global_position - global_position; out.y = 0
@@ -422,7 +422,7 @@ class HangingCargo extends Hazard:
 		if state != "down": return
 		state = "winch"; t = 0.0
 		solid_body.collision_layer = 0
-		Snd.at("os_winch", center(), -4, 0.1, 0.0)
+		Snd.at(Snd.alt("hz_cargo_winch", "os_winch"), center(), -3, 0.1, 0.3)
 
 ## ------------------------------------------------------------------ magnet crane
 class MagnetCrane extends Hazard:
@@ -474,8 +474,8 @@ class MagnetCrane extends Hazard:
 		face.material_override = Look.mat("glow:#7fd8ff:7")
 		lamp.material_override = Look.mat("glow:#ffd23a:6")
 		warn = FX.warn_ring(global_position, PULL, t, Color(0.4, 0.7, 1.0))
-		Snd.at("magnet_hum", global_position + Vector3(0, 4, 0), 2, 0.05, 0.0)
-		Snd.at("docks_crane_motor", global_position + Vector3(0, 4, 0), -4, 0.05, 0.0)
+		Snd.at(Snd.alt("hz_magnet_charge", "magnet_hum"), global_position + Vector3(0, 4, 0), 1, 0.05, 0.2)
+		Snd.at("docks_crane_motor", global_position + Vector3(0, 4, 0), -6, 0.05, 0.2)
 		return false
 
 	func tick(dt: float, _fight: bool) -> void:
@@ -509,7 +509,7 @@ class MagnetCrane extends Hazard:
 			var tw := b.create_tween(); tw.set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 			tw.tween_property(b, "global_position", to, 0.34).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 			FX.sparks(b.center(), Color(0.55, 0.8, 1.0), 6, 4.0)
-		Snd.at("hook_fire", under + Vector3(0, 3, 0), 0, 0.1, 0.0)
+		Snd.at(Snd.alt("hz_magnet_yank", "hook_fire"), under + Vector3(0, 3, 0), 0, 0.08, 0.2)
 
 	func _clang() -> void:
 		var under := global_position + Vector3(0, 0.8, 0)
@@ -522,7 +522,7 @@ class MagnetCrane extends Hazard:
 		if live.size() > 0:
 			FX.sparks(under, Color(1, 0.9, 0.5), 26, 8.0); FX.ring(global_position + Vector3(0, 0.1, 0), Color(0.5, 0.8, 1.0), 1.2)
 			FX.shake(0.8); FX.stop(0.06)
-			Snd.at("boss_armor_clang", under, 0, 0.1, 0.0); Snd.at("melee_hit", under, 0, 0.1, 0.0)
+			Snd.at(Snd.alt("hz_magnet_clang", "boss_armor_clang"), under, 1, 0.08, 0.2); Snd.at("melee_hit", under, -4, 0.1, 0.05)
 			if Game.combat: Game.combat.float_text(under + Vector3(0, 1.4, 0), "CLANG!" if live.size() < 2 else "CLANG x%d!" % live.size(), Color(0.6, 0.85, 1.0), 50)
 		state = "cool"; t = COOL
 		face.material_override = Look.mat("glow:#3a6fb0:1")
@@ -532,7 +532,7 @@ class MagnetCrane extends Hazard:
 	func _ready_again() -> void:
 		state = "ready"; set_target(true)
 		lamp.material_override = Look.mat("glow:#4cff6a:5")
-		Snd.at("mast_relay_click", center(), -4, 0.05, 0.0)
+		Snd.at(Snd.alt("hz_magnet_ready", "mast_relay_click"), center(), -4, 0.05, 0.2)
 
 	func reset() -> void:
 		if state == "cool": t = minf(t, 0.6)
@@ -566,11 +566,12 @@ class Cover extends Hazard:
 		if dead: return false
 		hp -= amount; wob = 1.0
 		FX.hit_sparks(point, dir, Color(1, 0.85, 0.55), 5)
-		Snd.at("melee_hit", point, -12, 0.2, 0.05)
+		var chip := Snd.alt("hz_cover_chip", "melee_hit")
+		Snd.at(chip, point, -12 if chip == "melee_hit" else -6, 0.2, 0.07)   # bot fire chips it a lot: 70 ms apart at most
 		if hp <= HP * 0.5 and (parts[2] as Node3D).visible:
 			(parts[2] as Node3D).visible = false
 			FX.explosion(global_transform * Vector3(0.6, 0.85, 0), 0.35, [(parts[2] as MeshInstance3D).material_override])
-			Snd.at("crate_break_2", point, -4, 0.1, 0.0)
+			Snd.at(Snd.alt("hz_cover_break", "crate_break_2"), point, -4 if not Snd.has_sound("hz_cover_break") else -7, 0.12, 0.1)
 		if hp <= 0.0:
 			_break()
 			return true
@@ -581,7 +582,7 @@ class Cover extends Hazard:
 		for p in parts: (p as Node3D).visible = false
 		FX.explosion(center(), 0.6, [(parts[0] as MeshInstance3D).material_override])
 		FX.puff(center(), Color(0.85, 0.8, 0.7)); FX.shake(0.35)
-		Snd.at("crate_break", center(), 0, 0.1, 0.0)
+		Snd.at(Snd.alt("hz_cover_break", "crate_break"), center(), 0, 0.08, 0.1)
 
 	func tick(dt: float, _fight: bool) -> void:
 		if dead: gone_t += dt; return
@@ -634,6 +635,16 @@ class Sprinkler extends Hazard:
 	var jets: Array = []
 	var zap_t := 0.0
 	var warn: Node3D
+	var spray_snd: AudioStreamPlayer3D   # the looped spray while it runs (hz_sprinkler_spray)
+
+	func _spray_off() -> void:
+		if spray_snd and is_instance_valid(spray_snd):
+			var p := spray_snd; spray_snd = null
+			var tw := p.create_tween(); tw.tween_property(p, "volume_db", -40.0, 0.35); tw.tween_callback(p.queue_free)
+
+	func _exit_tree() -> void:
+		if spray_snd and is_instance_valid(spray_snd): spray_snd.queue_free()
+		spray_snd = null
 
 	func _build() -> void:
 		Look.piece(self, Look.cyl(0.32, 0.4, 0.14, 12), Look.mat("stone:#7d8a7a"), Vector3(0, 0.07, 0))
@@ -671,7 +682,7 @@ class Sprinkler extends Hazard:
 		state = "prime"; t = dur
 		set_target(false)
 		warn = FX.warn_ring(global_position, R, dur, Color(0.35, 0.8, 1.0))
-		Snd.at("fountain", center(), -2, 0.1, 0.0)
+		Snd.at(Snd.alt("hz_sprinkler_prime", "fountain"), center(), -2, 0.1, 0.15)
 
 	func tick(dt: float, fight: bool) -> void:
 		match state:
@@ -685,7 +696,9 @@ class Sprinkler extends Hazard:
 				if t <= 0.0:
 					state = "spray"; t = 3.0; zap_t = 0.15
 					for j in jets: (j as CPUParticles3D).emitting = true
-					Snd.at("gardens_waterfall", center(), -2, 0.1, 0.0)
+					spray_snd = Snd.loop3("hz_sprinkler_spray", self, -1.0, 5.0, 40.0, randf_range(0.94, 1.06))
+					if spray_snd: spray_snd.position = Vector3(0, 0.9, 0)
+					else: Snd.at("gardens_waterfall", center(), -2, 0.1, 0.0)
 			"spray":
 				t -= dt; zap_t -= dt
 				head.rotation.y += dt * 7.0
@@ -695,6 +708,7 @@ class Sprinkler extends Hazard:
 				if t <= 0.0:
 					state = "cool"; t = 3.0
 					for j in jets: (j as CPUParticles3D).emitting = false
+					_spray_off()
 			"cool":
 				t -= dt
 				if t <= 0.0:
@@ -710,7 +724,7 @@ class Sprinkler extends Hazard:
 			if "stun" in b: b.stun = maxf(float(b.stun), 1.2)
 			mgr.hurt_bot(b, 1.0, Vector3.UP, self)
 			FX.sparks(b.center(), Color(0.5, 0.85, 1.0), 12, 5.0)
-			Snd.at("mast_spark", b.center(), -3, 0.15, 0.03)
+			Snd.at(Snd.alt("hz_short_zap", "mast_spark"), b.center(), -3, 0.15, 0.08)
 			if first and Game.combat and not b.get("dead"): Game.combat.float_text(b.center() + Vector3(0, 0.9, 0), "FZZT!", Color(0.55, 0.9, 1.0), 44)
 
 	func reset() -> void:
