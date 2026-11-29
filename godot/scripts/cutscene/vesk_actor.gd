@@ -7,6 +7,7 @@ extends Node3D
 ##   gesture(name)   a one-shot clip, then back to the base clip (falls back quietly if missing)
 ##   look_target     head and neck turn smoothly toward a node (clamped), head_turn adds a fixed offset
 ##   talk            0..1 while he speaks: small head nods
+##   hold_at         >= 0 freezes the running one-shot clip at that time (set -1 and call play() to let go)
 ## A procedural sitting pose (`sit` 0..1) is used when the cs_sit clips are missing.
 
 const M := preload("res://scripts/mats.gd")
@@ -26,6 +27,7 @@ var look_target: Node3D
 var look_point := Vector3.INF
 var talk := 0.0
 var mug: Node3D
+var hold_at := -1.0      # >= 0: a one-shot clip stops and holds at this time (e.g. a hand raised to look at something)
 var t := 0.0
 var _yaw := 0.0
 var _pitch := 0.0
@@ -107,6 +109,7 @@ func _process(dt: float) -> void:
 		if one_shot and ap.current_animation == _res(cur) and ap.current_animation_position >= ap.current_animation_length - 0.3:
 			one_shot = false; cur = base; ap.speed_scale = 1.0; ap.play(_res(base), 0.3)
 		ap.advance(dt)
+		if hold_at >= 0.0 and one_shot and ap.current_animation_position > hold_at: ap.seek(hold_at, true)
 	if sk == null: return
 	if sit > 0.001: _sit_pose()
 	# head look (neck 40%, head 60%), plus talking nods
