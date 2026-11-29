@@ -33,3 +33,9 @@ Concept: Meshy image-to-image (nano-banana-pro) from a render of the old Dodger 
 -> image-to-3d (`chars.py i23d dodger_j1`) -> `build_chars.py -- dodger` (eye-glass centre on the origin, old shell size).
 The lens, eyelids, jet flames and moods are code (godot/scripts/cutscene/drone_actor.gd). Old shell: chars/dodger_body_old.glb.
 Quick look: char_preview.gd `--set=dodger_moods|dodger_turn|dodger_close`.
+
+# Vesk move clips (2026-11-29)
+`moves.py` + `godot/tools/retarget_vesk.gd`: walk, sudden stop/skid, slide, hit react, two wrench swings, idle look-around
+and catch-breath from the Meshy library, retargeted onto Vesk's skeleton (Meshy re-rigs now use a different 24-bone
+layout) into `godot/models/vesk_moves.res` (animation only). Used by `godot/scripts/vesk_anim.gd` (`--no-anim-polish`).
+Check clips with `godot/tools/vesk_clip_sheet.gd` (pose strips) and `godot/tools/vesk_anim_stage.tscn` (scripted moves).

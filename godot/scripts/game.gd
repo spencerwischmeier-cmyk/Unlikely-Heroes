@@ -61,7 +61,13 @@ var data := {
 	"level": "skyharbor",
 	"checkpoint": -1,
 }
-const SAVE_PATH := "user://save.json"
+## `--save=<name>` keeps this run's progress in user://<name>.json instead (tests running side by side).
+var SAVE_PATH := _save_path()
+
+static func _save_path() -> String:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--save="): return "user://%s.json" % a.substr(7).get_file().get_basename()
+	return "user://save.json"
 
 func add_nuts(n: int) -> void:
 	data.nuts = maxi(0, int(data.nuts) + n); nuts_changed.emit(data.nuts)
