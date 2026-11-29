@@ -48,6 +48,7 @@ class Crate extends StaticBody3D:
 	func damage(amount: float, point: Vector3, dir: Vector3) -> bool:
 		if dead: return false
 		hp -= amount; flash = 1.0; wob = 1.0
+		set_process(true)
 		FX.hit_sparks(point, dir, Color(1, 0.85, 0.55), 5)
 		Snd.at("melee_hit", point, -12, 0.2, 0.05)
 		if hp <= 0.0:
@@ -71,6 +72,8 @@ class Crate extends StaticBody3D:
 			elif randf() < 0.1: combat.drop_cell(c + Vector3(0, 0.2, 0))
 		queue_free()
 
+	## the hit flash and wobble; a crate at rest sleeps (no per-frame material writes for every crate in
+	## the level) until the next hit wakes it
 	func _process(dt: float) -> void:
 		flash = maxf(0.0, flash - dt * 8.0)
 		wob = maxf(0.0, wob - dt * 6.0)
@@ -78,6 +81,7 @@ class Crate extends StaticBody3D:
 		if model:
 			var s := 1.0 + wob * 0.12
 			model.scale = Vector3(s, 2.0 - s, s)
+		if flash <= 0.0 and wob <= 0.0: set_process(false)
 
 var crates: Array = []
 

@@ -298,14 +298,17 @@ func tick_common(dt: float) -> void:
 	# springy lean: a hit knocks the bot back and it wobbles upright again (overshoots once or twice)
 	lean_v += (-lean * 170.0 - lean_v * 11.0) * dt
 	lean += lean_v * dt
-	for m in flash_mats: m.emission_energy_multiplier = flash * 2.0
+	# (only written when it changes: each write re-uploads the material, and most ticks nothing flashes)
+	var fe := flash * 2.0
+	for m: StandardMaterial3D in flash_mats:
+		if m.emission_energy_multiplier != fe: m.emission_energy_multiplier = fe
 	if model:
 		model.scale = Vector3(1.0 + pop * 0.28, 1.0 - pop * 0.18, 1.0 + pop * 0.28) * model_scale
 		var held := paused() and not dead
 		var want := (sin(t * 0.9 + look_phase) * 0.45 + sin(t * 2.3 + look_phase * 2.0) * 0.12) if held else 0.0
 		idle_look = lerpf(idle_look, want, 1.0 - exp(-3.0 * dt))
 		model.rotation = lean + Vector3(0, idle_look, 0)
-		if not HitReact.off: HitReact.tick(self, dt); HitReact.pose(self)
+		if not HitReact.off and HitReact.tick(self, dt): HitReact.pose(self)
 	_tick_eyes(dt)
 
 ## Badly damaged: a thin smoke wisp and the odd crackle of sparks, so "one more hit" reads at a glance.
@@ -329,9 +332,11 @@ func _tick_eyes(dt: float) -> void:
 	for e in eyes:
 		var n: MeshInstance3D = e.node
 		if not is_instance_valid(n): continue
-		n.scale.y = maxf(0.08, open)
+		var sy := maxf(0.08, open)
+		if n.scale.y != sy: n.scale.y = sy
 		var m: StandardMaterial3D = e.mat
-		m.emission = (e.color as Color).lerp(Color.WHITE, flash)
+		var em := (e.color as Color).lerp(Color.WHITE, flash)
+		if m.emission != em: m.emission = em
 
 ## Second paint job: tints every livery material (Grudd Works runs two crews: the mustard regulars and
 ## the rust-orange night shift) and scales the model. Accessories are added by the subclass.
