@@ -1,0 +1,151 @@
+extends Node
+## Vesk on a bare test stage (floor, a wall, a training dummy), driven by a scripted input timeline, with a
+## side camera that saves a frame every few ticks: before/after frame strips of his animation without
+## loading Skyharbor. The real player.gd runs; the camera, level and combat are small stand-ins.
+##   xvfb-run -a godot --path . --rendering-method gl_compatibility --resolution 480x400 --fixed-fps 60 \
+##       res://tools/vesk_anim_stage.tscn -- --scene=startstop --out=/abs/dir [--every=4] [--no-anim-polish]
+## Scenes: startstop (walk tilt, run, sudden stop), turn (skid reversal), jump (jump + double jump + land),
+##         combo (three wrench swings), strafe (aim and run sideways), wallkick, hit, idle.
+
+const CAM_SRC := """
+extends Node3D
+var yaw := 0.0
+var pitch := -0.08
+var camera := Camera3D.new()
+func _ready() -> void: add_child(camera)
+func aim_dir() -> Vector3: return Vector3(sin(yaw), 0.0, cos(yaw))
+func update(_dt: float, _p: Node3D) -> void: pass
+func snap() -> void: pass
+"""
+const LEVEL_SRC := """
+extends Node3D
+var rails := []
+var hooks := []
+var bouncers := []
+var checkpoints := []
+"""
+const DUMMY_SRC := """
+extends StaticBody3D
+var dead := false
+func center() -> Vector3: return global_position
+"""
+const STAGE_SRC := """
+extends Node3D
+var level: Node3D
+"""
+const COMBAT_SRC := """
+extends Node3D
+var current := "arc_lancer"
+var heat := 0.0
+var invuln := 0.0
+var dummy: Node3D
+func try_fire(_dt, held, _m, _a, _d) -> bool: return held and Engine.get_process_frames() % 9 == 0
+func level(_id) -> int: return 1
+func weapon_color(_id) -> Color: return Color(0.4, 0.9, 1.0)
+func nearest_target(o: Vector3, r: float) -> Node3D: return dummy if dummy and o.distance_to(dummy.global_position) < r else null
+func melee(_a, _b, _c) -> void: pass
+func slam_wave(_a = null, _b = null, _c = null) -> void: pass
+func damage_number(_a = null, _b = null, _c = null) -> void: pass
+func hurt_player(_a = null, _b = null, _c = null) -> void: pass
+"""
+
+var scene := "startstop"
+var out_dir := "/tmp/vesk_stage"
+var every := 4
+var n := 0
+var pl: CharacterBody3D
+var cam_node: Node3D
+var side: Camera3D
+var timeline := []     # [frame, action, pressed]
+var end_frame := 120
+var shot_from := 10
+var follow_x := true
+
+func _mk(src: String) -> Node3D:
+	var s := GDScript.new(); s.source_code = src; s.reload()
+	var nd := Node3D.new(); nd.set_script(s)
+	return nd
+
+func _ready() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--scene="): scene = a.substr(8)
+		elif a.begins_with("--out="): out_dir = a.substr(6)
+		elif a.begins_with("--every="): every = int(a.substr(8))
+	DirAccess.make_dir_recursive_absolute(out_dir)
+	var stage := _mk(STAGE_SRC); stage.name = "Stage"; add_child(stage)
+	var lvl := _mk(LEVEL_SRC); lvl.name = "Level"; stage.add_child(lvl); stage.set("level", lvl)
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR; env.background_color = Color(0.55, 0.68, 0.82)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color(0.7, 0.75, 0.85); env.ambient_light_energy = 0.9
+	var we := WorldEnvironment.new(); we.environment = env; stage.add_child(we)
+	var sun := DirectionalLight3D.new(); sun.light_energy = 1.3; sun.rotation = Vector3(-0.8, 0.5, 0); sun.shadow_enabled = true; stage.add_child(sun)
+	_box(stage, Vector3(0, -0.5, 0), Vector3(200, 1, 30), Color(0.6, 0.57, 0.52))
+	for i in 40: _box(stage, Vector3(-40 + i * 2.0, 0.005, 2.0), Vector3(0.05, 0.01, 1.0), Color(0.3, 0.3, 0.32))   # distance ticks
+	cam_node = _mk(CAM_SRC); stage.add_child(cam_node)
+	var combat := _mk(COMBAT_SRC); stage.add_child(combat)
+	pl = CharacterBody3D.new(); pl.name = "Vesk"
+	pl.set_script(load("res://scripts/player.gd"))
+	pl.set("cam", cam_node); pl.set("combat", combat)
+	stage.add_child(pl)
+	pl.global_position = Vector3(0, 0.05, 0)
+	cam_node.set("yaw", PI * 0.5)       # "forward" runs along +X
+	pl.set("face_yaw", PI * 0.5)
+	side = Camera3D.new(); side.fov = 40; stage.add_child(side); side.current = true
+	var F := 60
+	match scene:
+		"startstop":
+			timeline = [[10, "move_forward", true], [10 + F * 2, "move_forward", false]]
+			end_frame = 10 + F * 2 + 50
+		"turn":
+			timeline = [[10, "move_forward", true], [70, "move_forward", false], [70, "move_back", true], [130, "move_back", false]]
+			end_frame = 140; shot_from = 50
+		"jump":
+			timeline = [[10, "move_forward", true], [40, "jump", true], [52, "jump", false], [70, "jump", true], [80, "jump", false], [150, "move_forward", false]]
+			end_frame = 150; shot_from = 34
+		"combo":
+			var d := _box(stage, Vector3(2.2, 0.8, 0), Vector3(0.6, 1.6, 0.6), Color(0.85, 0.7, 0.2)); d.add_to_group("dummy")
+			combat.set("dummy", d)
+			timeline = [[20, "melee", true], [22, "melee", false], [40, "melee", true], [42, "melee", false], [60, "melee", true], [62, "melee", false]]
+			end_frame = 110; follow_x = false
+		"strafe":
+			var d := _box(stage, Vector3(0, 0.8, -12), Vector3(0.6, 1.6, 0.6), Color(0.85, 0.7, 0.2))
+			combat.set("dummy", d)
+			cam_node.set("yaw", PI)   # aim toward -Z, run sideways (+X)
+			pl.set("face_yaw", PI)
+			timeline = [[5, "fire", true], [10, "move_left", true], [90, "move_left", false], [100, "fire", false]]
+			end_frame = 100; shot_from = 30
+		"wallkick":
+			_box(stage, Vector3(6.0, 3.0, 0), Vector3(0.5, 6, 6), Color(0.5, 0.55, 0.6))
+			timeline = [[10, "move_forward", true], [30, "jump", true], [36, "jump", false], [46, "jump", true], [50, "jump", false], [62, "jump", true], [66, "jump", false]]
+			end_frame = 120; shot_from = 50; every = 3
+		"hit":
+			timeline = []
+			end_frame = 70; follow_x = false
+		"idle":
+			end_frame = 60 * 12; every = 60
+	print("stage ", scene)
+
+func _box(parent: Node, pos: Vector3, size: Vector3, c: Color) -> StaticBody3D:
+	var b := StaticBody3D.new()
+	var ds := GDScript.new(); ds.source_code = DUMMY_SRC; ds.reload(); b.set_script(ds)
+	parent.add_child(b); b.position = pos
+	var cs := CollisionShape3D.new(); var sh := BoxShape3D.new(); sh.size = size; cs.shape = sh; b.add_child(cs)
+	var mi := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = size; mi.mesh = bm
+	var m := StandardMaterial3D.new(); m.albedo_color = c; mi.material_override = m; b.add_child(mi)
+	return b
+
+func _process(_d: float) -> void:
+	n += 1
+	for ev in timeline:
+		if ev[0] == n:
+			if ev[2]: Input.action_press(ev[1])
+			else: Input.action_release(ev[1])
+	if scene == "hit" and n == 20: pl.set("hurt_t", 0.35); Game.player_hurt.emit(1)
+	var p := pl.global_position
+	side.global_position = Vector3(p.x if follow_x else 0.6, 1.05, 4.6)
+	side.look_at(Vector3(side.global_position.x, 0.85 + (p.y * 0.6), 0))
+	if n >= shot_from and (n - shot_from) % every == 0:
+		get_viewport().get_texture().get_image().save_png("%s/f_%04d.png" % [out_dir, n])
+	if n >= end_frame:
+		print("done ", n)
+		get_tree().quit()
