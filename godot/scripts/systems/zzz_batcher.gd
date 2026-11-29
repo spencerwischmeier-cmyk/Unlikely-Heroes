@@ -189,10 +189,16 @@ func _kind_of(c: String) -> int:
 	if c.contains("instance uniform") or c.contains("blend_add"): return 0
 	var rx := RegEx.create_from_string("\\b(UV|UV2|COLOR|ALPHA|INSTANCE_ID|INSTANCE_CUSTOM|NODE_POSITION_WORLD|NODE_POSITION_VIEW)\\b|\\bVERTEX\\s*[+\\-*/]?=(?!=)")
 	if c.count("MODEL_MATRIX") == 2 and c.contains("wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;") \
-		and c.contains("wnrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);") and rx.search(c) == null: return 1
+		and c.contains("wnrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);") and rx.search(c) == null \
+		and _count(c, "VERTEX") == 1 and _count(c, "NORMAL") == 1: return 1
+	# (garden_surface also reads its object-space position for the wood grain: it stays)
 	if (c.contains("const vec3 box_half = vec3(0.0);") or c.contains("uniform vec3 box_half = vec3(0.0);")) \
-		and not c.contains("ALPHA") and not c.contains("INSTANCE_") and not c.contains("NODE_"): return 2
+		and not c.contains("ALPHA") and not c.contains("INSTANCE_") and not c.contains("NODE_") and not c.contains("= lpos"): return 2
 	return 0
+
+## whole-word uses of an identifier (object-space VERTEX/NORMAL reads beyond the world-position lines)
+func _count(c: String, w: String) -> int:
+	return RegEx.create_from_string("\\b" + w + "\\b").search_all(c).size()
 
 ## Phones: still multimeshes (see the top). Same rules as single pieces, except that a chaos.gd parent is
 ## fine and the build-time notes "xfs" (chaos.gd) and "xforms" (tkit.gd, read by the ground pass) are too.
