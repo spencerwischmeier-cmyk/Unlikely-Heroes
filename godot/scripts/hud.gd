@@ -432,13 +432,17 @@ func _process(dt: float) -> void:
 ## banners, subtitles, toasts, flyers) still redraw every frame. The rest redraw on any frame where the
 ## HUD's state (or the bits of Vesk / the blaster / the fight they show) changes, while their own
 ## animations run, and otherwise a few times a second as a safety net. `--hud-redraw-all` restores the old way.
-const _TICKERS := ["t", "sub_t", "obj_t", "nut_gain_t", "hit_t", "gear_rot", "boss_intro", "banner_t", "wallet_idle", "_sig_props", "_last_sig", "_hot_t", "_dbg_prev"]
+const _TICKERS := ["t", "sub_t", "obj_t", "nut_gain_t", "hit_t", "gear_rot", "boss_intro", "banner_t", "wallet_idle", "_sig_props", "_last_sig", "_hot_t", "_dbg_prev",
+	"wp_a", "wp_pos", "wp_dist", "wp_edge", "wp_dir", "sub_a", "sub_who", "sub_text", "sub_col"]   # the objective marker and subtitles redraw every frame anyway
 var _sig_props: Array = []
 var _last_sig := 0
 var _hot_t := 0.0
 var _dbg_prev := {}
 var _sig_log := OS.get_cmdline_user_args().has("--hud-sig-log")
 var _redraw_all := OS.get_cmdline_user_args().has("--hud-redraw-all")
+## set by systems/phone_hud_cache.gd: the slow panels redraw together, on one frame in 15 unless their state
+## changed (they are cached on phones)
+var sync_slow := false
 
 func _state_sig() -> int:
 	if _sig_props.is_empty():
@@ -481,7 +485,7 @@ func _redraw() -> void:
 		or (combat != null and float(combat.heat) > 0.0)
 	var f := Engine.get_process_frames()
 	for i in slow.size():
-		if animating or (f + i) % 6 == 0: slow[i].queue_redraw()
+		if animating or ((f % 15 == 0) if sync_slow else ((f + i) % 6 == 0)): slow[i].queue_redraw()
 
 func _pad() -> bool:
 	return player != null and player.get("using_pad") == true
