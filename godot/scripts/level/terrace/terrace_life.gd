@@ -123,4 +123,4 @@ func _process(dt: float) -> void:
 	if kettle_t <= 0.0:
 		kettle_t = randf_range(18.0, 30.0)
 		if p and to_local(p.global_position).distance_to(kettle_pos) < 26.0:
-			Snd.at("terrace_kettle", to_global(kettle_pos), -4, 0.05, 0.0)
+			Snd.at("terrace_kettle", to_global(kettle_pos), -13, 0.05, 0.0)
