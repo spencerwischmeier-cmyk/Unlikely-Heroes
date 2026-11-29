@@ -19,6 +19,7 @@ const STICK_R := 118.0
 const HOLD_WHEEL := 0.28           # seconds on the weapon button before the wheel opens
 const ASSIST_CONE := 0.16          # radians off the crosshair that aim assist reaches
 const ASSIST_RANGE := 70.0
+const MIN_TAP := 0.07              # seconds a button stays pressed however quick the tap (see _touch_up)
 
 var layer := CanvasLayer.new()
 var pad := Control.new()
@@ -53,7 +54,7 @@ func _ready() -> void:
 	_add("melee", "HIT", ["melee"], Vector2(-462, -112), Vector2(1, 1), 52)
 	_add("use", "USE", ["hook", "interact"], Vector2(-300, -400), Vector2(1, 1), 48)
 	_add("weapon", "GUN", [], Vector2(-470, -300), Vector2(1, 1), 50)
-	_add("ping", "PING", ["dodger_ping"], Vector2(-140, -480), Vector2(1, 1), 42)
+	_add("ping", "PING", ["dodger_ping"], Vector2(-140, -462), Vector2(1, 1), 42)
 	_add("pause", "II", ["pause"], Vector2(-52, 178), Vector2(1, 0), 32)
 	_add("close", "BACK", ["dash"], Vector2(-120, -140), Vector2(1, 1), 60)
 	Game.cutscene_started.connect(func(_id): in_cutscene = true; _release_all())
@@ -61,6 +62,8 @@ func _ready() -> void:
 	if Device.touch(): _enable()
 	else: pad.visible = false
 	if OS.get_cmdline_user_args().has("--touch-selftest"): _selftest.call_deferred()
+	if OS.get_cmdline_user_args().has("--touch-selftest=fire"): _selftest_fire.call_deferred()
+	if OS.get_cmdline_user_args().has("--touch-selftest=shop"): _selftest_shop.call_deferred()
 
 ## Debug: `-- --touch=1 --touch-selftest` drives the on-screen pad with fake touches (stick forward, then
 ## DASH held down) at the slide-under sign on the viaduct and prints whether Vesk slid under it, then quits.
@@ -89,6 +92,82 @@ func _selftest() -> void:
 	print("[touch-selftest] %s  dash held=%s slid=%s end z=%.1f (sign ends at 63.1)" % ["PASS" if ok else "FAIL", held_ok, slid, z])
 	get_tree().quit()
 
+## Debug: `-- --touch=1 --touch-selftest=fire` checks the FIRE button with the weapon secondaries: a tap
+## whose press and release land in the same frame still fires (Thump Lobber), a second quick tap sets off the
+## Airburst, and holding FIRE on the Arc Lancer then letting go fires the Vent Lance. Prints PASS/FAIL, quits.
+func _selftest_fire() -> void:
+	while Game.player == null or Game.combat == null: await get_tree().process_frame
+	for i in 90: await get_tree().physics_frame
+	var c = Game.combat
+	var to_screen := pad.get_global_transform_with_canvas()
+	var fire_at: Vector2 = to_screen * _btn_pos(buttons.fire)
+	Game.cam.pitch = 0.25   # lob upward so the bomb stays in the air
+	for id in ["thump_lobber"]: Game.unlock(id); c.wdata[id].ammo = c.max_ammo(id)
+	c.equip("thump_lobber")
+	await get_tree().create_timer(0.4).timeout
+	var ammo0: int = c.wdata.thump_lobber.ammo
+	var ab0: int = c.airbursts
+	_fake_touch(3, fire_at, true); _fake_touch(3, fire_at, false)   # press + release inside one frame
+	await get_tree().create_timer(0.35).timeout
+	var tap_fired: bool = c.wdata.thump_lobber.ammo < ammo0
+	_fake_touch(3, fire_at, true); _fake_touch(3, fire_at, false)
+	await get_tree().create_timer(0.2).timeout
+	var burst: bool = c.airbursts > ab0
+	c.equip("arc_lancer")
+	await get_tree().create_timer(0.4).timeout
+	var v0: int = c.vents
+	_fake_touch(3, fire_at, true)
+	var w := 0.0
+	while w < 8.0 and not (c.secondary_state().ready and c.heat > 0.6):   # (a margin over the vent heat)
+		await get_tree().process_frame; w += get_process_delta_time()
+	await get_tree().create_timer(0.1).timeout
+	_fake_touch(3, fire_at, false)
+	await get_tree().create_timer(0.3).timeout
+	var vent: bool = c.vents > v0
+	if not vent: print("[touch-selftest] lancer heat %.2f held %.2f waited %.1f s ready %s" % [c.heat, c.fire_held, w, c.secondary_state().ready])
+	var ok := tap_fired and burst and vent and not Input.is_action_pressed("fire")
+	print("[touch-selftest] fire %s  quick tap fired=%s airburst=%s vent lance=%s" % ["PASS" if ok else "FAIL", tap_fired, burst, vent])
+	get_tree().quit()
+
+## Debug: `-- --touch=1 --touch-selftest=shop --rich` opens the first Gizmart and taps its rows the way a
+## phone does (mouse events emulated from touch): one tap only picks a row, a second tap buys it, a drag
+## across a row never buys. Prints PASS/FAIL and quits.
+func _selftest_shop() -> void:
+	while Game.player == null: await get_tree().process_frame
+	for i in 60: await get_tree().physics_frame
+	var g: Node = Game.main.get_node_or_null("Gizmart")
+	if g == null or g.kiosks.is_empty(): print("[touch-selftest] shop FAIL  no kiosk"); get_tree().quit(); return
+	Game.add_nuts(5000)
+	g._open(0, false)
+	for i in 30: await get_tree().process_frame
+	var rows: Array = g.rows.filter(func(r): return not Game.has(r.id))
+	if rows.size() < 2: print("[touch-selftest] shop FAIL  needs two unowned rows"); get_tree().quit(); return
+	var vp := get_viewport()
+	var tap := func(b: Control, move := Vector2.ZERO):
+		var at: Vector2 = b.get_global_rect().get_center()
+		var m := InputEventMouseMotion.new(); m.position = at; m.global_position = at; vp.push_input(m, true)
+		var e := InputEventMouseButton.new(); e.button_index = MOUSE_BUTTON_LEFT; e.pressed = true; e.position = at; e.global_position = at
+		vp.push_input(e, true)
+		if move != Vector2.ZERO:
+			var m2 := InputEventMouseMotion.new(); m2.position = at + move; m2.global_position = at + move; m2.button_mask = MOUSE_BUTTON_MASK_LEFT
+			m2.relative = move; vp.push_input(m2, true)
+		var u: InputEventMouseButton = e.duplicate(); u.pressed = false; vp.push_input(u, true)
+	var a: Dictionary = rows[0]; var b: Dictionary = rows[1]
+	tap.call(a.button)
+	await get_tree().process_frame
+	var picked_only := not Game.has(a.id)
+	tap.call(a.button)
+	await get_tree().process_frame
+	var bought := Game.has(a.id)
+	tap.call(b.button, Vector2(0, 40))   # a drag (scrolling)
+	await get_tree().process_frame
+	tap.call(b.button, Vector2(0, -40))
+	await get_tree().process_frame
+	var drag_safe := not Game.has(b.id)
+	var ok := picked_only and bought and drag_safe
+	print("[touch-selftest] shop %s  first tap picks only=%s second tap buys=%s drag never buys=%s" % ["PASS" if ok else "FAIL", picked_only, bought, drag_safe])
+	get_tree().quit()
+
 func _fake_touch(i: int, at: Vector2, down: bool) -> void:
 	var e := InputEventScreenTouch.new(); e.index = i; e.position = at; e.pressed = down
 	_input(e)   # straight into the pad handler (headless runs have no window to route screen events)
@@ -113,7 +192,7 @@ func _enable() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_make_room_in_hud()
 
-## the HUD's weapon panel sits where the right thumb goes: move it to the bottom middle
+## the HUD's weapon panel, level-up card and toasts sit where the right thumb goes: move them clear
 func _make_room_in_hud() -> void:
 	var hud = Game.hud
 	if hud == null: return
@@ -123,6 +202,17 @@ func _make_room_in_hud() -> void:
 		var w: float = c.offset_right - c.offset_left
 		c.anchor_left = 0.5; c.anchor_right = 0.5
 		c.offset_left = -w * 0.5 + 20.0; c.offset_right = w * 0.5 + 20.0
+	# the level-up card sat bottom right (under FIRE / DASH): top centre, under the wave counter
+	var lv = hud.get("lvup") if "lvup" in hud else null
+	if lv is Control:
+		lv.anchor_left = 0.5; lv.anchor_right = 0.5; lv.anchor_top = 0.0; lv.anchor_bottom = 0.0
+		lv.offset_left = -260.0; lv.offset_right = 300.0; lv.offset_top = 140.0; lv.offset_bottom = 310.0
+	# toasts stack down the right edge: keep them left of the pause button and at most two deep so they
+	# stop above PING / USE (Dodger Ping, side jobs and upgrades all toast)
+	var tb = hud.get("toast_box") if "toast_box" in hud else null
+	if tb is Control:
+		tb.offset_left = -552.0; tb.offset_right = -130.0
+		if "toast_max" in hud: hud.toast_max = 2
 	var subs = hud.get("subs") if "subs" in hud else null
 	if subs is Control: subs_ctl = subs; subs_base = Vector2(subs.offset_top, subs.offset_bottom)
 
@@ -146,8 +236,11 @@ func _visible_buttons() -> Array:
 	return []
 
 ## systems/dodger_ping.gd, once Dodger is flying with Vesk
+var _ping_node: Node
 func _ping() -> Node:
-	return Game.main.get_node_or_null("DodgerPing") if Game.main else null
+	if _ping_node == null or not is_instance_valid(_ping_node):   # looked up once, not several times a frame
+		_ping_node = Game.main.get_node_or_null("DodgerPing") if Game.main else null
+	return _ping_node
 
 func _ping_on() -> bool:
 	var p := _ping()
@@ -181,7 +274,7 @@ func _touch_down(i: int, p: Vector2) -> void:
 	for id in _visible_buttons():
 		var b: Dictionary = buttons[id]
 		if b.held == -1 and p.distance_to(_btn_pos(b)) < b.r * 1.22:
-			b.held = i; b.t = 0.0; b.hold = false
+			b.held = i; b.t = 0.0; b.hold = false; b.down_ms = Time.get_ticks_msec(); b.serial = int(b.get("serial", 0)) + 1
 			touch_btn[i] = id
 			_press_button(id, true)
 			if id == "fire": look_ids[i] = p
@@ -232,7 +325,16 @@ func _touch_up(i: int) -> void:
 			if wheel_open: _action("weapon_wheel", false); wheel_open = false
 			elif b.t < HOLD_WHEEL: _tap("weapon_next")
 		else:
-			_press_button(id, false)
+			# a quick tap can start and end inside one frame (the browser hands both over together), and the
+			# game polls held buttons in physics (FIRE, the glide): keep it down for a moment so it still lands
+			# (a tap-again Airburst, a short burst). A new press of the same button cancels the late release.
+			var held_s := (Time.get_ticks_msec() - int(b.get("down_ms", 0))) / 1000.0
+			if held_s >= MIN_TAP or not is_inside_tree():
+				_press_button(id, false)
+			else:
+				var ser: int = b.serial
+				get_tree().create_timer(MIN_TAP - held_s, true, false, true).timeout.connect(func():
+					if b.serial == ser and b.held == -1: _press_button(id, false))
 	pad.queue_redraw()
 
 func _press_button(id: String, on: bool) -> void:

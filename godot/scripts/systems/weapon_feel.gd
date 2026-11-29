@@ -333,7 +333,9 @@ func _on_equip(id: String) -> void:
 	if seen.get(id, false): return
 	seen[id] = true; Game.data["sec_hints"] = seen
 	var sec: Dictionary = combat.SECONDARY[id]
-	Game.hud.toast("TRICK: " + sec.name, sec.how + ".", combat.weapon_color(id), 4.5, HD.weapon_icon(id))
+	var how: String = sec.how
+	if Device.touch(): how = how.replace("Press fire", "Tap FIRE").replace("fire", "FIRE")   # the on-screen button's name
+	Game.hud.toast("TRICK: " + sec.name, how + ".", combat.weapon_color(id), 4.5, HD.weapon_icon(id))
 
 var _ov_on := false
 var _vent_was := false
@@ -368,7 +370,7 @@ func _draw_overlay() -> void:
 					overlay.draw_circle(c + Vector2(cos(a), sin(a)) * (48.0 + 3.0 * sin(t * 10.0)), 4.0, col.lightened(0.3), true, -1, true)
 				hint = "POINT BLANK: PETAL PUNCH"
 		"thump_lobber":
-			if st.ready: hint = "FIRE AGAIN: AIRBURST"
+			if st.ready: hint = "TAP FIRE: AIRBURST" if Device.touch() else "FIRE AGAIN: AIRBURST"
 		"seeker_hive":
 			var cam := overlay.get_viewport().get_camera_3d()
 			if cam:

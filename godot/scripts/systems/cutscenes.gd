@@ -324,6 +324,7 @@ func _skip() -> void:
 # ---------------------------------------------------------------- start / end
 func _run(id: String) -> void:
 	playing = id; ct = 0.0; skipping = false; tracks.clear(); skip_hold = 0.0; hint_a = 0.0
+	if skip_hint: skip_hint.text = "HOLD THE SCREEN TO SKIP" if preload("res://scripts/device.gd").touch() else "HOLD  JUMP / ESC / CLICK  TO SKIP"
 	seek = float(start_args.get("cut-t", 0.0)) if start_args.get("cut", "") == id else 0.0
 	if start_args.has("cut-fast"): seek = 1e6   # flow tests: run every scene instantly
 	Game.input_locked = true
