@@ -3,7 +3,10 @@ extends Node
 ## "gizmart_kiosk"), shows a prompt when Vesk walks up, and opens the shop on "interact" (E / pad Y,
 ## added at runtime when the project has no such action). Buying spends sprockets (Game.spend_nuts)
 ## and unlocks the item (Game.unlock). The game pauses while the shop is open.
-## Debug: --shop-open opens the first shop right away without pausing (for screenshots), --rich adds 2000 sprockets.
+## Debug: --shop-open opens the first shop right away without pausing (for screenshots; --shop-row=<n> selects
+## a row), --rich adds 2000 sprockets.
+## Vesk's upgrades (systems/upgrades.gd) are sold here too: a kiosk lists the ones in its stock whose
+## story gate is done, and the list scrolls past MAX_ROWS rows. `--no-upgrades` leaves only the weapons.
 
 const ITEMS := {
 	"scatter_bloom": { name = "SCATTER BLOOM", price = 300, kind = "Weapon",
@@ -14,6 +17,8 @@ const ITEMS := {
 		desc = "Releases a swarm of homing micro-drones. They find the bots so you don't have to." },
 }
 const RANGE := 2.8
+const Upg := preload("res://scripts/systems/upgrades.gd")
+const MAX_ROWS := 4
 const GizmartActor := preload("res://scripts/chars/gizmart_actor.gd")
 
 var kiosks: Array = []        # { node: Node3D, spot: Dictionary, front: Vector3 }
@@ -27,6 +32,8 @@ var hud_prompt := false
 var panel: Control
 var list: VBoxContainer
 var rows: Array = []          # { id, button: Button }
+var scroll: ScrollContainer
+var shown := {}               # kiosk index -> ids listed last visit (new ones = a restock line)
 var font: Font
 var prev_mouse := Input.MOUSE_MODE_CAPTURED
 
@@ -40,7 +47,7 @@ func _ready() -> void:
 	_place_kiosks.call_deferred()
 	if OS.get_cmdline_user_args().has("--rich"): Game.add_nuts.call_deferred(2000)
 	if OS.get_cmdline_user_args().has("--shop-open"):
-		get_tree().create_timer(0.5).timeout.connect(func(): if kiosks.size() > 0: _open(0, false))
+		get_tree().create_timer(0.5).timeout.connect(func(): if kiosks.size() > 0: _open(0, false); _debug_row())
 
 func _place_kiosks() -> void:
 	if Game.level == null: return
@@ -90,6 +97,13 @@ func _process(dt: float) -> void:
 		prompt.modulate.a = 0.75 + 0.25 * g
 		if Input.is_action_just_pressed("interact"): _open(near)
 
+## --shop-row=<n>: with --shop-open, select row n (screenshots of the lower, scrolled rows).
+func _debug_row() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--shop-row=") and rows.size() > 0:
+			await get_tree().process_frame   # (after the rows are laid out, so the list scrolls to it)
+			rows[clampi(int(a.substr(11)), 0, rows.size() - 1)].button.grab_focus()
+
 # ---------------------------------------------------------------- open / close / buy
 func _open(i: int, pause := true) -> void:
 	open_i = i
@@ -110,7 +124,13 @@ func _open(i: int, pause := true) -> void:
 	Kit.flash(kiosks[i].node, "grin", Color(0.55, 1, 0.45), 9.0, 3.0, 0.5)
 	_mood(i, "hello", 1.6)
 	Snd.play("gizmart_chime", -6, 0.0, 0.0)
-	if hello_cd <= 0.0: Snd.bark("gizmart", "hello"); hello_cd = 20.0
+	var now_ids := rows.map(func(r): return r.id)
+	var fresh := shown.has(i) and now_ids.any(func(x): return not (shown[i] as Array).has(x))
+	shown[i] = now_ids
+	if fresh:
+		Snd.bark("gizmart", "restock"); hello_cd = 20.0
+		info_text = "NEW STOCK! Gizmart restocks as Skyharbor gets less broken."
+	elif hello_cd <= 0.0: Snd.bark("gizmart", "hello"); hello_cd = 20.0
 	if rows.size() > 0: rows[0].button.grab_focus()
 
 ## Gizmart pulls a face on his screen (see scripts/chars/gizmart_actor.gd).
@@ -130,19 +150,30 @@ func _close() -> void:
 	Snd.play("ui_back", -4)
 	if not (Snd.voice_player and Snd.voice_player.playing): Snd.bark("gizmart", "bye")
 
+## A weapon from ITEMS or an upgrade from systems/upgrades.gd (its price follows the difficulty).
+func _item(id: String) -> Dictionary:
+	if ITEMS.has(id): return ITEMS[id]
+	if not Upg.ITEMS.has(id): return {}
+	var it: Dictionary = Upg.ITEMS[id].duplicate()
+	it.price = Upg.price(id)
+	return it
+
+func _is_upgrade(id: String) -> bool:
+	return Upg.ITEMS.has(id)
+
 func _buy(id: String) -> void:
-	var it: Dictionary = ITEMS.get(id, {})
+	var it: Dictionary = _item(id)
 	if it.is_empty() or Game.has(id): return
 	if Game.spend_nuts(int(it.price)):
 		Game.unlock(id)
 		Snd.play("shop_buy", -2)
 		Snd.voice_queue.clear()
 		if Snd.voice_player: Snd.voice_player.stop()
-		Snd.bark("gizmart", "buy")
+		Snd.bark("gizmart", "upgrade" if _is_upgrade(id) and randf() < 0.7 else "buy")
 		_vesk_buy_line()
 		Kit.flash(kiosks[open_i].node, "grin", Color(1, 0.9, 0.3), 12.0, 3.0, 0.8)
 		_mood(open_i, "excited", 2.0)
-		info_text = "%s added to your arsenal." % it.name
+		info_text = ("%s fitted to Vesk. Nice and snug." if _is_upgrade(id) else "%s added to your arsenal.") % it.name
 		_fx_buy(id)
 	else:
 		Snd.play("shop_deny", -2)
@@ -223,8 +254,16 @@ func _build_ui() -> void:
 	marquee.draw.connect(_draw_marquee)
 	panel.add_child(marquee)
 	list = VBoxContainer.new(); list.add_theme_constant_override("separation", int(ROW_GAP))
-	list.position = Vector2(20, ROWS_Y); list.size = Vector2(W - 40, 10)
-	panel.add_child(list)
+	# rows scroll past MAX_ROWS (wheel / drag; the pad and keys follow the focused row)
+	scroll = ScrollContainer.new(); scroll.position = Vector2(20, ROWS_Y); scroll.size = Vector2(W - 40, ROW_H)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; scroll.follow_focus = true
+	var vb := scroll.get_v_scroll_bar(); vb.custom_minimum_size.x = 12
+	var trk := StyleBoxFlat.new(); trk.bg_color = Color(0.03, 0.1, 0.06, 0.8); trk.set_corner_radius_all(6)
+	var grb := StyleBoxFlat.new(); grb.bg_color = Color(GREEN, 0.7); grb.set_corner_radius_all(6)
+	vb.add_theme_stylebox_override("scroll", trk)
+	for k in ["grabber", "grabber_highlight", "grabber_pressed"]: vb.add_theme_stylebox_override(k, grb)
+	scroll.add_child(list)
+	panel.add_child(scroll)
 	fx = Control.new(); fx.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	fx.set_anchors_preset(Control.PRESET_FULL_RECT)
 	fx.draw.connect(_draw_fx)
@@ -246,10 +285,11 @@ func _fill(stock: Array) -> void:
 	open_t = 0.0
 	var empty := StyleBoxEmpty.new()
 	for id in stock:
-		var it: Dictionary = ITEMS.get(id, {})
+		var it: Dictionary = _item(id)
 		if it.is_empty(): continue
+		if _is_upgrade(id) and not Upg.available(id): continue
 		var b := Button.new()
-		b.custom_minimum_size = Vector2(W - 40, ROW_H)
+		b.custom_minimum_size = Vector2(W - 56, ROW_H)
 		b.focus_mode = Control.FOCUS_ALL
 		for s in ["normal", "hover", "focus", "pressed", "disabled", "hover_pressed"]: b.add_theme_stylebox_override(s, empty)
 		b.draw.connect(_draw_row.bind(b, id))
@@ -258,7 +298,10 @@ func _fill(stock: Array) -> void:
 		b.focus_entered.connect(func(): info_text = _status(id))
 		list.add_child(b)
 		rows.append({ id = id, button = b })
-	var h := ROWS_Y + rows.size() * (ROW_H + ROW_GAP) + 92.0
+	var vis := mini(rows.size(), MAX_ROWS)
+	scroll.size = Vector2(W - 40, vis * (ROW_H + ROW_GAP) - ROW_GAP)
+	scroll.scroll_vertical = 0
+	var h := ROWS_Y + vis * (ROW_H + ROW_GAP) + 92.0
 	_anchor(panel, Vector2(0.5, 0.5), Rect2(-W * 0.5, -h * 0.5, W, h))
 	panel.pivot_offset = Vector2(W * 0.5, h * 0.5)
 	wallet_shown = Game.nuts()
@@ -267,7 +310,7 @@ func _fill(stock: Array) -> void:
 	_refresh()
 
 func _status(id: String) -> String:
-	var it: Dictionary = ITEMS[id]
+	var it: Dictionary = _item(id)
 	if Game.has(id): return "%s is already yours. Gizmart remembers every customer." % it.name
 	if Game.nuts() >= int(it.price): return "%s costs %d sprockets. Press buy and it's yours." % [it.name, it.price]
 	return "You need %d more sprockets for the %s." % [int(it.price) - Game.nuts(), it.name]
@@ -280,7 +323,7 @@ func _refresh() -> void:
 func _fx_buy(id: String) -> void:
 	var b: Button = _row_button(id)
 	if b == null: return
-	var o := b.position + list.position + Vector2(b.size.x - 90, b.size.y * 0.5)
+	var o := b.position + scroll.position + Vector2(b.size.x - 90, b.size.y * 0.5 - scroll.scroll_vertical)
 	for i in 56:
 		var a := randf_range(-PI * 0.95, -PI * 0.05)
 		var sp := randf_range(220.0, 620.0)
@@ -345,10 +388,22 @@ func _draw_panel() -> void:
 	HD.icon(ci, "sprocket", Vector2(wr.position.x + 4, wr.get_center().y), 17, GOLD, 1.0, t * 0.6)
 	ci.draw_set_transform(Vector2.ZERO)
 	# info line + controls
-	var iy := ROWS_Y + rows.size() * (ROW_H + ROW_GAP) + 8.0
+	var iy := ROWS_Y + mini(rows.size(), MAX_ROWS) * (ROW_H + ROW_GAP) + 8.0
+	# more rows below / above the fold: a bobbing arrow at the scroll edge
+	if rows.size() > MAX_ROWS:
+		var bar := scroll.get_v_scroll_bar()
+		var bob := sin(t * 5.0) * 3.0
+		var ax := r.size.x - 30.0
+		if scroll.scroll_vertical < bar.max_value - bar.page - 2:
+			var ay := r.size.y - 30.0 + bob
+			ci.draw_colored_polygon(PackedVector2Array([Vector2(ax - 11, ay - 6), Vector2(ax + 11, ay - 6), Vector2(ax, ay + 7)]), GREEN)
+			HD.text(ci, font, Vector2(ax - 20, ay + 6), "MORE STOCK", 17, GREEN, 2, 4)
+		if scroll.scroll_vertical > 2:
+			var ay2 := ROWS_Y - 10.0 - bob
+			ci.draw_colored_polygon(PackedVector2Array([Vector2(ax - 11, ay2 + 6), Vector2(ax + 11, ay2 + 6), Vector2(ax, ay2 - 7)]), GREEN)
 	var info_col := Color(0.88, 1, 0.88)
 	if info_text.begins_with("You need") or info_text.begins_with("Not enough"): info_col = Color(1, 0.6, 0.5)
-	elif info_text.ends_with("arsenal."): info_col = GOLD
+	elif info_text.ends_with("arsenal.") or info_text.ends_with("snug."): info_col = GOLD
 	ci.draw_multiline_string(HD.body_font(), Vector2(34, iy + 20), info_text, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 68, 17, 2, info_col)
 	var pad: bool = Game.player != null and Game.player.get("using_pad") == true
 	var hx := 34.0
@@ -405,7 +460,7 @@ func _draw_marquee() -> void:
 		marquee.draw_line(Vector2(0, y), Vector2(marquee.size.x, y), Color(0.01, 0.04, 0.02, 0.45), 1.0)
 
 func _draw_row(b: Button, id: String) -> void:
-	var it: Dictionary = ITEMS[id]
+	var it: Dictionary = _item(id)
 	var t := _now()
 	var idx := 0
 	for i in rows.size(): if rows[i].id == id: idx = i
@@ -414,7 +469,8 @@ func _draw_row(b: Button, id: String) -> void:
 	var sel := b.has_focus()
 	var owned: bool = Game.has(id)
 	var afford: bool = Game.nuts() >= int(it.price)
-	var wc: Color = Game.combat.weapon_color(id) if Game.combat and Game.combat.has_method("weapon_color") else GREEN
+	var up := _is_upgrade(id)
+	var wc: Color = it.color if up else (Game.combat.weapon_color(id) if Game.combat and Game.combat.has_method("weapon_color") else GREEN)
 	var sh: float = shake.get(id, 0.0)
 	var ox := (1.0 - ease) * 60.0 + (10.0 if sel else 0.0) + sin(t * 60.0) * 10.0 * sh
 	var a := ease
@@ -434,7 +490,8 @@ func _draw_row(b: Button, id: String) -> void:
 	var ec := Vector2(r.position.x + 52, r.get_center().y)
 	var es := 1.0 + (0.06 * sin(t * 4.0) if sel else 0.0)
 	HD.badge(b, ec, 38 * es, wc, a)
-	HD.icon(b, HD.weapon_icon(id), ec, 22 * es, wc, a)
+	if up: Upg.draw_icon(b, it.icon, ec, 22 * es, wc, a)
+	else: HD.icon(b, HD.weapon_icon(id), ec, 22 * es, wc, a)
 	# name + kind + blurb
 	var bf := HD.body_font()
 	var nx := r.position.x + 106
@@ -451,7 +508,7 @@ func _draw_row(b: Button, id: String) -> void:
 		b.draw_set_transform(pc, -0.12, Vector2.ONE)
 		var stamp := Rect2(-70, -22, 140, 44)
 		b.draw_polyline(PackedVector2Array([stamp.position, Vector2(stamp.end.x, stamp.position.y), stamp.end, Vector2(stamp.position.x, stamp.end.y), stamp.position]), Color(0.55, 1, 0.5, 0.9 * a), 3.5, true)
-		HD.text(b, font, Vector2(0, 11), "OWNED", 28, Color(0.6, 1, 0.55), 1, 6, a)
+		HD.text(b, font, Vector2(0, 11), "FITTED" if up else "OWNED", 28, Color(0.6, 1, 0.55), 1, 6, a)
 		b.draw_set_transform(Vector2.ZERO)
 	else:
 		var bob := sin(t * 3.0 + idx) * 2.0 if sel else 0.0
