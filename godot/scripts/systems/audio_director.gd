@@ -560,6 +560,8 @@ func _update_hero() -> void:
 	var grounded: bool = pl.get("grounded") == true
 	var riding: bool = pl.get("riding") == true
 	var jp: float = pl.get("jet_power") if pl.get("jet_power") != null else 0.0
+	if get_tree().paused:      # player.gd holds these two while riding / gliding and stops updating once paused
+		Snd.loop("grind_loop", false); Snd.loop("glide", false)
 	var jet_on := not paused and jp > 0.12 and not grounded
 	Snd.loop("jet_loop", jet_on, lerpf(-24.0, -10.0, clampf(jp, 0.0, 1.0)))
 	var jl: AudioStreamPlayer = Snd.loops.get("jet_loop")

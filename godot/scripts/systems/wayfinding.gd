@@ -62,6 +62,10 @@ func is_on() -> bool:
 func goals() -> Array:
 	var st = Game.story
 	if st == null or not is_instance_valid(st) or not "zones" in st or st.finished: return []
+	# a side job is running: the story can wait (no beacon, HUD marker or Dodger glance pulling away from it)
+	var jobs: Node = Game.main.get_node_or_null("SideJobs") if Game.main else null
+	var jr = jobs.get("run") if jobs else null
+	if jr is Dictionary and not jr.is_empty(): return []
 	var i: int = st.index
 	if i < 0 or i >= st.zones.size(): return []
 	var z: Dictionary = st.zones[i]

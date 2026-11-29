@@ -53,7 +53,7 @@ var hitstop_reduced := false    # hit-stop and slow-mo shortened and softened
 var reduce_flash := false       # boss alarm strobes and the Chief's beacon pulse slowly instead
 
 # ---- progress that is saved ----
-var data := {
+const FRESH := {
 	"nuts": 0,
 	"unlocked": {"arc_lancer": true},   # weapons / gadgets / upgrades owned
 	"collected": {},                       # "<level>:<kind>:<id>": true
@@ -61,6 +61,7 @@ var data := {
 	"level": "skyharbor",
 	"checkpoint": -1,
 }
+var data := FRESH.duplicate(true)
 ## `--save=<name>` keeps this run's progress in user://<name>.json instead (tests running side by side).
 var SAVE_PATH := _save_path()
 
@@ -115,6 +116,11 @@ func load_save() -> bool:
 		for k in d: data[k] = d[k]
 		return true
 	return false
+
+## Back to a blank game in memory (New Game, and Quit to Title so the reloaded scene builds from nothing
+## until Continue loads the file). In place: every key any system added (side_jobs, sec_hints, ...) goes too.
+func reset_data() -> void:
+	data.clear(); data.merge(FRESH.duplicate(true))
 
 func reset_save() -> void:
 	if FileAccess.file_exists(SAVE_PATH): DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))

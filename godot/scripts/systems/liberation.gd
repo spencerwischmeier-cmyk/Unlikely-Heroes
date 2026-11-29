@@ -246,6 +246,7 @@ func _liberate(a: String, live: bool) -> void:
 	for g in luggage.get(a, []): _hide_instance(g[0], g[1])
 	for w in wrecks.get(a, []): _reopen_stall(a, w, live)
 	# the lamps come back on (one after another when it happens live)
+	lamps = lamps.filter(func(x): return is_instance_valid(x.l))     # a gate or barrier that went away took its lamp along
 	var mine: Array = lamps.filter(func(x): return x.area == a)
 	if live: mine.sort_custom(func(x, y): return (x.l as Node3D).global_position.distance_to(pp) < (y.l as Node3D).global_position.distance_to(pp))
 	for i in mine.size():
@@ -370,8 +371,10 @@ func _lamps(dt: float) -> void:
 	if lamp_t > 0.0 or Game.player == null or not panic_on: return
 	lamp_t = 1.0 / 15.0
 	var pp: Vector3 = Game.player.global_position
+	var gone := false
 	for lm in lamps:
 		if lib.has(lm.area): continue
+		if not is_instance_valid(lm.l): gone = true; continue
 		lm.sput -= 1.0 / 15.0
 		if lm.sput > 0.6: continue
 		if lm.sput <= 0.0:
@@ -379,6 +382,7 @@ func _lamps(dt: float) -> void:
 		if (lm.l as Node3D).global_position.distance_squared_to(pp) > 45.0 * 45.0: continue
 		lm.k = BROWN * (0.15 if randf() < 0.5 else 1.15)
 		_apply_lamp(lm)
+	if gone: lamps = lamps.filter(func(x): return is_instance_valid(x.l))
 
 # ------------------------------------------------------------------ the people
 func _layer_for(island: String) -> int:
@@ -523,6 +527,7 @@ func _tips(dt: float) -> void:
 	if a == "" or not lib.has(a) or AREAS[a].who == "" or tipped(a): return
 	if t - float(lib_t.get(a, -100.0)) < 8.0 or _bots_near(pp, 25.0): return
 	if Snd.get("voice_player") and Snd.voice_player and Snd.voice_player.playing: return
+	if _busy(): return
 	# the citizen turns up a little way off, on Vesk's floor, and jogs over
 	var best := -1; var bd := INF
 	for i in crowd.layers.size():
@@ -542,6 +547,13 @@ func _tips(dt: float) -> void:
 	tipping = { area = a, p = p, t = 0.0, path_t = 0.0, said = false, paid = false }
 	if debug: print("[liberation] tip in %s from a %s" % [a, AREAS[a].who])
 
+## a story fight or set piece is on, or a side job is running (the Pop-Up Gallery is in the docks): no tip now
+func _busy() -> bool:
+	if Game.story and Game.story.get("active") == true: return true
+	var jobs: Node = Game.main.get_node_or_null("SideJobs") if Game.main else null
+	var r = jobs.get("run") if jobs else null
+	return r is Dictionary and not r.is_empty()
+
 func _drop_person(p: Dictionary) -> void:
 	(crowd.people as Array).erase(p)
 	if is_instance_valid(p.node): p.node.queue_free()
@@ -554,7 +566,7 @@ func _tip_step(dt: float) -> void:
 	var pp: Vector3 = Game.player.global_position
 	var d: float = (p.pos as Vector3).distance_to(pp)
 	if not tp.said:
-		if d > 34.0 or tp.t > 25.0 or _bots_near(pp, 18.0):
+		if d > 34.0 or tp.t > 25.0 or _bots_near(pp, 18.0) or _busy():
 			p.tipper = false; tipping = {}; tip_check = 6.0; return   # Vesk moved on: another time
 		if d < 2.6:
 			tp.said = true; tp.t = 0.0
