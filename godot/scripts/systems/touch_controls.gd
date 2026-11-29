@@ -63,6 +63,7 @@ func _ready() -> void:
 	else: pad.visible = false
 	if OS.get_cmdline_user_args().has("--touch-selftest"): _selftest.call_deferred()
 	if OS.get_cmdline_user_args().has("--touch-selftest=fire"): _selftest_fire.call_deferred()
+	if OS.get_cmdline_user_args().has("--touch-selftest=shop"): _selftest_shop.call_deferred()
 
 ## Debug: `-- --touch=1 --touch-selftest` drives the on-screen pad with fake touches (stick forward, then
 ## DASH held down) at the slide-under sign on the viaduct and prints whether Vesk slid under it, then quits.
@@ -126,6 +127,45 @@ func _selftest_fire() -> void:
 	if not vent: print("[touch-selftest] lancer heat %.2f held %.2f waited %.1f s ready %s" % [c.heat, c.fire_held, w, c.secondary_state().ready])
 	var ok := tap_fired and burst and vent and not Input.is_action_pressed("fire")
 	print("[touch-selftest] fire %s  quick tap fired=%s airburst=%s vent lance=%s" % ["PASS" if ok else "FAIL", tap_fired, burst, vent])
+	get_tree().quit()
+
+## Debug: `-- --touch=1 --touch-selftest=shop --rich` opens the first Gizmart and taps its rows the way a
+## phone does (mouse events emulated from touch): one tap only picks a row, a second tap buys it, a drag
+## across a row never buys. Prints PASS/FAIL and quits.
+func _selftest_shop() -> void:
+	while Game.player == null: await get_tree().process_frame
+	for i in 60: await get_tree().physics_frame
+	var g: Node = Game.main.get_node_or_null("Gizmart")
+	if g == null or g.kiosks.is_empty(): print("[touch-selftest] shop FAIL  no kiosk"); get_tree().quit(); return
+	Game.add_nuts(5000)
+	g._open(0, false)
+	for i in 30: await get_tree().process_frame
+	var rows: Array = g.rows.filter(func(r): return not Game.has(r.id))
+	if rows.size() < 2: print("[touch-selftest] shop FAIL  needs two unowned rows"); get_tree().quit(); return
+	var vp := get_viewport()
+	var tap := func(b: Control, move := Vector2.ZERO):
+		var at: Vector2 = b.get_global_rect().get_center()
+		var m := InputEventMouseMotion.new(); m.position = at; m.global_position = at; vp.push_input(m, true)
+		var e := InputEventMouseButton.new(); e.button_index = MOUSE_BUTTON_LEFT; e.pressed = true; e.position = at; e.global_position = at
+		vp.push_input(e, true)
+		if move != Vector2.ZERO:
+			var m2 := InputEventMouseMotion.new(); m2.position = at + move; m2.global_position = at + move; m2.button_mask = MOUSE_BUTTON_MASK_LEFT
+			m2.relative = move; vp.push_input(m2, true)
+		var u: InputEventMouseButton = e.duplicate(); u.pressed = false; vp.push_input(u, true)
+	var a: Dictionary = rows[0]; var b: Dictionary = rows[1]
+	tap.call(a.button)
+	await get_tree().process_frame
+	var picked_only := not Game.has(a.id)
+	tap.call(a.button)
+	await get_tree().process_frame
+	var bought := Game.has(a.id)
+	tap.call(b.button, Vector2(0, 40))   # a drag (scrolling)
+	await get_tree().process_frame
+	tap.call(b.button, Vector2(0, -40))
+	await get_tree().process_frame
+	var drag_safe := not Game.has(b.id)
+	var ok := picked_only and bought and drag_safe
+	print("[touch-selftest] shop %s  first tap picks only=%s second tap buys=%s drag never buys=%s" % ["PASS" if ok else "FAIL", picked_only, bought, drag_safe])
 	get_tree().quit()
 
 func _fake_touch(i: int, at: Vector2, down: bool) -> void:

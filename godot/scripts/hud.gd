@@ -1091,8 +1091,9 @@ func _update_waypoint(dt: float) -> void:
 		d = d.normalized()
 		if behind and absf(d.y) < 0.3: d.y = 0.3
 		# ride an oval round the crosshair, clear of the corner panels
-		var rx := vs.x * 0.3
-		var ry := vs.y * 0.33
+		var touch := preload("res://scripts/device.gd").touch()
+		var rx := vs.x * (0.22 if touch else 0.3)   # touch: a tighter oval, inside the thumb buttons
+		var ry := vs.y * (0.28 if touch else 0.33)
 		var k := 1.0 / sqrt((d.x * d.x) / (rx * rx) + (d.y * d.y) / (ry * ry))
 		sp = ctr + d * k
 		wp_dir = d
