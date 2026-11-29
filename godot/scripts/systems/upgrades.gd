@@ -65,7 +65,7 @@ func _ready() -> void:
 	Game.item_unlocked.connect(_on_unlocked)
 	if income_log:
 		Game.zone_cleared.connect(func(id): print("[income] %s cleared: %d sprockets (t=%.0fs)" % [id, Game.nuts(), Time.get_ticks_msec() / 1000.0]))
-		Game.boss_started.connect(func(_n): print("[income] boss reached: %d sprockets" % Game.nuts()))
+		Game.boss_started.connect(func(n): print("[income] boss %s reached: %d sprockets" % [n, Game.nuts()]))
 		Game.zone_cleared.connect(_restock_log)
 	if not off: Game.zone_cleared.connect(_restock_toast)
 	if args.has("--upgrade-test"): _test.call_deferred()
