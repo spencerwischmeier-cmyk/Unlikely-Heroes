@@ -1,7 +1,7 @@
 extends Node3D
 ## Particle effects: sparks, explosions with flying scrap, dust puffs, shock rings, muzzle flashes,
 ## death bursts, and telegraphs (ground warning rings that fill up before an attack lands).
-## Autoloaded as FX. Everything is pooled-light: short-lived CPUParticles3D that free themselves.
+## Autoloaded as FX. Short-lived one-shot CPUParticles3D, pooled and reused (see _emit).
 
 var shake_request := 0.0
 var hitstop := 0.0
@@ -60,8 +60,19 @@ func _soft_tex() -> GradientTexture2D:
 	_soft.width = 64; _soft.height = 64
 	return _soft
 
+## One-shot emitters are pooled: a finished one goes back to the pool (hidden) and the next burst reuses it
+## (a fresh CPUParticles3D per burst was a node, a multimesh and an instance made and freed each time;
+## a busy fight fires dozens a second). `--no-fx-pool` makes a new one each time, as before.
+var _pool: Array[CPUParticles3D] = []
+const POOL_MAX := 96
+var _pool_on: bool = not OS.get_cmdline_user_args().has("--no-fx-pool")
 func _emit(pos: Vector3, mesh: Mesh, mat: Material, amount: int, life: float, speed: Vector2, gravity: Vector3, scale: Vector2, spread := 180.0, dir := Vector3.UP, fade := true) -> CPUParticles3D:
-	var p := CPUParticles3D.new()
+	var p: CPUParticles3D = null
+	while _pool_on and p == null and not _pool.is_empty():
+		p = _pool.pop_back()
+		if not is_instance_valid(p): p = null
+	var fresh := p == null
+	if fresh: p = CPUParticles3D.new()
 	p.mesh = mesh
 	p.material_override = mat
 	p.amount = preload("res://scripts/device.gd").scale(amount, 1) if _lite_fx else amount
@@ -74,16 +85,30 @@ func _emit(pos: Vector3, mesh: Mesh, mat: Material, amount: int, life: float, sp
 	p.gravity = gravity
 	p.scale_amount_min = scale.x; p.scale_amount_max = scale.y
 	p.damping_min = 1.0; p.damping_max = 3.0
+	if not fresh:
+		p.angular_velocity_min = 0.0; p.angular_velocity_max = 0.0
+		p.particle_flag_rotate_y = false
 	if fade:
 		if _fade_curve == null:
 			_fade_curve = Curve.new(); _fade_curve.add_point(Vector2(0, 1)); _fade_curve.add_point(Vector2(1, 0))
 		p.scale_amount_curve = _fade_curve   # one shared curve, not a new one per burst
+	else:
+		p.scale_amount_curve = null
 	p.local_coords = false
-	add_child(p)
+	if fresh: add_child(p)
 	p.global_position = pos
-	p.emitting = true
-	get_tree().create_timer(life + 0.2).timeout.connect(p.queue_free)
+	p.visible = true
+	if fresh: p.emitting = true
+	else: p.restart()
+	get_tree().create_timer(life + 0.2).timeout.connect(_done.bind(p))
 	return p
+
+func _done(p: CPUParticles3D) -> void:
+	if not is_instance_valid(p): return
+	if not _pool_on or _pool.size() >= POOL_MAX: p.queue_free(); return
+	p.emitting = false
+	p.visible = false
+	_pool.append(p)
 
 func sparks(pos: Vector3, color := Color(0.7, 0.98, 1.0), n := 12, speed := 6.0) -> void:
 	_emit(pos, _spark_mesh, _bill(color, 3.0), n, 0.35, Vector2(speed * 0.3, speed), Vector3(0, -12, 0), Vector2(0.6, 1.4))
