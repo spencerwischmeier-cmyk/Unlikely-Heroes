@@ -16,6 +16,8 @@ extends Node
 ##                  plays on in the pause menu or on the title screen
 ##   --qa-continue-sp  (with --title --auto-continue) a save left at the Runaway Drum's checkpoint: Continue picks
 ##                  the story up there (drum runs, Dodger flies, ping on, plaza liberated, cams as saved)
+##   --qa-job-wayfind  standing still on the Pop-Up Gallery pad mid run: no story beacon, HUD marker or Dodger
+##                  "this way!" glance pulls away from the job
 ##   --qa-pause      the pause menu (all pages) opened during HOLD THE GATE: the weld loop goes quiet
 ## `--qa-nodes` (any run, e.g. with --story-auto): samples the node / orphan / 3D-sound counts every 10 s and
 ## prints the trend at exit (leak watch).
@@ -42,6 +44,7 @@ func _ready() -> void:
 			"--qa-restart-job": _run.call_deferred(_restart_job)
 			"--qa-boss-ko": _run.call_deferred(_boss_ko)
 			"--qa-quit-loops": _run.call_deferred(_quit_loops)
+			"--qa-job-wayfind": _run.call_deferred(_job_wayfind)
 			"--qa-continue-sp": _continue_sp_save(); _run.call_deferred(_continue_sp)
 
 func _run(fn: Callable) -> void:
@@ -169,6 +172,26 @@ func _ko(which: String) -> void:
 	_check(not Game.input_locked, "input unlocked")
 	_check(is_equal_approx(Engine.time_scale, 1.0), "time scale back to 1 (%.2f)" % Engine.time_scale)
 	_check(Game.combat.hull == Game.combat.max_hull, "hull full after revive")
+
+# ---------------------------------------------------------------- wayfinding vs a side job
+func _job_wayfind() -> void:
+	var jobs := _sys("SideJobs")
+	var wf := _sys("Wayfinding")
+	await _until(func(): return jobs.popups.size() > 0, 5.0)
+	_check(wf.target() != null, "a story goal outside the job")
+	var pad: Vector3 = jobs.pads.gallery.pos
+	Game.player.respawn_pos = pad + Vector3(0, 0.3, 0); Game.player.respawn()
+	await _wait(0.5)
+	jobs._start("gallery"); jobs.run.phase = "go"
+	var latched := false; var glanced := 0.0
+	var end := Time.get_ticks_msec() + 10000
+	while Time.get_ticks_msec() < end and not jobs.run.is_empty():
+		jobs.run.next_pop = 99.0
+		latched = latched or wf.hud_latch; glanced = maxf(glanced, float(wf.glance))
+		await get_tree().physics_frame
+	_check(not jobs.run.is_empty(), "job still on after 10 s standing still")
+	_check(wf.target() == null, "no story goal shown during the job")
+	_check(not latched and glanced < 0.05, "no HUD marker (%s) or Dodger glance (%.2f) during the job" % [latched, glanced])
 
 # ---------------------------------------------------------------- Continue into a set piece
 func _continue_sp_save() -> void:
