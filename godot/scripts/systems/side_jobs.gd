@@ -22,6 +22,11 @@ extends Node
 ## happens, `--challenge-test[=sprint,cams,...]` drives each job headless with real input where it can and
 ## prints PASS/FAIL per job, then quits (use with --no-title --no-bots --no-cutscenes). `--jobs-shot=<id>|menu`
 ## stages a job (or opens the SIDE JOBS page) for a screenshot with --shot.
+## Sound (art/sfx_new_features.py, art/voice_new_features.py; `--no-new-sfx` puts back the old placeholders and
+## subtitle-only lines): countdown beeps and a GO, a chime per ring gate, finish / gold / fail stingers, spy cam
+## smashes, pop-up flips and cardboard whacks, a press-stamp slam, the courier drone's rotor loop (louder and
+## higher while it races). The first-time lines are voiced, and Mabbet (an original designed voice) cheers each
+## smashed camera, nags while some are left and waves you off once they're all gone.
 
 const HD := preload("res://scripts/ui/hud_draw.gd")
 const GOLD := Color(1.0, 0.82, 0.3)
@@ -45,6 +50,9 @@ const JOBS := [
 	{ id = "stamps", name = "STAMP SLAM", where = "Sorting Works", kind = "time", par = 30.0, gold = 15.0, nuts = 7, icon = "hull",
 		goal = "Air-slam all five press stamps before the shift horn." },
 ]
+## the voiced takes of LINES (art/voice_new_features.py)
+const LINE_VOICE := {sprint = "dodger_jobSprint_1", cams = "mabbet_cams_1", courier = "courier_hello_1",
+	gallery = "dodger_jobGallery_1", stamps = "vesk_jobStamps_1"}
 const LINES := {
 	sprint = ["dodger", "A starter's pad! Hop on and we race the overhead cable to the plaza. Dash on the line to go faster!"],
 	cams = ["mabbet", "Oi, big fella! Grudd's bolted snoop-cams all over my plaza. Six of 'em! Smash the lot and I'll make it worth your while."],
@@ -67,6 +75,8 @@ var drone_rotors: Array = []
 var npc: Node3D
 var npc_ap: AnimationPlayer
 var npc_anim := ""
+var npc_near := false
+var npc_cd := 8.0       # (t) no Mabbet chatter before this
 var run := {}           # the running job: id, phase ("count" | "go"), t, ...
 var result := {}        # the card after a run: title, sub, col, t
 var mats := {}
@@ -255,7 +265,7 @@ class SpyCam extends Node3D:
 		for c in find_children("*", "StaticBody3D", true, false): (c as StaticBody3D).collision_layer = 0
 		FX.hit_sparks(p, d, Color(1, 0.6, 0.3), 14)
 		FX.explosion(center(), 0.35)
-		Snd.at("chars_bot_break", center(), -2, 0.1, 0.0)
+		Snd.at(Snd.alt("job_cam_smash", "chars_bot_break"), center(), -1, 0.1, 0.05)
 		if Game.combat: Game.combat.drop_nuts(center(), 2)
 		var tw := head_n.create_tween()
 		tw.tween_property(head_n, "rotation", Vector3(1.2, head_n.rotation.y + 2.0, 0.6), 0.4).set_trans(Tween.TRANS_BACK)
@@ -306,13 +316,16 @@ func _cam_smashed(cam: SpyCam) -> void:
 	if log_on: print("[jobs] cam %d smashed (%d/%d)" % [cam.index, hit.size(), total])
 	if hit.size() >= total and not record("cams").get("done", false):
 		_set_record("cams", { done = true, gold = true, best = hit.size() })
-		_say("mabbet", "That's the lot! Grudd's blind as a brick now. Here, take these, and this lucky washer I found in the till.")
+		_say("mabbet", "That's the lot! Grudd's blind as a brick now. Here, take these, and this lucky washer I found in the till.", "mabbet_camsDone_1")
 		_pay("cams", true, true)
 		_result("SNOOP CAMS: DONE!", "All six cameras smashed", GREEN)
 		_npc_play("hop")
 	else:
 		if Game.hud and Game.hud.has_method("toast_small"): Game.hud.toast_small("SNOOP CAM  %d/%d" % [hit.size(), total], GOLD)
 		Snd.play("combo_up", -6, 0.0, 0.0)
+		# Mabbet cheers from her stall when she can see it (Vesk not too far from her)
+		if npc and not quiet and Game.player and Game.player.global_position.distance_to(npc.global_position) < 40.0:
+			Snd.bark("mabbet", "smash", 0.7)
 	Game.save()
 
 func _build_npc() -> void:
@@ -356,6 +369,7 @@ func _build_drone() -> void:
 	var lamp := _mesh(SphereMesh.new(), mats.red, Vector3(0, 0.05, 0.37), drone); lamp.scale = Vector3.ONE * 0.12
 	drone.add_to_group("ping_reveal")
 	drone.set_meta("ping_icon", "flag")
+	_drone_snd(false)
 
 func _drone_at(dist: float) -> Vector3:
 	var pts: Array = lay.courier.path
@@ -385,7 +399,7 @@ class PopCard extends Node3D:
 	func raise(time: float) -> void:
 		want = 1.0; hold = time; dead = false
 		add_to_group("targets"); add_to_group("switches"); body.collision_layer = 4
-		Snd.at("os_creak", global_position, -6, 0.15, 0.0)
+		Snd.at(Snd.alt("job_popup", "os_creak"), global_position, -6 if not Snd.has_sound("job_popup") else -2, 0.15, 0.0)
 	func drop() -> void:
 		want = 0.0; hold = 0.0
 		if not dead:
@@ -394,7 +408,7 @@ class PopCard extends Node3D:
 		if dead or up < 0.5: return false
 		drop()
 		FX.hit_sparks(p, d, Color(1, 0.85, 0.5), 10)
-		Snd.at("crate_break", center(), -6, 0.1, 0.0)
+		Snd.at(Snd.alt("job_card_hit", "crate_break"), center(), -6 if not Snd.has_sound("job_card_hit") else -1, 0.12, 0.0)
 		owner_sys._popup_hit(self)
 		return true
 	func _process(dt: float) -> void:
@@ -481,7 +495,7 @@ func _on_slam(_hit: bool) -> void:
 		var tw := (pl.top as Node3D).create_tween()
 		tw.tween_property(pl.top, "position:y", 0.09, 0.08); tw.tween_property(pl.top, "position:y", 0.12, 0.2)
 		FX.ring(pl.pos + Vector3(0, 0.2, 0), GREEN, 0.8)
-		Snd.at("crane_slam", pl.pos, -8, 0.1, 0.0); Snd.play("combo_up", -5, 0.0, 0.0, 1.0 + run.lit * 0.06)
+		Snd.at(Snd.alt("job_stamp", "crane_slam"), pl.pos, -8 if not Snd.has_sound("job_stamp") else -2, 0.08, 0.0); Snd.play("combo_up", -5, 0.0, 0.0, 1.0 + run.lit * 0.06)
 		if run.lit >= plates.size(): _finish_time("stamps", float(run.t))
 		return
 
@@ -540,9 +554,16 @@ func _near_lines(pp: Vector3) -> void:
 		var k: String = "hint:job_" + id
 		if Game.data.collected.get(k, false) or quiet: continue
 		Game.data.collected[k] = true
-		_say(LINES[id][0], LINES[id][1])
+		_say(LINES[id][0], LINES[id][1], LINE_VOICE.get(id, ""))
 	if npc:
 		var dn := pp.distance_to(npc.global_position)
+		# Mabbet chats: a nag when Vesk comes back with cameras still up, a goodbye as he leaves once they're gone
+		var close := dn < 6.0
+		if close != npc_near and not quiet and Game.data.collected.get("hint:job_cams", false) and t > npc_cd:
+			var done: bool = record("cams").get("done", false)
+			if close and not done: Snd.bark("mabbet", "nag", 0.8); npc_cd = t + 30.0
+			elif not close and done and dn < 9.0: Snd.bark("mabbet", "bye", 0.8); npc_cd = t + 45.0
+		npc_near = close
 		_npc_play("wave" if dn < 6.0 and not record("cams").get("done", false) else ("hop" if dn < 6.0 else "idle"))
 		if dn < 6.0:
 			var to := pp - npc.global_position
@@ -581,10 +602,11 @@ func _tick_run(dt: float, pp: Vector3) -> void:
 		var b := int(ceil(run.count))
 		if b < int(run.beep):
 			run.beep = b
-			if b > 0: Snd.play("ui_move", -2, 0.0, 0.0, 0.9)
+			if b > 0: Snd.play(Snd.alt("job_beep", "ui_move"), -2, 0.0, 0.0, 0.9)
 		if run.count <= 0.0:
 			run.phase = "go"; run.t = 0.0
-			Snd.play("panic_pa_chime" if Snd.has_sound("panic_pa_chime") else "checkpoint", -4, 0.0, 0.0)
+			Snd.play(Snd.alt("job_go", "panic_pa_chime" if Snd.has_sound("panic_pa_chime") else "checkpoint"), -4, 0.0, 0.0)
+			if id == "courier": _drone_snd(true)
 			_log("%s GO" % id)
 		return
 	run.t = float(run.t) + dt
@@ -595,7 +617,7 @@ func _tick_run(dt: float, pp: Vector3) -> void:
 			if (pp + Vector3(0, 0.9, 0)).distance_to(r.pos) < float(r.r):
 				rings[i].visible = false
 				FX.ring(r.pos, GOLD, 0.6)
-				Snd.play("combo_up", -4, 0.0, 0.0, 1.0 + i * 0.07)
+				Snd.play(Snd.alt("job_ring", "combo_up"), -4, 0.0, 0.0, 1.0 + i * 0.07)
 				run.next = i + 1
 				if run.next >= rings.size(): _finish_time("sprint", float(run.t)); return
 				(rings[run.next].get_child(0) as MeshInstance3D).material_override = mats.ring
@@ -616,6 +638,7 @@ func _tick_run(dt: float, pp: Vector3) -> void:
 			if run.t >= dur + 0.2 and not run.has("drone_in"):
 				run.drone_in = true
 				Snd.at("os_horn", dp, -4, 0.0, 0.0)
+				_courier_say("courier_win_1")
 			if run.t > dur + 1.5: _abort("THE COURIER WON. TRY AGAIN!"); return
 			if pp.distance_to(dp) > 60.0: _abort("OFF THE COURSE"); return
 		"gallery":
@@ -644,7 +667,7 @@ func _abort(why: String) -> void:
 	if run.is_empty(): return
 	_log("%s called off: %s" % [run.id, why])
 	_cleanup(run.id)
-	if why != "": _result("TRY AGAIN", why, RED); Snd.play("shop_deny", -6, 0.0, 0.0)
+	if why != "": _result("TRY AGAIN", why, RED); Snd.play(Snd.alt("job_fail", "shop_deny"), -6 if not Snd.has_sound("job_fail") else -3, 0.0, 0.0)
 	run = {}
 
 func _cleanup(id: String) -> void:
@@ -652,6 +675,7 @@ func _cleanup(id: String) -> void:
 		"sprint": for r in rings: r.visible = false
 		"gallery": for q in popups: q.drop()
 		"stamps": _reset_plates()
+		"courier": _drone_snd(false)
 
 func _finish_time(id: String, secs: float) -> void:
 	var j := job(id)
@@ -673,7 +697,8 @@ func _finish_time(id: String, secs: float) -> void:
 	if ok and secs < prev_best and prev_best < INF: sub += "   NEW BEST!"
 	if id == "courier": sub = ("beat the drone by %.1f s" % (par - secs)) if ok else sub
 	_result(j.name + (": GOLD!" if secs <= gold else (": DONE!" if ok else ": TOO SLOW")), sub, GOLD if secs <= gold else (GREEN if ok else RED))
-	if not ok: Snd.play("shop_deny", -6, 0.0, 0.0)
+	_stinger(secs <= gold, ok)
+	if id == "courier" and ok: _courier_say("courier_lose_1")
 	_log("%s finished in %.2f s (par %.1f, gold %.1f): %s" % [id, secs, par, gold, "gold" if secs <= gold else ("clear" if ok else "slow")])
 	_pay(id, first, gold_now)
 	_cleanup(id)
@@ -692,6 +717,7 @@ func _finish_score(id: String, n: int) -> void:
 	_set_record(id, r)
 	if ok and pads.has(id): (pads[id].face as MeshInstance3D).material_override = mats.pad_done
 	_result(j.name + (": GOLD!" if n >= int(j.gold) else (": DONE!" if ok else ": NOT QUITE")), "%d/%d HIT" % [n, int(j.total)], GOLD if n >= int(j.gold) else (GREEN if ok else RED))
+	_stinger(n >= int(j.gold), ok)
 	_log("%s finished: %d/%d (clear %d, gold %d)" % [id, n, j.total, j.par, j.gold])
 	_pay(id, first, gold_now)
 	run = {}
@@ -702,7 +728,8 @@ func _pay(id: String, first: bool, gold_now: bool) -> void:
 	var at: Vector3 = Game.player.global_position + Vector3(0, 1.5, 0)
 	if first:
 		if Game.combat: Game.combat.drop_nuts(at, int(j.nuts))
-		Snd.play("victory_sting" if Snd.has_sound("victory_sting") else "checkpoint", -4, 0.0, 0.0)
+		if not Snd.has_sound("job_finish"):   # (the finish stinger already played)
+			Snd.play("victory_sting" if Snd.has_sound("victory_sting") else "checkpoint", -4, 0.0, 0.0)
 		if Game.hud and Game.hud.has_method("toast"): Game.hud.toast("SIDE JOB DONE", "%s: +%d sprockets" % [j.name, int(j.nuts) * 10], GREEN, 4.0, "star")
 	if gold_now:
 		Game.collect("washer", "job_" + id)
@@ -712,8 +739,33 @@ func _pay(id: String, first: bool, gold_now: bool) -> void:
 func _result(title: String, sub: String, col: Color) -> void:
 	result = { title = title, sub = sub, col = col, t = 3.6 }
 
-func _say(who: String, text: String) -> void:
+## a line in the subtitle strip; voiced when its file is there (Snd.voice shows the same text as the subtitle)
+func _say(who: String, text: String, vid := "") -> void:
+	if vid != "" and Snd.has_voice(vid) and Snd.voice(vid) > 0.0: return
 	if Game.hud and Game.hud.has_method("_subtitle"): Game.hud._subtitle("", who, text)
+
+## end of a run: gold fanfare, a clear jingle, or a sad trombone (old build: only the fail buzz)
+func _stinger(gold: bool, ok: bool) -> void:
+	if Snd.has_sound("job_finish"): Snd.play("job_gold" if gold else ("job_finish" if ok else "job_fail"), -3 if ok else -4, 0.0, 0.0)
+	elif not ok: Snd.play("shop_deny", -6, 0.0, 0.0)
+
+## the courier drone talks over its little radio (only near the course)
+func _courier_say(vid: String) -> void:
+	if drone and Game.player and Game.player.global_position.distance_to(drone.global_position) < 45.0 \
+			and not (Snd.voice_player and Snd.voice_player.playing):
+		Snd.voice(vid)
+
+## the courier drone's rotors: a quiet hover hum by its pad, louder and higher while it races
+var drone_snd: AudioStreamPlayer3D
+func _drone_snd(racing: bool) -> void:
+	if drone == null: return
+	if drone_snd == null or not is_instance_valid(drone_snd):
+		drone_snd = Snd.loop3("job_courier_loop", drone, -12.0, 3.0, 28.0)
+		if drone_snd == null: return
+	drone_snd.volume_db = -1.0 if racing else -12.0
+	drone_snd.pitch_scale = 1.18 if racing else 1.0
+	drone_snd.unit_size = 6.0 if racing else 3.0
+	drone_snd.max_distance = 60.0 if racing else 28.0
 
 func _log(s: String) -> void:
 	if log_on or test_on: print("[jobs] ", s)
