@@ -6,12 +6,18 @@ extends "res://scripts/enemy.gd"
 ##   Hurt        badly hurt (half health) it breaks off: drops its aim, peels away to a wide, high strafe
 ##               for a moment, smoking, then comes back (`--no-bot-react` turns it and flinches off)
 ##   Sight       it checks it can see Vesk; with a wall or crate in the way it slides round its circle
-##               and climbs until it has a clear line before it asks for a shot (`--no-bot-tactics` off)
+##               (and climbs, or with Reach swings in closer) until it has a clear line before it asks
+##               for a shot (`--no-bot-tactics` off)
 ##   Rattled     a close call nearby makes it wobble and lose its rhythm (the next shot comes later)
 ##   Death       it spins down trailing smoke and bursts when it hits the ground (or after a moment)
+##   Reach       it stays within a fair reach of Vesk: its circle tops out MAX_ABOVE over his feet, and
+##               with no clear line it swings in closer round the cover rather than climbing away
+##               over stalls and awnings (`--no-hornet-reach` restores the old climb)
 
 const AIM_T := 0.95       # how long the aim line shows before the shot
 const LOCK_T := 0.22      # the aim freezes this long before firing
+const MAX_ABOVE := 4.6    # Reach: highest point of its circle over Vesk's feet (bob and retreat on top)
+static var no_reach: bool = OS.get_cmdline_user_args().has("--no-hornet-reach")
 
 var inner: Node3D
 var fire_t := 2.0
@@ -62,7 +68,7 @@ func _ready() -> void:
 		apply_variant(Color(1.05, 0.74, 0.6), 0.9)
 		add_prop(inner, cyl(0.07, 0.05, 0.09), Color(0.17, 0.19, 0.22), Vector3(0, 0.5, 0.3), Vector3.ZERO, 0.7)
 		beacon_mat = add_prop(inner, ball_mesh(0.065), Color(1, 0.45, 0.1), Vector3(0, 0.55, 0.3), Vector3.ZERO, 0.0, 4.0).material_override
-	fire_t = randf_range(1.8, 3.0); orbit_a = randf() * TAU; orbit_spd = randf_range(0.28, 0.45); orbit_dir = 1.0 if randf() < 0.5 else -1.0; orbit_r = randf_range(8, 12); height = randf_range(3, 5.5)
+	fire_t = randf_range(1.8, 3.0); orbit_a = randf() * TAU; orbit_spd = randf_range(0.28, 0.45); orbit_dir = 1.0 if randf() < 0.5 else -1.0; orbit_r = randf_range(8, 12); height = randf_range(3, 5.5 if no_reach else MAX_ABOVE - 0.2)
 	eye_light = OmniLight3D.new(); eye_light.light_color = Color(1, 0.2, 0.1); eye_light.light_energy = 0.5; eye_light.omni_range = 4
 	add_child(eye_light)
 	aim_mat = StandardMaterial3D.new(); aim_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -128,7 +134,7 @@ func _physics_process(dt: float) -> void:
 	if turn_t <= 0.0:
 		turn_t = randf_range(3.0, 6.0)
 		if randf() < 0.45: orbit_dir = -orbit_dir
-		orbit_r = clampf(orbit_r + randf_range(-2.5, 2.5), 7.0, 13.0); height = clampf(height + randf_range(-1.0, 1.0), 2.8, 6.0)
+		orbit_r = clampf(orbit_r + randf_range(-2.5, 2.5), 7.0, 13.0); height = clampf(height + randf_range(-1.0, 1.0), 2.8, 6.0 if no_reach else MAX_ABOVE)
 	dart_t = maxf(0.0, dart_t - dt)
 	retreat_t = maxf(0.0, retreat_t - dt)
 	var rk := minf(1.0, retreat_t / 0.6)    # eases back in over the last moment
@@ -136,7 +142,14 @@ func _physics_process(dt: float) -> void:
 	climb = lerpf(climb, 2.5 if blocked else 0.0, 1.0 - exp(-1.5 * dt))
 	orbit_a += dt * orbit_spd * orbit_dir * (1.0 + dart_t * 5.0 + rk * 1.6 + (2.2 if blocked else 0.0))
 	var rr := orbit_r + rk * 6.0
-	var want := Vector3(hp_.x + cos(orbit_a) * rr, hp_.y + height + climb + rk * 2.5 + sin(t * 1.3) * 0.5, hp_.z + sin(orbit_a) * rr)
+	var up := height + climb + rk * 2.5
+	if not no_reach:
+		# no clear line: it swings in closer round the cover (and only lifts a little) instead of climbing
+		# away over it; each hornet keeps its own height in the band, so the circle still wanders
+		var cl := climb / 2.5
+		rr = maxf(6.5, rr - cl * 3.5)
+		up = minf(height + cl * 0.6, MAX_ABOVE) + rk * 1.5
+	var want := Vector3(hp_.x + cos(orbit_a) * rr, hp_.y + up + sin(t * 1.3) * 0.5, hp_.z + sin(orbit_a) * rr)
 	var steer := (want - global_position) * (3.0 if spawn_t > 0.0 else 1.4)
 	var away := global_position - hero_c
 	if away.length() < 6.0: steer += away.normalized() * (6.0 - away.length()) * 4.0
