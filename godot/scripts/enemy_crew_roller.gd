@@ -27,6 +27,7 @@ var backoff := 0.0            # ducks back a step after a hit (the crew reads th
 
 func _ready() -> void:
 	hp = 3.0; max_hp = 3.0; nuts = 5
+	hull_r = 0.5
 	burst_color = Color(1, 0.7, 0.15)
 	var cs := CollisionShape3D.new(); var sh := SphereShape3D.new(); sh.radius = 0.55
 	cs.shape = sh; cs.position.y = 0.55; add_child(cs)

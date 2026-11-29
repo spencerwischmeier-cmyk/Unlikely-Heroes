@@ -11,11 +11,15 @@ extends CharacterBody3D
 ##
 ## Dying: die() marks the bot dead at once (the story counts it), takes it out of the "targets" and
 ## "bots" groups, drops sprockets and emits `died` and Game.bot_killed, then plays _death_fx().
+## Hit reactions, wear and death variants live in chars/hit_react.gd (`--no-hit-react` turns them off):
+## a directional flinch scaled by the hit, heavy-hit staggers and ledge-aware knockback, a loose panel and
+## a shudder as a bot gets low, and several deaths per type (_break_up()).
 
 signal died(bot)
 
 const ScrapBurst := preload("res://scripts/chars/scrap_burst.gd")
 const Device := preload("res://scripts/device.gd")
+const HitReact := preload("res://scripts/chars/hit_react.gd")
 
 var combat: Node3D
 var player: CharacterBody3D
@@ -61,6 +65,25 @@ var guard_frame := -1
 var guard_out := -1.0
 var last_dash := 9.0              # Vesk's since_dash last tick (a drop means he just dashed)
 var last_hit := 1.0               # size of the last hit (a heavy finishing blow freezes the frame longer)
+# hit reactions (chars/hit_react.gd)
+var flier := false                # hover/flying bots: no ledge falls, they sputter down when scrapped
+var react_mass := 1.0             # heavier bots flinch less; 2+ (the Chief) skips staggers, wear and ledge falls
+var hull_r := 0.55                # rough body radius (where a loose panel hangs)
+var flinch := Vector3.ZERO        # model jolted back along the hit (springs home)
+var flinch_v := Vector3.ZERO
+var twist := 0.0                  # off-centre hits twist the body round a little
+var twist_v := 0.0
+var last_push := Vector3.FORWARD
+var knocked_t := 0.0              # just took a heavy knock (a fall off a ledge in this window breaks it up)
+var ledge_pos := Vector3.INF
+var tumble := 0.0
+var wear_stage := 0               # 1: a panel off and one hanging, 2: shuddering and sparking
+var loose: Node3D
+var loose_a := 0.0
+var loose_v := 0.0
+var hic_t := 0.0
+var shudder := 0.0
+var death_mode := ""              # forces a death variant ("pop" after a ledge fall)
 
 ## True for roughly `chance` of spawns. Previews force it with Engine meta "bot_variant" (0 or 1).
 func roll_variant(chance := 0.4) -> bool:
@@ -180,11 +203,13 @@ func damage(amount: float, point: Vector3, dir: Vector3) -> bool:
 	var push := dir; push.y = 0
 	if push.length() < 0.01: push = (global_position - point); push.y = 0
 	push = push.normalized()
+	last_push = push
 	knock(push * minf(2.5, 0.8 + amount * 0.6))
 	# lean away from the hit: rotate about the axis perpendicular to the push
 	lean = Vector3(push.z, 0, -push.x) * minf(0.6, 0.25 + amount * 0.12)
 	lean_v = lean * 6.0
 	FX.hit_sparks(point, dir if dir.length() > 0.01 else -push, burst_color.lerp(Color.WHITE, 0.4), 6 + int(amount * 3))
+	if not HitReact.off: HitReact.on_hit(self, amount, point, push)
 	if hp <= 0.0:
 		die()
 		return true
@@ -230,12 +255,23 @@ func die(self_destruct := false) -> void:
 	Game.bot_killed.emit(self, c, kind())
 	_death_fx(self_destruct)
 
-## Default death: burst on the spot and vanish. Override for a custom death.
-func _death_fx(_self_destruct: bool) -> void:
-	_burst()
-	queue_free()
+## Default death: one of the type's death variants, ending in a burst. Override for a custom death.
+func _death_fx(self_destruct: bool) -> void:
+	_break_up(self_destruct)
 
-func _burst() -> void:
+## Break up with a death variant (topple, spin out, launched, sputter or pop; chars/hit_react.gd), or
+## burst at once for a self-destruct or with `--no-hit-react`.
+func _break_up(self_destruct := false) -> void:
+	if self_destruct or HitReact.off or not is_inside_tree():
+		_burst(); queue_free(); return
+	HitReact.death(self)
+
+## The hit-stop for a kill: a heavier finishing blow freezes the frame a touch longer.
+func kill_stop() -> float:
+	return 0.045 if _no_weight else clampf(0.035 + last_hit * 0.015, 0.045, 0.09)
+
+## `late`: the end of a death variant (the hit-stop already played when the kill landed).
+func _burst(late := false) -> void:
 	var c := center()
 	FX.death_burst(c, burst_scale, chunk_mats, burst_color)
 	# break apart: the head pops off, bolts, sprockets and panels fly
@@ -243,9 +279,9 @@ func _burst() -> void:
 	for e in eyes: if is_instance_valid(e.node): (e.mat as StandardMaterial3D).emission_energy_multiplier = 0.4
 	ScrapBurst.burst(get_parent(), c, burst_scale, chunk_mats, scrap_count, parts, true)
 	Snd.at("chars_bot_break", c, -3, 0.12, 0.05)
-	FX.shake(0.6 * burst_scale)
+	FX.shake((0.45 if late else 0.6) * burst_scale)
 	Snd.at("explode_small", c, 0.0)
-	FX.stop(0.045 if _no_weight else clampf(0.035 + last_hit * 0.015, 0.045, 0.09))
+	if not late: FX.stop(kill_stop())
 
 func tick_common(dt: float) -> void:
 	t += dt
@@ -269,6 +305,7 @@ func tick_common(dt: float) -> void:
 		var want := (sin(t * 0.9 + look_phase) * 0.45 + sin(t * 2.3 + look_phase * 2.0) * 0.12) if held else 0.0
 		idle_look = lerpf(idle_look, want, 1.0 - exp(-3.0 * dt))
 		model.rotation = lean + Vector3(0, idle_look, 0)
+		if not HitReact.off: HitReact.tick(self, dt); HitReact.pose(self)
 	_tick_eyes(dt)
 
 ## Badly damaged: a thin smoke wisp and the odd crackle of sparks, so "one more hit" reads at a glance.
@@ -288,6 +325,7 @@ func _tick_eyes(dt: float) -> void:
 	if blink_t < 0.12: open *= absf(blink_t - 0.06) / 0.06
 	if blink_t <= 0.0: blink_t = randf_range(1.8, 4.5)
 	if stun > 0.0: open *= 0.25
+	if shudder > 0.0: open *= HitReact.eye_k(self)
 	for e in eyes:
 		var n: MeshInstance3D = e.node
 		if not is_instance_valid(n): continue
