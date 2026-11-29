@@ -113,6 +113,8 @@ var arm_hold := 1.0          # 0..1: how much the right arm is posed to hold the
 var arm_bones := []          # [upper, fore, hand] bone ids (right arm)
 var anim_t := 0.0
 var hurt_t := 0.0            # flinch + red flash when hit
+# animation polish (scripts/vesk_anim.gd): walk/run blending, extra clips, look-at, flourishes. `--no-anim-polish`
+var apol: RefCounted = null
 var fur_mats: Array = []
 # movement feel (all visual: none of these change where Vesk goes)
 var _args := OS.get_cmdline_user_args()
@@ -181,6 +183,9 @@ func _ready() -> void:
 		anim.get_animation(n).loop_mode = Animation.LOOP_LINEAR
 	anim.play("idle")
 	for b in ["pelvis", "spine", "chest", "neck", "head"]: bones[b] = skel.find_bone(b)
+	if not OS.get_cmdline_user_args().has("--no-anim-polish"):
+		apol = preload("res://scripts/vesk_anim.gd").new()
+		apol.setup(self)
 	for b in ["RightArm", "RightForeArm", "RightHand"]: arm_bones.append(maxi(skel.find_bone("mixamorig_" + b), skel.find_bone("mixamorig:" + b)))
 	for sx in [-1, 1]:
 		var l := OmniLight3D.new(); l.light_color = Color(0.3, 0.9, 1); l.light_energy = 0.0; l.omni_range = 2.5
@@ -714,7 +719,8 @@ func _combat(dt: float, wish: Vector3) -> void:
 		melee_hit = 0.12 if fin else 0.09; melee_t = 0.42 if fin else 0.32
 		if fin: spin_t = 0.3
 		else: twist = 0.55 if combo == 1 else -0.65
-		anim.play("melee", 0.04); anim.seek(0.0, true); cur_anim = "melee"
+		if apol: apol.melee_start(combo)
+		else: anim.play("melee", 0.04); anim.seek(0.0, true); cur_anim = "melee"
 		Snd.play("melee_swing", -3 + (1.0 if fin else 0.0), 0.08, 0.0)
 		var nt: Node3D = combat.nearest_target(global_position, 4.0 if fin else 3.4)
 		if nt:
@@ -912,7 +918,8 @@ func _animate(dt: float) -> void:
 	land_play = maxf(0.0, land_play - dt)
 	if land_t > 0.55 and land_play <= 0.0 and grounded and speed < 4.0: land_play = 0.3
 	# pick the animation for what Vesk is doing
-	if melee_t > 0.0: _play("melee", 0.06, 3.0)
+	if apol: apol.pick(dt)
+	elif melee_t > 0.0: _play("melee", 0.06, 3.0)
 	elif swing_hook: _play("swing", 0.12)
 	elif riding: _play("grind", 0.15)
 	elif dashing and not grounded: _play("dash", 0.08)
@@ -925,7 +932,7 @@ func _animate(dt: float) -> void:
 	elif speed > 0.6: _play("run", 0.12, clampf(speed / 8.4, 0.6, 1.7))
 	else: _play("idle", 0.2)
 	# bones we add to procedurally go back to rest first, so clips that don't key them can't let our offsets pile up
-	for i in [bones.get("spine", -1), bones.get("chest", -1)] + arm_bones:
+	for i in [bones.get("pelvis", -1), bones.get("spine", -1), bones.get("chest", -1), bones.get("neck", -1), bones.get("head", -1)] + arm_bones:
 		if i >= 0: skel.reset_bone_pose(i)
 	anim.advance(dt)
 	# aim: lean the upper body toward the crosshair (or hold the blaster low when not shooting)
@@ -938,6 +945,7 @@ func _animate(dt: float) -> void:
 		var gb := skel.get_bone_global_pose(i).basis.orthonormalized()
 		var ax := (gb.inverse() * Vector3.RIGHT).normalized()
 		skel.set_bone_pose_rotation(i, skel.get_bone_pose_rotation(i) * Quaternion(ax, -pitch_s * 0.5))
+	if apol: apol.bones_post(dt)
 	_pose_gun_arm(dt, aiming)
 	# body: bank into turns, squash on landing
 	lean = lerpf(lean, clampf(-turn_rate * 0.09 * maxf(run, 0.3), -0.35, 0.35), 1.0 - exp(-10.0 * dt))
@@ -967,13 +975,16 @@ func _animate(dt: float) -> void:
 			skid_puff = 0.07
 			FX.dust(global_position + Vector3(fwd2.x, 0, fwd2.y) * 0.25, 2, 0.55, Vector3.UP, 60.0)
 	slide_vis = lerpf(slide_vis, 1.0 if low else 0.0, 1.0 - exp(-14.0 * dt))
-	body.rotation = Vector3(-fl + flip + acc_lean - slide_vis * 0.75, 0, lean)
+	# the slide clip already lies back; the old dash-clip slide needs the whole body tipped
+	var slide_tip := 0.2 if apol and apol.ok and sliding else 0.75
+	body.rotation = Vector3(-fl + flip + acc_lean - slide_vis * slide_tip, 0, lean)
 	vis_off *= exp(-12.0 * dt)
 	model.position = vis_off + Vector3(0, -0.1 * slide_vis, 0)
 	# the flip turns about Vesk's middle, not his feet
 	var piv := Vector3(0, 0.85, 0)
 	body.position = piv - Basis.from_euler(body.rotation) * piv if flip != 0.0 else Vector3.ZERO
 	body.scale = Vector3(1 + land_t * 0.08, 1 - land_t * 0.1, 1 + land_t * 0.08)
+	if apol: apol.body_post(dt)
 	_update_weapon(dt)
 	_update_jets(dt)
 
