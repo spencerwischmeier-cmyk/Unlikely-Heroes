@@ -14,6 +14,8 @@ extends Node
 ##                  its finale kit and the node count hold steady
 ##   --qa-quit-loops  grinding a rail during HOLD THE GATE, pause, Quit to Title: no held loop (grind, weld)
 ##                  plays on in the pause menu or on the title screen
+##   --qa-continue-sp  (with --title --auto-continue) a save left at the Runaway Drum's checkpoint: Continue picks
+##                  the story up there (drum runs, Dodger flies, ping on, plaza liberated, cams as saved)
 ##   --qa-pause      the pause menu (all pages) opened during HOLD THE GATE: the weld loop goes quiet
 ## `--qa-nodes` (any run, e.g. with --story-auto): samples the node / orphan / 3D-sound counts every 10 s and
 ## prints the trend at exit (leak watch).
@@ -40,6 +42,7 @@ func _ready() -> void:
 			"--qa-restart-job": _run.call_deferred(_restart_job)
 			"--qa-boss-ko": _run.call_deferred(_boss_ko)
 			"--qa-quit-loops": _run.call_deferred(_quit_loops)
+			"--qa-continue-sp": _continue_sp_save(); _run.call_deferred(_continue_sp)
 
 func _run(fn: Callable) -> void:
 	await _wait(1.5)
@@ -166,6 +169,30 @@ func _ko(which: String) -> void:
 	_check(not Game.input_locked, "input unlocked")
 	_check(is_equal_approx(Engine.time_scale, 1.0), "time scale back to 1 (%.2f)" % Engine.time_scale)
 	_check(Game.combat.hull == Game.combat.max_hull, "hull full after revive")
+
+# ---------------------------------------------------------------- Continue into a set piece
+func _continue_sp_save() -> void:
+	var d := Game.FRESH.duplicate(true)
+	for z in ["junk_crash", "junkyard", "dodger_launch", "plaza"]: d.completed["skyharbor:" + z] = true
+	var c: Vector3 = preload("res://scripts/level/areas/w_setpieces.gd").DRUM_START
+	d["checkpoint_pos"] = [c.x, c.y, c.z]; d["checkpoint_yaw"] = PI / 2
+	d["side_jobs"] = { cams_hit = [3] }; d.nuts = 120
+	var fa := FileAccess.open(Game.SAVE_PATH, FileAccess.WRITE); fa.store_string(JSON.stringify(d)); fa.close()
+
+func _continue_sp() -> void:
+	await _until(func(): return _sys("Menus").state == "", 10.0)
+	await _wait(4.0)
+	var st := Game.story
+	_check(st.current_id() == "sp_drum", "story picked up at the drum (%s)" % st.current_id())
+	var ok := await _until(func(): return _sys("Setpieces").run.get("id", "") == "drum", 10.0)
+	_check(ok, "the drum set piece runs")
+	_check(_sys("Dodger").get("state") == "follow", "Dodger flying (%s)" % _sys("Dodger").get("state"))
+	_check(_sys("DodgerPing").is_unlocked(), "ping unlocked")
+	var lib: Dictionary = _sys("Liberation").lib
+	await _until(func(): return lib.has("plaza"), 6.0)
+	_check(lib.has("junkyard") and lib.has("plaza") and not lib.has("docks"), "junkyard + plaza liberated (%s)" % [lib.keys()])
+	_check(_sys("SideJobs").cams.filter(func(c): return c.dead).size() == 1, "one spy cam smashed")
+	_check(Game.nuts() == 120, "sprockets from the save (%d)" % Game.nuts())
 
 # ---------------------------------------------------------------- held loops vs pause / Quit to Title
 func _quit_loops() -> void:
