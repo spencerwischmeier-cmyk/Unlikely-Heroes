@@ -41,9 +41,12 @@ var los_t := 0.0
 var blocked := false      # no clear line to Vesk: reposition before shooting
 var climb := 0.0
 
+var fall_kind := "spiral"    # how it goes down when scrapped: spiral, drop or pop
+
 func _ready() -> void:
 	hp = 4.0; max_hp = 4.0; nuts = 8
 	stagger_time = 0.3
+	flier = true; hull_r = 0.42
 	burst_color = Color(1, 0.3, 0.2)
 	var cs := CollisionShape3D.new(); var sh := SphereShape3D.new(); sh.radius = 0.85
 	cs.shape = sh; add_child(cs)
@@ -220,19 +223,28 @@ func _death_fx(self_destruct: bool) -> void:
 	aim_line.visible = false; eye_light.light_energy = 0.0
 	if self_destruct:
 		_burst(); queue_free(); return
-	# spin down in flames, burst on impact
+	# spin down in flames and burst on impact; with hit reactions on it varies (chars/hit_react.gd):
+	# a spiral, a dead drop like a stone with a wing gone limp, or popping in mid-air
+	fall_kind = "spiral" if HitReact.off else HitReact.pick(self, ["spiral", "drop", "pop"])
+	if fall_kind == "pop":
+		FX.stop(kill_stop() * 0.6); _burst(true); queue_free(); return
 	fall_t = 1.1; spin_v = randf_range(8, 12) * (1 if randf() < 0.5 else -1)
 	velocity = velocity * 0.4 + Vector3(0, 2.0, 0)
+	if fall_kind == "drop":
+		fall_t = 0.9; spin_v *= 0.2
+		velocity = last_push * 3.0 + Vector3(0, -1.0, 0)
 	FX.sparks(center(), Color(1, 0.6, 0.3), 14, 6)
 	Snd.at("explode_small", center(), -6, 0.2)
 	Snd.at("chars_hornet_dive", center(), -4, 0.0, 0.1)
 
 func _fall(dt: float) -> void:
 	fall_t -= dt; t += dt
-	velocity.y -= 16.0 * dt
+	velocity.y -= (26.0 if fall_kind == "drop" else 16.0) * dt
 	global_position += velocity * dt
 	rotate_y(spin_v * dt)
-	if model: model.rotation.z += dt * 4.0
+	if model:
+		if fall_kind == "drop": model.rotation.x = lerpf(model.rotation.x, 1.2, 1.0 - exp(-5.0 * dt)); model.rotation.z += dt * 1.2
+		else: model.rotation.z += dt * 4.0
 	_flap(0.5)
 	for m in flash_mats: m.emission = Color(1, 0.4, 0.1); m.emission_energy_multiplier = 0.8 + sin(t * 30.0) * 0.6
 	if randf() < 0.7: FX.smoke_trail(global_position, 0.8)
