@@ -137,13 +137,22 @@ func _process(dt: float) -> void:
 	_tick_combo(dt)
 	_tick_ui(dt)
 
+## Dodger Ping (systems/dodger_ping.gd): fly to a spot for a moment, then back to the shoulder.
+var zip_t := 0.0
+var zip_to := Vector3.ZERO
+func ping_zip(to: Vector3, secs: float) -> void:
+	if state != "follow": return
+	zip_to = to; zip_t = secs
+
 func _follow(dt: float) -> void:
-	var goal := _target()
+	zip_t -= dt
+	var zipping := zip_t > 0.0
+	var goal := zip_to if zipping else _target()
 	var p := drone.global_position
-	if p.distance_to(goal) > 16.0:
+	if p.distance_to(goal) > 16.0 and not zipping:
 		FX.puff(goal, Color(0.6, 0.9, 1.0)); drone.global_position = goal; vel = Vector3.ZERO; return
 	# critically damped spring toward the shoulder spot
-	var k := 38.0
+	var k := 70.0 if zipping else 38.0
 	var acc := (goal - p) * k - vel * 2.0 * sqrt(k)
 	vel += acc * dt
 	drone.global_position = p + vel * dt
