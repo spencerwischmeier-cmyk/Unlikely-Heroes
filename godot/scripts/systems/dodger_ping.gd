@@ -455,8 +455,20 @@ func _draw_pip() -> void:
 # ---------------------------------------------------------------- headless test
 ## `--ping-test`: unlocks, checks the tutorial, input binding, marking, hornet stun, a reveal and the trail.
 func _selftest() -> void:
+	# self-contained: whatever save.json holds is put back untouched at the end
+	var save_path := ProjectSettings.globalize_path(Game.SAVE_PATH)
+	var had_save := FileAccess.file_exists(Game.SAVE_PATH)
+	var save_txt := FileAccess.get_file_as_string(Game.SAVE_PATH) if had_save else ""
 	while Game.player == null or Game.main == null: await get_tree().process_frame
 	for i in 30: await get_tree().physics_frame
+	# skip any cutscene / wait out locks (intro, title) so input reaches the ping
+	var cs: Node = Game.main.get_node_or_null("Cutscenes")
+	var wait := 0.0
+	while (Game.input_locked or (cs and cs.get("playing") != "")) and wait < 60.0:
+		if cs and cs.get("playing") != "" and cs.has_method("_skip"): cs._skip()
+		await get_tree().create_timer(0.25).timeout
+		wait += 0.25
+	if Game.input_locked: Game.input_locked = false
 	var fails := []
 	var dr := _dodger()
 	if dr == null: print("[ping-test] FAIL no Dodger"); get_tree().quit(1); return
@@ -465,7 +477,9 @@ func _selftest() -> void:
 	var was_locked := not is_unlocked() if dr.state == "crashed" else true
 	dr.state = "follow"
 	Game.data.collected.erase(HINT_KEY)
-	await get_tree().create_timer(6.0).timeout
+	for i in 100:   # the tutorial waits ~5 s, and for a quiet moment in the voice channel
+		await get_tree().create_timer(0.25).timeout
+		if Game.data.collected.get(HINT_KEY, false): break
 	if not is_unlocked(): fails.append("not unlocked after launch")
 	if not Game.data.collected.get(HINT_KEY, false): fails.append("no tutorial")
 	if not was_locked: fails.append("unlocked before launch")
@@ -501,21 +515,15 @@ func _selftest() -> void:
 	if hstun < 1.0 or (is_instance_valid(h) and h.aiming): fails.append("hornet not stunned (%.2f)" % hstun)
 	print("[ping-test] marks=%d hornet stun=%.2f fire_t=%.2f" % [marks.size(), hstun, h.fire_t if is_instance_valid(h) else -1.0])
 	for b in [h, ro]: if is_instance_valid(b) and b.has_method("die"): b.die(true)
-	# a reveal: stand 12 m from the first collectible
-	var col := get_parent().get_node_or_null("Collectibles")
-	var target: Vector3 = Vector3.INF
-	if col and "items" in col:
-		for it in col.items:
-			if it.get("node") is Node3D and is_instance_valid(it.node): target = it.node.global_position; break
-	if target != Vector3.INF:
-		p.global_position = target + Vector3(12, 0.5, 0); p.velocity = Vector3.ZERO
-		await get_tree().create_timer(0.3).timeout
-		reveals.clear(); charge = MAX
-		try_ping()
-		if reveals.is_empty(): fails.append("no reveal near %s" % target)
-		print("[ping-test] reveals=%d" % reveals.size())
-	else:
-		print("[ping-test] (no collectibles placed: reveal check skipped)")
+	# a reveal: a test find 12 m in front of Vesk (save state may have every collectible taken)
+	var probe := Node3D.new(); probe.add_to_group("ping_reveal"); probe.set_meta("ping_icon", "washer")
+	Game.main.add_child(probe)
+	probe.global_position = p.global_position + f * 12.0 + Vector3(0, 1.0, 0)
+	reveals.clear(); charge = MAX
+	try_ping()
+	if not reveals.any(func(r): return (r.pos as Vector3).distance_to(probe.global_position) < 0.1): fails.append("test find not revealed")
+	print("[ping-test] reveals=%d" % reveals.size())
+	probe.queue_free()
 	# the trail: pretend Vesk has wandered
 	await get_tree().create_timer(0.5).timeout
 	if _objective() != null:
@@ -527,5 +535,11 @@ func _selftest() -> void:
 	else:
 		print("[ping-test] (no objective now: trail check skipped)")
 	await get_tree().create_timer(1.0).timeout
+	# put the save back as it was (the tutorial hint and charge gains wrote it)
+	if had_save:
+		var fw := FileAccess.open(Game.SAVE_PATH, FileAccess.WRITE)
+		if fw: fw.store_string(save_txt)
+	elif FileAccess.file_exists(Game.SAVE_PATH):
+		DirAccess.remove_absolute(save_path)
 	print("[ping-test] %s %s" % ["PASS" if fails.is_empty() else "FAIL", ", ".join(fails)])
 	get_tree().quit(0 if fails.is_empty() else 1)
