@@ -222,10 +222,15 @@ const CALLS := {
 	"chief_rally": [["He's rallying them! Go for the Chief!"], ["Rally call! Hit the boss!", "He's whipping them up again!", "Megaphone! Ugh."]],
 	"chief_dazed": [["Ha! Bulldozed a railing. Hit him while he's seeing stars!"], ["He's dazed! Now!", "Wall one, Chief nil!", "Seeing stars! Hit him!"]],
 	"chief_down": [["Chief's down! Look at them run!"], ["Crew's scattering!"]],
+	"chief_shield": [["He's hiding behind a sign! Get round the side, or vent a lance right through it!"],
+		["Panel's up! Flank him!", "Round the side!", "Lance it!"]],
+	"chief_medic": [["He's called a medic! Swat that Patch Drone before it tapes him back up!"], ["Medic drone! Get it!"]],
+	"chief_fried": [["Ha! Fried his circuits on the junction! Hit him now!"], ["Zapped! Now!", "Fried Chief!", "Crackly! Get him!"]],
+	"chief_flattened": [["Dropped the counterweight on him! He's seeing stars!"], ["Squashed! Hit him!", "Flat Chief!"]],
 	"boss_quake": [["It's rearing up! Jump the shockwaves, jump!"], ["Jump! Jump!", "Shockwaves! Up, up!", "Rings again! Hop!"]],
 }
-const CALL_GAP := {"chief_seen": 999.0, "chief_rally": 9.0, "chief_dazed": 8.0, "chief_down": 999.0, "welder_seen": 25.0, "patch_seen": 25.0, "welder_vent": 10.0, "plated_seen": 25.0, "plated_crack": 12.0, "boss_phase2": 999.0, "boss_quake": 6.0}
-const CALL_FACE := {"chief_seen": "surprised", "chief_rally": "angry", "chief_dazed": "happy", "chief_down": "happy", "welder_seen": "surprised", "patch_seen": "surprised", "welder_vent": "happy", "plated_seen": "surprised", "plated_crack": "happy", "boss_phase2": "surprised", "boss_quake": "surprised"}
+const CALL_GAP := {"chief_seen": 999.0, "chief_rally": 9.0, "chief_dazed": 8.0, "chief_down": 999.0, "chief_shield": 14.0, "chief_medic": 999.0, "chief_fried": 8.0, "chief_flattened": 8.0, "welder_seen": 25.0, "patch_seen": 25.0, "welder_vent": 10.0, "plated_seen": 25.0, "plated_crack": 12.0, "boss_phase2": 999.0, "boss_quake": 6.0}
+const CALL_FACE := {"chief_seen": "surprised", "chief_rally": "angry", "chief_dazed": "happy", "chief_down": "happy", "chief_shield": "angry", "chief_medic": "surprised", "chief_fried": "happy", "chief_flattened": "happy", "welder_seen": "surprised", "patch_seen": "surprised", "welder_vent": "happy", "plated_seen": "surprised", "plated_crack": "happy", "boss_phase2": "surprised", "boss_quake": "surprised"}
 static var _no_calls := OS.get_cmdline_user_args().has("--no-dodger-calls")
 ## voice file kind per call (`--no-call-voice`: text only, as before)
 ## combat events Vesk also has a line for (vesk_calls.gd kind)
