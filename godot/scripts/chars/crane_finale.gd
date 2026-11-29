@@ -89,6 +89,7 @@ var drones: Array = []
 var ping_uses := -1
 var stats := {}                # trigger counts (the enemy test prints them)
 var told := false
+var pops: Array = []           # [physics frame, where] of buzzers popped lately (an airburst's own blast gets there first)
 var ping_told := false
 
 func setup(b: Node3D) -> void:
@@ -383,12 +384,16 @@ func _launch_buzzers() -> void:
 	_hint("buzz", boss.center() + Vector3(0, 3.5, 0), "RIVET BUZZERS! " + how, Color(1, 0.85, 0.4), 1)
 
 func buzzer_down(_b: Node3D) -> void:
+	pops.append([Engine.get_physics_frames(), _b.global_position])
+	if pops.size() > 6: pops.pop_front()
 	if buzzers.filter(func(x): return is_instance_valid(x) and not x.dead and x != _b).is_empty():
 		buzz_wave_t = 20.0
 		_count("buzzer wave cleared")
 
 func _airburst(at: Vector3) -> void:
 	var n := 0
+	for pp in pops:
+		if int(pp[0]) == Engine.get_physics_frames() and (pp[1] as Vector3).distance_to(at) < 5.2: n += 1
 	for b in buzzers:
 		if is_instance_valid(b) and not b.dead and b.global_position.distance_to(at) < 5.2:
 			b.pop(); n += 1
@@ -766,7 +771,6 @@ class Buzzer extends Node3D:
 		var sb := StaticBody3D.new(); sb.collision_layer = 4; sb.collision_mask = 0
 		var cs := CollisionShape3D.new(); var sh := SphereShape3D.new(); sh.radius = 0.5; cs.shape = sh
 		sb.add_child(cs); sb.set_meta("owner", self); add_child(sb)
-		start = global_position
 
 	func center() -> Vector3: return global_position
 	func can_fire() -> bool: return not dead and born > 1.2 and stun <= 0.0 and tell_t < 0.0
@@ -799,6 +803,7 @@ class Buzzer extends Node3D:
 
 	func _physics_process(dt: float) -> void:
 		if dead or not is_instance_valid(kit.boss): return
+		if born == 0.0: start = global_position     # (placed just after it entered the tree)
 		born += dt; stun = maxf(0.0, stun - dt); wob = maxf(0.0, wob - dt * 2.0)
 		var b: Node3D = kit.boss
 		var a: float = slot + kit.t * 0.8

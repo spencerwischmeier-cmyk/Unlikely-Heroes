@@ -33,6 +33,8 @@ extends Node
 ##   --et-nokit           the autoplayer ignores the boss finale kit (crane_finale.gd); by default it shoots the
 ##                        rivet buzzers, drops the counterweight and works the yard magnets when the crane is
 ##                        under them, vents the Arc Lancer into the shutters and pings when Dodger is charged
+##   --et-trick=short,airburst  stage the finale kit's weapon tricks through combat's own code: a Petal Punch
+##                        on the grounded slam magnet, a lobber bomb airbursting among the rivet buzzers
 ##   --et-snap=a@t,b@t    save a screenshot t seconds into each boss state a, b... to --et-out=<prefix>
 ##                        (<prefix>_<state>.png), then quit after the last one. Needs a rendering run.
 ## Prints "[enemy-test]" lines for boss state changes, hits on Vesk and kills.
@@ -190,6 +192,7 @@ func _physics_process(dt: float) -> void:
 		if mode == "boss2" and boss.phase == 1 and boss.state == "idle" and boss.hp > boss.BOSS_HP * 0.5:
 			boss._hurt(boss.hp - boss.BOSS_HP * 0.5 + 1.0)
 		if mode == "tour": _tour()
+		if flags.has("trick"): _trick(dt)
 		if flags.has("jump") and boss.state in ["sweep", "sweep_end"]: _jump_over()
 		elif jump_phase != 0: jump_phase = 0; Input.action_release("jump")
 		if flags.has("kill") and boss.state not in ["off", "intro", "rip", "dying"]:
@@ -386,6 +389,35 @@ func _overview(at: Vector3) -> void:
 	var mid := (at + Game.player.global_position) * 0.5
 	cam.global_position = mid + Vector3(15, 10, 9)
 	cam.look_at(mid + Vector3(0, 1.2, 0))
+
+var trick_t := 0.0
+var trick_done := {}
+func _trick(dt: float) -> void:
+	var kit: Node = boss.get("fin")
+	if kit == null or not is_instance_valid(kit): return
+	var want: String = flags.trick
+	trick_t -= dt
+	if want.contains("short") and not trick_done.has("short") and boss.state == "hold" and state_t > 0.15:
+		trick_done["short"] = true
+		var m: Vector3 = boss.magnet.global_position
+		var from := m + Vector3(2.2, 0.0, 0.0); from.y = boss.floor_y + 0.1
+		Game.player.global_position = from
+		Game.combat.wdata["scatter_bloom"].ammo = maxi(4, Game.combat.wdata["scatter_bloom"].ammo)
+		var muzzle := from + Vector3(0, 1.2, 0)
+		Game.combat._petal_punch(muzzle, (m + Vector3(0, 0.5, 0) - muzzle).normalized(), 1)
+		print("[enemy-test] trick: petal punch on the magnet")
+	if want.contains("airburst") and not trick_done.has("airburst"):
+		var bz := get_tree().get_nodes_in_group("boss_parts")
+		bz = bz.filter(func(b): return float(b.born) > 1.5)
+		if bz.size() >= 2 and trick_t <= 0.0 and not trick_done.has("bomb"):
+			var c := Vector3.ZERO
+			for b in bz: c += (b as Node3D).global_position
+			c /= bz.size()
+			Game.combat._spawn_bomb(c + Vector3(0, 0.3, 0), Vector3.ZERO, 1, false)
+			trick_done["bomb"] = true; trick_t = 0.15
+		elif trick_done.has("bomb") and trick_t <= 0.0:
+			trick_done["airburst"] = true
+			print("[enemy-test] trick: airburst ", Game.combat._airburst())
 
 ## tour: slam first; after it, knock the boss to half; in phase 2 sweep, then ride the rail.
 func _tour() -> void:
