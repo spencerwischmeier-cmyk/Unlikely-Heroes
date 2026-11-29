@@ -16,6 +16,7 @@ Open this `godot/` folder in **Godot 4.7** (Project Manager > Import > pick `pro
 | Fire | left click | RT |
 | Weapon wheel (hold) | Q | LB |
 | Pick a weapon | 1-4 or mouse wheel | D-pad left/right |
+| Dodger Ping (once Dodger flies; when the PING pip is full) | R | RB |
 | Talk to Gizmart | E | Y |
 | Pause | Esc | Start |
 

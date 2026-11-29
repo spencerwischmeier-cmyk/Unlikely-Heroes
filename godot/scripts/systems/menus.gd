@@ -778,6 +778,7 @@ const MOVES := [
 	["STOMP", "hull", ["land on a bot"], "Come down on a ground bot from above to stomp it."],
 	["CLOSE CALL", "dash", ["@dash", "through a shot"], "Dash through a shot at the last moment: time slows for a breath."],
 	["RETURN TO SENDER", "boss", ["@melee", "a Scrap Roller"], "Wrench a Scrap Roller to bat it away: it blows up on the next bot it hits."],
+	["DODGER PING", "dodger", ["@ping", "when charged"], "Once Dodger flies: marks bots, stuns flyers, reveals hidden finds and shows the way when you're lost. Fight and explore to charge it."],
 ]
 ## [seen key, name, colour, how to beat it]
 const BOTS := [
@@ -792,7 +793,7 @@ const BOTS := [
 ## per device: keyboard, pad, touch
 const KEYS := {
 	jump = ["Space", "A", "JUMP"], dash = ["Shift", "B", "DASH"], melee = ["F", "X", "HIT"], hook = ["E", "Y", "USE"],
-	stick = ["A / D", "L-STICK", "STICK"],
+	ping = ["R", "RB", "PING"], stick = ["A / D", "L-STICK", "STICK"],
 }
 
 var moves_root: Control

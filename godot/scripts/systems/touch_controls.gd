@@ -4,7 +4,8 @@ extends Node
 ## Left side: a floating move stick (put a thumb down anywhere on the left and push).
 ## Right side: drag anywhere to look; buttons for JUMP (jetpack in the air, hold to glide), FIRE
 ## (drag while holding it to aim), DASH, MELEE, USE (swing hooks, talk to Gizmart), the weapon button
-## (tap: next weapon, hold and slide: weapon wheel) and pause. A light aim assist pulls the view toward
+## (tap: next weapon, hold and slide: weapon wheel), PING (Dodger Ping, once unlocked; a ring shows its charge)
+## and pause. A light aim assist pulls the view toward
 ## the bot nearest the crosshair while FIRE is held.
 ##
 ## Everything goes through the normal input actions, so the rest of the game doesn't know about touch.
@@ -52,6 +53,7 @@ func _ready() -> void:
 	_add("melee", "HIT", ["melee"], Vector2(-462, -112), Vector2(1, 1), 52)
 	_add("use", "USE", ["hook", "interact"], Vector2(-300, -400), Vector2(1, 1), 48)
 	_add("weapon", "GUN", [], Vector2(-470, -300), Vector2(1, 1), 50)
+	_add("ping", "PING", ["dodger_ping"], Vector2(-140, -480), Vector2(1, 1), 42)
 	_add("pause", "II", ["pause"], Vector2(-52, 178), Vector2(1, 0), 32)
 	_add("close", "BACK", ["dash"], Vector2(-120, -140), Vector2(1, 1), 60)
 	Game.cutscene_started.connect(func(_id): in_cutscene = true; _release_all())
@@ -139,9 +141,17 @@ func _mode() -> String:
 
 func _visible_buttons() -> Array:
 	match _mode():
-		"play": return ["jump", "fire", "dash", "melee", "use", "weapon", "pause"]
+		"play": return ["jump", "fire", "dash", "melee", "use", "weapon", "pause"] + (["ping"] if _ping_on() else [])
 		"shop": return ["close"]
 	return []
+
+## systems/dodger_ping.gd, once Dodger is flying with Vesk
+func _ping() -> Node:
+	return Game.main.get_node_or_null("DodgerPing") if Game.main else null
+
+func _ping_on() -> bool:
+	var p := _ping()
+	return p != null and p.has_method("is_unlocked") and p.is_unlocked()
 
 func _btn_pos(b: Dictionary) -> Vector2:
 	var s := pad.size
@@ -283,7 +293,7 @@ func _process(dt: float) -> void:
 	# redraw only when what the pad shows changes (or now and then), not every frame: phones need the time
 	var held := []
 	for k in buttons: held.append(buttons[k].held)
-	var sig := hash([mode, Game.player != null and Game.player.is_on_floor(), stick_id, stick_vec, held, pad.size, wheel_open, _visible_buttons()])
+	var sig := hash([mode, snappedf(_ping().frac(), 0.02) if _ping_on() else -1.0, Game.player != null and Game.player.is_on_floor(), stick_id, stick_vec, held, pad.size, wheel_open, _visible_buttons()])
 	if sig != _pad_sig or Engine.get_process_frames() % 10 == 0:
 		_pad_sig = sig; pad.queue_redraw()
 
@@ -332,9 +342,11 @@ func _draw_pad() -> void:
 		var c := _btn_pos(b)
 		var held: bool = b.held != -1
 		var col := Color(1.0, 0.78, 0.25) if id == "fire" else Color(1, 1, 1)
+		if id == "ping": col = Color(0.62, 1.0, 0.35) if _ping().frac() >= 1.0 else Color(0.6, 0.66, 0.6)
 		pad.draw_circle(c, b.r, Color(0.08, 0.1, 0.18, 0.55 if held else 0.32))
 		pad.draw_arc(c, b.r, 0, TAU, 48, Color(col, 0.95 if held else 0.6), 4.0 if held else 2.5, true)
 		if held: pad.draw_circle(c, b.r * 0.82, Color(col, 0.22))
+		if id == "ping": pad.draw_arc(c, b.r + 6, -PI / 2, -PI / 2 + TAU * _ping().frac(), 40, Color(0.62, 1.0, 0.35, 0.85), 4.0, true)
 		var label: String = b.label
 		if id == "jump" and not on_ground: label = "JET"
 		if id == "weapon" and wheel_open: label = "PICK"
