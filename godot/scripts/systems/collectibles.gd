@@ -34,7 +34,7 @@ func _place() -> void:
 	var spots = Game.level.get("pickup_spots")
 	if not (spots is Array): return
 	for s in spots:
-		if Game.is_collected(s.kind, s.id): continue
+		if Game.is_collected(s.kind, s.id) or s.get("reward", false): continue   # reward: handed out by a side job (systems/side_jobs.gd)
 		_spawn(s.kind, s.id, s.pos)
 
 func _spawn(kind: String, id: String, pos: Vector3) -> void:
