@@ -12,8 +12,31 @@ extends Node
 ##    Character), is a gate/mover/hook/bouncer, or is referenced from any script's variables
 ##  - it did not move or change visibility while the level was watched for a moment
 ## `--no-batch` turns it off; `--batch-log` prints what it did.
+##
+## Phones (`--quality=phone`) also unroll the still MultiMeshes of the look passes (market, routes, docks,
+## mast, yard, the chaos clutter) into the same batches: each prop there is a multimesh with one draw per
+## material, so twenty props side by side were twenty-odd draws each; merged per material per cell they
+## share a handful. Instances that fade on the way out lose the fade (it sends them through the slow
+## transparent pass on the compat renderer). PC and desktop browsers keep their multimeshes.
+## `--no-phone-trim2` turns this off (with the other phone draw trims, systems/phone_trim.gd).
 
 const CELL := 64.0
+const Device := preload("res://scripts/device.gd")
+## multimeshes liberation (systems/liberation.gd) edits instance by instance: never unrolled
+const MM_SKIP := ["Chaos_suitcase_teal", "Chaos_suitcase_coral", "Chaos_suitcase_mustard", "Chaos_duffel", "Chaos_stall_wreck"]
+## phones: chaos clusters only flicker their fire lights and signs; their multimeshes may unroll
+const MM_PARENT_OK := ["res://scripts/level/layout/chaos.gd"]
+## phones: area life nodes whose scripts only move the nodes they hold (those stay out, see refs); the
+## still dressing parented under them merges like any other
+const LIFE_OK := ["res://scripts/level/docks/anim.gd", "res://scripts/level/gardens/garden_life.gd", "res://scripts/level/terrace/terrace_life.gd",
+	"res://scripts/level/docks/docks_look.gd", "res://scripts/level/mast/mast_look.gd", "res://scripts/level/yard/yard_look.gd"]
+func _life_ok(c: Node) -> bool:
+	return c is Node3D and not (c is CollisionObject3D) and LIFE_OK.has(String(c.get_script().resource_path))
+const MM_MAX_INST := 400
+const MM_MAX_VERTS := 150000     # instances x vertices of one multimesh
+var mm_budget := 2500000         # vertices unrolled in all (phone memory)
+var unroll := false
+var mm_verts := 0
 const WATCH_T := 1.2
 const SLICE_US := 4000
 var done := false
@@ -26,12 +49,14 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	if args.has("--no-batch") or Game.level == null: done = true; return
 	log_on = args.has("--batch-log")
+	unroll = Device.phone() and not args.has("--no-phone-trim2") and not args.has("--no-batch-mm")
 	await get_tree().process_frame
 	await get_tree().process_frame
 	var t0 := Time.get_ticks_msec()
 	var referenced := _referenced_nodes()
 	refs = referenced
 	_collect(Game.level, referenced, false)
+	if unroll: _collect_mm()
 	if log_on: print("[batch] %d candidates (%d referenced nodes excluded) in %d ms" % [cands.size(), referenced.size(), Time.get_ticks_msec() - t0])
 	await get_tree().create_timer(WATCH_T, true).timeout
 	await _merge()
@@ -45,22 +70,25 @@ func _why() -> void:
 		if mi.get_parent().name == "StaticBatches" or not mi.is_visible_in_tree(): continue
 		var r := "?"
 		if mi.get_script() != null: r = "script"
+		elif mi.mesh == null: continue
 		elif mi.get_child_count() > 0: r = "children"
 		elif not _mergeable(mi):
-			r = "material"
 			var m = mi.get_active_material(0)
-			if m is ShaderMaterial: r = "shader"
+			r = "material %s on %s" % [m.get_class() if m else "none", mi.mesh.get_class() if mi.mesh else "no mesh"]
+			if m is StandardMaterial3D and mi.mesh is ArrayMesh and (mi.mesh as ArrayMesh).surface_get_primitive_type(0) != Mesh.PRIMITIVE_TRIANGLES: r = "not triangles"
+			elif mi.mesh and mi.mesh.get_surface_count() > 1: r += " (multi-surface)"
+			if m is ShaderMaterial: r = "shader " + ((m as ShaderMaterial).shader.resource_path.get_file() if (m as ShaderMaterial).shader else "?")
 			elif m is StandardMaterial3D and m.transparency != 0: r = "transparent"
 		else:
 			var a: Node = mi.get_parent()
 			while a != Game.level and a != null:
-				if a.get_script() != null: r = "scripted parent " + String(a.name); break
+				if a.get_script() != null and not (unroll and _life_ok(a)): r = "scripted parent " + String(a.name); break
 				a = a.get_parent()
 			if r == "?":
 				a = mi
 				while a != Game.level and a != null:
 					if refs.has(a): r = "referenced " + a.get_class(); break
-					if a.get_meta_list().size() > 0: r = "meta"; break
+					if a.get_meta_list().size() > 0: r = "meta " + ",".join(a.get_meta_list()) + (" (self)" if a == mi else ""); break
 					var nm := String(a.name).to_lower()
 					for k in SKIP_NAMES: if nm.contains(k): r = "name " + k; break
 					if r != "?": break
@@ -101,7 +129,8 @@ const SKIP_NAMES := ["skyworld", "chaos", "panic", "crowd", "porch_chair", "aren
 
 func _collect(n: Node, referenced: Dictionary, _unused: bool) -> void:
 	for c in n.get_children():
-		if referenced.has(c) or c.get_script() != null or c.get_meta_list().size() > 0: continue
+		if referenced.has(c) or c.get_meta_list().size() > 0: continue
+		if c.get_script() != null and not (unroll and _life_ok(c)): continue
 		if c is AnimatableBody3D or c is RigidBody3D or c is CharacterBody3D or c is Skeleton3D: continue
 		if c is CanvasItem or c is AnimationMixer or c is GPUParticles3D or c is CPUParticles3D: continue
 		var nm := String(c.name).to_lower()
@@ -109,7 +138,7 @@ func _collect(n: Node, referenced: Dictionary, _unused: bool) -> void:
 		for k in SKIP_NAMES: if nm.contains(k): skip = true; break
 		if skip: continue
 		if c is Node3D and not (c as Node3D).visible: continue
-		if c is MeshInstance3D and _mergeable(c as MeshInstance3D): cands.append([c, (c as Node3D).global_transform])
+		if c is MeshInstance3D and _mergeable(c as MeshInstance3D): cands.append([c, (c as Node3D).global_transform, 0])
 		if c.get_child_count() > 0: _collect(c, referenced, false)
 
 func _mergeable(mi: MeshInstance3D) -> bool:
@@ -119,12 +148,92 @@ func _mergeable(mi: MeshInstance3D) -> bool:
 	if mi.material_overlay != null or mi.visibility_range_begin > 0.0: return false
 	for s in mi.mesh.get_surface_count():
 		var m := mi.get_active_material(s)
+		if unroll and _world_shader(m):
+			if mi.mesh is ArrayMesh and (mi.mesh as ArrayMesh).surface_get_primitive_type(s) != Mesh.PRIMITIVE_TRIANGLES: return false
+			continue
 		if not (m is StandardMaterial3D): return false
 		var sm := m as StandardMaterial3D
 		if sm.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED or sm.billboard_mode != BaseMaterial3D.BILLBOARD_DISABLED: return false
 		if sm.next_pass != null: return false
 		if mi.mesh is ArrayMesh and (mi.mesh as ArrayMesh).surface_get_primitive_type(s) != Mesh.PRIMITIVE_TRIANGLES: return false
 	return true
+
+## Phones: the painted steel shader (Crane Yard girders, hulls, cranes) as the compat renderer loads it
+## (systems: level/compat_slots.gd turns its per-piece box size into a constant 0) works from world
+## position and normal only, so its pieces merge like plain ones (per shared material).
+func _world_shader(m: Material) -> bool:
+	if not (m is ShaderMaterial) or (m as ShaderMaterial).next_pass != null: return false
+	var sh := (m as ShaderMaterial).shader
+	if sh == null: return false
+	if _shader_ok.has(sh): return _shader_ok[sh]
+	var c := sh.code
+	var ok := c.contains("const vec3 box_half = vec3(0.0);") and not c.contains("instance uniform") \
+		and not c.contains("blend_add") and not c.contains("ALPHA") and not c.contains("INSTANCE_") and not c.contains("NODE_")
+	_shader_ok[sh] = ok
+	return ok and float((m as ShaderMaterial).get_shader_parameter("unit_half") if (m as ShaderMaterial).get_shader_parameter("unit_half") != null else 0.0) == 0.0
+var _shader_ok := {}
+
+## Phones: still multimeshes (see the top). Same rules as single pieces, except that a chaos.gd parent is
+## fine and the build-time notes "xfs" (chaos.gd) and "xforms" (tkit.gd, read by the ground pass) are too.
+## `--batch-why` prints why each multimesh stayed.
+func _collect_mm() -> void:
+	var n_mm := 0
+	for n in Game.level.find_children("*", "MultiMeshInstance3D", true, false):
+		var mmi := n as MultiMeshInstance3D
+		if not _mm_ok(mmi):
+			if why_mm: print("[why-mm] %s  %s" % [_mm_reason, str(mmi.get_path()).trim_prefix("/root/Main/Level/")])
+			continue
+		var mm := mmi.multimesh
+		var v := 0
+		for s in mm.mesh.get_surface_count():
+			v += (mm.mesh as ArrayMesh).surface_get_array_len(s) if mm.mesh is ArrayMesh else (_arrays(mm.mesh, s)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+		v *= mm.instance_count
+		if v > MM_MAX_VERTS or mm_verts + v > mm_budget:
+			if why_mm: print("[why-mm] verts %d  %s" % [v, str(mmi.get_path()).trim_prefix("/root/Main/Level/")])
+			continue
+		mm_verts += v; n_mm += 1
+		cands.append([mmi, mmi.global_transform, mm.instance_count, mm.get_instance_transform(0)])
+	if log_on: print("[batch] phone: %d multimeshes to unroll, %d vertices" % [n_mm, mm_verts])
+
+var why_mm := OS.get_cmdline_user_args().has("--batch-why")
+var _mm_reason := ""
+func _mm_ok(mmi: MultiMeshInstance3D) -> bool:
+	if MM_SKIP.has(String(mmi.name)) or refs.has(mmi) or mmi.get_script() != null or not mmi.is_visible_in_tree(): return _no("skip/ref/script/hidden")
+	for mk in mmi.get_meta_list(): if mk != "xfs" and mk != "xforms": return _no("meta " + mk)
+	var mm := mmi.multimesh
+	if mm == null or refs.has(mm) or mm.mesh == null or mm.transform_format != MultiMesh.TRANSFORM_3D: return _no("format")
+	if mm.visible_instance_count >= 0 or mm.instance_count < 1: return _no("visible count")
+	if mm.instance_count > MM_MAX_INST: return _no("instances %d" % mm.instance_count)
+	if not (mm.mesh is ArrayMesh or mm.mesh is PrimitiveMesh): return _no("mesh type")
+	if mm.mesh is ArrayMesh and (mm.mesh as ArrayMesh).get_blend_shape_count() > 0: return _no("blend shapes")
+	if mmi.material_overlay != null or mmi.visibility_range_begin > 0.0 or mmi.get_child_count() > 0: return _no("overlay/range begin/children")
+	for s in mm.mesh.get_surface_count():
+		var m := _mm_mat(mmi, s)
+		if not (m is StandardMaterial3D): return _no("not standard material")
+		var sm := m as StandardMaterial3D
+		if sm.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED or sm.billboard_mode != BaseMaterial3D.BILLBOARD_DISABLED or sm.next_pass != null: return _no("transparent")
+		if mm.mesh is ArrayMesh and (mm.mesh as ArrayMesh).surface_get_primitive_type(s) != Mesh.PRIMITIVE_TRIANGLES: return _no("not triangles")
+	var nm := String(mmi.name).to_lower()
+	for k in SKIP_NAMES: if k != "chaos" and nm.contains(k): return _no("name")
+	var a: Node = mmi.get_parent()
+	while a != null and a != Game.level:
+		if refs.has(a) or a.get_meta_list().size() > 0: return _no("parent referenced/meta")
+		if a is AnimatableBody3D or a is RigidBody3D or a is CharacterBody3D or a is Skeleton3D: return _no("moving parent")
+		if a is Node3D and not (a as Node3D).visible: return _no("hidden parent")
+		var chaos := a.get_script() != null and (MM_PARENT_OK.has(String(a.get_script().resource_path)) or LIFE_OK.has(String(a.get_script().resource_path)))
+		if a.get_script() != null and not chaos: return _no("script " + String(a.get_script().resource_path).get_file())
+		if not chaos:
+			var an := String(a.name).to_lower()
+			for k in SKIP_NAMES: if an.contains(k): return _no("parent name")
+		a = a.get_parent()
+	return a == Game.level
+
+func _no(r: String) -> bool:
+	_mm_reason = r
+	return false
+
+func _mm_mat(mmi: MultiMeshInstance3D, s: int) -> Material:
+	return mmi.material_override if mmi.material_override else mmi.multimesh.mesh.surface_get_material(s)
 
 ## Materials are often made fresh for every piece, so pieces that look identical rarely share one.
 ## Identical materials (same settings and textures) share a key; one a script holds keeps its own,
@@ -135,7 +244,7 @@ func _mat_key(m: Material) -> String:
 	var id := m.get_instance_id()
 	if _mkeys.has(id): return _mkeys[id]
 	var k := ""
-	if refs.has(m): k = "id%d" % id
+	if refs.has(m) or not (m is StandardMaterial3D): k = "id%d" % id
 	else:
 		if _sig_props.is_empty():
 			for pr in m.get_property_list():
@@ -152,12 +261,14 @@ func _mat_key(m: Material) -> String:
 ## Object-space triplanar mapping would slide once the vertices move into the batch's space, so a
 ## batch of such pieces maps in world space instead (same texture and density, only the offset moves).
 var _world_mats := {}
-func _batch_mat(key: String, m: StandardMaterial3D) -> StandardMaterial3D:
-	var local1 := m.uv1_triplanar and not m.uv1_world_triplanar
-	var local2 := m.uv2_triplanar and not m.uv2_world_triplanar
+func _batch_mat(key: String, m: Material) -> Material:
+	if not (m is StandardMaterial3D): return m
+	var sm := m as StandardMaterial3D
+	var local1 := sm.uv1_triplanar and not sm.uv1_world_triplanar
+	var local2 := sm.uv2_triplanar and not sm.uv2_world_triplanar
 	if not (local1 or local2): return m
 	if _world_mats.has(key): return _world_mats[key]
-	var w := m.duplicate() as StandardMaterial3D
+	var w := (m as StandardMaterial3D).duplicate() as StandardMaterial3D
 	if local1: w.uv1_world_triplanar = true
 	if local2: w.uv2_world_triplanar = true
 	_world_mats[key] = w
@@ -216,10 +327,15 @@ func _build_job(i: int) -> void:
 			else:
 				for k in n: T.append(1.0); T.append(0.0); T.append(0.0); T.append(1.0)
 		if want_c:
+			# a multimesh instance's colour tints its vertex colours (the material draws them as albedo)
+			var tint: Color = p[2] if p.size() > 2 else Color.WHITE
 			var cs = a[Mesh.ARRAY_COLOR]
-			if cs != null and (cs as PackedColorArray).size() == n: C.append_array(cs)
+			if cs != null and (cs as PackedColorArray).size() == n:
+				if tint == Color.WHITE: C.append_array(cs)
+				else:
+					for cv in (cs as PackedColorArray): C.append(cv * tint)
 			else:
-				for k in n: C.append(Color.WHITE)
+				for k in n: C.append(tint)
 		var idx = a[Mesh.ARRAY_INDEX]
 		var ii: PackedInt32Array = idx if idx != null else PackedInt32Array()
 		if ii.is_empty():
@@ -241,25 +357,63 @@ func _build_job(i: int) -> void:
 	arr[Mesh.ARRAY_INDEX] = I
 	job.out = arr
 
+## pieces with a draw distance batch in smaller cells, so a batch stops drawing about where its pieces would;
+## phones use cells twice that size (fewer batches near Vesk, the cut-off moves by a quarter of the range)
+func _cell(range_end: float) -> float:
+	if range_end <= 0.0: return CELL
+	return clampf(range_end * 0.5, 16.0, CELL) if unroll else clampf(range_end * 0.25, 8.0, CELL)
+
+func _mesh_of(n: GeometryInstance3D) -> Mesh:
+	return (n as MultiMeshInstance3D).multimesh.mesh if n is MultiMeshInstance3D else (n as MeshInstance3D).mesh
+
+## a still multimesh's instances join the groups as pieces of their own (each in its own cell); false when
+## it moved, changed or hid while it was watched
+func _group_mm(c: Array, groups: Dictionary, need: Dictionary) -> bool:
+	var mmi: MultiMeshInstance3D = c[0]
+	if not mmi.is_inside_tree() or not mmi.is_visible_in_tree() or not mmi.global_transform.is_equal_approx(c[1]): return false
+	var mm := mmi.multimesh
+	if mm == null or mm.instance_count != c[2] or mm.visible_instance_count >= 0 or not mm.get_instance_transform(0).is_equal_approx(c[3]): return false
+	var cs := _cell(mmi.visibility_range_end)
+	var nsurf := mm.mesh.get_surface_count()
+	var n := 0
+	for i in mm.instance_count:
+		var xf := mmi.global_transform * mm.get_instance_transform(i)
+		if absf(xf.basis.determinant()) < 1e-6: continue   # a hidden (zero-scale) instance draws nothing
+		n += 1
+		var col: Color = mm.get_instance_color(i) if mm.use_colors else Color.WHITE
+		var cell := Vector3i(floori(xf.origin.x / cs), floori(xf.origin.y / cs), floori(xf.origin.z / cs))
+		for s in nsurf:
+			var mat := _mm_mat(mmi, s)
+			var mk := _mat_key(mat)
+			var ks := "%s|%d|%s|%d|%d|%d" % [cell, int(cs), mk, mmi.cast_shadow, int(mmi.visibility_range_end), mmi.layers]
+			if not groups.has(ks): groups[ks] = { mat = mat, mk = mk, src = mmi, parts = [] }
+			groups[ks].parts.append([mmi, s, xf, col])
+	need[mmi] = maxi(1, n * nsurf) if n > 0 else 1 << 30
+	return true
+
 func _merge() -> void:
 	var t0 := Time.get_ticks_msec()
 	var groups := {}
 	var moved := 0
+	var need := {}         # node -> surfaces (x instances) that must be merged before it can go
 	for c in cands:
 		if not is_instance_valid(c[0]): moved += 1; continue
+		if c[0] is MultiMeshInstance3D:
+			if _group_mm(c, groups, need): continue
+			moved += 1; continue
 		var mi: MeshInstance3D = c[0]
 		if not mi.is_inside_tree() or not mi.is_visible_in_tree(): moved += 1; continue
 		if not mi.global_transform.is_equal_approx(c[1]): moved += 1; continue
 		var xf := mi.global_transform
-		# pieces with a draw distance batch in smaller cells, so a batch fades as its pieces would
-		var cs := CELL if mi.visibility_range_end <= 0.0 else clampf(mi.visibility_range_end * 0.25, 8.0, CELL)
+		need[mi] = mi.mesh.get_surface_count()
+		var cs := _cell(mi.visibility_range_end)
 		var cell := Vector3i(floori(xf.origin.x / cs), floori(xf.origin.y / cs), floori(xf.origin.z / cs))
 		for s in mi.mesh.get_surface_count():
 			var mat := mi.get_active_material(s)
 			var mk := _mat_key(mat)
 			var ks := "%s|%d|%s|%d|%d|%d" % [cell, int(cs), mk, mi.cast_shadow, int(mi.visibility_range_end), mi.layers]
 			if not groups.has(ks): groups[ks] = { mat = mat, mk = mk, src = mi, parts = [] }
-			groups[ks].parts.append([mi, s])
+			groups[ks].parts.append([mi, s, xf])
 	# a group is built when it merges two or more pieces, or holds a surface of a multi-surface piece
 	# (so that piece can go entirely); single-surface pieces alone in their group stay as they are.
 	var jobs: Array = []
@@ -268,17 +422,16 @@ func _merge() -> void:
 		var g: Dictionary = groups[ks]
 		var build: bool = g.parts.size() >= 2
 		if not build:
-			for p in g.parts: if (p[0] as MeshInstance3D).mesh.get_surface_count() > 1: build = true
+			for p in g.parts: if need.get(p[0], 1) > 1 or p[0] is MultiMeshInstance3D: build = true
 		if not build: continue
-		var src: MeshInstance3D = g.src
-		var origin: Vector3 = src.global_position
-		var mat: StandardMaterial3D = g.mat
+		var origin: Vector3 = (g.parts[0][2] as Transform3D).origin
+		var mat: Material = g.mat
+		var sm := mat as StandardMaterial3D
 		var job := { g = g, origin = origin, parts = [], out = null,
-			want_t = mat.normal_enabled and not mat.uv1_triplanar,
-			want_c = mat.vertex_color_use_as_albedo }
+			want_t = (sm.normal_enabled and not sm.uv1_triplanar) if sm else true,
+			want_c = sm.vertex_color_use_as_albedo if sm else false }
 		for p in g.parts:
-			var mi: MeshInstance3D = p[0]
-			job.parts.append([_arrays(mi.mesh, p[1]), Transform3D(Basis(), -origin) * mi.global_transform])
+			job.parts.append([_arrays(_mesh_of(p[0]), p[1]), Transform3D(Basis(), -origin) * (p[2] as Transform3D), p[3] if p.size() > 3 else Color.WHITE])
 		jobs.append(job)
 	var t_fetch := Time.get_ticks_msec() - t0 - t_group
 	# the heavy part (moving every vertex into the batch's space) runs on worker threads where the
@@ -309,7 +462,7 @@ func _merge() -> void:
 		var ok := job.out != null
 		for p in g.parts: if not is_instance_valid(p[0]) or not (p[0] as Node).is_inside_tree(): ok = false
 		if not ok: continue
-		var src: MeshInstance3D = g.src
+		var src: GeometryInstance3D = g.src
 		var am := ArrayMesh.new()
 		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, job.out)
 		am.surface_set_material(0, _batch_mat(g.mk, g.mat))
@@ -318,17 +471,18 @@ func _merge() -> void:
 		out.cast_shadow = src.cast_shadow; out.layers = src.layers; out.gi_mode = src.gi_mode
 		out.visibility_range_end = src.visibility_range_end
 		out.visibility_range_end_margin = src.visibility_range_end_margin
-		out.visibility_range_fade_mode = src.visibility_range_fade_mode
+		out.visibility_range_fade_mode = src.visibility_range_fade_mode if src is MeshInstance3D else GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 		out.position = job.origin
 		root.add_child(out)
 		made += 1
 		for p in g.parts:
-			var mi: MeshInstance3D = p[0]
+			var mi: GeometryInstance3D = p[0]
 			gone[mi] = int(gone.get(mi, 0)) + 1
-			if gone[mi] == mi.mesh.get_surface_count():
+			if gone[mi] == need.get(mi, 1):
 				dropped += 1
+				if mi is MultiMeshInstance3D: mi.queue_free(); continue
 				# a piece that holds other nodes (its collision, child pieces) stays as an empty holder
-				if mi.get_child_count() > 0: mi.mesh = null
+				if mi.get_child_count() > 0: (mi as MeshInstance3D).mesh = null
 				else: mi.queue_free()
 	_jobs = []; _arr_cache.clear()
 	if log_on: print("[batch] timings: group %d ms, fetch %d ms, build %d ms, upload %d ms" % [t_group, t_fetch, t_build, Time.get_ticks_msec() - t0 - t_group - t_fetch - t_build])
