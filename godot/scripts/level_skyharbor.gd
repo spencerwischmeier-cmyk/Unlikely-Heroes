@@ -221,6 +221,15 @@ func hint_sign(text: String, pos: Vector3, yaw := 0.0, color := Color(1, 0.88, 0
 	n.add_child(l)
 	var l2: Label3D = l.duplicate(); l2.rotation.y = PI; l2.position.z = -0.08; n.add_child(l2)
 
+## a hint sign that names a button: {kb = ..., pad = ..., touch = ...}, worded for the device in hand and
+## re-worded when the player switches (scripts/level/hint_devices.gd)
+func hint_sign_dev(v: Dictionary, pos: Vector3, yaw := 0.0, color := Color(1, 0.88, 0.55)) -> void:
+	const HD := preload("res://scripts/level/hint_devices.gd")
+	hint_sign(HD.pick(v), pos, yaw, color)
+	var n: Node3D = get_child(get_child_count() - 1)
+	for l in n.get_children():
+		if l is Label3D: HD.watch(self, l, v)
+
 func sky_pad(x: float, z: float, w: float, d: float, y := 0.0) -> void:
 	block(x, z, w, d, 0.6, y - 0.6, M.deck(Color(0.78, 0.86, 0.92)))
 	cyl(Vector3(x, y - 1.7, z), 0.0, min(w, d) * 0.45, 2.2, mat_dark, 6)
@@ -441,7 +450,7 @@ func _build_junkyard() -> void:
 	# tutorial run: low junk walls to hop
 	block(0, 86, 9, 0.8, 0.8, 0, mat_rust)
 	block(-3, 80.5, 0.8, 7, 1.0, 0, mat_rust)
-	hint_sign("SPACE: JUMP. HOLD IT TO GO HIGHER", Vector3(4.8, 0, 87), PI)
+	hint_sign_dev({ kb = "SPACE: JUMP. HOLD IT TO GO HIGHER", pad = "A: JUMP. HOLD IT TO GO HIGHER", touch = "TAP JUMP TO HOP. HOLD IT TO GO HIGHER" }, Vector3(4.8, 0, 87), PI)
 	# the scrap pile where Dodger crashed (two jumps up), and a hidden shelf above it
 	block(-9, 78.5, 4, 4, 1.2, 0, mat_rust)
 	block(-12.5, 74.5, 4, 3.4, 2.4, 0, mat_rust)

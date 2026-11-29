@@ -89,7 +89,7 @@ static func _yard(L, B, rng: RandomNumberGenerator, life) -> void:
 	_grime(L, B, rng, [Vector2(8.5, 93.0), Vector2(-9.5, 89.0), Vector2(3.0, 79.0), Vector2(12.0, 98.5), Vector2(-12.0, 99.5), Vector2(6.0, 72.0), Vector2(-2.0, 104.0), Vector2(7.0, 106.5), Vector2(-5.5, 111.0), Vector2(9.5, 110.8), Vector2(-14.0, 72.5)])
 	# wrench practice: a few crates by the start, and a sign that says what F does
 	L.crate_spots.append(Vector3(10.6, 0, 89.6)); L.crate_spots.append(Vector3(11.4, 0, 88.4))
-	L.hint_sign("F: WRENCH IT. CRATES COUGH UP SPROCKETS", Vector3(12.6, 0, 90.2), PI * 0.85)
+	L.hint_sign_dev({ kb = "F: WRENCH IT. CRATES COUGH UP SPROCKETS", pad = "X: WRENCH IT. CRATES COUGH UP SPROCKETS", touch = "HIT: WRENCH IT. CRATES COUGH UP SPROCKETS" }, Vector3(12.6, 0, 90.2), PI * 0.85)
 	L.hint_sign("SCRAP HEAP. CLIMB AT YOUR OWN RISK", Vector3(-16.6, 0, 82.2), PI * 0.6)
 	L.hint_sign("HULL DOCK. DON'T TOUCH THE SHIP", Vector3(16.6, 0, 81.4), -PI * 0.6)
 	# corrugated patches and posts on the yard walls so they read as a scrap fence
@@ -336,7 +336,7 @@ static func _heap(L, B, rng: RandomNumberGenerator, life) -> void:
 	# long-jump teaser: a junk raft off the heap's south edge (dash, then jump), a stash on it
 	var raft := Rect2(-37, 106, 6, 7)
 	JK.slab(L, "junk_raft", raft, 0.0, Color(0.8, 0.7, 0.58), "nsew", 0.8)
-	L.hint_sign("LONG JUMP: DASH (SHIFT), THEN JUMP", Vector3(-31.2, 0, 98.6), PI * 0.15)
+	L.hint_sign_dev({ kb = "LONG JUMP: DASH (SHIFT), THEN JUMP", pad = "LONG JUMP: DASH (B), THEN JUMP (A)", touch = "LONG JUMP: TAP DASH, THEN JUMP" }, Vector3(-31.2, 0, 98.6), PI * 0.15)
 	L.crate_spots.append(Vector3(-35.4, 0, 110.2))
 	L.prop("barrel", Vector3(-32.4, 0, 110.8), 0.4)
 	JK.pile(B, rng, Vector3(-32.6, 0, 107.4), 1.0, 1.0, 14)
