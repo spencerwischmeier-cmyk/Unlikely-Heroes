@@ -2,6 +2,9 @@ extends Node
 ## Debug: `-- --perf-probe[=secs]` prints a line every second: fps, frame/process/physics ms, draw calls,
 ## objects, primitives, bots and where Vesk is; the camera turns slowly so each spot is sampled all round.
 ## Quits after `secs` (default 20) with averages. Use with --at=<spot> --no-title.
+## `--perf-sweep`: once the static batcher is done, points the camera at 8 fixed headings (45 deg apart, a few
+## frames each) and prints draws/objects per heading and their average, then quits: the same views every run,
+## so before/after numbers compare even when frames are slow (software rendering).
 
 var on := false
 var secs := 20.0
@@ -55,6 +58,7 @@ func _ready() -> void:
 		if a == "--spike-marks": spike_marks = true; on = true
 		if a == "--spike-bisect": bisect = true; spike_mode = true; on = true; secs = 9999.0
 		if a == "--perf-probe": on = true
+		if a == "--perf-sweep": on = true; sweep = true; secs = 9999.0
 		elif a.begins_with("--perf-probe="): on = true; secs = float(a.substr(13))
 	set_process(on)
 	if on:
@@ -63,7 +67,96 @@ func _ready() -> void:
 		RenderingServer.frame_pre_draw.connect(func(): t_pre = Time.get_ticks_usec(); post_us = t_pre - t_end if t_end > 0 else 0)
 		get_tree().process_frame.connect(func(): t_pf = Time.get_ticks_usec(); gap_us = t_pf - t_pre if t_pre > 0 else 0)
 
+var sweep := false
+var _sw_k := -1
+var _sw_f := 0
+var _sw_rows: Array = []
+var _sw_acc := [0.0, 0.0, 0.0]
+var _sw_ready := false
+func _sweep_step() -> void:
+	if not _sw_ready:
+		if t < 4.0: return
+		for n in get_parent().get_children():
+			if n.get_script() and String(n.get_script().resource_path).ends_with("zzz_batcher.gd") and not n.done: return
+		_sw_ready = true; _sw_k = 0; _sw_f = 0
+		return
+	if Game.cam == null: return
+	Game.cam.yaw = PI + _sw_k * PI / 4.0
+	_sw_f += 1
+	# draws averaged over frames 3-12 of each heading (catches redraws that happen every so many frames)
+	if _sw_f >= 3:
+		_sw_acc[0] += Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
+		_sw_acc[1] += RenderingServer.viewport_get_render_info(get_viewport().get_viewport_rid(), RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME)
+		_sw_acc[2] += 1.0
+	if _sw_f < 12: return
+	var vp := get_viewport().get_viewport_rid()
+	var sh_d := RenderingServer.viewport_get_render_info(vp, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME)
+	var vis_d := RenderingServer.viewport_get_render_info(vp, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME)
+	var r := [_sw_acc[0] / _sw_acc[2], Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME), script_us / 1000.0, _sw_acc[1] / _sw_acc[2], sh_d]
+	_sw_acc = [0.0, 0.0, 0.0]
+	_sw_rows.append(r)
+	print("[sweep] heading %d draws %d (view %d, other %d) objs %d scripts %.1fms" % [_sw_k, r[0], r[3], r[0] - r[3], r[1], r[2]])
+	_sw_k += 1; _sw_f = 0
+	if _sw_k >= 8:
+		var s := [0.0, 0.0, 0.0, 0.0, 0.0]
+		for x in _sw_rows: for i in 5: s[i] += x[i]
+		var mx: float = _sw_rows.map(func(x): return x[0]).max()
+		if OS.get_cmdline_user_args().has("--perf-sweep-split"):
+			var best := 0
+			for i in 8: if _sw_rows[i][0] > _sw_rows[best][0]: best = i
+			_split_start(best)
+			return
+		print("[sweep] AVG draws %.0f max %.0f (view %.0f, other %.0f) objs %.0f scripts %.1fms" % [s[0] / 8.0, mx, s[3] / 8.0, (s[0] - s[3]) / 8.0, s[1] / 8.0, s[2] / 8.0])
+		get_tree().quit()
+
+## `--perf-sweep-split`: after the sweep, at the busiest heading, hides each part of the level in turn
+## (children of Level and of Main) and prints how many draws each one was costing
+var _sp_nodes: Array = []
+var _sp_i := -1
+var _sp_f := 0
+var _sp_base := 0.0
+var _sp_out: Array = []
+func _split_start(heading: int) -> void:
+	Game.cam.yaw = PI + heading * PI / 4.0
+	# parts with the same name apart from numbers (Crate12, @Node3D@345) go off together
+	var groups := {}
+	var re := RegEx.create_from_string("[0-9@]+")
+	for n in Game.level.get_children() + Game.main.get_children():
+		if n is Node3D and n != Game.level and (n as Node3D).visible and n != Game.player and not (n is Camera3D) and not (n is DirectionalLight3D) and not (n is WorldEnvironment):
+			var k := ("Main/" if n.get_parent() == Game.main else "") + re.sub(String(n.name), "#", true)
+			if not groups.has(k): groups[k] = []
+			groups[k].append(n)
+	for c in get_tree().root.find_children("*", "CanvasLayer", true, false):
+		if (c as CanvasLayer).visible: groups["canvas " + String(c.get_path()).trim_prefix("/root/Main/")] = [c]
+	for k in groups: _sp_nodes.append([k, groups[k]])
+	_sp_i = -1; _sp_f = 0
+	print("[split] heading %d, %d parts" % [heading, _sp_nodes.size()])
+
+var _sp_min := INF
+func _split_step() -> void:
+	_sp_f += 1
+	# the smallest count over a few frames: one-off redraws (the phone HUD layer) don't count
+	if _sp_f >= 2: _sp_min = minf(_sp_min, Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+	if _sp_f < 6: return
+	_sp_f = 0
+	var d := _sp_min
+	_sp_min = INF
+	if _sp_i == -1: _sp_base = d
+	else:
+		for n in _sp_nodes[_sp_i][1]: if is_instance_valid(n): n.set("visible", true)
+		_sp_out.append([_sp_base - d, "%s (x%d)" % [_sp_nodes[_sp_i][0], _sp_nodes[_sp_i][1].size()]])
+	_sp_i += 1
+	if _sp_i >= _sp_nodes.size():
+		_sp_out.sort_custom(func(a, b): return a[0] > b[0])
+		print("[split] all on: %d draws" % _sp_base)
+		for r in _sp_out.slice(0, 45): print("[split] %5d  %s" % r)
+		get_tree().quit()
+		return
+	for n in _sp_nodes[_sp_i][1]: if is_instance_valid(n): n.set("visible", false)
+
 func _process(dt: float) -> void:
+	if sweep and _sp_nodes.size() > 0: _split_step(); return
+	if sweep: t += dt; _sweep_step(); return
 	if bisect: _bisect(dt); return
 	t += dt; acc_t += dt; frames += 1
 	_spike(dt)

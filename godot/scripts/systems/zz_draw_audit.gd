@@ -10,6 +10,7 @@ func _ready() -> void:
 		if a == "--draw-audit": on = true
 		elif a.begins_with("--draw-audit-under="): _under = a.substr(19)
 		elif a.begins_with("--draw-audit="): on = true; radius = float(a.substr(13))
+		if a.begins_with("--draw-audit-yaw="): _yaw = float(a.substr(17))
 	if not on: return
 	await get_tree().create_timer(3.0).timeout
 	# wait for the static batcher to finish so the counts match what the player sees
@@ -19,11 +20,34 @@ func _ready() -> void:
 			while not n.done and w < 60.0:
 				await get_tree().create_timer(0.25).timeout; w += 0.25
 	await get_tree().create_timer(0.5).timeout
+	if _yaw < 100.0 and Game.cam:
+		Game.cam.yaw = _yaw
+		for i in 6: await get_tree().process_frame
+		var c3 := get_viewport().get_camera_3d()
+		if c3: _planes = c3.get_frustum()
 	_audit(radius)
 	get_tree().quit()
 
 ## `--draw-audit-under=<node name>` also lists the first 40 drawn pieces under that node (size, distance, range)
 var _under := ""
+## `--draw-audit-bands`: also surfaces per system by distance band, shadow casters and multimesh share,
+## and by node type x size (what a phone-only draw distance would cut)
+## `--draw-audit-yaw=<radians>`: point the camera there first and count only what is inside its view
+var _yaw := 999.0
+var _planes: Array = []
+func _in_view(ab: AABB) -> bool:
+	if _planes.is_empty(): return true
+	for pl in _planes:
+		var p := pl as Plane
+		# the box corner furthest along the plane's inside (planes face outwards)
+		var v := Vector3(ab.position.x if p.normal.x > 0.0 else ab.end.x, ab.position.y if p.normal.y > 0.0 else ab.end.y, ab.position.z if p.normal.z > 0.0 else ab.end.z)
+		if p.distance_to(v) > 0.0: return false
+	return true
+var _bands := OS.get_cmdline_user_args().has("--draw-audit-bands")
+var _band_rows := {}
+var _size_rows := {}
+var _sun_d := 55.0
+func _sum5(r: Array) -> int: return r[0] + r[1] + r[2] + r[3] + r[4]
 var _listed := 0
 
 ## headless (dummy renderer) multimeshes report an empty box: rebuild it from the instances, as the renderer does
@@ -50,6 +74,7 @@ func _vis(n: Node3D) -> bool:
 
 func _audit(radius: float) -> void:
 	var cam: Vector3 = Game.player.global_position + Vector3(0, 1.6, 0)
+	for l in get_tree().root.find_children("*", "DirectionalLight3D", true, false): if (l as Light3D).shadow_enabled: _sun_d = (l as DirectionalLight3D).directional_shadow_max_distance
 	var by_area := {}
 	var by_mesh := {}
 	var by_top := {}       # surfaces by the first two levels under the scene root (whole systems)
@@ -65,6 +90,7 @@ func _audit(radius: float) -> void:
 		var d := ab.get_center().distance_to(cam) - ab.size.length() * 0.5
 		if d > radius: continue
 		if gi.visibility_range_end > 0.0 and d > gi.visibility_range_end: continue
+		if not _in_view(ab): continue
 		var mesh: Mesh = (gi as MeshInstance3D).mesh if gi is MeshInstance3D else ((gi as MultiMeshInstance3D).multimesh.mesh if (gi as MultiMeshInstance3D).multimesh else null)
 		if mesh == null: continue
 		var surf := mesh.get_surface_count()
@@ -76,6 +102,17 @@ func _audit(radius: float) -> void:
 			_listed += 1
 			print("[audit-under] %s  surf %d  size %.1f  d %.0f  range %.0f  shadow %d  %s" % [path.get_slice("/" + _under + "/", 1).left(70), surf, ab.size.length(), d, gi.visibility_range_end, gi.cast_shadow, gi.get_class()])
 		var parts := path.split("/")
+		if _bands:
+			var bk := "/".join(parts.slice(2, mini(5, parts.size() - 1)))
+			if not _band_rows.has(bk): _band_rows[bk] = [0, 0, 0, 0, 0, 0, 0]
+			var bi := 0 if d < 25.0 else (1 if d < 50.0 else (2 if d < 80.0 else (3 if d < 120.0 else 4)))
+			_band_rows[bk][bi] += surf
+			if gi.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF and d < _sun_d: _band_rows[bk][5] += surf
+			if gi is MultiMeshInstance3D: _band_rows[bk][6] += surf
+			var sz := ab.size.length()
+			var sk := "%s %s" % [gi.get_class().left(5), "<1" if sz < 1.0 else ("<3" if sz < 3.0 else ("<8" if sz < 8.0 else ("<20" if sz < 20.0 else "big")))]
+			if not _size_rows.has(sk): _size_rows[sk] = [0, 0, 0, 0, 0, 0, 0]
+			_size_rows[sk][bi] += surf
 		var key := "/".join(parts.slice(2, mini(6, parts.size() - 1)))
 		by_area[key] = by_area.get(key, 0) + surf
 		var top := "/".join(parts.slice(2, mini(5, parts.size() - 1)))
@@ -131,6 +168,26 @@ func _audit(radius: float) -> void:
 	for k in ak.slice(0, 30): print("[audit] area %5d  %s" % [by_area[k], k])
 	var tk := by_top.keys(); tk.sort_custom(func(a, b): return by_top[a] > by_top[b])
 	for k in tk.slice(0, 120): print("[audit] system %5d  %s" % [by_top[k], k])
+	if _bands:
+		print("[bands] surfaces by distance  <25 / <50 / <80 / <120 / farther | shadow-casting within sun range | in multimeshes")
+		var bks := _band_rows.keys(); bks.sort_custom(func(a, b): return _sum5(_band_rows[a]) > _sum5(_band_rows[b]))
+		for k in bks.slice(0, 40): print("[bands] %5d  %4d %4d %4d %4d %4d | sh %4d | mm %4d  %s" % ([_sum5(_band_rows[k])] + _band_rows[k] + [k]))
+		var sks := _size_rows.keys(); sks.sort()
+		for k in sks: print("[bands] size %-10s %4d %4d %4d %4d %4d" % ([k] + _size_rows[k].slice(0, 5)))
+	if _bands:
+		var by_ci := {}
+		var n_ci := 0
+		for c in get_tree().root.find_children("*", "CanvasItem", true, false):
+			var ci := c as CanvasItem
+			if not ci.is_visible_in_tree(): continue
+			if ci is Control and (ci as Control).modulate.a <= 0.0: continue
+			n_ci += 1
+			var pp := String(ci.get_path()).split("/")
+			var kk := "/".join(pp.slice(2, mini(5, pp.size()))) + " " + ci.get_class()
+			by_ci[kk] = by_ci.get(kk, 0) + 1
+		print("[canvas] %d visible canvas items" % n_ci)
+		var ck := by_ci.keys(); ck.sort_custom(func(a, b): return by_ci[a] > by_ci[b])
+		for k in ck.slice(0, 30): print("[canvas] %4d  %s" % [by_ci[k], k])
 	var mk2 := by_mesh.keys(); mk2.sort_custom(func(a, b): return by_mesh[a] > by_mesh[b])
 	for k in mk2.slice(0, 25): print("[audit] repeated mesh x%-5d %s" % [by_mesh[k], k])
 	# how many distinct meshes are used only a few times vs many
