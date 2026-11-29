@@ -817,8 +817,29 @@ const BOTS := [
 ## per device: keyboard, pad, touch
 const KEYS := {
 	jump = ["Space", "A", "JUMP"], dash = ["Shift", "B", "DASH"], melee = ["F", "X", "HIT"], hook = ["E", "Y", "USE"],
-	ping = ["R", "RB", "PING"], stick = ["A / D", "L-STICK", "STICK"],
+	ping = ["R", "RB", "PING"], stick = ["A / D", "L-STICK", "STICK"], fire = ["CLICK", "RT", "FIRE"],
 }
+## taught along the way (systems/teach.gd): listed once learned. [hint key, row]; a weapon's trick shows
+## once the weapon is owned
+const LEARNED := [
+	["hazards", ["HAZARDS", "star", ["@melee", "or shoot"], "Fuel cans, steam grates, hanging crates and magnet cranes fight for you: set one off when bots crowd it."]],
+]
+const TRICKS := {
+	"arc_lancer": ["VENT LANCE", "bolt", ["@fire", "hold, let go"], "Fire till the Arc Lancer runs hot, then let go: the stored heat goes out as one big lance."],
+	"scatter_bloom": ["PETAL PUNCH", "dash", ["@fire", "up close"], "Blast a bot point-blank with the Scatter Bloom to shove it (and its friends) back."],
+	"thump_lobber": ["AIRBURST", "star", ["@fire", "again"], "Press fire again while a Thump Lobber bomb is in the air to pop it over bots' heads."],
+	"seeker_hive": ["HIVE LOCK", "star", ["@fire", "hold, let go"], "Hold fire on bots to lock them, let go to send the Seeker Hive drones after every lock."],
+}
+
+## the MOVES page: every basic move, then the weapon tricks for weapons owned and what has been taught since
+func _move_rows() -> Array:
+	var rows: Array = MOVES.duplicate()
+	for id in TRICKS:
+		if Game.combat and "sec_off" in Game.combat and Game.combat.sec_off.has(id): continue
+		if Game.has(id) or id == "arc_lancer": rows.append(TRICKS[id])
+	for l in LEARNED:
+		if Game.data.collected.get("hint:" + str(l[0]), false): rows.append(l[1])
+	return rows
 
 var moves_root: Control
 var moves_scroll: ScrollContainer
@@ -880,7 +901,7 @@ func _moves_show(tab: String) -> void:
 	moves_dev = _device()
 	moves_hint.text = ["Left / right: page    Up / down or mouse wheel: scroll    Esc: back", "D-pad left / right: page    Up / down: scroll    B: back", "Tap a tab to switch pages    Drag to scroll    BACK to return"][moves_dev]
 	for c in moves_list.get_children(): c.queue_free()
-	var rows: Array = MOVES if tab == "moves" else (BOTS if tab == "bots" else Jobs.rows())
+	var rows: Array = _move_rows() if tab == "moves" else (BOTS if tab == "bots" else Jobs.rows())
 	for i in rows.size():
 		var row := Control.new(); row.custom_minimum_size = Vector2(1070, 100)
 		row.mouse_filter = Control.MOUSE_FILTER_PASS   # drags fall through to the scroll (touch)

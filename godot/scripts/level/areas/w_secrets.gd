@@ -168,8 +168,12 @@ class Live extends Node:
 				l.done = true
 				var k := "hint:secret_" + str(l.key)
 				if Game.data.collected.get(k, false) or OS.get_cmdline_user_args().has("--no-move-hints"): continue
-				Game.data.collected[k] = true
-				if Game.hud and Game.hud.has_method("_subtitle"): Game.hud._subtitle("", "dodger", l.text)
+				if Game.hud and Game.hud.has_method("_subtitle"):
+					var txt: String = l.text
+					var show := func():
+						Game.hud._subtitle("", "dodger", txt)
+						return 1.2 + txt.length() * 0.06
+					preload("res://scripts/systems/teach.gd").request("secret_" + str(l.key), show, { prio = 2, ttl = 4.0 })
 
 	func _open(c: Dictionary, burst: bool) -> void:
 		c.open = true
