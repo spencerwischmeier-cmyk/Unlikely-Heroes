@@ -21,7 +21,7 @@ extends Node
 ##   runs (weld_bead_run), then a sizzle with cooling ticks where it stopped (weld_seam_cool). `--no-welder-sfx`.
 ## - Crew Chief (enemy_chief.gd), read off its moves: a beacon strobe alarm on the rivet-fan tell, an engine
 ##   rev then a skid as the bulldoze charge goes, a dazed bonk when it hits a railing, megaphone orders in a
-##   library robot voice (audio/voice/chief_<rally|weld|everybody>_<n>, art/voice_chief.py) and a deflating
+##   library robot voice (audio/voice/chief_<rally|weld|everybody|line|medic>_<n>, art/voice_chief.py) and a deflating
 ##   flop when it's beaten. `--no-chief-sfx`.
 ## - Docks (scripts/level/docks/docks_look.gd): a motor whine on each named crane that swells as it slews,
 ##   fish-market murmur at the two sky-fish stalls, rope creaks at the mooring posts and seabird flocks
@@ -377,10 +377,14 @@ func _update_chief() -> void:
 				"charge": Snd.at("chief_skid_charge", c, -1.5, 0.05, 0.3)
 				"dazed": Snd.at("chief_bonk", c + Vector3(0, 0.8, 0), 0.0, 0.05, 0.3)
 				"order": _chief_say(b, "weld" if String(b.get("order_kind")) == "weld" else "rally")
+				"shield": _chief_say(b, "line")     # its hoarding panel goes up (chars/chief_kit.gd)
 			if debug: print("[audio-space] chief ", br)
 		var rf: bool = b.get("reinforced") == true
 		if rf and not e[1]: _chief_say(b, "everybody")
-		chiefs[id] = [br, rf]
+		var kit = b.get("kit")
+		var md: bool = kit != null and kit.patch_called
+		if md and not (e.size() > 2 and e[2]): _chief_say(b, "medic")
+		chiefs[id] = [br, rf, md]
 
 func _chief_say(b: Node3D, kind: String) -> void:
 	var ids := []

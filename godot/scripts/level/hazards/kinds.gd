@@ -327,7 +327,7 @@ class HangingCargo extends Hazard:
 	var solid_body: StaticBody3D
 	var arm_y := 6.4
 
-	const CRATE := {"docks": ["paint:#e06a2a", "paint:#2f6fb8"], "plaza": ["wood:#c89a62", "cloth:#3fa39a"], "terrace": ["wood:#c89a62", "cloth:#c8463c"]}
+	const CRATE := {"docks": ["paint:#e06a2a", "paint:#2f6fb8"], "plaza": ["wood:#c89a62", "cloth:#3fa39a"], "terrace": ["wood:#c89a62", "cloth:#c8463c"], "pylon": ["stone:#8f8b84", "hazard"]}
 
 	func _build() -> void:
 		var post_mat: Material = Look.mat("paint:#e2b12c" if theme == "docks" else "metal:#4a4f58")
@@ -547,7 +547,7 @@ class Cover extends Hazard:
 	var half := Vector3(1.15, 0.55, 0.35)
 
 	const LOOK := {"junk": ["rust:#8a5a3a", "rust:#6e6458"], "plaza": ["wood:#c89a62", "cloth:#3fa39a"], "docks": ["paint:#2f6fb8", "paint:#e06a2a"],
-		"terrace": ["wood:#b07a48", "cloth:#c8463c"], "yard": ["stone:#9a968e", "hazard"]}
+		"terrace": ["wood:#b07a48", "cloth:#c8463c"], "yard": ["stone:#9a968e", "hazard"], "pylon": ["paint:#c8463c", "metal:#5a6068"]}
 
 	func _build() -> void:
 		var l: Array = LOOK.get(theme, LOOK.junk)

@@ -10,6 +10,9 @@ extends "res://scripts/enemy_crew_roller.gd"
 ##               fresh one is whistled in if the squad is short) or WELD IT! (its welder welds right now)
 ##   Half health "EVERYBODY IN!": two more rollers drop in (once)
 ##   Defeat      the hat flies off, the squad panics and scatters (they pop; runaways drop nothing)
+## Kit (chars/chief_kit.gd, 2026-11-29; `--no-chief-kit` and finer flags there): HOLD THE LINE (a hoarding panel
+## that bolts clang off: flank it, Vent Lance it, smash it, ping it), MEDIC! (a Patch Drone low on health), and
+## reactions to the Relay Pylon's cable junction / counterweight / cover (level/hazards/pylon_kinds.gd).
 ## Spawned by main.spawn_bot("chief", ...); `--no-crew-chief` spawns an ordinary Work Crew instead.
 
 const NAME := "CREW CHIEF"
@@ -19,6 +22,7 @@ const FAN_WIND := 0.4      # beacon flashing before the riveter starts cocking (
 const REV_T := 0.9
 const CHARGE_T := 1.1
 const ORDER_T := 0.7
+const Kit := preload("res://scripts/chars/chief_kit.gd")
 
 var brain := "intro"       # intro, roam, fan_wind, fan, rev, charge, dazed, order, dying
 var brain_t := 1.2
@@ -39,6 +43,7 @@ var last_pick := ""
 var dust_t := 0.0
 var announced := false
 var squad_spawned := false
+var kit: Node = null           # chars/chief_kit.gd (null with --no-chief-kit)
 
 func _ready() -> void:
 	super._ready()
@@ -73,19 +78,68 @@ func _ready() -> void:
 	lane = MeshInstance3D.new(); lane.mesh = lm; lane.material_override = lane_mat; lane.top_level = true; lane.visible = false
 	lane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(lane)
+	_fix_drop.call_deferred()
+	if not Kit.off():
+		kit = Kit.new(); kit.name = "ChiefKit"; kit.chief = self
+		add_child(kit)
 
 func center() -> Vector3:
 	return global_position + Vector3(0, 0.55 * SCALE, 0)
+
+## main.spawn_bot drops it from 12 m up: on the Relay Pylon half the deck is roofed by the pylon top (23),
+## so make sure it (and its squad, _call_in) comes down under open sky, not onto that roof.
+func _fix_drop() -> void:
+	if dead or not is_inside_tree(): return
+	var fy := global_position.y - 12.0
+	var q := _open_drop(global_position - Vector3(0, 12.0, 0), fy, 12.0)
+	global_position = Vector3(q.x, global_position.y, q.z)
+
+## p itself if nothing is overhead and there's floor under it, else the nearest such spot in the zone
+func _open_drop(p: Vector3, fy: float, h: float) -> Vector3:
+	for pass_ in 2:     # first try to keep 3.5 m off Vesk, then anywhere
+		for ring in [0.0, 1.5, 3.0, 4.5, 6.0, 7.5]:
+			for k in (1 if ring == 0.0 else 8):
+				var a: float = k * TAU / 8.0
+				var q: Vector3 = p + Vector3(cos(a), 0, sin(a)) * float(ring)
+				if zone.size.x > 0.0 and not zone.grow(-1.6).has_point(Vector2(q.x, q.z)): continue
+				if pass_ == 0 and player and Vector2(player.global_position.x - q.x, player.global_position.z - q.z).length() < 3.5: continue
+				if _drop_ok(q, fy, h): return Vector3(q.x, p.y, q.z)
+	return p
+
+## nothing overhead (a roof, a railing top) and flat floor at its own height under all of it (not a crate, a
+## hazard box or the deck edge)
+func _drop_ok(q: Vector3, fy: float, h: float) -> bool:
+	var space := get_world_3d().direct_space_state
+	for o in [Vector3.ZERO, Vector3(1.7, 0, 0), Vector3(-1.7, 0, 0), Vector3(0, 0, 1.7), Vector3(0, 0, -1.7),
+			Vector3(1.2, 0, 1.2), Vector3(-1.2, 0, 1.2), Vector3(1.2, 0, -1.2), Vector3(-1.2, 0, -1.2)]:
+		var up := PhysicsRayQueryParameters3D.create(Vector3(q.x, fy + 3.0, q.z) + o, Vector3(q.x, fy + h + 1.0, q.z) + o); up.collision_mask = 1
+		var dn := PhysicsRayQueryParameters3D.create(Vector3(q.x, fy + 3.0, q.z) + o, Vector3(q.x, fy - 0.8, q.z) + o); dn.collision_mask = 1
+		var hit := space.intersect_ray(dn)
+		if not space.intersect_ray(up).is_empty() or hit.is_empty() or absf(float(hit.position.y) - fy) > 0.3: return false
+	return true
 
 func can_startle() -> bool:
 	return false
 
 func damage(amount: float, point: Vector3, dir: Vector3) -> bool:
+	# a pylon hazard (systems/hazards.gd hurt_bot tags the bot just before the hit)
+	var env := has_meta("env_ms") and Time.get_ticks_msec() - int(get_meta("env_ms")) < 40
+	if kit and not env: amount = kit.on_damage(amount, point, dir)
 	if brain == "dazed": amount *= 2.0
 	var killed := super.damage(amount, point, dir)
+	if env and has_meta("hz_word"):
+		var w: String = get_meta("hz_word"); remove_meta("hz_word")
+		if kit and not killed: kit.on_hazard(w)
 	Game.boss_health.emit(NAME, maxf(0.0, hp / max_hp))
 	if not killed and not reinforced and hp <= max_hp * 0.5: _reinforce()
 	return killed
+
+## Patch Drone repair: only what its call-in's budget allows, shown on the boss bar
+func patch_heal(n: float) -> void:
+	if kit: n = kit.heal_take(n)
+	if n <= 0.0: return
+	hp = minf(max_hp, hp + n)
+	Game.boss_health.emit(NAME, maxf(0.0, hp / max_hp))
 
 func knock(v: Vector3) -> void:
 	if brain == "charge": return       # a bulldozer doesn't get pushed around
@@ -109,7 +163,9 @@ func _shoot() -> void:
 
 func _physics_process(dt: float) -> void:
 	if dead: return
-	if not paused(): _brain(dt)
+	if not paused():
+		_brain(dt)
+		if kit: kit.tick(dt)
 	super._physics_process(dt)
 	# beacon: slow amber turn, red strobe while winding the fan
 	if beacon_mat:
@@ -175,6 +231,7 @@ func _brain(dt: float) -> void:
 				player.velocity.y = maxf(player.velocity.y, 3.0)     # a bump, not a launch: the pylon deck is small
 				FX.shake(0.8)
 			if is_on_wall() and brain_t < CHARGE_T - 0.1:
+				if kit: kit.crash(global_position + charge_dir * 1.0)
 				_daze(); return
 			if brain_t <= 0.0:
 				has_goal = false; _roam(randf_range(1.0, 1.6))
@@ -185,6 +242,13 @@ func _brain(dt: float) -> void:
 		"order":
 			has_goal = false; face_dir = Vector3.ZERO
 			if brain_t <= 0.0: _give_order(); _roam(randf_range(1.0, 1.6))
+		"shield":
+			# shove forward behind the panel (the kit pops rivets over the top), stopping short of Vesk
+			face_dir = to.normalized() if dist > 0.1 else face_dir
+			goal = global_position + (to.normalized() * (dist - 3.2) if dist > 3.4 else Vector3.ZERO); has_goal = dist > 3.4
+			speed_mul = 0.3
+			if not kit or not kit.shield_up(): _roam(randf_range(0.8, 1.2))
+			elif brain_t <= 0.0: kit.lower(); _roam(randf_range(1.0, 1.4))
 
 func _roam(secs: float) -> void:
 	brain = "roam"; brain_t = secs; speed_mul = 0.8; stagger_time = 0.12
@@ -193,8 +257,10 @@ func _roam(secs: float) -> void:
 func _pick() -> void:
 	var opts := ["fan", "charge"]
 	if not squad.is_empty() or orders % 2 == 0: opts.append("order")
+	if kit and kit.can_shield() and last_pick != "": opts.append("shield")
 	opts.erase(last_pick)
 	var p: String = opts.pick_random()
+	if kit and kit.force == "shield" and opts.has("shield"): p = "shield"
 	last_pick = p
 	if Engine.has_meta("et_log"): print("[chief] %s (hp %.0f, squad %d)" % [p, hp, squad.size()])
 	match p:
@@ -203,6 +269,9 @@ func _pick() -> void:
 			brain = "fan_wind"; brain_t = FAN_WIND
 			if not no_tells: Snd.at("hook_lock", center(), -6, 0.05, 0.05)
 		"charge": _start_rev()
+		"shield":
+			brain = "shield"; brain_t = kit.shield_time() + Kit.RAISE_T; has_goal = false
+			kit.raise()
 		"order":
 			brain = "order"; brain_t = ORDER_T; orders += 1
 			var welder_up := squad.any(func(b): return b.kind() == "welder")
@@ -223,6 +292,7 @@ func _start_rev() -> void:
 	Snd.at("crane_warn", center(), -4, 0.1, 0.1)
 
 func _daze() -> void:
+	if kit: kit.lower()
 	brain = "dazed"; brain_t = 1.6; has_goal = false
 	velocity = -charge_dir * 3.0 + Vector3(0, 3.0, 0)
 	pop = 1.0; stun = 0.6
@@ -230,6 +300,21 @@ func _daze() -> void:
 	Snd.at("melee_hit", center(), 0, 0.1, 0.1)
 	if combat: combat.float_text(center() + Vector3(0, 1.5, 0), "DAZED!", Color(1, 0.95, 0.5), 60)
 	Game.combat_event.emit("chief_dazed", global_position)
+
+## a pylon hazard got it (kit.on_hazard): seeing stars on the spot, taking double damage
+func hazard_daze(secs: float, word: String) -> void:
+	lane.visible = false; fan = false
+	brain = "dazed"; brain_t = secs; has_goal = false
+	pop = 1.0; stun = maxf(stun, 0.5)
+	FX.sparks(center() + Vector3(0, 0.6, 0), Color(0.7, 0.95, 1.0) if word == "FRIED!" else Color(1, 0.9, 0.5), 18, 6.0)
+	if combat: combat.float_text(center() + Vector3(0, 1.5, 0), word, Color(1, 0.95, 0.5), 60)
+	Game.combat_event.emit("chief_fried" if word == "FRIED!" else "chief_flattened", global_position)
+
+## a short stagger (a Vent Lance through its panel)
+func stagger(secs: float) -> void:
+	if brain in ["dazed", "dying"]: return
+	lane.visible = false; fan = false
+	brain = "dazed"; brain_t = secs; has_goal = false; pop = 0.8
 
 func _give_order() -> void:
 	if order_kind == "weld":
@@ -267,14 +352,16 @@ func _call_in(kind_: String, n: int) -> void:
 		var p := global_position + Vector3(cos(a), 0, sin(a)) * 3.5
 		if zone.size.x > 0.0:
 			p.x = clampf(p.x, zone.position.x + 1.5, zone.end.x - 1.5); p.z = clampf(p.z, zone.position.y + 1.5, zone.end.y - 1.5)
+		p = _open_drop(Vector3(p.x, global_position.y, p.z), global_position.y, 6.0 if kind_ == "roller" else 12.0)
 		var b: Node3D = Game.main.spawn_bot(kind_, Vector3(p.x, global_position.y, p.z), zone)
 		if b: squad.append(b)
 
 func die(self_destruct := false) -> void:
 	if dead: return
 	lane.visible = false
+	if kit: kit.lower()
 	super.die(self_destruct)
-	if Engine.has_meta("et_log"): print("[chief] down after %.1f s" % t)
+	if Engine.has_meta("et_log"): print("[chief] down after %.1f s%s" % [t, (" kit %s" % kit.stats) if kit else ""])
 	Game.boss_defeated.emit(NAME)
 	Game.combat_event.emit("chief_down", global_position)
 	# the squad panics and scatters: a hop and a "!", a run for it, then they pop
