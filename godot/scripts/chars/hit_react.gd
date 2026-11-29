@@ -43,15 +43,14 @@ static func on_hit(bot: Node, amount: float, point: Vector3, push: Vector3) -> v
 	bot.twist_v += clampf(side * 6.0, -1.0, 1.0) * (2.0 + 4.0 * p) + randf_range(-0.6, 0.6) * p
 	if bot.loose: bot.loose_v += randf_range(5.0, 9.0) * (1.0 if randf() < 0.5 else -1.0) * (0.5 + p)
 	if not bot.flier and bot.react_mass < 2.0 and bot.is_on_floor():
-		var edge := not _floor_at(bot, bot.global_position + push * 1.1)
 		if heavy:
 			# stagger: a hop back, a longer stun, and a shove that can carry it over an edge
 			bot.velocity += push * (1.0 + 1.2 * p) + Vector3(0, 1.6 + 1.0 * p, 0)
 			bot.stun = maxf(bot.stun, 0.3 + 0.05 * p)
 			bot.knocked_t = 1.8
 			bot.ledge_pos = bot.global_position
-		elif edge:
-			# light hits never shove a bot off a ledge: it teeters instead
+		elif not _floor_at(bot, bot.global_position + push * 1.1):
+			# light hits never shove a bot off a ledge: it teeters instead (the floor ray only for light hits)
 			bot.velocity.x *= 0.2; bot.velocity.z *= 0.2
 			bot.twist_v += 3.0
 	elif heavy:
@@ -99,13 +98,22 @@ static func _hang_panel(bot: Node, push: Vector3) -> void:
 	bot.break_parts.append(hinge)
 
 ## Per physics tick (from enemy.tick_common): springs, the loose panel, the low-health shudder, ledge falls.
-static func tick(bot: Node, dt: float) -> void:
+## Returns false while the bot is at rest (springs settled, no loose panel, shudder or knock): nothing to
+## do or pose then (most bots, most ticks), so enemy.gd skips pose().
+static func tick(bot: Node, dt: float) -> bool:
 	var fl: Vector3 = bot.flinch; var fv: Vector3 = bot.flinch_v
+	var tw: float = bot.twist; var twv: float = bot.twist_v
+	if bot.loose == null and bot.wear_stage < 2 and bot.shudder <= 0.0 and bot.knocked_t <= 0.0 and bot.tumble == 0.0 \
+			and fl.length_squared() < 1e-8 and fv.length_squared() < 1e-6 and absf(tw) < 1e-4 and absf(twv) < 1e-3:
+		if fl == Vector3.ZERO and fv == Vector3.ZERO and tw == 0.0 and twv == 0.0: return false
+		bot.flinch = Vector3.ZERO; bot.flinch_v = Vector3.ZERO; bot.twist = 0.0; bot.twist_v = 0.0
+		return true     # one last pose at exactly rest
 	fv += (-fl * 240.0 - fv * 17.0) * dt
 	fl = (fl + fv * dt).limit_length(0.35)
 	bot.flinch = fl; bot.flinch_v = fv
-	bot.twist_v += (-bot.twist * 150.0 - bot.twist_v * 10.0) * dt
-	bot.twist = clampf(bot.twist + bot.twist_v * dt, -0.7, 0.7)
+	twv += (-tw * 150.0 - twv * 10.0) * dt
+	bot.twist_v = twv
+	bot.twist = clampf(tw + twv * dt, -0.7, 0.7)
 	if bot.loose:
 		var sp: float = Vector2(bot.velocity.x, bot.velocity.z).length()
 		bot.loose_v += (-(bot.loose_a - 0.25) * 55.0 - bot.loose_v * 2.5 + sin(bot.t * 13.0) * sp * 2.0) * dt
@@ -120,10 +128,10 @@ static func tick(bot: Node, dt: float) -> void:
 			if randf() < 0.5: _sputter(bot.center())
 	bot.shudder = maxf(0.0, bot.shudder - dt)
 	bot.knocked_t = maxf(0.0, bot.knocked_t - dt)
-	if bot.flier or bot.react_mass >= 2.0: return
+	if bot.flier or bot.react_mass >= 2.0: return true
 	if bot.is_on_floor():
 		bot.tumble = 0.0
-		return
+		return true
 	# knocked off an edge: it tumbles and flails, then breaks up below the ledge
 	if bot.knocked_t > 0.0 and bot.ledge_pos != Vector3.INF and bot.global_position.y < bot.ledge_pos.y - 1.6:
 		if bot.tumble == 0.0 and not bot.has_meta("hr_fell"):
@@ -136,6 +144,7 @@ static func tick(bot: Node, dt: float) -> void:
 				bot.combat.drop_nuts(bot.ledge_pos + Vector3(0, 0.6, 0), bot.nuts); bot.nuts = 0
 			bot.death_mode = "pop"
 			bot.die()
+	return true
 
 ## Model transform extras on top of enemy.gd's lean and squash.
 static func pose(bot: Node) -> void:

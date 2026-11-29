@@ -10,6 +10,7 @@ const SMALL := ["sprocket", "sprocket", "sprocket_small", "bolt", "bolt", "nut",
 const LIFE := 1.9
 
 static var _meshes := {}      # bit name -> [Mesh, Material]
+static var _unlit := {}       # livery material with its glow on -> the same without (shared)
 
 var pieces: Array = []        # { node, vel, spin, life, s0 }
 var ground := -INF
@@ -38,8 +39,14 @@ static func burst(parent: Node, pos: Vector3, scale := 1.0, livery_mats: Array =
 	var paint: Array = []
 	for m in livery_mats:
 		if m is StandardMaterial3D and (m as StandardMaterial3D).emission_enabled:
-			var c := (m as StandardMaterial3D).duplicate() as StandardMaterial3D
-			c.emission_enabled = false; paint.append(c)
+			# one unlit copy per livery material, kept (a fresh copy per burst was a material setup each death)
+			var c: StandardMaterial3D = _unlit.get(m)
+			if c == null or c.albedo_color != (m as StandardMaterial3D).albedo_color:
+				c = (m as StandardMaterial3D).duplicate() as StandardMaterial3D
+				c.emission_enabled = false
+				if _unlit.size() > 64: _unlit.clear()
+				_unlit[m] = c
+			paint.append(c)
 		elif m is Material: paint.append(m)
 	livery_mats = paint
 	for i in count + (1 if eye else 0):
