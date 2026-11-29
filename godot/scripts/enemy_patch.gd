@@ -65,7 +65,7 @@ func _ready() -> void:
 
 static func _cache() -> void:
 	if _tape_mesh: return
-	_tape_mesh = CylinderMesh.new(); _tape_mesh.top_radius = 0.035; _tape_mesh.bottom_radius = 0.035; _tape_mesh.height = 1.0
+	_tape_mesh = CylinderMesh.new(); _tape_mesh.top_radius = 0.05; _tape_mesh.bottom_radius = 0.05; _tape_mesh.height = 1.0
 	_tape_mesh.radial_segments = 6; _tape_mesh.rings = 1
 	_tape_mat = StandardMaterial3D.new(); _tape_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_tape_mat.albedo_color = Color(0.45, 1.0, 0.88)
