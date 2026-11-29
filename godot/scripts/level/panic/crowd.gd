@@ -236,11 +236,12 @@ func _luggage(holder: Node3D, h: float) -> Node3D:
 	b.position = Vector3(0, 0.95 * h / 1.7, 0.42 * h / 1.7)
 	return b
 
-func _spawn(zone: Dictionary, role: String) -> void:
+## (species_: force a species, e.g. systems/liberation.gd's grateful citizens; returns the person, or {} when there was no room)
+func _spawn(zone: Dictionary, role: String, species_ := "") -> Dictionary:
 	var ly: Dictionary = layers[zone.layer]
 	var c := _random_cell(ly, zone.rect, 60)
-	if c.x < 0: return
-	var species: String = SPECIES[people.size() % SPECIES.size()]
+	if c.x < 0: return {}
+	var species: String = species_ if species_ != "" else SPECIES[people.size() % SPECIES.size()]
 	var tint := rng.randi() % TINTS.size()
 	var node := _make_body(species, tint)
 	add_child(node)
@@ -260,6 +261,7 @@ func _spawn(zone: Dictionary, role: String) -> void:
 		p.luggage.visible = false
 	people.append(p)
 	_react(p, ["look", "idle", "wave"].pick_random(), rng.randf_range(0.3, 2.5))
+	return p
 
 func _play(p: Dictionary, clip: String, blend := 0.25, speed := 1.0) -> void:
 	if p.ap == null: return
@@ -303,8 +305,9 @@ func _go(p: Dictionary, run := true) -> void:
 	var carrying: bool = p.role == "evac" and p.slot >= 0 and p.flee_from == Vector3.ZERO
 	if p.luggage: p.luggage.visible = carrying
 	if carrying: p.speed = rng.randf_range(2.3, 2.8); _play(p, "carry", 0.25, 1.3)
-	elif run and not calm: p.speed = rng.randf_range(4.2, 5.6); _play(p, p.run_clip, 0.2, p.speed / 5.0)
-	elif calm: p.speed = 3.0; _play(p, "run2", 0.25, 0.62)
+	elif p.get("creep", false): p.creep = false; p.speed = 1.3; _play(p, "sneak")   # back out of hiding (liberation.gd)
+	elif run and not (calm or p.get("lib", false)): p.speed = rng.randf_range(4.2, 5.6); _play(p, p.run_clip, 0.2, p.speed / 5.0)
+	elif calm or p.get("lib", false): p.speed = rng.randf_range(2.4, 3.2); _play(p, "run2", 0.25, p.speed / 4.8)
 	else: p.speed = 1.5; _play(p, "sneak")
 
 func _free_slot() -> int:
@@ -451,6 +454,7 @@ func _follow(p: Dictionary, dt: float) -> void:
 		var acts := ["look", "look", "shout", "hop", "wave", "cower", "idle"]
 		if p.role == "evac": acts = ["wave", "wave", "shout", "hop", "look"]
 		if calm: acts = ["hop", "wave", "hop", "idle"]
+		elif p.get("lib", false): acts = ["idle", "look", "wave", "idle", "hop", "look"]   # their area is liberated (liberation.gd)
 		_react(p, acts.pick_random(), rng.randf_range(1.2, 3.5))
 		return
 	var tgt: Vector3 = p.path[p.pi]
@@ -603,7 +607,7 @@ func _barks(dt: float, pp: Vector3) -> void:
 		bark_t = 1.5; return
 	var cands: Array = []
 	for p in people:
-		if not p.active or p.state == "gone": continue
+		if not p.active or p.state == "gone" or p.get("lib", false): continue   # liberated people have stopped panicking
 		var d: float = p.pos.distance_to(pp)
 		if d > 3.0 and d < 16.0: cands.append(p)
 	bark_t = rng.randf_range(3.0, 6.5)

@@ -12,6 +12,8 @@ in final coordinates:
 - `x_chaos.gd`   panic leftovers scattered inside the areas (`layout/scatter.gd` checks each against the geometry)
 - `y_ground.gd`  per-area floors and clutter
 - `zz_panic.gd`  citizens, air traffic, evacuation, sirens
+- `zz_wayfind.gd` wayfinding route cues: painted chevrons, bunting, amber glints on hooks/rail starts (no colliders;
+  the beacons and Dodger's glance live in `systems/wayfinding.gd`), `--no-wayfinding`
 - `zzz_perf.gd`  draw distances for small pieces
 
 Code that keeps its own world positions written for the old layout converts them with `Spread.at(pos)`.

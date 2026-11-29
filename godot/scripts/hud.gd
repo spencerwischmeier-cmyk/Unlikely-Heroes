@@ -45,6 +45,7 @@ var prompt := Control.new()
 var banner := Control.new()
 var subs := Control.new()
 var toast_box := VBoxContainer.new()
+var toast_max := 4                     # cards stacked at once (touch_controls.gd keeps 2 clear of its buttons)
 var wstrip := Control.new()
 var flyer_layer := Control.new()
 var flyers: Array = []                 # sprockets flying into the counter: { from, t, delay }
@@ -240,7 +241,16 @@ func _subtitle(_id: String, sp: String, text: String) -> void:
 
 func _set_objective(text: String) -> void:
 	if text == obj_text: return
+	text = _touch_words(text)
+	if text == obj_text: return
 	obj_text = text; obj_t = 0.0; obj_label.text = "> " + text
+
+## the first objectives name keyboard keys: on touch they name the on-screen controls instead
+const TOUCH_WORDS := { "(WASD to run, Space to jump)": "(left thumb to run, JUMP to jump)", "(F to swing)": "(HIT to swing)" }
+func _touch_words(text: String) -> String:
+	if not preload("res://scripts/device.gd").touch(): return text
+	for k in TOUCH_WORDS: text = text.replace(k, TOUCH_WORDS[k])
+	return text
 
 func _nuts(n: int) -> void:
 	nuts = n
@@ -314,7 +324,7 @@ func toast(title: String, sub := "", color := GOLD, seconds := 3.6, icon := "") 
 	card.set_meta("d", {title = title, sub = sub, color = color, icon = icon, born = t})
 	card.draw.connect(_draw_toast.bind(card))
 	toast_box.add_child(card)
-	while toast_box.get_child_count() > 4:
+	while toast_box.get_child_count() > toast_max:
 		var old := toast_box.get_child(0); toast_box.remove_child(old); old.queue_free()
 	card.modulate.a = 0.0
 	var tw := card.create_tween()
@@ -1045,6 +1055,8 @@ func _draw_cross() -> void:
 ## Where the current objective is in the world: the next story zone's centre while you travel to it.
 ## Hidden during fights, cutscenes and once you are standing in the zone.
 func _objective_world() -> Variant:
+	var wf := _wayfinding()
+	if wf: return wf.target()   # systems/wayfinding.gd: also the next switch of an "activate" goal, and route way-ins
 	var st = Game.story if "story" in Game else null
 	if st == null or not is_instance_valid(st) or not "zones" in st: return null
 	if st.active: return null
@@ -1055,6 +1067,10 @@ func _objective_world() -> Variant:
 	var r: Rect2 = z.rect
 	return Vector3(r.get_center().x, float(z.get("y", 0.0)) + 2.0, r.get_center().y)
 
+func _wayfinding() -> Node:
+	var wf: Node = Game.main.get_node_or_null("Wayfinding") if Game.main else null
+	return wf if wf and wf.is_on() else null
+
 func _update_waypoint(dt: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	var w = _objective_world()
@@ -1063,6 +1079,9 @@ func _update_waypoint(dt: float) -> void:
 		var wp: Vector3 = w
 		wp_dist = player.global_position.distance_to(wp)
 		if wp_dist < 9.0: show = false
+		# with wayfinding on, the in-world beacons lead; the marker only comes up when idle or wandering
+		var wf := _wayfinding()
+		if wf and not wf.hud_marker_wanted(): show = false
 	wp_a = move_toward(wp_a, 1.0 if show else 0.0, dt * 3.0)
 	if not show: return
 	var wpos: Vector3 = w
@@ -1081,8 +1100,9 @@ func _update_waypoint(dt: float) -> void:
 		d = d.normalized()
 		if behind and absf(d.y) < 0.3: d.y = 0.3
 		# ride an oval round the crosshair, clear of the corner panels
-		var rx := vs.x * 0.3
-		var ry := vs.y * 0.33
+		var touch := preload("res://scripts/device.gd").touch()
+		var rx := vs.x * (0.22 if touch else 0.3)   # touch: a tighter oval, inside the thumb buttons
+		var ry := vs.y * (0.28 if touch else 0.33)
 		var k := 1.0 / sqrt((d.x * d.x) / (rx * rx) + (d.y * d.y) / (ry * ry))
 		sp = ctr + d * k
 		wp_dir = d
@@ -1251,9 +1271,11 @@ func _draw_prompt() -> void:
 	var sp := label.find("  ")
 	if sp > 0 and sp <= 6:
 		key = label.substr(0, sp); label = label.substr(sp).strip_edges()
+	# touch: the interact / hook keys are the on-screen USE button
+	if key in ["E", "Y"] and preload("res://scripts/device.gd").touch(): key = "USE"
 	var fs := 22
 	var lw := head.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-	var kw := 40.0 if key != "" else 0.0
+	var kw := (maxf(34.0, head.get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 18.0) + 12.0) if key != "" else 0.0
 	var w := lw + kw + 44.0
 	var bob := sin(t * 4.0) * 2.0
 	var r := Rect2(320 - w * 0.5, 8 + bob, w, 44)
@@ -1261,7 +1283,7 @@ func _draw_prompt() -> void:
 	HD.panel(ci, r, Color(1, 0.9, 0.55), 22, 0.0, a)
 	var x := r.position.x + 22
 	if key != "":
-		HD.keycap(ci, Vector2(x + 14, r.get_center().y), key, _pad(), a)
+		HD.keycap(ci, Vector2(x + kw * 0.5 - 6.0, r.get_center().y), key, _pad(), a)
 		x += kw
 	HD.text(ci, head, Vector2(x, r.position.y + 30), label, fs, Color(1, 0.95, 0.75), 0, 5, a)
 

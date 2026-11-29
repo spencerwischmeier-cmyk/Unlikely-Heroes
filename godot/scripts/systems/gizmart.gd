@@ -7,6 +7,7 @@ extends Node
 ## a row), --rich adds 2000 sprockets.
 ## Vesk's upgrades (systems/upgrades.gd) are sold here too: a kiosk lists the ones in its stock whose
 ## story gate is done, and the list scrolls past MAX_ROWS rows. `--no-upgrades` leaves only the weapons.
+## Touch: drag the rows to scroll; tap a row to pick it, tap it again to buy (a drag never buys); BACK leaves.
 
 const ITEMS := {
 	"scatter_bloom": { name = "SCATTER BLOOM", price = 300, kind = "Weapon",
@@ -20,6 +21,7 @@ const RANGE := 2.8
 const Upg := preload("res://scripts/systems/upgrades.gd")
 const MAX_ROWS := 4
 const GizmartActor := preload("res://scripts/chars/gizmart_actor.gd")
+const Device := preload("res://scripts/device.gd")
 
 var kiosks: Array = []        # { node: Node3D, spot: Dictionary, front: Vector3 }
 var near := -1
@@ -283,6 +285,7 @@ func _fill(stock: Array) -> void:
 	for c in list.get_children(): list.remove_child(c); c.queue_free()
 	rows.clear()
 	open_t = 0.0
+	_tap_sel = ""
 	var empty := StyleBoxEmpty.new()
 	for id in stock:
 		var it: Dictionary = _item(id)
@@ -293,8 +296,10 @@ func _fill(stock: Array) -> void:
 		b.focus_mode = Control.FOCUS_ALL
 		for s in ["normal", "hover", "focus", "pressed", "disabled", "hover_pressed"]: b.add_theme_stylebox_override(s, empty)
 		b.draw.connect(_draw_row.bind(b, id))
-		b.pressed.connect(_buy.bind(id))
-		b.mouse_entered.connect(func(): if not b.has_focus(): b.grab_focus(); Snd.play("ui_move", -10))
+		b.mouse_filter = Control.MOUSE_FILTER_PASS   # a thumb dragging on a row scrolls the list (touch)
+		b.gui_input.connect(_row_input)
+		b.pressed.connect(_row_pressed.bind(id))
+		b.mouse_entered.connect(func(): if not Device.touch() and not b.has_focus(): b.grab_focus(); Snd.play("ui_move", -10))
 		b.focus_entered.connect(func(): info_text = _status(id))
 		list.add_child(b)
 		rows.append({ id = id, button = b })
@@ -309,10 +314,32 @@ func _fill(stock: Array) -> void:
 	face_mood = "hello"; face_mood_t = 1.6
 	_refresh()
 
+## touch: how far the finger has moved since it went down (a scroll drag is not a buy), and the row the last
+## tap picked (the next tap on that row buys it)
+var _press_at := Vector2.ZERO
+var _press_moved := 0.0
+var _tap_sel := ""
+func _row_input(e: InputEvent) -> void:
+	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and e.pressed:
+		_press_at = e.global_position; _press_moved = 0.0
+	elif e is InputEventMouseMotion:
+		_press_moved = maxf(_press_moved, e.global_position.distance_to(_press_at))
+
+## a click buys; on touch the first tap only picks the row and a drag never buys
+func _row_pressed(id: String) -> void:
+	if Device.touch():
+		if _press_moved > 18.0: return
+		if _tap_sel != id:
+			_tap_sel = id; Snd.play("ui_move", -10)
+			var it := _item(id)
+			info_text = "%s: tap again to buy it." % it.name if not Game.has(id) else _status(id)
+			return
+	_buy(id)
+
 func _status(id: String) -> String:
 	var it: Dictionary = _item(id)
 	if Game.has(id): return "%s is already yours. Gizmart remembers every customer." % it.name
-	if Game.nuts() >= int(it.price): return "%s costs %d sprockets. Press buy and it's yours." % [it.name, it.price]
+	if Game.nuts() >= int(it.price): return "%s costs %d sprockets. %s" % [it.name, it.price, "Tap it twice and it's yours." if Device.touch() else "Press buy and it's yours."]
 	return "You need %d more sprockets for the %s." % [int(it.price) - Game.nuts(), it.name]
 
 func _refresh() -> void:
@@ -408,7 +435,9 @@ func _draw_panel() -> void:
 	var pad: bool = Game.player != null and Game.player.get("using_pad") == true
 	var hx := 34.0
 	var hy := r.size.y - 26.0
-	for h in ([["L", "CHOOSE"], ["A", "BUY"], ["B", "LEAVE"]] if pad else [["W/S", "CHOOSE"], ["SPACE", "BUY"], ["E", "LEAVE"]]):
+	var hints := [["L", "CHOOSE"], ["A", "BUY"], ["B", "LEAVE"]] if pad else [["W/S", "CHOOSE"], ["SPACE", "BUY"], ["E", "LEAVE"]]
+	if Device.touch() and not pad: hints = [["TAP", "CHOOSE"], ["TAP AGAIN", "BUY"]] + ([["DRAG", "SCROLL"]] if rows.size() > MAX_ROWS else []) + [["BACK", "LEAVE"]]
+	for h in hints:
 		var key: String = h[0]
 		var kw := maxf(34.0, font.get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 18.0)
 		HD.keycap(ci, Vector2(hx + kw * 0.5, hy), key, pad and key != "L")

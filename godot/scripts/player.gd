@@ -3,6 +3,7 @@ extends CharacterBody3D
 ## of a dash, grinds rails, swings from hooks and bounces on pads. Faces where he runs and only
 ## strafes while shooting.
 
+const Teach := preload("res://scripts/systems/teach.gd")
 const GRAV := 28.0
 const RUN := 8.4
 const JUMP := 9.4
@@ -538,10 +539,9 @@ func _try_stand() -> void:
 ## A small one-time HUD hint for a move (remembered in the save).
 func _hint(key: String, title: String, sub: String) -> void:
 	if _no_move_hints or Game.hud == null or not Game.hud.has_method("toast"): return
-	var k := "hint:" + key
-	if Game.data.collected.get(k, false): return
-	Game.data.collected[k] = true
-	Game.hud.toast(title, sub, Color(0.55, 0.9, 1.0), 3.2, "up")
+	if Teach.seen(key): return
+	# through the teaching director: shown in a calm moment soon after the move, or again next time
+	Teach.request(key, func(): Game.hud.toast(title, sub, Color(0.55, 0.9, 1.0), 3.2, "up"), { prio = 2, ttl = 8.0, dur = 3.9, talk_ok = true })
 
 ## The button for an action as the player sees it right now: the on-screen button on touch, the pad
 ## button with a controller (Xbox letters), the key on keyboard.

@@ -145,7 +145,7 @@ func _ready() -> void:
 	off = args.has("--no-challenges") or Game.level == null or not Game.level.has_meta("side_jobs")
 	if off: set_physics_process(false); set_process(false); return
 	for a in args:
-		if a.begins_with("--traverse") or a.begins_with("--enemy-test") or a == "--story-auto" or a.begins_with("--skirmish-test"): quiet = true
+		if a.begins_with("--traverse") or a.begins_with("--enemy-test") or (a == "--story-auto" and not OS.get_cmdline_user_args().has("--teach-pace")) or a.begins_with("--skirmish-test"): quiet = true
 		if a.begins_with("--challenge-test"):
 			test_on = true
 			test_ids = Array(a.substr(17).split(",", false)) if a.length() > 17 else ["sprint_easy", "abort"] + JOBS.map(func(j): return j.id)
@@ -553,8 +553,13 @@ func _near_lines(pp: Vector3) -> void:
 		if Vector2(pp.x - s.x, pp.z - s.z).length() > (7.0 if id != "stamps" else 9.0) or absf(pp.y - s.y) > 4.0: continue
 		var k: String = "hint:job_" + id
 		if Game.data.collected.get(k, false) or quiet: continue
-		Game.data.collected[k] = true
-		_say(LINES[id][0], LINES[id][1], LINE_VOICE.get(id, ""))
+		# the job's intro line, in the next quiet moment while Vesk is still near it (teaching director)
+		var line: Array = LINES[id]
+		var vid: String = LINE_VOICE.get(id, "")
+		var show := func():
+			_say(line[0], line[1], vid)
+			return 1.2 + str(line[1]).length() * 0.06
+		preload("res://scripts/systems/teach.gd").request("job_" + id, show, { prio = 2, ttl = 3.0 })
 	if npc:
 		var dn := pp.distance_to(npc.global_position)
 		# Mabbet chats: a nag when Vesk comes back with cameras still up, a goodbye as he leaves once they're gone

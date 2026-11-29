@@ -52,6 +52,7 @@ func _audit(radius: float) -> void:
 	var cam: Vector3 = Game.player.global_position + Vector3(0, 1.6, 0)
 	var by_area := {}
 	var by_mesh := {}
+	var by_top := {}       # surfaces by the first two levels under the scene root (whole systems)
 	var total := 0
 	var shadow := 0
 	var objects := 0
@@ -77,6 +78,8 @@ func _audit(radius: float) -> void:
 		var parts := path.split("/")
 		var key := "/".join(parts.slice(2, mini(6, parts.size() - 1)))
 		by_area[key] = by_area.get(key, 0) + surf
+		var top := "/".join(parts.slice(2, mini(5, parts.size() - 1)))
+		by_top[top] = by_top.get(top, 0) + surf
 		var mk := "%s %s" % [mesh.resource_path.get_file() if mesh.resource_path != "" else mesh.get_class(), str(mesh.get_instance_id()) if mesh.resource_path == "" else ""]
 		if gi is MeshInstance3D: by_mesh[mk] = by_mesh.get(mk, 0) + 1
 	# lights that can light this spot (within range + distance fade), and how many cast shadows
@@ -126,6 +129,8 @@ func _audit(radius: float) -> void:
 	print("[audit] objects %d, surfaces %d (shadow-casting %d), multimesh instances %d, radius %.0f" % [objects, total, shadow, mm_inst, radius])
 	var ak := by_area.keys(); ak.sort_custom(func(a, b): return by_area[a] > by_area[b])
 	for k in ak.slice(0, 30): print("[audit] area %5d  %s" % [by_area[k], k])
+	var tk := by_top.keys(); tk.sort_custom(func(a, b): return by_top[a] > by_top[b])
+	for k in tk.slice(0, 120): print("[audit] system %5d  %s" % [by_top[k], k])
 	var mk2 := by_mesh.keys(); mk2.sort_custom(func(a, b): return by_mesh[a] > by_mesh[b])
 	for k in mk2.slice(0, 25): print("[audit] repeated mesh x%-5d %s" % [by_mesh[k], k])
 	# how many distinct meshes are used only a few times vs many

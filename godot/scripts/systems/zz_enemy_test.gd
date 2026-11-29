@@ -30,6 +30,11 @@ extends Node
 ##                        from fusing rollers and locked-on hornets, wrenches rollers that get close
 ##   --et-secs=<s>        quit after s game seconds (headless runs default to 240) with a summary line
 ##   --et-stay            don't quit by itself when the fight is over
+##   --et-nokit           the autoplayer ignores the boss finale kit (crane_finale.gd); by default it shoots the
+##                        rivet buzzers, drops the counterweight and works the yard magnets when the crane is
+##                        under them, vents the Arc Lancer into the shutters and pings when Dodger is charged
+##   --et-trick=short,airburst  stage the finale kit's weapon tricks through combat's own code: a Petal Punch
+##                        on the grounded slam magnet, a lobber bomb airbursting among the rivet buzzers
 ##   --et-snap=a@t,b@t    save a screenshot t seconds into each boss state a, b... to --et-out=<prefix>
 ##                        (<prefix>_<state>.png), then quit after the last one. Needs a rendering run.
 ## Prints "[enemy-test]" lines for boss state changes, hits on Vesk and kills.
@@ -96,6 +101,9 @@ func _setup() -> void:
 	if mode == "tour": _place_player(Vector3(c.x + 3.5, 0.1, c.y + 3.0), PI)
 	match mode:
 		"boss", "boss2", "tour":
+			# by the Crane Yard Dodger always flies with Vesk (so his ping works as it does in the story)
+			var dg: Node = Game.main.get_node_or_null("Dodger")
+			if dg and dg.get("state") == "crashed": dg.set("state", "follow")
 			boss = CraneBot.new(); boss.combat = Game.combat; boss.player = Game.player
 			boss.spawn_roller = func(p: Vector3): Game.main.spawn_bot("roller", p, arena)
 			Game.main.add_child(boss)
@@ -144,6 +152,7 @@ func _check_done() -> void:
 	if why == "" and cap > 0.0 and t >= cap: why = "time cap"
 	if why == "": return
 	print("[enemy-test] done (%s) t=%.2f kills %d vesk hits %d hops %d" % [why, t, kills, hurts, ap_hops])
+	if not kit_stats.is_empty(): print("[enemy-test] boss kit: ", kit_stats, " vents ", Game.combat.vents, " airbursts ", Game.combat.airbursts, " punches ", Game.combat.punches, " locked volleys ", Game.combat.locked_volleys)
 	if Game.combat:
 		var c = Game.combat
 		print("[enemy-test] settings: difficulty %s max_hull %d hull %d damage taken %d knockouts %d shots fired %d | shake x%.2f peak trauma %.2f | hit-stop %s, hit-stop %.2f s slow-mo %.2f s | flashing %s (biggest glow jump %.2f, %d jumps > 2) | aim assist %.2f | subs large %s solid %s" % [
@@ -176,12 +185,14 @@ func _physics_process(dt: float) -> void:
 	if boss and is_instance_valid(boss):
 		var s := "%s p%d" % [boss.state, boss.phase]
 		state_t += dt
+		if boss.get("fin") and is_instance_valid(boss.fin): kit_stats = boss.fin.stats
 		if s != last:
 			last = s; state_t = 0.0; seen[boss.state] = true
 			print("[enemy-test] t=%.2f boss %s hp %.0f" % [float(n) / Engine.physics_ticks_per_second, s, boss.hp])
 		if mode == "boss2" and boss.phase == 1 and boss.state == "idle" and boss.hp > boss.BOSS_HP * 0.5:
 			boss._hurt(boss.hp - boss.BOSS_HP * 0.5 + 1.0)
 		if mode == "tour": _tour()
+		if flags.has("trick"): _trick(dt)
 		if flags.has("jump") and boss.state in ["sweep", "sweep_end"]: _jump_over()
 		elif jump_phase != 0: jump_phase = 0; Input.action_release("jump")
 		if flags.has("kill") and boss.state not in ["off", "intro", "rip", "dying"]:
@@ -226,6 +237,8 @@ func _physics_process(dt: float) -> void:
 				break
 
 var stomp_t := 3.0
+var kit_stats := {}
+var ap_ping := 0
 var ap_strafe := 1.0
 var ap_strafe_t := 0.0
 var ap_dash_cd := 0.0
@@ -275,8 +288,26 @@ func _autoplay(dt: float) -> void:
 		if pri < bd: bd = pri; best = b
 		if b.get("state") == "fuse" and d < 3.2: threat = true
 		if b.get("aiming") and float(b.get("fire_t")) < 0.3: threat = true
+	var kit: Node = boss.fin if boss and is_instance_valid(boss) and boss.get("fin") and is_instance_valid(boss.fin) and not flags.has("nokit") else null
+	if kit:
+		for b in get_tree().get_nodes_in_group("boss_parts"):
+			if b.dead: continue
+			var pri: float = (b.global_position - pp).length() - 5.0
+			if pri < bd: bd = pri; best = b
 	if best == null and boss and is_instance_valid(boss) and not boss.dead and boss.state not in ["off", "intro", "dying"]:
 		best = boss; bd = (boss.global_position - pp).length()
+	if kit and best == boss:
+		# the yard's machinery when the crane is under it
+		if kit.cw and kit.cw.over and not kit.cw.dead: best = kit.cw
+		for m in kit.magnets:
+			if m.state == "ready" and m._steel_in() and (m.center() - pp).length() < 26.0: best = m
+		# Dodger charged: ping
+		var pn: Node = Game.main.get_node_or_null("DodgerPing")
+		if ap_ping > 0:
+			ap_ping -= 1
+			if ap_ping == 0: Input.action_release("dodger_ping")
+		elif pn and pn.is_unlocked() and pn.charge >= pn.MAX and boss.state not in ["rip", "intro"]:
+			Input.action_press("dodger_ping"); ap_ping = 2; print("[enemy-test] ping")
 	if best: bd = (best.global_position - pp).length()
 	if best == null:
 		for a in ["fire", "move_left", "move_right", "move_back", "move_forward", "dash", "melee"]: _ap_hold(a, false)
@@ -285,7 +316,8 @@ func _autoplay(dt: float) -> void:
 	var k := 1.0 - exp(-7.0 * dt)
 	Game.cam.yaw += angle_difference(Game.cam.yaw, atan2(to.x, to.z)) * k
 	Game.cam.pitch = lerpf(Game.cam.pitch, asin(clampf(to.y, -1, 1)), k)
-	_ap_hold("fire", not flags.has("dodge") and not flags.has("slam"))
+	var vent: bool = kit != null and float(kit.shut_t) > 0.0 and Game.combat.current == "arc_lancer" and Game.combat.heat >= Game.combat.VENT_MIN + 0.05 and Game.combat.fire_held >= Game.combat.VENT_HOLD
+	_ap_hold("fire", not flags.has("dodge") and not flags.has("slam") and not vent)
 	ap_strafe_t -= dt
 	if ap_strafe_t <= 0.0: ap_strafe_t = randf_range(1.2, 2.6); ap_strafe = -ap_strafe
 	_ap_hold("move_left", ap_strafe < 0.0); _ap_hold("move_right", ap_strafe > 0.0)
@@ -357,6 +389,35 @@ func _overview(at: Vector3) -> void:
 	var mid := (at + Game.player.global_position) * 0.5
 	cam.global_position = mid + Vector3(15, 10, 9)
 	cam.look_at(mid + Vector3(0, 1.2, 0))
+
+var trick_t := 0.0
+var trick_done := {}
+func _trick(dt: float) -> void:
+	var kit: Node = boss.get("fin")
+	if kit == null or not is_instance_valid(kit): return
+	var want: String = flags.trick
+	trick_t -= dt
+	if want.contains("short") and not trick_done.has("short") and boss.state == "hold" and state_t > 0.15:
+		trick_done["short"] = true
+		var m: Vector3 = boss.magnet.global_position
+		var from := m + Vector3(2.2, 0.0, 0.0); from.y = boss.floor_y + 0.1
+		Game.player.global_position = from
+		Game.combat.wdata["scatter_bloom"].ammo = maxi(4, Game.combat.wdata["scatter_bloom"].ammo)
+		var muzzle := from + Vector3(0, 1.2, 0)
+		Game.combat._petal_punch(muzzle, (m + Vector3(0, 0.5, 0) - muzzle).normalized(), 1)
+		print("[enemy-test] trick: petal punch on the magnet")
+	if want.contains("airburst") and not trick_done.has("airburst"):
+		var bz := get_tree().get_nodes_in_group("boss_parts")
+		bz = bz.filter(func(b): return float(b.born) > 1.5)
+		if bz.size() >= 2 and trick_t <= 0.0 and not trick_done.has("bomb"):
+			var c := Vector3.ZERO
+			for b in bz: c += (b as Node3D).global_position
+			c /= bz.size()
+			Game.combat._spawn_bomb(c + Vector3(0, 0.3, 0), Vector3.ZERO, 1, false)
+			trick_done["bomb"] = true; trick_t = 0.15
+		elif trick_done.has("bomb") and trick_t <= 0.0:
+			trick_done["airburst"] = true
+			print("[enemy-test] trick: airburst ", Game.combat._airburst())
 
 ## tour: slam first; after it, knock the boss to half; in phase 2 sweep, then ride the rail.
 func _tour() -> void:

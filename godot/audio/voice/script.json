@@ -276,5 +276,21 @@
  "hello": ["GRUDD EXPRESS. PARCEL FOR THE SIGNAL MAST. NOBODY BEATS GRUDD EXPRESS. STEP ON THE PAD IF YOU DISAGREE."],
  "win": ["DELIVERED. ON TIME. AS ALWAYS."],
  "lose": ["[glitching] PARCEL... LATE? THIS IS... NOT IN MY PROGRAMMING."]
-}
+},
+"liberation": [
+ ["lib_frog_thanks_1","dockhand","[grinning] Nice work, Vesk!"],
+ ["lib_frog_thanks_2","dockhand","[laughing] Ha! Who's scared now, bots?"],
+ ["lib_bird_thanks_1","traveller","[warmly] Oh, thank you, dear!"],
+ ["lib_bird_thanks_2","traveller","[delighted] Our hero! With a wrench!"],
+ ["lib_mole_thanks_1","shopkeeper","[happy] Shop's open again!"],
+ ["lib_mole_thanks_2","shopkeeper","[cheerful] Bless your greasy paws!"],
+ ["lib_goat_thanks_1","tourist","[excited] Dude! You rock!"],
+ ["lib_goat_thanks_2","tourist","[stoked] Can I get a selfie later?"],
+ ["lib_goat_tip_junkyard","tourist","[grateful] Thanks, dude! Psst, the Sorting Works: slam all five stamps before the horn!"],
+ ["lib_bird_tip_plaza","traveller","[relieved] Bless you! Ride the twin cables south. When one snaps, hop across!"],
+ ["lib_frog_tip_docks","dockhand","[gruff, grateful] Owe ya one. There's a lucky washer on that hangin' box by Pier B."],
+ ["lib_mole_tip_terrace","shopkeeper","[warm] You saved my shop! Here. Peek in the gull's nest above the top tier. Shiny!"],
+ ["lib_goat_tip_gardens","tourist","[excited] Dude, race the parcel drone from here to the Mast. Beat it, get paid!"],
+ ["lib_bird_tip_mast","traveller","[conspiratorial] That chimney by the north deck? Kick wall to wall, right up!"]
+]
 }
