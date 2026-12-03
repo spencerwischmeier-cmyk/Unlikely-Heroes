@@ -26,6 +26,13 @@ setting("rendering", "lights_and_shadows/positional_shadow/soft_shadow_filter_qu
 setting("rendering", "lights_and_shadows/positional_shadow/atlas_size", "1024")
 setting("rendering", "limits/opengl/max_lights_per_object", "4")
 setting("rendering", "environment/defaults/default_clear_color", "Color(0.33, 0.6, 0.76, 1)")
+# Jolt reserves its scratch buffer up front (32 MiB by default) and wasm memory never shrinks; Skyharbor
+# has ~1,200 simple bodies and needs a small fraction of that (past it Jolt falls back to malloc, with a warning)
+setting("physics", "jolt_physics_3d/limits/temporary_memory_buffer_size", "8")
+# music, ambience and voice play as streams on the web (scripts/systems/web_audio_stream.gd: as Web Audio
+# samples each track cost ~40 MB); a deeper buffer keeps them going through a long frame (latency is
+# no matter for music and voice; effects stay samples and are not affected)
+setting("audio", "driver/output_latency.web", "150")
 # phones: 60 physics ticks instead of 120 (physics_interpolation keeps motion smooth)
 setting("physics", "common/physics_ticks_per_second", "60")
 setting("physics", "common/max_physics_steps_per_frame", "4")

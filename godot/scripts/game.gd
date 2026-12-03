@@ -77,18 +77,38 @@ var _mem_last := 0
 func _ready() -> void:
 	if not OS.get_cmdline_user_args().has("--mem-log"): return
 	_mem_last = OS.get_static_memory_usage()
+	_mark_last = _mem_last
+	print("[mem] engine and autoloads: %.1f MB" % (_mem_last / 1e6))
+	# the first frames split by stage (physics step, process, draw): who allocates once the level is up
+	var tree := get_tree()
+	for sig in [[tree.physics_frame, "physics"], [tree.process_frame, "process"], [RenderingServer.frame_pre_draw, "pre-draw"], [RenderingServer.frame_post_draw, "draw"]]:
+		(sig[0] as Signal).connect(func(): if Engine.get_process_frames() < 4: mem_mark("frame %d %s" % [Engine.get_process_frames(), sig[1]]))
 	var t := Timer.new(); t.wait_time = 2.0; t.process_mode = Node.PROCESS_MODE_ALWAYS; add_child(t); t.start()
 	t.timeout.connect(func(): print("[mem] t=%.0f static %.1f MB  peak %.1f MB  objects %d  resources %d  nodes %d" % [
 		Time.get_ticks_msec() / 1000.0, OS.get_static_memory_usage() / 1e6, OS.get_static_memory_peak_usage() / 1e6,
 		Performance.get_monitor(Performance.OBJECT_COUNT), Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT),
 		Performance.get_monitor(Performance.OBJECT_NODE_COUNT)]))
+	# phase markers for web/memtest.js (which heap growth belongs to which cutscene)
+	cutscene_started.connect(func(id): print("[mem] cutscene start %s  static %.1f MB" % [id, OS.get_static_memory_usage() / 1e6]))
+	cutscene_finished.connect(func(id): print("[mem] cutscene end %s  static %.1f MB" % [id, OS.get_static_memory_usage() / 1e6]))
 	set_process(true)
 	process_mode = Node.PROCESS_MODE_ALWAYS
+
+## `--mem-log`: one line per build step (main, systems, level areas) with the memory it added. Native
+## builds only: the web build cannot count its memory (web/memtest.js watches the wasm heap instead).
+var _mark_last := 0
+func mem_mark(tag: String) -> void:
+	if _mem_last == 0: return
+	var m := OS.get_static_memory_usage()
+	if m == 0: return
+	if absi(m - _mark_last) > 2_000_000: print("[mem] %s: %+.1f MB -> %.1f MB" % [tag, (m - _mark_last) / 1e6, m / 1e6])
+	_mark_last = m
 
 func _process(_dt: float) -> void:
 	if _mem_last == 0: return
 	var m := OS.get_static_memory_usage()
-	if absi(m - _mem_last) > 8_000_000:
+	# (the level's build before frame 0 is listed step by step by mem_mark, not as one frame)
+	if absi(m - _mem_last) > 8_000_000 and Engine.get_process_frames() > 0:
 		print("[mem] frame %d: %+.1f MB -> %.1f MB" % [Engine.get_process_frames(), (m - _mem_last) / 1e6, m / 1e6])
 	_mem_last = m
 

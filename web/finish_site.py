@@ -4,6 +4,8 @@
   from the repo). Part names carry a content hash, so a phone can never mix old and new parts.
   The loading page (shell.html) downloads the parts listed in pack.json and joins them.
 - lets the service worker cache the parts, and makes a new version take over on the next launch.
+- lets the engine's file system keep the downloaded game data instead of copying it (one 140 MB copy
+  less in the page's memory while the game starts; phones are tight).
 - writes build.json (when, which commit, file sizes).
 """
 import hashlib, json, os, re, subprocess, sys, time
@@ -39,6 +41,17 @@ s = s.replace("event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.add
               "event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(CACHED_FILES)).then(() => self.skipWaiting()));")
 s = s.replace("return ('navigationPreload' in self.registration)", "self.clients.claim();\n\t\treturn ('navigationPreload' in self.registration)")
 open(sw, "w").write(s)
+
+# Godot's copy_to_fs writes the preloaded pack with FS.writeFile(path, data), and MEMFS then keeps a
+# *copy* (buffer.slice), so the page briefly held the pack twice (~280 MB). With canOwn MEMFS keeps the
+# downloaded array itself; nothing else holds it afterwards (the loader drops it once handed over).
+js = os.path.join(out, "index.js")
+s = open(js).read()
+OLD = "FS.writeFile(path,new Uint8Array(buffer))"
+if OLD in s:
+    open(js, "w").write(s.replace(OLD, "FS.writeFile(path,new Uint8Array(buffer),{canOwn:true})"))
+else:
+    print("[site] WARNING: index.js copy_to_fs changed, the pack is copied into the file system twice")
 
 sha = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
 json.dump({"built": time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime()), "commit": sha, "pack": digest,

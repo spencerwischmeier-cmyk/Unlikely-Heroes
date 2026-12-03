@@ -35,8 +35,11 @@ static func build_all(L: Node3D) -> void:
 		Spread.begin(L, GROUP.get(f.get_file().get_basename(), "plaza"))
 		sc.build(L)
 		Spread.end(L)
+		Game.mem_mark("area " + f.get_file())
+		if Game._mem_last: Game.mem_mark.call_deferred("deferred work of " + f.get_file())
 	Spread.apply(L)
 	for f in files():
 		if not is_late(f): continue
 		var sc: Script = load(f)
-		if sc.has_method("build"): sc.build(L)
+		if sc.has_method("build"): sc.build(L); Game.mem_mark("area " + f.get_file())
+		if Game._mem_last: Game.mem_mark.call_deferred("deferred work of " + f.get_file())
