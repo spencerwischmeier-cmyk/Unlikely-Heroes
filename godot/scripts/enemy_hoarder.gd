@@ -491,7 +491,8 @@ func _tick_plates(dt: float) -> void:
 							and (pos - hero).normalized().dot(Vector3(sin(player.face_yaw), 0, cos(player.face_yaw))) > -0.1:
 						_bat_back(p, pos)
 						continue
-					if u > 0.75 and pos.distance_to(hero) < 0.8:
+					# (only inside its ring: the rings are the whole truth about where it can hurt)
+					if u > 0.8 and pos.distance_to(hero) < 0.8 and Vector2(hero.x - b.x, hero.z - b.z).length() < RING_R + 0.2:
 						if player.since_dash < 0.4: _dodge()
 						else: _hit_vesk(p, pos)
 				if u >= 1.0: _land(p)

@@ -736,7 +736,7 @@ func _define_zones() -> void:
 			unlock_rails = [R_YARD], open_gates = ["causeway_gate", "yard_gate"], grants = ["shard_1"] },
 		{ id = "yard_gate", name = "CRANE YARD GATE", rect = islands.yard_gate, objective = "Ride the rail down to the Crane Yard",
 			enter_lines = ["sky_yard_gate_1"], clear_lines = ["sky_yard_gate_clear_1", "sky_yard_gate_clear_2"],
-			waves = [{ roller = 3 }, { crew = 1, welder = 1, patch = 1 }, { roller = 1, hoarder = 1, hornet = 2 }], open_gates = ["yard_west"] },
+			waves = [{ roller = 3 }, { crew = 1, welder = 1, patch = 1 }, { roller = 1, plated = 1, hornet = 2 }], open_gates = ["yard_west"] },
 		{ id = "yard_row", name = "CONTAINER ROW", rect = islands.yard_row, objective = "Ride the conveyor west and fight through Container Row",
 			waves = [{ roller = 3, hornet = 1 }, { crew = 1, roller = 2 }, { hornet = 2, plated = 1, hoarder = 1 }, { crew = 1, hornet = 1, welder = 1, patch = 1 }],
 			banner = "ROW CLEAR", open_gates = ["arena_gate"] },
