@@ -485,7 +485,8 @@ func _merge() -> void:
 			if verts + n > MAX_VERTS and not chunks[-1].is_empty(): chunks.append([]); verts = 0
 			chunks[-1].append(p); verts += n
 		for chunk in chunks:
-			var cg: Dictionary = g if chunks.size() == 1 else { mat = g.mat, mk = g.mk, src = g.src, parts = chunk }
+			# (src: a piece of this chunk, for the draw settings; an earlier chunk's pieces may be freed by then)
+			var cg: Dictionary = g if chunks.size() == 1 else { mat = g.mat, mk = g.mk, src = chunk[0][0], parts = chunk }
 			var origin: Vector3 = (chunk[0][2] as Transform3D).origin
 			var job := { g = cg, origin = origin, refs = [], parts = [], out = null,
 				want_t = (sm.normal_enabled and not sm.uv1_triplanar) if sm else true,
