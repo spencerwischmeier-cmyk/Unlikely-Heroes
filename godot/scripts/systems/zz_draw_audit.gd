@@ -31,12 +31,15 @@ func _ready() -> void:
 	get_tree().quit()
 
 ## `--iu-audit`: counts the pieces that take shader instance-uniform slots (the compat renderer has 4096
-## in all; past that pieces read another piece's values), by shader and by where they live
+## in all; past that pieces read another piece's values), by shader and by where they live. The renderer
+## reserves a block of 16 slots for every piece that has any instance uniform at all, so the real budget is
+## 256 pieces: the "allocated" line is the one that must stay under 4096.
 var _iu := false
 func _iu_audit() -> void:
 	var by_sh := {}
 	var by_at := {}
 	var total := 0
+	var pieces := 0
 	for g in get_tree().root.find_children("*", "GeometryInstance3D", true, false):
 		var gi := g as GeometryInstance3D
 		var mats: Array = [gi.material_override, gi.material_overlay]
@@ -53,13 +56,14 @@ func _iu_audit() -> void:
 			var n := sh.code.count("instance uniform")
 			if n > 0: slots += n; name_ = sh.resource_path.get_file() if sh.resource_path != "" else "(built) " + sh.code.substr(0, 20)
 		if slots == 0: continue
-		total += slots
+		total += slots; pieces += 1
 		by_sh[name_] = by_sh.get(name_, 0) + slots
 		var parts := String(gi.get_path()).split("/")
 		var k := "/".join(parts.slice(3, 6)) if parts.size() > 5 else String(gi.get_path())
 		k = RegEx.create_from_string("[0-9@]+").sub(k, "#", true)
 		by_at[k] = by_at.get(k, 0) + slots
-	print("[iu] total %d slots (limit 4096)" % total)
+	print("[iu] total %d slots used by %d pieces" % [total, pieces])
+	print("[iu] allocated %d slots (16 per piece, limit 4096): %s" % [pieces * 16, "OK" if pieces * 16 <= 4096 else "OVER"])
 	for k in by_sh: print("[iu] shader %-28s %d" % [k, by_sh[k]])
 	var rows := by_at.keys(); rows.sort_custom(func(a, b): return by_at[a] > by_at[b])
 	for k in rows.slice(0, 30): print("[iu] %5d  %s" % [by_at[k], k])

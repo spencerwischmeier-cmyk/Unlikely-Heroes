@@ -245,11 +245,15 @@ func _set_objective(text: String) -> void:
 	if text == obj_text: return
 	obj_text = text; obj_t = 0.0; obj_label.text = "> " + text
 
-## the first objectives name keyboard keys: on touch they name the on-screen controls instead
+## the first objectives name keyboard keys: on touch they name the on-screen controls instead, and with a
+## controller in hand its buttons (`--no-junk-polish` keeps the keyboard words for controllers)
 const TOUCH_WORDS := { "(WASD to run, Space to jump)": "(left thumb to run, JUMP to jump)", "(F to swing)": "(HIT to swing)" }
+const PAD_WORDS := { "(WASD to run, Space to jump)": "(left stick to run, A to jump)", "(F to swing)": "(X to swing)" }
 func _touch_words(text: String) -> String:
-	if not preload("res://scripts/device.gd").touch(): return text
-	for k in TOUCH_WORDS: text = text.replace(k, TOUCH_WORDS[k])
+	var words := {}
+	if preload("res://scripts/device.gd").touch(): words = TOUCH_WORDS
+	elif Game.player and Game.player.get("using_pad") == true and not OS.get_cmdline_user_args().has("--no-junk-polish"): words = PAD_WORDS
+	for k in words: text = text.replace(k, words[k])
 	return text
 
 func _nuts(n: int) -> void:

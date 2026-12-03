@@ -29,7 +29,10 @@ extends Node
 ##   skippable (bool) this zone may be skipped if the player reaches a later `skip_to` zone first,
 ##   skip_to (bool) entering this zone early skips the skippable zones before it,
 ##   banner (String) clear banner, default "AREA CLEAR" ("" for none; reach zones default to none),
-##   y_range (float) vertical tolerance for being inside (default 6).
+##   y_range (float) vertical tolerance for being inside (default 6),
+##   first_wave_delay (float) seconds before a fight's first wave drops in (default 0.6),
+##   first_wave_cue (String) voice id: when that line is queued as the fight starts, the first wave waits
+##     for it to start playing (then first_wave_delay; at most 14 s).
 ## The level may define on_switch(zone_id, index, done, total) and on_zone_cleared(zone_id).
 ##
 ## Cutscenes inside the level (systems/cutscenes.gd): CUT_AFTER plays one when a zone is cleared
@@ -50,6 +53,7 @@ var wave_age := 0.0
 var wave_size := 0
 var no_overlap := OS.get_cmdline_user_args().has("--no-wave-overlap")
 var no_pacing := OS.get_cmdline_user_args().has("--no-wave-pacing")
+var cue_wait := -1.0     # > 0: the first wave waits for its first_wave_cue line (seconds left at most)
 var boss: Node3D
 var relay: Node3D
 var switches: Array = []
@@ -158,6 +162,9 @@ func _physics_process(dt: float) -> void:
 	# the next wave rolls in while the last straggler of a big wave is still up, so a fight flows
 	# instead of stopping dead between waves (never for the final clear, which needs everyone down)
 	var straggler := alive.size() == 1 and wave < waves.size() and wave_age > 4.0 and wave_size >= 3 and not no_overlap
+	if cue_wait > 0.0 and wave == 0:
+		cue_wait -= dt
+		return
 	if alive.is_empty() or straggler:
 		wave_delay -= dt
 		if wave_delay > 0.0: return
@@ -186,7 +193,14 @@ func _check_skip(p: Vector3) -> void:
 		return
 
 func _begin(z: Dictionary) -> void:
-	active = true; wave_delay = 0.6; wave_age = 0.0; wave_size = 0
+	active = true; wave_delay = float(z.get("first_wave_delay", 0.6)); wave_age = 0.0; wave_size = 0
+	cue_wait = -1.0
+	var cue: String = z.get("first_wave_cue", "")
+	if cue != "" and Snd.voice_queue.has(cue):   # only when the line is on its way (not on Continue)
+		cue_wait = 14.0
+		var on_line := func(id, _sp, _t): if id == cue: cue_wait = -1.0
+		Snd.line_started.connect(on_line)
+		get_tree().create_timer(15.0).timeout.connect(func(): if Snd.line_started.is_connected(on_line): Snd.line_started.disconnect(on_line))
 	Game.zone_entered.emit(z.id)
 	var cut_lines: bool = z.get("kind", "") == "boss" and _cuts_on()
 	if not cut_lines:

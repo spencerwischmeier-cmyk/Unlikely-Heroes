@@ -8,6 +8,9 @@ extends RefCounted
 ##     grime and dust (planks for wooden ones), tinted from their old colour.
 ## Colliders are separate nodes and keep their exact shapes, so routes don't change. Glowing, see-through,
 ## textured-model and ground pieces are left alone. `--no-junk-retrofit` keeps the old look.
+## The piece's shape (half extents, cylinder flag) is baked into its mesh (UV / UV2, see kitbash.gdshader)
+## instead of per-instance shader values: the compat renderer (web, phones, desktop gl_compatibility) has
+## room for only 256 pieces with instance uniforms in the whole scene, and the web build strips them.
 
 const JK := preload("res://scripts/level/junkyard/junk_kit.gd")
 
@@ -20,6 +23,7 @@ const TEX_MEAN := { "wood": Color(0.55, 0.38, 0.23), "deck": Color(0.73, 0.74, 0
 
 static var _mats := {}
 static var _boxes := {}
+static var _cyls := {}
 
 static func build(L) -> void:
 	if OS.get_cmdline_user_args().has("--no-junk-retrofit"): return
@@ -36,20 +40,16 @@ static func build(L) -> void:
 		var sm := src as StandardMaterial3D
 		if sm == null or not _plain(sm): continue
 		var sc := mi.global_transform.basis.get_scale()
-		var he: Vector3
 		if is_box:
 			var s: Vector3 = (mi.mesh as BoxMesh).size
 			if maxf(s.x * sc.x, s.z * sc.z) > MAX_DIM or minf(s.x, minf(s.y, s.z)) < 0.03: continue
-			he = s * 0.5
 			mi.mesh = _chamfer_box(s)
 		else:
 			var cm := mi.mesh as CylinderMesh
 			var r := maxf(cm.top_radius, cm.bottom_radius)
 			if r * 2.0 * maxf(sc.x, sc.z) > MAX_DIM or cm.height < 0.03: continue
-			he = Vector3(r, cm.height * 0.5, r)
-			mi.set_instance_shader_parameter("is_cyl", 1.0)
+			mi.mesh = _baked_cyl(cm)
 		mi.material_override = _mat(sm, sm == L.get("mat_wood"))
-		mi.set_instance_shader_parameter("half_ext", he)
 		n += 1
 	if OS.get_cmdline_user_args().has("--scatter-log"): print("[junk-retrofit] %d pieces" % n)
 
@@ -86,6 +86,20 @@ static func _mat(src: StandardMaterial3D, wood_hint := false) -> ShaderMaterial:
 	m.set_shader_parameter("rust", clampf(0.95 - lum * 0.7, 0.45, 0.85))
 	m.set_shader_parameter("pit_nrm", JK._pit_tex())
 	_mats[src] = m
+	return m
+
+## The cylinder as an ArrayMesh carrying its shape for the shader (UV = radius, half height; UV2 = radius, 1).
+static func _baked_cyl(cm: CylinderMesh) -> ArrayMesh:
+	var key := "%.3f_%.3f_%.3f_%d_%d_%s_%s" % [cm.top_radius, cm.bottom_radius, cm.height, cm.radial_segments, cm.rings, cm.cap_top, cm.cap_bottom]
+	if _cyls.has(key): return _cyls[key]
+	var r := maxf(cm.top_radius, cm.bottom_radius)
+	var arr := cm.get_mesh_arrays()
+	var nv: int = (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+	var uv := PackedVector2Array(); uv.resize(nv); uv.fill(Vector2(r, cm.height * 0.5))
+	var uv2 := PackedVector2Array(); uv2.resize(nv); uv2.fill(Vector2(r, 1.0))
+	arr[Mesh.ARRAY_TEX_UV] = uv; arr[Mesh.ARRAY_TEX_UV2] = uv2
+	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	_cyls[key] = m
 	return m
 
 ## A box with chamfered edges and corners (bevel ~4% of its smallest side, 1.5..7 cm).
@@ -127,7 +141,14 @@ static func _chamfer_box(size: Vector3) -> ArrayMesh:
 	# 8 corner triangles
 	for s: Vector3 in signs:
 		_tri(st, P.call(s, 0), P.call(s, 1), P.call(s, 2), s.normalized())
+	# the shape for the shader: UV = half extents x, y; UV2 = half extent z, 0 (a box)
 	var m := st.commit()
+	var arr := m.surface_get_arrays(0)
+	var nv: int = (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+	var uv := PackedVector2Array(); uv.resize(nv); uv.fill(Vector2(h.x, h.y))
+	var uv2 := PackedVector2Array(); uv2.resize(nv); uv2.fill(Vector2(h.z, 0.0))
+	arr[Mesh.ARRAY_TEX_UV] = uv; arr[Mesh.ARRAY_TEX_UV2] = uv2
+	m = ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	_boxes[key] = m
 	return m
 

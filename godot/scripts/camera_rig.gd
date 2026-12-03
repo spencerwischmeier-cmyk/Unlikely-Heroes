@@ -34,6 +34,13 @@ var recenter := not OS.get_cmdline_user_args().has("--no-cam-recenter")   # non-
 var no_cam_moves := OS.get_cmdline_user_args().has("--no-cam-moves")   # no slide drop / rail-catch follow / flip hold
 var slide_drop := 0.0
 var kick := 0.0                   # weapon recoil (systems/weapon_feel.gd, already scaled by the shake setting): a quick pitch-up and nudge back
+## extra framing a one-off moment eases in and out itself (the plaza reveal, level/junkyard/junk_opening.gd):
+## degrees of field of view, metres of boom, radians of pitch and of yaw (the view only: steering still
+## follows `yaw`) on top of the normal framing
+var extra_fov := 0.0
+var extra_yaw := 0.0
+var extra_boom := 0.0
+var extra_pitch := 0.0
 var polish := not OS.get_cmdline_user_args().has("--no-camera-polish")   # the camera feel pass (header)
 
 # --- polish state (all value types: nothing allocated per frame) ---
@@ -259,7 +266,7 @@ func snap(p: Node3D) -> void:
 	cam_y = p.global_position.y
 	var right := Vector3(-cos(yaw), 0, sin(yaw))
 	global_position = p.global_position + Vector3(0, 1.55, 0) + right * -shoulder
-	rotation = Vector3(0, yaw + PI, 0)
+	rotation = Vector3(0, yaw + PI + extra_yaw, 0)
 
 func update(dt: float, p) -> void:
 	# controller look, with a curve so small pushes aim precisely
@@ -366,7 +373,7 @@ func update(dt: float, p) -> void:
 	g.z = lerpf(g.z, tgt.z, 1.0 - exp(-13.0 * dt))
 	g.y = lerpf(g.y, tgt.y, 1.0 - exp(-16.0 * dt))
 	global_position = g
-	rotation = Vector3(0, yaw + PI, 0)
+	rotation = Vector3(0, yaw + PI + extra_yaw, 0)
 	if polish:
 		# long drops: tilt a touch down to show where he'll land (not while aiming; off with shake off)
 		var fall := _fall_from - pos.y
@@ -374,14 +381,14 @@ func update(dt: float, p) -> void:
 		if not (p.grounded or p.riding) and p.velocity.y < -8.0 and fall > 2.5 and p.aim_hold <= 0.0 and Game.shake_scale > 0.0:
 			tilt_to = -0.16 * clampf((fall - 2.5) / 4.0, 0.0, 1.0)
 		_tilt = _spring(_tilt, tilt_to, 4.0, dt)
-		pitch_node.rotation = Vector3(pitch + _tilt.x, 0, 0)
-		arm.spring_length = _boom(dt, 4.3 - maxf(0.0, pitch) * 2.4 + _zoom.x)
+		pitch_node.rotation = Vector3(pitch + _tilt.x + extra_pitch, 0, 0)
+		arm.spring_length = _boom(dt, 4.3 - maxf(0.0, pitch) * 2.4 + _zoom.x + extra_boom)
 	else:
-		pitch_node.rotation = Vector3(pitch, 0, 0)
-		arm.spring_length = _boom(dt, 4.3 - maxf(0.0, pitch) * 2.4)
+		pitch_node.rotation = Vector3(pitch + extra_pitch, 0, 0)
+		arm.spring_length = _boom(dt, 4.3 - maxf(0.0, pitch) * 2.4 + extra_boom)
 	var speed_fov := clampf((hv.length() - 9.0) / 8.0, 0.0, 1.0) * 8.0
 	fov_kick = lerpf(fov_kick, speed_fov, 1.0 - exp(-4.0 * dt))
-	camera.fov = 58.0 + fov_kick
+	camera.fov = 58.0 + fov_kick + extra_fov
 	# shake: smooth layered noise scaled by trauma squared (a jolt that settles, not a random jitter)
 	if shake > 0.0:
 		shake_t += dt
