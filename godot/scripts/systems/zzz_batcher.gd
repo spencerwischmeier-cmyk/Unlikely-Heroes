@@ -304,15 +304,34 @@ func _batch_mat(key: String, m: Material) -> Material:
 
 var _jobs: Array = []
 var _arr_cache := {}
+var _arr_uses := {}    # surface key -> batches still to build from it
+
+func _arr_key(m: Mesh, s: int) -> String:
+	return "%d:%d" % [m.get_instance_id(), s]
 
 ## A surface's vertex data, fetched once per mesh. Primitive meshes (boxes, cylinders) generate it on
 ## the CPU; reading an imported mesh back from the graphics card is slow, so each is read only once.
 func _arrays(m: Mesh, s: int) -> Array:
-	var key := "%d:%d" % [m.get_instance_id(), s]
+	var key := _arr_key(m, s)
 	if _arr_cache.has(key): return _arr_cache[key]
 	var a: Array = (m as PrimitiveMesh).get_mesh_arrays() if m is PrimitiveMesh else m.surface_get_arrays(s)
 	_arr_cache[key] = a
 	return a
+
+## a job's pieces as [mesh, surface, transform, tint] -> [vertex arrays, transform, tint]
+func _fetch(job: Dictionary) -> void:
+	var parts := []
+	for r in job.refs: parts.append([_arrays(r[0], r[1]), r[2], r[3]])
+	job.parts = parts
+
+## once a job is built: drop the vertex data no later job needs (web: only the surfaces still to be
+## merged stay in memory, instead of every surface of the level at once; wasm memory never shrinks)
+func _release(job: Dictionary) -> void:
+	for r in job.refs:
+		var key := _arr_key(r[0], r[1])
+		_arr_uses[key] = int(_arr_uses.get(key, 1)) - 1
+		if _arr_uses[key] <= 0: _arr_cache.erase(key); _arr_uses.erase(key)
+	job.refs = []; job.parts = []
 
 ## Worker: one batch's arrays (positions, normals, uvs, optional tangents/colours, indices).
 func _build_job(i: int) -> void:
@@ -455,11 +474,14 @@ func _merge() -> void:
 		var origin: Vector3 = (g.parts[0][2] as Transform3D).origin
 		var mat: Material = g.mat
 		var sm := mat as StandardMaterial3D
-		var job := { g = g, origin = origin, parts = [], out = null,
+		var job := { g = g, origin = origin, refs = [], parts = [], out = null,
 			want_t = (sm.normal_enabled and not sm.uv1_triplanar) if sm else true,
 			want_c = sm.vertex_color_use_as_albedo if sm else false }
 		for p in g.parts:
-			job.parts.append([_arrays(_mesh_of(p[0]), p[1]), Transform3D(Basis(), -origin) * (p[2] as Transform3D), p[3] if p.size() > 3 else Color.WHITE])
+			var m := _mesh_of(p[0])
+			job.refs.append([m, p[1], Transform3D(Basis(), -origin) * (p[2] as Transform3D), p[3] if p.size() > 3 else Color.WHITE])
+			var key := _arr_key(m, p[1])
+			_arr_uses[key] = int(_arr_uses.get(key, 0)) + 1
 		jobs.append(job)
 	var t_fetch := Time.get_ticks_msec() - t0 - t_group
 	# the heavy part (moving every vertex into the batch's space) runs on worker threads where the
@@ -471,6 +493,8 @@ func _merge() -> void:
 	var gone := {}
 	var t_build := 0
 	if OS.has_feature("threads") and not OS.get_cmdline_user_args().has("--batch-no-threads"):
+		for job in jobs: _fetch(job)
+		t_fetch = Time.get_ticks_msec() - t0 - t_group
 		var tid := WorkerThreadPool.add_group_task(_build_job, jobs.size(), -1, true, "batcher")
 		while not WorkerThreadPool.is_group_task_completed(tid): await get_tree().process_frame
 		WorkerThreadPool.wait_for_group_task_completion(tid)
@@ -487,14 +511,17 @@ func _merge() -> void:
 		# vertex arrays exist at a time (building them all first peaked at ~200 MB on the phone build,
 		# and wasm memory never shrinks again)
 		var st0 := Time.get_ticks_usec()
+		# the source vertex data is fetched per batch too, and let go once no later batch uses it
 		for i in jobs.size():
+			_fetch(jobs[i])
 			_build_job(i)
+			_release(jobs[i])
 			_upload(jobs[i], root, need, gone, st)
 			if Time.get_ticks_usec() - st0 > SLICE_US: await get_tree().process_frame; st0 = Time.get_ticks_usec()
 		t_build = Time.get_ticks_msec() - t0 - t_group - t_fetch
 	var made: int = st.made
 	var dropped: int = st.dropped
-	_jobs = []; _arr_cache.clear()
+	_jobs = []; _arr_cache.clear(); _arr_uses.clear()
 	if log_on: print("[batch] timings: group %d ms, fetch %d ms, build+upload %d ms" % [t_group, t_fetch, t_build])
 	if log_on: print("[batch] %d batches replace %d of %d pieces (%d moved/hidden, skipped) in %d ms" % [made, dropped, cands.size(), moved, Time.get_ticks_msec() - t0])
 	done = true
