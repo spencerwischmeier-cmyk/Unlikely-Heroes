@@ -250,6 +250,7 @@ func _show_title() -> void:
 	(continue_btn if not continue_btn.disabled else title_buttons.get_child(1)).grab_focus()
 
 func _start(continue_game: bool) -> void:
+	if OS.get_cmdline_user_args().has("--mem-log"): print("[mem] %s pressed" % ("Continue" if continue_game else "New Game"))   # web/memtest.js phase marker
 	Snd.play("ui_select", -4)
 	if continue_game:
 		Game.load_save()

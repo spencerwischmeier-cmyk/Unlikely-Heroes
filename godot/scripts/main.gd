@@ -23,10 +23,12 @@ var player: CharacterBody3D
 var cam: Node3D
 
 func _ready() -> void:
+	Game.mem_mark("start")
 	_build_environment()
 	level = Level.new()
 	level.name = "Level"
 	add_child(level)
+	Game.mem_mark("level")
 	player = Player.new()
 	player.name = "Vesk"
 	player.level = level
@@ -42,6 +44,7 @@ func _ready() -> void:
 	player.combat = combat
 	hud = Hud.new(); hud.combat = combat; hud.player = player
 	add_child(hud)
+	Game.mem_mark("player, camera, combat, hud")
 	Game.main = self; Game.player = player; Game.cam = cam; Game.combat = combat; Game.level = level; Game.hud = hud
 	Game.add_nuts(0)
 	_install_systems()
@@ -171,6 +174,8 @@ func _install_systems() -> void:
 	names.sort()
 	for f in names:
 		var n: Node = load(dir + f).new(); n.name = f.get_basename().capitalize().replace(" ", ""); add_child(n)
+		Game.mem_mark("system " + f)
+		if Game._mem_last: Game.mem_mark.call_deferred("deferred work of " + f)   # runs after the system's own deferred calls
 
 ## Cutscene support hook: return true once a cutscene player is installed (story waits for it).
 func has_cutscenes() -> bool:
