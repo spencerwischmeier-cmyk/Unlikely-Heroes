@@ -1,6 +1,8 @@
 // Hand-finished look for the Junkyard's plain blocks and cylinders (areas/y_junk_retrofit.gd), so they match
-// the bevelled HD scrap. The shape is known from instance uniforms (half extents in local space, cylinder
-// flag), so edges and rims are found procedurally: paint chips to bare steel along edges, rust streaks run
+// the bevelled HD scrap. The shape is baked into each piece's mesh at build time (UV = half extents x, y;
+// UV2 = half extent z, cylinder flag), so edges and rims are found procedurally without per-instance shader
+// values (the compatibility renderer has only 4096 of those for the whole scene, and the web build strips
+// them): paint chips to bare steel along edges, rust streaks run
 // down from top edges, panel seams and rivet rows break up big faces, grime pools at the foot and dust
 // settles on top. `wood` switches to planks (grain, dark seams, worn pale edges).
 shader_type spatial;
@@ -15,13 +17,13 @@ uniform float grime = 0.65;
 uniform float panel = 1.6;           // metres between panel seams on big faces
 uniform sampler2D pit_nrm : hint_normal, filter_linear_mipmap, repeat_enable;
 
-instance uniform vec3 half_ext = vec3(0.5);
-instance uniform float is_cyl = 0.0;
 
 varying vec3 lpos;
 varying vec3 lnrm;
 varying vec3 wpos;
 varying vec3 wnrm;
+varying vec3 half_ext;
+varying float is_cyl;
 
 float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float noise(vec3 x) {
@@ -36,6 +38,8 @@ void vertex() {
 	lnrm = NORMAL;
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wnrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	half_ext = vec3(UV.x, UV.y, UV2.x);
+	is_cyl = UV2.y;
 }
 
 // distance (m) to the nearest edge, and to the top edge
