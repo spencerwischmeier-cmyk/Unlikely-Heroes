@@ -33,6 +33,7 @@ const LIFE_OK := ["res://scripts/level/docks/anim.gd", "res://scripts/level/gard
 func _life_ok(c: Node) -> bool:
 	return c is Node3D and not (c is CollisionObject3D) and LIFE_OK.has(String(c.get_script().resource_path))
 const MM_MAX_INST := 400
+const MAX_VERTS := 65535         # vertices in one batch (split above that)
 const MM_MAX_VERTS := 150000     # instances x vertices of one multimesh
 var mm_budget := 2500000         # vertices unrolled in all (phone memory)
 var unroll := false
@@ -471,18 +472,30 @@ func _merge() -> void:
 		if not build:
 			for p in g.parts: if need.get(p[0], 1) > 1 or p[0] is MultiMeshInstance3D: build = true
 		if not build: continue
-		var origin: Vector3 = (g.parts[0][2] as Transform3D).origin
 		var mat: Material = g.mat
 		var sm := mat as StandardMaterial3D
-		var job := { g = g, origin = origin, refs = [], parts = [], out = null,
-			want_t = (sm.normal_enabled and not sm.uv1_triplanar) if sm else true,
-			want_c = sm.vertex_color_use_as_albedo if sm else false }
+		# a batch holds at most MAX_VERTS vertices: a cell full of detailed props (up to ~160k vertices
+		# in one material) is split, so one batch's arrays stay a few MB while it is built (phone heap)
+		# and each piece keeps 16-bit indices
+		var chunks := [[]]
+		var verts := 0
 		for p in g.parts:
-			var m := _mesh_of(p[0])
-			job.refs.append([m, p[1], Transform3D(Basis(), -origin) * (p[2] as Transform3D), p[3] if p.size() > 3 else Color.WHITE])
-			var key := _arr_key(m, p[1])
-			_arr_uses[key] = int(_arr_uses.get(key, 0)) + 1
-		jobs.append(job)
+			var pm := _mesh_of(p[0])
+			var n: int = (pm as ArrayMesh).surface_get_array_len(p[1]) if pm is ArrayMesh else 256   # primitives: a few hundred at most
+			if verts + n > MAX_VERTS and not chunks[-1].is_empty(): chunks.append([]); verts = 0
+			chunks[-1].append(p); verts += n
+		for chunk in chunks:
+			var cg: Dictionary = g if chunks.size() == 1 else { mat = g.mat, mk = g.mk, src = g.src, parts = chunk }
+			var origin: Vector3 = (chunk[0][2] as Transform3D).origin
+			var job := { g = cg, origin = origin, refs = [], parts = [], out = null,
+				want_t = (sm.normal_enabled and not sm.uv1_triplanar) if sm else true,
+				want_c = sm.vertex_color_use_as_albedo if sm else false }
+			for p in chunk:
+				var m := _mesh_of(p[0])
+				job.refs.append([m, p[1], Transform3D(Basis(), -origin) * (p[2] as Transform3D), p[3] if p.size() > 3 else Color.WHITE])
+				var key := _arr_key(m, p[1])
+				_arr_uses[key] = int(_arr_uses.get(key, 0)) + 1
+			jobs.append(job)
 	var t_fetch := Time.get_ticks_msec() - t0 - t_group
 	# the heavy part (moving every vertex into the batch's space) runs on worker threads where the
 	# platform has them, otherwise a few ms per frame
