@@ -7,6 +7,9 @@ in final coordinates:
 
 - `w_routes.gd`  the transition routes between areas (tram viaduct + Scrapline Halt + Sorting Works in the
   Junkyard, lantern bridge, freight gangway, freight approach, cableway, balloon line, dish rail)
+- `w_junk_opening.gd` the first minutes polished: the yard fight's waves and teaching cards, Lucky Clank and the tram-roof
+  stash at Scrapline Halt, the plaza reveal over the Scrapline gap (live parts in `junkyard/junk_opening.gd`);
+  `--no-junk-polish`, `--no-junk-fight-polish`, `--no-junk-discoveries`, `--no-plaza-reveal`
 - `w_secrets.gd` optional traversal secrets (wall-kick flue, slide-under sign, twin-line rail hop, pop line),
   each with a cache and a washer; `--no-secrets` leaves them out
 - `x_chaos.gd`   panic leftovers scattered inside the areas (`layout/scatter.gd` checks each against the geometry)
