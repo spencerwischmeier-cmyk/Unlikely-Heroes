@@ -21,7 +21,7 @@ const RELINK_T := 1.7      # after a snap
 const HEAL := 0.45         # hp per second on the ward
 const SEGS := 7
 
-const PRIORITY := {"welder": 3.0, "plated": 2.6, "crew_roller": 2.2, "hornet": 1.6, "roller": 1.0}
+const PRIORITY := {"welder": 3.0, "plated": 2.6, "hoarder": 2.4, "crew_roller": 2.2, "hornet": 1.6, "roller": 1.0}
 
 static var _tape_mesh: CylinderMesh
 static var _tape_mat: StandardMaterial3D
