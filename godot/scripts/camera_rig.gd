@@ -11,6 +11,11 @@ extends Node3D
 ##  - walls: pulls in smoothly (never inside the wall, never a one-frame pop) and waits a beat before easing out
 ##  - cost: the bot scan runs ~7 times a second; ray/shape queries and exclude lists are cached (no per-frame
 ##    allocations); phones cast one sight line a frame instead of two
+## Feel pass 18 (`--no-feel18`, measured by `--feel-probe` camspots): while the view turns, the wide early-warning
+## probe looks where the boom is turning to (about a quarter second ahead), and pulls in a little quicker, so
+## swinging the view round into a wall or a stack eases in instead of jumping metres in one frame; and the
+## pivot the boom hangs from (over the shoulder, plus look-ahead) is kept out of walls and low ceilings beside
+## Vesk, so the lens can't end up inside a wall he is standing against (one probe cast a frame)
 
 const Device := preload("res://scripts/device.gd")
 
@@ -69,6 +74,9 @@ var _gr_t := 0
 var _boom_v := 0.0
 var _zoom_hold := 0.0
 var _ground_y := -INF
+var feel18 := not OS.get_cmdline_user_args().has("--no-feel18")
+var _yaw_prev := NAN
+var _yaw_rate := 0.0              # smoothed view turn speed (rad/s), for the turn-ahead wall probe
 
 var pitch_node := Node3D.new()
 var arm := SpringArm3D.new()
@@ -178,13 +186,18 @@ func _boom_polish(dt: float, want: float) -> float:
 	var space := get_world_3d().direct_space_state
 	var r := space.cast_motion(_boom_q)
 	var free := want * (r[0] if r.size() > 0 else 1.0)
-	free = maxf(free - 0.1, 0.3)
+	# (feel18: backed right up to a wall the boom may shrink below 0.3 m: a lens in his ear, where the near
+	# fade dithers him out, beats one inside the wall)
+	free = maxf(free - 0.1, 0.05 if feel18 else 0.3)
 	var want_len := free
 	# a wider probe sees a post or a corner coming a beat early, so the lens is already in when the
 	# hard probe touches it (no pop); it only eases, the hard probe still decides what's solid
 	_boom_q.shape = _soft
+	var turning := feel18 and absf(_yaw_rate) > 0.6
+	if turning: _boom_q.motion = dir.rotated(Vector3.UP, clampf(_yaw_rate * 0.25, -0.9, 0.9)) * want
 	var r2 := space.cast_motion(_boom_q)
 	_boom_q.shape = _probe
+	_boom_q.motion = dir * want
 	if r2.size() > 0 and r2[0] < 1.0:
 		want_len = minf(want_len, maxf(want * r2[0] + 0.1, minf(1.5, free)))
 	if target:
@@ -213,7 +226,7 @@ func _boom_polish(dt: float, want: float) -> float:
 	if want_len < _boom_len:
 		# in: critically damped (even the first frame is gentle); a sudden hard hit is capped so the lens
 		# stops just short of what the probe touched (never inside), keeping the spring's speed continuous
-		var bs := _spring(Vector2(_boom_len, _boom_v), want_len, 9.0, dt)
+		var bs := _spring(Vector2(_boom_len, _boom_v), want_len, 14.0 if turning else 9.0, dt)
 		_boom_len = bs.x; _boom_v = bs.y
 	elif _clear_t > 0.25:
 		# out: slower, after a short clear beat, and never past the target
@@ -221,10 +234,29 @@ func _boom_polish(dt: float, want: float) -> float:
 		_boom_len = minf(bs2.x, want_len); _boom_v = bs2.y if bs2.x < want_len else 0.0
 	else:
 		_boom_v = 0.0
-	if _boom_len > free + 0.2:
-		_boom_len = free + 0.2
+	# (feel18: the lens may run only a little past the probe's stop, not 0.2 m, which put it in the wall)
+	var slack := 0.06 if feel18 else 0.2
+	if _boom_len > free + slack:
+		_boom_len = free + slack
 		_boom_v = (_boom_len - was) / dt
+		# feel18: a hard cap can hand the spring a huge inward speed that then overshoots the boom past
+		# Vesk (negative length: the lens swings through to his front); keep the speed sane, never < 0.05 m
+		if feel18: _boom_v = maxf(_boom_v, -20.0)
+	if feel18 and _boom_len < 0.05:
+		_boom_len = 0.05; _boom_v = maxf(_boom_v, 0.0)
 	return _boom_len
+
+## feel18: the shoulder/look-ahead offset slides the pivot toward Vesk's head when it would sit in a wall
+var _piv_q := PhysicsShapeQueryParameters3D.new()
+func _safe_pivot(pos: Vector3, g: Vector3) -> Vector3:
+	var from := Vector3(pos.x, minf(g.y, pos.y + 1.45), pos.z)
+	var mv := g - from
+	if mv.length() < 0.02 or _ex_n < 0: return g
+	_piv_q.shape = _probe; _piv_q.collision_mask = 1; _piv_q.exclude = _ex
+	_piv_q.transform = Transform3D(Basis(), from); _piv_q.motion = mv
+	var r := get_world_3d().direct_space_state.cast_motion(_piv_q)
+	if r.size() == 0 or r[0] >= 1.0: return g
+	return from + mv * r[0]
 
 func _refresh_ex(dt: float) -> void:
 	_ex_t -= dt
@@ -308,6 +340,9 @@ func update(dt: float, p) -> void:
 			yaw += da * (1.0 - exp(-0.35 * dt)) * minf(1.0, (look_idle - 1.4) / 1.0)
 	if polish: _frame_fight(dt, p, hv)
 	pitch = clampf(pitch, -0.7, 0.55)
+	if not is_nan(_yaw_prev) and dt > 0.0:
+		_yaw_rate = lerpf(_yaw_rate, angle_difference(_yaw_prev, yaw) / dt, 1.0 - exp(-12.0 * dt))
+	_yaw_prev = yaw
 
 	shoulder = lerpf(shoulder, 0.95 if p.aim_hold > 0.0 else 0.55, 1.0 - exp(-5.0 * dt))
 	# follow the body as drawn: a rail catch snaps him sideways and eases the model over (vis_off); track that
@@ -372,6 +407,7 @@ func update(dt: float, p) -> void:
 	g.x = lerpf(g.x, tgt.x, 1.0 - exp(-13.0 * dt))
 	g.z = lerpf(g.z, tgt.z, 1.0 - exp(-13.0 * dt))
 	g.y = lerpf(g.y, tgt.y, 1.0 - exp(-16.0 * dt))
+	if polish and feel18: g = _safe_pivot(pos, g)
 	global_position = g
 	rotation = Vector3(0, yaw + PI + extra_yaw, 0)
 	if polish:
