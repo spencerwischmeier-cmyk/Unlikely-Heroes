@@ -371,6 +371,7 @@ func _run(id: String) -> void:
 	# gameplay lines still queued (a fight call, a zone's chatter) would otherwise slot in between the scene's own
 	# lines, since those interrupt the current line but leave the queue: they are stale by the end anyway
 	Snd.voice_queue.clear()
+	Snd.release_hold()   # (a PA's hold on the cast: the scene's own lines interrupt anyway)
 	if Snd.voice_player and Snd.voice_player.playing: Snd.voice_player.stop()
 	scene = load(SCENES[id]).new()
 	scene.C = self

@@ -326,6 +326,12 @@ func _process(dt: float) -> void:
 		if not p.get_meta("on") and v <= -39.5 and p.playing: p.stop()
 	_music_process(dt)
 	_duck_process(dt)
+	# a hold's silence ends on the clock, not on the clip (which a slow audio clock can stretch)
+	if _hold_until > 0.0 and voice_player and voice_player.playing and voice_player.stream is AudioStreamWAV \
+			and Time.get_ticks_msec() / 1000.0 >= _hold_until:
+		_hold_until = 0.0
+		voice_player.stop()
+		if not voice_queue.is_empty(): _voice_now(voice_queue.pop_front())
 
 # ---------- buses ----------
 func _bus(name_: String, send: String) -> int:
@@ -538,11 +544,25 @@ func _ensure_voice() -> void:
 ## `--no-voice-hold` turns it off (the PA and the cast overlap, as before).
 var _hold_until := 0.0
 var _hold_off := OS.get_cmdline_user_args().has("--no-voice-hold")
-func hold_voice(sec: float) -> void:
+## (reset: the hold ends after `sec` from now, even if an earlier one ran longer)
+func hold_voice(sec: float, reset := false) -> void:
 	if _hold_off or sec <= 0.0: return
-	_hold_until = maxf(_hold_until, Time.get_ticks_msec() / 1000.0 + sec)
+	var now := Time.get_ticks_msec() / 1000.0
+	_hold_until = now + sec if reset else maxf(_hold_until, now + sec)
+	if snd_log: print("[hold] %.1f voice held until %.1f (%d queued)" % [now, _hold_until, voice_queue.size()])
 	_ensure_voice()
-	if not voice_player.playing: _play_hold()
+	if not voice_player.playing or voice_player.stream is AudioStreamWAV: _play_hold()   # (re-cut to the new end)
+
+## drop a hold (a cutscene takes the floor, or the PA it was for did not go out)
+func release_hold() -> void:
+	if snd_log and _hold_until > 0.0: print("[hold] %.1f released" % (Time.get_ticks_msec() / 1000.0))
+	_hold_until = 0.0
+	if voice_player and voice_player.playing and voice_player.stream is AudioStreamWAV: voice_player.stop()
+	if voice_player and not voice_player.playing and not voice_queue.is_empty(): _voice_now(voice_queue.pop_front())
+
+## a cast line is playing (not just a hold's silence)
+func talking() -> bool:
+	return voice_player != null and voice_player.playing and not (voice_player.stream is AudioStreamWAV)
 
 ## the rest of a hold as silence on the voice player (a tiny 8-bit, 4 kHz clip); false if there is none left
 func _play_hold() -> bool:

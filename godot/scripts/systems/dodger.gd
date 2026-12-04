@@ -277,7 +277,7 @@ func _on_combat_event(kind: String, _at: Vector3) -> void:
 			return
 	if not first and kind not in ["boss_quake", "boss_deck"] and randf() > 0.6: return
 	# a warning always gets through; chatter waits for a quiet moment
-	if kind not in ["boss_quake", "boss_deck"] and Snd.voice_player and Snd.voice_player.playing:
+	if kind not in ["boss_quake", "boss_deck"] and (Game.input_locked or (Snd.voice_player and Snd.voice_player.playing)):
 		# the phase change is worth waiting for: try again once the current line is over
 		# (so is the first sighting of a new enemy: the "how to beat it" line)
 		var rk := "retry_" + kind
