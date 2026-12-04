@@ -68,7 +68,7 @@ static func build(L) -> void:
 		live.topiary_at = TOPIARY; live.topiary_yaw = -2.55     # faces the pillar landing (north-west)
 		live.feeder_at = FEEDER; live.pond_at = POND
 	L.add_child(live)
-	L.debug_spots["tp_steamer"] = [Vector3(-63.6, 0.1, 44.2), -0.24]
+	L.debug_spots["tp_steamer"] = [Vector3(-65.0, 0.1, 45.0), 0.06]
 	L.debug_spots["tp_sack"] = [Vector3(-101.0, 0.1, 37.6), -2.54]
 	L.debug_spots["tp_topiary"] = [Vector3(-57.6, 8.9, -3.2), 0.81]
 	L.debug_spots["tp_koi"] = [Vector3(-68.0, 8.9, -43.0), -2.22]
@@ -77,8 +77,10 @@ static func build(L) -> void:
 			L.start_pos = L.debug_spots[a.substr(5)][0]; L.start_yaw = L.debug_spots[a.substr(5)][1]
 
 ## --traverse case: a single jump up onto the pepper sack
-static func traversal_cases(moves: Dictionary) -> Dictionary:
+static func traversal_cases(_moves: Dictionary) -> Dictionary:
 	if not (S.on() and not args().has("--no-terrace-polish") and not args().has("--no-terrace-discoveries")): return {}
+	# a short hop: a couple of steps and a jump, letting go of forward early so Vesk stops on the sack's top
+	var hop := [[0.0, "move_forward", true], [0.04, "jump", true], [0.25, "move_forward", false], [0.4, "jump", false]]
 	return {
-		tp_sack = [Vector3(-103.6, 0.1, 36.4), PI, moves.sj, 1.0, Rect2(-104.3, 33.1, 1.4, 1.4), true],
+		tp_sack = [Vector3(-103.6, 0.1, 36.6), PI, hop, 1.0, Rect2(-104.3, 33.1, 1.4, 1.4), true],
 	}

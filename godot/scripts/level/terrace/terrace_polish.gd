@@ -74,7 +74,13 @@ func _ready() -> void:
 	if feeder_at != Vector3.INF: _make_feeder()
 	_glide_said = not lines or tier3.size.x <= 0.0
 	_swing_said = not lines or hooks.size.x <= 0.0
+	_draw_range.call_deferred()
 	if OS.get_cmdline_user_args().has("--terrace-polish-test"): _self_test.call_deferred()
+
+## the props are small: they stop drawing (and casting shadows) past 60 m, like the area's other small pieces
+func _draw_range() -> void:
+	for mi: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
+		mi.visibility_range_end = 60.0; mi.visibility_range_end_margin = 4.0
 
 static func _data() -> Dictionary:
 	return Game.data.collected if Game.data and Game.data.get("collected") is Dictionary else {}
