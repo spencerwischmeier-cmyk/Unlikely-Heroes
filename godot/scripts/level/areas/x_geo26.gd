@@ -6,6 +6,16 @@ extends RefCounted
 ##   above the deck) so a walk off the deck can't land on a top bar and topple over; above the visible rail
 ##   that was an invisible wall. The rails now show it: their posts carry on up to a second top bar and glow
 ##   line at the collider's height, a catch fence you can see from the deck.
+##   Market Terrace stalls on the south edge: a stall's counter (1.2 m, easy to hop onto mid-fight) stands
+##   0.45 m from the edge railing, whose top is at 1.1 m, so stepping back off the counter carried Vesk over
+##   the railing and off the terrace (8 of 384 probe runs over the terrace island). Any stall whose back is at
+##   an open edge gets a collider over its back shelving (between its back posts, up to the awning). Other
+##   market props as tall standing as close to the south and east railings get a raised guard section behind.
+##   Climbable things against a railing at a drop: the same walk-off from on top of something 1-1.2 m tall
+##   that stands within a metre of a 1.1 m railing (the request-line radio on its crate by the dish deck's west
+##   rail, 3 of 72 probe runs over the dish deck; the barrels and both crates in the Relay Pylon's corners,
+##   5 of 56). The railing behind each gets a raised guard section (posts on up to a second top bar at 2.3 m,
+##   collider to match), a short visible screen rather than an invisible one.
 ##   Relay Pylon (the Signal Mast's opening fight, 13 m up): the east railing's 4 m gap for the pylon lift was
 ##   a hole to the clouds whenever the lift was up at the pylon top (most of its 9 s cycle); 3 of 40 probe
 ##   runs off the pylon went down it. It gets a lift gate like the plaza's: down unless the lift is at the
@@ -36,6 +46,8 @@ static func on() -> bool:
 static func build(L) -> void:
 	if not on(): return
 	_plaza(L)
+	_stalls(L)
+	_guards(L)
 	if Geo23.on():
 		_mast(L)
 		_pylon(L)
@@ -114,6 +126,106 @@ static func _plaza(L) -> void:
 	for sp: Vector2 in spots:
 		var sb := StaticBody3D.new(); var cs := CollisionShape3D.new(); cs.shape = sh; sb.add_child(cs)
 		L.add_child(sb); sb.position = Vector3(sp.x, Y + 2.25, sp.y)
+
+# ------------------------------------------------------------------ raised guard sections
+## a raised guard on an existing railing from floor point a to b: posts and top bar up to h, solid to h
+static func guard(L, root: Node3D, a: Vector3, b: Vector3, h := 2.3) -> void:
+	fence_top(L, root, a, b, h, true, true)
+	var d := b - a; var len := d.length()
+	var z := d / len; var x := Vector3.UP.cross(z).normalized()
+	var sb := StaticBody3D.new(); var cs := CollisionShape3D.new(); var sh := BoxShape3D.new()
+	sh.size = Vector3(0.25, h - 0.9, len); cs.shape = sh; sb.add_child(cs); root.add_child(sb)
+	sb.global_transform = Transform3D(Basis(x, z.cross(x), z), (a + b) * 0.5 + Vector3(0, 0.9 + (h - 0.9) * 0.5, 0))
+
+static func _guards(L) -> void:
+	var root := Node3D.new(); root.name = "Geo26Guards"; L.add_child(root)
+	# dish deck: behind the request-line radio (areas/x_sky_polish.gd RADIO, on the west rail)
+	if L.islands.has("dish_deck"):
+		var wx: float = (L.islands.dish_deck as Rect2).position.x + 0.12
+		guard(L, root, Vector3(wx, 20.0, -49.4), Vector3(wx, 20.0, -47.0))
+	# Relay Pylon corners (mast_build._pylon: barrels by the north-east corner, crates north-west and south-east)
+	if L.islands.has("mast_pylon"):
+		var B := MastBuild
+		var P: Rect2 = B.P1; var y: float = B.P1_Y
+		var at := func(px: float, pz: float) -> Vector3: return S.at(Vector3(px, y, pz))
+		guard(L, root, at.call(45.0, P.position.y), at.call(P.end.x, P.position.y))
+		guard(L, root, at.call(P.end.x, P.position.y), at.call(P.end.x, -54.8))
+		guard(L, root, at.call(P.position.x, P.position.y), at.call(40.2, P.position.y))
+		guard(L, root, at.call(P.position.x, P.position.y), at.call(P.position.x, -54.2))
+		guard(L, root, at.call(45.2, P.end.y), at.call(P.end.x, P.end.y))
+		guard(L, root, at.call(P.end.x, P.end.y), at.call(P.end.x, -49.0))
+
+# ------------------------------------------------------------------ Market Terrace stalls
+static func _stalls(L) -> void:
+	var root: Node3D = L.find_child("MarketTerrace", true, false)
+	if root == null: return
+	var sh := BoxShape3D.new(); sh.size = Vector3(3.0, 1.7, 0.2)
+	var backed := 0
+	for sb in root.get_children():
+		if not (sb is StaticBody3D) or sb.get_child_count() != 1: continue
+		var cs := sb.get_child(0) as CollisionShape3D
+		if cs == null or not (cs.shape is BoxShape3D) or not (cs.shape as BoxShape3D).size.is_equal_approx(Vector3(3.0, 1.2, 1.9)): continue
+		var gt: Transform3D = (sb as Node3D).global_transform
+		var behind: Vector3 = gt * Vector3(0, 0, -1.95)
+		var open := true
+		for n in L.islands:
+			if (L.islands[n] as Rect2).has_point(Vector2(behind.x, behind.z)): open = false; break
+		if not open: continue
+		var b := StaticBody3D.new(); var c := CollisionShape3D.new(); c.shape = sh; b.add_child(c)
+		root.add_child(b); b.global_transform = gt * Transform3D(Basis(), Vector3(0, 1.45, -0.85))
+		backed += 1
+	if OS.get_cmdline_user_args().has("--geo-probe"): print("[geo26] edge stalls backed: %d" % backed)
+	# market props with box colliders 0.8-1.7 m tall standing within 1.3 m of the terrace's railed drops (south
+	# edge; east edge either side of the plaza gap): a raised guard on the railing behind each
+	if not L.islands.has("terrace"): return
+	var r: Rect2 = L.islands.terrace
+	var groot := Node3D.new(); groot.name = "Geo26TerraceGuards"; L.add_child(groot)
+	var spans := { s = [], e = [] }
+	for host in [L.find_child("MarketBuildUp", true, false), root]:
+		if host == null: continue
+		for sb in host.get_children():
+			if not (sb is StaticBody3D) or sb.get_child_count() != 1: continue
+			var cs := sb.get_child(0) as CollisionShape3D
+			if cs == null or not (cs.shape is BoxShape3D): continue
+			if (cs.shape as BoxShape3D).size.is_equal_approx(Vector3(3.0, 1.2, 1.9)): continue    # stalls: backed above
+			var gt: Transform3D = (sb as Node3D).global_transform * cs.transform
+			var hs: Vector3 = (cs.shape as BoxShape3D).size * 0.5
+			var ext := Vector3(absf(gt.basis.x.x) * hs.x + absf(gt.basis.y.x) * hs.y + absf(gt.basis.z.x) * hs.z,
+				absf(gt.basis.x.y) * hs.x + absf(gt.basis.y.y) * hs.y + absf(gt.basis.z.y) * hs.z,
+				absf(gt.basis.x.z) * hs.x + absf(gt.basis.y.z) * hs.y + absf(gt.basis.z.z) * hs.z)
+			var top := gt.origin.y + ext.y
+			if top < 0.8 or top > 1.7 or gt.origin.y - ext.y > 0.3: continue
+			if not r.grow(0.5).has_point(Vector2(gt.origin.x, gt.origin.z)): continue
+			if r.end.y - (gt.origin.z + ext.z) < 1.3: spans.s.append(Vector2(gt.origin.x - ext.x - 0.8, gt.origin.x + ext.x + 0.8))
+			if r.end.x - (gt.origin.x + ext.x) < 1.3: spans.e.append(Vector2(gt.origin.z - ext.z - 0.8, gt.origin.z + ext.z + 0.8))
+	var n := 0
+	for side in ["s", "e"]:
+		var lo := r.position.x if side == "s" else r.position.y
+		var hi := r.end.x if side == "s" else r.end.y
+		var cuts: Array = [] if side == "s" else [Vector2(29.0, 37.0)]     # the east fence's gap to the plaza
+		for sp: Vector2 in _merge(spans[side]):
+			var parts: Array = [Vector2(maxf(sp.x, lo), minf(sp.y, hi))]
+			for c: Vector2 in cuts:
+				var out: Array = []
+				for q: Vector2 in parts:
+					if q.y <= c.x or q.x >= c.y: out.append(q); continue
+					if q.x < c.x: out.append(Vector2(q.x, c.x))
+					if q.y > c.y: out.append(Vector2(c.y, q.y))
+				parts = out
+			for q: Vector2 in parts:
+				if q.y - q.x < 0.3: continue
+				if side == "s": guard(L, groot, Vector3(q.x, 0.0, r.end.y), Vector3(q.y, 0.0, r.end.y))
+				else: guard(L, groot, Vector3(r.end.x, 0.0, q.x), Vector3(r.end.x, 0.0, q.y))
+				n += 1
+	if OS.get_cmdline_user_args().has("--geo-probe"): print("[geo26] terrace edge guards: %d" % n)
+
+static func _merge(list: Array) -> Array:
+	list.sort_custom(func(a, b): return a.x < b.x)
+	var out: Array = []
+	for v: Vector2 in list:
+		if not out.is_empty() and v.x <= (out[-1] as Vector2).y: out[-1] = Vector2((out[-1] as Vector2).x, maxf((out[-1] as Vector2).y, v.y))
+		else: out.append(v)
+	return out
 
 # ------------------------------------------------------------------ Relay Pylon lift gate
 static func _pylon(L) -> void:

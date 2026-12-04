@@ -273,7 +273,7 @@ func _probe() -> void:
 		if not only.is_empty() and not only.has(z.id): continue
 		if z.get("kind", "") in ["reach", "setpiece"] and only.is_empty(): continue
 		seen[z.id] = true
-		var rk := str(z.rect) + str(z.get("y", 0.0))
+		var rk := str(z.rect) + str(z.get("y", 0.0)) + str(str(z.id).begins_with("island:"))
 		if seen.has(rk): continue
 		seen[rk] = true
 		ai += 1
@@ -318,6 +318,7 @@ func _probe() -> void:
 	rank.sort_custom(func(a, b): return a[1] + a[2] + a[3] > b[1] + b[2] + b[3])
 	print("[geo-probe] ---- ranked (zone: off / snag / wall of runs) ----")
 	for e in rank: print("[geo-probe] %-14s off %3d  snag %3d  wall %3d  of %d" % e)
+	print("[geo-probe] runs that ended under 1 m from the start with nothing reported (a visible wall, or a stuck Vesk): %d, waits for a locked input: %d" % [dead_runs, locked_waits])
 	print("[geo-probe] done")
 	get_tree().quit()
 
@@ -353,6 +354,8 @@ func _release() -> void:
 ## Areas (pads, triggers) are not looked at: nothing on a fight floor changes his velocity from an Area3D.
 var _full := _args.has("--gp-full")
 var screened := 0
+var locked_waits := 0
+var dead_runs := 0      # runs that went nowhere with nothing in the way (should stay 0)
 func _clear(p: CharacterBody3D, sp: Vector3, fwd: Vector3) -> bool:
 	if _full: return false
 	var ss := p.get_world_3d().direct_space_state
@@ -373,6 +376,13 @@ func _clear(p: CharacterBody3D, sp: Vector3, fwd: Vector3) -> bool:
 func _run(p: CharacterBody3D, sp: Vector3, yaw: float) -> Dictionary:
 	if _clear(p, sp, Vector3(sin(yaw), 0, cos(yaw))): screened += 1; return { kind = "" }
 	_release()
+	# keep him fit to run: every fall off the world costs a hull cell, and after a handful he was knocked out
+	# (input locked through the fade), so every run after that went nowhere and read as clean
+	if p.combat and p.combat.hull < p.combat.max_hull: p.combat.hull = p.combat.max_hull; p.combat.invuln = 0.0
+	if Game.input_locked:
+		locked_waits += 1
+		var w0 := 0
+		while Game.input_locked and w0 < 600: await get_tree().physics_frame; w0 += 1
 	p.riding = false; p.swing_hook = null; p.velocity = Vector3.ZERO
 	p.global_position = sp + Vector3(0, 0.05, 0); p.respawn_pos = sp + Vector3(0, 0.1, 0)
 	p.face_yaw = yaw; Game.cam.yaw = yaw
@@ -409,6 +419,7 @@ func _run(p: CharacterBody3D, sp: Vector3, yaw: float) -> Dictionary:
 			elif not _visible_at(c): out = { kind = "wall", at = pos, h = h, what = nm }
 			break
 	_release()
+	if out.kind == "" and Vector2(p.global_position.x - sp.x, p.global_position.z - sp.z).length() < 1.0: dead_runs += 1
 	if out.kind == "off":
 		var w := 0.0
 		while w < 4.0 and fell_n == f0 and p.global_position.y > y0 - 30.0 and not (p.grounded and w > 0.1):
