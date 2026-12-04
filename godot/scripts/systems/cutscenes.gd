@@ -359,6 +359,7 @@ func _run(id: String) -> void:
 		Game.player.process_mode = Node.PROCESS_MODE_DISABLED
 		Game.player.visible = false
 	cam = Camera3D.new(); cam.name = "CutsceneCam"; cam.far = 2500; cam.near = 0.05
+	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # posed every drawn frame in _process
 	attrs = _make_attrs()
 	cam.attributes = attrs
 	Game.main.add_child(cam)

@@ -208,10 +208,20 @@ func announce(id: String, force := false) -> bool:
 	if ResourceLoader.exists("res://audio/sfx/yard_pa_chime.mp3"):
 		chime_player.stream = load("res://audio/sfx/yard_pa_chime.mp3"); chime_player.play()
 	var tw := create_tween(); tw.tween_interval(1.2)
-	tw.tween_callback(func():
-		pa_player.stream = load(path); pa_player.play()
-		if snd: snd.line_started.emit(id, "grudd", LINES.get(id, "")))
+	tw.tween_callback(_pa_line.bind(id, path, force))
 	return true
+
+## the line after the chime; an ambient one (not forced) holds back while Vesk or Dodger has started talking
+## during the chime, and is dropped if they are still going a few seconds later
+func _pa_line(id: String, path: String, force: bool) -> void:
+	var snd := get_node_or_null("/root/Snd")
+	var wait := 4.0
+	while not force and snd and snd.voice_player and snd.voice_player.playing:
+		if wait <= 0.0: return
+		await get_tree().create_timer(0.3).timeout
+		wait -= 0.3
+	pa_player.stream = load(path); pa_player.play()
+	if snd: snd.line_started.emit(id, "grudd", LINES.get(id, ""))
 
 const LINES := {
 	"yard_pa_1": "Attention, workers. Morale is mandatory. Anyone caught without morale will be issued some.",
@@ -230,7 +240,7 @@ const LINES := {
 func _on_zone_entered(id: String) -> void:
 	match id:
 		"yard_row":
-			_once("row", func(): announce("yard_row_1", true))
+			_once("row", func(): _announce_soon("yard_row_1"))
 
 func _on_zone_cleared(id: String) -> void:
 	match id:
@@ -238,7 +248,16 @@ func _on_zone_cleared(id: String) -> void:
 			_once("gate", func(): get_tree().create_timer(5.0).timeout.connect(func(): announce("yard_gate_1")))
 		"yard_row":
 			_sfx("yard_siren", Vector3(-23, 4, -96), 2.0)
-			get_tree().create_timer(3.5).timeout.connect(func(): announce("yard_arena_1", true))
+			get_tree().create_timer(3.5).timeout.connect(func(): _announce_soon("yard_arena_1"))
+
+## A story PA call: lets a line Vesk or Dodger is already saying finish first (the gate's clear lines often run
+## into Container Row), then goes out anyway after `wait` seconds.
+func _announce_soon(id: String, wait := 6.0) -> void:
+	var snd := get_node_or_null("/root/Snd")
+	while wait > 0.0 and snd and snd.voice_player and snd.voice_player.playing:
+		await get_tree().create_timer(0.3).timeout
+		wait -= 0.3
+	if is_inside_tree(): announce(id, true)
 
 func _once(key: String, f: Callable) -> void:
 	if said.has(key): return

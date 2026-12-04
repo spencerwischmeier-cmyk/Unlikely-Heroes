@@ -129,6 +129,9 @@ var director: Node        # systems/audio_director.gd registers itself here
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	# --snd-log also lists every subtitled line (voiced or text-only), flagging one that starts over a voice
+	if snd_log: line_started.connect(func(id, sp, t): print("[line] %.1f %s%s %s: %s" % [Time.get_ticks_msec() / 1000.0, id,
+		" (over a voice)" if voice_player and voice_player.playing and voice_player.stream and not voice_player.stream.resource_path.ends_with(id + ".ogg") else "", sp, t]))
 	_setup_buses()
 	for f in DirAccess.get_files_at(DIR):
 		var n := f.trim_suffix(".import").trim_suffix(".remap")
