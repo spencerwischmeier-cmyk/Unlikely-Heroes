@@ -706,7 +706,9 @@ func _stomp() -> void:
 		if dy < 0.2 or dy > 1.0: continue
 		if Vector2(global_position.x - c.x, global_position.z - c.z).length() > 0.95: continue
 		if slam == 2: _slam_land()
+		if combat: combat.src = "stomp"
 		b.damage(1.5, c + Vector3(0, 0.4, 0), Vector3.DOWN)
+		if combat: combat.src = ""
 		if OS.get_cmdline_user_args().has("--et-stomp"): print("[enemy-test] stomp! hp now ", b.get("hp"))
 		if combat: combat.damage_number(c, 1.5, b.dead)
 		velocity.y = JUMP * 0.95; jumps = 1; jump_cut = true; long_jump = false; grounded = false

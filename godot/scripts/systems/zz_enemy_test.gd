@@ -42,6 +42,7 @@ extends Node
 ##   --et-noflank         the autoplayer keeps shooting a Scrap Hoarder's wall from where it is (the old way) instead
 ##                        of closing in round the side and wrenching it
 ##   --et-diag            every few seconds print where each live bot is relative to Vesk (range, height, line of sight)
+##   --et-style=<s>       which weapons the strong autoplayer uses (lancer, scatter, lobber, hive, mix: see _ap_style)
 ##   --et-weak            handicap the autoplayer toward an average player: slow, wobbly aim, fires in bursts,
 ##                        no dodge dashes, no Vent Lance / Dodger ping / boss-kit tricks (balance runs)
 ##   --et-secs=<s>        quit after s game seconds (headless runs default to 240) with a summary line
@@ -579,7 +580,41 @@ func _autoplay(dt: float) -> void:
 		return
 	# a switch right under Vesk's nose (bolts would fly past it): whack it with the wrench, as a player would
 	var sw_close: bool = act_zone and perch and best in Game.story.switches and bd < 1.8 and n % 30 < 6
-	_ap_hold("melee", sw_close or (best.has_method("_launch") and bd < 2.3 and best.get("state") == "chase") or (best.has_method("walled_from") and bd < 2.5))
+	var mel: bool = sw_close or (best.has_method("_launch") and bd < 2.3 and best.get("state") == "chase") or (best.has_method("walled_from") and bd < 2.5)
+	if flags.has("style"): mel = _ap_style(dt, best, bd, mel)
+	_ap_hold("melee", mel)
+
+## --et-style=<lancer|scatter|lobber|hive|mix> (combat24 measurements, with --all-weapons): which weapons the
+## strong autoplayer fights with. A single weapon is kept in hand (and fired as the default autoplayer does);
+## "mix" plays as a player who mixes: wrench whatever is in reach (a ground bot within 2.6 m), the Scatter Bloom for
+## a bot within 5 m, the Thump Lobber for a Scrap Hoarder behind its wall or armoured plating at range, the Arc
+## Lancer otherwise, letting go of fire for a Vent Lance once the heat is past 0.6.
+var ap_style_t := 0.0
+var ap_vent_rel := 0
+func _ap_style(dt: float, best: Node3D, bd: float, mel: bool) -> bool:
+	var c = Game.combat
+	var style: String = flags.style
+	ap_style_t -= dt
+	if style != "mix":
+		var want := { lancer = "arc_lancer", scatter = "scatter_bloom", lobber = "thump_lobber", hive = "seeker_hive" }.get(style, "arc_lancer") as String
+		if c.current != want and c.usable(want) and (c.ammo(want) > 0 or not c.uses_ammo(want)): c.equip(want)
+		elif c.uses_ammo(c.current) and c.ammo(c.current) <= 0: c.equip("arc_lancer")
+		return mel
+	var flier: bool = best.get("flier") == true or best.is_in_group("hornets") or String(best.call("kind") if best.has_method("kind") else "") in ["hornet", "welder", "patch"]
+	var plated: bool = float(best.get("armor") if best.get("armor") != null else 0.0) > 0.0
+	var walled: bool = best.has_method("walled_from") and best.walled_from(Game.player.global_position)
+	var pick := "arc_lancer"
+	if bd < 5.0 and not flier and c.usable("scatter_bloom") and c.ammo("scatter_bloom") > 0: pick = "scatter_bloom"
+	elif (walled or (plated and bd > 4.0)) and c.usable("thump_lobber") and c.ammo("thump_lobber") > 0: pick = "thump_lobber"
+	if c.current != pick and ap_style_t <= 0.0: c.equip(pick); ap_style_t = 0.5
+	# wrench anything on the ground in reach (taps, so the combo runs)
+	var close: bool = bd < 2.6 and not flier
+	# the Vent Lance: let go of fire for a frame once hot
+	if ap_vent_rel > 0:
+		ap_vent_rel -= 1; _ap_hold("fire", false)
+	elif c.current == "arc_lancer" and c.heat >= 0.6 and c.fire_held >= c.VENT_HOLD and not c.overheated:
+		ap_vent_rel = 2; _ap_hold("fire", false)
+	return close and n % 14 < 3
 
 ## Crane Bot Live Deck (chars/crane_polish.gd): step sideways onto a dark plate while the plates under Vesk tell.
 ## The strong autoplayer moves at once; a weak one reacts 0.7 s into the tell, and misses one tell in four.
