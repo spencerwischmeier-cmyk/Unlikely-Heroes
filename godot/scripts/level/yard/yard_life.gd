@@ -212,9 +212,11 @@ func announce(id: String, force := false) -> bool:
 	return true
 
 ## the line after the chime; an ambient one (not forced) holds back while Vesk or Dodger has started talking
-## during the chime, and is dropped if they are still going a few seconds later
+## during the chime, and is dropped if they are still going a few seconds later. Never over a cutscene.
 func _pa_line(id: String, path: String, force: bool) -> void:
 	var snd := get_node_or_null("/root/Snd")
+	var g := get_node_or_null("/root/Game")
+	if g and g.input_locked: return   # a cutscene has the floor (the Crane Bot's intro introduces itself)
 	var wait := 4.0
 	while not force and snd and snd.voice_player and snd.voice_player.playing:
 		if wait <= 0.0: return
@@ -252,7 +254,7 @@ func _on_zone_cleared(id: String) -> void:
 
 ## A story PA call: lets a line Vesk or Dodger is already saying finish first (the gate's clear lines often run
 ## into Container Row), then goes out anyway after `wait` seconds.
-func _announce_soon(id: String, wait := 6.0) -> void:
+func _announce_soon(id: String, wait := 10.0) -> void:
 	var snd := get_node_or_null("/root/Snd")
 	while wait > 0.0 and snd and snd.voice_player and snd.voice_player.playing:
 		await get_tree().create_timer(0.3).timeout

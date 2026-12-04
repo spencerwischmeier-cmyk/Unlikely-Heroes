@@ -368,6 +368,10 @@ func _run(id: String) -> void:
 	orbit_on = false; look_node = null; follow_node = null; auto_look = true; cast.clear(); speaking = ""
 	_apply(0.0)
 	Snd.music("cutscene", 2.0)
+	# gameplay lines still queued (a fight call, a zone's chatter) would otherwise slot in between the scene's own
+	# lines, since those interrupt the current line but leave the queue: they are stale by the end anyway
+	Snd.voice_queue.clear()
+	if Snd.voice_player and Snd.voice_player.playing: Snd.voice_player.stop()
 	scene = load(SCENES[id]).new()
 	scene.C = self
 	await scene.run()

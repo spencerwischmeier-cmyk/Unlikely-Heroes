@@ -197,7 +197,9 @@ func _poll_barks(dt: float) -> void:
 		grind_cd = 25.0; _bark("dodger", "grind", 0.5)
 	was_riding = riding
 	var hot: bool = Game.combat != null and Game.combat.get("overheated") == true
-	if hot and not was_hot: _bark("vesk", "overheat", 0.6); _emote("smug", 1.5)
+	if hot and not was_hot:
+		if Game.combat.has_method("heat_bark"): Game.combat.heat_bark(0.6)
+		_emote("smug", 1.5)
 	was_hot = hot
 	taunt_t -= dt
 	if taunt_t <= 0.0:

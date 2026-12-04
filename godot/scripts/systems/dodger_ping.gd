@@ -409,6 +409,7 @@ func _draw_mark(cam: Camera3D, m: Dictionary) -> void:
 	var c: Vector3 = b.center() if b.has_method("center") else b.global_position + Vector3(0, 0.8, 0)
 	if cam.is_position_behind(c): return
 	var sp := cam.unproject_position(c)
+	if not _on_screen(sp): return
 	var d := cam.global_position.distance_to(c)
 	var a := clampf(m.t / 0.8, 0.0, 1.0)
 	var pop := clampf(-m.born / 0.25, 0.0, 1.0)
@@ -424,10 +425,16 @@ func _draw_mark(cam: Camera3D, m: Dictionary) -> void:
 			var ang := t * 5.0 + TAU * i / 3.0
 			HD.icon(ui, "star", sp + Vector2(cos(ang) * s * 0.7, -s * 0.95 + sin(ang) * s * 0.2), 7.0, Color(1, 0.95, 0.5), a)
 
+## a projected point near enough the screen to draw at. A point just off the camera's side projects to huge
+## coordinates, where the icon polygons fail to triangulate (an engine error each frame).
+func _on_screen(sp: Vector2) -> bool:
+	return ui.get_viewport_rect().grow(300.0).has_point(sp)
+
 ## a small pin with the find's icon and its distance
 func _draw_reveal(cam: Camera3D, r: Dictionary) -> void:
 	if r.born > 0.0 or cam.is_position_behind(r.pos): return
 	var sp := cam.unproject_position(r.pos)
+	if not _on_screen(sp): return
 	var a := clampf(r.t / 0.8, 0.0, 1.0)
 	var pop := clampf(-r.born / 0.3, 0.0, 1.0)
 	var k := 0.6 + 0.4 * pop + 0.25 * sin(pop * PI)

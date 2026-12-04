@@ -381,6 +381,15 @@ func _spawn(mesh: Mesh, mat: Material, pos: Vector3, dir: Vector3) -> MeshInstan
 	if dir.length() > 0.01: mi.global_basis = Basis(Quaternion(Vector3.UP, dir.normalized()))
 	return mi
 
+## Vesk's "hot, hot!" line when the blaster overheats (here and Dodger's bark poll): at most every 20 s, so a
+## player riding the heat bar doesn't hear the same grumble every few seconds.
+var heat_said := -99.0
+func heat_bark(chance: float) -> void:
+	var now := Time.get_ticks_msec() / 1000.0
+	if now - heat_said < 20.0 or randf() > chance or (Snd.voice_player and Snd.voice_player.playing): return
+	heat_said = now
+	Snd.bark("vesk", "overheat")
+
 func _fire_lancer(muzzle: Vector3, dir: Vector3) -> bool:
 	if overheated: return false
 	var lv := level("arc_lancer")
@@ -388,7 +397,7 @@ func _fire_lancer(muzzle: Vector3, dir: Vector3) -> bool:
 	heat += 0.03 - 0.003 * (lv - 1)
 	if heat >= 1.0:
 		heat = 1.0; overheated = true; Snd.play("overheat", -4, 0.0)
-		Snd.bark("vesk", "overheat", 0.3)
+		heat_bark(0.3)
 	dir = (dir + Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * 0.008).normalized()
 	var v5 := lv >= 5
 	var mi := _spawn(bolt_mesh, gold_mat if v5 else bolt_mat, muzzle, dir)
