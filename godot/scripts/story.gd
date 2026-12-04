@@ -385,6 +385,7 @@ func _debug_say(z: Dictionary) -> void:
 ## Flow test (--story-auto): teleports the player into each zone, then throws its switches or
 ## destroys its bots, printing each step. Stops at the boss.
 func _debug_step(dt: float, z: Dictionary) -> void:
+	if Game.input_locked: return   # a cutscene is playing: wait for it, as a player would
 	debug_t -= dt
 	if debug_t > 0.0: return
 	debug_t = 0.5
