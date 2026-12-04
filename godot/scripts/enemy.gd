@@ -14,6 +14,12 @@ extends CharacterBody3D
 ## Hit reactions, wear and death variants live in chars/hit_react.gd (`--no-hit-react` turns them off):
 ## a directional flinch scaled by the hit, heavy-hit staggers and ledge-aware knockback, a loose panel and
 ## a shudder as a bot gets low, and several deaths per type (_break_up()).
+##
+## Unstick (`--no-unstick` turns it off, with the safety net in systems/unstick.gd): wall_steer() is for ground
+## bots that steer straight at a goal (Work Crew rollers, Scrap Hoarders). One that pushes into a container,
+## stall or wall without getting anywhere slides along it for a moment, toward the side that looks open (a
+## couple of rays when it starts), and tries the other way if that is blocked too, instead of grinding there.
+## can_relocate() says when the safety net may move a bot that is stuck out of sight anyway.
 
 signal died(bot)
 
@@ -84,6 +90,12 @@ var loose_v := 0.0
 var hic_t := 0.0
 var shudder := 0.0
 var death_mode := ""              # forces a death variant ("pop" after a ledge fall)
+# unstick: wall slide (wall_steer)
+static var no_unstick: bool = OS.get_cmdline_user_args().has("--no-unstick")
+var wall_t := 0.0                 # time spent pushing into something without moving
+var slide_t := 0.0                # sliding along it while > 0
+var slide_dir := Vector3.ZERO
+var slide_n := 0                  # slides in a row (the side flips when one is blocked too)
 
 ## True for roughly `chance` of spawns. Previews force it with Engine meta "bot_variant" (0 or 1).
 func roll_variant(chance := 0.4) -> bool:
@@ -410,6 +422,62 @@ func _cable_release() -> void:
 	tw.tween_property(c, "rotation:z", 0.25, 0.3)
 	tw.chain().tween_property(c, "global_position:y", c.global_position.y + 26.0, 0.9).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 	tw.chain().tween_callback(c.queue_free)
+
+## Unstick: `want` is the bot's wished-for flat velocity this tick. Pushing into a wall without moving for
+## 0.4 s starts a slide along it (about a second, longer each time in a row); returns the velocity to use.
+## Call it before move_and_slide() (is_on_wall() is from the last move).
+func wall_steer(want: Vector3, dt: float) -> Vector3:
+	if no_unstick: return want
+	var spd := Vector2(want.x, want.z).length()
+	if spd < 0.3:
+		wall_t = maxf(0.0, wall_t - dt); slide_t = 0.0
+		return want
+	var dirn := Vector3(want.x, 0, want.z) / spd
+	var flat := Vector2(velocity.x, velocity.z).length()
+	if slide_t > 0.0:
+		slide_t -= dt
+		if is_on_wall() and flat < 0.6 and slide_t < 0.6:     # that way is blocked too: the other way
+			slide_n += 1; _pick_slide(dirn, true)
+		var sv := (slide_dir + dirn * 0.25).normalized() * maxf(spd, 2.2)
+		return Vector3(sv.x, want.y, sv.z)
+	if is_on_wall() and flat < maxf(0.5, spd * 0.35): wall_t += dt
+	else:
+		wall_t = maxf(0.0, wall_t - dt * 0.5)
+		if wall_t <= 0.0: slide_n = 0; slide_dir = Vector3.ZERO
+	if wall_t > 0.4:
+		wall_t = 0.0; slide_n += 1; _pick_slide(dirn)
+	return want
+
+## The slide: along the wall. The first one goes to the side that looks open past the obstacle (two rays),
+## else the side nearer the way it wants to go; blocked mid-slide (`flip`) it turns round; stuck again after a
+## slide that got somewhere it keeps going the same way, for longer.
+func _pick_slide(dirn: Vector3, flip := false) -> void:
+	var n := get_wall_normal() if is_on_wall() else -dirn
+	n.y = 0
+	if n.length() < 0.1: n = -dirn
+	n = n.normalized()
+	var tg := Vector3(-n.z, 0, n.x)
+	var s := signf(tg.dot(dirn))
+	if s == 0.0: s = 1.0 if randf() < 0.5 else -1.0
+	if slide_n > 1 and slide_dir != Vector3.ZERO:
+		var prev := signf(tg.dot(slide_dir))
+		if prev != 0.0: s = -prev if flip else prev
+	elif is_inside_tree():
+		var space := get_world_3d().direct_space_state
+		var o := global_position + Vector3(0, 0.6, 0)
+		var open := []
+		for side in [s, -s]:
+			var tip: Vector3 = o + tg * side * 2.6
+			var q := PhysicsRayQueryParameters3D.create(o, tip); q.collision_mask = 1; q.exclude = [get_rid()]
+			var q2 := PhysicsRayQueryParameters3D.create(tip, tip + dirn * 1.6); q2.collision_mask = 1; q2.exclude = [get_rid()]
+			open.append(space.intersect_ray(q).is_empty() and space.intersect_ray(q2).is_empty())
+		if open[1] and not open[0]: s = -s
+	slide_dir = (tg * s + n * 0.3).normalized()
+	slide_t = randf_range(0.8, 1.2) * (1.0 + 0.5 * minf(3.0, float(slide_n - 1)))
+
+## May the unstick safety net (systems/unstick.gd) move this bot now? Not mid-attack, stagger or drop-in.
+func can_relocate() -> bool:
+	return not dead and stun <= 0.0 and can_startle() and is_on_floor() and cable == null
 
 ## Keep a ground bot inside its zone rect.
 func clamp_to_zone() -> void:

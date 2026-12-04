@@ -34,7 +34,9 @@ extends Node
 ##   first_wave_cue (String) voice id: when that line is queued as the fight starts (it may be one of the zone's
 ##     own enter_lines), the first wave waits for it to start playing (then first_wave_delay; at most 14 s),
 ##   objective_here (String) the objective (and banner line) once the zone has started, when the travel
-##     objective ("Head out to...") no longer says what to do there.
+##     objective ("Head out to...") no longer says what to do there,
+##   breather_wave (int) a long fight's mid-point: that wave (index from 0) waits for the field to be clear (no
+##     straggler overlap) and then breather_delay seconds (default 4.0) before it drops, so the fight has a beat.
 ## The level may define on_switch(zone_id, index, done, total) and on_zone_cleared(zone_id).
 ##
 ## Cutscenes inside the level (systems/cutscenes.gd): CUT_AFTER plays one when a zone is cleared
@@ -55,7 +57,9 @@ var wave_age := 0.0
 var wave_size := 0
 var no_overlap := OS.get_cmdline_user_args().has("--no-wave-overlap")
 var no_pacing := OS.get_cmdline_user_args().has("--no-wave-pacing")
+var no_unstick := OS.get_cmdline_user_args().has("--no-unstick")     # spawn spots: every try floor-checked (systems/unstick.gd)
 var cue_wait := -1.0     # > 0: the first wave waits for its first_wave_cue line (seconds left at most)
+var breathed := false    # the zone's breather_wave pause has started (polish scripts poll it for their line)
 var boss: Node3D
 var relay: Node3D
 var switches: Array = []
@@ -164,11 +168,14 @@ func _physics_process(dt: float) -> void:
 	wave_age += dt
 	# the next wave rolls in while the last straggler of a big wave is still up, so a fight flows
 	# instead of stopping dead between waves (never for the final clear, which needs everyone down)
-	var straggler := alive.size() == 1 and wave < waves.size() and wave_age > 4.0 and wave_size >= 3 and not no_overlap
+	var hold := wave == int(z.get("breather_wave", -1)) and wave > 0 and not no_pacing
+	var straggler := alive.size() == 1 and wave < waves.size() and wave_age > 4.0 and wave_size >= 3 and not no_overlap and not hold
 	if cue_wait > 0.0 and wave == 0:
 		cue_wait -= dt
 		return
 	if alive.is_empty() or straggler:
+		if hold and not breathed:
+			breathed = true; wave_delay = float(z.get("breather_delay", 4.0))
 		wave_delay -= dt
 		if wave_delay > 0.0: return
 		if wave < waves.size():
@@ -198,7 +205,7 @@ func _check_skip(p: Vector3) -> void:
 func _begin(z: Dictionary) -> void:
 	_debug_say(z)
 	active = true; wave_delay = float(z.get("first_wave_delay", 0.6)); wave_age = 0.0; wave_size = 0
-	cue_wait = -1.0
+	cue_wait = -1.0; breathed = false
 	Game.zone_entered.emit(z.id)
 	var cut_lines: bool = z.get("kind", "") == "boss" and _cuts_on()
 	if not cut_lines:
@@ -312,8 +319,12 @@ func _spawn_spot(r: Rect2, y: float, a: float) -> Vector3:
 	var fwd: Vector3 = Game.cam.forward()
 	var best := c
 	var best_s := -INF
-	for k in 8:
-		var aa := a + randf_range(-0.9, 0.9) if k > 0 else a
+	# (unstick: the first try is floor-checked too, and a few more are tried if none of the first eight is
+	# open floor; it used to drop bots on a container roof or into a gap now and then. `--no-unstick`: as before)
+	var tries := 8 if no_unstick else 16
+	for k in tries:
+		if k >= 8 and best_s > -INF: break
+		var aa := a + randf_range(-0.9, 0.9) * (1.0 if k < 8 else 2.5) if k > 0 else a
 		var rr := rad * (randf_range(0.6, 1.2) if k > 0 else 1.0)
 		var q := r.get_center() + Vector2(cos(aa), sin(aa)) * rr
 		q = q.clamp(r.position + Vector2(1.5, 1.5), r.end - Vector2(1.5, 1.5))
@@ -321,7 +332,7 @@ func _spawn_spot(r: Rect2, y: float, a: float) -> Vector3:
 		var dist := d.length()
 		var s := -absf(dist - 11.0) * 0.3 + (d.normalized().dot(Vector2(fwd.x, fwd.z)) * 2.0 if dist > 0.1 else -9.0)
 		if dist < 6.0: s -= 10.0
-		if k > 0 and not _floor_at(Vector3(q.x, y, q.y)): continue
+		if (k > 0 or not no_unstick) and not _floor_at(Vector3(q.x, y, q.y)): continue
 		if s > best_s: best_s = s; best = q
 	return Vector3(best.x, y, best.y)
 

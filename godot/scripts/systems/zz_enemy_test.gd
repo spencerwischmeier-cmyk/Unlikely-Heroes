@@ -32,10 +32,15 @@ extends Node
 ##   --et-nojump          the autoplayer doesn't hop Spot Welder beads
 ##   --et-notrip          zone mode on turbines / mast: travel between switches is instant (no trip time)
 ##   --et-noedge          the autoplayer doesn't step back from the arena edge (tests the boss arena lip)
+##   --et-oldedge         zone mode on a raised fight deck (the Roof Gardens): the old edge rule (walk at the target,
+##                        which may hover out over the drop) and no put-back after a fall (a fall off the Gardens
+##                        respawned Vesk on a terrace checkpoint below, and he walked off it again and again)
 ##   --et-bot             a simple autoplayer fights: aims at the nearest bot, fires, strafes, dashes away
 ##                        (a bot it can't see from the camera counts as 6 m further off, so it shoots the hornet
 ##                        in view rather than a roller behind a stall; `--et-blind` keeps plain nearest-first)
 ##                        from fusing rollers and locked-on hornets, wrenches rollers that get close
+##   --et-noflank         the autoplayer keeps shooting a Scrap Hoarder's wall from where it is (the old way) instead
+##                        of closing in round the side and wrenching it
 ##   --et-diag            every few seconds print where each live bot is relative to Vesk (range, height, line of sight)
 ##   --et-weak            handicap the autoplayer toward an average player: slow, wobbly aim, fires in bursts,
 ##                        no dodge dashes, no Vent Lance / Dodger ping / boss-kit tricks (balance runs)
@@ -73,6 +78,8 @@ var max_shake := 0.0      # settings check: peak camera trauma
 var flash_jump := 0.0     # biggest one-frame jump in a boss lamp / Chief beacon glow (flashing lights setting)
 var flash_last := {}
 var downs := 0
+var last_kill_t := 0.0
+var bot_hits := 0         # hits Vesk landed on bots (Game.bot_hit), in the summary line
 var flash_n := 0          # frames where a glow jumped by more than 2 (a strobe makes many)
 
 func _ready() -> void:
@@ -95,10 +102,14 @@ func _ready() -> void:
 	weak = flags.has("weak")
 	Engine.set_meta("et_log", true)
 	Snd.line_started.connect(func(id, _sp, txt): if String(id).begins_with("dodger_call"): print("[enemy-test] dodger: ", txt))
-	Game.player_fell.connect(func(): print("[enemy-test] vesk fell off, last pos ", ap_last, " respawn ", Game.player.respawn_pos, " arena ", arena))
+	Game.player_fell.connect(func():
+		falls += 1
+		print("[enemy-test] vesk fell off, last pos ", ap_last, " respawn ", Game.player.respawn_pos, " arena ", arena)
+		_zone_putback())
 	Game.player_downed.connect(func(): downs += 1; print("[enemy-test] vesk knocked out"))
 	Game.player_hurt.connect(func(h): hurts += 1; print("[enemy-test] vesk hurt, hull ", h, " t=", snappedf(float(n) / Engine.physics_ticks_per_second, 0.01)))
-	Game.bot_killed.connect(func(b, _p, k): kills += 1; print("[enemy-test] killed ", k, " returned_to_sender=", b.get_meta("returned_to_sender", false)))
+	Game.bot_killed.connect(func(b, _p, k): kills += 1; last_kill_t = float(n) / Engine.physics_ticks_per_second; print("[enemy-test] killed ", k, " returned_to_sender=", b.get_meta("returned_to_sender", false)))
+	Game.bot_hit.connect(func(_b, _a): bot_hits += 1)
 	Game.slam_landed.connect(func(hit): print("[enemy-test] slam landed hit=", hit, " t=", snappedf(float(n) / Engine.physics_ticks_per_second, 0.01)))
 	Game.shot_parried.connect(func(): print("[enemy-test] parry t=", snappedf(float(n) / Engine.physics_ticks_per_second, 0.01)))
 	Game.close_call.connect(func(): print("[enemy-test] close call t=", snappedf(float(n) / Engine.physics_ticks_per_second, 0.01)))
@@ -185,8 +196,15 @@ func _check_done() -> void:
 	if mode == "zone" and Game.combat:
 		print("[balance] zone %s diff %s weak %s upg %s result %s fight_t %.1f dmg %d downs %d hits %d kills %d max_hull %d sprockets %d" % [zone_id, Game.combat.diff().name,
 			flags.has("weak"), not Game.data.unlocked.keys().filter(func(k): return String(k).begins_with("hull_plate")).is_empty(), why,
-			t - zone_t0 if zone_t0 >= 0.0 else -1.0, Game.combat.dmg_taken, downs, hurts, kills, Game.combat.max_hull, Game.nuts()] + (" deck_exits %d" % deck_exits) + (" travels %d" % travels))
-	print("[enemy-test] done (%s) t=%.2f kills %d vesk hits %d hops %d flank dashes %d%s" % [why, t, kills, hurts, ap_hops, ap_flanks, (" deck exits %d" % deck_exits) if deck.size.x > 0.0 else ""])
+			t - zone_t0 if zone_t0 >= 0.0 else -1.0, Game.combat.dmg_taken, downs, hurts, kills, Game.combat.max_hull, Game.nuts()] + (" deck_exits %d" % deck_exits) + (" travels %d" % travels) + (" falls %d" % falls))
+	var us: Node = Game.main.get_node_or_null("Unstick")
+	print("[enemy-test] done (%s) t=%.2f kills %d bot hits %d vesk hits %d hops %d flanks %d zone exits %d unstick moves %d calls %d%s" % [why, t, kills, bot_hits, hurts, ap_hops, ap_flanks, ap_outs,
+		int(us.moves) if us else 0, int(us.calls) if us else 0, (" deck exits %d" % deck_exits) if deck.size.x > 0.0 else ""])
+	if why == "time cap" and Game.player:     # what was left (a stalled fight: where the last bots are stuck)
+		var pp0: Vector3 = Game.player.global_position
+		for b in get_tree().get_nodes_in_group("bots"):
+			if b.dead: continue
+			print("[enemy-test] left: %s at %s d=%.1f seen=%s state=%s (last kill %.0f s before the cap)" % [b.kind(), b.global_position.snapped(Vector3(0.1, 0.1, 0.1)), (b.global_position - pp0).length(), _ap_sees(b), b.get("state"), t - last_kill_t])
 	if not pol_stats.is_empty(): print("[enemy-test] boss polish: ", pol_stats)
 	if not kit_stats.is_empty(): print("[enemy-test] boss kit: ", kit_stats, " vents ", Game.combat.vents, " airbursts ", Game.combat.airbursts, " punches ", Game.combat.punches, " locked volleys ", Game.combat.locked_volleys)
 	if Game.combat:
@@ -224,6 +242,8 @@ func _physics_process(dt: float) -> void:
 				nan_seen = true; print("[diag] non-finite transform: ", nd.get_path(), " parent ", nd.get_parent().get_script().resource_path if nd.get_parent().get_script() else nd.get_parent().name); break
 	if flags.has("diag") and n % 240 == 0 and Game.player:     # --et-diag: every 4 s, where the live bots are relative to Vesk
 		var pp0: Vector3 = Game.player.global_position
+		var cb = Game.combat
+		print("[diag] t=%d vesk at %s locked %s weapon %s cool %.2f heat %.2f over %s fire %s" % [n / 60, pp0.snapped(Vector3(0.1, 0.1, 0.1)), Game.input_locked, cb.current, cb.cool, cb.heat, cb.overheated, Input.is_action_pressed("fire")])
 		var sp := Game.main.get_world_3d().direct_space_state
 		for b in get_tree().get_nodes_in_group("bots"):
 			if b.dead: continue
@@ -235,7 +255,7 @@ func _physics_process(dt: float) -> void:
 			var cam_los: String = "true" if hc.is_empty() else "blocked by %s" % (hc.collider as Node).name
 			var mv := ""
 			if b is CharacterBody3D: mv = " v=%.1f wall=%s" % [Vector2(b.velocity.x, b.velocity.z).length(), (b as CharacterBody3D).is_on_wall()]
-			print("[diag] t=%d %s d=%.1f dy=%.1f hp=%.1f los=%s cam=%s state=%s%s" % [n / 60, b.kind(), (b.global_position - pp0).length(), b.global_position.y - pp0.y, b.hp, h.is_empty(), cam_los, b.get("state"), mv])
+			print("[diag] t=%d %s at %s d=%.1f dy=%.1f hp=%.1f los=%s cam=%s state=%s%s" % [n / 60, b.kind(), b.global_position.snapped(Vector3(0.1, 0.1, 0.1)), (b.global_position - pp0).length(), b.global_position.y - pp0.y, b.hp, h.is_empty(), cam_los, b.get("state"), mv])
 	_check_done()
 	if flags.has("god") and Game.combat: Game.combat.hull = Game.combat.max_hull
 	if boss and is_instance_valid(boss):
@@ -302,6 +322,7 @@ var zone_id := ""
 var zone_done := false
 var zone_t0 := -1.0
 var zone_placed := false
+var zone_spot := Vector3.ZERO     # where zone mode put Vesk in (and puts him back if he wanders out for good)
 
 ## zone mode: wait for the story to head to the zone, then put Vesk in it (the story starts it as he enters)
 func _zone_setup() -> void:
@@ -319,11 +340,12 @@ func _zone_step() -> void:
 		zone_placed = true
 		var r: Rect2 = z.rect
 		arena = r
-		print("[balance] zone %s kind '%s' waves %s" % [zone_id, z.get("kind", ""), z.get("waves", z.get("guards", []))])
+		print("[balance] zone %s kind '%s' waves %s rect %s" % [zone_id, z.get("kind", ""), z.get("waves", z.get("guards", [])), r])
 		var cr := get_tree().get_nodes_in_group("crate")
 		print("[balance] crates in the level: %d (big %d)" % [cr.size(), cr.filter(func(x): return x.get("big")).size()])
 		var c := r.get_center()
-		_place_player(Vector3(c.x, float(z.get("y", 0.0)) + 0.3, c.y + r.size.y * 0.25), PI)
+		zone_spot = Vector3(c.x, float(z.get("y", 0.0)) + 0.3, c.y + r.size.y * 0.25)
+		_place_player(zone_spot, PI)
 		if zone_id == "mast_pylon":     # the railed pylon deck: as chief mode, put the autoplayer back if it walks off
 			var pc := r.get_center()
 			deck = r; deck_y = float(z.get("y", 0.0)); deck_spot = Vector3(pc.x - 2.5, deck_y + 0.1, pc.y + 0.5)
@@ -474,11 +496,22 @@ func _autoplay(dt: float) -> void:
 		elif Game.story and Game.story.index >= 0 and Game.story.index < Game.story.zones.size():   # a story fight (e.g. --story-from=mast_pylon)
 			arena = (Game.story.zones[Game.story.index].rect as Rect2).grow(3.5)
 	var em := minf(4.5, minf(arena.size.x, arena.size.y) * 0.3)
+	if _raised_zone(): em = 2.0     # an open roof: a player notices the drop late, and steps back from it then
 	var edge := arena.size.x > 0.0 and not small and not arena.grow(-em).has_point(Vector2(pp.x, pp.z)) and not flags.has("noedge")
 	if perch:     # a small perch (the spire lookout): plant the feet, no strafing off the edge
 		_ap_hold("move_left", false); _ap_hold("move_right", false); edge = false
 	if edge and mode == "skirmish": _ap_hold("move_left", false); _ap_hold("move_right", false)
-	if edge and act_zone:
+	# zone mode: wandered right out of the fight (backed off over the conveyor bridge, say): walk back to the
+	# middle of the zone, as a player would, instead of pushing at the bots through a fence
+	var out := edge and mode == "zone" and not act_zone and not arena.grow(2.0).has_point(Vector2(pp.x, pp.z))
+	if out and not ap_out: ap_out = true; ap_outs += 1; print("[enemy-test] left the zone at ", pp.snapped(Vector3(0.1, 0.1, 0.1)), ": heading back in")
+	elif not out and ap_out and arena.grow(-em).has_point(Vector2(pp.x, pp.z)): ap_out = false; ap_out_t = 0.0
+	if ap_out:
+		ap_out_t += dt
+		if ap_out_t > 8.0:     # a fence in the way: the walk back is the traversal test's job, put it back in
+			print("[enemy-test] still out of the zone after 8 s: put back")
+			_place_player(zone_spot, Game.cam.yaw); ap_out = false; ap_out_t = 0.0
+	if (edge and (act_zone or _raised_zone())) or ap_out:
 		# activate zones spread over small piers: at the edge, step back in toward the middle of the pier
 		# (not toward the target, which may be a hornet out over the drop)
 		var cf: Vector3 = -Game.cam.camera.global_basis.z; cf.y = 0.0
@@ -522,6 +555,13 @@ func _autoplay(dt: float) -> void:
 	elif best.has_method("walled_from") and best.walled_from(pp):
 		ap_strafe_t = maxf(ap_strafe_t, 0.4)
 		if not weak and ap_dash_cd <= 0.0 and bd < 10.0: Input.action_press("dash"); ap_dash_cd = 1.5; ap_flanks += 1
+		if not flags.has("noflank") and not edge:
+			# flank as a player is told to: close in while circling (up close a strafe outruns the wall's turn),
+			# shooting as soon as the side opens, and wrench it if still facing it (the melee below scatters the scrap)
+			_ap_hold("move_forward", bd > 3.2); _ap_hold("move_back", false)
+			_ap_hold("move_left", ap_strafe < 0.0); _ap_hold("move_right", ap_strafe > 0.0)
+			if not ap_walled: ap_walled = true; ap_flanks += 1
+	else: ap_walled = false
 	# --et-slam: every few seconds near a ground bot: jump, double jump, slam down onto it
 	if flags.has("slam"):
 		ap_slam_t -= dt
@@ -568,6 +608,10 @@ func _ap_deck(pp: Vector3) -> bool:
 ## Scrap Hoarder rings: if Vesk stands in one, step out (away from its centre). The strong autoplayer moves
 ## as soon as the rings show; a weak one only once the scrap is in the air, and only on most throws.
 var ap_flanks := 0
+var ap_out := false       # zone mode: outside the zone, walking back to its middle
+var ap_outs := 0
+var ap_out_t := 0.0
+var ap_walled := false    # flanking a Scrap Hoarder's wall right now (counted once per approach)
 var ap_ring_skip := {}
 func _ap_rings(pp: Vector3, _dt: float) -> bool:
 	var esc := Vector3.ZERO
@@ -603,6 +647,23 @@ func _ap_rings(pp: Vector3, _dt: float) -> bool:
 ## (the spire lookout) it leans into the crank against the gusts, wrenches it at point blank and never dodge-dashes.
 var perch := false
 var act_zone := false
+
+## zone mode: a story fight on a raised deck with open drops round it (the Roof Gardens, 8.8 m up)
+func _raised_zone() -> bool:
+	if mode != "zone" or flags.has("oldedge") or deck.size.x > 0.0 or not Game.story or not Game.story.active or Game.story.current_id() != zone_id: return false
+	var z: Dictionary = Game.story.zones[Game.story.index]
+	return z.get("kind", "") == "" and float(z.get("y", 0.0)) >= 2.0
+
+## after a fall off a raised fight deck, a player climbs back up to the fight: the autoplayer is put back on it
+## (the fall's hull point still counts) instead of fighting from wherever the last checkpoint was
+func _zone_putback() -> void:
+	if not _raised_zone() or zone_spot == Vector3.ZERO: return
+	var z: Dictionary = Game.story.zones[Game.story.index]
+	var rp: Vector3 = Game.player.respawn_pos
+	if (z.rect as Rect2).grow(2.0).has_point(Vector2(rp.x, rp.z)) and absf(rp.y - float(z.get("y", 0.0))) < 2.0: return
+	_place_player(zone_spot, Game.player.face_yaw)
+
+var falls := 0
 var travels := 0
 var ap_wait := 0.0
 var trip_sw: Node3D = null
