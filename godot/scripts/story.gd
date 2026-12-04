@@ -61,6 +61,7 @@ var switched := 0
 var finished := false
 var debug_auto := false  # --story-auto: throws switches / clears fights by itself (flow test)
 var debug_t := 0.0
+var debug_said := -1   # --story-auto: the last zone index it printed
 var boss_pos := Vector3.ZERO
 var boss_dropped := false
 var boss_zone: Dictionary = {}
@@ -193,6 +194,7 @@ func _check_skip(p: Vector3) -> void:
 		return
 
 func _begin(z: Dictionary) -> void:
+	_debug_say(z)
 	active = true; wave_delay = float(z.get("first_wave_delay", 0.6)); wave_age = 0.0; wave_size = 0
 	cue_wait = -1.0
 	var cue: String = z.get("first_wave_cue", "")
@@ -372,6 +374,14 @@ func _boss_down(z: Dictionary, p: Vector3) -> void:
 	Game.level_complete.emit(Game.data.level)
 	Game.cutscene_started.emit("outro")
 
+## --story-auto: print each zone once. Also called from _begin(), since a zone that shares its area with the one
+## before (junkyard / dodger_launch, docks / turbines) starts the moment Vesk is already standing in it.
+func _debug_say(z: Dictionary) -> void:
+	if not debug_auto or debug_said == index: return
+	debug_said = index
+	var kind: String = z.get("kind", "")
+	print("[story-auto] zone %d %s (%s): %s" % [index, z.id, kind if kind != "" else "fight", z.get("objective", "")])
+
 ## Flow test (--story-auto): teleports the player into each zone, then throws its switches or
 ## destroys its bots, printing each step. Stops at the boss.
 func _debug_step(dt: float, z: Dictionary) -> void:
@@ -381,7 +391,7 @@ func _debug_step(dt: float, z: Dictionary) -> void:
 	var kind: String = z.get("kind", "")
 	if not active:
 		var c: Vector2 = z.rect.get_center()
-		print("[story-auto] zone %d %s (%s): %s" % [index, z.id, kind if kind != "" else "fight", z.get("objective", "")])
+		_debug_say(z)
 		if kind == "boss": debug_auto = false; print("[story-auto] teleporting into the boss arena, auto off")
 		Game.player.global_position = Vector3(c.x, z.get("y", 0.0) + 0.3, c.y); Game.player.velocity = Vector3.ZERO
 		return
