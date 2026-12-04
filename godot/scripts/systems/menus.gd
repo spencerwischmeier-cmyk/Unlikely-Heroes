@@ -1124,17 +1124,20 @@ func _fallback_checkpoint() -> Variant:
 ## src: the area file whose finds_on() says the finds are built at all
 const FIND_AREAS := [
 	{ name = "THE JUNKYARD", islands = ["junkyard", "junk_halt"], zones = ["junk_crash", "junkyard", "dodger_launch"],
-		keys = ["junk:lucky_clank", "junk:tram_roof"], src = "res://scripts/level/areas/w_junk_opening.gd" },
+		keys = ["junk:lucky_clank", "junk:tram_roof"], src = "res://scripts/level/areas/w_junk_opening.gd",
+		more = ["junk:crash_board"], more_src = "res://scripts/level/areas/x_sky_polish.gd" },
 	{ name = "DOCK PLAZA", islands = ["plaza", "plaza_park"], zones = ["plaza", "sp_drum"],
 		keys = ["plaza:busker", "plaza:lookout"], src = "res://scripts/level/areas/w_plaza_polish.gd" },
 	{ name = "CARGO DOCKS", islands = ["pier_a", "pier_b", "pier_c", "pier_d", "depot", "berth"], zones = ["docks", "turbines", "sp_lift"],
-		keys = ["docks:scale", "docks:shelf"], src = "res://scripts/level/areas/w_plaza_polish.gd" },
+		keys = ["docks:scale", "docks:shelf"], src = "res://scripts/level/areas/w_plaza_polish.gd",
+		more = ["docks:cards"], more_src = "res://scripts/level/areas/x_sky_polish.gd" },
 	{ name = "MARKET TERRACE", islands = ["terrace", "tier2", "tier3", "tier4"], zones = ["terrace"],
 		keys = ["terrace:steamer", "terrace:pepper"], src = "res://scripts/level/areas/w_terrace_polish.gd" },
 	{ name = "ROOF GARDENS", islands = ["gardens", "promenade", "conservatory", "hive_grove"], zones = ["gardens"],
 		keys = ["gardens:topiary", "gardens:koi"], src = "res://scripts/level/areas/w_terrace_polish.gd" },
 	{ name = "SIGNAL MAST", islands = ["gallery", "mast_landing", "dish_deck", "mast_cable_station", "mast_terminal"], zones = ["mast_climb", "mast_pylon", "mast"],
-		keys = ["pylon:phone", "pylon:perch"], src = "res://scripts/level/areas/w_yard_polish.gd" },
+		keys = ["pylon:phone", "pylon:perch"], src = "res://scripts/level/areas/w_yard_polish.gd",
+		more = ["mast:radio"], more_src = "res://scripts/level/areas/x_sky_polish.gd" },
 	{ name = "CRANE YARD", islands = ["yard_gate", "yard_row", "yard_pen", "arena", "yard_foundry", "causeway", "causeway_2"], zones = ["yard_gate", "yard_row", "yard"],
 		keys = ["yard:clock", "yard:unit42", "yard:suggest"], src = "res://scripts/level/areas/w_yard_polish.gd" },
 ]
@@ -1188,13 +1191,18 @@ func _area_at(p: Vector3) -> int:
 func _finds(i: int, col = null) -> Vector2i:
 	var f := 0; var n := 0
 	for j in FIND_AREAS.size():
-		if (i >= 0 and j != i) or not _area_finds_on(FIND_AREAS[j]): continue
-		for k in FIND_AREAS[j].keys:
+		if i >= 0 and j != i: continue
+		var a: Dictionary = FIND_AREAS[j]
+		var ks: Array = []
+		if _area_finds_on(a): ks.append_array(a.keys)
+		# finds a later polish pass added to the same area (x_sky_polish.gd), with their own off switch
+		if a.has("more") and _area_finds_on({ src = a.more_src }): ks.append_array(a.more)
+		for k in ks:
 			n += 1
 			if _found(k, col): f += 1
 	return Vector2i(f, n)
 
-## the pause card's "where am I" line: e.g. "DOCK PLAZA", "FINDS HERE 1/2", "ALL FINDS 5/15"
+## the pause card's "where am I" line: e.g. "DOCK PLAZA", "FINDS HERE 1/2", "ALL FINDS 5/18"
 func _where_line() -> Array:
 	var i := _area_at(Game.player.global_position) if Game.player else -1
 	var all := _finds(-1)

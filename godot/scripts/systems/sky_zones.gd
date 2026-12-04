@@ -13,6 +13,10 @@ extends Node
 ## pier after the first turbine comes online, and sends Vesk up the spire catwalk for the last crank. Each
 ## breaker gets a painted keep-clear ring the size of the jam radius, lit with the turbine's state (amber while
 ## it spins up, flashing red when a bot jams it, cyan once online), so "keep bots off the breaker" has a shape.
+## Sky polish (`--no-sky-polish` / `--no-sky-fight-polish`, level/areas/x_sky_polish.gd): a squad called in by a
+## breaker waits (up to 6 s) for a story line (the arrival talk, Dodger's call-outs) to finish, and the turbine's
+## spin-up idles at a third until its squad is down on the pier, so the jam fight still happens when the first
+## breaker is thrown during the arrival lines.
 
 const Device := preload("res://scripts/device.gd")
 
@@ -32,6 +36,10 @@ var upd_t := 0.0
 var demo := false
 var polish := not OS.get_cmdline_user_args().has("--no-late-polish")
 var said_jam := false
+var sky_polish := not (OS.get_cmdline_user_args().has("--no-sky-polish") or OS.get_cmdline_user_args().has("--no-sky-fight-polish") \
+	or OS.get_cmdline_user_args().has("--no-spread"))
+const SQUAD_TALK_WAIT := 6.0     # sky polish: a squad waits at most this long for the cast to finish a line
+const SPIN_IDLE := 0.33          # sky polish: a spin-up idles here until its squad has dropped in
 
 static var _bulb: SphereMesh
 static var _bulb_mat: StandardMaterial3D
@@ -46,6 +54,7 @@ func _ready() -> void:
 	for s in a: if s.begins_with("--traverse"): off = true
 	if off: set_physics_process(false); return
 	Game.zone_cleared.connect(_on_cleared)
+	Snd.line_started.connect(func(id, _who, _txt): _line = String(id))
 	_setup.call_deferred()
 
 func _log(s: String) -> void:
@@ -130,7 +139,10 @@ func thrown(z: Dictionary, sw: Node3D) -> bool:
 		Snd.at("hz_magnet_charge", s.spot, -6, 0.05)
 		if Game.hud: Game.hud.toast_small("TURBINE %d SPINNING UP - KEEP BOTS OFF THE BREAKER" % (i + 1), C_CHARGE)
 		var sq: Dictionary = z.switches[i].get("squad", {})
-		if not sq.is_empty(): _squad(z, sq, 0.7)
+		s.waiting = false
+		if not sq.is_empty():
+			s.waiting = sky_polish and not (st and st.get("debug_auto"))
+			_squad(z, sq, 0.7, s)
 		_log("turbine %d thrown, hold %.1f" % [i, s.hold])
 		return true
 	if z.id == "mast":
@@ -141,10 +153,25 @@ func thrown(z: Dictionary, sw: Node3D) -> bool:
 		_log("mast crank %d (%d/%d)" % [i, done, total])
 	return false
 
-func _squad(z: Dictionary, sq: Dictionary, delay: float) -> void:
+## a story line (the cast's "sky_..." lines, not the crowd's or Dodger's barks) is playing or waiting its turn
+var _line := ""
+func _story_talk() -> bool:
+	if Snd.talking() and _line.begins_with("sky_"): return true
+	for id in Snd.voice_queue: if String(id).begins_with("sky_"): return true
+	return false
+
+func _squad(z: Dictionary, sq: Dictionary, delay: float, tb_s := {}) -> void:
 	var st: Node = Game.story
 	if st == null or st.get("debug_auto"): return
 	await get_tree().create_timer(delay).timeout
+	# sky polish: a breaker's squad not over the cast's lines (the arrival talk; the mast's deck guards wait for
+	# theirs in story.gd, and its cranks' squads keep their beat)
+	var waited := 0.0
+	while sky_polish and not tb_s.is_empty() and waited < SQUAD_TALK_WAIT and _story_talk():
+		await get_tree().create_timer(0.25).timeout
+		waited += 0.25
+	if waited > 0.0: _log("squad waited %.1f s for the talk" % waited)
+	if not tb_s.is_empty(): tb_s.waiting = false
 	if not st.active or st.index >= st.zones.size() or st.zones[st.index] != z: return
 	var L: Node = Game.level
 	var r: Rect2 = L.islands.get(sq.get("island", ""), Rect2())
@@ -197,6 +224,7 @@ func _spin(s: Dictionary, dt: float, st: Node) -> void:
 			if polish and not said_jam: said_jam = true; Snd.voice("sky_turbines_jam_1")
 	else:
 		s.prog = minf(1.0, s.prog + dt / maxf(0.1, s.hold))
+		if s.get("waiting", false): s.prog = minf(s.prog, SPIN_IDLE)
 	var L: Node = Game.level
 	if L and s.i < L.turbines.size(): L.turbines[s.i].spin = lerpf(0.08, 7.0, pow(s.prog, 1.5)) * (0.6 if jam else 1.0)
 	var snd := _snd(s)
