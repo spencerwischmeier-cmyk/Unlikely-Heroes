@@ -31,6 +31,9 @@ in final coordinates:
   beacons on the way in (`systems/wayfinding.gd`, a switch's `via`), three finds (the crash board, the turbine crew's
   card game, the request-line radio) and gulls by the breakers (live parts in `sky/sky_polish.gd`); `--no-sky-polish`,
   `--no-sky-fight-polish`, `--no-sky-discoveries`
+- `x_encounters.gd` the mid-game encounter mix (Pier A's lane rush past the hanging crate, the first turbine's ground
+  jammers, the terrace's welder opener, the gardens' last wave split in two beats, volt drums on Pier C; story.gd `at`
+  drop marks, hazards.gd `hazard_extra`); `--no-encounter-mix`, `--no-mix-docks|turbines|terrace|gardens|drums`
 - `w_secrets.gd` optional traversal secrets (wall-kick flue, slide-under sign, twin-line rail hop, pop line),
   each with a cache and a washer; `--no-secrets` leaves them out
 - `x_chaos.gd`   panic leftovers scattered inside the areas (`layout/scatter.gd` checks each against the geometry)
