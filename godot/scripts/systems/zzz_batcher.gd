@@ -322,20 +322,53 @@ func _arrays(m: Mesh, s: int) -> Array:
 	_arr_cache[key] = a
 	return a
 
-## a job's pieces as [mesh, surface, transform, tint] -> [vertex arrays, transform, tint]
+## A group's pieces are kept compact until their batch is built (web: ~13k pieces; one small Array with
+## a boxed transform per piece, twice over, held ~10 MB through the whole build): the nodes, and per
+## piece its surface and its multimesh instance (-1 for a plain mesh). Transform and tint are read from
+## the node when the batch is fetched.
+static func _group(mat: Material, mk: String, src: GeometryInstance3D) -> Dictionary:
+	return { mat = mat, mk = mk, src = src, nodes = [], surf = PackedInt32Array(), inst = PackedInt32Array() }
+
+static func _add(g: Dictionary, n: GeometryInstance3D, s: int, i: int) -> void:
+	g.nodes.append(n); g.surf.append(s); g.inst.append(i)   # (in place: an `as` cast would copy a packed array)
+
+static func _part_xf(g: Dictionary, k: int) -> Transform3D:
+	var n: GeometryInstance3D = g.nodes[k]
+	var i: int = g.inst[k]
+	if i < 0: return n.global_transform
+	return n.global_transform * (n as MultiMeshInstance3D).multimesh.get_instance_transform(i)
+
+static func _part_col(g: Dictionary, k: int) -> Color:
+	var i: int = g.inst[k]
+	if i < 0: return Color.WHITE
+	var mm := (g.nodes[k] as MultiMeshInstance3D).multimesh
+	return mm.get_instance_color(i) if mm.use_colors else Color.WHITE
+
+## a job's pieces -> [vertex arrays, transform into the batch's space, tint] (a job with a piece that
+## has gone since gets no parts: _upload drops it)
 func _fetch(job: Dictionary) -> void:
+	var g: Dictionary = job.g
 	var parts := []
-	for r in job.refs: parts.append([_arrays(r[0], r[1]), r[2], r[3]])
-	job.parts = parts
+	var keys := PackedStringArray()
+	var to_local := Transform3D(Basis(), -(job.origin as Vector3))
+	var ok := true
+	for k in (g.nodes as Array).size():
+		var n = g.nodes[k]
+		if not is_instance_valid(n) or not (n as Node).is_inside_tree(): ok = false; continue
+		var m := _mesh_of(n)
+		var s: int = g.surf[k]
+		keys.append(_arr_key(m, s))
+		if ok: parts.append([_arrays(m, s), to_local * _part_xf(g, k), _part_col(g, k)])
+	job.keys = keys
+	job.parts = parts if ok else []
 
 ## once a job is built: drop the vertex data no later job needs (web: only the surfaces still to be
 ## merged stay in memory, instead of every surface of the level at once; wasm memory never shrinks)
 func _release(job: Dictionary) -> void:
-	for r in job.refs:
-		var key := _arr_key(r[0], r[1])
+	for key in job.get("keys", PackedStringArray()):
 		_arr_uses[key] = int(_arr_uses.get(key, 1)) - 1
 		if _arr_uses[key] <= 0: _arr_cache.erase(key); _arr_uses.erase(key)
-	job.refs = []; job.parts = []
+	job.keys = PackedStringArray(); job.parts = []
 
 ## the worker group task while it runs (-1 otherwise): a level freed mid-build (quit, quit to title)
 ## waits for it, or the workers would keep reading this freed node ("Bad address index")
@@ -442,19 +475,19 @@ func _group_mm(c: Array, groups: Dictionary, need: Dictionary) -> bool:
 		var xf := mmi.global_transform * mm.get_instance_transform(i)
 		if absf(xf.basis.determinant()) < 1e-6: continue   # a hidden (zero-scale) instance draws nothing
 		n += 1
-		var col: Color = mm.get_instance_color(i) if mm.use_colors else Color.WHITE
 		var cell := Vector3i(floori(xf.origin.x / cs), floori(xf.origin.y / cs), floori(xf.origin.z / cs))
 		for s in nsurf:
 			var mat := _mm_mat(mmi, s)
 			var mk := _mat_key(mat)
 			var ks := "%s|%d|%s|%d|%d|%d" % [cell, int(cs), mk, mmi.cast_shadow, int(mmi.visibility_range_end), mmi.layers]
-			if not groups.has(ks): groups[ks] = { mat = mat, mk = mk, src = mmi, parts = [] }
-			groups[ks].parts.append([mmi, s, xf, col])
+			if not groups.has(ks): groups[ks] = _group(mat, mk, mmi)
+			_add(groups[ks], mmi, s, i)
 	need[mmi] = maxi(1, n * nsurf) if n > 0 else 1 << 30
 	return true
 
 func _merge() -> void:
 	Game.mem_mark("batcher starts")
+	if log_on: print("[batch] start: static %.1f MB" % (OS.get_static_memory_usage() / 1e6))
 	var t0 := Time.get_ticks_msec()
 	var groups := {}
 	var moved := 0
@@ -475,48 +508,55 @@ func _merge() -> void:
 			var mat := mi.get_active_material(s)
 			var mk := _mat_key(mat)
 			var ks := "%s|%d|%s|%d|%d|%d" % [cell, int(cs), mk, mi.cast_shadow, int(mi.visibility_range_end), mi.layers]
-			if not groups.has(ks): groups[ks] = { mat = mat, mk = mk, src = mi, parts = [] }
-			groups[ks].parts.append([mi, s, xf])
+			if not groups.has(ks): groups[ks] = _group(mat, mk, mi)
+			_add(groups[ks], mi, s, -1)
 	# a group is built when it merges two or more pieces, or holds a surface of a multi-surface piece
 	# (so that piece can go entirely); single-surface pieces alone in their group stay as they are.
 	var jobs: Array = []
 	var t_group := Time.get_ticks_msec() - t0
 	for ks in groups:
 		var g: Dictionary = groups[ks]
-		var build: bool = g.parts.size() >= 2
+		var np: int = (g.nodes as Array).size()
+		var build: bool = np >= 2
 		if not build:
-			for p in g.parts: if need.get(p[0], 1) > 1 or p[0] is MultiMeshInstance3D: build = true
+			for p in g.nodes: if need.get(p, 1) > 1 or p is MultiMeshInstance3D: build = true
 		if not build: continue
 		var mat: Material = g.mat
 		var sm := mat as StandardMaterial3D
 		# a batch holds at most MAX_VERTS vertices: a cell full of detailed props (up to ~160k vertices
 		# in one material) is split, so one batch's arrays stay a few MB while it is built (phone heap)
 		# and each piece keeps 16-bit indices
-		var chunks := [[]]
+		var cuts := PackedInt32Array([0])     # chunk k is pieces cuts[k] .. cuts[k + 1] - 1
 		var verts := 0
 		var max_verts := WEB_MAX_VERTS if OS.has_feature("web") else MAX_VERTS
-		for p in g.parts:
-			var pm := _mesh_of(p[0])
-			var n: int = (pm as ArrayMesh).surface_get_array_len(p[1]) if pm is ArrayMesh else 256   # primitives: a few hundred at most
-			if verts + n > max_verts and not chunks[-1].is_empty(): chunks.append([]); verts = 0
-			chunks[-1].append(p); verts += n
-		for chunk in chunks:
+		for k in np:
+			var pm := _mesh_of(g.nodes[k])
+			var s: int = g.surf[k]
+			var n: int = (pm as ArrayMesh).surface_get_array_len(s) if pm is ArrayMesh else 256   # primitives: a few hundred at most
+			if verts + n > max_verts and k > cuts[-1]: cuts.append(k); verts = 0
+			verts += n
+			var key := _arr_key(pm, s)
+			_arr_uses[key] = int(_arr_uses.get(key, 0)) + 1
+		cuts.append(np)
+		for c in cuts.size() - 1:
+			var a: int = cuts[c]
+			var b: int = cuts[c + 1]
 			# (src: a piece of this chunk, for the draw settings; an earlier chunk's pieces may be freed by then)
-			var cg: Dictionary = g if chunks.size() == 1 else { mat = g.mat, mk = g.mk, src = chunk[0][0], parts = chunk }
-			var origin: Vector3 = (chunk[0][2] as Transform3D).origin
-			var job := { g = cg, origin = origin, refs = [], parts = [], out = null,
+			var cg: Dictionary = g if cuts.size() == 2 else { mat = g.mat, mk = g.mk, src = g.nodes[a],
+				nodes = (g.nodes as Array).slice(a, b), surf = (g.surf as PackedInt32Array).slice(a, b), inst = (g.inst as PackedInt32Array).slice(a, b) }
+			var job := { g = cg, origin = _part_xf(cg, 0).origin, keys = PackedStringArray(), parts = [], out = null,
 				want_t = (sm.normal_enabled and not sm.uv1_triplanar) if sm else true,
 				want_c = sm.vertex_color_use_as_albedo if sm else false }
-			for p in chunk:
-				var m := _mesh_of(p[0])
-				job.refs.append([m, p[1], Transform3D(Basis(), -origin) * (p[2] as Transform3D), p[3] if p.size() > 3 else Color.WHITE])
-				var key := _arr_key(m, p[1])
-				_arr_uses[key] = int(_arr_uses.get(key, 0)) + 1
 			jobs.append(job)
 	var t_fetch := Time.get_ticks_msec() - t0 - t_group
+	if log_on: print("[batch] planned %d jobs: static %.1f MB" % [jobs.size(), OS.get_static_memory_usage() / 1e6])
 	# the jobs hold what they need: let the grouping go (every piece's transform, for the whole level)
 	var n_cands := cands.size()
 	groups.clear(); cands.clear()
+	if log_on:
+		var np := 0
+		for j in jobs: np += (j.g.nodes as Array).size()
+		print("[batch] %d parts in jobs, after grouping freed: static %.1f MB" % [np, OS.get_static_memory_usage() / 1e6])
 	# the heavy part (moving every vertex into the batch's space) runs on worker threads where the
 	# platform has them, otherwise a few ms per frame
 	_jobs = jobs
@@ -557,6 +597,7 @@ func _merge() -> void:
 	var made: int = st.made
 	var dropped: int = st.dropped
 	_jobs = []; _arr_cache.clear(); _arr_uses.clear()
+	if log_on: print("[batch] built: static %.1f MB, peak %.1f MB" % [OS.get_static_memory_usage() / 1e6, OS.get_static_memory_peak_usage() / 1e6])
 	if log_on: print("[batch] timings: group %d ms, fetch %d ms, build+upload %d ms" % [t_group, t_fetch, t_build])
 	if log_on: print("[batch] %d batches replace %d of %d pieces (%d moved/hidden, skipped) in %d ms" % [made, dropped, n_cands, moved, Time.get_ticks_msec() - t0])
 	Game.mem_mark("batcher done")
@@ -568,7 +609,7 @@ func _merge() -> void:
 func _upload(job: Dictionary, root: Node3D, need: Dictionary, gone: Dictionary, st: Dictionary) -> void:
 	var g: Dictionary = job.g
 	var ok: bool = job.out != null
-	for p in g.parts: if not is_instance_valid(p[0]) or not (p[0] as Node).is_inside_tree(): ok = false
+	for p in g.nodes: if not is_instance_valid(p) or not (p as Node).is_inside_tree(): ok = false
 	if not ok:
 		job.out = null; job.parts = []
 		return
@@ -585,8 +626,8 @@ func _upload(job: Dictionary, root: Node3D, need: Dictionary, gone: Dictionary, 
 	out.position = job.origin
 	root.add_child(out)
 	st.made += 1
-	for p in g.parts:
-		var mi: GeometryInstance3D = p[0]
+	for p in g.nodes:
+		var mi: GeometryInstance3D = p
 		gone[mi] = int(gone.get(mi, 0)) + 1
 		if gone[mi] == need.get(mi, 1):
 			st.dropped += 1
