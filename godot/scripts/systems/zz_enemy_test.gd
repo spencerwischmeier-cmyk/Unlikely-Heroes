@@ -32,6 +32,9 @@ extends Node
 ##   --et-nojump          the autoplayer doesn't hop Spot Welder beads
 ##   --et-notrip          zone mode on turbines / mast: travel between switches is instant (no trip time)
 ##   --et-noedge          the autoplayer doesn't step back from the arena edge (tests the boss arena lip)
+##   --et-oldedge         zone mode on a raised fight deck (the Roof Gardens): the old edge rule (walk at the target,
+##                        which may hover out over the drop) and no put-back after a fall (a fall off the Gardens
+##                        respawned Vesk on a terrace checkpoint below, and he walked off it again and again)
 ##   --et-bot             a simple autoplayer fights: aims at the nearest bot, fires, strafes, dashes away
 ##                        (a bot it can't see from the camera counts as 6 m further off, so it shoots the hornet
 ##                        in view rather than a roller behind a stall; `--et-blind` keeps plain nearest-first)
@@ -95,7 +98,10 @@ func _ready() -> void:
 	weak = flags.has("weak")
 	Engine.set_meta("et_log", true)
 	Snd.line_started.connect(func(id, _sp, txt): if String(id).begins_with("dodger_call"): print("[enemy-test] dodger: ", txt))
-	Game.player_fell.connect(func(): print("[enemy-test] vesk fell off, last pos ", ap_last, " respawn ", Game.player.respawn_pos, " arena ", arena))
+	Game.player_fell.connect(func():
+		falls += 1
+		print("[enemy-test] vesk fell off, last pos ", ap_last, " respawn ", Game.player.respawn_pos, " arena ", arena)
+		_zone_putback())
 	Game.player_downed.connect(func(): downs += 1; print("[enemy-test] vesk knocked out"))
 	Game.player_hurt.connect(func(h): hurts += 1; print("[enemy-test] vesk hurt, hull ", h, " t=", snappedf(float(n) / Engine.physics_ticks_per_second, 0.01)))
 	Game.bot_killed.connect(func(b, _p, k): kills += 1; print("[enemy-test] killed ", k, " returned_to_sender=", b.get_meta("returned_to_sender", false)))
@@ -185,7 +191,7 @@ func _check_done() -> void:
 	if mode == "zone" and Game.combat:
 		print("[balance] zone %s diff %s weak %s upg %s result %s fight_t %.1f dmg %d downs %d hits %d kills %d max_hull %d sprockets %d" % [zone_id, Game.combat.diff().name,
 			flags.has("weak"), not Game.data.unlocked.keys().filter(func(k): return String(k).begins_with("hull_plate")).is_empty(), why,
-			t - zone_t0 if zone_t0 >= 0.0 else -1.0, Game.combat.dmg_taken, downs, hurts, kills, Game.combat.max_hull, Game.nuts()] + (" deck_exits %d" % deck_exits) + (" travels %d" % travels))
+			t - zone_t0 if zone_t0 >= 0.0 else -1.0, Game.combat.dmg_taken, downs, hurts, kills, Game.combat.max_hull, Game.nuts()] + (" deck_exits %d" % deck_exits) + (" travels %d" % travels) + (" falls %d" % falls))
 	print("[enemy-test] done (%s) t=%.2f kills %d vesk hits %d hops %d flank dashes %d%s" % [why, t, kills, hurts, ap_hops, ap_flanks, (" deck exits %d" % deck_exits) if deck.size.x > 0.0 else ""])
 	if not pol_stats.is_empty(): print("[enemy-test] boss polish: ", pol_stats)
 	if not kit_stats.is_empty(): print("[enemy-test] boss kit: ", kit_stats, " vents ", Game.combat.vents, " airbursts ", Game.combat.airbursts, " punches ", Game.combat.punches, " locked volleys ", Game.combat.locked_volleys)
@@ -324,6 +330,7 @@ func _zone_step() -> void:
 		print("[balance] crates in the level: %d (big %d)" % [cr.size(), cr.filter(func(x): return x.get("big")).size()])
 		var c := r.get_center()
 		_place_player(Vector3(c.x, float(z.get("y", 0.0)) + 0.3, c.y + r.size.y * 0.25), PI)
+		zone_spot = Vector3(c.x, float(z.get("y", 0.0)) + 0.3, c.y + r.size.y * 0.25)
 		if zone_id == "mast_pylon":     # the railed pylon deck: as chief mode, put the autoplayer back if it walks off
 			var pc := r.get_center()
 			deck = r; deck_y = float(z.get("y", 0.0)); deck_spot = Vector3(pc.x - 2.5, deck_y + 0.1, pc.y + 0.5)
@@ -474,11 +481,12 @@ func _autoplay(dt: float) -> void:
 		elif Game.story and Game.story.index >= 0 and Game.story.index < Game.story.zones.size():   # a story fight (e.g. --story-from=mast_pylon)
 			arena = (Game.story.zones[Game.story.index].rect as Rect2).grow(3.5)
 	var em := minf(4.5, minf(arena.size.x, arena.size.y) * 0.3)
+	if _raised_zone(): em = 2.0     # an open roof: a player notices the drop late, and steps back from it then
 	var edge := arena.size.x > 0.0 and not small and not arena.grow(-em).has_point(Vector2(pp.x, pp.z)) and not flags.has("noedge")
 	if perch:     # a small perch (the spire lookout): plant the feet, no strafing off the edge
 		_ap_hold("move_left", false); _ap_hold("move_right", false); edge = false
 	if edge and mode == "skirmish": _ap_hold("move_left", false); _ap_hold("move_right", false)
-	if edge and act_zone:
+	if edge and (act_zone or _raised_zone()):
 		# activate zones spread over small piers: at the edge, step back in toward the middle of the pier
 		# (not toward the target, which may be a hornet out over the drop)
 		var cf: Vector3 = -Game.cam.camera.global_basis.z; cf.y = 0.0
@@ -603,6 +611,24 @@ func _ap_rings(pp: Vector3, _dt: float) -> bool:
 ## (the spire lookout) it leans into the crank against the gusts, wrenches it at point blank and never dodge-dashes.
 var perch := false
 var act_zone := false
+var zone_spot := Vector3.ZERO     # zone mode: where Vesk was put into the zone (raised decks: put back here after a fall)
+
+## zone mode: a story fight on a raised deck with open drops round it (the Roof Gardens, 8.8 m up)
+func _raised_zone() -> bool:
+	if mode != "zone" or flags.has("oldedge") or deck.size.x > 0.0 or not Game.story or not Game.story.active or Game.story.current_id() != zone_id: return false
+	var z: Dictionary = Game.story.zones[Game.story.index]
+	return z.get("kind", "") == "" and float(z.get("y", 0.0)) >= 2.0
+
+## after a fall off a raised fight deck, a player climbs back up to the fight: the autoplayer is put back on it
+## (the fall's hull point still counts) instead of fighting from wherever the last checkpoint was
+func _zone_putback() -> void:
+	if not _raised_zone() or zone_spot == Vector3.ZERO: return
+	var z: Dictionary = Game.story.zones[Game.story.index]
+	var rp: Vector3 = Game.player.respawn_pos
+	if (z.rect as Rect2).grow(2.0).has_point(Vector2(rp.x, rp.z)) and absf(rp.y - float(z.get("y", 0.0))) < 2.0: return
+	_place_player(zone_spot, Game.player.face_yaw)
+
+var falls := 0
 var travels := 0
 var ap_wait := 0.0
 var trip_sw: Node3D = null
