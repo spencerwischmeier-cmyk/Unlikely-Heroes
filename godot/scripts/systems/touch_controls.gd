@@ -12,6 +12,7 @@ extends Node
 ## Shows on touch devices (see device.gd), or as soon as the screen is touched.
 
 const Device := preload("res://scripts/device.gd")
+const C24 := preload("res://scripts/combat24.gd")
 const HD := preload("res://scripts/ui/hud_draw.gd")
 
 const LOOK_SENS := 0.0058          # radians per screen unit dragged
@@ -326,6 +327,7 @@ func _touch_move(i: int, p: Vector2) -> void:
 		var d: Vector2 = p - look_ids[i]
 		look_ids[i] = p
 		var cam = Game.cam
+		drag_acc += d
 		if cam and "yaw" in cam:
 			cam.yaw -= d.x * LOOK_SENS
 			cam.pitch = clampf(cam.pitch - d.y * LOOK_SENS * 0.8 * (-1.0 if cam.invert_y else 1.0), -0.7, 0.55)
@@ -421,11 +423,17 @@ func _process(dt: float) -> void:
 		_pad_sig = sig; pad.queue_redraw()
 
 ## pull the view gently toward the bot closest to the crosshair
+var drag_acc := Vector2.ZERO        # look drag since the last assist step (combat24)
+var assist_bot: Node3D = null       # the bot the assist pulls toward (combat24)
+var assist_free := 0.0              # combat24: > 0 after a drag away from the bot, no pull
+var assist_los_t := 0.0
+var assist_los := true
 func _aim_assist(dt: float) -> void:
 	var cam = Game.cam
 	if cam == null or not cam.has_method("aim_dir"): return
 	var st: float = cam.assist_strength if "assist_strength" in cam else 1.0   # settings: off / low / full / strong
 	if st <= 0.0: return
+	if C24.assist_break: _aim_assist24(dt, cam, st); return
 	var from: Vector3 = cam.camera.global_position
 	var fwd: Vector3 = cam.aim_dir()
 	var best: Node3D = null
@@ -443,6 +451,53 @@ func _aim_assist(dt: float) -> void:
 	var want_pitch := asin(clampf(to2.y, -1.0, 1.0))
 	var k := 1.0 - exp(-6.0 * st * dt)
 	cam.yaw += angle_difference(cam.yaw, want_yaw) * k
+	cam.pitch = lerpf(cam.pitch, clampf(want_pitch, -0.7, 0.55), k * 0.6)
+
+## combat24 (`--no-assist-break`): the bot nearest the crosshair, nearer bots weighing more (as on the pad), the
+## one already pulled toward kept unless another is clearly closer to the crosshair; no pull toward a bot behind a
+## wall; and a drag away from the bot lets go of it for 0.3 s so the thumb wins straight away.
+func assist_pick(cam) -> Node3D:
+	var from: Vector3 = cam.camera.global_position
+	var fwd: Vector3 = cam.aim_dir()
+	var st: float = cam.assist_strength if "assist_strength" in cam else 1.0
+	var best: Node3D = null
+	var best_a := ASSIST_CONE * (1.3 if st > 1.0 else 1.0)
+	for b in get_tree().get_nodes_in_group("bots"):
+		if not (b is Node3D) or b.get("dead") or not b.has_method("center"): continue
+		var to: Vector3 = b.center() - from
+		var dist := to.length()
+		if dist > ASSIST_RANGE or dist < 1.0: continue
+		var a := fwd.angle_to(to)
+		if a > best_a: continue
+		a *= clampf(dist / 12.0, 0.6, 1.0)
+		if b == assist_bot: a -= 0.025
+		if a < best_a: best_a = a; best = b
+	return best
+
+func _aim_assist24(dt: float, cam, st: float) -> void:
+	var drag := drag_acc; drag_acc = Vector2.ZERO
+	var best := assist_pick(cam)
+	if best != assist_bot: assist_bot = best; assist_los_t = 0.0; assist_free = 0.0
+	if best == null: return
+	var from: Vector3 = cam.camera.global_position
+	assist_los_t -= dt
+	if assist_los_t <= 0.0:
+		assist_los_t = 0.1
+		var q := PhysicsRayQueryParameters3D.create(from, best.center()); q.collision_mask = 1
+		if Game.player: q.exclude = [Game.player.get_rid()]
+		assist_los = get_viewport().get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+	if not assist_los: return
+	var to2: Vector3 = (best.center() - from).normalized()
+	var want_yaw := atan2(to2.x, to2.z)
+	var dy := angle_difference(cam.yaw, want_yaw)
+	# the drag turns the view by -drag.x * LOOK_SENS: away from the bot when that has the other sign to dy
+	# (as a turn rate, so it doesn't depend on the frame rate: 0.3 rad/s is a slow, deliberate drag)
+	if absf(drag.x) * LOOK_SENS > 0.3 * dt and -drag.x * dy < 0.0: assist_free = 0.3
+	assist_free -= dt
+	if assist_free > 0.0: return
+	var want_pitch := asin(clampf(to2.y, -1.0, 1.0))
+	var k := 1.0 - exp(-6.0 * st * dt)
+	cam.yaw += dy * k
 	cam.pitch = lerpf(cam.pitch, clampf(want_pitch, -0.7, 0.55), k * 0.6)
 
 # ------------------------------------------------------------------ drawing
