@@ -246,15 +246,18 @@ const CALLS := {
 	"chief_fried": [["Ha! Fried his circuits on the junction! Hit him now!"], ["Zapped! Now!", "Extra crispy!", "Crackly! Get him!"]],
 	"chief_flattened": [["Dropped the counterweight on him! He's seeing stars!"], ["Squashed! Hit him!", "Pancaked!"]],
 	"boss_quake": [["It's rearing up! Jump the shockwaves, jump!"], ["Jump! Jump!", "Shockwaves! Up, up!", "Rings again! Hop!"]],
+	# crane_polish.gd (--no-boss-polish): the last stand's Live Deck, and the blown fuse after it
+	"boss_deck": [["The deck's going live! Get on a dark plate, or jump up on a block!"], ["Deck's sparking! Dark plates!", "The floor is live! Get up high!"]],
+	"boss_drained": [["It blew its own fuse! Hit it now!"], ["Fuse is out! Now!"]],
 }
-const CALL_GAP := {"chief_seen": 999.0, "chief_rally": 9.0, "chief_dazed": 8.0, "chief_down": 999.0, "chief_shield": 14.0, "chief_medic": 999.0, "chief_fried": 8.0, "chief_flattened": 8.0, "welder_seen": 25.0, "patch_seen": 25.0, "hoarder_seen": 25.0, "hoarder_scatter": 12.0, "welder_vent": 10.0, "plated_seen": 25.0, "plated_crack": 12.0, "boss_phase2": 999.0, "boss_quake": 6.0}
-const CALL_FACE := {"chief_seen": "surprised", "chief_rally": "angry", "chief_dazed": "happy", "chief_down": "happy", "chief_shield": "angry", "chief_medic": "surprised", "chief_fried": "happy", "chief_flattened": "happy", "welder_seen": "surprised", "patch_seen": "surprised", "hoarder_seen": "surprised", "hoarder_scatter": "happy", "welder_vent": "happy", "plated_seen": "surprised", "plated_crack": "happy", "boss_phase2": "surprised", "boss_quake": "surprised"}
+const CALL_GAP := {"chief_seen": 999.0, "chief_rally": 9.0, "chief_dazed": 8.0, "chief_down": 999.0, "chief_shield": 14.0, "chief_medic": 999.0, "chief_fried": 8.0, "chief_flattened": 8.0, "welder_seen": 25.0, "patch_seen": 25.0, "hoarder_seen": 25.0, "hoarder_scatter": 12.0, "welder_vent": 10.0, "plated_seen": 25.0, "plated_crack": 12.0, "boss_phase2": 999.0, "boss_quake": 6.0, "boss_deck": 6.0, "boss_drained": 8.0}
+const CALL_FACE := {"chief_seen": "surprised", "chief_rally": "angry", "chief_dazed": "happy", "chief_down": "happy", "chief_shield": "angry", "chief_medic": "surprised", "chief_fried": "happy", "chief_flattened": "happy", "welder_seen": "surprised", "patch_seen": "surprised", "hoarder_seen": "surprised", "hoarder_scatter": "happy", "welder_vent": "happy", "plated_seen": "surprised", "plated_crack": "happy", "boss_phase2": "surprised", "boss_quake": "surprised", "boss_deck": "surprised", "boss_drained": "happy"}
 static var _no_calls := OS.get_cmdline_user_args().has("--no-dodger-calls")
 ## voice file kind per call (`--no-call-voice`: text only, as before). The Spot Welder and Crew Chief calls are
 ## art/voice_dodger_fight_calls.py (`--no-new-voice3` leaves just those as text).
 ## combat events Vesk also has a line for (vesk_calls.gd kind)
 const VESK_SHARED := {"plated_crack": "crack"}
-const CALL_VOICE := {"plated_seen": "plated", "plated_crack": "crack", "boss_phase2": "phase2", "boss_quake": "quake", "patch_seen": "patch", "hoarder_seen": "hoarder", "hoarder_scatter": "scatter",
+const CALL_VOICE := {"boss_deck": "deck", "boss_drained": "drained", "plated_seen": "plated", "plated_crack": "crack", "boss_phase2": "phase2", "boss_quake": "quake", "patch_seen": "patch", "hoarder_seen": "hoarder", "hoarder_scatter": "scatter",
 	"welder_seen": "welder", "welder_vent": "vent", "chief_seen": "chief", "chief_rally": "rally", "chief_dazed": "dazed",
 	"chief_down": "down", "chief_shield": "shield", "chief_medic": "medic", "chief_fried": "fried", "chief_flattened": "flattened"}
 static var _no_call_voice := OS.get_cmdline_user_args().has("--no-call-voice")
@@ -272,9 +275,9 @@ func _on_combat_event(kind: String, _at: Vector3) -> void:
 			call_cd[kind] = now + float(CALL_GAP.get(kind, 10.0))
 			if randf() < 0.4: get_tree().create_timer(3.4).timeout.connect(_follow_up.bind(kind))
 			return
-	if not first and kind != "boss_quake" and randf() > 0.6: return
+	if not first and kind not in ["boss_quake", "boss_deck"] and randf() > 0.6: return
 	# a warning always gets through; chatter waits for a quiet moment
-	if kind != "boss_quake" and Snd.voice_player and Snd.voice_player.playing:
+	if kind not in ["boss_quake", "boss_deck"] and Snd.voice_player and Snd.voice_player.playing:
 		# the phase change is worth waiting for: try again once the current line is over
 		# (so is the first sighting of a new enemy: the "how to beat it" line)
 		var rk := "retry_" + kind
@@ -287,10 +290,10 @@ func _on_combat_event(kind: String, _at: Vector3) -> void:
 	var i := randi() % set_.size()
 	# voiced (audio/voice/dodger_<kind>_<n>, art/voice_dodger_calls.py): Snd.voice shows the same line as the subtitle
 	var vid := "dodger_%s%s_%d" % [CALL_VOICE.get(kind, kind), "First" if first else "", i + 1]
-	if not _no_call_voice and Snd.has_voice(vid): Snd.voice(vid, kind == "boss_quake")
+	if not _no_call_voice and Snd.has_voice(vid): Snd.voice(vid, kind == "boss_quake" or (kind == "boss_deck" and not first))   # (the first waits for Grudd)
 	else: Snd.line_started.emit("dodger_call_" + kind, "dodger", set_[i])
 	_emote(CALL_FACE.get(kind, "surprised"), 1.6)
-	if kind != "boss_quake": bark_cd = maxf(bark_cd, 3.0)
+	if kind not in ["boss_quake", "boss_deck"]: bark_cd = maxf(bark_cd, 3.0)
 	# a first sighting's "how to beat it" line is a teaching moment: the director spaces hints after it
 	if first and kind.ends_with("_seen"): preload("res://scripts/systems/teach.gd").note("call_" + kind, 4.5)
 

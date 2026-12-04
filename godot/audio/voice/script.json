@@ -220,6 +220,15 @@
  ["cs_sh_dodger_2","dodger","[reading aloud, chirpy] Little stamp on the back. Inspected and approved. [beat, a bit puzzled] Huh. Who inspects the inspectors?"],
  ["cs_sh_vesk_3","vesk","[low, gruff] Ride home first. Questions later."]
 ],
+"boss_polish": [
+ ["bp_grudd_overtime","grudd","[crackly loudspeaker, furious] Unit Seven! You're on OVERTIME! Put the whole deck on the mains!"],
+ ["dodger_deckFirst_1","dodger","[alarmed] The deck's going live! Get on a dark plate, or jump up on a block!"],
+ ["dodger_deck_1","dodger","[urgent] Deck's sparking! Dark plates!"],
+ ["dodger_deck_2","dodger","[shouting] The floor is live! Get up high!"],
+ ["dodger_drainedFirst_1","dodger","[excited] It blew its own fuse! Hit it now!"],
+ ["dodger_drained_1","dodger","[urgent] Fuse is out! Now!"],
+ ["bp_vesk_clockout","vesk","[gruff, satisfied] And... clocked out."]
+],
 "dodger": {
  "pingFirst": ["[excited] Ooh, new trick! Hit my ping button and I'll sniff out bots, shiny stuff, and which way we're going!"],
  "ping": ["[upbeat] Ping! Got 'em marked.", "[playful] Boop! Everybody light up.", "[smug] Scanning... yep. Trouble."],

@@ -19,7 +19,7 @@ extends Node
 ##   tour    the whole boss fight in order: intro, a magnet slam, the phase change, a jib sweep that
 ##           Vesk double-jumps over, then a ride up the track rail into the cab (good with --et-snap)
 ## Extra flags:
-##   --et-force=<attack>  boss always picks this attack (slam, spray, crew, sweep, quake)
+##   --et-force=<attack>  boss always picks this attack (slam, spray, crew, sweep, quake; deck once Overtime is done)
 ##   --et-god             Vesk's hull is refilled every frame
 ##   --et-grind           (phase 2) put Vesk on the track rail each time it unlocks: tests the cab strike
 ##   --et-wrench          Vesk wrenches any roller that gets close (tests Return to Sender)
@@ -187,6 +187,7 @@ func _check_done() -> void:
 			flags.has("weak"), not Game.data.unlocked.keys().filter(func(k): return String(k).begins_with("hull_plate")).is_empty(), why,
 			t - zone_t0 if zone_t0 >= 0.0 else -1.0, Game.combat.dmg_taken, downs, hurts, kills, Game.combat.max_hull, Game.nuts()] + (" deck_exits %d" % deck_exits) + (" travels %d" % travels))
 	print("[enemy-test] done (%s) t=%.2f kills %d vesk hits %d hops %d flank dashes %d%s" % [why, t, kills, hurts, ap_hops, ap_flanks, (" deck exits %d" % deck_exits) if deck.size.x > 0.0 else ""])
+	if not pol_stats.is_empty(): print("[enemy-test] boss polish: ", pol_stats)
 	if not kit_stats.is_empty(): print("[enemy-test] boss kit: ", kit_stats, " vents ", Game.combat.vents, " airbursts ", Game.combat.airbursts, " punches ", Game.combat.punches, " locked volleys ", Game.combat.locked_volleys)
 	if Game.combat:
 		var c = Game.combat
@@ -241,6 +242,7 @@ func _physics_process(dt: float) -> void:
 		var s := "%s p%d" % [boss.state, boss.phase]
 		state_t += dt
 		if boss.get("fin") and is_instance_valid(boss.fin): kit_stats = boss.fin.stats
+		if boss.get("pol") and is_instance_valid(boss.pol): pol_stats = boss.pol.stats
 		if s != last:
 			last = s; state_t = 0.0; seen[boss.state] = true
 			print("[enemy-test] t=%.2f boss %s hp %.0f" % [float(n) / Engine.physics_ticks_per_second, s, boss.hp])
@@ -250,7 +252,7 @@ func _physics_process(dt: float) -> void:
 		if flags.has("trick"): _trick(dt)
 		if flags.has("jump") and boss.state in ["sweep", "sweep_end"]: _jump_over()
 		elif jump_phase != 0: jump_phase = 0; Input.action_release("jump")
-		if flags.has("kill") and boss.state not in ["off", "intro", "rip", "dying"]:
+		if flags.has("kill") and boss.state not in ["off", "intro", "rip", "dying", "overtime", "deck"]:     # (lets the polish beats play out)
 			kill_t -= dt
 			if kill_t <= 0.0: kill_t = 0.25; boss.damage(4.0, boss.center(), Vector3.ZERO)
 		if flags.has("grind") and boss.phase == 2 and not boss.rail.locked and not Game.player.riding and boss.state in ["idle", "spray", "crew"]:
@@ -329,6 +331,7 @@ func _zone_step() -> void:
 			arena = r.grow(1.5)
 	if zone_placed and boss == null and st.get("boss") and is_instance_valid(st.boss) and st.boss_dropped: boss = st.boss
 var kit_stats := {}
+var pol_stats := {}
 var ap_ping := 0
 var ap_strafe := 1.0
 var ap_strafe_t := 0.0
@@ -514,7 +517,8 @@ func _autoplay(dt: float) -> void:
 			if to_me.length() < 3.0 and to_me.dot(sh.vel) > 0.0: threat = true
 	if threat and ap_dash_cd <= 0.0 and not weak and not perch: Input.action_press("dash"); ap_dash_cd = 0.7     # no dodge dash off a perch
 	# Scrap Hoarder: get out of the landing rings; flank a scrap wall (keep strafing one way, dash round it)
-	if not edge and _ap_rings(pp, dt): pass
+	if _ap_deck(pp): pass
+	elif not edge and _ap_rings(pp, dt): pass
 	elif best.has_method("walled_from") and best.walled_from(pp):
 		ap_strafe_t = maxf(ap_strafe_t, 0.4)
 		if not weak and ap_dash_cd <= 0.0 and bd < 10.0: Input.action_press("dash"); ap_dash_cd = 1.5; ap_flanks += 1
@@ -536,6 +540,30 @@ func _autoplay(dt: float) -> void:
 	# a switch right under Vesk's nose (bolts would fly past it): whack it with the wrench, as a player would
 	var sw_close: bool = act_zone and perch and best in Game.story.switches and bd < 1.8 and n % 30 < 6
 	_ap_hold("melee", sw_close or (best.has_method("_launch") and bd < 2.3 and best.get("state") == "chase") or (best.has_method("walled_from") and bd < 2.5))
+
+## Crane Bot Live Deck (chars/crane_polish.gd): step sideways onto a dark plate while the plates under Vesk tell.
+## The strong autoplayer moves at once; a weak one reacts 0.7 s into the tell, and misses one tell in four.
+var ap_deck_skip := {}
+func _ap_deck(pp: Vector3) -> bool:
+	if boss == null or not is_instance_valid(boss) or boss.get("pol") == null or not is_instance_valid(boss.pol): return false
+	var pol: Node = boss.pol
+	var sx: float = pol.safe_x(pp)
+	if sx == INF: return false
+	if weak:
+		if pol.ph == "tell" and float(pol.pt) < 0.7: return false
+		var key := "%d_%d" % [int(pol.deck_n), int(pol.pulse)]
+		if not ap_deck_skip.has(key): ap_deck_skip[key] = randf() < 0.25
+		if ap_deck_skip[key]: return false
+	if sx == pp.x:
+		for k in ["move_forward", "move_back", "move_left", "move_right"]: _ap_hold(k, false)
+		return true
+	var e := Vector3(signf(sx - pp.x), 0, 0)
+	var cf: Vector3 = -Game.cam.camera.global_basis.z; cf.y = 0.0
+	var cr: Vector3 = Game.cam.camera.global_basis.x; cr.y = 0.0
+	var f := cf.normalized().dot(e); var r2 := cr.normalized().dot(e)
+	_ap_hold("move_forward", f > 0.3); _ap_hold("move_back", f < -0.3)
+	_ap_hold("move_right", r2 > 0.3); _ap_hold("move_left", r2 < -0.3)
+	return true
 
 ## Scrap Hoarder rings: if Vesk stands in one, step out (away from its centre). The strong autoplayer moves
 ## as soon as the rings show; a weak one only once the scrap is in the air, and only on most throws.

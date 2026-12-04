@@ -84,6 +84,7 @@ var boss_dead_t := 0.0                 # SCRAPPED! stamp after a boss goes down
 var boss_dead_name := ""
 var boss_shards: Array = []            # { p, v, t } chips knocked off the bar
 var boss_phase2 := false
+var boss_polish := not OS.get_cmdline_user_args().has("--no-boss-polish")   # chars/crane_polish.gd: the Overtime notch
 var lvup := Control.new()
 var lv_t := 0.0                        # level-up card: counts down from LV_TIME
 var lv_id := ""
@@ -798,7 +799,7 @@ func _draw_boss() -> void:
 	var fill_in := clampf((boss_intro - 0.2) / 0.8, 0.0, 1.0)
 	var f := boss_frac * fill_in
 	if rage:
-		var tag := "ENRAGED"
+		var tag := "OVERTIME" if boss_frac <= 0.25 and boss_polish and boss_name == "CRANE BOT" else "ENRAGED"
 		var tw := head.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
 		var tr := Rect2(590 - tw - 20, 20, tw + 18, 20)
 		HD.panel(ci, tr, Color(1, 0.6, 0.3), 6, 0.12, a, Color(0.6, 0.12, 0.08, 0.95), Color(0.35, 0.05, 0.03, 0.95))
@@ -839,6 +840,14 @@ func _draw_boss() -> void:
 	var dm := Vector2(nx, br.end.y + 9)
 	ci.draw_colored_polygon(PackedVector2Array([dm + Vector2(0, -8), dm + Vector2(8, 0), dm + Vector2(0, 8), dm + Vector2(-8, 0)]), Color(HD.INK, a))
 	ci.draw_colored_polygon(PackedVector2Array([dm + Vector2(0, -6), dm + Vector2(6, 0), dm + Vector2(0, 6), dm + Vector2(-6, 0)]), Color(1, 0.6, 0.3, a) if rage else Color(0.55, 0.3, 0.3, a))
+	# boss polish: a second, smaller notch where the last stand (Overtime) starts
+	if boss_polish and boss_name == "CRANE BOT":
+		var qx := br.position.x + br.size.x * 0.25
+		ci.draw_line(Vector2(qx, br.position.y - 3), Vector2(qx, br.end.y + 3), Color(HD.INK, a), 4.0)
+		ci.draw_line(Vector2(qx, br.position.y - 1), Vector2(qx, br.end.y + 1), Color(0.55, 0.9, 1.0, a), 2.0)
+		var qm := Vector2(qx, br.end.y + 8)
+		ci.draw_colored_polygon(PackedVector2Array([qm + Vector2(0, -6), qm + Vector2(6, 0), qm + Vector2(0, 6), qm + Vector2(-6, 0)]), Color(HD.INK, a))
+		ci.draw_colored_polygon(PackedVector2Array([qm + Vector2(0, -4), qm + Vector2(4, 0), qm + Vector2(0, 4), qm + Vector2(-4, 0)]), Color(0.55, 0.9, 1.0, a) if boss_frac <= 0.25 else Color(0.3, 0.4, 0.5, a))
 	# flying chips
 	for sh in boss_shards:
 		var sp: Vector2 = Vector2(br.position.x + br.size.x * float(sh.f), br.get_center().y) + sh.v * float(sh.t)
