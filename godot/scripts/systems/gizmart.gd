@@ -8,6 +8,10 @@ extends Node
 ## Vesk's upgrades (systems/upgrades.gd) are sold here too: a kiosk lists the ones in its stock whose
 ## story gate is done, and the list scrolls past MAX_ROWS rows. `--no-upgrades` leaves only the weapons.
 ## Touch: drag the rows to scroll; tap a row to pick it, tap it again to buy (a drag never buys); BACK leaves.
+## UX pass (2026-12-04, `--no-ux-pass` turns it off): the Fix-It Fund's donations sit under their own "FIX-IT FUND"
+## header (gifts to the city: no power), the info line names the buy key for the device in hand, pressing an item
+## you already own says so (it used to do nothing), and a donation's thank-you reads in gold like a purchase.
+## Always on: one key press buys once (Space / pad A are both "jump" and "ui_accept": they used to buy twice).
 
 const ITEMS := {
 	"scatter_bloom": { name = "SCATTER BLOOM", price = 500, kind = "Weapon",
@@ -40,6 +44,10 @@ var scroll: ScrollContainer
 var shown := {}               # kiosk index -> ids listed last visit (new ones = a restock line)
 var font: Font
 var prev_mouse := Input.MOUSE_MODE_CAPTURED
+var ux := not OS.get_cmdline_user_args().has("--no-ux-pass")
+var _buy_frame := -1
+var fund_header: Control
+const HEADER_H := 46.0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -182,9 +190,21 @@ func _item(id: String) -> Dictionary:
 func _is_upgrade(id: String) -> bool:
 	return Upg.ITEMS.has(id)
 
+## one press, one buy: Space / pad A arrive both as "jump" (_shop_input) and as the row button's ui_accept press
+func _press_buy(id: String) -> void:
+	if _buy_frame == Engine.get_process_frames(): return
+	_buy_frame = Engine.get_process_frames()
+	_buy(id)
+
 func _buy(id: String) -> void:
 	var it: Dictionary = _item(id)
-	if it.is_empty() or Game.has(id): return
+	if it.is_empty(): return
+	if Game.has(id):
+		if ux:
+			info_text = _status(id)
+			Snd.play("ui_move", -6)
+			_refresh()
+		return
 	if Game.spend_nuts(int(it.price)):
 		Game.unlock(id)
 		Snd.play("shop_buy", -2)
@@ -195,6 +215,7 @@ func _buy(id: String) -> void:
 		Kit.flash(kiosks[open_i].node, "grin", Color(1, 0.9, 0.3), 12.0, 3.0, 0.8)
 		_mood(open_i, "excited", 2.0)
 		info_text = ("%s fitted to Vesk. Nice and snug." if _is_upgrade(id) else "%s: Skyharbor thanks you. No refunds." if Fund.ITEMS.has(id) else "%s added to your arsenal.") % it.name
+		if ux and Fund.ITEMS.has(id): info_text = "%s: Skyharbor thanks you. No refunds, lots of gratitude." % it.name
 		_fx_buy(id)
 	else:
 		Snd.play("shop_deny", -2)
@@ -221,7 +242,7 @@ func _shop_input() -> void:
 		if rows.size() > 0:
 			idx = clampi(idx + step, 0, rows.size() - 1); rows[idx].button.grab_focus(); Snd.play("ui_move", -8)
 	if Input.is_action_just_pressed("jump"):
-		for r in rows: if r.button == f: _buy(r.id)
+		for r in rows: if r.button == f: _press_buy(r.id)
 
 # ---------------------------------------------------------------- UI
 ## The shop window is drawn in code in the HUD's style (scripts/ui/hud_draw.gd): an animated
@@ -306,11 +327,17 @@ func _fill(stock: Array) -> void:
 	open_t = 0.0
 	_tap_sel = ""
 	var empty := StyleBoxEmpty.new()
+	fund_header = null
 	for id in stock:
 		var it: Dictionary = _item(id)
 		if it.is_empty(): continue
 		if _is_upgrade(id) and not Upg.available(id): continue
 		if Fund.ITEMS.has(id) and not Fund.available(id): continue
+		if ux and Fund.ITEMS.has(id) and fund_header == null:
+			fund_header = Control.new(); fund_header.custom_minimum_size = Vector2(W - 56, HEADER_H)
+			fund_header.mouse_filter = Control.MOUSE_FILTER_PASS
+			fund_header.draw.connect(_draw_fund_header)
+			list.add_child(fund_header)
 		var b := Button.new()
 		b.custom_minimum_size = Vector2(W - 56, ROW_H)
 		b.focus_mode = Control.FOCUS_ALL
@@ -324,9 +351,11 @@ func _fill(stock: Array) -> void:
 		list.add_child(b)
 		rows.append({ id = id, button = b })
 	var vis := mini(rows.size(), MAX_ROWS)
-	scroll.size = Vector2(W - 40, vis * (ROW_H + ROW_GAP) - ROW_GAP)
+	var list_h := vis * (ROW_H + ROW_GAP) - ROW_GAP
+	if fund_header and rows.size() <= MAX_ROWS: list_h += HEADER_H + ROW_GAP   # (all of it fits: no scroll for the header)
+	scroll.size = Vector2(W - 40, list_h)
 	scroll.scroll_vertical = 0
-	var h := ROWS_Y + vis * (ROW_H + ROW_GAP) + 92.0
+	var h := ROWS_Y + list_h + ROW_GAP + 92.0
 	_anchor(panel, Vector2(0.5, 0.5), Rect2(-W * 0.5, -h * 0.5, W, h))
 	panel.pivot_offset = Vector2(W * 0.5, h * 0.5)
 	wallet_shown = Game.nuts()
@@ -354,13 +383,23 @@ func _row_pressed(id: String) -> void:
 			var it := _item(id)
 			info_text = "%s: tap again to buy it." % it.name if not Game.has(id) else _status(id)
 			return
-	_buy(id)
+	_press_buy(id)
 
 func _status(id: String) -> String:
 	var it: Dictionary = _item(id)
-	if Game.has(id): return "%s is already yours. Gizmart remembers every customer." % it.name
-	if Game.nuts() >= int(it.price): return "%s costs %d sprockets. %s" % [it.name, it.price, "Tap it twice and it's yours." if Device.touch() else "Press buy and it's yours."]
-	return "You need %d more sprockets for the %s." % [int(it.price) - Game.nuts(), it.name]
+	if not ux:
+		if Game.has(id): return "%s is already yours. Gizmart remembers every customer." % it.name
+		if Game.nuts() >= int(it.price): return "%s costs %d sprockets. %s" % [it.name, it.price, "Tap it twice and it's yours." if Device.touch() else "Press buy and it's yours."]
+		return "You need %d more sprockets for the %s." % [int(it.price) - Game.nuts(), it.name]
+	var gift := Fund.ITEMS.has(id)
+	if Game.has(id):
+		if gift: return "You already chipped in for the %s. The city remembers. So does Gizmart." % it.name
+		return "%s is already yours. Gizmart remembers every customer." % it.name
+	var key := HintDev.pick({ kb = "Press SPACE or ENTER", pad = "Press A", touch = "Tap it again" })
+	if Game.nuts() >= int(it.price):
+		if gift: return "%s: %d sprockets to the Fix-It Fund. No power, just something nice for the city. %s to give." % [it.name, it.price, key]
+		return "%s costs %d sprockets. %s and it's yours." % [it.name, it.price, key]
+	return "You need %d more sprockets for the %s. Smash crates, beat bots and poke around for finds." % [int(it.price) - Game.nuts(), it.name]
 
 func _refresh() -> void:
 	wallet_pop = 1.0
@@ -402,6 +441,7 @@ func _tick_ui(dt: float) -> void:
 	confetti = confetti.filter(func(c): return c.life > 0.0)
 	panel.queue_redraw(); marquee.queue_redraw(); fx.queue_redraw()
 	for r in rows: r.button.queue_redraw()
+	if fund_header and is_instance_valid(fund_header) and open_t < 1.0: fund_header.queue_redraw()
 
 func _draw_panel() -> void:
 	var ci := panel
@@ -435,7 +475,7 @@ func _draw_panel() -> void:
 	HD.icon(ci, "sprocket", Vector2(wr.position.x + 4, wr.get_center().y), 17, GOLD, 1.0, t * 0.6)
 	ci.draw_set_transform(Vector2.ZERO)
 	# info line + controls
-	var iy := ROWS_Y + mini(rows.size(), MAX_ROWS) * (ROW_H + ROW_GAP) + 8.0
+	var iy := ROWS_Y + scroll.size.y + ROW_GAP + 8.0
 	# more rows below / above the fold: a bobbing arrow at the scroll edge
 	if rows.size() > MAX_ROWS:
 		var bar := scroll.get_v_scroll_bar()
@@ -450,7 +490,7 @@ func _draw_panel() -> void:
 			ci.draw_colored_polygon(PackedVector2Array([Vector2(ax - 11, ay2 + 6), Vector2(ax + 11, ay2 + 6), Vector2(ax, ay2 - 7)]), GREEN)
 	var info_col := Color(0.88, 1, 0.88)
 	if info_text.begins_with("You need") or info_text.begins_with("Not enough"): info_col = Color(1, 0.6, 0.5)
-	elif info_text.ends_with("arsenal.") or info_text.ends_with("snug."): info_col = GOLD
+	elif info_text.ends_with("arsenal.") or info_text.ends_with("snug.") or info_text.ends_with("gratitude."): info_col = GOLD
 	ci.draw_multiline_string(HD.body_font(), Vector2(34, iy + 20), info_text, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 68, 17, 2, info_col)
 	var pad: bool = Game.player != null and Game.player.get("using_pad") == true
 	var hx := 34.0
@@ -570,6 +610,16 @@ func _draw_row(b: Button, id: String) -> void:
 		HD.text(b, font, Vector2(pr.end.x - 14, pr.get_center().y + 11), str(it.price), 30, col.lightened(0.3), 2, 6, a)
 		if sel and not afford:
 			HD.text(b, HD.body_font(), Vector2(pr.get_center().x, pr.end.y + 14), "NEED %d MORE" % (int(it.price) - Game.nuts()), 12, Color(1, 0.6, 0.5), 1, 4, a)
+
+## the Fix-It Fund's header over its rows (UX pass): what these are, so nobody expects a weapon
+func _draw_fund_header() -> void:
+	var c := fund_header
+	var col := Color(1.0, 0.62, 0.8)
+	var a := clampf((open_t - 0.15) / 0.25, 0.0, 1.0)
+	var y := c.size.y * 0.5 + 8.0
+	var w := HD.text(c, font, Vector2(14, y), "FIX-IT FUND", 22, col, 0, 6, a)
+	var w2 := HD.text(c, HD.body_font(), Vector2(30 + w, y - 1), "gifts to the city: no power, all heart", 16, Color(0.95, 0.85, 0.92), 0, 4, a)
+	c.draw_line(Vector2(46 + w + w2, y - 7), Vector2(c.size.x - 24, y - 7), Color(col, 0.45 * a), 2.0)
 
 func _draw_fx() -> void:
 	for c in confetti:
