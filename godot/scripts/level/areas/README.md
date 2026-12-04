@@ -14,6 +14,11 @@ in final coordinates:
   the arrival lines, "Clear the bots off ..." objectives, no plaza banter over the drum chase, and four finds (the
   Tootle Cart, the clock-gallery lookout, the sky-fish weigh-in scale, the stowaway's shelf on Pier A; live parts in
   `plaza/plaza_polish.gd`); `--no-plaza-polish`, `--no-plaza-fight-polish`, `--no-plaza-discoveries`
+- `w_yard_polish.gd` the Relay Pylon (Crew Chief), Hold the Gate and Container Row polished for a first-time player:
+  waves that wait for the arrival lines and Grudd's PA, "what to do here" objectives, the gate's lines in order, a
+  mid-point breather in Container Row (story.gd `breather_wave`), rebalanced waves, and five finds (the lineman's
+  test phone, the storm-perch lookout, the gate punch clock, Unit Forty-Two, the suggestion box; live parts in
+  `yard/yard_polish.gd`); `--no-yard-polish`, `--no-yard-fight-polish`, `--no-yard-discoveries`
 - `w_secrets.gd` optional traversal secrets (wall-kick flue, slide-under sign, twin-line rail hop, pop line),
   each with a cache and a washer; `--no-secrets` leaves them out
 - `x_chaos.gd`   panic leftovers scattered inside the areas (`layout/scatter.gd` checks each against the geometry)
