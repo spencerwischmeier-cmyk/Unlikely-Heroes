@@ -52,6 +52,7 @@ func _ready() -> void:
 	burst_scale = 1.6; scrap_count = 18
 	stagger_time = 0.12
 	react_mass = 2.5     # flinches, but no staggers, wear or ledge falls (it has a boss bar)
+	turn_max = deg_to_rad(230.0)     # foes21: a big, heavy head turns slower (chars/foes21.gd, `--no-turn-weight`)
 	for c in get_children():
 		if c is CollisionShape3D:
 			var sh := SphereShape3D.new(); sh.radius = 0.55 * SCALE

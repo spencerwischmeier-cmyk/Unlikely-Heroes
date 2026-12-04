@@ -20,12 +20,14 @@ extends CharacterBody3D
 ## stall or wall without getting anywhere slides along it for a moment, toward the side that looks open (a
 ## couple of rays when it starts), and tries the other way if that is blocked too, instead of grinding there.
 ## can_relocate() says when the safety net may move a bot that is stuck out of sight anyway.
+## foes21 (chars/foes21.gd, `--no-foes21` / `--no-heavy-stop`): a heavy hit that doesn't kill gets a short hit-stop.
 
 signal died(bot)
 
 const ScrapBurst := preload("res://scripts/chars/scrap_burst.gd")
 const Device := preload("res://scripts/device.gd")
 const HitReact := preload("res://scripts/chars/hit_react.gd")
+const Foes21 := preload("res://scripts/chars/foes21.gd")
 
 var combat: Node3D
 var player: CharacterBody3D
@@ -225,6 +227,7 @@ func damage(amount: float, point: Vector3, dir: Vector3) -> bool:
 	if hp <= 0.0:
 		die()
 		return true
+	Foes21.heavy_hit(amount, react_mass)     # a heavy blow that didn't finish it still lands with a beat (foes21)
 	return false
 
 ## Patch Drone shield. Light hits are mostly soaked (a teal ping and "PATCHED" instead of a number);
