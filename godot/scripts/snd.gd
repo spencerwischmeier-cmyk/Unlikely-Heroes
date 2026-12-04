@@ -79,7 +79,30 @@ var new_voice4_off := OS.get_cmdline_user_args().has("--no-new-voice4")
 ## them; callers fall back to what they played before (Snd.alt).
 const NEW_SFX2 := ["hr_", "mk_"]
 var new_sfx2_off := OS.get_cmdline_user_args().has("--no-new-sfx2")
+## The 2026-12-04 in-game sound pass (audio20; art/mix_audit.py on story-auto and enemy-test logs, art/sfx_audio20.py):
+##  - MAX_INST is kept while the pool still has free players too (it only cut copies once all 20 were busy: the
+##    lancer's 8 shots a second rang 5 blasters and 6 tails at once and filled the 2D pool in 17% of a mixed fight,
+##    so the oldest sound of any kind, a hurt or a pickup, got cut)
+##  - FILE_TRIM: a few files recorded far hotter than their family (the Crane Bot's roar ~11 dB over any other
+##    call, the Spot Welder's steam, the overheat hiss over Vesk's own overheat line, skycar horns) and a few
+##    variants that sat 3-6 dB off the rest of their set (one swing in five, one metal step in nine went quiet)
+##  - variants (AUDIO20_FILES) for the most repeated single-file sounds: the blaster (345 plays in a boss fight),
+##    bolt impacts, armour tinks, the Crane Bot's armour clang; and new sounds for the Fix-It Fund fireworks and
+##    the wrench slam's landing (callers check has_sound, so they fall back to what they played before).
+## `--no-audio20` turns all of it off (and drops the new files).
+var audio20 := not OS.get_cmdline_user_args().has("--no-audio20")
+const AUDIO20_FILES := ["blaster_1", "blaster_2", "blaster_3", "impact_stone_1", "impact_stone_2", "impact_metal_1",
+	"impact_metal_2", "impact_wood_1", "impact_wood_2", "armor_tink_1", "armor_tink_2", "armor_tink_3", "boss_armor_clang_1",
+	"boss_armor_clang_2", "fw_launch_1", "fw_launch_2", "fw_burst_1", "fw_burst_2", "fw_burst_3", "slam_impact_1", "slam_impact_2"]
+## played file -> dB on top of the caller's level (audio20; levels from art/loudness_audit.py, mono files count +3)
+const FILE_TRIM := {"chars_crane_roar": -7.0, "chars_grudd_steam": -5.0, "overheat": -5.0, "mast_dish_powerup": -3.0,
+	"chars_dodger_worried": -3.0, "panic_skycar_honk_1": -5.0, "panic_skycar_honk_2": -6.0, "panic_skycar_zoom_2": -4.0,
+	"melee_swing": 4.0, "step_metal": 5.5, "hz_cover_chip_1": 3.0, "crate_break_2": 3.0, "boss_hiccup_2": 3.0,
+	"mk_awning_boing_2": 2.5, "slam_impact_1": 1.5}
 var snd_log := OS.get_cmdline_user_args().has("--snd-log")   # print every one-shot that plays (checks/tests)
+## `--mix-log` (audit): every 0.25 s, the one-shots ringing at once ("[mix] t count name@db ..."; 3D ones with
+## their distance to the camera) and which loops are up, for art/mix_audit.py to find pile-ups and repeats.
+var mix_log := OS.get_cmdline_user_args().has("--mix-log")
 func is_new(n: String, prefixes: Array = NEW_SFX) -> bool:
 	for p in prefixes: if n.begins_with(p): return true
 	return false
@@ -122,7 +145,8 @@ func _impact(depth: float, pos) -> void:
 const MAX_INST := {"step": 2, "blaster": 3, "bolt_hit": 3, "nut_pickup": 3, "melee_hit": 3, "debris": 2,
 	"explode_sub": 2, "hornet_buzz": 2, "roller_roll": 2, "crane_move": 2,
 	"hz_cover_chip": 2, "hz_short_zap": 2, "patch_chirp": 2, "job_card_hit": 3,
-	"hr_sputter": 1, "hr_panel_pop": 2, "hr_ledge_fall": 2, "hr_": 3, "mk_": 2}
+	"hr_sputter": 1, "hr_panel_pop": 2, "hr_ledge_fall": 2, "hr_": 3, "mk_": 2,
+	"blaster_tail": 3, "blaster_snap": 2, "impact_": 3, "armor_tink": 3, "boss_armor_clang": 3, "explode_small": 3, "fw_": 3}
 
 var streams := {}         # name -> AudioStream, or its path until first used (read with stream(n))
 var groups := {}          # name -> [variant names]
@@ -144,6 +168,8 @@ func _ready() -> void:
 		var n := f.trim_suffix(".import").trim_suffix(".remap")
 		if (n.ends_with(".ogg") or n.ends_with(".mp3")) and not streams.has(n.get_basename()):
 			streams[n.get_basename()] = DIR + n
+	if not audio20:
+		for n in AUDIO20_FILES: streams.erase(n)
 	if OS.get_cmdline_user_args().has("--no-lazy-sfx"):
 		for n in streams.keys(): stream(n)
 	_build_groups()
@@ -209,9 +235,12 @@ func _cap(n: String) -> int:
 
 ## a free player from a pool (or the one to cut: the oldest copy of this sound, else the oldest of all)
 func _free_player(arr: Array, n: String):
-	var same := []; var oldest = null; var oldest_t := -1.0
+	var same := []; var oldest = null; var oldest_t := -1.0; var idle = null
 	for p in arr:
-		if not p.playing: return p
+		if not p.playing:
+			if not audio20: return p
+			if idle == null: idle = p
+			continue
 		if p.get_meta("n", "") == n: same.append(p)
 		var t: float = p.get_playback_position()
 		if t > oldest_t: oldest_t = t; oldest = p
@@ -219,7 +248,7 @@ func _free_player(arr: Array, n: String):
 		var o = same[0]
 		for p in same: if p.get_playback_position() > o.get_playback_position(): o = p
 		return o
-	return oldest
+	return idle if idle != null else oldest
 
 func play(n: String, db := 0.0, pitch_var := 0.06, gap := 0.03, pitch_base := 1.0) -> void:
 	if n == "step_metal" and _dir(): n = "step_" + director.surface()
@@ -235,6 +264,7 @@ func play(n: String, db := 0.0, pitch_var := 0.06, gap := 0.03, pitch_base := 1.
 func _play2(c: String, db: float, pitch: float, key: String) -> void:
 	if c == "" or not streams.has(c): return
 	var p: AudioStreamPlayer = _free_player(pool, key)
+	if audio20: db += FILE_TRIM.get(c, 0.0)
 	p.stream = stream(c); p.volume_db = db; p.pitch_scale = pitch; p.set_meta("n", key); p.play()
 
 func at(n: String, pos: Vector3, db := 0.0, pitch_var := 0.08, gap := 0.03) -> void:
@@ -248,6 +278,7 @@ func at(n: String, pos: Vector3, db := 0.0, pitch_var := 0.08, gap := 0.03) -> v
 func _play3(c: String, pos: Vector3, db: float, pitch: float, key: String) -> void:
 	if c == "" or not streams.has(c): return
 	var p: AudioStreamPlayer3D = _free_player(pool3, key)
+	if audio20: db += FILE_TRIM.get(c, 0.0)
 	p.stream = stream(c); p.volume_db = db; p.pitch_scale = pitch; p.set_meta("n", key)
 	p.global_position = pos; p.play()
 
@@ -319,6 +350,7 @@ func fade_db(p: Node, target: float, step: float) -> float:
 	return cur
 
 func _process(dt: float) -> void:
+	if mix_log: _mix_sample()
 	for n in loops:
 		var p: AudioStreamPlayer = loops[n]
 		var target: float = (p.get_meta("want") + loop_extra.get(n, 0.0)) if p.get_meta("on") else -40.0
@@ -332,6 +364,21 @@ func _process(dt: float) -> void:
 		_hold_until = 0.0
 		voice_player.stop()
 		if not voice_queue.is_empty(): _voice_now(voice_queue.pop_front())
+
+var _mix_t := 0.0
+func _mix_sample() -> void:
+	var now := Time.get_ticks_msec() / 1000.0
+	if now - _mix_t < 0.25: return
+	_mix_t = now
+	var cam := get_viewport().get_camera_3d()
+	var out := []
+	for p in pool: if p.playing: out.append("%s@%.0f" % [p.get_meta("n", "?"), p.volume_db])
+	for p in pool3:
+		if p.playing: out.append("%s@%.0f/%.0fm" % [p.get_meta("n", "?"), p.volume_db, p.global_position.distance_to(cam.global_position) if cam else -1.0])
+	var lp := []
+	for n in loops: if loops[n].playing and loops[n].volume_db > -30.0: lp.append(n)
+	print("[mix] %.2f %d %s | %s | %s" % [now, out.size(), " ".join(out), ",".join(lp),
+		voice_player.stream.resource_path.get_file() if voice_player and voice_player.playing and voice_player.stream else "-"])
 
 # ---------- buses ----------
 func _bus(name_: String, send: String) -> int:
@@ -522,13 +569,25 @@ func voice(id: String, interrupt := false) -> float:
 	return (load(path) as AudioStream).get_length()
 
 ## A random line from a bark set like ("dodger", "spawn").
+## (audio20) never the set's last line twice running, and the hit barks rest BARK_GAP seconds between lines: a
+## story-auto boss fight on low hull had Dodger's three "low hull" lines 24 times and Vesk's "hurt" set 19 times.
+const BARK_GAP := {"dodger_low": 22.0, "dodger_hurt": 10.0, "vesk_hurt": 7.0, "vesk_empty": 8.0, "vesk_overheat": 10.0,
+	"dodger_fall": 6.0}
+var _bark_t := {}
+var _bark_last := {}
 func bark(who: String, kind: String, chance := 1.0) -> void:
 	if randf() > chance or (voice_player and voice_player.playing): return
+	var set_ := who + "_" + kind
+	var now := Time.get_ticks_msec() / 1000.0
+	if audio20 and now - float(_bark_t.get(set_, -99.0)) < float(BARK_GAP.get(set_, 0.0)): return
 	_load_script()
 	var ids := []
 	var pre := "%s_%s_" % [who, kind]
 	for k in script_lines: if k.begins_with(pre): ids.append(k)
-	if ids.size() > 0: voice(ids.pick_random())
+	if audio20 and ids.size() > 1: ids.erase(_bark_last.get(set_, ""))
+	if ids.size() > 0:
+		var id: String = ids.pick_random()
+		if voice(id) > 0.0: _bark_t[set_] = now; _bark_last[set_] = id
 
 func _ensure_voice() -> void:
 	if voice_player: return
@@ -576,6 +635,9 @@ func _play_hold() -> bool:
 	return true
 
 func _voice_now(id: String) -> void:
+	if snd_log and voice_player.playing and voice_player.stream and not (voice_player.stream is AudioStreamWAV):
+		print("[line-cut] %.1f %s at %.1f/%.1f s by %s" % [Time.get_ticks_msec() / 1000.0, voice_player.stream.resource_path.get_file(),
+			voice_player.get_playback_position(), voice_player.stream.get_length(), id])
 	voice_player.stream = load("res://audio/voice/%s.ogg" % id); voice_player.play()
 	var sp: String = script_lines.get(id, ["", ""])[0]
 	line_started.emit(id, sp, subtitle(id))

@@ -809,7 +809,10 @@ func slam_wave(origin: Vector3) -> bool:
 	FX.sparks(origin + Vector3(0, 0.2, 0), Color(1, 0.9, 0.6), 18, 6)
 	FX.shake(1.0 if any else 0.7)
 	if any: FX.stop(0.07)
-	Snd.play("land", 2); Snd.play("melee_hit", 0 if any else -6, 0.08, 0.0)
+	# (audio20: the slam's own wrench-into-deck impact over a softer landing thud, art/sfx_audio20.py)
+	if Snd.has_sound("slam_impact"):
+		Snd.play("slam_impact", -1, 0.05, 0.0); Snd.play("land", -3); Snd.play("melee_hit", -2 if any else -9, 0.08, 0.0)
+	else: Snd.play("land", 2); Snd.play("melee_hit", 0 if any else -6, 0.08, 0.0)
 	Game.slam_landed.emit(any)
 	return any
 

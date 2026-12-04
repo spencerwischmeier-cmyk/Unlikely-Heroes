@@ -149,7 +149,9 @@ func _rocket(i: int) -> void:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi); mi.global_position = from
 	rockets_fired += 1
-	Snd.at("cutscenes_factory_whistle" if Snd.has_sound("cutscenes_factory_whistle") else "jet", from, -14, 0.25, 0.0)
+	# (audio20: a firework's own launch whistle and burst crackle, art/sfx_audio20.py; else the factory whistle)
+	if Snd.has_sound("fw_launch"): Snd.at("fw_launch", from, -6, 0.12, 0.0)
+	else: Snd.at("cutscenes_factory_whistle" if Snd.has_sound("cutscenes_factory_whistle") else "jet", from, -14, 0.25, 0.0)
 	var tw := mi.create_tween()
 	tw.tween_property(mi, "global_position", top, 1.1).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tw.tween_callback(func():
@@ -160,7 +162,8 @@ func _burst(at: Vector3, col: Color) -> void:
 	FX._emit(at, FX._spark_mesh, FX._bill(col, 3.0), 44, 1.5, Vector2(7.0, 11.0), Vector3(0, -3.5, 0), Vector2(4.0, 7.0))
 	FX._emit(at, FX._fire_mesh, FX._bill(col.lightened(0.4), 2.0), 1, 0.3, Vector2.ZERO, Vector3.ZERO, Vector2(7.0, 7.0))
 	if randf() < 0.5: FX._emit(at, FX._spark_mesh, FX._bill(Color(1, 0.95, 0.8), 3.0), 18, 1.0, Vector2(3.0, 5.0), Vector3(0, -2.0, 0), Vector2(3.0, 5.0))
-	Snd.at("explode_small", at, -12, 0.2, 0.0)
+	if Snd.has_sound("fw_burst"): Snd.at("fw_burst", at, -4, 0.15, 0.0); Snd.at("explode_small", at, -20, 0.2, 0.0)
+	else: Snd.at("explode_small", at, -12, 0.2, 0.0)
 
 func _mat(col: Color) -> StandardMaterial3D:
 	var k := col.to_html()
