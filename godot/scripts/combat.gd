@@ -16,6 +16,8 @@ extends Node3D
 ##   seeker_hive    HIVE LOCK    keep holding fire to paint locks on bots near the crosshair, let go (or fill
 ##                               up) to send a homing drone at each lock, harder hitting, for one round  --no-hive-lock
 ## `--no-weapon-secondaries` turns all four off. Muzzle flash, recoil, trails and impacts: systems/weapon_feel.gd.
+## combat24 (combat24.gd, `--no-combat24`): a wrench hit rattles a bot (blaster hits x1.5 for a moment), a swing
+## that connects cools the Arc Lancer, each weapon keeps its own refire timer.
 ## Each weapon levels V1-V5 through kills (weapon XP). Ammo, XP and the held weapon are saved in
 ## Game.data.weapons / Game.data.weapon. A weapon is usable once Game.has(id).
 
@@ -27,6 +29,7 @@ signal ammo_changed(id: String, ammo: int, max_ammo: int)
 signal weapon_xp(id: String, level: int, frac: float)
 signal weapon_level_up(id: String, level: int)
 
+const C24 := preload("res://scripts/combat24.gd")
 const _BASE_HULL := 8   # Normal's hull; internal: read max_hull, which follows the difficulty
 ## Difficulty (Game.difficulty): enemy damage multiplier (fractions carry over between hits), how far
 ## apart enemy shots are spaced and how many bots may aim at once, the hull size, and whether reaching
@@ -85,6 +88,7 @@ const PERKS := {
 var current := "arc_lancer"
 var wheel_open := false          # set by the weapon wheel: no firing while it is up
 var wdata := {}                  # id -> { ammo: int, xp: int }
+var ready_ms := {}               # combat24 quick draw: id -> msec its own refire timer ends (while holstered)
 
 # Arc Lancer: never runs dry but overheats
 var heat := 0.0
@@ -118,6 +122,11 @@ var lance_mat: StandardMaterial3D
 var bomb_band: TorusMesh
 var _lite_lights: bool = preload("res://scripts/device.gd").tier() == "phone"
 
+## What dealt the hit being applied right now (bolt, lance, pellet, punch, bomb, airburst, seeker, hive_lock, arc,
+## wrench, finisher, slam, stomp, parry; "" = something else). Set around each damage call for the combat probe
+## (systems/zz_combat_probe.gd) and combat24's mix rules.
+var src := ""
+var fired := {}             # weapon id -> shots fired (the combat probe reads it)
 var bolts: Array = []       # player projectiles { node, vel, life, dmg, wpn, kind, ... }
 var shots: Array = []       # enemy shots
 var pickups: Array = []     # { node, vel, t, kind }
@@ -256,7 +265,15 @@ func owned_weapons() -> Array:
 
 func equip(id: String) -> bool:
 	if not usable(id) or id == current: return false
-	current = id; cool = maxf(cool, 0.15)
+	if C24.quick_draw:
+		# combat24: each weapon keeps its own refire timer; the one coming out is ready in 0.12 s at most
+		var now := Time.get_ticks_msec()
+		ready_ms[current] = now + int(maxf(cool, 0.0) * 1000.0)
+		current = id
+		cool = clampf((int(ready_ms.get(id, 0)) - now) / 1000.0, 0.12, 2.0)
+		C24.stats.swaps += 1
+	else:
+		current = id; cool = maxf(cool, 0.15)
 	Game.data["weapon"] = current
 	Snd.play("weapon_switch", -4, 0.04)
 	weapon_changed.emit(id)
@@ -364,6 +381,7 @@ func try_fire(dt: float, want: bool, muzzle: Vector3, aim_point: Vector3, aim_di
 				"thump_lobber": ok = _fire_lobber(muzzle, aim_point, dir)
 				"seeker_hive": ok = _fire_seeker(muzzle, dir)
 			if ok:
+				fired[current] = int(fired.get(current, 0)) + 1
 				wdata[current].ammo -= 1
 				_store(); ammo_changed.emit(current, wdata[current].ammo, max_ammo(current))
 				if feel: feel.on_fire(current, muzzle, dir, level(current), "")
@@ -393,6 +411,7 @@ func heat_bark(chance: float) -> void:
 func _fire_lancer(muzzle: Vector3, dir: Vector3) -> bool:
 	if overheated: return false
 	var lv := level("arc_lancer")
+	fired.arc_lancer = int(fired.get("arc_lancer", 0)) + 1
 	cool = LANCER_INTERVAL - 0.008 * (lv - 1)
 	heat += 0.03 - 0.003 * (lv - 1)
 	if heat >= 1.0:
@@ -478,7 +497,7 @@ func _petal_punch(muzzle: Vector3, dir: Vector3, lv: int) -> void:
 		if l > reach + (2.0 if boss else 0.0): continue
 		if l > 0.4 and d.normalized().dot(dir) < 0.55: continue
 		var push := Vector3(d.x, 0, d.z).normalized() if Vector2(d.x, d.z).length() > 0.1 else flat
-		_hit(t, (1.0 if boss else 1.5 + 0.25 * (lv - 1)), c, push, "scatter_bloom")
+		src = "punch"; _hit(t, (1.0 if boss else 1.5 + 0.25 * (lv - 1)), c, push, "scatter_bloom"); src = ""
 		if not boss and not t.dead and t.has_method("knock"): t.knock(push * (2.6 + 0.3 * lv) + Vector3(0, 0.9, 0))
 		n += 1
 		if n >= 4: break
@@ -519,7 +538,7 @@ func _airburst() -> bool:
 		var pos: Vector3 = b.node.global_position
 		b.radius = float(b.radius) * 1.25
 		var sa: Array = []
-		_bomb_burst(b, pos, sa)
+		src = "airburst"; _bomb_burst(b, pos, sa); src = ""
 		for s in sa: _spawn_bomb(s[0], s[1], s[2], true)
 		b.node.queue_free(); bolts.remove_at(i)
 		cool = maxf(cool, 0.2)
@@ -719,9 +738,11 @@ func _seek_target(origin: Vector3, dir: Vector3, max_d: float, skip: Array) -> N
 func _hit(t: Node, dmg: float, point: Vector3, dir: Vector3, wpn: String) -> bool:
 	if t == null or t.dead: return false
 	var was_bot: bool = t.is_in_group("bots") or t.is_in_group("boss")
+	var base := dmg
+	dmg = C24.cash_in(t, dmg, true)     # combat24: a rattled bot takes blaster hits harder
 	var kill: bool = t.damage(dmg, point, dir)
 	hit_marker.emit(kill)
-	if not t.is_in_group("crate") and not t.is_in_group("switches") and not _no_number(t): damage_number(point, dmg, kill)
+	if not t.is_in_group("crate") and not t.is_in_group("switches") and not _no_number(t): damage_number(point, dmg, kill, dmg > base)
 	if kill and was_bot: _add_xp(wpn, 10 if t.is_in_group("boss") else 1)
 	return kill
 
@@ -777,7 +798,10 @@ func melee(origin: Vector3, facing: Vector3, step := 1) -> bool:
 		d.y = 0
 		if d.length() < reach and absf(dy) < 1.8 and (fin or d.length() < 0.8 or d.normalized().dot(facing) > -0.1):
 			var push := facing if not fin or d.length() < 0.1 else d.normalized()
+			src = "finisher" if fin else "wrench"
 			t.damage((4.0 if fin else 3.0) if t.is_in_group("boss") else (3.0 if fin else 2.0), c, push)
+			src = ""
+			if not t.dead: C24.on_wrench_hit(t, fin)
 			FX.sparks(c, Color(1, 0.95, 0.7), 22 if fin else 16, 7 if fin else 6)
 			any = true; hit_bot = hit_bot or not t.is_in_group("crate")
 	if fin: FX.ring(origin + Vector3(0, 0.1, 0), Color(1, 0.85, 0.45), 0.8)
@@ -785,6 +809,7 @@ func melee(origin: Vector3, facing: Vector3, step := 1) -> bool:
 		FX.stop(0.09 if fin else 0.05); FX.shake(0.8 if fin else 0.45)
 		Snd.play("melee_hit", 0 if fin else -2, 0.08, 0.0)
 		if wrench_dash and player and hit_bot: player.dash_cd = 0.0
+		if hit_bot: C24.on_swing_connect(self)
 	return any
 
 ## Vesk's air slam landing: everything on the ground within reach takes a knock outward.
@@ -801,9 +826,11 @@ func slam_wave(origin: Vector3) -> bool:
 		if l > SLAM_R: continue
 		var out := d / l if l > 0.1 else Vector3.FORWARD
 		var dmg := 2.0 if t.is_in_group("boss") else lerpf(3.0, 2.0, l / SLAM_R)
-		t.damage(dmg, c, out)
+		src = "slam"; t.damage(dmg, c, out); src = ""
+		if not t.dead: C24.on_wrench_hit(t, true)
 		if not _no_number(t): damage_number(c, dmg, t.dead)
 		any = true
+	if any: C24.on_swing_connect(self)
 	FX.ring(origin + Vector3(0, 0.1, 0), Color(1, 0.8, 0.4), 1.1)
 	FX.puff(origin + Vector3(0, 0.2, 0), Color(0.8, 0.75, 0.65))
 	FX.sparks(origin + Vector3(0, 0.2, 0), Color(1, 0.9, 0.6), 18, 6)
@@ -1007,14 +1034,15 @@ func float_text(pos: Vector3, text: String, color: Color, size := 44) -> void:
 	tw.tween_property(l, "modulate:a", 0.0, 0.6).set_delay(0.35)
 	tw.chain().tween_callback(l.queue_free)
 
-func damage_number(pos: Vector3, amount: float, kill: bool) -> void:
+## `hot`: a hit on a rattled bot (combat24): an amber number, a size up.
+func damage_number(pos: Vector3, amount: float, kill: bool, hot := false) -> void:
 	var l := Label3D.new()
 	l.text = str(snappedf(amount, 0.1)).trim_suffix(".0")
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	l.no_depth_test = true
-	l.font_size = 64 if kill else 44
+	l.font_size = 64 if kill else (52 if hot else 44)
 	l.outline_size = 12
-	l.modulate = Color(1, 0.85, 0.3) if kill else Color(1, 1, 1)
+	l.modulate = Color(1, 0.85, 0.3) if kill else (Color(1.0, 0.62, 0.22) if hot else Color(1, 1, 1))
 	l.pixel_size = 0.006
 	add_child(l); l.global_position = pos + Vector3(randf_range(-0.3, 0.3), 0.4, randf_range(-0.3, 0.3))
 	var tw := create_tween().set_parallel()
@@ -1024,6 +1052,7 @@ func damage_number(pos: Vector3, amount: float, kill: bool) -> void:
 
 func _physics_process(dt: float) -> void:
 	invuln -= dt
+	C24.tick(dt)
 	var space := get_world_3d().direct_space_state
 	_step_projectiles(dt, space)
 	# enemy shots
@@ -1046,7 +1075,7 @@ func _physics_process(dt: float) -> void:
 				if not t.dead and (t.center() as Vector3).distance_to(to) < (2.2 if t.is_in_group("boss") else 1.1): struck = t; break
 			if struck or hw or s.life <= 0.0:
 				if struck:
-					struck.damage(4.0 if struck.is_in_group("boss") else 3.0, to, s.vel.normalized())
+					src = "parry"; struck.damage(4.0 if struck.is_in_group("boss") else 3.0, to, s.vel.normalized()); src = ""
 					damage_number(to, 4.0 if struck.is_in_group("boss") else 3.0, struck.dead)
 					FX.sparks(to, Color(1, 0.9, 0.5), 18, 6); Snd.at("melee_hit", to, 0)
 				else: FX.sparks(to, Color(1, 0.8, 0.4), 8, 4)
@@ -1168,12 +1197,15 @@ func _step_projectiles(dt: float, space: PhysicsDirectSpaceState3D) -> void:
 						Snd.at("lobber_bounce", hit.position, -4, 0.15, 0.05)
 						continue
 					if feel and t == null: feel.impact(hit.position, hit.normal, hit.collider, b.wpn, b.kind, b.lv)
-					_bomb_burst(b, hit.position + (hit.normal as Vector3) * 0.2, spawn_after)
+					src = "bomb"; _bomb_burst(b, hit.position + (hit.normal as Vector3) * 0.2, spawn_after); src = ""
 					b.node.queue_free(); bolts.remove_at(i); continue
 				_:
 					if t and not t.dead:
+						src = "hive_lock" if b.get("locked", false) else b.kind
 						var kill := _hit(t, b.dmg, hit.position, b.vel.normalized(), b.wpn)
+						src = "arc"
 						if b.get("chain", false): _chain_arc(t, hit.position, b.dmg * 0.7)
+						src = ""
 						if feel: feel.hit_bot(hit.position, b.vel.normalized(), b.wpn, b.kind, kill)
 						if b.get("pierce", 0) > 0 and (not kill or b.kind == "lance"):
 							b.pierce -= 1
@@ -1188,7 +1220,7 @@ func _step_projectiles(dt: float, space: PhysicsDirectSpaceState3D) -> void:
 					b.node.queue_free(); bolts.remove_at(i); continue
 		b.node.global_position = to
 		if b.life <= 0.0:
-			if b.kind == "bomb": _bomb_burst(b, to, spawn_after)
+			if b.kind == "bomb": src = "bomb"; _bomb_burst(b, to, spawn_after); src = ""
 			elif b.kind == "pellet" and b.wpn == "scatter_bloom" and level("scatter_bloom") >= 5: FX.sparks(to, GOLD, 2, 2)
 			b.node.queue_free(); bolts.remove_at(i)
 	for s in spawn_after: _spawn_bomb(s[0], s[1], s[2], true)
