@@ -207,14 +207,17 @@ func _build_statue() -> void:
 ## small loose props (dropped signs, carts, luggage: no collision) standing where the plinth now is get tidied away
 func _clear_footprint(at: Vector3) -> void:
 	for g: GeometryInstance3D in Game.level.find_children("*", "GeometryInstance3D", true, false):
-		if not g.visible or statue.is_ancestor_of(g): continue
-		var path := str(g.get_path())
-		if path.contains("Crowd") or path.contains("Traffic") or path.contains("Evac"): continue
-		var bb := g.get_aabb()
-		var gb := g.global_transform * bb
+		# (cheap tests first: the level has thousands of pieces, only a few stand near the plinth)
+		if not g.visible: continue
+		var o := g.global_position
+		if absf(o.x - at.x) > 12.0 or absf(o.z - at.z) > 12.0 or statue.is_ancestor_of(g): continue
+		var gb := g.global_transform * g.get_aabb()
 		if gb.size.x > 3.0 or gb.size.z > 3.0 or gb.size.y > 3.0: continue
 		var c := gb.get_center()
-		if Vector2(c.x - at.x, c.z - at.z).length() < 1.7 and c.y < at.y + 2.5: g.visible = false
+		if Vector2(c.x - at.x, c.z - at.z).length() >= 1.7 or c.y >= at.y + 2.5: continue
+		var path := str(g.get_path())
+		if path.contains("Crowd") or path.contains("Traffic") or path.contains("Evac"): continue
+		g.visible = false
 
 ## the first statue spot with a clear 2.4 m square of floor at plaza height
 func _statue_spot() -> Vector3:
