@@ -84,7 +84,20 @@ func _aabb(n: Node, xf: Transform3D) -> AABB:
 	var first := true
 	var x := xf * (n as Node3D).transform if n is Node3D else xf
 	if n is MeshInstance3D and (n as MeshInstance3D).mesh:
-		var b: AABB = x * (n as MeshInstance3D).mesh.get_aabb()
+		var mi := n as MeshInstance3D
+		var b: AABB = x * mi.mesh.get_aabb()
+		# A skinned mesh is drawn where its skeleton puts it, not at its own node transform: grudd.glb has a 0.01
+		# armature node over a centimetre skeleton whose bind poses scale the metre mesh up by 100, so the node chain
+		# alone measured him at 3.6 cm and the actor scaled him by 100 (a 360 m Grudd, off-screen in the broadcast
+		# and the office). Measure through the skeleton instead: skeleton chain * bone rest * bind pose (rest pose).
+		var sk := mi.get_node_or_null(mi.skeleton) as Skeleton3D if mi.skin and mi.skeleton != NodePath() else null
+		if sk and mi.skin.get_bind_count() > 0:
+			var bone := mi.skin.get_bind_bone(0)
+			if bone < 0: bone = sk.find_bone(mi.skin.get_bind_name(0))
+			if bone >= 0:
+				# (xf is the chain down to n's parent, which is the skeleton in grudd.glb; otherwise go by global poses)
+				var skx: Transform3D = xf if sk == n.get_parent() else root.global_transform.affine_inverse() * sk.global_transform
+				b = skx * sk.get_bone_global_rest(bone) * mi.skin.get_bind_pose(0) * mi.mesh.get_aabb()
 		out = b; first = false
 	for c in n.get_children():
 		var cb := _aabb(c, x)
