@@ -18,6 +18,9 @@ extends Node
 ##           to leave A's pull; pad (camera_rig.gd): the same with the right stick at 0.6
 ##   shot    (`--lab-only=shot --lab-out=<png>`, windowed) a still of a rattled bot: wrench a Scrap Hoarder, then a bolt
 ##   `--lab-only=ttk,pick,...` runs a subset. Prints "[lab]" lines and quits.
+## weapons25 additions: `--lab-ways=hold,scatter@6,hive@15,...` picks the ways (a way@metres runs it at another
+## range), `--lab-kinds=roller,plated,...` the bot types; each ttk cell also prints the ammo it used ("/a<n>"), and
+## `--lab-only=crowd` times three Scrap Rollers at once per way (the crowd case: splash and point-blank shoves).
 
 var on := OS.get_cmdline_user_args().has("--combat-lab")
 var reps := 3
@@ -25,14 +28,16 @@ var only := []
 var arena := Rect2()
 var base := Vector3.ZERO
 var res := {}
-const KINDS := ["plated", "hornet", "welder", "hoarder"]
-const WAYS := ["hold", "vent", "w+bolt", "scatter", "lobber", "hive"]
+var KINDS := ["plated", "hornet", "welder", "hoarder"]
+var WAYS := ["hold", "vent", "w+bolt", "scatter", "lobber", "hive"]
 
 func _ready() -> void:
 	if not on: return
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--lab-reps="): reps = int(a.substr(11))
 		if a.begins_with("--lab-only="): only = Array(a.substr(11).split(","))
+		if a.begins_with("--lab-ways="): WAYS = Array(a.substr(11).split(","))
+		if a.begins_with("--lab-kinds="): KINDS = Array(a.substr(12).split(","))
 	_run.call_deferred()
 
 func _want(s: String) -> bool:
@@ -82,6 +87,7 @@ func _run() -> void:
 	if _want("cancel"): await _cancel()
 	if _want("assist"): await _assist()
 	if _want("ttk"): await _ttk()
+	if _want("crowd"): await _crowd()
 	print("[lab] done")
 	get_tree().quit()
 
@@ -93,20 +99,28 @@ func _ttk() -> void:
 			var sum := 0.0
 			var got := 0
 			var caps := 0
+			var used := 0
 			for r in reps:
 				var t: float = await _duel(k, w)
+				used += _used
 				if t < 0.0: caps += 1
 				else: sum += t; got += 1
-			line += " %s %s" % [w, ("%.2f" % (sum / got)) if got > 0 else "  -- "] + ("(%dcap)" % caps if caps > 0 else "")
+			line += " %s %s" % [w, ("%.2f" % (sum / got)) if got > 0 else "  -- "] + ("(%dcap)" % caps if caps > 0 else "") + ("/a%.1f" % (float(used) / reps) if used > 0 else "")
 		print(line)
 
-func _duel(kind: String, way: String) -> float:
+var _used := 0
+func _duel(kind: String, way: String, crowd := 1) -> float:
 	_clear(); _release(); _god()
 	var c = Game.combat
 	c.heat = 0.0; c.overheated = false; c.cool = 0.0
+	var range_m := -1.0
+	if way.contains("@"):
+		range_m = float(way.get_slice("@", 1)); way = way.get_slice("@", 0)
 	var spot := base + Vector3(0, 0, -7.0)
 	_place(base, spot)
 	var b: Node3D = Game.main.spawn_bot(kind, Vector3(spot.x, 0, spot.z), arena)
+	var pack: Array = [b]
+	for i in crowd - 1: pack.append(Game.main.spawn_bot(kind, Vector3(spot.x + (1.6 if i == 0 else -1.6), 0, spot.z - 0.8), arena))
 	# let it land and wake up
 	for i in 110:
 		await get_tree().physics_frame; _god()
@@ -117,17 +131,27 @@ func _duel(kind: String, way: String) -> float:
 	var weapon: String = { hold = "arc_lancer", vent = "arc_lancer", wrench = "arc_lancer", "w+bolt" = "arc_lancer", scatter = "scatter_bloom", lobber = "thump_lobber", hive = "seeker_hive" }[way]
 	if c.current != weapon: c.equip(weapon)
 	c.cool = 0.0
+	var ammo0: int = c.ammo(weapon) if c.uses_ammo(weapon) else 0
+	var spent := 0
 	var swung := false
 	var vent_rel := 0
 	var clk := { t = 0.0, first = -1.0 }     # (a lambda captures locals by value: share a dictionary)
-	var hit_cb := func(bot, _a): if bot == b and clk.first < 0.0: clk.first = clk.t
+	var hit_cb := func(bot, _a): if bot in pack and clk.first < 0.0: clk.first = clk.t
 	Game.bot_hit.connect(hit_cb)
-	while t < 14.0 and is_instance_valid(b) and not b.dead:
+	while t < 14.0 * crowd:
 		await get_tree().physics_frame
+		if c.uses_ammo(weapon):
+			spent += maxi(0, ammo0 - c.ammo(weapon))
+			c.wdata[weapon].ammo = c.max_ammo(weapon); ammo0 = c.ammo(weapon)
+		# a crowd: the duel follows the next live bot until the whole pack is down
+		if crowd > 1 and (not is_instance_valid(b) or b.dead):
+			for x in pack:
+				if is_instance_valid(x) and not x.dead: b = x; break
 		if not is_instance_valid(b) or b.dead: break
 		var dt := get_physics_process_delta_time()
-		t += dt; clk.t = t; first = clk.first; _god()
-		if first >= 0.0 and t - first > 12.0: break
+		t += dt; clk.t = t; first = clk.first
+		c.hull = c.max_hull; c.invuln = 1.0
+		if first >= 0.0 and t - first > 12.0 * crowd: break
 		var bc: Vector3 = b.center()
 		var flat := Vector3(bc.x, 0, bc.z)
 		var pp := Game.player.global_position
@@ -140,6 +164,7 @@ func _duel(kind: String, way: String) -> float:
 			"w+bolt": dist = 2.0 if not swung else 5.0
 			"scatter": dist = 3.5
 			"lobber", "hive": dist = 8.0
+		if range_m > 0.0 and way != "w+bolt" and way != "wrench": dist = range_m
 		# keep Vesk at the duel range (he "walks" there), facing the bot, on the arena floor
 		var want := flat + away * dist
 		want.x = clampf(want.x, arena.position.x + 1.0, arena.end.x - 1.0); want.z = clampf(want.z, arena.position.y + 1.0, arena.end.y - 1.0)
@@ -171,10 +196,28 @@ func _duel(kind: String, way: String) -> float:
 	Game.bot_hit.disconnect(hit_cb)
 	first = clk.first
 	_release()
+	_used = spent
 	var dead: bool = not is_instance_valid(b) or b.dead
 	if not dead: _clear()
 	await _frames(10)
 	return (t - first) if dead and first >= 0.0 else -1.0
+
+# ---------------------------------------------------------------- crowd (weapons25)
+## Three Scrap Rollers at once, per way: the time from the first hit until all three are scrap.
+func _crowd() -> void:
+	var line := "[lab] crowd roller x3"
+	for w in WAYS:
+		var sum := 0.0
+		var got := 0
+		var caps := 0
+		var used := 0
+		for r in reps:
+			var t: float = await _duel("roller", w, 3)
+			used += _used
+			if t < 0.0: caps += 1
+			else: sum += t; got += 1
+		line += " %s %s" % [w, ("%.2f" % (sum / got)) if got > 0 else "  -- "] + ("(%dcap)" % caps if caps > 0 else "") + ("/a%.1f" % (float(used) / reps) if used > 0 else "")
+	print(line)
 
 # ---------------------------------------------------------------- wrench target pick
 func _pick() -> void:
