@@ -9,8 +9,22 @@ extends Node
 ## Settings: look sensitivity, invert Y, master / music / sfx / voice volume, subtitles. Saved in
 ##   user://settings.cfg. Audio buses "Music", "SFX" and "Voice" are created at runtime if missing
 ##   and Snd's players are routed onto them.
+## `--continue-test` (headless, --no-title --no-bots): stands Vesk on every checkpoint (is it saved?), puts him back on
+##   each the way Continue does (does he land on a floor, which area does the pause card name?), knocks him out
+##   (back on the checkpoint, hull full) and checks the no-checkpoint fallback; prints PASS/FAIL and quits.
 ## Debug: the title is skipped with --shot / --no-title / --at= / --story-auto / --cut=; --title
 ##   forces it, --pause-menu and --settings open those after a moment (for screenshots).
+## Checkpoints: touching one saves its spot and heading (Continue puts Vesk back there; a save without one starts
+##   at the checkpoint nearest the next story zone).
+##
+## UX pass (2026-12-04, `--no-ux-pass` turns it off):
+##   - every control hint follows the device in hand (keys, pad or touch), on the title, pause, settings and moves
+##   - the title says where Continue picks up ("Market Terrace · 1,240 sprockets · finds 5/15"), or that there is
+##     no save yet; New Game over an existing save asks once more before it wipes it ("START OVER?")
+##   - QUIT is left off in a browser (it can't close the tab)
+##   - the pause card has a "where am I" line under the job: the area Vesk is in and its finds (the one-time
+##     discoveries the polish scripts remember in the save, FIND_AREAS), with the total
+##   - the bot file toast names the bot; side jobs not done yet read "TO DO"
 
 const SETTINGS_PATH := "user://settings.cfg"
 const BUSES := ["Music", "SFX", "Voice"]
@@ -61,6 +75,13 @@ var cutscenes: Node
 var route_t := 0.0
 var prev_mouse := Input.MOUSE_MODE_CAPTURED
 var hud_was := true
+var ux := not OS.get_cmdline_user_args().has("--no-ux-pass")
+var ui_dev := 0             # the device in hand for hints: 0 keyboard / mouse, 1 pad, 2 touch
+var title_hint: Label
+var title_info: Label
+var settings_keys: Label
+var new_btn: Button
+var new_armed := 0.0        # > 0: New Game was pressed once over a save (seconds left to press again)
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -68,7 +89,8 @@ func _ready() -> void:
 	_load_settings()
 	_build_ui()
 	_apply_settings.call_deferred()
-	Game.checkpoint_reached.connect(func(_p): Game.save())
+	Game.checkpoint_reached.connect(_on_checkpoint)
+	ui_dev = 2 if preload("res://scripts/device.gd").touch() else 0
 	var args := OS.get_cmdline_user_args()
 	var test := false
 	for a in args:
@@ -85,6 +107,7 @@ func _ready() -> void:
 			get_tree().create_timer(a.substr(13).to_float() if a.contains("=") else 1.2).timeout.connect(_moves_test)
 	if args.has("--settings"): get_tree().create_timer(1.2).timeout.connect(func(): open_pause(); _open_settings())
 	if args.has("--settings-test"): get_tree().create_timer(1.2).timeout.connect(_settings_test)
+	if args.has("--continue-test"): get_tree().create_timer(2.0).timeout.connect(_continue_test)
 
 # ---------------------------------------------------------------- audio buses + settings
 func _ensure_buses() -> void:
@@ -167,6 +190,9 @@ func _apply_settings() -> void:
 
 func _process(dt: float) -> void:
 	ui_t += dt
+	if new_armed > 0.0:
+		new_armed -= dt
+		if new_armed <= 0.0 or (state == "title" and not new_btn.has_focus() and not _touch()): _disarm_new()
 	for b in all_buttons:
 		var bb := b as Button
 		if not bb.is_visible_in_tree(): continue
@@ -188,6 +214,7 @@ func _process(dt: float) -> void:
 
 func _input(e: InputEvent) -> void:
 	if e.is_echo(): return
+	if ux: _track_device(e)
 	if e.is_action_pressed("pause"):
 		match state:
 			"":
@@ -248,12 +275,15 @@ func _show_title() -> void:
 	title_root.modulate.a = 0.0
 	title_root.create_tween().tween_property(title_root, "modulate:a", 1.0, 0.6)
 	(continue_btn if not continue_btn.disabled else title_buttons.get_child(1)).grab_focus()
+	if ux: _disarm_new(); _refresh_hints()
 
 func _start(continue_game: bool) -> void:
 	if OS.get_cmdline_user_args().has("--mem-log"): print("[mem] %s pressed" % ("Continue" if continue_game else "New Game"))   # web/memtest.js phase marker
 	Snd.play("ui_select", -4)
 	if continue_game:
 		Game.load_save()
+		# the saved wallet shows as it is, not as "+1,240" just earned (the HUD snaps when it has no last value)
+		if ux and Game.hud and "nut_last" in Game.hud: Game.hud.nut_last = -1
 		_place_at_checkpoint()
 	else:
 		Game.reset_save()
@@ -282,12 +312,17 @@ func _start(continue_game: bool) -> void:
 ## Continue: put Vesk back on the last checkpoint he touched (saves from before this existed start at the beginning).
 func _place_at_checkpoint() -> void:
 	var cp = Game.data.get("checkpoint_pos")
-	if not (cp is Array and cp.size() == 3) or Game.player == null: return
-	var p := Vector3(float(cp[0]), float(cp[1]), float(cp[2]))
+	if Game.player == null: return
+	var p: Vector3
+	if cp is Array and cp.size() == 3: p = Vector3(float(cp[0]), float(cp[1]), float(cp[2]))
+	else:
+		var fb = _fallback_checkpoint()
+		if fb == null: return
+		p = fb
 	Game.player.respawn_pos = p
 	Game.player.respawn_yaw = float(Game.data.get("checkpoint_yaw", Game.cam.yaw))
 	Game.player.respawn()
-	print("[menus] continue at checkpoint ", p)
+	print("[menus] continue at checkpoint %s (%s)" % [p, FIND_AREAS[_area_at(p)].name if _area_at(p) >= 0 else "-"])
 
 # ---------------------------------------------------------------- pause
 func open_pause() -> void:
@@ -450,6 +485,7 @@ func _draw_button(b: Button) -> void:
 	var foc := b.has_focus()
 	var a := 0.45 if b.disabled else 1.0
 	var acc := CYAN.lerp(GOLD, f)
+	if b.get_meta("warn", false): acc = Color(1.0, 0.5, 0.32)     # New Game armed over a save ("START OVER?")
 	var r := Rect2(Vector2(10 + 14.0 * f, 6), b.size - Vector2(34, 12))
 	HD.panel(b, r, acc, 12, 0.12, a, HD.PANEL_TOP.lerp(Color(0.6, 0.4, 0.1, 0.97), f), HD.PANEL_BOT.lerp(Color(0.3, 0.17, 0.03, 0.97), f))
 	var cy := r.get_center().y
@@ -502,12 +538,20 @@ func _build_ui() -> void:
 	title_buttons = VBoxContainer.new(); title_buttons.add_theme_constant_override("separation", 12); tv.add_child(title_buttons)
 	continue_btn = _button("CONTINUE", func(): _start(true), "play")
 	title_buttons.add_child(continue_btn)
-	title_buttons.add_child(_button("NEW GAME", func(): _start(false), "star"))
+	new_btn = _button("NEW GAME", _new_game_pressed, "star")
+	title_buttons.add_child(new_btn)
 	title_buttons.add_child(_button("SETTINGS", _open_settings, "sliders"))
-	title_buttons.add_child(_button("QUIT", func(): get_tree().quit(), "power"))
+	if not (ux and OS.has_feature("web")): title_buttons.add_child(_button("QUIT", func(): get_tree().quit(), "power"))   # (a browser tab can't be closed)
 	for b in title_buttons.get_children(): (b as Control).size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; (b as Control).custom_minimum_size = Vector2(460, 62)
-	var hint := _label(16, Color(0.8, 0.88, 0.95, 0.7), false)
+	if ux:
+		title_info = _label(19, Color(0.85, 0.93, 1.0, 0.9), false)
+		title_info.add_theme_constant_override("outline_size", 6)
+		title_info.custom_minimum_size = Vector2(0, 40); title_info.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+		title_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		tv.add_child(title_info)
+	var hint := _label(16 if not ux else 18, Color(0.8, 0.88, 0.95, 0.7 if not ux else 0.85), false)
 	hint.text = "Arrows / stick to choose    Enter / A to select"
+	title_hint = hint
 	hint.anchor_left = 0.06; hint.anchor_top = 0.93; hint.anchor_right = 0.6; hint.anchor_bottom = 0.98
 	title_root.add_child(hint)
 	# ---- pause ----
@@ -526,7 +570,7 @@ func _build_ui() -> void:
 	pause_buttons.add_child(_button("MOVES & BOT FILE" if Jobs.rows().is_empty() else "MOVES, BOTS & JOBS", _open_moves, "star"))
 	pause_buttons.add_child(_button("RESTART FROM CHECKPOINT", _restart_checkpoint, "restart"))
 	pause_buttons.add_child(_button("QUIT TO TITLE", _quit_to_title, "home"))
-	pause_buttons.add_child(_button("QUIT GAME", func(): Game.save(); get_tree().quit(), "power"))
+	if not (ux and OS.has_feature("web")): pause_buttons.add_child(_button("QUIT GAME", func(): Game.save(); get_tree().quit(), "power"))
 	pause_buttons.add_theme_constant_override("separation", 6)
 	for b in pause_buttons.get_children(): (b as Control).custom_minimum_size = Vector2(440, 58)
 	# ---- settings ----
@@ -576,6 +620,7 @@ func _build_ui() -> void:
 	sv.add_child(back)
 	var sh := _label(15, Color(0.8, 0.88, 0.95, 0.7), false)
 	sh.text = "Up / down to choose    left / right to change    Esc / B to go back"
+	if ux: settings_keys = sh; sh.add_theme_font_size_override("font_size", 17)
 	sh.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; sv.add_child(sh)
 
 	_build_moves()
@@ -695,9 +740,24 @@ func _draw_pause() -> void:
 	var obj := ""
 	if Game.hud and "obj_text" in Game.hud: obj = Game.hud.obj_text
 	if obj == "": obj = "Explore Skyharbor."
-	ci.draw_multiline_string_outline(body, Vector2(x0, cr.position.y + 76), obj, HORIZONTAL_ALIGNMENT_LEFT, cr.size.x - 52, 20, 2, 5, HD.INK)
-	ci.draw_multiline_string(body, Vector2(x0, cr.position.y + 76), obj, HORIZONTAL_ALIGNMENT_LEFT, cr.size.x - 52, 20, 2, Color(0.92, 0.97, 1.0))
-	ci.draw_line(Vector2(x0, cr.position.y + 124), Vector2(cr.end.x - 26, cr.position.y + 124), Color(CYAN, 0.35), 2.0)
+	var oy := 76.0 if not ux else 72.0
+	ci.draw_multiline_string_outline(body, Vector2(x0, cr.position.y + oy), obj, HORIZONTAL_ALIGNMENT_LEFT, cr.size.x - 52, 20, 2, 5, HD.INK)
+	ci.draw_multiline_string(body, Vector2(x0, cr.position.y + oy), obj, HORIZONTAL_ALIGNMENT_LEFT, cr.size.x - 52, 20, 2, Color(0.92, 0.97, 1.0))
+	var ty := 142.0
+	if ux:
+		# where am I: the area, its finds and every find so far
+		var wl := _where_line()
+		var wy := cr.position.y + 124
+		HD.icon(ci, "flag", Vector2(x0 + 8, wy - 6), 9, CYAN)
+		var wx := x0 + 24 + HD.text(ci, font, Vector2(x0 + 24, wy), "YOU'RE IN  " + wl[0], 17, CYAN, 0, 5)
+		for k in [1, 2]:
+			if wl[k] == "": continue
+			ci.draw_circle(Vector2(wx + 14, wy - 6), 3, Color(CYAN, 0.6))
+			wx += 28 + HD.text(ci, font, Vector2(wx + 28, wy), wl[k], 17, Color(0.55, 1.0, 0.55) if k == 1 else Color(0.85, 0.92, 1.0), 0, 5)
+		ci.draw_line(Vector2(x0, cr.position.y + 138), Vector2(cr.end.x - 26, cr.position.y + 138), Color(CYAN, 0.35), 2.0)
+		ty = 150.0
+	else:
+		ci.draw_line(Vector2(x0, cr.position.y + 124), Vector2(cr.end.x - 26, cr.position.y + 124), Color(CYAN, 0.35), 2.0)
 	# three stat tiles
 	var tiles := [["sprocket", GOLD, _thousands(Game.nuts()), "SPROCKETS"]]
 	var counts: Array = Game.hud.collect_counts if Game.hud and "collect_counts" in Game.hud else []
@@ -707,7 +767,7 @@ func _draw_pause() -> void:
 	var tw := (cr.size.x - 52 - 16.0 * (tiles.size() - 1)) / maxf(1.0, tiles.size())
 	for i in tiles.size():
 		var tl: Array = tiles[i]
-		var r := Rect2(x0 + i * (tw + 16), cr.position.y + 142, tw, 84)
+		var r := Rect2(x0 + i * (tw + 16), cr.position.y + ty, tw, 84 if ty < 150.0 else 80)
 		HD.panel(ci, r, tl[1], 12, 0.0, 0.95)
 		var bc := Vector2(r.position.x + 38, r.get_center().y)
 		HD.badge(ci, bc, 22, tl[1])
@@ -750,9 +810,12 @@ func _draw_pause() -> void:
 			HD.text(ci, body, Vector2(tx, r.position.y + 60), "At Gizmart", 13, Color(0.7, 0.75, 0.82), 0, 4)
 	# controls hint under the card
 	var pad: bool = Game.player != null and "using_pad" in Game.player and Game.player.using_pad
+	if ux: pad = ui_dev == 1
 	var hy := PAUSE_SIZE.y - 70
 	var x := 24.0
-	for pair in [["A" if pad else "Enter", "SELECT"], ["B" if pad else "Esc", "RESUME"]]:
+	var keys := [["A" if pad else "Enter", "SELECT"], ["B" if pad else "Esc", "RESUME"]]
+	if ux and _touch(): keys = [["TAP", "A BUTTON TO PICK IT"]]
+	for pair in keys:
 		var kw := 36.0 if pad else maxf(34.0, font.get_string_size(pair[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 18.0)
 		HD.keycap(ci, Vector2(x + kw * 0.5, hy), pair[0], pad)
 		x += kw + 10
@@ -887,6 +950,7 @@ func _build_moves() -> void:
 
 ## 0 keyboard, 1 pad, 2 touch
 func _device() -> int:
+	if ux: return ui_dev
 	if preload("res://scripts/device.gd").touch(): return 2
 	if Game.player != null and "using_pad" in Game.player and Game.player.using_pad: return 1
 	return 0
@@ -982,7 +1046,7 @@ func _draw_job_row(row: Control, j: Dictionary) -> void:
 	var w := HD.text(row, font, Vector2(r.position.x + 80, r.position.y + 32), j.name, 23, col.lightened(0.25), 0, 6)
 	HD.text(row, body, Vector2(r.position.x + 92 + w, r.position.y + 31), j.where.to_upper(), 15, Color(0.8, 0.88, 1.0), 0, 4)
 	_wrap(row, j.goal, Vector2(r.position.x + 80, r.position.y + 58), 640, 17)
-	var tag: String = "GOLD!" if j.gold else ("DONE" if j.done else "NOT DONE")
+	var tag: String = "GOLD!" if j.gold else ("DONE" if j.done else ("TO DO" if ux else "NOT DONE"))
 	HD.text(row, font, Vector2(r.end.x - 20, r.position.y + 34), tag, 24, col if j.done else Color(0.75, 0.8, 0.88), 2, 6)
 	if j.best != "": HD.text(row, font, Vector2(r.end.x - 20, r.position.y + 60), j.best, 18, Color.WHITE, 2, 5)
 	HD.text(row, body, Vector2(r.end.x - 20, r.position.y + 82), j.target, 13, Color(0.8, 0.88, 1.0), 2, 4)
@@ -1008,7 +1072,10 @@ func _note_bots() -> void:
 		elif b.is_in_group("boss"): k = "crane"
 		if k == "" or bot_seen(k): continue
 		Game.data.collected["seen:" + k] = true
-		if Game.hud and Game.hud.has_method("toast_small"): Game.hud.toast_small("BOT FILE: tips added (pause menu)", CYAN)
+		if Game.hud and Game.hud.has_method("toast_small"):
+			var nm := ""
+			for row in BOTS: if row[0] == k: nm = row[1]
+			Game.hud.toast_small(("BOT FILE + %s (pause menu)" % nm) if ux and nm != "" else "BOT FILE: tips added (pause menu)", CYAN)
 
 func _moves_test() -> void:
 	open_pause(); _open_moves()
@@ -1026,3 +1093,225 @@ func _moves_test() -> void:
 		nj = moves_list.get_child_count()
 	print("[menus] moves page: %d moves, %d bots (%d met: %s), %d side jobs, device %d, rows drawn %d, state %s" % [n1, nb, met, ", ".join(seen), nj, moves_dev, _rows_drawn, state])
 	if DisplayServer.get_name() == "headless": get_tree().quit()
+
+# ---------------------------------------------------------------- checkpoints + "where am I"
+## a checkpoint Vesk touched: remember it (and the way he faced) so Continue and a knockout land there
+func _on_checkpoint(p: Vector3) -> void:
+	Game.data["checkpoint_pos"] = [snappedf(p.x, 0.01), snappedf(p.y, 0.01), snappedf(p.z, 0.01)]
+	if Game.cam and "yaw" in Game.cam: Game.data["checkpoint_yaw"] = snappedf(float(Game.cam.yaw), 0.001)
+	Game.save()
+
+## a save with progress but no checkpoint spot (older saves): the checkpoint nearest the next story zone
+func _fallback_checkpoint() -> Variant:
+	if Game.level == null or not ("zones" in Game.level) or not ("checkpoints" in Game.level): return null
+	var next: Dictionary = {}
+	var any_done := false
+	for z in Game.level.zones:
+		if Game.is_complete(z.id): any_done = true; continue
+		if z.get("kind", "") == "setpiece": continue
+		next = z; break
+	if not any_done or next.is_empty() or not (next.get("rect") is Rect2): return null
+	var c: Vector2 = (next.rect as Rect2).get_center()
+	var best = null
+	var bd := INF
+	for cp in Game.level.checkpoints:
+		var d := Vector2(cp.pos.x, cp.pos.z).distance_to(c)
+		if d < bd: bd = d; best = cp.pos
+	return best
+
+## the optional one-time finds the area polish scripts remember in the save (Game.data.collected keys), per area.
+## islands: Game.level.islands names in the area; zones: story zone ids (fallback when Vesk is between islands);
+## src: the area file whose finds_on() says the finds are built at all
+const FIND_AREAS := [
+	{ name = "THE JUNKYARD", islands = ["junkyard", "junk_halt"], zones = ["junk_crash", "junkyard", "dodger_launch"],
+		keys = ["junk:lucky_clank", "junk:tram_roof"], src = "res://scripts/level/areas/w_junk_opening.gd" },
+	{ name = "DOCK PLAZA", islands = ["plaza", "plaza_park"], zones = ["plaza", "sp_drum"],
+		keys = ["plaza:busker", "plaza:lookout"], src = "res://scripts/level/areas/w_plaza_polish.gd" },
+	{ name = "CARGO DOCKS", islands = ["pier_a", "pier_b", "pier_c", "pier_d", "depot", "berth"], zones = ["docks", "turbines", "sp_lift"],
+		keys = ["docks:scale", "docks:shelf"], src = "res://scripts/level/areas/w_plaza_polish.gd" },
+	{ name = "MARKET TERRACE", islands = ["terrace", "tier2", "tier3", "tier4"], zones = ["terrace"],
+		keys = ["terrace:steamer", "terrace:pepper"], src = "res://scripts/level/areas/w_terrace_polish.gd" },
+	{ name = "ROOF GARDENS", islands = ["gardens", "promenade", "conservatory", "hive_grove"], zones = ["gardens"],
+		keys = ["gardens:topiary", "gardens:koi"], src = "res://scripts/level/areas/w_terrace_polish.gd" },
+	{ name = "SIGNAL MAST", islands = ["gallery", "mast_landing", "dish_deck", "mast_cable_station", "mast_terminal"], zones = ["mast_climb", "mast_pylon", "mast"],
+		keys = ["pylon:phone", "pylon:perch"], src = "res://scripts/level/areas/w_yard_polish.gd" },
+	{ name = "CRANE YARD", islands = ["yard_gate", "yard_row", "yard_pen", "arena", "yard_foundry", "causeway", "causeway_2"], zones = ["yard_gate", "yard_row", "yard"],
+		keys = ["yard:clock", "yard:unit42", "yard:suggest"], src = "res://scripts/level/areas/w_yard_polish.gd" },
+]
+var _finds_on := {}
+var _last_island := ""
+
+static func _found(key: String, col = null) -> bool:
+	if col == null: col = Game.data.get("collected")
+	return col is Dictionary and bool(col.get(key, false))
+
+func _area_finds_on(a: Dictionary) -> bool:
+	if not _finds_on.has(a.src):
+		var sc = load(a.src) if ResourceLoader.exists(a.src) else null
+		_finds_on[a.src] = sc != null and sc.has_method("finds_on") and sc.finds_on()
+	return _finds_on[a.src]
+
+## which FIND_AREAS entry a spot is in (-1: none): the island under it, else the story zone in progress
+func _area_at(p: Vector3) -> int:
+	var isl := ""
+	if Game.level and "islands" in Game.level:
+		var best := 7.0
+		var hs: Dictionary = Game.level.get("heights") if Game.level.get("heights") is Dictionary else {}
+		for n in Game.level.islands:
+			if not (Game.level.islands[n] as Rect2).has_point(Vector2(p.x, p.z)): continue
+			var dy := absf(p.y - float(hs.get(n, p.y)))
+			if dy < best: best = dy; isl = n
+	# (the routes and side islands are named after their area: junk_works, pier_barge, mast_pylon, yard_bg_12 ...)
+	if isl.begins_with("yard_"): isl = "yard_row" if not isl in ["yard_gate", "yard_pen", "yard_foundry"] else isl
+	elif isl.begins_with("junk_"): isl = "junk_halt"
+	elif isl.begins_with("pier_"): isl = "pier_a"
+	elif isl.begins_with("mast_"): isl = "mast_landing"
+	_last_island = isl
+	for i in FIND_AREAS.size(): if (FIND_AREAS[i].islands as Array).has(isl): return i
+	# between islands (a route, a cable, a rooftop): the area whose island is nearest, if one is close
+	if Game.level and "islands" in Game.level:
+		var bi := -1
+		var bd := 26.0
+		for i in FIND_AREAS.size():
+			for n in FIND_AREAS[i].islands:
+				if not Game.level.islands.has(n): continue
+				var r: Rect2 = Game.level.islands[n]
+				var q := Vector2(clampf(p.x, r.position.x, r.end.x), clampf(p.z, r.position.y, r.end.y))
+				var d := q.distance_to(Vector2(p.x, p.z))
+				if d < bd: bd = d; bi = i
+		if bi >= 0: return bi
+	var zid: String = Game.story.current_id() if Game.story and Game.story.has_method("current_id") else ""
+	for i in FIND_AREAS.size(): if (FIND_AREAS[i].zones as Array).has(zid): return i
+	return -1
+
+## [found, total] in one area (or every area with -1); areas whose finds are switched off don't count
+func _finds(i: int, col = null) -> Vector2i:
+	var f := 0; var n := 0
+	for j in FIND_AREAS.size():
+		if (i >= 0 and j != i) or not _area_finds_on(FIND_AREAS[j]): continue
+		for k in FIND_AREAS[j].keys:
+			n += 1
+			if _found(k, col): f += 1
+	return Vector2i(f, n)
+
+## the pause card's "where am I" line: e.g. "DOCK PLAZA", "FINDS HERE 1/2", "ALL FINDS 5/15"
+func _where_line() -> Array:
+	var i := _area_at(Game.player.global_position) if Game.player else -1
+	var all := _finds(-1)
+	var here := _finds(i) if i >= 0 else Vector2i.ZERO
+	return [FIND_AREAS[i].name if i >= 0 else "SKYHARBOR", ("FINDS HERE %d/%d" % [here.x, here.y]) if here.y > 0 else "", ("ALL FINDS %d/%d" % [all.x, all.y]) if all.y > 0 else ""]
+
+# ---------------------------------------------------------------- device-aware hints (UX pass)
+func _touch() -> bool:
+	return ui_dev == 2
+
+## keys, pad or touch: from the last real input (emulated mouse from a touch never counts as the keyboard)
+func _track_device(e: InputEvent) -> void:
+	var d := ui_dev
+	if e is InputEventScreenTouch or e is InputEventScreenDrag: d = 2
+	elif e is InputEventJoypadButton or (e is InputEventJoypadMotion and absf((e as InputEventJoypadMotion).axis_value) > 0.5): d = 1
+	elif e is InputEventKey or (e is InputEventMouseButton and e.device != InputEvent.DEVICE_ID_EMULATION): d = 0
+	if d != ui_dev:
+		ui_dev = d
+		_refresh_hints()
+
+func _hint(kb: String, pad: String, touch: String) -> String:
+	return [kb, pad, touch][ui_dev] if ux else kb
+
+func _refresh_hints() -> void:
+	if title_hint: title_hint.text = _hint("Arrows / W S to choose    Enter to select", "D-pad / stick to choose    A to select    B to go back", "Tap a button to pick it")
+	if settings_keys: settings_keys.text = _hint("Up / down to choose    left / right to change    Esc to go back",
+		"Up / down to choose    left / right to change    B to go back",
+		"Tap a value to change it (its left end steps back)    Drag to scroll    BACK when done")
+	if state == "moves": _moves_show(moves_tab)
+
+## the title's line under the buttons: where Continue picks up, or that there is nothing to continue
+func _title_info_text() -> String:
+	if not FileAccess.file_exists(Game.SAVE_PATH): return "No saved game yet. NEW GAME starts the story."
+	var d = JSON.parse_string(FileAccess.get_file_as_string(Game.SAVE_PATH))
+	if not (d is Dictionary): return ""
+	var where := ""
+	var cp = d.get("checkpoint_pos")
+	if cp is Array and cp.size() == 3:
+		var i := _area_at(Vector3(float(cp[0]), float(cp[1]), float(cp[2])))
+		if i >= 0: where = FIND_AREAS[i].name
+	if where == "" and Game.level and "zones" in Game.level:
+		var done: Dictionary = d.get("completed", {}) if d.get("completed") is Dictionary else {}
+		for z in Game.level.zones:
+			if not done.has("%s:%s" % [d.get("level", "skyharbor"), z.id]) and z.has("name"): where = z.name; break
+	var fa := _finds(-1, d.get("collected", {}))
+	var parts := []
+	if where != "": parts.append(where.capitalize() if where != "THE JUNKYARD" else "The Junkyard")
+	parts.append("%s sprockets" % _thousands(int(d.get("nuts", 0))))
+	if fa.y > 0: parts.append("finds %d/%d" % [fa.x, fa.y])
+	return "Continue from: " + "  ·  ".join(parts)
+
+func _new_game_pressed() -> void:
+	if not ux or not FileAccess.file_exists(Game.SAVE_PATH) or new_armed > 0.0:
+		_disarm_new(); _start(false); return
+	new_armed = 5.0
+	new_btn.text = "START OVER?"
+	new_btn.set_meta("warn", true)
+	if title_info: title_info.text = _hint("This replaces your saved game. Press NEW GAME again to start over.",
+		"This replaces your saved game. Press A again to start over.", "This replaces your saved game. Tap again to start over.")
+	if title_info: title_info.add_theme_color_override("font_color", Color(1.0, 0.62, 0.45))
+	Snd.play("shop_deny", -10)
+
+func _disarm_new() -> void:
+	new_armed = 0.0
+	if new_btn == null: return
+	new_btn.text = "NEW GAME"; new_btn.set_meta("warn", false); new_btn.queue_redraw()
+	if title_info:
+		title_info.text = _title_info_text()
+		title_info.add_theme_color_override("font_color", Color(0.85, 0.93, 1.0, 0.9))
+
+func _continue_test() -> void:
+	if Game.SAVE_PATH == "user://save.json": Game.SAVE_PATH = "user://continue_test.json"
+	var pl: CharacterBody3D = Game.player
+	var fails := 0
+	var cps: Array = Game.level.checkpoints
+	for i in cps.size():
+		var c: Vector3 = cps[i].pos
+		pl.respawn_pos = Vector3(0, -100, 0); Game.data.erase("checkpoint_pos")     # (so the start checkpoint counts as a new one too)
+		pl.global_position = c + Vector3(0, 0.3, 0); pl.velocity = Vector3.ZERO
+		for f in 90:
+			await get_tree().physics_frame
+			if Game.data.get("checkpoint_pos") is Array and f > 3: break
+		var cp = Game.data.get("checkpoint_pos")
+		var saved: bool = cp is Array and Vector3(cp[0], cp[1], cp[2]).distance_to(c) < 0.05
+		var file_ok := FileAccess.get_file_as_string(Game.SAVE_PATH).contains("checkpoint_pos")
+		# away, then back the way Continue does it
+		pl.global_position = c + Vector3(0, 60, 0); pl.velocity = Vector3.ZERO
+		_place_at_checkpoint()
+		var landed := false
+		for f in 120:
+			await get_tree().physics_frame
+			if pl.grounded and pl.global_position.distance_to(c) < 1.5: landed = true; break
+		var ai := _area_at(pl.global_position)
+		var ok := saved and file_ok and landed
+		if not ok: fails += 1
+		print("[continue-test] %s cp %d %s  saved=%s landed=%s area %s (island '%s')" % ["PASS" if ok else "FAIL", i, c.snapped(Vector3(0.1, 0.1, 0.1)),
+			saved, landed, FIND_AREAS[ai].name if ai >= 0 else "-", _last_island])
+	# knocked out away from the checkpoint: back on it, patched up
+	var c0: Vector3 = cps[mini(3, cps.size() - 1)].pos
+	pl.respawn_pos = c0
+	pl.global_position = c0 + Vector3(4, 0.3, 0)
+	Game.combat.hull = 1
+	Game.player_downed.emit()
+	await get_tree().create_timer(2.5).timeout
+	var ko_ok: bool = pl.global_position.distance_to(c0) < 1.5 and Game.combat.hull == Game.combat.max_hull and not Game.input_locked
+	if not ko_ok: fails += 1
+	print("[continue-test] %s knockout: back at %s (cp %s) hull %d/%d" % ["PASS" if ko_ok else "FAIL", pl.global_position.snapped(Vector3(0.1, 0.1, 0.1)), c0, Game.combat.hull, Game.combat.max_hull])
+	# an old save: progress but no checkpoint spot -> the checkpoint nearest the next zone
+	Game.data.erase("checkpoint_pos")
+	for z in Game.level.zones:
+		if z.id == "gardens": break
+		Game.data.completed["%s:%s" % [Game.data.level, z.id]] = true
+	var fb = _fallback_checkpoint()
+	var fb_ok: bool = fb != null and _area_at(fb) >= 0
+	if not fb_ok: fails += 1
+	print("[continue-test] %s fallback (next zone gardens): %s area %s" % ["PASS" if fb_ok else "FAIL", fb, FIND_AREAS[_area_at(fb)].name if fb_ok else "-"])
+	print("[continue-test] where line here: %s; title line: %s" % [_where_line(), _title_info_text()])
+	print("[continue-test] %s: %d checkpoints, %d failed" % ["ALL PASS" if fails == 0 else "FAILED", cps.size(), fails])
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Game.SAVE_PATH))
+	get_tree().quit(0 if fails == 0 else 1)
