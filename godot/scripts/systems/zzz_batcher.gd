@@ -337,8 +337,19 @@ func _release(job: Dictionary) -> void:
 		if _arr_uses[key] <= 0: _arr_cache.erase(key); _arr_uses.erase(key)
 	job.refs = []; job.parts = []
 
+## the worker group task while it runs (-1 otherwise): a level freed mid-build (quit, quit to title)
+## waits for it, or the workers would keep reading this freed node ("Bad address index")
+var _tid := -1
+var _cancel := false
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and _tid >= 0:
+		_cancel = true
+		WorkerThreadPool.wait_for_group_task_completion(_tid)
+		_tid = -1
+
 ## Worker: one batch's arrays (positions, normals, uvs, optional tangents/colours, indices).
 func _build_job(i: int) -> void:
+	if _cancel: return
 	var job: Dictionary = _jobs[i]
 	var V := PackedVector3Array(); var N := PackedVector3Array(); var UV := PackedVector2Array()
 	var T := PackedFloat32Array(); var C := PackedColorArray(); var I := PackedInt32Array()
@@ -517,9 +528,10 @@ func _merge() -> void:
 	if OS.has_feature("threads") and not OS.get_cmdline_user_args().has("--batch-no-threads"):
 		for job in jobs: _fetch(job)
 		t_fetch = Time.get_ticks_msec() - t0 - t_group
-		var tid := WorkerThreadPool.add_group_task(_build_job, jobs.size(), -1, true, "batcher")
-		while not WorkerThreadPool.is_group_task_completed(tid): await get_tree().process_frame
-		WorkerThreadPool.wait_for_group_task_completion(tid)
+		_tid = WorkerThreadPool.add_group_task(_build_job, jobs.size(), -1, true, "batcher")
+		while not WorkerThreadPool.is_group_task_completed(_tid): await get_tree().process_frame
+		WorkerThreadPool.wait_for_group_task_completion(_tid)
+		_tid = -1
 		t_build = Time.get_ticks_msec() - t0 - t_group - t_fetch
 		# hand the meshes to the renderer and retire the originals, a slice per frame
 		var slice_t := Time.get_ticks_usec()
