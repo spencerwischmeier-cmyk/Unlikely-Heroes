@@ -230,7 +230,7 @@ func _online(s: Dictionary, quiet := false) -> void:
 ## the keep-clear rings: one MultiMesh (3 flat tori) on the bulbs' vertex-colour material, so no new material
 func _rings(L: Node) -> void:
 	if _ring == null:
-		_ring = TorusMesh.new(); _ring.inner_radius = JAM_R - 0.14; _ring.outer_radius = JAM_R; _ring.rings = 32; _ring.ring_segments = 3
+		_ring = TorusMesh.new(); _ring.inner_radius = JAM_R - 0.3; _ring.outer_radius = JAM_R; _ring.rings = 32; _ring.ring_segments = 3
 	ring_mm = MultiMesh.new(); ring_mm.transform_format = MultiMesh.TRANSFORM_3D; ring_mm.use_colors = true; ring_mm.mesh = _ring
 	ring_mm.instance_count = tb.size()
 	for s in tb:

@@ -351,6 +351,7 @@ const SPOTS := {
 	dodger = [Vector3(-62.0, 0.1, 40.0), Vector3(-63.5, 2.6, 37.0), Vector3(-61.5, 2.0, 40.5)],
 	deck = [Vector3(20.0, 20.1, -45.0), Vector3(27.5, 27.0, -38.5), Vector3(19.0, 20.0, -49.0)],
 	pierb = [Vector3(84.0, 4.1, 0.0), Vector3(78.0, 11.0, 9.0), Vector3(90.0, 4.0, -8.0)],
+	breaker = [Vector3(71.5, 0.1, 37.0), Vector3(79.0, 8.5, 33.0), Vector3(73.0, 0.0, 40.0)],
 }
 
 func _shot(path: String) -> void:
