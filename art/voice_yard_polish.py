@@ -31,7 +31,7 @@ LINES = [
  ["yp_unit_1", "dodger", "[whispering] It's Unit Forty-Two! In the quench tank. On his break."],
  ["yp_unit_2", "vesk", "[low, conspiratorial] We never saw you."],
  ["yp_box_1", "dodger", "[reading, amused] Suggestions: more breaks. Fewer cranes. [deadpan] Please send help."],
- ["yp_row_half", "dodger", "[breathless, urgent] Half of them down! Here, a repair cell. More coming!"],
+ ["yp_row_half", "dodger", "[urgent, clearly] Half of them down! Here, a repair cell. More coming!"],
 ]
 
 def level(lid, target):

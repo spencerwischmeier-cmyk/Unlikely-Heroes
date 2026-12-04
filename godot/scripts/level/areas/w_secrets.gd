@@ -170,7 +170,11 @@ class Live extends Node:
 				if Game.data.collected.get(k, false) or OS.get_cmdline_user_args().has("--no-move-hints"): continue
 				if Game.hud and Game.hud.has_method("_subtitle"):
 					var txt: String = l.text
+					var vid := "ws_%s_1" % str(l.key)   # voiced (art/voice_callouts13.py), else a subtitle as before
 					var show := func():
+						if Snd.has_voice(vid):
+							var len_ := Snd.voice(vid)
+							if len_ > 0.0: return len_ + 0.4
 						Game.hud._subtitle("", "dodger", txt)
 						return 1.2 + txt.length() * 0.06
 					preload("res://scripts/systems/teach.gd").request("secret_" + str(l.key), show, { prio = 2, ttl = 4.0 })
