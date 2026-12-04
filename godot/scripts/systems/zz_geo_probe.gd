@@ -176,21 +176,27 @@ func _gates() -> void:
 	await _frames(60)
 	print("[geo-gates] locked again: ", st.call())
 	L.power("cargo_lift")
-	var lg: Node = L.get_node_or_null("LiftGate")
-	if lg:
+	# lift gates (bars with a mover): up only while their lift is at the stop
+	var lgs := bars.filter(func(b): return b.mover != null)
+	if not lgs.is_empty():
 		_speed(4.0)
-		var ups := 0; var bad := 0; var tt := 0.0
+		var ups := {}; var bad := {}
+		for lg in lgs: ups[lg] = 0; bad[lg] = 0
+		var tt := 0.0
 		while tt < 32.0:
 			await get_tree().physics_frame
 			tt += _dt()
-			# where the lift's collider is this step (its node position trails by a step: see rail_bar.lift_pos)
-			var lm: Dictionary = {}
-			for m in L.movers: if m.body == lg.mover: lm = m
-			var near: bool = (lm.a as Vector3).lerp(lm.b, 0.5 - 0.5 * cos(lm.t / lm.period * TAU)).distance_to(lg.dock) <= lg.OPEN_R
-			if lg.body.disabled: ups += 1
-			if lg.body.disabled != near and not lg._player_in_line(): bad += 1
+			for lg in lgs:
+				# where the lift's collider is this step (its node position trails by a step: see rail_bar.lift_pos)
+				var lm: Dictionary = {}
+				for m in L.movers: if m.body == lg.mover: lm = m
+				var lp := (lm.a as Vector3).lerp(lm.b, 0.5 - 0.5 * cos(lm.t / lm.period * TAU))
+				if lg.mover.get_parent() is Node3D: lp = (lg.mover.get_parent() as Node3D).to_global(lp)
+				var near: bool = lp.distance_to(lg.dock) <= lg.OPEN_R
+				if lg.body.disabled: ups[lg] += 1
+				if lg.body.disabled != near and not lg._player_in_line(): bad[lg] += 1
 		_speed(1.0)
-		print("[geo-gates] lift gate over one lift cycle: up %.1f s, mismatched frames %d" % [ups * _dt(), bad])
+		for lg in lgs: print("[geo-gates] %s over 32 s of lift cycles: up %.1f s, mismatched frames %d" % [lg.name, ups[lg] * _dt(), bad[lg]])
 	print("[geo-gates] done")
 	get_tree().quit()
 
@@ -266,12 +272,12 @@ func _probe() -> void:
 		if not z.has("rect") or seen.has(z.id): continue
 		if not only.is_empty() and not only.has(z.id): continue
 		if z.get("kind", "") in ["reach", "setpiece"] and only.is_empty(): continue
-		ai += 1
-		if ai % shard[1] != shard[0]: continue
 		seen[z.id] = true
 		var rk := str(z.rect) + str(z.get("y", 0.0))
 		if seen.has(rk): continue
 		seen[rk] = true
+		ai += 1
+		if ai % shard[1] != shard[0]: continue
 		var r: Rect2 = (z.rect as Rect2).grow(-0.8)
 		var zy := float(z.get("y", 0.0))
 		var pts: Array = []

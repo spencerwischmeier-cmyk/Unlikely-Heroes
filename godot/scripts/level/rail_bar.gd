@@ -13,12 +13,13 @@ var body: CollisionShape3D
 var up_t := -1.0
 var mover: Node3D = null
 var dock := Vector3.ZERO
+var mv: Dictionary = {}      # geo26: the level's mover entry; where the lift is this step (see lift_pos)
 var w := 2.0                 # arm length (along local -x)
 const OPEN_R := 2.0
 
 func _physics_process(dt: float) -> void:
 	var locked: bool
-	if mover: locked = mover.global_position.distance_to(dock) > OPEN_R
+	if mover: locked = lift_pos().distance_to(dock) > OPEN_R
 	elif level == null or rail < 0 or rail >= level.rails.size(): return
 	else: locked = level.rails[rail].locked
 	if locked:
@@ -33,6 +34,14 @@ func _physics_process(dt: float) -> void:
 	# swings up past vertical and settles back (a little cartoon bounce)
 	var k := up_t / 0.7
 	arm.rotation.z = -lerpf(0.0, PI * 0.5, 1.0 - pow(1.0 - k, 3.0)) - sin(k * PI) * 0.18
+
+## the lift's position this physics step. The lift is an AnimatableBody3D synced to physics, so its node
+## position only catches up a step later; with the mover entry (set by areas/x_geo26.gd, which also steps this
+## bar after the level) it is worked out the way the level moves it, so the gate opens and shuts with the lift.
+func lift_pos() -> Vector3:
+	if mv.is_empty() or not mv.powered: return mover.global_position
+	var lp := (mv.a as Vector3).lerp(mv.b, 0.5 - 0.5 * cos(mv.t / mv.period * TAU))
+	return (mover.get_parent() as Node3D).to_global(lp) if mover.get_parent() is Node3D else lp
 
 ## Vesk standing in the bar's line (crossing as it closes): wait, so the collider never springs up inside him
 func _player_in_line() -> bool:
