@@ -361,7 +361,7 @@ func _draw_wheel() -> void:
 				HD.text(ci, font, O + Vector2(4, 2), "/ %d" % mx, 18, Color(0.7, 0.78, 0.92), 0, 5)
 			else:
 				HD.text(ci, font, O + Vector2(0, 2), "NO AMMO NEEDED", 16, Color(0.6, 0.95, 1.0), 1, 5)
-			info = c.WEAPONS[id].blurb
+			info = preload("res://scripts/systems/teach27.gd").blurb(id, c.WEAPONS[id].blurb)
 		else:
 			HD.text(ci, font, O + Vector2(0, 0), c.WEAPONS[id].name, 17, Color(0.85, 0.88, 0.95), 1, 5)
 			info = "Sold at Gizmart."

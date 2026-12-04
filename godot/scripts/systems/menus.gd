@@ -30,6 +30,7 @@ const SETTINGS_PATH := "user://settings.cfg"
 const BUSES := ["Music", "SFX", "Voice"]
 const HD := preload("res://scripts/ui/hud_draw.gd")
 const Jobs := preload("res://scripts/systems/side_jobs.gd")
+const T27 := preload("res://scripts/systems/teach27.gd")
 const CYAN := Color(0.45, 0.95, 1.0)
 const GOLD := Color(1.0, 0.82, 0.3)
 const PAUSE_SIZE := Vector2(1160, 640)
@@ -889,6 +890,7 @@ const BOTS := [
 const KEYS := {
 	jump = ["Space", "A", "JUMP"], dash = ["Shift", "B", "DASH"], melee = ["F", "X", "HIT"], hook = ["E", "Y", "USE"],
 	ping = ["R", "RB", "PING"], stick = ["A / D", "L-STICK", "STICK"], fire = ["CLICK", "RT", "FIRE"],
+	swap = ["1-4", "LB", "WEAPON"],
 }
 ## taught along the way (systems/teach.gd): listed once learned. [hint key, row]; a weapon's trick shows
 ## once the weapon is owned
@@ -905,9 +907,10 @@ const TRICKS := {
 ## the MOVES page: every basic move, then the weapon tricks for weapons owned and what has been taught since
 func _move_rows() -> Array:
 	var rows: Array = MOVES.duplicate()
+	rows.append_array(T27.move_rows())   # teach27: rattle, coil quench, swing cancel, quick draw
 	for id in TRICKS:
 		if Game.combat and "sec_off" in Game.combat and Game.combat.sec_off.has(id): continue
-		if Game.has(id) or id == "arc_lancer": rows.append(TRICKS[id])
+		if Game.has(id) or id == "arc_lancer": rows.append(T27.trick_row(id, TRICKS[id]))
 	for l in LEARNED:
 		if Game.data.collected.get("hint:" + str(l[0]), false): rows.append(l[1])
 	return rows
@@ -973,7 +976,7 @@ func _moves_show(tab: String) -> void:
 	moves_dev = _device()
 	moves_hint.text = ["Left / right: page    Up / down or mouse wheel: scroll    Esc: back", "D-pad left / right: page    Up / down: scroll    B: back", "Tap a tab to switch pages    Drag to scroll    BACK to return"][moves_dev]
 	for c in moves_list.get_children(): c.queue_free()
-	var rows: Array = _move_rows() if tab == "moves" else (BOTS if tab == "bots" else Jobs.rows())
+	var rows: Array = _move_rows() if tab == "moves" else (_bot_rows() if tab == "bots" else Jobs.rows())
 	for i in rows.size():
 		var row := Control.new(); row.custom_minimum_size = Vector2(1070, 100)
 		row.mouse_filter = Control.MOUSE_FILTER_PASS   # drags fall through to the scroll (touch)
@@ -1055,6 +1058,13 @@ func _wrap(ci: CanvasItem, s: String, pos: Vector2, width: float, size: int) -> 
 	ci.draw_multiline_string_outline(body, pos, s, HORIZONTAL_ALIGNMENT_LEFT, width, size, 2, 4, HD.INK)
 	ci.draw_multiline_string(body, pos, s, HORIZONTAL_ALIGNMENT_LEFT, width, size, 2, Color(0.9, 0.96, 1.0))
 
+## the bot file, with teach27's extra sentences on the tips the new rules change
+func _bot_rows() -> Array:
+	var out := []
+	for b in BOTS:
+		var r: Array = b.duplicate(); r[3] = T27.bot_tip(b[0], b[3]); out.append(r)
+	return out
+
 static func bot_seen(key: String) -> bool:
 	return Game.data.collected.get("seen:" + key, false)
 
@@ -1091,6 +1101,9 @@ func _moves_test() -> void:
 		_moves_show("jobs")
 		for i in 3: await get_tree().process_frame
 		nj = moves_list.get_child_count()
+	for a in OS.get_cmdline_user_args():   # (screenshots) --moves-tab=<moves|bots|jobs>, --moves-scroll=<px>
+		if a.begins_with("--moves-tab="): _moves_show(a.substr(12)); await get_tree().process_frame
+		if a.begins_with("--moves-scroll="): moves_scroll.scroll_vertical = int(a.substr(15))
 	print("[menus] moves page: %d moves, %d bots (%d met: %s), %d side jobs, device %d, rows drawn %d, state %s" % [n1, nb, met, ", ".join(seen), nj, moves_dev, _rows_drawn, state])
 	if DisplayServer.get_name() == "headless": get_tree().quit()
 

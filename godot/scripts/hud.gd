@@ -13,6 +13,7 @@ extends CanvasLayer
 ## Prompt text starts with the key: "E   OPEN THE VAULT" (pad letters A/B/X/Y draw as face buttons).
 
 const HD := preload("res://scripts/ui/hud_draw.gd")
+const T27 := preload("res://scripts/systems/teach27.gd")   # weapon job chip after a swap (`--no-teach27`)
 
 const HULL_COL := Color(0.3, 0.95, 0.78)
 const LOW_COL := Color(1.0, 0.3, 0.25)
@@ -1393,6 +1394,8 @@ func _draw_wstrip() -> void:
 			HD.text(ci, head, k + Vector2(0, 5), str(i + 1), 13, Color(0.08, 0.1, 0.18), 1, 0, a)
 	if pad:
 		HD.text(ci, head, Vector2(x - 40, 30), "LB", 16, Color(0.85, 0.9, 1), 1, 5, a)
+	# teach27: the weapon's job, for a moment after a swap
+	if strip_t > 0.0: T27.draw_job_chip(ci, head, x - (64.0 if pad else 34.0), 24.0, combat.current, combat.weapon_color(combat.current), clampf(strip_t / 0.5, 0.0, 1.0))
 
 # ---------------------------------------------------------------- sprocket flyers
 func _spawn_flyers(gain: int) -> void:
