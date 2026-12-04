@@ -61,6 +61,11 @@ in final coordinates:
   guard sections behind climbable props at railed drops, lift gates on the Relay Pylon's lift gap and the Crane Yard
   gate island's pallet gap, the Signal Mast fourth-ledge catch rails shown at their collider height, lift gates in step
   with their lift; `--no-geo26`
+- `x_geo_edges28.gd` fight-area edges, third pass (edges28): Signal Mast gallery railed (open at the catch-ledge hop
+  and the landing's top step) with a rail on the control hut roof, Scrap Heap and Hull Dock rope rails (the plank
+  bridges' look; open at the bridges, the walk to the Sorting Works and the junk raft's long jump), Pier B/C grind-rail
+  mouths cut to 2.8 m, and the Crane Yard pallet and Relay Pylon lift wait at their stops so their gates stay up
+  longer; `--no-edges28`
 - `zz_panic.gd`  citizens, air traffic, evacuation, sirens
 - `zz_wayfind.gd` wayfinding route cues: painted chevrons, bunting, amber glints on hooks/rail starts (no colliders;
   the beacons and Dodger's glance live in `systems/wayfinding.gd`), `--no-wayfinding`
