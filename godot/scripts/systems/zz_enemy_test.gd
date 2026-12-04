@@ -10,7 +10,9 @@ extends Node
 ##   welder  two Spot Welders and a Scrap Roller (the autoplayer hops the weld beads)
 ##   skirmish  with --at=lantern|gangway|cableway: no arena, the route skirmish there is fought (use --et-bot)
 ##   patch   two Patch Drones with a Spot Welder, a Plated Roller and a Scrap Roller to look after
-##   mix     a Work Crew plus a Scrap Roller, a Plated Roller and a Tin Hornet
+##   mix     a Work Crew plus a Scrap Roller, a Plated Roller, a Tin Hornet and a Scrap Hoarder
+##   hoarder two Scrap Hoarders and a Scrap Roller (the autoplayer flanks the scrap wall, leaves the
+##           landing rings and hits a hoarder while its magnet is empty)
 ##   plated  three Plated Rollers (armoured: bolts glance off, a wrench/stomp/slam cracks the shell)
 ##   zone    with --story-from=<zone id> (no --no-bots): Vesk is put into that story zone and fights its real
 ##           waves where they really happen (the boss zone too); ends when the zone clears (balance runs)
@@ -127,6 +129,10 @@ func _setup() -> void:
 			if mode == "mix":
 				for i in 2: Game.main.spawn_bot("roller" if i == 0 else "plated", Vector3(c.x - 6 + i * 12, 0, c.y + 4), arena)
 				Game.main.spawn_bot("hornet", Vector3(c.x + 6, 0, c.y), arena)
+				Game.main.spawn_bot("hoarder", Vector3(c.x - 6, 0, c.y - 2), arena)
+		"hoarder":
+			for i in 2: Game.main.spawn_bot("hoarder", Vector3(c.x - 5 + i * 10, 0, c.y - 5), arena)
+			Game.main.spawn_bot("roller", Vector3(c.x, 0, c.y - 8), arena)
 		"chief":
 			var L: Node3D = Game.level
 			if not flags.has("yard") and L.islands.has("mast_pylon"):
@@ -169,7 +175,7 @@ func _check_done() -> void:
 	elif mode == "skirmish" and t > 3.0:
 		var rs: Node = Game.main.get_node_or_null("RouteSkirmish")
 		if rs and (rs.get("active") as Dictionary).is_empty() and int(rs.get("started")) > 0: why = "skirmish over"
-	elif mode in ["crew", "mix", "bots", "plated", "welder", "chief", "patch"] and t > 2.0:
+	elif mode in ["crew", "mix", "bots", "plated", "welder", "chief", "patch", "hoarder"] and t > 2.0:
 		if get_tree().get_nodes_in_group("bots").filter(func(b): return not b.dead).is_empty() \
 				and get_tree().get_nodes_in_group("crews").is_empty():
 			why = "all bots cleared"
@@ -179,7 +185,7 @@ func _check_done() -> void:
 		print("[balance] zone %s diff %s weak %s upg %s result %s fight_t %.1f dmg %d downs %d hits %d kills %d max_hull %d sprockets %d" % [zone_id, Game.combat.diff().name,
 			flags.has("weak"), not Game.data.unlocked.keys().filter(func(k): return String(k).begins_with("hull_plate")).is_empty(), why,
 			t - zone_t0 if zone_t0 >= 0.0 else -1.0, Game.combat.dmg_taken, downs, hurts, kills, Game.combat.max_hull, Game.nuts()] + (" deck_exits %d" % deck_exits) + (" travels %d" % travels))
-	print("[enemy-test] done (%s) t=%.2f kills %d vesk hits %d hops %d%s" % [why, t, kills, hurts, ap_hops, (" deck exits %d" % deck_exits) if deck.size.x > 0.0 else ""])
+	print("[enemy-test] done (%s) t=%.2f kills %d vesk hits %d hops %d flank dashes %d%s" % [why, t, kills, hurts, ap_hops, ap_flanks, (" deck exits %d" % deck_exits) if deck.size.x > 0.0 else ""])
 	if not kit_stats.is_empty(): print("[enemy-test] boss kit: ", kit_stats, " vents ", Game.combat.vents, " airbursts ", Game.combat.airbursts, " punches ", Game.combat.punches, " locked volleys ", Game.combat.locked_volleys)
 	if Game.combat:
 		var c = Game.combat
@@ -395,6 +401,8 @@ func _autoplay(dt: float) -> void:
 		var d: float = (b.global_position - pp).length()
 		# a tethered Patch Drone counts as much nearer (the autoplayer hits it first, as a player should)
 		var pri := d - (6.0 if b.get("state") == "tether" and b.has_method("shielding") else 0.0) + (6.0 if not _ap_sees(b) else 0.0)
+		# a Scrap Hoarder with its wall turned this way: shoot something else first (a weak player is slower to notice)
+		if b.has_method("walled_from") and b.walled_from(pp): pri += 2.0 if weak else 5.0
 		if pri < bd: bd = pri; best = b
 		if b.get("state") == "fuse" and d < 3.2: threat = true
 		if b.get("aiming") and float(b.get("fire_t")) < 0.3: threat = true
@@ -501,6 +509,11 @@ func _autoplay(dt: float) -> void:
 			var to_me: Vector3 = pp + Vector3(0, 0.9, 0) - sh.node.global_position
 			if to_me.length() < 3.0 and to_me.dot(sh.vel) > 0.0: threat = true
 	if threat and ap_dash_cd <= 0.0 and not weak: Input.action_press("dash"); ap_dash_cd = 0.7
+	# Scrap Hoarder: get out of the landing rings; flank a scrap wall (keep strafing one way, dash round it)
+	if not edge and _ap_rings(pp, dt): pass
+	elif best.has_method("walled_from") and best.walled_from(pp):
+		ap_strafe_t = maxf(ap_strafe_t, 0.4)
+		if not weak and ap_dash_cd <= 0.0 and bd < 10.0: Input.action_press("dash"); ap_dash_cd = 1.5; ap_flanks += 1
 	# --et-slam: every few seconds near a ground bot: jump, double jump, slam down onto it
 	if flags.has("slam"):
 		ap_slam_t -= dt
@@ -516,7 +529,37 @@ func _autoplay(dt: float) -> void:
 			3:
 				if ap_slam_t <= 0.0: Input.action_release("melee"); ap_slam = 0; ap_slam_t = 3.0
 		return
-	_ap_hold("melee", best.has_method("_launch") and bd < 2.3 and best.get("state") == "chase")
+	_ap_hold("melee", (best.has_method("_launch") and bd < 2.3 and best.get("state") == "chase") or (best.has_method("walled_from") and bd < 2.5))
+
+## Scrap Hoarder rings: if Vesk stands in one, step out (away from its centre). The strong autoplayer moves
+## as soon as the rings show; a weak one only once the scrap is in the air, and only on most throws.
+var ap_flanks := 0
+var ap_ring_skip := {}
+func _ap_rings(pp: Vector3, _dt: float) -> bool:
+	var esc := Vector3.ZERO
+	for h in get_tree().get_nodes_in_group("hoarders"):
+		if h.dead: continue
+		var flying: bool = h.state == "bare"
+		if h.state != "wind" and not flying: continue
+		if weak:
+			if not flying: continue
+			var key: int = h.get_instance_id()
+			if not ap_ring_skip.has(key) or int(ap_ring_skip[key][0]) != int(h.tosses):
+				ap_ring_skip[key] = [int(h.tosses), randf() < 0.35]
+			if ap_ring_skip[key][1]: continue
+		for p in h.plates:
+			var r: Node3D = p.ring
+			if not r.visible: continue
+			var d := Vector3(pp.x - r.global_position.x, 0, pp.z - r.global_position.z)
+			if d.length() < 1.3: esc += d.normalized() if d.length() > 0.05 else Vector3.RIGHT
+	if esc == Vector3.ZERO: return false
+	var cf: Vector3 = -Game.cam.camera.global_basis.z; cf.y = 0.0
+	var cr: Vector3 = Game.cam.camera.global_basis.x; cr.y = 0.0
+	var e := esc.normalized()
+	var f := cf.normalized().dot(e); var r2 := cr.normalized().dot(e)
+	_ap_hold("move_forward", f > 0.3); _ap_hold("move_back", f < -0.3)
+	_ap_hold("move_right", r2 > 0.3); _ap_hold("move_left", r2 < -0.3)
+	return true
 
 ## activate zones (--enemy-test=zone on turbines / mast): the autoplayer plays the objective like a player. It
 ## fights the bots that can reach it, whacks a switch it is standing at, and once nothing is left to fight it

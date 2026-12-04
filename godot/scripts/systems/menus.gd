@@ -250,6 +250,7 @@ func _show_title() -> void:
 	(continue_btn if not continue_btn.disabled else title_buttons.get_child(1)).grab_focus()
 
 func _start(continue_game: bool) -> void:
+	if OS.get_cmdline_user_args().has("--mem-log"): print("[mem] %s pressed" % ("Continue" if continue_game else "New Game"))   # web/memtest.js phase marker
 	Snd.play("ui_select", -4)
 	if continue_game:
 		Game.load_save()
@@ -814,6 +815,7 @@ const BOTS := [
 	["hornet", "TIN HORNET", Color(1.0, 0.8, 0.3), "Circles and shoots. When its red aim line freezes, sidestep or jump. Hit it while it charges to stagger it."],
 	["welder", "SPOT WELDER", Color(0.55, 0.85, 1.0), "Welds a line along the floor at you: hop the bead or step off the chalk. After three seams it overheats: wrench it then."],
 	["patch", "PATCH DRONE", Color(0.45, 1.0, 0.88), "Tapes itself to another bot: mends it and soaks your bolts. Hit the drone first (one hit snaps the tape), or wrench the bot to pop the bubble."],
+	["hoarder", "SCRAP HOARDER", Color(0.55, 0.8, 1.0), "Hides behind a wall of magnet scrap: bolts CLANK off the front. Get round the side, wrench the wall apart, or dodge its throw (leave the red rings) and hit it while its magnet is empty."],
 	["crew", "WORK CREW", Color(1.0, 0.75, 0.25), "Three hard-hats build barricades and fire rivets over them. Get round the side, and move when a hat lamp flares."],
 	["chief", "CREW CHIEF", Color(1.0, 0.45, 0.3), "Runs a squad. Step out of its red charge lane: if it hits a wall it is dazed and takes double damage."],
 	["crane", "CRANE BOT", Color(1.0, 0.35, 0.3), "Leave the red ring before the magnet drops, and wrench its Scrap Rollers back into the crane for big damage."],

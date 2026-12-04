@@ -402,13 +402,14 @@ func _build() -> void:
 	# each area is built at its original coordinates, tagged, and pushed out from the plaza by Spread.apply()
 	# (scripts/level/layout/spread.gd); the routes between areas are built after that (areas/w_routes.gd)
 	Spread.reset()
-	Spread.begin(self, "junk"); _build_junkyard(); Spread.end(self)
-	Spread.begin(self, "plaza"); _build_plaza(); Spread.end(self)
-	Spread.begin(self, "west"); _build_terrace(); Spread.end(self)
-	Spread.begin(self, "docks"); _build_docks(); Spread.end(self)
-	Spread.begin(self, "mast"); _build_mast(); Spread.end(self)
-	Spread.begin(self, "yard"); _build_crane_yard(); Spread.end(self)
+	Spread.begin(self, "junk"); _build_junkyard(); Spread.end(self); Game.mem_mark("level junkyard")
+	Spread.begin(self, "plaza"); _build_plaza(); Spread.end(self); Game.mem_mark("level plaza")
+	Spread.begin(self, "west"); _build_terrace(); Spread.end(self); Game.mem_mark("level terrace")
+	Spread.begin(self, "docks"); _build_docks(); Spread.end(self); Game.mem_mark("level docks")
+	Spread.begin(self, "mast"); _build_mast(); Spread.end(self); Game.mem_mark("level mast")
+	Spread.begin(self, "yard"); _build_crane_yard(); Spread.end(self); Game.mem_mark("level crane_yard")
 	_build_city()
+	Game.mem_mark("level city")
 	_define_zones()
 	debug_spots = {
 		start = [start_pos, PI], plaza = [Vector3(0, 0.1, 40), PI], docks = [Vector3(39, 0.1, 24), PI],
@@ -722,7 +723,7 @@ func _define_zones() -> void:
 		{ id = "gardens", name = "ROOF GARDENS", rect = islands.gardens, y = 8.8, skippable = true,
 			objective = "Double jump and glide up to the Roof Gardens",
 			enter_lines = ["gardens_intro"], clear_lines = ["sky_gardens_clear_1", "swing_hint"],
-			waves = [{ roller = 3, hornet = 1 }, { roller = 1, plated = 1, hornet = 1, welder = 1, patch = 1 }], unlock_rails = [R_CHUTE] },
+			waves = [{ roller = 2, hornet = 1, hoarder = 1 }, { roller = 1, plated = 1, hornet = 1, welder = 1, patch = 1 }], unlock_rails = [R_CHUTE] },
 		{ id = "mast_climb", kind = "reach", rect = gal, y = 8.0, y_range = 2.5, skip_to = true,
 			objective = "Swing from the promenade hooks to the Signal Mast",
 			enter_lines = ["sky_mast_climb_1", "sky_mast_climb_2"] },
@@ -738,7 +739,7 @@ func _define_zones() -> void:
 			enter_lines = ["sky_yard_gate_1"], clear_lines = ["sky_yard_gate_clear_1", "sky_yard_gate_clear_2"],
 			waves = [{ roller = 3 }, { crew = 1, welder = 1, patch = 1 }, { roller = 1, plated = 1, hornet = 2 }], open_gates = ["yard_west"] },
 		{ id = "yard_row", name = "CONTAINER ROW", rect = islands.yard_row, objective = "Ride the conveyor west and fight through Container Row",
-			waves = [{ roller = 3, hornet = 1 }, { crew = 1, roller = 2 }, { hornet = 2, plated = 2 }, { crew = 1, hornet = 1, welder = 1, patch = 1 }],
+			waves = [{ roller = 3, hornet = 1 }, { crew = 1, roller = 2 }, { hornet = 2, plated = 1, hoarder = 1 }, { crew = 1, hornet = 1, welder = 1, patch = 1 }],
 			banner = "ROW CLEAR", open_gates = ["arena_gate"] },
 		{ id = "yard", name = "CRANE YARD", kind = "boss", rect = islands.arena, objective = "Take on whatever is in the Crane Yard",
 			enter_lines = ["yard_intro_1", "yard_intro_2", "yard_intro_3"], boss_pos = Vector3(0, 0, -102) },

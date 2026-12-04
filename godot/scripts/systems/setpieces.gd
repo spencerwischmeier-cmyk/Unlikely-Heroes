@@ -750,7 +750,7 @@ func _gate_wave(w: Dictionary) -> void:
 	var g: Dictionary = lay.gate
 	var isl: Rect2 = g.rect
 	var n := 0
-	for kind in ["roller", "plated", "hornet", "welder", "crew", "chief", "patch"]:
+	for kind in ["roller", "plated", "hornet", "welder", "crew", "chief", "patch", "hoarder"]:
 		for i in int(w.get(kind, 0)):
 			var z := isl.position.y + 2.5 + fmod(n * 4.3 + randf() * 2.0, isl.size.y - 5.0)
 			var x := isl.end.x - randf_range(3.0, 7.0)

@@ -23,10 +23,12 @@ var player: CharacterBody3D
 var cam: Node3D
 
 func _ready() -> void:
+	Game.mem_mark("start")
 	_build_environment()
 	level = Level.new()
 	level.name = "Level"
 	add_child(level)
+	Game.mem_mark("level")
 	player = Player.new()
 	player.name = "Vesk"
 	player.level = level
@@ -42,6 +44,7 @@ func _ready() -> void:
 	player.combat = combat
 	hud = Hud.new(); hud.combat = combat; hud.player = player
 	add_child(hud)
+	Game.mem_mark("player, camera, combat, hud")
 	Game.main = self; Game.player = player; Game.cam = cam; Game.combat = combat; Game.level = level; Game.hud = hud
 	Game.add_nuts(0)
 	_install_systems()
@@ -154,6 +157,16 @@ func spawn_bot(kind: String, pos: Vector3, zone := Rect2()) -> Node3D:
 	if kind == "welder" and OS.get_cmdline_user_args().has("--no-welder"): kind = "hornet"
 	# Patch Drone (`--no-patch`: nothing comes in its place)
 	if kind == "patch" and OS.get_cmdline_user_args().has("--no-patch"): return null
+	# Scrap Hoarder (`--no-hoarder` spawns a Plated Roller instead)
+	if kind == "hoarder":
+		if OS.get_cmdline_user_args().has("--no-hoarder"): return spawn_bot("plated", pos, zone)
+		var hb: Node3D = load("res://scripts/enemy_hoarder.gd").new()
+		hb.combat = combat; hb.player = player; hb.zone = zone
+		add_child(hb)
+		hb.global_position = pos + Vector3(0, 12, 0)
+		FX.ring(pos + Vector3(0, 0.05, 0), Color(1, 0.35, 0.25))
+		Snd.at("bot_spawn", pos, -2)
+		return hb
 	var b: Node3D = (Roller if kind == "roller" else Patch if kind == "patch" else Welder if kind == "welder" else Chief if kind == "chief" else Hornet).new()
 	b.combat = combat; b.player = player; b.zone = zone
 	if plated: b.set("plated", true)
@@ -171,6 +184,8 @@ func _install_systems() -> void:
 	names.sort()
 	for f in names:
 		var n: Node = load(dir + f).new(); n.name = f.get_basename().capitalize().replace(" ", ""); add_child(n)
+		Game.mem_mark("system " + f)
+		if Game._mem_last: Game.mem_mark.call_deferred("deferred work of " + f)   # runs after the system's own deferred calls
 
 ## Cutscene support hook: return true once a cutscene player is installed (story waits for it).
 func has_cutscenes() -> bool:
