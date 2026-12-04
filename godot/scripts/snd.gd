@@ -11,7 +11,9 @@ extends Node
 ##
 ## Variants: files named <name>_<n> (step_wood_1, bolt_hit_2 ...) are picked at random when "<name>" is
 ## played, never the same one twice in a row. Layers (LAYERS) add extra punch to some sounds.
-## Files: .ogg and .mp3 both load (area agents' <area>_*.mp3 included).
+## Files: .ogg and .mp3 both load (area agents' <area>_*.mp3 included). Each loads the first time it plays
+## (streams holds its path until then; read sounds with stream(n)): ~800 files, ~10 MB that phones kept
+## from boot whether or not the sound ever played. `--no-lazy-sfx` loads them all at boot.
 ##
 ## Buses (also in default_bus_layout.tres): Master (limiter) <- Music (duck), SFX (glue compressor)
 ## <- Amb (duck), World (reverb, duck) ; Voice (high-pass + compressor).
@@ -106,7 +108,7 @@ const MAX_INST := {"step": 2, "blaster": 3, "bolt_hit": 3, "nut_pickup": 3, "mel
 	"hz_cover_chip": 2, "hz_short_zap": 2, "patch_chirp": 2, "job_card_hit": 3,
 	"hr_sputter": 1, "hr_panel_pop": 2, "hr_ledge_fall": 2, "hr_": 3, "mk_": 2}
 
-var streams := {}
+var streams := {}         # name -> AudioStream, or its path until first used (read with stream(n))
 var groups := {}          # name -> [variant names]
 var last_pick := {}
 var pool: Array[AudioStreamPlayer] = []
@@ -122,8 +124,9 @@ func _ready() -> void:
 	for f in DirAccess.get_files_at(DIR):
 		var n := f.trim_suffix(".import").trim_suffix(".remap")
 		if (n.ends_with(".ogg") or n.ends_with(".mp3")) and not streams.has(n.get_basename()):
-			var s = load(DIR + n)
-			if s: streams[n.get_basename()] = s
+			streams[n.get_basename()] = DIR + n
+	if OS.get_cmdline_user_args().has("--no-lazy-sfx"):
+		for n in streams.keys(): stream(n)
 	_build_groups()
 	for i in 20:
 		var p := AudioStreamPlayer.new(); p.bus = "SFX"; add_child(p); pool.append(p)
@@ -138,6 +141,15 @@ func _ready() -> void:
 	var MixGuard: GDScript = load("res://scripts/mix_guard.gd")
 	if MixGuard.wanted():
 		var g: Node = MixGuard.new(); g.name = "MixGuard"; add_child(g)
+
+## the sound called n (loaded on first use), or null
+func stream(n: String) -> AudioStream:
+	var v = streams.get(n)
+	if v is String:
+		v = load(v)
+		if v == null: streams.erase(n); return null
+		streams[n] = v
+	return v
 
 func _build_groups() -> void:
 	var re := RegEx.create_from_string("^(.+)_(\\d+)$")
@@ -204,7 +216,7 @@ func play(n: String, db := 0.0, pitch_var := 0.06, gap := 0.03, pitch_base := 1.
 func _play2(c: String, db: float, pitch: float, key: String) -> void:
 	if c == "" or not streams.has(c): return
 	var p: AudioStreamPlayer = _free_player(pool, key)
-	p.stream = streams[c]; p.volume_db = db; p.pitch_scale = pitch; p.set_meta("n", key); p.play()
+	p.stream = stream(c); p.volume_db = db; p.pitch_scale = pitch; p.set_meta("n", key); p.play()
 
 func at(n: String, pos: Vector3, db := 0.0, pitch_var := 0.08, gap := 0.03) -> void:
 	if not _ok(n, gap): return
@@ -217,7 +229,7 @@ func at(n: String, pos: Vector3, db := 0.0, pitch_var := 0.08, gap := 0.03) -> v
 func _play3(c: String, pos: Vector3, db: float, pitch: float, key: String) -> void:
 	if c == "" or not streams.has(c): return
 	var p: AudioStreamPlayer3D = _free_player(pool3, key)
-	p.stream = streams[c]; p.volume_db = db; p.pitch_scale = pitch; p.set_meta("n", key)
+	p.stream = stream(c); p.volume_db = db; p.pitch_scale = pitch; p.set_meta("n", key)
 	p.global_position = pos; p.play()
 
 func _layers(n: String, db: float, pitch: float, pos) -> void:
@@ -238,7 +250,7 @@ func loop(n: String, on: bool, db := 0.0) -> void:
 	var p: AudioStreamPlayer = loops.get(n)
 	if p == null:
 		if not on: return
-		var s: AudioStream = streams[n].duplicate()
+		var s: AudioStream = stream(n).duplicate()
 		if "loop" in s: s.loop = true
 		p = AudioStreamPlayer.new(); p.stream = s; p.volume_db = -40; p.bus = "SFX"; add_child(p); loops[n] = p
 		p.set_meta("want", db)
@@ -255,7 +267,7 @@ func loop3(n: String, parent: Node3D, db := 0.0, unit := 5.0, max_d := 40.0, pit
 	if not streams.has(c): return null
 	var s: AudioStream = _loop_streams.get(c)
 	if s == null:
-		s = (streams[c] as AudioStream).duplicate()
+		s = stream(c).duplicate()
 		if "loop" in s: s.loop = true
 		_loop_streams[c] = s
 	if snd_log: print("[snd] loop3 ", n)
