@@ -37,6 +37,13 @@ extends Node
 ##     objective ("Head out to...") no longer says what to do there,
 ##   breather_wave (int) a long fight's mid-point: that wave (index from 0) waits for the field to be clear (no
 ##     straggler overlap) and then breather_delay seconds (default 4.0) before it drops, so the fight has a beat.
+##   guards_wait_cue (bool) an "activate" zone's guards wait for its first_wave_cue as a fight's first wave does
+##     (then first_wave_delay), so they don't drop in under the arrival lines,
+##   progress_texts (Array of String) per number of switches thrown so far, the progress objective for that step
+##     ("%d/%d" filled in as progress_text; "" or missing: progress_text),
+##   progress_last (Dictionary) switch index -> the progress objective when that switch is the last one left,
+##   banner_after_clear (bool) the arrival banner waits until the zone before's clear banner has been up 2.4 s
+##     (for a zone that starts the moment the one before clears, e.g. the turbines on Pier A after the docks).
 ## The level may define on_switch(zone_id, index, done, total) and on_zone_cleared(zone_id).
 ##
 ## Cutscenes inside the level (systems/cutscenes.gd): CUT_AFTER plays one when a zone is cleared
@@ -60,6 +67,8 @@ var no_pacing := OS.get_cmdline_user_args().has("--no-wave-pacing")
 var no_unstick := OS.get_cmdline_user_args().has("--no-unstick")     # spawn spots: every try floor-checked (systems/unstick.gd)
 var cue_wait := -1.0     # > 0: the first wave waits for its first_wave_cue line (seconds left at most)
 var breathed := false    # the zone's breather_wave pause has started (polish scripts poll it for their line)
+var guards_due: Array = []   # an activate zone's guards, waiting for its first_wave_cue (guards_wait_cue)
+var _clear_banner_at := -9.0 # when the last clear banner went up (seconds; banner_after_clear)
 var boss: Node3D
 var relay: Node3D
 var switches: Array = []
@@ -134,6 +143,9 @@ func setpiece_done(z: Dictionary) -> void:
 func setpiece_reset(z: Dictionary) -> void:
 	if active and index < zones.size() and zones[index] == z: active = false
 
+func _now() -> float:
+	return Time.get_ticks_msec() / 1000.0
+
 func current_id() -> String:
 	return zones[index].id if index >= 0 and index < zones.size() else ""
 
@@ -163,6 +175,13 @@ func _physics_process(dt: float) -> void:
 	# fight in progress
 	alive = alive.filter(func(b): return is_instance_valid(b) and not b.dead)
 	var kind: String = z.get("kind", "")
+	if kind == "activate" and not guards_due.is_empty():
+		if cue_wait > 0.0: cue_wait -= dt
+		else:
+			wave_delay -= dt
+			if wave_delay <= 0.0:
+				for g in guards_due: _spawn_in(g.rect, g.get("y", 0.0), g)
+				guards_due.clear()
 	if kind == "relay" or kind == "boss" or kind == "activate" or kind == "setpiece": return
 	var waves: Array = z.get("waves", [])
 	wave_age += dt
@@ -205,7 +224,7 @@ func _check_skip(p: Vector3) -> void:
 func _begin(z: Dictionary) -> void:
 	_debug_say(z)
 	active = true; wave_delay = float(z.get("first_wave_delay", 0.6)); wave_age = 0.0; wave_size = 0
-	cue_wait = -1.0; breathed = false
+	cue_wait = -1.0; breathed = false; guards_due.clear()
 	Game.zone_entered.emit(z.id)
 	var cut_lines: bool = z.get("kind", "") == "boss" and _cuts_on()
 	if not cut_lines:
@@ -219,7 +238,12 @@ func _begin(z: Dictionary) -> void:
 		get_tree().create_timer(15.0).timeout.connect(func(): if Snd.line_started.is_connected(on_line): Snd.line_started.disconnect(on_line))
 	var here: String = z.get("objective_here", "")
 	if here != "": Game.objective_set.emit(z.id, here)
-	if z.has("name") and not cut_lines: Game.hud.show_banner(z.name, here if here != "" else z.get("objective", ""))
+	if z.has("name") and not cut_lines:
+		var sub: String = here if here != "" else z.get("objective", "")
+		var wait := _clear_banner_at + 2.4 - _now() if z.get("banner_after_clear", false) else 0.0
+		if wait > 0.05:
+			get_tree().create_timer(wait).timeout.connect(func(): if active and current_id() == z.id: Game.hud.show_banner(z.name, sub))
+		else: Game.hud.show_banner(z.name, sub)
 	match z.get("kind", ""):
 		"reach":
 			_clear(z)
@@ -233,8 +257,10 @@ func _begin(z: Dictionary) -> void:
 				sw.set_meta("index", i)
 				sw.activated.connect(func(n): _switched(z, n))
 				switches.append(sw)
-			for g in z.get("guards", []):
-				_spawn_in(g.rect, g.get("y", 0.0), g)
+			if cue_wait > 0.0 and z.get("guards_wait_cue", false): guards_due = (z.get("guards", []) as Array).duplicate()
+			else:
+				for g in z.get("guards", []):
+					_spawn_in(g.rect, g.get("y", 0.0), g)
 			var d := driver(z)
 			if d and d.has_method("begin"): d.begin(z)
 			_progress(z)
@@ -276,6 +302,12 @@ func _progress(z: Dictionary) -> void:
 	var total: int = z.get("switches", []).size()
 	if total <= 1: return
 	var txt: String = z.get("progress_text", z.get("objective", "") + " (%d/%d)")
+	var steps: Array = z.get("progress_texts", [])
+	if switched < steps.size() and str(steps[switched]) != "": txt = steps[switched]
+	var last: Dictionary = z.get("progress_last", {})
+	if total - switched == 1 and not last.is_empty():
+		for sw in switches:
+			if is_instance_valid(sw) and not sw.dead and last.has(int(sw.get_meta("index"))): txt = last[int(sw.get_meta("index"))]
 	Game.objective_set.emit(z.id, txt % [switched, total])
 
 ## The zone's `driver` system (a node under Main, e.g. "SkyZones", systems/sky_zones.gd) runs its switches'
@@ -364,7 +396,7 @@ func _apply_effects(z: Dictionary, quiet := false) -> void:
 func _clear(z: Dictionary) -> void:
 	if not active: return
 	active = false
-	switches.clear()
+	switches.clear(); guards_due.clear()
 	Game.complete(z.id); Game.zone_cleared.emit(z.id)
 	if OS.get_cmdline_user_args().has("--reward-log"): print("[reward] zone %s cleared, wallet %d" % [z.id, Game.nuts()])
 	_apply_effects(z)
@@ -374,7 +406,7 @@ func _clear(z: Dictionary) -> void:
 		for l in z.get("clear_lines", []): Game.say(l)
 	if z.get("kind", "") == "relay": Game.boss_defeated.emit("SIGNAL RELAY")
 	var banner: String = z.get("banner", "" if z.get("kind", "") == "reach" else "AREA CLEAR")
-	if banner != "": Game.hud.show_banner(banner, z.get("name", ""), Color(0.5, 1, 0.6))
+	if banner != "": Game.hud.show_banner(banner, z.get("name", ""), Color(0.5, 1, 0.6)); _clear_banner_at = _now()
 	Game.save()
 	_advance()
 

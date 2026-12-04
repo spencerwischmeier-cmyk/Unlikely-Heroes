@@ -397,5 +397,13 @@
  ["fund_fireworks_1","dodger","[cheeky, giggling] Gizmart says the fireworks are on the house. [teasing] Well. On you."],
  ["fund_statue_1","vesk","[flat, disbelieving] A statue. Of me. [grumbling] That I paid for."],
  ["fund_statue_2","dodger","[delighted, teasing] It's got your good side! Both of them!"]
+],
+"sky_polish": [
+ ["skp_board_1","dodger","[proud, then realising] Days since last crash: zero! New record. [beat] Wait."],
+ ["skp_board_2","vesk","[dry, deadpan] Frame it."],
+ ["skp_cards_1","dodger","[curious] The turbine crew's card game. [surprised] They walked off mid-hand!"],
+ ["skp_cards_2","vesk","[peeking, unimpressed] Four aces in that one. [dry] Somebody was cheating anyway."],
+ ["skp_radio_1","dodger","[delighted] Request line! [listening, judging] Smooth sky jazz. Four out of ten."],
+ ["skp_radio_2","vesk","[grudging] Leave it on. Beats Grudd."]
 ]
 }

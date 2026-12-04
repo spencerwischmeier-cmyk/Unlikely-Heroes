@@ -24,6 +24,13 @@ in final coordinates:
   mid-point breather in Container Row (story.gd `breather_wave`), rebalanced waves, and five finds (the lineman's
   test phone, the storm-perch lookout, the gate punch clock, Unit Forty-Two, the suggestion box; live parts in
   `yard/yard_polish.gd`); `--no-yard-polish`, `--no-yard-fight-polish`, `--no-yard-discoveries`
+- `x_sky_polish.gd` Dodger's launch, the Wind Turbines and the Signal Mast polished for a first-time player: the
+  turbines banner no longer replaces the docks' clear banner, no "ride the rail" before the first breaker, squads that
+  wait for the cast to finish (`systems/sky_zones.gd`), dish-deck guards that wait for the arrival lines (story.gd
+  `guards_wait_cue`), step-by-step objectives (`progress_texts`, `progress_last`), far breakers' and the spire crank's
+  beacons on the way in (`systems/wayfinding.gd`, a switch's `via`), three finds (the crash board, the turbine crew's
+  card game, the request-line radio) and gulls by the breakers (live parts in `sky/sky_polish.gd`); `--no-sky-polish`,
+  `--no-sky-fight-polish`, `--no-sky-discoveries`
 - `w_secrets.gd` optional traversal secrets (wall-kick flue, slide-under sign, twin-line rail hop, pop line),
   each with a cache and a washer; `--no-secrets` leaves them out
 - `x_chaos.gd`   panic leftovers scattered inside the areas (`layout/scatter.gd` checks each against the geometry)
