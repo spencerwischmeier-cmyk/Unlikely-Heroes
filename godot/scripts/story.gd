@@ -57,6 +57,7 @@ var wave_age := 0.0
 var wave_size := 0
 var no_overlap := OS.get_cmdline_user_args().has("--no-wave-overlap")
 var no_pacing := OS.get_cmdline_user_args().has("--no-wave-pacing")
+var no_unstick := OS.get_cmdline_user_args().has("--no-unstick")     # spawn spots: every try floor-checked (systems/unstick.gd)
 var cue_wait := -1.0     # > 0: the first wave waits for its first_wave_cue line (seconds left at most)
 var breathed := false    # the zone's breather_wave pause has started (polish scripts poll it for their line)
 var boss: Node3D
@@ -318,8 +319,12 @@ func _spawn_spot(r: Rect2, y: float, a: float) -> Vector3:
 	var fwd: Vector3 = Game.cam.forward()
 	var best := c
 	var best_s := -INF
-	for k in 8:
-		var aa := a + randf_range(-0.9, 0.9) if k > 0 else a
+	# (unstick: the first try is floor-checked too, and a few more are tried if none of the first eight is
+	# open floor; it used to drop bots on a container roof or into a gap now and then. `--no-unstick`: as before)
+	var tries := 8 if no_unstick else 16
+	for k in tries:
+		if k >= 8 and best_s > -INF: break
+		var aa := a + randf_range(-0.9, 0.9) * (1.0 if k < 8 else 2.5) if k > 0 else a
 		var rr := rad * (randf_range(0.6, 1.2) if k > 0 else 1.0)
 		var q := r.get_center() + Vector2(cos(aa), sin(aa)) * rr
 		q = q.clamp(r.position + Vector2(1.5, 1.5), r.end - Vector2(1.5, 1.5))
@@ -327,7 +332,7 @@ func _spawn_spot(r: Rect2, y: float, a: float) -> Vector3:
 		var dist := d.length()
 		var s := -absf(dist - 11.0) * 0.3 + (d.normalized().dot(Vector2(fwd.x, fwd.z)) * 2.0 if dist > 0.1 else -9.0)
 		if dist < 6.0: s -= 10.0
-		if k > 0 and not _floor_at(Vector3(q.x, y, q.y)): continue
+		if (k > 0 or not no_unstick) and not _floor_at(Vector3(q.x, y, q.y)): continue
 		if s > best_s: best_s = s; best = q
 	return Vector3(best.x, y, best.y)
 
