@@ -13,7 +13,8 @@ extends Node
 ## particles, and the rocket count follows Device.scale() on phones.
 ## Flags: `--no-fixit-fund` (off: no rows, no statue, no rockets even if owned), `--fund-shot` (own both and fire a
 ## show at once, for screenshots with --panic-cam / --shot), `--fund-test` (headless: gates, buying through the
-## shop, the statue and a show, then quits; use with --no-title --no-cutscenes).
+## shop, the statue and a show, then quits; use with --no-title. It turns the cutscenes off itself, so
+## --no-cutscenes is optional).
 ## Voiced (2026-12-04, art/voice_fixit_fund.py: audio/voice/fund_*.ogg, script.json "fixit_fund"); `--no-fund-voice`
 ## plays them as subtitles with a chirp, as before.
 
@@ -68,6 +69,10 @@ func _ready() -> void:
 		for id in ITEMS: Game.data.unlocked[id] = true
 		get_tree().create_timer(1.0).timeout.connect(func(): _build_statue(); _show(14, 0.0))
 	elif args.has("--fund-test"):
+		# as with --no-cutscenes: the opening cutscene holds Game.input_locked for its whole length, and a show
+		# rightly waits for the lock, so a run without --no-cutscenes would time out on it (Cutscenes is set up first)
+		var cs: Node = get_parent().get_node_or_null("Cutscenes")
+		if cs and cs.get("start_args") is Dictionary: cs.start_args["no-cutscenes"] = true
 		_test.call_deferred()
 	else:
 		_restore.call_deferred()
@@ -241,6 +246,13 @@ func _test() -> void:
 	var lines := []
 	var check := func(ok: bool, what: String) -> void: lines.append("%s %s" % ["PASS" if ok else "FAIL", what])
 	if g == null: print("[fund-test] FAIL: no Gizmart"); get_tree().quit(1); return
+	# a cutscene that got going anyway is skipped, and the test waits (up to 10 s) for the input lock to go
+	var cs: Node = Game.main.get_node_or_null("Cutscenes")
+	if cs and cs.get("playing") != "" and cs.has_method("_skip") and not cs.get("skipping"): cs._skip()
+	var waited := 0.0
+	while Game.input_locked and waited < 10.0:
+		await get_tree().create_timer(0.25).timeout; waited += 0.25
+	if Game.input_locked: lines.append("FAIL input still locked after %.0f s (cutscene '%s')" % [waited, cs.get("playing") if cs else "?"])
 	for id in ITEMS: Game.data.unlocked.erase(id)
 	Game.data.completed.erase("%s:mast" % Game.data.level)
 	Game.difficulty = 1
@@ -260,7 +272,12 @@ func _test() -> void:
 		Game.data.nuts = price(id)
 		g._buy(id)
 		check.call(Game.has(id) and Game.nuts() == 0, "%s bought for %d" % [id, price(id)])
+	# the shop still holds the input lock: the show waits for it (no rockets under the shop)
+	Game.input_locked = true
+	await get_tree().create_timer(1.5).timeout
+	check.call(rockets_fired == 0, "the show waits while the shop is open")
 	g.open_i = -1
+	Game.input_locked = false
 	await get_tree().create_timer(6.0).timeout
 	check.call(rockets_fired >= 2, "a show went up after the buy (%d rockets)" % rockets_fired)
 	check.call(statue != null and is_instance_valid(statue) and statue.is_inside_tree(), "the statue stands at %s" % str(statue_spot))
