@@ -16,6 +16,13 @@ extends RefCounted
 ##     stays there (one double jump back up) instead of going on down to the yard.
 ##   Roof Gardens: hedges along the fight floor's open edges and a boom bar over the locked Gardens Express
 ##   mouth (see _gardens below).
+##   Pier A (the docks fight): the 8 m gap in the north railing for a 1 m rail is cut to 2.8 m with a boom bar
+##   while the rail is locked, and a leftover 5 m gap in the west railing (it led nowhere since the areas
+##   were spread apart) is railed.
+##   Dock Plaza: the cargo lift's gap in the east railing gets a lift gate (down unless the lift is at the
+##   plaza: before the turbines are powered the lift sits at Pier C and the gap was a hole in the plaza
+##   fight) and the 1.5 m slot beside the lift's stop is railed; under the entrance arch the open edge either
+##   side of the viaduct is railed, leaving the Twin Lines mouth.
 ## Named x_ so the gardens look pass (y_gardens_look.gd) leafs the new hedges like the old ones.
 ## `--no-geo23` leaves all of it out.
 
@@ -30,6 +37,8 @@ static func build(L) -> void:
 	if not on(): return
 	_mast(L)
 	_gardens(L)
+	_docks(L)
+	_plaza(L)
 
 ## a railing from floor point a to floor point b (any direction, may slope), drawn like L.railing (white top
 ## bar, cyan glow line, posts), with a solid collider. Posts at a and/or b on request (a railing that carries
@@ -61,9 +70,9 @@ static func rail(L, a: Vector3, b: Vector3, post_a := true, post_b := true, root
 
 ## a striped boom bar (level/rail_bar.gd) across a locked rail's mouth: pivot post at `pivot` (floor
 ## point), the arm reaching w metres along the node's -x (yaw turns it), solid while the rail is locked
-static func boom(L, pivot: Vector3, yaw: float, w: float, rail_i: int) -> void:
+static func boom(L, pivot: Vector3, yaw: float, w: float, rail_i: int) -> Node3D:
 	var bar: Node3D = RailBar.new(); bar.name = "RailBar%d" % rail_i
-	bar.level = L; bar.rail = rail_i
+	bar.level = L; bar.rail = rail_i; bar.w = w
 	L.add_child(bar); bar.position = pivot; bar.rotation.y = yaw
 	var post := MeshInstance3D.new(); var cm := CylinderMesh.new()
 	cm.top_radius = 0.09; cm.bottom_radius = 0.11; cm.height = 1.15; cm.radial_segments = 10; cm.rings = 1
@@ -76,6 +85,7 @@ static func boom(L, pivot: Vector3, yaw: float, w: float, rail_i: int) -> void:
 	var sb := StaticBody3D.new(); var cs := CollisionShape3D.new(); var sh := BoxShape3D.new()
 	sh.size = Vector3(w + 0.1, 1.1, 0.25); cs.shape = sh; cs.position = Vector3(-w * 0.5, 0.55, 0)
 	sb.add_child(cs); bar.add_child(sb); bar.body = cs
+	return bar
 
 # ------------------------------------------------------------------ Signal Mast
 static func _mast(L) -> void:
@@ -172,3 +182,32 @@ static func _gardens(L) -> void:
 	if L.R_CHUTE >= 0:
 		var o: Vector3 = (K.root as Node3D).global_position     # the area's spread offset
 		boom(L, Vector3(-20.3, Y, 1.9) + o, -PI / 2, 2.7, L.R_CHUTE)
+
+# ------------------------------------------------------------------ Pier A
+static func _docks(L) -> void:
+	if not L.islands.has("pier_a"): return
+	var at := func(x: float, z: float) -> Vector3: return S.at(Vector3(x, 0.0, z))
+	# (original coordinates: pier A is x 28..50, z 16..44; level_skyharbor.gd's fence gaps)
+	rail(L, at.call(28.0, 16.0), at.call(28.0, 21.0), false, false)            # west: the old gap to nowhere
+	rail(L, at.call(40.0, 16.0), at.call(42.9, 16.0), false, true)             # north: either side of rail 1
+	rail(L, at.call(45.7, 16.0), at.call(48.0, 16.0), false, false)
+	if L.R_DOCKS_1 >= 0: boom(L, at.call(45.7, 16.0), 0.0, 2.8, L.R_DOCKS_1)
+
+# ------------------------------------------------------------------ Dock Plaza
+static func _plaza(L) -> void:
+	if not L.islands.has("plaza"): return
+	var Y := 0.0
+	# under the entrance arch (pillars at x +-9.25): the viaduct is 8 m wide, the gap in the fence 16 m
+	rail(L, Vector3(-8.35, Y, 46.0), Vector3(-4.0, Y, 46.0), true, true)
+	rail(L, Vector3(-4.0, Y, 46.0), Vector3(-4.0, Y, 47.0), false, false)
+	rail(L, Vector3(6.3, Y, 46.0), Vector3(4.0, Y, 46.0), true, true)          # the Twin Lines leave at x 7:
+	rail(L, Vector3(7.8, Y, 46.0), Vector3(8.35, Y, 46.0), true, false)        # 1.5 m mouth (the line catches 1 m out)
+	rail(L, Vector3(4.0, Y, 46.0), Vector3(4.0, Y, 47.0), false, false)
+	# the cargo lift's stop on the east edge (lift pad z 13.5..18.5, fence gap z 14..20)
+	var lift: Dictionary = {}
+	for m in L.movers: if m.id == "cargo_lift": lift = m
+	if lift.is_empty(): return
+	rail(L, Vector3(22.0, Y, 18.6), Vector3(22.0, Y, 20.0), true, false)
+	var bar: Node3D = boom(L, Vector3(22.0, Y, 18.6), -PI / 2, 4.6, -1)
+	bar.mover = lift.body; bar.dock = lift.b
+	bar.name = "LiftGate"

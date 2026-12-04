@@ -16,6 +16,8 @@ extends Node
 ##                --gp-islands: every named island / deck as well (ids island:<name>)
 ##                --gp-zones=a,b (zone ids)  --gp-step=<grid metres, default 3>  --gp-ts=<time scale, default 8>
 ##   --gp-cam=px,py,pz,tx,ty,tz  (with --shot, windowed) a fixed camera at p looking at t, for before/after stills
+##   --gp-gates   checks geo23's boom bars (level/rail_bar.gd): down while their rail is locked, up once it
+##                unlocks; the plaza lift gate up only while the cargo lift is at its plaza stop
 ##   godot --headless --path . -- --no-title --no-bots --no-capture --no-cutscenes --no-batch --geo-probe
 
 static var _args := OS.get_cmdline_user_args()
@@ -40,6 +42,7 @@ var bots := {}         # instance id -> [node, spawn pos, t0, reported]
 
 func _ready() -> void:
 	for a in _args: if a.begins_with("--gp-cam="): _cam.call_deferred(a.substr(9))
+	if _args.has("--gp-gates"): _gates.call_deferred(); return
 	if probe_on: _probe.call_deferred(); return
 	if not log_on: set_physics_process(false); return
 	Game.player_hurt.connect(func(_h): hurt_t = t)
@@ -63,9 +66,9 @@ func _on_fell() -> void:
 	print("[geo-log] FALL off the world: left the floor at %s (jumped %s dash %s hit %s) t=%.1f" % [air_from.snapped(Vector3.ONE * 0.1), air_jumped, air_dash, air_hit, t])
 	air = false
 
-func _ray_floor(from: Vector3, down: float, excl: Array) -> Dictionary:
+func _ray_floor(from: Vector3, down: float, excl: Array, mask := 1) -> Dictionary:
 	var q := PhysicsRayQueryParameters3D.create(from, from - Vector3(0, down, 0))
-	q.collision_mask = 1; q.exclude = excl
+	q.collision_mask = mask; q.exclude = excl
 	return get_viewport().get_world_3d().direct_space_state.intersect_ray(q)
 
 func _physics_process(dt: float) -> void:
@@ -127,7 +130,7 @@ func _check_bots(p: Node) -> void:
 		var bp := b.global_position
 		var why := ""
 		if bp.y < (e[1] as Vector3).y - 3.0 and b.get("ledge_pos") == Vector3.INF: why = "3 m+ below the floor it appeared over"
-		elif _ray_floor(bp + Vector3(0, 0.4, 0), 3.0, [b.get_rid(), p.get_rid()]).is_empty(): why = "no floor under it"
+		elif _ray_floor(bp + Vector3(0, 0.4, 0), 3.0, [b.get_rid(), p.get_rid()], (b as CollisionObject3D).collision_mask).is_empty(): why = "no floor under it"
 		if why != "":
 			e[3] = true; bot_off += 1
 			print("[geo-log] BOT OFF FLOOR %s %s at %s (floor under its spawn %s) t=%.1f" % [b.name, why, bp.snapped(Vector3.ONE * 0.1), (e[1] as Vector3).snapped(Vector3.ONE * 0.1), t])
@@ -141,6 +144,37 @@ func _cam(spec: String) -> void:
 	while true:
 		c.make_current()
 		await get_tree().process_frame
+
+func _gates() -> void:
+	set_physics_process(false)
+	await _frames(240)
+	while Game.level == null: await get_tree().physics_frame
+	var L: Node = Game.level
+	var bars := L.find_children("*", "Node3D", false, false).filter(func(n): return n.get("arm") != null and n.has_method("_player_in_line"))
+	var st := func() -> String:
+		return ", ".join(bars.map(func(b): return "%s %s" % [b.name, "up" if b.body.disabled else "down"]))
+	print("[geo-gates] start: ", st.call())
+	for b in bars: if b.rail >= 0: L.set_rail_locked(b.rail, false)
+	await _frames(60)
+	print("[geo-gates] rails unlocked: ", st.call())
+	for b in bars: if b.rail >= 0: L.set_rail_locked(b.rail, true)
+	await _frames(60)
+	print("[geo-gates] locked again: ", st.call())
+	L.power("cargo_lift")
+	var lg: Node = L.get_node_or_null("LiftGate")
+	if lg:
+		Engine.time_scale = 4.0; Engine.max_physics_steps_per_frame = 16
+		var ups := 0; var bad := 0; var tt := 0.0
+		while tt < 32.0:
+			await get_tree().physics_frame
+			tt += 1.0 / Engine.physics_ticks_per_second
+			var near: bool = lg.mover.global_position.distance_to(lg.dock) <= lg.OPEN_R
+			if lg.body.disabled: ups += 1
+			if lg.body.disabled != near and not lg._player_in_line(): bad += 1
+		Engine.time_scale = 1.0
+		print("[geo-gates] lift gate over one lift cycle: up %.1f s, mismatched frames %d" % [ups / 60.0, bad])
+	print("[geo-gates] done")
+	get_tree().quit()
 
 # ---- active sweep ----
 const DIRS := 8
