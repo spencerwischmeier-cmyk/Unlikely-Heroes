@@ -61,6 +61,18 @@ static func build(L) -> void:
 		_pylon(L)
 		_yard_gate(L)
 		_gates(L)
+	_share_posts(L)
+
+## x_geo23.rail draws each post with L.cyl (a CylinderMesh of its own): the posts under geo26's roots share one
+static func _share_posts(L) -> void:
+	var shared: CylinderMesh = null
+	for root in L.get_children():
+		if not String(root.name).begins_with("Geo26"): continue
+		for mi in root.find_children("*", "MeshInstance3D", true, false):
+			var cm := (mi as MeshInstance3D).mesh as CylinderMesh
+			if cm == null or cm == _post or not is_equal_approx(cm.height, 1.0) or not is_equal_approx(cm.top_radius, 0.05): continue
+			if shared == null: shared = cm
+			else: (mi as MeshInstance3D).mesh = shared
 
 ## the upper half of a catch fence from floor point a to b: posts from the rail's top bar (1 m) up to h, and a
 ## white top bar with a cyan glow line under it at h (same pieces as x_geo23.rail). Posts at the rail's own
@@ -111,12 +123,13 @@ static func _plaza(L) -> void:
 	var i := 0.12
 	# north: plaza edge z 14, walkway x -9..-3 from z 9 to 14, Freight Approach railings at x -10 / -2 from z 9
 	var R := Geo23
-	R.rail(L, Vector3(-11.0, Y, 14.0), Vector3(-9.0 + i, Y, 14.0), false, true)
-	R.rail(L, Vector3(-9.0 + i, Y, 14.0), Vector3(-9.0 + i, Y, 9.0), false, false)
-	R.rail(L, Vector3(-9.0 + i, Y, 9.0 - i), Vector3(-10.0, Y, 9.0 - i), true, false)
-	R.rail(L, Vector3(-1.0, Y, 14.0), Vector3(-3.0 - i, Y, 14.0), false, true)
-	R.rail(L, Vector3(-3.0 - i, Y, 14.0), Vector3(-3.0 - i, Y, 9.0), false, false)
-	R.rail(L, Vector3(-3.0 - i, Y, 9.0 - i), Vector3(-2.0, Y, 9.0 - i), true, false)
+	var proot := Node3D.new(); proot.name = "Geo26Plaza"; L.add_child(proot)
+	R.rail(L, Vector3(-11.0, Y, 14.0), Vector3(-9.0 + i, Y, 14.0), false, true, proot)
+	R.rail(L, Vector3(-9.0 + i, Y, 14.0), Vector3(-9.0 + i, Y, 9.0), false, false, proot)
+	R.rail(L, Vector3(-9.0 + i, Y, 9.0 - i), Vector3(-10.0, Y, 9.0 - i), true, false, proot)
+	R.rail(L, Vector3(-1.0, Y, 14.0), Vector3(-3.0 - i, Y, 14.0), false, true, proot)
+	R.rail(L, Vector3(-3.0 - i, Y, 14.0), Vector3(-3.0 - i, Y, 9.0), false, false, proot)
+	R.rail(L, Vector3(-3.0 - i, Y, 9.0 - i), Vector3(-2.0, Y, 9.0 - i), true, false, proot)
 	# the clock balcony's post plinths (areas/plaza.gd _clock_tower): one round collider each, post height
 	var spots := [Vector2(13.3, 19.3), Vector2(21.7, 19.3), Vector2(13.3, 26.2), Vector2(21.7, 26.2)]
 	var found := 0
