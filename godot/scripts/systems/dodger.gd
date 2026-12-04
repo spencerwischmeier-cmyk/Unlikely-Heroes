@@ -230,7 +230,7 @@ const CALLS := {
 	"patch_seen": [["Patch Drone! It's taping that bot back together. Swat the drone first!"],
 		["Patcher! Get the little one!", "Cut the tape!", "Medic bot! Hit it first!"]],
 	"hoarder_seen": [["Scrap Hoarder! Bolts bounce off that junk wall. Get round the side, or wait till it throws!"],
-		["Hoarder! Go round it!", "Junk wall! Flank it!", "Wait for the throw, then smack it!"]],
+		["Hoarder! Go round it!", "It's hiding behind its junk! Flank it!", "Wait for the throw, then smack it!"]],
 	"hoarder_scatter": [["Ha! Its junk's all over the floor. Hit it now!"], ["It's bare! Go!", "Scrap's down, get in!"]],
 	"welder_vent": [["It's overheated and venting! Smack it while it cools off!"],
 		["Steam's up! Wrench it!", "It's cooling off, get in there!", "Overheated! Now!"]],
@@ -251,7 +251,7 @@ static var _no_calls := OS.get_cmdline_user_args().has("--no-dodger-calls")
 ## voice file kind per call (`--no-call-voice`: text only, as before)
 ## combat events Vesk also has a line for (vesk_calls.gd kind)
 const VESK_SHARED := {"plated_crack": "crack"}
-const CALL_VOICE := {"plated_seen": "plated", "plated_crack": "crack", "boss_phase2": "phase2", "boss_quake": "quake", "patch_seen": "patch"}
+const CALL_VOICE := {"plated_seen": "plated", "plated_crack": "crack", "boss_phase2": "phase2", "boss_quake": "quake", "patch_seen": "patch", "hoarder_seen": "hoarder", "hoarder_scatter": "scatter"}
 static var _no_call_voice := OS.get_cmdline_user_args().has("--no-call-voice")
 
 func _on_combat_event(kind: String, _at: Vector3) -> void:

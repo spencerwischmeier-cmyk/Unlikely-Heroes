@@ -59,6 +59,10 @@ const MOVE_SFX := ["move_wall_kick", "move_rail_hop", "move_rail_pop", "move_per
 const NEW_SFX := ["hz_", "patch_", "job_"]
 const NEW_VOICE := ["mabbet_", "courier_", "dodger_patch", "dodger_job", "vesk_job"]
 var new_sfx_off := OS.get_cmdline_user_args().has("--no-new-sfx")
+## the 2026-12-04 voice pass (art/voice_junk_opening.py): the junkyard opening lines and Dodger's Scrap Hoarder
+## callouts. `--no-new-voice2` leaves them as subtitles only (a chirp for Dodger), as before.
+const NEW_VOICE2 := ["junk_", "dodger_hoarder", "dodger_scatter"]
+var new_voice2_off := OS.get_cmdline_user_args().has("--no-new-voice2")
 ## the second 2026-11-29 pass (art/sfx_new_features2.py): bot hit reactions and deaths (hr_*, chars/hit_react.gd)
 ## and the Market Terrace (mk_*, level/terrace/terrace_audio.gd and the spring awning). `--no-new-sfx2` mutes
 ## them; callers fall back to what they played before (Snd.alt).
@@ -74,6 +78,7 @@ func alt(n: String, fallback: String) -> String:
 ## a voice line file that exists and isn't switched off
 func has_voice(id: String) -> bool:
 	if new_sfx_off and is_new(id, NEW_VOICE): return false
+	if new_voice2_off and is_new(id, NEW_VOICE2): return false
 	return ResourceLoader.exists("res://audio/voice/%s.ogg" % id)
 var muted := {}
 func _init() -> void:
