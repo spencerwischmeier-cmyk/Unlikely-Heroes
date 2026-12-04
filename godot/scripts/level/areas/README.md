@@ -34,6 +34,10 @@ in final coordinates:
 - `x_encounters.gd` the mid-game encounter mix (Pier A's lane rush past the hanging crate, the first turbine's ground
   jammers, the terrace's welder opener, the gardens' last wave split in two beats, volt drums on Pier C; story.gd `at`
   drop marks, hazards.gd `hazard_extra`); `--no-encounter-mix`, `--no-mix-docks|turbines|terrace|gardens|drums`
+- `y_late_flow.gd` the late-game encounter flow (Container Row: a Plated Roller opener round the magnet crane, waves
+  that drop further down the Row each time and end at the arena catwalk with a bigger last wave, the Crane Bot's roar as the final wave lands,
+  a pit stop by the arena gate before the boss; story.gd `at` drop marks); `--no-late20`,
+  `--no-l20-row-open|row-push|row-final|row-roar|pitstop`
 - `w_secrets.gd` optional traversal secrets (wall-kick flue, slide-under sign, twin-line rail hop, pop line),
   each with a cache and a washer; `--no-secrets` leaves them out
 - `x_chaos.gd`   panic leftovers scattered inside the areas (`layout/scatter.gd` checks each against the geometry)
