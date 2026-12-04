@@ -18,9 +18,11 @@ extends Node3D
 ## Vesk, so the lens can't end up inside a wall he is standing against (one probe cast a frame)
 
 const Device := preload("res://scripts/device.gd")
+const C24 := preload("res://scripts/combat24.gd")
 
 var target: Node3D
 var yaw := PI
+var assist_free := 0.0           # combat24: > 0 after the stick pushed away from the assisted bot (no assist)
 var pitch := -0.08
 var shoulder := 0.6
 var cam_y := 0.0
@@ -308,6 +310,13 @@ func update(dt: float, p) -> void:
 	var assist_bot: Node3D = null
 	if p.using_pad and aim_assist and assist_strength > 0.0:
 		assist_bot = _assist_target(0.14 * (1.3 if assist_strength > 1.0 else 1.0), 60.0)
+		# combat24 (`--no-assist-break`): pushing the stick away from the bot lets go of it for 0.3 s (no slow-down,
+		# no pull), so switching to the next bot isn't fought; across or onto it, the assist works as before
+		if assist_bot and C24.assist_break:
+			var tb: Vector3 = assist_bot.center() - camera.global_position
+			if absf(lx) > 0.45 and -lx * angle_difference(yaw, atan2(tb.x, tb.z)) < 0.0: assist_free = 0.3
+			assist_free -= dt
+			if assist_free > 0.0: assist_bot = null
 		if assist_bot: friction = 1.0 - 0.45 * assist_strength
 	if absf(lx) + absf(ly) > 0.05:
 		look_idle = 0.0

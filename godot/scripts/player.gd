@@ -5,6 +5,7 @@ extends CharacterBody3D
 ## measured by scripts/systems/zz_move_probe.gd). Faces where he runs and only strafes while shooting.
 
 const Teach := preload("res://scripts/systems/teach.gd")
+const C24 := preload("res://scripts/combat24.gd")
 const GRAV := 28.0
 const RUN := 8.4
 const JUMP := 9.4
@@ -39,6 +40,7 @@ var bones := {}
 var cur_anim := "idle"
 var melee_t := 0.0
 var melee_buf := 0.0
+var melee_last: Node3D = null    # combat24: the bot the wrench combo is on
 var land_play := 0.0
 var jets: Array = []
 # weapons in hand (the Arc Lancer is part of the hero mesh; the others are attached at the "gun" bone)
@@ -347,6 +349,7 @@ func _physics_process(dt: float) -> void:
 		var dir := wish.normalized() if wish.length() > 0.8 else Vector3(sin(face_yaw), 0, cos(face_yaw))
 		velocity.x = dir.x * 18.0; velocity.z = dir.z * 18.0
 		dash_t = 0.16; dash_cd = dash_cool; since_dash = 0.0; Snd.play("dash", -3)
+		_swing_cancel()
 		if combat: combat.invuln = maxf(combat.invuln, 0.25)   # a dash slips through shots and blasts
 
 	var hs := Vector2(velocity.x, velocity.z).length()
@@ -398,6 +401,7 @@ func _physics_process(dt: float) -> void:
 		if grounded or coyote > 0.0:
 			jump_buf = 0.0; grounded = false; coyote = 0.0; jumps = 1; jump_cut = false; jump_age = 0.0
 			sliding = false
+			_swing_cancel()
 			if since_dash < 0.28 and hs > 9.0:
 				var d := Vector3(velocity.x, 0, velocity.z).normalized()
 				velocity.x = d.x * LONG_SPEED; velocity.z = d.z * LONG_SPEED; velocity.y = LONG_UP
@@ -709,6 +713,7 @@ func _stomp() -> void:
 		if combat: combat.src = "stomp"
 		b.damage(1.5, c + Vector3(0, 0.4, 0), Vector3.DOWN)
 		if combat: combat.src = ""
+		if not b.get("dead"): preload("res://scripts/combat24.gd").on_wrench_hit(b, false)
 		if OS.get_cmdline_user_args().has("--et-stomp"): print("[enemy-test] stomp! hp now ", b.get("hp"))
 		if combat: combat.damage_number(c, 1.5, b.dead)
 		velocity.y = JUMP * 0.95; jumps = 1; jump_cut = true; long_jump = false; grounded = false
@@ -910,7 +915,9 @@ func _combat(dt: float, wish: Vector3) -> void:
 		if apol: apol.melee_start(combo)
 		else: anim.play("melee", 0.04); anim.seek(0.0, true); cur_anim = "melee"
 		Snd.play("melee_swing", -3 + (1.0 if fin else 0.0), 0.08, 0.0)
-		var nt: Node3D = combat.nearest_target(global_position, 4.0 if fin else 3.4)
+		var nt: Node3D = C24.melee_pick(self, combat, 4.0 if fin else 3.4, wish, melee_last if is_instance_valid(melee_last) else null) if C24.wrench_aim \
+			else combat.nearest_target(global_position, 4.0 if fin else 3.4)
+		melee_last = nt
 		if nt:
 			var d: Vector3 = nt.center() - global_position
 			var was := face_yaw
@@ -928,6 +935,14 @@ func _combat(dt: float, wish: Vector3) -> void:
 		melee_hit -= dt
 		if melee_hit <= 0.0:
 			combat.melee(global_position, Vector3(sin(face_yaw), 0, cos(face_yaw)), combo)
+
+## combat24 (`--no-swing-cancel`): a dash or jump in a wrench swing's recovery (the hit already landed) ends it,
+## and the next swing is ready 0.1 s later instead of after the rest of the cool-down (0.6 s after a finisher).
+func _swing_cancel() -> void:
+	if not C24.swing_cancel or melee_hit > 0.0 or slam != 0 or melee_cd <= 0.1: return
+	melee_cd = 0.1; melee_t = minf(melee_t, 0.05)
+	if combo >= 3: combo = 0
+	C24.stats.cancels += 1
 
 func _post(dt: float) -> void:
 	Snd.loop("grind_loop", riding, -6)
