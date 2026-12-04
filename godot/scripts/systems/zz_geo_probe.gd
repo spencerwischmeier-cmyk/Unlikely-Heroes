@@ -13,14 +13,28 @@ extends Node
 ##                as caught, listed apart), lip snags (stopped dead by something
 ##                under 0.45 m high that the step-up should take) and invisible walls (stopped where no visible
 ##                geometry is), then a ranked list.
-##                --gp-islands: every named island / deck as well (ids island:<name>)
-##                --gp-zones=a,b (zone ids)  --gp-step=<grid metres, default 3>  --gp-ts=<time scale, default 8>
+##                --gp-islands: every named island / deck as well (ids island:<name>: route decks, bridges and
+##                the sky routes' stations are islands too)  --gp-no-zones: islands only
+##                --gp-zones=a,b (zone ids)  --gp-step=<grid metres, default 3>  --gp-ts=<speed-up, default 8>
+##                --gp-shard=i/n: every n-th area from the i-th, to split a sweep over processes
+##                --gp-full: no pre-screen (runs whose path is plainly clear are skipped otherwise; see _clear)
+##   --gp-one=x,y,z,yaw_deg[,s]  one run from that spot with a frame-by-frame trace
 ##   --gp-cam=px,py,pz,tx,ty,tz  (with --shot, windowed) a fixed camera at p looking at t, for before/after stills
 ##   --gp-gates   checks geo23's boom bars (level/rail_bar.gd): down while their rail is locked, up once it
 ##                unlocks; the plaza lift gate up only while the cargo lift is at its plaza stop
 ##   godot --headless --path . -- --no-title --no-bots --no-capture --no-cutscenes --no-batch --geo-probe
 
 static var _args := OS.get_cmdline_user_args()
+## the game's own physics rate; the probe runs faster than real time by raising the tick rate together with
+## time_scale, so each step is still 1/BASE_HZ of game time (geo26: time_scale alone made every step 8x as long,
+## so a "0.6 s" run was really 4.8 s of running: the junkyard's "thrown 35 m" cases were plain runs off the far
+## end of the hull-dock causeway, and steps of 1/15 s could slip past lips and rails a real frame would not)
+static var BASE_HZ := int(ProjectSettings.get_setting("physics/common/physics_ticks_per_second", 120))
+static func _speed(ts: float) -> void:
+	Engine.time_scale = ts
+	Engine.physics_ticks_per_second = roundi(BASE_HZ * ts)
+	Engine.max_physics_steps_per_frame = maxi(8, ceili(ts * 6.0))
+static func _dt() -> float: return 1.0 / BASE_HZ
 var log_on := _args.has("--geo-log")
 var probe_on := _args.has("--geo-probe")
 
@@ -43,6 +57,7 @@ var bots := {}         # instance id -> [node, spawn pos, t0, reported]
 func _ready() -> void:
 	for a in _args: if a.begins_with("--gp-cam="): _cam.call_deferred(a.substr(9))
 	if _args.has("--gp-gates"): _gates.call_deferred(); return
+	for a in _args: if a.begins_with("--gp-one="): _one.call_deferred(a.substr(9)); return
 	if probe_on: _probe.call_deferred(); return
 	if not log_on: set_physics_process(false); return
 	Game.player_hurt.connect(func(_h): hurt_t = t)
@@ -163,17 +178,49 @@ func _gates() -> void:
 	L.power("cargo_lift")
 	var lg: Node = L.get_node_or_null("LiftGate")
 	if lg:
-		Engine.time_scale = 4.0; Engine.max_physics_steps_per_frame = 16
+		_speed(4.0)
 		var ups := 0; var bad := 0; var tt := 0.0
 		while tt < 32.0:
 			await get_tree().physics_frame
-			tt += 1.0 / Engine.physics_ticks_per_second
-			var near: bool = lg.mover.global_position.distance_to(lg.dock) <= lg.OPEN_R
+			tt += _dt()
+			# where the lift's collider is this step (its node position trails by a step: see rail_bar.lift_pos)
+			var lm: Dictionary = {}
+			for m in L.movers: if m.body == lg.mover: lm = m
+			var near: bool = (lm.a as Vector3).lerp(lm.b, 0.5 - 0.5 * cos(lm.t / lm.period * TAU)).distance_to(lg.dock) <= lg.OPEN_R
 			if lg.body.disabled: ups += 1
 			if lg.body.disabled != near and not lg._player_in_line(): bad += 1
-		Engine.time_scale = 1.0
-		print("[geo-gates] lift gate over one lift cycle: up %.1f s, mismatched frames %d" % [ups / 60.0, bad])
+		_speed(1.0)
+		print("[geo-gates] lift gate over one lift cycle: up %.1f s, mismatched frames %d" % [ups * _dt(), bad])
 	print("[geo-gates] done")
+	get_tree().quit()
+
+## --gp-one=x,y,z,yaw_deg[,seconds]: one probe run from that spot with a frame-by-frame trace (position,
+## velocity, state, what he touches), to see what threw him
+func _one(spec: String) -> void:
+	set_physics_process(false)
+	var v := spec.split_floats(",")
+	await _frames(240)
+	while Game.player == null or Game.cam == null or Game.level == null: await get_tree().physics_frame
+	await _frames(30)
+	var L: Node = Game.level
+	for g in L.gates.keys(): L.open_gate(g)
+	var p: CharacterBody3D = Game.player
+	var yaw := deg_to_rad(v[3]); var dur := v[4] if v.size() > 4 else 1.2
+	p.velocity = Vector3.ZERO; p.global_position = Vector3(v[0], v[1] + 0.05, v[2]); p.face_yaw = yaw; Game.cam.yaw = yaw
+	await _frames(3)
+	for a in _args: if a.begins_with("--gp-ts="): _speed(float(a.substr(8)))
+	Input.action_press("move_forward")
+	var tt := 0.0
+	while tt < dur:
+		await get_tree().physics_frame
+		tt += _dt()
+		var cols: Array = []
+		for ci in p.get_slide_collision_count():
+			var c := p.get_slide_collision(ci)
+			if c.get_collider(): cols.append("%s n%s" % [_name_of(c.get_collider()), c.get_normal().snapped(Vector3.ONE * 0.1)])
+		print("[gp-one] t %.3f pos %s vel %s gr %s ride %s hook %s dash %.2f ledge %.2f vault %s %s" % [tt, p.global_position.snapped(Vector3.ONE * 0.01), p.velocity.snapped(Vector3.ONE * 0.1), p.grounded, p.riding, p.swing_hook, p.dash_t, p.ledge_t, p.get("vault_dur"), cols])
+	_release()
+	print("[gp-one] done")
 	get_tree().quit()
 
 # ---- active sweep ----
@@ -199,20 +246,28 @@ func _probe() -> void:
 		if a.begins_with("--gp-step="): step = float(a.substr(10))
 		elif a.begins_with("--gp-ts="): ts = float(a.substr(8))
 		elif a.begins_with("--gp-zones="): only = Array(a.substr(11).split(","))
-	Engine.max_physics_steps_per_frame = 40
-	Engine.time_scale = ts
+	_speed(ts)
 	var p: CharacterBody3D = Game.player
 	var rank: Array = []
 	var seen := {}
+	var t_start := Time.get_ticks_msec()
 	var areas: Array = Game.level.zones.duplicate()
 	# --gp-islands: every named island and deck too (piers, routes' landings, perches), at its own height
 	if _args.has("--gp-islands"):
 		for nm in L.islands.keys():
 			areas.append({ id = "island:" + nm, rect = L.islands[nm], y = float(L.heights.get(nm, 0.0)) })
+	# --gp-shard=i/n: this process takes every n-th area from the i-th (0-based), so a sweep can be split
+	# over several processes; --gp-no-zones: islands only
+	var shard := [0, 1]
+	for a in _args: if a.begins_with("--gp-shard="): shard = Array(a.substr(11).split("/")).map(func(x): return int(x))
+	if _args.has("--gp-no-zones"): areas = areas.filter(func(z): return str(z.id).begins_with("island:"))
+	var ai := -1
 	for z in areas:
 		if not z.has("rect") or seen.has(z.id): continue
 		if not only.is_empty() and not only.has(z.id): continue
 		if z.get("kind", "") in ["reach", "setpiece"] and only.is_empty(): continue
+		ai += 1
+		if ai % shard[1] != shard[0]: continue
 		seen[z.id] = true
 		var rk := str(z.rect) + str(z.get("y", 0.0))
 		if seen.has(rk): continue
@@ -224,14 +279,18 @@ func _probe() -> void:
 		for ix in nx + 1:
 			for iz in nz + 1:
 				var x := r.position.x + r.size.x * (float(ix) / nx); var zz := r.position.y + r.size.y * (float(iz) / nz)
-				var h := _ray_floor(Vector3(x, zy + 2.6, zz), 4.2, [p.get_rid()])
+				# islands: route decks can slope (a bridge's ends are at its neighbours' heights), so take the
+				# deck anywhere 3 m either side of its nominal height
+				var tol := 3.0 if str(z.id).begins_with("island:") else 0.8
+				var h := _ray_floor(Vector3(x, zy + tol + 1.8, zz), tol * 2.0 + 1.8, [p.get_rid()])
 				# the zone's floor or a step on it (raised beds, pallets), not the top of a hedge or railing
-				if h.is_empty() or h.normal.y < 0.7 or absf(h.position.y - zy) > 0.8: continue
+				if h.is_empty() or h.normal.y < 0.7 or absf(h.position.y - zy) > tol: continue
 				# room to stand
 				var qs := PhysicsShapeQueryParameters3D.new(); var cap := CapsuleShape3D.new(); cap.radius = 0.4; cap.height = 1.7
 				qs.shape = cap; qs.transform = Transform3D(Basis(), h.position + Vector3(0, 0.95, 0)); qs.exclude = [p.get_rid()]; qs.collision_mask = 1
 				if not p.get_world_3d().direct_space_state.intersect_shape(qs, 1).is_empty(): continue
 				pts.append(h.position)
+		var scr0 := screened
 		var offs: Array = []; var snags: Array = []; var walls: Array = []; var caught: Array = []
 		for sp: Vector3 in pts:
 			for k in DIRS:
@@ -242,13 +301,14 @@ func _probe() -> void:
 					"snag": snags.append(res)
 					"wall": walls.append(res)
 					"caught": caught.append(res)
-		print("[geo-probe] zone %s y %.1f: %d spots, %d runs: off the deck %d, lip snags %d, invisible walls %d (dropped onto a floor under 4 m down %d)" % [z.id, zy, pts.size(), pts.size() * DIRS, offs.size(), snags.size(), walls.size(), caught.size()])
-		for e in _cluster(offs): print("[geo-probe]   OFF   %s x%d (drop %.1f m) e.g. from %s" % [e.at, e.n, e.drop, e.from])
+		var nvoid := offs.filter(func(o): return o.lost).size()
+		print("[geo-probe] zone %s y %.1f: %d spots, %d runs (%d screened clear, %d s so far): off the deck %d (%d into the void), lip snags %d, invisible walls %d (dropped onto a floor under 4 m down %d)" % [z.id, zy, pts.size(), pts.size() * DIRS, screened - scr0, (Time.get_ticks_msec() - t_start) / 1000, offs.size(), nvoid, snags.size(), walls.size(), caught.size()])
+		for e in _cluster(offs): print("[geo-probe]   OFF   %s x%d (%s) e.g. from %s" % [e.at, e.n, ("off the world" if e.drop > 90.0 else "still falling after 4 s, %.0f m down" % e.drop) if e.lost else "landed %.1f m down" % e.drop, e.from])
 		for e in _cluster(caught): print("[geo-probe]   CAUGHT %s x%d (drop %.1f m)" % [e.at, e.n, e.drop])
 		for e in _cluster(snags): print("[geo-probe]   SNAG  %s x%d (lip %.2f m, %s)" % [e.at, e.n, e.h, e.what])
 		for e in _cluster(walls): print("[geo-probe]   WALL  %s x%d (%s, contact %.2f m up)" % [e.at, e.n, e.what, e.h])
 		rank.append([z.id, offs.size(), snags.size(), walls.size(), pts.size() * DIRS])
-	Engine.time_scale = 1.0
+	_speed(1.0)
 	rank.sort_custom(func(a, b): return a[1] + a[2] + a[3] > b[1] + b[2] + b[3])
 	print("[geo-probe] ---- ranked (zone: off / snag / wall of runs) ----")
 	for e in rank: print("[geo-probe] %-14s off %3d  snag %3d  wall %3d  of %d" % e)
@@ -281,8 +341,31 @@ func _visible_at(at: Vector3) -> bool:
 func _release() -> void:
 	for a in ["move_forward", "move_back", "move_left", "move_right", "jump", "dash"]: Input.action_release(a)
 
+## geo26 pre-screen: a run whose whole path is plainly clear (his capsule swept along it touches nothing, and
+## flat static floor at the start's height all the way) can only end "clean", so it is not run. Anything
+## else (an edge, a lip, a post, a moving floor, a slope) gets the real run. --gp-full runs every one.
+## Areas (pads, triggers) are not looked at: nothing on a fight floor changes his velocity from an Area3D.
+var _full := _args.has("--gp-full")
+var screened := 0
+func _clear(p: CharacterBody3D, sp: Vector3, fwd: Vector3) -> bool:
+	if _full: return false
+	var ss := p.get_world_3d().direct_space_state
+	var reach := 8.6 * RUN_T + 0.9
+	var q := PhysicsShapeQueryParameters3D.new(); var cap := CapsuleShape3D.new(); cap.radius = 0.42; cap.height = 1.7
+	q.shape = cap; q.transform = Transform3D(Basis(), sp + Vector3(0, 0.85 + 0.05, 0)); q.exclude = [p.get_rid()]
+	q.collision_mask = p.collision_mask; q.motion = fwd * reach
+	var m := ss.cast_motion(q)
+	if m.is_empty() or m[0] < 1.0: return false
+	var d := 0.0
+	while d <= reach:
+		var h := _ray_floor(sp + fwd * d + Vector3(0, 0.5, 0), 1.0, [p.get_rid()], p.collision_mask)
+		if h.is_empty() or h.normal.y < 0.97 or absf(h.position.y - sp.y) > 0.06 or not (h.collider is StaticBody3D) or h.collider is AnimatableBody3D: return false
+		d += 0.35
+	return true
+
 ## one run: set down at sp facing yaw, stick forward RUN_T seconds
 func _run(p: CharacterBody3D, sp: Vector3, yaw: float) -> Dictionary:
+	if _clear(p, sp, Vector3(sin(yaw), 0, cos(yaw))): screened += 1; return { kind = "" }
 	_release()
 	p.riding = false; p.swing_hook = null; p.velocity = Vector3.ZERO
 	p.global_position = sp + Vector3(0, 0.05, 0); p.respawn_pos = sp + Vector3(0, 0.1, 0)
@@ -296,7 +379,7 @@ func _run(p: CharacterBody3D, sp: Vector3, yaw: float) -> Dictionary:
 	var out := { kind = "" }
 	while tt < RUN_T:
 		await get_tree().physics_frame
-		tt += 1.0 / Engine.physics_ticks_per_second
+		tt += _dt()
 		var pos := p.global_position
 		if p.riding or p.swing_hook != null: out = { kind = "rail" }; break
 		if p.grounded: last_gr = pos
@@ -305,7 +388,7 @@ func _run(p: CharacterBody3D, sp: Vector3, yaw: float) -> Dictionary:
 		if out.kind == "off": continue    # keep the stick held to the end of the run, then see where he settles
 		if tt < 0.2 or not p.grounded: continue
 		var along := Vector2(p.velocity.x, p.velocity.z).dot(Vector2(fwd.x, fwd.z))
-		if along < 1.5: slow += 1.0 / Engine.physics_ticks_per_second
+		if along < 1.5: slow += _dt()
 		else: slow = 0.0
 		if slow >= 0.12:
 			var col := p.get_last_slide_collision()
@@ -322,10 +405,13 @@ func _run(p: CharacterBody3D, sp: Vector3, yaw: float) -> Dictionary:
 	_release()
 	if out.kind == "off":
 		var w := 0.0
-		while w < 1.4 and p.global_position.y > y0 - 6.0 and not (p.grounded and w > 0.1):
+		while w < 4.0 and fell_n == f0 and p.global_position.y > y0 - 30.0 and not (p.grounded and w > 0.1):
 			await get_tree().physics_frame
-			w += 1.0 / Engine.physics_ticks_per_second
+			w += _dt()
 		out.drop = y0 - p.global_position.y
+		# landed on some floor below (a lower tier, a route) or gone (off the world / still falling)
+		out.lost = fell_n != f0 or not p.grounded
+		if fell_n != f0: out.drop = 99.0
 		if out.drop < 4.0 and p.grounded and fell_n == f0: out.kind = "caught"; out.at = p.global_position
 	if out.kind in ["off", "caught", "rail"]:
 		p.riding = false; p.swing_hook = null
@@ -342,7 +428,7 @@ func _cluster(list: Array) -> Array:
 		for e in out:
 			if (e.at as Vector3).distance_to(a) < 1.5: e.n += 1; hit = true; break
 		if not hit:
-			var e := { at = a.snapped(Vector3.ONE * 0.1), n = 1, drop = r.get("drop", 0.0), h = r.get("h", 0.0), what = r.get("what", ""), from = (r.get("from", Vector3.ZERO) as Vector3).snapped(Vector3.ONE * 0.1) }
+			var e := { at = a.snapped(Vector3.ONE * 0.1), n = 1, drop = r.get("drop", 0.0), h = r.get("h", 0.0), what = r.get("what", ""), lost = r.get("lost", false), from = (r.get("from", Vector3.ZERO) as Vector3).snapped(Vector3.ONE * 0.1) }
 			out.append(e)
 	out.sort_custom(func(a, b): return a.n > b.n)
 	return out
