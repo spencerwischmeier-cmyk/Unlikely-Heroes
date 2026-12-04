@@ -1,9 +1,11 @@
 extends RefCounted
 ## OUTRO: after the Crane Bot. The scorecard, a radio crackling in the wreck (Grudd, outraged that his
-## Employee of the Week got scrapped), Dodger's eye again, Nana Quill calls in with the coordinates,
+## Employee of the Week got scrapped), Dodger's eye again (Vesk only looks), Nana Quill calls in with the coordinates,
 ## the old hauler drops in and lifts off with the handbrake on. Then the stinger: Grudd's office (no
-## windows, many posters), "We're HIRING!", the NOW HIRING poster, and a "next time" bumper for
+## windows, many posters), a junkyard file with a brass paperweight in it, "We're HIRING!", the NOW HIRING poster, and a "next time" bumper for
 ## Dustvein Gulch. Anchored on the arena island rect.
+## Story pass 17 switches: `--no-cut-paperweight` drops the junkyard-file beat in the stinger, `--outro-eye-talk`
+## brings back the spoken "Your eye's doing the orange thing again" exchange (now a silent look).
 
 const Props := preload("res://scripts/cutscene/props.gd")
 const OFFICE_AT := Vector3(600, 180, 600)   # out in the empty sky, far from the city
@@ -12,7 +14,6 @@ var C: Node
 func run() -> void:
 	var c: Vector3 = C.island_center("arena", Vector3(0, 0, -97))
 	c.y = 0.0
-	var mast: Vector3 = C.spot("mast_top", Vector3(14, 20, -34))
 	var dish_glow: StandardMaterial3D = Game.level.get("dish_glow") if Game.level else null
 	var dish_col := dish_glow.emission if dish_glow else Color.WHITE
 	var vesk: Node3D = C.make_vesk(c + Vector3(0, 0, 1), PI)
@@ -76,7 +77,11 @@ func run() -> void:
 	C.focus(1.0)
 	C.tw(dodger, "orange", 1.0, 0.6)
 	await C.say("sky_outro_grudd_1", 0.4)
-	C.cut(Vector3(-4, 2.2, c.z + 8), mast + Vector3(0, 1, 0), 14.0)
+	# (was a long lens on the far mast, but from the arena floor the yard's NO HEROES gantry filled the frame:
+	# now a reverse from behind the radio, the two of them small beyond its horn, listening)
+	var back := (radio.global_position - (c + Vector3(0, 0, 1))).normalized()
+	C.cut(radio.global_position + back * 1.6 + Vector3(0, 1.9, 0), c + Vector3(0.3, 1.3, 1), 34.0)
+	C.move(radio.global_position + back * 1.3 + Vector3(0, 1.85, 0), c + Vector3(0.3, 1.3, 1), 5.0, 30.0)
 	C.focus(0.0)
 	await C.say("outro_07", 0.4)
 	C.cut(rp + Vector3(-1.4, 0.4, 2.2), rp, 36.0)
@@ -86,17 +91,28 @@ func run() -> void:
 	if dish_glow: dish_glow.emission = dish_col
 	C.fx(func(): Snd.at("explode_small", rp, -10); FX.sparks(rp, Color(1, 0.6, 0.2), 10, 3.0))
 	C.cast.erase("grudd")
-	# 5. "Your eye's doing the orange thing again."
+	# 5. Vesk saw it. The broadcast already had him say it out loud ("Your eye just went orange."), so the second
+	# time he only looks (story pass 17: quieter, and it leaves Vesk keeping it to himself), while the flicker
+	# dies away and Dodger shakes it off. `--outro-eye-talk` puts the old spoken exchange back.
 	C.cut(c + Vector3(-1.2, 1.4, -1.0), c + Vector3(0.4, 1.4, 1.1), 40.0)
 	C.focus(0.6)
 	vesk.look_target = dodger; dodger.look_target = vesk
-	await C.say("sky_outro_eye_1", 0.3)
-	C.cut(dodger.global_position + Vector3(-0.4, 0.0, -1.1), dodger.global_position, 32.0)
-	C.focus(1.0)
-	await C.say("sky_outro_eye_2", 0.2)
-	C.tw(dodger, "orange", 0.0, 0.4)
-	dodger.act("shake")
-	await C.wait(0.8)
+	if C.start_args.has("outro-eye-talk"):
+		await C.say("sky_outro_eye_1", 0.3)
+		C.cut(dodger.global_position + Vector3(-0.4, 0.0, -1.1), dodger.global_position, 32.0)
+		C.focus(1.0)
+		await C.say("sky_outro_eye_2", 0.2)
+		C.tw(dodger, "orange", 0.0, 0.4)
+		dodger.act("shake")
+		await C.wait(0.8)
+	else:
+		C.move(c + Vector3(-1.0, 1.42, -0.75), c + Vector3(0.4, 1.4, 1.1), 3.0)
+		await C.wait(0.9)
+		C.tw(dodger, "orange", 0.0, 0.5)
+		dodger.act("shake")
+		await C.wait(1.0)
+		dodger.look_target = null
+		await C.wait(0.5)
 	# 6. the chimney remark, and the road ahead
 	C.cut(c + Vector3(2.2, 1.6, -2.6), c + Vector3(0.3, 1.25, 1), 42.0)
 	C.focus(0.4)
@@ -111,7 +127,7 @@ func run() -> void:
 	C.fx(func(): Snd.play("ui_select", -4))
 	C.call_text.text = "INCOMING CALL\nNANA QUILL"
 	C.tw(C, "call_a", 1.0, 0.4)
-	C.tw(dodger, "eye_color", Color(0.5, 1, 0.55), 0.3)
+	# (Dodger's eye stays blue through the call: its colour is kept for the story, never for a radio or a mood)
 	C.cut(c + Vector3(3.6, 2.0, -3.4), c + Vector3(0.4, 1.3, 1), 44.0)
 	C.focus(0.0)
 	C.move(c + Vector3(-1.5, 2.1, -4.4), c + Vector3(0.4, 1.3, 1), 26.0)
@@ -128,7 +144,6 @@ func run() -> void:
 	await C.say("sky_outro_nana_6", 0.6)
 	vesk.play("idle", 0.5)
 	C.tw(C, "call_a", 0.0, 0.5)
-	C.tw(dodger, "eye_color", C.DroneActor.EYE, 0.4)
 	# 8. "Back to my chair?" "Road trip!"
 	C.cut(c + Vector3(-0.6, 1.1, -1.5), c + Vector3(0.1, 1.05, 1), 38.0)
 	C.focus(0.8)
@@ -207,6 +222,7 @@ func _stinger() -> void:
 	C.move(OFFICE_AT + Vector3(3.5, 2.4, 3.0), desk + Vector3(0, 2.6, -1.2), 9.0, 42.0)
 	C.tw(C, "fade", 0.0, 0.8)
 	await C.wait(1.4)
+	if not C.start_args.has("no-cut-paperweight"): await _junk_file(grudd)
 	# close on the monitor: static and a blurry orange blob that is definitely Vesk
 	C.cut(desk + Vector3(2.5, 2.35, 1.15), desk + Vector3(1.9, 2.2, 0.0), 30.0)
 	C.focus(0.8)
@@ -251,3 +267,25 @@ func _stinger() -> void:
 	await C.wait(4.0)
 	C.tw(C, "card_a", 0.0, 0.8)
 	await C.wait(0.9)
+
+## The junkyard file (story pass 17): before the news about Unit Seven, Grudd skims a report on Skyharbor's
+## junkyard and scoffs at it: "One brass paperweight. Who writes down a PAPERWEIGHT?" It plants the brass gear on
+## Vesk's workbench (the first close-up of the intro) as something Grudd has on file, without saying what it is or
+## who filed it (both pay off much later). His back stays to us: the turn-around below is still the first look at
+## his face. No new props or meshes. Off: `--no-cut-paperweight`.
+func _junk_file(grudd: Node3D) -> void:
+	var g := grudd.global_position
+	# behind him and off to the side: the big silhouette against the GREAT WORKS board
+	C.cut(g + Vector3(-3.6, 2.4, 3.4), g + Vector3(-0.6, 2.2, -0.4), 46.0)
+	C.move(g + Vector3(-3.2, 2.5, 3.0), g + Vector3(-0.6, 2.2, -0.4), 7.0, 42.0)
+	grudd.gesture("clipboard")
+	C.fx(func(): Snd.play("ui_move", -12))
+	var l: float = C.say_async("cs_tease_grudd_file")
+	await C.wait(l * 0.64)
+	# "...One brass paperweight." round behind the desk (the in-tray in the foreground), pushing in slowly
+	C.cut(g + Vector3(-1.0, 2.8, 4.6), g + Vector3(0, 2.1, -0.5), 46.0)
+	C.move(g + Vector3(-0.8, 2.75, 4.0), g + Vector3(0, 2.2, -0.5), l * 0.36 + 0.6, 42.0)
+	await C.wait(l * 0.2)
+	# "Who writes down a PAPERWEIGHT?" a wag of the finger at nobody
+	grudd.gesture("point")
+	await C.wait(l * 0.16 + 0.6)
