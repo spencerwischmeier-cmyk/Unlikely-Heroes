@@ -14,12 +14,19 @@ extends RefCounted
 ##   Climbable things against a railing at a drop: the same walk-off from on top of something 1-1.2 m tall
 ##   that stands within a metre of a 1.1 m railing (the request-line radio on its crate by the dish deck's west
 ##   rail, 3 of 72 probe runs over the dish deck; the barrels and both crates in the Relay Pylon's corners,
-##   5 of 56). The railing behind each gets a raised guard section (posts on up to a second top bar at 2.3 m,
+##   5 of 56; the 2.2 m crate stack by Pier A's west railing, 2 of 376: its guard goes to 3.3 m). The railing behind each gets a raised guard section (posts on up to a second top bar at 2.3 m,
 ##   collider to match), a short visible screen rather than an invisible one.
 ##   Relay Pylon (the Signal Mast's opening fight, 13 m up): the east railing's 4 m gap for the pylon lift was
 ##   a hole to the clouds whenever the lift was up at the pylon top (most of its 9 s cycle); 3 of 40 probe
 ##   runs off the pylon went down it. It gets a lift gate like the plaza's: down unless the lift is at the
 ##   pylon stop.
+##   Crane Yard gate island (the yard_gate fight, three waves): its east fence's 5 m gap to the holding pen's
+##   shuttling pallet was open to the void whenever the pallet was over at the pen end (5 of 392 probe runs);
+##   it gets a lift gate, down unless the pallet is at the gate island.
+##   Pier B and Pier C (the turbines fight: a roller squad and a hornet on each) had no railings at all, so 43 of
+##   176 and 43 of 184 probe runs went off into the clouds. They get the docks' white railings along every
+##   edge except where a way on or off meets it (a grind rail crossing the edge, a hook, the cargo lift, a
+##   pickup, a neighbouring deck), worked out from the level's own lists (see _edge_rails).
 ##   Plaza lift gate (level/rail_bar.gd): it read the cargo lift's node position, which (an AnimatableBody3D
 ##   synced to physics) trails the lift by a physics step, so it opened and shut a step late each way per lift
 ##   cycle (geo23's "8 frames" was the probe's 4x-long steps; 2 at the real rate). It now works the lift's
@@ -48,9 +55,11 @@ static func build(L) -> void:
 	_plaza(L)
 	_stalls(L)
 	_guards(L)
+	for n in ["pier_b", "pier_c"]: _edge_rails(L, n)
 	if Geo23.on():
 		_mast(L)
 		_pylon(L)
+		_yard_gate(L)
 		_gates(L)
 
 ## the upper half of a catch fence from floor point a to b: posts from the rail's top bar (1 m) up to h, and a
@@ -143,6 +152,11 @@ static func _guards(L) -> void:
 	if L.islands.has("dish_deck"):
 		var wx: float = (L.islands.dish_deck as Rect2).position.x + 0.12
 		guard(L, root, Vector3(wx, 20.0, -49.4), Vector3(wx, 20.0, -47.0))
+	# Pier A: the 2.2 m crate stack against the west railing just south of the gangway mouth (2 probe runs off a
+	# double jump onto it: x 58, z 35.8..37.2)
+	if L.islands.has("pier_a"):
+		var pa: Rect2 = L.islands.pier_a
+		guard(L, root, Vector3(pa.position.x, 0.0, 35.0), Vector3(pa.position.x, 0.0, 38.0), 3.3)
 	# Relay Pylon corners (mast_build._pylon: barrels by the north-east corner, crates north-west and south-east)
 	if L.islands.has("mast_pylon"):
 		var B := MastBuild
@@ -226,6 +240,132 @@ static func _merge(list: Array) -> Array:
 		if not out.is_empty() and v.x <= (out[-1] as Vector2).y: out[-1] = Vector2((out[-1] as Vector2).x, maxf((out[-1] as Vector2).y, v.y))
 		else: out.append(v)
 	return out
+
+# ------------------------------------------------------------------ railings round an open deck
+## Rails along every edge of island `n` except where something uses the edge: a grind rail crossing it
+## (1.8 m either side, at deck height to 5 m above), a swing hook within 4 m, a mover's stop within 3.5 m, a pickup within
+## 4 m, another deck within 1 m beyond the edge at a height within 3.5 m. Gaps shorter than 1 m are railed.
+static func _edge_rails(L, n: String) -> void:
+	if not L.islands.has(n): return
+	var r: Rect2 = L.islands[n]; var y := float(L.heights.get(n, 0.0))
+	var keep: Array = []            # [Vector3 point, radius, y_lo, y_hi, why]
+	for rl in L.rails:
+		var path: Path3D = rl.path; var c: Curve3D = rl.curve
+		if path == null or c == null: continue
+		# only where the rail crosses the deck's edge (its run over the deck needs no gap)
+		var ring := r.grow(0.6); var inner := r.grow(-0.6)
+		for q: Vector3 in c.get_baked_points():
+			var g := path.to_global(q)
+			if ring.has_point(Vector2(g.x, g.z)) and not inner.has_point(Vector2(g.x, g.z)): keep.append([g, 1.8, y - 1.0, y + 5.0, "rail"])
+	for h in L.hooks: keep.append([(h as Node3D).global_position, 4.0, y - 1.0, y + 9.0, "hook"])
+	for m in L.movers:
+		var par: Node3D = (m.body as Node3D).get_parent() as Node3D
+		for e in [m.a, m.b]: keep.append([par.to_global(e) if par else e, 3.5, y - 3.0, y + 3.0, "mover " + str(m.id)])
+	for ps in L.pickup_spots: keep.append([ps.pos, 4.0, y - 1.0, y + 5.0, "pickup " + str(ps.get("id", ""))])
+	var root := Node3D.new(); root.name = "Geo26Rails_" + n; L.add_child(root)
+	var i := 0.12
+	var sides := [[Vector2(r.position.x, r.position.y), Vector2(r.end.x, r.position.y), Vector2(0, -1)],
+		[Vector2(r.end.x, r.position.y), Vector2(r.end.x, r.end.y), Vector2(1, 0)],
+		[Vector2(r.end.x, r.end.y), Vector2(r.position.x, r.end.y), Vector2(0, 1)],
+		[Vector2(r.position.x, r.end.y), Vector2(r.position.x, r.position.y), Vector2(-1, 0)]]
+	var segs := 0
+	var made: Array = []
+	var dbg := OS.get_cmdline_user_args().has("--geo-probe")
+	var why := {}
+	for sd in sides:
+		var a: Vector2 = sd[0]; var b: Vector2 = sd[1]; var out: Vector2 = sd[2]
+		var len := a.distance_to(b); var steps := int(len / 0.25)
+		var run_from := -1.0
+		for k in steps + 1:
+			var t := float(k) / steps
+			var p := a.lerp(b, t) - out * i
+			var open := false
+			for e in keep:
+				var q: Vector3 = e[0]
+				if q.y >= e[2] and q.y <= e[3] and Vector2(q.x, q.z).distance_to(p) < e[1]:
+					open = true
+					if dbg and not why.has(e[4]): why[e[4]] = p
+					break
+			if not open:
+				var o := p + out * (i + 1.0)
+				for m in L.islands:
+					if m == n: continue
+					if absf(float(L.heights.get(m, 0.0)) - y) < 3.5 and (L.islands[m] as Rect2).grow(0.3).has_point(o):
+						open = true
+						if dbg and not why.has(m): why[m] = p
+						break
+			var last := k == steps
+			if not open and run_from < 0.0: run_from = t
+			if (open or last) and run_from >= 0.0:
+				var t1 := t if not open else float(k - 1) / steps
+				if (t1 - run_from) * len >= 1.0:
+					var pa := a.lerp(b, run_from) - out * i; var pb := a.lerp(b, t1) - out * i
+					Geo23.rail(L, Vector3(pa.x, y, pa.y), Vector3(pb.x, y, pb.y), true, true, root)
+					if dbg: print("[geo26]   rail %s -> %s" % [pa, pb])
+					segs += 1
+					made.append([pa, pb])
+				run_from = -1.0
+	if dbg: print("[geo26] %s edge rails: %d runs; left open for %s" % [n, segs, why])
+	_prop_guards(L, root, r, y, made)
+
+## raised guards (see guard) on the railings `segs` ([Vector2 a, Vector2 b] at height y) behind anything solid
+## 1.0-1.8 m tall standing within 1.3 m of them (anything lower can't carry him over a 1.1 m railing) (box and cylinder colliders: crates, generators, lamp bases)
+static func _prop_guards(L, root: Node3D, r: Rect2, y: float, segs: Array) -> void:
+	var spans := {}                 # seg index -> [Vector2(t0, t1) in metres along it]
+	for sb in L.find_children("*", "StaticBody3D", true, false):
+		var b := sb as StaticBody3D
+		if b.get_child_count() == 0 or not r.grow(1.0).has_point(Vector2(b.global_position.x, b.global_position.z)): continue
+		var cs := b.get_child(0) as CollisionShape3D
+		if cs == null or cs.disabled: continue
+		var gt: Transform3D = b.global_transform * cs.transform
+		var hx := 0.0; var hy := 0.0; var hz := 0.0
+		if cs.shape is BoxShape3D:
+			var hs: Vector3 = (cs.shape as BoxShape3D).size * 0.5
+			hx = absf(gt.basis.x.x) * hs.x + absf(gt.basis.y.x) * hs.y + absf(gt.basis.z.x) * hs.z
+			hy = absf(gt.basis.x.y) * hs.x + absf(gt.basis.y.y) * hs.y + absf(gt.basis.z.y) * hs.z
+			hz = absf(gt.basis.x.z) * hs.x + absf(gt.basis.y.z) * hs.y + absf(gt.basis.z.z) * hs.z
+		elif cs.shape is CylinderShape3D:
+			hx = (cs.shape as CylinderShape3D).radius; hz = hx; hy = (cs.shape as CylinderShape3D).height * 0.5
+		else: continue
+		var top := gt.origin.y + hy - y
+		# (not railings: thin; not anything long)
+		if top < 1.0 or top > 1.8 or gt.origin.y - hy > y + 0.3 or hx > 4.0 or hz > 4.0 or minf(hx, hz) < 0.2: continue
+		var c := Vector2(gt.origin.x, gt.origin.z)
+		for k in segs.size():
+			var a: Vector2 = segs[k][0]; var bb: Vector2 = segs[k][1]
+			var d := bb - a; var len := d.length(); var u := d / len
+			var nrm := Vector2(-u.y, u.x)
+			var half_n := absf(nrm.x) * hx + absf(nrm.y) * hz       # the prop's half depth toward the rail
+			var half_u := absf(u.x) * hx + absf(u.y) * hz
+			if absf((c - a).dot(nrm)) - half_n > 1.3: continue
+			var t := (c - a).dot(u)
+			var t0 := maxf(0.0, t - half_u - 0.8); var t1 := minf(len, t + half_u + 0.8)
+			if t1 - t0 < 0.3: continue
+			if not spans.has(k): spans[k] = []
+			spans[k].append(Vector2(t0, t1))
+			if OS.get_cmdline_user_args().has("--geo-probe"): print("[geo26]   guard for %s top %.2f at %s" % [b.get_parent().name, top, c])
+	for k in spans:
+		var a: Vector2 = segs[k][0]; var u: Vector2 = (segs[k][1] - a).normalized()
+		for sp: Vector2 in _merge(spans[k]):
+			var p0 := a + u * sp.x; var p1 := a + u * sp.y
+			guard(L, root, Vector3(p0.x, y, p0.y), Vector3(p1.x, y, p1.y))
+			if OS.get_cmdline_user_args().has("--geo-probe"): print("[geo26]   guard %s -> %s" % [p0, p1])
+
+# ------------------------------------------------------------------ Crane Yard gate island: pallet gate
+static func _yard_gate(L) -> void:
+	if not L.islands.has("yard_gate"): return
+	var pal: Dictionary = {}
+	for m in L.movers: if m.id == "yard_pallet": pal = m
+	if pal.is_empty(): return
+	var gi: Rect2 = L.islands.yard_gate
+	# the east fence's gap (level_skyharbor.gd: z -68.5..-63.5 before the spread) is 5 m, centred on the
+	# pallet's track: the bar pivots at its south end and reaches north across it
+	var par: Node3D = (pal.body as Node3D).get_parent() as Node3D
+	var dock: Vector3 = par.to_global(pal.a) if par else pal.a
+	var bar: Node3D = Geo23.boom(L, Vector3(gi.end.x, 0.0, dock.z + 2.5), -PI / 2, 5.0, -1)
+	bar.name = "PalletGate"
+	bar.mover = pal.body
+	bar.dock = dock
 
 # ------------------------------------------------------------------ Relay Pylon lift gate
 static func _pylon(L) -> void:
