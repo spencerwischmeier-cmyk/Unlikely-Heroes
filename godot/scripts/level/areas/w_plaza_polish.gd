@@ -28,9 +28,9 @@ const BUSKER := Vector3(9.8, 0.0, 34.2)
 const GALLERY := Rect2(13.0, 18.5, 8.0, 8.0)
 const GALLERY_Y := 12.2
 const TIN := Vector3(20.3, 12.2, 24.1)
-## Pier A (x 58..80, z 16..44, railing along z 44): the weigh-in scale west of the fish stall (69.6, 41.6), clear
-## of turbine 1's breaker ring (73.5, 39.5, r 2.8)
-const SCALE := Vector3(66.9, 0.0, 39.6)
+## Pier A (x 58..80, z 16..44, railing along z 44): the weigh-in scale west of the fish stall (69.6, 41.6) and the
+## dock bot statue (67, 40.2), clear of turbine 1's breaker ring (73.5, 39.5, r 2.8) and the twin container stack
+const SCALE := Vector3(64.9, 0.0, 40.4)
 ## the stowaway's shelf against the south railing over the Gullwing Freight front (63.2, 44.9), and its step
 const SHELF := Rect2(59.2, 42.3, 4.6, 1.5)
 const SHELF_TOP := 3.0
@@ -62,7 +62,7 @@ static func build(L) -> void:
 		_shelf(L, live)
 	L.add_child(live)
 	L.debug_spots["pz_busker"] = [Vector3(4.6, 0.1, 31.4), 1.07]
-	L.debug_spots["dk_scale"] = [Vector3(68.2, 0.1, 35.6), -0.31]
+	L.debug_spots["dk_scale"] = [Vector3(67.4, 0.1, 36.0), -0.52]
 	L.debug_spots["dk_shelf"] = [Vector3(68.6, 0.1, 37.6), -0.9]   # the shelf ahead-left, the scale right
 
 ## the stowaway's shelf: a plank deck on two brackets against the railing, a stack of fish crates as the step
