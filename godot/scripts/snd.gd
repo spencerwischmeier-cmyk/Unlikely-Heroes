@@ -70,6 +70,10 @@ var new_voice2_off := OS.get_cmdline_user_args().has("--no-new-voice2")
 const NEW_VOICE3 := ["dodger_welder", "dodger_vent", "dodger_chief", "dodger_rally", "dodger_dazed", "dodger_down",
 	"dodger_shield", "dodger_medic", "dodger_fried", "dodger_flattened"]
 var new_voice3_off := OS.get_cmdline_user_args().has("--no-new-voice3")
+## Dodger's unstick callouts (systems/unstick.gd) and Scrapline secret hints (level/areas/w_secrets.gd), 2026-12-04
+## (art/voice_callouts13.py). `--no-new-voice4` leaves them as subtitles only, as before.
+const NEW_VOICE4 := ["us_", "ws_"]
+var new_voice4_off := OS.get_cmdline_user_args().has("--no-new-voice4")
 ## the second 2026-11-29 pass (art/sfx_new_features2.py): bot hit reactions and deaths (hr_*, chars/hit_react.gd)
 ## and the Market Terrace (mk_*, level/terrace/terrace_audio.gd and the spring awning). `--no-new-sfx2` mutes
 ## them; callers fall back to what they played before (Snd.alt).
@@ -87,6 +91,7 @@ func has_voice(id: String) -> bool:
 	if new_sfx_off and is_new(id, NEW_VOICE): return false
 	if new_voice2_off and is_new(id, NEW_VOICE2): return false
 	if new_voice3_off and is_new(id, NEW_VOICE3): return false
+	if new_voice4_off and is_new(id, NEW_VOICE4): return false
 	return ResourceLoader.exists("res://audio/voice/%s.ogg" % id)
 var muted := {}
 func _init() -> void:
@@ -133,7 +138,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	# --snd-log also lists every subtitled line (voiced or text-only), flagging one that starts over a voice
 	if snd_log: line_started.connect(func(id, sp, t): print("[line] %.1f %s%s %s: %s" % [Time.get_ticks_msec() / 1000.0, id,
-		" (over a voice)" if voice_player and voice_player.playing and voice_player.stream and not voice_player.stream.resource_path.ends_with(id + ".ogg") else "", sp, t]))
+		" (over a voice)" if voice_player and voice_player.playing and voice_player.stream and not (voice_player.stream is AudioStreamWAV) and not voice_player.stream.resource_path.ends_with(id + ".ogg") else "", sp, t]))
 	_setup_buses()
 	for f in DirAccess.get_files_at(DIR):
 		var n := f.trim_suffix(".import").trim_suffix(".remap")
@@ -321,6 +326,12 @@ func _process(dt: float) -> void:
 		if not p.get_meta("on") and v <= -39.5 and p.playing: p.stop()
 	_music_process(dt)
 	_duck_process(dt)
+	# a hold's silence ends on the clock, not on the clip (which a slow audio clock can stretch)
+	if _hold_until > 0.0 and voice_player and voice_player.playing and voice_player.stream is AudioStreamWAV \
+			and Time.get_ticks_msec() / 1000.0 >= _hold_until:
+		_hold_until = 0.0
+		voice_player.stop()
+		if not voice_queue.is_empty(): _voice_now(voice_queue.pop_front())
 
 # ---------- buses ----------
 func _bus(name_: String, send: String) -> int:
@@ -505,9 +516,7 @@ func voice(id: String, interrupt := false) -> float:
 	_load_script()
 	var path := "res://audio/voice/%s.ogg" % id
 	if not has_voice(id): return 0.0
-	if voice_player == null:
-		voice_player = AudioStreamPlayer.new(); voice_player.bus = "Voice"; add_child(voice_player)
-		voice_player.finished.connect(func(): if not voice_queue.is_empty(): _voice_now(voice_queue.pop_front()))
+	_ensure_voice()
 	if interrupt or not voice_player.playing: _voice_now(id)
 	else: voice_queue.append(id)
 	return (load(path) as AudioStream).get_length()
@@ -520,6 +529,51 @@ func bark(who: String, kind: String, chance := 1.0) -> void:
 	var pre := "%s_%s_" % [who, kind]
 	for k in script_lines: if k.begins_with(pre): ids.append(k)
 	if ids.size() > 0: voice(ids.pick_random())
+
+func _ensure_voice() -> void:
+	if voice_player: return
+	voice_player = AudioStreamPlayer.new(); voice_player.bus = "Voice"; add_child(voice_player)
+	voice_player.finished.connect(func():
+		if _play_hold(): return
+		if not voice_queue.is_empty(): _voice_now(voice_queue.pop_front()))
+
+## Someone else has the floor on another player (Grudd's yard loudspeaker PA, level/yard/yard_life.gd): for `sec`
+## seconds the voice channel counts as busy, so queued and new lines (and every "is anyone talking?" check, which
+## all look at voice_player.playing) wait for it instead of talking over it. A line already playing finishes
+## first, then the hold covers what is left. Interrupting lines (warnings, cutscenes) still cut in.
+## `--no-voice-hold` turns it off (the PA and the cast overlap, as before).
+var _hold_until := 0.0
+var _hold_off := OS.get_cmdline_user_args().has("--no-voice-hold")
+## (reset: the hold ends after `sec` from now, even if an earlier one ran longer)
+func hold_voice(sec: float, reset := false) -> void:
+	if _hold_off or sec <= 0.0: return
+	var now := Time.get_ticks_msec() / 1000.0
+	_hold_until = now + sec if reset else maxf(_hold_until, now + sec)
+	if snd_log: print("[hold] %.1f voice held until %.1f (%d queued)" % [now, _hold_until, voice_queue.size()])
+	_ensure_voice()
+	if not voice_player.playing or voice_player.stream is AudioStreamWAV: _play_hold()   # (re-cut to the new end)
+
+## drop a hold (a cutscene takes the floor, or the PA it was for did not go out)
+func release_hold() -> void:
+	if snd_log and _hold_until > 0.0: print("[hold] %.1f released" % (Time.get_ticks_msec() / 1000.0))
+	_hold_until = 0.0
+	if voice_player and voice_player.playing and voice_player.stream is AudioStreamWAV: voice_player.stop()
+	if voice_player and not voice_player.playing and not voice_queue.is_empty(): _voice_now(voice_queue.pop_front())
+
+## a cast line is playing (not just a hold's silence)
+func talking() -> bool:
+	return voice_player != null and voice_player.playing and not (voice_player.stream is AudioStreamWAV)
+
+## the rest of a hold as silence on the voice player (a tiny 8-bit, 4 kHz clip); false if there is none left
+func _play_hold() -> bool:
+	var rem := _hold_until - Time.get_ticks_msec() / 1000.0
+	if rem <= 0.05: return false
+	var w := AudioStreamWAV.new()
+	w.format = AudioStreamWAV.FORMAT_8_BITS; w.mix_rate = 4000
+	var d := PackedByteArray(); d.resize(int(rem * 4000.0)); d.fill(0)
+	w.data = d
+	voice_player.stream = w; voice_player.play()
+	return true
 
 func _voice_now(id: String) -> void:
 	voice_player.stream = load("res://audio/voice/%s.ogg" % id); voice_player.play()

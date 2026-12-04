@@ -3,6 +3,18 @@ extends Node
 ## them: a burst of splinters, Snd "crate_break", a shower of sprockets and sometimes an ammo canister.
 ## Crates are in the "targets" and "crate" groups (combat skips them for aim assist and homing).
 ## Debug: --crate-test drops a crate in front of Vesk and breaks it after a moment (screenshots).
+## Economy (2026-12-04, zz_econ_audit.gd): the level grew to ~75 crates (~3,850 sprockets, more than a third of
+## everything on the level), so a crate pays a little less than before (small 3-5 -> 2-4 pickups, big 6-9 -> 4-7).
+## `--old-crate-pay` puts the old amounts back.
+const SMALL_NUTS := Vector2i(2, 4)     # sprocket pickups (x10) from a small crate: min, max
+const BIG_NUTS := Vector2i(4, 7)
+const OLD_SMALL := Vector2i(3, 5)
+const OLD_BIG := Vector2i(6, 9)
+
+## pickups range for a crate (the --old-crate-pay switch picks the pre-2026-12-04 amounts)
+static func pay_range(big: bool) -> Vector2i:
+	if OS.get_cmdline_user_args().has("--old-crate-pay"): return OLD_BIG if big else OLD_SMALL
+	return BIG_NUTS if big else SMALL_NUTS
 
 class Crate extends StaticBody3D:
 	var dead := false
@@ -67,7 +79,9 @@ class Crate extends StaticBody3D:
 		Snd.at("crate_break" if randf() < 0.5 else "crate_break_2", c, 0, 0.1, 0.0); Snd.at("sprocket_burst", c, -8, 0.1, 0.0)
 		var combat := Game.combat
 		if combat:
-			combat.drop_nuts(c, randi_range(6, 9) if big else randi_range(3, 5))
+			var old := OS.get_cmdline_user_args().has("--old-crate-pay")   # (same rule as pay_range below: inner classes can't call it)
+			var pr: Vector2i = (OLD_BIG if big else OLD_SMALL) if old else (BIG_NUTS if big else SMALL_NUTS)
+			combat.drop_nuts(c, randi_range(pr.x, pr.y))
 			if randf() < (0.6 if big else 0.3): combat.drop_ammo(c + Vector3(0, 0.2, 0))
 			elif randf() < 0.1: combat.drop_cell(c + Vector3(0, 0.2, 0))
 		queue_free()

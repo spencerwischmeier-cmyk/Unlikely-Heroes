@@ -212,7 +212,7 @@ func _emote(m: String, secs: float) -> void:
 
 func _bark(who: String, kind: String, chance: float) -> void:
 	if bark_cd > 0.0 and who == "dodger": return
-	if Snd.voice_player and Snd.voice_player.playing: return
+	if Game.input_locked or (Snd.voice_player and Snd.voice_player.playing): return   # (not as a cutscene starts)
 	if randf() > chance: return
 	Snd.bark(who, kind)
 	if who == "dodger": bark_cd = 4.0
@@ -277,7 +277,7 @@ func _on_combat_event(kind: String, _at: Vector3) -> void:
 			return
 	if not first and kind not in ["boss_quake", "boss_deck"] and randf() > 0.6: return
 	# a warning always gets through; chatter waits for a quiet moment
-	if kind not in ["boss_quake", "boss_deck"] and Snd.voice_player and Snd.voice_player.playing:
+	if kind not in ["boss_quake", "boss_deck"] and (Game.input_locked or (Snd.voice_player and Snd.voice_player.playing)):
 		# the phase change is worth waiting for: try again once the current line is over
 		# (so is the first sighting of a new enemy: the "how to beat it" line)
 		var rk := "retry_" + kind
@@ -365,7 +365,7 @@ func _rate(kills: Array) -> void:
 	pop_label.pivot_offset = pop_label.size * 0.5
 	pop_label.scale = Vector2(1.6, 1.6)
 	# Dodger's verdict: a rating line for big scores, otherwise a bark for the kind of shot
-	if s >= 7 and rate_cd <= 0.0 and not (Snd.voice_player and Snd.voice_player.playing):
+	if s >= 7 and rate_cd <= 0.0 and not Game.input_locked and not (Snd.voice_player and Snd.voice_player.playing):
 		var idx := 0
 		for i in RATE_SCORES.size(): if RATE_SCORES[i] <= s: idx = i
 		Snd.voice("dodger_rate_%d" % (idx + 1)); rate_cd = 10.0; bark_cd = 4.0

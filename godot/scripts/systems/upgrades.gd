@@ -12,26 +12,32 @@ extends Node
 ## zone is done (the kiosk restocks), one with `needs` once that upgrade is owned. Prices follow the
 ## difficulty (Relaxed x0.8, Spicy x1.25) and were set from the measured income (see `--income-log`).
 ## Flags: `--no-upgrades` (no upgrades in the shops, none applied even if owned), `--all-upgrades`
-## (debug: own them all), `--income-log` (prints the sprocket total at each zone clear),
+## (debug: own them all), `--old-prices` (the prices before the 2026-12-04 economy pass), `--income-log` (prints the sprocket total at each zone clear),
 ## `--upgrade-test` (headless: buys each upgrade through the shop and checks its effect, then quits).
 
 const ITEMS := {
-	"hull_plate": { name = "HULL PLATE", price = 450, kind = "Upgrade", icon = "hull", color = Color(0.4, 1.0, 0.6),
+	"hull_plate": { name = "HULL PLATE", price = 800, kind = "Upgrade", icon = "hull", color = Color(0.4, 1.0, 0.6),
 		desc = "Bolt-on armour for your chassis. One extra hull cell. Slightly dented, fully legal." },
-	"spring_coil": { name = "SPRING COIL", price = 350, kind = "Upgrade", icon = "dash", color = Color(0.45, 0.85, 1.0),
+	"spring_coil": { name = "SPRING COIL", price = 600, kind = "Upgrade", icon = "dash", color = Color(0.45, 0.85, 1.0),
 		desc = "A tighter coil for the dash thrusters. Dash again sooner. Do not wind the other way." },
-	"glide_fins": { name = "GLIDE FINS", price = 400, kind = "Upgrade", icon = "fins", color = Color(0.7, 0.9, 1.0), after = "turbines",
+	"glide_fins": { name = "GLIDE FINS", price = 700, kind = "Upgrade", icon = "fins", color = Color(0.7, 0.9, 1.0), after = "turbines",
 		desc = "Fold-out fins for the jetpack. Your glide sinks slower and goes further. Flapping optional." },
-	"ammo_pouch": { name = "AMMO POUCH", price = 500, kind = "Upgrade", icon = "ammo", color = Color(1.0, 0.6, 0.25), after = "turbines",
+	"ammo_pouch": { name = "AMMO POUCH", price = 850, kind = "Upgrade", icon = "ammo", color = Color(1.0, 0.6, 0.25), after = "turbines",
 		desc = "A roomier belt pouch. Every blaster carries 30% more rounds. Arc Lancer not included." },
-	"spark_wrench": { name = "SPARK WRENCH", price = 650, kind = "Upgrade", icon = "wrench", color = Color(1.0, 0.85, 0.35), after = "mast",
+	"spark_wrench": { name = "SPARK WRENCH", price = 1100, kind = "Upgrade", icon = "wrench", color = Color(1.0, 0.85, 0.35), after = "mast",
 		desc = "A charged wrench head. Every bot you whack tops your dash right back up. Swing, zip, swing." },
-	"scrap_magnet": { name = "SCRAP MAGNET", price = 550, kind = "Upgrade", icon = "magnet", color = Color(1.0, 0.45, 0.45), after = "mast",
+	"scrap_magnet": { name = "SCRAP MAGNET", price = 900, kind = "Upgrade", icon = "magnet", color = Color(1.0, 0.45, 0.45), after = "mast",
 		desc = "Pulls sprockets, repair cells and ammo to you from twice as far. Keep it away from your wallet." },
-	"hull_plate_2": { name = "HULL PLATE MK II", price = 900, kind = "Upgrade", icon = "hull", color = Color(0.3, 1.0, 0.85), after = "mast", needs = "hull_plate",
+	"hull_plate_2": { name = "HULL PLATE MK II", price = 1500, kind = "Upgrade", icon = "hull", color = Color(0.3, 1.0, 0.85), after = "mast", needs = "hull_plate",
 		desc = "A second plate over the first. One more hull cell. Now 40% more Vesk per Vesk." },
 }
 const PRICE_MULT := [0.8, 1.0, 1.25]   # by Game.difficulty
+## Economy pass (2026-12-04, measured with --econ-audit): the level now pays ~12,500 sprockets by the boss to a
+## thorough player and ~7,300 on the story path alone, against a 5,600 shop, so a story-only player owned the whole
+## shop by the Crane Yard gate with ~2,800 to spare. Prices went up ~1.7x (weapons in gizmart.gd too). These are the
+## old Normal prices; `--old-prices` puts them back (A/B).
+const OLD_PRICES := { scatter_bloom = 300, thump_lobber = 600, seeker_hive = 900, hull_plate = 450, spring_coil = 350,
+	glide_fins = 400, ammo_pouch = 500, spark_wrench = 650, scrap_magnet = 550, hull_plate_2 = 900 }
 
 var off := OS.get_cmdline_user_args().has("--no-upgrades")
 var income_log := OS.get_cmdline_user_args().has("--income-log")
@@ -45,8 +51,12 @@ static func is_off() -> bool:
 static func on(id: String) -> bool:
 	return not is_off() and Game.has(id)
 
+static func old_prices() -> bool:
+	return OS.get_cmdline_user_args().has("--old-prices")
+
 static func price(id: String) -> int:
-	var p: float = ITEMS[id].price * PRICE_MULT[clampi(Game.difficulty, 0, 2)]
+	var base: float = OLD_PRICES.get(id, ITEMS[id].price) if old_prices() else ITEMS[id].price
+	var p: float = base * PRICE_MULT[clampi(Game.difficulty, 0, 2)]
 	return int(round(p / 10.0)) * 10
 
 ## Shown in a kiosk right now: its story gate is done and what it builds on is owned (owned ones stay listed).

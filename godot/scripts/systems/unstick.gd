@@ -12,7 +12,8 @@ extends Node
 ##             ping from where it is; the HUD's off-screen chevrons already point at bots off the screen), again
 ##             every CALL_GAP while it lasts. Vesk wandered out of the fight zone (the bots keep to it) with every
 ##             bot out of sight that long: the same, whatever is left ("The fight's back this way!").
-##             (Text only for now: the lines are not voiced yet.)
+##             Voiced (audio/voice/us_one|two|back_<n>, art/voice_callouts13.py); without the file (or with
+##             `--no-new-voice4`) the line shows as a subtitle only.
 ## `--unstick-log` (or the enemy test) prints each move and call.
 
 const STEP := 0.25
@@ -180,7 +181,10 @@ func _call_out(pl: Node3D) -> void:
 	var c: Vector3 = pick.center() if pick.has_method("center") else pick.global_position
 	if dg and dg.get("state") == "follow":
 		var lines: Array = LINES_BACK if outside else LINES_ONE if left.size() == 1 else LINES_TWO
-		Snd.line_started.emit("dodger_call_hidden", "dodger", lines[randi() % lines.size()])
+		var li := randi() % lines.size()
+		var vid := "us_%s_%d" % ["back" if outside else "one" if left.size() == 1 else "two", li + 1]
+		if Snd.has_voice(vid): Snd.voice(vid)
+		else: Snd.line_started.emit("dodger_call_hidden", "dodger", lines[li])
 		dg.call("ping_zip", c + Vector3(0, 1.5, 0), 1.4)
 	if ping and ping.get("marks") is Array and not ping.get("off"):
 		(ping.marks as Array).append({ node = pick, t = 7.0, stun = 0.0, born = 0.0 })
