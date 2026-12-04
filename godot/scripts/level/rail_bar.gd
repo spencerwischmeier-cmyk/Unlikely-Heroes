@@ -1,5 +1,6 @@
 extends Node3D
-## A striped boom bar across the dish rail's mouth on the dish deck (geo23, built by areas/zz_geo23.gd).
+## A striped boom bar across a locked grind rail's mouth (geo23, built by areas/x_geo23.gd: the dish rail on the
+## Signal Mast dish deck, the Gardens Express on the Roof Gardens).
 ## While the rail is locked (the dish fight) the bar is down and solid, so a strafe or a back-step through the
 ## railing gap no longer drops Vesk off the deck; the moment the rail unlocks it swings up out of the way and
 ## its collider goes. Watches the rail's `locked` flag, so a loaded save or the traversal test works too.

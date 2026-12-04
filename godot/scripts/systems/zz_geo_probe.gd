@@ -13,6 +13,7 @@ extends Node
 ##                as caught, listed apart), lip snags (stopped dead by something
 ##                under 0.45 m high that the step-up should take) and invisible walls (stopped where no visible
 ##                geometry is), then a ranked list.
+##                --gp-islands: every named island / deck as well (ids island:<name>)
 ##                --gp-zones=a,b (zone ids)  --gp-step=<grid metres, default 3>  --gp-ts=<time scale, default 8>
 ##   --gp-cam=px,py,pz,tx,ty,tz  (with --shot, windowed) a fixed camera at p looking at t, for before/after stills
 ##   godot --headless --path . -- --no-title --no-bots --no-capture --no-cutscenes --no-batch --geo-probe
@@ -89,9 +90,13 @@ func _physics_process(dt: float) -> void:
 			stall_t += dt
 			if stall_t >= 0.8 and stall_t - dt < 0.8:
 				stalls += 1
-				var col := p.get_last_slide_collision()
-				var what := "-"
-				if col and col.get_collider(): what = "%s (contact %.2f m up)" % [(col.get_collider() as Node).name, col.get_position().y - pos.y]
+				var what := "nothing (no wall contact)"
+				var best_n := 2.0
+				for ci in p.get_slide_collision_count():
+					var col := p.get_slide_collision(ci)
+					if col.get_collider() and col.get_normal().y < best_n and col.get_normal().y < 0.7:
+						best_n = col.get_normal().y
+						what = "%s (contact %.2f m up, %s)" % [_name_of(col.get_collider()), col.get_position().y - pos.y, "seen" if vis.is_empty() or _visible_at(col.get_position()) else "nothing visible there"]
 				print("[geo-log] STALL at %s pushing %s against %s t=%.1f" % [pos.snapped(Vector3.ONE * 0.1), wish.normalized().snapped(Vector3.ONE * 0.1), what, t])
 		else: stall_t = 0.0
 	elif not gr and not air and not busy:
@@ -99,6 +104,18 @@ func _physics_process(dt: float) -> void:
 		air_jumped = p.velocity.y > 2.0; air_dash = p.dash_t > 0.0; air_hit = t - hurt_t < 0.6
 	elif busy: air = false; last_ground = pos
 	if Engine.get_physics_frames() % 15 == 0: _check_bots(p)
+
+## a readable name for a collider: its own name, or its parent's when it is an anonymous body
+func _name_of(o: Object) -> String:
+	var n := o as Node
+	if n == null: return "?"
+	var nm := String(n.name)
+	if nm.begins_with("@") and n.get_parent(): nm = String(n.get_parent().name) + "/" + nm
+	var cs := n.get_child(0) as CollisionShape3D if n.get_child_count() > 0 else null
+	if cs and cs.shape is BoxShape3D: nm += " box %s" % (cs.shape as BoxShape3D).size.snapped(Vector3.ONE * 0.01)
+	elif cs and cs.shape: nm += " " + cs.shape.get_class()
+	if n is Node3D: nm += " at %s" % (n as Node3D).global_position.snapped(Vector3.ONE * 0.1)
+	return nm
 
 func _check_bots(p: Node) -> void:
 	for id in bots.keys():
@@ -153,7 +170,12 @@ func _probe() -> void:
 	var p: CharacterBody3D = Game.player
 	var rank: Array = []
 	var seen := {}
-	for z in Game.level.zones:
+	var areas: Array = Game.level.zones.duplicate()
+	# --gp-islands: every named island and deck too (piers, routes' landings, perches), at its own height
+	if _args.has("--gp-islands"):
+		for nm in L.islands.keys():
+			areas.append({ id = "island:" + nm, rect = L.islands[nm], y = float(L.heights.get(nm, 0.0)) })
+	for z in areas:
 		if not z.has("rect") or seen.has(z.id): continue
 		if not only.is_empty() and not only.has(z.id): continue
 		if z.get("kind", "") in ["reach", "setpiece"] and only.is_empty(): continue
@@ -169,7 +191,8 @@ func _probe() -> void:
 			for iz in nz + 1:
 				var x := r.position.x + r.size.x * (float(ix) / nx); var zz := r.position.y + r.size.y * (float(iz) / nz)
 				var h := _ray_floor(Vector3(x, zy + 2.6, zz), 4.2, [p.get_rid()])
-				if h.is_empty() or h.normal.y < 0.7 or absf(h.position.y - zy) > 1.2: continue
+				# the zone's floor or a step on it (raised beds, pallets), not the top of a hedge or railing
+				if h.is_empty() or h.normal.y < 0.7 or absf(h.position.y - zy) > 0.8: continue
 				# room to stand
 				var qs := PhysicsShapeQueryParameters3D.new(); var cap := CapsuleShape3D.new(); cap.radius = 0.4; cap.height = 1.7
 				qs.shape = cap; qs.transform = Transform3D(Basis(), h.position + Vector3(0, 0.95, 0)); qs.exclude = [p.get_rid()]; qs.collision_mask = 1
@@ -254,7 +277,7 @@ func _run(p: CharacterBody3D, sp: Vector3, yaw: float) -> Dictionary:
 			var col := p.get_last_slide_collision()
 			if col == null or col.get_collider() == null: break
 			var c := col.get_position(); var h := c.y - pos.y
-			var nm: String = (col.get_collider() as Node).name
+			var nm: String = _name_of(col.get_collider())
 			if col.get_normal().y > 0.5: break
 			# how high is the thing in the way? (ray down just past the contact)
 			var top := _ray_floor(c + fwd * 0.12 + Vector3(0, 2.2, 0), 2.6, [p.get_rid()])

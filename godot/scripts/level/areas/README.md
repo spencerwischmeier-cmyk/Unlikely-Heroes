@@ -50,7 +50,7 @@ in final coordinates:
 - `y_terrace_look.gd` the Market Terrace look (tile mosaics, light pools, Parasol Lane, lantern crown, planters,
   flower cart) and the Rooftop Run (spring awning, ladder ledge grab, Lantern Line), `--no-terrace-look`,
   `--no-rooftop-run`
-- `zz_geo23.gd` collision and fall QA fixes found with `systems/zz_geo_probe.gd` (`--geo-probe` sweep, `--geo-log`): the
+- `x_geo23.gd` collision and fall QA fixes found with `systems/zz_geo_probe.gd` (`--geo-probe` sweep, `--geo-log`): the
   Signal Mast dish deck's bridge rails, rail boom bar and fourth-ledge catch, and more (see its header); `--no-geo23`
 - `zz_panic.gd`  citizens, air traffic, evacuation, sirens
 - `zz_wayfind.gd` wayfinding route cues: painted chevrons, bunting, amber glints on hooks/rail starts (no colliders;

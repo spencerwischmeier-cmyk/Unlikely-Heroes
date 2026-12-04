@@ -9,16 +9,19 @@ extends RefCounted
 ##     edges, the bridge has rails both sides, the near one turns along the first step to where the
 ##     catwalk's own outer rail starts, and the far one closes the back of the bottom step. The way onto the
 ##     catwalk (straight over the bridge, then left up the steps) is unchanged.
-##   - north: a striped boom bar (level/mast/rail_bar.gd) closes the dish rail's mouth while the rail is
+##   - north: a striped boom bar (level/rail_bar.gd) closes the dish rail's mouth while the rail is
 ##     locked (the fight) and swings up when it unlocks.
 ##   - south-west: the opening for the hop up from the old fourth ledge is cut to about the ledge's width, and the
 ##     fourth ledge gets rails on its three open sides, so a step back off the deck lands on the ledge and
 ##     stays there (one double jump back up) instead of going on down to the yard.
+##   Roof Gardens: hedges along the fight floor's open edges and a boom bar over the locked Gardens Express
+##   mouth (see _gardens below).
+## Named x_ so the gardens look pass (y_gardens_look.gd) leafs the new hedges like the old ones.
 ## `--no-geo23` leaves all of it out.
 
 const MastBuild := preload("res://scripts/level/mast/mast_build.gd")
 const S := preload("res://scripts/level/layout/spread.gd")
-const RailBar := preload("res://scripts/level/mast/rail_bar.gd")
+const RailBar := preload("res://scripts/level/rail_bar.gd")
 
 static func on() -> bool:
 	return not OS.get_cmdline_user_args().has("--no-geo23")
@@ -26,6 +29,7 @@ static func on() -> bool:
 static func build(L) -> void:
 	if not on(): return
 	_mast(L)
+	_gardens(L)
 
 ## a railing from floor point a to floor point b (any direction, may slope), drawn like L.railing (white top
 ## bar, cyan glow line, posts), with a solid collider. Posts at a and/or b on request (a railing that carries
@@ -54,6 +58,24 @@ static func rail(L, a: Vector3, b: Vector3, post_a := true, post_b := true, root
 	var sb := StaticBody3D.new(); var cs := CollisionShape3D.new(); var sh := BoxShape3D.new()
 	sh.size = Vector3(0.25, hc, len); cs.shape = sh; sb.add_child(cs); par.add_child(sb)
 	sb.transform = Transform3D(bs, mid + Vector3(0, hc * 0.5, 0))
+
+## a striped boom bar (level/rail_bar.gd) across a locked rail's mouth: pivot post at `pivot` (floor
+## point), the arm reaching w metres along the node's -x (yaw turns it), solid while the rail is locked
+static func boom(L, pivot: Vector3, yaw: float, w: float, rail_i: int) -> void:
+	var bar: Node3D = RailBar.new(); bar.name = "RailBar%d" % rail_i
+	bar.level = L; bar.rail = rail_i
+	L.add_child(bar); bar.position = pivot; bar.rotation.y = yaw
+	var post := MeshInstance3D.new(); var cm := CylinderMesh.new()
+	cm.top_radius = 0.09; cm.bottom_radius = 0.11; cm.height = 1.15; cm.radial_segments = 10; cm.rings = 1
+	post.mesh = cm; post.material_override = L.mat_white; post.position = Vector3(0, 0.575, 0); bar.add_child(post)
+	var arm := Node3D.new(); arm.position = Vector3(0, 0.95, 0); bar.add_child(arm); bar.arm = arm
+	var bm := MeshInstance3D.new(); bm.mesh = MastBuild.unit_box(); bm.material_override = MastBuild.mats.get("hazard", L.mat_white)
+	bm.position = Vector3(-w * 0.5, 0, 0); bm.scale = Vector3(w, 0.13, 0.13); arm.add_child(bm)
+	var tip := MeshInstance3D.new(); tip.mesh = MastBuild.unit_box(); tip.material_override = L.glow_cyan
+	tip.position = Vector3(-w + 0.06, 0, 0); tip.scale = Vector3(0.12, 0.16, 0.16); arm.add_child(tip)
+	var sb := StaticBody3D.new(); var cs := CollisionShape3D.new(); var sh := BoxShape3D.new()
+	sh.size = Vector3(w + 0.1, 1.1, 0.25); cs.shape = sh; cs.position = Vector3(-w * 0.5, 0.55, 0)
+	sb.add_child(cs); bar.add_child(sb); bar.body = cs
 
 # ------------------------------------------------------------------ Signal Mast
 static func _mast(L) -> void:
@@ -98,22 +120,7 @@ static func _mast(L) -> void:
 	var p4 := Vector3(spire.x + cos(a0) * (hr - 0.62), B.HELIX_Y0, spire.z + sin(a0) * (hr - 0.62))
 	rail(L, p3, p4, false, false, root)
 	# --- north: boom bar over the dish rail's mouth while the rail is locked ---
-	if L.R_YARD >= 0:
-		var bar: Node3D = RailBar.new(); bar.name = "DishRailBar"
-		bar.level = L; bar.rail = L.R_YARD
-		L.add_child(bar); bar.position = Vector3(r.position.x + 4.8, Y, zn)
-		var post := MeshInstance3D.new(); var cm := CylinderMesh.new()
-		cm.top_radius = 0.09; cm.bottom_radius = 0.11; cm.height = 1.15; cm.radial_segments = 10; cm.rings = 1
-		post.mesh = cm; post.material_override = L.mat_white; post.position = Vector3(0, 0.575, 0); bar.add_child(post)
-		var arm := Node3D.new(); arm.position = Vector3(0, 0.95, 0); bar.add_child(arm); bar.arm = arm
-		var w := 2.15
-		var bm := MeshInstance3D.new(); bm.mesh = MastBuild.unit_box(); bm.material_override = MastBuild.mats.get("hazard", L.mat_white)
-		bm.position = Vector3(-w * 0.5, 0, 0); bm.scale = Vector3(w, 0.13, 0.13); arm.add_child(bm)
-		var tip := MeshInstance3D.new(); tip.mesh = MastBuild.unit_box(); tip.material_override = L.glow_cyan
-		tip.position = Vector3(-w + 0.06, 0, 0); tip.scale = Vector3(0.12, 0.16, 0.16); arm.add_child(tip)
-		var sb := StaticBody3D.new(); var cs := CollisionShape3D.new(); var sh := BoxShape3D.new()
-		sh.size = Vector3(w + 0.1, 1.1, 0.25); cs.shape = sh; cs.position = Vector3(-w * 0.5, 0.55, 0)
-		sb.add_child(cs); bar.add_child(sb); bar.body = cs
+	if L.R_YARD >= 0: boom(L, Vector3(r.position.x + 4.8, Y, zn), 0.0, 2.15, L.R_YARD)
 	# --- south-west: the hop-up opening cut to the fourth ledge's width, rails round the ledge ---
 	var lc: Vector3 = S.at(Vector3(B.C.x + 6.5 * cos(deg_to_rad(111.0)), 0, B.C.z + 6.5 * sin(deg_to_rad(111.0))))
 	var lx0 := lc.x - 1.25 + i; var lx1 := lc.x + 1.25 - i
@@ -137,3 +144,31 @@ static func _mast(L) -> void:
 	rail(L, Vector3(lx0, ly, lzd), Vector3(lx0, ly, lz1), false, true, root, 3.0)
 	rail(L, Vector3(lx0, ly, lz1), Vector3(lx1, ly, lz1), false, true, root, 3.0)
 	rail(L, Vector3(lx1, ly, lz1), Vector3(lx1, ly, lzd), false, false, root, 3.0)
+
+# ------------------------------------------------------------------ Roof Gardens
+## The Roof Gardens fight floor (8.8 m up) had hedges on only a few short stretches of its edge: with the
+## zone autoplayer's edge rule off (walking at its target like a player who isn't watching his feet) it fell
+## off about six times a fight, off every side. Hedges (the kit's own, so the look pass leafs them like the
+## rest) now run along the open edges, leaving the ways on and off: the west two thirds of the entrance arch
+## over the pillar landing (north-west, also the jump to the gull-nest ledge), the promenade (north), the
+## Gardens Express rail mouth
+## (east: a boom bar closes it while the rail is locked during the fight) and the waterfall corner where the
+## secret ledge drop is (west, south of the channel's outflow). Original (pre-spread) coordinates: the kit's
+## root is moved with the area.
+static func _gardens(L) -> void:
+	if not L.has_meta("garden_kit") or not L.islands.has("gardens"): return
+	var K = L.get_meta("garden_kit")
+	var Y := 8.8
+	for h in [
+			[Vector2(-33.5, -13.55), Vector2(-31.0, -13.55), 0.8],     # north: the arch's east third (the pillar hop lands at x -37)
+			[Vector2(-27.0, -13.55), Vector2(-25.6, -13.55), 0.8],     # north: between the hedge and the promenade's bed
+			[Vector2(-20.45, -14.3), Vector2(-20.45, -12.6), 0.8],     # north-east corner, on to the promenade's bed
+			[Vector2(-20.45, -7.6), Vector2(-20.45, -0.9), 0.8],       # east, up to the Express mouth
+			[Vector2(-20.45, 2.0), Vector2(-20.45, 3.55), 0.8],        # east, south of the mouth
+			[Vector2(-28.3, 3.55), Vector2(-20.45, 3.55), 0.8],        # south, from the greenhouse to the corner
+			[Vector2(-39.8, -11.5), Vector2(-39.8, 0.2), 0.4]]:        # west, outside the water channel
+		K.hedge(h[0], h[1], Y, 1.0, h[2])
+	K.flush()
+	if L.R_CHUTE >= 0:
+		var o: Vector3 = (K.root as Node3D).global_position     # the area's spread offset
+		boom(L, Vector3(-20.3, Y, 1.9) + o, -PI / 2, 2.7, L.R_CHUTE)
