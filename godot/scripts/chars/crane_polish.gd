@@ -362,9 +362,9 @@ func _arc(s: int, n: int) -> void:
 
 ## For the autoplayer: where to stand to be safe from the plates now telling (INF when nothing is coming).
 func safe_x(p: Vector3) -> float:
-	if boss.state != "deck" or ph != "tell": return INF
+	if boss.state != "deck" or ph not in ["tell", "zap"]: return INF
 	var b := _band_of(p.x)
-	if b % 2 != set_: return INF
+	if b % 2 != set_: return p.x if ph == "zap" else INF     # (zapping: stay put on the dark plate)
 	var l := x0 + b * band_w - 0.9; var r := x0 + (b + 1) * band_w + 0.9
 	var lok := b > 0; var rok := b < BAND_N - 1
 	if lok and (not rok or absf(p.x - l) < absf(p.x - r)): return l

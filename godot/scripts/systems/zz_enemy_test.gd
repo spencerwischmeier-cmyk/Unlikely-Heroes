@@ -550,10 +550,13 @@ func _ap_deck(pp: Vector3) -> bool:
 	var sx: float = pol.safe_x(pp)
 	if sx == INF: return false
 	if weak:
-		if float(pol.pt) < 0.7: return false
+		if pol.ph == "tell" and float(pol.pt) < 0.7: return false
 		var key := "%d_%d" % [int(pol.deck_n), int(pol.pulse)]
 		if not ap_deck_skip.has(key): ap_deck_skip[key] = randf() < 0.25
 		if ap_deck_skip[key]: return false
+	if sx == pp.x:
+		for k in ["move_forward", "move_back", "move_left", "move_right"]: _ap_hold(k, false)
+		return true
 	var e := Vector3(signf(sx - pp.x), 0, 0)
 	var cf: Vector3 = -Game.cam.camera.global_basis.z; cf.y = 0.0
 	var cr: Vector3 = Game.cam.camera.global_basis.x; cr.y = 0.0
