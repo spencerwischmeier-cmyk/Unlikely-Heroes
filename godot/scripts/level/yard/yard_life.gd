@@ -207,6 +207,7 @@ func announce(id: String, force := false) -> bool:
 	pa_player.global_position = at; chime_player.global_position = at
 	if ResourceLoader.exists("res://audio/sfx/yard_pa_chime.mp3"):
 		chime_player.stream = load("res://audio/sfx/yard_pa_chime.mp3"); chime_player.play()
+	if force and snd and snd.has_method("hold_voice"): snd.hold_voice(1.6)   # nobody starts a line over the chime
 	var tw := create_tween(); tw.tween_interval(1.2)
 	tw.tween_callback(_pa_line.bind(id, path, force))
 	return true
@@ -216,13 +217,17 @@ func announce(id: String, force := false) -> bool:
 func _pa_line(id: String, path: String, force: bool) -> void:
 	var snd := get_node_or_null("/root/Snd")
 	var g := get_node_or_null("/root/Game")
-	if g and g.input_locked: return   # a cutscene has the floor (the Crane Bot's intro introduces itself)
+	if g and g.input_locked:   # a cutscene has the floor (the Crane Bot's intro introduces itself)
+		if force and snd and snd.has_method("release_hold"): snd.release_hold()
+		return
 	var wait := 4.0
 	while not force and snd and snd.voice_player and snd.voice_player.playing:
 		if wait <= 0.0: return
 		await get_tree().create_timer(0.3).timeout
 		wait -= 0.3
 	pa_player.stream = load(path); pa_player.play()
+	# the cast waits for Grudd: lines queued meanwhile (or a fight call) go out after the PA, not over it
+	if snd and snd.has_method("hold_voice"): snd.hold_voice(pa_player.stream.get_length() + 0.3, true)
 	if snd: snd.line_started.emit(id, "grudd", LINES.get(id, ""))
 
 const LINES := {
@@ -252,14 +257,22 @@ func _on_zone_cleared(id: String) -> void:
 			_sfx("yard_siren", Vector3(-23, 4, -96), 2.0)
 			get_tree().create_timer(3.5).timeout.connect(func(): _announce_soon("yard_arena_1"))
 
-## A story PA call: lets a line Vesk or Dodger is already saying finish first (the gate's clear lines often run
-## into Container Row), then goes out anyway after `wait` seconds.
+## A story PA call: lets what Vesk or Dodger are saying (and the lines queued behind it) finish first (the gate's
+## clear lines often run into Container Row), for up to `wait` seconds. Past that the voice queue is held
+## (Snd.hold_voice): the line playing gets to finish (up to `wait` more), the rest go out after the PA, not over it.
 func _announce_soon(id: String, wait := 10.0) -> void:
 	var snd := get_node_or_null("/root/Snd")
-	while wait > 0.0 and snd and snd.voice_player and snd.voice_player.playing:
+	var held: bool = snd != null and snd.has_method("talking")
+	while wait > 0.0 and snd and snd.voice_player and (snd.voice_player.playing or (held and not snd.voice_queue.is_empty())):
 		await get_tree().create_timer(0.3).timeout
 		wait -= 0.3
-	if is_inside_tree(): announce(id, true)
+	if held and wait <= 0.0:
+		snd.hold_voice(11.0)
+		var left := 10.0
+		while left > 0.0 and snd.talking():
+			await get_tree().create_timer(0.3).timeout
+			left -= 0.3
+	if not (is_inside_tree() and announce(id, true)) and held: snd.release_hold()
 
 func _once(key: String, f: Callable) -> void:
 	if said.has(key): return

@@ -378,6 +378,19 @@
  ["yp_unit_1","dodger","[whispering] It's Unit Forty-Two! In the quench tank. On his break."],
  ["yp_unit_2","vesk","[low, conspiratorial] We never saw you."],
  ["yp_box_1","dodger","[reading, amused] Suggestions: more breaks. Fewer cranes. [deadpan] Please send help."],
- ["yp_row_half","dodger","[breathless, urgent] Half of them down! Here, a repair cell. More coming!"]
+ ["yp_row_half","dodger","[urgent, clearly] Half of them down! Here, a repair cell. More coming!"]
+],
+"callouts13": [
+ ["us_one_1","dodger","[urgent, pointing] One left! It's hiding over there!"],
+ ["us_one_2","dodger","[eager] Last one! It's round the back, follow me!"],
+ ["us_one_3","dodger","[excited] There's one more! Over here!"],
+ ["us_back_1","dodger","[calling out] Hey! The fight's back this way!"],
+ ["us_back_2","dodger","[teasing, urgent] Wrong way, big guy! Grudd's bots are back here!"],
+ ["us_two_1","dodger","[sly, pointing] Two left! One's skulking over there!"],
+ ["us_two_2","dodger","[eager] Couple more! One's hiding this way!"],
+ ["ws_flue_1","dodger","[helpful, upbeat] Two walls that close together? Bounce between them. Kick, kick, kick."],
+ ["ws_sign_1","dodger","[curious, conspiratorial] Something shiny under that sign. Dash, then keep holding it - slide!"],
+ ["ws_twin_1","dodger","[urgent] That near line's snapped. Hop to the other one before you run out of rail!"],
+ ["ws_pop_1","dodger","[excited] That line just stops. Jump right at the end and it'll fling you!"]
 ]
 }
