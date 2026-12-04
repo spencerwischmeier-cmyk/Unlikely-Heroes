@@ -669,7 +669,8 @@ func _gate_begin() -> void:
 	var g: Dictionary = lay.gate
 	var isl: Rect2 = g.rect
 	run.p = 0.0; run.bots = []; run.wave = 0; run.spawn_t = 0.0; run.stall = false; run.stall_said = -99.0
-	run.rumble = 0; run.intro = 2.6 if run.try == 0 else 1.6
+	# zone key gate_intro: the first try's lead-in before the crews come (w_yard_polish.gd times it to Dodger's line)
+	run.rumble = 0; run.intro = float(run.zone.get("gate_intro", 2.6)) if run.try == 0 else 1.6
 	run.hold = [34.0, 40.0, 46.0][_diff()]
 	run.spark_t = 0.0
 	# the painted line across the island (glowing strip and chevrons on the defended side)
