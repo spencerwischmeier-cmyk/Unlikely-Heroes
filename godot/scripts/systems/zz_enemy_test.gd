@@ -42,7 +42,8 @@ extends Node
 ##   --et-noflank         the autoplayer keeps shooting a Scrap Hoarder's wall from where it is (the old way) instead
 ##                        of closing in round the side and wrenching it
 ##   --et-diag            every few seconds print where each live bot is relative to Vesk (range, height, line of sight)
-##   --et-style=<s>       which weapons the strong autoplayer uses (lancer, scatter, lobber, hive, mix: see _ap_style)
+##   --et-style=<s>       which weapons the strong autoplayer uses (lancer, scatter, lobber, hive, mix, mix4, bloom: see _ap_style)
+##   --et-wlv=<n>         (weapons25) every weapon starts at V-level n (1-5) with a full magazine: checks upgraded weapons
 ##   --et-weak            handicap the autoplayer toward an average player: slow, wobbly aim, fires in bursts,
 ##                        no dodge dashes, no Vent Lance / Dodger ping / boss-kit tricks (balance runs)
 ##   --et-secs=<s>        quit after s game seconds (headless runs default to 240) with a summary line
@@ -119,6 +120,13 @@ func _ready() -> void:
 
 func _setup() -> void:
 	arena = Game.level.islands.get("arena", Rect2(-18, -112, 36, 30))
+	if flags.has("wlv") and Game.combat:
+		var cb = Game.combat
+		var lv := clampi(int(flags.wlv), 1, 5)
+		for id in cb.ORDER:
+			cb.wdata[id].xp = 0 if lv <= 1 else int(cb.XP_STEPS[lv - 2])
+			cb.wdata[id].ammo = cb.max_ammo(id)
+		cb.weapon_changed.emit(cb.current)
 	if flags.has("probe"): _probe_edges.call_deferred()
 	var c := arena.get_center()
 	if mode == "skirmish": print("[enemy-test] vesk starts at ", Game.player.global_position.snapped(Vector3(0.1, 0.1, 0.1))); return
@@ -588,17 +596,22 @@ func _autoplay(dt: float) -> void:
 ## strong autoplayer fights with. A single weapon is kept in hand (and fired as the default autoplayer does);
 ## "mix" plays as a player who mixes: wrench whatever is in reach (a ground bot within 2.6 m), the Scatter Bloom for
 ## a bot within 5 m, the Thump Lobber for a Scrap Hoarder behind its wall or armoured plating at range, the Arc
-## Lancer otherwise, letting go of fire for a Vent Lance once the heat is past 0.6.
+## Lancer otherwise, letting go of fire for a Vent Lance once the heat is past 0.6. "mix4" (weapons25) is "mix" that
+## also picks the Seeker Hive for a flier (hornet, welder, patch drone) more than 7 m off. "bloom" (weapons25) holds
+## the Scatter Bloom as "scatter" does but closes in on a ground bot 2.5-7 m off, as a Bloom player is meant to.
 var ap_style_t := 0.0
 var ap_vent_rel := 0
 func _ap_style(dt: float, best: Node3D, bd: float, mel: bool) -> bool:
 	var c = Game.combat
 	var style: String = flags.style
 	ap_style_t -= dt
-	if style != "mix":
-		var want := { lancer = "arc_lancer", scatter = "scatter_bloom", lobber = "thump_lobber", hive = "seeker_hive" }.get(style, "arc_lancer") as String
+	if style != "mix" and style != "mix4":
+		var want := { lancer = "arc_lancer", scatter = "scatter_bloom", bloom = "scatter_bloom", lobber = "thump_lobber", hive = "seeker_hive" }.get(style, "arc_lancer") as String
 		if c.current != want and c.usable(want) and (c.ammo(want) > 0 or not c.uses_ammo(want)): c.equip(want)
 		elif c.uses_ammo(c.current) and c.ammo(c.current) <= 0: c.equip("arc_lancer")
+		if style == "bloom" and c.current == "scatter_bloom":
+			var fl: bool = best.get("flier") == true or best.is_in_group("hornets") or String(best.call("kind") if best.has_method("kind") else "") in ["hornet", "welder", "patch"]
+			if not fl and bd < 7.0 and bd > 2.5 and best.get("state") != "fuse": _ap_hold("move_forward", true); _ap_hold("move_back", false)
 		return mel
 	var flier: bool = best.get("flier") == true or best.is_in_group("hornets") or String(best.call("kind") if best.has_method("kind") else "") in ["hornet", "welder", "patch"]
 	var plated: bool = float(best.get("armor") if best.get("armor") != null else 0.0) > 0.0
@@ -606,6 +619,7 @@ func _ap_style(dt: float, best: Node3D, bd: float, mel: bool) -> bool:
 	var pick := "arc_lancer"
 	if bd < 5.0 and not flier and c.usable("scatter_bloom") and c.ammo("scatter_bloom") > 0: pick = "scatter_bloom"
 	elif (walled or (plated and bd > 4.0)) and c.usable("thump_lobber") and c.ammo("thump_lobber") > 0: pick = "thump_lobber"
+	elif style == "mix4" and flier and bd > 7.0 and c.usable("seeker_hive") and c.ammo("seeker_hive") > 0: pick = "seeker_hive"
 	if c.current != pick and ap_style_t <= 0.0: c.equip(pick); ap_style_t = 0.5
 	# wrench anything on the ground in reach (taps, so the combo runs)
 	var close: bool = bd < 2.6 and not flier
