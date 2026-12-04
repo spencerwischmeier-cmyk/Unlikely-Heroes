@@ -4,7 +4,8 @@ extends Node
 ##   - each weapon's job in a few cartoon words: the weapon wheel's hub blurb, Gizmart's shop line, a job chip
 ##     beside the owned-weapon strip for a moment after every swap, and the MOVES page's trick rows
 ##   - one card at most per mechanic, the first time it matters, through the teaching director (systems/teach.gd:
-##     its queue, gaps and quiet-voice rule) and on top of that never two of these within SPACING seconds:
+##     its queue, gaps and quiet-voice rule), never within QUIET s of another teaching moment and never two of these
+##     within SPACING seconds (the trigger simply fires again the next time):
 ##       hive_plate   Seeker Hive drones capped on plating or a Patch shield    -> the Lobber (if owned) or the wrench
 ##       hive_close   two BONK volleys (drones with no run-up) within 10 s        -> wrench / Bloom up close
 ##       bloom_far    4 Scatter Bloom blasts landing from 8 m+ within 10 s     -> get close
@@ -29,6 +30,7 @@ static var off: bool = _args.has("--no-teach27")
 static var inst: Node = null
 
 static var SPACING := _num("--t27-spacing=", 45.0)   # s between two teach27 cards (on top of the director's own gap)
+const QUIET := 6.0             # s after any other teaching moment before one of these is asked for
 const TTL := 7.0               # a card that could not show within this long is dropped (it fires again next time)
 
 # ---------------------------------------------------------------- words
@@ -119,10 +121,10 @@ static func bot_tip(key: String, tip: String) -> String:
 static func draw_job_chip(ci: CanvasItem, font: Font, x_right: float, cy: float, id: String, col: Color, a: float) -> void:
 	if not jobs_on() or not JOB.has(id) or a <= 0.01: return
 	var s: String = JOB[id]
-	var w := font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
-	var r := Rect2(x_right - w - 24.0, cy - 13.0, w + 24.0, 26.0)
-	HD.panel(ci, r, col, 9, 0.0, a)
-	HD.text(ci, font, Vector2(r.get_center().x, cy + 5.0), s, 14, col.lightened(0.35), 1, 4, a)
+	var w := font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
+	var r := Rect2(x_right - w - 26.0, cy - 16.0, w + 26.0, 32.0)
+	HD.panel(ci, r, col, 10, 0.0, a)
+	HD.text(ci, font, Vector2(r.get_center().x, cy + 7.0), s, 18, col.lightened(0.35), 1, 5, a)
 
 # ---------------------------------------------------------------- device words
 static func _key(what: String) -> String:
@@ -130,7 +132,7 @@ static func _key(what: String) -> String:
 	match what:
 		"melee": return HintDev.pick({ kb = "F", pad = "X", touch = "HIT" }, dev)
 		"dash": return HintDev.pick({ kb = "Shift", pad = "B", touch = "DASH" }, dev)
-		"lobber": return HintDev.pick({ kb = "press 3", pad = "hold LB", touch = "hold the weapon button" }, dev)
+		"lobber": return HintDev.pick({ kb = "press 3", pad = "hold LB", touch = "hold GUN" }, dev)
 	return what
 
 # ---------------------------------------------------------------- hooks (static: safe before the node exists)
@@ -207,6 +209,8 @@ func _event(what: String) -> void:
 func _card(what: String) -> void:
 	var key := "t27_" + what
 	if Teach.seen(key) or t < pending_until or t - last_card < SPACING: return
+	# and not hard on the heels of another teaching moment (the director's own gap in a fight is only 2 s)
+	if Teach.inst != null and float(Teach.inst.t) < float(Teach.inst.on_until) + QUIET: return
 	var c = Game.combat
 	if c == null or Game.hud == null or not Game.hud.has_method("toast"): return
 	var title := ""
@@ -259,7 +263,7 @@ func _test() -> void:
 	var order := ["hive_plate", "swat", "group", "quench", "glint"]
 	var t0 := t
 	# every trigger fires at once and keeps firing: they must still come out one at a time, SPACING apart
-	while t - t0 < SPACING * 5.0 + 20.0 and shown.size() < order.size():
+	while t - t0 < (SPACING + QUIET + 5.0) * order.size() + 20.0 and shown.size() < order.size():
 		for k in order: _card(k)
 		await get_tree().create_timer(0.5).timeout
 	var times := []
@@ -276,6 +280,9 @@ func _test() -> void:
 	await get_tree().create_timer(3.0).timeout
 	if shown.size() != n: ok = false; print("[teach27-test] FAIL a card showed twice")
 	# bonks and far hits need repeats
+	# (other teaching moments queued meanwhile, e.g. the Bloom's trick card, go first)
+	while not Teach.inst.queue.is_empty() or float(Teach.inst.t) < float(Teach.inst.on_until) + QUIET + 0.5:
+		await get_tree().create_timer(0.5).timeout
 	last_card = -1000.0
 	_event("bonk")
 	await get_tree().create_timer(1.5).timeout

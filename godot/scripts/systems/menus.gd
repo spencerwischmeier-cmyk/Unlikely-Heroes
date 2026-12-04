@@ -1101,6 +1101,9 @@ func _moves_test() -> void:
 		_moves_show("jobs")
 		for i in 3: await get_tree().process_frame
 		nj = moves_list.get_child_count()
+	for a in OS.get_cmdline_user_args():   # (screenshots) --moves-tab=<moves|bots|jobs>, --moves-scroll=<px>
+		if a.begins_with("--moves-tab="): _moves_show(a.substr(12)); await get_tree().process_frame
+		if a.begins_with("--moves-scroll="): moves_scroll.scroll_vertical = int(a.substr(15))
 	print("[menus] moves page: %d moves, %d bots (%d met: %s), %d side jobs, device %d, rows drawn %d, state %s" % [n1, nb, met, ", ".join(seen), nj, moves_dev, _rows_drawn, state])
 	if DisplayServer.get_name() == "headless": get_tree().quit()
 
