@@ -26,6 +26,8 @@ extends RefCounted
 ## rendering run, e.g. the zone autoplayer on yard_row with xvfb) saves <prefix>_final.png as the Row's last wave
 ## lands and <prefix>_pitstop.png at the pit stop, then quits.
 
+const M22 := preload("res://scripts/level/areas/y_mast_flow.gd")
+
 static func args() -> PackedStringArray: return OS.get_cmdline_user_args()
 static func on(part := "") -> bool:
 	if args().has("--no-late20"): return false
@@ -136,5 +138,8 @@ class Live extends Node:
 			FX.ring(pl.global_position + Vector3(0, 0.05, 0), Color(0.4, 1.0, 0.6), 2.0)
 			c.float_text(at + Vector3(0, 0.6, 0), "PIT STOP!", Color(0.5, 1.0, 0.65), 56)
 			Snd.at("chars_dodger_happy", at, -6, 0.05)
+			# (mast22) Dodger says it: queued, so it waits for Vesk's clear call, and Grudd's arena PA
+			# (yard_life.gd _announce_soon, 3.5 s after the clear) waits for it in turn
+			if M22.on("pitline") and Snd.has_voice("m22_pitstop"): Game.say("m22_pitstop")
 		if _log: print("[late20] pit stop: %d cells, ammo %s" % [cells, ammo])
 		_snap("pitstop", 0.5, true)

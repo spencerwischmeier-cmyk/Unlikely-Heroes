@@ -186,6 +186,11 @@ func _player() -> Node3D:
 	var g := get_node_or_null("/root/Game")
 	return g.player if g and g.player and is_instance_valid(g.player) else null
 
+var _pa_any := OS.get_cmdline_user_args().has("--no-m22-yardpa") or OS.get_cmdline_user_args().has("--no-mast22")
+func _game_done(id: String) -> bool:
+	var g := get_node_or_null("/root/Game")
+	return g == null or g.is_complete(id)
+
 ## p in this node's own space (the yard's original coordinates; the Spread pass moved the whole area)
 func _in_yard(p: Vector3) -> bool:
 	return p.z < -20.0 and p.x > -62.0 and p.x < 62.0 and p.z > -150.0 and absf(p.y) < 30.0
@@ -419,8 +424,12 @@ func _process(dt: float) -> void:
 		arena_trolley.position.x = sin(t * TAU / 21.0) * 14.0
 		arena_hook.position.y = -5.2 + sin(t * 0.8) * 0.4
 	# ambient announcements while Vesk is in the yard
+	# (mast22: and only once the dish is aligned: the yard's box in its own coordinates takes in the relay pylon
+	# after the Spread pass, so the yard PA's "Employee of the Month: me" jokes, subtitled FOREMAN GRUDD, played on
+	# the pylon top before the broadcast that introduces him. `--no-m22-yardpa`: as before)
 	var pl := _player()
-	if pl and _in_yard(to_local(pl.global_position)) and not boss_on:
+	if pl and not _pa_any and _game_done("mast"): _pa_any = true
+	if pl and _in_yard(to_local(pl.global_position)) and not boss_on and _pa_any:
 		pa_t -= dt
 		if pa_t <= 0.0:
 			if announce(pa_order[0]):
