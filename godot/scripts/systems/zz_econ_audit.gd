@@ -36,6 +36,9 @@ const FINDS := [
 	{ id = "punch_clock", zone = "yard_gate", n = 10, src = "yard/yard_polish.gd" },
 	{ id = "unit42", zone = "yard_row", n = 12, src = "yard/yard_polish.gd" },
 	{ id = "suggestion_box", zone = "yard_row", n = 10, src = "yard/yard_polish.gd" },
+	{ id = "crash_board", zone = "dodger_launch", n = 6, src = "sky/sky_polish.gd" },
+	{ id = "card_game", zone = "turbines", n = 9, src = "sky/sky_polish.gd" },
+	{ id = "dish_radio", zone = "mast", n = 7, src = "sky/sky_polish.gd" },
 ]
 const SETPIECE_PAY := { sp_drum = 6, sp_lift = 5 }
 const BOSS_PAY := 30
