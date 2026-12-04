@@ -115,6 +115,7 @@ func pick(dt: float) -> void:
 	elif speed < 1.0: run_t = maxf(0.0, run_t - dt * 0.5)
 	breath_cd -= dt
 	if p.melee_t > 0.0: p._play(melee_clip, 0.06, melee_rate())
+	elif p.vault_dur > 0.0: p._play("jump", 0.06, 1.5)
 	elif p.swing_hook: p._play("swing", 0.12)
 	elif p.riding: p._play("grind", 0.15)
 	elif dashing and not grounded: p._play("dash", 0.08)
