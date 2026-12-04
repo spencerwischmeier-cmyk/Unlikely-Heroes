@@ -138,7 +138,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	# --snd-log also lists every subtitled line (voiced or text-only), flagging one that starts over a voice
 	if snd_log: line_started.connect(func(id, sp, t): print("[line] %.1f %s%s %s: %s" % [Time.get_ticks_msec() / 1000.0, id,
-		" (over a voice)" if voice_player and voice_player.playing and voice_player.stream and not voice_player.stream.resource_path.ends_with(id + ".ogg") else "", sp, t]))
+		" (over a voice)" if voice_player and voice_player.playing and voice_player.stream and not (voice_player.stream is AudioStreamWAV) and not voice_player.stream.resource_path.ends_with(id + ".ogg") else "", sp, t]))
 	_setup_buses()
 	for f in DirAccess.get_files_at(DIR):
 		var n := f.trim_suffix(".import").trim_suffix(".remap")
@@ -510,9 +510,7 @@ func voice(id: String, interrupt := false) -> float:
 	_load_script()
 	var path := "res://audio/voice/%s.ogg" % id
 	if not has_voice(id): return 0.0
-	if voice_player == null:
-		voice_player = AudioStreamPlayer.new(); voice_player.bus = "Voice"; add_child(voice_player)
-		voice_player.finished.connect(func(): if not voice_queue.is_empty(): _voice_now(voice_queue.pop_front()))
+	_ensure_voice()
 	if interrupt or not voice_player.playing: _voice_now(id)
 	else: voice_queue.append(id)
 	return (load(path) as AudioStream).get_length()
@@ -525,6 +523,37 @@ func bark(who: String, kind: String, chance := 1.0) -> void:
 	var pre := "%s_%s_" % [who, kind]
 	for k in script_lines: if k.begins_with(pre): ids.append(k)
 	if ids.size() > 0: voice(ids.pick_random())
+
+func _ensure_voice() -> void:
+	if voice_player: return
+	voice_player = AudioStreamPlayer.new(); voice_player.bus = "Voice"; add_child(voice_player)
+	voice_player.finished.connect(func():
+		if _play_hold(): return
+		if not voice_queue.is_empty(): _voice_now(voice_queue.pop_front()))
+
+## Someone else has the floor on another player (Grudd's yard loudspeaker PA, level/yard/yard_life.gd): for `sec`
+## seconds the voice channel counts as busy, so queued and new lines (and every "is anyone talking?" check, which
+## all look at voice_player.playing) wait for it instead of talking over it. A line already playing finishes
+## first, then the hold covers what is left. Interrupting lines (warnings, cutscenes) still cut in.
+## `--no-voice-hold` turns it off (the PA and the cast overlap, as before).
+var _hold_until := 0.0
+var _hold_off := OS.get_cmdline_user_args().has("--no-voice-hold")
+func hold_voice(sec: float) -> void:
+	if _hold_off or sec <= 0.0: return
+	_hold_until = maxf(_hold_until, Time.get_ticks_msec() / 1000.0 + sec)
+	_ensure_voice()
+	if not voice_player.playing: _play_hold()
+
+## the rest of a hold as silence on the voice player (a tiny 8-bit, 4 kHz clip); false if there is none left
+func _play_hold() -> bool:
+	var rem := _hold_until - Time.get_ticks_msec() / 1000.0
+	if rem <= 0.05: return false
+	var w := AudioStreamWAV.new()
+	w.format = AudioStreamWAV.FORMAT_8_BITS; w.mix_rate = 4000
+	var d := PackedByteArray(); d.resize(int(rem * 4000.0)); d.fill(0)
+	w.data = d
+	voice_player.stream = w; voice_player.play()
+	return true
 
 func _voice_now(id: String) -> void:
 	voice_player.stream = load("res://audio/voice/%s.ogg" % id); voice_player.play()

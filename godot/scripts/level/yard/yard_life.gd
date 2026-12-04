@@ -223,6 +223,8 @@ func _pa_line(id: String, path: String, force: bool) -> void:
 		await get_tree().create_timer(0.3).timeout
 		wait -= 0.3
 	pa_player.stream = load(path); pa_player.play()
+	# the cast waits for Grudd: lines queued meanwhile (or a fight call) go out after the PA, not over it
+	if snd and snd.has_method("hold_voice"): snd.hold_voice(pa_player.stream.get_length() + 0.3)
 	if snd: snd.line_started.emit(id, "grudd", LINES.get(id, ""))
 
 const LINES := {
