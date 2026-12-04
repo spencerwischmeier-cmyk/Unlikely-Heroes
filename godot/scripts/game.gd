@@ -75,14 +75,16 @@ static func _save_path() -> String:
 var _mem_last := 0
 
 func _ready() -> void:
+	set_physics_process(false)
 	if not OS.get_cmdline_user_args().has("--mem-log"): return
 	_mem_last = OS.get_static_memory_usage()
+	if _mem_last == 0: _mem_last = 1   # web: no count, mem_mark prints the step names (web/memtest.js --fine)
 	_mark_last = _mem_last
 	print("[mem] engine and autoloads: %.1f MB" % (_mem_last / 1e6))
 	# the first frames split by stage (physics step, process, draw): who allocates once the level is up
 	var tree := get_tree()
 	for sig in [[tree.physics_frame, "physics"], [tree.process_frame, "process"], [RenderingServer.frame_pre_draw, "pre-draw"], [RenderingServer.frame_post_draw, "draw"]]:
-		(sig[0] as Signal).connect(func(): if Engine.get_process_frames() < 4: mem_mark("frame %d %s" % [Engine.get_process_frames(), sig[1]]))
+		(sig[0] as Signal).connect(func(): if Engine.get_process_frames() < _mark_frames_until: mem_mark("frame %d %s" % [Engine.get_process_frames(), sig[1]]))
 	var t := Timer.new(); t.wait_time = 2.0; t.process_mode = Node.PROCESS_MODE_ALWAYS; add_child(t); t.start()
 	t.timeout.connect(func(): print("[mem] t=%.0f static %.1f MB  peak %.1f MB  objects %d  resources %d  nodes %d" % [
 		Time.get_ticks_msec() / 1000.0, OS.get_static_memory_usage() / 1e6, OS.get_static_memory_peak_usage() / 1e6,
@@ -93,19 +95,28 @@ func _ready() -> void:
 	cutscene_finished.connect(func(id): print("[mem] cutscene end %s  static %.1f MB" % [id, OS.get_static_memory_usage() / 1e6]))
 	set_process(true)
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	# runs after every other node's physics callbacks: splits the scripts' work from the physics step
+	process_physics_priority = 1 << 30
+	set_physics_process(true)
 
-## `--mem-log`: one line per build step (main, systems, level areas) with the memory it added. Native
-## builds only: the web build cannot count its memory (web/memtest.js watches the wasm heap instead).
+## `--mem-log`: one line per build step (main, systems, level areas) with the memory it added. The web
+## build cannot count its memory: it prints the step names, for web/memtest.js to place heap growths.
 var _mark_last := 0
+var _mark_frames_until := 4   # the first frames, and the first few after New Game, are split by stage
 func mem_mark(tag: String) -> void:
 	if _mem_last == 0: return
+	if tag.begins_with("New Game"): _mark_frames_until = Engine.get_process_frames() + 12
 	var m := OS.get_static_memory_usage()
-	if m == 0: return
+	if m == 0: print("[mem] step %s" % tag); return
 	if absi(m - _mark_last) > 2_000_000: print("[mem] %s: %+.1f MB -> %.1f MB" % [tag, (m - _mark_last) / 1e6, m / 1e6])
 	_mark_last = m
 
+func _physics_process(_dt: float) -> void:
+	if _mem_last != 0 and Engine.get_process_frames() < _mark_frames_until:
+		mem_mark("frame %d physics scripts" % Engine.get_process_frames())
+
 func _process(_dt: float) -> void:
-	if _mem_last == 0: return
+	if _mem_last <= 1: return
 	var m := OS.get_static_memory_usage()
 	# (the level's build before frame 0 is listed step by step by mem_mark, not as one frame)
 	if absi(m - _mem_last) > 8_000_000 and Engine.get_process_frames() > 0:

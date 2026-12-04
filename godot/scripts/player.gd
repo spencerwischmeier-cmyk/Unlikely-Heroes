@@ -1,7 +1,8 @@
 extends CharacterBody3D
 ## Vesk: runs, jumps (hold for height), double-jumps with the jetpack, glides, dashes, long-jumps out
-## of a dash, grinds rails, swings from hooks and bounces on pads. Faces where he runs and only
-## strafes while shooting.
+## of a dash, grinds rails, swings from hooks and bounces on pads, steps up low lips and wrench-vaults
+## waist-high crates and railings out of a dash (`--no-step-up`, `--no-vault`; flow tuning `--no-move-flow`,
+## measured by scripts/systems/zz_move_probe.gd). Faces where he runs and only strafes while shooting.
 
 const Teach := preload("res://scripts/systems/teach.gd")
 const GRAV := 28.0
@@ -150,6 +151,31 @@ var cam_hold := 0.0           # > 0 just after a wall kick or rail hop: the came
 var body_shape: CollisionShape3D
 var body_cap: CapsuleShape3D
 const SLIDE_MAX := 20.0
+# movement flow (2026-12-04, measured with --move-probe): a little more coyote time, a jump pressed just
+# before touchdown after the jetpack jump is kept for the landing instead of turning into a glide, speed
+# from a long jump / big drop carries a moment after landing when the stick still points that way, and
+# leaving a rail at speed doesn't brake in mid-air when the stick is let go. `--no-move-flow`
+var _no_flow := _args.has("--no-move-flow")
+var carry_t := 0.0           # > 0 just after leaving a rail: momentum carries even with the stick at rest
+# step up: running into a lip up to STEP_MAX high (kerbs, low planters, pallets) climbs it instead of
+# stopping dead. `--no-step-up`
+var _no_step := _args.has("--no-step-up")
+const STEP_MAX := 0.42
+# wrench vault: dash (or slide) into a waist-high crate or railing with floor on the far side and Vesk
+# plants his wrench on top and vaults it in one hop, keeping his speed. Never needed: a jump clears the
+# same things. One-time hint card. `--no-vault`
+var _no_vault := _args.has("--no-vault")
+var vault_t := 0.0           # time into the vault (vaulting while vault_dur > 0)
+var vault_dur := 0.0
+var vault_from := Vector3.ZERO
+var vault_to := Vector3.ZERO
+var vault_top := 0.0         # height the feet clear at the top of the arc
+var vault_speed := 0.0
+var vault_n := 0             # vaults so far (tests, Dodger)
+var _vault_nag := 0.0        # cool-down for the "you could vault that" hint check
+const VAULT_MIN := 0.45      # obstacle top above the feet: lower is a step, higher is a wall
+const VAULT_MAX := 1.25
+const VAULT_DEPTH := 1.7     # thickest thing he vaults (deeper is a platform: jump onto it)
 var vis_off := Vector3.ZERO  # body offset that eases to zero (hides the snap when a rail catches him)
 var rail_fresh := false
 var skid_t := 0.0            # > 0 while skidding through a sharp reversal
@@ -278,12 +304,17 @@ func _physics_process(dt: float) -> void:
 		else:
 			_post(dt); return
 
+	if vault_dur > 0.0:
+		_step_vault(dt)
+		_post(dt); return
+
 	# --- grind rails ---
-	rail_cool -= dt; last_rail_t -= dt; cam_hold -= dt
+	rail_cool -= dt; last_rail_t -= dt; cam_hold -= dt; carry_t -= dt; _vault_nag -= dt
 	if riding:
 		if jump_buf > 0.0:
 			jump_buf = 0.0; riding = false; rail_cool = 0.45
 			velocity.y = maxf(velocity.y, 0.0) + JUMP; jumps = 1; jump_cut = true; long_jump = false
+			carry_t = 0.0 if _no_flow else 0.7
 			Snd.play("jump", -4)
 			if not _no_rail_tricks: _rail_trick(wish)
 		else:
@@ -333,7 +364,10 @@ func _physics_process(dt: float) -> void:
 			elif hs < 1.0 and want > 6.0 and not _no_move_fx and since_dash > 0.3 and _start_cd <= 0.0:
 				_start_cd = 0.4
 				FX.dust(global_position - Vector3(wish.x, 0, wish.z).normalized() * 0.3, 3, 0.6, -Vector3(wish.x, 0, wish.z).normalized() + Vector3.UP, 50.0)
-			speed = minf(want, speed + 55.0 * dt) if speed < want else lerpf(speed, want, 1.0 - exp(-7.0 * dt))
+			# speed above a run from a long jump or a big drop carries a moment after landing (stick still that way)
+			var bleed := 7.0
+			if not _no_flow and speed > RUN and land_age < 0.8 and since_dash > 0.35 and absf(diff) < 0.5: bleed = 2.6
+			speed = minf(want, speed + 55.0 * dt) if speed < want else lerpf(speed, want, 1.0 - exp(-bleed * dt))
 			velocity.x = sin(turned) * speed; velocity.z = cos(turned) * speed
 		else:
 			var k := exp(-16.0 * dt); velocity.x *= k; velocity.z *= k
@@ -342,8 +376,10 @@ func _physics_process(dt: float) -> void:
 		var ac := 0.4 if long_jump else 1.0
 		velocity.x += wish.x * 2.2 * dt * ac; velocity.z += wish.z * 2.2 * dt * ac
 		if not long_jump:
-			velocity.x = lerpf(velocity.x, clampf(wish.x, -cap, cap), 1.0 - exp(-2.5 * dt))
-			velocity.z = lerpf(velocity.z, clampf(wish.z, -cap, cap), 1.0 - exp(-2.5 * dt))
+			# just off a rail with the stick at rest: keep the ride's momentum (only a light drag)
+			var drag := 0.35 if carry_t > 0.0 and wish.length() < 2.0 else 2.5
+			velocity.x = lerpf(velocity.x, clampf(wish.x, -cap, cap), 1.0 - exp(-drag * dt))
+			velocity.z = lerpf(velocity.z, clampf(wish.z, -cap, cap), 1.0 - exp(-drag * dt))
 		var nh := Vector2(velocity.x, velocity.z).length()
 		if nh > cap: velocity.x *= cap / nh; velocity.z *= cap / nh
 
@@ -371,6 +407,8 @@ func _physics_process(dt: float) -> void:
 		velocity.y *= 0.55; jump_cut = true
 	jet_t -= dt
 	var gliding := not grounded and velocity.y < 0.0 and jump_held and jumps == 2
+	# a fresh press just above the floor is a jump for the landing (buffered), not the start of a glide
+	if gliding and jump_buf > 0.0 and not _no_flow and _air_height() < -velocity.y * 0.15 + 0.45: gliding = false
 	var g := 0.35 if gliding else (0.7 if absf(velocity.y) < 2.5 else (1.25 if velocity.y < 0.0 else 1.0))
 	velocity.y -= GRAV * dt * g
 	if gliding: velocity.y = maxf(velocity.y, -glide_fall)
@@ -382,8 +420,16 @@ func _physics_process(dt: float) -> void:
 	if slam > 0: _slam_step(dt)
 	var vy_before := velocity.y
 	var was_grounded := grounded
+	var hv_before := Vector3(velocity.x, 0, velocity.z)
 	move_and_slide()
 	grounded = is_on_floor()
+	if is_on_wall() and hv_before.length() > 2.0:
+		if not _no_vault and (dash_t > 0.0 or sliding or since_dash < 0.2) and _try_vault(hv_before, wish):
+			_post(dt); return
+		if not _no_step and was_grounded and wish.length() > 2.0: _step_up(hv_before)
+		elif not _no_vault and grounded and hv_before.length() > 6.0 and _vault_nag <= 0.0 and not Teach.seen("vault"):
+			_vault_nag = 1.0
+			if _vault_spot(hv_before, wish) != Vector3.INF: _vault_hint()
 	if not grounded and not _no_ledge: _ledge_assist(wish)
 	else: ledge_used = false
 	if grounded: _edge_slip(dt, wish)
@@ -412,7 +458,8 @@ func _physics_process(dt: float) -> void:
 				FX.dust(global_position, int(5 + imp * 7), 0.7 + imp * 0.6)
 			if vy_before < -3.0: Snd.play("land", lerpf(-10.0, 0.0, clampf(-vy_before / 20.0, 0, 1)))
 			long_jump = false
-		jumps = 0; coyote = 0.12
+		jumps = 0; coyote = 0.12 if _no_flow else 0.15
+		carry_t = 0.0
 	elif was_grounded and velocity.y <= 0.0:
 		jumps = 1   # walked off a ledge (coyote time still allows a jump)
 
@@ -671,8 +718,135 @@ func _edge_slip(dt: float, wish: Vector3) -> void:
 	if wish.length() > 1.0 and wish.normalized().dot(nh) > 0.3: global_position += nh * 3.5 * dt
 	else: move_and_collide(-nh * 2.5 * dt)
 
+## Step up: running into a low lip (kerb, pallet, planter edge) up to STEP_MAX high lifts Vesk onto it and
+## keeps his run instead of stopping him dead against it. The body eases up over the step (no pop).
+func _step_up(hv: Vector3) -> void:
+	var n := get_wall_normal(); n.y = 0.0
+	if n.length() < 0.3: return
+	var dir := hv.normalized()
+	if dir.dot(-n.normalized()) < 0.55: return
+	# only a low contact: pressing along a tall wall costs nothing here
+	for i in get_slide_collision_count():
+		var c := get_slide_collision(i)
+		if c.get_normal().y < 0.5 and c.get_position().y - global_position.y > STEP_MAX + 0.1: return
+	var up := Vector3(0, STEP_MAX, 0)
+	var t0 := global_transform
+	if test_move(t0, up): return
+	var t1 := t0.translated(up)
+	var fwd := dir * 0.3
+	if test_move(t1, fwd): return
+	var t2 := t1.translated(fwd)
+	var col := KinematicCollision3D.new()
+	if not test_move(t2, -up - Vector3(0, 0.05, 0), col): return
+	if col.get_normal().y < 0.5: return
+	var rise := STEP_MAX - col.get_travel().length()
+	if rise < 0.04: return
+	global_position = t2.origin + col.get_travel()
+	velocity.x = hv.x * 0.97; velocity.z = hv.z * 0.97
+	if velocity.y < 0.0: velocity.y = 0.0
+	if not _no_snap_smooth: vis_off = (vis_off - Vector3(0, rise, 0) - dir * 0.2).limit_length(1.6)
+	grounded = true
+	if OS.get_cmdline_user_args().has("--trace"): print("   STEP UP %.2f m at %s" % [rise, global_position])
+
+var _vs_top := 0.0
+## Where a vault over the thing Vesk is pressed against would set him down (INF: not vaultable). It must be
+## waist-high (VAULT_MIN..VAULT_MAX above his feet), at most VAULT_DEPTH thick, a plain solid (not a
+## target or barricade), with floor on the far side no more than 1.6 m below (a railing at a drop is
+## never vaulted) and room for him all the way over.
+func _vault_spot(hv: Vector3, wish: Vector3) -> Vector3:
+	var n := get_wall_normal(); n.y = 0.0
+	if n.length() < 0.5 or level == null: return Vector3.INF
+	var into := -n.normalized()
+	if hv.normalized().dot(into) < 0.6: return Vector3.INF
+	if wish.length() > 2.0 and wish.normalized().dot(into) < 0.5: return Vector3.INF
+	var space := get_world_3d().direct_space_state
+	var feet := global_position
+	var top := -INF
+	var land := Vector3.INF
+	var d := 0.42
+	while d <= 0.42 + VAULT_DEPTH + 0.3:
+		var at := feet + into * d
+		var q := PhysicsRayQueryParameters3D.create(at + Vector3(0, VAULT_MAX + 0.25, 0), at - Vector3(0, 1.8, 0))
+		q.collision_mask = 1; q.exclude = [get_rid()]
+		var hit := space.intersect_ray(q)
+		var hy: float = hit.position.y - feet.y if hit else -INF
+		if top == -INF:
+			if hy < VAULT_MIN or hy > VAULT_MAX: return Vector3.INF
+			var co: Object = hit.collider
+			if co is CollisionObject3D and ((co as CollisionObject3D).collision_layer & 4 or (co as Node).is_in_group("barricade")): return Vector3.INF
+			top = hy
+		elif hy < top - 0.3:
+			# past it: floor about level with where he stands (not a drop)
+			if hy < -1.6 or hy > 0.35 or hit.normal.y < 0.7: return Vector3.INF
+			land = Vector3(at.x, feet.y + hy, at.z) + into * 0.5
+			break
+		elif hy > VAULT_MAX: return Vector3.INF
+		else: top = maxf(top, hy)
+		d += 0.2
+	if land == Vector3.INF: return Vector3.INF
+	# room: up over the top, across, and standing room where he lands
+	var up := Vector3(0, top + 0.12, 0)
+	if test_move(global_transform, up): return Vector3.INF
+	var t1 := global_transform.translated(up)
+	var across := Vector3(land.x - feet.x, 0, land.z - feet.z)
+	if test_move(t1, across): return Vector3.INF
+	var col := KinematicCollision3D.new()
+	if test_move(t1.translated(across), Vector3(0, land.y - feet.y - top - 0.2, 0), col):
+		if col.get_normal().y < 0.7: return Vector3.INF
+		land.y = (t1.translated(across).origin + col.get_travel()).y
+	_vs_top = top
+	return land
+
+## Starts a wrench vault if the thing Vesk just dashed or slid into is vaultable.
+func _try_vault(hv: Vector3, wish: Vector3) -> bool:
+	if riding or swing_hook or slam != 0 or melee_t > 0.2: return false
+	var land := _vault_spot(hv, wish)
+	if land == Vector3.INF: return false
+	var dir := Vector3(land.x - global_position.x, 0, land.z - global_position.z).normalized()
+	vault_from = global_position; vault_to = land
+	vault_top = global_position.y + _vs_top + 0.12
+	vault_speed = maxf(hv.length(), RUN)
+	var dist := Vector2(land.x - vault_from.x, land.z - vault_from.z).length()
+	vault_dur = clampf(dist / maxf(vault_speed * 0.75, 6.0), 0.24, 0.42)
+	vault_t = 0.0; vault_n += 1
+	dash_t = 0.0; sliding = false; jumps = 0; long_jump = false
+	face_yaw = atan2(dir.x, dir.z)
+	if apol: apol.stretch = 1.0
+	var plant := global_position + dir * 0.5 + Vector3(0, _vs_top + 0.02, 0)
+	if not _no_move_fx: FX.sparks(plant, Color(1, 0.8, 0.4), 6, 3.0)
+	Snd.play("melee_swing", -7, 0.1, 0.0); Snd.play("step_metal", -6, 0.1)
+	_vault_hint()
+	if OS.get_cmdline_user_args().has("--trace"): print("   VAULT top=%.2f over %.1f m at %s" % [_vs_top, dist, global_position])
+	return true
+
+func _vault_hint() -> void:
+	_hint("vault", "WRENCH VAULT", "Dash into a waist-high crate or railing to vault it without losing speed (%s)." % _btn("dash"))
+
+## The vault itself: up over the top fast (the wrench plant), across, and down onto the far side, then he
+## runs on at the speed he came in with. A jump pressed late in the vault fires as he lands.
+func _step_vault(dt: float) -> void:
+	vault_t += dt
+	var k := clampf(vault_t / vault_dur, 0.0, 1.0)
+	var hump := minf(smoothstep(0.0, 0.3, k), 1.0 - smoothstep(0.72, 1.0, k))
+	var base := lerpf(vault_from.y, vault_to.y, k)
+	var prev := global_position
+	var at := vault_from.lerp(vault_to, k)
+	at.y = base + (maxf(vault_top, base) - base) * hump
+	global_position = at
+	velocity = (at - prev) / maxf(dt, 1e-4)
+	grounded = false
+	if combat: combat.invuln = maxf(combat.invuln, 0.05)
+	if k >= 1.0:
+		vault_dur = 0.0
+		var dir := Vector3(vault_to.x - vault_from.x, 0, vault_to.z - vault_from.z).normalized()
+		velocity = dir * vault_speed; velocity.y = -1.0
+		jumps = 0; coyote = 0.15; land_age = 0.0; land_hs = vault_speed; since_dash = 9.0
+		land_t = 0.25
+		if not _no_move_fx: FX.dust(global_position, 4, 0.6)
+		Snd.play("land", -9)
+
 func respawn() -> void:
-	slam = 0
+	slam = 0; vault_dur = 0.0; carry_t = 0.0
 	sliding = false; _set_low(false)
 	global_position = respawn_pos; velocity = Vector3.ZERO; riding = false; swing_hook = null; rope.visible = false
 	dash_t = 0.0; long_jump = false; jumps = 0
@@ -811,6 +985,7 @@ func _step_rail(dt: float) -> void:
 	if done:
 		last_rail = rail; last_rail_t = 1.2
 		riding = false; rail_cool = 0.45; velocity.y += 3.0; grounded = false; jumps = 1
+		carry_t = 0.0 if _no_flow else 0.7
 
 # ---------- swing hooks ----------
 func _find_hook() -> Node3D:
@@ -924,6 +1099,7 @@ func _animate(dt: float) -> void:
 	# pick the animation for what Vesk is doing
 	if apol: apol.pick(dt)
 	elif melee_t > 0.0: _play("melee", 0.06, 3.0)
+	elif vault_dur > 0.0: _play("jump", 0.06, 1.5)
 	elif swing_hook: _play("swing", 0.12)
 	elif riding: _play("grind", 0.15)
 	elif dashing and not grounded: _play("dash", 0.08)
@@ -981,7 +1157,9 @@ func _animate(dt: float) -> void:
 	slide_vis = lerpf(slide_vis, 1.0 if low else 0.0, 1.0 - exp(-14.0 * dt))
 	# the slide clip already lies back; the old dash-clip slide needs the whole body tipped
 	var slide_tip := 0.2 if apol and apol.ok and sliding else 0.75
-	body.rotation = Vector3(-fl + flip + acc_lean - slide_vis * slide_tip, 0, lean)
+	# vault: tip forward over the wrench and swing the legs out to one side
+	var vk := sin(PI * clampf(vault_t / vault_dur, 0.0, 1.0)) if vault_dur > 0.0 else 0.0
+	body.rotation = Vector3(-fl + flip + acc_lean - slide_vis * slide_tip + vk * 0.35, 0, lean + vk * 0.5)
 	vis_off *= exp(-12.0 * dt)
 	model.position = vis_off + Vector3(0, -0.1 * slide_vis, 0)
 	# the flip turns about Vesk's middle, not his feet

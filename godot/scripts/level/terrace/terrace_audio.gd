@@ -40,7 +40,7 @@ static func on() -> bool:
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS   # so the bed and the jingle fade out under the pause menu
 	if Snd.has_sound("mk_market_bed"):
-		var s: AudioStream = (Snd.streams["mk_market_bed"] as AudioStream).duplicate()
+		var s: AudioStream = Snd.stream("mk_market_bed").duplicate()
 		if "loop" in s: s.loop = true
 		bed = AudioStreamPlayer.new(); bed.stream = s; bed.bus = "Amb"; bed.volume_db = -60.0; add_child(bed)
 

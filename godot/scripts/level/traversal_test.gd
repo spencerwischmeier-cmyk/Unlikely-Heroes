@@ -27,6 +27,7 @@ func _ready() -> void:
 	var sj := [[0.0, "move_forward", true], [0.04, "jump", true], [0.4, "jump", false], [0.6, "move_forward", false]]
 	var hooks2 := [[0.0, "move_forward", true], [0.05, "hook", true], [0.1, "hook", false], [0.45, "hook", true], [0.5, "hook", false], [2.6, "move_forward", false]]
 	var run := [[0.0, "move_forward", true], [0.6, "move_forward", false]]
+	var vault := [[0.0, "move_forward", true], [0.12, "dash", true], [0.2, "dash", false], [0.55, "move_forward", false]]
 	cases = {
 		junk_j1 = [Vector3(-5.8, 0.1, 78.5), -PI / 2, sj, 1.2, Rect2(-11, 76.5, 4, 4)],
 		junk_j2 = [Vector3(-8.6, 1.3, 77.2), atan2(-3.0, -2.6), sj, 2.4, Rect2(-14.5, 72.8, 4, 3.4)],
@@ -46,10 +47,15 @@ func _ready() -> void:
 		rail_docks = [Vector3(44, 0.1, 21), PI, run, 4.0, Rect2(50, -16, 16, 16)],
 		rail_docks2 = [Vector3(60, 4.1, -13), PI, run, 6.0, Rect2(60, -46, 16, 16)],
 		container_washer = [Vector3(50.6, 4.1, -4), -PI / 2, dj, 6.4, Rect2(44.5, -5.2, 5, 2.4)],
+		# wrench vault (player.gd, `--no-vault`): dash into the junkyard's waist-high crate and the yard's front
+		# fence and come down on the far side; plain running into the same fence must not vault it
+		vault_crate = [Vector3(15.594, 0.1, 79.945), 0.4, vault, 0.0, Rect2(16.6, 83.6, 4.0, 4.0)],
+		vault_fence = [Vector3(10.75, 0.1, 65.28), 0.0, vault, 0.0, Rect2(8.75, 68.6, 4.0, 4.0)],
+		vault_fence_run = [Vector3(10.75, 0.1, 65.28), 0.0, run, 0.0, Rect2(9.75, 65.5, 2.0, 2.6)],
 	}
 	# extra cases from each area's own file: res://scripts/level/areas/<area>.gd may define
 	# `static func traversal_cases(moves: Dictionary) -> Dictionary` (same format as above)
-	var moves := { dj = dj, dj_short = dj_short, glide = glide, sj = sj, hooks2 = hooks2, run = run }
+	var moves := { dj = dj, dj_short = dj_short, glide = glide, sj = sj, hooks2 = hooks2, run = run, vault = vault }
 	for f in preload("res://scripts/level/areas.gd").files():
 		var sc: Script = load(f)
 		if sc.has_method("traversal_cases"): cases.merge(sc.traversal_cases(moves), true)
@@ -68,13 +74,13 @@ func _ready() -> void:
 	for g in level.gates.keys(): level.open_gate(g)
 
 func _release_all() -> void:
-	for a in ["move_forward", "jump", "hook", "move_left", "move_right"]: Input.action_release(a)
+	for a in ["move_forward", "jump", "hook", "move_left", "move_right", "dash"]: Input.action_release(a)
 
 func _start(i: int) -> void:
 	var c: Array = cases[order[i]]
 	var p: CharacterBody3D = Game.player
 	_release_all()
-	p.riding = false; p.swing_hook = null
+	p.riding = false; p.swing_hook = null; p.vault_dur = 0.0; p.dash_cd = 0.0
 	p.global_position = c[0]; p.velocity = Vector3.ZERO; p.respawn_pos = c[0]
 	p.face_yaw = c[1]; Game.cam.yaw = c[1]
 	t = -0.4; steps = c[2]; step_i = 0

@@ -277,6 +277,7 @@ func _start(continue_game: bool) -> void:
 	if not OS.get_cmdline_user_args().has("--no-capture"): Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	Snd.music("skyharbor", 2.0)
 	_release_intro(not continue_game)
+	Game.mem_mark("New Game set up")
 
 ## Continue: put Vesk back on the last checkpoint he touched (saves from before this existed start at the beginning).
 func _place_at_checkpoint() -> void:
@@ -795,6 +796,7 @@ const MOVES := [
 	["DASH", "dash", ["@dash"], "A quick burst along the ground or through the air."],
 	["LONG JUMP", "dash", ["@dash", "then", "@jump"], "Jump straight out of a running dash to fly much further."],
 	["SLIDE", "dash", ["@dash", "hold"], "Keep holding dash as a dash ends: slide under low gaps and pick up speed downhill. Jump out to keep it."],
+	["WRENCH VAULT", "dash", ["@dash", "into a crate"], "Dash or slide into a waist-high crate or railing: Vesk vaults it and keeps his speed."],
 	["WALL KICK", "up", ["@jump", "at a wall"], "Out of jumps against a wall? Jump again to kick off it. Bounce between two close walls to climb."],
 	["PERFECT LANDING", "star", ["@jump", "as you land"], "Jump the moment you touch down to keep your speed, and a little more."],
 	["RAIL GRIND", "bolt", ["land on a rail", "@dash"], "Land on or run onto a glowing rail to grind along it. Dash on the rail for a burst of speed."],

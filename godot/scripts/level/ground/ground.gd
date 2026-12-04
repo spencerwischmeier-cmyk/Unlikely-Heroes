@@ -28,6 +28,9 @@ const STYLE_NAMES := ["deck", "junk", "cobble", "terracotta", "flagstone", "plan
 const NONE_RECT := Vector4(-100000.0, -100000.0, 100000.0, 100000.0)
 
 var L: Node3D
+## The Compatibility renderer (web and phones) draws no decals at all (its decal API is empty), so there
+## the decals and their textures (~24 MB of uncompressed video memory, loaded through the phone's heap) are skipped.
+var decals_drawn := RenderingServer.get_current_rendering_method() != "gl_compatibility"
 var alb_arr: Texture2DArray
 var nrm_arr: Texture2DArray
 var macro: Texture2D
@@ -80,6 +83,7 @@ func _physics_process(_dt: float) -> void:
 	set_physics_process(false)
 	var t0 := Time.get_ticks_msec()
 	_dress()
+	Game.mem_mark("ground dress")
 	if stats: print("[ground] dressed in %d ms" % (Time.get_ticks_msec() - t0))
 	if OS.get_cmdline_user_args().has("--floor-audit"): _audit()
 
@@ -198,11 +202,17 @@ func _img(path: String, size: int) -> Image:
 	img.generate_mipmaps()
 	return img
 
+## Layers are as big as the textures shipped (1024 on PC; the web build ships them at 512, and blowing those
+## back up to 1024 only cost the phone ~85 MB of images while the level built, and 4x the video memory).
 func _make_arrays() -> void:
 	var a: Array[Image] = []; var n: Array[Image] = []
+	var size := 1024
+	var probe = load(DIR + LAYERS[0] + "_albedo.png") if ResourceLoader.exists(DIR + LAYERS[0] + "_albedo.png") else null
+	if probe is Texture2D: size = clampi(nearest_po2((probe as Texture2D).get_width()), 256, 1024)
+	probe = null
 	for l in LAYERS:
-		a.append(_img(DIR + l + "_albedo.png", 1024))
-		n.append(_img(DIR + l + "_normal.png", 1024))
+		a.append(_img(DIR + l + "_albedo.png", size))
+		n.append(_img(DIR + l + "_normal.png", size))
 	alb_arr = Texture2DArray.new(); alb_arr.create_from_images(a)
 	nrm_arr = Texture2DArray.new(); nrm_arr.create_from_images(n)
 	var mi := _img(DIR + "macro.png", 512)
@@ -591,6 +601,10 @@ func _dress() -> void:
 				var p: Vector3 = b * (k * 0.5)
 				ok = _ray_floor(x + p.x, z + p.z, f.top)
 			if not ok: continue
+			nd -= 1; n_dec += 1
+			if d[4]: used_unique[key] = used_unique.get(key, 0) + 1
+			var oil_a := rng.randf_range(0.55, 0.9) if d[0].begins_with("oil") else 1.0
+			if not decals_drawn: continue   # (placement still runs, so the clutter is laid out the same)
 			var dec := Decal.new()
 			dec.texture_albedo = load(DIR + "decals/" + d[0] + ".png")
 			dec.size = Vector3(w, 0.5, dd)
@@ -599,10 +613,8 @@ func _dress() -> void:
 			dec.normal_fade = 0.4
 			dec.upper_fade = 0.15; dec.lower_fade = 0.15
 			dec.distance_fade_enabled = true; dec.distance_fade_begin = 45.0; dec.distance_fade_length = 12.0
-			if d[0].begins_with("oil"): dec.modulate = Color(1, 1, 1, rng.randf_range(0.55, 0.9))
+			if d[0].begins_with("oil"): dec.modulate = Color(1, 1, 1, oil_a)
 			parent.add_child(dec)
-			if d[4]: used_unique[key] = used_unique.get(key, 0) + 1
-			nd -= 1; n_dec += 1
 	# set pieces that fill the big open floors of the Crane Yard
 	for sp in [["arena", "arena_ring", Vector2(0, 0), 13.0, 13.0, 0.0], ["arena", "skid", Vector2(-7, 9), 6.0, 6.0, 0.6],
 			["arena", "oil1", Vector2(6, -6), 4.5, 4.5, 0.0], ["yard_gate", "bay_text", Vector2(4, 1), 6.0, 2.25, PI],
@@ -612,7 +624,7 @@ func _dress() -> void:
 		if not L.islands.has(sp[0]): continue
 		var c: Vector2 = (L.islands[sp[0]] as Rect2).get_center() + sp[2]
 		var y: float = L.heights.get(sp[0], 0.0)
-		if not _ray_floor(c.x, c.y, y): continue
+		if not _ray_floor(c.x, c.y, y) or not decals_drawn: continue
 		var dec := Decal.new()
 		dec.texture_albedo = load(DIR + "decals/" + sp[1] + ".png")
 		dec.size = Vector3(sp[3], 0.5, sp[4]); dec.position = Vector3(c.x, y, c.y); dec.rotation.y = sp[5]

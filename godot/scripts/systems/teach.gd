@@ -166,7 +166,7 @@ var _done := false
 
 ## toasts whose title says they teach (the rest are pickups, rewards and counters)
 const TEACH_TITLES := ["TRICK:", "DODGER PING", "LOST?", "SLIDE", "WALL KICK", "PERFECT LANDING", "RAIL HOP",
-	"RAIL POP", "HAZARDS", "GIZMART RESTOCKED", "NEW MOVE"]
+	"RAIL POP", "WRENCH VAULT", "HAZARDS", "GIZMART RESTOCKED", "NEW MOVE"]
 const TEACH_VOICE := ["First_", "dodger_job", "vesk_job", "mabbet_cams_1", "courier_hello", "swing_hint"]
 var _voiced := {}                    # subtitle text -> true for voiced lines (their subtitle is not logged twice)
 
