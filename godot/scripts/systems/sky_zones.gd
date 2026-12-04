@@ -9,6 +9,10 @@ extends Node
 ##                  and draws its `squads` entry in (to the deck). Aligning the dish zaps what is left.
 ## The story (story.gd) hands thrown switches here through the zone's `driver` key. `--no-skyzones` turns it
 ## all off (the zones then play as before). `--skyzones-log` prints each step.
+## Late polish (`--no-late-polish` turns it off): Dodger calls the first jammed breaker, points on to the next
+## pier after the first turbine comes online, and sends Vesk up the spire catwalk for the last crank. Each
+## breaker gets a painted keep-clear ring the size of the jam radius, lit with the turbine's state (amber while
+## it spins up, flashing red when a bot jams it, cyan once online), so "keep bots off the breaker" has a shape.
 
 const Device := preload("res://scripts/device.gd")
 
@@ -26,11 +30,15 @@ var tb: Array = []              # per turbine: { i, sw, z, state: idle|spin|onli
 var built := false
 var upd_t := 0.0
 var demo := false
+var polish := not OS.get_cmdline_user_args().has("--no-late-polish")
+var said_jam := false
 
 static var _bulb: SphereMesh
 static var _bulb_mat: StandardMaterial3D
 static var _cable_mat: StandardMaterial3D
 static var _unit: BoxMesh
+static var _ring: TorusMesh
+var ring_mm: MultiMesh
 
 func _ready() -> void:
 	var a := OS.get_cmdline_user_args()
@@ -90,6 +98,7 @@ func _setup() -> void:
 		tb.append({ i = i, sw = null, z = z, state = "idle", prog = 0.0, hold = float(sws[i].get("hold", 5.0)), jam = false, jam_t = 0.0,
 			said = false, mm = mm, pts = pts, snd = null, node = n, top = Vector3(tp.x, top_y + 1.2, tp.z), spot = sp })
 	built = true
+	if polish and not tb.is_empty(): _rings(L)
 	for a in OS.get_cmdline_user_args():     # --skyzones-demo=<0..1>: turbine 1 frozen mid spin-up, turbine 2 online (screenshots)
 		if a.begins_with("--skyzones-demo=") and tb.size() >= 2:
 			demo = true; tb[0].state = "spin"; tb[0].prog = float(a.substr(16)); _online(tb[1], true)
@@ -185,6 +194,7 @@ func _spin(s: Dictionary, dt: float, st: Node) -> void:
 			Snd.at("crane_jam_sputter", s.spot, -6, 0.1, 1.0)
 		if not s.said and Game.hud:
 			s.said = true; Game.hud.toast_small("BREAKER JAMMED - KNOCK THAT BOT OFF IT", C_JAM)
+			if polish and not said_jam: said_jam = true; Snd.voice("sky_turbines_jam_1")
 	else:
 		s.prog = minf(1.0, s.prog + dt / maxf(0.1, s.hold))
 	var L: Node = Game.level
@@ -212,11 +222,38 @@ func _online(s: Dictionary, quiet := false) -> void:
 	if snd: snd.pitch_scale = 1.0; Snd.set_db(snd, -9.0)
 	var n := tb.filter(func(x): return x.state == "online").size()
 	if Game.hud and n < tb.size(): Game.hud.toast_small("TURBINE %d ONLINE  (%d/%d)" % [s.i + 1, n, tb.size()], C_ON)
+	if polish and n == 1 and tb.size() > 1: Snd.voice("sky_turbines_next_1")
 	_log("turbine %d online" % s.i)
 	var st: Node = Game.story
 	if st and s.sw and is_instance_valid(s.sw): st.switch_done(s.z, s.sw)
 
+## the keep-clear rings: one MultiMesh (3 flat tori) on the bulbs' vertex-colour material, so no new material
+func _rings(L: Node) -> void:
+	if _ring == null:
+		_ring = TorusMesh.new(); _ring.inner_radius = JAM_R - 0.3; _ring.outer_radius = JAM_R; _ring.rings = 32; _ring.ring_segments = 3
+	ring_mm = MultiMesh.new(); ring_mm.transform_format = MultiMesh.TRANSFORM_3D; ring_mm.use_colors = true; ring_mm.mesh = _ring
+	ring_mm.instance_count = tb.size()
+	for s in tb:
+		ring_mm.set_instance_transform(s.i, Transform3D(Basis().scaled(Vector3(1, 0.25, 1)), (s.spot as Vector3) + Vector3(0, 0.06, 0)))
+		ring_mm.set_instance_color(s.i, C_OFF)
+	var mi := MultiMeshInstance3D.new(); mi.name = "SkyBreakerRings"; mi.multimesh = ring_mm; mi.material_override = _bulb_mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; L.add_child(mi)
+
+func _paint_ring(s: Dictionary) -> void:
+	if ring_mm == null: return
+	var c := C_OFF
+	match s.state:
+		"idle":
+			if Game.story and Game.story.active and Game.story.current_id() == "turbines": c = C_OFF.lerp(C_CHARGE, 0.35 + 0.25 * sin(t * 3.0))
+		"spin":
+			c = (C_JAM if fmod(t * 6.0, 2.0) < 1.0 else C_OFF) if s.jam else C_CHARGE * (0.75 + 0.25 * sin(t * 8.0))
+		"online":
+			c = C_ON * 0.6
+	c.a = 1.0
+	ring_mm.set_instance_color(s.i, c)
+
 func _paint(s: Dictionary) -> void:
+	_paint_ring(s)
 	var mm: MultiMesh = s.mm
 	var n: int = mm.instance_count
 	match s.state:
@@ -286,6 +323,7 @@ func _mast_step(done: int, total: int) -> void:
 			if i == lit - 1 and L and L.get("mast_top") != null: FX.ring(Vector3(L.mast_top.x, 8.0 + i * 3.0, L.mast_top.z), C_ON, 1.4)
 		if fx.hum: create_tween().tween_property(fx.hum, "pitch_scale", lerpf(0.72, 0.95, float(done) / total), 0.8)
 	Snd.play("mast_relay_click", -4, 0.0)
+	if polish and done == total - 1 and total > 1: Snd.voice("sky_mast_spire_1")
 	if Game.hud and done < total:
 		Game.hud.toast_small(("DISH %d/%d - SIGNAL CRACKLING" if done == 1 else "DISH %d/%d - LAST CRANK IS UP THE SPIRE") % [done, total], C_ON)
 

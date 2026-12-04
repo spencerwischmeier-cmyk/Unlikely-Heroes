@@ -335,5 +335,10 @@
  ["junk_clank_dodger","dodger","[cheering] Jackpot! [teasing] Vesk, you're a natural at vandalism."],
  ["junk_reveal_1","dodger","[gasps, awestruck] Whoa! Vesk, look! That beam on the mast. [excited] That's the signal!"],
  ["junk_reveal_2","vesk","[dry, unimpressed] Course it's on top of something tall."]
+],
+"latezones": [
+ ["sky_turbines_jam_1","dodger","[urgent] Bot on the breaker! Bonk it off or the spin-up stalls!"],
+ ["sky_turbines_next_1","dodger","[cheerful] One spinning! The next breaker's out on the far pier. Ride the rail!"],
+ ["sky_mast_spire_1","dodger","[excited] Last crank's up top! Round and round the spire catwalk. Go, go!"]
 ]
 }
