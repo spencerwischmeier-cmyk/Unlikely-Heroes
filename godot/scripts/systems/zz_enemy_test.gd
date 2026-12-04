@@ -496,7 +496,7 @@ func _autoplay(dt: float) -> void:
 	if edge and mode == "skirmish": _ap_hold("move_left", false); _ap_hold("move_right", false)
 	# zone mode: wandered right out of the fight (backed off over the conveyor bridge, say): walk back to the
 	# middle of the zone, as a player would, instead of pushing at the bots through a fence
-	var out := edge and mode == "zone" and not act_zone and not arena.grow(1.0).has_point(Vector2(pp.x, pp.z))
+	var out := edge and mode == "zone" and not act_zone and not arena.grow(2.0).has_point(Vector2(pp.x, pp.z))
 	if out and not ap_out: ap_out = true; ap_outs += 1; print("[enemy-test] left the zone at ", pp.snapped(Vector3(0.1, 0.1, 0.1)), ": heading back in")
 	elif not out and ap_out and arena.grow(-em).has_point(Vector2(pp.x, pp.z)): ap_out = false; ap_out_t = 0.0
 	if ap_out:
@@ -549,9 +549,8 @@ func _autoplay(dt: float) -> void:
 		ap_strafe_t = maxf(ap_strafe_t, 0.4)
 		if not weak and ap_dash_cd <= 0.0 and bd < 10.0: Input.action_press("dash"); ap_dash_cd = 1.5; ap_flanks += 1
 		if not flags.has("noflank") and not edge:
-			# flank as a player is told to: stop plinking the junk, close in while circling (up close a strafe
-			# outruns the wall's turn) and wrench it if still facing it (the melee below scatters the scrap)
-			_ap_hold("fire", false)
+			# flank as a player is told to: close in while circling (up close a strafe outruns the wall's turn),
+			# shooting as soon as the side opens, and wrench it if still facing it (the melee below scatters the scrap)
 			_ap_hold("move_forward", bd > 3.2); _ap_hold("move_back", false)
 			_ap_hold("move_left", ap_strafe < 0.0); _ap_hold("move_right", ap_strafe > 0.0)
 			if not ap_walled: ap_walled = true; ap_flanks += 1
