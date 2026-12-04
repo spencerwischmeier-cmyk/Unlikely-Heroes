@@ -392,5 +392,10 @@
  ["ws_sign_1","dodger","[curious, conspiratorial] Something shiny under that sign. Dash, then keep holding it - slide!"],
  ["ws_twin_1","dodger","[urgent] That near line's snapped. Hop to the other one before you run out of rail!"],
  ["ws_pop_1","dodger","[excited] That line just stops. Jump right at the end and it'll fling you!"]
+],
+"fixit_fund": [
+ ["fund_fireworks_1","dodger","[cheeky, giggling] Gizmart says the fireworks are on the house. [teasing] Well. On you."],
+ ["fund_statue_1","vesk","[flat, disbelieving] A statue. Of me. [grumbling] That I paid for."],
+ ["fund_statue_2","dodger","[delighted, teasing] It's got your good side! Both of them!"]
 ]
 }

@@ -14,6 +14,8 @@ extends Node
 ## Flags: `--no-fixit-fund` (off: no rows, no statue, no rockets even if owned), `--fund-shot` (own both and fire a
 ## show at once, for screenshots with --panic-cam / --shot), `--fund-test` (headless: gates, buying through the
 ## shop, the statue and a show, then quits; use with --no-title --no-cutscenes).
+## Voiced (2026-12-04, art/voice_fixit_fund.py: audio/voice/fund_*.ogg, script.json "fixit_fund"); `--no-fund-voice`
+## plays them as subtitles with a chirp, as before.
 
 const ITEMS := {
 	"fund_fireworks": { name = "HARBOUR FIREWORKS", price = 700, kind = "Gift", icon = "star", color = Color(1.0, 0.55, 0.85), after = "mast",
@@ -90,16 +92,19 @@ func _restock_toast(zone: String) -> void:
 		return 1.9
 	get_tree().create_timer(9.0).timeout.connect(func(): preload("res://scripts/systems/teach.gd").request("fund_" + zone, show, { prio = 3, ttl = 40.0, persist = false }))
 
+static func _vid(id: String) -> String:
+	return "" if OS.get_cmdline_user_args().has("--no-fund-voice") else id
+
 func _on_unlocked(id: String) -> void:
 	if not ITEMS.has(id) or is_off(): return
 	match id:
 		"fund_fireworks":
-			Junk.say("dodger", "Gizmart says the fireworks are on the house. Well. On you.", "fund_fireworks_1")
+			Junk.say("dodger", "Gizmart says the fireworks are on the house. Well. On you.", _vid("fund_fireworks_1"))
 			_show(10, 0.6)   # waits for the shop to close
 		"fund_statue":
 			_build_statue()
-			Junk.say("vesk", "A statue. Of me. That I paid for.", "fund_statue_1")
-			Junk.say("dodger", "It's got your good side! Both of them!", "fund_statue_2")
+			Junk.say("vesk", "A statue. Of me. That I paid for.", _vid("fund_statue_1"))
+			Junk.say("dodger", "It's got your good side! Both of them!", _vid("fund_statue_2"))
 			if Game.hud and Game.hud.has_method("toast"): Game.hud.toast("BRONZE VESK UNVEILED", "In the Dock Plaza. Pigeons already booked.", Color(0.95, 0.7, 0.35), 4.0, "star")
 
 func _on_zone_cleared(id: String) -> void:
