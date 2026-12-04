@@ -349,6 +349,9 @@ const SPOTS := {
 	terrace = [Vector3(-62.0, 0.1, 40.0), Vector3(-58.0, 6.0, 46.0), Vector3(-82.0, 3.0, 8.0)],
 	debug = [Vector3(99.0, 6.1, -43.0), Vector3(70.0, 14.0, -20.0), Vector3(87.5, 10.0, -38.0)],
 	dodger = [Vector3(-62.0, 0.1, 40.0), Vector3(-63.5, 2.6, 37.0), Vector3(-61.5, 2.0, 40.5)],
+	deck = [Vector3(20.0, 20.1, -45.0), Vector3(27.5, 27.0, -38.5), Vector3(19.0, 20.0, -49.0)],
+	pierb = [Vector3(84.0, 4.1, 0.0), Vector3(78.0, 11.0, 9.0), Vector3(90.0, 4.0, -8.0)],
+	breaker = [Vector3(71.5, 0.1, 37.0), Vector3(79.0, 8.5, 33.0), Vector3(73.0, 0.0, 40.0)],
 }
 
 func _shot(path: String) -> void:

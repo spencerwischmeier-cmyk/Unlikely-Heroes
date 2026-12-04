@@ -197,7 +197,9 @@ func _poll_barks(dt: float) -> void:
 		grind_cd = 25.0; _bark("dodger", "grind", 0.5)
 	was_riding = riding
 	var hot: bool = Game.combat != null and Game.combat.get("overheated") == true
-	if hot and not was_hot: _bark("vesk", "overheat", 0.6); _emote("smug", 1.5)
+	if hot and not was_hot:
+		if Game.combat.has_method("heat_bark"): Game.combat.heat_bark(0.6)
+		_emote("smug", 1.5)
 	was_hot = hot
 	taunt_t -= dt
 	if taunt_t <= 0.0:
@@ -226,32 +228,35 @@ const CALLS := {
 		["Cracked it!", "Peeled like a tin of beans!", "Ha! No more armour for you."]],
 	"boss_phase2": [["It ripped its own arm off. That's... commitment. Grind the track rail!"], ["Here we go again!"]],
 	"welder_seen": [["Spot Welder! It torches a line across the floor. Hop the bead when it gets to you!"],
-		["Welder! Watch the chalk line!", "Hot bead coming! Hop!", "Sparky's back. Feet up!"]],
+		["Welder! Watch the chalk line!", "Hot bead coming! Hop!", "Sparky's back. Jump!"]],
 	"patch_seen": [["Patch Drone! It's taping that bot back together. Swat the drone first!"],
 		["Patcher! Get the little one!", "Cut the tape!", "Medic bot! Hit it first!"]],
 	"hoarder_seen": [["Scrap Hoarder! Bolts bounce off that junk wall. Get round the side, or wait till it throws!"],
-		["Hoarder! Go round it!", "Junk wall! Flank it!", "Wait for the throw, then smack it!"]],
+		["Hoarder! Go round it!", "It's hiding behind its junk! Flank it!", "Wait for the throw, then smack it!"]],
 	"hoarder_scatter": [["Ha! Its junk's all over the floor. Hit it now!"], ["It's bare! Go!", "Scrap's down, get in!"]],
 	"welder_vent": [["It's overheated and venting! Smack it while it cools off!"],
 		["Steam's up! Wrench it!", "It's cooling off, get in there!", "Overheated! Now!"]],
 	"chief_seen": [["That's the Crew Chief! Knock out the boss and the whole crew falls apart!"], ["The Chief again!"]],
 	"chief_rally": [["He's rallying them! Go for the Chief!"], ["Rally call! Hit the boss!", "He's whipping them up again!", "Megaphone! Ugh."]],
-	"chief_dazed": [["Ha! Bulldozed a railing. Hit him while he's seeing stars!"], ["He's dazed! Now!", "Wall one, Chief nil!", "Seeing stars! Hit him!"]],
-	"chief_down": [["Chief's down! Look at them run!"], ["Crew's scattering!"]],
+	"chief_dazed": [["Ha! Bulldozed a railing. Hit him while he's seeing stars!"], ["He's dizzy! Now!", "Wall one, Chief nil!", "Seeing stars! Hit him!"]],
+	"chief_down": [["The Chief's down! Look at them run!"], ["Crew's scattering!"]],
 	"chief_shield": [["He's hiding behind a sign! Get round the side, or vent a lance right through it!"],
 		["Panel's up! Flank him!", "Round the side!", "Lance it!"]],
 	"chief_medic": [["He's called a medic! Swat that Patch Drone before it tapes him back up!"], ["Medic drone! Get it!"]],
-	"chief_fried": [["Ha! Fried his circuits on the junction! Hit him now!"], ["Zapped! Now!", "Fried Chief!", "Crackly! Get him!"]],
-	"chief_flattened": [["Dropped the counterweight on him! He's seeing stars!"], ["Squashed! Hit him!", "Flat Chief!"]],
+	"chief_fried": [["Ha! Fried his circuits on the junction! Hit him now!"], ["Zapped! Now!", "Extra crispy!", "Crackly! Get him!"]],
+	"chief_flattened": [["Dropped the counterweight on him! He's seeing stars!"], ["Squashed! Hit him!", "Pancaked!"]],
 	"boss_quake": [["It's rearing up! Jump the shockwaves, jump!"], ["Jump! Jump!", "Shockwaves! Up, up!", "Rings again! Hop!"]],
 }
 const CALL_GAP := {"chief_seen": 999.0, "chief_rally": 9.0, "chief_dazed": 8.0, "chief_down": 999.0, "chief_shield": 14.0, "chief_medic": 999.0, "chief_fried": 8.0, "chief_flattened": 8.0, "welder_seen": 25.0, "patch_seen": 25.0, "hoarder_seen": 25.0, "hoarder_scatter": 12.0, "welder_vent": 10.0, "plated_seen": 25.0, "plated_crack": 12.0, "boss_phase2": 999.0, "boss_quake": 6.0}
 const CALL_FACE := {"chief_seen": "surprised", "chief_rally": "angry", "chief_dazed": "happy", "chief_down": "happy", "chief_shield": "angry", "chief_medic": "surprised", "chief_fried": "happy", "chief_flattened": "happy", "welder_seen": "surprised", "patch_seen": "surprised", "hoarder_seen": "surprised", "hoarder_scatter": "happy", "welder_vent": "happy", "plated_seen": "surprised", "plated_crack": "happy", "boss_phase2": "surprised", "boss_quake": "surprised"}
 static var _no_calls := OS.get_cmdline_user_args().has("--no-dodger-calls")
-## voice file kind per call (`--no-call-voice`: text only, as before)
+## voice file kind per call (`--no-call-voice`: text only, as before). The Spot Welder and Crew Chief calls are
+## art/voice_dodger_fight_calls.py (`--no-new-voice3` leaves just those as text).
 ## combat events Vesk also has a line for (vesk_calls.gd kind)
 const VESK_SHARED := {"plated_crack": "crack"}
-const CALL_VOICE := {"plated_seen": "plated", "plated_crack": "crack", "boss_phase2": "phase2", "boss_quake": "quake", "patch_seen": "patch"}
+const CALL_VOICE := {"plated_seen": "plated", "plated_crack": "crack", "boss_phase2": "phase2", "boss_quake": "quake", "patch_seen": "patch", "hoarder_seen": "hoarder", "hoarder_scatter": "scatter",
+	"welder_seen": "welder", "welder_vent": "vent", "chief_seen": "chief", "chief_rally": "rally", "chief_dazed": "dazed",
+	"chief_down": "down", "chief_shield": "shield", "chief_medic": "medic", "chief_fried": "fried", "chief_flattened": "flattened"}
 static var _no_call_voice := OS.get_cmdline_user_args().has("--no-call-voice")
 
 func _on_combat_event(kind: String, _at: Vector3) -> void:

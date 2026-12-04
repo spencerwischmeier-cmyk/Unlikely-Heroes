@@ -9,7 +9,8 @@ extends Node3D
 ##     shower of sprockets and a hull cell) on the third. Remembered in the save.
 ##   - tram roof: a one-time line the first time Vesk stands on the stalled tram.
 ##   - plaza reveal: once, the first time Vesk crosses the Scrapline gap with Dodger flying (see the area file).
-## Lines here are subtitle-only (Snd.line_started), with a chirp, so the shared voice script stays as it is.
+## Lines are voiced (audio/voice/junk_*, art/voice_junk_opening.py, script.json "junk_opening"); a line whose file is
+## missing (or `--no-new-voice2`) shows as a subtitle with a chirp instead.
 
 const Mats := preload("res://scripts/mats.gd")
 const HintDev := preload("res://scripts/level/hint_devices.gd")
@@ -64,7 +65,7 @@ func _process(dt: float) -> void:
 		if _route_line <= 0.0:
 			if Snd.voice_queue.is_empty() and not (Snd.voice_player and Snd.voice_player.playing):
 				_route_line = -1.0
-				say("dodger", "The plaza's down the old tram line! Jump the gap, or grab the cable and ride it in.")
+				say("dodger", "The plaza's down the old tram line! Jump the gap, or grab the cable and ride it in.", "junk_route_1")
 			else: _route_line = 0.5
 	var st = Game.story
 	var zid: String = st.current_id()
@@ -74,16 +75,20 @@ func _process(dt: float) -> void:
 		_roof_done = true
 		if not _data().get(KEY_ROOF, false):
 			_data()[KEY_ROOF] = true
-			say("dodger" if Game.is_complete("dodger_launch") else "vesk",
-				"Somebody stashed crates on the tram roof! Finders keepers." if Game.is_complete("dodger_launch") else "Huh. Somebody's stash. Finders keepers.")
+			if Game.is_complete("dodger_launch"): say("dodger", "Somebody stashed crates on the tram roof! Finders keepers.", "junk_roof_dodger")
+			else: say("vesk", "Huh. Somebody's stash. Finders keepers.", "junk_roof_vesk")
 	# over the gap in the air (or on the cable), or already across: a fall into the gap does not count
 	if reveal and not _revealed and GAP.has_point(Vector2(p.x, p.z)) and (p.y > 0.3 or (p.z < 66.5 and p.y > -0.5)) \
 			and Game.is_complete("dodger_launch") and not Game.is_complete("plaza") and not Game.input_locked:
 		_revealed = true
 		if not _data().get(KEY_REVEAL, false): _start_reveal(pl)
 
-## a line on the subtitle bar (no voice file): Snd's own signal, so the HUD and the teach log both see it
-static func say(who: String, text: String) -> void:
+## a voiced line (queued behind whatever is playing; Snd.voice subtitles it), or, without its file, a line on the
+## subtitle bar: Snd's own signal either way, so the HUD and the teach log both see it
+static func say(who: String, text: String, id := "") -> void:
+	if id != "" and Snd.has_voice(id):
+		Snd.voice(id)
+		return
 	Snd.line_started.emit("junk_opening", who, text)
 	if who == "dodger" and Game.player: Snd.at("chars_dodger_happy", Game.player.global_position + Vector3(0, 2, 0), -8, 0.05)
 
@@ -109,7 +114,7 @@ func _fight_checks(st) -> void:
 		for b in st.alive:
 			if is_instance_valid(b) and not b.dead and b.has_method("kind") and b.kind() == "hornet":
 				_hornet_done = true; _hornet = b; _hornet_obj = true
-				say("dodger", "A flyer! Your wrench won't reach it. Shoot it down!")
+				say("dodger", "A flyer! Your wrench won't reach it. Shoot it down!", "junk_hornet_1")
 				var show := func():
 					var how := HintDev.pick({ kb = "Click to fire your blaster. It locks onto the bot nearest the crosshair.",
 						pad = "Pull RT to fire your blaster. It locks onto the bot nearest the crosshair.",
@@ -167,8 +172,8 @@ func _reveal_tick(dt: float) -> void:
 	var was := _reveal_t
 	_reveal_t += dt / maxf(Engine.time_scale, 0.05)
 	var t := _reveal_t
-	if was < 1.3 and t >= 1.3: say("dodger", "Whoa! Vesk, look! That beam on the mast. That's the signal!")
-	if was < 5.0 and t >= 5.0: say("vesk", "Course it's on top of something tall.")
+	if was < 1.3 and t >= 1.3: say("dodger", "Whoa! Vesk, look! That beam on the mast. That's the signal!", "junk_reveal_1")
+	if was < 5.0 and t >= 5.0: say("vesk", "Course it's on top of something tall.", "junk_reveal_2")
 	# the camera: eases open over 0.9 s, holds, settles back by 5.5 s
 	var cam = Game.cam
 	if cam and "extra_fov" in cam:
@@ -277,10 +282,9 @@ class Clank extends StaticBody3D:
 		if balls: balls.visible = false
 		if globe: globe.visible = false
 		FX.explosion(globe.global_position if globe else c, 0.35, [])
-		var who := "vesk"
-		var line := "Ha. Knew that thing still owed me."
-		if Game.is_complete("dodger_launch") and randf() < 0.5: who = "dodger"; line = "Jackpot! Vesk, you're a natural at vandalism."
-		Snd.line_started.emit("junk_opening", who, line)
+		if Game.is_complete("dodger_launch") and randf() < 0.5:
+			load("res://scripts/level/junkyard/junk_opening.gd").say("dodger", "Jackpot! Vesk, you're a natural at vandalism.", "junk_clank_dodger")
+		else: load("res://scripts/level/junkyard/junk_opening.gd").say("vesk", "Ha. Knew that thing still owed me.", "junk_clank_vesk")
 		return true
 
 	func _process(dt: float) -> void:

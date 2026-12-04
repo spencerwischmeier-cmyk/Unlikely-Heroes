@@ -243,6 +243,7 @@
  "platedFirst": ["[alarmed] Plated one! Bolts just bounce off. Wrench it, or stomp it!"],
  "plated": ["[scoffs] Another tin can. Wrench it!", "[urgent] Armoured roller! Crack the shell!", "[amused] That one's wearing a saucepan. Wrench!"],
  "crackFirst": ["[delighted] Shell's off! Now it's just a regular grumpy ball."],
+ "crack": ["[cheering] Cracked it!", "[laughing] Peeled like a tin of beans!", "[gleeful] Ha! No more armour for you."],
  "phase2First": ["[shocked] It ripped its own arm off. [pause] That's... commitment. [urgent] Grind the track rail!"],
  "phase2": ["[nervous] Here we go again!"],
  "quakeFirst": ["[shouting] It's rearing up! Jump the shockwaves, jump!"],
@@ -250,7 +251,31 @@
  "patchFirst": ["[alarmed] Patch Drone! It's taping that bot back together. Swat the drone first!"],
  "patch": ["[urgent] Patcher! Get the little one!", "[shouting] Cut the tape!", "[alarmed] Medic bot! Hit it first!"],
  "jobSprint": ["[excited] A starter's pad! Hop on and we race the overhead cable to the plaza. Dash on the line to go faster!"],
- "jobGallery": ["[delighted] A pop-up gallery! Cardboard Grudds. [mischievous] Stand on the pad and knock 'em flat before they duck."]
+ "jobGallery": ["[delighted] A pop-up gallery! Cardboard Grudds. [mischievous] Stand on the pad and knock 'em flat before they duck."],
+ "hoarderFirst": ["[alarmed] Scrap Hoarder! Bolts bounce off that junk wall. Get round the side, or wait till it throws!"],
+ "hoarder": ["[urgent] Hoarder! Go round it!", "[urgent] It's hiding behind its junk! Flank it!", "[sly] Wait for the throw, then smack it!"],
+ "scatterFirst": ["[laughing] Ha! Its junk's all over the floor. [urgent] Hit it now!"],
+ "scatter": ["[excited] It's bare! Go!", "[urgent] Scrap's down, get in!"],
+ "welderFirst": ["[alarmed] Spot Welder! It torches a line across the floor. Hop the bead when it gets to you!"],
+ "welder": ["[urgent] Welder! Watch the chalk line!", "[shouting] Hot bead coming! Hop!", "[urgent] Sparky's back. Jump!"],
+ "ventFirst": ["[excited] It's overheated and venting! Smack it while it cools off!"],
+ "vent": ["[urgent] Steam's up! Wrench it!", "[excited] It's cooling off, get in there!", "[shouting] Overheated! Now!"],
+ "chiefFirst": ["[alarmed] That's the Crew Chief! Knock out the boss and the whole crew falls apart!"],
+ "chief": ["[groans] The Chief again!"],
+ "rallyFirst": ["[urgent] He's rallying them! Go for the Chief!"],
+ "rally": ["[shouting] Rally call! Hit the boss!", "[annoyed] He's whipping them up again!", "[groans] Megaphone! Ugh."],
+ "dazedFirst": ["[laughing] Ha! Bulldozed a railing. Hit him while he's seeing stars!"],
+ "dazed": ["[urgent] He's dizzy! Now!", "[smug] Wall one, Chief nil!", "[excited] Seeing stars! Hit him!"],
+ "downFirst": ["[cheering] The Chief's down! Look at them run!"],
+ "down": ["[laughing] Crew's scattering!"],
+ "shieldFirst": ["[urgent] He's hiding behind a sign! Get round the side, or vent a lance right through it!"],
+ "shield": ["[urgent] Panel's up! Flank him!", "[shouting] Round the side!", "[excited] Lance it!"],
+ "medicFirst": ["[alarmed] He's called a medic! Swat that Patch Drone before it tapes him back up!"],
+ "medic": ["[urgent] Medic drone! Get it!"],
+ "friedFirst": ["[laughing] Ha! Fried his circuits on the junction! Hit him now!"],
+ "fried": ["[excited] Zapped! Now!", "[gleeful] Extra crispy!", "[urgent] Crackly! Get him!"],
+ "flattenedFirst": ["[laughing] Dropped the counterweight on him! He's seeing stars!"],
+ "flattened": ["[gleeful] Squashed! Hit him!", "[smug] Pancaked!"]
 },
 "vesk": {
  "hurt": ["[grunts in pain] Ugh!", "[yelps, angry] Hey!", "[grunts, offended] Rude!", "[pained groan] Oof. My back.", "[angry growl] Watch it, tin can!", "[sharp hiss of pain] Agh, that stings!"],
@@ -300,5 +325,20 @@
  ["lib_mole_tip_terrace","shopkeeper","[warm] You saved my shop! Here. Peek in the gull's nest above the top tier. Shiny!"],
  ["lib_goat_tip_gardens","tourist","[excited] Dude, race the parcel drone from here to the Mast. Beat it, get paid!"],
  ["lib_bird_tip_mast","traveller","[conspiratorial] That chimney by the north deck? Kick wall to wall, right up!"]
+],
+"junk_opening": [
+ ["junk_hornet_1","dodger","[alarmed, shouting] A flyer! Your wrench won't reach it. Shoot it down!"],
+ ["junk_route_1","dodger","[eager, pointing the way] The plaza's down the old tram line! Jump the gap, or grab the cable and ride it in."],
+ ["junk_roof_dodger","dodger","[gleeful] Somebody stashed crates on the tram roof! [sly] Finders keepers."],
+ ["junk_roof_vesk","vesk","[mildly surprised] Huh. Somebody's stash. [smug, quiet] Finders keepers."],
+ ["junk_clank_vesk","vesk","[satisfied chuckle] Ha. [smug] Knew that thing still owed me."],
+ ["junk_clank_dodger","dodger","[cheering] Jackpot! [teasing] Vesk, you're a natural at vandalism."],
+ ["junk_reveal_1","dodger","[gasps, awestruck] Whoa! Vesk, look! That beam on the mast. [excited] That's the signal!"],
+ ["junk_reveal_2","vesk","[dry, unimpressed] Course it's on top of something tall."]
+],
+"latezones": [
+ ["sky_turbines_jam_1","dodger","[urgent] Bot on the breaker! Bonk it off or the spin-up stalls!"],
+ ["sky_turbines_next_1","dodger","[cheerful] One spinning! The next breaker's out on the far pier. Ride the rail!"],
+ ["sky_mast_spire_1","dodger","[excited] Last crank's up top! Round and round the spire catwalk. Go, go!"]
 ]
 }

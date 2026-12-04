@@ -30,6 +30,7 @@ extends Node
 ##   --et-cam             a fixed overview camera on the fight (for screenshots); --et-close[=kind]: close-up on the nearest bot
 ##   --et-jump            Vesk double-jumps over the sweeping jib (on in tour mode)
 ##   --et-nojump          the autoplayer doesn't hop Spot Welder beads
+##   --et-notrip          zone mode on turbines / mast: travel between switches is instant (no trip time)
 ##   --et-noedge          the autoplayer doesn't step back from the arena edge (tests the boss arena lip)
 ##   --et-bot             a simple autoplayer fights: aims at the nearest bot, fires, strafes, dashes away
 ##                        (a bot it can't see from the camera counts as 6 m further off, so it shoots the hornet
@@ -487,6 +488,9 @@ func _autoplay(dt: float) -> void:
 	else:
 		_ap_hold("move_back", roller_close and best.get("state") != "fuse" and not edge)
 		_ap_hold("move_forward", edge)
+	if perch and act_zone and best in Game.story.switches:     # the windy lookout: lean into the crank so a gust doesn't carry Vesk off the perch
+		var fl: Vector3 = best.global_position - pp; fl.y = 0.0
+		_ap_hold("move_forward", fl.length() > 1.4)
 	ap_dash_cd -= dt
 	_ap_hold("dash", false)
 	# --et-parry: swing the wrench just as an enemy shot arrives
@@ -508,7 +512,7 @@ func _autoplay(dt: float) -> void:
 		for sh in Game.combat.shots:
 			var to_me: Vector3 = pp + Vector3(0, 0.9, 0) - sh.node.global_position
 			if to_me.length() < 3.0 and to_me.dot(sh.vel) > 0.0: threat = true
-	if threat and ap_dash_cd <= 0.0 and not weak: Input.action_press("dash"); ap_dash_cd = 0.7
+	if threat and ap_dash_cd <= 0.0 and not weak and not perch: Input.action_press("dash"); ap_dash_cd = 0.7     # no dodge dash off a perch
 	# Scrap Hoarder: get out of the landing rings; flank a scrap wall (keep strafing one way, dash round it)
 	if not edge and _ap_rings(pp, dt): pass
 	elif best.has_method("walled_from") and best.walled_from(pp):
@@ -529,7 +533,9 @@ func _autoplay(dt: float) -> void:
 			3:
 				if ap_slam_t <= 0.0: Input.action_release("melee"); ap_slam = 0; ap_slam_t = 3.0
 		return
-	_ap_hold("melee", (best.has_method("_launch") and bd < 2.3 and best.get("state") == "chase") or (best.has_method("walled_from") and bd < 2.5))
+	# a switch right under Vesk's nose (bolts would fly past it): whack it with the wrench, as a player would
+	var sw_close: bool = act_zone and perch and best in Game.story.switches and bd < 1.8 and n % 30 < 6
+	_ap_hold("melee", sw_close or (best.has_method("_launch") and bd < 2.3 and best.get("state") == "chase") or (best.has_method("walled_from") and bd < 2.5))
 
 ## Scrap Hoarder rings: if Vesk stands in one, step out (away from its centre). The strong autoplayer moves
 ## as soon as the rings show; a weak one only once the scrap is in the air, and only on most throws.
@@ -564,11 +570,15 @@ func _ap_rings(pp: Vector3, _dt: float) -> bool:
 ## activate zones (--enemy-test=zone on turbines / mast): the autoplayer plays the objective like a player. It
 ## fights the bots that can reach it, whacks a switch it is standing at, and once nothing is left to fight it
 ## heads for the next switch: walks if it is close, else travels there (a teleport to the switch's `stand`
-## spot: the rails and climbs in between are the traversal test's job). It waits out a spin-up it started.
+## spot: the rails and climbs in between are the traversal test's job, but the trip first costs the time a player
+## would spend on them, standing exposed; --et-notrip skips that). It waits out a spin-up it started. On a perch
+## (the spire lookout) it leans into the crank against the gusts, wrenches it at point blank and never dodge-dashes.
 var perch := false
 var act_zone := false
 var travels := 0
 var ap_wait := 0.0
+var trip_sw: Node3D = null
+var trip_t := 0.0
 func _ap_engageable(b: Node3D, pp: Vector3) -> bool:
 	var d: Vector3 = b.global_position - pp
 	if Vector2(d.x, d.z).length() > 30.0: return false
@@ -594,11 +604,19 @@ func _ap_switch(pp: Vector3, best: Node3D, bd: float) -> Node3D:
 	if ap_wait > 0.0 or next_sw == null: return null
 	var dv: Vector3 = next_sw.global_position - pp
 	if Vector2(dv.x, dv.z).length() < 12.0 and absf(dv.y) < 1.5: return next_sw
+	# the trip takes the time a player would spend on the rails and climbs (Vesk stands where he is meanwhile, so the
+	# bots still get their shots in); `--et-notrip` teleports at once as before
+	if trip_sw != next_sw:
+		trip_sw = next_sw
+		trip_t = 0.0 if flags.has("notrip") else (Vector2(dv.x, dv.z).length() / 8.0 + absf(dv.y) / 2.5) * (1.3 if weak else 1.0)
+	trip_t -= get_physics_process_delta_time()
+	if trip_t > 0.0: return null
+	trip_sw = null
 	var i := int(next_sw.get_meta("index"))
 	var spec: Dictionary = z.switches[i]
 	var to: Vector3 = spec.get("stand", next_sw.global_position + next_sw.global_basis.z * 3.0 + Vector3(0, 0.3, 0))
 	travels += 1
-	print("[enemy-test] travel to switch %d at %s" % [i, to.snapped(Vector3(0.1, 0.1, 0.1))])
+	print("[enemy-test] travel to switch %d at %s (from %s, best %s)" % [i, to.snapped(Vector3(0.1, 0.1, 0.1)), pp.snapped(Vector3(0.1, 0.1, 0.1)), best])
 	_place_player(to, atan2(to.x - next_sw.global_position.x, to.z - next_sw.global_position.z))
 	var sq: Dictionary = spec.get("squad", {})
 	var L: Node = Game.level

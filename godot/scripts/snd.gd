@@ -59,6 +59,15 @@ const MOVE_SFX := ["move_wall_kick", "move_rail_hop", "move_rail_pop", "move_per
 const NEW_SFX := ["hz_", "patch_", "job_"]
 const NEW_VOICE := ["mabbet_", "courier_", "dodger_patch", "dodger_job", "vesk_job"]
 var new_sfx_off := OS.get_cmdline_user_args().has("--no-new-sfx")
+## the 2026-12-04 voice pass (art/voice_junk_opening.py): the junkyard opening lines and Dodger's Scrap Hoarder
+## callouts. `--no-new-voice2` leaves them as subtitles only (a chirp for Dodger), as before.
+const NEW_VOICE2 := ["junk_", "dodger_hoarder", "dodger_scatter"]
+var new_voice2_off := OS.get_cmdline_user_args().has("--no-new-voice2")
+## Dodger's Spot Welder and Crew Chief callouts (2026-12-04, art/voice_dodger_fight_calls.py). `--no-new-voice3`
+## leaves them as subtitles only, as before.
+const NEW_VOICE3 := ["dodger_welder", "dodger_vent", "dodger_chief", "dodger_rally", "dodger_dazed", "dodger_down",
+	"dodger_shield", "dodger_medic", "dodger_fried", "dodger_flattened"]
+var new_voice3_off := OS.get_cmdline_user_args().has("--no-new-voice3")
 ## the second 2026-11-29 pass (art/sfx_new_features2.py): bot hit reactions and deaths (hr_*, chars/hit_react.gd)
 ## and the Market Terrace (mk_*, level/terrace/terrace_audio.gd and the spring awning). `--no-new-sfx2` mutes
 ## them; callers fall back to what they played before (Snd.alt).
@@ -74,6 +83,8 @@ func alt(n: String, fallback: String) -> String:
 ## a voice line file that exists and isn't switched off
 func has_voice(id: String) -> bool:
 	if new_sfx_off and is_new(id, NEW_VOICE): return false
+	if new_voice2_off and is_new(id, NEW_VOICE2): return false
+	if new_voice3_off and is_new(id, NEW_VOICE3): return false
 	return ResourceLoader.exists("res://audio/voice/%s.ogg" % id)
 var muted := {}
 func _init() -> void:
@@ -118,6 +129,9 @@ var director: Node        # systems/audio_director.gd registers itself here
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	# --snd-log also lists every subtitled line (voiced or text-only), flagging one that starts over a voice
+	if snd_log: line_started.connect(func(id, sp, t): print("[line] %.1f %s%s %s: %s" % [Time.get_ticks_msec() / 1000.0, id,
+		" (over a voice)" if voice_player and voice_player.playing and voice_player.stream and not voice_player.stream.resource_path.ends_with(id + ".ogg") else "", sp, t]))
 	_setup_buses()
 	for f in DirAccess.get_files_at(DIR):
 		var n := f.trim_suffix(".import").trim_suffix(".remap")
