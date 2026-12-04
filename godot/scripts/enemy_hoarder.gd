@@ -199,6 +199,10 @@ func walled_from(from: Vector3) -> bool:
 func can_startle() -> bool:
 	return state in ["guard", "bare", "naked"]
 
+## The unstick safety net only moves it with its wall up or empty-handed (no scrap in the air or on the floor).
+func can_relocate() -> bool:
+	return super.can_relocate() and state in ["guard", "naked"]
+
 func damage(amount: float, point: Vector3, dir: Vector3) -> bool:
 	if dead: return false
 	var f := Engine.get_physics_frames()
@@ -353,6 +357,7 @@ func _physics_process(dt: float) -> void:
 	if state != "wind" and state != "guard": wind_k = maxf(0.0, wind_k - dt * 4.0)
 	var on_floor := is_on_floor()
 	if on_floor and stun <= 0.0 and state != "wind":
+		move = wall_steer(move, dt)     # unstick: slide along a container it backs or drifts into
 		velocity.x = lerpf(velocity.x, move.x, 1.0 - exp(-5.0 * dt))
 		velocity.z = lerpf(velocity.z, move.z, 1.0 - exp(-5.0 * dt))
 	elif on_floor and state == "wind":

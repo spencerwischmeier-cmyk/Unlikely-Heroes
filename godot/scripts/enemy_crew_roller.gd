@@ -4,6 +4,8 @@ extends "res://scripts/enemy.gd"
 ## rivets over them with its riveter arm. It doesn't explode; it bumps Vesk if he gets in its way.
 ##   Telegraph   before a rivet the arm cocks back and the hat lamp flares for 0.6 s
 ##   Hit         flash, lean, stagger, knockback
+##   Unstick     rolling into a container or wall on its way, it slides along it (enemy.gd wall_steer(),
+##               `--no-unstick` off)
 
 const SPEED := 4.0
 const WIND := 0.6
@@ -120,6 +122,7 @@ func _physics_process(dt: float) -> void:
 		if has_goal:
 			var to := goal - global_position; to.y = 0
 			if to.length() > 0.35: want = to.normalized() * SPEED * speed_mul * clampf(to.length() / 1.2, 0.3, 1.0)
+			if to.length() > 1.0: want = wall_steer(want, dt)     # unstick: slide round a container in the way
 		velocity.x = lerpf(velocity.x, want.x, 1.0 - exp(-4.0 * dt))
 		velocity.z = lerpf(velocity.z, want.z, 1.0 - exp(-4.0 * dt))
 	velocity.y -= 25.0 * dt
@@ -178,6 +181,9 @@ func _chat(dt: float) -> void:
 
 func can_startle() -> bool:
 	return shoot_t < 0.0 and build_t <= 0.0
+
+func can_relocate() -> bool:
+	return super.can_relocate() and landed
 
 func _startle(away: Vector3, k: float) -> void:
 	super._startle(away, k)
