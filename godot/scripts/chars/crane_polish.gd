@@ -183,7 +183,10 @@ func start_overtime() -> void:
 	FX.slow(0.45, 0.7); FX.shake(0.9)
 	Snd.at("mast_dish_powerup", boss.center(), 4, 0.0)
 	Snd.at("chars_crane_roar", boss.center(), 4, 0.0)
-	if Snd.has_voice("bp_grudd_overtime"): Game.say("bp_grudd_overtime", true)
+	# (audio20: Grudd's line waits for the roar's peak to pass instead of starting under it; `--no-audio20`)
+	if Snd.has_voice("bp_grudd_overtime"):
+		if Snd.audio20: get_tree().create_timer(0.9, false).timeout.connect(func(): Game.say("bp_grudd_overtime", true))
+		else: Game.say("bp_grudd_overtime", true)
 	if Game.hud and Game.hud.has_method("show_banner"):
 		Game.hud.show_banner("OVERTIME!", "The deck goes live: dark plates or high ground!", DECK_COL)
 	Game.combat_event.emit("boss_overtime", boss.position)
