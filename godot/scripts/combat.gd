@@ -18,6 +18,8 @@ extends Node3D
 ## `--no-weapon-secondaries` turns all four off. Muzzle flash, recoil, trails and impacts: systems/weapon_feel.gd.
 ## combat24 (combat24.gd, `--no-combat24`): a wrench hit rattles a bot (blaster hits x1.5 for a moment), a swing
 ## that connects cools the Arc Lancer, each weapon keeps its own refire timer.
+## weapons25 (weapons25.gd, `--no-weapons25`): a job per weapon. Hive Lock costs a round per 2 drones, drones need
+## room to fly and can't crack plating; Scatter Bloom pellets hit harder point blank and its blast swats bot shots.
 ## Each weapon levels V1-V5 through kills (weapon XP). Ammo, XP and the held weapon are saved in
 ## Game.data.weapons / Game.data.weapon. A weapon is usable once Game.has(id).
 
@@ -30,6 +32,7 @@ signal weapon_xp(id: String, level: int, frac: float)
 signal weapon_level_up(id: String, level: int)
 
 const C24 := preload("res://scripts/combat24.gd")
+const W25 := preload("res://scripts/weapons25.gd")
 const _BASE_HULL := 8   # Normal's hull; internal: read max_hull, which follows the difficulty
 ## Difficulty (Game.difficulty): enemy damage multiplier (fractions carry over between hits), how far
 ## apart enemy shots are spaced and how many bots may aim at once, the hull size, and whether reaching
@@ -468,7 +471,7 @@ func _fire_scatter(muzzle: Vector3, dir: Vector3) -> bool:
 		var d := (basis * Vector3(off.x, off.y, -1.0)).normalized()
 		var mi := _spawn(pellet_mesh, gold_mat if v5 else pellet_mat, muzzle, d)
 		bolts.append({ node = mi, vel = d * randf_range(52.0, 60.0), life = 0.36 + 0.02 * lv, dmg = 0.6 + 0.08 * (lv - 1),
-			wpn = "scatter_bloom", kind = "pellet", pierce = 1 if v5 else 0 })
+			wpn = "scatter_bloom", kind = "pellet", pierce = 1 if v5 else 0, o = muzzle })
 		if feel: feel.trail(mi, "pellet", lv)
 	var fl := _spawn(pellet_mesh, gold_mat if v5 else pellet_mat, muzzle, Vector3.ZERO); fl.scale = Vector3.ONE * 4.0
 	_light(fl, weapon_color("scatter_bloom"), 4.0, 5.0)
@@ -479,6 +482,7 @@ func _fire_scatter(muzzle: Vector3, dir: Vector3) -> bool:
 	FX.shake(0.25)
 	fire_kick = 1.5 + 0.08 * lv
 	if not sec_off.has("scatter_bloom"): _petal_punch(muzzle, dir, lv)
+	W25.swat(self, muzzle, dir, lv)
 	return true
 
 ## Petal Punch: bots right in front of the muzzle take an extra hit (1.5+, enough to crack plating) and are
@@ -594,7 +598,7 @@ func _fire_seeker(muzzle: Vector3, dir: Vector3) -> bool:
 		var mi := _spawn(drone_mesh, gold_mat if v5 else drone_mat, muzzle + d * 0.2, d)
 		_light(mi, weapon_color("seeker_hive"), 0.9, 2.5)
 		bolts.append({ node = mi, vel = d * 16.0, life = 3.2, dmg = 1.3 + 0.15 * (lv - 1), wpn = "seeker_hive", kind = "seeker",
-			target = _seek_target(muzzle + dir * 6.0, dir, 40.0, []), t = 0.0, retarget = 1 if v5 else 0, wob = randf() * TAU })
+			target = _seek_target(muzzle + dir * 6.0, dir, 40.0, []), t = 0.0, retarget = 1 if v5 else 0, wob = randf() * TAU, o = muzzle })
 		if feel: feel.trail(mi, "seeker", lv)
 	FX.sparks(muzzle, weapon_color("seeker_hive"), 6, 3.0)
 	if feel == null: Snd.play("seeker_fire", -5, 0.1, 0.0)
@@ -625,7 +629,7 @@ func _hive_lock(dt: float, want: bool, pressed: bool, released: bool, muzzle: Ve
 	lock_t -= dt
 	lock_idle += dt
 	if locks.size() < mx and lock_t <= 0.0:
-		lock_t = 0.2 - 0.012 * (lv - 1)
+		lock_t = W25.paint_time(lv)
 		var t := _lock_pick(muzzle, dir)
 		if t:
 			locks.append(t); lock_idle = 0.0
@@ -675,10 +679,10 @@ func _fire_locked(muzzle: Vector3, dir: Vector3) -> bool:
 		var d := (dir + side * a * 0.8 + Vector3.UP * (0.45 + 0.15 * absf(a))).normalized()
 		var mi := _spawn(drone_mesh, gold_mat if v5 else drone_mat, muzzle + d * 0.2, d)
 		mi.scale = Vector3.ONE * 1.25
-		bolts.append({ node = mi, vel = d * 18.0, life = 3.6, dmg = snappedf((1.3 + 0.15 * (lv - 1)) * 1.35, 0.1), wpn = "seeker_hive", kind = "seeker",
-			target = locks[i], t = 0.0, retarget = 1 if v5 else 0, wob = randf() * TAU, locked = true })
+		bolts.append({ node = mi, vel = d * 18.0, life = 3.6, dmg = snappedf((1.3 + 0.15 * (lv - 1)) * W25.lock_mult(), 0.1), wpn = "seeker_hive", kind = "seeker",
+			target = locks[i], t = 0.0, retarget = 1 if v5 else 0, wob = randf() * TAU, locked = true, o = muzzle })
 		if feel: feel.trail(mi, "seeker", lv)
-	wdata["seeker_hive"].ammo -= 1
+	wdata["seeker_hive"].ammo -= W25.locked_cost(n, wdata["seeker_hive"].ammo)
 	_store(); ammo_changed.emit("seeker_hive", wdata["seeker_hive"].ammo, max_ammo("seeker_hive"))
 	cool = maxf(cool, 0.4)
 	locked_volleys += 1
@@ -1202,7 +1206,7 @@ func _step_projectiles(dt: float, space: PhysicsDirectSpaceState3D) -> void:
 				_:
 					if t and not t.dead:
 						src = "hive_lock" if b.get("locked", false) else b.kind
-						var kill := _hit(t, b.dmg, hit.position, b.vel.normalized(), b.wpn)
+						var kill := _hit(t, W25.hit_damage(b, t, hit.position), hit.position, b.vel.normalized(), b.wpn)
 						src = "arc"
 						if b.get("chain", false): _chain_arc(t, hit.position, b.dmg * 0.7)
 						src = ""
