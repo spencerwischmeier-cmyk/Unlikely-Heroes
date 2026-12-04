@@ -37,6 +37,10 @@ extends Node
 ##     objective ("Head out to...") no longer says what to do there,
 ##   breather_wave (int) a long fight's mid-point: that wave (index from 0) waits for the field to be clear (no
 ##     straggler overlap) and then breather_delay seconds (default 4.0) before it drops, so the fight has a beat.
+##   at / at_mirror (in a wave or squad) drop marks: Vector2 offsets from the zone's centre where its bots drop in, in
+##     spawn order (roller, plated, hornet, welder, crew, chief, patch, hoarder); a mark that is too close to Vesk or
+##     has no floor falls back to an ordinary spot. at_mirror: the marks' x is mirrored when Vesk is nearer them
+##     than their mirror image (so a wave set up at one end of a pier comes from the end he isn't at),
 ##   guards_wait_cue (bool) an "activate" zone's guards wait for its first_wave_cue as a fight's first wave does
 ##     (then first_wave_delay), so they don't drop in under the arrival lines,
 ##   progress_texts (Array of String) per number of switches thrown so far, the progress objective for that step
@@ -336,9 +340,38 @@ func switch_done(z: Dictionary, sw: Node3D) -> void:
 func _spawn_in(r: Rect2, y: float, w: Dictionary) -> void:
 	var n := 0
 	var base := randf() * TAU
+	var at := _drop_marks(r, w)
 	for kind in ["roller", "plated", "hornet", "welder", "crew", "chief", "patch", "hoarder"]:
 		for i in int(w.get(kind, 0)):
-			alive.append(Game.main.spawn_bot(kind, _spawn_spot(r, y, base + TAU * float(n) / 5.0), r)); n += 1
+			var spot := _mark_spot(r, y, at[n]) if n < at.size() else Vector3.INF
+			if spot == Vector3.INF: spot = _spawn_spot(r, y, base + TAU * float(n) / 5.0)
+			alive.append(Game.main.spawn_bot(kind, spot, r)); n += 1
+
+## A wave's `at` drop marks (offsets from the zone's centre, in spawn order; x mirrored with `at_mirror` when Vesk
+## stands nearer the marks than their mirror image, so they stay at the far end from him). [] without `at`.
+func _drop_marks(r: Rect2, w: Dictionary) -> Array:
+	var at: Array = w.get("at", [])
+	if at.is_empty() or Game.player == null: return at
+	if not w.get("at_mirror", false): return at
+	var c := r.get_center()
+	var pp := Vector2(Game.player.global_position.x, Game.player.global_position.z)
+	var d0 := 0.0; var d1 := 0.0
+	for o: Vector2 in at:
+		d0 += (c + o).distance_to(pp); d1 += (c + Vector2(-o.x, o.y)).distance_to(pp)
+	if d0 >= d1: return at
+	return at.map(func(o: Vector2): return Vector2(-o.x, o.y))
+
+## A drop mark as a spot: the mark or a step round it with open floor, not within 6 m of Vesk (INF: none, the
+## bot takes an ordinary spot instead).
+func _mark_spot(r: Rect2, y: float, o: Vector2) -> Vector3:
+	var c := r.get_center() + o
+	var pp := Vector2(Game.player.global_position.x, Game.player.global_position.z) if Game.player else Vector2.INF
+	for k in 6:
+		var q := c + (Vector2.ZERO if k == 0 else Vector2.from_angle(randf() * TAU) * randf_range(0.6, 1.6))
+		q = q.clamp(r.position + Vector2(1.5, 1.5), r.end - Vector2(1.5, 1.5))
+		if q.distance_to(pp) < 6.0: continue
+		if _floor_at(Vector3(q.x, y, q.y)): return Vector3(q.x, y, q.y)
+	return Vector3.INF
 
 ## A drop-in spot in the zone: never right on top of Vesk, and where possible somewhere he is facing,
 ## so bots arrive in view instead of behind him.
