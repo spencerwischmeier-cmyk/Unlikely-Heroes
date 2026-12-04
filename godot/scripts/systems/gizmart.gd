@@ -28,6 +28,7 @@ const MAX_ROWS := 4
 const GizmartActor := preload("res://scripts/chars/gizmart_actor.gd")
 const Device := preload("res://scripts/device.gd")
 const HintDev := preload("res://scripts/level/hint_devices.gd")
+const T27 := preload("res://scripts/systems/teach27.gd")   # weapon jobs in the shop line (`--no-teach27`)
 
 var kiosks: Array = []        # { node: Node3D, spot: Dictionary, front: Vector3 }
 var near := -1
@@ -591,7 +592,7 @@ func _draw_row(b: Button, id: String) -> void:
 	var tr := Rect2(nx + nw + 12, r.position.y + 20, tw, 22)
 	b.draw_colored_polygon(HD.rrect(tr, 8), Color(wc.darkened(0.55), 0.9 * a))
 	HD.text(b, font, Vector2(tr.get_center().x, tr.position.y + 16), tag, 13, wc.lightened(0.3), 1, 0, a)
-	b.draw_multiline_string(bf, Vector2(nx, r.position.y + 62), _desc(String(it.desc)), HORIZONTAL_ALIGNMENT_LEFT, 470, 16, 2, Color(0.78, 0.92, 0.82, a))
+	b.draw_multiline_string(bf, Vector2(nx, r.position.y + 62), _desc(T27.shop_desc(id, String(it.desc))), HORIZONTAL_ALIGNMENT_LEFT, 470, 16, 2, Color(0.78, 0.92, 0.82, a))
 	# price tag / owned stamp
 	var pc := Vector2(r.end.x - 92, r.get_center().y)
 	if owned:
