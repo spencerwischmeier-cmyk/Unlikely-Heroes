@@ -134,7 +134,8 @@ func pick(dt: float) -> void:
 		var aiming: bool = p.aim_hold > 0.0
 		var fwd := Vector2(sin(p.face_yaw), cos(p.face_yaw))
 		var back := aiming and Vector2(p.velocity.x, p.velocity.z).dot(fwd) < -0.35 * speed
-		var rate := clampf(speed / WALK_1X, 0.55, 1.35) if walk else clampf(speed / RUN_1X, 0.75, 1.7)
+		# (feel18: the run clip may slow to 0.5x, so a half-stick run after a full one doesn't skate)
+		var rate := clampf(speed / WALK_1X, 0.55, 1.35) if walk else clampf(speed / RUN_1X, 0.5 if p._feel else 0.75, 1.7)
 		_go("m/walk" if walk else "run", 0.2, -rate if back else rate)
 	else:
 		idle_t += dt
