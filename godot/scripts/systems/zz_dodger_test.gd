@@ -9,7 +9,9 @@ extends Node
 ##   dist   distance to Vesk's head (min / mean / max); corridor vs open mean shows tucking in vs ranging out
 ##   cost   mean time of one follow step (us)
 ## then the reactions (fired by hand) and idle look-arounds, and a few PASS/FAIL checks, then quits.
-##   godot --headless --path . -- --no-title --no-bots --no-capture --no-cutscenes --dodger-test
+##   godot --headless --path . -- --no-title --no-bots --no-capture --dodger-test
+## The test turns the cutscenes off itself (the opening one holds Game.input_locked, which keeps Dodger from idling),
+## so --no-cutscenes is optional.
 
 var on := OS.get_cmdline_user_args().has("--dodger-test")
 var t := 0.0
@@ -42,6 +44,9 @@ func _ready() -> void:
 		set_physics_process(false); return
 	_ball.radius = 0.26
 	_sq.shape = _ball; _sq.collision_mask = 1
+	# as with --no-cutscenes: any cutscene that starts finishes at once (installed before us: systems go A-Z)
+	var cs: Node = get_parent().get_node_or_null("Cutscenes")
+	if cs and cs.get("start_args") is Dictionary: cs.start_args["no-cutscenes"] = true
 
 func _physics_process(delta: float) -> void:
 	t += delta
@@ -49,6 +54,16 @@ func _physics_process(delta: float) -> void:
 		if t < 1.5 or Game.player == null or Game.cam == null or Game.main.get_node_or_null("Dodger") == null: return
 		p = Game.player; cam = Game.cam; dg = Game.main.get_node("Dodger")
 		if dg.drone == null or not dg.drone.is_inside_tree(): return
+		# a cutscene that got going anyway is skipped; whatever still holds the input lock after that gets 6 s,
+		# then the test lets go of it itself (a locked Dodger never idles, so the look-around check would fail)
+		var cs: Node = Game.main.get_node_or_null("Cutscenes")
+		if cs and cs.get("playing") != "" and cs.has_method("_skip"):
+			if not cs.get("skipping"): cs._skip()
+			return
+		if Game.input_locked:
+			if t < 7.5: return
+			print("[dodger-test] input was still locked at %.1f s: unlocking it for the test" % t)
+			Game.input_locked = false
 		if dg.get("drone") == null or not dg.has_method("_follow"): print("[dodger-test] FAIL no Dodger"); get_tree().quit(1); return
 		p.set_physics_process(false)
 		dg.set_process(false)
