@@ -97,7 +97,7 @@ func _measure(pp: Vector3) -> void:
 func _walla_player(n: String) -> AudioStreamPlayer3D:
 	if walla.has(n): return walla[n]
 	if not Snd.streams.has(n): return null
-	var s: AudioStream = Snd.streams[n].duplicate()
+	var s: AudioStream = Snd.stream(n).duplicate()
 	if "loop" in s: s.loop = true
 	var p := AudioStreamPlayer3D.new(); p.stream = s; p.bus = "Amb"; p.unit_size = 12.0; p.max_distance = 70.0
 	p.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE; p.volume_db = -60.0

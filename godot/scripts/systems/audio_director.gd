@@ -414,7 +414,7 @@ func _ensure_beds() -> void:
 	for a in AREAS:
 		var n: String = "amb_" + a
 		if not Snd.streams.has(n): continue
-		var s: AudioStream = Snd.streams[n].duplicate()
+		var s: AudioStream = Snd.stream(n).duplicate()
 		if "loop" in s: s.loop = true
 		var p := AudioStreamPlayer.new(); p.stream = s; p.bus = "Amb"; p.volume_db = -60.0
 		holder.add_child(p); beds[a] = p; bed_w[a] = 0.0
@@ -489,7 +489,7 @@ func _update_flyby(dt: float) -> void:
 	if not Snd.streams.has("airship_engine"): return
 	if flyby == null:
 		flyby = AudioStreamPlayer3D.new(); flyby.name = "Flyby"
-		var s: AudioStream = Snd.streams["airship_engine"].duplicate()
+		var s: AudioStream = Snd.stream("airship_engine").duplicate()
 		if "loop" in s: s.loop = true
 		flyby.stream = s; flyby.bus = "World"; flyby.unit_size = 18.0; flyby.max_distance = 160.0
 		flyby.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
@@ -515,7 +515,7 @@ func _update_flyby(dt: float) -> void:
 func _attach(n: Node, sound: String, db: float, unit := 3.0, maxd := 28.0, offset := Vector3.ZERO) -> void:
 	if n == null or not is_instance_valid(n) or not (n is Node3D) or n.has_node("SndLoop"): return
 	if not Snd.streams.has(sound): return
-	var s: AudioStream = Snd.streams[sound].duplicate()
+	var s: AudioStream = Snd.stream(sound).duplicate()
 	if "loop" in s: s.loop = true
 	var p := AudioStreamPlayer3D.new(); p.name = "SndLoop"; p.stream = s; p.volume_db = db; p.bus = "World"
 	p.unit_size = unit; p.max_distance = maxd; p.position = offset

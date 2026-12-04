@@ -277,6 +277,7 @@ func _start(continue_game: bool) -> void:
 	if not OS.get_cmdline_user_args().has("--no-capture"): Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	Snd.music("skyharbor", 2.0)
 	_release_intro(not continue_game)
+	Game.mem_mark("New Game set up")
 
 ## Continue: put Vesk back on the last checkpoint he touched (saves from before this existed start at the beginning).
 func _place_at_checkpoint() -> void:

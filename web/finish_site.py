@@ -6,6 +6,7 @@
 - lets the service worker cache the parts, and makes a new version take over on the next launch.
 - lets the engine's file system keep the downloaded game data instead of copying it (one 140 MB copy
   less in the page's memory while the game starts; phones are tight).
+- lets sound effects play their Web Audio buffer instead of a fresh copy each time.
 - writes build.json (when, which commit, file sizes).
 """
 import hashlib, json, os, re, subprocess, sys, time
@@ -52,6 +53,16 @@ if OLD in s:
     open(js, "w").write(s.replace(OLD, "FS.writeFile(path,new Uint8Array(buffer),{canOwn:true})"))
 else:
     print("[site] WARNING: index.js copy_to_fs changed, the pack is copied into the file system twice")
+
+# Web Audio samples: every play of a sound copied its whole AudioBuffer first (Sample._duplicateAudioBuffer,
+# ~8 MB a second of garbage in the page while effects play). A source node may share its buffer with
+# others (the Web Audio spec copies on write), which is what later Godot versions do; play the sample's own.
+s = open(js).read()
+OLD = "getAudioBuffer(){return this._duplicateAudioBuffer()}"
+if OLD in s:
+    open(js, "w").write(s.replace(OLD, "getAudioBuffer(){return this._audioBuffer}"))
+else:
+    print("[site] WARNING: index.js audio samples changed, each play still copies its buffer")
 
 sha = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
 json.dump({"built": time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime()), "commit": sha, "pack": digest,

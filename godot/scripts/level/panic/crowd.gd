@@ -227,15 +227,21 @@ func _make_body(species: String, tint: int) -> Node3D:
 				if base: mm.set_surface_override_material(si, _material_for(species, tint, si, base))
 	return holder
 
+## (the bag and strap meshes and materials are shared by everyone; a bag is scaled to its carrier)
+var _bag := {}
 func _luggage(holder: Node3D, h: float) -> Node3D:
+	if _bag.is_empty():
+		for c in [Color(0.62, 0.3, 0.2), Color(0.2, 0.42, 0.6), Color(0.75, 0.6, 0.25), Color(0.5, 0.25, 0.45)]:
+			var m := StandardMaterial3D.new(); m.albedo_color = c; m.roughness = 0.6
+			(_bag.get_or_add("mats", []) as Array).append(m)
+		_bag.strap = StandardMaterial3D.new(); (_bag.strap as StandardMaterial3D).albedo_color = Color(0.25, 0.18, 0.12)
+		_bag.box = BoxMesh.new(); (_bag.box as BoxMesh).size = Vector3(0.62, 0.42, 0.26)
+		_bag.band = BoxMesh.new(); (_bag.band as BoxMesh).size = Vector3(0.64, 0.06, 0.28)
 	var b := Node3D.new(); holder.add_child(b)
-	var cols := [Color(0.62, 0.3, 0.2), Color(0.2, 0.42, 0.6), Color(0.75, 0.6, 0.25), Color(0.5, 0.25, 0.45)]
-	var mat := StandardMaterial3D.new(); mat.albedo_color = cols[rng.randi() % cols.size()]; mat.roughness = 0.6
-	var bm := BoxMesh.new(); bm.size = Vector3(0.62, 0.42, 0.26) * (h / 1.7)
-	var mi := MeshInstance3D.new(); mi.mesh = bm; mi.material_override = mat; b.add_child(mi)
-	var strap := StandardMaterial3D.new(); strap.albedo_color = Color(0.25, 0.18, 0.12)
-	var sm := BoxMesh.new(); sm.size = Vector3(0.64, 0.06, 0.28) * (h / 1.7)
-	var si := MeshInstance3D.new(); si.mesh = sm; si.material_override = strap; b.add_child(si)
+	var mats: Array = _bag.mats
+	var mi := MeshInstance3D.new(); mi.mesh = _bag.box; mi.material_override = mats[rng.randi() % mats.size()]; b.add_child(mi)
+	var si := MeshInstance3D.new(); si.mesh = _bag.band; si.material_override = _bag.strap; b.add_child(si)
+	b.scale = Vector3.ONE * (h / 1.7)
 	b.position = Vector3(0, 0.95 * h / 1.7, 0.42 * h / 1.7)
 	return b
 
@@ -326,9 +332,11 @@ func _physics_process(dt: float) -> void:
 		if t < 0.2: return        # let the level's bodies register first
 		if _scan(dt):
 			ready_ = true
+			Game.mem_mark("crowd walk grid")
 			queue.resize(queue_slots.size()); queue.fill(null)
 			for z in zones:
 				for k in z.count: _spawn(z, z.roles[k % z.roles.size()])
+			Game.mem_mark("crowd people")
 			for a in OS.get_cmdline_user_args():
 				if a.begins_with("--panic-map="): _dump_map(a.substr(12))
 

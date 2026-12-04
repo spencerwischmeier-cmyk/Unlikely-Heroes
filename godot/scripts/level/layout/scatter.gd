@@ -38,6 +38,7 @@ func _physics_process(_dt: float) -> void:
 		if not by_area.has(a): by_area[a] = Chaos.make(L, "scatter_" + a)
 		_cluster(by_area[a], cl)
 	for a in by_area: by_area[a].flush()
+	Game.mem_mark("scatter")
 	if OS.get_cmdline_user_args().has("--scatter-log"):
 		print("[scatter] placed %d, skipped %d in %.1f ms" % [placed, skipped, (Time.get_ticks_usec() - t0) / 1000.0])
 

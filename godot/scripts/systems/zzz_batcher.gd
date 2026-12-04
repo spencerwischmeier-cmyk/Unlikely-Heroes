@@ -34,6 +34,9 @@ func _life_ok(c: Node) -> bool:
 	return c is Node3D and not (c is CollisionObject3D) and LIFE_OK.has(String(c.get_script().resource_path))
 const MM_MAX_INST := 400
 const MAX_VERTS := 65535         # vertices in one batch (split above that)
+## web: half that, so the one batch being built at a time (its arrays, the mesh made from them and the
+## renderer's copy) takes half the room on top of the heap (~1,260 batches instead of ~1,210)
+const WEB_MAX_VERTS := 32768
 const MM_MAX_VERTS := 150000     # instances x vertices of one multimesh
 var mm_budget := 2500000         # vertices unrolled in all (phone memory)
 var unroll := false
@@ -440,6 +443,7 @@ func _group_mm(c: Array, groups: Dictionary, need: Dictionary) -> bool:
 	return true
 
 func _merge() -> void:
+	Game.mem_mark("batcher starts")
 	var t0 := Time.get_ticks_msec()
 	var groups := {}
 	var moved := 0
@@ -479,10 +483,11 @@ func _merge() -> void:
 		# and each piece keeps 16-bit indices
 		var chunks := [[]]
 		var verts := 0
+		var max_verts := WEB_MAX_VERTS if OS.has_feature("web") else MAX_VERTS
 		for p in g.parts:
 			var pm := _mesh_of(p[0])
 			var n: int = (pm as ArrayMesh).surface_get_array_len(p[1]) if pm is ArrayMesh else 256   # primitives: a few hundred at most
-			if verts + n > MAX_VERTS and not chunks[-1].is_empty(): chunks.append([]); verts = 0
+			if verts + n > max_verts and not chunks[-1].is_empty(): chunks.append([]); verts = 0
 			chunks[-1].append(p); verts += n
 		for chunk in chunks:
 			# (src: a piece of this chunk, for the draw settings; an earlier chunk's pieces may be freed by then)
@@ -498,6 +503,9 @@ func _merge() -> void:
 				_arr_uses[key] = int(_arr_uses.get(key, 0)) + 1
 			jobs.append(job)
 	var t_fetch := Time.get_ticks_msec() - t0 - t_group
+	# the jobs hold what they need: let the grouping go (every piece's transform, for the whole level)
+	var n_cands := cands.size()
+	groups.clear(); cands.clear()
 	# the heavy part (moving every vertex into the batch's space) runs on worker threads where the
 	# platform has them, otherwise a few ms per frame
 	_jobs = jobs
@@ -531,13 +539,17 @@ func _merge() -> void:
 			_build_job(i)
 			_release(jobs[i])
 			_upload(jobs[i], root, need, gone, st)
+			jobs[i] = null   # done: its pieces and transforms go now, not after the last batch
 			if Time.get_ticks_usec() - st0 > SLICE_US: await get_tree().process_frame; st0 = Time.get_ticks_usec()
 		t_build = Time.get_ticks_msec() - t0 - t_group - t_fetch
 	var made: int = st.made
 	var dropped: int = st.dropped
 	_jobs = []; _arr_cache.clear(); _arr_uses.clear()
 	if log_on: print("[batch] timings: group %d ms, fetch %d ms, build+upload %d ms" % [t_group, t_fetch, t_build])
-	if log_on: print("[batch] %d batches replace %d of %d pieces (%d moved/hidden, skipped) in %d ms" % [made, dropped, cands.size(), moved, Time.get_ticks_msec() - t0])
+	if log_on: print("[batch] %d batches replace %d of %d pieces (%d moved/hidden, skipped) in %d ms" % [made, dropped, n_cands, moved, Time.get_ticks_msec() - t0])
+	Game.mem_mark("batcher done")
+	_mkeys.clear()
+	if not OS.get_cmdline_user_args().has("--batch-why"): refs = {}
 	done = true
 
 ## one built batch -> a MeshInstance3D under `root`; the pieces it replaces go once all their surfaces are in

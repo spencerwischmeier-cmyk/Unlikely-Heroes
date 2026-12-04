@@ -153,7 +153,7 @@ func _update_routes(dt: float) -> void:
 		var p: AudioStreamPlayer = beds.get(b)
 		if bed_w[b] > 0.01:
 			if p == null:
-				var s: AudioStream = Snd.streams[b].duplicate()
+				var s: AudioStream = Snd.stream(b).duplicate()
 				if "loop" in s: s.loop = true
 				p = AudioStreamPlayer.new(); p.stream = s; p.bus = "Amb"; p.volume_db = -60.0; p.name = b
 				add_child(p); beds[b] = p
@@ -317,7 +317,7 @@ func _cableway() -> void:
 	cable_done = true
 	if not Game.level.islands.has("mast_cable_station") or not Snd.streams.has("cableway_hum"): return
 	for i in CABLE_TOWERS.size():
-		var s: AudioStream = Snd.streams["cableway_hum"].duplicate()
+		var s: AudioStream = Snd.stream("cableway_hum").duplicate()
 		if "loop" in s: s.loop = true
 		var p := AudioStreamPlayer3D.new(); p.name = "CablewayHum%d" % i; p.stream = s; p.bus = "World"
 		p.volume_db = -4.0; p.unit_size = 5.0; p.max_distance = 45.0; p.pitch_scale = 1.0 + i * 0.06
@@ -340,7 +340,7 @@ func _update_seams() -> void:
 		var p: AudioStreamPlayer3D = e[1]
 		if st == "run":
 			if p == null:
-				var s: AudioStream = Snd.streams["weld_bead_run"].duplicate()
+				var s: AudioStream = Snd.stream("weld_bead_run").duplicate()
 				if "loop" in s: s.loop = true
 				p = AudioStreamPlayer3D.new(); p.stream = s; p.bus = "World"; p.unit_size = 4.0; p.max_distance = 35.0
 				p.volume_db = -4.0; p.pitch_scale = randf_range(0.95, 1.08)
@@ -413,7 +413,7 @@ const MOORING := [Vector3(79.2, 1.6, 18.8), Vector3(95.3, 5.6, -13.6), Vector3(1
 ## an ambient loop at a spot: on the Amb bus, so it ducks under dialogue, dips in the pause menu and muffles under cover
 func _loop3(n: String, pos: Vector3, db: float, unit: float, maxd: float, parent: Node) -> AudioStreamPlayer3D:
 	if not Snd.streams.has(n): return null
-	var s: AudioStream = Snd.streams[n].duplicate()
+	var s: AudioStream = Snd.stream(n).duplicate()
 	if "loop" in s: s.loop = true
 	var p := AudioStreamPlayer3D.new(); p.stream = s; p.bus = "Amb"; p.volume_db = db; p.unit_size = unit; p.max_distance = maxd
 	p.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE

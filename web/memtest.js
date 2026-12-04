@@ -9,6 +9,9 @@
 //                                            add --no-range for a server that ignores Range: the part restarts)
 //   node web/memtest.js --intro-at=REGEX     builds without the "[mem] New Game pressed" line: this line starts "intro"
 //   node web/memtest.js --boot-only          stop once the PLAY button shows (loader + JS memory only)
+//   node web/memtest.js --fine               the heap grows by exactly what malloc needs (not ~20% at a time), so every
+//                                            growth is a new high-water mark: shows who pushes the peak, and the
+//                                            summary's peak "need" per phase is the real figure to keep under a step
 //   node web/memtest.js --sw                 service worker on: boot, tap PLAY (installs it), then reload and
 //                                            boot again while the worker caches the parts (phase "reload")
 //
@@ -55,6 +58,13 @@ function serve(root) {
     const h = { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream', 'Content-Length': end - start + 1,
       'Accept-Ranges': opt.noRange ? 'none' : 'bytes', 'Cache-Control': 'no-cache' };
     if (code === 206) h['Content-Range'] = `bytes ${start}-${end}/${size}`;
+    if (opt.fine && path.basename(f) === 'index.js') {   // --fine: grow the heap only as far as malloc asks
+      const src = fs.readFileSync(f, 'utf8'), OVER = 'overGrownHeapSize=oldSize*(1+.2/cutDown)';
+      if (!src.includes(OVER)) log('WARNING: --fine found no heap growth formula in index.js');
+      const body = Buffer.from(src.replace(OVER, 'overGrownHeapSize=requestedSize'));
+      res.writeHead(200, { 'Content-Type': TYPES['.js'], 'Content-Length': body.length, 'Cache-Control': 'no-cache' });
+      return res.end(body);
+    }
     res.writeHead(code, h);
     const s = fs.createReadStream(f, { start, end });
     const drop = +opt.drop || 0;
@@ -72,6 +82,7 @@ function serve(root) {
 const t0 = Date.now();
 const ts = () => ((Date.now() - t0) / 1000).toFixed(1);
 const lines = [];          // recent game console lines (for "what preceded this growth")
+let fineLogged = 0;
 const growths = [];        // { t, from, to, phase, before: [lines] }
 const samples = [];        // { t, phase, wasm, js, rss }
 let phase = 'boot';
@@ -177,6 +188,10 @@ function rendererRss() {
       const from = +g[1], to = +g[2], need = +g[3];
       growths.push({ t: ts(), from, to, need, phase, before: lines.slice(-4) });
       peak('wasm', to); peak('need', need);
+      if (opt.fine) {   // many small growths: one line per 2 MB of new high-water
+        if (to - fineLogged < 2e6) return;
+        fineLogged = to;
+      }
       log(`[wasm] heap ${MB(from)} -> ${MB(to)} MB (malloc asked for ${MB(need)} MB)`);
       return;
     }

@@ -27,8 +27,17 @@ setting("rendering", "lights_and_shadows/positional_shadow/atlas_size", "1024")
 setting("rendering", "limits/opengl/max_lights_per_object", "4")
 setting("rendering", "environment/defaults/default_clear_color", "Color(0.33, 0.6, 0.76, 1)")
 # Jolt reserves its scratch buffer up front (32 MiB by default) and wasm memory never shrinks; Skyharbor
-# has ~1,200 simple bodies and needs a small fraction of that (past it Jolt falls back to malloc, with a warning)
-setting("physics", "jolt_physics_3d/limits/temporary_memory_buffer_size", "8")
+# has ~1,200 simple bodies and a step needs ~2 MB of it with the contact limits below (past it Jolt falls
+# back to malloc, with a warning)
+setting("physics", "jolt_physics_3d/limits/temporary_memory_buffer_size", "4")
+# ...but every physics step asks it for a contact constraint buffer of max_contact_constraints x 840 bytes
+# (17 MB at the default 20,480), which went past the 8 MiB and to malloc on every step: a 17 MB block on
+# top of the heap during play. Skyharbor has no rigid bodies (characters and movers are kinematic, which
+# make no contact constraints; areas only keep manifolds), so a few thousand is plenty. The two manifold
+# caches are sized from these too (~12 MB kept for good at the defaults, ~2 MB now). Past either limit
+# Jolt warns once ("exceeded capacity ... contacts were ignored").
+setting("physics", "jolt_physics_3d/limits/max_contact_constraints", "2048")
+setting("physics", "jolt_physics_3d/limits/max_body_pairs", "16384")
 # music, ambience and voice play as streams on the web (scripts/systems/web_audio_stream.gd: as Web Audio
 # samples each track cost ~40 MB); a deeper buffer keeps them going through a long frame (latency is
 # no matter for music and voice; effects stay samples and are not affected)
