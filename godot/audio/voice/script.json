@@ -340,5 +340,14 @@
  ["sky_turbines_jam_1","dodger","[urgent] Bot on the breaker! Bonk it off or the spin-up stalls!"],
  ["sky_turbines_next_1","dodger","[cheerful] One spinning! The next breaker's out on the far pier. Ride the rail!"],
  ["sky_mast_spire_1","dodger","[excited] Last crank's up top! Round and round the spire catwalk. Go, go!"]
+],
+"plaza_polish": [
+ ["pz_lookout_1","dodger","[awestruck, excited] Ooh, you can see the whole harbour! Docks east, Terrace west, and the mast. [giggles] Big pointy thing."],
+ ["pz_lookout_2","vesk","[dry, peering over the edge] Great view. [uneasy] Long way down."],
+ ["pz_busker_1","dodger","[cheering] Encore! Encore! [delighted] Oh, it's paying us. Even better."],
+ ["pz_busker_2","vesk","[smug chuckle] Still got the touch."],
+ ["pz_scale_1","dodger","[reading, trying not to laugh] Says here you weigh... one whale. [snickers] Approximately."],
+ ["pz_scale_2","vesk","[defensive grumble] It's the toolbelt."],
+ ["pz_shelf_1","dodger","[gleeful whisper] A stowaway's snack shelf! [sly] They won't miss a crate. Or two."]
 ]
 }
