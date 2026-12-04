@@ -38,6 +38,11 @@ in final coordinates:
   that drop further down the Row each time and end at the arena catwalk with a bigger last wave, the Crane Bot's roar as the final wave lands,
   a pit stop by the arena gate before the boss; story.gd `at` drop marks); `--no-late20`,
   `--no-l20-row-open|row-push|row-final|row-roar|pitstop`
+- `y_mast_flow.gd` the Signal Mast fights and touches (mast22): the Relay Pylon opener lands round the cable junction with a
+  Plated Roller, the dish deck's cranks each bring a different squad (a Plated Roller under two hornets, then two hornets on
+  the spire climb), the mast loudspeaker's "shift two" call on the pylon top, Dodger's voiced Container Row pit stop
+  line, and the yard's ambient PA held back until the dish is aligned; `--no-mast22`,
+  `--no-m22-pylon|dish|mastpa|pitline|yardpa`
 - `w_secrets.gd` optional traversal secrets (wall-kick flue, slide-under sign, twin-line rail hop, pop line),
   each with a cache and a washer; `--no-secrets` leaves them out
 - `x_chaos.gd`   panic leftovers scattered inside the areas (`layout/scatter.gd` checks each against the geometry)

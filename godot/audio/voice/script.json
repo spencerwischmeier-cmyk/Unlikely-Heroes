@@ -406,5 +406,9 @@
  ["skp_cards_2","vesk","[peeking, unimpressed] Four aces in that one. [dry] Somebody was cheating anyway."],
  ["skp_radio_1","dodger","[delighted] Request line! [listening, judging] Smooth sky jazz. Four out of ten."],
  ["skp_radio_2","vesk","[grudging] Leave it on. Beats Grudd."]
+],
+"mast22": [
+ ["m22_pitstop","dodger","[brisk, cheerful] Pit stop! Hold still... [proud] there. Fresh cells, same old grump."],
+ ["m22_mast_pa","loudspeaker","[booming loudspeaker announcement, cheerful] Attention, shift two! The relay dish stays pointed at nothing until the big broadcast. Hands off the cranks. That means you, seagulls."]
 ]
 }
