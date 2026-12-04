@@ -77,6 +77,7 @@ var _mem_last := 0
 func _ready() -> void:
 	if not OS.get_cmdline_user_args().has("--mem-log"): return
 	_mem_last = OS.get_static_memory_usage()
+	if _mem_last == 0: _mem_last = 1   # web: no count, mem_mark prints the step names (web/memtest.js --fine)
 	_mark_last = _mem_last
 	print("[mem] engine and autoloads: %.1f MB" % (_mem_last / 1e6))
 	# the first frames split by stage (physics step, process, draw): who allocates once the level is up
@@ -94,18 +95,18 @@ func _ready() -> void:
 	set_process(true)
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
-## `--mem-log`: one line per build step (main, systems, level areas) with the memory it added. Native
-## builds only: the web build cannot count its memory (web/memtest.js watches the wasm heap instead).
+## `--mem-log`: one line per build step (main, systems, level areas) with the memory it added. The web
+## build cannot count its memory: it prints the step names, for web/memtest.js to place heap growths.
 var _mark_last := 0
 func mem_mark(tag: String) -> void:
 	if _mem_last == 0: return
 	var m := OS.get_static_memory_usage()
-	if m == 0: return
+	if m == 0: print("[mem] step %s" % tag); return
 	if absi(m - _mark_last) > 2_000_000: print("[mem] %s: %+.1f MB -> %.1f MB" % [tag, (m - _mark_last) / 1e6, m / 1e6])
 	_mark_last = m
 
 func _process(_dt: float) -> void:
-	if _mem_last == 0: return
+	if _mem_last <= 1: return
 	var m := OS.get_static_memory_usage()
 	# (the level's build before frame 0 is listed step by step by mem_mark, not as one frame)
 	if absi(m - _mem_last) > 8_000_000 and Engine.get_process_frames() > 0:
