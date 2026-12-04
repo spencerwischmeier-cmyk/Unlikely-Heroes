@@ -31,8 +31,10 @@ extends Node
 ##   banner (String) clear banner, default "AREA CLEAR" ("" for none; reach zones default to none),
 ##   y_range (float) vertical tolerance for being inside (default 6),
 ##   first_wave_delay (float) seconds before a fight's first wave drops in (default 0.6),
-##   first_wave_cue (String) voice id: when that line is queued as the fight starts, the first wave waits
-##     for it to start playing (then first_wave_delay; at most 14 s).
+##   first_wave_cue (String) voice id: when that line is queued as the fight starts (it may be one of the zone's
+##     own enter_lines), the first wave waits for it to start playing (then first_wave_delay; at most 14 s),
+##   objective_here (String) the objective (and banner line) once the zone has started, when the travel
+##     objective ("Head out to...") no longer says what to do there.
 ## The level may define on_switch(zone_id, index, done, total) and on_zone_cleared(zone_id).
 ##
 ## Cutscenes inside the level (systems/cutscenes.gd): CUT_AFTER plays one when a zone is cleared
@@ -197,17 +199,20 @@ func _begin(z: Dictionary) -> void:
 	_debug_say(z)
 	active = true; wave_delay = float(z.get("first_wave_delay", 0.6)); wave_age = 0.0; wave_size = 0
 	cue_wait = -1.0
+	Game.zone_entered.emit(z.id)
+	var cut_lines: bool = z.get("kind", "") == "boss" and _cuts_on()
+	if not cut_lines:
+		for l in z.get("enter_lines", []): Game.say(l)
+	# checked after the zone's own lines are queued, so a cue can be one of them (it waits behind earlier talk)
 	var cue: String = z.get("first_wave_cue", "")
 	if cue != "" and Snd.voice_queue.has(cue):   # only when the line is on its way (not on Continue)
 		cue_wait = 14.0
 		var on_line := func(id, _sp, _t): if id == cue: cue_wait = -1.0
 		Snd.line_started.connect(on_line)
 		get_tree().create_timer(15.0).timeout.connect(func(): if Snd.line_started.is_connected(on_line): Snd.line_started.disconnect(on_line))
-	Game.zone_entered.emit(z.id)
-	var cut_lines: bool = z.get("kind", "") == "boss" and _cuts_on()
-	if not cut_lines:
-		for l in z.get("enter_lines", []): Game.say(l)
-	if z.has("name") and not cut_lines: Game.hud.show_banner(z.name, z.get("objective", ""))
+	var here: String = z.get("objective_here", "")
+	if here != "": Game.objective_set.emit(z.id, here)
+	if z.has("name") and not cut_lines: Game.hud.show_banner(z.name, here if here != "" else z.get("objective", ""))
 	match z.get("kind", ""):
 		"reach":
 			_clear(z)

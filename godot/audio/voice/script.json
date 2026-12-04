@@ -220,6 +220,15 @@
  ["cs_sh_dodger_2","dodger","[reading aloud, chirpy] Little stamp on the back. Inspected and approved. [beat, a bit puzzled] Huh. Who inspects the inspectors?"],
  ["cs_sh_vesk_3","vesk","[low, gruff] Ride home first. Questions later."]
 ],
+"boss_polish": [
+ ["bp_grudd_overtime","grudd","[crackly loudspeaker, furious] Unit Seven! You're on OVERTIME! Put the whole deck on the mains!"],
+ ["dodger_deckFirst_1","dodger","[alarmed] The deck's going live! Get on a dark plate, or jump up on a block!"],
+ ["dodger_deck_1","dodger","[urgent] Deck's sparking! Dark plates!"],
+ ["dodger_deck_2","dodger","[shouting] The floor is live! Get up high!"],
+ ["dodger_drainedFirst_1","dodger","[excited] It blew its own fuse! Hit it now!"],
+ ["dodger_drained_1","dodger","[urgent] Fuse is out! Now!"],
+ ["bp_vesk_clockout","vesk","[gruff, satisfied] And... clocked out."]
+],
 "dodger": {
  "pingFirst": ["[excited] Ooh, new trick! Hit my ping button and I'll sniff out bots, shiny stuff, and which way we're going!"],
  "ping": ["[upbeat] Ping! Got 'em marked.", "[playful] Boop! Everybody light up.", "[smug] Scanning... yep. Trouble."],
@@ -340,5 +349,14 @@
  ["sky_turbines_jam_1","dodger","[urgent] Bot on the breaker! Bonk it off or the spin-up stalls!"],
  ["sky_turbines_next_1","dodger","[cheerful] One spinning! The next breaker's out on the far pier. Ride the rail!"],
  ["sky_mast_spire_1","dodger","[excited] Last crank's up top! Round and round the spire catwalk. Go, go!"]
+],
+"plaza_polish": [
+ ["pz_lookout_1","dodger","[awestruck, excited] Ooh, you can see the whole harbour! Docks east, Terrace west, and the mast. [giggles] Big pointy thing."],
+ ["pz_lookout_2","vesk","[dry, peering over the edge] Great view. [uneasy] Long way down."],
+ ["pz_busker_1","dodger","[cheering] Encore! Encore! [delighted] Oh, it's paying us. Even better."],
+ ["pz_busker_2","vesk","[smug chuckle] Still got the touch."],
+ ["pz_scale_1","dodger","[reading, trying not to laugh] Says here you weigh... one whale. [snickers] Approximately."],
+ ["pz_scale_2","vesk","[defensive grumble] It's the toolbelt."],
+ ["pz_shelf_1","dodger","[gleeful whisper] A stowaway's snack shelf! [sly] They won't miss a crate. Or two."]
 ]
 }

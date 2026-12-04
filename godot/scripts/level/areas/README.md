@@ -10,6 +10,10 @@ in final coordinates:
 - `w_junk_opening.gd` the first minutes polished: the yard fight's waves and teaching cards, Lucky Clank and the tram-roof
   stash at Scrapline Halt, the plaza reveal over the Scrapline gap (live parts in `junkyard/junk_opening.gd`);
   `--no-junk-polish`, `--no-junk-fight-polish`, `--no-junk-discoveries`, `--no-plaza-reveal`
+- `w_plaza_polish.gd` the Dock Plaza and Cargo Docks polished for a first-time player: fight waves that wait for
+  the arrival lines, "Clear the bots off ..." objectives, no plaza banter over the drum chase, and four finds (the
+  Tootle Cart, the clock-gallery lookout, the sky-fish weigh-in scale, the stowaway's shelf on Pier A; live parts in
+  `plaza/plaza_polish.gd`); `--no-plaza-polish`, `--no-plaza-fight-polish`, `--no-plaza-discoveries`
 - `w_secrets.gd` optional traversal secrets (wall-kick flue, slide-under sign, twin-line rail hop, pop line),
   each with a cache and a washer; `--no-secrets` leaves them out
 - `x_chaos.gd`   panic leftovers scattered inside the areas (`layout/scatter.gd` checks each against the geometry)

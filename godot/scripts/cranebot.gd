@@ -36,6 +36,11 @@ extends Node3D
 ## counterweight, blast shutters (Vent Lance), rivet buzzers (Airburst / Hive Lock), a magnet short (Petal Punch),
 ## a Dodger Ping weak point and Patch Drones late in phase 2. It stuns the crane through kit_stun().
 ##
+## Polish (scripts/chars/crane_polish.gd, `--no-boss-polish`): camera beats on the jib rip, the last stand and the
+## final blow; OVERTIME, a last-stand opening beat (Grudd on the yard speaker) leading into LIVE DECK, the new
+## last-stand attack (alternate floor plates go live with a fair tell; dark plates, the rust blocks or a hop are
+## safe; then its fuse blows and it is drained); hit sparks, armour shedding at health marks, clangs on the rip.
+##
 ## API used by story.gd: combat, player, spawn_roller (Callable(pos)), spawn(pos, area), signals
 ## half and dead_at(pos); also center()/damage()/dead for the "targets" group. Emits Game.boss_health.
 
@@ -44,6 +49,7 @@ signal half
 
 const MagnetCrate := preload("res://scripts/magnet_crate.gd")
 const Finale := preload("res://scripts/chars/crane_finale.gd")
+const Polish := preload("res://scripts/chars/crane_polish.gd")
 const NAME := "CRANE BOT"
 const BOSS_HP := 200.0
 const BOOM := 10.0
@@ -145,6 +151,7 @@ var stun_immune := 0.0          # after a stun the kit can't stun it again for a
 var heal_left := 0.0            # how much Patch Drones may still mend (each call-in sets a budget)
 var patch_by: Node3D = null     # a Patch Drone taped to it (enemy_patch.gd sets this)
 var no_number_frame := -1       # combat skips its damage number this frame (the kit shows its own)
+var pol: Node3D                 # the polish pass (crane_polish.gd), null with --no-boss-polish
 
 func _m(c: Color, metal := 0.5, rough := 0.4) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new(); m.albedo_color = c; m.metallic = metal; m.roughness = rough
@@ -381,6 +388,8 @@ func _hide() -> void:
 	_rail_on(false)
 	if fin and is_instance_valid(fin): fin.cleanup(); fin.queue_free()
 	fin = null
+	if pol and is_instance_valid(pol): pol.retire()     # (eases its camera beat home, then frees itself)
+	pol = null
 
 func spawn(pos: Vector3, area_: Rect2) -> void:
 	area = area_; floor_y = pos.y
@@ -403,6 +412,10 @@ func spawn(pos: Vector3, area_: Rect2) -> void:
 	fin = null
 	if not Finale.off() and area.size.x > 0.0:
 		fin = Finale.new(); get_parent().add_child(fin); fin.setup(self)
+	if pol and is_instance_valid(pol): pol.cleanup(); pol.queue_free()
+	pol = null
+	if not Polish.off():
+		pol = Polish.new(); get_parent().add_child(pol); pol.setup(self)
 
 func _spawn_crates() -> void:
 	for c in crates: if is_instance_valid(c): c.queue_free()
@@ -424,11 +437,15 @@ func center() -> Vector3:
 	return cab.global_position
 
 func damage(amount: float, _point: Vector3, _dir: Vector3) -> bool:
+	if pol and not dead and state == "rip": pol.on_busy_hit(_point)
 	if dead or state in ["off", "intro", "rip", "dying"]: return false
 	Game.bot_hit.emit(self, amount)
 	var a := amount
 	if fin: a = fin.on_damage(amount, _point)
-	return _hurt(a * (1.5 if stun_t > 0.0 else 1.0))
+	var mult := 1.5 if stun_t > 0.0 else 1.0
+	var k := _hurt(a * mult)
+	if pol and not k: pol.on_hit(a * mult, _point, mult)
+	return k
 
 func kind() -> String:
 	return "crane"
@@ -446,7 +463,7 @@ func patch_heal(n: float) -> void:
 ## A stun from the finale kit (snagged, crushed, shorted...): whatever it was doing stops, it sags and sparks
 ## and takes extra damage. A short immunity follows each stun. Returns false if it can't be stunned now.
 func kit_stun(secs: float, text: String, col: Color) -> bool:
-	if dead or state in ["off", "intro", "rip", "dying"] or pending_rip: return false
+	if dead or state in ["off", "intro", "rip", "dying", "overtime"] or pending_rip: return false
 	if stun_immune > 0.0 or state == "stunned":
 		if text != "" and combat: combat.float_text(center() + Vector3(0, 2.2, 0), text, col, 44)
 		return false
@@ -694,6 +711,9 @@ func _physics_process(dt: float) -> void:
 	var angry := hp < BOSS_HP * 0.25
 	var speed := 1.35 if phase == 2 else 1.0
 	if pending_rip and state not in ["intro", "rip", "dying"]: _start_rip()
+	if pol:
+		pol.tick(dt)
+		if pol.want_overtime() and state not in ["intro", "rip", "dying", "stunned", "deck", "overtime"] and not Game.input_locked: pol.start_overtime()
 	if not Game.input_locked: _tick_quakes(dt)
 	if fin and state not in ["intro", "dying"] and not Game.input_locked: fin.tick(dt)
 	match state:
@@ -839,6 +859,8 @@ func _fight(dt: float, hero: Vector3, hero_flat: Vector3, to_hero: Vector3, hd: 
 			if stun_t <= 0.0: state = "idle"; st_t = 0.6; stun_immune = Finale.STUN_IMMUNE; Snd.at("crane_warn", center(), 0, 0.0)
 		"shutter":
 			if st_t <= 0.0: state = "idle"; st_t = 0.5
+		"overtime": pol.step_overtime(dt)
+		"deck": pol.step_deck(dt)
 		"idle":
 			if phase == 1: pitch += (0.55 - pitch) * (1.0 - exp(-2.0 * dt))
 			else: jib_h += (JIB_UP - jib_h) * (1.0 - exp(-3.0 * dt))
@@ -862,6 +884,7 @@ func _pick_attack(speed: float, angry: bool) -> void:
 		opts = ["sweep", "sweep", "spray"]
 		if _bots_in_arena() < 3: opts.append("crew")
 		if angry and not no_feel: opts.append("quake"); opts.append("quake")
+		if angry and pol and pol.can_deck(): opts.erase("quake"); opts.append("deck"); opts.append("deck")
 		if fin and fin.can_shutter(): opts.append("shutter")
 		if fin and fin.shut_t > 0.0: opts.erase("spray")     # the rivet port is behind the plate
 	var nxt: String = opts.pick_random()
@@ -869,6 +892,7 @@ func _pick_attack(speed: float, angry: bool) -> void:
 		var others := opts.filter(func(o): return o != nxt)
 		if not others.is_empty(): nxt = others.pick_random()
 	if force_next == "shutter" and not (fin and fin.can_shutter()): nxt = "sweep" if phase == 2 else nxt
+	elif force_next == "deck" and not (pol and pol.can_deck()): pass     # (no Live Deck before Overtime)
 	elif force_next != "" and not (force_next in ["sweep", "quake", "shutter"] and phase == 1) and not (force_next == "slam" and phase == 2): nxt = force_next
 	last_attack = nxt; state = nxt
 	match nxt:
@@ -878,6 +902,7 @@ func _pick_attack(speed: float, angry: bool) -> void:
 		"spray": st_t = 0.8; sprays = 2 if (phase == 2 or angry) else 1
 		"crew": st_t = 1.2
 		"shutter": st_t = 0.7; fin.shutter_down()
+		"deck": pol.start_deck()
 		"quake":
 			state = "quake_wind"; st_t = 1.1
 			Game.combat_event.emit("boss_quake", position)
@@ -986,6 +1011,7 @@ func _start_rip() -> void:
 	Snd.at("crane_warn", center(), 4, 0.0)
 	eye_mat.emission = Color(1, 0.4, 0.08)
 	_fan_hide()
+	if pol: pol.on_rip()
 	if not no_feel:
 		# the turning point lands as a beat: a slow-motion roar, the turret reels
 		FX.slow(0.35, 0.7); FX.shake(1.2)
@@ -1043,6 +1069,7 @@ func _rip(dt: float, to_hero: Vector3) -> void:
 			_alarm_on()
 			Snd.at("zone_alarm", position, -2, 0.0)
 		Game.combat_event.emit("boss_phase2", position)
+		if pol: pol.on_phase2()
 		if not no_repair: _toss_repair()
 		if fin: fin.phase2()
 		rail_path.visible = true; _rail_lock(false); _rail_on(true); rail_cd = 0.0
@@ -1090,6 +1117,7 @@ func _start_dying() -> void:
 	Snd.at("crane_warn", center(), 4, 0.0); Snd.at("boss_defeat", center(), 6, 0.0)
 	FX.stop(0.15); FX.shake(1.5)
 	Game.boss_health.emit(NAME, 0.0)
+	if pol: pol.on_dying()
 
 ## Returns true once the crane is gone.
 func _dying(dt: float) -> bool:
@@ -1127,6 +1155,7 @@ func _dying(dt: float) -> bool:
 		for c in crates: if is_instance_valid(c): c.smash(true)
 		crates.clear()
 		rotation.z = 0.0
+		if pol: pol.on_dead()
 		_hide(); dead_at.emit(at)
 		return true
 	return false
