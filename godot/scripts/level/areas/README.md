@@ -14,6 +14,11 @@ in final coordinates:
   the arrival lines, "Clear the bots off ..." objectives, no plaza banter over the drum chase, and four finds (the
   Tootle Cart, the clock-gallery lookout, the sky-fish weigh-in scale, the stowaway's shelf on Pier A; live parts in
   `plaza/plaza_polish.gd`); `--no-plaza-polish`, `--no-plaza-fight-polish`, `--no-plaza-discoveries`
+- `w_terrace_polish.gd` the Market Terrace and Roof Gardens polished for a first-time player: a terrace objective that
+  no longer repeats the lift ride, waves that wait for the arrival lines, "Clear the bots ..." objectives, the
+  double-jump / glide / hook-swing tips moved to where they are needed, and four finds (Auntie Cog's steamer, the
+  pepper sack, the topiary roller, the koi feeder; live parts in `terrace/terrace_polish.gd`); `--no-terrace-polish`,
+  `--no-terrace-fight-polish`, `--no-terrace-discoveries`
 - `w_secrets.gd` optional traversal secrets (wall-kick flue, slide-under sign, twin-line rail hop, pop line),
   each with a cache and a washer; `--no-secrets` leaves them out
 - `x_chaos.gd`   panic leftovers scattered inside the areas (`layout/scatter.gd` checks each against the geometry)
