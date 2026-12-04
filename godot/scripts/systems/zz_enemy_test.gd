@@ -609,6 +609,9 @@ func _ap_style(dt: float, best: Node3D, bd: float, mel: bool) -> bool:
 	if c.current != pick and ap_style_t <= 0.0: c.equip(pick); ap_style_t = 0.5
 	# wrench anything on the ground in reach (taps, so the combo runs)
 	var close: bool = bd < 2.6 and not flier
+	# close in on a ground bot a few metres off to wrench it (not a fusing roller), then fight on from there
+	if not flier and bd < 6.5 and bd > 2.0 and best.get("state") != "fuse" and not walled:
+		_ap_hold("move_forward", true); _ap_hold("move_back", false)
 	# the Vent Lance: let go of fire for a frame once hot
 	if ap_vent_rel > 0:
 		ap_vent_rel -= 1; _ap_hold("fire", false)

@@ -123,6 +123,6 @@ func _exit_tree() -> void:
 		t, ft, presses, switches, c.vents if c else 0, c.punches if c else 0, c.airbursts if c else 0, c.locked_volleys if c else 0,
 		slams, parries, close_calls, finishers, swings])
 	var extra := ""
-	if c and "c24" in c and c.c24: extra = " | c24 " + str(c.c24.stats)
+	if ResourceLoader.exists("res://scripts/combat24.gd"): extra = " | c24 " + str(load("res://scripts/combat24.gd").stats)
 	print("[c24] stiff melee dropped %d press->swing %.3f s | fire with nothing near the crosshair %.1f s | hull lost %d%s" % [
 		dropped, melee_delay / maxf(1.0, melee_delays), idle_fire, c.dmg_taken if c else 0, extra])
