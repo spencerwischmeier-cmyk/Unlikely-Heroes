@@ -647,7 +647,6 @@ func _ap_rings(pp: Vector3, _dt: float) -> bool:
 ## (the spire lookout) it leans into the crank against the gusts, wrenches it at point blank and never dodge-dashes.
 var perch := false
 var act_zone := false
-var zone_spot := Vector3.ZERO     # zone mode: where Vesk was put into the zone (raised decks: put back here after a fall)
 
 ## zone mode: a story fight on a raised deck with open drops round it (the Roof Gardens, 8.8 m up)
 func _raised_zone() -> bool:
