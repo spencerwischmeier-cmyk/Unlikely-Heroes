@@ -50,6 +50,10 @@ in final coordinates:
 - `y_terrace_look.gd` the Market Terrace look (tile mosaics, light pools, Parasol Lane, lantern crown, planters,
   flower cart) and the Rooftop Run (spring awning, ladder ledge grab, Lantern Line), `--no-terrace-look`,
   `--no-rooftop-run`
+- `x_geo23.gd` collision and fall QA fixes found with `systems/zz_geo_probe.gd` (`--geo-probe` sweep, `--geo-log`,
+  `--gp-gates`): Signal Mast dish deck (bridge rails at the spiral catwalk corner, a boom bar over the locked dish
+  rail, the fourth-ledge catch), Roof Gardens edge hedges and a boom bar on the Gardens Express mouth, Pier A's rail
+  mouth and dead west gap, the Dock Plaza lift gate and arch edges (`level/rail_bar.gd` is the boom bar); `--no-geo23`
 - `zz_panic.gd`  citizens, air traffic, evacuation, sirens
 - `zz_wayfind.gd` wayfinding route cues: painted chevrons, bunting, amber glints on hooks/rail starts (no colliders;
   the beacons and Dodger's glance live in `systems/wayfinding.gd`), `--no-wayfinding`
