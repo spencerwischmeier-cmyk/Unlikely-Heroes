@@ -63,6 +63,11 @@ var new_sfx_off := OS.get_cmdline_user_args().has("--no-new-sfx")
 ## callouts. `--no-new-voice2` leaves them as subtitles only (a chirp for Dodger), as before.
 const NEW_VOICE2 := ["junk_", "dodger_hoarder", "dodger_scatter"]
 var new_voice2_off := OS.get_cmdline_user_args().has("--no-new-voice2")
+## Dodger's Spot Welder and Crew Chief callouts (2026-12-04, art/voice_dodger_fight_calls.py). `--no-new-voice3`
+## leaves them as subtitles only, as before.
+const NEW_VOICE3 := ["dodger_welder", "dodger_vent", "dodger_chief", "dodger_rally", "dodger_dazed", "dodger_down",
+	"dodger_shield", "dodger_medic", "dodger_fried", "dodger_flattened"]
+var new_voice3_off := OS.get_cmdline_user_args().has("--no-new-voice3")
 ## the second 2026-11-29 pass (art/sfx_new_features2.py): bot hit reactions and deaths (hr_*, chars/hit_react.gd)
 ## and the Market Terrace (mk_*, level/terrace/terrace_audio.gd and the spring awning). `--no-new-sfx2` mutes
 ## them; callers fall back to what they played before (Snd.alt).
@@ -79,6 +84,7 @@ func alt(n: String, fallback: String) -> String:
 func has_voice(id: String) -> bool:
 	if new_sfx_off and is_new(id, NEW_VOICE): return false
 	if new_voice2_off and is_new(id, NEW_VOICE2): return false
+	if new_voice3_off and is_new(id, NEW_VOICE3): return false
 	return ResourceLoader.exists("res://audio/voice/%s.ogg" % id)
 var muted := {}
 func _init() -> void:

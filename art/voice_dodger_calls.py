@@ -52,8 +52,10 @@ if __name__ == '__main__':
     # add (or refresh) the kinds in the "dodger" block of script.json, keeping its one-kind-per-line layout
     p = f'{OUT}/script.json'
     lines = open(p, encoding='utf-8').read().split('\n')
-    lines = [l for l in lines if not any(l.startswith(f' "{k}": ') for k in L)]
+    # only inside the "dodger" block: other blocks share kind names (vesk "crack" was once wiped this way)
     a = lines.index('"dodger": {'); b = lines.index('},', a)
+    lines[a + 1:b] = [l for l in lines[a + 1:b] if not any(l.startswith(f' "{k}": ') for k in L)]
+    b = lines.index('},', a)
     if not lines[b - 1].endswith(','): lines[b - 1] += ','
     add = [f' "{k}": {json.dumps(v, ensure_ascii=False)},' for k, v in L.items()]
     add[-1] = add[-1][:-1]
