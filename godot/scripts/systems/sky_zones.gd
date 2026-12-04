@@ -9,6 +9,8 @@ extends Node
 ##                  and draws its `squads` entry in (to the deck). Aligning the dish zaps what is left.
 ## The story (story.gd) hands thrown switches here through the zone's `driver` key. `--no-skyzones` turns it
 ## all off (the zones then play as before). `--skyzones-log` prints each step.
+## Late polish (`--no-late-polish` turns it off): Dodger calls the first jammed breaker, points on to the next
+## pier after the first turbine comes online, and sends Vesk up the spire catwalk for the last crank.
 
 const Device := preload("res://scripts/device.gd")
 
@@ -26,6 +28,8 @@ var tb: Array = []              # per turbine: { i, sw, z, state: idle|spin|onli
 var built := false
 var upd_t := 0.0
 var demo := false
+var polish := not OS.get_cmdline_user_args().has("--no-late-polish")
+var said_jam := false
 
 static var _bulb: SphereMesh
 static var _bulb_mat: StandardMaterial3D
@@ -185,6 +189,7 @@ func _spin(s: Dictionary, dt: float, st: Node) -> void:
 			Snd.at("crane_jam_sputter", s.spot, -6, 0.1, 1.0)
 		if not s.said and Game.hud:
 			s.said = true; Game.hud.toast_small("BREAKER JAMMED - KNOCK THAT BOT OFF IT", C_JAM)
+			if polish and not said_jam: said_jam = true; Snd.voice("sky_turbines_jam_1")
 	else:
 		s.prog = minf(1.0, s.prog + dt / maxf(0.1, s.hold))
 	var L: Node = Game.level
@@ -212,6 +217,7 @@ func _online(s: Dictionary, quiet := false) -> void:
 	if snd: snd.pitch_scale = 1.0; Snd.set_db(snd, -9.0)
 	var n := tb.filter(func(x): return x.state == "online").size()
 	if Game.hud and n < tb.size(): Game.hud.toast_small("TURBINE %d ONLINE  (%d/%d)" % [s.i + 1, n, tb.size()], C_ON)
+	if polish and n == 1 and tb.size() > 1: Snd.voice("sky_turbines_next_1")
 	_log("turbine %d online" % s.i)
 	var st: Node = Game.story
 	if st and s.sw and is_instance_valid(s.sw): st.switch_done(s.z, s.sw)
@@ -286,6 +292,7 @@ func _mast_step(done: int, total: int) -> void:
 			if i == lit - 1 and L and L.get("mast_top") != null: FX.ring(Vector3(L.mast_top.x, 8.0 + i * 3.0, L.mast_top.z), C_ON, 1.4)
 		if fx.hum: create_tween().tween_property(fx.hum, "pitch_scale", lerpf(0.72, 0.95, float(done) / total), 0.8)
 	Snd.play("mast_relay_click", -4, 0.0)
+	if polish and done == total - 1 and total > 1: Snd.voice("sky_mast_spire_1")
 	if Game.hud and done < total:
 		Game.hud.toast_small(("DISH %d/%d - SIGNAL CRACKLING" if done == 1 else "DISH %d/%d - LAST CRANK IS UP THE SPIRE") % [done, total], C_ON)
 

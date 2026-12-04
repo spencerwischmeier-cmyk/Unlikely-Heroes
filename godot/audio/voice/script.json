@@ -300,5 +300,10 @@
  ["lib_mole_tip_terrace","shopkeeper","[warm] You saved my shop! Here. Peek in the gull's nest above the top tier. Shiny!"],
  ["lib_goat_tip_gardens","tourist","[excited] Dude, race the parcel drone from here to the Mast. Beat it, get paid!"],
  ["lib_bird_tip_mast","traveller","[conspiratorial] That chimney by the north deck? Kick wall to wall, right up!"]
+],
+"latezones": [
+ ["sky_turbines_jam_1","dodger","[urgent] Bot on the breaker! Bonk it off or the spin-up stalls!"],
+ ["sky_turbines_next_1","dodger","[cheerful] One spinning! The next breaker's out on the far pier. Ride the rail!"],
+ ["sky_mast_spire_1","dodger","[excited] Last crank's up top! Round and round the spire catwalk. Go, go!"]
 ]
 }
