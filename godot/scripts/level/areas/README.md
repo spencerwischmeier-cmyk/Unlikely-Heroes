@@ -57,8 +57,10 @@ in final coordinates:
 - `x_geo26.gd` collision and fall QA, second pass (the probe now steps physics at the real rate and pre-screens clear
   runs, so `--gp-islands` covers every island, route deck and sky-route station): Dock Plaza north slots beside the
   approach walkway railed and the clock balcony plinths made one round collider each, Market Terrace edge stalls backed,
-  a lift gate on the Relay Pylon's lift gap, the Signal Mast fourth-ledge catch rails shown at their collider height,
-  lift gates in step with their lift; `--no-geo26`
+  Pier B and Pier C railed (gaps where rails, hooks, the lift, a pickup or a neighbouring deck meet the edge), raised
+  guard sections behind climbable props at railed drops, lift gates on the Relay Pylon's lift gap and the Crane Yard
+  gate island's pallet gap, the Signal Mast fourth-ledge catch rails shown at their collider height, lift gates in step
+  with their lift; `--no-geo26`
 - `zz_panic.gd`  citizens, air traffic, evacuation, sirens
 - `zz_wayfind.gd` wayfinding route cues: painted chevrons, bunting, amber glints on hooks/rail starts (no colliders;
   the beacons and Dodger's glance live in `systems/wayfinding.gd`), `--no-wayfinding`
