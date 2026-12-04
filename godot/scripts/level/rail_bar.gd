@@ -16,10 +16,11 @@ var dock := Vector3.ZERO
 var mv: Dictionary = {}      # geo26: the level's mover entry; where the lift is this step (see lift_pos)
 var w := 2.0                 # arm length (along local -x)
 const OPEN_R := 2.0
+var open_r := OPEN_R         # geo26: per gate (the yard's sideways pallet opens only when it's nearly docked)
 
 func _physics_process(dt: float) -> void:
 	var locked: bool
-	if mover: locked = lift_pos().distance_to(dock) > OPEN_R
+	if mover: locked = lift_pos().distance_to(dock) > open_r
 	elif level == null or rail < 0 or rail >= level.rails.size(): return
 	else: locked = level.rails[rail].locked
 	if locked:

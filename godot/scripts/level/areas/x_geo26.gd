@@ -301,7 +301,6 @@ static func _edge_rails(L, n: String) -> void:
 				if (t1 - run_from) * len >= 1.0:
 					var pa := a.lerp(b, run_from) - out * i; var pb := a.lerp(b, t1) - out * i
 					Geo23.rail(L, Vector3(pa.x, y, pa.y), Vector3(pb.x, y, pb.y), true, true, root)
-					if dbg: print("[geo26]   rail %s -> %s" % [pa, pb])
 					segs += 1
 					made.append([pa, pb])
 				run_from = -1.0
@@ -343,7 +342,6 @@ static func _prop_guards(L, root: Node3D, r: Rect2, y: float, segs: Array) -> vo
 			if t1 - t0 < 0.3: continue
 			if not spans.has(k): spans[k] = []
 			spans[k].append(Vector2(t0, t1))
-			if OS.get_cmdline_user_args().has("--geo-probe"): print("[geo26]   guard for %s top %.2f at %s" % [b.get_parent().name, top, c])
 	for k in spans:
 		var a: Vector2 = segs[k][0]; var u: Vector2 = (segs[k][1] - a).normalized()
 		for sp: Vector2 in _merge(spans[k]):
@@ -364,6 +362,7 @@ static func _yard_gate(L) -> void:
 	var dock: Vector3 = par.to_global(pal.a) if par else pal.a
 	var bar: Node3D = Geo23.boom(L, Vector3(gi.end.x, 0.0, dock.z + 2.5), -PI / 2, 5.0, -1)
 	bar.name = "PalletGate"
+	bar.open_r = 0.8         # it slides sideways: open only while its edge is within ~1.2 m of the island
 	bar.mover = pal.body
 	bar.dock = dock
 

@@ -192,7 +192,7 @@ func _gates() -> void:
 				for m in L.movers: if m.body == lg.mover: lm = m
 				var lp := (lm.a as Vector3).lerp(lm.b, 0.5 - 0.5 * cos(lm.t / lm.period * TAU))
 				if lg.mover.get_parent() is Node3D: lp = (lg.mover.get_parent() as Node3D).to_global(lp)
-				var near: bool = lp.distance_to(lg.dock) <= lg.OPEN_R
+				var near: bool = lp.distance_to(lg.dock) <= lg.open_r
 				if lg.body.disabled: ups[lg] += 1
 				if lg.body.disabled != near and not lg._player_in_line(): bad[lg] += 1
 		_speed(1.0)
