@@ -250,7 +250,11 @@
  "patchFirst": ["[alarmed] Patch Drone! It's taping that bot back together. Swat the drone first!"],
  "patch": ["[urgent] Patcher! Get the little one!", "[shouting] Cut the tape!", "[alarmed] Medic bot! Hit it first!"],
  "jobSprint": ["[excited] A starter's pad! Hop on and we race the overhead cable to the plaza. Dash on the line to go faster!"],
- "jobGallery": ["[delighted] A pop-up gallery! Cardboard Grudds. [mischievous] Stand on the pad and knock 'em flat before they duck."]
+ "jobGallery": ["[delighted] A pop-up gallery! Cardboard Grudds. [mischievous] Stand on the pad and knock 'em flat before they duck."],
+ "hoarderFirst": ["[alarmed] Scrap Hoarder! Bolts bounce off that junk wall. Get round the side, or wait till it throws!"],
+ "hoarder": ["[urgent] Hoarder! Go round it!", "[urgent] It's hiding behind its junk! Flank it!", "[sly] Wait for the throw, then smack it!"],
+ "scatterFirst": ["[laughing] Ha! Its junk's all over the floor. [urgent] Hit it now!"],
+ "scatter": ["[excited] It's bare! Go!", "[urgent] Scrap's down, get in!"]
 },
 "vesk": {
  "hurt": ["[grunts in pain] Ugh!", "[yelps, angry] Hey!", "[grunts, offended] Rude!", "[pained groan] Oof. My back.", "[angry growl] Watch it, tin can!", "[sharp hiss of pain] Agh, that stings!"],
@@ -300,5 +304,15 @@
  ["lib_mole_tip_terrace","shopkeeper","[warm] You saved my shop! Here. Peek in the gull's nest above the top tier. Shiny!"],
  ["lib_goat_tip_gardens","tourist","[excited] Dude, race the parcel drone from here to the Mast. Beat it, get paid!"],
  ["lib_bird_tip_mast","traveller","[conspiratorial] That chimney by the north deck? Kick wall to wall, right up!"]
+],
+"junk_opening": [
+ ["junk_hornet_1","dodger","[alarmed, shouting] A flyer! Your wrench won't reach it. Shoot it down!"],
+ ["junk_route_1","dodger","[eager, pointing the way] The plaza's down the old tram line! Jump the gap, or grab the cable and ride it in."],
+ ["junk_roof_dodger","dodger","[gleeful] Somebody stashed crates on the tram roof! [sly] Finders keepers."],
+ ["junk_roof_vesk","vesk","[mildly surprised] Huh. Somebody's stash. [smug, quiet] Finders keepers."],
+ ["junk_clank_vesk","vesk","[satisfied chuckle] Ha. [smug] Knew that thing still owed me."],
+ ["junk_clank_dodger","dodger","[cheering] Jackpot! [teasing] Vesk, you're a natural at vandalism."],
+ ["junk_reveal_1","dodger","[gasps, awestruck] Whoa! Vesk, look! That beam on the mast. [excited] That's the signal!"],
+ ["junk_reveal_2","vesk","[dry, unimpressed] Course it's on top of something tall."]
 ]
 }
