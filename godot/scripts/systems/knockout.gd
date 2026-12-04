@@ -1,6 +1,8 @@
 extends CanvasLayer
 ## Running out of hull: the world slows, the screen fades to black, Vesk is patched up at the last
 ## checkpoint and it fades back in (instead of snapping him there mid-hit). Bots hold still meanwhile.
+## UX pass (`--no-ux-pass` off): a small card says what happened as it fades back in ("PATCHED UP" at the
+## last checkpoint, and that sprockets and finds are kept), so the jump in place doesn't read as a glitch.
 
 var fade: ColorRect
 var busy := false
@@ -25,6 +27,8 @@ func _downed() -> void:
 	if Game.combat: Game.combat.revive()
 	await get_tree().create_timer(0.4, false, false, true).timeout
 	Game.input_locked = false
+	if not OS.get_cmdline_user_args().has("--no-ux-pass") and Game.hud and Game.hud.has_method("toast"):
+		Game.hud.toast("PATCHED UP", "Back at the last checkpoint. Sprockets and finds kept.", Color(1.0, 0.75, 0.45), 3.0, "hull")
 	var tw2 := create_tween().set_ignore_time_scale(true)
 	tw2.tween_property(fade, "color:a", 0.0, 0.5).set_ease(Tween.EASE_OUT)
 	await tw2.finished

@@ -164,8 +164,21 @@ func _selftest_shop() -> void:
 	tap.call(b.button, Vector2(0, -40))
 	await get_tree().process_frame
 	var drag_safe := not Game.has(b.id)
-	var ok := picked_only and bought and drag_safe
-	print("[touch-selftest] shop %s  first tap picks only=%s second tap buys=%s drag never buys=%s" % ["PASS" if ok else "FAIL", picked_only, bought, drag_safe])
+	# the real shop pauses the game: its BACK button must still show and close it
+	g._close()
+	await get_tree().process_frame
+	g._open(0, true)
+	for i in 10: await get_tree().process_frame
+	var back_shown := _visible_buttons().has("close")
+	var to_screen := pad.get_global_transform_with_canvas()
+	_fake_touch(5, to_screen * _btn_pos(buttons.close), true)
+	for i in 4: await get_tree().process_frame
+	_fake_touch(5, to_screen * _btn_pos(buttons.close), false)
+	for i in 4: await get_tree().process_frame
+	var back_closes: bool = g.open_i < 0 and not get_tree().paused
+	if not back_closes: g._close()
+	var ok := picked_only and bought and drag_safe and back_shown and back_closes
+	print("[touch-selftest] shop %s  first tap picks only=%s second tap buys=%s drag never buys=%s paused BACK shown=%s closes=%s" % ["PASS" if ok else "FAIL", picked_only, bought, drag_safe, back_shown, back_closes])
 	get_tree().quit()
 
 func _fake_touch(i: int, at: Vector2, down: bool) -> void:
@@ -224,6 +237,8 @@ func _place_subs() -> void:
 
 ## which buttons show right now
 func _mode() -> String:
+	# Gizmart pauses the game while it is open: its BACK button has to show then (it was hidden: no way out on touch)
+	if get_tree().paused and not in_cutscene and _shop_open(): return "shop"
 	if in_cutscene or get_tree().paused: return "off"
 	if Game.input_locked: return "shop"
 	if Game.player == null: return "off"
@@ -234,6 +249,12 @@ func _visible_buttons() -> Array:
 		"play": return ["jump", "fire", "dash", "melee", "use", "weapon", "pause"] + (["ping"] if _ping_on() else [])
 		"shop": return ["close"]
 	return []
+
+var _shop_node: Node
+func _shop_open() -> bool:
+	if _shop_node == null or not is_instance_valid(_shop_node):
+		_shop_node = Game.main.get_node_or_null("Gizmart") if Game.main else null
+	return _shop_node != null and int(_shop_node.get("open_i")) >= 0
 
 ## systems/dodger_ping.gd, once Dodger is flying with Vesk
 var _ping_node: Node
