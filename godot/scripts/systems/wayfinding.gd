@@ -73,8 +73,15 @@ func goals() -> Array:
 	if st.active:
 		if kind != "activate": return []
 		var out := []
+		var list: Array = z.get("switches", [])
 		for sw in st.switches:
-			if is_instance_valid(sw) and not sw.dead: out.append(sw.global_position)
+			if not is_instance_valid(sw) or sw.dead: continue
+			var k := int(sw.get_meta("index", -1))
+			var g: Vector3 = sw.global_position
+			if k >= 0 and k < list.size(): g = _switch_via(g, list[k].get("via", []))
+			var dup := false
+			for o in out: if (o as Vector3).distance_to(g) < 1.0: dup = true
+			if not dup: out.append(g)
 		return out
 	return [_via_or_goal(z)]
 
@@ -91,6 +98,18 @@ func _via_or_goal(z: Dictionary) -> Vector3:
 		var v: Vector3 = vias[via_i]
 		if p.distance_to(v) < 4.0 or p.distance_to(g) < v.distance_to(g) - 4.0: via_i += 1
 		else: return v
+	return g
+
+## a switch that sits across a route (a rail out to another pier, the spire catwalk): its beacon stands on the
+## route's way-in first (the switch's `via` points, final coordinates, set by level/areas/x_sky_polish.gd) until
+## Vesk is at it, past it (closer to the switch than it is) or already climbing above it toward a higher switch
+func _switch_via(g: Vector3, vias: Array) -> Vector3:
+	if off or vias.is_empty() or Game.player == null: return g
+	var p: Vector3 = Game.player.global_position
+	for v: Vector3 in vias:
+		if p.distance_to(v) < 4.0 or p.distance_to(g) < v.distance_to(g) - 4.0: continue
+		if g.y > v.y + 2.0 and p.y > v.y + 0.8: continue
+		return v
 	return g
 
 ## The point the HUD marker and Dodger Ping aim at (2 m above the goal), or null.
