@@ -367,5 +367,17 @@
  ["tp_topiary_1","dodger","[snickering] Someone clipped a hedge into a Scrap Roller. [mischievous] Give it a haircut!"],
  ["tp_topiary_2","vesk","[satisfied grunt] There. Now it's a duck."],
  ["tp_koi_1","dodger","[cooing] Look at them go! [surprised laugh] Hey, that one's spitting sprockets. Good fishy."]
+],
+"yard_polish": [
+ ["yp_phone_1","dodger","[listening in, delighted] Crossed line! Someone in the yard just ordered forty pizzas. [giggles] Extra bolts."],
+ ["yp_phone_2","vesk","[dry] Put it on Grudd's tab."],
+ ["yp_perch_1","dodger","[uneasy] Vesk? That big crane over the yard. [nervous] Was it pointing at us before?"],
+ ["yp_perch_2","vesk","[dismissive] It's a crane. It points at everything."],
+ ["yp_clock_1","dodger","[reading, gleeful] Clocked in: Vesk. Job: intruder. Overtime: yes!"],
+ ["yp_clock_2","vesk","[grumbling] Pays better than the junkyard."],
+ ["yp_unit_1","dodger","[whispering] It's Unit Forty-Two! In the quench tank. On his break."],
+ ["yp_unit_2","vesk","[low, conspiratorial] We never saw you."],
+ ["yp_box_1","dodger","[reading, amused] Suggestions: more breaks. Fewer cranes. [deadpan] Please send help."],
+ ["yp_row_half","dodger","[breathless, urgent] Half of them down! Here, a repair cell. More coming!"]
 ]
 }
