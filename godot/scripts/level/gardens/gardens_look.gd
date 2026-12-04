@@ -478,6 +478,7 @@ class GrassSeeder extends Node3D:
 			mi.visibility_range_end = 45.0; mi.visibility_range_end_margin = 6.0
 			add_child(mi)
 			total += xfs.size()
+		Game.mem_mark("garden grass")
 		print("[gardens-look] grass: %d tufts on %d lawns in %.1f ms" % [total, lawns.size(), (Time.get_ticks_usec() - t0) / 1000.0])
 
 	static func _tuft_mesh() -> ArrayMesh:

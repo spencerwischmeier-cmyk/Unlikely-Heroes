@@ -443,6 +443,7 @@ func _group_mm(c: Array, groups: Dictionary, need: Dictionary) -> bool:
 	return true
 
 func _merge() -> void:
+	Game.mem_mark("batcher starts")
 	var t0 := Time.get_ticks_msec()
 	var groups := {}
 	var moved := 0
@@ -546,6 +547,7 @@ func _merge() -> void:
 	_jobs = []; _arr_cache.clear(); _arr_uses.clear()
 	if log_on: print("[batch] timings: group %d ms, fetch %d ms, build+upload %d ms" % [t_group, t_fetch, t_build])
 	if log_on: print("[batch] %d batches replace %d of %d pieces (%d moved/hidden, skipped) in %d ms" % [made, dropped, n_cands, moved, Time.get_ticks_msec() - t0])
+	Game.mem_mark("batcher done")
 	_mkeys.clear()
 	if not OS.get_cmdline_user_args().has("--batch-why"): refs = {}
 	done = true

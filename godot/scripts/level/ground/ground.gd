@@ -83,6 +83,7 @@ func _physics_process(_dt: float) -> void:
 	set_physics_process(false)
 	var t0 := Time.get_ticks_msec()
 	_dress()
+	Game.mem_mark("ground dress")
 	if stats: print("[ground] dressed in %d ms" % (Time.get_ticks_msec() - t0))
 	if OS.get_cmdline_user_args().has("--floor-audit"): _audit()
 
