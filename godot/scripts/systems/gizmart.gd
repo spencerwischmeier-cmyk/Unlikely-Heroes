@@ -10,15 +10,16 @@ extends Node
 ## Touch: drag the rows to scroll; tap a row to pick it, tap it again to buy (a drag never buys); BACK leaves.
 
 const ITEMS := {
-	"scatter_bloom": { name = "SCATTER BLOOM", price = 300, kind = "Weapon",
+	"scatter_bloom": { name = "SCATTER BLOOM", price = 500, kind = "Weapon",
 		desc = "Fires a fan of petal-shaped shrapnel. Close range, big bloom. Point-blank blasts shove bots back." },
-	"thump_lobber": { name = "THUMP LOBBER", price = 600, kind = "Weapon",
+	"thump_lobber": { name = "THUMP LOBBER", price = 1000, kind = "Weapon",
 		desc = "Lobs bouncing thump-bombs over cover. Arcs, bounces, thumps. {fire} again to pop it in the air." },
-	"seeker_hive": { name = "SEEKER HIVE", price = 900, kind = "Weapon",
+	"seeker_hive": { name = "SEEKER HIVE", price = 1500, kind = "Weapon",
 		desc = "Releases a swarm of homing micro-drones. Hold {fire} to lock on, let go to send them." },
 }
 const RANGE := 2.8
 const Upg := preload("res://scripts/systems/upgrades.gd")
+const Fund := preload("res://scripts/systems/fixit_fund.gd")   # the Fix-It Fund's late donations (`--no-fixit-fund`)
 const MAX_ROWS := 4
 const GizmartActor := preload("res://scripts/chars/gizmart_actor.gd")
 const Device := preload("res://scripts/device.gd")
@@ -166,7 +167,13 @@ func _desc(d: String) -> String:
 
 ## A weapon from ITEMS or an upgrade from systems/upgrades.gd (its price follows the difficulty).
 func _item(id: String) -> Dictionary:
-	if ITEMS.has(id): return ITEMS[id]
+	if ITEMS.has(id):
+		if not Upg.old_prices(): return ITEMS[id]
+		var w: Dictionary = ITEMS[id].duplicate(); w.price = Upg.OLD_PRICES[id]   # --old-prices (A/B)
+		return w
+	if Fund.ITEMS.has(id):
+		var f: Dictionary = Fund.ITEMS[id].duplicate(); f.price = Fund.price(id)
+		return f
 	if not Upg.ITEMS.has(id): return {}
 	var it: Dictionary = Upg.ITEMS[id].duplicate()
 	it.price = Upg.price(id)
@@ -187,7 +194,7 @@ func _buy(id: String) -> void:
 		_vesk_buy_line()
 		Kit.flash(kiosks[open_i].node, "grin", Color(1, 0.9, 0.3), 12.0, 3.0, 0.8)
 		_mood(open_i, "excited", 2.0)
-		info_text = ("%s fitted to Vesk. Nice and snug." if _is_upgrade(id) else "%s added to your arsenal.") % it.name
+		info_text = ("%s fitted to Vesk. Nice and snug." if _is_upgrade(id) else "%s: Skyharbor thanks you. No refunds." if Fund.ITEMS.has(id) else "%s added to your arsenal.") % it.name
 		_fx_buy(id)
 	else:
 		Snd.play("shop_deny", -2)
@@ -303,6 +310,7 @@ func _fill(stock: Array) -> void:
 		var it: Dictionary = _item(id)
 		if it.is_empty(): continue
 		if _is_upgrade(id) and not Upg.available(id): continue
+		if Fund.ITEMS.has(id) and not Fund.available(id): continue
 		var b := Button.new()
 		b.custom_minimum_size = Vector2(W - 56, ROW_H)
 		b.focus_mode = Control.FOCUS_ALL
@@ -510,7 +518,8 @@ func _draw_row(b: Button, id: String) -> void:
 	var sel := b.has_focus()
 	var owned: bool = Game.has(id)
 	var afford: bool = Game.nuts() >= int(it.price)
-	var up := _is_upgrade(id)
+	var gift := Fund.ITEMS.has(id)
+	var up := _is_upgrade(id) or gift
 	var wc: Color = it.color if up else (Game.combat.weapon_color(id) if Game.combat and Game.combat.has_method("weapon_color") else GREEN)
 	var sh: float = shake.get(id, 0.0)
 	var ox := (1.0 - ease) * 60.0 + (10.0 if sel else 0.0) + sin(t * 60.0) * 10.0 * sh
@@ -549,7 +558,7 @@ func _draw_row(b: Button, id: String) -> void:
 		b.draw_set_transform(pc, -0.12, Vector2.ONE)
 		var stamp := Rect2(-70, -22, 140, 44)
 		b.draw_polyline(PackedVector2Array([stamp.position, Vector2(stamp.end.x, stamp.position.y), stamp.end, Vector2(stamp.position.x, stamp.end.y), stamp.position]), Color(0.55, 1, 0.5, 0.9 * a), 3.5, true)
-		HD.text(b, font, Vector2(0, 11), "FITTED" if up else "OWNED", 28, Color(0.6, 1, 0.55), 1, 6, a)
+		HD.text(b, font, Vector2(0, 11), "DONATED" if gift else "FITTED" if up else "OWNED", 28, Color(0.6, 1, 0.55), 1, 6, a)
 		b.draw_set_transform(Vector2.ZERO)
 	else:
 		var bob := sin(t * 3.0 + idx) * 2.0 if sel else 0.0
