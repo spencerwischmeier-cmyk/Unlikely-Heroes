@@ -392,5 +392,13 @@
  ["ws_sign_1","dodger","[curious, conspiratorial] Something shiny under that sign. Dash, then keep holding it - slide!"],
  ["ws_twin_1","dodger","[urgent] That near line's snapped. Hop to the other one before you run out of rail!"],
  ["ws_pop_1","dodger","[excited] That line just stops. Jump right at the end and it'll fling you!"]
+],
+"sky_polish": [
+ ["skp_board_1","dodger","[proud, then realising] Days since last crash: zero! New record. [beat] Wait."],
+ ["skp_board_2","vesk","[dry, deadpan] Frame it."],
+ ["skp_cards_1","dodger","[curious] The turbine crew's card game. [surprised] They walked off mid-hand!"],
+ ["skp_cards_2","vesk","[peeking, unimpressed] Four aces in that one. [dry] Somebody was cheating anyway."],
+ ["skp_radio_1","dodger","[delighted] Request line! [listening, judging] Smooth sky jazz. Four out of ten."],
+ ["skp_radio_2","vesk","[grudging] Leave it on. Beats Grudd."]
 ]
 }
