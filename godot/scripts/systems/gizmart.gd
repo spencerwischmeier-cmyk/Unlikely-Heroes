@@ -355,7 +355,7 @@ func _fill(stock: Array) -> void:
 	if fund_header and rows.size() <= MAX_ROWS: list_h += HEADER_H + ROW_GAP   # (all of it fits: no scroll for the header)
 	scroll.size = Vector2(W - 40, list_h)
 	scroll.scroll_vertical = 0
-	var h := ROWS_Y + list_h + ROW_GAP + 92.0
+	var h := ROWS_Y + list_h + ROW_GAP + (92.0 if not ux else 114.0)   # (ux: room for a two-line info line over the key hints)
 	_anchor(panel, Vector2(0.5, 0.5), Rect2(-W * 0.5, -h * 0.5, W, h))
 	panel.pivot_offset = Vector2(W * 0.5, h * 0.5)
 	wallet_shown = Game.nuts()

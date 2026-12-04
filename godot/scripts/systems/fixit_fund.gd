@@ -20,7 +20,7 @@ extends Node
 const ITEMS := {
 	"fund_fireworks": { name = "HARBOUR FIREWORKS", price = 700, kind = "Gift", icon = "star", color = Color(1.0, 0.55, 0.85), after = "mast",
 		desc = "A donation to the Fix-It Fund. Skyharbor celebrates every win you give it, loudly, in the sky." },
-	"fund_statue": { name = "BRONZE VESK", price = 1300, kind = "Gift", icon = "boss", color = Color(0.95, 0.7, 0.35), after = "mast",
+	"fund_statue": { name = "BRONZE VESK", price = 1300, kind = "Gift", icon = "vesk", color = Color(0.95, 0.7, 0.35), after = "mast",
 		desc = "A donation to the Fix-It Fund. A grateful city puts up a statue of its hero. You're the hero. You're paying." },
 }
 const Upg := preload("res://scripts/systems/upgrades.gd")

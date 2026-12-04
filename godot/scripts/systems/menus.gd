@@ -282,6 +282,8 @@ func _start(continue_game: bool) -> void:
 	Snd.play("ui_select", -4)
 	if continue_game:
 		Game.load_save()
+		# the saved wallet shows as it is, not as "+1,240" just earned (the HUD snaps when it has no last value)
+		if ux and Game.hud and "nut_last" in Game.hud: Game.hud.nut_last = -1
 		_place_at_checkpoint()
 	else:
 		Game.reset_save()
