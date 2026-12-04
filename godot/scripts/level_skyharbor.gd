@@ -704,7 +704,8 @@ func _define_zones() -> void:
 			clear_lines = ["sky_dodger_up_1", "sky_dodger_up_2", "sky_dodger_up_3"], open_gates = ["junk_gate"] },
 		{ id = "plaza", name = "DOCK PLAZA", rect = islands.plaza, objective = "Head out to the Dock Plaza",
 			enter_lines = ["dock_intro_1", "dock_intro_2"], clear_lines = ["dock_clear_1", "dock_clear_2", "dock_clear_3", "sky_plaza_turbines_1"],
-			waves = [{ roller = 3 }, { roller = 2, hornet = 1 }, { roller = 3, hornet = 1 }] },
+			# balance 2026-12-04: the last wave was { roller = 3, hornet = 1 } (weak player lost 0.28 hull on Normal, under the 0.45 curve)
+			waves = [{ roller = 3 }, { roller = 2, hornet = 1 }, { roller = 3, hornet = 2 }] },
 		{ id = "docks", name = "CARGO DOCKS", rect = islands.pier_a, objective = "Cross east to the Cargo Docks",
 			enter_lines = ["cargo_intro"], clear_lines = ["sky_docks_clear_1", "sky_docks_clear_2"],
 			waves = [{ roller = 4 }, { roller = 2, plated = 1 }, { roller = 1, hornet = 2 }], unlock_rails = [R_DOCKS_1, get_meta("rail_depot", -1)] },
