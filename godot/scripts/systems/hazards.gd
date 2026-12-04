@@ -9,6 +9,8 @@ extends Node
 ##   Yard Gate / Container Row   magnet cranes, volt barrels, steam vents, a concrete barricade
 ##   Relay Pylon     a live cable junction, a counterweight on a jib, cable-drum cover (level/hazards/pylon_kinds.gd;
 ##                   the Crew Chief reacts to them, chars/chief_kit.gd; `--no-chief-hazards` leaves the deck bare)
+##   Pier C          volt drums where the turbines' last squad lands (level/areas/x_encounters.gd puts them in the level's
+##                   "hazard_extra" meta: { id: { rect, y, theme, items } } for islands that are no fight zone's rect)
 ## Bots blunder into them too (vents and sprinklers run on a timer during a fight, barrels go up when a bot
 ## blows up beside them, the Plated Roller's return blast sets them off). A kill by a hazard pays the
 ## "env_kill" style bonus ("ENVIRONMENTAL!", systems/fight_reward.gd) and every hazard hit feeds the hit
@@ -120,29 +122,36 @@ func _place() -> void:
 	for z in L.zones:
 		if not LAYOUT.has(z.id): continue
 		if z.id == "mast_pylon" and (OS.get_cmdline_user_args().has("--no-chief-kit") or OS.get_cmdline_user_args().has("--no-chief-hazards")): continue
-		var spec: Dictionary = LAYOUT[z.id]
-		var r: Rect2 = z.rect; var y: float = z.get("y", 0.0)
-		var entry := { rect = r, y = y, items = [], wave = 0 }
-		zones[z.id] = entry
-		var c := r.get_center()
-		for it in spec.items:
-			var kind: String = it[0]
-			var opt: Dictionary = it[2] if it.size() > 2 else {}
-			var want := Vector3(c.x + it[1].x, y, c.y + it[1].y)
-			var at := _fit(kind, want, y, marks, opt)
-			if at == Vector3.INF:
-				skipped += 1
-				if log_on: print("[hazards] skipped %s in %s at %s" % [kind, z.id, want])
-				continue
-			var h := _make(kind, opt)
-			h.setup(self, z.id, spec.theme)
-			h.position = at
-			h.rotation.y = opt.get("yaw", 0.0)
-			root.add_child(h)
-			entry.items.append(h)
-			placed += 1
-			if log_on: print("[hazards] %s %s at %s%s" % [z.id, kind, at.snapped(Vector3(0.1, 0.1, 0.1)), "" if at.is_equal_approx(want) else " (nudged)"])
+		_place_set(z.id, z.rect, z.get("y", 0.0), LAYOUT[z.id], marks)
+	# pieces on an island that is no fight zone's rect, keyed by their own id (level/areas/x_encounters.gd: volt
+	# drums on Pier C, where the turbines' last squad lands); they never count as "in a fight", so a used-up one
+	# comes back on the 15 s rule
+	var extra: Dictionary = L.get_meta("hazard_extra", {})
+	for id in extra:
+		if not zones.has(id): _place_set(id, extra[id].rect, extra[id].y, extra[id], marks)
 	if log_on: print("[hazards] placed %d, skipped %d" % [placed, skipped])
+
+func _place_set(id: String, r: Rect2, y: float, spec: Dictionary, marks: Array) -> void:
+	var entry := { rect = r, y = y, items = [], wave = 0 }
+	zones[id] = entry
+	var c := r.get_center()
+	for it in spec.items:
+		var kind: String = it[0]
+		var opt: Dictionary = it[2] if it.size() > 2 else {}
+		var want := Vector3(c.x + it[1].x, y, c.y + it[1].y)
+		var at := _fit(kind, want, y, marks, opt)
+		if at == Vector3.INF:
+			skipped += 1
+			if log_on: print("[hazards] skipped %s in %s at %s" % [kind, id, want])
+			continue
+		var h := _make(kind, opt)
+		h.setup(self, id, spec.theme)
+		h.position = at
+		h.rotation.y = opt.get("yaw", 0.0)
+		root.add_child(h)
+		entry.items.append(h)
+		placed += 1
+		if log_on: print("[hazards] %s %s at %s%s" % [id, kind, at.snapped(Vector3(0.1, 0.1, 0.1)), "" if at.is_equal_approx(want) else " (nudged)"])
 
 func _make(kind: String, opt: Dictionary) -> Node3D:
 	var h: Node3D

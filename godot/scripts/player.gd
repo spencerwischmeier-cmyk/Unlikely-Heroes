@@ -183,6 +183,12 @@ var skid_puff := 0.0
 var acc_lean := 0.0          # forward/back tilt from speeding up / slowing down
 var _prev_hv := Vector2.ZERO
 var _start_cd := 0.0
+# feel pass 18 (2026-12-04, measured with --feel-probe): letting go of fire while running stops the strafe
+# within ~0.3 s instead of a full second; a wrench swing that turns him toward a bot behind him turns the
+# body over a few frames instead of in one; a big landing's crouch gives way as soon as he runs on; a
+# wrench press during a slam's recovery is kept for when it ends. `--no-feel18`
+var _feel := not _args.has("--no-feel18")
+var yaw_pop := 0.0           # body turn still to show after face_yaw was set outright (decays to zero)
 var _lite_jets: bool = preload("res://scripts/device.gd").lite() and not OS.get_cmdline_user_args().has("--no-lite-extra")
 
 func _ready() -> void:
@@ -287,7 +293,10 @@ func _physics_process(dt: float) -> void:
 	var jump_held := Input.is_action_pressed("jump")
 	if Input.is_action_just_pressed("jump"): jump_buf = 0.14
 	jump_buf -= dt
-	aim_hold = 0.9 if Input.is_action_pressed("fire") else aim_hold - dt
+	if Input.is_action_pressed("fire"): aim_hold = 0.9
+	# feel18: running with the stick after letting go of fire, the strafe hold runs out three times faster
+	elif _feel and wish.length() > 4.0 and Vector2(velocity.x, velocity.z).length() > 3.0: aim_hold -= dt * 3.0
+	else: aim_hold -= dt
 	_combat(dt, wish)
 	land_t = maxf(0.0, land_t - dt * 4.0)
 
@@ -879,7 +888,8 @@ func _combat(dt: float, wish: Vector3) -> void:
 	melee_cd -= dt; combo_window -= dt
 	# a press a moment early (mid-swing) is kept and fires when the swing allows, so combos flow
 	melee_buf -= dt
-	if Input.is_action_just_pressed("melee") and not Game.input_locked: melee_buf = 0.2
+	# (feel18: long enough to outlast the slam's 0.3 s recovery, so a press just after the shockwave swings)
+	if Input.is_action_just_pressed("melee") and not Game.input_locked: melee_buf = 0.35 if _feel else 0.2
 	var melee_go := melee_buf > 0.0 and melee_cd <= 0.0
 	if melee_go: melee_buf = 0.0
 	if melee_go and slam == 0 \
@@ -901,7 +911,9 @@ func _combat(dt: float, wish: Vector3) -> void:
 		var nt: Node3D = combat.nearest_target(global_position, 4.0 if fin else 3.4)
 		if nt:
 			var d: Vector3 = nt.center() - global_position
+			var was := face_yaw
 			face_yaw = atan2(d.x, d.z)
+			if _feel: yaw_pop = clampf(yaw_pop + angle_difference(face_yaw, was), -PI, PI)
 		var lunge := 7.5 if fin else (5.0 if combo == 1 else 5.8)
 		var fwd := Vector3(sin(face_yaw), 0, cos(face_yaw))
 		if grounded:
@@ -1058,7 +1070,8 @@ func _face(dt: float) -> void:
 	turn_rate = lerpf(turn_rate, angle_difference(prev, face_yaw) / maxf(dt, 1e-4), 1.0 - exp(-10.0 * dt))
 	spin_t = maxf(0.0, spin_t - dt)
 	twist = lerpf(twist, 0.0, 1.0 - exp(-11.0 * dt))
-	model.rotation.y = face_yaw + twist - TAU * (1.0 - smoothstep(0.0, 0.3, spin_t)) * (1.0 if spin_t > 0.0 else 0.0)
+	yaw_pop *= exp(-22.0 * dt)
+	model.rotation.y = face_yaw + yaw_pop + twist - TAU * (1.0 - smoothstep(0.0, 0.3, spin_t)) * (1.0 if spin_t > 0.0 else 0.0)
 
 ## Holds the blaster out front with the right arm (the animation set has no gun-holding clips):
 ## the upper arm hangs slightly forward and the forearm and hand point where Vesk aims.
@@ -1096,6 +1109,8 @@ func _animate(dt: float) -> void:
 	melee_t = maxf(0.0, melee_t - dt)
 	land_play = maxf(0.0, land_play - dt)
 	if land_t > 0.55 and land_play <= 0.0 and grounded and speed < 4.0: land_play = 0.3
+	# feel18: once he runs on out of a big landing, drop the crouch clip (no skating in the landing pose)
+	if _feel and land_play > 0.0 and speed > 2.5: land_play = 0.0
 	# pick the animation for what Vesk is doing
 	if apol: apol.pick(dt)
 	elif melee_t > 0.0: _play("melee", 0.06, 3.0)
