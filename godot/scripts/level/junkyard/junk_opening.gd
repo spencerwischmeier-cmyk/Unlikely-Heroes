@@ -63,7 +63,11 @@ func _process(dt: float) -> void:
 	if _route_line > 0.0:
 		_route_line -= 0.1
 		if _route_line <= 0.0:
-			if Snd.voice_queue.is_empty() and not (Snd.voice_player and Snd.voice_player.playing):
+			# stale once the story is past the plaza (it used to slip into the opening of the shift cutscene, in the
+			# quiet of its fade from gameplay, when the cast had been talking non-stop since the launch crank)
+			if Game.story.current_id() not in ["dodger_launch", "plaza"]: _route_line = -1.0
+			elif Game.input_locked: _route_line = 0.5
+			elif Snd.voice_queue.is_empty() and not (Snd.voice_player and Snd.voice_player.playing):
 				_route_line = -1.0
 				say("dodger", "The plaza's down the old tram line! Jump the gap, or grab the cable and ride it in.", "junk_route_1")
 			else: _route_line = 0.5
