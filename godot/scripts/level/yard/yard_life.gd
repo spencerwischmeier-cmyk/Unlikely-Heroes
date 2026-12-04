@@ -233,7 +233,7 @@ func _pa_line(id: String, path: String, force: bool) -> void:
 const LINES := {
 	"yard_pa_1": "Attention, workers. Morale is mandatory. Anyone caught without morale will be issued some.",
 	"yard_pa_2": "Reminder: lunch break has been rescheduled to never. Thank you for your cooperation.",
-	"yard_pa_3": "Employee of the month: the Crane Bot. Again. Try harder, everybody else.",
+	"yard_pa_3": "Employee of the Week: the Crane Bot. Again. Employee of the Month: me. Obviously. Try harder, everybody else.",
 	"yard_pa_4": "Workers are reminded that the smelter is not a hot tub. I am looking at you, Unit Forty-Two.",
 	"yard_pa_5": "Safety tip: if you are on fire, please be on fire more quietly.",
 	"yard_pa_6": "The suggestion box has been moved. It is now inside the smelter.",
