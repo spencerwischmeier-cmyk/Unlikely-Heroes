@@ -10,7 +10,9 @@ extends Node
 ## The story (story.gd) hands thrown switches here through the zone's `driver` key. `--no-skyzones` turns it
 ## all off (the zones then play as before). `--skyzones-log` prints each step.
 ## Late polish (`--no-late-polish` turns it off): Dodger calls the first jammed breaker, points on to the next
-## pier after the first turbine comes online, and sends Vesk up the spire catwalk for the last crank.
+## pier after the first turbine comes online, and sends Vesk up the spire catwalk for the last crank. Each
+## breaker gets a painted keep-clear ring the size of the jam radius, lit with the turbine's state (amber while
+## it spins up, flashing red when a bot jams it, cyan once online), so "keep bots off the breaker" has a shape.
 
 const Device := preload("res://scripts/device.gd")
 
@@ -35,6 +37,8 @@ static var _bulb: SphereMesh
 static var _bulb_mat: StandardMaterial3D
 static var _cable_mat: StandardMaterial3D
 static var _unit: BoxMesh
+static var _ring: TorusMesh
+var ring_mm: MultiMesh
 
 func _ready() -> void:
 	var a := OS.get_cmdline_user_args()
@@ -94,6 +98,7 @@ func _setup() -> void:
 		tb.append({ i = i, sw = null, z = z, state = "idle", prog = 0.0, hold = float(sws[i].get("hold", 5.0)), jam = false, jam_t = 0.0,
 			said = false, mm = mm, pts = pts, snd = null, node = n, top = Vector3(tp.x, top_y + 1.2, tp.z), spot = sp })
 	built = true
+	if polish and not tb.is_empty(): _rings(L)
 	for a in OS.get_cmdline_user_args():     # --skyzones-demo=<0..1>: turbine 1 frozen mid spin-up, turbine 2 online (screenshots)
 		if a.begins_with("--skyzones-demo=") and tb.size() >= 2:
 			demo = true; tb[0].state = "spin"; tb[0].prog = float(a.substr(16)); _online(tb[1], true)
@@ -222,7 +227,33 @@ func _online(s: Dictionary, quiet := false) -> void:
 	var st: Node = Game.story
 	if st and s.sw and is_instance_valid(s.sw): st.switch_done(s.z, s.sw)
 
+## the keep-clear rings: one MultiMesh (3 flat tori) on the bulbs' vertex-colour material, so no new material
+func _rings(L: Node) -> void:
+	if _ring == null:
+		_ring = TorusMesh.new(); _ring.inner_radius = JAM_R - 0.14; _ring.outer_radius = JAM_R; _ring.rings = 32; _ring.ring_segments = 3
+	ring_mm = MultiMesh.new(); ring_mm.transform_format = MultiMesh.TRANSFORM_3D; ring_mm.use_colors = true; ring_mm.mesh = _ring
+	ring_mm.instance_count = tb.size()
+	for s in tb:
+		ring_mm.set_instance_transform(s.i, Transform3D(Basis().scaled(Vector3(1, 0.25, 1)), (s.spot as Vector3) + Vector3(0, 0.06, 0)))
+		ring_mm.set_instance_color(s.i, C_OFF)
+	var mi := MultiMeshInstance3D.new(); mi.name = "SkyBreakerRings"; mi.multimesh = ring_mm; mi.material_override = _bulb_mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; L.add_child(mi)
+
+func _paint_ring(s: Dictionary) -> void:
+	if ring_mm == null: return
+	var c := C_OFF
+	match s.state:
+		"idle":
+			if Game.story and Game.story.active and Game.story.current_id() == "turbines": c = C_OFF.lerp(C_CHARGE, 0.35 + 0.25 * sin(t * 3.0))
+		"spin":
+			c = (C_JAM if fmod(t * 6.0, 2.0) < 1.0 else C_OFF) if s.jam else C_CHARGE * (0.75 + 0.25 * sin(t * 8.0))
+		"online":
+			c = C_ON * 0.6
+	c.a = 1.0
+	ring_mm.set_instance_color(s.i, c)
+
 func _paint(s: Dictionary) -> void:
+	_paint_ring(s)
 	var mm: MultiMesh = s.mm
 	var n: int = mm.instance_count
 	match s.state:

@@ -5,9 +5,10 @@ extends RefCounted
 ##     round it, with gaps where you arrive or leave: the hook chain (east), the dish rail (north), the spiral
 ##     catwalk's bridge (north-east corner) and the hop up from the old fourth ledge (south-west).
 ##   - Mast squads: with the rails up, a roller's shove is no longer a cheap fall, so the dish fight gets a
-##     ground bot per wave besides the hornets (it was four hornets in all: thin, and over in half a minute
-##     once the falls stopped). Tuned so a weak player on Normal loses about one hull, a bit above the
-##     Roof Gardens and in line with the Relay Pylon that follows.
+##     ground bot besides the hornets: guard hornet + roller, first crank 2 hornets + roller, second crank a
+##     hornet (it was four hornets in all: thin, and over in half a minute once the falls stopped). Measured
+##     (weak autoplayer, Normal) at about 1.1 hull, a step above the Roof Gardens and the Relay Pylon.
+##   - Turbines (runtime, systems/sky_zones.gd): keep-clear rings round the breakers and Dodger lines.
 ## `--no-late-polish` leaves all of it out (runtime parts: systems/sky_zones.gd checks the same flag).
 
 const DECK_Y := 20.0
@@ -29,7 +30,7 @@ static func _mast_squads(L) -> void:
 	if m.get("driver", "") != "SkyZones" or not L.islands.has("dish_deck"): return
 	var deck: Rect2 = L.islands.dish_deck
 	m.guards = [{ rect = deck, y = DECK_Y, hornet = 1, roller = 1 }]
-	m.squads = [{ after = 1, island = "dish_deck", y = DECK_Y, hornet = 1, roller = 1 },
+	m.squads = [{ after = 1, island = "dish_deck", y = DECK_Y, hornet = 2, roller = 1 },
 		{ after = 2, island = "dish_deck", y = DECK_Y, hornet = 1 }]
 
 static func _deck_rails(L) -> void:
