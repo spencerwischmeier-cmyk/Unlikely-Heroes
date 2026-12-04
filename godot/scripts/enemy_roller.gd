@@ -14,7 +14,12 @@ extends "res://scripts/enemy.gd"
 ## Pack tactics (`--no-bot-tactics` turns them off): rollers spread round Vesk to come at him from
 ## different sides instead of queueing in a line, and only two commit to a rush at once (one when his
 ## hull is low); the rest prowl a ring about four metres out, revving and hopping, until a slot frees.
-## A roller that takes a hit and survives backs off for a moment, then comes again.
+## A roller that takes a hit and survives backs off for a moment, then comes again. (These were written but never
+## called until foes21 wired them in: chars/foes21.gd, `--no-roller-pack` for the old all-rush.)
+## Prowling on the camera's side (foes21, part of `--no-roller-pack`): a waiting roller keeps to the part of the ring
+## in front of the camera, so rushes come from where the player can see them.
+## Turning (foes21, `--no-turn-weight`): the helmet turns toward where it rolls at a capped rate, and while
+## staggered or backing off it keeps looking at Vesk instead of spinning round to face where it's knocked.
 ## Detour: a roller that rolls into a stall, crate or wall on its way to Vesk (pushing, not getting
 ## closer) peels off along the obstacle for a moment and tries the other way if that is blocked too,
 ## instead of grinding against it for the rest of the fight (`--no-roller-detour` off).
@@ -56,6 +61,8 @@ var detour_t := 0.0
 var detour_dir := Vector3.ZERO
 var detour_n := 0         # detours in a row (flips side each time)
 const RUSH_R := 3.8
+var tac_init := false
+static var _last_commit := -10000
 
 func _ready() -> void:
 	hp = 2.0; max_hp = 2.0; nuts = 4
@@ -82,6 +89,7 @@ func _ready() -> void:
 		add_prop(ant, cyl(0.014, 0.16), Color(0.6, 0.62, 0.66), Vector3(0.05, 0.47, 0), Vector3(0, 0, -0.7), 0.85)
 		bulb_mat = add_prop(ant, ball_mesh(0.05), Color(1, 0.25, 0.12), Vector3(0.1, 0.54, 0), Vector3.ZERO, 0.0, 3.0).material_override
 	roll_snd = randf_range(0.5, 2.0)
+	wait_hop = randf_range(0.5, 2.0)
 	flank = randf_range(-1.0, 1.0); pace = randf_range(0.9, 1.12); sep_t = randf() * 0.2
 
 func center() -> Vector3:
@@ -191,16 +199,26 @@ func _tactics() -> void:
 	var push := 0.0
 	var rushing := 0
 	for b in get_tree().get_nodes_in_group("bots"):
-		if b == self or b.dead or not b.has_method("_launch"): continue
+		if b == self or b.dead or b.get_script() != get_script(): continue
 		var o: Vector3 = (b as Node3D).global_position - pp; o.y = 0
 		if o.length() > 12.0: continue
 		var da := angle_difference(atan2(o.z, o.x), my_a)
 		if absf(da) < 1.3: push += signf(da if absf(da) > 0.01 else flank) * (1.3 - absf(da))
 		if b.state == "fuse" or b.committed: rushing += 1
 	approach_a = my_a + clampf(push, -1.2, 1.2) * 0.8
+	# foes21: a roller waiting its turn prowls the side of the ring Vesk's camera can see (within ~100 degrees of
+	# straight ahead), so the next rush comes from where the player can watch it, not out of their back
+	var cam := get_viewport().get_camera_3d()
+	if cam and not committed:
+		var f := -cam.global_basis.z; f.y = 0
+		if f.length() > 0.1:
+			var fa := atan2(f.z, f.x)
+			approach_a = fa + clampf(angle_difference(fa, approach_a), -1.75, 1.75)
 	var cap := 1 if combat and int(combat.get("hull")) <= 2 else MAX_RUSH
-	if committed: committed = me.length() < RUSH_R + 1.5
-	elif me.length() < RUSH_R + 0.6 and rushing < cap and backoff <= 0.0: committed = true
+	# (the waiting ring is RUSH_R + 0.8 out: a slot opening must be able to pick up a roller prowling on it)
+	if committed: committed = me.length() < RUSH_R + 2.4
+	elif me.length() < RUSH_R + 1.6 and rushing < cap and backoff <= 0.0 and Time.get_ticks_msec() - _last_commit > 650:
+		committed = true; _last_commit = Time.get_ticks_msec()     # (a beat between rushes: never two fuses at once)
 
 func _launch(d: Vector3) -> void:
 	dead = true
@@ -253,13 +271,18 @@ func _physics_process(dt: float) -> void:
 					pop = 0.9; velocity.y = 3.2
 					Snd.at("chars_roller_hop", global_position, -6, 0.15, 0.1)
 					if eye_mat: eye_mat.emission_energy_multiplier = 9.0
+			backoff = maxf(0.0, backoff - dt)
+			var packed := _pack_on()
 			if is_on_floor() and stun <= 0.0:
 				sep_t -= dt
-				if sep_t <= 0.0: sep_t = 0.2; sep = _separation()
+				if sep_t <= 0.0 or (packed and not tac_init):
+					sep_t = 0.2; sep = _separation()
+					if packed: _tactics(); tac_init = true
 				# far off it swings wide to its side, closing in it straightens up and commits
 				var dirn := to.normalized()
 				var side := Vector3(-dirn.z, 0, dirn.x) * flank * clampf((dist - 3.0) / 6.0, 0.0, 0.8)
 				var want := (dirn + side + sep).normalized() * SPEED * pace * (1.15 if dist < 5.0 else 1.0)
+				if packed and dist < 12.0: want = _pack_steer(dirn, dist, dt)
 				if not no_detour: want = _detour(want, dirn, dist, dt)
 				velocity.x = lerpf(velocity.x, want.x, 1.0 - exp(-2.5 * dt))
 				velocity.z = lerpf(velocity.z, want.z, 1.0 - exp(-2.5 * dt))
@@ -292,6 +315,10 @@ func _physics_process(dt: float) -> void:
 	_spin(dt)
 	if bulb_mat: bulb_mat.emission_energy_multiplier = (8.0 if fmod(t, 1.1) < 0.12 else 0.6) if state != "fuse" else (12.0 if sin(t * 50.0) > 0.0 else 0.5)
 	if global_position.y < -40.0: die(true)
+
+## Pack tactics on? (foes21 wired them in; a cracked, angry Plated Roller just charges)
+func _pack_on() -> bool:
+	return Foes21.pack and not no_tactics and not angry
 
 ## Pack steering: back off after a hit; otherwise come in along its own bearing, and if it may not
 ## rush yet, prowl the ring (circling, revving, hopping) until a slot frees.
@@ -348,7 +375,14 @@ func _spin(dt: float) -> void:
 	if sp > 0.05 and ball:
 		var axis := Vector3(velocity.z, 0, -velocity.x).normalized()
 		ball.rotate(axis, sp * dt / 0.55)
-		if cap: cap.rotation.y = lerp_angle(cap.rotation.y, atan2(velocity.x, velocity.z), 1.0 - exp(-12.0 * dt))
+		if cap and Foes21.turn and state != "launched":
+			# foes21: eased at a capped rate; reeling from a hit or backing off it keeps its eye on Vesk
+			var yaw := atan2(velocity.x, velocity.z)
+			if (stun > 0.0 or backoff > 0.0) and player:
+				var tp := player.global_position - global_position
+				yaw = atan2(tp.x, tp.z)
+			cap.rotation.y = Foes21.turn_toward(cap.rotation.y, yaw, 12.0, deg_to_rad(520.0), dt)
+		elif cap: cap.rotation.y = lerp_angle(cap.rotation.y, atan2(velocity.x, velocity.z), 1.0 - exp(-12.0 * dt))
 	# the head leans into the roll and bobs a little while rolling
 	tilt = lerpf(tilt, clampf(sp * 0.05, 0.0, 0.25), 1.0 - exp(-6.0 * dt))
 	if cap and state != "fuse":

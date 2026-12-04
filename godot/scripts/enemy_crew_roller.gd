@@ -2,7 +2,9 @@ extends "res://scripts/enemy.gd"
 ## Work-Crew Roller: a hard-hatted roller that works in a crew of three (see enemy_crew.gd, which
 ## steers them). It rolls to wherever its crew tells it, hammers up barricade sections, and fires
 ## rivets over them with its riveter arm. It doesn't explode; it bumps Vesk if he gets in its way.
-##   Telegraph   before a rivet the arm cocks back and the hat lamp flares for 0.6 s
+##   Telegraph   before a rivet the arm cocks back and the hat lamp flares for 0.6 s; it rises on its toes and
+##               a glint swells where the rivet will leave from, over the barricade (chars/foes21.gd, `--no-rivet-glint`)
+##   Turning     its head turns at a capped rate and keeps facing Vesk while staggered (`--no-turn-weight`)
 ##   Hit         flash, lean, stagger, knockback
 ##   Unstick     rolling into a container or wall on its way, it slides along it (enemy.gd wall_steer(),
 ##               `--no-unstick` off)
@@ -26,6 +28,9 @@ var chat_t := 0.0             # >0 while turned to grumble at a crewmate
 var chat_cd := 0.0
 var chat_dir := Vector3.ZERO
 var backoff := 0.0            # ducks back a step after a hit (the crew reads this)
+var glint: MeshInstance3D     # foes21: the rivet wind-up glint (made on the first wind-up)
+var peek := 0.0               # foes21: up on its toes while winding up
+var turn_max := deg_to_rad(420.0)   # foes21: head turn rate cap (rad/s; the Chief's is lower)
 
 func _ready() -> void:
 	hp = 3.0; max_hp = 3.0; nuts = 5
@@ -138,11 +143,13 @@ func _physics_process(dt: float) -> void:
 	var face := face_dir
 	if shoot_t >= 0.0 or face.length() < 0.1:
 		face = player.global_position - global_position; face.y = 0
-	if sp > 1.0 and shoot_t < 0.0 and build_t <= 0.0: face = flat
+	var reeling := Foes21.turn and stun > 0.0     # knocked back: it keeps its eyes on Vesk, not on where it's sliding
+	if sp > 1.0 and shoot_t < 0.0 and build_t <= 0.0 and not reeling: face = flat
 	_chat(dt)
-	if chat_t > 0.0 and shoot_t < 0.0 and build_t <= 0.0: face = chat_dir
+	if chat_t > 0.0 and shoot_t < 0.0 and build_t <= 0.0 and not reeling: face = chat_dir
 	if cap and face.length() > 0.05:
-		cap.rotation.y = lerp_angle(cap.rotation.y, atan2(face.x, face.z), 1.0 - exp(-8.0 * dt))
+		if Foes21.turn: cap.rotation.y = Foes21.turn_toward(cap.rotation.y, atan2(face.x, face.z), 8.0, turn_max, dt)
+		else: cap.rotation.y = lerp_angle(cap.rotation.y, atan2(face.x, face.z), 1.0 - exp(-8.0 * dt))
 	# arm: hammering, winding up, or resting
 	var arm_x := 0.0
 	if build_t > 0.0:
@@ -156,6 +163,7 @@ func _physics_process(dt: float) -> void:
 		glow = 5.0 + (1.0 - shoot_t / WIND) * 14.0 * (0.6 + 0.4 * sin(t * 40.0))
 		if shoot_t < 0.0: _shoot()
 	for m in lamp_mats: m.emission_energy_multiplier = glow
+	if Foes21.glint: _tick_glint(dt)
 	# bump Vesk if he walks into the crew
 	var dp := player.global_position - global_position
 	if Vector2(dp.x, dp.z).length() < 1.15 and absf(dp.y) < 1.2 and bump_cd <= 0.0:
@@ -190,12 +198,43 @@ func _startle(away: Vector3, k: float) -> void:
 	chat_t = 0.0
 	Snd.at("chars_crew_grumble", center(), -8, 0.2, 0.2)
 
-func _shoot() -> void:
+## Where the rivet leaves from: the riveter's muzzle, lifted to clear the barricade.
+func _rivet_from() -> Vector3:
 	var muzzle: Node3D = model.find_child("crew_muzzle", true, false)
 	var from: Vector3 = muzzle.global_position if muzzle else center() + Vector3(0, 0.3, 0)
-	var to := player.global_position + Vector3(0, 0.9, 0)
 	# rivets go over the barricade: start a little above it
 	from.y = maxf(from.y, global_position.y + 1.7)
+	return from
+
+## foes21 rivet glint: while the riveter cocks it rises on its toes and a glint swells at the spot the rivet
+## will come from (above the barricade, where the rest of the bot can't be seen), white-hot at the end.
+func _tick_glint(dt: float) -> void:
+	var winding := shoot_t >= 0.0 and not dead
+	peek = lerpf(peek, 1.0 if winding else 0.0, 1.0 - exp(-(14.0 if winding else 6.0) * dt))
+	if cap and peek > 0.01: cap.position.y += peek * 0.13
+	if not winding:
+		if glint and glint.visible: glint.visible = false
+		return
+	if glint == null: glint = Foes21.make_glint(self)
+	var k := 1.0 - clampf(shoot_t / WIND, 0.0, 1.0)
+	var pulse := 1.0 if Game.reduce_flash else 1.0 + 0.18 * sin(t * 34.0)
+	var at := _rivet_from() + (player.global_position + Vector3(0, 0.9, 0) - global_position).normalized() * 0.12
+	# never smaller than a few percent of the view at the end, so a far crewmate's tell still reads on a phone
+	var cam := get_viewport().get_camera_3d()
+	var cd := cam.global_position.distance_to(at) if cam else 10.0
+	var sz := maxf(lerpf(0.35, 1.15, k * k) * (model_scale if model_scale > 1.2 else 1.0), cd * lerpf(0.03, 0.11, k * k)) * pulse
+	glint.visible = true
+	glint.global_position = at
+	glint.scale = Vector3(sz, sz, sz)
+
+func die(self_destruct := false) -> void:
+	if glint: glint.visible = false
+	super.die(self_destruct)
+
+func _shoot() -> void:
+	if glint: glint.visible = false
+	var from := _rivet_from()
+	var to := player.global_position + Vector3(0, 0.9, 0)
 	combat.enemy_shot(from, to)
 	FX.sparks(from, Color(1, 0.7, 0.3), 6, 3.0)
 	pop = 0.4

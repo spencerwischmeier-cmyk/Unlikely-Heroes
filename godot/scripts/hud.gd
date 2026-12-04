@@ -881,6 +881,10 @@ func _draw_boss_scrapped() -> void:
 ## shot nobody saw coming gets seen coming (--no-aim-warn: plain chevrons only).
 var no_aim_warn := OS.get_cmdline_user_args().has("--no-aim-warn")
 var _warned := {}       # bot instance id -> true while its off-screen wind-up is flagged (for the test log)
+const _Foes21 := preload("res://scripts/chars/foes21.gd")
+## Winding up at Vesk: aiming a shot (combat's turn system), or (foes21, `--no-fuse-warn`) a Scrap Roller's lit fuse.
+func _winding_up(b: Node) -> bool:
+	return combat.is_aiming(b) or (_Foes21.fuse_warn and b.get("state") == "fuse" and b.has_method("_launch"))
 func _draw_threats() -> void:
 	var st = Game.story if "story" in Game else null
 	var cam := get_viewport().get_camera_3d()
@@ -888,7 +892,7 @@ func _draw_threats() -> void:
 	var list: Array = st.alive if st != null and is_instance_valid(st) and "alive" in st else []
 	# a bot winding up a shot gets its warning even outside a story fight (skirmishes, side bots)
 	if not no_aim_warn and combat and combat.has_method("is_aiming"):
-		var extra := get_tree().get_nodes_in_group("bots").filter(func(x): return combat.is_aiming(x) and not list.has(x))
+		var extra := get_tree().get_nodes_in_group("bots").filter(func(x): return _winding_up(x) and not list.has(x))
 		if not extra.is_empty(): list = extra + list
 	if list.is_empty(): return
 	var vs := threats.size
@@ -915,7 +919,7 @@ func _draw_threats() -> void:
 		var near := clampf(1.0 - dist / 40.0, 0.0, 1.0)
 		var sz := 11.0 + 7.0 * near
 		var al := 0.45 + 0.5 * near
-		var aiming: bool = not no_aim_warn and combat != null and combat.has_method("is_aiming") and combat.is_aiming(b)
+		var aiming: bool = not no_aim_warn and combat != null and combat.has_method("is_aiming") and _winding_up(b)
 		var id: int = b.get_instance_id()
 		if aiming:
 			sz = 19.0 + 5.0 * near + 3.0 * absf(sin(t * 14.0)); al = 1.0

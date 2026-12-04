@@ -9,9 +9,12 @@ extends Node3D
 ## counts as `dead` once all three rollers are down (so story waves can wait on it) and has die().
 ## Behind the barricades the crew doesn't stand like statues: each one shuffles along its slot and
 ## ducks back a step after being hit (`--no-bot-tactics` holds them still as before).
+## Rhythm (chars/foes21.gd, `--no-crew-rhythm`): the gaps between rivets vary round the same average and the
+## next shooter is any crewmate but the last one, instead of strict turns on a metronome.
 
 const Member := preload("res://scripts/enemy_crew_roller.gd")
 const Barricade := preload("res://scripts/crew_barricade.gd")
+const Foes21 := preload("res://scripts/chars/foes21.gd")
 const SPACING := 1.6
 const BUILD_T := 1.5
 const MAX_BUILDS := 2
@@ -147,6 +150,9 @@ func _fire_turns(dt: float, gap: float, max_d: float) -> void:
 	if fire_t > 0.0: return
 	fire_t = gap
 	fire_i = (fire_i + 1) % members.size()
+	if Foes21.rhythm:
+		fire_t = gap * randf_range(0.72, 1.28)
+		if members.size() >= 3 and randf() < 0.4: fire_i = (fire_i + 1) % members.size()
 	var m: Node3D = members[fire_i]
 	if m.global_position.distance_to(player.global_position) < max_d: m.fire()
 
