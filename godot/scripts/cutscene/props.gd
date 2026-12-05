@@ -214,3 +214,75 @@ static func office() -> Node3D:
 	var red := OmniLight3D.new(); red.light_color = Color(1, 0.35, 0.15); red.light_energy = 1.5; red.omni_range = 8; red.position = Vector3(0, 5.5, -4.5)
 	n.add_child(red)
 	return n
+
+# ---------------------------------------------------------------- story30: the city, packed up by work crews
+# Shared by the haul cutscene (scene_haul.gd) and the OUTBOUND pile in the Crane Yard (level/areas/y_story30.gd).
+# Materials are cached (static) so a piece costs meshes only; no instance uniforms.
+static var _m := {}
+static func _mat(key: String, col: Color, metal := 0.0, rough := 0.6) -> StandardMaterial3D:
+	if not _m.has(key): _m[key] = M.std(col, metal, rough)
+	return _m[key]
+
+## A textured card (PNG with alpha, e.g. textures/story30/*.png) of `size` metres, facing +Z. Cached per texture.
+static func picture(parent: Node3D, tex_path: String, size: Vector2, pos := Vector3.ZERO, rot := Vector3.ZERO) -> MeshInstance3D:
+	var key := "pic:" + tex_path
+	if not _m.has(key):
+		var m := StandardMaterial3D.new(); m.roughness = 0.85
+		if ResourceLoader.exists(tex_path): m.albedo_texture = load(tex_path)
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR; m.alpha_scissor_threshold = 0.4
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_m[key] = m
+	var q := QuadMesh.new(); q.size = size
+	return mesh(parent, q, _m[key], pos, rot)
+
+## A piece of Skyharbor a crew has taken: "bench", "lamp", "clock", "sign" (the Rusty Kettle's), "planter".
+## Origin at its base, about 1-2 m.
+static func city_piece(kind: String) -> Node3D:
+	var n := Node3D.new(); n.name = "Piece_" + kind
+	var wood := _mat("wood", Color(0.55, 0.34, 0.2), 0.0, 0.8)
+	var iron := _mat("iron", Color(0.16, 0.2, 0.22), 0.6, 0.45)
+	var brass := _mat("brass", Color(0.82, 0.62, 0.28), 0.85, 0.35)
+	match kind:
+		"bench":
+			for i in 3: box(n, Vector3(1.5, 0.05, 0.12), wood, Vector3(0, 0.45, -0.14 + i * 0.14))
+			for i in 2: box(n, Vector3(1.5, 0.12, 0.04), wood, Vector3(0, 0.66 + i * 0.16, -0.24))
+			for sx in [-0.65, 0.65]:
+				box(n, Vector3(0.06, 0.45, 0.4), iron, Vector3(sx, 0.22, -0.02))
+				box(n, Vector3(0.06, 0.45, 0.05), iron, Vector3(sx, 0.7, -0.26))
+		"lamp":
+			cyl(n, 0.06, 2.6, iron, Vector3(0, 1.3, 0), Vector3.ZERO, 0.09, 10)
+			cyl(n, 0.16, 0.2, iron, Vector3(0, 0.1, 0), Vector3.ZERO, -1.0, 10)
+			box(n, Vector3(0.5, 0.05, 0.05), iron, Vector3(0.22, 2.5, 0))
+			sphere(n, 0.17, _mat("lampglass", Color(1, 0.92, 0.7), 0.0, 0.2), Vector3(0.44, 2.3, 0))
+			cyl(n, 0.02, 0.2, iron, Vector3(0.44, 2.45, 0), Vector3.ZERO, -1.0, 6)
+		"clock":
+			cyl(n, 0.07, 1.8, iron, Vector3(0, 0.9, 0), Vector3.ZERO, -1.0, 10)
+			cyl(n, 0.42, 0.16, brass, Vector3(0, 2.1, 0), Vector3(PI / 2, 0, 0), -1.0, 20)
+			cyl(n, 0.36, 0.18, _mat("clockface", Color(0.96, 0.94, 0.86), 0.0, 0.5), Vector3(0, 2.1, 0), Vector3(PI / 2, 0, 0), -1.0, 20)
+			box(n, Vector3(0.03, 0.26, 0.2), iron, Vector3(0, 2.18, 0))
+			box(n, Vector3(0.2, 0.03, 0.2), iron, Vector3(0.08, 2.1, 0))
+		"sign":
+			box(n, Vector3(1.7, 0.06, 0.06), iron, Vector3(0, 1.0, 0))
+			for sx in [-0.6, 0.6]: cyl(n, 0.012, 0.16, iron, Vector3(sx, 0.9, 0), Vector3.ZERO, -1.0, 6)
+			picture(n, "res://textures/story30/tea_sign.png", Vector2(1.5, 0.75), Vector3(0, 0.45, 0))
+		"planter":
+			cyl(n, 0.4, 0.5, _mat("pot", Color(0.7, 0.36, 0.24), 0.0, 0.8), Vector3(0, 0.25, 0), Vector3.ZERO, 0.32, 14)
+			sphere(n, 0.5, _mat("leaf", Color(0.3, 0.55, 0.28), 0.0, 0.9), Vector3(0, 0.85, 0))
+			sphere(n, 0.32, _mat("leaf2", Color(0.38, 0.64, 0.32), 0.0, 0.9), Vector3(0.22, 1.2, 0.1))
+	return n
+
+## A work-crew roller in a hard hat, carrying a city piece over its head (scene_haul.gd). The roller model is
+## models/crew_roller.glb (falls back to roller.glb); the piece rides on a "Cargo" node you can tilt.
+static func hauler(kind: String) -> Node3D:
+	var n := Node3D.new(); n.name = "Hauler_" + kind
+	var body := Node3D.new(); body.name = "Body"; n.add_child(body)
+	var path := "res://models/crew_roller.glb" if ResourceLoader.exists("res://models/crew_roller.glb") else "res://models/roller.glb"
+	if ResourceLoader.exists(path): body.add_child(load(path).instantiate())
+	body.scale = Vector3.ONE * 0.8
+	var hat := hard_hat(0.22); hat.position = Vector3(0, 1.05, 0); n.add_child(hat)
+	var cargo := Node3D.new(); cargo.name = "Cargo"; cargo.position = Vector3(0, 1.25, 0); n.add_child(cargo)
+	var piece := city_piece(kind)
+	if kind == "lamp" or kind == "clock":   # long things are carried lying down along the way it rolls
+		piece.rotation = Vector3(PI / 2, 0, 0); piece.position = Vector3(0, 0.1, -1.1)
+	cargo.add_child(piece)
+	return n
