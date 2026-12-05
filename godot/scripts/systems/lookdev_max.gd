@@ -8,7 +8,7 @@ extends Node
 ##  3. materials: every flat-coloured StandardMaterial3D on the level gets world-space grime / wear in its
 ##     colour, roughness breakup and a fine surface normal, so painted boxes stop reading as plastic
 ##  4. air: drifting dust motes round the player
-## Sub-flags to isolate a part: --ld-no-light, --ld-no-mats, --ld-no-air, --ld-no-cam. `--ld-clean` hides the HUD.
+## Sub-flags to isolate a part: --ld-no-light, --ld-no-mats, --ld-no-air; --ld-dof adds far depth of field. `--ld-clean` hides the HUD.
 
 var on := false
 var args := PackedStringArray()
@@ -52,8 +52,11 @@ func _process(_dt: float) -> void:
 	_frames += 1
 	var env: Environment = m.get("env")
 	var sun: DirectionalLight3D = m.get("sun")
+	if sun and _sun_e < 0.0:
+		_sun_e = sun.light_energy
+		for c in m.get_children(): if c is DirectionalLight3D and c != sun: _fill = c
 	if env and sun and not args.has("--ld-no-light"): _light(env, sun)
-	if _frames == 2 and not args.has("--ld-no-cam"): _camera()
+	if _frames == 2 and args.has("--ld-dof"): _camera()
 	if _frames == 3 and not args.has("--ld-no-air"): _air()
 	# the static batcher merges the level's meshes first; upgrade materials once it is done
 	if not _done_mats:
@@ -84,13 +87,50 @@ func _light(env: Environment, sun: DirectionalLight3D) -> void:
 	env.ssao_radius = 1.6
 	env.ssil_radius = 7.0
 	env.ssil_intensity = maxf(env.ssil_intensity, 1.4)
-	env.volumetric_fog_gi_inject = 1.2           # bounce light colours the haze
+	env.volumetric_fog_gi_inject = 1.0           # bounce light colours the haze
 	env.volumetric_fog_length = 200.0
 	env.volumetric_fog_detail_spread = 1.6
 	env.volumetric_fog_temporal_reprojection_enabled = true
-	env.volumetric_fog_density = maxf(env.volumetric_fog_density, 0.0024)
-	env.set_glow_level(0, 0.4); env.set_glow_level(1, 0.6); env.set_glow_level(2, 1.0); env.set_glow_level(4, 0.6)
+	# round 2, "hero grade": the game today is one soft orange haze from foreground to skyline. Clear the air
+	# near the camera, keep the haze for depth far off, cooler sky-lit shadows against a crisper warm key.
+	_rel(env, "volumetric_fog_density", 0.55, 0.0)
+	_rel(env, "fog_sun_scatter", 0.5, 0.0)
+	env.fog_depth_begin = 140.0
+	_rel(env, "tonemap_exposure", 0.94, 0.0)
+	_rel(env, "adjustment_contrast", 1.0, 0.08)
+	_rel(env, "adjustment_saturation", 1.0, 0.06)
+	env.adjustment_color_correction = _grade()
+	sun.light_energy = _sun_e * 1.2
+	if sun.light_color != _sun_set: _sun_src = sun.light_color
+	_sun_set = _sun_src.lerp(Color(1.0, 0.9, 0.78), 0.4)   # less orange, more white-gold
+	sun.light_color = _sun_set
+	if _fill:
+		_fill.light_energy = 0.5
+		_fill.light_color = Color(0.5, 0.66, 1.0)
 	env.glow_bloom = maxf(env.glow_bloom, 0.08)
+
+## scale/offset a value relative to what area_mood.gd (or main.gd) set this frame, without compounding
+## when nothing reset it since our last frame
+var _last := {}
+var _src := {}
+func _rel(o: Object, prop: String, mul: float, add: float) -> void:
+	var cur = o.get(prop)
+	if not _last.has(prop) or not is_equal_approx(cur, _last[prop]): _src[prop] = cur
+	var v: float = _src[prop] * mul + add
+	o.set(prop, v); _last[prop] = v
+
+var _sun_e := -1.0
+var _sun_set := Color(0, 0, 0, 0)
+var _sun_src := Color.WHITE
+var _fill: DirectionalLight3D
+var _grade_tex: GradientTexture1D
+func _grade() -> GradientTexture1D:
+	if _grade_tex: return _grade_tex
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, 0.3, 0.65, 1.0])
+	g.colors = PackedColorArray([Color(0.02, 0.04, 0.1), Color(0.27, 0.31, 0.4), Color(0.74, 0.72, 0.68), Color(1.0, 0.98, 0.93)])
+	_grade_tex = GradientTexture1D.new(); _grade_tex.gradient = g; _grade_tex.width = 256
+	return _grade_tex
 
 func _probes(m: Node) -> void:
 	# one big box probe at each of the look-dev views (and the player's start), refreshed once
@@ -140,7 +180,7 @@ func _materials(root: Node) -> void:
 	_noise_alb = _mk_noise(0.006, 5, false, 7)
 	var g := Gradient.new()
 	g.offsets = PackedFloat32Array([0.0, 0.45, 0.62, 1.0])
-	g.colors = PackedColorArray([Color(0.62, 0.58, 0.54), Color(0.86, 0.84, 0.8), Color(1, 1, 1), Color(1, 0.99, 0.97)])
+	g.colors = PackedColorArray([Color(0.46, 0.42, 0.38), Color(0.78, 0.75, 0.7), Color(1, 1, 1), Color(1, 0.99, 0.97)])
 	_noise_alb.color_ramp = g
 	_noise_rough = _mk_noise(0.012, 4, false, 11)
 	var gr := Gradient.new()

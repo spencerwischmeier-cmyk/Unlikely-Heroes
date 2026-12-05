@@ -139,6 +139,8 @@ const TOUR := [
 	["seam_market", Vector3(-53, 0.1, 31), -PI / 2, -0.3, true], ["seam_bazaar", Vector3(-75, 0.1, 42), -PI / 2, -0.32, true],
 	["seam_gangway", Vector3(17, 0.1, 31), PI / 2, -0.32, true], ["seam_approach", Vector3(-4, 0.1, 15), PI, -0.32, true],
 	["mast_terminal", Vector3(3, 6.7, -51), PI, -0.3, true],
+	# look-dev views (scripts/systems/lookdev_max.gd)
+	["ld_plaza", Vector3(0, 0.1, 53.5), PI, -0.1],
 ]
 ## --tour-only=a,b,c limits the tour to those spots.
 var tour_only := PackedStringArray()
