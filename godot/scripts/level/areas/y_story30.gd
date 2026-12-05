@@ -184,4 +184,4 @@ static func _outbound(L) -> Dictionary:
 	return { id = "outbound", after = ["mast"], before = "yard_row", at = PILE_AT + face * 1.5, r = 9.0,
 		talk = [["dodger", "Hey! The Rusty Kettle's sign. And the plaza benches! They're shipping Skyharbor off-world. In boxes!", "s30_out_1"],
 			["vesk", "So whatever he's building, it isn't here. And it's big.", "s30_out_2"]],
-		view = [[Vector3(-8.0, 0.1, -101.0), atan2(-5.0, -8.0), -0.1]], maps = [PILE_AT] }
+		view = [[Vector3(-4.0, 0.1, -105.5), atan2(-9.0, -3.5), -0.1]], maps = [PILE_AT] }
