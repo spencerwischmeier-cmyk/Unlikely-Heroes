@@ -51,6 +51,38 @@ var difficulty := 1
 var shake_scale := 1.0          # screen shake: 0 off, 0.5 low, 1 full
 var hitstop_reduced := false    # hit-stop and slow-mo shortened and softened
 var reduce_flash := false       # boss alarm strobes and the Chief's beacon pulse slowly instead
+## intro37 (flash safety): with reduce_flash on, every bot / boss glow that used to blink or strobe goes through glow()
+## and light(): the value is capped and can only change so fast (a square-wave blink becomes a soft swell, a pop becomes
+## a quick fade-up). With reduce_flash off they set the value exactly as before. `--no-flash37` turns the limiter off.
+const GLOW_CAP := 8.0           # reduced: brightest emission multiplier
+const GLOW_RATE := 9.0          # reduced: emission change per second
+const LIGHT_CAP := 2.5
+const LIGHT_RATE := 6.0
+var flash37 := not OS.get_cmdline_user_args().has("--no-flash37")
+
+func glow(m: StandardMaterial3D, v: float) -> void:
+	if m == null: return
+	if not reduce_flash or not flash37: m.emission_energy_multiplier = v; return
+	var cur := m.emission_energy_multiplier
+	var step := GLOW_RATE * maxf(get_process_delta_time(), 1.0 / 240.0)
+	m.emission_energy_multiplier = clampf(minf(v, GLOW_CAP), cur - step, cur + step)
+
+func light(l: Light3D, v: float) -> void:
+	if l == null: return
+	if not reduce_flash or not flash37: l.light_energy = v; return
+	var cur := l.light_energy
+	var step := LIGHT_RATE * maxf(get_process_delta_time(), 1.0 / 240.0)
+	l.light_energy = clampf(minf(v, LIGHT_CAP), cur - step, cur + step)
+
+## A one-off change (not set again every frame): reduced, it eases there over `secs` instead of jumping.
+func glow_to(m: StandardMaterial3D, v: float, secs := 0.5) -> void:
+	if m == null: return
+	if not reduce_flash or not flash37: m.emission_energy_multiplier = v; return
+	create_tween().tween_property(m, "emission_energy_multiplier", minf(v, GLOW_CAP), secs)
+
+## reduced flashing (and the limiter on): one-off flash pops (explosion lights, white bursts) are left out
+func calm() -> bool:
+	return reduce_flash and flash37
 
 # ---- progress that is saved ----
 const FRESH := {

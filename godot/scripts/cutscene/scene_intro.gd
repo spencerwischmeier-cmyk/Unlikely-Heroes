@@ -6,9 +6,16 @@ const S := preload("res://scripts/level/layout/spread.gd")   # original position
 ## eats Vesk's chair, and Dodger zooms off to find the signal and crashes on the scrap pile (where the
 ## level picks him up). Anchors: porch chair, workbench gear, Dodger crash spot, mast top, start_pos,
 ## and the plaza / pier_a island rects.
+## intro37 (2026-12-05, `--no-intro37` restores the old cut): the opening ran 172 s before the first input, too long
+## for a first-time (phone) player. Same build-up and beats, less dead air: shorter holds and lead-ins, the narrator's
+## "every morning" line folded into the docks shot (intro_02 names the docks anyway), the second "contentment" line (the
+## sip) and the second "I'm retired" line (day off) dropped from the scene, Dodger's arrival now IS the customer-at-the-
+## gate gag, and Gizmart's "self-employed" pair moved into play: Dodger's scrap-pile/day-off exchange and Gizmart's lines
+## play once in the game itself (systems/landmark_banter.gd, spots i37_*). About 115 s on the cutscene clock.
 
 const Props := preload("res://scripts/cutscene/props.gd")
 var C: Node
+var i37 := not OS.get_cmdline_user_args().has("--no-intro37")
 
 func run() -> void:
 	var chair_pos: Vector3 = C.spot("porch_chair_pos", S.at(Vector3(-2.5, 0.4, 93.5)))
@@ -51,35 +58,42 @@ func run() -> void:
 	# 1. the sky city, from far out
 	Snd.loop("wind_loop", true, -12)
 	C.cut(S.at(Vector3(34, 46, 175)), S.at(Vector3(4, 4, 30)), 48.0)
-	C.move(S.at(Vector3(22, 30, 138)), S.at(Vector3(0, 2, 40)), 15.0, 44.0)
-	C.tw(C, "fade", 0.0, 3.0)
+	C.move(S.at(Vector3(22, 30, 138)), S.at(Vector3(0, 2, 40)), 11.0 if i37 else 15.0, 44.0)
+	C.tw(C, "fade", 0.0, 2.2 if i37 else 3.0)
 	C.show_location("SKYHARBOR", "Planet 1  ·  The sky city  ·  Golden hour", 5.0)
-	await C.wait(2.6)
-	await C.say("intro_01", 0.6)
+	await C.wait(1.3 if i37 else 2.6)
+	await C.say("intro_01", 0.3 if i37 else 0.6)
 	# 2. low over the docks: airship moorings, cranes, a bot hauling crates (still a nice bot, for now)
 	C.cut(pier + Vector3(-22, 7, 18), pier + Vector3(0, 1.5, 0), 46.0)
-	C.move(pier + Vector3(-6, 4.5, 16), pier + Vector3(4, 1.0, -2), 9.0, 42.0)
+	C.move(pier + Vector3(-6, 4.5, 16), pier + Vector3(4, 1.0, -2), 5.0 if i37 else 9.0, 42.0)
 	C.tw(dock_bot, "global_position", pier + Vector3(5, 0, 1), 9.0, 0.0, Tween.TRANS_LINEAR)
-	await C.say("cs_intro_city", 0.6)
+	var l2 := 0.0
+	if i37:
+		# "It has docks for airships," over the docks; "gardens on its rooftops, and... a junkyard" over the next shot
+		l2 = C.say_async("intro_02")
+		await C.wait(3.0)
+	else:
+		await C.say("cs_intro_city", 0.6)
 	# 3. over the gardens and out to the junkyard
 	C.cut(S.at(Vector3(-66, 24, 34)), S.at(Vector3(-10, 3, 44)), 50.0)
-	C.move(S.at(Vector3(-30, 12, 70)), S.at(Vector3(-2, 1.5, 86)), 9.5)
-	await C.say("intro_02", 1.0)
+	C.move(S.at(Vector3(-30, 12, 70)), S.at(Vector3(-2, 1.5, 86)), 7.0 if i37 else 9.5)
+	if i37: await C.wait(maxf(0.0, l2 - 3.0) + 0.5)
+	else: await C.say("intro_02", 1.0)
 	# 4. the porch: start on the brass gear on the workbench (shallow focus), drift over to Vesk
 	C.cut(bench + Vector3(-0.35, 0.3, -1.1), bench + Vector3(0, 0.02, 0), 34.0)
 	C.focus(1.0)
 	C.sway = 0.5
 	C.move(seat + Vector3(1.6, 1.15, -3.4), seat + Vector3(0, 0.85, 0), 8.0, 40.0)
 	C.tw(C, "dof", 0.35, 3.0, 2.0)
-	await C.wait(1.4)
-	await C.say("intro_03", 1.4)
+	await C.wait(0.6 if i37 else 1.4)
+	await C.say("intro_03", 0.6 if i37 else 1.4)
 	# 5. "Finally. Nothing left to fix." A long sip.
 	C.cut(seat + Vector3(0.55, 1.0, -1.55), seat + Vector3(0, 0.95, 0.1), 38.0)
 	C.focus(0.8)
-	C.move(seat + Vector3(0.45, 1.0, -1.3), seat + Vector3(0, 0.95, 0.1), 9.0)
+	C.move(seat + Vector3(0.45, 1.0, -1.3), seat + Vector3(0, 0.95, 0.1), 5.0 if i37 else 9.0)
 	vesk.look_point = chair_pos + Vector3(3, 1.6, -8)
-	await C.say("intro_04", 0.8)
-	await C.say("cs_intro_sip", 1.0)
+	await C.say("intro_04", 0.7 if i37 else 0.8)
+	if not i37: await C.say("cs_intro_sip", 1.0)
 	# 6. Dodger swoops in from the yard
 	C.cut(seat + Vector3(3.2, 1.4, -4.6), seat + Vector3(0.8, 0.9, 0), 46.0)
 	C.focus(0.0)
@@ -88,26 +102,41 @@ func run() -> void:
 	C.tw(dodger, "global_position", seat + Vector3(1.25, 1.55, -0.3), 1.1, 1.2, Tween.TRANS_BACK, Tween.EASE_OUT)
 	C.tw(dodger, "rotation:y", PI + 0.6, 0.8, 1.2)
 	C.fx(func(): Snd.play("cutscenes_whoosh", -6); Snd.at("dash", dodger.global_position, -8))
-	await C.wait(2.4)
+	await C.wait(1.8 if i37 else 2.4)
 	dodger.look_target = vesk
 	dodger.act("spin")
-	await C.say("intro_05", 0.5)
-	# 7. "Dodger. It's my day off." (he doesn't even look)
-	C.cut(seat + Vector3(-0.6, 1.05, -1.6), seat + Vector3(0.3, 1.0, 0), 40.0)
-	C.focus(0.8)
-	C.auto_look = false
-	vesk.look_point = chair_pos + Vector3(2, 1.4, -8)
-	await C.say("intro_06", 1.2)
-	# 8. the customer at the gate
-	C.cut(seat + Vector3(2.6, 1.7, -2.6), seat + Vector3(0.6, 1.2, 0), 44.0)
-	C.move(seat + Vector3(2.2, 1.6, -2.2), seat + Vector3(0.6, 1.2, 0), 10.0)
-	C.focus(0.5)
-	dodger.act("hop")
-	await C.say("cs_intro_gate_1", 0.3)
-	await C.say("cs_intro_gate_2", 0.3)
-	dodger.act("squint")
-	await C.say("cs_intro_gate_3", 0.3)
-	await C.say("cs_intro_gate_4", 1.2)
+	if i37:
+		# intro37: Dodger arrives WITH the customer at the gate (his scrap-pile line and Vesk's "day off" play in the game)
+		await C.say("cs_intro_gate_1", 0.25)
+		C.cut(seat + Vector3(-0.6, 1.05, -1.6), seat + Vector3(0.3, 1.0, 0), 40.0)   # he doesn't even look
+		C.focus(0.8)
+		C.auto_look = false
+		vesk.look_point = chair_pos + Vector3(2, 1.4, -8)
+		await C.say("cs_intro_gate_2", 0.35)
+		C.cut(seat + Vector3(2.6, 1.7, -2.6), seat + Vector3(0.6, 1.2, 0), 44.0)
+		C.move(seat + Vector3(2.2, 1.6, -2.2), seat + Vector3(0.6, 1.2, 0), 6.0)
+		C.focus(0.5)
+		dodger.act("squint")
+		await C.say("cs_intro_gate_3", 0.3)
+		await C.say("cs_intro_gate_4", 0.8)
+	else:
+		await C.say("intro_05", 0.5)
+		# 7. "Dodger. It's my day off." (he doesn't even look)
+		C.cut(seat + Vector3(-0.6, 1.05, -1.6), seat + Vector3(0.3, 1.0, 0), 40.0)
+		C.focus(0.8)
+		C.auto_look = false
+		vesk.look_point = chair_pos + Vector3(2, 1.4, -8)
+		await C.say("intro_06", 1.2)
+		# 8. the customer at the gate
+		C.cut(seat + Vector3(2.6, 1.7, -2.6), seat + Vector3(0.6, 1.2, 0), 44.0)
+		C.move(seat + Vector3(2.2, 1.6, -2.2), seat + Vector3(0.6, 1.2, 0), 10.0)
+		C.focus(0.5)
+		dodger.act("hop")
+		await C.say("cs_intro_gate_1", 0.3)
+		await C.say("cs_intro_gate_2", 0.3)
+		dodger.act("squint")
+		await C.say("cs_intro_gate_3", 0.3)
+		await C.say("cs_intro_gate_4", 1.2)
 	C.auto_look = true
 	# 9. 7:59:57 ... 8:00:00, the relay dish on the Signal Mast pulses, a voice on the wind
 	C.cut(seat + Vector3(2.4, 1.3, -3.6), seat + Vector3(0.5, 0.9, 0), 46.0)
@@ -123,15 +152,22 @@ func run() -> void:
 	C.cut(S.at(Vector3(-3, 3.2, 73)), mast + Vector3(0, 0.5, 0), 16.0)
 	C.move(S.at(Vector3(-2.6, 3.4, 72)), mast + Vector3(0, 1.2, 0), 7.0, 11.0)
 	C.tw(C, "clock_a", 0.0, 1.0, 1.2)
-	for i in 4:
+	for i in (2 if i37 else 4):
 		C.fx(func(): FX.ring(mast + Vector3(0, 1.5, 0), Color(1, 0.5, 0.15), 3.0 + i))
-		await C.wait(0.5)
+		await C.wait(0.45 if i37 else 0.5)
 	var cl: float = C.say_async("cs_intro_clock")
-	await C.wait(cl + 0.4)
+	if i37:
+		# the last two rings pulse under "Clock. In."
+		for i in 2:
+			C.fx(func(): FX.ring(mast + Vector3(0, 1.5, 0), Color(1, 0.5, 0.15), 5.0 + i))
+			await C.wait(0.5)
+		await C.wait(maxf(0.0, cl - 1.0) + 0.3)
+	else:
+		await C.wait(cl + 0.4)
 	vesk.look_point = mast
 	dodger.look_target = null
 	C.tw(dodger, "rotation:y", C.face_to(dodger, mast), 0.6)
-	await C.say("intro_07", 0.6)
+	await C.say("intro_07", 0.4 if i37 else 0.6)
 	# 10. the coffee maker clocks in
 	var cm_eye: StandardMaterial3D = coffee.get_meta("eye")
 	var card: Node3D = coffee.find_child("Card", true, false)
@@ -140,7 +176,7 @@ func run() -> void:
 	var cpos := coffee.global_position
 	C.cut(cpos + Vector3(-0.55, 0.42, -0.95), cpos + Vector3(0, 0.25, 0), 34.0)
 	C.focus(1.0)
-	await C.wait(0.8)
+	await C.wait(0.4 if i37 else 0.8)
 	cm_eye.emission = Color(1, 0.3, 0.1)
 	C.fx(func(): Snd.at("ui_select", cpos, -4))
 	C.tw(card, "position:y", 0.52, 0.25, 0.0, Tween.TRANS_BACK, Tween.EASE_OUT)
@@ -160,10 +196,10 @@ func run() -> void:
 	await C.say("sky_intro_coffee_1", 0.3)
 	C.cut(seat + Vector3(0.5, 1.05, -1.45), seat + Vector3(0, 1.0, 0.1), 38.0)
 	C.focus(0.8)
-	await C.say("sky_intro_coffee_2", 0.4)
+	await C.say("sky_intro_coffee_2", 0.3 if i37 else 0.4)
 	C.cut(cpos + Vector3(-0.35, 0.32, -0.6), cpos + Vector3(0, 0.38, 0), 30.0)
 	C.focus(1.0)
-	await C.say("sky_intro_coffee_3", 0.6)
+	await C.say("sky_intro_coffee_3", 0.4 if i37 else 0.6)
 	# 11. the toaster growls
 	var tpos := toaster.global_position
 	var t_eye: StandardMaterial3D = toaster.get_meta("eye")
@@ -178,7 +214,7 @@ func run() -> void:
 	var toast: Node3D = toaster.find_child("Toast", true, false)
 	C.tw(toast, "position:y", 0.35, 0.25, 0.0, Tween.TRANS_QUAD, Tween.EASE_OUT)
 	C.tw(toast, "position:y", 0.0, 0.3, 0.3, Tween.TRANS_QUAD, Tween.EASE_IN)
-	await C.wait(0.8)
+	await C.wait(0.6 if i37 else 0.8)
 	C.focus(0.0)
 	# 12. montage: all over town, bots put on hard hats. The dock worker...
 	C.cut(dock_bot.global_position + Vector3(2.2, 1.4, 3.0), dock_bot.global_position + Vector3(0, 0.8, 0), 40.0)
@@ -187,7 +223,7 @@ func run() -> void:
 	C.tw(hats[0], "scale", Vector3.ONE, 0.25, 0.0, Tween.TRANS_BACK, Tween.EASE_OUT)
 	C.fx(func(): Snd.at("cell_pickup", dock_bot.global_position, -6); FX.sparks(dock_bot.global_position + Vector3(0, 1, 0), Color(1, 0.8, 0.3), 6, 2.0))
 	C.tw(dock_bot, "rotation:y", dock_bot.rotation.y + PI, 0.5, 0.4, Tween.TRANS_BACK, Tween.EASE_OUT)
-	await C.wait(1.4)
+	await C.wait(1.2 if i37 else 1.4)
 	# ...and the mail hornet over the plaza
 	var mp: Vector3 = mail_bot.global_position
 	C.cut(mp + Vector3(-2.5, 0.2, 3.5), mp, 40.0)
@@ -199,7 +235,7 @@ func run() -> void:
 	await C.say("cs_intro_mail", 0.2)
 	C.look_node = null
 	# ...and one bot that does NOT clock in: Gizmart, at his plaza kiosk
-	var giz := _gizmart_spot()
+	var giz := _gizmart_spot() if not i37 else []   # intro37: Gizmart says these to Vesk's face at his kiosk
 	if giz.size() > 0:
 		var gp: Vector3 = giz[0]; var gf: Vector3 = giz[1]
 		var gside := gf.cross(Vector3.UP)
@@ -217,20 +253,20 @@ func run() -> void:
 	C.tw(roller2, "global_position", S.at(Vector3(4, 0, 79)), 4.0, 0.3, Tween.TRANS_LINEAR)
 	C.tw(hornet, "global_position", S.at(Vector3(12, 5, 74)), 6.0, 0.0, Tween.TRANS_LINEAR)
 	C.fx(func(): FX.sparks(S.at(Vector3(10, 1.4, 94.5)), Color(1, 0.7, 0.3), 16, 5.0); Snd.at("bot_spawn", S.at(Vector3(-6, 0, 80)), -4))
-	await C.wait(0.5)
-	await C.say("intro_09", 0.5)
+	await C.wait(0.3 if i37 else 0.5)
+	await C.say("intro_09", 0.3 if i37 else 0.5)
 	C.fx(func(): FX.sparks(S.at(Vector3(10, 1.4, 94.5)), Color(1, 0.7, 0.3), 10, 4.0))
 	# 14. Dodger picks up the signal, looking north to the mast
 	C.cut(dodger.global_position + Vector3(0.5, 0.35, 1.4), mast, 30.0)
 	C.tw(dodger, "rotation:y", PI, 0.6)
 	dodger.look_target = null
 	dodger.act("hop")
-	await C.say("intro_10", 0.4)
+	await C.say("intro_10", 0.3 if i37 else 0.4)
 	# 15. "Somebody else's problem." (back to the coffee)
 	C.cut(seat + Vector3(0.5, 1.05, -1.45), seat + Vector3(0, 1.0, 0.1), 38.0)
 	C.focus(0.8)
 	vesk.look_target = null; vesk.look_point = chair_pos + Vector3(2, 1.2, -8)
-	await C.say("intro_11", 0.6)
+	await C.say("intro_11", 0.4 if i37 else 0.6)
 	# 16. a roller (in a hard hat) trundles up the porch steps and eats the chair
 	C.cut(chair_pos + Vector3(4.0, 1.7, -4.2), chair_pos + Vector3(-0.3, 0.6, 0), 46.0)
 	C.focus(0.0)
@@ -257,7 +293,7 @@ func run() -> void:
 		C.tw(chair, "rotation:z", 1.45, 0.35, 0.0, Tween.TRANS_BOUNCE, Tween.EASE_OUT)
 		C.tw(chair, "position", chair.position + Vector3(0.35, -0.05, -0.2), 0.35)
 		C.tw(chair, "scale", Vector3(1, 0.75, 1), 0.3)
-	await C.wait(0.6)
+	await C.wait(0.45 if i37 else 0.6)
 	dodger.look_target = vesk
 	await C.say("intro_12", 0.4)
 	# 17. "...That was a good chair." Then the long-suffering decision.
@@ -267,7 +303,7 @@ func run() -> void:
 	await C.wait(0.4)
 	await C.say("cs_intro_chair", 0.5)
 	var fp: float = vesk.gesture("cs_facepalm", 0.25, "idle")
-	await C.wait(minf(fp, 2.2) if fp > 0.0 else 0.6)
+	await C.wait(minf(fp, 1.7 if i37 else 2.2) if fp > 0.0 else 0.6)
 	C.cut(vesk.global_position + Vector3(-1.2, 1.15, -1.6), vesk.global_position + Vector3(0, 1.0, 0), 40.0)
 	C.setv(vesk, "rotation:y", C.face_to(vesk, vesk.global_position + Vector3(-1, 0, -2)))
 	vesk.look_point = Vector3.INF
@@ -299,7 +335,7 @@ func run() -> void:
 	await C.wait(0.25)
 	C.fx(func(): Snd.at("explode_small", crash, -4); FX.sparks(crash + Vector3(0, 0.3, 0), Color(1, 0.7, 0.3), 18, 5.0); FX.puff(crash + Vector3(0, 0.4, 0), Color(0.5, 0.45, 0.4)); FX.shake(0.4))
 	C.setv(dodger, "tilt", Vector3(0.9, 0.4, 1.2)); dodger.hover = 0.0; dodger.dim = 0.6
-	await C.wait(maxf(0.4, fly * 0.45 - 0.25) + 1.0)
+	await C.wait(maxf(0.4, fly * 0.45 - 0.25) + (0.6 if i37 else 1.0))
 	# 19. hand over: Vesk on the porch steps, looking out at the yard
 	C.look_node = null
 	vesk.look_target = null

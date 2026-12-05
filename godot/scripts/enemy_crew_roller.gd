@@ -163,7 +163,7 @@ func _physics_process(dt: float) -> void:
 		shoot_t -= dt
 		glow = 5.0 + (1.0 - shoot_t / WIND) * 14.0 * (0.6 + 0.4 * sin(t * 40.0))
 		if shoot_t < 0.0: _shoot()
-	for m in lamp_mats: m.emission_energy_multiplier = glow
+	for m in lamp_mats: Game.glow(m, glow)
 	if Foes21.glint: _tick_glint(dt)
 	# bump Vesk if he walks into the crew
 	var dp := player.global_position - global_position
