@@ -12,8 +12,16 @@ extends Node3D
 ## - Barks (audio/voice/panic_<species>_<n>.ogg) from people near Vesk, one at a time, positional.
 ## - Cheap at a distance: people more than ACTIVE_D from Vesk freeze (no animation), past SHOW_D they hide.
 ## Debug: `-- --panic-map=out.png` writes the walk grids as an image and quits.
+## rails31 (beta pass 1: a shopper walked right through Vesk on the Freight Gangway): people on the move
+## steer round Vesk when he is in their way within about 2.4 m (sidestep to the side away from him and slow
+## down close up), and the push that keeps them out of him also covers people boarding the shuttle and
+## slides them round him when the cell behind them is not walkable. Costs one distance check per moving
+## person. `--no-rails31-crowd` (or `--no-rails31`) leaves the old push only.
 
 const Device := preload("res://scripts/device.gd")
+const R31 := preload("res://scripts/systems/rails31.gd")
+var _r31 := R31.on("crowd")
+var _pp := Vector3(1e6, 0, 1e6)   # Vesk's position this frame (rails31 steering)
 const SPECIES := ["cit_frog", "cit_bird", "cit_mole", "cit_goat"]
 const BARK := {"cit_frog": "frog", "cit_bird": "bird", "cit_mole": "mole", "cit_goat": "goat"}
 const WHO := {"frog": "dockhand", "bird": "traveller", "mole": "shopkeeper", "goat": "tourist"}
@@ -348,6 +356,7 @@ func _process(dt: float) -> void:
 	t += dt
 	var pl: Node3D = Game.player
 	var pp: Vector3 = pl.global_position if pl else Vector3(1e6, 0, 1e6)
+	_pp = pp
 	bot_t -= dt
 	if bot_t <= 0.0:
 		bot_t = 0.3
@@ -454,7 +463,8 @@ func _step(p: Dictionary, dt: float, pp: Vector3) -> void:
 			var tgt: Vector3 = p.path[p.pi]
 			var v: Vector3 = tgt - p.pos
 			if v.length() < 0.2: p.pi += 1; return
-			p.pos += v.normalized() * minf(v.length(), 2.4 * dt)
+			if _r31: p.pos += _steer(p, v.normalized()) * minf(v.length(), 2.4 * dt) * _slow(p, v)
+			else: p.pos += v.normalized() * minf(v.length(), 2.4 * dt)
 			_face(p, v, dt, 8.0)
 	p.node.position = p.pos
 	p.node.rotation.y = p.yaw
@@ -477,6 +487,7 @@ func _follow(p: Dictionary, dt: float) -> void:
 	if v.length() < 0.45:
 		p.pi += 1; return
 	var step: Vector3 = v.normalized() * p.speed * dt
+	if _r31: step = _steer(p, v.normalized()) * p.speed * dt * _slow(p, v)
 	var np: Vector3 = p.pos + step
 	var ly: Dictionary = layers[p.layer]
 	if _walk_at(ly, _cell(ly, np)) == 0:
@@ -485,6 +496,30 @@ func _follow(p: Dictionary, dt: float) -> void:
 	p.pos = np
 	p.pos.y = lerpf(p.pos.y, _floor_y(ly, np), 1.0 - exp(-12.0 * dt))
 	_face(p, v, dt, 10.0)
+
+## rails31: a walking direction bent round Vesk when he stands in the way ahead (side away from him)
+func _steer(p: Dictionary, dir: Vector3) -> Vector3:
+	var dp: Vector3 = _pp - p.pos
+	if absf(dp.y) > 2.0: return dir
+	dp.y = 0.0
+	var d2 := dp.length_squared()
+	if d2 > 5.76 or d2 < 0.0001: return dir
+	var d := sqrt(d2)
+	var ahead := dir.dot(dp / d)
+	if ahead < 0.0: return dir
+	var side := Vector3(-dir.z, 0, dir.x)
+	if side.dot(dp) > 0.0: side = -side
+	var w := clampf((2.4 - d) / 1.4, 0.0, 1.0) * (0.4 + ahead)
+	return (dir + side * w * 1.6).normalized()
+
+## rails31: slow down when about to bump into Vesk
+func _slow(p: Dictionary, dir: Vector3) -> float:
+	var dp: Vector3 = _pp - p.pos
+	if absf(dp.y) > 2.0: return 1.0
+	dp.y = 0.0
+	var d2 := dp.length_squared()
+	if d2 > 1.44: return 1.0
+	return 0.35 if dir.normalized().dot(dp) > 0.0 else 1.0
 
 func _face(p: Dictionary, dir: Vector3, dt: float, rate: float) -> void:
 	if dir.length_squared() < 0.01: return
@@ -537,7 +572,10 @@ func _separate_grid(pp: Vector3) -> void:
 		else: _grid[key] = [i]
 	for i in n:
 		var a: Dictionary = people[i]
-		if not a.active or a.state == "gone" or a.state == "board": continue
+		if not a.active or a.state == "gone": continue
+		if a.state == "board":
+			if _r31: _keep_off(a, pp)
+			continue
 		var ly: Dictionary = layers[a.layer]
 		var push := Vector3.ZERO
 		var dp: Vector3 = a.pos - pp; dp.y = 0
@@ -546,6 +584,16 @@ func _separate_grid(pp: Vector3) -> void:
 			push += (dp / maxf(pd, 0.05)) * (1.1 - pd) * 0.6
 			if a.state == "react" or a.state == "queue":
 				if a.anim != "cower" and a.anim != "hop": _play(a, "hop")
+			if _r31 and pd < 0.8:
+				# right inside him: out to 0.8 m at once, round him if straight back is not walkable
+				var away := (dp / pd) if pd > 0.05 else Vector3(cos(i), 0, sin(i))
+				var out_p: Vector3 = pp + away * 0.8; out_p.y = a.pos.y
+				if _walk_at(ly, _cell(ly, out_p)) == 0:
+					var tang := Vector3(-away.z, 0, away.x)
+					for sgn in [1.0, -1.0]:
+						var alt: Vector3 = pp + (away + tang * sgn * 1.2).normalized() * 0.8; alt.y = a.pos.y
+						if _walk_at(ly, _cell(ly, alt)) != 0: out_p = alt; break
+				if _walk_at(ly, _cell(ly, out_p)) != 0: a.pos = out_p; push = Vector3.ZERO
 		var cx := floori(a.pos.x / G); var cz := floori(a.pos.z / G)
 		for gx in range(cx - 1, cx + 2):
 			for gz in range(cz - 1, cz + 2):
@@ -565,6 +613,17 @@ func _separate_grid(pp: Vector3) -> void:
 		if push != Vector3.ZERO:
 			var na: Vector3 = a.pos + push
 			if _walk_at(ly, _cell(ly, na)) != 0: a.pos = na
+
+## rails31: people boarding the shuttle walk a set path (off the walk grid): just keep them out of Vesk
+func _keep_off(a: Dictionary, pp: Vector3) -> void:
+	var dp: Vector3 = a.pos - pp
+	if absf(dp.y) > 2.0: return
+	dp.y = 0.0
+	var pd := dp.length()
+	if pd >= 0.8: return
+	var away := (dp / pd) if pd > 0.05 else Vector3(1, 0, 0)
+	a.pos = Vector3(pp.x, a.pos.y, pp.z) + away * 0.8
+	a.node.position = a.pos
 
 # ------------------------------------------------------------------ the queue and boarding (evac.gd)
 func _leave_queue(p: Dictionary) -> void:
