@@ -10,5 +10,9 @@ extends RefCounted
 const ROSTER := {
 	allowed = ["roller", "plated", "hornet", "crew", "chief"],
 	subs = { welder = "hornet", patch = "hornet", hoarder = "plated" },
-	zones = {},
+	zones = {
+		# the Market Terrace opener (two rollers and the welder): a Plated Roller keeps it a wrench lesson; with a
+		# hornet there the fight ran 0.53 hull for a weak player against the 0.35 it is set for
+		terrace = { welder = "plated" },
+	},
 }
