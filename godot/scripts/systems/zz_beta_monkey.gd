@@ -26,10 +26,7 @@ var held: Array = []          # [action, release_at]
 var move_dir := Vector2.ZERO
 var move_until := 0.0
 var paused_by_me := false
-<<<<<<< Updated upstream
-=======
 var other_pause_t := 0.0
->>>>>>> Stashed changes
 var pause_close_at := 0.0
 var unpaused_at := -1.0
 var slow_since := -1.0
@@ -159,12 +156,6 @@ func _process(dt: float) -> void:
 	# pause handling: the monkey opens the pause menu now and then, and closes it with Esc
 	if paused_by_me:
 		if t >= pause_close_at:
-<<<<<<< Updated upstream
-			_act("pause", true); _act("pause", false)
-			paused_by_me = false; unpaused_at = t
-		return
-	if get_tree().paused: return   # a shop / cutscene / menu the monkey didn't open: let it be for now
-=======
 			if get_tree().paused:
 				_tap("pause", 0.1)   # held a few frames like a real key press (some UI polls just_pressed)
 				unpaused_at = t
@@ -176,7 +167,6 @@ func _process(dt: float) -> void:
 		if other_pause_t > 8.0: _report("BUG", "stuck paused: a shop/menu did not close on Esc"); other_pause_t = 0.0
 		return
 	other_pause_t = 0.0
->>>>>>> Stashed changes
 
 	# stuck watch: moving on purpose but going nowhere
 	if move_dir.length() > 0.5 and t < move_until:
@@ -233,11 +223,7 @@ func _intent() -> void:
 	elif r < 0.96:
 		name = "look"; var a: String = ["look_left", "look_right", "look_up", "look_down"][rng.randi() % 4]; _tap(a, rng.randf_range(0.2, 1.0))
 	elif r < 0.985:
-<<<<<<< Updated upstream
-		name = "pause"; _act("pause", true); _act("pause", false); paused_by_me = true; pause_close_at = t + rng.randf_range(0.2, 3.0)
-=======
 		name = "pause"; _tap("pause", 0.1); paused_by_me = true; pause_close_at = t + rng.randf_range(0.2, 3.0)
->>>>>>> Stashed changes
 	else:
 		name = "mash"   # everything at once for a moment
 		for a in ["jump", "dash", "fire", "melee", "hook", "dodger_ping", "weapon_next"]: _tap(a, rng.randf_range(0.05, 0.3))
