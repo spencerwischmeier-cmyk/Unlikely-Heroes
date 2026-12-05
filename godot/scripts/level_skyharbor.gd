@@ -33,6 +33,7 @@ var shop_spots: Array = []      # { pos: Vector3, yaw: float, stock: Array of it
 var crate_spots: Array = []     # Vector3 (breakable nut crates)
 var pickup_spots: Array = []    # { kind: "washer"|"page", id: String, pos: Vector3 }
 var gripe_ids: Array = []       # skill tasks on this level, e.g. "return_to_sender"
+var story_beats: Array = []     # small story beats between the cutscenes (systems/story_beats.gd; filled by areas/y_story30.gd)
 ## Locked-for-later spots (gadgets from later planets).
 var vault_door := { pos = Vector3(11, 0, 41), yaw = -PI / 2, needs = "pulse_key" }
 var mast_top := Vector3(14, 20, -34)     # landmark: the relay dish

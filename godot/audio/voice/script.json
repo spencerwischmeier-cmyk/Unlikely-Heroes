@@ -410,5 +410,16 @@
 "mast22": [
  ["m22_pitstop","dodger","[brisk, cheerful] Pit stop! Hold still... [proud] there. Fresh cells, same old grump."],
  ["m22_mast_pa","loudspeaker","[booming loudspeaker announcement, cheerful] Attention, shift two! The relay dish stays pointed at nothing until the big broadcast. Hands off the cranks. That means you, seagulls."]
+],
+"story30": [
+ ["s30_notice_1","dodger","[reading aloud, in a stiff official voice] 'Notice. This harbour is now a work site. Report for your shift.' [normal voice] Signed: the Foreman."],
+ ["s30_notice_2","vesk","[dry, unimpressed] Foreman of what?"],
+ ["s30_notice_3","dodger","[uneasy] Doesn't say. [beat] Everything, maybe?"],
+ ["s30_chat_1","dodger","[whispering, intrigued] Huh. Even the bots don't know who's in charge."],
+ ["s30_haul_1","dodger","[whispering, puzzled] Vesk. They're not wrecking the city. [beat] They're packing it."],
+ ["s30_haul_2","vesk","[low, thoughtful] Nobody takes a city apart for fun. [grim] Somebody's building something."],
+ ["s30_haul_3","dodger","[whispering, offended] With OUR benches?"],
+ ["s30_out_1","dodger","[surprised] Hey! The Rusty Kettle's sign. And the plaza benches! [alarmed] They're shipping Skyharbor off-world. In boxes!"],
+ ["s30_out_2","vesk","[quiet, grim] So whatever he's building, it isn't here. [beat] And it's big."]
 ]
 }
