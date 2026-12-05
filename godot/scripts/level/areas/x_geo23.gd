@@ -29,6 +29,7 @@ extends RefCounted
 const MastBuild := preload("res://scripts/level/mast/mast_build.gd")
 const S := preload("res://scripts/level/layout/spread.gd")
 const RailBar := preload("res://scripts/level/rail_bar.gd")
+const P32 := preload("res://scripts/polish32.gd")
 
 static func on() -> bool:
 	return not OS.get_cmdline_user_args().has("--no-geo23")
@@ -178,6 +179,10 @@ static func _gardens(L) -> void:
 			[Vector2(-28.3, 3.55), Vector2(-20.45, 3.55), 0.8],        # south, from the greenhouse to the corner
 			[Vector2(-39.8, -11.5), Vector2(-39.8, 0.2), 0.4]]:        # west, outside the water channel
 		K.hedge(h[0], h[1], Y, 1.0, h[2])
+	# polish32 (`--no-polish32-hedges`): the south edge either side of the greenhouse was still open (beta pass 2:
+	# 27 falls in 5 minutes, most walking through it): a hedge runs on behind the greenhouse between the two
+	# south hedges. The waterfall corner (west, south of the channel) stays open for the secret ledge.
+	if P32.on("hedges"): K.hedge(Vector2(-33.25, 3.55), Vector2(-28.25, 3.55), Y, 1.0, 0.8)
 	K.flush()
 	if L.R_CHUTE >= 0:
 		var o: Vector3 = (K.root as Node3D).global_position     # the area's spread offset

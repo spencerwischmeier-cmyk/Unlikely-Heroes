@@ -25,6 +25,7 @@ extends Node
 ## `--beat-tour=<dir>` (stills, with --no-bots): stands Vesk at each beat's `view` ([pos, yaw] or a list of them),
 ## saves <dir>/<id>_<n>.png after a moment and quits (`--beat-tour-only=<id>`: one beat; `--beat-tour-map`: plans too).
 
+const P32 := preload("res://scripts/polish32.gd")
 var beats: Array = []
 var busy := false          # a beat's talk is playing
 var _tick := 0.0
@@ -155,32 +156,73 @@ func _cut_plays(id: String) -> bool:
 
 ## Play lines in order (each waits for the one before); a Callable entry runs between lines. With a beat `b`, the
 ## rest is dropped once the beat goes stale (its `before` zone is done: the moment has passed).
+## polish32 (`--no-polish32-pair`): when a voiced line is followed straight away by another, the second is queued at
+## the front of the voice queue as the first starts, with the voice channel held for the gap between them, so a
+## bark or a zone line that comes up meanwhile waits until the pair is done instead of landing between them
+## (--no-cutscenes had Vesk's outbound reply a minute after Dodger's line). (`--no-polish32-chatter`): a line
+## with no voice (the crew bots' subtitles) waits for quiet like a voiced one, then holds the voice channel
+## while it shows, so nobody talks over it.
 func talk(rows: Array, gap := 0.35, b: Dictionary = {}) -> void:
-	for row in rows:
+	var pair := P32.on("pair")
+	var quiet_subs := P32.on("chatter")
+	var started := {}
+	var on_line := func(lid, _sp, _t): started[lid] = true
+	Snd.line_started.connect(on_line)
+	var queued := ""          # the id put at the front of the voice queue for the next row
+	for ri in rows.size():
+		var row = rows[ri]
 		if not b.is_empty() and not _gate_open(b): break
 		if row is Callable:
 			var w = row.call()
 			if w is float and w > 0.0: await get_tree().create_timer(w).timeout
 			continue
-		# wait out cutscenes, and whoever is talking (a Dodger call, a PA; at most 12 s)
-		var guard := 0.0
-		while Game.input_locked or (Snd.talking() and guard < 12.0):
-			await get_tree().create_timer(0.2).timeout; guard += 0.2
-		if not b.is_empty() and not _gate_open(b): break
 		var who: String = row[0]; var text: String = row[1]; var id: String = row[2] if row.size() > 2 else ""
+		var voiced := id != "" and Snd.has_voice(id)
+		if not (voiced and id == queued):
+			# wait out cutscenes, and whoever is talking (a Dodger call, a PA; at most 12 s); a subtitle with no
+			# voice waits for the PA's hold too, and longer
+			var guard := 0.0
+			var cap := 12.0 if voiced or not quiet_subs else 30.0
+			while Game.input_locked or (guard < cap and (Snd.talking() or (not voiced and quiet_subs and _voice_busy()))):
+				await get_tree().create_timer(0.2).timeout; guard += 0.2
+			if not b.is_empty() and not _gate_open(b): break
 		var len := 0.0
-		if id != "" and Snd.has_voice(id):
+		if voiced:
 			# (a PA's hold keeps the voice player busy with silence: then the line queues, so time it from its start)
-			var started := [false]
-			var on_line := func(lid, _sp, _t): if lid == id: started[0] = true
-			Snd.line_started.connect(on_line)
-			len = Snd.voice(id)
+			if id == queued:
+				len = (load("res://audio/voice/%s.ogg" % id) as AudioStream).get_length()
+			else:
+				started.erase(id)
+				len = Snd.voice(id)
+			queued = ""
 			var w := 0.0
-			while not started[0] and w < 30.0:
+			while not started.has(id) and w < 30.0:
 				await get_tree().create_timer(0.1).timeout; w += 0.1
-			Snd.line_started.disconnect(on_line)
+			var began := started.has(id)
+			started.erase(id)
+			var nxt = rows[ri + 1] if ri + 1 < rows.size() else null
+			if pair and nxt is Array and (nxt as Array).size() > 2 and Snd.has_voice(nxt[2]) and Snd.voice_player:
+				queued = nxt[2]
+				started.erase(queued)
+				Snd.voice_queue.erase(queued)
+				if began:
+					Snd.voice_queue.push_front(queued)
+					var rem := len - Snd.voice_player.get_playback_position() if Snd.talking() else 0.0
+					Snd.hold_voice(maxf(0.0, rem) + gap)
+				else:
+					# still waiting in the queue (a long run of story lines): the reply goes right behind it
+					var k := Snd.voice_queue.find(id)
+					if k >= 0: Snd.voice_queue.insert(k + 1, queued)
+					else: Snd.voice_queue.push_front(queued)
 		else:
-			Snd.line_started.emit(id if id != "" else "beat", who, text)
 			len = 1.0 + text.length() * 0.055
+			if quiet_subs: Snd.hold_voice(len + gap - 0.1)   # (ends just before the next row looks)
+			Snd.line_started.emit(id if id != "" else "beat", who, text)
 			if row.size() > 3 and row[3] is Callable: row[3].call()
 		await get_tree().create_timer(len + gap).timeout
+	if queued != "" and not started.has(queued): Snd.voice_queue.erase(queued)   # the beat went stale meanwhile
+	Snd.line_started.disconnect(on_line)
+
+## the voice channel is busy: a line, or a hold's silence (a PA on the yard loudspeaker)
+func _voice_busy() -> bool:
+	return Snd.voice_player != null and Snd.voice_player.playing

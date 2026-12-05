@@ -28,6 +28,7 @@ extends Node
 ## `--rails31-fight` keeps the guards up all the time (for the geo probe, which runs with --no-bots:
 ## `--geo-probe --gp-move=jump,airdash --rails31-fight` measures falls over fight-edge railings).
 
+const P32 := preload("res://scripts/polish32.gd")
 const GUARD_LAYER := 1 << 9      # layer 10: nothing else in the game uses it (guards up in fights only)
 const ZONE_LAYER := 1 << 10      # layer 11: guards round the story fight floors (always up)
 const GUARD_TOP := 3.0           # guard reaches this far above the railing's foot
@@ -219,7 +220,8 @@ func _classify(ss: PhysicsDirectSpaceState3D, sb: StaticBody3D, cs: CollisionSha
 	var o: Array = [0, 1, 2].filter(func(i): return i != up)
 	var thin: int = o[0] if ext[o[0]] < ext[o[1]] else o[1]
 	var lng: int = o[1] if thin == o[0] else o[0]
-	if ext[thin] > 0.35 or ext[lng] < 0.6: return
+	# (polish32: a hedge on an edge is a railing too, up to 1 m thick; garden_kit.gd marks them)
+	if ext[thin] > (1.0 if sb.has_meta("rails31_hedge") else 0.35) or ext[lng] < 0.6: return
 	var c := gt.origin
 	var base := c.y - h * 0.5
 	var top := c.y + h * 0.5
@@ -241,11 +243,50 @@ func _classify(ss: PhysicsDirectSpaceState3D, sb: StaticBody3D, cs: CollisionSha
 	var inward := Vector3.ZERO
 	if hits[0] * 2 >= k and hits[1] * 4 <= k and hits[1] < hits[0]: inward = nrm
 	elif hits[1] * 2 >= k and hits[0] * 4 <= k and hits[0] < hits[1]: inward = -nrm
-	if inward == Vector3.ZERO: return
+	if inward == Vector3.ZERO:
+		if P32.on("rails") and guard_on and zone_on and ext[lng] >= 4.0 and _on_fight_floor(c, base): _partial(ss, sb, gt, ax, ext, up, base, top, nrm, along, c)
+		return
 	edges[sb.get_instance_id()] = sb.global_basis.inverse() * inward
 	if guard_on:
 		var g := _add_guard(sb, gt, ax, ext, up, base, top, inward)
 		if g and bar: bar_guards.append([bar, g.get_child(0)])
+
+## polish32 (`--no-polish32-rails`): a long railing with floor beyond part of it (a bridge or a deck meets it
+## there) was left alone, end to end; the yard gate's south rail had void beyond its west end, and Vesk fell off
+## its top there. Such a rail round a story fight floor is looked at metre by metre: where there is deck inside and nothing outside for
+## 2 m or more, that stretch gets a guard of its own (the rail itself keeps no rail-top hop, as the floor
+## beyond the rest of it may be a way on).
+func _partial(ss: PhysicsDirectSpaceState3D, sb: StaticBody3D, gt: Transform3D, ax: Array, ext: Array, up: int,
+		base: float, top: float, nrm: Vector3, along: Vector3, c: Vector3) -> void:
+	var lng_i := 0
+	for i in 3: if i != up and ext[i] >= ext[3 - up - i]: lng_i = i
+	var L: float = ext[lng_i]
+	var n := clampi(int(L), 4, 40)
+	var hit := [[], []]
+	for j in n:
+		var p0: Vector3 = c + along * (((j + 0.5) / n - 0.5) * L)
+		for s in 2:
+			var sp := p0 + nrm * SIDE * (1.0 if s == 0 else -1.0)
+			_q.from = Vector3(sp.x, top + 0.3, sp.z); _q.to = Vector3(sp.x, base - DROP, sp.z)
+			var h := ss.intersect_ray(_q)
+			hit[s].append(not h.is_empty() and (h.normal as Vector3).y > 0.6)
+	var cnt := [hit[0].count(true), hit[1].count(true)]
+	var ins := 0 if cnt[0] >= cnt[1] else 1
+	if cnt[ins] * 2 < n: return
+	var inward := nrm if ins == 0 else -nrm
+	var j := 0
+	while j < n:
+		if not (hit[ins][j] and not hit[1 - ins][j]): j += 1; continue
+		var j0 := j
+		while j < n and hit[ins][j] and not hit[1 - ins][j]: j += 1
+		if j - j0 < 2: continue
+		var u0 := (float(j0) / n - 0.5) * L; var u1 := (float(j) / n - 0.5) * L
+		var e2: Array = ext.duplicate(); e2[lng_i] = u1 - u0
+		var g2 := Transform3D(gt.basis, c + along * ((u0 + u1) * 0.5))
+		var g := _add_guard(sb, g2, ax, e2, up, base, top, inward)
+		if log_on and g: print("[rails31] polish32 part guard at %s len %.1f" % [g.global_position.snapped(Vector3.ONE * 0.1), u1 - u0])
+		if _why != Vector2.INF and Vector2(c.x, c.z).distance_to(_why) < ext[lng_i] * 0.5 + 4.0:
+			print("[rails31] why: rail at %s len %.1f: part guard %.1f..%.1f m along" % [c.snapped(Vector3.ONE * 0.1), L, u0, u1])
 
 func _add_guard(sb: StaticBody3D, gt: Transform3D, ax: Array, ext: Array, up: int, base: float, top: float, inward: Vector3) -> StaticBody3D:
 	var hg := base + GUARD_TOP - top
