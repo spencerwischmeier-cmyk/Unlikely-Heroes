@@ -375,7 +375,33 @@ func _process(dt: float) -> void:
 	if T and not T.queue.is_empty():
 		print("[qa-nodes] teach queue: %s" % [T.queue.map(func(q): return "%s (%.0f s old)" % [q.key, T.t - float(q.born)])])
 	samples.append(s)
+	if args.has("--qa-nodes-where"): _where()
 	print("[qa-nodes] %4ds %-12s nodes %6d orphans %5d objects %7d 3d-snd %4d" % [s.t, s.zone, s.nodes, s.orphans, s.objects, s.snd3])
+
+## `--qa-nodes-where`: with --qa-nodes, the parents whose child counts grew most since the last sample
+var _where_last := {}
+func _where() -> void:
+	var counts := {}
+	var stack: Array = [get_tree().root]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		var k := "%s/%s" % [n.get_parent().name if n.get_parent() else "", n.name]
+		counts[k] = n.get_child_count()
+		if n.get_child_count() < 400: stack.append_array(n.get_children())
+	var d: Array = []
+	for k in counts:
+		var g: int = counts[k] - int(_where_last.get(k, 0))
+		if g > 8: d.append([g, k, counts[k]])
+	d.sort_custom(func(x, y): return x[0] > y[0])
+	if not _where_last.is_empty():
+		for e in d.slice(0, 6): print("[qa-nodes]   +%d under %s (%d)" % e)
+		if not d.is_empty():
+			var top: Node = null
+			for n in get_tree().root.find_children(String(d[0][1]).get_slice("/", 1), "", true, false): top = n
+			if top and top.get_child_count() > 0:
+				var c: Node = top.get_child(top.get_child_count() - 1)
+				print("[qa-nodes]   newest there: %s (%s) script %s" % [c.name, c.get_class(), c.get_script().resource_path if c.get_script() else "-"])
+	_where_last = counts
 
 func _exit_tree() -> void:
 	if not nodes_on or samples.size() < 2: return

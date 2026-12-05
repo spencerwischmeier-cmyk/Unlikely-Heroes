@@ -66,6 +66,9 @@ in final coordinates:
   bridges' look; open at the bridges, the walk to the Sorting Works and the junk raft's long jump), Pier B/C grind-rail
   mouths cut to 2.8 m, and the Crane Yard pallet and Relay Pylon lift wait at their stops so their gates stay up
   longer; `--no-edges28`
+- `x_phone29.gd` phones only: the railing pieces of the geo23/geo26/edges28 passes merged into one mesh per material per
+  32 m cell per root (junkyard rope rails before the kitbash retrofit, with a world-mapped fibre texture), so they
+  neither sit in memory as ~780 nodes nor cost a draw each; `--no-rail-merge`, master `--no-phone29`
 - `zz_panic.gd`  citizens, air traffic, evacuation, sirens
 - `zz_wayfind.gd` wayfinding route cues: painted chevrons, bunting, amber glints on hooks/rail starts (no colliders;
   the beacons and Dodger's glance live in `systems/wayfinding.gd`), `--no-wayfinding`
