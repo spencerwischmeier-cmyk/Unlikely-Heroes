@@ -64,6 +64,7 @@ const Finale := preload("res://scripts/chars/crane_finale.gd")
 const Polish := preload("res://scripts/chars/crane_polish.gd")
 const Spec := preload("res://scripts/chars/crane_spec.gd")
 const A35 := preload("res://scripts/audio35.gd")   # audio35: the boss33 beats' sounds (`--no-audio35`: as before)
+const P39 := preload("res://scripts/systems/progress39.gd")   # ux39: JUMP! / GRIND! as big HUD words on touch screens
 var NAME := "CRANE BOT"          # (from spec: these were consts before boss33)
 var BOSS_HP := 200.0
 const BOOM := 10.0
@@ -1033,7 +1034,7 @@ func _call_jump() -> void:
 	if gap < 0.0: gap += TAU
 	if gap / maxf(spin_v, 1.2) > 0.75: return
 	jump_called = true
-	combat.float_text(p + Vector3(0, 2.3, 0), "JUMP!", Color(1, 0.85, 0.3), 56)
+	P39.callout(combat, p + Vector3(0, 2.3, 0), "JUMP!", Color(1, 0.85, 0.3), 56)   # ux39: big HUD words on phones
 	if Engine.has_meta("et_log"): print("[boss] jump called (sweep %d)" % sweeps_done)
 	if not A35.jump_cue(): Snd.at("crane_warn", p, -6, 0.1, 0.0)     # audio35: a rising slide-whistle cue
 
@@ -1054,9 +1055,9 @@ func _after_sweep(speed: float) -> void:
 	if strain_snd == null or not is_instance_valid(strain_snd): strain_snd = A35.strain(self)
 	pulse_n = 0
 	if combat:
-		combat.float_text(center() + Vector3(0, 2.4, 0), "JIB STUCK!", Color(1, 0.8, 0.35), 46)
+		P39.callout(combat, center() + Vector3(0, 2.4, 0), "JIB STUCK!", Color(1, 0.8, 0.35), 46)
 		if stuck_n <= 2:
-			combat.float_text(_rail_foot() + Vector3(0, 1.8, 0), "GRIND!", Color(1, 0.75, 0.25), 50)
+			P39.callout(combat, _rail_foot() + Vector3(0, 1.8, 0), "GRIND!", Color(1, 0.75, 0.25), 50)
 			A35.grind_cue()
 	beacon_t = 0.0
 	if Engine.has_meta("et_log"): print("[boss] jib stuck (grind window %d)" % stuck_n)
