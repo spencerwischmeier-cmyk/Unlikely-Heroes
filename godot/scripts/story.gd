@@ -467,6 +467,8 @@ func _debug_say(z: Dictionary) -> void:
 ## destroys its bots, printing each step. Stops at the boss.
 func _debug_step(dt: float, z: Dictionary) -> void:
 	if Game.input_locked: return   # a cutscene is playing: wait for it, as a player would
+	var sb: Node = Game.main.get_node_or_null("StoryBeats") if Game.main else null
+	if sb and sb.get("busy"): return   # a story beat is talking (systems/story_beats.gd): let it finish
 	debug_t -= dt
 	if debug_t > 0.0: return
 	debug_t = 0.5

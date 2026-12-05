@@ -20,9 +20,10 @@ extends Node
 ##   stale     Callable run once if the beat can no longer fire (its `before` zone is done first), e.g. to clear props
 ## A beat never fires during a cutscene or while another beat is talking.
 ## `--no-story-beats` turns the runner off; `--beat-log` prints each beat as it fires;
-## `--story-auto` fires a beat as soon as its gate is open (wherever Vesk is), so the flow test plays them.
+## `--story-auto` fires a beat as soon as its gate is open (wherever Vesk is, without waiting for quiet), and the
+## flow test waits while a beat is talking (story.gd _debug_step), so it plays them all.
 ## `--beat-tour=<dir>` (stills, with --no-bots): stands Vesk at each beat's `view` ([pos, yaw] or a list of them),
-## saves <dir>/<id>_<n>.png after a moment and quits.
+## saves <dir>/<id>_<n>.png after a moment and quits (`--beat-tour-only=<id>`: one beat; `--beat-tour-map`: plans too).
 
 var beats: Array = []
 var busy := false          # a beat's talk is playing
@@ -50,7 +51,10 @@ func _tour(dir: String) -> void:
 	busy = true
 	await get_tree().create_timer(3.0).timeout
 	while Game.input_locked: await get_tree().create_timer(0.5).timeout
+	var only := ""
+	for a in OS.get_cmdline_user_args(): if a.begins_with("--beat-tour-only="): only = a.substr(17)
 	for b in beats:
+		if only != "" and b.id != only: continue
 		var views: Array = b.get("view", [])
 		if not views.is_empty() and not (views[0] is Array): views = [views]
 		for i in views.size():
@@ -119,7 +123,7 @@ func _process(dt: float) -> void:
 				if b.get("stale") is Callable: (b.stale as Callable).call()
 			continue
 		if not auto and not _near(b, p): continue
-		if b.get("quiet", true) and not _quiet(): return
+		if b.get("quiet", true) and not auto and not _quiet(): return
 		if Game.input_locked: return
 		fire(b)
 		return
@@ -139,7 +143,7 @@ func fire(b: Dictionary) -> void:
 			var done: String = await Game.cutscene_finished
 			if done == cut: break
 	else:
-		await talk(b.get("talk", []), float(b.get("gap", 0.35)))
+		await talk(b.get("talk", []), float(b.get("gap", 0.35)), b)
 	busy = false
 	if _log: print("[beat] %s done" % b.id)
 
@@ -149,20 +153,32 @@ func _cut_plays(id: String) -> bool:
 	return cs != null and Game.main.has_method("has_cutscenes") and Game.main.has_cutscenes() \
 		and not a.has("--no-cutscenes") and not a.has("--no-cut-" + id) and cs.get("playing") == ""
 
-## Play lines in order (each waits for the one before); a Callable entry runs between lines.
-func talk(rows: Array, gap := 0.35) -> void:
+## Play lines in order (each waits for the one before); a Callable entry runs between lines. With a beat `b`, the
+## rest is dropped once the beat goes stale (its `before` zone is done: the moment has passed).
+func talk(rows: Array, gap := 0.35, b: Dictionary = {}) -> void:
 	for row in rows:
+		if not b.is_empty() and not _gate_open(b): break
 		if row is Callable:
 			var w = row.call()
 			if w is float and w > 0.0: await get_tree().create_timer(w).timeout
 			continue
-		# wait for whoever is talking (a Dodger call, a PA) and for cutscenes
+		# wait out cutscenes, and whoever is talking (a Dodger call, a PA; at most 12 s)
 		var guard := 0.0
-		while (Snd.talking() or Game.input_locked) and guard < 12.0:
+		while Game.input_locked or (Snd.talking() and guard < 12.0):
 			await get_tree().create_timer(0.2).timeout; guard += 0.2
+		if not b.is_empty() and not _gate_open(b): break
 		var who: String = row[0]; var text: String = row[1]; var id: String = row[2] if row.size() > 2 else ""
 		var len := 0.0
-		if id != "" and Snd.has_voice(id): len = Snd.voice(id)
+		if id != "" and Snd.has_voice(id):
+			# (a PA's hold keeps the voice player busy with silence: then the line queues, so time it from its start)
+			var started := [false]
+			var on_line := func(lid, _sp, _t): if lid == id: started[0] = true
+			Snd.line_started.connect(on_line)
+			len = Snd.voice(id)
+			var w := 0.0
+			while not started[0] and w < 30.0:
+				await get_tree().create_timer(0.1).timeout; w += 0.1
+			Snd.line_started.disconnect(on_line)
 		else:
 			Snd.line_started.emit(id if id != "" else "beat", who, text)
 			len = 1.0 + text.length() * 0.055
