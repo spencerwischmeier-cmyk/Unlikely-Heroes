@@ -8,12 +8,16 @@ extends Node
 ##   - Rail tops (`--no-rails31-top`): landing on an edge railing's top bar is a wobble, not a perch: Vesk
 ##     hops back off it to the inside (dust, a scuffle sound) instead of standing there and stepping off the
 ##     outside. Anywhere, fight or not. Railings over a floor below can still be stood on and hopped.
-##   - Fight guards (`--no-rails31-guard`): each edge railing carries a guard collider from its top bar up to
-##     3 m above its foot, on a layer of its own (GUARD_LAYER) that only Vesk ever collides with, and only
-##     while a fight is on round him (a live bot within FIGHT_R, or the boss). Shots, bots, the camera and
-##     the crowd never touch it, and outside fights every route hop over a railing works as before. Bumping
-##     it shows a short cyan shimmer along the rail (the rails' own glow line "catching" him), so it reads as
-##     the railing's safety field rather than an invisible wall.
+##   - Guards (`--no-rails31-guard`): each edge railing carries a guard collider from its top bar up to 3 m
+##     above its foot, on a layer of its own that only Vesk ever collides with (shots, bots, the camera and
+##     the crowd never touch it). Railings round a story fight floor (a zone with waves, guards or a boss:
+##     the junkyard, the plaza, Pier A, the terrace, the gardens, the yard gate, Container Row, the arena) keep
+##     theirs up all the time, as a jump over them only ever drops into the clouds, except near a swing hook or
+##     a grind rail's end (ZONE_LAYER; `--no-rails31-zone` puts them all with the fight-only ones).
+##     All other edge railings raise theirs only while a fight is on round Vesk (a story fight whose floor he
+##     is on, a live bot within FIGHT_R, or the boss; GUARD_LAYER), so route hops over railings elsewhere work
+##     as before. Bumping a guard shows a short cyan shimmer along the rail (the rails' own glow line
+##     "catching" him), so it reads as the railing's safety field rather than an invisible wall.
 ## Other rails31 parts live where they act: crowd steering round Vesk (level/panic/crowd.gd,
 ## `--no-rails31-crowd`), the phone opening framing (`--no-rails31-cam`), the qa tests turning cutscenes off
 ## themselves (`--no-rails31-tests`). `--no-rails31` turns all of them off.
@@ -24,7 +28,8 @@ extends Node
 ## `--rails31-fight` keeps the guards up all the time (for the geo probe, which runs with --no-bots:
 ## `--geo-probe --gp-move=jump,airdash --rails31-fight` measures falls over fight-edge railings).
 
-const GUARD_LAYER := 1 << 9      # layer 10: nothing else in the game uses it
+const GUARD_LAYER := 1 << 9      # layer 10: nothing else in the game uses it (guards up in fights only)
+const ZONE_LAYER := 1 << 10      # layer 11: guards round the story fight floors (always up)
 const GUARD_TOP := 3.0           # guard reaches this far above the railing's foot
 const FIGHT_R := 26.0
 const SIDE := 1.4                # how far either side of a rail to look for floor
@@ -39,6 +44,8 @@ var top_on := on("top")
 var guard_on := on("guard")
 var log_on := _args.has("--rails31-log")
 var force_fight := _args.has("--rails31-fight")
+var zone_on := on("zone")
+var zone_n := 0
 var _why := Vector2.INF     # --rails31-why=x,z: print how the railings within 4 m of there were read
 var level: Node = null
 var edges := {}          # body instance id -> local inward vector (in the body's basis)
@@ -70,7 +77,7 @@ func _ready() -> void:
 func _physics_process(dt: float) -> void:
 	if Game.level != level:
 		level = Game.level; edges.clear(); guards.clear(); bar_guards.clear(); _todo.clear(); _wait = 1.2
-		if Game.player and guard_on: Game.player.collision_mask &= ~GUARD_LAYER
+		if Game.player and guard_on: Game.player.collision_mask &= ~(GUARD_LAYER | ZONE_LAYER)
 	if level == null or not level.is_inside_tree(): return
 	if _wait > 0.0:
 		_wait -= dt
@@ -80,7 +87,9 @@ func _physics_process(dt: float) -> void:
 		return
 	if not _todo.is_empty():
 		_scan_some(40)
-		if _todo.is_empty() and log_on: print("[rails31] edge railings %d, guards %d" % [edges.size(), guards.size()])
+		if _todo.is_empty():
+			if guard_on and Game.player: Game.player.collision_mask |= ZONE_LAYER
+			if log_on: print("[rails31] edge railings %d, guards %d (%d round fight floors, always up)" % [edges.size() - guards.size(), guards.size(), zone_n])
 		return
 	var p: CharacterBody3D = Game.player
 	if p == null or not p.is_inside_tree(): return
@@ -110,8 +119,15 @@ func _physics_process(dt: float) -> void:
 		if guard_on and o.has_meta("rails31_guard") and _bump_cd <= 0.0 and c.get_normal().y < 0.5:
 			_bump(c.get_position(), o as Node3D)
 
-## a live bot close by, or the boss
+## a story fight running round Vesk (between waves too), a live bot close by, or the boss
 func _fight_near(pp: Vector3) -> bool:
+	var st: Node = Game.story
+	if st and st.get("active") == true:
+		var zs: Array = st.get("zones")
+		var i: int = st.get("index")
+		if i >= 0 and i < zs.size() and zs[i].has("rect") and (zs[i].rect as Rect2).grow(6.0).has_point(Vector2(pp.x, pp.z)) \
+				and absf(pp.y - float(zs[i].get("y", 0.0))) < 12.0:
+			return true
 	for b in get_tree().get_nodes_in_group("bots"):
 		if not (b is Node3D) or b.is_in_group("dead") or b.get("dead") == true: continue
 		var bp := (b as Node3D).global_position
@@ -235,7 +251,9 @@ func _add_guard(sb: StaticBody3D, gt: Transform3D, ax: Array, ext: Array, up: in
 	var hg := base + GUARD_TOP - top
 	if hg < 0.4: return null
 	var g := StaticBody3D.new()
-	g.collision_layer = GUARD_LAYER; g.collision_mask = 0
+	g.collision_layer = ZONE_LAYER if zone_on and _on_fight_floor(gt.origin, base) else GUARD_LAYER
+	if g.collision_layer == ZONE_LAYER: zone_n += 1
+	g.collision_mask = 0
 	g.set_meta("rails31_guard", true)
 	var cs := CollisionShape3D.new(); var bx := BoxShape3D.new()
 	# box axes: x across, y up, z along (whatever the rail's own axes were)
@@ -295,3 +313,29 @@ func _crowd_test() -> void:
 	print("[rails31-crowd] %s: %d placements (%d in front of someone boarding), %d frames, person-frames inside 0.5 m of Vesk %d, closest %.2f m" % ["steer on" if on("crowd") else "steer off", placed, boards, frames, clip, mind])
 	get_tree().quit()
 
+## is this railing (centre c, foot y) on the edge of a story fight floor (a zone with waves or a boss)? Not
+## where a way off leaves over it: within 6 m of a swing hook or 3 m of a grind rail's end (those keep the
+## fight-only guard, down outside fights). Activate zones' guard decks (the turbine piers, the mast) are
+## traversal routes too and keep fight-only guards.
+func _on_fight_floor(c: Vector3, foot: float) -> bool:
+	if level == null or not ("zones" in level): return false
+	var hit := false
+	for z in level.zones:
+		if not (z.has("waves") or z.get("kind", "") == "boss"): continue
+		var r = z.get("rect")
+		if r is Rect2 and (r as Rect2).grow(2.0).has_point(Vector2(c.x, c.z)) and absf(foot - float(z.get("y", 0.0))) < 2.5: hit = true; break
+	if not hit: return false
+	if "hooks" in level:
+		for h in level.hooks:
+			if h is Node3D and is_instance_valid(h):
+				var hp := (h as Node3D).global_position
+				if Vector2(hp.x - c.x, hp.z - c.z).length() < 6.0: return false
+	if "rails" in level:
+		for rl in level.rails:
+			var cv: Curve3D = rl.get("curve")
+			var pth: Node3D = rl.get("path")
+			if cv == null or cv.point_count == 0: continue
+			for e in [cv.get_point_position(0), cv.get_point_position(cv.point_count - 1)]:
+				var ep: Vector3 = pth.global_transform * e if pth and pth.is_inside_tree() else e
+				if ep.distance_to(Vector3(c.x, foot + 0.5, c.z)) < 3.5: return false
+	return true
