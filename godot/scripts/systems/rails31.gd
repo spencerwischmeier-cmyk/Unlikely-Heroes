@@ -185,7 +185,8 @@ func _process(dt: float) -> void:
 	if _shimmer == null or _shimmer_t <= 0.0:
 		if _shimmer: _shimmer.visible = false
 		set_process(false); return
-	_shimmer_mat.albedo_color.a = 0.55 * _shimmer_t / 0.35
+	# (intro37, reduced flashing: a dimmer shimmer that fades up and back down instead of popping on)
+	_shimmer_mat.albedo_color.a = (0.22 * sin(PI * _shimmer_t / 0.35)) if Game.calm() else 0.55 * _shimmer_t / 0.35
 
 # ---- finding the edge railings ----
 func _scan_some(n: int) -> void:

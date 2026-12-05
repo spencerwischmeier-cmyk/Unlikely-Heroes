@@ -465,6 +465,12 @@ func _finish(id: String) -> void:
 		if game_cam: game_cam.current = true
 	oc.queue_free()
 	if cam == oc: cam = null; attrs = null
+	if id == "intro" and i37:   # (tests: the player really has the game back)
+		var gc: Camera3D = get_viewport().get_camera_3d()
+		print("[intro37] handover: input_locked %s player visible %s processing %s at %s, gameplay camera current %s, hud %s, letterbox %.2f fade %.2f" % [
+			Game.input_locked, Game.player.visible if Game.player else false, Game.player.can_process() if Game.player else false,
+			Game.player.global_position.snapped(Vector3.ONE * 0.1) if Game.player else Vector3.ZERO, gc == game_cam and gc != null,
+			Game.hud.visible if Game.hud else false, bars, fade])
 
 func _overlays_only() -> void:
 	black.color.a = fade

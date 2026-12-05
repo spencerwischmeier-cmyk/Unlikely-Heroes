@@ -124,7 +124,7 @@ func _physics_process(dt: float) -> void:
 		if fall_t > 0.0: _fall(dt)
 		return
 	tick_common(dt)
-	if beacon_mat: beacon_mat.emission_energy_multiplier = 1.0 + 7.0 * maxf(0.0, sin(t * 9.0))
+	if beacon_mat: Game.glow(beacon_mat, 1.0 + 7.0 * maxf(0.0, sin(t * 9.0)))
 	if paused(): aim_line.visible = false; return
 	if spawn_t > 0.0 and spawn_t + 0.02 >= 1.0: Snd.at("chars_hornet_dive", global_position, -6, 0.12, 0.2)
 	var hp_ := player.global_position
@@ -186,15 +186,15 @@ func _physics_process(dt: float) -> void:
 			set_meta("lock_click", true)   # the aim freezes: a click says "move now"
 			if not no_tells: Snd.at("hook_lock", global_position, -6, 0.05, 0.05)
 		var charge := 1.0 - fire_t / AIM_T
-		eye_light.light_energy = 0.5 + charge * 7.0
-		for e in eyes: (e.mat as StandardMaterial3D).emission_energy_multiplier = 5.0 + charge * 16.0
+		Game.light(eye_light, 0.5 + charge * 7.0)
+		for e in eyes: Game.glow(e.mat as StandardMaterial3D, 5.0 + charge * 16.0)
 		eye_open = 1.0 - charge * 0.45     # it squints down the sights
 		_aim_line(charge, fire_t <= LOCK_T)
 	else:
-		eye_light.light_energy = 0.5
+		Game.light(eye_light, 0.5)
 		aim_line.visible = false
 		eye_open = 1.0
-		for e in eyes: (e.mat as StandardMaterial3D).emission_energy_multiplier = 5.0
+		for e in eyes: Game.glow(e.mat as StandardMaterial3D, 5.0)
 	if spawn_t > -0.1: _arrive()
 	if fire_t <= 0.0:
 		aiming = false; aim_line.visible = false; remove_meta("lock_click")
@@ -263,7 +263,7 @@ func _fall(dt: float) -> void:
 		if fall_kind == "drop": model.rotation.x = lerpf(model.rotation.x, 1.2, 1.0 - exp(-5.0 * dt)); model.rotation.z += dt * 1.2
 		else: model.rotation.z += dt * 4.0
 	_flap(0.5)
-	for m in flash_mats: m.emission = Color(1, 0.4, 0.1); m.emission_energy_multiplier = 0.8 + sin(t * 30.0) * 0.6
+	for m in flash_mats: m.emission = Color(1, 0.4, 0.1); Game.glow(m, 0.8 + sin(t * 30.0) * 0.6)
 	if randf() < 0.7: FX.smoke_trail(global_position, 0.8)
 	var q := PhysicsRayQueryParameters3D.create(global_position, global_position + Vector3(0, -0.9, 0) + velocity * dt); q.collision_mask = 1
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)

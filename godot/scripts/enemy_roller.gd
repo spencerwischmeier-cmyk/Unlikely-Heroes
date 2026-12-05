@@ -271,7 +271,7 @@ func _physics_process(dt: float) -> void:
 				if daze <= 0.0:
 					pop = 0.9; velocity.y = 3.2
 					Snd.at("chars_roller_hop", global_position, -6, 0.15, 0.1)
-					if eye_mat: eye_mat.emission_energy_multiplier = 9.0
+					if eye_mat: Game.glow(eye_mat, 9.0)
 			backoff = maxf(0.0, backoff - dt)
 			var packed := _pack_on()
 			if is_on_floor() and stun <= 0.0:
@@ -297,8 +297,8 @@ func _physics_process(dt: float) -> void:
 			velocity.x *= exp(-8.0 * dt); velocity.z *= exp(-8.0 * dt)
 			fuse -= dt
 			var blink := sin(t * lerpf(25.0, 60.0, 1.0 - fuse / FUSE)) > 0.0
-			for m in flash_mats: m.emission = Color(1, 0.2, 0.1); m.emission_energy_multiplier = 3.0 if blink else 0.3
-			if eye_mat: eye_mat.emission_energy_multiplier = 14.0 if blink else 4.0
+			for m in flash_mats: m.emission = Color(1, 0.2, 0.1); Game.glow(m, 3.0 if blink else 0.3)
+			if eye_mat: Game.glow(eye_mat, 14.0 if blink else 4.0)
 			if cap: cap.position.y = 0.55 + absf(sin(t * 30.0)) * 0.05
 			if model: model.scale = Vector3.ONE * (1.0 + (FUSE - fuse) * 0.45)
 			if warn: warn.global_position = global_position + Vector3(0, 0.06, 0)
@@ -314,7 +314,7 @@ func _physics_process(dt: float) -> void:
 	if is_on_floor() and not was and state == "chase": FX.puff(global_position + Vector3(0, 0.1, 0), Color(1, 0.75, 0.7))
 	clamp_to_zone()
 	_spin(dt)
-	if bulb_mat: bulb_mat.emission_energy_multiplier = (8.0 if fmod(t, 1.1) < 0.12 else 0.6) if state != "fuse" else (12.0 if sin(t * 50.0) > 0.0 else 0.5)
+	if bulb_mat: Game.glow(bulb_mat, (8.0 if fmod(t, 1.1) < 0.12 else 0.6) if state != "fuse" else (12.0 if sin(t * 50.0) > 0.0 else 0.5))
 	if global_position.y < -40.0: die(true)
 
 ## Pack tactics on? (foes21 wired them in; a cracked, angry Plated Roller just charges)
@@ -419,7 +419,7 @@ func _separation() -> Vector3:
 func _fly(dt: float) -> void:
 	t += dt; st_t -= dt
 	flash = maxf(0.0, flash - dt * 4.0); pop = maxf(0.0, pop - dt * 5.0)
-	for m in flash_mats: m.emission = Color(1, 0.9, 0.6); m.emission_energy_multiplier = 1.5 + sin(t * 40.0)
+	for m in flash_mats: m.emission = Color(1, 0.9, 0.6); Game.glow(m, 1.5 + sin(t * 40.0))
 	velocity.y -= 9.0 * dt
 	var was_wall := false
 	var col := move_and_collide(velocity * dt)

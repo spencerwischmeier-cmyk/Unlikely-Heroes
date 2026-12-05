@@ -305,7 +305,7 @@ func _bubble_r(b: Node3D) -> float:
 func _start_link() -> void:
 	state = "link"; st_t = LINK_T
 	pop = 0.7; eye_open = 1.0
-	if eye_m: eye_m.emission_energy_multiplier = 10.0
+	if eye_m: Game.glow(eye_m, 10.0)
 	if Snd.has_sound("patch_chirp"):
 		Snd.at("patch_chirp", global_position, -3, 0.1, 0.2)
 		Snd.at("patch_tape_shoot", global_position, -4, 0.08, 0.15)
