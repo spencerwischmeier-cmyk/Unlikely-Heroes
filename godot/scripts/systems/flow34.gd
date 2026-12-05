@@ -89,9 +89,11 @@ func _process(dt: float) -> void:
 	t += dt
 	if pace: _pace(st)
 	if not log_on: return
-	if st.debug_auto: _auto_seen = true
+	var at_boss: bool = st.active and st.zones[st.index].get("kind", "") == "boss"
+	if st.debug_auto and not at_boss: _auto_seen = true
 	elif _auto_seen and not _done:
-		# story-auto stops at the boss arena: the run is measured (the boss fight itself is not simulated)
+		# story-auto stops at the boss arena (or the walk got there first): the run is measured (the boss fight itself
+		# is not simulated)
 		_report()
 		if pace: get_tree().create_timer(1.0, true, false, true).timeout.connect(func(): get_tree().quit(0))
 	for id in Snd.voice_queue: if not _q_seen.has(id): _q_seen[id] = t

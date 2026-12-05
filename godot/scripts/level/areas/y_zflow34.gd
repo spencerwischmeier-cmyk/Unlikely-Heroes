@@ -18,6 +18,12 @@ extends RefCounted
 ##             notice also waits while a set piece runs (story_beats.gd `wait_setpiece`), and it can still fire on the
 ##             walk back across the plaza from the cargo lift to the lantern bridge (`also_at`, in sight of the board)
 ##             until the terrace is done. `--no-f34-notice`
+##   bosstips  (systems/teach.gd) general tips (prio 2+, e.g. teach27's rivet-glint card) wait while a boss bar is up:
+##             the Relay Pylon had the Chief's call, his daze, his panel and the glint card inside 30 s; the glint card
+##             now comes at Hold the Gate, where the next Work Crew is. `--no-f34-bosstips`
+##   arrival   (story.gd) a fight waiting for one of its own arrival lines moves them to the front of the voice queue
+##             when more than 8 s of older talk is ahead (the Relay Pylon's lines ran 11-20 s late behind the mast
+##             climb's and the gust lines, and the fight started on its cue cap). `--no-f34-arrival`
 
 static func args() -> PackedStringArray: return OS.get_cmdline_user_args()
 static func on(part := "") -> bool:
