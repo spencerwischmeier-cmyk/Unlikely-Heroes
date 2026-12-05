@@ -48,6 +48,10 @@ in final coordinates:
   `--lock-test`, `--at=vault|vault_window`
 - `w_secrets.gd` optional traversal secrets (wall-kick flue, slide-under sign, twin-line rail hop, pop line),
   each with a cache and a washer; `--no-secrets` leaves them out
+- `x_react44.gd` reactive props (react44): cans, buckets, scrap and cones that tumble when Vesk dashes or lands, lanterns, bells
+  and banners that swing, grass and shrubs that bend, puddles that splash, drums and sheets that ring when shot, a vending
+  machine that drops a can; placed on the real floor in the Junkyard, Market Terrace, Roof Gardens and turbine piers (live parts
+  in `react/react44*.gd`); `--no-react44`, `--react-test`, `--react-log`, `--react-shots=<prefix>`
 - `x_chaos.gd`   panic leftovers scattered inside the areas (`layout/scatter.gd` checks each against the geometry)
 - `y_ground.gd`  per-area floors and clutter
 - `y_terrace_look.gd` the Market Terrace look (tile mosaics, light pools, Parasol Lane, lantern crown, planters,
