@@ -155,9 +155,11 @@ func run() -> void:
 			# the reverse: Dodger leans in (the squint), then the two-shot for the last word
 			# low angle on Vesk with Dodger looming in over him
 			var dp2: Vector3 = dodger.global_position
-			C.cut(seat + Vector3(-0.9, 0.55, -1.9), (seat + Vector3(0, 1.0, 0)).lerp(dp2, 0.45), 46.0)
+			# (camera on the side away from Dodger so his body never sits in the lens; Vesk's face stays clear)
+			C.cut(seat + Vector3(-1.5, 0.75, -1.6), (seat + Vector3(0, 1.1, 0)).lerp(dp2, 0.25), 40.0)
 			C.focus(0.6)
 			dodger.act("squint")
+			vesk.play("cs_sit", 0.4)   # the mug comes down: he is finally listening, and his face reads
 			await C.say("cs_intro_gate_3", 0.3)
 			C.cut(seat + Vector3(2.6, 1.7, -2.6), seat + Vector3(0.6, 1.2, 0), 44.0)
 			C.move(seat + Vector3(2.3, 1.6, -2.3), seat + Vector3(0.6, 1.2, 0), 4.0)
@@ -259,6 +261,7 @@ func run() -> void:
 	await C.say("sky_intro_coffee_1", 0.3)
 	C.cut(seat + Vector3(0.5, 1.05, -1.45), seat + Vector3(0, 1.0, 0.1), 38.0)
 	C.focus(0.8)
+	if cine: vesk.play("cs_sit", 0.3)   # mug down in his lap: the face is clear for the line
 	await C.say("sky_intro_coffee_2", 0.3 if i37 else 0.4)
 	C.cut(cpos + Vector3(-0.35, 0.32, -0.6), cpos + Vector3(0, 0.38, 0), 30.0)
 	C.focus(1.0)
@@ -322,12 +325,19 @@ func run() -> void:
 	if cine:
 		# reaction insert: Vesk, mug halfway to his mouth, watching it all go wrong
 		vesk.look_target = roller
-		C.cut(seat + Vector3(0.7, 1.0, -1.4), seat + Vector3(0, 0.98, 0.1), 36.0)
+		vesk.play("cs_sit", 0.3)
+		C.cut(seat + Vector3(0.7, 1.0, -1.4), seat + Vector3(-0.25, 1.0, 0.1), 36.0)
 		C.focus(0.9); C.rig(1.0, 0.8, 1.5)
 		await C.wait(1.3)
 		C.focus(0.0); C.rig()
 	# 14. Dodger picks up the signal, looking north to the mast
-	C.cut(dodger.global_position + Vector3(0.5, 0.35, 1.4), mast, 30.0)
+	if cine:
+		# over Dodger's shoulder, looking out to the mast, the yard banner struck from the sightline
+		var dg: Vector3 = dodger.global_position
+		C.cut(dg + Vector3(1.5, 0.25, 2.6), dg + Vector3(-1.3, 0.55, -6.0), 36.0)
+		C.clear_view(3.0, 90.0)
+	else:
+		C.cut(dodger.global_position + Vector3(0.5, 0.35, 1.4), mast, 30.0)
 	C.tw(dodger, "rotation:y", PI, 0.6)
 	dodger.look_target = null
 	dodger.act("hop")
@@ -367,7 +377,8 @@ func run() -> void:
 	dodger.look_target = vesk
 	await C.say("intro_12", 0.4)
 	# 17. "...That was a good chair." Then the long-suffering decision.
-	C.cut(vesk.global_position + Vector3(0.9, 1.25, -1.5), vesk.global_position + Vector3(0, 1.3, 0), 36.0)
+	if cine: C.cut(vesk.global_position + Vector3(-1.5, 1.3, -0.7), vesk.global_position + Vector3(0, 1.3, 0), 32.0)   # front 3/4 on his face
+	else: C.cut(vesk.global_position + Vector3(0.9, 1.25, -1.5), vesk.global_position + Vector3(0, 1.3, 0), 36.0)
 	C.focus(1.0)
 	vesk.look_target = null; vesk.look_point = chair_pos
 	await C.wait(0.4)
