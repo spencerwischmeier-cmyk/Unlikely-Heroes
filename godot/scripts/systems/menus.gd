@@ -12,6 +12,8 @@ extends Node
 ## `--continue-test` (headless, --no-title --no-bots): stands Vesk on every checkpoint (is it saved?), puts him back on
 ##   each the way Continue does (does he land on a floor, which area does the pause card name?), knocks him out
 ##   (back on the checkpoint, hull full) and checks the no-checkpoint fallback; prints PASS/FAIL and quits.
+##   It needs --no-bots: with bots up, a checkpoint's fight can knock Vesk off his spot or out mid-check and
+##   the floor / area checks fail for reasons that have nothing to do with Continue.
 ## Debug: the title is skipped with --shot / --no-title / --at= / --story-auto / --cut=; --title
 ##   forces it, --pause-menu and --settings open those after a moment (for screenshots).
 ## Checkpoints: touching one saves its spot and heading (Continue puts Vesk back there; a save without one starts

@@ -90,7 +90,11 @@ var boss_zone: Dictionary = {}
 const CUT_AFTER := {"turbines": "shift", "mast": "broadcast"}
 
 func _cuts_on() -> bool:
-	return Game.main.has_method("has_cutscenes") and Game.main.has_cutscenes() and not OS.get_cmdline_user_args().has("--no-cutscenes")
+	if OS.get_cmdline_user_args().has("--no-cutscenes"): return false
+	# a test that turned the cutscenes off itself (fund-test, dodger-test, rails31's qa tests) counts the same
+	var cs: Node = Game.main.get_node_or_null("Cutscenes") if Game.main else null
+	if cs and cs.get("start_args") is Dictionary and (cs.start_args as Dictionary).has("no-cutscenes"): return false
+	return Game.main.has_method("has_cutscenes") and Game.main.has_cutscenes()
 
 ## Play a cutscene and wait for it to finish.
 func play_cutscene(id: String) -> void:
