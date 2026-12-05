@@ -20,6 +20,7 @@ extends Node
 ##           Vesk double-jumps over, then a ride up the track rail into the cab (good with --et-snap)
 ## Extra flags:
 ##   --et-force=<attack>  boss always picks this attack (slam, spray, crew, sweep, quake; deck once Overtime is done)
+##   --et-spec=<s>        (boss33) fight the Crane Bot with that spec from chars/crane_spec.gd: skyharbor, mk2, legacy
 ##   --et-god             Vesk's hull is refilled every frame
 ##   --et-grind           (phase 2) put Vesk on the track rail each time it unlocks: tests the cab strike
 ##   --et-wrench          Vesk wrenches any roller that gets close (tests Return to Sender)
@@ -58,6 +59,7 @@ extends Node
 ## Prints "[enemy-test]" lines for boss state changes, hits on Vesk and kills.
 
 const CraneBot := preload("res://scripts/cranebot.gd")
+const CraneSpec := preload("res://scripts/chars/crane_spec.gd")
 const ChiefKit := preload("res://scripts/chars/chief_kit.gd")
 
 var mode := ""
@@ -139,6 +141,7 @@ func _setup() -> void:
 			var dg: Node = Game.main.get_node_or_null("Dodger")
 			if dg and dg.get("state") == "crashed": dg.set("state", "follow")
 			boss = CraneBot.new(); boss.combat = Game.combat; boss.player = Game.player
+			if flags.has("spec"): boss.spec = CraneSpec.apply_flags(CraneSpec.by_id(String(flags.spec)))     # (boss33)
 			boss.spawn_roller = func(p: Vector3): Game.main.spawn_bot("roller", p, arena)
 			Game.main.add_child(boss)
 			boss.spawn(Vector3(c.x, 0, c.y - 5.0), arena)

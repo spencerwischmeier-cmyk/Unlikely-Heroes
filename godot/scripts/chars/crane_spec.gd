@@ -63,6 +63,13 @@ static func mk2() -> RefCounted:
 	s.floodlights = true; s.plating = true
 	return s
 
+## A spec by name ("skyharbor", "mk2", "legacy"); unknown names get level 1.
+static func by_id(id_: String) -> RefCounted:
+	match id_:
+		"mk2": return mk2()
+		"legacy": return legacy()
+	return skyharbor()
+
 func has_part(p: String) -> bool:
 	return kit.has(p)
 

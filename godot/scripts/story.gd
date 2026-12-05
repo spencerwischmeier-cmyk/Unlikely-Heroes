@@ -55,6 +55,7 @@ extends Node
 ## calls drop_boss() at its dramatic moment (story drops it itself if the cutscene was skipped).
 
 const CraneBot := preload("res://scripts/cranebot.gd")
+const CraneSpec := preload("res://scripts/chars/crane_spec.gd")
 const Relay := preload("res://scripts/relay.gd")
 const Switch := preload("res://scripts/level/switch_target.gd")
 
@@ -283,6 +284,8 @@ func _begin(z: Dictionary) -> void:
 			Game.boss_started.emit("SIGNAL RELAY")
 		"boss":
 			boss = CraneBot.new(); boss.combat = Game.combat; boss.player = Game.player
+			# (boss33: a zone may name its Crane Bot spec, e.g. boss_spec = "mk2" for the level 12 rematch; level 1 sets none)
+			if z.has("boss_spec"): boss.spec = CraneSpec.apply_flags(CraneSpec.by_id(String(z.boss_spec)))
 			boss.spawn_roller = func(p: Vector3): alive.append(Game.main.spawn_bot("roller", p, z.rect))
 			Game.main.add_child(boss)
 			boss_pos = z.boss_pos; boss_zone = z; boss_dropped = false
