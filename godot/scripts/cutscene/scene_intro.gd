@@ -76,15 +76,35 @@ func run() -> void:
 
 	# 1. the sky city, from far out
 	Snd.loop("wind_loop", true, -12)
-	C.cut(S.at(Vector3(34, 46, 175)), S.at(Vector3(4, 4, 30)), 48.0)
-	C.move(S.at(Vector3(22, 30, 138)), S.at(Vector3(0, 2, 40)), 11.0 if i37 else 15.0, 44.0)
-	C.tw(C, "fade", 0.0, 2.2 if i37 else 3.0)
-	C.show_location("SKYHARBOR", "Planet 1  ·  The sky city  ·  Golden hour", 5.0)
-	await C.wait(1.3 if i37 else 2.6)
-	await C.say("intro_01", 0.3 if i37 else 0.6)
+	if cine:
+		# a crane move out of the clouds: high and far, sinking and pushing in towards the city (title card over it),
+		# then a second angle, low and from the side, trucking past the towers
+		C.sway = 0.3
+		C.cut(S.at(Vector3(46, 78, 215)), S.at(Vector3(2, 14, 30)), 52.0)
+		C.move(S.at(Vector3(30, 40, 150)), S.at(Vector3(0, 4, 40)), 5.0, 44.0, Tween.TRANS_SINE, Tween.EASE_OUT)
+		C.tw(C, "fade", 0.0, 2.2)
+		C.show_location("SKYHARBOR", "Planet 1  ·  The sky city  ·  Golden hour", 5.0)
+		var l1: float = C.say_async("intro_01")
+		await C.wait(4.4)
+		C.cut(S.at(Vector3(-62, 20, 126)), S.at(Vector3(-4, 8, 40)), 40.0)
+		C.move(S.at(Vector3(-36, 24, 112)), S.at(Vector3(-2, 8, 40)), 6.0, 36.0, Tween.TRANS_SINE, Tween.EASE_IN_OUT)
+		await C.wait(maxf(1.0, l1 + 0.3 - 4.4))
+		C.sway = 1.0
+	else:
+		C.cut(S.at(Vector3(34, 46, 175)), S.at(Vector3(4, 4, 30)), 48.0)
+		C.move(S.at(Vector3(22, 30, 138)), S.at(Vector3(0, 2, 40)), 11.0 if i37 else 15.0, 44.0)
+		C.tw(C, "fade", 0.0, 2.2 if i37 else 3.0)
+		C.show_location("SKYHARBOR", "Planet 1  ·  The sky city  ·  Golden hour", 5.0)
+		await C.wait(1.3 if i37 else 2.6)
+		await C.say("intro_01", 0.3 if i37 else 0.6)
 	# 2. low over the docks: airship moorings, cranes, a bot hauling crates (still a nice bot, for now)
-	C.cut(pier + Vector3(-22, 7, 18), pier + Vector3(0, 1.5, 0), 46.0)
-	C.move(pier + Vector3(-6, 4.5, 16), pier + Vector3(4, 1.0, -2), 5.0 if i37 else 9.0, 42.0)
+	if cine:
+		# a lateral truck low past the moorings: foreground structure slides by, the hauler bot crosses the frame
+		C.cut(pier + Vector3(-17, 2.8, 12), pier + Vector3(-4, 2.0, 0), 42.0)
+		C.move(pier + Vector3(-5, 3.4, 13), pier + Vector3(5, 1.6, -1), 3.6, 36.0, Tween.TRANS_SINE, Tween.EASE_IN_OUT)
+	else:
+		C.cut(pier + Vector3(-22, 7, 18), pier + Vector3(0, 1.5, 0), 46.0)
+		C.move(pier + Vector3(-6, 4.5, 16), pier + Vector3(4, 1.0, -2), 5.0 if i37 else 9.0, 42.0)
 	C.tw(dock_bot, "global_position", pier + Vector3(5, 0, 1), 9.0, 0.0, Tween.TRANS_LINEAR)
 	var l2 := 0.0
 	if i37:
@@ -94,10 +114,20 @@ func run() -> void:
 	else:
 		await C.say("cs_intro_city", 0.6)
 	# 3. over the gardens and out to the junkyard
-	C.cut(S.at(Vector3(-66, 24, 34)), S.at(Vector3(-10, 3, 44)), 50.0)
-	C.move(S.at(Vector3(-30, 12, 70)), S.at(Vector3(-2, 1.5, 86)), 7.0 if i37 else 9.5)
-	if i37: await C.wait(maxf(0.0, l2 - 3.0) + 0.5)
-	else: await C.say("intro_02", 1.0)
+	if cine:
+		# 3a: the rooftop gardens from above, drifting out; 3b: low over the scrap towards the porch (hand-off to the gear)
+		var rest: float = maxf(0.0, l2 - 3.0) + 0.5
+		C.cut(S.at(Vector3(-66, 24, 34)), S.at(Vector3(-10, 3, 44)), 50.0)
+		C.move(S.at(Vector3(-48, 17, 50)), S.at(Vector3(-8, 3, 52)), 3.4, 46.0)
+		await C.wait(3.2)
+		C.cut(S.at(Vector3(-32, 8.5, 80)), S.at(Vector3(-6, 3.0, 88)), 44.0)
+		C.move(S.at(Vector3(-13, 6.0, 91)), S.at(Vector3(1, 1.8, 94)), maxf(2.5, rest - 3.2), 36.0, Tween.TRANS_SINE, Tween.EASE_IN_OUT)
+		await C.wait(maxf(0.5, rest - 3.2))
+	else:
+		C.cut(S.at(Vector3(-66, 24, 34)), S.at(Vector3(-10, 3, 44)), 50.0)
+		C.move(S.at(Vector3(-30, 12, 70)), S.at(Vector3(-2, 1.5, 86)), 7.0 if i37 else 9.5)
+		if i37: await C.wait(maxf(0.0, l2 - 3.0) + 0.5)
+		else: await C.say("intro_02", 1.0)
 	# 4. the porch: start on the brass gear on the workbench (shallow focus), drift over to Vesk
 	C.cut(bench + Vector3(-0.35, 0.3, -1.1), bench + Vector3(0, 0.02, 0), 34.0)
 	C.focus(1.0)
@@ -107,10 +137,20 @@ func run() -> void:
 		C.rig(0.6, 1.0, 0.8)
 		C.move(bench + Vector3(-0.3, 0.26, -0.9), bench + Vector3(0, 0.02, 0), 2.4)
 		await C.wait(2.0)
+		# the establishing wide (a slow push), then a medium of Vesk, then the porch from the other side
 		C.cut(chair_pos + Vector3(5.5, 2.0, -9.0), seat + Vector3(1.2, 0.7, 0), 38.0)
-		C.move(chair_pos + Vector3(4.8, 1.8, -8.0), seat + Vector3(1.1, 0.75, 0), 6.0)
+		C.move(chair_pos + Vector3(3.6, 1.6, -6.8), seat + Vector3(1.0, 0.8, 0), 4.2, 34.0)
 		C.focus(0.0); C.rig()
-		await C.say("intro_03", 0.4)
+		var l3: float = C.say_async("intro_03")
+		await C.wait(4.2)
+		C.cut(seat + Vector3(-1.3, 1.25, -3.4), seat + Vector3(0.1, 0.95, 0), 34.0)
+		C.move(seat + Vector3(-1.0, 1.2, -3.0), seat + Vector3(0.1, 0.95, 0), 3.4)
+		C.focus(0.35); C.rig(1.0, 1.0, 1.2)
+		await C.wait(3.4)
+		C.cut(chair_pos + Vector3(-3.5, 0.9, -5.5), seat + Vector3(1.4, 1.0, 0), 40.0)
+		C.move(chair_pos + Vector3(-2.8, 1.0, -5.3), seat + Vector3(1.2, 1.0, 0), 3.0)
+		C.focus(0.0); C.rig()
+		await C.wait(maxf(0.5, l3 + 0.4 - 7.6))
 	else:
 		C.move(seat + Vector3(1.6, 1.15, -3.4), seat + Vector3(0, 0.85, 0), 8.0, 40.0)
 		C.tw(C, "dof", 0.35, 3.0, 2.0)
@@ -194,9 +234,14 @@ func run() -> void:
 	C.focus(0.0)
 	C.clock_label.text = "SKYHARBOR   7:59:57 AM"
 	C.tw(C, "clock_a", 1.0, 0.6)
+	if cine: C.move(seat + Vector3(2.1, 1.25, -3.2), seat + Vector3(0.5, 0.9, 0), 3.0)
 	for s in ["58", "59"]:
 		await C.wait(1.0)
 		C.clock_label.text = "SKYHARBOR   7:59:%s AM" % s
+		if cine and s == "58":
+			# cut in on Vesk, mug stilled, as the last second ticks
+			C.cut(seat + Vector3(0.5, 1.05, -1.4), seat + Vector3(0, 1.0, 0.1), 40.0)
+			C.focus(0.8); C.rig(1.0, 1.0, 1.3)
 	await C.wait(1.0)
 	C.clock_label.text = "SKYHARBOR   8:00:00 AM"
 	C.fx(func(): Snd.play("cutscenes_factory_whistle", -2, 0.0); Snd.play("checkpoint", -6))
@@ -211,26 +256,75 @@ func run() -> void:
 		C.focus(0.0); C.rig(0.8, 1.0, 1.4)
 		await C.wait(1.1)
 	var mh := 6.0 if cine else 0.0   # (on the set the long lens rises over the plaza gate's banner)
-	C.cut(S.at(Vector3(-3, 3.2 + mh, 73)), mast + Vector3(0, 0.5, 0), 16.0)
-	C.move(S.at(Vector3(-2.6, 3.4 + mh, 72)), mast + Vector3(0, 1.2, 0), 7.0, 11.0)
-	C.clear_view(2.0, 90.0)   # (on the set: nothing in the way of the long lens)
-	C.tw(C, "clock_a", 0.0, 1.0, 1.2)
-	for i in (2 if i37 else 4):
-		C.fx(func(): FX.ring(mast + Vector3(0, 1.5, 0), Color(1, 0.5, 0.15), 3.0 + i))
-		await C.wait(0.45 if i37 else 0.5)
-	var cl: float = C.say_async("cs_intro_clock")
-	if i37:
-		# the last two rings pulse under "Clock. In."
+	if cine:
+		# the reveal, in four shots: long lens on the mast (rings start), a closer shot on the dish pulsing under
+		# "Clock. In.", the two of them turning to look, and back to the long lens for the narrator
+		var ringc := Color(1, 0.5, 0.15)
+		var dp_node = Game.level.get("dish_pivot") if Game.level else null
+		var dish: Vector3 = ((dp_node as Node3D).global_position if dp_node is Node3D else mast + Vector3(0, 3.0, 0)) + Vector3(9.0, -4.5, 0)
+		var ringp: Vector3 = dish
+		C.cut(S.at(Vector3(-3, 3.2 + mh, 73)), mast + Vector3(0, 0.5, 0), 16.0)
+		C.move(S.at(Vector3(-2.8, 3.3 + mh, 72.5)), mast + Vector3(0, 0.9, 0), 3.0, 14.0)
+		C.focus(0.0); C.rig(0.0, 0.0, 0.0)
+		C.clear_view(2.0, 90.0)
+		C.tw(C, "clock_a", 0.0, 1.0, 0.4)
 		for i in 2:
-			C.fx(func(): FX.ring(mast + Vector3(0, 1.5, 0), Color(1, 0.5, 0.15), 5.0 + i))
-			await C.wait(0.5)
-		await C.wait(maxf(0.0, cl - 1.0) + 0.3)
+			C.fx(func(): FX.ring(ringp, ringc, 3.0 + i))
+			await C.wait(0.55)
+		# close on the dish: rings pulse out under the voice
+		var cl: float = C.say_async("cs_intro_clock")
+		# (same lens position as the long lens, tighter: whatever stands in front of the dish stays out of the way)
+		var lens0: Vector3 = S.at(Vector3(-3, 3.2 + mh, 73))
+		C.cut(lens0, dish, 11.0)
+		C.move(lens0 + Vector3(0.3, 0.1, -0.5), dish + Vector3(0, 0.2, 0), 3.0, 8.0)
+		C.focus(0.0)
+		C.clear_view(2.5, 90.0)
+		for i in 3:
+			C.fx(func(): FX.ring(ringp, ringc, 4.0 + i))
+			await C.wait(0.7)
+		await C.wait(maxf(0.0, cl - 2.1) + 0.4)
+		# the two of them, turning to the mast
+		vesk.look_point = mast
+		dodger.look_target = null
+		C.tw(dodger, "rotation:y", C.face_to(dodger, mast), 0.6)
+		var mid2: Vector3 = (seat + dodger.global_position) * 0.5
+		var away2: Vector3 = (mid2 - mast); away2.y = 0.0; away2 = away2.normalized()
+		C.cut(mid2 - away2 * 2.6 + Vector3(0, 0.5, 0), mid2 + Vector3(0, 0.45, 0), 40.0)
+		C.move(mid2 - away2 * 2.2 + Vector3(0, 0.5, 0), mid2 + Vector3(0, 0.5, 0), 3.0)
+		C.focus(0.3); C.rig(0.8, 1.0, 1.4)
+		var l7: float = C.say_async("intro_07")
+		await C.wait(3.0)
+		# back to the long lens, pushing in, rings still going
+		C.cut(S.at(Vector3(-3, 3.2 + mh, 73)), mast + Vector3(3.0, 0.9, 0), 18.0)
+		C.move(S.at(Vector3(-2.6, 3.3 + mh, 72.5)), mast + Vector3(2.0, 1.3, 0), maxf(2.0, l7 - 3.0), 11.0)
+		C.focus(0.0); C.rig(0.0, 0.0, 0.0)
+		C.clear_view(2.0, 90.0)
+		for i in 3:
+			C.fx(func(): FX.ring(ringp, ringc, 6.0 + i))
+			await C.wait(1.1)
+		await C.wait(maxf(0.0, l7 - 6.3) + 0.4)
+		C.rig()
 	else:
-		await C.wait(cl + 0.4)
-	vesk.look_point = mast
-	dodger.look_target = null
-	C.tw(dodger, "rotation:y", C.face_to(dodger, mast), 0.6)
-	await C.say("intro_07", 0.4 if i37 else 0.6)
+		C.cut(S.at(Vector3(-3, 3.2 + mh, 73)), mast + Vector3(0, 0.5, 0), 16.0)
+		C.move(S.at(Vector3(-2.6, 3.4 + mh, 72)), mast + Vector3(0, 1.2, 0), 7.0, 11.0)
+		C.clear_view(2.0, 90.0)   # (on the set: nothing in the way of the long lens)
+		C.tw(C, "clock_a", 0.0, 1.0, 1.2)
+		for i in (2 if i37 else 4):
+			C.fx(func(): FX.ring(mast + Vector3(0, 1.5, 0), Color(1, 0.5, 0.15), 3.0 + i))
+			await C.wait(0.45 if i37 else 0.5)
+		var cl: float = C.say_async("cs_intro_clock")
+		if i37:
+			# the last two rings pulse under "Clock. In."
+			for i in 2:
+				C.fx(func(): FX.ring(mast + Vector3(0, 1.5, 0), Color(1, 0.5, 0.15), 5.0 + i))
+				await C.wait(0.5)
+			await C.wait(maxf(0.0, cl - 1.0) + 0.3)
+		else:
+			await C.wait(cl + 0.4)
+		vesk.look_point = mast
+		dodger.look_target = null
+		C.tw(dodger, "rotation:y", C.face_to(dodger, mast), 0.6)
+		await C.say("intro_07", 0.4 if i37 else 0.6)
 	# 10. the coffee maker clocks in
 	var cm_eye: StandardMaterial3D = coffee.get_meta("eye")
 	var card: Node3D = coffee.find_child("Card", true, false)
@@ -286,10 +380,20 @@ func run() -> void:
 	C.tw(hats[0], "scale", Vector3.ONE, 0.25, 0.0, Tween.TRANS_BACK, Tween.EASE_OUT)
 	C.fx(func(): Snd.at("cell_pickup", dock_bot.global_position, -6); FX.sparks(dock_bot.global_position + Vector3(0, 1, 0), Color(1, 0.8, 0.3), 6, 2.0))
 	C.tw(dock_bot, "rotation:y", dock_bot.rotation.y + PI, 0.5, 0.4, Tween.TRANS_BACK, Tween.EASE_OUT)
-	await C.wait(1.2 if i37 else 1.4)
+	if cine:
+		await C.wait(0.7)
+		# insert: the hat lands
+		var dbp: Vector3 = dock_bot.global_position
+		C.cut(dbp + Vector3(1.5, 1.7, 2.0), dbp + Vector3(0, 1.0, 0), 30.0)
+		C.focus(0.8); C.rig(1.0, 1.0, 1.3)
+		await C.wait(1.4)
+		C.focus(0.0); C.rig()
+	else:
+		await C.wait(1.2 if i37 else 1.4)
 	# ...and the mail hornet over the plaza
 	var mp: Vector3 = mail_bot.global_position
 	C.cut(mp + Vector3(-2.5, 0.2, 3.5), mp, 40.0)
+	if cine: C.move(mp + Vector3(-1.8, 0.6, 3.0), mp + Vector3(-1, 0.2, 0), 4.0, 34.0)
 	C.tw(mail_bot, "global_position", mp + Vector3(-2, 0.4, -1), 3.5, 0.0, Tween.TRANS_SINE)
 	C.look_node = mail_bot
 	await C.wait(0.4)
@@ -308,17 +412,41 @@ func run() -> void:
 		await C.say("cs_intro_gizmart", 0.2)
 		await C.say("cs_intro_gizmart_2", 0.4)
 	# 13. every bot goes haywire: rollers in the yard, a hornet over the wall, sparks from the generator
-	C.cut(S.at(Vector3(3, 5.5, 98.5)), S.at(Vector3(-3, 0.5, 79)), 52.0)
-	C.move(S.at(Vector3(1, 6.5, 99.5)), S.at(Vector3(-4, 0.5, 77)), 7.0)
+	var gen := S.at(Vector3(10, 1.4, 94.5))
+	if cine:
+		C.cut(S.at(Vector3(3, 5.5, 98.5)), S.at(Vector3(-3, 0.5, 79)), 52.0)
+		C.move(S.at(Vector3(2, 6.0, 99.0)), S.at(Vector3(-3.5, 0.5, 78)), 2.2, 48.0)
+	else:
+		C.cut(S.at(Vector3(3, 5.5, 98.5)), S.at(Vector3(-3, 0.5, 79)), 52.0)
+		C.move(S.at(Vector3(1, 6.5, 99.5)), S.at(Vector3(-4, 0.5, 77)), 7.0)
 	C.tw(hats[2], "scale", Vector3.ONE, 0.2)
 	C.tw(roller, "global_position", S.at(Vector3(-6, 0, 80)), 5.0, 0.0, Tween.TRANS_LINEAR)
 	C.tw(roller, "rotation:y", 2.4, 5.0)
 	C.tw(roller2, "global_position", S.at(Vector3(4, 0, 79)), 4.0, 0.3, Tween.TRANS_LINEAR)
 	C.tw(hornet, "global_position", S.at(Vector3(12, 5, 74)), 6.0, 0.0, Tween.TRANS_LINEAR)
-	C.fx(func(): FX.sparks(S.at(Vector3(10, 1.4, 94.5)), Color(1, 0.7, 0.3), 16, 5.0); Snd.at("bot_spawn", S.at(Vector3(-6, 0, 80)), -4))
+	C.fx(func(): FX.sparks(gen, Color(1, 0.7, 0.3), 16, 5.0); Snd.at("bot_spawn", S.at(Vector3(-6, 0, 80)), -4))
 	await C.wait(0.3 if i37 else 0.5)
-	await C.say("intro_09", 0.3 if i37 else 0.5)
-	C.fx(func(): FX.sparks(S.at(Vector3(10, 1.4, 94.5)), Color(1, 0.7, 0.3), 10, 4.0))
+	var l9: float = C.say_async("intro_09")
+	if cine:
+		await C.wait(1.9)
+		# low and close: the hard-hatted roller barrelling through the yard
+		C.cut(S.at(Vector3(-2.5, 0.9, 85.5)), S.at(Vector3(-8, 1.0, 80.5)), 38.0)
+		C.look_node = roller; C.look_off = Vector3(0, 0.9, 0)
+		C.move(S.at(Vector3(-1.5, 1.1, 85.0)), S.at(Vector3(-8, 1.0, 80.5)), 1.4, 34.0)
+		C.focus(0.6); C.rig(1.0, 1.0, 1.2)
+		await C.wait(1.4)
+		# the generator spits sparks
+		C.look_node = null; C.look_off = Vector3.ZERO
+		C.cut(gen + Vector3(-2.2, 0.9, 3.0), gen + Vector3(0, 0.2, 0), 36.0)
+		C.focus(0.5, 3.8); C.rig(0.0, 0.0, 0.0)
+		C.fx(func(): FX.sparks(gen, Color(1, 0.7, 0.3), 12, 4.0); Snd.at("explode_small", gen, -10))
+		await C.wait(0.5)
+		C.fx(func(): FX.sparks(gen, Color(1, 0.7, 0.3), 10, 4.0))
+		await C.wait(maxf(0.3, l9 - 3.8 + 0.3))
+		C.focus(0.0); C.rig()
+	else:
+		await C.wait(l9 + (0.3 if i37 else 0.5))
+		C.fx(func(): FX.sparks(gen, Color(1, 0.7, 0.3), 10, 4.0))
 	if cine:
 		# reaction insert: Vesk, mug halfway to his mouth, watching it all go wrong
 		vesk.look_target = roller
@@ -413,6 +541,7 @@ func run() -> void:
 	C.setv(vesk, "rotation:y", PI)
 	vesk.play("idle")
 	C.cut(start + Vector3(0.7, 2.0, 4.6), start + Vector3(0, 1.2, -3.0), 50.0)
+	if cine: C.move(start + Vector3(0.3, 1.8, 3.7), start + Vector3(0, 1.2, -3.0), 1.6, 46.0)
 	C.walk(vesk, start + Vector3(0, -0.1, 0), 2.0)
 	await C.wait(0.6)
 	vesk.play("idle", 0.3)
