@@ -408,8 +408,12 @@ func _on_bot_killed(_bot: Node, pos: Vector3, _kind: String) -> void:
 	Snd.play("kill_tick", -13.0, 0.04, 0.04)
 
 # ------------------------------------------------------------------ ambience
+var _beds_made := false
 func _ensure_beds() -> void:
 	if not beds.is_empty(): return
+	# once only: with no ambience streams (a stale import) a fresh holder every frame was a node leak
+	if _beds_made and not OS.get_cmdline_user_args().has("--no-phone29"): return
+	_beds_made = true
 	var holder := Node.new(); holder.name = "Beds"; add_child(holder)
 	for a in AREAS:
 		var n: String = "amb_" + a
