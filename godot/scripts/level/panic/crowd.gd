@@ -83,7 +83,7 @@ func setup(level: Node3D) -> void:
 	ray.collision_mask = 1
 	ray.hit_from_inside = true   # a ray starting inside something tall (a container) counts as blocked
 	for s in SPECIES:
-		var p := "res://models/citizens/%s.glb" % s
+		var p := Model54.path("res://models/citizens/%s.glb" % s)
 		if ResourceLoader.exists(p): scenes[s] = load(p)
 
 ## a walk layer: everything at floor height y inside r
