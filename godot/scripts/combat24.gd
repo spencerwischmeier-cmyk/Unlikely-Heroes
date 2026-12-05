@@ -80,13 +80,13 @@ static func tick(dt: float) -> void:
 	if _rattled.is_empty(): return
 	var tt := clock
 	for i in range(_rattled.size() - 1, -1, -1):
-		var b: Node = _rattled[i]
+		var b = _rattled[i]  # untyped: a typed assign of a freed bot errors
 		if not is_instance_valid(b):
 			_rattled.remove_at(i); continue
-		var st: Node3D = b.get_meta("c24_stars") if b.has_meta("c24_stars") else null
+		var st = b.get_meta("c24_stars") if b.has_meta("c24_stars") else null
 		var live: bool = not b.get("dead") and float(b.get_meta("c24_rattle", 0.0)) > clock
 		if not live:
-			if st and is_instance_valid(st): st.visible = false
+			if is_instance_valid(st): st.visible = false
 			_rattled.remove_at(i); continue
 		if st == null or not is_instance_valid(st):
 			st = _make_stars(b); b.set_meta("c24_stars", st)
