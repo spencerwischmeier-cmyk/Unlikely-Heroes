@@ -240,6 +240,7 @@ func _begin(z: Dictionary) -> void:
 		for l in z.get("enter_lines", []): Game.say(l)
 	# checked after the zone's own lines are queued, so a cue can be one of them (it waits behind earlier talk)
 	var cue: String = z.get("first_wave_cue", "")
+	if cue != "" and not cut_lines: _arrival_first(z, cue)
 	if cue != "" and Snd.voice_queue.has(cue):   # only when the line is on its way (not on Continue)
 		cue_wait = 14.0
 		var on_line := func(id, _sp, _t): if id == cue: cue_wait = -1.0
@@ -292,6 +293,26 @@ func _begin(z: Dictionary) -> void:
 			boss.half.connect(func(): Game.say("boss_half", true))
 			boss.dead_at.connect(func(p: Vector3): _boss_down(z, p))
 			_boss_intro(z)
+
+## (flow34) arrival lines first: a fight that waits for one of its own arrival lines (first_wave_cue) used to wait
+## behind whatever talk was already queued (the Relay Pylon: the mast climb's lines, the gust warning and banter, ~20 s,
+## so the fight started on its 14 s cap with "Relay pylon! ..." still to come, and the lines ran 11-20 s late). When
+## more than ARRIVAL_AHEAD s of talk is ahead of them, the zone's own arrival lines move to the front of the queue
+## (in order; nothing is dropped, the older lines follow). `--no-f34-arrival` (or `--no-flow34`) turns it off.
+const ARRIVAL_AHEAD := 8.0
+var _arrival_on := not (OS.get_cmdline_user_args().has("--no-f34-arrival") or OS.get_cmdline_user_args().has("--no-flow34"))
+func _arrival_first(z: Dictionary, cue: String) -> void:
+	var mine: Array = (z.get("enter_lines", []) as Array).filter(func(l): return Snd.voice_queue.has(l))
+	if not _arrival_on or not mine.has(cue): return
+	var ahead := 0.0
+	for id in Snd.voice_queue:
+		if mine.has(id): break
+		var path := "res://audio/voice/%s.ogg" % id
+		if ResourceLoader.exists(path): ahead += (load(path) as AudioStream).get_length()
+	if ahead <= ARRIVAL_AHEAD: return
+	var rest: Array = Snd.voice_queue.filter(func(l): return not mine.has(l))
+	Snd.voice_queue.assign(mine + rest)
+	if debug_auto or OS.get_cmdline_user_args().has("--flow-log"): print("[flow34] %s: arrival lines moved ahead of %.1f s of talk" % [z.id, ahead])
 
 ## The Crane Bot intro cutscene (it drops the boss in itself), then the fight.
 func _boss_intro(z: Dictionary) -> void:

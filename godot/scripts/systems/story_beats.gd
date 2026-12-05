@@ -9,6 +9,7 @@ extends Node
 ##   after     Array    zone ids that must be done (Game.is_complete) before the beat can fire
 ##   before    String   zone id: once it is done the beat is stale and never fires
 ##   at, r     Vector3, float   fire when Vesk is within r metres of `at` (on XZ; y_range, default 4, vertical)
+##   also_at   Array    more Vector3 spots that count as `at` (flow34: a beat missed at one spot can fire at the next)
 ##   cut       String   a cutscene id to play (systems/cutscenes.gd; scripts register theirs with
 ##                      Cutscenes.register_scene). With cutscenes off (--no-cutscenes, --no-cut-<id>) the beat's
 ##                      `talk` plays as ordinary in-game lines instead, so the story point still lands.
@@ -17,6 +18,8 @@ extends Node
 ##   gap       float    seconds between talk lines (default 0.35)
 ##   start     Callable run as the beat fires (before its talk), e.g. to set actors moving
 ##   quiet     bool     wait for quiet: no cutscene, nobody talking, no story fight close by (default true)
+##   wait_setpiece bool (flow34) quiet also means no set piece running (the drum chase is no time to read a notice);
+##                      `--no-f34-notice` / `--no-flow34` ignore it
 ##   stale     Callable run once if the beat can no longer fire (its `before` zone is done first), e.g. to clear props
 ## A beat never fires during a cutscene or while another beat is talking.
 ## `--no-story-beats` turns the runner off; `--beat-log` prints each beat as it fires;
@@ -31,6 +34,14 @@ var busy := false          # a beat's talk is playing
 var _tick := 0.0
 var _off := OS.get_cmdline_user_args().has("--no-story-beats")
 var _log := OS.get_cmdline_user_args().has("--beat-log")
+var _pace := OS.get_cmdline_user_args().has("--flow-pace")
+## (flow34) a beat Vesk came by while the cast was talking stays due out to LATCH_R x its radius (at least LATCH_MIN m),
+## so it fires when the talk ends instead of being lost (the gardens' clear lines ran over the whole haul spot, r 6, for
+## a player heading straight for the mast). `--no-f34-latch` (or `--no-flow34`) turns it off.
+const LATCH_R := 2.5
+const LATCH_MIN := 18.0
+var _latch_on := not (OS.get_cmdline_user_args().has("--no-f34-latch") or OS.get_cmdline_user_args().has("--no-flow34"))
+var _sp_quiet := not (OS.get_cmdline_user_args().has("--no-f34-notice") or OS.get_cmdline_user_args().has("--no-flow34"))
 
 func _ready() -> void:
 	if _off: return
@@ -95,25 +106,33 @@ func _gate_open(b: Dictionary) -> bool:
 		if not Game.is_complete(z): return false
 	return true
 
-func _quiet() -> bool:
+func _quiet(b: Dictionary = {}) -> bool:
 	if Game.input_locked or Snd.talking(): return false
+	if _sp_quiet and b.get("wait_setpiece", false):
+		var sp: Node = Game.main.get_node_or_null("Setpieces") if Game.main else null
+		if sp and sp.has_method("running") and sp.running(): return false
 	var st = Game.story
 	if st and st.active and Game.player:
 		for bot in st.alive:
 			if is_instance_valid(bot) and not bot.dead and bot.global_position.distance_to(Game.player.global_position) < 25.0: return false
 	return true
 
-func _near(b: Dictionary, p: Vector3) -> bool:
+func _near(b: Dictionary, p: Vector3, latched := false) -> bool:
 	var at: Vector3 = b.get("at", Vector3.INF)
 	if at == Vector3.INF: return true
-	return Vector2(p.x - at.x, p.z - at.z).length() < float(b.get("r", 6.0)) and absf(p.y - at.y) < float(b.get("y_range", 4.0))
+	var r := float(b.get("r", 6.0))
+	if latched: r = maxf(r * LATCH_R, LATCH_MIN)
+	for a: Vector3 in [at] + b.get("also_at", []):
+		if Vector2(p.x - a.x, p.z - a.z).length() < r and absf(p.y - a.y) < float(b.get("y_range", 4.0)) * (2.0 if latched else 1.0): return true
+	return false
 
 func _process(dt: float) -> void:
 	if beats.is_empty() or busy or Game.player == null: return
 	_tick -= dt
 	if _tick > 0.0: return
 	_tick = 0.2
-	var auto: bool = Game.story != null and Game.story.get("debug_auto") == true
+	# (flow34: `--flow-pace` walks Vesk along the route, so the beats keep their real range and quiet rules)
+	var auto: bool = Game.story != null and Game.story.get("debug_auto") == true and not _pace
 	var p: Vector3 = Game.player.global_position
 	for b in beats:
 		if seen(b.id) or OS.get_cmdline_user_args().has("--no-beat-" + b.id): continue
@@ -123,8 +142,12 @@ func _process(dt: float) -> void:
 				b["_staled"] = true
 				if b.get("stale") is Callable: (b.stale as Callable).call()
 			continue
-		if not auto and not _near(b, p): continue
-		if b.get("quiet", true) and not auto and not _quiet(): return
+		if not auto and not _near(b, p, b.get("_latched", false)): continue
+		if b.get("quiet", true) and not auto and not _quiet(b):
+			# (flow34 latch) came by while someone was talking: it stays due a little way on, so walking past
+			# the spot mid-sentence does not lose the beat
+			if _latch_on: b["_latched"] = true
+			return
 		if Game.input_locked: return
 		fire(b)
 		return
