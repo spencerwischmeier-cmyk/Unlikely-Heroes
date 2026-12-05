@@ -54,6 +54,7 @@ func show_set() -> void:
 		_we_env = _we.environment
 		env = _we_env.duplicate() if _we_env else Environment.new()
 		_we.environment = env
+		_grade(env)
 	var main_sun = Game.main.get("sun")
 	if main_sun is DirectionalLight3D: sun = main_sun
 	if _log: print("[cine] set up (%d areas): %d pieces kept; struck %d (%d gameplay, %d far clutter) in %.1f ms" % [
@@ -130,3 +131,14 @@ func take() -> void:
 	_struck.clear()
 	if _we and is_instance_valid(_we): _we.environment = _we_env
 	queue_free()
+
+## The set's own cinematic grade on top of the level's: a touch more contrast and saturation, a slightly lower
+## exposure for richer highlights, and an earlier depth haze so far towers fall back (all post, no new lights).
+func _grade(e: Environment) -> void:
+	e.adjustment_enabled = true
+	e.adjustment_contrast = e.adjustment_contrast * 1.06
+	e.adjustment_saturation = e.adjustment_saturation * 1.05
+	e.tonemap_exposure = e.tonemap_exposure * 0.97
+	if e.fog_enabled:
+		e.fog_depth_begin = minf(e.fog_depth_begin, 55.0)
+		e.fog_depth_curve = 1.35
