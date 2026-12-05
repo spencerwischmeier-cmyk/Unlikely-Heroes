@@ -34,6 +34,12 @@ var _tick := 0.0
 var _off := OS.get_cmdline_user_args().has("--no-story-beats")
 var _log := OS.get_cmdline_user_args().has("--beat-log")
 var _pace := OS.get_cmdline_user_args().has("--flow-pace")
+## (flow34) a beat Vesk came by while the cast was talking stays due out to LATCH_R x its radius (at least LATCH_MIN m),
+## so it fires when the talk ends instead of being lost (the gardens' clear lines ran over the whole haul spot, r 6, for
+## a player heading straight for the mast). `--no-f34-latch` (or `--no-flow34`) turns it off.
+const LATCH_R := 2.5
+const LATCH_MIN := 18.0
+var _latch_on := not (OS.get_cmdline_user_args().has("--no-f34-latch") or OS.get_cmdline_user_args().has("--no-flow34"))
 var _sp_quiet := not (OS.get_cmdline_user_args().has("--no-f34-notice") or OS.get_cmdline_user_args().has("--no-flow34"))
 
 func _ready() -> void:
@@ -110,11 +116,13 @@ func _quiet(b: Dictionary = {}) -> bool:
 			if is_instance_valid(bot) and not bot.dead and bot.global_position.distance_to(Game.player.global_position) < 25.0: return false
 	return true
 
-func _near(b: Dictionary, p: Vector3) -> bool:
+func _near(b: Dictionary, p: Vector3, latched := false) -> bool:
 	var at: Vector3 = b.get("at", Vector3.INF)
 	if at == Vector3.INF: return true
+	var r := float(b.get("r", 6.0))
+	if latched: r = maxf(r * LATCH_R, LATCH_MIN)
 	for a: Vector3 in [at] + b.get("also_at", []):
-		if Vector2(p.x - a.x, p.z - a.z).length() < float(b.get("r", 6.0)) and absf(p.y - a.y) < float(b.get("y_range", 4.0)): return true
+		if Vector2(p.x - a.x, p.z - a.z).length() < r and absf(p.y - a.y) < float(b.get("y_range", 4.0)) * (2.0 if latched else 1.0): return true
 	return false
 
 func _process(dt: float) -> void:
@@ -133,8 +141,12 @@ func _process(dt: float) -> void:
 				b["_staled"] = true
 				if b.get("stale") is Callable: (b.stale as Callable).call()
 			continue
-		if not auto and not _near(b, p): continue
-		if b.get("quiet", true) and not auto and not _quiet(b): return
+		if not auto and not _near(b, p, b.get("_latched", false)): continue
+		if b.get("quiet", true) and not auto and not _quiet(b):
+			# (flow34 latch) came by while someone was talking: it stays due a little way on, so walking past
+			# the spot mid-sentence does not lose the beat
+			if _latch_on: b["_latched"] = true
+			return
 		if Game.input_locked: return
 		fire(b)
 		return

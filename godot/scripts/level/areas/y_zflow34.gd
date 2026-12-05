@@ -24,6 +24,10 @@ extends RefCounted
 ##   arrival   (story.gd) a fight waiting for one of its own arrival lines moves them to the front of the voice queue
 ##             when more than 8 s of older talk is ahead (the Relay Pylon's lines ran 11-20 s late behind the mast
 ##             climb's and the gust lines, and the fight started on its cue cap). `--no-f34-arrival`
+##   latch     (systems/story_beats.gd) a story beat Vesk walks past while the cast is talking stays due a little way on
+##             (2.5 x its radius, at least 18 m) and fires when the talk ends: in the paced runs the haul (a cutscene,
+##             r 6 m on the promenade, under the gardens' clear lines) and the terrace chatter were lost now and then
+##             by a player heading straight on. `--no-f34-latch`
 
 static func args() -> PackedStringArray: return OS.get_cmdline_user_args()
 static func on(part := "") -> bool:
