@@ -251,8 +251,11 @@ class VeskLayer:
 		var w := 13.0
 		var z := 0.55
 		var ty: float = want_y + v.head_turn
-		yv += (w * w * (ty - yx) - 2.0 * z * w * yv) * dt; yx += yv * dt
-		pv += (w * w * (want_p - px) - 2.0 * z * w * pv) * dt; px += pv * dt
+		var steps := maxi(1, ceili(dt / 0.008))   # sub-steps: a stiff spring blows up at low frame rates
+		var h := dt / steps
+		for _i in steps:
+			yv += (w * w * (ty - yx) - 2.0 * z * w * yv) * h; yx += yv * h
+			pv += (w * w * (want_p - px) - 2.0 * z * w * pv) * h; px += pv * h
 		var dy: float = yx - v._yaw          # extra yaw over the actor's own smooth one: leads, then overshoots
 		var dp: float = px - v._pitch
 		# drift: the head is never still

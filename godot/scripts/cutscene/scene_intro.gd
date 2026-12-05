@@ -14,6 +14,7 @@ const S := preload("res://scripts/level/layout/spread.gd")   # original position
 ## play once in the game itself (systems/landmark_banter.gd, spots i37_*). About 115 s on the cutscene clock.
 
 const Props := preload("res://scripts/cutscene/props.gd")
+const BotLife := preload("res://scripts/cutscene/bot_life.gd")
 var C: Node
 var i37 := not OS.get_cmdline_user_args().has("--no-intro37")
 ## cine42: filmed on the movie set (C.stage), with coverage instead of long drifts: an establishing wide of the porch,
@@ -50,7 +51,9 @@ func run() -> void:
 	var bench_top := bench.y - 0.05
 	# actors: seated with the real chair clip when it exists, else the procedural fold
 	var vesk: Node3D = C.make_vesk(chair_pos, PI)
-	var sit_off := Vector3(0, 0.52, 0.12) if vesk.can_sit() else Vector3(0, 0.27, 0.06)
+	# (cine: 0.52 left him hovering a hand's width over the seat with his feet off the porch once his pose stopped
+	# drifting; 0.26 sits him on the cushion with his boots down)
+	var sit_off := Vector3(0, 0.26 if cine else 0.52, 0.12) if vesk.can_sit() else Vector3(0, 0.27, 0.06)
 	vesk.global_position = chair_pos + sit_off
 	if vesk.can_sit():
 		vesk.play("cs_sit_drink", 0.0)
@@ -58,18 +61,21 @@ func run() -> void:
 		vesk.sit = 1.0; vesk.slump = 1.0
 	vesk.hold_mug(true)
 	# camera heights for the seated shots (the real sitting clip sits him up on the chair)
-	var seat: Vector3 = chair_pos + Vector3(0, 0.5 if vesk.can_sit() else 0.0, 0)
+	var seat: Vector3 = chair_pos + Vector3(0, (0.24 if cine else 0.5) if vesk.can_sit() else 0.0, 0)
 	var dodger: Node3D = C.make_dodger(S.at(Vector3(-30, 9, 70)), PI * 0.5)
 	var coffee: Node3D = C.actor(Props.coffee_maker(), Vector3(bench.x + 0.95, bench_top, bench.z + 0.05), PI + 0.25, true)
 	var toaster: Node3D = C.actor(Props.toaster(), Vector3(bench.x - 0.75, bench_top, bench.z + 0.1), PI - 0.2, true)
+	if cine: _on_bench(toaster, coffee)
 	var roller: Node3D = C.actor(C.model("res://models/roller.glb"), S.at(Vector3(-14, 0.0, 86)), 0.0)
 	var roller2: Node3D = C.actor(C.model("res://models/roller.glb"), S.at(Vector3(15, 0.0, 76)), 0.0)
 	var hornet: Node3D = C.actor(C.model("res://models/hornet.glb"), S.at(Vector3(-30, 7, 80)), PI * 0.5)
 	# town bots for the montage: a dock worker and a mail hornet, hats ready to pop on
 	var dock_bot: Node3D = C.actor(C.model("res://models/roller.glb"), pier + Vector3(-3, 0, 2), 1.2)
 	var mail_bot: Node3D = C.actor(C.model("res://models/hornet.glb"), plaza + Vector3(4, 3.2, 6), -0.6)
+	for b in [roller, roller2, hornet, dock_bot, mail_bot]: BotLife.add_to(b)   # rolling balls, buzzing wings
 	var hats := []
-	for b in [dock_bot, mail_bot, roller]:
+	# (cine: no hard hats on the town bots: the coffee maker's tiny one is the joke; on the bots they read as nothing)
+	for b in ([] if cine else [dock_bot, mail_bot, roller]):
 		var h: Node3D = Props.hard_hat(0.28 if b != mail_bot else 0.22)
 		h.position = Vector3(0, 1.05 if b != mail_bot else 0.55, 0); h.scale = Vector3.ONE * 0.001
 		b.add_child(h); hats.append(h)
@@ -392,17 +398,14 @@ func run() -> void:
 	C.cut(dock_bot.global_position + Vector3(2.2, 1.4, 3.0), dock_bot.global_position + Vector3(0, 0.8, 0), 40.0)
 	C.move(dock_bot.global_position + Vector3(1.6, 1.2, 2.2), dock_bot.global_position + Vector3(0, 0.9, 0), 2.6, 34.0)
 	await C.wait(0.5)
-	C.tw(hats[0], "scale", Vector3.ONE, 0.25, 0.0, Tween.TRANS_BACK, Tween.EASE_OUT)
+	if not hats.is_empty(): C.tw(hats[0], "scale", Vector3.ONE, 0.25, 0.0, Tween.TRANS_BACK, Tween.EASE_OUT)
 	C.fx(func(): Snd.at("cell_pickup", dock_bot.global_position, -6); FX.sparks(dock_bot.global_position + Vector3(0, 1, 0), Color(1, 0.8, 0.3), 6, 2.0))
 	C.tw(dock_bot, "rotation:y", dock_bot.rotation.y + PI, 0.5, 0.4, Tween.TRANS_BACK, Tween.EASE_OUT)
 	if cine:
-		await C.wait(0.7)
-		# insert: the hat lands
-		var dbp: Vector3 = dock_bot.global_position
-		C.cut(dbp + Vector3(1.5, 1.7, 2.0), dbp + Vector3(0, 1.0, 0), 30.0)
-		C.focus(0.8); C.rig(1.0, 1.0, 1.3)
-		await C.wait(1.4)
-		C.focus(0.0); C.rig()
+		# it drops its crate run and rolls off on a new heading, all business
+		C.setv(dock_bot, "global_position", dock_bot.global_position)   # (cancels its crate run from the docks shot)
+		C.tw(dock_bot, "global_position", dock_bot.global_position + Vector3(-3, 0, 2.5), 1.6, 0.6, Tween.TRANS_QUAD, Tween.EASE_IN)
+		await C.wait(1.6)
 	else:
 		await C.wait(1.2 if i37 else 1.4)
 	# ...and the mail hornet over the plaza
@@ -412,9 +415,13 @@ func run() -> void:
 	C.tw(mail_bot, "global_position", mp + Vector3(-2, 0.4, -1), 3.5, 0.0, Tween.TRANS_SINE)
 	C.look_node = mail_bot
 	await C.wait(0.4)
-	C.tw(hats[1], "scale", Vector3.ONE, 0.25, 0.0, Tween.TRANS_BACK, Tween.EASE_OUT)
 	C.fx(func(): Snd.at("cell_pickup", mp, -6))
-	await C.say("cs_intro_mail", 0.2)
+	if cine:
+		# the mail hornet wheels round and buzzes off to work (Dodger's hard-hat line went with the hats)
+		await C.wait(2.4)
+	else:
+		C.tw(hats[1], "scale", Vector3.ONE, 0.25, 0.0, Tween.TRANS_BACK, Tween.EASE_OUT)
+		await C.say("cs_intro_mail", 0.2)
 	C.look_node = null
 	# ...and one bot that does NOT clock in: Gizmart, at his plaza kiosk
 	var giz := _gizmart_spot() if not i37 else []   # intro37: Gizmart says these to Vesk's face at his kiosk
@@ -434,7 +441,7 @@ func run() -> void:
 	else:
 		C.cut(S.at(Vector3(3, 5.5, 98.5)), S.at(Vector3(-3, 0.5, 79)), 52.0)
 		C.move(S.at(Vector3(1, 6.5, 99.5)), S.at(Vector3(-4, 0.5, 77)), 7.0)
-	C.tw(hats[2], "scale", Vector3.ONE, 0.2)
+	if not hats.is_empty(): C.tw(hats[2], "scale", Vector3.ONE, 0.2)
 	C.tw(roller, "global_position", S.at(Vector3(-6, 0, 80)), 5.0, 0.0, Tween.TRANS_LINEAR)
 	C.tw(roller, "rotation:y", 2.4, 5.0)
 	C.tw(roller2, "global_position", S.at(Vector3(4, 0, 79)), 4.0, 0.3, Tween.TRANS_LINEAR)
@@ -510,15 +517,20 @@ func run() -> void:
 	await C.wait(0.35)
 	vesk.play("idle", 0.3)
 	C.setv(vesk, "rotation:y", C.face_to(vesk, chair_pos))
-	C.tw(roller, "global_position", chair_pos + Vector3(-0.2, porch_y, -0.3), 0.5)
-	await C.wait(0.5)
-	C.fx(func(): Snd.at("crate_break", chair_pos, -2); FX.puff(chair_pos + Vector3(0, 0.6, 0), Color(0.6, 0.5, 0.4)); FX.shake(0.3))
-	vesk.gesture("cs_startle", 0.12, "idle")   # act43: flinches back as the chair goes
-	if chair:
-		C.tw(chair, "rotation:z", 1.45, 0.35, 0.0, Tween.TRANS_BOUNCE, Tween.EASE_OUT)
-		C.tw(chair, "position", chair.position + Vector3(0.35, -0.05, -0.2), 0.35)
-		C.tw(chair, "scale", Vector3(1, 0.75, 1), 0.3)
-	await C.wait(0.45 if i37 else 0.6)
+	if cine:
+		await _chomp_chair(roller, chair, chair_pos, porch_y)
+		vesk.gesture("cs_startle", 0.12, "idle")   # act43: flinches back as the chair goes
+		await C.wait(0.35)
+	else:
+		C.tw(roller, "global_position", chair_pos + Vector3(-0.2, porch_y, -0.3), 0.5)
+		await C.wait(0.5)
+		C.fx(func(): Snd.at("crate_break", chair_pos, -2); FX.puff(chair_pos + Vector3(0, 0.6, 0), Color(0.6, 0.5, 0.4)); FX.shake(0.3))
+		vesk.gesture("cs_startle", 0.12, "idle")   # act43: flinches back as the chair goes
+		if chair:
+			C.tw(chair, "rotation:z", 1.45, 0.35, 0.0, Tween.TRANS_BOUNCE, Tween.EASE_OUT)
+			C.tw(chair, "position", chair.position + Vector3(0.35, -0.05, -0.2), 0.35)
+			C.tw(chair, "scale", Vector3(1, 0.75, 1), 0.3)
+		await C.wait(0.45 if i37 else 0.6)
 	dodger.look_target = vesk
 	await C.say("intro_12", 0.4)
 	# 17. "...That was a good chair." Then the long-suffering decision.
@@ -579,6 +591,76 @@ func run() -> void:
 	await C.wait(0.4)
 	if level_chair:  # the chewed chair stays knocked over
 		level_chair.rotation.z = 1.45; level_chair.scale = Vector3(1, 0.75, 1)
+
+## cine: the roller eats the chair in beats you can read. It rolls up and stops, rocks back (the wind-up), rams the
+## chair (it shudders, splinters fly), backs off, rams again: the chair goes over and folds. A low insert sells the hit.
+func _chomp_chair(roller: Node3D, chair: Node3D, chair_pos: Vector3, porch_y: float) -> void:
+	var at := chair_pos + Vector3(-0.2, porch_y, -0.3)
+	var from_dir: Vector3 = (roller.global_position - at); from_dir.y = 0.0
+	from_dir = from_dir.normalized() if from_dir.length() > 0.01 else Vector3(-1, 0, -1).normalized()
+	var stop := at + from_dir * 0.9
+	C.tw(roller, "global_position", stop, 0.4, 0.0, Tween.TRANS_QUAD, Tween.EASE_OUT)
+	await C.wait(0.45)
+	# a low insert: the roller squares up to the chair
+	C.cut(chair_pos + Vector3(1.3, 0.45, -1.6), chair_pos.lerp(stop, 0.5) + Vector3(0, 0.45, 0), 38.0)
+	C.focus(0.7)
+	for bite in 2:
+		# wind-up: rock back, then ram
+		C.tw(roller, "global_position", stop + from_dir * 0.35, 0.22, 0.0, Tween.TRANS_SINE, Tween.EASE_OUT)
+		await C.wait(0.26)
+		C.tw(roller, "global_position", at + from_dir * (0.35 if bite == 0 else 0.05), 0.12, 0.0, Tween.TRANS_QUAD, Tween.EASE_IN)
+		await C.wait(0.12)
+		var big := bite == 1
+		C.fx(func():
+			Snd.at("crate_break", chair_pos, -4 if not big else -1)
+			FX.puff(chair_pos + Vector3(0, 0.5, 0), Color(0.6, 0.5, 0.4))
+			FX.sparks(chair_pos + Vector3(0, 0.5, 0), Color(0.75, 0.55, 0.35), 10 if big else 5, 3.5)
+			FX.shake(0.15 if not big else 0.35))
+		if chair:
+			if not big:
+				var r0 := chair.rotation.z
+				C.tw(chair, "rotation:z", r0 + 0.22, 0.06)
+				C.tw(chair, "rotation:z", r0 - 0.08, 0.1, 0.06)
+				C.tw(chair, "rotation:z", r0, 0.12, 0.16)
+			else:
+				C.tw(chair, "rotation:z", 1.45, 0.35, 0.0, Tween.TRANS_BOUNCE, Tween.EASE_OUT)
+				C.tw(chair, "position", chair.position + Vector3(0.35, -0.05, -0.2), 0.35)
+				C.tw(chair, "scale", Vector3(1, 0.75, 1), 0.3)
+		# bounce back off it
+		C.tw(roller, "global_position", stop + from_dir * 0.1, 0.3, 0.05, Tween.TRANS_BACK, Tween.EASE_OUT)
+		await C.wait(0.45 if not big else 0.6)
+	C.focus(0.0)
+	# back on the wide: it rocks on the spot, pleased with itself
+	C.cut(chair_pos + Vector3(4.0, 1.7, -4.2), chair_pos + Vector3(-0.3, 0.6, 0), 46.0)
+	for i in 3:
+		C.tw(roller, "rotation:y", roller.rotation.y + (0.25 if i % 2 == 0 else -0.25), 0.12, i * 0.13)
+
+## cine: keep the bench props on the workbench top (the toaster's old spot hung half off the front edge). The
+## bench's top is found from its meshes; each prop is pulled in to sit 0.12 m inside the top's edges.
+func _on_bench(a: Node3D, b: Node3D) -> void:
+	var wb: Node3D = Game.level.find_child("workbench", false, false) if Game.level else null
+	if wb == null: return
+	var box := AABB()
+	var first := true
+	for m in wb.find_children("*", "VisualInstance3D", true, false):
+		var ab: AABB = m.global_transform * (m as VisualInstance3D).get_aabb()
+		box = ab if first else box.merge(ab)
+		first = false
+	if first: return
+	for p in [a, b]:
+		var n := p as Node3D
+		var ab2 := AABB()
+		var f2 := true
+		for m in n.find_children("*", "VisualInstance3D", true, false):
+			var q: AABB = m.global_transform * (m as VisualInstance3D).get_aabb()
+			ab2 = q if f2 else ab2.merge(q)
+			f2 = false
+		var half := Vector2(ab2.size.x, ab2.size.z) * 0.5 if not f2 else Vector2(0.2, 0.2)
+		var c := n.global_position
+		var lo := Vector2(box.position.x, box.position.z) + half + Vector2(0.12, 0.12)
+		var hi := Vector2(box.end.x, box.end.z) - half - Vector2(0.12, 0.12)
+		c.x = clampf(c.x, lo.x, maxf(lo.x, hi.x)); c.z = clampf(c.z, lo.y, maxf(lo.y, hi.y))
+		n.global_position = c
 
 ## The first Gizmart kiosk (position, front direction), from the Gizmart system or the level's shop spots.
 func _gizmart_spot() -> Array:

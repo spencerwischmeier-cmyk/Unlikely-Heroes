@@ -140,6 +140,10 @@ func _process(dt: float) -> void:
 	if ap:
 		if one_shot and ap.current_animation == _res(cur) and ap.current_animation_position >= ap.current_animation_length - 0.3:
 			one_shot = false; cur = base; ap.speed_scale = 1.0; ap.play(_res(base), 0.3)
+		# every procedural offset below (sit fold, head look, act43 body layer, face43) is applied on top of the clip's
+		# pose; bones a clip doesn't key would otherwise keep last frame's offsets and they'd pile up every frame
+		# (Vesk slowly twisting round in his chair). Back to rest first, then the clip poses what it keys.
+		if sk: sk.reset_bone_poses()
 		ap.advance(dt)
 		if hold_at >= 0.0 and one_shot and ap.current_animation_position > hold_at: ap.seek(hold_at, true)
 	if sk == null: return
