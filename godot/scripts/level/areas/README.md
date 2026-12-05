@@ -84,3 +84,4 @@ in final coordinates:
 Code that keeps its own world positions written for the old layout converts them with `Spread.at(pos)`.
 - `w_side_jobs.gd` five optional side jobs (layout + still dressing; logic in `systems/side_jobs.gd`), `--no-challenges`
 Flags: `--no-spread`, `--no-chaos`, `--no-cull`, `--layout-map=<png> [--map-box=x0,z0,x1,z1] [--map-px=2]`.
+- `w_zlook47.gd` look47: Mast fascias/braces/guy wires, aviation lamps, turbine paint and idle spin, pier support legs, route blink lamps and service lines (scripts/level/look47/), `--no-look47`.
