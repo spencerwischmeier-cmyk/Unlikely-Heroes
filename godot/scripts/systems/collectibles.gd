@@ -2,9 +2,11 @@ extends Node
 ## Collectibles at Game.level.pickup_spots: Lucky Washers (spinning gold washers with a sparkle) and
 ## Pink Slip Pages. Walk into one to collect it (Game.collect(kind, id), saved). Also tracks the
 ## Gripe "Return to Sender": knock 10 Scrap Rollers back into other bots with the wrench.
+## A spot with `lock = <id>` stays out until that gadget lock is open (locks36, scripts/level/gadget_locks.gd).
 ## A toast on the HUD shows each find. Debug: --collect-test drops a washer in front of Vesk (a screenshot helper:
 ## it never quits, so pair it with --shot=<png> --frames=<n>, or the run goes on until killed).
 
+const GadgetLocks := preload("res://scripts/level/gadget_locks.gd")
 const GRIPE_GOAL := 10
 const GRIPES := {
 	"return_to_sender": { name = "RETURN TO SENDER", desc = "Wrench %d Scrap Rollers back into other bots" % GRIPE_GOAL },
@@ -36,6 +38,7 @@ func _place() -> void:
 	if not (spots is Array): return
 	for s in spots:
 		if Game.is_collected(s.kind, s.id) or s.get("reward", false): continue   # reward: handed out by a side job (systems/side_jobs.gd)
+		if s.has("lock") and not GadgetLocks.is_open(s.lock): continue   # behind a gadget lock (systems/gadget_locks.gd drops it once open)
 		_spawn(s.kind, s.id, s.pos)
 
 func _spawn(kind: String, id: String, pos: Vector3) -> void:
