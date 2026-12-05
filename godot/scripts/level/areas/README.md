@@ -43,6 +43,9 @@ in final coordinates:
   the spire climb), the mast loudspeaker's "shift two" call on the pylon top, Dodger's voiced Container Row pit stop
   line, and the yard's ambient PA held back until the dish is aligned; `--no-mast22`,
   `--no-m22-pylon|dish|mastpa|pitline|yardpa`
+- `w_locks36.gd` the gadget locks (scripts/level/gadget_locks.gd, systems/gadget_locks.gd): the Savings & Loan vault on the
+  Dock Plaza, padlocked for the Pulse Key, with a barred window onto its Pink Slip Page and Chrome Nibs; `--no-locks36`,
+  `--lock-test`, `--at=vault|vault_window`
 - `w_secrets.gd` optional traversal secrets (wall-kick flue, slide-under sign, twin-line rail hop, pop line),
   each with a cache and a washer; `--no-secrets` leaves them out
 - `x_chaos.gd`   panic leftovers scattered inside the areas (`layout/scatter.gd` checks each against the geometry)
