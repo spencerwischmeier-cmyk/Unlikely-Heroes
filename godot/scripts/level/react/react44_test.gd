@@ -1,0 +1,140 @@
+extends Node
+## `--react-test` (headless, with --no-title --no-bots --no-cutscenes --save=<name>): the reactive props
+## (react44.gd) answer a dash, a hard landing and a shot, settle again, go home, and never end up on a route
+## (no collision anywhere, nothing past its travel limit, floor under every resting prop).
+
+var R: Node3D
+var _fails := 0
+
+func _check(name_: String, ok: bool) -> void:
+	print("[react-test] %s %s" % ["PASS" if ok else "FAIL", name_])
+	if not ok: _fails += 1
+
+func _ready() -> void:
+	_run.call_deferred()
+
+func _frames(n: int) -> void:
+	for i in n: await get_tree().process_frame
+
+func _near_item(pred: Callable, from: Vector3) -> Dictionary:
+	var best := {}; var bd := 1e9
+	for it in R.items:
+		if not pred.call(it): continue
+		var d: float = (it.home as Vector3).distance_to(from)
+		if d < bd: bd = d; best = it
+	return best
+
+func _run() -> void:
+	for i in 600:
+		if R.stats.ready: break
+		await get_tree().physics_frame
+	_check("placed %d props (%d skipped)" % [R.stats.placed, R.stats.skipped], R.stats.placed > 100 and R.stats.ready)
+	var kinds := {}
+	for it in R.items: kinds[it.sub] = kinds.get(it.sub, 0) + 1
+	print("[react-test] by kind: ", kinds)
+	var need := ["lamp", "bell", "banner", "drum", "sheet", "tuft", "shrub", "vend", "water", "oil", "scrap", "can_red"]
+	var missing := []
+	for k in need: if not kinds.has(k): missing.append(k)
+	_check("every prop type was placed (missing %s)" % [missing], missing.is_empty())
+	var cols := R.find_children("*", "CollisionObject3D", true, false)
+	_check("no collision anywhere under the props (%d)" % cols.size(), cols.is_empty())
+	var pl = Game.player
+	pl.set_physics_process(false)
+	Game.input_locked = true
+	# --- a dash through light props
+	var kn := _near_item(func(it): return it.kind == "knock" and it.sub in ["scrap", "can_red", "bucket"], Vector3(0, 0, 135))
+	var kp: Vector3 = kn.home
+	var dir := Vector3(1, 0, 0.2).normalized()
+	pl.global_position = kp - dir * 4.0 + Vector3(0, 0.1, 0)
+	await _frames(40)
+	var hits0: int = R.stats.hits
+	for i in 30:
+		pl.global_position += dir * 0.28
+		pl.velocity = dir * 16.0; pl.dash_t = 0.1; pl.since_dash = 0.0; pl.grounded = true
+		await get_tree().process_frame
+	var moved: bool = (kn.node as Node3D).global_position.distance_to(kn.home) > 0.15
+	_check("dash knocks a light prop (%s moved %.2f m)" % [kn.sub, (kn.node as Node3D).global_position.distance_to(kn.home)], R.stats.hits > hits0 and moved)
+	pl.dash_t = 0.0; pl.velocity = Vector3.ZERO
+	# --- a dash through foliage and a lantern swing
+	var tf := _near_item(func(it): return it.sub in ["tuft", "shrub"], Vector3(-60, 8.8, -5))
+	pl.global_position = (tf.home as Vector3) - dir * 3.0 + Vector3(0, 0.1, 0)
+	await _frames(40)
+	var bent := false
+	for i in 24:
+		pl.global_position += dir * 0.25
+		pl.velocity = dir * 15.0; pl.dash_t = 0.1; pl.since_dash = 0.0
+		await get_tree().process_frame
+		if (tf.D as Vector2).length() > 0.05: bent = true
+	_check("foliage bends as he dashes through", bent)
+	pl.dash_t = 0.0; pl.velocity = Vector3.ZERO
+	# --- a hard landing hops light props
+	pl.set_physics_process(true)
+	var kn2 := _near_item(func(it): return it.kind == "knock" and it.state == 0 and it.sub in ["can_red", "scrap", "bucket", "pipe", "gear"], Vector3(30, 0, 130))
+	var lp: Vector3 = kn2.home
+	pl.velocity = Vector3.ZERO
+	pl.global_position = lp + Vector3(1.0, 5.0, 0.0)
+	var hits1: int = R.stats.hits
+	var hopped := false
+	for i in 150:
+		await get_tree().physics_frame
+		if (kn2.node as Node3D).global_position.distance_to(kn2.home) > 0.1 or kn2.state == 1: hopped = true
+		if hopped: break
+	_check("a hard landing hops a prop beside it (%s)" % kn2.sub, hopped and R.stats.hits > hits1)
+	pl.set_physics_process(false)
+	# --- a shot rings a lamp, a drum and a vending machine (a real combat bolt)
+	var shot_ok := true
+	for sub in ["lamp", "drum", "bell"]:
+		var it := _near_item(func(i): return i.sub == sub, Vector3(0, 0, 135))
+		var at: Vector3 = it.home + (Vector3(0, 0.5, 0) if sub == "drum" else Vector3(0, -0.4, 0))
+		pl.global_position = at + Vector3(-6, 0.1 - at.y + it.floor_y, 0)
+		it.cd = 0.0
+		await _frames(25)
+		var nd := Node3D.new(); Game.combat.add_child(nd); nd.global_position = at + Vector3(-3, 0, 0)
+		Game.combat.bolts.append({ node = nd, vel = Vector3(55, 0, 0), life = 0.3, dmg = 1.0, wpn = "scatter_bloom", kind = "pellet", pierce = 0, o = nd.global_position })
+		var h0: int = R.stats.hits
+		var swung := false
+		for i in 20:
+			await get_tree().process_frame
+			if (it.D as Vector2).length() > 0.02 or (it.W as Vector2).length() > 0.05: swung = true
+		print("[react-test] shot at %s: swung %s" % [sub, swung])
+		if not (swung and R.stats.hits > h0): shot_ok = false
+	_check("a shot sets a lantern, a drum and a bell moving", shot_ok)
+	# a puddle splashes under a landing
+	var pud := _near_item(func(it): return it.kind == "puddle", Vector3(0, 0, 135))
+	var s0: int = R.stats.splashes
+	R.shock(pud.home + Vector3(0.5, 0, 0), 0.8)
+	_check("a landing splashes a puddle", R.stats.splashes > s0)
+	# the vending machine drops its can when thumped
+	var vend := _near_item(func(it): return it.sub == "vend", Vector3(0, 0, 135))
+	pl.global_position = vend.home + (vend.front as Vector3) * 3.0 + Vector3(0, 0.1, 0)
+	await _frames(25)
+	vend.cd = 0.0
+	R.hit(vend, -(vend.front as Vector3), 1.0, vend.home)
+	await _frames(5)
+	_check("vending machine drops a can", (vend.can.node as Node3D).visible and vend.can.state != 0)
+	# --- everything settles (sleeps) and nothing is left past its travel limit or off its floor
+	var settled := false
+	for i in 900:
+		await get_tree().process_frame
+		if R.active.is_empty(): settled = true; break
+	_check("everything settles and sleeps (active %d, resting %d)" % [R.active.size(), R.resting.size()], settled)
+	for it in R.active: print("[react-test] still active: ", it.sub, " state ", it.get("state"), " D ", it.get("D"), " W ", it.get("W"), " v ", it.get("v"), " t ", it.get("t"))
+	var strays := 0
+	for it in R.items:
+		if it.kind != "knock": continue
+		var n: Node3D = it.node
+		if not n.visible: continue
+		if n.global_position.distance_to(it.home) > R.MAX_TRAVEL + 0.5: strays += 1; print("[react-test] stray far ", it.sub, n.global_position, it.home)
+		elif it.state == 4 and not R._floor_at(n.global_position, it.floor_y): strays += 1; print("[react-test] stray floor ", it.sub, n.global_position, it.home, it.floor_y)
+	_check("no prop past its travel limit or off its floor (%d strays)" % strays, strays == 0)
+	# --- knocked props go home once Vesk is far away
+	var far := Vector3(5000, 0, 5000)
+	for it in R.resting.duplicate(): it.t = 60.0
+	R._check_resting(far)
+	await _frames(40)
+	var home_ok := true
+	for it in R.items:
+		if it.kind == "knock" and (it.node as Node3D).visible and (it.node as Node3D).global_position.distance_to(it.home) > 0.05: home_ok = false
+	_check("knocked props are back home and asleep (active %d)" % R.active.size(), home_ok and R.active.is_empty())
+	print("[react-test] %s (%d failed)" % ["ALL PASS" if _fails == 0 else "FAILED", _fails])
+	get_tree().quit(0 if _fails == 0 else 1)
