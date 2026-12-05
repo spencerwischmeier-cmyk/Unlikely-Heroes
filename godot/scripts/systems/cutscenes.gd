@@ -8,6 +8,8 @@ extends Node
 ##   broadcast    after the relay dish is aligned: Foreman Grudd's hologram broadcast over the mast
 ##   crane_intro  entering the Crane Yard: the Crane Bot drops in (the real boss), Grudd on the PA
 ##   outro        after the Crane Bot: Grudd's radio rant, Nana Quill, liftoff, Grudd's office, next time
+##   haul         (story30, registered by level/areas/y_story30.gd, played by systems/story_beats.gd) on the Roof
+##                Gardens promenade: work crews carry pieces of the city north to the Crane Yard (scene_haul.gd)
 ## Story emits Game.cutscene_started(id) and waits for Game.cutscene_finished(id).
 ## Camera language helpers: cut / move (eased dolly or crane) / orbit / follow, look_node tracking,
 ## dutch roll, handheld sway, shake, depth of field (dof 0..1, focus_d metres or auto on the look point).
@@ -32,6 +34,15 @@ const SCENES := {
 	"crane_intro": "res://scripts/cutscene/scene_crane.gd",
 	"outro": "res://scripts/cutscene/scene_outro.gd",
 }
+## Scenes added from level data (story30: systems/story_beats.gd beats, e.g. "haul"), id -> script path. Filled by
+## register_scene() while the level builds (before this node exists), so `--cut=<id>` previews them too.
+static var extra_scenes := {}
+
+static func register_scene(id: String, path: String) -> void:
+	extra_scenes[id] = path
+
+static func scene_path(id: String) -> String:
+	return SCENES.get(id, extra_scenes.get(id, ""))
 
 const SPEAKER_NAMES := {"vesk": "VESK", "dodger": "DODGER", "grudd": "FOREMAN GRUDD", "gizmart": "GIZMART", "nana": "NANA QUILL", "narrator": "", "speaker": "BOT SPEAKER"}
 const SPEAKER_COLORS := {"vesk": Color(1, 0.62, 0.25), "dodger": Color(0.5, 0.9, 1), "grudd": Color(1, 0.42, 0.3),
@@ -139,7 +150,7 @@ func _ready() -> void:
 
 func _on_started(id: String) -> void:
 	if playing != "": return
-	if start_args.has("no-cutscenes") or start_args.has("no-cut-" + id) or not SCENES.has(id):
+	if start_args.has("no-cutscenes") or start_args.has("no-cut-" + id) or scene_path(id) == "":
 		_emit_finished.call_deferred(id); return
 	_run(id)
 
@@ -373,7 +384,7 @@ func _run(id: String) -> void:
 	Snd.voice_queue.clear()
 	Snd.release_hold()   # (a PA's hold on the cast: the scene's own lines interrupt anyway)
 	if Snd.voice_player and Snd.voice_player.playing: Snd.voice_player.stop()
-	scene = load(SCENES[id]).new()
+	scene = load(scene_path(id)).new()
 	scene.C = self
 	await scene.run()
 	await _finish(id)
