@@ -52,6 +52,7 @@ const SPEAKER_COLORS := {"vesk": Color(1, 0.62, 0.25), "dodger": Color(0.5, 0.9,
 	"gizmart": Color(0.6, 1, 0.5), "nana": Color(0.75, 1, 0.7), "narrator": Color(0.92, 0.92, 0.88),
 	"speaker": Color(0.95, 0.55, 0.45)}
 const SKIP_HOLD := 0.7
+const P39 := preload("res://scripts/systems/progress39.gd")
 
 var playing := ""
 var ct := 0.0            # cutscene clock (seconds)
@@ -363,7 +364,13 @@ func _run(id: String) -> void:
 	if skip_hint: skip_hint.text = "HOLD THE SCREEN TO SKIP" if touch else "HOLD  JUMP / ESC / CLICK  TO SKIP"
 	if i37 and skip_hint:
 		skip_hint.add_theme_font_size_override("font_size", 22 if touch else 16)
-		if touch: skip_hint.position = Vector2(-390, 26); skip_hint.size = Vector2(360, 30)
+		if touch and P39.on:
+			# ux39: by offsets from the right edge (setting .position on a laid-out right-anchored label put it at
+			# x = -390, off the left of the screen: on phones the prompt never showed), bigger, in the top bar
+			skip_hint.add_theme_font_size_override("font_size", 28)
+			skip_hint.offset_left = -560; skip_hint.offset_right = -34; skip_hint.offset_top = 16; skip_hint.offset_bottom = 56
+			skip_bar.offset_left = -214; skip_bar.offset_top = 62; skip_bar.offset_bottom = 68
+		elif touch: skip_hint.position = Vector2(-390, 26); skip_hint.size = Vector2(360, 30)
 		hint_keep = 8.0 if id == "intro" else 0.0
 		if hint_keep > 0.0: hint_a = 1.0
 	seek = float(start_args.get("cut-t", 0.0)) if start_args.get("cut", "") == id else 0.0
