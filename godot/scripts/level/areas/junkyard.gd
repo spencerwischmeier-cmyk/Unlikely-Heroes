@@ -18,6 +18,7 @@ const JK := preload("res://scripts/level/junkyard/junk_kit.gd")
 const P32 := preload("res://scripts/polish32.gd")
 const Device := preload("res://scripts/device.gd")
 const Life := preload("res://scripts/level/junkyard/junk_life.gd")
+const Env42 := preload("res://scripts/level/junkyard/env42.gd")
 
 const HEAP := Rect2(-46, 68, 22, 32)
 const HULL := Rect2(24, 68, 22, 32)
@@ -49,6 +50,7 @@ static func build(L) -> void:
 	_hull_dock(L, B, rng, life)
 	_lookout(L, B, rng, life)
 	_vista(L, B, rng, life)
+	Env42.build(L, B, life)     # env42 (`--no-env42`): south lip guard, first-view dressing, ambient life
 	B.flush(L, JK)
 	_chatter(L, life)
 	L.debug_spots["junk_home"] = [Vector3(1.0, 0.1, 111.0), PI]
