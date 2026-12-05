@@ -5,6 +5,7 @@ extends Node3D
 ## railing gap no longer drops Vesk off the deck; the moment the rail unlocks it swings up out of the way and
 ## its collider goes. Watches the rail's `locked` flag, so a loaded save or the traversal test works too.
 ## Lift mode (`mover` set): down unless the mover (the cargo lift) is within OPEN_R of its stop at `dock`.
+## audio35 (`--no-audio35`): a motor whirr and clunk as it swings up, a clack as it comes down (near Vesk only).
 
 var level: Node
 var rail := -1
@@ -17,8 +18,11 @@ var mv: Dictionary = {}      # geo26: the level's mover entry; where the lift is
 var w := 2.0                 # arm length (along local -x)
 const OPEN_R := 2.0
 var open_r := OPEN_R         # geo26: per gate (the yard's sideways pallet opens only when it's nearly docked)
+var age := 0.0               # audio35: a bar settling as the level loads stays quiet
+const A35 := preload("res://scripts/audio35.gd")
 
 func _physics_process(dt: float) -> void:
+	age += dt
 	var locked: bool
 	if mover: locked = lift_pos().distance_to(dock) > open_r
 	elif level == null or rail < 0 or rail >= level.rails.size(): return
@@ -26,11 +30,13 @@ func _physics_process(dt: float) -> void:
 	if locked:
 		if up_t >= 0.0 and not _player_in_line():     # locked again (a story replay; the lift leaving): swing back down
 			up_t = -1.0; body.disabled = false
+			if age > 1.0: A35.bar(arm.global_position, false)     # audio35: a clack coming down
 		elif up_t >= 0.0: return
 		arm.rotation.z = minf(0.0, arm.rotation.z + get_physics_process_delta_time() * 4.0)
 		return
 	if up_t < 0.0:
 		up_t = 0.0; body.disabled = true
+		if age > 1.0: A35.bar(arm.global_position, true)     # audio35: a whirr and clunk going up
 	up_t = minf(up_t + dt, 0.7)
 	# swings up past vertical and settles back (a little cartoon bounce)
 	var k := up_t / 0.7

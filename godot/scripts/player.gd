@@ -6,6 +6,7 @@ extends CharacterBody3D
 
 const Teach := preload("res://scripts/systems/teach.gd")
 const C24 := preload("res://scripts/combat24.gd")
+const A35 := preload("res://scripts/audio35.gd")   # audio35 (`--no-audio35`)
 const GRAV := 28.0
 const RUN := 8.4
 const JUMP := 9.4
@@ -943,8 +944,10 @@ func _swing_cancel() -> void:
 	melee_cd = 0.1; melee_t = minf(melee_t, 0.05)
 	if combo >= 3: combo = 0
 	C24.stats.cancels += 1
+	A35.swing_cancel()
 
 func _post(dt: float) -> void:
+	A35.contacts(self)     # audio35: running into a rope rail creaks it
 	Snd.loop("grind_loop", riding, -6)
 	Snd.loop("glide", not grounded and not riding and velocity.y < 0.0 and jumps == 2 and Input.is_action_pressed("jump"), -8)
 	cam.update(dt, self)

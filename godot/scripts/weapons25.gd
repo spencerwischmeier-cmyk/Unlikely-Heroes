@@ -45,6 +45,7 @@ static var stats := { ration_extra = 0, runup_soft = 0, runup_lost = 0.0, light_
 static var _swat_text_ms := -10000
 static var _bonk_text_ms := -10000
 const T27 := preload("res://scripts/systems/teach27.gd")   # teach27's hooks (cards the first time a rule bites)
+const A35 := preload("res://scripts/audio35.gd")   # audio35: BONK, SWAT and the drone tink (`--no-audio35`: as before)
 
 static func _num(key: String, def: float) -> float:
 	for a in _args: if a.begins_with(key): return float(a.substr(key.length()))
@@ -82,9 +83,10 @@ static func hit_damage(b: Dictionary, t: Node, pos: Vector3) -> float:
 				if k < 0.35 and now - _bonk_text_ms > 3000 and Game.combat:
 					_bonk_text_ms = now
 					Game.combat.float_text(pos + Vector3(0, 0.6, 0), "BONK!", Game.combat.weapon_color("seeker_hive"), 30)
-				if k < 0.35: T27.hit("bonk")
+				if k < 0.35: T27.hit("bonk"); A35.bonk(pos)
 			if light_drones and dmg > LIGHT_CAP and _shelled(t):
 				dmg = LIGHT_CAP; stats.light_capped += 1
+				A35.drone_tink(t, pos)
 				T27.hit("hive_plate")
 		"pellet":
 			if bloom_close and d >= 8.0: T27.hit("bloom_far")
@@ -122,7 +124,8 @@ static func swat(combat: Node, muzzle: Vector3, dir: Vector3, lv: int) -> void:
 	if n == 0: return
 	stats.swats += n
 	T27.hit("swat")
-	Snd.play("melee_hit", -6, 0.08, 0.0, 1.5)
+	if A35.has("a35_swat"): Snd.play("a35_swat", -2, 0.08, 0.12)
+	else: Snd.play("melee_hit", -6, 0.08, 0.0, 1.5)
 	var now := Time.get_ticks_msec()
 	if now - _swat_text_ms > 2000:
 		_swat_text_ms = now

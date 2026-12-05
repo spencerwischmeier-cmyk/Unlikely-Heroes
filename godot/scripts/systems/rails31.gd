@@ -29,6 +29,7 @@ extends Node
 ## `--geo-probe --gp-move=jump,airdash --rails31-fight` measures falls over fight-edge railings).
 
 const P32 := preload("res://scripts/polish32.gd")
+const A35 := preload("res://scripts/audio35.gd")
 const GUARD_LAYER := 1 << 9      # layer 10: nothing else in the game uses it (guards up in fights only)
 const ZONE_LAYER := 1 << 10      # layer 11: guards round the story fight floors (always up)
 const GUARD_TOP := 3.0           # guard reaches this far above the railing's foot
@@ -147,7 +148,7 @@ func _hop(p: CharacterBody3D, body: Node3D, inward_local: Vector3) -> void:
 	p.velocity = inward * 6.4 + Vector3(0, 4.2, 0)
 	p.grounded = false; p.jump_cut = true
 	FX.dust(p.global_position, 5, 0.7, inward + Vector3.UP, 60.0)
-	Snd.play("land", -8, 0.12)
+	if not A35.rail_hop(body, p.global_position): Snd.play("land", -8, 0.12)     # audio35: a springy rail wobble
 	if log_on: print("[rails31] rail-top hop at %s inward %s" % [p.global_position.snapped(Vector3.ONE * 0.1), inward.snapped(Vector3.ONE * 0.1)])
 
 ## a fight guard bumped: a short shimmer along the rail where he hit it
@@ -176,7 +177,7 @@ func _bump(at: Vector3, guard: Node3D) -> void:
 	_shimmer.visible = true; _shimmer_t = 0.35
 	set_process(true)
 	FX.sparks(Vector3(at.x, base_y - 0.1, at.z), Color(0.5, 0.95, 1.0), 6, 3.0)
-	Snd.play("land", -14, 0.2)
+	if not A35.guard_bump(Vector3(at.x, base_y + 0.75, at.z)): Snd.play("land", -14, 0.2)     # audio35: the field's bwomm
 	if log_on: print("[rails31] guard bump at %s" % at.snapped(Vector3.ONE * 0.1))
 
 func _process(dt: float) -> void:
