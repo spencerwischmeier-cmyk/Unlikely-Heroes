@@ -28,6 +28,9 @@ extends RefCounted
 ##             (2.5 x its radius, at least 18 m) and fires when the talk ends: in the paced runs the haul (a cutscene,
 ##             r 6 m on the promenade, under the gardens' clear lines) and the terrace chatter were lost now and then
 ##             by a player heading straight on. `--no-f34-latch`
+##   haul      the haul cutscene (THE HAUL) can also fire at the promenade's hook end or the cable-car station, so the
+##             story's "they're packing the city" beat is not lost between the gardens' talk and the cableway
+##             skirmish. `--no-f34-haul`
 
 static func args() -> PackedStringArray: return OS.get_cmdline_user_args()
 static func on(part := "") -> bool:
@@ -52,6 +55,7 @@ static func build(L) -> void:
 	_flow_data(L)
 	if not on(): return
 	if on("notice"): _notice(L)
+	if on("haul"): _haul(L)
 	var row := _zone(L, "yard_row")
 	if on("row") and not row.is_empty() and _kinds(row.get("waves", [])) == _kinds(ROW_L20):
 		var w: Array = (row.waves as Array).duplicate()
@@ -74,6 +78,15 @@ static func _notice(L) -> void:
 		# zips to that board and reads it, in sight across the plaza)
 		b.also_at = [NOTICE_AGAIN]
 		b.wait_setpiece = true
+
+## the haul's spot is a 6 m circle on the promenade; the gardens' clear lines and the hook tip run over it, and the
+## cableway skirmish follows: it may also fire at the promenade's hook end or the cable-car station (still before the
+## mast climb; the cutscene stages its own view of the Freight Approach)
+const HAUL_AGAIN := [Vector3(-51.0, 8.8, -38.0), Vector3(-25.0, 6.6, -40.3)]
+static func _haul(L) -> void:
+	if not ("story_beats" in L): return
+	for b in L.story_beats:
+		if b.get("id", "") == "haul" and not b.has("also_at"): b.also_at = HAUL_AGAIN.duplicate()
 
 ## measured by flow34 (weak autoplayer, Normal; one run each, the Row four; the boss, 96 s, is not simulated)
 static func _flow_data(L) -> void:
