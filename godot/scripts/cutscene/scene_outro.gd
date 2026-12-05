@@ -23,7 +23,7 @@ func run() -> void:
 	var rlight: OmniLight3D = radio.get_meta("light")
 	var horn: Node3D = radio.find_child("Horn", true, false)
 	C.cast["grudd"] = horn
-	var ship: Node3D = C.actor(Props.ship(), c + Vector3(0, 40, 9), PI)
+	var ship: Node3D = C.actor(Props.ship(), c + Vector3(0, 40, 9), 0.0)
 	ship.visible = false
 	var smoke := func(): FX.puff(radio.global_position + Vector3(randf_range(-1, 1), 1.6, randf_range(-1, 1)), Color(0.3, 0.3, 0.33))
 
@@ -165,15 +165,15 @@ func run() -> void:
 	C.fx(func(): FX.ring(pad + Vector3(0, 0.1, 0), Color(0.6, 0.9, 1.0), 2.5); Snd.at("land", pad, 0); FX.shake(0.3))
 	Props.ship_jets(ship, 0.8)
 	vesk.look_target = null; dodger.look_target = null
-	var w: float = C.walk(vesk, pad + Vector3(0, 0, -2.6), 4.5)
+	var w: float = C.walk(vesk, pad + Vector3(-2.7, 0, -1.2), 4.5)
 	C.tw(dodger, "global_position", pad + Vector3(1, 3.2, -1), 1.6)
 	await C.wait(w)
 	vesk.play("jump", 0.1)
-	C.tw(vesk, "global_position", pad + Vector3(0, 2.4, -1.0), 0.45, 0.0, Tween.TRANS_QUAD, Tween.EASE_OUT)
+	C.tw(vesk, "global_position", pad + Vector3(0, 2.4, -1.2), 0.45, 0.0, Tween.TRANS_QUAD, Tween.EASE_OUT)
 	C.fx(func(): Snd.at("jump", vesk.global_position, -4))
 	await C.wait(0.45)
 	vesk.visible = false
-	C.tw(dodger, "global_position", pad + Vector3(0, 2.6, 0), 0.5)
+	C.tw(dodger, "global_position", pad + Vector3(0, 4.0, 1.4), 0.5)
 	await C.wait(0.5)
 	dodger.visible = false
 	await C.wait(0.6)
