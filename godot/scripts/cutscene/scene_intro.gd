@@ -190,6 +190,7 @@ func run() -> void:
 		C.focus(0.8)
 		C.auto_look = false
 		vesk.look_point = chair_pos + Vector3(2, 1.4, -8)
+		vesk.gesture("cs_sit_no", 0.3, "cs_sit_drink")   # act43: "Sign says closed": a lazy finger wag, no
 		await C.say("cs_intro_gate_2", 0.35)
 		if cine:
 			# the reverse: Dodger leans in (the squint), then the two-shot for the last word
@@ -204,6 +205,7 @@ func run() -> void:
 			C.cut(seat + Vector3(2.6, 1.7, -2.6), seat + Vector3(0.6, 1.2, 0), 44.0)
 			C.move(seat + Vector3(2.3, 1.6, -2.3), seat + Vector3(0.6, 1.2, 0), 4.0)
 			C.focus(0.4)
+			vesk.gesture("cs_sit_drink", 0.3, "cs_sit")   # act43: "[sips loudly] Same thing."
 			await C.say("cs_intro_gate_4", 0.8)
 		else:
 			C.cut(seat + Vector3(2.6, 1.7, -2.6), seat + Vector3(0.6, 1.2, 0), 44.0)
@@ -356,6 +358,7 @@ func run() -> void:
 	C.cut(seat + Vector3(0.5, 1.05, -1.45), seat + Vector3(0, 1.0, 0.1), 38.0)
 	C.focus(0.8)
 	if cine: vesk.play("cs_sit", 0.3)   # mug down in his lap: the face is clear for the line
+	vesk.gesture("cs_sit_no", 0.25, "cs_sit")   # act43: "No. I'm retired." (insisting, finger wag)
 	await C.say("sky_intro_coffee_2", 0.3 if i37 else 0.4)
 	C.cut(cpos + Vector3(-0.35, 0.32, -0.6), cpos + Vector3(0, 0.38, 0), 30.0)
 	C.focus(1.0)
@@ -474,6 +477,7 @@ func run() -> void:
 	C.cut(seat + Vector3(0.5, 1.05, -1.45), seat + Vector3(0, 1.0, 0.1), 38.0)
 	C.focus(0.8)
 	vesk.look_target = null; vesk.look_point = chair_pos + Vector3(2, 1.2, -8)
+	vesk.gesture("cs_sit_answer", 0.3, "cs_sit")   # act43: "Somebody else's problem." (dismissive hands)
 	await C.say("intro_11", 0.4 if i37 else 0.6)
 	# 16. a roller (in a hard hat) trundles up the porch steps and eats the chair
 	C.cut(chair_pos + Vector3(4.0, 1.7, -4.2), chair_pos + Vector3(-0.3, 0.6, 0), 46.0)
@@ -485,6 +489,8 @@ func run() -> void:
 	await C.wait(1.0)
 	# Vesk hops out of the chair
 	vesk.look_target = roller
+	vesk.anticipate(0.3, 1.0)   # act43: lean and coil before the hop
+	await C.wait(0.3)
 	vesk.play("jump", 0.1)
 	C.tw(vesk, "sit", 0.0, 0.3); C.tw(vesk, "slump", 0.0, 0.3)
 	C.tw(vesk, "global_position", chair_pos + Vector3(1.6, porch_y - 0.4 + 0.02, -0.9), 0.55, 0.0, Tween.TRANS_QUAD, Tween.EASE_OUT)
@@ -497,6 +503,7 @@ func run() -> void:
 	C.tw(roller, "global_position", chair_pos + Vector3(-0.2, porch_y, -0.3), 0.5)
 	await C.wait(0.5)
 	C.fx(func(): Snd.at("crate_break", chair_pos, -2); FX.puff(chair_pos + Vector3(0, 0.6, 0), Color(0.6, 0.5, 0.4)); FX.shake(0.3))
+	vesk.gesture("cs_startle", 0.12, "idle")   # act43: flinches back as the chair goes
 	if chair:
 		C.tw(chair, "rotation:z", 1.45, 0.35, 0.0, Tween.TRANS_BOUNCE, Tween.EASE_OUT)
 		C.tw(chair, "position", chair.position + Vector3(0.35, -0.05, -0.2), 0.35)
@@ -518,7 +525,7 @@ func run() -> void:
 	vesk.look_point = Vector3.INF
 	vesk.look_target = dodger
 	C.tw(roller, "global_position", S.at(Vector3(-8, 0.0, 79)), 2.4, 0.4, Tween.TRANS_QUAD, Tween.EASE_IN)
-	vesk.gesture("cs_talk2", 0.3, "idle")
+	vesk.gesture("cs_talk_angry", 0.3, "idle")   # act43: "Fine. Let's go unplug it." (through his teeth)
 	await C.say("intro_13", 0.3)
 	vesk.hold_mug(false)
 	# 18. Dodger cheers, zooms off for the scrap pile... and crashes

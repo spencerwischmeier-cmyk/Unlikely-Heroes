@@ -6,6 +6,8 @@ extends "res://scripts/cutscene/drone_actor.gd"
 ##   act(name)    body beats "spin", "hop", "shock", "squint", "sad", "nod", "shake"; also pulls a
 ##                matching eye face through drone_actor's emote() when that exists
 
+const Acting := preload("res://scripts/cutscene/acting.gd")   # act43
+var acting: Acting.DroneLayer   # act43: always-on acting layer (bob, bank, squash, hops on stressed words, droop)
 const FACE_FOR := {"spin": "happy", "hop": "happy", "shock": "surprised", "squint": "smug", "sad": "sad",
 	"nod": "happy", "shake": "angry"}
 
@@ -19,7 +21,12 @@ func act(n: String) -> void:
 	act_name = n; act_t = 0.0
 	if has_method("emote") and FACE_FOR.has(n): call("emote", FACE_FOR[n], 1.8)
 
+func _ready() -> void:
+	super()
+	if Acting.enabled: acting = Acting.DroneLayer.new(self)   # act43
+
 func _process(dt: float) -> void:
+	if acting: acting.pre(dt)   # act43 (sets pose_pos / pose_rot / jets that the body script applies below)
 	super(dt)
 	act_t += dt
 	var want := Vector2.ZERO
