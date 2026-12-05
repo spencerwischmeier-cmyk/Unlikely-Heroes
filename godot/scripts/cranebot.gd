@@ -335,8 +335,8 @@ func _damage_fx(dt: float) -> void:
 			if is_instance_valid(l): l.light_energy = (0.6 + 0.4 * sin(t * 1.6 + i * PI * 0.5)) * 1.1 if Game.reduce_flash else maxf(0.0, sin(t * 5.0 + i * PI * 0.5)) * 2.5
 	if lamp_mat:
 		var alarm := phase == 2 or state in ["slam", "spray", "sweep_wind", "sweep", "crew", "stunned", "dying", "rip", "quake_wind"]
-		if alarm and Game.reduce_flash: lamp_mat.emission_energy_multiplier = 2.5 + 1.5 * sin(t * 2.4)
-		else: lamp_mat.emission_energy_multiplier = (9.0 if fmod(t, 0.36) < 0.18 else 1.0) if alarm else 0.6
+		if alarm and Game.reduce_flash: Game.glow(lamp_mat, 2.5 + 1.5 * sin(t * 2.4))
+		else: Game.glow(lamp_mat, ((9.0 if fmod(t, 0.36) < 0.18 else 1.0) if alarm else 0.6))
 	if state in ["off", "intro"] or stacks.is_empty(): return
 	# slam tell: the magnet crackles and its coil arcs while it charges over Vesk
 	if state == "slam" and randf() < dt * (14.0 if st_t < 0.6 else 6.0):
@@ -400,7 +400,8 @@ func _rail_on(on: bool) -> void:
 func _rail_lock(locked: bool) -> void:
 	rail.locked = locked
 	rail_glow.emission = Color(1.0, 0.19, 0.19) if locked else Color(1.0, 0.7, 0.23)
-	rail_glow.emission_energy_multiplier = 3.0 if locked else 7.0
+	if Game.calm(): Game.glow_to(rail_glow, 3.0 if locked else 5.0)
+	else: rail_glow.emission_energy_multiplier = 3.0 if locked else 7.0
 
 func _hide() -> void:
 	_clear_quakes(); _alarm_off(); _fan_hide()
@@ -494,7 +495,7 @@ func kit_stun(secs: float, text: String, col: Color) -> bool:
 		if text != "" and combat: combat.float_text(center() + Vector3(0, 2.2, 0), text, col, 44)
 		return false
 	warn.visible = false; _fan_hide(); sprays = 0
-	cab_glow.emission_energy_multiplier = 0.5
+	Game.glow_to(cab_glow, 0.5)
 	for c in crates: c.charge = 0.0
 	rotation.x = 0.0
 	state = "stunned"; stun_t = maxf(stun_t, secs)
@@ -531,7 +532,7 @@ func _big_hit(amount: float) -> void:
 	Snd.at("boss_armor_clang", c, -2.0 + k * 2.0, 0.1, 0.08)
 	if amount >= 6.0 and state == "spray" and st_t > 0.15:
 		state = "idle"; st_t = 1.1; sprays = 0
-		cab_glow.emission_energy_multiplier = 0.5; _fan_hide()
+		Game.glow_to(cab_glow, 0.5); _fan_hide()
 		FX.explosion(center() + Vector3(sin(turn_yaw) * 1.4, -0.1, cos(turn_yaw) * 1.4), 0.5)
 		if combat: combat.float_text(center() + Vector3(0, 2.0, 0), "JAMMED!", Color(1, 0.8, 0.35), 52)
 		Snd.at("crane_stun", center(), -2, 0.1)
@@ -776,7 +777,7 @@ func _intro(dt: float, to_hero: Vector3) -> void:
 		turn_yaw += angle_difference(turn_yaw, atan2(to_hero.x, to_hero.z)) * (1.0 - exp(-2.0 * dt))
 		if st_t < 2.2 and st_t + dt >= 2.2: Snd.at("crane_warn", center(), 4, 0.0); FX.shake(0.5); Snd.at("chars_crane_roar", center(), 4, 0.0)
 		if st_t < 1.6 and st_t + dt >= 1.6: Snd.at("crane_move", position, 0)
-		eye_mat.emission_energy_multiplier = 6.0 + sin(k * PI) * 14.0
+		Game.glow(eye_mat, 6.0 + sin(k * PI) * 14.0)
 	if st_t <= 0.0:
 		state = "idle"; st_t = 0.8
 
@@ -820,7 +821,7 @@ func _fight(dt: float, hero: Vector3, hero_flat: Vector3, to_hero: Vector3, hd: 
 			if st_t <= 0.0: state = "drop"; st_t = 0.18
 		"spray":
 			pitch += (0.9 - pitch) * (1.0 - exp(-3.0 * dt))
-			cab_glow.emission_energy_multiplier = 0.5 + clampf(1.0 - st_t / 0.8, 0, 1) * 10.0 * (0.7 + 0.3 * sin(t * 40.0))
+			Game.glow(cab_glow, 0.5 + clampf(1.0 - st_t / 0.8, 0, 1) * 10.0 * (0.7 + 0.3 * sin(t * 40.0)))
 			var from := center() + Vector3(sin(turn_yaw) * 1.4, -0.1, cos(turn_yaw) * 1.4)
 			# tell: an aim line for every rivet; they freeze (and brighten) for the last beat, so a sidestep works
 			if st_t > 0.28 or no_feel: fan_aim = hero + Vector3(0, 0.9, 0)
@@ -830,7 +831,7 @@ func _fight(dt: float, hero: Vector3, hero_flat: Vector3, to_hero: Vector3, hd: 
 				_fan_hide()
 				sprays -= 1; st_t = 0.55; Snd.at("crane_spray", from, 2)
 				FX.sparks(from, Color(1, 0.6, 0.3), 12, 5.0)
-				cab_glow.emission_energy_multiplier = 0.5
+				Game.glow_to(cab_glow, 0.5)
 				if sprays <= 0: state = "idle"; st_t = randf_range(1.4, 2.0) / speed
 		"crew":
 			if phase == 1: pitch += (0.5 - pitch) * (1.0 - exp(-3.0 * dt))
@@ -1072,7 +1073,9 @@ func _jib_stuck(dt: float, speed: float) -> void:
 	if randf() < dt * 8.0: FX.sparks(magnet.global_position, Color(1, 0.75, 0.35), 4, 3.5)
 	if not rail.locked:
 		rail_glow.emission = Color(1.0, 0.78, 0.25); stuck_glow = true
-		rail_glow.emission_energy_multiplier = 8.0 + 5.0 * sin(t * 9.0)
+		# (reduced flashing: a slow, gentle swell of the gold instead of the fast pulse)
+		if Game.calm(): Game.glow(rail_glow, 5.0 + 1.0 * sin(t * 3.0))
+		else: rail_glow.emission_energy_multiplier = 8.0 + 5.0 * sin(t * 9.0)
 		beacon_t -= dt
 		if beacon_t <= 0.0:
 			beacon_t = 0.6
@@ -1251,7 +1254,7 @@ func _dying(dt: float) -> bool:
 	turn_yaw += dt * (0.5 + k * 0.8)
 	if phase == 1: pitch = maxf(-0.25, pitch - dt * 0.5)
 	else: jib_h = maxf(0.4, jib_h - dt * 2.0)
-	eye_mat.emission_energy_multiplier = 8.0 if sin(t * 22.0) > 0.3 - k * 0.3 else 0.0
+	Game.glow(eye_mat, 8.0 if sin(t * 22.0) > 0.3 - k * 0.3 else 0.0)
 	_pose(dt, player.global_position)
 	if st_t <= 0.0:
 		var at := center()
@@ -1298,14 +1301,15 @@ func _pose(dt: float, _hero: Vector3) -> void:
 		mag = Vector3(tip_w.x, mag.y + (mag_y - mag.y) * (1.0 - exp(-10.0 * dt)), tip_w.z)
 	magnet.global_position = mag
 	magnet.rotation.y = turn_yaw
-	mag_mat.emission_energy_multiplier = 8.0 if (state in ["slam", "drop", "sweep_wind", "sweep"]) else 3.0
+	Game.glow(mag_mat, 8.0 if (state in ["slam", "drop", "sweep_wind", "sweep"]) else 3.0)
 	var top := tip_w
 	var bot := mag + Vector3(0, 1.5 if mag_model else 0.6, 0)
 	cable.global_position = (top + bot) * 0.5
 	cable.scale = Vector3(1, maxf(0.05, top.distance_to(bot)), 1)
 	if state != "dying":
 		var hot := phase == 2
-		eye_mat.emission_energy_multiplier = (10.0 if hot else 6.0) + sin(t * (14.0 if hot else 5.0)) * 3.0
-		if stun_t > 0.0: eye_mat.emission_energy_multiplier = 2.0 if sin(t * 18.0) > 0.0 else 0.0
+		var ev := (10.0 if hot else 6.0) + sin(t * (14.0 if hot else 5.0)) * 3.0
+		if stun_t > 0.0: ev = 2.0 if sin(t * 18.0) > 0.0 else 0.0
+		Game.glow(eye_mat, ev)
 	if phase == 2 and state != "dying" and randf() < dt * 4.0: FX.smoke_trail(stub.global_position + Vector3(0, 0.3, 0), 1.0)
 	if intro_warn and not is_instance_valid(intro_warn): intro_warn = null

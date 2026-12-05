@@ -176,7 +176,7 @@ func start_overtime() -> void:
 	stats.overtime = 1
 	boss.state = "overtime"; ot_t = 0.0; ot_fx = 0.0
 	boss.warn.visible = false; boss._fan_hide(); boss.sprays = 0
-	boss.cab_glow.emission_energy_multiplier = 0.5
+	Game.glow_to(boss.cab_glow, 0.5)
 	boss.eye_mat.emission = Color(0.35, 0.8, 1.0)
 	_build_bands()
 	beat(OT_T + 0.6, 3.0, 8.0)

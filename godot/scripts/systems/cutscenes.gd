@@ -20,6 +20,9 @@ extends Node
 ##   (screenshots), --cut-stills=<dir> (with --cut=<id>) runs the scene through and saves a still 0.8 s
 ##   after every camera cut, then quits (staging review without a full render), --no-cutscenes finishes them at once, --no-cut-<id> finishes just that one (story then
 ##   plays the zone's old clear lines instead, see story.gd CUT_AFTER).
+## intro37 (`--no-intro37` turns it off): the skip prompt draws above the black fade, stays fully lit for the opening's
+##   first 8 s (then rests at half instead of a third), and is bigger on touch. `--cut-skip-at=<s>` (test) skips any
+##   scene once its clock passes <s>, as if the player held skip.
 
 const M := preload("res://scripts/mats.gd")
 const VeskActor := preload("res://scripts/cutscene/vesk_actor.gd")
@@ -98,6 +101,8 @@ var poster_a := 0.0
 var next_a := 0.0
 var hint_a := 0.0
 var skip_hold := 0.0
+var i37 := not OS.get_cmdline_user_args().has("--no-intro37")
+var hint_keep := 0.0     # intro37: seconds the skip prompt stays fully lit
 
 var layer: CanvasLayer
 var root_ui: Control
@@ -259,11 +264,13 @@ func _process(dt: float) -> void:
 	if seek <= 0.0 and not (start_args.has("cut-hold") and start_args.get("cut", "") == playing):
 		ct += dt
 		_eval()
+	if start_args.has("cut-skip-at") and not skipping and ct >= float(start_args["cut-skip-at"]): _skip()
 	_skip_input(dt)
 	_acting(dt)
 	_apply(dt)
 
 func _skip_input(dt: float) -> void:
+	if hint_keep > 0.0: hint_keep -= dt; hint_a = 1.0
 	if skipping or ct < 0.5: return
 	var held := Input.is_action_pressed("jump") or Input.is_action_pressed("pause") or Input.is_action_pressed("ui_accept") \
 		or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
@@ -335,7 +342,8 @@ func _overlays() -> void:
 	poster.modulate.a = poster_a; poster.scale = Vector2.ONE * (0.85 + poster_a * 0.15); poster.pivot_offset = poster.size * 0.5
 	next_box.modulate.a = next_a; next_box.queue_redraw()
 	if poster_a > 0.01: poster.queue_redraw()
-	skip_hint.modulate.a = clampf(bars, 0, 1) * (0.35 + 0.65 * hint_a) if playing != "" and not skipping else 0.0
+	var rest := 0.5 if i37 else 0.35
+	skip_hint.modulate.a = clampf(bars, 0, 1) * (rest + (1.0 - rest) * hint_a) if playing != "" and not skipping else 0.0
 	skip_bar.size.x = 150.0 * clampf(skip_hold / SKIP_HOLD, 0, 1); skip_bar.modulate.a = skip_hint.modulate.a
 
 func _skip() -> void:
@@ -351,7 +359,13 @@ func _skip() -> void:
 # ---------------------------------------------------------------- start / end
 func _run(id: String) -> void:
 	playing = id; ct = 0.0; skipping = false; tracks.clear(); skip_hold = 0.0; hint_a = 0.0
-	if skip_hint: skip_hint.text = "HOLD THE SCREEN TO SKIP" if preload("res://scripts/device.gd").touch() else "HOLD  JUMP / ESC / CLICK  TO SKIP"
+	var touch: bool = preload("res://scripts/device.gd").touch()
+	if skip_hint: skip_hint.text = "HOLD THE SCREEN TO SKIP" if touch else "HOLD  JUMP / ESC / CLICK  TO SKIP"
+	if i37 and skip_hint:
+		skip_hint.add_theme_font_size_override("font_size", 22 if touch else 16)
+		if touch: skip_hint.position = Vector2(-390, 26); skip_hint.size = Vector2(360, 30)
+		hint_keep = 8.0 if id == "intro" else 0.0
+		if hint_keep > 0.0: hint_a = 1.0
 	seek = float(start_args.get("cut-t", 0.0)) if start_args.get("cut", "") == id else 0.0
 	if start_args.has("cut-fast"): seek = 1e6   # flow tests: run every scene instantly
 	if start_args.has("cut-stills") and start_args.get("cut", "") == id:
@@ -451,6 +465,12 @@ func _finish(id: String) -> void:
 		if game_cam: game_cam.current = true
 	oc.queue_free()
 	if cam == oc: cam = null; attrs = null
+	if id == "intro" and i37:   # (tests: the player really has the game back)
+		var gc: Camera3D = get_viewport().get_camera_3d()
+		print("[intro37] handover: input_locked %s player visible %s processing %s at %s, gameplay camera current %s, hud %s, letterbox %.2f fade %.2f" % [
+			Game.input_locked, Game.player.visible if Game.player else false, Game.player.can_process() if Game.player else false,
+			Game.player.global_position.snapped(Vector3.ONE * 0.1) if Game.player else Vector3.ZERO, gc == game_cam and gc != null,
+			Game.hud.visible if Game.hud else false, bars, fade])
 
 func _overlays_only() -> void:
 	black.color.a = fade
@@ -640,6 +660,8 @@ func _build_ui() -> void:
 	next_box.draw.connect(_draw_next); root_ui.add_child(next_box)
 	card_title = _label(58, Color(1, 0.85, 0.35), true); card_sub = _label(24, Color(1, 1, 1))
 	root_ui.add_child(black)
+	if i37:   # the skip prompt shows over the opening's fade-in too
+		root_ui.move_child(skip_hint, -1); root_ui.move_child(skip_bar, -1)
 	for l in [card_title, card_sub]:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.modulate.a = 0.0; root_ui.add_child(l)
 		l.anchor_left = 0.5; l.anchor_right = 0.5; l.anchor_top = 0.5; l.anchor_bottom = 0.5
