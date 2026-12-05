@@ -23,6 +23,9 @@ extends Node3D
 ##                  POINT); the ping also pops the shutters and stuns the buzzers.
 ##   PATCH DRONES   phase 2, low on health: the crane calls in Patch Drones (one on Relaxed, two otherwise) that
 ##                  tape themselves to the cab and mend it (the health bar creeps back up) until they are swatted.
+##                  (Only in specs with the "patch" part: level 1's skyharbor() leaves it out. foes41: where the level's
+##                  enemy roster leaves the Patch Drone out, the call brings its stand-in instead, Tin Hornets, as
+##                  BACKUP with no repair, e.g. under --no-boss33-focus on level 1.)
 ## Stuns from the kit leave a short immunity after each one, so they can't chain-lock the crane.
 ## Flags: `--no-boss-mechanics` (none of this: the fight as before), finer: `--no-boss-magnets`,
 ## `--no-boss-counterweight`, `--no-boss-short`, `--no-boss-shutters`, `--no-boss-buzzers`, `--no-boss-ping`,
@@ -31,6 +34,7 @@ extends Node3D
 
 const Look := preload("res://scripts/level/hazards/look.gd")
 const Device := preload("res://scripts/device.gd")
+const Roster := preload("res://scripts/level/enemy_roster.gd")   # foes41
 const PING_COL := Color(0.62, 1.0, 0.35)
 const MAG_COL := Color(0.45, 0.75, 1.0)
 const TEAL := Color(0.45, 1.0, 0.88)
@@ -420,6 +424,11 @@ func _tick_patch(_dt: float) -> void:
 
 func _call_patches() -> void:
 	var n := 1 if diff_i == 0 or patch_calls > 1 else 2
+	# foes41: a level whose roster leaves the Patch Drone out (level 1) gets its stand-in instead (a Tin Hornet), with
+	# no repair: the call becomes a call for backup
+	var sub := Roster.pick("patch", "")
+	if sub != "patch":
+		_call_backup(sub, n); return
 	boss.heal_left = [8.0, 12.0, 16.0][diff_i] * (1.0 if patch_calls == 1 else 0.6)
 	var away := boss.global_position - player.global_position; away.y = 0
 	away = away.normalized() if away.length() > 0.1 else Vector3.FORWARD
@@ -435,6 +444,21 @@ func _call_patches() -> void:
 	Snd.at("crane_alarm_whoop", boss.center(), 0, 0.05, 0.0)
 	combat.float_text(boss.center() + Vector3(0, 3.2, 0), "IT'S CALLING FOR REPAIRS!", TEAL, 44)
 	_count("patch drones called (%d)" % n)
+
+## foes41: the stand-in for the Patch Drone call (the level's roster pick), dropped where the drones would come
+func _call_backup(kind: String, n: int) -> void:
+	if kind == "": return
+	var away := boss.global_position - player.global_position; away.y = 0
+	away = away.normalized() if away.length() > 0.1 else Vector3.FORWARD
+	for i in n:
+		var side := away.cross(Vector3.UP) * (i * 2 - (n - 1)) * 5.0
+		var p := boss.global_position + away * 9.0 + side
+		p.x = clampf(p.x, area.position.x + 2, area.end.x - 2); p.z = clampf(p.z, area.position.y + 2, area.end.y - 2)
+		var b: Node3D = Game.main.spawn_bot(kind, Vector3(p.x, floor_y, p.z), area)
+		if b: drones.append(b)
+	Snd.at("crane_alarm_whoop", boss.center(), 0, 0.05, 0.0)
+	combat.float_text(boss.center() + Vector3(0, 3.2, 0), "IT'S CALLING FOR BACKUP!", Color(1, 0.7, 0.3), 44)
+	_count("backup called instead of patch drones (%d %s)" % [n, kind])
 
 # ------------------------------------------------------------------ the magnet short (Petal Punch)
 func _short() -> void:

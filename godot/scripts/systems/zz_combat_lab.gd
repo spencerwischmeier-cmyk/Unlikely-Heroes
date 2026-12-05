@@ -33,6 +33,7 @@ var WAYS := ["hold", "vent", "w+bolt", "scatter", "lobber", "hive"]
 
 func _ready() -> void:
 	if not on: return
+	load("res://scripts/level/enemy_roster.gd").force_all = true   # foes41: the lab measures every type as asked
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--lab-reps="): reps = int(a.substr(11))
 		if a.begins_with("--lab-only="): only = Array(a.substr(11).split(","))

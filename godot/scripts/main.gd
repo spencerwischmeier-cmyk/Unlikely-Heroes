@@ -10,6 +10,7 @@ const Roller := preload("res://scripts/enemy_roller.gd")
 const Hornet := preload("res://scripts/enemy_hornet.gd")
 const Welder := preload("res://scripts/enemy_welder.gd")
 const Patch := preload("res://scripts/enemy_patch.gd")
+const Roster := preload("res://scripts/level/enemy_roster.gd")   # foes41: per-level enemy roster (`--no-foes41`)
 const Chief := preload("res://scripts/enemy_chief.gd")
 const Story := preload("res://scripts/story.gd")
 var story: Node
@@ -147,6 +148,9 @@ func _grade() -> GradientTexture1D:
 	return t
 
 func spawn_bot(kind: String, pos: Vector3, zone := Rect2()) -> Node3D:
+	# foes41: the level's enemy roster (level/enemy_roster.gd) swaps a type the level doesn't field for one it does
+	kind = Roster.pick(kind)
+	if kind == "": return null
 	# Crew Chief mini-boss (it calls in its own squad); `--no-crew-chief` sends an ordinary Work Crew
 	if kind == "chief" and OS.get_cmdline_user_args().has("--no-crew-chief"): kind = "crew"
 	if kind == "crew": return load("res://scripts/enemy_crew.gd").spawn(self, combat, player, pos, zone)
