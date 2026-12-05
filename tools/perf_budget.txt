@@ -1,0 +1,3 @@
+# perf51 phone budget (gl_compatibility, --quality=phone, xvfb/llvmpipe, 8 headings, after batcher + 20 s settle).
+# area  spot  draws_avg_max  draws_max_max  nodes_max  vis_inst_max  lights_max
+# Budgets are measured baseline + ~15% headroom (filled by perf51 from the real measurements; see tools/perf_gate.sh).
