@@ -18,6 +18,7 @@ extends Node
 ## Buses (also in default_bus_layout.tres): Master (limiter) <- Music (duck), SFX (glue compressor)
 ## <- Amb (duck), World (reverb, duck) ; Voice (high-pass + compressor).
 
+const Mix53 := preload("res://scripts/mix53.gd")
 const DIR := "res://audio/sfx/"
 const MUSIC_DIR := "res://audio/music/"
 
@@ -450,6 +451,7 @@ func _duck_process(dt: float) -> void:
 	# SFX (and Amb / World, which feed it) dip a little; ambience a little more
 	var sf := bus_fx("SFX", "AudioEffectAmplify"); if sf: sf.volume_db = -2.5 * duck
 	var a := bus_fx("Amb", "AudioEffectAmplify"); if a: a.volume_db = -3.5 * duck - 12.0 * menu_amt
+	Mix53.process(self, dt)   # mix53: harder dialogue priority, burst sidechain (`--no-mix53`)
 
 # ---------- music (crossfades between tracks in audio/music) ----------
 var music_players: Array[AudioStreamPlayer] = []   # every music player (menus routes these to the Music bus)
@@ -522,7 +524,7 @@ func _music_process(dt: float) -> void:
 		var want := 1.0 if k == track else 0.0
 		tr.fade = move_toward(tr.fade, want, dt * tr.rate)
 		var p: AudioStreamPlayer = tr.p
-		set_db(p, music_db + tr.db + linear_to_db(maxf(tr.fade, 0.001)) - sting_depth * sting_duck - impact \
+		set_db(p, music_db + tr.db + linear_to_db(maxf(tr.fade, 0.001)) - sting_depth * sting_duck - impact + Mix53.music_trim(k) \
 			+ (2.5 * music_lift if k == track else 0.0))
 		p.pitch_scale = 1.0 + (0.03 * music_lift if k == track else 0.0)
 		if tr.fade <= 0.0 and p.playing:
