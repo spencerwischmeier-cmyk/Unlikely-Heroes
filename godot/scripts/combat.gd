@@ -122,6 +122,14 @@ var lock_full_t := 0.0
 var hive_hold := 0.0             # held time since the last volley
 var hive_first := false          # this hold's opening volley hasn't gone out yet (it waits out the cooldown)
 const LOCK_START := 0.28
+# foes41 tap buffer (`--no-tap-buffer`): a quick tap of the Scatter Bloom, Thump Lobber or Seeker Hive that lands
+# while the weapon is still cycling (its refire cooldown, or the quick-draw after a swap) used to be lost when it was
+# let go before the cooldown ran out (a Hive tap 0.1 s after a swap, or tapping in rhythm a hair early). Now a tap
+# up to TAP_BUFFER s before the weapon is ready fires as soon as it is.
+const TAP_BUFFER := 0.35
+var tap_buf := 0.0
+var no_tap_buffer := OS.get_cmdline_user_args().has("--no-tap-buffer")
+var tap_buffered := 0            # (counts for the weapon test)
 const LOCK_MAX := [3, 4, 4, 5, 7]
 var lance_mat: StandardMaterial3D
 var bomb_band: TorusMesh
@@ -270,6 +278,7 @@ func owned_weapons() -> Array:
 
 func equip(id: String) -> bool:
 	if not usable(id) or id == current: return false
+	tap_buf = 0.0
 	if C24.quick_draw:
 		# combat24: each weapon keeps its own refire timer; the one coming out is ready in 0.12 s at most
 		var now := Time.get_ticks_msec()
@@ -363,7 +372,7 @@ func try_fire(dt: float, want: bool, muzzle: Vector3, aim_point: Vector3, aim_di
 	elif not (want and current == "arc_lancer") or cool > 0.0:
 		heat = maxf(0.0, heat - dt * (0.5 if cool < -0.4 or current != "arc_lancer" else 0.1))
 	if wheel_open or Game.input_locked:
-		locks.clear(); hive_hold = 0.0
+		locks.clear(); hive_hold = 0.0; tap_buf = 0.0
 		return false
 	var dir := (aim_point - muzzle).normalized()
 	if dir.dot(aim_dir) < 0.3: dir = aim_dir
@@ -371,11 +380,18 @@ func try_fire(dt: float, want: bool, muzzle: Vector3, aim_point: Vector3, aim_di
 		"arc_lancer":
 			if released and _vent_ok(held_before): return _fire_vent(muzzle, dir)
 		"thump_lobber":
-			if pressed and _airburst(): return false
-		"seeker_hive":
-			var r := _hive_lock(dt, want, pressed, released, muzzle, dir)
-			if r >= 0: return r == 1
-	if not want or cool > 0.0: return false
+			if pressed and _airburst(): tap_buf = 0.0; return false
+	# (tap buffer: a press while cycling is kept for the rest of the cooldown, if that is short; a hold fires anyway)
+	if no_tap_buffer or current == "arc_lancer": tap_buf = 0.0
+	elif pressed and cool > 0.0 and cool <= TAP_BUFFER: tap_buf = cool + 0.05
+	elif want and cool <= 0.0: tap_buf = 0.0      # held until ready: the plain path below fires it
+	else: tap_buf = maxf(tap_buf - dt, 0.0)
+	var buffered := tap_buf > 0.0 and not want and cool <= 0.0
+	if buffered: tap_buf = 0.0; tap_buffered += 1
+	if current == "seeker_hive" and not buffered:
+		var r := _hive_lock(dt, want, pressed, released, muzzle, dir)
+		if r >= 0: return r == 1
+	if not (want or buffered) or cool > 0.0: return false
 	match current:
 		"arc_lancer": return _fire_lancer(muzzle, dir)
 		"scatter_bloom", "thump_lobber", "seeker_hive":
