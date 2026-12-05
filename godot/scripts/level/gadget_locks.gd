@@ -86,9 +86,10 @@ static func place(L: Node3D, lock: Dictionary) -> Node3D:
 	var pad := _padlock(body, Vector3(0, 0 if kind == "hatch" else (lift if kind == "door" else 0.0), 0.16), g)
 	if kind == "panel": pad.position = Vector3(0, 0, 0.12)
 	pad.scale = Vector3.ONE * float(lock.get("pad_scale", 1.0))
-	if P40.phone():   # perf40: one mesh per material for the hasp and one for the padlock (they move apart when it opens)
-		P40.merge_meshes(pad)
-		P40.merge_meshes(body, [pad])
+	if P40.phone():   # perf40: one mesh per material for the hasp and one for the padlock (they move apart when it opens),
+		# once the level's look passes have restyled their pieces (a restyled piece with per-piece values stays apart)
+		(func():
+			if is_instance_valid(pad) and is_instance_valid(body): P40.merge_meshes(pad); P40.merge_meshes(body, [pad])).call_deferred()
 	lock["node"] = root
 	lock["pad"] = pad
 	lock["light"] = pad.get_meta("light")

@@ -117,8 +117,8 @@ static func _window_and_display(L) -> Array:
 	if P40.phone():
 		# perf40: the page and the nib tray are one mesh per material each, and the lamp lights the vault's own
 		# pieces only (it reached through the bank wall onto the plaza's merged batches: one more draw each)
-		P40.merge_meshes(page); P40.merge_meshes(nibs)
-		P40.light_only(lamp, root)
+		(func():
+			if is_instance_valid(root): P40.merge_meshes(page); P40.merge_meshes(nibs); P40.light_only(lamp, root)).call_deferred()
 	return [page, nibs]
 
 static func _piece(parent: Node3D, pos: Vector3, size: Vector3, m: Material) -> MeshInstance3D:

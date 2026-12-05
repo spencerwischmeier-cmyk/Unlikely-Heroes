@@ -82,6 +82,8 @@ static func _plain(c: Node) -> bool:
 		var m := mi.get_active_material(s)
 		if m == null: return false
 		if m is BaseMaterial3D and (m as BaseMaterial3D).transparency != BaseMaterial3D.TRANSPARENCY_DISABLED: return false
+		# per-piece shader values (instance uniforms) would be lost in a merge
+		if m is ShaderMaterial and ((m as ShaderMaterial).shader == null or (m as ShaderMaterial).shader.code.contains("instance uniform")): return false
 		if mi.mesh is ArrayMesh and (mi.mesh as ArrayMesh).surface_get_primitive_type(s) != Mesh.PRIMITIVE_TRIANGLES: return false
 	return true
 
