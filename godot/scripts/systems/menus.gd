@@ -38,6 +38,7 @@ const SETTINGS_PATH := "user://settings.cfg"
 const BUSES := ["Music", "SFX", "Voice"]
 const HD := preload("res://scripts/ui/hud_draw.gd")
 const Jobs := preload("res://scripts/systems/side_jobs.gd")
+const Roster := preload("res://scripts/level/enemy_roster.gd")   # foes41: the bot file hides types this level leaves out
 const T27 := preload("res://scripts/systems/teach27.gd")
 const CYAN := Color(0.45, 0.95, 1.0)
 const GOLD := Color(1.0, 0.82, 0.3)
@@ -1112,6 +1113,8 @@ func _wrap(ci: CanvasItem, s: String, pos: Vector2, width: float, size: int) -> 
 func _bot_rows() -> Array:
 	var out := []
 	for b in BOTS:
+		# foes41: a type this level doesn't field gets no locked "? ? ?" row (it shows once met, on a later level)
+		if b[0] != "crane" and not bot_seen(b[0]) and not Roster.allowed(b[0]): continue
 		var r: Array = b.duplicate(); r[3] = T27.bot_tip(b[0], b[3]); out.append(r)
 	return out
 

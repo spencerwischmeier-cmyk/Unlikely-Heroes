@@ -10,7 +10,8 @@ extends Node
 ##   welder  two Spot Welders and a Scrap Roller (the autoplayer hops the weld beads)
 ##   skirmish  with --at=lantern|gangway|cableway: no arena, the route skirmish there is fought (use --et-bot)
 ##   patch   two Patch Drones with a Spot Welder, a Plated Roller and a Scrap Roller to look after
-##   mix     a Work Crew plus a Scrap Roller, a Plated Roller, a Tin Hornet and a Scrap Hoarder
+##   mix     a Work Crew plus a Scrap Roller, a Plated Roller, a Tin Hornet and a Scrap Hoarder (foes41: the level's
+##           roster applies, so on level 1 the hoarder comes as a Plated Roller; `--et-all-foes` for the hoarder)
 ##   hoarder two Scrap Hoarders and a Scrap Roller (the autoplayer flanks the scrap wall, leaves the
 ##           landing rings and hits a hoarder while its magnet is empty)
 ##   plated  three Plated Rollers (armoured: bolts glance off, a wrench/stomp/slam cracks the shell)
@@ -19,6 +20,8 @@ extends Node
 ##   tour    the whole boss fight in order: intro, a magnet slam, the phase change, a jib sweep that
 ##           Vesk double-jumps over, then a ride up the track rail into the cab (good with --et-snap)
 ## Extra flags:
+##   --et-all-foes        (foes41) every enemy type spawns as asked, whatever the level's roster (welder, patch and
+##                        hoarder modes do this by themselves)
 ##   --et-force=<attack>  boss always picks this attack (slam, spray, crew, sweep, quake; deck once Overtime is done)
 ##   --et-spec=<s>        (boss33) fight the Crane Bot with that spec from chars/crane_spec.gd: skyharbor, mk2, legacy
 ##   --et-god             Vesk's hull is refilled every frame
@@ -60,6 +63,7 @@ extends Node
 
 const CraneBot := preload("res://scripts/cranebot.gd")
 const CraneSpec := preload("res://scripts/chars/crane_spec.gd")
+const Roster := preload("res://scripts/level/enemy_roster.gd")   # foes41
 const ChiefKit := preload("res://scripts/chars/chief_kit.gd")
 
 var mode := ""
@@ -108,6 +112,9 @@ func _ready() -> void:
 		set_physics_process(false); set_process(false)
 		return
 	if mode == "tour": flags["god"] = "1"; flags["jump"] = "1"
+	# foes41: the modes built round a type level 1's roster leaves out field it as asked; `--et-all-foes` makes any
+	# mode (mix, zone, boss...) field every type as written (the level's roster otherwise applies, as in the story)
+	if mode in ["welder", "patch", "hoarder"] or flags.has("all-foes"): Roster.force_all = true
 	if flags.has("fast"): Engine.max_physics_steps_per_frame = 30
 	if flags.has("snap"):
 		for part in String(flags.snap).split(","):

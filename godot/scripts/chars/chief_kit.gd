@@ -11,7 +11,9 @@ extends Node
 ##                  Dodger Ping it (PINGED LOOSE). It can't bulldoze while it holds the panel.
 ##   MEDIC!         low on health (once) it whistles for a Patch Drone that tapes itself to the Chief and mends
 ##                  it from a small budget (the boss bar creeps back up) until it is swatted (three bolts, or a
-##                  heavy hit on the Chief snaps the tape). Relaxed mends less, Spicy more.
+##                  heavy hit on the Chief snaps the tape). Relaxed mends less, Spicy more. (foes41: on a level whose
+##                  enemy roster leaves the Patch Drone out, level 1, it whistles for BACKUP! instead: the roster's
+##                  stand-in, a Tin Hornet, joins the squad and nothing is mended. `--no-foes41`: the drone again.)
 ##   THE PYLON      the cable junction's arc FRIES the Chief, the counterweight FLATTENS it: both daze it (double
 ##                  damage) with a short immunity after, so they can't chain-lock it. A bulldoze into the junction
 ##                  trips it on the spot; one into the cable-drum cover smashes straight through (and dazes it).
@@ -22,6 +24,7 @@ extends Node
 ## Meshes and materials are shared (hazards/look.gd caches them); nothing is built per frame or per shot.
 
 const Look := preload("res://scripts/level/hazards/look.gd")
+const Roster := preload("res://scripts/level/enemy_roster.gd")   # foes41
 const PING_COL := Color(0.62, 1.0, 0.35)
 const TEAL := Color(0.45, 1.0, 0.88)
 const GOLD := Color(1, 0.8, 0.25)
@@ -64,6 +67,7 @@ var flank_told := false
 var ping_uses := -1
 # patch
 var patch_called := false
+var backup_called := false    # foes41: the call brought the roster's stand-in, not a Patch Drone (no MEDIC! line)
 var heal_left := 0.0
 # hazards
 var immune := 0.0
@@ -223,6 +227,17 @@ func _tick_patch() -> void:
 	if patch_called or not part_on("patch") or chief.dead or Game.main == null: return
 	if (chief.hp > chief.max_hp * PATCH_AT and not (force == "medic" and t > 2.5)) or _args.has("--no-patch"): return
 	patch_called = true
+	# foes41: a level whose roster leaves the Patch Drone out (level 1) whistles its stand-in in instead (a Tin
+	# Hornet joins the squad, no repair, no MEDIC! call)
+	var sub := Roster.pick("patch")
+	if sub != "patch":
+		if sub == "": return
+		backup_called = true
+		if chief.combat: chief.combat.float_text(chief.center() + Vector3(0, 1.7, 0), "BACKUP!", GOLD, 62)
+		Snd.at("crew_whistle", chief.center(), 2, 0.05, 0.1)
+		chief._call_in(sub, 1)
+		_count("backup called instead of a patch drone (%s)" % sub)
+		return
 	heal_left = HEAL[diff_i]
 	var pp: Vector3 = chief.player.global_position
 	var away: Vector3 = chief.global_position - pp; away.y = 0
