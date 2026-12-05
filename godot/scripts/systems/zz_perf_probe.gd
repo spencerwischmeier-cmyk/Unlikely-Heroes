@@ -60,6 +60,7 @@ func _ready() -> void:
 		if a == "--perf-probe": on = true
 		if a == "--perf-sweep": on = true; sweep = true; secs = 9999.0
 		elif a.begins_with("--perf-probe="): on = true; secs = float(a.substr(13))
+		if a.begins_with("--perf-sweep-wait="): _sw_wait = float(a.substr(18))
 	set_process(on)
 	if on:
 		_add_marks()
@@ -68,6 +69,10 @@ func _ready() -> void:
 		get_tree().process_frame.connect(func(): t_pf = Time.get_ticks_usec(); gap_us = t_pf - t_pre if t_pre > 0 else 0)
 
 var sweep := false
+## `--perf-sweep-wait=<s>` (perf40): start the sweep no sooner than this (default 4 s; 40 gives settled numbers in
+## software rendering). Add --no-cutscenes: on a fresh save the opening cutscene plays even with --at and owns the
+## camera, so the headings would all be its shots.
+var _sw_wait := 4.0
 var _sw_k := -1
 var _sw_f := 0
 var _sw_rows: Array = []
@@ -75,7 +80,7 @@ var _sw_acc := [0.0, 0.0, 0.0, 0.0]
 var _sw_ready := false
 func _sweep_step() -> void:
 	if not _sw_ready:
-		if t < 4.0: return
+		if t < _sw_wait: return
 		for n in get_parent().get_children():
 			if n.get_script() and String(n.get_script().resource_path).ends_with("zzz_batcher.gd") and not n.done: return
 		_sw_ready = true; _sw_k = 0; _sw_f = 0

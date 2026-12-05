@@ -232,7 +232,8 @@ function rendererRss() {
   log('loader: ' + await page.textContent('#status').catch(() => '?'));
   if (!crashed && opt.sw) {
     await page.waitForTimeout(2000);
-    await page.click('#play');
+    // (a busy machine: the game's boot can hold the page past the click's own wait; the tap itself has landed)
+    await page.click('#play', { timeout: 300000 }).catch(e => log('click: ' + String(e.message).split('\n')[0] + ' (carrying on)'));
     setPhase('title');
     // the engine registers the service worker once started
     let sw = '';
@@ -249,7 +250,8 @@ function rendererRss() {
     log('cached: ' + await page.evaluate(async () => { const out = []; for (const k of await caches.keys()) out.push(k + ': ' + (await (await caches.open(k)).keys()).length + ' files'); return out.join(', '); }).catch(e => e.message));
   } else if (!crashed && !opt.bootOnly) {
     await page.waitForTimeout(2000);
-    await page.click('#play');
+    // (a busy machine: the game's boot can hold the page past the click's own wait; the tap itself has landed)
+    await page.click('#play', { timeout: 300000 }).catch(e => log('click: ' + String(e.message).split('\n')[0] + ' (carrying on)'));
     setPhase('title');
     const end = Date.now() + (+opt.secs) * 1000;
     let i = 0;

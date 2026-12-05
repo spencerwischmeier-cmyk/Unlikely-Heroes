@@ -26,6 +26,7 @@ const HD := preload("res://scripts/ui/hud_draw.gd")
 const GL := preload("res://scripts/level/gadget_locks.gd")
 const Col := preload("res://scripts/systems/collectibles.gd")
 const Device := preload("res://scripts/device.gd")
+const P40 := preload("res://scripts/perf40.gd")
 
 static var on: bool = not OS.get_cmdline_user_args().has("--no-ux39")
 static var inst: Node = null
@@ -278,10 +279,13 @@ func _process(dt: float) -> void:
 		if age > CARD_LIFE: c.queue_free(); cards.remove_at(i); continue
 		c.queue_redraw()
 	if call_layer and is_instance_valid(call_layer):
+		# (perf40: once the last call has gone the layer is redrawn once, empty, then left alone; it was redrawn
+		# every frame for the rest of the session after the first boss callout)
+		var had := not calls.is_empty()
 		for k in range(calls.size() - 1, -1, -1):
 			calls[k].t += dt
 			if calls[k].t > CALL_LIFE: calls.remove_at(k)
-		call_layer.queue_redraw()
+		if had or not P40.on: call_layer.queue_redraw()
 
 func _draw_gripe_card(c: Control) -> void:
 	var d: Dictionary = c.get_meta("d")
