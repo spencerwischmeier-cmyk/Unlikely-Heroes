@@ -188,7 +188,7 @@ func _materials(root: Node) -> void:
 	gr.offsets = PackedFloat32Array([0.0, 1.0])
 	gr.colors = PackedColorArray([Color(0.55, 0.55, 0.55), Color(1, 1, 1)])
 	_noise_rough.color_ramp = gr
-	_noise_nrm = _mk_noise(0.035, 4, true, 3)
+	_noise_nrm = _mk_noise(0.02, 3, true, 3)
 	var n := 0
 	for mi in root.find_children("*", "GeometryInstance3D", true, false):
 		if _skip(mi): continue
@@ -225,7 +225,7 @@ func _upgrade(src: Material) -> Material:
 		out.albedo_texture = _noise_alb
 		out.uv1_triplanar = true
 		out.uv1_world_triplanar = true
-		out.uv1_scale = Vector3.ONE * 0.12
+		out.uv1_scale = Vector3.ONE * 0.08
 		out.uv1_triplanar_sharpness = 4.0
 		out.roughness = clampf(s.roughness * 1.05 + 0.05, 0.2, 1.0)
 		out.roughness_texture = _noise_rough
@@ -233,7 +233,7 @@ func _upgrade(src: Material) -> Material:
 		if s.normal_texture == null:
 			out.normal_enabled = true
 			out.normal_texture = _noise_nrm
-			out.normal_scale = 0.35
+			out.normal_scale = 0.18
 		if s.metallic > 0.3:
 			out.clearcoat_enabled = false
 			out.specular_mode = BaseMaterial3D.SPECULAR_SCHLICK_GGX
