@@ -16,6 +16,23 @@ const S := preload("res://scripts/level/layout/spread.gd")   # original position
 const Props := preload("res://scripts/cutscene/props.gd")
 var C: Node
 var i37 := not OS.get_cmdline_user_args().has("--no-intro37")
+## cine42: filmed on the movie set (C.stage), with coverage instead of long drifts: an establishing wide of the porch,
+## singles and over-the-shoulders for the gate exchange, look-and-reveal around the 8:00 signal, reaction inserts.
+var cine := false
+
+## cine42: the opening's movie set. The porch and yard in full, the docks, plaza and mast where the montage films,
+## and the rest of the city as a far backdrop for the flyover (small far-off pieces left out).
+func dress(set_: Node3D) -> void:
+	var chair_pos: Vector3 = C.spot("porch_chair_pos", S.at(Vector3(-2.5, 0.4, 93.5)))
+	var chair: Node3D = Game.level.find_child("porch_chair", false, false) if Game.level else null
+	if chair: chair_pos = chair.global_position
+	set_.dress(chair_pos + Vector3(0, 0, -10), 60.0)
+	set_.dress(C.island_center("pier_a", S.at(Vector3(38, 0, 26))), 40.0)
+	set_.dress(C.island_center("plaza", S.at(Vector3(0, 0, 30))), 45.0)
+	set_.dress(C.spot("mast_top", S.at(Vector3(14, 20, -34))), 30.0)
+	var g := _gizmart_spot()
+	if not g.is_empty(): set_.dress(g[0], 18.0)
+	set_.dress(chair_pos, 900.0, 0.02)
 
 func run() -> void:
 	var chair_pos: Vector3 = C.spot("porch_chair_pos", S.at(Vector3(-2.5, 0.4, 93.5)))
@@ -28,6 +45,8 @@ func run() -> void:
 	var pier: Vector3 = C.island_center("pier_a", S.at(Vector3(38, 0, 26)))
 	var chair: Node3D = Game.level.find_child("porch_chair", false, false) if Game.level else null
 	if chair: chair_pos = chair.global_position
+	var level_chair := chair
+	cine = C.stage != null
 	var bench_top := bench.y - 0.05
 	# actors: seated with the real chair clip when it exists, else the procedural fold
 	var vesk: Node3D = C.make_vesk(chair_pos, PI)
@@ -83,13 +102,24 @@ func run() -> void:
 	C.cut(bench + Vector3(-0.35, 0.3, -1.1), bench + Vector3(0, 0.02, 0), 34.0)
 	C.focus(1.0)
 	C.sway = 0.5
-	C.move(seat + Vector3(1.6, 1.15, -3.4), seat + Vector3(0, 0.85, 0), 8.0, 40.0)
-	C.tw(C, "dof", 0.35, 3.0, 2.0)
-	await C.wait(0.6 if i37 else 1.4)
-	await C.say("intro_03", 0.6 if i37 else 1.4)
+	if cine:
+		# insert on the gear (a slow push), then the establishing wide: the porch, the chair, the bench, the yard
+		C.rig(0.6, 1.0, 0.8)
+		C.move(bench + Vector3(-0.3, 0.26, -0.9), bench + Vector3(0, 0.02, 0), 2.4)
+		await C.wait(2.0)
+		C.cut(chair_pos + Vector3(5.5, 2.0, -9.0), seat + Vector3(1.2, 0.7, 0), 38.0)
+		C.move(chair_pos + Vector3(4.8, 1.8, -8.0), seat + Vector3(1.1, 0.75, 0), 6.0)
+		C.focus(0.0); C.rig()
+		await C.say("intro_03", 0.4)
+	else:
+		C.move(seat + Vector3(1.6, 1.15, -3.4), seat + Vector3(0, 0.85, 0), 8.0, 40.0)
+		C.tw(C, "dof", 0.35, 3.0, 2.0)
+		await C.wait(0.6 if i37 else 1.4)
+		await C.say("intro_03", 0.6 if i37 else 1.4)
 	# 5. "Finally. Nothing left to fix." A long sip.
 	C.cut(seat + Vector3(0.55, 1.0, -1.55), seat + Vector3(0, 0.95, 0.1), 38.0)
 	C.focus(0.8)
+	if cine: C.rig(1.0, 1.0, 1.3)
 	C.move(seat + Vector3(0.45, 1.0, -1.3), seat + Vector3(0, 0.95, 0.1), 5.0 if i37 else 9.0)
 	vesk.look_point = chair_pos + Vector3(3, 1.6, -8)
 	await C.say("intro_04", 0.7 if i37 else 0.8)
@@ -107,18 +137,39 @@ func run() -> void:
 	dodger.act("spin")
 	if i37:
 		# intro37: Dodger arrives WITH the customer at the gate (his scrap-pile line and Vesk's "day off" play in the game)
+		if cine:
+			# Dodger's single, over Vesk's shoulder: he's all business
+			# Dodger's single from Vesk's side, low, Vesk's shoulder at the frame edge
+			var dpos: Vector3 = dodger.global_position
+			var tv: Vector3 = (seat - dpos); tv.y = 0.0; tv = tv.normalized()
+			var rv: Vector3 = tv.cross(Vector3.UP)
+			C.cut(dpos + tv * 1.5 + rv * 1.5 + Vector3(0, -0.3, 0), dpos, 38.0)
+			C.focus(0.7)
 		await C.say("cs_intro_gate_1", 0.25)
 		C.cut(seat + Vector3(-0.6, 1.05, -1.6), seat + Vector3(0.3, 1.0, 0), 40.0)   # he doesn't even look
 		C.focus(0.8)
 		C.auto_look = false
 		vesk.look_point = chair_pos + Vector3(2, 1.4, -8)
 		await C.say("cs_intro_gate_2", 0.35)
-		C.cut(seat + Vector3(2.6, 1.7, -2.6), seat + Vector3(0.6, 1.2, 0), 44.0)
-		C.move(seat + Vector3(2.2, 1.6, -2.2), seat + Vector3(0.6, 1.2, 0), 6.0)
-		C.focus(0.5)
-		dodger.act("squint")
-		await C.say("cs_intro_gate_3", 0.3)
-		await C.say("cs_intro_gate_4", 0.8)
+		if cine:
+			# the reverse: Dodger leans in (the squint), then the two-shot for the last word
+			# low angle on Vesk with Dodger looming in over him
+			var dp2: Vector3 = dodger.global_position
+			C.cut(seat + Vector3(-0.9, 0.55, -1.9), (seat + Vector3(0, 1.0, 0)).lerp(dp2, 0.45), 46.0)
+			C.focus(0.6)
+			dodger.act("squint")
+			await C.say("cs_intro_gate_3", 0.3)
+			C.cut(seat + Vector3(2.6, 1.7, -2.6), seat + Vector3(0.6, 1.2, 0), 44.0)
+			C.move(seat + Vector3(2.3, 1.6, -2.3), seat + Vector3(0.6, 1.2, 0), 4.0)
+			C.focus(0.4)
+			await C.say("cs_intro_gate_4", 0.8)
+		else:
+			C.cut(seat + Vector3(2.6, 1.7, -2.6), seat + Vector3(0.6, 1.2, 0), 44.0)
+			C.move(seat + Vector3(2.2, 1.6, -2.2), seat + Vector3(0.6, 1.2, 0), 6.0)
+			C.focus(0.5)
+			dodger.act("squint")
+			await C.say("cs_intro_gate_3", 0.3)
+			await C.say("cs_intro_gate_4", 0.8)
 	else:
 		await C.say("intro_05", 0.5)
 		# 7. "Dodger. It's my day off." (he doesn't even look)
@@ -149,8 +200,20 @@ func run() -> void:
 	await C.wait(1.0)
 	C.clock_label.text = "SKYHARBOR   8:00:00 AM"
 	C.fx(func(): Snd.play("cutscenes_factory_whistle", -2, 0.0); Snd.play("checkpoint", -6))
-	C.cut(S.at(Vector3(-3, 3.2, 73)), mast + Vector3(0, 0.5, 0), 16.0)
-	C.move(S.at(Vector3(-2.6, 3.4, 72)), mast + Vector3(0, 1.2, 0), 7.0, 11.0)
+	if cine:
+		# the look: both heads snap round to the whistle, from behind them, the city beyond. Then the reveal.
+		vesk.look_point = mast; dodger.look_target = null
+		C.tw(dodger, "rotation:y", C.face_to(dodger, mast), 0.3)
+		var mid: Vector3 = (seat + dodger.global_position) * 0.5
+		var away: Vector3 = (mid - mast); away.y = 0.0; away = away.normalized()
+		# from out in the yard: both look past the camera, towards the mast
+		C.cut(mid - away * 3.4 + Vector3(0, 0.2, 0), mid + Vector3(0, 0.35, 0), 44.0)
+		C.focus(0.0); C.rig(0.8, 1.0, 1.4)
+		await C.wait(1.1)
+	var mh := 6.0 if cine else 0.0   # (on the set the long lens rises over the plaza gate's banner)
+	C.cut(S.at(Vector3(-3, 3.2 + mh, 73)), mast + Vector3(0, 0.5, 0), 16.0)
+	C.move(S.at(Vector3(-2.6, 3.4 + mh, 72)), mast + Vector3(0, 1.2, 0), 7.0, 11.0)
+	C.clear_view(2.0, 90.0)   # (on the set: nothing in the way of the long lens)
 	C.tw(C, "clock_a", 0.0, 1.0, 1.2)
 	for i in (2 if i37 else 4):
 		C.fx(func(): FX.ring(mast + Vector3(0, 1.5, 0), Color(1, 0.5, 0.15), 3.0 + i))
@@ -256,6 +319,13 @@ func run() -> void:
 	await C.wait(0.3 if i37 else 0.5)
 	await C.say("intro_09", 0.3 if i37 else 0.5)
 	C.fx(func(): FX.sparks(S.at(Vector3(10, 1.4, 94.5)), Color(1, 0.7, 0.3), 10, 4.0))
+	if cine:
+		# reaction insert: Vesk, mug halfway to his mouth, watching it all go wrong
+		vesk.look_target = roller
+		C.cut(seat + Vector3(0.7, 1.0, -1.4), seat + Vector3(0, 0.98, 0.1), 36.0)
+		C.focus(0.9); C.rig(1.0, 0.8, 1.5)
+		await C.wait(1.3)
+		C.focus(0.0); C.rig()
 	# 14. Dodger picks up the signal, looking north to the mast
 	C.cut(dodger.global_position + Vector3(0.5, 0.35, 1.4), mast, 30.0)
 	C.tw(dodger, "rotation:y", PI, 0.6)
@@ -347,8 +417,8 @@ func run() -> void:
 	await C.wait(0.6)
 	vesk.play("idle", 0.3)
 	await C.wait(0.4)
-	if chair:  # the chewed chair stays knocked over
-		chair.rotation.z = 1.45; chair.scale = Vector3(1, 0.75, 1)
+	if level_chair:  # the chewed chair stays knocked over
+		level_chair.rotation.z = 1.45; level_chair.scale = Vector3(1, 0.75, 1)
 
 ## The first Gizmart kiosk (position, front direction), from the Gizmart system or the level's shop spots.
 func _gizmart_spot() -> Array:
