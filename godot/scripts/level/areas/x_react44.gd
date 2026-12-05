@@ -6,6 +6,7 @@ extends RefCounted
 
 const React := preload("res://scripts/level/react/react44.gd")
 const ReactTest := preload("res://scripts/level/react/react44_test.gd")
+const ReactShots := preload("res://scripts/level/react/react44_shots.gd")
 
 static func build(L) -> void:
 	if not React.on(): return
@@ -15,6 +16,10 @@ static func build(L) -> void:
 	if OS.get_cmdline_user_args().has("--react-test"):
 		var t: Node = ReactTest.new(); t.name = "ReactTest"; t.R = R
 		L.add_child(t)
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--react-shots="):
+			var sh: Node = ReactShots.new(); sh.name = "ReactShots"; sh.R = R; sh.prefix = a.substr(14)
+			L.add_child(sh)
 
 ## [centre (final coords, y = floor), radius, [[kind, sub, count], ...]]
 static func plan() -> Array:
