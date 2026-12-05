@@ -3,7 +3,8 @@ extends RefCounted
 ##   South lip guard: the home yard's south gap (x -2.5..2.5 at z 112) led straight into the void in front of the
 ##     sky pad 2.5 m on, and was the top fall spot in the beta passes (8 in 5 minutes). It is now a plank walkway
 ##     with the plank bridges' rope rails (edges28 style, solid colliders) across the gap and along the pad's two
-##     sides; the pad's south end stays open to the lift platform, so the route is unchanged.
+##     sides. The pad's south end has a rope gate (Env42LiftGate) that sinks into the deck while the lift is docked
+##     within a step of it and rises when the lift pulls away, so nobody walks off the end (the route is unchanged).
 ##   First view: worn yellow chevrons painted down the middle of the yard from the porch to the gate, a pulsing
 ##     amber beacon on each gate pillar, a barrel fire by the lane (not on phones), dark worn-dirt patches on the
 ##     pale yard floor, a work lantern on the porch beam.
@@ -28,7 +29,7 @@ static func build(L, B, life) -> void:
 	L.debug_spots["env42_lane"] = [Vector3(0, 0.1, 84.5), PI]      # shots: down the lane to the gate
 	L.debug_spots["env42_lip"] = [Vector3(0, 0.1, 105.5), 0.0]      # shots: the south walkway
 	var e := Life42.new(); e.name = "Env42Life"; L.add_child(e)
-	_south_guard(L, rng)
+	_south_guard(L, rng, e)
 	_dirt(L, rng, lite)
 	_chevrons(L, rng)
 	_gate(L, B, e)
@@ -39,7 +40,7 @@ static func build(L, B, life) -> void:
 		_crows(L, e)
 
 # ---------------------------------------------------------------- the south lip
-static func _south_guard(L, rng: RandomNumberGenerator) -> void:
+static func _south_guard(L, rng: RandomNumberGenerator, e) -> void:
 	var root := Node3D.new(); root.name = "Env42SouthGuard"; L.add_child(root)
 	# planks across the 2.5 m gap (island edge z 112, sky pad z 114.5..119.5), one solid walkway collider
 	var a := Vector3(0, 0, 111.7); var b := Vector3(0, 0, 114.8)
@@ -53,6 +54,11 @@ static func _south_guard(L, rng: RandomNumberGenerator) -> void:
 	# rope rails: both sides of the walkway and on along the pad's sides (the pad's south end stays open)
 	for s in [-1.0, 1.0]:
 		Edges.rope_rail(L, root, Vector3(s * 2.3, 0, 111.8), Vector3(s * 2.3, 0, 119.4), 1.1, true, true)
+	# the pad's south end (beta pass 6: a fall off it while the lift was away): a rope gate across the end that
+	# sinks flush into the deck while the lift is docked within a step, and rises when it pulls away
+	var gate := Node3D.new(); gate.name = "Env42LiftGate"; root.add_child(gate)
+	Edges.rope_rail(L, gate, Vector3(-2.3, 0, 119.7), Vector3(2.3, 0, 119.7), 1.1, true, true)
+	e.gate = gate
 
 # ---------------------------------------------------------------- worn dirt on the pale floor
 static var _dirt_mat: StandardMaterial3D
