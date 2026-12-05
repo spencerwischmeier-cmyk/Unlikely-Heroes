@@ -30,13 +30,13 @@ func _physics_process(dt: float) -> void:
 	if locked:
 		if up_t >= 0.0 and not _player_in_line():     # locked again (a story replay; the lift leaving): swing back down
 			up_t = -1.0; body.disabled = false
-			if age > 1.0: A35.bar(arm.global_position, false)     # audio35: a clack coming down
+			if age > 1.0: A35.bar(arm.global_position, false, mover != null)     # audio35: a clack coming down
 		elif up_t >= 0.0: return
 		arm.rotation.z = minf(0.0, arm.rotation.z + get_physics_process_delta_time() * 4.0)
 		return
 	if up_t < 0.0:
 		up_t = 0.0; body.disabled = true
-		if age > 1.0: A35.bar(arm.global_position, true)     # audio35: a whirr and clunk going up
+		if age > 1.0: A35.bar(arm.global_position, true, mover != null)     # audio35: a whirr and clunk going up
 	up_t = minf(up_t + dt, 0.7)
 	# swings up past vertical and settles back (a little cartoon bounce)
 	var k := up_t / 0.7

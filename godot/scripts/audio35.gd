@@ -13,9 +13,10 @@ extends RefCounted
 ##   weapons25 Hive BONK!: a cartoon bonk (was silent) · Scatter SWAT!: a swat thwack (was the wrench hit) ·
 ##             a light drone on plating or a Patch shield: its own small tink (was the bolt's armour tink)
 ##   teach27   a hint card appearing: a soft card flip and chime (combat24's WRENCH, THEN BLAST card too)
-##   geo23/26/edges28  boom bars and lift gates: a motor whirr and clunk going up, a clack coming down (within
-##             LIFT_R of Vesk, and not in a bar's first second, so a loaded level doesn't clunk) · rope rails: a creak and a post
-##             knock when Vesk runs into one, or wobbles off its top
+##   geo23/26/edges28  boom bars and lift gates: a motor whirr and clunk going up, a clack coming down (boom bars
+##             within BAR_R of Vesk; lift gates, which cycle all the time, only within LIFT_R; never in a bar's first
+##             second, so a loaded level doesn't clunk) · rope rails: a creak and a post knock when Vesk runs into
+##             one, or wobbles off its top
 ##   rails31   guard bump: an elastic field bwomm (was a soft land) · rail-top wobble: a springy rail boing and
 ##             scuff (was a land)
 ##   story30   notices: a paper rustle at the board Dodger reads · crew chatter: two crew-bot voices in gruff and
@@ -30,7 +31,9 @@ extends RefCounted
 
 static var on: bool = not OS.get_cmdline_user_args().has("--no-audio35")
 
-const LIFT_R := 30.0           # boom bars / lift gates further from Vesk than this stay quiet
+const BAR_R := 30.0            # boom bars (they move once, when a rail unlocks) further from Vesk than this stay quiet
+const LIFT_R := 10.0           # lift gates cycle with their lift all the time: heard only when Vesk is about to board
+                               # (at 30 m the yard gate's pallet clunked every 3.5 s through the whole boss fight)
 static var _ms := {}            # own cooldowns: key -> last ms
 
 static func has(n: String) -> bool:
@@ -92,9 +95,9 @@ static func hint_card() -> void:
 	if has("a35_hint_card"): Snd.play("a35_hint_card", -3.0, 0.0, 1.0)
 
 # ---------------------------------------------------------------- geo23 / geo26 / edges28
-## a boom bar or lift gate starting to swing up (`up`) or down
-static func bar(at: Vector3, up: bool) -> void:
-	if not _near(at, LIFT_R): return
+## a boom bar or lift gate (`lift`) starting to swing up (`up`) or down
+static func bar(at: Vector3, up: bool, lift := false) -> void:
+	if not _near(at, LIFT_R if lift else BAR_R): return
 	var n := "a35_bar_up" if up else "a35_bar_down"
 	if has(n): Snd.at(n, at, -2.0 if up else 0.0, 0.05, 0.3)
 
@@ -118,12 +121,12 @@ static func rail_hop(body: Object, at: Vector3) -> bool:
 	if body != null and body.has_meta("a35_rope") and has("a35_rope_creak"):
 		rope(at); return true
 	if not has("a35_rail_wobble"): return false
-	Snd.play("a35_rail_wobble", -3.0, 0.08, 0.2)
+	Snd.play("a35_rail_wobble", -3.0, 0.08, 0.6)
 	return true
 
 static func guard_bump(at: Vector3) -> bool:
 	if not has("a35_guard_bump"): return false
-	Snd.at("a35_guard_bump", at, -3.0, 0.1, 0.3)
+	if every("guard", 1000): Snd.at("a35_guard_bump", at, -3.0, 0.1, 0.3)     # (leaning on it: once a second)
 	return true
 
 # ---------------------------------------------------------------- story30
