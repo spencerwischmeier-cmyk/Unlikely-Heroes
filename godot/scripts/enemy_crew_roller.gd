@@ -30,6 +30,7 @@ var chat_dir := Vector3.ZERO
 var backoff := 0.0            # ducks back a step after a hit (the crew reads this)
 var glint: MeshInstance3D     # foes21: the rivet wind-up glint (made on the first wind-up)
 var peek := 0.0               # foes21: up on its toes while winding up
+var glint_ting := false       # audio35: the glint's ting has played this wind-up
 var turn_max := deg_to_rad(420.0)   # foes21: head turn rate cap (rad/s; the Chief's is lower)
 
 func _ready() -> void:
@@ -225,6 +226,8 @@ func _tick_glint(dt: float) -> void:
 	var sz := maxf(lerpf(0.35, 1.15, k * k) * (model_scale if model_scale > 1.2 else 1.0), cd * lerpf(0.03, 0.11, k * k)) * pulse
 	glint.visible = true
 	glint.global_position = at
+	if k < 0.5: glint_ting = false
+	elif k > 0.72 and not glint_ting: glint_ting = true; A35.glint(at)     # (white-hot: the rivet is 0.15 s off)
 	glint.scale = Vector3(sz, sz, sz)
 
 func die(self_destruct := false) -> void:

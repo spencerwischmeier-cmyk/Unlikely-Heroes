@@ -145,6 +145,7 @@ static func rope_rail(L, root: Node3D, a: Vector3, b: Vector3, h := 1.1, post_a 
 	var z := d / len; var x := Vector3.UP.cross(z).normalized()
 	var sb := StaticBody3D.new(); var cs := CollisionShape3D.new(); var sh := BoxShape3D.new()
 	sh.size = Vector3(0.2, h, len); cs.shape = sh; sb.add_child(cs); root.add_child(sb)
+	sb.set_meta("a35_rope", true)     # audio35: Vesk running into it (or wobbling off its top) creaks the rope
 	sb.global_transform = Transform3D(Basis(x, z.cross(x), z), (a + b) * 0.5 + Vector3(0, h * 0.5, 0))
 
 static func _seg(root: Node3D, p0: Vector3, p1: Vector3) -> void:
