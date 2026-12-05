@@ -2,7 +2,8 @@ extends Node3D
 ## Vesk for cutscenes: models/vesk.glb with its gameplay clips (idle, run, jump, land...) plus the
 ## cutscene acting clips merged in by art/meshy/build_vesk.py (cs_sit, cs_sit_drink, cs_sit_stand,
 ## cs_sit_arms, cs_talk, cs_talk2, cs_talk_angry, cs_shrug, cs_facepalm, cs_scratch, cs_wave,
-## cs_beckon, cs_listen, cs_stomp, cs_drink, cs_nod, cs_look_around).
+## cs_beckon, cs_listen, cs_stomp, cs_drink, cs_nod, cs_look_around) and (act43, models/vesk_cs_extra.res) cs_talk3, cs_talk_hip,
+## cs_talk_raised, cs_hip, cs_no, cs_startle, cs_point, cs_rub, cs_sit_no, cs_chat, cs_wave_big, cs_gesture_gun, cs_sit_lean, cs_sit_answer.
 ##   play(name)      loop / hold a clip
 ##   gesture(name)   a one-shot clip, then back to the base clip (falls back quietly if missing)
 ##   look_target     head and neck turn smoothly toward a node (clamped), head_turn adds a fixed offset
@@ -11,9 +12,11 @@ extends Node3D
 ## A procedural sitting pose (`sit` 0..1) is used when the cs_sit clips are missing.
 
 const M := preload("res://scripts/mats.gd")
+const Acting := preload("res://scripts/cutscene/acting.gd")   # act43
 const CS_ANIMS := "res://models/vesk_cs_anims.glb"
 static var cs_lib: AnimationLibrary
-const LOOPS := ["idle", "run", "fall", "dash", "glide", "grind", "swing", "cs_sit", "cs_sit_drink", "cs_sit_arms", "cs_listen", "cs_talk", "cs_talk2"]
+const CS_EXTRA := "res://models/vesk_cs_extra.res"   # act43: more acting clips (art/act/README in the commit), same cs_ naming
+const LOOPS := ["cs_talk3", "cs_talk_hip", "cs_talk_raised", "cs_chat", "idle", "run", "fall", "dash", "glide", "grind", "swing", "cs_sit", "cs_sit_drink", "cs_sit_arms", "cs_listen", "cs_talk", "cs_talk2"]
 
 var ap: AnimationPlayer
 var sk: Skeleton3D
@@ -31,6 +34,16 @@ var hold_at := -1.0      # >= 0: a one-shot clip stops and holds at this time (e
 var t := 0.0
 var _yaw := 0.0
 var _pitch := 0.0
+var act: Acting.VeskLayer   # act43: always-on acting layer (acting.gd); null with --no-act43
+var _want_y := 0.0
+var _want_p := 0.0
+# --- face43 (scripts/cutscene/face_rig.gd): lip sync, blinks, expressions; scenes set `vesk.expression = "deadpan"`
+var face: FaceRig
+var expression := "neutral":
+	set(v):
+		expression = v
+		if face: face.expression = v
+# --- /face43
 
 func _ready() -> void:
 	var m: Node3D = load("res://models/vesk.glb").instantiate()
@@ -44,6 +57,13 @@ func _ready() -> void:
 		for n in LOOPS:
 			if has(n): ap.get_animation(_res(n)).loop_mode = Animation.LOOP_LINEAR
 		play("idle")
+	if Acting.enabled and sk: act = Acting.VeskLayer.new(self)   # act43
+	# --- face43
+	if sk and FaceRig.ENABLED:
+		face = FaceRig.new(); add_child(face)
+		if not face.setup(sk): face.queue_free(); face = null
+		else: face.expression = expression
+	# --- /face43
 
 ## The acting clips live in their own animation-only GLB (same armature and bone names as vesk.glb).
 func _add_cs_clips() -> void:
@@ -54,6 +74,9 @@ func _add_cs_clips() -> void:
 			cs_lib = AnimationLibrary.new()
 			for n in src.get_animation_list(): cs_lib.add_animation(n, src.get_animation(n).duplicate())
 		s.free()
+		if cs_lib and ResourceLoader.exists(CS_EXTRA):   # act43
+			var ex := load(CS_EXTRA) as AnimationLibrary
+			for n in ex.get_animation_list(): cs_lib.add_animation(n, ex.get_animation(n).duplicate())
 	if cs_lib and not ap.has_animation_library("cs"): ap.add_animation_library("cs", cs_lib)
 
 func _res(n: String) -> String:
@@ -73,6 +96,7 @@ func can_sit() -> bool:
 
 func play(n: String, blend := 0.2, spd := 1.0) -> void:
 	if not has(n): return
+	if act: act.on_clip(n)   # act43
 	ap.speed_scale = spd
 	base = n; one_shot = false
 	if n != cur:
@@ -87,6 +111,14 @@ func gesture(n: String, blend := 0.25, then := "", spd := 1.0) -> float:
 	ap.play(_res(n), blend)
 	ap.seek(0.0, false)
 	return ap.get_animation(_res(n)).length / spd
+
+## act43: a wind-up before a big move (lean + crouch for `dur` s, then released); call it, wait `dur`, then play the move.
+func anticipate(dur := 0.25, amp := 1.0) -> void:
+	if act: act.anticipate(dur, amp)
+
+## act43: a landing / startle (damped dip and heavier breathing).
+func impact(amp := 0.5) -> void:
+	if act: act.impact(amp)
 
 ## A coffee mug in his hands (on the blaster grip bone).
 func hold_mug(on: bool) -> void:
@@ -108,10 +140,15 @@ func _process(dt: float) -> void:
 	if ap:
 		if one_shot and ap.current_animation == _res(cur) and ap.current_animation_position >= ap.current_animation_length - 0.3:
 			one_shot = false; cur = base; ap.speed_scale = 1.0; ap.play(_res(base), 0.3)
+		# every procedural offset below (sit fold, head look, act43 body layer, face43) is applied on top of the clip's
+		# pose; bones a clip doesn't key would otherwise keep last frame's offsets and they'd pile up every frame
+		# (Vesk slowly twisting round in his chair). Back to rest first, then the clip poses what it keys.
+		if sk: sk.reset_bone_poses()
 		ap.advance(dt)
 		if hold_at >= 0.0 and one_shot and ap.current_animation_position > hold_at: ap.seek(hold_at, true)
 	if sk == null: return
 	if sit > 0.001: _sit_pose()
+	if act: act.body(dt)   # act43: breathing, weight shifts, beats on stressed words (before the head look)
 	# head look (neck 40%, head 60%), plus talking nods
 	var want_y := 0.0
 	var want_p := 0.0
@@ -123,15 +160,18 @@ func _process(dt: float) -> void:
 		var d := sk.global_transform.basis.inverse() * (tp - hp)
 		want_y = clampf(atan2(d.x, d.z), -1.15, 1.15)
 		want_p = clampf(atan2(d.y, Vector2(d.x, d.z).length()), -0.5, 0.45)
+	_want_y = want_y; _want_p = want_p   # act43
 	var k := 1.0 - exp(-6.0 * dt)
 	_yaw = lerpf(_yaw, want_y + head_turn, k)
 	_pitch = lerpf(_pitch, want_p, k)
-	var nod := talk * (sin(t * 6.5) * 0.045 + sin(t * 2.7) * 0.03)
+	var nod := talk * (sin(t * 6.5) * 0.045 + sin(t * 2.7) * 0.03) * (0.35 if act else 1.0)
 	if absf(_yaw) > 0.001 or absf(_pitch) > 0.001 or absf(nod) > 0.001:
 		_rot_global("neck", Vector3.UP, _yaw * 0.4)
 		_rot_global("head", Vector3.UP, _yaw * 0.6)
 		_rot_global("neck", Vector3.RIGHT, -_pitch * 0.4)
 		_rot_global("head", Vector3.RIGHT, -_pitch * 0.6 + nod)
+	if act: act.head(dt, _want_y, _want_p)   # act43: lead + overshoot, nods, tilts, drift (on top of the look above)
+	if face: face.update(dt)   # face43
 
 ## Rotate a bone about a model-space axis through its head (after the animation has posed it).
 func _rot_global(bone: String, axis: Vector3, ang: float) -> void:
