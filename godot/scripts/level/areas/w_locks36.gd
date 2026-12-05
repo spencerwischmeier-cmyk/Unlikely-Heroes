@@ -12,6 +12,7 @@ extends RefCounted
 
 const GL := preload("res://scripts/level/gadget_locks.gd")
 const M := preload("res://scripts/mats.gd")
+const P40 := preload("res://scripts/perf40.gd")
 
 const WIN_X := Vector2(17.6, 20.4)     # the window in the bank's north wall (z 37), x range
 const WIN_Y := Vector2(0.95, 2.85)
@@ -113,6 +114,11 @@ static func _window_and_display(L) -> Array:
 	var lamp := OmniLight3D.new(); lamp.light_color = Color(1.0, 0.82, 0.55); lamp.light_energy = 1.4
 	lamp.omni_range = 7.0; lamp.position = Vector3(18.5, 3.6, 40.0); lamp.shadow_enabled = false
 	root.add_child(lamp)
+	if P40.phone():
+		# perf40: the page and the nib tray are one mesh per material each, and the lamp lights the vault's own
+		# pieces only (it reached through the bank wall onto the plaza's merged batches: one more draw each)
+		P40.merge_meshes(page); P40.merge_meshes(nibs)
+		P40.light_only(lamp, root)
 	return [page, nibs]
 
 static func _piece(parent: Node3D, pos: Vector3, size: Vector3, m: Material) -> MeshInstance3D:
