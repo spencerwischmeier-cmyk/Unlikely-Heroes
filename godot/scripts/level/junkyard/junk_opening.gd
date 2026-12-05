@@ -7,6 +7,8 @@ extends Node3D
 ##     teaching moments (Teach director prio 0, allowed mid-fight).
 ##   - Lucky Clank: a capsule machine that rattles a sprocket loose per wrench hit and pays out a jackpot (a
 ##     shower of sprockets and a hull cell) on the third. Remembered in the save.
+##     `--clank-test` hits it three times a second apart and prints the wallet after each, but never quits
+##     (it doubles as a screenshot helper): pair it with --shot=<png> --frames=<n>, or kill the run.
 ##   - tram roof: a one-time line the first time Vesk stands on the stalled tram.
 ##   - plaza reveal: once, the first time Vesk crosses the Scrapline gap with Dodger flying (see the area file).
 ## Lines are voiced (audio/voice/junk_*, art/voice_junk_opening.py, script.json "junk_opening"); a line whose file is

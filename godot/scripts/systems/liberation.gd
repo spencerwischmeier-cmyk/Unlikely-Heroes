@@ -19,7 +19,8 @@ extends Node
 ## the crowd is looked at a few times a second and new citizens are scaled with Device.scale().
 ## Flags: --no-liberation (off), --liberate=plaza,docks|all (debug: those areas start liberated, for shots),
 ## --liberation-test=1|2 (headless check: 1 clears every zone, checks each area's state flips and a tip pays
-## out, saves; 2 reloads that save and checks everything is restored and no tip repeats), --liberation-debug,
+## out, saves; 2 reloads that save and checks everything is restored and no tip repeats: run =2 with the same
+## --save=<name> as =1, or it loads a different save, finds nothing liberated and fails), --liberation-debug,
 ## --liberation-shot (hides the HUD for screenshots; use with --panic-cam=x,y,z,tx,ty,tz and --shot).
 
 const AD := preload("res://scripts/systems/audio_director.gd")

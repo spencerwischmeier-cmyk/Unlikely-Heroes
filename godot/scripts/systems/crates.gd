@@ -2,7 +2,8 @@ extends Node
 ## Breakable sprocket crates at every Game.level.crate_spots position. A wrench hit or shots break
 ## them: a burst of splinters, Snd "crate_break", a shower of sprockets and sometimes an ammo canister.
 ## Crates are in the "targets" and "crate" groups (combat skips them for aim assist and homing).
-## Debug: --crate-test drops a crate in front of Vesk and breaks it after a moment (screenshots).
+## Debug: --crate-test drops a crate in front of Vesk and breaks it after a moment (a screenshot helper: it
+## never quits, so pair it with --shot=<png> --frames=<n>, or the run goes on until killed).
 ## Economy (2026-12-04, zz_econ_audit.gd): the level grew to ~75 crates (~3,850 sprockets, more than a third of
 ## everything on the level), so a crate pays a little less than before (small 3-5 -> 2-4 pickups, big 6-9 -> 4-7).
 ## `--old-crate-pay` puts the old amounts back.

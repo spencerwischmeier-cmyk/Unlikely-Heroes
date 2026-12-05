@@ -18,6 +18,10 @@ extends Node
 ##                --gp-zones=a,b (zone ids)  --gp-step=<grid metres, default 3>  --gp-ts=<speed-up, default 8>
 ##                --gp-shard=i/n: every n-th area from the i-th, to split a sweep over processes
 ##                --gp-full: no pre-screen (runs whose path is plainly clear are skipped otherwise; see _clear)
+##                --gp-move=run,jump,double,airdash (rails31; default run): what each run does besides holding the
+##                stick: jump at once (held), jump then the jetpack double jump at its peak, or jump then an air
+##                dash. Jump runs last 1.2 s. An OFF line says "from a rail top" when the floor he last stood on
+##                was 0.7 m or more above the zone floor (a railing's top bar; railtop count in the zone line)
 ##   --gp-one=x,y,z,yaw_deg[,s]  one run from that spot with a frame-by-frame trace
 ##   --gp-cam=px,py,pz,tx,ty,tz  (with --shot, windowed) a fixed camera at p looking at t, for before/after stills
 ##   --gp-gates   checks geo23's boom bars (level/rail_bar.gd): down while their rail is locked, up once it
@@ -232,6 +236,8 @@ func _one(spec: String) -> void:
 # ---- active sweep ----
 const DIRS := 8
 const RUN_T := 0.6
+var moves: Array = ["run"]
+var tot_off := 0; var tot_void := 0; var tot_rail := 0
 var fell_n := 0
 var vis: Array = []     # [AABB] of visible geometry (small pieces; huge ones say nothing)
 
@@ -252,6 +258,7 @@ func _probe() -> void:
 		if a.begins_with("--gp-step="): step = float(a.substr(10))
 		elif a.begins_with("--gp-ts="): ts = float(a.substr(8))
 		elif a.begins_with("--gp-zones="): only = Array(a.substr(11).split(","))
+		elif a.begins_with("--gp-move="): moves = Array(a.substr(10).split(","))
 	_speed(ts)
 	var p: CharacterBody3D = Game.player
 	var rank: Array = []
@@ -300,24 +307,28 @@ func _probe() -> void:
 		var offs: Array = []; var snags: Array = []; var walls: Array = []; var caught: Array = []
 		for sp: Vector3 in pts:
 			for k in DIRS:
-				var yaw := TAU * k / DIRS
-				var res: Dictionary = await _run(p, sp, yaw)
-				match res.kind:
-					"off": offs.append(res)
-					"snag": snags.append(res)
-					"wall": walls.append(res)
-					"caught": caught.append(res)
+				for mv in moves:
+					var yaw := TAU * k / DIRS
+					var res: Dictionary = await _run(p, sp, yaw, mv)
+					match res.kind:
+						"off": offs.append(res)
+						"snag": snags.append(res)
+						"wall": walls.append(res)
+						"caught": caught.append(res)
 		var nvoid := offs.filter(func(o): return o.lost).size()
-		print("[geo-probe] zone %s y %.1f: %d spots, %d runs (%d screened clear, %d s so far): off the deck %d (%d into the void), lip snags %d, invisible walls %d (dropped onto a floor under 4 m down %d)" % [z.id, zy, pts.size(), pts.size() * DIRS, screened - scr0, (Time.get_ticks_msec() - t_start) / 1000, offs.size(), nvoid, snags.size(), walls.size(), caught.size()])
-		for e in _cluster(offs): print("[geo-probe]   OFF   %s x%d (%s) e.g. from %s" % [e.at, e.n, ("off the world" if e.drop > 90.0 else "still falling after 4 s, %.0f m down" % e.drop) if e.lost else "landed %.1f m down" % e.drop, e.from])
+		var nrail := offs.filter(func(o): return o.get("railtop", false)).size()
+		print("[geo-probe] zone %s y %.1f: %d spots, %d runs (%d screened clear, %d s so far): off the deck %d (%d into the void, %d from a rail top), lip snags %d, invisible walls %d (dropped onto a floor under 4 m down %d)" % [z.id, zy, pts.size(), pts.size() * DIRS * moves.size(), screened - scr0, (Time.get_ticks_msec() - t_start) / 1000, offs.size(), nvoid, nrail, snags.size(), walls.size(), caught.size()])
+		for e in _cluster(offs): print("[geo-probe]   OFF   %s x%d (%s) e.g. from %s" % [e.at, e.n, ("off the world" if e.drop > 90.0 else "still falling after 4 s, %.0f m down" % e.drop) if e.lost else "landed %.1f m down" % e.drop, str(e.from) + (" (%d from a rail top)" % e.rt if e.rt > 0 else "")])
 		for e in _cluster(caught): print("[geo-probe]   CAUGHT %s x%d (drop %.1f m)" % [e.at, e.n, e.drop])
 		for e in _cluster(snags): print("[geo-probe]   SNAG  %s x%d (lip %.2f m, %s)" % [e.at, e.n, e.h, e.what])
 		for e in _cluster(walls): print("[geo-probe]   WALL  %s x%d (%s, contact %.2f m up)" % [e.at, e.n, e.what, e.h])
-		rank.append([z.id, offs.size(), snags.size(), walls.size(), pts.size() * DIRS])
+		rank.append([z.id, offs.size(), snags.size(), walls.size(), pts.size() * DIRS * moves.size()])
+		tot_off += offs.size(); tot_void += nvoid; tot_rail += nrail
 	_speed(1.0)
 	rank.sort_custom(func(a, b): return a[1] + a[2] + a[3] > b[1] + b[2] + b[3])
 	print("[geo-probe] ---- ranked (zone: off / snag / wall of runs) ----")
 	for e in rank: print("[geo-probe] %-14s off %3d  snag %3d  wall %3d  of %d" % e)
+	print("[geo-probe] TOTAL off %d (void %d, from a rail top %d) moves %s" % [tot_off, tot_void, tot_rail, ",".join(moves)])
 	print("[geo-probe] runs that ended under 1 m from the start with nothing reported (a visible wall, or a stuck Vesk): %d, waits for a locked input: %d" % [dead_runs, locked_waits])
 	print("[geo-probe] done")
 	get_tree().quit()
@@ -356,10 +367,10 @@ var _full := _args.has("--gp-full")
 var screened := 0
 var locked_waits := 0
 var dead_runs := 0      # runs that went nowhere with nothing in the way (should stay 0)
-func _clear(p: CharacterBody3D, sp: Vector3, fwd: Vector3) -> bool:
+func _clear(p: CharacterBody3D, sp: Vector3, fwd: Vector3, run_t := RUN_T) -> bool:
 	if _full: return false
 	var ss := p.get_world_3d().direct_space_state
-	var reach := 8.6 * RUN_T + 0.9
+	var reach := 8.6 * run_t * (1.8 if run_t > RUN_T else 1.0) + 0.9
 	var q := PhysicsShapeQueryParameters3D.new(); var cap := CapsuleShape3D.new(); cap.radius = 0.42; cap.height = 1.7
 	q.shape = cap; q.transform = Transform3D(Basis(), sp + Vector3(0, 0.85 + 0.05, 0)); q.exclude = [p.get_rid()]
 	q.collision_mask = p.collision_mask; q.motion = fwd * reach
@@ -373,8 +384,9 @@ func _clear(p: CharacterBody3D, sp: Vector3, fwd: Vector3) -> bool:
 	return true
 
 ## one run: set down at sp facing yaw, stick forward RUN_T seconds
-func _run(p: CharacterBody3D, sp: Vector3, yaw: float) -> Dictionary:
-	if _clear(p, sp, Vector3(sin(yaw), 0, cos(yaw))): screened += 1; return { kind = "" }
+func _run(p: CharacterBody3D, sp: Vector3, yaw: float, mv := "run") -> Dictionary:
+	var run_t := RUN_T if mv == "run" else 1.2
+	if _clear(p, sp, Vector3(sin(yaw), 0, cos(yaw)), run_t): screened += 1; return { kind = "" }
 	_release()
 	# keep him fit to run: every fall off the world costs a hull cell, and after a handful he was knocked out
 	# (input locked through the fade), so every run after that went nowhere and read as clean
@@ -390,18 +402,28 @@ func _run(p: CharacterBody3D, sp: Vector3, yaw: float) -> Dictionary:
 	var y0 := p.global_position.y
 	var fwd := Vector3(sin(yaw), 0, cos(yaw))
 	Input.action_press("move_forward")
+	if mv != "run": Input.action_press("jump")
 	var tt := 0.0; var slow := 0.0; var f0 := fell_n
 	var last_gr := p.global_position
 	var out := { kind = "" }
-	while tt < RUN_T:
+	var step := 0
+	while tt < run_t:
 		await get_tree().physics_frame
 		tt += _dt()
 		var pos := p.global_position
+		if mv != "run":
+			if step == 0 and tt > 0.12: Input.action_release("jump"); step = 1
+			elif step == 1 and tt > 0.32 and not p.grounded:
+				if mv == "double": Input.action_press("jump")
+				elif mv == "airdash": Input.action_press("dash")
+				step = 2
+			elif step == 2 and tt > 0.45: Input.action_release("jump"); Input.action_release("dash"); step = 3
 		if p.riding or p.swing_hook != null: out = { kind = "rail" }; break
 		if p.grounded: last_gr = pos
 		if pos.y < y0 - 1.6 and out.kind == "":
-			out = { kind = "off", at = last_gr, from = sp, drop = y0 - pos.y }
+			out = { kind = "off", at = last_gr, from = sp, drop = y0 - pos.y, railtop = last_gr.y > y0 + 0.7 }
 		if out.kind == "off": continue    # keep the stick held to the end of the run, then see where he settles
+		if mv != "run": continue          # jump runs: only falls count
 		if tt < 0.2 or not p.grounded: continue
 		var along := Vector2(p.velocity.x, p.velocity.z).dot(Vector2(fwd.x, fwd.z))
 		if along < 1.5: slow += _dt()
@@ -443,9 +465,10 @@ func _cluster(list: Array) -> Array:
 		var a: Vector3 = r.at
 		var hit := false
 		for e in out:
-			if (e.at as Vector3).distance_to(a) < 1.5: e.n += 1; hit = true; break
+			if (e.at as Vector3).distance_to(a) < 1.5: e.n += 1; e.rt += 1 if r.get("railtop", false) else 0; hit = true; break
 		if not hit:
-			var e := { at = a.snapped(Vector3.ONE * 0.1), n = 1, drop = r.get("drop", 0.0), h = r.get("h", 0.0), what = r.get("what", ""), lost = r.get("lost", false), from = (r.get("from", Vector3.ZERO) as Vector3).snapped(Vector3.ONE * 0.1) }
+			var e := { at = a.snapped(Vector3.ONE * 0.1), n = 1, rt = 0, drop = r.get("drop", 0.0), h = r.get("h", 0.0), what = r.get("what", ""), lost = r.get("lost", false), from = (r.get("from", Vector3.ZERO) as Vector3).snapped(Vector3.ONE * 0.1) }
+			if r.get("railtop", false): e.rt = 1
 			out.append(e)
 	out.sort_custom(func(a, b): return a.n > b.n)
 	return out

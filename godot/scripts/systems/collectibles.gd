@@ -2,7 +2,8 @@ extends Node
 ## Collectibles at Game.level.pickup_spots: Lucky Washers (spinning gold washers with a sparkle) and
 ## Pink Slip Pages. Walk into one to collect it (Game.collect(kind, id), saved). Also tracks the
 ## Gripe "Return to Sender": knock 10 Scrap Rollers back into other bots with the wrench.
-## A toast on the HUD shows each find. Debug: --collect-test drops a washer in front of Vesk.
+## A toast on the HUD shows each find. Debug: --collect-test drops a washer in front of Vesk (a screenshot helper:
+## it never quits, so pair it with --shot=<png> --frames=<n>, or the run goes on until killed).
 
 const GRIPE_GOAL := 10
 const GRIPES := {

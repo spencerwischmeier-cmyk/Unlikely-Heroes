@@ -19,9 +19,12 @@ extends Node
 ##   --qa-job-wayfind  standing still on the Pop-Up Gallery pad mid run: no story beacon, HUD marker or Dodger
 ##                  "this way!" glance pulls away from the job
 ##   --qa-pause      the pause menu (all pages) opened during HOLD THE GATE: the weld loop goes quiet
+## rails31: --qa-job-wayfind, --qa-tip-job and --qa-boss-ko turn the cutscenes off themselves (as --fund-test
+## does), so --no-cutscenes is optional for them (`--no-rails31-tests` turns that off: then pass it yourself).
 ## `--qa-nodes` (any run, e.g. with --story-auto): samples the node / orphan / 3D-sound counts every 10 s and
 ## prints the trend at exit (leak watch).
 
+const R31 := preload("res://scripts/systems/rails31.gd")
 var args := OS.get_cmdline_user_args()
 var fails: Array = []
 var nodes_on := args.has("--qa-nodes")
@@ -31,6 +34,11 @@ var t := 0.0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	# rails31: these three wait on input and the story, which the opening (and the boss intro) cutscene holds
+	# locked; turn the cutscenes off as --no-cutscenes would (Cutscenes is set up first, story asks it too)
+	if R31.on("tests") and (args.has("--qa-job-wayfind") or args.has("--qa-tip-job") or args.has("--qa-boss-ko")):
+		var cs: Node = get_parent().get_node_or_null("Cutscenes")
+		if cs and cs.get("start_args") is Dictionary: cs.start_args["no-cutscenes"] = true
 	if args.has("--qa-quit-loops") and int(Game.get_meta("qa_stage", 0)) == 1:
 		Game.set_meta("qa_loops_at_title", (Snd.loops.keys() as Array).filter(func(n): return _loop_on(n) and not n in ["wind_loop", "city_loop"]))
 	for a in args:
@@ -367,7 +375,33 @@ func _process(dt: float) -> void:
 	if T and not T.queue.is_empty():
 		print("[qa-nodes] teach queue: %s" % [T.queue.map(func(q): return "%s (%.0f s old)" % [q.key, T.t - float(q.born)])])
 	samples.append(s)
+	if args.has("--qa-nodes-where"): _where()
 	print("[qa-nodes] %4ds %-12s nodes %6d orphans %5d objects %7d 3d-snd %4d" % [s.t, s.zone, s.nodes, s.orphans, s.objects, s.snd3])
+
+## `--qa-nodes-where`: with --qa-nodes, the parents whose child counts grew most since the last sample
+var _where_last := {}
+func _where() -> void:
+	var counts := {}
+	var stack: Array = [get_tree().root]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		var k := "%s/%s" % [n.get_parent().name if n.get_parent() else "", n.name]
+		counts[k] = n.get_child_count()
+		if n.get_child_count() < 400: stack.append_array(n.get_children())
+	var d: Array = []
+	for k in counts:
+		var g: int = counts[k] - int(_where_last.get(k, 0))
+		if g > 8: d.append([g, k, counts[k]])
+	d.sort_custom(func(x, y): return x[0] > y[0])
+	if not _where_last.is_empty():
+		for e in d.slice(0, 6): print("[qa-nodes]   +%d under %s (%d)" % e)
+		if not d.is_empty():
+			var top: Node = null
+			for n in get_tree().root.find_children(String(d[0][1]).get_slice("/", 1), "", true, false): top = n
+			if top and top.get_child_count() > 0:
+				var c: Node = top.get_child(top.get_child_count() - 1)
+				print("[qa-nodes]   newest there: %s (%s) script %s" % [c.name, c.get_class(), c.get_script().resource_path if c.get_script() else "-"])
+	_where_last = counts
 
 func _exit_tree() -> void:
 	if not nodes_on or samples.size() < 2: return
