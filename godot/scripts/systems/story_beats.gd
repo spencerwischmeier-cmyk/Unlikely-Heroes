@@ -9,6 +9,7 @@ extends Node
 ##   after     Array    zone ids that must be done (Game.is_complete) before the beat can fire
 ##   before    String   zone id: once it is done the beat is stale and never fires
 ##   at, r     Vector3, float   fire when Vesk is within r metres of `at` (on XZ; y_range, default 4, vertical)
+##   also_at   Array    more Vector3 spots that count as `at` (flow34: a beat missed at one spot can fire at the next)
 ##   cut       String   a cutscene id to play (systems/cutscenes.gd; scripts register theirs with
 ##                      Cutscenes.register_scene). With cutscenes off (--no-cutscenes, --no-cut-<id>) the beat's
 ##                      `talk` plays as ordinary in-game lines instead, so the story point still lands.
@@ -17,6 +18,8 @@ extends Node
 ##   gap       float    seconds between talk lines (default 0.35)
 ##   start     Callable run as the beat fires (before its talk), e.g. to set actors moving
 ##   quiet     bool     wait for quiet: no cutscene, nobody talking, no story fight close by (default true)
+##   wait_setpiece bool (flow34) quiet also means no set piece running (the drum chase is no time to read a notice);
+##                      `--no-f34-notice` / `--no-flow34` ignore it
 ##   stale     Callable run once if the beat can no longer fire (its `before` zone is done first), e.g. to clear props
 ## A beat never fires during a cutscene or while another beat is talking.
 ## `--no-story-beats` turns the runner off; `--beat-log` prints each beat as it fires;
@@ -25,11 +28,20 @@ extends Node
 ## `--beat-tour=<dir>` (stills, with --no-bots): stands Vesk at each beat's `view` ([pos, yaw] or a list of them),
 ## saves <dir>/<id>_<n>.png after a moment and quits (`--beat-tour-only=<id>`: one beat; `--beat-tour-map`: plans too).
 
+const P32 := preload("res://scripts/polish32.gd")
 var beats: Array = []
 var busy := false          # a beat's talk is playing
 var _tick := 0.0
 var _off := OS.get_cmdline_user_args().has("--no-story-beats")
 var _log := OS.get_cmdline_user_args().has("--beat-log")
+var _pace := OS.get_cmdline_user_args().has("--flow-pace")
+## (flow34) a beat Vesk came by while the cast was talking stays due out to LATCH_R x its radius (at least LATCH_MIN m),
+## so it fires when the talk ends instead of being lost (the gardens' clear lines ran over the whole haul spot, r 6, for
+## a player heading straight for the mast). `--no-f34-latch` (or `--no-flow34`) turns it off.
+const LATCH_R := 2.5
+const LATCH_MIN := 18.0
+var _latch_on := not (OS.get_cmdline_user_args().has("--no-f34-latch") or OS.get_cmdline_user_args().has("--no-flow34"))
+var _sp_quiet := not (OS.get_cmdline_user_args().has("--no-f34-notice") or OS.get_cmdline_user_args().has("--no-flow34"))
 
 func _ready() -> void:
 	if _off: return
@@ -94,25 +106,33 @@ func _gate_open(b: Dictionary) -> bool:
 		if not Game.is_complete(z): return false
 	return true
 
-func _quiet() -> bool:
+func _quiet(b: Dictionary = {}) -> bool:
 	if Game.input_locked or Snd.talking(): return false
+	if _sp_quiet and b.get("wait_setpiece", false):
+		var sp: Node = Game.main.get_node_or_null("Setpieces") if Game.main else null
+		if sp and sp.has_method("running") and sp.running(): return false
 	var st = Game.story
 	if st and st.active and Game.player:
 		for bot in st.alive:
 			if is_instance_valid(bot) and not bot.dead and bot.global_position.distance_to(Game.player.global_position) < 25.0: return false
 	return true
 
-func _near(b: Dictionary, p: Vector3) -> bool:
+func _near(b: Dictionary, p: Vector3, latched := false) -> bool:
 	var at: Vector3 = b.get("at", Vector3.INF)
 	if at == Vector3.INF: return true
-	return Vector2(p.x - at.x, p.z - at.z).length() < float(b.get("r", 6.0)) and absf(p.y - at.y) < float(b.get("y_range", 4.0))
+	var r := float(b.get("r", 6.0))
+	if latched: r = maxf(r * LATCH_R, LATCH_MIN)
+	for a: Vector3 in [at] + b.get("also_at", []):
+		if Vector2(p.x - a.x, p.z - a.z).length() < r and absf(p.y - a.y) < float(b.get("y_range", 4.0)) * (2.0 if latched else 1.0): return true
+	return false
 
 func _process(dt: float) -> void:
 	if beats.is_empty() or busy or Game.player == null: return
 	_tick -= dt
 	if _tick > 0.0: return
 	_tick = 0.2
-	var auto: bool = Game.story != null and Game.story.get("debug_auto") == true
+	# (flow34: `--flow-pace` walks Vesk along the route, so the beats keep their real range and quiet rules)
+	var auto: bool = Game.story != null and Game.story.get("debug_auto") == true and not _pace
 	var p: Vector3 = Game.player.global_position
 	for b in beats:
 		if seen(b.id) or OS.get_cmdline_user_args().has("--no-beat-" + b.id): continue
@@ -122,8 +142,12 @@ func _process(dt: float) -> void:
 				b["_staled"] = true
 				if b.get("stale") is Callable: (b.stale as Callable).call()
 			continue
-		if not auto and not _near(b, p): continue
-		if b.get("quiet", true) and not auto and not _quiet(): return
+		if not auto and not _near(b, p, b.get("_latched", false)): continue
+		if b.get("quiet", true) and not auto and not _quiet(b):
+			# (flow34 latch) came by while someone was talking: it stays due a little way on, so walking past
+			# the spot mid-sentence does not lose the beat
+			if _latch_on: b["_latched"] = true
+			return
 		if Game.input_locked: return
 		fire(b)
 		return
@@ -155,32 +179,73 @@ func _cut_plays(id: String) -> bool:
 
 ## Play lines in order (each waits for the one before); a Callable entry runs between lines. With a beat `b`, the
 ## rest is dropped once the beat goes stale (its `before` zone is done: the moment has passed).
+## polish32 (`--no-polish32-pair`): when a voiced line is followed straight away by another, the second is queued at
+## the front of the voice queue as the first starts, with the voice channel held for the gap between them, so a
+## bark or a zone line that comes up meanwhile waits until the pair is done instead of landing between them
+## (--no-cutscenes had Vesk's outbound reply a minute after Dodger's line). (`--no-polish32-chatter`): a line
+## with no voice (the crew bots' subtitles) waits for quiet like a voiced one, then holds the voice channel
+## while it shows, so nobody talks over it.
 func talk(rows: Array, gap := 0.35, b: Dictionary = {}) -> void:
-	for row in rows:
+	var pair := P32.on("pair")
+	var quiet_subs := P32.on("chatter")
+	var started := {}
+	var on_line := func(lid, _sp, _t): started[lid] = true
+	Snd.line_started.connect(on_line)
+	var queued := ""          # the id put at the front of the voice queue for the next row
+	for ri in rows.size():
+		var row = rows[ri]
 		if not b.is_empty() and not _gate_open(b): break
 		if row is Callable:
 			var w = row.call()
 			if w is float and w > 0.0: await get_tree().create_timer(w).timeout
 			continue
-		# wait out cutscenes, and whoever is talking (a Dodger call, a PA; at most 12 s)
-		var guard := 0.0
-		while Game.input_locked or (Snd.talking() and guard < 12.0):
-			await get_tree().create_timer(0.2).timeout; guard += 0.2
-		if not b.is_empty() and not _gate_open(b): break
 		var who: String = row[0]; var text: String = row[1]; var id: String = row[2] if row.size() > 2 else ""
+		var voiced := id != "" and Snd.has_voice(id)
+		if not (voiced and id == queued):
+			# wait out cutscenes, and whoever is talking (a Dodger call, a PA; at most 12 s); a subtitle with no
+			# voice waits for the PA's hold too, and longer
+			var guard := 0.0
+			var cap := 12.0 if voiced or not quiet_subs else 30.0
+			while Game.input_locked or (guard < cap and (Snd.talking() or (not voiced and quiet_subs and _voice_busy()))):
+				await get_tree().create_timer(0.2).timeout; guard += 0.2
+			if not b.is_empty() and not _gate_open(b): break
 		var len := 0.0
-		if id != "" and Snd.has_voice(id):
+		if voiced:
 			# (a PA's hold keeps the voice player busy with silence: then the line queues, so time it from its start)
-			var started := [false]
-			var on_line := func(lid, _sp, _t): if lid == id: started[0] = true
-			Snd.line_started.connect(on_line)
-			len = Snd.voice(id)
+			if id == queued:
+				len = (load("res://audio/voice/%s.ogg" % id) as AudioStream).get_length()
+			else:
+				started.erase(id)
+				len = Snd.voice(id)
+			queued = ""
 			var w := 0.0
-			while not started[0] and w < 30.0:
+			while not started.has(id) and w < 30.0:
 				await get_tree().create_timer(0.1).timeout; w += 0.1
-			Snd.line_started.disconnect(on_line)
+			var began := started.has(id)
+			started.erase(id)
+			var nxt = rows[ri + 1] if ri + 1 < rows.size() else null
+			if pair and nxt is Array and (nxt as Array).size() > 2 and Snd.has_voice(nxt[2]) and Snd.voice_player:
+				queued = nxt[2]
+				started.erase(queued)
+				Snd.voice_queue.erase(queued)
+				if began:
+					Snd.voice_queue.push_front(queued)
+					var rem := len - Snd.voice_player.get_playback_position() if Snd.talking() else 0.0
+					Snd.hold_voice(maxf(0.0, rem) + gap)
+				else:
+					# still waiting in the queue (a long run of story lines): the reply goes right behind it
+					var k := Snd.voice_queue.find(id)
+					if k >= 0: Snd.voice_queue.insert(k + 1, queued)
+					else: Snd.voice_queue.push_front(queued)
 		else:
-			Snd.line_started.emit(id if id != "" else "beat", who, text)
 			len = 1.0 + text.length() * 0.055
+			if quiet_subs: Snd.hold_voice(len + gap - 0.1)   # (ends just before the next row looks)
+			Snd.line_started.emit(id if id != "" else "beat", who, text)
 			if row.size() > 3 and row[3] is Callable: row[3].call()
 		await get_tree().create_timer(len + gap).timeout
+	if queued != "" and not started.has(queued): Snd.voice_queue.erase(queued)   # the beat went stale meanwhile
+	Snd.line_started.disconnect(on_line)
+
+## the voice channel is busy: a line, or a hold's silence (a PA on the yard loudspeaker)
+func _voice_busy() -> bool:
+	return Snd.voice_player != null and Snd.voice_player.playing

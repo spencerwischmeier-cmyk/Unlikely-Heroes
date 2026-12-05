@@ -55,8 +55,10 @@ extends Node
 ## calls drop_boss() at its dramatic moment (story drops it itself if the cutscene was skipped).
 
 const CraneBot := preload("res://scripts/cranebot.gd")
+const CraneSpec := preload("res://scripts/chars/crane_spec.gd")
 const Relay := preload("res://scripts/relay.gd")
 const Switch := preload("res://scripts/level/switch_target.gd")
+const G38Curve := preload("res://scripts/level/difficulty_curve.gd")   # gentle38: per-level difficulty curve (`--no-gentle38`)
 
 var zones: Array = []
 var index := -1          # zone currently being fought / headed to
@@ -90,7 +92,11 @@ var boss_zone: Dictionary = {}
 const CUT_AFTER := {"turbines": "shift", "mast": "broadcast"}
 
 func _cuts_on() -> bool:
-	return Game.main.has_method("has_cutscenes") and Game.main.has_cutscenes() and not OS.get_cmdline_user_args().has("--no-cutscenes")
+	if OS.get_cmdline_user_args().has("--no-cutscenes"): return false
+	# a test that turned the cutscenes off itself (fund-test, dodger-test, rails31's qa tests) counts the same
+	var cs: Node = Game.main.get_node_or_null("Cutscenes") if Game.main else null
+	if cs and cs.get("start_args") is Dictionary and (cs.start_args as Dictionary).has("no-cutscenes"): return false
+	return Game.main.has_method("has_cutscenes") and Game.main.has_cutscenes()
 
 ## Play a cutscene and wait for it to finish.
 func play_cutscene(id: String) -> void:
@@ -105,6 +111,8 @@ func play_cutscene(id: String) -> void:
 
 func start() -> void:
 	zones = Game.level.zones
+	G38Curve.apply_zones(zones)     # gentle38: the level's curve table trims waves / sets first-wave delays
+	if OS.get_cmdline_user_args().has("--g38-dump"): G38Curve.dump(zones)
 	debug_auto = OS.get_cmdline_user_args().has("--story-auto")
 	# --story-from=<zone id>: debug start, every zone before it counts as done (use with --at=<spot>)
 	for a in OS.get_cmdline_user_args():
@@ -207,6 +215,7 @@ func _physics_process(dt: float) -> void:
 			wave_size = int(w.get("roller", 0)) + int(w.get("plated", 0)) + int(w.get("hornet", 0)) + int(w.get("welder", 0)) + int(w.get("patch", 0)) + int(w.get("hoarder", 0)) + int(w.get("chief", 0)) + int(w.get("crew", 0)) * 3
 			# pacing: a big wave earns a longer breather before the next one (a small one keeps the pressure on)
 			wave_delay = 1.2 if no_pacing else clampf(0.7 + 0.3 * wave_size, 0.9, 2.4)
+			wave_delay += G38Curve.pace()   # gentle38: a gentler zone gives a longer beat between waves
 		elif alive.is_empty():
 			_clear(z)
 
@@ -235,6 +244,7 @@ func _begin(z: Dictionary) -> void:
 		for l in z.get("enter_lines", []): Game.say(l)
 	# checked after the zone's own lines are queued, so a cue can be one of them (it waits behind earlier talk)
 	var cue: String = z.get("first_wave_cue", "")
+	if cue != "" and not cut_lines: _arrival_first(z, cue)
 	if cue != "" and Snd.voice_queue.has(cue):   # only when the line is on its way (not on Continue)
 		cue_wait = 14.0
 		var on_line := func(id, _sp, _t): if id == cue: cue_wait = -1.0
@@ -279,12 +289,34 @@ func _begin(z: Dictionary) -> void:
 			Game.boss_started.emit("SIGNAL RELAY")
 		"boss":
 			boss = CraneBot.new(); boss.combat = Game.combat; boss.player = Game.player
+			# (boss33: a zone may name its Crane Bot spec, e.g. boss_spec = "mk2" for the level 12 rematch; level 1 sets none)
+			if z.has("boss_spec"): boss.spec = CraneSpec.apply_flags(CraneSpec.by_id(String(z.boss_spec)))
 			boss.spawn_roller = func(p: Vector3): alive.append(Game.main.spawn_bot("roller", p, z.rect))
 			Game.main.add_child(boss)
 			boss_pos = z.boss_pos; boss_zone = z; boss_dropped = false
 			boss.half.connect(func(): Game.say("boss_half", true))
 			boss.dead_at.connect(func(p: Vector3): _boss_down(z, p))
 			_boss_intro(z)
+
+## (flow34) arrival lines first: a fight that waits for one of its own arrival lines (first_wave_cue) used to wait
+## behind whatever talk was already queued (the Relay Pylon: the mast climb's lines, the gust warning and banter, ~20 s,
+## so the fight started on its 14 s cap with "Relay pylon! ..." still to come, and the lines ran 11-20 s late). When
+## more than ARRIVAL_AHEAD s of talk is ahead of them, the zone's own arrival lines move to the front of the queue
+## (in order; nothing is dropped, the older lines follow). `--no-f34-arrival` (or `--no-flow34`) turns it off.
+const ARRIVAL_AHEAD := 8.0
+var _arrival_on := not (OS.get_cmdline_user_args().has("--no-f34-arrival") or OS.get_cmdline_user_args().has("--no-flow34"))
+func _arrival_first(z: Dictionary, cue: String) -> void:
+	var mine: Array = (z.get("enter_lines", []) as Array).filter(func(l): return Snd.voice_queue.has(l))
+	if not _arrival_on or not mine.has(cue): return
+	var ahead := 0.0
+	for id in Snd.voice_queue:
+		if mine.has(id): break
+		var path := "res://audio/voice/%s.ogg" % id
+		if ResourceLoader.exists(path): ahead += (load(path) as AudioStream).get_length()
+	if ahead <= ARRIVAL_AHEAD: return
+	var rest: Array = Snd.voice_queue.filter(func(l): return not mine.has(l))
+	Snd.voice_queue.assign(mine + rest)
+	if debug_auto or OS.get_cmdline_user_args().has("--flow-log"): print("[flow34] %s: arrival lines moved ahead of %.1f s of talk" % [z.id, ahead])
 
 ## The Crane Bot intro cutscene (it drops the boss in itself), then the fight.
 func _boss_intro(z: Dictionary) -> void:

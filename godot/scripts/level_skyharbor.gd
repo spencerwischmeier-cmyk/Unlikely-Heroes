@@ -417,7 +417,7 @@ func _build() -> void:
 		pier_c = [Vector3(64, 6.1, -38), -PI / 2], terrace = [Vector3(-32, 0.1, 40), -PI / 2],
 		glide = [Vector3(-55, 4.9, -1), PI], gardens = [Vector3(-23, 8.9, -36), PI / 2], gallery = [Vector3(20, 8.1, -40), -PI / 2],
 		dish = [Vector3(17, 20.1, -31), -PI * 0.75], yard = [Vector3(0, 0.1, -62), PI], arena = [Vector3(0, 0.1, -84), PI],
-		vault = [Vector3(2, 0.1, 41), PI / 2],
+		vault = [Vector3(2, 0.1, 41), PI / 2], gizmart = [Vector3(-12, 0.1, 42), -PI / 2],   # (intro37: in front of the plaza Gizmart)
 	}
 	preload("res://scripts/level/areas.gd").build_all(self)   # after debug_spots, so areas can add spots
 

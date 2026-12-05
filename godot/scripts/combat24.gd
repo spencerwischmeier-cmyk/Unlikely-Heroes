@@ -20,6 +20,7 @@ extends RefCounted
 ## one MeshInstance3D per bot, made the first time that bot is rattled.
 
 const Teach := preload("res://scripts/systems/teach.gd")
+const A35 := preload("res://scripts/audio35.gd")   # audio35: the sounds below (`--no-audio35`: as before)
 
 static var _args := OS.get_cmdline_user_args()
 static var off: bool = _args.has("--no-combat24")
@@ -52,6 +53,7 @@ static func on_wrench_hit(t: Node, big: bool) -> void:
 	t.set_meta("c24_rattle", maxf(float(t.get_meta("c24_rattle", 0.0)), until))
 	if not _rattled.has(t): _rattled.append(t)
 	stats.rattles += 1
+	A35.rattle((t.center() as Vector3) + Vector3(0, 0.8, 0))
 	var now := Time.get_ticks_msec()
 	if now - _text_ms > 1800 and Game.combat:
 		_text_ms = now
@@ -72,7 +74,7 @@ static func cash_in(t: Node, dmg: float, gun: bool) -> float:
 		_cash_fx_ms = now
 		var c: Vector3 = t.center()
 		FX.sparks(c, Color(1.0, 0.85, 0.35), 6, 5.0)
-		Snd.at("blaster_snap", c, -12, 0.08, 0.06)
+		if not A35.cash(c): Snd.at("blaster_snap", c, -12, 0.08, 0.06)
 	return out
 
 static func tick(dt: float) -> void:
@@ -80,13 +82,13 @@ static func tick(dt: float) -> void:
 	if _rattled.is_empty(): return
 	var tt := clock
 	for i in range(_rattled.size() - 1, -1, -1):
-		var b: Node = _rattled[i]
+		var b = _rattled[i]  # untyped: a typed assign of a freed bot errors
 		if not is_instance_valid(b):
 			_rattled.remove_at(i); continue
-		var st: Node3D = b.get_meta("c24_stars") if b.has_meta("c24_stars") else null
+		var st = b.get_meta("c24_stars") if b.has_meta("c24_stars") else null
 		var live: bool = not b.get("dead") and float(b.get_meta("c24_rattle", 0.0)) > clock
 		if not live:
-			if st and is_instance_valid(st): st.visible = false
+			if is_instance_valid(st): st.visible = false
 			_rattled.remove_at(i); continue
 		if st == null or not is_instance_valid(st):
 			st = _make_stars(b); b.set_meta("c24_stars", st)
@@ -148,6 +150,7 @@ static func _teach() -> void:
 	var how := "Wrench a bot, then blast it while the stars spin: blaster hits land harder"
 	var show := func():
 		Game.hud.toast("WRENCH, THEN BLAST", how + ".", Color(1.0, 0.86, 0.35), 4.5)
+		A35.hint_card()
 		return 5.0
 	if Teach.on(): Teach.request(key, show, { prio = 1, dur = 5.0, fight_ok = true })
 	else:
@@ -163,7 +166,8 @@ static func on_swing_connect(combat: Node) -> void:
 		combat.overheated = false; stats.unjammed += 1
 	var p: Node3D = combat.player
 	if p and p.has_method("_muzzle"): FX.puff(p._muzzle(), Color(0.85, 0.95, 1.0))
-	Snd.play("lance_ready" if Snd.has_sound("lance_ready") else "ui_move", -12, 0.05, 0.1, 0.8)
+	if A35.has("a35_quench"): Snd.play("a35_quench", -4, 0.06, 0.25)
+	else: Snd.play("lance_ready" if Snd.has_sound("lance_ready") else "ui_move", -12, 0.05, 0.1, 0.8)
 
 # ---------------------------------------------------------------- wrench target pick
 ## The bot the wrench lunge turns to: the nearest within `reach`, but weighted toward where the stick points

@@ -12,6 +12,8 @@ extends Node
 ## `--continue-test` (headless, --no-title --no-bots): stands Vesk on every checkpoint (is it saved?), puts him back on
 ##   each the way Continue does (does he land on a floor, which area does the pause card name?), knocks him out
 ##   (back on the checkpoint, hull full) and checks the no-checkpoint fallback; prints PASS/FAIL and quits.
+##   It needs --no-bots: with bots up, a checkpoint's fight can knock Vesk off his spot or out mid-check and
+##   the floor / area checks fail for reasons that have nothing to do with Continue.
 ## Debug: the title is skipped with --shot / --no-title / --at= / --story-auto / --cut=; --title
 ##   forces it, --pause-menu and --settings open those after a moment (for screenshots).
 ## Checkpoints: touching one saves its spot and heading (Continue puts Vesk back there; a save without one starts
@@ -25,15 +27,26 @@ extends Node
 ##   - the pause card has a "where am I" line under the job: the area Vesk is in and its finds (the one-time
 ##     discoveries the polish scripts remember in the save, FIND_AREAS), with the total
 ##   - the bot file toast names the bot; side jobs not done yet read "TO DO"
+##
+## ux39 (2026-12-05, `--no-ux39` turns it off): Pause > LEVEL PROGRESS, the level's washers, finds, Gripe, Pink Slip
+##   Page and Chrome Nibs (rows and drawing: systems/progress39.gd). Up / down (or a drag) scroll, Esc / B / BACK go
+##   back. On touch screens the pause card and the settings, moves and progress pages scale up to fill the phone
+##   (fit_scale), so their text stays readable at 844x390.
 
+const P32 := preload("res://scripts/polish32.gd")
 const SETTINGS_PATH := "user://settings.cfg"
 const BUSES := ["Music", "SFX", "Voice"]
 const HD := preload("res://scripts/ui/hud_draw.gd")
 const Jobs := preload("res://scripts/systems/side_jobs.gd")
+const Roster := preload("res://scripts/level/enemy_roster.gd")   # foes41: the bot file hides types this level leaves out
 const T27 := preload("res://scripts/systems/teach27.gd")
 const CYAN := Color(0.45, 0.95, 1.0)
 const GOLD := Color(1.0, 0.82, 0.3)
 const PAUSE_SIZE := Vector2(1160, 640)
+const P39 := preload("res://scripts/systems/progress39.gd")
+const PROGRESS_SIZE := Vector2(1180, 712)
+const MOVES_SIZE := Vector2(1180, 690)
+const SETTINGS_SIZE := Vector2(780, 650)
 
 var settings := { look = 100.0, invert_y = false, aim_assist = 2, master = 100.0, music = 80.0, sfx = 100.0, voice = 100.0, subtitles = true,
 	difficulty = 1, shake = 2, hitstop = 0, sub_size = 0, sub_bg = 0, flashing = 0 }
@@ -83,10 +96,20 @@ var title_info: Label
 var settings_keys: Label
 var new_btn: Button
 var new_armed := 0.0        # > 0: New Game was pressed once over a save (seconds left to press again)
+var progress_btn: Button     # ux39
+var progress_root: Control
+var progress_card: Control
+var progress_scroll: ScrollContainer
+var progress_list: VBoxContainer
+var progress_hint: Label
+var progress_head: Control
+var moves_card: Control
+var settings_card: Control
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_ensure_buses()
+	if P39.on: _pad_ui_actions()
 	_load_settings()
 	_build_ui()
 	_apply_settings.call_deferred()
@@ -95,7 +118,8 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	var test := false
 	for a in args:
-		if a.begins_with("--shot") or a == "--no-title" or a.begins_with("--at=") or a == "--story-auto" or a.begins_with("--cut") or a == "--no-bots":
+		if a.begins_with("--shot") or a == "--no-title" or a.begins_with("--at=") or a == "--story-auto" or a.begins_with("--cut") or a == "--no-bots" \
+				or (a.begins_with("--qa-") and a != "--qa-nodes" and P32.on("tests")):   # (polish32: the qa checks need no --no-title)
 			test = true
 	if args.has("--title") or not test:
 		_hold_intro()
@@ -109,6 +133,19 @@ func _ready() -> void:
 	if args.has("--settings"): get_tree().create_timer(1.2).timeout.connect(func(): open_pause(); _open_settings())
 	if args.has("--settings-test"): get_tree().create_timer(1.2).timeout.connect(_settings_test)
 	if args.has("--continue-test"): get_tree().create_timer(2.0).timeout.connect(_continue_test)
+
+## ux39: this build's ui_accept / ui_cancel carry only Enter / Space / Esc, so pad A never pressed a menu button
+## and pad B never backed out. Add them (once; nothing in play listens to ui_accept / ui_cancel but the menus,
+## the cutscene skip and Gizmart, which already take A as jump).
+static func _pad_ui_actions() -> void:
+	for pair in [["ui_accept", JOY_BUTTON_A], ["ui_cancel", JOY_BUTTON_B]]:
+		if not InputMap.has_action(pair[0]): continue
+		var has := false
+		for ev in InputMap.action_get_events(pair[0]):
+			if ev is InputEventJoypadButton and ev.button_index == pair[1]: has = true
+		if has: continue
+		var j := InputEventJoypadButton.new(); j.button_index = pair[1]; j.device = -1
+		InputMap.action_add_event(pair[0], j)
 
 # ---------------------------------------------------------------- audio buses + settings
 func _ensure_buses() -> void:
@@ -224,7 +261,10 @@ func _input(e: InputEvent) -> void:
 			"pause": close_pause(); get_viewport().set_input_as_handled()
 			"settings": _close_settings(); get_viewport().set_input_as_handled()
 			"moves": _close_moves(); get_viewport().set_input_as_handled()
+			"progress": _close_progress(); get_viewport().set_input_as_handled()
 	elif state == "moves" and _moves_input(e):
+		get_viewport().set_input_as_handled()
+	elif state == "progress" and _progress_input(e):
 		get_viewport().set_input_as_handled()
 	elif e.is_action_pressed("ui_cancel") and not (e is InputEventKey):
 		# pad B backs out (Esc already handled as "pause")
@@ -232,6 +272,7 @@ func _input(e: InputEvent) -> void:
 			"pause": close_pause(); get_viewport().set_input_as_handled()
 			"settings": _close_settings(); get_viewport().set_input_as_handled()
 			"moves": _close_moves(); get_viewport().set_input_as_handled()
+			"progress": _close_progress(); get_viewport().set_input_as_handled()
 
 func _notification(what: int) -> void:
 	# alt-tab / clicking another window always frees the mouse
@@ -336,10 +377,11 @@ func open_pause() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	pause_root.visible = true
 	pause_root.modulate.a = 0.0
-	pause_art.scale = Vector2(0.94, 0.94)
+	var to := Vector2.ONE * _fit(PAUSE_SIZE)
+	pause_art.scale = to * 0.94
 	var tw := pause_root.create_tween().set_parallel()
 	tw.tween_property(pause_root, "modulate:a", 1.0, 0.12)
-	tw.tween_property(pause_art, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(pause_art, "scale", to, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	pause_buttons.get_child(0).grab_focus()
 	Snd.play("pause_in", -4)
 
@@ -374,6 +416,7 @@ func _open_settings() -> void:
 	elif state == "pause": pause_root.visible = false
 	state = "settings"
 	settings_root.visible = true
+	_fit(SETTINGS_SIZE, settings_card)
 	_sync_rows()
 	var first := "difficulty"
 	for a in OS.get_cmdline_user_args(): if a.begins_with("--settings-focus="): first = a.substr(17)   # test shots
@@ -569,17 +612,23 @@ func _build_ui() -> void:
 	pause_buttons.add_child(_button("RESUME", close_pause, "play"))
 	pause_buttons.add_child(_button("SETTINGS", _open_settings, "sliders"))
 	pause_buttons.add_child(_button("MOVES & BOT FILE" if Jobs.rows().is_empty() else "MOVES, BOTS & JOBS", _open_moves, "star"))
+	if P39.on:
+		progress_btn = _button("LEVEL PROGRESS", _open_progress, "washer")
+		pause_buttons.add_child(progress_btn)
 	pause_buttons.add_child(_button("RESTART FROM CHECKPOINT", _restart_checkpoint, "restart"))
 	pause_buttons.add_child(_button("QUIT TO TITLE", _quit_to_title, "home"))
 	if not (ux and OS.has_feature("web")): pause_buttons.add_child(_button("QUIT GAME", func(): Game.save(); get_tree().quit(), "power"))
 	pause_buttons.add_theme_constant_override("separation", 6)
-	for b in pause_buttons.get_children(): (b as Control).custom_minimum_size = Vector2(440, 58)
+	# (seven buttons, on a desktop with QUIT GAME and LEVEL PROGRESS: a little shorter, to fit the backing)
+	var bh := 58.0 if pause_buttons.get_child_count() <= 6 else 52.0
+	if bh < 58.0: pause_buttons.add_theme_constant_override("separation", 4)
+	for b in pause_buttons.get_children(): (b as Control).custom_minimum_size = Vector2(440, bh)
 	# ---- settings ----
 	settings_root = Control.new(); _full(settings_root); settings_root.visible = false; layer.add_child(settings_root)
 	var dim2 := ColorRect.new(); dim2.color = Color(0.0, 0.02, 0.05, 0.65); _full(dim2); dim2.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	settings_root.add_child(dim2)
 	var sp := PanelContainer.new(); sp.add_theme_stylebox_override("panel", _panel_box())
-	_center(sp, Vector2(780, 650)); settings_root.add_child(sp)
+	_center(sp, SETTINGS_SIZE); settings_root.add_child(sp); settings_card = sp
 	sp.draw.connect(_draw_card.bind(sp))
 	var outer := VBoxContainer.new(); outer.add_theme_constant_override("separation", 10); sp.add_child(outer)
 	var st := _label(44, Color(1, 0.72, 0.25)); st.text = "SETTINGS"; st.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; outer.add_child(st)
@@ -625,6 +674,7 @@ func _build_ui() -> void:
 	sh.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; sv.add_child(sh)
 
 	_build_moves()
+	if P39.on: _build_progress()
 
 ## Settings card: an empty box for the margins, with a HUD-style panel drawn behind its rows.
 func _panel_box() -> StyleBox:
@@ -929,7 +979,7 @@ func _build_moves() -> void:
 	var dim := ColorRect.new(); dim.color = Color(0.0, 0.02, 0.05, 0.7); _full(dim); dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	moves_root.add_child(dim)
 	var card := PanelContainer.new(); card.add_theme_stylebox_override("panel", _panel_box())
-	_center(card, Vector2(1180, 690)); moves_root.add_child(card)
+	_center(card, MOVES_SIZE); moves_root.add_child(card); moves_card = card
 	card.draw.connect(_draw_card.bind(card))
 	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 10); card.add_child(v)
 	var top := HBoxContainer.new(); top.add_theme_constant_override("separation", 12); v.add_child(top)
@@ -963,6 +1013,7 @@ func _open_moves() -> void:
 	state = "moves"
 	pause_root.visible = false
 	moves_root.visible = true
+	_fit(MOVES_SIZE, moves_card)
 	_moves_show(moves_tab)
 	Snd.play("ui_select", -6)
 
@@ -1062,6 +1113,8 @@ func _wrap(ci: CanvasItem, s: String, pos: Vector2, width: float, size: int) -> 
 func _bot_rows() -> Array:
 	var out := []
 	for b in BOTS:
+		# foes41: a type this level doesn't field gets no locked "? ? ?" row (it shows once met, on a later level)
+		if b[0] != "crane" and not bot_seen(b[0]) and not Roster.allowed(b[0]): continue
 		var r: Array = b.duplicate(); r[3] = T27.bot_tip(b[0], b[3]); out.append(r)
 	return out
 
@@ -1222,6 +1275,93 @@ func _where_line() -> Array:
 	var here := _finds(i) if i >= 0 else Vector2i.ZERO
 	return [FIND_AREAS[i].name if i >= 0 else "SKYHARBOR", ("FINDS HERE %d/%d" % [here.x, here.y]) if here.y > 0 else "", ("ALL FINDS %d/%d" % [all.x, all.y]) if all.y > 0 else ""]
 
+# ---------------------------------------------------------------- level progress (ux39)
+## how much a card `base` big scales up to fill a touch screen of virtual size `vs` (1 on keys / pad screens,
+## and never more than 1.4): at 844x390 the pause card grows x1.35 and the progress page x1.22
+func fit_scale(base: Vector2, vs := Vector2.ZERO) -> float:
+	if vs == Vector2.ZERO: vs = get_viewport().get_visible_rect().size
+	return clampf(minf(vs.x * 0.96 / base.x, vs.y * 0.97 / base.y), 1.0, 1.4)
+
+## scales a centred card up on touch screens (ux39); returns the scale
+func _fit(base: Vector2, c: Control = null) -> float:
+	var sc := fit_scale(base) if P39.on and preload("res://scripts/device.gd").touch() else 1.0
+	if c:
+		c.pivot_offset = base * 0.5
+		c.scale = Vector2.ONE * sc
+	return sc
+
+## what progress39.rows() needs from the menus: the finds (FIND_AREAS) in all and where Vesk is
+func progress_ctx() -> Dictionary:
+	return { finds = func(): return _finds(-1),
+		here = func():
+			var i := _area_at(Game.player.global_position) if Game.player else -1
+			return [FIND_AREAS[i].name, _finds(i)] if i >= 0 else [] }
+
+func _build_progress() -> void:
+	progress_root = Control.new(); _full(progress_root); progress_root.visible = false; layer.add_child(progress_root)
+	var dim := ColorRect.new(); dim.color = Color(0.0, 0.02, 0.05, 0.7); _full(dim); dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	progress_root.add_child(dim)
+	var card := PanelContainer.new(); card.add_theme_stylebox_override("panel", _panel_box())
+	_center(card, PROGRESS_SIZE); progress_root.add_child(card); progress_card = card
+	card.draw.connect(_draw_card.bind(card))
+	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 8); card.add_child(v)
+	var top := HBoxContainer.new(); top.add_theme_constant_override("separation", 12); v.add_child(top)
+	progress_head = Control.new(); progress_head.custom_minimum_size = Vector2(800, 62)
+	progress_head.size_flags_horizontal = Control.SIZE_EXPAND_FILL; progress_head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	progress_head.draw.connect(_draw_progress_head)
+	top.add_child(progress_head)
+	var back := _button("BACK", _close_progress, "home"); back.custom_minimum_size = Vector2(240, 62); top.add_child(back)
+	progress_scroll = ScrollContainer.new(); progress_scroll.custom_minimum_size = Vector2(1090, 5 * P39.ROW_H + 4 * 8)
+	progress_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	progress_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.add_child(progress_scroll)
+	progress_list = VBoxContainer.new(); progress_list.add_theme_constant_override("separation", 8)
+	progress_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	progress_scroll.add_child(progress_list)
+	progress_hint = _label(20, Color(0.8, 0.88, 0.95, 0.85), false)
+	progress_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(progress_hint)
+
+func _draw_progress_head() -> void:
+	var ci := progress_head
+	var d := P39.level_def()
+	var nm := str(d.get("name", "SKYHARBOR"))
+	HD.badge(ci, Vector2(30, 31), 24, GOLD)
+	HD.icon(ci, "washer", Vector2(30, 31), 15, GOLD, 1.0, 0.0)
+	var w := HD.text(ci, font, Vector2(68, 40), "LEVEL %d  ·  %s" % [int(d.get("num", 1)), nm], 38, Color(1, 0.86, 0.45), 0, 8)
+	HD.text(ci, body, Vector2(76 + w, 40), "What's here, and what waits for later", 20, Color(0.85, 0.92, 1.0), 0, 4)
+
+func _open_progress() -> void:
+	if state != "pause": return
+	state = "progress"
+	pause_root.visible = false
+	progress_root.visible = true
+	_fit(PROGRESS_SIZE, progress_card)
+	_progress_fill()
+	(progress_head.get_parent().get_child(1) as Button).grab_focus()
+	Snd.play("ui_select", -6)
+
+func _close_progress() -> void:
+	if state != "progress": return
+	progress_root.visible = false
+	state = "pause"; pause_root.visible = true; progress_btn.grab_focus()
+	Snd.play("ui_back", -6)
+
+func _progress_fill() -> void:
+	progress_hint.text = _hint("Up / down or mouse wheel: scroll    Esc: back", "Up / down: scroll    B: back", "Drag to scroll    BACK to return")
+	for c in progress_list.get_children(): progress_list.remove_child(c); c.queue_free()
+	for r in P39.rows(progress_ctx()):
+		var row := Control.new(); row.custom_minimum_size = Vector2(1080, P39.ROW_H)
+		row.mouse_filter = Control.MOUSE_FILTER_PASS   # drags fall through to the scroll (touch)
+		row.set_meta("title", r.title)
+		row.draw.connect(func(): row.set_meta("fits", P39.draw_row(row, row.size, r, font, body, ui_t)))
+		progress_list.add_child(row)
+	progress_scroll.scroll_vertical = 0
+
+func _progress_input(e: InputEvent) -> bool:
+	if e.is_action_pressed("ui_down"): progress_scroll.scroll_vertical += 96; return true
+	if e.is_action_pressed("ui_up"): progress_scroll.scroll_vertical -= 96; return true
+	return false
+
 # ---------------------------------------------------------------- device-aware hints (UX pass)
 func _touch() -> bool:
 	return ui_dev == 2
@@ -1245,6 +1385,7 @@ func _refresh_hints() -> void:
 		"Up / down to choose    left / right to change    B to go back",
 		"Tap a value to change it (its left end steps back)    Drag to scroll    BACK when done")
 	if state == "moves": _moves_show(moves_tab)
+	if state == "progress": _progress_fill()
 
 ## the title's line under the buttons: where Continue picks up, or that there is nothing to continue
 func _title_info_text() -> String:

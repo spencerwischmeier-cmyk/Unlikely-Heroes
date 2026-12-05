@@ -24,6 +24,7 @@ extends Node
 const Teach := preload("res://scripts/systems/teach.gd")
 const HintDev := preload("res://scripts/level/hint_devices.gd")
 const HD := preload("res://scripts/ui/hud_draw.gd")
+const A35 := preload("res://scripts/audio35.gd")
 
 static var _args := OS.get_cmdline_user_args()
 static var off: bool = _args.has("--no-teach27")
@@ -247,6 +248,7 @@ func _card(what: String) -> void:
 	var show := func():
 		last_card = t; pending_until = -1.0; shown.append(key)
 		Game.hud.toast(title, sub, col, 4.0, icon)
+		A35.hint_card()     # audio35: a soft card flip and chime
 		return 4.5
 	Teach.request(key, show, { prio = 2, ttl = TTL, dur = 4.5, fight_ok = true, talk_ok = true })
 

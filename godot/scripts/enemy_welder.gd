@@ -163,8 +163,8 @@ func _physics_process(dt: float) -> void:
 		"aim":
 			# hold still, torch flaring, mask down
 			var k := 1.0 - clampf(st_t / AIM_T, 0.0, 1.0)
-			tip_mat.emission_energy_multiplier = 2.0 + k * 5.0
-			if tip_light: tip_light.light_energy = k * 2.5
+			Game.glow(tip_mat, 2.0 + k * 5.0)
+			if tip_light: Game.light(tip_light, k * 2.5)
 			if st_t <= 0.0: _spit()
 		"weld":
 			# leans after its bead, torch pointed at it
@@ -247,7 +247,7 @@ func _start_aim(pp: Vector3, again := false) -> void:
 func _spit() -> void:
 	state = "weld"; st_t = 3.0
 	heat = mini(HEAT_MAX, heat + 1)
-	tip_mat.emission_energy_multiplier = 3.0
+	Game.glow_to(tip_mat, 3.0)
 	if tip_light: tip_light.light_energy = 1.0
 	FX.sparks(tip.global_position, Color(0.7, 0.9, 1.0), 10, 5.0)
 	velocity -= (seam_a - global_position).normalized() * 1.2     # recoil
@@ -265,7 +265,7 @@ func _release_aim() -> void:
 	visor.emission = Color(1, 0.62, 0.15); eyes[0].color = Color(1, 0.62, 0.15)
 	mask.rotation.x = 0.0
 	if tip_light: tip_light.light_energy = 0.0
-	tip_mat.emission_energy_multiplier = 2.0
+	Game.glow_to(tip_mat, 2.0)
 
 func _animate(dt: float) -> void:
 	var fast := 1.0 if state != "vent" else 0.35

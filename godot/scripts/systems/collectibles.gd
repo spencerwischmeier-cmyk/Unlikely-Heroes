@@ -2,11 +2,17 @@ extends Node
 ## Collectibles at Game.level.pickup_spots: Lucky Washers (spinning gold washers with a sparkle) and
 ## Pink Slip Pages. Walk into one to collect it (Game.collect(kind, id), saved). Also tracks the
 ## Gripe "Return to Sender": knock 10 Scrap Rollers back into other bots with the wrench.
-## A toast on the HUD shows each find. Debug: --collect-test drops a washer in front of Vesk.
+## A spot with `lock = <id>` stays out until that gadget lock is open (locks36, scripts/level/gadget_locks.gd).
+## A toast on the HUD shows each find. Debug: --collect-test drops a washer in front of Vesk (a screenshot helper:
+## it never quits, so pair it with --shot=<png> --frames=<n>, or the run goes on until killed).
 
+const GadgetLocks := preload("res://scripts/level/gadget_locks.gd")
 const GRIPE_GOAL := 10
+## name, desc (the toast), joke (the progress page's line, ux39), done (after), goal, level (the planet it belongs to)
 const GRIPES := {
-	"return_to_sender": { name = "RETURN TO SENDER", desc = "Wrench %d Scrap Rollers back into other bots" % GRIPE_GOAL },
+	"return_to_sender": { name = "RETURN TO SENDER", desc = "Wrench %d Scrap Rollers back into other bots" % GRIPE_GOAL,
+		joke = "Grudd keeps mailing you Scrap Rollers. Wrench %d back. Postage due." % GRIPE_GOAL,
+		done = "%d rollers returned, no postage paid." % GRIPE_GOAL, goal = GRIPE_GOAL, level = "skyharbor" },
 }
 const RADIUS := 1.3
 
@@ -35,6 +41,7 @@ func _place() -> void:
 	if not (spots is Array): return
 	for s in spots:
 		if Game.is_collected(s.kind, s.id) or s.get("reward", false): continue   # reward: handed out by a side job (systems/side_jobs.gd)
+		if s.has("lock") and not GadgetLocks.is_open(s.lock): continue   # behind a gadget lock (systems/gadget_locks.gd drops it once open)
 		_spawn(s.kind, s.id, s.pos)
 
 func _spawn(kind: String, id: String, pos: Vector3) -> void:
@@ -137,16 +144,23 @@ func gripe_count(id: String) -> int:
 func _on_bot_killed(bot: Node, _pos: Vector3, kind: String) -> void:
 	if not (kind in ["roller", "crew_roller"]): return
 	if bot == null or not bot.get_meta("returned_to_sender", false): return
-	var id := "return_to_sender"
+	add_gripe("return_to_sender")
+
+## one more toward a Gripe (saved with the next save); at its goal it is collected and celebrated
+func add_gripe(id: String) -> void:
 	if Game.is_collected("gripe", id): return
+	var goal := int(GRIPES[id].get("goal", GRIPE_GOAL))
 	var g = Game.data.get("gripes", {})
 	if not (g is Dictionary): g = {}
 	var n := int(g.get(id, 0)) + 1
 	g[id] = n; Game.data["gripes"] = g
-	if n >= GRIPE_GOAL:
+	if n >= goal:
 		Game.collect("gripe", id)
-		if Game.hud and Game.hud.has_method("toast"):
-			Game.hud.toast("GRIPE: %s" % GRIPES[id].name, "Complete! %d rollers returned, no postage paid." % GRIPE_GOAL, Color(0.6, 1, 0.5), 5.0)
-		Snd.play("checkpoint", -2, 0.0, 0.0)
+		var p39 := get_parent().get_node_or_null("Progress39")
+		if p39 and p39.active(): p39.gripe_done(id)   # ux39: the postcard and its stamp
+		else:
+			if Game.hud and Game.hud.has_method("toast"):
+				Game.hud.toast("GRIPE: %s" % GRIPES[id].name, "Complete! %d rollers returned, no postage paid." % goal, Color(0.6, 1, 0.5), 5.0)
+			Snd.play("checkpoint", -2, 0.0, 0.0)
 	elif Game.hud and Game.hud.has_method("toast_small"):
-		Game.hud.toast_small("RETURN TO SENDER  %d/%d" % [n, GRIPE_GOAL], Color(0.6, 1, 0.5))
+		Game.hud.toast_small("%s  %d/%d" % [GRIPES[id].name, n, goal], Color(0.6, 1, 0.5))

@@ -43,6 +43,9 @@ in final coordinates:
   the spire climb), the mast loudspeaker's "shift two" call on the pylon top, Dodger's voiced Container Row pit stop
   line, and the yard's ambient PA held back until the dish is aligned; `--no-mast22`,
   `--no-m22-pylon|dish|mastpa|pitline|yardpa`
+- `w_locks36.gd` the gadget locks (scripts/level/gadget_locks.gd, systems/gadget_locks.gd): the Savings & Loan vault on the
+  Dock Plaza, padlocked for the Pulse Key, with a barred window onto its Pink Slip Page and Chrome Nibs; `--no-locks36`,
+  `--lock-test`, `--at=vault|vault_window`
 - `w_secrets.gd` optional traversal secrets (wall-kick flue, slide-under sign, twin-line rail hop, pop line),
   each with a cache and a washer; `--no-secrets` leaves them out
 - `x_chaos.gd`   panic leftovers scattered inside the areas (`layout/scatter.gd` checks each against the geometry)
@@ -66,6 +69,9 @@ in final coordinates:
   bridges' look; open at the bridges, the walk to the Sorting Works and the junk raft's long jump), Pier B/C grind-rail
   mouths cut to 2.8 m, and the Crane Yard pallet and Relay Pylon lift wait at their stops so their gates stay up
   longer; `--no-edges28`
+- `x_phone29.gd` phones only: the railing pieces of the geo23/geo26/edges28 passes merged into one mesh per material per
+  32 m cell per root (junkyard rope rails before the kitbash retrofit, with a world-mapped fibre texture), so they
+  neither sit in memory as ~780 nodes nor cost a draw each; `--no-rail-merge`, master `--no-phone29`
 - `zz_panic.gd`  citizens, air traffic, evacuation, sirens
 - `zz_wayfind.gd` wayfinding route cues: painted chevrons, bunting, amber glints on hooks/rail starts (no colliders;
   the beacons and Dodger's glance live in `systems/wayfinding.gd`), `--no-wayfinding`

@@ -325,7 +325,7 @@ func _physics_process(dt: float) -> void:
 			guard_yaw = rotate_toward(guard_yaw, want_yaw, TURN * 1.5 * dt)
 			wind_k = 1.0 - clampf(st_t / WIND_T, 0.0, 1.0)
 			mag_mat.emission = Color(0.4, 0.75, 1.0).lerp(Color(1.0, 0.25, 0.1), wind_k)
-			mag_mat.emission_energy_multiplier = 1.5 + wind_k * 3.5 + sin(t * 30.0) * wind_k
+			Game.glow(mag_mat, 1.5 + wind_k * 3.5 + sin(t * 30.0) * wind_k)
 			if st_t > LOCK_T: _aim_rings(pp)
 			if st_t <= 0.0: _toss()
 		"bare", "dazed":
@@ -345,7 +345,7 @@ func _physics_process(dt: float) -> void:
 				if held() == 0: _go_naked()
 				else:
 					state = "guard"; st_t = randf_range(2.6, 3.8)
-					mag_mat.emission = Color(0.4, 0.75, 1.0); mag_mat.emission_energy_multiplier = 1.5
+					mag_mat.emission = Color(0.4, 0.75, 1.0); Game.glow_to(mag_mat, 1.5)
 					pop = maxf(pop, 0.6)     # a happy little squish: got its stuff back
 					Snd.at("hz_magnet_clang" if Snd.has_sound("hz_magnet_clang") else "os_clank", center(), -6, 0.1, 0.05)
 		"naked":
@@ -370,7 +370,7 @@ func _physics_process(dt: float) -> void:
 func _go_naked() -> void:
 	if state == "naked": return
 	state = "naked"
-	mag_mat.emission_energy_multiplier = 0.3
+	Game.glow_to(mag_mat, 0.3)
 	if Engine.has_meta("et_log"): print("[hoarder] naked")
 	if combat: combat.float_text(center() + Vector3(0, 1.0, 0), "MY STUFF!", Color(1.0, 0.85, 0.4), 40)
 
@@ -411,7 +411,7 @@ func _toss() -> void:
 		if land.y > -1e6: (p.ring as Node3D).global_position = land + Vector3(0, 0.06, 0)
 		n += 1
 	state = "bare"; st_t = BARE_T; strafe_t = 0.9; tosses += 1
-	mag_mat.emission = Color(0.5, 0.6, 0.7); mag_mat.emission_energy_multiplier = 0.4
+	mag_mat.emission = Color(0.5, 0.6, 0.7); Game.glow_to(mag_mat, 0.4)
 	pop = 1.0
 	velocity -= _fwd() * 1.5
 	_release_aim()
@@ -425,7 +425,7 @@ func _release_aim() -> void:
 ## Pull the scrap back. Any piece Vesk is standing next to gets stamped flat instead.
 func _start_pull(pp: Vector3) -> void:
 	state = "pull"; st_t = PULL_T
-	mag_mat.emission = Color(0.4, 0.75, 1.0); mag_mat.emission_energy_multiplier = 3.0
+	mag_mat.emission = Color(0.4, 0.75, 1.0); Game.glow_to(mag_mat, 3.0)
 	var crushed := 0
 	for p in plates:
 		if p.st != "lie": continue
@@ -594,7 +594,7 @@ func _animate(dt: float) -> void:
 		arm.rotation.x = lerpf(arm.rotation.x, lift, 1.0 - exp(-8.0 * dt))
 	eye_open = 0.45 if state in ["bare", "dazed"] else (0.6 if state == "wind" else 1.0)
 	if state == "naked": eye_open = 1.0 + sin(t * 11.0) * 0.1
-	if state in ["dazed", "bare"] and mag_mat: mag_mat.emission_energy_multiplier = 0.3 + absf(sin(t * 13.0)) * 0.5
+	if state in ["dazed", "bare"] and mag_mat: Game.glow(mag_mat, 0.3 + absf(sin(t * 13.0)) * 0.5)
 
 func die(self_destruct := false) -> void:
 	if not dead and not self_destruct and state in ["bare", "dazed"]: Game.combat_event.emit("hoarder_bare_kill", center())

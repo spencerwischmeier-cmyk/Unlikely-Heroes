@@ -17,7 +17,19 @@ extends Node3D
 ## pivot the boom hangs from (over the shoulder, plus look-ahead) is kept out of walls and low ceilings beside
 ## Vesk, so the lens can't end up inside a wall he is standing against (one probe cast a frame)
 
+## rails31 (`--no-rails31-cam`): on a short, wide screen (a phone held sideways, 844x390) the opening shot
+## had a dark girder across its top third and Vesk low behind the weapon card. Until Dodger is found (the
+## first story zone, junk_crash) such screens get a higher camera looking down a little more, so Vesk sits
+## higher in the frame and the girder leaves the top. Eases out once that zone is done. Desktop shapes
+## (16:9, 16:10) are untouched.
+
 const Device := preload("res://scripts/device.gd")
+const R31 := preload("res://scripts/systems/rails31.gd")
+var _r31_on := R31.on("cam")
+var _r31_small := Device.phone() or Device.touch()
+var r31_k := 0.0                 # 0..1 weight of the phone opening framing
+const R31_PITCH := -0.2
+const R31_BOOM := 0.9
 const C24 := preload("res://scripts/combat24.gd")
 
 var target: Node3D
@@ -426,11 +438,13 @@ func update(dt: float, p) -> void:
 		if not (p.grounded or p.riding) and p.velocity.y < -8.0 and fall > 2.5 and p.aim_hold <= 0.0 and Game.shake_scale > 0.0:
 			tilt_to = -0.16 * clampf((fall - 2.5) / 4.0, 0.0, 1.0)
 		_tilt = _spring(_tilt, tilt_to, 4.0, dt)
-		pitch_node.rotation = Vector3(pitch + _tilt.x + extra_pitch, 0, 0)
-		arm.spring_length = _boom(dt, 4.3 - maxf(0.0, pitch) * 2.4 + _zoom.x + extra_boom)
+		if _r31_on: _r31_frame(dt)
+		pitch_node.rotation = Vector3(pitch + _tilt.x + extra_pitch + R31_PITCH * r31_k, 0, 0)
+		arm.spring_length = _boom(dt, 4.3 - maxf(0.0, pitch) * 2.4 + _zoom.x + extra_boom + R31_BOOM * r31_k)
 	else:
-		pitch_node.rotation = Vector3(pitch + extra_pitch, 0, 0)
-		arm.spring_length = _boom(dt, 4.3 - maxf(0.0, pitch) * 2.4 + extra_boom)
+		if _r31_on: _r31_frame(dt)
+		pitch_node.rotation = Vector3(pitch + extra_pitch + R31_PITCH * r31_k, 0, 0)
+		arm.spring_length = _boom(dt, 4.3 - maxf(0.0, pitch) * 2.4 + extra_boom + R31_BOOM * r31_k)
 	var speed_fov := clampf((hv.length() - 9.0) / 8.0, 0.0, 1.0) * 8.0
 	fov_kick = lerpf(fov_kick, speed_fov, 1.0 - exp(-4.0 * dt))
 	camera.fov = 58.0 + fov_kick + extra_fov
@@ -498,3 +512,12 @@ func _assist_target(cone: float, rng: float) -> Node3D:
 		var q := PhysicsRayQueryParameters3D.create(from, best.center()); q.collision_mask = 1
 		if get_world_3d().direct_space_state.intersect_ray(q): return null
 	return best
+
+## rails31: the phone opening framing's weight (see the header)
+func _r31_frame(dt: float) -> void:
+	var want := 0.0
+	var vs := get_viewport().get_visible_rect().size
+	# wide and short: a phone or touch screen sideways, or any window under 600 px tall (not a 21:9 monitor)
+	if vs.y > 0.0 and vs.x / vs.y >= 1.9 and (_r31_small or vs.y < 600.0) and Game.story and Game.story.has_method("current_id") and Game.story.current_id() == "junk_crash":
+		want = 1.0
+	r31_k = move_toward(r31_k, want, dt * (2.0 if want > r31_k else 0.7))

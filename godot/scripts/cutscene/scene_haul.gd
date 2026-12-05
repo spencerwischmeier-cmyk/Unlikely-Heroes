@@ -14,9 +14,12 @@ extends RefCounted
 ## lines then play in-game) or `--no-beat-haul` / `--no-story30` (no beat at all).
 
 const Props := preload("res://scripts/cutscene/props.gd")
+const P32 := preload("res://scripts/polish32.gd")
+const A35 := preload("res://scripts/audio35.gd")   # audio35: the crews' trundle and their loads (`--no-audio35`: as before)
 const KINDS := ["bench", "lamp", "sign", "clock", "planter"]
 var C: Node
 var haulers: Array = []
+var trundle: AudioStreamPlayer3D = null
 
 func run() -> void:
 	var U := Vector3.UP
@@ -24,6 +27,9 @@ func run() -> void:
 	var pr: Rect2 = C.island_rect("promenade", Rect2(-56, -40, 6, 26))
 	var py: float = C.island_center("promenade", Vector3(0, 8.8, 0)).y
 	var stand := Vector3(pr.end.x - 1.1, py, pr.position.y + pr.size.y * 0.40)
+	# polish32 (`--no-polish32-haul`): that spot was 0.7 m from a promenade lamp pole, which then stood between
+	# the camera and Vesk in the close shots; he stops 2.6 m further south along the rail, clear of it
+	if P32.on("haul"): stand.z += 2.6
 	var ap: Rect2 = C.island_rect("yard_approach", Rect2(-14, -6, 8, 15))
 	var lane_x := ap.get_center().x
 	var lane_a := Vector3(lane_x, 0.0, ap.end.y + 4.0)      # south end (toward the plaza)
@@ -48,6 +54,8 @@ func run() -> void:
 		var cargo: Node3D = h.get_node("Cargo")
 		for k in 12: C.tw(cargo, "position:y", 1.25 + (0.08 if k % 2 == 0 else 0.0), 0.55, k * 0.55)
 	Snd.loop("wind_loop", true, -12)
+	# audio35: the file of crews trundles by (a loop riding on the middle hauler; the camera is 10-30 m off)
+	if A35.has("a35_haul_trundle"): trundle = Snd.loop3("a35_haul_trundle", haulers[2], 4.0, 14.0, 80.0)
 
 	# 1. over Vesk's shoulder at the rail: the line of crews down below, tiny, crossing the frame
 	var ots := stand - look * 2.4 + side * 1.2 + U * 2.3
@@ -59,11 +67,13 @@ func run() -> void:
 	var tele := stand + look * 0.3 + side * 0.4 + U * 3.4
 	C.cut(tele, haulers[1].global_position + U * 1.0, 8.0)
 	C.look_node = haulers[2]; C.look_off = U * 1.1
-	C.fx(func(): Snd.at("lift_move", mid, -10))
+	if A35.has("a35_haul_load"): C.fx(func(): Snd.at("a35_haul_load", haulers[2].global_position + U * 1.3, 0, 0.05, 1.0))
+	else: C.fx(func(): Snd.at("lift_move", mid, -10))
 	var l1: float = C.say_async("s30_haul_1")
 	await C.wait(maxf(3.2, l1 * 0.6))
 	# 3. Dodger leans in beside Vesk's head (the crews over their shoulders)
-	C.cut(head + side * 1.6 + look * 1.7 + U * 0.3, (head + dpos) * 0.5, 38.0)
+	if P32.on("haul"): C.cut(head + side * 1.0 + look * 2.0 + U * 0.1, (head + dpos) * 0.5 + side * 0.15, 40.0)   # (clear of the hedge)
+	else: C.cut(head + side * 1.6 + look * 1.7 + U * 0.3, (head + dpos) * 0.5, 38.0)
 	dodger.look_target = vesk
 	await C.wait(maxf(0.4, l1 * 0.4 + 0.3))
 	# 4. Vesk, from out over the drop: he watches them go
@@ -88,4 +98,6 @@ func run() -> void:
 	await C.wait(0.55)
 
 func cleanup() -> void:
+	if is_instance_valid(trundle): trundle.queue_free()
+	trundle = null
 	haulers.clear()

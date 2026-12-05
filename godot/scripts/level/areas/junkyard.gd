@@ -15,7 +15,10 @@ extends RefCounted
 
 const M := preload("res://scripts/mats.gd")
 const JK := preload("res://scripts/level/junkyard/junk_kit.gd")
+const P32 := preload("res://scripts/polish32.gd")
+const Device := preload("res://scripts/device.gd")
 const Life := preload("res://scripts/level/junkyard/junk_life.gd")
+const Env42 := preload("res://scripts/level/junkyard/env42.gd")
 
 const HEAP := Rect2(-46, 68, 22, 32)
 const HULL := Rect2(24, 68, 22, 32)
@@ -47,6 +50,7 @@ static func build(L) -> void:
 	_hull_dock(L, B, rng, life)
 	_lookout(L, B, rng, life)
 	_vista(L, B, rng, life)
+	Env42.build(L, B, life)     # env42 (`--no-env42`): south lip guard, first-view dressing, ambient life
 	B.flush(L, JK)
 	_chatter(L, life)
 	L.debug_spots["junk_home"] = [Vector3(1.0, 0.1, 111.0), PI]
@@ -111,12 +115,16 @@ static func _yard(L, B, rng: RandomNumberGenerator, life) -> void:
 	for c in arch.get_children(): if c is MeshInstance3D and (c.mesh as BoxMesh).size.y > 5.0: c.visible = false   # pillars do the holding
 	for x in [-4.2, -1.4, 1.4, 4.2]: B.add("ball", "bulb", JK.xform(Vector3(x, 6.6, 68.25), Vector3.ZERO, Vector3.ONE * 0.2))
 	# hanging chains and a hook off the porch roofline beam, and tools on the wall
-	var beam: MeshInstance3D = L.box(Vector3(0, 3.35, 90.8), Vector3(12.6, 0.22, 0.22), JK.mat("dark"), false)
+	# polish32 (`--no-polish32-cam`): on phones (and touch screens: the short wide frame of rails31's opening
+	# framing) the beam still crossed the top of the first shot as a dark line; there it sits 1.2 m higher on
+	# taller posts, above the frame. Desktop keeps it as it was.
+	var by := 1.2 if P32.on("cam") and (Device.phone() or Device.touch()) else 0.0
+	var beam: MeshInstance3D = L.box(Vector3(0, 3.35 + by, 90.8), Vector3(12.6, 0.22, 0.22), JK.mat("dark"), false)
 	beam.name = "PorchBeam"
-	for p in [Vector3(-4.2, 3.24, 90.8), Vector3(4.6, 3.24, 90.8)]:
+	for p in [Vector3(-4.2, 3.24 + by, 90.8), Vector3(4.6, 3.24 + by, 90.8)]:
 		var end := JK.chain(B, p, 0.9)
 		B.add("gear", "scrap", JK.xform(end + Vector3(0, -0.1, 0), Vector3(PI / 2, 0, 0), Vector3.ONE * 0.5), JK.YELLOW)
-	for x in [-5.6, 5.6]: L.cyl(Vector3(x, 2.35, 90.8), 0.1, 0.1, 2.0, JK.mat("wood"), 8)
+	for x in [-5.6, 5.6]: L.cyl(Vector3(x, 2.35 + by * 0.5, 90.8), 0.1, 0.1, 2.0 + by, JK.mat("wood"), 8)
 	# a few kit props for density
 	L.prop("crate_small", Vector3(16.8, 0, 79.6 + 3.2), 0.4)
 	L.prop("barrel", Vector3(-16.9, 0, 75.4), 0.0)

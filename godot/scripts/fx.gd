@@ -136,6 +136,7 @@ func explosion(pos: Vector3, scale := 1.0, chunk_mats: Array = []) -> void:
 	c.angular_velocity_min = -720; c.angular_velocity_max = 720
 	c.particle_flag_rotate_y = true
 	if _lite_fx and preload("res://scripts/device.gd").phone(): ring(pos, Color(1, 0.7, 0.3), scale); return   # no flash light on phones
+	if Game.calm(): ring(pos, Color(1, 0.7, 0.3), scale); return   # intro37: reduced flashing has no flash light either
 	var light := OmniLight3D.new(); light.light_color = Color(1, 0.6, 0.25); light.light_energy = 8.0 * scale; light.omni_range = 9 * scale
 	add_child(light); light.global_position = pos
 	var tw := create_tween(); tw.tween_property(light, "light_energy", 0.0, 0.35); tw.tween_callback(light.queue_free)
@@ -190,7 +191,7 @@ func hit_sparks(pos: Vector3, dir: Vector3, color := Color(1, 0.85, 0.5), n := 1
 ## in `color` and a couple of small pops just after.
 func death_burst(pos: Vector3, scale := 1.0, chunk_mats: Array = [], color := Color(1, 0.55, 0.2)) -> void:
 	explosion(pos, scale, chunk_mats)
-	_emit(pos, _fire_mesh, _bill(Color(1, 1, 1), 5.0), 1, 0.1, Vector2.ZERO, Vector3.ZERO, Vector2(4.0, 4.0) * scale)
+	if not Game.calm(): _emit(pos, _fire_mesh, _bill(Color(1, 1, 1), 5.0), 1, 0.1, Vector2.ZERO, Vector3.ZERO, Vector2(4.0, 4.0) * scale)   # (the white pop: not with reduced flashing)
 	_emit(pos, _spark_mesh, _bill(color, 4.0), 30, 0.5, Vector2(6, 14) * scale, Vector3(0, -6, 0), Vector2(0.8, 1.8), 100, Vector3.UP)
 	ring(pos + Vector3(0, -0.3, 0), color, scale * 1.4)
 	for i in 2:

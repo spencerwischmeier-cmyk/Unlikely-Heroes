@@ -32,7 +32,9 @@ signal weapon_xp(id: String, level: int, frac: float)
 signal weapon_level_up(id: String, level: int)
 
 const C24 := preload("res://scripts/combat24.gd")
+const A35 := preload("res://scripts/audio35.gd")   # audio35 (`--no-audio35`)
 const W25 := preload("res://scripts/weapons25.gd")
+const G38Curve := preload("res://scripts/level/difficulty_curve.gd")   # gentle38: per-level / per-zone curve (`--no-gentle38`)
 const _BASE_HULL := 8   # Normal's hull; internal: read max_hull, which follows the difficulty
 ## Difficulty (Game.difficulty): enemy damage multiplier (fractions carry over between hits), how far
 ## apart enemy shots are spaced and how many bots may aim at once, the hull size, and whether reaching
@@ -120,6 +122,14 @@ var lock_full_t := 0.0
 var hive_hold := 0.0             # held time since the last volley
 var hive_first := false          # this hold's opening volley hasn't gone out yet (it waits out the cooldown)
 const LOCK_START := 0.28
+# foes41 tap buffer (`--no-tap-buffer`): a quick tap of the Scatter Bloom, Thump Lobber or Seeker Hive that lands
+# while the weapon is still cycling (its refire cooldown, or the quick-draw after a swap) used to be lost when it was
+# let go before the cooldown ran out (a Hive tap 0.1 s after a swap, or tapping in rhythm a hair early). Now a tap
+# up to TAP_BUFFER s before the weapon is ready fires as soon as it is.
+const TAP_BUFFER := 0.35
+var tap_buf := 0.0
+var no_tap_buffer := OS.get_cmdline_user_args().has("--no-tap-buffer")
+var tap_buffered := 0            # (counts for the weapon test)
 const LOCK_MAX := [3, 4, 4, 5, 7]
 var lance_mat: StandardMaterial3D
 var bomb_band: TorusMesh
@@ -268,13 +278,16 @@ func owned_weapons() -> Array:
 
 func equip(id: String) -> bool:
 	if not usable(id) or id == current: return false
+	tap_buf = 0.0
 	if C24.quick_draw:
 		# combat24: each weapon keeps its own refire timer; the one coming out is ready in 0.12 s at most
 		var now := Time.get_ticks_msec()
 		ready_ms[current] = now + int(maxf(cool, 0.0) * 1000.0)
 		current = id
+		var carried := cool     # what the old shared timer would have carried over
 		cool = clampf((int(ready_ms.get(id, 0)) - now) / 1000.0, 0.12, 2.0)
 		C24.stats.swaps += 1
+		A35.quick_draw(maxf(carried, 0.15) - cool)     # audio35: a holster click when the swap saved a reload
 	else:
 		current = id; cool = maxf(cool, 0.15)
 	Game.data["weapon"] = current
@@ -359,7 +372,7 @@ func try_fire(dt: float, want: bool, muzzle: Vector3, aim_point: Vector3, aim_di
 	elif not (want and current == "arc_lancer") or cool > 0.0:
 		heat = maxf(0.0, heat - dt * (0.5 if cool < -0.4 or current != "arc_lancer" else 0.1))
 	if wheel_open or Game.input_locked:
-		locks.clear(); hive_hold = 0.0
+		locks.clear(); hive_hold = 0.0; tap_buf = 0.0
 		return false
 	var dir := (aim_point - muzzle).normalized()
 	if dir.dot(aim_dir) < 0.3: dir = aim_dir
@@ -367,11 +380,18 @@ func try_fire(dt: float, want: bool, muzzle: Vector3, aim_point: Vector3, aim_di
 		"arc_lancer":
 			if released and _vent_ok(held_before): return _fire_vent(muzzle, dir)
 		"thump_lobber":
-			if pressed and _airburst(): return false
-		"seeker_hive":
-			var r := _hive_lock(dt, want, pressed, released, muzzle, dir)
-			if r >= 0: return r == 1
-	if not want or cool > 0.0: return false
+			if pressed and _airburst(): tap_buf = 0.0; return false
+	# (tap buffer: a press while cycling is kept for the rest of the cooldown, if that is short; a hold fires anyway)
+	if no_tap_buffer or current == "arc_lancer": tap_buf = 0.0
+	elif pressed and cool > 0.0 and cool <= TAP_BUFFER: tap_buf = cool + 0.05
+	elif want and cool <= 0.0: tap_buf = 0.0      # held until ready: the plain path below fires it
+	else: tap_buf = maxf(tap_buf - dt, 0.0)
+	var buffered := tap_buf > 0.0 and not want and cool <= 0.0
+	if buffered: tap_buf = 0.0; tap_buffered += 1
+	if current == "seeker_hive" and not buffered:
+		var r := _hive_lock(dt, want, pressed, released, muzzle, dir)
+		if r >= 0: return r == 1
+	if not (want or buffered) or cool > 0.0: return false
 	match current:
 		"arc_lancer": return _fire_lancer(muzzle, dir)
 		"scatter_bloom", "thump_lobber", "seeker_hive":
@@ -882,8 +902,8 @@ func claim_aim(who: Node3D, dur: float) -> bool:
 	var waited: float = (now - aim_wait[id]) / 1000.0
 	# low on hull: one shooter at a time, so a bad moment can be fought out of instead of piling on
 	var d := diff()
-	var gap := int(SHOT_GAP * float(d.gap) * 1000.0)
-	var cap := 1 if hull <= 2 else int(d.aimers)
+	var gap := int(SHOT_GAP * float(d.gap) * G38Curve.gap() * 1000.0)
+	var cap := 1 if hull <= 2 else G38Curve.aimers(int(d.aimers))
 	var ok := aimers.size() < cap and now - last_shot_ms > gap
 	var ends := now + int(dur * 1000.0)
 	for k in aimers: if absi(aimers[k] - ends) < gap: ok = false   # would fire on the same beat
@@ -948,8 +968,10 @@ func hurt_player(n: int, from = null, force := false) -> void:
 	if (invuln > 0.0 and not force) or hull <= 0: return
 	if Engine.has_meta("et_log"): print("[hurt-src] ", get_stack().slice(1, 3).map(func(f): return "%s:%d" % [f.function, f.line]))
 	var d := diff()
-	if float(d.dmg) != 1.0:
-		var f: float = n * float(d.dmg) + dmg_carry
+	# gentle38: the level's difficulty curve scales enemy hits (not forced ones: falls, set-piece knocks)
+	var mult: float = float(d.dmg) * (1.0 if force else G38Curve.dmg())
+	if mult != 1.0:
+		var f: float = n * mult + dmg_carry
 		n = int(floor(f)); dmg_carry = f - n
 	if Engine.has_meta("et_log"): print("[dmg] %d (%s) hull %d -> %d" % [n, d.name, hull, hull - n])
 	dmg_taken += n

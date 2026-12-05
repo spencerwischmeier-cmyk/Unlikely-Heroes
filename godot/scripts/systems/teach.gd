@@ -104,8 +104,10 @@ func _process(dt: float) -> void:
 	var calm := _calm()
 	var voice := _voice_busy()
 	var best = null
+	var boss_bar := _boss_bar()
 	for q in queue:
 		if not calm and not q.fight_ok: continue
+		if boss_bar and int(q.prio) >= 2: continue
 		if voice and t - float(q.born) < (1.5 if q.talk_ok else (4.0 if q.fight_ok else VOICE_WAIT_MAX)): continue
 		var gap := GAP_STORY if int(q.prio) == 0 else GAP
 		if q.fight_ok: gap = minf(gap, 2.0)
@@ -125,6 +127,14 @@ func _shown(key: String, r, opts, direct: bool) -> void:
 	on_until = maxf(on_until, t + dur)
 	shown_log.append([t, key])
 	if dump or log_on: print("[teach] %6.1f show %s (%.1f s)%s" % [t, key, dur, " direct" if direct else ""])
+
+## (flow34) a boss bar is up (the Crew Chief, the Crane Bot): their fights teach their own tricks, so the general
+## tips (prio 2+: the weapon and dodge cards) hold off until it is down, and expire as usual (they fire again at the
+## next chance). The Relay Pylon had four teaching moments in 30 s: the Chief's call, its daze, its panel and a rivet
+## glint card. `--no-f34-bosstips` (or `--no-flow34`) turns it off.
+var _bosstips := not (_args.has("--no-f34-bosstips") or _args.has("--no-flow34"))
+func _boss_bar() -> bool:
+	return _bosstips and Game.hud != null and str(Game.hud.get("boss_name")) != ""
 
 ## nothing big going on: no cutscene, no input lock, no hard fight beat
 func _calm() -> bool:
