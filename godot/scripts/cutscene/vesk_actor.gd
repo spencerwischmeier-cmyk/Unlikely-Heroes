@@ -37,6 +37,13 @@ var _pitch := 0.0
 var act: Acting.VeskLayer   # act43: always-on acting layer (acting.gd); null with --no-act43
 var _want_y := 0.0
 var _want_p := 0.0
+# --- face43 (scripts/cutscene/face_rig.gd): lip sync, blinks, expressions; scenes set `vesk.expression = "deadpan"`
+var face: FaceRig
+var expression := "neutral":
+	set(v):
+		expression = v
+		if face: face.expression = v
+# --- /face43
 
 func _ready() -> void:
 	var m: Node3D = load("res://models/vesk.glb").instantiate()
@@ -51,6 +58,12 @@ func _ready() -> void:
 			if has(n): ap.get_animation(_res(n)).loop_mode = Animation.LOOP_LINEAR
 		play("idle")
 	if Acting.enabled and sk: act = Acting.VeskLayer.new(self)   # act43
+	# --- face43
+	if sk and FaceRig.ENABLED:
+		face = FaceRig.new(); add_child(face)
+		if not face.setup(sk): face.queue_free(); face = null
+		else: face.expression = expression
+	# --- /face43
 
 ## The acting clips live in their own animation-only GLB (same armature and bone names as vesk.glb).
 func _add_cs_clips() -> void:
@@ -154,6 +167,7 @@ func _process(dt: float) -> void:
 		_rot_global("neck", Vector3.RIGHT, -_pitch * 0.4)
 		_rot_global("head", Vector3.RIGHT, -_pitch * 0.6 + nod)
 	if act: act.head(dt, _want_y, _want_p)   # act43: lead + overshoot, nods, tilts, drift (on top of the look above)
+	if face: face.update(dt)   # face43
 
 ## Rotate a bone about a model-space axis through its head (after the animation has posed it).
 func _rot_global(bone: String, axis: Vector3, ang: float) -> void:

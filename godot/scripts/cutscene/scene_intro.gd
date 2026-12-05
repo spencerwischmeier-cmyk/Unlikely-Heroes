@@ -162,6 +162,7 @@ func run() -> void:
 	if cine: C.rig(1.0, 1.0, 1.3)
 	C.move(seat + Vector3(0.45, 1.0, -1.3), seat + Vector3(0, 0.95, 0.1), 5.0 if i37 else 9.0)
 	vesk.look_point = chair_pos + Vector3(3, 1.6, -8)
+	vesk.expression = "smug"
 	await C.say("intro_04", 0.7 if i37 else 0.8)
 	if not i37: await C.say("cs_intro_sip", 1.0)
 	# 6. Dodger swoops in from the yard
@@ -190,6 +191,7 @@ func run() -> void:
 		C.focus(0.8)
 		C.auto_look = false
 		vesk.look_point = chair_pos + Vector3(2, 1.4, -8)
+		vesk.expression = "deadpan"
 		vesk.gesture("cs_sit_no", 0.3, "cs_sit_drink")   # act43: "Sign says closed": a lazy finger wag, no
 		await C.say("cs_intro_gate_2", 0.35)
 		if cine:
@@ -205,6 +207,7 @@ func run() -> void:
 			C.cut(seat + Vector3(2.6, 1.7, -2.6), seat + Vector3(0.6, 1.2, 0), 44.0)
 			C.move(seat + Vector3(2.3, 1.6, -2.3), seat + Vector3(0.6, 1.2, 0), 4.0)
 			C.focus(0.4)
+			vesk.expression = "smug"
 			vesk.gesture("cs_sit_drink", 0.3, "cs_sit")   # act43: "[sips loudly] Same thing."
 			await C.say("cs_intro_gate_4", 0.8)
 		else:
@@ -213,6 +216,7 @@ func run() -> void:
 			C.focus(0.5)
 			dodger.act("squint")
 			await C.say("cs_intro_gate_3", 0.3)
+			vesk.expression = "smug"
 			await C.say("cs_intro_gate_4", 0.8)
 	else:
 		await C.say("intro_05", 0.5)
@@ -221,6 +225,7 @@ func run() -> void:
 		C.focus(0.8)
 		C.auto_look = false
 		vesk.look_point = chair_pos + Vector3(2, 1.4, -8)
+		vesk.expression = "annoyed"
 		await C.say("intro_06", 1.2)
 		# 8. the customer at the gate
 		C.cut(seat + Vector3(2.6, 1.7, -2.6), seat + Vector3(0.6, 1.2, 0), 44.0)
@@ -228,9 +233,11 @@ func run() -> void:
 		C.focus(0.5)
 		dodger.act("hop")
 		await C.say("cs_intro_gate_1", 0.3)
+		vesk.expression = "deadpan"
 		await C.say("cs_intro_gate_2", 0.3)
 		dodger.act("squint")
 		await C.say("cs_intro_gate_3", 0.3)
+		vesk.expression = "smug"
 		await C.say("cs_intro_gate_4", 1.2)
 	C.auto_look = true
 	# 9. 7:59:57 ... 8:00:00, the relay dish on the Signal Mast pulses, a voice on the wind
@@ -354,10 +361,12 @@ func run() -> void:
 	await C.wait(0.6)
 	vesk.look_target = coffee; dodger.look_target = coffee
 	dodger.act("shock")
+	vesk.expression = "surprised"
 	await C.say("sky_intro_coffee_1", 0.3)
 	C.cut(seat + Vector3(0.5, 1.05, -1.45), seat + Vector3(0, 1.0, 0.1), 38.0)
 	C.focus(0.8)
 	if cine: vesk.play("cs_sit", 0.3)   # mug down in his lap: the face is clear for the line
+	vesk.expression = "annoyed"
 	vesk.gesture("cs_sit_no", 0.25, "cs_sit")   # act43: "No. I'm retired." (insisting, finger wag)
 	await C.say("sky_intro_coffee_2", 0.3 if i37 else 0.4)
 	C.cut(cpos + Vector3(-0.35, 0.32, -0.6), cpos + Vector3(0, 0.38, 0), 30.0)
@@ -477,6 +486,7 @@ func run() -> void:
 	C.cut(seat + Vector3(0.5, 1.05, -1.45), seat + Vector3(0, 1.0, 0.1), 38.0)
 	C.focus(0.8)
 	vesk.look_target = null; vesk.look_point = chair_pos + Vector3(2, 1.2, -8)
+	vesk.expression = "deadpan"
 	vesk.gesture("cs_sit_answer", 0.3, "cs_sit")   # act43: "Somebody else's problem." (dismissive hands)
 	await C.say("intro_11", 0.4 if i37 else 0.6)
 	# 16. a roller (in a hard hat) trundles up the porch steps and eats the chair
@@ -516,8 +526,10 @@ func run() -> void:
 	else: C.cut(vesk.global_position + Vector3(0.9, 1.25, -1.5), vesk.global_position + Vector3(0, 1.3, 0), 36.0)
 	C.focus(1.0)
 	vesk.look_target = null; vesk.look_point = chair_pos
+	vesk.expression = "surprised"
 	await C.wait(0.4)
 	await C.say("cs_intro_chair", 0.5)
+	vesk.expression = "angry"
 	var fp: float = vesk.gesture("cs_facepalm", 0.25, "idle")
 	await C.wait(minf(fp, 1.7 if i37 else 2.2) if fp > 0.0 else 0.6)
 	C.cut(vesk.global_position + Vector3(-1.2, 1.15, -1.6), vesk.global_position + Vector3(0, 1.0, 0), 40.0)
@@ -527,6 +539,7 @@ func run() -> void:
 	C.tw(roller, "global_position", S.at(Vector3(-8, 0.0, 79)), 2.4, 0.4, Tween.TRANS_QUAD, Tween.EASE_IN)
 	vesk.gesture("cs_talk_angry", 0.3, "idle")   # act43: "Fine. Let's go unplug it." (through his teeth)
 	await C.say("intro_13", 0.3)
+	vesk.expression = "neutral"
 	vesk.hold_mug(false)
 	# 18. Dodger cheers, zooms off for the scrap pile... and crashes
 	var dp: Vector3 = dodger.global_position
