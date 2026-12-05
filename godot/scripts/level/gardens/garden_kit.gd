@@ -4,6 +4,7 @@ extends RefCounted
 ## while building, then flush() once at the end. Everything here is visual unless a function says it collides.
 
 const M := preload("res://scripts/mats.gd")
+const P32 := preload("res://scripts/polish32.gd")
 const DIR := "res://models/gardens/"
 
 var L: Node3D
@@ -237,6 +238,9 @@ func hedge(a: Vector2, b: Vector2, y: float, h := 1.1, thick := 0.9, col := Colo
 	var yaw := atan2(b.x - a.x, b.y - a.y)
 	var holder := Node3D.new(); holder.position = Vector3(mid.x, y, mid.y); holder.rotation.y = yaw; root.add_child(holder)
 	collider(holder, Vector3(thick, h, len), Vector3(0, h / 2, 0))
+	# polish32: rails31 reads hedges as railings (thicker than a rail: it looks for this mark), so a hedge on a
+	# deck's edge gets the rail-top hop and the guard
+	if P32.on("hedges"): holder.get_child(holder.get_child_count() - 1).set_meta("rails31_hedge", true)
 	var bs := Basis(Vector3.UP, yaw)
 	add_inst("leafbox", box_mesh, foliage_mat, Transform3D(bs.scaled_local(Vector3(thick * 0.92, h * 0.9, len)), holder.position + Vector3(0, h * 0.45, 0)), _vary(col, 0.03))
 	var n := maxi(2, int(len / 0.55))
