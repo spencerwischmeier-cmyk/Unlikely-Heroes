@@ -48,6 +48,8 @@ var max_speed := 0.0
 var max_speed_at := Vector3.ZERO
 var intents := {}
 var cps: Array = []
+var roster := {}              # --mk-roster: enemy script -> count of distinct bots seen
+var roster_seen := {}
 var trail: Array = []         # [t, pos, vel, floor, state] every 0.2 s for the last 3 s
 var trail_t := 0.0
 var last_intent := ""
@@ -61,6 +63,11 @@ func _ready() -> void:
 				var cam = Game.player.cam
 				if n.size() > 3 and cam and "yaw" in cam: cam.yaw = deg_to_rad(n[3])
 				if n.size() > 4 and cam and "pitch" in cam: cam.pitch = deg_to_rad(n[4]))
+	if args.has("--mk-roster"):   # list every enemy kind that appears (by script), once each, with zone and spot
+		var tm := Timer.new(); tm.wait_time = 0.5; tm.autostart = true; tm.process_mode = Node.PROCESS_MODE_ALWAYS; add_child(tm)
+		tm.timeout.connect(_roster)
+		get_tree().set_auto_accept_quit(true)
+		tree_exiting.connect(func(): print("[roster] SUMMARY %s" % JSON.stringify(roster)))
 	if not on: set_process(false); return
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var seed := 1
@@ -251,3 +258,15 @@ func _finish() -> void:
 		t, (Time.get_ticks_msec() - rt0) / 1000.0, falls.size(), quick_refalls, downs, hurts, kills, max_speed,
 		nodes0, get_tree().get_node_count(), JSON.stringify(intents), reported.size()])
 	get_tree().quit()
+
+func _roster() -> void:
+	for b in get_tree().get_nodes_in_group("bots"):
+		var id := b.get_instance_id()
+		if roster_seen.has(id): continue
+		roster_seen[id] = true
+		var sc: Script = b.get_script()
+		var k: String = sc.resource_path.get_file().get_basename() if sc else b.get_class()
+		roster[k] = int(roster.get(k, 0)) + 1
+		var z: String = Game.story.current_id() if Game.story else ""
+		var p: Vector3 = b.global_position if b is Node3D else Vector3.ZERO
+		print("[roster] %s in zone %s at (%.0f, %.0f, %.0f)" % [k, z, p.x, p.y, p.z])
