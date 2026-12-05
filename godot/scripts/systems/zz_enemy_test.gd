@@ -284,7 +284,7 @@ func _physics_process(dt: float) -> void:
 		if flags.has("kill") and boss.state not in ["off", "intro", "rip", "dying", "overtime", "deck"]:     # (lets the polish beats play out)
 			kill_t -= dt
 			if kill_t <= 0.0: kill_t = 0.25; boss.damage(4.0, boss.center(), Vector3.ZERO)
-		if flags.has("grind") and boss.phase == 2 and not boss.rail.locked and not Game.player.riding and boss.state in ["idle", "spray", "crew"]:
+		if flags.has("grind") and boss.phase == 2 and not boss.rail.locked and not Game.player.riding and boss.state in ["idle", "spray", "crew", "jib_stuck"]:
 			grind_done -= dt
 			if grind_done <= 0.0:
 				grind_done = 3.0

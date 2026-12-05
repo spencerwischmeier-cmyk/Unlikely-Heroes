@@ -51,6 +51,9 @@ static func off() -> bool:
 	return _args.has("--no-boss-mechanics")
 static func part_on(p: String) -> bool:
 	return not off() and not _args.has("--no-boss-" + p)
+## part_on() and the level's spec (crane_spec.gd, boss33) both want it
+func kit_has(p: String) -> bool:
+	return part_on(p) and (boss == null or boss.get("spec") == null or boss.spec.has_part(p))
 
 var boss: Node3D               # cranebot.gd
 var combat: Node
@@ -98,7 +101,7 @@ func setup(b: Node3D) -> void:
 	c = Vector3(area.get_center().x, floor_y, area.get_center().y)
 	name = "CraneFinale"
 	Game.combat_event.connect(_on_event)
-	if part_on("magnets"):
+	if kit_has("magnets"):
 		for s in [-1.0, 1.0]:
 			var head := Vector3(c.x + MAG_OFF.x * s, floor_y, c.z + MAG_OFF.y)
 			var at := _fit_post(head, s)
@@ -108,7 +111,7 @@ func setup(b: Node3D) -> void:
 			add_child(m); m.global_position = at
 			magnets.append(m)
 			_log("magnet %s at %s" % ["east" if s > 0 else "west", at.snapped(Vector3(0.1, 0.1, 0.1))])
-	if part_on("counterweight") and Game.level:
+	if kit_has("counterweight") and Game.level:
 		bridge = Game.level.find_child("ArenaBridge", true, false)
 		if bridge: trolley = bridge.get_node_or_null("Trolley")
 		if trolley:
@@ -120,13 +123,13 @@ func setup(b: Node3D) -> void:
 			add_child(cw)
 			_log("counterweight on the overhead crane")
 		else: _log("counterweight skipped (no overhead crane)")
-	if part_on("short"):
+	if kit_has("short"):
 		proxy = MagnetProxy.new(); proxy.kit = self; add_child(proxy)
-	if part_on("ping"):
+	if kit_has("ping"):
 		var pn := _ping_node()
 		ping_uses = int(pn.uses) if pn else 0
 		_build_weak_plate()
-	if part_on("shutters"): _build_shutter()
+	if kit_has("shutters"): _build_shutter()
 
 func _log(s: String) -> void:
 	if log_on or Engine.has_meta("et_log"): print("[boss-kit] ", s)
@@ -179,7 +182,10 @@ func _ping_node() -> Node:
 # ------------------------------------------------------------------ per frame (from cranebot._physics_process)
 func tick(dt: float) -> void:
 	t += dt
-	if not told and t > 1.5:
+	# (boss33 focus: on level 1 the yard toast waits for the first magnet slam to land, so the crane's own
+	# pattern is read first; 14 s at the latest)
+	var late: bool = boss.get("spec") != null and boss.spec.kit_hint_late
+	if not told and t > 1.5 and (not late or t > 14.0 or boss.state == "hold"):
 		told = true
 		if (not magnets.is_empty() or cw) and Game.hud and Game.hud.has_method("toast"):
 			Game.hud.toast("TURN THE YARD ON IT", "Crane steel in a blue ring: hit the magnet box. Striped ring over the crane: shoot the latch.", MAG_COL, 6.0)
@@ -215,7 +221,7 @@ func _on_event(kind: String, at: Vector3) -> void:
 func on_damage(amount: float, point: Vector3) -> float:
 	var a := amount
 	if shut_t > 0.0:
-		if lance_t > 0.0 and amount >= 2.0 and part_on("shutters"):
+		if lance_t > 0.0 and amount >= 2.0 and kit_has("shutters"):
 			_break_shutter("PIERCED!", 6.0, 1.5)
 			_count("shutters pierced by a vent lance")
 			return amount
@@ -352,12 +358,12 @@ func hit(amount: float, _why: String, stun: float, text := "", col := Color.WHIT
 
 # ------------------------------------------------------------------ rivet buzzers (Airburst, Hive Lock)
 func phase2() -> void:
-	if part_on("buzzers"): buzz_wave_t = 3.5
+	if kit_has("buzzers"): buzz_wave_t = 3.5
 	if proxy: proxy.dead = true
 
 func _tick_buzzers(dt: float) -> void:
 	buzzers = buzzers.filter(func(b): return is_instance_valid(b) and not b.dead)
-	if not part_on("buzzers") or boss.phase != 2 or not _fighting(): return
+	if not kit_has("buzzers") or boss.phase != 2 or not _fighting(): return
 	if buzzers.is_empty() and buzz_wave_t > 0.0:
 		buzz_wave_t -= dt
 		if buzz_wave_t <= 0.0: _launch_buzzers()
@@ -406,7 +412,7 @@ func _airburst(at: Vector3) -> void:
 # ------------------------------------------------------------------ Patch Drones (late phase 2)
 func _tick_patch(_dt: float) -> void:
 	drones = drones.filter(func(d): return is_instance_valid(d) and not d.dead)
-	if not part_on("patch") or boss.phase != 2 or not _fighting() or Game.main == null: return
+	if not kit_has("patch") or boss.phase != 2 or not _fighting() or Game.main == null: return
 	var f: float = boss.hp / boss.BOSS_HP
 	if (patch_calls == 0 and f < 0.35) or (patch_calls == 1 and f < 0.15 and drones.is_empty()):
 		patch_calls += 1
