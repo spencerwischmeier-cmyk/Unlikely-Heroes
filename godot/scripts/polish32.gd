@@ -9,6 +9,7 @@ extends RefCounted
 ##   haul    the Haul cutscene's long-lens shot is framed clear of the promenade lamp poles
 ##           (cutscene/scene_haul.gd)
 ##   rails   rails31 at the yard gate's north-west corner (systems/rails31.gd)
+##   tests   the qa checks (systems/zz_qa_test.gd) work without their companion flags
 ##   cam     the phone opening shot: the porch beam leaves the top of the phone frame (level/areas/junkyard.gd)
 
 static var _args := OS.get_cmdline_user_args()

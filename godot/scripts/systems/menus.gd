@@ -28,6 +28,7 @@ extends Node
 ##     discoveries the polish scripts remember in the save, FIND_AREAS), with the total
 ##   - the bot file toast names the bot; side jobs not done yet read "TO DO"
 
+const P32 := preload("res://scripts/polish32.gd")
 const SETTINGS_PATH := "user://settings.cfg"
 const BUSES := ["Music", "SFX", "Voice"]
 const HD := preload("res://scripts/ui/hud_draw.gd")
@@ -97,7 +98,8 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	var test := false
 	for a in args:
-		if a.begins_with("--shot") or a == "--no-title" or a.begins_with("--at=") or a == "--story-auto" or a.begins_with("--cut") or a == "--no-bots":
+		if a.begins_with("--shot") or a == "--no-title" or a.begins_with("--at=") or a == "--story-auto" or a.begins_with("--cut") or a == "--no-bots" \
+				or (a.begins_with("--qa-") and a != "--qa-nodes" and P32.on("tests")):   # (polish32: the qa checks need no --no-title)
 			test = true
 	if args.has("--title") or not test:
 		_hold_intro()

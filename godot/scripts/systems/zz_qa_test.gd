@@ -21,10 +21,16 @@ extends Node
 ##   --qa-pause      the pause menu (all pages) opened during HOLD THE GATE: the weld loop goes quiet
 ## rails31: --qa-job-wayfind, --qa-tip-job and --qa-boss-ko turn the cutscenes off themselves (as --fund-test
 ## does), so --no-cutscenes is optional for them (`--no-rails31-tests` turns that off: then pass it yourself).
+## polish32 (`--no-polish32-tests`): the checks no longer depend on their companion flags. A --qa-* flag skips
+## the title by itself (as --no-title; pass --title to see it), --qa-tip-job liberates the docks itself when
+## --liberate= is left off, and --qa-boss-ko without --story-from starts at the Crane Bot and walks into the arena
+## (as --story-from=yard --at=arena did). Without them they failed on "docks liberated" / "boss fight on".
 ## `--qa-nodes` (any run, e.g. with --story-auto): samples the node / orphan / 3D-sound counts every 10 s and
 ## prints the trend at exit (leak watch).
 
 const R31 := preload("res://scripts/systems/rails31.gd")
+const P32 := preload("res://scripts/polish32.gd")
+var _boss_self := false      # --qa-boss-ko set its own start (no --story-from)
 var args := OS.get_cmdline_user_args()
 var fails: Array = []
 var nodes_on := args.has("--qa-nodes")
@@ -39,6 +45,13 @@ func _ready() -> void:
 	if R31.on("tests") and (args.has("--qa-job-wayfind") or args.has("--qa-tip-job") or args.has("--qa-boss-ko")):
 		var cs: Node = get_parent().get_node_or_null("Cutscenes")
 		if cs and cs.get("start_args") is Dictionary: cs.start_args["no-cutscenes"] = true
+	if P32.on("tests") and args.has("--qa-boss-ko") and not Array(args).any(func(a): return a.begins_with("--story-from=")) \
+			and Game.level and Game.data:
+		# as --story-from=yard: every zone before the boss counts as done (story.start runs after the systems)
+		for z in Game.level.zones:
+			if z.id == "yard": break
+			(Game.data.completed as Dictionary)["%s:%s" % [Game.data.level, z.id]] = true
+		_boss_self = true
 	if args.has("--qa-quit-loops") and int(Game.get_meta("qa_stage", 0)) == 1:
 		Game.set_meta("qa_loops_at_title", (Snd.loops.keys() as Array).filter(func(n): return _loop_on(n) and not n in ["wind_loop", "city_loop"]))
 	for a in args:
@@ -254,6 +267,13 @@ func _quit_loops() -> void:
 # ---------------------------------------------------------------- knocked out in the boss fight
 func _boss_ko() -> void:
 	var st := Game.story
+	if _boss_self:
+		# as --at=arena: walk him in once the story is at the boss zone
+		await _until(func(): return st.index >= 0 and st.index < st.zones.size() and st.zones[st.index].id == "yard", 20.0)
+		var spot = Game.level.debug_spots.get("arena") if "debug_spots" in Game.level else null
+		var z: Dictionary = st.zones[st.index] if st.index >= 0 else {}
+		Game.player.respawn_pos = (spot[0] as Vector3) if spot is Array else z.get("boss_pos", Game.player.global_position) + Vector3(0, 0.2, 8)
+		Game.player.respawn()
 	var ok := await _until(func(): return st.boss != null and is_instance_valid(st.boss) and st.boss.get("state") not in ["intro", ""] and st.boss.get("fin") != null, 40.0)
 	_check(ok, "boss fight on with its finale kit")
 	if not ok: return
@@ -295,6 +315,9 @@ func _restart_job() -> void:
 func _tip_job() -> void:
 	var lib := _sys("Liberation")
 	var jobs := _sys("SideJobs")
+	if P32.on("tests") and not Array(args).any(func(a): return a.begins_with("--liberate=")):
+		await _until(func(): return lib.crowd != null and lib.crowd.get("ready_") == true, 20.0)
+		if not lib.lib.has("docks"): lib._liberate("docks", false)      # (as --liberate=docks)
 	await _until(func(): return lib.lib.has("docks") and jobs.popups.size() > 0 and lib.crowd != null and lib.crowd.get("ready_") == true, 20.0)
 	_check(lib.lib.has("docks"), "docks liberated")
 	var pad: Vector3 = jobs.pads.gallery.pos
