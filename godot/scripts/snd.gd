@@ -322,7 +322,9 @@ func loop3(n: String, parent: Node3D, db := 0.0, unit := 5.0, max_d := 40.0, pit
 	if not streams.has(c): return null
 	var s: AudioStream = _loop_streams.get(c)
 	if s == null:
-		s = stream(c).duplicate()
+		var base: AudioStream = stream(c)
+		if base == null: return null  # not imported yet / failed to load
+		s = base.duplicate()
 		if "loop" in s: s.loop = true
 		_loop_streams[c] = s
 	if snd_log: print("[snd] loop3 ", n)
