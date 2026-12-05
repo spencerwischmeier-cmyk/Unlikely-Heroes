@@ -58,6 +58,7 @@ const CraneBot := preload("res://scripts/cranebot.gd")
 const CraneSpec := preload("res://scripts/chars/crane_spec.gd")
 const Relay := preload("res://scripts/relay.gd")
 const Switch := preload("res://scripts/level/switch_target.gd")
+const G38Curve := preload("res://scripts/level/difficulty_curve.gd")   # gentle38: per-level difficulty curve (`--no-gentle38`)
 
 var zones: Array = []
 var index := -1          # zone currently being fought / headed to
@@ -110,6 +111,8 @@ func play_cutscene(id: String) -> void:
 
 func start() -> void:
 	zones = Game.level.zones
+	G38Curve.apply_zones(zones)     # gentle38: the level's curve table trims waves / sets first-wave delays
+	if OS.get_cmdline_user_args().has("--g38-dump"): G38Curve.dump(zones)
 	debug_auto = OS.get_cmdline_user_args().has("--story-auto")
 	# --story-from=<zone id>: debug start, every zone before it counts as done (use with --at=<spot>)
 	for a in OS.get_cmdline_user_args():
@@ -212,6 +215,7 @@ func _physics_process(dt: float) -> void:
 			wave_size = int(w.get("roller", 0)) + int(w.get("plated", 0)) + int(w.get("hornet", 0)) + int(w.get("welder", 0)) + int(w.get("patch", 0)) + int(w.get("hoarder", 0)) + int(w.get("chief", 0)) + int(w.get("crew", 0)) * 3
 			# pacing: a big wave earns a longer breather before the next one (a small one keeps the pressure on)
 			wave_delay = 1.2 if no_pacing else clampf(0.7 + 0.3 * wave_size, 0.9, 2.4)
+			wave_delay += G38Curve.pace()   # gentle38: a gentler zone gives a longer beat between waves
 		elif alive.is_empty():
 			_clear(z)
 

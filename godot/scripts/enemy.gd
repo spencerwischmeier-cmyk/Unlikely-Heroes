@@ -29,6 +29,7 @@ const Device := preload("res://scripts/device.gd")
 const HitReact := preload("res://scripts/chars/hit_react.gd")
 const Foes21 := preload("res://scripts/chars/foes21.gd")
 const A35 := preload("res://scripts/audio35.gd")   # audio35: sound for the recent features
+const _G38Curve := preload("res://scripts/level/difficulty_curve.gd")   # gentle38: per-level difficulty curve
 
 var combat: Node3D
 var player: CharacterBody3D
@@ -266,7 +267,7 @@ func die(self_destruct := false) -> void:
 	var c := center()
 	if not self_destruct and combat:
 		combat.drop_nuts(c, nuts)
-		if randf() < 0.15: combat.drop_cell(c + Vector3(0, 0.3, 0))
+		if randf() < 0.15 * _G38Curve.cells(): combat.drop_cell(c + Vector3(0, 0.3, 0))   # gentle38: per-zone repair cells
 	died.emit(self)
 	Game.bot_killed.emit(self, c, kind())
 	_death_fx(self_destruct)
