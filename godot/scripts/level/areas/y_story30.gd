@@ -23,6 +23,7 @@ extends RefCounted
 
 const Props := preload("res://scripts/cutscene/props.gd")
 const Cutscenes := preload("res://scripts/systems/cutscenes.gd")
+const P32 := preload("res://scripts/polish32.gd")
 
 ## the notice boards: [texture, position, yaw (the face looks along +Z turned by yaw)]
 const NOTICES := [
@@ -36,6 +37,12 @@ const CHAT_FLEE := Vector3(-90.5, 2.4, 9.0)
 ## the OUTBOUND pile against the yard gate's north wall, by the way in to the Container Row conveyor
 const PILE_AT := Vector3(-13.0, 0.0, -109.0)
 const PILE_YAW := 0.0
+## polish32: there a crane gantry leg stood through the middle of it and the Gizmart kiosk hid it from the way in,
+## so it stands in the open between the two billboards on the north wall, under the gantry, straight ahead as
+## Vesk comes into the yard (`--no-polish32-pile`: the old spot)
+const PILE_AT32 := Vector3(0.0, 0.0, -108.9)
+
+static func pile_at() -> Vector3: return PILE_AT32 if P32.on("pile") else PILE_AT
 
 static func args() -> PackedStringArray: return OS.get_cmdline_user_args()
 static func on() -> bool: return not args().has("--no-story30")
@@ -156,7 +163,8 @@ static func _haul(L) -> Dictionary:
 # ---------------------------------------------------------------- outbound
 static func _outbound(L) -> Dictionary:
 	var n := StaticBody3D.new(); n.name = "S30Outbound"; L.add_child(n)
-	n.position = PILE_AT; n.rotation.y = PILE_YAW
+	var pile := pile_at()
+	n.position = pile; n.rotation.y = PILE_YAW
 	var cs := CollisionShape3D.new(); var sh := BoxShape3D.new(); sh.size = Vector3(5.2, 1.6, 2.4); cs.shape = sh
 	cs.position = Vector3(0, 0.8, 0); n.add_child(cs)
 	var pallet := Props._mat("s30pallet", Color(0.6, 0.46, 0.28), 0.0, 0.9)
@@ -181,7 +189,8 @@ static func _outbound(L) -> Dictionary:
 	Props.picture(n, "res://textures/story30/outbound_tag.png", Vector2(0.8, 0.5), Vector3(-1.3, 0.95, 1.14))
 	Props.picture(n, "res://textures/story30/outbound_tag.png", Vector2(0.8, 0.5), Vector3(1.9, 1.0, 0.07))
 	var face := Vector3(sin(PILE_YAW), 0, cos(PILE_YAW))
-	return { id = "outbound", after = ["mast"], before = "yard_row", at = PILE_AT + face * 1.5, r = 9.0,
+	var view: Array = [[Vector3(3.0, 0.1, -101.0), atan2(-3.0, -8.4), -0.1]] if P32.on("pile") else [[Vector3(-4.0, 0.1, -105.5), atan2(-9.0, -3.5), -0.1]]
+	return { id = "outbound", after = ["mast"], before = "yard_row", at = pile + face * 1.5, r = 9.0,
 		talk = [["dodger", "Hey! The Rusty Kettle's sign. And the plaza benches! They're shipping Skyharbor off-world. In boxes!", "s30_out_1"],
 			["vesk", "So whatever he's building, it isn't here. And it's big.", "s30_out_2"]],
-		view = [[Vector3(-4.0, 0.1, -105.5), atan2(-9.0, -3.5), -0.1]], maps = [PILE_AT] }
+		view = view, maps = [pile] }
