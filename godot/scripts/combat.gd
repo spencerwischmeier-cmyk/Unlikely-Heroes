@@ -34,6 +34,7 @@ signal weapon_level_up(id: String, level: int)
 const C24 := preload("res://scripts/combat24.gd")
 const A35 := preload("res://scripts/audio35.gd")   # audio35 (`--no-audio35`)
 const W25 := preload("res://scripts/weapons25.gd")
+const G38Curve := preload("res://scripts/level/difficulty_curve.gd")   # gentle38: per-level / per-zone curve (`--no-gentle38`)
 const _BASE_HULL := 8   # Normal's hull; internal: read max_hull, which follows the difficulty
 ## Difficulty (Game.difficulty): enemy damage multiplier (fractions carry over between hits), how far
 ## apart enemy shots are spaced and how many bots may aim at once, the hull size, and whether reaching
@@ -885,8 +886,8 @@ func claim_aim(who: Node3D, dur: float) -> bool:
 	var waited: float = (now - aim_wait[id]) / 1000.0
 	# low on hull: one shooter at a time, so a bad moment can be fought out of instead of piling on
 	var d := diff()
-	var gap := int(SHOT_GAP * float(d.gap) * 1000.0)
-	var cap := 1 if hull <= 2 else int(d.aimers)
+	var gap := int(SHOT_GAP * float(d.gap) * G38Curve.gap() * 1000.0)
+	var cap := 1 if hull <= 2 else G38Curve.aimers(int(d.aimers))
 	var ok := aimers.size() < cap and now - last_shot_ms > gap
 	var ends := now + int(dur * 1000.0)
 	for k in aimers: if absi(aimers[k] - ends) < gap: ok = false   # would fire on the same beat
@@ -951,8 +952,10 @@ func hurt_player(n: int, from = null, force := false) -> void:
 	if (invuln > 0.0 and not force) or hull <= 0: return
 	if Engine.has_meta("et_log"): print("[hurt-src] ", get_stack().slice(1, 3).map(func(f): return "%s:%d" % [f.function, f.line]))
 	var d := diff()
-	if float(d.dmg) != 1.0:
-		var f: float = n * float(d.dmg) + dmg_carry
+	# gentle38: the level's difficulty curve scales enemy hits (not forced ones: falls, set-piece knocks)
+	var mult: float = float(d.dmg) * (1.0 if force else G38Curve.dmg())
+	if mult != 1.0:
+		var f: float = n * mult + dmg_carry
 		n = int(floor(f)); dmg_carry = f - n
 	if Engine.has_meta("et_log"): print("[dmg] %d (%s) hull %d -> %d" % [n, d.name, hull, hull - n])
 	dmg_taken += n
