@@ -9,6 +9,7 @@ extends "res://scripts/enemy.gd"
 ##   Unstick     rolling into a container or wall on its way, it slides along it (enemy.gd wall_steer(),
 ##               `--no-unstick` off)
 
+const G38Curve := preload("res://scripts/level/difficulty_curve.gd")   # gentle38: bump pause per zone row
 const SPEED := 4.0
 const WIND := 0.6
 
@@ -168,7 +169,7 @@ func _physics_process(dt: float) -> void:
 	# bump Vesk if he walks into the crew
 	var dp := player.global_position - global_position
 	if Vector2(dp.x, dp.z).length() < 1.15 and absf(dp.y) < 1.2 and bump_cd <= 0.0:
-		bump_cd = 1.2
+		bump_cd = 1.2 * G38Curve.bump()
 		combat.hurt_player(1, global_position)
 		velocity -= Vector3(dp.x, 0, dp.z).normalized() * 4.0
 	if global_position.y < -40.0: die(true)
