@@ -421,5 +421,11 @@
  ["s30_haul_3","dodger","[whispering, offended] With OUR benches?"],
  ["s30_out_1","dodger","[surprised] Hey! The Rusty Kettle's sign. And the plaza benches! [alarmed] They're shipping Skyharbor off-world. In boxes!"],
  ["s30_out_2","vesk","[quiet, grim] So whatever he's building, it isn't here. [beat] And it's big."]
+],
+"locks36": [
+ ["lk36_vault_1","dodger","[curious, then grudgingly impressed] A bank vault, sealed tight. And that slot wants a pulse, not a wrench. Security: nine out of ten."],
+ ["lk36_vault_1v","vesk","[dry, unbothered] Not our money anyway."],
+ ["lk36_vault_2","dodger","[peering in, excited] Something pink in there. And shiny bits! [sighs] We'll come back with the right gizmo."],
+ ["lk36_vault_3","dodger","[dry, deadpan] Still locked. Staring at it won't help. Trust me, I've tried."]
 ]
 }
