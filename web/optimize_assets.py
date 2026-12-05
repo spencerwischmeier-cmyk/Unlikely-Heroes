@@ -1,7 +1,7 @@
 """Shrinks loose textures and re-encodes audio in the web copy of the project (see build.sh).
 
 Textures only ever get smaller. Signs and painted text keep more width so they stay readable.
-Music stays stereo at ~80 kbps; effects and voices go mono, which is all a phone speaker plays anyway.
+Audio: see audio().
 """
 import os, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
@@ -52,15 +52,27 @@ def shrink(path):
     return 1
 
 
+AMBIENT = ("/amb_", "/plaza_", "wind", "loop", "_hum")
+
+
 def audio(path):
+    """ffmpeg's libvorbis -q:a -1 means "unset" (about q3), so the old q-1 never shrank anything: real q0 is used.
+    Voice: 24 kHz mono (speech has nothing above 12 kHz) and trailing silence trimmed.
+    Ambience (loops, soft noise): 22 kHz mono. Other effects: 44.1 kHz mono q0. Music: stereo, ~56 kbps."""
     tmp = path + ".tmp" + os.path.splitext(path)[1]
     music = "/audio/music/" in path
+    voice = "/audio/voice/" in path
+    amb = "/audio/sfx/" in path and any(k in os.path.basename("/" + os.path.basename(path)) for k in AMBIENT)
+    af = []
     if path.endswith(".ogg"):
-        args = ["-c:a", "libvorbis", "-q:a", "0" if music else "-1"]
+        args = ["-c:a", "libvorbis"] + (["-b:a", "56k"] if music else ["-q:a", "0"])
     else:
-        args = ["-c:a", "libmp3lame", "-b:a", "96k" if music else "56k"]
+        args = ["-c:a", "libmp3lame", "-b:a", "96k" if music else "40k"]
     ch = ["-ac", "2"] if music else ["-ac", "1"]
-    r = subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", path, *ch, "-ar", "44100", *args, "-map_metadata", "-1", tmp])
+    ar = "44100" if music else ("24000" if voice else ("22050" if amb else "44100"))
+    if voice:
+        af = ["-af", "areverse,silenceremove=start_periods=1:start_threshold=-55dB:start_silence=0.12,areverse"]
+    r = subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", path, *af, *ch, "-ar", ar, *args, "-map_metadata", "-1", tmp])
     if r.returncode == 0 and os.path.getsize(tmp) < os.path.getsize(path):
         os.replace(tmp, path)
     elif os.path.exists(tmp):
