@@ -63,6 +63,7 @@ const MagnetCrate := preload("res://scripts/magnet_crate.gd")
 const Finale := preload("res://scripts/chars/crane_finale.gd")
 const Polish := preload("res://scripts/chars/crane_polish.gd")
 const Spec := preload("res://scripts/chars/crane_spec.gd")
+const A35 := preload("res://scripts/audio35.gd")   # audio35: the boss33 beats' sounds (`--no-audio35`: as before)
 var NAME := "CRANE BOT"          # (from spec: these were consts before boss33)
 var BOSS_HP := 200.0
 const BOOM := 10.0
@@ -82,6 +83,8 @@ var sweeps_done := 0            # sweeps since the rip (the first spec.teach_swe
 var sweep_teach := false        # this sweep is a teaching lap: slower, and it calls the jump
 var jump_called := false
 var stuck_n := 0                # grind windows so far (the GRIND! call shows on the first two)
+var strain_snd: AudioStreamPlayer3D = null   # audio35: the strain loop while the jib is stuck
+var pulse_n := 0
 var stuck_beacon: Node3D
 
 var combat: Node3D
@@ -735,6 +738,7 @@ func _physics_process(dt: float) -> void:
 	var speed := 1.35 if phase == 2 else 1.0
 	if pending_rip and state not in ["intro", "rip", "dying"]: _start_rip()
 	if stuck_glow and state != "jib_stuck": _stuck_end()     # (a kit stun, Overtime or the end cut the window short)
+	if strain_snd != null and state != "jib_stuck": _strain_off()
 	if pol:
 		pol.tick(dt)
 		if spec.live_deck and pol.want_overtime() and state not in ["intro", "rip", "dying", "stunned", "deck", "overtime"] and not Game.input_locked: pol.start_overtime()
@@ -1030,7 +1034,7 @@ func _call_jump() -> void:
 	jump_called = true
 	combat.float_text(p + Vector3(0, 2.3, 0), "JUMP!", Color(1, 0.85, 0.3), 56)
 	if Engine.has_meta("et_log"): print("[boss] jump called (sweep %d)" % sweeps_done)
-	Snd.at("crane_warn", p, -6, 0.1, 0.0)
+	if not A35.jump_cue(): Snd.at("crane_warn", p, -6, 0.1, 0.0)     # audio35: a rising slide-whistle cue
 
 ## boss33 grind window: after a sweep in phase 2 the jib jams into the deck for spec.grind_window seconds. The crane
 ## strains and doesn't attack, the track rail unlocks (if it was cooling down) and pulses gold, and its foot pulses
@@ -1045,9 +1049,14 @@ func _after_sweep(speed: float) -> void:
 	var mp := Vector3(magnet.global_position.x, position.y + 0.2, magnet.global_position.z)
 	FX.explosion(mp, 0.7); FX.ring(mp, Color(1, 0.7, 0.3), 1.2); FX.shake(0.8)
 	Snd.at("crane_slam", mp, 2, 0.1)
+	A35.jib_jam(mp)     # audio35: the jib crunching into the deck, then the crane straining against it
+	if strain_snd == null or not is_instance_valid(strain_snd): strain_snd = A35.strain(self)
+	pulse_n = 0
 	if combat:
 		combat.float_text(center() + Vector3(0, 2.4, 0), "JIB STUCK!", Color(1, 0.8, 0.35), 46)
-		if stuck_n <= 2: combat.float_text(_rail_foot() + Vector3(0, 1.8, 0), "GRIND!", Color(1, 0.75, 0.25), 50)
+		if stuck_n <= 2:
+			combat.float_text(_rail_foot() + Vector3(0, 1.8, 0), "GRIND!", Color(1, 0.75, 0.25), 50)
+			A35.grind_cue()
 	beacon_t = 0.0
 	if Engine.has_meta("et_log"): print("[boss] jib stuck (grind window %d)" % stuck_n)
 
@@ -1068,11 +1077,19 @@ func _jib_stuck(dt: float, speed: float) -> void:
 		if beacon_t <= 0.0:
 			beacon_t = 0.6
 			FX.ring(_rail_foot() + Vector3(0, 0.08, 0), Color(1, 0.75, 0.25), 0.8)
+			pulse_n += 1
+			if pulse_n % 2 == 1: A35.rail_pulse(_rail_foot() + Vector3(0, 0.5, 0))     # audio35: every other ring
 	if player.get("riding") and player.get("rail") == rail: st_t = maxf(st_t, 0.25)
 	if st_t <= 0.0:
 		_stuck_end()
 		state = "idle"; st_t = 0.9 / speed
 		Snd.at("crane_move", position, 2, 0.1)
+
+## audio35: the strain loop fades out quickly as the jib comes free (or the window is cut short)
+func _strain_off() -> void:
+	var s := strain_snd; strain_snd = null
+	if not is_instance_valid(s): return
+	var tw := s.create_tween(); tw.tween_property(s, "volume_db", -40.0, 0.25); tw.tween_callback(s.queue_free)
 
 func _stuck_end() -> void:
 	if stuck_glow: stuck_glow = false; _rail_lock(rail.locked)     # (back to its plain glow)

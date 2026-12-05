@@ -28,6 +28,7 @@ const ScrapBurst := preload("res://scripts/chars/scrap_burst.gd")
 const Device := preload("res://scripts/device.gd")
 const HitReact := preload("res://scripts/chars/hit_react.gd")
 const Foes21 := preload("res://scripts/chars/foes21.gd")
+const A35 := preload("res://scripts/audio35.gd")   # audio35: sound for the recent features
 
 var combat: Node3D
 var player: CharacterBody3D

@@ -160,7 +160,7 @@ func _glance(amount: float, point: Vector3, dir: Vector3) -> void:
 	var push := dir; push.y = 0
 	if push.length() > 0.01: velocity += push.normalized() * 1.2
 	FX.hit_sparks(point, dir if dir.length() > 0.01 else Vector3.UP, Color(0.85, 0.92, 1.0), 5)
-	Snd.at("armor_tink" if Snd.has_sound("armor_tink") else "rail_spark", point, -8, 0.15, 0.06)
+	if not A35.tinked(self): Snd.at("armor_tink" if Snd.has_sound("armor_tink") else "rail_spark", point, -8, 0.15, 0.06)
 	if combat and randf() < 0.6: combat.float_text(point + Vector3(0, 0.3, 0), "TINK", Color(0.75, 0.82, 0.92), 30)
 
 func can_startle() -> bool:
@@ -219,6 +219,7 @@ func _tactics() -> void:
 	if committed: committed = me.length() < RUSH_R + 2.4
 	elif me.length() < RUSH_R + 1.6 and rushing < cap and backoff <= 0.0 and Time.get_ticks_msec() - _last_commit > 650:
 		committed = true; _last_commit = Time.get_ticks_msec()     # (a beat between rushes: never two fuses at once)
+		A35.roller_turn(center())     # audio35: a little motor rev as it takes its turn
 
 func _launch(d: Vector3) -> void:
 	dead = true

@@ -146,7 +146,8 @@ const MAX_INST := {"step": 2, "blaster": 3, "bolt_hit": 3, "nut_pickup": 3, "mel
 	"explode_sub": 2, "hornet_buzz": 2, "roller_roll": 2, "crane_move": 2,
 	"hz_cover_chip": 2, "hz_short_zap": 2, "patch_chirp": 2, "job_card_hit": 3,
 	"hr_sputter": 1, "hr_panel_pop": 2, "hr_ledge_fall": 2, "hr_": 3, "mk_": 2,
-	"blaster_tail": 3, "blaster_snap": 2, "impact_": 3, "armor_tink": 3, "boss_armor_clang": 3, "explode_small": 3, "fw_": 3}
+	"blaster_tail": 3, "blaster_snap": 2, "impact_": 3, "armor_tink": 3, "boss_armor_clang": 3, "explode_small": 3, "fw_": 3,
+	"a35_": 2}
 
 var streams := {}         # name -> AudioStream, or its path until first used (read with stream(n))
 var groups := {}          # name -> [variant names]
@@ -170,6 +171,10 @@ func _ready() -> void:
 			streams[n.get_basename()] = DIR + n
 	if not audio20:
 		for n in AUDIO20_FILES: streams.erase(n)
+	# audio35 (scripts/audio35.gd, art/sfx_audio35.py): the a35_* sounds for recent features; `--no-audio35` drops them
+	if OS.get_cmdline_user_args().has("--no-audio35"):
+		for n in streams.keys():
+			if (n as String).begins_with("a35_"): streams.erase(n)
 	if OS.get_cmdline_user_args().has("--no-lazy-sfx"):
 		for n in streams.keys(): stream(n)
 	_build_groups()

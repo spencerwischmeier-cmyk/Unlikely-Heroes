@@ -883,6 +883,7 @@ func _draw_boss_scrapped() -> void:
 var no_aim_warn := OS.get_cmdline_user_args().has("--no-aim-warn")
 var _warned := {}       # bot instance id -> true while its off-screen wind-up is flagged (for the test log)
 const _Foes21 := preload("res://scripts/chars/foes21.gd")
+const _A35 := preload("res://scripts/audio35.gd")
 ## Winding up at Vesk: aiming a shot (combat's turn system), or (foes21, `--no-fuse-warn`) a Scrap Roller's lit fuse.
 func _winding_up(b: Node) -> bool:
 	return combat.is_aiming(b) or (_Foes21.fuse_warn and b.get("state") == "fuse" and b.has_method("_launch"))
@@ -928,6 +929,7 @@ func _draw_threats() -> void:
 				if _warned.size() > 32: _warned.clear()
 				_warned[id] = true
 				if Engine.has_meta("et_log"): print("[aim-warn] off-screen wind-up from ", b.name)
+				if b.get("state") == "fuse": _A35.fuse_warn()     # audio35: a lit fuse behind Vesk gets a fizz-beep
 		elif _warned.has(id): _warned.erase(id)
 		var sd := Vector2(-d.y, d.x)
 		var pts := PackedVector2Array([p + d * sz, p - d * sz * 0.4 + sd * sz, p - d * sz * 0.1, p - d * sz * 0.4 - sd * sz])

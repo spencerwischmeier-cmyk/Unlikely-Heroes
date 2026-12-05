@@ -32,6 +32,7 @@ signal weapon_xp(id: String, level: int, frac: float)
 signal weapon_level_up(id: String, level: int)
 
 const C24 := preload("res://scripts/combat24.gd")
+const A35 := preload("res://scripts/audio35.gd")   # audio35 (`--no-audio35`)
 const W25 := preload("res://scripts/weapons25.gd")
 const _BASE_HULL := 8   # Normal's hull; internal: read max_hull, which follows the difficulty
 ## Difficulty (Game.difficulty): enemy damage multiplier (fractions carry over between hits), how far
@@ -273,8 +274,10 @@ func equip(id: String) -> bool:
 		var now := Time.get_ticks_msec()
 		ready_ms[current] = now + int(maxf(cool, 0.0) * 1000.0)
 		current = id
+		var carried := cool     # what the old shared timer would have carried over
 		cool = clampf((int(ready_ms.get(id, 0)) - now) / 1000.0, 0.12, 2.0)
 		C24.stats.swaps += 1
+		A35.quick_draw(maxf(carried, 0.15) - cool)     # audio35: a holster click when the swap saved a reload
 	else:
 		current = id; cool = maxf(cool, 0.15)
 	Game.data["weapon"] = current
