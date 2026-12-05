@@ -85,6 +85,17 @@ var downs := 0
 var last_kill_t := 0.0
 var bot_hits := 0         # hits Vesk landed on bots (Game.bot_hit), in the summary line
 var flash_n := 0          # frames where a glow jumped by more than 2 (a strobe makes many)
+## intro37: the wide strobe count. The line above only watches each bot's lamp_mat / beacon_mat; this one watches every
+## emissive material and light the bots and the boss keep (eyes, lamps, the crane's gold rail, its alarm lights, the
+## crew's hat lamps...) plus the explosions' flash lights, and prints the jumps > 2 per source on a "[enemy-test] strobe"
+## line, so a reduce-flash pass can see what still strobes.
+const STROBE_MATS := ["lamp_mat", "beacon_mat", "eye_mat", "eye_m", "rail_glow", "cab_glow", "mag_mat", "bulb_mat", "tip_mat",
+	"bottle_mat", "lip_mat", "plate_mat", "lane_mat", "visor"]
+const STROBE_ARRS := ["flash_mats", "lamp_mats", "eyes", "alarm_lights"]
+const STROBE_LIGHTS := ["eye_light", "tip_light"]
+var strobe := {}          # source -> [jumps > 2, biggest jump]
+var strobe_last := {}     # material / light instance id -> last value
+var strobe_seen := {}     # ids sampled this frame (a shared material counts once)
 
 func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
@@ -226,8 +237,52 @@ func _check_done() -> void:
 			"reduced" if Game.hitstop_reduced else "on", FX.stop_total, FX.slow_total, "reduced" if Game.reduce_flash else "on", flash_jump, flash_n,
 			Game.cam.assist_strength if Game.cam and "assist_strength" in Game.cam else -1.0,
 			Game.hud.sub_large if Game.hud else false, Game.hud.sub_solid if Game.hud else false])
+		print("[enemy-test] strobe: ", strobe_line())
 	set_physics_process(false)
 	get_tree().quit.call_deferred(0)
+
+func _strobe_one(src: String, o: Object) -> void:
+	var v := 0.0
+	if o is StandardMaterial3D: v = (o as StandardMaterial3D).emission_energy_multiplier if (o as StandardMaterial3D).emission_enabled else 0.0
+	elif o is Light3D: v = (o as Light3D).light_energy if (o as Node).is_inside_tree() and (o as Light3D).visible else 0.0
+	else: return
+	var id := o.get_instance_id()
+	if strobe_seen.has(id): return
+	strobe_seen[id] = true
+	var last: float = strobe_last.get(id, 0.0 if o is Light3D else v)   # a light that pops in jumps from dark
+	strobe_last[id] = v
+	var j := absf(v - last)
+	if not strobe.has(src): strobe[src] = [0, 0.0]
+	if j > 2.0: strobe[src][0] += 1
+	strobe[src][1] = maxf(strobe[src][1], j)
+
+func _strobe_sample() -> void:
+	strobe_seen.clear()
+	for b in get_tree().get_nodes_in_group("bots") + ([boss] if boss and is_instance_valid(boss) else []):
+		if not is_instance_valid(b): continue
+		var cls: String = (b.get_script().resource_path.get_file().get_basename() if b.get_script() else "node")
+		for k in STROBE_MATS:
+			var m = b.get(k)
+			if m is Object and is_instance_valid(m): _strobe_one(cls + "." + k, m)
+		for k in STROBE_LIGHTS:
+			var l = b.get(k)
+			if l is Object and is_instance_valid(l): _strobe_one(cls + "." + k, l)
+		for k in STROBE_ARRS:
+			var arr = b.get(k)
+			if not (arr is Array): continue
+			for e in arr:
+				var o = e.get("mat") if e is Dictionary else e
+				if o is Object and is_instance_valid(o): _strobe_one(cls + "." + k, o)
+	for c in FX.get_children():
+		if c is OmniLight3D: _strobe_one("fx.explosion_light", c)
+
+func strobe_line() -> String:
+	var keys := strobe.keys().filter(func(k): return strobe[k][0] > 0)
+	keys.sort_custom(func(a, b): return strobe[a][0] > strobe[b][0])
+	var tot := 0
+	var parts := []
+	for k in keys: tot += strobe[k][0]; parts.append("%s %d (max %.1f)" % [k, strobe[k][0], strobe[k][1]])
+	return "flashing %s: %d glow jumps > 2 over %d sources | %s" % ["reduced" if Game.reduce_flash else "on", tot, strobe.size(), ", ".join(parts) if parts.size() > 0 else "none"]
 
 func _place_player(p: Vector3, yaw: float) -> void:
 	var pl := Game.player
@@ -246,6 +301,7 @@ func _physics_process(dt: float) -> void:
 					var j := absf(m.emission_energy_multiplier - flash_last[id])
 					flash_jump = maxf(flash_jump, j); if j > 2.0: flash_n += 1
 				flash_last[id] = m.emission_energy_multiplier
+	_strobe_sample()
 	if mode == "zone": _zone_step()
 	if flags.has("diag") and n % 30 == 0 and not nan_seen:     # --et-diag: name the first node whose transform went non-finite
 		for nd in Game.main.find_children("*", "Node3D", true, false):

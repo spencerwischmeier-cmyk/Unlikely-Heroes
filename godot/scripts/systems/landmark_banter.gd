@@ -8,6 +8,10 @@ extends Node
 ## Once per save (Game.data.collected "banter:<spot>"), never in a fight, a cutscene, or over another line or
 ## subtitle; a story/voice line that starts mid-exchange ends the exchange there.
 ## `--no-landmark-banter` turns it off; `--banter-debug` prints what it does.
+## intro37 (`--no-intro37` turns it off): two exchanges that used to sit in the opening cutscene now play in the game:
+##   i37_dayoff   after Dodger is airborne, on the way out of the junkyard: his alphabetized scrap pile, Vesk's day off
+##   i37_gizmart  the first time Vesk walks up to a Gizmart kiosk: "Clock in? Ha! I'm self-employed!" and the hard hats
+## These two are only marked done once the whole exchange was heard (a line that cuts in lets them try again later).
 
 # spot -> [centre (final coordinates), radius across, height window]
 const SPOTS := {
@@ -20,6 +24,7 @@ const SPOTS := {
 	"cableway": [Vector3(-24.5, 6.6, -40.0), 8.0, 6.0],
 	"barge": [Vector3(58.0, 3.1, -34.0), 9.0, 6.0],
 }
+const I37 := {"i37_dayoff": ["intro_05", "intro_06"], "i37_gizmart": ["cs_intro_gizmart", "cs_intro_gizmart_2"]}
 const SECRET_DELAY := 4.0    # after Dodger's chalk-hint line (a subtitle) has had its moment
 
 var on := true
@@ -50,16 +55,21 @@ func _ready() -> void:
 		for i in range(1, 6):
 			if ResourceLoader.exists("res://audio/voice/banter_%s_%d.ogg" % [sp, i]): ids.append("banter_%s_%d" % [sp, i])
 		if not ids.is_empty(): lines[sp] = ids
+	if not args.has("--no-intro37"):
+		for sp in I37:
+			if (I37[sp] as Array).all(func(id): return ResourceLoader.exists("res://audio/voice/%s.ogg" % id)): lines[sp] = I37[sp]
 	Snd.line_started.connect(_on_line)
 
 func _now() -> float:
 	return Time.get_ticks_msec() / 1000.0
 
 func _on_line(id: String, _sp: String, _t: String) -> void:
-	if id.begins_with("banter_"): return
+	if id.begins_with("banter_") or (cur_spot != "" and (lines.get(cur_spot, []) as Array).has(id)): return   # (our own lines)
 	# someone else is talking: the exchange stops here, and nothing new starts for a while
 	if not cur.is_empty():
 		if debug: print("[banter] %s cut off by %s" % [cur_spot, id])
+		if I37.has(cur_spot):   # heard only in part: try again later
+			said.erase(cur_spot); Game.data.collected.erase("banter:" + cur_spot)
 		cur.clear()
 	var n := 3.0
 	var path := "res://audio/voice/%s.ogg" % id
@@ -107,6 +117,11 @@ func _process(dt: float) -> void:
 			var s: Array = SPOTS[sp]
 			var c: Vector3 = s[0]
 			go = Vector2(pp.x - c.x, pp.z - c.z).length() < float(s[1]) and absf(pp.y - c.y) < float(s[2])
+		elif sp == "i37_dayoff":
+			var st = Game.story
+			go = st != null and st.current_id() == "plaza" and not st.active and Game.is_complete("dodger_launch")
+		elif sp == "i37_gizmart":
+			go = _near_kiosk(pp, 6.0)
 		elif sp.begins_with("secret_"):
 			var k: String = sp.substr(7)
 			go = secret_at.has(k) and now - float(secret_at[k]) > SECRET_DELAY and now - float(secret_at[k]) < 40.0
@@ -121,6 +136,14 @@ func _start(sp: String) -> void:
 		if Game.has_method("save"): Game.save()
 	cur = lines[sp].duplicate(); cur_spot = sp; gap = 0.0
 	if debug: print("[banter] %s: %s" % [sp, cur])
+
+func _near_kiosk(pp: Vector3, r: float) -> bool:
+	var g: Node = Game.main.get_node_or_null("Gizmart") if Game.main else null
+	if g == null or not ("kiosks" in g): return false
+	for k in g.kiosks:
+		var n = k.get("node")
+		if n is Node3D and is_instance_valid(n) and (n as Node3D).global_position.distance_to(pp) < r: return true
+	return false
 
 func _find_secrets() -> Node:
 	for c in Game.level.get_children():

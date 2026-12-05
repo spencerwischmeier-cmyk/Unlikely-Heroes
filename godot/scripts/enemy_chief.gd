@@ -174,9 +174,9 @@ func _physics_process(dt: float) -> void:
 		if brain == "fan_wind" or (brain == "fan" and shoot_t >= 0.0):
 			beacon_mat.emission = Color(1, 0.12, 0.08)
 			# flashing lights reduced: the beacon glows red and swells slowly (the red still reads as the tell)
-			beacon_mat.emission_energy_multiplier = 4.0 + 1.5 * sin(t * 4.0) if Game.reduce_flash else 3.0 + 9.0 * maxf(0.0, sin(t * 30.0))
+			Game.glow(beacon_mat, 4.0 + 1.5 * sin(t * 4.0) if Game.reduce_flash else 3.0 + 9.0 * maxf(0.0, sin(t * 30.0)))
 		else:
-			beacon_mat.emission = Color(1, 0.55, 0.1); beacon_mat.emission_energy_multiplier = 1.5 + 3.0 * maxf(0.0, sin(t * 5.0))
+			beacon_mat.emission = Color(1, 0.55, 0.1); Game.glow(beacon_mat, 1.5 + 3.0 * maxf(0.0, sin(t * 5.0)))
 	if horn:
 		var up := brain == "order"
 		horn.rotation.x = lerpf(horn.rotation.x, -0.9 if up else 0.0, 1.0 - exp(-10.0 * dt))
