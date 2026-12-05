@@ -58,6 +58,7 @@ func _process(_dt: float) -> void:
 	if env and sun and not args.has("--ld-no-light"): _light(env, sun)
 	if _frames == 2 and args.has("--ld-dof"): _camera()
 	if _frames == 3 and not args.has("--ld-no-air"): _air()
+	if _frames == 4 and not args.has("--ld-no-hero"): _hero()
 	# the static batcher merges the level's meshes first; upgrade materials once it is done
 	if not _done_mats:
 		var bt: Node = m.get_node_or_null("ZzzBatcher")
@@ -239,6 +240,19 @@ func _upgrade(src: Material) -> Material:
 		out.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	_cache[src] = out
 	return out
+
+# ---------------------------------------------------------------- 5. Vesk's shading
+## player.gd's fur pass puts a strong rim (0.55) on every Vesk surface, armour included; under the bright sky
+## it turns him into a glassy cyan ghost at play distance. Keep a light sheen on the fur only.
+func _hero() -> void:
+	for mi in Game.player.find_children("*", "MeshInstance3D", true, false):
+		for i in (mi as MeshInstance3D).get_surface_override_material_count():
+			var m := (mi as MeshInstance3D).get_surface_override_material(i)
+			if m is StandardMaterial3D and (m as StandardMaterial3D).rim_enabled:
+				var f := m as StandardMaterial3D
+				f.rim = 0.12 if f.metallic < 0.3 else 0.0
+				f.rim_tint = 0.8
+				f.subsurf_scatter_strength = 0.2 if f.metallic < 0.3 else 0.0
 
 # ---------------------------------------------------------------- 4. air
 func _air() -> void:
