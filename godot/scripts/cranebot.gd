@@ -41,6 +41,18 @@ extends Node3D
 ## last-stand attack (alternate floor plates go live with a fair tell; dark plates, the rust blocks or a hop are
 ## safe; then its fuse blows and it is drained); hit sparks, armour shedding at health marks, clangs on the rip.
 ##
+## boss33 (`--no-boss33` turns all of it off: the fight as before):
+##   Spec          the level's numbers and parts come from scripts/chars/crane_spec.gd (`spec`, set before spawn();
+##                 level 1 by default, mk2() for the level 12 rematch): health, timings, rivets, crew, sweep speed,
+##                 which finale-kit parts, Live Deck or not, the teaching knobs below.
+##   Focus         (`--no-boss33-focus`) level 1 leaves out the blast shutters, rivet buzzers and Patch Drones (kept
+##                 for the Mk II): one new idea per phase instead of a dozen.
+##   Sweep teach   (`--no-boss33-sweep`) phase 2 opens on a jib sweep, and its first two sweeps are slow single laps
+##                 with a longer wind-up and a JUMP! call just before the jib reaches Vesk.
+##   Grind window  (`--no-boss33-grind`) after each phase 2 sweep the jib jams in the deck for a few seconds: the
+##                 crane strains and holds fire, the track rail unlocks and pulses gold with a ring at its foot
+##                 (GRIND! the first two times). Sweep, jump, grind, ram the cab: the plan's loop as one beat.
+##
 ## API used by story.gd: combat, player, spawn_roller (Callable(pos)), spawn(pos, area), signals
 ## half and dead_at(pos); also center()/damage()/dead for the "targets" group. Emits Game.boss_health.
 
@@ -50,19 +62,27 @@ signal half
 const MagnetCrate := preload("res://scripts/magnet_crate.gd")
 const Finale := preload("res://scripts/chars/crane_finale.gd")
 const Polish := preload("res://scripts/chars/crane_polish.gd")
-const NAME := "CRANE BOT"
-const BOSS_HP := 200.0
+const Spec := preload("res://scripts/chars/crane_spec.gd")
+var NAME := "CRANE BOT"          # (from spec: these were consts before boss33)
+var BOSS_HP := 200.0
 const BOOM := 10.0
 const JIB_Z := 1.4             # where the ripped-off jib sits on the turret (it reaches JIB_Z + BOOM)
 const JIB_UP := 3.4            # jib height while idle in phase 2 (harmless, Vesk runs under it)
 const JIB_DOWN := 1.15         # jib height while sweeping
 const SWEEP_HIT_Y := 1.55      # Vesk's feet must be above this to clear the sweeping jib
-const CAB_STRIKE := 24.0
 const PULL_R := 12.0           # magnet reach for crates
 const REPAIR_CELLS := [3, 3, 2]  # Breather: cells tossed at the phase change (Relaxed, Normal, Spicy)
 static var no_repair: bool = OS.get_cmdline_user_args().has("--no-boss-repair")
 static var no_sweep_grace: bool = OS.get_cmdline_user_args().has("--no-sweep-grace")
 var sweep_hit_done := false     # Sweep grace: this sweep has already hit Vesk
+## boss33: the level's data (crane_spec.gd). Set it before spawn() for another level (the Mk II); left null, spawn()
+## takes Spec.default_spec() (level 1 with the boss33 flags applied).
+var spec: RefCounted
+var sweeps_done := 0            # sweeps since the rip (the first spec.teach_sweeps are teaching laps)
+var sweep_teach := false        # this sweep is a teaching lap: slower, and it calls the jump
+var jump_called := false
+var stuck_n := 0                # grind windows so far (the GRIND! call shows on the first two)
+var stuck_beacon: Node3D
 
 var combat: Node3D
 var player: CharacterBody3D
@@ -392,6 +412,9 @@ func _hide() -> void:
 	pol = null
 
 func spawn(pos: Vector3, area_: Rect2) -> void:
+	if spec == null: spec = Spec.default_spec()
+	NAME = spec.name; BOSS_HP = spec.hp
+	sweeps_done = 0; sweep_teach = false; stuck_n = 0
 	area = area_; floor_y = pos.y
 	position = Vector3(pos.x, 24, pos.z)
 	state = "intro"; st_t = 4.2; t = 0; flash = 0; yaw = PI; turn_yaw = PI; pitch = 0.2; sprays = 0; last_attack = ""
@@ -402,7 +425,7 @@ func spawn(pos: Vector3, area_: Rect2) -> void:
 	rotation = Vector3(0, yaw, 0)
 	rail_path.visible = false; _rail_lock(true)
 	body.process_mode = Node.PROCESS_MODE_INHERIT; hitbox.process_mode = Node.PROCESS_MODE_INHERIT
-	eye_mat.emission = Color(1, 0.16, 0.16)
+	eye_mat.emission = spec.eye_col
 	intro_warn = FX.warn_ring(Vector3(pos.x, 0, pos.z), 3.6, 1.9, Color(1, 0.3, 0.15))
 	if not no_lip: _build_lip.call_deferred()
 	Snd.at("crane_warn", Vector3(pos.x, 2, pos.z), 2, 0.0)
@@ -483,8 +506,8 @@ func _hurt(amount: float) -> bool:
 	jolt_v -= minf(2.2, 0.6 + amount * 0.25)
 	if amount >= 3.0: Snd.at("chars_crane_hurt", center(), 0, 0.1, 0.8)
 	if amount >= 3.0 and not no_feel and state not in ["dying", "rip"]: _big_hit(amount)
-	if phase == 1 and hp <= BOSS_HP * 0.5:
-		hp = BOSS_HP * 0.5; pending_rip = true     # phase 2 always plays
+	if phase == 1 and hp <= BOSS_HP * spec.rip_at:
+		hp = BOSS_HP * spec.rip_at; pending_rip = true     # phase 2 always plays
 	Game.boss_health.emit(NAME, maxf(0.0, hp / BOSS_HP))
 	if hp <= 0.0:
 		hp = 0.0; _start_dying()
@@ -528,7 +551,7 @@ func _fan_hide() -> void:
 ## Where the fan's rivets go: n points spread round the aim, as the volley fires them.
 func _fan_targets(from: Vector3, to: Vector3) -> Array:
 	var base := atan2(to.x - from.x, to.z - from.z)
-	var n := 7 if (phase == 2) else 5
+	var n: int = spec.fan_n[1] if (phase == 2) else spec.fan_n[0]
 	var spread := 1.0 if (phase == 2) else 0.8
 	var dist := Vector2(to.x - from.x, to.z - from.z).length()
 	var out: Array = []
@@ -711,9 +734,10 @@ func _physics_process(dt: float) -> void:
 	var angry := hp < BOSS_HP * 0.25
 	var speed := 1.35 if phase == 2 else 1.0
 	if pending_rip and state not in ["intro", "rip", "dying"]: _start_rip()
+	if stuck_glow and state != "jib_stuck": _stuck_end()     # (a kit stun, Overtime or the end cut the window short)
 	if pol:
 		pol.tick(dt)
-		if pol.want_overtime() and state not in ["intro", "rip", "dying", "stunned", "deck", "overtime"] and not Game.input_locked: pol.start_overtime()
+		if spec.live_deck and pol.want_overtime() and state not in ["intro", "rip", "dying", "stunned", "deck", "overtime"] and not Game.input_locked: pol.start_overtime()
 	if not Game.input_locked: _tick_quakes(dt)
 	if fin and state not in ["intro", "dying"] and not Game.input_locked: fin.tick(dt)
 	match state:
@@ -768,7 +792,7 @@ func _fight(dt: float, hero: Vector3, hero_flat: Vector3, to_hero: Vector3, hd: 
 		position.x = clampf(position.x, area.position.x + 3, area.end.x - 3)
 		position.z = clampf(position.z, area.position.y + 3, area.end.y - 3)
 	if fin and phase == 1: position = fin.keep_clear(position)
-	if state not in ["sweep_wind", "sweep", "sweep_end", "stunned"]:
+	if state not in ["sweep_wind", "sweep", "sweep_end", "stunned", "jib_stuck"]:
 		var aim := lock if (state == "slam" and st_t < 0.4) else hero_flat
 		var want_turn := atan2(aim.x - position.x, aim.z - position.z)
 		turn_yaw += angle_difference(turn_yaw, want_turn) * (1.0 - exp(-(3.5 if state == "slam" else 2.5) * speed * dt))
@@ -807,7 +831,7 @@ func _fight(dt: float, hero: Vector3, hero_flat: Vector3, to_hero: Vector3, hd: 
 		"crew":
 			if phase == 1: pitch += (0.5 - pitch) * (1.0 - exp(-3.0 * dt))
 			if st_t <= 0.0:
-				for i in (3 if angry else 2):
+				for i in (spec.crew_n[1] if angry else spec.crew_n[0]):
 					var a := randf() * TAU
 					var r := randf_range(4, 7)
 					var x := clampf(hero.x + sin(a) * r, area.position.x + 1.5, area.end.x - 1.5)
@@ -822,7 +846,9 @@ func _fight(dt: float, hero: Vector3, hero_flat: Vector3, to_hero: Vector3, hd: 
 			if st_t <= 0.0: state = "sweep"; spin_v = 0.0; swept = 0.0; Snd.at("crane_move", position, 4, 0.0)
 		"sweep":
 			jib_h = JIB_DOWN
-			spin_v = minf(spin_v + 5.0 * dt, 3.1 if not angry else 3.5)
+			var top: float = spec.teach_spin if sweep_teach else (spec.sweep_spin if not angry else spec.sweep_spin_angry)
+			spin_v = minf(spin_v + 5.0 * dt, top)
+			if sweep_teach: _call_jump()
 			var prev := turn_yaw
 			turn_yaw += sweep_dir * spin_v * dt
 			swept += spin_v * dt
@@ -836,8 +862,9 @@ func _fight(dt: float, hero: Vector3, hero_flat: Vector3, to_hero: Vector3, hd: 
 			var prev := turn_yaw
 			turn_yaw += sweep_dir * spin_v * dt
 			_sweep_hit(prev, turn_yaw)
-			if st_t < 0.5: jib_h += (JIB_UP - jib_h) * (1.0 - exp(-4.0 * dt))
-			if st_t <= 0.0: state = "idle"; st_t = randf_range(1.3, 1.8) / speed
+			if st_t < 0.5 and spec.grind_window <= 0.0: jib_h += (JIB_UP - jib_h) * (1.0 - exp(-4.0 * dt))
+			if st_t <= 0.0: _after_sweep(speed)
+		"jib_stuck": _jib_stuck(dt, speed)
 		"quake_wind":
 			# rears up on its tracks, shuddering, then crashes down
 			var u := clampf(1.0 - st_t / 1.1, 0, 1)
@@ -879,25 +906,26 @@ func _pick_attack(speed: float, angry: bool) -> void:
 	var opts: Array
 	if phase == 1:
 		opts = ["slam", "slam", "spray"]
-		if hp < BOSS_HP * 0.75 and _bots_in_arena() < 3: opts.append("crew")
+		if hp < BOSS_HP * spec.crew_at and _bots_in_arena() < 3: opts.append("crew")
 	else:
 		opts = ["sweep", "sweep", "spray"]
 		if _bots_in_arena() < 3: opts.append("crew")
 		if angry and not no_feel: opts.append("quake"); opts.append("quake")
-		if angry and pol and pol.can_deck(): opts.erase("quake"); opts.append("deck"); opts.append("deck")
+		if angry and pol and pol.can_deck() and spec.live_deck: opts.erase("quake"); opts.append("deck"); opts.append("deck")
 		if fin and fin.can_shutter(): opts.append("shutter")
 		if fin and fin.shut_t > 0.0: opts.erase("spray")     # the rivet port is behind the plate
 	var nxt: String = opts.pick_random()
 	if nxt == last_attack and randf() < 0.7:
 		var others := opts.filter(func(o): return o != nxt)
 		if not others.is_empty(): nxt = others.pick_random()
+	if phase == 2 and sweeps_done == 0 and spec.teach_sweeps > 0: nxt = "sweep"     # boss33: phase 2 opens on its new move
 	if force_next == "shutter" and not (fin and fin.can_shutter()): nxt = "sweep" if phase == 2 else nxt
 	elif force_next == "deck" and not (pol and pol.can_deck()): pass     # (no Live Deck before Overtime)
 	elif force_next != "" and not (force_next in ["sweep", "quake", "shutter"] and phase == 1) and not (force_next == "slam" and phase == 2): nxt = force_next
 	last_attack = nxt; state = nxt
 	match nxt:
 		"slam":
-			st_t = 1.85 / speed; warn.visible = true; Snd.at("crane_warn", position, 0, 0.0)
+			st_t = spec.slam_tell / speed; warn.visible = true; Snd.at("crane_warn", position, 0, 0.0)
 			if not said_slam: said_slam = true; Game.say("boss_slam")
 		"spray": st_t = 0.8; sprays = 2 if (phase == 2 or angry) else 1
 		"crew": st_t = 1.2
@@ -912,7 +940,11 @@ func _pick_attack(speed: float, angry: bool) -> void:
 		"sweep":
 			state = "sweep_wind"; st_t = 1.4; sweep_hit_done = false
 			sweep_dir = 1.0 if randf() < 0.5 else -1.0
-			sweep_goal = TAU * (1.5 if angry else 1.0)
+			sweep_goal = TAU * (spec.sweep_laps_angry if angry else spec.sweep_laps)
+			# boss33 sweep teach: the first sweeps after the rip are one slow lap with a longer wind-up, and call the jump
+			sweep_teach = sweeps_done < spec.teach_sweeps and not angry; jump_called = false
+			sweeps_done += 1
+			if sweep_teach: st_t = 1.9; sweep_goal = TAU
 			FX.warn_ring(Vector3(position.x, position.y, position.z), JIB_Z + BOOM + 1.2, 1.4, Color(1, 0.25, 0.12))
 			Snd.at("crane_warn", center(), 3, 0.0)
 
@@ -984,10 +1016,71 @@ func _sweep_hit(a0: float, a1: float) -> void:
 		FX.sparks(p + Vector3(0, 0.9, 0), Color(1, 0.8, 0.5), 16, 7.0); FX.shake(1.0)
 		Snd.at("melee_hit", p, 2)
 
+## boss33 sweep teach: on a teaching lap, call the jump just before the jib reaches Vesk (he is in its reach and
+## on the ground). Once per sweep.
+func _call_jump() -> void:
+	if jump_called or combat == null: return
+	var p := player.global_position
+	var d := Vector2(p.x - position.x, p.z - position.z)
+	var r := d.length()
+	if r < 2.0 or r > JIB_Z + BOOM + 1.3 or p.y - position.y > SWEEP_HIT_Y: return
+	var gap := angle_difference(turn_yaw, atan2(d.x, d.y)) * sweep_dir
+	if gap < 0.0: gap += TAU
+	if gap / maxf(spin_v, 1.2) > 0.75: return
+	jump_called = true
+	combat.float_text(p + Vector3(0, 2.3, 0), "JUMP!", Color(1, 0.85, 0.3), 56)
+	if Engine.has_meta("et_log"): print("[boss] jump called (sweep %d)" % sweeps_done)
+	Snd.at("crane_warn", p, -6, 0.1, 0.0)
+
+## boss33 grind window: after a sweep in phase 2 the jib jams into the deck for spec.grind_window seconds. The crane
+## strains and doesn't attack, the track rail unlocks (if it was cooling down) and pulses gold, and its foot pulses
+## a gold ring: the plan's "double jump the jib, then grind the rail up to the cab" as one readable beat. A ride
+## that has started holds the window open until it ends (in the cab, or off the rail).
+func _after_sweep(speed: float) -> void:
+	if spec.grind_window <= 0.0 or phase != 2 or hp <= 0.0:
+		state = "idle"; st_t = randf_range(1.3, 1.8) / speed
+		return
+	state = "jib_stuck"; st_t = spec.grind_window; stuck_n += 1
+	if rail.locked: _rail_lock(false); rail_cd = 0.0; Snd.at("rail_unlock", position, -2)
+	var mp := Vector3(magnet.global_position.x, position.y + 0.2, magnet.global_position.z)
+	FX.explosion(mp, 0.7); FX.ring(mp, Color(1, 0.7, 0.3), 1.2); FX.shake(0.8)
+	Snd.at("crane_slam", mp, 2, 0.1)
+	if combat:
+		combat.float_text(center() + Vector3(0, 2.4, 0), "JIB STUCK!", Color(1, 0.8, 0.35), 46)
+		if stuck_n <= 2: combat.float_text(_rail_foot() + Vector3(0, 1.8, 0), "GRIND!", Color(1, 0.75, 0.25), 50)
+	beacon_t = 0.0
+	if Engine.has_meta("et_log"): print("[boss] jib stuck (grind window %d)" % stuck_n)
+
+var beacon_t := 0.0
+var stuck_glow := false
+
+func _rail_foot() -> Vector3:
+	return rail_path.to_global((rail.curve as Curve3D).get_point_position(0))
+
+func _jib_stuck(dt: float, speed: float) -> void:
+	jib_h += (0.5 - jib_h) * (1.0 - exp(-12.0 * dt))
+	turn_yaw += sin(t * 31.0) * 0.004                       # straining against it
+	if randf() < dt * 8.0: FX.sparks(magnet.global_position, Color(1, 0.75, 0.35), 4, 3.5)
+	if not rail.locked:
+		rail_glow.emission = Color(1.0, 0.78, 0.25); stuck_glow = true
+		rail_glow.emission_energy_multiplier = 8.0 + 5.0 * sin(t * 9.0)
+		beacon_t -= dt
+		if beacon_t <= 0.0:
+			beacon_t = 0.6
+			FX.ring(_rail_foot() + Vector3(0, 0.08, 0), Color(1, 0.75, 0.25), 0.8)
+	if player.get("riding") and player.get("rail") == rail: st_t = maxf(st_t, 0.25)
+	if st_t <= 0.0:
+		_stuck_end()
+		state = "idle"; st_t = 0.9 / speed
+		Snd.at("crane_move", position, 2, 0.1)
+
+func _stuck_end() -> void:
+	if stuck_glow: stuck_glow = false; _rail_lock(rail.locked)     # (back to its plain glow)
+
 func _cab_strike() -> void:
 	if fin: fin.cab_struck()
-	_hurt(CAB_STRIKE)
-	if combat: combat.damage_number(center() + Vector3(0, 1.2, 0), CAB_STRIKE, hp <= 0.0)
+	_hurt(spec.cab_strike)
+	if combat: combat.damage_number(center() + Vector3(0, 1.2, 0), spec.cab_strike, hp <= 0.0)
 	FX.explosion(center() + Vector3(0, 1.0, 0), 1.3, flash_mats.slice(0, 1)); FX.stop(0.12); FX.shake(1.6)
 	Snd.at("explode_big", center(), 2, 0.05); Snd.at("melee_hit", center(), 4)
 	# bounce Vesk off the cab and lock the rail for a while
@@ -998,7 +1091,7 @@ func _cab_strike() -> void:
 	player.jumps = 1
 	_rail_lock(true); rail_cd = 8.0
 	if hp > 0.0:
-		state = "stunned"; stun_t = 3.0; warn.visible = false
+		state = "stunned"; stun_t = spec.cab_stun; warn.visible = false; _stuck_end()
 		Snd.at("crane_slam", position, 0); Snd.at("crane_stun", position, 2)
 
 # ---------- phase change ----------
@@ -1074,7 +1167,10 @@ func _rip(dt: float, to_hero: Vector3) -> void:
 		if fin: fin.phase2()
 		rail_path.visible = true; _rail_lock(false); _rail_on(true); rail_cd = 0.0
 		Snd.at("rail_unlock", position, 2)
-		if Game.hud and Game.hud.has_method("show_banner"): Game.hud.show_banner("GRIND THE TRACK RAIL", "Ride it up and ram the cab. Double jump the jib!", Color(1, 0.75, 0.3))
+		if Game.hud and Game.hud.has_method("show_banner"):
+			if spec.teach_sweeps > 0:     # (boss33: in the order it happens: the sweep comes first now)
+				Game.hud.show_banner("JUMP THE JIB", "Double jump the sweep, then grind the track rail up to the cab!", Color(1, 0.75, 0.3))
+			else: Game.hud.show_banner("GRIND THE TRACK RAIL", "Ride it up and ram the cab. Double jump the jib!", Color(1, 0.75, 0.3))
 	if st_t <= 0.0:
 		state = "idle"; st_t = 1.0
 		last_attack = "spray"   # open phase 2 with a sweep more often than not
