@@ -9,6 +9,8 @@ extends RefCounted
 ##   haul    the Haul cutscene's long-lens shot is framed clear of the promenade lamp poles
 ##           (cutscene/scene_haul.gd)
 ##   rails   rails31 at the yard gate's north-west corner (systems/rails31.gd)
+##   hedges  the Roof Gardens: rails31 treats edge hedges as railings (rail-top hop, guard) and a hedge closes the
+##           south edge behind the greenhouse (level/gardens/garden_kit.gd, level/areas/x_geo23.gd)
 ##   tests   the qa checks (systems/zz_qa_test.gd) work without their companion flags
 ##   cam     the phone opening shot: the porch beam leaves the top of the phone frame (level/areas/junkyard.gd)
 

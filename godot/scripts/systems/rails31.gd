@@ -219,7 +219,8 @@ func _classify(ss: PhysicsDirectSpaceState3D, sb: StaticBody3D, cs: CollisionSha
 	var o: Array = [0, 1, 2].filter(func(i): return i != up)
 	var thin: int = o[0] if ext[o[0]] < ext[o[1]] else o[1]
 	var lng: int = o[1] if thin == o[0] else o[0]
-	if ext[thin] > 0.35 or ext[lng] < 0.6: return
+	# (polish32: a hedge on an edge is a railing too, up to 1 m thick; garden_kit.gd marks them)
+	if ext[thin] > (1.0 if sb.has_meta("rails31_hedge") else 0.35) or ext[lng] < 0.6: return
 	var c := gt.origin
 	var base := c.y - h * 0.5
 	var top := c.y + h * 0.5
