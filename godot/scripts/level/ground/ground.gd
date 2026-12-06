@@ -518,6 +518,9 @@ const DECALS := {
 		["yard_text", 4.0, 1.0, 1, true], ["manhole_steel", 1.3, 1.3, 2, false], ["crack", 2.8, 2.8, 2, false], ["tyre", 1.2, 4.8, 2, false]]],
 }
 
+## mem89 (phone memory): ground clutter is about half as dense on phones (every piece is unrolled into the static batches
+## there, so each costs its vertices); `--no-mem89` keeps the old count
+var _m89_k: float = 0.5 if (load("res://scripts/device.gd").phone() and not OS.get_cmdline_user_args().has("--no-mem89")) else 1.0
 var _meshes := {}
 var _cmats := {}
 var _space: PhysicsDirectSpaceState3D
@@ -548,7 +551,7 @@ func _dress() -> void:
 		if r.size.x < 2.5 or r.size.y < 2.5 or not CLUTTER.has(cs): continue
 		var area := r.get_area()
 		var cfg: Array = CLUTTER[cs]
-		var want := mini(int(area * cfg[0]), 450)
+		var want := mini(int(area * cfg[0] * _m89_k), 450 if _m89_k >= 1.0 else int(450 * _m89_k))
 		var parent := Node3D.new(); parent.name = "GroundDress%d" % fi; add_child(parent)
 		var per := {}
 		for i in want:
