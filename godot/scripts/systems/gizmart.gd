@@ -79,10 +79,7 @@ func _place_kiosks() -> void:
 		var fwd := Vector3(sin(yaw), 0, cos(yaw))
 		Kit.set_glow(k, "grin", Color(0.55, 1, 0.45), 3.0)
 		Kit.set_glow(k, "eyes", Color(0.55, 1, 0.45), 3.0)
-		var tag := Label3D.new(); tag.text = "GIZMART"; tag.font_size = 96; tag.pixel_size = 0.006
-		tag.modulate = Color(0.6, 1, 0.5); tag.outline_size = 12; tag.position = Vector3(0, 3.5, 0.2)
-		tag.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
-		k.add_child(tag)
+		_kiosk_sign(k)
 		kiosks.append({ node = k, spot = s, front = (s.pos as Vector3) + fwd * 1.5, actor = actor })
 
 func _process(dt: float) -> void:
@@ -631,3 +628,42 @@ func _draw_fx() -> void:
 			fx.draw_set_transform(c.p, c.rot, Vector2.ONE)
 			fx.draw_rect(Rect2(-7, -4, 14, 8), Color(c.col, al))
 			fx.draw_set_transform(Vector2.ZERO)
+
+## the stall's name on a rounded, brass-framed board on a pole over the kiosk, lit green both sides (it used to
+## be loose lettering turning to face the camera). `--old-gizmart-tag` keeps that.
+func _kiosk_sign(k: Node3D) -> void:
+	if OS.get_cmdline_user_args().has("--old-gizmart-tag") or OS.get_cmdline_user_args().has("--no-sign-dress"):
+		var tag := Label3D.new(); tag.text = "GIZMART"; tag.font_size = 96; tag.pixel_size = 0.006
+		tag.modulate = Color(0.6, 1, 0.5); tag.outline_size = 12; tag.position = Vector3(0, 3.5, 0.2)
+		tag.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+		k.add_child(tag)
+		return
+	var Signs = load("res://scripts/level/areas/zz_signs.gd")
+	var Dress = load("res://scripts/level/sign_dress.gd")
+	var sg := Node3D.new(); sg.name = "GizmartSign"; sg.position = Vector3(0, 3.45, 0.0)
+	k.add_child(sg)
+	var f: Font = Signs.font("righteous")
+	var px := 0.005
+	var tw := f.get_string_size("GIZMART", HORIZONTAL_ALIGNMENT_LEFT, -1, 96).x * px
+	var W := tw + 0.35; var H := 0.62
+	var P: Array = []
+	var board_m: Material = Dress.mat("disc_1a2a2e")
+	P.append([Dress._boxm(Vector3(W, H, 0.12)), Transform3D(), board_m])
+	Dress._frame(P, Vector2.ZERO, W, H, 0.06, 0.04, "brass", 0.05)
+	var back: Array = []
+	Dress._frame(back, Vector2.ZERO, W, H, 0.06, 0.04, "brass", 0.05)
+	for p in back: P.append([p[0], Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO) * p[1], p[2]])
+	for s in [-1, 1]:
+		P.append([Dress._cylm(H / 2.0, 0.12, 20), Transform3D(Basis(Vector3.RIGHT, PI / 2.0), Vector3(s * W / 2.0, 0, 0)), board_m])
+		P.append([Dress._cylm(H / 2.0 + 0.04, 0.1, 20), Transform3D(Basis(Vector3.RIGHT, PI / 2.0), Vector3(s * W / 2.0, 0, 0)), "brass"])
+	# the pole down into the kiosk's roof, and a collar where the board sits on it
+	P.append([Dress._cylm(0.045, 1.1, 10), Transform3D(Basis(), Vector3(0, -H / 2.0 - 0.55, 0)), "dark"])
+	P.append([Dress._boxm(Vector3(0.3, 0.06, 0.16)), Transform3D(Basis(), Vector3(0, -H / 2.0 - 0.03, 0)), "brass"])
+	Dress._merge(sg, P)
+	for yaw in [0.0, PI]:
+		var t := Label3D.new(); t.text = "GIZMART"; t.font = f; t.font_size = 96; t.pixel_size = px
+		t.modulate = Color(0.75, 1.0, 0.62); t.outline_size = 10; t.outline_modulate = Color(0.2, 0.5, 0.18, 0.9)
+		t.shaded = false; t.double_sided = false
+		t.rotation.y = yaw; t.position = Basis(Vector3.UP, yaw) * Vector3(0, 0, 0.075)
+		t.set_meta("sign_skip", true)
+		sg.add_child(t)

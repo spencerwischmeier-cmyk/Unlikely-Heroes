@@ -5,6 +5,8 @@ extends RefCounted
 
 const M := preload("res://scripts/mats.gd")
 
+const SHIP_SCALE := 3.8
+
 static func mesh(parent: Node3D, m: Mesh, mat: Material, pos: Vector3, rot := Vector3.ZERO) -> MeshInstance3D:
 	var mi := MeshInstance3D.new(); mi.mesh = m; mi.material_override = mat; mi.position = pos; mi.rotation = rot
 	parent.add_child(mi); return mi
@@ -87,34 +89,33 @@ static func radio() -> Node3D:
 	return n
 
 static func ship() -> Node3D:
-	# Vesk's old hauler: stubby, patched and loud
+	# Vesk and Dodger's ship: "the Flatbed", a scrap-built space pickup truck (Spencer's pick 2026-12-05).
+	# Body holds the model so scenes can wobble it (rotation:x) without fighting the model's own turn.
 	var n := Node3D.new(); n.name = "Hauler"
-	var hull := M.std(Color(0.93, 0.5, 0.18), 0.5, 0.4)
-	var teal := M.std(Color(0.2, 0.55, 0.58), 0.6, 0.35)
-	var dark := M.std(Color(0.18, 0.2, 0.24), 0.7, 0.4)
-	var glass := M.std(Color(0.4, 0.75, 0.95), 0.2, 0.05)
 	var body := Node3D.new(); body.name = "Body"; n.add_child(body)
-	var cap := CapsuleMesh.new(); cap.radius = 1.3; cap.height = 6.5
-	mesh(body, cap, hull, Vector3(0, 2.0, 0), Vector3(PI / 2, 0, 0))
-	sphere(body, 0.95, glass, Vector3(0, 2.75, 1.9))
-	box(body, Vector3(7.2, 0.25, 2.0), teal, Vector3(0, 1.8, -0.6))
-	box(body, Vector3(0.25, 1.6, 1.4), teal, Vector3(0, 3.6, -2.4), Vector3(-0.3, 0, 0))
-	box(body, Vector3(1.2, 0.8, 0.9), M.std(Color(0.7, 0.72, 0.75), 0.8, 0.3), Vector3(0.9, 2.9, -0.8))
-	label(body, "V'S HAULING\nNO RIDES", Vector3(1.32, 2.0, 0.4), 48, Color(0.15, 0.12, 0.1), 0.006, Vector3(0, PI / 2, 0))
-	for x in [-2.6, 2.6]:
-		cyl(body, 0.45, 1.8, dark, Vector3(x, 1.8, -1.0), Vector3(PI / 2, 0, 0))
-		var g := M.glow(Color(0.4, 0.9, 1.0), 0.0)
-		cyl(body, 0.36, 0.05, g, Vector3(x, 1.8, -1.92), Vector3(PI / 2, 0, 0))
-		n.set_meta("jet%d" % (0 if x < 0 else 1), g)
-	for p in [Vector3(-1.1, 0.5, 1.6), Vector3(1.1, 0.5, 1.6), Vector3(0, 0.5, -2.2)]:
-		cyl(body, 0.08, 1.0, dark, p)
-		cyl(body, 0.25, 0.08, dark, p - Vector3(0, 0.5, 0))
-	var l := OmniLight3D.new(); l.light_color = Color(0.4, 0.9, 1.0); l.light_energy = 0.0; l.omni_range = 8; l.position = Vector3(0, 1.6, -2.5)
+	var model: Node3D = load("res://models/ships/flatbed.glb").instantiate()
+	model.name = "Model"
+	# The glb is ~1.9 m long with its nose on -X and engines on +X: turn the nose to +Z, scale to ~7 m,
+	# and lift it so the hull bottom sits about 0.3 m above the pad.
+	model.rotation = Vector3(0, PI / 2, 0)
+	model.scale = Vector3.ONE * SHIP_SCALE
+	model.position = Vector3(0, 0.45 * SHIP_SCALE + 0.3, 0)
+	body.add_child(model)
+	# Four rear jet nozzles (model space, pointing +X): a glow disc in each, driven by ship_jets().
+	var g := M.glow(Color(0.4, 0.9, 1.0), 0.0)
+	for nz in [Vector4(0.94, -0.01, 0.29, 0.13), Vector4(0.94, -0.01, -0.29, 0.13),
+			Vector4(0.87, -0.33, 0.29, 0.1), Vector4(0.87, -0.33, -0.29, 0.1)]:
+		var d := cyl(model, nz.w, 0.01, g, Vector3(nz.x, nz.y, nz.z), Vector3(0, 0, PI / 2))
+		d.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.set_meta("jet0", g); n.set_meta("jet1", g)
+	var l := OmniLight3D.new(); l.light_color = Color(0.4, 0.9, 1.0); l.light_energy = 0.0; l.omni_range = 8
+	l.position = Vector3(0, 0.45 * SHIP_SCALE + 0.3, -4.2)
 	body.add_child(l); n.set_meta("light", l)
 	return n
 
 static func ship_jets(s: Node3D, e: float) -> void:
-	for k in ["jet0", "jet1"]: (s.get_meta(k) as StandardMaterial3D).emission_energy_multiplier = e
+	# The Flatbed's four big nozzle discs bloom hard at the old ship's energies: scale them down.
+	for k in ["jet0", "jet1"]: (s.get_meta(k) as StandardMaterial3D).emission_energy_multiplier = e * 0.3
 	(s.get_meta("light") as OmniLight3D).light_energy = e * 0.8
 
 ## The broadcast beam: a soft additive cone from the dish up to the hologram, plus a base ring.

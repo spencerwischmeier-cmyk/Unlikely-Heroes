@@ -16,6 +16,7 @@ extends Node
 ## Nothing is built per shot: meshes and materials are made once, flashes and scorch marks are pooled.
 
 const Device := preload("res://scripts/device.gd")
+const X59 := preload("res://scripts/systems/fx59.gd")
 const HD := preload("res://scripts/ui/hud_draw.gd")
 const Teach := preload("res://scripts/systems/teach.gd")
 
@@ -171,6 +172,7 @@ func on_fire(id: String, muzzle: Vector3, dir: Vector3, lv: int, kind := "", pro
 		var k: float = combat.fire_kick * float(Game.shake_scale)
 		cam.kick = maxf(float(cam.kick), k * (0.6 if id == "arc_lancer" and not vent else 1.0))
 	_fire_sound(id, lv, kind)
+	X59.muzzle(id, muzzle, dir, lv, kind)   # fx59: spark fan / back-blast
 
 ## Each level is heard: a lower, heavier fire sound and extra layers as the gun grows.
 func _fire_sound(id: String, lv: int, kind: String) -> void:

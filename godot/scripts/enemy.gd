@@ -171,7 +171,7 @@ func _startle(away: Vector3, k: float) -> void:
 	lean = Vector3(away.z, 0, -away.x) * 0.3; lean_v = lean * 5.0
 
 func setup_model(path: String) -> void:
-	model = load(path).instantiate()
+	model = load(Model54.path(path)).instantiate()
 	add_child(model)
 	_collect(model)
 

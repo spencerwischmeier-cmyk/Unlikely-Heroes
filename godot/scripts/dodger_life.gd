@@ -12,6 +12,11 @@ extends RefCounted
 ##             Crew Chief turning up: he ducks behind Vesk for a couple of seconds and peeks out.
 ##   Idle      once Vesk stands still a few seconds Dodger looks around at what's near (Gizmart kiosks,
 ##             landmarks, citizens, now and then Vesk himself), squints at it, and sometimes chirps.
+##   Added by dodger60: combo 6 = a roll, combo 10 = a cheer; a nearby blast makes him duck (a quick crouch with
+##             the lens squeezed and the jets sputtering); an idle spell sometimes ends with him pointing his nose
+##             toward the next objective (a little nudge and a jet blip); he slides out of Vesk's line of fire
+##             (the crosshair ray) so he never sits in front of the muzzle; a fight ending gives a happy loop.
+##   Hooks     every beat emits `Dodger.reacted(kind, at)` (see `react`); lines61 can attach voice to it.
 ## Body language only: lens size (aperture), lids, tilts, spins, hops and jets. Never the eye colour.
 ## Cost: one sight-probe ray a frame (every other frame on phones), two sphere casts a frame, a bot scan four
 ## times a second, a look-around pick every few seconds; queries and shapes are cached, nothing is allocated
@@ -79,16 +84,43 @@ func _init(owner_: Node) -> void:
 	Game.collectible_found.connect(func(_k, _id): react("spin"))
 	Game.boss_defeated.connect(func(_n): react("cheer"))
 	Game.boss_started.connect(func(_n): _hide_from_big())
-	Game.combat_event.connect(func(kind: String, at: Vector3): if kind == "chief_seen": hide(at, 2.4))
+	Game.combat_event.connect(_on_event)
+
+func _on_event(kind: String, at: Vector3) -> void:
+	if kind == "chief_seen": hide(at, 2.4)
+	elif kind == "blast" or kind == "boss_quake" or kind == "airburst":
+		if _ok() and Game.player and at.distance_to(Game.player.global_position) < 11.0 and act != "flinch":
+			duck_from = at
+			react("duck")
+			d.drone.jet_kick = 0.9
+			if _chirp_cd <= 0.0 and randf() < 0.3: Snd.at("chars_dodger_worried", d.drone.global_position, -14, 0.08, 1.0)
+
+var duck_from := Vector3.ZERO
+var _pt_cd := 0.0
+
+## where the objective is (same source as the HUD marker), or INF
+func _objective() -> Vector3:
+	var wf: Node = Game.main.get_node_or_null("Wayfinding") if Game.main else null
+	if wf and wf.has_method("is_on") and wf.is_on():
+		var w = wf.target()
+		return w if w is Vector3 else Vector3.INF
+	var st = Game.get("story")
+	if st == null or not is_instance_valid(st) or not "zones" in st or st.active: return Vector3.INF
+	var i: int = st.index
+	if i < 0 or i >= st.zones.size() or not st.zones[i].has("rect"): return Vector3.INF
+	var r: Rect2 = st.zones[i].rect
+	return Vector3(r.get_center().x, float(st.zones[i].get("y", 0.0)) + 2.0, r.get_center().y)
 
 func _ok() -> bool:
 	return d.state == "follow" and d.drone != null
 
-## a body beat: "roll" | "hop" | "spin" | "flinch" | "cheer" | "peek" | "curious"
+## a body beat: "roll" | "hop" | "spin" | "flinch" | "cheer" | "peek" | "curious" | "duck" | "point"
+## ("cheer" is also the happy loop after a fight). Each one emits d.reacted(kind, position).
 func react(n: String) -> void:
 	if not _ok(): return
+	if d.has_signal("reacted"): d.reacted.emit(n, d.drone.global_position)
 	# a hit or a big moment cuts in; small beats don't interrupt a bigger one still playing
-	if act_t < 0.5 and act in ["cheer", "roll"] and n in ["hop", "curious"]: return
+	if act_t < 0.5 and act in ["cheer", "roll", "duck"] and n in ["hop", "curious", "point"]: return
 	act = n; act_t = 0.0
 	stats[n] = int(stats.get(n, 0)) + 1
 	if n == "roll" or n == "cheer" or n == "spin": d.drone.jet_kick = 1.2
@@ -197,6 +229,14 @@ func _goal(dt: float, pl: Node3D, head: Vector3) -> Vector3:
 		var peek := sin(t * 2.2) * 0.25
 		var hg := head + a * 0.8 + right * side * (0.35 + peek) + Vector3(0, -0.25, 0)
 		g = g.lerp(hg, hide_k)
+	# out of the line of fire: the crosshair ray runs from Vesk's head straight ahead of the camera
+	var rel := g - head
+	var ahead := rel.dot(fwd)
+	if ahead > 0.0:
+		var lat_d := rel.dot(right)
+		var want_l := 0.8 * side
+		if absf(lat_d) < 0.8 and ahead < 14.0:
+			g += right * (want_l - lat_d) * clampf(1.0 - absf(lat_d) / 0.8, 0.0, 1.0)
 	g = _clear_view(g, pl, right)
 	# and never right up against the lens
 	if lens != Vector3.INF:
@@ -387,6 +427,14 @@ func _pick_poi(pl: Node3D) -> void:
 			if pp is Dictionary and pp.has("node") and is_instance_valid(pp.node) and (pp.node as Node3D).visible:
 				var cp: Vector3 = (pp.node as Node3D).global_position + Vector3(0, 1.0, 0)
 				if cp.distance_to(me) < 14.0: _pick.append(cp); n += 1
+	_pt_cd -= _poi_t
+	var ob := _objective()
+	if ob != Vector3.INF and _pt_cd <= 0.0 and ob.distance_to(me) > 12.0 and randf() < 0.4:
+		_pt_cd = 14.0
+		poi = ob; poi_on = true
+		react("point")
+		stats["look"] = int(stats.get("look", 0)) + 1
+		return
 	var r := randf()
 	if r < 0.18 or _pick.is_empty():
 		# checks on Vesk, or just glances off somewhere
@@ -442,6 +490,15 @@ func _tick_act(dt: float) -> void:
 				pp.y = absf(sin(u / 0.4 * PI)) * 0.22
 				if u > 0.8: pr.y = smoothstep(0.8, 1.5, u) * TAU
 				ap = 1.15
+		"duck":
+			if u < 1.0:
+				var k := clampf(minf(u / 0.07, (1.0 - u) / 0.7), 0.0, 1.0)
+				pp.y = -0.22 * k; pr.x = 0.3 * k; pr.z = sin(u * 30.0) * 0.1 * k; ap = 1.0 - 0.45 * k; sq = 0.6 * k
+		"point":
+			if u < 2.2:
+				var k := clampf(minf(u / 0.25, (2.2 - u) / 0.4), 0.0, 1.0)
+				pr.x = 0.35 * k + sin(u * 9.0) * 0.05 * k; pp.z = 0.12 * k; ap = 1.2 * k + (1.0 - k)
+				if u < 0.3: drone.jet_kick = maxf(drone.jet_kick, 0.6)
 		"peek":
 			if hide_k > 0.05:
 				ap = 1.25; pr.z = sin(t * 2.2) * 0.3 * hide_k; pr.x = -0.15 * hide_k

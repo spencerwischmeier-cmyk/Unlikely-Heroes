@@ -92,6 +92,13 @@ var feel18 := not OS.get_cmdline_user_args().has("--no-feel18")
 var _yaw_prev := NAN
 var _yaw_rate := 0.0              # smoothed view turn speed (rad/s), for the turn-ahead wall probe
 
+## cam57 (`--no-cam57`): gamepad look uses a round dead zone (0.18, rescaled) and a gentler curve (1.8 -> 1.6)
+## with a slight speed-up when the stick is held fully over; aim assist keeps its bot a little longer and
+## slows the view less (0.45 -> 0.40); recentring behind a run starts sooner; bigger crowds pull the boom back more.
+var c57 := not OS.get_cmdline_user_args().has("--no-cam57")
+var _pad_full := 0.0
+var _assist_prev: Node3D = null
+
 var pitch_node := Node3D.new()
 var arm := SpringArm3D.new()
 var camera := Camera3D.new()
@@ -318,10 +325,27 @@ func update(dt: float, p) -> void:
 	# controller look, with a curve so small pushes aim precisely
 	var lx := Input.get_axis("look_left", "look_right")
 	var ly := Input.get_axis("look_up", "look_down")
+	var curve := 1.8
+	var ramp := 1.0
+	if c57:
+		var v := Vector2(Input.get_axis("look_left", "look_right"), Input.get_axis("look_up", "look_down"))
+		var m := v.length()
+		if m < 0.18: v = Vector2.ZERO
+		else: v = v / m * clampf((m - 0.18) / 0.82, 0.0, 1.0)
+		lx = v.x; ly = v.y; curve = 1.6
+		_pad_full = _pad_full + dt if v.length() > 0.92 else maxf(0.0, _pad_full - dt * 3.0)
+		ramp = 1.0 + 0.2 * smoothstep(0.25, 0.8, _pad_full)
 	var friction := 1.0
 	var assist_bot: Node3D = null
 	if p.using_pad and aim_assist and assist_strength > 0.0:
 		assist_bot = _assist_target(0.14 * (1.3 if assist_strength > 1.0 else 1.0), 60.0)
+		if c57:
+			# sticky: keep the last bot while it is still near the crosshair, so the pull doesn't flicker between two
+			if is_instance_valid(_assist_prev) and not _assist_prev.get("dead") and _assist_prev != assist_bot and _assist_prev.has_method("center"):
+				var tp: Vector3 = _assist_prev.center() - camera.global_position
+				if aim_dir().angle_to(tp) < 0.17 and tp.length() < 60.0 and (assist_bot == null or aim_dir().angle_to(assist_bot.center() - camera.global_position) > 0.07):
+					assist_bot = _assist_prev
+			_assist_prev = assist_bot
 		# combat24 (`--no-assist-break`): pushing the stick away from the bot lets go of it for 0.3 s (no slow-down,
 		# no pull), so switching to the next bot isn't fought; across or onto it, the assist works as before
 		if assist_bot and C24.assist_break:
@@ -329,11 +353,11 @@ func update(dt: float, p) -> void:
 			if absf(lx) > 0.45 and -lx * angle_difference(yaw, atan2(tb.x, tb.z)) < 0.0: assist_free = 0.3
 			assist_free -= dt
 			if assist_free > 0.0: assist_bot = null
-		if assist_bot: friction = 1.0 - 0.45 * assist_strength
+		if assist_bot: friction = 1.0 - (0.40 if c57 else 0.45) * assist_strength
 	if absf(lx) + absf(ly) > 0.05:
 		look_idle = 0.0
-		yaw -= signf(lx) * pow(absf(lx), 1.8) * 3.4 * pad_sens * dt * friction
-		pitch -= signf(ly) * pow(absf(ly), 1.8) * 2.4 * pad_sens * dt * (-1.0 if invert_y else 1.0) * friction
+		yaw -= signf(lx) * pow(absf(lx), curve) * 3.4 * ramp * pad_sens * dt * friction
+		pitch -= signf(ly) * pow(absf(ly), curve) * 2.4 * pad_sens * dt * (-1.0 if invert_y else 1.0) * friction
 	else:
 		look_idle += dt
 	# controller aim assist: while firing, ease the crosshair onto the bot nearest to it
@@ -345,14 +369,14 @@ func update(dt: float, p) -> void:
 	# while running with a controller and not steering the view, swing in behind the run
 	var hv := Vector2(p.velocity.x, p.velocity.z)
 	# (held off for a moment after a wall kick or rail hop, so a flip in direction does not whip the view round)
-	if p.using_pad and look_idle > 0.7 and p.aim_hold <= 0.0 and not p.riding and hv.length() > 3.0 and (p.cam_hold <= 0.0 or no_cam_moves):
-		yaw += angle_difference(yaw, atan2(hv.x, hv.y)) * (1.0 - exp(-0.9 * dt)) * minf(1.0, (hv.length() - 3.0) / 4.0)
+	if p.using_pad and look_idle > (0.5 if c57 else 0.7) and p.aim_hold <= 0.0 and not p.riding and hv.length() > 3.0 and (p.cam_hold <= 0.0 or no_cam_moves):
+		yaw += angle_difference(yaw, atan2(hv.x, hv.y)) * (1.0 - exp(-(1.2 if c57 else 0.9) * dt)) * minf(1.0, (hv.length() - 3.0) / 4.0)
 	# mouse / keyboard / touch: once the view has been left alone for a moment, drift in behind a run
 	# (gentler, and never swings round when he runs back toward the camera)
-	elif recenter and not p.using_pad and look_idle > 1.4 and p.aim_hold <= 0.0 and not p.riding and p.grounded and hv.length() > 4.0:
+	elif recenter and not p.using_pad and look_idle > (1.2 if c57 else 1.4) and p.aim_hold <= 0.0 and not p.riding and p.grounded and hv.length() > 4.0:
 		var dd := angle_difference(yaw, atan2(hv.x, hv.y))
 		if absf(dd) < 2.0:
-			yaw += dd * (1.0 - exp(-0.55 * dt)) * minf(1.0, (look_idle - 1.4) / 1.0) * minf(1.0, (hv.length() - 4.0) / 4.0)
+			yaw += dd * (1.0 - exp(-(0.7 if c57 else 0.55) * dt)) * minf(1.0, (look_idle - (1.2 if c57 else 1.4)) / 1.0) * minf(1.0, (hv.length() - 4.0) / 4.0)
 	# polish: the same drift carries on through jumps (softer, and only when the jump already heads roughly
 	# away from the lens, so it tidies a drifted view rather than swinging it)
 	elif polish and recenter and not p.using_pad and look_idle > 1.4 and p.aim_hold <= 0.0 and not p.riding and not p.grounded and p.cam_hold <= 0.0 and hv.length() > 4.0:
@@ -477,7 +501,7 @@ func _frame_fight(dt: float, p, hv: Vector2) -> void:
 	var fo_to := Vector3.ZERO
 	if _thr_w > 0.0 or _quiet_t < 0.9:
 		var n := _thr_w
-		if n > 0.0: _zoom_hold = clampf((n - 1.0) * 0.5, 0.0, 1.0 if _thr_boss else 1.5)
+		if n > 0.0: _zoom_hold = clampf((n - 1.0) * (0.6 if c57 else 0.5), 0.0, 1.0 if _thr_boss else (1.9 if c57 else 1.5))
 		zoom_to = _zoom_hold   # (held through a short lull, so a wave dying and the next arriving don't pump)
 		var to := _thr_c - pos; to.y = 0.0
 		if to.length() > 0.5:

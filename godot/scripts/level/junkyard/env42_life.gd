@@ -13,6 +13,8 @@ const R_BACK := 16.0
 var pulse_mats: Array = []     # { mat: StandardMaterial3D, base: float, rate: float, ph: float, flicker: bool }
 var crows: Array = []          # { node, wl, wr, perch: Vector3, yaw: float, state: int, t: float, vel: Vector3, ph: float }
 var circlers: Array = []       # { node, wl, wr, c: Vector3, r: float, h: float, spd: float, ph: float }
+var gate: Node3D                # the sky pad's end gate (env42.gd): down while the lift is docked, up while it is away
+var _lift: Node3D
 var t := 0.0
 var center := Vector3(0, 0, 84)
 var _pp := Vector3.ZERO
@@ -26,6 +28,7 @@ func _process(dt: float) -> void:
 	_pp = _player_pos()
 	if _pp.distance_to(center) > 80.0: return
 	t += dt
+	_gate(dt)
 	for p in pulse_mats:
 		var k: float
 		if p.flicker: k = 0.8 + 0.2 * sin(t * 9.0 + p.ph) * sin(t * 5.3 + p.ph) + (0.0 if fmod(t * 0.37 + p.ph, 5.0) > 0.12 else -0.5)
@@ -39,6 +42,17 @@ func _process(dt: float) -> void:
 		n.rotation.y = -a + PI           # tangent heading (the crow's nose is -z)
 		n.rotation.z = -0.25
 		_flap(c, 0.5 + 0.5 * sin(t * 0.8 + c.ph) > 0.35, dt)
+
+func _gate(dt: float) -> void:
+	if gate == null: return
+	if _lift == null:
+		var L: Node = get_parent()
+		while L != null and not ("movers" in L): L = L.get_parent()
+		if L == null: gate = null; return      # no level with movers above us: drop the gate logic
+		for m in L.movers: if m.id == "junk_lookout": _lift = m.body
+		if _lift == null: return
+	var docked: bool = _lift.position.z - 2.25 < 121.5      # its north edge within about a metre and a half of the pad
+	gate.position.y = move_toward(gate.position.y, -1.4 if docked else 0.0, 5.0 * dt)
 
 func _flap(c: Dictionary, flapping: bool, _dt: float) -> void:
 	var w := 0.35 * sin(t * 16.0 + c.ph) if flapping else 0.12

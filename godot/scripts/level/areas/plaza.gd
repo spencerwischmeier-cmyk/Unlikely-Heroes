@@ -186,6 +186,9 @@ static func neon(text: String, pos: Vector3, yaw: float, c: Color, px := 0.01, p
 		var w := text.length() * 96 * px * 0.62 + 0.5
 		bx(Vector3(0, 0, -0.02), Vector3(w, 96 * px * 1.5, 0.08), "glass", false, n)
 		bx(Vector3(0, 0, -0.06), Vector3(w + 0.14, 96 * px * 1.5 + 0.14, 0.06), "brass", false, n)
+		# the board is batched, so tell the sign pass where its face is (label-local metres)
+		l.set_meta("sign_board_rect", Rect2(-w / 2, -96 * px * 0.75, w, 96 * px * 1.5))
+		l.set_meta("sign_board_z", -0.04)
 	return l
 
 static func text(t: String, pos: Vector3, yaw: float, c: Color, px := 0.006, parent: Node = null, width := 0.0) -> Label3D:
@@ -462,7 +465,8 @@ static func _bank_dressing() -> void:
 		bx(Vector3(10.55, 0.25, z), Vector3(0.9, 0.5, 0.9), "stone", true)
 		cy(Vector3(10.55, 2.25, z), 0.3, 0.34, 3.6, "cream", 14)
 		bx(Vector3(10.55, 4.2, z), Vector3(0.8, 0.3, 0.8), "brass")
-	neon("SAVINGS & LOAN", Vector3(10.62, 3.75, 41.0), -PI / 2, Color(1.0, 0.82, 0.35), 0.006)
+	# sized to sit between the columns (it used to run behind them); no side badge, the columns are in the way
+	neon("SAVINGS & LOAN", Vector3(10.62, 3.75, 41.0), -PI / 2, Color(1.0, 0.82, 0.35), 0.0046).set_meta("sign_no_badge", true)
 	L.railing(21.4, 36.8, 21.4, 45.4, H)
 	L.railing(10.7, 45.4, 21.4, 45.4, H)
 	# a rooftop sign (the crate hides behind it)

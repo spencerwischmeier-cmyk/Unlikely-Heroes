@@ -48,6 +48,10 @@ in final coordinates:
   `--lock-test`, `--at=vault|vault_window`
 - `w_secrets.gd` optional traversal secrets (wall-kick flue, slide-under sign, twin-line rail hop, pop line),
   each with a cache and a washer; `--no-secrets` leaves them out
+- `x_react44.gd` reactive props (react44): cans, buckets, scrap and cones that tumble when Vesk dashes or lands, lanterns, bells
+  and banners that swing, grass and shrubs that bend, puddles that splash, drums and sheets that ring when shot, a vending
+  machine that drops a can; placed on the real floor in the Junkyard, Market Terrace, Roof Gardens and turbine piers (live parts
+  in `react/react44*.gd`); `--no-react44`, `--react-test`, `--react-log`, `--react-shots=<prefix>`
 - `x_chaos.gd`   panic leftovers scattered inside the areas (`layout/scatter.gd` checks each against the geometry)
 - `y_ground.gd`  per-area floors and clutter
 - `y_terrace_look.gd` the Market Terrace look (tile mosaics, light pools, Parasol Lane, lantern crown, planters,
@@ -72,6 +76,9 @@ in final coordinates:
 - `x_phone29.gd` phones only: the railing pieces of the geo23/geo26/edges28 passes merged into one mesh per material per
   32 m cell per root (junkyard rope rails before the kitbash retrofit, with a world-mapped fibre texture), so they
   neither sit in memory as ~780 nodes nor cost a draw each; `--no-rail-merge`, master `--no-phone29`
+- `y_life43.gd`  ambient life for the Dock Plaza and Cargo Docks (life43): chatting pairs, a bun cart, a sweeper, ladder workers,
+  a kid and pet at play, an angler, a cargo hoist, a sky ferry that moors and swaps passengers, flags in the wind, gulls; calm
+  routines return when the area is liberated; data per level in `level/life/life_data.gd`; `--no-life43`
 - `zz_panic.gd`  citizens, air traffic, evacuation, sirens
 - `zz_wayfind.gd` wayfinding route cues: painted chevrons, bunting, amber glints on hooks/rail starts (no colliders;
   the beacons and Dodger's glance live in `systems/wayfinding.gd`), `--no-wayfinding`
@@ -80,3 +87,4 @@ in final coordinates:
 Code that keeps its own world positions written for the old layout converts them with `Spread.at(pos)`.
 - `w_side_jobs.gd` five optional side jobs (layout + still dressing; logic in `systems/side_jobs.gd`), `--no-challenges`
 Flags: `--no-spread`, `--no-chaos`, `--no-cull`, `--layout-map=<png> [--map-box=x0,z0,x1,z1] [--map-px=2]`.
+- `w_zlook47.gd` look47: Mast fascias/braces/guy wires, aviation lamps, turbine paint and idle spin, pier support legs, route blink lamps and service lines (scripts/level/look47/), `--no-look47`.
