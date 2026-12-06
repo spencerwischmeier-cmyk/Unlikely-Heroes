@@ -21,6 +21,9 @@ uniform float hazard = 0.0;             // 1 = yellow/black diagonal stripes (wo
 uniform sampler2D pit_nrm : hint_normal, filter_linear_mipmap, repeat_enable;
 uniform float unit_half = 0.0;          // 0.5 for MultiMeshes of unit boxes scaled per instance (girders, towers)
 instance uniform vec3 box_half = vec3(0.0);
+// mat82: close-up detail (a finer pass of the pit normal map, fine paint grain and gloss breakup, fades out by ~11 m);
+// areas/y_mat82.gd turns this line into a constant 0.0 on phones / --no-mat82
+uniform float m82 = 1.0;
 
 varying vec3 half_s;
 
@@ -95,11 +98,21 @@ void fragment() {
 	float g = clamp(exp(-bot_d * 1.2) * 0.7 + down * 0.35 + smoothstep(0.55, 0.85, n1) * 0.2, 0.0, 0.85) * grime;
 	c *= 1.0 - g * 0.7;
 	c = mix(c, vec3(0.36, 0.3, 0.25), up * 0.22 * grime * n1);
+	float m82g = noise(wpos * 23.0) - 0.5;
+	float m82c = hash(floor(wpos * 0.7) + 3.0) - 0.5;   // per-cell drift so repeated pieces differ
+	c *= 1.0 + (m82g * 0.16 + m82c * 0.1) * (m82 > 0.0 ? 1.0 - smoothstep(4.5, 11.0, distance(CAMERA_POSITION_WORLD, wpos)) : 0.0);
 	ALBEDO = c;
 	METALLIC = mix(paint_metal, 0.9, chipm) * (1.0 - rr);
-	ROUGHNESS = clamp(mix(paint_rough + 0.2 * n1, 0.3, chipm) + rr * 0.45 + up * 0.08, 0.05, 1.0);
+	ROUGHNESS = clamp(mix(paint_rough + 0.2 * n1, 0.3, chipm) + rr * 0.45 + up * 0.08 + m82g * 0.2 * (m82 > 0.0 ? 1.0 : 0.0), 0.05, 1.0);
 	// ---- the fake bevel and pitting
 	vec3 nm = texture(pit_nrm, (wpos.xz + wpos.y) * 0.7).rgb;
+	float df = m82 > 0.0 ? 1.0 - smoothstep(4.5, 11.0, distance(CAMERA_POSITION_WORLD, wpos)) : 0.0;
+	if (df > 0.01) {
+		vec3 an2 = abs(wnrm);
+		vec2 tuv = (an2.x > an2.y && an2.x > an2.z) ? wpos.zy : (an2.y > an2.z ? wpos.xz : wpos.xy);
+		vec3 nd = texture(pit_nrm, tuv * 3.3 + 0.37).rgb;
+		nm = vec3(nm.xy + (nd.xy - 0.5) * 1.1 * df, nm.z);
+	}
 	NORMAL_MAP = nm;
 	NORMAL_MAP_DEPTH = 0.25 + rr * 1.2 + chipm * 0.5;
 	if (half_s.x > 0.0) {
