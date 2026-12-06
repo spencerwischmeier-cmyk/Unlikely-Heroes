@@ -201,14 +201,14 @@ static func _scrap(kind: String, T: Transform3D, local: Vector3, rot: Vector3, s
 	_add(mesh, m, T * _tf(local, size, rot), col, shadow)
 
 static func _wear(c: Color) -> Color:
-	var k := _rng.randf_range(0.7, 1.1)
-	var r := c.lerp(JK.RUST, _rng.randf_range(0.0, 0.45)) * k
+	var k := _rng.randf_range(0.5, 0.82)
+	var r := c.lerp(JK.RUST, _rng.randf_range(0.15, 0.55)) * k
 	r.a = 1.0
 	return r
 
 static func _paint() -> Color:
 	var c: Color = JK.PALETTE[_rng.randi() % JK.PALETTE.size()]
-	if c == JK.CREAM: c = c.darkened(0.3)
+	if c == JK.CREAM: c = c.darkened(0.45)
 	return _wear(c)
 
 # ------------------------------------------------------------------ physics probes
@@ -652,7 +652,7 @@ static func _drum_pyramid(T: Transform3D, wp: Vector3, n: Vector3) -> bool:
 ## engine block, a big half-buried gear and a chain draped over them
 static func _gear_heap(T: Transform3D, wp: Vector3, n: Vector3) -> bool:
 	if not _clear(wp, n, 1.5, 1.2, 1.4): return false
-	_scrap("gear", T, Vector3(-0.2, 0.72, 0.5), Vector3(PI / 2 - 0.2, 0.2, 0.0), Vector3.ONE * 2.2, JK.YELLOW * 0.8, true)
+	_scrap("gear", T, Vector3(-0.2, 0.72, 0.5), Vector3(PI / 2 - 0.2, 0.2, 0.0), Vector3.ONE * 2.2, Color(0.7, 0.55, 0.16), true)
 	_scrap("block", T, Vector3(0.5, 0.38, 0.95), Vector3(0, 0.2, 0.0), Vector3(0.95, 0.7, 0.8), Color(0.3, 0.3, 0.33), true)
 	for k in 3: _scrap("pipe", T, Vector3(0.28 + k * 0.22, 0.85, 0.95), Vector3(0, 0, _rng.randf_range(-0.15, 0.15)), Vector3(0.1, 0.35, 0.1), Color(0.5, 0.35, 0.2), false)
 	for k in 7:
