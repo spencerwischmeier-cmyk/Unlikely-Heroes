@@ -7,6 +7,7 @@ const Fix65 := preload("res://scripts/level/areas/zz_fix65.gd")
 
 const Teach := preload("res://scripts/systems/teach.gd")
 const C24 := preload("res://scripts/combat24.gd")
+const H81 := preload("res://scripts/hook81.gd")   # hook81 (`--no-hook81`): forgiving hook / zipline landings
 const A35 := preload("res://scripts/audio35.gd")   # audio35 (`--no-audio35`)
 const GRAV := 28.0
 const RUN := 8.4
@@ -108,6 +109,7 @@ var swing_L := 0.0
 var swing_A := 0.0
 var swing_dirv := Vector3.ZERO
 var hook_target: Node3D = null
+var h81 := {}                # hook81: landing-assist state after a hook release / rail end
 var rope: MeshInstance3D
 
 # animation
@@ -317,7 +319,7 @@ func _physics_process(dt: float) -> void:
 		var released := _step_swing(dt, Input.is_action_just_pressed("jump"))
 		jumps = 1; jump_cut = true; grounded = false
 		if released:
-			long_jump = true; Snd.play("double_jump", -3)
+			long_jump = true; Snd.play("double_jump", -3); H81.begin(self)
 		else:
 			_post(dt); return
 
@@ -437,6 +439,7 @@ func _physics_process(dt: float) -> void:
 		ledge_t -= dt
 		velocity.x = ledge_dir.x * 3.2; velocity.z = ledge_dir.z * 3.2
 	if slam > 0: _slam_step(dt)
+	if not h81.is_empty(): H81.step(self, dt)
 	var vy_before := velocity.y
 	var was_grounded := grounded
 	var hv_before := Vector3(velocity.x, 0, velocity.z)
@@ -623,11 +626,14 @@ func _btn(a: String) -> String:
 ## A jump that comes up just short of a ledge (double jump already spent, Vesk pressed against its face
 ## and heading for it, the lip within LEDGE_MAX of his feet) pops him up onto it instead of sliding down.
 func _ledge_assist(wish: Vector3) -> void:
-	if ledge_used or jumps < 2 or riding or swing_hook or velocity.y > 0.5 or not is_on_wall() or level == null: return
+	var h81_live := H81.live(self)   # hook81: just off a hook / rail end, the catch also works with a jump left and the stick at rest
+	if ledge_used or (jumps < 2 and not h81_live) or riding or swing_hook or velocity.y > 0.5 or not is_on_wall() or level == null: return
 	var n := get_wall_normal(); n.y = 0.0
-	if n.length() < 0.5 or wish.length() < 2.0: return
+	if n.length() < 0.5 or (wish.length() < 2.0 and not h81_live): return
 	var into := -n.normalized()
-	if wish.normalized().dot(into) < 0.55: return
+	if wish.length() >= 2.0 or not h81_live:
+		if wish.normalized().dot(into) < 0.55: return
+	elif Vector3(velocity.x, 0, velocity.z).normalized().dot(into) < 0.4: return
 	var space := get_world_3d().direct_space_state
 	# only when he'd otherwise drop: with floor just below his feet he is simply walking into a step
 	var q0 := PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 0.1, 0), global_position - Vector3(0, 1.4, 0)); q0.collision_mask = 1; q0.exclude = [get_rid()]
@@ -1023,6 +1029,7 @@ func _step_rail(dt: float) -> void:
 		last_rail = rail; last_rail_t = 1.2
 		riding = false; rail_cool = 0.45; velocity.y += 3.0; grounded = false; jumps = 1
 		carry_t = 0.0 if _no_flow else 0.7
+		H81.begin(self)
 
 # ---------- swing hooks ----------
 func _find_hook() -> Node3D:
