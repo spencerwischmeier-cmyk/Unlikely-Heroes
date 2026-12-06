@@ -158,18 +158,21 @@ func _ready() -> void:
 			wp.hold_debug = true
 			await get_tree().create_timer(0.05).timeout
 			wp.point = Vector2(0.75, 0.66).normalized() * 150.0 if state == "wheel" else Vector2(0, 1) * 150.0
-		"pause", "settings", "title", "moves", "bots", "moves_pad":
+		"pause", "settings", "title", "moves", "bots", "moves_pad", "progress", "ko":
 			Game.data.unlocked = {"arc_lancer": true, "scatter_bloom": true, "thump_lobber": true}
 			combat.current = "scatter_bloom"; combat.lv = 3; combat.am = 19; combat.mx = 32
 			Game.objective_set.emit("row", "Find Dodger on top of the scrap pile (WASD to run, Space to jump, hold it to go higher)")
 			Game.data.nuts = 1240
 			var mn: Node = load("res://scripts/systems/menus.gd").new(); add_child(mn)
+			add_child(load("res://scripts/systems/ui56.gd").new())     # ui56: title / pause polish
 			await get_tree().create_timer(0.1).timeout
+			if state == "ko": hud.visible = true; return
 			if state == "title":
 				hud.visible = false; mn.state = "title"; mn.title_root.visible = true; mn.title_buttons.get_child(1).grab_focus()
 			else:
 				mn.open_pause()
 				if state == "settings": mn._open_settings()
+				elif state == "progress": mn._open_progress()
 				elif state in ["moves", "bots", "moves_pad"]:
 					# the pause menu's MOVES & BOT FILE page (add --touch=1 for the touch buttons)
 					player.using_pad = state == "moves_pad"

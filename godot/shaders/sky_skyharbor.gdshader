@@ -18,6 +18,8 @@ uniform vec3 planet_a : source_color = vec3(0.93, 0.64, 0.46);
 uniform vec3 planet_b : source_color = vec3(0.62, 0.42, 0.5);
 uniform vec3 moon_dir = vec3(0.62, 0.42, -0.66);
 uniform float energy = 1.0;
+uniform float lite = 0.0;            // 1 on the phone tier: fewer noise octaves, no cirrus (set by scripts/level/sky/world_beyond.gd)
+uniform vec3 haze_band : source_color = vec3(1.0, 0.9, 0.74);   // bright thin band right at the horizon
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p) {
@@ -26,7 +28,7 @@ float noise(vec2 p) {
 }
 float fbm(vec2 p) {
 	float v = 0.0; float a = 0.5;
-	for (int i = 0; i < 6; i++) { v += a * noise(p); p = p * 2.03 + vec2(1.7, 9.2); a *= 0.5; }
+	for (int i = 0; i < 6; i++) { v += a * noise(p); p = p * 2.03 + vec2(1.7, 9.2); a *= 0.5; if (lite > 0.5 && i >= 3) break; }
 	return v;
 }
 
@@ -95,15 +97,32 @@ void sky() {
 	// sun disk and halo
 	col += vec3(1.0, 0.9, 0.7) * smoothstep(0.9993, 0.9997, sun_d) * 18.0;
 	col += sun_glow * pow(sun_d, 120.0) * 2.0;
-	// cloud banks above the horizon: fbm on a flattened dome
+	// horizon haze: a thin bright band where the sky meets the cloud sea, fading up into the blue
+	if (h >= -0.02) {
+		float band = exp(-pow(max(h, 0.0) * 9.0, 1.3)) * 0.55;
+		col = mix(col, haze_band, band * (0.7 + 0.3 * pow(sun_d, 2.0)));
+	}
+	// cloud banks above the horizon: fbm on a flattened dome; lit from the sun side by sampling the density
+	// a step toward the sun (thinner there = bright rim, thicker behind = shaded belly)
 	if (h > -0.02) {
 		vec2 cp = d.xz / (h + 0.18) * 1.4;
 		float n = fbm(cp + vec2(3.0, 1.0));
 		float wisps = fbm(cp * vec2(0.6, 2.4) + 7.0);
-		float cov = smoothstep(0.52, 0.78, n * 0.7 + wisps * 0.45) * (1.0 - smoothstep(0.05, 0.55, h));
-		float lit = 0.55 + 0.45 * fbm(cp * 2.0 + sun.xz * 2.0) + pow(sun_d, 4.0) * 0.6;
+		float dens = n * 0.7 + wisps * 0.45;
+		float cov = smoothstep(0.5, 0.78, dens) * (1.0 - smoothstep(0.05, 0.6, h));
+		vec2 sdir = normalize(sun.xz + vec2(0.0001)) * 0.12;
+		float dens_s = fbm(cp + sdir + vec2(3.0, 1.0)) * 0.7 + wisps * 0.45;
+		float rim = clamp((dens - dens_s) * 5.0 + 0.5, 0.0, 1.0);
+		float lit = mix(0.35, 1.0, rim) + pow(sun_d, 4.0) * 0.5;
 		vec3 cc = mix(cloud_shade, cloud_lit, clamp(lit, 0.0, 1.0));
-		col = mix(col, cc, cov * 0.88);
+		cc = mix(cc, vec3(1.0, 0.78, 0.55), pow(sun_d, 3.0) * 0.35 * (1.0 - smoothstep(0.0, 0.3, h)));
+		col = mix(col, cc, cov * 0.9);
+		// high cirrus streaks across the upper sky
+		if (lite < 0.5) {
+			vec2 hp = d.xz / (h + 0.35) * vec2(0.7, 3.2);
+			float ci = smoothstep(0.55, 0.85, fbm(hp + vec2(9.0, 4.0)));
+			col = mix(col, mix(cloud_lit, vec3(1.0), 0.4), ci * smoothstep(0.12, 0.4, h) * (1.0 - smoothstep(0.7, 1.0, h)) * 0.35);
+		}
 	}
 	// sea of clouds under the city
 	if (h < 0.02) {

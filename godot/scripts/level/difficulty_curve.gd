@@ -11,6 +11,8 @@ extends RefCounted
 ##   gap     multiplier on the spacing between enemy shots (combat.claim_aim's SHOT_GAP): above 1 = calmer
 ##   aimers  at most this many bots may wind up a shot at once (lower of this and the difficulty's)
 ##   cells   multiplier on the chance a bot drops a repair cell when it dies (enemy.gd, 15 %)
+##   bump    multiplier on the pause between a Work Crew roller's body bumps on Vesk (1.2 s): above 1 = a player who
+##           is pinned against the crew is hit less often (fix45)
 ##   trim    { wave index: { kind: n } } takes n of that kind out of that wave (never below 0; never the last of
 ##           a kind that is the zone's only one of it, so each zone keeps its enemies and character)
 ##   pace    extra seconds before each wave after the first drops in (story.gd wave_delay)
@@ -81,6 +83,10 @@ static func gap() -> float:
 static func aimers(cap: int) -> int:
 	if not on("aggro"): return cap
 	return mini(cap, int(row().get("aimers", cap)))
+
+static func bump() -> float:
+	if not on("aggro"): return 1.0
+	return float(row().get("bump", 1.0))
 
 static func cells() -> float:
 	if not on("cells"): return 1.0

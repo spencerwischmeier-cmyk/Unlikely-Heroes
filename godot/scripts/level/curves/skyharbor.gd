@@ -38,8 +38,9 @@ const CURVE := {
 		yard_gate = { dmg = 1.1, cells = 1.1 },
 		# PEAK 2, Container Row (was the level's wall, above the boss): one hornet fewer in the last wave, less
 		# damage, one shooter winding up at a time, twice the repair cells and a longer beat between waves
-		yard_row = { dmg = 0.6, cells = 2.0, aimers = 1, pace = 1.0, trim = { 2: { hornet = 1 } } },
-		# PEAK 3, the Crane Bot: as tuned (the top of level 1)
-		yard = {},
+		yard_row = { dmg = 0.4, bump = 4.0, cells = 2.0, aimers = 1, pace = 1.0, trim = { 2: { hornet = 1 } } },
+		# PEAK 3, the Crane Bot: still the top of level 1, but a weak player is not knocked out (fix45: it had no row,
+		# so it hit at full damage; beta pass 6 saw 15 hits and a knockout)
+		yard = { dmg = 0.7, cells = 1.5 },
 	},
 }

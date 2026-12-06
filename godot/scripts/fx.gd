@@ -3,6 +3,7 @@ extends Node3D
 ## death bursts, and telegraphs (ground warning rings that fill up before an attack lands).
 ## Autoloaded as FX. Short-lived one-shot CPUParticles3D, pooled and reused (see _emit).
 
+const X59 := preload("res://scripts/systems/fx59.gd")
 var shake_request := 0.0
 var hitstop := 0.0
 ## brief slow motion (scale, real seconds left), e.g. a close-call dodge
@@ -125,6 +126,7 @@ func dust(pos: Vector3, n := 7, size := 1.0, dir := Vector3.UP, spread := 88.0) 
 	p.damping_min = 5.0; p.damping_max = 8.0
 
 func explosion(pos: Vector3, scale := 1.0, chunk_mats: Array = []) -> void:
+	X59.boom(pos, scale)   # fx59: ground shockwave, scorch, embers, smoke by size
 	_emit(pos, _fire_mesh, _bill(Color(1.0, 0.6, 0.2), 3.0), 14, 0.55, Vector2(1, 4) * scale, Vector3(0, 1.5, 0), Vector2(1.2, 2.6) * scale)
 	_emit(pos, _fire_mesh, _bill(Color(1.0, 0.95, 0.8), 4.0), 3, 0.18, Vector2(0, 1), Vector3.ZERO, Vector2(2.5, 3.5) * scale)
 	var sm := _bill(Color(0.42, 0.44, 0.5), 1.0, false, true, 0.55)

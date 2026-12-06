@@ -328,6 +328,10 @@ func _touch_move(i: int, p: Vector2) -> void:
 		look_ids[i] = p
 		var cam = Game.cam
 		drag_acc += d
+		# cam57 (`--no-cam57`): tiny drags are a touch finer, quick flicks a little faster (up to x1.4)
+		var gain := 1.0
+		if cam and "c57" in cam and cam.c57: gain = 0.85 if d.length() < 2.0 else 1.0 + 0.4 * clampf((d.length() - 6.0) / 30.0, 0.0, 1.0)
+		d *= gain
 		if cam and "yaw" in cam:
 			cam.yaw -= d.x * LOOK_SENS
 			cam.pitch = clampf(cam.pitch - d.y * LOOK_SENS * 0.8 * (-1.0 if cam.invert_y else 1.0), -0.7, 0.55)
