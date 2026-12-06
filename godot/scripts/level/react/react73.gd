@@ -156,7 +156,7 @@ func _place(cl: Dictionary) -> void:
 	var here: Array = []
 	for it in cl.items:
 		var kind: String = it[0]; var n: int = it[2]
-		if _phone and kind != "awning": n = int(ceil(n * 0.5))
+		if _phone and kind != "awning": n = int(ceil(n * (0.34 if not OS.get_cmdline_user_args().has("--no-perf79") else 0.5)))
 		for i in n:
 			var ok := false
 			for attempt in 24:

@@ -24,11 +24,14 @@ func _vis(n: Node3D) -> bool:
 	return true
 
 func _run(wait: float) -> void:
+	var maxw := 120.0
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--perf-gate-maxw="): maxw = float(a.substr(17))
 	await get_tree().create_timer(3.0).timeout
 	for n in get_parent().get_children():
 		if n.get_script() and String(n.get_script().resource_path).ends_with("zzz_batcher.gd"):
 			var w := 0.0
-			while not n.done and w < 120.0:
+			while not n.done and w < maxw:
 				await get_tree().create_timer(0.25).timeout; w += 0.25
 	await get_tree().create_timer(wait).timeout
 	var vp := get_viewport().get_viewport_rid()

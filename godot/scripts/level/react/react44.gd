@@ -44,6 +44,8 @@ var _prev_vy := 0.0
 var _prev_slam := 0
 var _bolt_prev := {}           # bolt instance id -> [last position, velocity]
 var _phone := false
+var _cl_i := 0
+var p79 := not OS.get_cmdline_user_args().has("--no-perf79")
 
 func _init() -> void:
 	name = "React44"
@@ -67,10 +69,13 @@ func _physics_process(_dt: float) -> void:
 		Game.mem_mark("react44")
 
 func _place(cl: Dictionary) -> void:
+	_cl_i += 1
 	var placed_here: Array = []
 	for it in cl.items:
 		var kind: String = it[0]; var sub: String = it[1]; var n: int = it[2]
-		if _phone and kind in ["knock", "bend"]: n = int(ceil(n * 0.45))
+		if _phone and kind in ["knock", "bend"]: n = int(ceil(n * (0.3 if p79 else 0.45)))
+		# perf79: on phone every other cluster skips its puddles, lamps and banners (extra nodes, meshes and materials)
+		if _phone and p79 and kind in ["puddle", "lamp", "banner"] and _cl_i % 2 == 1: continue
 		for i in n:
 			var ok := false
 			for attempt in 10:
