@@ -10,6 +10,10 @@ extends RefCounted
 const Device := preload("res://scripts/device.gd")
 
 static var REACT_END := 32.0
+## perf79 (`--no-perf79` leaves these as perf62 had them): react props are small and decorative, so on phone they stop
+## drawing sooner; unbatched pieces under 1.5 m go a little sooner too
+static func p79() -> bool:
+	return not OS.get_cmdline_user_args().has("--no-perf79")
 static var CAP_END := 40.0
 static var BATCH_CAP := 75.0
 static var SHADOW_DIST := 0.0
@@ -26,6 +30,7 @@ static func _knob(name: String, d: float) -> float:
 
 static func build(L) -> void:
 	if not on(): return
+	if p79(): REACT_END = 24.0
 	REACT_END = _knob("--perf62-react", REACT_END)
 	CAP_END = _knob("--perf62-vis", CAP_END)
 	BATCH_CAP = _knob("--perf62-batch", BATCH_CAP)
@@ -36,7 +41,8 @@ static func build(L) -> void:
 static func _wait(L) -> void:
 	var tree := Engine.get_main_loop() as SceneTree
 	var t := 0.0
-	while is_instance_valid(L) and t < 150.0:
+	var tmax := _knob("--perf62-wait", 150.0)
+	while is_instance_valid(L) and t < tmax:
 		await tree.create_timer(1.0).timeout
 		t += 1.0
 		var b = Game.main.get_node_or_null("ZzzBatcher") if Game.main else null
@@ -57,7 +63,7 @@ static func apply(L) -> void:
 			var ab := gi.get_aabb()
 			var sc := gi.global_transform.basis.get_scale()
 			var big := maxf(ab.size.x * sc.x, maxf(ab.size.y * sc.y, ab.size.z * sc.z))
-			var cap := CAP_END * (0.7 if big < 1.5 else (1.0 if big < 4.0 else 1.35))   # small bits go first
+			var cap := CAP_END * ((0.6 if p79() else 0.7) if big < 1.5 else (1.0 if big < 4.0 else 1.35))   # small bits go first
 			if big >= 12.0: cap = BATCH_CAP   # landmarks keep their range; merged batches (cells of 64 m) get a longer one
 			if cap <= 0.0 or gi.visibility_range_end <= cap: continue
 			gi.visibility_range_end = cap
