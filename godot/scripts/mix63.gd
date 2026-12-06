@@ -17,10 +17,10 @@ static func _arg(n: String, d: float) -> float:
 	for a in OS.get_cmdline_user_args(): if a.begins_with("--mix63-%s=" % n): return float(a.get_slice("=", 1))
 	return d
 
-static var AMB_TRIM := _arg("amb", -9.0)          # dB, always (beds, sirens, crowd walla, flyby)
-static var WORLD_TRIM := _arg("world", -6.0)        # dB, always (3D one-shots, prop loops, area reverb sends)
-static var AMB_VOICE_EXTRA := _arg("ambv", 3.0)    # dB more under a line in play (on top of Snd 3.5 + mix53 3.0)
-static var WORLD_VOICE_EXTRA := _arg("worldv", 3.0)
+static var AMB_TRIM := _arg("amb", 0.0)           # dB, always. Spencer 2026-12-06: -9 lost the panic, so the bed is back at full level (beds, sirens, crowd walla, flyby)
+static var WORLD_TRIM := _arg("world", -3.0)        # dB, always (3D one-shots, prop loops, area reverb sends)
+static var AMB_VOICE_EXTRA := _arg("ambv", 6.0)    # dB more under a line in play (on top of Snd 3.5 + mix53 3.0)
+static var WORLD_VOICE_EXTRA := _arg("worldv", 4.0)
 static var SFX_VOICE_EXTRA := _arg("sfxv", 2.5)
 
 const CEILING := -1.0           # dB, master limiter ceiling (mix53: -0.8; the fight capture read -0.7 dBTP between samples)
