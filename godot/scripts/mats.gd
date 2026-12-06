@@ -90,6 +90,7 @@ static func surface(set: String, color: Color, metal: float, rough: float, scale
 	m.uv1_triplanar_sharpness = 4.0
 	m.uv1_scale = Vector3.ONE * scale
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	preload("res://scripts/level/wall90/wall90.gd").apply(m, set)  # wall90: non-phone close-up grime/relief
 	return m
 
 # ---------------------------------------------------------------- level materials (old API)
