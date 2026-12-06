@@ -1,4 +1,5 @@
 extends CharacterBody3D
+const Fix65 := preload("res://scripts/level/areas/zz_fix65.gd")
 ## Vesk: runs, jumps (hold for height), double-jumps with the jetpack, glides, dashes, long-jumps out
 ## of a dash, grinds rails, swings from hooks and bounces on pads, steps up low lips and wrench-vaults
 ## waist-high crates and railings out of a dash (`--no-step-up`, `--no-vault`; flow tuning `--no-move-flow`,
@@ -497,7 +498,7 @@ func _physics_process(dt: float) -> void:
 		for c in level.checkpoints:
 			if Vector2(global_position.x - c.pos.x, global_position.z - c.pos.z).length() < c.r and absf(global_position.y - c.pos.y) < 0.7:
 				if respawn_pos.distance_to(c.pos) > 0.5: Snd.play("checkpoint", -4); Game.checkpoint_reached.emit(c.pos)
-				respawn_pos = c.pos
+				respawn_pos = c.pos; Fix65.cp_yaw(self, c)
 	# footsteps and held loops
 	var hs2 := Vector2(velocity.x, velocity.z).length()
 	if grounded and not riding and hs2 > 2.0 and dash_t <= 0.0:
