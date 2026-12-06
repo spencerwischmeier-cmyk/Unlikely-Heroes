@@ -66,7 +66,7 @@ func setup(L) -> void:
 			sky = Color(0.78, 0.84, 0.95) },
 	}
 	for k in AREAS: weight[k] = 0.0
-	if not Device.phone():
+	if Device.tier() == "pc":   # PC tier only: the web and phone tiers get no new lights (plaza is over its light budget)
 		_build_lights(L)
 
 static func _union(rs: Array) -> Rect2:
@@ -139,7 +139,6 @@ func _process(dt: float) -> void:
 # ---------------------------------------------------------------- warm accent lights (PC tier)
 ## [position, colour, energy, range, name]: few, shadowless, faded out with distance
 const LAMPS := [
-	[Vector3(0.0, 3.0, 28.0), Color(0.55, 0.9, 0.95), 1.1, 9.0],        # the plaza fountain: a cool aqua glow in the warm square
 	[Vector3(-17.0, 2.6, 32.0), Color(1.0, 0.78, 0.46), 1.3, 7.0],      # plaza west gap: toward the lantern bridge
 	[Vector3(18.0, 2.4, 21.0), Color(1.0, 0.78, 0.46), 1.3, 7.0],       # plaza east landing: toward the docks
 	[Vector3(-78.0, 3.4, 27.0), Color(1.0, 0.74, 0.42), 1.3, 7.0],      # terrace west gap: up to tier 2
