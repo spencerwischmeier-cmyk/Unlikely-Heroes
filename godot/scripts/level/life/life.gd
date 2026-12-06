@@ -21,6 +21,7 @@ extends Node3D
 const Device := preload("res://scripts/device.gd")
 const Props := preload("res://scripts/level/life/life_props.gd")
 const Data := preload("res://scripts/level/life/life_data.gd")
+const Life77 := preload("res://scripts/level/life77/life77.gd")   # life77: the people stand in the "ambient_citizens" group
 const SPECIES := {"frog": "cit_frog", "bird": "cit_bird", "mole": "cit_mole", "goat": "cit_goat"}
 
 var groups: Array = []
@@ -153,7 +154,7 @@ func _person(parent: Node3D, sp: String, s := 1.0) -> Dictionary:
 	var holder := Node3D.new(); parent.add_child(holder)
 	holder.scale = Vector3.ONE * s
 	var sc := _scene(sp)
-	var p := {node = holder, ap = null, clip = "", t = randf() * 2.0, rate = randf_range(0.92, 1.1)}
+	var p := {node = holder, ap = null, clip = "", t = randf() * 2.0, rate = randf_range(0.92, 1.1), sp = sp}
 	if sc == null: return p
 	var m: Node3D = sc.instantiate(); holder.add_child(m)
 	var ap: AnimationPlayer = m.find_child("AnimationPlayer", true, false)
@@ -169,6 +170,7 @@ func _person(parent: Node3D, sp: String, s := 1.0) -> Dictionary:
 func _clip(p: Dictionary, c: String, speed := 1.0) -> void:
 	var ap: AnimationPlayer = p.ap
 	if ap == null: return
+	if float(p.get("h77", 0.0)) > Life77.now(): return      # life77 is holding this person (greeting, cheering, ducking)
 	ap.speed_scale = speed * p.rate
 	if p.clip == c: return
 	p.clip = c
@@ -207,6 +209,7 @@ func _build(g: Dictionary, calm: bool) -> void:
 		"ferry": _b_ferry(g, d)
 		"flag": _b_flag(g, d)
 		"snd": g.p.next = randf_range(2.0, 8.0)
+	if ok: Life77.tag_spot(g)
 	if not ok:
 		g.failed = true; root.queue_free(); g.root = null; return
 	_state(g, calm)
