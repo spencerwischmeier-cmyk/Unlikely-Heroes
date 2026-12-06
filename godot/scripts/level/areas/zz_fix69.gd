@@ -4,8 +4,8 @@ extends RefCounted
 ## the `rails66_zone` meta, so rails31 gives them an always-on guard collider).
 ##  - Cableway station checkpoint (-27, 6.7, -40) sat 4 m from the open west mouth (where the gardens hooks arrive):
 ##    it moves 1.5 m east and the respawn faces east, along the route to the cable. Mouths stay open.
-##  - Terrace tier 3 checkpoint (-85, 4.9, 3) was 6 m from the open south edge, which is a way in from tier 2, so it
-##    gets no rail; the checkpoint moves 3.5 m north and faces the glide (north edge, untouched).
+##  - Terrace tier 3 checkpoint (-85, 4.9, 3) was 6 m from the open lip at z -3 (a way in from tier 2, so no rail); the first move (to z -0.5) went the wrong way,
+##    it now sits at z 4.0 (7 m from the lip, solid deck, floor-mapped) and still faces the glide (fix72).
 ##  - Roof Gardens promenade (x -56..-50, z -40..-14): rails along both long edges, from the south entrance up to
 ##    z -36.6; the north end (corridor, hooks) stays open. The east lip there was where Vesk walked off.
 ## `--fix69-log` prints what was done; `--fix69-map=x,z` prints a floor map (debug).
@@ -28,7 +28,7 @@ static func build(L) -> void:
 			break
 	for c in L.checkpoints:      # tier 3 checkpoint: 6 m from the open south edge (the way in from tier 2); move it north, facing the glide
 		if Vector2(c.pos.x + 85.0, c.pos.z - 3.0).length() < 1.0 and absf(c.pos.y - 4.9) < 0.7:
-			c.pos = Vector3(-85.0, c.pos.y, -0.5); c["yaw"] = 0.0
+			c.pos = Vector3(-85.0, c.pos.y, 4.0); c["yaw"] = 0.0
 			if dbg: print("[fix69] tier3 checkpoint moved")
 			break
 	if L.islands.has("promenade"):
