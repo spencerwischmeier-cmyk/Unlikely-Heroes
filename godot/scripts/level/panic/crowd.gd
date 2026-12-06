@@ -45,6 +45,11 @@ var _sep_n := 0
 static var ACTIVE_D: float = ACTIVE_D_PC * _lite_k
 static var SHOW_D: float = SHOW_D_PC * _lite_k
 const CELL := 1.0
+## mem89 (phone memory): the layers are bounding boxes of far-apart islands, and most cells are void, yet an
+## AStarGrid2D costs ~70 B a cell. On phones each connected walkable patch gets its own small grid (same
+## paths, 4-connected patches are exactly what the search could reach); a goal on another patch gives no
+## path (the person looks around instead). `--no-mem89` keeps one grid per layer.
+static var _m89: bool = Device.phone() and not OS.get_cmdline_user_args().has("--no-mem89")
 const SCAN_PER_FRAME := 6000
 
 var L: Node3D
@@ -138,6 +143,7 @@ func _finish_layer(ly: Dictionary) -> void:
 			if nx < 0 or nz < 0 or nx >= w or nz >= h or ly.walk[nz * w + nx] == 0:
 				edge[i] = 1; break
 	for i in w * h: if edge[i]: ly.walk[i] = 2
+	if _m89 and _finish_patches(ly): return
 	var a := AStarGrid2D.new()
 	a.region = Rect2i(0, 0, w, h); a.cell_size = Vector2(1, 1)
 	a.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
@@ -147,6 +153,42 @@ func _finish_layer(ly: Dictionary) -> void:
 		if ly.walk[i] == 0: a.set_point_solid(c, true)
 		elif ly.walk[i] == 2: a.set_point_weight_scale(c, 4.0)
 	ly.astar = a
+
+## mem89: one small AStarGrid2D per connected walkable patch; ly.patch maps a cell to its patch (1-based, 0 void)
+func _finish_patches(ly: Dictionary) -> bool:
+	var w: int = ly.w; var h: int = ly.h
+	var pm := PackedByteArray(); pm.resize(w * h)
+	var grids: Array = [null]
+	var stack := PackedInt32Array()
+	for i0 in w * h:
+		if ly.walk[i0] == 0 or pm[i0] != 0: continue
+		if grids.size() > 254: return false
+		var id := grids.size()
+		var x0 := w; var x1 := 0; var z0 := h; var z1 := 0
+		var cells := PackedInt32Array()
+		stack.append(i0); pm[i0] = id
+		while not stack.is_empty():
+			var i: int = stack[stack.size() - 1]; stack.resize(stack.size() - 1)
+			cells.append(i)
+			var cx := i % w; var cz := i / w
+			x0 = mini(x0, cx); x1 = maxi(x1, cx); z0 = mini(z0, cz); z1 = maxi(z1, cz)
+			if cx > 0 and ly.walk[i - 1] != 0 and pm[i - 1] == 0: pm[i - 1] = id; stack.append(i - 1)
+			if cx < w - 1 and ly.walk[i + 1] != 0 and pm[i + 1] == 0: pm[i + 1] = id; stack.append(i + 1)
+			if cz > 0 and ly.walk[i - w] != 0 and pm[i - w] == 0: pm[i - w] = id; stack.append(i - w)
+			if cz < h - 1 and ly.walk[i + w] != 0 and pm[i + w] == 0: pm[i + w] = id; stack.append(i + w)
+		var a := AStarGrid2D.new()
+		a.region = Rect2i(x0, z0, x1 - x0 + 1, z1 - z0 + 1); a.cell_size = Vector2(1, 1)
+		a.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+		a.update()
+		a.fill_solid_region(a.region, true)
+		for i in cells:
+			var c := Vector2i(i % w, i / w)
+			a.set_point_solid(c, false)
+			if ly.walk[i] == 2: a.set_point_weight_scale(c, 4.0)
+		grids.append(a)
+	ly.patch = pm
+	ly.astar = grids
+	return true
 
 func _cell(ly: Dictionary, p: Vector3) -> Vector2i:
 	return Vector2i(int(floor((p.x - ly.rect.position.x) / CELL)), int(floor((p.z - ly.rect.position.y) / CELL)))
@@ -186,8 +228,14 @@ func _nearest_walk(ly: Dictionary, p: Vector3) -> Vector2i:
 func _path(ly: Dictionary, p: Vector3, to: Vector2i) -> PackedVector3Array:
 	var out := PackedVector3Array()
 	var from := _nearest_walk(ly, p)
-	if from.x < 0 or to.x < 0: return out
-	var ids: Array[Vector2i] = ly.astar.get_id_path(from, to, true)
+	if from.x < 0 or to.x < 0 or to.x >= ly.w or to.y >= ly.h: return out
+	var ids: Array[Vector2i]
+	if ly.astar is Array:
+		var pid: int = ly.patch[from.y * ly.w + from.x]
+		if pid == 0 or pid != ly.patch[to.y * ly.w + to.x]: return out
+		ids = (ly.astar[pid] as AStarGrid2D).get_id_path(from, to, true)
+	else:
+		ids = ly.astar.get_id_path(from, to, true)
 	var last_d := Vector2i.ZERO
 	for k in range(1, ids.size()):
 		var d: Vector2i = ids[k] - ids[k - 1]
@@ -341,6 +389,11 @@ func _physics_process(dt: float) -> void:
 		if _scan(dt):
 			ready_ = true
 			Game.mem_mark("crowd walk grid")
+			if OS.get_cmdline_user_args().has("--mem-layers"):
+				for ly in layers:
+					var wk := 0
+					for i in ly.w * ly.h: if ly.walk[i] != 0: wk += 1
+					print("[layers] %s %dx%d cells %d walkable %d" % [ly.name, ly.w, ly.h, ly.w * ly.h, wk])
 			queue.resize(queue_slots.size()); queue.fill(null)
 			for z in zones:
 				for k in z.count: _spawn(z, z.roles[k % z.roles.size()])
