@@ -17,6 +17,7 @@ extends Node3D
 ## check (react44_test.gd); `--react-log` prints placement and reaction counts.
 
 const Props := preload("res://scripts/level/react/react44_props.gd")
+const PropSnd := preload("res://scripts/level/react/prop_sounds.gd")   # snd50: a sound per prop kind
 const Device := preload("res://scripts/device.gd")
 
 const G := 18.0
@@ -278,9 +279,10 @@ func hit(it: Dictionary, dir: Vector3, power: float, at: Vector3, quiet := false
 	match it.fx:
 		"leaf":
 			if power > 0.5 and rng.randf() < 0.6 and not quiet: FX.puff(it.home + Vector3(0, 0.5, 0), Color(0.5, 0.78, 0.35))
-			_snd("os_leaves", -16, 0.5)
+			if not PropSnd.hit(it, power): _snd("os_leaves", -16, 0.5)
 		"bell": _snd("os_bell", -9, 0.4)
-		"creak": _snd("a35_rope_creak", -14, 0.8); _snd("armor_tink", -16, 0.4)
+		"creak":
+			if not PropSnd.hit(it, power): _snd("a35_rope_creak", -14, 0.8); _snd("armor_tink", -16, 0.4)
 		"flap": _snd("os_flagsnap", -14, 0.6)
 		"ping":
 			var sp: Vector3 = it.home + Vector3(0, 0.6, 0)
@@ -306,13 +308,14 @@ func splash(it: Dictionary, power: float) -> void:
 	var c := Color(0.55, 0.8, 0.95) if it.sub == "water" else Color(0.45, 0.35, 0.6)
 	FX.ring(p, c, 0.2 + 0.25 * power * float(it.rad))
 	FX.sparks(p + Vector3(0, 0.1, 0), c, int(4 + 6 * power), 2.5 + 3.0 * power)
-	_snd("step_metal", -14 + 6 * power, 0.25)
+	if not PropSnd.splash(it, power): _snd("step_metal", -14 + 6 * power, 0.25)
 	stats.splashes += 1; stats.hits += 1
 
 func _snd(n: String, db: float, gap: float) -> void:
 	if Snd.has_sound(n): Snd.play(n, db, 0.1, gap)
 
 func _sound(it: Dictionary, power: float) -> void:
+	if PropSnd.knock(it, power): return
 	var n := "impact_metal" if it.sub in ["can_red", "can_blue", "bucket", "bucket_o", "scrap", "pipe", "gear", "can_vend"] else "impact_wood"
 	if not Snd.has_sound(n): n = "debris"
 	_snd(n, -13.0 + 6.0 * power, 0.12)
