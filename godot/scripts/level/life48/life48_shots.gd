@@ -33,7 +33,7 @@ func _process(_dt: float) -> void:
 		var yaw := atan2(tgt.x - pos.x, tgt.z - pos.z)
 		game.player.face_yaw = yaw
 		var cam = game.get("cam")
-		if cam: cam.yaw = yaw; cam.pitch = -0.1; cam.global_position = pos + Vector3(-sin(yaw) * 3.5, 2.4, -cos(yaw) * 3.5); cam.cam_y = pos.y
+		if cam: cam.yaw = yaw; cam.pitch = -0.1; cam.cam_y = pos.y
 		set_meta("yaw", yaw)
 		return
 	var cam2 = game.get("cam")
