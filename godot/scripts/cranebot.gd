@@ -1261,6 +1261,7 @@ func _dying(dt: float) -> bool:
 		var at := center()
 		FX.death_burst(at, 2.6, flash_mats.slice(0, 2), Color(1, 0.75, 0.3)); FX.explosion(position + Vector3(0, 1, 0), 2.0)
 		FX.shake(2.2); Snd.at("explode_big", at, 6, 0.0)
+		preload("res://scripts/systems/fx59.gd").big_moment(at - Vector3(0, 0.5, 0), 2.5, true)   # fx59: the extra-big moment
 		var thrown: Array = []
 		if not no_feel:
 			# the cab blows off the turret and the magnet drops, tumbling with the scrap

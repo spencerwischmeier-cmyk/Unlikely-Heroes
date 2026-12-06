@@ -19,5 +19,6 @@ func _on_kill(bot: Node, pos: Vector3, _kind: String) -> void:
 	Game.combat_event.emit("final_blow", pos)   # systems/fight_reward.gd pays a style bonus
 	FX.shake(0.5)
 	FX.ring(pos + Vector3(0, 0.3, 0), Color(1.0, 0.85, 0.45), 1.2)
+	preload("res://scripts/systems/fx59.gd").big_moment(pos, 1.0, false)   # fx59: triple shockwave and flash
 	Snd.play("melee_hit", 2, 0.0, 0.0, 0.6)
 	if OS.get_cmdline_user_args().has("--chain-log"): print("[final-blow] at ", pos)
