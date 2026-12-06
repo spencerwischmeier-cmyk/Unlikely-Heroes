@@ -6,6 +6,7 @@ extends Node3D
 ## (`--life70-calm` / `--life70-panic` force the traffic state).
 
 const Device := preload("res://scripts/device.gd")
+const S83 := preload("res://scripts/level/snd83/snd83.gd")
 const Props := preload("res://scripts/level/life/life_props.gd")
 
 # a lane: from, to, speed (m/s), model scale length (m)
@@ -93,6 +94,16 @@ func _make_flags() -> void:
 		root.visible = false
 		flags.append(root)
 
+## snd83: a car whooshes by when it comes within 30 m (once per pass), the blimp drones when it is within 70 m
+func _car_sound(c: Dictionary, p: Vector3, pp: Vector3, dt: float) -> void:
+	c.sc = c.get("sc", 0.0) - dt
+	if c.sc > 0.0: return
+	var big: bool = c.sp < 5.0
+	var d := p.distance_to(pp)
+	if d < (70.0 if big else 30.0):
+		c.sc = 30.0 if big else 14.0
+		S83.at("s83_blimp_drone" if big else "s83_skycar_pass", p, -6.0 if big else -5.0, 75.0, 1.0, 0.04)
+
 func _calm_now() -> bool:
 	if _force != "": return _force == "calm"
 	if _panic == null or not is_instance_valid(_panic): _panic = get_parent().get_node_or_null("Panic") if get_parent() else null
@@ -126,6 +137,7 @@ func _process(dt: float) -> void:
 		var show := calm and p.distance_to(pp) < 150.0
 		if n.visible != show: n.visible = show
 		if show:
+			_car_sound(c, p, pp, dt)
 			n.position = p
 			var d: Vector3 = (c.b as Vector3) - (c.a as Vector3)
 			n.rotation = Vector3(0, atan2(d.x, d.z) + PI + float(c.yo), sin(t * 0.9 + c.hover) * 0.06)
@@ -141,6 +153,10 @@ func _process(dt: float) -> void:
 		var w := 0.45 * sin(t * 7.0 + g.ph) + 0.15
 		(g.wl as Node3D).rotation.z = w; (g.wr as Node3D).rotation.z = -w
 		n.rotation.z = 0.15 * g.dir
+		g.cry = g.get("cry", 2.0 + g.ph) - dt   # snd83: a gull cry now and then, throttled by a global gap
+		if g.cry <= 0.0:
+			g.cry = randf_range(7.0, 16.0)
+			S83.at("gull_call", n.global_position, -17.0, 45.0, 3.0, 0.1)
 	for f in flags:
 		var show := (f as Node3D).global_position.distance_to(pp) < 70.0
 		if (f as Node3D).visible != show: (f as Node3D).visible = show

@@ -40,6 +40,7 @@ static var _keep: Array = []
 static var _labels: Array = []
 static var _placed := {}
 static var _scale := 1.0
+static var _blink_pos: Array = []   # snd83: where each beacon is, for its blip
 static var _blink: Array = []      # beacon material list for the blinking pass
 static var _masts_done: Array = []
 
@@ -259,7 +260,7 @@ static func build(L: Node3D) -> void:
 	if L.get_world_3d() == null: return
 	_space = L.get_world_3d().direct_space_state
 	var t0 := Time.get_ticks_msec()
-	_box = BoxShape3D.new(); _b.clear(); _n = 0; _placed.clear(); _blink.clear(); _masts_done.clear()
+	_box = BoxShape3D.new(); _b.clear(); _n = 0; _placed.clear(); _blink.clear(); _blink_pos.clear(); _masts_done.clear()
 	_scale = 0.6 if Device.phone() else 1.0
 	_rng.seed = 6868
 	_root = Node3D.new(); _root.name = "Look68"; L.add_child(_root)
@@ -312,7 +313,7 @@ static func build(L: Node3D) -> void:
 	var batches := _flush(_root)
 	if not _blink.is_empty() and not Device.phone():
 		var bl := Node3D.new(); bl.set_script(preload("res://scripts/level/look68/look68_blink.gd")); bl.name = "Look68Blink"
-		bl.set("mats", _blink.duplicate()); _root.add_child(bl)
+		bl.set("mats", _blink.duplicate()); bl.set("pos", _blink_pos.duplicate()); _root.add_child(bl)
 	if stats:
 		print("[look68] floors/walls/edges ", counts, " | ", n, " pieces in ", batches, " batches, ",
 			_root.find_children("*", "StaticBody3D", true, false).size(), " bodies, ", Time.get_ticks_msec() - t0, " ms")
@@ -714,7 +715,7 @@ static func _mast(p: Vector3, hgt: float) -> void:
 	_add(TK.box_mesh(), _tint(), T * _tf(Vector3(-0.55, hgt - 0.55, 0.01), Vector3(1.0, 0.12, 0.02), Vector3(0, 0, 0.1)), Color(0.95, 0.8, 0.3))
 	var gm := StandardMaterial3D.new(); gm.albedo_color = Color(1.0, 0.62, 0.15); gm.emission_enabled = true; gm.emission = Color(1.0, 0.55, 0.1)
 	gm.emission_energy_multiplier = 3.0; gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_blink.append(gm)
+	_blink.append(gm); _blink_pos.append(p + Vector3(0, hgt + 0.15, 0))
 	_add(TK.sphere_mesh(), gm, T * _tf(Vector3(0, hgt + 0.15, 0), Vector3(0.42, 0.42, 0.42)))
 	_add(TK.cyl_mesh(8), iron, T * _tf(Vector3(0, hgt - 0.1, 0), Vector3(0.36, 0.1, 0.36)), Color(0.25, 0.25, 0.28))
 	# a warm pool under it

@@ -16,6 +16,8 @@ extends Node3D
 ## Flags: --no-life48 (all), --no-life48-people, --no-life48-bots, --no-life48-birds, --life48-log (prints what was placed).
 
 const Device := preload("res://scripts/device.gd")
+const S83 := preload("res://scripts/level/snd83/snd83.gd")
+const Life77 := preload("res://scripts/level/life77/life77.gd")   # life77: the people stand in the "ambient_citizens" group
 const SPECIES := {frog = "res://models/citizens/cit_frog.glb", bird = "res://models/citizens/cit_bird.glb",
 	mole = "res://models/citizens/cit_mole.glb", goat = "res://models/citizens/cit_goat.glb"}
 const BOT := "res://models/gardens/garden_bot.glb"
@@ -186,6 +188,7 @@ func _person(species: String, pos: Vector3, yaw: float, clip: String, kind: Stri
 		off = -1.1 if kind == "peek" else 0.0, ph = items.size() % 3, adt = 0.0, near = true, cur_yaw = yaw, w = null, cheer = "" }
 	_clip(it, clip)
 	items.append(it)
+	if Life77.on(): Life77.tag(n, ap, "l48", it, species)
 	if log_on: print("[life48] person %s at %s" % [kind, f])
 
 func _gardener(species: String, r: Rect2, y: float, tint: int) -> void:
@@ -368,6 +371,8 @@ func _person_step(it: Dictionary, dt: float, pp: Vector3, d: float, frame: int) 
 				clip = "wave" if it.kind != "chat" else "look"; face = atan2(pp.x - it.pos.x, pp.z - it.pos.z)
 		if it.kind == "water" and d < 3.0: clip = "look"; face = atan2(pp.x - it.pos.x, pp.z - it.pos.z)
 		if it.kind == "chat" and it.greet <= 0.0 and d >= 8.0: clip = it.base
+	if Life77.held(it) and not scared:       # life77: a greeting, a cheer or a duck from a fight
+		clip = it.h77c; face = it.h77f; want_off = 0.0
 	if it.kind == "stall" or it.kind == "chat" or it.kind == "peek" or it.kind == "water":
 		it.cur_yaw = lerp_angle(it.cur_yaw, face, 1.0 - exp(-4.0 * dt))
 		n.rotation.y = it.cur_yaw
@@ -405,6 +410,7 @@ func _bot_step(it: Dictionary, dt: float, pp: Vector3, d: float) -> void:
 	if moving:
 		var dir: Vector3 = (b - a) * float(it.dir)
 		n.rotation.y = lerp_angle(n.rotation.y, atan2(dir.x, dir.z), 1.0 - exp(-8.0 * dt))
+	S83.bot(it, n.global_position, d, moving, dt)
 	(it.crate as Node3D).position = Vector3(0, 0.95, 0.05) if (it.dir < 0 and it.pause <= 0.0) else Vector3(0, 0.2, 0.55)
 	(it.crate as Node3D).visible = true
 
@@ -414,6 +420,7 @@ func _weld_step(it: Dictionary, dt: float, d: float) -> void:
 	if it.tt <= 0.0:
 		it.tt = rng.randf_range(0.9, 2.4)
 		(it.p as CPUParticles3D).restart(); (it.p as CPUParticles3D).emitting = not _near_bot(it.pos, 10.0)
+		if (it.p as CPUParticles3D).emitting: S83.weld(it.pos, d)
 
 # state 0 perched, 1 flying off, 2 away, 3 coming back
 func _bird_step(it: Dictionary, dt: float, pp: Vector3, d: float) -> void:
