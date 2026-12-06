@@ -15,6 +15,8 @@ extends Node3D
 ## Skyharbor's own placements: scripts/level/areas/zz_snd50.gd -> scripts/level/ambient_places.gd.
 ## `--no-snd50` turns the whole pass off (also the prop sounds), `--snd50-log` prints what is placed and what is playing.
 
+const S83 := preload("res://scripts/level/snd83/snd83.gd")
+
 const KINDS := {
 	# loops (beds): sound(s) to pick from, db at the spot, unit size, max distance
 	"murmur_market": {"loop": true, "s": ["mk_market_bed"], "db": -8.0, "unit": 5.0, "maxd": 24.0},
@@ -57,7 +59,9 @@ static func bed_budget() -> int: return tier_pick(3, 5, 8)
 
 ## one-shot at a spot with a fixed base pitch and a little random one (Snd.at has no base pitch); false when it did not play
 static func play3(n: String, pos: Vector3, db := 0.0, pitch := 1.0, pitch_var := 0.08, gap := 0.05) -> bool:
-	if not Snd.has_sound(n) or not on(): return false
+	if not on(): return false
+	var al := S83.alias(n, db); n = al[0]; db = al[1]   # snd83: new sounds for names that did not fit
+	if not Snd.has_sound(n): return false
 	if not Snd._ok(n, gap): return false
 	var c: String = Snd.pick(n)
 	var db2 := db + randf_range(-1.0, 0.4)

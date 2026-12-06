@@ -18,6 +18,7 @@ extends Node3D
 ## `--event78-log` prints placement.
 
 const Device := preload("res://scripts/device.gd")
+const S83 := preload("res://scripts/level/snd83/snd83.gd")
 const NEAR_R := 30.0
 
 static func on() -> bool:
@@ -351,7 +352,7 @@ func _go_fruit(m: Dictionary) -> void:
 func _fruit_burst(m: Dictionary) -> void:
 	var R: Node3D = m.root
 	var cg: Vector3 = (m.crate as Node3D).global_position
-	snd(["crate_break", "debris"], cg, -5)
+	snd(S83.pre("s83_fruit_net", ["crate_break", "debris"]), cg, -3)
 	FX.dust(Vector3(cg.x, m.pos.y + 0.1, cg.z), 8, 1.2)
 	(m.rope as Node3D).visible = false
 	var cols := [Color(0.95, 0.35, 0.25), Color(0.98, 0.78, 0.2), Color(0.55, 0.8, 0.3)]
@@ -386,7 +387,7 @@ func _go_valve(m: Dictionary) -> void:
 	jet.initial_velocity_max = 7.0 if full else 4.5; jet.initial_velocity_min = 5.5 if full else 3.0
 	(m.pool as Node3D).visible = true
 	m.fired = true
-	snd(["fountain", "plaza_fountain"], R.global_position + Vector3(0, 1.5, 0), -6, 1.0)
+	snd(S83.pre("s83_valve_burst", ["fountain", "plaza_fountain"]), R.global_position + Vector3(0, 1.5, 0), -4, 1.0)
 	cheer(R.global_position, 12.0)
 	pay("valve", R.global_position + Vector3(0, 2.0, 0), 1, "THE FOUNTAIN'S BACK ON!" if full else "A SPLUTTER OF WATER!")
 	await get_tree().create_timer(10.0 if full else 4.0).timeout
@@ -407,7 +408,7 @@ func _go_bell(m: Dictionary) -> void:
 	if not is_instance_valid(R): return
 	var tug: Node3D = m.tug
 	tug.visible = true
-	snd(["docks_ship_horn", "os_horn"], tug.global_position, -2, 1.0)
+	snd(S83.pre("s83_tug_horn", ["docks_ship_horn", "os_horn"]), tug.global_position, 0, 1.0)
 	var sp: Vector3 = tug.global_position + Vector3(-0.3, 1.9, 0) * 1.0
 	for i in 3:
 		FX.puff(sp + Vector3(0, i * 0.2, 0), Color(0.95, 0.95, 1.0))
@@ -424,7 +425,7 @@ func _go_lamps(m: Dictionary) -> void:
 	if m.lit >= (m.lamps as Array).size() and m.lamps.size() > 0: _lock(m, 1.5); return
 	_lock(m, 6.0)
 	var R: Node3D = m.root
-	snd(["hz_short_zap", "impact_metal"], R.global_position, -5)
+	snd(S83.pre("s83_gen_start", ["hz_short_zap", "impact_metal"]), R.global_position, -4)
 	FX.sparks(R.global_position + Vector3(0, 0.9, 0), Color(1.0, 0.85, 0.4), 8, 4.0)
 	var tw := create_tween()
 	for k in 6: tw.tween_property(m.gen, "scale", Vector3(1.06 if k % 2 == 0 else 0.95, 0.95 if k % 2 == 0 else 1.06, 1.0), 0.04)
@@ -438,7 +439,7 @@ func _go_lamps(m: Dictionary) -> void:
 		for fl in [true, false, true, false, true]:
 			h.material_override = on if fl else off
 			await get_tree().create_timer(0.07).timeout
-		snd(["os_chime", "armor_tink"], h.global_position, -9, 0.1)
+		snd(S83.pre("s83_lamp_on", ["os_chime", "armor_tink"]), h.global_position, -7, 0.1)
 		m.lit = i + 1
 	m.fired = true
 	cheer(R.global_position, 16.0)
@@ -449,7 +450,7 @@ func _go_kite(m: Dictionary) -> void:
 	m.fired = true; m.spent = true; (m.hit as Hit).dead = true
 	var R: Node3D = m.root
 	var kite: Node3D = m.kite
-	snd(["cutscenes_whoosh", "area_whoosh"], kite.global_position, -8)
+	snd(S83.pre("s83_kite_flap", ["cutscenes_whoosh", "area_whoosh"]), kite.global_position, -5)
 	var start := kite.global_position
 	var ctr := start + Vector3(0, 11.0, 0)
 	# lift off, then circle high above the post for good
@@ -499,6 +500,7 @@ func _go_pinwheel(m: Dictionary) -> void:
 	for r in m.rotors: r.w = rng.randf_range(14.0, 20.0)
 	if not spin_set.has(m): spin_set.append(m)
 	snd(["os_chime", "os_bell"], m.root.global_position + Vector3(0, 1.5, 0), -9, 0.5)
+	snd(S83.pre("s83_pinwheel", []), m.root.global_position + Vector3(0, 1.5, 0), -4, 1.0)
 	FX.sparks(m.root.global_position + Vector3(0, 1.6, 0), Color(1.0, 0.9, 0.6), 6, 2.5)
 	pay("pinwheel", m.root.global_position + Vector3(0, 1.6, 0), 1, "WHIRRR! PINWHEEL PARTY!")
 

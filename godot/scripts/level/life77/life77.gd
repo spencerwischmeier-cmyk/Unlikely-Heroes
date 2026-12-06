@@ -18,6 +18,7 @@ extends Node3D
 
 const Device := preload("res://scripts/device.gd")
 const LibS := preload("res://scripts/systems/liberation.gd")
+const S83 := preload("res://scripts/level/snd83/snd83.gd")
 const GROUP := "ambient_citizens"
 const GREET_R := 8.0
 const AWAY_CLIPS := ["wave", "wave", "hop", "look"]
@@ -317,6 +318,7 @@ func _burst(c: Dictionary, kind: String) -> void:
 var _mats := {}
 var _meshes := {}
 func _emit(at: Vector3, kind: String) -> void:
+	S83.pop(at)
 	if burst_pool.is_empty():
 		for i in 6:
 			var p := CPUParticles3D.new(); p.one_shot = true; p.emitting = false; p.local_coords = false

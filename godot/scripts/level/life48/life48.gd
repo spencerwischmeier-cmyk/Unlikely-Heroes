@@ -16,6 +16,7 @@ extends Node3D
 ## Flags: --no-life48 (all), --no-life48-people, --no-life48-bots, --no-life48-birds, --life48-log (prints what was placed).
 
 const Device := preload("res://scripts/device.gd")
+const S83 := preload("res://scripts/level/snd83/snd83.gd")
 const Life77 := preload("res://scripts/level/life77/life77.gd")   # life77: the people stand in the "ambient_citizens" group
 const SPECIES := {frog = "res://models/citizens/cit_frog.glb", bird = "res://models/citizens/cit_bird.glb",
 	mole = "res://models/citizens/cit_mole.glb", goat = "res://models/citizens/cit_goat.glb"}
@@ -409,6 +410,7 @@ func _bot_step(it: Dictionary, dt: float, pp: Vector3, d: float) -> void:
 	if moving:
 		var dir: Vector3 = (b - a) * float(it.dir)
 		n.rotation.y = lerp_angle(n.rotation.y, atan2(dir.x, dir.z), 1.0 - exp(-8.0 * dt))
+	S83.bot(it, n.global_position, d, moving, dt)
 	(it.crate as Node3D).position = Vector3(0, 0.95, 0.05) if (it.dir < 0 and it.pause <= 0.0) else Vector3(0, 0.2, 0.55)
 	(it.crate as Node3D).visible = true
 
@@ -418,6 +420,7 @@ func _weld_step(it: Dictionary, dt: float, d: float) -> void:
 	if it.tt <= 0.0:
 		it.tt = rng.randf_range(0.9, 2.4)
 		(it.p as CPUParticles3D).restart(); (it.p as CPUParticles3D).emitting = not _near_bot(it.pos, 10.0)
+		if (it.p as CPUParticles3D).emitting: S83.weld(it.pos, d)
 
 # state 0 perched, 1 flying off, 2 away, 3 coming back
 func _bird_step(it: Dictionary, dt: float, pp: Vector3, d: float) -> void:
