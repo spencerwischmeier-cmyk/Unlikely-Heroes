@@ -26,6 +26,7 @@ var checkpoints: Array = []    # { pos: Vector3, r: float }
 var gates := {}                # id -> Node3D (a force-field gate, removed by open_gate)
 var islands := {}              # name -> Rect2
 var heights := {}              # name -> floor height
+var thicks := {}               # name -> deck slab thickness (below84 hangs rock/roots under it)
 ## Story zones in play order (read by story.gd; see the key list at the top of that script).
 var zones: Array = []
 ## Spots other systems read (filled in _define_zones; systems must cope with these being empty):
@@ -116,7 +117,7 @@ func cyl(pos: Vector3, r_top: float, r_bot: float, h: float, mat: Material, side
 
 ## a floating deck with a rocky, glowing underside; y is the walking height
 func island(name_: String, r: Rect2, y := 0.0, tint := Color(1, 1, 1), thick := 1.2) -> void:
-	islands[name_] = r; heights[name_] = y
+	islands[name_] = r; heights[name_] = y; thicks[name_] = thick
 	var c := r.get_center()
 	var deck_mat: Material = M.worn("deck", tint * 0.92, 0.14, 0.45, 0.6, 0.55) if name_.begins_with("pier") else M.deck(tint)
 	box(Vector3(c.x, y - thick / 2, c.y), Vector3(r.size.x, thick, r.size.y), deck_mat)
