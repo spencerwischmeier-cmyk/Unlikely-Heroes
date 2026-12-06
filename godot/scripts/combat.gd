@@ -787,6 +787,7 @@ func _target_of(col: Object) -> Node:
 	return null
 
 func _explode(pos: Vector3, radius: float, dmg: float, wpn: String, scale := 1.0) -> void:
+	Game.combat_event.emit("blast", pos)   # Dodger ducks if it is close (dodger_life.gd)
 	for t in get_tree().get_nodes_in_group("targets"):
 		if t.dead: continue
 		var c: Vector3 = t.center()

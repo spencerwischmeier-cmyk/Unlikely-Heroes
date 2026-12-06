@@ -35,6 +35,9 @@ var was_riding := false
 var was_hot := false
 var orange_t := 0.0
 var demo := false
+## Hooks for in-play lines (lines61): emitted for every body beat; `kind` is one of dodger_life.gd's REACTIONS
+## (hop roll spin flinch cheer peek curious duck point happy_loop), `at` is Dodger's position.
+signal reacted(kind: String, at: Vector3)
 var life: RefCounted = null      # dodger_life.gd (null with --no-dodger-life)
 
 # UI
@@ -315,7 +318,7 @@ func _on_kill(_bot: Node, pos: Vector3, _kind: String) -> void:
 	if combo in [3, 6, 10]: Snd.at("chars_dodger_happy", drone.global_position, -8, 0.05, 1.0)
 	meter.set_meta("pop", 1.0)
 	if combo in [3, 6, 10]: _bark("dodger", "combo", 0.8)
-	if life and combo in [3, 6, 10]: life.react("hop")
+	if life and combo in [3, 6, 10]: life.react("cheer" if combo >= 10 else "roll" if combo >= 6 else "hop")
 	var pl := Game.player
 	var air: bool = not pl.is_on_floor() and pl.get("riding") != true
 	pending.append({ air = air, dist = pl.global_position.distance_to(pos) })
