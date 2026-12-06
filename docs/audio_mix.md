@@ -77,3 +77,4 @@ more under a line (was 1.0), master limiter ceiling -1.0 dB. (The SFX bus compre
 | idle banter over ambience | -16.2 / 2.0 / -2.0 | -18.6 / 3.6 / -2.2 | +2.0..+5.0 -> +4.2..+5.7 |
 | cutscene line over music | -18.3 / 1.6 / -1.6 | -19.6 / 1.2 / -1.6 | +4.0 -> +6.3 |
 Single runs vary about 2 dB with the random one-shots. Peaks all under the ceiling.
+Update 2026-12-06 (Spencer listened: the -9 dB bed lost the panic): Amb trim back to 0 dB, World -3 dB, deeper dips under a line in play (Amb +6, World +4 dB). Plaza stroll capture -17.1 LUFS (pre-mix63 -16.6, mix63 -18.0..-18.7).
