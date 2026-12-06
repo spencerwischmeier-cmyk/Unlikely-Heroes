@@ -98,8 +98,23 @@ static func _baked_cyl(cm: CylinderMesh) -> ArrayMesh:
 	var uv := PackedVector2Array(); uv.resize(nv); uv.fill(Vector2(r, cm.height * 0.5))
 	var uv2 := PackedVector2Array(); uv2.resize(nv); uv2.fill(Vector2(r, 1.0))
 	arr[Mesh.ARRAY_TEX_UV] = uv; arr[Mesh.ARRAY_TEX_UV2] = uv2
-	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	var m := _bake(arr, 1.0)
 	_cyls[key] = m
+	return m
+
+## perf67: the shader's object-space position and normal as per-vertex data too (CUSTOM0 = position, cylinder flag;
+## CUSTOM1 = normal), so the phone batcher can merge pieces of this shader and still draw each exactly as before.
+static func _bake(arr: Array, cyl: float) -> ArrayMesh:
+	var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var ns: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+	var c0 := PackedFloat32Array(); c0.resize(vs.size() * 4)
+	var c1 := PackedFloat32Array(); c1.resize(vs.size() * 4)
+	for i in vs.size():
+		c0[i * 4] = vs[i].x; c0[i * 4 + 1] = vs[i].y; c0[i * 4 + 2] = vs[i].z; c0[i * 4 + 3] = cyl
+		c1[i * 4] = ns[i].x; c1[i * 4 + 1] = ns[i].y; c1[i * 4 + 2] = ns[i].z
+	arr[Mesh.ARRAY_CUSTOM0] = c0; arr[Mesh.ARRAY_CUSTOM1] = c1
+	var fl := (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)
+	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, fl)
 	return m
 
 ## A box with chamfered edges and corners (bevel ~4% of its smallest side, 1.5..7 cm).
@@ -148,7 +163,7 @@ static func _chamfer_box(size: Vector3) -> ArrayMesh:
 	var uv := PackedVector2Array(); uv.resize(nv); uv.fill(Vector2(h.x, h.y))
 	var uv2 := PackedVector2Array(); uv2.resize(nv); uv2.fill(Vector2(h.z, 0.0))
 	arr[Mesh.ARRAY_TEX_UV] = uv; arr[Mesh.ARRAY_TEX_UV2] = uv2
-	m = ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	m = _bake(arr, 0.0)
 	_boxes[key] = m
 	return m
 

@@ -1,3 +1,6 @@
+//KITBASH_BATCH (the phone batcher, systems/zzz_batcher.gd, merges pieces of this shader: object-space position and
+// normal come from CUSTOM0/CUSTOM1 baked into the mesh by y_junk_retrofit.gd, UV/UV2 carry the half extents, and
+// the rest works from world position and normal, so a merged piece draws as it did on its own)
 // Hand-finished look for the Junkyard's plain blocks and cylinders (areas/y_junk_retrofit.gd), so they match
 // the bevelled HD scrap. The shape is baked into each piece's mesh at build time (UV = half extents x, y;
 // UV2 = half extent z, cylinder flag), so edges and rims are found procedurally without per-instance shader
@@ -34,12 +37,12 @@ float noise(vec3 x) {
 float fbm3(vec3 p) { return 0.5 * noise(p) + 0.3 * noise(p * 2.03 + 1.7) + 0.2 * noise(p * 4.11 + 3.1); }
 
 void vertex() {
-	lpos = VERTEX;
-	lnrm = NORMAL;
+	lpos = CUSTOM0.xyz;
+	lnrm = CUSTOM1.xyz;
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wnrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	half_ext = vec3(UV.x, UV.y, UV2.x);
-	is_cyl = UV2.y;
+	is_cyl = CUSTOM0.w;
 }
 
 // distance (m) to the nearest edge, and to the top edge
