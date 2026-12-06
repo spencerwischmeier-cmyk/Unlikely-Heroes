@@ -68,6 +68,10 @@ func _ready() -> void:
 		tm.timeout.connect(_roster)
 		get_tree().set_auto_accept_quit(true)
 		tree_exiting.connect(func(): print("[roster] SUMMARY %s" % JSON.stringify(roster)))
+	for a in args:
+		if a.begins_with("--mk-walk="):   # x1,y,z1,x2,z2,secs,every[,yaw]: glide Vesk from 1 to 2, saving a frame every `every` s to /tmp/mkwalk_NN.png
+			var w := a.get_slice("=", 1).split_floats(",")
+			_walk.call_deferred(w)
 	if not on: set_process(false); return
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var seed := 1
@@ -276,3 +280,21 @@ func _roster() -> void:
 		var z: String = Game.story.current_id() if Game.story else ""
 		var p: Vector3 = b.global_position if b is Node3D else Vector3.ZERO
 		print("[roster] %s in zone %s at (%.0f, %.0f, %.0f)" % [k, z, p.x, p.y, p.z])
+
+func _walk(w: PackedFloat64Array) -> void:
+	await get_tree().create_timer(4.0).timeout
+	var a := Vector3(w[0], w[1], w[2]); var b := Vector3(w[3], w[1], w[4])
+	var secs: float = w[5]; var every: float = w[6]
+	var cam = Game.player.cam
+	if w.size() > 7 and cam and "yaw" in cam: cam.yaw = deg_to_rad(w[7])
+	var t := 0.0; var n := 0; var next := 0.0
+	while t <= secs:
+		Game.player.global_position = a.lerp(b, t / secs); Game.player.velocity = Vector3.ZERO
+		if w.size() > 7 and cam and "yaw" in cam: cam.yaw = deg_to_rad(w[7])
+		if t >= next:
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png("/tmp/mkwalk_%02d.png" % n); n += 1; next += every
+		await get_tree().process_frame
+		t += get_process_delta_time()
+	print("[monkey] walk done, %d frames" % n)
+	get_tree().quit()
