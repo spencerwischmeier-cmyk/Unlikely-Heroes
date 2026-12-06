@@ -55,3 +55,4 @@ static func process(snd: Node, dt: float) -> void:
 	_side = move_toward(_side, want, dt * (30.0 if want > _side else 2.5))
 	var m = snd.bus_fx("Music", "AudioEffectAmplify")
 	if m: m.volume_db -= _side
+	preload("res://scripts/mix63.gd").process(snd, dt)   # mix63: re-balance of the buses the ambience and in-play lines use

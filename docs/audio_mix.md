@@ -59,3 +59,21 @@ blaster bursts and a big explosion, a dock_intro voice line; before vs after).
 -6..-12, one copy at a time (cap via Snd.MAX_INST prefix). Anything routed on Master, SFX or World is already
 moved by audio_director (Master 3D -> World, Master 2D -> Amb/Voice), but set the bus yourself. Do not duck them
 yourself: Amb dips under dialogue automatically.
+
+## mix63 (2026-12-06): re-balance after snd50 ambience and lines61 dialogue
+Files: all s50_* (16, -21..-27 LUFS) and l61_* (96, median -18.5, p10..p90 -19.4..-17.8) already sit on their category targets; nothing re-levelled.
+In context (`--mix63-cap=<moment>=out.wav`, systems/mix63_capture.gd, headless Master recording, seed fixed, Voice-muted twin run
+gives the bed under each line) the problem was stacking: panic sirens, crowd walla, area beds, snd50 emitters and prop loops
+added to a non-music floor near -17 LUFS (the cast speaks at -17.5), so lines cleared it by only 2.5 dB. `scripts/mix63.gd`
+(hooked from mix53.gd, `--no-mix63` off): Amb bus -9 dB, World bus -6 dB, 3 dB more dip of each under a line in play, SFX 2.5 dB
+more under a line (was 1.0), master limiter ceiling -1.0 dB. (The SFX bus compressor flattens trims, so about -7 dB of trim bought -3 dB.)
+| moment | before I / LRA / TP | after I / LRA / TP | dialogue over bed before -> after |
+|---|---|---|---|
+| plaza stroll | -16.9 / 3.0 / -0.7 | -18.0 / 2.6 / -3.0 | |
+| densest crowd bed | -17.2 / 2.1 / -3.5 | -19.7 / 2.1 / -3.1 | |
+| market stroll + line | -15.7 / 2.9 / -0.7 | -18.3 / 1.9 / -4.0 | +2.7 -> +4.4 dB |
+| docks stroll + line | -15.7 / 1.7 / -0.7 | -17.4 / 2.5 / -3.5 | +2.5 -> +4.8 |
+| fight (bursts, blasts) + line | -16.2 / 3.2 / -2.9 | -17.9 / 2.9 / -3.1 | +2.7 -> +4.0 |
+| idle banter over ambience | -16.2 / 2.0 / -2.0 | -18.6 / 3.6 / -2.2 | +2.0..+5.0 -> +4.2..+5.7 |
+| cutscene line over music | -18.3 / 1.6 / -1.6 | -19.6 / 1.2 / -1.6 | +4.0 -> +6.3 |
+Single runs vary about 2 dB with the random one-shots. Peaks all under the ceiling.
