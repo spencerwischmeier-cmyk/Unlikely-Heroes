@@ -1,0 +1,278 @@
+{
+"arrive_plaza": [
+[
+"l61_arrive_plaza_1_1",
+"l61_arrive_plaza_1_2"
+]
+],
+"arrive_terrace": [
+[
+"l61_arrive_terrace_1_1",
+"l61_arrive_terrace_1_2"
+]
+],
+"arrive_gardens": [
+[
+"l61_arrive_gardens_1_1",
+"l61_arrive_gardens_1_2"
+]
+],
+"arrive_docks": [
+[
+"l61_arrive_docks_1_1",
+"l61_arrive_docks_1_2"
+]
+],
+"arrive_mast": [
+[
+"l61_arrive_mast_1_1",
+"l61_arrive_mast_1_2"
+]
+],
+"arrive_yard": [
+[
+"l61_arrive_yard_1_1",
+"l61_arrive_yard_1_2"
+]
+],
+"idle": [
+[
+"l61_idle_1_1",
+"l61_idle_1_2"
+],
+[
+"l61_idle_2_1",
+"l61_idle_2_2"
+],
+[
+"l61_idle_3_1",
+"l61_idle_3_2",
+"l61_idle_3_3"
+],
+[
+"l61_idle_4_1",
+"l61_idle_4_2",
+"l61_idle_4_3"
+],
+[
+"l61_idle_5_1",
+"l61_idle_5_2"
+],
+[
+"l61_idle_6_1",
+"l61_idle_6_2"
+],
+[
+"l61_idle_7_1",
+"l61_idle_7_2"
+]
+],
+"idle_plaza": [
+[
+"l61_idle_plaza_1_1",
+"l61_idle_plaza_1_2"
+],
+[
+"l61_idle_plaza_2_1",
+"l61_idle_plaza_2_2"
+]
+],
+"idle_docks": [
+[
+"l61_idle_docks_1_1",
+"l61_idle_docks_1_2"
+],
+[
+"l61_idle_docks_2_1",
+"l61_idle_docks_2_2"
+]
+],
+"idle_gardens": [
+[
+"l61_idle_gardens_1_1",
+"l61_idle_gardens_1_2"
+],
+[
+"l61_idle_gardens_2_1",
+"l61_idle_gardens_2_2"
+]
+],
+"idle_terrace": [
+[
+"l61_idle_terrace_1_1",
+"l61_idle_terrace_1_2"
+],
+[
+"l61_idle_terrace_2_1",
+"l61_idle_terrace_2_2",
+"l61_idle_terrace_2_3"
+]
+],
+"idle_mast": [
+[
+"l61_idle_mast_1_1",
+"l61_idle_mast_1_2"
+]
+],
+"idle_yard": [
+[
+"l61_idle_yard_1_1",
+"l61_idle_yard_1_2"
+]
+],
+"idle_junkyard": [
+[
+"l61_idle_junkyard_1_1",
+"l61_idle_junkyard_1_2"
+]
+],
+"streak": [
+[
+"l61_streak_1_1"
+],
+[
+"l61_streak_2_1"
+],
+[
+"l61_streak_3_1"
+],
+[
+"l61_streak_4_1"
+],
+[
+"l61_streak_5_1"
+],
+[
+"l61_streak_6_1"
+],
+[
+"l61_streak_7_1"
+]
+],
+"worry": [
+[
+"l61_worry_1_1"
+],
+[
+"l61_worry_2_1"
+],
+[
+"l61_worry_3_1"
+]
+],
+"worry_vesk": [
+[
+"l61_worry_vesk_1_1"
+],
+[
+"l61_worry_vesk_2_1"
+]
+],
+"relief": [
+[
+"l61_relief_1_1"
+],
+[
+"l61_relief_2_1"
+]
+],
+"collect_washer": [
+[
+"l61_collect_washer_1_1"
+],
+[
+"l61_collect_washer_2_1"
+],
+[
+"l61_collect_washer_3_1"
+],
+[
+"l61_collect_washer_4_1"
+]
+],
+"collect_page": [
+[
+"l61_collect_page_1_1",
+"l61_collect_page_1_2"
+]
+],
+"vendor": [
+[
+"l61_vendor_1_1",
+"l61_vendor_1_2"
+],
+[
+"l61_vendor_2_1",
+"l61_vendor_2_2"
+]
+],
+"move_dash": [
+[
+"l61_move_dash_1_1",
+"l61_move_dash_1_2"
+]
+],
+"move_double": [
+[
+"l61_move_double_1_1"
+]
+],
+"move_glide": [
+[
+"l61_move_glide_1_1",
+"l61_move_glide_1_2"
+]
+],
+"move_slam": [
+[
+"l61_move_slam_1_1",
+"l61_move_slam_1_2"
+]
+],
+"move_swing": [
+[
+"l61_move_swing_1_1"
+]
+],
+"move_finisher": [
+[
+"l61_move_finisher_1_1"
+]
+],
+"fight_start": [
+[
+"l61_fight_start_1_1"
+],
+[
+"l61_fight_start_2_1"
+],
+[
+"l61_fight_start_3_1"
+],
+[
+"l61_fight_start_4_1"
+],
+[
+"l61_fight_start_5_1"
+],
+[
+"l61_fight_start_6_1"
+]
+],
+"fight_end": [
+[
+"l61_fight_end_1_1"
+],
+[
+"l61_fight_end_2_1"
+],
+[
+"l61_fight_end_3_1",
+"l61_fight_end_3_2"
+],
+[
+"l61_fight_end_4_1",
+"l61_fight_end_4_2"
+]
+]
+}
