@@ -73,11 +73,43 @@ async function fetchPack(onProgress) {
   // Phones on cellular drop connections mid-download. Each part is retried a few times, picking up
   // where it stopped (a Range request) when the server allows it, else starting that part again.
   // Retries carry ?retry=N so the service worker passes them straight to the network.
+  // Gzipped parts are unpacked while they stream, straight into `out`: no compressed copy of a part and no
+  // second unpacked copy is ever held, so the page's JS memory stays near the size of the game data itself
+  // (iPhone Safari reloads the page when it gets too big). A dropped connection restarts that part.
+  const stream = info.gzip && typeof DecompressionStream === 'function';
   for (const part of info.parts) {
-    let buf = new Uint8Array(part.size), got = 0, tries = 0;
+    const at0 = at, done0 = done;
+    let buf = stream ? null : new Uint8Array(part.size), got = 0, tries = 0;
     for (;;) {
       try {
         const url = tries ? part.file + '?retry=' + tries : part.file;
+        if (stream) {
+          at = at0; done = done0; got = 0;
+          const res = await fetch(url, tries ? { cache: 'no-store' } : {});
+          if (!res.ok) throw new Error('Could not download ' + part.file + ' (' + res.status + ')');
+          const src = res.body.getReader();
+          const first = await src.read();
+          const head = first.value || new Uint8Array(0);
+          const gz = head[0] === 0x1f && head[1] === 0x8b;      // a host that unpacked it already sends it raw
+          const counted = new ReadableStream({
+            start(c) { if (head.length) { got += head.length; done += head.length; onProgress(done, total); c.enqueue(head); } if (first.done) c.close(); },
+            async pull(c) {
+              const { done: end, value } = await src.read();
+              if (end) { c.close(); return; }
+              got += value.length; done += value.length; onProgress(done, total); c.enqueue(value);
+            },
+            cancel(r) { src.cancel(r); }
+          });
+          const rd = (gz ? counted.pipeThrough(new DecompressionStream('gzip')) : counted).getReader();
+          for (;;) {
+            const { done: end, value } = await rd.read();
+            if (end) break;
+            if (at + value.length > out.length) throw new Error('Game data larger than expected, tap to retry.');
+            out.set(value, at); at += value.length;
+          }
+          if (part.size && got < part.size) throw new Error('Connection dropped');
+          break;
+        }
         const res = await fetch(url, got ? { headers: { Range: 'bytes=' + got + '-' }, cache: 'no-store' } : (tries ? { cache: 'no-store' } : {}));
         if (!res.ok) throw new Error('Could not download ' + part.file + ' (' + res.status + ')');
         if (got && res.status !== 206) { done -= got; got = 0; }   // no resume: this part from the top
@@ -97,8 +129,10 @@ async function fetchPack(onProgress) {
         await new Promise(r => setTimeout(r, 1000 * Math.min(8, 2 ** tries)));
       }
     }
-    const raw = (info.gzip && buf[0] === 0x1f && buf[1] === 0x8b) ? await gunzip(buf.subarray(0, got)) : buf.subarray(0, got);
-    out.set(raw, at); at += raw.length;
+    if (stream) continue;
+    let raw = (info.gzip && buf[0] === 0x1f && buf[1] === 0x8b) ? await gunzip(buf.subarray(0, got)) : buf.subarray(0, got);
+    buf = null;
+    out.set(raw, at); at += raw.length; raw = null;
   }
   if (at !== info.size) throw new Error('Game data incomplete, tap to retry.');
   return out.buffer;
