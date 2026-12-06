@@ -320,6 +320,7 @@ func _arrival_first(z: Dictionary, cue: String) -> void:
 
 ## The Crane Bot intro cutscene (it drops the boss in itself), then the fight.
 func _boss_intro(z: Dictionary) -> void:
+	preload("res://scripts/level/areas/zz_fix65.gd").drop_stale(z)
 	if _cuts_on():
 		Snd.music("cutscene", 1.0)
 		await play_cutscene("crane_intro")

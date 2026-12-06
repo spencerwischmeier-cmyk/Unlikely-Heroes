@@ -235,6 +235,7 @@ func _ok(n: String, gap: float) -> bool:
 	return true
 
 func _cap(n: String) -> int:
+	if n == "mast_relay_click" and not OS.get_cmdline_user_args().has("--no-fix65"): return 2   # (fix65) 10 rang at once
 	for k in MAX_INST:
 		if n.begins_with(k): return MAX_INST[k]
 	return 5
