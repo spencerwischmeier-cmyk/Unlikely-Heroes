@@ -37,6 +37,8 @@ func _ready() -> void:
 	process_priority = 5
 
 func _make_cars() -> void:
+	# Phones skip sky cars and blimp: beta pass 11 saw the phone heap step from 300 to 360 MB with them.
+	if Device.phone(): return
 	var n := Device.scale(4, 2)
 	var models := [["res://models/panic/skycar.glb", 4.4], ["res://models/panic/skycar.glb", 4.4], ["res://models/panic/skycar.glb", 4.4], ["res://models/panic/skycar.glb", 4.4]]
 	for i in n:
@@ -44,11 +46,11 @@ func _make_cars() -> void:
 		var node := _load(models[i][0], models[i][1])
 		if node == null: continue
 		add_child(node)
-		cars.append({n = node, a = ln[0], b = ln[1], sp = ln[2], u = float(i) * 0.37 + 0.1, hover = float(i)})
+		cars.append({n = node, a = ln[0], b = ln[1], sp = ln[2], u = float(i) * 0.37 + 0.1, hover = float(i), yo = -PI / 2.0})
 	var bl := _load("res://models/dockskit/dk_blimp.glb", 15.0)
 	if bl != null:
 		add_child(bl)
-		cars.append({n = bl, a = Vector3(-175, 26, -62), b = Vector3(175, 26, -62), sp = 2.6, u = 0.62, hover = 3.0})
+		cars.append({n = bl, a = Vector3(-175, 26, -62), b = Vector3(175, 26, -62), sp = 2.6, u = 0.62, hover = 3.0, yo = 0.0})
 
 func _load(path: String, length: float) -> Node3D:
 	if not ResourceLoader.exists(path): return null
@@ -126,7 +128,7 @@ func _process(dt: float) -> void:
 		if show:
 			n.position = p
 			var d: Vector3 = (c.b as Vector3) - (c.a as Vector3)
-			n.rotation = Vector3(0, atan2(d.x, d.z) + PI, sin(t * 0.9 + c.hover) * 0.06)
+			n.rotation = Vector3(0, atan2(d.x, d.z) + PI + float(c.yo), sin(t * 0.9 + c.hover) * 0.06)
 	for g in gulls:
 		var n: Node3D = g.n
 		var c: Vector3 = g.c
