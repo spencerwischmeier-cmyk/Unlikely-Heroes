@@ -16,6 +16,8 @@ uniform float moss = 0.5;
 uniform vec3 grime_col : source_color = vec3(0.32, 0.27, 0.22);
 uniform vec3 rust_col : source_color = vec3(0.55, 0.26, 0.11);
 uniform vec3 moss_col : source_color = vec3(0.33, 0.45, 0.18);
+// mat82: close-up detail (finer second sample of the same textures, fades out by ~11 m); y_mat82.gd makes this a constant 0.0 on phones
+uniform float m82 = 1.0;
 
 varying vec3 wpos;
 varying vec3 wnrm;
@@ -43,6 +45,18 @@ void fragment() {
 	vec3 base = tri(albedo_tex, p, w).rgb * tint.rgb;
 	float r = tri(rough_tex, p, w).r;
 	vec3 nm = tri(normal_tex, p, w).rgb;
+	float df = m82 > 0.0 ? 1.0 - smoothstep(4.5, 11.0, distance(CAMERA_POSITION_WORLD, wpos)) : 0.0;
+	if (df > 0.01) {
+		vec3 pd = p * 4.13 + vec3(0.31, 0.17, 0.53);
+		vec3 ad = tri(albedo_tex, pd, w).rgb;
+		vec3 am = textureLod(albedo_tex, pd.xz, 6.0).rgb;
+		base *= 1.0 + dot(ad - am, vec3(0.333)) * 0.9 * df;
+		r = clamp(r + (tri(rough_tex, pd, w).r - 0.5) * 0.5 * df, 0.0, 1.0);
+		nm = vec3(nm.xy + (tri(normal_tex, pd, w).xy - 0.5) * 0.8 * df, nm.z);
+		// per-cell shade drift so repeats of the plate never line up
+		float ch = hash(floor(wpos * 0.6) + 7.0);
+		base *= 1.0 + (ch - 0.5) * 0.1 * df;
+	}
 	float up = clamp(wnrm.y, 0.0, 1.0);
 	float side = 1.0 - up;
 	// big soft grime patches + streaks running down vertical faces

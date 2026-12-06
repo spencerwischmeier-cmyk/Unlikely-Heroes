@@ -18,6 +18,8 @@ uniform float bump = 0.6;
 uniform float bevel = 0.03;
 uniform float unit_half = 0.0;
 instance uniform vec3 box_half = vec3(0.0);
+// mat82: finer relief and grain close up (fades out by ~11 m); y_mat82.gd makes this a constant 0.0 on phones
+uniform float m82 = 1.0;
 
 varying vec3 lpos;
 varying vec3 lnrm;
@@ -103,6 +105,10 @@ void fragment() {
 	ROUGHNESS = clamp(rough - damp * 0.25, 0.3, 1.0);
 	SPECULAR = 0.35;
 	// ---- relief: bump from the height field, plus the bevel
+	float df = m82 > 0.0 ? 1.0 - smoothstep(4.5, 11.0, distance(CAMERA_POSITION_WORLD, wpos)) : 0.0;
+	float fine = noise(wpos * 38.0) * 0.6 + noise(wpos * 90.0) * 0.4;
+	h += (fine - 0.5) * 0.6 * df;
+	ALBEDO *= 1.0 + (fine - 0.5) * 0.14 * df;
 	float hh = (h + mm * 0.4) * bump * 0.012;     // metres of relief
 	vec3 dpdx = dFdx(VERTEX); vec3 dpdy = dFdy(VERTEX);
 	float dhx = dFdx(hh); float dhy = dFdy(hh);

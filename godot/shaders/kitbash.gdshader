@@ -19,6 +19,8 @@ uniform float chip = 0.8;
 uniform float grime = 0.65;
 uniform float panel = 1.6;           // metres between panel seams on big faces
 uniform sampler2D pit_nrm : hint_normal, filter_linear_mipmap, repeat_enable;
+// mat82: close-up detail (finer pit normal pass, grain and gloss breakup, fades out by ~11 m); y_mat82.gd makes this a constant 0.0 on phones
+uniform float m82 = 1.0;
 
 
 varying vec3 lpos;
@@ -125,13 +127,18 @@ void fragment() {
 	float foot = 1.0 - smoothstep(0.0, 0.5 + 0.5 * n1, lpos.y + h.y);
 	c *= 1.0 - grime * clamp(foot * 0.55 + clamp(-wnrm.y, 0.0, 1.0) * 0.35, 0.0, 0.8);
 	c = mix(c, vec3(0.4, 0.34, 0.28), up * 0.22 * grime * smoothstep(0.35, 0.7, n1));
+	float df = m82 > 0.0 ? 1.0 - smoothstep(4.5, 11.0, distance(CAMERA_POSITION_WORLD, wpos)) : 0.0;
+	float m82g = noise(wpos * 23.0) - 0.5;
+	c *= 1.0 + (m82g * 0.16 + (hash(floor(wpos * 0.7) + 3.0) - 0.5) * 0.1) * df;
 	ALBEDO = c;
 	METALLIC = met;
-	ROUGHNESS = clamp(rough + up * 0.08, 0.05, 1.0);
+	ROUGHNESS = clamp(rough + up * 0.08 + m82g * 0.2 * df, 0.05, 1.0);
 	CLEARCOAT = cc;
 	CLEARCOAT_ROUGHNESS = 0.35;
 	vec3 an2 = abs(wnrm);
 	vec2 tuv = (an2.x > an2.y && an2.x > an2.z) ? wpos.zy : (an2.y > an2.z ? wpos.xz : wpos.xy);
-	NORMAL_MAP = texture(pit_nrm, tuv * 0.9).rgb;
+	vec3 pn = texture(pit_nrm, tuv * 0.9).rgb;
+	if (df > 0.01) pn = vec3(pn.xy + (texture(pit_nrm, tuv * 3.7 + 0.21).xy - 0.5) * 1.1 * df, pn.z);
+	NORMAL_MAP = pn;
 	NORMAL_MAP_DEPTH = nd;
 }
