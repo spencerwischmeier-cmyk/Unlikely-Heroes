@@ -24,6 +24,7 @@ const NEAR := 9.0              # a goal this close counts as reached for the bea
 ## the way-in to a long leg, keyed by zone id: the beacon stands here first, until Vesk is near it or has
 ## got closer to the goal than it is. Final world coordinates (after the Spread pass).
 const VIA := {
+	"plaza": [Vector3(0.0, 0.1, 76.0)],                                     # intro85: out of the junkyard, the viaduct's broken edge (jump or ride the cable); --no-intro85
 	"terrace": [Vector3(90.5, 6.0, -38.0), Vector3(-23.5, 0.0, 32.6)],     # Pier C cargo lift, then the lantern bridge
 	"gardens": [Vector3(-85.0, 4.8, 3.0), Vector3(-77.0, 4.0, -20.0)],      # tier 3 (double jumps), tier 4 (over the glide gap)
 	"mast_climb": [Vector3(-51.0, 8.8, -38.0), Vector3(-25.0, 6.6, -40.3)], # the promenade end (hooks), the cable car station
@@ -92,6 +93,7 @@ func _zone_goal(z: Dictionary) -> Vector3:
 func _via_or_goal(z: Dictionary) -> Vector3:
 	var g := _zone_goal(z)
 	var vias: Array = VIA.get(z.id, [])
+	if z.id == "plaza" and _args.has("--no-intro85"): return g
 	if off or vias.is_empty() or Game.player == null: return g
 	var p: Vector3 = Game.player.global_position
 	while via_i < vias.size():
