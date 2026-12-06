@@ -46,7 +46,9 @@ func _process(dt: float) -> void:
 func _gate(dt: float) -> void:
 	if gate == null: return
 	if _lift == null:
-		var L = get_parent()
+		var L: Node = get_parent()
+		while L != null and not ("movers" in L): L = L.get_parent()
+		if L == null: gate = null; return      # no level with movers above us: drop the gate logic
 		for m in L.movers: if m.id == "junk_lookout": _lift = m.body
 		if _lift == null: return
 	var docked: bool = _lift.position.z - 2.25 < 121.5      # its north edge within about a metre and a half of the pad
