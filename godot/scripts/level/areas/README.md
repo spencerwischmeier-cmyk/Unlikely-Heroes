@@ -76,6 +76,9 @@ in final coordinates:
 - `x_phone29.gd` phones only: the railing pieces of the geo23/geo26/edges28 passes merged into one mesh per material per
   32 m cell per root (junkyard rope rails before the kitbash retrofit, with a world-mapped fibre texture), so they
   neither sit in memory as ~780 nodes nor cost a draw each; `--no-rail-merge`, master `--no-phone29`
+- `y_life43.gd`  ambient life for the Dock Plaza and Cargo Docks (life43): chatting pairs, a bun cart, a sweeper, ladder workers,
+  a kid and pet at play, an angler, a cargo hoist, a sky ferry that moors and swaps passengers, flags in the wind, gulls; calm
+  routines return when the area is liberated; data per level in `level/life/life_data.gd`; `--no-life43`
 - `zz_panic.gd`  citizens, air traffic, evacuation, sirens
 - `zz_wayfind.gd` wayfinding route cues: painted chevrons, bunting, amber glints on hooks/rail starts (no colliders;
   the beacons and Dodger's glance live in `systems/wayfinding.gd`), `--no-wayfinding`
