@@ -153,7 +153,12 @@ func _process(dt: float) -> void:
 		elif t - slow_since > 8.0: _report("BUG", "time scale stuck at %.2f for 8 s" % Engine.time_scale); slow_since = t
 	else: slow_since = -1.0
 	if unpaused_at > 0.0 and t - unpaused_at > 2.0:
-		if get_tree().paused: _report("BUG", "game still paused 2 s after the pause menu was closed with Esc")
+		if get_tree().paused:
+			_report("BUG", "game still paused 2 s after the pause menu was closed with Esc")
+			var m := get_parent().get_node_or_null("Menus")
+			var g := get_parent().get_node_or_null("Gizmart")
+			print("[monkey]   state: menus=%s gizmart_open=%s input_locked=%s time_scale=%.2f held=%s last=%s" % [
+				m.get("state") if m else "?", g.get("open_i") if g else "?", Game.input_locked, Engine.time_scale, held, last_intent])
 		unpaused_at = -1.0
 
 	# release held actions
@@ -209,6 +214,7 @@ func _axis(neg: String, pos: String, x: float) -> void:
 
 func _intent() -> void:
 	var r := rng.randf()
+	if args.has("--mk-pause-heavy") and rng.randf() < 0.3: r = 0.97   # --mk-pause-heavy: a third of the intents open the pause menu
 	var name := ""
 	if r < 0.30:
 		name = "move"; move_dir = Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(0.5, 1.0); move_until = t + rng.randf_range(0.5, 4.0)
@@ -230,7 +236,7 @@ func _intent() -> void:
 	elif r < 0.96:
 		name = "look"; var a: String = ["look_left", "look_right", "look_up", "look_down"][rng.randi() % 4]; _tap(a, rng.randf_range(0.2, 1.0))
 	elif r < 0.985:
-		name = "pause"; _tap("pause", 0.1); paused_by_me = true; pause_close_at = t + rng.randf_range(0.2, 3.0)
+		name = "pause"; _tap("pause", 0.1); paused_by_me = true; unpaused_at = -1.0; pause_close_at = t + rng.randf_range(0.2, 3.0)
 	else:
 		name = "mash"   # everything at once for a moment
 		for a in ["jump", "dash", "fire", "melee", "hook", "dodger_ping", "weapon_next"]: _tap(a, rng.randf_range(0.05, 0.3))
