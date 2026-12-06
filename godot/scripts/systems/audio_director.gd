@@ -106,6 +106,7 @@ func _ready() -> void:
 	for t in [0.5, 3.0]: get_tree().create_timer(t).timeout.connect(_route_all)
 	if args.has("--audio-test"): _self_test.call_deferred()
 	for a in args: if a.begins_with("--audio-mix="): _mix_capture.call_deferred(a.substr(12))
+	if preload("res://scripts/systems/mix63_capture.gd").wanted(): _mix63_cap()   # mix63 debug capture
 	for a in args: if a.begins_with("--audio-tour="): _tour.call_deferred(a.substr(13))
 
 ## Other systems' own players (area sounds, props) default to the Master bus, which skips the volume
@@ -731,6 +732,9 @@ func _beds_str() -> String:
 	var s := ""
 	for a in weights: if weights[a] > 0.01: s += "%s:%.2f " % [a, weights[a]]
 	return s
+
+func _mix63_cap() -> void:
+	var c: Node = preload("res://scripts/systems/mix63_capture.gd").new(); add_child(c); c.start()
 
 ## Debug: record the Master mix of a scripted scene (explore, fight, a voice line) to a wav, for level checks.
 func _mix_capture(path: String) -> void:
