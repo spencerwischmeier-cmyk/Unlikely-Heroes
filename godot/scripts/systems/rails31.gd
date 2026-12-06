@@ -294,7 +294,7 @@ func _add_guard(sb: StaticBody3D, gt: Transform3D, ax: Array, ext: Array, up: in
 	var hg := base + GUARD_TOP - top
 	if hg < 0.4: return null
 	var g := StaticBody3D.new()
-	g.collision_layer = ZONE_LAYER if zone_on and _on_fight_floor(gt.origin, base) else GUARD_LAYER
+	g.collision_layer = ZONE_LAYER if zone_on and (sb.has_meta("rails66_zone") or _on_fight_floor(gt.origin, base)) else GUARD_LAYER
 	if g.collision_layer == ZONE_LAYER: zone_n += 1
 	g.collision_mask = 0
 	g.set_meta("rails31_guard", true)
