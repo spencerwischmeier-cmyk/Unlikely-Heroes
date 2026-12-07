@@ -205,6 +205,19 @@ func _img(path: String, size: int) -> Image:
 ## Layers are as big as the textures shipped (1024 on PC; the web build ships them at 512, and blowing those
 ## back up to 1024 only cost the phone ~85 MB of images while the level built, and 4x the video memory).
 func _make_arrays() -> void:
+	# mem104 (phone heap): the shipped layers are VRAM-compressed (Basis -> ETC2/ASTC); decompressing all twenty to RGBA8 and
+	# re-mipping them peaked ~45 MB of the phone's heap (wasm memory never shrinks). When every layer comes back in one
+	# compressed format, one size and with its mips, the array is made from them as they are (same pixels on the GPU).
+	if _m104:
+		var ca := _compressed_layers("_albedo")
+		var cn := _compressed_layers("_normal")
+		if not ca.is_empty() and not cn.is_empty():
+			alb_arr = Texture2DArray.new(); alb_arr.create_from_images(ca)
+			nrm_arr = Texture2DArray.new(); nrm_arr.create_from_images(cn)
+			macro = ImageTexture.create_from_image(_img(DIR + "macro.png", 512))
+			print("[mem104] ground layers kept compressed (%s)" % ca[0].get_format())
+			return
+		print("[mem104] ground layers mixed or uncompressed: old path")
 	var a: Array[Image] = []; var n: Array[Image] = []
 	var size := 1024
 	var probe = load(DIR + LAYERS[0] + "_albedo.png") if ResourceLoader.exists(DIR + LAYERS[0] + "_albedo.png") else null
@@ -217,6 +230,30 @@ func _make_arrays() -> void:
 	nrm_arr = Texture2DArray.new(); nrm_arr.create_from_images(n)
 	var mi := _img(DIR + "macro.png", 512)
 	macro = ImageTexture.create_from_image(mi)
+
+var _m104: bool = load("res://scripts/device.gd").phone() and not OS.get_cmdline_user_args().has("--no-mem104")
+
+## every layer's stored (compressed) image, or [] when they differ in format, size or mip count (then the old path runs)
+func _compressed_layers(suffix: String) -> Array[Image]:
+	var out: Array[Image] = []
+	for l in LAYERS:
+		var path: String = DIR + l + suffix + ".png"
+		if not ResourceLoader.exists(path): return [] as Array[Image]
+		var t = load(path)
+		if not (t is Texture2D): return [] as Array[Image]
+		var img: Image = (t as Texture2D).get_image()
+		t = null
+		if img == null or not img.is_compressed() or not img.has_mipmaps():
+			print("[mem104] ground layer %s: %s" % [path, "none" if img == null else "fmt %d compressed %s mips %s" % [img.get_format(), img.is_compressed(), img.has_mipmaps()]])
+			return [] as Array[Image]
+		if not out.is_empty():
+			var f: Image = out[0]
+			if img.get_format() != f.get_format() or img.get_width() != f.get_width() or img.get_height() != f.get_height() \
+				or img.get_mipmap_count() != f.get_mipmap_count():
+				print("[mem104] ground layer %s differs: fmt %d vs %d, %dx%d vs %dx%d" % [path, img.get_format(), f.get_format(), img.get_width(), img.get_height(), f.get_width(), f.get_height()])
+				return [] as Array[Image]
+		out.append(img)
+	return out
 
 func _mat(p: Dictionary) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
