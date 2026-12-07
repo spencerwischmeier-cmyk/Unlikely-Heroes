@@ -34,7 +34,9 @@ func _process(_dt: float) -> void:
 	var budget := 1500
 	while budget > 0 and not _stack.is_empty():
 		budget -= 1
-		var n: Node = _stack.pop_back()
+		var v: Variant = _stack.pop_back()
+		if not is_instance_valid(v): continue
+		var n: Node = v
 		for c in n.get_children(): _stack.append(c)
 		if not (n is MeshInstance3D): continue
 		var mi := n as MeshInstance3D
@@ -45,6 +47,7 @@ func _process(_dt: float) -> void:
 		_items.append({"mi": mi, "f": f, "x": f[0].lo.x})
 	if not _stack.is_empty(): return
 	set_process(false)
+	_items = _items.filter(func(it): return is_instance_valid(it.mi))
 	_pair(_items, _total, scan_only)
 	if scan_only: get_tree().quit()
 	else: queue_free()

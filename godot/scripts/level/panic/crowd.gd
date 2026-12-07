@@ -222,14 +222,22 @@ func d105_leave(p: Dictionary) -> void:
 	_leave_queue(p)
 	var ly: Dictionary = layers[p.layer]
 	var to := Vector2i(-1, -1); var best := 1e9
-	for k in 8:
+	var wide := D105.wide()          # crowd123: the whole walk layer round the person, not only their home area (which can lie wholly inside the fight)
+	for k in (12 if wide else 8):
 		var r := Rect2(p.pos.x - 22, p.pos.z - 22, 44, 44).intersection((p.home as Rect2).grow(6))
+		if wide: r = Rect2(p.pos.x - 40, p.pos.z - 40, 80, 80).intersection(ly.rect)
 		var c := _random_cell(ly, r, 6)
 		if c.x < 0: continue
 		var d := _world(ly, c).distance_to(p.pos)
 		if d < best: best = d; to = c
 	if to.x < 0:
+		p.d105_n = p.get("d105_n", 0) + 1
+		if wide and p.d105_n >= 2:        # no way out: they leave the scene (come back later as new arrivals out of sight, as boarders do)
+			p.state = "gone"; p.t = rng.randf_range(8.0, 14.0); p.node.visible = false; p.flee_from = Vector3.ZERO
+			if p.luggage: p.luggage.visible = false
+			return
 		_react(p, "cower", 1.5); return
+	p.d105_n = 0
 	p.flee_from = Vector3.ZERO
 	p.dest = to; p.want_path = true; p.state = "walk"
 	if p.luggage: p.luggage.visible = false
@@ -502,7 +510,7 @@ func _step(p: Dictionary, dt: float, pp: Vector3) -> void:
 		if near != Vector3.ZERO and not calm:
 			if p.state == "queue" or p.state == "board":
 				if p.anim != "cower" and rng.randf() < 0.3: _play(p, "cower")
-			elif p.state != "cower" and p.flee_from.distance_to(near) > 3.0:
+			elif p.state != "cower" and p.flee_from.distance_to(near) > 3.0 and not D105.pushed_out(self, p):
 				p.flee_from = near
 				_leave_queue(p)
 				p.state = "cower"; p.t = rng.randf_range(0.5, 0.9); _play(p, "cower", 0.12)
