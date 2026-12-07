@@ -7,6 +7,7 @@ render_mode cull_back;
 uniform float amp = 0.9;
 uniform vec3 hub = vec3(0.0, 1.0, 0.4);
 uniform float spin = 0.9;
+uniform float fall_boost = 1.0;   // fog100: 0 = the original waterfall look
 varying vec3 col;
 varying vec3 lp;
 varying float mode;
@@ -30,8 +31,9 @@ void fragment() {
 	float em = 0.0;
 	if (mode > 1.5) {
 		float s = 0.5 + 0.5 * sin(lp.y * 14.0 + TIME * 5.0 + lp.x * 20.0);
-		c = mix(vec3(0.62, 0.84, 0.96), vec3(0.95, 0.99, 1.0), s);
-		em = 0.35;
+		// fog100: a clearer, brighter ribbon: deeper blue between the white bands and a hot core, so fog does not eat it
+		if (fall_boost > 0.5) { c = mix(vec3(0.38, 0.72, 0.98), vec3(1.0, 1.0, 1.0), s * s); em = 0.9; }
+		else { c = mix(vec3(0.62, 0.84, 0.96), vec3(0.95, 0.99, 1.0), s); em = 0.35; }
 	} else if (mode > 0.5) {
 		// strata: soft horizontal bands that follow the craggy surface, a little wobble from the angle round the rock
 		float w = lp.x * 3.0 + lp.z * 2.0;

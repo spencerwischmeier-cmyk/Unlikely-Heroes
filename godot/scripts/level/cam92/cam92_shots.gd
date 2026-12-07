@@ -5,6 +5,8 @@ extends Node
 var prefix := ""
 const SPOTS := {
 	plaza_stall = [Vector3(12, 0.05, 16), 4.49],
+	plaza_pole = [Vector3(-8.5, 0.05, 41.0), 3.14],
+	plaza_bonsai = [Vector3(-14.0, 0.05, 32.5), 1.57],
 	junk_pile = [Vector3(-8, 0.05, 119), 4.49],
 }
 
