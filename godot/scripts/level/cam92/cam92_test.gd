@@ -175,7 +175,12 @@ func _orbit(cam, pl, spots: Array, on_: bool, frames: int) -> Dictionary:
 			break
 		if not inside and cam._c92 and cam.C92.on98():
 			for e in cam._c92._reg:
-				if e.box.has_point(cp) and e.k < 0.4: bad_prop += 1; inside = true; break
+				if e.box.has_point(cp) and e.k < 0.4:
+					bad_prop += 1; inside = true
+					if OS.get_cmdline_user_args().has("--cam92-dbg") and shown < 6:
+						shown += 1
+						print("  lens in visual ", (e.n as Node).get_path(), " frame ", f, " k %.2f hold %.2f on %s" % [e.k, e.hold, e.on], " in near ", cam._c92._near.has(e), " near n ", cam._c92._near.size(), " lens ", cp, " pivot ", cam.pitch_node.global_position, " dist %.1f" % (e.c as Vector3).distance_to(cam.pitch_node.global_position), " box ", e.box)
+					break
 		if inside:
 			bad += 1
 			if shown < 6 and OS.get_cmdline_user_args().has("--cam92-dbg"):
