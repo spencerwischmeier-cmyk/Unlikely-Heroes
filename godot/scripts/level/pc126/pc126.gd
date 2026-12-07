@@ -28,8 +28,9 @@ func _ready() -> void:
 	_a = OS.get_cmdline_user_args()
 	for s in _a:
 		if s.begins_with("--pc126-range="): _k = float(s.substr(14))
-	if not _a.has("--no-pc126-render"): _render()
-	if not _a.has("--no-pc126-aa"): _aa.call_deferred()
+	var fp := RenderingServer.get_current_rendering_method() == "forward_plus"   # --pc126-force on gl_compatibility only widens draw ranges (test stills)
+	if fp and not _a.has("--no-pc126-render"): _render()
+	if fp and not _a.has("--no-pc126-aa"): _aa.call_deferred()
 	if _a.has("--no-pc126-range"): set_process(false)
 
 func _render() -> void:
@@ -79,5 +80,5 @@ func _widen(g: GeometryInstance3D) -> void:
 	var ne := minf(e * _k, 420.0)
 	g.visibility_range_end = ne
 	g.visibility_range_end_margin = clampf(ne * 0.1, 6.0, 24.0)
-	g.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+	if not _a.has("--pc126-nofade"): g.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 	_n += 1
