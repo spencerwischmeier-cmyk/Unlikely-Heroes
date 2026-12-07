@@ -48,7 +48,7 @@ func _physics_process(dt: float) -> void:
 			for root in [Game.level, Game.main, get_tree().root]:
 				var rows := []
 				for ch in root.get_children():
-					var n := ch.find_children("*", "", true, false).size()
+					var n: int = ch.find_children("*", "", true, false).size()
 					rows.append("%s(%s,%d)" % [ch.name, ch.get_class(), n])
 				print("[wpn-test] tree ", root.name, ": ", " ".join(rows.slice(0, 400)))
 		_next()
