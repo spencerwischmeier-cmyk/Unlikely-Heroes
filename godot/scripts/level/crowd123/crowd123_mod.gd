@@ -58,7 +58,7 @@ func _cap() -> void:
 	# the pose the clip (and life107, which sits before this) left; undo our own write of last frame first
 	_restore(sk, 0); _restore(sk, 1)
 	fixed = 0.0
-	for pass_ in 3:       # (the spine pivots sit above the hips, so one turn corrects only part of the arc: up to three short passes)
+	for pass_ in 4:       # (the spine pivots sit above the hips, so one turn corrects only part of the arc: up to four short passes)
 		var v := (sk.get_bone_global_pose(head).origin - sk.get_bone_global_pose(hips).origin).normalized()
 		var vu := v.dot(up)
 		if vu < 0.05: return              # (a head below the hips: a cower or a fall, nothing sane to cap)

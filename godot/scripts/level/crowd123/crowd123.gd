@@ -153,10 +153,7 @@ func _lens_step(dt: float) -> void:
 	for n in cand:
 		if hid.has(n) or not is_instance_valid(n): continue
 		var nn := n as Node3D
-		if nn.visible and _blocks(nn):
-			hid[n] = {hold = HOLD}
-			nn.visible = false
-			stats.hides += 1
+		if nn.visible and _blocks(nn): _hide(nn)
 	if hid.is_empty(): stats.hidden = 0; return
 	var drop: Array = []
 	for n in hid:
@@ -164,19 +161,25 @@ func _lens_step(dt: float) -> void:
 		var e: Dictionary = hid[n]
 		if _blocks(n as Node3D): e.hold = HOLD
 		else: e.hold -= dt
-		if e.hold <= 0.0:
-			drop.append(n)
-		else:
-			(n as Node3D).visible = false         # (the crowd writes `visible` every step, before this runs)
+		if e.hold <= 0.0: drop.append(n)
 	for n in drop:
+		var e: Dictionary = hid[n]
 		hid.erase(n)
-		if is_instance_valid(n): (n as Node3D).visible = not _crowd_gone(n) and not n.has_meta("c123h")
+		if is_instance_valid(n):
+			for i in e.ms.size():
+				if is_instance_valid(e.ms[i]): (e.ms[i] as VisualInstance3D).layers = e.lay[i]
 	stats.hidden = hid.size()
 
-func _crowd_gone(n: Node) -> bool:
-	for p in _people():
-		if p.node == n: return p.state == "gone"
-	return false
+## hidden by taking the meshes off every render layer, not by `visible`: the crowd, life107 and the owners keep reading and writing
+## `visible` as before (the compatibility renderer has no instance transparency, so a fade is not possible)
+func _hide(n: Node3D) -> void:
+	var ms := n.find_children("*", "MeshInstance3D", true, false)
+	var lay: Array = []
+	for m in ms:
+		lay.append((m as VisualInstance3D).layers)
+		(m as VisualInstance3D).layers = 0
+	hid[n] = {hold = HOLD, ms = ms, lay = lay}
+	stats.hides += 1
 
 # ------------------------------------------------------------------ posture
 func _scan_mods(pl: Node3D) -> void:
@@ -195,14 +198,14 @@ func _scan_mods(pl: Node3D) -> void:
 			near.append([d, n, c.get("ap"), null])
 	near.sort_custom(func(x, y): return x[0] < y[0])
 	# switch everyone off, then the nearest `mod_max` on (a modifier is created once and kept)
-	for e in mods: if e.m != null and e.m.active: e.m.active = false
+	for e in mods: e.want = false
 	var k := 0
 	for it in near:
 		if k >= mod_max: break
 		var n: Node3D = it[1]
 		var e = _rec(n)
 		if e == null:
-			e = {n = n, ap = it[2], p = it[3], m = null, fail = false}
+			e = {n = n, ap = it[2], p = it[3], m = null, fail = false, want = false}
 			mods.append(e)
 			n.set_meta("c123", e)
 		e.ap = it[2]; e.p = it[3]
@@ -215,11 +218,13 @@ func _scan_mods(pl: Node3D) -> void:
 				if m.setup(): m.name = "C123"; e.m = m
 				else: e.fail = true; m.queue_free()
 		if e.m != null:
-			e.m.active = true
+			e.want = true
 			k += 1
 			# the last modifier on the skeleton, so life107's (made later or earlier) is applied first
 			var par: Node = e.m.get_parent()
 			if par.get_child(par.get_child_count() - 1) != e.m: par.move_child(e.m, par.get_child_count() - 1)
+	for e in mods:        # (only a change is written: switching a modifier off and on resets what the skeleton keeps of the pose)
+		if e.m != null and e.m.active != e.want: e.m.active = e.want
 	stats.mods = k
 	if mods.size() > 40:
 		var alive: Array = []
