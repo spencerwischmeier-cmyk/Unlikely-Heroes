@@ -66,6 +66,8 @@ func setup(L) -> void:
 			sky = Color(0.78, 0.84, 0.95) },
 	}
 	for k in AREAS: weight[k] = 0.0
+	if OS.get_cmdline_user_args().has("--light75-dump"):
+		for n in isl: print("[l75isl] ", n, " ", isl[n], " y=", L.heights[n], " th=", L.thicks.get(n, 1.2))
 	if Device.tier() == "pc":   # PC tier only: the web and phone tiers get no new lights (plaza is over its light budget)
 		_build_lights(L)
 
@@ -141,9 +143,9 @@ func _process(dt: float) -> void:
 const LAMPS := [
 	[Vector3(-17.0, 2.6, 32.0), Color(1.0, 0.78, 0.46), 1.3, 7.0],      # plaza west gap: toward the lantern bridge
 	[Vector3(18.0, 2.4, 21.0), Color(1.0, 0.78, 0.46), 1.3, 7.0],       # plaza east landing: toward the docks
-	[Vector3(-78.0, 3.4, 27.0), Color(1.0, 0.74, 0.42), 1.3, 7.0],      # terrace west gap: up to tier 2
-	[Vector3(-82.0, 6.2, 3.0), Color(1.0, 0.76, 0.44), 1.2, 7.0],       # tier 3: over the glide gap
-	[Vector3(-54.0, 10.4, -20.0), Color(1.0, 0.8, 0.5), 1.2, 7.0],      # the promenade: on to the hooks
+	[Vector3(-57.0, 4.6, 27.0), Color(1.0, 0.74, 0.42), 1.3, 7.0],      # over tier 2, the double-jump step up from the terrace
+	[Vector3(-56.0, 6.6, 5.0), Color(1.0, 0.76, 0.44), 1.2, 7.0],       # over tier 3, the glide launch
+	[Vector3(-26.0, 10.6, -36.0), Color(1.0, 0.8, 0.5), 1.2, 7.0],      # the promenade (look88: was over empty air west of the gardens)
 	[Vector3(0.0, 4.0, -140.0), Color(1.0, 0.36, 0.16), 2.2, 12.0],     # the arena: a low forge-red kick behind the stage
 ]
 
