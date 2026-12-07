@@ -7,6 +7,7 @@ extends Node
 
 var _fails := 0
 var _was := {}
+var name_dbg := ""
 var _ball := SphereShape3D.new()
 
 func _check(name_: String, ok: bool) -> void:
@@ -68,6 +69,26 @@ func _sample(cam, pl, pos: Vector3, yaw: float, c92_on: bool) -> Array:
 					var o2: Object = h.collider
 					print("  prop not hidden at ", pos, " ", (o2 as Node).get_path() if o2 is Node else o2, " ent ", not e.is_empty(), " ms ", e.ms.size() if not e.is_empty() else -1, " k ", e.get("k", -1.0), " hold ", e.get("hold"), " on ", e.get("on"), " cp ", cp, " eye ", eye, " act ", cam._c92._act.size(), " tgt ", cam.target)
 			ex.append(rid); q.exclude = ex
+		if cam._c92 and cam.C92.on98():       # cam98: a visual-only pole / plant on the line must be hidden too
+			for e in cam._c92.vis_blocking(cp, eye):
+				if e.k < 0.4: ghost += 1; print("  visual not hidden at ", pos, " ", e.n.get_path(), " k ", e.k)
+	if OS.get_cmdline_user_args().has("--cam92-dbg2") and c92_on and cam.arm.spring_length < 2.3:
+		var qq := PhysicsShapeQueryParameters3D.new(); qq.collision_mask = 1; qq.exclude = cam._ex
+		var sp := SphereShape3D.new(); qq.shape = sp
+		var dir: Vector3 = cam.pitch_node.global_basis.z; var pv: Vector3 = cam.pitch_node.global_position
+		var why := []
+		for rad in [0.16, 1.1]:
+			sp.radius = rad
+			qq.transform = Transform3D(Basis(), pv); qq.motion = dir * 4.3
+			var rr := space.cast_motion(qq)
+			if rr.size() > 0 and rr[0] < 1.0:
+				qq.transform = Transform3D(Basis(), pv + dir * 4.3 * (rr[0] + 0.02)); qq.motion = Vector3.ZERO
+				var hh := space.intersect_shape(qq, 3)
+				for h in hh:
+					var rid2: RID = h.rid
+					var sz := PhysicsServer3D.body_get_shape_count(rid2)
+					why.append("r%.2f@%.2f %s sh%d %s ty%d %s mode%d" % [rad, rr[0], (h.collider as Node).get_path() if h.collider is Node else h.collider, sz, PhysicsServer3D.body_get_state(rid2, PhysicsServer3D.BODY_STATE_TRANSFORM).origin, PhysicsServer3D.shape_get_type(PhysicsServer3D.body_get_shape(rid2, 0)), PhysicsServer3D.shape_get_data(PhysicsServer3D.body_get_shape(rid2, 0)), PhysicsServer3D.body_get_mode(rid2)])
+		print("  TIGHT ", name_dbg, " ", pos, " boom %.2f " % cam.arm.spring_length, why)
 	if cam._c92: cam._c92.reset()
 	return [cam.arm.spring_length, minf(raw, 1), minf(solid, 1), minf(ghost, 1), 1 if cam.arm.spring_length < 2.3 else 0]
 
@@ -99,9 +120,12 @@ func _run() -> void:
 	var L = Game.level
 	var junk: Rect2 = Rect2()
 	for z in L.zones: if z.id == "junkyard": junk = z.rect
+	cam.C92.new().scan(0, true)
+	print("[cam92-test] cam98 visual-only occluders found: ", cam.C92._reg.size())
 	var areas := {junkyard = [junk, 0.1], plaza = [L.islands.plaza, 0.1]}
 	var res := {}
 	for name_ in areas:
+		name_dbg = name_
 		var spots := _grid(areas[name_][0], areas[name_][1], 4.0)
 		print("[cam92-test] ", name_, ": ", spots.size(), " spots x 6 views")
 		for on_ in [false, true]:
