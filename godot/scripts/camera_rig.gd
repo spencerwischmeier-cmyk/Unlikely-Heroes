@@ -157,6 +157,7 @@ func pivot() -> Vector3:
 
 ## Jump straight to the target (after a respawn or teleport) instead of sweeping across the level.
 var _probe := SphereShape3D.new()
+var _guard := SphereShape3D.new()
 var _boom_len := 4.3
 var _occl_t := 0.0
 const OCCL_MIN := 2.0
@@ -290,6 +291,14 @@ func _boom_polish(dt: float, want: float) -> float:
 		if feel18: _boom_v = maxf(_boom_v, -20.0)
 	if feel18 and _boom_len < 0.05:
 		_boom_len = 0.05; _boom_v = maxf(_boom_v, 0.0)
+	if _c92:
+		# cam110: last word, a hair-thin sweep of the final length against the walls (props are left out): never end a frame inside one
+		_guard.radius = 0.04
+		_boom_q.shape = _guard; _boom_q.motion = dir * _boom_len; _boom_q.exclude = _ex
+		var rg := space.cast_motion(_boom_q)
+		_boom_q.shape = _probe
+		if rg.size() > 0 and rg[0] < 1.0:
+			_boom_len = maxf(_boom_len * rg[0] - 0.02, 0.05); _boom_v = minf(_boom_v, 0.0)
 	return _boom_len
 
 ## feel18: the shoulder/look-ahead offset slides the pivot toward Vesk's head when it would sit in a wall
