@@ -23,6 +23,7 @@ var sec_off := {}
 var base := {}
 var lv_case := 0
 var cyc_set := false
+var _go := -1.0           # physics time into the case when its bots had landed and the firing began
 
 const SETTLE := 1.2
 const SLOT := 2.6
@@ -57,8 +58,11 @@ func _physics_process(dt: float) -> void:
 	c.invuln = 99.0; c.hull = c.max_hull
 	for b in bots: if is_instance_valid(b) and not b.dead: b.set("stun", 0.5)
 	step_t += dt
-	if CASES[step] != "levels" and step_t < SETTLE: return    # let the bots land (some arrive on a cable)
-	var st := step_t - SETTLE
+	# let the bots land (some arrive on a cable): go as soon as every one stands on the floor (never before 0.5 s, never later than SETTLE)
+	if CASES[step] != "levels" and _go < 0.0:
+		if step_t >= SETTLE or (step_t >= 0.5 and _landed()): _go = step_t
+		else: return
+	var st := step_t - (_go if CASES[step] != "levels" else SETTLE)
 	if OS.get_cmdline_user_args().has("--wt-debug") and st >= 0.0 and st < dt * 1.01 and bots.size() > 0 and is_instance_valid(bots[0]):
 		var m: Vector3 = _muzzle()
 		var q := PhysicsRayQueryParameters3D.create(m, bots[0].center(), 1 | 4, [p.get_rid()])
@@ -93,7 +97,7 @@ func _physics_process(dt: float) -> void:
 			var k := clampi(int((st - 0.3) / 0.35), 0, 2)
 			_fire(dt, st < 1.6, k)
 		"levels": _levels(dt)
-	if step_t >= _dur(CASES[step]) + (SETTLE if CASES[step] != "levels" else 0.0): _check(CASES[step]); _next()
+	if step_t >= _dur(CASES[step]) + (_go if CASES[step] != "levels" else 0.0): _check(CASES[step]); _next()
 
 ## The level's own life (crowds, gulls, props, ambient actors) is not under test, but it is most of each tick, and the test
 ## is bounded by physics ticks (about 90 s of them), so on a loaded machine it ran past its timeout. Switch the level's
@@ -108,6 +112,11 @@ func _quiet_world() -> void:
 		nd.set_process(false); nd.set_physics_process(false)
 	Game.level.set_process(false); Game.level.set_physics_process(false)
 	print("[wpn-test] level scripts quiet for the run (%d nodes)" % n)
+
+func _landed() -> bool:
+	for b in bots:
+		if is_instance_valid(b) and not b.dead and not (b.is_on_floor() and b.get("cable") == null): return false
+	return true
 
 func _dur(cs: String) -> float:
 	return { lancer = 1.6, vent = 5.0, scatter = 1.6, punch = 1.0, lobber = 3.0, airburst = 2.5, seeker = 3.0, seeker_cycling = 3.0, hive_lock = 4.2, levels = 52.0 }.get(cs, 2.0)
@@ -135,7 +144,7 @@ func _clear() -> void:
 func _next() -> void:
 	_clear()
 	step += 1
-	step_t = 0.0
+	step_t = 0.0; _go = -1.0
 	if step >= CASES.size(): _finish(); return
 	dmg = 0.0; dmg_max = 0.0; hits = 0; hit_bots.clear(); cyc_set = false
 	base = { vents = c.vents, punches = c.punches, airbursts = c.airbursts, locked = c.locked_volleys,
