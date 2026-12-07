@@ -41,19 +41,21 @@ uniform float zoom = 1.0;
 uniform float flash = 0.0;
 uniform vec2 px = vec2(1920.0, 1080.0);
 vec3 duo(float l) {
-	vec3 a = vec3(0.035, 0.045, 0.11);   // ink navy
-	vec3 b = vec3(0.62, 0.22, 0.10);     // rust
-	vec3 c = vec3(1.0, 0.80, 0.22);      // hazard yellow
-	vec3 d = vec3(1.0, 0.97, 0.86);      // paper
-	if (l < 0.38) return mix(a, b, smoothstep(0.0, 0.38, l));
-	if (l < 0.72) return mix(b, c, smoothstep(0.38, 0.72, l));
-	return mix(c, d, smoothstep(0.72, 1.0, l));
+	vec3 a = vec3(0.03, 0.04, 0.10);     // ink navy
+	vec3 b = vec3(0.16, 0.20, 0.34);     // slate
+	vec3 c = vec3(0.72, 0.30, 0.12);     // rust
+	vec3 d = vec3(1.0, 0.80, 0.24);      // hazard yellow
+	vec3 e = vec3(1.0, 0.96, 0.84);      // paper
+	if (l < 0.3) return mix(a, b, smoothstep(0.0, 0.3, l));
+	if (l < 0.55) return mix(b, c, smoothstep(0.3, 0.55, l));
+	if (l < 0.8) return mix(c, d, smoothstep(0.55, 0.8, l));
+	return mix(d, e, smoothstep(0.8, 1.0, l));
 }
 void fragment() {
 	vec2 uv = (UV - 0.5) / zoom + 0.5;
 	vec3 col = texture(TEXTURE, uv).rgb;
 	float l = dot(col, vec3(0.299, 0.587, 0.114));
-	l = clamp((l - 0.42) * 1.45 + 0.5, 0.0, 1.0);
+	l = clamp((l - 0.5) * 1.6 + 0.5, 0.0, 1.0);
 	// halftone: a 45-degree dot screen that eats into the darker half
 	vec2 p = UV * px;
 	vec2 r = vec2(p.x + p.y, p.x - p.y) * 0.7071 / (7.0 * px.y / 1080.0);
@@ -66,7 +68,7 @@ void fragment() {
 	g *= 1.0 - 0.06 * step(0.5, fract(p.y / (3.0 * px.y / 1080.0)));
 	vec2 v = (UV - 0.5) * vec2(1.2, 1.0);
 	g *= 1.0 - smoothstep(0.35, 0.85, length(v)) * 0.55;
-	vec3 o = mix(col, g, amt);
+	vec3 o = mix(col, g, amt * 0.9);
 	o = mix(o, vec3(1.0, 0.97, 0.9), flash);
 	COLOR = vec4(o, 1.0);
 }
@@ -151,9 +153,9 @@ func _draw_card(cv: Control) -> void:
 	var away := _ease_in(clampf((u - T_OUT) / 0.4, 0, 1))
 	_band(cv, u, vs, s, away)
 	# the nameplate: falls on two chains, bounces, swings a little about its top edge
-	var pw := 820.0 * s; var ph := 214.0 * s
-	var px := vs.x * 0.075
-	var rest_y := vs.y * 0.235
+	var pw := 1020.0 * s; var ph := 262.0 * s
+	var px := vs.x * 0.06
+	var rest_y := vs.y * 0.16
 	var fall := clampf((u - T_PLATE) / (T_LAND - T_PLATE), 0, 1)
 	var y := lerpf(-ph - 40.0 * s, rest_y, fall * fall)
 	var after := maxf(0.0, u - T_LAND)
@@ -168,7 +170,7 @@ func _draw_card(cv: Control) -> void:
 	# the inspection tag hangs off the plate's lower right corner on a string
 	if u >= T_TAG:
 		var k := u - T_TAG
-		var hang := Vector2(pw * 0.5 - 110.0 * s, ph - 8.0 * s)
+		var hang := Vector2(pw * 0.5 - 150.0 * s, ph - 8.0 * s)
 		var a := 0.55 * exp(-k * 2.4) * cos(k * 7.5) - 0.08
 		a += _ease_in(clampf((u - T_OUT) / 0.3, 0, 1)) * 0.6
 		_tag(cv, hang, a, s, u)
@@ -181,8 +183,8 @@ func _ease_in(k: float) -> float:
 func _band(cv: Control, u: float, vs: Vector2, s: float, away: float) -> void:
 	if u < T_BAND: return
 	var k := _back(clampf((u - T_BAND) / 0.28, 0, 1))
-	var h := 92.0 * s
-	var cy := vs.y * 0.6
+	var h := 84.0 * s
+	var cy := vs.y * 0.76
 	var rot := -0.045
 	var x0 := lerpf(-vs.x * 1.2, -vs.x * 0.1, k) + away * vs.x * 1.4
 	cv.draw_set_transform(Vector2(vs.x * 0.5, cy), rot, Vector2.ONE)
@@ -237,10 +239,11 @@ func _plate(cv: Control, o: Vector2, sz: Vector2, s: float) -> void:
 	var hs := Rect2(o + Vector2(14 * s, sz.y - 34 * s), Vector2(sz.x - 28 * s, 18 * s))
 	cv.draw_rect(hs, Color(1, 0.78, 0.12))
 	var step := 26.0 * s
-	for i in int(hs.size.x / step):
+	for i in range(1, int(hs.size.x / step)):   # (whole stripes only: a clipped one can fold and fail to triangulate)
 		var x := hs.position.x + i * step
+		if x + step * 0.5 > hs.end.x: break
 		cv.draw_colored_polygon(PackedVector2Array([Vector2(x, hs.position.y), Vector2(x + step * 0.5, hs.position.y),
-			Vector2(minf(x + step * 0.5 - hs.size.y, hs.end.x), hs.end.y), Vector2(maxf(x - hs.size.y, hs.position.x), hs.end.y)]), Color(0.08, 0.07, 0.06))
+			Vector2(x + step * 0.5 - hs.size.y, hs.end.y), Vector2(x - hs.size.y, hs.end.y)]), Color(0.08, 0.07, 0.06))
 	# rivets
 	for p in [Vector2(20, 20), Vector2(sz.x - 20 * s, 20 * s) / s, Vector2(20, sz.y / s - 52), Vector2(sz.x / s - 20, sz.y / s - 52)]:
 		var c: Vector2 = o + p * s
@@ -251,10 +254,10 @@ func _plate(cv: Control, o: Vector2, sz: Vector2, s: float) -> void:
 	if icon:
 		cv.draw_texture_rect(icon, Rect2(Vector2(hx, o.y + 16 * s), Vector2(40, 40) * s), false)
 		hx += 50 * s
-	cv.draw_string(f_head, Vector2(hx, o.y + 48 * s), String(info.get("plate", "")), HORIZONTAL_ALIGNMENT_LEFT, sz.x - 120 * s, int(26 * s), Color(0.78, 0.79, 0.82))
+	cv.draw_string(f_head, Vector2(hx, o.y + 50 * s), String(info.get("plate", "")), HORIZONTAL_ALIGNMENT_LEFT, sz.x - 120 * s, int(30 * s), Color(0.78, 0.79, 0.82))
 	# the name, stencil-painted: a dark offset, then the yellow paint
 	var title: String = info.get("title", "BOSS")
-	var fs := int(122 * s)
+	var fs := int(156 * s)
 	var tw_ := f_title.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	fs = int(fs * minf(1.0, (sz.x - 80 * s) / maxf(1.0, tw_)))
 	var base := Vector2(o.x + 38 * s, o.y + sz.y - 52 * s)
@@ -263,7 +266,7 @@ func _plate(cv: Control, o: Vector2, sz: Vector2, s: float) -> void:
 
 ## The paper tag: swinging on its string from `hang` (plate space), angle a.
 func _tag(cv: Control, hang: Vector2, a: float, s: float, u: float) -> void:
-	var tw_ := 400.0 * s; var th := 196.0 * s
+	var tw_ := 520.0 * s; var th := 238.0 * s
 	var string_l := 46.0 * s
 	var pin := hang
 	var top := pin + Vector2(0, string_l).rotated(a)
@@ -280,19 +283,19 @@ func _tag(cv: Control, hang: Vector2, a: float, s: float, u: float) -> void:
 	cv.draw_polyline(poly + PackedVector2Array([poly[0]]), Color(0.6, 0.52, 0.38), 2.0 * s)
 	cv.draw_circle(Vector2(0, 16 * s), 8 * s, Color(0.75, 0.68, 0.52)); cv.draw_circle(Vector2(0, 16 * s), 4.5 * s, Color(0.2, 0.18, 0.15))
 	var ink := Color(0.22, 0.17, 0.14)
-	cv.draw_string(f_head, Vector2(r.position.x, 58 * s), String(info.get("tag_head", "SAFETY INSPECTION")), HORIZONTAL_ALIGNMENT_CENTER, tw_, int(24 * s), Color(0.62, 0.16, 0.1))
-	cv.draw_line(Vector2(r.position.x + 30 * s, 68 * s), Vector2(r.end.x - 30 * s, 68 * s), Color(0.62, 0.16, 0.1, 0.6), 2.0 * s)
+	cv.draw_string(f_head, Vector2(r.position.x, 58 * s), String(info.get("tag_head", "SAFETY INSPECTION")), HORIZONTAL_ALIGNMENT_CENTER, tw_, int(30 * s), Color(0.62, 0.16, 0.1))
+	cv.draw_line(Vector2(r.position.x + 30 * s, 72 * s), Vector2(r.end.x - 30 * s, 72 * s), Color(0.62, 0.16, 0.1, 0.6), 2.0 * s)
 	var lines: Array = info.get("tag", [])
 	for i in lines.size():
-		cv.draw_string(f_body, Vector2(r.position.x + 26 * s, (106 + i * 36) * s), String(lines[i]), HORIZONTAL_ALIGNMENT_LEFT, tw_ - 52 * s, int(29 * s), ink)
+		cv.draw_string(f_body, Vector2(r.position.x + 30 * s, (118 + i * 44) * s), String(lines[i]), HORIZONTAL_ALIGNMENT_LEFT, tw_ - 60 * s, int(36 * s), ink)
 	# the stamp
 	if u >= T_STAMP:
 		var k := clampf((u - T_STAMP) / 0.09, 0, 1)
 		var sc := lerpf(1.9, 1.0, k)
 		var st: String = info.get("stamp", "")
-		var fs := int(52 * s)
+		var fs := int(46 * s)
 		var ssz := f_stamp.get_string_size(st, HORIZONTAL_ALIGNMENT_LEFT, -1, fs) + Vector2(36, 10) * s
-		var c := Vector2(r.size.x * 0.16, th * 0.62)
+		var c := Vector2(r.size.x * 0.3, th * 0.84)
 		cv.draw_set_transform_matrix(cur * xf * Transform2D(-0.21, Vector2(sc, sc), 0.0, c))
 		var red := Color(0.82, 0.1, 0.08, 0.88 * k)
 		cv.draw_rect(Rect2(-ssz * 0.5, ssz), red, false, 5.0 * s)

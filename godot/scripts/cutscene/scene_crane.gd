@@ -18,17 +18,44 @@ var C: Node
 const BossCard := preload("res://scripts/cutscene/boss_card.gd")
 const Old := preload("res://scripts/cutscene/scene_crane_old.gd")
 
+## card47: true when nothing solid sits between `a` and `b` (hits within `slack` metres of b don't count)
+func _clear(a: Vector3, b: Vector3, slack := 1.5) -> bool:
+	var sp := C.get_viewport().get_world_3d().direct_space_state
+	var q := PhysicsRayQueryParameters3D.create(a, b)
+	q.collide_with_areas = false
+	if Game.player: q.exclude = [Game.player.get_rid()]
+	var hit := sp.intersect_ray(q)
+	return hit.is_empty() or (hit.position as Vector3).distance_to(b) < slack
+
+## card47: `off` (from `at`) swung around `at` by the smallest angle that gives a clear sightline
+func _clear_off(at: Vector3, off: Vector3, slack := 1.5) -> Vector3:
+	for k in [0.0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05, 1.4, -1.4, 1.9, -1.9, 2.5, -2.5, PI]:
+		var o := off.rotated(Vector3.UP, k)
+		if _clear(at + o, at, slack) and _clear(at + o * 0.94, at, slack): return o
+	return off
+
+## card47: a close-up camera spot with a clear view of `look`: as given, else mirrored across `side`, else pulled in
+func _unblock(pos: Vector3, look: Vector3, side: Vector3) -> Vector3:
+	if _clear(pos, look, 0.5): return pos
+	var m := pos - side * 2.0 * (pos - look).dot(side)
+	if _clear(m, look, 0.5): return m
+	return look + (pos - look) * 0.55
+
 func run() -> void:
 	if BossCard.off():
 		var o := Old.new(); o.C = C; await o.run(); return
 	var r: Rect2 = C.island_rect("arena", Rect2(-18, -112, 36, 30))
 	var c := Vector3(r.get_center().x, 0, r.get_center().y)
 	var story: Node = Game.story
-	var boss_pos := preload("res://scripts/level/layout/spread.gd").at(Vector3(0, 0, -102))
-	if story and story.get("boss_pos") is Vector3: boss_pos = story.boss_pos
+	# (card47: the zone's own shift, as story.gd's boss_pos gets it; spread.at() picked another group's offset, so
+	# --cut previews dropped the stand-in Crane Bot behind the arena fence)
+	var Spread := preload("res://scripts/level/layout/spread.gd")
+	var boss_pos := Vector3(0, 0, -102) + (Spread.offset("yard") if Spread.on() else Vector3.ZERO)
+	if story and story.get("boss_pos") is Vector3 and is_instance_valid(story.get("boss")): boss_pos = story.boss_pos
 	var p: Vector3 = Game.player.global_position if Game.player else Vector3(c.x, 0.1, r.end.y - 2)
 	if not r.grow(2.0).has_point(Vector2(p.x, p.z)): p = Vector3(c.x, 0.1, r.end.y - 2)
 	var fwd := Vector3(boss_pos.x - p.x, 0, boss_pos.z - p.z).normalized()
+	if C.start_args.has("cut-log"): print("[card47] arena %s boss_pos %s player %s" % [r, boss_pos, p])
 	var side := fwd.cross(Vector3.UP).normalized()
 	# a few steps in from where the player stopped, so the drop has room
 	var stand := p + fwd * 1.5
@@ -52,7 +79,7 @@ func run() -> void:
 	await C.say("cs_ci_dodger_1", 0.3)
 	vesk.play("idle", 0.3)
 	# 2. over the shoulder: the empty spot, in focus far away
-	C.ots(vesk, boss_pos + Vector3(0, 0.6, 0), 1.0, 38.0, 1.6, 1.7)
+	C.ots(vesk, boss_pos + Vector3(0, 0.6, 0), -1.0, 38.0, 1.6, 1.7)   # (card47: the far shoulder, Dodger hovers on the near one)
 	C.focus(0.8, stand.distance_to(boss_pos))
 	vesk.look_point = boss_pos
 	await C.say("cs_ci_vesk_1", 0.4)
@@ -81,12 +108,13 @@ func run() -> void:
 		C.tw(sun, "light_energy", C.sun_energy * 0.55, 3.6)
 	var spot := boss_pos + Vector3(0, 0.3, 0)
 	var back := (stand - boss_pos).normalized()
-	var horns := [[back * 26.0 + side * 6.0 + Vector3(0, 7.0, 0), 44.0], [back * 13.0 - side * 4.0 + Vector3(0, 2.6, 0), 40.0],
-		[back * 5.5 + side * 1.5 + Vector3(0, 0.6, 0), 34.0]]
+	var horns := [[back * 24.0 + side * 6.0 + Vector3(0, 9.0, 0), 44.0], [back * 12.0 - side * 4.0 + Vector3(0, 3.2, 0), 40.0],
+		[back * 6.5 + side * 2.0 + Vector3(0, 2.2, 0), 38.0]]
 	for i in 3:
 		var h: Array = horns[i]
-		C.cut(boss_pos + h[0], spot, h[1])
-		C.move(boss_pos + (h[0] as Vector3) * 0.94, spot, 1.15, (h[1] as float) - 2.0)
+		var ho := _clear_off(spot, h[0])
+		C.cut(spot + ho, spot, h[1])
+		C.move(spot + ho * 0.94, spot, 1.15, (h[1] as float) - 2.0)
 		C.fx(func(): Snd.at("crane_warn", spot + Vector3(0, 3, 0), -2.0 + i * 2.5, 0.0))
 		C.tw(C, "shake", 0.15 + i * 0.2, 0.05)
 		if i == 2:
@@ -94,7 +122,7 @@ func run() -> void:
 			elif preview: preview.spawn(boss_pos, r)
 		await C.wait(1.15 if i < 2 else 0.6)
 	# 5. look up: from the ground beside the ring, the Crane Bot falls into frame
-	var low := boss_pos + back * 7.0 + side * 3.0 + Vector3(0, 0.4, 0)
+	var low := boss_pos + _clear_off(boss_pos + Vector3(0, 0.6, 0), back * 7.0 + side * 3.0 + Vector3(0, -0.2, 0), 3.0) + Vector3(0, 0.6, 0)
 	C.cut(low, boss_pos + Vector3(0, 14.0, 0), 58.0)
 	vesk.look_point = boss_pos + Vector3(0, 8, 0)
 	dodger.look_target = null
@@ -115,15 +143,15 @@ func run() -> void:
 	C.look_node = null
 	var cab := boss_pos + Vector3(0, 3.2, 0)
 	if boss and boss.has_method("center"): cab = boss.center()
-	C.cut(stand - fwd * 2.6 + side * 1.6 + Vector3(0, 1.7, 0), cab, 46.0)
-	C.move(stand - fwd * 2.2 + side * 1.4 + Vector3(0, 1.75, 0), cab, 3.0, 42.0)
+	C.cut(stand - fwd * 2.6 - side * 1.6 + Vector3(0, 1.7, 0), cab, 46.0)
+	C.move(stand - fwd * 2.2 - side * 1.4 + Vector3(0, 1.75, 0), cab, 3.0, 42.0)
 	await C.wait(0.8)
 	var dpos: Vector3 = dodger.global_position
-	C.cut(dpos + fwd * 1.2 - side * 0.3, dpos, 32.0)
+	C.cut(_unblock(dpos + fwd * 1.2 - side * 0.3, dpos, side), dpos, 32.0)
 	C.focus(1.0)
 	vesk.look_point = Vector3.INF
 	await C.say("yard_intro_1", 0.2)
-	C.cut(stand + fwd * 1.4 + side * 0.4 + Vector3(0, 1.55, 0), stand + Vector3(0, 1.45, 0), 34.0)
+	C.cut(_unblock(stand + fwd * 1.4 + side * 0.4 + Vector3(0, 1.55, 0), stand + Vector3(0, 1.45, 0), side), stand + Vector3(0, 1.45, 0), 34.0)
 	vesk.look_target = dodger
 	await C.say("yard_intro_2", 0.2)
 	# its eye comes up full on them
@@ -134,13 +162,13 @@ func run() -> void:
 	vesk.look_target = null; vesk.look_point = cab
 	await C.say("yard_intro_3", 0.3)
 	# 7. "I'm retired, you know."
-	C.cut(stand + fwd * 1.3 - side * 0.5 + Vector3(0, 1.5, 0), stand + Vector3(0, 1.4, 0), 32.0)
+	C.cut(_unblock(stand + fwd * 1.3 - side * 0.5 + Vector3(0, 1.5, 0), stand + Vector3(0, 1.4, 0), side), stand + Vector3(0, 1.4, 0), 32.0)
 	C.focus(1.0)
 	vesk.gesture("cs_stomp", 0.25, "idle")
 	await C.say("cs_ci_vesk_2", 0.15)
 	# 8. signature: low hero angle, it rears its boom and roars; freeze at the peak
 	C.focus(0.0)
-	var hero := boss_pos + back * 9.5 - side * 2.4 + Vector3(0, 0.45, 0)
+	var hero := cab + _clear_off(cab, boss_pos + back * 9.5 - side * 2.4 + Vector3(0, 0.45, 0) - cab, 3.0)
 	C.cut(hero, cab + Vector3(0, 1.0, 0), 46.0)
 	C.move(hero + (boss_pos - hero).normalized() * 1.6 + Vector3(0, 0.1, 0), cab + Vector3(0, 1.4, 0), 1.4, 40.0, Tween.TRANS_CUBIC, Tween.EASE_OUT)
 	if boss: C.setv(boss, "st_t", 2.45)   # let go: the roar starts at 2.2, the boom peaks at 1.5
