@@ -317,7 +317,12 @@ func fade(dt: float, rig: Node3D, target: Node3D) -> void:
 
 func _force(e: Dictionary) -> void:
 	e.hold = maxf(e.hold, 0.7)
-	if e.on: return
+	if e.on:
+		# already fading in (the sight line caught it a beat ago) but still drawn: the lens is in it now, so it goes at once
+		if e.k < 0.4:
+			e.k = 0.9
+			for m in e.ms: if is_instance_valid(m): (m as Node3D).visible = false
+		return
 	e.on = true; e.k = maxf(e.k, 0.9); e.dw = 0.1; e.stamp = _chk
 	for m in e.ms: if is_instance_valid(m): (m as Node3D).visible = false
 	_act.append(e)
