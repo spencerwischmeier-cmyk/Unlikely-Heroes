@@ -189,6 +189,8 @@ static func _mm(parent: Node3D, mesh: Mesh, mat: Material, items: Array, nm: Str
 static func build(parent: Node3D, islets: Array) -> void:
 	var rng := RandomNumberGenerator.new(); rng.seed = 9595
 	var mat := ShaderMaterial.new(); mat.shader = ISLET
+	var f100 := not OS.get_cmdline_user_args().has("--no-fog100")   # fog100: brighter, wider waterfall ribbons
+	mat.set_shader_parameter("fall_boost", 1.0 if f100 else 0.0)
 	var variants := [
 		[body_mesh(951, 0.85, 0.10, 0.05, 0.16), 1.15],
 		[body_mesh(952, 1.35, 0.07, -0.12, 0.2), 1.9],
@@ -235,7 +237,7 @@ static func build(parent: Node3D, islets: Array) -> void:
 			var rad := Vector3(cos(a), 0, sin(a)); var tan := Vector3(-sin(a), 0, cos(a))
 			var p0 := Vector3(c.x, c.y + hh * 0.0, c.z) + rad * R * 1.07
 			var p1 := Vector3(c.x, c.y - hh * 0.62, c.z) + rad * R * 0.8
-			var wd := maxf(0.9, R * 0.12)
+			var wd := maxf(0.9, R * 0.12) * (1.4 if f100 else 1.0)
 			falls.append([Transform3D(Basis(tan * wd, p0 - p1, rad * wd * 0.6), p0 + rad * 0.05 - Vector3(0, 0.15, 0)), Color.WHITE, Color(id, 2.0, 0, 0)])
 		# vines hang from the lip
 		for j in rng.randi_range(3, 6):
