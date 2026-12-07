@@ -73,6 +73,8 @@ func _ready() -> void:
 	for i in level.rails.size(): level.set_rail_locked(i, false)
 	for g in level.gates.keys(): level.open_gate(g)
 
+const PIN_YAW := ["terrace_roof_ledge", "terrace_awning_bounce"]
+
 func _release_all() -> void:
 	for a in ["move_forward", "jump", "hook", "move_left", "move_right", "dash"]: Input.action_release(a)
 
@@ -122,6 +124,12 @@ func _physics_process(dt: float) -> void:
 		_start(cur)
 		return
 	t += dt
+	# The bot steers relative to the camera. The camera's own yaw drift (recenter, framing) runs on wall-clock process
+	# frames, so on a slow or busy machine it moves more per game second than on a quick one and the scripted inputs
+	# come out skewed. Cases that run straight at a wall (the roof ledge grab) get the camera pinned to their heading so
+	# they are frame-rate independent; cases that curve (secret_pop_line) rely on the drift and are left alone.
+	if cur >= 0 and Game.cam != null and PIN_YAW.has(order[cur]):
+		Game.cam.yaw = cases[order[cur]][1]; Game.cam.look_idle = 0.0
 	if OS.get_cmdline_user_args().has("--trace") and Engine.get_physics_frames() % 6 == 0:
 		var p: CharacterBody3D = Game.player
 		var col := p.get_last_slide_collision()

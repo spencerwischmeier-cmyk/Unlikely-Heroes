@@ -126,7 +126,15 @@ func floor_at(p: Vector3, want_y: float) -> float:
 	if h.is_empty() or absf(h.position.y - want_y) > 0.4 or h.normal.y < 0.9: return INF
 	return h.position.y
 
-func spot_ok(p: Vector3, fp: float, want_y: float) -> bool:
+func spot_ok(p: Vector3, fp: float, want_y: float, relaxed := false) -> bool:
+	if relaxed:
+		# last-resort pass (a moving platform or a late prop may sit on every clean spot at this instant): flat floor
+		# under the footprint is enough, the moment itself has no solid collision
+		for o in [Vector3(fp, 0, fp), Vector3(-fp, 0, fp), Vector3(fp, 0, -fp), Vector3(-fp, 0, -fp)]:
+			if absf(floor_at(p + o, want_y) - p.y) > 0.25: return false
+		for u in spots_used:
+			if (u as Vector3).distance_to(p) < 4.0: return false
+		return true
 	for o in [Vector3(fp, 0, fp), Vector3(-fp, 0, fp), Vector3(fp, 0, -fp), Vector3(-fp, 0, -fp)]:
 		if absf(floor_at(p + o, want_y) - p.y) > 0.25: return false
 	var sh := BoxShape3D.new(); sh.size = Vector3(fp * 1.4, 1.6, fp * 1.4)
@@ -161,11 +169,11 @@ func _place(sp: Dictionary) -> void:
 		var p := Vector3(r.position.x + r.size.x * c[0], y, r.position.y + r.size.y * c[1])
 		var fy := floor_at(p, y)
 		if fy == INF:
-			if _log and sp.get("tries", 0) == 4: print("[event78] ", sp.id, " no floor at ", p)
+			if _log and sp.get("tries", 0) == 12: print("[event78] ", sp.id, " no floor at ", p)
 			continue
 		p.y = fy
-		if not spot_ok(p, sp.fp, y):
-			if _log and sp.get("tries", 0) == 4: print("[event78] ", sp.id, " blocked at ", p)
+		if not spot_ok(p, sp.fp, y, sp.get("tries", 0) >= 4):
+			if _log and sp.get("tries", 0) == 12: print("[event78] ", sp.id, " blocked at ", p)
 			continue
 		var to := ctr - p
 		var yaw := atan2(to.x, to.z)
@@ -178,7 +186,7 @@ func _place(sp: Dictionary) -> void:
 		if _log: print("[event78] %s at %s" % [sp.id, p])
 		return
 	var tries: int = sp.get("tries", 0)
-	if tries < 4:
+	if tries < 12:
 		var again: Dictionary = sp.duplicate(); again.tries = tries + 1
 		plan.append(again)    # the floor under it may not have been ready yet: try again a bit later
 		return
@@ -233,13 +241,16 @@ func _build_bell(m: Dictionary) -> void:
 	m.hit = hit_body(sw, "bell", Vector3(0, -0.5, 0), Vector3(0.9, 0.9, 0.9))
 	# the toy tug waits below the pier edge, away from the island's centre
 	var tug := Node3D.new(); tug.visible = false; R.add_child(tug); m.tug = tug
-	tug.position = Vector3(0, -3.0, -16.0)
-	tug.rotation.y = PI * 0.5
+	tug.position = Vector3(0, -3.0, -16.0)   # re-placed in the open sky beside the pier when the bell rings (_tug_spot)
 	part(tug, "box", [3.0, 0.9, 1.3], Vector3(0, 0, 0), mat(Color(0.8, 0.22, 0.2)))
 	part(tug, "box", [3.1, 0.14, 1.4], Vector3(0, 0.3, 0), mat(Color(0.95, 0.9, 0.8)))
 	part(tug, "box", [1.0, 0.8, 0.95], Vector3(-0.3, 0.85, 0), mat(Color(0.95, 0.92, 0.85)))
 	part(tug, "cyl", [0.2, 0.9], Vector3(-0.3, 1.5, 0), mat(Color(0.2, 0.25, 0.3)))
 	part(tug, "cyl", [0.22, 0.12], Vector3(-0.3, 1.9, 0), mat(Color(0.95, 0.75, 0.2)))
+	# hover thruster: an emissive cone under the hull (no light), flickered while it flies
+	var fl_m := mat(Color(1.0, 0.75, 0.3), 2.2, 0.5)
+	m.flame = part(tug, "cone", [0.45, 0.9], Vector3(0.2, -0.85, 0), fl_m, Vector3(PI, 0, 0))
+	part(tug, "cyl", [0.5, 0.18], Vector3(0.2, -0.5, 0), mat(Color(0.25, 0.28, 0.32)))
 
 func _build_lamps(m: Dictionary) -> void:
 	var R: Node3D = m.root
@@ -407,19 +418,114 @@ func _go_bell(m: Dictionary) -> void:
 	await get_tree().create_timer(0.9).timeout
 	if not is_instance_valid(R): return
 	var tug: Node3D = m.tug
-	tug.visible = true
-	snd(S83.pre("s83_tug_horn", ["docks_ship_horn", "os_horn"]), tug.global_position, 0, 1.0)
-	var sp: Vector3 = tug.global_position + Vector3(-0.3, 1.9, 0) * 1.0
-	for i in 3:
-		FX.puff(sp + Vector3(0, i * 0.2, 0), Color(0.95, 0.95, 1.0))
+	var spot := _tug_spot(R)
+	var up_p: Vector3 = spot
+	var down_p: Vector3 = spot + _tug_from
+	tug.global_position = down_p; tug.rotation = Vector3.ZERO; tug.visible = true
+	var flame: Node3D = m.flame
+	var rise := create_tween()
+	rise.tween_property(tug, "global_position", up_p, 1.1).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	snd(S83.pre("s83_tug_horn", ["docks_ship_horn", "os_horn"]), up_p, 0, 1.0)
+	for i in 4:
+		FX.puff(tug.global_position + Vector3(0.2, -1.0, 0), Color(0.95, 0.95, 1.0))
+		flame.scale = Vector3(1.0, 0.7 + 0.5 * float(i % 2), 1.0)
 		await get_tree().create_timer(0.3).timeout
 		if not is_instance_valid(R): return
+	FX.puff(tug.global_position + Vector3(-0.3, 1.9, 0), Color(0.95, 0.95, 1.0))
 	var bob := create_tween().set_loops(3)
-	bob.tween_property(tug, "position:y", -2.8, 0.7).set_trans(Tween.TRANS_SINE)
-	bob.tween_property(tug, "position:y", -3.0, 0.7).set_trans(Tween.TRANS_SINE)
+	bob.tween_property(tug, "global_position:y", up_p.y + 0.3, 0.7).set_trans(Tween.TRANS_SINE)
+	bob.tween_property(tug, "global_position:y", up_p.y - 0.1, 0.7).set_trans(Tween.TRANS_SINE)
 	m.fired = true
 	cheer(R.global_position, 14.0)
 	pay("bell", bp, 1, "THE TUG TOOTS BACK!")
+	await bob.finished
+	if not is_instance_valid(R): return
+	var sink := create_tween()
+	sink.tween_property(tug, "global_position", down_p, 1.2).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	await sink.finished
+	if is_instance_valid(tug): tug.visible = false
+	return
+
+## true when any scenery mesh (visual only: cranes, towers, signs, awnings) overlaps the hover box round `p`
+func _visual_hit(p: Vector3, half := Vector3(2.4, 1.6, 2.4)) -> bool:
+	var box := AABB(p - half, half * 2.0)
+	for id in RenderingServer.instances_cull_aabb(box, get_world_3d().scenario):
+		var o := instance_from_id(id)
+		if o is GeometryInstance3D and ((o as GeometryInstance3D).global_transform * (o as GeometryInstance3D).get_aabb()).get_longest_axis_size() < 14.0 and not is_ancestor_of(o as Node) and not (Game.player != null and Game.player.is_ancestor_of(o as Node)):
+			if _log and _dbg < 10: _dbg += 1; print("[event78] visual hit ", (o as Node).get_path(), " ", o.get_class(), " aabb ", ((o as GeometryInstance3D).global_transform * (o as GeometryInstance3D).get_aabb()).size, " at ", p)
+			return true
+	return false
+
+var _dbg := 0
+var _tug_from := Vector3(0, -6.0, 0)    # where the tug starts and ends its visit, relative to its hover spot
+
+## open sky just past the pier edge, in view of the bell and above the deck (so clear of the truss that hangs under it);
+## shape-checked against solids on the way, first clear candidate wins
+func _tug_spot(R: Node3D) -> Vector3:
+	var base := R.global_position
+	var out := R.global_basis * Vector3(0, 0, -1)
+	var side := R.global_basis * Vector3(1, 0, 0)
+	var rect := Rect2()
+	var L = get_parent()
+	if L.islands.has("pier_a"): rect = (L.islands.pier_a as Rect2).grow(4.5)
+	var sh := SphereShape3D.new(); sh.radius = 1.9
+	var q := PhysicsShapeQueryParameters3D.new(); q.shape = sh; q.collision_mask = 1
+	var ss := get_world_3d().direct_space_state
+	var best := base + out * 9.0 + Vector3(0, 2.6, 0)
+	_tug_from = Vector3(0, -6.0, 0)
+	var best_score := INF
+	var eyes := [base + Vector3(0, 1.8, 0)]                       # the bell, and the real camera that is watching it
+	var cam: Camera3D = Game.cam.camera if Game.cam != null else null
+	if cam != null: eyes.append(cam.global_position)
+	var vr := get_viewport().get_visible_rect()
+	var cands: Array = []                 # [position, penalty]
+	for dirv in [out, out + side, out - side, side, -side, -out + side, -out - side, -out]:
+		var d: Vector3 = (dirv as Vector3).normalized()
+		for dist in [6.0, 8.0, 10.0, 13.0, 16.0, 20.0, 25.0]:
+			for up in [2.6, 4.2, 6.0, 8.5, 11.0, 14.0]:
+				var cp: Vector3 = base + d * dist + Vector3(0, up, 0)
+				if up < 5.0 and rect.has_area() and rect.has_point(Vector2(cp.x, cp.z)): continue
+				cands.append([cp, 0.25 + dist * 0.02 + up * 0.02, Vector3(0, -6.0, 0)])
+	if cam != null:
+		# out in the open between the camera and the bell: nothing can stand in front of it (the buildings round the
+		# docks are visual only, so rays cannot tell what hides a spot beyond the pier edge)
+		var cb := base + Vector3(0, 1.8, 0)
+		for t in [0.3, 0.45, 0.6]:
+			for lat in [-3.0, 0.0, 3.0]:
+				for up in [4.2, 5.8]:
+					var along: Vector3 = cam.global_position.lerp(cb, t as float)
+					var sd: Vector3 = Vector3(cam.global_basis.x.x, 0, cam.global_basis.x.z).normalized() * lat
+					cands.append([along + sd + Vector3(0, up, 0), absf(lat) * 0.03, Vector3(0, 7.0, 0)])
+	var rej := [0, 0, 0, 0, 0]
+	for pass_i in 2:      # first in the real view, then (nothing found) anywhere in plain sight of the bell
+		if pass_i == 1 and best_score < INF: break
+		for c in cands:
+			var p: Vector3 = c[0]
+			var score: float = c[1]
+			var drop: Vector3 = c[2]
+			if cam != null and pass_i == 0:      # the most central spot of the real view wins
+				if cam.is_position_behind(p): rej[0] += 1; continue
+				var sp := cam.unproject_position(p)
+				if not vr.has_point(sp): rej[1] += 1; continue
+				score += (sp - vr.get_center()).length() / vr.size.y
+			if score >= best_score: continue
+			var clear := true
+			for t in [0.0, 0.5, 1.0]:      # the rise (from 6 m below) and the hover spot
+				q.transform = Transform3D(Basis(), p + drop * ((1.0 - t) * (1.0 - t)))
+				if not ss.intersect_shape(q, 1).is_empty(): clear = false; break
+			if not clear: rej[2] += 1; continue
+			for e in (eyes if pass_i == 0 else [eyes[0]]):   # in plain view: nothing solid between the bell / the camera and the hover spot
+				var rq := PhysicsRayQueryParameters3D.create(e, p); rq.collision_mask = 0xFFFFB; rq.exclude = [Game.player.get_rid()] if Game.player != null else []
+				if not ss.intersect_ray(rq).is_empty(): clear = false; rej[3] += 1; break
+			if clear and _visual_hit(p): rej[4] += 1; clear = false
+			if clear:      # and no scenery standing in the line of sight
+				for e in (eyes if pass_i == 0 else [eyes[0]]):
+					for f in [0.2, 0.35, 0.5, 0.65, 0.8]:
+						if _visual_hit((e as Vector3).lerp(p, f as float), Vector3(0.5, 0.5, 0.5)): clear = false; rej[4] += 1; break
+					if not clear: break
+			if clear: best_score = score; best = p; _tug_from = drop
+	if _log: print("[event78] tug spot ", best, " of ", cands.size(), " rejected ", rej, " cam ", cam.global_position if cam else null)
+	return best
 
 func _go_lamps(m: Dictionary) -> void:
 	if m.lit >= (m.lamps as Array).size() and m.lamps.size() > 0: _lock(m, 1.5); return
