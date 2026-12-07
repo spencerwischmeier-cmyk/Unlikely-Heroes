@@ -13,6 +13,8 @@ const PER_FRAME := 300
 static func on() -> bool:
 	return not OS.get_cmdline_user_args().has("--no-look99")
 
+## instance ids, not nodes: the static batcher (systems/zzz_batcher.gd) skips every node a script variable holds, and this
+## sweep's list held thousands of them while it ran (mem104)
 var _stack: Array = []
 var _seen := {}
 var _fixed := 0
@@ -26,17 +28,17 @@ static func install(L: Node3D) -> void:
 func _ready() -> void:
 	var vp := get_viewport()
 	vp.anisotropic_filtering_level = Viewport.ANISOTROPY_4X if Device.phone() else Viewport.ANISOTROPY_8X
-	_stack.append(get_parent())
+	_stack.append(get_parent().get_instance_id())
 	_t0 = Time.get_ticks_msec()
 
 func _process(_dt: float) -> void:
 	var budget := PER_FRAME
 	while budget > 0 and not _stack.is_empty():
-		var v: Variant = _stack.pop_back()
+		var id: int = _stack.pop_back()
 		budget -= 1
-		if not is_instance_valid(v): continue
-		var n: Node = v
-		for c in n.get_children(): _stack.append(c)
+		var n := instance_from_id(id) as Node
+		if n == null: continue
+		for c in n.get_children(): _stack.append(c.get_instance_id())
 		if n is GeometryInstance3D: _fix(n)
 	if _stack.is_empty():
 		if OS.get_cmdline_user_args().has("--look99-stats"):

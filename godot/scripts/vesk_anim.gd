@@ -52,9 +52,11 @@ var look_scan := 0.0
 var hip_yaw := 0.0          # strafing: hips toward the run direction, chest counter-turned
 var melee_clip := "melee"
 var bones := {}
+var a118 := preload("res://scripts/player/anim118.gd").new()   # soft airborne pose (`--no-anim118`)
 
 func setup(player: CharacterBody3D) -> void:
 	p = player
+	a118.setup(p)
 	anim = p.anim; skel = p.skel
 	if not ResourceLoader.exists(LIB): return
 	var lib: AnimationLibrary = load(LIB)
@@ -108,6 +110,7 @@ func pick(dt: float) -> void:
 	var grounded: bool = p.grounded
 	var dashing: bool = p.dash_t > 0.0 or p.long_jump
 	var stick := Input.get_vector("move_left", "move_right", "move_back", "move_forward").length()
+	a118.track()
 	_events(dt, speed, vy, grounded)
 	shot_t -= dt
 	if shot != "" and (shot_t <= 0.0 or not grounded or p.melee_t > 0.0 or p.dash_t > 0.0 or p.sliding or p.riding or p.swing_hook
@@ -128,7 +131,7 @@ func pick(dt: float) -> void:
 		if p.jumps == 2 and vy < 0.0 and Input.is_action_pressed("jump"): p._play("glide", 0.2)
 		# the jump clip runs a touch faster on big launches so the tuck reads before the peak
 		elif vy > 1.0: p._play("jump", 0.08, clampf(vy / 9.4, 0.85, 1.35))
-		else: p._play("fall", 0.25 if prev_vy > -2.0 else 0.15)
+		else: a118.pick_air(vy, prev_vy)   # anim118: soft airborne pose on short drops, the dive after a real one
 	elif shot != "": pass   # a one-shot is playing (stop, hit, look-around, breath)
 	elif p.land_play > 0.0: p._play("land", 0.05)
 	elif speed > 0.6:
