@@ -113,7 +113,7 @@ func _process(dt: float) -> void:
 	for s in swingers:
 		var n: Node3D = s.node
 		var w: float = t * s.speed + s.phase
-		n.rotation = s.base + Vector3(s.amp.x * sin(w), s.amp.y * sin(w * 0.7 + 1.0), s.amp.z * sin(w * 1.3 + 2.0))
+		n.rotation = s.base + Vector3(s.amp.x * sin(w), s.amp.y * sin(w * 0.7 + 1.0), s.amp.z * sin(w * 1.3 + 2.0)) * (1.0 + s.get("g", 0.0))   # inter91: Vesk brushed past
 	for s in spinners:
 		(s.node as Node3D).rotate_object_local(s.axis, s.speed * dt)
 	for b in bobbers:
