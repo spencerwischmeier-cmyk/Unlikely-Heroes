@@ -35,6 +35,9 @@ static func on() -> bool:
 	return not OS.get_cmdline_user_args().has("--no-seat109")
 
 static func install(Lv: Node) -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--seat109-shots="):
+			var sh := Node.new(); sh.set_script(load("res://scripts/level/seat109/seat109_shots.gd")); Lv.add_child(sh)
 	var scan := OS.get_cmdline_user_args().has("--seat109-scan")
 	if not on() and not scan: return
 	var n := new(); n.name = "Seat109"; n.scan_only = scan; n.L = Lv
