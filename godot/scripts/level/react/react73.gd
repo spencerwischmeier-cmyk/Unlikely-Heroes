@@ -84,10 +84,15 @@ static func _mt(key: String, c: Color, rough := 0.85, emit := 0.0) -> StandardMa
 
 static func _stripe(key: String, a: Color, b: Color) -> StandardMaterial3D:
 	if _mat.has(key): return _mat[key]
-	var img := Image.create(8, 1, false, Image.FORMAT_RGB8)
-	for i in 8: img.set_pixel(i, 0, a if (i / 2) % 2 == 0 else b)
+	var crisp := OS.get_cmdline_user_args().has("--no-clean106")
+	# clean106: 4x wider strip with mipmaps (same stripe layout); nearest + no mips shimmered at range
+	var w := 8 if crisp else 32
+	var img := Image.create(w, 1, false, Image.FORMAT_RGB8)
+	for i in w: img.set_pixel(i, 0, a if (i * 8 / w / 2) % 2 == 0 else b)
+	if not crisp: img.generate_mipmaps()
 	var m := StandardMaterial3D.new(); m.albedo_texture = ImageTexture.create_from_image(img)
-	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST; m.roughness = 0.95
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST if crisp else BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	m.roughness = 0.95
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_mat[key] = m
 	return m
