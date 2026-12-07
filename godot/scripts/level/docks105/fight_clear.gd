@@ -10,6 +10,7 @@ extends RefCounted
 const FIGHT_R := 12.0
 const BOT_R := 7.0
 const CAM_W := 2.8
+const ZONE_R := 24.0     # crowd123
 
 static var _on := -1
 static func on() -> bool:
@@ -27,6 +28,21 @@ static func fighting() -> bool:
 	var k: String = z.get("kind", "")
 	return k == "boss" or (k in ["", "fight"] and not (z.get("waves", []) as Array).is_empty())
 
+## crowd123: people may leave by any way (wider search) and a person with none leaves the scene
+static func wide() -> bool: return not (OS.get_cmdline_user_args().has("--no-crowd123") or OS.get_cmdline_user_args().has("--no-crowd123-fight"))
+
+## crowd123: a person who has been inside the fight area for a few seconds runs out instead of ducking at every bot that passes
+static func pushed_out(c, p: Dictionary) -> bool:
+	return p.has("d105_s") and c.t - p.d105_s > 3.0 and wide()
+
+## crowd123: the running fight zone's floor rect (xz), or an empty rect
+static func zone_rect() -> Rect2:
+	var s = Game.story
+	if s == null: return Rect2()
+	var z: Dictionary = (s.get("zones") as Array)[s.get("index")]
+	var r = z.get("rect")
+	return r if r is Rect2 else Rect2()
+
 ## refreshed by the crowd every ~0.25 s: fills c.d105 = { on, pl, cam_a, cam_b }
 static func refresh(c) -> void:
 	var pl: Node3D = Game.player
@@ -37,6 +53,8 @@ static func refresh(c) -> void:
 	var pp := pl.global_position
 	var cp: Vector3 = cam.global_position if cam else pp
 	c.d105 = {pl = pp, cam = cp}
+	if not (OS.get_cmdline_user_args().has("--no-crowd123") or OS.get_cmdline_user_args().has("--no-crowd123-fight")):
+		c.d105.zr = zone_rect()       # crowd123: the fight zone itself (within ZONE_R of Vesk) is kept clear too, not only his 12 m
 
 static func blocked(c, pos: Vector3) -> bool:
 	var d: Dictionary = c.d105
@@ -45,6 +63,7 @@ static func blocked(c, pos: Vector3) -> bool:
 	if absf(pos.y - pp.y) > 4.0: return false
 	var dx := pos.x - pp.x; var dz := pos.z - pp.z
 	if dx * dx + dz * dz < FIGHT_R * FIGHT_R: return true
+	if d.has("zr") and dx * dx + dz * dz < ZONE_R * ZONE_R and (d.zr as Rect2).has_point(Vector2(pos.x, pos.z)): return true
 	for b in c.bots:
 		var bx: float = (b as Vector3).x - pos.x; var bz: float = (b as Vector3).z - pos.z
 		if bx * bx + bz * bz < BOT_R * BOT_R: return true
@@ -63,9 +82,13 @@ static func step(c, p: Dictionary) -> void:
 	if c.d105.is_empty(): return
 	if p.state == "walk" or p.state == "react" or p.state == "cower" or p.state == "queue":
 		if p.get("d105_t", 0.0) > c.t: return
-		if not blocked(c, p.pos): return
+		if not blocked(c, p.pos):
+			if p.has("d105_s"): p.erase("d105_s")
+			return
 		p.d105_t = c.t + 1.5
-		if p.state == "cower" and p.get("t", 0.0) > 0.0 and p.flee_from != Vector3.ZERO: return   # finish the duck, then go
+		if not p.has("d105_s"): p.d105_s = c.t
+		# finish the duck, then go (crowd123: but not forever: a bot that keeps passing re-ducks them, so after ~3 s inside they go anyway)
+		if p.state == "cower" and p.get("t", 0.0) > 0.0 and p.flee_from != Vector3.ZERO and not (wide() and c.t - p.d105_s > 3.0): return
 		c.d105_leave(p)
 
 ## the walk goes toward a blocked spot: stop at the edge (called from crowd._follow with the next position)
