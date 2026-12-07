@@ -44,6 +44,13 @@ func _physics_process(dt: float) -> void:
 		c._load_weapons()
 		p.set_physics_process(false)
 		print("[wpn-test] start feel=%s secondaries off=%s" % [c.feel != null, sec_off.keys()])
+		if OS.get_cmdline_user_args().has("--wt-tree"):
+			for root in [Game.level, Game.main, get_tree().root]:
+				var rows := []
+				for ch in root.get_children():
+					var n := ch.find_children("*", "", true, false).size()
+					rows.append("%s(%s,%d)" % [ch.name, ch.get_class(), n])
+				print("[wpn-test] tree ", root.name, ": ", " ".join(rows.slice(0, 400)))
 		_next()
 		return
 	c.invuln = 99.0; c.hull = c.max_hull
