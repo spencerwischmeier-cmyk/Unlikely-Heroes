@@ -139,7 +139,10 @@ func mem_mark(tag: String) -> void:
 	if _mem_last == 0: return
 	if tag.begins_with("New Game"): _mark_frames_until = Engine.get_process_frames() + 12
 	var m := OS.get_static_memory_usage()
-	if m == 0: print("[mem] step %s" % tag); return
+	if m == 0:
+		# mem104: the web heap size right now (exact with memtest --fine), so each step shows what it cost
+		var h = JavaScriptBridge.eval("(window.__mems && window.__mems.length ? Math.max(...window.__mems.map(m => m.buffer.byteLength)) : 0)", true) if OS.has_feature("web") else 0
+		print("[mem] step %s%s" % [tag, (" heap %d" % int(float(h) / 1048576.0)) if h else ""]); return
 	if absi(m - _mark_last) > 2_000_000: print("[mem] %s: %+.1f MB -> %.1f MB" % [tag, (m - _mark_last) / 1e6, m / 1e6])
 	_mark_last = m
 
