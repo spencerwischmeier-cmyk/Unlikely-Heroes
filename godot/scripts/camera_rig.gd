@@ -263,7 +263,9 @@ func _boom_polish(dt: float, want: float) -> float:
 			var tot := _sight_tot.x if _sight.x >= _sight.y else _sight_tot.y
 			_occl_t += dt
 			if _occl_t > 0.12:
-				want_len = maxf(free * hd / maxf(tot, 0.01) - 0.35, minf(OCCL_MIN, free))
+				# cam113: a wall right next to Vesk (hd < 2.2 m) with the lens held out at OCCL_MIN puts its face over the whole screen:
+				# let the lens come in front of it (no closer than 0.7 m) instead
+				want_len = maxf(free * hd / maxf(tot, 0.01) - 0.35, minf(clampf(hd - 0.2, 0.7, OCCL_MIN) if _c92 else OCCL_MIN, free))
 		else:
 			_occl_t = 0.0
 	if want_len < _boom_len - 0.05: _clear_t = 0.0

@@ -89,8 +89,20 @@ func _sample(cam, pl, pos: Vector3, yaw: float, c92_on: bool) -> Array:
 					var sz := PhysicsServer3D.body_get_shape_count(rid2)
 					why.append("r%.2f@%.2f %s sh%d %s ty%d %s mode%d" % [rad, rr[0], (h.collider as Node).get_path() if h.collider is Node else h.collider, sz, PhysicsServer3D.body_get_state(rid2, PhysicsServer3D.BODY_STATE_TRANSFORM).origin, PhysicsServer3D.shape_get_type(PhysicsServer3D.body_get_shape(rid2, 0)), PhysicsServer3D.shape_get_data(PhysicsServer3D.body_get_shape(rid2, 0)), PhysicsServer3D.body_get_mode(rid2)])
 		print("  TIGHT ", name_dbg, " ", pos, " boom %.2f " % cam.arm.spring_length, why)
+	# cam113: a wall face within 0.6 m straight ahead of the lens fills the screen
+	var ahead := 0
+	var fw: Vector3 = -cam.pitch_node.global_basis.z
+	var aq := PhysicsRayQueryParameters3D.create(cp, cp + fw * 0.6, 1, [pl.get_rid()])
+	var ah := space.intersect_ray(aq)
+	if not ah.is_empty():
+		ahead = 1
+		if cam._c92:
+			var ae: Dictionary = cam._c92._ent.get(ah.rid, {})
+			if cam._c92.is_prop(ah.rid, ah.collider) and not ae.is_empty() and ae.k >= 0.4: ahead = 0
+	if ahead == 1 and OS.get_cmdline_user_args().has("--cam92-dbg3") and c92_on:
+		print("  FACE AHEAD at ", pos, " yaw %.2f" % yaw, " boom %.2f" % cam.arm.spring_length, " lens ", cp, " hit ", ah.position, " by ", (ah.collider as Node).get_path() if ah.collider is Node else "?")
 	if cam._c92: cam._c92.reset()
-	return [cam.arm.spring_length, minf(raw, 1), minf(solid, 1), minf(ghost, 1), 1 if cam.arm.spring_length < 2.3 else 0]
+	return [cam.arm.spring_length, minf(raw, 1), minf(solid, 1), minf(ghost, 1), 1 if cam.arm.spring_length < 2.3 else 0, ahead]
 
 func _grid(rect: Rect2, y: float, step: float) -> Array:
 	var out: Array = []
@@ -122,6 +134,7 @@ func _orbit(cam, pl, spots: Array, on_: bool, frames: int) -> Dictionary:
 	var space: PhysicsDirectSpaceState3D = pl.get_world_3d().direct_space_state
 	var sq := PhysicsShapeQueryParameters3D.new(); sq.collision_mask = 1; sq.shape = _ball
 	var small := SphereShape3D.new(); small.radius = 0.03; sq.shape = small
+	var near_bad := 0; var near_shown := 0; var fq := PhysicsShapeQueryParameters3D.new(); fq.collision_mask = 1; var fball := SphereShape3D.new(); fball.radius = 0.05; fq.shape = fball
 	var bad := 0; var bad_wall := 0; var bad_prop := 0; var worst_ext := 0.0; var prev := -1.0; var shown := 0
 	var si := 0; var pos: Vector3 = spots[0]; var tgt: Vector3 = spots[1]
 	pl.global_position = pos; pl.velocity = Vector3.ZERO; pl.grounded = true
@@ -172,11 +185,34 @@ func _orbit(cam, pl, spots: Array, on_: bool, frames: int) -> Dictionary:
 				var pq := PhysicsShapeQueryParameters3D.new(); pq.collision_mask = 1; pq.shape = small; pq.exclude = ex; pq.transform = Transform3D(Basis(), cam.pitch_node.global_position)
 				var pin := space.intersect_shape(pq, 4).size()
 				print("  lens inside at frame ", f, " ", cp, " boom %.2f" % cam.arm.spring_length, " vesk ", pos, " pivot-inside ", pin, " by ", hs.map(func(h): return [(h.collider as Node).get_path() if h.collider is Node else 0, PhysicsServer3D.body_get_state(h.rid, PhysicsServer3D.BODY_STATE_TRANSFORM).origin, cam._c92.is_prop(h.rid, h.collider) if cam._c92 else -1]))
+		# cam113: nothing solid (or an unhidden mesh) within near + 0.05 m straight ahead of the lens
+		var fwd: Vector3 = -cam.pitch_node.global_basis.z
+		fq.transform = Transform3D(Basis(), cp); fq.motion = fwd * 0.12; fq.exclude = ex
+		var near_hit := false
+		if not pin0:
+			var rr := space.cast_motion(fq)
+			if rr.size() > 0 and rr[0] < 1.0:
+				# (the 0.05 sphere starts clear; find what it ran into and let a hidden prop go)
+				fq.transform = Transform3D(Basis(), cp + fwd * 0.12 * (rr[0] + 0.01)); fq.motion = Vector3.ZERO
+				near_hit = false
+				for hh in space.intersect_shape(fq, 4):
+					var hrid: RID = hh.rid
+					if cam._c92 and cam._c92.is_prop(hrid, hh.collider):
+						var ee: Dictionary = cam._c92._ent.get(hrid, {})
+						if not ee.is_empty() and ee.k >= 0.4: continue
+					near_hit = true
+			if not near_hit and cam._c92 and cam.C92.on98():
+				for e2 in cam._c92._reg:
+					if e2.k < 0.4 and e2.box.intersects_segment(cp, cp + fwd * 0.12) != null: near_hit = true
+		if near_hit:
+			near_bad += 1
+			if near_shown < 5 and OS.get_cmdline_user_args().has("--cam92-dbg"):
+				near_shown += 1; print("  surface right ahead at frame ", f, " lens ", cp, " boom %.2f" % cam.arm.spring_length, " vesk ", pos)
 		var bl: float = cam.arm.spring_length
 		if prev >= 0.0: worst_ext = maxf(worst_ext, bl - prev)
 		prev = bl
 	if cam._c92: cam._c92.reset()
-	return {bad = bad, wall = bad_wall, prop = bad_prop, ext = worst_ext}
+	return {bad = bad, wall = bad_wall, prop = bad_prop, ext = worst_ext, near = near_bad}
 
 func _run() -> void:
 	await get_tree().create_timer(2.0).timeout
@@ -188,14 +224,14 @@ func _run() -> void:
 	for z in L.zones: if z.id == "junkyard": junk = z.rect
 	cam.C92.new().scan(0, true)
 	print("[cam92-test] cam98 visual-only occluders found: ", cam.C92._reg.size())
-	var areas := {junkyard = [junk, 0.1], plaza = [L.islands.plaza, 0.1]}
+	var areas := {junkyard = [junk, 0.1, 4.0], plaza = [L.islands.plaza, 0.1, 4.0], docks = [L.islands.pier_a, 0.1, 2.0]}
 	var res := {}
 	for name_ in areas:
 		name_dbg = name_
-		var spots := _grid(areas[name_][0], areas[name_][1], 4.0)
+		var spots := _grid(areas[name_][0], areas[name_][1], areas[name_][2])
 		print("[cam92-test] ", name_, ": ", spots.size(), " spots x 6 views")
 		for on_ in [false, true]:
-			var n := 0; var tight := 0; var raw := 0; var solid := 0; var ghost := 0; var boom := 0.0
+			var n := 0; var face := 0; var tight := 0; var raw := 0; var solid := 0; var ghost := 0; var boom := 0.0
 			for s in spots:
 				for k in 6:
 					var r := _sample(cam, pl, s, k * TAU / 6.0 + 0.3, on_)
@@ -203,15 +239,16 @@ func _run() -> void:
 						var key := "%s_%s_%d" % [name_, s, k]
 						if not on_: _was[key] = r[0]
 						elif _was.get(key, 9.0) < 2.3 and r[0] > 3.5: print("  SPOT ", name_, " ", s, " yaw %.2f" % (k * TAU / 6.0 + 0.3), " boom ", _was[key], " -> ", r[0])
-					n += 1; tight += int(r[4]); boom += r[0]; raw += int(r[1]); solid += int(r[2]); ghost += int(r[3])
-			res["%s_%s" % [name_, on_]] = {n = n, tight = tight, raw = raw, solid = solid, ghost = ghost, boom = boom / maxf(n, 1)}
-			print("[cam92-test] %s cam92 %s: %d views, boom avg %.2f m, line blocked %d (%.1f%%), by walls %d, props not hidden %d, boom pulled in under 2.4 m: %d" % [
-				name_, "ON " if on_ else "off", n, boom / maxf(n, 1), raw, 100.0 * raw / maxf(n, 1), solid, ghost, tight])
+					n += 1; face += int(r[5]); tight += int(r[4]); boom += r[0]; raw += int(r[1]); solid += int(r[2]); ghost += int(r[3])
+			res["%s_%s" % [name_, on_]] = {face = face, n = n, tight = tight, raw = raw, solid = solid, ghost = ghost, boom = boom / maxf(n, 1)}
+			print("[cam92-test] %s cam92 %s: %d views, boom avg %.2f m, line blocked %d (%.1f%%), by walls %d, props not hidden %d, boom pulled in under 2.4 m: %d, a face within 0.6 m ahead of the lens: %d" % [
+				name_, "ON " if on_ else "off", n, boom / maxf(n, 1), raw, 100.0 * raw / maxf(n, 1), solid, ghost, tight, face])
 	for name_ in areas:
 		var a: Dictionary = res[name_ + "_false"]; var b: Dictionary = res[name_ + "_true"]
 		_check("%s: every view with a prop in the way is hidden (%d not), nothing blocked by a wall (%d)" % [name_, b.ghost, b.solid], b.ghost == 0 and b.solid == 0)
 		_check("%s: fewer views pulled in tight by scenery (%d -> %d of %d)" % [name_, a.tight, b.tight, b.n], b.tight <= a.tight)
 		_check("%s: wall-blocked views stay under 3%% (%d of %d)" % [name_, b.solid, b.n], b.solid <= int(ceil(0.03 * b.n)))
+		_check("%s: no wall face fills the screen right ahead of the lens (%d of %d views)" % [name_, b.face, b.n], b.face <= int(ceil(0.005 * b.n)))
 		_check("%s: the lens is no closer in than before (boom %.2f vs %.2f m)" % [name_, b.boom, a.boom], b.boom >= a.boom - 0.05)
 	# cam110: the lens never ends a frame inside solid geometry or an unhidden prop
 	var oc := Vector3(L.islands.plaza.get_center().x, 0.1, L.islands.plaza.get_center().y)
@@ -219,11 +256,15 @@ func _run() -> void:
 	ospots.sort_custom(func(a, b): return atan2(a.z - oc.z, a.x - oc.x) < atan2(b.z - oc.z, b.x - oc.x))
 	var jspots := _grid(junk, 0.1, 3.0)
 	jspots.sort_custom(func(a, b): return atan2(a.z - junk.get_center().y, a.x - junk.get_center().x) < atan2(b.z - junk.get_center().y, b.x - junk.get_center().x))
-	for pair in [["plaza", ospots], ["junkyard", jspots]]:
+	var dspots := _grid(L.islands.pier_a, 0.1, 3.0)
+	var dc: Vector2 = L.islands.pier_a.get_center()
+	dspots.sort_custom(func(a, b): return atan2(a.z - dc.y, a.x - dc.x) < atan2(b.z - dc.y, b.x - dc.x))
+	for pair in [["plaza", ospots], ["junkyard", jspots], ["docks", dspots]]:
 		if pair[1].size() < 8: continue
 		var o_off := _orbit(cam, pl, pair[1], false, 2400)
 		var o_on := _orbit(cam, pl, pair[1], true, 2400)
-		print("[cam92-test] orbit ", pair[0], ": frames with the lens inside geometry: off %d (walls %d, props %d), ON %d (walls %d, props %d); biggest one-frame boom extension: off %.3f m, ON %.3f m" % [o_off.bad, o_off.wall, o_off.prop, o_on.bad, o_on.wall, o_on.prop, o_off.ext, o_on.ext])
+		print("[cam92-test] orbit ", pair[0], ": frames with the lens inside geometry: off %d (walls %d, props %d), ON %d (walls %d, props %d); biggest one-frame boom extension: off %.3f m, ON %.3f m; frames with a surface within 0.17 m ahead of the lens: off %d, ON %d" % [o_off.bad, o_off.wall, o_off.prop, o_on.bad, o_on.wall, o_on.prop, o_off.ext, o_on.ext, o_off.near, o_on.near])
+		_check("orbit %s: no surface right in front of the lens (%d frames)" % [pair[0], o_on.near], o_on.near == 0)
 		_check("orbit %s: the lens is never inside a wall or an unhidden prop (%d frames)" % [pair[0], o_on.bad], o_on.bad == 0)
 		_check("orbit %s: the boom never extends more than 0.12 m in one frame (%.3f)" % [pair[0], o_on.ext], o_on.ext <= 0.12)
 	# after the Plaza clear: the view was left pointing at the sky
