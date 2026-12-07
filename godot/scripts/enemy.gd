@@ -28,6 +28,7 @@ const ScrapBurst := preload("res://scripts/chars/scrap_burst.gd")
 const Device := preload("res://scripts/device.gd")
 const HitReact := preload("res://scripts/chars/hit_react.gd")
 const Foes21 := preload("res://scripts/chars/foes21.gd")
+const E122 := preload("res://scripts/chars/enemy122.gd")
 const A35 := preload("res://scripts/audio35.gd")   # audio35: sound for the recent features
 const _G38Curve := preload("res://scripts/level/difficulty_curve.gd")   # gentle38: per-level difficulty curve
 
@@ -303,6 +304,7 @@ func _burst(late := false) -> void:
 func tick_common(dt: float) -> void:
 	t += dt
 	ticks += 1
+	if ticks == 1: E122.attach(self)     # enemy122: weight, anticipation and squash layer on the mesh
 	if ticks == 1 and cable_on and not is_on_floor(): _cable_attach()
 	if cable and is_on_floor(): _cable_release()
 	_cable_tick()

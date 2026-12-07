@@ -20,6 +20,7 @@ extends RefCounted
 
 const Device := preload("res://scripts/device.gd")
 const ScrapBurst := preload("res://scripts/chars/scrap_burst.gd")
+const E122 := preload("res://scripts/chars/enemy122.gd")
 const HEAVY := 1.8                 # at or above this a hit counts as heavy (wrench 2+, charged shots, slams)
 
 static var off: bool = OS.get_cmdline_user_args().has("--no-hit-react")
@@ -180,6 +181,8 @@ static func death(bot: Node) -> void:
 	if v == "pop" or bot.model == null:
 		# a ledge fall ends in a pop far below: its whistle already said it
 		if not bot.has_meta("hr_fell"): Snd.at("hr_popapart", bot.center(), -4.0, 0.1, 0.05)
+		if v == "pop" and bot.model != null and not bot.has_meta("hr_fell") and E122.pop_tell(bot):
+			FX.stop(bot.kill_stop() * 0.8); return     # enemy122: a squash and swell before the burst
 		bot._burst(); bot.queue_free(); return
 	FX.stop(bot.kill_stop() * 0.8)
 	var m: Node3D = bot.model
