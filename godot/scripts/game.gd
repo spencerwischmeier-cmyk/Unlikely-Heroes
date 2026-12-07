@@ -108,6 +108,11 @@ var _mem_last := 0
 
 func _ready() -> void:
 	set_physics_process(false)
+	# the checks that sample the built world (cam92 spots, react71/inter101 props) must see the same scatter every run:
+	# `--seed=N` pins the global RNG, and these tests imply a seed
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--seed="): seed(int(a.substr(7)))
+		elif a in ["--cam92-test", "--react71-test", "--inter101-test", "--weapon-test"]: seed(112)
 	if not OS.get_cmdline_user_args().has("--mem-log"): return
 	_mem_last = OS.get_static_memory_usage()
 	if _mem_last == 0: _mem_last = 1   # web: no count, mem_mark prints the step names (web/memtest.js --fine)
