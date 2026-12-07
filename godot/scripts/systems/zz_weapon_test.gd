@@ -95,14 +95,19 @@ func _physics_process(dt: float) -> void:
 		"levels": _levels(dt)
 	if step_t >= _dur(CASES[step]) + (SETTLE if CASES[step] != "levels" else 0.0): _check(CASES[step]); _next()
 
-## The level's own life (crowds, gulls, props, ambient actors) is not under test, but it is most of each physics tick, and
-## the test is bounded by physics ticks (about 90 s of them), so on a loaded machine it ran past its timeout. Park the level
-## subtree (`--wt-full` keeps it running): its colliders stay in the physics space, the bots, Vesk, combat and the weapons
-## live under Main and are untouched.
+## The level's own life (crowds, gulls, props, ambient actors) is not under test, but it is most of each tick, and the test
+## is bounded by physics ticks (about 90 s of them), so on a loaded machine it ran past its timeout. Switch the level's
+## per-frame scripts off for the run (`--wt-full` keeps them): colliders stay in the physics space (a PROCESS_MODE_DISABLED
+## subtree would drop them, and bolts would hit nothing), and the bots, Vesk, combat and the weapons live under Main untouched.
 func _quiet_world() -> void:
 	if OS.get_cmdline_user_args().has("--wt-full") or Game.level == null: return
-	Game.level.process_mode = Node.PROCESS_MODE_DISABLED
-	print("[wpn-test] level subtree parked for the run")
+	var n := 0
+	for nd in Game.level.find_children("*", "", true, false):
+		if nd is CollisionObject3D: continue
+		if nd.is_processing() or nd.is_physics_processing(): n += 1
+		nd.set_process(false); nd.set_physics_process(false)
+	Game.level.set_process(false); Game.level.set_physics_process(false)
+	print("[wpn-test] level scripts quiet for the run (%d nodes)" % n)
 
 func _dur(cs: String) -> float:
 	return { lancer = 1.6, vent = 5.0, scatter = 1.6, punch = 1.0, lobber = 3.0, airburst = 2.5, seeker = 3.0, seeker_cycling = 3.0, hive_lock = 4.2, levels = 52.0 }.get(cs, 2.0)
