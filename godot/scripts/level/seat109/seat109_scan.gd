@@ -12,8 +12,9 @@ const WAIT := 120
 const FLOAT_MIN := 0.04
 const FLOAT_MAX := 0.6
 const SINK_MIN := 0.08
-const NAME_SKIP := ["post", "pile", "rail", "decal", "water", "grass", "hazard", "label", "sign", "stripe", "lip", "glow", "bolt", "weld", "shadow", "puddle", "moss", "leaf", "flower", "vine", "rope", "cable", "chain", "wire", "fx", "particle", "spark", "beam", "roots", "stump", "rubble", "scrap", "junk", "heap", "dune", "rock", "boulder", "bush", "dirt", "mud", "ripple", "foam", "cloud", "sky", "star", "life", "pool", "debris", "ivy", "tuft", "hose", "anim", "react", "swing", "event", "sidejobs", "s30", "crew", "dock_bot", "forklift", "washer", "dodger", "enemy", "player", "gondola", "pendant", "bunting", "awning"]
+const NAME_SKIP := ["post", "pile", "rail", "decal", "water", "grass", "hazard", "label", "sign", "stripe", "lip", "glow", "bolt", "weld", "shadow", "puddle", "moss", "leaf", "flower", "vine", "rope", "cable", "chain", "wire", "fx", "particle", "spark", "beam", "roots", "stump", "rubble", "scrap", "junk", "heap", "dune", "rock", "boulder", "bush", "dirt", "mud", "ripple", "foam", "cloud", "sky", "star", "life", "pool", "debris", "ivy", "tuft", "hose", "anim", "swing", "event", "sidejobs", "s30", "crew", "dock_bot", "forklift", "washer", "dodger", "enemy", "player", "gondola", "pendant", "bunting", "awning"]
 var _kw := {}
+var _lowest := {}
 var scan_only := false
 var L: Node
 var _f := 0
@@ -85,7 +86,7 @@ func _skipname(p: String) -> bool:
 	return false
 
 func _visit(n: Node) -> void:
-	if n is StaticBody3D and n.is_in_group("crate"):
+	if n is StaticBody3D and n.is_in_group("crate") and n.get("size") is float:
 		# breakable crates: judge the crate as a whole (box on its spot), never its badges / model pieces
 		var cs: float = n.get("size")
 		var cb := AABB((n as Node3D).global_position + Vector3(-cs * 0.5, 0, -cs * 0.5), Vector3(cs, cs, cs))
@@ -116,10 +117,30 @@ func _visit(n: Node) -> void:
 func _consider(n: Node3D, k: int, wa: AABB, m: Mesh) -> void:
 	if m is PlaneMesh or m is QuadMesh or m is RibbonTrailMesh or m is PointMesh: return
 	var s := wa.size
+	if absf(n.global_transform.basis.y.normalized().y) < 0.99: return   # leaning / lying meshes are pipes, ramps, rotors
+	if n is MeshInstance3D:
+		var em := (n as MeshInstance3D).get_active_material(0)
+		if em is StandardMaterial3D and (em as StandardMaterial3D).emission_enabled: return   # glowing pickups and lamps hover on purpose
 	if s.y >= 2.5 * maxf(s.x, s.z): return   # posts and poles are meant to be planted
 	if s.y < 0.1 or s.y > 3.5 or s.x < 0.15 or s.z < 0.15 or s.x > 4.0 or s.z > 4.0: return
 	if _skipname(str(n.get_path())): _skipped += 1; return
+	if k < 0 and _part_of_bigger(n as MeshInstance3D, wa): return
 	_cand.append({"n": n, "k": k, "wa": wa})
+
+## a piece of a composite prop (wheelbarrow tub, hedge ball on its pot) is held up by its sibling parts: only the
+## lowest piece of such a holder is judged against the floor
+func _part_of_bigger(mi: MeshInstance3D, wa: AABB) -> bool:
+	var p := mi.get_parent()
+	if p == null or p == L or str(p.name).begins_with("Spread_"): return false
+	var id := p.get_instance_id()
+	if not _lowest.has(id):
+		var lo := INF; var cnt := 0
+		for c in p.get_children():
+			if c is MeshInstance3D and (c as MeshInstance3D).mesh != null:
+				cnt += 1
+				lo = minf(lo, ((c as MeshInstance3D).global_transform * (c as MeshInstance3D).mesh.get_aabb()).position.y)
+		_lowest[id] = lo if cnt >= 3 else -INF
+	return wa.position.y > float(_lowest[id]) + 0.03
 
 func _is_floor(co: Object) -> bool:
 	var id := co.get_instance_id()
@@ -250,6 +271,9 @@ func _settle() -> void:
 	for r in _found:
 		var n: Node3D = r.n
 		if not is_instance_valid(n) or r.fixed: continue
+		# only stand-alone pieces (placed straight under the level or a Spread_ group) are slid; parts of a prop
+		# built as a holder with children are left to their builder
+		if r.k < 0 and r.kind == "FLOAT" and not (n.get_parent() == L or str(n.get_parent().name).begins_with("Spread_")): continue
 		var dy: float = -r.amt if r.kind == "FLOAT" else r.amt
 		if r.k >= 0:
 			var mmi := n as MultiMeshInstance3D
