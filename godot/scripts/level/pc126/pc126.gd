@@ -80,5 +80,5 @@ func _widen(g: GeometryInstance3D) -> void:
 	var ne := minf(e * _k, 420.0)
 	g.visibility_range_end = ne
 	g.visibility_range_end_margin = clampf(ne * 0.1, 6.0, 24.0)
-	if _a.has("--pc126-fade"):   # opt-in: untested on a real GPU (dither fade on ~9k pieces); g.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+	if _a.has("--pc126-fade"): g.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF   # opt-in until tested on a real GPU (dither fade on ~9k pieces)
 	_n += 1
