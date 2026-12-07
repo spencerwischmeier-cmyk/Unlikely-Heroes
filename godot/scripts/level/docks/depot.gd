@@ -97,6 +97,7 @@ static func belt(L: Node3D, A: Node3D, id: String, a: Vector3, b: Vector3, width
 			var v := 0.13 if (px % 16) < 3 else 0.2
 			for py in 8: img.set_pixel(px, py, Color(v, v, v * 1.1))
 		var m := StandardMaterial3D.new()
+		img.generate_mipmaps()   # look99
 		m.albedo_texture = ImageTexture.create_from_image(img); m.roughness = 0.8
 		return m) as StandardMaterial3D
 	var mat: StandardMaterial3D = bm.duplicate()

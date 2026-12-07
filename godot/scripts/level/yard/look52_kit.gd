@@ -127,6 +127,7 @@ static func logo_tex(kind: int) -> Texture2D:
 				a = clampf(0.9 - maxf(0.0, wear - 0.45) * 2.6, 0.0, 0.9)
 				if _hash(x, y, 7) < 0.1: a *= 0.5
 			img.set_pixel(x, y, Color(1, 1, 1, a))
+	img.generate_mipmaps()   # look99: without mips these shimmer at range
 	var t := ImageTexture.create_from_image(img)
 	_cache[key] = t
 	return t
@@ -147,6 +148,7 @@ static func streak_tex(variant: int) -> Texture2D:
 			var a := strength * fade * 0.8
 			var c := Color(0.42, 0.2, 0.09).lerp(Color(0.25, 0.12, 0.07), t_)
 			img.set_pixel(x, y, Color(c.r, c.g, c.b, a))
+	img.generate_mipmaps()   # look99: without mips these shimmer at range
 	var t := ImageTexture.create_from_image(img)
 	_cache[key] = t
 	return t
@@ -171,6 +173,7 @@ static func ring_tex(n: int, thick: float, dashed := true) -> Texture2D:
 				a *= 0.7 + 0.3 * _noise(x * 0.3, y * 0.3, 4)
 				if _hash(x, y, 9) < 0.05: a *= 0.3
 			img.set_pixel(x, y, Color(1, 1, 1, a))
+	img.generate_mipmaps()   # look99: without mips these shimmer at range
 	var t := ImageTexture.create_from_image(img)
 	_cache[key] = t
 	return t
@@ -190,6 +193,7 @@ static func chevron_tex() -> Texture2D:
 			var a := 0.0
 			if on_: a = 0.85 * (0.7 + 0.3 * _noise(x * 0.25, y * 0.25, 6)) * (0.35 if _hash(x, y, 2) < 0.07 else 1.0)
 			img.set_pixel(x, y, Color(1, 1, 1, a))
+	img.generate_mipmaps()   # look99: without mips these shimmer at range
 	var t := ImageTexture.create_from_image(img)
 	_cache["chev"] = t
 	return t
@@ -206,6 +210,7 @@ static func soot_tex() -> Texture2D:
 			var a := clampf(1.0 - r, 0.0, 1.0)
 			a = pow(a, 0.8) * (0.8 + 0.4 * _noise(x * 0.3, y * 0.3, 14))
 			img.set_pixel(x, y, Color(0.02, 0.018, 0.016, clampf(a * 0.9, 0.0, 0.88)))
+	img.generate_mipmaps()   # look99: without mips these shimmer at range
 	var t := ImageTexture.create_from_image(img)
 	_cache["soot"] = t
 	return t
@@ -241,6 +246,7 @@ static func crack_tex(seed_: int) -> Texture2D:
 					a2 += rng.randf_range(-0.4, 0.4); p2 += Vector2.from_angle(a2) * 1.5
 					if p2.x < 0 or p2.y < 0 or p2.x >= S or p2.y >= S: break
 					img.set_pixelv(p2, Color(0.9, 0.35, 0.08, 1))
+	img.generate_mipmaps()   # look99: without mips these shimmer at range
 	var t := ImageTexture.create_from_image(img)
 	_cache[key] = t
 	return t
@@ -279,7 +285,7 @@ static func decal_mat(key: String, tex: Texture2D, col: Color, additive := false
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	m.shadow_to_opacity = false
 	m.render_priority = 2
-	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	if additive:
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
