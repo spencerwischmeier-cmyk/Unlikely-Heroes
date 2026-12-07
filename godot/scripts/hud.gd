@@ -1327,6 +1327,7 @@ func _draw_prompt() -> void:
 		key = label.substr(0, sp); label = label.substr(sp).strip_edges()
 	# touch: the interact / hook keys are the on-screen USE button
 	if key in ["E", "Y"] and preload("res://scripts/device.gd").touch(): key = "USE"
+	elif key == "E" and not _pad(): key = preload("res://scripts/pc_settings.gd").label("interact", "E")   # settings: rebound USE key
 	var fs := 22
 	var lw := head.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	var kw := (maxf(34.0, head.get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 18.0) + 12.0) if key != "" else 0.0

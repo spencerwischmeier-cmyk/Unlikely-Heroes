@@ -53,6 +53,9 @@ var look_idle := 9.0
 var mouse_sens := 0.0024
 var pad_sens := 1.0
 var invert_y := false
+var invert_x := false             # settings (scripts/pc_settings.gd): mouse and stick turn the other way
+var base_fov := 58.0              # settings: field of view
+var user_boom := 0.0              # settings: camera distance (close -0.8 / normal 0 / far +1.1 m)
 var aim_assist := true            # controller only: the view slows over a bot and leans onto it while firing
 var assist_strength := 1.0        # settings: 0.5 low, 1 full (as tuned), 1.5 strong
 var shake_t := 0.0                # runs the smooth shake noise
@@ -140,7 +143,7 @@ func _ready() -> void:
 
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		yaw -= e.relative.x * mouse_sens
+		yaw -= e.relative.x * mouse_sens * (-1.0 if invert_x else 1.0)
 		pitch -= e.relative.y * mouse_sens * (-1.0 if invert_y else 1.0)
 		if e.relative.length() > 0.5: look_idle = 0.0
 	elif e is InputEventMouseButton and e.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
@@ -394,7 +397,7 @@ func update(dt: float, p) -> void:
 		if assist_bot: friction = 1.0 - (0.40 if c57 else 0.45) * assist_strength
 	if absf(lx) + absf(ly) > 0.05:
 		look_idle = 0.0
-		yaw -= signf(lx) * pow(absf(lx), curve) * 3.4 * ramp * pad_sens * dt * friction
+		yaw -= signf(lx) * pow(absf(lx), curve) * 3.4 * ramp * pad_sens * dt * friction * (-1.0 if invert_x else 1.0)
 		pitch -= signf(ly) * pow(absf(ly), curve) * 2.4 * pad_sens * dt * (-1.0 if invert_y else 1.0) * friction
 	else:
 		look_idle += dt
@@ -503,15 +506,15 @@ func update(dt: float, p) -> void:
 		_tilt = _spring(_tilt, tilt_to, 4.0, dt)
 		if _r31_on: _r31_frame(dt)
 		pitch_node.rotation = Vector3(pitch + _tilt.x + extra_pitch + R31_PITCH * r31_k, 0, 0)
-		arm.spring_length = _boom(dt, 4.3 - maxf(0.0, pitch) * 2.4 + _zoom.x + extra_boom + R31_BOOM * r31_k + 1.3 * _cele_k)
+		arm.spring_length = _boom(dt, 4.3 - maxf(0.0, pitch) * 2.4 + _zoom.x + extra_boom + user_boom + R31_BOOM * r31_k + 1.3 * _cele_k)
 		if _c92 and target: _c92.fade(dt, self, target)
 	else:
 		if _r31_on: _r31_frame(dt)
 		pitch_node.rotation = Vector3(pitch + extra_pitch + R31_PITCH * r31_k, 0, 0)
-		arm.spring_length = _boom(dt, 4.3 - maxf(0.0, pitch) * 2.4 + extra_boom + R31_BOOM * r31_k)
+		arm.spring_length = _boom(dt, 4.3 - maxf(0.0, pitch) * 2.4 + extra_boom + user_boom + R31_BOOM * r31_k)
 	var speed_fov := clampf((hv.length() - 9.0) / 8.0, 0.0, 1.0) * 8.0
 	fov_kick = lerpf(fov_kick, speed_fov, 1.0 - exp(-4.0 * dt))
-	camera.fov = 58.0 + fov_kick + extra_fov
+	camera.fov = base_fov + fov_kick + extra_fov
 	# shake: smooth layered noise scaled by trauma squared (a jolt that settles, not a random jitter)
 	if shake > 0.0:
 		shake_t += dt

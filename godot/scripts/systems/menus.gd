@@ -6,7 +6,12 @@ extends Node
 ##   shows on normal runs only. It holds the story's opening cutscene until a game is started:
 ##   New Game wipes the save and plays the intro, Continue loads the save and skips it.
 ## Pause menu (Esc / pad Start): Resume, Settings, Moves / bot file / side jobs, Restart from checkpoint, Quit to title.
-## Settings: look sensitivity, invert Y, master / music / sfx / voice volume, subtitles. Saved in
+## Settings (2026-12-07): a tabbed page (GRAPHICS, DISPLAY, AUDIO, CONTROLS with key rebinding, CAMERA, GAMEPLAY) with a
+##   description panel for the focused option; what the graphics / display / camera / key rows do is in scripts/pc_settings.gd
+##   (`--old-settings` brings back the single list below). Q / E or LB / RB switch tabs, RESET TAB, Alt+Enter toggles
+##   borderless. Tests: --settings-test (now also presets, camera, a key swap), --pc-gfx-test (needs a window: every
+##   graphics / display value onto the viewport), --settings-tab=<id> / --settings-focus=<key> for shots.
+## Old settings list: look sensitivity, invert Y, master / music / sfx / voice volume, subtitles. Saved in
 ##   user://settings.cfg. Audio buses "Music", "SFX" and "Voice" are created at runtime if missing
 ##   and Snd's players are routed onto them.
 ## `--continue-test` (headless, --no-title --no-bots): stands Vesk on every checkpoint (is it saved?), puts him back on
@@ -47,6 +52,8 @@ const P39 := preload("res://scripts/systems/progress39.gd")
 const PROGRESS_SIZE := Vector2(1180, 712)
 const MOVES_SIZE := Vector2(1180, 690)
 const SETTINGS_SIZE := Vector2(780, 650)
+const PCS := preload("res://scripts/pc_settings.gd")   # tabbed PC settings (graphics, display, keys...)
+const SETTINGS_PC_SIZE := Vector2(1320, 790)
 
 var settings := { look = 100.0, invert_y = false, aim_assist = 2, master = 100.0, music = 80.0, sfx = 100.0, voice = 100.0, subtitles = true,
 	difficulty = 1, shake = 2, hitstop = 0, sub_size = 0, sub_bg = 0, flashing = 0 }
@@ -105,14 +112,34 @@ var progress_hint: Label
 var progress_head: Control
 var moves_card: Control
 var settings_card: Control
+# tabbed settings page (pc_settings.gd)
+var tab_ids: Array = []        # tab ids shown, in order
+var tab_pages := {}            # tab id -> VBoxContainer of its rows
+var tab_btns := {}             # tab id -> Button
+var tab_first := {}            # tab id -> first focusable row control
+var tab_cur := ""
+static var tab_last := ""      # the tab the page opens on (the last one used)
+var row_tab := {}              # setting key -> tab id
+var info_art: Control          # the right-hand description panel
+var info_key := ""
+var info_note := ""            # one-off line under the description ("R was on DODGER PING: swapped.")
+var bind_btns := {}            # "row:slot" -> Button
+var listening := {}            # { row, slot, t } while waiting for a key to bind
+var fps_label: Label
+var fps_t := 0.0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_ensure_buses()
 	if P39.on: _pad_ui_actions()
+	if PCS.on(): settings.merge(PCS.DEFAULTS)
+	settings_defaults = settings.duplicate()
 	_load_settings()
 	_build_ui()
 	_apply_settings.call_deferred()
+	if PCS.on():
+		(func(): PCS.apply_display(settings, true); PCS.apply_keys()).call_deferred()
+		get_tree().create_timer(1.5, true).timeout.connect(PCS.apply_keys)   # actions some systems add a little later
 	Game.checkpoint_reached.connect(_on_checkpoint)
 	ui_dev = 2 if preload("res://scripts/device.gd").touch() else 0
 	var args := OS.get_cmdline_user_args()
@@ -132,6 +159,7 @@ func _ready() -> void:
 			get_tree().create_timer(a.substr(13).to_float() if a.contains("=") else 1.2).timeout.connect(_moves_test)
 	if args.has("--settings"): get_tree().create_timer(1.2).timeout.connect(func(): open_pause(); _open_settings())
 	if args.has("--settings-test"): get_tree().create_timer(1.2).timeout.connect(_settings_test)
+	if args.has("--pc-gfx-test"): get_tree().create_timer(1.0).timeout.connect(_pc_gfx_test)
 	if args.has("--continue-test"): get_tree().create_timer(2.0).timeout.connect(_continue_test)
 
 ## ux39: this build's ui_accept / ui_cancel carry only Enter / Space / Esc, so pad A never pressed a menu button
@@ -170,6 +198,10 @@ func _load_settings() -> void:
 	# older saves stored aim assist as on/off
 	if settings.aim_assist is bool: settings.aim_assist = 2 if settings.aim_assist else 0
 	for k in CHOICES: settings[k] = clampi(int(settings[k]), 0, (CHOICES[k] as Array).size() - 1)
+	if PCS.on():
+		for k in PCS.CHOICES: settings[k] = clampi(int(settings[k]), 0, (PCS.CHOICES[k] as Array).size() - 1)
+		settings.window_size = str(settings.window_size)
+		PCS.load_keys(cf)
 	_cli_settings()
 
 ## Test overrides: --set-<key>=<value>, e.g. --set-difficulty=spicy, --set-shake=0, --set-look=150 (not saved
@@ -180,9 +212,10 @@ func _cli_settings() -> void:
 		var k := a.substr(6, a.find("=") - 6).replace("-", "_")
 		var v := a.substr(a.find("=") + 1)
 		if not settings.has(k): push_warning("menus: no setting '%s'" % k); continue
-		if CHOICES.has(k):
-			var i: int = (CHOICES[k] as Array).find(v.to_upper())
-			settings[k] = clampi(i if i >= 0 else v.to_int(), 0, (CHOICES[k] as Array).size() - 1)
+		if _opts(k).size() > 0 and k != "window_size":
+			var i: int = _opts(k).find(v.to_upper())
+			settings[k] = clampi(i if i >= 0 else v.to_int(), 0, _opts(k).size() - 1)
+		elif settings[k] is String: settings[k] = v
 		elif settings[k] is bool: settings[k] = v in ["1", "on", "true", "yes"]
 		else: settings[k] = v.to_float()
 		print("[settings] %s = %s" % [k, settings[k]])
@@ -192,6 +225,7 @@ func _cli_settings() -> void:
 func _save_settings() -> void:
 	var cf := ConfigFile.new()
 	for k in settings: cf.set_value("settings", k, settings[k])
+	if PCS.on(): PCS.save_keys(cf)
 	cf.save(SETTINGS_PATH)
 
 static func _db(pct: float) -> float:
@@ -224,10 +258,19 @@ func _apply_settings() -> void:
 	if Game.difficulty != int(settings.difficulty):
 		Game.difficulty = int(settings.difficulty)
 		if Game.combat and Game.combat.has_method("apply_difficulty"): Game.combat.apply_difficulty()
+	if PCS.on(): PCS.apply(settings, get_tree())
 	_route_snd()
 
 func _process(dt: float) -> void:
 	ui_t += dt
+	if fps_label:
+		fps_label.visible = PCS.on() and bool(settings.get("show_fps", false))
+		fps_t -= dt
+		if fps_label.visible and fps_t <= 0.0:
+			fps_t = 0.5
+			fps_label.text = "%d FPS  ·  %.1f ms" % [Engine.get_frames_per_second(), 1000.0 / maxf(1.0, Engine.get_frames_per_second())]
+	if not listening.is_empty(): listening.t += dt
+	if state == "settings" and info_art: info_art.queue_redraw()
 	if new_armed > 0.0:
 		new_armed -= dt
 		if new_armed <= 0.0 or (state == "title" and not new_btn.has_focus() and not _touch()): _disarm_new()
@@ -251,7 +294,13 @@ func _process(dt: float) -> void:
 		title_cam.look_at(Vector3(4, 8, 6))
 
 func _input(e: InputEvent) -> void:
+	if not listening.is_empty():
+		_listen_input(e); get_viewport().set_input_as_handled(); return
 	if e.is_echo(): return
+	if state == "settings" and not tab_ids.is_empty() and _tab_input(e): get_viewport().set_input_as_handled(); return
+	# Alt+Enter: windowed <-> borderless, anywhere (saved like the DISPLAY tab's WINDOW MODE)
+	if PCS.on() and PCS.pc() and e is InputEventKey and e.pressed and (e as InputEventKey).alt_pressed and (e as InputEventKey).keycode in [KEY_ENTER, KEY_KP_ENTER]:
+		_set_opt("window_mode", 0 if int(settings.window_mode) != 0 else 1); _save_settings(); get_viewport().set_input_as_handled(); return
 	if ux: _track_device(e)
 	if e.is_action_pressed("pause"):
 		match state:
@@ -277,6 +326,9 @@ func _input(e: InputEvent) -> void:
 func _notification(what: int) -> void:
 	# alt-tab / clicking another window always frees the mouse
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	# settings: AUDIO IN BACKGROUND off mutes the game while another window is in front
+	if PCS.on() and not bool(settings.get("bg_audio", true)) and what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_FOCUS_IN]:
+		AudioServer.set_bus_mute(0, what == NOTIFICATION_APPLICATION_FOCUS_OUT or settings.master <= 0.5)
 
 func _can_pause() -> bool:
 	return not Game.input_locked and not get_tree().paused and Game.player != null
@@ -416,17 +468,29 @@ func _open_settings() -> void:
 	elif state == "pause": pause_root.visible = false
 	state = "settings"
 	settings_root.visible = true
-	_fit(SETTINGS_SIZE, settings_card)
+	_fit(SETTINGS_PC_SIZE if not tab_ids.is_empty() else SETTINGS_SIZE, settings_card)
 	_sync_rows()
 	var first := "difficulty"
 	for a in OS.get_cmdline_user_args(): if a.begins_with("--settings-focus="): first = a.substr(17)   # test shots
 	var fc: Control = setting_rows.get(first, setting_rows.difficulty).ctl
-	fc.grab_focus()
+	if not tab_ids.is_empty():
+		fc = setting_rows.get(first, setting_rows.difficulty).ctl
+		var want: String = tab_last if tab_last in tab_ids else tab_ids[0]
+		if not setting_rows.has(first): first = "difficulty"
+		if first != "difficulty": want = row_tab.get(first, want)
+		for a in OS.get_cmdline_user_args(): if a.begins_with("--settings-tab="): want = a.substr(15)
+		PCS.apply_keys(); _sync_binds()
+		_show_tab(want if want in tab_ids else tab_ids[0], first == "difficulty")
+		if first != "difficulty": fc.grab_focus()
+		var fo := get_viewport().gui_get_focus_owner()
+		if fo: fc = fo
+	else: fc.grab_focus()
 	# the card was hidden until now: scroll the focused row into view once it is laid out
 	get_tree().process_frame.connect(func(): if fc.has_focus(): settings_scroll.ensure_control_visible(fc), CONNECT_ONE_SHOT)
 	Snd.play("ui_select", -6)
 
 func _close_settings() -> void:
+	listening = {}
 	_save_settings()
 	settings_root.visible = false
 	state = settings_from
@@ -439,15 +503,22 @@ func _close_settings() -> void:
 func _sync_rows() -> void:
 	for k in setting_rows:
 		var r: Dictionary = setting_rows[k]
-		if r.ctl is HSlider: (r.ctl as HSlider).set_value_no_signal(settings[k]); r.val.text = "%d%%" % int(settings[k])
-		elif CHOICES.has(k):
-			(r.ctl as Button).text = CHOICES[k][int(settings[k])]; (r.ctl as Button).queue_redraw()
+		if r.ctl is HSlider: (r.ctl as HSlider).set_value_no_signal(settings[k]); r.val.text = (SLIDER_FMT.get(k, "%d%%") as String) % int(settings[k])
+		elif _opts(k).size() > 0:
+			(r.ctl as Button).text = _opts(k)[_idx(k)]; (r.ctl as Button).queue_redraw()
+			(r.ctl as Button).disabled = k == "window_size" and int(settings.get("window_mode", 0)) != 0
+			if (r.ctl as Button).disabled: (r.ctl as Button).text = "SCREEN SIZE"
 			r.val.text = ""
 			if CHOICE_HINTS.has(k) and settings_hint: settings_hint.text = CHOICE_HINTS[k][int(settings[k])]
+		elif r.get("toggle", false): (r.ctl as Button).text = "ON" if settings[k] else "OFF"; (r.ctl as Button).queue_redraw(); r.val.text = ""
 		else: (r.ctl as CheckButton).set_pressed_no_signal(settings[k]); r.val.text = "ON" if settings[k] else "OFF"
 
 func _set_opt(k: String, v) -> void:
 	settings[k] = v
+	if PCS.on():
+		if k == "gfx_preset": PCS.set_preset(settings, int(v))
+		elif k in PCS.PRESET_ROWS: settings.gfx_preset = PCS.match_preset(settings)
+		if k in ["window_mode", "window_size", "vsync", "fps_cap"]: PCS.apply_display(settings)
 	_sync_rows()
 	_apply_settings()
 	if k in ["sfx", "master"]: Snd.play("ui_move", -4, 0.0, 0.08)
@@ -476,12 +547,15 @@ func _settings_test() -> void:
 	print("[settings-test] applied: difficulty %d max_hull %s shake x%.1f flash reduced %s hitstop reduced %s assist %s subs large %s" % [Game.difficulty,
 		Game.combat.max_hull if Game.combat else "-", Game.shake_scale, Game.reduce_flash, Game.hitstop_reduced,
 		Game.cam.assist_strength if Game.cam else "-", Game.hud.sub_large if Game.hud else "-"])
+	if PCS.on(): _pc_settings_test()
 	var keep := settings.duplicate()
+	var keep_keys := PCS.keys.duplicate(true)
 	_close_settings()
 	for k in CHOICE_DEFAULTS: settings[k] = CHOICE_DEFAULTS[k]
 	_load_settings()
 	var same := true
 	for k in keep: if keep[k] != settings[k]: same = false; print("[settings-test] reload mismatch ", k, " ", keep[k], " vs ", settings[k])
+	if PCS.on() and str(keep_keys) != str(PCS.keys): same = false; print("[settings-test] reload mismatch keys ", keep_keys, " vs ", PCS.keys)
 	print("[settings-test] saved and reloaded ok: ", same)
 	# leave the player's real settings file as it was found
 	if old_file.is_empty(): DirAccess.remove_absolute(ProjectSettings.globalize_path(SETTINGS_PATH))
@@ -624,6 +698,11 @@ func _build_ui() -> void:
 	if bh < 58.0: pause_buttons.add_theme_constant_override("separation", 4)
 	for b in pause_buttons.get_children(): (b as Control).custom_minimum_size = Vector2(440, bh)
 	# ---- settings ----
+	if PCS.on():
+		_build_settings_pc()
+		_build_moves()
+		if P39.on: _build_progress()
+		return
 	settings_root = Control.new(); _full(settings_root); settings_root.visible = false; layer.add_child(settings_root)
 	var dim2 := ColorRect.new(); dim2.color = Color(0.0, 0.02, 0.05, 0.65); _full(dim2); dim2.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	settings_root.add_child(dim2)
@@ -695,9 +774,9 @@ func _focus_box() -> StyleBoxFlat:
 	s.set_corner_radius_all(8); s.expand_margin_left = 6; s.expand_margin_right = 6; s.expand_margin_top = 4; s.expand_margin_bottom = 4
 	return s
 
-func _slider_row(parent: Control, key: String, text: String, lo: float, hi: float) -> void:
+func _slider_row(parent: Control, key: String, text: String, lo: float, hi: float, stp := 5.0) -> void:
 	var h := _row(parent, text)
-	var s := HSlider.new(); s.min_value = lo; s.max_value = hi; s.step = 5; s.custom_minimum_size = Vector2(260, 34)
+	var s := HSlider.new(); s.min_value = lo; s.max_value = hi; s.step = stp; s.custom_minimum_size = Vector2(300 if PCS.on() else 260, 34)
 	s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	s.focus_mode = Control.FOCUS_ALL
 	var track := StyleBoxFlat.new(); track.bg_color = Color(0.1, 0.18, 0.26); track.set_corner_radius_all(5)
@@ -711,6 +790,7 @@ func _slider_row(parent: Control, key: String, text: String, lo: float, hi: floa
 	h.add_child(v)
 	s.value_changed.connect(func(x): _set_opt(key, x))
 	s.mouse_entered.connect(func(): s.grab_focus())
+	s.focus_entered.connect(_info_for.bind(key))
 	setting_rows[key] = { ctl = s, val = v }
 
 func _section(parent: Control, text: String) -> void:
@@ -729,13 +809,16 @@ func _choice_row(parent: Control, key: String, text: String) -> void:
 	b.draw.connect(func():
 		var foc := b.has_focus()
 		var r := Rect2(Vector2(4, 4), b.size - Vector2(8, 8))
-		HD.panel(b, r, GOLD if foc else CYAN, 10, 0.0, 1.0)
+		HD.panel(b, r, GOLD if foc else CYAN, 10, 0.0, 0.45 if b.disabled else 1.0)
 		var cy := r.get_center().y
 		HD.text(b, font, Vector2(r.position.x + 20, cy + 8), "<", 24, Color(GOLD if foc else CYAN, 0.9), 0, 5)
 		HD.text(b, font, Vector2(r.end.x - 20, cy + 8), ">", 24, Color(GOLD if foc else CYAN, 0.9), 2, 5)
 		HD.text(b, font, Vector2(r.get_center().x, cy + 8), b.text, 22, Color(1, 0.9, 0.55) if foc else Color(0.9, 0.96, 1.0), 1, 5))
-	var n: int = (CHOICES[key] as Array).size()
-	var step := func(d: int): _set_opt(key, posmod(int(settings[key]) + d, n))
+	var step := func(d: int):
+		if b.disabled: return
+		var n: int = _opts(key).size()
+		var i := posmod(_idx(key) + d, n)
+		_set_opt(key, _opts(key)[i] if key == "window_size" else i)
 	b.gui_input.connect(func(ev: InputEvent):
 		if ev.is_action_pressed("ui_left") and not ev.is_echo(): step.call(-1); b.accept_event()
 		elif ev.is_action_pressed("ui_right") and not ev.is_echo(): step.call(1); b.accept_event()
@@ -744,6 +827,7 @@ func _choice_row(parent: Control, key: String, text: String) -> void:
 			b.grab_focus(); step.call(-1 if ev.position.x < b.size.x / 3.0 else 1); b.accept_event())
 	b.pressed.connect(func(): step.call(1))   # keys / pad accept (mouse and touch are taken above)
 	b.focus_entered.connect(func(): b.queue_redraw(); if CHOICE_HINTS.has(key) and settings_hint: settings_hint.text = CHOICE_HINTS[key][int(settings[key])])
+	b.focus_entered.connect(_info_for.bind(key))
 	b.focus_exited.connect(b.queue_redraw)
 	b.mouse_entered.connect(func(): b.grab_focus())
 	h.add_child(b)
@@ -759,6 +843,7 @@ func _check_row(parent: Control, key: String, text: String) -> void:
 	h.add_child(v)
 	c.toggled.connect(func(on): _set_opt(key, on))
 	c.mouse_entered.connect(func(): c.grab_focus())
+	c.focus_entered.connect(_info_for.bind(key))
 	setting_rows[key] = { ctl = c, val = v }
 
 # ---------------------------------------------------------------- pause screen art
@@ -937,6 +1022,8 @@ const BOTS := [
 	["crane", "CRANE BOT", Color(1.0, 0.35, 0.3), "Leave the red ring before the magnet drops, and wrench its Scrap Rollers back into the crane for big damage."],
 ]
 ## per device: keyboard, pad, touch
+## the action whose bound key the moves page shows for a KEYS entry (settings key bindings)
+const KEY_ACTIONS := { jump = "jump", dash = "dash", melee = "melee", hook = "hook", ping = "dodger_ping", fire = "fire" }
 const KEYS := {
 	jump = ["Space", "A", "JUMP"], dash = ["Shift", "B", "DASH"], melee = ["F", "X", "HIT"], hook = ["E", "Y", "USE"],
 	ping = ["R", "RB", "PING"], stick = ["A / D", "L-STICK", "STICK"], fire = ["CLICK", "RT", "FIRE"],
@@ -1064,6 +1151,7 @@ func _draw_move_row(row: Control, m: Array) -> void:
 		var s: String = t
 		if s.begins_with("@"):
 			var k: String = KEYS[s.substr(1)][moves_dev]
+			if moves_dev == 0 and PCS.on() and KEY_ACTIONS.has(s.substr(1)): k = PCS.label(KEY_ACTIONS[s.substr(1)], k)
 			var kw := 36.0 if pad and k in ["A", "B", "X", "Y"] else maxf(34.0, font.get_string_size(k, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 18.0)
 			parts.append([true, k, kw]); w += kw + 10
 		else:
@@ -1381,7 +1469,10 @@ func _hint(kb: String, pad: String, touch: String) -> String:
 
 func _refresh_hints() -> void:
 	if title_hint: title_hint.text = _hint("Arrows / W S to choose    Enter to select", "D-pad / stick to choose    A to select    B to go back", "Tap a button to pick it")
-	if settings_keys: settings_keys.text = _hint("Up / down to choose    left / right to change    Esc to go back",
+	if settings_keys and not tab_ids.is_empty(): settings_keys.text = _hint("Up / down to choose    Left / right to change\nQ / E to switch tabs    Esc to go back",
+		"Up / down to choose    Left / right to change\nLB / RB to switch tabs    B to go back",
+		"Tap a value to change it (its left end steps back)\nTap a tab to switch    BACK when done")
+	elif settings_keys: settings_keys.text = _hint("Up / down to choose    left / right to change    Esc to go back",
 		"Up / down to choose    left / right to change    B to go back",
 		"Tap a value to change it (its left end steps back)    Drag to scroll    BACK when done")
 	if state == "moves": _moves_show(moves_tab)
@@ -1477,3 +1568,479 @@ func _continue_test() -> void:
 	print("[continue-test] %s: %d checkpoints, %d failed" % ["ALL PASS" if fails == 0 else "FAILED", cps.size(), fails])
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Game.SAVE_PATH))
 	get_tree().quit(0 if fails == 0 else 1)
+
+# ---------------------------------------------------------------- tabbed PC settings (pc_settings.gd)
+const SLIDER_FMT := { fov = "%d°", brightness = "%d%%" }
+var settings_defaults := {}
+var row_label := {}             # setting key -> its row title (for the info panel)
+var reset_btn: Button
+
+## the values a choice row cycles through ([] for sliders and switches)
+func _opts(k: String) -> Array:
+	if CHOICES.has(k): return CHOICES[k]
+	if not PCS.on(): return []
+	if k == "window_size": return PCS.sizes()
+	if PCS.CHOICES.has(k): return PCS.CHOICES[k]
+	return []
+
+func _idx(k: String) -> int:
+	if k == "window_size": return maxi(0, PCS.sizes().find(str(settings.window_size)))
+	return int(settings[k])
+
+func _tabs_wanted() -> Array:
+	var t: Array = []
+	if PCS.pc(): t.append_array([["graphics", "GRAPHICS", "bloom"], ["display", "DISPLAY", "play"]])
+	t.append(["audio", "AUDIO", "chat"])
+	t.append(["controls", "CONTROLS", "sliders"])
+	t.append(["camera", "CAMERA", "vesk"])
+	t.append(["gameplay", "GAMEPLAY", "flag"])
+	# (OS.get_cmdline_user_args() --settings-all-tabs shows graphics / display in headless tests too)
+	if not PCS.pc() and OS.get_cmdline_user_args().has("--settings-all-tabs"):
+		t.push_front(["display", "DISPLAY", "play"]); t.push_front(["graphics", "GRAPHICS", "bloom"])
+	return t
+
+func _build_settings_pc() -> void:
+	var W := SETTINGS_PC_SIZE
+	settings_root = Control.new(); _full(settings_root); settings_root.visible = false; layer.add_child(settings_root)
+	var dim := ColorRect.new(); dim.color = Color(0.0, 0.02, 0.05, 0.7); _full(dim); dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	settings_root.add_child(dim)
+	var card := Control.new(); _center(card, W); settings_root.add_child(card); settings_card = card
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.draw.connect(_draw_settings_card.bind(card))
+	# tabs (click, Q / E, LB / RB)
+	var tabs := _tabs_wanted()
+	var tw := 142.0
+	var tx := W.x - 74.0 - tabs.size() * (tw + 6.0)
+	for i in tabs.size():
+		var t: Array = tabs[i]
+		var b := Button.new(); b.focus_mode = Control.FOCUS_NONE
+		b.position = Vector2(tx + i * (tw + 6.0), 24); b.size = Vector2(tw, 56)
+		var e := StyleBoxEmpty.new()
+		for c in ["normal", "hover", "focus", "pressed", "hover_pressed"]: b.add_theme_stylebox_override(c, e)
+		b.set_meta("label", t[1]); b.set_meta("icon", t[2])
+		b.draw.connect(_draw_tab.bind(b, t[0]))
+		b.mouse_entered.connect(b.queue_redraw); b.mouse_exited.connect(b.queue_redraw)
+		b.pressed.connect(func(): _show_tab(t[0]); Snd.play("ui_move", -6, 0.0, 0.05))
+		card.add_child(b)
+		tab_ids.append(t[0]); tab_btns[t[0]] = b
+	# rows
+	var scroll := ScrollContainer.new(); scroll.position = Vector2(40, 112); scroll.size = Vector2(812, 574)
+	scroll.follow_focus = true; scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	card.add_child(scroll); settings_scroll = scroll
+	var vb := scroll.get_v_scroll_bar(); vb.custom_minimum_size.x = 14
+	var trk := StyleBoxFlat.new(); trk.bg_color = Color(0.1, 0.18, 0.26, 0.8); trk.set_corner_radius_all(7)
+	var grb := StyleBoxFlat.new(); grb.bg_color = Color(CYAN, 0.75); grb.set_corner_radius_all(7)
+	var grh := grb.duplicate(); grh.bg_color = GOLD
+	vb.add_theme_stylebox_override("scroll", trk)
+	for k in ["grabber", "grabber_highlight", "grabber_pressed"]: vb.add_theme_stylebox_override(k, grh if k != "grabber" else grb)
+	var holder := VBoxContainer.new(); holder.size_flags_horizontal = Control.SIZE_EXPAND_FILL; scroll.add_child(holder)
+	for t in tabs:
+		var page := VBoxContainer.new(); page.add_theme_constant_override("separation", 9)
+		page.size_flags_horizontal = Control.SIZE_EXPAND_FILL; page.visible = false
+		var pad := MarginContainer.new(); pad.add_theme_constant_override("margin_left", 14); pad.add_theme_constant_override("margin_top", 8)
+		pad.add_theme_constant_override("margin_bottom", 8); pad.add_theme_constant_override("margin_right", 10)
+		pad.add_child(page); holder.add_child(pad); pad.visible = false
+		tab_pages[t[0]] = page
+		_fill_tab(t[0], page)
+	# info panel
+	info_art = Control.new(); info_art.position = Vector2(872, 112); info_art.size = Vector2(W.x - 872 - 40, 574)
+	info_art.mouse_filter = Control.MOUSE_FILTER_IGNORE; card.add_child(info_art)
+	info_art.draw.connect(_draw_info)
+	# footer
+	var back := _button("BACK", _close_settings, "home"); back.position = Vector2(34, 704); back.size = Vector2(270, 60)
+	back.custom_minimum_size = Vector2(270, 60); card.add_child(back)
+	reset_btn = _button("RESET TAB", _reset_tab, "restart"); reset_btn.position = Vector2(326, 704); reset_btn.size = Vector2(310, 60)
+	reset_btn.custom_minimum_size = Vector2(310, 60); card.add_child(reset_btn)
+	var sh := _label(16, Color(0.8, 0.88, 0.95, 0.75), false)
+	sh.position = Vector2(860, 708); sh.size = Vector2(W.x - 860 - 46, 56); sh.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	sh.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; sh.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	card.add_child(sh); settings_keys = sh
+	sh.text = "Up / down to choose    Left / right to change\nQ / E to switch tabs    Esc to go back"
+	# frame-rate readout (DISPLAY > SHOW FPS)
+	fps_label = _label(15, Color(0.75, 1.0, 0.6), true); fps_label.add_theme_constant_override("outline_size", 6)
+	fps_label.anchor_left = 1.0; fps_label.anchor_right = 1.0; fps_label.offset_left = -260; fps_label.offset_right = -10
+	fps_label.offset_top = 2; fps_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; fps_label.visible = false
+	layer.add_child(fps_label)
+
+func _fill_tab(id: String, p: VBoxContainer) -> void:
+	match id:
+		"graphics":
+			_choice_row(p, "gfx_preset", "QUALITY PRESET")
+			_section(p, "DETAIL")
+			_choice_row(p, "shadows", "SHADOWS")
+			_choice_row(p, "aa", "ANTI-ALIASING")
+			_choice_row(p, "render_scale", "RENDER SCALE")
+			_choice_row(p, "upscaler", "UPSCALER")
+			_choice_row(p, "gi", "GLOBAL ILLUMINATION")
+			_choice_row(p, "ao", "AMBIENT OCCLUSION")
+			_choice_row(p, "vfog", "VOLUMETRIC FOG")
+			_choice_row(p, "ssr", "REFLECTIONS")
+			_choice_row(p, "bloom", "BLOOM")
+			_choice_row(p, "aniso", "TEXTURE FILTERING")
+			_choice_row(p, "lod", "LEVEL OF DETAIL")
+		"display":
+			_choice_row(p, "window_mode", "WINDOW MODE")
+			_choice_row(p, "window_size", "WINDOW SIZE")
+			_choice_row(p, "vsync", "VSYNC")
+			_choice_row(p, "fps_cap", "FRAME RATE LIMIT")
+			_slider_row(p, "brightness", "BRIGHTNESS", 50, 150)
+			_toggle_row(p, "show_fps", "SHOW FPS")
+		"audio":
+			_slider_row(p, "master", "MASTER VOLUME", 0, 100)
+			_slider_row(p, "music", "MUSIC VOLUME", 0, 100)
+			_slider_row(p, "sfx", "EFFECTS VOLUME", 0, 100)
+			_slider_row(p, "voice", "VOICE VOLUME", 0, 100)
+			_toggle_row(p, "bg_audio", "AUDIO IN BACKGROUND")
+		"controls":
+			_section(p, "LOOK")
+			_slider_row(p, "look", "MOUSE SENSITIVITY", 20, 250)
+			_slider_row(p, "pad_look", "STICK SENSITIVITY", 20, 250)
+			_toggle_row(p, "invert_x", "INVERT LOOK X")
+			_toggle_row(p, "invert_y", "INVERT LOOK Y")
+			_choice_row(p, "aim_assist", "AIM ASSIST")
+			if not preload("res://scripts/device.gd").touch() or OS.get_cmdline_user_args().has("--settings-all-tabs"):
+				_section(p, "KEY BINDINGS")
+				var hh := HBoxContainer.new(); hh.add_theme_constant_override("separation", 12); p.add_child(hh)
+				for c in [["ACTION", 290], ["PRIMARY", 150], ["SECONDARY", 150], ["PAD", 90]]:
+					var l := _label(15, Color(0.75, 0.88, 1.0, 0.7)); l.text = c[0]; l.custom_minimum_size = Vector2(c[1], 0)
+					if c[0] != "ACTION": l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+					hh.add_child(l)
+				for b in PCS.BINDS: _bind_row(p, b[0], b[1])
+		"camera":
+			_slider_row(p, "fov", "FIELD OF VIEW", 50, 80, 1)
+			_choice_row(p, "cam_dist", "CAMERA DISTANCE")
+			_toggle_row(p, "recenter", "AUTO-CENTER CAMERA")
+			_choice_row(p, "shake", "SCREEN SHAKE")
+		"gameplay":
+			_choice_row(p, "difficulty", "DIFFICULTY")
+			_section(p, "ACCESSIBILITY")
+			_toggle_row(p, "subtitles", "SUBTITLES")
+			_choice_row(p, "sub_size", "SUBTITLE SIZE")
+			_choice_row(p, "sub_bg", "SUBTITLE BACKING")
+			_choice_row(p, "hitstop", "HIT-STOP / SLOW-MO")
+			_choice_row(p, "flashing", "FLASHING LIGHTS")
+	for k in setting_rows:
+		if row_tab.has(k): continue
+		row_tab[k] = id
+		var ctl: Control = setting_rows[k].ctl
+		var h := ctl.get_parent() as HBoxContainer
+		row_label[k] = (h.get_child(0) as Label).text
+		_hot(h)
+		if not tab_first.has(id): tab_first[id] = ctl
+	for k in bind_btns:
+		var row: String = k.get_slice(":", 0)
+		if not row_tab.has("bind:" + row):
+			row_tab["bind:" + row] = id
+			if not tab_first.has(id): tab_first[id] = bind_btns[k]
+
+## a row lights up behind while one of its controls has the focus
+func _hot(h: Control) -> void:
+	h.draw.connect(func():
+		var fo := h.get_viewport().gui_get_focus_owner() if h.is_inside_tree() else null
+		if fo and h.is_ancestor_of(fo):
+			var sb := StyleBoxFlat.new(); sb.bg_color = Color(1.0, 0.75, 0.3, 0.08); sb.border_color = Color(GOLD, 0.35)
+			sb.set_border_width_all(0); sb.border_width_left = 4; sb.set_corner_radius_all(8)
+			h.draw_style_box(sb, Rect2(Vector2(-10, -3), h.size + Vector2(14, 6))))
+
+func _show_tab(id: String, focus_first := true) -> void:
+	if not id in tab_ids: return
+	listening = {}
+	tab_cur = id; tab_last = id
+	for t in tab_ids:
+		(tab_pages[t] as Control).visible = t == id
+		(tab_pages[t] as Control).get_parent().visible = t == id
+		(tab_btns[t] as Button).queue_redraw()
+	settings_scroll.scroll_vertical = 0
+	if focus_first and tab_first.has(id): (tab_first[id] as Control).grab_focus()
+	info_note = ""
+	if info_art: info_art.queue_redraw()
+
+func _tab_input(e: InputEvent) -> bool:
+	var d := 0
+	if e is InputEventKey and e.pressed:
+		var pk := (e as InputEventKey).physical_keycode
+		if pk == KEY_Q: d = -1
+		elif pk == KEY_E: d = 1
+	elif e is InputEventJoypadButton and e.pressed:
+		var bi := (e as InputEventJoypadButton).button_index
+		if bi == JOY_BUTTON_LEFT_SHOULDER: d = -1
+		elif bi == JOY_BUTTON_RIGHT_SHOULDER: d = 1
+	if d == 0: return false
+	_show_tab(tab_ids[posmod(tab_ids.find(tab_cur) + d, tab_ids.size())])
+	Snd.play("ui_move", -6, 0.0, 0.05)
+	return true
+
+func _info_for(k: String) -> void:
+	info_key = k; info_note = ""
+	if info_art: info_art.queue_redraw()
+	if tab_pages.has(tab_cur):
+		for c in (tab_pages[tab_cur] as Control).get_children(): (c as CanvasItem).queue_redraw()
+
+func _reset_tab() -> void:
+	for k in row_tab:
+		if row_tab[k] != tab_cur or not settings_defaults.has(k): continue
+		settings[k] = settings_defaults[k]
+	if tab_cur == "controls": PCS.reset_keys(); _sync_binds()
+	if tab_cur == "graphics": settings.gfx_preset = PCS.match_preset(settings)
+	if tab_cur == "display": PCS.apply_display(settings)
+	_sync_rows(); _apply_settings()
+	info_note = "%s set back to its defaults." % (tab_btns[tab_cur] as Button).get_meta("label")
+	Snd.play("ui_select", -6)
+
+## the header: badge, title, the Q / E (LB / RB) caps either side of the tabs, a rule under them
+func _draw_settings_card(c: Control) -> void:
+	HD.panel(c, Rect2(Vector2(6, 6), c.size - Vector2(12, 12)), CYAN, 22)
+	var bc := Vector2(66, 54)
+	HD.badge(c, bc, 26, GOLD)
+	HD.icon(c, "sliders", bc, 15, GOLD.lightened(0.2))
+	HD.text(c, font, Vector2(102, 68), "SETTINGS", 34, Color(1, 0.8, 0.35), 0, 8)
+	if tab_ids.size() > 1:
+		var b0 := tab_btns[tab_ids[0]] as Button
+		var b1 := tab_btns[tab_ids[-1]] as Button
+		var pad := ui_dev == 1
+		if ui_dev != 2:
+			HD.keycap(c, Vector2(b0.position.x - 26, 52), "LB" if pad else "Q", pad)
+			HD.keycap(c, Vector2(b1.position.x + b1.size.x + 26, 52), "RB" if pad else "E", pad)
+	c.draw_line(Vector2(34, 96), Vector2(c.size.x - 34, 96), Color(CYAN, 0.35), 2.0)
+	c.draw_line(Vector2(34, 694), Vector2(c.size.x - 34, 694), Color(CYAN, 0.25), 2.0)
+
+func _draw_tab(b: Button, id: String) -> void:
+	var cur := id == tab_cur
+	var hov := b.is_hovered()
+	var r := Rect2(Vector2(3, 4), b.size - Vector2(6, 8))
+	var acc := GOLD if cur else CYAN
+	HD.panel(b, r, acc, 10, 0.1, 1.0 if cur or hov else 0.6,
+		HD.PANEL_TOP.lerp(Color(0.6, 0.4, 0.1, 0.97), 1.0 if cur else 0.0), HD.PANEL_BOT.lerp(Color(0.3, 0.17, 0.03, 0.97), 1.0 if cur else 0.0))
+	var cy := r.get_center().y
+	HD.icon(b, str(b.get_meta("icon")), Vector2(r.position.x + 22, cy), 9, acc.lightened(0.2), 1.0 if cur else 0.75)
+	HD.text(b, font, Vector2(r.position.x + 38, cy + 7), str(b.get_meta("label")), 18, Color(1, 0.95, 0.8) if cur else Color(0.8, 0.9, 1.0, 0.85), 0, 5)
+	if cur: b.draw_rect(Rect2(r.position.x + 18, r.end.y + 1, r.size.x - 36, 3), GOLD)
+
+## the right-hand panel: what the focused option does, what it costs, and a little about this PC
+func _draw_info() -> void:
+	var ci := info_art
+	var r := Rect2(Vector2.ZERO, ci.size)
+	HD.panel(ci, r, CYAN, 18, 0.0, 0.95)
+	var x0 := 26.0
+	var w := r.size.x - 52.0
+	var k := info_key
+	var title := ""
+	var desc := ""
+	var cost := ""
+	if not listening.is_empty():
+		title = "PRESS A KEY"
+		desc = "Press the key or mouse button for %s.\n\nBackspace clears this slot.  Esc cancels." % PCS._row(listening.row)[1]
+	elif k.begins_with("bind:"):
+		var row := PCS._row(k.substr(5))
+		title = row[1]
+		desc = "Click a slot or press Enter on it, then press the new key or mouse button. A key another action uses swaps over to it.\n\nController: %s" % PCS.PAD.get(k.substr(5), "-")
+	elif k != "":
+		title = row_label.get(k, k)
+		var inf: Array = PCS.INFO.get(k, ["", ""])
+		desc = inf[0]; cost = inf[1]
+		if CHOICE_HINTS.has(k): desc = (desc + "\n\n" if desc != "" else "") + _opts(k)[int(settings[k])] + ": " + CHOICE_HINTS[k][int(settings[k])]
+	HD.text(ci, font, Vector2(x0, 50), title, 26, GOLD, 0, 6)
+	ci.draw_line(Vector2(x0, 66), Vector2(r.end.x - 26, 66), Color(CYAN, 0.35), 2.0)
+	var y := 98.0
+	if desc != "":
+		ci.draw_multiline_string_outline(body, Vector2(x0, y), desc, HORIZONTAL_ALIGNMENT_LEFT, w, 19, -1, 4, HD.INK)
+		ci.draw_multiline_string(body, Vector2(x0, y), desc, HORIZONTAL_ALIGNMENT_LEFT, w, 19, -1, Color(0.9, 0.96, 1.0))
+		var lines := body.get_multiline_string_size(desc, HORIZONTAL_ALIGNMENT_LEFT, w, 19).y
+		y += lines + 16
+	if cost != "":
+		var cc := { "LOW": Color(0.55, 1.0, 0.55), "MEDIUM": GOLD, "HIGH": Color(1.0, 0.5, 0.35), "VARIES": CYAN }.get(cost, CYAN) as Color
+		var lw := HD.text(ci, font, Vector2(x0, y + 8), "PERFORMANCE COST", 16, Color(0.8, 0.88, 1.0, 0.8), 0, 4)
+		var pr := Rect2(x0 + lw + 14, y - 12, font.get_string_size(cost, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 26, 28)
+		HD.panel(ci, pr, cc, 14, 0.0)
+		HD.text(ci, font, Vector2(pr.get_center().x, y + 8), cost, 17, cc.lightened(0.3), 1, 4)
+		y += 44
+	if k == "gfx_preset":
+		# what the preset sets, row by row
+		for rk in PCS.PRESET_ROWS:
+			HD.text(ci, body, Vector2(x0 + 6, y), row_label.get(rk, rk), 15, Color(0.8, 0.88, 1.0, 0.85), 0, 3)
+			HD.text(ci, font, Vector2(r.end.x - 30, y), _opts(rk)[int(settings[rk])], 15, Color(1, 0.9, 0.6), 2, 3)
+			y += 21
+	if info_note != "":
+		ci.draw_multiline_string(body, Vector2(x0, maxf(y + 8, r.end.y - 170)), info_note, HORIZONTAL_ALIGNMENT_LEFT, w, 17, -1, Color(0.55, 1.0, 0.55))
+	# this PC (graphics / display tabs)
+	var by := r.end.y - 118
+	if tab_cur in ["graphics", "display"] and y < by - 6:
+		var br := Rect2(18, by, r.size.x - 36, 100)
+		var sb := StyleBoxFlat.new(); sb.bg_color = Color(0.02, 0.07, 0.13, 0.65); sb.set_corner_radius_all(10)
+		ci.draw_style_box(sb, br)
+		var gpu := RenderingServer.get_video_adapter_name()
+		if gpu == "": gpu = "Unknown graphics card"
+		var vs := get_viewport().get_visible_rect().size
+		var ws := DisplayServer.window_get_size() if DisplayServer.get_name() != "headless" else Vector2i(vs)
+		var sc: float = PCS.SCALES[int(settings.render_scale)]
+		HD.text(ci, font, Vector2(br.position.x + 16, by + 26), "THIS PC", 15, CYAN, 0, 4)
+		HD.text(ci, font, Vector2(br.end.x - 16, by + 26), "%d FPS" % Engine.get_frames_per_second(), 15, Color(0.6, 1.0, 0.55), 2, 4)
+		HD.text(ci, body, Vector2(br.position.x + 16, by + 52), gpu.left(40), 15, Color(0.88, 0.95, 1.0), 0, 3)
+		HD.text(ci, body, Vector2(br.position.x + 16, by + 78), "Window %dx%d  ·  3D drawn at %dx%d" % [ws.x, ws.y, int(ws.x * sc), int(ws.y * sc)], 15, Color(0.8, 0.88, 1.0, 0.85), 0, 3)
+
+# ---- key binding rows
+func _bind_row(parent: Control, row: String, text: String) -> void:
+	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 12); parent.add_child(h)
+	var l := _label(20, Color(0.88, 0.95, 1.0)); l.text = text; l.custom_minimum_size = Vector2(290, 0); h.add_child(l)
+	for slot in 2:
+		var b := Button.new(); b.focus_mode = Control.FOCUS_ALL; b.custom_minimum_size = Vector2(150, 44)
+		var e := StyleBoxEmpty.new()
+		for c in ["normal", "hover", "focus", "pressed", "hover_pressed"]: b.add_theme_stylebox_override(c, e)
+		b.draw.connect(_draw_bind.bind(b, row, slot))
+		b.pressed.connect(func(): listening = { row = row, slot = slot, t = 0.0 }; info_key = "bind:" + row; info_note = ""; b.queue_redraw(); Snd.play("ui_select", -8))
+		b.focus_entered.connect(func(): _info_for("bind:" + row); b.queue_redraw())
+		b.focus_exited.connect(b.queue_redraw)
+		b.mouse_entered.connect(func(): b.grab_focus())
+		h.add_child(b)
+		bind_btns["%s:%d" % [row, slot]] = b
+	var pl := _label(16, Color(0.75, 0.88, 1.0, 0.75)); pl.text = PCS.PAD.get(row, "-"); pl.custom_minimum_size = Vector2(90, 0)
+	pl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; h.add_child(pl)
+	_hot(h)
+
+func _draw_bind(b: Button, row: String, slot: int) -> void:
+	var foc := b.has_focus()
+	var live: bool = not listening.is_empty() and listening.row == row and listening.slot == slot
+	var r := Rect2(Vector2(4, 3), b.size - Vector2(8, 6))
+	var acc := GOLD if foc or live else CYAN
+	HD.panel(b, r, acc, 9, 0.0, 1.0)
+	var code: String = PCS.slots(row)[slot]
+	var txt := PCS.name_of(code) if code != "" else "-"
+	var col := Color(1, 0.9, 0.55) if foc else Color(0.9, 0.96, 1.0)
+	if code == "": col = Color(0.7, 0.8, 0.9, 0.5)
+	if live:
+		txt = "PRESS A KEY"
+		col = Color(1, 0.85, 0.4, 0.55 + 0.45 * absf(sin(ui_t * 5.0)))
+		b.queue_redraw.call_deferred()
+	HD.text(b, font, Vector2(r.get_center().x, r.get_center().y + 7), txt, 19, col, 1, 5)
+
+func _sync_binds() -> void:
+	for k in bind_btns: (bind_btns[k] as Button).queue_redraw()
+
+func _listen_input(e: InputEvent) -> void:
+	if float(listening.t) < 0.15 or e.is_echo(): return
+	var code := ""
+	if e is InputEventKey and e.pressed:
+		var pk := (e as InputEventKey).physical_keycode
+		if pk == KEY_ESCAPE: _end_listen(""); return
+		if pk in [KEY_BACKSPACE, KEY_DELETE]: code = "-"
+		else: code = PCS.enc(e)
+	elif e is InputEventMouseButton and e.pressed and e.device != InputEvent.DEVICE_ID_EMULATION:
+		code = PCS.enc(e)
+	elif e is InputEventJoypadButton and e.pressed:
+		_end_listen(""); return     # pad buttons aren't rebindable: any button cancels
+	if code == "": return
+	var row: String = listening.row
+	var slot: int = listening.slot
+	var from := PCS.bind(row, slot, "" if code == "-" else code)
+	_end_listen(row)
+	if code == "-": info_note = "Slot cleared."
+	elif from != "" and from != PCS._row(row)[1]: info_note = "%s was on %s: the two swapped." % [PCS.name_of(code), from]
+	else: info_note = "%s set to %s." % [PCS._row(row)[1], PCS.name_of(code)]
+	_save_settings()
+
+func _end_listen(row: String) -> void:
+	var b: Button = bind_btns.get("%s:%d" % [listening.get("row", ""), int(listening.get("slot", 0))])
+	listening = {}
+	_sync_binds()
+	if b: b.grab_focus()
+	if info_art: info_art.queue_redraw()
+	Snd.play("ui_select" if row != "" else "ui_back", -6)
+
+## an on / off row drawn like a choice row (tabbed page): any press, left or right flips it
+func _toggle_row(parent: Control, key: String, text: String) -> void:
+	var h := _row(parent, text)
+	var b := Button.new(); b.focus_mode = Control.FOCUS_ALL; b.custom_minimum_size = Vector2(300, 48)
+	var e := StyleBoxEmpty.new()
+	for c in ["normal", "hover", "focus", "pressed", "hover_pressed"]: b.add_theme_stylebox_override(c, e)
+	b.draw.connect(func():
+		var foc := b.has_focus()
+		var on: bool = settings[key]
+		var r := Rect2(Vector2(4, 4), b.size - Vector2(8, 8))
+		HD.panel(b, r, GOLD if foc else CYAN, 10, 0.0, 1.0)
+		var cy := r.get_center().y
+		# a two-position switch: the lit half shows the value
+		var half := Rect2(r.position + Vector2(8, 7), Vector2(r.size.x * 0.5 - 12, r.size.y - 14))
+		if on: half.position.x = r.get_center().x + 4
+		var sb := StyleBoxFlat.new(); sb.set_corner_radius_all(7)
+		sb.bg_color = Color(0.35, 0.85, 0.45, 0.55) if on else Color(0.5, 0.6, 0.7, 0.3)
+		b.draw_style_box(sb, half)
+		HD.text(b, font, Vector2(r.position.x + r.size.x * 0.25, cy + 8), "OFF", 20, Color(0.92, 0.96, 1.0) if not on else Color(0.7, 0.8, 0.9, 0.5), 1, 5)
+		HD.text(b, font, Vector2(r.position.x + r.size.x * 0.75, cy + 8), "ON", 20, Color(1, 0.95, 0.7) if on else Color(0.7, 0.8, 0.9, 0.5), 1, 5))
+	b.gui_input.connect(func(ev: InputEvent):
+		if (ev.is_action_pressed("ui_left") or ev.is_action_pressed("ui_right")) and not ev.is_echo():
+			_set_opt(key, ev.is_action_pressed("ui_right")); b.accept_event())
+	b.pressed.connect(func(): _set_opt(key, not settings[key]))
+	b.focus_entered.connect(b.queue_redraw); b.focus_exited.connect(b.queue_redraw)
+	b.focus_entered.connect(_info_for.bind(key))
+	b.mouse_entered.connect(func(): b.grab_focus())
+	h.add_child(b)
+	var v := _label(22, Color(1, 0.85, 0.4)); v.custom_minimum_size = Vector2(40, 0); h.add_child(v)
+	setting_rows[key] = { ctl = b, val = v, toggle = true }
+
+## --settings-test, tabbed page: presets, CUSTOM, camera options and a key swap reach the game
+func _pc_settings_test() -> void:
+	var ok := true
+	for t in tab_ids:
+		_show_tab(t)
+		var fo := get_viewport().gui_get_focus_owner()
+		print("[settings-test] tab %s: %d rows, focus on %s" % [t, tab_pages[t].get_child_count(), fo.get_parent().get_child(0).text if fo and fo.get_parent().get_child(0) is Label else fo])
+	_set_opt("gfx_preset", 0)
+	if int(settings.shadows) != 0 or int(settings.gi) != 0: ok = false; print("[settings-test] FAIL low preset rows ", settings.shadows, " ", settings.gi)
+	_set_opt("shadows", 3)
+	if int(settings.gfx_preset) != 4: ok = false; print("[settings-test] FAIL preset should read CUSTOM, reads ", settings.gfx_preset)
+	_set_opt("gfx_preset", 3)
+	if int(settings.gfx_preset) != 3: ok = false; print("[settings-test] FAIL back to ULTRA ", settings.gfx_preset)
+	_set_opt("fov", 70.0); _set_opt("cam_dist", 2); _set_opt("invert_x", true); _set_opt("pad_look", 150.0)
+	if Game.cam and (Game.cam.base_fov != 70.0 or Game.cam.user_boom <= 0.0 or not Game.cam.invert_x or absf(Game.cam.pad_sens - 1.5) > 0.01):
+		ok = false; print("[settings-test] FAIL camera ", Game.cam.base_fov, " ", Game.cam.user_boom, " ", Game.cam.invert_x, " ", Game.cam.pad_sens)
+	PCS.apply_keys()
+	var from := PCS.bind("jump", 0, "k:%d" % KEY_W)
+	var has := func(a: String, pk: Key) -> bool:
+		for e in InputMap.action_get_events(a): if e is InputEventKey and (e as InputEventKey).physical_keycode == pk: return true
+		return false
+	var jw: bool = has.call("jump", KEY_W)
+	var fsp: bool = has.call("move_forward", KEY_SPACE)
+	var pads := InputMap.action_get_events("jump").filter(func(e): return e is InputEventJoypadButton).size()
+	print("[settings-test] bind W to jump: taken from %s, jump has W %s, forward has SPACE %s, jump pad buttons kept %d, prompt label %s" % [from, jw, fsp, pads, PCS.label("jump", "?")])
+	if not (jw and fsp and pads > 0 and from == "MOVE FORWARD"): ok = false; print("[settings-test] FAIL key swap")
+	PCS.bind("hook", 1, "m:%d" % MOUSE_BUTTON_MIDDLE)
+	if InputMap.has_action("interact") and not InputMap.action_get_events("interact").any(func(e): return e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_MIDDLE):
+		ok = false; print("[settings-test] FAIL interact should follow USE / GRAPPLE")
+	print("[settings-test] pc settings: ", "PASS" if ok else "FAIL")
+
+## --pc-gfx-test (needs a real window and the Forward+ renderer, e.g. tools/hud_preview.tscn under xvfb): every graphics
+## and display value goes through _set_opt and onto the viewport / environment / sun; prints what landed. (With no
+## Game.main, a stand-in with an Environment and a sun is used.)
+func _pc_gfx_test() -> void:
+	print("[gfx-test] pc renderer: ", PCS.pc(), "  method ", RenderingServer.get_current_rendering_method())
+	if Game.main == null:
+		var gs := GDScript.new(); gs.source_code = "extends Node3D\nvar env: Environment\nvar sun: DirectionalLight3D\n"; gs.reload()
+		var m := Node3D.new(); m.set_script(gs); add_child(m)
+		m.env = Environment.new(); m.sun = DirectionalLight3D.new(); m.add_child(m.sun)
+		Game.main = m
+	var vp := get_viewport()
+	for i in 4:
+		_set_opt("gfx_preset", i)
+		var env: Environment = Game.main.env
+		print("[gfx-test] %s: taa %s msaa %d ssaa %d scale %.2f mode %d aniso %d lod %.1f | sdfgi %s ssao %s ssil %s vfog %s glow %s ssr-allowed %s | sun %d splits %.0f m" % [
+			PCS.CHOICES.gfx_preset[i], vp.use_taa, vp.msaa_3d, vp.screen_space_aa, vp.scaling_3d_scale, vp.scaling_3d_mode, vp.anisotropic_filtering_level,
+			vp.mesh_lod_threshold, env.sdfgi_enabled, env.ssao_enabled, env.ssil_enabled, env.volumetric_fog_enabled, env.glow_enabled, PCS.ssr_allowed,
+			4 if Game.main.sun.directional_shadow_mode == DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS else 2, Game.main.sun.directional_shadow_max_distance])
+	for k in ["aa", "render_scale", "upscaler"]:
+		for i in PCS.CHOICES[k].size(): _set_opt(k, i)
+	_set_opt("aa", 5); _set_opt("upscaler", 2); _set_opt("render_scale", 2)
+	print("[gfx-test] FSR2 at 75%%: taa %s mode %d scale %.2f" % [vp.use_taa, vp.scaling_3d_mode, vp.scaling_3d_scale])
+	_set_opt("brightness", 120.0)
+	print("[gfx-test] brightness -> ", Game.main.env.adjustment_brightness)
+	_set_opt("window_size", "1280x720")
+	await get_tree().create_timer(0.4).timeout
+	print("[gfx-test] windowed 1280x720 -> ", DisplayServer.window_get_size(), "  sizes offered ", PCS.sizes())
+	for i in 4: _set_opt("vsync", i); print("[gfx-test] vsync %s -> %d" % [PCS.CHOICES.vsync[i], DisplayServer.window_get_vsync_mode()])
+	_set_opt("fps_cap", 2); print("[gfx-test] fps cap -> ", Engine.max_fps)
+	_set_opt("fps_cap", 0)
+	for i in [1, 2, 0]:
+		_set_opt("window_mode", i)
+		await get_tree().create_timer(0.4).timeout
+		print("[gfx-test] window mode %s -> %d, size %s" % [PCS.CHOICES.window_mode[i], DisplayServer.window_get_mode(), DisplayServer.window_get_size()])
+	print("[gfx-test] done")
+	get_tree().quit()
