@@ -5,7 +5,6 @@ extends RefCounted
 ## headless check, `--life107-debug` prints counts.
 const Life := preload("res://scripts/level/life107/life107.gd")
 const Test := preload("res://scripts/level/life107/life107_test.gd")
-const Shots := preload("res://scripts/level/life107/life107_shots.gd")
 
 static func build(L) -> void:
 	if not Life.on(): return
@@ -16,5 +15,7 @@ static func build(L) -> void:
 		L.add_child(t)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--life107-shots="):
-			var sh: Node = Shots.new(); sh.name = "Life107Shots"; sh.D = d
+			# look111: the stills now come from the free-camera tour (clear-sight camera, close, several chat pairs)
+			var sh: Node = load("res://scripts/level/look111/look111_shots.gd").new(); sh.name = "Life107Shots"
+			sh.spec = a.substr(16) + ",only=people"
 			L.add_child(sh)

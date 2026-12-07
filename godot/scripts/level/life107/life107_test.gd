@@ -105,10 +105,10 @@ func _run() -> void:
 	# the pose layer on one standing person near Vesk
 	var sr = null
 	for r in D.rigs:
-		if is_instance_valid(r.n) and r.mod != null and r.mod.ok and r.p != null and r.p.state == "react": sr = r; break
+		if is_instance_valid(r.n) and r.mod != null and r.mod.ok and r.p != null and r.p.state == "react" and D.LOOPS.has(String(r.clip)): sr = r; break
 	if sr == null:
 		for r in D.rigs:
-			if r.p != null and is_instance_valid(r.n) and r.p.state == "react":
+			if r.p != null and is_instance_valid(r.n) and r.p.state == "react" and D.LOOPS.has(String(r.clip)):
 				pl.global_position = (r.n as Node3D).global_position + Vector3(0, 0.1, 3.0)
 				for i in 30: await get_tree().process_frame
 				if r.mod != null and r.mod.ok: sr = r; break
