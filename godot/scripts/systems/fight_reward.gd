@@ -33,6 +33,8 @@ var stamp := {}
 var head: Font
 var body: Font
 var card: Control
+var stamp_len := STAMP_T      # hud93 shortens it
+var h93_on := false          # hud93: one compact top-centre AREA CLEAR beat (the banner and the area report wait their turn)
 
 func _ready() -> void:
 	if off: return
@@ -111,7 +113,10 @@ func _bonus(kind: String, at: Vector3) -> void:
 
 func _show_stamp() -> void:
 	if stamp.is_empty(): return
-	stamp_t = STAMP_T
+	var hh = Game.hud.get("h93") if Game.hud else null
+	h93_on = hh != null
+	stamp_len = 2.8 if h93_on else STAMP_T
+	stamp_t = stamp_len
 	Snd.play("fight_clear" if Snd.has_sound("fight_clear") else "cutscenes_poster_slam", -5, 0.0, 0.0)
 	if log_on: print("[reward] fight clear: best chain x%d, +%d sprockets so far, style %d" % [stamp.best, stamp.nuts, stamp.style])
 
@@ -129,9 +134,39 @@ func _process(dt: float) -> void:
 		# one last redraw clears the stamp; after that the card stays still (it was redrawn every frame)
 		card.queue_redraw(); _cleared = true
 
+## screen rect of the compact stamp (hud93); empty when it is not up
+func stamp_rect() -> Rect2:
+	if not h93_on or stamp_t <= 0.0 or stamp.is_empty(): return Rect2()
+	var w := 340.0; var h := 66.0
+	return Rect2(card.get_viewport_rect().size.x * 0.5 - w * 0.5, 14.0, w, h)
+
+## will a stamp follow this fight clear (hud93 drops the plain AREA CLEAR banner then)
+func will_stamp() -> bool:
+	return not off and (in_fight or (count_t > 0.0 and not stamp.is_empty()) or stamp_t > 0.0)
+
+func _draw_compact() -> void:
+	var age := stamp_len - stamp_t
+	var a := clampf(stamp_t / 0.4, 0.0, 1.0)
+	var k := clampf(age / 0.2, 0.0, 1.0)
+	var r := stamp_rect()
+	var gold := Color(1.0, 0.82, 0.3)
+	var c := r.get_center()
+	var s := lerpf(1.25, 1.0, k * k)
+	card.draw_set_transform(c, 0.0, Vector2(s, s))
+	r = Rect2(-r.size * 0.5, r.size)
+	HD.panel(card, r, gold, 12, 0.1, a * 0.95)
+	var ttl := String(stamp.get("title", "FIGHT CLEAR"))
+	if ttl == "FIGHT CLEAR": ttl = "AREA CLEAR"
+	HD.text(card, head, Vector2(0, -6), ttl, 28, gold.lerp(Color.WHITE, 0.3), 1, 6, a)
+	var line := "CHAIN x%d   +%d SPROCKETS" % [int(stamp.best), int(stamp.nuts)]
+	if int(stamp.style) > 0: line += "   STYLE x%d" % int(stamp.style)
+	HD.text(card, body, Vector2(0, 21), line, 14, Color(0.92, 0.94, 1.0), 1, 4, a)
+	card.draw_set_transform(Vector2.ZERO)
+
 func _draw_stamp() -> void:
 	if stamp_t <= 0.0 or stamp.is_empty() or get_tree().paused: return
-	var age := STAMP_T - stamp_t
+	if h93_on: _draw_compact(); return
+	var age := stamp_len - stamp_t
 	var a := clampf(stamp_t / 0.5, 0.0, 1.0)
 	# slams in big and tilted, settles with a little bounce
 	var k := clampf(age / 0.22, 0.0, 1.0)

@@ -30,6 +30,12 @@ func _run() -> void:
 	Game.input_locked = true
 	var nuts0: int = Game.nuts()
 	var M: Dictionary = E.M
+	for id in ["fruit", "valve", "bell", "lamps", "lift", "kite", "pinwheel"]:
+		if not M.has(id):
+			_check("moment %s was placed" % id, false)
+			print("[event78-test] %d FAILED" % _fails)
+			get_tree().quit(1)
+			return
 	# shots / wrench: through the real target protocol
 	for id in ["fruit", "valve", "bell", "lamps", "kite"]:
 		var m: Dictionary = M[id]

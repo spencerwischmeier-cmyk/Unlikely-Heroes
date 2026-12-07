@@ -72,6 +72,12 @@ func _draw_chip() -> void:
 	var s := 1.0 + pop * 0.25
 	# top left, tucked beside the jet/dash strip of the vitals cluster (kept clear of the crosshair)
 	var r := Rect2(462, 96 - 22 * (s - 1.0), 128 * s, 44 * s)
+	var hh = Game.hud.get("h93") if Game.hud else null
+	if hh != null:
+		# hud93: smaller, beside the (smaller) vitals cluster; the chip's own origin moves there
+		var k: float = hh.chain_scale()
+		chip.draw_set_transform(hh.chain_pos(), 0.0, Vector2(k, k))
+		r = Rect2(0, -22 * (s - 1.0), 128 * s, 44 * s)
 	HD.panel(chip, r, col, 12, 0.12, a * 0.95)
 	HD.text(chip, head, Vector2(r.position.x + 14, r.position.y + 33 * s), "x%d" % shown, int(28 * s), col.lerp(Color.WHITE, 0.35), 0, 6, a)
 	HD.text(chip, body, Vector2(r.end.x - 12, r.position.y + 28 * s), "CHAIN", int(14 * s), Color(0.9, 0.92, 1.0), 2, 4, a)
@@ -84,3 +90,11 @@ func _draw_chip() -> void:
 		var ba := clampf(bonus_t / 0.4, 0.0, 1.0)
 		var y := r.end.y + 24 - (1.6 - bonus_t) * 14.0
 		HD.text(chip, head, Vector2(r.position.x + 14, y), "+%d BONUS" % bonus, 20, Color(1.0, 0.9, 0.4), 0, 5, ba)
+	chip.draw_set_transform(Vector2.ZERO)
+
+## hud93: screen rect of the chain chip while it shows (empty otherwise)
+func chip_rect() -> Rect2:
+	var hh = Game.hud.get("h93") if Game.hud else null
+	if hh == null or (chain < MIN_SHOW and fade <= 0.0): return Rect2()
+	var k: float = hh.chain_scale()
+	return Rect2(hh.chain_pos(), Vector2(128.0, 44.0) * k)

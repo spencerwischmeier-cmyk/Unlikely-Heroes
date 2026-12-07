@@ -29,6 +29,7 @@ const GAP_STORY := 3.0               # ...for prio 0
 const VOICE_WAIT_MAX := 25.0         # a hint waits this long at most for the voice channel to go quiet
 
 static var inst: Node = null
+static var showing_essential := false   # hud93: the moment being shown is fight_ok (about this fight), so it may show mid-combat
 static var _args := OS.get_cmdline_user_args()
 var off := _args.has("--no-teach-director")
 var log_on := _args.has("--teach-log")
@@ -117,7 +118,9 @@ func _process(dt: float) -> void:
 	queue.erase(best)
 	if best.persist: mark(best.key)
 	_in_show = true
+	showing_essential = best.fight_ok
 	var r = best.fn.call()
+	showing_essential = false
 	if log_on: _log_poll()
 	_in_show = false
 	_shown(best.key, r, best, false)

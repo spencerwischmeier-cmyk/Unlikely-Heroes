@@ -91,6 +91,7 @@ func _under() -> void:
 		var r: Rect2 = L.islands[n]
 		if r.size.x * r.size.y < 20.0: continue
 		var y: float = L.heights[n]
+		if OS.get_cmdline_user_args().has("--below84-dump"): print("[b84island] ", n, " ", r, " y=", y, " th=", L.thicks.get(n, 1.2))
 		var top := y - float(L.thicks.get(n, 1.2)) + 0.25          # tops of the hanging bits sit just inside the slab
 		var sz := minf(r.size.x, r.size.y)
 		var tint := Color(0.85 + rng.randf() * 0.15, 0.82 + rng.randf() * 0.15, 0.8 + rng.randf() * 0.15)
@@ -143,6 +144,8 @@ func _under() -> void:
 func _rocks() -> void:
 	var rng := RandomNumberGenerator.new(); rng.seed = 4242
 	var want := 5 if Device.phone() else 18
+	var r95 := not Device.phone() and not OS.get_cmdline_user_args().has("--no-rock95")   # rock95: craggy sky-islets (rock95/islets.gd)
+	var islets := []
 	var placed := []
 	var tries := 0
 	var body := []; var tops := []; var houses := []; var roofs := []; var trees := []
@@ -170,6 +173,7 @@ func _rocks() -> void:
 		if not ok: continue
 		placed.append(Vector3(cx, y, cz))
 		if OS.get_cmdline_user_args().has("--below84-dump"): print("[b84rock] ", placed.size() - 1, " ", Vector3(cx, y, cz), " R=", R)
+		if r95: islets.append([Vector3(cx, y, cz), R]); continue
 		var id := float(placed.size()) / 17.0 + 0.05
 		var cust := Color(id, 0, 0, 0)
 		var tint: Color = tints[placed.size() % 3]
@@ -188,6 +192,8 @@ func _rocks() -> void:
 			var ang := rng.randf() * TAU; var rr := rng.randf_range(R * 0.2, R * 0.85)
 			var th := rng.randf_range(2.0, 4.0)
 			trees.append([Transform3D(Basis().scaled(Vector3(th * 0.4, th, th * 0.4)), Vector3(cx + cos(ang) * rr, y + 0.5 + th * 0.5, cz + sin(ang) * rr)), Color(0.28, 0.5, 0.34).lerp(Color(0.4, 0.6, 0.3), rng.randf()), cust])
+	if r95:
+		preload("res://scripts/level/rock95/islets.gd").build(self, islets); return
 	var mat := ShaderMaterial.new(); mat.shader = ROCK
 	var rock_mesh := _cone(0.5, 0.12, 7)
 	var top_mesh := _cone(0.5, 0.46, 9)
