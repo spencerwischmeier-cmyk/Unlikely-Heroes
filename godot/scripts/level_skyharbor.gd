@@ -538,7 +538,8 @@ func _build_docks() -> void:
 	var pa := rect(39, 30, 22, 28)
 	island("pier_a", pa, 0.0, Color(0.92, 0.95, 0.97))
 	fence(pa, 0.0, [["w", 26, 34], ["w", 12, 21], ["n", 40, 48], ["e", 27.5, 32.5]], "nsew")
-	var cm := [M.std(Color(0.82, 0.27, 0.18), 0.5, 0.45), M.std(Color(0.18, 0.5, 0.82), 0.5, 0.45), M.std(Color(0.91, 0.7, 0.16), 0.5, 0.45), M.std(Color(0.23, 0.65, 0.48), 0.5, 0.45)]
+	var T105 := load("res://scripts/level/docks105/crate_tone.gd")   # docks105: warm containers muted so the bots read
+	var cm := [M.std(T105.tone(Color(0.82, 0.27, 0.18)), 0.5, 0.45), M.std(Color(0.18, 0.5, 0.82), 0.5, 0.45), M.std(T105.tone(Color(0.91, 0.7, 0.16)), 0.5, 0.45), M.std(Color(0.23, 0.65, 0.48), 0.5, 0.45)]
 	for c in [[33, 38, 0, 0, 0], [33, 38, 0, 2.5, 2], [45, 26, 1, 0, 1], [34, 24, 1, 0, 3]]:
 		var sz := Vector3(2.4, 2.5, 5) if c[2] else Vector3(5, 2.5, 2.4)
 		var cb := box(Vector3(c[0], c[3] + 1.25, c[1]), sz, cm[c[4]])
