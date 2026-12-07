@@ -75,12 +75,15 @@ func rect(cx: float, cz: float, w: float, d: float) -> Rect2:
 	return Rect2(cx - w / 2, cz - d / 2, w, d)
 
 # ---------- building blocks ----------
+const S109 := preload("res://scripts/level/seat109/seat109_scan.gd")
+var _seat109_trace := OS.get_cmdline_user_args().has("--seat109-scan")
 func mesh_at(m: Mesh, mat: Material, pos: Vector3, parent: Node = self) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.mesh = m
 	mi.material_override = mat
 	mi.position = pos
 	parent.add_child(mi)
+	if _seat109_trace: S109.tag(mi)   # seat109 audit only
 	return mi
 
 func box(pos: Vector3, size: Vector3, mat: Material, collide := true, parent: Node = self) -> MeshInstance3D:
