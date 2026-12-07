@@ -32,8 +32,10 @@ func _ready() -> void:
 func _process(_dt: float) -> void:
 	var budget := PER_FRAME
 	while budget > 0 and not _stack.is_empty():
-		var n: Node = _stack.pop_back()
+		var v: Variant = _stack.pop_back()
 		budget -= 1
+		if not is_instance_valid(v): continue
+		var n: Node = v
 		for c in n.get_children(): _stack.append(c)
 		if n is GeometryInstance3D: _fix(n)
 	if _stack.is_empty():
