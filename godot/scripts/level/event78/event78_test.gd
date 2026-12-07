@@ -48,7 +48,12 @@ func _run() -> void:
 	_check("valve: jet on", (M.valve.jet as CPUParticles3D).emitting and (M.valve.pool as Node3D).visible)
 	_check("bell: tug answers", (M.bell.tug as Node3D).visible)
 	_check("kite: freed and aloft", (M.kite.kite as Node3D).global_position.y > (M.kite.pos as Vector3).y + 3.5)
-	await get_tree().create_timer(3.5).timeout
+	# the lamp cascade runs on frame time: poll (up to 15 s wall) so a loaded box does not fail it
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 15000 and not (M.lamps.lit == (M.lamps.lamps as Array).size() and M.lamps.lit >= 4):
+		await get_tree().process_frame
+	if Time.get_ticks_msec() - t0 < 3500:
+		await get_tree().create_timer(3.5 - (Time.get_ticks_msec() - t0) / 1000.0).timeout
 	_check("lamps: all %d lit" % (M.lamps.lamps as Array).size(), M.lamps.lit == (M.lamps.lamps as Array).size() and M.lamps.lit >= 4)
 	# slam beside the hoist
 	var lf: Dictionary = M.lift
