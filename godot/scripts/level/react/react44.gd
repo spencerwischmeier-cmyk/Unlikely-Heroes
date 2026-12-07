@@ -380,7 +380,18 @@ func _step_active(dt: float, pp: Vector3) -> void:
 		if done: active.remove_at(i)
 		i -= 1
 
+## Knock props integrate in fixed substeps (<= 1/60 s, at most 8 per frame). One big step on a slow phone or a busy
+## machine used to carry a tumbling prop metres past where its throw was vetted (bounces were one dt too long and
+## the landing test only ran once per frame), so it could end past MAX_TRAVEL or over an edge.
 func _step_knock(it: Dictionary, dt: float) -> bool:
+	var left := minf(dt, 8.0 / 60.0)
+	while left > 0.0:
+		var h := minf(left, 1.0 / 60.0)
+		left -= h
+		if _step_knock1(it, h): return true
+	return false
+
+func _step_knock1(it: Dictionary, dt: float) -> bool:
 	var n: Node3D = it.node
 	match it.state:
 		1:
@@ -389,7 +400,16 @@ func _step_knock(it: Dictionary, dt: float) -> bool:
 			var p: Vector3 = n.global_position + it.v * dt
 			var low: float = it.floor_y + (it.half if it.upright else minf(it.half, it.rad * 0.5))
 			var hs := Vector2(it.v.x, it.v.z).length()
+			# hard travel limit: never further than MAX_TRAVEL from home, whatever the frame rate did
+			var off := Vector3(p.x - it.home.x, 0, p.z - it.home.z)
+			if off.length() > MAX_TRAVEL:
+				off = off.normalized() * MAX_TRAVEL
+				p.x = it.home.x + off.x; p.z = it.home.z + off.z
+				it.v.x = 0.0; it.v.z = 0.0
 			if p.y <= low:
+				if not _floor_at(p, it.floor_y):      # landing over an edge or a lip: stop short, drop where it was
+					p.x = n.global_position.x; p.z = n.global_position.z
+					it.v.x = 0.0; it.v.z = 0.0
 				p.y = low
 				if it.v.y < -1.6:
 					it.v.y = -it.v.y * 0.38
