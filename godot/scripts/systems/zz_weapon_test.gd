@@ -43,6 +43,7 @@ func _physics_process(dt: float) -> void:
 		for id in c.ORDER: Game.data.unlocked[id] = true
 		c._load_weapons()
 		p.set_physics_process(false)
+		_quiet_world()
 		print("[wpn-test] start feel=%s secondaries off=%s" % [c.feel != null, sec_off.keys()])
 		if OS.get_cmdline_user_args().has("--wt-tree"):
 			for root in [Game.level, Game.main, get_tree().root]:
@@ -94,6 +95,15 @@ func _physics_process(dt: float) -> void:
 		"levels": _levels(dt)
 	if step_t >= _dur(CASES[step]) + (SETTLE if CASES[step] != "levels" else 0.0): _check(CASES[step]); _next()
 
+## The level's own life (crowds, gulls, props, ambient actors) is not under test, but it is most of each physics tick, and
+## the test is bounded by physics ticks (about 90 s of them), so on a loaded machine it ran past its timeout. Park the level
+## subtree (`--wt-full` keeps it running): its colliders stay in the physics space, the bots, Vesk, combat and the weapons
+## live under Main and are untouched.
+func _quiet_world() -> void:
+	if OS.get_cmdline_user_args().has("--wt-full") or Game.level == null: return
+	Game.level.process_mode = Node.PROCESS_MODE_DISABLED
+	print("[wpn-test] level subtree parked for the run")
+
 func _dur(cs: String) -> float:
 	return { lancer = 1.6, vent = 5.0, scatter = 1.6, punch = 1.0, lobber = 3.0, airburst = 2.5, seeker = 3.0, seeker_cycling = 3.0, hive_lock = 4.2, levels = 52.0 }.get(cs, 2.0)
 
@@ -141,7 +151,7 @@ func _next() -> void:
 		"airburst": _spawn("roller", 10.0)
 		"hive_lock": _spawn("roller", 12.0, -2.2); _spawn("roller", 12.0, 0.0); _spawn("roller", 12.0, 2.2)
 		"levels": lv_case = -1
-	print("[wpn-test] case %s weapon %s bots %d" % [cs, c.current, bots.size()])
+	print("[wpn-test] case %s weapon %s bots %d (wall %.1f s, physics %.1f s)" % [cs, c.current, bots.size(), Time.get_ticks_msec() / 1000.0, t])
 
 func _set_level(lv: int) -> void:
 	for id in c.ORDER:
