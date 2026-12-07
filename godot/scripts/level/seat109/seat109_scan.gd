@@ -12,7 +12,8 @@ const WAIT := 120
 const FLOAT_MIN := 0.04
 const FLOAT_MAX := 0.6
 const SINK_MIN := 0.08
-const NAME_SKIP := ["post", "pile", "rail", "decal", "water", "grass", "hazard", "label", "sign", "stripe", "lip", "glow", "bolt", "weld", "shadow", "puddle", "moss", "leaf", "flower", "vine", "rope", "cable", "chain", "wire", "fx", "particle", "spark", "beam", "roots", "stump", "rubble", "scrap", "junk", "heap", "dune", "rock", "boulder", "bush", "dirt", "mud", "ripple", "foam", "cloud", "sky", "star", "life", "pool", "debris", "ivy", "tuft", "hose"]
+const NAME_SKIP := ["post", "pile", "rail", "decal", "water", "grass", "hazard", "label", "sign", "stripe", "lip", "glow", "bolt", "weld", "shadow", "puddle", "moss", "leaf", "flower", "vine", "rope", "cable", "chain", "wire", "fx", "particle", "spark", "beam", "roots", "stump", "rubble", "scrap", "junk", "heap", "dune", "rock", "boulder", "bush", "dirt", "mud", "ripple", "foam", "cloud", "sky", "star", "life", "pool", "debris", "ivy", "tuft", "hose", "anim", "react", "swing", "event", "sidejobs", "s30", "crew", "dock_bot", "forklift", "washer", "dodger", "enemy", "player", "gondola", "pendant", "bunting", "awning"]
+var _kw := {}
 var scan_only := false
 var L: Node
 var _f := 0
@@ -78,10 +79,19 @@ func _process(_dt: float) -> void:
 func _skipname(p: String) -> bool:
 	var l := p.to_lower()
 	for k in NAME_SKIP:
-		if l.contains(k): return true
+		if l.contains(k):
+			_kw[k] = _kw.get(k, 0) + 1
+			return true
 	return false
 
 func _visit(n: Node) -> void:
+	if n is StaticBody3D and n.is_in_group("crate"):
+		# breakable crates: judge the crate as a whole (box on its spot), never its badges / model pieces
+		var cs: float = n.get("size")
+		var cb := AABB((n as Node3D).global_position + Vector3(-cs * 0.5, 0, -cs * 0.5), Vector3(cs, cs, cs))
+		_total += 1
+		_cand.append({"n": n, "k": -1, "wa": cb, "fixed": true})
+		return
 	for c in n.get_children(): _stack.append(c)
 	if n is MeshInstance3D:
 		var mi := n as MeshInstance3D
@@ -95,6 +105,7 @@ func _visit(n: Node) -> void:
 		var mmi := n as MultiMeshInstance3D
 		var mm := mmi.multimesh
 		if mm == null or mm.mesh == null or not mmi.is_visible_in_tree(): return
+		if mm.mesh is BoxMesh: return   # lattice towers / girders: beams are meant to run into the ground
 		var ab := mm.mesh.get_aabb()
 		for k in mm.visible_instance_count if mm.visible_instance_count >= 0 else mm.instance_count:
 			var wa: AABB = (mmi.global_transform * mm.get_instance_transform(k)) * ab
@@ -105,6 +116,7 @@ func _visit(n: Node) -> void:
 func _consider(n: Node3D, k: int, wa: AABB, m: Mesh) -> void:
 	if m is PlaneMesh or m is QuadMesh or m is RibbonTrailMesh or m is PointMesh: return
 	var s := wa.size
+	if s.y >= 2.5 * maxf(s.x, s.z): return   # posts and poles are meant to be planted
 	if s.y < 0.1 or s.y > 3.5 or s.x < 0.15 or s.z < 0.15 or s.x > 4.0 or s.z > 4.0: return
 	if _skipname(str(n.get_path())): _skipped += 1; return
 	_cand.append({"n": n, "k": k, "wa": wa})
@@ -148,7 +160,8 @@ func _supported(wa: AABB, k: int) -> bool:
 	for b in _all:
 		if b.position.x > wa.end.x: break
 		if b.end.x < wa.position.x: continue
-		if absf(b.end.y - base) > 0.05 or b.size.y < 0.02: continue
+		# a visible mesh whose body holds the base (rests on it, or the prop is set into it)
+		if b.position.y > base + 0.02 or b.end.y < base - 0.05 or b.size.y < 0.02: continue
 		var ox := minf(b.end.x, wa.end.x) - maxf(b.position.x, wa.position.x)
 		var oz := minf(b.end.z, wa.end.z) - maxf(b.position.z, wa.position.z)
 		if ox > 0.1 and oz > 0.1 and ox * oz > 0.3 * wa.size.x * wa.size.z and b.size.x * b.size.z < 40.0 and not (b.position.is_equal_approx(wa.position) and b.size.is_equal_approx(wa.size)):
@@ -179,10 +192,20 @@ func _test(c: Dictionary) -> Dictionary:
 	elif sk.size() >= 3:
 		var mn := 99.0
 		for g in sk: mn = minf(mn, g)
-		kind = "SINK"; amt = mn
+		# props buried more than half (or floors that are just a neighbouring step) are not a footprint problem
+		if mn <= minf(0.4, wa.size.y * 0.5): kind = "SINK"; amt = mn
 	if kind == "": return {}
 	var n: Node3D = c.n
-	return {"kind": kind, "amt": amt, "n": n, "k": c.k, "wa": wa, "src": _src(n), "area": _area(cx, cz, base)}
+	return {"kind": kind, "amt": amt, "fixed": c.get("fixed", false), "n": n, "k": c.k, "wa": wa, "src": _src(n), "area": _area(cx, cz, base)}
+
+func _desc(n: Node) -> String:
+	if n is MeshInstance3D:
+		var mi := n as MeshInstance3D
+		var m := mi.get_active_material(0)
+		var col := ""
+		if m is StandardMaterial3D: col = (m as StandardMaterial3D).albedo_color.to_html(false)
+		return "mesh=%s col=%s sibs=%d par=%s" % [mi.mesh.get_class(), col, mi.get_parent().get_child_count(), mi.get_parent().get_class()]
+	return n.get_class()
 
 func _src(n: Node) -> String:
 	if n.has_meta("src"): return str(n.get_meta("src")).split(":")[0]
@@ -216,7 +239,8 @@ func _report(tag_: String) -> void:
 		by_area[r.area] = by_area.get(r.area, 0) + 1
 		if tag_ == "before":
 			var w: AABB = r.wa
-			print("[seat109-item] %s %.3f src=%s area=%s at=(%.2f,%.2f,%.2f) size=(%.2f,%.2f,%.2f) %s%s" % [r.kind, r.amt, r.src, r.area, w.position.x + w.size.x * 0.5, w.position.y, w.position.z + w.size.z * 0.5, w.size.x, w.size.y, w.size.z, r.n.get_path(), (" #%d" % r.k) if r.k >= 0 else ""])
+			print("[seat109-item] %s %.3f src=%s area=%s at=(%.2f,%.2f,%.2f) size=(%.2f,%.2f,%.2f) %s%s %s" % [r.kind, r.amt, r.src, r.area, w.position.x + w.size.x * 0.5, w.position.y, w.position.z + w.size.z * 0.5, w.size.x, w.size.y, w.size.z, r.n.get_path(), (" #%d" % r.k) if r.k >= 0 else "", _desc(r.n)])
+	if tag_ == "before": print("[seat109-kw] ", _kw)
 	print("[seat109] %s: meshes=%d candidates=%d skipped_by_name=%d float=%d sink=%d" % [tag_, _total, _cand.size(), _skipped, nf, ns])
 	for k in by_src: print("[seat109-src] %s %s=%d" % [tag_, k, by_src[k]])
 	for k in by_area: print("[seat109-area] %s %s=%d" % [tag_, k, by_area[k]])
@@ -225,7 +249,7 @@ func _report(tag_: String) -> void:
 func _settle() -> void:
 	for r in _found:
 		var n: Node3D = r.n
-		if not is_instance_valid(n): continue
+		if not is_instance_valid(n) or r.fixed: continue
 		var dy: float = -r.amt if r.kind == "FLOAT" else r.amt
 		if r.k >= 0:
 			var mmi := n as MultiMeshInstance3D
