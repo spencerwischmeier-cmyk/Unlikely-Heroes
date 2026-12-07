@@ -295,7 +295,7 @@ func _boom_polish(dt: float, want: float) -> float:
 		_boom_len = 0.05; _boom_v = maxf(_boom_v, 0.0)
 	if _c92:
 		# cam110: last word, a hair-thin sweep of the final length against the walls (props are left out): never end a frame inside one
-		_guard.radius = 0.04
+		_guard.radius = 0.03
 		_boom_q.shape = _guard; _boom_q.motion = dir * _boom_len; _boom_q.exclude = _ex
 		var rg := space.cast_motion(_boom_q)
 		_boom_q.shape = _probe
