@@ -42,7 +42,10 @@ const WEB_MAX_VERTS := 32768
 ## mem89: a multimesh bigger than this stays a multimesh on phones (unrolled it is its mesh x its instances in new vertex
 ## data, and being one draw per material already it gained nothing from merging); `--no-mem89` keeps the 150k cap
 const MM_MAX_VERTS_M89 := 20000
+## mem104: phones keep a multimesh above this many unrolled vertices as a multimesh (unrolled, each copy of its mesh is stored again)
+const MM_MAX_VERTS_M104 := 4000
 var no_mem89 := OS.get_cmdline_user_args().has("--no-mem89")
+var no_mem104 := OS.get_cmdline_user_args().has("--no-mem104")
 const MM_MAX_VERTS := 150000     # instances x vertices of one multimesh
 var mm_budget := 2500000         # vertices unrolled in all (phone memory)
 var unroll := false
@@ -235,7 +238,7 @@ func _collect_mm() -> void:
 		for s in mm.mesh.get_surface_count():
 			v += (mm.mesh as ArrayMesh).surface_get_array_len(s) if mm.mesh is ArrayMesh else (_arrays(mm.mesh, s)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
 		v *= mm.instance_count
-		if v > (MM_MAX_VERTS if no_mem89 else MM_MAX_VERTS_M89) or mm_verts + v > mm_budget:
+		if v > (MM_MAX_VERTS if no_mem89 else (MM_MAX_VERTS_M89 if no_mem104 else MM_MAX_VERTS_M104)) or mm_verts + v > mm_budget:
 			if why_mm: print("[why-mm] verts %d  %s" % [v, str(mmi.get_path()).trim_prefix("/root/Main/Level/")])
 			continue
 		if log_on and args_hist: print("[mm-hist] %d verts (%d inst) %s" % [v, mm.instance_count, str(mmi.get_path()).trim_prefix("/root/Main/Level/")])
@@ -652,6 +655,10 @@ func _upload(job: Dictionary, root: Node3D, need: Dictionary, gone: Dictionary, 
 	var am := ArrayMesh.new()
 	var fl := 0
 	if job.want_k: fl = (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)
+	# mem104 (phone heap): the batches are most of the level's vertex data, which the web build keeps in the wasm heap. Compressed
+	# attributes store positions as 16 bit within the batch's own box (~1 mm over a 64 m cell) and UVs as 16 bit: 20 instead of
+	# 28 bytes a vertex. (Kitbash batches carry CUSTOM data and stay as they are.)
+	if unroll and not no_mem104 and not job.want_k: fl |= Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES
 	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, job.out, [], {}, fl)
 	am.surface_set_material(0, _batch_mat(g.mk, g.mat))
 	job.out = null; job.parts = []
