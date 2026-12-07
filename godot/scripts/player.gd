@@ -8,6 +8,7 @@ const Fix65 := preload("res://scripts/level/areas/zz_fix65.gd")
 const Teach := preload("res://scripts/systems/teach.gd")
 const C24 := preload("res://scripts/combat24.gd")
 const H81 := preload("res://scripts/hook81.gd")   # hook81 (`--no-hook81`): forgiving hook / zipline landings
+const Rim124 := preload("res://scripts/level/rim124/rim124.gd")   # rim124: Vesk/bot readability (`--no-rim124`)
 const A35 := preload("res://scripts/audio35.gd")   # audio35 (`--no-audio35`)
 const GRAV := 28.0
 const RUN := 8.4
@@ -260,6 +261,7 @@ func _fur(n: Node) -> void:
 				f.rim_enabled = true; f.rim = 0.55; f.rim_tint = 0.55
 				f.subsurf_scatter_enabled = true; f.subsurf_scatter_strength = 0.12
 				f.roughness = maxf(f.roughness, 0.55)
+				Rim124.vesk(f)
 				# the hurt flash (_animate) drives these; fur_mats was never filled, so hits showed no flash
 				if not f.emission_enabled:
 					f.emission_enabled = true; f.emission = Color(1.0, 0.18, 0.12); f.emission_energy_multiplier = 0.0

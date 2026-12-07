@@ -28,6 +28,7 @@ const ScrapBurst := preload("res://scripts/chars/scrap_burst.gd")
 const Device := preload("res://scripts/device.gd")
 const HitReact := preload("res://scripts/chars/hit_react.gd")
 const Foes21 := preload("res://scripts/chars/foes21.gd")
+const Rim124 := preload("res://scripts/level/rim124/rim124.gd")   # rim124: soft rim on the bots (`--no-rim124`)
 const A35 := preload("res://scripts/audio35.gd")   # audio35: sound for the recent features
 const _G38Curve := preload("res://scripts/level/difficulty_curve.gd")   # gentle38: per-level difficulty curve
 
@@ -184,6 +185,7 @@ func _collect(n: Node) -> void:
 			if m is StandardMaterial3D and not (m as StandardMaterial3D).emission_enabled:
 				var c := (m as StandardMaterial3D).duplicate() as StandardMaterial3D
 				c.emission_enabled = true; c.emission = Color.WHITE; c.emission_energy_multiplier = 0.0
+				Rim124.bot(c)
 				mi.set_surface_override_material(s, c)
 				flash_mats.append(c)
 				if chunk_mats.size() < 3: chunk_mats.append(m)
