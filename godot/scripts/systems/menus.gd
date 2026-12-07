@@ -877,7 +877,7 @@ func _draw_pause() -> void:
 	if Game.hud and "obj_text" in Game.hud: obj = Game.hud.obj_text
 	if obj == "": obj = "Explore Skyharbor."
 	var oy := 76.0 if not ux else 72.0
-	ci.draw_multiline_string_outline(body, Vector2(x0, cr.position.y + oy), obj, HORIZONTAL_ALIGNMENT_LEFT, cr.size.x - 52, 20, 2, 5, HD.INK)
+	ci.draw_multiline_string_outline(body, Vector2(x0, cr.position.y + oy), obj, HORIZONTAL_ALIGNMENT_LEFT, cr.size.x - 52, 20, 2, HD.capped_outline(20, 5), HD.INK)
 	ci.draw_multiline_string(body, Vector2(x0, cr.position.y + oy), obj, HORIZONTAL_ALIGNMENT_LEFT, cr.size.x - 52, 20, 2, Color(0.92, 0.97, 1.0))
 	var ty := 142.0
 	if ux:
@@ -1194,7 +1194,7 @@ func _draw_job_row(row: Control, j: Dictionary) -> void:
 	HD.text(row, body, Vector2(r.end.x - 20, r.position.y + 82), j.target, 13, Color(0.8, 0.88, 1.0), 2, 4)
 
 func _wrap(ci: CanvasItem, s: String, pos: Vector2, width: float, size: int) -> void:
-	ci.draw_multiline_string_outline(body, pos, s, HORIZONTAL_ALIGNMENT_LEFT, width, size, 2, 4, HD.INK)
+	ci.draw_multiline_string_outline(body, pos, s, HORIZONTAL_ALIGNMENT_LEFT, width, size, 2, HD.capped_outline(size, 4), HD.INK)
 	ci.draw_multiline_string(body, pos, s, HORIZONTAL_ALIGNMENT_LEFT, width, size, 2, Color(0.9, 0.96, 1.0))
 
 ## the bot file, with teach27's extra sentences on the tips the new rules change

@@ -72,9 +72,10 @@ func _touch() -> bool:
 ## scale every panel about its own anchored corner (so each stays tucked into its corner)
 func _layout() -> void:
 	S = 0.7 if _touch() else 0.78
+	S = preload("res://scripts/systems/ui125.gd").hud_scale(S)   # ui125: bigger panels on small touch screens
 	var table := {
 		"vitals": 1.0, "objective": 1.0, "wallet": 1.0, "collect": 1.0, "boss": 1.1, "weapon": 1.0, "wstrip": 1.0,
-		"waves": 1.0, "lvup": 0.82, "results": 0.86, "saved": 0.9, "prompt": 1.05, "banner": 0.62, "subs": 1.12, "toast_box": 1.0,
+		"waves": 1.0, "lvup": 0.82, "results": 0.86, "saved": 0.9, "prompt": 1.05, "banner": 0.62, "subs": 1.12 * preload("res://scripts/systems/ui125.gd").subs_mul(), "toast_box": 1.0,
 	}
 	for n in table:
 		var c: Control = hud.get(n)
