@@ -112,6 +112,72 @@ func _grid(rect: Rect2, y: float, step: float) -> Array:
 		x += step
 	return out
 
+## cam110: a scripted fight-like walk (Vesk strolls between standing spots, the view swings left and right and tilts) with the real
+## rig, frame by frame: counts the frames the lens ends inside a collider or inside a prop that is not hidden, and the biggest
+## one-frame boom extension
+func _orbit(cam, pl, spots: Array, on_: bool, frames: int) -> Dictionary:
+	var dt := 1.0 / 60.0
+	cam._c92 = (cam.C92.new() if on_ else null)
+	cam._ex_n = -1; cam._boom_len = 4.3; cam._boom_v = 0.0; cam._occl_t = 0.0; cam._clear_t = 0.0
+	var space: PhysicsDirectSpaceState3D = pl.get_world_3d().direct_space_state
+	var sq := PhysicsShapeQueryParameters3D.new(); sq.collision_mask = 1; sq.shape = _ball
+	var small := SphereShape3D.new(); small.radius = 0.03; sq.shape = small
+	var bad := 0; var bad_wall := 0; var bad_prop := 0; var worst_ext := 0.0; var prev := -1.0; var shown := 0
+	var si := 0; var pos: Vector3 = spots[0]; var tgt: Vector3 = spots[1]
+	pl.global_position = pos; pl.velocity = Vector3.ZERO; pl.grounded = true
+	cam.yaw = 0.3; cam.pitch = -0.08; cam.look_idle = 9.0
+	cam.snap(pl)
+	Game.input_locked = true
+	for f in frames:
+		var t := f * dt
+		var d := tgt - pos
+		if d.length() < 0.3:
+			si = (si + 7) % spots.size(); tgt = spots[si]
+		else:
+			pos += d.normalized() * minf(6.5 * dt, d.length())
+		pl.global_position = pos; pl.velocity = Vector3.ZERO; pl.grounded = true
+		cam.yaw = 0.3 + sin(t * 0.9) * 2.4 + t * 0.35
+		cam.pitch = -0.08 + sin(t * 1.3) * 0.22
+		cam.look_idle = 0.0
+		cam.update(dt, pl)
+		var cp: Vector3 = cam.pitch_node.global_transform * Vector3(0, 0, cam.arm.spring_length)
+		cam.camera.global_position = cp
+		var ex: Array[RID] = [pl.get_rid()]
+		sq.transform = Transform3D(Basis(), cp); sq.exclude = ex
+		var inside := false
+		# (a frame where the pivot itself sits in a solid is the walk's fault, Vesk can't be there: skip it)
+		var pq0 := PhysicsShapeQueryParameters3D.new(); pq0.collision_mask = 1; pq0.shape = small; pq0.exclude = ex
+		pq0.transform = Transform3D(Basis(), cam.pitch_node.global_position)
+		var pin0 := false
+		for h0 in space.intersect_shape(pq0, 4):
+			if not (cam._c92 and cam._c92.is_prop(h0.rid, h0.collider)): pin0 = true
+		for h in ([] if pin0 else space.intersect_shape(sq, 8)):
+			var rid: RID = h.rid
+			if cam._c92:
+				cam._c92._budget = 999
+				if cam._c92.is_prop(rid, h.collider):
+					var e: Dictionary = cam._c92._ent.get(rid, {})
+					if not e.is_empty() and e.k >= 0.4: continue
+					bad_prop += 1; inside = true; break
+			if cam.arm.spring_length > 0.12: bad_wall += 1; inside = true
+			break
+		if not inside and cam._c92 and cam.C92.on98():
+			for e in cam._c92._reg:
+				if e.box.has_point(cp) and e.k < 0.4: bad_prop += 1; inside = true; break
+		if inside:
+			bad += 1
+			if shown < 6 and OS.get_cmdline_user_args().has("--cam92-dbg"):
+				shown += 1
+				var hs := space.intersect_shape(sq, 4)
+				var pq := PhysicsShapeQueryParameters3D.new(); pq.collision_mask = 1; pq.shape = small; pq.exclude = ex; pq.transform = Transform3D(Basis(), cam.pitch_node.global_position)
+				var pin := space.intersect_shape(pq, 4).size()
+				print("  lens inside at frame ", f, " ", cp, " boom %.2f" % cam.arm.spring_length, " vesk ", pos, " pivot-inside ", pin, " by ", hs.map(func(h): return [(h.collider as Node).get_path() if h.collider is Node else 0, PhysicsServer3D.body_get_state(h.rid, PhysicsServer3D.BODY_STATE_TRANSFORM).origin, cam._c92.is_prop(h.rid, h.collider) if cam._c92 else -1]))
+		var bl: float = cam.arm.spring_length
+		if prev >= 0.0: worst_ext = maxf(worst_ext, bl - prev)
+		prev = bl
+	if cam._c92: cam._c92.reset()
+	return {bad = bad, wall = bad_wall, prop = bad_prop, ext = worst_ext}
+
 func _run() -> void:
 	await get_tree().create_timer(2.0).timeout
 	var pl = Game.player; var cam = Game.cam
@@ -147,6 +213,19 @@ func _run() -> void:
 		_check("%s: fewer views pulled in tight by scenery (%d -> %d of %d)" % [name_, a.tight, b.tight, b.n], b.tight <= a.tight)
 		_check("%s: wall-blocked views stay under 3%% (%d of %d)" % [name_, b.solid, b.n], b.solid <= int(ceil(0.03 * b.n)))
 		_check("%s: the lens is no closer in than before (boom %.2f vs %.2f m)" % [name_, b.boom, a.boom], b.boom >= a.boom - 0.05)
+	# cam110: the lens never ends a frame inside solid geometry or an unhidden prop
+	var oc := Vector3(L.islands.plaza.get_center().x, 0.1, L.islands.plaza.get_center().y)
+	var ospots := _grid(L.islands.plaza, 0.1, 3.0)
+	ospots.sort_custom(func(a, b): return atan2(a.z - oc.z, a.x - oc.x) < atan2(b.z - oc.z, b.x - oc.x))
+	var jspots := _grid(junk, 0.1, 3.0)
+	jspots.sort_custom(func(a, b): return atan2(a.z - junk.get_center().y, a.x - junk.get_center().x) < atan2(b.z - junk.get_center().y, b.x - junk.get_center().x))
+	for pair in [["plaza", ospots], ["junkyard", jspots]]:
+		if pair[1].size() < 8: continue
+		var o_off := _orbit(cam, pl, pair[1], false, 2400)
+		var o_on := _orbit(cam, pl, pair[1], true, 2400)
+		print("[cam92-test] orbit ", pair[0], ": frames with the lens inside geometry: off %d (walls %d, props %d), ON %d (walls %d, props %d); biggest one-frame boom extension: off %.3f m, ON %.3f m" % [o_off.bad, o_off.wall, o_off.prop, o_on.bad, o_on.wall, o_on.prop, o_off.ext, o_on.ext])
+		_check("orbit %s: the lens is never inside a wall or an unhidden prop (%d frames)" % [pair[0], o_on.bad], o_on.bad == 0)
+		_check("orbit %s: the boom never extends more than 0.12 m in one frame (%.3f)" % [pair[0], o_on.ext], o_on.ext <= 0.12)
 	# after the Plaza clear: the view was left pointing at the sky
 	var pc := Vector3(L.islands.plaza.get_center().x, 0.1, L.islands.plaza.get_center().y)
 	var spots2 := _grid(Rect2(pc.x - 3, pc.z - 3, 6, 6), 0.1, 3.0)
