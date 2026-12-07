@@ -178,14 +178,48 @@ func _orbit(cam, pl, spots: Array, on_: bool, frames: int) -> Dictionary:
 	if cam._c92: cam._c92.reset()
 	return {bad = bad, wall = bad_wall, prop = bad_prop, ext = worst_ext}
 
+## Readiness, not a wall-clock guess: the level, player and camera exist, and the scene tree has stopped growing (late area
+## builds add their props over several frames) for 2 s of physics frames in a row. Counted in physics frames, so a slow or
+## loaded machine waits longer in wall time but sees the same finished world.
+func _wait_ready() -> void:
+	while Game.level == null or Game.player == null or Game.cam == null or Game.level.get("zones") == null: await get_tree().physics_frame
+	var last := -1; var stable := 0
+	for i in 3600:
+		await get_tree().physics_frame
+		var n := get_tree().get_node_count()
+		if n == last: stable += 1
+		else: stable = 0; last = n
+		if stable >= 120: break
+	print("[cam92-test] world ready after settling (%d nodes, stable %d frames)" % [last, stable])
+
+## Moving bodies on the world layer (a lift, a tweened platform) are not scenery: their phase when the test starts would
+## decide whether a spot reads as walled-in. Park them off the world layer for the run (and say how many).
+func _park_movers(rects: Array) -> int:
+	var space: PhysicsDirectSpaceState3D = Game.player.get_world_3d().direct_space_state
+	var n := 0
+	for r in rects:
+		var q := PhysicsShapeQueryParameters3D.new(); q.collision_mask = 1
+		var bs := BoxShape3D.new(); bs.size = Vector3(r.size.x + 8.0, 80.0, r.size.y + 8.0); q.shape = bs
+		q.transform = Transform3D(Basis(), Vector3(r.get_center().x, 10.0, r.get_center().y)); q.exclude = [Game.player.get_rid()]
+		for h in space.intersect_shape(q, 512):
+			var o: Object = h.collider
+			if o is CollisionObject3D and PhysicsServer3D.body_get_mode(h.rid) != PhysicsServer3D.BODY_MODE_STATIC:
+				if (o as CollisionObject3D).collision_layer & 1 and not o.is_in_group("targets"):
+					print("[cam92-test] parked mover ", (o as Node).get_path()); (o as CollisionObject3D).collision_layer &= ~1; n += 1
+	return n
+
 func _run() -> void:
-	await get_tree().create_timer(2.0).timeout
+	await _wait_ready()
 	var pl = Game.player; var cam = Game.cam
 	pl.set_physics_process(false); Game.input_locked = true
 	await _frames(3)
 	var L = Game.level
 	var junk: Rect2 = Rect2()
 	for z in L.zones: if z.id == "junkyard": junk = z.rect
+	_park_movers([junk, L.islands.plaza])
+	await _frames(2)
+	# the camera's own lazy scan may have walked a half-built level: forget it and scan the finished one in full
+	cam.C92._scan_i = 0; cam.C92._reg.clear(); cam.C92._stk.clear()
 	cam.C92.new().scan(0, true)
 	print("[cam92-test] cam98 visual-only occluders found: ", cam.C92._reg.size())
 	var areas := {junkyard = [junk, 0.1], plaza = [L.islands.plaza, 0.1]}

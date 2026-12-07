@@ -60,13 +60,17 @@ func _run() -> void:
 			var at: Vector3 = lp.home + Vector3(0, -0.4, 0)
 			pl.global_position = at + Vector3(-6, 0.1 - at.y + lp.floor_y, 0)
 			lp.cd = 0.0
-			await _frames(25)
+			# the lantern list refreshes every 0.3 s of frame time and bolts move on physics ticks: wait on physics ticks
+			# (not rendered frames, which headless runs far faster than 60 Hz)
+			for i in 40: await get_tree().physics_frame
+			await _frames(2)
 			var nd := Node3D.new(); Game.combat.add_child(nd); nd.global_position = at + Vector3(-3, 0, 0)
 			Game.combat.bolts.append({ node = nd, vel = Vector3(55, 0, 0), life = 0.3, dmg = 1.0, wpn = "scatter_bloom", kind = "pellet", pierce = 0, o = nd.global_position })
 			var swung := false
-			for i in 20:
+			for i in 90:
+				await get_tree().physics_frame
 				await get_tree().process_frame
-				if (lp.D as Vector2).length() > 0.02 or (lp.W as Vector2).length() > 0.05: swung = true
+				if (lp.D as Vector2).length() > 0.02 or (lp.W as Vector2).length() > 0.05: swung = true; break
 			_check("%s: a shot sets a lantern swinging" % k, swung)
 	var pud: Array = _area_items(areas.plaza, func(it): return it.kind == "puddle")
 	if pud.is_empty(): pud = R.items.filter(func(it): return it.kind == "puddle")

@@ -21,6 +21,7 @@ var hook_wait := false
 
 func _ready() -> void:
 	level = get_parent()
+	process_physics_priority = -100   # the heading pin must land before the player's tick reads the camera, not after it
 	var dj := [[0.0, "move_forward", true], [0.04, "jump", true], [0.3, "jump", false], [0.36, "jump", true], [0.5, "jump", false], [0.85, "move_forward", false]]
 	var dj_short := [[0.0, "move_forward", true], [0.04, "jump", true], [0.3, "jump", false], [0.36, "jump", true], [0.5, "jump", false], [0.6, "move_forward", false]]
 	var glide := [[0.0, "move_forward", true], [0.04, "jump", true], [0.3, "jump", false], [0.36, "jump", true], [1.5, "move_forward", false]]
@@ -73,7 +74,8 @@ func _ready() -> void:
 	for i in level.rails.size(): level.set_rail_locked(i, false)
 	for g in level.gates.keys(): level.open_gate(g)
 
-const PIN_YAW := ["terrace_roof_ledge", "terrace_awning_bounce"]
+# straight-line cases: heading pinned so the camera's wall-clock yaw drift cannot skew the scripted input
+const PIN_YAW := ["terrace_roof_ledge", "terrace_awning_bounce", "depot_gangway"]
 
 func _release_all() -> void:
 	for a in ["move_forward", "jump", "hook", "move_left", "move_right", "dash"]: Input.action_release(a)
