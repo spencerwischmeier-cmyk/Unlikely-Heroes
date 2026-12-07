@@ -141,7 +141,7 @@ static func _floor(L: Node3D, off: Vector3, boxes: Array, D) -> void:
 	var centre := Vector3(-44, 0, -81) + off
 	# dashed fight ring (the 8 m the waves keep open) and a small mark at the middle
 	D.add("ring_a", Kit.uquad(), Kit.decal_mat("ring_a", Kit.ring_tex(22, 0.05), Color(0.96, 0.78, 0.28, 0.5)), Kit.floor_tf(centre + Vector3(0, 0.034, 0), 16.4, 16.4))
-	D.add("ring_b", Kit.uquad(), Kit.decal_mat("ring_b", Kit.ring_tex(1, 0.16, false), Color(0.96, 0.78, 0.28, 0.35)), Kit.floor_tf(centre + Vector3(0, 0.034, 0), 3.2, 3.2))
+	D.add("ring_b", Kit.uquad(), Kit.decal_mat("ring_b", Kit.ring_tex(1, 0.16, false), Color(0.96, 0.78, 0.28, 0.35)), Kit.floor_tf(centre + Vector3(0, 0.0355, 0), 3.2, 3.2))
 	# chevrons from the ring to the catwalk gate (north-east corner), pointing out of the Row
 	var exit := Vector3(-31.5, 0, -96.0) + off
 	var dir := (exit - centre); dir.y = 0; dir = dir.normalized()
