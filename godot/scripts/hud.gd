@@ -647,7 +647,7 @@ func _draw_objective() -> void:
 		HD.text(ci, head, Vector2(150 + slide, 34), "NEW", 15, Color(1, 1, 1, fresh), 0, 4, a)
 	if two:
 		var pos := Vector2(66 + slide, 56)
-		ci.draw_multiline_string_outline(body, pos, obj_text, HORIZONTAL_ALIGNMENT_LEFT, wrap, fs, 2, 5, Color(HD.INK, a))
+		ci.draw_multiline_string_outline(body, pos, obj_text, HORIZONTAL_ALIGNMENT_LEFT, wrap, fs, 2, HD.capped_outline(fs, 5), Color(HD.INK, a))
 		ci.draw_multiline_string(body, pos, obj_text, HORIZONTAL_ALIGNMENT_LEFT, wrap, fs, 2, Color(1, 1, 1, a))
 	else:
 		HD.text(ci, body, Vector2(66 + slide, 58), obj_text, fs, Color(1, 1, 1), 0, 5, a)
@@ -1375,7 +1375,7 @@ func _draw_subs() -> void:
 	var r := Rect2(520 - w * 0.5, 160 - h, w, h)
 	ci.draw_colored_polygon(HD.rrect(r.grow(2), 16), Color(HD.INK, (0.95 if sub_solid else 0.6) * sub_a))
 	ci.draw_colored_polygon(HD.rrect(r, 14), Color(0.03, 0.05, 0.11, (0.97 if sub_solid else 0.72) * sub_a))
-	ci.draw_multiline_string_outline(body, Vector2(r.position.x + 28, r.position.y + 14 + body.get_ascent(fs)), sub_text, HORIZONTAL_ALIGNMENT_CENTER, w - 56, fs, -1, 6, Color(HD.INK, sub_a))
+	ci.draw_multiline_string_outline(body, Vector2(r.position.x + 28, r.position.y + 14 + body.get_ascent(fs)), sub_text, HORIZONTAL_ALIGNMENT_CENTER, w - 56, fs, -1, HD.capped_outline(fs, 6), Color(HD.INK, sub_a))
 	ci.draw_multiline_string(body, Vector2(r.position.x + 28, r.position.y + 14 + body.get_ascent(fs)), sub_text, HORIZONTAL_ALIGNMENT_CENTER, w - 56, fs, -1, Color(1, 1, 1, sub_a))
 	if sub_who != "":
 		var nw := head.get_string_size(sub_who, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x + 28

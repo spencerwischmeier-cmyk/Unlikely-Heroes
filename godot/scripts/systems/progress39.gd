@@ -189,7 +189,7 @@ static func draw_row(ci: CanvasItem, size: Vector2, r: Dictionary, head: Font, b
 	else:
 		var h := body.get_multiline_string_size(r.desc, HORIZONTAL_ALIGNMENT_LEFT, tw, DESC_MIN_FS).y
 		if h > DESC_MIN_FS * 2.6: fits = false
-		ci.draw_multiline_string_outline(body, Vector2(x0, 66), r.desc, HORIZONTAL_ALIGNMENT_LEFT, tw, DESC_MIN_FS, 2, 4, HD.INK)
+		ci.draw_multiline_string_outline(body, Vector2(x0, 66), r.desc, HORIZONTAL_ALIGNMENT_LEFT, tw, DESC_MIN_FS, 2, HD.capped_outline(DESC_MIN_FS, 4), HD.INK)
 		ci.draw_multiline_string(body, Vector2(x0, 66), r.desc, HORIZONTAL_ALIGNMENT_LEFT, tw, DESC_MIN_FS, 2, dcol)
 	# right: the count (or LOCKED), a bar, a DONE stamp
 	var rx := size.x - 30.0

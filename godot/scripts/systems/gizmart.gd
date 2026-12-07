@@ -127,9 +127,10 @@ func _open(i: int, pause := true) -> void:
 	_fill(stock)
 	panel.visible = true
 	panel.modulate.a = 0.0
-	panel.scale = Vector2(0.92, 0.92)
+	var fit := preload("res://scripts/systems/ui125.gd").panel_fit(Vector2(W, panel.offset_bottom - panel.offset_top))   # ui125: bigger on a small touch screen
+	panel.scale = Vector2(0.92, 0.92) * fit
 	var tw := panel.create_tween().set_parallel()
-	tw.tween_property(panel, "modulate:a", 1.0, 0.15); tw.tween_property(panel, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK)
+	tw.tween_property(panel, "modulate:a", 1.0, 0.15); tw.tween_property(panel, "scale", Vector2.ONE * fit, 0.18).set_trans(Tween.TRANS_BACK)
 	Snd.play("ui_select", -4)
 	Kit.flash(kiosks[i].node, "grin", Color(0.55, 1, 0.45), 9.0, 3.0, 0.5)
 	_mood(i, "hello", 1.6)
