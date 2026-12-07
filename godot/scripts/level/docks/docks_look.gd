@@ -194,7 +194,7 @@ func _build(L: Node3D) -> void:
 	put("res://models/market/mk_baskets.glb", Vector3(104.8, 6, -34.6), 2.0)
 	_bunting(Vector3(105.5, 9.2, -31.2), Vector3(105.6, 9.2, -38.6), 0.5)
 	# ---------------- the cranes, between the piers
-	crane(Vector3(83.0, 0.0, 41.0), PI - 0.5, 0.4, 46.0, "OLD MAGGIE")   # over Pier A, clear of the warehouse roofs
+	crane(Vector3(83.0, 0.0 if OS.get_cmdline_user_args().has("--no-docks105") else 9.0, 41.0), PI - 0.5, 0.4, 46.0, "OLD MAGGIE")   # docks105: raised so its dark machinery house is above the fight camera   # over Pier A, clear of the warehouse roofs
 	crane(Vector3(99.0, 4.0, -13.0), 0.0, 0.6, 52.0, "BERTHA")         # east of Pier B
 	crane(Vector3(88.0, 6.0, -49.5), PI / 2, 0.5, 40.0, "GRUMPY GULL")  # south of Pier C, swinging out to sea
 	# little cargo blimps riding at the mooring posts (over the canyon's stacks / out over the clouds)

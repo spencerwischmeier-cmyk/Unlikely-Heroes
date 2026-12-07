@@ -12,6 +12,7 @@ extends RefCounted
 const M := preload("res://scripts/mats.gd")
 const Anim := preload("res://scripts/level/docks/anim.gd")
 const CH := 2.4        # container height (a double jump clears one)
+const Tone := preload("res://scripts/level/docks105/crate_tone.gd")   # docks105: warm containers muted so the bots read
 const CL := 6.0        # container length
 const CW := 2.5        # container width
 
@@ -24,7 +25,7 @@ static func _m(key: String, make: Callable) -> Material:
 static func cont_mat(ci: int) -> StandardMaterial3D:
 	var cols := [Color(0.82, 0.27, 0.18), Color(0.18, 0.5, 0.82), Color(0.91, 0.7, 0.16), Color(0.23, 0.65, 0.48),
 		Color(0.93, 0.48, 0.16), Color(0.86, 0.84, 0.78), Color(0.55, 0.3, 0.6)]
-	return _m("cont%d" % ci, func(): return M.std(cols[ci % cols.size()], 0.5, 0.45)) as StandardMaterial3D
+	return _m("cont%d" % ci, func(): return M.std(Tone.tone(cols[ci % cols.size()]), 0.5, 0.45)) as StandardMaterial3D
 
 ## A container standing on the floor (level 0) or stacked (level 1, 2...). Returns the box (keeps its collider).
 static func container(L: Node3D, x: float, z: float, lvl: int, along_x: bool, ci: int, y0 := 0.0, yaw := 0.0) -> MeshInstance3D:
