@@ -2,6 +2,7 @@ extends RefCounted
 ## Building blocks for Foreman Grudd's Crane Yard (static helpers used by scripts/level/areas/yard.gd).
 ## Meshes are shared through a small cache so the many girders, bars and stripes stay cheap to draw.
 
+const C94 := preload("res://scripts/level/card94/card94.gd")
 const M := preload("res://scripts/mats.gd")
 
 static var _mats := {}
@@ -281,6 +282,7 @@ static func sparks(parent: Node3D, pos: Vector3, color := Color(1, 0.7, 0.25), a
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	m.vertex_color_use_as_albedo = true; m.albedo_color = Color(1, 1, 1)
 	m.emission_enabled = true; m.emission = color; m.emission_energy_multiplier = 6.0
+	if C94.on(): m.albedo_texture = C94.soft(); m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; q.size = Vector2(0.09, 0.09)
 	p.material_override = m
 	p.amount = amount; p.lifetime = 0.7; p.explosiveness = 0.15; p.direction = Vector3(0, 1, 0); p.spread = 70
 	p.initial_velocity_min = speed * 0.5; p.initial_velocity_max = speed; p.gravity = Vector3(0, -12, 0)

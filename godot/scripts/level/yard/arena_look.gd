@@ -12,6 +12,7 @@ extends RefCounted
 ## Shared pieces come from the Junkyard pass: junk_kit.gd (bevelled scrap + bales) and layout/chaos.gd (fire,
 ## smoke, embers, scorch, heat haze, FogVolume columns).
 
+const C94 := preload("res://scripts/level/card94/card94.gd")
 const K := preload("res://scripts/level/yard/yard_kit.gd")
 const JK := preload("res://scripts/level/junkyard/junk_kit.gd")
 const Chaos := preload("res://scripts/level/layout/chaos.gd")
@@ -174,6 +175,7 @@ static func _ember_field(parent: Node3D, pos: Vector3, box: Vector3) -> void:
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	m.vertex_color_use_as_albedo = true; m.albedo_color = Color(4.0, 2.8, 1.8)
+	C94.soften(m)
 	q.material = m
 	p.draw_pass_1 = q
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
