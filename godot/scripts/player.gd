@@ -30,6 +30,7 @@ var slam := 0                # wrench slam from the air: 1 = wind-up hang, 2 = p
 var slam_t := 0.0
 var slam_target: Node3D = null   # a ground bot the plunge drifts onto (a small assist)
 var flip_t := 0.0           # forward flip on the double jump
+var twist_shown := 0.0
 var twist := 0.0             # swing wind-up: the first swing comes from the right, the second backhands from the left
 var aim_point := Vector3.ZERO
 var level: Node3D
@@ -122,6 +123,7 @@ var arm_bones := []          # [upper, fore, hand] bone ids (right arm)
 var anim_t := 0.0
 var hurt_t := 0.0            # flinch + red flash when hit
 # animation polish (scripts/vesk_anim.gd): walk/run blending, extra clips, look-at, flourishes. `--no-anim-polish`
+const A108 := preload("res://scripts/player/anim108.gd")
 var apol: RefCounted = null
 var a55: RefCounted = null   # scripts/player/anim55.gd: secondary motion, landing feel (`--no-anim55`)
 var fur_mats: Array = []
@@ -516,7 +518,9 @@ func _wall_kick() -> void:
 	velocity.x = wall_n.x * 7.5; velocity.z = wall_n.z * 7.5
 	velocity.y = 9.0
 	jump_cut = true; long_jump = false; ledge_used = false
+	var _was_yaw := face_yaw
 	face_yaw = atan2(wall_n.x, wall_n.z)
+	if not A108.off: yaw_pop = clampf(yaw_pop + angle_difference(face_yaw, _was_yaw), -PI, PI)   # anim108: turn through, not a snap
 	jet_burst = 0.8; flip_t = 0.0
 	FX.dust(global_position + Vector3(0, 0.9, 0) - wall_n * 0.35, 5, 0.6, wall_n + Vector3.UP * 0.3, 40.0)
 	Snd.play("double_jump", -4, 0.1); Snd.play("move_wall_kick" if Snd.has_sound("move_wall_kick") else "land", -6 if Snd.has_sound("move_wall_kick") else -10, 0.08)
@@ -838,7 +842,9 @@ func _try_vault(hv: Vector3, wish: Vector3) -> bool:
 	vault_dur = clampf(dist / maxf(vault_speed * 0.75, 6.0), 0.24, 0.42)
 	vault_t = 0.0; vault_n += 1
 	dash_t = 0.0; sliding = false; jumps = 0; long_jump = false
+	var _was_yaw := face_yaw
 	face_yaw = atan2(dir.x, dir.z)
+	if not A108.off: yaw_pop = clampf(yaw_pop + angle_difference(face_yaw, _was_yaw), -PI, PI)   # anim108
 	if apol: apol.stretch = 1.0
 	var plant := global_position + dir * 0.5 + Vector3(0, _vs_top + 0.02, 0)
 	if not _no_move_fx: FX.sparks(plant, Color(1, 0.8, 0.4), 6, 3.0)
@@ -1098,12 +1104,15 @@ func _face(dt: float) -> void:
 		target = atan2(ad.x, ad.z) - asin(clampf(0.3 / maxf(Vector2(ad.x, ad.z).length(), 0.8), -0.6, 0.6)) if Vector2(ad.x, ad.z).length() > 0.8 else cam.yaw
 	elif hv.length() > 0.8: target = atan2(hv.x, hv.y)
 	var prev := face_yaw
-	face_yaw += angle_difference(face_yaw, target) * (1.0 - exp(-(20.0 if aiming else 13.0) * dt))
+	if A108.off: face_yaw += angle_difference(face_yaw, target) * (1.0 - exp(-(20.0 if aiming else 13.0) * dt))
+	else: face_yaw = A108.ease_yaw(face_yaw, target, 20.0 if aiming else 13.0, 20.0, dt)   # anim108: same ease, capped at ~1150 deg/s
 	turn_rate = lerpf(turn_rate, angle_difference(prev, face_yaw) / maxf(dt, 1e-4), 1.0 - exp(-10.0 * dt))
 	spin_t = maxf(0.0, spin_t - dt)
 	twist = lerpf(twist, 0.0, 1.0 - exp(-11.0 * dt))
-	yaw_pop *= exp(-22.0 * dt)
-	model.rotation.y = face_yaw + yaw_pop + twist - TAU * (1.0 - smoothstep(0.0, 0.3, spin_t)) * (1.0 if spin_t > 0.0 else 0.0)
+	yaw_pop *= exp(-(22.0 if A108.off else 17.0) * dt)
+	if A108.off: twist_shown = twist
+	else: twist_shown = A108.ease_yaw(twist_shown, twist, 40.0, 16.0, dt)   # anim108: the swing wind-up turn eases in (~35 ms) instead of popping
+	model.rotation.y = face_yaw + yaw_pop + twist_shown - TAU * (1.0 - smoothstep(0.0, 0.3, spin_t)) * (1.0 if spin_t > 0.0 else 0.0)
 
 ## Holds the blaster out front with the right arm (the animation set has no gun-holding clips):
 ## the upper arm hangs slightly forward and the forearm and hand point where Vesk aims.
@@ -1128,6 +1137,7 @@ func _pose_gun_arm(dt: float, aiming: bool) -> void:
 func _play(n: String, blend := 0.15, spd := 1.0) -> void:
 	anim.speed_scale = spd
 	if n != cur_anim:
+		blend = A108.fb(cur_anim, n, blend)
 		cur_anim = n
 		anim.play(n, blend)
 

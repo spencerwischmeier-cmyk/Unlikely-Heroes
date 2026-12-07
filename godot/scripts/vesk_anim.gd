@@ -12,6 +12,7 @@ extends RefCounted
 ##   a tuck flip on perfect landings, and the hips turn toward where he runs while strafing (the chest keeps
 ##   facing the aim, so the gun arm still points at the crosshair)
 
+const A108 := preload("res://scripts/player/anim108.gd")
 const LIB := "res://models/vesk_moves.res"
 # left-foot-forward phase (0..1 of the loop) of each locomotion clip, so walk <-> run switches keep the stride
 const PHASE := { "run": 0.033, "m/walk": 0.267 }
@@ -70,7 +71,7 @@ func melee_start(combo: int) -> void:
 	var from := 0.0
 	if ok and combo == 1: melee_clip = "m/slash_r"; from = 0.15
 	elif ok and combo == 2: melee_clip = "m/slash_l"; from = 0.3
-	anim.play(melee_clip, 0.04); anim.seek(from, true); p.cur_anim = melee_clip
+	anim.play(melee_clip, A108.fb(p.cur_anim, melee_clip, 0.04)); anim.seek(from, true); p.cur_anim = melee_clip
 	shot = ""
 
 func melee_rate() -> float:
@@ -88,6 +89,7 @@ func _go(n: String, blend: float, spd := 1.0) -> void:
 	elif PHASE.has(n) and not PHASE.has(p.cur_anim):
 		# starting to move: begin just before the lead foot pushes off, not mid-stride
 		from = fposmod(PHASE[n] + 0.35, 1.0) * anim.get_animation(n).length
+	blend = A108.fb(p.cur_anim, n, blend)
 	p.cur_anim = n
 	anim.play(n, blend)
 	if from >= 0.0: anim.seek(from, false)
@@ -95,6 +97,7 @@ func _go(n: String, blend: float, spd := 1.0) -> void:
 func _shot(n: String, t: float, blend := 0.1, spd := 1.0, from := 0.0) -> void:
 	shot = n; shot_t = t
 	anim.speed_scale = spd
+	blend = A108.fb(p.cur_anim, n, blend)
 	p.cur_anim = n
 	anim.play(n, blend); anim.seek(from, false)
 
