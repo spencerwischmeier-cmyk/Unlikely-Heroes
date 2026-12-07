@@ -167,8 +167,19 @@ func _meta_ok(n: Node) -> bool:
 	if ml.is_empty(): return true
 	return unroll and ml.size() == 1 and ml[0] == &"box_half"
 
+## mem104 (phone heap): a detailed piece (a surface of over 1,500 vertices) gains next to nothing from merging (one draw is one draw) but
+## merging stores its vertices again for every copy of the mesh in the level; on the phone build ~100 such pieces were 1.5M of the
+## 3.3M merged vertices. They stay separate pieces and keep sharing their one mesh. `--no-mem104` merges them as before.
+const BIG_SURFACE := 1500
+func _big(m: Mesh) -> bool:
+	if not unroll or no_mem104 or not (m is ArrayMesh): return false
+	for s in m.get_surface_count():
+		if (m as ArrayMesh).surface_get_array_len(s) > BIG_SURFACE: return true
+	return false
+
 func _mergeable(mi: MeshInstance3D) -> bool:
 	if mi.mesh == null or not mi.visible or mi.skin != null: return false
+	if _big(mi.mesh): return false
 	if not (mi.mesh is ArrayMesh or mi.mesh is PrimitiveMesh): return false
 	if mi.mesh is ArrayMesh and (mi.mesh as ArrayMesh).get_blend_shape_count() > 0: return false
 	if mi.material_overlay != null or mi.visibility_range_begin > 0.0: return false
@@ -258,6 +269,7 @@ func _mm_ok(mmi: MultiMeshInstance3D) -> bool:
 	if mm.instance_count > MM_MAX_INST: return _no("instances %d" % mm.instance_count)
 	if not (mm.mesh is ArrayMesh or mm.mesh is PrimitiveMesh): return _no("mesh type")
 	if mm.mesh is ArrayMesh and (mm.mesh as ArrayMesh).get_blend_shape_count() > 0: return _no("blend shapes")
+	if _big(mm.mesh): return _no("big mesh")
 	if mmi.material_overlay != null or mmi.visibility_range_begin > 0.0 or mmi.get_child_count() > 0: return _no("overlay/range begin/children")
 	for s in mm.mesh.get_surface_count():
 		var m := _mm_mat(mmi, s)
@@ -587,6 +599,21 @@ func _merge() -> void:
 				want_c = sm.vertex_color_use_as_albedo if sm else false }
 			jobs.append(job)
 	var t_fetch := Time.get_ticks_msec() - t0 - t_group
+	if log_on and OS.get_cmdline_user_args().has("--batch-hist"):
+		var buckets := [0, 100, 200, 400, 800, 1600, 3200, 6400, 1 << 30]
+		var bv := PackedInt32Array(); bv.resize(buckets.size()); var bp := PackedInt32Array(); bp.resize(buckets.size())
+		var seen := {}; var uvs := 0; var tvs := 0
+		for j in jobs:
+			for k in (j.g.nodes as Array).size():
+				var pm := _mesh_of(j.g.nodes[k]); var ps: int = j.g.surf[k]
+				var nv: int = (pm as ArrayMesh).surface_get_array_len(ps) if pm is ArrayMesh else 256
+				tvs += nv
+				var kk := _arr_key(pm, ps)
+				if not seen.has(kk): seen[kk] = true; uvs += nv
+				for b in range(buckets.size() - 1, -1, -1):
+					if nv >= buckets[b]: bv[b] += nv; bp[b] += 1; break
+		print("[batch-hist] merged vertices %d, unique source meshes' vertices %d" % [tvs, uvs])
+		for b in buckets.size(): print("[batch-hist] pieces with >= %d verts: %d pieces, %d verts" % [buckets[b], bp[b], bv[b]])
 	if log_on: print("[batch] planned %d jobs: static %.1f MB" % [jobs.size(), OS.get_static_memory_usage() / 1e6])
 	# the jobs hold what they need: let the grouping go (every piece's transform, for the whole level)
 	var n_cands := cands.size()
