@@ -273,7 +273,7 @@ func fade(dt: float, rig: Node3D, target: Node3D) -> void:
 			var hr: RID = h.rid
 			if is_prop(hr, h.collider): _force(_ent[hr])
 		for e in _near:
-			if e.box.has_point(lens): _force(e)
+			if e.box.has_point(lens) or (e.k < 0.4 and e.box.intersects_segment(lens, lens - rig.camera.global_basis.z * 0.3) != null): _force(e)   # (also a box 0.3 m dead ahead of the lens)
 	_ft -= dt
 	if _ft <= 0.0:
 		_ft = 0.05
