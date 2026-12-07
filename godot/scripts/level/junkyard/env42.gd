@@ -12,6 +12,7 @@ extends RefCounted
 ##     heaps and flap off when Vesk comes close (not on phones), a swinging lantern, beacon pulses.
 ## `--no-env42` leaves all of it out.
 
+const C94 := preload("res://scripts/level/card94/card94.gd")
 const JK := preload("res://scripts/level/junkyard/junk_kit.gd")
 const Life42 := preload("res://scripts/level/junkyard/env42_life.gd")
 const Edges := preload("res://scripts/level/areas/x_geo_edges28.gd")
@@ -147,6 +148,7 @@ static func _dust(L) -> void:
 	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	m.albedo_color = Color(1.0, 0.82, 0.55, 0.5); m.no_depth_test = false
+	C94.soften(m); q.size = Vector2(0.1, 0.1)
 	q.material = m; cp.mesh = q
 	cp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	cp.position = Vector3(0, 2.4, 83); L.add_child(cp)
