@@ -26,6 +26,9 @@ var _chk := 0
 var merged_soft: Array[RID] = []     # `merged` plus the low bodies (the wide probe ignores them)
 var _lows: Dictionary = {}           # RID -> true for a body under 1.3 m high
 var _low_now := false
+var _cbox := AABB()
+var _lq := PhysicsShapeQueryParameters3D.new()
+var _lball := SphereShape3D.new()
 var _soft2 := SphereShape3D.new()
 var base_n := -1
 var merged: Array[RID] = []
@@ -45,6 +48,7 @@ var stats := {props = 0, walls = 0, faded = 0}
 func _init() -> void:
 	_ball.radius = R
 	_soft2.radius = 0.55
+	_lball.radius = 0.35; _lq.shape = _lball; _lq.collision_mask = 1
 	_reg_reset()
 	_q.shape = _ball; _q.collision_mask = 1;
 	_rq.collision_mask = 1
@@ -113,7 +117,7 @@ func is_prop(rid: RID, node: Object) -> bool:
 	if r:
 		var ms := _find(node)
 		if ms.is_empty(): r = false
-		else: _ent[rid] = {ms = ms, k = 0.0, hold = 0.0, on = false, dw = 0.0, stamp = -9}
+		else: _ent[rid] = {ms = ms, k = 0.0, hold = 0.0, on = false, dw = 0.0, stamp = -9, box = _cbox.grow(0.3)}
 	_props[rid] = r
 	if r: stats.props += 1
 	else: stats.walls += 1
@@ -181,6 +185,7 @@ func _classify(rid: RID, node: Object = null) -> bool:
 			absf(b.x.z) * he.x + absf(b.y.z) * he.y + absf(b.z.z) * he.z)
 		lo = lo.min(st.origin - w); hi = hi.max(st.origin + w)
 	var s := hi - lo
+	_cbox = AABB(lo, s)
 	var horiz := maxf(s.x, s.z); var thin := minf(s.x, s.z)
 	if on98():
 		if s.y <= 1.3: _lows[rid] = true
@@ -256,13 +261,24 @@ func vis_blocking(a: Vector3, b: Vector3) -> Array:
 
 ## 20 times a second: props between the lens and Vesk's chest / head fade out, the rest fade back
 func fade(dt: float, rig: Node3D, target: Node3D) -> void:
+	# cam110: the lens as it will be drawn this frame (the camera node only follows in the physics step)
+	var lens: Vector3 = rig.pitch_node.global_transform * Vector3(0, 0, rig.arm.spring_length)
+	if on98():
+		# a prop the lens is in (or within 0.35 m of) goes at once, no dwell; it is not let back while the lens is in its box
+		_lq.transform = Transform3D(Basis(), lens); _lq.exclude = rig._ex_b
+		_budget = 4
+		for h in rig.get_world_3d().direct_space_state.intersect_shape(_lq, 4):
+			var hr: RID = h.rid
+			if is_prop(hr, h.collider): _force(_ent[hr])
+		for e in _near:
+			if e.box.has_point(lens): _force(e)
 	_ft -= dt
 	if _ft <= 0.0:
 		_ft = 0.05
 		_hs = 1 - _hs
 		_chk += 1
 		if _scan_i != 2 and on98(): scan()
-		var from: Vector3 = rig.camera.global_position
+		var from: Vector3 = lens if on98() else rig.camera.global_position
 		var to: Vector3 = target.global_position + Vector3(0, 1.0 if _hs == 0 else 1.6, 0)
 		var space := rig.get_world_3d().direct_space_state
 		_budget = 4
@@ -284,6 +300,7 @@ func fade(dt: float, rig: Node3D, target: Node3D) -> void:
 	while i >= 0:
 		var e: Dictionary = _act[i]
 		e.hold -= dt
+		if e.hold <= 0.0 and e.get("box") != null and e.box.has_point(lens) and on98(): e.hold = 0.15
 		var goal := 0.8 if e.hold > 0.0 else 0.0
 		e.k = lerpf(e.k, goal, 1.0 - exp(-(9.0 if goal > e.k else 5.0) * dt))
 		var gone: bool = goal == 0.0 and e.k < 0.02
@@ -294,6 +311,13 @@ func fade(dt: float, rig: Node3D, target: Node3D) -> void:
 			_act[i] = _act[_act.size() - 1]; _act.pop_back()
 		i -= 1
 	stats.faded = _act.size()
+
+func _force(e: Dictionary) -> void:
+	e.hold = maxf(e.hold, 0.7)
+	if e.on: return
+	e.on = true; e.k = maxf(e.k, 0.9); e.dw = 0.1; e.stamp = _chk
+	for m in e.ms: if is_instance_valid(m): (m as Node3D).visible = false
+	_act.append(e)
 
 func _want(e: Dictionary) -> void:
 	e.hold = maxf(e.hold, 0.35)

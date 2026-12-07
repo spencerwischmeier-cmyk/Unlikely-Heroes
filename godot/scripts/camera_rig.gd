@@ -277,6 +277,7 @@ func _boom_polish(dt: float, want: float) -> float:
 		# out: slower, after a short clear beat, and never past the target
 		var bs2 := _spring(Vector2(_boom_len, _boom_v), want_len, 3.4, dt)
 		_boom_len = minf(bs2.x, want_len); _boom_v = bs2.y if bs2.x < want_len else 0.0
+		if _c92: _boom_len = minf(_boom_len, was + 4.0 * dt)       # cam110: never a jump out, whatever the frame time
 	else:
 		_boom_v = 0.0
 	# (feel18: the lens may run only a little past the probe's stop, not 0.2 m, which put it in the wall)
