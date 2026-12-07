@@ -57,7 +57,7 @@ static func build(level: Node3D) -> void:
 	_merge_static()
 	# hidden sprocket crates up on the ring
 	L.crate_spots.append_array([
-		Vector3(-20.6, 7.4, 21.4),     # on the cafe roof shed
+		Vector3(-20.6, 7.5, 21.4),     # on the cafe roof shed (seat109: was 0.1 sunk)
 		Vector3(-21, H, 44.6),         # Gizmart Bulk roof corner
 		Vector3(0, H, 45.5),           # on top of the arch
 		Vector3(20.3, H, 44.2),        # bank roof, behind the sign
