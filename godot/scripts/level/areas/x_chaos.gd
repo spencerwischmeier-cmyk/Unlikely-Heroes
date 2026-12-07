@@ -50,7 +50,8 @@ static func plan() -> Array:
 	add.call("west", Vector3(-60, 8.8, -5), 7.0, [["luggage", 5], ["fire", 1], ["sign_bent", 1]])
 	add.call("west", Vector3(-71, 8.8, -43), 5.0, [["luggage", 3], ["rubble", 1]])
 	# the Docks: the evacuation queue's overflow, cargo dropped where it was, a wreck on Pier D
-	add.call("docks", Vector3(69, 0, 38), 7.0, [["luggage", 10], ["luggage_cart", 2], ["sawhorse", 2]])
+	if OS.get_cmdline_user_args().has("--no-docks105"): add.call("docks", Vector3(69, 0, 38), 7.0, [["luggage", 10], ["luggage_cart", 2], ["sawhorse", 2]])
+	else: add.call("docks", Vector3(69, 0, 38), 7.0, [["luggage", 4], ["luggage_cart", 1]])   # docks105: thinner on the fight deck
 	add.call("docks", Vector3(98, 0, 40), 8.0, [["luggage", 8], ["luggage_cart", 1], ["cone", 2]])
 	add.call("docks", Vector3(100, 0, 18), 7.0, [["skycar", 1], ["rubble", 1], ["cone", 2]])
 	add.call("docks", Vector3(128, 0, 30), 10.0, [["fire", 2], ["rubble", 2], ["cone", 3], ["sandbags", 2]])

@@ -29,6 +29,7 @@ var _low_now := false
 var _cbox := AABB()
 var _lq := PhysicsShapeQueryParameters3D.new()
 var _lball := SphereShape3D.new()
+var _tx: Array[RID] = []
 var _soft2 := SphereShape3D.new()
 var base_n := -1
 var merged: Array[RID] = []
@@ -48,7 +49,7 @@ var stats := {props = 0, walls = 0, faded = 0}
 func _init() -> void:
 	_ball.radius = R
 	_soft2.radius = 0.55
-	_lball.radius = 0.35; _lq.shape = _lball; _lq.collision_mask = 1
+	_lball.radius = 0.6; _lq.shape = _lball; _lq.collision_mask = 1
 	_reg_reset()
 	_q.shape = _ball; _q.collision_mask = 1;
 	_rq.collision_mask = 1
@@ -264,14 +265,15 @@ func fade(dt: float, rig: Node3D, target: Node3D) -> void:
 	# cam110: the lens as it will be drawn this frame (the camera node only follows in the physics step)
 	var lens: Vector3 = rig.pitch_node.global_transform * Vector3(0, 0, rig.arm.spring_length)
 	if on98():
-		# a prop the lens is in (or within 0.35 m of) goes at once, no dwell; it is not let back while the lens is in its box
-		_lq.transform = Transform3D(Basis(), lens); _lq.exclude = rig._ex_b
+		# a prop the lens is in (or within 0.6 m of) goes at once, no dwell; it is not let back while the lens is in its box
+		_tx.clear(); _tx.append(target.get_rid())      # (breakable crates are in `targets`, which the boom's casts skip: a lens inside one must still hide it)
+		_lq.transform = Transform3D(Basis(), lens); _lq.exclude = _tx
 		_budget = 4
 		for h in rig.get_world_3d().direct_space_state.intersect_shape(_lq, 4):
 			var hr: RID = h.rid
 			if is_prop(hr, h.collider): _force(_ent[hr])
 		for e in _near:
-			if e.box.has_point(lens): _force(e)
+			if e.box.has_point(lens) or (e.k < 0.4 and e.box.intersects_segment(lens, lens - rig.camera.global_basis.z * 0.3) != null): _force(e)   # (also a box 0.3 m dead ahead of the lens)
 	_ft -= dt
 	if _ft <= 0.0:
 		_ft = 0.05
@@ -314,7 +316,12 @@ func fade(dt: float, rig: Node3D, target: Node3D) -> void:
 
 func _force(e: Dictionary) -> void:
 	e.hold = maxf(e.hold, 0.7)
-	if e.on: return
+	if e.on:
+		# already fading in (the sight line caught it a beat ago) but still drawn: the lens is in it now, so it goes at once
+		if e.k < 0.4:
+			e.k = 0.9
+			for m in e.ms: if is_instance_valid(m): (m as Node3D).visible = false
+		return
 	e.on = true; e.k = maxf(e.k, 0.9); e.dw = 0.1; e.stamp = _chk
 	for m in e.ms: if is_instance_valid(m): (m as Node3D).visible = false
 	_act.append(e)

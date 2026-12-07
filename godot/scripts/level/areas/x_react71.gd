@@ -39,6 +39,9 @@ static func plan(L) -> Array:
 	# Cargo Docks (Pier A): crates, oil, drums, sheets
 	var dk := [["knock", "crate_g", 3], ["knock", "scrap", 2], ["knock", "can_red", 2], ["knock", "bucket", 2], ["knock", "pipe", 1], ["knock", "cone", 2],
 		["puddle", "oil", 1], ["puddle", "water", 1], ["drum", "", 1], ["drum", "sheet", 1], ["lamp", "", 1], ["banner", "", 1]]
+	if not OS.get_cmdline_user_args().has("--no-docks105"):   # docks105: fewer scraps on the fight deck (the knock-over bits clutter the view)
+		dk = [["knock", "crate_g", 1], ["knock", "scrap", 1], ["knock", "can_red", 1], ["knock", "bucket", 1],
+			["puddle", "oil", 1], ["puddle", "water", 1], ["drum", "", 1], ["drum", "sheet", 1], ["lamp", "", 1], ["banner", "", 1]]
 	var pa: Rect2 = L.islands.pier_a
 	var pc := pa.get_center()
 	P.append([Vector3(pc.x - pa.size.x * 0.25, 0, pc.y - pa.size.y * 0.25), 7.0, dk + [["bell", "", 1]]])

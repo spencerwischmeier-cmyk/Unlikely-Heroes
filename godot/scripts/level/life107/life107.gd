@@ -278,7 +278,7 @@ func _pose(r: Dictionary, m, dt: float, pp: Vector3, bot_list: Array) -> void:
 		if r.nod_t <= 0.0: r.nod_t = randf_range(3.0, 8.0); r.nod = 1.0
 		if r.nod > 0.0:
 			r.nod = maxf(r.nod - dt / 1.1, 0.0)
-			nod = sin((1.0 - r.nod) * TAU * 2.0) * 0.16 * sin((1.0 - r.nod) * PI)
+			nod = sin((1.0 - r.nod) * TAU * 2.0) * 0.12 * sin((1.0 - r.nod) * PI)
 		r.gest_t -= dt
 		if r.gest_t <= 0.0:
 			var talking: bool = r.clip == "idle" or r.clip == "look"
@@ -290,13 +290,17 @@ func _pose(r: Dictionary, m, dt: float, pp: Vector3, bot_list: Array) -> void:
 			var e := sin(clampf(1.0 - r.gest_v, 0.0, 1.0) * PI)
 			gt = minf(e * 2.5, 1.0) * (0.8 + 0.2 * sin(t * 7.0 + r.ph))
 	r.gest = lerpf(r.gest, gt, 1.0 - exp(-8.0 * dt))
-	m.lean = r.lean + breath
-	m.bank = r.bank
-	m.sway = sway
-	m.gaze_yaw = r.hy
-	m.gaze_pitch = r.hp + nod
-	m.tilt = sin(t * 0.37 + r.ph) * 0.03 * (1.0 if still else 0.3)
-	m.gest = r.gest
+	# look111: only clips that are an upright stand or stride take the layer. Cowering, waving and other posed clips already
+	# bend the body (a cowering chatter at a table looked folded over with a nod on top), so they get none of it.
+	var pose_ok: bool = r.clip == "" or LOOPS.has(String(r.clip)) or String(r.clip).begins_with("walk")
+	var pk := 1.0 if pose_ok else 0.0
+	m.lean = clampf(r.lean + breath, -0.1, 0.1) * pk
+	m.bank = r.bank * pk
+	m.sway = sway * pk
+	m.gaze_yaw = r.hy * pk
+	m.gaze_pitch = clampf(r.hp + nod, -0.2, 0.2) * pk
+	m.tilt = sin(t * 0.37 + r.ph) * 0.03 * (1.0 if still else 0.3) * pk
+	m.gest = r.gest * pk
 	m.twist = 0.0
 
 ## where the head points: Vesk when he is near and in front, a fight, else a slow look about. r.gy / r.gp are angles in the body's frame

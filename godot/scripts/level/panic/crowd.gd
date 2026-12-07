@@ -20,6 +20,9 @@ extends Node3D
 
 const Device := preload("res://scripts/device.gd")
 const R31 := preload("res://scripts/systems/rails31.gd")
+const D105 := preload("res://scripts/level/docks105/fight_clear.gd")   # docks105: keep clear of an active fight and the camera line
+var d105: Dictionary = {}
+var _d105_t := 0.0
 var _r31 := R31.on("crowd")
 var _pp := Vector3(1e6, 0, 1e6)   # Vesk's position this frame (rails31 steering)
 const SPECIES := ["cit_frog", "cit_bird", "cit_mole", "cit_goat"]
@@ -211,8 +214,26 @@ func _random_cell(ly: Dictionary, r: Rect2, tries := 24) -> Vector2i:
 	for k in tries:
 		var p := Vector3(rng.randf_range(r.position.x, r.end.x), 0, rng.randf_range(r.position.y, r.end.y))
 		var c := _cell(ly, p)
-		if _walk_at(ly, c) == 1: return c
+		if _walk_at(ly, c) == 1 and not (not d105.is_empty() and D105.blocked(self, _world(ly, c))): return c
 	return Vector2i(-1, -1)
+
+## docks105: head for a spot outside the fight area (running), or hold and look when there is none
+func d105_leave(p: Dictionary) -> void:
+	_leave_queue(p)
+	var ly: Dictionary = layers[p.layer]
+	var to := Vector2i(-1, -1); var best := 1e9
+	for k in 8:
+		var r := Rect2(p.pos.x - 22, p.pos.z - 22, 44, 44).intersection((p.home as Rect2).grow(6))
+		var c := _random_cell(ly, r, 6)
+		if c.x < 0: continue
+		var d := _world(ly, c).distance_to(p.pos)
+		if d < best: best = d; to = c
+	if to.x < 0:
+		_react(p, "cower", 1.5); return
+	p.flee_from = Vector3.ZERO
+	p.dest = to; p.want_path = true; p.state = "walk"
+	if p.luggage: p.luggage.visible = false
+	p.speed = rng.randf_range(4.2, 5.2); _play(p, p.run_clip, 0.2, p.speed / 5.0)
 
 func _nearest_walk(ly: Dictionary, p: Vector3) -> Vector2i:
 	var c := _cell(ly, p)
@@ -417,6 +438,10 @@ func _process(dt: float) -> void:
 		for b in get_tree().get_nodes_in_group("bots"):
 			if b is Node3D and b.is_inside_tree() and not b.is_in_group("dead"): bots.append((b as Node3D).global_position)
 	path_budget = 3
+	_d105_t -= dt
+	if _d105_t <= 0.0:
+		_d105_t = 0.25
+		D105.refresh(self)
 	for p in people: _step(p, dt, pp)
 	var _t0 := Time.get_ticks_usec() if _time_it else 0
 	_separate(pp)
@@ -484,6 +509,7 @@ func _step(p: Dictionary, dt: float, pp: Vector3) -> void:
 				if rng.randf() < 0.5: _scream(p)
 		elif p.flee_from != Vector3.ZERO and p.flee_from.distance_to(p.pos) > 16.0:
 			p.flee_from = Vector3.ZERO
+	if not d105.is_empty(): D105.step(self, p)
 	match p.state:
 		"react", "cower":
 			p.t -= dt
@@ -543,6 +569,8 @@ func _follow(p: Dictionary, dt: float) -> void:
 	if _r31: step = _steer(p, v.normalized()) * p.speed * dt * _slow(p, v)
 	var np: Vector3 = p.pos + step
 	var ly: Dictionary = layers[p.layer]
+	if not d105.is_empty() and D105.hold(self, p, np):
+		_react(p, "look", 1.2); return   # docks105: a fight is on ahead, wait at the edge
 	if _walk_at(ly, _cell(ly, np)) == 0:
 		# something moved in the way (or the path cut a corner): ask for a new one
 		p.want_path = true; return

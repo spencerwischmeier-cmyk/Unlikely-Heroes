@@ -15,6 +15,15 @@ func _ready() -> void:
 func _frames(n: int) -> void:
 	for i in n: await get_tree().process_frame
 
+## wait (in rendered frames) until `cond` holds, giving up after `secs` of wall time. The effects settle on frame delta
+## (real seconds), so a fixed frame count is wrong at both extremes: too short when frames are fast, too long under load.
+func _until(cond: Callable, secs: float) -> bool:
+	var t0 := Time.get_ticks_msec()
+	while not cond.call():
+		if Time.get_ticks_msec() - t0 > secs * 1000.0: return false
+		await get_tree().process_frame
+	return true
+
 func _put(p: Vector3) -> void:
 	var pl = Game.player
 	pl.global_position = p; pl.velocity = Vector3.ZERO; pl.grounded = true; pl.dash_t = 0.0; pl.since_dash = 9.0
@@ -52,7 +61,7 @@ func _run() -> void:
 	await _frames(3)
 	_check("a dash startles the flock (%d)" % (s.startles - st0), s.startles > st0 and g.get("s", 0.0) > 0.0)
 	pl.dash_t = 0.0; pl.since_dash = 9.0
-	await _frames(200)
+	await _until(func(): return not g.has("s") and R._hot.is_empty(), 30.0)
 	_check("and it settles back", not g.has("s") and R._hot.is_empty())
 	# crates
 	var c: Dictionary = R._crates[0]
@@ -62,7 +71,7 @@ func _run() -> void:
 	var k0: int = s.creaks
 	await _land(top)
 	_check("landing on a crate makes it creak (%d)" % (s.creaks - k0), s.creaks > k0)
-	await _frames(50)
+	await _until(func(): return R._wob.is_empty(), 30.0)
 	_check("and it settles back", R._wob.is_empty())
 	Game.boss_started.emit("TEST")
 	await _frames(2)

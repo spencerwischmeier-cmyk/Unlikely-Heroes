@@ -43,7 +43,15 @@ func _physics_process(dt: float) -> void:
 		for id in c.ORDER: Game.data.unlocked[id] = true
 		c._load_weapons()
 		p.set_physics_process(false)
+		_quiet_world()
 		print("[wpn-test] start feel=%s secondaries off=%s" % [c.feel != null, sec_off.keys()])
+		if OS.get_cmdline_user_args().has("--wt-tree"):
+			for root in [Game.level, Game.main, get_tree().root]:
+				var rows := []
+				for ch in root.get_children():
+					var n: int = ch.find_children("*", "", true, false).size()
+					rows.append("%s(%s,%d)" % [ch.name, ch.get_class(), n])
+				print("[wpn-test] tree ", root.name, ": ", " ".join(rows.slice(0, 400)))
 		_next()
 		return
 	c.invuln = 99.0; c.hull = c.max_hull
@@ -86,6 +94,20 @@ func _physics_process(dt: float) -> void:
 			_fire(dt, st < 1.6, k)
 		"levels": _levels(dt)
 	if step_t >= _dur(CASES[step]) + (SETTLE if CASES[step] != "levels" else 0.0): _check(CASES[step]); _next()
+
+## The level's own life (crowds, gulls, props, ambient actors) is not under test, but it is most of each tick, and the test
+## is bounded by physics ticks (about 90 s of them), so on a loaded machine it ran past its timeout. Switch the level's
+## per-frame scripts off for the run (`--wt-full` keeps them): colliders stay in the physics space (a PROCESS_MODE_DISABLED
+## subtree would drop them, and bolts would hit nothing), and the bots, Vesk, combat and the weapons live under Main untouched.
+func _quiet_world() -> void:
+	if OS.get_cmdline_user_args().has("--wt-full") or Game.level == null: return
+	var n := 0
+	for nd in Game.level.find_children("*", "", true, false):
+		if nd is CollisionObject3D: continue
+		if nd.is_processing() or nd.is_physics_processing(): n += 1
+		nd.set_process(false); nd.set_physics_process(false)
+	Game.level.set_process(false); Game.level.set_physics_process(false)
+	print("[wpn-test] level scripts quiet for the run (%d nodes)" % n)
 
 func _dur(cs: String) -> float:
 	return { lancer = 1.6, vent = 5.0, scatter = 1.6, punch = 1.0, lobber = 3.0, airburst = 2.5, seeker = 3.0, seeker_cycling = 3.0, hive_lock = 4.2, levels = 52.0 }.get(cs, 2.0)
@@ -134,7 +156,7 @@ func _next() -> void:
 		"airburst": _spawn("roller", 10.0)
 		"hive_lock": _spawn("roller", 12.0, -2.2); _spawn("roller", 12.0, 0.0); _spawn("roller", 12.0, 2.2)
 		"levels": lv_case = -1
-	print("[wpn-test] case %s weapon %s bots %d" % [cs, c.current, bots.size()])
+	print("[wpn-test] case %s weapon %s bots %d (wall %.1f s, physics %.1f s)" % [cs, c.current, bots.size(), Time.get_ticks_msec() / 1000.0, t])
 
 func _set_level(lv: int) -> void:
 	for id in c.ORDER:
