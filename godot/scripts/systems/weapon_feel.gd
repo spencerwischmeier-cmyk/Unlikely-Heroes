@@ -19,6 +19,7 @@ const Device := preload("res://scripts/device.gd")
 const X59 := preload("res://scripts/systems/fx59.gd")
 const HD := preload("res://scripts/ui/hud_draw.gd")
 const Teach := preload("res://scripts/systems/teach.gd")
+const I101 := preload("res://scripts/level/inter101/inter101.gd")   # inter101: flock gulls startle
 const I91 := preload("res://scripts/level/inter91/inter91.gd")   # inter91: shots that hit the world answer back
 
 var on := not OS.get_cmdline_user_args().has("--no-weapon-feel")
@@ -222,6 +223,7 @@ func trail(proj: Node3D, kind: String, lv: int) -> void:
 ## A projectile hit the world: sparks / dust / splinters, a sound and a scorch mark for that surface.
 func impact(pos: Vector3, normal: Vector3, collider: Object, wpn: String, kind: String, lv: int) -> void:
 	if not on: return
+	I101.shot_at(pos)
 	I91.shot(pos)   # inter91: trees shed leaves, hanging things swing, machines ding
 	var s := _surface(collider)
 	impacts[s] = int(impacts.get(s, 0)) + 1
