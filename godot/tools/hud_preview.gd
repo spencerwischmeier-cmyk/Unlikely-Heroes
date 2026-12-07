@@ -76,6 +76,12 @@ var combat: MockCombat
 var player: MockPlayer
 var state := "explore"
 
+func _keep_busy(hc: Node) -> void:
+	while is_inside_tree():
+		hc.left = 2.0; hc.chain = 18; hc.shown = 18
+		hud.lv_t = maxf(hud.lv_t, hud.lv_len - 0.8)
+		await get_tree().create_timer(0.1).timeout
+
 func _ready() -> void:
 	var bg_path := ""
 	for a in OS.get_cmdline_user_args():
@@ -226,6 +232,49 @@ func _ready() -> void:
 			if state == "scrapped":
 				Game.boss_defeated.emit("CRANE BOT")
 				hud.boss_a = 0.0; hud.boss_dead_t = 1.6
+		"busy_fight", "busy_end", "busy_end2":
+			# a busy moment for the hud93 before/after stills (run with --no-hud93 for the old HUD): a fight with
+			# tips, objective, subtitle, chain and level-up all landing; busy_end / busy_end2 = the clear beats
+			var mn := Node3D.new(); add_child(mn); Game.main = mn
+			var st := MockStory.new(); add_child(st); Game.story = st
+			st.zones = [{ id = "row", name = "CONTAINER ROW", rect = Rect2(0, 0, 4, 4) }]
+			for q in [Vector3(-14, 0, 2), Vector3(12, 0, 6)]:
+				var b := Node3D.new(); b.set("dead", false); add_child(b); st.alive.append(b)
+			for f in ["fight_reward", "hit_chain", "hud93"]:
+				var nd: Node = load("res://scripts/systems/%s.gd" % f).new(); nd.name = f.capitalize().replace(" ", ""); mn.add_child(nd)
+			await get_tree().process_frame
+			await get_tree().process_frame
+			Game.data.unlocked = {"arc_lancer": true, "scatter_bloom": true, "thump_lobber": true, "seeker_hive": true}
+			combat.current = "scatter_bloom"; combat.lv = 3; combat.am = 14; combat.mx = 32; combat.heat = 0.4
+			combat.hull = 5; combat.hull_changed.emit(5, false)
+			combat.weapon_changed.emit(combat.current)
+			Game.objective_set.emit("row", "Scrap every bot on Container Row before the barge leaves")
+			Game.zone_entered.emit("row")
+			Game.player_hurt.emit(5)
+			combat.hit_marker.emit(true)
+			var hc: Node = mn.get_node("HitChain"); hc.chain = 18; hc.shown = 18; hc.left = 2.0; hc.pop = 0.3
+			hud.toast("DODGER PING", "R: Dodger marks bots, stuns flyers and sniffs out secrets.", Color(0.5, 0.9, 1.0), 7.0, "dodger")
+			hud.toast("WRENCH, THEN BLAST", "Swing (F) to stagger, then shoot.", Color(1.0, 0.86, 0.35), 4.5)
+			hud.toast("HAZARDS", "Fuel cans and steam grates fight for you: wrench or shoot one when bots crowd it.", Color(1.0, 0.7, 0.3), 5.5, "bolt")
+			hud.toast_small("+12 SCATTER BLOOM AMMO", Color(1.0, 0.45, 0.65))
+			Snd.line_started.emit("x", "vesk", "Come on then, you rusty lot. One at a time, or all at once!")
+			combat.weapon_level_up.emit("scatter_bloom", 4)
+			if state == "busy_fight":
+				# keep the timed bits (chain chip, level-up card) up for the shot: lavapipe frames are slow
+				_keep_busy(hc)
+			if state != "busy_fight":
+				for b in st.alive: b.queue_free()
+				st.alive.clear(); st.active = false
+				var fr: Node = mn.get_node("FightReward")
+				hud.zone_run.kills = 9; hud.zone_run.hits = 2
+				fr.fight_best = 18; fr.fight_nuts = 340; fr.fight_style = 2
+				Game.zone_cleared.emit("row")
+				hud.show_banner("AREA CLEAR", "CONTAINER ROW", Color(0.5, 1, 0.6))
+				fr.count_t = 0.0
+				fr._show_stamp()
+				hud.res.secs = 104.0
+				if state == "busy_end2":
+					hud.res_wait = 0.01; fr.stamp_t = 0.0; hud.lv_t = 0.0; hud.banner_t = 0.0
 		"lowhull":
 			Game.data.unlocked = {"arc_lancer": true, "scatter_bloom": true, "thump_lobber": true, "seeker_hive": true}
 			combat.current = "seeker_hive"; combat.lv = 5; combat.xp = 1.0; combat.am = 0; combat.mx = 55
