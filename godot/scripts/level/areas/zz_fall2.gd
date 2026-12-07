@@ -1,9 +1,9 @@
 extends RefCounted
 ## fall2 (beta pass 17 fall fixes). `--no-fall2` turns it off; `--fall2-log` prints what was done. Final world coordinates, level 1.
-## Also hosts the `--beta-monkey` spot test (fall2_monkey.gd) and `--fall2-map=x0,x1,z0,z1` (ASCII floor map).
+## Also hosts the `--fall2-monkey` spot test (fall2_monkey.gd) and `--fall2-map=x0,x1,z0,z1` (ASCII floor map).
 static func build(L) -> void:
 	var args := OS.get_cmdline_user_args()
-	if args.has("--beta-monkey"):
+	if args.has("--fall2-monkey"):
 		var n := Node.new(); n.set_script(preload("res://scripts/level/areas/fall2_monkey.gd")); L.add_child(n)
 	for a in args:
 		if a.begins_with("--fall2-map="):

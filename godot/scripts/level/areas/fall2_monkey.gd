@@ -1,5 +1,5 @@
 extends Node
-## fall2: the "beta monkey" spot test. `--beta-monkey --no-bots --mk-secs=300 --mk-god --mk-place=x,y,z,yaw,pitch`
+## fall2: the "beta monkey" spot test. `--fall2-monkey --no-bots --mk-secs=300 --mk-god --mk-place=x,y,z,yaw,pitch`
 ## puts Vesk at a spot and mashes random input (random stick direction, jumps, double jumps, dashes) for
 ## mk-secs game seconds (the game is sped up by --mk-ts=<n>, default 4), counting falls off the world.
 ## Prints "[monkey] falls N" with where each one started. No --mk-tour: he is never walked anywhere; after a fall he
