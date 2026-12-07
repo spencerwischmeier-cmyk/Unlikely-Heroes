@@ -43,13 +43,14 @@ const T27 := preload("res://scripts/systems/teach27.gd")
 const CYAN := Color(0.45, 0.95, 1.0)
 const GOLD := Color(1.0, 0.82, 0.3)
 const PAUSE_SIZE := Vector2(1160, 640)
+const Pc127 := preload("res://scripts/systems/pc127.gd")
 const P39 := preload("res://scripts/systems/progress39.gd")
 const PROGRESS_SIZE := Vector2(1180, 712)
 const MOVES_SIZE := Vector2(1180, 690)
 const SETTINGS_SIZE := Vector2(780, 650)
 
 var settings := { look = 100.0, invert_y = false, aim_assist = 2, master = 100.0, music = 80.0, sfx = 100.0, voice = 100.0, subtitles = true,
-	difficulty = 1, shake = 2, hitstop = 0, sub_size = 0, sub_bg = 0, flashing = 0 }
+	difficulty = 1, shake = 2, hitstop = 0, sub_size = 0, sub_bg = 0, flashing = 0, vsync = 0, fps_cap = 0 }
 ## Choice rows (a value cycles through these). Every default is the game as it was tuned.
 const CHOICES := {
 	difficulty = ["RELAXED", "NORMAL", "SPICY"],
@@ -59,8 +60,10 @@ const CHOICES := {
 	sub_bg = ["SOFT", "SOLID"],
 	flashing = ["ON", "REDUCED"],
 	aim_assist = ["OFF", "LOW", "FULL", "STRONG"],
+	vsync = Pc127.VSYNC_NAMES,       # pc127 (desktop only): SMOOTH = tear-free without waiting for a late frame
+	fps_cap = Pc127.FPS_NAMES,       # pc127 (desktop only): frame-rate cap, NONE = the screen / vsync decides
 }
-const CHOICE_DEFAULTS := { difficulty = 1, shake = 2, hitstop = 0, sub_size = 0, sub_bg = 0, flashing = 0, aim_assist = 2 }
+const CHOICE_DEFAULTS := { difficulty = 1, shake = 2, hitstop = 0, sub_size = 0, sub_bg = 0, flashing = 0, aim_assist = 2, vsync = 0, fps_cap = 0 }
 const CHOICE_HINTS := {
 	difficulty = ["Bots hit softer and take turns, a bigger hull, checkpoints patch you up.", "The game as tuned.", "Harder hits, quicker shots, a smaller hull."],
 }
@@ -221,6 +224,7 @@ func _apply_settings() -> void:
 	Game.shake_scale = [0.0, 0.5, 1.0][int(settings.shake)]
 	Game.hitstop_reduced = int(settings.hitstop) == 1
 	Game.reduce_flash = int(settings.flashing) == 1
+	Pc127.apply(int(settings.vsync), int(settings.fps_cap))
 	if Game.difficulty != int(settings.difficulty):
 		Game.difficulty = int(settings.difficulty)
 		if Game.combat and Game.combat.has_method("apply_difficulty"): Game.combat.apply_difficulty()
@@ -462,6 +466,7 @@ func _settings_test() -> void:
 	open_pause(); _open_settings()
 	await get_tree().process_frame
 	for k in CHOICES:
+		if not setting_rows.has(k): continue
 		var b: Button = setting_rows[k].ctl
 		b.grab_focus()
 		var before := int(settings[k])
@@ -665,6 +670,10 @@ func _build_ui() -> void:
 	_choice_row(sv, "shake", "SCREEN SHAKE")
 	_choice_row(sv, "hitstop", "HIT-STOP / SLOW-MO")
 	_choice_row(sv, "flashing", "FLASHING LIGHTS")
+	if not OS.has_feature("web"):
+		_section(sv, "DISPLAY")
+		_choice_row(sv, "vsync", "VSYNC")
+		_choice_row(sv, "fps_cap", "FRAME RATE CAP")
 	sv = outer
 	var back := _button("BACK", _close_settings); back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	sv.add_child(back)
