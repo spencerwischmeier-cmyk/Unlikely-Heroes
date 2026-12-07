@@ -43,7 +43,7 @@ const WEB_MAX_VERTS := 32768
 ## data, and being one draw per material already it gained nothing from merging); `--no-mem89` keeps the 150k cap
 const MM_MAX_VERTS_M89 := 20000
 ## mem104: phones keep a multimesh above this many unrolled vertices as a multimesh (unrolled, each copy of its mesh is stored again)
-const MM_MAX_VERTS_M104 := 4000
+const MM_MAX_VERTS_M104 := 3000
 var no_mem89 := OS.get_cmdline_user_args().has("--no-mem89")
 var no_mem104 := OS.get_cmdline_user_args().has("--no-mem104")
 const MM_MAX_VERTS := 150000     # instances x vertices of one multimesh
