@@ -14,6 +14,10 @@ const SPOTS := [
 	["gardens_out", Vector3(-70, 8.9, -14), Vector3(-160, -5, -80), 0.0, Vector3(-70, 12, -14)],
 	["mast_down", Vector3(16, 20.1, -52), Vector3(40, -35, -90), 0.0, Vector3(16, 23, -52)],
 	["yard_out", Vector3(-22, 0.1, -154), Vector3(0, -15, -300), 0.0, Vector3(-22, 3, -154)],
+	["rock9", Vector3(-30, 0.1, 80), Vector3(-97, -17, 107), 0.0, Vector3(-38, 3.5, 84)],
+	["rock6", Vector3(125, 0.1, 18), Vector3(248, 2, -59), 0.0, Vector3(120, 3.5, 16)],
+	["rock4", Vector3(-8, 0.1, 131), Vector3(-41, -2, 233), 0.0, Vector3(-8, 3.5, 131)],
+	["under_up", Vector3(-22, 0.1, 14), Vector3(-22, -1, 24), 0.0, Vector3(-30, -9, 8)],
 	["under", Vector3(-22, 0.1, 14), Vector3(-22, -10, 40), 0.0, Vector3(-60, -30, 70)],
 ]
 

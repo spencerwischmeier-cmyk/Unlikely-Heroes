@@ -106,7 +106,7 @@ func _under() -> void:
 				var q := a.lerp(b, u)
 				var c := r.get_center()
 				var dir := (c - q).normalized()
-				q += dir * rng.randf_range(0.35, 0.9)
+				q += dir * rng.randf_range(0.9, 1.5)
 				var p := Vector3(q.x, top, q.y)
 				if _covered(p, n): continue
 				var h := rng.randf_range(1.8, 4.2) + sz * 0.07
@@ -169,6 +169,7 @@ func _rocks() -> void:
 			if Vector2(dd.x - cx, dd.z - cz).length() < 70.0: ok = false; break
 		if not ok: continue
 		placed.append(Vector3(cx, y, cz))
+		if OS.get_cmdline_user_args().has("--below84-dump"): print("[b84rock] ", placed.size() - 1, " ", Vector3(cx, y, cz), " R=", R)
 		var id := float(placed.size()) / 17.0 + 0.05
 		var cust := Color(id, 0, 0, 0)
 		var tint: Color = tints[placed.size() % 3]

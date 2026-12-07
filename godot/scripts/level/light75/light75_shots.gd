@@ -10,6 +10,12 @@ const SPOTS := [
 	["junkyard", Vector3(0, 3.5, 100), Vector3(0, 2.0, 140), 66.0],
 	["docks", Vector3(60, 2.6, 42), Vector3(76, 1.0, 24), 66.0],
 	["arena", Vector3(0, 4.0, -118), Vector3(0, 3.0, -150), 66.0],
+	["lamp1", Vector3(-17, 4.5, 40), Vector3(-17, 2.0, 30), 70.0],
+	["lamp2", Vector3(18, 4.5, 12), Vector3(18, 1.5, 22), 70.0],
+	["lamp3", Vector3(-78, 6, 36), Vector3(-78, 3.0, 26), 70.0],
+	["lamp4", Vector3(-82, 8.5, 12), Vector3(-82, 5.5, 2), 70.0],
+	["lamp5", Vector3(-54, 13, -10), Vector3(-54, 10, -20), 70.0],
+	["lamp6", Vector3(0, 6, -122), Vector3(0, 3.5, -140), 70.0],
 ]
 var prefix := ""
 var only := []
