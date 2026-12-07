@@ -96,6 +96,9 @@ func _on_event(kind: String, at: Vector3) -> void:
 			if _chirp_cd <= 0.0 and randf() < 0.3: Snd.at("chars_dodger_worried", d.drone.global_position, -14, 0.08, 1.0)
 
 var duck_from := Vector3.ZERO
+var nudge := Vector3.ZERO       # dodger119: a soft offset added to the follow goal (level/dodger119)
+var hold_t := 0.0               # dodger119: keeps a look on (seconds) even while Vesk moves
+var ext_poi := Vector3.INF      # dodger119: something near he'd like to look at (taken by the next look pick)
 var _pt_cd := 0.0
 
 ## where the objective is (same source as the HUD marker), or INF
@@ -220,6 +223,7 @@ func _goal(dt: float, pl: Node3D, head: Vector3) -> Vector3:
 	if poi_k > 0.01:
 		var to := poi - head; to.y = 0.0
 		if to.length() > 0.5: g += to.normalized() * 0.35 * poi_k * reach
+	g += nudge
 	# hiding: tucked in low behind Vesk, away from the big bot
 	hide_t -= dt
 	hide_k = move_toward(hide_k, 1.0 if hide_t > 0.0 else 0.0, dt * (5.0 if hide_t > 0.0 else 1.5))
@@ -396,8 +400,9 @@ func _orient(dt: float, pl: Node3D) -> void:
 
 func _tick_look(dt: float, pl: Node3D) -> void:
 	_chirp_cd -= dt
+	hold_t -= dt
 	if idle_t < 3.0:
-		poi_on = false
+		if hold_t <= 0.0: poi_on = false
 	else:
 		_poi_t -= dt
 		if _poi_t <= 0.0: _pick_poi(pl)
@@ -434,6 +439,9 @@ func _pick_poi(pl: Node3D) -> void:
 		poi = ob; poi_on = true
 		react("point")
 		stats["look"] = int(stats.get("look", 0)) + 1
+		return
+	if ext_poi != Vector3.INF and randf() < 0.7:
+		poi = ext_poi; poi_on = true; react("curious"); stats["look"] = int(stats.get("look", 0)) + 1
 		return
 	var r := randf()
 	if r < 0.18 or _pick.is_empty():
