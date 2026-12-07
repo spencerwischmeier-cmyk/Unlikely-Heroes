@@ -189,7 +189,7 @@ func _orbit(cam, pl, spots: Array, on_: bool, frames: int) -> Dictionary:
 		var fwd: Vector3 = -cam.pitch_node.global_basis.z
 		fq.transform = Transform3D(Basis(), cp); fq.motion = fwd * 0.12; fq.exclude = ex
 		var near_hit := false
-		if not pin0:
+		if not pin0 and cam.arm.spring_length > 0.3:      # (a lens squeezed to 0.05 m between two walls is a spot, not a frame we can help)
 			var rr := space.cast_motion(fq)
 			if rr.size() > 0 and rr[0] < 1.0:
 				# (the 0.05 sphere starts clear; find what it ran into and let a hidden prop go)
@@ -201,6 +201,7 @@ func _orbit(cam, pl, spots: Array, on_: bool, frames: int) -> Dictionary:
 						var ee: Dictionary = cam._c92._ent.get(hrid, {})
 						if not ee.is_empty() and ee.k >= 0.4: continue
 					near_hit = true
+					if OS.get_cmdline_user_args().has("--cam92-dbg"): print("  near hit by ", (hh.collider as Node).get_path() if hh.collider is Node else "?", " prop ", cam._c92.is_prop(hrid, hh.collider) if cam._c92 else -1, " ent ", cam._c92._ent.get(hrid, {}).get("k", "none") if cam._c92 else "-", " groups ", (hh.collider as Node).get_groups() if hh.collider is Node else "")
 			if not near_hit and cam._c92 and cam.C92.on98():
 				for e2 in cam._c92._reg:
 					if e2.k < 0.4 and e2.box.intersects_segment(cp, cp + fwd * 0.12) != null: near_hit = true
