@@ -38,6 +38,7 @@ var _q := PhysicsShapeQueryParameters3D.new()
 var _ball := SphereShape3D.new()
 var _rq := PhysicsRayQueryParameters3D.new()
 var _fx: Array[RID] = []
+var _fxv: Array[RID] = []
 var _t := 0.0
 var _ft := 0.0
 var _act: Array = []                 # active fades: { rid, ms, k, hold }
@@ -265,7 +266,9 @@ func fade(dt: float, rig: Node3D, target: Node3D) -> void:
 	var lens: Vector3 = rig.pitch_node.global_transform * Vector3(0, 0, rig.arm.spring_length)
 	if on98():
 		# a prop the lens is in (or within 0.35 m of) goes at once, no dwell; it is not let back while the lens is in its box
-		_lq.transform = Transform3D(Basis(), lens); _lq.exclude = rig._ex_b
+		# (only Vesk is left out: a breakable crate is a "target", so rig._ex_b lists it, and the lens could sit inside one unhidden)
+		_fxv.clear(); _fxv.append(target.get_rid())
+		_lq.transform = Transform3D(Basis(), lens); _lq.exclude = _fxv
 		_budget = 4
 		for h in rig.get_world_3d().direct_space_state.intersect_shape(_lq, 4):
 			var hr: RID = h.rid

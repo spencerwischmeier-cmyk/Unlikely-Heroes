@@ -41,6 +41,18 @@ func _sample(cam, pl, pos: Vector3, yaw: float, c92_on: bool) -> Array:
 	for i in 100:
 		cam.update(dt, pl)
 		cam.camera.global_position = cam.pitch_node.global_transform * Vector3(0, 0, cam.arm.spring_length)
+	# keep stepping until the rig is at rest (boom no longer easing, no fade mid-way): a fixed 100 frames sampled some spots
+	# while the boom was still creeping into a prop's line, a moment a real player never stays in
+	var quiet := 0; var prev_b: float = cam.arm.spring_length
+	for i in 600:
+		cam.update(dt, pl)
+		cam.camera.global_position = cam.pitch_node.global_transform * Vector3(0, 0, cam.arm.spring_length)
+		var moving := absf(cam.arm.spring_length - prev_b) > 0.0002
+		prev_b = cam.arm.spring_length
+		if cam._c92:
+			for e in cam._c92._act: if e.k > 0.05 and e.k < 0.75: moving = true
+		quiet = 0 if moving else quiet + 1
+		if quiet >= 30: break
 	var cp: Vector3 = cam.camera.global_position
 	var space: PhysicsDirectSpaceState3D = pl.get_world_3d().direct_space_state
 	var raw := 0; var solid := 0; var ghost := 0
