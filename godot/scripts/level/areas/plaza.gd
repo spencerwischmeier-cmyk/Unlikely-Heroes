@@ -10,6 +10,7 @@ extends RefCounted
 ## the vault approach (x 2..11, z 39..43), Gizmart (-15, 42) and the bot spawn ring (r 9.6 round (0, 30)).
 
 const M := preload("res://scripts/mats.gd")
+const C94 := preload("res://scripts/level/card94/card94.gd")
 const LIFE := preload("res://scripts/level/plaza/plaza_life.gd")
 const H := 5.0                 # walkable height of the upper ring
 const GALLERY := 12.2          # clock gallery
@@ -266,6 +267,7 @@ static func _fountain() -> void:
 	# water: spill from the upper basin, a spray from the statue's feet, glints in the pool
 	_water_fx(c + Vector3(0, hgt * 0.37, 0), 2.75, 26, 0.9, Vector3(0, -9, 0), 0.6)
 	_water_fx(c + Vector3(0, hgt * 0.5, 0), 0.7, 14, 1.0, Vector3(0, -7, 0), 2.4)
+	if C94.on(): C94.splash_rings(L, c + Vector3(0, 1.17, 0), 2.6, 6)
 	light(c + Vector3(0, 1.4, 0), Color(0.45, 0.9, 1.0), 2.2, 8.0)
 	light(c + Vector3(0, hgt + 0.5, 2.0), Color(1.0, 0.78, 0.5), 1.6, 7.0)
 	life.add_loop("plaza_fountain", c + Vector3(0, 1.5, 0), -4.0, 5.0, 26.0)
@@ -281,6 +283,8 @@ static func _water_fx(pos: Vector3, radius: float, amount: int, life_s: float, g
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; m.vertex_color_use_as_albedo = true
 	p.material_override = m
+	if C94.on():  # card94: soft teardrop cards instead of flat grey rectangles (shared mesh + material)
+		p.mesh = C94.water_quad("drop"); p.material_override = C94.water_mat("drop")
 	p.amount = amount; p.lifetime = life_s
 	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
 	p.emission_ring_axis = Vector3.UP; p.emission_ring_radius = radius; p.emission_ring_inner_radius = radius * 0.92; p.emission_ring_height = 0.05

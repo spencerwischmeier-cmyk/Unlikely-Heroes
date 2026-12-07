@@ -31,6 +31,15 @@ var r31_k := 0.0                 # 0..1 weight of the phone opening framing
 const R31_PITCH := -0.2
 const R31_BOOM := 0.9
 const C24 := preload("res://scripts/combat24.gd")
+## cam92 (`--no-cam92`, scripts/level/cam92/cam92.gd): small scenery (stalls, plants, lamp posts, low walls) never pushes the boom
+## in and is hidden while it stands between the lens and Vesk; fights frame him with the bots around him a little more; and
+## for a few seconds after a zone is cleared the view levels out and backs off to show the celebration instead of the sky
+const C92 := preload("res://scripts/level/cam92/cam92.gd")
+var _c92: RefCounted = null
+var _cele_t := 0.0                # seconds of the post-clear celebration framing left
+var _cele_k := 0.0                # its weight (0..1)
+var _thr_far := 0.0               # farthest weighted threat from Vesk (m), last scan
+var _ex_b: Array[RID] = []
 
 var target: Node3D
 var yaw := PI
@@ -117,6 +126,9 @@ func _ready() -> void:
 	_rq.collision_mask = 1
 	_soft.radius = 1.1
 	_lite = Device.phone()
+	if C92.on():
+		_c92 = C92.new()
+		Game.zone_cleared.connect(func(_id): _cele_t = 12.0)
 	Game.boss_started.connect(func(_n): _scan_t = 0.0)
 	camera.fov = 58
 	camera.current = true
@@ -199,6 +211,7 @@ func _boom_polish(dt: float, want: float) -> float:
 	var from := pitch_node.global_position
 	var dir := pitch_node.global_basis.z
 	_refresh_ex(dt)
+	if _c92: _ex = _c92.excl(dt, self, _ex_b)       # cam92: small scenery is left out of every cast below
 	_boom_q.shape = _probe
 	_boom_q.transform = Transform3D(Basis(), from)
 	_boom_q.motion = dir * want
@@ -211,6 +224,14 @@ func _boom_polish(dt: float, want: float) -> float:
 	# fade dithers him out, beats one inside the wall)
 	free = maxf(free - 0.1, 0.05 if feel18 else 0.3)
 	var want_len := free
+	if _c92 and r.size() > 0:
+		# cam92: small scenery (left out of `_ex`) still keeps the lens from sitting inside it, but only comes in as far as
+		# 2.4 m, not to the wall-hugging distance a solid gets; it is hidden while it's in the way (cam92.gd fade)
+		_boom_q.exclude = _ex_b
+		var rp := space.cast_motion(_boom_q)
+		_boom_q.exclude = _ex
+		if rp.size() > 0 and rp[0] < r[0] - 0.002:
+			want_len = minf(want_len, maxf(want * rp[0] - 0.1, minf(2.4, free)))
 	# a wider probe sees a post or a corner coming a beat early, so the lens is already in when the
 	# hard probe touches it (no pop); it only eases, the hard probe still decides what's solid
 	_boom_q.shape = _soft
@@ -284,10 +305,11 @@ func _refresh_ex(dt: float) -> void:
 	var n := get_tree().get_node_count_in_group("targets")
 	if n == _ex_n and _ex_t > 0.0: return
 	_ex_n = n; _ex_t = 1.0
-	_ex = []
-	if target: _ex.append(target.get_rid())
+	_ex_b = []
+	if target: _ex_b.append(target.get_rid())
 	for b in get_tree().get_nodes_in_group("targets"):
-		if b is CollisionObject3D: _ex.append((b as CollisionObject3D).get_rid())
+		if b is CollisionObject3D: _ex_b.append((b as CollisionObject3D).get_rid())
+	_ex = _ex_b
 
 ## critically damped spring on a scalar: s = (value, velocity)
 static func _spring(s: Vector2, to: float, w: float, dt: float) -> Vector2:
@@ -298,7 +320,7 @@ static func _spring(s: Vector2, to: float, w: float, dt: float) -> Vector2:
 
 ## Fights: every ~0.15 s, weigh the live bots near Vesk (closer = heavier) into a count and a centre.
 func _scan_threats(pos: Vector3) -> void:
-	_thr_w = 0.0; _thr_boss = false
+	_thr_w = 0.0; _thr_boss = false; _thr_far = 0.0
 	var c := Vector3.ZERO
 	if not camera.current: return
 	for b in get_tree().get_nodes_in_group("bots"):
@@ -308,6 +330,7 @@ func _scan_threats(pos: Vector3) -> void:
 		if d > 17.0 or absf(bp.y - pos.y) > 9.0: continue
 		var w := clampf(1.25 - d / 17.0, 0.25, 1.0)
 		_thr_w += w; c += bp * w
+		if d > _thr_far: _thr_far = d
 	for b in get_tree().get_nodes_in_group("boss"):
 		if not (b is Node3D) or b.get("dead") == true: continue
 		var bp2: Vector3 = (b as Node3D).global_position
@@ -384,6 +407,7 @@ func update(dt: float, p) -> void:
 		if absf(da) < 1.0:
 			yaw += da * (1.0 - exp(-0.35 * dt)) * minf(1.0, (look_idle - 1.4) / 1.0)
 	if polish: _frame_fight(dt, p, hv)
+	if _c92: _cele_frame(dt, p)
 	pitch = clampf(pitch, -0.7, 0.55)
 	if not is_nan(_yaw_prev) and dt > 0.0:
 		_yaw_rate = lerpf(_yaw_rate, angle_difference(_yaw_prev, yaw) / dt, 1.0 - exp(-12.0 * dt))
@@ -464,7 +488,8 @@ func update(dt: float, p) -> void:
 		_tilt = _spring(_tilt, tilt_to, 4.0, dt)
 		if _r31_on: _r31_frame(dt)
 		pitch_node.rotation = Vector3(pitch + _tilt.x + extra_pitch + R31_PITCH * r31_k, 0, 0)
-		arm.spring_length = _boom(dt, 4.3 - maxf(0.0, pitch) * 2.4 + _zoom.x + extra_boom + R31_BOOM * r31_k)
+		arm.spring_length = _boom(dt, 4.3 - maxf(0.0, pitch) * 2.4 + _zoom.x + extra_boom + R31_BOOM * r31_k + 1.3 * _cele_k)
+		if _c92 and target: _c92.fade(dt, self, target)
 	else:
 		if _r31_on: _r31_frame(dt)
 		pitch_node.rotation = Vector3(pitch + extra_pitch + R31_PITCH * r31_k, 0, 0)
@@ -487,6 +512,16 @@ func update(dt: float, p) -> void:
 		camera.position.z += kick * 0.05
 		kick = maxf(0.0, kick - dt * (6.0 + 8.0 * kick))
 
+## cam92: for 12 s after a zone is cleared (and while no bot is about) a view left pointing up eases down to a level one
+## and the boom backs off a little, so the confetti and the cheering crowd are in frame instead of the sky. Only while the
+## view is left alone (stick / mouse movement hands it straight back), never while aiming or in a cutscene.
+func _cele_frame(dt: float, p) -> void:
+	var on_ := _cele_t > 0.0 and _thr_w <= 0.0 and not Game.input_locked
+	_cele_t = maxf(0.0, _cele_t - dt)
+	_cele_k = move_toward(_cele_k, 1.0 if on_ else 0.0, dt * (0.6 if on_ else 1.0))
+	if on_ and look_idle > 0.5 and p.aim_hold <= 0.0 and not p.riding and pitch > -0.1:
+		pitch = lerpf(pitch, -0.1, 1.0 - exp(-1.8 * dt))
+
 ## Fights: pull the boom back a little for a crowd and lean the framing toward the threats; after a fight
 ## hold a moment, then ease back. Only nudges the view's direction when it's been left alone, nobody's
 ## aiming, there's no boss and the threats sit off to one side (never swings round to behind).
@@ -502,10 +537,12 @@ func _frame_fight(dt: float, p, hv: Vector2) -> void:
 	if _thr_w > 0.0 or _quiet_t < 0.9:
 		var n := _thr_w
 		if n > 0.0: _zoom_hold = clampf((n - 1.0) * (0.6 if c57 else 0.5), 0.0, 1.0 if _thr_boss else (1.9 if c57 else 1.5))
-		zoom_to = _zoom_hold   # (held through a short lull, so a wave dying and the next arriving don't pump)
+		# cam92: and back off enough to keep the far ones in frame (a few metres past 9 m out)
+		if _c92 and n > 0.0: zoom_to = _zoom_hold + clampf((_thr_far - 9.0) * 0.22, 0.0, 1.4)
+		else: zoom_to = _zoom_hold   # (held through a short lull, so a wave dying and the next arriving don't pump)
 		var to := _thr_c - pos; to.y = 0.0
 		if to.length() > 0.5:
-			fo_to = (to * 0.12).limit_length(1.1)
+			fo_to = (to * 0.12).limit_length(1.1) if not _c92 else (to * 0.2).limit_length(2.0)   # cam92: lean further onto the bots
 		# the nudge: slow, and fades in with how long the view's been left alone
 		if not _thr_boss and n > 0.0 and look_idle > 2.0 and p.aim_hold <= 0.0 and p.cam_hold <= 0.0 and not p.riding and hv.length() < 6.0 and Game.shake_scale > 0.0:
 			var dd := angle_difference(yaw, atan2(to.x, to.z))

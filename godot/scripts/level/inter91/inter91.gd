@@ -15,6 +15,7 @@ extends Node3D
 ## four times a second). Existing sounds only. `--no-inter91` turns it all off, `--inter91-test` runs the headless check
 ## (inter91_test.gd), `--inter91-log` prints counts.
 
+const C94 := preload("res://scripts/level/card94/card94.gd")
 const AE := preload("res://scripts/systems/ambient_emitters.gd")
 const Device := preload("res://scripts/device.gd")
 
@@ -310,12 +311,17 @@ func _make_burst(kind: String) -> CPUParticles3D:
 	var p := CPUParticles3D.new(); p.one_shot = true; p.local_coords = false; p.explosiveness = 0.85 if leaf else 0.95
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	p.mesh = _m("leaf" if leaf else "drop", func():
+		if not leaf and C94.on():  # card94: soft droplet, not a cube
+			var qd := QuadMesh.new(); qd.size = Vector2(0.1, 0.16); return qd
 		var b := BoxMesh.new(); b.size = Vector3(0.2, 0.02, 0.14) if leaf else Vector3(0.09, 0.09, 0.09); return b)
 	var key := "leafmat" if leaf else "dropmat"
 	var m: StandardMaterial3D = _mat.get(key)
 	if m == null:
 		m = StandardMaterial3D.new(); m.vertex_color_use_as_albedo = true; m.roughness = 0.9
 		if not leaf: m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		if not leaf and C94.on():
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; m.billboard_keep_scale = true
+			m.albedo_texture = C94.drop(); m.cull_mode = BaseMaterial3D.CULL_DISABLED
 		_mat[key] = m
 	p.material_override = m
 	var g := Gradient.new()
