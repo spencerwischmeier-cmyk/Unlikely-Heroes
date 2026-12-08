@@ -5,7 +5,7 @@ static func hide(m: VisualInstance3D) -> void:
 	var n := int(m.get_meta(&"c146_n", 0))
 	if n == 0:
 		m.set_meta(&"c146_lay", m.layers)
-		m.layers = 0
+		set_layers(m, 0)
 	m.set_meta(&"c146_n", n + 1)
 
 static func show(m: VisualInstance3D) -> void:
@@ -14,6 +14,19 @@ static func show(m: VisualInstance3D) -> void:
 		m.set_meta(&"c146_n", n)
 		return
 	if m.has_meta(&"c146_lay"):
-		m.layers = int(m.get_meta(&"c146_lay"))
+		set_layers(m, int(m.get_meta(&"c146_lay")))
 		m.remove_meta(&"c146_lay")
 	m.remove_meta(&"c146_n")
+
+## Changes a mesh's render layers without tripping Godot 4.7's light-pairing bug. On Forward+ the renderer does not unpair a
+## lit mesh before its layer mask changes; when the mask drops the light's layers, the later unpair skips (masks no longer
+## match) and the light keeps a dangling pointer to the mesh: "BUG, indexing did not unpair geometries from light", then a
+## hard crash once that mesh is freed (Spencer's PC, mid-fight in the plaza). Hiding the instance first unpairs it cleanly
+## with the old mask; showing it again re-pairs with the new one. Use this for every runtime `layers` change.
+static func set_layers(m: VisualInstance3D, v: int) -> void:
+	if m.layers == v: return
+	var rid := m.get_instance()
+	var shown := m.is_visible_in_tree() and rid.is_valid()
+	if shown: RenderingServer.instance_set_visible(rid, false)
+	m.layers = v
+	if shown: RenderingServer.instance_set_visible(rid, true)

@@ -17,6 +17,7 @@ extends Node3D
 const Device := preload("res://scripts/device.gd")
 const Mod := preload("res://scripts/level/crowd123/crowd123_mod.gd")
 const FC := preload("res://scripts/level/docks105/fight_clear.gd")
+const LensHide := preload("res://scripts/level/cam146/lens_hide.gd")
 const Life77 := preload("res://scripts/level/life77/life77.gd")
 
 static func a(f: String) -> bool: return OS.get_cmdline_user_args().has(f)
@@ -167,7 +168,7 @@ func _lens_step(dt: float) -> void:
 		hid.erase(n)
 		if is_instance_valid(n):
 			for i in e.ms.size():
-				if is_instance_valid(e.ms[i]): (e.ms[i] as VisualInstance3D).layers = e.lay[i]
+				if is_instance_valid(e.ms[i]): LensHide.set_layers(e.ms[i] as VisualInstance3D, e.lay[i])
 	stats.hidden = hid.size()
 
 ## hidden by taking the meshes off every render layer, not by `visible`: the crowd, life107 and the owners keep reading and writing
@@ -177,7 +178,7 @@ func _hide(n: Node3D) -> void:
 	var lay: Array = []
 	for m in ms:
 		lay.append((m as VisualInstance3D).layers)
-		(m as VisualInstance3D).layers = 0
+		LensHide.set_layers(m as VisualInstance3D, 0)
 	hid[n] = {hold = HOLD, ms = ms, lay = lay}
 	stats.hides += 1
 
