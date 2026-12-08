@@ -7,6 +7,7 @@ const Fix65 := preload("res://scripts/level/areas/zz_fix65.gd")
 
 const Teach := preload("res://scripts/systems/teach.gd")
 const C24 := preload("res://scripts/combat24.gd")
+const H153 := preload("res://scripts/level/trav153/trav153_hook.gd")   # trav153 (`--no-trav153`): swing shot targeting, input buffer, no-hook feedback
 const H81 := preload("res://scripts/hook81.gd")   # hook81 (`--no-hook81`): forgiving hook / zipline landings
 const A35 := preload("res://scripts/audio35.gd")   # audio35 (`--no-audio35`)
 const W138 := preload("res://scripts/level/weapon138/weapon138.gd")   # weapon138 (`--no-weapon138`): gun spring layer
@@ -349,7 +350,7 @@ func _physics_process(dt: float) -> void:
 
 	# --- swing hooks ---
 	hook_target = _find_hook()
-	if Input.is_action_just_pressed("hook") and hook_target and swing_hook == null:
+	if H153.press(self, dt) and hook_target and swing_hook == null:
 		riding = false
 		_start_swing(hook_target); Snd.play("hook_fire", -3); Snd.play("hook_latch", -2)
 	if swing_hook:
@@ -1076,6 +1077,7 @@ func _step_rail(dt: float) -> void:
 # ---------- swing hooks ----------
 func _find_hook() -> Node3D:
 	if level == null or swing_hook: return null
+	if H153.on(): return H153.find(self, level)
 	var best: Node3D = null
 	var bs := INF
 	var look: Vector3 = cam.aim_dir(); look.y = 0; look = look.normalized()
