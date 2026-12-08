@@ -1,11 +1,11 @@
 extends RefCounted
-## The dome-suit hero's add-ons that Meshy can't model (2026-12-07): the clear glass dome over the pilot's head and the
-## brass collar ring it sits in, both riding the "head"/"chest" bones. The pilot's face (eyes, brows, rebreather) is
+## The dome-suit hero's add-ons that Meshy can't model (2026-12-07): the clear glass dome over the pilot's head, riding
+## the "head" bone (the suit's own collar holds it). The pilot's face (eyes, brows, rebreather) is
 ## painted on the model; the dome adds a glassy sheen and a rim highlight so it reads as a helmet.
 ##   HeroDomeFx.attach(model_root)   call once, after the model is in the tree (player.gd, cutscene/vesk_actor.gd)
 ## `--no-dome` to compare.
 
-const CENTER := Vector3(0.0, 1.37, 0.08)   # model space (unscaled glb, metres, +Z = forward)
+const CENTER := Vector3(0.0, 1.40, 0.2)   # model space (unscaled glb, metres, +Z = forward)
 const RADIUS := 0.235
 ## clear glass: almost invisible face-on, a bright tinted rim at grazing angles, sharp sun glints
 const GLASS := preload("res://scripts/chars/hero_dome_glass.gdshader")
@@ -27,12 +27,6 @@ static func attach(model: Node3D) -> Node3D:
 	g.mesh = sm; g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var m := ShaderMaterial.new(); m.shader = GLASS
 	g.material_override = m; holder.add_child(g)
-	# brass collar ring the dome sits in
-	var r := MeshInstance3D.new(); var tm := TorusMesh.new()
-	tm.inner_radius = RADIUS * 0.86; tm.outer_radius = RADIUS * 1.02; tm.rings = 48; tm.ring_segments = 12
-	r.mesh = tm; r.position.y = -RADIUS * 0.55
-	var bm := StandardMaterial3D.new(); bm.albedo_color = Color(0.72, 0.55, 0.28); bm.metallic = 0.85; bm.roughness = 0.35
-	r.material_override = bm; holder.add_child(r)
 	# scale-proof: the holder's world scale follows the model's, whatever the rig's own units are
 	var ws := holder.global_transform.basis.get_scale()
 	var want := model.global_transform.basis.get_scale()

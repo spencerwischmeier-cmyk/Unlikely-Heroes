@@ -32,12 +32,23 @@ var hold_at := -1.0      # >= 0: a one-shot clip stops and holds at this time (e
 var t := 0.0
 var _yaw := 0.0
 var _pitch := 0.0
+## dome-suit hero only (chars/hero_face.gd): eyes and brows. `mood` sticks once a scene sets it ("" = follow the
+## clip: stomp/angry talk = angry, facepalm = tired, shrug = skeptical, scratch/look around = worried,
+## wave/nod/drink = happy). Eyes look where the head looks.
+var face: Node3D
+var mood := ""
+const CLIP_MOOD := {"cs_stomp": "angry", "cs_talk_angry": "angry", "cs_facepalm": "tired", "cs_shrug": "skeptical",
+	"cs_scratch": "worried", "cs_look_around": "surprised", "cs_wave": "happy", "cs_nod": "happy", "cs_drink": "happy",
+	"cs_sit_drink": "happy", "hurt": "hurt", "melee": "angry"}
 
 func _ready() -> void:
 	var m: Node3D = load(HeroPick.model()).instantiate()
 	add_child(m)
 	_shadows(m)
-	if HeroPick.dome(): (func(): preload("res://scripts/chars/hero_dome_fx.gd").attach(m)).call_deferred()
+	if HeroPick.dome():
+		(func():
+			preload("res://scripts/chars/hero_dome_fx.gd").attach(m)
+			face = preload("res://scripts/chars/hero_face.gd").attach(m)).call_deferred()
 	ap = m.find_child("AnimationPlayer", true, false)
 	sk = m.find_child("Skeleton3D", true, false)
 	if ap:
@@ -129,6 +140,10 @@ func _process(dt: float) -> void:
 	_yaw = lerpf(_yaw, want_y + head_turn, k)
 	_pitch = lerpf(_pitch, want_p, k)
 	var nod := talk * (sin(t * 6.5) * 0.045 + sin(t * 2.7) * 0.03)
+	if face:
+		face.set("talk", talk)
+		face.set("mood", mood if mood != "" else CLIP_MOOD.get(cur, "neutral"))
+		face.set("look", Vector2(clampf((want_y - _yaw) * 1.5, -1, 1), clampf((want_p - _pitch) * 1.5, -1, 1)))
 	if absf(_yaw) > 0.001 or absf(_pitch) > 0.001 or absf(nod) > 0.001:
 		_rot_global("neck", Vector3.UP, _yaw * 0.4)
 		_rot_global("head", Vector3.UP, _yaw * 0.6)

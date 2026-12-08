@@ -123,6 +123,7 @@ var arm_hold := 1.0          # 0..1: how much the right arm is posed to hold the
 var arm_bones := []          # [upper, fore, hand] bone ids (right arm)
 var anim_t := 0.0
 var hurt_t := 0.0            # flinch + red flash when hit
+var face: Node3D             # the dome-suit pilot's eyes and brows (chars/hero_face.gd), null for Vesk
 # animation polish (scripts/vesk_anim.gd): walk/run blending, extra clips, look-at, flourishes. `--no-anim-polish`
 const A108 := preload("res://scripts/player/anim108.gd")
 var apol: RefCounted = null
@@ -221,7 +222,9 @@ func _ready() -> void:
 	if not HeroPick.dome(): _fur(hero)
 	else:
 		_hurt_flash(hero)
-		(func(): preload("res://scripts/chars/hero_dome_fx.gd").attach(hero)).call_deferred()
+		(func():
+			preload("res://scripts/chars/hero_dome_fx.gd").attach(hero)
+			face = preload("res://scripts/chars/hero_face.gd").attach(hero)).call_deferred()
 	_near_fade(hero)
 	skel = hero.find_child("Skeleton3D", true, false)
 	anim = hero.find_child("AnimationPlayer", true, false)
@@ -287,6 +290,20 @@ func _near_fade(n: Node) -> void:
 				sm.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
 				sm.distance_fade_min_distance = 0.45
 				sm.distance_fade_max_distance = 1.15
+
+## The pilot's face in play: eyes follow the aim point (or drift ahead), moods from what is going on.
+func _pilot_face(aiming: bool) -> void:
+	var m := "neutral"
+	var hull: int = combat.get("hull") if combat and "hull" in combat else 8
+	var mx: int = combat.get("max_hull") if combat and "max_hull" in combat else 8
+	if hurt_t > 0.0: m = "hurt"
+	elif aiming: m = "angry" if hull <= 2 else "focused"
+	elif hull <= 2: m = "worried"
+	elif dash_t > 0.0: m = "surprised"
+	elif hull >= mx and Vector2(velocity.x, velocity.z).length() < 0.5: m = "neutral"
+	face.set("mood", m)
+	if aiming and aim_point != Vector3.ZERO: face.call("look_at_world", aim_point)
+	else: face.set("look", Vector2.ZERO)
 
 ## The dome-suit hero is painted metal, not fur: only add the emission channel the hurt flash drives.
 func _hurt_flash(n: Node) -> void:
@@ -1159,6 +1176,7 @@ func _play(n: String, blend := 0.15, spd := 1.0) -> void:
 func _animate(dt: float) -> void:
 	anim_t += dt
 	var aiming := aim_hold > 0.0
+	if face: _pilot_face(aiming)
 	var speed := Vector2(velocity.x, velocity.z).length()
 	var run := minf(1.0, speed / 7.0)
 	var vy := velocity.y
