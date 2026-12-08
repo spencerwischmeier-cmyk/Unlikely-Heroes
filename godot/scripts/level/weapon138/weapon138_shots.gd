@@ -26,14 +26,17 @@ func _run() -> void:
 	var yaw0: float = pl.cam.yaw
 	for set in ["bot", "wall"]:
 		pl.global_position = base; pl.velocity = Vector3.ZERO
-		pl.cam.yaw = yaw0
+		pl.cam.yaw = yaw0 + PI       # fix142: the way Vesk starts facing is a raised ledge; turned round it is open floor
 		await _wait(30)
 		var fwd: Vector3 = pl.cam.aim_dir(); fwd.y = 0.0; fwd = fwd.normalized()
 		var bot: Node3D = null
 		if set == "bot":
 			bot = Game.main.spawn_bot("roller", base + fwd * 8.0, Rect2(c - Vector2(30, 30), Vector2(60, 60)))
+			print("[weapon138-shots] roller ", bot)
 			if bot: bot.set("hp", 99.0)
 		await _wait(40)
+		var spot: Vector3 = pl.global_position + fwd * 6.0       # fix142: the roller is held 6 m down the barrel, on the floor, so every frame has it in view
+		if bot and is_instance_valid(bot): bot.global_position = spot; bot.set("velocity", Vector3.ZERO)
 		Engine.time_scale = 0.3
 		pl.face_yaw = atan2(fwd.x, fwd.z)
 		var cam := Camera3D.new(); cam.fov = 50; Game.main.add_child(cam); cam.current = true
@@ -45,7 +48,10 @@ func _run() -> void:
 			cam.global_position = h.global_position - bar * 2.4 + Vector3.UP * 0.7 + rt * 0.5
 			cam.look_at(h.global_position + bar * 3.0 + Vector3.UP * 0.1)
 			pl.face_yaw = atan2(fwd.x, fwd.z)
+			if bot and is_instance_valid(bot):
+				bot.global_position = Vector3(spot.x, bot.global_position.y, spot.z); bot.set("velocity", Vector3.ZERO)
 			await _wait(2)
+			if i % 5 == 0 and bot and is_instance_valid(bot): print("[weapon138-shots] bot ", bot.global_position, " vis ", bot.visible, " cam ", cam.global_position, " vesk ", pl.global_position)
 			await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_png("%s_%s_%02d.png" % [prefix, set, i])
 		Input.action_release("fire")
