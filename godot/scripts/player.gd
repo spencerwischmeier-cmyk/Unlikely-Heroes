@@ -340,7 +340,7 @@ func _physics_process(dt: float) -> void:
 	var jump_held := Input.is_action_pressed("jump")
 	if Input.is_action_just_pressed("jump"): jump_buf = 0.14
 	jump_buf -= dt
-	if Input.is_action_pressed("fire"): aim_hold = 0.9
+	if Input.is_action_pressed("fire") or (InputMap.has_action("aim") and Input.is_action_pressed("aim")): aim_hold = 0.9   # pad48: L2 aims
 	# feel18: running with the stick after letting go of fire, the strafe hold runs out three times faster
 	elif _feel and wish.length() > 4.0 and Vector2(velocity.x, velocity.z).length() > 3.0: aim_hold -= dt * 3.0
 	else: aim_hold -= dt
@@ -659,7 +659,8 @@ func _btn(a: String) -> String:
 	if preload("res://scripts/device.gd").touch():
 		return { jump = "JUMP", dash = "DASH", stick = "Push the stick" }.get(a, a.to_upper())
 	if using_pad:
-		return { jump = "A", dash = "B", stick = "Push the stick" }.get(a, a.to_upper())
+		if a == "stick": return "Push the stick"
+		return preload("res://scripts/pad.gd").text(a)   # pad48: the button it is on now, in the pad's own names
 	return { jump = "Space", dash = "Shift", stick = "Hold A or D" }.get(a, a.to_upper())
 
 ## A jump that comes up just short of a ledge (double jump already spent, Vesk pressed against its face

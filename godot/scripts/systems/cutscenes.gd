@@ -288,6 +288,10 @@ func _process(dt: float) -> void:
 
 func _skip_input(dt: float) -> void:
 	if hint_keep > 0.0: hint_keep -= dt; hint_a = 1.0
+	# pad48: with a controller in hand the prompt names its button (Cross / A, or Options)
+	if skip_hint and not preload("res://scripts/device.gd").touch():
+		var Pad := preload("res://scripts/pad.gd")
+		skip_hint.text = ("HOLD  %s  TO SKIP" % Pad.text("jump")) if Pad.using else "HOLD  JUMP / ESC / CLICK  TO SKIP"
 	if skipping or ct < 0.5: return
 	var held := Input.is_action_pressed("jump") or Input.is_action_pressed("pause") or Input.is_action_pressed("ui_accept") \
 		or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)

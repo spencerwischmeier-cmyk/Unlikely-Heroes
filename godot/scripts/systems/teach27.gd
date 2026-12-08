@@ -131,9 +131,9 @@ static func draw_job_chip(ci: CanvasItem, font: Font, x_right: float, cy: float,
 static func _key(what: String) -> String:
 	var dev := HintDev.device()
 	match what:
-		"melee": return HintDev.pick({ kb = "F", pad = "X", touch = "HIT" }, dev)
-		"dash": return HintDev.pick({ kb = "Shift", pad = "B", touch = "DASH" }, dev)
-		"lobber": return HintDev.pick({ kb = "press 3", pad = "hold LB", touch = "hold GUN" }, dev)
+		"melee": return HintDev.pick({ kb = "F", pad = "{melee}", touch = "HIT" }, dev)
+		"dash": return HintDev.pick({ kb = "Shift", pad = "{dash}", touch = "DASH" }, dev)
+		"lobber": return HintDev.pick({ kb = "press 3", pad = "press {weapon_3}", touch = "hold GUN" }, dev)
 	return what
 
 # ---------------------------------------------------------------- hooks (static: safe before the node exists)

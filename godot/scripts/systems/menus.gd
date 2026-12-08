@@ -54,6 +54,7 @@ const PROGRESS_SIZE := Vector2(1180, 712)
 const MOVES_SIZE := Vector2(1180, 690)
 const SETTINGS_SIZE := Vector2(780, 650)
 const PCS := preload("res://scripts/pc_settings.gd")   # tabbed PC settings (graphics, display, keys...)
+const Pad := preload("res://scripts/pad.gd")   # pad48: controller layout, rebinding and glyphs
 const SETTINGS_PC_SIZE := Vector2(1320, 790)
 
 var settings := { look = 100.0, invert_y = false, aim_assist = 2, master = 100.0, music = 80.0, sfx = 100.0, voice = 100.0, subtitles = true,
@@ -127,6 +128,7 @@ var info_art: Control          # the right-hand description panel
 var info_key := ""
 var info_note := ""            # one-off line under the description ("R was on DODGER PING: swapped.")
 var bind_btns := {}            # "row:slot" -> Button
+var _gpu_name := ""
 var listening := {}            # { row, slot, t } while waiting for a key to bind
 var fps_label: Label
 var fps_t := 0.0
@@ -144,7 +146,7 @@ func _ready() -> void:
 		(func(): PCS.apply_display(settings, true); PCS.apply_keys()).call_deferred()
 		get_tree().create_timer(1.5, true).timeout.connect(PCS.apply_keys)   # actions some systems add a little later
 	Game.checkpoint_reached.connect(_on_checkpoint)
-	ui_dev = 2 if preload("res://scripts/device.gd").touch() else 0
+	ui_dev = 2 if preload("res://scripts/device.gd").touch() else (1 if OS.get_cmdline_user_args().has("--pad-ui") else 0)   # --pad-ui: shots with pad hints
 	var args := OS.get_cmdline_user_args()
 	var test := false
 	for a in args:
@@ -204,7 +206,7 @@ func _load_settings() -> void:
 	if PCS.on():
 		for k in PCS.CHOICES: settings[k] = clampi(int(settings[k]), 0, (PCS.CHOICES[k] as Array).size() - 1)
 		settings.window_size = str(settings.window_size)
-		PCS.load_keys(cf)
+		PCS.load_keys(cf); Pad.load_cfg(cf)
 	_cli_settings()
 
 ## Test overrides: --set-<key>=<value>, e.g. --set-difficulty=spicy, --set-shake=0, --set-look=150 (not saved
@@ -228,7 +230,7 @@ func _cli_settings() -> void:
 func _save_settings() -> void:
 	var cf := ConfigFile.new()
 	for k in settings: cf.set_value("settings", k, settings[k])
-	if PCS.on(): PCS.save_keys(cf)
+	if PCS.on(): PCS.save_keys(cf); Pad.save_cfg(cf)
 	cf.save(SETTINGS_PATH)
 
 static func _db(pct: float) -> float:
@@ -479,6 +481,8 @@ func _open_settings() -> void:
 	var fc: Control = setting_rows.get(first, setting_rows.difficulty).ctl
 	if not tab_ids.is_empty():
 		fc = setting_rows.get(first, setting_rows.difficulty).ctl
+		if first.begins_with("bind:") and bind_btns.has(first.substr(5) + ":2"):   # pad48 shots: --settings-focus=bind:<row>
+			fc = bind_btns[first.substr(5) + ":2"]; first = "aim_assist"
 		var want: String = tab_last if tab_last in tab_ids else tab_ids[0]
 		if not setting_rows.has(first): first = "difficulty"
 		if first != "difficulty": want = row_tab.get(first, want)
@@ -1121,7 +1125,7 @@ func _close_moves() -> void:
 func _moves_show(tab: String) -> void:
 	moves_tab = tab
 	moves_dev = _device()
-	moves_hint.text = ["Left / right: page    Up / down or mouse wheel: scroll    Esc: back", "D-pad left / right: page    Up / down: scroll    B: back", "Tap a tab to switch pages    Drag to scroll    BACK to return"][moves_dev]
+	moves_hint.text = ["Left / right: page    Up / down or mouse wheel: scroll    Esc: back", Pad.fill("D-pad left / right: page    Up / down: scroll    {ui_cancel}: back"), "Tap a tab to switch pages    Drag to scroll    BACK to return"][moves_dev]
 	for c in moves_list.get_children(): c.queue_free()
 	var rows: Array = _move_rows() if tab == "moves" else (_bot_rows() if tab == "bots" else Jobs.rows())
 	for i in rows.size():
@@ -1161,7 +1165,10 @@ func _draw_move_row(row: Control, m: Array) -> void:
 		if s.begins_with("@"):
 			var k: String = KEYS[s.substr(1)][moves_dev]
 			if moves_dev == 0 and PCS.on() and KEY_ACTIONS.has(s.substr(1)): k = PCS.label(KEY_ACTIONS[s.substr(1)], k)
-			var kw := 36.0 if pad and k in ["A", "B", "X", "Y"] else maxf(34.0, font.get_string_size(k, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 18.0)
+			elif moves_dev == 1 and not preload("res://scripts/pad.gd").old():   # pad48: the button the action is on now (rebindable)
+				var pa: String = { swap = "weapon_wheel", stick = "" }.get(s.substr(1), KEY_ACTIONS.get(s.substr(1), ""))
+				if pa != "": k = preload("res://scripts/pad.gd").btn(pa)
+			var kw := 36.0 if pad and (k in ["A", "B", "X", "Y"] or k.begins_with("DPAD_")) else maxf(34.0, font.get_string_size(k, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 18.0)
 			parts.append([true, k, kw]); w += kw + 10
 		else:
 			var tw := body.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
@@ -1444,7 +1451,7 @@ func _close_progress() -> void:
 	Snd.play("ui_back", -6)
 
 func _progress_fill() -> void:
-	progress_hint.text = _hint("Up / down or mouse wheel: scroll    Esc: back", "Up / down: scroll    B: back", "Drag to scroll    BACK to return")
+	progress_hint.text = _hint("Up / down or mouse wheel: scroll    Esc: back", "Up / down: scroll    {ui_cancel}: back", "Drag to scroll    BACK to return")
 	for c in progress_list.get_children(): progress_list.remove_child(c); c.queue_free()
 	for r in P39.rows(progress_ctx()):
 		var row := Control.new(); row.custom_minimum_size = Vector2(1080, P39.ROW_H)
@@ -1474,15 +1481,15 @@ func _track_device(e: InputEvent) -> void:
 		_refresh_hints()
 
 func _hint(kb: String, pad: String, touch: String) -> String:
-	return [kb, pad, touch][ui_dev] if ux else kb
+	return ([kb, Pad.fill(pad), touch][ui_dev]) if ux else kb
 
 func _refresh_hints() -> void:
-	if title_hint: title_hint.text = _hint("Arrows / W S to choose    Enter to select", "D-pad / stick to choose    A to select    B to go back", "Tap a button to pick it")
+	if title_hint: title_hint.text = _hint("Arrows / W S to choose    Enter to select", "D-pad / stick to choose    {ui_accept} to select    {ui_cancel} to go back", "Tap a button to pick it")
 	if settings_keys and not tab_ids.is_empty(): settings_keys.text = _hint("Up / down to choose    Left / right to change\nQ / E to switch tabs    Esc to go back",
-		"Up / down to choose    Left / right to change\nLB / RB to switch tabs    B to go back",
+		"Up / down to choose    Left / right to change\n{lb} / {rb} to switch tabs    {ui_cancel} to go back",
 		"Tap a value to change it (its left end steps back)\nTap a tab to switch    BACK when done")
 	elif settings_keys: settings_keys.text = _hint("Up / down to choose    left / right to change    Esc to go back",
-		"Up / down to choose    left / right to change    B to go back",
+		"Up / down to choose    left / right to change    {ui_cancel} to go back",
 		"Tap a value to change it (its left end steps back)    Drag to scroll    BACK when done")
 	if state == "moves": _moves_show(moves_tab)
 	if state == "progress": _progress_fill()
@@ -1515,7 +1522,7 @@ func _new_game_pressed() -> void:
 	new_btn.text = "START OVER?"
 	new_btn.set_meta("warn", true)
 	if title_info: title_info.text = _hint("This replaces your saved game. Press NEW GAME again to start over.",
-		"This replaces your saved game. Press A again to start over.", "This replaces your saved game. Tap again to start over.")
+		"This replaces your saved game. Press {ui_accept} again to start over.", "This replaces your saved game. Tap again to start over.")
 	if title_info: title_info.add_theme_color_override("font_color", Color(1.0, 0.62, 0.45))
 	Snd.play("shop_deny", -10)
 
@@ -1707,10 +1714,14 @@ func _fill_tab(id: String, p: VBoxContainer) -> void:
 			_toggle_row(p, "invert_x", "INVERT LOOK X")
 			_toggle_row(p, "invert_y", "INVERT LOOK Y")
 			_choice_row(p, "aim_assist", "AIM ASSIST")
+			_section(p, "CONTROLLER")
+			_choice_row(p, "pad_icons", "BUTTON ICONS")
+			_toggle_row(p, "vibration", "VIBRATION")
+			_slider_row(p, "pad_deadzone", "STICK DEAD ZONE", 5, 40)
 			if not preload("res://scripts/device.gd").touch() or OS.get_cmdline_user_args().has("--settings-all-tabs"):
 				_section(p, "KEY BINDINGS")
 				var hh := HBoxContainer.new(); hh.add_theme_constant_override("separation", 12); p.add_child(hh)
-				for c in [["ACTION", 290], ["PRIMARY", 150], ["SECONDARY", 150], ["PAD", 90]]:
+				for c in [["ACTION", 290], ["PRIMARY", 150], ["SECONDARY", 150], ["CONTROLLER", 130]]:
 					var l := _label(15, Color(0.75, 0.88, 1.0, 0.7)); l.text = c[0]; l.custom_minimum_size = Vector2(c[1], 0)
 					if c[0] != "ACTION": l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 					hh.add_child(l)
@@ -1789,7 +1800,7 @@ func _reset_tab() -> void:
 	for k in row_tab:
 		if row_tab[k] != tab_cur or not settings_defaults.has(k): continue
 		settings[k] = settings_defaults[k]
-	if tab_cur == "controls": PCS.reset_keys(); _sync_binds()
+	if tab_cur == "controls": PCS.reset_keys(); Pad.reset(); _sync_binds()
 	if tab_cur == "graphics": settings.gfx_preset = PCS.match_preset(settings)
 	if tab_cur == "display": PCS.apply_display(settings)
 	_sync_rows(); _apply_settings()
@@ -1826,7 +1837,6 @@ func _draw_tab(b: Button, id: String) -> void:
 	if cur: b.draw_rect(Rect2(r.position.x + 18, r.end.y + 1, r.size.x - 36, 3), GOLD)
 
 ## the right-hand panel: what the focused option does, what it costs, and a little about this PC
-var _gpu_name := ""
 func _draw_info() -> void:
 	var ci := info_art
 	var r := Rect2(Vector2.ZERO, ci.size)
@@ -1837,13 +1847,16 @@ func _draw_info() -> void:
 	var title := ""
 	var desc := ""
 	var cost := ""
-	if not listening.is_empty():
+	if not listening.is_empty() and int(listening.slot) == 2:
+		title = "PRESS A BUTTON"
+		desc = "Press the controller button or trigger for %s.\n\nOptions or Esc cancels.  Backspace clears this slot." % PCS._row(listening.row)[1]
+	elif not listening.is_empty():
 		title = "PRESS A KEY"
 		desc = "Press the key or mouse button for %s.\n\nBackspace clears this slot.  Esc cancels." % PCS._row(listening.row)[1]
 	elif k.begins_with("bind:"):
 		var row := PCS._row(k.substr(5))
 		title = row[1]
-		desc = "Click a slot or press Enter on it, then press the new key or mouse button. A key another action uses swaps over to it.\n\nController: %s" % PCS.PAD.get(k.substr(5), "-")
+		desc = "Click a slot or press Enter (or Cross) on it, then press the new key, mouse button or controller button. One another action uses swaps over to it.\n\nController: %s" % (PCS.PAD.get(k.substr(5), "-") if Pad.old() else (Pad.word(Pad.code(k.substr(5))) if Pad.defaults().has(k.substr(5)) else "LEFT STICK"))
 	elif k != "":
 		title = row_label.get(k, k)
 		var inf: Array = PCS.INFO.get(k, ["", ""])
@@ -1878,7 +1891,7 @@ func _draw_info() -> void:
 		var br := Rect2(18, by, r.size.x - 36, 100)
 		var sb := StyleBoxFlat.new(); sb.bg_color = Color(0.02, 0.07, 0.13, 0.65); sb.set_corner_radius_all(10)
 		ci.draw_style_box(sb, br)
-		if _gpu_name == "": _gpu_name = RenderingServer.get_video_adapter_name()   # once: asking every frame stalls the render thread
+		if _gpu_name == "": _gpu_name = RenderingServer.get_video_adapter_name()   # once: each call waits on the render thread
 		var gpu := _gpu_name
 		if gpu == "": gpu = "Unknown graphics card"
 		var vs := get_viewport().get_visible_rect().size
@@ -1904,8 +1917,21 @@ func _bind_row(parent: Control, row: String, text: String) -> void:
 		b.mouse_entered.connect(func(): b.grab_focus())
 		h.add_child(b)
 		bind_btns["%s:%d" % [row, slot]] = b
-	var pl := _label(16, Color(0.75, 0.88, 1.0, 0.75)); pl.text = PCS.PAD.get(row, "-"); pl.custom_minimum_size = Vector2(90, 0)
-	pl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; h.add_child(pl)
+	if Pad.old() or not Pad.defaults().has(row):
+		var pl := _label(16, Color(0.75, 0.88, 1.0, 0.75)); pl.text = PCS.PAD.get(row, "-") if Pad.old() else "L-STICK"; pl.custom_minimum_size = Vector2(130, 0)
+		pl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; h.add_child(pl)
+	else:
+		# pad48: the controller button, rebindable like the keys (slot 2)
+		var b := Button.new(); b.focus_mode = Control.FOCUS_ALL; b.custom_minimum_size = Vector2(130, 44)
+		var e := StyleBoxEmpty.new()
+		for c in ["normal", "hover", "focus", "pressed", "hover_pressed"]: b.add_theme_stylebox_override(c, e)
+		b.draw.connect(_draw_bind.bind(b, row, 2))
+		b.pressed.connect(func(): listening = { row = row, slot = 2, t = 0.0 }; info_key = "bind:" + row; info_note = ""; b.queue_redraw(); Snd.play("ui_select", -8))
+		b.focus_entered.connect(func(): _info_for("bind:" + row); b.queue_redraw())
+		b.focus_exited.connect(b.queue_redraw)
+		b.mouse_entered.connect(func(): b.grab_focus())
+		h.add_child(b)
+		bind_btns["%s:2" % row] = b
 	_hot(h)
 
 func _draw_bind(b: Button, row: String, slot: int) -> void:
@@ -1914,6 +1940,14 @@ func _draw_bind(b: Button, row: String, slot: int) -> void:
 	var r := Rect2(Vector2(4, 3), b.size - Vector2(8, 6))
 	var acc := GOLD if foc or live else CYAN
 	HD.panel(b, r, acc, 9, 0.0, 1.0)
+	if slot == 2:
+		var pc := Pad.code(row)
+		if live:
+			HD.text(b, font, Vector2(r.get_center().x, r.get_center().y + 7), "PRESS", 19, Color(1, 0.85, 0.4, 0.55 + 0.45 * absf(sin(ui_t * 5.0))), 1, 5)
+			b.queue_redraw.call_deferred()
+		elif pc == "": HD.text(b, font, Vector2(r.get_center().x, r.get_center().y + 7), "-", 19, Color(0.7, 0.8, 0.9, 0.5), 1, 5)
+		else: HD.keycap(b, r.get_center(), Pad.token(pc), true)
+		return
 	var code: String = PCS.slots(row)[slot]
 	var txt := PCS.name_of(code) if code != "" else "-"
 	var col := Color(1, 0.9, 0.55) if foc else Color(0.9, 0.96, 1.0)
@@ -1937,8 +1971,10 @@ func _listen_input(e: InputEvent) -> void:
 		else: code = PCS.enc(e)
 	elif e is InputEventMouseButton and e.pressed and e.device != InputEvent.DEVICE_ID_EMULATION:
 		code = PCS.enc(e)
-	elif e is InputEventJoypadButton and e.pressed:
-		_end_listen(""); return     # pad buttons aren't rebindable: any button cancels
+	elif e is InputEventJoypadButton and e.pressed and int(listening.slot) != 2:
+		_end_listen(""); return     # a pad button on a keyboard slot cancels
+	if int(listening.slot) == 2:
+		_listen_pad(e); return
 	if code == "": return
 	var row: String = listening.row
 	var slot: int = listening.slot
@@ -1947,6 +1983,27 @@ func _listen_input(e: InputEvent) -> void:
 	if code == "-": info_note = "Slot cleared."
 	elif from != "" and from != PCS._row(row)[1]: info_note = "%s was on %s: the two swapped." % [PCS.name_of(code), from]
 	else: info_note = "%s set to %s." % [PCS._row(row)[1], PCS.name_of(code)]
+	_save_settings()
+
+## pad48: waiting for a controller button for a row's CONTROLLER slot. Options / touchpad / Esc cancel,
+## Backspace clears; a button another row uses swaps over.
+func _listen_pad(e: InputEvent) -> void:
+	if e is InputEventKey and e.pressed:
+		var pk := (e as InputEventKey).physical_keycode
+		if pk == KEY_ESCAPE: _end_listen(""); return
+		if pk in [KEY_BACKSPACE, KEY_DELETE]:
+			var r0: String = listening.row
+			Pad.bind(r0, ""); _end_listen(r0); info_note = "Slot cleared."; _save_settings()
+		return
+	if e is InputEventJoypadButton and e.pressed and (e as InputEventJoypadButton).button_index in Pad.RESERVED:
+		_end_listen(""); return
+	var c := Pad.enc(e)
+	if c == "" or not e.is_pressed(): return
+	var row: String = listening.row
+	var from := Pad.bind(row, c)
+	_end_listen(row)
+	if from != "": info_note = "%s was on %s: the two swapped." % [Pad.word(c), PCS._row(from)[1]]
+	else: info_note = "%s set to %s." % [PCS._row(row)[1], Pad.word(c)]
 	_save_settings()
 
 func _end_listen(row: String) -> void:

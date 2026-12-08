@@ -94,7 +94,7 @@ func _gain(n: float) -> void:
 ## the key / button name for prompts on the device in use
 func key_name() -> String:
 	if Device.touch(): return "PING"
-	if Game.player and Game.player.get("using_pad") == true: return "RB"
+	if Game.player and Game.player.get("using_pad") == true: return preload("res://scripts/pad.gd").btn(ACTION)
 	return preload("res://scripts/pc_settings.gd").label(ACTION, "R")   # settings: rebound ping key
 
 # ---------------------------------------------------------------- per frame

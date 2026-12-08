@@ -95,7 +95,7 @@ func _process(dt: float) -> void:
 			var f: Vector3 = kiosks[i].front
 			if Vector2(p.x - f.x, p.z - f.z).length() < RANGE and absf(p.y - f.y) < 2.0: near = i
 	var pad: bool = Game.player != null and Game.player.get("using_pad") == true
-	prompt.text = ("Y" if pad else "E") + "   SHOP AT GIZMART"
+	prompt.text = (preload("res://scripts/pad.gd").text("interact") if pad else "E") + "   SHOP AT GIZMART"
 	# the HUD draws the prompt (key cap or pad button in a panel); fall back to our own label without it
 	var hud_ok: bool = Game.hud != null and Game.hud.has_method("show_prompt")
 	prompt.visible = near >= 0 and not hud_ok
@@ -166,8 +166,8 @@ func _close() -> void:
 func _desc(d: String) -> String:
 	if not d.contains("{fire}"): return d
 	var dev := HintDev.device()
-	var start := HintDev.pick({ kb = "Click", pad = "Pull RT", touch = "Tap FIRE" }, dev)
-	var mid := HintDev.pick({ kb = "the mouse button", pad = "RT", touch = "FIRE" }, dev)
+	var start := HintDev.pick({ kb = "Click", pad = "Pull {fire}", touch = "Tap FIRE" }, dev)
+	var mid := HintDev.pick({ kb = "the mouse button", pad = "{fire}", touch = "FIRE" }, dev)
 	var i := d.find("{fire}")
 	var sentence_start := i == 0 or d.substr(maxi(0, i - 2), 2) == ". "
 	return d.replace("{fire}", start if sentence_start else mid)
@@ -394,7 +394,7 @@ func _status(id: String) -> String:
 	if Game.has(id):
 		if gift: return "You already chipped in for the %s. The city remembers. So does Gizmart." % it.name
 		return "%s is already yours. Gizmart remembers every customer." % it.name
-	var key := HintDev.pick({ kb = "Press SPACE or ENTER", pad = "Press A", touch = "Tap it again" })
+	var key := HintDev.pick({ kb = "Press SPACE or ENTER", pad = "Press {jump}", touch = "Tap it again" })
 	if Game.nuts() >= int(it.price):
 		if gift: return "%s: %d sprockets to the Fix-It Fund. No power, just something nice for the city. %s to give." % [it.name, it.price, key]
 		return "%s costs %d sprockets. %s and it's yours." % [it.name, it.price, key]
