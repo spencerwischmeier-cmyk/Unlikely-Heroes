@@ -20,6 +20,7 @@ func _run() -> void:
 	var seen_crane := false
 	var n := 0
 	for e in d.pieces:
+		if not is_instance_valid(e.m): continue   # a piece freed after recording (rebuilt by a later pass)
 		var m: MeshInstance3D = e.m
 		if String(m.get_path()).contains("DockCrane"): seen_crane = true
 	_check("the slewing dock crane (Old Maggie's lattice) is one of them", seen_crane)
@@ -27,13 +28,14 @@ func _run() -> void:
 	var step := maxi(1, d.pieces.size() / 12)
 	var i := 0
 	var order: Array = []
-	for e in d.pieces: if String((e.m as Node).get_path()).contains("DockCrane"): order.append(e)
+	for e in d.pieces: if is_instance_valid(e.m) and String((e.m as Node).get_path()).contains("DockCrane"): order.append(e)
 	while i < d.pieces.size(): order.append(d.pieces[i]); i += step
 	i = 0
 	while i < order.size() and n < 13:
 		var e: Dictionary = order[i]; i += 1
+		if not is_instance_valid(e.m): continue
 		var m: MeshInstance3D = e.m
-		if not is_instance_valid(m) or m.mesh == null: continue
+		if m.mesh == null: continue
 		var f: PackedVector3Array = m.mesh.get_faces()
 		if f.size() < 3: continue
 		var k := (f.size() / 3 / 2) * 3
