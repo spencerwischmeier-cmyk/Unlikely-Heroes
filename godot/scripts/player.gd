@@ -118,6 +118,7 @@ var phase := 0.0
 var lean := 0.0
 var pitch_s := 0.0
 const HERO_SCALE := 0.9
+const HeroPick := preload("res://scripts/hero_pick.gd")
 var arm_hold := 1.0          # 0..1: how much the right arm is posed to hold the blaster forward
 var arm_bones := []          # [upper, fore, hand] bone ids (right arm)
 var anim_t := 0.0
@@ -213,11 +214,14 @@ func _ready() -> void:
 	platform_on_leave = CharacterBody3D.PLATFORM_ON_LEAVE_ADD_VELOCITY
 	model = Node3D.new(); add_child(model)
 	body = Node3D.new(); model.add_child(body)
-	var hero: Node3D = load("res://models/vesk.glb").instantiate()
+	var hero: Node3D = load(HeroPick.model()).instantiate()
 	hero.scale = Vector3.ONE * HERO_SCALE
 	body.add_child(hero)
 	_shadows(hero)
-	_fur(hero)
+	if not HeroPick.dome(): _fur(hero)
+	else:
+		_hurt_flash(hero)
+		(func(): preload("res://scripts/chars/hero_dome_fx.gd").attach(hero)).call_deferred()
 	_near_fade(hero)
 	skel = hero.find_child("Skeleton3D", true, false)
 	anim = hero.find_child("AnimationPlayer", true, false)
@@ -235,7 +239,7 @@ func _ready() -> void:
 	for b in ["RightArm", "RightForeArm", "RightHand"]: arm_bones.append(maxi(skel.find_bone("mixamorig_" + b), skel.find_bone("mixamorig:" + b)))
 	for sx in [-1, 1]:
 		var l := OmniLight3D.new(); l.light_color = Color(0.3, 0.9, 1); l.light_energy = 0.0; l.omni_range = 2.5
-		l.position = Vector3(0.17 * sx, 0.84, -0.36)
+		var nz := HeroPick.nozzle(); l.position = Vector3(nz.x * sx, nz.y - 0.02, nz.z)
 		body.add_child(l); jets.append(l)
 	_build_weapons()
 	_build_flames()
@@ -283,6 +287,17 @@ func _near_fade(n: Node) -> void:
 				sm.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
 				sm.distance_fade_min_distance = 0.45
 				sm.distance_fade_max_distance = 1.15
+
+## The dome-suit hero is painted metal, not fur: only add the emission channel the hurt flash drives.
+func _hurt_flash(n: Node) -> void:
+	for mi: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
+		for i in mi.mesh.get_surface_count():
+			var m := mi.get_active_material(i)
+			if m is StandardMaterial3D and not (m as StandardMaterial3D).emission_enabled:
+				var f := (m as StandardMaterial3D).duplicate() as StandardMaterial3D
+				f.emission_enabled = true; f.emission = Color(1.0, 0.18, 0.12); f.emission_energy_multiplier = 0.0
+				fur_mats.append(f)
+				mi.set_surface_override_material(i, f)
 
 func _shadows(n: Node) -> void:
 	if n is GeometryInstance3D: (n as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
@@ -1322,7 +1337,8 @@ func _build_flames() -> void:
 	var gr := Gradient.new(); gr.set_color(0, Color.WHITE); gr.set_color(1, Color(1, 1, 1, 0)); g.gradient = gr
 	spark_mat.albedo_texture = g
 	for sx in [-1, 1]:
-		var nozzle_body := Transform3D(Basis(), Vector3(0.17 * sx, 0.86, -0.36))
+		var nz := HeroPick.nozzle()
+		var nozzle_body := Transform3D(Basis(Vector3.RIGHT, HeroPick.nozzle_tilt()), Vector3(nz.x * sx, nz.y, nz.z))
 		jet_offsets.append(rest_chest.affine_inverse() * skel_in_body.affine_inverse() * nozzle_body)
 		var pivot := Node3D.new(); pivot.top_level = true; body.add_child(pivot)
 		var core := MeshInstance3D.new(); var cm := CylinderMesh.new()

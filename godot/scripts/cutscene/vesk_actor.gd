@@ -11,7 +11,8 @@ extends Node3D
 ## A procedural sitting pose (`sit` 0..1) is used when the cs_sit clips are missing.
 
 const M := preload("res://scripts/mats.gd")
-const CS_ANIMS := "res://models/vesk_cs_anims.glb"
+const HeroPick := preload("res://scripts/hero_pick.gd")
+var CS_ANIMS: String = HeroPick.cs_anims()
 static var cs_lib: AnimationLibrary
 const LOOPS := ["idle", "run", "fall", "dash", "glide", "grind", "swing", "cs_sit", "cs_sit_drink", "cs_sit_arms", "cs_listen", "cs_talk", "cs_talk2"]
 
@@ -33,9 +34,10 @@ var _yaw := 0.0
 var _pitch := 0.0
 
 func _ready() -> void:
-	var m: Node3D = load("res://models/vesk.glb").instantiate()
+	var m: Node3D = load(HeroPick.model()).instantiate()
 	add_child(m)
 	_shadows(m)
+	if HeroPick.dome(): (func(): preload("res://scripts/chars/hero_dome_fx.gd").attach(m)).call_deferred()
 	ap = m.find_child("AnimationPlayer", true, false)
 	sk = m.find_child("Skeleton3D", true, false)
 	if ap:
