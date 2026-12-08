@@ -128,6 +128,7 @@ var info_art: Control          # the right-hand description panel
 var info_key := ""
 var info_note := ""            # one-off line under the description ("R was on DODGER PING: swapped.")
 var bind_btns := {}            # "row:slot" -> Button
+var _gpu_name := ""
 var listening := {}            # { row, slot, t } while waiting for a key to bind
 var fps_label: Label
 var fps_t := 0.0
@@ -1890,7 +1891,8 @@ func _draw_info() -> void:
 		var br := Rect2(18, by, r.size.x - 36, 100)
 		var sb := StyleBoxFlat.new(); sb.bg_color = Color(0.02, 0.07, 0.13, 0.65); sb.set_corner_radius_all(10)
 		ci.draw_style_box(sb, br)
-		var gpu := RenderingServer.get_video_adapter_name()
+		if _gpu_name == "": _gpu_name = RenderingServer.get_video_adapter_name()   # once: each call waits on the render thread
+		var gpu := _gpu_name
 		if gpu == "": gpu = "Unknown graphics card"
 		var vs := get_viewport().get_visible_rect().size
 		var ws := DisplayServer.window_get_size() if DisplayServer.get_name() != "headless" else Vector2i(vs)
