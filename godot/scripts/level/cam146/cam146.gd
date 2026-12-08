@@ -168,13 +168,13 @@ func _mark(n: Node) -> void:
 func _box(ms: Array, inst: Array = []) -> AABB:
 	var box := AABB(); var first := true
 	for m in ms:
+		if not is_instance_valid(m): continue   # (casting a freed object errors, so test first)
 		var g := m as MeshInstance3D
-		if not is_instance_valid(g): continue
 		var bx: AABB = g.global_transform * g.get_aabb()
 		box = bx if first else box.merge(bx); first = false
 	for it in inst:
+		if not is_instance_valid(it[0]): continue
 		var mm := it[0] as MultiMeshInstance3D
-		if not is_instance_valid(mm): continue
 		var bx: AABB = (mm.global_transform * (it[2] as Transform3D)) * mm.multimesh.mesh.get_aabb()
 		box = bx if first else box.merge(bx); first = false
 	return box
@@ -301,7 +301,8 @@ func _release(dt: float, lens: Vector3) -> void:
 
 ## one instance of a multimesh: scaled to nothing (hidden) or put back
 func _mm_set(it: Array, off: bool) -> void:
+	if not is_instance_valid(it[0]): return
 	var mm := it[0] as MultiMeshInstance3D
-	if not is_instance_valid(mm) or mm.multimesh == null or int(it[1]) >= mm.multimesh.instance_count: return
+	if mm.multimesh == null or int(it[1]) >= mm.multimesh.instance_count: return
 	var xf: Transform3D = it[2]
 	mm.multimesh.set_instance_transform(int(it[1]), Transform3D(Basis.from_scale(Vector3(0.0001, 0.0001, 0.0001)), xf.origin) if off else xf)
