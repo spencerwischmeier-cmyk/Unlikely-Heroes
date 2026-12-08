@@ -34,6 +34,7 @@ static func on() -> bool: return not OS.get_cmdline_user_args().has("--no-life14
 const SHADER := """
 shader_type spatial;
 render_mode cull_disabled;
+global uniform float wind_gust;
 uniform vec4 albedo : source_color = vec4(1.0);
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D rough_tex : hint_roughness_r, filter_linear_mipmap, repeat_enable;
@@ -61,7 +62,7 @@ void vertex() {
 	vcol = COLOR;
 	vec3 o = MODEL_MATRIX[3].xyz;
 	float ph = o.x * 0.37 + o.z * 0.53;
-	float gust = 0.75 + 0.25 * sin(TIME * 0.33 + ph * 0.21);
+	float gust = (0.75 + 0.25 * sin(TIME * 0.33 + ph * 0.21)) * (1.0 + 0.9 * wind_gust);   // snd148: one shared wind value, the gust you hear
 	float sc = max(length(MODEL_MATRIX[0].xyz), 0.001);
 	if (mode < 0.5) {
 		float w = clamp((VERTEX.z - bmin.z) / max(bsize.z, 0.01), 0.0, 1.0);
@@ -130,6 +131,7 @@ func _ready() -> void:
 # ------------------------------------------------------------------ the shared wind material
 static func _sh() -> Shader:
 	if _shader == null:
+		preload("res://scripts/level/snd148/snd148.gd").ensure()
 		_shader = Shader.new(); _shader.code = SHADER
 	return _shader
 
@@ -275,6 +277,6 @@ func _process(dt: float) -> void:
 	for it in awake:
 		var w: float = t * 0.9 + float(it.ph)
 		# the bottom edge swings out from the wall (never in): 0.1..1.0 of 0.07 rad, plus a slight twist
-		var out: float = -0.07 * (0.55 + 0.45 * sin(w) + 0.12 * sin(w * 2.3 + 1.0)) - 0.01
+		var out: float = -0.07 * (1.0 + 0.9 * preload("res://scripts/level/snd148/snd148.gd").g) * (0.55 + 0.45 * sin(w) + 0.12 * sin(w * 2.3 + 1.0)) - 0.01
 		var twist: float = 0.03 * sin(w * 0.7 + 2.0)
 		(it.n as Node3D).basis = (it.base as Basis) * Basis(Vector3.RIGHT, out) * Basis(Vector3.UP, twist)
