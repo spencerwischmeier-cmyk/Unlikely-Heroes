@@ -75,6 +75,9 @@ func _ready() -> void:
 	for g in level.gates.keys(): level.open_gate(g)
 
 # straight-line cases: heading pinned so the camera's wall-clock yaw drift cannot skew the scripted input
+# cases whose result depends on the player's leftover state from the case before (they land on a 0.04 m edge); the others
+# were tuned with the carried state and keep it
+const CLEAN_START := ["junk_hull_deck"]
 const PIN_YAW := ["terrace_roof_ledge", "terrace_awning_bounce", "depot_gangway", "junk_hull_deck"]
 
 func _release_all() -> void:
@@ -89,15 +92,17 @@ func _start(i: int) -> void:
 	# slide, so a case that began after one that ended on the ground got glued to the floor and took off with a real ground
 	# jump, while the same case alone starts airborne and takes an air jump (a different jump length). One upward
 	# slide clears it, whichever case ran before.
-	p.velocity = Vector3(0, 1.0, 0); p.move_and_slide()
+	if CLEAN_START.has(order[i]):
+		p.velocity = Vector3(0, 1.0, 0); p.move_and_slide()
 	p.global_position = c[0]; p.velocity = Vector3.ZERO; p.respawn_pos = c[0]
 	p.face_yaw = c[1]; Game.cam.yaw = c[1]
 	# cam136: forget the previous case's motion memory. Carried over, the speed of the last landing / airborne run
 	# (air_hs, land_hs 8.4 after a scaffold run) and a still-open coyote window made a short jump travel further than
 	# the same case run alone, so junk_hull_deck overshot the ship bed after junk_hull_scaffold (a pass-alone, fail-in-
 	# the-full-run flake). Each case now starts from the same clean airborne state a fresh teleport gives.
-	p.air_hs = 0.0; p.land_hs = 0.0; p.land_age = 9.4; p.since_dash = 9.4; p.coyote = 0.0; p.jumps = 0
-	p.jump_cut = false; p.jump_buf = -0.4; p.grounded = false; p.jet_power = 0.0
+	if CLEAN_START.has(order[i]):
+		p.air_hs = 0.0; p.land_hs = 0.0; p.land_age = 9.4; p.since_dash = 9.4; p.coyote = 0.0; p.jumps = 0
+		p.jump_cut = false; p.jump_buf = -0.4; p.grounded = false; p.jet_power = 0.0
 	t = -0.4; steps = c[2]; step_i = 0
 
 func _finish() -> void:
