@@ -1,9 +1,12 @@
 extends Node
 ## tex143 still tour (spots for the areas the re-materialled surfaces are in) (--tex143-shots=<prefix>[,only=a,b]): free camera at the listed spots, HUD hidden; saves <prefix>_<name>.png then quits. Compare with and without --no-tex143.
-## [name, player position (final coordinates, as the ground tour's route spots), facing yaw, look-down pitch]
+## [name, x, approximate floor y, z, facing yaw (0 looks along +z, PI along -z), look-down pitch]. cam149: the old spots were off the islands
+## (x -118, 54 ...; the west is shifted 30 m west and the yard 47 m south of the plain coordinates) so the camera hung under the city; these are on decks and lawns, the camera is dropped onto the floor found
+## under them (1.7 m eye height) and looks at the re-materialled surfaces: lawn and sandstone planters, plaza plaster and planks,
+## the docks' steel frames and crates, the Flue's brick, the yard gate's steel and rails.
 const SPOTS := [
-	["gardens", Vector3(-118, 14.2, -28), -2.68, -0.35], ["gardens2", Vector3(-125, 15.2, -28), -0.98, -0.35],
-	["docks", Vector3(54, 4.2, 22), PI, -0.3], ["steel", Vector3(21, 0.1, 8), PI, 0.1],
+	["gardens", -54.0, 8.8, 2.5, -2.25, -0.1], ["plaza", 0.0, 0.0, 44.0, PI, -0.08], ["docks", 66.0, 0.0, 42.0, PI, -0.1],
+	["brick", 3.0, 0.0, -14.5, PI, 0.05], ["steel", 0.0, 0.0, -99.5, PI, 0.0],
 ]
 var prefix := ""
 var only := []
@@ -29,14 +32,19 @@ func _process(_dt: float) -> void:
 		while _i < SPOTS.size() and not only.is_empty() and not only.has(SPOTS[_i][0]): _i += 1
 		if _i >= SPOTS.size(): get_tree().quit(); return
 		var s: Array = SPOTS[_i]
-		var dir := Vector3(sin(s[2]), 0, cos(s[2]))
-		game.player.global_position = s[1] + Vector3(0, 60, 0)
+		var dir := Vector3(sin(s[4]), 0, cos(s[4]))
+		var q := PhysicsRayQueryParameters3D.create(Vector3(s[1], s[2] + 6.0, s[3]), Vector3(s[1], s[2] - 6.0, s[3]), 1)
+		var h: Dictionary = game.player.get_world_3d().direct_space_state.intersect_ray(q)
+		var floor_p := Vector3(s[1], h.position.y if not h.is_empty() else s[2], s[3])
+		if game.level.get("islands") != null and game.level.islands.has("gardens") and _i == 0: print("[tex143-shots] gardens rect ", game.level.islands.gardens, " yard_gate ", game.level.islands.yard_gate)
+		print("[tex143-shots] spot ", s[0], " floor ", floor_p, " found ", not h.is_empty())
+		game.player.global_position = floor_p + Vector3(0, 60, 0)
 		if _cam == null:
 			_cam = Camera3D.new(); get_parent().add_child(_cam)
 			for l in get_tree().root.find_children("*", "CanvasLayer", true, false): l.visible = false
 		_cam.fov = 60.0; _cam.current = true
-		_cam.global_position = s[1] + Vector3(0, 1.7, 0)
-		_cam.look_at(_cam.global_position + dir * 3.0 + Vector3(0, tan(s[3]) * 3.0, 0))
+		_cam.global_position = floor_p + Vector3(0, 1.7, 0)
+		_cam.look_at(_cam.global_position + dir * 3.0 + Vector3(0, tan(s[5]) * 3.0, 0))
 		return
 	if _f == 30:
 		await RenderingServer.frame_post_draw
