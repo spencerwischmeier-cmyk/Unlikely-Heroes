@@ -126,11 +126,14 @@ func _run() -> void:
 		await get_tree().process_frame
 		var a0: float = m.probe_az
 		sr.gy = 0.8; sr.hy = 0.8
-		await get_tree().process_frame
-		await get_tree().process_frame
-		var a1: float = m.probe_az
+		# poll a few frames (a loaded box can lag the modifier) and compare wrapped angles (+-PI seam)
+		var a1: float = a0
+		for _i in 30:
+			await get_tree().process_frame
+			a1 = m.probe_az
+			if wrapf(a1 - a0, -PI, PI) > 0.2: break
 		print("[life107-test] head azimuth %.2f -> %.2f" % [a0, a1])
-		_check("a head turn moves the head toward the side asked (%.2f -> %.2f)" % [a0, a1], a1 - a0 > 0.2)
+		_check("a head turn moves the head toward the side asked (%.2f -> %.2f)" % [a0, a1], wrapf(a1 - a0, -PI, PI) > 0.2)
 		# glance at Vesk: put him to one side and close, wait for the gaze to pick him
 		sr.gt = 0.0; sr.gn = false
 		var n: Node3D = sr.n
