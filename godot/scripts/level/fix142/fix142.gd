@@ -109,7 +109,7 @@ func _vesk_step(lens: Vector3) -> void:
 	vesk_hidden = want
 	if want: stats.vesk_hides += 1
 	for e in _vm:
-		if is_instance_valid(e[0]): (e[0] as VisualInstance3D).layers = 0 if want else int(e[1])
+		if is_instance_valid(e[0]): LH.set_layers(e[0] as VisualInstance3D, 0 if want else int(e[1]))
 	# the held gun (a top-level node that follows the hand)
 	var wm: Dictionary = pl.get("weapon_models") if pl.get("weapon_models") != null else {}
 	for k in wm:
@@ -118,11 +118,11 @@ func _vesk_step(lens: Vector3) -> void:
 		if want:
 			w.set_meta("f142", true)
 			for m in w.find_children("*", "VisualInstance3D", true, false):
-				m.set_meta("f142l", (m as VisualInstance3D).layers); (m as VisualInstance3D).layers = 0
+				m.set_meta("f142l", (m as VisualInstance3D).layers); LH.set_layers(m as VisualInstance3D, 0)
 		elif w.has_meta("f142"):
 			w.remove_meta("f142")
 			for m in w.find_children("*", "VisualInstance3D", true, false):
-				if m.has_meta("f142l"): (m as VisualInstance3D).layers = int(m.get_meta("f142l")); m.remove_meta("f142l")
+				if m.has_meta("f142l"): LH.set_layers(m as VisualInstance3D, int(m.get_meta("f142l"))); m.remove_meta("f142l")
 	if log_on: print("[fix142] vesk ", "hidden" if want else "back", " lens ", snappedf(d, 0.01))
 
 # ---------------------------------------------------------------- the Crane Bot arena
