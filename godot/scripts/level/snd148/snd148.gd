@@ -281,8 +281,8 @@ func _reactions(pp: Vector3, dt: float, quiet: bool) -> void:
 	if dh > 0 and not gasp_ids.is_empty() and randf() < 0.5:
 		var gp := AudioStreamPlayer3D.new()
 		gp.stream = load("res://audio/voice/%s.ogg" % gasp_ids.pick_random()); gp.bus = "World"; gp.unit_size = 6.0; gp.max_distance = 30.0
-		gp.volume_db = -9.0; gp.pitch_scale = randf_range(1.05, 1.2); gp.global_position = at + Vector3(0, 1.4, 0)
-		add_child(gp); gp.finished.connect(gp.queue_free); gp.play(); stats.haps += 1
+		gp.volume_db = -9.0; gp.pitch_scale = randf_range(1.05, 1.2)
+		add_child(gp); gp.global_position = at + Vector3(0, 1.4, 0); gp.finished.connect(gp.queue_free); gp.play(); stats.haps += 1
 		if log_on: print("[snd148] hup")
 	if ds > 0 or dh > 0:
 		for i in 2:
