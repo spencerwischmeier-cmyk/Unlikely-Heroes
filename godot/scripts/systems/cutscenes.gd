@@ -54,6 +54,18 @@ const SPEAKER_COLORS := {"vesk": Color(1, 0.62, 0.25), "dodger": Color(0.5, 0.9,
 	"speaker": Color(0.95, 0.55, 0.45)}
 const SKIP_HOLD := 0.7
 const P39 := preload("res://scripts/systems/progress39.gd")
+const MovieSet := preload("res://scripts/cinema/movie_set.gd")
+
+## cine42 (`--no-cine42` films inside the live level as before): a scene that has `func dress(set)` is filmed on its own
+## MOVIE SET (scripts/cinema/movie_set.gd): only the level art for the areas it visits stays up (gameplay pieces, crowds
+## and far clutter are struck), with its own environment, actors and lights. On a set the actors get a per-shot light rig (key, fill and rim on the actors only,
+## placed from the camera and the sun each frame, see _rig) and the end dips to black before the level comes back.
+var cine42 := not OS.get_cmdline_user_args().has("--no-cine42")
+var stage: Node3D        # the movie set while one is up
+var rig_on := true
+var rig_gain := Vector3(1, 1, 1)   # key, fill, rim strength for the current shot (rig())
+var rig_lights: Array = []          # key, fill, rim
+var cleared: Array = []             # set pieces struck for the current shot only (clear_view)
 
 var playing := ""
 var ct := 0.0            # cutscene clock (seconds)
@@ -234,6 +246,9 @@ func cut(pos: Vector3, look: Vector3, fov := -1.0) -> void:
 	cam_pos = pos; cam_look = look; cam_roll = 0.0
 	if fov > 0.0: setv(self, "cam_fov", fov)
 	look_node = null; follow_node = null; orbit_on = false
+	if stage:
+		for a in actors: if is_instance_valid(a): _tag(a)
+		stage.unclear(cleared); cleared.clear()
 
 ## Eased dolly / crane / push-in from the current framing.
 func move(pos: Vector3, look: Vector3, dur: float, fov := -1.0, trans := Tween.TRANS_SINE, ease_ := Tween.EASE_IN_OUT) -> void:
@@ -325,6 +340,7 @@ func _apply(dt: float) -> void:
 			attrs.dof_blur_near_distance = fd * 0.55
 			attrs.dof_blur_near_transition = fd * 0.4
 			attrs.dof_blur_amount = 0.11 * dof
+		if stage: _rig()
 	_overlays()
 
 func _overlays() -> void:
@@ -408,6 +424,11 @@ func _run(id: String) -> void:
 	if Snd.voice_player and Snd.voice_player.playing: Snd.voice_player.stop()
 	scene = load(scene_path(id)).new()
 	scene.C = self
+	if cine42 and scene.has_method("dress"):
+		stage = MovieSet.new(); Game.main.add_child(stage)
+		scene.dress(stage)
+		stage.show_set()
+		_rig_make()
 	await scene.run()
 	await _finish(id)
 
@@ -427,11 +448,18 @@ func _make_attrs() -> CameraAttributesPractical:
 func _finish(id: String) -> void:
 	var was_skip := skipping
 	print("[cutscene] %s finished at t=%.1f%s" % [id, ct, " (skipped)" if was_skip else ""])
+	if stage and not was_skip and seek <= 0.0 and fade < 0.99:
+		# a set ends on a dip to black, so the level comes back unseen
+		var dt0 := create_tween(); dt0.tween_property(self, "fade", 1.0, 0.35)
+		while dt0.is_running():
+			_apply(0.0); await get_tree().process_frame
 	seek = 0.0; skipping = false
 	tracks.clear()
 	if scene and scene.has_method("cleanup"): scene.cleanup()
 	scene = null
 	for a in actors: if is_instance_valid(a): a.queue_free()
+	if stage and is_instance_valid(stage): stage.take(); sun = null
+	stage = null; rig_lights.clear(); rig_gain = Vector3.ONE; rig_on = true
 	actors.clear(); vesk = null; dodger = null; grudd = null; cast.clear()
 	clock_a = 0; live_a = 0; call_a = 0; card_a = 0; loc_a = 0; boss_a = 0; poster_a = 0; next_a = 0; white = 0
 	if sun and sun_energy >= 0.0: sun.light_energy = sun_energy
@@ -490,6 +518,66 @@ func _overlays_only() -> void:
 	skip_hint.modulate.a = 0.0; skip_bar.modulate.a = 0.0
 	for c in [clock_label, live_label, call_box, card_title, card_sub, loc_box, boss_box, poster, next_box]: c.modulate.a = 0.0
 
+# ---------------------------------------------------------------- movie set: the actors' light rig
+## Per-shot light strength (key, fill, rim); call after a cut. rig(0, 0, 0) or rig_on = false turns it off.
+func rig(key := 1.0, fill := 1.0, rim := 1.0) -> void:
+	rig_gain = Vector3(key, fill, rim)
+
+
+## Camera cheat for the current shot (on a set): strike the pieces between the camera and what it looks at.
+## They come back at the next cut. Call after cut() (and after move() for a moving shot: the end framing counts).
+func clear_view(r := 1.0, max_size := 30.0) -> void:
+	if stage == null: return
+	cleared.append_array(stage.clear_line(cam_pos, cam_look, r, max_size))
+	if start_args.has("cine-log"): print("[cine] clear_view at t=%.1f: %d pieces struck" % [ct, cleared.size()])
+
+func _tag(n: Node) -> void:
+	if n is VisualInstance3D: (n as VisualInstance3D).layers |= MovieSet.CHAR_LAYER
+	for c in n.get_children(): _tag(c)
+
+func _rig_make() -> void:
+	rig_lights.clear()
+	var cols := [Color(1.0, 0.86, 0.7), Color(0.6, 0.72, 1.0), Color(1.0, 0.93, 0.82)]
+	for i in 3:
+		var l := OmniLight3D.new()
+		l.light_cull_mask = MovieSet.CHAR_LAYER
+		l.shadow_enabled = false
+		l.light_color = cols[i]
+		l.omni_attenuation = 1.2
+		l.light_specular = [0.6, 0.1, 1.0][i]
+		stage.add_child(l)
+		rig_lights.append(l)
+
+## Key, fill and rim around the shot's subject, placed from the camera each frame. The key comes from the sun's side
+## (motivated), the fill sits low on the other side, the rim behind the subject gives the edge that lifts the actors
+## off the set. It fades out on wide shots, where the sun already does the work.
+func _rig() -> void:
+	if rig_lights.size() < 3 or cam == null: return
+	var s := cam_look
+	if is_instance_valid(look_node): s = look_node.global_position + look_off
+	var cp := cam.global_position
+	var v := s - cp; v.y = 0.0
+	var dist := v.length()
+	v = v.normalized() if dist > 0.01 else Vector3.FORWARD
+	var right := v.cross(Vector3.UP).normalized()
+	var side := 1.0
+	var sn: DirectionalLight3D = stage.sun
+	if sn:
+		var to_sun: Vector3 = sn.global_transform.basis.z   # a directional light shines down -Z
+		side = 1.0 if right.dot(to_sun) >= 0.0 else -1.0
+	var near := clampf(1.0 - (dist - 6.0) / 10.0, 0.0, 1.0) if rig_on else 0.0
+	var r := clampf(dist * 0.45, 1.2, 3.5)
+	var pos := [s - v * r * 0.8 + right * side * r * 0.9 + Vector3(0, r * 0.7, 0),
+		s - v * r - right * side * r + Vector3(0, -r * 0.1, 0),
+		s + v * r * 0.9 - right * side * r * 0.35 + Vector3(0, r * 0.65, 0)]
+	var e := [1.1 * rig_gain.x, 0.35 * rig_gain.y, 2.4 * rig_gain.z]
+	for i in 3:
+		var l: OmniLight3D = rig_lights[i]
+		l.global_position = pos[i]
+		l.omni_range = r * 2.6
+		l.light_energy = e[i] * near
+		l.visible = l.light_energy > 0.01
+
 # ---------------------------------------------------------------- helpers for the scenes
 func spot(name_: String, def: Vector3) -> Vector3:
 	var v = Game.level.get(name_) if Game.level else null
@@ -507,7 +595,10 @@ func island_rect(name_: String, def: Rect2) -> Rect2:
 	return def
 
 func actor(n: Node3D, pos: Vector3, yaw := 0.0, keep := false) -> Node3D:
-	Game.main.add_child(n); n.global_position = pos; n.rotation.y = yaw
+	if stage and not keep: stage.add_child(n)
+	else: Game.main.add_child(n)
+	n.global_position = pos; n.rotation.y = yaw
+	if stage: _tag(n)
 	if keep: keep_props.append(n)
 	else: actors.append(n)
 	return n
@@ -557,6 +648,7 @@ func all_look(who: String, at: Node3D = null) -> void:
 
 ## Dim the sun for the indoor stinger (restored when the cutscene ends).
 func sun_dim(on: bool) -> void:
+	if sun == null and stage: sun = stage.sun
 	if sun == null:
 		for c in Game.main.find_children("*", "DirectionalLight3D", true, false): sun = c; break
 	if sun == null: return

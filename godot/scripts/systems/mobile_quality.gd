@@ -147,7 +147,7 @@ func _tune(n: Node) -> void:
 		return
 	if n is Label3D: return
 	var gi := n as GeometryInstance3D
-	if _in_sky(gi): return
+	if gi == null or _in_sky(gi): return
 	var ab := gi.get_aabb()
 	var sc := gi.global_transform.basis.get_scale()
 	var big := maxf(ab.size.x * sc.x, maxf(ab.size.y * sc.y, ab.size.z * sc.z))
