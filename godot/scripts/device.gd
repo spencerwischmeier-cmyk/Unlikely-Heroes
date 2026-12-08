@@ -49,7 +49,8 @@ static func scale(n: int, min_n := 1) -> int:
 
 ## a float multiplier for draw distances etc.
 static func reach() -> float:
-	return {"pc": 1.0, "web": 0.8, "phone": 0.6}[tier()]
+	if tier() == "pc": return 1.0 if _arg("no-pc126") != "" else 1.25   # pc126: people wake, animate and cast shadows further out
+	return {"web": 0.8, "phone": 0.6}[tier()]
 
 static func _arg(key: String) -> String:
 	for a in OS.get_cmdline_user_args() + OS.get_cmdline_args():

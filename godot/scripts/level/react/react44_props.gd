@@ -8,6 +8,7 @@ extends RefCounted
 ##   wobbles: lantern, bell, banner, drum, sheet), bend (foliage), puddle (splashes), vend (vending machine)
 
 const Mats := preload("res://scripts/mats.gd")
+const X129 := preload("res://scripts/level/fix129/fix129.gd")
 
 static var _mesh_cache := {}
 static var _mat_cache := {}
@@ -17,20 +18,20 @@ static func mat(key: String) -> Material:
 	if _mat_cache.has(key): return _mat_cache[key]
 	var m: Material
 	match key:
-		"can_red": m = Mats.std(Color(0.72, 0.16, 0.12), 0.15, 0.5)
-		"can_blue": m = Mats.std(Color(0.16, 0.36, 0.7), 0.15, 0.5)
-		"can_steel": m = Mats.std(Color(0.5, 0.53, 0.57), 0.3, 0.5)
-		"bucket": m = Mats.std(Color(0.42, 0.45, 0.42), 0.2, 0.6)
-		"bucket_o": m = Mats.std(Color(0.86, 0.52, 0.14), 0.3, 0.55)
+		"can_red": m = _m(Color(0.72, 0.16, 0.12), 0.15, 0.5)
+		"can_blue": m = _m(Color(0.16, 0.36, 0.7), 0.15, 0.5)
+		"can_steel": m = _m(Color(0.5, 0.53, 0.57), 0.3, 0.5)
+		"bucket": m = _m(Color(0.42, 0.45, 0.42), 0.2, 0.6)
+		"bucket_o": m = _m(Color(0.86, 0.52, 0.14), 0.3, 0.55)
 		"crate": m = Mats.wood(Color(0.78, 0.6, 0.38))
 		"crate_g": m = Mats.wood(Color(0.55, 0.64, 0.5))
 		"cone": m = Mats.std(Color(0.95, 0.42, 0.08), 0.0, 0.6)
 		"cone_w": m = Mats.std(Color(0.92, 0.9, 0.84), 0.0, 0.6)
 		"base_dark": m = Mats.std(Color(0.12, 0.12, 0.13), 0.0, 0.8)
-		"scrap": m = Mats.std(Color(0.42, 0.34, 0.28), 0.25, 0.6)
-		"scrap_b": m = Mats.std(Color(0.35, 0.4, 0.46), 0.25, 0.6)
-		"brass": m = Mats.std(Color(0.78, 0.6, 0.24), 0.4, 0.45)
-		"iron": m = Mats.std(Color(0.2, 0.22, 0.25), 0.3, 0.55)
+		"scrap": m = _m(Color(0.42, 0.34, 0.28), 0.25, 0.6)
+		"scrap_b": m = _m(Color(0.35, 0.4, 0.46), 0.25, 0.6)
+		"brass": m = _m(Color(0.78, 0.6, 0.24), 0.4, 0.45)
+		"iron": m = _m(Color(0.2, 0.22, 0.25), 0.3, 0.55)
 		"lamp_glow": m = Mats.glow(Color(1.0, 0.72, 0.34), 2.4)
 		"cloth_r": m = Mats.cloth(Color(0.78, 0.3, 0.22))
 		"cloth_t": m = Mats.cloth(Color(0.24, 0.55, 0.58))
@@ -38,17 +39,23 @@ static func mat(key: String) -> Material:
 		"leaf_a": m = Mats.leaf(Color(0.3, 0.6, 0.2))
 		"leaf_b": m = Mats.leaf(Color(0.42, 0.68, 0.24))
 		"leaf_c": m = Mats.leaf(Color(0.2, 0.46, 0.28))
-		"drum_r": m = Mats.std(Color(0.62, 0.22, 0.14), 0.2, 0.5)
-		"drum_b": m = Mats.std(Color(0.2, 0.34, 0.5), 0.2, 0.5)
-		"sheet": m = Mats.std(Color(0.5, 0.52, 0.55), 0.35, 0.45)
-		"vend_a": m = Mats.std(Color(0.78, 0.2, 0.2), 0.15, 0.45)
-		"vend_b": m = Mats.std(Color(0.2, 0.5, 0.7), 0.15, 0.45)
+		"drum_r": m = _m(Color(0.62, 0.22, 0.14), 0.2, 0.5)
+		"drum_b": m = _m(Color(0.2, 0.34, 0.5), 0.2, 0.5)
+		"sheet": m = _m(Color(0.5, 0.52, 0.55), 0.35, 0.45)
+		"vend_a": m = _m(Color(0.78, 0.2, 0.2), 0.15, 0.45)
+		"vend_b": m = _m(Color(0.2, 0.5, 0.7), 0.15, 0.45)
 		"vend_glass": m = Mats.glow(Color(0.5, 0.85, 1.0), 1.1)
 		"puddle": m = _puddle_mat(Color(0.16, 0.26, 0.34, 0.72))
 		"oil": m = _puddle_mat(Color(0.05, 0.04, 0.07, 0.86))
 		_: m = Mats.std(Color(0.5, 0.5, 0.5))
 	_mat_cache[key] = m
 	return m
+
+## fix129: the props were flat-colour materials (a grey bucket and a short pipe read as plain primitives): the same colour and
+## finish on the shared painted-metal texture set (triplanar, object space).
+static func _m(c: Color, metal := 0.0, rough := 0.5) -> StandardMaterial3D:
+	if X129.off: return Mats.std(c, metal, rough)
+	return Mats.surface("paint", c, metal, rough, 1.6)
 
 static func _puddle_mat(c: Color) -> StandardMaterial3D:
 	var m := Mats.std(c, 0.1, 0.04)

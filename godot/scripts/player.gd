@@ -125,6 +125,7 @@ var hurt_t := 0.0            # flinch + red flash when hit
 # animation polish (scripts/vesk_anim.gd): walk/run blending, extra clips, look-at, flourishes. `--no-anim-polish`
 const A108 := preload("res://scripts/player/anim108.gd")
 var apol: RefCounted = null
+var v130: RefCounted = null   # scripts/player/vesk130.gd: fluid ground movement (`--no-vesk130`)
 var a55: RefCounted = null   # scripts/player/anim55.gd: secondary motion, landing feel (`--no-anim55`)
 var fur_mats: Array = []
 # movement feel (all visual: none of these change where Vesk goes)
@@ -232,6 +233,7 @@ func _ready() -> void:
 	if not OS.get_cmdline_user_args().has("--no-anim55"):
 		a55 = preload("res://scripts/player/anim55.gd").new()
 		a55.setup(self)
+	v130 = preload("res://scripts/player/vesk130.gd").new(); v130.setup(self)
 	for b in ["RightArm", "RightForeArm", "RightHand"]: arm_bones.append(maxi(skel.find_bone("mixamorig_" + b), skel.find_bone("mixamorig:" + b)))
 	for sx in [-1, 1]:
 		var l := OmniLight3D.new(); l.light_color = Color(0.3, 0.9, 1); l.light_energy = 0.0; l.omni_range = 2.5
@@ -1184,6 +1186,7 @@ func _animate(dt: float) -> void:
 		skel.set_bone_pose_rotation(i, skel.get_bone_pose_rotation(i) * Quaternion(ax, -pitch_s * 0.5))
 	if apol: apol.bones_post(dt)
 	if a55: a55.pose(dt)
+	if v130: v130.pose(dt)
 	_pose_gun_arm(dt, aiming)
 	# body: bank into turns, squash on landing
 	lean = lerpf(lean, clampf(-turn_rate * 0.09 * maxf(run, 0.3), -0.35, 0.35), 1.0 - exp(-10.0 * dt))
@@ -1226,6 +1229,7 @@ func _animate(dt: float) -> void:
 	body.scale = Vector3(1 + land_t * 0.08, 1 - land_t * 0.1, 1 + land_t * 0.08)
 	if apol: apol.body_post(dt)
 	if a55: a55.body_fx(dt)
+	if v130: v130.body_fx(dt)
 	_update_weapon(dt)
 	_update_jets(dt)
 

@@ -48,6 +48,7 @@ const T27 := preload("res://scripts/systems/teach27.gd")
 const CYAN := Color(0.45, 0.95, 1.0)
 const GOLD := Color(1.0, 0.82, 0.3)
 const PAUSE_SIZE := Vector2(1160, 640)
+const Pc127 := preload("res://scripts/systems/pc127.gd")
 const P39 := preload("res://scripts/systems/progress39.gd")
 const PROGRESS_SIZE := Vector2(1180, 712)
 const MOVES_SIZE := Vector2(1180, 690)
@@ -56,7 +57,7 @@ const PCS := preload("res://scripts/pc_settings.gd")   # tabbed PC settings (gra
 const SETTINGS_PC_SIZE := Vector2(1320, 790)
 
 var settings := { look = 100.0, invert_y = false, aim_assist = 2, master = 100.0, music = 80.0, sfx = 100.0, voice = 100.0, subtitles = true,
-	difficulty = 1, shake = 2, hitstop = 0, sub_size = 0, sub_bg = 0, flashing = 0 }
+	difficulty = 1, shake = 2, hitstop = 0, sub_size = 0, sub_bg = 0, flashing = 0, vsync = 0, fps_cap = 0 }
 ## Choice rows (a value cycles through these). Every default is the game as it was tuned.
 const CHOICES := {
 	difficulty = ["RELAXED", "NORMAL", "SPICY"],
@@ -66,8 +67,10 @@ const CHOICES := {
 	sub_bg = ["SOFT", "SOLID"],
 	flashing = ["ON", "REDUCED"],
 	aim_assist = ["OFF", "LOW", "FULL", "STRONG"],
+	vsync = Pc127.VSYNC_NAMES,       # pc127 (desktop only): SMOOTH = tear-free without waiting for a late frame
+	fps_cap = Pc127.FPS_NAMES,       # pc127 (desktop only): frame-rate cap, NONE = the screen / vsync decides
 }
-const CHOICE_DEFAULTS := { difficulty = 1, shake = 2, hitstop = 0, sub_size = 0, sub_bg = 0, flashing = 0, aim_assist = 2 }
+const CHOICE_DEFAULTS := { difficulty = 1, shake = 2, hitstop = 0, sub_size = 0, sub_bg = 0, flashing = 0, aim_assist = 2, vsync = 0, fps_cap = 0 }
 const CHOICE_HINTS := {
 	difficulty = ["Bots hit softer and take turns, a bigger hull, checkpoints patch you up.", "The game as tuned.", "Harder hits, quicker shots, a smaller hull."],
 }
@@ -255,6 +258,7 @@ func _apply_settings() -> void:
 	Game.shake_scale = [0.0, 0.5, 1.0][int(settings.shake)]
 	Game.hitstop_reduced = int(settings.hitstop) == 1
 	Game.reduce_flash = int(settings.flashing) == 1
+	Pc127.apply(int(settings.vsync), int(settings.fps_cap))
 	if Game.difficulty != int(settings.difficulty):
 		Game.difficulty = int(settings.difficulty)
 		if Game.combat and Game.combat.has_method("apply_difficulty"): Game.combat.apply_difficulty()
@@ -533,6 +537,7 @@ func _settings_test() -> void:
 	open_pause(); _open_settings()
 	await get_tree().process_frame
 	for k in CHOICES:
+		if not setting_rows.has(k): continue
 		var b: Button = setting_rows[k].ctl
 		b.grab_focus()
 		var before := int(settings[k])
@@ -744,6 +749,10 @@ func _build_ui() -> void:
 	_choice_row(sv, "shake", "SCREEN SHAKE")
 	_choice_row(sv, "hitstop", "HIT-STOP / SLOW-MO")
 	_choice_row(sv, "flashing", "FLASHING LIGHTS")
+	if not OS.has_feature("web"):
+		_section(sv, "DISPLAY")
+		_choice_row(sv, "vsync", "VSYNC")
+		_choice_row(sv, "fps_cap", "FRAME RATE CAP")
 	sv = outer
 	var back := _button("BACK", _close_settings); back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	sv.add_child(back)
@@ -877,7 +886,7 @@ func _draw_pause() -> void:
 	if Game.hud and "obj_text" in Game.hud: obj = Game.hud.obj_text
 	if obj == "": obj = "Explore Skyharbor."
 	var oy := 76.0 if not ux else 72.0
-	ci.draw_multiline_string_outline(body, Vector2(x0, cr.position.y + oy), obj, HORIZONTAL_ALIGNMENT_LEFT, cr.size.x - 52, 20, 2, 5, HD.INK)
+	ci.draw_multiline_string_outline(body, Vector2(x0, cr.position.y + oy), obj, HORIZONTAL_ALIGNMENT_LEFT, cr.size.x - 52, 20, 2, HD.capped_outline(20, 5), HD.INK)
 	ci.draw_multiline_string(body, Vector2(x0, cr.position.y + oy), obj, HORIZONTAL_ALIGNMENT_LEFT, cr.size.x - 52, 20, 2, Color(0.92, 0.97, 1.0))
 	var ty := 142.0
 	if ux:
@@ -1194,7 +1203,7 @@ func _draw_job_row(row: Control, j: Dictionary) -> void:
 	HD.text(row, body, Vector2(r.end.x - 20, r.position.y + 82), j.target, 13, Color(0.8, 0.88, 1.0), 2, 4)
 
 func _wrap(ci: CanvasItem, s: String, pos: Vector2, width: float, size: int) -> void:
-	ci.draw_multiline_string_outline(body, pos, s, HORIZONTAL_ALIGNMENT_LEFT, width, size, 2, 4, HD.INK)
+	ci.draw_multiline_string_outline(body, pos, s, HORIZONTAL_ALIGNMENT_LEFT, width, size, 2, HD.capped_outline(size, 4), HD.INK)
 	ci.draw_multiline_string(body, pos, s, HORIZONTAL_ALIGNMENT_LEFT, width, size, 2, Color(0.9, 0.96, 1.0))
 
 ## the bot file, with teach27's extra sentences on the tips the new rules change

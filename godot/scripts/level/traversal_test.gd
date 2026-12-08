@@ -75,7 +75,7 @@ func _ready() -> void:
 	for g in level.gates.keys(): level.open_gate(g)
 
 # straight-line cases: heading pinned so the camera's wall-clock yaw drift cannot skew the scripted input
-const PIN_YAW := ["terrace_roof_ledge", "terrace_awning_bounce", "depot_gangway"]
+const PIN_YAW := ["terrace_roof_ledge", "terrace_awning_bounce", "depot_gangway", "junk_hull_deck"]
 
 func _release_all() -> void:
 	for a in ["move_forward", "jump", "hook", "move_left", "move_right", "dash"]: Input.action_release(a)

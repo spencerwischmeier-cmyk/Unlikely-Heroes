@@ -122,9 +122,17 @@ static func badge(ci: CanvasItem, c: Vector2, r: float, accent: Color, alpha := 
 	ci.draw_arc(c, r * 0.9, PI * 1.08, PI * 1.55, 16, Color(1, 1, 1, 0.55 * alpha), r * 0.07, true)
 
 ## Text with a thick dark outline. align: 0 left, 1 centre, 2 right of pos.x. pos.y is the baseline.
+## ui125 (`--no-ui125`): an outline over 17% of the text size fills the gaps between words and letters once the
+## whole UI is drawn small (a phone shows the 1600x900 layout at about 0.43x: "FINDS HERE 0/3" ran together).
+static var _cap_on := not OS.get_cmdline_user_args().has("--no-ui125")
+static func capped_outline(size: int, outline: int) -> int:
+	if not _cap_on or outline <= 0: return outline
+	return maxi(2, mini(outline, roundi(size * 0.17)))
+
 static func text(ci: CanvasItem, f: Font, pos: Vector2, s: String, size: int, col: Color, align := 0, outline := 6, alpha := 1.0) -> float:
 	var w := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 	var x := pos.x - (w * 0.5 if align == 1 else (w if align == 2 else 0.0))
+	outline = capped_outline(size, outline)
 	if outline > 0: ci.draw_string_outline(f, Vector2(x, pos.y), s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, outline, _fade(INK, alpha))
 	ci.draw_string(f, Vector2(x, pos.y), s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, _fade(col, alpha))
 	return w

@@ -20,6 +20,7 @@ const MAX_ABOVE := 4.6    # Reach: highest point of its circle over Vesk's feet 
 static var no_reach: bool = OS.get_cmdline_user_args().has("--no-hornet-reach")
 
 const A108 := preload("res://scripts/player/anim108.gd")
+const X129 := preload("res://scripts/level/fix129/fix129.gd")
 var inner: Node3D
 var fire_t := 2.0
 var orbit_a := 0.0
@@ -175,6 +176,7 @@ func _physics_process(dt: float) -> void:
 		inner.rotation.x = sin(t * 23.0) * wobble * 0.3 + sin(t * 3.1) * 0.06
 		_flap(1.0 + wobble)
 		inner.position = Vector3(sin(t * 61.0) * 0.012, sin(t * 2.4) * 0.08 + sin(t * 53.0) * 0.012, 0)
+		inner.position.y += X129.hover_lift(self, dt)    # fix129: visual only, clears a scrap-heap prop under it
 	buzz_t -= dt
 	if buzz_t <= 0.0: buzz_t = randf_range(2.5, 4.5); Snd.at("hornet_buzz", global_position, -10, 0.12, 0.3)
 	# attack: charge with an aim line, freeze the aim, fire
