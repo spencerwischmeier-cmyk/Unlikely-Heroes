@@ -35,6 +35,7 @@ const C24 := preload("res://scripts/combat24.gd")
 const A35 := preload("res://scripts/audio35.gd")   # audio35 (`--no-audio35`)
 const W25 := preload("res://scripts/weapons25.gd")
 const G38Curve := preload("res://scripts/level/difficulty_curve.gd")   # gentle38: per-level / per-zone curve (`--no-gentle38`)
+const X59 := preload("res://scripts/systems/fx59.gd")   # fx59: combat visual effects (`--no-fx59`)
 const _BASE_HULL := 8   # Normal's hull; internal: read max_hull, which follows the difficulty
 ## Difficulty (Game.difficulty): enemy damage multiplier (fractions carry over between hits), how far
 ## apart enemy shots are spaced and how many bots may aim at once, the hull size, and whether reaching
@@ -122,6 +123,14 @@ var lock_full_t := 0.0
 var hive_hold := 0.0             # held time since the last volley
 var hive_first := false          # this hold's opening volley hasn't gone out yet (it waits out the cooldown)
 const LOCK_START := 0.28
+# foes41 tap buffer (`--no-tap-buffer`): a quick tap of the Scatter Bloom, Thump Lobber or Seeker Hive that lands
+# while the weapon is still cycling (its refire cooldown, or the quick-draw after a swap) used to be lost when it was
+# let go before the cooldown ran out (a Hive tap 0.1 s after a swap, or tapping in rhythm a hair early). Now a tap
+# up to TAP_BUFFER s before the weapon is ready fires as soon as it is.
+const TAP_BUFFER := 0.35
+var tap_buf := 0.0
+var no_tap_buffer := OS.get_cmdline_user_args().has("--no-tap-buffer")
+var tap_buffered := 0            # (counts for the weapon test)
 const LOCK_MAX := [3, 4, 4, 5, 7]
 var lance_mat: StandardMaterial3D
 var bomb_band: TorusMesh
@@ -270,6 +279,7 @@ func owned_weapons() -> Array:
 
 func equip(id: String) -> bool:
 	if not usable(id) or id == current: return false
+	tap_buf = 0.0
 	if C24.quick_draw:
 		# combat24: each weapon keeps its own refire timer; the one coming out is ready in 0.12 s at most
 		var now := Time.get_ticks_msec()
@@ -363,7 +373,7 @@ func try_fire(dt: float, want: bool, muzzle: Vector3, aim_point: Vector3, aim_di
 	elif not (want and current == "arc_lancer") or cool > 0.0:
 		heat = maxf(0.0, heat - dt * (0.5 if cool < -0.4 or current != "arc_lancer" else 0.1))
 	if wheel_open or Game.input_locked:
-		locks.clear(); hive_hold = 0.0
+		locks.clear(); hive_hold = 0.0; tap_buf = 0.0
 		return false
 	var dir := (aim_point - muzzle).normalized()
 	if dir.dot(aim_dir) < 0.3: dir = aim_dir
@@ -371,11 +381,18 @@ func try_fire(dt: float, want: bool, muzzle: Vector3, aim_point: Vector3, aim_di
 		"arc_lancer":
 			if released and _vent_ok(held_before): return _fire_vent(muzzle, dir)
 		"thump_lobber":
-			if pressed and _airburst(): return false
-		"seeker_hive":
-			var r := _hive_lock(dt, want, pressed, released, muzzle, dir)
-			if r >= 0: return r == 1
-	if not want or cool > 0.0: return false
+			if pressed and _airburst(): tap_buf = 0.0; return false
+	# (tap buffer: a press while cycling is kept for the rest of the cooldown, if that is short; a hold fires anyway)
+	if no_tap_buffer or current == "arc_lancer": tap_buf = 0.0
+	elif pressed and cool > 0.0 and cool <= TAP_BUFFER: tap_buf = cool + 0.05
+	elif want and cool <= 0.0: tap_buf = 0.0      # held until ready: the plain path below fires it
+	else: tap_buf = maxf(tap_buf - dt, 0.0)
+	var buffered := tap_buf > 0.0 and not want and cool <= 0.0
+	if buffered: tap_buf = 0.0; tap_buffered += 1
+	if current == "seeker_hive" and not buffered:
+		var r := _hive_lock(dt, want, pressed, released, muzzle, dir)
+		if r >= 0: return r == 1
+	if not (want or buffered) or cool > 0.0: return false
 	match current:
 		"arc_lancer": return _fire_lancer(muzzle, dir)
 		"scatter_bloom", "thump_lobber", "seeker_hive":
@@ -571,6 +588,7 @@ func _spawn_bomb(pos: Vector3, vel: Vector3, lv: int, small: bool) -> void:
 	var bm := MeshInstance3D.new(); bm.mesh = bomb_band; bm.material_override = gold_mat if lv >= 5 else bomb_glow; mi.add_child(bm)
 	bm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_light(mi, weapon_color("thump_lobber"), 1.2, 3.0)
+	X59.bomb_trail(mi)
 	bolts.append({ node = mi, vel = vel, life = 0.9 if small else 1.6, dmg = (2.0 if small else 4.0 + 0.6 * (lv - 1)),
 		wpn = "thump_lobber", kind = "bomb", radius = (2.2 if small else 3.2 + 0.3 * (lv - 1)), bounces = 1, lv = lv, small = small,
 		spin = Vector3(randf_range(-9, 9), randf_range(-9, 9), randf_range(-9, 9)) })
@@ -750,6 +768,7 @@ func _hit(t: Node, dmg: float, point: Vector3, dir: Vector3, wpn: String) -> boo
 	dmg = C24.cash_in(t, dmg, true)     # combat24: a rattled bot takes blaster hits harder
 	var kill: bool = t.damage(dmg, point, dir)
 	hit_marker.emit(kill)
+	if was_bot: X59.bot_hit(point, dir, kill)   # fx59: small hit pop
 	if not t.is_in_group("crate") and not t.is_in_group("switches") and not _no_number(t): damage_number(point, dmg, kill, dmg > base)
 	if kill and was_bot: _add_xp(wpn, 10 if t.is_in_group("boss") else 1)
 	return kill
@@ -771,6 +790,7 @@ func _target_of(col: Object) -> Node:
 	return null
 
 func _explode(pos: Vector3, radius: float, dmg: float, wpn: String, scale := 1.0) -> void:
+	Game.combat_event.emit("blast", pos)   # Dodger ducks if it is close (dodger_life.gd)
 	for t in get_tree().get_nodes_in_group("targets"):
 		if t.dead: continue
 		var c: Vector3 = t.center()
@@ -910,7 +930,9 @@ func enemy_shot(from: Vector3, to: Vector3) -> void:
 	mi.scale = Vector3(1.4, 0.7, 1.4)
 	add_child(mi); mi.global_position = from
 	mi.global_basis = Basis(Quaternion(Vector3.UP, dir)).scaled(Vector3(1.4, 0.7, 1.4))
-	var l := OmniLight3D.new(); l.light_color = Color(1, 0.3, 0.2); l.light_energy = 2.0; l.omni_range = 3.5; mi.add_child(l)
+	if not _lite_lights:   # phones: no light per shot
+		var l := OmniLight3D.new(); l.light_color = Color(1, 0.3, 0.2); l.light_energy = 2.0; l.omni_range = 3.5; mi.add_child(l)
+	X59.dress_shot(mi)   # fx59: outline, white-hot core and tail so shots read on every area's colours
 	shots.append({ node = mi, vel = dir * 17.0, life = 3.0 })
 	shots_fired += 1
 	last_shot_ms = Time.get_ticks_msec(); if OS.get_cmdline_user_args().has("--shot-log"): print("[shot] t=%.2f aimers %d" % [last_shot_ms / 1000.0, aimers.size()])

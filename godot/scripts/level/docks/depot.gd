@@ -12,6 +12,7 @@ extends RefCounted
 const M := preload("res://scripts/mats.gd")
 const Anim := preload("res://scripts/level/docks/anim.gd")
 const CH := 2.4        # container height (a double jump clears one)
+const Tone := preload("res://scripts/level/docks105/crate_tone.gd")   # docks105: warm containers muted so the bots read
 const CL := 6.0        # container length
 const CW := 2.5        # container width
 
@@ -24,7 +25,7 @@ static func _m(key: String, make: Callable) -> Material:
 static func cont_mat(ci: int) -> StandardMaterial3D:
 	var cols := [Color(0.82, 0.27, 0.18), Color(0.18, 0.5, 0.82), Color(0.91, 0.7, 0.16), Color(0.23, 0.65, 0.48),
 		Color(0.93, 0.48, 0.16), Color(0.86, 0.84, 0.78), Color(0.55, 0.3, 0.6)]
-	return _m("cont%d" % ci, func(): return M.std(cols[ci % cols.size()], 0.5, 0.45)) as StandardMaterial3D
+	return _m("cont%d" % ci, func(): return M.std(Tone.tone(cols[ci % cols.size()]), 0.5, 0.45)) as StandardMaterial3D
 
 ## A container standing on the floor (level 0) or stacked (level 1, 2...). Returns the box (keeps its collider).
 static func container(L: Node3D, x: float, z: float, lvl: int, along_x: bool, ci: int, y0 := 0.0, yaw := 0.0) -> MeshInstance3D:
@@ -97,6 +98,7 @@ static func belt(L: Node3D, A: Node3D, id: String, a: Vector3, b: Vector3, width
 			var v := 0.13 if (px % 16) < 3 else 0.2
 			for py in 8: img.set_pixel(px, py, Color(v, v, v * 1.1))
 		var m := StandardMaterial3D.new()
+		img.generate_mipmaps()   # look99
 		m.albedo_texture = ImageTexture.create_from_image(img); m.roughness = 0.8
 		return m) as StandardMaterial3D
 	var mat: StandardMaterial3D = bm.duplicate()
@@ -320,7 +322,8 @@ static func _canyon(L: Node3D, A: Node3D) -> void:
 	_moored_blimp(L, A)
 	Anim.Snd3.loop(A, "docks_harbor_amb", Vector3(70, 3, 30), -8.0, 20.0, 80.0)
 
-static func _fuel_line(L: Node3D, pts: Array) -> void:
+## lift: the line runs 0.15 lower over its deck than the others, so its brackets are raised to stand on it (seat109)
+static func _fuel_line(L: Node3D, pts: Array, lift := 0.0) -> void:
 	var pm := _m("fuel", func(): return M.paint(Color(0.85, 0.3, 0.18)))
 	for i in pts.size() - 1:
 		var a: Vector3 = pts[i]; var b: Vector3 = pts[i + 1]
@@ -335,7 +338,7 @@ static func _fuel_line(L: Node3D, pts: Array) -> void:
 			var ring := CylinderMesh.new(); ring.top_radius = 0.22; ring.bottom_radius = 0.22; ring.height = 0.12; ring.radial_segments = 10
 			var rm: MeshInstance3D = L.mesh_at(ring, L.mat_brass, p)
 			rm.transform.basis = mi.transform.basis
-			L.box(p - Vector3(0, 0.3, 0), Vector3(0.3, 0.4, 0.3), L.mat_dark, false)
+			L.box(p - Vector3(0, 0.3 - lift, 0), Vector3(0.3, 0.4, 0.3), L.mat_dark, false)
 			k += 2.5
 
 static func _moored_blimp(L: Node3D, A: Node3D) -> void:
@@ -581,8 +584,8 @@ static func _piers_abc(L: Node3D, A: Node3D) -> void:
 		beacon(L, A, Vector3(c[0], c[2] + 1.35, c[1]), Color(1, 0.25, 0.2) if c[1] < 0 else Color(0.25, 1, 0.45), 2.0, randf(), 0.25, 0.14)
 		L.cyl(Vector3(c[0], c[2] + 0.6, c[1]), 0.06, 0.08, 1.2, L.mat_dark, 6)
 	# fuel lines along Pier A's south rail and Pier B's east edge
-	_fuel_line(L, [Vector3(30, 0.35, 43.4), Vector3(48, 0.35, 43.4)])
-	_fuel_line(L, [Vector3(65.4, 4.35, -12), Vector3(65.4, 4.35, -3.5)])
+	_fuel_line(L, [Vector3(30, 0.35, 43.4), Vector3(48, 0.35, 43.4)], 0.15)
+	_fuel_line(L, [Vector3(65.4, 4.35, -12), Vector3(65.4, 4.35, -3.5)], 0.15)
 	# a tall crane pylon east of Pier C swinging a load over the deck (well above head height)
 	jib_crane(L, A, Vector3(82, -11, -38), 20.0, 12.0, PI, 0.5, 34.0, 0)
 	L.box(Vector3(82, -11.5, -38), Vector3(5, 1.0, 5), L.mat_dark, false)

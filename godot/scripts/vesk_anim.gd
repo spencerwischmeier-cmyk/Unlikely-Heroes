@@ -12,7 +12,8 @@ extends RefCounted
 ##   a tuck flip on perfect landings, and the hips turn toward where he runs while strafing (the chest keeps
 ##   facing the aim, so the gun arm still points at the crosshair)
 
-const LIB := "res://models/vesk_moves.res"
+const A108 := preload("res://scripts/player/anim108.gd")
+var LIB: String = preload("res://scripts/hero_pick.gd").moves()
 # left-foot-forward phase (0..1 of the loop) of each locomotion clip, so walk <-> run switches keep the stride
 const PHASE := { "run": 0.033, "m/walk": 0.267 }
 const WALK_1X := 5.6        # game speed (m/s) the walk clip matches at 1x (the run clip matches 8.4)
@@ -51,9 +52,11 @@ var look_scan := 0.0
 var hip_yaw := 0.0          # strafing: hips toward the run direction, chest counter-turned
 var melee_clip := "melee"
 var bones := {}
+var a118 := preload("res://scripts/player/anim118.gd").new()   # soft airborne pose (`--no-anim118`)
 
 func setup(player: CharacterBody3D) -> void:
 	p = player
+	a118.setup(p)
 	anim = p.anim; skel = p.skel
 	if not ResourceLoader.exists(LIB): return
 	var lib: AnimationLibrary = load(LIB)
@@ -70,7 +73,7 @@ func melee_start(combo: int) -> void:
 	var from := 0.0
 	if ok and combo == 1: melee_clip = "m/slash_r"; from = 0.15
 	elif ok and combo == 2: melee_clip = "m/slash_l"; from = 0.3
-	anim.play(melee_clip, 0.04); anim.seek(from, true); p.cur_anim = melee_clip
+	anim.play(melee_clip, A108.fb(p.cur_anim, melee_clip, 0.04)); anim.seek(from, true); p.cur_anim = melee_clip
 	shot = ""
 
 func melee_rate() -> float:
@@ -88,6 +91,7 @@ func _go(n: String, blend: float, spd := 1.0) -> void:
 	elif PHASE.has(n) and not PHASE.has(p.cur_anim):
 		# starting to move: begin just before the lead foot pushes off, not mid-stride
 		from = fposmod(PHASE[n] + 0.35, 1.0) * anim.get_animation(n).length
+	blend = A108.fb(p.cur_anim, n, blend)
 	p.cur_anim = n
 	anim.play(n, blend)
 	if from >= 0.0: anim.seek(from, false)
@@ -95,6 +99,7 @@ func _go(n: String, blend: float, spd := 1.0) -> void:
 func _shot(n: String, t: float, blend := 0.1, spd := 1.0, from := 0.0) -> void:
 	shot = n; shot_t = t
 	anim.speed_scale = spd
+	blend = A108.fb(p.cur_anim, n, blend)
 	p.cur_anim = n
 	anim.play(n, blend); anim.seek(from, false)
 
@@ -105,6 +110,7 @@ func pick(dt: float) -> void:
 	var grounded: bool = p.grounded
 	var dashing: bool = p.dash_t > 0.0 or p.long_jump
 	var stick := Input.get_vector("move_left", "move_right", "move_back", "move_forward").length()
+	a118.track()
 	_events(dt, speed, vy, grounded)
 	shot_t -= dt
 	if shot != "" and (shot_t <= 0.0 or not grounded or p.melee_t > 0.0 or p.dash_t > 0.0 or p.sliding or p.riding or p.swing_hook
@@ -125,7 +131,7 @@ func pick(dt: float) -> void:
 		if p.jumps == 2 and vy < 0.0 and Input.is_action_pressed("jump"): p._play("glide", 0.2)
 		# the jump clip runs a touch faster on big launches so the tuck reads before the peak
 		elif vy > 1.0: p._play("jump", 0.08, clampf(vy / 9.4, 0.85, 1.35))
-		else: p._play("fall", 0.25 if prev_vy > -2.0 else 0.15)
+		else: a118.pick_air(vy, prev_vy)   # anim118: soft airborne pose on short drops, the dive after a real one
 	elif shot != "": pass   # a one-shot is playing (stop, hit, look-around, breath)
 	elif p.land_play > 0.0: p._play("land", 0.05)
 	elif speed > 0.6:
@@ -136,6 +142,7 @@ func pick(dt: float) -> void:
 		var back := aiming and Vector2(p.velocity.x, p.velocity.z).dot(fwd) < -0.35 * speed
 		# (feel18: the run clip may slow to 0.5x, so a half-stick run after a full one doesn't skate)
 		var rate := clampf(speed / WALK_1X, 0.55, 1.35) if walk else clampf(speed / RUN_1X, 0.5 if p._feel else 0.75, 1.7)
+		if p.v130: rate = p.v130.rate(rate, "m/walk" if walk else "run", dt)   # vesk130: smoothed stride rate
 		_go("m/walk" if walk else "run", 0.2, -rate if back else rate)
 	else:
 		idle_t += dt

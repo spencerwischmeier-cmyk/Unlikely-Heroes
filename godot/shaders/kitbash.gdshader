@@ -1,3 +1,6 @@
+//KITBASH_BATCH (the phone batcher, systems/zzz_batcher.gd, merges pieces of this shader: object-space position and
+// normal come from CUSTOM0/CUSTOM1 baked into the mesh by y_junk_retrofit.gd, UV/UV2 carry the half extents, and
+// the rest works from world position and normal, so a merged piece draws as it did on its own)
 // Hand-finished look for the Junkyard's plain blocks and cylinders (areas/y_junk_retrofit.gd), so they match
 // the bevelled HD scrap. The shape is baked into each piece's mesh at build time (UV = half extents x, y;
 // UV2 = half extent z, cylinder flag), so edges and rims are found procedurally without per-instance shader
@@ -16,6 +19,8 @@ uniform float chip = 0.8;
 uniform float grime = 0.65;
 uniform float panel = 1.6;           // metres between panel seams on big faces
 uniform sampler2D pit_nrm : hint_normal, filter_linear_mipmap, repeat_enable;
+// mat82: close-up detail (finer pit normal pass, grain and gloss breakup, fades out by ~11 m); y_mat82.gd makes this a constant 0.0 on phones
+uniform float m82 = 1.0;
 
 
 varying vec3 lpos;
@@ -34,12 +39,12 @@ float noise(vec3 x) {
 float fbm3(vec3 p) { return 0.5 * noise(p) + 0.3 * noise(p * 2.03 + 1.7) + 0.2 * noise(p * 4.11 + 3.1); }
 
 void vertex() {
-	lpos = VERTEX;
-	lnrm = NORMAL;
+	lpos = CUSTOM0.xyz;
+	lnrm = CUSTOM1.xyz;
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wnrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	half_ext = vec3(UV.x, UV.y, UV2.x);
-	is_cyl = UV2.y;
+	is_cyl = CUSTOM0.w;
 }
 
 // distance (m) to the nearest edge, and to the top edge
@@ -122,13 +127,18 @@ void fragment() {
 	float foot = 1.0 - smoothstep(0.0, 0.5 + 0.5 * n1, lpos.y + h.y);
 	c *= 1.0 - grime * clamp(foot * 0.55 + clamp(-wnrm.y, 0.0, 1.0) * 0.35, 0.0, 0.8);
 	c = mix(c, vec3(0.4, 0.34, 0.28), up * 0.22 * grime * smoothstep(0.35, 0.7, n1));
+	float df = m82 > 0.0 ? 1.0 - smoothstep(4.5, 11.0, distance(CAMERA_POSITION_WORLD, wpos)) : 0.0;
+	float m82g = noise(wpos * 23.0) - 0.5;
+	c *= 1.0 + (m82g * 0.16 + (hash(floor(wpos * 0.7) + 3.0) - 0.5) * 0.1) * df;
 	ALBEDO = c;
 	METALLIC = met;
-	ROUGHNESS = clamp(rough + up * 0.08, 0.05, 1.0);
+	ROUGHNESS = clamp(rough + up * 0.08 + m82g * 0.2 * df, 0.05, 1.0);
 	CLEARCOAT = cc;
 	CLEARCOAT_ROUGHNESS = 0.35;
 	vec3 an2 = abs(wnrm);
 	vec2 tuv = (an2.x > an2.y && an2.x > an2.z) ? wpos.zy : (an2.y > an2.z ? wpos.xz : wpos.xy);
-	NORMAL_MAP = texture(pit_nrm, tuv * 0.9).rgb;
+	vec3 pn = texture(pit_nrm, tuv * 0.9).rgb;
+	if (df > 0.01) pn = vec3(pn.xy + (texture(pit_nrm, tuv * 3.7 + 0.21).xy - 0.5) * 1.1 * df, pn.z);
+	NORMAL_MAP = pn;
 	NORMAL_MAP_DEPTH = nd;
 }

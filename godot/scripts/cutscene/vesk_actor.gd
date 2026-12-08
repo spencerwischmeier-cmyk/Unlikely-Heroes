@@ -13,7 +13,8 @@ extends Node3D
 
 const M := preload("res://scripts/mats.gd")
 const Acting := preload("res://scripts/cutscene/acting.gd")   # act43
-const CS_ANIMS := "res://models/vesk_cs_anims.glb"
+const HeroPick := preload("res://scripts/hero_pick.gd")
+var CS_ANIMS: String = HeroPick.cs_anims()
 static var cs_lib: AnimationLibrary
 const CS_EXTRA := "res://models/vesk_cs_extra.res"   # act43: more acting clips (art/act/README in the commit), same cs_ naming
 const LOOPS := ["cs_talk3", "cs_talk_hip", "cs_talk_raised", "cs_chat", "idle", "run", "fall", "dash", "glide", "grind", "swing", "cs_sit", "cs_sit_drink", "cs_sit_arms", "cs_listen", "cs_talk", "cs_talk2"]
@@ -38,17 +39,32 @@ var act: Acting.VeskLayer   # act43: always-on acting layer (acting.gd); null wi
 var _want_y := 0.0
 var _want_p := 0.0
 # --- face43 (scripts/cutscene/face_rig.gd): lip sync, blinks, expressions; scenes set `vesk.expression = "deadpan"`
+# Vesk model only (its jaw/lip/brow bones); the dome-suit hero uses hface below and gets `expression` as its mood.
 var face: FaceRig
 var expression := "neutral":
 	set(v):
 		expression = v
 		if face: face.expression = v
+		if HeroPick.dome(): mood = EXPR_MOOD.get(v, v)
+const EXPR_MOOD := {"neutral": "", "deadpan": "skeptical", "grumpy": "angry", "annoyed": "angry", "smug": "happy"}
 # --- /face43
+## dome-suit hero only (chars/hero_face.gd): eyes and brows. `mood` sticks once a scene sets it ("" = follow the
+## clip: stomp/angry talk = angry, facepalm = tired, shrug = skeptical, scratch/look around = worried,
+## wave/nod/drink = happy). Eyes look where the head looks.
+var hface: Node3D
+var mood := ""
+const CLIP_MOOD := {"cs_stomp": "angry", "cs_talk_angry": "angry", "cs_facepalm": "tired", "cs_shrug": "skeptical",
+	"cs_scratch": "worried", "cs_look_around": "surprised", "cs_wave": "happy", "cs_nod": "happy", "cs_drink": "happy",
+	"cs_sit_drink": "happy", "hurt": "hurt", "melee": "angry"}
 
 func _ready() -> void:
-	var m: Node3D = load("res://models/vesk.glb").instantiate()
+	var m: Node3D = load(HeroPick.model()).instantiate()
 	add_child(m)
 	_shadows(m)
+	if HeroPick.dome():
+		(func():
+			preload("res://scripts/chars/hero_dome_fx.gd").attach(m)
+			hface = preload("res://scripts/chars/hero_face.gd").attach(m)).call_deferred()
 	ap = m.find_child("AnimationPlayer", true, false)
 	sk = m.find_child("Skeleton3D", true, false)
 	if ap:
@@ -59,7 +75,7 @@ func _ready() -> void:
 		play("idle")
 	if Acting.enabled and sk: act = Acting.VeskLayer.new(self)   # act43
 	# --- face43
-	if sk and FaceRig.ENABLED:
+	if sk and FaceRig.ENABLED and not HeroPick.dome():
 		face = FaceRig.new(); add_child(face)
 		if not face.setup(sk): face.queue_free(); face = null
 		else: face.expression = expression
@@ -165,6 +181,10 @@ func _process(dt: float) -> void:
 	_yaw = lerpf(_yaw, want_y + head_turn, k)
 	_pitch = lerpf(_pitch, want_p, k)
 	var nod := talk * (sin(t * 6.5) * 0.045 + sin(t * 2.7) * 0.03) * (0.35 if act else 1.0)
+	if hface:
+		hface.set("talk", talk)
+		hface.set("mood", mood if mood != "" else CLIP_MOOD.get(cur, "neutral"))
+		hface.set("look", Vector2(clampf((want_y - _yaw) * 1.5, -1, 1), clampf((want_p - _pitch) * 1.5, -1, 1)))
 	if absf(_yaw) > 0.001 or absf(_pitch) > 0.001 or absf(nod) > 0.001:
 		_rot_global("neck", Vector3.UP, _yaw * 0.4)
 		_rot_global("head", Vector3.UP, _yaw * 0.6)

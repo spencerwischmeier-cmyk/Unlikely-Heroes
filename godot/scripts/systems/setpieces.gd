@@ -124,7 +124,7 @@ func _mi(mesh: Mesh, mat: Material, pos: Vector3, parent: Node3D) -> MeshInstanc
 	parent.add_child(mi); return mi
 
 func _say(id: String, interrupt := false) -> void:
-	if ResourceLoader.exists("res://audio/voice/%s.ogg" % id): Game.say(id, interrupt)
+	if ResourceLoader.exists(Snd.vpath(id)): Game.say(id, interrupt)
 
 func _diff() -> int:
 	return clampi(Game.difficulty, 0, 2)

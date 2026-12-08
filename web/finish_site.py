@@ -1,6 +1,6 @@
 """Final touches on the exported site (see build.sh):
 
-- splits index.pck into parts under 45 MB (GitHub refuses files over 100 MB, and the site is served
+- splits index.pck into gzipped parts under 45 MB raw (GitHub refuses files over 100 MB, and the site is served
   from the repo). Part names carry a content hash, so a phone can never mix old and new parts.
   The loading page (shell.html) downloads the parts listed in pack.json and joins them.
 - lets the service worker cache the parts, and makes a new version take over on the next launch.
@@ -9,7 +9,7 @@
 - lets sound effects play their Web Audio buffer instead of a fresh copy each time.
 - writes build.json (when, which commit, file sizes).
 """
-import hashlib, json, os, re, subprocess, sys, time
+import gzip, hashlib, json, os, re, subprocess, sys, time
 
 out = sys.argv[1]
 PART = 45 * 1024 * 1024
@@ -19,10 +19,14 @@ def split(pck, prefix):
     parts = []
     for i in range(0, len(data), PART):
         name = f"{prefix}.{digest}.{i // PART:02d}.part"
-        open(os.path.join(out, name), "wb").write(data[i:i + PART])
-        parts.append({"file": name, "size": len(data[i:i + PART])})
+        raw = data[i:i + PART]
+        # each part is gzipped on its own (static hosts don't compress unknown file types; textures and
+        # meshes shrink ~20%). The page unpacks it with DecompressionStream (pako for old browsers).
+        z = gzip.compress(raw, 9, mtime=0)
+        open(os.path.join(out, name), "wb").write(z)
+        parts.append({"file": name, "size": len(z), "raw": len(raw)})
     os.remove(pck)
-    return {"version": digest, "size": len(data), "parts": parts}
+    return {"version": digest, "size": len(data), "gzip": True, "download": sum(p["size"] for p in parts), "parts": parts}
 
 # phones (ETC2/ASTC textures) and computers (S3TC textures) each get their own copy of the game data
 variants = {"mobile": split(os.path.join(out, "index.pck"), "game")}
@@ -31,7 +35,6 @@ if os.path.exists(os.path.join(out, "index.desktop.pck")):
 json.dump({"variants": variants}, open(os.path.join(out, "pack.json"), "w"))
 parts = [p for v in variants.values() for p in v["parts"]]
 digest = "+".join(v["version"] for v in variants.values())
-data = b"x" * sum(v["size"] for v in variants.values())
 
 sw = os.path.join(out, "index.service.worker.js")
 s = open(sw).read()
@@ -68,4 +71,4 @@ sha = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=Tru
 json.dump({"built": time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime()), "commit": sha, "pack": digest,
            "files": {f: os.path.getsize(os.path.join(out, f)) for f in sorted(os.listdir(out))}},
           open(os.path.join(out, "build.json"), "w"), indent=1)
-print(f"[site] {len(parts)} parts, " + ", ".join(f"{k} {v['size'] / 1e6:.1f} MB" for k, v in variants.items()) + f", build {sha}")
+print(f"[site] {len(parts)} parts, " + ", ".join(f"{k} {v['size'] / 1e6:.1f} MB raw, {v['download'] / 1e6:.1f} MB download" for k, v in variants.items()) + f", build {sha}")

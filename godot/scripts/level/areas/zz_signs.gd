@@ -13,6 +13,8 @@ extends RefCounted
 ## `--no-sign-look` keeps the old lettering, `--sign-dump` lists every sign, `--sign-log` prints the choices,
 ## `--sign-tour=<dir>` photographs every sign (scripts/level/sign_tour.gd).
 
+const Dress := preload("res://scripts/level/sign_dress.gd")
+
 const FONTS := {
 	"zilla": "res://fonts/ZillaSlab-Bold.ttf",
 	"alfa": "res://fonts/AlfaSlabOne-Regular.ttf",
@@ -75,8 +77,10 @@ static func build(L) -> void:
 			board_of[l] = b
 			var key: String = str(b[0].get_instance_id()) + ("+" if b[3] >= 0.0 else "-")
 			count[key] = count.get(key, 0) + 1
-			b.append(key)
+			b.append(key)   # b[5]
 	stats = {}
+	var dress := Dress.on()
+	Dress.reset()
 	for l: Label3D in labels:
 		if l.has_meta("sign_skip"): continue
 		var was_lit := l.has_meta("lit_behind")   # lettering in a light box or on a screen never gets a board over it
@@ -85,16 +89,42 @@ static func build(L) -> void:
 		_apply(l, style)
 		var dbg := _dbg != "" and l.text.to_upper().contains(_dbg)
 		if dbg: print("[sign-debug] ", l.text, " pos ", l.position, " gpos ", l.global_position, " board ", board_of.get(l, null))
-		if board_of.has(l):
+		var dinfo = null
+		if l.has_meta("sign_board_rect"):
+			# a builder that batches its boards said where this one is
+			var r: Rect2 = l.get_meta("sign_board_rect")
+			var zf: float = l.get_meta("sign_board_z", -0.04)
+			# the builder guessed the width from the letter count; the sign face may run wider, so the board grows
+			# to fit with a backing panel behind the old one
+			var tw := l.font.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.font_size).x * l.pixel_size
+			if tw + r.size.y * 0.7 > r.size.x:
+				var nw := tw + r.size.y * 0.7
+				r = Rect2(r.get_center().x - nw / 2.0, r.position.y, nw, r.size.y)
+				l.set_meta("sign_backing", true)
+			dinfo = [r, zf, false, "meta%d" % l.get_instance_id(), null]
+		elif board_of.has(l):
 			var b: Array = board_of[l]
-			if b[3] > 0.0: _fit(l, b, count[b[4]] == 1)
+			if b[3] > 0.0:
+				# remember where the board face is, so the dressing can find it after the lettering moves
+				var sc0 := l.global_basis.get_scale().x
+				var face: Rect2 = b[1]
+				var wc: Vector3 = l.global_transform * (Vector3(face.get_center().x, face.get_center().y, -b[2]) / sc0)
+				_fit(l, b, count[b[5]] == 1)
+				var lc: Vector3 = (l.global_transform.affine_inverse() * wc) * sc0
+				if b[4] < 0.45 and not was_lit and not l.has_meta("lit_behind"):
+					dinfo = [Rect2(Vector2(lc.x, lc.y) - face.size / 2.0, face.size), lc.z, false, b[5], Dress.board_mat(b[0])]
 		elif not was_lit and style in ["painted", "enamel", "industrial", "junk", "radio", "plaza"] and not args.has("--no-sign-boards"):
 			if l.has_meta("hint"): _strip_hint_kit(l)
-			_auto_board(l, style)
+			var ab = _auto_board(l, style)
+			if ab != null: dinfo = [Rect2(-ab[0] / 2.0, -ab[1] / 2.0, ab[0], ab[1]), -0.012, true, "auto%d" % l.get_instance_id(), ab[2]]
 		if dbg: print("[sign-debug]   -> pos ", l.position, " px ", l.pixel_size, " w ", l.width, " style ", style, " vis ", l.visible)
 		if _is_grudd(l): _logo_beside(l)
+		if dress and dinfo != null and not l.has_meta("hint"):
+			Dress.dress(l, style, dinfo[0], dinfo[1], dinfo[2], dinfo[3], l.get_meta("sign_header", false), dinfo[4])
 		if log: print("[signs] %-10s %s" % [style, l.text.replace("\n", " / ").left(50)])
-	if log: print("[signs] ", labels.size(), " labels ", stats)
+	if log: print("[signs] ", labels.size(), " labels ", stats, " dress ", Dress.stats)
+	if dress and not Dress.mounts.is_empty():
+		var mn := Node.new(); mn.name = "SignMounts"; mn.set_script(load("res://scripts/level/sign_mounts.gd")); L.add_child(mn)
 
 ## ---- style ---------------------------------------------------------------------------------------
 
@@ -159,6 +189,7 @@ static func _apply(l: Label3D, style: String) -> void:
 	var fk: String = s[0] if header else s[2]
 	var fw: int = s[1] if header else s[3]
 	l.font = font(fk, fw)
+	l.set_meta("sign_header", header)
 	l.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	l.alpha_cut = Label3D.ALPHA_CUT_DISABLED
 	var c := l.modulate
@@ -249,13 +280,13 @@ static func _board(l: Label3D, grid: Dictionary):
 			if w < 0.45 or h < 0.18: continue
 			var area := w * h
 			if area > 80.0 or hi.z - lo.z > 0.7:
-				if best == null: best = [mi, Rect2(lo.x, lo.y, w, h), -hi.z, -1.0]   # a wall: lettering painted on it
+				if best == null: best = [mi, Rect2(lo.x, lo.y, w, h), -hi.z, -1.0, hi.z - lo.z]   # a wall: lettering painted on it
 				continue
 			# the nearest face wins (a board right behind the lettering, not a bigger one further back)
 			var score := -hi.z * 40.0 + area
 			if score < best_area:
 				best_area = score
-				best = [mi, Rect2(lo.x, lo.y, w, h), -hi.z, 1.0]
+				best = [mi, Rect2(lo.x, lo.y, w, h), -hi.z, 1.0, hi.z - lo.z]
 	return best
 
 static func _emissive(mi: MeshInstance3D) -> bool:
@@ -319,11 +350,12 @@ static func _mat(key: String) -> Material:
 	_mats[key] = m
 	return m
 
-static func _auto_board(l: Label3D, style: String) -> void:
+## returns [width, height] of the board it built, or null
+static func _auto_board(l: Label3D, style: String):
 	var px := l.pixel_size
 	var wpx := l.width if l.autowrap_mode != TextServer.AUTOWRAP_OFF else -1.0
 	var sz := _measure(l.text, l.font, l.font_size, wpx, l.line_spacing) * px
-	if sz.x < 0.2 or sz.x > 14.0 or sz.y > 4.0: return
+	if sz.x < 0.2 or sz.x > 14.0 or sz.y > 4.0: return null
 	var lh := l.font.get_height(l.font_size) * px
 	var m := lh * 0.38
 	var W := sz.x + m * 2.6
@@ -356,6 +388,7 @@ static func _auto_board(l: Label3D, style: String) -> void:
 				n.add_child(b)
 	l.set_meta("sign_board_added", true)
 	if l.has_meta("hint_posts_for"): _posts(l, W, H)
+	return [W, H, _mat(panel)]
 
 ## hint signs stood on a kit board with somebody else's lettering baked into it; hide it and stand the
 ## new enamel board on a pair of posts instead (the kit's collider stays)

@@ -10,6 +10,7 @@ extends RefCounted
 ## the vault approach (x 2..11, z 39..43), Gizmart (-15, 42) and the bot spawn ring (r 9.6 round (0, 30)).
 
 const M := preload("res://scripts/mats.gd")
+const C94 := preload("res://scripts/level/card94/card94.gd")
 const LIFE := preload("res://scripts/level/plaza/plaza_life.gd")
 const H := 5.0                 # walkable height of the upper ring
 const GALLERY := 12.2          # clock gallery
@@ -56,7 +57,7 @@ static func build(level: Node3D) -> void:
 	_merge_static()
 	# hidden sprocket crates up on the ring
 	L.crate_spots.append_array([
-		Vector3(-20.6, 7.4, 21.4),     # on the cafe roof shed
+		Vector3(-20.6, 7.5, 21.4),     # on the cafe roof shed (seat109: was 0.1 sunk)
 		Vector3(-21, H, 44.6),         # Gizmart Bulk roof corner
 		Vector3(0, H, 45.5),           # on top of the arch
 		Vector3(20.3, H, 44.2),        # bank roof, behind the sign
@@ -186,6 +187,9 @@ static func neon(text: String, pos: Vector3, yaw: float, c: Color, px := 0.01, p
 		var w := text.length() * 96 * px * 0.62 + 0.5
 		bx(Vector3(0, 0, -0.02), Vector3(w, 96 * px * 1.5, 0.08), "glass", false, n)
 		bx(Vector3(0, 0, -0.06), Vector3(w + 0.14, 96 * px * 1.5 + 0.14, 0.06), "brass", false, n)
+		# the board is batched, so tell the sign pass where its face is (label-local metres)
+		l.set_meta("sign_board_rect", Rect2(-w / 2, -96 * px * 0.75, w, 96 * px * 1.5))
+		l.set_meta("sign_board_z", -0.04)
 	return l
 
 static func text(t: String, pos: Vector3, yaw: float, c: Color, px := 0.006, parent: Node = null, width := 0.0) -> Label3D:
@@ -263,6 +267,7 @@ static func _fountain() -> void:
 	# water: spill from the upper basin, a spray from the statue's feet, glints in the pool
 	_water_fx(c + Vector3(0, hgt * 0.37, 0), 2.75, 26, 0.9, Vector3(0, -9, 0), 0.6)
 	_water_fx(c + Vector3(0, hgt * 0.5, 0), 0.7, 14, 1.0, Vector3(0, -7, 0), 2.4)
+	if C94.on(): C94.splash_rings(L, c + Vector3(0, 1.17, 0), 2.6, 6)
 	light(c + Vector3(0, 1.4, 0), Color(0.45, 0.9, 1.0), 2.2, 8.0)
 	light(c + Vector3(0, hgt + 0.5, 2.0), Color(1.0, 0.78, 0.5), 1.6, 7.0)
 	life.add_loop("plaza_fountain", c + Vector3(0, 1.5, 0), -4.0, 5.0, 26.0)
@@ -278,6 +283,8 @@ static func _water_fx(pos: Vector3, radius: float, amount: int, life_s: float, g
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; m.vertex_color_use_as_albedo = true
 	p.material_override = m
+	if C94.on():  # card94: soft teardrop cards instead of flat grey rectangles (shared mesh + material)
+		p.mesh = C94.water_quad("drop"); p.material_override = C94.water_mat("drop")
 	p.amount = amount; p.lifetime = life_s
 	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
 	p.emission_ring_axis = Vector3.UP; p.emission_ring_radius = radius; p.emission_ring_inner_radius = radius * 0.92; p.emission_ring_height = 0.05
@@ -462,7 +469,8 @@ static func _bank_dressing() -> void:
 		bx(Vector3(10.55, 0.25, z), Vector3(0.9, 0.5, 0.9), "stone", true)
 		cy(Vector3(10.55, 2.25, z), 0.3, 0.34, 3.6, "cream", 14)
 		bx(Vector3(10.55, 4.2, z), Vector3(0.8, 0.3, 0.8), "brass")
-	neon("SAVINGS & LOAN", Vector3(10.62, 3.75, 41.0), -PI / 2, Color(1.0, 0.82, 0.35), 0.006)
+	# sized to sit between the columns (it used to run behind them); no side badge, the columns are in the way
+	neon("SAVINGS & LOAN", Vector3(10.62, 3.75, 41.0), -PI / 2, Color(1.0, 0.82, 0.35), 0.0046).set_meta("sign_no_badge", true)
 	L.railing(21.4, 36.8, 21.4, 45.4, H)
 	L.railing(10.7, 45.4, 21.4, 45.4, H)
 	# a rooftop sign (the crate hides behind it)

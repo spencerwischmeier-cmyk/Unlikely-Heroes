@@ -311,7 +311,7 @@ func _arrival_first(z: Dictionary, cue: String) -> void:
 	var ahead := 0.0
 	for id in Snd.voice_queue:
 		if mine.has(id): break
-		var path := "res://audio/voice/%s.ogg" % id
+		var path := Snd.vpath(id)
 		if ResourceLoader.exists(path): ahead += (load(path) as AudioStream).get_length()
 	if ahead <= ARRIVAL_AHEAD: return
 	var rest: Array = Snd.voice_queue.filter(func(l): return not mine.has(l))
@@ -320,6 +320,7 @@ func _arrival_first(z: Dictionary, cue: String) -> void:
 
 ## The Crane Bot intro cutscene (it drops the boss in itself), then the fight.
 func _boss_intro(z: Dictionary) -> void:
+	preload("res://scripts/level/areas/zz_fix65.gd").drop_stale(z)
 	if _cuts_on():
 		Snd.music("cutscene", 1.0)
 		await play_cutscene("crane_intro")

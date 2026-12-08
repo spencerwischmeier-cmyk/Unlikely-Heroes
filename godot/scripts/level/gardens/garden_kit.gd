@@ -5,6 +5,7 @@ extends RefCounted
 
 const M := preload("res://scripts/mats.gd")
 const P32 := preload("res://scripts/polish32.gd")
+const I91 := preload("res://scripts/level/inter91/inter91.gd")   # inter91: wading and tree-shake registries
 const DIR := "res://models/gardens/"
 
 var L: Node3D
@@ -272,6 +273,7 @@ func tree(base: Vector3, h := 4.5, crown := 1.8, col := Color(0.34, 0.7, 0.34), 
 		var holder := Node3D.new(); holder.position = base; root.add_child(holder)
 		cyl_collider(holder, 0.3 * (h / 4.5), h * 0.6, Vector3(0, h * 0.3, 0))
 	bush(prev + Vector3(0, crown * 0.55, 0), crown, col, 7, 0.78)
+	if collide and I91.on(): I91.reg_tree(root, base, prev + Vector3(0, crown * 0.55, 0), crown)   # inter91: leaves shake loose
 	# a few fruit or blossoms in the crown
 	for i in 5:
 		var a := rng.randf() * TAU
@@ -328,6 +330,7 @@ func water(cx: float, cz: float, w: float, d: float, y: float, flow := Vector2(0
 		m = water_mat.duplicate(); m.set_shader_parameter("flow", flow)
 	var mi := mesh(pm, m, Vector3(cx, y, cz))
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if I91.on(): I91.reg_water(mi, w, d, absf(w - d) < 0.01 and w < 5.0)   # inter91: wading splashes
 	return mi
 
 ## a stone channel with flowing water from a to b (axis aligned), rim height h above y

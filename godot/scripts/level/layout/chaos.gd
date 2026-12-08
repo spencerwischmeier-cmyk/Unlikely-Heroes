@@ -203,6 +203,7 @@ func fire(pos: Vector3, size := 1.0, light := true) -> void:
 	if HD:
 		if not _smoke_mats.has("fire_hd"):
 			var fm := ShaderMaterial.new(); fm.shader = load("res://shaders/fire_particle.gdshader"); _smoke_mats["fire_hd"] = fm
+			if not preload("res://scripts/level/fix129/fix129.gd").off: fm.set_shader_parameter("intensity", 1.35); fm.set_shader_parameter("whiten", 0.2)   # fix129: warm see-through flame, not a white pillar
 		q.material = _smoke_mats["fire_hd"]
 		pm.color_ramp = _fire_ramp_hd()
 		p.amount = int(26 * size) + 8

@@ -1,0 +1,15 @@
+# perf51+perf62 phone budget (gl_compatibility, --quality=phone, xvfb/llvmpipe, 8 headings, after batcher + 10 s settle, perf62 on).
+# area  spot  draws_avg_max  draws_max_max  nodes_max  vis_inst_max  lights_max
+# Budgets are measured baseline + ~15% headroom (filled by perf51 from the real measurements; see tools/perf_gate.sh).
+plaza_fountain 728 861 15608 1660 48
+plaza_gate 676 1054 15620 1165 48
+canyon 696 839 15636 1021 34
+berth 587 1113 15642 521 24
+yard_row 638 769 15572 688 55
+yard_arena 633 1014 15604 601 60
+terrace_bazaar 695 1177 15600 749 31
+terrace_market 737 893 15603 849 51
+gd_gardens 748 840 15611 1042 56
+gd_crown 758 876 15536 999 52
+mast_catwalk 605 750 15561 817 43
+mast_top 549 894 15623 589 41

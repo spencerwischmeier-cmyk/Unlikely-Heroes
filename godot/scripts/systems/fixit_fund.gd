@@ -191,7 +191,7 @@ func _build_statue() -> void:
 		mi.position.y = b[1]; statue.add_child(mi)
 		var cs := CollisionShape3D.new(); var sh := BoxShape3D.new(); sh.size = b[0]; cs.shape = sh; cs.position.y = b[1]; body.add_child(cs)
 	# Vesk, mid swing, in bronze
-	var hero: Node3D = load("res://models/vesk.glb").instantiate()
+	var hero: Node3D = load(preload("res://scripts/hero_pick.gd").model()).instantiate()
 	hero.scale = Vector3.ONE * 1.5
 	hero.position.y = 1.4
 	hero.rotation.y = PI     # (the model faces +Z: turn him to face the way the plaque does)

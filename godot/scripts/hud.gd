@@ -25,6 +25,7 @@ const SPEAKER_NAMES := {"vesk": "VESK", "dodger": "DODGER", "grudd": "FOREMAN GR
 const SPEAKER_COLORS := {"vesk": Color(1, 0.62, 0.25), "dodger": Color(0.5, 0.9, 1), "grudd": Color(1, 0.35, 0.3), "gizmart": Color(0.6, 1, 0.5), "narrator": Color(1, 1, 1)}
 const COLLECT_KINDS := [["washer", Color(0.95, 0.8, 0.4)], ["page", Color(1.0, 0.55, 0.78)]]
 
+const X135 := preload("res://scripts/level/fix135/fix135.gd")
 var combat: Node3D
 var player: Node3D
 var subtitles := true
@@ -87,6 +88,12 @@ var boss_shards: Array = []            # { p, v, t } chips knocked off the bar
 var boss_phase2 := false
 var boss_polish := not OS.get_cmdline_user_args().has("--no-boss-polish")   # chars/crane_polish.gd: the Overtime notch
 var lvup := Control.new()
+var h93: Node = null                   # systems/hud93.gd (declutter: tip queue, end-of-fight order, idle fade); null with --no-hud93
+var obj_k := 0.0                       # hud93: 0 = objective card open, 1 = collapsed to a one-line chip
+var lv_len := LV_TIME                  # hud93 shortens these two
+var res_len := RES_TIME
+var res_wait := 0.0                    # hud93: the area report waits for the clear stamp to finish
+var wallet_tuck := 7.0
 var lv_t := 0.0                        # level-up card: counts down from LV_TIME
 var lv_id := ""
 var lv_level := 1
@@ -170,6 +177,9 @@ func _ready() -> void:
 	hull_max = cell_flash.size(); hull = hull_max
 	# events
 	Snd.line_started.connect(_subtitle)
+	if not X135.off:        # fix135: a gameplay subtitle never stays up into a cutscene (it overlapped the cutscene's own), and the HUD box ignores the cutscene's lines
+		Game.cutscene_started.connect(func(_i): _cut_on = true; sub_t = 0.0; sub_a = 0.0)
+		Game.cutscene_finished.connect(func(_i): _cut_on = false; sub_t = 0.0; sub_a = 0.0)
 	Game.boss_started.connect(func(n): set_boss(n, 1.0))
 	Game.boss_health.connect(func(n, f): set_boss(n, f))
 	Game.boss_defeated.connect(func(n): boss_dead_name = n if boss_name == "" else boss_name; boss_dead_t = 2.2; set_boss("", 0.0))
@@ -235,7 +245,9 @@ func _build_vignette() -> void:
 	root.add_child(vignette)
 
 # ---------------------------------------------------------------- events
+var _cut_on := false
 func _subtitle(_id: String, sp: String, text: String) -> void:
+	if _cut_on: return
 	sub_who = SPEAKER_NAMES.get(sp, sp.to_upper())
 	sub_col = SPEAKER_COLORS.get(sp, Color.WHITE)
 	sub_text = text
@@ -279,7 +291,7 @@ func _hull(h: int, healed: bool) -> void:
 
 func _level_up(id: String, lv: int) -> void:
 	lvl_pop = 1.0
-	lv_id = id; lv_level = lv; lv_t = LV_TIME
+	lv_id = id; lv_level = lv; lv_len = LV_TIME if h93 == null else 2.4; lv_t = lv_len
 
 func _zone_started(_id: String) -> void:
 	var nm := ""
@@ -293,7 +305,9 @@ func _zone_done(_id: String) -> void:
 		res = zone_run.duplicate()
 		res.secs = (Time.get_ticks_msec() - zone_run.start) / 1000.0
 		res.nuts = maxi(0, nuts - int(zone_run.nuts))
-		res_t = RES_TIME
+		res_len = RES_TIME if h93 == null else 5.0
+		if h93 == null: res_t = res_len
+		else: res_wait = h93.report_delay()
 	zone_run = {}
 
 func _refresh_collect() -> void:
@@ -320,6 +334,11 @@ func hide_prompt() -> void:
 ## A toast card on the right: an icon, a bold title and an optional line under it. Fades after a few seconds.
 ## icon: any HUD icon name ("ammo", "washer", "page", "gripe", "up", "lock", "star"...). Guessed from the title if empty.
 func toast(title: String, sub := "", color := GOLD, seconds := 3.6, icon := "") -> void:
+	if h93 != null and h93.route_toast(title, sub, color, seconds, icon): return
+	toast_now(title, sub, color, seconds, icon)
+
+## the card itself (hud93 calls this when its queue lets a card through)
+func toast_now(title: String, sub := "", color := GOLD, seconds := 3.6, icon := "") -> Control:
 	if icon == "": icon = _guess_icon(title)
 	var card := Control.new()
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -330,7 +349,7 @@ func toast(title: String, sub := "", color := GOLD, seconds := 3.6, icon := "") 
 	card.set_meta("d", {title = title, sub = sub, color = color, icon = icon, born = t})
 	card.draw.connect(_draw_toast.bind(card))
 	toast_box.add_child(card)
-	while toast_box.get_child_count() > toast_max:
+	while h93 == null and toast_box.get_child_count() > toast_max:
 		var old := toast_box.get_child(0); toast_box.remove_child(old); old.queue_free()
 	card.modulate.a = 0.0
 	var tw := card.create_tween()
@@ -338,12 +357,14 @@ func toast(title: String, sub := "", color := GOLD, seconds := 3.6, icon := "") 
 	tw.tween_interval(seconds)
 	tw.tween_property(card, "modulate:a", 0.0, 0.5)
 	tw.tween_callback(card.queue_free)
+	return card
 
 ## A one-line toast (ammo pickups, progress ticks).
 func toast_small(text: String, color := Color(1, 1, 1)) -> void:
 	toast(text, "", color, 1.4)
 
 func show_banner(title: String, sub := "", color := GOLD) -> void:
+	if h93 != null and not h93.banner_ok(title, sub): return
 	banner_title = title; banner_sub = sub; banner_col = color; banner_t = 3.2
 
 func set_boss(name_: String, frac: float) -> void:
@@ -378,7 +399,7 @@ func _process(dt: float) -> void:
 	for i in cell_flash.size(): cell_flash[i] = maxf(0.0, cell_flash[i] - dt * 2.5)
 	wallet_pop = maxf(0.0, wallet_pop - dt * 2.5)
 	wallet_idle += dt
-	wallet_slide = move_toward(wallet_slide, 1.0 if wallet_idle > 7.0 else 0.0, dt * (1.6 if wallet_idle > 7.0 else 5.0))
+	wallet_slide = move_toward(wallet_slide, 1.0 if wallet_idle > wallet_tuck else 0.0, dt * (1.6 if wallet_idle > wallet_tuck else 5.0))
 	wpn_pop = maxf(0.0, wpn_pop - dt * 2.5)
 	lvl_pop = maxf(0.0, lvl_pop - dt * 2.0)
 	ammo_pop = maxf(0.0, ammo_pop - dt * 6.0)
@@ -426,6 +447,9 @@ func _process(dt: float) -> void:
 		sh.t += dt; sh.v.y += 600.0 * dt
 	boss_shards = boss_shards.filter(func(sh): return sh.t < 0.8)
 	res_t = maxf(0.0, res_t - dt)
+	if res_wait > 0.0:
+		res_wait -= dt
+		if res_wait <= 0.0: res_t = res_len
 	strip_t = maxf(0.0, strip_t - dt)
 	_redraw()
 	for f in flyers: f.t += dt
@@ -487,7 +511,7 @@ func _redraw() -> void:
 			print("[hud] state changed f=", Engine.get_process_frames(), " ", ch)
 	_hot_t -= get_process_delta_time()
 	# their own running animations: objective slide/glow, sprocket count-up, low-hull pulse, heat cooling
-	var animating := _redraw_all or _hot_t > 0.0 or obj_t < 3.0 or nut_gain_t > -0.4 or hull <= 2 \
+	var animating := _redraw_all or _hot_t > 0.0 or obj_t < 3.0 or (h93 != null and obj_k > 0.0 and obj_k < 1.0) or nut_gain_t > -0.4 or hull <= 2 \
 		or (combat != null and float(combat.heat) > 0.0)
 	var f := Engine.get_process_frames()
 	for i in slow.size():
@@ -549,7 +573,7 @@ func _draw_vitals() -> void:
 	# Vesk's portrait in the middle
 	var bs := _spring(hull_pop)
 	HD.badge(ci, c, 46 * bs, acc)
-	HD.icon(ci, "vesk", c + Vector2(0, 4), 31 * bs, acc)
+	HD.icon(ci, "dome" if preload("res://scripts/hero_pick.gd").dome() else "vesk", c + Vector2(0, 4), 31 * bs, acc)
 	ci.draw_set_transform(Vector2.ZERO)
 	# jetpack + dash strip
 	var jr := Rect2(176, 92, 232, 32)
@@ -599,6 +623,18 @@ func _draw_objective() -> void:
 	if obj_text == "": return
 	var ci := objective
 	var a := clampf(obj_t / 0.35, 0.0, 1.0)
+	if obj_k > 0.0:
+		# hud93: after a few seconds the card shrinks to a one-line chip (the full card returns when the objective changes)
+		var ca := obj_k * 0.8 * a
+		var line := obj_text
+		while line.length() > 8 and body.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x > 400.0: line = line.substr(0, line.length() - 4) + "..."
+		var cw := body.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 62.0
+		var cr := Rect2(30, 14, cw, 32)
+		HD.panel(ci, cr, OBJ_COL, 10, -0.12, ca)
+		HD.icon(ci, "flag", Vector2(46, 30), 9, OBJ_COL, ca)
+		HD.text(ci, body, Vector2(62, 36), line, 15, Color(1, 1, 1), 0, 4, ca)
+		a *= 1.0 - obj_k
+		if a <= 0.01: return
 	var slide := (1.0 - a) * (1.0 - a) * -50.0
 	var fresh := clampf(1.0 - (obj_t - 0.35) / 2.5, 0.0, 1.0)     # glow while the objective is new
 	var fs := 21
@@ -617,7 +653,7 @@ func _draw_objective() -> void:
 		HD.text(ci, head, Vector2(150 + slide, 34), "NEW", 15, Color(1, 1, 1, fresh), 0, 4, a)
 	if two:
 		var pos := Vector2(66 + slide, 56)
-		ci.draw_multiline_string_outline(body, pos, obj_text, HORIZONTAL_ALIGNMENT_LEFT, wrap, fs, 2, 5, Color(HD.INK, a))
+		ci.draw_multiline_string_outline(body, pos, obj_text, HORIZONTAL_ALIGNMENT_LEFT, wrap, fs, 2, HD.capped_outline(fs, 5), Color(HD.INK, a))
 		ci.draw_multiline_string(body, pos, obj_text, HORIZONTAL_ALIGNMENT_LEFT, wrap, fs, 2, Color(1, 1, 1, a))
 	else:
 		HD.text(ci, body, Vector2(66 + slide, 58), obj_text, fs, Color(1, 1, 1), 0, 5, a)
@@ -1177,7 +1213,7 @@ func _draw_waypoint() -> void:
 func _draw_lvup() -> void:
 	if lv_t <= 0.0 or combat == null or lv_id == "": return
 	var ci := lvup
-	var el := LV_TIME - lv_t
+	var el := lv_len - lv_t
 	var a := clampf(el / 0.15, 0.0, 1.0) * clampf(lv_t / 0.35, 0.0, 1.0)
 	var maxed := lv_level >= 5
 	var wc: Color = GOLD if maxed else combat.weapon_color(lv_id)
@@ -1239,7 +1275,7 @@ func _draw_lvup() -> void:
 func _draw_results() -> void:
 	if res_t <= 0.0 or res.is_empty(): return
 	var ci := results
-	var el := RES_TIME - res_t
+	var el := res_len - res_t
 	var p_in := clampf(el / 0.4, 0.0, 1.0)
 	var slide := (1.0 - p_in) * (1.0 - p_in) * -420.0 + (1.0 - clampf(res_t / 0.5, 0.0, 1.0)) * -420.0
 	ci.draw_set_transform(Vector2(slide, 0))
@@ -1297,6 +1333,7 @@ func _draw_prompt() -> void:
 		key = label.substr(0, sp); label = label.substr(sp).strip_edges()
 	# touch: the interact / hook keys are the on-screen USE button
 	if key in ["E", "Y"] and preload("res://scripts/device.gd").touch(): key = "USE"
+	elif key == "E" and not _pad(): key = preload("res://scripts/pc_settings.gd").label("interact", "E")   # settings: rebound USE key
 	var fs := 22
 	var lw := head.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	var kw := (maxf(34.0, head.get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 18.0) + 12.0) if key != "" else 0.0
@@ -1345,7 +1382,7 @@ func _draw_subs() -> void:
 	var r := Rect2(520 - w * 0.5, 160 - h, w, h)
 	ci.draw_colored_polygon(HD.rrect(r.grow(2), 16), Color(HD.INK, (0.95 if sub_solid else 0.6) * sub_a))
 	ci.draw_colored_polygon(HD.rrect(r, 14), Color(0.03, 0.05, 0.11, (0.97 if sub_solid else 0.72) * sub_a))
-	ci.draw_multiline_string_outline(body, Vector2(r.position.x + 28, r.position.y + 14 + body.get_ascent(fs)), sub_text, HORIZONTAL_ALIGNMENT_CENTER, w - 56, fs, -1, 6, Color(HD.INK, sub_a))
+	ci.draw_multiline_string_outline(body, Vector2(r.position.x + 28, r.position.y + 14 + body.get_ascent(fs)), sub_text, HORIZONTAL_ALIGNMENT_CENTER, w - 56, fs, -1, HD.capped_outline(fs, 6), Color(HD.INK, sub_a))
 	ci.draw_multiline_string(body, Vector2(r.position.x + 28, r.position.y + 14 + body.get_ascent(fs)), sub_text, HORIZONTAL_ALIGNMENT_CENTER, w - 56, fs, -1, Color(1, 1, 1, sub_a))
 	if sub_who != "":
 		var nw := head.get_string_size(sub_who, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x + 28
@@ -1403,12 +1440,12 @@ func _draw_wstrip() -> void:
 func _spawn_flyers(gain: int) -> void:
 	var vp := root.size
 	var from := Vector2(vp.x * 0.5, vp.y * 0.62)
-	for i in mini(8, maxi(1, gain / 5)):
+	for i in mini(8 if h93 == null else 3, maxi(1, gain / 5)):
 		flyers.append({ from = from + Vector2(randf_range(-60, 60), randf_range(-40, 30)), t = 0.0, delay = i * 0.05, side = randf_range(-1, 1) })
 
 func _draw_flyers() -> void:
 	if flyers.is_empty(): return
-	var to := Vector2(root.size.x - 300 + 50, 52)
+	var to: Vector2 = Vector2(root.size.x - 300 + 50, 52) if h93 == null else h93.wallet_gear()
 	for f in flyers:
 		var k: float = clampf((f.t - f.delay) / 0.55, 0.0, 1.0)
 		if k <= 0.0: continue

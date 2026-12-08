@@ -24,10 +24,13 @@ extends CharacterBody3D
 
 signal died(bot)
 
+const X135 := preload("res://scripts/level/fix135/fix135.gd")
 const ScrapBurst := preload("res://scripts/chars/scrap_burst.gd")
 const Device := preload("res://scripts/device.gd")
 const HitReact := preload("res://scripts/chars/hit_react.gd")
 const Foes21 := preload("res://scripts/chars/foes21.gd")
+const E122 := preload("res://scripts/chars/enemy122.gd")
+const Rim124 := preload("res://scripts/level/rim124/rim124.gd")   # rim124: soft rim on the bots (`--no-rim124`)
 const A35 := preload("res://scripts/audio35.gd")   # audio35: sound for the recent features
 const _G38Curve := preload("res://scripts/level/difficulty_curve.gd")   # gentle38: per-level difficulty curve
 
@@ -171,7 +174,7 @@ func _startle(away: Vector3, k: float) -> void:
 	lean = Vector3(away.z, 0, -away.x) * 0.3; lean_v = lean * 5.0
 
 func setup_model(path: String) -> void:
-	model = load(path).instantiate()
+	model = load(Model54.path(path)).instantiate()
 	add_child(model)
 	_collect(model)
 
@@ -184,6 +187,7 @@ func _collect(n: Node) -> void:
 			if m is StandardMaterial3D and not (m as StandardMaterial3D).emission_enabled:
 				var c := (m as StandardMaterial3D).duplicate() as StandardMaterial3D
 				c.emission_enabled = true; c.emission = Color.WHITE; c.emission_energy_multiplier = 0.0
+				Rim124.bot(c)
 				mi.set_surface_override_material(s, c)
 				flash_mats.append(c)
 				if chunk_mats.size() < 3: chunk_mats.append(m)
@@ -227,6 +231,9 @@ func damage(amount: float, point: Vector3, dir: Vector3) -> bool:
 	FX.hit_sparks(point, dir if dir.length() > 0.01 else -push, burst_color.lerp(Color.WHITE, 0.4), 6 + int(amount * 3))
 	if not HitReact.off: HitReact.on_hit(self, amount, point, push)
 	if hp <= 0.0:
+		if not X135.off:        # fix135: the killing blow flashed the whole bot white-cream for ~3 frames; it is a short warm flash now
+			flash = 0.3
+			for fm in flash_mats: (fm as StandardMaterial3D).emission = Color(0.95, 0.4, 0.14)
 		die()
 		return true
 	Foes21.heavy_hit(amount, react_mass)     # a heavy blow that didn't finish it still lands with a beat (foes21)
@@ -303,6 +310,7 @@ func _burst(late := false) -> void:
 func tick_common(dt: float) -> void:
 	t += dt
 	ticks += 1
+	if ticks == 1: E122.attach(self)     # enemy122: weight, anticipation and squash layer on the mesh
 	if ticks == 1 and cable_on and not is_on_floor(): _cable_attach()
 	if cable and is_on_floor(): _cable_release()
 	_cable_tick()

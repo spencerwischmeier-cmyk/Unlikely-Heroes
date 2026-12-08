@@ -26,7 +26,9 @@ var idle: Animation
 func _init() -> void:
 	var args := OS.get_cmdline_user_args()
 	var out := args[0]
-	var hero: Node = load("res://models/vesk.glb").instantiate()
+	# RETARGET_DST=res://models/hero_dome.glb retargets onto the masked dome-suit hero instead (same bone names)
+	var dst_path := OS.get_environment("RETARGET_DST") if OS.get_environment("RETARGET_DST") != "" else "res://models/vesk.glb"
+	var hero: Node = load(dst_path).instantiate()
 	dst = hero.find_child("Skeleton3D", true, false)
 	idle = (hero.find_child("AnimationPlayer", true, false) as AnimationPlayer).get_animation("idle")
 	var lib := AnimationLibrary.new()

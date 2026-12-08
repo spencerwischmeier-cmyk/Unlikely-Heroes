@@ -6,7 +6,7 @@ extends RefCounted
 ##                              radio, wind chimes, string lights
 ##   Scrap Heap (west, x -46..-24)  climbable scrap towers 1.2 / 2.4 / 3.6, then a double-jump teaser up to
 ##                              the summit (6.0) and a hidden ledge (7.2); scrap windmill on the big mound
-##   Hull Dock (east, x 24..46)     the half-built sky skiff on trestles, scaffold (2.4), magnet crane with a
+##   Hull Dock (east, x 24..46)     Project Someday (the Flatbed ship) on trestles, scaffold (2.4), magnet crane with a
 ##                              deck (4.8) and a stash; welding sparks
 ##   Lookout (south, z 131..143)    pad and sliding platform from the home yard; Vesk's thinking spot and
 ##                              a hidden ledge further south (2.4)
@@ -18,6 +18,8 @@ const JK := preload("res://scripts/level/junkyard/junk_kit.gd")
 const P32 := preload("res://scripts/polish32.gd")
 const Device := preload("res://scripts/device.gd")
 const Life := preload("res://scripts/level/junkyard/junk_life.gd")
+const Env42 := preload("res://scripts/level/junkyard/env42.gd")
+const Props := preload("res://scripts/cutscene/props.gd")
 
 const HEAP := Rect2(-46, 68, 22, 32)
 const HULL := Rect2(24, 68, 22, 32)
@@ -49,11 +51,13 @@ static func build(L) -> void:
 	_hull_dock(L, B, rng, life)
 	_lookout(L, B, rng, life)
 	_vista(L, B, rng, life)
+	Env42.build(L, B, life)     # env42 (`--no-env42`): south lip guard, first-view dressing, ambient life
 	B.flush(L, JK)
 	_chatter(L, life)
 	L.debug_spots["junk_home"] = [Vector3(1.0, 0.1, 111.0), PI]
 	L.debug_spots["junk_heap"] = [Vector3(-25, 0.1, 82), -PI * 0.6]
 	L.debug_spots["junk_hull"] = [Vector3(26.5, 0.1, 79.5), 0.84]
+	L.debug_spots["junk_someday"] = [Vector3(28.0, 0.1, 93.0), 2.3]
 	L.debug_spots["junk_lookout"] = [Vector3(0, 0.1, 133), PI]
 	L.debug_spots["junk_summit"] = [Vector3(-38.4, 6.1, 86.6), PI / 2]
 	L.debug_spots["junk_shack"] = [Vector3(-1, 0.1, 86.5), 0.0]
@@ -365,12 +369,20 @@ static func _hull_dock(L, B, rng: RandomNumberGenerator, life) -> void:
 	JK.slab(L, "junk_hull", HULL, 0.0, Color(0.88, 0.8, 0.7))
 	JK.plank_bridge(L, Vector3(18.6, 0, 77.8), Vector3(24.4, 0, 77.8), 3.0, rng)
 	L.checkpoints.append({ pos = Vector3(26.5, 0.1, 78.0), r = 2.0 })
-	# the half-built skiff on its trestles, bow north; boards laid across the gunwales to work from
+	# Project Someday: the Flatbed (the ship Vesk and Dodger leave Skyharbor in at the end of the level) up on
+	# trestles, nose north, jets cold. Colliders: cab roof (3.8), the bed floor (2.36, where the old work boards
+	# were) and the engine block, so the scaffold and crane-deck routes play as before.
 	var hc := Vector3(33.4, 0, 88.0)
-	var hull: Node3D = JK.place(L, "hull", hc, -PI / 2, 4.2)
-	JK.box_collider(L, hc + Vector3(0, 1.15, 0), Vector3(3.2, 2.3, 7.4))
-	for i in 7:
-		L.box(hc + Vector3(rng.randf_range(-0.1, 0.1), 2.36, -2.4 + i * 0.75), Vector3(3.0, 0.08, 0.5), JK.mat("plank"), false).rotation.y = rng.randf_range(-0.05, 0.05)
+	var ship: Node3D = Props.ship(true)
+	ship.position = hc + Vector3(0, 0.2, 0); ship.rotation.y = PI
+	L.add_child(ship)
+	for z in [-2.4, 0.2, 2.6]:
+		for x in [-1.0, 1.0]:
+			L.box(hc + Vector3(x, 0.3, z), Vector3(0.35, 0.6, 0.35), JK.mat("wood"), false)
+		L.box(hc + Vector3(0, 0.62, z), Vector3(2.4, 0.12, 0.4), JK.mat("wood"), false)
+	JK.box_collider(L, hc + Vector3(0, 1.9, -2.35), Vector3(3.0, 3.8, 2.5))
+	JK.box_collider(L, hc + Vector3(0, 1.18, 0.8), Vector3(3.0, 2.36, 3.8))
+	JK.box_collider(L, hc + Vector3(0, 1.35, 3.15), Vector3(3.0, 2.7, 1.0))
 	life.welder(hc + Vector3(-1.75, 1.4, 1.2))
 	life.welder(hc + Vector3(1.75, 1.7, -1.8))
 	JK.omni(L, hc + Vector3(-2.6, 1.4, 1.2), Color(0.5, 0.8, 1.0), 0.8, 5.0)

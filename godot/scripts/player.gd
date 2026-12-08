@@ -1,4 +1,5 @@
 extends CharacterBody3D
+const Fix65 := preload("res://scripts/level/areas/zz_fix65.gd")
 ## Vesk: runs, jumps (hold for height), double-jumps with the jetpack, glides, dashes, long-jumps out
 ## of a dash, grinds rails, swings from hooks and bounces on pads, steps up low lips and wrench-vaults
 ## waist-high crates and railings out of a dash (`--no-step-up`, `--no-vault`; flow tuning `--no-move-flow`,
@@ -6,7 +7,9 @@ extends CharacterBody3D
 
 const Teach := preload("res://scripts/systems/teach.gd")
 const C24 := preload("res://scripts/combat24.gd")
+const H81 := preload("res://scripts/hook81.gd")   # hook81 (`--no-hook81`): forgiving hook / zipline landings
 const A35 := preload("res://scripts/audio35.gd")   # audio35 (`--no-audio35`)
+const W138 := preload("res://scripts/level/weapon138/weapon138.gd")   # weapon138 (`--no-weapon138`): gun spring layer
 const GRAV := 28.0
 const RUN := 8.4
 const JUMP := 9.4
@@ -28,6 +31,7 @@ var slam := 0                # wrench slam from the air: 1 = wind-up hang, 2 = p
 var slam_t := 0.0
 var slam_target: Node3D = null   # a ground bot the plunge drifts onto (a small assist)
 var flip_t := 0.0           # forward flip on the double jump
+var twist_shown := 0.0
 var twist := 0.0             # swing wind-up: the first swing comes from the right, the second backhands from the left
 var aim_point := Vector3.ZERO
 var level: Node3D
@@ -107,6 +111,7 @@ var swing_L := 0.0
 var swing_A := 0.0
 var swing_dirv := Vector3.ZERO
 var hook_target: Node3D = null
+var h81 := {}                # hook81: landing-assist state after a hook release / rail end
 var rope: MeshInstance3D
 
 # animation
@@ -114,12 +119,17 @@ var phase := 0.0
 var lean := 0.0
 var pitch_s := 0.0
 const HERO_SCALE := 0.9
+const HeroPick := preload("res://scripts/hero_pick.gd")
 var arm_hold := 1.0          # 0..1: how much the right arm is posed to hold the blaster forward
 var arm_bones := []          # [upper, fore, hand] bone ids (right arm)
 var anim_t := 0.0
 var hurt_t := 0.0            # flinch + red flash when hit
+var face: Node3D             # the dome-suit pilot's eyes and brows (chars/hero_face.gd), null for Vesk
 # animation polish (scripts/vesk_anim.gd): walk/run blending, extra clips, look-at, flourishes. `--no-anim-polish`
+const A108 := preload("res://scripts/player/anim108.gd")
 var apol: RefCounted = null
+var v130: RefCounted = null   # scripts/player/vesk130.gd: fluid ground movement (`--no-vesk130`)
+var a55: RefCounted = null   # scripts/player/anim55.gd: secondary motion, landing feel (`--no-anim55`)
 var fur_mats: Array = []
 # movement feel (all visual: none of these change where Vesk goes)
 var _args := OS.get_cmdline_user_args()
@@ -207,11 +217,16 @@ func _ready() -> void:
 	platform_on_leave = CharacterBody3D.PLATFORM_ON_LEAVE_ADD_VELOCITY
 	model = Node3D.new(); add_child(model)
 	body = Node3D.new(); model.add_child(body)
-	var hero: Node3D = load("res://models/vesk.glb").instantiate()
+	var hero: Node3D = load(HeroPick.model()).instantiate()
 	hero.scale = Vector3.ONE * HERO_SCALE
 	body.add_child(hero)
 	_shadows(hero)
-	_fur(hero)
+	if not HeroPick.dome(): _fur(hero)
+	else:
+		_hurt_flash(hero)
+		(func():
+			preload("res://scripts/chars/hero_dome_fx.gd").attach(hero)
+			face = preload("res://scripts/chars/hero_face.gd").attach(hero)).call_deferred()
 	_near_fade(hero)
 	skel = hero.find_child("Skeleton3D", true, false)
 	anim = hero.find_child("AnimationPlayer", true, false)
@@ -223,10 +238,14 @@ func _ready() -> void:
 	if not OS.get_cmdline_user_args().has("--no-anim-polish"):
 		apol = preload("res://scripts/vesk_anim.gd").new()
 		apol.setup(self)
+	if not OS.get_cmdline_user_args().has("--no-anim55"):
+		a55 = preload("res://scripts/player/anim55.gd").new()
+		a55.setup(self)
+	v130 = preload("res://scripts/player/vesk130.gd").new(); v130.setup(self)
 	for b in ["RightArm", "RightForeArm", "RightHand"]: arm_bones.append(maxi(skel.find_bone("mixamorig_" + b), skel.find_bone("mixamorig:" + b)))
 	for sx in [-1, 1]:
 		var l := OmniLight3D.new(); l.light_color = Color(0.3, 0.9, 1); l.light_energy = 0.0; l.omni_range = 2.5
-		l.position = Vector3(0.17 * sx, 0.84, -0.36)
+		var nz := HeroPick.nozzle(); l.position = Vector3(nz.x * sx, nz.y - 0.02, nz.z)
 		body.add_child(l); jets.append(l)
 	_build_weapons()
 	_build_flames()
@@ -275,6 +294,31 @@ func _near_fade(n: Node) -> void:
 				sm.distance_fade_min_distance = 0.45
 				sm.distance_fade_max_distance = 1.15
 
+## The pilot's face in play: eyes follow the aim point (or drift ahead), moods from what is going on.
+func _pilot_face(aiming: bool) -> void:
+	var m := "neutral"
+	var hull: int = combat.get("hull") if combat and "hull" in combat else 8
+	var mx: int = combat.get("max_hull") if combat and "max_hull" in combat else 8
+	if hurt_t > 0.0: m = "hurt"
+	elif aiming: m = "angry" if hull <= 2 else "focused"
+	elif hull <= 2: m = "worried"
+	elif dash_t > 0.0: m = "surprised"
+	elif hull >= mx and Vector2(velocity.x, velocity.z).length() < 0.5: m = "neutral"
+	face.set("mood", m)
+	if aiming and aim_point != Vector3.ZERO: face.call("look_at_world", aim_point)
+	else: face.set("look", Vector2.ZERO)
+
+## The dome-suit hero is painted metal, not fur: only add the emission channel the hurt flash drives.
+func _hurt_flash(n: Node) -> void:
+	for mi: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
+		for i in mi.mesh.get_surface_count():
+			var m := mi.get_active_material(i)
+			if m is StandardMaterial3D and not (m as StandardMaterial3D).emission_enabled:
+				var f := (m as StandardMaterial3D).duplicate() as StandardMaterial3D
+				f.emission_enabled = true; f.emission = Color(1.0, 0.18, 0.12); f.emission_energy_multiplier = 0.0
+				fur_mats.append(f)
+				mi.set_surface_override_material(i, f)
+
 func _shadows(n: Node) -> void:
 	if n is GeometryInstance3D: (n as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	for c in n.get_children(): _shadows(c)
@@ -312,7 +356,7 @@ func _physics_process(dt: float) -> void:
 		var released := _step_swing(dt, Input.is_action_just_pressed("jump"))
 		jumps = 1; jump_cut = true; grounded = false
 		if released:
-			long_jump = true; Snd.play("double_jump", -3)
+			long_jump = true; Snd.play("double_jump", -3); H81.begin(self)
 		else:
 			_post(dt); return
 
@@ -432,6 +476,7 @@ func _physics_process(dt: float) -> void:
 		ledge_t -= dt
 		velocity.x = ledge_dir.x * 3.2; velocity.z = ledge_dir.z * 3.2
 	if slam > 0: _slam_step(dt)
+	if not h81.is_empty(): H81.step(self, dt)
 	var vy_before := velocity.y
 	var was_grounded := grounded
 	var hv_before := Vector3(velocity.x, 0, velocity.z)
@@ -493,7 +538,7 @@ func _physics_process(dt: float) -> void:
 		for c in level.checkpoints:
 			if Vector2(global_position.x - c.pos.x, global_position.z - c.pos.z).length() < c.r and absf(global_position.y - c.pos.y) < 0.7:
 				if respawn_pos.distance_to(c.pos) > 0.5: Snd.play("checkpoint", -4); Game.checkpoint_reached.emit(c.pos)
-				respawn_pos = c.pos
+				respawn_pos = c.pos; Fix65.cp_yaw(self, c)
 	# footsteps and held loops
 	var hs2 := Vector2(velocity.x, velocity.z).length()
 	if grounded and not riding and hs2 > 2.0 and dash_t <= 0.0:
@@ -508,7 +553,9 @@ func _wall_kick() -> void:
 	velocity.x = wall_n.x * 7.5; velocity.z = wall_n.z * 7.5
 	velocity.y = 9.0
 	jump_cut = true; long_jump = false; ledge_used = false
+	var _was_yaw := face_yaw
 	face_yaw = atan2(wall_n.x, wall_n.z)
+	if not A108.off: yaw_pop = clampf(yaw_pop + angle_difference(face_yaw, _was_yaw), -PI, PI)   # anim108: turn through, not a snap
 	jet_burst = 0.8; flip_t = 0.0
 	FX.dust(global_position + Vector3(0, 0.9, 0) - wall_n * 0.35, 5, 0.6, wall_n + Vector3.UP * 0.3, 40.0)
 	Snd.play("double_jump", -4, 0.1); Snd.play("move_wall_kick" if Snd.has_sound("move_wall_kick") else "land", -6 if Snd.has_sound("move_wall_kick") else -10, 0.08)
@@ -618,11 +665,14 @@ func _btn(a: String) -> String:
 ## A jump that comes up just short of a ledge (double jump already spent, Vesk pressed against its face
 ## and heading for it, the lip within LEDGE_MAX of his feet) pops him up onto it instead of sliding down.
 func _ledge_assist(wish: Vector3) -> void:
-	if ledge_used or jumps < 2 or riding or swing_hook or velocity.y > 0.5 or not is_on_wall() or level == null: return
+	var h81_live := H81.live(self)   # hook81: just off a hook / rail end, the catch also works with a jump left and the stick at rest
+	if ledge_used or (jumps < 2 and not h81_live) or riding or swing_hook or velocity.y > 0.5 or not is_on_wall() or level == null: return
 	var n := get_wall_normal(); n.y = 0.0
-	if n.length() < 0.5 or wish.length() < 2.0: return
+	if n.length() < 0.5 or (wish.length() < 2.0 and not h81_live): return
 	var into := -n.normalized()
-	if wish.normalized().dot(into) < 0.55: return
+	if wish.length() >= 2.0 or not h81_live:
+		if wish.normalized().dot(into) < 0.55: return
+	elif Vector3(velocity.x, 0, velocity.z).normalized().dot(into) < 0.4: return
 	var space := get_world_3d().direct_space_state
 	# only when he'd otherwise drop: with floor just below his feet he is simply walking into a step
 	var q0 := PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 0.1, 0), global_position - Vector3(0, 1.4, 0)); q0.collision_mask = 1; q0.exclude = [get_rid()]
@@ -827,7 +877,9 @@ func _try_vault(hv: Vector3, wish: Vector3) -> bool:
 	vault_dur = clampf(dist / maxf(vault_speed * 0.75, 6.0), 0.24, 0.42)
 	vault_t = 0.0; vault_n += 1
 	dash_t = 0.0; sliding = false; jumps = 0; long_jump = false
+	var _was_yaw := face_yaw
 	face_yaw = atan2(dir.x, dir.z)
+	if not A108.off: yaw_pop = clampf(yaw_pop + angle_difference(face_yaw, _was_yaw), -PI, PI)   # anim108
 	if apol: apol.stretch = 1.0
 	var plant := global_position + dir * 0.5 + Vector3(0, _vs_top + 0.02, 0)
 	if not _no_move_fx: FX.sparks(plant, Color(1, 0.8, 0.4), 6, 3.0)
@@ -1018,6 +1070,7 @@ func _step_rail(dt: float) -> void:
 		last_rail = rail; last_rail_t = 1.2
 		riding = false; rail_cool = 0.45; velocity.y += 3.0; grounded = false; jumps = 1
 		carry_t = 0.0 if _no_flow else 0.7
+		H81.begin(self)
 
 # ---------- swing hooks ----------
 func _find_hook() -> Node3D:
@@ -1086,12 +1139,15 @@ func _face(dt: float) -> void:
 		target = atan2(ad.x, ad.z) - asin(clampf(0.3 / maxf(Vector2(ad.x, ad.z).length(), 0.8), -0.6, 0.6)) if Vector2(ad.x, ad.z).length() > 0.8 else cam.yaw
 	elif hv.length() > 0.8: target = atan2(hv.x, hv.y)
 	var prev := face_yaw
-	face_yaw += angle_difference(face_yaw, target) * (1.0 - exp(-(20.0 if aiming else 13.0) * dt))
+	if A108.off: face_yaw += angle_difference(face_yaw, target) * (1.0 - exp(-(20.0 if aiming else 13.0) * dt))
+	else: face_yaw = A108.ease_yaw(face_yaw, target, 20.0 if aiming else 13.0, 20.0, dt)   # anim108: same ease, capped at ~1150 deg/s
 	turn_rate = lerpf(turn_rate, angle_difference(prev, face_yaw) / maxf(dt, 1e-4), 1.0 - exp(-10.0 * dt))
 	spin_t = maxf(0.0, spin_t - dt)
 	twist = lerpf(twist, 0.0, 1.0 - exp(-11.0 * dt))
-	yaw_pop *= exp(-22.0 * dt)
-	model.rotation.y = face_yaw + yaw_pop + twist - TAU * (1.0 - smoothstep(0.0, 0.3, spin_t)) * (1.0 if spin_t > 0.0 else 0.0)
+	yaw_pop *= exp(-(22.0 if A108.off else 17.0) * dt)
+	if A108.off: twist_shown = twist
+	else: twist_shown = A108.ease_yaw(twist_shown, twist, 40.0, 16.0, dt)   # anim108: the swing wind-up turn eases in (~35 ms) instead of popping
+	model.rotation.y = face_yaw + yaw_pop + twist_shown - TAU * (1.0 - smoothstep(0.0, 0.3, spin_t)) * (1.0 if spin_t > 0.0 else 0.0)
 
 ## Holds the blaster out front with the right arm (the animation set has no gun-holding clips):
 ## the upper arm hangs slightly forward and the forearm and hand point where Vesk aims.
@@ -1101,6 +1157,7 @@ func _pose_gun_arm(dt: float, aiming: bool) -> void:
 	arm_hold = lerpf(arm_hold, want, 1.0 - exp(-14.0 * dt))
 	if arm_hold < 0.02: return
 	var p := pitch_s * 0.8 + (0.0 if aiming else -0.15)
+	p += W138.arm_pitch()   # weapon138: the spring
 	if not _no_wfeel: p += minf(weapon_kick, 2.0) * 0.12   # recoil: the forearm and hand jerk up and settle
 	var dirs := [Vector3(-0.18, -0.8, 0.45).normalized(), Vector3(0.12, sin(p), cos(p)).normalized(), Vector3(0.05, sin(p), cos(p)).normalized()]
 	var parent_b := skel.get_bone_global_pose(skel.get_bone_parent(arm_bones[0])).basis.orthonormalized()
@@ -1116,12 +1173,14 @@ func _pose_gun_arm(dt: float, aiming: bool) -> void:
 func _play(n: String, blend := 0.15, spd := 1.0) -> void:
 	anim.speed_scale = spd
 	if n != cur_anim:
+		blend = A108.fb(cur_anim, n, blend)
 		cur_anim = n
 		anim.play(n, blend)
 
 func _animate(dt: float) -> void:
 	anim_t += dt
 	var aiming := aim_hold > 0.0
+	if face: _pilot_face(aiming)
 	var speed := Vector2(velocity.x, velocity.z).length()
 	var run := minf(1.0, speed / 7.0)
 	var vy := velocity.y
@@ -1161,6 +1220,8 @@ func _animate(dt: float) -> void:
 		var ax := (gb.inverse() * Vector3.RIGHT).normalized()
 		skel.set_bone_pose_rotation(i, skel.get_bone_pose_rotation(i) * Quaternion(ax, -pitch_s * 0.5))
 	if apol: apol.bones_post(dt)
+	if a55: a55.pose(dt)
+	if v130: v130.pose(dt)
 	_pose_gun_arm(dt, aiming)
 	# body: bank into turns, squash on landing
 	lean = lerpf(lean, clampf(-turn_rate * 0.09 * maxf(run, 0.3), -0.35, 0.35), 1.0 - exp(-10.0 * dt))
@@ -1202,6 +1263,8 @@ func _animate(dt: float) -> void:
 	body.position = piv - Basis.from_euler(body.rotation) * piv if flip != 0.0 else Vector3.ZERO
 	body.scale = Vector3(1 + land_t * 0.08, 1 - land_t * 0.1, 1 + land_t * 0.08)
 	if apol: apol.body_post(dt)
+	if a55: a55.body_fx(dt)
+	if v130: v130.body_fx(dt)
 	_update_weapon(dt)
 	_update_jets(dt)
 
@@ -1264,6 +1327,8 @@ func _update_weapon(dt: float) -> void:
 	var origin := t.origin - f * 0.07 * weapon_kick
 	if not _no_wfeel and weapon_kick > 0.01:
 		b = b.rotated(right, -0.1 * minf(weapon_kick, 2.0))   # the muzzle flips up a touch
+	var w138 := W138.gun(b, origin, right, f)
+	b = w138.basis; origin = w138.origin
 	for id in weapon_models:
 		var h: Node3D = weapon_models[id]
 		h.visible = id == held_weapon
@@ -1298,7 +1363,8 @@ func _build_flames() -> void:
 	var gr := Gradient.new(); gr.set_color(0, Color.WHITE); gr.set_color(1, Color(1, 1, 1, 0)); g.gradient = gr
 	spark_mat.albedo_texture = g
 	for sx in [-1, 1]:
-		var nozzle_body := Transform3D(Basis(), Vector3(0.17 * sx, 0.86, -0.36))
+		var nz := HeroPick.nozzle()
+		var nozzle_body := Transform3D(Basis(Vector3.RIGHT, HeroPick.nozzle_tilt()), Vector3(nz.x * sx, nz.y, nz.z))
 		jet_offsets.append(rest_chest.affine_inverse() * skel_in_body.affine_inverse() * nozzle_body)
 		var pivot := Node3D.new(); pivot.top_level = true; body.add_child(pivot)
 		var core := MeshInstance3D.new(); var cm := CylinderMesh.new()

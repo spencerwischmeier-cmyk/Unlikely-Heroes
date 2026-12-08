@@ -374,7 +374,7 @@ func _draw_wheel() -> void:
 	var kw := 36.0
 	var hr2 := Rect2(O.x - (hw + kw + 40) / 2, hy - 20, hw + kw + 40, 40)
 	HD.panel(ci, hr2, Color(0.45, 0.95, 1.0), 12, 0.12, 0.95)
-	HD.keycap(ci, Vector2(hr2.position.x + 12 + kw / 2, hy), "LB" if pad else "Q", false)
+	HD.keycap(ci, Vector2(hr2.position.x + 12 + kw / 2, hy), "LB" if pad else preload("res://scripts/pc_settings.gd").label("weapon_wheel", "Q"), false)
 	HD.text(ci, font, Vector2(hr2.position.x + 24 + kw, hy + 7), hint, 18, Color(0.9, 0.97, 1.0), 0, 5)
 	# the picked weapon's secondary (combat.gd SECONDARY): its name and how to do it, under the hint
 	if sel >= 0 and "SECONDARY" in c and c.usable(c.ORDER[sel]) and not c.sec_off.has(c.ORDER[sel]):

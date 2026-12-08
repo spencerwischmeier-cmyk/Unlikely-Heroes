@@ -1,7 +1,7 @@
 extends RefCounted
 ## OUTRO: after the Crane Bot. The scorecard, a radio crackling in the wreck (Grudd, outraged that his
 ## Employee of the Week got scrapped), Dodger's eye again (Vesk only looks), Nana Quill calls in with the coordinates,
-## the old hauler drops in and lifts off with the handbrake on. Then the stinger: Grudd's office (no
+## the Flatbed (Vesk's "Project Someday" from the junkyard) drops in and lifts off with the handbrake on. Then the stinger: Grudd's office (no
 ## windows, many posters), a junkyard file with a brass paperweight in it, "We're HIRING!", the NOW HIRING poster, and a "next time" bumper for
 ## Dustvein Gulch. Anchored on the arena island rect.
 ## Story pass 17 switches: `--no-cut-paperweight` drops the junkyard-file beat in the stinger, `--outro-eye-talk`
@@ -23,7 +23,7 @@ func run() -> void:
 	var rlight: OmniLight3D = radio.get_meta("light")
 	var horn: Node3D = radio.find_child("Horn", true, false)
 	C.cast["grudd"] = horn
-	var ship: Node3D = C.actor(Props.ship(), c + Vector3(0, 40, 9), PI)
+	var ship: Node3D = C.actor(Props.ship(), c + Vector3(0, 40, 9), 0.0)
 	ship.visible = false
 	var smoke := func(): FX.puff(radio.global_position + Vector3(randf_range(-1, 1), 1.6, randf_range(-1, 1)), Color(0.3, 0.3, 0.33))
 
@@ -153,34 +153,35 @@ func run() -> void:
 	dodger.act("spin")
 	await C.say("outro_12", 0.4)
 	C.focus(0.0)
-	# 9. the old hauler drops in on autopilot, Vesk climbs aboard
+	# 9. the Flatbed drops in on autopilot, honks hello, Vesk climbs aboard
 	ship.visible = true
 	Props.ship_jets(ship, 4.0)
+	Snd.loop3("ship_idle_loop", ship, 2.0, 10.0, 60.0)
 	var pad := c + Vector3(0, 0, 9)
 	C.cut(c + Vector3(-7, 1.3, -3), pad + Vector3(0, 3, 0), 52.0)
 	C.tw(ship, "global_position", pad, 4.0, 0.0, Tween.TRANS_QUAD, Tween.EASE_OUT)
 	vesk.look_target = ship; dodger.look_target = ship
-	C.fx(func(): Snd.at("crane_move", pad, 0))
 	await C.wait(4.0)
-	C.fx(func(): FX.ring(pad + Vector3(0, 0.1, 0), Color(0.6, 0.9, 1.0), 2.5); Snd.at("land", pad, 0); FX.shake(0.3))
+	C.fx(func(): FX.ring(pad + Vector3(0, 0.1, 0), Color(0.6, 0.9, 1.0), 2.5); Snd.at("ship_land", pad, 0); FX.shake(0.3))
 	Props.ship_jets(ship, 0.8)
+	C.fx(func(): Snd.at("ship_horn", pad + Vector3(0, 2, 3.5), -2, 0.0))
 	vesk.look_target = null; dodger.look_target = null
-	var w: float = C.walk(vesk, pad + Vector3(0, 0, -2.6), 4.5)
+	var w: float = C.walk(vesk, pad + Vector3(-2.7, 0, -1.2), 4.5)
 	C.tw(dodger, "global_position", pad + Vector3(1, 3.2, -1), 1.6)
 	await C.wait(w)
 	vesk.play("jump", 0.1)
-	C.tw(vesk, "global_position", pad + Vector3(0, 2.4, -1.0), 0.45, 0.0, Tween.TRANS_QUAD, Tween.EASE_OUT)
+	C.tw(vesk, "global_position", pad + Vector3(0, 2.4, -1.2), 0.45, 0.0, Tween.TRANS_QUAD, Tween.EASE_OUT)
 	C.fx(func(): Snd.at("jump", vesk.global_position, -4))
 	await C.wait(0.45)
 	vesk.visible = false
-	C.tw(dodger, "global_position", pad + Vector3(0, 2.6, 0), 0.5)
+	C.tw(dodger, "global_position", pad + Vector3(0, 4.0, 1.4), 0.5)
 	await C.wait(0.5)
 	dodger.visible = false
 	await C.wait(0.6)
 	# 10. liftoff... with the handbrake on
 	C.cut(c + Vector3(6, 0.8, -2), pad + Vector3(0, 3, 0), 50.0)
 	Props.ship_jets(ship, 6.0)
-	C.fx(func(): Snd.at("crane_warn", pad, -2); FX.puff(pad, Color(0.8, 0.8, 0.85)))
+	C.fx(func(): Snd.at("ship_sputter", pad + Vector3(0, 2, -3), 0, 0.0); FX.puff(pad, Color(0.8, 0.8, 0.85)))
 	C.tw(ship, "global_position", pad + Vector3(0, 2.5, 0), 1.0, 0.0, Tween.TRANS_QUAD, Tween.EASE_OUT)
 	var body: Node3D = ship.find_child("Body", true, false)
 	for i in 4:
@@ -194,6 +195,7 @@ func run() -> void:
 	await C.wait(maxf(lo, 1.4) + 0.3)
 	C.fx(func(): FX.sparks(pad + Vector3(0, 2.5, -2.5), Color(1, 0.7, 0.3), 18, 6.0); Snd.at("dash", pad, 0))
 	Props.ship_jets(ship, 9.0)
+	C.fx(func(): Snd.at("ship_takeoff", pad + Vector3(0, 2, -3), 2, 0.0))
 	C.cut(c + Vector3(0, 1.2, -6), pad + Vector3(0, 4, 0), 50.0)
 	C.look_node = ship; C.look_off = Vector3(0, 2, 0)
 	C.tw(ship, "global_position", pad + Vector3(-20, 30, 90), 4.0, 0.0, Tween.TRANS_QUAD, Tween.EASE_IN)

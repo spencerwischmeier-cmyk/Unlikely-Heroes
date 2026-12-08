@@ -6,6 +6,7 @@ extends Node
 ## A toast on the HUD shows each find. Debug: --collect-test drops a washer in front of Vesk (a screenshot helper:
 ## it never quits, so pair it with --shot=<png> --frames=<n>, or the run goes on until killed).
 
+const C94 := preload("res://scripts/level/card94/card94.gd")
 const GadgetLocks := preload("res://scripts/level/gadget_locks.gd")
 const GRIPE_GOAL := 10
 ## name, desc (the toast), joke (the progress page's line, ux39), done (after), goal, level (the planet it belongs to)
@@ -74,6 +75,7 @@ func _spawn(kind: String, id: String, pos: Vector3) -> void:
 	sm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	sm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; sm.vertex_color_use_as_albedo = true
 	sm.albedo_color = Color(2.5, 2.0, 1.0) if kind == "washer" else Color(2.5, 1.2, 1.8)
+	if C94.on(): sm.albedo_texture = C94.soft(); sq.size = Vector2(0.12, 0.12)
 	sp.material_override = sm
 	sp.amount = 10; sp.lifetime = 1.1; sp.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE; sp.emission_sphere_radius = 0.5
 	sp.direction = Vector3.UP; sp.spread = 180; sp.initial_velocity_min = 0.1; sp.initial_velocity_max = 0.5; sp.gravity = Vector3(0, 0.4, 0)

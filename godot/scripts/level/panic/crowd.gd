@@ -20,6 +20,9 @@ extends Node3D
 
 const Device := preload("res://scripts/device.gd")
 const R31 := preload("res://scripts/systems/rails31.gd")
+const D105 := preload("res://scripts/level/docks105/fight_clear.gd")   # docks105: keep clear of an active fight and the camera line
+var d105: Dictionary = {}
+var _d105_t := 0.0
 var _r31 := R31.on("crowd")
 var _pp := Vector3(1e6, 0, 1e6)   # Vesk's position this frame (rails31 steering)
 const SPECIES := ["cit_frog", "cit_bird", "cit_mole", "cit_goat"]
@@ -45,6 +48,11 @@ var _sep_n := 0
 static var ACTIVE_D: float = ACTIVE_D_PC * _lite_k
 static var SHOW_D: float = SHOW_D_PC * _lite_k
 const CELL := 1.0
+## mem89 (phone memory): the layers are bounding boxes of far-apart islands, and most cells are void, yet an
+## AStarGrid2D costs ~70 B a cell. On phones each connected walkable patch gets its own small grid (same
+## paths, 4-connected patches are exactly what the search could reach); a goal on another patch gives no
+## path (the person looks around instead). `--no-mem89` keeps one grid per layer.
+static var _m89: bool = Device.phone() and not OS.get_cmdline_user_args().has("--no-mem89")
 const SCAN_PER_FRAME := 6000
 
 var L: Node3D
@@ -83,7 +91,7 @@ func setup(level: Node3D) -> void:
 	ray.collision_mask = 1
 	ray.hit_from_inside = true   # a ray starting inside something tall (a container) counts as blocked
 	for s in SPECIES:
-		var p := "res://models/citizens/%s.glb" % s
+		var p := Model54.path("res://models/citizens/%s.glb" % s)
 		if ResourceLoader.exists(p): scenes[s] = load(p)
 
 ## a walk layer: everything at floor height y inside r
@@ -138,6 +146,7 @@ func _finish_layer(ly: Dictionary) -> void:
 			if nx < 0 or nz < 0 or nx >= w or nz >= h or ly.walk[nz * w + nx] == 0:
 				edge[i] = 1; break
 	for i in w * h: if edge[i]: ly.walk[i] = 2
+	if _m89 and _finish_patches(ly): return
 	var a := AStarGrid2D.new()
 	a.region = Rect2i(0, 0, w, h); a.cell_size = Vector2(1, 1)
 	a.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
@@ -147,6 +156,42 @@ func _finish_layer(ly: Dictionary) -> void:
 		if ly.walk[i] == 0: a.set_point_solid(c, true)
 		elif ly.walk[i] == 2: a.set_point_weight_scale(c, 4.0)
 	ly.astar = a
+
+## mem89: one small AStarGrid2D per connected walkable patch; ly.patch maps a cell to its patch (1-based, 0 void)
+func _finish_patches(ly: Dictionary) -> bool:
+	var w: int = ly.w; var h: int = ly.h
+	var pm := PackedByteArray(); pm.resize(w * h)
+	var grids: Array = [null]
+	var stack := PackedInt32Array()
+	for i0 in w * h:
+		if ly.walk[i0] == 0 or pm[i0] != 0: continue
+		if grids.size() > 254: return false
+		var id := grids.size()
+		var x0 := w; var x1 := 0; var z0 := h; var z1 := 0
+		var cells := PackedInt32Array()
+		stack.append(i0); pm[i0] = id
+		while not stack.is_empty():
+			var i: int = stack[stack.size() - 1]; stack.resize(stack.size() - 1)
+			cells.append(i)
+			var cx := i % w; var cz := i / w
+			x0 = mini(x0, cx); x1 = maxi(x1, cx); z0 = mini(z0, cz); z1 = maxi(z1, cz)
+			if cx > 0 and ly.walk[i - 1] != 0 and pm[i - 1] == 0: pm[i - 1] = id; stack.append(i - 1)
+			if cx < w - 1 and ly.walk[i + 1] != 0 and pm[i + 1] == 0: pm[i + 1] = id; stack.append(i + 1)
+			if cz > 0 and ly.walk[i - w] != 0 and pm[i - w] == 0: pm[i - w] = id; stack.append(i - w)
+			if cz < h - 1 and ly.walk[i + w] != 0 and pm[i + w] == 0: pm[i + w] = id; stack.append(i + w)
+		var a := AStarGrid2D.new()
+		a.region = Rect2i(x0, z0, x1 - x0 + 1, z1 - z0 + 1); a.cell_size = Vector2(1, 1)
+		a.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+		a.update()
+		a.fill_solid_region(a.region, true)
+		for i in cells:
+			var c := Vector2i(i % w, i / w)
+			a.set_point_solid(c, false)
+			if ly.walk[i] == 2: a.set_point_weight_scale(c, 4.0)
+		grids.append(a)
+	ly.patch = pm
+	ly.astar = grids
+	return true
 
 func _cell(ly: Dictionary, p: Vector3) -> Vector2i:
 	return Vector2i(int(floor((p.x - ly.rect.position.x) / CELL)), int(floor((p.z - ly.rect.position.y) / CELL)))
@@ -169,8 +214,34 @@ func _random_cell(ly: Dictionary, r: Rect2, tries := 24) -> Vector2i:
 	for k in tries:
 		var p := Vector3(rng.randf_range(r.position.x, r.end.x), 0, rng.randf_range(r.position.y, r.end.y))
 		var c := _cell(ly, p)
-		if _walk_at(ly, c) == 1: return c
+		if _walk_at(ly, c) == 1 and not (not d105.is_empty() and D105.blocked(self, _world(ly, c))): return c
 	return Vector2i(-1, -1)
+
+## docks105: head for a spot outside the fight area (running), or hold and look when there is none
+func d105_leave(p: Dictionary) -> void:
+	_leave_queue(p)
+	var ly: Dictionary = layers[p.layer]
+	var to := Vector2i(-1, -1); var best := 1e9
+	var wide := D105.wide()          # crowd123: the whole walk layer round the person, not only their home area (which can lie wholly inside the fight)
+	for k in (12 if wide else 8):
+		var r := Rect2(p.pos.x - 22, p.pos.z - 22, 44, 44).intersection((p.home as Rect2).grow(6))
+		if wide: r = Rect2(p.pos.x - 40, p.pos.z - 40, 80, 80).intersection(ly.rect)
+		var c := _random_cell(ly, r, 6)
+		if c.x < 0: continue
+		var d := _world(ly, c).distance_to(p.pos)
+		if d < best: best = d; to = c
+	if to.x < 0:
+		p.d105_n = p.get("d105_n", 0) + 1
+		if wide and p.d105_n >= 2:        # no way out: they leave the scene (come back later as new arrivals out of sight, as boarders do)
+			p.state = "gone"; p.t = rng.randf_range(8.0, 14.0); p.node.visible = false; p.flee_from = Vector3.ZERO
+			if p.luggage: p.luggage.visible = false
+			return
+		_react(p, "cower", 1.5); return
+	p.d105_n = 0
+	p.flee_from = Vector3.ZERO
+	p.dest = to; p.want_path = true; p.state = "walk"
+	if p.luggage: p.luggage.visible = false
+	p.speed = rng.randf_range(4.2, 5.2); _play(p, p.run_clip, 0.2, p.speed / 5.0)
 
 func _nearest_walk(ly: Dictionary, p: Vector3) -> Vector2i:
 	var c := _cell(ly, p)
@@ -186,8 +257,14 @@ func _nearest_walk(ly: Dictionary, p: Vector3) -> Vector2i:
 func _path(ly: Dictionary, p: Vector3, to: Vector2i) -> PackedVector3Array:
 	var out := PackedVector3Array()
 	var from := _nearest_walk(ly, p)
-	if from.x < 0 or to.x < 0: return out
-	var ids: Array[Vector2i] = ly.astar.get_id_path(from, to, true)
+	if from.x < 0 or to.x < 0 or to.x >= ly.w or to.y >= ly.h: return out
+	var ids: Array[Vector2i]
+	if ly.astar is Array:
+		var pid: int = ly.patch[from.y * ly.w + from.x]
+		if pid == 0 or pid != ly.patch[to.y * ly.w + to.x]: return out
+		ids = (ly.astar[pid] as AStarGrid2D).get_id_path(from, to, true)
+	else:
+		ids = ly.astar.get_id_path(from, to, true)
 	var last_d := Vector2i.ZERO
 	for k in range(1, ids.size()):
 		var d: Vector2i = ids[k] - ids[k - 1]
@@ -341,6 +418,11 @@ func _physics_process(dt: float) -> void:
 		if _scan(dt):
 			ready_ = true
 			Game.mem_mark("crowd walk grid")
+			if OS.get_cmdline_user_args().has("--mem-layers"):
+				for ly in layers:
+					var wk := 0
+					for i in ly.w * ly.h: if ly.walk[i] != 0: wk += 1
+					print("[layers] %s %dx%d cells %d walkable %d" % [ly.name, ly.w, ly.h, ly.w * ly.h, wk])
 			queue.resize(queue_slots.size()); queue.fill(null)
 			for z in zones:
 				for k in z.count: _spawn(z, z.roles[k % z.roles.size()])
@@ -364,6 +446,10 @@ func _process(dt: float) -> void:
 		for b in get_tree().get_nodes_in_group("bots"):
 			if b is Node3D and b.is_inside_tree() and not b.is_in_group("dead"): bots.append((b as Node3D).global_position)
 	path_budget = 3
+	_d105_t -= dt
+	if _d105_t <= 0.0:
+		_d105_t = 0.25
+		D105.refresh(self)
 	for p in people: _step(p, dt, pp)
 	var _t0 := Time.get_ticks_usec() if _time_it else 0
 	_separate(pp)
@@ -424,13 +510,14 @@ func _step(p: Dictionary, dt: float, pp: Vector3) -> void:
 		if near != Vector3.ZERO and not calm:
 			if p.state == "queue" or p.state == "board":
 				if p.anim != "cower" and rng.randf() < 0.3: _play(p, "cower")
-			elif p.state != "cower" and p.flee_from.distance_to(near) > 3.0:
+			elif p.state != "cower" and p.flee_from.distance_to(near) > 3.0 and not D105.pushed_out(self, p):
 				p.flee_from = near
 				_leave_queue(p)
 				p.state = "cower"; p.t = rng.randf_range(0.5, 0.9); _play(p, "cower", 0.12)
 				if rng.randf() < 0.5: _scream(p)
 		elif p.flee_from != Vector3.ZERO and p.flee_from.distance_to(p.pos) > 16.0:
 			p.flee_from = Vector3.ZERO
+	if not d105.is_empty(): D105.step(self, p)
 	match p.state:
 		"react", "cower":
 			p.t -= dt
@@ -490,6 +577,8 @@ func _follow(p: Dictionary, dt: float) -> void:
 	if _r31: step = _steer(p, v.normalized()) * p.speed * dt * _slow(p, v)
 	var np: Vector3 = p.pos + step
 	var ly: Dictionary = layers[p.layer]
+	if not d105.is_empty() and D105.hold(self, p, np):
+		_react(p, "look", 1.2); return   # docks105: a fight is on ahead, wait at the edge
 	if _walk_at(ly, _cell(ly, np)) == 0:
 		# something moved in the way (or the path cut a corner): ask for a new one
 		p.want_path = true; return

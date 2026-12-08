@@ -25,6 +25,7 @@ extends Node
 ##   scene once its clock passes <s>, as if the player held skip.
 
 const M := preload("res://scripts/mats.gd")
+const Ui125 := preload("res://scripts/systems/ui125.gd")
 const VeskActor := preload("res://scripts/cutscene/vesk_actor.gd")
 const DroneActor := preload("res://scripts/cutscene/drone_actor.gd")
 const CutsceneDodger := preload("res://scripts/cutscene/cutscene_dodger.gd")
@@ -143,8 +144,8 @@ var boss_title: Label
 var boss_sub: Label
 var poster: Control
 var next_box: Control
-var font: SystemFont
-var font_heavy: SystemFont
+var font: Font
+var font_heavy: Font
 var hud_was := true
 var sun: DirectionalLight3D
 var sun_energy := -1.0
@@ -215,7 +216,7 @@ func wait(t: float) -> void:
 			await get_tree().process_frame
 
 func line_len(id: String) -> float:
-	var path := "res://audio/voice/%s.ogg" % id
+	var path := Snd.vpath(id)
 	if ResourceLoader.exists(path): return (load(path) as AudioStream).get_length()
 	return 0.8 + Snd.subtitle(id).length() * 0.065
 
@@ -685,6 +686,7 @@ func _ctl() -> Control:
 func _build_ui() -> void:
 	font = SystemFont.new(); font.font_names = PackedStringArray(["Inter", "Segoe UI", "Arial", "sans-serif"]); font.font_weight = 600
 	font_heavy = SystemFont.new(); font_heavy.font_names = PackedStringArray(["Impact", "Arial Black", "Segoe UI Black", "Inter", "sans-serif"]); font_heavy.font_weight = 900
+	if Ui125.on: font = Ui125.sub_font(); font_heavy = Ui125.head_font()   # ui125: the game's own fonts (a browser has no system ones)
 	layer = CanvasLayer.new(); layer.layer = 60; add_child(layer)
 	root_ui = _ctl(); root_ui.set_anchors_preset(Control.PRESET_FULL_RECT)
 	layer.add_child(root_ui)
@@ -710,7 +712,9 @@ func _build_ui() -> void:
 	sub_rt.set_anchors_preset(Control.PRESET_FULL_RECT); sub_rt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	sub_rt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; sub_rt.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	sub_rt.add_theme_font_override("normal_font", font)
-	var fi := SystemFont.new(); fi.font_names = font.font_names; fi.font_weight = 500; fi.font_italic = true
+	var fi: Font = Ui125.italic_font() if Ui125.on else null
+	if fi == null:
+		var sf := SystemFont.new(); sf.font_names = font.font_names; sf.font_weight = 500; sf.font_italic = true; fi = sf
 	sub_rt.add_theme_font_override("italics_font", fi)
 	sub_rt.add_theme_font_size_override("normal_font_size", 27); sub_rt.add_theme_font_size_override("italics_font_size", 27)
 	sub_rt.add_theme_color_override("default_color", Color(0.96, 0.95, 0.9))

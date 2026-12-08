@@ -108,6 +108,16 @@ var _mem_last := 0
 
 func _ready() -> void:
 	set_physics_process(false)
+	# the checks that sample the built world (cam92 spots, react71/inter101 props) must see the same scatter every run:
+	# `--seed=N` pins the global RNG, and these tests imply a seed
+	var seeded := false
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--seed="): seed(int(a.substr(7))); seeded = true
+	if not seeded:
+		for a in OS.get_cmdline_user_args():
+			if a == "--cam92-test": seed(92)
+			elif a == "--crowd123-test": seed(123)
+			elif a in ["--react71-test", "--inter101-test", "--weapon-test"]: seed(112)
 	if not OS.get_cmdline_user_args().has("--mem-log"): return
 	_mem_last = OS.get_static_memory_usage()
 	if _mem_last == 0: _mem_last = 1   # web: no count, mem_mark prints the step names (web/memtest.js --fine)
@@ -139,7 +149,10 @@ func mem_mark(tag: String) -> void:
 	if _mem_last == 0: return
 	if tag.begins_with("New Game"): _mark_frames_until = Engine.get_process_frames() + 12
 	var m := OS.get_static_memory_usage()
-	if m == 0: print("[mem] step %s" % tag); return
+	if m == 0:
+		# mem104: the web heap size right now (exact with memtest --fine), so each step shows what it cost
+		var h = JavaScriptBridge.eval("(window.__mems && window.__mems.length ? Math.max(...window.__mems.map(m => m.buffer.byteLength)) : 0)", true) if OS.has_feature("web") else 0
+		print("[mem] step %s%s" % [tag, (" heap %d" % int(float(h) / 1048576.0)) if h else ""]); return
 	if absi(m - _mark_last) > 2_000_000: print("[mem] %s: %+.1f MB -> %.1f MB" % [tag, (m - _mark_last) / 1e6, m / 1e6])
 	_mark_last = m
 

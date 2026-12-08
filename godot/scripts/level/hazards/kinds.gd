@@ -19,6 +19,8 @@ extends RefCounted
 
 const Look := preload("res://scripts/level/hazards/look.gd")
 const Device := preload("res://scripts/device.gd")
+const X129 := preload("res://scripts/level/fix129/fix129.gd")
+const X135 := preload("res://scripts/level/fix135/fix135.gd")
 
 ## ------------------------------------------------------------------ base
 class Hazard extends Node3D:
@@ -241,6 +243,13 @@ class SteamVent extends Hazard:
 		column.gravity = Vector3(0, -4.0 if water else 1.0, 0); column.damping_min = 2.0; column.damping_max = 4.0
 		column.scale_amount_min = 0.9; column.scale_amount_max = 1.6; column.scale_amount_curve = Look.grow()
 		column.color_ramp = Look.fade()
+		if not water and not X129.off:
+			column.material_override = X129.vent_mat(Look.mat("puff:#ece2d2"))    # fix129: a soft translucent plume, not an opaque white pillar
+		if not water and not X135.off:     # fix135: denser and lighter: more, bigger soft off-white puffs
+			column.material_override = X135.vent_mat(Look.mat("puff:#ece2d2"))
+			column.amount = Device.scale(56, 10); column.lifetime = 0.95
+			column.scale_amount_min = 1.3; column.scale_amount_max = 2.1
+			column.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF     # (the puff cards cast opaque round shadows on the grate: the "dark ball")
 		column.position = Vector3(0, 0.2, 0)
 		add_child(column)
 		next = randf_range(2.5, 5.0)
@@ -270,7 +279,9 @@ class SteamVent extends Hazard:
 				t -= dt; puff_t -= dt
 				if puff_t <= 0.0:
 					puff_t = 0.14
-					FX.puff(global_position + Vector3(randf_range(-0.5, 0.5), 0.2, randf_range(-0.5, 0.5)), Color(0.85, 0.92, 1.0))
+					var wp := global_position + Vector3(randf_range(-0.5, 0.5), 0.2, randf_range(-0.5, 0.5))
+					if water or X135.off: FX.puff(wp, Color(0.85, 0.92, 1.0))
+					else: X135.wisp(wp)      # fix135: a light wisp (the grey puff read as a dark ball over the grate)
 				if t <= 0.0: _blast_on()
 			"blast":
 				t -= dt

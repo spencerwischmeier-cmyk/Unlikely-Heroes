@@ -33,10 +33,19 @@ const LIFE_OK := ["res://scripts/level/docks/anim.gd", "res://scripts/level/gard
 func _life_ok(c: Node) -> bool:
 	return c is Node3D and not (c is CollisionObject3D) and LIFE_OK.has(String(c.get_script().resource_path))
 const MM_MAX_INST := 400
+## `--no-perf67`: kitbash pieces stay separate on phones
+var no_perf67 := OS.get_cmdline_user_args().has("--no-perf67")
 const MAX_VERTS := 65535         # vertices in one batch (split above that)
 ## web: half that, so the one batch being built at a time (its arrays, the mesh made from them and the
 ## renderer's copy) takes half the room on top of the heap (~1,260 batches instead of ~1,210)
 const WEB_MAX_VERTS := 32768
+## mem89: a multimesh bigger than this stays a multimesh on phones (unrolled it is its mesh x its instances in new vertex
+## data, and being one draw per material already it gained nothing from merging); `--no-mem89` keeps the 150k cap
+const MM_MAX_VERTS_M89 := 20000
+## mem104: phones keep a multimesh above this many unrolled vertices as a multimesh (unrolled, each copy of its mesh is stored again)
+const MM_MAX_VERTS_M104 := 3000
+var no_mem89 := OS.get_cmdline_user_args().has("--no-mem89")
+var no_mem104 := OS.get_cmdline_user_args().has("--no-mem104")
 const MM_MAX_VERTS := 150000     # instances x vertices of one multimesh
 var mm_budget := 2500000         # vertices unrolled in all (phone memory)
 var unroll := false
@@ -91,7 +100,7 @@ func _why() -> void:
 			if r == "?":
 				a = mi
 				while a != Game.level and a != null:
-					if refs.has(a): r = "referenced " + a.get_class(); break
+					if refs.has(a): r = "referenced " + a.get_class() + " by " + str(refs[a]); break
 					if a.get_meta_list().size() > 0: r = "meta " + ",".join(a.get_meta_list()) + (" (self)" if a == mi else ""); break
 					var nm := String(a.name).to_lower()
 					for k in SKIP_NAMES: if nm.contains(k): r = "name " + k; break
@@ -116,17 +125,24 @@ func _referenced_nodes() -> Dictionary:
 		if sc == null or n == self: continue
 		for prop in n.get_property_list():
 			if not (prop.usage & PROPERTY_USAGE_SCRIPT_VARIABLE): continue
-			_scan_value(n.get(prop.name), out, 0)
+			_scan_value(n.get(prop.name), out, 0, String(sc.resource_path).get_file() + "." + String(prop.name))
 	return out
 
-func _scan_value(v, out: Dictionary, depth: int) -> void:
-	if depth > 4: return
+## perf67: variables a script only reads from (position for a sound, a one-off look): their nodes' still children batch.
+## property -> dictionary keys that stay held (the rest of such an entry is read only); [] = nothing in it moves
+const READ_ONLY_HOLD := { "yard_life.gd.speakers": [], "yard_life.gd.pen_cages": ["door", "lock", "collider"] }
+
+func _scan_value(v, out: Dictionary, depth: int, who := "") -> void:
+	if depth > 4 or (READ_ONLY_HOLD.get(who, null) == [] and not no_perf67): return
 	if typeof(v) == TYPE_OBJECT:
-		if is_instance_valid(v) and (v is Node or v is Material): out[v] = true
+		if is_instance_valid(v) and (v is Node or v is Material): out[v] = who
 	elif v is Array:
-		for x in v: _scan_value(x, out, depth + 1)
+		for x in v: _scan_value(x, out, depth + 1, who)
 	elif v is Dictionary:
-		for k in v: _scan_value(v[k], out, depth + 1); _scan_value(k, out, depth + 1)
+		var keep = READ_ONLY_HOLD.get(who, null)
+		for k in v:
+			if keep != null and not no_perf67 and not (keep as Array).has(String(k)): continue
+			_scan_value(v[k], out, depth + 1, who); _scan_value(k, out, depth + 1, who)
 
 const SKIP_NAMES := ["skyworld", "chaos", "panic", "crowd", "porch_chair", "arenabridge", "door", "gate",
 	"bridge", "rotor", "blade", "turbine", "dish", "lift", "fan", "flag", "beacon", "vesk", "dodger"]
@@ -151,8 +167,19 @@ func _meta_ok(n: Node) -> bool:
 	if ml.is_empty(): return true
 	return unroll and ml.size() == 1 and ml[0] == &"box_half"
 
+## mem104 (phone heap): a detailed piece (a surface of over 1,500 vertices) gains next to nothing from merging (one draw is one draw) but
+## merging stores its vertices again for every copy of the mesh in the level; on the phone build ~100 such pieces were 1.5M of the
+## 3.3M merged vertices. They stay separate pieces and keep sharing their one mesh. `--no-mem104` merges them as before.
+const BIG_SURFACE := 1500
+func _big(m: Mesh) -> bool:
+	if not unroll or no_mem104 or not (m is ArrayMesh): return false
+	for s in m.get_surface_count():
+		if (m as ArrayMesh).surface_get_array_len(s) > BIG_SURFACE: return true
+	return false
+
 func _mergeable(mi: MeshInstance3D) -> bool:
 	if mi.mesh == null or not mi.visible or mi.skin != null: return false
+	if _big(mi.mesh): return false
 	if not (mi.mesh is ArrayMesh or mi.mesh is PrimitiveMesh): return false
 	if mi.mesh is ArrayMesh and (mi.mesh as ArrayMesh).get_blend_shape_count() > 0: return false
 	if mi.material_overlay != null or mi.visibility_range_begin > 0.0: return false
@@ -178,6 +205,7 @@ func _world_shader(m: Material) -> bool:
 	if not _shader_kind.has(sm.shader): _shader_kind[sm.shader] = _kind_of(sm.shader.code)
 	match int(_shader_kind[sm.shader]):
 		1: return true
+		3: return not no_perf67
 		2:
 			var bh = sm.get_shader_parameter("box_half")
 			if bh is Vector3 and bh != Vector3.ZERO: return false
@@ -191,6 +219,8 @@ var _shader_kind := {}
 ## uniforms into uniforms and their setters into metas); 0: anything else
 func _kind_of(c: String) -> int:
 	if c.contains("instance uniform") or c.contains("blend_add"): return 0
+	# perf67: kitbash.gdshader: per-vertex object-space data (UV, UV2, CUSTOM0/1) baked into the meshes, carried through the merge
+	if c.begins_with("//KITBASH_BATCH") and _count(c, "MODEL_MATRIX") == 2: return 3
 	var rx := RegEx.create_from_string("\\b(UV|UV2|COLOR|ALPHA|INSTANCE_ID|INSTANCE_CUSTOM|NODE_POSITION_WORLD|NODE_POSITION_VIEW)\\b|\\bVERTEX\\s*[+\\-*/]?=(?!=)")
 	if c.count("MODEL_MATRIX") == 2 and c.contains("wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;") \
 		and c.contains("wnrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);") and rx.search(c) == null \
@@ -219,13 +249,15 @@ func _collect_mm() -> void:
 		for s in mm.mesh.get_surface_count():
 			v += (mm.mesh as ArrayMesh).surface_get_array_len(s) if mm.mesh is ArrayMesh else (_arrays(mm.mesh, s)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
 		v *= mm.instance_count
-		if v > MM_MAX_VERTS or mm_verts + v > mm_budget:
+		if v > (MM_MAX_VERTS if no_mem89 else (MM_MAX_VERTS_M89 if no_mem104 else MM_MAX_VERTS_M104)) or mm_verts + v > mm_budget:
 			if why_mm: print("[why-mm] verts %d  %s" % [v, str(mmi.get_path()).trim_prefix("/root/Main/Level/")])
 			continue
+		if log_on and args_hist: print("[mm-hist] %d verts (%d inst) %s" % [v, mm.instance_count, str(mmi.get_path()).trim_prefix("/root/Main/Level/")])
 		mm_verts += v; n_mm += 1
 		cands.append([mmi, mmi.global_transform, mm.instance_count, mm.get_instance_transform(0)])
 	if log_on: print("[batch] phone: %d multimeshes to unroll, %d vertices" % [n_mm, mm_verts])
 
+var args_hist := OS.get_cmdline_user_args().has("--mm-hist")
 var why_mm := OS.get_cmdline_user_args().has("--batch-why")
 var _mm_reason := ""
 func _mm_ok(mmi: MultiMeshInstance3D) -> bool:
@@ -237,6 +269,7 @@ func _mm_ok(mmi: MultiMeshInstance3D) -> bool:
 	if mm.instance_count > MM_MAX_INST: return _no("instances %d" % mm.instance_count)
 	if not (mm.mesh is ArrayMesh or mm.mesh is PrimitiveMesh): return _no("mesh type")
 	if mm.mesh is ArrayMesh and (mm.mesh as ArrayMesh).get_blend_shape_count() > 0: return _no("blend shapes")
+	if _big(mm.mesh): return _no("big mesh")
 	if mmi.material_overlay != null or mmi.visibility_range_begin > 0.0 or mmi.get_child_count() > 0: return _no("overlay/range begin/children")
 	for s in mm.mesh.get_surface_count():
 		var m := _mm_mat(mmi, s)
@@ -388,6 +421,8 @@ func _build_job(i: int) -> void:
 	var T := PackedFloat32Array(); var C := PackedColorArray(); var I := PackedInt32Array()
 	var want_t: bool = job.want_t
 	var want_c: bool = job.want_c
+	var want_k: bool = job.want_k
+	var U2 := PackedVector2Array(); var K0 := PackedFloat32Array(); var K1 := PackedFloat32Array()
 	for p in job.parts:
 		var a: Array = p[0]
 		var xf: Transform3D = p[1]
@@ -412,6 +447,15 @@ func _build_job(i: int) -> void:
 		if uvs != null and (uvs as PackedVector2Array).size() == n: UV.append_array(uvs)
 		else:
 			UV.resize(UV.size() + n)
+		if want_k:
+			# perf67 kitbash: second UV set and the object-space position / normal (CUSTOM0/1) go through unchanged
+			var u2 = a[Mesh.ARRAY_TEX_UV2]
+			var k0 = a[Mesh.ARRAY_CUSTOM0]
+			var k1 = a[Mesh.ARRAY_CUSTOM1]
+			if u2 != null and k0 != null and k1 != null and (u2 as PackedVector2Array).size() == n and (k0 as PackedFloat32Array).size() == n * 4 and (k1 as PackedFloat32Array).size() == n * 4:
+				U2.append_array(u2); K0.append_array(k0); K1.append_array(k1)
+			else:
+				U2.resize(U2.size() + n); K0.resize(K0.size() + n * 4); K1.resize(K1.size() + n * 4)
 		if want_t:
 			var ts = a[Mesh.ARRAY_TANGENT]
 			if ts != null and (ts as PackedFloat32Array).size() == n * 4:
@@ -449,6 +493,7 @@ func _build_job(i: int) -> void:
 	arr[Mesh.ARRAY_VERTEX] = V; arr[Mesh.ARRAY_NORMAL] = N; arr[Mesh.ARRAY_TEX_UV] = UV
 	if want_t: arr[Mesh.ARRAY_TANGENT] = T
 	if want_c: arr[Mesh.ARRAY_COLOR] = C
+	if want_k: arr[Mesh.ARRAY_TEX_UV2] = U2; arr[Mesh.ARRAY_CUSTOM0] = K0; arr[Mesh.ARRAY_CUSTOM1] = K1
 	arr[Mesh.ARRAY_INDEX] = I
 	job.out = arr
 
@@ -457,6 +502,10 @@ func _build_job(i: int) -> void:
 func _cell(range_end: float) -> float:
 	if range_end <= 0.0: return CELL
 	return clampf(range_end * 0.5, 16.0, CELL) if unroll else clampf(range_end * 0.25, 8.0, CELL)
+
+func _kitbash(m: Material) -> bool:
+	var sh := (m as ShaderMaterial).shader if m is ShaderMaterial else null
+	return sh != null and _shader_kind.get(sh, 0) == 3
 
 func _mesh_of(n: GeometryInstance3D) -> Mesh:
 	return (n as MultiMeshInstance3D).multimesh.mesh if n is MultiMeshInstance3D else (n as MeshInstance3D).mesh
@@ -545,10 +594,26 @@ func _merge() -> void:
 			var cg: Dictionary = g if cuts.size() == 2 else { mat = g.mat, mk = g.mk, src = g.nodes[a],
 				nodes = (g.nodes as Array).slice(a, b), surf = (g.surf as PackedInt32Array).slice(a, b), inst = (g.inst as PackedInt32Array).slice(a, b) }
 			var job := { g = cg, origin = _part_xf(cg, 0).origin, keys = PackedStringArray(), parts = [], out = null,
-				want_t = (sm.normal_enabled and not sm.uv1_triplanar) if sm else true,
+				want_t = (sm.normal_enabled and not sm.uv1_triplanar) if sm else not _kitbash(g.mat),
+				want_k = _kitbash(g.mat),
 				want_c = sm.vertex_color_use_as_albedo if sm else false }
 			jobs.append(job)
 	var t_fetch := Time.get_ticks_msec() - t0 - t_group
+	if log_on and OS.get_cmdline_user_args().has("--batch-hist"):
+		var buckets := [0, 100, 200, 400, 800, 1600, 3200, 6400, 1 << 30]
+		var bv := PackedInt32Array(); bv.resize(buckets.size()); var bp := PackedInt32Array(); bp.resize(buckets.size())
+		var seen := {}; var uvs := 0; var tvs := 0
+		for j in jobs:
+			for k in (j.g.nodes as Array).size():
+				var pm := _mesh_of(j.g.nodes[k]); var ps: int = j.g.surf[k]
+				var nv: int = (pm as ArrayMesh).surface_get_array_len(ps) if pm is ArrayMesh else 256
+				tvs += nv
+				var kk := _arr_key(pm, ps)
+				if not seen.has(kk): seen[kk] = true; uvs += nv
+				for b in range(buckets.size() - 1, -1, -1):
+					if nv >= buckets[b]: bv[b] += nv; bp[b] += 1; break
+		print("[batch-hist] merged vertices %d, unique source meshes' vertices %d" % [tvs, uvs])
+		for b in buckets.size(): print("[batch-hist] pieces with >= %d verts: %d pieces, %d verts" % [buckets[b], bp[b], bv[b]])
 	if log_on: print("[batch] planned %d jobs: static %.1f MB" % [jobs.size(), OS.get_static_memory_usage() / 1e6])
 	# the jobs hold what they need: let the grouping go (every piece's transform, for the whole level)
 	var n_cands := cands.size()
@@ -615,7 +680,13 @@ func _upload(job: Dictionary, root: Node3D, need: Dictionary, gone: Dictionary, 
 		return
 	var src: GeometryInstance3D = g.src
 	var am := ArrayMesh.new()
-	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, job.out)
+	var fl := 0
+	if job.want_k: fl = (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)
+	# mem104 (phone heap): the batches are most of the level's vertex data, which the web build keeps in the wasm heap. Compressed
+	# attributes store positions as 16 bit within the batch's own box (~1 mm over a 64 m cell) and UVs as 16 bit: 20 instead of
+	# 28 bytes a vertex. (Kitbash batches carry CUSTOM data and stay as they are.)
+	if unroll and not no_mem104 and not job.want_k: fl |= Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, job.out, [], {}, fl)
 	am.surface_set_material(0, _batch_mat(g.mk, g.mat))
 	job.out = null; job.parts = []
 	var out := MeshInstance3D.new(); out.mesh = am; out.name = "Batch%d" % st.made

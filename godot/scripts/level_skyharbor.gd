@@ -26,6 +26,7 @@ var checkpoints: Array = []    # { pos: Vector3, r: float }
 var gates := {}                # id -> Node3D (a force-field gate, removed by open_gate)
 var islands := {}              # name -> Rect2
 var heights := {}              # name -> floor height
+var thicks := {}               # name -> deck slab thickness (below84 hangs rock/roots under it)
 ## Story zones in play order (read by story.gd; see the key list at the top of that script).
 var zones: Array = []
 ## Spots other systems read (filled in _define_zones; systems must cope with these being empty):
@@ -74,12 +75,15 @@ func rect(cx: float, cz: float, w: float, d: float) -> Rect2:
 	return Rect2(cx - w / 2, cz - d / 2, w, d)
 
 # ---------- building blocks ----------
+const S109 := preload("res://scripts/level/seat109/seat109_scan.gd")
+var _seat109_trace := OS.get_cmdline_user_args().has("--seat109-scan")
 func mesh_at(m: Mesh, mat: Material, pos: Vector3, parent: Node = self) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.mesh = m
 	mi.material_override = mat
 	mi.position = pos
 	parent.add_child(mi)
+	if _seat109_trace: S109.tag(mi)   # seat109 audit only
 	return mi
 
 func box(pos: Vector3, size: Vector3, mat: Material, collide := true, parent: Node = self) -> MeshInstance3D:
@@ -116,7 +120,7 @@ func cyl(pos: Vector3, r_top: float, r_bot: float, h: float, mat: Material, side
 
 ## a floating deck with a rocky, glowing underside; y is the walking height
 func island(name_: String, r: Rect2, y := 0.0, tint := Color(1, 1, 1), thick := 1.2) -> void:
-	islands[name_] = r; heights[name_] = y
+	islands[name_] = r; heights[name_] = y; thicks[name_] = thick
 	var c := r.get_center()
 	var deck_mat: Material = M.worn("deck", tint * 0.92, 0.14, 0.45, 0.6, 0.55) if name_.begins_with("pier") else M.deck(tint)
 	box(Vector3(c.x, y - thick / 2, c.y), Vector3(r.size.x, thick, r.size.y), deck_mat)
@@ -537,7 +541,8 @@ func _build_docks() -> void:
 	var pa := rect(39, 30, 22, 28)
 	island("pier_a", pa, 0.0, Color(0.92, 0.95, 0.97))
 	fence(pa, 0.0, [["w", 26, 34], ["w", 12, 21], ["n", 40, 48], ["e", 27.5, 32.5]], "nsew")
-	var cm := [M.std(Color(0.82, 0.27, 0.18), 0.5, 0.45), M.std(Color(0.18, 0.5, 0.82), 0.5, 0.45), M.std(Color(0.91, 0.7, 0.16), 0.5, 0.45), M.std(Color(0.23, 0.65, 0.48), 0.5, 0.45)]
+	var T105 := load("res://scripts/level/docks105/crate_tone.gd")   # docks105: warm containers muted so the bots read
+	var cm := [M.std(T105.tone(Color(0.82, 0.27, 0.18)), 0.5, 0.45), M.std(Color(0.18, 0.5, 0.82), 0.5, 0.45), M.std(T105.tone(Color(0.91, 0.7, 0.16)), 0.5, 0.45), M.std(Color(0.23, 0.65, 0.48), 0.5, 0.45)]
 	for c in [[33, 38, 0, 0, 0], [33, 38, 0, 2.5, 2], [45, 26, 1, 0, 1], [34, 24, 1, 0, 3]]:
 		var sz := Vector3(2.4, 2.5, 5) if c[2] else Vector3(5, 2.5, 2.4)
 		var cb := box(Vector3(c[0], c[3] + 1.25, c[1]), sz, cm[c[4]])

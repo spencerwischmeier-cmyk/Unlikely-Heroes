@@ -19,6 +19,8 @@ const LOCK_T := 0.22      # the aim freezes this long before firing
 const MAX_ABOVE := 4.6    # Reach: highest point of its circle over Vesk's feet (bob and retreat on top)
 static var no_reach: bool = OS.get_cmdline_user_args().has("--no-hornet-reach")
 
+const A108 := preload("res://scripts/player/anim108.gd")
+const X129 := preload("res://scripts/level/fix129/fix129.gd")
 var inner: Node3D
 var fire_t := 2.0
 var orbit_a := 0.0
@@ -158,13 +160,23 @@ func _physics_process(dt: float) -> void:
 	global_position += velocity * dt
 	spawn_t -= dt
 	var face := hero_c - global_position
-	if face.length_squared() > 0.01 and absf(face.normalized().y) < 0.995: look_at(hero_c, Vector3.UP, true)   # not straight above/below Vesk
+	if face.length_squared() > 0.01 and absf(face.normalized().y) < 0.995:   # not straight above/below Vesk
+		if A108.off: look_at(hero_c, Vector3.UP, true)
+		else:
+			# anim108: turn toward Vesk with an ease and a rate cap instead of snapping every frame
+			var tq := global_transform.looking_at(hero_c, Vector3.UP, true).basis.get_rotation_quaternion()
+			var cq := global_basis.get_rotation_quaternion()
+			var ang := cq.angle_to(tq)
+			if ang > 0.0005:
+				var st := minf(ang * (1.0 - exp(-16.0 * dt)), 9.0 * dt)
+				global_basis = Basis(cq.slerp(tq, st / ang))
 	wobble = maxf(0.0, wobble - dt * 2.0)
 	if inner:
 		inner.rotation.z = clampf(-velocity.x * 0.05, -0.5, 0.5) + sin(t * 2.0) * 0.08 + sin(t * 30.0) * wobble * 0.5
 		inner.rotation.x = sin(t * 23.0) * wobble * 0.3 + sin(t * 3.1) * 0.06
 		_flap(1.0 + wobble)
 		inner.position = Vector3(sin(t * 61.0) * 0.012, sin(t * 2.4) * 0.08 + sin(t * 53.0) * 0.012, 0)
+		inner.position.y += X129.hover_lift(self, dt)    # fix129: visual only, clears a scrap-heap prop under it
 	buzz_t -= dt
 	if buzz_t <= 0.0: buzz_t = randf_range(2.5, 4.5); Snd.at("hornet_buzz", global_position, -10, 0.12, 0.3)
 	# attack: charge with an aim line, freeze the aim, fire

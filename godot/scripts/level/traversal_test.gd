@@ -21,6 +21,7 @@ var hook_wait := false
 
 func _ready() -> void:
 	level = get_parent()
+	process_physics_priority = -100   # the heading pin must land before the player's tick reads the camera, not after it
 	var dj := [[0.0, "move_forward", true], [0.04, "jump", true], [0.3, "jump", false], [0.36, "jump", true], [0.5, "jump", false], [0.85, "move_forward", false]]
 	var dj_short := [[0.0, "move_forward", true], [0.04, "jump", true], [0.3, "jump", false], [0.36, "jump", true], [0.5, "jump", false], [0.6, "move_forward", false]]
 	var glide := [[0.0, "move_forward", true], [0.04, "jump", true], [0.3, "jump", false], [0.36, "jump", true], [1.5, "move_forward", false]]
@@ -73,6 +74,12 @@ func _ready() -> void:
 	for i in level.rails.size(): level.set_rail_locked(i, false)
 	for g in level.gates.keys(): level.open_gate(g)
 
+# straight-line cases: heading pinned so the camera's wall-clock yaw drift cannot skew the scripted input
+# cases whose result depends on the player's leftover state from the case before (they land on a 0.04 m edge); the others
+# were tuned with the carried state and keep it
+const CLEAN_START := ["junk_hull_deck"]
+const PIN_YAW := ["terrace_roof_ledge", "terrace_awning_bounce", "depot_gangway", "junk_hull_deck"]
+
 func _release_all() -> void:
 	for a in ["move_forward", "jump", "hook", "move_left", "move_right", "dash"]: Input.action_release(a)
 
@@ -81,8 +88,21 @@ func _start(i: int) -> void:
 	var p: CharacterBody3D = Game.player
 	_release_all()
 	p.riding = false; p.swing_hook = null; p.vault_dur = 0.0; p.dash_cd = 0.0
+	# cam136: drop the previous case's floor contact. CharacterBody3D keeps is_on_floor() (and the floor snap) from its last
+	# slide, so a case that began after one that ended on the ground got glued to the floor and took off with a real ground
+	# jump, while the same case alone starts airborne and takes an air jump (a different jump length). One upward
+	# slide clears it, whichever case ran before.
+	if CLEAN_START.has(order[i]):
+		p.velocity = Vector3(0, 1.0, 0); p.move_and_slide()
 	p.global_position = c[0]; p.velocity = Vector3.ZERO; p.respawn_pos = c[0]
 	p.face_yaw = c[1]; Game.cam.yaw = c[1]
+	# cam136: forget the previous case's motion memory. Carried over, the speed of the last landing / airborne run
+	# (air_hs, land_hs 8.4 after a scaffold run) and a still-open coyote window made a short jump travel further than
+	# the same case run alone, so junk_hull_deck overshot the ship bed after junk_hull_scaffold (a pass-alone, fail-in-
+	# the-full-run flake). Each case now starts from the same clean airborne state a fresh teleport gives.
+	if CLEAN_START.has(order[i]):
+		p.air_hs = 0.0; p.land_hs = 0.0; p.land_age = 9.4; p.since_dash = 9.4; p.coyote = 0.0; p.jumps = 0
+		p.jump_cut = false; p.jump_buf = -0.4; p.grounded = false; p.jet_power = 0.0
 	t = -0.4; steps = c[2]; step_i = 0
 
 func _finish() -> void:
@@ -122,6 +142,12 @@ func _physics_process(dt: float) -> void:
 		_start(cur)
 		return
 	t += dt
+	# The bot steers relative to the camera. The camera's own yaw drift (recenter, framing) runs on wall-clock process
+	# frames, so on a slow or busy machine it moves more per game second than on a quick one and the scripted inputs
+	# come out skewed. Cases that run straight at a wall (the roof ledge grab) get the camera pinned to their heading so
+	# they are frame-rate independent; cases that curve (secret_pop_line) rely on the drift and are left alone.
+	if cur >= 0 and Game.cam != null and PIN_YAW.has(order[cur]):
+		Game.cam.yaw = cases[order[cur]][1]; Game.cam.look_idle = 0.0
 	if OS.get_cmdline_user_args().has("--trace") and Engine.get_physics_frames() % 6 == 0:
 		var p: CharacterBody3D = Game.player
 		var col := p.get_last_slide_collision()

@@ -18,6 +18,7 @@ extends Node
 ## Buses (also in default_bus_layout.tres): Master (limiter) <- Music (duck), SFX (glue compressor)
 ## <- Amb (duck), World (reverb, duck) ; Voice (high-pass + compressor).
 
+const Mix53 := preload("res://scripts/mix53.gd")
 const DIR := "res://audio/sfx/"
 const MUSIC_DIR := "res://audio/music/"
 
@@ -109,13 +110,22 @@ func is_new(n: String, prefixes: Array = NEW_SFX) -> bool:
 ## n if it can play, else the fallback (for before/after flags)
 func alt(n: String, fallback: String) -> String:
 	return n if has_sound(n) else fallback
+## Where a voice line lives: the dome-suit hero's own recordings (audio/voice_pilot, art/voice_pilot.py) replace
+## Vesk's lines of the same id while that hero is active (scripts/hero_pick.gd; --hero-vesk keeps Vesk's voice).
+var _pilot := preload("res://scripts/hero_pick.gd").dome()
+func vpath(id: String) -> String:
+	if _pilot:
+		var p := "res://audio/voice_pilot/%s.ogg" % id
+		if ResourceLoader.exists(p): return p
+	return "res://audio/voice/%s.ogg" % id
+
 ## a voice line file that exists and isn't switched off
 func has_voice(id: String) -> bool:
 	if new_sfx_off and is_new(id, NEW_VOICE): return false
 	if new_voice2_off and is_new(id, NEW_VOICE2): return false
 	if new_voice3_off and is_new(id, NEW_VOICE3): return false
 	if new_voice4_off and is_new(id, NEW_VOICE4): return false
-	return ResourceLoader.exists("res://audio/voice/%s.ogg" % id)
+	return ResourceLoader.exists(vpath(id))
 var muted := {}
 func _init() -> void:
 	var a := OS.get_cmdline_user_args()
@@ -234,6 +244,7 @@ func _ok(n: String, gap: float) -> bool:
 	return true
 
 func _cap(n: String) -> int:
+	if n == "mast_relay_click" and not OS.get_cmdline_user_args().has("--no-fix65"): return 2   # (fix65) 10 rang at once
 	for k in MAX_INST:
 		if n.begins_with(k): return MAX_INST[k]
 	return 5
@@ -450,6 +461,7 @@ func _duck_process(dt: float) -> void:
 	# SFX (and Amb / World, which feed it) dip a little; ambience a little more
 	var sf := bus_fx("SFX", "AudioEffectAmplify"); if sf: sf.volume_db = -2.5 * duck
 	var a := bus_fx("Amb", "AudioEffectAmplify"); if a: a.volume_db = -3.5 * duck - 12.0 * menu_amt
+	Mix53.process(self, dt)   # mix53: harder dialogue priority, burst sidechain (`--no-mix53`)
 
 # ---------- music (crossfades between tracks in audio/music) ----------
 var music_players: Array[AudioStreamPlayer] = []   # every music player (menus routes these to the Music bus)
@@ -522,7 +534,7 @@ func _music_process(dt: float) -> void:
 		var want := 1.0 if k == track else 0.0
 		tr.fade = move_toward(tr.fade, want, dt * tr.rate)
 		var p: AudioStreamPlayer = tr.p
-		set_db(p, music_db + tr.db + linear_to_db(maxf(tr.fade, 0.001)) - sting_depth * sting_duck - impact \
+		set_db(p, music_db + tr.db + linear_to_db(maxf(tr.fade, 0.001)) - sting_depth * sting_duck - impact + Mix53.music_trim(k) \
 			+ (2.5 * music_lift if k == track else 0.0))
 		p.pitch_scale = 1.0 + (0.03 * music_lift if k == track else 0.0)
 		if tr.fade <= 0.0 and p.playing:
@@ -568,7 +580,7 @@ func subtitle(id: String) -> String:
 ## Play a voice line now (interrupt = true) or after the current one.
 func voice(id: String, interrupt := false) -> float:
 	_load_script()
-	var path := "res://audio/voice/%s.ogg" % id
+	var path := vpath(id)
 	if not has_voice(id): return 0.0
 	_ensure_voice()
 	if interrupt or not voice_player.playing: _voice_now(id)
@@ -645,6 +657,6 @@ func _voice_now(id: String) -> void:
 	if snd_log and voice_player.playing and voice_player.stream and not (voice_player.stream is AudioStreamWAV):
 		print("[line-cut] %.1f %s at %.1f/%.1f s by %s" % [Time.get_ticks_msec() / 1000.0, voice_player.stream.resource_path.get_file(),
 			voice_player.get_playback_position(), voice_player.stream.get_length(), id])
-	voice_player.stream = load("res://audio/voice/%s.ogg" % id); voice_player.play()
+	voice_player.stream = load(vpath(id)); voice_player.play()
 	var sp: String = script_lines.get(id, ["", ""])[0]
 	line_started.emit(id, sp, subtitle(id))

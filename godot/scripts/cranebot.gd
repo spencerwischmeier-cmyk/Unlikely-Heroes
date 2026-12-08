@@ -214,6 +214,7 @@ func _ready() -> void:
 		_box(o, Vector3(1.2, 0.25, 0.3), dark, Vector3(-c.x * 0.6, 1.1, 0))
 		o.visible = false; outriggers.append(o)
 	turn.position.y = 1.6; add_child(turn)
+	if not no_feel: preload("res://scripts/chars/enemy122.gd").attach_boss(self, turn)     # enemy122: the turret rocks with the tracks
 	_cyl(turn, 1.55, 0.35, dark, Vector3(0, 0.1, 0))
 	cab = _box(turn, Vector3(2.4, 2.1, 2.3), yellow, Vector3(0, 1.35, 0.2))
 	eye_mat = StandardMaterial3D.new(); eye_mat.albedo_color = Color.BLACK; eye_mat.emission_enabled = true; eye_mat.emission = Color(1, 0.16, 0.16); eye_mat.emission_energy_multiplier = 6
@@ -1261,6 +1262,7 @@ func _dying(dt: float) -> bool:
 		var at := center()
 		FX.death_burst(at, 2.6, flash_mats.slice(0, 2), Color(1, 0.75, 0.3)); FX.explosion(position + Vector3(0, 1, 0), 2.0)
 		FX.shake(2.2); Snd.at("explode_big", at, 6, 0.0)
+		preload("res://scripts/systems/fx59.gd").big_moment(at - Vector3(0, 0.5, 0), 2.5, true)   # fx59: the extra-big moment
 		var thrown: Array = []
 		if not no_feel:
 			# the cab blows off the turret and the magnet drops, tumbling with the scrap

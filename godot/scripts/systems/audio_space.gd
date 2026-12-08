@@ -383,7 +383,7 @@ func _update_chief() -> void:
 		if rf and not e[1]: _chief_say(b, "everybody")
 		var kit = b.get("kit")
 		var md: bool = kit != null and kit.patch_called
-		if md and not (e.size() > 2 and e[2]): _chief_say(b, "medic")
+		if md and not (e.size() > 2 and e[2]): _chief_say(b, "everybody" if kit.get("backup_called") == true else "medic")   # (foes41)
 		chiefs[id] = [br, rf, md]
 
 func _chief_say(b: Node3D, kind: String) -> void:

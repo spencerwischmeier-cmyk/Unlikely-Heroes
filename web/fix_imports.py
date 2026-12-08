@@ -24,3 +24,20 @@ for d, _, fs in os.walk(root):
         if t != s:
             open(p, "w").write(t); n += 1
 print(f"[imports] {n} textures set to VRAM compression")
+
+# mem104: the phone build needs no mesh LODs (extra index buffers) and no shadow meshes (a second, position-only copy of every
+# mesh, used only by the shadow pass: phones draw no shadows); both stay in the heap for the life of every imported model
+m = 0
+for d, _, fs in os.walk(root):
+    if "/.godot" in d:
+        continue
+    for f in fs:
+        if not f.endswith(".glb.import") and not f.endswith(".gltf.import"):
+            continue
+        p = os.path.join(d, f)
+        s = open(p).read()
+        t = re.sub(r"^meshes/generate_lods=\w+", "meshes/generate_lods=false", s, flags=re.M)
+        t = re.sub(r"^meshes/create_shadow_meshes=\w+", "meshes/create_shadow_meshes=false", t, flags=re.M)
+        if t != s:
+            open(p, "w").write(t); m += 1
+print(f"[imports] {m} models without LODs / shadow meshes")

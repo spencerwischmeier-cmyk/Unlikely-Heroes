@@ -27,11 +27,16 @@ uniform float metal = 0.0;
 uniform float rough_mul = 1.0;
 uniform float nrm_depth = 1.0;
 uniform float variation = 1.0;
+// mat82: close-up detail layer (second, finer sample of the same textures + roughness breakup that fades out
+// by ~11 m). scripts/level/areas/y_mat82.gd turns this line into a constant 0.0 on phones / --no-mat82.
+uniform float m82 = 1.0;
 instance uniform vec4 rect = vec4(-100000.0, -100000.0, 100000.0, 100000.0);
 instance uniform float seed = 0.0;
 
 varying vec3 wpos;
 varying vec3 wnrm;
+
+float m82_fade(vec3 wp, vec3 cam) { return m82 > 0.0 ? 1.0 - smoothstep(4.5, 11.0, distance(cam, wp)) : 0.0; }
 
 void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -67,6 +72,23 @@ void fragment() {
 		h = n.a;
 		col = a.rgb * tint.rgb;
 		rough = a.a * rough_mul;
+		float df = m82_fade(wpos, CAMERA_POSITION_WORLD);
+		vec2 dn = vec2(0.0);
+		if (df > 0.01) {
+			mat2 D = mat2(vec2(0.8, -0.6), vec2(0.6, 0.8));
+			vec2 uvd = D * uv * 4.37 + vec2(0.17, 0.53);
+			vec4 ad = texture(alb, vec3(uvd, layer));
+			vec4 am = textureLod(alb, vec3(uvd, layer), 6.0);
+			vec4 nd = texture(nrm, vec3(uvd, layer));
+			col *= 1.0 + (dot(ad.rgb - am.rgb, vec3(0.333))) * 0.9 * df;
+			rough = clamp(rough + (ad.a - am.a) * 0.7 * df * rough_mul, 0.0, 1.0);
+			dn = transpose(D) * ((nd.xy * 2.0 - 1.0) * 0.75 * df * nrm_depth);
+			// tiles never repeat exactly: faint per-cell shade and gloss drift
+			vec2 cell = floor(uv * 2.0);
+			float ch = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
+			col *= 1.0 + (ch - 0.5) * 0.08 * df;
+			rough = clamp(rough + (ch - 0.5) * 0.1 * df, 0.0, 1.0);
+		}
 		// large-scale colour drift so no two patches of floor look alike
 		col *= mix(1.0, mix(0.8, 1.14, mac.r) * mix(0.93, 1.05, mac2.b), variation);
 		col = mix(col, col * vec3(1.05, 1.0, 0.92), smoothstep(0.55, 0.8, mac.g) * 0.5 * variation);
@@ -87,6 +109,7 @@ void fragment() {
 		rough = mix(rough, 0.3, oi);
 		rough = clamp(rough + mo * 0.2, 0.04, 1.0);
 		vec3 t = tnorm(n, nrm_depth * (1.0 - pw));
+		t = normalize(vec3(t.xy + dn * (1.0 - pw), t.z));
 		vec2 d = transpose(R) * vec2(t.x, -t.y);
 		wn = normalize(vec3(d.x, t.z, d.y));
 	} else {
@@ -101,6 +124,16 @@ void fragment() {
 		col = a.rgb * side_tint.rgb;
 		rough = a.a;
 		vec3 tx = tnorm(nx, nrm_depth), tz = tnorm(nz, nrm_depth);
+		float sdf = m82_fade(wpos, CAMERA_POSITION_WORLD);
+		if (sdf > 0.01) {
+			vec4 adx = texture(alb, vec3(ux * 3.7, side_layer)), adz = texture(alb, vec3(uz * 3.7, side_layer));
+			vec4 amx = textureLod(alb, vec3(ux * 3.7, side_layer), 6.0), amz = textureLod(alb, vec3(uz * 3.7, side_layer), 6.0);
+			col *= 1.0 + dot(mix(adz.rgb - amz.rgb, adx.rgb - amx.rgb, wx), vec3(0.333)) * 0.9 * sdf;
+			rough = clamp(rough + mix(adz.a - amz.a, adx.a - amx.a, wx) * 0.7 * sdf, 0.0, 1.0);
+			vec3 tdx = tnorm(texture(nrm, vec3(ux * 3.7, side_layer)), nrm_depth * 0.75 * sdf);
+			vec3 tdz = tnorm(texture(nrm, vec3(uz * 3.7, side_layer)), nrm_depth * 0.75 * sdf);
+			tx = normalize(vec3(tx.xy + tdx.xy, tx.z)); tz = normalize(vec3(tz.xy + tdz.xy, tz.z));
+		}
 		vec3 wnx = normalize(vec3(tx.z * sign(wnrm.x), tx.y, tx.x * sign(wnrm.x)));
 		vec3 wnz = normalize(vec3(-tz.x * sign(wnrm.z), tz.y, tz.z * sign(wnrm.z)));
 		wn = normalize(mix(wnz, wnx, wx));

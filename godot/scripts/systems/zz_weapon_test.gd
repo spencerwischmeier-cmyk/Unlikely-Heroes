@@ -22,10 +22,11 @@ var p: Node3D
 var sec_off := {}
 var base := {}
 var lv_case := 0
+var cyc_set := false
 
 const SETTLE := 1.2
 const SLOT := 2.6
-const CASES := ["lancer", "vent", "scatter", "punch", "lobber", "airburst", "seeker", "hive_lock", "levels"]
+const CASES := ["lancer", "vent", "scatter", "punch", "lobber", "airburst", "seeker", "seeker_cycling", "hive_lock", "levels"]
 
 func _ready() -> void:
 	if not on: return
@@ -42,7 +43,15 @@ func _physics_process(dt: float) -> void:
 		for id in c.ORDER: Game.data.unlocked[id] = true
 		c._load_weapons()
 		p.set_physics_process(false)
+		_quiet_world()
 		print("[wpn-test] start feel=%s secondaries off=%s" % [c.feel != null, sec_off.keys()])
+		if OS.get_cmdline_user_args().has("--wt-tree"):
+			for root in [Game.level, Game.main, get_tree().root]:
+				var rows := []
+				for ch in root.get_children():
+					var n: int = ch.find_children("*", "", true, false).size()
+					rows.append("%s(%s,%d)" % [ch.name, ch.get_class(), n])
+				print("[wpn-test] tree ", root.name, ": ", " ".join(rows.slice(0, 400)))
 		_next()
 		return
 	c.invuln = 99.0; c.hull = c.max_hull
@@ -69,7 +78,16 @@ func _physics_process(dt: float) -> void:
 			if st < 0.1: _fire(dt, true, 0)
 			elif st < 0.26: _fire(dt, false, 0)
 			else: _fire(dt, st < 0.36, 0)
-		"seeker": _fire(dt, st < 0.1, 0)      # a tap: the plain volley
+		"seeker":
+			_fire(dt, st < 0.1, 0)      # a tap: the plain volley
+			if OS.get_cmdline_user_args().has("--wt-debug") and st < dt * 3.0:
+				print("[wpn-test] dbg seeker st %.3f locked %s wheel %s cool %.2f ammo %d bolts %s" % [st, Game.input_locked, c.wheel_open, c.cool,
+					c.wdata["seeker_hive"].ammo, c.bolts.map(func(b): return [b.get("kind"), str(b.get("target").name) if b.get("target") else "none"])])
+		"seeker_cycling":
+			# (foes41) a 0.05 s tap while the Hive is still cycling (0.25 s left, as after a volley or a swap):
+			# the tap buffer fires it once the Hive is ready (`--no-tap-buffer`: the tap is lost, as before)
+			if not cyc_set: cyc_set = true; c.cool = 0.25
+			_fire(dt, st < 0.05, 0)
 		"hive_lock":
 			# sweep across three bots while holding, then let go
 			var k := clampi(int((st - 0.3) / 0.35), 0, 2)
@@ -77,8 +95,22 @@ func _physics_process(dt: float) -> void:
 		"levels": _levels(dt)
 	if step_t >= _dur(CASES[step]) + (SETTLE if CASES[step] != "levels" else 0.0): _check(CASES[step]); _next()
 
+## The level's own life (crowds, gulls, props, ambient actors) is not under test, but it is most of each tick, and the test
+## is bounded by physics ticks (about 90 s of them), so on a loaded machine it ran past its timeout. Switch the level's
+## per-frame scripts off for the run (`--wt-full` keeps them): colliders stay in the physics space (a PROCESS_MODE_DISABLED
+## subtree would drop them, and bolts would hit nothing), and the bots, Vesk, combat and the weapons live under Main untouched.
+func _quiet_world() -> void:
+	if OS.get_cmdline_user_args().has("--wt-full") or Game.level == null: return
+	var n := 0
+	for nd in Game.level.find_children("*", "", true, false):
+		if nd is CollisionObject3D: continue
+		if nd.is_processing() or nd.is_physics_processing(): n += 1
+		nd.set_process(false); nd.set_physics_process(false)
+	Game.level.set_process(false); Game.level.set_physics_process(false)
+	print("[wpn-test] level scripts quiet for the run (%d nodes)" % n)
+
 func _dur(cs: String) -> float:
-	return { lancer = 1.6, vent = 5.0, scatter = 1.6, punch = 1.0, lobber = 3.0, airburst = 2.5, seeker = 3.0, hive_lock = 4.2, levels = 52.0 }.get(cs, 2.0)
+	return { lancer = 1.6, vent = 5.0, scatter = 1.6, punch = 1.0, lobber = 3.0, airburst = 2.5, seeker = 3.0, seeker_cycling = 3.0, hive_lock = 4.2, levels = 52.0 }.get(cs, 2.0)
 
 func _fwd() -> Vector3:
 	return Vector3(sin(p.face_yaw), 0, cos(p.face_yaw))
@@ -105,17 +137,18 @@ func _next() -> void:
 	step += 1
 	step_t = 0.0
 	if step >= CASES.size(): _finish(); return
-	dmg = 0.0; dmg_max = 0.0; hits = 0; hit_bots.clear()
-	base = { vents = c.vents, punches = c.punches, airbursts = c.airbursts, locked = c.locked_volleys }
-	c.heat = 0.0; c.overheated = false; c.cool = 0.0; c.fire_prev = false; c.fire_held = 0.0
+	dmg = 0.0; dmg_max = 0.0; hits = 0; hit_bots.clear(); cyc_set = false
+	base = { vents = c.vents, punches = c.punches, airbursts = c.airbursts, locked = c.locked_volleys,
+		seeker = int(c.fired.get("seeker_hive", 0)), buffered = c.tap_buffered }
+	c.heat = 0.0; c.overheated = false; c.cool = 0.0; c.fire_prev = false; c.fire_held = 0.0; c.tap_buf = 0.0
 	var cs: String = CASES[step]
 	var wpn: String = { lancer = "arc_lancer", vent = "arc_lancer", scatter = "scatter_bloom", punch = "scatter_bloom",
-		lobber = "thump_lobber", airburst = "thump_lobber", seeker = "seeker_hive", hive_lock = "seeker_hive", levels = "arc_lancer" }[cs]
+		lobber = "thump_lobber", airburst = "thump_lobber", seeker = "seeker_hive", seeker_cycling = "seeker_hive", hive_lock = "seeker_hive", levels = "arc_lancer" }[cs]
 	_set_level(1)
 	c.equip(wpn); c.cool = 0.0
 	for id in c.ORDER: if c.uses_ammo(id): c.wdata[id].ammo = c.max_ammo(id)
 	match cs:
-		"lancer", "seeker": _spawn("roller", 9.0)
+		"lancer", "seeker", "seeker_cycling": _spawn("roller", 9.0)
 		"vent": _spawn("roller", 7.0); _spawn("roller", 9.5)
 		"scatter": _spawn("roller", 7.0)
 		"punch": _spawn("roller", 2.6)
@@ -123,7 +156,7 @@ func _next() -> void:
 		"airburst": _spawn("roller", 10.0)
 		"hive_lock": _spawn("roller", 12.0, -2.2); _spawn("roller", 12.0, 0.0); _spawn("roller", 12.0, 2.2)
 		"levels": lv_case = -1
-	print("[wpn-test] case %s weapon %s bots %d" % [cs, c.current, bots.size()])
+	print("[wpn-test] case %s weapon %s bots %d (wall %.1f s, physics %.1f s)" % [cs, c.current, bots.size(), Time.get_ticks_msec() / 1000.0, t])
 
 func _set_level(lv: int) -> void:
 	for id in c.ORDER:
@@ -173,8 +206,15 @@ func _check(cs: String) -> void:
 	var why := ""
 	var off := func(id): return sec_off.has(id)
 	match cs:
-		"lancer", "scatter", "lobber", "seeker":
+		"lancer", "scatter", "lobber":
 			ok = dmg > 0.0; why = "damage %.1f over %d hits" % [dmg, hits]
+		"seeker":
+			var v: int = int(c.fired.get("seeker_hive", 0)) - int(base.seeker)
+			ok = v == 1 and dmg > 0.0; why = "volleys %d, damage %.1f over %d hits" % [v, dmg, hits]
+		"seeker_cycling":
+			var v: int = int(c.fired.get("seeker_hive", 0)) - int(base.seeker)
+			if c.no_tap_buffer: ok = v == 0; why = "tap buffer off: volleys %d (the tap is lost while cycling)" % v
+			else: ok = v == 1 and dmg > 0.0; why = "volleys %d (buffered %d), damage %.1f over %d hits" % [v, c.tap_buffered - int(base.buffered), dmg, hits]
 		"vent":
 			var n: int = c.vents - base.vents
 			if off.call("arc_lancer"): ok = n == 0; why = "vent off: vents %d" % n

@@ -16,8 +16,12 @@ extends Node
 ## Nothing is built per shot: meshes and materials are made once, flashes and scorch marks are pooled.
 
 const Device := preload("res://scripts/device.gd")
+const X59 := preload("res://scripts/systems/fx59.gd")
 const HD := preload("res://scripts/ui/hud_draw.gd")
 const Teach := preload("res://scripts/systems/teach.gd")
+const I101 := preload("res://scripts/level/inter101/inter101.gd")   # inter101: flock gulls startle
+const W138 := preload("res://scripts/level/weapon138/weapon138.gd")   # weapon138: gun spring, bolt head glow, impact pops
+const I91 := preload("res://scripts/level/inter91/inter91.gd")   # inter91: shots that hit the world answer back
 
 var on := not OS.get_cmdline_user_args().has("--no-weapon-feel")
 var phone := Device.phone()
@@ -127,6 +131,7 @@ func _make_flash(id: String) -> void:
 		root.add_child(mi)
 	# the two streaks lie along the shot (local -Z), crossed
 	a.position = Vector3(0, 0, -0.5); a.rotation = Vector3(-PI / 2, 0, 0); a.scale = Vector3(0.35, 1.0, 1.0)
+	if W138.on(): a.position = Vector3(0, 0, -0.8); a.scale = Vector3(0.3, 1.6, 1.0); core.scale = Vector3.ONE * 0.6   # weapon138: longer, thinner streaks, smaller core
 	b.transform = Transform3D(Basis(Vector3.BACK, PI / 2) * a.basis, a.position)   # the same streak turned a quarter about the shot
 	flashes[id] = { root = root, core = core, a = a, b = b, t = 0.0, dur = 0.06, size = 1.0, gold = -1 }
 
@@ -135,7 +140,7 @@ func _paint_flash(f: Dictionary, c: Color, gold: bool, vent: bool) -> void:
 	if f.gold == key: return
 	f.gold = key
 	var col := Color(0.85, 1.0, 1.0) if vent else c
-	f.core.material_override = _mat(col, 3.0, true, _soft)
+	f.core.material_override = _mat(col, 2.0 if W138.on() else 3.0, true, _soft)
 	f.a.material_override = _mat(col, 2.4, false, _streak_tex)
 	f.b.material_override = f.a.material_override
 
@@ -150,6 +155,7 @@ func on_fire(id: String, muzzle: Vector3, dir: Vector3, lv: int, kind := "", pro
 	var f: Dictionary = flashes[id]
 	_paint_flash(f, c, gold, vent)
 	var size: float = FLASH[id] * (0.8 + 0.1 * lv + (0.2 if gold else 0.0)) * (2.4 if vent else (1.4 if kind == "locked" else 1.0))
+	size *= W138.flash_var(id, kind)
 	f.size = size; f.t = 0.0; f.dur = 0.11 if vent else (0.08 if id == "scatter_bloom" else 0.055)
 	var r: Node3D = f.root
 	r.visible = true
@@ -171,6 +177,8 @@ func on_fire(id: String, muzzle: Vector3, dir: Vector3, lv: int, kind := "", pro
 		var k: float = combat.fire_kick * float(Game.shake_scale)
 		cam.kick = maxf(float(cam.kick), k * (0.6 if id == "arc_lancer" and not vent else 1.0))
 	_fire_sound(id, lv, kind)
+	W138.fire(id, muzzle, dir, lv, kind)
+	X59.muzzle(id, muzzle, dir, lv, kind)   # fx59: spark fan / back-blast
 
 ## Each level is heard: a lower, heavier fire sound and extra layers as the gun grows.
 func _fire_sound(id: String, lv: int, kind: String) -> void:
@@ -214,11 +222,14 @@ func trail(proj: Node3D, kind: String, lv: int) -> void:
 	mi.scale = Vector3(rad / maxf(ps.x, 0.01), len_w / maxf(ps.y, 0.01), rad / maxf(ps.z, 0.01))
 	mi.position = Vector3(0, -0.5 * len_w / maxf(ps.y, 0.01), 0)
 	proj.add_child(mi)
+	if kind == "bolt": W138.bolt_head(proj, c, lv)
 	trails_made += 1
 
 ## A projectile hit the world: sparks / dust / splinters, a sound and a scorch mark for that surface.
 func impact(pos: Vector3, normal: Vector3, collider: Object, wpn: String, kind: String, lv: int) -> void:
 	if not on: return
+	I101.shot_at(pos)
+	I91.shot(pos)   # inter91: trees shed leaves, hanging things swing, machines ding
 	var s := _surface(collider)
 	impacts[s] = int(impacts.get(s, 0)) + 1
 	var n := normal if normal.length() > 0.1 else Vector3.UP
@@ -238,6 +249,7 @@ func impact(pos: Vector3, normal: Vector3, collider: Object, wpn: String, kind: 
 			FX.hit_sparks(pos, -n, Color(1.0, 0.85, 0.5), 3 if kind == "pellet" else 7)
 			Snd.at("impact_metal", pos, -8 if kind == "pellet" else -4, 0.12, 0.06)
 	var size := { bolt = 0.32, lance = 0.75, pellet = 0.18, seeker = 0.35, bomb = 1.8 }.get(kind, 0.3) as float
+	W138.impact(pos, n, s, kind, combat.weapon_color(wpn))
 	_mark(pos, n, size * (1.0 + 0.05 * (lv - 1)), 6.0 if not phone else 3.5)
 
 ## A projectile hit a bot: the Vent Lance and Hive drones get their own crunch on top of combat's sparks.

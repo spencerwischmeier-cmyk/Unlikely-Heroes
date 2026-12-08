@@ -57,7 +57,7 @@ func _ready() -> void:
 		if not ids.is_empty(): lines[sp] = ids
 	if not args.has("--no-intro37"):
 		for sp in I37:
-			if (I37[sp] as Array).all(func(id): return ResourceLoader.exists("res://audio/voice/%s.ogg" % id)): lines[sp] = I37[sp]
+			if (I37[sp] as Array).all(func(id): return ResourceLoader.exists(Snd.vpath(id))): lines[sp] = I37[sp]
 	Snd.line_started.connect(_on_line)
 
 func _now() -> float:
@@ -72,7 +72,7 @@ func _on_line(id: String, _sp: String, _t: String) -> void:
 			said.erase(cur_spot); Game.data.collected.erase("banter:" + cur_spot)
 		cur.clear()
 	var n := 3.0
-	var path := "res://audio/voice/%s.ogg" % id
+	var path := Snd.vpath(id)
 	if ResourceLoader.exists(path): n += (load(path) as AudioStream).get_length()
 	quiet_until = maxf(quiet_until, _now() + n)
 
