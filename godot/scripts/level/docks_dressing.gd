@@ -122,11 +122,14 @@ static func steam(parent: Node3D, pos: Vector3, scale := 1.0) -> void:
 	var g := GradientTexture2D.new(); g.fill = GradientTexture2D.FILL_RADIAL; g.fill_from = Vector2(0.5, 0.5); g.fill_to = Vector2(1, 0.5)
 	var gr := Gradient.new(); gr.set_color(0, Color(1, 1, 1, 0.55)); gr.set_color(1, Color(1, 1, 1, 0)); g.gradient = gr
 	m.albedo_texture = g; p.material_override = m
+	var f129: bool = not preload("res://scripts/level/fix129/fix129.gd").off
+	if f129: m.albedo_texture = preload("res://scripts/level/fix129/fix129.gd").soft_tex()   # fix129: soft card, see-through edges
 	p.amount = 18; p.lifetime = 2.6; p.direction = Vector3(0, 1, 0); p.spread = 12
 	p.initial_velocity_min = 1.2 * scale; p.initial_velocity_max = 2.2 * scale; p.gravity = Vector3(0.6, 0.2, 0)
 	p.scale_amount_min = 0.8; p.scale_amount_max = 1.6
 	var c := Curve.new(); c.add_point(Vector2(0, 0.4)); c.add_point(Vector2(1, 2.4)); p.scale_amount_curve = c
 	var ramp := Gradient.new(); ramp.set_color(0, Color(1, 0.97, 0.92, 0.7)); ramp.set_color(1, Color(1, 1, 1, 0)); p.color_ramp = ramp
+	if f129: ramp.set_color(0, Color(0.96, 0.94, 0.9, 0.3)); p.amount = 14     # fix129: thinner, so overlapping puffs stay translucent (not a white pillar)
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(p); p.position = pos
 

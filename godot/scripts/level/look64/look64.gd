@@ -685,6 +685,32 @@ static func _coil(T: Transform3D) -> void:
 	_add(TK.box_mesh(), rope, T * _tf(Vector3(0.45, 0.04, 0.8), Vector3(0.6, 0.04, 0.04), Vector3(0, 0.5, 0)))
 
 static func _life_ring(T: Transform3D) -> void:
+	# fix129: a real node (not batched pieces) so cam92/cam98 can hide it when the lens is on it (name has "lifering")
+	if OS.get_cmdline_user_args().has("--no-fix129"): _life_ring_batched(T); return
+	var n := Node3D.new(); n.name = "lifering_%d" % _n
+	_root.add_child(n)
+	n.global_transform = T
+	var B := Basis(Vector3.RIGHT, PI / 2)
+	_piece(n, TK.box_mesh(), TK.mat("iron"), _tf(Vector3(0, 1.02, 0.03), Vector3(0.12, 0.05, 0.05)))
+	_piece(n, _torus(0.12, 0.3), _flat_mat(Color(0.96, 0.94, 0.9)), Transform3D(B, Vector3(0, 0.82, 0.1)))
+	for k in 4:
+		var a := k * PI / 2
+		_piece(n, TK.box_mesh(), _flat_mat(Color(0.9, 0.2, 0.15)), _tf(Vector3(cos(a) * 0.21, 0.82 + sin(a) * 0.21, 0.1), Vector3(0.1, 0.1, 0.12), Vector3(0, 0, a)))
+	_piece(n, TK.cyl_mesh(5), TK.mat("rope"), _tf(Vector3(0, 0.55, 0.1), Vector3(0.015, 0.4, 0.015)))
+
+static func _piece(parent: Node3D, mesh: Mesh, mat: Material, xf: Transform3D) -> void:
+	var mi := MeshInstance3D.new(); mi.mesh = mesh; mi.material_override = mat; mi.transform = xf
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+
+static func _flat_mat(c: Color) -> Material:
+	var k := "flat" + c.to_html()
+	if not _mats.has(k):
+		var m := StandardMaterial3D.new(); m.albedo_color = c; m.roughness = 0.9
+		_mats[k] = m
+	return _mats[k]
+
+static func _life_ring_batched(T: Transform3D) -> void:
 	# a ring standing on the rail, face out of the wall plane (torus axis along +z)
 	var B := Basis(Vector3.RIGHT, PI / 2)
 	_add(TK.box_mesh(), TK.mat("iron"), T * _tf(Vector3(0, 1.02, 0.03), Vector3(0.12, 0.05, 0.05)))

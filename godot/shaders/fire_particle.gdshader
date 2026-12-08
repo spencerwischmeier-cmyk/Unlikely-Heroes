@@ -4,6 +4,7 @@ shader_type spatial;
 render_mode blend_add, unshaded, cull_disabled, depth_draw_never, shadows_disabled;
 
 uniform float intensity = 2.6;
+uniform float whiten = 0.6;          // how far the core goes toward white-hot (fix129 lowers it)
 uniform sampler2D depth_texture : hint_depth_texture, filter_linear_mipmap;
 
 varying vec4 pc;
@@ -35,7 +36,7 @@ void fragment() {
 	float shape = 1.0 - length(q) - (n - 0.5) * 0.5;
 	float a = smoothstep(0.2, 0.55, shape);
 	float core = smoothstep(0.45, 0.8, shape);
-	vec3 col = mix(pc.rgb, vec3(1.0, 0.92, 0.7), core * 0.6);
+	vec3 col = mix(pc.rgb, vec3(1.0, 0.92, 0.7), core * whiten);
 	// soft where it meets geometry
 	float d = textureLod(depth_texture, SCREEN_UV, 0.0).r;
 	vec4 vp = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, d, 1.0); vp.xyz /= vp.w;
