@@ -13,6 +13,7 @@ extends Node
 ## Nothing is built per shot: meshes, materials and textures are cached, rings, scorch marks and pops are pooled, burst
 ## particles reuse FX's pooled emitters. Phones: fewer particles (FX scales them), small pools, no flash light.
 
+const X135 := preload("res://scripts/level/fix135/fix135.gd")
 const Device := preload("res://scripts/device.gd")
 static var I: Node = null
 static var off := OS.get_cmdline_user_args().has("--no-fx59")
@@ -198,7 +199,7 @@ func _boom(pos: Vector3, scale: float, forced_big: bool) -> void:
 	var fn: Vector3 = (fl.normal as Vector3) if fl else Vector3.UP
 	var warm := Color(1.0, 0.72, 0.35)
 	# shockwave on the ground, then a scorch mark that outlasts the fire
-	_ring(fp + fn * 0.06, warm, 0.3, 1.8 + 2.2 * scale, 0.4 + 0.1 * scale)
+	_ring(fp + fn * 0.06, warm, 0.3, (1.8 + 2.2 * scale) * (1.0 if X135.off else 0.45), 0.4 + 0.1 * scale)     # fix135: a smaller shock ring
 	if fl and scale >= 0.5: _scorch(fp, fn, 1.3 * scale + 0.6)
 	if scale < 0.6: return
 	# embers that hang in the air and a rolling column of smoke
@@ -210,7 +211,7 @@ func _boom(pos: Vector3, scale: float, forced_big: bool) -> void:
 		c.angular_velocity_min = -540; c.angular_velocity_max = 540
 		c.particle_flag_rotate_y = true
 	if scale >= 1.4 or forced_big:
-		_ring(fp + fn * 0.08, Color(1.0, 0.85, 0.6), 0.4, 3.0 + 1.5 * scale, 0.7, 0.1)
+		_ring(fp + fn * 0.08, Color(1.0, 0.85, 0.6), 0.4, (3.0 + 1.5 * scale) * (1.0 if X135.off else 0.4), 0.7, 0.1)
 		FX._emit(pos, FX._fire_mesh, FX._bill(Color(1.0, 0.5, 0.15), 3.0), 6, 0.8, Vector2(1.0, 3.0), Vector3(0, 5, 0), Vector2(1.6, 2.8) * scale, 25, Vector3.UP)
 
 func _big(pos: Vector3, scale: float, final: bool) -> void:
@@ -218,8 +219,9 @@ func _big(pos: Vector3, scale: float, final: bool) -> void:
 	var fl = _floor_at(pos)
 	var fp: Vector3 = (fl.position as Vector3) if fl else pos
 	var gold := Color(1.0, 0.85, 0.45)
-	_ring(fp + Vector3(0, 0.1, 0), gold, 0.5, 3.0 * scale + 2.0, 0.8, 0.0)
-	_ring(fp + Vector3(0, 0.12, 0), Color(1.0, 0.55, 0.2), 0.5, 4.5 * scale + 3.0, 1.1, 0.15)
+	var rk := 1.0 if (X135.off or final) else 0.4      # fix135: a bot's clearing kill ring fills the lower screen; the boss end keeps its size
+	_ring(fp + Vector3(0, 0.1, 0), gold, 0.5, (3.0 * scale + 2.0) * rk, 0.8, 0.0)
+	_ring(fp + Vector3(0, 0.12, 0), Color(1.0, 0.55, 0.2), 0.5, (4.5 * scale + 3.0) * rk, 1.1, 0.15)
 	if final: _ring(fp + Vector3(0, 0.14, 0), Color(1.0, 0.95, 0.85), 0.5, 6.0 * scale + 3.0, 1.5, 0.35)
 	if not Game.calm():
 		_pop(pos + Vector3(0, 0.5, 0), Color(1.0, 0.95, 0.8), 1.5 * scale + 1.5, 0.14)

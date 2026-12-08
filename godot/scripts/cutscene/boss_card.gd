@@ -85,6 +85,7 @@ func setup(c: Node, b: Node, d: Dictionary) -> void:
 	if ResourceLoader.exists("res://textures/signs/grudd_icon.png"): icon = load("res://textures/signs/grudd_icon.png")
 	# the freeze frame: the last rendered frame, graded in a shader
 	var img := C.get_viewport().get_texture().get_image()
+	if img == null or img.is_empty(): img = Image.create(4, 4, false, Image.FORMAT_RGB8)   # headless/dummy renderer has no frame
 	freeze = TextureRect.new()
 	freeze.texture = ImageTexture.create_from_image(img)
 	freeze.set_anchors_preset(Control.PRESET_FULL_RECT)

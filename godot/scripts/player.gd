@@ -9,6 +9,7 @@ const Teach := preload("res://scripts/systems/teach.gd")
 const C24 := preload("res://scripts/combat24.gd")
 const H81 := preload("res://scripts/hook81.gd")   # hook81 (`--no-hook81`): forgiving hook / zipline landings
 const A35 := preload("res://scripts/audio35.gd")   # audio35 (`--no-audio35`)
+const W138 := preload("res://scripts/level/weapon138/weapon138.gd")   # weapon138 (`--no-weapon138`): gun spring layer
 const GRAV := 28.0
 const RUN := 8.4
 const JUMP := 9.4
@@ -1124,6 +1125,7 @@ func _pose_gun_arm(dt: float, aiming: bool) -> void:
 	arm_hold = lerpf(arm_hold, want, 1.0 - exp(-14.0 * dt))
 	if arm_hold < 0.02: return
 	var p := pitch_s * 0.8 + (0.0 if aiming else -0.15)
+	p += W138.arm_pitch()   # weapon138: the spring
 	if not _no_wfeel: p += minf(weapon_kick, 2.0) * 0.12   # recoil: the forearm and hand jerk up and settle
 	var dirs := [Vector3(-0.18, -0.8, 0.45).normalized(), Vector3(0.12, sin(p), cos(p)).normalized(), Vector3(0.05, sin(p), cos(p)).normalized()]
 	var parent_b := skel.get_bone_global_pose(skel.get_bone_parent(arm_bones[0])).basis.orthonormalized()
@@ -1292,6 +1294,8 @@ func _update_weapon(dt: float) -> void:
 	var origin := t.origin - f * 0.07 * weapon_kick
 	if not _no_wfeel and weapon_kick > 0.01:
 		b = b.rotated(right, -0.1 * minf(weapon_kick, 2.0))   # the muzzle flips up a touch
+	var w138 := W138.gun(b, origin, right, f)
+	b = w138.basis; origin = w138.origin
 	for id in weapon_models:
 		var h: Node3D = weapon_models[id]
 		h.visible = id == held_weapon

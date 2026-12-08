@@ -36,6 +36,8 @@ const C24 := preload("res://scripts/combat24.gd")
 ## for a few seconds after a zone is cleared the view levels out and backs off to show the celebration instead of the sky
 const C92 := preload("res://scripts/level/cam92/cam92.gd")
 var _c92: RefCounted = null
+## cam136 (`--no-cam136`, scripts/level/cam136/cam136.gd): in a boss fight the view keeps the boss in frame (soft look target, leaning pivot, wider boom and lens)
+var _c136: RefCounted = preload("res://scripts/level/cam136/cam136.gd").new()
 var _cele_t := 0.0                # seconds of the post-clear celebration framing left
 var _cele_k := 0.0                # its weight (0..1)
 var _thr_far := 0.0               # farthest weighted threat from Vesk (m), last scan
@@ -425,6 +427,7 @@ func update(dt: float, p) -> void:
 		if absf(da) < 1.0:
 			yaw += da * (1.0 - exp(-0.35 * dt)) * minf(1.0, (look_idle - 1.4) / 1.0)
 	if polish: _frame_fight(dt, p, hv)
+	if polish: _c136.frame(dt, self, p, hv)
 	if _c92: _cele_frame(dt, p)
 	pitch = clampf(pitch, -0.7, 0.55)
 	if not is_nan(_yaw_prev) and dt > 0.0:
@@ -489,7 +492,7 @@ func update(dt: float, p) -> void:
 	dip = lerpf(dip, float(p.land_t) * 0.22, 1.0 - exp(-(30.0 if p.land_t > dip else 6.0) * dt))
 	slide_drop = lerpf(slide_drop, (0.4 if p.sliding else 0.0) if not no_cam_moves else 0.0, 1.0 - exp(-8.0 * dt))
 	var tgt := Vector3(pos.x, cam_y + 1.55 - dip - slide_drop, pos.z) + right * -shoulder + lead
-	if polish: tgt += _fo
+	if polish: tgt += _fo + _c136.fo
 	var g := global_position
 	g.x = lerpf(g.x, tgt.x, 1.0 - exp(-13.0 * dt))
 	g.z = lerpf(g.z, tgt.z, 1.0 - exp(-13.0 * dt))
@@ -506,7 +509,7 @@ func update(dt: float, p) -> void:
 		_tilt = _spring(_tilt, tilt_to, 4.0, dt)
 		if _r31_on: _r31_frame(dt)
 		pitch_node.rotation = Vector3(pitch + _tilt.x + extra_pitch + R31_PITCH * r31_k, 0, 0)
-		arm.spring_length = _boom(dt, 4.3 - maxf(0.0, pitch) * 2.4 + _zoom.x + extra_boom + user_boom + R31_BOOM * r31_k + 1.3 * _cele_k)
+		arm.spring_length = _boom(dt, 4.3 - maxf(0.0, pitch) * 2.4 + _zoom.x + _c136.boom + extra_boom + user_boom + R31_BOOM * r31_k + 1.3 * _cele_k)
 		if _c92 and target: _c92.fade(dt, self, target)
 	else:
 		if _r31_on: _r31_frame(dt)
@@ -514,7 +517,7 @@ func update(dt: float, p) -> void:
 		arm.spring_length = _boom(dt, 4.3 - maxf(0.0, pitch) * 2.4 + extra_boom + user_boom + R31_BOOM * r31_k)
 	var speed_fov := clampf((hv.length() - 9.0) / 8.0, 0.0, 1.0) * 8.0
 	fov_kick = lerpf(fov_kick, speed_fov, 1.0 - exp(-4.0 * dt))
-	camera.fov = base_fov + fov_kick + extra_fov
+	camera.fov = base_fov + fov_kick + extra_fov + _c136.fov
 	# shake: smooth layered noise scaled by trauma squared (a jolt that settles, not a random jitter)
 	if shake > 0.0:
 		shake_t += dt

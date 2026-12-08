@@ -1,3 +1,4 @@
 .godot/
 *.import
 export/
+# crisp139: texture .import files with mipmaps on are force-tracked (git add -f); list them with: git ls-files "*.import"
