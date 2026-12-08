@@ -170,9 +170,9 @@ func _draw_card(cv: Control) -> void:
 	# the inspection tag hangs off the plate's lower right corner on a string
 	if u >= T_TAG:
 		var k := u - T_TAG
-		var hang := Vector2(pw * 0.5 - 150.0 * s, ph - 8.0 * s)
-		var a := 0.55 * exp(-k * 2.4) * cos(k * 7.5) - 0.08
-		a += _ease_in(clampf((u - T_OUT) / 0.3, 0, 1)) * 0.6
+		var hang := Vector2(-pw * 0.5 + 240.0 * s, ph - 8.0 * s)   # (left end: keeps the boss clear, Spencer 2026-12-07)
+		var a := -0.55 * exp(-k * 2.4) * cos(k * 7.5) + 0.06
+		a -= _ease_in(clampf((u - T_OUT) / 0.3, 0, 1)) * 0.6
 		_tag(cv, hang, a, s, u)
 	cv.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
@@ -264,7 +264,7 @@ func _plate(cv: Control, o: Vector2, sz: Vector2, s: float) -> void:
 	cv.draw_string(f_title, base + Vector2(5, 6) * s, title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.03, 0.03, 0.04, 0.9))
 	cv.draw_string(f_title, base, title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 0.8, 0.16))
 
-## The paper tag: swinging on its string from `hang` (plate space), angle a.
+## The paper tag: swinging on its string from `hang` (plate space, the plate's left end), angle a.
 func _tag(cv: Control, hang: Vector2, a: float, s: float, u: float) -> void:
 	var tw_ := 520.0 * s; var th := 238.0 * s
 	var string_l := 46.0 * s
