@@ -39,14 +39,34 @@ static func pushed_out(c, p: Dictionary) -> bool:
 static func zone_rect() -> Rect2:
 	var s = Game.story
 	if s == null: return Rect2()
-	var z: Dictionary = (s.get("zones") as Array)[s.get("index")]
+	var zs0: Array = s.get("zones")
+	var i0: int = s.get("index")
+	if i0 < 0 or i0 >= zs0.size(): return Rect2()
+	var z: Dictionary = zs0[i0]
+	if not fighting() and not OS.get_cmdline_user_args().has("--no-fix135"):          # fix135: a guard fight (e.g. the turbine piers): the guard rect Vesk stands in
+		var pl: Node3D = Game.player
+		if pl != null:
+			for g in z.get("guards", []):
+				var gr = g.get("rect")
+				if gr is Rect2 and (gr as Rect2).grow(5.0).has_point(Vector2(pl.global_position.x, pl.global_position.z)): return (gr as Rect2).grow(3.0)
+		return Rect2()
 	var r = z.get("rect")
 	return r if r is Rect2 else Rect2()
+
+## fix135 (beta pass 25): a civilian still ran between Vesk and a Roller at a docks fight that is not a "waves" zone (the turbine
+## piers' guards, a stray bot). So any live bot within 16 m of Vesk counts as a fight too, and so does a guard rect Vesk stands in.
+static func _bots_near(c, pl: Node3D) -> bool:
+	if OS.get_cmdline_user_args().has("--no-fix135"): return false
+	var pp := pl.global_position
+	for b in c.bots:
+		var dx: float = (b as Vector3).x - pp.x; var dz: float = (b as Vector3).z - pp.z
+		if dx * dx + dz * dz < 256.0 and absf((b as Vector3).y - pp.y) < 6.0: return true
+	return false
 
 ## refreshed by the crowd every ~0.25 s: fills c.d105 = { on, pl, cam_a, cam_b }
 static func refresh(c) -> void:
 	var pl: Node3D = Game.player
-	if not on() or pl == null or not fighting():
+	if not on() or pl == null or not (fighting() or _bots_near(c, pl)):
 		c.d105 = {}
 		return
 	var cam: Camera3D = c.get_viewport().get_camera_3d() if c.is_inside_tree() else null

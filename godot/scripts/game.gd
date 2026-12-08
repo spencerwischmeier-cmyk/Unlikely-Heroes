@@ -116,6 +116,7 @@ func _ready() -> void:
 	if not seeded:
 		for a in OS.get_cmdline_user_args():
 			if a == "--cam92-test": seed(92)
+			elif a == "--crowd123-test": seed(123)
 			elif a in ["--react71-test", "--inter101-test", "--weapon-test"]: seed(112)
 	if not OS.get_cmdline_user_args().has("--mem-log"): return
 	_mem_last = OS.get_static_memory_usage()
