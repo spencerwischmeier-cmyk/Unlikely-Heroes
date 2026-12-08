@@ -929,11 +929,11 @@ func _muzzle() -> Vector3:
 	if wm and wm.visible:
 		var mz: Node3D = wm.get_meta("muzzle")
 		if mz: return mz.global_position
-	var i := skel.find_bone("gun")
-	var t := skel.global_transform * skel.get_bone_global_pose(i)
+	var t := _gun_pose()
 	return t.origin + t.basis.y.normalized() * 0.42
 
 var _no_wfeel := OS.get_cmdline_user_args().has("--no-weapon-feel")
+var _dome := HeroPick.dome()
 func _combat(dt: float, wish: Vector3) -> void:
 	if combat == null: return
 	# what's under the crosshair
@@ -1161,6 +1161,8 @@ func _pose_gun_arm(dt: float, aiming: bool) -> void:
 	p += W138.arm_pitch()   # weapon138: the spring
 	if not _no_wfeel: p += minf(weapon_kick, 2.0) * 0.12   # recoil: the forearm and hand jerk up and settle
 	var dirs := [Vector3(-0.18, -0.8, 0.45).normalized(), Vector3(0.12, sin(p), cos(p)).normalized(), Vector3(0.05, sin(p), cos(p)).normalized()]
+	if _dome:   # the suit is wide: elbow out past the chest plate and turbine so the blaster shows beside him
+		dirs = [Vector3(-0.85, -0.42, 0.3).normalized(), Vector3(-0.08, sin(p), cos(p)).normalized(), Vector3(-0.02, sin(p), cos(p)).normalized()]
 	var parent_b := skel.get_bone_global_pose(skel.get_bone_parent(arm_bones[0])).basis.orthonormalized()
 	for k in 3:
 		var i: int = arm_bones[k]
@@ -1266,8 +1268,29 @@ func _animate(dt: float) -> void:
 	if apol: apol.body_post(dt)
 	if a55: a55.body_fx(dt)
 	if v130: v130.body_fx(dt)
+	if _dome and (grounded or riding): _keep_feet_up()
 	_update_weapon(dt)
 	_update_jets(dt)
+
+## Dome hero: some of his clips (the dash/slide and the end of the landing crouch) drop the hips further than his
+## short legs allow, so his boots went through the floor. While he stands on something, lift the hips by however far
+## the lowest foot has sunk below its rest height (skeleton space, so body squash and tilt don't matter). Never lowers.
+var _feet: Array[int] = []
+var _feet_rest := 0.0
+func _keep_feet_up() -> void:
+	var pv: int = bones.get("pelvis", -1)
+	if pv < 0: return
+	if _feet.is_empty():
+		_feet_rest = INF
+		for n in ["foot.L", "foot.R", "mixamorig_LeftToeBase", "mixamorig_RightToeBase", "mixamorig:LeftToeBase", "mixamorig:RightToeBase"]:
+			var i := skel.find_bone(n)
+			if i >= 0: _feet.append(i); _feet_rest = minf(_feet_rest, skel.get_bone_global_rest(i).origin.y)
+		if _feet.is_empty(): _feet.append(-1)
+	if _feet[0] < 0: return
+	var lo := INF
+	for i in _feet: lo = minf(lo, skel.get_bone_global_pose(i).origin.y)
+	var sink := _feet_rest - lo
+	if sink > 0.0: skel.set_bone_pose_position(pv, skel.get_bone_pose_position(pv) + Vector3(0, sink, 0))
 
 # ---------- weapons in hand ----------
 const WEAPON_MODELS := { arc_lancer = "res://models/wpn_lancer.glb", scatter_bloom = "res://models/wpn_scatter.glb", thump_lobber = "res://models/wpn_lobber.glb",
@@ -1292,6 +1315,7 @@ func _build_weapons() -> void:
 		_shadows(m)
 		holder.set_meta("muzzle", m.find_child("muzzle_*", true, false))
 		holder.set_meta("lv", 0)
+		if _dome: m.scale = Vector3.ONE * 1.35   # the suit's big gauntlets dwarf Vesk-sized guns
 		weapon_models[id] = holder
 	# Arc Lancer level glow: coils that brighten with each level (gold and crackling at V5)
 	lancer_fx = Node3D.new(); lancer_fx.top_level = true; lancer_fx.visible = false; body.add_child(lancer_fx)
@@ -1315,17 +1339,26 @@ func _weapon_look(holder: Node3D, id: String, lv: int) -> void:
 			mi.material_override = m
 	holder.set_meta("scale", 1.0 + 0.03 * (lv - 1) + (0.08 if lv >= 5 else 0.0))
 
+## The gun bone's world transform, built from the animated hand and the gun bone's REST offset: some clip
+## libraries carry stale sampled tracks on the non-deforming gun bone (the dome hero's put it ~22 m away).
+func _gun_pose() -> Transform3D:
+	var gb := gun_bone if gun_bone >= 0 else skel.find_bone("gun")
+	var hand := skel.get_bone_parent(gb)
+	var g := skel.get_bone_global_pose(hand) * skel.get_bone_rest(gb) if hand >= 0 else skel.get_bone_global_pose(gb)
+	return skel.global_transform * g
+
 func _update_weapon(dt: float) -> void:
 	if gun_bone < 0 or combat == null: return
 	held_weapon = combat.current
 	weapon_kick = maxf(0.0, weapon_kick - dt * (9.0 if _no_wfeel else 7.0 + 4.0 * weapon_kick))
-	var t := skel.global_transform * skel.get_bone_global_pose(gun_bone)
+	var t := _gun_pose()
 	var f := t.basis.y.normalized()
 	var up := body.global_transform.basis.y.normalized()
 	var right := up.cross(f).normalized()
 	up = f.cross(right).normalized()
 	var b := Basis(right, up, f)
 	var origin := t.origin - f * 0.07 * weapon_kick
+	if _dome: origin -= body.global_transform.basis.x.normalized() * 0.22 - body.global_transform.basis.y.normalized() * 0.08   # clear of the suit's gauntlet
 	if not _no_wfeel and weapon_kick > 0.01:
 		b = b.rotated(right, -0.1 * minf(weapon_kick, 2.0))   # the muzzle flips up a touch
 	var w138 := W138.gun(b, origin, right, f)

@@ -75,7 +75,7 @@ def finish(arm, out, keep_mesh=True, gun=True):
         bpy.ops.object.mode_set(mode='EDIT')
         eb = arm.data.edit_bones; hand = eb['RightHand']
         g = eb.new('gun'); g.parent = hand
-        g.head = hand.head + (hand.tail - hand.head) * 0.6
+        g.head = hand.head + (hand.tail - hand.head).normalized() * 10.0   # Meshy's hand tail is ~37 m long: use a fixed 10 cm
         g.tail = g.head + (hand.tail - hand.head).normalized() * 12.0; g.roll = hand.roll; g.use_deform = False
         bpy.ops.object.mode_set(mode='OBJECT')
     for a in A:
@@ -95,6 +95,8 @@ def finish(arm, out, keep_mesh=True, gun=True):
     bpy.ops.export_scene.gltf(filepath=out, export_format='GLB', export_animation_mode='ACTIONS', export_force_sampling=True,
                               export_anim_single_armature=True, export_skins=True)
 
+# after building, run art/meshy/hero_dome_fix_gun.py on both glbs (drops sampled gun tracks so clips keep the palm rest)
+# and art/meshy/hero_dome_fix_weights.py on hero_dome.glb (turbine jetpack skinned to the chest, not the arms)
 # 1) the model with its gameplay clips (same renames and trims as build_vesk.py)
 arm = load(['anim_set1.glb', 'anim_set2.glb'])
 A = bpy.data.actions

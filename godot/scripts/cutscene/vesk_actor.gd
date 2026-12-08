@@ -141,6 +141,8 @@ func hold_mug(on: bool) -> void:
 	if on and mug == null and sk:
 		var ba := BoneAttachment3D.new(); ba.bone_name = "gun"; sk.add_child(ba)
 		mug = Node3D.new(); ba.add_child(mug)
+		var ks: float = sk.global_transform.basis.get_scale().x
+		if ks > 0.0 and ks < 0.5: mug.scale = Vector3.ONE * (global_transform.basis.get_scale().x / ks)   # cm-scale rigs (dome hero)
 		var c := CylinderMesh.new(); c.top_radius = 0.06; c.bottom_radius = 0.055; c.height = 0.12
 		var mi := MeshInstance3D.new(); mi.mesh = c; mi.material_override = M.std(Color(0.95, 0.55, 0.2), 0.0, 0.4); mug.add_child(mi)
 		var h := TorusMesh.new(); h.inner_radius = 0.025; h.outer_radius = 0.045
