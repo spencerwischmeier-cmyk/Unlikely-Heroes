@@ -62,9 +62,12 @@ func _glow(c: Color, e: float) -> StandardMaterial3D:
 static func fire(id: String, muzzle: Vector3, dir: Vector3, lv: int, kind: String) -> void:
 	if I != null: I._fire(id, muzzle, dir, lv, kind)
 
-## Size wobble for the muzzle flash.
-static func flash_var() -> float:
-	return randf_range(0.9, 1.15) if I != null else 1.0
+## Size wobble for the muzzle flash. fix142: the plain Arc Lancer flash is 40 % smaller (the bloom was bigger than the forearm);
+## `--no-fix142-muzzle` gives the old size back.
+static func flash_var(id := "", kind := "") -> float:
+	if I == null: return 1.0
+	var k := 0.6 if id == "arc_lancer" and kind == "" and not OS.get_cmdline_user_args().has("--no-fix142-muzzle") else 1.0
+	return randf_range(0.9, 1.15) * k
 
 ## The weapon's transform with the spring layered on. `b` is its basis (x right, y up, z forward along the barrel).
 static func gun(b: Basis, origin: Vector3, right: Vector3, f: Vector3) -> Transform3D:

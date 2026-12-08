@@ -155,7 +155,7 @@ func on_fire(id: String, muzzle: Vector3, dir: Vector3, lv: int, kind := "", pro
 	var f: Dictionary = flashes[id]
 	_paint_flash(f, c, gold, vent)
 	var size: float = FLASH[id] * (0.8 + 0.1 * lv + (0.2 if gold else 0.0)) * (2.4 if vent else (1.4 if kind == "locked" else 1.0))
-	size *= W138.flash_var()
+	size *= W138.flash_var(id, kind)
 	f.size = size; f.t = 0.0; f.dur = 0.11 if vent else (0.08 if id == "scatter_bloom" else 0.055)
 	var r: Node3D = f.root
 	r.visible = true
