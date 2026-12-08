@@ -143,7 +143,7 @@ static func mat(n: String) -> Material:
 		"plaster": m = M.std(Color(0.96, 0.88, 0.74), 0.0, 0.85)
 		"wood": m = M.wood(Color(1.0, 0.95, 0.9))
 		"wood_dark": m = M.wood(Color(0.6, 0.48, 0.4))
-		"brass": m = M.brass()
+		"brass", "brass_top", "brass_bot": m = M.brass()   # (life147 swings a lantern's two caps with its body: their own materials)
 		"iron": m = M.metal(Color(0.24, 0.26, 0.29))
 		"terracotta": m = M.paint(Color(0.82, 0.42, 0.28))
 		"teal": m = M.paint(Color(0.2, 0.56, 0.58))
@@ -323,8 +323,8 @@ static func rope(a: Vector3, b: Vector3, sag := 0.6, segs := 8, r := 0.025) -> A
 ## a paper lantern: glowing body with brass caps
 static func lantern(pos: Vector3, s := 1.0, kind := "lantern") -> void:
 	add(sphere_mesh(), mat(kind), tf(pos, Vector3(0.34, 0.42, 0.34) * s), false)
-	add(cyl_mesh(8), mat("brass"), tf(pos + Vector3(0, 0.21 * s, 0), Vector3(0.18, 0.06, 0.18) * s), false)
-	add(cyl_mesh(8), mat("brass"), tf(pos - Vector3(0, 0.21 * s, 0), Vector3(0.14, 0.05, 0.14) * s), false)
+	add(cyl_mesh(8), mat("brass_top"), tf(pos + Vector3(0, 0.21 * s, 0), Vector3(0.18, 0.06, 0.18) * s), false)
+	add(cyl_mesh(8), mat("brass_bot"), tf(pos - Vector3(0, 0.21 * s, 0), Vector3(0.14, 0.05, 0.14) * s), false)
 
 ## a string of lanterns between two points
 static func lantern_string(a: Vector3, b: Vector3, sag := 0.7, every := 1.6) -> void:
