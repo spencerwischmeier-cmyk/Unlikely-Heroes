@@ -32,12 +32,32 @@ def dup_range(src, name, f0, f1):
         for k in fc.keyframe_points: k.co[0] -= f0; k.handle_left[0] -= f0; k.handle_right[0] -= f0
     return a
 
+def sink_brows():
+    # The sculpted fur brow ridges would poke through the animated 3D brows (godot/scripts/chars/hero_face.gd):
+    # push them back into the forehead. Ellipses in rest-pose world metres (Blender axes: front = -Y).
+    from mathutils import Vector
+    for o in bpy.data.objects:
+        if o.type != 'MESH' or not o.material_slots: continue
+        mw = o.matrix_world; inv = mw.inverted()
+        n = 0
+        for v in o.data.vertices:
+            w = mw @ v.co
+            if w.y > -0.28: continue
+            f = 0.0
+            for cx in (-0.0925, 0.0925):
+                d = ((w.x - cx) / 0.085) ** 2 + ((w.z - 1.4525) / 0.05) ** 2
+                if d < 1.0: f = max(f, (1.0 - d) ** 0.6)
+            if f > 0.0:
+                v.co = inv @ (w + Vector((0, 0.03 * f, 0))); n += 1
+        print('sunk brow verts', n)
+
 def load(files):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=D + '/rigged.glb')
     for o in list(bpy.data.objects):
         if o.type not in ('ARMATURE', 'MESH') or (o.type == 'MESH' and not o.material_slots): bpy.data.objects.remove(o)
     arm = [o for o in bpy.data.objects if o.type == 'ARMATURE'][0]
+    sink_brows()
     base = set(bpy.data.actions)
     for f in files:
         before = set(bpy.data.objects)

@@ -14,7 +14,7 @@ const EYE_SH := preload("res://scripts/chars/hero_eye.gdshader")
 const LID_SH := preload("res://scripts/chars/hero_lid.gdshader")
 const EYE_C := [Vector3(-0.074, 1.3775, 0.326), Vector3(0.0715, 1.3775, 0.326)]   # eyeball centres (behind the painted whites)
 const EYE_R := Vector3(0.05, 0.039, 0.027)
-const BROW_C := [Vector3(-0.092, 1.452, 0.352), Vector3(0.092, 1.452, 0.352)]
+const BROW_C := [Vector3(-0.094, 1.452, 0.376), Vector3(0.094, 1.452, 0.376)]   # in front of the fur brow ridges
 const FUR := Color(0.36, 0.44, 0.53)
 
 # per mood: brow lift (m), brow inner raise (radians, + = worried), upper lid (0 open..1 shut), lower lid (0..1),
@@ -70,7 +70,8 @@ func _ready() -> void:
 		l.material_override = lm; lids.append(lm); l.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(l)
 		var b := Node3D.new(); b.position = BROW_C[i]; add_child(b); brows.append(b)
 		var bm := MeshInstance3D.new(); bm.mesh = _brow_mesh(side); b.add_child(bm)
-		var mat := StandardMaterial3D.new(); mat.albedo_color = Color(0.95, 0.95, 0.93); mat.roughness = 1.0
+		var mat := StandardMaterial3D.new(); mat.albedo_color = Color(0.9, 0.9, 0.88); mat.roughness = 1.0
+		mat.vertex_color_use_as_albedo = true
 		mat.rim_enabled = true; mat.rim = 0.4; mat.rim_tint = 0.3
 		bm.material_override = mat; bm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
@@ -81,18 +82,22 @@ func _brow_mesh(side: float) -> ArrayMesh:
 	var pts: Array[Vector3] = []
 	for k in n + 1:
 		var u := float(k) / n            # 0 inner .. 1 outer
-		var x := lerpf(-0.064, 0.066, u) * side
+		var x := lerpf(-0.07, 0.072, u) * side
 		var y := 0.012 * sin(u * PI) - 0.006 * u + 0.004 * sin(u * 23.0) * (1.0 - u)
-		var z := -0.55 * pow(x + 0.092 * side, 2.0) * 0.0 - 0.18 * x * x * 0.0 - 0.02 * u * u
+		var z := -0.035 * u * u
 		pts.append(Vector3(x, y, z))
 	for k in n + 1:
 		var u := float(k) / n
-		var th := lerpf(0.022, 0.01, u) * (1.0 + 0.12 * sin(u * 31.0))
-		var dp := lerpf(0.022, 0.011, u)
+		var th := lerpf(0.027, 0.013, u) * (1.0 + 0.12 * sin(u * 31.0))
+		var dp := lerpf(0.026, 0.013, u)
 		for j in ring + 1:
 			var a := TAU * j / ring
 			var p := pts[k] + Vector3(0, sin(a) * th, cos(a) * dp)
 			st.set_normal(Vector3(0, sin(a), cos(a)).normalized())
+			# soft shading baked in: lit on top, shadowed underneath, tufts slightly darker toward the outer end
+			var sh := 0.62 + 0.38 * (0.5 + 0.5 * sin(a)) * (0.85 + 0.15 * cos(a))
+			sh *= 1.0 - 0.12 * u + 0.05 * sin(u * 40.0 + a * 3.0)
+			st.set_color(Color(sh, sh, sh * 1.02))
 			st.add_vertex(p)
 	for k in n:
 		for j in ring:

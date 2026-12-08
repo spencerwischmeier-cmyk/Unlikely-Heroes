@@ -1,5 +1,5 @@
 # Paints the pilot's painted brows out of hero_dome.glb's base colour (step 2; mask from hero_dome_brows_mask.py, pip bpy).
-# Run: python3 -I hero_dome_brows_paint.py <glb with brows> <out glb>   (reads /tmp/nh/browmask.npy)
+# Run: python3 -I hero_dome_brows_paint.py <glb with brows> <out glb>   (reads /tmp/nh/browmask.npy). Order: build_hero_dome.py -> glb_reencode.py 2048 -> hero_dome_brows_mask.py -> this; then delete godot/models/hero_dome_Image_* and reimport.
 import json,struct,io,sys,numpy as np,cv2
 from PIL import Image
 src=sys.argv[1]; dst=sys.argv[2]
