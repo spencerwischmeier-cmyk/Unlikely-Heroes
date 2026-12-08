@@ -35,6 +35,7 @@ const CHOICES := {
 	vsync = ["OFF", "ON", "ADAPTIVE", "SMOOTH"],
 	fps_cap = ["UNLIMITED", "30", "60", "90", "120", "144", "165", "240"],
 	cam_dist = ["CLOSE", "NORMAL", "FAR"],
+	pad_icons = ["AUTO", "PLAYSTATION", "XBOX"],
 }
 const SCALES := [0.5, 0.67, 0.75, 0.85, 1.0, 1.25, 1.5]
 const FPS_CAPS := [0, 30, 60, 90, 120, 144, 165, 240]
@@ -53,6 +54,7 @@ const DEFAULTS := {
 	gfx_preset = 3, shadows = 3, aa = 5, render_scale = 4, upscaler = 0, gi = 2, ao = 2, vfog = 1, ssr = 1, bloom = 1, aniso = 4, lod = 2,
 	window_mode = 0, window_size = "1600x900", vsync = 3, fps_cap = 0, brightness = 100.0, show_fps = false,
 	pad_look = 100.0, invert_x = false, fov = 58.0, cam_dist = 1, recenter = true, bg_audio = true,
+	pad_icons = 0, vibration = true, pad_deadzone = 20.0,
 }
 
 ## what the right-hand panel says about the focused row: [description, performance cost ("" = none)]
@@ -77,6 +79,9 @@ const INFO := {
 	show_fps = ["Shows the frame rate in the top corner.", ""],
 	look = ["How fast the camera turns with the mouse.", ""],
 	pad_look = ["How fast the camera turns with the right stick.", ""],
+	pad_icons = ["The button pictures in prompts. AUTO shows PlayStation shapes with a PlayStation controller and Xbox letters with anything else.", ""],
+	vibration = ["Controller rumble on hits, slams, explosions and big boss moments.", ""],
+	pad_deadzone = ["How far a stick must move before it counts. Raise it if the camera or Vesk drifts with the sticks at rest.", ""],
 	invert_x = ["Turns the camera the other way left and right.", ""],
 	invert_y = ["Up looks down, down looks up.", ""],
 	aim_assist = ["Controller only: the view slows over a bot and leans onto it while you fire.", ""],
@@ -102,8 +107,9 @@ const BINDS := [
 	["hook", "USE / GRAPPLE", ["hook", "interact"]], ["dodger_ping", "DODGER PING", ["dodger_ping"]],
 	["weapon_wheel", "WEAPON WHEEL", ["weapon_wheel"]], ["weapon_next", "NEXT WEAPON", ["weapon_next"]], ["weapon_prev", "PREVIOUS WEAPON", ["weapon_prev"]],
 	["weapon_1", "WEAPON 1", ["weapon_1"]], ["weapon_2", "WEAPON 2", ["weapon_2"]], ["weapon_3", "WEAPON 3", ["weapon_3"]], ["weapon_4", "WEAPON 4", ["weapon_4"]],
+	["aim", "AIM / STRAFE", ["aim"]], ["cam_center", "CAMERA BEHIND", ["cam_center"]],
 ]
-## the controller button shown beside each row (not rebindable yet)
+## the controller button shown beside each row before pad48 (`--old-pad`); now scripts/pad.gd owns the pad column
 const PAD := { move_forward = "L-STICK", move_back = "L-STICK", move_left = "L-STICK", move_right = "L-STICK", jump = "A", dash = "B",
 	fire = "RT", melee = "X", hook = "Y", dodger_ping = "RB", weapon_wheel = "LB", weapon_next = "D-PAD >", weapon_prev = "D-PAD <",
 	weapon_1 = "-", weapon_2 = "-", weapon_3 = "-", weapon_4 = "-" }
@@ -153,6 +159,13 @@ static func apply(s: Dictionary, tree: SceneTree) -> void:
 	_apply_graphics(s, tree)
 
 static func _apply_camera(s: Dictionary) -> void:
+	# pad48: controller rows
+	var Pad := preload("res://scripts/pad.gd")
+	Pad.style = int(s.get("pad_icons", 0))
+	Pad.vibration = bool(s.get("vibration", true)) and not OS.get_cmdline_user_args().has("--no-rumble")
+	var dz := clampf(float(s.get("pad_deadzone", 20.0)) / 100.0, 0.05, 0.5)
+	for a in ["move_forward", "move_back", "move_left", "move_right", "look_left", "look_right", "look_up", "look_down"]:
+		if InputMap.has_action(a): InputMap.action_set_deadzone(a, dz * (0.75 if a.begins_with("look") else 1.0))   # 20% = the tuned 0.2 move / 0.15 look
 	var c = Game.cam
 	if c == null: return
 	if "base_fov" in c: c.base_fov = float(s.fov)
@@ -241,6 +254,7 @@ static func _kb_events(action: String) -> Array:
 
 ## remember how the game set each action up, before any of the player's bindings go on
 static func capture_defaults() -> void:
+	preload("res://scripts/pad.gd").ensure_actions()
 	for b in BINDS:
 		for a in b[2]:
 			if not _defaults.has(a) and InputMap.has_action(a): _defaults[a] = _kb_events(a).map(func(e): return enc(e))

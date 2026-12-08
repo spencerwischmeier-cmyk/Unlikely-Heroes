@@ -140,6 +140,12 @@ static func text(ci: CanvasItem, f: Font, pos: Vector2, s: String, size: int, co
 ## A button glyph: a coloured face button for pad letters A/B/X/Y when `pad`, else a keyboard key cap.
 static func keycap(ci: CanvasItem, c: Vector2, key: String, pad: bool, alpha := 1.0) -> float:
 	var f := head_font()
+	if pad:
+		key = preload("res://scripts/pad.gd").restyle(key)
+		if key in ["A", "B", "X", "Y"] and preload("res://scripts/pad.gd").ps():
+			_ps_face(ci, c, key, alpha); return 36.0
+		if key.begins_with("DPAD_"):
+			_dpad(ci, c, key.substr(5), alpha); return 36.0
 	if pad and key in ["A", "B", "X", "Y"]:
 		var col: Color = {"A": Color(0.35, 0.85, 0.35), "B": Color(0.95, 0.35, 0.3), "X": Color(0.3, 0.6, 1.0), "Y": Color(1.0, 0.8, 0.2)}[key]
 		ci.draw_circle(c + Vector2(0, 3), 17, Color(0, 0, 0, 0.35 * alpha), true, -1, true)
@@ -156,6 +162,35 @@ static func keycap(ci: CanvasItem, c: Vector2, key: String, pad: bool, alpha := 
 	ci.draw_colored_polygon(rrect(Rect2(r.position, r.size - Vector2(0, 5)), 7), _fade(Color(0.96, 0.97, 1.0), alpha))
 	text(ci, f, c + Vector2(0, 6), key, 20, Color(0.08, 0.1, 0.18), 1, 0, alpha)
 	return w
+
+## PlayStation face button (pad48): dark round cap with the cross / circle / square / triangle in its colour
+static func _ps_face(ci: CanvasItem, c: Vector2, key: String, alpha: float) -> void:
+	var col: Color = {"A": Color(0.55, 0.7, 1.0), "B": Color(1.0, 0.42, 0.45), "X": Color(1.0, 0.55, 0.85), "Y": Color(0.35, 0.9, 0.75)}[key]
+	ci.draw_circle(c + Vector2(0, 3), 17, Color(0, 0, 0, 0.35 * alpha), true, -1, true)
+	ci.draw_circle(c, 17, _fade(INK, alpha), true, -1, true)
+	ci.draw_circle(c, 14.5, _fade(Color(0.12, 0.14, 0.2), alpha), true, -1, true)
+	var k := _fade(col, alpha)
+	match key:
+		"A":
+			ci.draw_line(c + Vector2(-6.5, -6.5), c + Vector2(6.5, 6.5), k, 3.2, true)
+			ci.draw_line(c + Vector2(6.5, -6.5), c + Vector2(-6.5, 6.5), k, 3.2, true)
+		"B": ci.draw_arc(c, 7.5, 0, TAU, 28, k, 3.0, true)
+		"X": ci.draw_rect(Rect2(c - Vector2(6.5, 6.5), Vector2(13, 13)), k, false, 3.0, true)
+		"Y":
+			var pts := PackedVector2Array([c + Vector2(0, -8.5), c + Vector2(8, 5.5), c + Vector2(-8, 5.5), c + Vector2(0, -8.5)])
+			ci.draw_polyline(pts, k, 3.0, true)
+
+## a D-pad cap with one arm lit (dir: UP, DOWN, LEFT, RIGHT)
+static func _dpad(ci: CanvasItem, c: Vector2, dir: String, alpha: float) -> void:
+	ci.draw_circle(c + Vector2(0, 3), 17, Color(0, 0, 0, 0.35 * alpha), true, -1, true)
+	ci.draw_circle(c, 17, _fade(INK, alpha), true, -1, true)
+	ci.draw_circle(c, 14.5, _fade(Color(0.12, 0.14, 0.2), alpha), true, -1, true)
+	var arms := { UP = Vector2(0, -1), DOWN = Vector2(0, 1), LEFT = Vector2(-1, 0), RIGHT = Vector2(1, 0) }
+	for d in arms:
+		var v: Vector2 = arms[d]
+		var r := Rect2(c + v * 5.5 - Vector2(3.6, 3.6) - (Vector2(absf(v.x), absf(v.y)) * 1.6), Vector2(7.2, 7.2) + Vector2(absf(v.x), absf(v.y)) * 3.2)
+		ci.draw_rect(r, _fade(Color(1.0, 0.85, 0.35) if d == dir else Color(0.55, 0.6, 0.7), alpha), true)
+	ci.draw_rect(Rect2(c - Vector2(3.6, 3.6), Vector2(7.2, 7.2)), _fade(Color(0.55, 0.6, 0.7), alpha), true)
 
 # ---------------------------------------------------------------- icons
 

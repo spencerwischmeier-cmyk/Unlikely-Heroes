@@ -31,7 +31,8 @@ static func device() -> String:
 
 static func pick(v: Dictionary, dev := "") -> String:
 	if dev == "": dev = device()
-	return v.get(dev, v.get("kb", ""))
+	var s: String = v.get(dev, v.get("kb", ""))
+	return preload("res://scripts/pad.gd").fill(s) if dev == "pad" else s   # pad48: "{jump}" -> the button it is on now
 
 ## the level's watcher (made on first use)
 static func watch(L: Node, l: Label3D, v: Dictionary) -> void:

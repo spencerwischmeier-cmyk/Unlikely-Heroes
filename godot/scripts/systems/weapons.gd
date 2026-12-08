@@ -1,6 +1,6 @@
 extends Node
-## Weapon switching: number keys 1-4, mouse wheel / D-pad left-right to cycle, and the weapon wheel
-## (hold Q or pad LB): time slows down while it is open, point with the mouse or a stick and let go
+## Weapon switching: number keys 1-4 / D-pad, mouse wheel to cycle, and the weapon wheel
+## (hold Q or pad Triangle; a tap goes back to the last weapon, see pad48 below): time slows down while it is open, point with the mouse or a stick and let go
 ## to equip. Weapons you don't own yet show as locked. Combat (combat.gd) owns the weapons themselves.
 ## Input actions are added at runtime when the project doesn't define them.
 ## Debug: --all-weapons unlocks every weapon (combat.gd), --wheel holds the wheel open (screenshots),
@@ -21,6 +21,14 @@ var sel := -1
 var point := Vector2.ZERO
 var hold_debug := false
 var t := 0.0
+## pad48 (controller pass 2026-12-08): the wheel button (pad Triangle / Q) is a quick swap when tapped, back to the
+## last weapon, and opens the wheel once held QUICK s. Touch keeps its own hold timing; `--old-pad` opens at once.
+const QUICK := 0.2
+var wheel_held := -1.0      # real seconds the wheel button has been down (-1 = up)
+var last_weapon := ""
+var _seen_weapon := ""
+var _wheel_down_ms := 0
+var _quick_force := 0       # test: 1 = act as if the button is down, -1 = up, 0 = read the input
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -106,7 +114,19 @@ func _process(dt: float) -> void:
 	if not open:
 		if Input.is_action_just_pressed("weapon_next"): c.cycle(1)
 		if Input.is_action_just_pressed("weapon_prev"): c.cycle(-1)
-	var want := Input.is_action_pressed("weapon_wheel") or hold_debug
+	if c.current != _seen_weapon:
+		if _seen_weapon != "": last_weapon = _seen_weapon
+		_seen_weapon = c.current
+	var down := Input.is_action_pressed("weapon_wheel") if _quick_force == 0 else _quick_force > 0
+	var want := down or hold_debug
+	if not preload("res://scripts/pad.gd").old() and not preload("res://scripts/device.gd").touch() and not hold_debug:
+		if down:
+			if wheel_held < 0.0: _wheel_down_ms = Time.get_ticks_msec()
+			wheel_held = (Time.get_ticks_msec() - _wheel_down_ms) / 1000.0   # real time: hit-stop slow-mo can't stretch it
+		elif wheel_held >= 0.0:
+			if not open and wheel_held < QUICK: _quick_swap()
+			wheel_held = -1.0
+		want = down and (open or wheel_held >= QUICK)
 	if want and not open: _open()
 	elif open and not want: _close(true)
 	if open:
@@ -124,6 +144,32 @@ func _process(dt: float) -> void:
 			sel = new_sel; sel_rt = _rt(); Snd.play("ui_move", -10, 0.0, 0.0)
 		wheel.queue_redraw()
 		veil.queue_redraw()
+
+## a tap of the wheel button: back to the weapon before this one
+func _quick_swap() -> void:
+	var c := Game.combat
+	if last_weapon == "" or last_weapon == c.current or not c.usable(last_weapon):
+		if Game.hud and Game.hud.has_method("toast_small"): Game.hud.toast_small("HOLD FOR THE WEAPON WHEEL", Color(0.7, 0.8, 0.9))
+		return
+	c.equip(last_weapon)
+
+## --pad-test: a tap swaps back, a hold opens the wheel. Returns "" or what failed.
+func _quick_test() -> String:
+	var c := Game.combat
+	var owned: Array = c.ORDER.filter(func(id): return c.usable(id))
+	if owned.size() < 2: return ""   # nothing to swap between in this save
+	c.equip(owned[0]); await get_tree().process_frame
+	c.equip(owned[1]); await get_tree().process_frame
+	_quick_force = 1; await get_tree().create_timer(0.06, true, false, true).timeout
+	_quick_force = -1; await get_tree().process_frame; await get_tree().process_frame
+	var r := ""
+	if c.current != owned[0]: r = "tap swap (%s, wanted %s)" % [c.current, owned[0]]
+	_quick_force = 1; await get_tree().create_timer(0.4, true, false, true).timeout
+	if not open: r += " hold opens wheel (held %.2f, ts %.2f, blocked %s)" % [wheel_held, Engine.time_scale, _blocked()]
+	_quick_force = -1; await get_tree().process_frame; await get_tree().process_frame
+	_quick_force = 0
+	if open: r += " wheel closes"
+	return r.strip_edges()
 
 func _input(e: InputEvent) -> void:
 	if not open: return
@@ -316,6 +362,7 @@ func _draw_wheel() -> void:
 		# slot key (keyboard) beside the badge, level chip under it
 		var side := Vector2(-dir.y, dir.x)
 		if not pad: HD.keycap(ci, bc + side * -(bs + 30) + dir * 4.0, str(i + 1), false, 0.9 * appear)
+		elif not preload("res://scripts/pad.gd").old(): HD.keycap(ci, bc + side * -(bs + 30) + dir * 4.0, preload("res://scripts/pad.gd").btn("weapon_%d" % (i + 1)), true, 0.9 * appear)
 		if owned:
 			var lv: int = c.level(id)
 			var maxed := lv >= 5
@@ -374,7 +421,7 @@ func _draw_wheel() -> void:
 	var kw := 36.0
 	var hr2 := Rect2(O.x - (hw + kw + 40) / 2, hy - 20, hw + kw + 40, 40)
 	HD.panel(ci, hr2, Color(0.45, 0.95, 1.0), 12, 0.12, 0.95)
-	HD.keycap(ci, Vector2(hr2.position.x + 12 + kw / 2, hy), "LB" if pad else preload("res://scripts/pc_settings.gd").label("weapon_wheel", "Q"), false)
+	HD.keycap(ci, Vector2(hr2.position.x + 12 + kw / 2, hy), preload("res://scripts/pad.gd").btn("weapon_wheel") if pad else preload("res://scripts/pc_settings.gd").label("weapon_wheel", "Q"), pad)
 	HD.text(ci, font, Vector2(hr2.position.x + 24 + kw, hy + 7), hint, 18, Color(0.9, 0.97, 1.0), 0, 5)
 	# the picked weapon's secondary (combat.gd SECONDARY): its name and how to do it, under the hint
 	if sel >= 0 and "SECONDARY" in c and c.usable(c.ORDER[sel]) and not c.sec_off.has(c.ORDER[sel]):
