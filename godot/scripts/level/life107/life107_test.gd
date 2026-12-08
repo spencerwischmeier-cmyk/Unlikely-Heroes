@@ -10,6 +10,7 @@ var D: Node3D
 var _fails := 0
 var sampling := false
 var last_yaw := {}
+var last_fr := {}
 var last_pos := {}
 var last_v := {}
 var worst_turn := 0.0
@@ -28,27 +29,36 @@ func _process(dt0: float) -> void:
 	var dt := minf(dt0, 0.05)
 	if dt <= 0.0: return
 	maxmods = maxi(maxmods, D.n_mod)
+	var fr: int = Engine.get_process_frames()
 	var sn: bool = D.stats.snaps != last_snaps
 	last_snaps = D.stats.snaps
 	if sn:
 		last_yaw.clear(); last_v.clear()
 	for r in D.rigs:
-		if r.p == null or not is_instance_valid(r.n) or r.d > minf(30.0, D.far_r * 0.9) * minf(30.0, D.far_r * 0.9) or not (r.n as Node3D).visible or absf((r.n as Node3D).global_position.y - Game.player.global_position.y) > 24.0: continue
+		if r.p == null or not is_instance_valid(r.n) or r.d > minf(30.0, D.far_r * 0.9) * minf(30.0, D.far_r * 0.9) or not (r.n as Node3D).visible or absf((r.n as Node3D).global_position.y - Game.player.global_position.y) > 24.0:
+			# out of the sampled range: forget the old sample, or someone who turned while away (a person hovering at the 30 m edge)
+			# reads as one frame of turning against a stale yaw
+			if is_instance_valid(r.n):
+				var oid: int = (r.n as Node3D).get_instance_id()
+				last_yaw.erase(oid); last_v.erase(oid); last_fr.erase(oid)
+			continue
 		var n: Node3D = r.n
 		var id: int = n.get_instance_id()
+		if last_yaw.has(id) and last_fr.get(id, -9) != fr - 1:
+			last_yaw.erase(id); last_v.erase(id)    # not sampled last frame (paused, sleeping): the old yaw is no reference
 		if last_yaw.has(id):
 			var lp: Vector3 = last_pos[id]
 			var jumped: bool = (n.position - lp).length() > 1.4
 			var rate: float = absf(angle_difference(last_yaw[id], n.rotation.y)) / dt
 			if not jumped and rate > worst_turn:
 				worst_turn = rate
-				if rate > 8.0: print("[life107-test] spike %.1f dt %.4f kind %s state %s sy %.2f tgt %.2f om %.2f rot %.2f last %.2f py %.2f d %.1f moving %s" % [rate, dt, r.kind, r.p.state, r.sy, r.tgt, r.om, n.rotation.y, last_yaw[id], r.p.yaw, sqrt(r.d), r.moving])
+				if rate > 8.0: print("[life107-test] spike %.1f dt %.4f kind %s state %s sy %.2f tgt %.2f om %.2f rot %.2f last %.2f py %.2f d %.1f moving %s path %s clip %s pos %s lastpos %s frame %d" % [rate, dt, r.kind, r.p.state, r.sy, r.tgt, r.om, n.rotation.y, last_yaw[id], r.p.yaw, sqrt(r.d), r.moving, n.get_path(), r.clip, n.position, lp, Engine.get_process_frames()])
 			if not jumped and r.p.state == "walk":
 				var v: float = Vector2(n.position.x - lp.x, n.position.z - lp.z).length() / dt
 				if last_v.has(id): accs.append(absf(v - last_v[id]) / dt)
 				last_v[id] = v
 			if jumped: last_v.erase(id)
-		last_yaw[id] = n.rotation.y; last_pos[id] = n.position
+		last_yaw[id] = n.rotation.y; last_pos[id] = n.position; last_fr[id] = fr
 		if r.p.state == "walk" and D.REFS.has(r.p.anim) and r.v > 1.0:
 			var want: float = r.v / (D.REFS[r.p.anim] * maxf(n.scale.x, 0.5) * r.stride)
 			slide_n += 1
