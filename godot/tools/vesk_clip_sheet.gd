@@ -7,7 +7,7 @@ extends SceneTree
 var out := "/tmp/vesk_sheet.png"
 var clips := PackedStringArray(["idle"])
 var count := 6
-var lib_path := "res://models/vesk_moves.res"
+var lib_path: String = preload("res://scripts/hero_pick.gd").moves()
 var yaw := PI * 0.5
 var frame := 0
 
@@ -28,7 +28,7 @@ func _initialize() -> void:
 	var gap := 1.25
 	for row in clips.size():
 		for k in count:
-			var h: Node3D = load("res://models/vesk.glb").instantiate()
+			var h: Node3D = load(preload("res://scripts/hero_pick.gd").model()).instantiate()
 			r3.add_child(h)
 			h.position = Vector3((k - (count - 1) * 0.5) * gap, -row * 2.0, 0)
 			h.rotation.y = yaw
