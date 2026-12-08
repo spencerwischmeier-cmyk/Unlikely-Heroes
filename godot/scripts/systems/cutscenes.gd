@@ -210,6 +210,10 @@ func wait(t: float) -> void:
 			ct += d; seek -= d; _eval()
 			if not still_at.is_empty() and ct >= still_at[0] - 0.0001:
 				still_at.pop_front()
+				if rehearsing:
+					if loading: loading.progress = 0.15 + 0.8 * clampf(ct / rehearse_len, 0.0, 1.0)
+					for i in 2: _apply(0.0); await get_tree().process_frame
+					continue
 				for i in 8: _apply(0.0); await get_tree().process_frame
 				get_viewport().get_texture().get_image().save_png("%s/%s_%05.1f.png" % [start_args["cut-stills"], playing, ct])
 		else:
@@ -234,13 +238,89 @@ func say(id: String, gap := 0.45) -> void:
 	await wait(l + gap)
 
 func fx(f: Callable) -> void:
-	if not ffwd(): f.call()
+	if not ffwd() or rehearsing: f.call()
 
 # ---------------------------------------------------------------- camera language
 var still_at: Array = []   # --cut-stills: clock times still to save
 
+# ---------------------------------------------------------------- preroll (2026-12-08)
+## Between New Game and the opening, a loading screen covers a silent rehearsal of the scene: it runs at full
+## speed and draws every shot once, so models, voices, materials, shaders and effects are all loaded and compiled
+## before the real take. Then the level is put back exactly as it was and the scene plays without hitches.
+## `--no-preroll` plays it straight away (the old way); `--preroll-log` prints timings.
+const LoadingScreen := preload("res://scripts/cinema/loading_screen.gd")
+var preroll_on := not OS.get_cmdline_user_args().has("--no-preroll")
+var rehearsing := false
+var rehearse_len := 120.0
+var loading: CanvasLayer
+
+func _preroll(id: String) -> void:
+	var t0 := Time.get_ticks_msec()
+	var plog := OS.get_cmdline_user_args().has("--preroll-log")
+	if plog: print("[preroll] start (paused %s) frame %d time_scale %.2f" % [get_tree().paused, Engine.get_frames_drawn(), Engine.time_scale])
+	loading = LoadingScreen.new(); get_tree().root.add_child(loading)
+	loading.progress = 0.02
+	# the level's background mesh merge must be finished first, or it rebuilds pieces under the scene
+	var bt: Node = null
+	for c in Game.main.get_children():
+		if c.get_script() and String(c.get_script().resource_path).ends_with("zzz_batcher.gd"): bt = c
+	var wt := 0.0
+	while bt and not bt.get("done") and wt < 45.0:
+		await get_tree().process_frame; wt += get_process_delta_time()
+		loading.progress = minf(0.12, 0.02 + wt * 0.01)
+	loading.progress = 0.15
+	if plog: print("[preroll] batcher ready after %d ms" % (Time.get_ticks_msec() - t0))
+	# snapshot what a scene may move in the level (the chair it knocks over ...) and the player
+	var snap := []
+	if Game.level:
+		for n in Game.level.get_children():
+			if n is Node3D: snap.append([n, n.transform, n.visible])
+	var muted := []
+	for b in ["SFX", "World", "Voice", "Amb"]:
+		var bi := AudioServer.get_bus_index(b)
+		if bi >= 0 and not AudioServer.is_bus_mute(bi): AudioServer.set_bus_mute(bi, true); muted.append(bi)
+	var kp0 := keep_props.size()
+	rehearsing = true; seek = 1e6; still_at.clear()
+	scene = load(scene_path(id)).new()
+	scene.C = self
+	if cine42 and scene.has_method("dress"):
+		stage = MovieSet.new(); Game.main.add_child(stage)
+		scene.dress(stage); stage.show_set(); _rig_make()
+	await scene.run()
+	if plog: print("[preroll] rehearsal of %s done at t=%.1f after %d ms (bar %.2f shown %.2f)" % [id, ct, Time.get_ticks_msec() - t0, loading.progress, loading.get("_shown")])
+	# strike the rehearsal
+	tracks.clear(); still_at.clear()
+	if scene and scene.has_method("cleanup"): scene.cleanup()
+	scene = null
+	for a in actors: if is_instance_valid(a): a.queue_free()
+	while keep_props.size() > kp0:
+		var k = keep_props.pop_back()
+		if is_instance_valid(k): k.queue_free()
+	if sun and sun_energy >= 0.0: sun.light_energy = sun_energy
+	sun_energy = -1.0
+	if stage and is_instance_valid(stage): stage.take()
+	stage = null; sun = null; rig_lights.clear(); rig_gain = Vector3.ONE; rig_on = true
+	actors.clear(); vesk = null; dodger = null; grudd = null; cast.clear()
+	clock_a = 0; live_a = 0; call_a = 0; card_a = 0; loc_a = 0; boss_a = 0; poster_a = 0; next_a = 0; white = 0
+	for e in snap:
+		if is_instance_valid(e[0]): e[0].transform = e[1]; e[0].visible = e[2]
+	rehearsing = false; seek = 0.0; ct = 0.0; skipping = false
+	cam_fov = 50.0; sway = 1.0; fade = 1.0; bars = 1.0; dof = 0.0; focus_d = -1.0; cam_roll = 0.0
+	orbit_on = false; look_node = null; follow_node = null; auto_look = true; speaking = ""
+	Snd.voice_queue.clear()
+	if Snd.voice_player and Snd.voice_player.playing: Snd.voice_player.stop()
+	# one more frame of the clean black screen, then the real take starts as the loading screen fades
+	_apply(0.0); await get_tree().process_frame
+	for bi in muted: AudioServer.set_bus_mute(bi, false)
+	if plog:
+		var ch: Node3D = Game.level.find_child("porch_chair", false, false) if Game.level else null
+		print("[preroll] ready after %d ms, frame %d; chair rot %.2f scale %.2f; struck nodes back: %s" % [Time.get_ticks_msec() - t0, Engine.get_frames_drawn(),
+			ch.rotation.z if ch else -1.0, ch.scale.y if ch else -1.0, stage == null])
+	loading.done(); loading = null
+
 func cut(pos: Vector3, look: Vector3, fov := -1.0) -> void:
 	if start_args.has("cut-stills") and start_args.get("cut", "") == playing: still_at.append(ct + 0.8)
+	elif rehearsing: still_at.append(ct + 0.5)   # preroll: draw every shot once behind the loading screen
 	if start_args.has("cut-log"): print("[cut] %s t=%.1f" % [playing, ct])
 	for p in ["cam_pos", "cam_look", "cam_roll", "orbit_a"]: setv(self, p, get(p))
 	cam_pos = pos; cam_look = look; cam_roll = 0.0
@@ -420,6 +500,7 @@ func _run(id: String) -> void:
 	cam_fov = 50.0; sway = 1.0; fade = 1.0; bars = 1.0; dof = 0.0; focus_d = -1.0; cam_roll = 0.0
 	orbit_on = false; look_node = null; follow_node = null; auto_look = true; cast.clear(); speaking = ""
 	_apply(0.0)
+	if id == "intro" and seek <= 0.0 and preroll_on and not start_args.has("cut"): await _preroll(id)   # (not for --cut= previews)
 	Snd.music("cutscene", 2.0)
 	# gameplay lines still queued (a fight call, a zone's chatter) would otherwise slot in between the scene's own
 	# lines, since those interrupt the current line but leave the queue: they are stale by the end anyway
