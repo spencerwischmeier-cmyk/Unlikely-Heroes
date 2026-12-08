@@ -106,7 +106,7 @@ func _fight_checks(st) -> void:
 				_fuse_done = true
 				var show := func():
 					var how := HintDev.pick({ kb = "Step out of the ring, or swing first (F): the wrench sends it back at its friends.",
-						pad = "Step out of the ring, or swing first (X): the wrench sends it back at its friends.",
+						pad = "Step out of the ring, or swing first ({melee}): the wrench sends it back at its friends.",
 						touch = "Step out of the ring, or HIT it first: the wrench sends it back at its friends." })
 					Game.hud.toast("RED RING = BOOM", how, Color(1.0, 0.45, 0.3), 4.5)
 					return 4.5
@@ -123,13 +123,13 @@ func _fight_checks(st) -> void:
 				say("dodger", "A flyer! Your wrench won't reach it. Shoot it down!", "junk_hornet_1")
 				var show := func():
 					var how := HintDev.pick({ kb = "Click to fire your blaster. It locks onto the bot nearest the crosshair.",
-						pad = "Pull RT to fire your blaster. It locks onto the bot nearest the crosshair.",
+						pad = "Pull {fire} to fire your blaster. It locks onto the bot nearest the crosshair.",
 						touch = "Hold FIRE to shoot. It locks onto the bot nearest the crosshair." })
 					Game.hud.toast("BLASTER", how, Color(0.45, 0.85, 1.0), 4.5)
 					return 4.5
 				Teach.request("junk_blaster", show, { prio = 0, fight_ok = true, talk_ok = true, ttl = 20.0, dur = 4.5 })
 				Game.objective_set.emit("junkyard", HintDev.pick({ kb = "Shoot the hornet down (click to fire)",
-					pad = "Shoot the hornet down (RT to fire)", touch = "Shoot the hornet down (hold FIRE)" }))
+					pad = "Shoot the hornet down ({fire} to fire)", touch = "Shoot the hornet down (hold FIRE)" }))
 				break
 
 # ---------------------------------------------------------------- the plaza reveal

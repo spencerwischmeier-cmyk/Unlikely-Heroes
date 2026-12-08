@@ -266,7 +266,9 @@ const PAD_WORDS := { "(WASD to run, Space to jump)": "(left stick to run, A to j
 func _touch_words(text: String) -> String:
 	var words := {}
 	if preload("res://scripts/device.gd").touch(): words = TOUCH_WORDS
-	elif Game.player and Game.player.get("using_pad") == true and not OS.get_cmdline_user_args().has("--no-junk-polish"): words = PAD_WORDS
+	elif Game.player and Game.player.get("using_pad") == true and not OS.get_cmdline_user_args().has("--no-junk-polish"):
+		words = PAD_WORDS if preload("res://scripts/pad.gd").old() else { "(WASD to run, Space to jump)": preload("res://scripts/pad.gd").fill("(left stick to run, {jump} to jump)"),
+			"(F to swing)": preload("res://scripts/pad.gd").fill("({melee} to swing)") }
 	for k in words: text = text.replace(k, words[k])
 	return text
 
@@ -419,7 +421,7 @@ func _process(dt: float) -> void:
 	# prompt (hook swing or a system's prompt)
 	var want := ext_prompt
 	if player and player.get("hook_target"):
-		want = ("Y" if player.get("using_pad") else "E") + "   SWING"
+		want = (preload("res://scripts/pad.gd").btn("hook") if player.get("using_pad") else "E") + "   SWING"
 	if want != "": prompt_text = want
 	prompt_a = move_toward(prompt_a, 1.0 if want != "" else 0.0, dt * 8.0)
 	# damage vignette: flash on hits, slow pulse when the hull is nearly empty
@@ -1432,7 +1434,8 @@ func _draw_wstrip() -> void:
 			ci.draw_circle(k, 7, Color(0.9, 0.93, 1.0, a) if cur else Color(0.55, 0.6, 0.7, a), true, -1, true)
 			HD.text(ci, head, k + Vector2(0, 5), str(i + 1), 13, Color(0.08, 0.1, 0.18), 1, 0, a)
 	if pad:
-		HD.text(ci, head, Vector2(x - 40, 30), "LB", 16, Color(0.85, 0.9, 1), 1, 5, a)
+		if preload("res://scripts/pad.gd").old(): HD.text(ci, head, Vector2(x - 40, 30), "LB", 16, Color(0.85, 0.9, 1), 1, 5, a)
+		else: HD.keycap(ci, Vector2(x - 40, 24), preload("res://scripts/pad.gd").btn("weapon_wheel"), true, a)   # pad48: wheel button glyph
 	# teach27: the weapon's job, for a moment after a swap
 	if strip_t > 0.0: T27.draw_job_chip(ci, head, x - (64.0 if pad else 34.0), 24.0, combat.current, combat.weapon_color(combat.current), clampf(strip_t / 0.5, 0.0, 1.0))
 
