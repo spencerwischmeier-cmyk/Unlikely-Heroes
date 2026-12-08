@@ -10,3 +10,7 @@ static func build(L) -> void:
 	if args.has("--trav153-rail-audit") or args.has("--trav153-rail-test") or args.has("--trav153-swing-test"):
 		var t: Node = load("res://scripts/level/trav153/trav153_test.gd").new(); t.name = "Trav153Test"
 		L.add_child(t)
+	for a in args:
+		if a.begins_with("--trav153-shots="):
+			var sh: Node = load("res://scripts/level/trav153/trav153_shots.gd").new(); sh.name = "Trav153Shots"; sh.prefix = a.substr(16)
+			L.add_child(sh)
