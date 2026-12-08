@@ -89,7 +89,7 @@ func _clusters(m: MeshInstance3D) -> Array:
 ## dev: `--walk154-views=<prefix>:x,y,z,tx,ty,tz;...` saves one picture per view (frame-grabbed from a free camera)
 func _views(spec: String) -> void:
 	while Game.level == null or Game.player == null: await get_tree().process_frame
-	for i in 300: await get_tree().process_frame
+	for i in 40: await get_tree().process_frame
 	var pre := spec.get_slice(":", 0)
 	var cam := Camera3D.new(); add_child(cam); cam.fov = 65.0; cam.current = true
 	for l in get_tree().root.find_children("*", "CanvasLayer", true, false): l.visible = false
@@ -99,7 +99,7 @@ func _views(spec: String) -> void:
 		Game.player.global_position = Vector3(f[0], f[1] + 3.0, f[2] + 8.0)
 		cam.global_position = Vector3(f[0], f[1], f[2])
 		cam.look_at(Vector3(f[3], f[4], f[5]), Vector3.UP)
-		for i in 25: await get_tree().process_frame
+		for i in 8: await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("%s_%d.png" % [pre, n]); n += 1
 	get_tree().quit()
