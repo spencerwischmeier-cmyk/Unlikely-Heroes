@@ -16,7 +16,7 @@ extends RefCounted
 ##    rim) and uses a thinner probe when it brushes a thin corner close up (the hard probe and the sight line are unchanged)
 ##  - nothing is allocated per frame: the lists, the queries and the per-prop mesh lists are cached
 const R := 7.5
-const WORDS := ["pole", "post", "bonsai", "plant", "potted", "grass", "tuft", "fern", "bush", "shrub", "cactus", "bunting"]
+const WORDS := ["pole", "post", "bonsai", "plant", "potted", "grass", "tuft", "fern", "bush", "shrub", "cactus", "bunting", "lifering"]
 static var _on98 := -1
 static var _reg: Array = []          # cam98: visual-only occluders { ms, box, c } (static, found once per run)
 static var _stk: Array = []

@@ -19,6 +19,7 @@ extends RefCounted
 
 const Look := preload("res://scripts/level/hazards/look.gd")
 const Device := preload("res://scripts/device.gd")
+const X129 := preload("res://scripts/level/fix129/fix129.gd")
 
 ## ------------------------------------------------------------------ base
 class Hazard extends Node3D:
@@ -241,6 +242,8 @@ class SteamVent extends Hazard:
 		column.gravity = Vector3(0, -4.0 if water else 1.0, 0); column.damping_min = 2.0; column.damping_max = 4.0
 		column.scale_amount_min = 0.9; column.scale_amount_max = 1.6; column.scale_amount_curve = Look.grow()
 		column.color_ramp = Look.fade()
+		if not water and not X129.off:
+			column.material_override = X129.vent_mat(Look.mat("puff:#ece2d2"))    # fix129: a soft translucent plume, not an opaque white pillar
 		column.position = Vector3(0, 0.2, 0)
 		add_child(column)
 		next = randf_range(2.5, 5.0)

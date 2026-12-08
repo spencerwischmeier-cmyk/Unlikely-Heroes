@@ -14,6 +14,7 @@ extends Node
 ##   Death       the plain "pop apart" death gets a short squash, white-hot swell and stretch before it bursts (pop_tell())
 ## Cost: one script per bot, a few floats, no materials, no instance uniforms, no new meshes, nothing allocated per frame.
 
+const X129 := preload("res://scripts/level/fix129/fix129.gd")
 static var off: bool = OS.get_cmdline_user_args().has("--no-enemy122")
 
 var bot: Node3D
@@ -83,7 +84,7 @@ func _physics_process(dt: float) -> void:
 		if not fl: prev_vy = bot.velocity.y
 		prev_floor = fl
 	if landed: sq_v += minf(9.0, -prev_vy * 0.7)
-	if hit_now: sq_v += 5.0 + 4.0 * minf(1.0, float(bot.last_hit) / 3.0)
+	if hit_now: sq_v += (5.0 + 4.0 * minf(1.0, float(bot.last_hit) / 3.0)) * (1.7 if (not X129.off and kind == "roller" and bot.get("plated") == true) else 1.0)   # fix129: the Plated Roller's push reads bigger
 	match kind:
 		"roller": _roller_triggers()
 		"crew_roller": _crew_triggers()
@@ -168,7 +169,10 @@ static func pop_tell(b: Node3D) -> bool:
 	if off or b.model == null or b.has_meta("hr_fell") or not b.is_inside_tree(): return false
 	var m: Node3D = b.model
 	var s0: Vector3 = m.scale
-	for mat in b.flash_mats: (mat as StandardMaterial3D).emission_energy_multiplier = 2.5
+	for mat in b.flash_mats:
+		var sm := mat as StandardMaterial3D
+		if X129.off: sm.emission_energy_multiplier = 2.5
+		else: sm.emission = Color(1.0, 0.62, 0.28); sm.emission_energy_multiplier = 1.5     # fix129: a hot orange swell, the bot stays readable
 	var tw: Tween = b.create_tween()
 	tw.tween_property(m, "scale", s0 * Vector3(1.22, 0.74, 1.22), 0.06).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tw.tween_property(m, "scale", s0 * Vector3(0.82, 1.3, 0.82), 0.07).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
