@@ -17,6 +17,7 @@ static func on() -> bool: return not a("--no-fix142")
 static func lens_on() -> bool: return on() and not a("--no-fix142-lens")
 static func arena_on() -> bool: return on() and not a("--no-fix142-arena")
 
+const LH := preload("res://scripts/level/cam146/lens_hide.gd")
 const HIDE_R := 0.85             # m, lens to Vesk's body line: he goes
 const SHOW_R := 1.0              # m, and comes back past this
 const HOLD := 0.5
@@ -201,7 +202,7 @@ func _consider(rid: RID, node: Object, seen: Dictionary, pp: Vector3) -> void:
 	if pp.y >= box.end.y - 0.35 and box.grow(0.25).has_point(Vector3(pp.x, box.position.y + 0.1, pp.z)): return
 	var lay: Array = []
 	for m in ms:
-		lay.append((m as VisualInstance3D).layers); (m as VisualInstance3D).layers = 0
+		lay.append((m as VisualInstance3D).layers); LH.hide(m as VisualInstance3D)     # cam146: counted hide (shared with cam146)
 	hid[rid] = {ms = ms, lay = lay, hold = HOLD}
 	stats.block_hides += 1
 	if log_on: print("[fix142] hides ", (node as Node).get_path(), " ", box.size.snapped(Vector3(0.1, 0.1, 0.1)))
@@ -228,7 +229,7 @@ func _release(dt: float, all: bool, seen: Dictionary = {}) -> void:
 	for rid in drop:
 		var e: Dictionary = hid[rid]
 		for i in e.ms.size():
-			if is_instance_valid(e.ms[i]): (e.ms[i] as VisualInstance3D).layers = e.lay[i]
+			if is_instance_valid(e.ms[i]): LH.show(e.ms[i] as VisualInstance3D)
 		hid.erase(rid)
 	stats.hidden = hid.size()
 

@@ -812,6 +812,7 @@ static func _pigeon(p: Vector3, yaw: float) -> void:
 # ---------------------------------------------------------------- hanging banners
 static func banner(pos: Vector3, yaw: float, c: String, h := 2.6) -> void:
 	var f := frame(pos, yaw)
+	f.set_meta("plaza_anim", true); f.set_meta("life144_banner", true)   # life144 swings it (so the merge leaves it alone)
 	bx(Vector3(0, 0, 0.08), Vector3(1.2, 0.08, 0.08), "brass", false, f)
 	bx(Vector3(0, -h / 2, 0.1), Vector3(1.0, h, 0.03), "cloth_" + c, false, f)
 	bx(Vector3(0, -h + 0.05, 0.11), Vector3(1.0, 0.14, 0.03), "cloth_f2c94c", false, f)
