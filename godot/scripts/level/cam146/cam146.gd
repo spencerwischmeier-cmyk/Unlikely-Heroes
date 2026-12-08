@@ -95,7 +95,8 @@ func _register() -> void:
 func _try_one(b: CollisionObject3D, mmi_all: Array) -> bool:
 	_tried[b.get_rid()] = true
 	if b.collision_layer & 1 == 0: return false
-	if b.is_in_group("targets") or b.is_in_group("boss"): return false
+	# cam149: a crate in "targets" is still a prop (the arena's magnet crates and cover crates); only real targets (bots, the boss) are not
+	if b.is_in_group("boss") or (b.is_in_group("targets") and not b.is_in_group("crate")): return false
 	if _path_has(b, "sign") or _path_has(b, "label") or _path_has(b, "poster"): return false
 	var gp := b.global_position
 	_mk.clear()
@@ -132,6 +133,12 @@ func _meshes_for(b: CollisionObject3D) -> Array:
 	var p := b.get_parent()
 	if p == null: return ms
 	var L = Game.level
+	# cam149: a body that carries its own picture (the magnet crates' model, a whack prop) is drawn by its own children, not its neighbours
+	_collect(b, ms, 0)
+	if not ms.is_empty():
+		_mark(b)
+		for m in ms: _mark(m)
+		return ms
 	if p is MeshInstance3D:
 		_collect(p, ms, 0)
 		_mark(p)
@@ -216,9 +223,23 @@ func _process(dt: float) -> void:
 		var pp := _pl.global_position
 		for hy in [1.0, 1.7]:
 			_cast(space, lens, pp + Vector3(0, hy, 0), false)
+		# cam149: and the line to the boss while he is up and near: crates / stacks (low props only) between camera and boss go too
+		var bs := _boss_node()
+		if bs != null:
+			var bc: Vector3 = bs.call("center")
+			if bc.distance_to(lens) < 45.0: _cast(space, lens, bc, false, true)
 	_release(dt, lens)
 
-func _cast(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3, at_once: bool) -> void:
+var _bn: Node3D = null
+func _boss_node() -> Node3D:
+	if is_instance_valid(_bn) and not bool(_bn.get("dead")) and _bn.is_in_group("boss"): return _bn
+	_bn = null
+	for n in get_tree().get_nodes_in_group("boss"):
+		if n is Node3D and n.has_method("center") and not bool(n.get("dead")) and (n as Node3D).is_visible_in_tree():
+			_bn = n; break
+	return _bn
+
+func _cast(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3, at_once: bool, low := false) -> void:
 	if from.distance_squared_to(to) < 0.04: return
 	_ex.clear(); _ex.append(_pl.get_rid())
 	_rq.from = from; _rq.to = to
@@ -228,14 +249,15 @@ func _cast(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3, at_once
 		if h.is_empty(): return
 		var rid: RID = h.rid
 		_ex.append(rid)
-		_touch(rid, at_once, h.collider)
+		_touch(rid, at_once, h.collider, low)
 
-func _touch(rid: RID, at_once: bool, node: Object = null) -> void:
+func _touch(rid: RID, at_once: bool, node: Object = null, low := false) -> void:
 	if not blocks.has(rid):
 		if _tried.has(rid) or not (node is StaticBody3D or node is AnimatableBody3D) or not _try_one(node as CollisionObject3D, []): return
 	_seen[rid] = true
 	if hid.has(rid):
 		hid[rid].hold = HOLD
+		if node is AnimatableBody3D: hid[rid].box = _box(hid[rid].ms, hid[rid].inst)      # a crate the magnet drags: its box moves
 		return
 	var e: Dictionary = blocks[rid]
 	if hid.size() >= MAX_HID: return
@@ -244,6 +266,7 @@ func _touch(rid: RID, at_once: bool, node: Object = null) -> void:
 	var pp := _pl.global_position
 	if pp.y >= box.end.y - 0.35 and box.grow(0.25).has_point(Vector3(pp.x, box.position.y + 0.1, pp.z)): return
 	if box.end.y < 0.6 or box.size.y < 1.0: return
+	if low and box.size.y > 3.2: return          # the boss line only takes crates and stacks, never the arena's frames and posts
 	if not at_once:
 		# the sight line must stay blocked for ~0.1 s (two checks) before the block goes
 		var d: Dictionary = e
