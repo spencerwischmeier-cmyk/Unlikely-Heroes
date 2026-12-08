@@ -24,6 +24,7 @@ extends CharacterBody3D
 
 signal died(bot)
 
+const X135 := preload("res://scripts/level/fix135/fix135.gd")
 const ScrapBurst := preload("res://scripts/chars/scrap_burst.gd")
 const Device := preload("res://scripts/device.gd")
 const HitReact := preload("res://scripts/chars/hit_react.gd")
@@ -230,6 +231,9 @@ func damage(amount: float, point: Vector3, dir: Vector3) -> bool:
 	FX.hit_sparks(point, dir if dir.length() > 0.01 else -push, burst_color.lerp(Color.WHITE, 0.4), 6 + int(amount * 3))
 	if not HitReact.off: HitReact.on_hit(self, amount, point, push)
 	if hp <= 0.0:
+		if not X135.off:        # fix135: the killing blow flashed the whole bot white-cream for ~3 frames; it is a short warm flash now
+			flash = 0.3
+			for fm in flash_mats: (fm as StandardMaterial3D).emission = Color(0.95, 0.4, 0.14)
 		die()
 		return true
 	Foes21.heavy_hit(amount, react_mass)     # a heavy blow that didn't finish it still lands with a beat (foes21)

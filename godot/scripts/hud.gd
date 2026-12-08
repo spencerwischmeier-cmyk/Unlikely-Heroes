@@ -25,6 +25,7 @@ const SPEAKER_NAMES := {"vesk": "VESK", "dodger": "DODGER", "grudd": "FOREMAN GR
 const SPEAKER_COLORS := {"vesk": Color(1, 0.62, 0.25), "dodger": Color(0.5, 0.9, 1), "grudd": Color(1, 0.35, 0.3), "gizmart": Color(0.6, 1, 0.5), "narrator": Color(1, 1, 1)}
 const COLLECT_KINDS := [["washer", Color(0.95, 0.8, 0.4)], ["page", Color(1.0, 0.55, 0.78)]]
 
+const X135 := preload("res://scripts/level/fix135/fix135.gd")
 var combat: Node3D
 var player: Node3D
 var subtitles := true
@@ -176,6 +177,9 @@ func _ready() -> void:
 	hull_max = cell_flash.size(); hull = hull_max
 	# events
 	Snd.line_started.connect(_subtitle)
+	if not X135.off:        # fix135: a gameplay subtitle never stays up into a cutscene (it overlapped the cutscene's own), and the HUD box ignores the cutscene's lines
+		Game.cutscene_started.connect(func(_i): _cut_on = true; sub_t = 0.0; sub_a = 0.0)
+		Game.cutscene_finished.connect(func(_i): _cut_on = false; sub_t = 0.0; sub_a = 0.0)
 	Game.boss_started.connect(func(n): set_boss(n, 1.0))
 	Game.boss_health.connect(func(n, f): set_boss(n, f))
 	Game.boss_defeated.connect(func(n): boss_dead_name = n if boss_name == "" else boss_name; boss_dead_t = 2.2; set_boss("", 0.0))
@@ -241,7 +245,9 @@ func _build_vignette() -> void:
 	root.add_child(vignette)
 
 # ---------------------------------------------------------------- events
+var _cut_on := false
 func _subtitle(_id: String, sp: String, text: String) -> void:
+	if _cut_on: return
 	sub_who = SPEAKER_NAMES.get(sp, sp.to_upper())
 	sub_col = SPEAKER_COLORS.get(sp, Color.WHITE)
 	sub_text = text

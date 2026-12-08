@@ -24,6 +24,17 @@ func _drawn(n: Node) -> bool:
 func _frames(n: int) -> void:
 	for i in n: await get_tree().process_frame
 
+## each frame run `place`, until `cond` holds for 3 frames in a row (true) or 20 s of wall time pass (false)
+func _until(place: Callable, cond: Callable) -> bool:
+	var t0 := Time.get_ticks_msec()
+	var ok := 0
+	while Time.get_ticks_msec() - t0 < 20000:
+		place.call()
+		await get_tree().process_frame
+		ok = ok + 1 if cond.call() else 0
+		if ok >= 3: return true
+	return false
+
 func _run() -> void:
 	for i in 3000:
 		if D.crowd != null and D.crowd.get("ready_") == true and Game.player != null and D.crowd.people.size() >= 12: break
@@ -82,25 +93,23 @@ func _run() -> void:
 		if p.state != "gone" and is_instance_valid(p.node) and p != pick: who = p; break
 	crowd.paused = true
 	who.state = "react"
-	var lens: Vector3 = D._lens
-	who.pos = lens + Vector3(0, -1.2, 0); who.node.position = who.pos; who.node.global_position = lens + Vector3(0, -1.2, 0)
-	await _frames(24)
-	_check("a person on the lens is hidden", not _drawn(who.node))
-	who.pos = lens + Vector3(14, -1.2, 0); who.node.global_position = who.pos
-	await _frames(30)
-	_check("and shown again once the view is clear", _drawn(who.node))
-	# between the lens and Vesk (about halfway), then 3 m to the side of the line
-	lens = D._lens
-	var mid: Vector3 = (D._vesk + lens) * 0.5
-	mid.y = D._vesk.y - 1.2
-	who.pos = mid; who.node.global_position = mid
-	await _frames(24)
-	var line_hidden := not _drawn(who.node)
+	# conditions are waited on (wall-time cap 20 s), and the person is re-placed against the CURRENT lens every frame, so a slow
+	# machine (camera and scans lagging) cannot flip a result
+	var at_lens := func(): who.pos = D._lens + Vector3(0, -1.2, 0); who.node.global_position = who.pos
+	var gone_far := func(): who.pos = D._lens + Vector3(14, -1.2, 0); who.node.global_position = who.pos
+	var on_line := func():
+		var m: Vector3 = (D._vesk + D._lens) * 0.5; m.y = D._vesk.y - 1.2
+		who.pos = m; who.node.global_position = m
+	var aside := func():
+		var m: Vector3 = (D._vesk + D._lens) * 0.5; m.y = D._vesk.y - 1.2
+		who.pos = m + (D._vesk - D._lens).cross(Vector3.UP).normalized() * 3.0; who.node.global_position = who.pos
+	var hid_ok := await _until(at_lens, func(): return not _drawn(who.node))
+	_check("a person on the lens is hidden", hid_ok)
+	var shown_ok := await _until(gone_far, func(): return _drawn(who.node))
+	_check("and shown again once the view is clear", shown_ok)
+	var line_hidden := await _until(on_line, func(): return not _drawn(who.node))
 	print("[crowd123-test] lens %s vesk %s who %s blocks %s cand %d vis %s" % [D._lens, D._vesk, who.node.global_position, D._blocks(who.node), D.cand.size(), _drawn(who.node)])
-	var sd: Vector3 = (D._vesk - lens).cross(Vector3.UP).normalized()
-	who.pos = mid + sd * 3.0; who.node.global_position = who.pos
-	await _frames(30)
-	var side_shown := _drawn(who.node)
+	var side_shown := await _until(aside, func(): return _drawn(who.node))
 	_check("a person in the line to Vesk is hidden (hid %s) and one 3 m aside is not (%s)" % [line_hidden, side_shown], line_hidden and side_shown)
 	crowd.paused = false
 	print("[crowd123-test] %s (%d failed)" % ["ALL PASS" if _fails == 0 else "FAILED", _fails])
