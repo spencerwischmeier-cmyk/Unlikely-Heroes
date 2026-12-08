@@ -1826,6 +1826,7 @@ func _draw_tab(b: Button, id: String) -> void:
 	if cur: b.draw_rect(Rect2(r.position.x + 18, r.end.y + 1, r.size.x - 36, 3), GOLD)
 
 ## the right-hand panel: what the focused option does, what it costs, and a little about this PC
+var _gpu_name := ""
 func _draw_info() -> void:
 	var ci := info_art
 	var r := Rect2(Vector2.ZERO, ci.size)
@@ -1877,7 +1878,8 @@ func _draw_info() -> void:
 		var br := Rect2(18, by, r.size.x - 36, 100)
 		var sb := StyleBoxFlat.new(); sb.bg_color = Color(0.02, 0.07, 0.13, 0.65); sb.set_corner_radius_all(10)
 		ci.draw_style_box(sb, br)
-		var gpu := RenderingServer.get_video_adapter_name()
+		if _gpu_name == "": _gpu_name = RenderingServer.get_video_adapter_name()   # once: asking every frame stalls the render thread
+		var gpu := _gpu_name
 		if gpu == "": gpu = "Unknown graphics card"
 		var vs := get_viewport().get_visible_rect().size
 		var ws := DisplayServer.window_get_size() if DisplayServer.get_name() != "headless" else Vector2i(vs)
