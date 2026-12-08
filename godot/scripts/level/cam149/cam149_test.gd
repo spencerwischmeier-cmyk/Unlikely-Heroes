@@ -23,6 +23,7 @@ func _run() -> void:
 		var m: MeshInstance3D = e.m
 		if String(m.get_path()).contains("DockCrane"): seen_crane = true
 	_check("the slewing dock crane (Old Maggie's lattice) is one of them", seen_crane)
+	var tcam := Camera3D.new(); add_child(tcam); tcam.current = true        # (the lens looks at the face: the view rays are what take a frame-filling piece away)
 	var step := maxi(1, d.pieces.size() / 12)
 	var i := 0
 	var order: Array = []
@@ -36,12 +37,15 @@ func _run() -> void:
 		var f: PackedVector3Array = m.mesh.get_faces()
 		if f.size() < 3: continue
 		var k := (f.size() / 3 / 2) * 3
-		var a := m.global_transform * f[k]; var b := m.global_transform * f[k + 1]; var c := m.global_transform * f[k + 2]
-		var nrm := (b - a).cross(c - a).normalized()
-		var lens := (a + b + c) / 3.0 + nrm * 0.3
-		d.lens_override = lens
-		await get_tree().process_frame
-		await get_tree().process_frame
+		var lens := Vector3.ZERO
+		for fr in 3:          # (a swaying piece: the lens is re-placed on its faces each frame)
+			var a := m.global_transform * f[k]; var b := m.global_transform * f[k + 1]; var c := m.global_transform * f[k + 2]
+			var nrm := (b - a).cross(c - a).normalized()
+			lens = (a + b + c) / 3.0 + nrm * 0.3
+			d.lens_override = lens
+			tcam.global_position = lens
+			tcam.look_at((a + b + c) / 3.0, Vector3.UP if absf(nrm.y) < 0.95 else Vector3.RIGHT)
+			await get_tree().process_frame
 		var hidden := m.layers == 0
 		d.lens_override = lens + Vector3(0, 60, 0)
 		for j in 12: await get_tree().process_frame
@@ -52,6 +56,7 @@ func _run() -> void:
 		print("[cam149-test] piece ", m.get_path(), " hidden ", hidden, " held_when_away ", still, " back ", back)
 		_check("%s: hidden at once, back after the lens leaves" % m.name, hidden and back)
 	d.lens_override = Vector3.INF
+	tcam.queue_free()
 	print("[cam149-test] ", "ALL PASS" if _fails == 0 else "%d FAILED" % _fails)
 	get_tree().quit(1 if _fails else 0)
 

@@ -28,6 +28,7 @@ var log_on := a("--cam149-log")
 var pieces: Array = []             # { m: MeshInstance3D, box: AABB }
 var hid: Dictionary = {}           # instance id -> { m, hold }
 var stats := {pieces = 0, hides = 0}
+var _rr := 0
 var _tris: Dictionary = {}         # Mesh -> TriangleMesh (or null when it has no faces)
 var _hit: Dictionary = {}
 var _samples: Array[Vector2] = [Vector2(0.5, 0.5), Vector2(0.1, 0.12), Vector2(0.9, 0.12), Vector2(0.1, 0.88), Vector2(0.9, 0.88),
@@ -106,6 +107,13 @@ func _process(dt: float) -> void:
 	if cam == null: return
 	var lens := _lens(cam)
 	_hit.clear()
+	# the cached boxes follow what moves (a swinging load, a slewing crane): 12 pieces re-measured a frame, all of them every ~0.3 s
+	var np := pieces.size()
+	for k in mini(12, np):
+		_rr = (_rr + 1) % np
+		var pe: Dictionary = pieces[_rr]
+		var pm = pe.m
+		if is_instance_valid(pm): pe.box = (pm as MeshInstance3D).global_transform * (pm as MeshInstance3D).get_aabb()
 	var vs := get_viewport().get_visible_rect().size
 	var dirs_ready := false
 	var dirs: Array[Vector3] = []
@@ -113,7 +121,7 @@ func _process(dt: float) -> void:
 		var mo = e.m
 		if not is_instance_valid(mo): continue
 		var m: MeshInstance3D = mo
-		if not (e.box as AABB).grow(NEAR + 1.0).has_point(lens): continue          # (cached box: a slewing crane's turns stay inside the margin)
+		if not (e.box as AABB).grow(NEAR + 3.0).has_point(lens): continue          # (cached box, 3 m margin for what moves between re-measures)
 		var bx: AABB = m.global_transform * m.get_aabb()
 		if not bx.grow(NEAR).has_point(lens): continue
 		var id := m.get_instance_id()
