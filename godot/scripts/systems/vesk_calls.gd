@@ -50,7 +50,7 @@ func _now() -> float:
 func _on_line(id: String, speaker: String, _text: String) -> void:
 	if speaker == "dodger" or id.begins_with("dodger"):
 		var n := 2.5
-		var path := "res://audio/voice/%s.ogg" % id
+		var path := Snd.vpath(id)
 		if ResourceLoader.exists(path): n += (load(path) as AudioStream).get_length()
 		dodger_until = maxf(dodger_until, _now() + n)
 
