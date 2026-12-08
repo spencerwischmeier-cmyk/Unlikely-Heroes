@@ -51,6 +51,7 @@ func run() -> void:
 	var bench_top := bench.y - 0.05
 	# actors: seated with the real chair clip when it exists, else the procedural fold
 	var vesk: Node3D = C.make_vesk(chair_pos, PI)
+	_hero = vesk
 	# (cine: 0.52 left him hovering a hand's width over the seat with his feet off the porch once his pose stopped
 	# drifting; 0.26 sits him on the cushion with his boots down)
 	var sit_off := Vector3(0, 0.26 if cine else 0.52, 0.12) if vesk.can_sit() else Vector3(0, 0.27, 0.06)
@@ -149,8 +150,8 @@ func run() -> void:
 		C.focus(0.0); C.rig()
 		var l3: float = C.say_async("intro_03")
 		await C.wait(4.2)
-		C.cut(seat + Vector3(-1.3, 1.25, -3.4), seat + Vector3(0.1, 0.95, 0), 34.0)
-		C.move(seat + Vector3(-1.0, 1.2, -3.0), seat + Vector3(0.1, 0.95, 0), 3.4)
+		C.cut(_h(seat + Vector3(-1.3, 1.25, -3.4), seat + Vector3(0.1, 0.95, 0)), seat + Vector3(0.1, 0.95, 0), 34.0)
+		C.move(_h(seat + Vector3(-1.0, 1.2, -3.0), seat + Vector3(0.1, 0.95, 0)), seat + Vector3(0.1, 0.95, 0), 3.4)
 		C.focus(0.35); C.rig(1.0, 1.0, 1.2)
 		await C.wait(3.4)
 		C.cut(chair_pos + Vector3(-3.5, 0.9, -5.5), seat + Vector3(1.4, 1.0, 0), 40.0)
@@ -158,21 +159,21 @@ func run() -> void:
 		C.focus(0.0); C.rig()
 		await C.wait(maxf(0.5, l3 + 0.4 - 7.6))
 	else:
-		C.move(seat + Vector3(1.6, 1.15, -3.4), seat + Vector3(0, 0.85, 0), 8.0, 40.0)
+		C.move(_h(seat + Vector3(1.6, 1.15, -3.4), seat + Vector3(0, 0.85, 0)), seat + Vector3(0, 0.85, 0), 8.0, 40.0)
 		C.tw(C, "dof", 0.35, 3.0, 2.0)
 		await C.wait(0.6 if i37 else 1.4)
 		await C.say("intro_03", 0.6 if i37 else 1.4)
 	# 5. "Finally. Nothing left to fix." A long sip.
-	C.cut(seat + Vector3(0.55, 1.0, -1.55), seat + Vector3(0, 0.95, 0.1), 38.0)
+	C.cut(_h(seat + Vector3(0.55, 1.0, -1.55), seat + Vector3(0, 0.95, 0.1)), seat + Vector3(0, 0.95, 0.1), 38.0)
 	C.focus(0.8)
 	if cine: C.rig(1.0, 1.0, 1.3)
-	C.move(seat + Vector3(0.45, 1.0, -1.3), seat + Vector3(0, 0.95, 0.1), 5.0 if i37 else 9.0)
+	C.move(_h(seat + Vector3(0.45, 1.0, -1.3), seat + Vector3(0, 0.95, 0.1)), seat + Vector3(0, 0.95, 0.1), 5.0 if i37 else 9.0)
 	vesk.look_point = chair_pos + Vector3(3, 1.6, -8)
 	vesk.expression = "smug"
 	await C.say("intro_04", 0.7 if i37 else 0.8)
 	if not i37: await C.say("cs_intro_sip", 1.0)
 	# 6. Dodger swoops in from the yard
-	C.cut(seat + Vector3(3.2, 1.4, -4.6), seat + Vector3(0.8, 0.9, 0), 46.0)
+	C.cut(_h(seat + Vector3(3.2, 1.4, -4.6), seat + Vector3(0.8, 0.9, 0)), seat + Vector3(0.8, 0.9, 0), 46.0)
 	C.focus(0.0)
 	C.setv(dodger, "global_position", chair_pos + Vector3(-9, 5, -14))
 	C.tw(dodger, "global_position", chair_pos + Vector3(4, 3.0, -6), 1.2, 0.0, Tween.TRANS_SINE, Tween.EASE_OUT)
@@ -190,10 +191,11 @@ func run() -> void:
 			var dpos: Vector3 = dodger.global_position
 			var tv: Vector3 = (seat - dpos); tv.y = 0.0; tv = tv.normalized()
 			var rv: Vector3 = tv.cross(Vector3.UP)
-			C.cut(dpos + tv * 1.5 + rv * 1.5 + Vector3(0, -0.3, 0), dpos, 38.0)
+			if HeroPick.dome(): C.cut(dpos + tv * 1.1 + rv * 2.3 + Vector3(0, -0.15, 0), dpos, 38.0)   # wider angle: the dome hero's arm filled the old one
+			else: C.cut(dpos + tv * 1.5 + rv * 1.5 + Vector3(0, -0.3, 0), dpos, 38.0)
 			C.focus(0.7)
 		await C.say("cs_intro_gate_1", 0.25)
-		C.cut(seat + Vector3(-0.6, 1.05, -1.6), seat + Vector3(0.3, 1.0, 0), 40.0)   # he doesn't even look
+		C.cut(_h(seat + Vector3(-0.6, 1.05, -1.6), seat + Vector3(0.3, 1.0, 0)), seat + Vector3(0.3, 1.0, 0), 40.0)   # he doesn't even look
 		C.focus(0.8)
 		C.auto_look = false
 		vesk.look_point = chair_pos + Vector3(2, 1.4, -8)
@@ -205,20 +207,20 @@ func run() -> void:
 			# low angle on Vesk with Dodger looming in over him
 			var dp2: Vector3 = dodger.global_position
 			# (camera on the side away from Dodger so his body never sits in the lens; Vesk's face stays clear)
-			C.cut(seat + Vector3(-1.5, 0.75, -1.6), (seat + Vector3(0, 1.1, 0)).lerp(dp2, 0.25), 40.0)
+			C.cut(_h(seat + Vector3(-1.5, 0.75, -1.6), (seat + Vector3(0, 1.1, 0)).lerp(dp2, 0.25)), (seat + Vector3(0, 1.1, 0)).lerp(dp2, 0.25), 40.0)
 			C.focus(0.6)
 			dodger.act("squint")
 			vesk.play("cs_sit", 0.4)   # the mug comes down: he is finally listening, and his face reads
 			await C.say("cs_intro_gate_3", 0.3)
-			C.cut(seat + Vector3(2.6, 1.7, -2.6), seat + Vector3(0.6, 1.2, 0), 44.0)
-			C.move(seat + Vector3(2.3, 1.6, -2.3), seat + Vector3(0.6, 1.2, 0), 4.0)
+			C.cut(_h(seat + Vector3(2.6, 1.7, -2.6), seat + Vector3(0.6, 1.2, 0)), seat + Vector3(0.6, 1.2, 0), 44.0)
+			C.move(_h(seat + Vector3(2.3, 1.6, -2.3), seat + Vector3(0.6, 1.2, 0)), seat + Vector3(0.6, 1.2, 0), 4.0)
 			C.focus(0.4)
 			vesk.expression = "smug"
 			vesk.gesture("cs_sit_drink", 0.3, "cs_sit")   # act43: "[sips loudly] Same thing."
 			await C.say("cs_intro_gate_4", 0.8)
 		else:
-			C.cut(seat + Vector3(2.6, 1.7, -2.6), seat + Vector3(0.6, 1.2, 0), 44.0)
-			C.move(seat + Vector3(2.2, 1.6, -2.2), seat + Vector3(0.6, 1.2, 0), 6.0)
+			C.cut(_h(seat + Vector3(2.6, 1.7, -2.6), seat + Vector3(0.6, 1.2, 0)), seat + Vector3(0.6, 1.2, 0), 44.0)
+			C.move(_h(seat + Vector3(2.2, 1.6, -2.2), seat + Vector3(0.6, 1.2, 0)), seat + Vector3(0.6, 1.2, 0), 6.0)
 			C.focus(0.5)
 			dodger.act("squint")
 			await C.say("cs_intro_gate_3", 0.3)
@@ -227,15 +229,15 @@ func run() -> void:
 	else:
 		await C.say("intro_05", 0.5)
 		# 7. "Dodger. It's my day off." (he doesn't even look)
-		C.cut(seat + Vector3(-0.6, 1.05, -1.6), seat + Vector3(0.3, 1.0, 0), 40.0)
+		C.cut(_h(seat + Vector3(-0.6, 1.05, -1.6), seat + Vector3(0.3, 1.0, 0)), seat + Vector3(0.3, 1.0, 0), 40.0)
 		C.focus(0.8)
 		C.auto_look = false
 		vesk.look_point = chair_pos + Vector3(2, 1.4, -8)
 		vesk.expression = "annoyed"
 		await C.say("intro_06", 1.2)
 		# 8. the customer at the gate
-		C.cut(seat + Vector3(2.6, 1.7, -2.6), seat + Vector3(0.6, 1.2, 0), 44.0)
-		C.move(seat + Vector3(2.2, 1.6, -2.2), seat + Vector3(0.6, 1.2, 0), 10.0)
+		C.cut(_h(seat + Vector3(2.6, 1.7, -2.6), seat + Vector3(0.6, 1.2, 0)), seat + Vector3(0.6, 1.2, 0), 44.0)
+		C.move(_h(seat + Vector3(2.2, 1.6, -2.2), seat + Vector3(0.6, 1.2, 0)), seat + Vector3(0.6, 1.2, 0), 10.0)
 		C.focus(0.5)
 		dodger.act("hop")
 		await C.say("cs_intro_gate_1", 0.3)
@@ -247,17 +249,17 @@ func run() -> void:
 		await C.say("cs_intro_gate_4", 1.2)
 	C.auto_look = true
 	# 9. 7:59:57 ... 8:00:00, the relay dish on the Signal Mast pulses, a voice on the wind
-	C.cut(seat + Vector3(2.4, 1.3, -3.6), seat + Vector3(0.5, 0.9, 0), 46.0)
+	C.cut(_h(seat + Vector3(2.4, 1.3, -3.6), seat + Vector3(0.5, 0.9, 0)), seat + Vector3(0.5, 0.9, 0), 46.0)
 	C.focus(0.0)
 	C.clock_label.text = "SKYHARBOR   7:59:57 AM"
 	C.tw(C, "clock_a", 1.0, 0.6)
-	if cine: C.move(seat + Vector3(2.1, 1.25, -3.2), seat + Vector3(0.5, 0.9, 0), 3.0)
+	if cine: C.move(_h(seat + Vector3(2.1, 1.25, -3.2), seat + Vector3(0.5, 0.9, 0)), seat + Vector3(0.5, 0.9, 0), 3.0)
 	for s in ["58", "59"]:
 		await C.wait(1.0)
 		C.clock_label.text = "SKYHARBOR   7:59:%s AM" % s
 		if cine and s == "58":
 			# cut in on Vesk, mug stilled, as the last second ticks
-			C.cut(seat + Vector3(0.5, 1.05, -1.4), seat + Vector3(0, 1.0, 0.1), 40.0)
+			C.cut(_h(seat + Vector3(0.5, 1.05, -1.4), seat + Vector3(0, 1.0, 0.1)), seat + Vector3(0, 1.0, 0.1), 40.0)
 			C.focus(0.8); C.rig(1.0, 1.0, 1.3)
 	await C.wait(1.0)
 	C.clock_label.text = "SKYHARBOR   8:00:00 AM"
@@ -369,7 +371,7 @@ func run() -> void:
 	dodger.act("shock")
 	vesk.expression = "surprised"
 	await C.say("sky_intro_coffee_1", 0.3)
-	C.cut(seat + Vector3(0.5, 1.05, -1.45), seat + Vector3(0, 1.0, 0.1), 38.0)
+	C.cut(_h(seat + Vector3(0.5, 1.05, -1.45), seat + Vector3(0, 1.0, 0.1)), seat + Vector3(0, 1.0, 0.1), 38.0)
 	C.focus(0.8)
 	if cine: vesk.play("cs_sit", 0.3)   # mug down in his lap: the face is clear for the line
 	vesk.expression = "annoyed"
@@ -473,7 +475,7 @@ func run() -> void:
 		# reaction insert: Vesk, mug halfway to his mouth, watching it all go wrong
 		vesk.look_target = roller
 		vesk.play("cs_sit", 0.3)
-		C.cut(seat + Vector3(0.7, 1.0, -1.4), seat + Vector3(-0.25, 1.0, 0.1), 36.0)
+		C.cut(_h(seat + Vector3(0.7, 1.0, -1.4), seat + Vector3(-0.25, 1.0, 0.1)), seat + Vector3(-0.25, 1.0, 0.1), 36.0)
 		C.focus(0.9); C.rig(1.0, 0.8, 1.5)
 		await C.wait(1.3)
 		C.focus(0.0); C.rig()
@@ -490,7 +492,7 @@ func run() -> void:
 	dodger.act("hop")
 	await C.say("intro_10", 0.3 if i37 else 0.4)
 	# 15. "Somebody else's problem." (back to the coffee)
-	C.cut(seat + Vector3(0.5, 1.05, -1.45), seat + Vector3(0, 1.0, 0.1), 38.0)
+	C.cut(_h(seat + Vector3(0.5, 1.05, -1.45), seat + Vector3(0, 1.0, 0.1)), seat + Vector3(0, 1.0, 0.1), 38.0)
 	C.focus(0.8)
 	vesk.look_target = null; vesk.look_point = chair_pos + Vector3(2, 1.2, -8)
 	vesk.expression = "deadpan"
@@ -534,8 +536,8 @@ func run() -> void:
 	dodger.look_target = vesk
 	await C.say("intro_12", 0.4)
 	# 17. "...That was a good chair." Then the long-suffering decision.
-	if cine: C.cut(vesk.global_position + Vector3(-1.5, 1.3, -0.7), vesk.global_position + Vector3(0, 1.3, 0), 32.0)   # front 3/4 on his face
-	else: C.cut(vesk.global_position + Vector3(0.9, 1.25, -1.5), vesk.global_position + Vector3(0, 1.3, 0), 36.0)
+	if cine: C.cut(_h(vesk.global_position + Vector3(-1.5, 1.3, -0.7), vesk.global_position + Vector3(0, 1.3 + _dl, 0)), vesk.global_position + Vector3(0, 1.3 + _dl, 0), 32.0)   # front 3/4 on his face
+	else: C.cut(_h(vesk.global_position + Vector3(0.9, 1.25, -1.5), vesk.global_position + Vector3(0, 1.3 + _dl, 0)), vesk.global_position + Vector3(0, 1.3 + _dl, 0), 36.0)
 	C.focus(1.0)
 	vesk.look_target = null; vesk.look_point = chair_pos
 	vesk.expression = "surprised"
@@ -544,7 +546,7 @@ func run() -> void:
 	vesk.expression = "angry"
 	var fp: float = vesk.gesture("cs_facepalm", 0.25, "idle")
 	await C.wait(minf(fp, 1.7 if i37 else 2.2) if fp > 0.0 else 0.6)
-	C.cut(vesk.global_position + Vector3(-1.2, 1.15, -1.6), vesk.global_position + Vector3(0, 1.0, 0), 40.0)
+	C.cut(_h(vesk.global_position + Vector3(-1.2, 1.15, -1.6), vesk.global_position + Vector3(0, 1.0 + _dl, 0)), vesk.global_position + Vector3(0, 1.0 + _dl, 0), 40.0)
 	C.setv(vesk, "rotation:y", C.face_to(vesk, vesk.global_position + Vector3(-1, 0, -2)))
 	vesk.look_point = Vector3.INF
 	vesk.look_target = dodger
@@ -602,7 +604,12 @@ func _chomp_chair(roller: Node3D, chair: Node3D, chair_pos: Vector3, porch_y: fl
 	C.tw(roller, "global_position", stop, 0.4, 0.0, Tween.TRANS_QUAD, Tween.EASE_OUT)
 	await C.wait(0.45)
 	# a low insert: the roller squares up to the chair
-	C.cut(chair_pos + Vector3(1.3, 0.45, -1.6), chair_pos.lerp(stop, 0.5) + Vector3(0, 0.45, 0), 38.0)
+	# side-on to the roller's line, on the side away from the hero, so his legs don't fill the frame
+	var mid_c := chair_pos.lerp(stop, 0.5)
+	var side := from_dir.cross(Vector3.UP).normalized()
+	var hero := _hero
+	if hero and side.dot(hero.global_position - mid_c) > 0.0: side = -side
+	C.cut(mid_c + side * 1.9 + from_dir * 0.3 + Vector3(0, 0.45, 0), mid_c + Vector3(0, 0.4, 0), 38.0)
 	C.focus(0.7)
 	for bite in 2:
 		# wind-up: rock back, then ram
@@ -677,3 +684,15 @@ func _gizmart_spot() -> Array:
 		var yaw: float = s.get("yaw", 0.0)
 		return [s.pos, Vector3(sin(yaw), 0, cos(yaw))]
 	return []
+
+## Hero framing (2026-12-08): the shots above were framed for Vesk. The dome-suit hero is bigger (1.8 m tall,
+## 1.8 m wide with the jets), so close and medium shots on him pull the camera back along the same line:
+## tight shots most, wides not at all. Vesk (--hero-vesk) keeps the original framing.
+const HeroPick := preload("res://scripts/hero_pick.gd")
+var _hero: Node3D
+var _dl := 0.18 if HeroPick.dome() else 0.0   # standing head is higher on the dome hero
+func _h(cam: Vector3, look: Vector3) -> Vector3:
+	if not HeroPick.dome(): return cam
+	var d := cam.distance_to(look)
+	var k := lerpf(1.8, 1.0, clampf((d - 1.5) / 4.5, 0.0, 1.0))
+	return look + (cam - look) * k + Vector3(0, 0.12 * (k - 1.0) * 2.0, 0)
