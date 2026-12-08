@@ -144,7 +144,7 @@ func _feet(dt: float) -> void:
 		r.last = pos
 		if not n.visible: r.v = 0.0; r.init = false; continue
 		var gp := n.global_position
-		if absf(gp.x - pp.x) > FEET_R or absf(gp.z - pp.z) > FEET_R: continue
+		if absf(gp.x - pp.x) > FEET_R or absf(gp.z - pp.z) > FEET_R: r.v = 0.0; r.init = false; continue
 		var d := dv.length()
 		if d > 1.0: r.v = 0.0; continue                  # a jump (appears, vanishes, resets), not a step
 		r.v = lerpf(r.v, d / dt, 1.0 - exp(-8.0 * dt))

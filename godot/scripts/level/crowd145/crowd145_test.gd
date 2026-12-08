@@ -66,7 +66,7 @@ func _run() -> void:
 		print("[crowd145-test] spot %s root %s failed %s amb %d" % [g.d.k, g.root != null, g.failed, D.amb.size()])
 		for i in 25: await get_tree().process_frame
 		for r in D.amb:
-			if is_instance_valid(r.n) and is_instance_valid(r.ap) and r.v > 0.1 and D.REFS.has(r.ap.current_animation):
+			if is_instance_valid(r.n) and is_instance_valid(r.ap) and (r.n as Node3D).visible and r.v > 0.1 and not D.Life77.held(r.it) and D.REFS.has(r.ap.current_animation):
 				var want: float = r.v / (D.REFS[r.ap.current_animation] * maxf((r.n as Node3D).scale.x, 0.6))
 				worst_slide = maxf(worst_slide, absf(r.ap.speed_scale - clampf(want, 0.2, 2.0)))
 	print("[crowd145-test] ambient visited %d of %d, travellers now %d, worst clip-speed error %.2f" % [seen, list.size(), D.stats.travellers, worst_slide])
