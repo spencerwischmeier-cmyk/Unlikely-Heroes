@@ -311,7 +311,7 @@ func _arrival_first(z: Dictionary, cue: String) -> void:
 	var ahead := 0.0
 	for id in Snd.voice_queue:
 		if mine.has(id): break
-		var path := "res://audio/voice/%s.ogg" % id
+		var path := Snd.vpath(id)
 		if ResourceLoader.exists(path): ahead += (load(path) as AudioStream).get_length()
 	if ahead <= ARRIVAL_AHEAD: return
 	var rest: Array = Snd.voice_queue.filter(func(l): return not mine.has(l))

@@ -13,7 +13,7 @@ extends RefCounted
 ##   facing the aim, so the gun arm still points at the crosshair)
 
 const A108 := preload("res://scripts/player/anim108.gd")
-const LIB := "res://models/vesk_moves.res"
+var LIB: String = preload("res://scripts/hero_pick.gd").moves()
 # left-foot-forward phase (0..1 of the loop) of each locomotion clip, so walk <-> run switches keep the stride
 const PHASE := { "run": 0.033, "m/walk": 0.267 }
 const WALK_1X := 5.6        # game speed (m/s) the walk clip matches at 1x (the run clip matches 8.4)

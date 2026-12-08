@@ -204,7 +204,7 @@ func wait(t: float) -> void:
 			await get_tree().process_frame
 
 func line_len(id: String) -> float:
-	var path := "res://audio/voice/%s.ogg" % id
+	var path := Snd.vpath(id)
 	if ResourceLoader.exists(path): return (load(path) as AudioStream).get_length()
 	return 0.8 + Snd.subtitle(id).length() * 0.065
 

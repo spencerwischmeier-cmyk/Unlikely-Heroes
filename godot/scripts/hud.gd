@@ -573,7 +573,7 @@ func _draw_vitals() -> void:
 	# Vesk's portrait in the middle
 	var bs := _spring(hull_pop)
 	HD.badge(ci, c, 46 * bs, acc)
-	HD.icon(ci, "vesk", c + Vector2(0, 4), 31 * bs, acc)
+	HD.icon(ci, "dome" if preload("res://scripts/hero_pick.gd").dome() else "vesk", c + Vector2(0, 4), 31 * bs, acc)
 	ci.draw_set_transform(Vector2.ZERO)
 	# jetpack + dash strip
 	var jr := Rect2(176, 92, 232, 32)

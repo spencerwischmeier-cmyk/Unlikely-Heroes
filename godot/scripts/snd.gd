@@ -110,13 +110,22 @@ func is_new(n: String, prefixes: Array = NEW_SFX) -> bool:
 ## n if it can play, else the fallback (for before/after flags)
 func alt(n: String, fallback: String) -> String:
 	return n if has_sound(n) else fallback
+## Where a voice line lives: the dome-suit hero's own recordings (audio/voice_pilot, art/voice_pilot.py) replace
+## Vesk's lines of the same id while that hero is active (scripts/hero_pick.gd; --hero-vesk keeps Vesk's voice).
+var _pilot := preload("res://scripts/hero_pick.gd").dome()
+func vpath(id: String) -> String:
+	if _pilot:
+		var p := "res://audio/voice_pilot/%s.ogg" % id
+		if ResourceLoader.exists(p): return p
+	return "res://audio/voice/%s.ogg" % id
+
 ## a voice line file that exists and isn't switched off
 func has_voice(id: String) -> bool:
 	if new_sfx_off and is_new(id, NEW_VOICE): return false
 	if new_voice2_off and is_new(id, NEW_VOICE2): return false
 	if new_voice3_off and is_new(id, NEW_VOICE3): return false
 	if new_voice4_off and is_new(id, NEW_VOICE4): return false
-	return ResourceLoader.exists("res://audio/voice/%s.ogg" % id)
+	return ResourceLoader.exists(vpath(id))
 var muted := {}
 func _init() -> void:
 	var a := OS.get_cmdline_user_args()
@@ -571,7 +580,7 @@ func subtitle(id: String) -> String:
 ## Play a voice line now (interrupt = true) or after the current one.
 func voice(id: String, interrupt := false) -> float:
 	_load_script()
-	var path := "res://audio/voice/%s.ogg" % id
+	var path := vpath(id)
 	if not has_voice(id): return 0.0
 	_ensure_voice()
 	if interrupt or not voice_player.playing: _voice_now(id)
@@ -648,6 +657,6 @@ func _voice_now(id: String) -> void:
 	if snd_log and voice_player.playing and voice_player.stream and not (voice_player.stream is AudioStreamWAV):
 		print("[line-cut] %.1f %s at %.1f/%.1f s by %s" % [Time.get_ticks_msec() / 1000.0, voice_player.stream.resource_path.get_file(),
 			voice_player.get_playback_position(), voice_player.stream.get_length(), id])
-	voice_player.stream = load("res://audio/voice/%s.ogg" % id); voice_player.play()
+	voice_player.stream = load(vpath(id)); voice_player.play()
 	var sp: String = script_lines.get(id, ["", ""])[0]
 	line_started.emit(id, sp, subtitle(id))

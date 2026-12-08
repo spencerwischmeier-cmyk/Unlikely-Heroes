@@ -213,7 +213,7 @@ func talk(rows: Array, gap := 0.35, b: Dictionary = {}) -> void:
 		if voiced:
 			# (a PA's hold keeps the voice player busy with silence: then the line queues, so time it from its start)
 			if id == queued:
-				len = (load("res://audio/voice/%s.ogg" % id) as AudioStream).get_length()
+				len = (load(Snd.vpath(id)) as AudioStream).get_length()
 			else:
 				started.erase(id)
 				len = Snd.voice(id)

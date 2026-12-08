@@ -498,13 +498,13 @@ func _greet(p: Dictionary, may_speak: bool) -> void:
 	for i in range(1, 4):
 		for pre in ["lib_%s_thanks_%d", "panic_%s_cheer_%d"]:
 			var id: String = pre % [who, i]
-			if ResourceLoader.exists("res://audio/voice/%s.ogg" % id): ids.append(id)
+			if ResourceLoader.exists(Snd.vpath(id)): ids.append(id)
 	if ids.is_empty(): return
 	_say(p, ids[rng.randi() % ids.size()], -2.0)
 	voice_cd = rng.randf_range(6.0, 11.0)
 
 func _say(p: Dictionary, id: String, db := 0.0) -> float:
-	var path := "res://audio/voice/%s.ogg" % id
+	var path := Snd.vpath(id)
 	if not ResourceLoader.exists(path): return 0.0
 	voice.stream = load(path); voice.volume_db = db; voice.pitch_scale = rng.randf_range(0.97, 1.04)
 	voice.global_position = (p.pos as Vector3) + Vector3(0, 1.5, 0)

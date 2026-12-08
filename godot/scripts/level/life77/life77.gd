@@ -229,7 +229,7 @@ func _cheer_voice(e: Dictionary) -> void:
 	for i in range(1, 4):
 		for pre in ["lib_%s_thanks_%d", "panic_%s_cheer_%d"]:
 			var id: String = pre % [e.sp, i]
-			if not voice_cache.has(id): voice_cache[id] = ResourceLoader.exists("res://audio/voice/%s.ogg" % id)
+			if not voice_cache.has(id): voice_cache[id] = ResourceLoader.exists(Snd.vpath(id))
 			if voice_cache[id]: ids.append(id)
 	if ids.is_empty(): return
 	if voice == null:
@@ -238,7 +238,7 @@ func _cheer_voice(e: Dictionary) -> void:
 		add_child(voice)
 	if voice.playing: return
 	var id: String = ids[randi() % ids.size()]
-	voice.stream = load("res://audio/voice/%s.ogg" % id)
+	voice.stream = load(Snd.vpath(id))
 	voice.volume_db = -3.0; voice.pitch_scale = randf_range(0.97, 1.05)
 	voice.global_position = (e.n as Node3D).global_position + Vector3(0, 1.4, 0)
 	voice.play()

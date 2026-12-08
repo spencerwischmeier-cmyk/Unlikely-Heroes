@@ -289,6 +289,23 @@ static func icon(ci: CanvasItem, kind: String, c: Vector2, s: float, col: Color,
 			ci.draw_circle(c + Vector2(0.34, -0.16) * s, s * 0.2, _fade(Color(0.45, 0.5, 0.58), alpha), true, -1, true)
 			ci.draw_circle(c + Vector2(0.34, -0.16) * s, s * 0.13, _fade(Color(0.4, 1.0, 0.95), alpha), true, -1, true)
 			ci.draw_circle(c + Vector2(0.3, -0.2) * s, s * 0.05, Color(1, 1, 1, 0.9 * alpha), true, -1, true)
+		"dome":   # the masked dome-suit hero: blue-grey furry pilot in a glass dome, white brows, rebreather, brass collar
+			var fur := Color(0.55, 0.62, 0.72)
+			for sx in [-1.0, 1.0]:
+				_shape(ci, c, s, [Vector2(sx * 0.3, -0.42), Vector2(sx * 0.62, -0.88), Vector2(sx * 0.66, -0.3)], fur.darkened(0.1), alpha)
+			_disc(ci, c + Vector2(0, -0.05) * s, s * 0.62, fur, alpha)
+			for sx in [-1.0, 1.0]:
+				ci.draw_circle(c + Vector2(sx * 0.24, -0.12) * s, s * 0.17, _fade(Color(0.97, 0.97, 0.95), alpha), true, -1, true)
+				ci.draw_circle(c + Vector2(sx * 0.22, -0.1) * s, s * 0.09, _fade(Color(0.2, 0.45, 0.75), alpha), true, -1, true)
+				ci.draw_circle(c + Vector2(sx * 0.22, -0.1) * s, s * 0.045, _fade(INK, alpha), true, -1, true)
+				ci.draw_line(c + Vector2(sx * 0.42, -0.42) * s, c + Vector2(sx * 0.1, -0.3) * s, _fade(Color(1, 1, 1), alpha), maxf(2.5, s * 0.15), true)
+			# rebreather over the mouth
+			_disc(ci, c + Vector2(0, 0.3) * s, s * 0.24, Color(0.3, 0.27, 0.24), alpha)
+			ci.draw_circle(c + Vector2(0, 0.32) * s, s * 0.1, _fade(Color(0.72, 0.55, 0.28), alpha), true, -1, true)
+			# brass collar and the glass dome (rim + glint)
+			ci.draw_arc(c + Vector2(0, -0.05) * s, s * 0.82, 0.45, PI - 0.45, 16, _fade(Color(0.72, 0.55, 0.28), alpha), maxf(2.5, s * 0.16), true)
+			ci.draw_arc(c, s * 0.92, 0, TAU, 40, Color(0.8, 0.95, 1.0, 0.75 * alpha), maxf(1.5, s * 0.07), true)
+			ci.draw_arc(c, s * 0.78, -2.5, -1.7, 8, Color(1, 1, 1, 0.85 * alpha), maxf(1.5, s * 0.09), true)
 		"play":   # resume: a rounded play triangle
 			_shape(ci, c, s, [Vector2(-0.55, -0.85), Vector2(0.9, 0.0), Vector2(-0.55, 0.85)], col, alpha)
 		"sliders":   # settings: three slider tracks with knobs at different heights
