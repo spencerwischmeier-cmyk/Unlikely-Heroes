@@ -69,9 +69,9 @@ func _job(job: String) -> void:
 	if base < 4: _out("  too few pixels"); return
 	var pool: Array = []
 	for c in get_tree().root.get_node("Main").get_children():
-		if c is Node3D and c != get_parent(): pool.append(c)
+		if c is Node3D and c != get_parent() and not (c is Light3D): pool.append(c)
 	for c in get_parent().get_children():
-		if c is Node3D and c != cam and c != self: pool.append(c)
+		if c is Node3D and c != cam and c != self and not (c is Light3D): pool.append(c)
 	var depth := 0
 	while depth < 14:
 		var found := await _search(pool, base)
@@ -79,7 +79,7 @@ func _job(job: String) -> void:
 		_out("  FOUND %s (%s) children=%d %s" % [str(found.get_path()), found.get_class(), found.get_child_count(), _info(found)])
 		var kids: Array = []
 		for c in found.get_children():
-			if c is Node3D: kids.append(c)
+			if c is Node3D and not (c is Light3D): kids.append(c)
 		if kids.is_empty(): break
 		_vis(kids, false); var k := await _count(); _vis(kids, true)
 		if k > base * 0.5: _out("  the node itself draws it"); break
