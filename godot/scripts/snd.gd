@@ -19,6 +19,7 @@ extends Node
 ## <- Amb (duck), World (reverb, duck) ; Voice (high-pass + compressor).
 
 const Mix53 := preload("res://scripts/mix53.gd")
+const V176 := preload("res://scripts/level/voice176/voice176.gd")   # voice176: one budget for all voice lines (pacing, mission hold, Vesk gain, ducking)
 const DIR := "res://audio/sfx/"
 const MUSIC_DIR := "res://audio/music/"
 
@@ -462,6 +463,7 @@ func _duck_process(dt: float) -> void:
 	var sf := bus_fx("SFX", "AudioEffectAmplify"); if sf: sf.volume_db = -2.5 * duck
 	var a := bus_fx("Amb", "AudioEffectAmplify"); if a: a.volume_db = -3.5 * duck - 12.0 * menu_amt
 	Mix53.process(self, dt)   # mix53: harder dialogue priority, burst sidechain (`--no-mix53`)
+	V176.duck(self, dt)       # voice176: a further dip under a cast line, more in a fight (`--no-voice176`)
 
 # ---------- music (crossfades between tracks in audio/music) ----------
 var music_players: Array[AudioStreamPlayer] = []   # every music player (menus routes these to the Music bus)
@@ -582,10 +584,12 @@ func voice(id: String, interrupt := false) -> float:
 	_load_script()
 	var path := vpath(id)
 	if not has_voice(id): return 0.0
+	var secs := (load(path) as AudioStream).get_length()
+	if not V176.line_ok(id, interrupt, secs): return 0.0   # voice176: dropped (low priority and too soon / busy, or a mission line during a fight)
 	_ensure_voice()
 	if interrupt or not voice_player.playing: _voice_now(id)
 	else: voice_queue.append(id)
-	return (load(path) as AudioStream).get_length()
+	return secs
 
 ## A random line from a bark set like ("dodger", "spawn").
 ## (audio20) never the set's last line twice running, and the hit barks rest BARK_GAP seconds between lines: a
@@ -657,6 +661,6 @@ func _voice_now(id: String) -> void:
 	if snd_log and voice_player.playing and voice_player.stream and not (voice_player.stream is AudioStreamWAV):
 		print("[line-cut] %.1f %s at %.1f/%.1f s by %s" % [Time.get_ticks_msec() / 1000.0, voice_player.stream.resource_path.get_file(),
 			voice_player.get_playback_position(), voice_player.stream.get_length(), id])
-	voice_player.stream = load(vpath(id)); voice_player.play()
+	voice_player.stream = load(vpath(id)); voice_player.volume_db = V176.line_gain(id); voice_player.play()
 	var sp: String = script_lines.get(id, ["", ""])[0]
 	line_started.emit(id, sp, subtitle(id))

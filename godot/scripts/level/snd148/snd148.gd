@@ -278,7 +278,7 @@ func _reactions(pp: Vector3, dt: float, quiet: bool) -> void:
 	else: return
 	if at.distance_to(pp) > 14.0: return
 	react_cd = 2.5
-	if dh > 0 and not gasp_ids.is_empty() and randf() < 0.5:
+	if dh > 0 and not gasp_ids.is_empty() and randf() < 0.5 and preload("res://scripts/level/voice176/voice176.gd").world_ok("citizen", 1.5):
 		var gp := AudioStreamPlayer3D.new()
 		gp.stream = load("res://audio/voice/%s.ogg" % gasp_ids.pick_random()); gp.bus = "World"; gp.unit_size = 6.0; gp.max_distance = 30.0
 		gp.volume_db = -9.0; gp.pitch_scale = randf_range(1.05, 1.2)

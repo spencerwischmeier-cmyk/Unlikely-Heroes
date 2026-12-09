@@ -793,7 +793,7 @@ func _scream(p: Dictionary) -> void:
 
 func _say(p: Dictionary, id: String) -> void:
 	var path := "res://audio/voice/%s.ogg" % id
-	if not ResourceLoader.exists(path): return
+	if not ResourceLoader.exists(path) or not preload("res://scripts/level/voice176/voice176.gd").world_ok("citizen", 3.0): return
 	bark_player.stream = load(path)
 	bark_player.pitch_scale = rng.randf_range(0.96, 1.05)
 	bark_player.global_position = p.pos + Vector3(0, 1.5, 0)
