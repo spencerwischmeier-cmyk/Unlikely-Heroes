@@ -25,6 +25,10 @@ var bit_meshes: Array = []
 var mats := {}
 var _lite: bool = preload("res://scripts/device.gd").tier() == "phone"
 var played := 0                # shows played (tests read it)
+const CUT := preload("res://scripts/ui/upgrade_cutaway.gd")
+var cut = null                 # the cutaway on screen, if any
+var quick := false             # `--lvup-quick`: in-world burst only, no cutaway
+var cut_hold := -1.0           # `--cut-hold=<s>`: freeze the cutaway at that second (screenshots)
 var hold := -1.0               # `--lvup-hold=<s>`: freeze the timeline at that second (screenshots)
 
 static func is_off() -> bool:
@@ -36,6 +40,8 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--lvup-demo="): _demo.call_deferred(a.substr(12))
 		elif a.begins_with("--lvup-hold="): hold = float(a.substr(12))
+		elif a.begins_with("--cut-hold="): cut_hold = float(a.substr(11))
+		elif a == "--lvup-quick": quick = true
 
 func _connect() -> void:
 	if Game.combat and Game.combat.has_signal("weapon_level_up"):
@@ -77,6 +83,35 @@ func play(id: String, lv: int) -> void:
 		Snd.play("lvup_v5" if v5 else "lvup_build", -2, 0.0, 0.0)
 		return
 	played += 1
+	if _cutaway_ok():
+		_cutaway(id, lv)
+		return
+	_world(id, lv, false)
+
+## The full-screen cutaway (scripts/ui/upgrade_cutaway.gd) unless `--lvup-quick`, a cutscene is running or one is
+## already up. The fight is paused underneath, then the in-world burst plays straight from the slam.
+func _cutaway_ok() -> bool:
+	if quick or is_instance_valid(cut): return false
+	var cs = get_node_or_null("../Cutscenes")
+	if cs and String(cs.get("playing")) != "": return false
+	return true
+
+func _cutaway(id: String, lv: int) -> void:
+	var col: Color = Game.combat.weapon_color(id) if Game.combat else Color.WHITE
+	cut = CUT.new()
+	cut.setup(id, lv, col)
+	cut.hold = cut_hold
+	var was_paused := get_tree().paused
+	get_tree().paused = true
+	add_child(cut)
+	await cut.done
+	if is_instance_valid(cut): cut.queue_free()
+	cut = null
+	if not was_paused: get_tree().paused = false
+	if Game.player: _world(id, lv, true)
+
+func _world(id: String, lv: int, after_cut: bool) -> void:
+	var v5 := lv >= 5
 	var col: Color = GOLD if v5 else (Game.combat.weapon_color(id) if Game.combat else Color.WHITE)
 	var g := _gun(id)
 	var c: Vector3 = g.get("pos", Game.player.global_position + Vector3(0, 1.2, 0))
@@ -114,10 +149,11 @@ func play(id: String, lv: int) -> void:
 	core.transparency = 0.35
 	(Game.main if Game.main else self).add_child(core)
 	core.global_position = c; core.scale = Vector3.ONE * 0.01
-	Snd.play("lvup_gather", -3, 0.0, 0.0)
-	FX.slow(0.25 if v5 else 0.35, 0.75 if v5 else 0.5)
-	FX.shake(0.15)
-	shows.append({ t0 = _now(), id = id, lv = lv, v5 = v5, color = col, bits = bits, stamp = stamp, sub = sub, popped = false, core = core,
+	if not after_cut:
+		Snd.play("lvup_gather", -3, 0.0, 0.0)
+		FX.slow(0.25 if v5 else 0.35, 0.75 if v5 else 0.5)
+		FX.shake(0.15)
+	shows.append({ t0 = _now() - (0.55 if after_cut else 0.0), id = id, lv = lv, v5 = v5, color = col, bits = bits, stamp = stamp, sub = sub, popped = false, core = core,
 		model = g.get("model"), base_scale = -1.0 })
 
 func _slot_opened(id: String, lv: int) -> bool:
