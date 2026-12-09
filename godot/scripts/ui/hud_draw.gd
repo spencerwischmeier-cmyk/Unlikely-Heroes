@@ -236,6 +236,10 @@ static func icon(ci: CanvasItem, kind: String, c: Vector2, s: float, col: Color,
 			ci.draw_circle(c, s * 0.5, _fade(col.darkened(0.25), alpha), true, -1, true)
 			ci.draw_circle(c, s * 0.27, _fade(INK, alpha), true, -1, true)
 			ci.draw_arc(c, s * 0.6, PI * 1.1, PI * 1.6, 10, Color(1, 1, 1, 0.5 * alpha), s * 0.1, true)
+		"shop":   # Gizmart on the Dodger Ping (plaza178): a shopfront with a striped awning
+			_shape(ci, c, s, [Vector2(-0.8, -0.1), Vector2(0.8, -0.1), Vector2(0.8, 0.85), Vector2(-0.8, 0.85)], col, alpha)
+			_shape(ci, c, s, [Vector2(-0.95, -0.2), Vector2(-0.65, -0.85), Vector2(0.65, -0.85), Vector2(0.95, -0.2)], col.lightened(0.25), alpha, 0.0, false)
+			ci.draw_rect(Rect2(c + Vector2(-0.22, 0.25) * s, Vector2(0.44, 0.6) * s), _fade(INK, alpha))
 		"washer":   # a lucky washer: flat ring
 			_disc(ci, c, s * 0.92, col, alpha)
 			ci.draw_arc(c, s * 0.62, 0, TAU, 32, _fade(col.darkened(0.3), alpha), s * 0.08, true)

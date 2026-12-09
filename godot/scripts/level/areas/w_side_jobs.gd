@@ -56,7 +56,10 @@ static func layout(L) -> Dictionary:
 		gallery = {
 			pad = Vector3(155.0, 0.0, 22.5), yaw = 0.0,
 			# pop-up slots on an arc in front of the pad (floor height found at run time)
-			slots = _arc(Vector3(155.0, 0.0, 22.5), 0.0, 9.0, 9),
+			# plaza178: more candidates on three rings (the cradle arms, hull and crates hide some; systems/side_jobs.gd keeps the ones
+			# on the pad's level that Vesk can see and shoot, up to nine)
+			slots = _arc(Vector3(155.0, 0.0, 22.5), 0.0, 9.0, 9) if OS.get_cmdline_user_args().has("--no-plaza178") \
+				else _arc(Vector3(155.0, 0.0, 22.5), 0.0, 5.5, 8) + _arc(Vector3(155.0, 0.0, 22.5), 0.0, 7.5, 10) + _arc(Vector3(155.0, 0.0, 22.5), 0.0, 9.5, 12),
 			sign = [Vector3(150.6, 0, 23.0), PI / 2],
 		},
 		stamps = {
