@@ -1,5 +1,6 @@
 # Per-line loudness envelopes (30 Hz, 0..255, normalised per line) for the acting layer (scripts/cutscene/acting.gd).
-# Usage: python3 voice_env.py <godot/audio/voice> <out.json>     (needs ffmpeg + numpy)
+# Usage: python3 voice_env.py <godot/audio/voice> <out.json>
+#   dome-suit hero: python3 voice_env.py godot/audio/voice_pilot godot/audio/voice_env_pilot.json     (needs ffmpeg + numpy)
 import sys, os, json, base64, subprocess
 import numpy as np
 src, out = sys.argv[1], sys.argv[2]
