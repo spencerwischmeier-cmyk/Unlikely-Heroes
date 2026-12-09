@@ -7,3 +7,7 @@ static func build(L) -> void:
 	if args.has("--fix158-swing-test"):
 		var t: Node = load("res://scripts/level/fix158/swing_cover.gd").new(); t.name = "Fix158Swing"
 		L.add_child(t)
+	for a in args:
+		if a.begins_with("--fix158-shots="):
+			var sh: Node = load("res://scripts/level/fix158/shots.gd").new(); sh.name = "Fix158Shots"; sh.prefix = a.substr(15)
+			L.add_child(sh)
