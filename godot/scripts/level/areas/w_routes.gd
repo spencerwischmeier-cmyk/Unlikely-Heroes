@@ -503,8 +503,11 @@ static func _cableway(L, rng: RandomNumberGenerator) -> void:
 	_fence(L, "station" if RL.sky_on() else "iron", tm, 6.6, [["w", -54, -50], ["e", -57, -50]], "nsw")
 	if not RL.sky_on():
 		for s in [-1, 1]: YK.beam(L, Vector3(3.0, 6.6, -53.5 + s * 3.0), Vector3(3.0, 11.6, -53.5), 0.25, "yellow")
-	C.luggage(Vector3(-27, 6.6, -38.5), 1.6, 5, rng)
-	C.prop("luggage_cart", Vector3(-29, 6.6, -42), 0.5, 1.0, Vector2.ZERO, true)
+	if OS.get_cmdline_user_args().has("--no-dock180"):   # dock180: the station is too cluttered, the dropped luggage and cart are gone
+		C.luggage(Vector3(-27, 6.6, -38.5), 1.6, 5, rng)
+		C.prop("luggage_cart", Vector3(-29, 6.6, -42), 0.5, 1.0, Vector2.ZERO, true)
+	else:
+		for _i in 35: rng.randi()   # the luggage's 5 x 7 draws, so every later random layout stays as it was
 	if RL.sky_on():   # off the bullwheel tower (its name board is there now): propped on the south railing
 		C.broken_sign("CABLEWAY CLOSED", Vector3(-27.4, 7.35, -35.85), PI, Color(1.0, 0.45, 0.3), 0.12, 0.0045)
 	else:

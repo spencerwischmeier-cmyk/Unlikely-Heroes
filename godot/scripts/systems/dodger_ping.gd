@@ -565,6 +565,16 @@ func _selftest() -> void:
 		if shown < 2 and p.global_position.distance_to(_objective()) > 10.0: fails.append("no trail")
 	else:
 		print("[ping-test] (no objective now: trail check skipped)")
+	# plaza178: the plaza Gizmart shows up as a "shop" pin from a few metres away
+	var gks := get_tree().get_nodes_in_group("ping_reveal").filter(func(n): return String(n.name).begins_with("Gizmart"))
+	if not _args.has("--no-plaza178"):
+		if gks.is_empty(): fails.append("no Gizmart in the ping group")
+		else:
+			p.global_position = (gks[0] as Node3D).global_position + Vector3(4, 0.5, 0)
+			reveals.clear(); charge = MAX
+			try_ping()
+			if not reveals.any(func(r): return r.icon == "shop"): fails.append("Gizmart not revealed by the ping")
+			print("[ping-test] gizmart pins=%d" % reveals.filter(func(r): return r.icon == "shop").size())
 	await get_tree().create_timer(1.0).timeout
 	# put the save back as it was (the tutorial hint and charge gains wrote it)
 	if had_save:

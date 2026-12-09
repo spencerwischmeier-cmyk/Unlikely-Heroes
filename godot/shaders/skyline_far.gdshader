@@ -21,6 +21,11 @@ uniform float lite = 0.0;          // 1 = phone: no window lights, no airships
 uniform float lights = 0.0;        // window glow amount (nearer layers)
 uniform float ships = 0.0;         // airship count scale
 uniform float horizon_y = 0.0;     // elevation (ring radii) of the camera-level horizon
+uniform float soft = 0.0;          // sky171: 0 = hard cut-out edges (old look), 1 = soft anti-aliased silhouettes, lower contrast
+
+// soft edges: step() with a ramp as wide as `soft` asks (sx across a slot, sy up the strip)
+float sx(float e, float x) { float w = mix(0.00001, 0.045, soft); return smoothstep(e - w, e + w, x); }
+float sy(float e, float x) { float w = mix(0.00001, 0.016, soft); return smoothstep(e - w, e + w, x); }
 
 float h1(float n) { return fract(sin(n * 127.1 + seed * 31.7) * 43758.5453); }
 float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7)) + seed * 17.3) * 43758.5453); }
@@ -47,13 +52,13 @@ void fragment() {
 		float x0 = 0.5 - w * 0.5;
 		// tiers: each higher tier is narrower and sits on the lower one
 		float t1 = th; float t2 = th * 0.78; float t3 = th * 0.6;
-		float in1 = step(abs(cf - 0.5), w * 0.5) * step(y, t1 * step(0.35, h1(ci + 3.0)) );
-		float in2 = step(abs(cf - 0.5), w * 0.36) * step(y, t1 * 1.18);
-		float in3 = step(abs(cf - 0.5), w * 0.22) * step(y, t1 * 1.3) * step(0.55, h1(ci + 9.0));
-		float spire = step(abs(cf - 0.5), 0.025) * step(y, t1 * 1.55) * step(0.7, h1(ci + 11.0));
-		float low = step(abs(cf - 0.5), w * 0.5) * step(y, t2 * 0.6 + 0.02);
+		float in1 = sx(abs(cf - 0.5), w * 0.5) * sy(y, t1 * step(0.35, h1(ci + 3.0)) );
+		float in2 = sx(abs(cf - 0.5), w * 0.36) * sy(y, t1 * 1.18);
+		float in3 = sx(abs(cf - 0.5), w * 0.22) * sy(y, t1 * 1.3) * step(0.55, h1(ci + 9.0));
+		float spire = sx(abs(cf - 0.5), 0.025) * sy(y, t1 * 1.55) * step(0.7, h1(ci + 11.0));
+		float low = sx(abs(cf - 0.5), w * 0.5) * sy(y, t2 * 0.6 + 0.02);
 		float body = max(max(in1, in2), max(max(in3, spire), low));
-		body *= step(0.0, y);
+		body *= sy(0.0, y);
 		a = max(a, body);
 		lit = max(lit, step(cf, 0.5 - w * 0.5 + 0.12) * body);
 		if (lights > 0.0 && lite < 0.5 && body > 0.0) {
@@ -79,12 +84,12 @@ void fragment() {
 			float edge_n = 0.5 + 0.5 * sin(dx * 11.0 + h1(ii) * 6.0);
 			float under = depth * (1.0 - adx * adx) * (0.8 + 0.2 * edge_n);
 			float topv = cy + thick; float botv = cy - under;
-			float inside = step(botv, y) * step(y, topv);
+			float inside = sy(botv, y) * sy(y, topv);
 			// little towers on the deck
 			float tw = fract(dx * 3.0 + 0.5);
 			float tid = floor(dx * 3.0 + 0.5);
-			float tt = step(abs(tw - 0.5), 0.2) * step(y, topv + 0.012 + 0.06 * h1(ii * 5.0 + tid)) * step(0.45, h1(ii * 2.0 + tid)) * step(adx, 0.8);
-			inside = max(inside, tt * step(topv - 0.001, y));
+			float tt = sx(abs(tw - 0.5), 0.2) * sy(y, topv + 0.012 + 0.06 * h1(ii * 5.0 + tid)) * step(0.45, h1(ii * 2.0 + tid)) * step(adx, 0.8);
+			inside = max(inside, tt * sy(topv - 0.001, y));
 			a = max(a, inside);
 			lit = max(lit, inside * step(dx, -0.3));
 			if (lights > 0.0 && lite < 0.5) glow = max(glow, tt * step(0.7, h2(vec2(floor(y * 50.0), tid))) * lights * 0.6);
@@ -118,8 +123,8 @@ void fragment() {
 	c += vec3(1.0, 0.82, 0.5) * glow * 0.9;
 	// mist at the base of everything: the strip fades into haze towards the horizon line and below it
 	float mist = 1.0 - smoothstep(0.0, 0.5 * city_h + 0.04, y);
-	c = mix(c, haze, mist * 0.55);
+	c = mix(c, haze, mist * mix(0.55, 0.75, soft));
 	float vfade = smoothstep(0.0, 0.1, UV.y) * (1.0 - smoothstep(0.85, 1.0, UV.y));
 	ALBEDO = c;
-	ALPHA = clamp(a * vfade * mix(0.95, 0.8, haze_mix) , 0.0, 1.0);
+	ALPHA = clamp(a * vfade * mix(0.95, 0.8, haze_mix) * mix(1.0, 0.72, soft), 0.0, 1.0);
 }

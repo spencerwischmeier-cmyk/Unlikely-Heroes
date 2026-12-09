@@ -97,6 +97,8 @@ func _place_kiosks() -> void:
 		Kit.set_glow(k, "grin", Color(0.55, 1, 0.45), 3.0)
 		Kit.set_glow(k, "eyes", Color(0.55, 1, 0.45), 3.0)
 		_kiosk_sign(k)
+		# plaza178: Dodger Ping marks the shop (`--no-plaza178`)
+		if not OS.get_cmdline_user_args().has("--no-plaza178"): k.add_to_group("ping_reveal"); k.set_meta("ping_icon", "shop")
 		kiosks.append({ node = k, spot = s, front = (s.pos as Vector3) + fwd * 1.5, actor = actor })
 
 func _process(dt: float) -> void:

@@ -236,7 +236,7 @@ func _cheer_voice(e: Dictionary) -> void:
 		voice = AudioStreamPlayer3D.new(); voice.bus = "World"; voice.unit_size = 7.0; voice.max_distance = 40.0
 		voice.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
 		add_child(voice)
-	if voice.playing: return
+	if voice.playing or not preload("res://scripts/level/voice176/voice176.gd").world_ok("citizen", 3.0): return
 	var id: String = ids[randi() % ids.size()]
 	voice.stream = load(Snd.vpath(id))
 	voice.volume_db = -3.0; voice.pitch_scale = randf_range(0.97, 1.05)

@@ -160,7 +160,8 @@ static func dress(L: Node3D) -> void:
 	place(L, "barrels", Vector3(48.4, 0, 22), 2.0, 1.3, true)
 	place(L, "pipes", Vector3(49, 0, 17.2), 0.0, 3.2, true, 0.6)
 	steam(L, Vector3(49, 3.3, 17.2))
-	place(L, "forklift", Vector3(40.5, 0, 41.2), PI * 0.5, 2.3, true)
+	# dock180: the parked loader stood half inside the sky-fish stall (69.6, 41.6 final): moved west along the railing
+	place(L, "forklift", Vector3(40.5, 0, 41.2) if OS.get_cmdline_user_args().has("--no-dock180") else Vector3(32.2, 0, 37.4), PI * 0.5, 2.3, true)
 	place(L, "dock_bot", Vector3(37, 0, 40.2), PI, 1.3, true)
 	place(L, "cable_spool", Vector3(29.8, 0, 18.4), 0.0, 1.4, true)
 	place(L, "hazard_barrier", Vector3(46.8, 0, 17.0), 0.3, 1.1, false)
@@ -195,6 +196,7 @@ static func dress(L: Node3D) -> void:
 	# ---- vista: floating islands, airships
 	for v in [[Vector3(185, -14, 30), 26.0, 0.3], [Vector3(150, 6, -95), 18.0, 2.0], [Vector3(195, 18, -40), 34.0, 4.0],
 			[Vector3(120, -30, 105), 16.0, 1.0], [Vector3(215, -6, 95), 22.0, 5.2], [Vector3(80, 30, -135), 30.0, 3.0]]:
+		if (v[0] as Vector3).x == 185.0 and not OS.get_cmdline_user_args().has("--no-dock180"): continue   # dock180: the lone green island east of Bay 3 did not fit the skyline
 		place(L, "island", v[0], v[2], v[1], false)
 	drift(place(L, "airship", Vector3.ZERO, 0.0, 6.0, false), Vector3(70, 22, 30), Vector3(105, 26, -40), 70.0)
 	drift(place(L, "airship", Vector3.ZERO, 0.0, 4.5, false), Vector3(30, 30, -70), Vector3(95, 24, -95), 60.0)
