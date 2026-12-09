@@ -68,7 +68,7 @@ static func place(L: Node) -> void:
 	# vending machines (react44 places them over the next few frames)
 	if E.get_tree():
 		E.get_tree().create_timer(4.0).timeout.connect(func():
-			if is_instance_valid(E): _vending(L))
+			if is_instance_valid(E) and is_instance_valid(L): _vending(L))     # story152: not for a scene Quit to Title already freed
 	if OS.get_cmdline_user_args().has("--snd50-log"):
 		print("[snd50] placed %d beds and %d bursts (%d skipped on this device)" % [E.beds.size(), E.bursts.size(), _n])
 

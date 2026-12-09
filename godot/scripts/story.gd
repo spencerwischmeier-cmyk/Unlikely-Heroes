@@ -70,6 +70,7 @@ var wave_age := 0.0
 var wave_size := 0
 var no_overlap := OS.get_cmdline_user_args().has("--no-wave-overlap")
 var no_pacing := OS.get_cmdline_user_args().has("--no-wave-pacing")
+var _s152_off := OS.get_cmdline_user_args().has("--no-story152")   # story152: checkpoint / Continue story fixes (level/story152/story152_test.gd lists them)
 var no_unstick := OS.get_cmdline_user_args().has("--no-unstick")     # spawn spots: every try floor-checked (systems/unstick.gd)
 var cue_wait := -1.0     # > 0: the first wave waits for its first_wave_cue line (seconds left at most)
 var breathed := false    # the zone's breather_wave pause has started (polish scripts poll it for their line)
@@ -182,6 +183,7 @@ func _physics_process(dt: float) -> void:
 	if not active:
 		if _inside(z, p): _begin(z)
 		elif z.get("kind", "") == "setpiece" and index + 1 < zones.size() and _inside(zones[index + 1], p):
+			if not _s152_off: _apply_effects(z, true)     # story152: its gate / rails / power still come on (the yard gate's west gate stayed shut)
 			Game.complete(z.id); _advance()      # went round the set piece: on with the story
 		return
 	# fight in progress
@@ -484,6 +486,7 @@ func _boss_down(z: Dictionary, p: Vector3) -> void:
 	Game.hud.show_banner("CRANE BOT SCRAPPED", "", Color(1, 0.85, 0.3))
 	active = false; finished = true
 	Game.complete(z.id); Game.zone_cleared.emit(z.id)
+	if not _s152_off: Game.save()     # story152: the Crane Bot being down was never written to the save
 	await get_tree().create_timer(4.0).timeout
 	Game.level_complete.emit(Game.data.level)
 	Game.cutscene_started.emit("outro")

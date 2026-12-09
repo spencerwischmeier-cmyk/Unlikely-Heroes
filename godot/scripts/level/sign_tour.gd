@@ -27,7 +27,11 @@ func _ready() -> void:
 	for l: Label3D in get_tree().current_scene.find_children("*", "Label3D", true, false):
 		if not l.is_visible_in_tree() or l.text.strip_edges() == "": continue
 		if l.has_meta("sign_skip"): continue
-		if filt != "" and not l.text.to_upper().contains(filt): continue
+		if filt != "":
+			var hit := false
+			for part in filt.split("|"):
+				if part != "" and l.text.to_upper().contains(part): hit = true
+			if not hit: continue
 		var dup := false
 		for s: Label3D in seen:
 			if s.text == l.text and s.global_position.distance_to(l.global_position) < 1.5: dup = true; break

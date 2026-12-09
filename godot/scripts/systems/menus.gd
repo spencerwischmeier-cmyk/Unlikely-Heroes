@@ -461,6 +461,7 @@ func _quit_to_title() -> void:
 	Game.save()
 	Game.reset_data()     # the reloaded scene starts blank, like a fresh launch (Continue reads the file back)
 	for n in Snd.loops: Snd.loop(n, false)     # held loops (grind, weld, heartbeat...) fade out under the title
+	preload("res://scripts/level/story152/story152.gd").drop_old_links()     # story152: the old scene's autoload links go with it
 	state = ""
 	get_tree().paused = false
 	Game.input_locked = false

@@ -168,6 +168,7 @@ func _dish(dt: float) -> void:
 		play_at("mast_crank", to_local(dp.global_position), 2.0)
 		for k in 3:
 			get_tree().create_timer(0.15 * k).timeout.connect(func():
+				if not is_instance_valid(dp): return     # story152: the scene was rebuilt (Quit to Title) under the timer
 				FX.sparks(dp.global_position + Vector3(randf_range(-1.5, 1.5), randf_range(-2.0, -0.5), randf_range(-1.5, 1.5)), Color(1, 0.7, 0.3), 14, 5.0))
 	var aligned: bool = level.dish_glow != null and level.dish_glow.emission.b > 0.8 and level.dish_glow.emission.r < 0.5
 	if aligned and not powered:
