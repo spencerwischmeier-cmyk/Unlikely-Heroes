@@ -61,7 +61,8 @@ func _process(_dt: float) -> void:
 		1:
 			while budget > 0 and not _stack.is_empty():
 				budget -= 1
-				_visit(_stack.pop_back())
+				var nx: Variant = _stack.pop_back()
+				if is_instance_valid(nx): _visit(nx)   # nodes can be freed mid-scan by late clean-up passes
 			if _stack.is_empty():
 				_cand.sort_custom(func(a, b): return a.wa.position.x < b.wa.position.x)
 				_all.sort_custom(func(a, b): return a.position.x < b.position.x)
