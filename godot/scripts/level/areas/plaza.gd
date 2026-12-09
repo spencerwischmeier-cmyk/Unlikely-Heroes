@@ -60,7 +60,7 @@ static func build(level: Node3D) -> void:
 		Vector3(-20.6, 7.5, 21.4),     # on the cafe roof shed (seat109: was 0.1 sunk)
 		Vector3(-21, H, 44.6),         # Gizmart Bulk roof corner
 		Vector3(0, H, 45.5),           # on top of the arch
-		Vector3(20.3, H, 44.2),        # bank roof, behind the sign
+		Vector3(13.7, H, 43.4) if _p178() else Vector3(20.3, H, 44.2),        # bank roof, behind the sign (plaza178: the sign moved to the front)
 		Vector3(20.2, GALLERY, 25.6),  # clock gallery, two of them
 		Vector3(20.2, GALLERY, 22.6),
 		Vector3(14.6, 0, 26.9),        # ground: under the tower balcony
@@ -237,6 +237,7 @@ static func model(path: String, pos: Vector3, yaw := 0.0, height := 1.0, width :
 	return holder
 
 static func bonsai(pos: Vector3, yaw := 0.0, h := 2.2) -> void:
+	if _p178(): return   # plaza178: the tiny potted trees are gone
 	if model("res://models/plaza/bonsai.glb", pos, yaw, h, 0.0, false) == null:
 		L.prop("planter", pos, yaw)
 		return
@@ -244,6 +245,9 @@ static func bonsai(pos: Vector3, yaw := 0.0, h := 2.2) -> void:
 	var sb := StaticBody3D.new(); var cs := CollisionShape3D.new(); var sh := BoxShape3D.new()
 	sh.size = Vector3(1.0, 0.8, 1.0) * (h / 2.2); cs.shape = sh; sb.position = pos + Vector3(0, sh.size.y / 2, 0)
 	sb.add_child(cs); L.add_child(sb)
+
+static func _p178() -> bool:
+	return not OS.get_cmdline_user_args().has("--no-plaza178")
 
 static func solid(pos: Vector3, size: Vector3) -> void:
 	var sb := StaticBody3D.new(); var cs := CollisionShape3D.new(); var sh := BoxShape3D.new()
@@ -474,7 +478,8 @@ static func _bank_dressing() -> void:
 	L.railing(21.4, 36.8, 21.4, 45.4, H)
 	L.railing(10.7, 45.4, 21.4, 45.4, H)
 	# a rooftop sign (the crate hides behind it)
-	var s := frame(Vector3(18.6, H, 43.4), PI * 0.5)
+	# plaza178: the board faces the plaza (the front of the bank), not the back; the hidden crate keeps its place behind it
+	var s := frame(Vector3(12.4, H, 43.4), -PI * 0.5) if _p178() else frame(Vector3(18.6, H, 43.4), PI * 0.5)
 	for x in [-1.4, 1.4]: bx(Vector3(x, 0.9, 0), Vector3(0.12, 1.8, 0.12), "dark", false, s)
 	bx(Vector3(0, 1.7, 0), Vector3(3.4, 1.0, 0.12), "teal", true, s)
 	text("YOUR SPROCKETS ARE SAFE WITH US*", Vector3(0, 1.78, 0.08), 0.0, Color(1, 0.93, 0.7), 0.0042, s)
@@ -772,7 +777,7 @@ static func _park() -> void:
 	L.island("plaza_park", r, y, Color(0.95, 0.97, 0.9), 1.6)
 	L.fence(r, y, [["n", r.position.x, r.end.x], ["e", 53.5, 57.5]], "nsew")
 	# a lawn with stepping stones
-	bx(Vector3(c.x - 0.8, y + 0.03, c.y + 0.8), Vector3(6.4, 0.06, 5.6), "leaf")
+	if not _p178(): bx(Vector3(c.x - 0.8, y + 0.03, c.y + 0.8), Vector3(6.4, 0.06, 5.6), "leaf")   # plaza178: no grass patch
 	for i in 5: cy(Vector3(c.x + 3.2 - i * 0.2, y + 0.07, r.position.y + 1.2 + i * 1.4), 0.35, 0.35, 0.05, "stone", 10)
 	bonsai(Vector3(r.position.x + 1.2, y, r.position.y + 1.3), 0.5, 2.4)
 	bonsai(Vector3(r.position.x + 1.3, y, r.end.y - 3.4), 2.0, 1.9)
@@ -791,7 +796,8 @@ static func _park() -> void:
 	cy(Vector3(0, 0.6, 0), 0.08, 0.16, 1.2, "dark", 8, tel)
 	cy(Vector3(0, 1.3, 0.2), 0.12, 0.16, 1.0, "brass", 12, tel).rotation.x = 1.2
 	L.prop("lamp_post", Vector3(r.position.x + 0.6, y, c.y + 0.5), 0.0, 1.0, true)
-	var sg := frame(Vector3(c.x + 2.0, y, r.position.y + 0.6), PI)
+	# plaza178: the board stood 0.6 m from the edge fence, its badge cap through the glowing rail; it now stands well inside the park
+	var sg := frame(Vector3(c.x - 1.9, y, r.position.y + 2.6) if _p178() else Vector3(c.x + 2.0, y, r.position.y + 0.6), PI)
 	for x in [-0.8, 0.8]: bx(Vector3(x, 0.7, 0), Vector3(0.1, 1.4, 0.1), "wood", false, sg)
 	bx(Vector3(0, 1.3, 0), Vector3(2.0, 0.75, 0.08), "3c9a5c", false, sg)
 	text("PIGEON PARK", Vector3(0, 1.45, 0.05), 0.0, Color(1, 0.97, 0.85), 0.005, sg)
