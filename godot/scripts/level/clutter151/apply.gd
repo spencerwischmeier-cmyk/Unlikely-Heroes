@@ -4,27 +4,93 @@ extends Node
 ## --clutter151-log prints what each entry matched (and warns about entries that matched nothing).
 const List := preload("res://scripts/level/clutter151/clutter151_list.gd")
 var _log := OS.get_cmdline_user_args().has("--clutter151-log")
+var _test := OS.get_cmdline_user_args().has("--clutter151-test")
 var _L: Node3D
+var _hits := {}          # entry id -> total matches so far (all sweeps)
+var _gone := {}          # "<multimesh id>:<index>" -> true (chaos instances already shrunk away)
+const SWEEP_EVERY := 12  # physics frames between chaos sweeps
+const SWEEP_UNTIL := 1500   # fix158: keep watching for late panic spawns this long (about 25 s): the scatter pass can land late on a slow load
 
 func _ready() -> void:
 	_L = get_parent()
-	await get_tree().process_frame
+	var t := get_tree()   # fix158: the level can be freed while this waits (quit to title): check after every await
+	await t.process_frame
+	if not is_inside_tree(): return
 	_run("prop")
-	for i in 8: await get_tree().physics_frame
-	_run("chaos"); _run("fx"); _run("life")
-	for i in 150: await get_tree().physics_frame   # the scatter pass of far clusters can land a little later: sweep again
-	_run("chaos", true)
+	for i in 8:
+		await t.physics_frame
+		if not is_inside_tree(): return
+	# fix158: the panic scatter (layout/scatter.gd) drops its props a few physics frames after IT is ready, which on a slow / headless load can be after
+	# this node's first sweeps. So the chaos entries are swept again and again for a while (instances already removed are remembered) and the
+	# one-off fx / life entries are retried until they find their thing.
+	var f := 0
+	while f < SWEEP_UNTIL:
+		_run("chaos"); _run("fx"); _run("life")
+		for i in SWEEP_EVERY:
+			await t.physics_frame
+			if not is_inside_tree(): return
+		f += SWEEP_EVERY
+	if _log or _test: _report()
+	if _test: get_tree().quit(1 if _failed() else 0)
 
-func _run(kind: String, again := false) -> void:
+## an entry passes when it matched something, or when it matched nothing because the (random, physics-checked) scatter never dropped
+## anything inside its radius this run: the scatter finished and nothing is left to see there
+func _failed() -> bool:
+	for it: Dictionary in List.ITEMS:
+		if it.get("on", true) == false or _hits.get(it.id, 0) > 0: continue
+		if not _scatter_done() or _left(it) > 0 or it.what != "chaos": return true
+	return false
+
+func _scatter_done() -> bool:
+	var s := _L.get_node_or_null("ChaosScatter")
+	return s == null or not s.is_physics_processing()
+
+## chaos things still standing / visible inside the entry's radius
+func _left(it: Dictionary) -> int:
+	var n := 0
+	var at: Vector3 = it.at
+	for k in _L.find_children("Chaos_*", "Node3D", true, false):
+		if k is MultiMeshInstance3D:
+			var mmi := k as MultiMeshInstance3D
+			if mmi.multimesh == null: continue
+			var xfs: Array = mmi.get_meta("xfs", [])
+			for i in mini(xfs.size(), mmi.multimesh.instance_count):
+				if not _gone.has("%d:%d" % [mmi.multimesh.get_instance_id(), i]) and (mmi.global_transform * (xfs[i] as Transform3D).origin - at).length() <= it.r: n += 1
+		elif k.get_parent() == _L:
+			for c in k.get_children():
+				if c is Node3D and (c as Node3D).visible and ((c as Node3D).global_position - at).length() <= it.r: n += 1
+	return n
+
+func _report() -> void:
+	for it: Dictionary in List.ITEMS:
+		if it.get("on", true) == false: continue
+		print("[clutter151] ", it.id, " ", it.act, " matched ", _hits.get(it.id, 0))
+		if it.what == "chaos" and _hits.get(it.id, 0) == 0:
+			print("[clutter151]   nothing spawned inside the radius this run (scatter done: ", _scatter_done(), ", left: ", _left(it), ")")
+			_nearest(it)
+	print("[clutter151] TEST ", "FAIL" if _failed() else "PASS")
+
+## why did a chaos entry match nothing: the closest few batched instances of any kind (dev output)
+func _nearest(it: Dictionary) -> void:
+	var c := []
+	for k in _L.find_children("Chaos_*", "MultiMeshInstance3D", true, false):
+		for t in (k as MultiMeshInstance3D).get_meta("xfs", []):
+			var p: Vector3 = (k as Node3D).global_transform * (t as Transform3D).origin
+			c.append([p.distance_to(it.at), String(k.name), p.snapped(Vector3.ONE * 0.1)])
+	c.sort_custom(func(a, b): return a[0] < b[0])
+	print("[clutter151]   nearest: ", c.slice(0, 4))
+
+func _run(kind: String) -> void:
 	for it: Dictionary in List.ITEMS:
 		if it.what != kind or it.get("on", true) == false: continue
+		if kind != "chaos" and kind != "prop" and _hits.get(it.id, 0) > 0: continue   # moves / removals happen once
 		var n := 0
 		match kind:
 			"prop": n = _prop(it)
 			"fx": n = _fx(it)
 			"chaos": n = _chaos(it)
 			"life": n = _life(it)
-		if _log or (n == 0 and not again): print("[clutter151] ", it.id, " ", it.act, " matched ", n)
+		_hits[it.id] = _hits.get(it.id, 0) + n
 
 ## model / box groups: the children of the docks node (or of the level) whose meshes' centre is near
 func _prop(it: Dictionary) -> int:
@@ -94,23 +160,41 @@ func _fx(it: Dictionary) -> int:
 		_act(k as Node3D, it); n += 1
 	return n
 
-## panic leftovers (scatter pass): skycar models and the batched rubble / cone / luggage instances
+## panic leftovers (scatter pass): skycar models and the batched rubble / cone / luggage instances.
+## fix158: batched instances are read from the "xfs" meta chaos.gd keeps (the headless renderer cannot read transforms back, which is why
+## luggage never matched in headless runs), and each instance is only counted once.
 func _chaos(it: Dictionary) -> int:
 	var n := 0
+	var at: Vector3 = it.at
 	for k in _L.find_children("Chaos_*", "Node3D", true, false):
 		if k is MultiMeshInstance3D:
-			var mm := (k as MultiMeshInstance3D).multimesh
-			for i in mm.instance_count:
-				var tf := mm.get_instance_transform(i)
-				if (k.global_transform * tf.origin - (it.at as Vector3)).length() > it.r: continue
-				mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * 0.0001), tf.origin))
+			var mmi := k as MultiMeshInstance3D
+			var mm := mmi.multimesh
+			if mm == null: continue
+			var xfs: Array = mmi.get_meta("xfs", [])
+			var cnt := mini(mm.instance_count, xfs.size()) if not xfs.is_empty() else mm.instance_count
+			for i in cnt:
+				var key := "%d:%d" % [mm.get_instance_id(), i]
+				if _gone.has(key): continue
+				var o: Vector3 = (xfs[i] as Transform3D).origin if not xfs.is_empty() else mm.get_instance_transform(i).origin
+				if (mmi.global_transform * o - at).length() > it.r: continue
+				mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * 0.0001), o))
+				_gone[key] = true
 				n += 1
-	for g in _L.get_children():
-		if String(g.name).begins_with("Chaos_") and not (g is MultiMeshInstance3D):
-			for c in g.get_children():
-				if c is Node3D and (c as Node3D).visible and ((c as Node3D).global_position - (it.at as Vector3)).length() <= it.r:
+		elif k.get_parent() == _L:
+			for c in k.get_children():
+				if c is Node3D and (c as Node3D).visible and ((c as Node3D).global_position - at).length() <= it.r:
 					_hide(c as Node3D); n += 1
+	if it.get("decals", false): _decals(it)
 	return n
+
+## fix158: the blue-grey spill left where the sky car was: oil / scorch ground decals (Forward+ only) inside the entry's radius
+func _decals(it: Dictionary) -> void:
+	for d in _L.find_children("*", "Decal", true, false):
+		var dc := d as Decal
+		if not dc.visible or (dc.global_position - (it.at as Vector3)).length() > it.r: continue
+		var tex := dc.texture_albedo.resource_path.get_file() if dc.texture_albedo != null else ""
+		if tex == "" or tex.begins_with("oil"): dc.visible = false
 
 ## hide (never free: the liberation pass keeps references to the chaos fires and smoke) and switch the colliders off
 func _hide(c: Node3D) -> void:
