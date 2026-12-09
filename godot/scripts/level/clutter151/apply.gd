@@ -166,8 +166,11 @@ func _fx(it: Dictionary) -> int:
 func _chaos(it: Dictionary) -> int:
 	var n := 0
 	var at: Vector3 = it.at
+	var hints: PackedStringArray = String(it.get("hint", "")).split("|", false)   # optional name filter, e.g. "cone|rubble"
 	for k in _L.find_children("Chaos_*", "Node3D", true, false):
+		var kn := String(k.name).to_lower()
 		if k is MultiMeshInstance3D:
+			if not hints.is_empty() and not _named(kn, hints): continue
 			var mmi := k as MultiMeshInstance3D
 			var mm := mmi.multimesh
 			if mm == null: continue
@@ -183,10 +186,16 @@ func _chaos(it: Dictionary) -> int:
 				n += 1
 		elif k.get_parent() == _L:
 			for c in k.get_children():
+				if not hints.is_empty() and not _named(kn, hints) and not _named(String(c.name).to_lower(), hints): continue
 				if c is Node3D and (c as Node3D).visible and ((c as Node3D).global_position - at).length() <= it.r:
 					_hide(c as Node3D); n += 1
 	if it.get("decals", false): _decals(it)
 	return n
+
+static func _named(n: String, hints: PackedStringArray) -> bool:
+	for h in hints:
+		if n.contains(h): return true
+	return false
 
 ## fix158: the blue-grey spill left where the sky car was: oil / scorch ground decals (Forward+ only) inside the entry's radius
 func _decals(it: Dictionary) -> void:

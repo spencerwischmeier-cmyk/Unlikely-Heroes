@@ -221,11 +221,13 @@ func _liberate(a: String, live: bool) -> void:
 	for i in fl.size():
 		var gp := fl[i] as GPUParticles3D
 		if not live: gp.emitting = false; gp.visible = false; continue
+		var wg: WeakRef = weakref(gp)     # fix165: weak (a lambda that captures a node errors "capture was freed" if a reload frees it first)
 		get_tree().create_timer(0.6 + i * 0.18).timeout.connect(func():
-			if not is_instance_valid(gp): return
-			gp.emitting = false
-			if gp.global_position.distance_to(Game.player.global_position if Game.player else gp.global_position) < 30.0 and i % 3 == 0:
-				Snd.at("os_hiss", gp.global_position, -10.0))
+			var g: GPUParticles3D = wg.get_ref()
+			if g == null: return
+			g.emitting = false
+			if g.global_position.distance_to(Game.player.global_position if Game.player else g.global_position) < 30.0 and i % 3 == 0:
+				Snd.at("os_hiss", g.global_position, -10.0))
 	for h in hazes.get(a, []): (h as Node3D).visible = false
 	for e in flames.get(a, []):
 		var c: Node = e.c

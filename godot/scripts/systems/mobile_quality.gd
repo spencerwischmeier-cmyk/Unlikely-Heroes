@@ -97,7 +97,10 @@ func _view() -> void:
 func _on_node_added(n: Node) -> void:
 	if n is GeometryInstance3D or n is Light3D:
 		# wait until it is placed in the world (sizes and positions are known then)
-		(func(): if is_instance_valid(n) and n.is_inside_tree(): _tune(n)).call_deferred()
+		_tune_later.call_deferred(n)    # fix165: a method (a lambda capturing n errors "capture was freed" when n is freed before the deferred call)
+
+func _tune_later(n) -> void:
+	if is_instance_valid(n) and n.is_inside_tree(): _tune(n)
 
 func _sweep(root: Node) -> void:
 	if root == null: return
