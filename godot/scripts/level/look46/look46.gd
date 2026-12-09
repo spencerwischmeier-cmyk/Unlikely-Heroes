@@ -18,6 +18,7 @@ const TK := preload("res://scripts/level/terrace/tkit.gd")
 const Trim := preload("res://scripts/level/look_trim.gd")
 const Device := preload("res://scripts/device.gd")
 const React := preload("res://scripts/level/areas/x_react44.gd")
+const Fix161 := preload("res://scripts/level/look46/fix161.gd")
 const Shots := preload("res://scripts/level/terrace/market_shots.gd")
 
 ## [name, player position, look-at point, camera pitch]; a 5th element = a free camera at that position
@@ -227,6 +228,7 @@ static func build(L: Node3D) -> void:
 	for l: Label3D in stalls: _stall_goods(l)
 	_sun_shafts(L)
 	var n := _n
+	if OS.get_cmdline_user_args().has("--look46-dump"): Fix161.dump(_root, _placed)
 	var batches := _flush(_root)
 	if OS.get_cmdline_user_args().has("--look46-stats"):
 		print("[look46] terrace %d floor pts %d walls, gardens %d floor pts %d walls, %d stalls, %d pieces in %d batches, %d bodies, %d ms" % [
@@ -290,7 +292,11 @@ static func _dress(sc: Dictionary, market: bool) -> void:
 		_add(_flat(), _stain("blot"), Transform3D(Basis(Vector3.UP, _rng.randf() * TAU) * Basis.from_scale(Vector3(sz, 1, sz * _rng.randf_range(0.6, 1.0))), p + Vector3(0, 0.045, 0)), c)
 		want -= 1
 	# walls
-	var order := range(walls.size()); order.shuffle()
+	var order := range(walls.size())
+	if Fix161.on():
+		Fix161.shuffle(order, _rng)   # fix161: the old shuffle() used the global RNG, so every run dressed different walls
+	else:
+		order.shuffle()
 	var caps := { pipe = int(14 * _scale), ivy = int((12 if market else 26) * _scale), poster = int((16 if market else 0) * _scale),
 		planter = int((10 if market else 8) * _scale), lamp = int((8 if market else 0) * _scale), crate = int((12 if market else 0) * _scale),
 		barrel = int((8 if market else 0) * _scale), sack = int(10 * _scale), roof = int((14 if market else 0) * _scale),
