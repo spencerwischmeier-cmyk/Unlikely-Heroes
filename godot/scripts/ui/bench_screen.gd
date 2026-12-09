@@ -25,6 +25,7 @@ const COLS := [530.0, 800.0, 1070.0]
 const NW := 236.0
 const ROW_Y := [700.0, 522.0, 386.0, 214.0]     # top of each row: first upgrade, V3, V4, V5
 const ROW_H := [92.0, 92.0, 92.0, 128.0]
+const XP_PER_KILL := 10       # weapon XP is shown as points: 10 a bot, 100 a boss (combat.gd counts 1 and 10)
 const WEAPONS := ["arc_lancer", "scatter_bloom", "thump_lobber", "seeker_hive"]
 
 var font: Font
@@ -313,7 +314,7 @@ func _left() -> void:
 		var lo: int = 0 if lv <= 1 else int(steps[lv - 2])
 		var hi: int = int(steps[lv - 1])
 		HD.text(self, body, Vector2(r.position.x + 18, y), "Next level", 15, Color(0.72, 0.77, 0.9), 0, 3)
-		HD.text(self, body, Vector2(r.end.x - 18, y), "%d / %d bots" % [xp - lo, hi - lo], 15, Color(0.72, 0.77, 0.9), 2, 3)
+		HD.text(self, body, Vector2(r.end.x - 18, y), "%d / %d XP" % [(xp - lo) * XP_PER_KILL, (hi - lo) * XP_PER_KILL], 15, Color(0.72, 0.77, 0.9), 2, 3)
 		var br := Rect2(r.position.x + 18, y + 10, r.size.x - 36, 14)
 		draw_rect(br.grow(3), INK); draw_rect(br, Color(0.04, 0.06, 0.14))
 		draw_rect(Rect2(br.position, Vector2(br.size.x * clampf(float(xp - lo) / maxf(1, hi - lo), 0, 1), br.size.y)), wc)
