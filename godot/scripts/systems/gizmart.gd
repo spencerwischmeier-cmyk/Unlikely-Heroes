@@ -53,6 +53,8 @@ var ux := not OS.get_cmdline_user_args().has("--no-ux-pass")
 var _buy_frame := -1
 var fund_header: Control
 var bench_header: Control
+var bench: Control             # ui/bench_screen.gd: the upgrade tree
+const BenchScreen := preload("res://scripts/ui/bench_screen.gd")
 const HEADER_H := 46.0
 
 func _ready() -> void:
@@ -66,6 +68,16 @@ func _ready() -> void:
 	if OS.get_cmdline_user_args().has("--rich"): Game.add_nuts.call_deferred(2000)
 	if OS.get_cmdline_user_args().has("--shop-open"):
 		get_tree().create_timer(0.5).timeout.connect(func(): if kiosks.size() > 0: _open(0, false); _debug_row())
+	for arg in OS.get_cmdline_user_args():   # --bench-open[=<weapon>[:<row>:<col>]]: the upgrade tree screen (screenshots)
+		if arg.begins_with("--bench-open"):
+			var spec := arg.substr(13) if arg.length() > 13 else ""
+			get_tree().create_timer(0.9).timeout.connect(func():
+				if kiosks.is_empty(): return
+				_open(0, false)
+				var q := spec.split(":")
+				_open_bench()
+				if q.size() > 0 and q[0] != "": bench.weapon = q[0]; bench._pick_default()
+				if q.size() > 2: bench.row = int(q[1]); bench.col = int(q[2]))
 
 func _place_kiosks() -> void:
 	if Game.level == null: return
@@ -157,6 +169,7 @@ func _mood(i: int, m: String, secs: float) -> void:
 
 func _close() -> void:
 	if open_i < 0: return
+	if bench and bench.visible: bench.visible = false
 	_mood(open_i, "happy", 1.5)
 	open_i = -1
 	panel.visible = false
@@ -179,6 +192,9 @@ func _desc(d: String) -> String:
 
 ## A weapon from ITEMS or an upgrade from systems/upgrades.gd (its price follows the difficulty).
 func _item(id: String) -> Dictionary:
+	if id == "bench":
+		return { name = "TUNE-UP BENCH", kind = "weapon upgrades", price = 0, color = NIB,
+			desc = "Pick an upgrade path for each weapon and fit its parts with Chrome Nibs. Every path ends in an Evolution finisher." }
 	if Tune.MODS.has(id):
 		var m: Dictionary = Tune.MODS[id].duplicate()
 		m.kind = "V%d mod" % int(m.lv)
@@ -207,6 +223,7 @@ func _press_buy(id: String) -> void:
 func _buy(id: String) -> void:
 	var it: Dictionary = _item(id)
 	if it.is_empty(): return
+	if id == "bench": _open_bench(); return
 	if Tune.MODS.has(id): _buy_mod(id, it); return
 	if Game.has(id):
 		if ux:
@@ -269,6 +286,7 @@ func _vesk_buy_line() -> void:
 		Snd.voice(ids.pick_random())
 
 func _shop_input() -> void:
+	if bench and bench.visible: return   # the bench screen reads its own keys
 	if Input.is_action_just_pressed("pause") or Input.is_action_just_pressed("dash") or Input.is_action_just_pressed("interact"):
 		_close(); return
 	var f := panel.get_viewport().gui_get_focus_owner()
@@ -343,6 +361,9 @@ func _build_ui() -> void:
 	for k in ["grabber", "grabber_highlight", "grabber_pressed"]: vb.add_theme_stylebox_override(k, grb)
 	scroll.add_child(list)
 	panel.add_child(scroll)
+	bench = BenchScreen.new()
+	layer.add_child(bench)
+	bench.closed.connect(_bench_closed)
 	fx = Control.new(); fx.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	fx.set_anchors_preset(Control.PRESET_FULL_RECT)
 	fx.draw.connect(_draw_fx)
@@ -388,24 +409,19 @@ func _fill(stock: Array) -> void:
 		list.add_child(b)
 		rows.append({ id = id, button = b })
 	bench_header = null
-	for id in Tune.bench_ids():
-		if bench_header == null:
-			bench_header = Control.new(); bench_header.custom_minimum_size = Vector2(W - 56, HEADER_H)
-			bench_header.mouse_filter = Control.MOUSE_FILTER_PASS
-			bench_header.draw.connect(_draw_bench_header)
-			list.add_child(bench_header)
+	if not Tune.is_off() and Tune.TREE.keys().any(func(w): return Game.has(w)):   # one row opens the upgrade tree screen
 		var b := Button.new()
 		b.custom_minimum_size = Vector2(W - 56, ROW_H)
 		b.focus_mode = Control.FOCUS_ALL
 		for st in ["normal", "hover", "focus", "pressed", "disabled", "hover_pressed"]: b.add_theme_stylebox_override(st, empty)
-		b.draw.connect(_draw_row.bind(b, id))
+		b.draw.connect(_draw_row.bind(b, "bench"))
 		b.mouse_filter = Control.MOUSE_FILTER_PASS
 		b.gui_input.connect(_row_input)
-		b.pressed.connect(_row_pressed.bind(id))
+		b.pressed.connect(_row_pressed.bind("bench"))
 		b.mouse_entered.connect(func(): if not Device.touch() and not b.has_focus(): b.grab_focus(); Snd.play("ui_move", -10))
-		b.focus_entered.connect(func(): info_text = _status(id))
+		b.focus_entered.connect(func(): info_text = _status("bench"))
 		list.add_child(b)
-		rows.append({ id = id, button = b })
+		rows.append({ id = "bench", button = b })
 	var vis := mini(rows.size(), MAX_ROWS)
 	var list_h := vis * (ROW_H + ROW_GAP) - ROW_GAP
 	if fund_header and rows.size() <= MAX_ROWS: list_h += HEADER_H + ROW_GAP   # (all of it fits: no scroll for the header)
@@ -443,6 +459,9 @@ func _row_pressed(id: String) -> void:
 
 func _status(id: String) -> String:
 	var it: Dictionary = _item(id)
+	if id == "bench":
+		var k0 := HintDev.pick({ kb = "Press SPACE or ENTER", pad = "Press {jump}", touch = "Tap it again" })
+		return "%s to open the bench. You have %d Chrome Nib%s." % [k0, Tune.nibs(), "" if Tune.nibs() == 1 else "s"]
 	if Tune.MODS.has(id):
 		var wn: String = Game.combat.weapon_name(it.weapon) if Game.combat else ""
 		var k := HintDev.pick({ kb = "Press SPACE or ENTER", pad = "Press {jump}", touch = "Tap it again" })
@@ -619,6 +638,7 @@ func _draw_marquee() -> void:
 		marquee.draw_line(Vector2(0, y), Vector2(marquee.size.x, y), Color(0.01, 0.04, 0.02, 0.45), 1.0)
 
 func _draw_row(b: Button, id: String) -> void:
+	if id == "bench": _draw_bench_row(b); return
 	var it: Dictionary = _item(id)
 	var t := _now()
 	var idx := 0
@@ -776,3 +796,45 @@ func _kiosk_sign(k: Node3D) -> void:
 		t.rotation.y = yaw; t.position = Basis(Vector3.UP, yaw) * Vector3(0, 0, 0.075)
 		t.set_meta("sign_skip", true)
 		sg.add_child(t)
+
+
+# ---------------------------------------------------------------- Tune-Up Bench screen
+func _open_bench() -> void:
+	panel.visible = false
+	bench.open(Game.combat.current if Game.combat else "")
+	_mood(open_i, "excited", 1.5)
+
+func _bench_closed() -> void:
+	if open_i < 0: return
+	panel.visible = true
+	_refresh()
+	for r in rows: if r.id == "bench": r.button.grab_focus()
+	info_text = _status("bench")
+
+## The shop's row for the bench: a nib medallion, what it is, how many nibs you hold, and an OPEN tag.
+func _draw_bench_row(b: Button) -> void:
+	var it: Dictionary = _item("bench")
+	var t := _now()
+	var idx := rows.size() - 1
+	var appear := clampf((open_t - 0.05 - idx * 0.07) / 0.22, 0.0, 1.0)
+	var a := 1.0 - pow(1.0 - appear, 3.0)
+	var sel := b.has_focus()
+	var r := Rect2((1.0 - a) * 60.0 + (10.0 if sel else 0.0), 4, b.size.x - 24, b.size.y - 8)
+	var acc := NIB if sel else Color(0.4, 0.5, 0.65)
+	if sel: acc = acc.lerp(Color.WHITE, 0.2 + 0.15 * sin(t * 5.0))
+	HD.panel(b, r, acc, 16, 0.0, a, Color(0.16, 0.22, 0.36, 0.96) if sel else Color(0.1, 0.14, 0.25, 0.93), Color(0.04, 0.06, 0.13, 0.96))
+	var ec := Vector2(r.position.x + 52, r.get_center().y)
+	HD.badge(b, ec, 38, NIB, a)
+	HD.icon(b, "nib", ec, 22 * (1.0 + (0.06 * sin(t * 4.0) if sel else 0.0)), NIB, a)
+	var nx := r.position.x + 106
+	var nw := HD.text(b, font, Vector2(nx, r.position.y + 38), it.name, 28, NIB if sel else Color(0.92, 0.96, 1.0), 0, 6, a)
+	var tag := "WEAPON UPGRADES"
+	var tw := font.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 16
+	var tr := Rect2(nx + nw + 12, r.position.y + 20, tw, 22)
+	b.draw_colored_polygon(HD.rrect(tr, 8), Color(0.15, 0.22, 0.35, 0.9 * a))
+	HD.text(b, font, Vector2(tr.get_center().x, tr.position.y + 16), tag, 13, NIB, 1, 0, a)
+	b.draw_multiline_string(HD.body_font(), Vector2(nx, r.position.y + 62), it.desc, HORIZONTAL_ALIGNMENT_LEFT, 470, 16, 2, Color(0.8, 0.88, 1.0, a))
+	var pc := Vector2(r.end.x - 92, r.get_center().y)
+	var pr := Rect2(pc.x - 74, pc.y - 26 + (sin(t * 3.0) * 2.0 if sel else 0.0), 148, 52)
+	HD.panel(b, pr, NIB, 14, 0.0, a, Color(0.22, 0.3, 0.45, 0.96), Color(0.08, 0.12, 0.2, 0.96))
+	HD.text(b, font, Vector2(pr.get_center().x, pr.get_center().y + 10), "OPEN", 28, Color(0.92, 0.97, 1.0), 1, 6, a)

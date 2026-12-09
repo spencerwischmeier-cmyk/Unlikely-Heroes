@@ -139,7 +139,7 @@ func _world(id: String, lv: int, after_cut: bool) -> void:
 	var stamp := _label("EVOLVED!" if v5 else "V%d!" % lv, col, 120 if v5 else 140)
 	var sub_text := ""
 	if v5 and Game.combat and "WEAPONS" in Game.combat: sub_text = String(Game.combat.WEAPONS[id].get("v5", ""))
-	if _slot_opened(id, lv): sub_text = (sub_text + "\n" if sub_text != "" else "") + "MOD SLOT OPEN"
+	if _slot_opened(id, lv): sub_text = (sub_text + "\n" if sub_text != "" else "") + ("PICK A PATH" if lv == 3 and Tune.path_of(id) == 0 else "UPGRADE READY")
 	var sub: Label3D = _label(sub_text, Color(0.85, 0.93, 1.0) if not v5 else GOLD.lightened(0.3), 60) if sub_text != "" else null
 	# a glowing core at the gun that swells while the scrap gathers
 	var core := MeshInstance3D.new()
@@ -158,9 +158,7 @@ func _world(id: String, lv: int, after_cut: bool) -> void:
 
 func _slot_opened(id: String, lv: int) -> bool:
 	if Tune.is_off(): return false
-	for m in Tune.BOARD.get(id, []):
-		if int(Tune.MODS[m].lv) == lv: return true
-	return false
+	return Tune.slot_text(id, lv) != ""
 
 func _label(text: String, col: Color, size: int) -> Label3D:
 	var l := Label3D.new()

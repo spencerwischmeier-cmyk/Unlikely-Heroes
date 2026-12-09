@@ -269,9 +269,7 @@ func _draw_over() -> void:
 		HD.text(over, font, Vector2(c.x, sz.y * 0.8 + 58), nm, 36, Color(1, 1, 1), 1, 8, q2)
 		var sub := ""
 		var Tune = load("res://scripts/systems/tuneup.gd")
-		if not Tune.is_off():
-			for m in Tune.BOARD.get(id, []):
-				if int(Tune.MODS[m].lv) == lv: sub = "NEW MOD SLOT AT GIZMART: %s" % Tune.MODS[m].name
+		sub = Tune.slot_text(id, lv)
 		if sub != "": HD.text(over, load("res://scripts/ui/hud_draw.gd").body_font(), Vector2(c.x, sz.y * 0.8 + 92), sub, 20, Color(0.8, 0.9, 1.0), 1, 5, q2)
 	else:
 		var q0 := clampf((t - 0.2) / 0.3, 0.0, 1.0)
