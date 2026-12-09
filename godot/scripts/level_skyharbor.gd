@@ -361,8 +361,9 @@ func gate(id: String, center: Vector3, width: float, height := 4.0, along_x := t
 	field.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; field.emission_enabled = true
 	field.emission = Color(1, 0.3, 0.2); field.emission_energy_multiplier = 1.5
 	field.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var field_mat: Material = field if preload("res://scripts/level/flat169/flat169.gd").off else preload("res://scripts/level/flat169/gate_field.gd").material()   # flat169
 	var size := Vector3(width, height, 0.3) if along_x else Vector3(0.3, height, width)
-	box(Vector3(0, height / 2, 0), size, field, true, n)
+	box(Vector3(0, height / 2, 0), size, field_mat, true, n)
 	for s in [-1, 1]:
 		var off: Vector3 = Vector3(s * width / 2, 0, 0) if along_x else Vector3(0, 0, s * width / 2)
 		box(off + Vector3(0, height / 2 + 0.2, 0), Vector3(0.5, height + 0.4, 0.5), mat_dark, true, n)
