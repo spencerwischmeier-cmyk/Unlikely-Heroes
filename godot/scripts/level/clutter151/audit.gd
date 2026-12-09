@@ -63,6 +63,11 @@ func _process(_dt: float) -> void:
 			var wp: Vector3 = m1.global_transform * (t as Transform3D).origin
 			if wp.x > 90 and wp.x < 170 and wp.z > 8 and wp.z < 52: near.append(wp.snapped(Vector3.ONE * 0.1))
 		if not near.is_empty(): print("[clutter151] CHAOS ", m1.get_parent().name, "/", m1.name, " n=", xf.size(), " near ", near)
+	for d0 in get_tree().root.find_children("*", "Decal", true, false):
+		var d1 := d0 as Decal
+		for k0 in REG:
+			if (REG[k0] as AABB).has_point(d1.global_position):
+				print("[clutter151] ", k0, " DECAL ", d1.name, " ", d1.texture_albedo.resource_path.get_file() if d1.texture_albedo else "", " ", d1.global_position.snapped(Vector3.ONE * 0.1), " size ", d1.size, " modulate ", d1.modulate)
 	var mms := []
 	for m in get_tree().root.find_children("*", "MultiMeshInstance3D", true, false):
 		var mm := m as MultiMeshInstance3D
