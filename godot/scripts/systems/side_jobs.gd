@@ -446,7 +446,14 @@ func _build_gallery() -> void:
 	for s in lay.gallery.slots:
 		var p: Vector3 = s
 		p.y = _floor_at(p, 4.0)
+		if log_on: print("[jobs] gallery slot %s floor %.2f pad %.2f" % [p.snapped(Vector3.ONE * 0.1), p.y, pad.y])
 		if absf(p.y - pad.y) > 0.6: continue     # something stands there (a shed, a stack): leave the slot out
+		if not OS.get_cmdline_user_args().has("--no-plaza178"):
+			# plaza178: the card must be in plain sight of the pad (no cradle arm, crate or hull between), at most nine of them
+			if popups.size() >= 9: break
+			var lq := PhysicsRayQueryParameters3D.create(pad + Vector3(0, 1.3, 0), p + Vector3(0, 1.2, 0)); lq.collision_mask = 1
+			if not Game.main.get_world_3d().direct_space_state.intersect_ray(lq).is_empty(): continue
+			if Vector2(p.x - pad.x, p.z - pad.z).length() < 4.0: continue
 		var n := PopCard.new(); n.owner_sys = self; root.add_child(n); n.global_position = p
 		n.look_at(Vector3(pad.x, p.y, pad.z), Vector3.UP); n.rotate_y(PI)
 		var hg := Node3D.new(); n.add_child(hg); n.hinge = hg; hg.rotation.x = -PI / 2
@@ -911,7 +918,7 @@ func _shot(id: String) -> void:
 		"gallery":
 			_tp(lay.gallery.pad + Vector3(0, 0, -2.0), 0.0)
 			_start("gallery"); run.phase = "go"; run.t = 6.3; run.hits = 3; run.popped = 99
-			for k in [1, 4, 6]: popups[k].raise(30.0)
+			for k in [0, 2, 4]: if k < popups.size(): popups[k].raise(30.0)
 		"stamps":
 			_tp(Vector3(-33, 0, 106), PI * 0.8)
 			_start_stamps_shot()
