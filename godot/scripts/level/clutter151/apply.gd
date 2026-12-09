@@ -13,16 +13,22 @@ const SWEEP_UNTIL := 1500   # fix158: keep watching for late panic spawns this l
 
 func _ready() -> void:
 	_L = get_parent()
-	await get_tree().process_frame
+	var t := get_tree()   # fix158: the level can be freed while this waits (quit to title): check after every await
+	await t.process_frame
+	if not is_inside_tree(): return
 	_run("prop")
-	for i in 8: await get_tree().physics_frame
+	for i in 8:
+		await t.physics_frame
+		if not is_inside_tree(): return
 	# fix158: the panic scatter (layout/scatter.gd) drops its props a few physics frames after IT is ready, which on a slow / headless load can be after
 	# this node's first sweeps. So the chaos entries are swept again and again for a while (instances already removed are remembered) and the
 	# one-off fx / life entries are retried until they find their thing.
 	var f := 0
 	while f < SWEEP_UNTIL:
 		_run("chaos"); _run("fx"); _run("life")
-		for i in SWEEP_EVERY: await get_tree().physics_frame
+		for i in SWEEP_EVERY:
+			await t.physics_frame
+			if not is_inside_tree(): return
 		f += SWEEP_EVERY
 	if _log or _test: _report()
 	if _test: get_tree().quit(1 if _failed() else 0)
