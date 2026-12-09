@@ -73,8 +73,13 @@ const WEAPONS := {
 	"seeker_hive": { name = "SEEKER HIVE", v5 = "QUEEN HIVE", color = Color(1.0, 0.8, 0.25), ammo = [30, 35, 40, 45, 55],
 		blurb = "Homing micro-drones find the bots for you." },
 }
-## kills needed (in total) to reach V2, V3, V4, V5
-const XP_STEPS := [5, 12, 22, 35]
+## kills needed (in total) to reach V2, V3, V4, V5. Slowed 2026-12-09 (Spencer): weapons now level across the whole
+## 15-level game, not inside Skyharbor. Level 1 has ~85 bot kills, so the favourite gun ends it at about V3 and the
+## bought ones at V2; V5 lands mid-game. Gizmart's planned weapon mods unlock by weapon level, so the level matters.
+## `--old-xp` puts the old steps back (A/B).
+const XP_STEPS_OLD := [5, 12, 22, 35]
+const XP_STEPS_NEW := [15, 40, 85, 160]
+static var XP_STEPS: Array = XP_STEPS_OLD if OS.get_cmdline_user_args().has("--old-xp") else XP_STEPS_NEW
 const GOLD := Color(1.0, 0.82, 0.3)
 ## the secondary of each weapon: its name and the short how-to the wheel, HUD and shop show
 const SECONDARY := {
