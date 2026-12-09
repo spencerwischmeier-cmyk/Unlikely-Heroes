@@ -32,7 +32,7 @@ const ITEMS := [
 	{id = "b2_pipes_steam", bay = 2, act = "move", what = "fx", at = Vector3(96.0, 2.8, 11.5), to = Vector3(96.0, 2.8, 12.8), r = 0.8, hint = "",
 		why = "steam puff follows the moved pipes"},
 	# ---- BAY 3: the sky berth door (door at x 141.7, z 30) and the depot end ----
-	{id = "b3_steps_cones", bay = 3, act = "remove", what = "chaos", at = Vector3(121.5, 0.0, 33.3), r = 2.5, hint = "",
+	{id = "b3_steps_cones", bay = 3, act = "remove", what = "chaos", at = Vector3(122.5, 0.0, 33.6), r = 3.0, hint = "",
 		why = "cones and rubble crowd the foot of the Line 1 steps (the fire, rubble and sandbags under the mezzanine stay)"},
 	{id = "b3_berth_luggage", bay = 3, act = "remove", what = "chaos", at = Vector3(152.0, 0.0, 30.0), r = 11.5, hint = "",
 		why = "luggage lying across the path from the door to the freighter (the pile at the gangway stays)"},
