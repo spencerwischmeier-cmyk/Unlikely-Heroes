@@ -67,8 +67,9 @@ static func place(L: Node) -> void:
 	_at("causeway_2", "gust", Vector2.ZERO, 3.0)
 	# vending machines (react44 places them over the next few frames)
 	if E.get_tree():
+		var we: WeakRef = weakref(E); var wl: WeakRef = weakref(L)     # fix165: weak refs (a lambda capturing a freed node errors when called)
 		E.get_tree().create_timer(4.0).timeout.connect(func():
-			if is_instance_valid(E) and is_instance_valid(L): _vending(L))     # story152: not for a scene Quit to Title already freed
+			if we.get_ref() != null and wl.get_ref() != null: _vending(wl.get_ref()))     # story152: not for a scene Quit to Title already freed
 	if OS.get_cmdline_user_args().has("--snd50-log"):
 		print("[snd50] placed %d beds and %d bursts (%d skipped on this device)" % [E.beds.size(), E.bursts.size(), _n])
 

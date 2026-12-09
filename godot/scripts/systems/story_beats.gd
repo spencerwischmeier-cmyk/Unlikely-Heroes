@@ -177,6 +177,8 @@ func _cut_plays(id: String) -> bool:
 	return cs != null and Game.main.has_method("has_cutscenes") and Game.main.has_cutscenes() \
 		and not a.has("--no-cutscenes") and not a.has("--no-cut-" + id) and cs.get("playing") == ""
 
+func _on_line_started(lid, _sp, _t, started: Dictionary) -> void: started[lid] = true
+
 ## Play lines in order (each waits for the one before); a Callable entry runs between lines. With a beat `b`, the
 ## rest is dropped once the beat goes stale (its `before` zone is done: the moment has passed).
 ## polish32 (`--no-polish32-pair`): when a voiced line is followed straight away by another, the second is queued at
@@ -189,7 +191,7 @@ func talk(rows: Array, gap := 0.35, b: Dictionary = {}) -> void:
 	var pair := P32.on("pair")
 	var quiet_subs := P32.on("chatter")
 	var started := {}
-	var on_line := func(lid, _sp, _t): started[lid] = true
+	var on_line := _on_line_started.bind(started)   # fix165: a method on this node (not a lambda), so it goes when the node does (a lambda outlived the scene)
 	Snd.line_started.connect(on_line)
 	var queued := ""          # the id put at the front of the voice queue for the next row
 	for ri in rows.size():
@@ -244,7 +246,7 @@ func talk(rows: Array, gap := 0.35, b: Dictionary = {}) -> void:
 			if row.size() > 3 and row[3] is Callable: row[3].call()
 		await get_tree().create_timer(len + gap).timeout
 	if queued != "" and not started.has(queued): Snd.voice_queue.erase(queued)   # the beat went stale meanwhile
-	Snd.line_started.disconnect(on_line)
+	if Snd.line_started.is_connected(on_line): Snd.line_started.disconnect(on_line)
 
 ## the voice channel is busy: a line, or a hold's silence (a PA on the yard loudspeaker)
 func _voice_busy() -> bool:

@@ -323,7 +323,8 @@ func _lay_trail(from: Vector3) -> bool:
 	var dr := _dodger()
 	if dr and dr.has_method("ping_zip"):
 		var lead: Vector3 = trail[mini(3, trail_n - 1)].global_position + Vector3(0, 1.2, 0)
-		get_tree().create_timer(0.8).timeout.connect(func(): if is_instance_valid(dr): dr.ping_zip(lead, 1.4))
+		var wd: WeakRef = weakref(dr)     # fix165: weak, a lambda capturing a freed node errors when it is called
+		get_tree().create_timer(0.8).timeout.connect(func(): var d = wd.get_ref(); if d != null: d.ping_zip(lead, 1.4))
 	stall_t = 0.0; nudged = false
 	return true
 
