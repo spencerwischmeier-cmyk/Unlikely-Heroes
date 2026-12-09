@@ -192,8 +192,8 @@ static func _anchored(sp: PhysicsDirectSpaceState3D, solid: Array, p: Vector3) -
 	return false
 
 ## plaza.gd `_cables`: the indices whose end touches nothing (probe: PLAZACABLE ... LOOSE; 0 east end, 2 start, 4 east end, 5 end by the
-## notices board, 7 both ends). Cables 1, 3 and 6 are anchored on the cafe, the bank and the tower and stay.
-const PLAZA_LOOSE := [0, 2, 4, 5, 7]
+## notices board, 7 both ends). Cable 6 (the long diagonal over the plaza centre, in front of the DOCK PLAZA sign) goes too: its ends hold only on a tree and a tower arm. Cables 1 and 3 stay.
+const PLAZA_LOOSE := [0, 2, 4, 5, 6, 7]
 static func plaza_cables(all: Array) -> Array:
 	if OS.get_cmdline_user_args().has("--no-float177") or all.size() != 8: return all
 	var out := []
