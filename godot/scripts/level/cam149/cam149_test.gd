@@ -50,6 +50,7 @@ func _run() -> void:
 			await get_tree().process_frame
 		var hidden := m.layers == 0
 		d.lens_override = lens + Vector3(0, 60, 0)
+		tcam.global_position = lens + Vector3(0, 60, 0)   # move the real camera too: cam160 reads the camera, not the override
 		for j in 12: await get_tree().process_frame
 		var still := m.layers == 0
 		for j in 60: await get_tree().process_frame
