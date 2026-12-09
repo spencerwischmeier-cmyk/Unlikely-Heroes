@@ -16,6 +16,7 @@ static func mat(key: String) -> Material:
 	match key:
 		"steel": m = M.metal(Color(0.27, 0.29, 0.33), true)
 		"dark": m = M.metal(Color(0.15, 0.16, 0.19), true)
+		"poster_steel": m = M.paint(Color(0.34, 0.36, 0.42), true)   # flat169: lit, so a poster's back is not a black slab
 		"yellow": m = M.paint(Color(0.95, 0.68, 0.12), true)
 		"yellow_obj": m = M.paint(Color(0.95, 0.68, 0.12))
 		"red": m = M.paint(Color(0.78, 0.2, 0.16), true)
@@ -203,9 +204,10 @@ static func work_light(parent: Node, pos: Vector3, yaw := 0.0, c := Color(1, 0.8
 static func poster(parent: Node, pos: Vector3, yaw: float, text: String, img := "", size := Vector2(3.2, 2.2), sub := "", lit := true) -> Node3D:
 	var n := node(parent, pos, yaw)
 	var top := 1.0 + size.y
+	var back := "dark" if preload("res://scripts/level/flat169/flat169.gd").off else "poster_steel"
 	for sx in [-1, 1]:
-		bx(n, Vector3(sx * (size.x * 0.5 - 0.2), top * 0.5, -0.12), Vector3(0.16, top, 0.16), "dark")
-	bx(n, Vector3(0, 1.0 + size.y * 0.5, -0.06), Vector3(size.x + 0.24, size.y + 0.24, 0.1), "dark", true)
+		bx(n, Vector3(sx * (size.x * 0.5 - 0.2), top * 0.5, -0.12), Vector3(0.16, top, 0.16), back)
+	bx(n, Vector3(0, 1.0 + size.y * 0.5, -0.06), Vector3(size.x + 0.24, size.y + 0.24, 0.1), back, true)
 	var face := MeshInstance3D.new(); var q := QuadMesh.new(); q.size = size; face.mesh = q
 	var fm := StandardMaterial3D.new(); fm.roughness = 0.8
 	if img != "" and ResourceLoader.exists(img):
