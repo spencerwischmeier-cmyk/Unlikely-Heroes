@@ -73,6 +73,7 @@ func _ready() -> void:
 	if log_on: print("[batch] %d candidates (%d referenced nodes excluded) in %d ms" % [cands.size(), referenced.size(), Time.get_ticks_msec() - t0])
 	await get_tree().create_timer(WATCH_T, true).timeout
 	await _merge()
+	if not is_inside_tree(): return
 	await get_tree().process_frame
 	if args.has("--batch-why"): _why()
 
@@ -642,7 +643,9 @@ func _merge() -> void:
 		var slice_t := Time.get_ticks_usec()
 		for job in jobs:
 			if Time.get_ticks_usec() - slice_t > SLICE_US:
+				if not is_inside_tree(): return   # level freed mid-merge (quit to title)
 				await get_tree().process_frame
+				if not is_inside_tree(): return
 				slice_t = Time.get_ticks_usec()
 			_upload(job, root, need, gone, st)
 	else:
@@ -657,7 +660,9 @@ func _merge() -> void:
 			_release(jobs[i])
 			_upload(jobs[i], root, need, gone, st)
 			jobs[i] = null   # done: its pieces and transforms go now, not after the last batch
-			if Time.get_ticks_usec() - st0 > SLICE_US: await get_tree().process_frame; st0 = Time.get_ticks_usec()
+			if Time.get_ticks_usec() - st0 > SLICE_US:
+				if not is_inside_tree(): return
+				await get_tree().process_frame; st0 = Time.get_ticks_usec()
 		t_build = Time.get_ticks_msec() - t0 - t_group - t_fetch
 	var made: int = st.made
 	var dropped: int = st.dropped
