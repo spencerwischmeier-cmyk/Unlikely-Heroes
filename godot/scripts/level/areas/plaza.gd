@@ -719,6 +719,7 @@ static func _cables() -> void:
 		[Vector3(13.0, 12.8, 26.4), Vector3(-9.25, 5.4, 44.6), 3.2, "bunting"],
 		[Vector3(-12.6, 4.4, 15.2), Vector3(1.4, 4.4, 15.2), 1.0, "lantern"],
 	]
+	cables = preload("res://scripts/level/float177/float177.gd").plaza_cables(cables)   # float177: drops the strings with an end in mid-air
 	var seg_mm := MultiMesh.new(); seg_mm.transform_format = MultiMesh.TRANSFORM_3D
 	var seg := CylinderMesh.new(); seg.top_radius = 0.025; seg.bottom_radius = 0.025; seg.height = 1.0; seg.radial_segments = 5; seg.rings = 1
 	seg_mm.mesh = seg

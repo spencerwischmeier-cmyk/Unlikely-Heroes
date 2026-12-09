@@ -634,6 +634,13 @@ func _dress() -> void:
 			if r.size.x < ext * 2 + 0.4 or r.size.y < ext * 2 + 0.4: continue
 			var x := rng.randf_range(r.position.x + ext, r.end.x - ext)
 			var z := rng.randf_range(r.position.y + ext, r.end.y - ext)
+			if d[0] == "pier_text" and not OS.get_cmdline_user_args().has("--no-dock180"):
+				# dock180: MIND THE GAP read backwards from where you walk up to the edge; now its letters stand upright for
+				# someone facing the nearest edge of the deck (the gap), whichever way the random yaw fell
+				var ed := [x - r.position.x, r.end.x - x, z - r.position.y, r.end.y - z]
+				var ei := ed.find(ed.min())
+				var fwd := [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1)][ei] as Vector2
+				yaw = atan2(-fwd.x, -fwd.y)
 			var ok := _ray_floor(x, z, f.top)
 			var b := Basis(Vector3.UP, yaw)
 			for k in [Vector3(w, 0, dd), Vector3(-w, 0, dd), Vector3(w, 0, -dd), Vector3(-w, 0, -dd)]:

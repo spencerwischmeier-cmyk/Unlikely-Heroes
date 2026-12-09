@@ -140,18 +140,24 @@ func _build(L: Node3D) -> void:
 	# ---------------- Pier A, the docks plaza (x 58..80, z 16..44; the gangway corridor runs along z 26..34,
 	# the rail start north at x 70..78, the east bridge at z 27.5..32.5)
 	# warehouse fronts behind the south railing, facing the plaza
-	for w in [[Vector3(63.2, 0, 44.9), "dk_wh_front_a", "GULLWING FREIGHT CO."], [Vector3(74.4, 0, 44.9), "dk_wh_front_b", "NIMBUS COLD STORE"]]:
-		var x := put(w[1], w[0], PI)
+	# dock180: both fronts built up to a believable size (Gullwing x1.3 over the west end, Nimbus x1.25 tall and deep over the
+	# east end and out over the gap to Pier D) and moved off the boarding steps (x 72.9..75.1), so the off-world shuttle's
+	# bridge and hull no longer stand inside one of them (evac.gd holds the shuttle 3.5 m further out for the deeper fronts)
+	var d180 := not OS.get_cmdline_user_args().has("--no-dock180")
+	for w in [[Vector3(63.2, 0, 44.9), "dk_wh_front_a", "GULLWING FREIGHT CO.", Vector3(65.2, 0, 44.9), Vector3(1.3, 1.3, 1.3)],
+			[Vector3(74.4, 0, 44.9), "dk_wh_front_b", "NIMBUS COLD STORE", Vector3(80.75, 0, 44.9), Vector3(0.97, 1.25, 1.3)]]:
+		var x := put(w[1], w[3] if d180 else w[0], PI, w[4] if d180 else Vector3.ONE)
 		label(w[2], x * Vector3(-2.2, 5.6, 0.2), PI, 64, 0.0058)
 		light(x * Vector3(-2.2, 6.0, 1.0), warm, 1.0, 7.0)
 	# the sky-fish market in the south-east corner, facing the corridor
 	var fs := put("dk_fish_stall", Vector3(69.6, 0, 41.6), PI)
 	label("SKY FISH  FRESH", fs * Vector3(-0.6, 1.75, 0.52), PI, 40, 0.0045, Color(1, 0.95, 0.8))
 	light(fs * Vector3(0, 2.0, 0.4), warm, 0.8, 5.0)
-	put("dk_crates_a", Vector3(66.4, 0, 42.4), 0.3)
-	put("dk_barrels", Vector3(72.6, 0, 42.6), -0.4)
+	if not d180:   # dock180: the boarding corner was very cluttered: the spare crates, barrels (beside the steps) and baskets are gone
+		put("dk_crates_a", Vector3(66.4, 0, 42.4), 0.3)
+		put("dk_barrels", Vector3(72.6, 0, 42.6), -0.4)
 	put("dk_net_rack", Vector3(61.0, 0, 42.8), PI)
-	put("res://models/market/mk_baskets.glb", Vector3(67.6, 0, 40.4), 0.6)
+	if not d180: put("res://models/market/mk_baskets.glb", Vector3(67.6, 0, 40.4), 0.6)
 	# lanterns flanking the gangway corridor at both ends, bunting strung between them
 	for l in [[Vector3(58.7, 0, 24.7), -PI / 2], [Vector3(58.7, 0, 35.3), PI / 2], [Vector3(79.3, 0, 26.5), -PI / 2], [Vector3(79.3, 0, 33.5), PI / 2]]:
 		var x := put("dk_lantern", l[0], l[1])

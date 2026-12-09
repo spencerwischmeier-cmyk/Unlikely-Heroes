@@ -12,8 +12,9 @@ const S := preload("res://scripts/level/layout/spread.gd")
 # original Pier A positions, moved with the docks by the Spread pass
 var FOOT := S.at(Vector3(44.0, 0.0, 41.3))     # bottom of the boarding steps (queue slot 0)
 var TOP := S.at(Vector3(44.0, 1.45, 43.5))     # top of the steps, over the railing
-var DOCK := S.at(Vector3(44.0, 0.4, 50.5))     # where the shuttle holds (bottom of its hull)
-var HATCH := S.at(Vector3(44.0, 1.45, 47.6))   # the far end of the bridge, at the shuttle's door
+var D180_DZ := 0.0 if OS.get_cmdline_user_args().has("--no-dock180") else 3.5   # dock180: the dock-front buildings are deeper now, the shuttle holds 3.5 m further out
+var DOCK := S.at(Vector3(44.0, 0.4, 50.5 + D180_DZ))     # where the shuttle holds (bottom of its hull)
+var HATCH := S.at(Vector3(44.0, 1.45, 47.6 + D180_DZ))   # the far end of the bridge, at the shuttle's door
 const LENGTH := 15.0
 
 var L: Node3D
