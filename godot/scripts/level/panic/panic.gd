@@ -162,7 +162,7 @@ func _announce() -> void:
 	if best == Vector3.ZERO: return
 	var path := "res://audio/voice/panic_pa_%d.ogg" % (pa_i % 6 + 1)
 	pa_i += 1
-	if not ResourceLoader.exists(path): return
+	if not ResourceLoader.exists(path) or not preload("res://scripts/level/voice176/voice176.gd").world_ok("pa", 8.0): return
 	chime_player.global_position = best; pa_player.global_position = best
 	chime_player.play()
 	pa_player.stream = load(path)

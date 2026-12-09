@@ -117,7 +117,7 @@ func _process(dt: float) -> void:
 	pa_t -= dt
 	if pa_t <= 0.0:
 		pa_t = randf_range(55.0, 80.0)
-		if near and _ads.size() > 0 and not _chime.playing:
+		if near and _ads.size() > 0 and not _chime.playing and preload("res://scripts/level/voice176/voice176.gd").world_ok("pa", 8.0):
 			_voice.global_position = pa_pos
 			_voice.stream = _ads[pa_i % _ads.size()]; pa_i += 1
 			_voice.play()
