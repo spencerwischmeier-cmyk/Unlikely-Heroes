@@ -54,7 +54,7 @@ const PIER_C_RAILS := [
 	[90.6, -45.4, 105.4, -45.4, 6.0], [105.4, -45.4, 105.4, -30.3, 6.0],
 	[97.5, -30.3, 105.4, -30.3, 6.0], [90.6, -30.3, 92.5, -30.3, 6.0],
 	[90.6, -45.4, 90.6, -40.2, 6.0], [90.6, -35.8, 90.6, -30.3, 6.0],
-	[85.4, -40.2, 90.6, -40.2, 6.0], [85.4, -35.8, 90.6, -35.8, 6.0],
+	[85.4, -40.2, 90.6, -40.2, 6.0],
 ]
 ## Roof Gardens lawn deck (x -80..-61, z -50..-36, y 8.8): east lip x -61 (z -50..-40.4; the bridge to the east platform leaves
 ## at z -38.8..-36.2), west x -80 (the pad jump mouth z -46.4..-40.8 stays open, traversal gd_pad0), south z -36, north z -50 with the pillar jump mouth x -75..-68 left open; the bridge gets side rails.
