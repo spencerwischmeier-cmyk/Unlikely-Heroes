@@ -214,6 +214,7 @@ static func build(L: Node3D) -> void:
 	for cl in React.plan():
 		var c: Vector3 = cl[0]
 		if TERRACE.has_point(Vector2(c.x, c.z)) or GARDENS.has_point(Vector2(c.x, c.z)): _keep.append([Vector2(c.x, c.z), cl[1] * 0.55])
+	_keep.append_array(preload("res://scripts/level/look46/fix157.gd").keep())   # fix157: the Rooftop Run's ledge stays clear
 	var stalls: Array = []
 	for l: Label3D in L.find_children("*", "Label3D", true, false):
 		_labels.append(l.global_position)
