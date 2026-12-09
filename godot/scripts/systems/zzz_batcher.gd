@@ -635,9 +635,12 @@ func _merge() -> void:
 		for job in jobs: _fetch(job)
 		t_fetch = Time.get_ticks_msec() - t0 - t_group
 		_tid = WorkerThreadPool.add_group_task(_build_job, jobs.size(), -1, true, "batcher")
-		while not WorkerThreadPool.is_group_task_completed(_tid): await get_tree().process_frame
+		while not WorkerThreadPool.is_group_task_completed(_tid):
+			if not is_inside_tree(): break     # fix165: a reload took the scene out while the job ran
+			await get_tree().process_frame
 		WorkerThreadPool.wait_for_group_task_completion(_tid)
 		_tid = -1
+		if not is_inside_tree(): return
 		t_build = Time.get_ticks_msec() - t0 - t_group - t_fetch
 		# hand the meshes to the renderer and retire the originals, a slice per frame
 		var slice_t := Time.get_ticks_usec()

@@ -166,10 +166,12 @@ func _dish(dt: float) -> void:
 		last_target = level.dish_target
 		crank_count += 1
 		play_at("mast_crank", to_local(dp.global_position), 2.0)
+		var wdp: WeakRef = weakref(dp)     # fix165: weak (a lambda capturing a freed node errors when called)
 		for k in 3:
 			get_tree().create_timer(0.15 * k).timeout.connect(func():
-				if not is_instance_valid(dp): return     # story152: the scene was rebuilt (Quit to Title) under the timer
-				FX.sparks(dp.global_position + Vector3(randf_range(-1.5, 1.5), randf_range(-2.0, -0.5), randf_range(-1.5, 1.5)), Color(1, 0.7, 0.3), 14, 5.0))
+				var d: Node3D = wdp.get_ref()
+				if d == null: return     # story152: the scene was rebuilt (Quit to Title) under the timer
+				FX.sparks(d.global_position + Vector3(randf_range(-1.5, 1.5), randf_range(-2.0, -0.5), randf_range(-1.5, 1.5)), Color(1, 0.7, 0.3), 14, 5.0))
 	var aligned: bool = level.dish_glow != null and level.dish_glow.emission.b > 0.8 and level.dish_glow.emission.r < 0.5
 	if aligned and not powered:
 		powered = true; power_t = 0.0
@@ -190,8 +192,9 @@ func _dish(dt: float) -> void:
 		var fire := clampf((power_t - 1.9) / 0.5, 0.0, 1.0)
 		if power_t >= 1.9 and power_t - dt < 1.9:
 			FX.shake(0.8)
+			var wdp2: WeakRef = weakref(dp)
 			for k in 3:
-				get_tree().create_timer(0.18 * k).timeout.connect(func(): FX.ring(dp.global_position, Color(0.3, 0.95, 1.0), 2.5 + k * 1.5))
+				get_tree().create_timer(0.18 * k).timeout.connect(func(): var d: Node3D = wdp2.get_ref(); if d != null: FX.ring(d.global_position, Color(0.3, 0.95, 1.0), 2.5 + k * 1.5))
 			FX.sparks(dp.global_position, Color(0.5, 1.0, 1.0), 30, 9.0)
 			if hum:
 				var tw := create_tween().set_parallel()

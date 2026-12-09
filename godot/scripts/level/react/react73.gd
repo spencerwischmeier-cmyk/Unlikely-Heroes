@@ -568,7 +568,8 @@ func _burst(kind: String, pos: Vector3, dir: Vector3, col: Color) -> void:
 	p.visible = true
 	p.global_position = pos
 	p.restart(); p.emitting = true
-	get_tree().create_timer(p.lifetime + 0.15).timeout.connect(func(): if is_instance_valid(p): p.emitting = false; p.visible = false)
+	var wp: WeakRef = weakref(p)     # fix165: weak, a lambda capturing a freed node errors when it is called
+	get_tree().create_timer(p.lifetime + 0.15).timeout.connect(func(): var q = wp.get_ref(); if q != null: q.emitting = false; q.visible = false)
 
 func _ripple(pos: Vector3, size: float, water: bool) -> void:
 	stats.ripple += 1

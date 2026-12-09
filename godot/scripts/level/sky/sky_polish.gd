@@ -233,7 +233,7 @@ func _radio_hit(w: Yard.Whack, _n: int) -> void:
 	Snd.at("cutscenes_radio_crackle" if Snd.has_sound("cutscenes_radio_crackle") else "melee_hit", c, -10, 0.1, 0.0)
 	_radio_n += 1
 	var s: String = STATIONS[_radio_n % STATIONS.size()]
-	if Snd.has_sound(s): get_tree().create_timer(0.35).timeout.connect(func(): if is_instance_valid(w): Snd.at(s, c, -9, 0.0, 0.0))
+	if Snd.has_sound(s): get_tree().create_timer(0.35).timeout.connect(Snd.at.bind(s, c, -9, 0.0, 0.0))   # fix165: no captured node
 	if _paid(KEY_RADIO): return
 	_pay(KEY_RADIO, func():
 		_say("dodger", "Request line! Smooth sky jazz. Four out of ten.", "skp_radio_1")
