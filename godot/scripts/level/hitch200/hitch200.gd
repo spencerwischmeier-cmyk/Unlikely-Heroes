@@ -44,6 +44,20 @@ func _probe() -> void:
 			if b: b.queue_free()
 			await get_tree().process_frame
 		print("[probe] spawn %-8s first %7.1f ms  next %7.1f %7.1f ms" % [kind, times[0], times[1], times[2]])
+	# in view: the same spawns next to Vesk; the longest of the next frames (draw included) in a rendered run
+	if DisplayServer.get_name() != "headless":
+		for kind in ["hornet", "roller", "crew"]:
+			await get_tree().create_timer(1.5).timeout
+			var p0: Vector3 = Game.player.global_position
+			var b = Game.main.spawn_bot(kind, p0 + Vector3(3, 0, 3))
+			var worst := 0.0
+			var last := Time.get_ticks_usec()
+			for k in 6:
+				await get_tree().process_frame
+				var now := Time.get_ticks_usec()
+				worst = maxf(worst, (now - last) / 1000.0); last = now
+			print("[probe] in-view %-7s slowest of the next 6 frames %.1f ms" % [kind, worst])
+			if b: b.queue_free()
 	get_tree().quit()
 
 func _zone() -> String:
