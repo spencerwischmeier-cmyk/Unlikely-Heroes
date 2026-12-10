@@ -34,7 +34,7 @@ static func slam_tick(b: Node3D, st_t: float, dt: float) -> void:
 		at.y = b.global_position.y + 0.06
 		Snd.at("hook_lock", at, 4, 0.05, 0.1)
 		Snd.at("hz_cargo_latch", at, 0, 0.05, 0.1)
-		FX.ring(at, Color(1, 0.3, 0.2), 0.9)
+		FX.ring(at, Color(1, 0.3, 0.2) * (0.55 if preload("res://scripts/level/a11y217/a11y217.gd").on() else 1.0), 0.9)   # a11y217: dimmer with reduced flashing
 
 ## Rivet fan: hold the volley's timer just before the aim lines while the cab is off-screen (returns the timer).
 static func spray_tick(b: Node3D, st_t: float, dt: float) -> float:
