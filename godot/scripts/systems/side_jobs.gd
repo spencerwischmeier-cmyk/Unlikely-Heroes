@@ -827,7 +827,7 @@ func _draw_card() -> void:
 	if get_tree().paused: return
 	var vp := card.get_viewport_rect().size
 	var cx := vp.x * 0.5
-	if not run.is_empty():
+	if not run.is_empty() and not job(run.id).is_empty():   # (a qa stand-in run has no card)
 		var j := job(run.id)
 		var w := 520.0; var h := 84.0
 		var r := Rect2(cx - w * 0.5, 22, w, h)
