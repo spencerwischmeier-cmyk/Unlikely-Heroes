@@ -1947,7 +1947,7 @@ func _draw_bind(b: Button, row: String, slot: int) -> void:
 		var pc := Pad.code(row)
 		if live:
 			HD.text(b, font, Vector2(r.get_center().x, r.get_center().y + 7), "PRESS", 19, Color(1, 0.85, 0.4, 0.55 + 0.45 * absf(sin(ui_t * 5.0))), 1, 5)
-			if not get_tree().process_frame.is_connected(b.queue_redraw): get_tree().process_frame.connect(b.queue_redraw, CONNECT_ONE_SHOT)   # menus206: a deferred redraw from inside draw looped in one flush (message queue out of memory, crash)
+			b.queue_redraw.call_deferred()
 		elif pc == "": HD.text(b, font, Vector2(r.get_center().x, r.get_center().y + 7), "-", 19, Color(0.7, 0.8, 0.9, 0.5), 1, 5)
 		else: HD.keycap(b, r.get_center(), Pad.token(pc), true)
 		return
@@ -1958,7 +1958,7 @@ func _draw_bind(b: Button, row: String, slot: int) -> void:
 	if live:
 		txt = "PRESS A KEY"
 		col = Color(1, 0.85, 0.4, 0.55 + 0.45 * absf(sin(ui_t * 5.0)))
-		if not get_tree().process_frame.is_connected(b.queue_redraw): get_tree().process_frame.connect(b.queue_redraw, CONNECT_ONE_SHOT)   # menus206: a deferred redraw from inside draw looped in one flush (message queue out of memory, crash)
+		b.queue_redraw.call_deferred()
 	HD.text(b, font, Vector2(r.get_center().x, r.get_center().y + 7), txt, 19, col, 1, 5)
 
 func _sync_binds() -> void:

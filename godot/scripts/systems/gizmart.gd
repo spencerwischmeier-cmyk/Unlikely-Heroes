@@ -292,7 +292,7 @@ func _shop_input() -> void:
 	if Input.is_action_just_pressed("pause") or Input.is_action_just_pressed("dash") or Input.is_action_just_pressed("interact"):
 		_close(); return
 	var f := panel.get_viewport().gui_get_focus_owner()
-	if (Input.is_action_just_pressed("move_forward") or Input.is_action_just_pressed("move_back")) and not (Input.is_action_just_pressed("ui_up") or Input.is_action_just_pressed("ui_down")):   # menus206: the stick is both, and the focus already moved
+	if Input.is_action_just_pressed("move_forward") or Input.is_action_just_pressed("move_back"):
 		var idx := -1
 		for i in rows.size(): if rows[i].button == f: idx = i
 		var step := -1 if Input.is_action_just_pressed("move_forward") else 1
@@ -586,7 +586,7 @@ func _draw_panel() -> void:
 	var pad: bool = Game.player != null and Game.player.get("using_pad") == true
 	var hx := 34.0
 	var hy := r.size.y - 26.0
-	var hints := [["L", "CHOOSE"], ["A", "BUY"], ["B", "LEAVE"]] if pad else [["W/S", "CHOOSE"], ["SPACE", "BUY"], [preload("res://scripts/pc_settings.gd").label("interact", "E"), "LEAVE"]]   # menus206: the USE key as bound
+	var hints := [["L", "CHOOSE"], ["A", "BUY"], ["B", "LEAVE"]] if pad else [["W/S", "CHOOSE"], ["SPACE", "BUY"], ["E", "LEAVE"]]
 	if Device.touch() and not pad: hints = [["TAP", "CHOOSE"], ["TAP AGAIN", "BUY"]] + ([["DRAG", "SCROLL"]] if rows.size() > MAX_ROWS else []) + [["BACK", "LEAVE"]]
 	for h in hints:
 		var key: String = h[0]
