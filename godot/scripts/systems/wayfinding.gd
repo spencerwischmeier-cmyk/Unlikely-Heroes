@@ -136,7 +136,8 @@ shader_type spatial;
 render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
 uniform vec4 col : source_color = vec4(1.0, 0.78, 0.28, 1.0);
 uniform float fade = 1.0;
-uniform float base_fade = 0.14;   // vis181: the foot fades in over ~5 m (was 1 m: a hard-edged spike from up close)
+uniform float base_fade = 0.14;
+uniform float near_soft = 1.0;    // fix185: 1 = fade the shaft out by distance to the camera (--no-fix185 sets 0)   // vis181: the foot fades in over ~5 m (was 1 m: a hard-edged spike from up close)
 varying float up;
 void vertex() {
 	up = clamp(VERTEX.y / 34.0 + 0.5, 0.0, 1.0);   // 0 at the foot, 1 at the top (mesh is 34 m tall)
@@ -146,7 +147,11 @@ void fragment() {
 	float bands = 0.85 + 0.15 * sin(up * 90.0 - TIME * 4.0);
 	float a = smoothstep(0.0, base_fade, up) * pow(1.0 - up, 0.7) * smoothstep(0.0, 0.4, rim) * bands;
 	ALBEDO = mix(col.rgb, vec3(1.0, 0.95, 0.75), smoothstep(0.75, 1.0, rim) * 0.7);
-	ALPHA = clamp(a * fade * 1.8, 0.0, 0.9);
+	// fix185: seen from the walkway the shaft read as a solid gold cone: it goes see-through within ~14 m of the camera and
+	// is fully there again past ~45 m (far cue unchanged)
+	float cam_d = length(VERTEX);
+	float soft = mix(1.0, mix(0.1, 1.0, smoothstep(12.0, 45.0, cam_d)), near_soft);
+	ALPHA = clamp(a * fade * 1.8 * soft, 0.0, 0.9);
 }
 """
 	return _shaft_shader
@@ -159,7 +164,7 @@ func _build_beacons() -> void:
 	for i in MAX_BEACONS:
 		var root := Node3D.new(); root.name = "WayBeacon%d" % i; root.visible = false
 		Game.main.add_child(root)
-		var mat := ShaderMaterial.new(); mat.shader = _shader(); mat.set_shader_parameter("col", Color(1.0, 0.68, 0.12)); mat.set_shader_parameter("base_fade", 0.03 if _args.has("--no-vis181") else 0.14)
+		var mat := ShaderMaterial.new(); mat.shader = _shader(); mat.set_shader_parameter("col", Color(1.0, 0.68, 0.12)); mat.set_shader_parameter("base_fade", 0.03 if _args.has("--no-vis181") else 0.14); mat.set_shader_parameter("near_soft", 0.0 if _args.has("--no-fix185") else 1.0)
 		var s := MeshInstance3D.new(); s.mesh = sh; s.material_override = mat; s.position.y = 17.0
 		s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; root.add_child(s)
 		var gm := StandardMaterial3D.new(); gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
