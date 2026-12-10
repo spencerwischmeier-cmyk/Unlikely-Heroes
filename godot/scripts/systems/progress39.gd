@@ -431,7 +431,7 @@ func _test() -> void:
 		if s.kind == "washer": nw += 1
 		if s.kind == "page": np += 1; page_lock = str(s.get("lock", ""))
 	var w := _row(rs, "pickups", "washer")
-	_check("washers = pickup spots", w.get("total", -1) == nw and nw == 18, "%s of %d spots" % [w.get("count", "?"), nw])
+	_check("washers = pickup spots", w.get("total", -1) == nw and nw == (18 if preload("res://scripts/systems/side_jobs.gd").enabled("gallery") else 17), "%s of %d spots" % [w.get("count", "?"), nw])
 	var fd := _row(rs, "finds")
 	var fall: Vector2i = menus._finds(-1) if menus else Vector2i.ZERO
 	var keys := 0
