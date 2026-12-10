@@ -21,6 +21,7 @@ extends Node3D
 const Device := preload("res://scripts/device.gd")
 const R31 := preload("res://scripts/systems/rails31.gd")
 const D105 := preload("res://scripts/level/docks105/fight_clear.gd")   # docks105: keep clear of an active fight and the camera line
+const P209 := preload("res://scripts/level/panic209/panic209.gd")   # panic209: fight paths and steering clear of bots
 var d105: Dictionary = {}
 var _d105_t := 0.0
 var _r31 := R31.on("crowd")
@@ -529,6 +530,7 @@ func _step(p: Dictionary, dt: float, pp: Vector3) -> void:
 				path_budget -= 1
 				p.want_path = false
 				p.path = _path(layers[p.layer], p.pos, p.dest); p.pi = 0
+				if P209.ON and P209.vet(self, p): return
 				if p.path.is_empty():
 					_leave_queue(p); _react(p, "look", 1.5); return
 			_follow(p, dt)
@@ -575,11 +577,12 @@ func _follow(p: Dictionary, dt: float) -> void:
 		p.pi += 1; return
 	var step: Vector3 = v.normalized() * p.speed * dt
 	if _r31: step = _steer(p, v.normalized()) * p.speed * dt * _slow(p, v)
+	if P209.ON: step = P209.steer(self, p, step, dt)
 	var np: Vector3 = p.pos + step
 	var ly: Dictionary = layers[p.layer]
 	if not d105.is_empty() and D105.hold(self, p, np):
 		_react(p, "look", 1.2); return   # docks105: a fight is on ahead, wait at the edge
-	if _walk_at(ly, _cell(ly, np)) == 0:
+	if _walk_at(ly, _cell(ly, np)) == 0 and not (P209.ON and _walk_at(ly, _cell(ly, p.pos)) == 0):   # (panic209: a step off a blocked spot is fine)
 		# something moved in the way (or the path cut a corner): ask for a new one
 		p.want_path = true; return
 	p.pos = np
