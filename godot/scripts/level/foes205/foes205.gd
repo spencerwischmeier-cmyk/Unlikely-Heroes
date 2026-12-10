@@ -26,6 +26,7 @@ var _t := 0.0
 static var log_on := OS.get_cmdline_user_args().has("--foes205-log")
 var n_hit := 0
 var n_kill := 0
+var enabled := true            # foes205_shots.gd turns it off for the before stills
 
 func _ready() -> void:
 	Game.bot_hit.connect(_on_hit)
@@ -53,7 +54,7 @@ func _far(c: Vector3) -> Array:
 	return [c + (cp - c).normalized() * 0.6, d]
 
 func _pop(bot: Node, pos: Vector3, col: Color, size: float, life: float, d: float) -> bool:
-	if X59.off or X59.I == null or _budget < 1.0: return false
+	if not enabled or X59.off or X59.I == null or _budget < 1.0: return false
 	var id := bot.get_instance_id() if is_instance_valid(bot) else 0
 	if _t - float(_last.get(id, -9.0)) < 0.06: return false
 	_last[id] = _t; _budget -= 1.0
