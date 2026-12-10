@@ -29,6 +29,13 @@ class Voice:
 		if not FileAccess.file_exists(p): return
 		var d = JSON.parse_string(FileAccess.get_file_as_string(p))
 		if d is Dictionary: _env = d
+		# the dome-suit hero's own recordings (audio/voice_pilot) share the ids but not the timing: their envelopes
+		# are kept as "pilot/<id>" (audio/voice_env_pilot.json, same tool)
+		var pp := "res://audio/voice_env_pilot.json"
+		if FileAccess.file_exists(pp):
+			var dp = JSON.parse_string(FileAccess.get_file_as_string(pp))
+			if dp is Dictionary:
+				for k in dp: _env["pilot/" + k] = dp[k]
 
 	## Loudness (0..~1.3) of the voice line playing right now (0 when none is playing).
 	static func loudness() -> float:
@@ -41,6 +48,7 @@ class Voice:
 		_loud_playing = true
 		if not _env_ok: _load_env()
 		var id := vp.stream.resource_path.get_file().get_basename()
+		if vp.stream.resource_path.contains("/voice_pilot/"): id = "pilot/" + id
 		var e = _env.get(id)
 		if e is String:
 			e = Marshalls.base64_to_raw(e)

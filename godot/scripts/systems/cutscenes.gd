@@ -404,6 +404,9 @@ func _apply(dt: float) -> void:
 		var pos := cam_pos
 		if orbit_on: pos = orbit_c + Vector3(sin(orbit_a) * orbit_r, orbit_h, cos(orbit_a) * orbit_r)
 		if is_instance_valid(follow_node): pos = follow_node.global_position + follow_off
+		if frame50:
+			var fr := _hero_frame(pos, look)
+			pos = fr[0]; look = fr[1]
 		shake = maxf(0.0, shake - dt * 2.0)
 		var tt := ct
 		var off := Vector3(sin(tt * 0.7) * 0.03 + sin(tt * 1.9) * 0.012, sin(tt * 0.9) * 0.025, 0) * sway
@@ -516,6 +519,52 @@ func _run(id: String) -> void:
 		_rig_make()
 	await scene.run()
 	await _finish(id)
+
+## frame50 (2026-12-09, `--no-frame50` turns it off): every scene but the opening was framed for Vesk. The dome-suit
+## hero is bigger (1.8 m tall, 1.8 m wide with his jets), so on him (1) close and medium shots pull the camera back
+## along the same line (tight shots most, wides not at all) and a standing look goes up to his higher head, like the
+## opening's own `_h`, and (2) when he stands between the camera and what it looks at (over-the-shoulder shots), the
+## camera slides sideways and up until the line of sight clears his dome and jets, so he stays a shoulder in the
+## corner instead of a wall of engines. A close shot from behind him is mirrored to the front. Scenes with their own hero framing (a `_h` method: scene_intro) are left alone.
+const HeroPick := preload("res://scripts/hero_pick.gd")
+var frame50 := HeroPick.dome() and not OS.get_cmdline_user_args().has("--no-frame50")
+const F50_CLEAR := 1.05   # metres the sightline keeps from his upper-body centre
+func _hero_frame(pos: Vector3, look: Vector3) -> Array:
+	if not is_instance_valid(vesk) or not vesk.visible or (scene and scene.has_method("_h")): return [pos, look]
+	var hp := vesk.global_position
+	var seated: bool = "sit" in vesk and float(vesk.sit) > 0.5
+	var lh := Vector2(look.x - hp.x, look.z - hp.z).length()
+	var rel := look.y - hp.y
+	if lh < 1.1 and rel > 0.4 and rel < 2.4:
+		# 1. he is the subject
+		if not seated and rel > 0.95 and rel < 1.7: look.y += 0.18
+		var d := pos.distance_to(look)
+		# a close shot from behind him is a wall of jets (Vesk's head showed over his shoulders, the dome's doesn't):
+		# mirror it to the same angle in front of him
+		var fwd := Vector3(vesk.global_basis.z.x, 0, vesk.global_basis.z.z).normalized()
+		var off := pos - look
+		var oh := Vector3(off.x, 0, off.z)
+		if d < 4.0 and oh.length() > 0.1 and oh.normalized().dot(fwd) < -0.35:
+			oh -= fwd * (2.0 * oh.dot(fwd))
+			pos = look + oh + Vector3(0, off.y, 0)
+		var k := lerpf(1.8, 1.0, clampf((d - 1.5) / 4.5, 0.0, 1.0))
+		pos = look + (pos - look) * k + Vector3(0, 0.24 * (k - 1.0), 0)
+		return [pos, look]
+	# 2. he is in the way
+	var c := hp + Vector3(0, 0.75 if seated else 1.45, 0)
+	if pos.distance_to(c) > 5.0: return [pos, look]
+	var seg := look - pos
+	var t := clampf((c - pos).dot(seg) / maxf(seg.length_squared(), 0.0001), 0.0, 1.0)
+	if t <= 0.0 or t > 0.7: return [pos, look]
+	var near := pos + seg * t
+	var dist := near.distance_to(c)
+	if dist >= F50_CLEAR: return [pos, look]
+	var side := Vector3(near.x - c.x, 0, near.z - c.z)
+	if side.length() < 0.05: side = seg.cross(Vector3.UP)
+	side = side.normalized()
+	var push := minf((F50_CLEAR - dist) / maxf(1.0 - t, 0.3), 1.8)
+	pos += side * push + Vector3(0, push * 0.35, 0)
+	return [pos, look]
 
 ## Camera attributes for the cutscene camera: keep the world's exposure settings, add depth of field.
 func _make_attrs() -> CameraAttributesPractical:
