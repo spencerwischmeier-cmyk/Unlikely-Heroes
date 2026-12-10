@@ -4,6 +4,8 @@ extends CanvasLayer
 ## UX pass (`--no-ux-pass` off): a small card says what happened as it fades back in ("PATCHED UP" at the
 ## last checkpoint, and that sprockets and finds are kept), so the jump in place doesn't read as a glitch.
 
+const Resp201 := preload("res://scripts/level/resp201/resp201.gd")   # resp201: unlock once the fade-in is under way (`--no-resp201`)
+
 var fade: ColorRect
 var busy := false
 
@@ -26,10 +28,11 @@ func _downed() -> void:
 	Engine.time_scale = 1.0
 	if Game.combat: Game.combat.revive()
 	await get_tree().create_timer(0.4, false, false, true).timeout
-	Game.input_locked = false
+	if not Resp201.late_unlock(): Game.input_locked = false
 	if not OS.get_cmdline_user_args().has("--no-ux-pass") and Game.hud and Game.hud.has_method("toast"):
 		Game.hud.toast("PATCHED UP", "Back at the last checkpoint. Sprockets and finds kept.", Color(1.0, 0.75, 0.45), 3.0, "hull")
 	var tw2 := create_tween().set_ignore_time_scale(true)
 	tw2.tween_property(fade, "color:a", 0.0, 0.5).set_ease(Tween.EASE_OUT)
+	if Resp201.late_unlock(): await get_tree().create_timer(0.3, false, false, true).timeout; Game.input_locked = false   # resp201: once the picture is back
 	await tw2.finished
 	busy = false
