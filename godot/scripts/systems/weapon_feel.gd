@@ -23,6 +23,7 @@ const I101 := preload("res://scripts/level/inter101/inter101.gd")   # inter101: 
 const W138 := preload("res://scripts/level/weapon138/weapon138.gd")   # weapon138: gun spring, bolt head glow, impact pops
 const R167 := preload("res://scripts/level/react167/react167.gd")
 const I91 := preload("res://scripts/level/inter91/inter91.gd")   # inter91: shots that hit the world answer back
+const S218 := preload("res://scripts/level/splash218/splash218.gd")
 
 var on := not OS.get_cmdline_user_args().has("--no-weapon-feel")
 var phone := Device.phone()
@@ -231,6 +232,7 @@ func impact(pos: Vector3, normal: Vector3, collider: Object, wpn: String, kind: 
 	if not on: return
 	I101.shot_at(pos)
 	R167.shot_at(pos)   # react167: street lamps stutter
+	S218.shot(pos, normal)   # splash218: the plaza fountain pool splashes
 	I91.shot(pos)   # inter91: trees shed leaves, hanging things swing, machines ding
 	var s := _surface(collider)
 	impacts[s] = int(impacts.get(s, 0)) + 1
