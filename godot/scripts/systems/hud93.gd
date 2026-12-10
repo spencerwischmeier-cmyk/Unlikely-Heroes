@@ -32,6 +32,7 @@ var _lay_t := 99.0
 var queue: Array = []                  # { title, sub, color, seconds, icon, born, essential, reward }
 var cur_tip: Control = null
 var tip_gap := 0.0
+var qt := 0.0                          # queue clock: game time only (the level-up cutaway pauses the game for ~2.7 s; waiting tips must not age then)
 # combat / idle tracking
 var combat_t := -100.0                 # last time something fought (hit either way, a kill, a bot up)
 var vit_idle := 0.0
@@ -155,7 +156,7 @@ func route_toast(title: String, sub: String, color: Color, seconds: float, icon:
 		return true
 	for q in queue:
 		if q.title == title: q.sub = sub; return true
-	queue.append({ title = title, sub = sub, color = color, seconds = minf(seconds, 6.0), icon = icon, born = t,
+	queue.append({ title = title, sub = sub, color = color, seconds = minf(seconds, 6.0), icon = icon, born = qt,
 		essential = Teach.showing_essential, reward = reward })
 	return true
 
@@ -177,7 +178,7 @@ func _tips_now() -> Array:
 
 func _pump_tips(dt: float) -> void:
 	var before := queue.size()
-	queue = queue.filter(func(q): return t - float(q.born) < 20.0)
+	queue = queue.filter(func(q): return qt - float(q.born) < 20.0)
 	tips_dropped += before - queue.size()
 	if not _tips_now().is_empty():
 		tip_gap = 0.9
@@ -199,6 +200,7 @@ func _pump_tips(dt: float) -> void:
 func _process(dt: float) -> void:
 	if off or hud == null or hud.h93 != self: return
 	t += dt
+	if not get_tree().paused or _args.has("--no-fix186"): qt += dt
 	_lay_t += dt
 	if _lay_t > 0.5: _lay_t = 0.0; _layout()
 	_pump_tips(dt)
@@ -283,7 +285,7 @@ func centre_rect() -> Rect2:
 ##   - the centre region (middle 30% x 40% of the screen) holds no popup
 ##   - the clear stamp, the (merged) AREA CLEAR banner and the area report never play together
 ##   - hull+jet and the weapon card fade when idle and snap back on damage
-## Run: godot --headless --path . -- --no-title --no-cutscenes --hud93-test --save=hud93
+## Run: godot --headless --path . -- --no-title --no-cutscenes --hud93-test --save=hud93   (also fine with --no-bots)
 func _selftest() -> void:
 	var fails: Array = []
 	for i in 30: await get_tree().process_frame
@@ -320,11 +322,13 @@ func _selftest() -> void:
 			combat_t = -100.0
 			# the fight ends: clear stamp + banner + report + a level-up + a chain
 			Game.zone_entered.emit(zid)
+			if zid == "": fr.begin_fight()      # --no-bots: the story never started, so there are no zones; drive the fight reward directly
 			hud.zone_run.kills = 9; hud.zone_run.hits = 1
 			var hc: Node = Game.main.get_node_or_null("HitChain")
 			if hc: hc.chain = 14; hc.shown = 14; hc.left = 2.5; hc.pop = 1.0
 			fr.fight_best = 14; fr.fight_nuts = 330
 			Game.zone_cleared.emit(zid)
+			if zid == "": fr.finish_fight("FIGHT CLEAR")
 			hud.show_banner("AREA CLEAR", zname, Color(0.5, 1, 0.6))
 			cb.weapon_level_up.emit("arc_lancer", 2)
 			Snd.line_started.emit("x", "dodger", "That was a messy one, boss.")
