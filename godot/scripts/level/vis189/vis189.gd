@@ -47,7 +47,7 @@ func _sign_backs() -> void:
 			if sm == null or sm.albedo_color.get_luminance() > 0.2: continue
 			if not cache.has("a"): cache["a"] = M.surface("paint", Color(0.34, 0.27, 0.22), 0.55, 0.65, 0.5)
 			m.set_surface_override_material(i, cache["a"]); n += 1
-	# the board itself seen from behind (a flat dark-brown slab in shade): a grained wood finish with a faint warm glow so the back reads as wood
+	# the board itself seen from behind (a flat dark-brown slab in shade): a grained wood finish (no emission) so the back reads as wood
 	var wood: Material = null
 	for mi in L.find_children("*", "MeshInstance3D", true, false):
 		var m := mi as MeshInstance3D
@@ -57,9 +57,7 @@ func _sign_backs() -> void:
 		var g := m.global_position
 		if g.x < -82.0 or g.x > -62.0 or g.z < 44.0 or g.z > 50.0: continue
 		if wood == null:
-			var w := M.wood(Color(0.55, 0.4, 0.27)) as StandardMaterial3D
-			w.emission_enabled = true; w.emission = Color(0.3, 0.2, 0.12); w.emission_energy_multiplier = 0.6
-			wood = w
+			wood = M.wood(Color(0.55, 0.4, 0.27))
 		m.material_override = wood; n += 1
 	_p("sign mount surfaces refinished %d" % n)
 
