@@ -74,6 +74,7 @@ var _was_fight := false
 var _ap := 1.0
 var _sq_lid := 0.0
 var stats := {}                 # reaction counts (the test reads them)
+var _find_t := -99.0
 
 func _init(owner_: Node) -> void:
 	d = owner_
@@ -81,7 +82,7 @@ func _init(owner_: Node) -> void:
 	_sq.shape = _ball; _sq.collision_mask = 1
 	_rq.collision_mask = 1
 	Game.player_hurt.connect(func(_h): react("flinch"))
-	Game.collectible_found.connect(func(_k, _id): react("spin"))
+	Game.collectible_found.connect(func(_k, _id): react("spin" if t - _find_t > 4.0 or OS.get_cmdline_user_args().has("--no-dodger199-cp") else "hop"); _find_t = t)   # dodger199: a quick second find gets a hop
 	Game.boss_defeated.connect(func(_n): react("cheer"))
 	Game.boss_started.connect(func(_n): _hide_from_big())
 	Game.combat_event.connect(_on_event)
