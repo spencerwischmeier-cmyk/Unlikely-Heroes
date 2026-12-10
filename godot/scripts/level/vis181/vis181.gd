@@ -88,11 +88,11 @@ func _signs() -> void:
 	for l in Game.level.find_children("*", "Label3D", true, false):
 		var lb := l as Label3D
 		var p := lb.get_parent() as Node3D
-		if p == null or p.has_meta("vis181"): continue
+		if p == null or p is Label3D or p.has_meta("vis181"): continue   # (unclip: sign_dress's raised copies are Label3Ds under the label: leave them)
 		if lb.text == "GATE CLOSED":
 			# was lying 0.25 rad askew (its ends dipped into the lift bridge's railings): level, above the rail top
 			p.set_meta("vis181", true); p.position.y = 3.1; p.rotation = Vector3(0, PI / 2, 0.0)
-		elif lb.text == "ALL SERVICES CANCELLED":
+		elif lb.text == "ALL SERVICES CANCELLED" and not preload("res://scripts/level/unclip/unclip.gd").on():   # unclip rehangs it on the gantry
 			p.set_meta("vis181", true); p.position.y += 1.4   # clear of the wooden ramp that crossed the lettering
 
 ## dev: `--vis181-hide=a,b` hides every node whose name contains a part (to bisect what draws something)

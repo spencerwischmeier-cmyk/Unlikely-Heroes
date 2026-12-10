@@ -287,7 +287,7 @@ static func _viaduct() -> void:
 	# double lamp posts over the piers, one each side, staggered; a warm light each
 	var lamps := [[92.4, 1], [82.2, -1], [72.4, 1], [66.6, -1], [57.0, 1], [47.2, -1]]
 	for lp in lamps:
-		var z: float = lp[0]; var s: int = lp[1]
+		var z: float = preload("res://scripts/level/unclip/unclip.gd").lamp_z(lp[0]); var s: int = lp[1]   # unclip
 		for side in [-1, 1]:
 			if _near_mast(Vector3(side * 4.15, 0, z), 1.6): continue
 			put("viaduct", "rt_lamp_twin", xf(Vector3(side * 4.15, 0, z), PI / 2))
