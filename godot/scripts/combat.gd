@@ -35,6 +35,7 @@ const C24 := preload("res://scripts/combat24.gd")
 const A35 := preload("res://scripts/audio35.gd")   # audio35 (`--no-audio35`)
 const W25 := preload("res://scripts/weapons25.gd")
 const G38Curve := preload("res://scripts/level/difficulty_curve.gd")   # gentle38: per-level / per-zone curve (`--no-gentle38`)
+const Crew194 := preload("res://scripts/level/crew194/crew194.gd")   # crew194: no off-screen shots in the first fights (`--no-crew194`)
 const X59 := preload("res://scripts/systems/fx59.gd")   # fx59: combat visual effects (`--no-fx59`)
 const Tune := preload("res://scripts/systems/tuneup.gd")   # Tune-Up Bench weapon mods (Tune.on(id); `--no-tuneup`)
 const _BASE_HULL := 8   # Normal's hull; internal: read max_hull, which follows the difficulty
@@ -978,7 +979,7 @@ func claim_aim(who: Node3D, dur: float) -> bool:
 	var ok := aimers.size() < cap and now - last_shot_ms > gap
 	var ends := now + int(dur * 1000.0)
 	for k in aimers: if absi(aimers[k] - ends) < gap: ok = false   # would fire on the same beat
-	if ok and waited < OFFSCREEN_WAIT:
+	if ok and waited < OFFSCREEN_WAIT * Crew194.offscreen_mul():   # crew194: longer in the first fights
 		var cam := get_viewport().get_camera_3d()
 		if cam and not cam.is_position_in_frustum(who.global_position): ok = false
 	if not ok: return false

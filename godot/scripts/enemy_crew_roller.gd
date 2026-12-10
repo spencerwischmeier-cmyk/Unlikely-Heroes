@@ -10,6 +10,7 @@ extends "res://scripts/enemy.gd"
 ##               `--no-unstick` off)
 
 const G38Curve := preload("res://scripts/level/difficulty_curve.gd")   # gentle38: bump pause per zone row
+const Crew194 := preload("res://scripts/level/crew194/crew194.gd")      # crew194: one bump grace for the whole crew
 const SPEED := 4.0
 const WIND := 0.6
 
@@ -168,9 +169,9 @@ func _physics_process(dt: float) -> void:
 	if Foes21.glint: _tick_glint(dt)
 	# bump Vesk if he walks into the crew
 	var dp := player.global_position - global_position
-	if Vector2(dp.x, dp.z).length() < 1.15 and absf(dp.y) < 1.2 and bump_cd <= 0.0:
+	if Vector2(dp.x, dp.z).length() < 1.15 and absf(dp.y) < 1.2 and bump_cd <= 0.0 and Crew194.can_bump(self):
 		bump_cd = 1.2 * G38Curve.bump()
-		combat.hurt_player(1, global_position)
+		combat.hurt_player(1, global_position); Crew194.bumped(self, dp)
 		velocity -= Vector3(dp.x, 0, dp.z).normalized() * 4.0
 	if global_position.y < -40.0: die(true)
 
