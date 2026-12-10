@@ -98,6 +98,7 @@ const HINT_KINDS := ["chief", "plated", "welder", "hoarder", "medic", "shield", 
 
 static func prio_of(id: String, interrupt: bool) -> int:
 	if interrupt: return 0
+	var l210: int = load("res://scripts/level/lines210/lines210.gd").prio(id); if l210 >= 0: return l210   # lines210: first-time tips queue, never dropped
 	for p in STORY_PRE: if id.begins_with(p): return 0
 	if _story_set().has(id): return 0
 	for p in MISSION_PRE: if id.begins_with(p): return 1
@@ -149,6 +150,7 @@ static func mission_blocked() -> bool:
 # ------------------------------------------------------------------ the gate for Snd.voice
 ## true if the line may play now; false = drop it (never for story)
 static func line_ok(id: String, interrupt: bool, dur: float) -> bool:
+	if load("res://scripts/level/lines210/lines210.gd").blocked(id, interrupt): return false   # lines210: no gameplay line inside a cutscene
 	var t := now()
 	var pr := prio_of(id, interrupt)
 	var who := speaker_of(id)
