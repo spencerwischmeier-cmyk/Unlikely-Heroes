@@ -27,6 +27,17 @@ static func on() -> bool:
 static func late_unlock() -> bool:
 	return on()
 
+## knockout.gd: unlock input `secs` into the fade-in, unless a cutscene started meanwhile (cutscenes.gd locks input
+## itself and unlocks when it ends, so the knockout must not hand control back under it).
+static func unlock_after(n: Node, secs: float) -> void:
+	var taken := [false]
+	var f := func(_id): taken[0] = true
+	Game.cutscene_started.connect(f)
+	await n.get_tree().create_timer(secs, false, false, true).timeout
+	if Game.cutscene_started.is_connected(f): Game.cutscene_started.disconnect(f)
+	if taken[0]: return
+	Game.input_locked = false
+
 var grace_due := false
 
 func _ready() -> void:
