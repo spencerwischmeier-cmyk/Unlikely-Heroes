@@ -406,6 +406,7 @@ func _start(continue_game: bool) -> void:
 	if title_cam: title_cam.queue_free(); title_cam = null
 	if not OS.get_cmdline_user_args().has("--no-capture"): Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	Snd.music("skyharbor", 2.0)
+	preload("res://scripts/level/save207/save207.gd").started(self, continue_game)     # save207: an opening / cutscene a quit cut off plays
 	_release_intro(not continue_game)
 	Game.mem_mark("New Game set up")
 
@@ -414,7 +415,8 @@ func _place_at_checkpoint() -> void:
 	var cp = Game.data.get("checkpoint_pos")
 	if Game.player == null: return
 	var p: Vector3
-	if cp is Array and cp.size() == 3: p = Vector3(float(cp[0]), float(cp[1]), float(cp[2]))
+	if cp is Array and cp.size() == 3: cp = preload("res://scripts/level/save207/save207.gd").safe_spot(self, Vector3(float(cp[0]), float(cp[1]), float(cp[2])))     # save207: a checkpoint, not an old spot
+	if cp is Vector3: p = cp
 	else:
 		var fb = _fallback_checkpoint()
 		if fb == null: return
@@ -1498,7 +1500,7 @@ func _refresh_hints() -> void:
 ## the title's line under the buttons: where Continue picks up, or that there is nothing to continue
 func _title_info_text() -> String:
 	if not FileAccess.file_exists(Game.SAVE_PATH): return "No saved game yet. NEW GAME starts the story."
-	var d = JSON.parse_string(FileAccess.get_file_as_string(Game.SAVE_PATH))
+	var d = preload("res://scripts/level/save207/save207.gd").read(Game.SAVE_PATH)     # save207: mended like Continue reads it
 	if not (d is Dictionary): return ""
 	var where := ""
 	var cp = d.get("checkpoint_pos")
@@ -1582,6 +1584,7 @@ func _continue_test() -> void:
 	if not fb_ok: fails += 1
 	print("[continue-test] %s fallback (next zone gardens): %s area %s" % ["PASS" if fb_ok else "FAIL", fb, FIND_AREAS[_area_at(fb)].name if fb_ok else "-"])
 	print("[continue-test] where line here: %s; title line: %s" % [_where_line(), _title_info_text()])
+	fails += preload("res://scripts/level/save207/save207_test.gd").old_save_checks(self)     # save207: old / odd save files mended
 	print("[continue-test] %s: %d checkpoints, %d failed" % ["ALL PASS" if fails == 0 else "FAILED", cps.size(), fails])
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Game.SAVE_PATH))
 	get_tree().quit(0 if fails == 0 else 1)
