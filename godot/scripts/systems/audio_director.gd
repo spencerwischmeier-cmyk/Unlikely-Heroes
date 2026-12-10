@@ -216,11 +216,8 @@ const NAME_SURFACE := [["grass", "grass"], ["lawn", "grass"], ["hedge", "grass"]
 ## ground.gd style index -> footstep set (DECK, JUNK, COBBLE, TERRA, FLAG, PLANKS, TREAD, CONCRETE, CURB, SAND, TIMBER)
 const STYLE_SURFACE := ["metal", "gravel", "stone", "tile", "stone", "wood", "metal", "concrete", "stone", "stone", "wood"]
 const GroundPass := preload("res://scripts/level/ground/ground.gd")
-<<<<<<< HEAD
 const Amb196 := preload("res://scripts/level/amb196/amb196.gd")
-=======
 const Step204 := preload("res://scripts/level/step204/step204.gd")   # step204 (`--no-step204`)
->>>>>>> 4858d51 (step204: footsteps match the floor; no steps during slides or on the landing frame)
 var floor_steps := not OS.get_cmdline_user_args().has("--no-floor-steps")
 var ground_mat := {}        # floor material -> footstep set
 var ground_mats_t := 0.0
