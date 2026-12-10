@@ -324,6 +324,10 @@ func _refresh_collect() -> void:
 			total += 1
 			if Game.is_collected(k[0], s.id): found += 1
 		if total > 0: collect_counts.append([k[0], k[1], found, total])
+	# Chrome Nibs (systems/tuneup.gd): a running count, no total, once the first one is found
+	var nib_n := int(Game.data.get("nibs", 0))
+	if not OS.get_cmdline_user_args().has("--no-tuneup") and (nib_n > 0 or not (Game.data.get("mods", {}) as Dictionary).is_empty()):
+		collect_counts.append(["nib", Color(0.78, 0.9, 1.0), nib_n, -1])
 
 # ---------------------------------------------------------------- public API
 ## A prompt under the crosshair, e.g. show_prompt("E   OPEN THE VAULT"). hide_prompt() clears it.
@@ -709,7 +713,7 @@ func _draw_collect() -> void:
 	for c in collect_counts:
 		var done: bool = c[2] >= c[3]
 		HD.icon(ci, c[0], Vector2(x, 23), 11, c[1])
-		HD.text(ci, head, Vector2(x + 18, 31), "%d/%d" % [c[2], c[3]], 19, GOLD if done else Color(1, 1, 1), 0, 5)
+		HD.text(ci, head, Vector2(x + 18, 31), str(c[2]) if c[3] < 0 else "%d/%d" % [c[2], c[3]], 19, GOLD if done and c[3] >= 0 else Color(1, 1, 1), 0, 5)
 		x += item_w
 
 # ---------------------------------------------------------------- draw: weapon

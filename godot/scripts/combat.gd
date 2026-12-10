@@ -36,6 +36,7 @@ const A35 := preload("res://scripts/audio35.gd")   # audio35 (`--no-audio35`)
 const W25 := preload("res://scripts/weapons25.gd")
 const G38Curve := preload("res://scripts/level/difficulty_curve.gd")   # gentle38: per-level / per-zone curve (`--no-gentle38`)
 const X59 := preload("res://scripts/systems/fx59.gd")   # fx59: combat visual effects (`--no-fx59`)
+const Tune := preload("res://scripts/systems/tuneup.gd")   # Tune-Up Bench weapon mods (Tune.on(id); `--no-tuneup`)
 const _BASE_HULL := 8   # Normal's hull; internal: read max_hull, which follows the difficulty
 ## Difficulty (Game.difficulty): enemy damage multiplier (fractions carry over between hits), how far
 ## apart enemy shots are spaced and how many bots may aim at once, the hull size, and whether reaching
@@ -73,8 +74,13 @@ const WEAPONS := {
 	"seeker_hive": { name = "SEEKER HIVE", v5 = "QUEEN HIVE", color = Color(1.0, 0.8, 0.25), ammo = [30, 35, 40, 45, 55],
 		blurb = "Homing micro-drones find the bots for you." },
 }
-## kills needed (in total) to reach V2, V3, V4, V5
-const XP_STEPS := [5, 12, 22, 35]
+## kills needed (in total) to reach V2, V3, V4, V5. Slowed 2026-12-09 (Spencer): weapons now level across the whole
+## 15-level game, not inside Skyharbor. Level 1 has ~85 bot kills, so the favourite gun ends it at about V3 and the
+## bought ones at V2; V5 lands mid-game. Gizmart's planned weapon mods unlock by weapon level, so the level matters.
+## `--old-xp` puts the old steps back (A/B).
+const XP_STEPS_OLD := [5, 12, 22, 35]
+const XP_STEPS_NEW := [15, 40, 85, 160]
+static var XP_STEPS: Array = XP_STEPS_OLD if OS.get_cmdline_user_args().has("--old-xp") else XP_STEPS_NEW
 const GOLD := Color(1.0, 0.82, 0.3)
 ## the secondary of each weapon: its name and the short how-to the wheel, HUD and shop show
 const SECONDARY := {
@@ -114,6 +120,14 @@ const VENT_HOLD := 0.3
 var vents := 0                   # counts for the weapon test
 var punches := 0
 var airbursts := 0
+var bloom_shots := 0             # Scatter Bloom shots (Seed Slug counts them; pellets carry it for Pollen Puff and brambles)
+var brambles: Array = []         # Bramble Patch: { node, pos, t, tick }
+var _pollen_n := {}                # "shot:bot" -> petals from that shot on that bot
+var _bramble_shot := {}          # shot -> patches it has grown
+var _trk_recent: Array = []      # Tracker Pops: bots picked lately, so bomblets spread out
+var rails := 0                   # (counts for the tests)
+var novas := 0
+var mark_pops := 0
 var locked_volleys := 0
 # Hive Lock
 var locks: Array = []            # painted targets in order (a bot can carry 2)
@@ -316,7 +330,7 @@ func _add_xp(id: String, n: int) -> void:
 		# a level up tops the weapon up to its new, bigger magazine
 		if uses_ammo(id): wdata[id].ammo = max_ammo(id)
 		weapon_level_up.emit(id, after)
-		Snd.play("weapon_v5" if after >= 5 else "weapon_levelup", -2, 0.0)
+		if OS.get_cmdline_user_args().has("--no-lvup-show"): Snd.play("weapon_v5" if after >= 5 else "weapon_levelup", -2, 0.0)   # else systems/levelup_show.gd plays the moment and its sounds
 		Snd.bark("dodger" if randf() < 0.6 else "vesk", "levelup", 1.0)
 		if player: FX.ring(player.global_position + Vector3(0, 0.1, 0), weapon_color(id), 1.4)
 		Game.save()
@@ -437,17 +451,23 @@ func _fire_lancer(muzzle: Vector3, dir: Vector3) -> bool:
 	var lv := level("arc_lancer")
 	fired.arc_lancer = int(fired.get("arc_lancer", 0)) + 1
 	cool = LANCER_INTERVAL - 0.008 * (lv - 1)
-	heat += 0.03 - 0.003 * (lv - 1)
+	var cold := Tune.on("lancer_cold") and heat <= 0.001   # Cold Start: the first bolt from a fully cool barrel
+	var hot := Tune.on("lancer_hot") and heat > 0.5         # Hot Hands
+	heat += (0.03 - 0.003 * (lv - 1)) * (0.75 if Tune.on("lancer_cool") else 1.0)
 	if heat >= 1.0:
-		heat = 1.0; overheated = true; Snd.play("overheat", -4, 0.0)
-		heat_bark(0.3)
+		if lv >= 5 and Tune.on("lancer_melt"): _meltdown(muzzle)   # Meltdown finisher: a nova instead of a jam
+		else:
+			heat = 1.0; overheated = true; Snd.play("overheat", -4, 0.0)
+			heat_bark(0.3)
 	dir = (dir + Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * 0.008).normalized()
 	var v5 := lv >= 5
 	var mi := _spawn(bolt_mesh, gold_mat if v5 else bolt_mat, muzzle, dir)
 	if lv >= 3: mi.scale = Vector3(1.3, 1.0, 1.3)
+	if cold: mi.scale *= 1.6
 	_light(mi, Color(1, 0.85, 0.4) if v5 else Color(0.4, 0.95, 1), 1.5, 3.0)
-	bolts.append({ node = mi, vel = dir * 75.0, life = 1.6, dmg = LANCER_DMG + 0.15 * (lv - 1) + (0.1 if v5 else 0.0),
-		wpn = "arc_lancer", kind = "bolt", chain = v5 })
+	var lens := Tune.on("lancer_lens")   # Focus Lens: faster, harder far away
+	bolts.append({ node = mi, vel = dir * (105.0 if lens else 75.0), life = 1.6, dmg = (LANCER_DMG + 0.15 * (lv - 1) + (0.1 if v5 else 0.0)) * (3.0 if cold else 1.0) * (1.3 if hot else 1.0),
+		wpn = "arc_lancer", kind = "bolt", chain = v5, bounce = 1 if Tune.on("lancer_bounce") else 0, lens = lens, lo = muzzle })
 	fire_kick = 0.55 + 0.05 * lv
 	if feel: feel.on_fire("arc_lancer", muzzle, dir, lv, "", mi)
 	else:
@@ -464,11 +484,18 @@ func _fire_vent(muzzle: Vector3, dir: Vector3) -> bool:
 	var lv := level("arc_lancer")
 	var h := heat
 	heat *= 0.2; cool = maxf(cool, 0.22)
-	var mi := _spawn(bolt_mesh, lance_mat, muzzle, dir)
-	mi.scale = Vector3(3.0, 2.4, 3.0)
-	_light(mi, Color(0.7, 1.0, 1.0), 3.0, 4.0)
-	bolts.append({ node = mi, vel = dir * 105.0, life = 1.0, dmg = snappedf(2.0 + 4.0 * h + 0.3 * (lv - 1), 0.1),
-		wpn = "arc_lancer", kind = "lance", pierce = 2 + (1 if lv >= 3 else 0) + (1 if lv >= 5 else 0), chain = lv >= 5 })
+	if lv >= 5 and Tune.on("lancer_rail"): return _sky_rail(muzzle, dir, h, lv)   # Sky Rail finisher
+	var dirs := [dir]
+	if Tune.on("lancer_twin"):   # Twin Lance: two lances in a V
+		var up := Vector3.UP if absf(dir.y) < 0.98 else Vector3.FORWARD
+		dirs = [dir.rotated(up, deg_to_rad(5.0)), dir.rotated(up, deg_to_rad(-5.0))]
+	var mi: MeshInstance3D = null
+	for d in dirs:
+		mi = _spawn(bolt_mesh, lance_mat, muzzle, d)
+		mi.scale = Vector3(3.0, 2.4, 3.0)
+		_light(mi, Color(0.7, 1.0, 1.0), 3.0, 4.0)
+		bolts.append({ node = mi, vel = d * 105.0, life = 1.0, dmg = snappedf(2.0 + 4.0 * h + 0.3 * (lv - 1), 0.1),
+			wpn = "arc_lancer", kind = "lance", pierce = 2 + (1 if lv >= 3 else 0) + (1 if lv >= 5 else 0), chain = lv >= 5 })
 	vents += 1
 	fire_kick = 2.0
 	FX.shake(0.3 + 0.2 * h)
@@ -481,8 +508,13 @@ func _fire_scatter(muzzle: Vector3, dir: Vector3) -> bool:
 	var lv := level("scatter_bloom")
 	var v5 := lv >= 5
 	cool = 0.72 - 0.04 * (lv - 1)
-	var n := 14 if v5 else 7 + lv
-	var spread := deg_to_rad(9.0 - 0.5 * (lv - 1))
+	bloom_shots += 1
+	if v5 and Tune.on("bloom_sunflower"):   # Sunflower Slug finisher: one seed that bursts at the first bot
+		_fire_seed(muzzle, dir, lv)
+		if not sec_off.has("scatter_bloom"): _petal_punch(muzzle, dir, lv)
+		return true
+	var n := (14 if v5 else 7 + lv) + (2 if Tune.on("bloom_wide") else 0)   # Wide Petals
+	var spread := deg_to_rad(9.0 - 0.5 * (lv - 1)) * (0.65 if Tune.on("bloom_choke") else 1.0) * (1.3 if Tune.on("bloom_wide") else 1.0)   # Choke Collar
 	var basis := Basis.looking_at(dir, Vector3.UP if absf(dir.y) < 0.98 else Vector3.FORWARD)
 	for i in n:
 		# a flower pattern: an inner ring and an outer ring, a little jitter
@@ -491,9 +523,12 @@ func _fire_scatter(muzzle: Vector3, dir: Vector3) -> bool:
 		var off := Vector2(cos(a), sin(a)) * spread * ring
 		var d := (basis * Vector3(off.x, off.y, -1.0)).normalized()
 		var mi := _spawn(pellet_mesh, gold_mat if v5 else pellet_mat, muzzle, d)
-		bolts.append({ node = mi, vel = d * randf_range(52.0, 60.0), life = 0.36 + 0.02 * lv, dmg = 0.6 + 0.08 * (lv - 1),
-			wpn = "scatter_bloom", kind = "pellet", pierce = 1 if v5 else 0, o = muzzle })
+		bolts.append({ node = mi, vel = d * randf_range(52.0, 60.0), life = (0.36 + 0.02 * lv) * (1.3 if Tune.on("bloom_choke") else 1.0), dmg = 0.6 + 0.08 * (lv - 1),
+			wpn = "scatter_bloom", kind = "pellet", pierce = (1 if v5 else 0) + (1 if Tune.on("bloom_thorn") else 0), o = muzzle, shot = bloom_shots })
 		if feel: feel.trail(mi, "pellet", lv)
+	if Tune.on("bloom_slug") and bloom_shots % 4 == 0:   # Seed Slug: every fourth shot
+		var sm := _spawn(pellet_mesh, gold_mat, muzzle, dir); sm.scale = Vector3.ONE * 2.2
+		bolts.append({ node = sm, vel = dir * 70.0, life = 0.7, dmg = 2.5 + 0.2 * (lv - 1), wpn = "scatter_bloom", kind = "pellet", pierce = 1, slug = true })
 	var fl := _spawn(pellet_mesh, gold_mat if v5 else pellet_mat, muzzle, Vector3.ZERO); fl.scale = Vector3.ONE * 4.0
 	_light(fl, weapon_color("scatter_bloom"), 4.0, 5.0)
 	var tw := fl.create_tween(); tw.tween_property(fl, "scale", Vector3.ONE * 0.1, 0.09); tw.tween_callback(fl.queue_free)
@@ -510,7 +545,7 @@ func _fire_scatter(muzzle: Vector3, dir: Vector3) -> bool:
 ## shoved back with a little hop, so the Bloom clears space when they crowd in. Bosses take the hit, not the shove.
 var _punch_text_t := 0
 func _petal_punch(muzzle: Vector3, dir: Vector3, lv: int) -> void:
-	var reach := 3.4 + 0.25 * (lv - 1)
+	var reach := (3.4 + 0.25 * (lv - 1)) * (1.5 if Tune.on("bloom_reach") else 1.0)   # Long Punch
 	var flat := Vector3(dir.x, 0, dir.z).normalized() if Vector2(dir.x, dir.z).length() > 0.05 else Vector3.FORWARD
 	var n := 0
 	for t in get_tree().get_nodes_in_group("targets"):
@@ -524,8 +559,10 @@ func _petal_punch(muzzle: Vector3, dir: Vector3, lv: int) -> void:
 		var push := Vector3(d.x, 0, d.z).normalized() if Vector2(d.x, d.z).length() > 0.1 else flat
 		src = "punch"; _hit(t, (1.0 if boss else 1.5 + 0.25 * (lv - 1)), c, push, "scatter_bloom"); src = ""
 		if not boss and not t.dead and t.has_method("knock"): t.knock(push * (2.6 + 0.3 * lv) + Vector3(0, 0.9, 0))
+		if Tune.on("bloom_bouquet"): _bouquet(t, c, lv)
+		if Tune.on("bloom_reload"): add_ammo("scatter_bloom", 1)   # Punch Reload
 		n += 1
-		if n >= 4: break
+		if n >= (6 if Tune.on("bloom_reach") else 4): break
 	if n == 0: return
 	punches += 1
 	FX.ring(muzzle + flat * 1.2 - Vector3(0, 0.5, 0), weapon_color("scatter_bloom"), 0.55)
@@ -538,13 +575,27 @@ func _petal_punch(muzzle: Vector3, dir: Vector3, lv: int) -> void:
 		float_text(muzzle + flat * 1.6 + Vector3(0, 0.4, 0), "PETAL PUNCH!", weapon_color("scatter_bloom").lightened(0.3), 38)
 	Game.combat_event.emit("petal_punch", muzzle)
 
+## Bouquet (signature mod): a punched bot bursts a ring of 5 petals outward into its friends.
+func _bouquet(t: Node, c: Vector3, lv: int) -> void:
+	var ex: Array = []
+	if t is CollisionObject3D: ex.append((t as CollisionObject3D).get_rid())
+	for k in 5:
+		var a := k * TAU / 5.0 + randf() * 0.4
+		var d := Vector3(cos(a), 0.08, sin(a)).normalized()
+		var mi := _spawn(pellet_mesh, gold_mat, c + d * 0.6, d)
+		bolts.append({ node = mi, vel = d * 34.0, life = 0.3, dmg = 0.6 + 0.08 * (lv - 1), wpn = "scatter_bloom", kind = "pellet",
+			pierce = 0, o = c, exclude = ex })
+	FX.sparks(c, Color(1.0, 0.6, 0.8), 10, 4.0)
+
 func _fire_lobber(muzzle: Vector3, aim_point: Vector3, dir: Vector3) -> bool:
 	var lv := level("thump_lobber")
-	cool = 0.85 - 0.04 * (lv - 1)
-	var vel := _lob_velocity(muzzle, aim_point, 24.0, 22.0)
+	cool = 0.85 - 0.04 * (lv - 1) + (0.15 if Tune.on("lobber_heavy") else 0.0)
+	if lv >= 5 and Tune.on("lobber_mega"): cool *= 1.6   # Mega Thump: one huge bomb, slow reload
+	var lob := 24.0 * (1.1 if Tune.on("lobber_long") else 1.0)   # Long Lob: ~20% more range (range goes with speed squared)
+	var vel := _lob_velocity(muzzle, aim_point, lob, 22.0)
 	if vel == Vector3.ZERO:
 		var flat := Vector3(dir.x, 0, dir.z).normalized()
-		vel = (flat * cos(0.6) + Vector3.UP * sin(0.6)) * 24.0
+		vel = (flat * cos(0.6) + Vector3.UP * sin(0.6)) * lob
 	_spawn_bomb(muzzle, vel, lv, false)
 	FX.sparks(muzzle, weapon_color("thump_lobber"), 6, 3.0)
 	FX.puff(muzzle, Color(0.8, 0.95, 0.8))
@@ -565,6 +616,10 @@ func _airburst() -> bool:
 		var sa: Array = []
 		src = "airburst"; _bomb_burst(b, pos, sa); src = ""
 		for s in sa: _spawn_bomb(s[0], s[1], s[2], true)
+		if Tune.on("lobber_mother"):   # Mother Thump: four bomblets rain down
+			for k in 4:
+				var a := k * TAU / 4.0 + randf() * 0.6
+				_spawn_bomb(pos, Vector3(cos(a) * 4.5, 3.0, sin(a) * 4.5), int(b.lv), true)
 		b.node.queue_free(); bolts.remove_at(i)
 		cool = maxf(cool, 0.2)
 		airbursts += 1
@@ -589,8 +644,15 @@ func _spawn_bomb(pos: Vector3, vel: Vector3, lv: int, small: bool) -> void:
 	bm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_light(mi, weapon_color("thump_lobber"), 1.2, 3.0)
 	X59.bomb_trail(mi)
-	bolts.append({ node = mi, vel = vel, life = 0.9 if small else 1.6, dmg = (2.0 if small else 4.0 + 0.6 * (lv - 1)),
-		wpn = "thump_lobber", kind = "bomb", radius = (2.2 if small else 3.2 + 0.3 * (lv - 1)), bounces = 1, lv = lv, small = small,
+	var xb := not small and Tune.on("lobber_bounce")   # Extra Bounce
+	var hv := not small and Tune.on("lobber_heavy")    # Heavy Shell
+	var pin := small and lv >= 5 and Tune.on("lobber_pinball")   # Pinball Party finisher
+	var trk: Node3D = _tracker_pick(pos) if small and lv >= 5 and Tune.on("lobber_tracker") else null   # Tracker Pops finisher
+	if hv: mi.scale *= 1.2
+	if lv >= 5 and not small and Tune.on("lobber_mega"): mi.scale *= 1.6
+	bolts.append({ node = mi, vel = vel, life = (1.8 if pin or trk else 0.9) if small else 1.6, dmg = (2.0 if small else (4.0 + 0.6 * (lv - 1)) * (1.2 if hv else 1.0)),
+		wpn = "thump_lobber", kind = "bomb", radius = (2.2 if small else (3.2 + 0.3 * (lv - 1)) * (1.15 if xb else 1.0) * (1.3 if hv else 1.0)), bounces = 3 if pin else (2 if xb else 1), lv = lv, small = small,
+		home = (not small and Tune.on("lobber_homing")) or trk != null, trk = trk, pin = pin,
 		spin = Vector3(randf_range(-9, 9), randf_range(-9, 9), randf_range(-9, 9)) })
 
 ## Launch velocity (speed `v`, gravity `g`) that lands on `to`; the low arc. ZERO when out of reach.
@@ -610,7 +672,7 @@ func _fire_seeker(muzzle: Vector3, dir: Vector3) -> bool:
 	var lv := level("seeker_hive")
 	var v5 := lv >= 5
 	cool = 0.6 - 0.03 * (lv - 1)
-	var n: int = [2, 3, 3, 4, 6][lv - 1]
+	var n: int = [2, 3, 3, 4, 6][lv - 1] + (2 if Tune.on("hive_brood") else 0)   # Bigger Brood
 	var side := Vector3.UP.cross(dir).normalized()
 	hive_hold = 0.0; locks.clear(); hive_first = false
 	fire_kick = 0.8 + 0.05 * lv
@@ -619,7 +681,7 @@ func _fire_seeker(muzzle: Vector3, dir: Vector3) -> bool:
 		var d := (dir + side * sin(a) * 0.9 + Vector3.UP * (0.35 + 0.2 * cos(a * 3.0))).normalized()
 		var mi := _spawn(drone_mesh, gold_mat if v5 else drone_mat, muzzle + d * 0.2, d)
 		_light(mi, weapon_color("seeker_hive"), 0.9, 2.5)
-		bolts.append({ node = mi, vel = d * 16.0, life = 3.2, dmg = 1.3 + 0.15 * (lv - 1), wpn = "seeker_hive", kind = "seeker",
+		bolts.append({ node = mi, vel = d * 16.0, life = 3.2, dmg = (1.3 + 0.15 * (lv - 1)) * (1.25 if Tune.on("hive_sting") else 1.0), wpn = "seeker_hive", kind = "seeker",
 			target = _seek_target(muzzle + dir * 6.0, dir, 40.0, []), t = 0.0, retarget = 1 if v5 else 0, wob = randf() * TAU, o = muzzle })
 		if feel: feel.trail(mi, "seeker", lv)
 	FX.sparks(muzzle, weapon_color("seeker_hive"), 6, 3.0)
@@ -647,11 +709,11 @@ func _hive_lock(dt: float, want: bool, pressed: bool, released: bool, muzzle: Ve
 	hive_hold += dt
 	if hive_hold < LOCK_START: return 0
 	var lv := level("seeker_hive")
-	var mx: int = LOCK_MAX[lv - 1]
+	var mx: int = LOCK_MAX[lv - 1] + (2 if Tune.on("hive_stack") else 0)   # Lock Stack
 	lock_t -= dt
 	lock_idle += dt
 	if locks.size() < mx and lock_t <= 0.0:
-		lock_t = W25.paint_time(lv)
+		lock_t = W25.paint_time(lv) * (0.5 if Tune.on("hive_quick") else 1.0)   # Quick Hatch
 		var t := _lock_pick(muzzle, dir)
 		if t:
 			locks.append(t); lock_idle = 0.0
@@ -674,7 +736,7 @@ func _lock_pick(muzzle: Vector3, dir: Vector3) -> Node3D:
 	for t in get_tree().get_nodes_in_group("targets"):
 		if t.dead or t.is_in_group("crate") or t.is_in_group("switches"): continue
 		var n := locks.count(t)
-		if n >= 2: continue
+		if n >= (3 if Tune.on("hive_stack") else 2): continue
 		var c: Vector3 = t.center()
 		var d := c - muzzle
 		var l := d.length()
@@ -701,7 +763,7 @@ func _fire_locked(muzzle: Vector3, dir: Vector3) -> bool:
 		var d := (dir + side * a * 0.8 + Vector3.UP * (0.45 + 0.15 * absf(a))).normalized()
 		var mi := _spawn(drone_mesh, gold_mat if v5 else drone_mat, muzzle + d * 0.2, d)
 		mi.scale = Vector3.ONE * 1.25
-		bolts.append({ node = mi, vel = d * 18.0, life = 3.6, dmg = snappedf((1.3 + 0.15 * (lv - 1)) * W25.lock_mult(), 0.1), wpn = "seeker_hive", kind = "seeker",
+		bolts.append({ node = mi, vel = d * 18.0, life = 3.6, dmg = snappedf((1.3 + 0.15 * (lv - 1)) * W25.lock_mult() * (1.25 if Tune.on("hive_sting") else 1.0), 0.1), wpn = "seeker_hive", kind = "seeker",
 			target = locks[i], t = 0.0, retarget = 1 if v5 else 0, wob = randf() * TAU, locked = true, o = muzzle })
 		if feel: feel.trail(mi, "seeker", lv)
 	wdata["seeker_hive"].ammo -= W25.locked_cost(n, wdata["seeker_hive"].ammo)
@@ -730,7 +792,7 @@ func secondary_state() -> Dictionary:
 		"thump_lobber":
 			st.ready = bomb_in_flight()
 		"seeker_hive":
-			st.count = locks.size(); st.max = LOCK_MAX[level(id) - 1]
+			st.count = locks.size(); st.max = LOCK_MAX[level(id) - 1] + (2 if Tune.on("hive_stack") else 0)
 			st.ready = st.count > 0
 			st.frac = float(st.count) / st.max
 	return st
@@ -764,6 +826,8 @@ func _seek_target(origin: Vector3, dir: Vector3, max_d: float, skip: Array) -> N
 func _hit(t: Node, dmg: float, point: Vector3, dir: Vector3, wpn: String) -> bool:
 	if t == null or t.dead: return false
 	var was_bot: bool = t.is_in_group("bots") or t.is_in_group("boss")
+	var now_ms := Time.get_ticks_msec()
+	if int(t.get_meta("cling_ms", 0)) > now_ms: dmg = snappedf(dmg * 1.2, 0.1)   # Static Cling: charged bots take more
 	var base := dmg
 	dmg = C24.cash_in(t, dmg, true)     # combat24: a rattled bot takes blaster hits harder
 	var kill: bool = t.damage(dmg, point, dir)
@@ -771,6 +835,9 @@ func _hit(t: Node, dmg: float, point: Vector3, dir: Vector3, wpn: String) -> boo
 	if was_bot: X59.bot_hit(point, dir, kill)   # fx59: small hit pop
 	if not t.is_in_group("crate") and not t.is_in_group("switches") and not _no_number(t): damage_number(point, dmg, kill, dmg > base)
 	if kill and was_bot: _add_xp(wpn, 10 if t.is_in_group("boss") else 1)
+	if not kill and was_bot and wpn == "arc_lancer" and Tune.on("lancer_cling") and is_instance_valid(t):
+		if int(t.get_meta("cling_ms", 0)) < now_ms: FX.sparks(point, Color(0.6, 0.95, 1.0), 5, 2.5)
+		t.set_meta("cling_ms", now_ms + 2000)
 	return kill
 
 ## A bot that just shrugged a hit off (armour glance or crack) shows its own word instead of a number.
@@ -1182,9 +1249,19 @@ func _step_projectiles(dt: float, space: PhysicsDirectSpaceState3D) -> void:
 			"bomb":
 				b.vel.y -= 22.0 * dt
 				b.node.rotation += b.spin * dt
+				if b.has("stuck"):   # Sticky Shell: rides the bot until it goes off
+					var sb = b.stuck
+					if is_instance_valid(sb) and not sb.dead: b.node.global_position = sb.center()
+					if b.life <= 0.0:
+						src = "bomb"; _bomb_burst(b, b.node.global_position, spawn_after); src = ""
+						b.node.queue_free(); bolts.remove_at(i)
+					continue
+				if b.get("home", false): _home_bomb(b, from, dt)
 			"seeker":
 				b.t += dt
 				var tg = b.target
+				if b.life < 0.3 and b.t < 12.0 and level("seeker_hive") >= 5 and Tune.on("hive_endless") and _seek_target(from, b.vel.normalized(), 20.0, []) != null:
+					b.life += 1.2   # Endless Brood finisher: no burning out while bots are near
 				if tg != null and (not is_instance_valid(tg) or tg.dead):
 					tg = _seek_target(from, b.vel.normalized(), 30.0, []) if b.retarget > 0 else null
 					if tg: b.retarget -= 1
@@ -1227,17 +1304,42 @@ func _step_projectiles(dt: float, space: PhysicsDirectSpaceState3D) -> void:
 						b.vel = b.vel.bounce(nrm) * 0.45
 						b.node.global_position = hit.position + nrm * 0.22
 						Snd.at("lobber_bounce", hit.position, -4, 0.15, 0.05)
+						if b.get("pin", false) or (not b.small and Tune.on("lobber_super")):   # Super Ball / Pinball Party
+							_explode(hit.position, 1.8, 1.5, "thump_lobber", 0.45)
+						continue
+					if t != null and not b.small and Tune.on("lobber_sticky") and not b.has("stuck"):
+						b.stuck = t; b.life = 0.6; b.dmg = float(b.dmg) * 1.3; b.vel = Vector3.ZERO
+						Snd.at("lobber_bounce", hit.position, -2, 0.1, 0.0)
+						float_text(hit.position + Vector3(0, 0.7, 0), "STUCK!", weapon_color("thump_lobber").lightened(0.3), 30)
 						continue
 					if feel and t == null: feel.impact(hit.position, hit.normal, hit.collider, b.wpn, b.kind, b.lv)
 					src = "bomb"; _bomb_burst(b, hit.position + (hit.normal as Vector3) * 0.2, spawn_after); src = ""
 					b.node.queue_free(); bolts.remove_at(i); continue
+				"seed":
+					_seed_burst(b, hit.position, t)
+					b.node.queue_free(); bolts.remove_at(i); continue
 				_:
+					if t == null and b.kind == "pellet" and b.has("shot"): _bramble_at(hit.position, hit.normal, int(b.shot))
+					if t == null and int(b.get("bounce", 0)) > 0:   # Bounce Bolts: ricochet once off scenery
+						b.bounce = int(b.bounce) - 1
+						var bn: Vector3 = hit.normal
+						b.vel = b.vel.bounce(bn)
+						b.node.global_position = hit.position + bn * 0.08
+						b.node.global_basis = Basis(Quaternion(Vector3.UP, b.vel.normalized())) * Basis.from_scale(b.node.scale)
+						FX.sparks(hit.position, weapon_color(b.wpn), 4, 3)
+						continue
 					if t and not t.dead:
 						src = "hive_lock" if b.get("locked", false) else b.kind
-						var kill := _hit(t, W25.hit_damage(b, t, hit.position), hit.position, b.vel.normalized(), b.wpn)
+						var hd := W25.hit_damage(b, t, hit.position)
+						if b.get("lens", false) and hit.position.distance_to(b.lo) > 15.0: hd = snappedf(hd * 1.25, 0.1)   # Focus Lens
+						var kill := _hit(t, hd, hit.position, b.vel.normalized(), b.wpn)
 						src = "arc"
 						if b.get("chain", false): _chain_arc(t, hit.position, b.dmg * 0.7)
 						src = ""
+						if not kill and b.has("shot"): _pollen(t, int(b.shot))
+						if not kill and b.wpn == "seeker_hive": _queen_mark(t, hit.position)
+						var endless := level("seeker_hive") >= 5 and Tune.on("hive_endless") and _drones_alive() < 12
+						if kill and b.wpn == "seeker_hive" and (not b.get("child", false) or endless) and Tune.on("hive_rehatch"): _rehatch(hit.position, b)
 						if feel: feel.hit_bot(hit.position, b.vel.normalized(), b.wpn, b.kind, kill)
 						if b.get("pierce", 0) > 0 and (not kill or b.kind == "lance"):
 							b.pierce -= 1
@@ -1253,11 +1355,54 @@ func _step_projectiles(dt: float, space: PhysicsDirectSpaceState3D) -> void:
 		b.node.global_position = to
 		if b.life <= 0.0:
 			if b.kind == "bomb": src = "bomb"; _bomb_burst(b, to, spawn_after); src = ""
+			elif b.kind == "seed": _seed_burst(b, to, null)
+			elif b.kind == "pellet" and b.has("shot"): _bramble_drop(to, int(b.shot))
 			elif b.kind == "pellet" and b.wpn == "scatter_bloom" and level("scatter_bloom") >= 5: FX.sparks(to, GOLD, 2, 2)
 			b.node.queue_free(); bolts.remove_at(i)
 	for s in spawn_after: _spawn_bomb(s[0], s[1], s[2], true)
+	_step_brambles(dt)
+
+## Homing Fuse: a falling bomb drifts sideways toward the nearest bot within 8 m.
+func _home_bomb(b: Dictionary, from: Vector3, dt: float) -> void:
+	var tk = b.get("trk")
+	if tk != null and is_instance_valid(tk) and not tk.dead:   # Tracker Pops: chases its own bot
+		var tv: Vector3 = (tk.center() as Vector3) - from
+		var hs := maxf(Vector2(b.vel.x, b.vel.z).length(), 7.0)
+		var nh := Vector2(b.vel.x, b.vel.z).lerp(Vector2(tv.x, tv.z).normalized() * hs, 1.0 - exp(-6.0 * dt))
+		b.vel.x = nh.x; b.vel.z = nh.y
+		return
+	if b.vel.y > 2.0: return
+	var best: Node3D = null
+	var bd := 8.0
+	for t in get_tree().get_nodes_in_group("targets"):
+		if t.dead or t.is_in_group("crate") or t.is_in_group("switches"): continue
+		var d := Vector2((t.center() as Vector3).x - from.x, (t.center() as Vector3).z - from.z).length()
+		if d < bd: bd = d; best = t
+	if best == null: return
+	var to: Vector3 = best.center() - from
+	var h := Vector2(to.x, to.z)
+	var spd := maxf(Vector2(b.vel.x, b.vel.z).length(), 6.0)
+	var nv := Vector2(b.vel.x, b.vel.z).lerp(h.normalized() * spd, 1.0 - exp(-3.5 * dt))
+	b.vel.x = nv.x; b.vel.z = nv.y
+
+## Re-Hatch (signature mod): a drone kill releases a fresh drone (which can't re-hatch again).
+func _rehatch(at: Vector3, parent: Dictionary) -> void:
+	var lv := level("seeker_hive")
+	var d := (Vector3.UP + Vector3(randf_range(-0.5, 0.5), 0, randf_range(-0.5, 0.5))).normalized()
+	var mi := _spawn(drone_mesh, gold_mat if lv >= 5 else drone_mat, at + Vector3(0, 0.5, 0), d)
+	_light(mi, weapon_color("seeker_hive"), 0.9, 2.5)
+	bolts.append({ node = mi, vel = d * 12.0, life = 3.0, dmg = parent.dmg, wpn = "seeker_hive", kind = "seeker",
+		target = _seek_target(at, d, 30.0, []), t = 0.0, retarget = 1, wob = randf() * TAU, child = true, o = at })
+	if feel: feel.trail(mi, "seeker", lv)
+	FX.sparks(at, GOLD, 8, 3.0)
 
 func _bomb_burst(b: Dictionary, pos: Vector3, spawn_after: Array) -> void:
+	if not b.small and b.lv >= 5 and Tune.on("lobber_mega"):   # Mega Thump finisher: one huge blast and a shockwave
+		_explode(pos, b.radius * 1.8, b.dmg * 2.0, "thump_lobber", 1.6)
+		FX.ring(pos, GOLD, 2.6); FX.ring(pos, weapon_color("thump_lobber"), 1.8)
+		_knock_all(pos, b.radius * 1.8, 5.0)
+		float_text(pos + Vector3(0, 1.2, 0), "MEGA THUMP!", GOLD, 46)
+		return
 	_explode(pos, b.radius, b.dmg, "thump_lobber", 0.6 if b.small else 1.0)
 	if not b.small and b.lv >= 5:
 		for k in 3:
@@ -1265,6 +1410,7 @@ func _bomb_burst(b: Dictionary, pos: Vector3, spawn_after: Array) -> void:
 			spawn_after.append([pos + Vector3(0, 0.4, 0), Vector3(cos(a) * 6.0, 8.0, sin(a) * 6.0), b.lv])
 
 func _chain_arc(from_t: Node, point: Vector3, dmg: float) -> void:
+	if Tune.on("lancer_thunder") and level("arc_lancer") >= 5: _thunderhead(from_t, point, dmg); return
 	var best: Node3D = null
 	var bd := 7.0
 	for t in get_tree().get_nodes_in_group("targets"):
@@ -1275,3 +1421,213 @@ func _chain_arc(from_t: Node, point: Vector3, dmg: float) -> void:
 		_arc_line(point, best.center())
 		_hit(best, snappedf(dmg, 0.1), best.center(), (best.center() - point).normalized(), "arc_lancer")
 		FX.sparks(best.center(), GOLD, 6, 4)
+
+
+# ---------------------------------------------------------------- upgrade tree effects (systems/tuneup.gd)
+## Sky Rail (Arc Lancer finisher): the vent leaves as one rail of lightning through every bot in a line, up to the
+## first wall. Hotter = harder.
+func _sky_rail(muzzle: Vector3, dir: Vector3, h: float, lv: int) -> bool:
+	var end := muzzle + dir * 60.0
+	var q := PhysicsRayQueryParameters3D.create(muzzle, end, 1)
+	if player: q.exclude = [player.get_rid()]
+	var w := get_world_3d().direct_space_state.intersect_ray(q)
+	if w: end = w.position
+	var seg := end - muzzle
+	var dmg := snappedf(3.0 + 7.0 * h + 0.3 * (lv - 1), 0.1)
+	var n := 0
+	for t in get_tree().get_nodes_in_group("targets"):
+		if t.dead or t.is_in_group("crate") or t.is_in_group("switches"): continue
+		var c: Vector3 = t.center()
+		var k := clampf((c - muzzle).dot(seg) / maxf(seg.length_squared(), 1e-6), 0.0, 1.0)
+		if c.distance_to(muzzle + seg * k) > (2.2 if t.is_in_group("boss") else 1.0): continue
+		src = "lance"; _hit(t, dmg, c, dir, "arc_lancer"); src = ""
+		FX.sparks(c, GOLD, 10, 5.0)
+		n += 1
+	var mi := MeshInstance3D.new(); mi.mesh = bolt_mesh; mi.material_override = lance_mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi); mi.global_position = muzzle + seg * 0.5
+	var bs := Basis(Quaternion(Vector3.UP, seg.normalized()))
+	mi.global_basis = bs.scaled(Vector3(2.2, seg.length() / 0.6, 2.2))
+	var tw := mi.create_tween()
+	tw.tween_method(func(f: float): if is_instance_valid(mi): mi.global_basis = bs.scaled(Vector3(2.2 * f, seg.length() / 0.6, 2.2 * f)), 1.0, 0.05, 0.28)
+	tw.tween_callback(mi.queue_free)
+	_light(mi, Color(0.8, 1.0, 1.0), 6.0, 6.0)
+	vents += 1; rails += 1
+	fire_kick = 2.6
+	FX.shake(0.5 + 0.3 * h); FX.ring(muzzle, GOLD, 0.6)
+	Snd.play("blaster", 0, 0.0, 0.0, 0.5)
+	if n >= 2: float_text(end.lerp(muzzle, 0.5) + Vector3(0, 0.8, 0), "SKY RAIL x%d!" % n, GOLD, 40)
+	Game.combat_event.emit("lance_vent", muzzle)
+	return true
+
+## Meltdown (Arc Lancer finisher): full heat bursts in a lightning nova round the hero instead of jamming.
+func _meltdown(at: Vector3) -> void:
+	heat = 0.0; overheated = false; cool = maxf(cool, 0.25)
+	var c: Vector3 = player.global_position + Vector3(0, 1.0, 0) if player else at
+	for t in get_tree().get_nodes_in_group("targets"):
+		if t.dead or t.is_in_group("crate") or t.is_in_group("switches"): continue
+		var tc: Vector3 = t.center()
+		if tc.distance_to(c) > 6.0: continue
+		_arc_line(c, tc)
+		_hit(t, 3.0, tc, (tc - c).normalized(), "arc_lancer")
+	_knock_all(c, 6.0, 6.0)
+	novas += 1
+	FX.ring(c - Vector3(0, 0.9, 0), GOLD, 1.8); FX.ring(c - Vector3(0, 0.9, 0), Color(0.6, 1.0, 1.0), 1.2)
+	FX.sparks(c, GOLD, 30, 9.0); FX.shake(0.6)
+	Snd.play("explode_small", -1, 0.05, 0.0); Snd.play("overheat", -6, 0.0, 0.0, 1.4)
+	float_text(c + Vector3(0, 1.4, 0), "MELTDOWN!", GOLD, 44)
+
+## Thunderhead (Arc Lancer finisher): the arc hops on from bot to bot within 8 m, up to 5 hops, each 15% harder.
+func _thunderhead(from_t: Node, point: Vector3, dmg: float) -> void:
+	var hit_set: Array = [from_t]
+	var p := point
+	for hop in 5:
+		var best: Node3D = null
+		var bd := 8.0
+		for t in get_tree().get_nodes_in_group("targets"):
+			if t in hit_set or t.dead or t.is_in_group("crate") or t.is_in_group("switches"): continue
+			var d := (t.center() as Vector3).distance_to(p)
+			if d < bd: bd = d; best = t
+		if best == null: return
+		dmg *= 1.15
+		_arc_line(p, best.center())
+		_hit(best, snappedf(dmg, 0.1), best.center(), (best.center() - p).normalized(), "arc_lancer")
+		FX.sparks(best.center(), GOLD, 6, 4)
+		hit_set.append(best); p = best.center()
+
+## Shoves every bot (not bosses) within r away from `at`.
+func _knock_all(at: Vector3, r: float, k: float) -> void:
+	for t in get_tree().get_nodes_in_group("bots"):
+		if t.dead or not t.has_method("knock"): continue
+		var d: Vector3 = (t.center() as Vector3) - at
+		if d.length() > r: continue
+		var f := Vector3(d.x, 0, d.z).normalized() if Vector2(d.x, d.z).length() > 0.1 else Vector3.FORWARD
+		t.knock(f * k * (1.0 - 0.5 * d.length() / r) + Vector3(0, 2.0, 0))
+
+## Sunflower Slug (Scatter Bloom finisher): one spinning seed.
+func _fire_seed(muzzle: Vector3, dir: Vector3, lv: int) -> void:
+	var mi := _spawn(pellet_mesh, gold_mat, muzzle, dir); mi.scale = Vector3.ONE * 3.0
+	_light(mi, GOLD, 2.0, 3.0)
+	bolts.append({ node = mi, vel = dir * 60.0, life = 1.2, dmg = 2.0 + 0.1 * lv, wpn = "scatter_bloom", kind = "seed", lv = lv })
+	if feel: feel.trail(mi, "pellet", lv)
+	FX.sparks(muzzle, weapon_color("scatter_bloom"), 10, 6.0)
+	if feel == null: Snd.play("scatter_fire", -4, 0.06, 0.0)
+	FX.shake(0.25)
+	fire_kick = 1.6
+
+func _seed_burst(b: Dictionary, at: Vector3, t: Node) -> void:
+	var dir: Vector3 = b.vel.normalized()
+	var ex: Array = []
+	if t and not t.dead:
+		_hit(t, b.dmg, at, dir, "scatter_bloom")
+		if t is CollisionObject3D: ex.append((t as CollisionObject3D).get_rid())
+	var basis := Basis.looking_at(dir, Vector3.UP if absf(dir.y) < 0.98 else Vector3.FORWARD)
+	var lv := int(b.get("lv", 5))
+	for k in 14:
+		var a := k * TAU / 14.0
+		var r := 0.35 if k % 2 == 0 else 0.7
+		var d := (basis * Vector3(cos(a) * r, sin(a) * r, -1.0)).normalized()
+		var mi := _spawn(pellet_mesh, gold_mat, at - dir * 0.3, d)
+		bolts.append({ node = mi, vel = d * 42.0, life = 0.32, dmg = 0.6 + 0.08 * (lv - 1), wpn = "scatter_bloom", kind = "pellet",
+			pierce = 1, exclude = ex })
+	FX.ring(at, GOLD, 0.7); FX.sparks(at, weapon_color("scatter_bloom"), 16, 6.0)
+	Snd.at("scatter_punch", at, -3, 0.05, 0.0)
+
+## Pollen Puff: three petals from one shot on one bot make it sneeze and stall.
+func _pollen(t: Node, shot: int) -> void:
+	if not Tune.on("bloom_pollen") or t.is_in_group("boss") or t.get("stun") == null: return
+	var key := "%d:%d" % [shot, t.get_instance_id()]
+	var n := int(_pollen_n.get(key, 0)) + 1
+	_pollen_n[key] = n
+	if _pollen_n.size() > 300: _pollen_n.clear()
+	if n == 3:
+		t.stun = maxf(float(t.stun), 0.9)
+		FX.sparks(t.center(), Color(1.0, 0.95, 0.5), 12, 3.0)
+		float_text((t.center() as Vector3) + Vector3(0, 0.9, 0), "ACHOO!", Color(1.0, 0.9, 0.5), 30)
+
+## Bramble Patch (Scatter Bloom finisher): petals that miss take root on the floor.
+func _bramble_on() -> bool:
+	return level("scatter_bloom") >= 5 and Tune.on("bloom_bramble")
+
+func _bramble_drop(at: Vector3, shot: int) -> void:
+	if not _bramble_on(): return
+	var q := PhysicsRayQueryParameters3D.create(at, at + Vector3(0, -4, 0), 1)
+	var h := get_world_3d().direct_space_state.intersect_ray(q)
+	if h: _bramble_at(h.position, h.normal, shot)
+
+func _bramble_at(at: Vector3, nrm: Vector3, shot: int) -> void:
+	if not _bramble_on() or nrm.y < 0.6: return
+	if int(_bramble_shot.get(shot, 0)) >= 3: return
+	for p in brambles:
+		if (p.pos as Vector3).distance_to(at) < 1.4: return
+	if _bramble_shot.size() > 50: _bramble_shot.clear()
+	_bramble_shot[shot] = int(_bramble_shot.get(shot, 0)) + 1
+	if brambles.size() >= 10:
+		var old: Dictionary = brambles.pop_front()
+		if is_instance_valid(old.node): old.node.queue_free()
+	var root := Node3D.new(); add_child(root); root.global_position = at
+	for k in 5:
+		var mi := MeshInstance3D.new(); var pm := PrismMesh.new(); pm.size = Vector3(0.12, 0.45, 0.12); mi.mesh = pm
+		mi.material_override = gold_mat if k % 2 == 0 else pellet_mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(mi)
+		var a := k * TAU / 5.0 + randf() * 0.5
+		mi.position = Vector3(cos(a) * 0.35, 0.2, sin(a) * 0.35)
+		mi.rotation = Vector3(randf_range(-0.4, 0.4), a, randf_range(-0.4, 0.4))
+	root.scale = Vector3.ONE * 0.05
+	root.create_tween().tween_property(root, "scale", Vector3.ONE, 0.15)
+	brambles.append({ node = root, pos = at, t = 3.0, tick = 0.0 })
+
+func _step_brambles(dt: float) -> void:
+	for i in range(brambles.size() - 1, -1, -1):
+		var p: Dictionary = brambles[i]
+		p.t -= dt; p.tick -= dt
+		if p.t <= 0.0 or not is_instance_valid(p.node):
+			if is_instance_valid(p.node):
+				var nd: Node3D = p.node
+				var tw := nd.create_tween(); tw.tween_property(nd, "scale", Vector3.ONE * 0.05, 0.2); tw.tween_callback(nd.queue_free)
+			brambles.remove_at(i); continue
+		if p.tick > 0.0: continue
+		p.tick = 0.4
+		for t in get_tree().get_nodes_in_group("bots"):
+			if t.dead: continue
+			var c: Vector3 = t.center()
+			if Vector2(c.x - p.pos.x, c.z - p.pos.z).length() > 1.3 or absf(c.y - p.pos.y) > 2.2: continue
+			_hit(t, 0.3, c, Vector3.UP, "scatter_bloom")
+			if t.get("stun") != null: t.stun = maxf(float(t.stun), 0.35)
+
+## Tracker Pops: a bomblet's own bot (the nearest within 14 m it hasn't just given to another bomblet).
+func _tracker_pick(at: Vector3) -> Node3D:
+	_trk_recent = _trk_recent.filter(func(x): return is_instance_valid(x))
+	var best: Node3D = null
+	var bs := INF
+	for t in get_tree().get_nodes_in_group("targets"):
+		if t.dead or t.is_in_group("crate") or t.is_in_group("switches"): continue
+		var d := (t.center() as Vector3).distance_to(at)
+		if d > 14.0: continue
+		var sc := d + (20.0 if t in _trk_recent else 0.0)
+		if sc < bs: bs = sc; best = t
+	if best:
+		_trk_recent.append(best)
+		if _trk_recent.size() > 3: _trk_recent.pop_front()
+	return best
+
+func _drones_alive() -> int:
+	var n := 0
+	for b in bolts: if b.kind == "seeker": n += 1
+	return n
+
+## Queen's Mark (Seeker Hive finisher): five drone hits on one bot pop it for one huge hit.
+func _queen_mark(t: Node, at: Vector3) -> void:
+	if not Tune.on("hive_mark") or level("seeker_hive") < 5 or t.dead: return
+	var m := int(t.get_meta("qmark", 0)) + 1
+	if m < 5:
+		t.set_meta("qmark", m)
+		FX.sparks(at, GOLD, 2 + m, 2.0)
+		return
+	t.set_meta("qmark", 0)
+	mark_pops += 1
+	FX.ring(t.center(), GOLD, 0.9); FX.sparks(t.center(), GOLD, 24, 6.0); FX.shake(0.3)
+	Snd.at("explode_small", at, -2, 0.05, 0.0)
+	float_text((t.center() as Vector3) + Vector3(0, 1.1, 0), "QUEEN'S MARK!", GOLD, 38)
+	_hit(t, 8.0, t.center(), Vector3.UP, "seeker_hive")
