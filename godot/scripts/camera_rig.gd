@@ -36,6 +36,8 @@ const C24 := preload("res://scripts/combat24.gd")
 ## for a few seconds after a zone is cleared the view levels out and backs off to show the celebration instead of the sky
 const C92 := preload("res://scripts/level/cam92/cam92.gd")
 var _c92: RefCounted = null
+var _lift187 := 0.0               # cam187 (`--no-cam187`): the pivot rises as the view pitches up, so the lens never sits on the floor under a flyer
+var _c187 := not OS.get_cmdline_user_args().has("--no-cam187")
 ## cam136 (`--no-cam136`, scripts/level/cam136/cam136.gd): in a boss fight the view keeps the boss in frame (soft look target, leaning pivot, wider boom and lens)
 var _c136: RefCounted = preload("res://scripts/level/cam136/cam136.gd").new()
 var _cele_t := 0.0                # seconds of the post-clear celebration framing left
@@ -491,7 +493,9 @@ func update(dt: float, p) -> void:
 		lead = lead.lerp(lead_to, 1.0 - exp(-2.5 * dt))
 	dip = lerpf(dip, float(p.land_t) * 0.22, 1.0 - exp(-(30.0 if p.land_t > dip else 6.0) * dt))
 	slide_drop = lerpf(slide_drop, (0.4 if p.sliding else 0.0) if not no_cam_moves else 0.0, 1.0 - exp(-8.0 * dt))
-	var tgt := Vector3(pos.x, cam_y + 1.55 - dip - slide_drop, pos.z) + right * -shoulder + lead
+	if _c187:
+		_lift187 = lerpf(_lift187, clampf(sin(maxf(pitch, 0.0)) * arm.spring_length - 0.62, 0.0, 1.0), 1.0 - exp(-5.0 * dt))
+	var tgt := Vector3(pos.x, cam_y + 1.55 - dip - slide_drop + _lift187, pos.z) + right * -shoulder + lead
 	if polish: tgt += _fo + _c136.fo
 	var g := global_position
 	g.x = lerpf(g.x, tgt.x, 1.0 - exp(-13.0 * dt))
