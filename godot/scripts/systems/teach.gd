@@ -110,6 +110,7 @@ func _process(dt: float) -> void:
 		if not calm and not q.fight_ok: continue
 		if str(q.key).begins_with("job_") and preload("res://scripts/level/voice176/voice176.gd").mission_blocked(): continue   # voice176: no mission talk until the fight is over
 		if boss_bar and int(q.prio) >= 2: continue
+		if preload("res://scripts/level/hints215/hints215.gd").hold(q.fight_ok): continue   # hints215: not while hud93 would hold or stack the card
 		if voice and t - float(q.born) < (1.5 if q.talk_ok else (4.0 if q.fight_ok else VOICE_WAIT_MAX)): continue
 		var gap := GAP_STORY if int(q.prio) == 0 else GAP
 		if q.fight_ok: gap = minf(gap, 2.0)
