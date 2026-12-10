@@ -133,11 +133,15 @@ func _start_game() -> void:
 	if M.state == "title": await key(KEY_ENTER)
 	await secs(1.5)
 	check("NEW GAME starts play", M.state == "" and not get_tree().paused, "%s paused %s" % [M.state, get_tree().paused])
-	# the opening cutscene (if any) can't pause; wait it out
-	for i in 400:
-		if M._can_pause(): break
+	# the opening cutscene (if any) can't pause: skip it, then wait until play has the floor (at most 4 min)
+	var cs: Node = Game.main.get_node_or_null("Cutscenes") if Game.main else null
+	for i in 960:
+		if M._can_pause() and (cs == null or str(cs.playing) == ""): break
+		if cs and str(cs.playing) != "" and cs.has_method("_skip") and not cs.get("skipping") and float(cs.get("ct")) > 1.0: cs._skip()
+		if i % 40 == 0: print("[m206] waiting for play: locked %s paused %s cutscene '%s' player %s" % [Game.input_locked, get_tree().paused, cs.playing if cs else "-", Game.player != null])
 		await secs(0.25)
 	await secs(0.5)
+	check("play has the floor before the pause checks", M._can_pause(), "locked %s paused %s cutscene '%s'" % [Game.input_locked, get_tree().paused, cs.playing if cs else "-"])
 
 func _pause_kb() -> void:
 	await key(KEY_ESCAPE)
