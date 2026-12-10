@@ -121,7 +121,7 @@ func _process(dt: float) -> void:
 	var dv := lens.distance_to(vc)
 	_hit.clear()
 	var dirs_ready := false
-	for u in _units:
+	for u in (P193.near_units(_units, lens, NEAR) if P193.ON else _units):   # perf193: only the units near the lens
 		var bx: AABB = P193.unit_box(u) if P193.ON else _box(u)
 		u.box = bx
 		if bx.size == Vector3.ZERO or not bx.grow(NEAR).has_point(lens): continue

@@ -31,6 +31,21 @@ static func unit_box(u: Dictionary) -> AABB:
 	u._p193n = live; u._p193xf = xf; u._p193bx = box
 	return box
 
+## cam187: the units whose box (grown `reach` + 8 m) holds the lens, re-listed every 0.25 s or when the lens has moved
+## 3 m (the per-frame pass then looks at ~a dozen units instead of ~430; the 8 m margin covers the lens moving 3 m and a
+## knocked crate moving 5 m between re-lists)
+static var _nu := {}
+static func near_units(units: Array, lens: Vector3, reach: float) -> Array:
+	var now := Time.get_ticks_msec()
+	if _nu.is_empty() or now - int(_nu.t) > 250 or (_nu.at as Vector3).distance_to(lens) > 3.0 or int(_nu.n) != units.size() or not is_same(_nu.src, units):
+		var out: Array = []
+		for u in units:
+			var bx := unit_box(u)
+			u.box = bx
+			if bx.size != Vector3.ZERO and bx.grow(reach + 8.0).has_point(lens): out.append(u)
+		_nu = { t = now, at = lens, n = units.size(), src = units, out = out }
+	return _nu.out
+
 ## level children named Chaos_* (the scatter / panic prop groups), cached and re-listed every 5 s instead of a
 ## recursive find_children over the whole level (24k nodes) four times a second
 static var _chaos: Array = []
