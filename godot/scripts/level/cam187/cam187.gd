@@ -12,20 +12,31 @@ extends Node
 ##             the render layers AT ONCE (lens_hide.gd, counted, so cam146 / cam149 / cam160 / fix142 can hold the same mesh) and it stays off
 ##             for 0.6 s after the view is clear, and while the lens is within 1.2 m of its box (no pop at the lens).
 ##  - NEVER    what Vesk stands on, and at most 10 units at a time. Colliders and physics are untouched.
+## cam188 (`--no-cam188` = off) extends the same director: the plaza's two fingerposts (a tall dark post, six arrow boards, their lettering) are
+## multimesh instances plus Label3D, so they get a unit of their own (`_register_posts`; hidden by zeroing their instances and a layer hide on
+## the lettering, three rays are enough because they are thin), and an overhead cloth unit whose canopy fills the top third of the picture
+## (3+ of the 5 upper rays) is hidden too, not only one that fills the picture.
+## cam188 also keeps the lens out of the plaza fountain's bowl and water (cam188/lens_guard.gd).
 ## The low camera behind a flying enemy is camera_rig.gd's `_lift187` (the pivot rises as the view pitches up, so the lens stays about 0.9 m
 ## above his feet instead of sitting on the floor under the flyer). Cost: a box test per unit per frame, rays only for the few units near
 ## the lens; nothing allocated per frame after a mesh's first use. Dev tools: scripts/level/cam187/cam187_probe.gd.
 
 const Device := preload("res://scripts/device.gd")
 const LH := preload("res://scripts/level/cam146/lens_hide.gd")
+const Guard := preload("res://scripts/level/cam188/lens_guard.gd")
 const MAX_HID := 10
 const HOLD := 0.6
 const REACH := 4.6
 const NEAR := 5.0
 const COVER_N := 4
+const POST_N := 3                   # cam188: rays that hide a thin tall post / board unit
+const TOP_N := 3                    # cam188: upper-picture rays (SAMPLES 1, 2, 9, 5, 6) that hide an overhead cloth unit
+const TOP_RAYS := [1, 2, 9, 5, 6]
+const ZERO := Vector3(0.0001, 0.0001, 0.0001)
 
 static func a(f: String) -> bool: return OS.get_cmdline_user_args().has(f)
 static func on() -> bool: return not a("--no-cam187") and not Device.phone()
+static func on188() -> bool: return not a("--no-cam188")
 
 var log_on := a("--cam187-log")
 var awnings: Array = []             # { ms: Array, box: AABB, name: String }
@@ -51,6 +62,10 @@ func _ready() -> void:
 func _register() -> void:
 	var L = Game.level
 	if L == null: return
+	if on188():
+		Guard.setup(L)
+		var tf := preload("res://scripts/level/cam188/tram_fix.gd").apply(L)
+		if log_on: print("[cam188] tram chassis materials lifted: %d" % tf)
 	var groups: Dictionary = {}
 	var n_all := 0
 	for n in L.find_children("*", "MeshInstance3D", true, false):
@@ -74,8 +89,60 @@ func _register() -> void:
 		n_all += 1
 		if not m.has_meta(&"cam187"): m.set_meta(&"cam187", true)       # a note, so the static batcher leaves it alone
 	for k in groups: awnings.append(groups[k])
+	if on188(): _register_posts(L)
 	stats.awnings = awnings.size()
-	if log_on: print("[cam187] %d awning units, %d pieces kept out of the batcher" % [awnings.size(), n_all])
+	if log_on:
+		print("[cam187] %d awning units, %d pieces kept out of the batcher" % [awnings.size(), n_all])
+		if a("--cam188-units"):
+			for u in awnings: print("[cam188-unit] ", u.name, " box ", (u.box as AABB).position.snapped(Vector3(.1, .1, .1)), (u.box as AABB).size.snapped(Vector3(.1, .1, .1)), " pieces ", u.ms.size())
+
+## cam188: the plaza hub fingerposts (plaza_hub.gd): per post one unit of its multimesh instances (post + arrow boards) and its Label3D lettering
+func _register_posts(L: Node) -> void:
+	var hub := L.get_node_or_null("PlazaHub")
+	if hub == null: return
+	var HUB := preload("res://scripts/level/plaza/plaza_hub.gd")
+	for p in HUB.POSTS:
+		var u := { ms = [], mm = [], lb = [], box = AABB(), name = "hubpost", thin = true }
+		var first := true
+		for c in hub.get_children():
+			if c is MultiMeshInstance3D:
+				var mmi := c as MultiMeshInstance3D
+				var mm := mmi.multimesh
+				if mm == null or mm.mesh == null: continue
+				for i in mm.instance_count:
+					var xf: Transform3D = mm.get_instance_transform(i)
+					if Vector2(xf.origin.x - p.x, xf.origin.z - p.z).length() > 0.25: continue
+					var g: Transform3D = mmi.global_transform * xf
+					var bx: AABB = g * mm.mesh.get_aabb()
+					u.mm.append({ n = mmi, i = i, xf = xf, g = g })
+					u.box = bx if first else (u.box as AABB).merge(bx)
+					first = false
+			elif c is Label3D and Vector2(c.position.x - p.x, c.position.z - p.z).length() < 2.4:
+				u.lb.append(c)
+				u.box = (u.box as AABB).merge(AABB(c.global_position - Vector3(0.1, 0.1, 0.1), Vector3(0.2, 0.2, 0.2)))
+		if not u.mm.is_empty():
+			u.key = hash(u.mm[0].n) + int(p.x * 100.0) + int(p.z * 7.0)
+			awnings.append(u)
+			if log_on: print("[cam188] hub post unit at ", p, ": %d instances, %d labels, box %s" % [u.mm.size(), u.lb.size(), (u.box as AABB).size.snapped(Vector3(.1, .1, .1))])
+
+func _hide_unit(u: Dictionary) -> void:
+	for m in u.ms: if is_instance_valid(m): LH.hide(m)
+	if u.has("mm"):
+		for e in u.mm:
+			if is_instance_valid(e.n): (e.n.multimesh as MultiMesh).set_instance_transform(e.i, Transform3D(Basis.from_scale(ZERO), e.xf.origin))
+		for l in u.lb: if is_instance_valid(l): LH.hide(l)
+
+func _show_unit(u: Dictionary) -> void:
+	for m in u.ms: if is_instance_valid(m): LH.show(m)
+	if u.has("mm"):
+		for e in u.mm:
+			if is_instance_valid(e.n): (e.n.multimesh as MultiMesh).set_instance_transform(e.i, e.xf)
+		for l in u.lb: if is_instance_valid(l): LH.show(l)
+
+## the box and hash key of a unit (the hub posts have no MeshInstance3D to hash)
+func _key(u: Dictionary) -> int:
+	if u.has("key"): return u.key
+	return hash(u.ms[0]) if is_instance_valid(u.ms[0]) else 0
 
 func _refresh() -> void:
 	_units.clear()
@@ -95,6 +162,7 @@ func _lens(cam: Camera3D) -> Vector3:
 	return cam.global_position
 
 func _box(u: Dictionary) -> AABB:
+	if u.has("mm"): return u.box
 	var first := true
 	var box := AABB()
 	for m in u.ms:
@@ -124,7 +192,7 @@ func _process(dt: float) -> void:
 		var bx: AABB = _box(u)
 		u.box = bx
 		if bx.size == Vector3.ZERO or not bx.grow(NEAR).has_point(lens): continue
-		var key := hash(u.ms[0]) if is_instance_valid(u.ms[0]) else 0
+		var key := _key(u)
 		var held: bool = hid.has(key)
 		if not held and _stands_on(bx): continue
 		if not dirs_ready:
@@ -133,16 +201,22 @@ func _process(dt: float) -> void:
 			var vs := get_viewport().get_visible_rect().size
 			for sp in SAMPLES: _dirs.append(cam.project_ray_normal(sp * vs))
 		var hits := 0
+		var top := 0
 		var inside := false
 		if bx.has_point(lens): inside = _inside(u, lens)
 		if not inside:
-			for d in _dirs:
-				if _ray_unit(u, lens, d, minf(REACH, maxf(dv - 0.3, 0.5))): hits += 1
-		if inside or hits >= COVER_N:
+			var reach := minf(REACH, maxf(dv - 0.3, 0.5))
+			for di in _dirs.size():
+				if _ray_unit(u, lens, _dirs[di], reach):
+					hits += 1
+					if TOP_RAYS.has(di): top += 1
+		var need := POST_N if u.has("thin") else COVER_N
+		var canopy: bool = on188() and not u.has("blk") and not u.has("thin") and top >= TOP_N and bx.position.y > lens.y - 0.3
+		if inside or hits >= need or canopy:
 			_hit[key] = true
 			if held: hid[key].hold = HOLD
 			elif hid.size() < MAX_HID:
-				for m in u.ms: if is_instance_valid(m): LH.hide(m)
+				_hide_unit(u)
 				hid[key] = { u = u, hold = HOLD }
 				stats.hides += 1
 				if inside: stats.inside_hides += 1
@@ -159,11 +233,12 @@ func _process(dt: float) -> void:
 		e.hold -= dt
 		if e.hold <= 0.0: drop.append(key)
 	for key in drop:
-		for m in hid[key].u.ms: if is_instance_valid(m): LH.show(m)
+		_show_unit(hid[key].u)
 		hid.erase(key)
 
 ## what Vesk stands on is never taken away
 func _stands_on(bx: AABB) -> bool:
+	if on188() and bx.size.y > 4.0 and bx.size.x < 5.0 and bx.size.z < 5.0 and bx.position.y < 0.5: return false          # (a tall post is never a floor)
 	var p := _pl.global_position
 	return p.y >= bx.end.y - 0.35 and bx.grow(0.3).has_point(Vector3(p.x, bx.position.y + 0.1, p.z))
 
@@ -175,6 +250,16 @@ func _tri(mesh: Mesh) -> TriangleMesh:
 
 ## does the ray from the lens hit one of the unit's pieces within `reach`?
 func _ray_unit(u: Dictionary, lens: Vector3, d: Vector3, reach: float) -> bool:
+	if u.has("mm"):
+		for e in u.mm:
+			if not is_instance_valid(e.n): continue
+			var mm := (e.n as MultiMeshInstance3D).multimesh
+			var inv: Transform3D = (e.g as Transform3D).affine_inverse()
+			var lo: Vector3 = inv * lens
+			var h := _tri(mm.mesh).intersect_ray(lo, inv.basis * d)
+			if h.is_empty(): continue
+			if ((e.g as Transform3D) * (h.position as Vector3)).distance_to(lens) <= reach: return true
+		return false
 	for mo in u.ms:
 		if not is_instance_valid(mo): continue
 		var m := mo as MeshInstance3D
@@ -189,6 +274,17 @@ func _ray_unit(u: Dictionary, lens: Vector3, d: Vector3, reach: float) -> bool:
 
 ## the lens is inside a closed piece of the unit (rays out in 5+ of 6 directions hit its faces)
 func _inside(u: Dictionary, lens: Vector3) -> bool:
+	if u.has("mm"):
+		for e in u.mm:
+			if not is_instance_valid(e.n): continue
+			var mm := (e.n as MultiMeshInstance3D).multimesh
+			if not ((e.g as Transform3D) * mm.mesh.get_aabb()).has_point(lens): continue
+			var inv: Transform3D = (e.g as Transform3D).affine_inverse()
+			var cnt := 0
+			for ax in AXES:
+				if not _tri(mm.mesh).intersect_ray(inv * lens, inv.basis * (ax as Vector3)).is_empty(): cnt += 1
+			if cnt >= 5: return true
+		return false
 	for mo in u.ms:
 		if not is_instance_valid(mo): continue
 		var m := mo as MeshInstance3D
