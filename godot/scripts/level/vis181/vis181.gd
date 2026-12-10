@@ -4,11 +4,8 @@ extends Node
 ## visible mesh whose box touches that box (path, mesh class, size, material) and quits.
 
 const Mats := preload("res://scripts/mats.gd")
-## where the thin black sign posts on the two bridges are (Lantern Bridge, plaza end of the Freight Gangway)
-const BRIDGES := [AABB(Vector3(-57, -1, 27), Vector3(37, 6, 12)), AABB(Vector3(14, -1, 27), Vector3(48, 6, 14))]
 ## sign_bent (a bent street sign with a blank panel, chaos clutter) in the plaza and at the gardens entry
 const BENT := [AABB(Vector3(6, -1, 12), Vector3(18, 4, 16)), AABB(Vector3(-70, 7, -12), Vector3(14, 4, 12))]
-var _wood: StandardMaterial3D
 
 func _ready() -> void:
 	var dev := false
@@ -25,49 +22,9 @@ func _ready() -> void:
 func _run_fixes() -> void:
 	while Game.level == null or Game.player == null: await get_tree().process_frame
 	for i in 5: await get_tree().process_frame
-	var n := _thick_posts()
-	n += _tall_mounts()
 	var b := _bent_signs()
 	_signs()
-	if OS.get_cmdline_user_args().has("--vis181-log"): print("[vis181] posts ", n, " bent signs ", b)
-
-## Spencer: the thin black lines coming down from the signs on the two bridges. They are sign legs (hint boards, the work-site
-## notice boards): two 0.1 m dark poles. Made sturdy 0.25 m wood posts so no hairline hangs under a board.
-func _thick_posts() -> int:
-	var n := 0
-	for node in Game.level.find_children("*", "MeshInstance3D", true, false):
-		var mi := node as MeshInstance3D
-		if mi.mesh == null or mi.has_meta("vis181_post"): continue
-		var sz: Vector3 = mi.mesh.get_aabb().size * mi.global_basis.get_scale()
-		if not (sz.x < 0.14 and sz.z < 0.14 and sz.y > 1.8 and sz.y < 3.2): continue
-		var gp := mi.global_position
-		var hit := false
-		for r in BRIDGES: if (r as AABB).has_point(gp): hit = true
-		if not hit: continue
-		var m: Material = mi.material_override if mi.material_override else mi.get_active_material(0)
-		if not (m is StandardMaterial3D) or (m as StandardMaterial3D).albedo_texture != null and (m as StandardMaterial3D).albedo_color.get_luminance() > 0.3: continue
-		if (m as StandardMaterial3D).albedo_color.get_luminance() > 0.3: continue
-		if _wood == null: _wood = Mats.wood(Color(0.46, 0.33, 0.2))
-		mi.scale = Vector3(2.4, 1.0, 2.4) * mi.scale
-		mi.material_override = _wood; mi.set_meta("vis181_post", true); n += 1
-	return n
-
-## sign_mounts.gd runs two thin black posts from a high header sign (the Market Terrace gate, the plaza gantry) down to the floor when
-## it finds nothing overhead to hang it from: on the two bridges those are the long hairlines Spencer saw. The signs are fixed to
-## their gates anyway, so the tall mounts there are hidden (short mounts, behind low boards, stay).
-func _tall_mounts() -> int:
-	var n := 0
-	for node in Game.level.find_children("Mount", "Node3D", true, false):
-		var h := node as Node3D
-		if h.has_meta("vis181_post") or not h.visible: continue
-		var hit := false
-		for r in BRIDGES: if (r as AABB).has_point(h.get_parent().global_position): hit = true
-		if not hit: continue
-		var tall := 0.0
-		for mi in h.find_children("*", "MeshInstance3D", true, false):
-			tall = maxf(tall, ((mi as MeshInstance3D).global_transform * (mi as MeshInstance3D).get_aabb()).size.y)
-		if tall > 2.4: h.visible = false; h.set_meta("vis181_post", true); n += 1
-	return n
+	if OS.get_cmdline_user_args().has("--vis181-log"): print("[vis181] bent signs ", b)
 
 ## blank-panelled bent street signs (a white frame round a plain blue board) in the plaza and at the gardens entry: switched off
 func _bent_signs() -> int:
@@ -88,11 +45,11 @@ func _signs() -> void:
 	for l in Game.level.find_children("*", "Label3D", true, false):
 		var lb := l as Label3D
 		var p := lb.get_parent() as Node3D
-		if p == null or p.has_meta("vis181"): continue
+		if p == null or p is Label3D or p.has_meta("vis181"): continue   # (unclip: sign_dress's raised copies are Label3Ds under the label: leave them)
 		if lb.text == "GATE CLOSED":
 			# was lying 0.25 rad askew (its ends dipped into the lift bridge's railings): level, above the rail top
 			p.set_meta("vis181", true); p.position.y = 3.1; p.rotation = Vector3(0, PI / 2, 0.0)
-		elif lb.text == "ALL SERVICES CANCELLED":
+		elif lb.text == "ALL SERVICES CANCELLED" and not preload("res://scripts/level/unclip/unclip.gd").on():   # unclip rehangs it on the gantry
 			p.set_meta("vis181", true); p.position.y += 1.4   # clear of the wooden ramp that crossed the lettering
 
 ## dev: `--vis181-hide=a,b` hides every node whose name contains a part (to bisect what draws something)
