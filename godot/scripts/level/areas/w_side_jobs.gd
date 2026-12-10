@@ -1,17 +1,21 @@
 extends RefCounted
-## Side jobs: five optional challenges spread over Skyharbor and the routes between its areas (final world
+## Side jobs: optional challenges (four in level 1, five in the catalogue) spread over Skyharbor and the routes between its areas (final world
 ## coordinates, built after the routes). This file only lays out where each one lives and builds its still
 ## dressing (a hint sign, the pad's base, the NPC's crate stall); everything that moves, counts or rewards is
 ## in scripts/systems/side_jobs.gd, which reads the layout from the level's "side_jobs" meta.
 ##   Scrapline Sprint  (Scrapline Halt -> Plaza)   ramp, overhead cable, through six ring gates against the clock
 ##   Snoop Cams        (Dock Plaza and its routes) a stallkeeper asks Vesk to smash six Grudd spy cameras
 ##   Beat the Courier  (Roof Gardens -> Mast)      race a Grudd parcel drone over the hooks and down the cableway
-##   Pop-Up Gallery    (the Berth, east docks)     cardboard Grudd foremen pop up: whack or shoot them in time
+##   Pop-Up Gallery    (the Berth, east docks)     OFF in level 1 (gal191, rosters/skyharbor.gd SIDE_JOBS); cardboard Grudd foremen pop up: whack or shoot them in time
 ##   Stamp Slam        (Sorting Works, junkyard)   air-slam five press stamps before the shift horn
 ## Nothing here has collision on the world layer, so no route can be blocked. `--no-challenges` leaves it all out.
 
 const M := preload("res://scripts/mats.gd")
 const S := preload("res://scripts/level/layout/spread.gd")
+
+## gal191: a job the level leaves out (rosters/<level>.gd SIDE_JOBS) gets no pad base, sign or washer spot
+static func has(id: String) -> bool:
+	return preload("res://scripts/systems/side_jobs.gd").enabled(id)
 
 static func on() -> bool:
 	return S.on() and not OS.get_cmdline_user_args().has("--no-challenges")
@@ -83,11 +87,12 @@ static func build(L) -> void:
 	var paint := M.paint(Color(0.93, 0.7, 0.18))
 	# start pads' bases (the glowing face and the spinning token are the system's)
 	for k in ["sprint", "courier", "gallery"]:
+		if not has(k): continue
 		var p: Vector3 = d[k].pad
 		L.cyl(p + Vector3(0, 0.05, 0), 1.35, 1.45, 0.1, dark, 24)
 	L.hint_sign("SIDE JOB: SCRAPLINE SPRINT - stand on the pad, then race the cable through every gate to the plaza", d.sprint.sign[0], d.sprint.sign[1])
 	L.hint_sign("SIDE JOB: BEAT THE COURIER - stand on the pad and race Grudd's parcel drone to the Mast terminal", d.courier.sign[0], d.courier.sign[1])
-	L.hint_sign("SIDE JOB: POP-UP GALLERY - stand on the pad, then whack or shoot the cardboard foremen", d.gallery.sign[0], d.gallery.sign[1])
+	if has("gallery"): L.hint_sign("SIDE JOB: POP-UP GALLERY - stand on the pad, then whack or shoot the cardboard foremen", d.gallery.sign[0], d.gallery.sign[1])
 	L.hint_sign("SIDE JOB: STAMP SLAM - air-slam all five press stamps before the shift horn. The clock starts on the first one", d.stamps.sign[0], d.stamps.sign[1])
 	# the stallkeeper's pitch: a crate counter and an awning (no collision: the plaza crowd walks round it)
 	var n: Vector3 = d.cams.npc
@@ -101,4 +106,5 @@ static func build(L) -> void:
 	awn.rotation = Vector3(0.18, d.cams.npc_yaw, 0)
 	# washers for each job's gold run: counted in the totals, handed out by the system (never placed in the world)
 	for k in ["sprint", "cams", "courier", "gallery", "stamps"]:
+		if not has(k): continue
 		L.pickup_spots.append({ kind = "washer", id = "job_" + k, pos = Vector3.ZERO, reward = true })
