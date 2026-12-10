@@ -79,7 +79,7 @@ static func kit(path: String) -> Dictionary:
 			var st: SurfaceTool = by_mat[m]
 			st.commit(am)
 			am.surface_set_material(am.get_surface_count() - 1, _mat(m))
-		out.mesh = preload("res://scripts/level/vis181/hairline.gd").strip(am) if path in ["rt_lantern_gate", "rt_sign_gantry"] else am   # vis181
+		out.mesh = am
 		scn.free()
 	else:
 		push_warning("[routes] missing " + full)
