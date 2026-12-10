@@ -10,6 +10,7 @@ static var ON: bool = not OS.get_cmdline_user_args().has("--no-perf193")
 ## cam187: a unit's world box (all its meshes merged), recomputed only when its first mesh has moved or its piece
 ## count changed (the units are rigid: the meshes of one body, or a stall's awning slats)
 static func unit_box(u: Dictionary) -> AABB:
+	if u.has("mm"): return u.box     # cam188 multimesh post units carry a fixed box
 	var ms: Array = u.ms
 	var m0: MeshInstance3D = null
 	var live := 0
