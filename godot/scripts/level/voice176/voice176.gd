@@ -43,6 +43,8 @@ const PLAZA_X := 1.6                      # gaps and cooldowns longer in the pla
 const PLAZA_BUDGET := [999, 999, 5, 3]
 const WORLD_CD := {"citizen": 12.0, "pa": 90.0}   # per kind, anywhere
 const WORLD_CD_PLAZA := {"citizen": 22.0, "pa": 150.0}
+const FIGHT_SHOUT_CD := 8.5               # fix186: in a plaza fight one short citizen panic shout gets through about every 8.5-10 s
+const FIGHT_SHOUT_LEN := 3.0              # ...and only a short one (seconds)
 const GRACE := 3.0                        # mission lines wait this long after the last live bot
 const VESK_DB := 2.0
 const VESK_FIGHT_DB := 1.0
@@ -189,15 +191,23 @@ static func world_ok(kind: String, dur: float) -> bool:
 	var why := ""
 	if not off:
 		var cd: float = (WORLD_CD_PLAZA if plaza else WORLD_CD).get(kind, 10.0)
+		var shout := kind == "citizen" and plaza and not OS.get_cmdline_user_args().has("--no-fix186") and fight_on()
+		if shout: cd = 0.0     # fix186: a plaza fight has its own, shorter shout clock (below)
 		if t - float(_world_t.get(kind, -999.0)) < cd: ok = false; why = "cooldown"
 		elif Game.input_locked: ok = false; why = "cutscene"
 		elif t < _until + 1.2: ok = false; why = "cast"
 		elif Snd.voice_player != null and Snd.voice_player.playing: ok = false; why = "cast"
-		elif kind == "citizen" and fight_on() and plaza: ok = false; why = "fight"
+		elif kind == "citizen" and plaza and fight_on():
+			# fix186 (`--no-fix186` restores the old silence): Spencer wants the plaza frantic, so a fight lets one short panic shout through
+			# about every 8.5-10 s (lowest priority: the cast checks above already hold it back under any story, mission or cast line)
+			if not shout: ok = false; why = "fight"
+			elif dur > FIGHT_SHOUT_LEN: ok = false; why = "long"
+			elif t - float(_world_t.get("fight_shout", -999.0)) < FIGHT_SHOUT_CD + float(hash(int(t / 10.0)) % 15) * 0.1: ok = false; why = "fight cd"
+			else: _world_t["fight_shout"] = t
 	if log_on: _log(t, "world", kind, 3, kind, ok, plaza, why)
 	if ok:
 		_world_t[kind] = t
-		_world_t["amb_until"] = t + dur + 1.5
+		if not (kind == "citizen" and plaza and _world_t.get("fight_shout", -999.0) == t): _world_t["amb_until"] = t + dur + 1.5   # (a fight shout does not hold the cast's barks back)
 	return ok
 
 static func _log(t: float, kind: String, who: String, pr: int, id: String, ok: bool, plaza: bool, why: String) -> void:
