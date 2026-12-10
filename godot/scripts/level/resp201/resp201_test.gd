@@ -29,6 +29,18 @@ func _ready() -> void:
 	Snd.line_started.connect(func(id, sp, _tx): if resp_t >= 0.0: lines.append("%s:%s" % [sp, id]))
 	Game.player_hurt.connect(func(_h): if resp_t > 0.05 and _free(): hits += 1)   # (not the fall's own hit)
 	Game.player_respawned.connect(_on_respawn)
+	if OS.get_cmdline_user_args().has("--resp201-guard"): stage = "done"; _guard.call_deferred()
+
+## `--resp201-guard`: a cutscene that starts while the knockout fades back in keeps its input lock.
+func _guard() -> void:
+	await get_tree().create_timer(3.0).timeout
+	Game.combat.hull = 1; Game.combat.invuln = 0.0
+	Game.combat.hurt_player(1, null, true)
+	await get_tree().create_timer(1.15, false, false, true).timeout     # (fade out 0.6 + 0.4 wait: inside the 0.3 s window)
+	Game.input_locked = true; Game.cutscene_started.emit("resp201_guard")
+	await get_tree().create_timer(1.5, false, false, true).timeout
+	print("[resp201] guard %s: input still locked for the cutscene = %s" % ["PASS" if Game.input_locked else "FAIL", Game.input_locked])
+	Game.input_locked = false; Game.cutscene_finished.emit("resp201_guard")
 
 func _free() -> bool:
 	return not Game.input_locked
