@@ -20,7 +20,7 @@ const MIN_SEG := 0.75
 const DROP := 6.0      # a drop onto a floor this far down stays open (gallery -> landing is 5 m)
 const HOOK_R := 7.0
 const RAIL_R := 1.7    # grind-rail mouths stay open (edges28 cut them to 2.8 m)
-const LIFTS := ["cargo_lift", "mast_lift"]
+const LIFTS := ["cargo_lift"]   # (the Relay Pylon lift had walls too: they slowed the pylon fight ~12 s in et-bot runs, and a fall off that 10 m shaft lands on the pylon deck)
 const PAD_R := 4.0
 
 static var _args := OS.get_cmdline_user_args()
@@ -54,7 +54,7 @@ func _go() -> void:
 			print("[late197] mover %s a %s b %s now %s" % [m.id, par.to_global(m.a) if par else m.a, par.to_global(m.b) if par else m.b, bd.global_position])
 	var segs := 0; var metres := 0.0
 	for nm in ISLANDS:
-		if not L.islands.has(nm): continue
+		if not L.islands.has(nm) or _args.has("--no-late197-edges"): continue
 		var r: Rect2 = L.islands[nm]; var y: float = L.heights.get(nm, 0.0)
 		if log_on: print("[late197] deck %s %s y %.1f" % [nm, r, y])
 		# the four sides: start corner, direction along, outward normal
@@ -85,7 +85,7 @@ func _go() -> void:
 			var c2 := _seal(root, run, nrm, y, nm, hi, kind)
 			segs += c2; if c2 > 0: metres += run.size() * STEP
 	for m in L.movers:
-		if m.get("id") in LIFTS and is_instance_valid(m.get("body")): _lift_walls(m.body)
+		if m.get("id") in LIFTS and is_instance_valid(m.get("body")) and not _args.has("--no-late197-lifts"): _lift_walls(m.body)
 	Game.player.collision_mask |= ZONE_LAYER
 	_done = true
 	print("[late197] guards %d (%.0f m of open edge) on %d decks%s" % [segs, metres, ISLANDS.size(), (" skipped %s" % skipped) if log_on else ""])
@@ -207,7 +207,7 @@ func _hand_to_rails31() -> void:
 	Game.player.collision_mask |= ZONE_LAYER
 
 # ------------------------------------------------------------------ lift rides
-## The cargo lift (the Tow Line fight rides it 80 m over the clouds) and the Relay Pylon lift: four walls round the
+## The cargo lift (the Tow Line fight rides it 80 m over the clouds): four walls round the
 ## platform on ZONE_LAYER, each down while there is floor right outside it (the deck it is docked against).
 var lift_walls: Array = []     # [AnimatableBody3D, CollisionShape3D, outward Vector3 (local)]
 var _lift_t := 0.0
