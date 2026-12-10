@@ -581,7 +581,8 @@ func _physics_process(dt: float) -> void:
 	# spy cams swivel, their lamps blink
 	for c in cams:
 		if not c.dead: c.head_n.rotation.y = sin(t * 0.7 + c.phase) * 0.9
-	mats.red.emission_energy_multiplier = 1.0 + 5.0 * float(fmod(t, 1.2) < 0.25)
+	var red_e := 1.0 + 5.0 * float(fmod(t, 1.2) < 0.25)
+	if mats.red.emission_energy_multiplier != red_e: mats.red.emission_energy_multiplier = red_e   # perf193: write on a change only
 	# first-time lines and the stallkeeper
 	near_t -= dt
 	if near_t <= 0.0:

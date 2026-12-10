@@ -337,8 +337,9 @@ func _b_kids(g: Dictionary, d: Dictionary) -> bool:
 		for i in 16:
 			var a := TAU * i / 16.0
 			var q := c + Vector3(cos(a), 0, sin(a)) * rad
-			_ray.from = Vector3(q.x, c.y + 0.7, q.z); _ray.to = Vector3(c.x, c.y + 0.7, c.z) + Vector3(cos(a), 0, sin(a)) * (rad - 1.0)
-			if is_nan(_ground(sp, q, c.y)) or not sp.intersect_ray(_ray).is_empty() or is_nan(_ground(sp, c + Vector3(cos(a), 0, sin(a)) * (rad - 1.0), c.y)): good = false; break
+			if is_nan(_ground(sp, q, c.y)) or is_nan(_ground(sp, c + Vector3(cos(a), 0, sin(a)) * (rad - 1.0), c.y)): good = false; break
+			_ray.from = Vector3(q.x, c.y + 0.7, q.z); _ray.to = Vector3(c.x, c.y + 0.7, c.z) + Vector3(cos(a), 0, sin(a)) * (rad - 1.0)   # notice195: after _ground, which reuses _ray
+			if not sp.intersect_ray(_ray).is_empty(): good = false; break
 		if good: break
 		rad -= 1.0
 		if rad < 3.0: break

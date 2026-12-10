@@ -7,6 +7,7 @@ extends Node
 ##    plan is redone whenever a new wreck appears; with nothing in the way the loop stays the old rectangle.
 ## `--no-dock180` leaves it out (built by dock180.gd).
 const Anim := preload("res://scripts/level/docks/anim.gd")
+const P193 := preload("res://scripts/level/perf193/perf193.gd")
 const CELL := 0.5
 const CAR_R := 3.0          # a wreck: the 4.2 m car, its rubble and flames
 var A: Node
@@ -52,7 +53,7 @@ func _physics_process(_dt: float) -> void:
 ## crashed sky cars dropped by the panic scatter / chaos pass (scene models, no collider)
 func _wrecks() -> Array:
 	var out := []
-	for ch in L.find_children("Chaos_*", "Node3D", true, false):
+	for ch in (P193.chaos_groups(L) if P193.ON else L.find_children("Chaos_*", "Node3D", true, false)):
 		for c in ch.get_children():
 			if c is Node3D and (c as Node3D).scene_file_path.ends_with("skycar.glb") and (c as Node3D).is_visible_in_tree():
 				var p := (c as Node3D).global_position

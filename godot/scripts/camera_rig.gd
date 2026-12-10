@@ -38,6 +38,7 @@ const C92 := preload("res://scripts/level/cam92/cam92.gd")
 var _c92: RefCounted = null
 var _lift187 := 0.0               # cam187 (`--no-cam187`): the pivot rises as the view pitches up, so the lens never sits on the floor under a flyer
 var _c187 := not OS.get_cmdline_user_args().has("--no-cam187")
+var _c188 := not OS.get_cmdline_user_args().has("--no-cam188")      # cam188: the boom stops short of the plaza fountain's bowl (level/cam188/lens_guard.gd)
 ## cam136 (`--no-cam136`, scripts/level/cam136/cam136.gd): in a boss fight the view keeps the boss in frame (soft look target, leaning pivot, wider boom and lens)
 var _c136: RefCounted = preload("res://scripts/level/cam136/cam136.gd").new()
 var _cele_t := 0.0                # seconds of the post-clear celebration framing left
@@ -519,6 +520,7 @@ func update(dt: float, p) -> void:
 		if _r31_on: _r31_frame(dt)
 		pitch_node.rotation = Vector3(pitch + extra_pitch + R31_PITCH * r31_k, 0, 0)
 		arm.spring_length = _boom(dt, 4.3 - maxf(0.0, pitch) * 2.4 + extra_boom + user_boom + R31_BOOM * r31_k)
+	if _c188: arm.spring_length = preload("res://scripts/level/cam188/lens_guard.gd").limit(arm, arm.spring_length)   # cam188: not into the fountain
 	var speed_fov := clampf((hv.length() - 9.0) / 8.0, 0.0, 1.0) * 8.0
 	fov_kick = lerpf(fov_kick, speed_fov, 1.0 - exp(-4.0 * dt))
 	camera.fov = base_fov + fov_kick + extra_fov + _c136.fov
