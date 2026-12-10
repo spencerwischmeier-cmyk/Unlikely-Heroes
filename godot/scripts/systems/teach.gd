@@ -315,6 +315,7 @@ const PACE_ON_WAY := {
 	"dodger_launch": [[6.0, "slide"]],
 	"plaza": [[8.0, "buy:thump_lobber"], [20.0, "perfect"]],
 	"docks": [[5.0, "wall_kick"]],
+	"terrace": [[3.0, "double_jump"], [14.0, "glide"]],
 	"gardens": [[6.0, "rail_switch"]],
 	"mast": [[10.0, "rail_pop"], [16.0, "buy:scatter_bloom"]],
 }
@@ -360,7 +361,9 @@ func _pace_do(what: String) -> void:
 		_pace_todo.append([t + 15.0, "again:" + what])
 	match what:
 		"slide": pl._hint("slide", "SLIDE", "Keep holding %s at the end of a dash to slide under gaps." % pl._btn("dash"))
+		"double_jump": pl._hint("double_jump", "DOUBLE JUMP", "Press %s again in the air for a jetpack boost up to high ledges." % pl._btn("jump"))
+		"glide": pl._hint("glide", "GLIDE", "Hold %s after the boost to glide and sink slowly across gaps." % pl._btn("jump"))
 		"wall_kick": pl._hint("wall_kick", "WALL KICK", "Out of jumps against a wall? Press %s again to kick off it." % pl._btn("jump"))
 		"perfect": pl._hint("perfect", "PERFECT LANDING", "Press %s right as you land to keep your speed." % pl._btn("jump"))
-		"rail_switch": pl._hint("rail_switch", "RAIL HOP", "%s sideways and press %s on a rail to hop onto the next one." % [pl._btn("stick"), pl._btn("jump")])
+		"rail_switch": pl._hint("rail_switch", "RAIL HOP", preload("res://scripts/level/hints215/hints215.gd").rail_hop(pl, ""))
 		"rail_pop": pl._hint("rail_pop", "RAIL POP", "Press %s right at the end of a rail for a burst of speed." % pl._btn("jump"))
