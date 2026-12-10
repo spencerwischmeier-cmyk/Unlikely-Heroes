@@ -576,7 +576,7 @@ static func stall(pos: Vector3, yaw: float, c1: String, c2: String, text: String
 	solid(T * Vector3(0, 0.6, -0.2), Vector3(3.0, 1.2, 1.9), Basis(Vector3.UP, yaw))
 	# plaza178: the striped awning (the shop roof) is a solid slab on the same slope, so it can be landed on
 	if not OS.get_cmdline_user_args().has("--no-plaza178"):
-		solid(T * Vector3(0, 2.95, -0.1), Vector3(3.0, 0.1, 2.5), Basis(Vector3.UP, yaw) * Basis.from_euler(Vector3(-0.2, 0, 0)))
+		solid(T * Vector3(0, 2.95, -0.1), Vector3(3.0, 0.1, 2.5), Basis(Vector3.UP, yaw) * Basis.from_euler(Vector3(-0.2, 0, 0))).add_to_group("awning_slab178")   # (fix186: one-way for the player)
 
 ## a small round tea table with two stools
 static func tea_table(pos: Vector3, yaw := 0.0) -> void:

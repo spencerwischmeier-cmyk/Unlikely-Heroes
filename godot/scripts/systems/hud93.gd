@@ -200,7 +200,7 @@ func _pump_tips(dt: float) -> void:
 func _process(dt: float) -> void:
 	if off or hud == null or hud.h93 != self: return
 	t += dt
-	if not get_tree().paused: qt += dt
+	if not get_tree().paused or _args.has("--no-fix186"): qt += dt
 	_lay_t += dt
 	if _lay_t > 0.5: _lay_t = 0.0; _layout()
 	_pump_tips(dt)
