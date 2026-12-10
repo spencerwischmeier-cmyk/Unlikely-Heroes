@@ -553,6 +553,10 @@ func _finish(id: String) -> void:
 		Game.player.visible = true
 		Game.player.process_mode = Node.PROCESS_MODE_INHERIT
 		Game.player.velocity = Vector3.ZERO
+		# face70: the player body never turns (its model shows the facing): fold any turn a scene gave it into face_yaw
+		if absf(Game.player.rotation.y) > 0.001 and "face_yaw" in Game.player:
+			Game.player.face_yaw = wrapf(Game.player.face_yaw + Game.player.rotation.y, -PI, PI)
+			Game.player.rotation.y = 0.0
 	if Game.hud: Game.hud.visible = hud_was
 	Game.input_locked = false
 	if id != "crane_intro": Snd.music("skyharbor", 2.5)
