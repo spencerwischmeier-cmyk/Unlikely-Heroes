@@ -33,6 +33,6 @@ func _downed() -> void:
 		Game.hud.toast("PATCHED UP", "Back at the last checkpoint. Sprockets and finds kept.", Color(1.0, 0.75, 0.45), 3.0, "hull")
 	var tw2 := create_tween().set_ignore_time_scale(true)
 	tw2.tween_property(fade, "color:a", 0.0, 0.5).set_ease(Tween.EASE_OUT)
-	if Resp201.late_unlock(): await get_tree().create_timer(0.3, false, false, true).timeout; Game.input_locked = false   # resp201: once the picture is back
+	if Resp201.late_unlock(): await Resp201.unlock_after(self, 0.3)   # resp201: once the picture is back (not if a cutscene took the lock)
 	await tw2.finished
 	busy = false
