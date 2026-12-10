@@ -122,8 +122,9 @@ func puff(pos: Vector3, color := Color(0.85, 0.9, 1.0)) -> void:
 	_emit(pos, _smoke_mesh, m, 8, 0.6, Vector2(0.5, 2.0), Vector3(0, 0.5, 0), Vector2(0.3, 0.7), 80, Vector3.UP)
 
 ## Ground dust: a low, soft ring kicked up by feet (landings, skids, run starts). `size` scales spread and puffs.
+var dust_tint := Color(0.8, 0.74, 0.64)   # kick216 sets the colour of the floor under Vesk around his own physics step
 func dust(pos: Vector3, n := 7, size := 1.0, dir := Vector3.UP, spread := 88.0) -> void:
-	var m := _bill(Color(0.8, 0.74, 0.64), 0.75, false, true, 0.6)
+	var m := _bill(dust_tint, 0.75, false, true, 0.6)
 	var p := _emit(pos + Vector3(0, 0.08, 0), _smoke_mesh, m, n, 0.55, Vector2(1.2, 3.2) * size, Vector3(0, 0.6, 0), Vector2(0.35, 0.8) * size, spread, dir)
 	p.damping_min = 5.0; p.damping_max = 8.0
 
