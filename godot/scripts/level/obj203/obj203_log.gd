@@ -48,6 +48,10 @@ func _on_enter(id: String) -> void:
 ## `--obj203-ray=x1,y1,z1,x2,y2,z2` (repeatable, with --obj203-log): after the level has settled, prints what the ray hits, then quits.
 func _process(_d: float) -> void:
 	_f += 1
+	if OS.get_cmdline_user_args().has("--obj203-test"):
+		if _f >= 150 and Game.story and Game.story.zones.size() > 0 and Game.player: _test(); set_process(false)
+		elif _f > 3000: print("[obj203-test] FAIL story never came up"); get_tree().quit()
+		return
 	if _f != 150: return
 	var n := 0
 	for a in OS.get_cmdline_user_args():
@@ -68,3 +72,35 @@ func _process(_d: float) -> void:
 	if n > 0: get_tree().quit()
 
 var _f := 0
+
+## `--obj203-test` (headless, run as --no-title --no-cutscenes --story-from=yard_gate, without --no-bots): with the dish aligned (story at yard_gate), the marker must stand on the
+## dish-deck rail start while Vesk is on the deck ~10 m off, and switch to the gate once he is on the rail or has dropped another way.
+func _test() -> void:
+	var st = Game.story; var wf := _wf()
+	var gi := -1
+	for i in st.zones.size(): if st.zones[i].id == "yard_gate": gi = i
+	var fails := 0
+	if gi < 0 or wf == null: print("[obj203-test] FAIL no yard_gate zone / wayfinding gi=%d wf=%s zones=%d" % [gi, str(wf), st.zones.size()]); get_tree().quit(); return
+	st.index = gi; st.active = false
+	var rail := Vector3(20.0, 20.5, -50.6)
+	var gate: Vector3 = wf._zone_goal(st.zones[gi])
+	var cases := [["on deck 10 m from rail start", Vector3(20, 20.5, -40.6), rail], ["on the rail (mid ride)", Vector3(12.5, 12.6, -71), gate],
+		["dropped down another way", Vector3(30, 0.5, -75), gate], ["at the gate", Vector3(0, 0.1, -100), gate]]
+	for c in cases:
+		wf.via_i = 0
+		Game.player.global_position = c[1]
+		var t = Game.hud._objective_world()
+		var want: Vector3 = (c[2] as Vector3) + Vector3(0, 2, 0)
+		var ok: bool = t != null and (t as Vector3).distance_to(want) < 0.2
+		if not ok: fails += 1
+		print("[obj203-test] %s %s: marker %s want %s" % ["PASS" if ok else "FAIL", c[0], str(t), str(want)])
+	# one walk: deck, then onto the rail, without resetting: it must not go back to the deck
+	wf.via_i = 0
+	Game.player.global_position = Vector3(20, 20.5, -40.6); wf.target()
+	Game.player.global_position = Vector3(12.5, 12.6, -71); var t2 = wf.target()
+	Game.player.global_position = Vector3(20, 20.5, -40.6); var t3 = wf.target()
+	var ok2: bool = t2 != null and (t2 as Vector3).distance_to(gate + Vector3(0, 2, 0)) < 0.2 and t3 != null and (t3 as Vector3).distance_to(gate + Vector3(0, 2, 0)) < 0.2
+	if not ok2: fails += 1
+	print("[obj203-test] %s sequential walk stays on the gate once past the rail" % ["PASS" if ok2 else "FAIL"])
+	print("[obj203-test] %s (%d fails)" % ["ALL PASS" if fails == 0 else "FAILED", fails])
+	get_tree().quit()
