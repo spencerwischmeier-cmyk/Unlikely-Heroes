@@ -732,7 +732,8 @@ func _physics_process(dt: float) -> void:
 	flash = maxf(0.0, flash - dt * 7.0)
 	stun_t = maxf(0.0, stun_t - dt)
 	stun_immune = maxf(0.0, stun_immune - dt)
-	for m in flash_mats: m.emission_energy_multiplier = flash * 1.5 + (0.12 + sin(t * 25.0) * 0.1 if stun_t > 0.0 else 0.0)
+	var hg: float = preload("res://scripts/level/a11y217/a11y217.gd").hit_glow(self, flash * 1.5, dt)   # a11y217: soft under reduced flashing
+	for m in flash_mats: m.emission_energy_multiplier = hg + (0.12 + sin(t * (4.0 if Game.calm() else 25.0)) * 0.1 if stun_t > 0.0 else 0.0)
 	crates = crates.filter(func(c): return is_instance_valid(c) and not c.dead)
 	var hero := player.global_position
 	var hero_flat := Vector3(hero.x, 0, hero.z)

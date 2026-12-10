@@ -1391,10 +1391,11 @@ func _draw_subs() -> void:
 	ci.draw_multiline_string_outline(body, Vector2(r.position.x + 28, r.position.y + 14 + body.get_ascent(fs)), sub_text, HORIZONTAL_ALIGNMENT_CENTER, w - 56, fs, -1, HD.capped_outline(fs, 6), Color(HD.INK, sub_a))
 	ci.draw_multiline_string(body, Vector2(r.position.x + 28, r.position.y + 14 + body.get_ascent(fs)), sub_text, HORIZONTAL_ALIGNMENT_CENTER, w - 56, fs, -1, Color(1, 1, 1, sub_a))
 	if sub_who != "":
-		var nw := head.get_string_size(sub_who, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x + 28
-		var nr := Rect2(r.position.x + 18, r.position.y - 16, nw, 28)
+		var nfs := 24 if sub_large and not preload("res://scripts/level/a11y217/a11y217.gd").off else 18   # a11y217: LARGE grows the name tag too
+		var nw := head.get_string_size(sub_who, HORIZONTAL_ALIGNMENT_LEFT, -1, nfs).x + 28
+		var nr := Rect2(r.position.x + 18, r.position.y - 16 - (nfs - 18), nw, 28 + (nfs - 18))
 		HD.panel(ci, nr, sub_col, 10, -0.15, sub_a, sub_col.darkened(0.45), sub_col.darkened(0.7))
-		HD.text(ci, head, Vector2(nr.get_center().x, nr.position.y + 21), sub_who, 18, Color(1, 1, 1), 1, 4, sub_a)
+		HD.text(ci, head, Vector2(nr.get_center().x, nr.position.y + 21 + (nfs - 18)), sub_who, nfs, Color(1, 1, 1), 1, 4, sub_a)
 
 # ---------------------------------------------------------------- draw: toast cards
 func _draw_toast(card: Control) -> void:
