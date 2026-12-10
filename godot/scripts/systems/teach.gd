@@ -108,6 +108,7 @@ func _process(dt: float) -> void:
 	var boss_bar := _boss_bar()
 	for q in queue:
 		if not calm and not q.fight_ok: continue
+		if str(q.key).begins_with("job_") and preload("res://scripts/level/voice176/voice176.gd").mission_blocked(): continue   # voice176: no mission talk until the fight is over
 		if boss_bar and int(q.prio) >= 2: continue
 		if voice and t - float(q.born) < (1.5 if q.talk_ok else (4.0 if q.fight_ok else VOICE_WAIT_MAX)): continue
 		var gap := GAP_STORY if int(q.prio) == 0 else GAP

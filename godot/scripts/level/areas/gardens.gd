@@ -70,7 +70,8 @@ static func build(L: Node3D) -> void:
 		K.pots(p, 3, 0.45)
 	# bunting and name boards
 	K.bunting(Vector3(-25.55, Y + 3.9, -21.7), Vector3(-20.45, Y + 3.9, -29.3), 0.5)
-	K.bunting(Vector3(-20.6, Y + 3.9, -6.5), Vector3(-39.5, Y + 3.9, 3.5), 1.0)
+	var lawn: Array = preload("res://scripts/level/unclip/unclip.gd").garden_strand(Vector3(-20.6, Y + 3.9, -6.5), Vector3(-39.5, Y + 3.9, 3.5), 1.0)   # unclip
+	K.bunting(lawn[0], lawn[1], lawn[2])
 	K.bunting(Vector3(-32.0, Y + 3.9, -40.2), Vector3(-46.0, Y + 3.9, -49.4), 1.0)
 	K.bunting(Vector3(-26.6, GROVE_Y + 3.9, -59.4), Vector3(-34.6, GROVE_Y + 3.9, -56.6), 0.5)
 	K.name_sign("CONSERVATORY", Vector3(-31.8, Y, -44.0), PI / 2)

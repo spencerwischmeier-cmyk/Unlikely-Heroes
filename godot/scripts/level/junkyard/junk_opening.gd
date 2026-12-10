@@ -211,6 +211,7 @@ class Clank extends StaticBody3D:
 	var balls: MultiMeshInstance3D
 	var globe: MeshInstance3D
 	var wob := 0.0
+	var crank_pivot: Node3D       # crank_small handle (null with --no-crank-small)
 	const KEY := "junk:lucky_clank"
 
 	func _ready() -> void:
@@ -225,8 +226,12 @@ class Clank extends StaticBody3D:
 		_box(Vector3(0, 0.55, 0), Vector3(0.78, 0.8, 0.68), red)
 		_box(Vector3(0, 0.97, 0), Vector3(0.84, 0.06, 0.74), brass)
 		_box(Vector3(0, 0.42, 0.36), Vector3(0.3, 0.22, 0.06), Mats.std(Color(0.1, 0.1, 0.11), 0.6, 0.4))   # the chute
-		var crank := MeshInstance3D.new(); var cm := CylinderMesh.new(); cm.top_radius = 0.1; cm.bottom_radius = 0.1; cm.height = 0.08; cm.radial_segments = 10
-		crank.mesh = cm; crank.material_override = brass; crank.position = Vector3(0, 0.72, 0.37); crank.rotation.x = PI / 2; body.add_child(crank)
+		const SmallCrank := preload("res://scripts/level/crank_small/small_crank.gd")
+		if SmallCrank.enabled():    # crank_small: a crank179-style hub/gear/handle beside the chute (where zz_signs155 put the disc)
+			crank_pivot = SmallCrank.build(body, Vector3(0.26, 0.42, 0.34), Vector3.ZERO, 0.55, -0.5)
+		else:
+			var crank := MeshInstance3D.new(); var cm := CylinderMesh.new(); cm.top_radius = 0.1; cm.bottom_radius = 0.1; cm.height = 0.08; cm.radial_segments = 10
+			crank.mesh = cm; crank.material_override = brass; crank.position = Vector3(0, 0.72, 0.37); crank.rotation.x = PI / 2; body.add_child(crank)
 		var lb := Label3D.new(); lb.text = "LUCKY CLANK\n1 SPROCKET"; lb.font_size = 40; lb.pixel_size = 0.004
 		lb.modulate = Color(1.0, 0.88, 0.5); lb.outline_size = 6; lb.position = Vector3(0, 0.62, 0.35); body.add_child(lb)
 		globe = MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = 0.4; sm.height = 0.78; sm.radial_segments = 16; sm.rings = 8
@@ -296,4 +301,5 @@ class Clank extends StaticBody3D:
 	func _process(dt: float) -> void:
 		wob = maxf(0.0, wob - dt * 3.0)
 		body.rotation = Vector3(sin(wob * 22.0) * 0.08 * wob, 0, cos(wob * 17.0) * 0.06 * wob)
+		if crank_pivot: crank_pivot.rotate_z(-dt * 16.0 * wob)    # each hit cranks the handle round
 		if wob <= 0.0: set_process(false)

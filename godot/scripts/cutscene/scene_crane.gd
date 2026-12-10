@@ -195,7 +195,12 @@ func run() -> void:
 	vesk.look_point = Vector3.INF
 	if Game.player:
 		Game.player.global_position = stand + Vector3(0, 0.05, 0)
-		Game.player.rotation.y = atan2(fwd.x, fwd.z)
+		# (face70: the player's facing is face_yaw on its model, and the camera's yaw drives the controls; turning the
+		# player body itself added a half turn on top, so Vesk ran backwards into the fight)
+		var yaw := atan2(fwd.x, fwd.z)
+		Game.player.face_yaw = yaw
+		if "yaw_pop" in Game.player: Game.player.yaw_pop = 0.0
+		if Game.cam: Game.cam.yaw = yaw
 	C.cut(stand - fwd * 4.5 + Vector3(0, 2.4, 0), boss_pos + Vector3(0, 1.5, 0), 55.0)
 	C.fx(func(): Game.say("cs_ci_dodger_3", true))
 	await C.wait(0.2)

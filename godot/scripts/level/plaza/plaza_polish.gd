@@ -278,11 +278,15 @@ class Busker extends StaticBody3D:
 		for s in [-1.0, 1.0]:                                                       # two cart wheels
 			var w := MeshInstance3D.new(); var wm := CylinderMesh.new(); wm.top_radius = 0.34; wm.bottom_radius = 0.34; wm.height = 0.06; wm.radial_segments = 14; wm.rings = 1
 			w.mesh = wm; w.material_override = dark; w.position = Vector3(0.25, 0.34, s * 0.44); w.rotation.x = PI / 2; body.add_child(w)
-		crank = Node3D.new(); crank.position = Vector3(0.58, 0.95, 0.0); body.add_child(crank)
-		var arm := MeshInstance3D.new(); var am := BoxMesh.new(); am.size = Vector3(0.04, 0.3, 0.04)
-		arm.mesh = am; arm.material_override = brass; arm.position = Vector3(0.02, 0.13, 0); crank.add_child(arm)
-		var knob := MeshInstance3D.new(); var km := SphereMesh.new(); km.radius = 0.05; km.height = 0.1; km.radial_segments = 8; km.rings = 4
-		knob.mesh = km; knob.material_override = Mats.paint(Color(0.8, 0.2, 0.16)); knob.position = Vector3(0.07, 0.27, 0); crank.add_child(knob)
+		const SmallCrank := preload("res://scripts/level/crank_small/small_crank.gd")
+		if SmallCrank.enabled():    # crank_small: crank179-style hub/gear/handle on the case side; spins about the side's normal
+			crank = SmallCrank.build(body, Vector3(0.55, 0.95, 0.0), Vector3(0, PI / 2, 0), 0.7, 0.4)
+		else:
+			crank = Node3D.new(); crank.position = Vector3(0.58, 0.95, 0.0); body.add_child(crank)
+			var arm := MeshInstance3D.new(); var am := BoxMesh.new(); am.size = Vector3(0.04, 0.3, 0.04)
+			arm.mesh = am; arm.material_override = brass; arm.position = Vector3(0.02, 0.13, 0); crank.add_child(arm)
+			var knob := MeshInstance3D.new(); var km := SphereMesh.new(); km.radius = 0.05; km.height = 0.1; km.radial_segments = 8; km.rings = 4
+			knob.mesh = km; knob.material_override = Mats.paint(Color(0.8, 0.2, 0.16)); knob.position = Vector3(0.07, 0.27, 0); crank.add_child(knob)
 		# the tip hat on the lid (gone once it has paid out)
 		hat = Node3D.new(); hat.position = Vector3(-0.2, 1.3, 0.05); body.add_child(hat)
 		var brim := MeshInstance3D.new(); var bm := CylinderMesh.new(); bm.top_radius = 0.2; bm.bottom_radius = 0.2; bm.height = 0.03; bm.radial_segments = 14; bm.rings = 1
@@ -337,6 +341,7 @@ class Busker extends StaticBody3D:
 		wob = maxf(0.0, wob - dt * 2.5)
 		spin = maxf(0.0, spin - dt * 1.2)
 		body.rotation = Vector3(sin(wob * 20.0) * 0.05 * wob, 0, cos(wob * 15.0) * 0.04 * wob)
-		crank.rotate_x(-dt * 14.0 * spin)
+		if crank.get_parent().name == "SmallCrank": crank.rotate_z(-dt * 14.0 * spin)
+		else: crank.rotate_x(-dt * 14.0 * spin)
 		if wob <= 0.0 and spin <= 0.0: set_process(false)
 

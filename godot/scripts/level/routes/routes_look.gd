@@ -208,6 +208,10 @@ const RAILS := {   # style -> [piece, post, piece length]
 	"station": ["res://models/kit/railing_2m.glb", "res://models/kit/railing_post.glb", 2.0],   # + flower boxes
 }
 
+## dock180 (Spencer 9 Dec: the Skyline Cableway is too cluttered): `--no-dock180` brings the old clutter back
+static func d180() -> bool:
+	return not OS.get_cmdline_user_args().has("--no-dock180")
+
 ## which side of a railing is open air: the side whose point 1 m out isn't on any island
 static func _outward(a: Vector2, b: Vector2, y: float) -> Vector2:
 	var d := (b - a).normalized()
@@ -237,7 +241,7 @@ static func _railings() -> void:
 		for i in n:
 			var c := a.lerp(b, (i + 0.5) / n)
 			put(zone, spec[0], xf(Vector3(c.x, y, c.y), yaw, Vector3(stretch, 1, 1)))
-			if style == "station" and i % 2 == 0:
+			if style == "station" and i % (4 if d180() else 2) == 0:
 				var hs := hash(Vector2i(int(c.x * 10), int(c.y * 10)))
 				put(zone, "rt_flowers_a" if hs % 2 == 0 else "rt_flowers_b", Transform3D(Basis(Vector3.UP, yaw), Vector3(c.x, y + 0.04, c.y)))
 				fl += 1
@@ -283,7 +287,7 @@ static func _viaduct() -> void:
 	# double lamp posts over the piers, one each side, staggered; a warm light each
 	var lamps := [[92.4, 1], [82.2, -1], [72.4, 1], [66.6, -1], [57.0, 1], [47.2, -1]]
 	for lp in lamps:
-		var z: float = lp[0]; var s: int = lp[1]
+		var z: float = preload("res://scripts/level/unclip/unclip.gd").lamp_z(lp[0]); var s: int = lp[1]   # unclip
 		for side in [-1, 1]:
 			if _near_mast(Vector3(side * 4.15, 0, z), 1.6): continue
 			put("viaduct", "rt_lamp_twin", xf(Vector3(side * 4.15, 0, z), PI / 2))
@@ -485,6 +489,7 @@ static func _cableway() -> void:
 	for i in n:
 		var u := (i + 0.5) / n
 		if u > 0.36 and u < 0.54: continue
+		if d180() and i % 2 == 1: continue
 		put("cableway", names[i % 3], xf(haul_a.lerp(haul_b, u) + Vector3(0, -0.05, 0), atan2(-d.z, d.x)))
 	# garden lamps on the station and terminal corners (crooks pointing in)
 	for l in [[Vector3(-30.6, y, -43.6), PI / 4], [Vector3(-23.4, y, -36.4), -3 * PI / 4], [Vector3(-23.4, y, -43.6), 3 * PI / 4],
@@ -495,7 +500,7 @@ static func _cableway() -> void:
 		light(xf(l[0], l[1]) * Vector3(0.56, 2.98, 0), warm, 1.0, 6.0)
 	# banners on the terminal's open side, toward the gardens
 	put("cableway", "rt_banner_teal", xf(Vector3(0.3, y, -57.4), PI))
-	put("cableway", "rt_banner_plum", xf(Vector3(-30.7, y, -44.4), 0.0))
+	if not d180(): put("cableway", "rt_banner_plum", xf(Vector3(-30.7, y, -44.4), 0.0))
 
 ## the balloon barge at Pier C and its tether to the mast landing
 static func _barge() -> void:
@@ -557,17 +562,20 @@ static func _station_life() -> void:
 		put("cableway", "rt_ticket_booth", bt)
 		light(bt * Vector3(0, 2.3, 0.9), warm, 0.9, 5.0)
 		label("TICKETS", bt * Vector3(0, 2.05, 0.56), 0.0, 48, 0.005, Color(0.2, 0.14, 0.08), Color(1, 0.93, 0.8))
-		put("cableway", "rt_queue_rail", xf(Vector3(-25.9, y, -42.75)))
-		put("cableway", "rt_poster_board", xf(Vector3(-25.3, y, -43.55)))
+		if not d180():   # dock180: station thinned (no queue rail, poster boards, stools, second planter, half the haul-rope pennants, one banner)
+			put("cableway", "rt_queue_rail", xf(Vector3(-25.9, y, -42.75)))
+			put("cableway", "rt_poster_board", xf(Vector3(-25.3, y, -43.55)))
 		put("cableway", BENCH, xf(Vector3(-28.6, y, -36.7), PI))
 		for p in [Vector3(-25.6, y, -36.75), Vector3(-30.4, y, -43.0)]:
+			if d180() and p.x < -28.0: continue
 			put("cableway", PLANTER, xf(p, 0.3, Vector3(0.5, 0.5, 0.5)))
 	# the signal mast terminal (x 0..6, z -57..-50; the walk line runs along z -55..-51)
 	if _L.islands.has("mast_terminal"):
 		put("cableway", BENCH, xf(Vector3(1.9, y, -56.45)))
 		put("cableway", PLANTER, xf(Vector3(3.9, y, -56.55), 0.0, Vector3(0.5, 0.5, 0.5)))
-		put("cableway", "rt_poster_board", xf(Vector3(1.6, y, -50.45), PI))
-		put("cableway", STOOLS, xf(Vector3(4.9, y, -50.6), 0.4, Vector3(0.8, 0.8, 0.8)))
+		if not d180():
+			put("cableway", "rt_poster_board", xf(Vector3(1.6, y, -50.45), PI))
+			put("cableway", STOOLS, xf(Vector3(4.9, y, -50.6), 0.4, Vector3(0.8, 0.8, 0.8)))
 	# the balloon barge (x 54..62, z -40..-28; you land through the east gap and walk west to the tether)
 	if _L.islands.has("pier_barge"):
 		put("barge", BENCH, xf(Vector3(58.6, 3.0, -28.7), PI))

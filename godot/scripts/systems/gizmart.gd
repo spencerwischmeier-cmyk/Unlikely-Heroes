@@ -29,6 +29,10 @@ const GizmartActor := preload("res://scripts/chars/gizmart_actor.gd")
 const Device := preload("res://scripts/device.gd")
 const HintDev := preload("res://scripts/level/hint_devices.gd")
 const T27 := preload("res://scripts/systems/teach27.gd")   # weapon jobs in the shop line (`--no-teach27`)
+## Tune-Up Bench (2026-12-09): weapon mods under their own header after the stock, opened by weapon level and paid in
+## Chrome Nibs (systems/tuneup.gd). A fitted mod's row switches it off and on. `--no-tuneup` hides them.
+const Tune := preload("res://scripts/systems/tuneup.gd")
+const NIB := Color(0.78, 0.9, 1.0)
 
 var kiosks: Array = []        # { node: Node3D, spot: Dictionary, front: Vector3 }
 var near := -1
@@ -48,6 +52,9 @@ var prev_mouse := Input.MOUSE_MODE_CAPTURED
 var ux := not OS.get_cmdline_user_args().has("--no-ux-pass")
 var _buy_frame := -1
 var fund_header: Control
+var bench_header: Control
+var bench: Control             # ui/bench_screen.gd: the upgrade tree
+const BenchScreen := preload("res://scripts/ui/bench_screen.gd")
 const HEADER_H := 46.0
 
 func _ready() -> void:
@@ -61,6 +68,16 @@ func _ready() -> void:
 	if OS.get_cmdline_user_args().has("--rich"): Game.add_nuts.call_deferred(2000)
 	if OS.get_cmdline_user_args().has("--shop-open"):
 		get_tree().create_timer(0.5).timeout.connect(func(): if kiosks.size() > 0: _open(0, false); _debug_row())
+	for arg in OS.get_cmdline_user_args():   # --bench-open[=<weapon>[:<row>:<col>]]: the upgrade tree screen (screenshots)
+		if arg.begins_with("--bench-open"):
+			var spec := arg.substr(13) if arg.length() > 13 else ""
+			get_tree().create_timer(0.9).timeout.connect(func():
+				if kiosks.is_empty(): return
+				_open(0, false)
+				var q := spec.split(":")
+				_open_bench()
+				if q.size() > 0 and q[0] != "": bench.weapon = q[0]; bench._pick_default()
+				if q.size() > 2: bench.row = int(q[1]); bench.col = int(q[2]))
 
 func _place_kiosks() -> void:
 	if Game.level == null: return
@@ -80,6 +97,8 @@ func _place_kiosks() -> void:
 		Kit.set_glow(k, "grin", Color(0.55, 1, 0.45), 3.0)
 		Kit.set_glow(k, "eyes", Color(0.55, 1, 0.45), 3.0)
 		_kiosk_sign(k)
+		# plaza178: Dodger Ping marks the shop (`--no-plaza178`)
+		if not OS.get_cmdline_user_args().has("--no-plaza178"): k.add_to_group("ping_reveal"); k.set_meta("ping_icon", "shop")
 		kiosks.append({ node = k, spot = s, front = (s.pos as Vector3) + fwd * 1.5, actor = actor })
 
 func _process(dt: float) -> void:
@@ -152,6 +171,7 @@ func _mood(i: int, m: String, secs: float) -> void:
 
 func _close() -> void:
 	if open_i < 0: return
+	if bench and bench.visible: bench.visible = false
 	_mood(open_i, "happy", 1.5)
 	open_i = -1
 	panel.visible = false
@@ -174,6 +194,13 @@ func _desc(d: String) -> String:
 
 ## A weapon from ITEMS or an upgrade from systems/upgrades.gd (its price follows the difficulty).
 func _item(id: String) -> Dictionary:
+	if id == "bench":
+		return { name = "TUNE-UP BENCH", kind = "weapon upgrades", price = 0, color = NIB,
+			desc = "Pick an upgrade path for each weapon and fit its parts with Chrome Nibs. Every path ends in an Evolution finisher." }
+	if Tune.MODS.has(id):
+		var m: Dictionary = Tune.MODS[id].duplicate()
+		m.kind = "V%d mod" % int(m.lv)
+		return m
 	if ITEMS.has(id):
 		if not Upg.old_prices(): return ITEMS[id]
 		var w: Dictionary = ITEMS[id].duplicate(); w.price = Upg.OLD_PRICES[id]   # --old-prices (A/B)
@@ -198,6 +225,8 @@ func _press_buy(id: String) -> void:
 func _buy(id: String) -> void:
 	var it: Dictionary = _item(id)
 	if it.is_empty(): return
+	if id == "bench": _open_bench(); return
+	if Tune.MODS.has(id): _buy_mod(id, it); return
 	if Game.has(id):
 		if ux:
 			info_text = _status(id)
@@ -224,6 +253,34 @@ func _buy(id: String) -> void:
 		_fx_deny(id)
 	_refresh()
 
+## Tune-Up Bench row: locked (weapon level too low), fitted (switch off/on), or buy with Chrome Nibs.
+func _buy_mod(id: String, it: Dictionary) -> void:
+	var wname: String = Game.combat.weapon_name(it.weapon) if Game.combat else ""
+	if Tune.owned(id):
+		var now_on := Tune.toggle(id)
+		Snd.play("ui_select" if now_on else "ui_back", -4)
+		info_text = "%s switched %s. Switch it back any time, free of charge. Gizmart is generous like that." % [it.name, "ON" if now_on else "OFF"]
+	elif not Tune.slot_open(id):
+		Snd.play("shop_deny", -4)
+		info_text = "This slot opens when the %s reaches V%d. Keep using it!" % [wname, int(it.lv)]
+		_fx_deny(id)
+	elif Tune.buy(id):
+		Snd.play("shop_buy", -2)
+		Snd.voice_queue.clear()
+		if Snd.voice_player: Snd.voice_player.stop()
+		Snd.bark("gizmart", "upgrade" if randf() < 0.7 else "buy")
+		Kit.flash(kiosks[open_i].node, "grin", Color(0.8, 0.9, 1.0), 12.0, 3.0, 0.8)
+		_mood(open_i, "excited", 2.0)
+		info_text = "%s fitted to the %s. Tuned up and ready." % [it.name, wname]
+		_fx_buy(id)
+	else:
+		Snd.play("shop_deny", -2)
+		if not (Snd.voice_player and Snd.voice_player.playing): Snd.bark("gizmart", "poor")
+		_mood(open_i, "sad", 1.6)
+		info_text = "You need %d more Chrome Nibs. Nibs hide in secret stashes, Gripes and side jobs." % (int(it.price) - Tune.nibs())
+		_fx_deny(id)
+	_refresh()
+
 func _vesk_buy_line() -> void:
 	# Vesk grumbles once Gizmart's pitch is done (queued behind it)
 	if randf() < 0.6:
@@ -231,6 +288,7 @@ func _vesk_buy_line() -> void:
 		Snd.voice(ids.pick_random())
 
 func _shop_input() -> void:
+	if bench and bench.visible: return   # the bench screen reads its own keys
 	if Input.is_action_just_pressed("pause") or Input.is_action_just_pressed("dash") or Input.is_action_just_pressed("interact"):
 		_close(); return
 	var f := panel.get_viewport().gui_get_focus_owner()
@@ -305,6 +363,9 @@ func _build_ui() -> void:
 	for k in ["grabber", "grabber_highlight", "grabber_pressed"]: vb.add_theme_stylebox_override(k, grb)
 	scroll.add_child(list)
 	panel.add_child(scroll)
+	bench = BenchScreen.new()
+	layer.add_child(bench)
+	bench.closed.connect(_bench_closed)
 	fx = Control.new(); fx.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	fx.set_anchors_preset(Control.PRESET_FULL_RECT)
 	fx.draw.connect(_draw_fx)
@@ -349,6 +410,20 @@ func _fill(stock: Array) -> void:
 		b.focus_entered.connect(func(): info_text = _status(id))
 		list.add_child(b)
 		rows.append({ id = id, button = b })
+	bench_header = null
+	if not Tune.is_off() and Tune.TREE.keys().any(func(w): return Game.has(w)):   # one row opens the upgrade tree screen
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(W - 56, ROW_H)
+		b.focus_mode = Control.FOCUS_ALL
+		for st in ["normal", "hover", "focus", "pressed", "disabled", "hover_pressed"]: b.add_theme_stylebox_override(st, empty)
+		b.draw.connect(_draw_row.bind(b, "bench"))
+		b.mouse_filter = Control.MOUSE_FILTER_PASS
+		b.gui_input.connect(_row_input)
+		b.pressed.connect(_row_pressed.bind("bench"))
+		b.mouse_entered.connect(func(): if not Device.touch() and not b.has_focus(): b.grab_focus(); Snd.play("ui_move", -10))
+		b.focus_entered.connect(func(): info_text = _status("bench"))
+		list.add_child(b)
+		rows.append({ id = "bench", button = b })
 	var vis := mini(rows.size(), MAX_ROWS)
 	var list_h := vis * (ROW_H + ROW_GAP) - ROW_GAP
 	if fund_header and rows.size() <= MAX_ROWS: list_h += HEADER_H + ROW_GAP   # (all of it fits: no scroll for the header)
@@ -380,12 +455,22 @@ func _row_pressed(id: String) -> void:
 		if _tap_sel != id:
 			_tap_sel = id; Snd.play("ui_move", -10)
 			var it := _item(id)
-			info_text = "%s: tap again to buy it." % it.name if not Game.has(id) else _status(id)
+			info_text = "%s: tap again to buy it." % it.name if not (Game.has(id) or Tune.owned(id) or (Tune.MODS.has(id) and not Tune.slot_open(id))) else _status(id)
 			return
 	_press_buy(id)
 
 func _status(id: String) -> String:
 	var it: Dictionary = _item(id)
+	if id == "bench":
+		var k0 := HintDev.pick({ kb = "Press SPACE or ENTER", pad = "Press {jump}", touch = "Tap it again" })
+		return "%s to open the bench. You have %d Chrome Nib%s." % [k0, Tune.nibs(), "" if Tune.nibs() == 1 else "s"]
+	if Tune.MODS.has(id):
+		var wn: String = Game.combat.weapon_name(it.weapon) if Game.combat else ""
+		var k := HintDev.pick({ kb = "Press SPACE or ENTER", pad = "Press {jump}", touch = "Tap it again" })
+		if Tune.owned(id): return "%s is fitted and %s. %s to switch it %s." % [it.name, "ON" if Tune.on(id) else "OFF", k, "off" if Tune.on(id) else "on"]
+		if not Tune.slot_open(id): return "Slot %d of the %s opens at V%d. Use the %s to level it up." % [int(it.lv) - 1, wn, int(it.lv), wn]
+		if Tune.nibs() >= int(it.price): return "%s costs %d Chrome Nibs. %s and it's fitted." % [it.name, it.price, k]
+		return "You need %d more Chrome Nibs for %s. Nibs hide in secret stashes, Gripes and side jobs." % [int(it.price) - Tune.nibs(), it.name]
 	if not ux:
 		if Game.has(id): return "%s is already yours. Gizmart remembers every customer." % it.name
 		if Game.nuts() >= int(it.price): return "%s costs %d sprockets. %s" % [it.name, it.price, "Tap it twice and it's yours." if Device.touch() else "Press buy and it's yours."]
@@ -441,6 +526,7 @@ func _tick_ui(dt: float) -> void:
 	panel.queue_redraw(); marquee.queue_redraw(); fx.queue_redraw()
 	for r in rows: r.button.queue_redraw()
 	if fund_header and is_instance_valid(fund_header) and open_t < 1.0: fund_header.queue_redraw()
+	if bench_header and is_instance_valid(bench_header) and open_t < 1.0: bench_header.queue_redraw()
 
 func _draw_panel() -> void:
 	var ci := panel
@@ -473,6 +559,12 @@ func _draw_panel() -> void:
 	HD.badge(ci, Vector2(wr.position.x + 4, wr.get_center().y), 26, GOLD)
 	HD.icon(ci, "sprocket", Vector2(wr.position.x + 4, wr.get_center().y), 17, GOLD, 1.0, t * 0.6)
 	ci.draw_set_transform(Vector2.ZERO)
+	if not Tune.is_off():
+		var nr := Rect2(r.size.x - 200, 102, 178, 30)
+		HD.panel(ci, nr, NIB, 10, 0.0, 1.0, Color(0.16, 0.24, 0.3, 0.96), Color(0.06, 0.1, 0.14, 0.96))
+		HD.icon(ci, "nib", Vector2(nr.position.x + 18, nr.get_center().y), 11, NIB)
+		HD.text(ci, font, Vector2(nr.position.x + 34, nr.position.y + 21), "CHROME NIBS", 13, NIB, 0, 4)
+		HD.text(ci, font, Vector2(nr.end.x - 12, nr.position.y + 23), str(Tune.nibs()), 22, Color(0.92, 0.97, 1.0), 2, 5)
 	# info line + controls
 	var iy := ROWS_Y + scroll.size.y + ROW_GAP + 8.0
 	# more rows below / above the fold: a bobbing arrow at the scroll edge
@@ -548,6 +640,7 @@ func _draw_marquee() -> void:
 		marquee.draw_line(Vector2(0, y), Vector2(marquee.size.x, y), Color(0.01, 0.04, 0.02, 0.45), 1.0)
 
 func _draw_row(b: Button, id: String) -> void:
+	if id == "bench": _draw_bench_row(b); return
 	var it: Dictionary = _item(id)
 	var t := _now()
 	var idx := 0
@@ -555,11 +648,15 @@ func _draw_row(b: Button, id: String) -> void:
 	var appear := clampf((open_t - 0.05 - idx * 0.07) / 0.22, 0.0, 1.0)
 	var ease := 1.0 - pow(1.0 - appear, 3.0)
 	var sel := b.has_focus()
-	var owned: bool = Game.has(id)
-	var afford: bool = Game.nuts() >= int(it.price)
+	var mod := Tune.MODS.has(id)
+	var owned: bool = Tune.owned(id) if mod else Game.has(id)
+	var afford: bool = Tune.nibs() >= int(it.price) if mod else Game.nuts() >= int(it.price)
+	var locked := mod and not Tune.slot_open(id)
 	var gift := Fund.ITEMS.has(id)
 	var up := _is_upgrade(id) or gift
-	var wc: Color = it.color if up else (Game.combat.weapon_color(id) if Game.combat and Game.combat.has_method("weapon_color") else GREEN)
+	var wid: String = it.weapon if mod else id
+	var wc: Color = it.color if up else (Game.combat.weapon_color(wid) if Game.combat and Game.combat.has_method("weapon_color") else GREEN)
+	if locked: wc = Color(0.55, 0.62, 0.6)
 	var sh: float = shake.get(id, 0.0)
 	var ox := (1.0 - ease) * 60.0 + (10.0 if sel else 0.0) + sin(t * 60.0) * 10.0 * sh
 	var a := ease
@@ -580,7 +677,8 @@ func _draw_row(b: Button, id: String) -> void:
 	var es := 1.0 + (0.06 * sin(t * 4.0) if sel else 0.0)
 	HD.badge(b, ec, 38 * es, wc, a)
 	if up: Upg.draw_icon(b, it.icon, ec, 22 * es, wc, a)
-	else: HD.icon(b, HD.weapon_icon(id), ec, 22 * es, wc, a)
+	else: HD.icon(b, HD.weapon_icon(wid), ec, 22 * es, wc, a)
+	if mod: HD.text(b, font, ec + Vector2(0, 33), "V%d" % int(it.lv), 15, wc.lightened(0.3), 1, 4, a)
 	# name + kind + blurb
 	var bf := HD.body_font()
 	var nx := r.position.x + 106
@@ -593,7 +691,30 @@ func _draw_row(b: Button, id: String) -> void:
 	b.draw_multiline_string(bf, Vector2(nx, r.position.y + 62), _desc(T27.shop_desc(id, String(it.desc))), HORIZONTAL_ALIGNMENT_LEFT, 470, 16, 2, Color(0.78, 0.92, 0.82, a))
 	# price tag / owned stamp
 	var pc := Vector2(r.end.x - 92, r.get_center().y)
-	if owned:
+	if mod and owned:
+		var on := Tune.on(id)
+		b.draw_set_transform(pc, -0.12, Vector2.ONE)
+		var st := Rect2(-70, -22, 140, 44)
+		var sc := Color(0.55, 1, 0.5) if on else Color(0.6, 0.65, 0.62)
+		b.draw_polyline(PackedVector2Array([st.position, Vector2(st.end.x, st.position.y), st.end, Vector2(st.position.x, st.end.y), st.position]), Color(sc, 0.9 * a), 3.5, true)
+		HD.text(b, font, Vector2(0, 11), "FITTED" if on else "OFF", 28, sc, 1, 6, a)
+		b.draw_set_transform(Vector2.ZERO)
+	elif locked:
+		var lr := Rect2(pc.x - 74, pc.y - 26, 148, 52)
+		HD.panel(b, lr, Color(0.5, 0.56, 0.54), 14, 0.0, a, Color(0.2, 0.24, 0.23, 0.96), Color(0.1, 0.12, 0.12, 0.96))
+		HD.icon(b, "lock", Vector2(lr.position.x + 24, lr.get_center().y), 13, Color(0.75, 0.8, 0.78), a)
+		HD.text(b, font, Vector2(lr.end.x - 14, lr.get_center().y + 10), "REACH V%d" % int(it.lv), 21, Color(0.82, 0.88, 0.85), 2, 5, a)
+	elif mod:
+		var bob2 := sin(t * 3.0 + idx) * 2.0 if sel else 0.0
+		var col2 := NIB if afford else Color(1, 0.42, 0.35)
+		if sh > 0.0: col2 = col2.lerp(Color(1, 0.2, 0.15), 0.6)
+		var pr2 := Rect2(pc.x - 74, pc.y - 26 + bob2, 148, 52)
+		HD.panel(b, pr2, col2, 14, 0.0, a, Color(0.22, 0.3, 0.38, 0.96) if afford else Color(0.38, 0.1, 0.08, 0.96), Color(0.08, 0.12, 0.17, 0.96) if afford else Color(0.18, 0.04, 0.03, 0.96))
+		HD.icon(b, "nib", Vector2(pr2.position.x + 26, pr2.get_center().y), 15, NIB, a, 0.0)
+		HD.text(b, font, Vector2(pr2.end.x - 14, pr2.get_center().y + 11), str(it.price), 30, col2.lightened(0.3), 2, 6, a)
+		if sel and not afford:
+			HD.text(b, HD.body_font(), Vector2(pr2.get_center().x, pr2.end.y + 14), "NEED %d MORE" % (int(it.price) - Tune.nibs()), 12, Color(1, 0.6, 0.5), 1, 4, a)
+	elif owned:
 		b.draw_set_transform(pc, -0.12, Vector2.ONE)
 		var stamp := Rect2(-70, -22, 140, 44)
 		b.draw_polyline(PackedVector2Array([stamp.position, Vector2(stamp.end.x, stamp.position.y), stamp.end, Vector2(stamp.position.x, stamp.end.y), stamp.position]), Color(0.55, 1, 0.5, 0.9 * a), 3.5, true)
@@ -619,6 +740,15 @@ func _draw_fund_header() -> void:
 	var w := HD.text(c, font, Vector2(14, y), "FIX-IT FUND", 22, col, 0, 6, a)
 	var w2 := HD.text(c, HD.body_font(), Vector2(30 + w, y - 1), "gifts to the city: no power, all heart", 16, Color(0.95, 0.85, 0.92), 0, 4, a)
 	c.draw_line(Vector2(46 + w + w2, y - 7), Vector2(c.size.x - 24, y - 7), Color(col, 0.45 * a), 2.0)
+
+## the Tune-Up Bench header over the mod rows
+func _draw_bench_header() -> void:
+	var c := bench_header
+	var a := clampf((open_t - 0.15) / 0.25, 0.0, 1.0)
+	var y := c.size.y * 0.5 + 8.0
+	var w := HD.text(c, font, Vector2(14, y), "TUNE-UP BENCH", 22, NIB, 0, 6, a)
+	var w2 := HD.text(c, HD.body_font(), Vector2(30 + w, y - 1), "weapon mods: level a gun up to open a slot, pay in Chrome Nibs", 16, Color(0.85, 0.92, 1.0), 0, 4, a)
+	c.draw_line(Vector2(46 + w + w2, y - 7), Vector2(c.size.x - 24, y - 7), Color(NIB, 0.45 * a), 2.0)
 
 func _draw_fx() -> void:
 	for c in confetti:
@@ -668,3 +798,45 @@ func _kiosk_sign(k: Node3D) -> void:
 		t.rotation.y = yaw; t.position = Basis(Vector3.UP, yaw) * Vector3(0, 0, 0.075)
 		t.set_meta("sign_skip", true)
 		sg.add_child(t)
+
+
+# ---------------------------------------------------------------- Tune-Up Bench screen
+func _open_bench() -> void:
+	panel.visible = false
+	bench.open(Game.combat.current if Game.combat else "")
+	_mood(open_i, "excited", 1.5)
+
+func _bench_closed() -> void:
+	if open_i < 0: return
+	panel.visible = true
+	_refresh()
+	for r in rows: if r.id == "bench": r.button.grab_focus()
+	info_text = _status("bench")
+
+## The shop's row for the bench: a nib medallion, what it is, how many nibs you hold, and an OPEN tag.
+func _draw_bench_row(b: Button) -> void:
+	var it: Dictionary = _item("bench")
+	var t := _now()
+	var idx := rows.size() - 1
+	var appear := clampf((open_t - 0.05 - idx * 0.07) / 0.22, 0.0, 1.0)
+	var a := 1.0 - pow(1.0 - appear, 3.0)
+	var sel := b.has_focus()
+	var r := Rect2((1.0 - a) * 60.0 + (10.0 if sel else 0.0), 4, b.size.x - 24, b.size.y - 8)
+	var acc := NIB if sel else Color(0.4, 0.5, 0.65)
+	if sel: acc = acc.lerp(Color.WHITE, 0.2 + 0.15 * sin(t * 5.0))
+	HD.panel(b, r, acc, 16, 0.0, a, Color(0.16, 0.22, 0.36, 0.96) if sel else Color(0.1, 0.14, 0.25, 0.93), Color(0.04, 0.06, 0.13, 0.96))
+	var ec := Vector2(r.position.x + 52, r.get_center().y)
+	HD.badge(b, ec, 38, NIB, a)
+	HD.icon(b, "nib", ec, 22 * (1.0 + (0.06 * sin(t * 4.0) if sel else 0.0)), NIB, a)
+	var nx := r.position.x + 106
+	var nw := HD.text(b, font, Vector2(nx, r.position.y + 38), it.name, 28, NIB if sel else Color(0.92, 0.96, 1.0), 0, 6, a)
+	var tag := "WEAPON UPGRADES"
+	var tw := font.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 16
+	var tr := Rect2(nx + nw + 12, r.position.y + 20, tw, 22)
+	b.draw_colored_polygon(HD.rrect(tr, 8), Color(0.15, 0.22, 0.35, 0.9 * a))
+	HD.text(b, font, Vector2(tr.get_center().x, tr.position.y + 16), tag, 13, NIB, 1, 0, a)
+	b.draw_multiline_string(HD.body_font(), Vector2(nx, r.position.y + 62), it.desc, HORIZONTAL_ALIGNMENT_LEFT, 470, 16, 2, Color(0.8, 0.88, 1.0, a))
+	var pc := Vector2(r.end.x - 92, r.get_center().y)
+	var pr := Rect2(pc.x - 74, pc.y - 26 + (sin(t * 3.0) * 2.0 if sel else 0.0), 148, 52)
+	HD.panel(b, pr, NIB, 14, 0.0, a, Color(0.22, 0.3, 0.45, 0.96), Color(0.08, 0.12, 0.2, 0.96))
+	HD.text(b, font, Vector2(pr.get_center().x, pr.get_center().y + 10), "OPEN", 28, Color(0.92, 0.97, 1.0), 1, 6, a)

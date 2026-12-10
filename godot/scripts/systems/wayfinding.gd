@@ -136,6 +136,7 @@ shader_type spatial;
 render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
 uniform vec4 col : source_color = vec4(1.0, 0.78, 0.28, 1.0);
 uniform float fade = 1.0;
+uniform float base_fade = 0.14;   // vis181: the foot fades in over ~5 m (was 1 m: a hard-edged spike from up close)
 varying float up;
 void vertex() {
 	up = clamp(VERTEX.y / 34.0 + 0.5, 0.0, 1.0);   // 0 at the foot, 1 at the top (mesh is 34 m tall)
@@ -143,7 +144,7 @@ void vertex() {
 void fragment() {
 	float rim = abs(dot(NORMAL, VIEW));            // soft edges: the middle of the shaft glows, the sides fall off
 	float bands = 0.85 + 0.15 * sin(up * 90.0 - TIME * 4.0);
-	float a = smoothstep(0.0, 0.03, up) * pow(1.0 - up, 0.7) * smoothstep(0.0, 0.4, rim) * bands;
+	float a = smoothstep(0.0, base_fade, up) * pow(1.0 - up, 0.7) * smoothstep(0.0, 0.4, rim) * bands;
 	ALBEDO = mix(col.rgb, vec3(1.0, 0.95, 0.75), smoothstep(0.75, 1.0, rim) * 0.7);
 	ALPHA = clamp(a * fade * 1.8, 0.0, 0.9);
 }
@@ -158,7 +159,7 @@ func _build_beacons() -> void:
 	for i in MAX_BEACONS:
 		var root := Node3D.new(); root.name = "WayBeacon%d" % i; root.visible = false
 		Game.main.add_child(root)
-		var mat := ShaderMaterial.new(); mat.shader = _shader(); mat.set_shader_parameter("col", Color(1.0, 0.68, 0.12))
+		var mat := ShaderMaterial.new(); mat.shader = _shader(); mat.set_shader_parameter("col", Color(1.0, 0.68, 0.12)); mat.set_shader_parameter("base_fade", 0.03 if _args.has("--no-vis181") else 0.14)
 		var s := MeshInstance3D.new(); s.mesh = sh; s.material_override = mat; s.position.y = 17.0
 		s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; root.add_child(s)
 		var gm := StandardMaterial3D.new(); gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -200,7 +201,7 @@ func _process(dt: float) -> void:
 		if not vis: continue
 		var e := _back_out(b.grow)
 		# the shaft thins out up close so it never washes over the screen
-		var near_k := clampf((d - 6.0) / 20.0, 0.25, 1.0)
+		var near_k := clampf((d - 6.0) / 20.0, 0.15 if not _args.has("--no-vis181") else 0.25, 1.0)
 		b.mat.set_shader_parameter("fade", b.a * near_k)
 		var wide := clampf(d / 45.0, 1.0, 2.6)   # far goals get a fatter shaft so it still reads as a landmark
 		b.shaft.scale = Vector3(wide, maxf(0.02, e), wide)

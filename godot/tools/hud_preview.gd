@@ -28,6 +28,8 @@ class MockCombat extends Node3D:
 	func equip(id: String) -> void: current = id; weapon_changed.emit(id)
 	func cycle(_d: int) -> void: pass
 	var current := "arc_lancer"
+	const XP_STEPS := [15, 40, 85, 160]
+	var wdata := { arc_lancer = { xp = 102, ammo = 0 }, scatter_bloom = { xp = 20, ammo = 20 }, thump_lobber = { xp = 0, ammo = 10 }, seeker_hive = { xp = 50, ammo = 30 } }
 	var hull := 8
 	var heat := 0.0
 	var overheated := false
@@ -121,6 +123,22 @@ func _ready() -> void:
 			player.jumps = 2; player.dash_cd = 0.3
 			Snd.line_started.emit("x", "grudd", "You call that a dent? My crane's taken worse from a pigeon!")
 			combat.hit_marker.emit(false)
+		"bench":   # the Tune-Up Bench tree screen: --bench=<weapon>:<level>:<row>:<col>, --mod=<id> (repeat), --nibs=<n>
+			var giz: Node = load("res://scripts/systems/gizmart.gd").new(); add_child(giz)
+			Game.data.unlocked = {"arc_lancer": true, "scatter_bloom": true, "thump_lobber": true, "seeker_hive": true}
+			var spec := ["arc_lancer", "4", "2", "0"]
+			Game.data["mods"] = {}; Game.data["nibs"] = 7
+			for a in OS.get_cmdline_user_args():
+				if a.begins_with("--bench="): spec = a.substr(8).split(":")
+				elif a.begins_with("--mod="): Game.data["mods"][a.substr(6)] = true
+				elif a.begins_with("--nibs="): Game.data["nibs"] = int(a.substr(7))
+			combat.lv = int(spec[1]); combat.current = spec[0]
+			giz.kiosks.append({ node = Node3D.new(), spot = { stock = [] }, front = Vector3.ZERO, actor = null })
+			giz._open(0, false)
+			giz._open_bench()
+			giz.bench.weapon = spec[0]
+			giz.bench.row = int(spec[2]); giz.bench.col = int(spec[3])
+			if spec.size() > 4: giz.bench._press(giz.bench.sel_id())
 		"shop", "shop_buy", "shop_deny":
 			var giz: Node = load("res://scripts/systems/gizmart.gd").new(); add_child(giz)
 			Game.data.unlocked = {"arc_lancer": true, "scatter_bloom": true}
