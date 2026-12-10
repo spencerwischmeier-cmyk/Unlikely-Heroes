@@ -147,7 +147,7 @@ func _jobs() -> void:
 	if OS.get_cmdline_user_args().has("--no-challenges"): return
 	var sj := preload("res://scripts/systems/side_jobs.gd")
 	var where := { sprint = "plaza", cams = "plaza", courier = "gardens", gallery = "docks", stamps = "yard_row" }
-	for j in sj.JOBS:
+	for j in sj.active():
 		var i := _zone_index(where.get(j.id, "plaza"))
 		rows[maxi(i, 0)].jobs += float(j.nuts) * 10.0 + (120.0 if j.id == "cams" else 0.0)
 
