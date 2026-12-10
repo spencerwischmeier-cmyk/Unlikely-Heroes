@@ -64,6 +64,7 @@ const Finale := preload("res://scripts/chars/crane_finale.gd")
 const Polish := preload("res://scripts/chars/crane_polish.gd")
 const Spec := preload("res://scripts/chars/crane_spec.gd")
 const A35 := preload("res://scripts/audio35.gd")   # audio35: the boss33 beats' sounds (`--no-audio35`: as before)
+const B198 := preload("res://scripts/level/boss198/boss198.gd")   # boss198: slam lock cue, no rivet fan from off-screen (`--no-boss198`)
 const P39 := preload("res://scripts/systems/progress39.gd")   # ux39: JUMP! / GRIND! as big HUD words on touch screens
 var NAME := "CRANE BOT"          # (from spec: these were consts before boss33)
 var BOSS_HP := 200.0
@@ -809,6 +810,7 @@ func _fight(dt: float, hero: Vector3, hero_flat: Vector3, to_hero: Vector3, hd: 
 	if state == "idle" and st_t <= 0.0: _pick_attack(speed, angry)
 	match state:
 		"slam":
+			B198.slam_tick(self, st_t, dt)
 			if st_t > 0.4:
 				lock = hero_flat
 				var off := lock - Vector3(position.x, 0, position.z)
@@ -822,6 +824,7 @@ func _fight(dt: float, hero: Vector3, hero_flat: Vector3, to_hero: Vector3, hd: 
 			for c in crates: c.charge = 1.0 if _in_pull(c, lock) else 0.0
 			if st_t <= 0.0: state = "drop"; st_t = 0.18
 		"spray":
+			st_t = B198.spray_tick(self, st_t, dt)
 			pitch += (0.9 - pitch) * (1.0 - exp(-3.0 * dt))
 			Game.glow(cab_glow, 0.5 + clampf(1.0 - st_t / 0.8, 0, 1) * 10.0 * (0.7 + 0.3 * sin(t * 40.0)))
 			var from := center() + Vector3(sin(turn_yaw) * 1.4, -0.1, cos(turn_yaw) * 1.4)
