@@ -9,6 +9,7 @@ extends Node
 ##            (the sign stays where it is).
 const M := preload("res://scripts/mats.gd")
 var L: Node3D
+const FIXED := Vector3(77.1, 0.0, 35.2)   # turbine 1's new spot, ~6 m from its switch, off the boarding steps
 var _log := OS.get_cmdline_user_args().has("--vis189-log")
 
 func _ready() -> void:
@@ -25,8 +26,62 @@ func _run() -> void:
 	for i in 5: await get_tree().process_frame
 	if not _off("lantern"): _lantern()
 	if not _off("turbine"): _turbine()
+	if not _off("sign"): _sign_backs()
+	if not _off("awning"): _awnings()
 	if not _off("banners"): _banners()
 	if not _off("cover"): _cover()
+
+# ------------------------------------------------------------ view 15: the back of a sign mount and the awning cloth
+## the two sign mounts on the terrace route (label text and placement untouched): their flat near-black mount panel gets a
+## weathered, textured steel finish (own material per surface; the shared mesh is not edited)
+func _sign_backs() -> void:
+	var n := 0
+	var cache := {}
+	for mi in L.find_children("Dress", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		if m.get_parent() == null or m.get_parent().name != "Mount" or m.mesh == null: continue
+		var g := m.global_position
+		if g.x < -82.0 or g.x > -62.0 or g.z < 44.0 or g.z > 50.0: continue
+		for i in m.mesh.get_surface_count():
+			var sm := m.mesh.surface_get_material(i) as StandardMaterial3D
+			if sm == null or sm.albedo_color.get_luminance() > 0.2: continue
+			if not cache.has("a"): cache["a"] = M.surface("paint", Color(0.34, 0.27, 0.22), 0.55, 0.65, 0.5)
+			m.set_surface_override_material(i, cache["a"]); n += 1
+	# the board itself seen from behind (a flat dark-brown slab in shade): a grained wood finish with a faint warm glow so the back reads as wood
+	var wood: Material = null
+	for mi in L.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		if m.get_parent() == null or m.get_parent().name != "SignBoard" or not (m.mesh is BoxMesh): continue
+		var bs := (m.mesh as BoxMesh).size
+		if bs.y < 0.4 or bs.x < 2.0: continue
+		var g := m.global_position
+		if g.x < -82.0 or g.x > -62.0 or g.z < 44.0 or g.z > 50.0: continue
+		if wood == null:
+			var w := M.wood(Color(0.55, 0.4, 0.27)) as StandardMaterial3D
+			w.emission_enabled = true; w.emission = Color(0.3, 0.2, 0.12); w.emission_energy_multiplier = 0.6
+			wood = w
+		m.material_override = wood; n += 1
+	_p("sign mount surfaces refinished %d" % n)
+
+## the market awning stripes that read as one big white slab from close up: the cream stripe becomes a warm woven cloth
+func _awnings() -> void:
+	var mat: Material = null
+	var n := 0
+	for node in L.find_children("*", "MultiMeshInstance3D", true, false):
+		var mmi := node as MultiMeshInstance3D
+		var mm := mmi.multimesh
+		if mm == null or not (mm.mesh is BoxMesh): continue
+		var sm := mmi.material_override as StandardMaterial3D
+		if sm == null: sm = mm.mesh.surface_get_material(0) as StandardMaterial3D
+		if sm == null or sm.albedo_color.get_luminance() < 0.75: continue
+		var awning := false
+		for i in mini(mm.instance_count, 40):
+			var b := mm.get_instance_transform(i).basis
+			if absf(b.z.length() - 2.5) < 0.05 and absf(b.y.length() - 0.05) < 0.02: awning = true; break
+		if not awning: continue
+		if mat == null: mat = M.cloth(Color(0.93, 0.76, 0.5))
+		mmi.material_override = mat; n += 1
+	_p("awning cream stripes recoloured %d" % n)
 
 # ------------------------------------------------------------ blank banners on posts
 func _banners() -> void:
@@ -94,6 +149,10 @@ func _turbine() -> void:
 	var ss := L.get_world_3d().direct_space_state
 	var own: Array = []
 	for c in tb.find_children("*", "CollisionObject3D", true, false): own.append((c as CollisionObject3D).get_rid())
+	# fixed spot (world), found by the search below on the first run and kept: the floor check is only a safety net
+	if _spot_ok(ss, FIXED, t0.y, own):
+		tb.global_position = Vector3(FIXED.x, t0.y, FIXED.z)
+		_p("turbine moved from %s to the fixed spot %s" % [t0.snapped(Vector3(.1, .1, .1)), FIXED]); return
 	for k in [4.0, 5.0, 6.0, 7.5, 9.0]:
 		for ang in [0.0, 0.5, -0.5, 1.0, -1.0]:
 			var p: Vector3 = t0 + away.rotated(Vector3.UP, ang) * k
