@@ -24,6 +24,7 @@ extends Node
 const Device := preload("res://scripts/device.gd")
 const LH := preload("res://scripts/level/cam146/lens_hide.gd")
 const Guard := preload("res://scripts/level/cam188/lens_guard.gd")
+const P193 := preload("res://scripts/level/perf193/perf193.gd")
 const MAX_HID := 10
 const HOLD := 0.6
 const REACH := 4.6
@@ -188,8 +189,8 @@ func _process(dt: float) -> void:
 	var dv := lens.distance_to(vc)
 	_hit.clear()
 	var dirs_ready := false
-	for u in _units:
-		var bx: AABB = _box(u)
+	for u in (P193.near_units(_units, lens, NEAR) if P193.ON else _units):   # perf193: only the units near the lens
+		var bx: AABB = P193.unit_box(u) if P193.ON else _box(u)
 		u.box = bx
 		if bx.size == Vector3.ZERO or not bx.grow(NEAR).has_point(lens): continue
 		var key := _key(u)

@@ -12,6 +12,7 @@ extends Node
 
 const Device := preload("res://scripts/device.gd")
 const LH := preload("res://scripts/level/cam146/lens_hide.gd")
+const P193 := preload("res://scripts/level/perf193/perf193.gd")
 const MAX_HID := 12
 const HOLD := 0.5
 const CRATE_NEAR := 3.3
@@ -75,7 +76,7 @@ func _process(dt: float) -> void:
 		var held: bool = d < CRATE_FAR and e.ms.size() > 0 and hid.has((e.ms[0] as Object).get_instance_id())
 		if near or held:
 			for m in e.ms: if is_instance_valid(m): _want(m, "crate", near)
-	for m in _react:
+	for m in (P193.near("cam160", _react, lens, 16.0) if P193.ON else _react):   # perf193: only the props near the lens
 		if not is_instance_valid(m): continue
 		var mi := m as MeshInstance3D
 		if mi.layers == 0 and not hid.has(mi.get_instance_id()): continue
