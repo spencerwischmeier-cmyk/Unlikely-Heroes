@@ -204,12 +204,11 @@ func say(id: String, interrupt := false) -> float:
 	return Snd.voice(id, interrupt)
 
 func save() -> void:
-	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
-	if f: f.store_string(JSON.stringify(data, "\t"))
+	preload("res://scripts/level/save207/save207.gd").write(SAVE_PATH, data)     # save207: side file + swap, wallet as of a quit now
 
 func load_save() -> bool:
 	if not FileAccess.file_exists(SAVE_PATH): return false
-	var d = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
+	var d = preload("res://scripts/level/save207/save207.gd").read(SAVE_PATH)     # save207: old / cut-short saves mended
 	if d is Dictionary:
 		for k in d: data[k] = d[k]
 		return true
