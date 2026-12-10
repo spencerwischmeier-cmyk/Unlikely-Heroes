@@ -203,7 +203,8 @@ func _process(dt: float) -> void:
 		var n0: Node3D = it.n
 		if (it.pos as Vector3).distance_to(pp) > ACT: continue
 		it.sh = move_toward(it.get("sh", 1.0), 0.0 if _near_bot(it.pos, 18.0) else 1.0, dt * 2.5)
-		n0.scale = Vector3.ONE * maxf(it.sh, 0.01)
+		var sc := Vector3.ONE * maxf(it.sh, 0.01)
+		if n0.scale != sc: n0.scale = sc   # perf193: no transform update (and child notifications) when nothing changed
 		if it.sh < 0.03: n0.visible = false
 	for it in gated:
 		var n: Node3D = it.n

@@ -8,6 +8,7 @@ extends Node
 ##   --qa-ko=<drum|gate|job>   knocked out mid set piece / mid side job: the run resets, its loops stop,
 ##                   input and time scale come back
 ##   --qa-gate-hazards  a fuel can used up in HOLD THE GATE is back for the next try / wave
+## gal191: the job these use is the Pop-Up Gallery with --no-gal191, else the Scrapline Sprint (a stand-in run for --qa-tip-job)
 ##   --qa-tip-job   (with --liberate=docks) no grateful-citizen tip walks into the Pop-Up Gallery while it runs
 ##   --qa-restart-job  pause menu > Restart from checkpoint during the Pop-Up Gallery calls the job off
 ##   --qa-boss-ko   (with --story-from=yard --at=arena) knocked out three times in the Crane Bot fight: the fight,
@@ -155,19 +156,23 @@ func _ko(which: String) -> void:
 	var knock := _sys("Knockout")
 	if which == "job":
 		var jobs := _sys("SideJobs")
-		await _until(func(): return jobs.popups.size() > 0, 5.0)
-		var pad: Vector3 = jobs.pads.gallery.pos
+		var jid := _job_id(jobs)
+		await _until(func(): return jobs.pads.has(jid) and (jid != "gallery" or jobs.popups.size() > 0), 5.0)
+		var pad: Vector3 = jobs.pads[jid].pos
 		Game.player.respawn_pos = pad + Vector3(0, 0.3, 0); Game.player.respawn()
 		await _wait(0.3)
-		jobs._start("gallery"); jobs.run.phase = "go"; jobs.run.next_pop = 0.0
+		jobs._start(jid); jobs.run.phase = "go"
+		if jid == "gallery": jobs.run.next_pop = 0.0
 		await _wait(1.0)
-		_check(jobs.popups.any(func(q): return q.want > 0.5), "a pop-up is up")
+		if jid == "gallery": _check(jobs.popups.any(func(q): return q.want > 0.5), "a pop-up is up")
+		else: _check(not jobs.run.is_empty(), "the %s job is running" % jid)
 		_knock_out()
 		await _until(func(): return knock.busy, 2.0)
 		await _until(func(): return not knock.busy, 5.0)
 		_check(jobs.run.is_empty(), "job called off")
 		await _wait(1.0)
-		_check(jobs.popups.all(func(q): return q.want < 0.5), "pop-ups folded away")
+		if jid == "gallery": _check(jobs.popups.all(func(q): return q.want < 0.5), "pop-ups folded away")
+		else: _check(jobs.rings.all(func(r): return not r.visible), "course rings put away")
 	else:
 		var zid: String = { drum = "sp_drum", gate = "yard_gate" }.get(which, "")
 		var z: Dictionary = sp._goto_zone(zid)
@@ -194,20 +199,30 @@ func _ko(which: String) -> void:
 	_check(is_equal_approx(Engine.time_scale, 1.0), "time scale back to 1 (%.2f)" % Engine.time_scale)
 	_check(Game.combat.hull == Game.combat.max_hull, "hull full after revive")
 
+## gal191: the side job these tests run is the Pop-Up Gallery with --no-gal191, else the Scrapline Sprint (level 1's gallery is off)
+func _job_id(jobs: Node) -> String:
+	return "gallery" if jobs.enabled("gallery") else "sprint"
+
+## keep a running job on while Vesk stands still (no pop-ups / the sprint clock never runs out)
+func _job_hold(jobs: Node, jid: String) -> void:
+	if jid == "gallery": jobs.run.next_pop = 99.0
+	else: jobs.run.t = 0.0
+
 # ---------------------------------------------------------------- wayfinding vs a side job
 func _job_wayfind() -> void:
 	var jobs := _sys("SideJobs")
 	var wf := _sys("Wayfinding")
-	await _until(func(): return jobs.popups.size() > 0, 5.0)
+	var jid := _job_id(jobs)
+	await _until(func(): return jobs.pads.has(jid) and (jid != "gallery" or jobs.popups.size() > 0), 5.0)
 	_check(wf.target() != null, "a story goal outside the job")
-	var pad: Vector3 = jobs.pads.gallery.pos
+	var pad: Vector3 = jobs.pads[jid].pos
 	Game.player.respawn_pos = pad + Vector3(0, 0.3, 0); Game.player.respawn()
 	await _wait(0.5)
-	jobs._start("gallery"); jobs.run.phase = "go"
+	jobs._start(jid); jobs.run.phase = "go"
 	var latched := false; var glanced := 0.0
 	var end := Time.get_ticks_msec() + 10000
 	while Time.get_ticks_msec() < end and not jobs.run.is_empty():
-		jobs.run.next_pop = 99.0
+		_job_hold(jobs, jid)
 		latched = latched or wf.hud_latch; glanced = maxf(glanced, float(wf.glance))
 		await get_tree().physics_frame
 	_check(not jobs.run.is_empty(), "job still on after 10 s standing still")
@@ -299,12 +314,13 @@ func _boss_ko() -> void:
 # ---------------------------------------------------------------- Restart from checkpoint mid job
 func _restart_job() -> void:
 	var jobs := _sys("SideJobs")
-	await _until(func(): return jobs.popups.size() > 0, 5.0)
-	var pad: Vector3 = jobs.pads.gallery.pos
+	var jid := _job_id(jobs)
+	await _until(func(): return jobs.pads.has(jid) and (jid != "gallery" or jobs.popups.size() > 0), 5.0)
+	var pad: Vector3 = jobs.pads[jid].pos
 	Game.player.respawn_pos = pad + Vector3(0, 0.3, 0); Game.player.respawn()
 	await _wait(0.3)
-	Game.player.respawn_pos = pad + Vector3(6, 0.3, 0)      # a checkpoint close by (inside the job's 30 m leash)
-	jobs._start("gallery"); jobs.run.phase = "go"
+	Game.player.respawn_pos = pad + Vector3(6, 0.3, 0)      # a checkpoint close by (inside the job's leash)
+	jobs._start(jid); jobs.run.phase = "go"
 	await _wait(1.0)
 	_sys("Menus").open_pause(); await _wait(0.2)
 	_sys("Menus")._restart_checkpoint()
@@ -318,16 +334,19 @@ func _tip_job() -> void:
 	if P32.on("tests") and not Array(args).any(func(a): return a.begins_with("--liberate=")):
 		await _until(func(): return lib.crowd != null and lib.crowd.get("ready_") == true, 20.0)
 		if not lib.lib.has("docks"): lib._liberate("docks", false)      # (as --liberate=docks)
-	await _until(func(): return lib.lib.has("docks") and jobs.popups.size() > 0 and lib.crowd != null and lib.crowd.get("ready_") == true, 20.0)
+	var gal: bool = jobs.enabled("gallery")
+	await _until(func(): return lib.lib.has("docks") and (jobs.popups.size() > 0 or not gal) and lib.crowd != null and lib.crowd.get("ready_") == true, 20.0)
 	_check(lib.lib.has("docks"), "docks liberated")
-	var pad: Vector3 = jobs.pads.gallery.pos
+	# (gallery off in level 1: a stand-in run, which no job code ticks, parked where the gallery pad was in the docks)
+	var pad: Vector3 = jobs.pads.gallery.pos if gal else jobs.lay.gallery.pad
 	Game.player.respawn_pos = pad + Vector3(0, 0.3, 0); Game.player.respawn()
 	await _wait(9.0)      # (a tip waits 8 s after the area is freed)
-	jobs._start("gallery"); jobs.run.phase = "go"
+	if gal: jobs._start("gallery"); jobs.run.phase = "go"
+	else: jobs.run = { id = "qa_hold", phase = "go", t = 0.0 }
 	var tipped := false
 	var end := Time.get_ticks_msec() + 14000
 	while Time.get_ticks_msec() < end and not jobs.run.is_empty():
-		jobs.run.next_pop = 99.0     # (no pop-ups: the run just stays on)
+		if gal: jobs.run.next_pop = 99.0     # (no pop-ups: the run just stays on)
 		if not lib.tipping.is_empty(): tipped = true
 		await get_tree().physics_frame
 	_check(not tipped, "no tip started during the gallery run")

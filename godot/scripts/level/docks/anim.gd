@@ -20,6 +20,8 @@ var powerlines: Array = [] # { mat: StandardMaterial3D, turbine: int, on: bool }
 var triggers: Array = []   # { box: AABB, fn: Callable, done: bool } one-shot (voice lines on entering a spot)
 var horns: Array = []      # { player: AudioStreamPlayer3D, every: float, t: float }
 var t := 0.0
+const P193 := preload("res://scripts/level/perf193/perf193.gd")
+var _sdt := 0.0   # perf193: spinner time saved up between drawn frames
 
 func _physics_process(dt: float) -> void:
 	t += dt
@@ -61,9 +63,12 @@ func _physics_process(dt: float) -> void:
 		var fw := q2 - q
 		if fw.length_squared() > 1e-4:
 			n.rotation.y = lerp_angle(n.rotation.y, atan2(fw.x, fw.z) + l.get("yaw_off", 0.0), 1.0 - exp(-6.0 * dt))
+	var vis := P193.first_step(get_instance_id())   # perf193: visual-only parts once per drawn frame
 	for bk in blinkers:
+		if not vis: break
 		var ph: float = fposmod(t / bk.period + bk.ph, 1.0)
-		bk.mat.emission_energy_multiplier = bk.peak if ph < bk.on else bk.low
+		var e: float = bk.peak if ph < bk.on else bk.low
+		if not P193.ON or bk.mat.emission_energy_multiplier != e: bk.mat.emission_energy_multiplier = e   # perf193: write only on a change
 	if not powerlines.is_empty() and Game.level:
 		var tbs: Array = Game.level.get("turbines")
 		for pl in powerlines:
@@ -91,8 +96,7 @@ func _physics_process(dt: float) -> void:
 	for s in sprockets:
 		if s.taken: continue
 		var n: Node3D = s.node
-		n.rotation.y = t * 2.4 + s.pos.x
-		n.position.y = s.pos.y + sin(t * 2.0 + s.pos.z) * 0.12
+		if vis: n.rotation.y = t * 2.4 + s.pos.x; n.position.y = s.pos.y + sin(t * 2.0 + s.pos.z) * 0.12
 		if lp.distance_to(s.pos + Vector3(0, -0.4, 0)) < 1.3:
 			s.taken = true
 			Game.add_nuts(s.value)
@@ -102,11 +106,12 @@ func _physics_process(dt: float) -> void:
 			tw.tween_property(n, "scale", Vector3.ONE * 0.05, 0.25)
 			tw.chain().tween_callback(n.queue_free)
 	for ln in lanes:
+		if not vis: ln.u = fposmod(ln.u + ln.speed * dt / ln.len, 1.0); continue
 		ln.u = fposmod(ln.u + ln.speed * dt / ln.len, 1.0)
 		var pos: Vector3 = ln.a.lerp(ln.b, ln.u)
 		pos.y += sin(t * 0.4 + ln.bob) * 1.5
 		ln.node.position = pos
-	for f in flocks:
+	for f in (flocks if vis else []):
 		var a: float = t * f.w + f.ph
 		var c: Vector3 = f.c + Vector3(cos(a) * f.r.x, sin(a * 2.0) * f.h, sin(a) * f.r.y)
 		var a2: float = a + 0.05
@@ -114,8 +119,10 @@ func _physics_process(dt: float) -> void:
 		f.node.position = c
 		var fw := c2 - c
 		f.node.rotation.y = atan2(fw.x, fw.z)
-	for sp in spinners:
-		sp.node.rotate_object_local(sp.axis, sp.speed * dt)
+	_sdt += dt
+	for sp in (spinners if vis else []):
+		sp.node.rotate_object_local(sp.axis, sp.speed * _sdt)
+	if vis: _sdt = 0.0
 	for bb in bobbers:
 		bb.node.position = bb.base + Vector3(0, sin(t * bb.w + bb.ph) * bb.amp, 0)
 		bb.node.rotation.z = sin(t * bb.w * 0.7 + bb.ph) * bb.roll

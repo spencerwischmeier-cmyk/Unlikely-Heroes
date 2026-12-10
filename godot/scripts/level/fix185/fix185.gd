@@ -66,10 +66,12 @@ func _enter_tree() -> void:
 func _run() -> void:
 	while Game.level == null or Game.player == null: await get_tree().process_frame
 	for i in 30: await get_tree().process_frame
+	if not is_inside_tree() or not is_instance_valid(Game.level): return
 	_gate_closed()
 	# the sign_mounts posts appear on physics frame 2+: keep sweeping for ~8 s
 	var t := 0.0
 	while t < 8.0:
+		if not is_inside_tree() or Game.level == null or not is_instance_valid(Game.level): return   # quit to title mid-sweep
 		_sweep_posts()
 		_gantry_boards()
 		await get_tree().create_timer(0.5).timeout

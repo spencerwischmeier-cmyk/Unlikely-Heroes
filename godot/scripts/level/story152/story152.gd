@@ -36,5 +36,6 @@ static func _of_scene(o: Object) -> bool:
 	for p in o.get_property_list():
 		if not (int(p.usage) & PROPERTY_USAGE_SCRIPT_VARIABLE): continue
 		var v = o.get(p.name)
+		if typeof(v) == TYPE_OBJECT and not is_instance_valid(v): return true     # save207: holds a node already freed (an old scene's)
 		if v is Node and (v == Game.main or Game.main.is_ancestor_of(v)): return true
 	return false

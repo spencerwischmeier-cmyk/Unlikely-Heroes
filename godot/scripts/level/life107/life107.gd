@@ -18,6 +18,7 @@ extends Node3D
 
 const Device := preload("res://scripts/device.gd")
 const Mod := preload("res://scripts/level/life107/life107_mod.gd")
+const P193 := preload("res://scripts/level/perf193/perf193.gd")
 ## ground speed (m/s, for a person of scale 1) at which each walking clip plays at speed_scale 1 with no foot slide
 const REFS := {"run": 5.0, "run2": 4.8, "carry": 1.96, "sneak": 1.5}
 const LOOPS := ["idle", "look", "run", "run2", "carry", "sneak"]
@@ -105,6 +106,8 @@ func _process(dt: float) -> void:
 	for r in rigs:
 		if not is_instance_valid(r.n):
 			continue
+		if P193.ON and r.get("p193s", 0) > 0:   # perf193: well out of range, look again in a few frames
+			r.p193s -= 1; continue
 		var n: Node3D = r.n
 		if not n.is_inside_tree() or not n.visible:
 			continue
@@ -114,6 +117,7 @@ func _process(dt: float) -> void:
 		r.d = d2
 		if d2 > far_r * far_r or absf(gp.y - pp.y) > 25.0:
 			_sleep(r)
+			if P193.ON and d2 > (far_r + 12.0) * (far_r + 12.0): r.p193s = 4 + (Engine.get_process_frames() + int(n.get_instance_id())) % 4
 			continue
 		_step(r, dt, pp, bots)
 	# drop records of freed people now and then
