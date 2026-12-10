@@ -109,7 +109,7 @@ func clear_line(a: Vector3, b: Vector3, r := 1.0, max_size := 30.0) -> Array:
 	var ab_len := a.distance_to(b)
 	if ab_len < 0.1: return out
 	for n in _kept:
-		if not is_instance_valid(n) or not n.visible: continue
+		if not is_instance_valid(n) or not n.visible or not n.is_inside_tree(): continue   # quit221
 		var bb := AABB(n.global_position, Vector3.ZERO)
 		if n is VisualInstance3D: bb = n.global_transform * (n as VisualInstance3D).get_aabb()
 		if bb.size.length() > max_size: continue
