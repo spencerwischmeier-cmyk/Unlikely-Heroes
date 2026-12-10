@@ -107,6 +107,9 @@ func gust_named(n: String) -> Dictionary:
 		if g.name == n: return g
 	return {}
 
+const P193 := preload("res://scripts/level/perf193/perf193.gd")
+var _p193_gust := -1.0
+
 func _wind(dt: float) -> void:
 	var p: CharacterBody3D = Game.player
 	flag_gust = 0.0
@@ -128,7 +131,9 @@ func _wind(dt: float) -> void:
 		p.move_and_collide(g.dir * g.power * a * dt)
 		if not gust_said and a > 0.9:
 			gust_said = true; Game.say("sky_mast_gust_1"); Game.say("sky_mast_gust_2")
-	for m: ShaderMaterial in flag_mats: m.set_shader_parameter("gust", flag_gust)
+	if flag_gust != _p193_gust or not P193.ON:   # perf193: the flags' shader parameter only when it changes
+		_p193_gust = flag_gust
+		for m: ShaderMaterial in flag_mats: m.set_shader_parameter("gust", flag_gust)
 	for s in socks:
 		var a: float = 0.35
 		var g := gust_named(s.gust)

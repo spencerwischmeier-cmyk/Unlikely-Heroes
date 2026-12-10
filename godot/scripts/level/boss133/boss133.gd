@@ -19,6 +19,8 @@ var steam_t := 0.0
 var steam_at := Vector3.ZERO
 var steam_cd := 0.0
 var scale_n := 1.0
+var _seek := 0.0   # perf193: look for the boss 4x a second, not every physics step
+const P193 := preload("res://scripts/level/perf193/perf193.gd")
 
 func _ready() -> void:
 	if Device.tier() == "phone": scale_n = 0.5
@@ -26,6 +28,9 @@ func _ready() -> void:
 func _physics_process(dt: float) -> void:
 	if boss == null or not is_instance_valid(boss):
 		boss = null
+		_seek -= dt
+		if P193.ON and _seek > 0.0: _steam(dt); return
+		_seek = 0.25
 		for b in get_tree().get_nodes_in_group("targets"):
 			var sc: Script = b.get_script()
 			if sc and sc.resource_path.ends_with("cranebot.gd"): boss = b

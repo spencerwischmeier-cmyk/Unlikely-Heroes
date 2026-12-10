@@ -1,5 +1,5 @@
 extends Node
-## Side jobs: five optional challenges that make wandering off the story path worth it. The layout (where each
+## Side jobs: optional challenges (four in level 1, five in the catalogue) that make wandering off the story path worth it. The layout (where each
 ## lives) comes from scripts/level/areas/w_side_jobs.gd through the level's "side_jobs" meta; this node builds
 ## the moving parts, runs them, draws a small HUD card while one is on, pays out and saves.
 ##   sprint   SCRAPLINE SPRINT  stand on the pad at Scrapline Halt: 3-2-1-GO, up the ramp, down the overhead cable
@@ -13,6 +13,8 @@ extends Node
 ##                              8 hits clears it, all 12 wins the washer.
 ##   stamps   STAMP SLAM        five press stamps in the Sorting Works: air-slam each one. The clock starts on the
 ##                              first; all five inside PAR clears it, inside GOLD wins the washer.
+## gal191: the gallery is switched OFF in level 1 (rosters/skyharbor.gd SIDE_JOBS; `--no-gal191` brings it back): four jobs
+## are left and every list and count (menu rows, SIDE JOBS x/4, washers) skips it. Its code stays for a later level.
 ## A run never starts while a story fight, a cutscene or a menu is up, and a running one is called off if one
 ## starts, if Vesk falls off the world or wanders far from the course. Step back on the pad to try again.
 ## Saved in Game.data.side_jobs = { id: { done, gold, best } } (+ "cams_hit": [index...]). The pause menu's
@@ -50,6 +52,20 @@ const JOBS := [
 	{ id = "stamps", name = "STAMP SLAM", where = "Sorting Works", kind = "time", par = 30.0, gold = 15.0, nuts = 7, icon = "hull",
 		goal = "Air-slam all five press stamps before the shift horn." },
 ]
+## gal191: JOBS is the whole catalogue; the level's rosters/<level>.gd `SIDE_JOBS := { off = [ids] }` leaves some out
+## (Skyharbor: the gallery). `--no-gal191` puts them all back. Use active() / enabled(), not JOBS, for what a level has.
+static func enabled(id: String) -> bool:
+	var args := OS.get_cmdline_user_args()
+	if args.has("--no-gal191"): return true
+	var lv: String = String(Game.data.get("level", "")) if Game.data else ""
+	var path := "res://scripts/level/rosters/" + lv + ".gd"
+	if lv == "" or not ResourceLoader.exists(path): return true
+	var sj = (load(path) as Script).get_script_constant_map().get("SIDE_JOBS", {})
+	return not (sj is Dictionary and (sj.get("off", []) as Array).has(id))
+
+static func active() -> Array:
+	return JOBS.filter(func(j): return enabled(j.id))
+
 ## the voiced takes of LINES (art/voice_new_features.py)
 const LINE_VOICE := {sprint = "dodger_jobSprint_1", cams = "mabbet_cams_1", courier = "courier_hello_1",
 	gallery = "dodger_jobGallery_1", stamps = "vesk_jobStamps_1"}
@@ -114,7 +130,7 @@ static func fmt_time(s: float) -> String:
 static func rows() -> Array:
 	if OS.get_cmdline_user_args().has("--no-challenges"): return []
 	var out := []
-	for j in JOBS:
+	for j in active():
 		var r := record(j.id)
 		var best := ""
 		var target := ""
@@ -135,8 +151,9 @@ static func rows() -> Array:
 
 static func done_count() -> Vector2i:
 	var n := 0
-	for j in JOBS: if record(j.id).get("done", false): n += 1
-	return Vector2i(n, JOBS.size())
+	var act := active()
+	for j in act: if record(j.id).get("done", false): n += 1   # a gallery record in an old save is never counted
+	return Vector2i(n, act.size())
 
 # ---------------------------------------------------------------- setup
 func _ready() -> void:
@@ -147,7 +164,7 @@ func _ready() -> void:
 		if a.begins_with("--traverse") or a.begins_with("--enemy-test") or (a == "--story-auto" and not OS.get_cmdline_user_args().has("--teach-pace")) or a.begins_with("--skirmish-test"): quiet = true
 		if a.begins_with("--challenge-test"):
 			test_on = true
-			test_ids = Array(a.substr(17).split(",", false)) if a.length() > 17 else ["sprint_easy", "abort"] + JOBS.map(func(j): return j.id)
+			test_ids = Array(a.substr(17).split(",", false)) if a.length() > 17 else ["sprint_easy", "abort", "gallery_off"] + active().map(func(j): return j.id)
 	process_physics_priority = -50     # the autopilot presses keys before Vesk reads them
 	lay = Game.level.get_meta("side_jobs")
 	head = HD.head_font(); body = HD.body_font()
@@ -210,12 +227,12 @@ func _floor_at(p: Vector3, from_h := 30.0) -> float:
 func _build() -> void:
 	await get_tree().physics_frame
 	await get_tree().physics_frame
-	for id in ["sprint", "courier", "gallery"]: _pad(id, lay[id].pad)
+	for id in ["sprint", "courier", "gallery"]: if enabled(id): _pad(id, lay[id].pad)
 	_build_rings()
 	_build_cams()
 	_build_npc()
 	_build_drone()
-	_build_gallery()
+	if enabled("gallery"): _build_gallery()
 	_build_stamps()
 	if log_on: print("[jobs] built: %d rings, %d cams, %d pop-ups, %d stamps" % [rings.size(), cams.size(), popups.size(), plates.size()])
 
@@ -564,7 +581,8 @@ func _physics_process(dt: float) -> void:
 	# spy cams swivel, their lamps blink
 	for c in cams:
 		if not c.dead: c.head_n.rotation.y = sin(t * 0.7 + c.phase) * 0.9
-	mats.red.emission_energy_multiplier = 1.0 + 5.0 * float(fmod(t, 1.2) < 0.25)
+	var red_e := 1.0 + 5.0 * float(fmod(t, 1.2) < 0.25)
+	if mats.red.emission_energy_multiplier != red_e: mats.red.emission_energy_multiplier = red_e   # perf193: write on a change only
 	# first-time lines and the stallkeeper
 	near_t -= dt
 	if near_t <= 0.0:
@@ -578,6 +596,7 @@ func _physics_process(dt: float) -> void:
 func _near_lines(pp: Vector3) -> void:
 	var spots := { sprint = lay.sprint.pad, cams = lay.cams.npc, courier = lay.courier.pad, gallery = lay.gallery.pad, stamps = lay.stamps.plates[0] }
 	for id in spots:
+		if not enabled(id): continue
 		var s: Vector3 = spots[id]
 		if Vector2(pp.x - s.x, pp.z - s.z).length() > (7.0 if id != "stamps" else 9.0) or absf(pp.y - s.y) > 4.0: continue
 		var k: String = "hint:job_" + id
@@ -809,7 +828,7 @@ func _draw_card() -> void:
 	if get_tree().paused: return
 	var vp := card.get_viewport_rect().size
 	var cx := vp.x * 0.5
-	if not run.is_empty():
+	if not run.is_empty() and not job(run.id).is_empty():   # (a qa stand-in run has no card)
 		var j := job(run.id)
 		var w := 520.0; var h := 84.0
 		var r := Rect2(cx - w * 0.5, 22, w, h)
@@ -948,7 +967,10 @@ func _test() -> void:
 			"sprint_easy": ok = await _test_sprint(false)
 			"cams": ok = await _test_cams()
 			"courier": ok = await _test_courier()
-			"gallery": ok = await _test_gallery()
+			"gallery":
+				if enabled("gallery"): ok = await _test_gallery()
+				else: ok = await _test_gallery_off()
+			"gallery_off": ok = await _test_gallery_off()
 			"stamps": ok = await _test_stamps()
 			"abort": ok = await _test_abort()
 		auto = {}
@@ -1008,6 +1030,31 @@ func _test_gallery() -> bool:
 	var r := record("gallery")
 	print("   gallery best %s" % r.get("best", "-"))
 	return r.get("gold", false)
+
+## gal191: level 1 has no gallery. The other jobs are all there and nothing of the gallery is left in the world, the menu
+## list, the counts, the pickup list or the hint signs, and a gallery record from an old save is ignored without errors.
+func _test_gallery_off() -> bool:
+	var ids: Array = active().map(func(j): return j.id)
+	var want := ["sprint", "cams", "courier", "stamps"]
+	var ok_ids := enabled("gallery") or ids == want
+	var ok_world: bool = not pads.has("gallery") and popups.is_empty() and pads.has("sprint") and pads.has("courier") and plates.size() == 5
+	var spots: Array = Game.level.get("pickup_spots")
+	var ok_pick: bool = enabled("gallery") or not spots.any(func(s): return str(s.get("id", "")) == "job_gallery")
+	var ok_row: bool = enabled("gallery") or not rows().any(func(r): return r.id == "gallery")
+	var ok_sign := true
+	for n in Game.level.find_children("*", "Label3D", true, false):
+		if "POP-UP" in str((n as Label3D).text).to_upper(): ok_sign = false
+	# an old save that recorded gallery progress
+	var d = Game.data.get("side_jobs", {})
+	if not (d is Dictionary): d = {}
+	var had = d.get("gallery", null)
+	d["gallery"] = { done = true, gold = true, best = 12 }; Game.data["side_jobs"] = d
+	var dc := done_count()
+	var ok_old: bool = enabled("gallery") or (dc.y == 4 and dc.x <= 4 and rows().size() == 4)
+	if had == null: d.erase("gallery")
+	else: d["gallery"] = had
+	print("   gallery off: jobs %s, world %s, pickups %s, menu %s, signs %s, old save %s (%s)" % [ids, ok_world, ok_pick, ok_row, ok_sign, ok_old, dc])
+	return ok_ids and ok_world and ok_pick and ok_row and ok_sign and ok_old
 
 func _test_cams() -> bool:
 	# where each camera ended up (roof / arch / truss / pole), then a hit on each through combat

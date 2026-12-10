@@ -1664,10 +1664,12 @@ func _build_settings_pc() -> void:
 	info_art.mouse_filter = Control.MOUSE_FILTER_IGNORE; card.add_child(info_art)
 	info_art.draw.connect(_draw_info)
 	# footer
-	var back := _button("BACK", _close_settings, "home"); back.position = Vector2(34, 704); back.size = Vector2(270, 60)
+	var back := _button("BACK", _close_settings, "home"); back.position = Vector2(34, 704)
 	back.custom_minimum_size = Vector2(270, 60); card.add_child(back)
-	reset_btn = _button("RESET TAB", _reset_tab, "restart"); reset_btn.position = Vector2(326, 704); reset_btn.size = Vector2(310, 60)
+	back.set_deferred("size", Vector2(270, 60))   # hud202: the 400 px default minimum is only dropped on the next frame, so a size set now stayed 400 wide (BACK ran under RESET TAB)
+	reset_btn = _button("RESET TAB", _reset_tab, "restart"); reset_btn.position = Vector2(326, 704)
 	reset_btn.custom_minimum_size = Vector2(310, 60); card.add_child(reset_btn)
+	reset_btn.set_deferred("size", Vector2(310, 60))
 	var sh := _label(16, Color(0.8, 0.88, 0.95, 0.75), false)
 	sh.position = Vector2(860, 708); sh.size = Vector2(W.x - 860 - 46, 56); sh.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	sh.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; sh.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -1945,7 +1947,7 @@ func _draw_bind(b: Button, row: String, slot: int) -> void:
 		var pc := Pad.code(row)
 		if live:
 			HD.text(b, font, Vector2(r.get_center().x, r.get_center().y + 7), "PRESS", 19, Color(1, 0.85, 0.4, 0.55 + 0.45 * absf(sin(ui_t * 5.0))), 1, 5)
-			b.queue_redraw.call_deferred()
+			if not get_tree().process_frame.is_connected(b.queue_redraw): get_tree().process_frame.connect(b.queue_redraw, CONNECT_ONE_SHOT)   # menus206: a deferred redraw from inside draw looped in one flush (message queue out of memory, crash)
 		elif pc == "": HD.text(b, font, Vector2(r.get_center().x, r.get_center().y + 7), "-", 19, Color(0.7, 0.8, 0.9, 0.5), 1, 5)
 		else: HD.keycap(b, r.get_center(), Pad.token(pc), true)
 		return
@@ -1956,7 +1958,7 @@ func _draw_bind(b: Button, row: String, slot: int) -> void:
 	if live:
 		txt = "PRESS A KEY"
 		col = Color(1, 0.85, 0.4, 0.55 + 0.45 * absf(sin(ui_t * 5.0)))
-		b.queue_redraw.call_deferred()
+		if not get_tree().process_frame.is_connected(b.queue_redraw): get_tree().process_frame.connect(b.queue_redraw, CONNECT_ONE_SHOT)   # menus206: a deferred redraw from inside draw looped in one flush (message queue out of memory, crash)
 	HD.text(b, font, Vector2(r.get_center().x, r.get_center().y + 7), txt, 19, col, 1, 5)
 
 func _sync_binds() -> void:

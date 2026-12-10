@@ -195,6 +195,7 @@ func _locate(pos: Vector3) -> String:
 	for a in AREAS:
 		var d: float = dist.get(a, INF)
 		weights[a] = pow(clampf(1.0 - d / 22.0, 0.0, 1.0), 1.5)
+	if Amb196.on(): Amb196.blend(weights, dist, AREAS)   # amb196: wider, smoother crossfade between the area beds
 	cur_island = best if best_d < 3.0 else ""
 	if best_d < 14.0: return island_area.get(best, "")
 	return ""
@@ -215,6 +216,8 @@ const NAME_SURFACE := [["grass", "grass"], ["lawn", "grass"], ["hedge", "grass"]
 ## ground.gd style index -> footstep set (DECK, JUNK, COBBLE, TERRA, FLAG, PLANKS, TREAD, CONCRETE, CURB, SAND, TIMBER)
 const STYLE_SURFACE := ["metal", "gravel", "stone", "tile", "stone", "wood", "metal", "concrete", "stone", "stone", "wood"]
 const GroundPass := preload("res://scripts/level/ground/ground.gd")
+const Amb196 := preload("res://scripts/level/amb196/amb196.gd")
+const Step204 := preload("res://scripts/level/step204/step204.gd")   # step204 (`--no-step204`)
 var floor_steps := not OS.get_cmdline_user_args().has("--no-floor-steps")
 var ground_mat := {}        # floor material -> footstep set
 var ground_mats_t := 0.0
@@ -260,6 +263,8 @@ func _surface_by_ray() -> String:
 func surface() -> String:
 	if not _level_ok(): return "metal"
 	if Game.player.get("riding"): return "metal"
+	var s204 := Step204.surface_at(Game.player)   # step204: the floor's own look first (sibling meshes, ground styles)
+	if s204 != "": return s204
 	var by_ray := _surface_by_ray()
 	if by_ray != "": return by_ray
 	if cur_island == "": return "metal"
@@ -426,7 +431,7 @@ func _ensure_beds() -> void:
 
 func _update_beds(dt: float) -> void:
 	_ensure_beds()
-	var quiet := 0.35 if combat else 0.0     # beds sit back during fights
+	var quiet := Amb196.quiet(self, combat, dt)     # beds sit back during fights (amb196: eased in and out)
 	for a in beds:
 		var p: AudioStreamPlayer = beds[a]
 		var w: float = weights.get(a, 0.0)
