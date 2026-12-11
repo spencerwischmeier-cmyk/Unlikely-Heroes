@@ -1,0 +1,177 @@
+extends Node
+## soak258: long-session soak (`--soak258[=<game minutes>]`, default 60; headless, with --story-auto). Lives on the
+## tree root, so it outlasts a quit-to-title + Continue (the scene reloads under it). It drives the session:
+##   - story-auto runs the level up to the boss (story.gd stops there);
+##   - then free roam: Vesk is moved to the next story zone every ROAM_EVERY s, a small fight (rollers and a hornet)
+##     spawns by him every FIGHT_EVERY s and whatever is left of it is destroyed FIGHT_LEN s later;
+##   - Vesk is knocked down (hull to 0: downed / revive) every DIE_EVERY s;
+##   - every CONTINUE_EVERY s: quit to title (saves) and Continue (the scene reloads, autoloads stay).
+## Every SAMPLE s (game time) it logs: objects, resources, nodes, orphan nodes, static memory, frame time (game ms
+## per frame, process ms), audio players (and playing), particle emitters (and emitting), Timer nodes, live tweens,
+## and per-kind node counts (class + script/name); at each 10 min mark the kinds that grew the most since 2 min.
+## At the end: the table at 0/10/30/60 min, the growth list and Godot's orphan list. `--soak258-drive=0` only logs.
+
+const SAMPLE := 30.0
+const ROAM_EVERY := 20.0
+const FIGHT_EVERY := 75.0
+const FIGHT_LEN := 25.0
+const DIE_EVERY := 240.0
+var CONTINUE_EVERY := 720.0
+
+var minutes := 60.0
+var drive := true
+var t := 0.0
+var since := { sample = 0.0, roam = 0.0, fight = 0.0, die = 0.0, cont = 0.0 }
+var rows: Array = []
+var base_kinds := {}
+var last_kinds := {}
+var frames := 0
+var frame_ms := 0.0
+var _fight: Array = []
+var _fight_t := -1.0
+var _zone_i := 0
+var _reloads := 0
+var _deaths := 0
+var _fights := 0
+var _done := false
+var _a := OS.get_cmdline_user_args()
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	for a in _a:
+		if a.begins_with("--soak258="): minutes = float(a.substr(10))
+		if a == "--soak258-drive=0": drive = false
+		if a.begins_with("--soak258-cont="): CONTINUE_EVERY = float(a.substr(15))
+	print("[soak258] start: %.0f game minutes, drive %s" % [minutes, drive])
+
+func _process(dt: float) -> void:
+	if _done: return
+	var gdt := dt
+	t += gdt
+	frames += 1
+	frame_ms += Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
+	for k in since: since[k] += gdt
+	if since.sample >= SAMPLE or rows.is_empty():
+		since.sample = 0.0
+		_sample()
+	if drive: _drive()
+	if t >= minutes * 60.0: _finish()
+
+func _story() -> Node:
+	return Game.story if Game.story and is_instance_valid(Game.story) else null
+
+func _drive() -> void:
+	if Game.main == null or not is_instance_valid(Game.main) or Game.player == null or not is_instance_valid(Game.player): return
+	var st := _story()
+	var auto_on: bool = st != null and bool(st.get("debug_auto"))
+	if get_tree().paused:
+		# a menu or card is up (nothing else pauses a headless soak): close it like a player would
+		var m: Node = Game.main.get_node_or_null("Menus")
+		if m and m.has_method("_resume"): m.call("_resume")
+		return
+	# fights left over: destroy them after FIGHT_LEN
+	if _fight_t >= 0.0 and t - _fight_t > FIGHT_LEN:
+		for b in _fight: if is_instance_valid(b) and not b.get("dead") and b.has_method("die"): b.die(true)
+		_fight.clear(); _fight_t = -1.0
+	if since.die >= DIE_EVERY:
+		since.die = 0.0
+		if Game.combat and Game.combat.has_method("hurt_player"):
+			Game.combat.hurt_player(999, null, true); _deaths += 1
+			print("[soak258] %.0f s: Vesk knocked down (%d)" % [t, _deaths])
+	if since.cont >= CONTINUE_EVERY:
+		since.cont = 0.0
+		_continue()
+		return
+	if auto_on and t < 25.0 * 60.0: return     # story-auto is playing the level
+	if since.roam >= ROAM_EVERY and st:
+		since.roam = 0.0
+		var zs: Array = st.get("zones")
+		if not zs.is_empty():
+			_zone_i = (_zone_i + 1) % zs.size()
+			var z: Dictionary = zs[_zone_i]
+			if z.has("rect"):
+				var c: Vector2 = (z.rect as Rect2).get_center()
+				Game.player.global_position = Vector3(c.x, float(z.get("y", 0.0)) + 0.3, c.y); Game.player.velocity = Vector3.ZERO
+	if since.fight >= FIGHT_EVERY and _fight_t < 0.0:
+		since.fight = 0.0
+		var p: Vector3 = Game.player.global_position
+		for i in 3:
+			var kind := "hornet" if i == 2 else "roller"
+			var b: Node3D = Game.main.spawn_bot(kind, p + Vector3(randf_range(-8, 8), 0.5, randf_range(-8, 8)))
+			if b: _fight.append(b)
+		_fight_t = t; _fights += 1
+
+func _continue() -> void:
+	var m: Node = Game.main.get_node_or_null("Menus") if Game.main else null
+	if m == null or not m.has_method("_quit_to_title"): return
+	_reloads += 1
+	print("[soak258] %.0f s: quit to title + Continue (%d)" % [t, _reloads])
+	_fight.clear(); _fight_t = -1.0
+	m.call("_quit_to_title")
+	for i in 6: await get_tree().process_frame
+	var m2: Node = Game.main.get_node_or_null("Menus") if Game.main and is_instance_valid(Game.main) else null
+	if m2 and m2.has_method("_start"): m2.call("_start", true)
+
+func _kind(n: Node) -> String:
+	var s: Script = n.get_script()
+	var nm := String(n.name)
+	if nm.begins_with("@"): nm = ""
+	nm = nm.rstrip("0123456789_")
+	var p := n.get_parent()
+	var pn := String(p.name).rstrip("0123456789_") if p else ""
+	if pn.begins_with("@"): pn = "@"
+	return "%s:%s%s<%s" % [n.get_class(), (String(s.resource_path).get_file() + " ") if s else "", nm, pn]
+
+func _sample() -> void:
+	var kinds := {}
+	var audio := 0; var playing := 0; var parts := 0; var emitting := 0; var timers := 0
+	var st: Array = [get_tree().root]
+	while not st.is_empty():
+		var n: Node = st.pop_back()
+		for c in n.get_children(): st.append(c)
+		var k := _kind(n)
+		kinds[k] = int(kinds.get(k, 0)) + 1
+		if n is AudioStreamPlayer or n is AudioStreamPlayer2D or n is AudioStreamPlayer3D:
+			audio += 1
+			if n.get("playing"): playing += 1
+		elif n is GPUParticles3D or n is CPUParticles3D:
+			parts += 1
+			if n.get("emitting"): emitting += 1
+		elif n is Timer: timers += 1
+	var row := {
+		t = t, objects = int(Performance.get_monitor(Performance.OBJECT_COUNT)), resources = int(Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT)),
+		nodes = int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)), orphans = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)),
+		mem_mb = Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, frame_ms = frame_ms / maxf(1.0, frames),
+		audio = audio, playing = playing, parts = parts, emitting = emitting, timers = timers, tweens = get_tree().get_processed_tweens().size(),
+		reloads = _reloads, deaths = _deaths, fights = _fights }
+	frames = 0; frame_ms = 0.0
+	rows.append(row)
+	print("[soak258] %5.1f min  obj %d  res %d  nodes %d  orphans %d  mem %.0f MB  proc %.2f ms  audio %d (%d on)  particles %d (%d on)  timers %d  tweens %d  reloads %d deaths %d fights %d" % [t / 60.0, row.objects, row.resources, row.nodes, row.orphans, row.mem_mb, row.frame_ms, audio, playing, parts, emitting, timers, row.tweens, _reloads, _deaths, _fights])
+	if base_kinds.is_empty() and t >= 120.0: base_kinds = kinds
+	last_kinds = kinds
+	if not base_kinds.is_empty() and int(t / 60.0) % 10 == 0 and fmod(t, 600.0) < SAMPLE: _growth("%.0f min" % (t / 60.0))
+
+func _growth(tag: String) -> void:
+	var d := []
+	for k in last_kinds:
+		var g := int(last_kinds[k]) - int(base_kinds.get(k, 0))
+		if g >= 5: d.append([g, k])
+	d.sort_custom(func(a, b): return a[0] > b[0])
+	print("[soak258] growth since 2 min at %s (top 20):" % tag)
+	for e in d.slice(0, 20): print("[soak258]   +%d  %s" % e)
+
+func _finish() -> void:
+	_done = true
+	_growth("end")
+	print("[soak258] TABLE min | objects | resources | nodes | orphans | static MB | proc ms | audio (on) | particles (on) | timers | tweens")
+	for want in [0.0, 2.0, 10.0, 20.0, 30.0, 45.0, 60.0, minutes]:
+		var best = null
+		for r in rows: if best == null or absf(r.t / 60.0 - want) < absf(best.t / 60.0 - want): best = r
+		if best and absf(best.t / 60.0 - want) < 1.0:
+			print("[soak258] TABLE %.0f | %d | %d | %d | %d | %.0f | %.2f | %d (%d) | %d (%d) | %d | %d" % [best.t / 60.0, best.objects, best.resources, best.nodes, best.orphans, best.mem_mb, best.frame_ms, best.audio, best.playing, best.parts, best.emitting, best.timers, best.tweens])
+	var ids := Node.get_orphan_node_ids()
+	print("[soak258] orphan nodes: %d" % ids.size())
+	for id in ids.slice(0, 40):
+		var o := instance_from_id(id) as Node
+		if o: print("[soak258]   orphan %s '%s' script %s text '%s' children %d" % [o.get_class(), o.name, (o.get_script() as Script).resource_path if o.get_script() else "-", String(o.get("text")) if "text" in o else "", o.get_child_count()])
+	get_tree().quit()

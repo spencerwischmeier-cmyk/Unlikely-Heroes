@@ -142,6 +142,8 @@ var t := 0.0
 
 ## Kept for callers that still poke at the old label (e.g. tests).
 var obj_label: Label = Label.new()
+func _notification(what: int) -> void:   # soak258: obj_label never joins the tree, so it was orphaned on every scene reload
+	if what == NOTIFICATION_PREDELETE and is_instance_valid(obj_label): obj_label.free()
 
 # ---------------------------------------------------------------- build
 func _ready() -> void:
