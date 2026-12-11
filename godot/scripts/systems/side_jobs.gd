@@ -185,7 +185,7 @@ func _ready() -> void:
 
 func _mats() -> void:
 	mats.pad = M_glow(GOLD, 2.5)
-	mats.pad_done = M_glow(GREEN, 2.0)
+	mats.pad_done = preload("res://scripts/level/cvd272/cvd272.gd").pad_done(M_glow(GREEN, 2.0))   # cvd272: done pad reads dim
 	mats.ring = M_glow(GOLD, 3.0)
 	mats.ring_dim = M_glow(CYAN, 1.2)
 	mats.dark = _std(Color(0.16, 0.18, 0.22), 0.7, 0.4)

@@ -145,6 +145,7 @@ var outriggers: Array = []
 var rail: Dictionary = {}
 var rail_path: Path3D
 var rail_glow: StandardMaterial3D
+const C272 := preload("res://scripts/level/cvd272/cvd272.gd")
 var crates: Array = []
 # Meshy skin (models/chars/crane_*.glb) over the old primitive build, which stays for hitboxes and pivots
 const ScrapBurst := preload("res://scripts/chars/scrap_burst.gd")
@@ -403,8 +404,8 @@ func _rail_on(on: bool) -> void:
 func _rail_lock(locked: bool) -> void:
 	rail.locked = locked
 	rail_glow.emission = Color(1.0, 0.19, 0.19) if locked else Color(1.0, 0.7, 0.23)
-	if Game.calm(): Game.glow_to(rail_glow, 3.0 if locked else 5.0)
-	else: rail_glow.emission_energy_multiplier = 3.0 if locked else 7.0
+	if Game.calm(): Game.glow_to(rail_glow, C272.lock_e() if locked else 5.0)   # cvd272: locked glows low
+	else: rail_glow.emission_energy_multiplier = C272.lock_e() if locked else 7.0
 
 func _hide() -> void:
 	_clear_quakes(); _alarm_off(); _fan_hide()
