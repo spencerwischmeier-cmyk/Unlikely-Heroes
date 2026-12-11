@@ -226,9 +226,9 @@ var call_cd := {}
 var calls_seen := {}
 const CALLS := {
 	"plated_seen": [["Plated one! Bolts just bounce off. Wrench it, or stomp it!"],
-		["Another tin can. Wrench it!", "Armoured roller! Crack the shell!", "That one's wearing a saucepan. Wrench!"]],
+		["Another tin can. Wrench it!", "Armored roller! Crack the shell!", "That one's wearing a saucepan. Wrench!"]],
 	"plated_crack": [["Shell's off! Now it's just a regular grumpy ball."],
-		["Cracked it!", "Peeled like a tin of beans!", "Ha! No more armour for you."]],
+		["Cracked it!", "Peeled like a tin of beans!", "Ha! No more armor for you."]],
 	"boss_phase2": [["It ripped its own arm off. That's... commitment. Grind the track rail!"], ["Here we go again!"]],
 	"welder_seen": [["Spot Welder! It torches a line across the floor. Hop the bead when it gets to you!"],
 		["Welder! Watch the chalk line!", "Hot bead coming! Hop!", "Sparky's back. Jump!"]],
