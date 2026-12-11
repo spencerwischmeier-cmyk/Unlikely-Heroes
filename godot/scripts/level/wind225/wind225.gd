@@ -11,10 +11,10 @@ extends Node
 ## Nothing new is drawn: the existing sway shaders are given the shared uniform once (their vertex lines are rewritten in
 ## place, exact text; a shader whose text has changed is left as it was and reported). No new nodes, meshes, lights or
 ## instance uniforms, no per-frame work except one global parameter set when it changes (never, unless a test moves it).
-## The sways keep their old size; the lean downwind on top of it is kept small (a few cm). Left out: the route kit's
-## pennant/banner shader (route_life.gd): rewriting it made the pennant strings by the Hive Grove hives vanish in renders.
+## The sways keep their old size; the lean downwind on top of it is kept small (a few cm), so nothing hung on a wall
+## pulls away from it. Banners that fly out along their pole's arm keep their axis and take the gust's strength.
 ## Families (see FAMILIES): life144 cloth/plants/bunting/pennants, life147 lamps/bulbs/tarps, Roof Gardens leaf clumps, grass
-## tufts and kit foliage, terrace kit cloth, Signal Mast pennants and bunting.
+## tufts and kit foliage, terrace kit cloth, route pennants and banners, Signal Mast pennants and bunting.
 ## Phones keep their cheaper static sway (nothing is patched there). `--no-wind225` leaves everything as it was;
 ## `--wind225-log` prints what was patched; `--wind225-scan` lists every swaying shader (wind225_scan.gd);
 ## `--wind225-shots=<prefix>` takes frame strips (wind225_shots.gd).
@@ -87,6 +87,10 @@ const FAMILIES := {
 	"terrace_cloth": [["float k = clamp(-VERTEX.y * 1.4 + 0.15, 0.0, 1.0);"], [
 		["VERTEX.z += s * amp * k * 3.0;\n\tVERTEX.x += sin(TIME * 2.2 + w.z * 1.7) * amp * k;",
 		 "float g225 = w225_g(w);\n\tVERTEX += w225_push(MODEL_MATRIX, (0.3 + 0.75 * s) * amp * k * 2.0 * g225, sin(TIME * 2.2 + w.z * 1.7) * amp * k * g225);"],
+	]],
+	"route_pennant": [["uniform float mode = 0.0;   // 0: hangs down from the origin (pennants), 1: flies out along +X (banners)"], [
+		["VERTEX.z += s * w * (mode < 0.5 ? 0.14 : 0.06);\n\tVERTEX.x += mode < 0.5 ? s * w * 0.04 : 0.0;",
+		 "float g225 = w225_g(o);\n\tif (mode < 0.5) {\n\t\tVERTEX += w225_push(MODEL_MATRIX, (0.15 + s) * w * 0.12 * g225, s * w * 0.03 * g225);\n\t} else {\n\t\tVERTEX.z += s * w * 0.06 * g225;\n\t}"],
 	]],
 	"mast_flag": [["uniform float gust = 0.0;", "uniform vec3 wind = vec3(0.0, 0.0, 1.0);"], [
 		["float w = 0.4 + gust * 1.1;", "float w = 0.4 * w225_g(MODEL_MATRIX[3].xyz) + gust * 1.1;\n\tvec3 wind_l = w225_dir(MODEL_MATRIX);"],
