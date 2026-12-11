@@ -678,8 +678,8 @@ func _build_crane_yard() -> void:
 
 func _define_zones() -> void:
 	# upgrade ids (systems/upgrades.gd) only show once their story gate is done: the kiosks restock
-	shop_spots = [{ pos = Vector3(-15, 0, 42), yaw = PI * 0.5, stock = ["scatter_bloom", "thump_lobber", "hull_plate", "spring_coil", "glide_fins", "ammo_pouch"] },
-		{ pos = Vector3(-10, 0, -66), yaw = PI * 0.5, stock = ["seeker_hive", "spark_wrench", "scrap_magnet", "hull_plate_2", "hull_plate", "ammo_pouch"] }]
+	shop_spots = [{ pos = Vector3(-15, 0, 42), yaw = PI * 0.5, stock = ["scatter_bloom", "thump_lobber", "hull_plate", "spring_coil", "torque_grip", "glide_fins", "ammo_pouch", "heavy_head"] },
+		{ pos = Vector3(-10, 0, -66), yaw = PI * 0.5, stock = ["seeker_hive", "spark_wrench", "scrap_magnet", "hull_plate_2", "ratchet_handle", "heavy_head", "torque_grip", "hull_plate", "ammo_pouch"] }]
 	crate_spots = [
 		Vector3(12, 0, 73), Vector3(13.2, 0, 74.4), Vector3(-5, 0, 73), Vector3(9, 0, 89),            # junkyard
 		Vector3(-18, 0, 18), Vector3(17, 0, 18), Vector3(-8, 0, 44), Vector3(6, 0, 19),              # plaza

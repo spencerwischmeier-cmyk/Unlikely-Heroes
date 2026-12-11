@@ -28,6 +28,13 @@ const ITEMS := {
 		desc = "A charged wrench head. Every bot you whack tops your dash right back up. Swing, zip, swing." },
 	"scrap_magnet": { name = "SCRAP MAGNET", price = 900, kind = "Upgrade", icon = "magnet", color = Color(1.0, 0.45, 0.45), after = "mast",
 		desc = "Pulls sprockets, repair cells and ammo to you from twice as far. Keep it away from your wallet." },
+	# melee202: wrench parts (stats in player/wrench_kit.gd PARTS; the wrench starts slow, these speed it up)
+	"torque_grip": { name = "TORQUE GRIP", price = 700, kind = "Wrench", icon = "wrench_fast", color = Color(1.0, 0.75, 0.3),
+		desc = "A rubber grip with a spring in it. Your wrench is ready to swing again sooner." },
+	"heavy_head": { name = "HEAVY HEAD", price = 1000, kind = "Wrench", icon = "wrench_heavy", color = Color(1.0, 0.55, 0.3), after = "turbines",
+		desc = "A solid lump of foundry iron on the end. Wrench hits and slams land a quarter harder." },
+	"ratchet_handle": { name = "RATCHET HANDLE", price = 1300, kind = "Wrench", icon = "wrench_ratchet", color = Color(1.0, 0.9, 0.45), after = "mast", needs = "torque_grip",
+		desc = "Click-click-WHACK. A ratchet handle cuts the wrench's cool-down again. Fits over the grip." },
 	"hull_plate_2": { name = "HULL PLATE MK II", price = 1500, kind = "Upgrade", icon = "hull", color = Color(0.3, 1.0, 0.85), after = "mast", needs = "hull_plate",
 		desc = "A second plate over the first. One more hull cell. Now 40% more Vesk per Vesk." },
 }
@@ -147,6 +154,25 @@ static func draw_icon(ci: CanvasItem, kind: String, c: Vector2, s: float, col: C
 			ci.draw_circle(h, s * 0.33, Color(col, a), true, -1, true)
 			ci.draw_colored_polygon(PackedVector2Array([h + d * s * 0.05 + n * s * 0.15, h + d * s * 0.5 + n * s * 0.2, h + d * s * 0.5 - n * s * 0.2, h + d * s * 0.05 - n * s * 0.15]), ink)
 			ci.draw_circle(c - d * s * 0.85, s * 0.16, ink, true, -1, true)
+		"wrench_fast", "wrench_heavy", "wrench_ratchet":   # melee202: the wrench with a mark for each part
+			draw_icon(ci, "wrench", c + Vector2(0.12, 0.1) * s, s * 0.85, col, a)
+			match kind:
+				"wrench_fast":   # speed lines trailing the head
+					for k in 3:
+						var y := (-0.75 + k * 0.32) * s
+						ci.draw_line(c + Vector2(-1.0 * s, y), c + Vector2((-0.55 + k * 0.08) * s, y), ink, s * 0.2, true)
+						ci.draw_line(c + Vector2(-1.0 * s, y), c + Vector2((-0.55 + k * 0.08) * s, y), Color(1, 1, 1, a), s * 0.1, true)
+				"wrench_heavy":   # a weight block on the head
+					var r := Rect2(c + Vector2(0.2, -1.05) * s, Vector2(0.75, 0.5) * s)
+					ci.draw_rect(r.grow(s * 0.08), ink); ci.draw_rect(r, Color(0.75, 0.78, 0.85, a))
+				"wrench_ratchet":   # a gear by the handle
+					var g := c + Vector2(-0.6, 0.6) * s
+					ci.draw_circle(g, s * 0.42, ink, true, -1, true)
+					for k in 6:
+						var an := TAU * k / 6.0
+						ci.draw_line(g, g + Vector2(cos(an), sin(an)) * s * 0.4, Color(col, a), s * 0.16, true)
+					ci.draw_circle(g, s * 0.24, Color(col, a), true, -1, true)
+					ci.draw_circle(g, s * 0.1, ink, true, -1, true)
 		"magnet":   # a horseshoe magnet with silver tips
 			ci.draw_arc(c + Vector2(0, 0.1) * s, s * 0.55, 0, PI, 20, ink, s * 0.5, true)
 			ci.draw_arc(c + Vector2(0, 0.1) * s, s * 0.55, 0, PI, 20, Color(col, a), s * 0.34, true)
@@ -191,12 +217,16 @@ func _test() -> void:
 	Game.difficulty = 1
 	apply()
 	Game.data.nuts = 0
+	const WK := preload("res://scripts/player/wrench_kit.gd")
+	var wk0: Dictionary = WK.stats()
 	var base := { hull = c.max_hull, dash = p.dash_cool, glide = p.glide_fall, ammo = c.max_ammo_of("scatter_bloom", 0), magnet = c.magnet }
 	var check := func(ok: bool, what: String) -> void:
 		lines.append("%s %s" % ["PASS" if ok else "FAIL", what])
 	# gates: the late stock is hidden until the story gets there
 	check.call(not available("glide_fins") and not available("spark_wrench") and available("hull_plate"), "gated stock hidden before turbines / mast")
 	check.call(not available("hull_plate_2"), "MK II plate hidden until the first plate is owned")
+	check.call(WK.old() or (is_equal_approx(wk0.cool, WK.BASE.cool) and is_equal_approx(wk0.dmg, 1.0)), "wrench starts slow (%.2f s cool-down)" % wk0.cool)
+	check.call(not available("heavy_head") and not available("ratchet_handle") and available("torque_grip"), "wrench parts: grip on sale at the start, head / ratchet gated")
 	Game.complete("turbines"); Game.complete("mast")
 	check.call(available("glide_fins") and available("spark_wrench"), "restock after turbines / mast")
 	g.open_i = 0
@@ -215,6 +245,8 @@ func _test() -> void:
 			"glide_fins": ok = ok and p.glide_fall < base.glide
 			"ammo_pouch": ok = ok and c.max_ammo_of("scatter_bloom", 0) > base.ammo
 			"spark_wrench": ok = ok and c.wrench_dash
+			"torque_grip", "ratchet_handle": ok = ok and WK.stats().cool < wk0.cool
+			"heavy_head": ok = ok and WK.stats().dmg > wk0.dmg
 			"scrap_magnet": ok = ok and c.magnet > base.magnet
 		check.call(ok, "%s bought for %d and applied" % [id, price(id)])
 	# buying twice does nothing
@@ -230,6 +262,12 @@ func _test() -> void:
 		c.melee(o, Vector3(0, 0, 1))
 		check.call(p.dash_cd <= 0.0, "spark wrench: wrench hit refills the dash")
 	else: lines.append("SKIP spark wrench live hit (no bot in reach)")
+	# melee202: all three wrench parts stack; a find part from a later level can be granted once and stacks on top
+	var wk1: Dictionary = WK.stats()
+	check.call(is_equal_approx(wk1.cool, WK.BASE.cool * 0.78 * 0.72) and is_equal_approx(wk1.dmg, 1.25), "wrench parts stack (%.2f s, x%.2f)" % [wk1.cool, wk1.dmg])
+	check.call(not WK.grant_find("torque_grip") and WK.grant_find("gyro_bearing") and not WK.grant_find("gyro_bearing") and WK.stats().cool < wk1.cool, "later-level find part grants once and stacks")
+	Game.data.unlocked.erase("gyro_bearing")
+	check.call(WK.finds().size() >= 4 and WK.finds().all(func(id): return not ITEMS.has(id)), "find parts never sold in a shop")
 	var hb: int = c.hull_bonus
 	Game.difficulty = 2; apply()
 	check.call(c.hull_bonus == mini(hb, 1), "Spicy takes only one hull plate")

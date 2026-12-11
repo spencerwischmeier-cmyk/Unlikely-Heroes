@@ -1,4 +1,5 @@
 extends CharacterBody3D
+const WrenchKit := preload("res://scripts/player/wrench_kit.gd")
 const Fix65 := preload("res://scripts/level/areas/zz_fix65.gd")
 ## Vesk: runs, jumps (hold for height), double-jumps with the jetpack, glides, dashes, long-jumps out
 ## of a dash, grinds rails, swings from hooks and bounces on pads, steps up low lips and wrench-vaults
@@ -25,6 +26,8 @@ const RELEASE := 0.8
 var cam: Node3D
 var combat: Node3D
 var melee_cd := 0.0
+var melee_nope := 0.0        # melee202: > 0 just after a press that the cool-down swallowed
+var melee_cd_max := 0.0      # melee202: the cool-down the last swing started (the HUD draws melee_cd / this)
 var melee_hit := 0.0
 var combo := 0               # wrench combo step: 1, 2, then 3 is a spinning finisher
 var combo_window := 0.0      # time left to chain the next swing
@@ -756,7 +759,8 @@ func _slam_land() -> void:
 	slam = 0; slam_target = null
 	land_t = 0.9; jumps = 0
 	if combat: combat.slam_wave(global_position)
-	melee_cd = 0.3
+	# melee202: the slam spends the wrench like a finisher does (the old wrench was ready again in 0.3 s)
+	melee_cd = maxf(0.3, WrenchKit.stats().fin_cool * 0.7); melee_cd_max = melee_cd
 
 ## Coming down on top of a ground bot bounces Vesk off its head (and gives him his double jump back).
 func _stomp() -> void:
@@ -956,27 +960,33 @@ func _combat(dt: float, wish: Vector3) -> void:
 	# a press a moment early (mid-swing) is kept and fires when the swing allows, so combos flow
 	melee_buf -= dt
 	# (feel18: long enough to outlast the slam's 0.3 s recovery, so a press just after the shockwave swings)
-	if Input.is_action_just_pressed("melee") and not Game.input_locked: melee_buf = 0.35 if _feel else 0.2
+	if Input.is_action_just_pressed("melee") and not Game.input_locked:
+		melee_buf = 0.35 if _feel else 0.2
+		if melee_cd > melee_buf: melee_nope = 0.3   # melee202: pressed while the wrench cools (the HUD nudges its gauge)
+	melee_nope -= dt
 	var melee_go := melee_buf > 0.0 and melee_cd <= 0.0
 	if melee_go: melee_buf = 0.0
 	if melee_go and slam == 0 \
 			and not grounded and not riding and swing_hook == null and velocity.y < 4.0 and not _no_slam and _slam_ok():
 		# high in the air: the swing becomes a slam (hang a beat, plunge, shockwave on landing)
-		slam = 1; slam_t = 0.14; spin_t = 0.3; melee_cd = 0.3; combo = 0
+		slam = 1; slam_t = 0.14; spin_t = 0.3; melee_cd = 0.3; melee_cd_max = 0.3; combo = 0
 		slam_target = _slam_pick()
 		Snd.play("melee_swing", -1, 0.05, 0.0); Snd.play("dash", -4, 0.0, 0.0, 0.8)
 	elif melee_go and slam == 0:
 		combo = combo + 1 if combo_window > 0.0 and combo < 3 else 1
 		var fin := combo == 3
-		melee_cd = 0.6 if fin else 0.24; combo_window = 0.0 if fin else 0.6
+		# melee202: the wrench starts slow and gets faster with parts (player/wrench_kit.gd)
+		var wk: Dictionary = WrenchKit.stats()
+		melee_cd = wk.fin_cool if fin else wk.cool; melee_cd_max = melee_cd
+		combo_window = 0.0 if fin else wk.cool + 0.36
 		melee_hit = 0.12 if fin else 0.09; melee_t = 0.42 if fin else 0.32
 		if fin: spin_t = 0.3
 		else: twist = 0.55 if combo == 1 else -0.65
 		if apol: apol.melee_start(combo)
 		else: anim.play("melee", 0.04); anim.seek(0.0, true); cur_anim = "melee"
 		Snd.play("melee_swing", -3 + (1.0 if fin else 0.0), 0.08, 0.0)
-		var nt: Node3D = C24.melee_pick(self, combat, 4.0 if fin else 3.4, wish, melee_last if is_instance_valid(melee_last) else null) if C24.wrench_aim \
-			else combat.nearest_target(global_position, 4.0 if fin else 3.4)
+		var nt: Node3D = C24.melee_pick(self, combat, (4.0 if fin else 3.4) + wk.reach, wish, melee_last if is_instance_valid(melee_last) else null) if C24.wrench_aim \
+			else combat.nearest_target(global_position, (4.0 if fin else 3.4) + wk.reach)
 		melee_last = nt
 		if nt:
 			var d: Vector3 = nt.center() - global_position
@@ -998,9 +1008,12 @@ func _combat(dt: float, wish: Vector3) -> void:
 
 ## combat24 (`--no-swing-cancel`): a dash or jump in a wrench swing's recovery (the hit already landed) ends it,
 ## and the next swing is ready 0.1 s later instead of after the rest of the cool-down (0.6 s after a finisher).
+## melee202: with the slow wrench the cancel still ends the swing at once, but the cool-down keeps running
+## (`--old-melee` puts the 0.1 s back).
 func _swing_cancel() -> void:
 	if not C24.swing_cancel or melee_hit > 0.0 or slam != 0 or melee_cd <= 0.1: return
-	melee_cd = 0.1; melee_t = minf(melee_t, 0.05)
+	if WrenchKit.old(): melee_cd = 0.1
+	melee_t = minf(melee_t, 0.05)
 	if combo >= 3: combo = 0
 	C24.stats.cancels += 1
 	A35.swing_cancel()
