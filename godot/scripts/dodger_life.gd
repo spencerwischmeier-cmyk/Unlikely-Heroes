@@ -156,7 +156,7 @@ func follow(dt: float) -> void:
 	var drone: Node3D = d.drone
 	d.zip_t -= dt
 	var zipping: bool = d.zip_t > 0.0
-	var head := pl.global_position + Vector3(0, HEAD_Y, 0)
+	var head := preload("res://scripts/level/jitter263/jitter263.gd").drawn(pl) + Vector3(0, HEAD_Y, 0)   # jitter263: Vesk as drawn
 	if _ex.is_empty() or not (pl as CollisionObject3D).get_rid() in _ex:
 		_ex.clear(); _ex.append((pl as CollisionObject3D).get_rid())
 		_rq.exclude = _ex; _sq.exclude = _ex

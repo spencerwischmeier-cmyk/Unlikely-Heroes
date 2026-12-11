@@ -55,6 +55,7 @@ func _ready() -> void:
 	var v = Game.level.get("dodger_crash_pos") if Game.level else null
 	if v is Vector3: crash_pos = v
 	drone = DroneActor.new(); drone.name = "DodgerDrone"; drone.scale = Vector3.ONE * 0.75
+	preload("res://scripts/level/jitter263/jitter263.gd").per_frame(drone)   # jitter263: moved every drawn frame
 	Game.main.add_child.call_deferred(drone)
 	var args := OS.get_cmdline_user_args()
 	var at_other := false
