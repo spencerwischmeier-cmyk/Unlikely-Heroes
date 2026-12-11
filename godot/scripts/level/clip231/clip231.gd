@@ -45,6 +45,7 @@ func _process(dt: float) -> void:
 			var id: int = c.get_instance_id()
 			if first.has(id) and (first[id] as Vector3).distance_to((c as Node3D).global_position) < 0.1: still.append((c as Node3D).global_position)
 		_crates(still)
+		_react_props(still)
 		stage = 2
 		if _a.has("--no-clip231-grid"): set_process(false)
 	elif stage == 2:
@@ -88,6 +89,39 @@ func _crates(still: Array) -> void:
 			continue
 		(c as Node3D).global_position = spot
 		if log_on: print("[clip231] crate %s -> %s (a citizen stands at %s)" % [cp.snapped(Vector3.ONE * 0.1), spot.snapped(Vector3.ONE * 0.1), who.snapped(Vector3.ONE * 0.1)])
+
+## the reactive props (react44 / react71: pots, drums, tufts, vending bins) are placed by their own clearance
+## check, which doesn't know where the life passes' stallkeepers and loiterers stand: one sits at a docks
+## citizen's feet all game. Same rule as the crates: one that a still citizen stands in is moved out to 1 m,
+## home and all (it is decoration: no collision, it goes back home after a knock).
+func _react_props(still: Array) -> void:
+	var space := get_viewport().world_3d.direct_space_state
+	for r in get_tree().root.find_children("React*", "Node3D", true, false):
+		if not (r.get_script() and String(r.get_script().resource_path).ends_with("react/react44.gd")): continue
+		for it in r.items:
+			if not it.has("home") or not (it.get("node") is Node3D) or it.kind == "vend": continue
+			var h: Vector3 = it.home
+			for p in still:
+				var d := Vector2(h.x - p.x, h.z - p.z)
+				if absf(p.y - h.y) > 1.2 or d.length() > 0.6: continue
+				var away := d.normalized() if d.length() > 0.01 else Vector2(1, 0)
+				var to := Vector3.INF
+				for ang in [0.0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8, 2.6, -2.6, PI]:
+					var dir := away.rotated(ang)
+					var q := Vector3(p.x + dir.x, h.y, p.z + dir.y)
+					var rq := PhysicsRayQueryParameters3D.create(q + Vector3(0, 0.5, 0), q + Vector3(0, -0.4, 0))
+					var hit := space.intersect_ray(rq)
+					if hit.is_empty() or absf((hit.position as Vector3).y - h.y) > 0.15: continue
+					var busy := false
+					for p2 in still:
+						if Vector2(q.x - p2.x, q.z - p2.z).length() < 0.7: busy = true; break
+					if busy: continue
+					to = q; break
+				if to == Vector3.INF: break
+				(it.node as Node3D).global_position += to - h
+				it.home = to
+				if log_on: print("[clip231] %s prop %s -> %s (a citizen stands at %s)" % [r.name, h.snapped(Vector3.ONE * 0.1), to.snapped(Vector3.ONE * 0.1), p.snapped(Vector3.ONE * 0.1)])
+				break
 
 func _free(space: PhysicsDirectSpaceState3D, q: Vector3, half: Vector3, self_body: Node, still: Array) -> bool:
 	for p in still:
@@ -172,6 +206,7 @@ func _grid_start() -> void:
 		if f.size() < 3: continue
 		var lab: AABB = mesh.get_aabb()
 		for xf: Transform3D in xfs:
+			if absf(xf.basis.determinant()) < 1e-6: continue     # (pieces hidden by a zero scale)
 			var lys := _layers_near(xf * lab)
 			if not lys.is_empty(): _work.append([mesh, xf])
 
