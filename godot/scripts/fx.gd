@@ -33,6 +33,7 @@ func _ready() -> void:
 
 ## Particle materials are shared per look (colour, strength, blend, alpha): a fresh material per burst
 ## costs a material setup each time and hitches on busy frames.
+const C269 := preload("res://scripts/level/cam269/cam269.gd")
 var _bills := {}
 func _bill(color: Color, energy: float, tex := false, mix := false, alpha := 1.0) -> StandardMaterial3D:
 	var key := "%s|%.2f|%s|%.2f" % [color.to_html(), energy, mix, alpha]
@@ -48,6 +49,7 @@ func _bill(color: Color, energy: float, tex := false, mix := false, alpha := 1.0
 	m.albedo_texture = _soft_tex()
 	if mix: m.blend_mode = BaseMaterial3D.BLEND_MODE_MIX
 	m.albedo_color.a = alpha
+	C269.soft_near(m, not mix)   # cam269: puffs fade out as they reach the lens, on every tier (`--no-cam269`)
 	_bills[key] = m
 	return m
 

@@ -77,6 +77,7 @@ func _unshaded(c: Color, add: bool) -> StandardMaterial3D:
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	if add: m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	m.albedo_color = c
+	preload("res://scripts/level/cam269/cam269.gd").soft_near(m, add)   # cam269: a pop / ring quad fades out at the lens
 	return m
 
 ## one additive material per (colour, energy, texture), built once
