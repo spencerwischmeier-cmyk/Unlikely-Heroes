@@ -514,7 +514,7 @@ func _greet(p: Dictionary, may_speak: bool) -> void:
 			var id: String = pre % [who, i]
 			if ResourceLoader.exists(Snd.vpath(id)): ids.append(id)
 	if ids.is_empty(): return
-	_say(p, ids[rng.randi() % ids.size()], -2.0)
+	_say(p, preload("res://scripts/level/repeat271/repeat271.gd").pick_line(ids, ids[rng.randi() % ids.size()]), -2.0)   # repeat271: no line twice in 90 s
 	voice_cd = rng.randf_range(6.0, 11.0)
 
 func _say(p: Dictionary, id: String, db := 0.0) -> float:
