@@ -96,6 +96,7 @@ func _ready() -> void:
 		if cam != null:
 			cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 			cam.arm.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
+			preload("res://scripts/level/jitter263/jitter263.gd").cam_nodes(cam)   # jitter263: arm and lens follow the per-frame rig
 		else: on = false
 
 func _on_zone(id) -> void:
