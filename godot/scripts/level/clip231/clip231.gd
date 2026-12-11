@@ -14,6 +14,7 @@ extends Node
 ##    player, bots and collisions are untouched. (`--no-clip231-grid` leaves the grid as it was.)
 ## `--clip231-log` prints what moved and how many cells were blocked per layer.
 
+const P289 := preload("res://scripts/level/perf289/perf289.gd")
 var _a := OS.get_cmdline_user_args()
 var t := 0.0
 var stage := 0
@@ -50,7 +51,10 @@ func _process(dt: float) -> void:
 		if _a.has("--no-clip231-grid"): set_process(false)
 	elif stage == 2:
 		if not _grid_ready(): return
-		_grid_start(); stage = 3
+		if P289.ON and not _a.has("--clip231-now"): _scan_begin(); stage = 5      # perf289: the scan in slices too
+		else: _grid_start(); stage = 3
+	elif stage == 5:
+		if _scan_step(Time.get_ticks_usec() + 1500): stage = 3
 	elif stage == 3:
 		if _grid_step():
 			stage = 4
@@ -187,10 +191,22 @@ func _give_up() -> bool:
 	set_process(false); return false
 
 func _grid_start() -> void:
+	_scan_begin()
+	_scan_step(Time.get_ticks_usec() + 600000000)
+
+## perf289: the scene walk that lists every mesh near a crowd layer, a slice a frame (about 1.5 ms; it took up to 2.8 s
+## in one frame at load). Same walk order, so the same list; a node freed meanwhile is skipped.
+var _scan: Array = []
+func _scan_begin() -> void:
 	_t0 = Time.get_ticks_msec()
-	var st: Array = [Game.main]
-	while not st.is_empty():
-		var n: Node = st.pop_back()
+	_scan = [Game.main]
+
+func _scan_step(until: int) -> bool:
+	var t_in := Time.get_ticks_usec()
+	var st: Array = _scan
+	while not st.is_empty() and Time.get_ticks_usec() < until:
+		var n = st.pop_back()
+		if not is_instance_valid(n): continue
 		if n.name == "SkyWorld" or n == Game.player or n == crowd: continue
 		if n is Node3D and String(n.scene_file_path).get_file().begins_with("cit_"): continue
 		if n.is_in_group("bots"): continue
@@ -219,6 +235,9 @@ func _grid_start() -> void:
 			if absf(xf.basis.determinant()) < 1e-6: continue     # (pieces hidden by a zero scale)
 			var lys := _layers_near(xf * lab)
 			if not lys.is_empty(): _work.append([mesh, xf])
+	_cpu_us += Time.get_ticks_usec() - t_in
+	_note(Time.get_ticks_usec() - t_in, "scan")
+	return st.is_empty()
 
 ## crowd layers whose rect and height band an AABB reaches
 func _layers_near(ab: AABB) -> PackedInt32Array:
@@ -251,12 +270,14 @@ func _skip(g: GeometryInstance3D, mesh: Mesh) -> bool:
 ## BAND_HI above its floor (0.8 m wide, so a cell is only blocked when the thing is well inside it).
 ## True when done and the grids are rebuilt.
 func _grid_step() -> bool:
+	if _cells_done: return _grid_tail()
 	var lys: Array = crowd.layers
 	var t_in := Time.get_ticks_usec()
 	var until := t_in + (600000000 if _a.has("--clip231-now") else 1500)
 	if not _space.is_valid():
 		_space = PhysicsServer3D.space_create(); PhysicsServer3D.space_set_active(_space, true)
 	while Time.get_ticks_usec() < until and _wi < _work.size():
+		var t_op := Time.get_ticks_usec()
 		var w: Array = _work[_wi]; _wi += 1
 		var mesh: Mesh = w[0]
 		var sh: Shape3D = _shapes.get(mesh)
@@ -264,17 +285,19 @@ func _grid_step() -> bool:
 			var cs := ConcavePolygonShape3D.new(); cs.backface_collision = true
 			cs.set_faces(_faces[mesh]); sh = cs; _shapes[mesh] = sh
 		# up to 128 shapes share one static body: Jolt's space holds 10240 bodies at most
-		if _cur_n >= 128 or not _cur.is_valid():
+		# (perf289: 16 a body when sliced; a body of 128 joining the space took up to 0.23 s in one go)
+		if _cur_n >= (16 if P289.ON else 128) or not _cur.is_valid():
 			if _cur.is_valid(): PhysicsServer3D.body_set_space(_cur, _space)
 			_cur = PhysicsServer3D.body_create(); _cur_n = 0
 			PhysicsServer3D.body_set_mode(_cur, PhysicsServer3D.BODY_MODE_STATIC)
 			_bodies.append(_cur)
 		PhysicsServer3D.body_add_shape(_cur, sh.get_rid(), w[1])
 		_cur_n += 1
+		if log_on and Time.get_ticks_usec() - t_op > _max_op: _max_op = Time.get_ticks_usec() - t_op; _max_what = "build %s, %d faces" % [w[0].resource_path.get_file(), (_faces.get(w[0], PackedVector3Array()) as PackedVector3Array).size() / 3]
 	if _wi >= _work.size() and _cur.is_valid():
 		PhysicsServer3D.body_set_space(_cur, _space); _cur = RID()
 	if _wi < _work.size():
-		_cpu_us += Time.get_ticks_usec() - t_in; return false
+		_cpu_us += Time.get_ticks_usec() - t_in; _note(Time.get_ticks_usec() - t_in, "build"); return false
 	if _q == null:
 		_faces.clear()
 		_wait_frames += 1
@@ -297,17 +320,27 @@ func _grid_step() -> bool:
 			_hit_cells.append(Vector2i(_li, ci))
 		if _ci >= n: _li += 1; _ci = 0
 	_cpu_us += Time.get_ticks_usec() - t_in
+	_note(Time.get_ticks_usec() - t_in, "cells")
 	if _li < lys.size(): return false
+	_cells_done = true
 	for b in _bodies: PhysicsServer3D.free_rid(b)
 	_bodies.clear(); _shapes.clear()
 	PhysicsServer3D.free_rid(_space); _space = RID()
 	for h: Vector2i in _hit_cells:
-		lys[h.x].walk[h.y] = 0
+		if not _by_layer.has(h.x): _by_layer[h.x] = PackedInt32Array()
+		_by_layer[h.x].append(h.y)
 		_blocked[h.x] = int(_blocked.get(h.x, 0)) + 1
-	for li in _blocked:
-		var ly: Dictionary = lys[li]
-		ly.astar = null
-		crowd._finish_layer(ly)
+	_fin = _blocked.keys()
+	if not P289.ON or _a.has("--clip231-now"):
+		_fin_layers(_fin.size()); return _grid_tail()
+	return false
+
+## after the cells: rebuild the layers, then move the people (true when all done)
+func _grid_tail() -> bool:
+	var lys: Array = crowd.layers
+	# perf289: the layers' path grids are rebuilt one a frame (all at once took 0.3 s); each layer's cells are blocked
+	# just before its own rebuild, so a layer is never half new
+	if _fin_layers(1) > 0: return false
 	# people already standing in a cell that just got blocked step out of it; walkers look for a new path
 	var moved := 0
 	for p in crowd.people:
@@ -320,11 +353,42 @@ func _grid_step() -> bool:
 				p.pos = Vector3(w.x, p.pos.y, w.z); p.node.position = p.pos; moved += 1
 		if p.state == "walk": p.want_path = true
 	if log_on: print("[clip231] crowd: %d people stepped out of blocked cells" % moved)
-	if log_on: print("[clip231] crowd grid at %.1f s: %d meshes sampled, cells blocked per layer %s, %d ms (%d ms of work)" % [Time.get_ticks_msec() / 1000.0, _work.size(), _blocked, Time.get_ticks_msec() - _t0, _cpu_us / 1000])
+	if log_on: print("[clip231] grid hash %s" % _grid_hash(lys))
+	if log_on: print("[clip231] crowd grid at %.1f s: %d meshes sampled, cells blocked per layer %s, %d ms (%d ms of work, longest frame %.1f ms in %s; longest step %.1f ms, %s)" % [Time.get_ticks_msec() / 1000.0, _work.size(), _blocked, Time.get_ticks_msec() - _t0, _cpu_us / 1000, _max_us / 1000.0, _max_ph, _max_op / 1000.0, _max_what])
 	_work.clear(); _hit_cells.clear()
 	return true
 
+var _cells_done := false
+var _by_layer := {}         # layer index -> cells to block
+var _fin: Array = []        # layers still to rebuild
+var _max_us := 0
+var _max_ph := ""
+var _max_op := 0            # the longest single step inside a slice (us) and what it was
+var _max_what := ""
+func _note(us: int, ph: String) -> void:
+	if us > _max_us: _max_us = us; _max_ph = ph
+## block and rebuild up to `k` layers; the number still left
+func _fin_layers(k: int) -> int:
+	var t_in := Time.get_ticks_usec()
+	var lys: Array = crowd.layers
+	while k > 0 and not _fin.is_empty():
+		k -= 1
+		var li: int = _fin.pop_front()
+		var ly: Dictionary = lys[li]
+		for ci in _by_layer[li]: ly.walk[ci] = 0
+		ly.astar = null
+		crowd._finish_layer(ly)
+	_cpu_us += Time.get_ticks_usec() - t_in
+	_note(Time.get_ticks_usec() - t_in, "rebuild")
+	return _fin.size()
+
 # ---------------------------------------------------------------- debugging
+## (log) one hash of every layer's walk grid: the same grid before and after a change to how the work is sliced
+func _grid_hash(lys: Array) -> String:
+	var ctx := HashingContext.new(); ctx.start(HashingContext.HASH_MD5)
+	for ly in lys: ctx.update(PackedByteArray(ly.walk))
+	return ctx.finish().hex_encode()
+
 var _wt := 0.0
 ## `--clip231-watch=x,z`: every 5 s, the crowd people within 4 m of that point (state, cell, path)
 func _watch(dt: float) -> void:
