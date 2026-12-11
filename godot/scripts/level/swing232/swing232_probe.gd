@@ -259,7 +259,7 @@ func _attempt(pl, c: Array, variant: String) -> Dictionary:
 	var dir := Vector3(sin(yaw), 0, cos(yaw))
 	var back := 0.0
 	match variant:
-		"run", "jump", "dash", "late", "cam70", "camlag", "chain": back = 5.0
+		"run", "jump", "dash", "late", "cam70", "camlag", "chain", "single": back = 5.0
 	var sp: Vector3 = start - dir * back
 	# floor under the back-step (stay on the same level)
 	var fl := _floor(sp.x, sp.z, start.y + 1.0)
@@ -307,7 +307,7 @@ func _attempt(pl, c: Array, variant: String) -> Dictionary:
 		if variant == "chain" and swings == 1 and pl.swing_hook != null and pl.swing_t - pl.swing_t0 > 0.5 and not Input.is_action_pressed("hook") and last_press < t - 0.3:
 			Input.action_press("hook"); last_press = t
 		elif variant == "chain" and swings == 1 and pl.swing_hook != null: pass
-		elif swings < 2 and pl.swing_hook == null and pl.hook_target != null and near_ok and t > last_press + 0.12 and (swings == 0 or t > rel_t + 0.1):
+		elif swings < (1 if variant == "single" else 2) and pl.swing_hook == null and pl.hook_target != null and near_ok and t > last_press + 0.12 and (swings == 0 or t > rel_t + 0.1):
 			Input.action_press("hook"); last_press = t
 			# did the press attach? (judged next frame)
 		elif Input.is_action_pressed("hook") and t > last_press + 0.05: Input.action_release("hook")
@@ -356,7 +356,7 @@ func _run() -> void:
 		c.resize(8); c[5] = true; c[6] = 8.0; c[7] = bi
 		if k == "hooks_gardens": c[4] = Rect2(-33, -47, 12, 12); c[3] = 6.8   # (the traversal rect is past the cableway; the swing itself lands on the cable car station)
 		cases[k] = c
-	var variants := ["foot", "run", "jump", "dash", "late", "cam70", "camlag", "chain"]
+	var variants := ["foot", "run", "jump", "dash", "late", "cam70", "camlag", "chain", "single"]
 	var tot := 0; var tot_ok := 0
 	for k in cases.keys():
 		if only_case != "" and k != only_case: continue
