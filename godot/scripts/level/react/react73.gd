@@ -18,6 +18,7 @@ extends Node3D
 const AE := preload("res://scripts/systems/ambient_emitters.gd")
 const Device := preload("res://scripts/device.gd")
 
+const R274 := preload("res://scripts/level/rest274/rest274.gd")
 const NEAR_R := 30.0
 const RESPAWN := 30.0
 
@@ -480,7 +481,7 @@ func _step_pot(it: Dictionary, dt: float, pp: Vector3) -> bool:
 	if it.state == 1:
 		var h: Vector3 = it.home
 		var far := Vector2(h.x - pp.x, h.z - pp.z).length()
-		if it.t > respawn_after and (far > 12.0 or it.t > respawn_after * 3.0):
+		if it.t > respawn_after and (far > 12.0 or it.t > respawn_after * 3.0) and not (it.t < respawn_after * 4.0 and R274.seen(h)):     # rest274
 			it.state = 2; it.t = 0.0
 			n.visible = true; n.scale = Vector3.ONE * 0.05
 			stats.respawns += 1

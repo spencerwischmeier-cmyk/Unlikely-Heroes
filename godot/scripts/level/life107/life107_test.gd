@@ -61,8 +61,15 @@ func _process(dt0: float) -> void:
 		last_yaw[id] = n.rotation.y; last_pos[id] = n.position; last_fr[id] = fr
 		if r.p.state == "walk" and D.REFS.has(r.p.anim) and r.v > 1.0:
 			var want: float = r.v / (D.REFS[r.p.anim] * maxf(n.scale.x, 0.5) * r.stride)
+			var lo := 0.12; var hi := 2.2
+			var c256 := get_parent().get_node_or_null("Crowd256")   # crowd256 matches the clip to the species' own stride speed (and plays run2 for carry)
+			if c256 != null:
+				var st: Dictionary = c256.STRIDE.get(String(r.p.species), {})
+				var cn: String = r.ap.current_animation
+				if not st.has(cn) or cn != String(r.p.anim): continue
+				want = r.v / (float(st[cn]) * maxf(n.scale.x, 0.5)); lo = 0.1; hi = 2.6
 			slide_n += 1
-			if absf(r.ap.speed_scale - clampf(want, 0.12, 2.2)) > 0.3: slide_bad += 1
+			if absf(r.ap.speed_scale - clampf(want, lo, hi)) > 0.3: slide_bad += 1
 
 func _check(name_: String, ok: bool) -> void:
 	print("[life107-test] %s %s" % ["PASS" if ok else "FAIL", name_])
