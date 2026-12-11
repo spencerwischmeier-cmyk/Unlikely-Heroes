@@ -9,7 +9,7 @@ extends Node
 ##   - a lying cell or canister sat dull on dark or grassy floor with nothing to find it by.
 ## Now (all after combat.gd's own step; combat.gd is untouched):
 ##   SWEEP   each frame a ray from last position to this one; a floor crossed in between puts the drop on it (bounce kept).
-##   LIFT    a drop that is born, or comes to rest, with a surface within 0.9 m above it (inside a prop) is lifted onto that surface.
+##   LIFT    a drop that is born, or comes to rest, inside a solid body (a point query; one resting under a low deck is left alone) is lifted onto that surface.
 ##   EDGE    a drop that has dropped more than 3 m below its spawn height with no floor under it, or is about to cross -30,
 ##           is set down beside Vesk (cell / canister) or let to stream to him (sprocket: it already homes in after 2.2 s).
 ##   GLINT   a cell or canister lying still more than 1.2 s swells and shrinks slowly (x1.0-1.4) and winks a few gold-white sparks every 1.6-2.4 s (cheap, no lights), so it is
@@ -83,10 +83,11 @@ func _physics_process(dt: float) -> void:
 		r.rest = resting
 		# LIFT: inside / under a thin prop
 		if resting or float(p.t) < 0.05:
-			var up := _ray(pos + Vector3(0, 0.9, 0), pos + Vector3(0, 0.02, 0))
-			if up and (up.position as Vector3).y > pos.y + 0.03:
+			var inside := _inside(pos)
+			if inside:
+				var up := _ray(pos + Vector3(0, 3.0, 0), pos)
 				if not r.flags.has("sunk"): r.flags.sunk = true; _all.sunk += 1; if LOG: print("[pickup261] sunk %s %s at %s" % [p.kind, r.label, _v(pos)])
-				if ON:
+				if ON and up and (up.position as Vector3).y > pos.y:
 					pos.y = (up.position as Vector3).y + 0.12; n.global_position = pos; p.vel = Vector3.ZERO; _fix.lift += 1
 		# EDGE: fell well below where it came from with nothing under it
 		if not homing and pos.y < float(r.spawn.y) - 3.0 and pos.y < pp.y - 6.0 and (p.vel as Vector3).y < -6.0 and not r.flags.has("edge"):
@@ -149,6 +150,11 @@ func _homing(p: Dictionary, pos: Vector3, pp: Vector3) -> bool:
 	var d := pos.distance_to(pp + Vector3(0, 0.8, 0))
 	var mg: float = Game.combat.magnet
 	return float(p.t) > float(p.get("pull", 0.5)) and (d < (10.0 if p.kind == "nut" else 3.5) * mg or (p.kind == "nut" and float(p.t) > 2.2))
+
+## is this point inside a solid body (layer 1)? A drop lying under a low deck or bench is not, and is left alone.
+func _inside(at: Vector3) -> bool:
+	var q := PhysicsPointQueryParameters3D.new(); q.position = at; q.collision_mask = 1; q.collide_with_bodies = true
+	return not get_viewport().get_world_3d().direct_space_state.intersect_point(q, 1).is_empty()
 
 func _floor_near(at: Vector3, pp: Vector3) -> Vector3:
 	var h := _ray(Vector3(at.x, pp.y + 1.5, at.z), Vector3(at.x, pp.y - 2.5, at.z))

@@ -71,6 +71,8 @@ func _physics_process(dt: float) -> void:
 		_pl = Game.player.global_position
 		_crate = _box(_base + Vector3(0, 0.5, -6), Vector3(1, 1, 1))
 		for j in 5: _fast.append(_spawn(cb, _base + Vector3(-0.5 * j, 40, 4.0 + 0.3 * j), Vector3(0, -70 - 15 * j, 0)))
+		_box(_base + Vector3(-4, 0.9, -6), Vector3(2, 0.1, 2))   # a low slab, 0.85 m clear under it
+		_cells.under = _spawn(cb, _base + Vector3(-4, 0.2, -6), Vector3(0, 0, 0))
 		_cells.inside = _spawn(cb, _base + Vector3(0, 0.5, -6), Vector3(0, 0, 0))
 		_cells.edge = _spawn(cb, _base + Vector3(-5.9, 0.4, 0), Vector3(-9, 1, 0))
 		for i in 10:
@@ -104,6 +106,9 @@ func _judge(cb: Node) -> void:
 	var iy: float = (i.node as Node3D).global_position.y if is_instance_valid(i.node) else -999.0
 	var ix: float = (i.node as Node3D).global_position.x - _base.x if is_instance_valid(i.node) else 0.0
 	fails += _say("inside", is_instance_valid(i.node) and (iy > top - 0.02 or absf(ix) > 0.6 and iy > _base.y - 0.05), iy - _base.y)
+	var u: Dictionary = _cells.under
+	var uy: float = (u.node as Node3D).global_position.y - _base.y if is_instance_valid(u.node) else -999.0
+	fails += _say("under", uy > -0.05 and uy < 0.5, uy)   # stays under the slab (slab underside at 0.85)
 	var e: Dictionary = _cells.edge
 	var alive: bool = is_instance_valid(e.node) and cb.pickups.has(e)
 	var ey: float = (e.node as Node3D).global_position.y if alive else -999.0
