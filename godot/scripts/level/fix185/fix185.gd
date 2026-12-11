@@ -64,8 +64,12 @@ func _enter_tree() -> void:
 	_run.call_deferred()
 
 func _run() -> void:
-	while Game.level == null or Game.player == null: await get_tree().process_frame
-	for i in 30: await get_tree().process_frame
+	while Game.level == null or Game.player == null:
+		if not is_inside_tree(): return   # quit221
+		await get_tree().process_frame
+	for i in 30:
+		if not is_inside_tree(): return
+		await get_tree().process_frame
 	if not is_inside_tree() or not is_instance_valid(Game.level): return
 	_gate_closed()
 	# the sign_mounts posts appear on physics frame 2+: keep sweeping for ~8 s
