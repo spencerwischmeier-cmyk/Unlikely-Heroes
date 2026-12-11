@@ -10,8 +10,10 @@ func _ready() -> void:
 		if a.begins_with("--walk154-info="): _info(a.substr(15)); return
 	_go.call_deferred()
 func _go() -> void:
-	while Game.level == null or Game.player == null: await get_tree().process_frame
-	for i in 500: await get_tree().process_frame
+	while Game.level == null or Game.player == null:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+	for i in 500:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	var L = Game.level
 	var sp := L.get_world_3d().direct_space_state
 	var rows: Array = []
@@ -88,8 +90,10 @@ func _clusters(m: MeshInstance3D) -> Array:
 
 ## dev: `--walk154-views=<prefix>:x,y,z,tx,ty,tz;...` saves one picture per view (frame-grabbed from a free camera)
 func _views(spec: String) -> void:
-	while Game.level == null or Game.player == null: await get_tree().process_frame
-	for i in 40: await get_tree().process_frame
+	while Game.level == null or Game.player == null:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+	for i in 40:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	var pre := spec.get_slice(":", 0)
 	var cam := Camera3D.new(); add_child(cam); cam.fov = 65.0; cam.current = true
 	for l in get_tree().root.find_children("*", "CanvasLayer", true, false): l.visible = false
@@ -99,15 +103,18 @@ func _views(spec: String) -> void:
 		Game.player.global_position = Vector3(f[0], f[1] + 3.0, f[2] + 8.0)
 		cam.global_position = Vector3(f[0], f[1], f[2])
 		cam.look_at(Vector3(f[3], f[4], f[5]), Vector3.UP)
-		for i in 8: await get_tree().process_frame
+		for i in 8:
+			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("%s_%d.png" % [pre, n]); n += 1
 	get_tree().quit()
 
 ## dev: `--walk154-probe=x,y,z;...` lists what is within 2.5 m (sideways) of each point and what a ray down from 1.5 m above it hits
 func _probe(spec: String) -> void:
-	while Game.level == null or Game.player == null: await get_tree().process_frame
-	for i in 400: await get_tree().process_frame
+	while Game.level == null or Game.player == null:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+	for i in 400:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	var L = Game.level
 	var sp := L.get_world_3d().direct_space_state
 	for v in spec.split(";", false):
@@ -132,8 +139,10 @@ func _probe(spec: String) -> void:
 
 ## dev: `--walk154-info=<path part>;...` prints class, mesh and material of the meshes whose level path ends with a part
 func _info(spec: String) -> void:
-	while Game.level == null or Game.player == null: await get_tree().process_frame
-	for i in 400: await get_tree().process_frame
+	while Game.level == null or Game.player == null:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+	for i in 400:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	var L = Game.level
 	for node in L.find_children("*", "MeshInstance3D", true, false):
 		var pth := String(L.get_path_to(node))

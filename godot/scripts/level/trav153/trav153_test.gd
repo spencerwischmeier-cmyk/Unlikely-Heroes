@@ -11,7 +11,8 @@ func _ready() -> void:
 	_run.call_deferred()
 
 func _frames(n: int) -> void:
-	for i in n: await get_tree().physics_frame
+	for i in n:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 
 func _area(n: Node) -> String:
 	var p := n

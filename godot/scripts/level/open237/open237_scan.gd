@@ -3,7 +3,8 @@ extends Node
 ## height map of the junkyard's first climb (control start to the scrap pile top) and the collider under each step
 ## up of more than 0.6 m, then quits. Area: --o237-area=x0,z0,x1,z1 (default -20,110,8,140).
 func _ready() -> void:
-	for i in 30: await get_tree().physics_frame
+	for i in 30:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	var a := [-20.0, 110.0, 8.0, 140.0]
 	for s in OS.get_cmdline_user_args():
 		if s.begins_with("--o237-area="):

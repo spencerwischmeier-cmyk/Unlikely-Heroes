@@ -119,7 +119,7 @@ func _test() -> void:
 	var pl: Node3D = Game.player
 	var r: Rect2 = active.get("rect", Rect2())
 	var spot: Dictionary = active.get("spot", {})
-	await get_tree().create_timer(3.0).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 3.0): return
 	match test_mode:
 		"leave":
 			pl.global_position = Vector3(r.get_center().x, 0.1, r.get_center().y) + Vector3(0, 0, 70)
@@ -147,7 +147,7 @@ func _test() -> void:
 			for k in 12:     # a run, not a teleport, so the chasers have to keep up
 				var to := c3 - dir * gap
 				pl.global_position = pl.global_position.move_toward(Vector3(to.x, pl.global_position.y, to.z), 2.5)
-				await get_tree().create_timer(0.5).timeout
+				if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 0.5): return
 			var near := 0
 			for b in active.get("bots", []):
 				if is_instance_valid(b) and not b.dead and (b as Node3D).global_position.distance_to(pl.global_position) < 22.0: near += 1
@@ -155,7 +155,7 @@ func _test() -> void:
 			if zi >= 0:
 				st.index = zi; st.active = false
 				pl.global_position = Vector3(c3.x, st.zones[zi].get("y", 0.0) + 0.3, c3.z)
-				await get_tree().create_timer(2.0).timeout
+				if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 2.0): return
 				print("[skirmish-test] in the %s fight: story active=%s, skirmish still active=%s" % [st.zones[zi].id, st.active, not active.is_empty()])
 		"save":
 			Game.save()
@@ -172,11 +172,11 @@ func _test() -> void:
 			if fr: fr.set("in_fight", false)
 			var back := pl.global_position
 			pl.global_position = Game.level.start_pos
-			await get_tree().create_timer(2.0).timeout
+			if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 2.0): return
 			pl.global_position = back
-			await get_tree().create_timer(2.0).timeout
+			if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 2.0): return
 			print("[skirmish-test] after Continue and walking the route again: started %d time(s) (want 1)" % started)
-	await get_tree().create_timer(5.0).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 5.0): return
 	print("[skirmish-test] %s done, active=%s" % [test_mode, not active.is_empty()])
 	get_tree().quit()
 

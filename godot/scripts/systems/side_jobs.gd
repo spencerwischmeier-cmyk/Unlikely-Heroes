@@ -226,8 +226,8 @@ func _floor_at(p: Vector3, from_h := 30.0) -> float:
 	return h.position.y if h else p.y
 
 func _build() -> void:
-	await get_tree().physics_frame
-	await get_tree().physics_frame
+	if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
+	if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	for id in ["sprint", "courier", "gallery"]: if enabled(id): _pad(id, lay[id].pad)
 	_build_rings()
 	_build_cams()
@@ -909,7 +909,8 @@ func _autopilot(dt: float) -> void:
 
 func _wait_run(limit: float) -> void:
 	var t0 := t
-	while not run.is_empty() and t - t0 < limit: await get_tree().physics_frame
+	while not run.is_empty() and t - t0 < limit:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 
 func _wait_go(limit := 6.0) -> bool:
 	var t0 := t
@@ -920,8 +921,9 @@ func _wait_go(limit := 6.0) -> bool:
 
 ## --jobs-shot: Vesk at a job, mid-run, for a screenshot
 func _shot(id: String) -> void:
-	await get_tree().create_timer(0.8).timeout
-	while root == null or plates.is_empty(): await get_tree().physics_frame
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 0.8): return
+	while root == null or plates.is_empty():
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	match id:
 		"menu":
 			var m: Node = Game.main.get_node_or_null("Menus")
@@ -950,8 +952,9 @@ func _start_stamps_shot() -> void:
 		plates[i].lit = true; (plates[i].top as MeshInstance3D).material_override = mats.green
 
 func _test() -> void:
-	await get_tree().create_timer(1.5).timeout
-	while root == null or plates.is_empty(): await get_tree().physics_frame
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 1.5): return
+	while root == null or plates.is_empty():
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	var res := {}
 	var d = Game.data.get("side_jobs", {})
 	if d is Dictionary:
@@ -962,7 +965,7 @@ func _test() -> void:
 	for id in test_ids:
 		auto = {}
 		result = {}
-		await get_tree().create_timer(0.3).timeout
+		if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 0.3): return
 		var ok := false
 		match id:
 			"sprint": ok = await _test_sprint(true)
@@ -981,7 +984,7 @@ func _test() -> void:
 		if id == "sprint_easy": _set_record("sprint", {}); Game.data.collected.erase("skyharbor:washer:job_sprint")
 		print("[jobs-test] %s %s  record=%s  washer=%s" % ["PASS" if ok else "FAIL", id, r, Game.is_collected("washer", "job_" + id)])
 		res[id] = ok
-	await get_tree().create_timer(2.5).timeout     # the sprocket pickups stream in
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 2.5): return   # the sprocket pickups stream in
 	Game.save()
 	var saved = JSON.parse_string(FileAccess.get_file_as_string(Game.SAVE_PATH))
 	var keep: bool = saved is Dictionary and saved.get("side_jobs", {}) is Dictionary

@@ -69,14 +69,14 @@ func _ready() -> void:
 
 ## Debug: `-- --yard-selftest` releases the pen, opens the arena doors and runs the boss-time crate drops.
 func _selftest() -> void:
-	await get_tree().create_timer(1.0).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 1.0): return
 	release_pen(); print("[yard] pen released, bots ", pen_bots.size())
 	if level: level.open_gate("arena_gate")
 	_boss_start(); drop_t = 0.1
-	await get_tree().create_timer(6.0).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 6.0): return
 	print("[yard] doors ", doors.map(func(d): return snappedf(d.open, 0.01)), " drops ", drops.size(), " pa ", pa_player.playing)
 	boss_on = false
-	await get_tree().create_timer(1.0).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 1.0): return
 	print("[yard] selftest done, drops left ", drops.size())
 
 # ---------------------------------------------------------------- registration (called by areas/yard.gd)
@@ -229,7 +229,7 @@ func _pa_line(id: String, path: String, force: bool) -> void:
 	var wait := 4.0
 	while not force and snd and snd.voice_player and snd.voice_player.playing:
 		if wait <= 0.0: return
-		await get_tree().create_timer(0.3).timeout
+		if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 0.3): return
 		wait -= 0.3
 	pa_player.stream = load(path); pa_player.play()
 	# the cast waits for Grudd: lines queued meanwhile (or a fight call) go out after the PA, not over it
@@ -270,13 +270,13 @@ func _announce_soon(id: String, wait := 10.0) -> void:
 	var snd := get_node_or_null("/root/Snd")
 	var held: bool = snd != null and snd.has_method("talking")
 	while wait > 0.0 and snd and snd.voice_player and (snd.voice_player.playing or (held and not snd.voice_queue.is_empty())):
-		await get_tree().create_timer(0.3).timeout
+		if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 0.3): return
 		wait -= 0.3
 	if held and wait <= 0.0:
 		snd.hold_voice(11.0)
 		var left := 10.0
 		while left > 0.0 and snd.talking():
-			await get_tree().create_timer(0.3).timeout
+			if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 0.3): return
 			left -= 0.3
 	if not (is_inside_tree() and announce(id, true)) and held: snd.release_hold()
 

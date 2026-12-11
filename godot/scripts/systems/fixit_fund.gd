@@ -85,7 +85,7 @@ func _stock() -> void:
 			if not (s.stock as Array).has(id): (s.stock as Array).append(id)
 
 func _restore() -> void:
-	await get_tree().create_timer(1.0).timeout   # (after the level and the save are in)
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 1.0): return   # (after the level and the save are in)
 	if on("fund_statue"): _build_statue()
 
 func _restock_toast(zone: String) -> void:
@@ -123,14 +123,14 @@ func _on_zone_cleared(id: String) -> void:
 ## n rockets over where Vesk is looking, after `delay` s of play (never under the shop or a pause)
 func _show(n: int, delay: float) -> void:
 	_show_pending += 1
-	if delay > 0.0: await get_tree().create_timer(delay, false).timeout
+	if (delay > 0.0) and not await preload("res://scripts/level/flake265/flake265.gd").wait(self, delay, false): return
 	while get_tree().paused or (Game.input_locked and not OS.get_cmdline_user_args().has("--fund-shot")):
-		await get_tree().create_timer(0.3, false).timeout
+		if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 0.3, false): return
 	_show_pending -= 1
 	var count := Device.scale(n, 2) if Device.tier() != "pc" else n
 	for i in count:
 		_rocket(i)
-		await get_tree().create_timer(randf_range(0.25, 0.55), false).timeout
+		if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, randf_range(0.25, 0.55), false): return
 
 func _rocket(i: int) -> void:
 	var p: Node3D = Game.player
@@ -244,7 +244,7 @@ func _statue_spot() -> Vector3:
 # ---------------------------------------------------------------- headless test
 func _test() -> void:
 	if Game.SAVE_PATH == "user://save.json": Game.SAVE_PATH = "user://fund_test.json"
-	await get_tree().create_timer(3.0).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 3.0): return
 	var g: Node = Game.main.get_node_or_null("Gizmart") if Game.main else null
 	var lines := []
 	var check := func(ok: bool, what: String) -> void: lines.append("%s %s" % ["PASS" if ok else "FAIL", what])
@@ -277,16 +277,16 @@ func _test() -> void:
 		check.call(Game.has(id) and Game.nuts() == 0, "%s bought for %d" % [id, price(id)])
 	# the shop still holds the input lock: the show waits for it (no rockets under the shop)
 	Game.input_locked = true
-	await get_tree().create_timer(1.5).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 1.5): return
 	check.call(rockets_fired == 0, "the show waits while the shop is open")
 	g.open_i = -1
 	Game.input_locked = false
-	await get_tree().create_timer(6.0).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 6.0): return
 	check.call(rockets_fired >= 2, "a show went up after the buy (%d rockets)" % rockets_fired)
 	check.call(statue != null and is_instance_valid(statue) and statue.is_inside_tree(), "the statue stands at %s" % str(statue_spot))
 	var before := rockets_fired
 	_on_zone_cleared("yard_row")
-	await get_tree().create_timer(4.0).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 4.0): return
 	check.call(rockets_fired > before, "a cleared zone gets rockets")
 	var hb: int = Game.combat.hull_bonus if Game.combat else 0
 	check.call(hb == 0 and Game.combat.magnet == 1.0, "no effect on combat")

@@ -41,7 +41,7 @@ static func wanted() -> bool:
 func _ready() -> void:
 	L = get_parent()
 	# before the static batcher collects (two frames after it starts): batches copy their sources' cast flag
-	await get_tree().physics_frame
+	if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	if not is_inside_tree(): return
 	_sun()                                                     # main adds the sun after the level
 	_props(false)
@@ -49,7 +49,7 @@ func _ready() -> void:
 	if log_on: print("[shadow253] first pass %s" % stats)
 	# props some owners build a little later (they are not batched, so a late flip still counts)
 	for wait in [3.0, 10.0]:
-		await get_tree().create_timer(wait).timeout
+		if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, wait): return
 		if not is_inside_tree(): return
 		_props(true)
 	if log_on: print("[shadow253] done %s" % stats)

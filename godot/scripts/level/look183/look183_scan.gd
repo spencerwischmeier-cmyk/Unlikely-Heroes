@@ -9,7 +9,7 @@ func _ready() -> void:
 	var p := spec.split(",")
 	var box := AABB(Vector3(float(p[0]), float(p[2]), float(p[4])), Vector3(float(p[1]) - float(p[0]), float(p[3]) - float(p[2]), float(p[5]) - float(p[4])))
 	var minw := float(p[6]) if p.size() > 6 else 0.0
-	await get_tree().create_timer(10.0).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 10.0): return
 	for n in get_tree().root.find_children("*", "VisualInstance3D", true, false):
 		var v := n as VisualInstance3D
 		if not v.is_visible_in_tree(): continue

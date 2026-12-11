@@ -24,7 +24,8 @@ func _hits(bx: AABB, seen: Dictionary) -> void:
 			if OS.get_cmdline_user_args().has("--sky208-detail"): print("      u=%.2f ship %s hits %s" % [_u, bx, s])
 
 func _go() -> void:
-	for i in 700: await get_tree().process_frame
+	for i in 700:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	L = Game.level
 	var S: Node = L.get_node_or_null("Sky208")
 	if S: 

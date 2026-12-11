@@ -448,11 +448,11 @@ func _draw_meter() -> void:
 # ---------------------------------------------------------------- debug
 func _combo_demo() -> void:
 	state = "follow"
-	await get_tree().create_timer(1.0).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 1.0): return
 	var p: Vector3 = Game.player.global_position
 	for i in 3:
 		_on_kill(null, p + Vector3(3, 0, -4), "roller")
-		await get_tree().create_timer(0.6).timeout
+		if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 0.6): return
 	_on_kill(null, p + Vector3(6, 0, -26), "hornet")
 	_on_kill(null, p + Vector3(-5, 0, -27), "roller")
 	demo = true

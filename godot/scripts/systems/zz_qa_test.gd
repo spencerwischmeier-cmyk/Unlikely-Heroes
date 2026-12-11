@@ -82,7 +82,8 @@ func _check(ok: bool, what: String) -> void:
 
 func _wait(secs: float) -> void:
 	var end := Time.get_ticks_msec() + int(secs * 1000.0)
-	while Time.get_ticks_msec() < end: await get_tree().process_frame
+	while Time.get_ticks_msec() < end:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 
 func _until(cond: Callable, limit: float) -> bool:
 	var end := Time.get_ticks_msec() + int(limit * 1000.0)
@@ -224,7 +225,7 @@ func _job_wayfind() -> void:
 	while Time.get_ticks_msec() < end and not jobs.run.is_empty():
 		_job_hold(jobs, jid)
 		latched = latched or wf.hud_latch; glanced = maxf(glanced, float(wf.glance))
-		await get_tree().physics_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	_check(not jobs.run.is_empty(), "job still on after 10 s standing still")
 	_check(wf.target() == null, "no story goal shown during the job")
 	_check(not latched and glanced < 0.05, "no HUD marker (%s) or Dodger glance (%.2f) during the job" % [latched, glanced])
@@ -348,7 +349,7 @@ func _tip_job() -> void:
 	while Time.get_ticks_msec() < end and not jobs.run.is_empty():
 		if gal: jobs.run.next_pop = 99.0     # (no pop-ups: the run just stays on)
 		if not lib.tipping.is_empty(): tipped = true
-		await get_tree().physics_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	_check(not tipped, "no tip started during the gallery run")
 	jobs._abort("")
 	var ok := await _until(func(): return not lib.tipping.is_empty() or lib.tipped("docks"), 20.0)

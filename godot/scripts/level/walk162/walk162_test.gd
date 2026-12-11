@@ -10,8 +10,10 @@ func _check(n: String, ok: bool) -> void:
 	if not ok: _fails += 1
 func _ready() -> void: _run.call_deferred()
 func _run() -> void:
-	while Game.level == null or Game.player == null: await get_tree().process_frame
-	for i in 420: await get_tree().process_frame
+	while Game.level == null or Game.player == null:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+	for i in 420:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	var L: Node = Game.level
 	var d: Node = L.get_node_or_null("Walk162")
 	if d == null: print("[walk162-test] director off"); get_tree().quit(); return
@@ -23,7 +25,7 @@ func _run() -> void:
 		var q := PhysicsRayQueryParameters3D.create(Vector3(-5.0, 2.2, 62.0), Vector3(-3.0, 2.2, 62.0)); q.collision_mask = zone
 		var q2 := PhysicsRayQueryParameters3D.create(Vector3(5.0, 2.2, 80.0), Vector3(3.0, 2.2, 80.0)); q2.collision_mask = zone
 		if not sp.intersect_ray(q).is_empty() and not sp.intersect_ray(q2).is_empty(): up = true; break
-		await get_tree().physics_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	_check("guards stand over both viaduct side rails (zone layer)", up)
 	var probe := CharacterBody3D.new()
 	var pcs := CollisionShape3D.new(); var cap := CapsuleShape3D.new(); cap.radius = 0.38; cap.height = 1.7
@@ -33,7 +35,7 @@ func _run() -> void:
 	for spot in [Vector3(-2.6, 0.0, 52.9), Vector3(-3.4, 0.0, 54.2), Vector3(3.2, 0.0, 76.0)]:
 		probe.global_position = spot + Vector3(0, 0.6, 0); probe.velocity = Vector3.ZERO
 		for f in 90:
-			await get_tree().physics_frame
+			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 			probe.velocity.y -= 26.0 * dt; probe.move_and_slide()
 		var p := probe.global_position
 		_check("stands on the viaduct at %s (y %.2f)" % [spot, p.y], probe.is_on_floor() and absf(p.y) < 0.1 and absf(p.x - spot.x) < 0.5)
@@ -46,7 +48,7 @@ func _run() -> void:
 				probe.global_position = t[0]; probe.velocity = Vector3.ZERO
 				var worst := 0.0
 				for f in 150:
-					await get_tree().physics_frame
+					if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 					probe.velocity.y -= 26.0 * dt
 					probe.velocity.x = float(t[1]) * 8.3
 					if f == 10: probe.velocity.y = jv                                  # jump (the game's: 9.2)

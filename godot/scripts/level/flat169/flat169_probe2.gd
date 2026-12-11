@@ -7,7 +7,7 @@ func _ready() -> void:
 		if a.begins_with("--flat169-scan="): spec = a.substr(15)
 	var p := spec.split(",")
 	var c := Vector3(float(p[0]), 0, float(p[1])); var r := float(p[2])
-	await get_tree().create_timer(8.0).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 8.0): return
 	for n in get_tree().root.find_children("*", "Node3D", true, false):
 		if n.get_class() in ["MeshInstance3D", "StaticBody3D", "CollisionShape3D", "Node3D", "Skeleton3D", "BoneAttachment3D", "AnimatableBody3D"] and not (n is MeshInstance3D and false): continue
 		var pos: Vector3 = (n as Node3D).global_position

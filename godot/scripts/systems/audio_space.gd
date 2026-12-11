@@ -230,18 +230,19 @@ func _windup(b: Node3D, key: String) -> void:
 # ------------------------------------------------------------------ probe
 ## `--space-at=x,y,z`: drops Vesk there after a second (to listen to one spot's ambience)
 func _place(xyz: String) -> void:
-	while not _level_ok(): await get_tree().create_timer(0.5).timeout
-	await get_tree().create_timer(1.5).timeout
+	while not _level_ok():
+		if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 0.5): return
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 1.5): return
 	var v := xyz.split_floats(",")
 	if v.size() != 3: return
 	for k in 10:   # a few frames: the start-of-level placement can still be settling
 		Game.input_locked = false
 		Game.player.global_position = Vector3(v[0], v[1], v[2]); Game.player.velocity = Vector3.ZERO
-		await get_tree().physics_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	if debug: print("[audio-space] placed at ", Game.player.global_position)
 
 func _probe() -> void:
-	await get_tree().create_timer(1.5).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 1.5): return
 	if not _level_ok(): print("[audio-space] probe: no level"); get_tree().quit(1); return
 	Game.input_locked = false
 	# where is there cover? per island: how much of it is under a roof (same rays as in play)
@@ -261,7 +262,7 @@ func _probe() -> void:
 		if cov > 0: print("[audio-space] cover %s %d/%d" % [n, cov, tot])
 	for t in preload("res://scripts/level/ground/ground.gd").TOUR:
 		Game.player.global_position = t[1] + Vector3(0, 0.3, 0); Game.player.velocity = Vector3.ZERO
-		await get_tree().create_timer(1.6).timeout
+		if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 1.6): return
 		Game.input_locked = false
 		var d := _director()
 		var w := {}

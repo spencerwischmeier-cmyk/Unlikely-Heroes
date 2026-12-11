@@ -30,7 +30,7 @@ var _decaled := {}
 var _headless := DisplayServer.get_name() == "headless"
 
 func _ready() -> void:
-	await get_tree().process_frame
+	if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	if not is_inside_tree(): return
 	var t0 := Time.get_ticks_msec()
 	_flush()
@@ -38,7 +38,7 @@ func _ready() -> void:
 	stats.ms = Time.get_ticks_msec() - t0
 	if log_on: print("[zfight240] %s" % stats)
 	# decals made a little later (look passes that wait a frame or two) get theirs too
-	await get_tree().create_timer(3.0).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 3.0): return
 	if is_inside_tree():
 		var before: int = stats.decals
 		_decals()

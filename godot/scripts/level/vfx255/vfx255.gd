@@ -60,12 +60,12 @@ static func smoke_full() -> bool:
 func _ready() -> void:
 	L = get_parent()
 	_on = 1
-	await get_tree().process_frame
+	if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	if not is_inside_tree(): return
 	_scan_level()
 	get_tree().node_added.connect(_added)          # emitters made later (FX's pool, bursts, events): one check each
 	for w in [4.0, 12.0]:                          # late builders that set their particles up after adding them
-		await get_tree().create_timer(w).timeout
+		if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, w): return
 		if not is_inside_tree(): return
 		_scan_level()
 	if log_on: print("[vfx255] %s" % stats)

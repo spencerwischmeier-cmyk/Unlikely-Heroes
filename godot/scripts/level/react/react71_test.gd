@@ -14,7 +14,8 @@ func _ready() -> void:
 	_run.call_deferred()
 
 func _frames(n: int) -> void:
-	for i in n: await get_tree().process_frame
+	for i in n:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 
 func _area_items(rect: Rect2, pred: Callable) -> Array:
 	var out := []
@@ -26,12 +27,12 @@ func _area_items(rect: Rect2, pred: Callable) -> Array:
 func _run() -> void:
 	for i in 600:
 		if R.stats.ready: break
-		await get_tree().physics_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	_check("placed %d props (%d skipped)" % [R.stats.placed, R.stats.skipped], R.stats.placed > 60 and R.stats.ready)
 	var L = R.get_parent()
 	for i in 3600:   # props211: calm172 thins some props a while after placement; pick ours after it (it freed the test's can)
 		if L.get_node_or_null("Calm172") == null or bool(L.get_node("Calm172").get("_done")): break
-		await get_tree().physics_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	var areas := { plaza = L.islands.plaza, pier_a = L.islands.pier_a, yard_row = L.islands.yard_row }
 	for k in areas:
 		var n := _area_items(areas[k], func(it): return true).size()
@@ -52,7 +53,7 @@ func _run() -> void:
 		for i in 30:
 			pl.global_position += dir * 0.28
 			pl.velocity = dir * 16.0; pl.dash_t = 0.1; pl.since_dash = 0.0; pl.grounded = true
-			await get_tree().process_frame
+			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 		var moved: float = (it.node as Node3D).global_position.distance_to(it.home)
 		_check("%s: a dash knocks a %s (moved %.2f m)" % [k, it.sub, moved], moved > 0.15)
 		pl.dash_t = 0.0; pl.velocity = Vector3.ZERO
@@ -65,14 +66,15 @@ func _run() -> void:
 			lp.cd = 0.0
 			# the lantern list refreshes every 0.3 s of frame time and bolts move on physics ticks: wait on physics ticks
 			# (not rendered frames, which headless runs far faster than 60 Hz)
-			for i in 40: await get_tree().physics_frame
+			for i in 40:
+				if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 			await _frames(2)
 			var nd := Node3D.new(); Game.combat.add_child(nd); nd.global_position = at + Vector3(-3, 0, 0)
 			Game.combat.bolts.append({ node = nd, vel = Vector3(55, 0, 0), life = 0.3, dmg = 1.0, wpn = "scatter_bloom", kind = "pellet", pierce = 0, o = nd.global_position })
 			var swung := false
 			for i in 90:
-				await get_tree().physics_frame
-				await get_tree().process_frame
+				if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
+				if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 				if (lp.D as Vector2).length() > 0.02 or (lp.W as Vector2).length() > 0.05: swung = true; break
 			_check("%s: a shot sets a lantern swinging" % k, swung)
 	var pud: Array = _area_items(areas.plaza, func(it): return it.kind == "puddle")
@@ -84,7 +86,7 @@ func _run() -> void:
 	_check("a landing splashes a puddle", R.stats.splashes > s0)
 	var settled := false
 	for i in 900:
-		await get_tree().process_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 		if R.active.is_empty(): settled = true; break
 	_check("everything settles and sleeps (active %d)" % R.active.size(), settled)
 	print("[react71-test] %s (%d failed)" % ["ALL PASS" if _fails == 0 else "FAILED", _fails])

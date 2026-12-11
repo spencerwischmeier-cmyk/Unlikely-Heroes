@@ -166,7 +166,8 @@ static func wind_from(m: Material, mode: float, amp: float, speed: float, hang :
 func _ready() -> void:
 	# the level's pieces are all up a few frames after it is built; the batcher (which would merge the tarps, strings and cables) only
 	# looks at the level two frames in and merges after a watch of over a second: this runs in between
-	for i in 3: await get_tree().process_frame
+	for i in 3:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	_lanterns()
 	_strings_and_tarps_and_cables()
 	_find_chains()

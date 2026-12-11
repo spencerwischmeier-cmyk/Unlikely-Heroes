@@ -18,7 +18,8 @@ func _process(_dt: float) -> void:
 	_run()
 
 func _frames(n: int) -> void:
-	for i in n: await get_tree().process_frame
+	for i in n:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 
 func _snap(nm: String) -> void:
 	await RenderingServer.frame_post_draw
@@ -44,7 +45,7 @@ func _run() -> void:
 				if p.state == "walk": pk.append(p)
 			if pk.is_empty(): pk = D.crowd.people
 			pl.global_position = (pk[randi() % pk.size()].node as Node3D).global_position + Vector3(0, 0.1, 9.0)
-		await get_tree().process_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	if who.is_empty():
 		var c := [0, 0, 0, 0]
 		for p in D.crowd.people:
@@ -61,7 +62,7 @@ func _run() -> void:
 	var side := 1.0
 	while el < 9.0 and who.state == "walk" and who.path == cut:
 		var dt := 0.0
-		await get_tree().process_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 		dt = minf(get_process_delta_time(), 0.05)
 		el += dt
 		var n: Node3D = who.node

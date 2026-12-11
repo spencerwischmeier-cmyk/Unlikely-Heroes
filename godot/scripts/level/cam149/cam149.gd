@@ -48,7 +48,7 @@ func _regions() -> Array:
 func _register() -> void:
 	var L = Game.level
 	if L == null: return
-	await get_tree().process_frame       # (the spread and the other late files finish their builds first)
+	if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return   # (the spread and the other late files finish their builds first)
 	var regs := _regions()
 	if regs.is_empty(): return
 	var t0 := Time.get_ticks_usec()

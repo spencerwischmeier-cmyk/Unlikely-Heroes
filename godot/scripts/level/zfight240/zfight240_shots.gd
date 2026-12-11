@@ -45,7 +45,8 @@ func _run() -> void:
 			var side := ((v[2] as Vector3) - (v[1] as Vector3)).cross(Vector3.UP).normalized()
 			cam.look_at_from_position((v[1] as Vector3) + side * SHIFT * k, v[2])
 			cam.current = true
-			for f in 20: await get_tree().process_frame
+			for f in 20:
+				if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 			await RenderingServer.frame_post_draw
 			imgs.append(get_viewport().get_texture().get_image())
 		(imgs[0] as Image).save_png("%s_%s.png" % [prefix, v[0]])

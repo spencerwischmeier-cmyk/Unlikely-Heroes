@@ -74,7 +74,7 @@ func _plog(s: String) -> void:
 ## `--sky-polish-test` (headless, with --no-bots): visits each find in turn and prints what it paid and saved
 func _self_test() -> void:
 	Snd.line_started.connect(func(id, who, txt): print("[skp-test] line %s %s: %s" % [id, who, txt]))
-	await get_tree().create_timer(2.0).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 2.0): return
 	var pl: Node3D = Game.player
 	Game.complete("dodger_launch")      # the board only takes the chalk once Dodger is flying
 	for c in get_children():
@@ -82,14 +82,14 @@ func _self_test() -> void:
 		var w: Yard.Whack = c
 		var n0: int = Game.nuts()
 		pl.global_position = w.global_position + Vector3(0, 0.2, 0) + w.global_transform.basis.z * 1.6; pl.velocity = Vector3.ZERO
-		await get_tree().create_timer(1.0).timeout
+		if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 1.0): return
 		for i in w.need: w.damage(1.0, w.center(), Vector3.FORWARD); await get_tree().create_timer(0.4).timeout
-		await get_tree().create_timer(6.0).timeout
+		if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 6.0): return
 		print("[skp-test] %s: wallet %d -> %d, keys %s" % [w.key, n0, Game.nuts(), _keys()])
 	if _cards:
 		var n0: int = Game.nuts()
 		pl.global_position = _cards.global_position + _cards.global_transform.basis.z * 2.2 + Vector3(0, 0.2, 0); pl.velocity = Vector3.ZERO
-		await get_tree().create_timer(8.0).timeout
+		if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 8.0): return
 		print("[skp-test] cards: wallet %d -> %d, keys %s" % [n0, Game.nuts(), _keys()])
 	for b in _birds:      # each gull stands on open floor (the first thing a ray from above meets is the deck it is on)
 		var g: Vector3 = (b.node as Node3D).global_position
@@ -100,7 +100,7 @@ func _self_test() -> void:
 	if not _birds.is_empty():
 		var b: Dictionary = _birds[0]
 		pl.global_position = (b.node as Node3D).global_position + Vector3(1.5, -0.6, 0); pl.velocity = Vector3.ZERO
-		await get_tree().create_timer(2.0).timeout
+		if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 2.0): return
 		for x in _birds: if x.t >= 0.0: flown += 1
 	print("[skp-test] gulls %d, flown %d" % [_birds.size(), flown])
 	print("[skp-test] done")

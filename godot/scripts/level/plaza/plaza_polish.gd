@@ -60,7 +60,7 @@ func _ready() -> void:
 func _self_test() -> void:
 	var line_log := func(id, who, txt): print("[pp-test] line %s %s: %s" % [id, who, txt])
 	Snd.line_started.connect(line_log)
-	await get_tree().create_timer(2.0).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 2.0): return
 	var pl: Node3D = Game.player
 	var busk: Node = null
 	for c in get_children(): if c.has_method("damage"): busk = c
@@ -69,15 +69,15 @@ func _self_test() -> void:
 	for st in stops:
 		var n0: int = Game.nuts()
 		pl.global_position = st[1]; pl.velocity = Vector3.ZERO
-		await get_tree().create_timer(4.0).timeout
+		if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 4.0): return
 		print("[pp-test] %s at %s: wallet %d -> %d, keys %s" % [st[0], pl.global_position.snapped(Vector3(0.1, 0.1, 0.1)), n0, Game.nuts(), _keys()])
 	if busk:
 		pl.global_position = busk.global_position + Vector3(2.0, 0.2, 0); pl.velocity = Vector3.ZERO
 		for i in 4:
-			await get_tree().create_timer(1.2).timeout
+			if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 1.2): return
 			var n0: int = Game.nuts()
 			busk.damage(1.0, busk.center(), Vector3.FORWARD)
-			await get_tree().create_timer(1.5).timeout
+			if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 1.5): return
 			print("[pp-test] busker hit %d: wallet %d -> %d, keys %s" % [i + 1, n0, Game.nuts(), _keys()])
 	print("[pp-test] done")
 	get_tree().quit()

@@ -278,7 +278,8 @@ func _enter_tree() -> void:
 		if a.begins_with("--fx59-shots="): _shots.call_deferred(a.substr(13))
 
 func _wait(n: int) -> void:
-	for i in n: await get_tree().process_frame
+	for i in n:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 
 func _snap(prefix: String, nm: String) -> void:
 	Engine.time_scale = 0.06

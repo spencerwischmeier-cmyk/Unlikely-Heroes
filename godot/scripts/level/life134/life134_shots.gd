@@ -18,7 +18,7 @@ func _aim(p: Dictionary, off: Vector3, look_h := 1.0) -> void:
 func _run() -> void:
 	for i in 3000:
 		if Game.player != null and D._crowd_ok() and D.crowd.people.size() >= 10: break
-		await get_tree().process_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	var pl = Game.player
 	pl.set_physics_process(false)
 	Game.input_locked = false
@@ -38,13 +38,14 @@ func _run() -> void:
 	var dir := Vector3(1, 0, 0)
 	pl.global_position = home - dir * 10.0 + Vector3(0, 0.1, 0)
 	pl.rotation.y = atan2(-dir.x, -dir.z)        # Vesk faces -Z at yaw 0
-	for i in 20: await get_tree().process_frame
+	for i in 20:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	var step := 0
 	var tags := {-4.5: "1_before", -2.2: "2_stepping", 0.3: "3_passing", 3.5: "4_after"}
 	var done: Dictionary = {}
 	for i in 300:
 		_aim(p, Vector3(-6.5, 3.4, 1.2), 0.6)
-		await get_tree().process_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 		var dt: float = minf(get_process_delta_time(), 0.05)
 		pl.global_position += dir * 8.0 * dt
 		var along: float = (pl.global_position - home).dot(dir)
@@ -55,16 +56,18 @@ func _run() -> void:
 				await _snap(tags[k])
 		if along > 4.0: break
 	# a startle: a dash next to someone
-	await get_tree().create_timer(0.5).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 0.5): return
 	var q: Dictionary = {}
 	for o in D.crowd.people:
 		if o != p and o.state == "react" and o.active and o.anim != "cower" and o.pos.distance_to(pl.global_position) < 40.0: q = o; break
 	if not q.is_empty():
 		q.t = 99.0
 		pl.global_position = q.pos + Vector3(1.6, 0.1, 0.4)
-		for i in 20: await get_tree().process_frame
+		for i in 20:
+			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 		pl.dash_t = 0.16
-		for i in 14: await get_tree().process_frame
+		for i in 14:
+			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 		_aim(q, Vector3(-0.8, 4.2, 2.6), 0.9)
 		await _snap("5_startle")
 	get_tree().quit(0)

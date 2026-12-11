@@ -35,8 +35,10 @@ func _ready() -> void:
 	_go.call_deferred()
 
 func _go() -> void:
-	while Game.player == null or Game.cam == null or Game.level == null: await get_tree().physics_frame
-	for i in 240: await get_tree().physics_frame
+	while Game.player == null or Game.cam == null or Game.level == null:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
+	for i in 240:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	var p: CharacterBody3D = Game.player
 	Game.input_locked = false
 	if has_place:

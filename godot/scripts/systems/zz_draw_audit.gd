@@ -13,17 +13,18 @@ func _ready() -> void:
 		if a.begins_with("--draw-audit-yaw="): _yaw = float(a.substr(17))
 		if a == "--iu-audit": on = true; _iu = true
 	if not on: return
-	await get_tree().create_timer(3.0).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 3.0): return
 	# wait for the static batcher to finish so the counts match what the player sees
 	for n in get_parent().get_children():
 		if n.get_script() and String(n.get_script().resource_path).ends_with("zzz_batcher.gd"):
 			var w := 0.0
 			while not n.done and w < 60.0:
 				await get_tree().create_timer(0.25).timeout; w += 0.25
-	await get_tree().create_timer(0.5).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 0.5): return
 	if _yaw < 100.0 and Game.cam:
 		Game.cam.yaw = _yaw
-		for i in 6: await get_tree().process_frame
+		for i in 6:
+			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 		var c3 := get_viewport().get_camera_3d()
 		if c3: _planes = c3.get_frustum()
 	if _iu: _iu_audit()

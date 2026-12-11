@@ -9,7 +9,8 @@ func _ready() -> void:
 	_run.call_deferred()
 
 func _f(n: int) -> void:
-	for i in n: await get_tree().process_frame
+	for i in n:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 
 func _snap(what: String, tag: String, at: Vector3, from: Vector3) -> void:
 	cam.global_position = from; cam.look_at(at)
@@ -20,7 +21,7 @@ func _snap(what: String, tag: String, at: Vector3, from: Vector3) -> void:
 func _run() -> void:
 	for i in 900:
 		if R.stats.ready: break
-		await get_tree().physics_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	var L = R.L
 	var pl = Game.player
 	pl.set_physics_process(false); Game.input_locked = true

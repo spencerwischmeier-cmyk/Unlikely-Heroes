@@ -13,7 +13,8 @@ func _ready() -> void:
 	_run.call_deferred()
 
 func _frames(n: int) -> void:
-	for i in n: await get_tree().physics_frame
+	for i in n:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 
 func _floor(x: float, z: float, top: float) -> Vector3:
 	var q := PhysicsRayQueryParameters3D.create(Vector3(x, top, z), Vector3(x, top - 70.0, z)); q.collision_mask = 1
@@ -73,7 +74,7 @@ func _run() -> void:
 				_place(pl, fl, yaw, c[1] * sgn, c[2])
 				# running: keep the run going over the sampled frames, holding Vesk on his spot
 				for k in 6:
-					await get_tree().physics_frame
+					if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 					pl.global_position = fl + Vector3(0, 0.05, 0)
 					if c[2]: pl.velocity = Vector3(sin(yaw), 0, cos(yaw)) * 8.0
 				var r: Array = res[c[0]]
@@ -96,7 +97,7 @@ func _run() -> void:
 				var yaw2 := atan2(-dir.x, -dir.z)
 				pl.riding = false; pl.swing_hook = null; pl.rope.visible = false
 				pl.global_position = p; pl.velocity = Vector3(-dir.x, 2.0, -dir.z) * 6.0; pl.face_yaw = yaw2; Game.cam.yaw = yaw2 + deg_to_rad(80.0)
-				await get_tree().physics_frame
+				if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 				pl.global_position = p; pl.velocity = Vector3(-dir.x, 2.0, -dir.z) * 6.0
 				await _frames(3)
 				air_n += 1

@@ -73,14 +73,14 @@ func _case(pl, nm: String, base: Vector3) -> void:
 	pl.face_yaw = 0.0; pl.cam.yaw = 0.0; pl.aim_hold = 0.0
 	for i in 70:
 		pl.cam.yaw = 0.0
-		await get_tree().physics_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	var n := 0; var f := 0
 	for seg in CASES[nm]:
 		_stick(seg[1])
 		for i in seg[0]:
 			pl.cam.yaw = 0.0
 			if seg[2]: pl.aim_hold = 0.9
-			await get_tree().physics_frame
+			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 			var at: Vector3 = pl.global_position + Vector3(0, 0.9, 0)
 			cam.fov = 38.0; cam.current = true
 			cam.global_position = at + Vector3(5.5, 0.4, 0)

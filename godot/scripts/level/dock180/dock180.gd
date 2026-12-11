@@ -10,8 +10,8 @@ const Spread := preload("res://scripts/level/layout/spread.gd")
 
 func _ready() -> void:
 	# this file is built in the first pass, before the Spread pass moves the docks: wait until the level is in its final place
-	await get_tree().process_frame
-	await get_tree().process_frame
+	if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+	if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	var A: Node = L.find_child("DocksAnim", true, false)
 	if A == null: return
 	_cranes(A)

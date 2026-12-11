@@ -30,7 +30,7 @@ func _ready() -> void:
 	# the HUD builds its panels in its own _ready; wait for them
 	for i in 600:
 		if Game.hud and "root" in Game.hud and Game.hud.root is Control and Game.hud.root.is_inside_tree() and Game.hud.root.get_child_count() > 0: break
-		await get_tree().process_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	if Game.hud == null or not ("root" in Game.hud): queue_free(); return
 	_install()
 

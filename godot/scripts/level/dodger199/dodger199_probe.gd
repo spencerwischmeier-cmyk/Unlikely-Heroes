@@ -122,8 +122,10 @@ func _gather_meshes(at: Vector3) -> void:
 		_meshes.append([ab.grow(-0.1), m])
 
 func _go() -> void:
-	while Game.player == null or Game.cam == null or Game.level == null: await get_tree().physics_frame
-	for i in 300: await get_tree().physics_frame
+	while Game.player == null or Game.cam == null or Game.level == null:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
+	for i in 300:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	dg = Game.main.get_node_or_null("Dodger")
 	if not Game.is_complete("dodger_launch"): Game.complete("dodger_launch")
 	dg.state = "follow"
@@ -145,7 +147,8 @@ func _go() -> void:
 		var yaw := rng.randf_range(0.0, TAU)
 		p.global_position = at + Vector3(0, 0.3, 0); p.velocity = Vector3.ZERO; p.respawn_pos = at; p.face_yaw = yaw; Game.cam.yaw = yaw
 		dg.drone.global_position = at + Vector3(0, 2.0, 0)
-		for i in 30: await get_tree().physics_frame
+		for i in 30:
+			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 		_gather_meshes(at)
 		_reset()
 		cur.spot_i = si
@@ -154,7 +157,7 @@ func _go() -> void:
 		events.append([_now(), "checkpoint"]); Game.checkpoint_reached.emit(at)
 		var t := 0.0; var hold_t := 0.0; var jump_t := 0.0; var found := 0
 		while t < play_s + idle_s:
-			await get_tree().physics_frame
+			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 			t += gdt
 			if Game.combat: Game.combat.hull = Game.combat.max_hull
 			if si % 2 == 0 and found < 2 and t > 3.0 + found * 1.5:

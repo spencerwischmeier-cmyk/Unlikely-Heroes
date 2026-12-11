@@ -3,7 +3,7 @@ extends Node
 ## '|' = a rail/guard (hit above floor+0.8 by a ray at y 14 ... shown as 'R' when the top hit is 0.6..1.6 m above the ground floor).
 var spec := ""
 func _ready() -> void:
-	await get_tree().create_timer(8.0).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 8.0): return
 	var v := spec.split_floats(",")
 	for c in get_parent().checkpoints:
 		if Vector2(c.pos.x - (v[0] + v[1]) / 2, c.pos.z - (v[2] + v[3]) / 2).length() < 25: print("[fall2] cp ", c)

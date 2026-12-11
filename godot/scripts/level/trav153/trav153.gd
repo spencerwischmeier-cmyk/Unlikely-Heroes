@@ -15,8 +15,8 @@ func _ready() -> void:
 	_fix_rails.call_deferred()
 
 func _fix_rails() -> void:
-	await get_tree().process_frame
-	await get_tree().process_frame
+	if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+	if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	var L = Game.level
 	if L == null: return
 	var n := 0

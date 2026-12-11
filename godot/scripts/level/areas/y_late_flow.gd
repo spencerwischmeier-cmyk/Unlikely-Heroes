@@ -92,7 +92,7 @@ class Live extends Node:
 
 	func _snap(tag: String, wait: float, quit := false) -> void:
 		if _shot == "": return
-		await get_tree().create_timer(wait).timeout
+		if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, wait): return
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("%s_%s.png" % [_shot, tag])
 		print("[late20] saved %s_%s.png" % [_shot, tag])
@@ -112,7 +112,7 @@ class Live extends Node:
 		var n: int = (st.zones[st.index].get("waves", []) as Array).size()
 		if n < 2 or st.wave < n: return
 		roared = true; set_physics_process(false)
-		await get_tree().create_timer(0.9).timeout     # as the bots land
+		if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 0.9): return   # as the bots land
 		FX.shake(0.55)
 		Snd.play("chars_crane_roar", -5)
 		Snd.play("quake_rumble", -8)
@@ -122,7 +122,7 @@ class Live extends Node:
 	func _on_cleared(id: String) -> void:
 		if id != "yard_row" or stopped: return
 		stopped = true
-		await get_tree().create_timer(2.2).timeout      # under the ROW CLEAR banner, before Grudd's PA (3.5 s)
+		if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 2.2): return   # under the ROW CLEAR banner, before Grudd's PA (3.5 s)
 		var c: Node = Game.combat
 		var pl: Node3D = Game.player
 		if c == null or pl == null or not is_instance_valid(pl) or int(c.hull) <= 0: return

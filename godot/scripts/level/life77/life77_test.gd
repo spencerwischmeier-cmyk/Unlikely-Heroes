@@ -14,12 +14,13 @@ func _ready() -> void:
 	_run.call_deferred()
 
 func _frames(n: int) -> void:
-	for i in n: await get_tree().process_frame
+	for i in n:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 
 func _run() -> void:
 	for i in 1500:
 		if get_tree().get_nodes_in_group("ambient_citizens").size() >= 6 and Game.player != null: break
-		await get_tree().physics_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	var nodes := get_tree().get_nodes_in_group("ambient_citizens")
 	_check("hook found %d citizens (life48 people tagged)" % nodes.size(), nodes.size() >= 6)
 	var pl = Game.player
@@ -40,11 +41,11 @@ func _run() -> void:
 	for i in 600:
 		area = D._area(e)
 		if area != "": break
-		await get_tree().process_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	_check("area found (%s)" % area, area != "")
 	# before the area is freed: no greeting
 	e.cd = 0.0
-	await get_tree().create_timer(2.0).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 2.0): return
 	_check("no greeting before liberation", e.kind == "" )
 	var zone: String = D.LibS.AREAS[area].zone
 	Game.data.completed["%s:%s" % [Game.data.level, zone]] = true
@@ -52,30 +53,30 @@ func _run() -> void:
 	var got := false
 	for i in 40:
 		e.cd = 0.0
-		await get_tree().create_timer(0.25).timeout
+		if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 0.25): return
 		if e.kind == "greet" or e.kind == "cheer": got = true; break
 	_check("reaction fires after liberation (kind %s)" % e.kind, got)
 	if got:
-		await get_tree().create_timer(0.5).timeout
+		if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 0.5): return
 		var want := atan2(pl.global_position.x - n.global_position.x, pl.global_position.z - n.global_position.z)
 		var cur: float = e.it.h77f if e.src == "l48" else n.rotation.y
 		_check("citizen holds by the owner (h77) and faces him", Life77Held(e) and (absf(angle_difference(e.face, want)) < 0.2))
 	# celebration
 	var b0: int = D.stats.bursts
 	D.celebrate(area, 0.1)
-	await get_tree().create_timer(4.5).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 4.5): return
 	_check("celebration sets off confetti (%d bursts)" % (D.stats.bursts - b0), D.stats.bursts - b0 >= 1)
 	_check("celebration made citizens cheer", D.stats.celebrations >= 1 and (e.kind == "cheer" or D.stats.greets >= 1 or e.hold > 0.0))
-	await get_tree().create_timer(12.0).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 12.0): return
 	_check("celebration settles (nothing held, nobody offset)", D.cele.is_empty() and D.act.size() <= 1)
 	# a fight beside him: a bot node near the keeper
 	var gs := GDScript.new(); gs.source_code = "extends Node3D\nvar dead := false\nvar hp := 1\nvar hp_max := 1\n"; gs.reload()
 	var bot := Node3D.new(); bot.set_script(gs); bot.add_to_group("bots"); get_parent().add_child(bot)
 	bot.global_position = n.global_position + Vector3(2.5, 0, 0)
-	await get_tree().create_timer(1.2).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 1.2): return
 	_check("citizen flinches from a fight", e.kind == "flinch")
 	bot.queue_free()
-	await get_tree().create_timer(4.0).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 4.0): return
 	_check("back to normal after the fight", e.kind == "" and e.off == Vector3.ZERO)
 	# life43 (Dock Plaza chat): built when Vesk comes near, tagged, turns toward him once the plaza is freed
 	Game.data.completed["%s:plaza" % Game.data.level] = true
@@ -86,7 +87,7 @@ func _run() -> void:
 			var c2: Dictionary = m.get_meta("c77")
 			if c2.src == "l43": e2 = c2; break
 		if not e2.is_empty(): break
-		await get_tree().physics_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	_check("life43 people are in the hook", not e2.is_empty())
 	if not e2.is_empty():
 		e2.never = false
@@ -94,11 +95,11 @@ func _run() -> void:
 		var got2 := false
 		for i in 60:
 			e2.cd = 0.0
-			await get_tree().create_timer(0.25).timeout
+			if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 0.25): return
 			if e2.kind == "greet" or e2.kind == "cheer": got2 = true; break
 		_check("life43 person reacts (%s)" % e2.kind, got2)
 		if got2:
-			await get_tree().create_timer(0.8).timeout
+			if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 0.8): return
 			var w2 := atan2(pl.global_position.x - e2.n.global_position.x, pl.global_position.z - e2.n.global_position.z)
 			var par: Node3D = e2.n.get_parent()
 			_check("life43 person turned to face him", absf(angle_difference(e2.n.rotation.y + par.global_rotation.y, w2)) < 0.35 or e2.hold <= Time.get_ticks_msec() * 0.001)

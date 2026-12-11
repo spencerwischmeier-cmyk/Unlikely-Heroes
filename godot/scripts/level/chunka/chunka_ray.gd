@@ -9,8 +9,9 @@ func _ready() -> void:
 	_run.call_deferred()
 
 func _run() -> void:
-	while Game.level == null or Game.player == null: await get_tree().process_frame
-	await get_tree().create_timer(10.0).timeout
+	while Game.level == null or Game.player == null:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 10.0): return
 	for one in spec.split(";", false):
 		var f := one.split_floats(",")
 		var vs := get_viewport().get_visible_rect().size

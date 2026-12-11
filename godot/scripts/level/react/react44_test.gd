@@ -14,7 +14,8 @@ func _ready() -> void:
 	_run.call_deferred()
 
 func _frames(n: int) -> void:
-	for i in n: await get_tree().process_frame
+	for i in n:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 
 func _near_item(pred: Callable, from: Vector3) -> Dictionary:
 	var best := {}; var bd := 1e9
@@ -27,7 +28,7 @@ func _near_item(pred: Callable, from: Vector3) -> Dictionary:
 func _run() -> void:
 	for i in 600:
 		if R.stats.ready: break
-		await get_tree().physics_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	_check("placed %d props (%d skipped)" % [R.stats.placed, R.stats.skipped], R.stats.placed > 100 and R.stats.ready)
 	var kinds := {}
 	for it in R.items: kinds[it.sub] = kinds.get(it.sub, 0) + 1
@@ -51,7 +52,7 @@ func _run() -> void:
 	for i in 30:
 		pl.global_position += dir * 0.28
 		pl.velocity = dir * 16.0; pl.dash_t = 0.1; pl.since_dash = 0.0; pl.grounded = true
-		await get_tree().process_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	var moved: bool = (kn.node as Node3D).global_position.distance_to(kn.home) > 0.15
 	_check("dash knocks a light prop (%s moved %.2f m)" % [kn.sub, (kn.node as Node3D).global_position.distance_to(kn.home)], R.stats.hits > hits0 and moved)
 	pl.dash_t = 0.0; pl.velocity = Vector3.ZERO
@@ -63,7 +64,7 @@ func _run() -> void:
 	for i in 24:
 		pl.global_position += dir * 0.25
 		pl.velocity = dir * 15.0; pl.dash_t = 0.1; pl.since_dash = 0.0
-		await get_tree().process_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 		if (tf.D as Vector2).length() > 0.05: bent = true
 	_check("foliage bends as he dashes through", bent)
 	pl.dash_t = 0.0; pl.velocity = Vector3.ZERO
@@ -76,7 +77,7 @@ func _run() -> void:
 	var hits1: int = R.stats.hits
 	var hopped := false
 	for i in 150:
-		await get_tree().physics_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 		if (kn2.node as Node3D).global_position.distance_to(kn2.home) > 0.1 or kn2.state == 1: hopped = true
 		if hopped: break
 	_check("a hard landing hops a prop beside it (%s)" % kn2.sub, hopped and R.stats.hits > hits1)
@@ -94,7 +95,7 @@ func _run() -> void:
 		var h0: int = R.stats.hits
 		var swung := false
 		for i in 20:
-			await get_tree().process_frame
+			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 			if (it.D as Vector2).length() > 0.02 or (it.W as Vector2).length() > 0.05: swung = true
 		print("[react-test] shot at %s: swung %s" % [sub, swung])
 		if not (swung and R.stats.hits > h0): shot_ok = false
@@ -115,7 +116,7 @@ func _run() -> void:
 	# --- everything settles (sleeps) and nothing is left past its travel limit or off its floor
 	var settled := false
 	for i in 900:
-		await get_tree().process_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 		if R.active.is_empty(): settled = true; break
 	_check("everything settles and sleeps (active %d, resting %d)" % [R.active.size(), R.resting.size()], settled)
 	for it in R.active: print("[react-test] still active: ", it.sub, " state ", it.get("state"), " D ", it.get("D"), " W ", it.get("W"), " v ", it.get("v"), " t ", it.get("t"))

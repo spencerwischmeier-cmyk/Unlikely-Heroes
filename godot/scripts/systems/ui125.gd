@@ -112,16 +112,18 @@ func _process(dt: float) -> void:
 
 # ---------------------------------------------------------------- debug stills
 func _snap(name: String) -> void:
-	for i in 8: await get_tree().process_frame
+	for i in 8:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(_shots + name + ".png")
 	print("[ui125] saved ", _shots + name)
 
 func _wait(s: float) -> void:
-	await get_tree().create_timer(s, true, false, true).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, s, true, false, true): return
 
 func _walk() -> void:
-	while Game.player == null or Game.hud == null: await get_tree().process_frame
+	while Game.player == null or Game.hud == null:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	var menus: Node = null
 	for c in get_parent().get_children():
 		var s: Script = c.get_script()

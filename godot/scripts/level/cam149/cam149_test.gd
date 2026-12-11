@@ -11,8 +11,10 @@ func _ready() -> void:
 func _run() -> void:
 	for a in OS.get_cmdline_user_args(): if a.begins_with("--cam149-shots="): _shots(a.substr(15)); return
 	if OS.get_cmdline_user_args().has("--cam149-audit"): _audit(); return
-	while Game.level == null or Game.player == null or Game.cam == null: await get_tree().process_frame
-	for i in 400: await get_tree().process_frame
+	while Game.level == null or Game.player == null or Game.cam == null:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+	for i in 400:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	var d: Node = Game.level.get_node_or_null("Cam149")
 	if d == null: print("[cam149-test] director off"); get_tree().quit(); return
 	print("[cam149-test] pieces ", d.pieces.size())
@@ -47,13 +49,15 @@ func _run() -> void:
 			d.lens_override = lens
 			tcam.global_position = lens
 			tcam.look_at((a + b + c) / 3.0, Vector3.UP if absf(nrm.y) < 0.95 else Vector3.RIGHT)
-			await get_tree().process_frame
+			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 		var hidden := m.layers == 0
 		d.lens_override = lens + Vector3(0, 60, 0)
 		tcam.global_position = lens + Vector3(0, 60, 0)   # move the real camera too: cam160 reads the camera, not the override
-		for j in 12: await get_tree().process_frame
+		for j in 12:
+			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 		var still := m.layers == 0
-		for j in 60: await get_tree().process_frame
+		for j in 60:
+			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 		var back := m.layers != 0
 		n += 1
 		print("[cam149-test] piece ", m.get_path(), " hidden ", hidden, " held_when_away ", still, " back ", back)
@@ -65,8 +69,10 @@ func _run() -> void:
 
 ## `--cam149-audit` (with --enemy-test=boss): lists the solid bodies in the boss arena that cam146 has NOT recorded as blocks
 func _audit() -> void:
-	while Game.level == null or Game.player == null or Game.cam == null: await get_tree().process_frame
-	for i in 900: await get_tree().process_frame
+	while Game.level == null or Game.player == null or Game.cam == null:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+	for i in 900:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	var d: Node = Game.level.get_node_or_null("Cam146")
 	var regs: Array = d._regions()
 	var n := 0; var miss := 0
@@ -96,8 +102,10 @@ func _audit() -> void:
 ## `--cam149-shots=<prefix>` (xvfb, gl_compatibility): a free camera 0.5 m off a diagonal of Old Maggie's lattice (the dock crane over Pier A), looking
 ## along the Pier, saved as <prefix>_on.png (director on) or <prefix>_off.png (`--no-cam149`)
 func _shots(prefix: String) -> void:
-	while Game.level == null or Game.player == null or Game.cam == null: await get_tree().process_frame
-	for i in 300: await get_tree().process_frame
+	while Game.level == null or Game.player == null or Game.cam == null:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+	for i in 300:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	var d: Node = Game.level.get_node_or_null("Cam149")
 	var crane: MeshInstance3D = Game.level.get_node_or_null("DocksLook/DockCrane")
 	if crane == null: print("[cam149-shots] no crane"); get_tree().quit(); return
@@ -120,7 +128,8 @@ func _shots(prefix: String) -> void:
 	cam.look_at(lens - bn * 2.0, Vector3.UP)
 	if d != null: d.lens_override = lens
 	for l in get_tree().root.find_children("*", "CanvasLayer", true, false): l.visible = false
-	for i in 30: await get_tree().process_frame
+	for i in 30:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	await RenderingServer.frame_post_draw
 	var nm := "%s_%s.png" % [prefix, "on" if d != null else "off"]
 	get_viewport().get_texture().get_image().save_png(nm)

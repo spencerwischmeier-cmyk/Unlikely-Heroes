@@ -15,7 +15,8 @@ func _ready() -> void:
 	_run.call_deferred()
 
 func _frames(n: int) -> void:
-	for i in n: await get_tree().process_frame
+	for i in n:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 
 func _save(name_: String) -> void:
 	await RenderingServer.frame_post_draw
@@ -34,7 +35,8 @@ func _clear(p: Vector3) -> bool:
 	return ss.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3(0, 0.5, 0), p + Vector3(0, 6, 0), 1)).is_empty()
 
 func _run() -> void:
-	while Game.player == null or Game.level == null: await get_tree().process_frame
+	while Game.player == null or Game.level == null:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	pl = Game.player
 	K = get_parent().get_node_or_null("Kick216")
 	await _frames(240)
@@ -74,6 +76,6 @@ func _drop(p: Vector3) -> void:
 	await _frames(45)
 	pl.global_position = p + Vector3(0, 4.0, 0); pl.velocity = Vector3.ZERO
 	for i in 120:
-		await get_tree().physics_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 		if pl.grounded and i > 3: break
 	await _frames(4)

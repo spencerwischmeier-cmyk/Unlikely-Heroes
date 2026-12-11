@@ -55,7 +55,7 @@ func _ready() -> void:
 	Game.cutscene_finished.connect(_after_cut)
 
 func _after_cut(_id: String) -> void:
-	await get_tree().create_timer(0.6).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 0.6): return
 	var due := deferred.duplicate(); deferred.clear()
 	for d in due:
 		if Game.story and int(Game.story.index) == int(d[1]) and not _cut_playing():

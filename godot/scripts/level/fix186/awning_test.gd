@@ -15,7 +15,7 @@ func _ready() -> void:
 	_run.call_deferred()
 
 func _wait(sec: float) -> void:
-	await get_tree().create_timer(sec, true, true).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, sec, true, true): return
 
 func _tp(p: Vector3) -> void:
 	var pl = Game.player
@@ -30,8 +30,8 @@ func _shot(nm: String, cam_at: Vector3, look_at: Vector3) -> void:
 	cam.global_position = T * cam_at
 	cam.look_at(T * look_at)
 	cam.current = true
-	await get_tree().process_frame
-	await get_tree().process_frame
+	if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+	if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("%s_%s.png" % [shots, nm])
 	print("[fix186-test] saved ", shots, "_", nm)
@@ -70,7 +70,7 @@ func _run() -> void:
 	pl.velocity.y = 18.0
 	var top := 0.0
 	for i in 200:
-		await get_tree().physics_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 		top = maxf(top, pl.global_position.y)
 	res.rise_top = top
 	await _wait(1.5)
@@ -83,7 +83,8 @@ func _run() -> void:
 	# the apex of a jump from the counter, up through the cloth
 	await _tp(T * Vector3(0, 1.3, 0.1))
 	pl.velocity.y = 9.4
-	for i in 17: await get_tree().physics_frame
+	for i in 17:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	await _shot("counter_jump_apex", Vector3(4.6, 2.9, 0.6), Vector3(0, 2.9, 0.1))
 	if res.ground_press < 1.45: fails.append("jump pressed on the counter only %.2f m" % res.ground_press)
 	if res.counter_jump < 1.45: fails.append("jump from the counter top only %.2f m" % res.counter_jump)

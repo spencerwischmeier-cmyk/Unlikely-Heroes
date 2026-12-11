@@ -470,7 +470,9 @@ func _quit_to_title() -> void:
 	get_tree().paused = false
 	Game.input_locked = false
 	Engine.time_scale = 1.0
-	get_tree().reload_current_scene()
+	var f265 := preload("res://scripts/level/flake265/flake265.gd")
+	if f265.on(): get_tree().current_scene.process_mode = Node.PROCESS_MODE_DISABLED; f265.reload.call_deferred(get_tree())   # flake265: old scene freed with the reload, no gap
+	else: get_tree().reload_current_scene()
 
 # ---------------------------------------------------------------- settings
 func _open_settings() -> void:
@@ -544,7 +546,7 @@ func _set_opt(k: String, v) -> void:
 func _settings_test() -> void:
 	var old_file := FileAccess.get_file_as_bytes(SETTINGS_PATH) if FileAccess.file_exists(SETTINGS_PATH) else PackedByteArray()
 	open_pause(); _open_settings()
-	await get_tree().process_frame
+	if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	for k in CHOICES:
 		if not setting_rows.has(k): continue
 		var b: Button = setting_rows[k].ctl
@@ -1254,17 +1256,19 @@ func _note_bots() -> void:
 
 func _moves_test() -> void:
 	open_pause(); _open_moves()
-	await get_tree().process_frame
+	if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	var n1 := moves_list.get_child_count()
 	_moves_show("bots")
-	for i in 3: await get_tree().process_frame
+	for i in 3:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	var met := BOTS.filter(func(b): return bot_seen(b[0])).size()
 	var seen := BOTS.filter(func(b): return bot_seen(b[0])).map(func(b): return b[0])
 	var nb := moves_list.get_child_count()
 	var nj := 0
 	if moves_tabs.size() > 2:
 		_moves_show("jobs")
-		for i in 3: await get_tree().process_frame
+		for i in 3:
+			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 		nj = moves_list.get_child_count()
 	for a in OS.get_cmdline_user_args():   # (screenshots) --moves-tab=<moves|bots|jobs>, --moves-scroll=<px>
 		if a.begins_with("--moves-tab="): _moves_show(a.substr(12)); await get_tree().process_frame
@@ -1552,7 +1556,7 @@ func _continue_test() -> void:
 		pl.respawn_pos = Vector3(0, -100, 0); Game.data.erase("checkpoint_pos")     # (so the start checkpoint counts as a new one too)
 		pl.global_position = c + Vector3(0, 0.3, 0); pl.velocity = Vector3.ZERO
 		for f in 90:
-			await get_tree().physics_frame
+			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 			if Game.data.get("checkpoint_pos") is Array and f > 3: break
 		var cp = Game.data.get("checkpoint_pos")
 		var saved: bool = cp is Array and Vector3(cp[0], cp[1], cp[2]).distance_to(c) < 0.05
@@ -1562,7 +1566,7 @@ func _continue_test() -> void:
 		_place_at_checkpoint()
 		var landed := false
 		for f in 120:
-			await get_tree().physics_frame
+			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 			if pl.grounded and pl.global_position.distance_to(c) < 1.5: landed = true; break
 		var ai := _area_at(pl.global_position)
 		var ok := saved and file_ok and landed
@@ -1575,7 +1579,7 @@ func _continue_test() -> void:
 	pl.global_position = c0 + Vector3(4, 0.3, 0)
 	Game.combat.hull = 1
 	Game.player_downed.emit()
-	await get_tree().create_timer(2.5).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 2.5): return
 	var ko_ok: bool = pl.global_position.distance_to(c0) < 1.5 and Game.combat.hull == Game.combat.max_hull and not Game.input_locked
 	if not ko_ok: fails += 1
 	print("[continue-test] %s knockout: back at %s (cp %s) hull %d/%d" % ["PASS" if ko_ok else "FAIL", pl.global_position.snapped(Vector3(0.1, 0.1, 0.1)), c0, Game.combat.hull, Game.combat.max_hull])
@@ -2112,14 +2116,14 @@ func _pc_gfx_test() -> void:
 	_set_opt("brightness", 120.0)
 	print("[gfx-test] brightness -> ", Game.main.env.adjustment_brightness)
 	_set_opt("window_size", "1280x720")
-	await get_tree().create_timer(0.4).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 0.4): return
 	print("[gfx-test] windowed 1280x720 -> ", DisplayServer.window_get_size(), "  sizes offered ", PCS.sizes())
 	for i in 4: _set_opt("vsync", i); print("[gfx-test] vsync %s -> %d" % [PCS.CHOICES.vsync[i], DisplayServer.window_get_vsync_mode()])
 	_set_opt("fps_cap", 2); print("[gfx-test] fps cap -> ", Engine.max_fps)
 	_set_opt("fps_cap", 0)
 	for i in [1, 2, 0]:
 		_set_opt("window_mode", i)
-		await get_tree().create_timer(0.4).timeout
+		if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 0.4): return
 		print("[gfx-test] window mode %s -> %d, size %s" % [PCS.CHOICES.window_mode[i], DisplayServer.window_get_mode(), DisplayServer.window_get_size()])
 	print("[gfx-test] done")
 	get_tree().quit()

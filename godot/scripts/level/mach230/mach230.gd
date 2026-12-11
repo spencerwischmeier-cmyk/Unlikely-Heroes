@@ -32,7 +32,8 @@ func _ready() -> void:
 
 func _setup() -> void:
 	# after every build and late pass has run (pop222 / look_trim tune the mesh first)
-	for i in 3: await get_tree().physics_frame
+	for i in 3:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	var c: Node = L.find_child("D_dock_crane", true, false)
 	if c: _slewer(c as Node3D, 0.30, 0.65, 2)
 	if OS.get_cmdline_user_args().has("--mach230-log"):

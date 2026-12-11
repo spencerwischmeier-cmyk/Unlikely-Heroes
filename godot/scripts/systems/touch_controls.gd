@@ -69,25 +69,28 @@ func _ready() -> void:
 ## Debug: `-- --touch=1 --touch-selftest` drives the on-screen pad with fake touches (stick forward, then
 ## DASH held down) at the slide-under sign on the viaduct and prints whether Vesk slid under it, then quits.
 func _selftest() -> void:
-	while Game.player == null: await get_tree().process_frame
-	for i in 90: await get_tree().physics_frame
+	while Game.player == null:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+	for i in 90:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	var p = Game.player
 	p.global_position = Vector3(-2.1, 0.1, 52); p.velocity = Vector3.ZERO; p.face_yaw = 0.0; Game.cam.yaw = 0.0
-	for i in 20: await get_tree().physics_frame
+	for i in 20:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	var to_screen := pad.get_global_transform_with_canvas()
 	var s := pad.size
 	var stick0 := Vector2(250, s.y - 230)
 	_fake_touch(0, to_screen * stick0, true)
 	_fake_drag(0, to_screen * (stick0 + Vector2(0, -110)))
-	await get_tree().create_timer(0.25).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 0.25): return
 	_fake_touch(1, to_screen * _btn_pos(buttons.dash), true)
-	await get_tree().create_timer(0.35).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 0.35): return
 	var held_ok := Input.is_action_pressed("dash")
 	var slid: bool = p.sliding
-	await get_tree().create_timer(0.3).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 0.3): return
 	_fake_touch(1, to_screen * _btn_pos(buttons.dash), false)
 	_fake_touch(0, to_screen * stick0, false)
-	await get_tree().create_timer(0.8).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 0.8): return
 	var z: float = p.global_position.z
 	var ok := held_ok and slid and z > 63.4 and not Input.is_action_pressed("dash")
 	print("[touch-selftest] %s  dash held=%s slid=%s end z=%.1f (sign ends at 63.1)" % ["PASS" if ok else "FAIL", held_ok, slid, z])
@@ -97,33 +100,35 @@ func _selftest() -> void:
 ## whose press and release land in the same frame still fires (Thump Lobber), a second quick tap sets off the
 ## Airburst, and holding FIRE on the Arc Lancer then letting go fires the Vent Lance. Prints PASS/FAIL, quits.
 func _selftest_fire() -> void:
-	while Game.player == null or Game.combat == null: await get_tree().process_frame
-	for i in 90: await get_tree().physics_frame
+	while Game.player == null or Game.combat == null:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+	for i in 90:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	var c = Game.combat
 	var to_screen := pad.get_global_transform_with_canvas()
 	var fire_at: Vector2 = to_screen * _btn_pos(buttons.fire)
 	Game.cam.pitch = 0.25   # lob upward so the bomb stays in the air
 	for id in ["thump_lobber"]: Game.unlock(id); c.wdata[id].ammo = c.max_ammo(id)
 	c.equip("thump_lobber")
-	await get_tree().create_timer(0.4).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 0.4): return
 	var ammo0: int = c.wdata.thump_lobber.ammo
 	var ab0: int = c.airbursts
 	_fake_touch(3, fire_at, true); _fake_touch(3, fire_at, false)   # press + release inside one frame
-	await get_tree().create_timer(0.35).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 0.35): return
 	var tap_fired: bool = c.wdata.thump_lobber.ammo < ammo0
 	_fake_touch(3, fire_at, true); _fake_touch(3, fire_at, false)
-	await get_tree().create_timer(0.2).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 0.2): return
 	var burst: bool = c.airbursts > ab0
 	c.equip("arc_lancer")
-	await get_tree().create_timer(0.4).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 0.4): return
 	var v0: int = c.vents
 	_fake_touch(3, fire_at, true)
 	var w := 0.0
 	while w < 8.0 and not (c.secondary_state().ready and c.heat > 0.6):   # (a margin over the vent heat)
 		await get_tree().process_frame; w += get_process_delta_time()
-	await get_tree().create_timer(0.1).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 0.1): return
 	_fake_touch(3, fire_at, false)
-	await get_tree().create_timer(0.3).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 0.3): return
 	var vent: bool = c.vents > v0
 	if not vent: print("[touch-selftest] lancer heat %.2f held %.2f waited %.1f s ready %s" % [c.heat, c.fire_held, w, c.secondary_state().ready])
 	var ok := tap_fired and burst and vent and not Input.is_action_pressed("fire")
@@ -134,13 +139,16 @@ func _selftest_fire() -> void:
 ## phone does (mouse events emulated from touch): one tap only picks a row, a second tap buys it, a drag
 ## across a row never buys. Prints PASS/FAIL and quits.
 func _selftest_shop() -> void:
-	while Game.player == null: await get_tree().process_frame
-	for i in 60: await get_tree().physics_frame
+	while Game.player == null:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+	for i in 60:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	var g: Node = Game.main.get_node_or_null("Gizmart")
 	if g == null or g.kiosks.is_empty(): print("[touch-selftest] shop FAIL  no kiosk"); get_tree().quit(); return
 	Game.add_nuts(5000)
 	g._open(0, false)
-	for i in 30: await get_tree().process_frame
+	for i in 30:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	var rows: Array = g.rows.filter(func(r): return not Game.has(r.id))
 	if rows.size() < 2: print("[touch-selftest] shop FAIL  needs two unowned rows"); get_tree().quit(); return
 	var vp := get_viewport()
@@ -155,27 +163,30 @@ func _selftest_shop() -> void:
 		var u: InputEventMouseButton = e.duplicate(); u.pressed = false; vp.push_input(u, true)
 	var a: Dictionary = rows[0]; var b: Dictionary = rows[1]
 	tap.call(a.button)
-	await get_tree().process_frame
+	if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	var picked_only := not Game.has(a.id)
 	tap.call(a.button)
-	await get_tree().process_frame
+	if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	var bought := Game.has(a.id)
 	tap.call(b.button, Vector2(0, 40))   # a drag (scrolling)
-	await get_tree().process_frame
+	if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	tap.call(b.button, Vector2(0, -40))
-	await get_tree().process_frame
+	if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	var drag_safe := not Game.has(b.id)
 	# the real shop pauses the game: its BACK button must still show and close it
 	g._close()
-	await get_tree().process_frame
+	if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	g._open(0, true)
-	for i in 10: await get_tree().process_frame
+	for i in 10:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	var back_shown := _visible_buttons().has("close")
 	var to_screen := pad.get_global_transform_with_canvas()
 	_fake_touch(5, to_screen * _btn_pos(buttons.close), true)
-	for i in 4: await get_tree().process_frame
+	for i in 4:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	_fake_touch(5, to_screen * _btn_pos(buttons.close), false)
-	for i in 4: await get_tree().process_frame
+	for i in 4:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	var back_closes: bool = g.open_i < 0 and not get_tree().paused
 	if not back_closes: g._close()
 	var ok := picked_only and bought and drag_safe and back_shown and back_closes
