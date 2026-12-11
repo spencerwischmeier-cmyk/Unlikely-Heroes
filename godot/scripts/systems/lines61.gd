@@ -34,6 +34,7 @@ extends Node
 ##   every category with the gaps cut short, then prints a summary; use with --no-cutscenes).
 
 # category -> [priority, cooldown s, ttl s (how long it may wait to be said), chance, calm (needs no live bots near)]
+const F290 := preload("res://scripts/level/find290/find290.gd")
 const CATS := {
 	"arrive": [2, 0.0, 25.0, 1.0, true], "idle": [4, 75.0, 20.0, 1.0, true],
 	"streak": [3, 40.0, 5.0, 0.8, false],
@@ -303,6 +304,7 @@ func _on_hurt(hull: int) -> void:
 
 func _on_found(kind: String, _id: String) -> void:
 	last_activity = t
+	if F290.skip_collect_line(): return   # find290: Dodger's bark already has the channel
 	if kind == "washer" or kind == "page": _say("collect", {"kind": kind, "delay": 0.8})
 
 func _poll() -> void:
