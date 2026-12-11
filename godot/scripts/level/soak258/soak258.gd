@@ -35,6 +35,9 @@ var _deaths := 0
 var _fights := 0
 var _done := false
 var _a := OS.get_cmdline_user_args()
+var reload_only := false
+var _statics := {}          # script path -> static var names (read from the source)
+var _snaps: Array = []      # container sizes before each reload
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -42,6 +45,8 @@ func _ready() -> void:
 		if a.begins_with("--soak258="): minutes = float(a.substr(10))
 		if a == "--soak258-drive=0": drive = false
 		if a.begins_with("--soak258-cont="): CONTINUE_EVERY = float(a.substr(15))
+		if a == "--soak258-reload-only": reload_only = true
+	_statics = _static_names()
 	print("[soak258] start: %.0f game minutes, drive %s" % [minutes, drive])
 
 func _process(dt: float) -> void:
@@ -82,6 +87,7 @@ func _drive() -> void:
 		since.cont = 0.0
 		_continue()
 		return
+	if reload_only: return
 	if auto_on and t < 25.0 * 60.0: return     # story-auto is playing the level
 	if since.roam >= ROAM_EVERY and st:
 		since.roam = 0.0
@@ -105,7 +111,8 @@ func _continue() -> void:
 	var m: Node = Game.main.get_node_or_null("Menus") if Game.main else null
 	if m == null or not m.has_method("_quit_to_title"): return
 	_reloads += 1
-	print("[soak258] %.0f s: quit to title + Continue (%d)" % [t, _reloads])
+	_snaps.append(_containers())
+	print("[soak258] %.0f s: quit to title + Continue (%d)  static %.1f MB  objects %d  resources %d  tex %.1f MB  buf %.1f MB" % [t, _reloads, Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, Performance.get_monitor(Performance.OBJECT_COUNT), Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT), Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0, Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED) / 1048576.0])
 	_fight.clear(); _fight_t = -1.0
 	m.call("_quit_to_title")
 	for i in 6: await get_tree().process_frame
@@ -162,6 +169,7 @@ func _growth(tag: String) -> void:
 
 func _finish() -> void:
 	_done = true
+	_container_growth()
 	_growth("end")
 	print("[soak258] TABLE min | objects | resources | nodes | orphans | static MB | proc ms | audio (on) | particles (on) | timers | tweens")
 	for want in [0.0, 2.0, 10.0, 20.0, 30.0, 45.0, 60.0, minutes]:
@@ -175,3 +183,59 @@ func _finish() -> void:
 		var o := instance_from_id(id) as Node
 		if o: print("[soak258]   orphan %s '%s' script %s text '%s' children %d" % [o.get_class(), o.name, (o.get_script() as Script).resource_path if o.get_script() else "-", String(o.get("text")) if "text" in o else "", o.get_child_count()])
 	get_tree().quit()
+
+## static vars of every script (they outlive a scene reload) and script vars of the autoloads
+func _static_names() -> Dictionary:
+	var out := {}
+	var re := RegEx.create_from_string("(?m)^static var ([A-Za-z_0-9]+)")
+	var dirs: Array = ["res://scripts"]
+	while not dirs.is_empty():
+		var d: String = dirs.pop_back()
+		for sub in DirAccess.get_directories_at(d): dirs.append(d + "/" + sub)
+		for f in DirAccess.get_files_at(d):
+			if not f.ends_with(".gd"): continue
+			var path := d + "/" + f
+			var src := FileAccess.get_file_as_string(path)
+			var names: Array = []
+			for m in re.search_all(src): names.append(m.get_string(1))
+			if not names.is_empty(): out[path] = names
+	return out
+
+func _size(v) -> int:
+	if v is Dictionary or v is Array: return v.size()
+	if v is PackedByteArray or v is PackedInt32Array or v is PackedInt64Array or v is PackedFloat32Array or v is PackedFloat64Array or v is PackedStringArray or v is PackedVector2Array or v is PackedVector3Array or v is PackedColorArray: return v.size()
+	return -1
+
+func _containers() -> Dictionary:
+	var out := {}
+	for path in _statics:
+		if not ResourceLoader.has_cached(path): continue
+		var sc: Script = ResourceLoader.get_cached_ref(path)
+		if sc == null: continue
+		for nm in _statics[path]:
+			var n := _size(sc.get(nm))
+			if n >= 0: out["%s::%s" % [path.get_file(), nm]] = n
+	for c in get_tree().root.get_children():
+		if c == self or c == Game.main: continue
+		for p in c.get_property_list():
+			if not (p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE): continue
+			var n := _size(c.get(p.name))
+			if n >= 0: out["%s.%s" % [c.name, p.name]] = n
+	return out
+
+func _container_growth() -> void:
+	if _snaps.size() < 2: return
+	var a: Dictionary = _snaps[0]
+	var b: Dictionary = _snaps[_snaps.size() - 1]
+	var d := []
+	for k in b:
+		var g := int(b[k]) - int(a.get(k, 0))
+		if g > 0: d.append([g, k, int(a.get(k, 0)), int(b[k])])
+	d.sort_custom(func(x, y): return x[0] > y[0])
+	print("[soak258] containers that grew between reload 1 and reload %d (static vars of scripts, autoload vars):" % _snaps.size())
+	for e in d.slice(0, 40): print("[soak258]   +%d  %s  (%d -> %d)" % e)
+	# per reload, the biggest ones, to see steady growth
+	for e in d.slice(0, 8):
+		var line := ""
+		for sn in _snaps: line += "%d " % int(sn.get(e[1], 0))
+		print("[soak258]   %s per reload: %s" % [e[1], line])
