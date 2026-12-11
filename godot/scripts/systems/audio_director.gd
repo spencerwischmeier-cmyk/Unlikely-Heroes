@@ -218,6 +218,7 @@ const STYLE_SURFACE := ["metal", "gravel", "stone", "tile", "stone", "wood", "me
 const GroundPass := preload("res://scripts/level/ground/ground.gd")
 const Amb196 := preload("res://scripts/level/amb196/amb196.gd")
 const Step204 := preload("res://scripts/level/step204/step204.gd")   # step204 (`--no-step204`)
+const Surf221 := preload("res://scripts/level/surf221/surf221.gd")   # surf221 (`--no-surf221`)
 var floor_steps := not OS.get_cmdline_user_args().has("--no-floor-steps")
 var ground_mat := {}        # floor material -> footstep set
 var ground_mats_t := 0.0
@@ -263,6 +264,8 @@ func _surface_by_ray() -> String:
 func surface() -> String:
 	if not _level_ok(): return "metal"
 	if Game.player.get("riding"): return "metal"
+	var s221 := Surf221.surface_at(Game.player)   # surf221: lawns over decks, looks step204 has no opinion on (`--no-surf221`)
+	if s221 != "": return s221
 	var s204 := Step204.surface_at(Game.player)   # step204: the floor's own look first (sibling meshes, ground styles)
 	if s204 != "": return s204
 	var by_ray := _surface_by_ray()

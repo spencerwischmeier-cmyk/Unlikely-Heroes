@@ -43,6 +43,7 @@ const BARK := {"cit_frog": "frog", "cit_bird": "bird", "cit_mole": "mole", "cit_
 const WHO := {"frog": "dockhand", "bird": "traveller", "mole": "shopkeeper", "goat": "tourist"}
 const STALLS := ["res://models/market/mk_stall_fruit.glb", "res://models/market/mk_stall_pots.glb", "res://models/market/mk_stall_spice.glb"]
 const LUGGAGE := ["Chaos_suitcase_teal", "Chaos_suitcase_coral", "Chaos_suitcase_mustard", "Chaos_duffel"]
+const R234 := preload("res://scripts/level/return234/return234.gd")   # return234: a live return spread over a minute, out of view
 const BROWN := 0.45             # lamp power while the bots hold an area
 
 var on := true
@@ -293,7 +294,8 @@ func _reopen_stall(a: String, w: Array, live: bool) -> void:
 		(mi as GeometryInstance3D).visibility_range_end = 120.0
 		if lite: (mi as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	n.set_meta("stall_for", a)
-	if live:
+	if live and R234.stall(self, n, xf.origin): pass
+	elif live:
 		var s := n.scale
 		n.scale = Vector3(s.x, s.y * 0.05, s.z)
 		var tw := create_tween(); tw.tween_interval(2.0 + randf() * 1.5)
@@ -401,10 +403,12 @@ func _flush_pending() -> void:
 	var list := pending.duplicate(); pending.clear()
 	for e in list:
 		if e[0] == "keeper":
+			if e[3] and R234.keeper(self, e[1], e[2]): continue
 			if e[3]: get_tree().create_timer(3.2).timeout.connect(_keeper.bind(e[1], e[2], true))
 			else: _keeper(e[1], e[2], false)
 			continue
 		var a: String = e[0]; var live: bool = e[1]
+		if live and R234.take(self, a): continue
 		var n := Device.scale(3)
 		for isl in AREAS[a].islands:
 			var li := _layer_for(isl)

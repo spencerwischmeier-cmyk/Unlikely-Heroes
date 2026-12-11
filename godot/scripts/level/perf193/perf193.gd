@@ -15,7 +15,7 @@ static func unit_box(u: Dictionary) -> AABB:
 	var m0: MeshInstance3D = null
 	var live := 0
 	for m in ms:
-		if is_instance_valid(m):
+		if is_instance_valid(m) and m.is_inside_tree():   # quit221: not one that left the tree (level torn down)
 			live += 1
 			if m0 == null: m0 = m
 	if m0 == null: return AABB()
@@ -24,7 +24,7 @@ static func unit_box(u: Dictionary) -> AABB:
 	var first := true
 	var box := AABB()
 	for m in ms:
-		if not is_instance_valid(m): continue
+		if not is_instance_valid(m) or not m.is_inside_tree(): continue
 		var g := m as MeshInstance3D
 		var bx: AABB = g.global_transform * g.get_aabb()
 		box = bx if first else box.merge(bx)
