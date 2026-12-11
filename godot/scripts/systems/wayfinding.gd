@@ -261,6 +261,7 @@ func _idle(dt: float, p: Vector3, gs: Array) -> void:
 		stall_t = 0.0; best_d = INF; hud_latch = false; glance = move_toward(glance, 0.0, dt * 3.0); return
 	var wp: Vector3 = w
 	var d := p.distance_to(wp)
+	if preload("res://scripts/level/lost279/lost279.gd").idle(self, dt, p, wp, d): _glance(dt, wp, d); return     # lost279: wrong-way marker, Dodger points when lost on the move, held at finds
 	if d < best_d - 4.0 or d < NEAR: best_d = d; stall_t = 0.0
 	else: stall_t += dt
 	if not hud_latch and (idle_t > IDLE_HUD or stall_t > STALL_HUD):

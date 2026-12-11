@@ -7,6 +7,7 @@ extends Node
 ## it never quits, so pair it with --shot=<png> --frames=<n>, or the run goes on until killed).
 
 const C94 := preload("res://scripts/level/card94/card94.gd")
+const F290 := preload("res://scripts/level/find290/find290.gd")
 const GadgetLocks := preload("res://scripts/level/gadget_locks.gd")
 const GRIPE_GOAL := 10
 ## name, desc (the toast), joke (the progress page's line, ux39), done (after), goal, level (the planet it belongs to)
@@ -106,10 +107,16 @@ func _pickup(it: Dictionary) -> void:
 	it.node.queue_free()
 	FX.sparks(pos, Color(1, 0.85, 0.4) if it.kind == "washer" else Color(1, 0.5, 0.75), 24, 5.0)
 	FX.ring(pos, Color(1, 0.8, 0.3) if it.kind == "washer" else Color(1, 0.45, 0.7), 0.6)
-	Snd.play("washer_pickup" if it.kind == "washer" else "page_pickup", -2, 0.0, 0.0)
+	var late := F290.cache_delay()   # find290: a washer under a cache waits for the cache's burst
+	var chime := func():
+		Snd.play("washer_pickup" if it.kind == "washer" else "page_pickup", F290.chime_db(-2.0), 0.0, 0.0)
+		F290.buzz(it.kind)
+	if late > 0.0: get_tree().create_timer(late).timeout.connect(chime)
+	else: chime.call()
 	Snd.bark("dodger", "washer" if it.kind == "washer" else "page", 1.0)
 	if it.id != "test": Game.collect(it.kind, it.id)
-	_toast_for(it.kind)
+	if late > 0.0: get_tree().create_timer(late).timeout.connect(_toast_for.bind(it.kind))
+	else: _toast_for(it.kind)
 
 ## Drops pickups that are already collected (after a save is loaded).
 func refresh() -> void:

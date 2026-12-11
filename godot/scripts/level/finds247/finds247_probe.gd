@@ -250,9 +250,14 @@ func _after_reach() -> void:
 	phase = "ping"; pt = 0.0
 
 var ping_from := Vector3.ZERO
+var ping_wait := 0
 func _ping_read() -> void:
 	var from: Vector3 = ping_from
 	var ok: bool = ping.call("_lay_trail", from)
+	if ok and not (ping.get("pend") as Dictionary).is_empty():   # ping273: the route comes from a worker thread
+		pt = 0.0; ping_wait += 1
+		if ping_wait < 200: phase = "ping"; return
+	ping_wait = 0
 	var dots: Array = (ping.get("trail") as Array).filter(func(m): return is_instance_valid(m) and m.visible)
 	var void_n := 0
 	var ss := Game.main.get_world_3d().direct_space_state

@@ -466,6 +466,7 @@ func _duck_process(dt: float) -> void:
 	var a := bus_fx("Amb", "AudioEffectAmplify"); if a: a.volume_db = -3.5 * duck - 12.0 * menu_amt
 	Mix53.process(self, dt)   # mix53: harder dialogue priority, burst sidechain (`--no-mix53`)
 	V176.duck(self, dt)       # voice176: a further dip under a cast line, more in a fight (`--no-voice176`)
+	preload("res://scripts/level/duck284/duck284.gd").process(self, dt)   # duck284: speech-band music dip under cast lines in fights (`--no-duck284`)
 
 # ---------- music (crossfades between tracks in audio/music) ----------
 var music_players: Array[AudioStreamPlayer] = []   # every music player (menus routes these to the Music bus)

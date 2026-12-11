@@ -38,6 +38,7 @@ extends Node
 ##   back. On touch screens the pause card and the settings, moves and progress pages scale up to fill the phone
 ##   (fit_scale), so their text stays readable at 844x390.
 
+const F290 := preload("res://scripts/level/find290/find290.gd")
 const P32 := preload("res://scripts/polish32.gd")
 const SETTINGS_PATH := "user://settings.cfg"
 const BUSES := ["Music", "SFX", "Voice"]
@@ -210,6 +211,7 @@ func _load_settings() -> void:
 		for k in PCS.CHOICES: settings[k] = clampi(int(settings[k]), 0, (PCS.CHOICES[k] as Array).size() - 1)
 		settings.window_size = str(settings.window_size)
 		PCS.load_keys(cf); Pad.load_cfg(cf)
+		preload("res://scripts/level/firstrun281/firstrun281.gd").defaults(settings, cf)   # firstrun281: window and preset for this PC until saved
 	_cli_settings()
 
 ## Test overrides: --set-<key>=<value>, e.g. --set-difficulty=spicy, --set-shake=0, --set-look=150 (not saved
@@ -1252,8 +1254,8 @@ func _note_bots() -> void:
 			for row in BOTS: if row[0] == k: nm = row[1]
 			var msg := ("BOT FILE + %s (PAUSE MENU)" % nm) if ux and nm != "" else "BOT FILE: TIPS ADDED (PAUSE MENU)"
 			if O237.on() and Teach.hard_fight():   # open237: mid story fight, the note waits for a calm moment
-				Teach.request("botfile:" + k, func(): Game.hud.toast_small(msg, CYAN), { prio = 3, ttl = 600.0, dur = 2.5, talk_ok = true, persist = false })
-			else: Game.hud.toast_small(msg, CYAN)
+				Teach.request("botfile:" + k, func(): F290.botfile_tick(); Game.hud.toast_small(msg, CYAN), { prio = 3, ttl = 600.0, dur = 2.5, talk_ok = true, persist = false })
+			else: F290.botfile_tick(); Game.hud.toast_small(msg, CYAN)
 
 func _moves_test() -> void:
 	open_pause(); _open_moves()

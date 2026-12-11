@@ -529,6 +529,7 @@ func update(dt: float, p) -> void:
 		arm.spring_length = _boom(dt, 4.3 - maxf(0.0, pitch) * 2.4 + extra_boom + user_boom + R31_BOOM * r31_k)
 	if _c188: arm.spring_length = preload("res://scripts/level/cam188/lens_guard.gd").limit(arm, arm.spring_length)   # cam188: not into the fountain
 	if _c187 and C220.ON: arm.spring_length = C220.boom_cap(pitch_node.rotation.x, arm.spring_length, _lift187)   # cam220: lens off the floor under flyers
+	if _c187: global_position.y = preload("res://scripts/level/cam285/cam285.gd").floor_y(self, cam_y, pitch_node.rotation.x, arm.spring_length, _ex)   # cam285: lens not under LENS_MIN while the eased lift catches up
 	var speed_fov := clampf((hv.length() - 9.0) / 8.0, 0.0, 1.0) * 8.0
 	fov_kick = lerpf(fov_kick, speed_fov, 1.0 - exp(-4.0 * dt))
 	camera.fov = base_fov + fov_kick + extra_fov + _c136.fov

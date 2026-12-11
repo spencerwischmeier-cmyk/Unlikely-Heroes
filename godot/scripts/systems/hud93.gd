@@ -18,6 +18,7 @@ extends Node
 ##   5. combo chain and level-up are small and short (the level-up card 2.4 s, bottom-right above the weapon).
 ## No enemy health bars exist (bosses keep their bar). `--hud93-test` is a headless check (see _selftest).
 
+const F290 := preload("res://scripts/level/find290/find290.gd")
 const HD := preload("res://scripts/ui/hud_draw.gd")
 const Device := preload("res://scripts/device.gd")
 const Teach := preload("res://scripts/systems/teach.gd")
@@ -151,6 +152,7 @@ func route_toast(title: String, sub: String, color: Color, seconds: float, icon:
 		return false
 	var reward := false
 	for w in REWARD_WORDS: if title.to_upper().contains(w): reward = true
+	if reward and not in_combat() and F290.repeat_reward(title, sub, color, seconds, icon): return true   # find290: a repeat shows at once, short
 	if in_combat() and reward:
 		hud.toast_now(title, "", color, minf(seconds, 2.4), icon)      # the pickup, in one line
 		return true
