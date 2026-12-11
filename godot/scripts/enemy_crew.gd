@@ -56,6 +56,7 @@ func _spawn_members(main: Node, pos: Vector3) -> void:
 		main.add_child(m)
 		var p := pos + away * SPACING * i
 		m.global_position = p + Vector3(0, 6 + i * 1.2, 0)
+		preload("res://scripts/level/spawn250/spawn250.gd").lift(m)   # spawn250
 		FX.ring(p + Vector3(0, 0.05, 0), Color(1, 0.7, 0.2), 0.7)
 		members.append(m)
 	Snd.at("bot_spawn", pos, -2); Snd.at("crew_whistle", pos, -2, 0.1)
