@@ -239,7 +239,7 @@ func _cheer_voice(e: Dictionary) -> void:
 	if voice.playing or not preload("res://scripts/level/voice176/voice176.gd").world_ok("citizen", 3.0): return
 	var id: String = preload("res://scripts/level/repeat271/repeat271.gd").pick_line(ids, ids[randi() % ids.size()])   # repeat271
 	voice.stream = load(Snd.vpath(id))
-	voice.volume_db = -3.0; voice.pitch_scale = randf_range(0.97, 1.05)
+	voice.volume_db = -3.0 + preload("res://scripts/level/vo282/vo282.gd").db(id); voice.pitch_scale = randf_range(0.97, 1.05)   # vo282
 	voice.global_position = (e.n as Node3D).global_position + Vector3(0, 1.4, 0)
 	voice.play()
 	voice_gap = now() + randf_range(7.0, 12.0)

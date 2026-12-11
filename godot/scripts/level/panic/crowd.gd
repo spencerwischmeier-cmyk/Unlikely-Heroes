@@ -799,7 +799,7 @@ func _say(p: Dictionary, id: String) -> void:
 	if not ResourceLoader.exists(path): return
 	var stream: AudioStream = load(path)
 	if not preload("res://scripts/level/voice176/voice176.gd").world_ok("citizen", minf(stream.get_length(), 3.0) if stream else 3.0): return   # (fix186: the real length, so a plaza fight lets a short shout through)
-	bark_player.stream = stream
+	bark_player.stream = stream; bark_player.volume_db = -2.0 + preload("res://scripts/level/vo282/vo282.gd").of(stream)   # vo282
 	bark_player.pitch_scale = rng.randf_range(0.96, 1.05)
 	bark_player.global_position = p.pos + Vector3(0, 1.5, 0)
 	bark_player.play()
