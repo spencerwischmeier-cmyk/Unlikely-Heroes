@@ -4,6 +4,7 @@ extends Node3D
 const Level := preload("res://scripts/level_skyharbor.gd")
 const Player := preload("res://scripts/player.gd")
 const CameraRig := preload("res://scripts/camera_rig.gd")
+const I267 := preload("res://scripts/level/impact267/impact267.gd")   # impact267: hit-stop timing + ladder (`--no-impact267`)
 const Combat := preload("res://scripts/combat.gd")
 const Hud := preload("res://scripts/hud.gd")
 const Roller := preload("res://scripts/enemy_roller.gd")
@@ -201,11 +202,12 @@ func _process(dt: float) -> void:
 	# hit-stop and camera shake requested by effects
 	if FX.hitstop > 0.0:
 		Engine.time_scale = 0.06
-		FX.hitstop -= dt / maxf(Engine.time_scale, 0.01)
+		FX.hitstop -= I267.real_dt(dt)     # impact267: timed at the speed this frame ran (a new stop no longer ends at once)
 		if FX.hitstop <= 0.0: Engine.time_scale = 1.0 if FX.slow_t <= 0.0 else FX.slow_scale
 	elif FX.slow_t > 0.0:
 		Engine.time_scale = FX.slow_scale
-		FX.slow_t -= dt / maxf(Engine.time_scale, 0.01)
+		FX.slow_t -= I267.real_dt(dt)
 		if FX.slow_t <= 0.0: Engine.time_scale = 1.0
+	I267.frame_end()
 	if FX.shake_request > 0.0:
 		cam.shake = maxf(cam.shake, FX.shake_request); FX.shake_request = 0.0

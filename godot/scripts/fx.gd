@@ -6,6 +6,7 @@ extends Node3D
 const X59 := preload("res://scripts/systems/fx59.gd")
 const X129 := preload("res://scripts/level/fix129/fix129.gd")
 const X135 := preload("res://scripts/level/fix135/fix135.gd")
+const I267 := preload("res://scripts/level/impact267/impact267.gd")
 var shake_request := 0.0
 var hitstop := 0.0
 ## brief slow motion (scale, real seconds left), e.g. a close-call dodge
@@ -177,9 +178,11 @@ func ring(pos: Vector3, color: Color, scale := 1.0) -> void:
 	tw.chain().tween_callback(mi.queue_free)
 
 func shake(n: float) -> void:
+	n = I267.shake(n)     # impact267: hit feedback ladder + per-frame cap (`--no-impact267`)
 	shake_request = maxf(shake_request, n * Game.shake_scale)
 
 func stop(t: float) -> void:
+	t = I267.stop(t)      # impact267
 	if Game.hitstop_reduced: t *= 0.35
 	stop_total += t
 	hitstop = maxf(hitstop, t)
