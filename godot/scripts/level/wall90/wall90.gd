@@ -25,6 +25,10 @@ static func _noise(seed_: int, freq: float, octaves := 4) -> FastNoiseLite:
 static func _build() -> void:
 	if _tx.has("a"): return
 	var s := 256
+	var L244 := preload("res://scripts/level/load244/load244.gd")   # load244: drawn on an earlier run (same recipe)
+	var ca := L244.image("wall90_a", "res://scripts/level/wall90/wall90.gd"); var cn := L244.image("wall90_n", "res://scripts/level/wall90/wall90.gd")
+	if ca and cn: _tx["a"] = ImageTexture.create_from_image(ca); _tx["n"] = ImageTexture.create_from_image(cn); return
+	var _t244 := Time.get_ticks_msec()
 	var blot := _noise(11, 0.012, 3)   # blotches, a few cm to a hand across
 	var fine := _noise(23, 0.09, 2)    # grain
 	var spk := _noise(37, 0.22, 1)     # edge-wear speckle
@@ -45,6 +49,8 @@ static func _build() -> void:
 	bump.generate_mipmaps()
 	_tx["a"] = ImageTexture.create_from_image(img)
 	_tx["n"] = ImageTexture.create_from_image(bump)
+	L244.store("wall90_a", "res://scripts/level/wall90/wall90.gd", img); L244.store("wall90_n", "res://scripts/level/wall90/wall90.gd", bump)
+	if L244.LOG: print("[load244] wall90 grime drawn in %d ms" % (Time.get_ticks_msec() - _t244))
 
 static func _wrap(n: FastNoiseLite, x: int, y: int, s: int) -> float:
 	var u := float(x) / s; var v := float(y) / s

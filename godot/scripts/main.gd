@@ -26,9 +26,11 @@ var cam: Node3D
 func _ready() -> void:
 	Game.mem_mark("start")
 	_build_environment()
+	var b262 := preload("res://scripts/level/blob262/blob262.gd").begin()   # blob262: same dressing every launch
 	level = Level.new()
 	level.name = "Level"
 	add_child(level)
+	preload("res://scripts/level/blob262/blob262.gd").end(b262)
 	Game.mem_mark("level")
 	player = Player.new()
 	player.name = "Vesk"
@@ -168,6 +170,7 @@ func spawn_bot(kind: String, pos: Vector3, zone := Rect2()) -> Node3D:
 		hb.combat = combat; hb.player = player; hb.zone = zone
 		add_child(hb)
 		hb.global_position = pos + Vector3(0, 12, 0)
+		preload("res://scripts/level/spawn250/spawn250.gd").lift(hb)
 		FX.ring(pos + Vector3(0, 0.05, 0), Color(1, 0.35, 0.25))
 		Snd.at("bot_spawn", pos, -2)
 		return hb
@@ -176,6 +179,7 @@ func spawn_bot(kind: String, pos: Vector3, zone := Rect2()) -> Node3D:
 	if plated: b.set("plated", true)
 	add_child(b)
 	b.global_position = pos + (Vector3(0, 6, 0) if kind == "roller" else Vector3(0, 12, 0))
+	preload("res://scripts/level/spawn250/spawn250.gd").lift(b)   # spawn250: an in-view start drops from above the picture
 	FX.ring(pos + Vector3(0, 0.05, 0), Color(1, 0.35, 0.25))
 	Snd.at("bot_spawn", pos, -2)
 	return b

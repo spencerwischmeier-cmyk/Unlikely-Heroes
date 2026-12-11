@@ -5,6 +5,7 @@ extends RefCounted
 ## plate), planks_dock (tarred deck), planks_pallet (pallet slats), planks_drift (driftwood), scrap / hull (welded
 ## patchwork), stone (mossy cut stone), chevron (painted deck with direction chevrons), stripe (frame trim).
 const Device := preload("res://scripts/device.gd")
+const L244c := preload("res://scripts/level/load244/load244_plat.gd")
 ## texture repeat in metres per kind
 const TILE := { cargo = 2.0, grate = 1.2, perf = 1.5, tread = 1.5, planks_dock = 2.0, planks_pallet = 2.2, planks_drift = 1.8,
 	scrap = 2.4, hull = 2.4, stone = 2.0, chevron = 2.25, stripe = 1.0 }
@@ -16,6 +17,8 @@ static var _s := 256
 static func tex(kind: String) -> Dictionary:
 	if _cache.has(kind): return _cache[kind]
 	_s = 128 if Device.phone() else 256
+	var c244 := L244c.cached(kind, _s)   # load244: drawn on an earlier run (same recipe, same pixels)
+	if not c244.is_empty(): _cache[kind] = c244; return c244
 	if _gn == null:
 		var a := FastNoiseLite.new(); a.seed = 71; a.frequency = 0.02; a.fractal_octaves = 3
 		_gn = a.get_seamless_image(_s, _s, false, false, 0.15, true)
@@ -41,6 +44,7 @@ static func tex(kind: String) -> Dictionary:
 	var o := { a = ImageTexture.create_from_image(al), n = ImageTexture.create_from_image(hi) }
 	if em: o["e"] = ImageTexture.create_from_image(em)
 	_cache[kind] = o
+	L244c.keep(kind, s, al, hi, em)
 	return o
 
 static func _h(a: float, b := 0.0) -> float:

@@ -49,6 +49,9 @@ func setup(level: Node3D) -> void:
 func _exit_tree() -> void:
 	if inst == self: inst = null
 
+const H241 := preload("res://scripts/level/hitch241/hitch241.gd")
+var _g241: Array = []
+
 func _physics_process(_dt: float) -> void:
 	_frames += 1
 	if _frames < 8: return
@@ -58,8 +61,10 @@ func _physics_process(_dt: float) -> void:
 		stats.ready = true
 	# the flocks are built a little later than the rest of the level: look again now and then until they exist
 	if _gulls.is_empty() and _frames % 30 == 0 and _frames < 1800:
-		for n in L.find_children("*", "Node3D", true, false):
-			if "gulls" in n and n.gulls is Array and not (n.gulls as Array).is_empty() and typeof(n.gulls[0]) == TYPE_DICTIONARY and n.gulls[0].has("wl"):
+		# hitch241: the full level walk (~30 ms) only every 10th look; between, only the nodes that have a gulls list
+		if _g241.is_empty() or _frames % 300 == 0 or not H241.ON: _g241 = L.find_children("*", "Node3D", true, false).filter(func(x): return "gulls" in x)
+		for n in _g241:
+			if is_instance_valid(n) and "gulls" in n and n.gulls is Array and not (n.gulls as Array).is_empty() and typeof(n.gulls[0]) == TYPE_DICTIONARY and n.gulls[0].has("wl"):
 				for g in n.gulls: _gulls.append(g)
 		stats.flocks = _gulls.size()
 		if _log and not _gulls.is_empty(): print("[inter101] ", stats)

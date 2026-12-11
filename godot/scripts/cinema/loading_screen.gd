@@ -15,7 +15,7 @@ var _closing := false
 const N_BULBS := 24
 const TIPS := [
 	"Hold jump in the air to hover on your jets. Dodger says it looks \"dignified\". It does not.",
-	"Crates hide bolts. Bolts buy upgrades. Upgrades hit harder. It's a whole economy.",
+	"Crates hide sprockets. Sprockets buy upgrades. Upgrades hit harder. It's a whole economy.",
 	"Lost? Dodger can ping the way forward. He will also tell you it's obvious.",
 	"Hit a Roller from behind before it curls up. It hates that.",
 	"Broken railings mean a long way down. Skyharbor is mostly down.",

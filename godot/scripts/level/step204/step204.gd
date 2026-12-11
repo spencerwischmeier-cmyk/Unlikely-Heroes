@@ -71,6 +71,7 @@ static func look_of(col: Object) -> String:
 	var cands: Array = []
 	var n := col as Node
 	if n == null: return "?"
+	if H241.ON: return _look_lazy(n)
 	if n.get_parent() is GeometryInstance3D: cands.append(n.get_parent())
 	for c in n.get_children(): if c is GeometryInstance3D: cands.append(c)
 	if n.get_parent():
@@ -81,6 +82,26 @@ static func look_of(col: Object) -> String:
 		if m == null: continue
 		return _key(m)
 	return "nomesh:" + String(n.name).left(18)
+
+## hitch241: the same answer as above, without first listing every sibling. A collider straight under the level has thousands
+## of them, and the old list (with its has() de-dup) took 7-35 ms per footstep. Same order: the first candidate with a material.
+const H241 := preload("res://scripts/level/hitch241/hitch241.gd")
+static func _look_lazy(n: Node) -> String:
+	var m: Material = null
+	if n.has_meta("mesh") and n.get_meta("mesh") is GeometryInstance3D: m = _mat(n.get_meta("mesh"))
+	var par := n.get_parent()
+	if m == null and par is GeometryInstance3D: m = _mat(par)
+	if m == null:
+		for c in n.get_children():
+			if c is GeometryInstance3D:
+				m = _mat(c)
+				if m: break
+	if m == null and par:
+		for c in par.get_children():
+			if c is GeometryInstance3D:
+				m = _mat(c)
+				if m: break
+	return _key(m) if m else "nomesh:" + String(n.name).left(18)
 
 static func _mat(gi: GeometryInstance3D) -> Material:
 	if gi.material_override: return gi.material_override

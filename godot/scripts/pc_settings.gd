@@ -65,7 +65,7 @@ const INFO := {
 	render_scale = ["The resolution the 3D world draws at, before it is scaled to the window. Under 100% runs faster; over 100% supersamples for a crisper picture.", "HIGH"],
 	upscaler = ["How a render scale under 100% is brought back up. FSR 2.2 rebuilds detail over several frames and does its own anti-aliasing.", "LOW"],
 	gi = ["Real-time bounced light (SDFGI): sun and sky light bouncing off the ground and walls. HALF-RES is lighter with nearly the same look.", "HIGH"],
-	ao = ["Soft contact shadows in corners and under props (SSAO), plus coloured light bleeding between nearby surfaces (SSIL).", "MEDIUM"],
+	ao = ["Soft contact shadows in corners and under props (SSAO), plus colored light bleeding between nearby surfaces (SSIL).", "MEDIUM"],
 	vfog = ["Light shafts and haze that the sun shines through.", "MEDIUM"],
 	ssr = ["Shiny puddles and wet patches reflect the world around them.", "LOW"],
 	bloom = ["Glow around bright lights, sparks and neon.", "LOW"],
@@ -123,6 +123,7 @@ static func on() -> bool:
 
 ## the full PC renderer: graphics and display rows show and apply
 static func pc() -> bool:
+	if OS.get_cmdline_user_args().has("--set260-force-pc"): return true   # set260 probe: run the graphics path headless
 	return Device.tier() == "pc" and RenderingServer.get_current_rendering_method() != "gl_compatibility" \
 		and DisplayServer.get_name() != "headless"
 
@@ -196,6 +197,7 @@ static func _apply_graphics(s: Dictionary, tree: SceneTree) -> void:
 	RenderingServer.positional_soft_shadow_filter_set_quality(sh[3])
 	vp.positional_shadow_atlas_size = sh[4]
 	RenderingServer.gi_set_use_half_resolution(int(s.gi) == 1)
+	preload("res://scripts/level/set260/set260.gd").lifts(s, vp)   # set260: keep pc126's lifts after a live apply
 	ssr_allowed = int(s.ssr) == 1
 	var m = Game.main
 	if m == null: return
@@ -218,6 +220,7 @@ static func apply_display(s: Dictionary, startup := false) -> void:
 	if not pc(): return
 	if startup and _window_from_cli(): s = s.duplicate(); s.window_mode = -1   # leave the window the command line asked for
 	if int(s.window_mode) >= 0: _apply_window(s)
+	if preload("res://scripts/level/set260/set260.gd").ON: preload("res://scripts/level/set260/set260.gd").display(s); return   # set260: the menu's (pc127) lists
 	if not _has_arg("--vsync="):
 		DisplayServer.window_set_vsync_mode([DisplayServer.VSYNC_DISABLED, DisplayServer.VSYNC_ENABLED, DisplayServer.VSYNC_ADAPTIVE, DisplayServer.VSYNC_MAILBOX][int(s.vsync)])
 	if not _has_arg("--max-fps="):

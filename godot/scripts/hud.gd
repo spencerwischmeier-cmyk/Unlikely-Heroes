@@ -14,6 +14,7 @@ extends CanvasLayer
 
 const HD := preload("res://scripts/ui/hud_draw.gd")
 const T27 := preload("res://scripts/systems/teach27.gd")   # weapon job chip after a swap (`--no-teach27`)
+const T264 := preload("res://scripts/level/text264/text264.gd")   # text264: toast titles fit their card (`--no-text264`)
 
 const HULL_COL := Color(0.3, 0.95, 0.78)
 const LOW_COL := Color(1.0, 0.3, 0.25)
@@ -348,6 +349,7 @@ func toast(title: String, sub := "", color := GOLD, seconds := 3.6, icon := "") 
 ## the card itself (hud93 calls this when its queue lets a card through)
 func toast_now(title: String, sub := "", color := GOLD, seconds := 3.6, icon := "") -> Control:
 	if icon == "": icon = _guess_icon(title)
+	var tp: Array = T264.toast_parts(head, title, sub, 342.0); title = tp[0]; sub = tp[1]   # text264: long titles fit the card
 	var card := Control.new()
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var w := 422.0
@@ -1411,7 +1413,7 @@ func _draw_toast(card: Control) -> void:
 	var bc := Vector2(30 + ox, minf(31.0, card.size.y * 0.5))
 	HD.badge(card, bc, 26, col)
 	HD.icon(card, d.icon, bc, 15, col)
-	HD.text(card, head, Vector2(66 + ox, 32), d.title, 22, col.lightened(0.1), 0, 5)
+	HD.text(card, head, Vector2(66 + ox, 32), d.title, T264.toast_fs(head, d.title, card.size.x - 80.0), col.lightened(0.1), 0, 5)
 	if d.sub != "":
 		card.draw_multiline_string(body, Vector2(66 + ox, 42 + body.get_ascent(17)), d.sub, HORIZONTAL_ALIGNMENT_LEFT, card.size.x - 96, 17, -1, Color(0.9, 0.94, 1.0))
 
