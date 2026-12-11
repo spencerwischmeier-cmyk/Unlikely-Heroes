@@ -210,6 +210,8 @@ func _build_grid() -> void:
 		if s: skip.append(s)
 	var n_ok := 0
 	for mi in root.find_children("*", "MeshInstance3D", true, false):
+		if preload("res://scripts/level/hitch241/hitch241.gd").busy(): await get_tree().process_frame   # hitch241: spread over frames
+		if not is_instance_valid(mi): continue
 		var m := mi as MeshInstance3D
 		if m.mesh == null or not m.is_visible_in_tree() or m.skin != null: continue
 		var bad := false

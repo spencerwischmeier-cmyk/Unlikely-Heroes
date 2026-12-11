@@ -136,8 +136,8 @@ func _physics_process(_dt: float) -> void:
 	_frames += 1
 	# once the late passes have swapped their materials in (life144/147 bake, gardens look), and once more a bit later
 	if _frames == 3 or _frames == 90:
-		_patch_all()
-		if _frames == 90:
+		await _patch_all()
+		if _frames >= 90:
 			if log_on: print("[wind225] patched %s; failed %s" % [counts, failed])
 	# snd148's heard gust comes from upwind of Vesk, the way the cloth moves
 	var s148: Node = L.get_node_or_null("Snd148") if L else null
@@ -148,6 +148,8 @@ func _physics_process(_dt: float) -> void:
 func _patch_all() -> void:
 	if L == null: return
 	for gi in L.find_children("*", "GeometryInstance3D", true, false):
+		if preload("res://scripts/level/hitch241/hitch241.gd").busy(): await get_tree().process_frame   # hitch241: spread over frames
+		if not is_instance_valid(gi): continue
 		var g := gi as GeometryInstance3D
 		if g.material_override: _try(g.material_override)
 		if g is MeshInstance3D and (g as MeshInstance3D).mesh:

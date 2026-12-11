@@ -24,6 +24,8 @@ var _f := 0
 var moved := 0
 var lifted := 0
 
+const H241 := preload("res://scripts/level/hitch241/hitch241.gd")
+
 func _ready() -> void:
 	get_tree().node_added.connect(_added)   # puddles are built a few at a time while the level streams in
 
@@ -37,7 +39,10 @@ func _process(_dt: float) -> void:
 	set_process(false)
 	var st := [get_tree().root.get_node("Main")]
 	while not st.is_empty():
-		var n: Node = st.pop_back()
+		if H241.busy(): await get_tree().process_frame   # hitch241: the walk spread over frames
+		var nv: Variant = st.pop_back()
+		if not is_instance_valid(nv): continue
+		var n: Node = nv
 		for c in n.get_children(): st.append(c)
 		if not (n is MeshInstance3D): continue
 		var mi := n as MeshInstance3D
