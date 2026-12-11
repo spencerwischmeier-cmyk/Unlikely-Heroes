@@ -4,7 +4,8 @@ extends Node
 
 func _ready() -> void:
 	if not OS.get_cmdline_user_args().has("--mem-scan"): queue_free(); return
-	for i in 240: await get_tree().process_frame
+	for i in 240:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	_scan()
 
 func _vbytes(m: Mesh) -> int:

@@ -205,14 +205,14 @@ func _ready() -> void:
 
 ## Debug (--hud-demo): show every panel at once for screenshots: a toast, sprockets pouring in and a boss bar.
 func _demo() -> void:
-	await get_tree().create_timer(2.0).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 2.0): return
 	Game.add_nuts(1240)
 	toast("LUCKY WASHER  1/3", "Lucky! Trade washers for cosmetics and cheats.", GOLD)
-	await get_tree().create_timer(1.0).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 1.0): return
 	toast_small("+12 SEEKER HIVE AMMO", Color(1.0, 0.8, 0.25))
 	Game.add_nuts(25)
 	set_boss("CRANE BOT", 0.8)
-	await get_tree().create_timer(0.2).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 0.2): return
 	set_boss("CRANE BOT", 0.62)
 	show_prompt("E   SHOP AT GIZMART")
 	# keep the combat feedback going so any screenshot frame catches it
@@ -223,7 +223,7 @@ func _demo() -> void:
 			Game.player_hit_from.emit(player.global_position + b.x * 6.0 - b.z * 3.0)
 			Game.player_hit_from.emit(player.global_position - b.x * 5.0 + b.z * 4.0)
 		combat.hit_marker.emit(true)
-		await get_tree().create_timer(0.9).timeout
+		if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 0.9): return
 
 func _place(c: Control, anchor: Vector2, r: Rect2, fn: Callable) -> void:
 	c.anchor_left = anchor.x; c.anchor_right = anchor.x; c.anchor_top = anchor.y; c.anchor_bottom = anchor.y

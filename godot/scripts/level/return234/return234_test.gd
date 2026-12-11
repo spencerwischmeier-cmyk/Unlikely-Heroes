@@ -24,7 +24,7 @@ func _ok(c: bool, what: String) -> void:
 func _wait(s: float) -> void:
 	var e := 0.0
 	while e < s:
-		await get_tree().process_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 		var dt := get_process_delta_time()
 		e += dt
 		if turn and Game.cam and shots == "": Game.cam.yaw += 0.22 * dt
@@ -37,7 +37,8 @@ func _count(a: String) -> int:
 	return n
 
 func _run() -> void:
-	for i in 120: await get_tree().process_frame
+	for i in 120:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	R = Game.level.get_node_or_null("Return234")
 	lib = Game.main.get_node_or_null("Liberation") if Game.main else null
 	if R == null or lib == null:

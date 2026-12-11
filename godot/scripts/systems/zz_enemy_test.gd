@@ -946,7 +946,7 @@ func _process(dt: float) -> void:
 
 ## --et-probe: which arena edges are walled (rays from inside to outside at knee height)
 func _probe_edges() -> void:
-	await get_tree().physics_frame
+	if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	var sp := Game.main.get_world_3d().direct_space_state
 	var c := arena.get_center()
 	for side in ["n", "s", "w", "e"]:

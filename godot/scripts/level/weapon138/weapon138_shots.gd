@@ -8,12 +8,13 @@ func _ready() -> void:
 	_run.call_deferred()
 
 func _wait(n: int) -> void:
-	for i in n: await get_tree().process_frame
+	for i in n:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 
 func _run() -> void:
 	for i in 1200:
 		if Game.player != null and Game.combat != null and Game.level != null: break
-		await get_tree().process_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	await _wait(60)
 	var pl = Game.player
 	Game.input_locked = false

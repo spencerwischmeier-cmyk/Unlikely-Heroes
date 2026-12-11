@@ -23,7 +23,7 @@ func _ready() -> void:
 	_collect()
 	if args.has("--move116-log"): print("[move116] ", items.size(), " items")
 	if args.has("--move116-dump"):
-		await get_tree().create_timer(3.0).timeout
+		if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 3.0): return
 		_dump()
 	for a in args:
 		if a.begins_with("--move116-shots="):
@@ -105,7 +105,7 @@ func _refresh() -> void:
 func _dump() -> void:
 	var snap := {}
 	for n in L.find_children("*", "Node3D", true, false): snap[n] = (n as Node3D).transform
-	await get_tree().create_timer(1.7).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 1.7): return
 	var cnt := {}; var tot := {}
 	for n in snap:
 		if not is_instance_valid(n): continue

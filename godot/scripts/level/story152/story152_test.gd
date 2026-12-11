@@ -31,7 +31,8 @@ func _ok(name: String, ok: bool, extra := "") -> bool:
 	return ok
 
 func _frames(n: int) -> void:
-	for i in n: await get_tree().physics_frame
+	for i in n:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 
 func _wait_until(c: Callable, secs: float) -> bool:
 	var t := 0.0
@@ -44,13 +45,14 @@ func _wait_until(c: Callable, secs: float) -> bool:
 func _run() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	while not is_inside_tree() or Game.level == null or Game.player == null or Game.story == null or Game.main == null or Game.main.get_node_or_null("Menus") == null:
-		await get_tree().process_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	if Game.SAVE_PATH == "user://save.json": Game.SAVE_PATH = "user://story152_test.json"
 	if not Game.has_meta(KEY):
 		Game.set_meta(KEY, { phase = "cp", case = 0, fails = 0, failed = [], t0 = Time.get_ticks_msec() })
 	st = Game.get_meta(KEY)
 	_stale_links()
-	for i in 20: await get_tree().process_frame
+	for i in 20:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	# the title is up unless --no-title: New Game for the checkpoint walk, Continue (below) for each zone case
 	if _menus().state == "title" and st.phase == "cp":
 		Game.reset_save(); _menus()._start(false)
@@ -159,7 +161,7 @@ func _next_case(first := false) -> void:
 	S152.drop_old_links()
 	Game.reset_data()       # (a fresh launch: the scene builds blank, then Continue reads the file)
 	print("[story152] case %d/%d: zone %d %s variant %d, checkpoint %s" % [int(st.case) + 1, cases.size(), k, zs[k].id, v, c])
-	get_tree().reload_current_scene.call_deferred()
+	preload("res://scripts/level/flake265/flake265.gd").reload.call_deferred(get_tree())   # flake265: the old scene goes at once
 
 func _finish() -> void:
 	var secs := (Time.get_ticks_msec() - int(st.t0)) / 1000.0
@@ -233,7 +235,7 @@ func _knockout_check(tag: String, z: Dictionary, k: int, inside: Vector3) -> voi
 	var rp: Vector3 = pl.respawn_pos
 	Game.combat.hull = 1
 	Game.player_downed.emit()
-	await get_tree().create_timer(2.8).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 2.8): return
 	_ok("%s: knocked out, Vesk is back on the respawn point with full hull" % tag,
 		pl.global_position.distance_to(rp) < 2.0 and Game.combat.hull == Game.combat.max_hull and not Game.input_locked,
 		"at %s respawn %s hull %d" % [pl.global_position.snapped(Vector3(0.1, 0.1, 0.1)), rp.snapped(Vector3(0.1, 0.1, 0.1)), Game.combat.hull])
@@ -270,7 +272,7 @@ func _boss_check(tag: String, z: Dictionary) -> void:
 	var boss: Node3D = story.boss
 	var arena: Rect2 = z.rect
 	_ok("%s: the boss spot is inside the arena" % tag, arena.has_point(Vector2(story.boss_pos.x, story.boss_pos.z)), "boss_pos %s arena %s" % [story.boss_pos, arena])
-	await get_tree().create_timer(6.0).timeout        # (it falls in and lands)
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 6.0): return   # (it falls in and lands)
 	pl.respawn_pos = Vector3(INF, INF, INF)
 	var best := Vector3.INF
 	for c in Game.level.checkpoints:
@@ -281,7 +283,7 @@ func _boss_check(tag: String, z: Dictionary) -> void:
 	pl.respawn_pos = best
 	Game.combat.hull = 1
 	Game.player_downed.emit()
-	await get_tree().create_timer(2.8).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 2.8): return
 	var d := Vector2(pl.global_position.x - boss.global_position.x, pl.global_position.z - boss.global_position.z).length()
 	_ok("%s: knocked out in the boss fight, Vesk is back in the arena clear of the Crane Bot" % tag, pl.global_position.distance_to(best) < 2.0 and d > 7.0,
 		"at %s, boss at %s, %.1f m apart" % [pl.global_position.snapped(Vector3(0.1, 0.1, 0.1)), boss.global_position.snapped(Vector3(0.1, 0.1, 0.1)), d])

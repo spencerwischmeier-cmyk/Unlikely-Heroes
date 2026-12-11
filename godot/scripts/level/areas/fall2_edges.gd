@@ -16,7 +16,7 @@ func _runs(ss, fixed: float, a: float, b: float, y: float, along_x: bool) -> Str
 	if inrun: out += " [%.1f..%.1f]" % [s, b]
 	return out
 func _ready() -> void:
-	await get_tree().create_timer(8.0).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 8.0): return
 	var v := spec.split_floats(",")
 	var ss: PhysicsDirectSpaceState3D = get_parent().get_world_3d().direct_space_state
 	for z in range(int(v[2]), int(v[3]) + 1, 2): print("z %d x:%s" % [z, _runs(ss, z + 0.05, v[0], v[1], v[4], true)])

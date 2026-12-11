@@ -24,7 +24,8 @@ func _process(_dt: float) -> void:
 	_run()
 
 func _frames(n: int) -> void:
-	for i in n: await get_tree().process_frame
+	for i in n:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 
 func _snap(nm: String) -> void:
 	await RenderingServer.frame_post_draw
@@ -78,7 +79,7 @@ func _people(pl: Node3D) -> void:
 	for sp in tour:
 		_wake(pl, sp)
 		for t in 240:
-			await get_tree().process_frame
+			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 			for r in D.rigs:
 				if _ok(r) and r.moving and r.v > 1.3 and r.d < 400.0 and r.mod != null: w = r; break
 			if w != null: break
@@ -196,7 +197,7 @@ func _vesk(pl: Node3D) -> void:
 	var t := 0
 	var k := 0
 	for f in 140:
-		await get_tree().physics_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 		var p: Vector3 = pl.global_position
 		_view(_spot(p + Vector3(0, 0.9, 0), 0.5, 3.6, 0.3), p + Vector3(0, 0.9, 0), 50.0)
 		var grounded: bool = pl.is_on_floor()

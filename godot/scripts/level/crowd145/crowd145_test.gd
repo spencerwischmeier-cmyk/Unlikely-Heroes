@@ -19,7 +19,7 @@ func _ready() -> void:
 func _run() -> void:
 	for i in 3000:
 		if Game.player != null and D.crowd != null and D.crowd.get("ready_") == true and D.crowd.people.size() > 10: break
-		await get_tree().process_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 		if D.crowd == null: D.crowd = D.get_parent().get_node_or_null("Panic/Crowd")
 	_check("crowd found", D.crowd != null and D.crowd.get("ready_") == true)
 	var pl = Game.player
@@ -32,7 +32,7 @@ func _run() -> void:
 	var moved := {}
 	var first := {}
 	while el < 30.0:
-		await get_tree().process_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 		var dt: float = minf(get_process_delta_time(), 0.05)
 		el += dt; hop -= dt
 		if hop <= 0.0:
@@ -62,9 +62,11 @@ func _run() -> void:
 	for g in list:
 		seen += 1
 		pl.global_position = (g.at as Vector3) + Vector3(0, 0.3, 4.0)
-		for i in 90: await get_tree().process_frame
+		for i in 90:
+			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 		print("[crowd145-test] spot %s root %s failed %s amb %d" % [g.d.k, g.root != null, g.failed, D.amb.size()])
-		for i in 25: await get_tree().process_frame
+		for i in 25:
+			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 		for r in D.amb:
 			if is_instance_valid(r.n) and is_instance_valid(r.ap) and (r.n as Node3D).visible and r.v > 0.1 and not D.Life77.held(r.it) and D.REFS.has(r.ap.current_animation):
 				var want: float = r.v / (D.REFS[r.ap.current_animation] * maxf((r.n as Node3D).scale.x, 0.6))

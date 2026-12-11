@@ -12,7 +12,8 @@ func _ready() -> void:
 	_run.call_deferred()
 
 func _frames(n: int) -> void:
-	for i in n: await get_tree().process_frame
+	for i in n:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 
 func _until(cond: Callable, secs: float) -> bool:
 	var t0 := Time.get_ticks_msec()
@@ -24,7 +25,7 @@ func _until(cond: Callable, secs: float) -> bool:
 func _run() -> void:
 	for i in 900:
 		if R.stats.ready: break
-		await get_tree().physics_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	var s: Dictionary = R.stats
 	var L = R.L
 	var pl = Game.player

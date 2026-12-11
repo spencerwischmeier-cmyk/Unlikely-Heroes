@@ -203,7 +203,7 @@ func _eval() -> void:
 signal _never
 func _nf() -> void:
 	if is_inside_tree():
-		await get_tree().process_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 		if is_inside_tree(): return
 	await _never
 

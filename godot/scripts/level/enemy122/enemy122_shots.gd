@@ -24,7 +24,8 @@ func _process(_dt: float) -> void:
 	_run()
 
 func _phys(n: int) -> void:
-	for i in n: await get_tree().physics_frame
+	for i in n:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 
 func _grab() -> Image:
 	await RenderingServer.frame_post_draw

@@ -17,7 +17,8 @@ func _ready() -> void:
 	_run.call_deferred()
 
 func _frames(n: int) -> void:
-	for i in n: await get_tree().process_frame
+	for i in n:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 
 func _pick(state := "react") -> Dictionary:
 	for p in D.crowd.people:
@@ -27,7 +28,7 @@ func _pick(state := "react") -> Dictionary:
 func _run() -> void:
 	for i in 3000:
 		if Game.player != null and D._crowd_ok() and D.crowd.people.size() >= 10: break
-		await get_tree().process_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	_check("crowd ready (%d people)" % D.crowd.people.size(), D.crowd.people.size() >= 10)
 	var pl = Game.player
 	pl.set_physics_process(false)
@@ -44,10 +45,11 @@ func _run() -> void:
 	var minlat := 99.0
 	var steps0: int = D.stats.steps
 	pl.global_position = start
-	for k in 14: await get_tree().process_frame
+	for k in 14:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	var fell := 0
 	for i in 200:
-		await get_tree().process_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 		var dt: float = minf(get_process_delta_time(), 0.05)
 		pl.global_position += dir * 8.0 * dt
 		var rel: Vector3 = p.pos - pl.global_position; rel.y = 0
@@ -80,7 +82,7 @@ func _run() -> void:
 		pl.riding = true
 		var w0: int = D.stats.watches
 		for i in 120:
-			await get_tree().process_frame
+			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 			pl.global_position += Vector3(0, 0, 8.0 * minf(get_process_delta_time(), 0.05))
 		var bearing := atan2(pl.global_position.x - w.pos.x, pl.global_position.z - w.pos.z)
 		_check("someone turned to watch the rail ride (+%d)" % (D.stats.watches - w0), D.stats.watches > w0)
@@ -105,12 +107,12 @@ func _run() -> void:
 		if not fp.is_empty():
 			var st: Vector3 = fp.pos
 			for i in 240:
-				await get_tree().process_frame
+				if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 				if fp.state == "walk" or fp.pos.distance_to(st) > 0.3: moved = true
 				pl.global_position += Vector3(2.0, 0, 0) * minf(get_process_delta_time(), 0.05)
 			_check("a follower walked after him", moved)
 		for i in 600:
-			await get_tree().process_frame
+			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 			if D.follow.is_empty(): break
 		_check("they stop and wave (waves +%d)" % (D.stats.waves - wv0), D.stats.waves > wv0)
 	print("[life134-test] stats ", D.stats)

@@ -61,8 +61,9 @@ func _place(pos: Vector3, yaw: float, pitch := -0.08) -> void:
 func _tour(dir: String) -> void:
 	DirAccess.make_dir_recursive_absolute(dir)
 	busy = true
-	await get_tree().create_timer(3.0).timeout
-	while Game.input_locked: await get_tree().create_timer(0.5).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 3.0): return
+	while Game.input_locked:
+		if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 0.5): return
 	var only := ""
 	for a in OS.get_cmdline_user_args(): if a.begins_with("--beat-tour-only="): only = a.substr(17)
 	for b in beats:
@@ -72,9 +73,11 @@ func _tour(dir: String) -> void:
 		for i in views.size():
 			var v: Array = views[i]
 			_place(v[0], v[1], v[2] if v.size() > 2 else -0.08)
-			for k in 50: await get_tree().process_frame
+			for k in 50:
+				if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 			_place(v[0], v[1], v[2] if v.size() > 2 else -0.08)
-			for k in 10: await get_tree().process_frame
+			for k in 10:
+				if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 			var path := "%s/%s_%d.png" % [dir, b.id, i]
 			get_viewport().get_texture().get_image().save_png(path)
 			print("[beat] tour still ", path)
@@ -87,10 +90,12 @@ func _tour(dir: String) -> void:
 			var cam := Camera3D.new(); Game.main.add_child(cam)
 			cam.projection = Camera3D.PROJECTION_ORTHOGONAL; cam.size = 40.0 if ci == 0 else 20.0; cam.far = 200.0
 			cam.global_position = at + Vector3(0, 60, 0); cam.rotation = Vector3(-PI / 2, 0, 0); cam.current = true
-			for k in 20: await get_tree().process_frame
+			for k in 20:
+				if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 			get_viewport().get_texture().get_image().save_png("%s/%s_map%d.png" % [dir, b.id, ci])
 			cam.queue_free()
-			for k in 2: await get_tree().process_frame
+			for k in 2:
+				if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	get_tree().quit()
 
 func _data() -> Dictionary:
@@ -199,7 +204,7 @@ func talk(rows: Array, gap := 0.35, b: Dictionary = {}) -> void:
 		if not b.is_empty() and not _gate_open(b): break
 		if row is Callable:
 			var w = row.call()
-			if w is float and w > 0.0: await get_tree().create_timer(w).timeout
+			if (w is float and w > 0.0) and not await preload("res://scripts/level/flake265/flake265.gd").wait(self, w): return
 			continue
 		var who: String = row[0]; var text: String = row[1]; var id: String = row[2] if row.size() > 2 else ""
 		var voiced := id != "" and Snd.has_voice(id)
@@ -244,7 +249,7 @@ func talk(rows: Array, gap := 0.35, b: Dictionary = {}) -> void:
 			if quiet_subs: Snd.hold_voice(len + gap - 0.1)   # (ends just before the next row looks)
 			Snd.line_started.emit(id if id != "" else "beat", who, text)
 			if row.size() > 3 and row[3] is Callable: row[3].call()
-		await get_tree().create_timer(len + gap).timeout
+		if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, len + gap): return
 	if queued != "" and not started.has(queued): Snd.voice_queue.erase(queued)   # the beat went stale meanwhile
 	if Snd.line_started.is_connected(on_line): Snd.line_started.disconnect(on_line)
 

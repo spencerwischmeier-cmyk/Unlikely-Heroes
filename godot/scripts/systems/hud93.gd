@@ -288,7 +288,8 @@ func centre_rect() -> Rect2:
 ## Run: godot --headless --path . -- --no-title --no-cutscenes --hud93-test --save=hud93   (also fine with --no-bots)
 func _selftest() -> void:
 	var fails: Array = []
-	for i in 30: await get_tree().process_frame
+	for i in 30:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	var cb = hud.combat
 	var fr := _fr()
 	var st = Game.story
@@ -315,7 +316,7 @@ func _selftest() -> void:
 	var phase_b := false
 	var t0 := t
 	while t - t0 < 24.0:
-		await get_tree().process_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 		if not phase_b: combat_t = t
 		if t - t0 >= 3.0 and not phase_b:
 			phase_b = true
@@ -364,7 +365,8 @@ func _selftest() -> void:
 	if tips_shown < 2: fails.append("only %d tips came through the queue" % tips_shown)
 	# ---- idle fade
 	var t1 := t
-	while t - t1 < 9.0: await get_tree().process_frame
+	while t - t1 < 9.0:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	var idle_v := vit_a
 	var idle_w := wpn_a
 	if idle_v > 0.5: fails.append("vitals did not fade idle (%.2f)" % idle_v)
@@ -372,7 +374,8 @@ func _selftest() -> void:
 	if hud.obj_k < 0.9: fails.append("objective did not collapse (%.2f)" % hud.obj_k)
 	cb.hull_changed.emit(maxi(1, hud.hull - 1), false)
 	t1 = t
-	while t - t1 < 1.0: await get_tree().process_frame
+	while t - t1 < 1.0:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	if vit_a < 0.9: fails.append("vitals did not return on damage (%.2f)" % vit_a)
 	print("[hud93-test] tips shown %d dropped %d, max tip cards %d, popups seen %s, idle vitals %.2f weapon %.2f objective %.2f" % [tips_shown, tips_dropped, max_tips, str(seen.keys()), idle_v, idle_w, hud.obj_k])
 	print("[hud93-test] %s %s" % ["PASS" if fails.is_empty() else "FAIL", "; ".join(fails)])

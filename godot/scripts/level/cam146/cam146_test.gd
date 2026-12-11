@@ -9,7 +9,8 @@ extends Node
 var _fails := 0
 
 func _frames(n: int) -> void:
-	for i in n: await get_tree().physics_frame
+	for i in n:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 
 func _check(name_: String, ok: bool) -> void:
 	print("[cam146-test] %s %s" % ["PASS" if ok else "FAIL", name_])
@@ -21,10 +22,11 @@ func _floor(space: PhysicsDirectSpaceState3D, x: float, y: float, z: float) -> f
 	return h.position.y if (h and h.normal.y > 0.9) else NAN
 
 func _wait_ready() -> void:
-	while Game.level == null or Game.player == null or Game.cam == null or Game.level.get("zones") == null: await get_tree().physics_frame
+	while Game.level == null or Game.player == null or Game.cam == null or Game.level.get("zones") == null:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	var last := -1; var stable := 0
 	for i in 3600:
-		await get_tree().physics_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 		var n := get_tree().get_node_count()
 		if n == last: stable += 1
 		else: stable = 0; last = n
@@ -84,7 +86,7 @@ func _live() -> void:
 	var t := 0.0; var f := 0; var bad := 0; var n_cover := 0; var shown := 0; var walls := 0
 	var tops := {}
 	while t < secs:
-		await get_tree().physics_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 		f += 1; t += 1.0 / 60.0
 		if Game.level == null or not is_instance_valid(pl) or not cam.camera.current: continue
 		var space: PhysicsDirectSpaceState3D = pl.get_world_3d().direct_space_state
@@ -178,7 +180,8 @@ func _shots_run(cam, pl, space: PhysicsDirectSpaceState3D, rects: Array) -> void
 							var rh := space.intersect_ray(PhysicsRayQueryParameters3D.create(cp, cp + fwd * 0.9, 1, [pl.get_rid()]))
 							if rh.is_empty() or absf(rh.normal.y) > 0.5 or cam.arm.spring_length > 2.2 or (rh.collider as Node).get_path().get_name_count() < 4: continue
 							got.append(pos)
-							for i in 6: await get_tree().process_frame
+							for i in 6:
+								if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 							await RenderingServer.frame_post_draw
 							var nm := "%s_%d_%s.png" % [_shots_prefix, got.size(), "after" if d != null else "before"]
 							get_viewport().get_texture().get_image().save_png(nm)

@@ -197,7 +197,7 @@ static func draw_icon(ci: CanvasItem, kind: String, c: Vector2, s: float, col: C
 func _test() -> void:
 	# never touch the shared save.json: tests run side by side
 	if Game.SAVE_PATH == "user://save.json": Game.SAVE_PATH = "user://upgrade_test.json"
-	await get_tree().create_timer(3.0).timeout   # (the mesh batcher finishes its threads first)
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 3.0): return   # (the mesh batcher finishes its threads first)
 	var g: Node = Game.main.get_node_or_null("Gizmart") if Game.main else null
 	var c: Node = Game.combat
 	var p: Node = Game.player
@@ -238,7 +238,7 @@ func _test() -> void:
 		var hull_before: int = c.max_hull
 		g._buy(id)
 		var ok: bool = Game.has(id) and Game.nuts() == 0
-		await get_tree().process_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 		match id:
 			"hull_plate", "hull_plate_2": ok = ok and c.max_hull == hull_before + 1 and c.hull == c.max_hull
 			"spring_coil": ok = ok and p.dash_cool < base.dash

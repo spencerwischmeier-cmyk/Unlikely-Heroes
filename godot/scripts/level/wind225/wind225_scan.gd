@@ -7,7 +7,8 @@ func _ready() -> void:
 	_run.call_deferred()
 
 func _run() -> void:
-	for i in 120: await get_tree().physics_frame
+	for i in 120:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	var L = Game.level
 	var by := {}     # Shader -> { n, inst, ex, areas }
 	var sways := {}  # Shader -> bool

@@ -17,8 +17,10 @@ func _ready() -> void:
 	_go.call_deferred()
 
 func _go() -> void:
-	while Game.level == null or Game.player == null: await get_tree().process_frame
-	for i in 240: await get_tree().process_frame
+	while Game.level == null or Game.player == null:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+	for i in 240:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	if OS.get_cmdline_user_args().has("--amb196-where"):
 		_where(); get_tree().quit(0); return
 	for n in RMS:
@@ -33,7 +35,8 @@ func _go() -> void:
 	var pl: Node3D = Game.player
 	pl.process_mode = Node.PROCESS_MODE_DISABLED
 	pl.global_position = pts[0][1]
-	for i in 120: await get_tree().process_frame
+	for i in 120:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	var t := 0.0
 	var hist: Array = []
 	var quiet_t := 0.0
@@ -44,7 +47,8 @@ func _go() -> void:
 		for k in n + 8:
 			var f := minf(float(k) / n, 1.0)
 			pl.global_position = a.lerp(b, f)
-			for j in 15: await get_tree().physics_frame
+			for j in 15:
+				if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 			t += 0.25
 			var s := _sample()
 			hist.append(s.total)

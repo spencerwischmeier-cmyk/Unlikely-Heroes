@@ -19,7 +19,8 @@ func _ready() -> void:
 	_run.call_deferred()
 
 func _frames(n: int) -> void:
-	for i in n: await get_tree().physics_frame
+	for i in n:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 
 func _floor(space: PhysicsDirectSpaceState3D, x: float, y: float, z: float) -> float:
 	var q := PhysicsRayQueryParameters3D.create(Vector3(x, y + 4.0, z), Vector3(x, y - 3.0, z)); q.collision_mask = 1
@@ -236,10 +237,11 @@ func _orbit(cam, pl, spots: Array, on_: bool, frames: int) -> Dictionary:
 ## builds add their props over several frames) for 2 s of physics frames in a row. Counted in physics frames, so a slow or
 ## loaded machine waits longer in wall time but sees the same finished world.
 func _wait_ready() -> void:
-	while Game.level == null or Game.player == null or Game.cam == null or Game.level.get("zones") == null: await get_tree().physics_frame
+	while Game.level == null or Game.player == null or Game.cam == null or Game.level.get("zones") == null:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	var last := -1; var stable := 0
 	for i in 3600:
-		await get_tree().physics_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 		var n := get_tree().get_node_count()
 		if n == last: stable += 1
 		else: stable = 0; last = n

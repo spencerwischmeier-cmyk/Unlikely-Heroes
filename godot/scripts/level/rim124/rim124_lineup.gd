@@ -16,7 +16,8 @@ func _ready() -> void:
 	if parts.size() > 1: only = Array(parts[1].split(","))
 
 func _frames(n: int) -> void:
-	for i in n: await get_tree().process_frame
+	for i in n:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 
 func _process(_dt: float) -> void:
 	if _running or prefix == "": return

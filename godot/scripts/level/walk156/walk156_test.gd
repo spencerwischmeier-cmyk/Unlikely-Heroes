@@ -9,11 +9,14 @@ func _check(n: String, ok: bool) -> void:
 func _ready() -> void:
 	_run.call_deferred()
 func _run() -> void:
-	while Game.level == null or Game.player == null: await get_tree().process_frame
-	for i in 420: await get_tree().process_frame
+	while Game.level == null or Game.player == null:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+	for i in 420:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	var d: Node = Game.level.get_node_or_null("Walk156")
 	if d == null: print("[walk156-test] director off"); get_tree().quit(); return
-	while not d.done: await get_tree().process_frame
+	while not d.done:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	print("[walk156-test] depot piles ", d.depot_fixed, " boxes ", d.boxes, " tops ", d.tops.size())
 	_check("crate piles were given bodies", d.depot_fixed > 10 and d.boxes > 10)
 	var pl: CharacterBody3D = Game.player
@@ -45,7 +48,7 @@ func _run() -> void:
 		var landed := false
 		var f := 0
 		while f < 60 and not landed:
-			await get_tree().physics_frame
+			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 			f += 1
 			probe.velocity.y -= 26.0 * get_physics_process_delta_time()
 			probe.move_and_slide()

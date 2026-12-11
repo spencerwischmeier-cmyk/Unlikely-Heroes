@@ -23,7 +23,8 @@ func _ready() -> void:
 	_run.call_deferred()
 
 func _frames(n: int) -> void:
-	for i in n: await get_tree().physics_frame
+	for i in n:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 
 ## ---------------------------------------------------------------- what's there
 func _samples() -> Array:
@@ -263,13 +264,14 @@ func _act(c: Dictionary, act: String) -> Dictionary:
 	return res
 
 func _run() -> void:
-	while Game.player == null or Game.combat == null: await get_tree().process_frame
+	while Game.player == null or Game.combat == null:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	pl = Game.player
 	# wait for the prop passes and calm172's thinning (it removes some props a while after they are placed)
 	for i in 4000:
 		var cal := L.get_node_or_null("Calm172")
 		if (cal == null or bool(cal.get("_done"))) and i > 300: break
-		await get_tree().physics_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	await _frames(60)
 	Game.input_locked = true
 	for t in get_tree().get_nodes_in_group("crate"):
