@@ -1,0 +1,237 @@
+extends Node
+## zfight240: faces that lie on top of each other shimmer (z-fighting), and stacked see-through decals flip
+## their draw order as the camera moves. Found with zfight240_probe.gd (`--zfight240-probe`, GL renderer):
+##   - kit pieces flush with each other: curbs and beams overlapping end to end (junkyard, docks, yard, west
+##     walkways), building blocks whose tops sit exactly on the plaza deck, the viaduct's arches whose sides lie
+##     in the piers' side faces;
+##   - floor decals (junkyard grime, arena cracks and rings, gallery and terrace stains) laid over each other at
+##     the same height: transparent, so they don't write depth, but the renderer sorts them by distance and the
+##     overlap changes colour whenever the order flips.
+## Fixes, once the level is up and before the static batcher collects (it waits two frames):
+##   FLUSH  every still, opaque, axis-aligned piece (mesh or multimesh instance) is reduced to its box faces;
+##          two same-facing faces in one plane (within PLANE_TOL) that overlap by more than MIN_OV m2 make the
+##          smaller piece grow GROW m on every side (flat ones step GROW out instead). One wins, no shimmer;
+##          a few millimetres don't show. Pieces with children, scripts or bodies are left alone.
+##   DECALS every flat, see-through floor/wall piece (PlaneMesh/QuadMesh) gets its own render priority on a copy
+##          of its material: in the order they had (look64/68 give wet patches 2-4), then by height, then name,
+##          all below 0 so smoke, glass and other see-through things still draw over floor decals.
+## No new geometry. `--no-zfight240` leaves it all out; `--zfight240-log` prints what it did.
+
+const PLANE_TOL := 0.0015
+const MIN_OV := 0.02
+const GROW := 0.004
+const MIN_FACE := 0.02
+
+var _a := OS.get_cmdline_user_args()
+var log_on := _a.has("--zfight240-log")
+var stats := { pieces = 0, faces = 0, pairs = 0, grown = 0, stepped = 0, decals = 0, ms = 0 }
+var _decaled := {}
+## the headless (dummy) renderer keeps no multimesh data: every instance reads back as identity
+var _headless := DisplayServer.get_name() == "headless"
+
+func _ready() -> void:
+	await get_tree().process_frame
+	if not is_inside_tree(): return
+	var t0 := Time.get_ticks_msec()
+	_flush()
+	_decals()
+	stats.ms = Time.get_ticks_msec() - t0
+	if log_on: print("[zfight240] %s" % stats)
+	# decals made a little later (look passes that wait a frame or two) get theirs too
+	await get_tree().create_timer(3.0).timeout
+	if is_inside_tree():
+		var before: int = stats.decals
+		_decals()
+		if log_on and stats.decals > before: print("[zfight240] %d late decals" % (stats.decals - before))
+
+# ---------------------------------------------------------------- pieces
+## [node, instance index or -1, world AABB]
+func _pieces() -> Array:
+	var out: Array = []
+	var st: Array = [Game.level]
+	while not st.is_empty():
+		var n: Node = st.pop_back()
+		if n == null or n == Game.player: continue
+		if n is CollisionObject3D and not (n is StaticBody3D): continue
+		if n is Node3D and String(n.scene_file_path).get_file().begins_with("cit_"): continue
+		if n.is_in_group("bots") or n is Skeleton3D: continue
+		for c in n.get_children(): st.append(c)
+		if not (n is GeometryInstance3D) or not (n as GeometryInstance3D).is_visible_in_tree(): continue
+		var g := n as GeometryInstance3D
+		if g.get_child_count() > 0 or g.get_script() != null: continue
+		if g.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY: continue
+		if g is MeshInstance3D:
+			var mi := g as MeshInstance3D
+			if mi.mesh == null or mi.skin != null or not _opaque(g, mi.mesh): continue
+			if not _aligned(mi.global_transform.basis): continue
+			out.append([g, -1, mi.global_transform * mi.mesh.get_aabb()])
+		elif g is MultiMeshInstance3D and (g as MultiMeshInstance3D).multimesh and not _headless:
+			var mm := (g as MultiMeshInstance3D).multimesh
+			if mm.mesh == null or mm.instance_count > 4000 or not _opaque(g, mm.mesh): continue
+			var lab := mm.mesh.get_aabb()
+			for i in (mm.visible_instance_count if mm.visible_instance_count >= 0 else mm.instance_count):
+				var xf := g.global_transform * mm.get_instance_transform(i)
+				if absf(xf.basis.determinant()) < 1e-9 or not _aligned(xf.basis): continue
+				out.append([g, i, xf * lab])
+	return out
+
+func _opaque(g: GeometryInstance3D, mesh: Mesh) -> bool:
+	if g.material_override != null and not _mat_opaque(g.material_override): return false
+	for i in mesh.get_surface_count():
+		var m: Material = (g as MeshInstance3D).get_surface_override_material(i) if g is MeshInstance3D else null
+		if m == null: m = mesh.surface_get_material(i)
+		if g.material_override == null and not _mat_opaque(m): return false
+	return true
+
+func _mat_opaque(m: Material) -> bool:
+	if m is BaseMaterial3D: return (m as BaseMaterial3D).transparency == BaseMaterial3D.TRANSPARENCY_DISABLED
+	if m is ShaderMaterial and (m as ShaderMaterial).shader:
+		var code := (m as ShaderMaterial).shader.code
+		return not (code.contains("ALPHA") and not code.contains("ALPHA_SCISSOR"))
+	return true
+
+## every local axis lies along a world axis
+static func _aligned(b: Basis) -> bool:
+	for c in 3:
+		var v := b[c].normalized()
+		if maxf(absf(v.x), maxf(absf(v.y), absf(v.z))) < 0.9999: return false
+	return true
+
+# ---------------------------------------------------------------- flush faces
+func _flush() -> void:
+	var t0 := Time.get_ticks_msec()
+	var ps := _pieces()
+	stats.pieces = ps.size()
+	if log_on: print("[zfight240] %d pieces in %d ms" % [ps.size(), Time.get_ticks_msec() - t0])
+	# faces: one row per box face: [axis*2+side, plane, piece, u0, u1, v0, v1]
+	var rows: Array = []
+	for pi in ps.size():
+		var ab: AABB = ps[pi][2]
+		for ax in 3:
+			var u := (ax + 1) % 3; var v := (ax + 2) % 3
+			var ar := ab.size[u] * ab.size[v]
+			if ar < MIN_FACE: continue
+			for side in 2:
+				var pl: float = ab.position[ax] + (ab.size[ax] if side == 1 else 0.0)
+				rows.append([ax * 2 + side, pl, pi, ab.position[u], ab.end[u], ab.position[v], ab.end[v]])
+	stats.faces = rows.size()
+	rows.sort_custom(func(a, b): return a[0] < b[0] or (a[0] == b[0] and a[1] < b[1]))
+	var grow := {}     # piece index -> [face axis, side] of the first fight (flat pieces step out that way)
+	# clusters: runs of rows on one facing whose planes chain within PLANE_TOL
+	var i := 0
+	while i < rows.size():
+		var j := i + 1
+		while j < rows.size() and rows[j][0] == rows[i][0] and rows[j][1] - rows[j - 1][1] <= PLANE_TOL: j += 1
+		if j - i >= 2: _cluster(rows, i, j, ps, grow)
+		i = j
+	if log_on: print("[zfight240] %d faces, pairs done in %d ms (biggest cluster %d)" % [rows.size(), Time.get_ticks_msec() - t0, _bigw])
+	for pi in grow:
+		_grow(ps[pi], grow[pi])
+
+var _bigw := 0
+const CELL := 4.0
+## pairs inside one cluster through a CELL m grid: each face joins the cells its rectangle covers (at most
+## 24 x 24 of them: a bigger face joins the ones round its middle, which is where a smaller piece on it sits)
+func _cluster(rows: Array, i0: int, i1: int, ps: Array, grow: Dictionary) -> void:
+	_bigw = maxi(_bigw, i1 - i0)
+	var grid := {}
+	for k in range(i0, i1):
+		var r: Array = rows[k]
+		var x0 := int(floor(r[3] / CELL)); var x1 := int(floor(r[4] / CELL))
+		var y0 := int(floor(r[5] / CELL)); var y1 := int(floor(r[6] / CELL))
+		if x1 - x0 > 23:
+			var m := (x0 + x1) / 2; x0 = m - 12; x1 = m + 11
+		if y1 - y0 > 23:
+			var m := (y0 + y1) / 2; y0 = m - 12; y1 = m + 11
+		for cx in range(x0, x1 + 1):
+			for cy in range(y0, y1 + 1):
+				var ck := Vector2i(cx, cy)
+				if grid.has(ck): (grid[ck] as Array).append(k)
+				else: grid[ck] = [k]
+	var seen := {}
+	for ck: Vector2i in grid:
+		var cell: Array = grid[ck]
+		if cell.size() < 2: continue
+		for a in cell.size():
+			for b in range(a + 1, cell.size()):
+				var o: Array = rows[cell[a]]; var r: Array = rows[cell[b]]
+				if o[2] == r[2] or absf(o[1] - r[1]) > PLANE_TOL: continue
+				var ou := minf(o[4], r[4]) - maxf(o[3], r[3]); var ov := minf(o[6], r[6]) - maxf(o[5], r[5])
+				if ou <= 0.0 or ov <= 0.0 or ou * ov < MIN_OV: continue
+				var pk := Vector2i(mini(cell[a], cell[b]), maxi(cell[a], cell[b]))
+				if seen.has(pk): continue
+				seen[pk] = true
+				stats.pairs += 1
+				var A: Array = ps[o[2]]; var B: Array = ps[r[2]]
+				var small: int = o[2] if (A[2] as AABB).get_volume() + (A[2] as AABB).get_longest_axis_size() * 1e-3 < (B[2] as AABB).get_volume() + (B[2] as AABB).get_longest_axis_size() * 1e-3 else r[2]
+				if not grow.has(small): grow[small] = [int(r[0]) / 2, int(r[0]) % 2]
+
+func _grow(p: Array, face: Array) -> void:
+	var g: GeometryInstance3D = p[0]
+	var ab: AABB = p[2]
+	var xf: Transform3D = g.global_transform if int(p[1]) < 0 else g.global_transform * (g as MultiMeshInstance3D).multimesh.get_instance_transform(p[1])
+	var c := ab.get_center()
+	var f := Vector3.ONE
+	var step := Vector3.ZERO
+	for ax in 3:
+		if ab.size[ax] < 0.02:
+			if ax == int(face[0]): step[ax] = GROW * (1.0 if int(face[1]) == 1 else -1.0)
+		else: f[ax] = (ab.size[ax] + GROW * 2.0) / ab.size[ax]
+	var s := Transform3D(Basis.from_scale(f), Vector3.ZERO)
+	var nx := Transform3D(Basis(), c + step) * s * Transform3D(Basis(), -c) * xf
+	if step != Vector3.ZERO: stats.stepped += 1
+	else: stats.grown += 1
+	if int(p[1]) < 0: g.global_transform = nx
+	else: (g as MultiMeshInstance3D).multimesh.set_instance_transform(p[1], g.global_transform.affine_inverse() * nx)
+
+# ---------------------------------------------------------------- decals
+func _decals() -> void:
+	var found: Array = []   # [y, name, node]
+	var st: Array = [Game.level]
+	while not st.is_empty():
+		var n: Node = st.pop_back()
+		for c in n.get_children(): st.append(c)
+		if not (n is GeometryInstance3D) or _decaled.has(n.get_instance_id()): continue
+		if n is GPUParticles3D or n is CPUParticles3D or n is Label3D or n is Sprite3D: continue
+		var g := n as GeometryInstance3D
+		var mesh: Mesh = (g as MeshInstance3D).mesh if g is MeshInstance3D else ((g as MultiMeshInstance3D).multimesh.mesh if g is MultiMeshInstance3D and (g as MultiMeshInstance3D).multimesh else null)
+		if mesh == null or not (mesh is PlaneMesh or mesh is QuadMesh): continue
+		var mats := _mats(g, mesh)
+		if mats.is_empty(): continue
+		var see := true
+		var old_pr := 0
+		for m in mats:
+			if not (m is BaseMaterial3D) or (m as BaseMaterial3D).transparency == BaseMaterial3D.TRANSPARENCY_DISABLED: see = false
+			else: old_pr = maxi(old_pr, (m as BaseMaterial3D).render_priority)
+		if not see: continue
+		found.append([old_pr, (g.global_transform * g.get_aabb()).get_center().y, String(g.name), g])
+	# order: the priority they were given (look64/68 lift their wet patches with 2-4), then height, then name;
+	# all below 0, so smoke, glass and other see-through things still draw over floor decals
+	found.sort_custom(func(a, b): return a[0] < b[0] or (a[0] == b[0] and (a[1] < b[1] or (a[1] == b[1] and a[2] < b[2]))))
+	var base := -126 + _decaled.size()
+	for k in found.size():
+		var g: GeometryInstance3D = found[k][3]
+		var pr := mini(-1, base + k)
+		var mesh: Mesh = (g as MeshInstance3D).mesh if g is MeshInstance3D else (g as MultiMeshInstance3D).multimesh.mesh
+		if g.material_override:
+			var m := g.material_override.duplicate() as BaseMaterial3D; m.render_priority = pr; g.material_override = m
+		elif g is MeshInstance3D:
+			for si in mesh.get_surface_count():
+				var m0: Material = (g as MeshInstance3D).get_surface_override_material(si)
+				if m0 == null: m0 = mesh.surface_get_material(si)
+				var m := m0.duplicate() as BaseMaterial3D; m.render_priority = pr
+				(g as MeshInstance3D).set_surface_override_material(si, m)
+		else:
+			var m := mesh.surface_get_material(0).duplicate() as BaseMaterial3D; m.render_priority = pr; g.material_override = m
+		_decaled[g.get_instance_id()] = true
+		stats.decals += 1
+
+func _mats(g: GeometryInstance3D, mesh: Mesh) -> Array:
+	if g.material_override: return [g.material_override]
+	var out: Array = []
+	for i in mesh.get_surface_count():
+		var m: Material = (g as MeshInstance3D).get_surface_override_material(i) if g is MeshInstance3D else null
+		if m == null: m = mesh.surface_get_material(i)
+		if m == null: return []
+		out.append(m)
+	return out

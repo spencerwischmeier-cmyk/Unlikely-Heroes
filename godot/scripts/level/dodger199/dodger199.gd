@@ -249,6 +249,7 @@ func _out_of_props(np: Vector3, dt: float) -> Vector3:
 	for e in list:
 		var ab: AABB = (e[0] as AABB).grow(R * 0.6)
 		if not ab.has_point(np): continue
+		if not is_instance_valid(e[1]): continue     # (dodger235: a freed prop; a typed assign of it was a script error)
 		var m: MeshInstance3D = e[1]
 		if not is_instance_valid(m) or not m.is_visible_in_tree() or m.global_position.distance_squared_to(e[2]) > 0.01: continue   # moved or gone
 		# the short way out (x, z or up; never down into the floor)

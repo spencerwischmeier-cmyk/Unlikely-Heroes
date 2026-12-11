@@ -13,6 +13,7 @@ extends RefCounted
 ## current hook is held while it stays a fair choice; the targeted ring swells; and a press that finds nothing gives a dull
 ## rope whiff, a spark and (the first few times) a card saying what is needed. A hook that was freed is skipped.
 const Device := preload("res://scripts/device.gd")
+const S232 := preload("res://scripts/level/swing232/swing232.gd")
 const RANGE := 17.5
 const MIN_D := 3.0
 const MIN_UP := 1.2
@@ -51,10 +52,11 @@ static func find(p: CharacterBody3D, level) -> Node3D:
 		else:
 			flat = flat.normalized()
 			for v in dirs: facing = maxf(facing, flat.dot(v))
-		if facing < MIN_FACING: continue
+		if facing < MIN_FACING or S232.skip(p, level, h): continue
 		var s := dist * (1.7 - facing)
 		if h == _last: s *= KEEP
 		if s < bs: bs = s; best = h
+	best = S232.grace(p, level, best)   # swing232
 	_mark(best)
 	return best
 
@@ -74,10 +76,11 @@ static func press(p: CharacterBody3D, dt: float) -> bool:
 	var pressed := Input.is_action_just_pressed("hook")
 	if not on(): return pressed
 	if pressed:
-		buf = BUF if p.swing_hook == null else 0.18; _armed = true
+		S232.press_f = Engine.get_physics_frames()
+		buf = BUF if p.swing_hook == null else S232.swing_buf(0.18); _armed = true
 	else:
 		buf -= dt
-	if buf > 0.0 and p.hook_target != null and p.swing_hook == null:
+	if buf > 0.0 and p.hook_target != null and p.swing_hook == null and S232.fire_ok(p):
 		buf = 0.0; _armed = false
 		return true
 	if _armed and buf <= 0.0:

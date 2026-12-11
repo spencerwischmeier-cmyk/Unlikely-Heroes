@@ -13,6 +13,7 @@ extends Node
 ## Flags: `--no-dodger-ping` (off), `--ping-test` (headless check: prints [ping-test] PASS/FAIL and quits),
 ## `--ping-full` (starts charged and unlocked, for screenshots).
 
+const R245 := preload("res://scripts/level/roam245/roam245.gd")   # roam245 (`--no-roam245`)
 const HD := preload("res://scripts/ui/hud_draw.gd")
 const Device := preload("res://scripts/device.gd")
 const Teach := preload("res://scripts/systems/teach.gd")
@@ -217,10 +218,10 @@ func _ping() -> void:
 	var finds := _reveal(o)
 	# lost? a trail to the objective
 	var trailed := false
-	if stall_t >= STALL_T or _args.has("--ping-trail"): trailed = _lay_trail(pl.global_position)
+	if stall_t >= STALL_T or _args.has("--ping-trail") or R245.trail_ok(): trailed = _lay_trail(pl.global_position)   # roam245: free roam, to what's left
 	# Dodger's line
 	if not (Snd.voice_player and Snd.voice_player.playing):
-		if trailed: Snd.voice("dodger_pingTrail_1")
+		if trailed and not R245.level_done(): Snd.voice("dodger_pingTrail_1")   # (roam245: "going in circles" is for the story trail)
 		elif finds > 0: Snd.voice("dodger_pingFind_%d" % (randi() % 2 + 1))
 		elif randf() < 0.5 or uses == 1: Snd.voice("dodger_ping_%d" % (randi() % 3 + 1))
 	if Game.hud and Game.hud.has_method("toast_small"):
@@ -290,7 +291,7 @@ func _add_reveal(p: Vector3, icon: String, c: Color, o: Vector3, counts := true)
 
 # ---------------------------------------------------------------- trail to the objective
 func _lay_trail(from: Vector3) -> bool:
-	var w = _objective()
+	var w = _objective() if not R245.level_done() else R245.find_target(from)   # roam245: after the level, the nearest find
 	if w == null or trail.is_empty(): return false
 	var to: Vector3 = w
 	var flat := Vector3(to.x - from.x, 0, to.z - from.z)

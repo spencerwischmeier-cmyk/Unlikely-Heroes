@@ -74,7 +74,13 @@ static func dmg() -> float:
 	if not on("dmg"): return 1.0
 	var c := curve()
 	if c.is_empty(): return 1.0
-	return float(c.get("scalar", 1.0)) * float(row().get("dmg", 1.0))
+	var m := float(c.get("scalar", 1.0)) * float(row().get("dmg", 1.0))
+	# hard249: while the boss row is in force, the boss's spec may push its fight's damage up (Crane Bot dmg_mult)
+	if _boss_id != "" and _row == c.get("zones", {}).get(_boss_id):
+		var tree := Engine.get_main_loop() as SceneTree
+		var b = tree.get_first_node_in_group("boss") if tree else null
+		if b and b.get("spec") != null and b.spec.get("dmg_mult") != null: m *= float(b.spec.dmg_mult)
+	return m
 
 static func gap() -> float:
 	if not on("aggro"): return 1.0

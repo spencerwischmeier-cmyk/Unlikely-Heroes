@@ -54,6 +54,8 @@ const PROGRESS_SIZE := Vector2(1180, 712)
 const MOVES_SIZE := Vector2(1180, 690)
 const SETTINGS_SIZE := Vector2(780, 650)
 const PCS := preload("res://scripts/pc_settings.gd")   # tabbed PC settings (graphics, display, keys...)
+const O237 := preload("res://scripts/level/open237/open237.gd")
+const Teach := preload("res://scripts/systems/teach.gd")
 const Pad := preload("res://scripts/pad.gd")   # pad48: controller layout, rebinding and glyphs
 const SETTINGS_PC_SIZE := Vector2(1320, 790)
 
@@ -1245,7 +1247,10 @@ func _note_bots() -> void:
 		if Game.hud and Game.hud.has_method("toast_small"):
 			var nm := ""
 			for row in BOTS: if row[0] == k: nm = row[1]
-			Game.hud.toast_small(("BOT FILE + %s (pause menu)" % nm) if ux and nm != "" else "BOT FILE: tips added (pause menu)", CYAN)
+			var msg := ("BOT FILE + %s (pause menu)" % nm) if ux and nm != "" else "BOT FILE: tips added (pause menu)"
+			if O237.on() and Teach.hard_fight():   # open237: mid story fight, the note waits for a calm moment
+				Teach.request("botfile:" + k, func(): Game.hud.toast_small(msg, CYAN), { prio = 3, ttl = 600.0, dur = 2.5, talk_ok = true, persist = false })
+			else: Game.hud.toast_small(msg, CYAN)
 
 func _moves_test() -> void:
 	open_pause(); _open_moves()

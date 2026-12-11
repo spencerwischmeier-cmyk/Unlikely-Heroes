@@ -219,6 +219,7 @@ const GroundPass := preload("res://scripts/level/ground/ground.gd")
 const Amb196 := preload("res://scripts/level/amb196/amb196.gd")
 const Step204 := preload("res://scripts/level/step204/step204.gd")   # step204 (`--no-step204`)
 const Surf221 := preload("res://scripts/level/surf221/surf221.gd")   # surf221 (`--no-surf221`)
+const M239 := preload("res://scripts/level/music239/music239.gd")   # music239 handoffs (`--no-music239`)
 var floor_steps := not OS.get_cmdline_user_args().has("--no-floor-steps")
 var ground_mat := {}        # floor material -> footstep set
 var ground_mats_t := 0.0
@@ -328,6 +329,7 @@ func _update_music() -> void:
 	if t == "shop" or Snd.track == "shop": fade = 0.8
 	elif combat: fade = 0.6
 	elif Snd.track.begins_with("combat_"): fade = 3.5
+	var m239 := M239.pick(self, t, fade); t = m239[0]; fade = m239[1]; if t == Snd.track: return
 	Snd.set_track(t, fade, 1.0 if combat else 0.0)
 
 func _bots_near(pos: Vector3) -> int:
@@ -351,7 +353,7 @@ func _update_combat(dt: float) -> void:
 				Snd.play("zone_alarm", -14.0, 0.0, 1.0)
 	else:
 		combat_t = combat_t + dt if near == 0 else 0.0
-		if combat_t > 5.0:
+		if combat_t > 5.0 + M239.off_hold(self):
 			combat = false; combat_t = 0.0
 			var now := Time.get_ticks_msec() / 1000.0
 			# the fight ended because the bots got scrapped (not a zone clear, not running away): a little "phew"
