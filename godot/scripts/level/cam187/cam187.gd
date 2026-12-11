@@ -26,6 +26,7 @@ const LH := preload("res://scripts/level/cam146/lens_hide.gd")
 const Guard := preload("res://scripts/level/cam188/lens_guard.gd")
 const P193 := preload("res://scripts/level/perf193/perf193.gd")
 const C220 := preload("res://scripts/level/cam220/cam220.gd")   # cam220: the later fights' props as units too
+const C227 := preload("res://scripts/level/canopy227/canopy227.gd")   # canopy227: cloth over the lens is cast to full reach
 const MAX_HID := 10
 const HOLD := 0.6
 const REACH := 4.6
@@ -209,6 +210,7 @@ func _process(dt: float) -> void:
 		if bx.has_point(lens): inside = _inside(u, lens)
 		if not inside:
 			var reach := minf(REACH, maxf(dv - 0.3, 0.5))
+			if C227.ON: reach = C227.reach(u, lens, reach, REACH)
 			for di in _dirs.size():
 				if _ray_unit(u, lens, _dirs[di], reach):
 					hits += 1

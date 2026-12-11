@@ -18,6 +18,7 @@ static func lens_on() -> bool: return on() and not a("--no-fix142-lens")
 static func arena_on() -> bool: return on() and not a("--no-fix142-arena")
 
 const LH := preload("res://scripts/level/cam146/lens_hide.gd")
+const C227 := preload("res://scripts/level/canopy227/canopy227.gd")   # canopy227: wider under cloth
 const HIDE_R := 0.85             # m, lens to Vesk's body line: he goes
 const SHOW_R := 1.0              # m, and comes back past this
 const HOLD := 0.5
@@ -103,8 +104,8 @@ func _vesk_step(lens: Vector3) -> void:
 	var cp := Geometry3D.get_closest_points_between_segments(f, h, lens, lens)
 	var d: float = cp[0].distance_to(lens)
 	var want := vesk_hidden
-	if not vesk_hidden and d < HIDE_R: want = true
-	elif vesk_hidden and d > SHOW_R: want = false
+	if not vesk_hidden and d < C227.hide_r(HIDE_R): want = true
+	elif vesk_hidden and d > C227.show_r(SHOW_R): want = false
 	if want == vesk_hidden: return
 	vesk_hidden = want
 	if want: stats.vesk_hides += 1
