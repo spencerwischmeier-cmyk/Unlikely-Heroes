@@ -209,6 +209,7 @@ func _load_settings() -> void:
 		for k in PCS.CHOICES: settings[k] = clampi(int(settings[k]), 0, (PCS.CHOICES[k] as Array).size() - 1)
 		settings.window_size = str(settings.window_size)
 		PCS.load_keys(cf); Pad.load_cfg(cf)
+		preload("res://scripts/level/firstrun281/firstrun281.gd").defaults(settings, cf)   # firstrun281: window and preset for this PC until saved
 	_cli_settings()
 
 ## Test overrides: --set-<key>=<value>, e.g. --set-difficulty=spicy, --set-shake=0, --set-look=150 (not saved
