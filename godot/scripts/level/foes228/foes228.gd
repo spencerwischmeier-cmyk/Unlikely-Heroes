@@ -98,9 +98,20 @@ static func _cue(bot: Node3D, kind: String, shout: bool) -> void:
 		"roller": Snd.at("chars_roller_wake", bot.global_position, -8, 0.12, 0.1)
 		"hornet": Snd.at("hornet_buzz", bot.global_position, -5, 0.12, 0.1)
 		_: Snd.at("chars_crew_grumble", c, -5, 0.15, 0.1)
-	if shout and inst._text_t <= 0.0 and bot.get("combat") != null:
-		inst._text_t = 0.7
-		(bot.get("combat") as Node3D).call("float_text", c + Vector3(0, 1.1, 0), "!", Color(1.0, 0.82, 0.4), 64)
+	if shout:
+		# the "!" rides on the bot's own head (the crew's lead roller) for its short life, game float-text style
+		var host: Node3D = bot
+		if kind == "crew" and not (bot.get("members") as Array).is_empty(): host = (bot.get("members") as Array)[0]
+		var l := Label3D.new()
+		l.text = "!"; l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; l.no_depth_test = true
+		l.font_size = 96; l.outline_size = 16; l.pixel_size = 0.007; l.modulate = Color(1.0, 0.82, 0.3)
+		host.add_child(l)
+		var top := 1.9 if kind != "hornet" else 1.1
+		l.position = Vector3(0, top, 0)
+		var tw := l.create_tween().set_parallel().set_ignore_time_scale(true)
+		tw.tween_property(l, "position:y", top + 0.35, 0.5).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+		tw.tween_property(l, "modulate:a", 0.0, 0.4).set_delay(0.6)
+		tw.chain().tween_callback(l.queue_free)
 	var pv = bot.get("pop")
 	if pv != null: bot.set("pop", maxf(float(pv), 0.5))
 

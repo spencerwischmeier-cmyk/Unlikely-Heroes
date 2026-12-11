@@ -10,11 +10,13 @@ var f := 0
 var cam: Camera3D
 var step := 0
 var spot := Vector3.INF
+var want_kind := ""      # --foes228-focus=hornet frames a hornet instead
 var pl: Node3D
 
 func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--foes228-shots="): prefix = a.get_slice("=", 1)
+		if a.begins_with("--foes228-focus="): want_kind = a.get_slice("=", 1)
 	if not F.off: F.sight_mul = 0.1
 	process_priority = 3000
 
@@ -23,6 +25,7 @@ func _bots() -> Array:
 
 func _aim() -> void:
 	var bs := _bots()
+	if want_kind != "": bs = bs.filter(func(b): return String(b.kind()) == want_kind)
 	if bs.is_empty() or Game.player == null: return
 	if cam == null:
 		cam = Camera3D.new(); cam.fov = 55.0; add_child(cam)
@@ -56,6 +59,7 @@ func _shot(tag: String) -> void:
 
 func _process(_dt: float) -> void:
 	if prefix == "": return
+	if want_kind != "" and _bots().filter(func(b): return String(b.kind()) == want_kind).is_empty(): f = 0; return
 	f += 1
 	if Game.combat: Game.combat.hull = maxi(Game.combat.hull, 8)
 	if _bots().is_empty(): f = 0; return
