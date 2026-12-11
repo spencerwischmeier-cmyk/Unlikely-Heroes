@@ -37,7 +37,7 @@ var cells := {}           # "area|x,z" -> { n, kinds: {}, what: {} }
 var done := false
 var self_test_pts: Array = []
 var _selftest_at: Array = []
-const SHOT_WAIT := 120.0
+var SHOT_WAIT := 120.0
 var shot := ""
 var shot_at := Vector3.INF
 var shot_cam := Vector3.INF
@@ -52,6 +52,7 @@ func _ready() -> void:
 		if a.begins_with("--clip231-probe="): secs = float(a.substr(16))
 		if a.begins_with("--clip231-tour="): tour = a.substr(15).split(",")
 		if a.begins_with("--clip231-shot="): shot = a.substr(15)
+		if a.begins_with("--clip231-shot-wait="): SHOT_WAIT = float(a.substr(20))
 		if a.begins_with("--clip231-at="): shot_at = _v3(a.substr(13))
 		if a.begins_with("--clip231-cam="): shot_cam = _v3(a.substr(14))
 	sphere = SphereShape3D.new(); sphere.radius = R
@@ -177,7 +178,8 @@ func _build_visual() -> void:
 		if n_mesh % 400 == 0 and self_test_pts.size() < 20 and xfs.size() > 0:
 			var f0: Vector3 = mesh.get_faces()[0]
 			self_test_pts.append((xfs[0] as Transform3D) * f0)
-		for xf in xfs:
+		for xf: Transform3D in xfs:
+			if absf(xf.basis.determinant()) < 1e-6: continue     # (pieces hidden by a zero scale: Jolt would take them as unscaled)
 			# up to PER_BODY shapes share one static body: Jolt's space holds 10240 bodies at most
 			if cur_n >= PER_BODY or not cur.is_valid():
 				if cur.is_valid(): PhysicsServer3D.body_set_space(cur, vspace)
