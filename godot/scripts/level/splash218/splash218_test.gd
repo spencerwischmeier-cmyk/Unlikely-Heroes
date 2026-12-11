@@ -23,7 +23,7 @@ func _run() -> void:
 	Game.input_locked = true
 	var c := Vector3(0, 0, 28)
 	var s: Dictionary = R.stats
-	var base: float = 1.15
+	var base: float = 0.7
 	# far away
 	pl.global_position = Vector3(0, 0.1, 400); pl.velocity = Vector3.ZERO; pl.grounded = true
 	await _frames(5)
@@ -48,10 +48,11 @@ func _run() -> void:
 	pl.melee_t = 0.0
 	# shot: on the water, on the column side, past the lip
 	var h0: int = s.shots
-	R._shot(c + Vector3(2.0, base, 1.0), Vector3.UP)
+	R._shot(c + Vector3(2.0, 0.8, 1.0), Vector3.UP)
 	_check("a shot on the water splashes", s.shots == h0 + 1)
 	R._shot(c + Vector3(1.2, 3.0, 0.0), Vector3(1, 0, 0))
 	R._shot(c + Vector3(5.0, 0.0, 0.0), Vector3.UP)
+	R._shot(c + Vector3(3.3, 1.15, 0.0), Vector3.UP)    # the rim top
 	R._shot(c + Vector3(2.0, base, 1.0), Vector3(0, 0.1, 1))
 	_check("shots on the column, the floor and walls do not", s.shots == h0 + 1)
 	# bot landing
@@ -69,6 +70,43 @@ func _run() -> void:
 		pl.global_position = c + Vector3(4.5, 0.0, 0.2 * i); pl.velocity = Vector3(8, 0, 0); pl.grounded = true
 		await get_tree().process_frame
 	_check("walking round the rim on the floor stays dry", s.wades + s.jumps + s.swings == t1)
+	# the pool is a real basin: Vesk stands on the floor 0.7 up (not the old 1.15 slab) and can jump out over the rim
+	await _frames(2)
+	var space := pl.get_world_3d().direct_space_state
+	var q := PhysicsRayQueryParameters3D.create(c + Vector3(2.0, 3.0, 0), c + Vector3(2.0, -1.0, 0)); q.collision_mask = 1
+	var hit := space.intersect_ray(q)
+	_check("floor in the pool at 0.7 m", not hit.is_empty() and absf(hit.position.y - 0.7) < 0.05)
+	q = PhysicsRayQueryParameters3D.create(c + Vector3(3.3, 3.0, 0), c + Vector3(3.3, -1.0, 0)); q.collision_mask = 1
+	hit = space.intersect_ray(q)
+	_check("rim wall 1.15 m", not hit.is_empty() and absf(hit.position.y - 1.15) < 0.05)
+	pl.set_physics_process(true); Game.input_locked = false
+	pl.global_position = c + Vector3(2.4, 0.75, 0.0); pl.velocity = Vector3.ZERO
+	await _frames(20)
+	var y0: float = pl.global_position.y
+	pl.velocity = Vector3(5.5, 9.4, 0.0); pl.grounded = false
+	var top := 0.0
+	for i in 40:
+		await get_tree().physics_frame
+		top = maxf(top, pl.global_position.y)
+		pl.velocity.x = maxf(pl.velocity.x, 4.0)
+	var rr := Vector2(pl.global_position.x - c.x, pl.global_position.z - c.z).length()
+	_check("Vesk jumps out of the pool onto / over the rim (y %.2f, r %.2f, peak %.2f)" % [pl.global_position.y, rr, top], top > 1.4 and rr > 3.0)
+	# cam188's lens guard still holds with Vesk wading: the lens is never inside the bowl / pool zone
+	var Guard := preload("res://scripts/level/cam188/lens_guard.gd")
+	if not Guard.ready: Guard.setup(Game.level)
+	pl.set_physics_process(false); Game.input_locked = true
+	var cam = Game.cam
+	var bad := 0; var tot := 0
+	for ang in [0.0, 1.0, 2.0, 3.0, 4.0, 5.0]:
+		for pit in [-0.9, -0.4, 0.0, 0.4]:
+			pl.global_position = c + Vector3(cos(ang) * 2.85, 0.7, sin(ang) * 2.85); pl.velocity = Vector3.ZERO; pl.grounded = true
+			cam.yaw = ang + PI; cam.pitch = pit
+			if cam.has_method("snap"): cam.snap(pl)
+			await _frames(4)
+			var lens: Vector3 = cam.arm.global_transform * Vector3(0, 0, cam.arm.spring_length)
+			tot += 1
+			if Guard.inside(lens): bad += 1
+	_check("cam188 lens guard: lens never in the fountain zone with Vesk wading (%d/%d bad)" % [bad, tot], Guard.ready and bad == 0)
 	_check("no collision under it", R.find_children("*", "CollisionObject3D", true, false).is_empty())
 	print("[splash218-test] ", s, " ", "ALL PASS" if _fails == 0 else "%d FAILED" % _fails)
 	get_tree().quit(1 if _fails > 0 else 0)

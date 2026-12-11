@@ -7,15 +7,22 @@ extends Node
 ##  - a wrench swing made while standing in the water kicks a splash out in front of him
 ##  - blaster shots that hit the water surface splash (weapon_feel.impact calls `shot`)
 ##  - bots (alive or knocked flying) that come down onto the water splash once
-## The pool surface is the rim collider's top, so nothing floats or falls through. cam188's lens_guard is not touched.
+## The pool is now a real wading pool: the solid disc (rim collider r 3.5, top 1.15 m, so Vesk stood on top of the water) is replaced by a rim wall
+## (r 3.05 to 3.55, 1.15 m) round an inner floor 0.7 m up, so the drawn water (about 0.9 m) is shin deep; the jump out over the 0.45 m step is easy.
+## The floor is high enough that the camera pivot (feet + 1.55 m) stays above cam188's lens_guard bowl zone (2.12 m). The ripple rings the plaza
+## hangs over the pool (card94 "Card94Splash", were 1.17 m up) are lowered onto the water. On PC a splash also throws a burst of drops (a pooled
+## handful of one-shot emitters on card94's shared drop card); phones get a few small ones.
 ## `--splash218-log` prints counts, `--splash218-test` runs a headless check and quits.
 const I91 := preload("res://scripts/level/inter91/inter91.gd")
+const C94 := preload("res://scripts/level/card94/card94.gd")
 const AE := preload("res://scripts/systems/ambient_emitters.gd")
 
 const C := Vector3(0, 0, 28)      # fountain axis (plaza.gd _fountain)
-const SURF := 1.15                # top of the rim collider = the water's floor
+const WATER := 0.88               # the drawn water surface (fountain mesh: 0.93 at r 2.7 to 0.85 at r 3.2)
+const SURF := 0.88                # (splashes and bot landings are placed here)
+const FLOOR := 0.7                # the walkable pool floor (collider top)
 const R_IN := 1.4                 # the central column (collider r 1.3)
-const R_OUT := 3.3                # inside the rim lip
+const R_OUT := 3.0                # inside the rim wall (inner face r 3.05)
 const NEAR := 14.0
 
 static var inst: Node = null
@@ -38,9 +45,15 @@ static func shot(pos: Vector3, n: Vector3) -> void:
 func _exit_tree() -> void:
 	if inst == self: inst = null
 
+var _phone := false
+var _drops: Array = []
+var _drop_i := 0
+
 func _ready() -> void:
 	inst = self
 	name = "Splash218"
+	_phone = preload("res://scripts/device.gd").phone()
+	_build_pool.call_deferred()
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--splash218-shots="):
 			var sh: Node = load("res://scripts/level/splash218/splash218_shots.gd").new(); sh.name = "Splash218Shots"; sh.R = self; sh.prefix = a.substr(18)
@@ -49,10 +62,32 @@ func _ready() -> void:
 		var t: Node = load("res://scripts/level/splash218/splash218_test.gd").new(); t.name = "Splash218Test"; t.R = self
 		add_child(t)
 
+## swap the solid rim disc for a rim wall and a lower floor; lower the ripple rings onto the water
+func _build_pool() -> void:
+	var L := get_parent()
+	for b in L.get_children():
+		if b is StaticBody3D and (b as StaticBody3D).get_child_count() == 1 and (b.get_child(0) as CollisionShape3D).shape is CylinderShape3D:
+			var cy := (b.get_child(0) as CollisionShape3D).shape as CylinderShape3D
+			if is_equal_approx(cy.radius, 3.5) and is_equal_approx(cy.height, 1.15) and Vector2(b.position.x - C.x, b.position.z - C.z).length() < 0.1:
+				b.queue_free()
+				break
+	var n := 24
+	for i in n:
+		var a := TAU * (i + 0.5) / n
+		var sb := StaticBody3D.new(); var cs := CollisionShape3D.new(); var bx := BoxShape3D.new()
+		bx.size = Vector3(0.5, 1.15, 0.95); cs.shape = bx; sb.add_child(cs)
+		sb.position = C + Vector3(cos(a) * 3.3, 0.575, sin(a) * 3.3); sb.rotation.y = -a
+		L.add_child(sb)
+	var fl := StaticBody3D.new(); var fc := CollisionShape3D.new(); var cyl := CylinderShape3D.new()
+	cyl.radius = 3.1; cyl.height = FLOOR; fc.shape = cyl; fl.add_child(fc); fl.position = C + Vector3(0, FLOOR / 2, 0)
+	L.add_child(fl)
+	for p in L.find_children("Card94Splash", "CPUParticles3D", false, false):
+		if Vector2(p.position.x - C.x, p.position.z - C.z).length() < 0.1 and absf(p.position.y - 1.17) < 0.05: p.position.y = WATER + 0.02
+
 ## is this point over the water (not the column, not past the lip, near the surface)?
-static func in_water(p: Vector3, tol := 0.9) -> bool:
+static func in_water(p: Vector3, tol := 0.55) -> bool:
 	var r := Vector2(p.x - C.x, p.z - C.z).length()
-	return r > R_IN and r < R_OUT and absf(p.y - SURF) < tol
+	return r > R_IN and r < R_OUT and absf(p.y - FLOOR) < tol
 
 func _splash(pos: Vector3, size: float, big: bool) -> void:
 	var i: Node = I91.inst
@@ -60,6 +95,26 @@ func _splash(pos: Vector3, size: float, big: bool) -> void:
 	if _cd > 0.0 and not big: i._ripple(pos, size); return      # (rings only; the sound waits its turn)
 	_cd = 0.12
 	i._splash(pos, size, big)
+	_throw(pos, size)
+
+## PC: a burst of drops on card94's shared drop card (a few pooled one-shot emitters); phones: a small one
+func _throw(pos: Vector3, size: float) -> void:
+	var n := 2 if _phone else 4
+	if _drops.is_empty():
+		for k in n:
+			var p := CPUParticles3D.new(); p.one_shot = true; p.local_coords = false; p.emitting = false; p.explosiveness = 0.95
+			p.mesh = C94.water_quad("drop"); p.material_override = C94.water_mat("drop")
+			p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			p.amount = 8 if _phone else 36; p.lifetime = 0.8
+			p.direction = Vector3.UP; p.spread = 50.0; p.gravity = Vector3(0, -11.0, 0)
+			p.scale_amount_min = 1.2; p.scale_amount_max = 2.2
+			var ramp := Gradient.new(); ramp.set_color(0, Color(0.9, 0.98, 1.0, 0.95)); ramp.set_color(1, Color(0.75, 0.92, 1.0, 0.0)); p.color_ramp = ramp
+			add_child(p); _drops.append(p)
+	var q: CPUParticles3D = _drops[_drop_i]; _drop_i = (_drop_i + 1) % _drops.size()
+	q.global_position = pos
+	q.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE; q.emission_sphere_radius = 0.25 + 0.2 * size
+	q.initial_velocity_min = 1.6 + 1.2 * size; q.initial_velocity_max = 3.6 + 2.6 * size
+	q.restart(); q.emitting = true
 
 func _process(dt: float) -> void:
 	_cd = maxf(0.0, _cd - dt)
@@ -79,7 +134,7 @@ func _process(dt: float) -> void:
 	_step_t -= dt
 	var wet := in_water(pp)
 	if wet:
-		var foot := Vector3(pp.x, SURF + 0.03, pp.z)
+		var foot := Vector3(pp.x, WATER + 0.03, pp.z)
 		if impact > 3.0:
 			stats.jumps += 1
 			_splash(foot, clampf(0.7 + impact / 14.0, 0.7, 1.6), true)
