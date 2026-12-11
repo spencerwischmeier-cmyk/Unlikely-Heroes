@@ -48,6 +48,7 @@ extends Node
 ##   --et-diag            every few seconds print where each live bot is relative to Vesk (range, height, line of sight)
 ##   --et-style=<s>       which weapons the strong autoplayer uses (lancer, scatter, lobber, hive, mix, mix4, bloom: see _ap_style)
 ##   --et-wlv=<n>         (weapons25) every weapon starts at V-level n (1-5) with a full magazine: checks upgraded weapons
+##   --et-weaker          (pace287) weaker still: a new player (slower, shakier aim, shorter bursts, stands still longer)
 ##   --et-weak            handicap the autoplayer toward an average player: slow, wobbly aim, fires in bursts,
 ##                        no dodge dashes, no Vent Lance / Dodger ping / boss-kit tricks (balance runs)
 ##   --et-secs=<s>        quit after s game seconds (headless runs default to 240) with a summary line
@@ -121,7 +122,8 @@ func _ready() -> void:
 			var kv := part.split("@")
 			snaps.append([kv[0], float(kv[1]) if kv.size() > 1 else 0.5, false])
 	print("[enemy-test] mode ", mode, " flags ", flags)
-	weak = flags.has("weak")
+	weak = flags.has("weak") or flags.has("weaker")
+	weaker = flags.has("weaker")
 	Engine.set_meta("et_log", true)
 	Snd.line_started.connect(func(id, _sp, txt): if String(id).begins_with("dodger_call"): print("[enemy-test] dodger: ", txt))
 	Game.player_fell.connect(func():
@@ -391,6 +393,7 @@ func _physics_process(dt: float) -> void:
 
 var stomp_t := 3.0
 var weak := false
+var weaker := false       # pace287 (`--et-weaker`): a newer player than --et-weak: slower and shakier aim, shorter bursts, longer still spells
 var nan_seen := false
 var weak_t := 0.0
 var zone_id := ""
@@ -545,13 +548,13 @@ func _autoplay(dt: float) -> void:
 		for a in ["fire", "move_left", "move_right", "move_back", "move_forward", "dash", "melee"]: _ap_hold(a, false)
 		return
 	var to: Vector3 = (best.center() - Game.cam.camera.global_position).normalized()
-	var k := 1.0 - exp(-(2.5 if weak else 7.0) * dt)
+	var k := 1.0 - exp(-((1.6 if weaker else 2.5) if weak else 7.0) * dt)
 	var wob := 0.0
-	if weak: weak_t += dt; wob = sin(weak_t * 1.7) * 0.07 + sin(weak_t * 4.3) * 0.04     # a hand that drifts off target
+	if weak: weak_t += dt; wob = (sin(weak_t * 1.7) * 0.07 + sin(weak_t * 4.3) * 0.04) * (1.7 if weaker else 1.0)     # a hand that drifts off target
 	Game.cam.yaw += angle_difference(Game.cam.yaw, atan2(to.x, to.z) + wob) * k
 	Game.cam.pitch = lerpf(Game.cam.pitch, asin(clampf(to.y, -1, 1)), k)
 	var vent: bool = not weak and ((kit != null and float(kit.shut_t) > 0.0) or (mode == "chief" and not flags.has("nokit") and ChiefKit.ap_shielded(get_tree()))) and Game.combat.current == "arc_lancer" and Game.combat.heat >= Game.combat.VENT_MIN + 0.05 and Game.combat.fire_held >= Game.combat.VENT_HOLD
-	var burst := fmod(weak_t, 1.9) < 1.25 if weak else true     # weak: fires in bursts, not non-stop
+	var burst := fmod(weak_t, 1.9) < (0.9 if weaker else 1.25) if weak else true     # weak: fires in bursts, not non-stop
 	_ap_hold("fire", not flags.has("dodge") and not flags.has("slam") and not vent and burst)
 	ap_strafe_t -= dt
 	if ap_strafe_t <= 0.0: ap_strafe_t = randf_range(1.2, 2.6); ap_strafe = -ap_strafe
@@ -561,7 +564,7 @@ func _autoplay(dt: float) -> void:
 		var rt: Vector3 = Game.cam.camera.global_basis.x; rt.y = 0.0
 		var ahead := pp + rt.normalized() * ap_strafe * 1.6
 		if not arena.grow(-0.9).has_point(Vector2(ahead.x, ahead.z)): ap_strafe = -ap_strafe; ap_strafe_t = randf_range(1.2, 2.6)
-	var still := (weak and fmod(weak_t, 5.0) < 2.2) or perch     # weak: plants its feet to aim for a while
+	var still := (weak and fmod(weak_t, 5.0) < (2.9 if weaker else 2.2)) or perch     # weak: plants its feet to aim for a while
 	_ap_hold("move_left", ap_strafe < 0.0 and not still); _ap_hold("move_right", ap_strafe > 0.0 and not still)
 	var roller_close: bool = best.has_method("_launch") and bd < 5.0
 	# near the arena edge (circle-strafing drifts outward): step back in toward the fight
