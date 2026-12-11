@@ -20,6 +20,7 @@ extends Node
 
 const Mix53 := preload("res://scripts/mix53.gd")
 const S219 := preload("res://scripts/level/stack219/stack219.gd")   # stack219: story lines on their trigger
+const V282 := preload("res://scripts/level/vo282/vo282.gd")   # vo282: per-line voice trims
 const V176 := preload("res://scripts/level/voice176/voice176.gd")   # voice176: one budget for all voice lines (pacing, mission hold, Vesk gain, ducking)
 const DIR := "res://audio/sfx/"
 const MUSIC_DIR := "res://audio/music/"
@@ -663,6 +664,6 @@ func _voice_now(id: String) -> void:
 	if snd_log and voice_player.playing and voice_player.stream and not (voice_player.stream is AudioStreamWAV):
 		print("[line-cut] %.1f %s at %.1f/%.1f s by %s" % [Time.get_ticks_msec() / 1000.0, voice_player.stream.resource_path.get_file(),
 			voice_player.get_playback_position(), voice_player.stream.get_length(), id])
-	voice_player.stream = load(vpath(id)); voice_player.volume_db = V176.line_gain(id); voice_player.play()
+	voice_player.stream = load(vpath(id)); voice_player.volume_db = V176.line_gain(id) + V282.db(id); voice_player.play()   # vo282: per-line trim
 	var sp: String = script_lines.get(id, ["", ""])[0]
 	line_started.emit(id, sp, subtitle(id))

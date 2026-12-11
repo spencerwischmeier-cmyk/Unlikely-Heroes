@@ -520,7 +520,7 @@ func _greet(p: Dictionary, may_speak: bool) -> void:
 func _say(p: Dictionary, id: String, db := 0.0) -> float:
 	var path := Snd.vpath(id)
 	if not ResourceLoader.exists(path): return 0.0
-	voice.stream = load(path); voice.volume_db = db; voice.pitch_scale = rng.randf_range(0.97, 1.04)
+	voice.stream = load(path); voice.volume_db = db + preload("res://scripts/level/vo282/vo282.gd").db(id); voice.pitch_scale = rng.randf_range(0.97, 1.04)
 	voice.global_position = (p.pos as Vector3) + Vector3(0, 1.5, 0)
 	voice.play()
 	var txt: String = Snd.subtitle(id) if Snd.has_method("subtitle") else ""

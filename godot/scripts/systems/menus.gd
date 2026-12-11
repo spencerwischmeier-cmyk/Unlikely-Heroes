@@ -132,6 +132,7 @@ var info_note := ""            # one-off line under the description ("R was on D
 var bind_btns := {}            # "row:slot" -> Button
 var _gpu_name := ""
 var listening := {}            # { row, slot, t } while waiting for a key to bind
+var _no_f277 := OS.get_cmdline_user_args().has("--no-flake277")
 var fps_label: Label
 var fps_t := 0.0
 
@@ -402,7 +403,7 @@ func _start(continue_game: bool) -> void:
 	var tw := title_root.create_tween(); tw.tween_property(title_root, "modulate:a", 0.0, 0.3)
 	tw.tween_callback(func(): title_root.visible = false)
 	state = ""
-	get_tree().paused = false
+	preload("res://scripts/level/flake277/flake277.gd").unpause(get_tree(), func(): return state == "")   # flake277: the starting press can't reach Vesk
 	Game.input_locked = false
 	if Game.hud: Game.hud.visible = hud_was
 	if Game.cam and "camera" in Game.cam: Game.cam.camera.current = true
@@ -452,7 +453,7 @@ func close_pause() -> void:
 	if state != "pause": return
 	state = ""
 	pause_root.visible = false
-	get_tree().paused = false
+	preload("res://scripts/level/flake277/flake277.gd").unpause(get_tree(), func(): return state == "")   # flake277: the resuming press can't reach Vesk
 	Game.input_locked = false
 	Input.mouse_mode = prev_mouse if not OS.get_cmdline_user_args().has("--no-capture") else Input.MOUSE_MODE_VISIBLE
 	Snd.play("ui_back", -6)
@@ -1927,7 +1928,7 @@ func _bind_row(parent: Control, row: String, text: String) -> void:
 		var e := StyleBoxEmpty.new()
 		for c in ["normal", "hover", "focus", "pressed", "hover_pressed"]: b.add_theme_stylebox_override(c, e)
 		b.draw.connect(_draw_bind.bind(b, row, slot))
-		b.pressed.connect(func(): listening = { row = row, slot = slot, t = 0.0 }; info_key = "bind:" + row; info_note = ""; b.queue_redraw(); Snd.play("ui_select", -8))
+		b.pressed.connect(func(): listening = { row = row, slot = slot, t = 0.0, at = Time.get_ticks_msec() }; info_key = "bind:" + row; info_note = ""; b.queue_redraw(); Snd.play("ui_select", -8))
 		b.focus_entered.connect(func(): _info_for("bind:" + row); b.queue_redraw())
 		b.focus_exited.connect(b.queue_redraw)
 		b.mouse_entered.connect(func(): b.grab_focus())
@@ -1942,7 +1943,7 @@ func _bind_row(parent: Control, row: String, text: String) -> void:
 		var e := StyleBoxEmpty.new()
 		for c in ["normal", "hover", "focus", "pressed", "hover_pressed"]: b.add_theme_stylebox_override(c, e)
 		b.draw.connect(_draw_bind.bind(b, row, 2))
-		b.pressed.connect(func(): listening = { row = row, slot = 2, t = 0.0 }; info_key = "bind:" + row; info_note = ""; b.queue_redraw(); Snd.play("ui_select", -8))
+		b.pressed.connect(func(): listening = { row = row, slot = 2, t = 0.0, at = Time.get_ticks_msec() }; info_key = "bind:" + row; info_note = ""; b.queue_redraw(); Snd.play("ui_select", -8))
 		b.focus_entered.connect(func(): _info_for("bind:" + row); b.queue_redraw())
 		b.focus_exited.connect(b.queue_redraw)
 		b.mouse_entered.connect(func(): b.grab_focus())
@@ -1978,7 +1979,11 @@ func _sync_binds() -> void:
 	for k in bind_btns: (bind_btns[k] as Button).queue_redraw()
 
 func _listen_input(e: InputEvent) -> void:
-	if float(listening.t) < 0.15 or e.is_echo(): return
+	# flake277: the 0.15 s guard (it keeps the press that started listening from binding itself) counts wall-clock time.
+	# Counted from _process dt it ran slow: paused in a hit-stop or slow-mo, Engine.time_scale stays where it was (Main,
+	# which resets it, is paused too), and a long frame's dt can be cut short, so a quick second press was dropped.
+	var young: bool = float(listening.t) < 0.15 if _no_f277 else Time.get_ticks_msec() - int(listening.get("at", 0)) < 150
+	if young or e.is_echo(): return
 	var code := ""
 	if e is InputEventKey and e.pressed:
 		var pk := (e as InputEventKey).physical_keycode

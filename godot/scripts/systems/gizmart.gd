@@ -175,7 +175,7 @@ func _close() -> void:
 	_mood(open_i, "happy", 1.5)
 	open_i = -1
 	panel.visible = false
-	get_tree().paused = false
+	preload("res://scripts/level/flake277/flake277.gd").unpause(get_tree(), func(): return open_i < 0)   # flake277: one tick first, so the closing press can't dash Vesk
 	Game.input_locked = false
 	Input.mouse_mode = prev_mouse
 	Snd.play("ui_back", -4)

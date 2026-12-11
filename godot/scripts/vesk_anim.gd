@@ -13,6 +13,7 @@ extends RefCounted
 ##   facing the aim, so the gun arm still points at the crosshair)
 
 const A108 := preload("res://scripts/player/anim108.gd")
+const V278 := preload("res://scripts/level/vesk278/vesk278.gd")
 var LIB: String = preload("res://scripts/hero_pick.gd").moves()
 # left-foot-forward phase (0..1 of the loop) of each locomotion clip, so walk <-> run switches keep the stride
 const PHASE := { "run": 0.033, "m/walk": 0.267 }
@@ -127,6 +128,7 @@ func pick(dt: float) -> void:
 	elif dashing and not grounded: p._play("dash", 0.08)
 	elif p.sliding and ok: p._play("m/slide", 0.1, 1.0)
 	elif p.dash_t > 0.0 or p.sliding: p._play("dash", 0.05)
+	elif not grounded and V278.preland(p, vy): pass   # vesk278: the landing pose starts just before touchdown
 	elif not grounded:
 		if p.jumps == 2 and vy < 0.0 and Input.is_action_pressed("jump"): p._play("glide", 0.2)
 		# the jump clip runs a touch faster on big launches so the tuck reads before the peak
