@@ -146,6 +146,7 @@ func _ready() -> void:
 var _mark_last := 0
 var _mark_frames_until := 4   # the first frames, and the first few after New Game, are split by stage
 func mem_mark(tag: String) -> void:
+	preload("res://scripts/level/load244/load244_log.gd").mark(tag)   # load244: timed build steps (--load244-log)
 	if _mem_last == 0: return
 	if tag.begins_with("New Game"): _mark_frames_until = Engine.get_process_frames() + 12
 	var m := OS.get_static_memory_usage()
