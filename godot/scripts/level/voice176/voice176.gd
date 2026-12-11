@@ -131,10 +131,10 @@ static func fight_on() -> bool:
 	_fight_chk = t
 	_fight_now = false
 	var tree := Engine.get_main_loop() as SceneTree
-	if tree == null or Game.player == null or not is_instance_valid(Game.player): return false
+	if tree == null or Game.player == null or not is_instance_valid(Game.player) or not Game.player.is_inside_tree(): return false   # quit221
 	var pp: Vector3 = Game.player.global_position
 	for b in tree.get_nodes_in_group("bots"):
-		if not is_instance_valid(b) or b.get("dead") == true or not (b is Node3D): continue
+		if not is_instance_valid(b) or b.get("dead") == true or not (b is Node3D) or not b.is_inside_tree(): continue
 		if (b as Node3D).global_position.distance_to(pp) < NEAR_FIGHT: _fight_now = true; break
 	if not _fight_now:
 		var T = load("res://scripts/systems/teach.gd")

@@ -6,11 +6,15 @@ static var _tex := {}
 ## dark cracks with a soft shadow halo and a thin pale chipped rim; star = radial impact, else one long run.
 ## Each layer is a max-coverage mask (so overlapping dabs don't pile up), composited halo -> rim -> core.
 const TS := 320
+const L244 := preload("res://scripts/level/load244/load244.gd")
+const SRC244 := "res://scripts/level/arenafloor/arenafloor_tex.gd"
 
 static func crack(v: int, star: bool) -> Texture2D:
 	var key := "%d%s" % [v, "s" if star else ""]
 	if _tex.has(key): return _tex[key]
 	var S := TS
+	var c244 := L244.image("arenafloor_crack_" + key, SRC244)   # load244: drawn on an earlier run (same seed, same pixels)
+	if c244: _tex[key] = ImageTexture.create_from_image(c244); return _tex[key]
 	var rng := RandomNumberGenerator.new(); rng.seed = 9100 + v * 31 + (7 if star else 0)
 	var paths := []       # each: Array of [Vector2, width]
 	var C := Vector2(S, S) * 0.5
@@ -49,6 +53,7 @@ static func crack(v: int, star: bool) -> Texture2D:
 			col = (cc * ac + col * a * (1.0 - ac)) / maxf(na, 1e-4); a = na
 			img.set_pixel(x, y, Color(col.r, col.g, col.b, a))
 	img.generate_mipmaps()
+	L244.store("arenafloor_crack_" + key, SRC244, img)
 	var t := ImageTexture.create_from_image(img)
 	_tex[key] = t
 	return t

@@ -51,6 +51,8 @@ static func tag(mi: Node) -> void:
 		mi.set_meta("src", s.get_file() + ":" + str(fr.get("line", 0)))
 		return
 
+const H241 := preload("res://scripts/level/hitch241/hitch241.gd")
+
 func _process(_dt: float) -> void:
 	_f += 1
 	if _f < WAIT: return
@@ -61,17 +63,21 @@ func _process(_dt: float) -> void:
 		1:
 			while budget > 0 and not _stack.is_empty():
 				budget -= 1
+				if H241.busy() and not scan_only: break   # hitch241: also stop when the frame's time slice is spent
 				var nx: Variant = _stack.pop_back()
 				if is_instance_valid(nx): _visit(nx)   # nodes can be freed mid-scan by late clean-up passes
 			if _stack.is_empty():
-				_cand.sort_custom(func(a, b): return a.wa.position.x < b.wa.position.x)
-				_all.sort_custom(func(a, b): return a.position.x < b.position.x)
+				if H241.ON: _cand = H241.sort_cands_x(_cand)
+				else: _cand.sort_custom(func(a, b): return a.wa.position.x < b.wa.position.x)
+				if H241.ON: _all = H241.sort_boxes_x(_all)
+				else: _all.sort_custom(func(a, b): return a.position.x < b.position.x)
 				_space = get_tree().root.world_3d.direct_space_state
 				_phase = 2; _i = 0
 		2:
 			var per := 25 if not scan_only else 100000
 			while per > 0 and _i < _cand.size():
 				per -= 1
+				if H241.busy() and not scan_only: break
 				var r := _test(_cand[_i]); _i += 1
 				if not r.is_empty(): _found.append(r)
 			if _i >= _cand.size():
@@ -273,8 +279,9 @@ func _report(tag_: String) -> void:
 ## slide the visual mesh straight onto the floor; collision stays exactly where it was
 func _settle() -> void:
 	for r in _found:
-		var n: Node3D = r.n
-		if not is_instance_valid(n) or r.fixed: continue
+		var n0 = r.n
+		if not is_instance_valid(n0) or r.fixed: continue
+		var n: Node3D = n0
 		# only stand-alone pieces (placed straight under the level or a Spread_ group) are slid; parts of a prop
 		# built as a holder with children are left to their builder
 		if r.k < 0 and r.kind == "FLOAT" and not (n.get_parent() == L or str(n.get_parent().name).begins_with("Spread_")): continue

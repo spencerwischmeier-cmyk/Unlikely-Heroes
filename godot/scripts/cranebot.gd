@@ -732,7 +732,8 @@ func _physics_process(dt: float) -> void:
 	flash = maxf(0.0, flash - dt * 7.0)
 	stun_t = maxf(0.0, stun_t - dt)
 	stun_immune = maxf(0.0, stun_immune - dt)
-	for m in flash_mats: m.emission_energy_multiplier = flash * 1.5 + (0.12 + sin(t * 25.0) * 0.1 if stun_t > 0.0 else 0.0)
+	var hg: float = preload("res://scripts/level/a11y217/a11y217.gd").hit_glow(self, flash * 1.5, dt)   # a11y217: soft under reduced flashing
+	for m in flash_mats: m.emission_energy_multiplier = hg + (0.12 + sin(t * (4.0 if preload("res://scripts/level/a11y217/a11y217.gd").on() else 25.0)) * 0.1 if stun_t > 0.0 else 0.0)
 	crates = crates.filter(func(c): return is_instance_valid(c) and not c.dead)
 	var hero := player.global_position
 	var hero_flat := Vector3(hero.x, 0, hero.z)
@@ -837,7 +838,7 @@ func _fight(dt: float, hero: Vector3, hero_flat: Vector3, to_hero: Vector3, hd: 
 				sprays -= 1; st_t = 0.55; Snd.at("crane_spray", from, 2)
 				FX.sparks(from, Color(1, 0.6, 0.3), 12, 5.0)
 				Game.glow_to(cab_glow, 0.5)
-				if sprays <= 0: state = "idle"; st_t = randf_range(1.4, 2.0) / speed
+				if sprays <= 0: state = "idle"; st_t = spec.idle_gap * randf_range(1.4, 2.0) / speed
 		"crew":
 			if phase == 1: pitch += (0.5 - pitch) * (1.0 - exp(-3.0 * dt))
 			if st_t <= 0.0:
@@ -848,7 +849,7 @@ func _fight(dt: float, hero: Vector3, hero_flat: Vector3, to_hero: Vector3, hd: 
 					var z := clampf(hero.z + cos(a) * r, area.position.y + 1.5, area.end.y - 1.5)
 					if spawn_roller.is_valid(): spawn_roller.call(Vector3(x, position.y, z))
 				Snd.at("crane_warn", center(), -2, 0.15)
-				state = "idle"; st_t = 1.2 / speed
+				state = "idle"; st_t = spec.idle_gap * 1.2 / speed
 		"sweep_wind":
 			jib_h += (JIB_DOWN - jib_h) * (1.0 - exp(-6.0 * dt))
 			turn_yaw -= sweep_dir * 0.45 * dt     # pull back before swinging
@@ -887,7 +888,7 @@ func _fight(dt: float, hero: Vector3, hero_flat: Vector3, to_hero: Vector3, hd: 
 				_quake_ring(); quake_next = 0.85
 				state = "quake"; st_t = 1.9
 		"quake":
-			if st_t <= 0.0: state = "idle"; st_t = randf_range(1.0, 1.4) / speed
+			if st_t <= 0.0: state = "idle"; st_t = spec.idle_gap * randf_range(1.0, 1.4) / speed
 		"stunned":
 			if phase == 1: pitch += (0.25 - pitch) * (1.0 - exp(-4.0 * dt))
 			jib_h += (0.45 - jib_h) * (1.0 - exp(-8.0 * dt))
@@ -972,7 +973,7 @@ func _magnet_slam(dt: float, hero: Vector3, speed: float) -> void:
 			_pull_crates(hp_)
 	elif state == "hold":
 		if st_t <= 0.0:
-			state = "idle"; st_t = randf_range(1.3, 1.9) / speed
+			state = "idle"; st_t = spec.idle_gap * randf_range(1.3, 1.9) / speed
 			for c in crates: c.charge = 0.0
 
 ## Drag every crate in reach toward the magnet: they stop in a ring around it.
@@ -1048,7 +1049,7 @@ func _call_jump() -> void:
 ## that has started holds the window open until it ends (in the cab, or off the rail).
 func _after_sweep(speed: float) -> void:
 	if spec.grind_window <= 0.0 or phase != 2 or hp <= 0.0:
-		state = "idle"; st_t = randf_range(1.3, 1.8) / speed
+		state = "idle"; st_t = spec.idle_gap * randf_range(1.3, 1.8) / speed
 		return
 	state = "jib_stuck"; st_t = spec.grind_window; stuck_n += 1
 	if rail.locked: _rail_lock(false); rail_cd = 0.0; Snd.at("rail_unlock", position, -2)
@@ -1090,7 +1091,7 @@ func _jib_stuck(dt: float, speed: float) -> void:
 	if player.get("riding") and player.get("rail") == rail: st_t = maxf(st_t, 0.25)
 	if st_t <= 0.0:
 		_stuck_end()
-		state = "idle"; st_t = 0.9 / speed
+		state = "idle"; st_t = spec.idle_gap * 0.9 / speed
 		Snd.at("crane_move", position, 2, 0.1)
 
 ## audio35: the strain loop fades out quickly as the jib comes free (or the window is cut short)

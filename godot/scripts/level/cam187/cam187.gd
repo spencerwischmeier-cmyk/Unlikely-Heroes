@@ -25,6 +25,9 @@ const Device := preload("res://scripts/device.gd")
 const LH := preload("res://scripts/level/cam146/lens_hide.gd")
 const Guard := preload("res://scripts/level/cam188/lens_guard.gd")
 const P193 := preload("res://scripts/level/perf193/perf193.gd")
+const C220 := preload("res://scripts/level/cam220/cam220.gd")   # cam220: the later fights' props as units too
+const P238 := preload("res://scripts/level/perf238/perf238.gd")   # perf238: box test before the triangle test
+const C227 := preload("res://scripts/level/canopy227/canopy227.gd")   # canopy227: cloth over the lens is cast to full reach
 const MAX_HID := 10
 const HOLD := 0.6
 const REACH := 4.6
@@ -148,6 +151,7 @@ func _key(u: Dictionary) -> int:
 func _refresh() -> void:
 	_units.clear()
 	_units.append_array(awnings)
+	if C220.ON: _units.append_array(C220.units(Game.level))
 	var d := get_parent().get_node_or_null("Cam146") if get_parent() else null
 	if d != null and d.get("blocks") != null:
 		for rid in d.blocks:
@@ -189,7 +193,7 @@ func _process(dt: float) -> void:
 	var dv := lens.distance_to(vc)
 	_hit.clear()
 	var dirs_ready := false
-	for u in (P193.near_units(_units, lens, NEAR) if P193.ON else _units):   # perf193: only the units near the lens
+	for u in (P193.near_units(P238.coarse(_units, lens) if P238.ON else _units, lens, NEAR) if P193.ON else _units):   # perf193: only the units near the lens
 		var bx: AABB = P193.unit_box(u) if P193.ON else _box(u)
 		u.box = bx
 		if bx.size == Vector3.ZERO or not bx.grow(NEAR).has_point(lens): continue
@@ -207,8 +211,9 @@ func _process(dt: float) -> void:
 		if bx.has_point(lens): inside = _inside(u, lens)
 		if not inside:
 			var reach := minf(REACH, maxf(dv - 0.3, 0.5))
+			if C227.ON: reach = C227.reach(u, lens, reach, REACH)
 			for di in _dirs.size():
-				if _ray_unit(u, lens, _dirs[di], reach):
+				if (not P238.ON or P238.seg(bx, lens, _dirs[di], reach)) and _ray_unit(u, lens, _dirs[di], reach):
 					hits += 1
 					if TOP_RAYS.has(di): top += 1
 		var need := POST_N if u.has("thin") else COVER_N

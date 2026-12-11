@@ -1,0 +1,188 @@
+extends Node
+## lights226: the level's existing lamps, windows and signs get slow, uneven life (`--no-lights226` = off).
+## The survey (lights226_probe.gd, `--lights226-probe`) found about 80 % of the lights, glowing materials and sign
+## letters near each story zone never change at all, so a lit street read like a photo. Nothing new is added; only
+## things that already glow, and only ones no other script animates:
+##   - warm lamps (OmniLight / SpotLight): a slow, barely-there breath (+-3 %, 5-11 s, each its own phase), and about
+##     one lamp in nine is "worn": every 25-80 s it dips for a moment (one to three quick stutters, to ~55 %).
+##     A worn lamp's own glowing bulb (a small warm emissive mesh within 1.6 m) dips with it.
+##   - warm glowing materials used by many meshes (windows, light strips in the static batches): now and then
+##     (every 20-70 s) one eases to a new level between 85 % and 106 % over 2-5 s, so a block's windows change
+##     a little over a minute instead of holding one value. Each material on its own clock.
+##   - sign titles (Label3D, lit: bright, unshaded, letters 0.3 m+): about one in ten is a worn sign; every 40-120 s a
+##     short stutter (0.1-0.3 s) dims it to ~65 %.
+## Rules: the start values are read after glow170's last pass (24 s in); an item whose value someone else changes
+## (a script that animates it, liberation's lamps, chaos fires, the hit flash) is released and never touched
+## again. Only items within NEAR m of the camera run. Reduced flashing (Game.calm()): everything is put back to
+## its start value and held steady (no breath, no dips, no drifts). Phones / web (Device tier not pc): off.
+## Not touched: the grade, tonemap, environment glow, Vesk's rim, enemies, Dodger, pickups, hazard / signal lamps
+## (red, cyan), the mast's aviation beacons (they blink together on purpose, like real ones).
+## `--lights226-log` prints what was picked; `--lights226-fast` (stills) shortens every wait to a few seconds.
+
+const START := 24.0
+const NEAR := 70.0
+const SKIP := ["Player", "Dodger", "Body", "Enemy", "Bot", "Crane", "Pickup", "Crate", "crate", "wpn_", "grin", "eyes",
+	"Gizmart", "gizmart", "Swing", "Hazard", "loudspeaker", "Panic", "SkyWorld", "Chaos", "Liberation", "Cutscene", "Hud", "HUD"]
+
+var on := false
+var log_on := OS.get_cmdline_user_args().has("--lights226-log")
+var fast := OS.get_cmdline_user_args().has("--lights226-fast")
+var lamps: Array = []    # { l, base, ph, rate, worn, next, dip_t, dip_end, stut, bulb, bulb_base, last }
+var mats: Array = []     # { m, base, k, from, to, t0, dur, next, last }
+var signs: Array = []    # { lb, base, obase, next, end, last }
+var t := 0.0
+var _near_t := 0.0
+var _calm := false
+var released := 0
+var rng := RandomNumberGenerator.new()
+
+func _ready() -> void:
+	if preload("res://scripts/device.gd").tier() != "pc": return   # (phones / web: off)
+	rng.seed = 226
+	await get_tree().create_timer(4.0 if fast else START).timeout
+	_scan()
+	on = true
+
+static func warm(c: Color) -> bool:
+	return c.r > 0.8 and c.g > 0.45 and c.b < 0.72 and c.r >= c.g and c.g > c.b
+
+func _skip(n: Node) -> bool:
+	var q := n
+	var L: Node = get_parent()
+	while q != null and q != L:
+		var nm := String(q.name)
+		for s in SKIP: if nm.contains(s): return true
+		if q is CharacterBody3D or q is RigidBody3D: return true
+		q = q.get_parent()
+	return q == null
+
+func _scan() -> void:
+	var L: Node = get_parent()
+	var P = load("res://scripts/level/lights226/lights226_probe.gd")
+	# glowing materials: who uses them
+	var users := {}   # mat -> [GeometryInstance3D]
+	for g in L.find_children("*", "GeometryInstance3D", true, false):
+		if g is Label3D or _skip(g): continue
+		for m in P.emissive_mats(g):
+			var sm: StandardMaterial3D = m
+			if not warm(sm.emission) or sm.transparency != 0: continue
+			if not users.has(sm): users[sm] = []
+			users[sm].append(g)
+	# small bulbs: one-user materials on small meshes, by position
+	var bulbs: Array = []   # [pos, mat]
+	for m in users:
+		if users[m].size() == 1 and users[m][0] is MeshInstance3D:
+			var mi: MeshInstance3D = users[m][0]
+			if mi.get_aabb().size.length() < 1.2: bulbs.append([mi.global_position, m])
+	var taken := {}
+	for l in L.find_children("*", "Light3D", true, false):
+		if l is DirectionalLight3D or _skip(l): continue
+		var li := l as Light3D
+		if not warm(li.light_color) or li.light_energy < 0.2: continue
+		var e := { l = li, base = li.light_energy, ph = rng.randf() * TAU, rate = TAU / rng.randf_range(5.0, 11.0),
+			worn = rng.randf() < 0.11, next = rng.randf_range(4.0, 30.0) if fast else rng.randf_range(25.0, 80.0),
+			dip_end = -1.0, stut = 0, bulb = null, bulb_base = 0.0, last = li.light_energy, near = false, released = false }
+		if e.worn:
+			var best := 1.6
+			for b in bulbs:
+				var d: float = (b[0] as Vector3).distance_to(li.global_position)
+				if d < best and not taken.has(b[1]): best = d; e.bulb = b[1]
+			if e.bulb: taken[e.bulb] = true; e.bulb_base = (e.bulb as StandardMaterial3D).emission_energy_multiplier
+		lamps.append(e)
+	for m in users:
+		if taken.has(m): continue
+		var sm: StandardMaterial3D = m
+		mats.append({ m = sm, base = sm.emission_energy_multiplier, k = 1.0, from = 1.0, to = 1.0, t0 = 0.0, dur = 1.0,
+			next = rng.randf_range(3.0, 15.0) if fast else rng.randf_range(10.0, 60.0), last = sm.emission_energy_multiplier,
+			node = users[m][0], users = users[m].size(), pos = (users[m][0] as Node3D).global_position, near = false, released = false })
+	for lb in L.find_children("*", "Label3D", true, false):
+		var la := lb as Label3D
+		if _skip(la) or la.shaded or la.modulate.v < 0.8 or la.text.strip_edges().length() < 3: continue
+		if la.font_size * la.pixel_size < 0.3: continue   # (titles only: a stutter on a small sub-line doesn't read)
+		if rng.randf() > 0.1: continue
+		signs.append({ lb = la, base = la.modulate, obase = la.outline_modulate, next = rng.randf_range(3.0, 20.0) if fast else rng.randf_range(40.0, 120.0),
+			end = -1.0, last = la.modulate, released = false })
+	if log_on:
+		print("[l226] lamps %d (worn %d, with bulb %d), window/strip materials %d, worn signs %d" % [lamps.size(),
+			lamps.filter(func(e): return e.worn).size(), lamps.filter(func(e): return e.bulb != null).size(), mats.size(), signs.size()])
+		for s in signs: print("[l226]   worn sign '%s'" % (s.lb as Label3D).text.replace("\n", " ").left(30))
+
+func _process(dt: float) -> void:
+	if not on: return
+	t += dt
+	var calm: bool = Game.calm()
+	if calm != _calm:
+		_calm = calm
+		if calm: _restore()
+	if calm: return
+	var cam := get_viewport().get_camera_3d()
+	var cp := cam.global_position if cam else Vector3.ZERO
+	_near_t -= dt
+	var check := _near_t <= 0.0
+	if check: _near_t = 0.5
+	for e in lamps:
+		if e.released or not is_instance_valid(e.l): continue   # (freed: a typed var would error)
+		var l: Light3D = e.l
+		if absf(l.light_energy - float(e.last)) > 0.0005: _release_lamp(e); continue   # someone else drives it
+		if check: e.near = l.global_position.distance_to(cp) < NEAR
+		if not e.get("near", false): continue
+		var k := 1.0 + 0.03 * sin(t * float(e.rate) + float(e.ph))
+		if e.worn:
+			if t > float(e.next) and float(e.dip_end) < 0.0:
+				e.dip_end = t + rng.randf_range(0.12, 0.45); e.stut = rng.randi_range(1, 3)
+			if float(e.dip_end) > 0.0:
+				if t >= float(e.dip_end):
+					e.dip_end = -1.0; e.next = t + (rng.randf_range(4.0, 30.0) if fast else rng.randf_range(25.0, 80.0))
+				else:
+					var left := float(e.dip_end) - t
+					var dark := fmod(left * 8.0 * float(e.stut), 1.0) < 0.55
+					if dark: k *= 0.55
+			if e.bulb: (e.bulb as StandardMaterial3D).emission_energy_multiplier = float(e.bulb_base) * (0.6 if k < 0.8 else 1.0)
+		l.light_energy = float(e.base) * k; e.last = l.light_energy
+	for e in mats:
+		var m: StandardMaterial3D = e.m
+		if absf(m.emission_energy_multiplier - float(e.last)) > 0.0005: e.released = true
+		if e.get("released", false): continue
+		if check: e.near = (e.pos as Vector3).distance_to(cp) < NEAR * 1.5
+		if t > float(e.next):
+			e.from = e.k; e.to = rng.randf_range(0.85, 1.06); e.t0 = t; e.dur = rng.randf_range(2.0, 5.0)
+			e.next = t + (rng.randf_range(3.0, 15.0) if fast else rng.randf_range(20.0, 70.0))
+		var a := clampf((t - float(e.t0)) / float(e.dur), 0.0, 1.0)
+		e.k = lerpf(float(e.from), float(e.to), a * a * (3.0 - 2.0 * a))
+		if not e.get("near", false) and a >= 1.0 and absf(float(e.k) * float(e.base) - m.emission_energy_multiplier) < 0.0005: continue
+		m.emission_energy_multiplier = float(e.base) * float(e.k); e.last = m.emission_energy_multiplier
+	for s in signs:
+		if not is_instance_valid(s.lb) or s.get("released", false): continue
+		var lb: Label3D = s.lb
+		if lb.modulate != (s.last as Color): s.released = true; continue
+		if t > float(s.next) and float(s.end) < 0.0: s.end = t + rng.randf_range(0.1, 0.3)
+		var dim := false
+		if float(s.end) > 0.0:
+			if t >= float(s.end): s.end = -1.0; s.next = t + (rng.randf_range(3.0, 20.0) if fast else rng.randf_range(40.0, 120.0))
+			else: dim = fmod((float(s.end) - t) * 14.0, 1.0) < 0.6
+		var want: Color = (s.base as Color).darkened(0.35) if dim else s.base
+		if lb.modulate != want:
+			lb.modulate = want
+			lb.outline_modulate = Color(s.obase, (s.obase as Color).a * (0.6 if dim else 1.0))
+		s.last = lb.modulate
+
+func _release_lamp(e: Dictionary) -> void:
+	e.released = true
+	if e.bulb: (e.bulb as StandardMaterial3D).emission_energy_multiplier = float(e.bulb_base)
+	released += 1
+	if log_on: print("[l226] released %s (another script drives it)" % (e.l as Node).name)
+
+## reduced flashing: every item back to its start value, held there
+func _restore() -> void:
+	for e in lamps:
+		if e.released: continue
+		if is_instance_valid(e.l): (e.l as Light3D).light_energy = float(e.base); e.last = float(e.base)
+		if e.bulb: (e.bulb as StandardMaterial3D).emission_energy_multiplier = float(e.bulb_base)
+		e.dip_end = -1.0
+	for e in mats:
+		if e.get("released", false): continue
+		(e.m as StandardMaterial3D).emission_energy_multiplier = float(e.base); e.last = float(e.base); e.k = 1.0; e.from = 1.0; e.to = 1.0
+	for s in signs:
+		if is_instance_valid(s.lb) and not s.get("released", false):
+			(s.lb as Label3D).modulate = s.base; (s.lb as Label3D).outline_modulate = s.obase; s.last = s.base; s.end = -1.0
+	if log_on: print("[l226] reduced flashing: all steady")

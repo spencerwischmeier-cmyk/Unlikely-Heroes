@@ -8,6 +8,7 @@ const Fix65 := preload("res://scripts/level/areas/zz_fix65.gd")
 const Teach := preload("res://scripts/systems/teach.gd")
 const C24 := preload("res://scripts/combat24.gd")
 const H153 := preload("res://scripts/level/trav153/trav153_hook.gd")   # trav153 (`--no-trav153`): swing shot targeting, input buffer, no-hook feedback
+const S232 := preload("res://scripts/level/swing232/swing232.gd")   # swing232 (`--no-swing232`): next-hook grace after a release, hook 5 not offered from the station
 const H81 := preload("res://scripts/hook81.gd")   # hook81 (`--no-hook81`): forgiving hook / zipline landings
 const A35 := preload("res://scripts/audio35.gd")   # audio35 (`--no-audio35`)
 const W138 := preload("res://scripts/level/weapon138/weapon138.gd")   # weapon138 (`--no-weapon138`): gun spring layer
@@ -112,6 +113,7 @@ var swing_L := 0.0
 var swing_A := 0.0
 var swing_dirv := Vector3.ZERO
 var hook_target: Node3D = null
+var s232 := {}              # swing232: {last: hook just swung from, f: physics frame of the release}
 var h81 := {}                # hook81: landing-assist state after a hook release / rail end
 var rope: MeshInstance3D
 
@@ -357,7 +359,7 @@ func _physics_process(dt: float) -> void:
 		var released := _step_swing(dt, Input.is_action_just_pressed("jump"))
 		jumps = 1; jump_cut = true; grounded = false
 		if released:
-			long_jump = true; Snd.play("double_jump", -3); H81.begin(self)
+			long_jump = true; Snd.play("double_jump", -3); H81.begin(self); S232.released(self)
 		else:
 			_post(dt); return
 
@@ -465,6 +467,7 @@ func _physics_process(dt: float) -> void:
 	if not jump_held and not jump_cut and jump_age > 0.09 and not grounded and velocity.y > 0.0 and jumps == 1 and not long_jump:
 		velocity.y *= 0.55; jump_cut = true
 	jet_t -= dt
+	preload("res://scripts/level/hints215/hints215.gd").air(self)   # hints215: first-time double jump / glide cards
 	var gliding := not grounded and velocity.y < 0.0 and jump_held and jumps == 2
 	# a fresh press just above the floor is a jump for the landing (buffered), not the start of a glide
 	if gliding and jump_buf > 0.0 and not _no_flow and _air_height() < -velocity.y * 0.15 + 0.45: gliding = false
@@ -596,7 +599,7 @@ func _rail_trick(wish: Vector3) -> void:
 		velocity += side.normalized() * 6.5
 		last_rail = rail; last_rail_t = 0.8; rail_cool = 0.1; cam_hold = 0.5
 		Snd.play("move_rail_hop" if Snd.has_sound("move_rail_hop") else "rail_spark", -6, 0.08, 0.1)
-		_hint("rail_switch", "RAIL HOP", "%s sideways and press %s on a rail to hop onto the next one." % [_btn("stick"), _btn("jump")])
+		_hint("rail_switch", "RAIL HOP", preload("res://scripts/level/hints215/hints215.gd").rail_hop(self, "%s sideways and press %s on a rail to hop onto the next one." % [_btn("stick"), _btn("jump")]))
 	elif left < 3.5:
 		var hv := Vector2(velocity.x, velocity.z) * 1.15
 		velocity.x = hv.x; velocity.z = hv.y; velocity.y += 2.0
@@ -605,7 +608,7 @@ func _rail_trick(wish: Vector3) -> void:
 		Snd.play("move_rail_pop" if Snd.has_sound("move_rail_pop") else "dash", -4 if Snd.has_sound("move_rail_pop") else -6)
 		_hint("rail_pop", "RAIL POP", "Press %s right at the end of a rail for a burst of speed." % _btn("jump"))
 	else:
-		_hint("rail_switch", "RAIL HOP", "%s sideways and press %s on a rail to hop onto the next one." % [_btn("stick"), _btn("jump")])
+		_hint("rail_switch", "RAIL HOP", preload("res://scripts/level/hints215/hints215.gd").rail_hop(self, "%s sideways and press %s on a rail to hop onto the next one." % [_btn("stick"), _btn("jump")]))
 
 func _slide_start() -> void:
 	sliding = true; _set_low(true); slide_rel = 0.0
@@ -690,9 +693,11 @@ func _ledge_assist(wish: Vector3) -> void:
 	if not space.intersect_ray(q2).is_empty(): return
 	var q3 := PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 1.6, 0), global_position + Vector3(0, 1.75 + h, 0)); q3.collision_mask = 1; q3.exclude = [get_rid()]
 	if not space.intersect_ray(q3).is_empty(): return
+	var x252 := preload("res://scripts/level/ledge252/ledge252.gd").lip(self, into, hit.position)   # ledge252: face goes on / guard curb
+	if x252 < 0.0: return
 	ledge_used = true; ledge_t = 0.16; ledge_dir = into
 	if OS.get_cmdline_user_args().has("--trace"): print("   LEDGE h=%.2f at %s vy=%.2f jumps=%d" % [h, global_position, velocity.y, jumps])
-	velocity.y = sqrt(2.0 * GRAV * (h + 0.3)); jump_cut = true; long_jump = false
+	velocity.y = sqrt(2.0 * GRAV * (h + 0.3 + x252)); jump_cut = true; long_jump = false
 	land_t = 0.25
 	Snd.play("land", -10)
 
@@ -1093,6 +1098,8 @@ func _find_hook() -> Node3D:
 
 func _start_swing(h: Node3D) -> void:
 	var d := h.global_position - global_position
+	if S232.start(self, h): return   # swing232: a chained swing carries the release speed into the arc
+	s232 = {"last": h}
 	swing_hook = h; swing_t = 0.0; swing_t0 = 0.0; swing_L = d.length()
 	swing_dirv = Vector3(d.x, 0, d.z).normalized()
 	swing_A = atan2(Vector2(d.x, d.z).length(), d.y)

@@ -107,6 +107,7 @@ static func _save_path() -> String:
 var _mem_last := 0
 
 func _ready() -> void:
+	preload("res://scripts/level/load246/load246.gd").start(); get_tree().process_frame.connect(preload("res://scripts/level/load246/load246.gd").at_title, CONNECT_ONE_SHOT)   # load246: threaded preload
 	set_physics_process(false)
 	# the checks that sample the built world (cam92 spots, react71/inter101 props) must see the same scatter every run:
 	# `--seed=N` pins the global RNG, and these tests imply a seed
@@ -146,6 +147,7 @@ func _ready() -> void:
 var _mark_last := 0
 var _mark_frames_until := 4   # the first frames, and the first few after New Game, are split by stage
 func mem_mark(tag: String) -> void:
+	preload("res://scripts/level/load244/load244_log.gd").mark(tag)   # load244: timed build steps (--load244-log)
 	if _mem_last == 0: return
 	if tag.begins_with("New Game"): _mark_frames_until = Engine.get_process_frames() + 12
 	var m := OS.get_static_memory_usage()

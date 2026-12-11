@@ -63,6 +63,7 @@ func _run() -> void:
 		if not is_instance_valid(h): continue
 		var hp := h.global_position
 		var ledges := _ledges(hp)
+		if hi == 5 and not load("res://scripts/level/swing232/swing232.gd").off: ledges = ledges.filter(func(l): return l.x <= hp.x + 1.5)   # swing232: not offered from the station side
 		var res := {"A": [0, 0, 0], "B": [0, 0, 0], "C": [0, 0, 0], "D": [0, 0, 0]}   # tried, some hook, this hook
 		var attached := 0; var tried_att := 0; var none_a := []
 		for fl in ledges:

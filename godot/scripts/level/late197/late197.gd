@@ -199,7 +199,9 @@ func _hand_to_rails31() -> void:
 	if r31 == null: return
 	for i in 1200:
 		if r31.get("level") == Game.level and (r31.get("_todo") as Array).is_empty() and float(r31.get("_wait")) <= 0.0: break
+		if not is_inside_tree(): return   # quit221: the level was torn down meanwhile
 		await get_tree().physics_frame
+	if not is_inside_tree() or not is_instance_valid(r31): return
 	var edges: Dictionary = r31.get("edges")
 	for e in guards:
 		var g: StaticBody3D = e[0]

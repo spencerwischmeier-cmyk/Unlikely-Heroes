@@ -356,11 +356,13 @@ static func _freight() -> void:
 			_mast(p[0], p[1], flood)
 	# the freight approach, the haul span and the lift bridge (x -10..-2)
 	if _L.islands.has("yard_approach"):
-		_gantry(Vector3(-6, 0, 5.0), PI, "CHECKPOINT 7  /  CRANE YARD", "DOCK PLAZA")
-		_gantry(Vector3(-6, 0, -43.5), PI, "GRUDD INDUSTRIES  CRANE YARD", "CHECKPOINT 7")
+		_gantry(Vector3(-6, 0, 5.0), G_YAW, "CHECKPOINT 7  /  CRANE YARD", "DOCK PLAZA")
+		_gantry(Vector3(-6, 0, -43.5), G_YAW, "GRUDD INDUSTRIES  CRANE YARD", "CHECKPOINT 7")
 		for p in [[Vector3(-10.6, 0, -26.0), PI / 2], [Vector3(-1.4, 0, -55.0), -PI / 2], [Vector3(-10.6, 0, -86.0), PI / 2]]:
 			_mast(p[0], p[1], flood)
 
+## vis243: the green sign face (and its lettering) turns to face players walking north up the gangway (was PI: it faced the yard); `--no-vis243` keeps PI
+static var G_YAW := PI if OS.get_cmdline_user_args().has("--no-vis243") else 0.0
 static func _gantry(pos: Vector3, yaw: float, front: String, back: String) -> void:
 	var t := xf(pos, yaw, Vector3(0.86, 1, 1))
 	put("freight", "rt_sign_gantry", t)

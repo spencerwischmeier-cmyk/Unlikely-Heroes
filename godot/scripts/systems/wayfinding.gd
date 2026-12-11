@@ -24,6 +24,7 @@ const NEAR := 9.0              # a goal this close counts as reached for the bea
 ## the way-in to a long leg, keyed by zone id: the beacon stands here first, until Vesk is near it or has
 ## got closer to the goal than it is. Final world coordinates (after the Spread pass).
 const VIA := {
+	"junk_crash": [Vector3(-10.75, 1.2, 122.4), Vector3(-11.0, 2.4, 119.8)], # open237: the scrap block's corner, then the pile's corner over it (elsewhere the pile is a sheer 2.4 m); --no-open237
 	"plaza": [Vector3(0.0, 0.1, 76.0)],                                     # intro85: out of the junkyard, the viaduct's broken edge (jump or ride the cable); --no-intro85
 	"terrace": [Vector3(90.5, 6.0, -38.0), Vector3(-23.5, 0.0, 32.6)],     # Pier C cargo lift, then the lantern bridge
 	"gardens": [Vector3(-85.0, 4.8, 3.0), Vector3(-77.0, 4.0, -20.0)],      # tier 3 (double jumps), tier 4 (over the glide gap)
@@ -96,11 +97,14 @@ func _via_or_goal(z: Dictionary) -> Vector3:
 	var vias: Array = VIA.get(z.id, [])
 	if z.id == "plaza" and _args.has("--no-intro85"): return g
 	if z.id == "yard_gate" and _args.has("--no-obj203"): return g
+	if z.id == "junk_crash" and _args.has("--no-open237"): return g
 	if off or vias.is_empty() or Game.player == null: return g
 	var p: Vector3 = Game.player.global_position
 	while via_i < vias.size():
 		var v: Vector3 = vias[via_i]
-		if p.distance_to(v) < 4.0 or p.distance_to(g) < v.distance_to(g) - 4.0: via_i += 1
+		var jc: bool = z.id == "junk_crash" and not _args.has("--no-open237")   # open237: the scrap block's corner counts once he stands there
+		if z.id == "mast" and via_i == 0 and not (p.y > v.y + 3.0 and Game.player.get("grounded") == true) and not _args.has("--no-arrive248"): return v   # arrive248: the pylon lift (a shuttle) counts once he is going up on it, not when near it 10 m under the goal
+		if (p.distance_to(v) < (1.6 if jc else 4.0) and not (jc and (p.y < v.y - 0.3 or Game.player.get("grounded") != true))) or p.distance_to(g) < v.distance_to(g) - 4.0: via_i += 1
 		else: return v
 	return g
 

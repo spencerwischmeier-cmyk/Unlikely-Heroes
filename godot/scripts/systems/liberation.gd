@@ -43,6 +43,7 @@ const BARK := {"cit_frog": "frog", "cit_bird": "bird", "cit_mole": "mole", "cit_
 const WHO := {"frog": "dockhand", "bird": "traveller", "mole": "shopkeeper", "goat": "tourist"}
 const STALLS := ["res://models/market/mk_stall_fruit.glb", "res://models/market/mk_stall_pots.glb", "res://models/market/mk_stall_spice.glb"]
 const LUGGAGE := ["Chaos_suitcase_teal", "Chaos_suitcase_coral", "Chaos_suitcase_mustard", "Chaos_duffel"]
+const R234 := preload("res://scripts/level/return234/return234.gd")   # return234: a live return spread over a minute, out of view
 const BROWN := 0.45             # lamp power while the bots hold an area
 
 var on := true
@@ -101,15 +102,21 @@ func _on_done(id: String) -> void:
 		if AREAS[a].zone == id and not lib.has(a): _liberate(a, true)
 
 # ------------------------------------------------------------------ the world, scanned once
+const H241 := preload("res://scripts/level/hitch241/hitch241.gd")
+var _h241 := false
 func _scan() -> void:
 	scanned = true
 	L = Game.level
 	if L == null: return
 	_map_islands()
+	_h241 = true   # hitch241: the scan is spread over frames; nothing else runs until it is done
 	for c in L.find_children("*", "Node3D", true, false):
-		if c.get_script() == ChaosS: _scan_chaos(c)
+		if H241.busy(): await get_tree().process_frame
+		if is_instance_valid(c) and c.get_script() == ChaosS: _scan_chaos(c)
 	# lamps: every light that isn't a fire's, the sky city's or animated by its own system (checked on a second look)
 	for l in L.find_children("*", "Light3D", true, false):
+		if H241.busy(): await get_tree().process_frame
+		if not is_instance_valid(l): continue
 		var li := l as Light3D
 		if li is DirectionalLight3D or li.light_energy <= 0.05 or _under_chaos_or_sky(li): continue
 		var a := area_at(li.global_position)
@@ -120,6 +127,7 @@ func _scan() -> void:
 		for b in panic.beds:
 			var a := area_at((b as Node3D).position)
 			if a != "": (beds.get_or_add(a, []) as Array).append(b)
+	_h241 = false
 	if debug:
 		for a in AREAS:
 			print("[liberation] %s fires %d smoke %d columns %d flames %d signs %d luggage %d wrecks %d beds %d" % [a, fires.get(a, []).size(),
@@ -293,7 +301,8 @@ func _reopen_stall(a: String, w: Array, live: bool) -> void:
 		(mi as GeometryInstance3D).visibility_range_end = 120.0
 		if lite: (mi as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	n.set_meta("stall_for", a)
-	if live:
+	if live and R234.stall(self, n, xf.origin): pass
+	elif live:
 		var s := n.scale
 		n.scale = Vector3(s.x, s.y * 0.05, s.z)
 		var tw := create_tween(); tw.tween_interval(2.0 + randf() * 1.5)
@@ -316,6 +325,7 @@ func _process(dt: float) -> void:
 		scan_t -= dt
 		if scan_t <= 0.0 and Engine.get_process_frames() > 30 and Game.level and Game.level.is_inside_tree(): _scan()
 		return
+	if _h241: return
 	if lamp_probe.size() > 0 and t > 3.0: _settle_lamps()
 	poll_t -= dt
 	if poll_t <= 0.0:
@@ -401,10 +411,12 @@ func _flush_pending() -> void:
 	var list := pending.duplicate(); pending.clear()
 	for e in list:
 		if e[0] == "keeper":
+			if e[3] and R234.keeper(self, e[1], e[2]): continue
 			if e[3]: get_tree().create_timer(3.2).timeout.connect(_keeper.bind(e[1], e[2], true))
 			else: _keeper(e[1], e[2], false)
 			continue
 		var a: String = e[0]; var live: bool = e[1]
+		if live and R234.take(self, a): continue
 		var n := Device.scale(3)
 		for isl in AREAS[a].islands:
 			var li := _layer_for(isl)
