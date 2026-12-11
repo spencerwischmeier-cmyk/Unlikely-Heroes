@@ -20,6 +20,7 @@ const Device := preload("res://scripts/device.gd")
 const C92 := preload("res://scripts/level/cam92/cam92.gd")
 const MAX_SPLIT_TRIS := 4000        # a body whose box takes more than this from one merged mesh is left alone (not a prop)
 
+static var _dummy := DisplayServer.get_name() == "headless"
 static var log_on := OS.get_cmdline_user_args().has("--cam254-log")
 var bodies: Array = []              # { b: StaticBody3D, box: AABB, ms: [MeshInstance3D] }
 var handles: Array = []             # { h: MeshInstance3D (cam92 hides it), box: AABB, inst: [[MultiMesh, i, Transform3D]], hid: bool }
@@ -69,139 +70,249 @@ static func _has_meshes(b: StaticBody3D) -> bool:
 			if ch is MeshInstance3D and (ch as MeshInstance3D).mesh != null and (ch as Node3D).global_position.distance_to(b.global_position) <= 4.0: return true
 	return false
 
-## one frame on (the deferred builders have run), before the static batcher gathers its pieces (two frames on)
+## Time-sliced from a frame after the build (the deferred builders have run), a few ms a frame behind the title, so the
+## load to the title and to control takes no longer; the static batcher (which merges after control) waits for `done`
+## and leaves the pieces handled here out (systems/zzz_batcher.gd, two lines).
+const BUDGET_US := 4000
+var done := false
+var _fs := 0
 func prepare_later(L: Node3D) -> void:
 	await get_tree().process_frame
-	if is_inside_tree(): prepare(L)
+	_fs = Time.get_ticks_usec()
+	if is_inside_tree(): await prepare(L)
+	done = true
+
+func _over() -> bool:
+	return Time.get_ticks_usec() - _fs > BUDGET_US
+
+func _next() -> void:
+	await get_tree().process_frame
+	_fs = Time.get_ticks_usec()
+
+const CELL := 8.0
+
+static func _cells(b: AABB) -> Array:
+	var out: Array = []
+	for x in range(floori(b.position.x / CELL), floori(b.end.x / CELL) + 1):
+		for z in range(floori(b.position.z / CELL), floori(b.end.z / CELL) + 1): out.append(Vector2i(x, z))
+	return out
 
 func prepare(L: Node3D) -> void:
-	var t0 := Time.get_ticks_msec()
+	var t0 := Time.get_ticks_usec()
 	_log("prepare at frame %d" % Engine.get_process_frames())
 	var scan := OS.get_cmdline_user_args().has("--cam254-scan")
-	# every loose mesh in the level, once (not under a body or a scripted mover; the merged look batches included)
-	var meshes: Array = []
-	for m in L.find_children("*", "MeshInstance3D", true, false):
-		var mi := m as MeshInstance3D
-		if mi.mesh == null or not mi.visible or mi.get_script() != null or mi.skin != null: continue
-		if mi.get_parent() is CollisionObject3D or mi.is_in_group("sign"): continue
-		var a: Node = mi.get_parent(); var scripted := false
-		while a != null and a != L:
-			if a.get_script() != null: scripted = true; break
-			a = a.get_parent()
-		if scripted: continue
-		meshes.append([mi, mi.global_transform * mi.get_aabb()])
-	var grid := _mm_grid(L)
-	var empty := ArrayMesh.new()
-	for n in L.find_children("*", "StaticBody3D", true, false):
+	# 1. the prop-sized bodies cam92 has no meshes for, and an 8 m grid of where they are
+	var cands: Array = []        # { b, box, g, pieces, big }
+	var cg := {}
+	var t_busy := 0; var frames := 0; var fs0 := 0
+	var all_b := L.find_children("*", "StaticBody3D", true, false)
+	for n in all_b:
+		if _over(): await _next(); frames += 1
+		if not is_instance_valid(n): continue
 		var b := n as StaticBody3D
 		if b.get_script() != null or not (b.collision_layer & 1): continue
 		var box := _box(b)
 		if box.size == Vector3.ZERO or not _prop_sized(b, box.size) or _has_meshes(b): continue
-		stats.cands += 1
 		# (the drawing overhangs the collider a little: awnings, caps, a lamp head; the floor under it is never wholly inside)
 		var g := AABB(box.position - Vector3(0.45, 0.03, 0.45), box.size + Vector3(0.9, 1.3, 0.9))
-		var pieces: Array = []; var big: Array = []
-		for e in meshes:
-			var mb: AABB = e[1]
-			if not mb.intersects(g) or (e[0] as Node).has_meta("cam254"): continue     # (one body each: two boxes can hold the same piece)
-			if g.grow(0.1).encloses(mb): pieces.append(e[0])
-			elif mb.get_volume() > box.get_volume() * 2.0: big.append(e[0])
-		var ms: Array = []
-		for mi in pieces:
+		var k := cands.size()
+		cands.append({b = b, box = box, g = g, pieces = [], big = []})
+		for c in _cells(g):
+			if not cg.has(c): cg[c] = []
+			(cg[c] as Array).append(k)
+	stats.cands = cands.size()
+	var t1 := Time.get_ticks_usec()
+	# 2. every loose mesh near one of them (not under a body or a scripted mover; the merged look batches included)
+	var script_up := {}          # node id -> an ancestor below the level has a script
+	if _over(): await _next(); frames += 1
+	var all_m := L.find_children("*", "MeshInstance3D", true, false)
+	for m in all_m:
+		if _over(): await _next(); frames += 1
+		if not is_instance_valid(m): continue
+		var mi := m as MeshInstance3D
+		if mi.mesh == null or not mi.visible or mi.get_script() != null or mi.skin != null: continue
+		var par := mi.get_parent()
+		if par is CollisionObject3D or mi.is_in_group("sign"): continue
+		var mb: AABB = mi.global_transform * mi.get_aabb()
+		var hit: Array = []
+		var cl := _cells(mb)
+		if cl.size() > 300:
+			for k in cands.size(): if (cands[k].g as AABB).intersects(mb): hit.append(k)
+		else:
+			for c in cl:
+				for k in cg.get(c, []): if not hit.has(k) and (cands[k].g as AABB).intersects(mb): hit.append(k)
+		if hit.is_empty(): continue
+		if _scripted(par, L, script_up): continue
+		for k in hit:
+			var e: Dictionary = cands[k]
+			if (e.g as AABB).grow(0.1).encloses(mb): (e.pieces as Array).append(mi); break     # (one body each: two boxes can hold the same piece)
+			elif mb.get_volume() > (e.box as AABB).get_volume() * 2.0: (e.big as Array).append(mi)
+	var t2 := Time.get_ticks_usec()
+	# 3. loose pieces go under their bodies, out of the static batcher's reach
+	var per_mesh := {}           # merged mesh -> [candidate index] (split in one pass per mesh)
+	for k in cands.size():
+		if _over(): await _next(); frames += 1
+		var e: Dictionary = cands[k]
+		e.ms = []
+		if not is_instance_valid(e.b): e.pieces = []; e.big = []; continue
+		if not (e.pieces as Array).is_empty():
+			stats.piece += 1
 			if scan: continue
-			var xf := (mi as Node3D).global_transform
-			(mi as Node).get_parent().remove_child(mi); b.add_child(mi); (mi as Node3D).global_transform = xf
-			(mi as Node).set_meta("cam254", true)     # (zzz_batcher leaves anything with a note on it as it is)
-			ms.append(mi)
-		var tris := 0
-		if pieces.is_empty():
-			for mi in big:
-				var r := _split(mi as MeshInstance3D, g, b, scan)
-				tris += r[0]
-				if r[1] != null: ms.append(r[1])
-		var inst: Array = []
-		if pieces.is_empty() and tris == 0: inst = _mm_in(grid, g)
-		if not inst.is_empty() and not scan:
-			var h := MeshInstance3D.new(); h.mesh = empty; h.name = "Cam254Handle"
-			b.add_child(h)
-			handles.append({h = h, box = box, inst = inst, hid = false})
-		if not pieces.is_empty(): stats.piece += 1
-		elif tris > 0: stats.split += 1; stats.tris += tris
-		elif not inst.is_empty(): stats.multi += 1; stats.inst += inst.size()
-		else: stats.none += 1
-		if scan and (tris > 0 or not pieces.is_empty() or not inst.is_empty() or log_on): _log("cand %s size %s at %s: %d pieces, %d merged meshes, %d tris inside, %d instances" % [b.get_path(), box.size.snapped(Vector3.ONE * 0.1), box.get_center().snapped(Vector3.ONE * 0.1), pieces.size(), big.size(), tris, inst.size()])
-		if not ms.is_empty(): bodies.append({b = b, box = box, ms = ms})
+			for mi in e.pieces:
+				if not is_instance_valid(mi): continue
+				var xf := (mi as Node3D).global_transform
+				(mi as Node).get_parent().remove_child(mi); (e.b as Node).add_child(mi); (mi as Node3D).global_transform = xf
+				(mi as Node).set_meta("cam254", true)     # (zzz_batcher leaves anything with a note on it as it is)
+				(e.ms as Array).append(mi)
+		else:
+			for mi in e.big:
+				if not per_mesh.has(mi): per_mesh[mi] = []
+				(per_mesh[mi] as Array).append(k)
+	var t3 := Time.get_ticks_usec()
+	# 4. the pieces inside merged meshes: their triangles out into meshes of their own
+	for mi in per_mesh:
+		if _over(): await _next(); frames += 1
+		if is_instance_valid(mi) and not (mi as Node).has_meta("cam254"): await _split_many(mi as MeshInstance3D, per_mesh[mi], cands, scan)
+	var t4 := Time.get_ticks_usec()
+	# 5. the rest: multimesh instances standing in their boxes
+	var left: Array = []
+	var lg := {}
+	for k in cands.size():
+		var e: Dictionary = cands[k]
+		if (e.ms as Array).is_empty() and (e.pieces as Array).is_empty() and int(e.get("tris", 0)) == 0:
+			left.append(k)
+			for c in _cells(e.g): lg[c] = true
+	if _over(): await _next(); frames += 1
+	var grid: Dictionary = await _mm_grid(L, lg, script_up)
+	var empty := ArrayMesh.new()
+	for k in left:
+		if _over(): await _next(); frames += 1
+		var e: Dictionary = cands[k]
+		if not is_instance_valid(e.b): continue
+		var inst := _mm_in(grid, e.g)
+		if inst.is_empty(): stats.none += 1; continue
+		stats.multi += 1; stats.inst += inst.size()
+		if scan: continue
+		var h := MeshInstance3D.new(); h.mesh = empty; h.name = "Cam254Handle"
+		(e.b as Node).add_child(h)
+		handles.append({h = h, box = e.box, inst = inst, hid = false})
+	for e in cands:
+		if not is_instance_valid(e.b): continue
+		if int(e.get("tris", 0)) > 0: stats.split += 1; stats.tris += int(e.tris)
+		if not (e.ms as Array).is_empty(): bodies.append({b = e.b, box = e.box, ms = e.ms})
+		if scan and log_on: _log("cand %s size %s at %s: %d pieces, %d merged meshes, %d tris" % [(e.b as Node).get_path(), (e.box as AABB).size.snapped(Vector3.ONE * 0.1), (e.box as AABB).get_center().snapped(Vector3.ONE * 0.1), (e.pieces as Array).size(), (e.big as Array).size(), int(e.get("tris", 0))])
+	var t5 := Time.get_ticks_usec()
 	if scan: get_tree().quit.call_deferred()
-	_log("%d prop-sized bodies cam92 had no meshes for: %d drawn by loose pieces (moved under them), %d split out of merged meshes (%d triangles), %d drawn by multimesh instances (%d, handles), %d left (nothing found in their box), %d ms" % [stats.cands, stats.piece, stats.split, stats.tris, stats.multi, stats.inst, stats.none, Time.get_ticks_msec() - t0])
+	_log("over %d frames (%d ms a frame at most), wall %d ms: bodies %d, meshes %d, pieces %d, splits %d, multimesh %d" % [frames + 1, BUDGET_US / 1000, (t5 - t0) / 1000, (t1 - t0) / 1000, (t2 - t1) / 1000, (t3 - t2) / 1000, (t4 - t3) / 1000, (t5 - t4) / 1000])
+	_log("%d prop-sized bodies cam92 had no meshes for: %d drawn by loose pieces (moved under them), %d split out of merged meshes (%d triangles), %d drawn by multimesh instances (%d, handles), %d left (nothing found in their box), %d ms" % [stats.cands, stats.piece, stats.split, stats.tris, stats.multi, stats.inst, stats.none, (t5 - t0) / 1000])
 
-## the triangles of `mi` lying wholly inside `g` become a mesh of their own under `b`; returns [triangles, the new mesh]
-func _split(mi: MeshInstance3D, g: AABB, b: StaticBody3D, dry: bool) -> Array:
+static func _scripted(n: Node, L: Node, memo: Dictionary) -> bool:
+	if n == null or n == L: return false
+	var id := n.get_instance_id()
+	if memo.has(id): return memo[id]
+	var r: bool = n.get_script() != null or _scripted(n.get_parent(), L, memo)
+	memo[id] = r
+	return r
+
+## the triangles of `mi` lying wholly inside one of the candidates' boxes become a mesh of their own under that body
+## (one pass over the merged mesh for all of them; a box that would take more than MAX_SPLIT_TRIS keeps nothing)
+func _split_many(mi: MeshInstance3D, ks: Array, cands: Array, dry: bool) -> void:
 	var am := mi.mesh as ArrayMesh
-	if am == null: return [0, null]
-	var to_local := mi.global_transform.affine_inverse()
-	var lg := to_local * g      # (the box in the mesh's own space: an AABB that holds it; checked again in world space below)
+	if am == null: return
 	var xf := mi.global_transform
-	var out := ArrayMesh.new()
-	var keep_surfs: Array = []
-	var total := 0
-	for s in am.get_surface_count():
-		if am.surface_get_primitive_type(s) != Mesh.PRIMITIVE_TRIANGLES: keep_surfs.append(null); continue
-		var arr := am.surface_get_arrays(s)
+	var inv := xf.affine_inverse()
+	var lgs: Array = []          # each box in the mesh's own space (holds it), and in world space
+	var u := AABB()
+	for n in ks.size():
+		var lb: AABB = inv * (cands[ks[n]].g as AABB)
+		lgs.append(lb); u = lb if n == 0 else u.merge(lb)
+	var nsurf := am.get_surface_count()
+	var plans: Array = []        # per surface: null, or [arrays, owner per triangle (-1 none), counts]
+	var tot := PackedInt32Array(); tot.resize(ks.size())
+	for sidx in nsurf:
+		if am.surface_get_primitive_type(sidx) != Mesh.PRIMITIVE_TRIANGLES: plans.append(null); continue
+		var arr := am.surface_get_arrays(sidx)
 		var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 		var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX] if arr[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
 		var n_tri := (idx.size() if idx.size() > 0 else v.size()) / 3
-		var inside := PackedByteArray(); inside.resize(n_tri)
-		var cnt := 0
+		var own := PackedInt32Array(); own.resize(n_tri); own.fill(-1)
+		var any := false
 		for t in n_tri:
-			var ok := true
-			for k in 3:
-				var vi := idx[t * 3 + k] if idx.size() > 0 else t * 3 + k
-				var p: Vector3 = v[vi]
-				if not lg.has_point(p) or not g.has_point(xf * p): ok = false; break
-			if ok: inside[t] = 1; cnt += 1
-		if cnt == 0 or cnt == n_tri: keep_surfs.append(null); continue     # (none of it, or the whole surface: not a merged mesh's piece)
-		keep_surfs.append([arr, inside, cnt])
-		total += cnt
-	if total == 0 or total > MAX_SPLIT_TRIS or dry: return [total if total <= MAX_SPLIT_TRIS else 0, null]
-	# rebuild: the inside triangles into `out`, the rest back into a copy of the merged mesh
+			if (t & 1023) == 0 and _over(): await _next()
+			var a0 := idx[t * 3] if idx.size() > 0 else t * 3
+			var p0: Vector3 = v[a0]
+			if not u.has_point(p0): continue
+			var p1: Vector3 = v[idx[t * 3 + 1] if idx.size() > 0 else t * 3 + 1]
+			var p2: Vector3 = v[idx[t * 3 + 2] if idx.size() > 0 else t * 3 + 2]
+			for n in ks.size():
+				var lb: AABB = lgs[n]
+				if not (lb.has_point(p0) and lb.has_point(p1) and lb.has_point(p2)): continue
+				var g: AABB = cands[ks[n]].g
+				if g.has_point(xf * p0) and g.has_point(xf * p1) and g.has_point(xf * p2):
+					own[t] = n; tot[n] += 1; any = true
+				break
+		plans.append([arr, own] if any else null)
+	# a box that takes too much (it is not a prop's drawing) or the whole surface keeps nothing
+	for n in ks.size():
+		if tot[n] > MAX_SPLIT_TRIS: tot[n] = -1
+	var take := false
+	for n in ks.size(): if tot[n] > 0: take = true; cands[ks[n]].tris = int(cands[ks[n]].get("tris", 0)) + tot[n]
+	if not take or dry: return
+	var outs: Array = []
+	for n in ks.size(): outs.append(ArrayMesh.new() if tot[n] > 0 else null)
 	var rest := ArrayMesh.new()
-	for s in am.get_surface_count():
-		var arr0 := am.surface_get_arrays(s)
-		var mat := am.surface_get_material(s)
-		var ov := mi.get_surface_override_material(s)
-		var e = keep_surfs[s]
-		if e == null:
-			rest.add_surface_from_arrays(am.surface_get_primitive_type(s), arr0); rest.surface_set_material(rest.get_surface_count() - 1, mat)
+	for sidx in nsurf:
+		var mat := am.surface_get_material(sidx)
+		var ov := mi.get_surface_override_material(sidx)
+		var plan = plans[sidx]
+		var arr0: Array = plan[0] if plan != null else am.surface_get_arrays(sidx)
+		if plan == null:
+			rest.add_surface_from_arrays(am.surface_get_primitive_type(sidx), arr0); rest.surface_set_material(rest.get_surface_count() - 1, mat)
 			if ov: mi.set_surface_override_material(rest.get_surface_count() - 1, ov)
 			continue
-		var a: Array = e[0]; var inside: PackedByteArray = e[1]
-		var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
-		var n_tri := inside.size()
-		var ia := PackedInt32Array(); var ib := PackedInt32Array()
-		for t in n_tri:
-			for k in 3:
-				var vi := idx[t * 3 + k] if idx.size() > 0 else t * 3 + k
-				if inside[t] == 1: ia.append(vi)
-				else: ib.append(vi)
-		var a_in := a.duplicate(); a_in[Mesh.ARRAY_INDEX] = ia
-		var a_out := a.duplicate(); a_out[Mesh.ARRAY_INDEX] = ib
-		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a_in); out.surface_set_material(out.get_surface_count() - 1, ov if ov else mat)
-		rest.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a_out); rest.surface_set_material(rest.get_surface_count() - 1, mat)
-		if ov: mi.set_surface_override_material(rest.get_surface_count() - 1, ov)
+		var own: PackedInt32Array = plan[1]
+		var idx: PackedInt32Array = arr0[Mesh.ARRAY_INDEX] if arr0[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+		var ib := PackedInt32Array()
+		var ia: Array = []
+		for n in ks.size(): ia.append(PackedInt32Array())
+		for t in own.size():
+			if (t & 2047) == 0 and _over(): await _next()
+			var o := own[t]
+			if o >= 0 and tot[o] <= 0: o = -1
+			for kk in 3:
+				var vi := idx[t * 3 + kk] if idx.size() > 0 else t * 3 + kk
+				if o < 0: ib.append(vi)
+				else: (ia[o] as PackedInt32Array).append(vi)
+		if not ib.is_empty():
+			var a_out := arr0.duplicate(); a_out[Mesh.ARRAY_INDEX] = ib
+			rest.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a_out); rest.surface_set_material(rest.get_surface_count() - 1, mat)
+			if ov: mi.set_surface_override_material(rest.get_surface_count() - 1, ov)
+		for n in ks.size():
+			if (ia[n] as PackedInt32Array).is_empty(): continue
+			var a_in := arr0.duplicate(); a_in[Mesh.ARRAY_INDEX] = ia[n]
+			var om: ArrayMesh = outs[n]
+			om.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a_in); om.surface_set_material(om.get_surface_count() - 1, ov if ov else mat)
+	if not is_instance_valid(mi): return
 	mi.mesh = rest
-	var nm := MeshInstance3D.new(); nm.name = "Cam254Piece"; nm.mesh = out
-	nm.material_override = mi.material_override; nm.cast_shadow = mi.cast_shadow; nm.layers = mi.layers
-	nm.visibility_range_end = mi.visibility_range_end; nm.visibility_range_end_margin = mi.visibility_range_end_margin
-	nm.visibility_range_fade_mode = mi.visibility_range_fade_mode; nm.gi_mode = mi.gi_mode
-	nm.set_meta("cam254", true)
-	b.add_child(nm); nm.global_transform = xf
-	return [total, nm]
+	for n in ks.size():
+		if outs[n] == null or not is_instance_valid(cands[ks[n]].b): continue
+		var e: Dictionary = cands[ks[n]]
+		var nm := MeshInstance3D.new(); nm.name = "Cam254Piece"; nm.mesh = outs[n]
+		nm.material_override = mi.material_override; nm.cast_shadow = mi.cast_shadow; nm.layers = mi.layers
+		nm.visibility_range_end = mi.visibility_range_end; nm.visibility_range_end_margin = mi.visibility_range_end_margin
+		nm.visibility_range_fade_mode = mi.visibility_range_fade_mode; nm.gi_mode = mi.gi_mode
+		nm.set_meta("cam254", true)
+		(e.b as Node).add_child(nm); nm.global_transform = xf
+		(e.ms as Array).append(nm)
 
 # ---------------------------------------------------------------- multimesh instances
 ## every still multimesh instance in the level by 4 m cell: [mm, i, xf, world box]
-func _mm_grid(L: Node3D) -> Dictionary:
+func _mm_grid(L: Node3D, near: Dictionary, _memo: Dictionary) -> Dictionary:
 	var grid := {}
+	if near.is_empty(): return grid
 	for n in L.find_children("*", "MultiMeshInstance3D", true, false):
+		if _over(): await _next()
+		if not is_instance_valid(n): continue
 		var mmi := n as MultiMeshInstance3D
 		var mm := mmi.multimesh
 		if mm == null or mm.mesh == null or not mmi.visible or mmi.get_script() != null: continue
@@ -211,12 +322,20 @@ func _mm_grid(L: Node3D) -> Dictionary:
 			if a.get_script() != null and not String(a.get_script().resource_path).contains("look"): scripted = true; break
 			a = a.get_parent()
 		if scripted: continue
-		var xs = mmi.get_meta("xforms", mmi.get_meta("xfs", null))
+		# the instance transforms: the renderer's own copy where it keeps one (a later pass may have moved, re-ordered or
+		# re-split instances since the builder's note); the builder's note only under the dummy renderer (headless runs)
+		var xs = null
+		if DisplayServer.get_name() == "headless":
+			xs = mmi.get_meta("xforms", mmi.get_meta("xfs", null))
+			if not (xs is Array) or (xs as Array).size() != mm.instance_count: continue
 		var ma: AABB = mm.mesh.get_aabb()
 		var gx := mmi.global_transform
 		var cnt: int = mm.visible_instance_count if mm.visible_instance_count >= 0 else mm.instance_count
 		for i in cnt:
+			if (i & 511) == 0 and _over(): await _next()
 			var xf: Transform3D = (xs[i] if xs is Array and i < (xs as Array).size() else mm.get_instance_transform(i))
+			var o: Vector3 = gx * xf.origin
+			if not near.has(Vector2i(floori(o.x / CELL), floori(o.z / CELL))): continue     # (far from every box left: skip the box maths)
 			if xf.basis.determinant() == 0.0: continue
 			var wb: AABB = gx * xf * ma
 			var c := wb.get_center()
@@ -245,7 +364,9 @@ func _mirror(pl: Node3D) -> void:
 		if want == e.hid: continue
 		e.hid = want
 		for it in e.inst:
-			(it[0] as MultiMesh).set_instance_transform(it[1], Transform3D(Basis.from_scale(Vector3(0.0001, 0.0001, 0.0001)), (it[2] as Transform3D).origin) if want else it[2])
+			var mm := it[0] as MultiMesh
+			if want and not _dummy: it[2] = mm.get_instance_transform(it[1])     # (as it is now: put back exactly that)
+			mm.set_instance_transform(it[1], Transform3D(Basis.from_scale(Vector3(0.0001, 0.0001, 0.0001)), (it[2] as Transform3D).origin) if want else it[2])
 
 static func _stood_on(b: AABB, f: Vector3) -> bool:
 	return f.y > b.end.y - 0.3 and f.y < b.end.y + 0.6 and f.x > b.position.x - 0.4 and f.x < b.end.x + 0.4 and f.z > b.position.z - 0.4 and f.z < b.end.z + 0.4

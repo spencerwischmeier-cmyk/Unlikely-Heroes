@@ -72,6 +72,9 @@ func _ready() -> void:
 	if unroll: _collect_mm()
 	if log_on: print("[batch] %d candidates (%d referenced nodes excluded) in %d ms" % [cands.size(), referenced.size(), Time.get_ticks_msec() - t0])
 	await get_tree().create_timer(WATCH_T, true).timeout
+	var c254: Node = Game.level.get_node_or_null("Cam254") if is_instance_valid(Game.level) else null   # cam254: wait for its time-sliced pass, leave its pieces out
+	while c254 != null and is_instance_valid(c254) and not c254.done: await get_tree().process_frame
+	cands = cands.filter(func(c): return not is_instance_valid(c[0]) or not (c[0] as Object).has_meta("cam254"))
 	await _merge()
 	if not is_inside_tree(): return
 	await get_tree().process_frame
