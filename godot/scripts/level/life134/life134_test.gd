@@ -81,12 +81,23 @@ func _run() -> void:
 		pl.global_position = pos0
 		pl.riding = true
 		var w0: int = D.stats.watches
-		for i in 120:
+		# a ride of 2 s at a true 8 m/s whatever the frame time (clamping dt made the ride run 3x too far on a slow frame, out of
+		# the watchers' range, and read as a speed under the 6 m/s riding threshold); watchers hold only while he is near
+		var ride := 0.0
+		for i in 3000:
+			if ride >= 2.0: break
 			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
-			pl.global_position += Vector3(0, 0, 8.0 * minf(get_process_delta_time(), 0.05))
-		var bearing := atan2(pl.global_position.x - w.pos.x, pl.global_position.z - w.pos.z)
+			var rdt := get_process_delta_time()
+			ride += rdt
+			pl.global_position += Vector3(0, 0, 8.0 * rdt)
+		# (up to 8 people watch at once. The bearing to a rider passing within a few metres sweeps faster than anyone can turn (life107's
+		# limit), so judge the longest-standing watcher who stood 5 m or more off his line, which is the case the feature is for)
+		var wp: Dictionary = w
+		for e in D.watch:
+			if e.has("p") and absf(e.p.pos.x - pl.global_position.x) >= 5.0: wp = e.p; break
+		var bearing := atan2(pl.global_position.x - wp.pos.x, pl.global_position.z - wp.pos.z)
 		_check("someone turned to watch the rail ride (+%d)" % (D.stats.watches - w0), D.stats.watches > w0)
-		_check("and faces him (yaw err %.2f)" % absf(angle_difference(w.yaw, bearing)), absf(angle_difference(w.yaw, bearing)) < 1.2)
+		_check("and faces him (yaw err %.2f)" % absf(angle_difference(wp.yaw, bearing)), absf(angle_difference(wp.yaw, bearing)) < 1.2)
 		pl.riding = false
 	# ---- follow: free an area
 	await _frames(30)

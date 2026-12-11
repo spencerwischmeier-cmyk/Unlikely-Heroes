@@ -40,10 +40,13 @@ func _run() -> void:
 			var pick: Array = []
 			for p in D.crowd.people:
 				if p.state == "walk": pick.append(p)
+			# (people far from Vesk stand still in their opening "react" and only wake within range: with nobody walking yet,
+			# which depends on where Vesk stood when the crowd came up, go to someone so they start; no longer a start-state gamble)
+			if pick.is_empty(): pick = D.crowd.people.filter(func(q): return q.state != "gone")
 			if not pick.is_empty():
 				pl.global_position = (pick[randi() % pick.size()].node as Node3D).global_position + Vector3(0, 0.1, 6.0)
 		for p in D.crowd.people:
-			if p.has("c145") and p.state == "walk" and p.c145 == p.path:
+			if p.has("c145") and p.state == "walk" and p.c145 == p.path and not p.want_path:   # (want_path: clip231 re-blocked cells, this path is dropped next frame)
 				var ly: Dictionary = D.crowd.layers[p.layer]
 				for k in range(p.pi, p.path.size()):
 					checked += 1
