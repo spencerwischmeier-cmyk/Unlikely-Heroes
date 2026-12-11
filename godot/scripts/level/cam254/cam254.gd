@@ -276,6 +276,19 @@ func _check() -> void:
 				gone += 1
 				if gone <= 6: _log("  gone: under %s at %s (%s)" % [e.b.name if is_instance_valid(e.b) else "(freed body)", (e.box as AABB).get_center().snapped(Vector3.ONE * 0.1), "freed" if not is_instance_valid(m) else ("no mesh" if (m as MeshInstance3D).mesh == null else "moved to " + str((m as Node).get_parent().get_path()) if (m as Node).get_parent() else "out of tree")])
 	_log("after the batcher: %d meshes in place under their bodies, %d gone" % [ok, gone])
+	# what cam92 now makes of them (it found no meshes for any of these before: all walls)
+	var c92 = Game.cam.get("_c92") if Game.cam else null
+	if c92 == null: return
+	var props := 0; var walls := 0
+	for e in bodies + handles:
+		var bo = e.b if e.has("b") else e.h
+		if not is_instance_valid(bo): continue
+		var b: Node = bo if e.has("b") else (bo as Node).get_parent()
+		if b == null: continue
+		c92._budget = 999
+		if c92.is_prop((b as CollisionObject3D).get_rid(), b): props += 1
+		else: walls += 1
+	_log("cam92 now counts %d of them as props (hidden when in the way), %d as walls" % [props, walls])
 
 func _exit_tree() -> void:
 	for e in handles:     # (instances back as they were)
