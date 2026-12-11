@@ -152,6 +152,7 @@ func _tutorial_show() -> float:
 ## how long Vesk has gone without getting any closer to the objective (fights and arrival reset it)
 func _track_stall(dt: float, p: Vector3) -> void:
 	var w = _objective()
+	if preload("res://scripts/level/lost279/lost279.gd").ping_stall(self, dt, p, w): return     # lost279: held at finds, LOST? also 15 s after the lost marker
 	var idx: int = Game.story.index if Game.story and "index" in Game.story else -1
 	if w == null:
 		stall_t = 0.0; best_d = INF; nudged = false; return
