@@ -30,6 +30,8 @@ var _rng := RandomNumberGenerator.new()
 var _cut := false
 var _hull := -1
 var _cam_min := INF
+var _close_run := -1.0
+var _close_at := Vector3.ZERO
 var _cam_close_t := 0.0     # seconds with the lens within 0.6 m of Vesk's chest
 var _toast_seen := {}
 var strip := ""          # --o237-strip=<prefix>: one frame every 10 s of the first 60 s after control (needs a renderer)
@@ -107,6 +109,12 @@ func _process(dt: float) -> void:
 		if cd < 0.6 and _cam_min >= 0.6 or cd < _cam_min - 0.1 and cd < 0.6: _ev("camera", "%.2f m from Vesk at %s%s" % [cd, pl.global_position.snapped(Vector3.ONE * 0.1), _why(pl)])
 		_cam_min = minf(_cam_min, cd)
 		if cd < 0.6: _cam_close_t += dt
+		# each close stretch: where it starts and how long it lasts (a new minimum alone hides repeats elsewhere)
+		if cd < 0.6 and _close_run < 0.0: _close_run = 0.0; _close_at = pl.global_position
+		elif cd < 0.6: _close_run += dt
+		elif _close_run >= 0.0:
+			if _close_run > 0.3: _ev("lens", "%.1f s close from %s" % [_close_run, _close_at.snapped(Vector3.ONE * 0.1)])
+			_close_run = -1.0
 	var hull = Game.combat.get("hull") if Game.get("combat") else null
 	if hull != null and int(hull) != _hull:
 		if _hull >= 0: _ev("hull", str(hull))
