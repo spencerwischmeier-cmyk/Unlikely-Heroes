@@ -50,6 +50,32 @@ var stats := { dropped = 0, trimmed = 0, dipped = 0, loops = 0 }
 
 func _ready() -> void:
 	process_priority = 10000   # (after every node that starts a sound this frame)
+	if P289.ON:
+		# perf289: the player list follows node_added (two whole-tree searches every 2 s cost 20-50 ms each time).
+		# New players still join on the 2 s refresh, as before, so nothing is picked up sooner than it was.
+		get_tree().node_added.connect(_added)
+		var root := get_tree().root
+		for p in root.find_children("*", "AudioStreamPlayer3D", true, false) + root.find_children("*", "AudioStreamPlayer", true, false): _all[p.get_instance_id()] = p
+
+const P289 := preload("res://scripts/level/perf289/perf289.gd")
+var _all := {}           # instance id -> player (perf289)
+var _pending: Array = []
+func _added(n: Node) -> void:
+	if n is AudioStreamPlayer or n is AudioStreamPlayer3D: _pending.append(n)
+
+func _list() -> Array:
+	if not P289.ON:
+		var root := get_tree().root
+		return root.find_children("*", "AudioStreamPlayer3D", true, false) + root.find_children("*", "AudioStreamPlayer", true, false)
+	for p in _pending:
+		if is_instance_valid(p): _all[p.get_instance_id()] = p
+	_pending.clear()
+	var out: Array = []
+	for id in _all.keys():
+		var p = _all[id]
+		if not is_instance_valid(p): _all.erase(id); continue
+		if p.is_inside_tree(): out.append(p)
+	return out
 
 func _now() -> float:
 	return Time.get_ticks_msec() / 1000.0
@@ -69,8 +95,16 @@ func _process(dt: float) -> void:
 	_refresh -= dt
 	if _refresh <= 0.0:
 		_refresh = REFRESH
-		var root := get_tree().root
-		watched = root.find_children("*", "AudioStreamPlayer3D", true, false) + root.find_children("*", "AudioStreamPlayer", true, false)
+		watched = _list()
+		if P289.CHECK and P289.ON:
+			# perf289 check: the followed list against the old whole-tree search (same players in the tree)
+			var root := get_tree().root
+			var old := {}
+			for p in root.find_children("*", "AudioStreamPlayer3D", true, false) + root.find_children("*", "AudioStreamPlayer", true, false): old[p.get_instance_id()] = true
+			var mine := {}
+			for p in watched: mine[p.get_instance_id()] = true
+			P289.checks += 1
+			if old.size() != mine.size() or old.keys().any(func(k): return not mine.has(k)): P289.misses += 1; print("[perf289] mix233 list differs: tree %d, followed %d" % [old.size(), mine.size()])
 		watched = watched.filter(func(p): return p.bus != &"Voice" and p.bus != &"Music")
 		for p in watched:
 			if String(p.name) != "SndLoop" or p.has_meta("m233") or p.get_parent() == null: continue

@@ -53,6 +53,7 @@ static func find(p: CharacterBody3D, level) -> Node3D:
 			flat = flat.normalized()
 			for v in dirs: facing = maxf(facing, flat.dot(v))
 		if facing < MIN_FACING or S232.skip(p, level, h): continue
+		if not preload("res://scripts/level/prompt291/prompt291.gd").hook_ok(p, h): continue     # prompt291: no ring through a wall or a floor
 		var s := dist * (1.7 - facing)
 		if h == _last: s *= KEEP
 		if s < bs: bs = s; best = h
@@ -96,4 +97,4 @@ static func miss(p: CharacterBody3D) -> void:
 	var now := Time.get_ticks_msec() / 1000.0
 	if _toasts < 4 and now - _toast_t > 6.0 and Game.hud != null and Game.hud.has_method("toast"):
 		_toast_t = now; _toasts += 1
-		Game.hud.toast("NO HOOK IN REACH", "Face a glowing hook ring above you, up to %d m away, and press %s." % [int(RANGE) - 2, preload("res://scripts/pad.gd").btn("hook") if p.using_pad else "E"], Color(1.0, 0.8, 0.35), 3.0, "up")
+		Game.hud.toast("NO HOOK IN REACH", "Face a glowing hook ring above you, up to %d m away, and press %s." % [int(RANGE) - 2, preload("res://scripts/level/prompt291/prompt291.gd").miss_key(p.using_pad)], Color(1.0, 0.8, 0.35), 3.0, "up")
