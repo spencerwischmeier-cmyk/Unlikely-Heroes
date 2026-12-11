@@ -26,9 +26,11 @@ var cam: Node3D
 func _ready() -> void:
 	Game.mem_mark("start")
 	_build_environment()
+	var b262 := preload("res://scripts/level/blob262/blob262.gd").begin()   # blob262: same dressing every launch
 	level = Level.new()
 	level.name = "Level"
 	add_child(level)
+	preload("res://scripts/level/blob262/blob262.gd").end(b262)
 	Game.mem_mark("level")
 	player = Player.new()
 	player.name = "Vesk"

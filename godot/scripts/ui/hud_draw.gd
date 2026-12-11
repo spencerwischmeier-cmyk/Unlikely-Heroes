@@ -68,6 +68,7 @@ static func _fade(c: Color, a: float) -> Color:
 ## A glossy HUD panel: drop shadow, ink rim, top-lit gradient body, sheen and an accent edge.
 static func panel(ci: CanvasItem, r: Rect2, accent: Color, rad := 14.0, skew := 0.0, alpha := 1.0, top := PANEL_TOP, bot := PANEL_BOT) -> void:
 	var py := r.get_center().y
+	if Engine.has_meta("t264"): Engine.get_meta("t264").pan(ci, r)   # text264 logger
 	ci.draw_colored_polygon(rrect(Rect2(r.position + Vector2(2, 5), r.size), rad, skew, py + 5), Color(0, 0, 0, 0.32 * alpha))
 	# ink edge, a brushed-metal rim lit from the top left, then a thin ink seam
 	var outer := rrect(r.grow(6.0), rad + 6.0, skew, py)
@@ -132,6 +133,7 @@ static func capped_outline(size: int, outline: int) -> int:
 static func text(ci: CanvasItem, f: Font, pos: Vector2, s: String, size: int, col: Color, align := 0, outline := 6, alpha := 1.0) -> float:
 	var w := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 	var x := pos.x - (w * 0.5 if align == 1 else (w if align == 2 else 0.0))
+	if Engine.has_meta("t264"): Engine.get_meta("t264").txt(ci, f, Vector2(x, pos.y), s, size)   # text264 logger (off unless --text264-log)
 	outline = capped_outline(size, outline)
 	if outline > 0: ci.draw_string_outline(f, Vector2(x, pos.y), s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, outline, _fade(INK, alpha))
 	ci.draw_string(f, Vector2(x, pos.y), s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, _fade(col, alpha))

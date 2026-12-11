@@ -17,7 +17,7 @@ extends Node
 
 const ITEMS := {
 	"hull_plate": { name = "HULL PLATE", price = 800, kind = "Upgrade", icon = "hull", color = Color(0.4, 1.0, 0.6),
-		desc = "Bolt-on armour for your chassis. One extra hull cell. Slightly dented, fully legal." },
+		desc = "Bolt-on armor for your chassis. One extra hull cell. Slightly dented, fully legal." },
 	"spring_coil": { name = "SPRING COIL", price = 600, kind = "Upgrade", icon = "dash", color = Color(0.45, 0.85, 1.0),
 		desc = "A tighter coil for the dash thrusters. Dash again sooner. Do not wind the other way." },
 	"glide_fins": { name = "GLIDE FINS", price = 700, kind = "Upgrade", icon = "fins", color = Color(0.7, 0.9, 1.0), after = "turbines",
