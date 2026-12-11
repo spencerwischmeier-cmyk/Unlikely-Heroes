@@ -290,7 +290,7 @@ func _ready() -> void:
 	if OS.get_cmdline_user_args().has("--tuneup-test"): _test.call_deferred()
 
 func _debug_flags() -> void:
-	await get_tree().create_timer(0.3).timeout   # after the level start has set up (or reset) Game.data
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 0.3): return   # after the level start has set up (or reset) Game.data
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--nibs="): Game.data["nibs"] = int(a.substr(7))
 		elif a.begins_with("--mod=") and MODS.has(a.substr(6)): _mods()[a.substr(6)] = true
@@ -308,7 +308,7 @@ func _debug_flags() -> void:
 				for id in TREE[q[0]].paths[clampi(int(q[1]), 1, 3) - 1].ids: _mods()[id] = true
 
 func _late_migrate() -> void:
-	await get_tree().create_timer(0.5).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 0.5): return
 	if not OS.get_cmdline_user_args().has("--all-mods"): migrate()
 
 func _on_found(kind: String, id: String) -> void:
@@ -398,7 +398,7 @@ func _own_path(w: String, k: int) -> void:
 	for id in TREE[w].paths[k - 1].ids: _mods()[id] = true
 
 func _test() -> void:
-	await get_tree().create_timer(3.0).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 3.0): return
 	var fails: Array = []
 	var c = Game.combat
 	for w in BOARD: Game.unlock(w)
@@ -522,7 +522,8 @@ func _test() -> void:
 	_check(_bees.size() == 6, "Hive Fort: six bees (%d)" % _bees.size(), fails)
 	var hp: Vector3 = Game.player.global_position + Vector3(0, 1.0, 0)
 	c.enemy_shot(hp + Vector3(0, 0, -6), hp)
-	for i in 40: await get_tree().physics_frame
+	for i in 40:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	_check(blocked >= 1, "Guard Bees swat a shot (%d)" % blocked, fails)
 	# --no-tuneup leaves owned mods inert (static check only: the flag is read at call time)
 	print("[tuneup-test] %s (%d failed)" % ["ALL PASS" if fails.is_empty() else "FAILED", fails.size()])

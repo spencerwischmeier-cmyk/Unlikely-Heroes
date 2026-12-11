@@ -130,7 +130,7 @@ func _process(dt: float) -> void:
 func _debug_row() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--shop-row=") and rows.size() > 0:
-			await get_tree().process_frame   # (after the rows are laid out, so the list scrolls to it)
+			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return   # (after the rows are laid out, so the list scrolls to it)
 			rows[clampi(int(a.substr(11)), 0, rows.size() - 1)].button.grab_focus()
 
 # ---------------------------------------------------------------- open / close / buy

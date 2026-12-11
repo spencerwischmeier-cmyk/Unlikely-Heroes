@@ -36,7 +36,7 @@ func _ready() -> void:
 	var spec := ""
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--look183-bisect="): spec = a.substr(17)
-	await get_tree().create_timer(9.0).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 9.0): return
 	for n in get_tree().root.find_children("*", "CanvasLayer", true, false): n.visible = false
 	cam = Camera3D.new(); get_parent().add_child(cam); cam.fov = 65.0; cam.current = true
 	for job in spec.split("@"):
@@ -61,7 +61,8 @@ func _job(job: String) -> void:
 	var game := get_tree().root.get_node("Game")
 	game.player.global_position = p; game.player.velocity = Vector3.ZERO
 	cam.global_position = p - d * 6.0 + Vector3(0, 3.0, 0); cam.look_at(p + d * 4.0 + Vector3(0, 1.0, 0))
-	for i in 30: await get_tree().process_frame
+	for i in 30:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	get_tree().paused = true; process_mode = Node.PROCESS_MODE_ALWAYS
 	var base := await _count()
 	get_viewport().get_texture().get_image().save_png("/tmp/look183_bisect_%s.png" % spot)

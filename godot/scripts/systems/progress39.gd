@@ -390,7 +390,7 @@ func _demo(what: String) -> void:
 			set_process(false); call_layer.queue_redraw()   # freeze them for the still
 		"gripe":
 			gripe_done("return_to_sender")
-			await get_tree().create_timer(1.2).timeout
+			if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 1.2): return
 			set_process(false)
 		"progress", "progress_some":
 			if what == "progress_some":   # in memory only (never saved): some washers and finds, the Gripe done
@@ -486,11 +486,11 @@ func _test() -> void:
 	# the page in the pause menu, by keys / pad
 	if menus:
 		menus.open_pause()
-		await get_tree().process_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 		_check("pause has a PROGRESS button", menus.progress_btn != null and menus.progress_btn.is_visible_in_tree())
 		menus.progress_btn.grab_focus(); menus.progress_btn.pressed.emit()
-		await get_tree().process_frame
-		await get_tree().process_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 		_check("PROGRESS opens the page", menus.state == "progress" and menus.progress_root.visible)
 		_check("the page lists every row", menus.progress_list.get_child_count() == rows(ctx).size())
 		var all_fit := true
@@ -513,7 +513,7 @@ func _test() -> void:
 		var cancel := InputEventJoypadButton.new(); cancel.button_index = JOY_BUTTON_B; cancel.pressed = true
 		_check("pad A / B are ui_accept / ui_cancel", cancel.is_action_pressed("ui_cancel") and _pad_a().is_action_pressed("ui_accept"))
 		menus._input(cancel)
-		await get_tree().process_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 		_check("pad B goes back to the pause menu", menus.state == "pause" and menus.progress_btn.has_focus(), menus.state)
 		menus.close_pause()
 	# put the save back as it was

@@ -9,10 +9,10 @@ func _ready() -> void:
 func _run() -> void:
 	for i in 900:
 		if R.stats.ready: break
-		await get_tree().physics_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	for i in 600:
 		if not R._gulls.is_empty(): break
-		await get_tree().physics_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	var g: Dictionary = R._gulls[0]
 	(g.n as Node3D).visible = true
 	var pl = Game.player
@@ -20,9 +20,11 @@ func _run() -> void:
 	var gp: Vector3 = (g.n as Node3D).global_position
 	pl.global_position = Vector3(gp.x - 12.0, 0.1, gp.z); pl.velocity = Vector3.ZERO
 	var cam := Camera3D.new(); cam.fov = 60; get_parent().add_child(cam); cam.current = true
-	for i in 20: await get_tree().process_frame
+	for i in 20:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	R._startle(pl.global_position)
-	for i in 40: await get_tree().process_frame
+	for i in 40:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	gp = (g.n as Node3D).global_position
 	cam.global_position = gp + Vector3(-9, 2, 9); cam.look_at(gp)
 	await RenderingServer.frame_post_draw

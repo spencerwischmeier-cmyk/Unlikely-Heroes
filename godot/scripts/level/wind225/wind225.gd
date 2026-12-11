@@ -148,7 +148,7 @@ func _physics_process(_dt: float) -> void:
 func _patch_all() -> void:
 	if L == null: return
 	for gi in L.find_children("*", "GeometryInstance3D", true, false):
-		if preload("res://scripts/level/hitch241/hitch241.gd").busy(): await get_tree().process_frame   # hitch241: spread over frames
+		if (preload("res://scripts/level/hitch241/hitch241.gd").busy()) and not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return   # hitch241: spread over frames
 		if not is_instance_valid(gi): continue
 		var g := gi as GeometryInstance3D
 		if g.material_override: _try(g.material_override)

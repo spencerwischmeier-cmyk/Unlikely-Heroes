@@ -74,7 +74,7 @@ func _ready() -> void:
 func _run() -> void:
 	for i in 3000:
 		if D.rigs.size() >= 12 and Game.player != null and D.crowd != null and D.crowd.get("ready_") == true: break
-		await get_tree().process_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	_check("rigs found (%d)" % D.rigs.size(), D.rigs.size() >= 12)
 	var pl = Game.player
 	pl.set_physics_process(false)
@@ -84,7 +84,7 @@ func _run() -> void:
 	var el := 0.0
 	var hop := 0.0
 	while el < 24.0:
-		await get_tree().process_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 		var dt: float = minf(get_process_delta_time(), 0.05)
 		el += dt; hop -= dt
 		if hop <= 0.0:
@@ -120,26 +120,28 @@ func _run() -> void:
 		for r in D.rigs:
 			if r.p != null and is_instance_valid(r.n) and r.p.state == "react" and D.LOOPS.has(String(r.clip)):
 				pl.global_position = (r.n as Node3D).global_position + Vector3(0, 0.1, 3.0)
-				for i in 30: await get_tree().process_frame
+				for i in 30:
+					if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 				if r.mod != null and r.mod.ok: sr = r; break
 	_check("a pose layer is running (axes found)", sr != null)
 	if sr != null:
 		pl.global_position = (sr.n as Node3D).global_position + Vector3(0, 0.1, 6.0)
-		for i in 10: await get_tree().process_frame
+		for i in 10:
+			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 		var m = sr.mod
 		var sk: Skeleton3D = m.get_skeleton()
 		_check("axes: forward and up are perpendicular unit vectors", absf(m.fwd.dot(m.up)) < 0.05 and absf(m.fwd.length() - 1.0) < 0.01)
 		# a head turn toward +side must move the front of the head toward +side of the body
 		m.probe = true
 		sr.gt = 999.0; sr.gv = false; sr.gn = true; sr.gy = 0.0; sr.gp = 0.0; sr.hy = 0.0; sr.hp = 0.0
-		await get_tree().process_frame
-		await get_tree().process_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 		var a0: float = m.probe_az
 		sr.gy = 0.8; sr.hy = 0.8
 		# poll a few frames (a loaded box can lag the modifier) and compare wrapped angles (+-PI seam)
 		var a1: float = a0
 		for _i in 30:
-			await get_tree().process_frame
+			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 			a1 = m.probe_az
 			if wrapf(a1 - a0, -PI, PI) > 0.2: break
 		print("[life107-test] head azimuth %.2f -> %.2f" % [a0, a1])
@@ -153,7 +155,7 @@ func _run() -> void:
 		pl.global_position = tgt
 		var got := false
 		for i in 150:
-			await get_tree().process_frame
+			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 			if sr.p != null and sr.p.state != "react": break
 			if sr.gv and absf(sr.hy) > 0.25: got = true; break
 			if sr.gt < 0.5: sr.gt = 0.0

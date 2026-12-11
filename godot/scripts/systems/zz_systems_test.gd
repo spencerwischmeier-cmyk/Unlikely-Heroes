@@ -54,22 +54,22 @@ func _physics_process(dt: float) -> void:
 		if OS.get_cmdline_user_args().has("--reload-test") and not Game.has_meta("reloaded"):
 			Game.set_meta("reloaded", true)
 			print("[sys-test] reloading scene")
-			get_tree().reload_current_scene()
+			preload("res://scripts/level/flake265/flake265.gd").reload.call_deferred(get_tree())   # flake265: the old scene goes at once
 		else:
 			get_tree().quit()
 
 ## --title-test (with --title): starts a new game from the title, then pauses / unpauses and quits.
 func _title_test() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	await get_tree().create_timer(1.0).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 1.0): return
 	var m := get_parent().get_node("Menus")
 	var cs := get_parent().get_node("Cutscenes")
 	print("[title-test] state=", m.state, " paused=", get_tree().paused, " held=", m.held_intro, " cut playing='", cs.playing, "'")
 	m._start(false)
-	await get_tree().create_timer(0.5).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 0.5): return
 	print("[title-test] after start: state=", m.state, " paused=", get_tree().paused, " cut playing='", cs.playing, "' locked=", Game.input_locked)
 	cs._skip()
-	await get_tree().create_timer(3.0).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 3.0): return
 	print("[title-test] after skip: cut playing='", cs.playing, "' locked=", Game.input_locked, " objective story index=", Game.story.index)
 	m.open_pause()
 	print("[title-test] paused: state=", m.state, " tree paused=", get_tree().paused)

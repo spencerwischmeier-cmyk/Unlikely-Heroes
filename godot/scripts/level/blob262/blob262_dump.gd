@@ -8,13 +8,13 @@ var _f: FileAccess
 func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--b262-at="): at = float(a.substr(10))
-	await get_tree().create_timer(at).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, at): return
 	for o in [out, out + ".2"]:   # a second dump 3 s later marks what moves by itself (life, traffic, anims)
 		_f = FileAccess.open(o, FileAccess.WRITE)
 		_walk(get_parent(), "L")
 		_f.close()
 		print("[blob262] dumped to ", o)
-		if o == out: await get_tree().create_timer(3.0).timeout
+		if (o == out) and not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 3.0): return
 	get_tree().quit()
 
 static func _clean(s: String) -> String:

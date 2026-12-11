@@ -89,26 +89,26 @@ func _plog(s: String) -> void:
 ## `--yard-polish-test` (headless, with --no-bots): visits each find in turn and prints what it paid and saved
 func _self_test() -> void:
 	Snd.line_started.connect(func(id, who, txt): print("[yp-test] line %s %s: %s" % [id, who, txt]))
-	await get_tree().create_timer(2.0).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 2.0): return
 	var pl: Node3D = Game.player
 	var hits := []
 	for c in get_children(): if c is Whack: hits.append(c)
 	for w in hits:
 		var n0: int = Game.nuts()
 		pl.global_position = w.global_position + Vector3(0, 0.2, 0) + w.global_transform.basis.z * 1.6; pl.velocity = Vector3.ZERO
-		await get_tree().create_timer(1.0).timeout
+		if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 1.0): return
 		for i in w.need: w.damage(1.0, w.global_position + Vector3(0, 1, 0), Vector3.FORWARD); await get_tree().create_timer(0.4).timeout
-		await get_tree().create_timer(5.0).timeout
+		if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 5.0): return
 		print("[yp-test] %s: wallet %d -> %d, keys %s" % [w.key, n0, Game.nuts(), _keys()])
 	if _unit:
 		var n0: int = Game.nuts()
 		pl.global_position = _unit.global_position + _unit.global_transform.basis.z * 2.6 + Vector3(0, 0.2, 0); pl.velocity = Vector3.ZERO
-		await get_tree().create_timer(6.0).timeout
+		if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 6.0): return
 		print("[yp-test] unit42: wallet %d -> %d, keys %s" % [n0, Game.nuts(), _keys()])
 	if perch.size.x > 0.0:
 		var n0: int = Game.nuts()
 		pl.global_position = Vector3(perch.get_center().x, perch_y + 0.1, perch.get_center().y); pl.velocity = Vector3.ZERO
-		await get_tree().create_timer(9.0).timeout
+		if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 9.0): return
 		print("[yp-test] perch: wallet %d -> %d, keys %s at %s" % [n0, Game.nuts(), _keys(), pl.global_position.snapped(Vector3(0.1, 0.1, 0.1))])
 	print("[yp-test] done")
 	get_tree().quit()

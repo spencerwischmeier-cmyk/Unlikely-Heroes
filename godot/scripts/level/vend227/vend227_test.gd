@@ -19,7 +19,7 @@ func _ok(c: bool, what: String) -> void:
 func _wait(s: float) -> void:
 	var e := 0.0
 	while e < s:
-		await get_tree().process_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 		e += get_process_delta_time()
 
 func _put(p: Vector3) -> void:
@@ -27,7 +27,8 @@ func _put(p: Vector3) -> void:
 	pl.global_position = p; pl.velocity = Vector3.ZERO
 
 func _run() -> void:
-	for i in 120: await get_tree().process_frame
+	for i in 120:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	var pl = Game.player
 	pl.set_physics_process(false); Game.input_locked = true
 	V = Game.level.get_node_or_null("Vend227")

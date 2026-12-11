@@ -22,7 +22,8 @@ func _drawn(n: Node) -> bool:
 	return false
 
 func _frames(n: int) -> void:
-	for i in n: await get_tree().process_frame
+	for i in n:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 
 ## each frame run `place`, until `cond` holds for 3 frames in a row (true) or 20 s of wall time pass (false)
 func _until(place: Callable, cond: Callable) -> bool:
@@ -38,7 +39,7 @@ func _until(place: Callable, cond: Callable) -> bool:
 func _run() -> void:
 	for i in 3000:
 		if D.crowd != null and D.crowd.get("ready_") == true and Game.player != null and D.crowd.people.size() >= 12: break
-		await get_tree().process_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	await _frames(30)
 	var pl = Game.player
 	Game.input_locked = true

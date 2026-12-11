@@ -5,8 +5,10 @@ var _seen := {}
 func _ready() -> void:
 	_go.call_deferred()
 func _go() -> void:
-	while Game.level == null or Game.player == null or Game.cam == null: await get_tree().process_frame
-	for i in 600: await get_tree().process_frame
+	while Game.level == null or Game.player == null or Game.cam == null:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+	for i in 600:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	for m in Game.level.find_children("*", "MeshInstance3D", true, false):
 		var mi := m as MeshInstance3D
 		if mi.mesh == null: continue
@@ -14,7 +16,7 @@ func _go() -> void:
 	print("[cam149-diag] ", _list.size(), " meshes")
 	var f := 0
 	while true:
-		await get_tree().process_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 		f += 1
 		var cam = Game.cam
 		var lens: Vector3 = cam.camera.global_position

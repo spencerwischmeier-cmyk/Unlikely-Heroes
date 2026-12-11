@@ -39,7 +39,7 @@ var rng := RandomNumberGenerator.new()
 func _ready() -> void:
 	if preload("res://scripts/device.gd").tier() != "pc": return   # (phones / web: off)
 	rng.seed = 226
-	await get_tree().create_timer(4.0 if fast else START).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 4.0 if fast else START): return
 	_scan()
 	on = true
 

@@ -626,7 +626,7 @@ class MagnetPost extends Piece:
 	func _cool(s: float) -> void:
 		state = "cool"; st = s; beam.visible = false; head.position.y = 6.4
 		face.material_override = Look.mat("glow:#3a6fb0:1.2")
-		lamp.material_override = Look.mat("glow:#ff3a2a:5")
+		lamp.material_override = Look.mat(preload("res://scripts/level/cvd272/cvd272.gd").lamp("cool"))   # cvd272: cooling lamp glows low
 		ring.material_override = Look.mat("glow:#1a3a70:0.6")
 
 ## ------------------------------------------------------------------ the overhead crane's counterweight

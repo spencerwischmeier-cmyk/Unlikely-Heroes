@@ -34,8 +34,8 @@ func _ready() -> void:
 func _apply() -> void:
 	var L = Game.level
 	if L == null: return
-	await get_tree().process_frame
-	await get_tree().process_frame
+	if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+	if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	var t0 := Time.get_ticks_usec()
 	for n in L.find_children("crates*", "Node3D", true, false):
 		var root := n as Node3D
@@ -49,7 +49,7 @@ func _apply() -> void:
 		if DEPOT.has_point(Vector2(gp.x, gp.z)):
 			skipped_depot.append(gp); continue
 		_stack(root, holder)
-	await get_tree().create_timer(3.0).timeout          # a pile that rides a crane hook or a belt moves: its body goes
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 3.0): return   # a pile that rides a crane hook or a belt moves: its body goes
 	for e in _made.duplicate():
 		if is_instance_valid(e.holder) and (e.holder as Node3D).global_position.distance_to(e.at) > 0.05:
 			if is_instance_valid(e.body): (e.body as Node).queue_free()

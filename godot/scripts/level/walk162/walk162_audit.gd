@@ -5,8 +5,10 @@ extends Node
 var spec := ""
 func _ready() -> void: _run.call_deferred()
 func _run() -> void:
-	while Game.level == null or Game.player == null: await get_tree().process_frame
-	for i in 300: await get_tree().process_frame
+	while Game.level == null or Game.player == null:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+	for i in 300:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	var L: Node = Game.level
 	var sp: PhysicsDirectSpaceState3D = L.get_world_3d().direct_space_state
 	for s in spec.split(";"):

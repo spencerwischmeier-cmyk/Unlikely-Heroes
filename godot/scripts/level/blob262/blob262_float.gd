@@ -4,7 +4,7 @@ extends Node
 ## draws anything (a collider with no mesh = the prop floats in the air). Prints then quits.
 
 func _ready() -> void:
-	await get_tree().create_timer(8.0).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 8.0): return
 	var ss := get_viewport().get_world_3d().direct_space_state
 	var n_all := 0; var n_raised := 0; var n_bad := 0
 	for rn in ["React44", "React73", "React71"]:

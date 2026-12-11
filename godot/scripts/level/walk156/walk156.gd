@@ -35,7 +35,8 @@ func _ready() -> void:
 func _apply() -> void:
 	var L = Game.level
 	if L == null: return
-	for i in 4: await get_tree().process_frame
+	for i in 4:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	var t0 := Time.get_ticks_usec()
 	var w: Node = Walk154.new()
 	for n in L.find_children("crates*", "Node3D", true, false):
@@ -69,7 +70,7 @@ func _apply() -> void:
 			var ok := BERTH.has_point(Vector2(c.x, c.z)) or (c.z < -150.0 and tn == "Spread_yard")
 			if not ok: continue
 		_tops(L, sp, m, key == "container", key.contains("crane") or key == "D_freighter")
-	await get_tree().create_timer(3.0).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 3.0): return
 	for e in _made.duplicate():
 		if is_instance_valid(e.node) and (e.node as Node3D).global_position.distance_to(e.at) > (0.05 if e.has("holder") else 0.15) and is_instance_valid(e.body):
 			(e.body as Node).queue_free()

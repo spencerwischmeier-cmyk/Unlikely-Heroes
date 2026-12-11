@@ -85,7 +85,8 @@ func _exit_tree() -> void:
 
 ## the registries are in kit-local coordinates; read the final positions once the level has settled
 func _collect() -> void:
-	for _i in 6: await get_tree().process_frame
+	for _i in 6:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	for e in water_reg:
 		var mi: MeshInstance3D = e.node
 		if not is_instance_valid(mi) or not mi.is_inside_tree(): continue

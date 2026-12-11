@@ -31,8 +31,10 @@ func _ready() -> void:
 	_go.call_deferred()
 
 func _go() -> void:
-	for i in 180: await get_tree().physics_frame
-	while Game.player == null or Game.cam == null: await get_tree().physics_frame
+	for i in 180:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
+	while Game.player == null or Game.cam == null:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	p = Game.player; cam = Game.cam
 	Game.input_locked = false
 	_build()
@@ -82,7 +84,7 @@ func _release() -> void:
 func _frames(n: int) -> void:
 	for i in n:
 		cam.yaw = yaw0
-		await get_tree().physics_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	cam.yaw = yaw0
 
 func _reset(at: Vector3, yaw := 0.0) -> void:

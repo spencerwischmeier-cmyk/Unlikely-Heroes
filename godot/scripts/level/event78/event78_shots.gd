@@ -8,7 +8,8 @@ func _ready() -> void:
 	_run.call_deferred()
 
 func _wait(n: int) -> void:
-	for i in n: await get_tree().process_frame
+	for i in n:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 
 func _snap(scene: String) -> void:
 	await RenderingServer.frame_post_draw
@@ -18,7 +19,7 @@ func _snap(scene: String) -> void:
 func _run() -> void:
 	for i in 900:
 		if E.stats.ready: break
-		await get_tree().physics_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	var pl = Game.player
 	pl.set_physics_process(false); Game.input_locked = true
 	for id in ["fruit", "valve", "bell", "lamps", "lift", "kite"]:
@@ -39,7 +40,7 @@ func _run() -> void:
 			pl.slam = 0; pl.grounded = true
 		else:
 			(E.M[id].hit as Node).call("damage", 1.0, (m.pos as Vector3) + Vector3(0, 1, 0), Vector3.FORWARD)
-		await get_tree().create_timer(2.6 if id != "lamps" else 3.2).timeout
+		if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 2.6 if id != "lamps" else 3.2): return
 		if id == "bell":
 			var tg: Node3D = m.tug
 			print("[event78-shots] rect ", E.get_parent().islands.pier_a, " out ", (m.root as Node3D).global_basis * Vector3(0, 0, -1), " bell ", (m.root as Node3D).global_position, " tug ", tg.global_position, " vis ", tg.visible)

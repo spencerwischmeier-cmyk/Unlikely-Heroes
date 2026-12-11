@@ -32,6 +32,7 @@ static func _log(s: String) -> void:
 ## the body's world box from its shapes, or an empty AABB when it is not a plain static prop
 static func _box(b: StaticBody3D) -> AABB:
 	var box := AABB(); var first := true; var n := 0
+	if not b.is_inside_tree(): return AABB()   # flake265: taken out of the tree between two slices of the pass
 	for c in b.get_children():
 		if not (c is CollisionShape3D) or (c as CollisionShape3D).shape == null or (c as CollisionShape3D).disabled: continue
 		n += 1
@@ -77,7 +78,7 @@ const BUDGET_US := 4000
 var done := false
 var _fs := 0
 func prepare_later(L: Node3D) -> void:
-	await get_tree().process_frame
+	if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	_fs = Time.get_ticks_usec()
 	if is_inside_tree(): await prepare(L)
 	done = true
@@ -85,9 +86,14 @@ func prepare_later(L: Node3D) -> void:
 func _over() -> bool:
 	return Time.get_ticks_usec() - _fs > BUDGET_US
 
-func _next() -> void:
-	await get_tree().process_frame
-	_fs = Time.get_ticks_usec()
+## the next slice; false (and the pass stops) once the node has left the tree (flake265: a reload or the level
+## freed mid-pass made every later slice resume with no tree)
+var _dead := false
+var _nf := 0
+func _next() -> bool:
+	if _dead or not await preload("res://scripts/level/flake265/flake265.gd").frame(self): _dead = true; return false
+	_fs = Time.get_ticks_usec(); _nf += 1
+	return true
 
 const CELL := 8.0
 
@@ -104,10 +110,10 @@ func prepare(L: Node3D) -> void:
 	# 1. the prop-sized bodies cam92 has no meshes for, and an 8 m grid of where they are
 	var cands: Array = []        # { b, box, g, pieces, big }
 	var cg := {}
-	var t_busy := 0; var frames := 0; var fs0 := 0
+	var t_busy := 0; var fs0 := 0
 	var all_b := L.find_children("*", "StaticBody3D", true, false)
 	for n in all_b:
-		if _over(): await _next(); frames += 1
+		if _over() and not await _next(): return
 		if not is_instance_valid(n): continue
 		var b := n as StaticBody3D
 		if b.get_script() != null or not (b.collision_layer & 1): continue
@@ -124,10 +130,10 @@ func prepare(L: Node3D) -> void:
 	var t1 := Time.get_ticks_usec()
 	# 2. every loose mesh near one of them (not under a body or a scripted mover; the merged look batches included)
 	var script_up := {}          # node id -> an ancestor below the level has a script
-	if _over(): await _next(); frames += 1
+	if _over() and not await _next(): return
 	var all_m := L.find_children("*", "MeshInstance3D", true, false)
 	for m in all_m:
-		if _over(): await _next(); frames += 1
+		if _over() and not await _next(): return
 		if not is_instance_valid(m): continue
 		var mi := m as MeshInstance3D
 		if mi.mesh == null or not mi.visible or mi.get_script() != null or mi.skin != null: continue
@@ -151,7 +157,7 @@ func prepare(L: Node3D) -> void:
 	# 3. loose pieces go under their bodies, out of the static batcher's reach
 	var per_mesh := {}           # merged mesh -> [candidate index] (split in one pass per mesh)
 	for k in cands.size():
-		if _over(): await _next(); frames += 1
+		if _over() and not await _next(): return
 		var e: Dictionary = cands[k]
 		e.ms = []
 		if not is_instance_valid(e.b): e.pieces = []; e.big = []; continue
@@ -171,8 +177,9 @@ func prepare(L: Node3D) -> void:
 	var t3 := Time.get_ticks_usec()
 	# 4. the pieces inside merged meshes: their triangles out into meshes of their own
 	for mi in per_mesh:
-		if _over(): await _next(); frames += 1
+		if _over() and not await _next(): return
 		if is_instance_valid(mi) and not (mi as Node).has_meta("cam254"): await _split_many(mi as MeshInstance3D, per_mesh[mi], cands, scan)
+		if _dead: return
 	var t4 := Time.get_ticks_usec()
 	# 5. the rest: multimesh instances standing in their boxes
 	var left: Array = []
@@ -182,11 +189,12 @@ func prepare(L: Node3D) -> void:
 		if (e.ms as Array).is_empty() and (e.pieces as Array).is_empty() and int(e.get("tris", 0)) == 0:
 			left.append(k)
 			for c in _cells(e.g): lg[c] = true
-	if _over(): await _next(); frames += 1
+	if _over() and not await _next(): return
 	var grid: Dictionary = await _mm_grid(L, lg, script_up)
+	if _dead: return
 	var empty := ArrayMesh.new()
 	for k in left:
-		if _over(): await _next(); frames += 1
+		if _over() and not await _next(): return
 		var e: Dictionary = cands[k]
 		if not is_instance_valid(e.b): continue
 		var inst := _mm_in(grid, e.g)
@@ -203,7 +211,7 @@ func prepare(L: Node3D) -> void:
 		if scan and log_on: _log("cand %s size %s at %s: %d pieces, %d merged meshes, %d tris" % [(e.b as Node).get_path(), (e.box as AABB).size.snapped(Vector3.ONE * 0.1), (e.box as AABB).get_center().snapped(Vector3.ONE * 0.1), (e.pieces as Array).size(), (e.big as Array).size(), int(e.get("tris", 0))])
 	var t5 := Time.get_ticks_usec()
 	if scan: get_tree().quit.call_deferred()
-	_log("over %d frames (%d ms a frame at most), wall %d ms: bodies %d, meshes %d, pieces %d, splits %d, multimesh %d" % [frames + 1, BUDGET_US / 1000, (t5 - t0) / 1000, (t1 - t0) / 1000, (t2 - t1) / 1000, (t3 - t2) / 1000, (t4 - t3) / 1000, (t5 - t4) / 1000])
+	_log("over %d frames (%d ms a frame at most), wall %d ms: bodies %d, meshes %d, pieces %d, splits %d, multimesh %d" % [_nf + 1, BUDGET_US / 1000, (t5 - t0) / 1000, (t1 - t0) / 1000, (t2 - t1) / 1000, (t3 - t2) / 1000, (t4 - t3) / 1000, (t5 - t4) / 1000])
 	_log("%d prop-sized bodies cam92 had no meshes for: %d drawn by loose pieces (moved under them), %d split out of merged meshes (%d triangles), %d drawn by multimesh instances (%d, handles), %d left (nothing found in their box), %d ms" % [stats.cands, stats.piece, stats.split, stats.tris, stats.multi, stats.inst, stats.none, (t5 - t0) / 1000])
 
 static func _scripted(n: Node, L: Node, memo: Dictionary) -> bool:
@@ -238,7 +246,7 @@ func _split_many(mi: MeshInstance3D, ks: Array, cands: Array, dry: bool) -> void
 		var own := PackedInt32Array(); own.resize(n_tri); own.fill(-1)
 		var any := false
 		for t in n_tri:
-			if (t & 1023) == 0 and _over(): await _next()
+			if (t & 1023) == 0 and _over() and not await _next(): return
 			var a0 := idx[t * 3] if idx.size() > 0 else t * 3
 			var p0: Vector3 = v[a0]
 			if not u.has_point(p0): continue
@@ -265,9 +273,10 @@ func _split_many(mi: MeshInstance3D, ks: Array, cands: Array, dry: bool) -> void
 		var mat := am.surface_get_material(sidx)
 		var ov := mi.get_surface_override_material(sidx)
 		var plan = plans[sidx]
+		var fl := _fmt_flags(am.surface_get_format(sidx))   # flake265: keep the custom channel formats (kitbash floats)
 		var arr0: Array = plan[0] if plan != null else am.surface_get_arrays(sidx)
 		if plan == null:
-			rest.add_surface_from_arrays(am.surface_get_primitive_type(sidx), arr0); rest.surface_set_material(rest.get_surface_count() - 1, mat)
+			rest.add_surface_from_arrays(am.surface_get_primitive_type(sidx), arr0, [], {}, fl); rest.surface_set_material(rest.get_surface_count() - 1, mat)
 			if ov: mi.set_surface_override_material(rest.get_surface_count() - 1, ov)
 			continue
 		var own: PackedInt32Array = plan[1]
@@ -276,7 +285,7 @@ func _split_many(mi: MeshInstance3D, ks: Array, cands: Array, dry: bool) -> void
 		var ia: Array = []
 		for n in ks.size(): ia.append(PackedInt32Array())
 		for t in own.size():
-			if (t & 2047) == 0 and _over(): await _next()
+			if (t & 2047) == 0 and _over() and not await _next(): return
 			var o := own[t]
 			if o >= 0 and tot[o] <= 0: o = -1
 			for kk in 3:
@@ -285,13 +294,13 @@ func _split_many(mi: MeshInstance3D, ks: Array, cands: Array, dry: bool) -> void
 				else: (ia[o] as PackedInt32Array).append(vi)
 		if not ib.is_empty():
 			var a_out := arr0.duplicate(); a_out[Mesh.ARRAY_INDEX] = ib
-			rest.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a_out); rest.surface_set_material(rest.get_surface_count() - 1, mat)
+			rest.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a_out, [], {}, fl); rest.surface_set_material(rest.get_surface_count() - 1, mat)
 			if ov: mi.set_surface_override_material(rest.get_surface_count() - 1, ov)
 		for n in ks.size():
 			if (ia[n] as PackedInt32Array).is_empty(): continue
 			var a_in := arr0.duplicate(); a_in[Mesh.ARRAY_INDEX] = ia[n]
 			var om: ArrayMesh = outs[n]
-			om.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a_in); om.surface_set_material(om.get_surface_count() - 1, ov if ov else mat)
+			om.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a_in, [], {}, fl); om.surface_set_material(om.get_surface_count() - 1, ov if ov else mat)
 	if not is_instance_valid(mi): return
 	mi.mesh = rest
 	for n in ks.size():
@@ -305,13 +314,19 @@ func _split_many(mi: MeshInstance3D, ks: Array, cands: Array, dry: bool) -> void
 		(e.b as Node).add_child(nm); nm.global_transform = xf
 		(e.ms as Array).append(nm)
 
+## the custom channel formats of a surface (add_surface_from_arrays reads CUSTOM0-3 as RGBA8 bytes without them)
+static func _fmt_flags(f: int) -> int:
+	var m := 0
+	for i in 4: m |= Mesh.ARRAY_FORMAT_CUSTOM_MASK << (Mesh.ARRAY_FORMAT_CUSTOM_BASE + i * Mesh.ARRAY_FORMAT_CUSTOM_BITS)
+	return f & m
+
 # ---------------------------------------------------------------- multimesh instances
 ## every still multimesh instance in the level by 4 m cell: [mm, i, xf, world box]
 func _mm_grid(L: Node3D, near: Dictionary, _memo: Dictionary) -> Dictionary:
 	var grid := {}
 	if near.is_empty(): return grid
 	for n in L.find_children("*", "MultiMeshInstance3D", true, false):
-		if _over(): await _next()
+		if _over() and not await _next(): return {}
 		if not is_instance_valid(n): continue
 		var mmi := n as MultiMeshInstance3D
 		var mm := mmi.multimesh
@@ -326,13 +341,13 @@ func _mm_grid(L: Node3D, near: Dictionary, _memo: Dictionary) -> Dictionary:
 		# re-split instances since the builder's note); the builder's note only under the dummy renderer (headless runs)
 		var xs = null
 		if DisplayServer.get_name() == "headless":
-			xs = mmi.get_meta("xforms", mmi.get_meta("xfs", null))
+			xs = mmi.get_meta("xforms") if mmi.has_meta("xforms") else (mmi.get_meta("xfs") if mmi.has_meta("xfs") else null)
 			if not (xs is Array) or (xs as Array).size() != mm.instance_count: continue
 		var ma: AABB = mm.mesh.get_aabb()
 		var gx := mmi.global_transform
 		var cnt: int = mm.visible_instance_count if mm.visible_instance_count >= 0 else mm.instance_count
 		for i in cnt:
-			if (i & 511) == 0 and _over(): await _next()
+			if (i & 511) == 0 and _over() and not await _next(): return {}
 			var xf: Transform3D = (xs[i] if xs is Array and i < (xs as Array).size() else mm.get_instance_transform(i))
 			var o: Vector3 = gx * xf.origin
 			if not near.has(Vector2i(floori(o.x / CELL), floori(o.z / CELL))): continue     # (far from every box left: skip the box maths)

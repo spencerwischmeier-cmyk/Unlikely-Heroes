@@ -20,7 +20,7 @@ func _ready() -> void:
 	if args.has("--no-prewarm"): set_process(false); return
 	log_on = args.has("--prewarm-log")
 	set_process(false)
-	await get_tree().create_timer(0.6).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 0.6): return
 	if Game.player == null or Game.level == null: return
 	_run()
 

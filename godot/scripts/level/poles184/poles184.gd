@@ -12,8 +12,10 @@ func _ready() -> void:
 	_run.call_deferred()
 
 func _run() -> void:
-	while Game.level == null or Game.player == null: await get_tree().process_frame
-	for i in 5: await get_tree().process_frame
+	while Game.level == null or Game.player == null:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+	for i in 5:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	var n := 0
 	for node in Game.level.find_children("Mount", "Node3D", true, false):
 		var h := node as Node3D

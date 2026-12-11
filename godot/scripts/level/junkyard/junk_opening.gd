@@ -263,7 +263,7 @@ class Clank extends StaticBody3D:
 		# `--clank-test`: three hits a second apart, then prints the wallet (headless check)
 		if OS.get_cmdline_user_args().has("--clank-test"):
 			for i in 3:
-				await get_tree().create_timer(1.5 + i).timeout
+				if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 1.5 + i): return
 				var n0: int = Game.nuts()
 				damage(1.0, center(), Vector3.FORWARD)
 				print("[clank-test] hit %d dead=%s nuts %d -> %d" % [i + 1, dead, n0, Game.nuts()])

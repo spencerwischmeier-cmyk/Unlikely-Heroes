@@ -276,21 +276,21 @@ func _koi_tick(dt: float) -> void:
 func _self_test() -> void:
 	var line_log := func(id, who, txt): print("[tp-test] line %s %s: %s" % [id, who, txt])
 	Snd.line_started.connect(line_log)
-	await get_tree().create_timer(2.0).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 2.0): return
 	var pl: CharacterBody3D = Game.player
 	for st in [["sack", sack_at + Vector3(0, SACK_H + 0.8, 0)], ["feeder", feeder_at + Vector3(0, 0.3, 0)], ["topiary", topiary_at + Vector3(-3.0, 0.3, 0)]]:
 		if (st[1] as Vector3).x == INF: continue
 		var n0: int = Game.nuts()
 		pl.global_position = st[1]; pl.velocity = Vector3.ZERO
-		await get_tree().create_timer(5.0).timeout
+		if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 5.0): return
 		print("[tp-test] %s at %s floor %s: wallet %d -> %d, keys %s" % [st[0], pl.global_position.snapped(Vector3(0.1, 0.1, 0.1)), pl.is_on_floor(), n0, Game.nuts(), _keys()])
 	for tg in [_steamer, _topiary, _topiary, _topiary]:
 		if tg == null: continue
 		pl.global_position = tg.global_position + Vector3(-2.0, 0.3, 0); pl.velocity = Vector3.ZERO
-		await get_tree().create_timer(1.0).timeout
+		if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 1.0): return
 		var n0: int = Game.nuts(); var h0: int = Game.combat.hull if Game.combat else 0
 		tg.damage(1.0, tg.center(), Vector3.FORWARD)
-		await get_tree().create_timer(4.0).timeout
+		if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 4.0): return
 		print("[tp-test] hit %s: wallet %d -> %d, hull %d -> %d, keys %s" % [tg.name, n0, Game.nuts(), h0, Game.combat.hull if Game.combat else 0, _keys()])
 	print("[tp-test] done")
 	get_tree().quit()

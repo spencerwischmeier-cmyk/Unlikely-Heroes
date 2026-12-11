@@ -186,7 +186,8 @@ const TEACH_VOICE := ["First_", "dodger_job", "vesk_job", "mabbet_cams_1", "cour
 var _voiced := {}                    # subtitle text -> true for voiced lines (their subtitle is not logged twice)
 
 func _log_setup() -> void:
-	while Game.hud == null: await get_tree().process_frame
+	while Game.hud == null:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	var hud = Game.hud
 	if "toast_box" in hud: (hud.toast_box as Node).child_entered_tree.connect(_on_toast)
 	Snd.line_started.connect(func(id, sp, text): _voiced[str(text)] = true; _ev("voice", "%s: %s" % [sp, text], id))

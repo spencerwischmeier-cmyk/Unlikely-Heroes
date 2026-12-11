@@ -117,7 +117,7 @@ func _title_in() -> void:
 	fx.draw.connect(_draw_title); root.add_child(fx); root.move_child(fx, 1)
 	var tv: Control = menus.title_buttons.get_parent()
 	var l1: Control = tv.get_child(0); var l2: Control = tv.get_child(1); var l3: Control = tv.get_child(2)
-	await get_tree().process_frame     # (the logo's size is known once it is laid out)
+	if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return   # (the logo's size is known once it is laid out)
 	var w2: float = menus.font.get_string_size("HEROES", HORIZONTAL_ALIGNMENT_LEFT, -1, 104).x
 	l1.pivot_offset = Vector2(0, l1.size.y * 0.5); l2.pivot_offset = Vector2(w2 * 0.5, l2.size.y * 0.5)
 	l1.modulate.a = 0.0; l1.scale = Vector2(1.7, 1.0)
@@ -161,13 +161,13 @@ func _layout_title() -> void:
 		tv.pivot_offset = Vector2.ZERO; tv.scale = Vector2.ONE * ts
 		(menus.title_root.get_child(2) as Control).anchor_right = 1.0   # (the left-hand shade, whole width)
 		logo_c = Vector2(vs.x * 0.05 + 170.0 * ts, vs.y * 0.04 + 150.0 * ts)
-		await get_tree().process_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 		bx.position = Vector2((vs.x - 460.0 * s) * 0.5, vs.y * 0.04 + tv.get_combined_minimum_size().y * ts + 70.0)
 		hint.anchor_left = 0.05; hint.anchor_right = 0.5; hint.anchor_top = 0.9; hint.anchor_bottom = 0.97
 		hint.pivot_offset = Vector2.ZERO; hint.scale = Vector2.ONE * 2.0; hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	else:
 		tv.anchor_left = 0.05; tv.anchor_right = 0.5
-		await get_tree().process_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 		var bh := bx.get_combined_minimum_size().y * s
 		bx.position = Vector2(vs.x * 0.52, maxf(20.0, (vs.y - bh) * 0.5))
 		hint.anchor_left = 0.05; hint.anchor_right = 0.55

@@ -27,13 +27,13 @@ func _run(wait: float) -> void:
 	var maxw := 120.0
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--perf-gate-maxw="): maxw = float(a.substr(17))
-	await get_tree().create_timer(3.0).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 3.0): return
 	for n in get_parent().get_children():
 		if n.get_script() and String(n.get_script().resource_path).ends_with("zzz_batcher.gd"):
 			var w := 0.0
 			while not n.done and w < maxw:
 				await get_tree().create_timer(0.25).timeout; w += 0.25
-	await get_tree().create_timer(wait).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, wait): return
 	var vp := get_viewport().get_viewport_rid()
 	var draws := []
 	var objs := 0.0
@@ -43,7 +43,7 @@ func _run(wait: float) -> void:
 		var d := 0.0
 		var cnt := 0
 		for f in 12:
-			await get_tree().process_frame
+			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 			if f >= 3:
 				d += Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
 				objs += Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)

@@ -16,6 +16,7 @@ static var _t0 := 0
 ## Game._ready: start the threaded loads of last launch's list
 static func start() -> void:
 	if not ON or not FileAccess.file_exists(LIST): return
+	if preload("res://scripts/level/flake265/flake265.gd").no_threaded_loads(): return   # flake265: headless dummy renderer races
 	_t0 = Time.get_ticks_msec()
 	for p in FileAccess.get_file_as_string(LIST).split("\n", false):
 		if not ResourceLoader.exists(p) or ResourceLoader.has_cached(p): continue

@@ -15,7 +15,8 @@ func _ready() -> void:
 	_run.call_deferred()
 
 func _frames(n: int) -> void:
-	for i in n: await get_tree().process_frame
+	for i in n:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 
 ## put Vesk at `p` and let the near lists refresh
 func _put(p: Vector3) -> void:
@@ -30,7 +31,7 @@ func _dash(from: Vector3, dir: Vector3, n := 24) -> void:
 	for i in n:
 		pl.global_position += dir * 0.25
 		pl.velocity = dir * 15.0; pl.dash_t = 0.1; pl.since_dash = 0.0; pl.grounded = true
-		await get_tree().process_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	pl.dash_t = 0.0; pl.since_dash = 9.0; pl.velocity = Vector3.ZERO
 
 func _land(at: Vector3) -> void:
@@ -43,7 +44,7 @@ func _land(at: Vector3) -> void:
 func _run() -> void:
 	for i in 900:
 		if R.stats.ready: break
-		await get_tree().physics_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	var s: Dictionary = R.stats
 	print("[inter91-test] ", s)
 	_check("found %d waters, %d trees, %d hanging things, %d machines" % [s.waters, s.trees, s.hosts, s.machines],

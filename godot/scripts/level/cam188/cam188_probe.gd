@@ -139,7 +139,8 @@ func _pick(lens: Vector3, d: Vector3, far: float) -> String:
 	return res
 
 func _spot(s: String) -> void:
-	for i in 70: await get_tree().process_frame
+	for i in 70:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	var parts := s.split(",")
 	var pl = Game.player; var cam = Game.cam
 	pl.set_physics_process(false); Game.input_locked = true
@@ -148,8 +149,9 @@ func _spot(s: String) -> void:
 	cam.snap(pl)
 	for i in 40:
 		cam.update(1.0 / 60.0, pl)
-		await get_tree().process_frame
-	for i in 10: await get_tree().process_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+	for i in 10:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	var lens: Vector3 = cam.camera.global_position
 	print("[cam188-spot] lens ", lens.snapped(Vector3(.1, .1, .1)), " fwd ", (-cam.camera.global_basis.z).snapped(Vector3(.01, .01, .01)))
 	var pts: Array = []
@@ -170,7 +172,8 @@ func _spot(s: String) -> void:
 
 ## `--cam188-water`: every drawn piece in the plaza that looks like water or a blue translucent volume (name, shader or material, box)
 func _water() -> void:
-	for i in 120: await get_tree().process_frame
+	for i in 120:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	var r: Rect2 = Game.level.islands.plaza.grow(4.0)
 	for m in Game.level.find_children("*", "VisualInstance3D", true, false):
 		var path := String(Game.level.get_path_to(m)).to_lower()
@@ -187,11 +190,12 @@ func _water() -> void:
 ## `--cam188-ring=x,z,r0,r1,step`: Vesk (physics off) is stood on rings round (x, z), 24 spots a ring, floor found by a ray; at 12 yaws x 3 pitches the rig is
 ## settled and the lens judged: inside any drawn closed piece (5+ of 6 rays hit it), or its colour under the lens. Prints the worst lines and counts.
 func _ring(s: String) -> void:
-	for i in 200: await get_tree().process_frame
+	for i in 200:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	var v := s.split_floats(",")
 	var pl = Game.player; var cam = Game.cam; var L = Game.level
 	pl.set_physics_process(false); Game.input_locked = true
-	await get_tree().physics_frame
+	if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	var space: PhysicsDirectSpaceState3D = pl.get_world_3d().direct_space_state
 	var meshes: Array = []
 	for m in L.find_children("*", "MeshInstance3D", true, false):
@@ -222,8 +226,8 @@ func _ring(s: String) -> void:
 					cam.snap(pl)
 					for i in 30: cam.update(1.0 / 60.0, pl)
 					cam.camera.global_position = cam.pitch_node.global_transform * Vector3(0, 0, cam.arm.spring_length)
-					await get_tree().process_frame
-					await get_tree().process_frame
+					if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+					if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 					total += 1
 					var lens: Vector3 = cam.camera.global_position
 					if Guard.ready and Guard.inside(lens):
@@ -257,7 +261,8 @@ func _ring(s: String) -> void:
 
 ## `--cam188-fountain`: the fountain mesh's surfaces seen from straight above at several radii (water level, rim) and the colliders there
 func _fountain() -> void:
-	for i in 100: await get_tree().process_frame
+	for i in 100:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	var fm: MeshInstance3D = null
 	for m in Game.level.find_children("Mesh_0", "MeshInstance3D", true, false):
 		if String(Game.level.get_path_to(m)).contains("fountain"): fm = m

@@ -17,11 +17,12 @@ func _ok(c: bool, what: String) -> void:
 func _wait(s: float) -> void:
 	var e := 0.0
 	while e < s:
-		await get_tree().process_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 		e += get_process_delta_time()
 
 func _run() -> void:
-	for i in 120: await get_tree().process_frame
+	for i in 120:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--debris236-shots="): await _shots(a.substr(18)); _end(); return
 	var D: Node = Game.level.get_node_or_null("Debris236")
@@ -44,7 +45,7 @@ func _run() -> void:
 	var gone_t: Array = []
 	for p in cells: gone_t.append(-1.0)
 	while t < 31.0:
-		await get_tree().process_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 		t += get_process_delta_time()
 		if t >= 3.0 and not capped:
 			capped = true
@@ -74,7 +75,7 @@ func _run() -> void:
 	var seen := {}       # node -> true
 	var e := 0.0
 	while e < 1.8 and is_instance_valid(b):
-		await get_tree().process_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 		e += get_process_delta_time()
 		if not is_instance_valid(b): break
 		for p in b.pieces:

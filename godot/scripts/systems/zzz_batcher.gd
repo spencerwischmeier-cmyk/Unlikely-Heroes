@@ -63,21 +63,22 @@ func _ready() -> void:
 	if args.has("--no-batch") or Game.level == null: done = true; return
 	log_on = args.has("--batch-log")
 	unroll = Device.phone() and not args.has("--no-phone-trim2") and not args.has("--no-batch-mm")
-	await get_tree().process_frame
-	await get_tree().process_frame
+	if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+	if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	var t0 := Time.get_ticks_msec()
 	var referenced := _referenced_nodes()
 	refs = referenced
 	_collect(Game.level, referenced, false)
 	if unroll: _collect_mm()
 	if log_on: print("[batch] %d candidates (%d referenced nodes excluded) in %d ms" % [cands.size(), referenced.size(), Time.get_ticks_msec() - t0])
-	await get_tree().create_timer(WATCH_T, true).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, WATCH_T, true): return
 	var c254: Node = Game.level.get_node_or_null("Cam254") if is_instance_valid(Game.level) else null   # cam254: wait for its time-sliced pass, leave its pieces out
-	while c254 != null and is_instance_valid(c254) and not c254.done: await get_tree().process_frame
+	while c254 != null and is_instance_valid(c254) and not c254.done:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	cands = cands.filter(func(c): return not is_instance_valid(c[0]) or not (c[0] as Object).has_meta("cam254"))
 	await _merge()
 	if not is_inside_tree(): return
-	await get_tree().process_frame
+	if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	if args.has("--batch-why"): _why()
 
 ## debug: why the meshes that are still separate weren't merged, by area
@@ -356,7 +357,7 @@ func _arrays(m: Mesh, s: int) -> Array:
 	var key := _arr_key(m, s)
 	if _arr_cache.has(key): return _arr_cache[key]
 	var a: Array = (m as PrimitiveMesh).get_mesh_arrays() if m is PrimitiveMesh else m.surface_get_arrays(s)
-	_arr_cache[key] = a
+	if a.size() > Mesh.ARRAY_VERTEX and a[Mesh.ARRAY_VERTEX] is PackedVector3Array: _arr_cache[key] = a   # flake265: never keep an unreadable one
 	return a
 
 ## A group's pieces are kept compact until their batch is built (web: ~13k pieces; one small Array with
@@ -394,8 +395,14 @@ func _fetch(job: Dictionary) -> void:
 		if not is_instance_valid(n) or not (n as Node).is_inside_tree(): ok = false; continue
 		var m := _mesh_of(n)
 		var s: int = g.surf[k]
+		if m == null or s >= m.get_surface_count(): ok = false; continue   # flake265: its mesh changed since it was gathered
 		keys.append(_arr_key(m, s))
-		if ok: parts.append([_arrays(m, s), to_local * _part_xf(g, k), _part_col(g, k)])
+		if ok:
+			var aa := _arrays(m, s)
+			if aa.size() <= Mesh.ARRAY_VERTEX or not (aa[Mesh.ARRAY_VERTEX] is PackedVector3Array):   # flake265: no vertex data to read
+				if log_on: print("[batch] skipped a batch: no vertex data for %s surface %d" % [(n as Node).get_path(), s])
+				ok = false; continue
+			parts.append([aa, to_local * _part_xf(g, k), _part_col(g, k)])
 	job.keys = keys
 	job.parts = parts if ok else []
 
@@ -640,7 +647,7 @@ func _merge() -> void:
 		_tid = WorkerThreadPool.add_group_task(_build_job, jobs.size(), -1, true, "batcher")
 		while not WorkerThreadPool.is_group_task_completed(_tid):
 			if not is_inside_tree(): break     # fix165: a reload took the scene out while the job ran
-			await get_tree().process_frame
+			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 		WorkerThreadPool.wait_for_group_task_completion(_tid)
 		_tid = -1
 		if not is_inside_tree(): return
@@ -650,7 +657,7 @@ func _merge() -> void:
 		for job in jobs:
 			if Time.get_ticks_usec() - slice_t > SLICE_US:
 				if not is_inside_tree(): return   # level freed mid-merge (quit to title)
-				await get_tree().process_frame
+				if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 				if not is_inside_tree(): return
 				slice_t = Time.get_ticks_usec()
 			_upload(job, root, need, gone, st)

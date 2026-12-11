@@ -488,7 +488,7 @@ func _boss_down(z: Dictionary, p: Vector3) -> void:
 	active = false; finished = true
 	Game.complete(z.id); Game.zone_cleared.emit(z.id)
 	if not _s152_off: Game.save()     # story152: the Crane Bot being down was never written to the save
-	await get_tree().create_timer(4.0).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 4.0): return
 	Game.level_complete.emit(Game.data.level)
 	Game.cutscene_started.emit("outro")
 
