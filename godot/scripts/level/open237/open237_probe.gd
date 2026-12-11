@@ -101,7 +101,10 @@ func _process(dt: float) -> void:
 	if strip != "" and _shots.size() < 6 and floori(t / 10.0) > floori(prev / 10.0): _shot()
 	if dt > 0.05 and DisplayServer.get_name() != "headless": stats.hitches += 1; if stats.hitches <= 30: _ev("hitch", "%.0f ms" % (dt * 1000.0))
 	var cam := get_viewport().get_camera_3d()
-	if cam: _cam_min = minf(_cam_min, cam.global_position.distance_to(pl.global_position + Vector3(0, 1.2, 0)))
+	if cam:
+		var cd := cam.global_position.distance_to(pl.global_position + Vector3(0, 1.2, 0))
+		if cd < 0.6 and _cam_min >= 0.6 or cd < _cam_min - 0.1 and cd < 0.6: _ev("camera", "%.2f m from Vesk at %s" % [cd, pl.global_position.snapped(Vector3.ONE * 0.1)])
+		_cam_min = minf(_cam_min, cd)
 	var hull = Game.combat.get("hull") if Game.get("combat") else null
 	if hull != null and int(hull) != _hull:
 		if _hull >= 0: _ev("hull", str(hull))
