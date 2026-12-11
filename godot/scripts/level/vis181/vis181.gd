@@ -20,8 +20,10 @@ func _ready() -> void:
 
 ## the fixes run a few frames after the build: before the static batcher watches and merges the pieces
 func _run_fixes() -> void:
-	while Game.level == null or Game.player == null: await get_tree().process_frame
-	for i in 5: await get_tree().process_frame
+	while Game.level == null or Game.player == null:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+	for i in 5:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	var b := _bent_signs()
 	_signs()
 	if OS.get_cmdline_user_args().has("--vis181-log"): print("[vis181] bent signs ", b)
@@ -54,14 +56,17 @@ func _signs() -> void:
 
 ## dev: `--vis181-hide=a,b` hides every node whose name contains a part (to bisect what draws something)
 func _hide(spec: String) -> void:
-	for i in 30: await get_tree().process_frame
+	for i in 30:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	for part in spec.split(",", false):
 		for n in Game.main.find_children("*" + part + "*", "Node3D", true, false):
 			print("[vis181] hide ", n.get_path()); n.visible = false
 
 func _dump(spec: String) -> void:
-	while Game.level == null or Game.player == null: await get_tree().process_frame
-	for i in 300: await get_tree().process_frame
+	while Game.level == null or Game.player == null:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+	for i in 300:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	for one in spec.split(";", false):
 		var f := one.split_floats(",")
 		var box := AABB(Vector3(f[0], f[1], f[2]), Vector3(f[3] - f[0], f[4] - f[1], f[5] - f[2]))
@@ -101,8 +106,9 @@ func _dump(spec: String) -> void:
 ## dev: `--vis181-bisect=x,y,z,tx,ty,tz[,path]` hides each child of Main/Level (or of the node at `path`) one at a time and prints the
 ## ones whose absence changes the top-centre of the picture (what draws a thing I can see but cannot name)
 func _bisect(spec: String) -> void:
-	while Game.level == null or Game.player == null: await get_tree().process_frame
-	await get_tree().create_timer(10.0).timeout
+	while Game.level == null or Game.player == null:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 10.0): return
 	var f := spec.split(",")
 	var cam := Camera3D.new(); add_child(cam); cam.fov = 65.0; cam.current = true
 	for l in get_tree().root.find_children("*", "CanvasLayer", true, false): l.visible = false
@@ -143,8 +149,9 @@ func _grab() -> Image:
 ## dev: `--vis181-shots=<prefix>:x,y,z,tx,ty,tz;...` like walk154's views but waits 10 s first (so the 3/9 s clean-up passes of
 ## float177 have run) and keeps the player out of the picture
 func _shots(spec: String) -> void:
-	while Game.level == null or Game.player == null: await get_tree().process_frame
-	await get_tree().create_timer(10.0).timeout
+	while Game.level == null or Game.player == null:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 10.0): return
 	var pre := spec.get_slice(":", 0)
 	var cam := Camera3D.new(); add_child(cam); cam.fov = 65.0; cam.current = true
 	for l in get_tree().root.find_children("*", "CanvasLayer", true, false): l.visible = false
@@ -154,15 +161,17 @@ func _shots(spec: String) -> void:
 		cam.global_position = Vector3(f[0], f[1], f[2])
 		Game.player.global_position = Vector3(f[0], f[1] - 40.0, f[2])
 		cam.look_at(Vector3(f[3], f[4], f[5]), Vector3.UP)
-		for i in 10: await get_tree().process_frame
+		for i in 10:
+			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("%s_%d.png" % [pre, n]); n += 1
 	get_tree().quit()
 
 ## dev: `--vis181-labels=A,B` prints the world position and facing of every Label3D whose text contains a part
 func _labels(spec: String) -> void:
-	while Game.level == null or Game.player == null: await get_tree().process_frame
-	await get_tree().create_timer(12.0).timeout
+	while Game.level == null or Game.player == null:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 12.0): return
 	for l in Game.main.find_children("*", "Label3D", true, false):
 		var lb := l as Label3D
 		for part in spec.split(",", false):

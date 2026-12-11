@@ -8,7 +8,8 @@ const C := Vector3(0, 0.7, 28)
 
 func _ready() -> void: _run.call_deferred()
 func _wait(n: int) -> void:
-	for i in n: await get_tree().process_frame
+	for i in n:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 func _snap(scene: String) -> void:
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("%s_%s.png" % [prefix, scene])
@@ -22,7 +23,7 @@ func _run() -> void:
 	var I91 := preload("res://scripts/level/inter91/inter91.gd")
 	for i in 900:
 		if I91.inst != null and I91.inst.stats.ready and Game.player != null: break
-		await get_tree().physics_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	await _wait(30)
 	if OS.get_cmdline_user_args().has("--splash218-probe"):
 		for m in Game.level.find_children("Mesh_0", "MeshInstance3D", true, false):
@@ -46,7 +47,7 @@ func _run() -> void:
 		pl.global_position = C + Vector3(-1.2 + 0.11 * i, 0.0, 2.7)
 		pl.velocity = dir * 14.0; pl.grounded = true; pl.dash_t = 0.1; pl.since_dash = 0.0
 		_look(pl.global_position + Vector3(-1.6, 2.3, 3.6), pl.global_position + Vector3(0.2, 0.9, 0))
-		await get_tree().process_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 		if i == 14: await _snap("run")
 	# land in it
 	pl.velocity = Vector3.ZERO; pl.dash_t = 0.0; pl.since_dash = 9.0

@@ -167,7 +167,7 @@ func _start(e: Dictionary, clip: String, face: float, dur: float, kind: String, 
 		it.h77 = e.hold
 		if clip != "" and it.ap != null and it.ap.has_animation(clip) and it.clip != clip:
 			if e.prev == "": e.prev = String(it.clip)
-			it.clip = clip; it.ap.play(clip, 0.2)
+			it.clip = clip; it.ap.play(clip, 0.2); preload("res://scripts/level/repeat271/repeat271.gd").phase(it.ap, clip)   # repeat271
 	if not act.has(e): act.append(e)
 
 ## the step back from a fight, kept only when there is floor there and nothing in the way
@@ -237,7 +237,7 @@ func _cheer_voice(e: Dictionary) -> void:
 		voice.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
 		add_child(voice)
 	if voice.playing or not preload("res://scripts/level/voice176/voice176.gd").world_ok("citizen", 3.0): return
-	var id: String = ids[randi() % ids.size()]
+	var id: String = preload("res://scripts/level/repeat271/repeat271.gd").pick_line(ids, ids[randi() % ids.size()])   # repeat271
 	voice.stream = load(Snd.vpath(id))
 	voice.volume_db = -3.0; voice.pitch_scale = randf_range(0.97, 1.05)
 	voice.global_position = (e.n as Node3D).global_position + Vector3(0, 1.4, 0)

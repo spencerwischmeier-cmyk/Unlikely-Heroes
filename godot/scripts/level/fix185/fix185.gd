@@ -17,7 +17,8 @@ func _ready() -> void:
 		if a == "--fix185-bldg": _bldg.call_deferred()
 		if a == "--fix185-gantry": _gantry_dump.call_deferred()
 func _bldg() -> void:
-	while Engine.get_process_frames() < 200: await get_tree().process_frame
+	while Engine.get_process_frames() < 200:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	for mi in get_tree().root.find_children("*", "MeshInstance3D", true, false):
 		var m := mi as MeshInstance3D
 		if m.mesh == null or not m.is_visible_in_tree(): continue
@@ -66,10 +67,10 @@ func _enter_tree() -> void:
 func _run() -> void:
 	while Game.level == null or Game.player == null:
 		if not is_inside_tree(): return   # quit221
-		await get_tree().process_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	for i in 30:
 		if not is_inside_tree(): return
-		await get_tree().process_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	if not is_inside_tree() or not is_instance_valid(Game.level): return
 	_gate_closed()
 	# the sign_mounts posts appear on physics frame 2+: keep sweeping for ~8 s
@@ -78,7 +79,7 @@ func _run() -> void:
 		if not is_inside_tree() or Game.level == null or not is_instance_valid(Game.level): return   # quit to title mid-sweep
 		_sweep_posts()
 		_gantry_boards()
-		await get_tree().create_timer(0.5).timeout
+		if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 0.5): return
 		t += 0.5
 
 func _sweep_posts() -> void:
@@ -130,7 +131,8 @@ func _gate_closed() -> void:
 				if s is Dictionary and s.get("label") is Label3D and (s.label as Label3D).text == "GATE CLOSED":
 					s.col = Color(1.0, 0.45, 0.35); (s.label as Label3D).modulate = s.col
 func _gantry_dump() -> void:
-	while Engine.get_process_frames() < 260: await get_tree().process_frame
+	while Engine.get_process_frames() < 260:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	for l in get_tree().root.find_children("*", "Label3D", true, false):
 		var lb := l as Label3D
 		if not (lb.text.begins_with("CHECKPOINT 7") or lb.text.begins_with("GRUDD INDUSTRIES  CRANE") or lb.text.begins_with("DOCK PLAZA") and lb.global_position.x < -3 and lb.global_position.x > -9):

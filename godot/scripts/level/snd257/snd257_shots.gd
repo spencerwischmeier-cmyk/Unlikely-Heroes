@@ -32,7 +32,8 @@ func _v(s: String) -> Vector3:
 	return Vector3(float(f[0]), float(f[1]), float(f[2]))
 
 func _frames(n: int) -> void:
-	for i in n: await get_tree().physics_frame
+	for i in n:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 
 ## distance at which the estimated level (volume + file loudness + inverse distance + linear max-distance fade) reaches -48 dBFS
 func _reach(vol: float, rms: float, unit: float, maxd: float) -> float:
@@ -72,7 +73,8 @@ func _marks(centre: Vector3) -> void:
 	A.queue_free()
 
 func _run() -> void:
-	while Game.player == null or Game.level == null: await get_tree().process_frame
+	while Game.player == null or Game.level == null:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	await _frames(400)
 	for c in get_tree().root.find_children("*", "CanvasLayer", true, false): (c as CanvasLayer).visible = false
 	cam = Camera3D.new(); cam.fov = 62.0; Game.level.add_child(cam); cam.current = true

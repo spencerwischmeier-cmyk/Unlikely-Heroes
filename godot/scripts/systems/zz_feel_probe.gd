@@ -35,8 +35,10 @@ func _ready() -> void:
 	_go.call_deferred()
 
 func _go() -> void:
-	for i in 180: await get_tree().physics_frame
-	while Game.player == null or Game.cam == null: await get_tree().physics_frame
+	for i in 180:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
+	while Game.player == null or Game.cam == null:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	p = Game.player; cam = Game.cam
 	Game.input_locked = false
 	for a in OS.get_cmdline_user_args(): if a.begins_with("--fp-shot="): shot_arg = a.substr(10)
@@ -72,7 +74,7 @@ func _release() -> void:
 func _frames(n: int) -> void:
 	for i in n:
 		if lock_yaw: cam.yaw = yaw0
-		await get_tree().physics_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	if lock_yaw: cam.yaw = yaw0
 
 func _reset(at: Vector3, yaw := 0.0) -> void:
@@ -209,14 +211,15 @@ func _camspots() -> void:
 		p.global_position = c[0]; p.velocity = Vector3.ZERO; p.aim_hold = 0.0
 		cam.yaw = c[1]; cam.pitch = -0.08; cam.look_idle = 9.0
 		cam.snap(p)
-		for i in 20: await get_tree().physics_frame
+		for i in 20:
+			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 		var hid := 0; var inside := 0; var pop := 0.0; var prev_b := -1.0
 		var n := 120
 		var space := p.get_world_3d().direct_space_state
 		for i in n:
 			cam.yaw += TAU / n
 			cam.look_idle = 0.0
-			await get_tree().physics_frame
+			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 			var cp: Vector3 = cam.pitch_node.global_transform * Vector3(0, 0, cam.arm.spring_length)
 			var chest := p.global_position + Vector3(0, 1.1, 0)
 			var rq := PhysicsRayQueryParameters3D.create(cp, chest, 1, [p.get_rid()])
@@ -254,8 +257,9 @@ func _shot() -> void:
 	# turn into the final view the way a mouse would, then hold
 	for i in 30:
 		cam.yaw += 0.02; cam.look_idle = 0.0
-		await get_tree().physics_frame
-	for i in 3: await get_tree().process_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
+	for i in 3:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(parts[2])
 	print("[feel-probe] saved ", parts[2])

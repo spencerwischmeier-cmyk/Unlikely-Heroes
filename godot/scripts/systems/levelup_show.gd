@@ -51,14 +51,14 @@ func _demo(spec: String) -> void:
 	var p := spec.split(":")
 	var id := p[0] if p.size() > 0 else "arc_lancer"
 	var lv := int(p[1]) if p.size() > 1 else 3
-	await get_tree().create_timer(2.0 if hold < 0.0 else 0.3).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 2.0 if hold < 0.0 else 0.3): return
 	while is_inside_tree():
 		if Game.combat and Game.combat.wdata.has(id):
 			Game.combat.wdata[id].xp = 0 if lv <= 1 else int(Game.combat.XP_STEPS[lv - 2])
 			if Game.combat.current != id: Game.combat.equip(id)
 		play(id, lv)
 		if hold >= 0.0: return
-		await get_tree().create_timer(4.0).timeout
+		if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 4.0): return
 
 func _now() -> float:
 	return Time.get_ticks_msec() / 1000.0

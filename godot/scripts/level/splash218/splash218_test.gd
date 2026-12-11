@@ -10,13 +10,14 @@ func _check(n: String, ok: bool) -> void:
 
 func _ready() -> void: _run.call_deferred()
 func _frames(n: int) -> void:
-	for i in n: await get_tree().process_frame
+	for i in n:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 
 func _run() -> void:
 	var I91 := preload("res://scripts/level/inter91/inter91.gd")
 	for i in 900:
 		if I91.inst != null and I91.inst.stats.ready and Game.player != null: break
-		await get_tree().physics_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	await _frames(20)
 	var pl = Game.player
 	pl.set_physics_process(false)
@@ -31,7 +32,7 @@ func _run() -> void:
 	# wading (running across the pool top)
 	for i in 14:
 		pl.global_position = c + Vector3(-2.8 + 0.2 * i, base, 0.2); pl.velocity = Vector3(8, 0, 0); pl.grounded = true; pl.dash_t = 0.0; pl.since_dash = 9.0
-		await get_tree().process_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	_check("wading splashes (%d)" % s.wades, s.wades > 0)
 	# landing
 	var j0: int = s.jumps
@@ -68,7 +69,7 @@ func _run() -> void:
 	var t1: int = s.wades + s.jumps + s.swings
 	for i in 10:
 		pl.global_position = c + Vector3(4.5, 0.0, 0.2 * i); pl.velocity = Vector3(8, 0, 0); pl.grounded = true
-		await get_tree().process_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	_check("walking round the rim on the floor stays dry", s.wades + s.jumps + s.swings == t1)
 	# the pool is a real basin: Vesk stands on the floor 0.7 up (not the old 1.15 slab) and can jump out over the rim
 	await _frames(2)
@@ -86,7 +87,7 @@ func _run() -> void:
 	pl.velocity = Vector3(5.5, 9.4, 0.0); pl.grounded = false
 	var top := 0.0
 	for i in 40:
-		await get_tree().physics_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 		top = maxf(top, pl.global_position.y)
 		pl.velocity.x = maxf(pl.velocity.x, 4.0)
 	var rr := Vector2(pl.global_position.x - c.x, pl.global_position.z - c.z).length()

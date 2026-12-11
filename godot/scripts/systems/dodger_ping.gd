@@ -490,14 +490,16 @@ func _selftest() -> void:
 	var save_path := ProjectSettings.globalize_path(Game.SAVE_PATH)
 	var had_save := FileAccess.file_exists(Game.SAVE_PATH)
 	var save_txt := FileAccess.get_file_as_string(Game.SAVE_PATH) if had_save else ""
-	while Game.player == null or Game.main == null: await get_tree().process_frame
-	for i in 30: await get_tree().physics_frame
+	while Game.player == null or Game.main == null:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+	for i in 30:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	# skip any cutscene / wait out locks (intro, title) so input reaches the ping
 	var cs: Node = Game.main.get_node_or_null("Cutscenes")
 	var wait := 0.0
 	while (Game.input_locked or (cs and cs.get("playing") != "")) and wait < 60.0:
 		if cs and cs.get("playing") != "" and cs.has_method("_skip"): cs._skip()
-		await get_tree().create_timer(0.25).timeout
+		if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 0.25): return
 		wait += 0.25
 	if Game.input_locked: Game.input_locked = false
 	var fails := []
@@ -510,7 +512,7 @@ func _selftest() -> void:
 	Game.data.collected.erase(HINT_KEY)
 	Game.data.completed["%s:plaza" % Game.data.level] = true    # (the teaching director holds it until the plaza is won)
 	for i in 100:   # the tutorial waits ~5 s, and for a quiet moment in the voice channel
-		await get_tree().create_timer(0.25).timeout
+		if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 0.25): return
 		if Game.data.collected.get(HINT_KEY, false): break
 	if not is_unlocked(): fails.append("not unlocked after launch")
 	if not Game.data.collected.get(HINT_KEY, false): fails.append("no tutorial")
@@ -529,13 +531,13 @@ func _selftest() -> void:
 	var f := Vector3(sin(p.face_yaw), 0, cos(p.face_yaw))
 	var h: Node3D = Game.main.spawn_bot("hornet", p.global_position + f * 9.0)
 	var ro: Node3D = Game.main.spawn_bot("roller", p.global_position + f * 12.0 + Vector3(-f.z, 0, f.x) * 3.0)
-	await get_tree().create_timer(2.5).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 2.5): return
 	charge = MAX
 	var u0 := uses
 	var e := InputEventAction.new(); e.action = ACTION; e.pressed = true; e.strength = 1.0
 	Input.parse_input_event(e)
-	await get_tree().process_frame
-	await get_tree().process_frame
+	if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+	if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	var e2 := InputEventAction.new(); e2.action = ACTION; e2.pressed = false
 	Input.parse_input_event(e2)
 	if uses != u0 + 1: fails.append("button press did not ping (uses %d)" % uses)
@@ -557,7 +559,7 @@ func _selftest() -> void:
 	print("[ping-test] reveals=%d" % reveals.size())
 	probe.queue_free()
 	# the trail: pretend Vesk has wandered
-	await get_tree().create_timer(0.5).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 0.5): return
 	if _objective() != null:
 		stall_t = STALL_T + 1.0; charge = MAX
 		try_ping()
@@ -576,7 +578,7 @@ func _selftest() -> void:
 			try_ping()
 			if not reveals.any(func(r): return r.icon == "shop"): fails.append("Gizmart not revealed by the ping")
 			print("[ping-test] gizmart pins=%d" % reveals.filter(func(r): return r.icon == "shop").size())
-	await get_tree().create_timer(1.0).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 1.0): return
 	# put the save back as it was (the tutorial hint and charge gains wrote it)
 	if had_save:
 		var fw := FileAccess.open(Game.SAVE_PATH, FileAccess.WRITE)

@@ -663,7 +663,7 @@ func _print_state() -> void:
 
 # ------------------------------------------------------------------ self test
 func _self_test() -> void:
-	await get_tree().create_timer(1.5).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 1.5): return
 	var ok := true
 	if not _level_ok(): print("[audio-test] FAIL no level"); get_tree().quit(1); return
 	Snd.music("skyharbor", 0.5)
@@ -677,28 +677,29 @@ func _self_test() -> void:
 	for k in expect:
 		if not spots.has(k): continue
 		Game.player.global_position = spots[k][0]; Game.player.velocity = Vector3.ZERO
-		for i in 30: await get_tree().process_frame
-		await get_tree().create_timer(1.3).timeout
+		for i in 30:
+			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+		if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 1.3): return
 		var good: bool = area == expect[k]
 		ok = ok and good
 		print("[audio-test] %s spot=%s area=%s island=%s surface=%s track=%s %s" % ["PASS" if good else "FAIL", k, area, cur_island, surface(), Snd.track, _beds_str()])
 	# combat: a bot next to the hero should bring in the combat track, and its death let it go
 	Game.player.global_position = spots.plaza[0]
 	Game.input_locked = false   # a headless run can still be inside the opening cutscene's lock
-	await get_tree().create_timer(1.0).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 1.0): return
 	var bot: Node = Game.main.spawn_bot("roller", spots.plaza[0] + Vector3(6, 0, 0), Game.level.islands.plaza)
-	await get_tree().create_timer(1.5).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 1.5): return
 	var c_ok := combat and Snd.track.begins_with("combat_")
 	print("[audio-test] %s combat on: combat=%s track=%s" % ["PASS" if c_ok else "FAIL", combat, Snd.track])
 	ok = ok and c_ok
 	if is_instance_valid(bot) and bot.has_method("die"): bot.die(true)
 	elif is_instance_valid(bot): bot.queue_free()
-	await get_tree().create_timer(6.5).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 6.5): return
 	var e_ok := not combat and Snd.track == "area_plaza"
 	print("[audio-test] %s combat off: combat=%s track=%s" % ["PASS" if e_ok else "FAIL", combat, Snd.track])
 	ok = ok and e_ok
 	Game.boss_started.emit("TEST"); Snd.music("boss", 0.5)
-	await get_tree().create_timer(0.5).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 0.5): return
 	Game.boss_health.emit("TEST", 0.45)
 	var b_ok := Snd.track == "boss_b"
 	print("[audio-test] %s boss phase two: track=%s" % ["PASS" if b_ok else "FAIL", Snd.track])
@@ -712,7 +713,7 @@ func _self_test() -> void:
 	var gz: Node = Game.main.get_node_or_null("Gizmart")
 	if gz and gz.get("kiosks") != null and gz.kiosks.size() > 0 and gz.has_method("_open"):
 		gz._open(0, false)
-		await get_tree().create_timer(0.6).timeout
+		if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 0.6): return
 		var s_ok := Snd.track == "shop"
 		print("[audio-test] %s shop music: track=%s" % ["PASS" if s_ok else "FAIL", Snd.track])
 		ok = ok and s_ok
@@ -748,7 +749,7 @@ func _mix63_cap() -> void:
 
 ## Debug: record the Master mix of a scripted scene (explore, fight, a voice line) to a wav, for level checks.
 func _mix_capture(path: String) -> void:
-	await get_tree().create_timer(1.0).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 1.0): return
 	var rec := AudioEffectRecord.new()
 	AudioServer.add_bus_effect(0, rec)
 	var spots: Dictionary = Game.level.debug_spots
@@ -761,22 +762,22 @@ func _mix_capture(path: String) -> void:
 		print("[audio-mix] t=%.1f track=%s vol=%.1f duck=%.2f sting=%.2f voice=%s area=%s" % [(Time.get_ticks_msec() - t0) / 1000.0, Snd.track,
 			tp.volume_db if tp else -99.0, Snd.duck, Snd.sting_duck, Snd.voice_player != null and Snd.voice_player.playing, area])
 	var tm := Timer.new(); tm.wait_time = 1.0; tm.autostart = true; add_child(tm); tm.timeout.connect(logger)
-	await get_tree().create_timer(8.0).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 8.0): return
 	var pp: Vector3 = Game.player.global_position
 	for i in 3: Game.main.spawn_bot("roller", pp + Vector3(5 + i * 2, 0, 4), Game.level.islands.plaza)
-	await get_tree().create_timer(2.0).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 2.0): return
 	for i in 24:
 		Snd.play("blaster", -9, 0.07, 0.0)
 		if i % 6 == 5: Snd.at("explode_small", pp + Vector3(6, 0.5, 4), 0.0)
 		if i % 4 == 0: Snd.at("bolt_hit", pp + Vector3(6, 0.5, 4), -6)
 		if i % 5 == 0: Snd.play("step_metal", -12, 0.12)
-		await get_tree().create_timer(0.15).timeout
+		if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 0.15): return
 	Snd.at("explode_big", pp + Vector3(5, 0.5, 5), -1)
 	Snd.play("hurt", -2)
 	Game.say("dock_intro_1", true)
-	await get_tree().create_timer(6.0).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 6.0): return
 	for b in get_tree().get_nodes_in_group("bots"): if is_instance_valid(b): b.queue_free()
-	await get_tree().create_timer(9.0).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 9.0): return
 	rec.set_recording_active(false)
 	var w := rec.get_recording()
 	if w: w.save_to_wav(path); print("[audio-mix] saved ", path, " ", w.get_length())
@@ -785,7 +786,7 @@ func _mix_capture(path: String) -> void:
 
 ## Debug: record 8 s of the mix at each debug spot to <dir>/tour_<spot>.wav (level checks per area).
 func _tour(dir: String) -> void:
-	await get_tree().create_timer(1.0).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 1.0): return
 	var rec := AudioEffectRecord.new()
 	AudioServer.add_bus_effect(0, rec)
 	for a in OS.get_cmdline_user_args():
@@ -795,9 +796,9 @@ func _tour(dir: String) -> void:
 	for k in ["start", "plaza", "docks", "pier_c", "terrace", "gardens", "gallery", "dish", "yard", "arena"]:
 		if not spots.has(k): continue
 		Game.player.global_position = spots[k][0]; Game.player.velocity = Vector3.ZERO
-		await get_tree().create_timer(4.0).timeout
+		if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 4.0): return
 		rec.set_recording_active(true)
-		await get_tree().create_timer(8.0).timeout
+		if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 8.0): return
 		rec.set_recording_active(false)
 		var w := rec.get_recording()
 		if w: w.save_to_wav("%s/tour_%s.wav" % [dir, k])

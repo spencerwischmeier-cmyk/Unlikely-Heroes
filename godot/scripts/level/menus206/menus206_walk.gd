@@ -25,10 +25,11 @@ func check(what: String, ok: bool, extra := "") -> void:
 	print("[m206] %s %s%s" % ["PASS" if ok else "FAIL", what, ("  (" + extra + ")") if extra != "" else ""])
 
 func frames(n := 2) -> void:
-	for i in n: await get_tree().process_frame
+	for i in n:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 
 func secs(s: float) -> void:
-	await get_tree().create_timer(s, true, false, true).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, s, true, false, true): return
 
 func fo() -> Control:
 	return get_viewport().gui_get_focus_owner()

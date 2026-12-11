@@ -39,7 +39,7 @@ static func emissive_mats(n: Node) -> Array:
 	return out.filter(func(m): return (m as StandardMaterial3D).emission_enabled and (m as StandardMaterial3D).emission_energy_multiplier > 0.05)
 
 func _run() -> void:
-	await get_tree().create_timer(4.0).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 4.0): return
 	L = Game.main
 	var stops: Array = []
 	for z in Game.level.zones: stops.append([String(z.id), Vector3(z.rect.get_center().x, float(z.get("y", 0.0)) + 0.3, z.rect.get_center().y)])
@@ -48,7 +48,7 @@ func _run() -> void:
 	for s in stops:
 		var p: Vector3 = s[1]
 		Game.player.global_position = p; Game.player.velocity = Vector3.ZERO
-		await get_tree().create_timer(2.0).timeout
+		if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 2.0): return
 		# collect
 		var items: Array = []   # [kind, key, node, getter]
 		for l in L.find_children("*", "Light3D", true, false):
@@ -81,7 +81,7 @@ func _run() -> void:
 				else:
 					var m: StandardMaterial3D = it[1]
 					series[k].append(m.emission_energy_multiplier * (m.emission.r + m.emission.g + m.emission.b))
-			await get_tree().create_timer(1.0 / HZ).timeout
+			if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 1.0 / HZ): return
 		var still := 0; var moving := 0; var sync := 0
 		var moving_idx: Array = []
 		for k in items.size():

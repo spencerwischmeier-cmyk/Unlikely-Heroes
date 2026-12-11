@@ -13,7 +13,8 @@ func _ready() -> void:
 	if OS.get_cmdline_user_args().has("--cam220-sweep"): _go.call_deferred()
 
 func _go() -> void:
-	for i in 240: await get_tree().process_frame
+	for i in 240:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--cam220-who="):
 			for pth in a.substr(13).split(";"): _who(pth)
@@ -33,7 +34,7 @@ func _go() -> void:
 		print("[cam220-sweep] no rect for ", zone); get_tree().quit(); return
 	var y0: float = pl.global_position.y if is_nan(zy) else zy
 	pl.set_physics_process(false); Game.input_locked = true
-	await get_tree().physics_frame
+	if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	var space: PhysicsDirectSpaceState3D = pl.get_world_3d().direct_space_state
 	var step := 2.5
 	for a in OS.get_cmdline_user_args(): if a.begins_with("--cam220-step="): step = float(a.substr(14))
@@ -64,8 +65,8 @@ func _go() -> void:
 				cam.snap(pl)
 				for i in 30: cam.update(1.0 / 60.0, pl)
 				cam.camera.global_position = cam.pitch_node.global_transform * Vector3(0, 0, cam.arm.spring_length)
-				await get_tree().process_frame
-				await get_tree().process_frame
+				if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+				if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 				var m: Dictionary = pr._measure(cam, pl)
 				total += 1
 				if m.lens.y < pos.y + 0.55 and cam.arm.spring_length > 1.5: lowc += 1

@@ -26,7 +26,7 @@ func _walk(pts: Array, secs: float) -> void:
 		var i := mini(int(f), pts.size() - 2)
 		Game.player.global_position = (pts[i] as Vector3).lerp(pts[i + 1], f - i)
 		Game.player.velocity = Vector3.ZERO
-		await get_tree().create_timer(0.25).timeout
+		if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 0.25): return
 		t += 0.25
 
 var _sil := ""; var _silt := 0.0
@@ -68,7 +68,7 @@ func _beds_near(sound: String) -> Vector3:
 func _run() -> void:
 	var parts := _arg.split("=", true, 1)
 	var what := parts[0].split(":")[0]; var path := parts[1] if parts.size() > 1 else "/tmp/mix63.wav"
-	await get_tree().create_timer(1.0).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 1.0): return
 	Game.input_locked = false
 	seed(63)   # the same random one-shots every run, so before/after compare
 	var sp: Dictionary = Game.level.debug_spots
@@ -87,7 +87,7 @@ func _run() -> void:
 		"stack":
 			var c := _beds_near("plaza_crowd"); Game.player.global_position = c if c != Vector3.ZERO else P
 		_: Game.player.global_position = P
-	await get_tree().create_timer(5.0).timeout   # beds fade in
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 5.0): return   # beds fade in
 	rec.set_recording_active(true); t0 = Time.get_ticks_msec()
 	var pp: Vector3 = Game.player.global_position
 	match what:
@@ -103,7 +103,7 @@ func _run() -> void:
 		"fight":
 			Snd.music("combat_a", 0.5)
 			for i in 3: Game.main.spawn_bot("roller", pp + Vector3(5 + i * 2, 0, 4), Game.level.islands.plaza)
-			await get_tree().create_timer(1.0).timeout
+			if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 1.0): return
 			for i in 40:
 				Snd.play("blaster", -9, 0.07, 0.0)
 				if i % 2 == 0: Snd.at("blaster", pp + Vector3(7, 1, 3), -6, 0.07, 0.0)
@@ -112,8 +112,8 @@ func _run() -> void:
 				if i % 5 == 0: Snd.play("step_metal", -12, 0.12)
 				if i % 9 == 8: Snd.at("explode_big", pp + Vector3(5, 0.5, 5), -1)
 				if i == 30: Snd.play("hurt", -2); Game.say("dock_intro_1", true)
-				await get_tree().create_timer(0.15).timeout
-			await get_tree().create_timer(6.0).timeout
+				if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 0.15): return
+			if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 6.0): return
 			for b in get_tree().get_nodes_in_group("bots"): if is_instance_valid(b): b.queue_free()
 		"banter":
 			await _walk([P, P + Vector3(2, 0, 1)], 4.0)
@@ -121,16 +121,16 @@ func _run() -> void:
 			Game.complete("dodger_launch")
 			for k in 2:
 				ok = preload("res://scripts/systems/lines61.gd").say("idle", {"area": "plaza", "force": true}) or ok
-				await get_tree().create_timer(16.0).timeout
+				if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 16.0): return
 			print("[mix63] banter accepted=", ok)
 		"cutscene":
 			Game.input_locked = true; Game.cutscene_started.emit("broadcast"); Snd.music("cut_broadcast", 0.5)
-			await get_tree().create_timer(3.0).timeout
+			if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 3.0): return
 			Game.say("cs_bc_grudd_1", true); await get_tree().create_timer(6.0).timeout
 			Game.say("cs_bc_dodger_1", true); await get_tree().create_timer(6.0).timeout
 			Game.input_locked = false
 	if _arg.contains("list"): _dump()
-	await get_tree().create_timer(2.0).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 2.0): return
 	rec.set_recording_active(false)
 	var w := rec.get_recording()
 	if w: w.save_to_wav(path); print("[mix63] saved ", path, " ", w.get_length(), " wall=", (Time.get_ticks_msec() - t0) / 1000.0)

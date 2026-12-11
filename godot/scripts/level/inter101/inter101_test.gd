@@ -13,7 +13,8 @@ func _ready() -> void:
 	_run.call_deferred()
 
 func _frames(n: int) -> void:
-	for i in n: await get_tree().process_frame
+	for i in n:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 
 ## wait (in rendered frames) until `cond` holds, giving up after `secs` of wall time. The effects settle on frame delta
 ## (real seconds), so a fixed frame count is wrong at both extremes: too short when frames are fast, too long under load.
@@ -40,11 +41,11 @@ func _land(at: Vector3) -> void:
 func _run() -> void:
 	for i in 900:
 		if R.stats.ready: break
-		await get_tree().physics_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	var s: Dictionary = R.stats
 	for i in 600:
 		if not R._gulls.is_empty(): break
-		await get_tree().physics_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	print("[inter101-test] ", s)
 	_check("found %d flock gulls, %d crates" % [s.flocks, s.crates], s.ready and s.flocks >= 3 and s.crates >= 1)
 	_check("no collision under it", R.find_children("*", "CollisionObject3D", true, false).is_empty())

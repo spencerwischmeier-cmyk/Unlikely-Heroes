@@ -13,12 +13,13 @@ func _ready() -> void:
 	_run.call_deferred()
 
 func _frames(n: int) -> void:
-	for i in n: await get_tree().process_frame
+	for i in n:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 
 func _run() -> void:
 	for i in 600:
 		if E.stats.ready: break
-		await get_tree().physics_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	_check("placed %d moments (%d skipped)" % [E.stats.placed, E.stats.skipped], E.stats.placed == 7 and E.stats.ready)
 	var solid := 0
 	for c in E.find_children("*", "CollisionObject3D", true, false):
@@ -43,7 +44,7 @@ func _run() -> void:
 		pl.global_position = (m.pos as Vector3) + Vector3(0, 0.1, 8)
 		_check("%s: target is in targets + crate, layer 4 only" % id, h.is_in_group("targets") and h.is_in_group("crate") and (h as CollisionObject3D).collision_layer == 4)
 		_check("%s: damage() answers" % id, h.damage(1.0, h.global_position, Vector3.FORWARD))
-	await get_tree().create_timer(1.6).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 1.6): return
 	_check("fruit: net dropped, fruit scattered", (M.fruit.load as Node3D).position.y < -1.5 and E.get_child_count() >= 8)
 	_check("valve: jet on", (M.valve.jet as CPUParticles3D).emitting and (M.valve.pool as Node3D).visible)
 	_check("bell: tug answers", (M.bell.tug as Node3D).visible)
@@ -51,9 +52,9 @@ func _run() -> void:
 	# the lamp cascade runs on frame time: poll (up to 15 s wall) so a loaded box does not fail it
 	var t0 := Time.get_ticks_msec()
 	while Time.get_ticks_msec() - t0 < 15000 and not (M.lamps.lit == (M.lamps.lamps as Array).size() and M.lamps.lit >= 4):
-		await get_tree().process_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	if Time.get_ticks_msec() - t0 < 3500:
-		await get_tree().create_timer(3.5 - (Time.get_ticks_msec() - t0) / 1000.0).timeout
+		if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 3.5 - (Time.get_ticks_msec() - t0) / 1000.0): return
 	_check("lamps: all %d lit" % (M.lamps.lamps as Array).size(), M.lamps.lit == (M.lamps.lamps as Array).size() and M.lamps.lit >= 4)
 	# slam beside the hoist
 	var lf: Dictionary = M.lift
@@ -62,7 +63,7 @@ func _run() -> void:
 	pl.grounded = false; pl.slam = 2
 	await _frames(2)
 	pl.slam = 0; pl.grounded = true
-	await get_tree().create_timer(3.5).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 3.5): return
 	_check("lift: unjammed, the worker rides up", (lf.car as Node3D).position.y > 3.0 and (lf.worker as Node3D).visible and absf((lf.car as Node3D).rotation.z) < 0.01)
 	# a dash past the pinwheels
 	var pw: Dictionary = M.pinwheel
@@ -72,7 +73,7 @@ func _run() -> void:
 	for i in 30:
 		pl.global_position += dir * 0.2
 		pl.velocity = dir * 16.0; pl.dash_t = 0.1; pl.since_dash = 0.0; pl.grounded = true
-		await get_tree().process_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 		if pw.spin_t > 0.0: break
 	pl.dash_t = 0.0; pl.velocity = Vector3.ZERO
 	var w0: float = (pw.rotors[0].n as Node3D).rotation.z
@@ -87,7 +88,7 @@ func _run() -> void:
 	(M.bell.hit as Node3D).set("dead", false)
 	M.bell.cd = 0.0
 	(M.bell.hit as Node3D).call("damage", 1.0, Vector3.ZERO, Vector3.FORWARD)
-	await get_tree().create_timer(2.5).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 2.5): return
 	_check("tips are once only", E.stats.get("paid", 0) == before)
 	print("[event78-test] %s" % ("ALL PASS" if _fails == 0 else "%d FAILED" % _fails))
 	get_tree().quit(1 if _fails > 0 else 0)

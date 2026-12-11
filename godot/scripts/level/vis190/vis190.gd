@@ -20,9 +20,11 @@ func build(level) -> void:
 	var args := OS.get_cmdline_user_args()
 	if not args.has("--no-vis190-cargo"): _cargo()
 	if not args.has("--no-vis190-spikes"):
-		while Game.level == null or Game.player == null: await get_tree().process_frame
-		for i in 12: await get_tree().process_frame       # after chunka's pass (it hides the bits poking through decks)
-		await get_tree().physics_frame
+		while Game.level == null or Game.player == null:
+			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+		for i in 12:   # after chunka's pass (it hides the bits poking through decks)
+			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 		_spikes()
 	print("[vis190] ", stats)
 

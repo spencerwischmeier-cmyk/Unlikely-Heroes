@@ -80,7 +80,7 @@ func _exit_tree() -> void:
 			"LARGE" if st[0] else "NORMAL", "SOLID" if st[1] else "SOFT", n_lines, n_over, worst, n_backed])
 
 func _shots() -> void:
-	await get_tree().create_timer(0.4).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 0.4): return
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(shot + "backing.png")
 	var keep := shot; shot = ""; set_process(false); back.color.a = 0.0; shot_path_b = keep + "before.png"

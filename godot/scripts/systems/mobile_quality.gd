@@ -38,7 +38,7 @@ func _ready() -> void:
 	if tier == "pc": tier = "web"   # compatibility renderer forced on a PC: treat like a desktop browser
 	_environment()
 	_view()
-	await get_tree().process_frame
+	if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	_sweep(Game.level if Game.level else get_parent())
 	# things built after the level (cutscene sets, bosses, effects) get the same treatment
 	get_tree().node_added.connect(_on_node_added)

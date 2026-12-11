@@ -19,7 +19,8 @@ func _process(_dt: float) -> void:
 	set_process(false)
 	_run(game)
 func _frames(n: int) -> void:
-	for i in n: await get_tree().process_frame
+	for i in n:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 func _run(game: Node) -> void:
 	var parts := prefix.split(",only=")
 	var pre := parts[0]

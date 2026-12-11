@@ -156,8 +156,9 @@ static func started(menus: Node, continue_game: bool) -> void:
 
 static func _resume_late(st: Node, cut: String) -> void:
 	# (the story's start() waits for the opening to end before it resumes: wait for it too)
-	while st.index < 0 or (Game.main.get_node_or_null("Cutscenes") != null and str(Game.main.get_node("Cutscenes").get("playing")) == "intro"):
+	while is_instance_valid(st) and st.is_inside_tree() and (st.index < 0 or (Game.main.get_node_or_null("Cutscenes") != null and str(Game.main.get_node("Cutscenes").get("playing")) == "intro")):
 		await st.get_tree().process_frame
+	if not is_instance_valid(st) or not st.is_inside_tree(): return   # soak258: quit to title again before the story began (the old story is gone)
 	var zs: Array = st.zones
 	var bi := -1
 	for i in zs.size(): if zs[i].get("kind", "") == "boss": bi = i

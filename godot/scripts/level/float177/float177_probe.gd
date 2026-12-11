@@ -13,7 +13,7 @@ func _ready() -> void:
 	_run()
 
 func _wait(s: float) -> void:
-	await get_tree().create_timer(s).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, s): return
 
 func _aabb(m: MeshInstance3D) -> AABB:
 	return m.global_transform * m.get_aabb()
@@ -80,7 +80,7 @@ func _run() -> void:
 		var it: Dictionary = all[i]
 		var bb: AABB = boxes[i]
 		cnt += 1
-		if cnt % 400 == 0: await get_tree().process_frame
+		if (cnt % 400 == 0) and not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 		var sz := bb.size
 		var ls: Vector3 = (it.lb as AABB).size * (it.xf as Transform3D).basis.get_scale().abs()
 		var sorted := [ls.x, ls.y, ls.z]; sorted.sort()

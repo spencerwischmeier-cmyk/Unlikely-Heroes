@@ -193,7 +193,7 @@ func _run_test() -> void:
 	var check := func(name_: String, ok: bool) -> void:
 		print("[lock-test] %s %s" % ["PASS" if ok else "FAIL", name_])
 		if not ok: _fails += 1
-	await get_tree().create_timer(1.5).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 1.5): return
 	var lk := find("sky_vault")
 	var col := get_parent().get_node_or_null("Collectibles")
 	var page_out := func() -> bool:
@@ -208,7 +208,7 @@ func _run_test() -> void:
 	if lk.is_empty():
 		get_tree().quit(1); return
 	Game.reset_data(); reload_from_save()
-	await get_tree().physics_frame
+	if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	check.call("level 1: vault shut, door blocks, page not out", not GL.is_open("sky_vault") and blocked.call() and not page_out.call())
 	check.call("no Pulse Key in level 1", not Game.has("pulse_key"))
 	# walk Vesk up to it: Dodger quips, it stays shut
@@ -218,35 +218,36 @@ func _run_test() -> void:
 	if "velocity" in p: p.velocity = Vector3.ZERO
 	var q0 := quips_said
 	for i in 200:
-		await get_tree().process_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 		if quips_said > q0: break
 	check.call("Dodger quips on approach", quips_said > q0)
-	await get_tree().create_timer(0.5).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 0.5): return
 	check.call("still shut after the approach", not GL.is_open("sky_vault") and blocked.call())
 	check.call("try_open without the gadget fails", not try_open("sky_vault") and not GL.is_open("sky_vault"))
 	# the debug unlock
 	p.global_position = (lk.node as Node3D).global_position + front * 30.0 + Vector3(0, 0.2, 0)
 	check.call("debug_unlock opens it", debug_unlock("sky_vault") and GL.is_open("sky_vault"))
-	await get_tree().physics_frame
+	if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	check.call("open: door colliders off, page out", not blocked.call() and page_out.call())
 	var leaf := Kit.find_part(lk.door, "door")
-	await get_tree().create_timer(2.5).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 2.5): return
 	check.call("door leaf swung open", leaf == null or absf(leaf.rotation.y - float(leaf.get_meta("shut_yaw", 0.0))) > 1.5)
 	# save and load
 	Game.save()
 	var txt := FileAccess.get_file_as_string(Game.SAVE_PATH)
 	check.call("save file holds the lock", txt.contains("skyharbor:sky_vault"))
 	Game.reset_data(); reload_from_save()
-	await get_tree().physics_frame
+	if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	check.call("blank save: shut again, page back in", not GL.is_open("sky_vault") and blocked.call() and not page_out.call())
 	Game.load_save(); reload_from_save()
-	await get_tree().physics_frame
+	if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	check.call("load: open again, page out", GL.is_open("sky_vault") and not blocked.call() and page_out.call())
 	# a later gadget opens it on approach
 	Game.reset_data(); reload_from_save()
 	Game.data.unlocked["pulse_key"] = true
 	p.global_position = (lk.node as Node3D).global_position + front * 3.0 + Vector3(0, 0.2, 0)
-	for i in 30: await get_tree().process_frame
+	for i in 30:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	check.call("with the gadget it opens on approach", GL.is_open("sky_vault"))
 	Game.reset_data(); Game.reset_save()
 	print("[lock-test] %s (%d failed)" % ["ALL PASS" if _fails == 0 else "FAILED", _fails])

@@ -21,8 +21,10 @@ func _off(k: String) -> bool:
 	return OS.get_cmdline_user_args().has("--no-chunka-" + k)
 
 func _run() -> void:
-	while Game.level == null or Game.player == null: await get_tree().process_frame
-	for i in 5: await get_tree().process_frame
+	while Game.level == null or Game.player == null:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+	for i in 5:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	if not _off("roof"): _roof()
 	if not _off("cone"): _cone()
 	if not _off("poke"): _poke()

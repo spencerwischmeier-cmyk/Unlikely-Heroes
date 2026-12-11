@@ -401,9 +401,9 @@ func _go_valve(m: Dictionary) -> void:
 	snd(S83.pre("s83_valve_burst", ["fountain", "plaza_fountain"]), R.global_position + Vector3(0, 1.5, 0), -4, 1.0)
 	cheer(R.global_position, 12.0)
 	pay("valve", R.global_position + Vector3(0, 2.0, 0), 1, "THE FOUNTAIN'S BACK ON!" if full else "A SPLUTTER OF WATER!")
-	await get_tree().create_timer(10.0 if full else 4.0).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 10.0 if full else 4.0): return
 	if is_instance_valid(jet): jet.emitting = false
-	await get_tree().create_timer(1.2).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 1.2): return
 	if is_instance_valid(m.pool): (m.pool as Node3D).visible = false
 
 func _go_bell(m: Dictionary) -> void:
@@ -415,7 +415,7 @@ func _go_bell(m: Dictionary) -> void:
 	snd(["os_bell"], bp, -2, 0.2)
 	FX.sparks(bp, Color(1.0, 0.9, 0.5), 6, 3.0)
 	_lock(m, 4.0)
-	await get_tree().create_timer(0.9).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 0.9): return
 	if not is_instance_valid(R): return
 	var tug: Node3D = m.tug
 	var spot := _tug_spot(R)
@@ -429,7 +429,7 @@ func _go_bell(m: Dictionary) -> void:
 	for i in 4:
 		FX.puff(tug.global_position + Vector3(0.2, -1.0, 0), Color(0.95, 0.95, 1.0))
 		flame.scale = Vector3(1.0, 0.7 + 0.5 * float(i % 2), 1.0)
-		await get_tree().create_timer(0.3).timeout
+		if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 0.3): return
 		if not is_instance_valid(R): return
 	FX.puff(tug.global_position + Vector3(-0.3, 1.9, 0), Color(0.95, 0.95, 1.0))
 	var bob := create_tween().set_loops(3)
@@ -539,12 +539,12 @@ func _go_lamps(m: Dictionary) -> void:
 	var on := mat(Color(1.0, 0.85, 0.5), 2.6, 0.3); var off := mat(Color(0.28, 0.3, 0.34), 0.0, 0.3)
 	var lamps: Array = m.lamps
 	for i in lamps.size():
-		await get_tree().create_timer(0.45).timeout
+		if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 0.45): return
 		if not is_instance_valid(R): return
 		var h := lamps[i] as MeshInstance3D
 		for fl in [true, false, true, false, true]:
 			h.material_override = on if fl else off
-			await get_tree().create_timer(0.07).timeout
+			if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 0.07): return
 		snd(S83.pre("s83_lamp_on", ["os_chime", "armor_tink"]), h.global_position, -7, 0.1)
 		m.lit = i + 1
 	m.fired = true

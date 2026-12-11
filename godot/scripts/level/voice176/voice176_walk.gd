@@ -23,7 +23,7 @@ func _process(dt: float) -> void:
 	if t0 == 0.0 and started: return
 	if not started:
 		started = true
-		await get_tree().create_timer(4.0).timeout
+		if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 4.0): return
 		t0 = V.now()
 		var r: Rect2 = Game.level.islands.plaza
 		var c := r.get_center(); var hx := r.size.x * 0.3; var hz := r.size.y * 0.3
@@ -51,7 +51,7 @@ func _process(dt: float) -> void:
 
 ## 0.7 s into each cast line: where the buses sit (dB), once the dip has settled
 func _on_line(id: String, who: String, _t: String) -> void:
-	await get_tree().create_timer(0.7).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 0.7): return
 	if Snd.voice_player == null or not Snd.talking(): return
 	var d := []
 	for b in ["Music", "SFX", "Amb", "World"]:

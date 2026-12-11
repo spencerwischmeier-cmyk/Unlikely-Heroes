@@ -37,11 +37,11 @@ func _ok(name: String, ok: bool, extra := "") -> bool:
 func _frames(n: int) -> void:
 	for i in n:
 		if not is_inside_tree(): return
-		await get_tree().physics_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 
 func _secs(s: float) -> void:
 	if not is_inside_tree(): return
-	await get_tree().create_timer(s, true, false, true).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, s, true, false, true): return
 
 func _wait_until(c: Callable, secs: float) -> bool:
 	var t := 0.0     # (game time: a slow headless box runs the physics slower than the clock)
@@ -66,11 +66,12 @@ func _cases() -> Array:
 
 func _run() -> void:
 	while not is_inside_tree() or Game.level == null or Game.player == null or Game.story == null or Game.main == null or Game.main.get_node_or_null("Menus") == null:
-		await get_tree().process_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	if Game.SAVE_PATH == "user://save.json": Game.SAVE_PATH = "user://save207_test.json"
 	if not Game.has_meta(KEY): Game.set_meta(KEY, { i = 0, step = "setup", fails = 0, failed = [], t0 = Time.get_ticks_msec(), snap = {} })
 	st = Game.get_meta(KEY)
-	for i in 20: await get_tree().process_frame
+	for i in 20:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	var cs := _cases()
 	if int(st.i) >= cs.size(): _finish(); return
 	st.cur = cs[int(st.i)]
@@ -110,7 +111,7 @@ func _reload(hard: bool) -> void:
 		for n in Snd.loops: Snd.loop(n, false)
 	preload("res://scripts/level/story152/story152.gd").drop_old_links()     # (as Quit to Title does: the old scene's autoload links go)
 	Game.reset_data()
-	get_tree().reload_current_scene.call_deferred()
+	preload("res://scripts/level/flake265/flake265.gd").reload.call_deferred(get_tree())   # flake265: the old scene goes at once
 
 func _file() -> Dictionary:
 	if not FileAccess.file_exists(Game.SAVE_PATH): return {}
@@ -292,7 +293,7 @@ func _setup_lift() -> void:
 		await _wait_until(func(): return sp.run.get("phase", "") == "ride", 8.0)
 		for i in 60:     # ride along on the deck
 			Game.player.global_position = bd.global_position + Vector3(0, 1.2, 0); Game.player.velocity = Vector3.ZERO
-			await get_tree().physics_frame
+			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 		st.snap.u = float(sp.run.get("u", 0.0))
 		print("[save207] lift %s, u %.2f" % [sp.run.get("phase"), st.snap.u])
 	_quit(true)

@@ -9,7 +9,7 @@ const S: Array[Vector2] = [Vector2(0.5, 0.5), Vector2(0.1, 0.12), Vector2(0.9, 0
 func _ready() -> void:
 	for a in OS.get_cmdline_user_args(): if a.begins_with("--cam160-shots="): shot(); return
 	if not OS.get_cmdline_user_args().has("--cam160-diag"): set_process(false); return
-	await get_tree().create_timer(6.0).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 6.0): return
 	for m in get_tree().root.find_children("*", "MeshInstance3D", true, false):
 		var mi := m as MeshInstance3D
 		if mi.mesh == null or mi.skin != null: continue
@@ -55,10 +55,12 @@ func _process(_dt: float) -> void:
 ## `--cam160-shots=<prefix>` (xvfb, gl_compatibility; with --enemy-test=boss --et-bot for the arena, or --enemy-test=zone --story-from=docks for the docks):
 ## a free camera 2.4 m from a magnet crate (arena), or 0.45 m from a knocked red can (docks); saved as <prefix>_on.png / _off.png (`--no-cam160`)
 func shot() -> void:
-	while Game.level == null or Game.player == null: await get_tree().process_frame
+	while Game.level == null or Game.player == null:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	var prefix := ""
 	for a in OS.get_cmdline_user_args(): if a.begins_with("--cam160-shots="): prefix = a.substr(15)
-	for i in 200: await get_tree().process_frame
+	for i in 200:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	var d: Node = Game.level.get_node_or_null("Cam160")
 	var cams := get_tree().get_nodes_in_group("magnet_crate")
 	var lens := Vector3.INF; var tgt := Vector3.ZERO
@@ -82,7 +84,8 @@ func shot() -> void:
 	cam.global_position = lens
 	cam.look_at(tgt + (Vector3(-0.5, 0, 0) if cams.is_empty() else Vector3.ZERO), Vector3.UP)
 	for l in get_tree().root.find_children("*", "CanvasLayer", true, false): l.visible = false
-	for i in 40: await get_tree().process_frame
+	for i in 40:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	await RenderingServer.frame_post_draw
 	var nm := "%s_%s.png" % [prefix, "on" if d != null else "off"]
 	get_viewport().get_texture().get_image().save_png(nm)

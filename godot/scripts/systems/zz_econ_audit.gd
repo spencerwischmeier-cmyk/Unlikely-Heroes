@@ -63,7 +63,7 @@ func _ready() -> void:
 	_run.call_deferred()
 
 func _run() -> void:
-	await get_tree().create_timer(4.0).timeout   # the level, crates and area files are built by then
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 4.0): return   # the level, crates and area files are built by then
 	if Game.story == null: print("[econ] FAIL: no story"); get_tree().quit(1); return
 	zones = Game.story.get("zones")
 	for i in zones.size(): rows[i] = { fights = 0.0, skirmish = 0.0, setpiece = 0.0, tips = 0.0, crates = 0.0, loose = 0.0, caches = 0.0, finds = 0.0, jobs = 0.0 }

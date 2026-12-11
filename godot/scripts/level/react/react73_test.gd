@@ -14,7 +14,8 @@ func _ready() -> void:
 	_run.call_deferred()
 
 func _frames(n: int) -> void:
-	for i in n: await get_tree().process_frame
+	for i in n:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 
 func _first(kind: String, sub := "") -> Dictionary:
 	for it in R.items:
@@ -29,13 +30,13 @@ func _run_through(p: Vector3, dir: Vector3, floor_y: float) -> void:
 	for i in 30:
 		pl.global_position += dir * 0.28
 		pl.velocity = dir * 16.0; pl.dash_t = 0.1; pl.since_dash = 0.0; pl.grounded = true
-		await get_tree().process_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	pl.dash_t = 0.0; pl.velocity = Vector3.ZERO
 
 func _run() -> void:
 	for i in 900:
 		if R.stats.ready: break
-		await get_tree().physics_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	var s: Dictionary = R.stats
 	print("[react73-test] ", s)
 	_check("placed %d (awning %d, chime %d, bunting %d, breakable %d)" % [s.placed, s.awning, s.chime, s.bunting, s.pot],
@@ -62,7 +63,7 @@ func _run() -> void:
 	for i in 30:
 		pl.global_position += cdir * 0.28
 		pl.velocity = cdir * 16.0; pl.dash_t = 0.1; pl.since_dash = 0.0; pl.grounded = true
-		await get_tree().process_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 		if (ch.D as Vector2).length() > 0.03: swung = true
 	pl.dash_t = 0.0; pl.velocity = Vector3.ZERO
 	_check("a chime rings and swings when brushed", s.rings > rings0 and swung)
@@ -75,7 +76,7 @@ func _run() -> void:
 	Game.combat.bolts.append({ node = nd, vel = -bn * 55.0, life = 0.3, dmg = 1.0, wpn = "scatter_bloom", kind = "pellet", pierce = 0, o = nd.global_position })
 	var sway := false
 	for i in 25:
-		await get_tree().process_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 		if absf(bu.D) > 0.03 or absf(bu.W) > 0.1: sway = true
 	_check("a shot sets bunting swaying", sway)
 	# breakable: dash through, hidden, then back
@@ -86,7 +87,7 @@ func _run() -> void:
 	pl.global_position += Vector3(40, 0, 0)
 	var back := false
 	for i in 400:
-		await get_tree().process_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 		if (pot.node as Node3D).visible and pot.state == 0: back = true; break
 	_check("it grows back when Vesk is away", back)
 	# dust on scrap floors
@@ -97,7 +98,7 @@ func _run() -> void:
 	for i in 70:
 		pl.global_position += Vector3(0.25, 0, 0)
 		pl.velocity = Vector3(15, 0, 0); pl.grounded = true
-		await get_tree().process_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	_check("dust kicks up on the junkyard floor (%d)" % (s.dust - d0), s.dust > d0)
 	# leaves in the gardens
 	var l0: int = s.leaf
@@ -108,7 +109,7 @@ func _run() -> void:
 	for i in 70:
 		pl.global_position += Vector3(0.2, 0, 0)
 		pl.velocity = Vector3(12, 0, 0); pl.grounded = true
-		await get_tree().process_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	_check("leaves scatter in the Roof Gardens (%d)" % (s.leaf - l0), s.leaf > l0)
 	# ripples in a puddle
 	R._find_puddles()
@@ -123,13 +124,13 @@ func _run() -> void:
 		for i in 40:
 			pl.global_position += Vector3(0.18, 0, 0)
 			pl.velocity = Vector3(10, 0, 0); pl.grounded = true
-			await get_tree().process_frame
+			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 		_check("a puddle ripples under his feet (%d)" % (s.ripple - r0), s.ripple > r0)
 	# everything settles
 	pl.velocity = Vector3.ZERO
 	var settled := false
 	for i in 900:
-		await get_tree().process_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 		if R.active.is_empty(): settled = true; break
 	_check("everything settles and sleeps (active %d)" % R.active.size(), settled)
 	Game.boss_started.emit("TEST")

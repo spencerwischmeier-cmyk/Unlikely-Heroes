@@ -28,32 +28,32 @@ func _ready() -> void:
 	if args.has("--no-hitch200"):
 		if _log_ms < 0: set_process(false)
 		return
-	await get_tree().create_timer(1.2).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 1.2): return
 	_build_queue()
 
 ## `--hitch-probe`: times the first and next spawns of each bot type (dev measurement; level 1 swaps welder/patch for hornets).
 func _probe() -> void:
-	await get_tree().create_timer(6.0).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 6.0): return
 	for kind in ["hornet", "roller", "plated", "crew", "chief", "hoarder", "hornet"]:
 		var times := []
 		for i in 3:
 			var t0 := Time.get_ticks_usec()
 			var b = Game.main.spawn_bot(kind, Vector3(0, -3000, 0))
 			times.append((Time.get_ticks_usec() - t0) / 1000.0)
-			await get_tree().process_frame
+			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 			if b: b.queue_free()
-			await get_tree().process_frame
+			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 		print("[probe] spawn %-8s first %7.1f ms  next %7.1f %7.1f ms" % [kind, times[0], times[1], times[2]])
 	# in view: the same spawns next to Vesk; the longest of the next frames (draw included) in a rendered run
 	if DisplayServer.get_name() != "headless":
 		for kind in ["hornet", "roller", "crew"]:
-			await get_tree().create_timer(1.5).timeout
+			if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 1.5): return
 			var p0: Vector3 = Game.player.global_position
 			var b = Game.main.spawn_bot(kind, p0 + Vector3(3, 0, 3))
 			var worst := 0.0
 			var last := Time.get_ticks_usec()
 			for k in 6:
-				await get_tree().process_frame
+				if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 				var now := Time.get_ticks_usec()
 				worst = maxf(worst, (now - last) / 1000.0); last = now
 			print("[probe] in-view %-7s slowest of the next 6 frames %.1f ms" % [kind, worst])
@@ -86,6 +86,7 @@ var _pins: Array = []      # loaded PackedScenes, kept so a freed bot's model is
 func _build_queue() -> void:
 	# PC tier only: the phone build keeps its memory step as it is
 	if preload("res://scripts/device.gd").tier() != "pc": return
+	if preload("res://scripts/level/flake265/flake265.gd").no_threaded_loads(): return   # flake265: headless dummy renderer races
 	for m in MODELS:
 		var p: String = Model54.path(m)
 		if ResourceLoader.exists(p):

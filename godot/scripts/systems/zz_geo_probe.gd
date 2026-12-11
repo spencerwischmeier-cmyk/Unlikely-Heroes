@@ -162,12 +162,13 @@ func _cam(spec: String) -> void:
 	c.look_at_from_position(Vector3(v[0], v[1], v[2]), Vector3(v[3], v[4], v[5]))
 	while true:
 		c.make_current()
-		await get_tree().process_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 
 func _gates() -> void:
 	set_physics_process(false)
 	await _frames(240)
-	while Game.level == null: await get_tree().physics_frame
+	while Game.level == null:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	var L: Node = Game.level
 	var bars := L.find_children("*", "Node3D", false, false).filter(func(n): return n.get("arm") != null and n.has_method("_player_in_line"))
 	var st := func() -> String:
@@ -188,7 +189,7 @@ func _gates() -> void:
 		for lg in lgs: ups[lg] = 0; bad[lg] = 0
 		var tt := 0.0
 		while tt < 32.0:
-			await get_tree().physics_frame
+			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 			tt += _dt()
 			for lg in lgs:
 				# where the lift's collider is this step (its node position trails by a step: see rail_bar.lift_pos)
@@ -210,7 +211,8 @@ func _one(spec: String) -> void:
 	set_physics_process(false)
 	var v := spec.split_floats(",")
 	await _frames(240)
-	while Game.player == null or Game.cam == null or Game.level == null: await get_tree().physics_frame
+	while Game.player == null or Game.cam == null or Game.level == null:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	await _frames(30)
 	var L: Node = Game.level
 	for g in L.gates.keys(): L.open_gate(g)
@@ -222,7 +224,7 @@ func _one(spec: String) -> void:
 	Input.action_press("move_forward")
 	var tt := 0.0
 	while tt < dur:
-		await get_tree().physics_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 		tt += _dt()
 		var cols: Array = []
 		for ci in p.get_slide_collision_count():
@@ -242,13 +244,15 @@ var fell_n := 0
 var vis: Array = []     # [AABB] of visible geometry (small pieces; huge ones say nothing)
 
 func _frames(n: int) -> void:
-	for i in n: await get_tree().physics_frame
+	for i in n:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 
 func _probe() -> void:
 	set_physics_process(false)
 	Game.player_fell.connect(func(): fell_n += 1)
 	await _frames(240)
-	while Game.player == null or Game.cam == null or Game.level == null: await get_tree().physics_frame
+	while Game.player == null or Game.cam == null or Game.level == null:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	await _frames(30)
 	var L: Node = Game.level
 	for g in L.gates.keys(): L.open_gate(g)

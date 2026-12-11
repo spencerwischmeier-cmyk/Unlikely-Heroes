@@ -14,7 +14,8 @@ func _ready() -> void:
 	_run.call_deferred()
 
 func _wait(n: int) -> void:
-	for i in n: await get_tree().process_frame
+	for i in n:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 
 func _snap(scene: String) -> void:
 	await RenderingServer.frame_post_draw
@@ -22,7 +23,7 @@ func _snap(scene: String) -> void:
 	print("[cam92-shots] saved ", scene, " at ", Time.get_ticks_msec() / 1000, " s")
 
 func _run() -> void:
-	await get_tree().create_timer(3.0).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 3.0): return
 	var pl = Game.player; var cam = Game.cam
 	Game.input_locked = true
 	var only := ""

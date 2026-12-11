@@ -27,7 +27,7 @@ func _downed() -> void:
 	Game.input_locked = true
 	Engine.time_scale = 1.0
 	if Game.combat: Game.combat.revive()
-	await get_tree().create_timer(0.4, false, false, true).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 0.4, false, false, true): return
 	if not Resp201.late_unlock(): Game.input_locked = false
 	if not OS.get_cmdline_user_args().has("--no-ux-pass") and Game.hud and Game.hud.has_method("toast"):
 		Game.hud.toast("PATCHED UP", "Back at the last checkpoint. Sprockets and finds kept.", Color(1.0, 0.75, 0.45), 3.0, "hull")

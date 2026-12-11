@@ -1,7 +1,7 @@
 extends Node
 ## debug: prints an ASCII floor map (ray down from y 12) round tier 4. '.' void, '#' floor at deck height, digits other heights.
 func _ready() -> void:
-	await get_tree().create_timer(6.0).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 6.0): return
 	var ss: PhysicsDirectSpaceState3D = get_parent().get_world_3d().direct_space_state
 	var f := FileAccess.open("/tmp/claude-0/-home-user/5e25142b-515e-5151-aee2-8e6496764f06/scratchpad/rail66_map.txt", FileAccess.WRITE)
 	for z in range(-36, 4, 1):

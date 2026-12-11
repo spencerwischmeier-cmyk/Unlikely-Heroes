@@ -23,8 +23,10 @@ func _hold(a: String, on: bool) -> void:
 	if on and not Input.is_action_pressed(a): Input.action_press(a)
 	elif not on and Input.is_action_pressed(a): Input.action_release(a)
 func _go() -> void:
-	while Game.player == null or Game.cam == null or Game.level == null: await get_tree().physics_frame
-	for i in 240: await get_tree().physics_frame
+	while Game.player == null or Game.cam == null or Game.level == null:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
+	for i in 240:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	var p: CharacterBody3D = Game.player
 	if spec == "cps":   # falls192: every real checkpoint (--walk162-hammer=cps), each one as it respawns Vesk
 		spots.clear()
@@ -42,13 +44,14 @@ func _go() -> void:
 			rng.seed = 7000 + seed_off * 1000 + tr
 			var yaw := rng.randf_range(0.0, TAU)
 			p.global_position = sp; p.velocity = Vector3.ZERO; p.respawn_pos = sp; p.face_yaw = yaw; Game.cam.yaw = yaw
-			for i in 10: await get_tree().physics_frame
+			for i in 10:
+				if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 			var t := 0.0; var hold_t := 0.0; var jump_t := 0.0
 			var trail: Array = []
 			var fell := false
 			var lastfl: Vector3 = sp
 			while t < secs and not fell:
-				await get_tree().physics_frame
+				if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 				t += gdt
 				if Game.combat: Game.combat.hull = Game.combat.max_hull
 				if p.is_on_floor(): lastfl = p.global_position

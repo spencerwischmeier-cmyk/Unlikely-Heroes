@@ -282,7 +282,7 @@ func _roster() -> void:
 		print("[roster] %s in zone %s at (%.0f, %.0f, %.0f)" % [k, z, p.x, p.y, p.z])
 
 func _walk(w: PackedFloat64Array) -> void:
-	await get_tree().create_timer(4.0).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 4.0): return
 	var a := Vector3(w[0], w[1], w[2]); var b := Vector3(w[3], w[1], w[4])
 	var secs: float = w[5]; var every: float = w[6]
 	var cam = Game.player.cam
@@ -294,7 +294,7 @@ func _walk(w: PackedFloat64Array) -> void:
 		if t >= next:
 			await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_png("/tmp/mkwalk_%02d.png" % n); n += 1; next += every
-		await get_tree().process_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 		t += get_process_delta_time()
 	print("[monkey] walk done, %d frames" % n)
 	get_tree().quit()

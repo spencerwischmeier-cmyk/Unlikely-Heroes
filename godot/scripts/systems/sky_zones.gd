@@ -163,12 +163,12 @@ func _story_talk() -> bool:
 func _squad(z: Dictionary, sq: Dictionary, delay: float, tb_s := {}) -> void:
 	var st: Node = Game.story
 	if st == null or st.get("debug_auto"): return
-	await get_tree().create_timer(delay).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, delay): return
 	# sky polish: a breaker's squad not over the cast's lines (the arrival talk; the mast's deck guards wait for
 	# theirs in story.gd, and its cranks' squads keep their beat)
 	var waited := 0.0
 	while sky_polish and not tb_s.is_empty() and waited < SQUAD_TALK_WAIT and _story_talk():
-		await get_tree().create_timer(0.25).timeout
+		if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 0.25): return
 		waited += 0.25
 	if waited > 0.0: _log("squad waited %.1f s for the talk" % waited)
 	if not tb_s.is_empty(): tb_s.waiting = false
@@ -382,7 +382,7 @@ func _on_cleared(id: String) -> void:
 
 func _zap(src: Vector3, b: Node3D) -> void:
 	for k in 6:
-		await get_tree().create_timer(0.06).timeout
+		if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 0.06): return
 		if not is_instance_valid(b): return
 		var p := src.lerp(b.center(), (k + 1) / 6.0) + Vector3(randf_range(-0.5, 0.5), randf_range(-0.5, 0.5), randf_range(-0.5, 0.5))
 		FX.sparks(p, C_ON, 5, 3.0)

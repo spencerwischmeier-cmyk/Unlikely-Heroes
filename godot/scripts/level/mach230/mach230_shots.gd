@@ -30,10 +30,12 @@ func _v(s: String) -> Vector3:
 	return Vector3(float(f[0]), float(f[1]), float(f[2]))
 
 func _frames(n: int) -> void:
-	for i in n: await get_tree().physics_frame
+	for i in n:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 
 func _run() -> void:
-	while Game.player == null or Game.level == null: await get_tree().process_frame
+	while Game.player == null or Game.level == null:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	await _frames(150)
 	var L = Game.level
 	for c in get_tree().root.find_children("*", "CanvasLayer", true, false): (c as CanvasLayer).visible = false

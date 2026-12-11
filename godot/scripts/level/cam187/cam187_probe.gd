@@ -283,7 +283,7 @@ const SAMPLES: Array[Vector2] = [Vector2(0.5, 0.5), Vector2(0.1, 0.12), Vector2(
 func _sweep(which: String) -> void:
 	var pl = Game.player; var cam = Game.cam; var L = Game.level
 	pl.set_physics_process(false); Game.input_locked = true
-	await get_tree().physics_frame
+	if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	var space: PhysicsDirectSpaceState3D = pl.get_world_3d().direct_space_state
 	var rect: Rect2
 	match which:
@@ -316,8 +316,8 @@ func _sweep(which: String) -> void:
 				cam.snap(pl)
 				for i in 30: cam.update(dt, pl)
 				cam.camera.global_position = cam.pitch_node.global_transform * Vector3(0, 0, cam.arm.spring_length)
-				await get_tree().process_frame
-				await get_tree().process_frame
+				if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+				if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 				var r := _measure(cam, pl)
 				total += 1
 				if pk == 1 and total < 120 and total % 8 == 2: print("[cam187-sweep] pitch.5 lens y rel %.2f pivot rel %.2f rotx %.2f pitch %.2f boom %.2f lift %.2f" % [r.lens.y - pos.y, cam.pitch_node.global_position.y - pos.y, cam.pitch_node.rotation.x, cam.pitch, cam.arm.spring_length, cam._lift187])
@@ -358,8 +358,9 @@ func _stills(prefix: String) -> void:
 		cam.snap(pl)
 		for i in 40:
 			cam.update(1.0 / 60.0, pl)
-			await get_tree().process_frame
-		for i in 10: await get_tree().process_frame
+			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+		for i in 10:
+			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 		await RenderingServer.frame_post_draw
 		var img := get_viewport().get_texture().get_image()
 		img.resize(1280, 720, Image.INTERPOLATE_BILINEAR)

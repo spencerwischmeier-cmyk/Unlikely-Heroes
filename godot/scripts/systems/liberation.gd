@@ -111,11 +111,11 @@ func _scan() -> void:
 	_map_islands()
 	_h241 = true   # hitch241: the scan is spread over frames; nothing else runs until it is done
 	for c in L.find_children("*", "Node3D", true, false):
-		if H241.busy(): await get_tree().process_frame
+		if (H241.busy()) and not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 		if is_instance_valid(c) and c.get_script() == ChaosS: _scan_chaos(c)
 	# lamps: every light that isn't a fire's, the sky city's or animated by its own system (checked on a second look)
 	for l in L.find_children("*", "Light3D", true, false):
-		if H241.busy(): await get_tree().process_frame
+		if (H241.busy()) and not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 		if not is_instance_valid(l): continue
 		var li := l as Light3D
 		if li is DirectionalLight3D or li.light_energy <= 0.05 or _under_chaos_or_sky(li): continue
@@ -514,7 +514,7 @@ func _greet(p: Dictionary, may_speak: bool) -> void:
 			var id: String = pre % [who, i]
 			if ResourceLoader.exists(Snd.vpath(id)): ids.append(id)
 	if ids.is_empty(): return
-	_say(p, ids[rng.randi() % ids.size()], -2.0)
+	_say(p, preload("res://scripts/level/repeat271/repeat271.gd").pick_line(ids, ids[rng.randi() % ids.size()]), -2.0)   # repeat271: no line twice in 90 s
 	voice_cd = rng.randf_range(6.0, 11.0)
 
 func _say(p: Dictionary, id: String, db := 0.0) -> float:

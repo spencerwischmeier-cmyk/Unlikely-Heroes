@@ -308,8 +308,8 @@ func _bodies_under(n: Node) -> Array:
 	return out
 
 func _rescan() -> void:
-	await get_tree().physics_frame
-	await get_tree().physics_frame
+	if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
+	if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	_found.clear(); _cand.clear(); _all.clear(); _floor_cache.clear(); _skipped = 0; _total = 0
 	_stack.append(get_tree().root)
 	while not _stack.is_empty(): _visit(_stack.pop_back())

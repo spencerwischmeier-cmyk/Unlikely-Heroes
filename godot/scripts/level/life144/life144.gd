@@ -117,8 +117,8 @@ void fragment() {
 
 func _ready() -> void:
 	# the kits and multimeshes are all built by now; wait a couple of frames so late passes have finished
-	await get_tree().process_frame
-	await get_tree().process_frame
+	if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+	if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	_swap_all()
 	_find_banners()
 	if OS.get_cmdline_user_args().has("--life144-log"): print("[life144] ", _count, " banners=", banners.size())

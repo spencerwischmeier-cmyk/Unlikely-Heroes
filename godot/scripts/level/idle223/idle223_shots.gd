@@ -18,7 +18,7 @@ func _run() -> void:
 	for i in 3000:
 		var c = L.get_node_or_null("Panic/Crowd")
 		if Game.player != null and c != null and c.ready_ and c.people.size() >= 10: break
-		await get_tree().process_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	var crowd = L.get_node("Panic/Crowd")
 	var pl = Game.player
 	pl.set_physics_process(false)
@@ -38,7 +38,8 @@ func _run() -> void:
 				if cand == null: cand = p
 			if cand == null: break
 			pl.global_position = cand.pos + Vector3(13.0, 1.0, 0)
-			for i in 90: await get_tree().process_frame
+			for i in 90:
+				if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 			for p in crowd.people:
 				if p.state != "gone" and p.pos.distance_to(pl.global_position) < 60.0 and _on(p) and p.pos.y > b[4] and p.pos.y < b[5] and p.pos.x > b[0] and p.pos.x < b[1] and p.pos.z > b[2] and p.pos.z < b[3]: best = p; break
 			if best != null: got = true; break
@@ -56,13 +57,15 @@ func _run() -> void:
 			if cp != Vector3.ZERO: look = cp; break
 		cam.global_position = look; cam.look_at(c)
 		for o in grp: if _on(o): (o.i223 as Dictionary).keep = true
-		for i in 40: await get_tree().process_frame
+		for i in 40:
+			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("%s_%s_after.png" % [prefix, k])
 		for o in grp:
 			var r = o.get("i223")
 			if r != null and r.on: o.yaw = r.orig; r.on = false
-		for i in 60: await get_tree().process_frame
+		for i in 60:
+			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("%s_%s_before.png" % [prefix, k])
 		print("idle223 shot ", k, " group ", grp.size())

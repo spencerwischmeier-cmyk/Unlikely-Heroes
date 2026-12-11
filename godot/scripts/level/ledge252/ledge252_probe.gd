@@ -31,7 +31,8 @@ func _ready() -> void:
 	_run.call_deferred()
 
 func _frames(n: int) -> void:
-	for i in n: await get_tree().physics_frame
+	for i in n:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 
 func _floor(p: Vector3, up := 0.6, down := 1.5) -> Vector3:
 	var q := PhysicsRayQueryParameters3D.create(p + Vector3(0, up, 0), p - Vector3(0, down, 0)); q.collision_mask = 1
@@ -43,7 +44,8 @@ func _release() -> void:
 	for a in ["move_forward", "jump", "hook", "move_left", "move_right", "dash", "move_back"]: Input.action_release(a)
 
 func _run() -> void:
-	while Game.player == null or Game.cam == null or not L.is_inside_tree(): await get_tree().physics_frame
+	while Game.player == null or Game.cam == null or not L.is_inside_tree():
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	await _frames(30)
 	tt = load("res://scripts/level/traversal_test.gd").new()
 	L.add_child(tt); tt.set_physics_process(false)
@@ -241,7 +243,7 @@ func _curbs() -> void:
 			Input.action_press("move_forward")
 			var t := 0.0; var g := false; var lt := 0.0; var good := false; var lastw := ""
 			while t < 1.4:
-				await get_tree().physics_frame
+				if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 				t += get_physics_process_delta_time(); Game.cam.yaw = yaw; Game.cam.look_idle = 0.0
 				if pl.ledge_t > lt + 0.01: g = true
 				lt = pl.ledge_t

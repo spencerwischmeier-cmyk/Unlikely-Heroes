@@ -8,7 +8,8 @@ func _ready() -> void:
 	_run.call_deferred()
 
 func _wait(n: int) -> void:
-	for i in n: await get_tree().process_frame
+	for i in n:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 
 func _snap(scene: String) -> void:
 	await RenderingServer.frame_post_draw
@@ -31,7 +32,7 @@ func _pick(kind: String, near: Vector3) -> Dictionary:
 func _run() -> void:
 	for i in 900:
 		if R.stats.ready: break
-		await get_tree().physics_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	var pl = Game.player
 	pl.set_physics_process(false); Game.input_locked = true
 	for scene in [["awning", Vector3(-70, 0, 40)], ["chime", Vector3(-70, 0, 40)], ["pot", Vector3(-70, 0, 40)], ["leaf", Vector3(-60, 8.8, -5)]]:
@@ -46,6 +47,6 @@ func _run() -> void:
 		for i in 26:
 			pl.global_position += dir * 0.3
 			pl.velocity = dir * 14.0; pl.grounded = true; pl.dash_t = 0.1; pl.since_dash = 0.0
-			await get_tree().process_frame
+			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 			if i == 14: await _snap(scene[0])
 	get_tree().quit()

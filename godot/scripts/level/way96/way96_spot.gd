@@ -31,7 +31,7 @@ func _ready() -> void:
 
 func _run() -> void:
 	for i in 20000:
-		await get_tree().physics_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 		if Game.story != null and "zones" in Game.story and not Game.story.zones.is_empty() and Game.player != null and Game.cam != null: break
 	var st = Game.story
 	var idx := -1
@@ -42,7 +42,8 @@ func _run() -> void:
 		push_error("[way96] unknown goal id '%s'; zones: %s" % [id, ids]); print("[way96] unknown goal id ", id, " zones: ", ids)
 		return
 	# a few frames for the story's own start (its first _advance) to settle, then take over
-	for i in 6: await get_tree().physics_frame
+	for i in 6:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	for k in idx:
 		var z: Dictionary = st.zones[k]
 		(Game.data.completed as Dictionary)["%s:%s" % [Game.data.level, z.id]] = true
@@ -83,7 +84,7 @@ func _run() -> void:
 	if view != "":
 		_cam = Camera3D.new(); _cam.fov = 60; Game.main.add_child(_cam)
 	for i in 400:
-		await get_tree().process_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 		var gs: Array = wf.goals() if wf and wf.has_method("goals") else []
 		if i == 20 or i == 100: print("[way96] goals %s beacons visible %d" % [gs, _vis(wf)])
 		if _cam != null:

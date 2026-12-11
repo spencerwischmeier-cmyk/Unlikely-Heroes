@@ -319,7 +319,7 @@ func _crowd_test() -> void:
 	var cr: Node = null
 	var t0 := Time.get_ticks_msec()
 	while cr == null or not cr.get("ready_"):
-		await get_tree().physics_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 		if Game.level: cr = Game.level.find_child("Crowd", true, false)
 		if Time.get_ticks_msec() - t0 > 120000: print("[rails31-crowd] FAIL no crowd"); get_tree().quit(1); return
 	var p: CharacterBody3D = Game.player
@@ -327,7 +327,7 @@ func _crowd_test() -> void:
 	var tt := 0.0; var next := 0.0
 	var rng := RandomNumberGenerator.new(); rng.seed = 7
 	while tt < 60.0:
-		await get_tree().process_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 		var dt := get_process_delta_time(); tt += dt
 		if tt >= next:
 			next = tt + 2.0

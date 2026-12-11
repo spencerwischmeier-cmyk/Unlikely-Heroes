@@ -41,8 +41,10 @@ func _ready() -> void:
 	_go.call_deferred()
 
 func _go() -> void:
-	while Game.level == null or Game.player == null or not Game.level.is_inside_tree(): await get_tree().process_frame
-	for i in 3: await get_tree().physics_frame
+	while Game.level == null or Game.player == null or not Game.level.is_inside_tree():
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+	for i in 3:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	var L = Game.level
 	var ss: PhysicsDirectSpaceState3D = L.get_world_3d().direct_space_state
 	_q.collision_mask = 1; _q.exclude = [Game.player.get_rid()]
@@ -200,7 +202,7 @@ func _hand_to_rails31() -> void:
 	for i in 1200:
 		if r31.get("level") == Game.level and (r31.get("_todo") as Array).is_empty() and float(r31.get("_wait")) <= 0.0: break
 		if not is_inside_tree(): return   # quit221: the level was torn down meanwhile
-		await get_tree().physics_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	if not is_inside_tree() or not is_instance_valid(r31): return
 	var edges: Dictionary = r31.get("edges")
 	for e in guards:

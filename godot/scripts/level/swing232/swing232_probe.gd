@@ -24,7 +24,8 @@ func _ready() -> void:
 	_run.call_deferred()
 
 func _frames(n: int) -> void:
-	for i in n: await get_tree().physics_frame
+	for i in n:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 
 func _floor(x: float, z: float, top: float) -> Vector3:
 	var q := PhysicsRayQueryParameters3D.create(Vector3(x, top, z), Vector3(x, top - 70.0, z)); q.collision_mask = 1

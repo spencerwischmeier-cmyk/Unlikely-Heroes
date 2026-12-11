@@ -75,7 +75,7 @@ func _evs(kinds := ["snd", "toast", "line", "card"], skip := ["step_", "land", "
 	return "; ".join(o) if not o.is_empty() else "(nothing)"
 
 func _wait(s: float) -> void:
-	await get_tree().create_timer(s).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, s): return
 
 func _rel() -> void:
 	for a in ["move_forward", "jump", "hook", "dash", "melee", "move_left", "move_right", "move_back"]: Input.action_release(a)
@@ -123,7 +123,8 @@ func _giver(id: String) -> Vector3:
 func _run() -> void:
 	await _wait(3.0)
 	J = Game.main.get_node_or_null("SideJobs")
-	while J and (J.get("root") == null or (J.get("plates") as Array).is_empty()): await get_tree().physics_frame
+	while J and (J.get("root") == null or (J.get("plates") as Array).is_empty()):
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	if J == null or J.get("off"): _row("no side jobs"); _done(); return
 	var ids: Array = J.active().map(func(j): return j.id)
 	for a in OS.get_cmdline_user_args(): if a.begins_with("--jobs251-only="): ids = Array(a.substr(15).split(","))
@@ -209,12 +210,13 @@ func _start_and_fail(id: String) -> void:
 	var t1 := t
 	while t - t1 < 6.0 and not (J.run as Dictionary).is_empty():
 		if J.run.phase == "go": go_t = t - t0; break
-		await get_tree().physics_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	var status: String = J.call("_status_line") if not (J.run as Dictionary).is_empty() else "-"
 	_row("%-8s start: %s, GO %s | card: %s | %s" % [id, "run started" if started else "NO START" + why, ("at %.1f s" % go_t) if go_t >= 0.0 else "-", status, _evs(["snd"])])
 	# idle: do nothing until it ends
 	var t2 := _mark()
-	while not (J.run as Dictionary).is_empty() and t - t2 < 40.0: await get_tree().physics_frame
+	while not (J.run as Dictionary).is_empty() and t - t2 < 40.0:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	await _wait(0.4)
 	_row("%-8s idle fail: ended after %.1f s | %s" % [id, t - t2, _evs()])
 	# retry: stay put 3 s
@@ -245,7 +247,8 @@ func _slam(p: Vector3) -> void:
 	Input.action_press("jump"); await _wait(0.14); Input.action_release("jump"); await _wait(0.3)
 	Input.action_press("melee"); await get_tree().physics_frame; await get_tree().physics_frame; Input.action_release("melee")
 	var t0 := t
-	while not Game.player.get("grounded") and t - t0 < 2.0: await get_tree().physics_frame
+	while not Game.player.get("grounded") and t - t0 < 2.0:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	await _wait(0.3)
 
 # ---------------------------------------------------------------- leave mid-job
@@ -254,7 +257,8 @@ func _leave(id: String) -> void:
 	else:
 		await _on_pad(id)
 		var t1 := t
-		while t - t1 < 6.0 and not (J.run as Dictionary).is_empty() and J.run.phase != "go": await get_tree().physics_frame
+		while t - t1 < 6.0 and not (J.run as Dictionary).is_empty() and J.run.phase != "go":
+			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	if (J.run as Dictionary).is_empty(): _row("%-8s leave: no run to leave" % id); return
 	var c: Vector3 = Game.player.global_position
 	var t0 := _mark()
@@ -270,7 +274,7 @@ func _leave(id: String) -> void:
 	while t - t0 < 25.0:
 		Game.cam.yaw = atan2(away.x, away.z)
 		if (J.run as Dictionary).is_empty(): how = "called off after %.1f s, %.0f m away" % [t - t0, Game.player.global_position.distance_to(c)]; break
-		await get_tree().physics_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	_rel()
 	await _wait(0.4)
 	if (J.run as Dictionary).is_empty() == false:
@@ -307,7 +311,8 @@ func _fight(id: String) -> void:
 	else:
 		await _on_pad(id)
 		var t1 := t
-		while t - t1 < 6.0 and not (J.run as Dictionary).is_empty() and J.run.phase != "go": await get_tree().physics_frame
+		while t - t1 < 6.0 and not (J.run as Dictionary).is_empty() and J.run.phase != "go":
+			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	if (J.run as Dictionary).is_empty(): _row("%-8s fight: no run" % id); return
 	_mark()
 	# the courier's finish line is the station deck: arrive there mid-race (the player takes the cable down); others: the nearest route
