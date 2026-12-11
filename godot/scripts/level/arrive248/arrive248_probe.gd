@@ -34,9 +34,56 @@ func _ready() -> void:
 			if _t_enter < 0.0: _t_enter = t)
 	Game.objective_set.connect(func(_id, _tx): if _ctl and _t_bot < 0.0 and t > 0.2: _obj_before_bot += 1)
 	if OS.get_cmdline_user_args().has("--a248-list"): _list.call_deferred()
+	for a in OS.get_cmdline_user_args(): if a.begins_with("--a248-at="): _at.call_deferred(a.substr(10))
+
+## `--a248-at=x,y,z;...`: every body within 1 m of each point, its shapes and sizes, its node path and meshes (then quits)
+func _at(spec: String) -> void:
+	await get_tree().create_timer(4.0).timeout
+	var space := get_viewport().world_3d.direct_space_state
+	for one in spec.split(";"):
+		var f := one.split(",")
+		var at := Vector3(float(f[0]), float(f[1]), float(f[2]))
+		var sq := PhysicsShapeQueryParameters3D.new(); var sph := SphereShape3D.new(); sph.radius = 1.0
+		sq.shape = sph; sq.transform = Transform3D(Basis(), at); sq.collision_mask = 1
+		for r in space.intersect_shape(sq, 16):
+			var c: Node = r.collider
+			var path := ""; var n: Node = c
+			for k in 5:
+				if n == null: break
+				path = String(n.name) + ("/" + path if path != "" else ""); n = n.get_parent()
+			var sh := ""
+			for ch in c.get_children():
+				if ch is CollisionShape3D and (ch as CollisionShape3D).shape:
+					var s: Shape3D = (ch as CollisionShape3D).shape
+					if s is BoxShape3D: sh += " box %s" % (s as BoxShape3D).size
+					elif s is CylinderShape3D: sh += " cyl r %.2f h %.2f" % [(s as CylinderShape3D).radius, (s as CylinderShape3D).height]
+					elif s is ConcavePolygonShape3D: sh += " trimesh %d faces" % ((s as ConcavePolygonShape3D).get_faces().size() / 3)
+					else: sh += " " + s.get_class()
+					sh += " @%s" % (ch as Node3D).global_position.snapped(Vector3.ONE * 0.01)
+			var ms := ""
+			var par: Node = c.get_parent()
+			if par is MeshInstance3D: ms = " parent mesh aabb %s %s" % [(par as MeshInstance3D).get_aabb(), (par as MeshInstance3D).mesh.resource_path if (par as MeshInstance3D).mesh else ""]
+			print("[a248-at] %s: %s%s%s scripts %s" % [at, path, sh, ms, par.get_script().resource_path if par and par.get_script() else ""])
+		var near := AABB(at - Vector3(0.5, 1.0, 0.5), Vector3(1, 2, 1))
+		var stack: Array = [get_tree().root]
+		while not stack.is_empty():
+			var nd: Node = stack.pop_back()
+			for ch in nd.get_children(): stack.append(ch)
+			if nd is MeshInstance3D and (nd as MeshInstance3D).mesh:
+				var gb: AABB = (nd as MeshInstance3D).global_transform * (nd as MeshInstance3D).get_aabb()
+				if gb.intersects(near) and gb.size.length() < 30.0: print("[a248-at]   mesh %s aabb %s" % [nd.get_path(), gb])
+			elif nd is MultiMeshInstance3D and (nd as MultiMeshInstance3D).multimesh:
+				var mm := (nd as MultiMeshInstance3D).multimesh
+				var xs = nd.get_meta("xforms", null)
+				if mm.mesh == null: continue
+				for i in mm.instance_count:
+					var xf: Transform3D = (xs[i] if xs is Array and i < (xs as Array).size() else mm.get_instance_transform(i))
+					var gb: AABB = (nd as Node3D).global_transform * xf * mm.mesh.get_aabb()
+					if gb.intersects(near) and gb.size.length() < 30.0: print("[a248-at]   multimesh %s #%d aabb %s" % [nd.get_path(), i, gb])
+	get_tree().quit()
 
 func _list() -> void:
-	for i in 40: await get_tree().physics_frame
+	await get_tree().create_timer(4.0).timeout
 	var st = Game.story
 	if st:
 		for z in st.zones: print("[a248] zone %-14s kind %-9s rect %s y %s objective %s" % [z.id, z.get("kind", "fight"), z.rect, z.get("y", 0.0), z.get("objective", "")])
@@ -90,6 +137,7 @@ func _process(dt: float) -> void:
 			var e = _prev_end()
 			if e is Vector3:
 				pl.global_position = e
+				pl.set("respawn_pos", e)     # (as if the last checkpoint was the previous area's: a fall puts him back here)
 				if pl is CharacterBody3D: (pl as CharacterBody3D).velocity = Vector3.ZERO
 				var wf: Node = Game.main.get_node_or_null("Wayfinding") if Game.main else null
 				var tg = wf.target() if wf else null
