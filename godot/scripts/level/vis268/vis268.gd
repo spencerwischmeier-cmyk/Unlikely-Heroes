@@ -1,0 +1,162 @@
+extends Node
+## vis268: visual pass 3 items O, Q (and the M / N fixes live in panic/evac.gd and react/react44_props.gd). `--no-vis268` = off
+## (areas/zzz...z_vis268.gd), `--vis268-log` prints what it changed and ship distances.
+##  O) react73 wall awnings that have no wall within 0.5 m behind them (a pole or a corner, so the cloth is a slab floating at head
+##     height, 2.0-2.6 m) are dropped (hidden and taken out of the reactive list). Cloth is 2.4 m wide, so the wall must be behind
+##     the middle and behind at least one end. The Cafe parasol (market_look.gd mk_parasol_teal) is kit dressing on its own pole
+##     with collision: left alone.
+##  Q) air traffic out of player space: route_life airships and the exodus ships (panic/traffic.gd) are held above 42 m while they
+##     are within 40 m (horizontally) of an island (walkway), easing back to their own height by 70 m. Only the y of the node is
+##     changed, after the owners have moved it (this node runs last).
+var L: Node3D
+var _a := OS.get_cmdline_user_args()
+var _log := OS.get_cmdline_user_args().has("--vis268-log")
+var _rects: Array = []
+var _lists: Array = []     # [Array of ship Node3D]
+var _t := 0.0
+var _raised := 0
+var _near_min := 1e9
+
+func _ready() -> void:
+	process_priority = 1000
+	set_process(false)
+	_run.call_deferred()
+
+func _run() -> void:
+	while Game.level == null or Game.player == null:
+		if not is_inside_tree(): return
+		await get_tree().process_frame
+	for i in 30:
+		if not is_inside_tree(): return
+		await get_tree().process_frame
+	_ships_setup()
+	if _log:
+		for n in get_tree().root.find_children("React_vending", "Node3D", true, false):
+			print("[vis268] vending ", (n as Node3D).global_position, " yaw ", (n as Node3D).global_rotation.y, " visible ", (n as Node3D).is_visible_in_tree(), " children ", n.get_child_count(), " ", n.get_parent().name)
+	if _a.has("--vis268-probe"): _probe()
+	for a in _a:
+		if a.begins_with("--vis268-shot="): _shot(a.substr(14))
+	set_process(not _lists.is_empty())
+	# react73 places its clusters one per physics frame; check the awnings once it says it is ready
+	var r73: Node = null
+	for c in Game.level.get_children():
+		if c.name == "React73": r73 = c
+	if r73 != null:
+		var t := 0.0
+		while t < 30.0 and is_instance_valid(r73) and not r73.stats.ready:
+			await get_tree().create_timer(0.5).timeout
+			t += 0.5
+		if is_instance_valid(r73) and r73.stats.ready: _awnings(r73)
+
+# ---------------------------------------------------------------- O
+func _awnings(r: Node) -> void:
+	var ss := Game.level.get_world_3d().direct_space_state
+	var dropped := 0; var kept := 0
+	var keep: Array = []
+	for it in r.items:
+		if it.kind != "awning": keep.append(it); continue
+		var h: Node3D = it.h
+		var gt := h.global_transform
+		var back := gt.basis.z.normalized()                       # out of the wall
+		var o: Vector3 = gt.origin
+		var hits: Array = []
+		for sx in [-1.0, 0.0, 1.0]:
+			var p: Vector3 = o + gt.basis.x * (1.1 * sx) + back * 0.5
+			var q := PhysicsRayQueryParameters3D.create(p, p - back * 1.0)   # 0.5 m behind to 0.5 m in front of... the wall plane
+			var hit := ss.intersect_ray(q)
+			hits.append(not hit.is_empty() and absf(hit.normal.y) < 0.3)
+		var ok: bool = hits[1] and (hits[0] or hits[2])
+		if ok:
+			kept += 1; keep.append(it)
+		else:
+			dropped += 1
+			h.visible = false
+			h.queue_free()
+			if _log: print("[vis268] awning dropped at ", o, " hits ", hits)
+	r.items = keep
+	if _log: print("[vis268] awnings kept ", kept, " dropped ", dropped)
+
+# ---------------------------------------------------------------- Q
+func _ships_setup() -> void:
+	for k in L.islands: _rects.append(L.islands[k])
+	var lists: Array = []
+	for c in get_tree().root.find_children("*", "Node3D", true, false):
+		if not (c.name == "RouteLife" or c.name == "Traffic"): continue
+		var sc = c.get_script()
+		if sc == null: continue
+		var p: String = sc.resource_path
+		if p.ends_with("routes/route_life.gd"):
+			var arr: Array = []
+			for sp in c.ships: arr.append(sp[0])
+			lists.append(arr)
+		elif p.ends_with("panic/traffic.gd"):
+			var arr2: Array = []
+			for s in c.ships: arr2.append(s.node)
+			lists.append(arr2)
+	_lists = lists
+	if _log: print("[vis268] ship lists ", _lists.map(func(a): return a.size()))
+
+func _dist_h(p: Vector3) -> float:
+	var d := 1e9
+	for r in _rects:
+		var dx := maxf(maxf(r.position.x - p.x, p.x - r.end.x), 0.0)
+		var dz := maxf(maxf(r.position.y - p.z, p.z - r.end.y), 0.0)
+		d = minf(d, sqrt(dx * dx + dz * dz))
+	return d
+
+func _process(dt: float) -> void:
+	if _a.has("--no-vis268-ships"): return
+	_t -= dt
+	var cam := get_viewport().get_camera_3d()
+	for lst in _lists:
+		for n in lst:
+			var nd := n as Node3D
+			if nd == null or not is_instance_valid(nd) or not nd.visible: continue
+			var gp := nd.global_position
+			var need := 42.0 * (1.0 - smoothstep(40.0, 70.0, _dist_h(gp)))
+			if gp.y < need:
+				nd.global_position = Vector3(gp.x, need, gp.z); _raised += 1
+			if cam != null: _near_min = minf(_near_min, nd.global_position.distance_to(cam.global_position))
+	if _log and _t <= 0.0:
+		_t = 5.0
+		var s := ""
+		if cam != null:
+			for lst in _lists:
+				for n in lst:
+					var nd := n as Node3D
+					if is_instance_valid(nd) and nd.visible and nd.global_position.distance_to(cam.global_position) < 80.0:
+						s += " %s%s" % [nd.name, nd.global_position.snappedf(0.1)]
+		print("[vis268] ships raised ", _raised, " nearest-to-camera ", snappedf(_near_min, 0.1), " m; within 80 m:", s)
+
+func _probe() -> void:
+	for r in Game.level.rails:
+		var path: Path3D = r.path
+		var cv: Curve3D = r.curve
+		var len := cv.get_baked_length()
+		var d := 0.0
+		var hit := false
+		while d < len:
+			var wp: Vector3 = path.global_transform * cv.sample_baked(d)
+			if wp.x > 96.0 and wp.x < 114.5 and wp.z > 26.0 and wp.z < 34.0:
+				hit = true; print("[vis268-probe] RAIL ", path.get_path(), " pt ", wp)
+				break
+			d += 1.0
+		if hit: print("[vis268-probe]   from ", path.global_transform * cv.sample_baked(0.0), " to ", path.global_transform * cv.sample_baked(len))
+	print("[vis268-probe] done")
+
+## dev: `--vis268-shot=<prefix>` one picture of each react44/react71 vending machine from 2.2 m in front (free camera), then quits
+func _shot(pre: String) -> void:
+	for i in 20: await get_tree().process_frame
+	var cam := Camera3D.new(); add_child(cam); cam.fov = 60.0; cam.current = true
+	for l in get_tree().root.find_children("*", "CanvasLayer", true, false): l.visible = false
+	var k := 0
+	for n in get_tree().root.find_children("React_vending", "Node3D", true, false):
+		var nd := n as Node3D
+		var front := nd.global_basis.z.normalized()
+		Game.player.global_position = nd.global_position + Vector3(0, 6, 0)
+		cam.global_position = nd.global_position + front * 2.2 + Vector3(0, 1.3, 0)
+		cam.look_at(nd.global_position + Vector3(0, 1.0, 0), Vector3.UP)
+		for i in 10: await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("%s_%d.png" % [pre, k]); k += 1
+	get_tree().quit()

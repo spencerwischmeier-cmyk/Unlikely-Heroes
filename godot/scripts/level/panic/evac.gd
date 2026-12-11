@@ -78,8 +78,16 @@ func _steps() -> void:
 		var depth := TOP.z - z0 + 0.2
 		L.box(Vector3(FOOT.x, h / 2, z0 + depth / 2), Vector3(2.2, h, depth), mat)
 	# side rails and a wall Vesk can't see at the top (the bridge beyond is only for passengers)
-	L.box(Vector3(FOOT.x - 1.15, TOP.y + 0.5, (FOOT.z + TOP.z) / 2 + 0.4), Vector3(0.08, 1.0, 2.4), L.mat_brass, false)
-	L.box(Vector3(FOOT.x + 1.15, TOP.y + 0.5, (FOOT.z + TOP.z) / 2 + 0.4), Vector3(0.08, 1.0, 2.4), L.mat_brass, false)
+	var zc := (FOOT.z + TOP.z) / 2 + 0.4
+	for sx in [-1.15, 1.15]:
+		if OS.get_cmdline_user_args().has("--no-vis268"):
+			L.box(Vector3(FOOT.x + sx, TOP.y + 0.5, zc), Vector3(0.08, 1.0, 2.4), L.mat_brass, false)
+			continue
+		# vis268 (M): a thin brass top rail and a mid rail on two posts instead of a flat slab
+		L.box(Vector3(FOOT.x + sx, TOP.y + 0.96, zc), Vector3(0.07, 0.06, 2.4), L.mat_brass, false)
+		L.box(Vector3(FOOT.x + sx, TOP.y + 0.5, zc), Vector3(0.04, 0.04, 2.4), L.mat_brass, false)
+		for sz in [-1.15, 1.15]:
+			L.cyl(Vector3(FOOT.x + sx, TOP.y + 0.5, zc + sz), 0.04, 0.05, 1.0, L.mat_dark, 8)
 	var sb := StaticBody3D.new(); var cs := CollisionShape3D.new(); var bs := BoxShape3D.new()
 	bs.size = Vector3(3.0, 4.0, 0.3); cs.shape = bs; sb.add_child(cs); sb.position = Vector3(FOOT.x, TOP.y + 2.0, TOP.z + 0.25)
 	L.add_child(sb)
