@@ -71,7 +71,7 @@ static func _notice(L) -> Dictionary:
 		return 0.6
 	return { id = "notice", after = ["plaza"], before = "sp_drum", at = first, r = 15.0,
 		talk = [zip,
-			["dodger", "'Notice. This harbour is now a work site. Report for your shift.' Signed: the Foreman.", "s30_notice_1"],
+			["dodger", "'Notice. This harbor is now a work site. Report for your shift.' Signed: the Foreman.", "s30_notice_1"],
 			["vesk", "Foreman of what?", "s30_notice_2"],
 			["dodger", "Doesn't say. Everything, maybe?", "s30_notice_3"]],
 		view = [[first + face * 4.5 + Vector3(0, 0.1, 0), atan2(-face.x, -face.z), -0.05],

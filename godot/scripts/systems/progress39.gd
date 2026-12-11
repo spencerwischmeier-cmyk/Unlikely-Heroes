@@ -45,7 +45,7 @@ const LEVELS := {
 		{ kind = "pickups", of = "page", title = "PINK SLIP PAGE", icon = "page", color = Color(1.0, 0.55, 0.78),
 			desc = "One page hides somewhere on every planet.", done = "Found it! One page down." },
 		{ kind = "nibs", title = "CHROME NIBS", icon = "nib", color = Color(0.78, 0.9, 1.0),
-			desc = "Rare chrome for weapon mods, someday." },
+			desc = "Rare chrome for weapon mods at Gizmart's Tune-Up Bench." },
 	] },
 }
 
