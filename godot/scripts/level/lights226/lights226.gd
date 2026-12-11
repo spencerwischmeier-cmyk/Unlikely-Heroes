@@ -19,6 +19,7 @@ extends Node
 ## (red, cyan), the mast's aviation beacons (they blink together on purpose, like real ones).
 ## `--lights226-log` prints what was picked; `--lights226-fast` (stills) shortens every wait to a few seconds.
 
+const P289 := preload("res://scripts/level/perf289/perf289.gd")
 const START := 24.0
 const NEAR := 70.0
 const SKIP := ["Player", "Dodger", "Body", "Enemy", "Bot", "Crane", "Pickup", "Crate", "crate", "wpn_", "grin", "eyes",
@@ -120,7 +121,9 @@ func _process(dt: float) -> void:
 	_near_t -= dt
 	var check := _near_t <= 0.0
 	if check: _near_t = 0.5
+	var fast_skip: bool = P289.ON and not check
 	for e in lamps:
+		if fast_skip and not e.near: continue   # perf289: a far lamp is left alone; it is looked at on the 0.5 s pass
 		if e.released or not is_instance_valid(e.l): continue   # (freed: a typed var would error)
 		var l: Light3D = e.l
 		if absf(l.light_energy - float(e.last)) > 0.0005: _release_lamp(e); continue   # someone else drives it
@@ -140,6 +143,15 @@ func _process(dt: float) -> void:
 			if e.bulb: (e.bulb as StandardMaterial3D).emission_energy_multiplier = float(e.bulb_base) * (0.6 if k < 0.8 else 1.0)
 		l.light_energy = float(e.base) * k; e.last = l.light_energy
 	for e in mats:
+		# perf289: far and settled until its next change: the old pass would only have found nothing to do
+		if fast_skip and not e.near and t <= float(e.next) and t - float(e.t0) >= float(e.dur):
+			if P289.CHECK and not e.get("released", false):
+				# perf289 check: the old pass would have written nothing here (or found it released)
+				P289.checks += 1
+				var mm: StandardMaterial3D = e.m
+				if absf(float(e.k) * float(e.base) - mm.emission_energy_multiplier) >= 0.0005 and absf(mm.emission_energy_multiplier - float(e.last)) <= 0.0005:
+					P289.misses += 1
+			continue
 		var m: StandardMaterial3D = e.m
 		if absf(m.emission_energy_multiplier - float(e.last)) > 0.0005: e.released = true
 		if e.get("released", false): continue
@@ -175,11 +187,14 @@ func _release_lamp(e: Dictionary) -> void:
 ## reduced flashing: every item back to its start value, held there
 func _restore() -> void:
 	for e in lamps:
+		# perf289: a far lamp someone else drives is only noticed on the 0.5 s pass: check it here first
+		if not e.released and is_instance_valid(e.l) and absf((e.l as Light3D).light_energy - float(e.last)) > 0.0005: _release_lamp(e)
 		if e.released: continue
 		if is_instance_valid(e.l): (e.l as Light3D).light_energy = float(e.base); e.last = float(e.base)
 		if e.bulb: (e.bulb as StandardMaterial3D).emission_energy_multiplier = float(e.bulb_base)
 		e.dip_end = -1.0
 	for e in mats:
+		if absf((e.m as StandardMaterial3D).emission_energy_multiplier - float(e.last)) > 0.0005: e.released = true
 		if e.get("released", false): continue
 		(e.m as StandardMaterial3D).emission_energy_multiplier = float(e.base); e.last = float(e.base); e.k = 1.0; e.from = 1.0; e.to = 1.0
 	for s in signs:
