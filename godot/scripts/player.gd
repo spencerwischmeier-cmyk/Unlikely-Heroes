@@ -432,6 +432,7 @@ func _physics_process(dt: float) -> void:
 		else:
 			var k := exp(-16.0 * dt); velocity.x *= k; velocity.z *= k
 	else:
+		velocity -= preload("res://scripts/level/ride276/ride276.gd").carry(self); hs = Vector2(velocity.x, velocity.z).length()   # ride276: air control in the frame of the deck he jumped from
 		var cap := maxf(RUN, hs)
 		var ac := 0.4 if long_jump else 1.0
 		velocity.x += wish.x * 2.2 * dt * ac; velocity.z += wish.z * 2.2 * dt * ac
@@ -442,6 +443,7 @@ func _physics_process(dt: float) -> void:
 			velocity.z = lerpf(velocity.z, clampf(wish.z, -cap, cap), 1.0 - exp(-drag * dt))
 		var nh := Vector2(velocity.x, velocity.z).length()
 		if nh > cap: velocity.x *= cap / nh; velocity.z *= cap / nh
+		velocity += preload("res://scripts/level/ride276/ride276.gd").carry(self)   # ride276
 
 	# --- jumping ---
 	coyote -= dt
@@ -486,6 +488,7 @@ func _physics_process(dt: float) -> void:
 	var hv_before := Vector3(velocity.x, 0, velocity.z)
 	move_and_slide()
 	grounded = is_on_floor()
+	preload("res://scripts/level/ride276/ride276.gd").after_move(self, was_grounded)   # ride276: the deck's speed at take-off / off again on landing
 	if is_on_wall() and hv_before.length() > 2.0:
 		if not _no_vault and (dash_t > 0.0 or sliding or since_dash < 0.2) and _try_vault(hv_before, wish):
 			_post(dt); return
