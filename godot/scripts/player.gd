@@ -8,6 +8,7 @@ const Fix65 := preload("res://scripts/level/areas/zz_fix65.gd")
 const Teach := preload("res://scripts/systems/teach.gd")
 const C24 := preload("res://scripts/combat24.gd")
 const H153 := preload("res://scripts/level/trav153/trav153_hook.gd")   # trav153 (`--no-trav153`): swing shot targeting, input buffer, no-hook feedback
+const S232 := preload("res://scripts/level/swing232/swing232.gd")   # swing232 (`--no-swing232`): next-hook grace after a release, hook 5 not offered from the station
 const H81 := preload("res://scripts/hook81.gd")   # hook81 (`--no-hook81`): forgiving hook / zipline landings
 const A35 := preload("res://scripts/audio35.gd")   # audio35 (`--no-audio35`)
 const W138 := preload("res://scripts/level/weapon138/weapon138.gd")   # weapon138 (`--no-weapon138`): gun spring layer
@@ -112,6 +113,7 @@ var swing_L := 0.0
 var swing_A := 0.0
 var swing_dirv := Vector3.ZERO
 var hook_target: Node3D = null
+var s232 := {}              # swing232: {last: hook just swung from, f: physics frame of the release}
 var h81 := {}                # hook81: landing-assist state after a hook release / rail end
 var rope: MeshInstance3D
 
@@ -357,7 +359,7 @@ func _physics_process(dt: float) -> void:
 		var released := _step_swing(dt, Input.is_action_just_pressed("jump"))
 		jumps = 1; jump_cut = true; grounded = false
 		if released:
-			long_jump = true; Snd.play("double_jump", -3); H81.begin(self)
+			long_jump = true; Snd.play("double_jump", -3); H81.begin(self); S232.released(self)
 		else:
 			_post(dt); return
 
@@ -1094,6 +1096,8 @@ func _find_hook() -> Node3D:
 
 func _start_swing(h: Node3D) -> void:
 	var d := h.global_position - global_position
+	if S232.start(self, h): return   # swing232: a chained swing carries the release speed into the arc
+	s232 = {"last": h}
 	swing_hook = h; swing_t = 0.0; swing_t0 = 0.0; swing_L = d.length()
 	swing_dirv = Vector3(d.x, 0, d.z).normalized()
 	swing_A = atan2(Vector2(d.x, d.z).length(), d.y)
