@@ -14,6 +14,7 @@ extends Node3D
 
 const Member := preload("res://scripts/enemy_crew_roller.gd")
 const Barricade := preload("res://scripts/crew_barricade.gd")
+const F228 := preload("res://scripts/level/foes228/foes228.gd")
 const Foes21 := preload("res://scripts/chars/foes21.gd")
 const SPACING := 1.6
 const BUILD_T := 1.5
@@ -84,6 +85,7 @@ func _physics_process(dt: float) -> void:
 	var lead: CharacterBody3D = members[0]
 	var to := p - lead.global_position; to.y = 0
 	var dist := to.length()
+	if F228.crew(self, lead, dt): return     # foes228: stands about working until it notices Vesk
 	match state:
 		"march":
 			if dist > 0.1: heading = heading.slerp(to / dist, 1.0 - exp(-2.0 * dt)).normalized()
