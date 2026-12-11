@@ -16,3 +16,8 @@ const ROSTER := {
 		terrace = { welder = "plated" },
 	},
 }
+
+## gal191 (2026-12-10): side jobs level 1 leaves out (read by systems/side_jobs.gd `enabled()`; `--no-gal191` brings them back).
+## The Pop-Up Gallery (a Bay 3 shooting game) is switched off for Skyharbor: no pad, targets, sign, washer, menu row or count.
+## The code, layout and test stay in the repo for a later planet to list it again.
+const SIDE_JOBS := { off = ["gallery"] }

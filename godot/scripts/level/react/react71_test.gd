@@ -29,6 +29,9 @@ func _run() -> void:
 		await get_tree().physics_frame
 	_check("placed %d props (%d skipped)" % [R.stats.placed, R.stats.skipped], R.stats.placed > 60 and R.stats.ready)
 	var L = R.get_parent()
+	for i in 3600:   # props211: calm172 thins some props a while after placement; pick ours after it (it freed the test's can)
+		if L.get_node_or_null("Calm172") == null or bool(L.get_node("Calm172").get("_done")): break
+		await get_tree().physics_frame
 	var areas := { plaza = L.islands.plaza, pier_a = L.islands.pier_a, yard_row = L.islands.yard_row }
 	for k in areas:
 		var n := _area_items(areas[k], func(it): return true).size()

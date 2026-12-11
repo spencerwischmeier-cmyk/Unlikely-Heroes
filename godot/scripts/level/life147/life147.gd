@@ -16,6 +16,7 @@ extends Node
 const Device := preload("res://scripts/device.gd")
 const TK := preload("res://scripts/level/terrace/tkit.gd")
 const JK := preload("res://scripts/level/junkyard/junk_kit.gd")
+const P193 := preload("res://scripts/level/perf193/perf193.gd")
 
 const WAKE := 60.0
 var L
@@ -447,10 +448,12 @@ func _physics_process(dt: float) -> void:
 		var p := Vector3(1e6, 0, 0)
 		if pl != null and is_instance_valid(pl): p = pl.global_position
 		for c in chains: c.awake = (c.top as Vector3).distance_squared_to(p) < WAKE * WAKE
+	var vis := P193.first_step(get_instance_id())   # perf193: the sway is drawn once a frame; extra steps only move k
 	for c in chains:
 		var target := 1.0 if c.awake else 0.0
 		if c.k == target and target == 0.0: continue
 		c.k = move_toward(c.k, target, dt * 0.7)
+		if not vis and c.k != 0.0: continue   # (the step that brings it to rest always writes)
 		var w: float = t * c.speed + c.ph
 		var a: float = c.amp * c.k
 		var s1 := 0.4 + 0.6 * sin(w) + 0.22 * sin(w * 1.9 + 1.0)

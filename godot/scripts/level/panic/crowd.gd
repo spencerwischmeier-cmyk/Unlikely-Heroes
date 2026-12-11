@@ -21,6 +21,7 @@ extends Node3D
 const Device := preload("res://scripts/device.gd")
 const R31 := preload("res://scripts/systems/rails31.gd")
 const D105 := preload("res://scripts/level/docks105/fight_clear.gd")   # docks105: keep clear of an active fight and the camera line
+const P209 := preload("res://scripts/level/panic209/panic209.gd")   # panic209: fight paths and steering clear of bots
 var d105: Dictionary = {}
 var _d105_t := 0.0
 var _r31 := R31.on("crowd")
@@ -529,6 +530,7 @@ func _step(p: Dictionary, dt: float, pp: Vector3) -> void:
 				path_budget -= 1
 				p.want_path = false
 				p.path = _path(layers[p.layer], p.pos, p.dest); p.pi = 0
+				if P209.ON and P209.vet(self, p): return
 				if p.path.is_empty():
 					_leave_queue(p); _react(p, "look", 1.5); return
 			_follow(p, dt)
@@ -575,11 +577,12 @@ func _follow(p: Dictionary, dt: float) -> void:
 		p.pi += 1; return
 	var step: Vector3 = v.normalized() * p.speed * dt
 	if _r31: step = _steer(p, v.normalized()) * p.speed * dt * _slow(p, v)
+	if P209.ON: step = P209.steer(self, p, step, dt)
 	var np: Vector3 = p.pos + step
 	var ly: Dictionary = layers[p.layer]
 	if not d105.is_empty() and D105.hold(self, p, np):
 		_react(p, "look", 1.2); return   # docks105: a fight is on ahead, wait at the edge
-	if _walk_at(ly, _cell(ly, np)) == 0:
+	if _walk_at(ly, _cell(ly, np)) == 0 and not (P209.ON and _walk_at(ly, _cell(ly, p.pos)) == 0):   # (panic209: a step off a blocked spot is fine)
 		# something moved in the way (or the path cut a corner): ask for a new one
 		p.want_path = true; return
 	p.pos = np
@@ -793,8 +796,10 @@ func _scream(p: Dictionary) -> void:
 
 func _say(p: Dictionary, id: String) -> void:
 	var path := "res://audio/voice/%s.ogg" % id
-	if not ResourceLoader.exists(path) or not preload("res://scripts/level/voice176/voice176.gd").world_ok("citizen", 3.0): return
-	bark_player.stream = load(path)
+	if not ResourceLoader.exists(path): return
+	var stream: AudioStream = load(path)
+	if not preload("res://scripts/level/voice176/voice176.gd").world_ok("citizen", minf(stream.get_length(), 3.0) if stream else 3.0): return   # (fix186: the real length, so a plaza fight lets a short shout through)
+	bark_player.stream = stream
 	bark_player.pitch_scale = rng.randf_range(0.96, 1.05)
 	bark_player.global_position = p.pos + Vector3(0, 1.5, 0)
 	bark_player.play()

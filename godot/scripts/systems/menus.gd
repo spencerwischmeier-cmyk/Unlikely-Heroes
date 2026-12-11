@@ -406,6 +406,7 @@ func _start(continue_game: bool) -> void:
 	if title_cam: title_cam.queue_free(); title_cam = null
 	if not OS.get_cmdline_user_args().has("--no-capture"): Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	Snd.music("skyharbor", 2.0)
+	preload("res://scripts/level/save207/save207.gd").started(self, continue_game)     # save207: an opening / cutscene a quit cut off plays
 	_release_intro(not continue_game)
 	Game.mem_mark("New Game set up")
 
@@ -414,7 +415,8 @@ func _place_at_checkpoint() -> void:
 	var cp = Game.data.get("checkpoint_pos")
 	if Game.player == null: return
 	var p: Vector3
-	if cp is Array and cp.size() == 3: p = Vector3(float(cp[0]), float(cp[1]), float(cp[2]))
+	if cp is Array and cp.size() == 3: cp = preload("res://scripts/level/save207/save207.gd").safe_spot(self, Vector3(float(cp[0]), float(cp[1]), float(cp[2])))     # save207: a checkpoint, not an old spot
+	if cp is Vector3: p = cp
 	else:
 		var fb = _fallback_checkpoint()
 		if fb == null: return
@@ -1498,7 +1500,7 @@ func _refresh_hints() -> void:
 ## the title's line under the buttons: where Continue picks up, or that there is nothing to continue
 func _title_info_text() -> String:
 	if not FileAccess.file_exists(Game.SAVE_PATH): return "No saved game yet. NEW GAME starts the story."
-	var d = JSON.parse_string(FileAccess.get_file_as_string(Game.SAVE_PATH))
+	var d = preload("res://scripts/level/save207/save207.gd").read(Game.SAVE_PATH)     # save207: mended like Continue reads it
 	if not (d is Dictionary): return ""
 	var where := ""
 	var cp = d.get("checkpoint_pos")
@@ -1582,6 +1584,7 @@ func _continue_test() -> void:
 	if not fb_ok: fails += 1
 	print("[continue-test] %s fallback (next zone gardens): %s area %s" % ["PASS" if fb_ok else "FAIL", fb, FIND_AREAS[_area_at(fb)].name if fb_ok else "-"])
 	print("[continue-test] where line here: %s; title line: %s" % [_where_line(), _title_info_text()])
+	fails += preload("res://scripts/level/save207/save207_test.gd").old_save_checks(self)     # save207: old / odd save files mended
 	print("[continue-test] %s: %d checkpoints, %d failed" % ["ALL PASS" if fails == 0 else "FAILED", cps.size(), fails])
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Game.SAVE_PATH))
 	get_tree().quit(0 if fails == 0 else 1)
@@ -1664,10 +1667,12 @@ func _build_settings_pc() -> void:
 	info_art.mouse_filter = Control.MOUSE_FILTER_IGNORE; card.add_child(info_art)
 	info_art.draw.connect(_draw_info)
 	# footer
-	var back := _button("BACK", _close_settings, "home"); back.position = Vector2(34, 704); back.size = Vector2(270, 60)
+	var back := _button("BACK", _close_settings, "home"); back.position = Vector2(34, 704)
 	back.custom_minimum_size = Vector2(270, 60); card.add_child(back)
-	reset_btn = _button("RESET TAB", _reset_tab, "restart"); reset_btn.position = Vector2(326, 704); reset_btn.size = Vector2(310, 60)
+	back.set_deferred("size", Vector2(270, 60))   # hud202: the 400 px default minimum is only dropped on the next frame, so a size set now stayed 400 wide (BACK ran under RESET TAB)
+	reset_btn = _button("RESET TAB", _reset_tab, "restart"); reset_btn.position = Vector2(326, 704)
 	reset_btn.custom_minimum_size = Vector2(310, 60); card.add_child(reset_btn)
+	reset_btn.set_deferred("size", Vector2(310, 60))
 	var sh := _label(16, Color(0.8, 0.88, 0.95, 0.75), false)
 	sh.position = Vector2(860, 708); sh.size = Vector2(W.x - 860 - 46, 56); sh.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	sh.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; sh.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -1945,7 +1950,7 @@ func _draw_bind(b: Button, row: String, slot: int) -> void:
 		var pc := Pad.code(row)
 		if live:
 			HD.text(b, font, Vector2(r.get_center().x, r.get_center().y + 7), "PRESS", 19, Color(1, 0.85, 0.4, 0.55 + 0.45 * absf(sin(ui_t * 5.0))), 1, 5)
-			b.queue_redraw.call_deferred()
+			if not get_tree().process_frame.is_connected(b.queue_redraw): get_tree().process_frame.connect(b.queue_redraw, CONNECT_ONE_SHOT)   # menus206: a deferred redraw from inside draw looped in one flush (message queue out of memory, crash)
 		elif pc == "": HD.text(b, font, Vector2(r.get_center().x, r.get_center().y + 7), "-", 19, Color(0.7, 0.8, 0.9, 0.5), 1, 5)
 		else: HD.keycap(b, r.get_center(), Pad.token(pc), true)
 		return
@@ -1956,7 +1961,7 @@ func _draw_bind(b: Button, row: String, slot: int) -> void:
 	if live:
 		txt = "PRESS A KEY"
 		col = Color(1, 0.85, 0.4, 0.55 + 0.45 * absf(sin(ui_t * 5.0)))
-		b.queue_redraw.call_deferred()
+		if not get_tree().process_frame.is_connected(b.queue_redraw): get_tree().process_frame.connect(b.queue_redraw, CONNECT_ONE_SHOT)   # menus206: a deferred redraw from inside draw looped in one flush (message queue out of memory, crash)
 	HD.text(b, font, Vector2(r.get_center().x, r.get_center().y + 7), txt, 19, col, 1, 5)
 
 func _sync_binds() -> void:

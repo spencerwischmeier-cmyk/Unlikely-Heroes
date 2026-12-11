@@ -4,6 +4,7 @@ extends Node3D
 ## holding-pen release, the arena doors and the crowd, and crates dropping from the arena crane during the boss.
 
 const K := preload("res://scripts/level/yard/yard_kit.gd")
+const B198 := preload("res://scripts/level/boss198/boss198.gd")   # boss198: crate drops wait for a gap in the boss's attacks
 
 var level: Node3D
 var belt_mat: StandardMaterial3D
@@ -453,6 +454,7 @@ func _process(dt: float) -> void:
 func _step_drops(dt: float, pl: Node3D) -> void:
 	drop_t -= dt
 	if drop_t > 0.0 or arena_trolley == null: return
+	if B198.hold_drop(): drop_t = 0.8; return   # boss198: not on top of a boss attack
 	drop_t = randf_range(9.0, 15.0)
 	var src := to_local(arena_hook.global_position) + Vector3(0, -1.0, 0)
 	var target := Vector3(clampf(src.x, -19.0, 19.0), 0.0, clampf(src.z, -111.0, -83.0))
