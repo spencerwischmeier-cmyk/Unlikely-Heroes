@@ -12,7 +12,7 @@ extends Node
 ##   - dropped if the same sample (or its family) started less than `gap` s ago,
 ##   - trimmed by `trim` dB,
 ##   - dipped `dip` dB more if a cast line is playing (Snd.talking()).
-## Loops, voice and music are never touched. PC and phone alike (it only lowers or thins sounds).
+## Voice and music are never touched; of the loops only the LOOP_TRIM emitters (a one-time trim). PC and phone alike (it only lowers or thins sounds).
 
 ## sample name (or prefix ending in "_") -> { trim dB, gap s, dip dB under a cast line }
 const RULES := {
@@ -35,6 +35,10 @@ const RULES := {
 	"panic_pa_": { trim = 0.0, gap = 0.0, dip = 4.0 },
 }
 const REFRESH := 2.0
+## held loops (audio_director's "SndLoop" emitters) by the parent node's name: a one-time trim. The eight turbine
+## loops (-12 dB each, 34 m) stacked into the loudest bed on the route: the step from the docks into the turbines
+## was +8.5 dB in calm.
+const LOOP_TRIM := {"wind_turbine": -3.5}
 
 var log_on := Array(OS.get_cmdline_user_args()).any(func(a): return String(a).begins_with("--mix233-log="))
 var watched: Array = []      # AudioStreamPlayer / AudioStreamPlayer3D
@@ -42,7 +46,7 @@ var _state := {}             # instance id -> [stream, last position]
 var _last := {}              # rule key -> time of the last start let through
 var _rule_of := {}           # stream -> rule key ("" = none)
 var _refresh := 0.0
-var stats := { dropped = 0, trimmed = 0, dipped = 0 }
+var stats := { dropped = 0, trimmed = 0, dipped = 0, loops = 0 }
 
 func _ready() -> void:
 	process_priority = 10000   # (after every node that starts a sound this frame)
@@ -68,6 +72,12 @@ func _process(dt: float) -> void:
 		var root := get_tree().root
 		watched = root.find_children("*", "AudioStreamPlayer3D", true, false) + root.find_children("*", "AudioStreamPlayer", true, false)
 		watched = watched.filter(func(p): return p.bus != &"Voice" and p.bus != &"Music")
+		for p in watched:
+			if String(p.name) != "SndLoop" or p.has_meta("m233") or p.get_parent() == null: continue
+			p.set_meta("m233", true)
+			var par := String(p.get_parent().name)
+			for k in LOOP_TRIM:
+				if par.contains(k): p.volume_db += float(LOOP_TRIM[k]); stats.loops += 1; break
 	var talking: bool = Snd.talking()
 	var now := _now()
 	for p in watched:
@@ -92,4 +102,4 @@ func _process(dt: float) -> void:
 		if d != 0.0: p.volume_db += d; stats.trimmed += 1
 
 func _exit_tree() -> void:
-	if log_on: print("[mix233] starts dropped (too soon) %d, trimmed %d, dipped under a line %d" % [stats.dropped, stats.trimmed, stats.dipped])
+	if log_on: print("[mix233] starts dropped (too soon) %d, trimmed %d, dipped under a line %d, loops trimmed %d" % [stats.dropped, stats.trimmed, stats.dipped, stats.loops])
