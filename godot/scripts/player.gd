@@ -691,9 +691,11 @@ func _ledge_assist(wish: Vector3) -> void:
 	if not space.intersect_ray(q2).is_empty(): return
 	var q3 := PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 1.6, 0), global_position + Vector3(0, 1.75 + h, 0)); q3.collision_mask = 1; q3.exclude = [get_rid()]
 	if not space.intersect_ray(q3).is_empty(): return
+	var x252 := preload("res://scripts/level/ledge252/ledge252.gd").lip(self, into, hit.position)   # ledge252: face goes on / guard curb
+	if x252 < 0.0: return
 	ledge_used = true; ledge_t = 0.16; ledge_dir = into
 	if OS.get_cmdline_user_args().has("--trace"): print("   LEDGE h=%.2f at %s vy=%.2f jumps=%d" % [h, global_position, velocity.y, jumps])
-	velocity.y = sqrt(2.0 * GRAV * (h + 0.3)); jump_cut = true; long_jump = false
+	velocity.y = sqrt(2.0 * GRAV * (h + 0.3 + x252)); jump_cut = true; long_jump = false
 	land_t = 0.25
 	Snd.play("land", -10)
 
