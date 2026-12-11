@@ -21,6 +21,7 @@ const PropSnd := preload("res://scripts/level/react/prop_sounds.gd")   # snd50: 
 const Device := preload("res://scripts/device.gd")
 
 const G := 18.0
+const R274 := preload("res://scripts/level/rest274/rest274.gd")
 const NEAR_R := 30.0
 const MAX_TRAVEL := 5.0
 const FOOT := { knock = 0.5, bend = 0.5, puddle = 1.0, lamp = 0.5, bell = 0.5, banner = 2.2, drum = 0.8, vend = 1.0 }
@@ -505,7 +506,7 @@ func _check_resting(pp: Vector3) -> void:
 		var n: Node3D = it.node
 		var d := Vector2(n.global_position.x - pp.x, n.global_position.z - pp.z).length()
 		var far: bool = d > 14.0 or absf(n.global_position.y - pp.y) > 6.0
-		if (it.t > 10.0 and far) or (it.t > 45.0 and d > 5.0):
+		if ((it.t > 10.0 and far) or (it.t > 45.0 and d > 5.0)) and not (it.t < 120.0 and (R274.seen(it.home) or R274.seen(n.global_position))):     # rest274: not in the picture
 			resting.remove_at(i)
 			send_home(it)
 		i -= 1
