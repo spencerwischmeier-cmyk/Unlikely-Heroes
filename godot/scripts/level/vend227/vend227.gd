@@ -23,6 +23,7 @@ extends Node
 const Life77 := preload("res://scripts/level/life77/life77.gd")
 const D105 := preload("res://scripts/level/docks105/fight_clear.gd")
 const V176 := preload("res://scripts/level/voice176/voice176.gd")
+const R234 := preload("res://scripts/level/return234/return234.gd")   # return234: counters open staggered after a live liberation
 const ACT := 45.0
 const SCARE_R := 14.0
 const PASS_R := 6.0
@@ -290,4 +291,4 @@ func _freed(at: Vector3) -> bool:
 	var lib := Game.main.get_node_or_null("Liberation") if Game.main else null
 	if lib == null or not lib.has_method("area_at") or not lib.has_method("is_liberated"): return false
 	var a: String = lib.area_at(at)
-	return a != "" and lib.is_liberated(a)
+	return a != "" and lib.is_liberated(a) and R234.open_ok(a, int(at.x * 13.0 + at.z * 7.0))
