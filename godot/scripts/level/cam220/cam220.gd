@@ -35,20 +35,21 @@ const NEAR_R := 40.0
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-cam220") and not OS.get_cmdline_user_args().has("--no-cam187") and not Device.phone()
 static var _units: Array = []
 static var _built := false
+static var _done := false   # hitch241: the build is spread over frames; no units until it is finished
+const H241 := preload("res://scripts/level/hitch241/hitch241.gd")
 static var _t0 := -1.0
 static var stats := {props = 0, mm = 0, thin = 0}
 
 ## extra units for cam187's director (cam187._refresh, every 2 s); empty until the level has settled
 static func units(L: Node) -> Array:
 	if not ON or L == null: return []
-	if _built: return _near()
+	if _built: return _near() if _done else []
 	var now := Time.get_ticks_msec() / 1000.0
 	if _t0 < 0.0: _t0 = now
 	if now - _t0 < 3.0: return []
 	_built = true
 	_build(L)
-	if OS.get_cmdline_user_args().has("--cam187-log"):
-		print("[cam220] %d extra units (%d props, %d thin, %d multimesh instances)" % [_units.size(), stats.props, stats.thin, stats.mm])
+	if not _done: return []
 	return _near()
 
 ## only the units within NEAR_R of Vesk go to cam187 (its list is rebuilt every 2 s, so a sprint never outruns it); the built
@@ -97,9 +98,11 @@ static func _skip(L: Node, n: Node) -> bool:
 
 static func _build(L: Node) -> void:
 	var rects := _rects(L)
-	if rects.is_empty(): return
+	if rects.is_empty(): _done = true; return
 	# small MultiMesh instances (the arena's scrap bales): one unit each
 	for n in L.find_children("*", "MultiMeshInstance3D", true, false):
+		if H241.busy(): await H241.wait()
+		if not is_instance_valid(n): continue
 		var mmi := n as MultiMeshInstance3D
 		var mm := mmi.multimesh
 		if mm == null or mm.mesh == null or mm.instance_count > 64 or mmi.layers == 0 or _skip(L, mmi): continue
@@ -116,6 +119,8 @@ static func _build(L: Node) -> void:
 	var groups := {}
 	for n in L.find_children("*", "MeshInstance3D", true, false):
 		if _units.size() + groups.size() >= MAX_UNITS: break
+		if H241.busy(): await H241.wait()
+		if not is_instance_valid(n): continue
 		var m := n as MeshInstance3D
 		if m.mesh == null or m.skin != null or m.layers == 0 or m.has_meta(&"cam187"): continue     # (hidden ones too: event props show later)
 		var bx: AABB = m.global_transform * m.get_aabb()
@@ -136,6 +141,9 @@ static func _build(L: Node) -> void:
 		u.c = b.get_center()
 		_units.append(u)
 		stats.props += 1
+	_done = true
+	if OS.get_cmdline_user_args().has("--cam187-log"):
+		print("[cam220] %d extra units (%d props, %d thin, %d multimesh instances)" % [_units.size(), stats.props, stats.thin, stats.mm])
 
 ## camera_rig: where the cam187 pivot lift heads for this pitch and boom, and how fast
 static func lift_to(pitch: float, boom: float) -> float:

@@ -30,6 +30,7 @@ var _l70: Node = null
 var _cars: Array = []        # { c: Dictionary, lift: PackedFloat32Array, step: float }
 var _gulls_done := false
 const N_ORB := 144
+const H241 := preload("res://scripts/level/hitch241/hitch241.gd")   # hitch241: detours spread over frames
 
 func _ready() -> void:
 	process_priority = 10
@@ -109,6 +110,7 @@ func _dp(n: int, K: int, step: float, blocked: Callable, pin := true, wrap := fa
 	var tot := n * 3 if wrap else n
 	var cost: Array = []; var from: Array = []
 	for i in tot:
+		if H241.busy(): await H241.wait()
 		var row := PackedFloat32Array(); row.resize(K); var fr := PackedInt32Array(); fr.resize(K)
 		for k in K:
 			var off := (k - K / 2) * step
@@ -160,7 +162,7 @@ func _build_lanes() -> void:
 		var d := (b - a); var nrm := Vector3(-d.z, 0, d.x).normalized()
 		if ent.offs == null:
 			var rad: float = ent.rad; var hh: float = ent.hh
-			ent.offs = _dp(n + 1, 31, 8.0, func(i: int, off: float) -> bool: return _blocked(a.lerp(b, float(i) / n) + nrm * off, rad, hh))
+			ent.offs = await _dp(n + 1, 31, 8.0, func(i: int, off: float) -> bool: return _blocked(a.lerp(b, float(i) / n) + nrm * off, rad, hh))
 		var pts := PackedVector3Array(); var cum := PackedFloat32Array(); var acc := 0.0
 		var any := false
 		for i in n + 1:
@@ -186,7 +188,7 @@ func _build_orbits() -> void:
 	if R == null: return
 	for sp in R.ships:
 		var c: Vector3 = sp[1]; var r: float = sp[2]; var y: float = sp[3]
-		var off := _dp(N_ORB, 25, 6.0, func(i: int, o: float) -> bool:
+		var off: PackedFloat32Array = await _dp(N_ORB, 25, 6.0, func(i: int, o: float) -> bool:
 			var a := TAU * i / N_ORB
 			return _blocked(Vector3(c.x + cos(a) * (r + o), y, c.z + sin(a) * (r + o)), 13.0, 7.0), false, true)
 		_orbits.append({ sp = sp, dr = off })
@@ -209,6 +211,7 @@ func _build_cars() -> void:
 		var rad := 9.0 if c.sp < 5.0 else 3.5   # the blimp is long
 		var lift := PackedFloat32Array(); lift.resize(n + 1)
 		for i in n + 1:
+			if H241.busy(): await H241.wait()
 			var p := a.lerp(b, float(i) / n)
 			var top := _hump(p, rad)
 			lift[i] = clampf(top + 3.5 - p.y, 0.0, 12.0) if top > p.y - 6.0 else 0.0
@@ -241,9 +244,9 @@ func _process(dt: float) -> void:
 			1: if _gather_chunk(): _step = 2
 			2:
 				stats.boxes = boxes.size(); _index()
-				_build_lanes(); _build_orbits(); _step = 3
+				_step = 9; await _build_lanes(); await _build_orbits(); _step = 3
 			3:
-				if _find_l70(): _build_cars(); _step = 4
+				if _find_l70(): _step = 9; await _build_cars(); _step = 4
 				else: _t = 2.0
 			4:
 				stats.ready = true

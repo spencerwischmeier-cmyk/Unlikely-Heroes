@@ -7,6 +7,7 @@ extends Node
 ## (one pass, ~3 s in, then the node frees itself).
 ##   --no-clean106        leave it out
 ##   --clean106-scan      also print every pair found (and what was nudged), then quit (headless audit tool)
+const H241 := preload("res://scripts/level/hitch241/hitch241.gd")   # hitch241: pairing spread over frames
 const TOL := 0.002
 const MIN_OV := 0.01
 const NUDGE := 0.006
@@ -48,7 +49,7 @@ func _process(_dt: float) -> void:
 	if not _stack.is_empty(): return
 	set_process(false)
 	_items = _items.filter(func(it): return is_instance_valid(it.mi))
-	_pair(_items, _total, scan_only)
+	await _pair(_items, _total, scan_only)
 	if scan_only: get_tree().quit()
 	else: queue_free()
 
@@ -98,7 +99,7 @@ static func _pair(items: Array, total: int, verbose: bool) -> void:
 	var pairs := 0
 	for round_i in 4:   # a nudged piece can land on a third one, so repeat (on the cached faces) until clean
 		var rd := {}
-		_round(items, rd, verbose)
+		await _round(items, rd, verbose)
 		nudged.merge(rd)
 		pairs = _last_pairs
 		if verbose: print("[clean106] round %d: pairs=%d" % [round_i, pairs])
@@ -111,9 +112,12 @@ static func _round(items: Array, nudged: Dictionary, verbose: bool) -> void:
 	var pairs := 0
 	for i in items.size():
 		var A: Dictionary = items[i]
+		if H241.busy(): await H241.wait()
+		if not is_instance_valid(A.mi): continue
 		for j in range(i + 1, items.size()):
 			var B: Dictionary = items[j]
 			if B.x > A.f[0].hi.x + 0.05: break
+			if not is_instance_valid(B.mi): continue
 			var hit := false
 			for fa in A.f:
 				for fb in B.f:
