@@ -884,7 +884,8 @@ func _arc_line(a: Vector3, b: Vector3) -> void:
 func melee(origin: Vector3, facing: Vector3, step := 1) -> bool:
 	var any := false
 	var fin := step >= 3
-	var reach := 3.2 if fin else 2.6
+	var wk: Dictionary = preload("res://scripts/player/wrench_kit.gd").stats()   # melee202: wrench parts
+	var reach: float = (3.2 if fin else 2.6) + wk.reach
 	var hit_bot := false
 	for t in get_tree().get_nodes_in_group("targets"):
 		if t.dead: continue
@@ -895,7 +896,7 @@ func melee(origin: Vector3, facing: Vector3, step := 1) -> bool:
 		if d.length() < reach and absf(dy) < 1.8 and (fin or d.length() < 0.8 or d.normalized().dot(facing) > -0.1):
 			var push := facing if not fin or d.length() < 0.1 else d.normalized()
 			src = "finisher" if fin else "wrench"
-			t.damage((4.0 if fin else 3.0) if t.is_in_group("boss") else (3.0 if fin else 2.0), c, push)
+			t.damage(((4.0 if fin else 3.0) if t.is_in_group("boss") else (3.0 if fin else 2.0)) * wk.dmg, c, push)
 			src = ""
 			if not t.dead: C24.on_wrench_hit(t, fin)
 			FX.sparks(c, Color(1, 0.95, 0.7), 22 if fin else 16, 7 if fin else 6)
@@ -912,6 +913,7 @@ func melee(origin: Vector3, facing: Vector3, step := 1) -> bool:
 const SLAM_R := 3.8
 func slam_wave(origin: Vector3) -> bool:
 	var any := false
+	var wdmg: float = preload("res://scripts/player/wrench_kit.gd").stats().dmg   # melee202
 	for t in get_tree().get_nodes_in_group("targets"):
 		if t.dead: continue
 		var c: Vector3 = t.center()
@@ -921,7 +923,7 @@ func slam_wave(origin: Vector3) -> bool:
 		var l := d.length()
 		if l > SLAM_R: continue
 		var out := d / l if l > 0.1 else Vector3.FORWARD
-		var dmg := 2.0 if t.is_in_group("boss") else lerpf(3.0, 2.0, l / SLAM_R)
+		var dmg: float = (2.0 if t.is_in_group("boss") else lerpf(3.0, 2.0, l / SLAM_R)) * wdmg
 		src = "slam"; t.damage(dmg, c, out); src = ""
 		if not t.dead: C24.on_wrench_hit(t, true)
 		if not _no_number(t): damage_number(c, dmg, t.dead)

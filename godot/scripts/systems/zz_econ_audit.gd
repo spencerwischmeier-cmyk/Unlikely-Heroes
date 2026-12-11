@@ -46,8 +46,8 @@ const STYLE_STORY := 0.04
 const STYLE_THOROUGH := 0.08
 const STORY_CRATES := 0.5
 const STORY_LOOSE := 0.25
-const BUY_ORDER := ["scatter_bloom", "hull_plate", "spring_coil", "thump_lobber", "glide_fins", "ammo_pouch",
-	"seeker_hive", "spark_wrench", "scrap_magnet", "hull_plate_2"]
+const BUY_ORDER := ["scatter_bloom", "hull_plate", "torque_grip", "spring_coil", "thump_lobber", "glide_fins", "ammo_pouch",
+	"heavy_head", "seeker_hive", "spark_wrench", "ratchet_handle", "scrap_magnet", "hull_plate_2"]
 const Upg := preload("res://scripts/systems/upgrades.gd")
 const Giz := preload("res://scripts/systems/gizmart.gd")
 const Fund := preload("res://scripts/systems/fixit_fund.gd")
