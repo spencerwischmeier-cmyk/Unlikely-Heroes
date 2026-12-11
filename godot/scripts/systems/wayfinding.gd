@@ -103,6 +103,7 @@ func _via_or_goal(z: Dictionary) -> Vector3:
 	while via_i < vias.size():
 		var v: Vector3 = vias[via_i]
 		var jc: bool = z.id == "junk_crash" and not _args.has("--no-open237")   # open237: the scrap block's corner counts once he stands there
+		if z.id == "mast" and via_i == 0 and not (p.y > v.y + 3.0 and Game.player.get("grounded") == true) and not _args.has("--no-arrive248"): return v   # arrive248: the pylon lift (a shuttle) counts once he is going up on it, not when near it 10 m under the goal
 		if (p.distance_to(v) < (1.6 if jc else 4.0) and not (jc and (p.y < v.y - 0.3 or Game.player.get("grounded") != true))) or p.distance_to(g) < v.distance_to(g) - 4.0: via_i += 1
 		else: return v
 	return g

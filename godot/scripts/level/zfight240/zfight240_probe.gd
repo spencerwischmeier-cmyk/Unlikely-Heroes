@@ -1,0 +1,351 @@
+extends Node
+## zfight240 probe (`--zfight240-probe`): finds visible faces that lie on top of each other (same facing, same
+## plane within a small gap, overlapping area), the cause of z-fighting shimmer. Run once the level has settled
+## (best with `--no-batch`, so each piece keeps its own name; the batcher merges pieces but keeps their faces).
+## Every still visible mesh and multimesh piece is read (sky, clouds, particles, characters and moving bodies left
+## out); triangles under MIN_AREA are skipped. Triangles are grouped by plane (normal in 1-degree steps, offset in
+## GAP_FAR steps) and, inside a group, swept along one axis; candidate pairs get their exact overlap area
+## (triangle clipping). Two tiers:
+##   close  gap <= GAP_NEAR (2 mm): fights on every renderer (PC Forward+ too, reversed-Z or not)
+##   near   gap <= GAP_FAR (2 cm): fights at range on the compat renderer (phone / web), fine up close on PC
+## Pairs are summed per (piece A, piece B) and ranked by overlap area x how close it is to the player's path
+## (debug spots and story zone centres: full weight within 15 m, falling off to 0.1 at 150 m).
+## `--zfight240-top=<n>` (default 30) rows printed. `--zfight240-near=x,y,z` prints every pair within 6 m of a point.
+## `--zfight240-quit` quits after the report.
+
+const MIN_AREA := 0.01
+const RES := 0.25
+const GAP_NEAR := 0.002
+const GAP_FAR := 0.02
+const N_STEP := 0.0175          # ~1 degree
+const SKIP_SHADERS := ["cloud", "sky", "grass", "lawn", "leaf", "foliage", "water_ripple"]
+const SKIP_NAMES := ["grass", "leaf", "shadow", "beam", "fog", "dust", "mote", "smoke", "fx", "spark"]
+
+var _a := OS.get_cmdline_user_args()
+var t := 0.0
+var done := false
+var top_n := 30
+var near_pt := Vector3.INF
+# triangle store (parallel arrays)
+var tv: PackedVector3Array = []     # 3 per triangle
+var tsrc: PackedInt32Array = []     # source piece index
+var tn: PackedVector3Array = []     # unit normal
+var srcs: Array = []                # [name, node path, transparent, kind]
+var route: PackedVector3Array = []
+var stats := {}
+var _tp := 0
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	for a in _a:
+		if a.begins_with("--zfight240-top="): top_n = int(a.substr(16))
+		if a.begins_with("--zfight240-near="):
+			var f := a.substr(17).split_floats(","); near_pt = Vector3(f[0], f[1], f[2])
+
+func _process(dt: float) -> void:
+	if done: return
+	t += dt
+	var b = Game.main.get_node_or_null("ZzzBatcher") if Game.main else null
+	if t < 14.0 or (b != null and "done" in b and not b.done and t < 240.0): return
+	done = true
+	var t0 := Time.get_ticks_msec()
+	_route()
+	_collect()
+	var t1 := Time.get_ticks_msec()
+	if _a.has("--zfight240-count"):
+		print("[zfight240] count only: %d triangles in %d pieces" % [stats.raw, srcs.size()]); get_tree().quit(); return
+	var pairs := _pairs()
+	print("[zfight240] %d pieces, %d triangles kept, collect %d ms, pairs %d ms" % [srcs.size(), tsrc.size(), t1 - t0, Time.get_ticks_msec() - t1])
+	_report(pairs)
+	if _a.has("--zfight240-quit"): get_tree().quit()
+
+func _route() -> void:
+	var L = Game.level
+	if L == null: return
+	if "debug_spots" in L:
+		for k in L.debug_spots:
+			var s: Array = L.debug_spots[k]
+			if not s.is_empty() and s[0] is Vector3: route.append(s[0])
+	if "zones" in L:
+		for z in L.zones:
+			if z.has("rect"):
+				var c: Vector2 = (z.rect as Rect2).get_center()
+				route.append(Vector3(c.x, float(z.get("y", 0.0)), c.y))
+
+func _weight(p: Vector3) -> float:
+	var best := 1e9
+	for r in route: best = minf(best, p.distance_to(r))
+	if best <= 15.0: return 1.0
+	return maxf(0.1, 15.0 / best)
+
+# ---------------------------------------------------------------- collect
+func _collect() -> void:
+	var st: Array = [Game.main]
+	while not st.is_empty():
+		var n: Node = st.pop_back()
+		if n.name == "SkyWorld" or n == Game.player: continue
+		if n is Node3D and String(n.scene_file_path).get_file().begins_with("cit_"): continue
+		if n.is_in_group("bots"): continue
+		if n is CollisionObject3D and not (n is StaticBody3D): continue
+		if n is Skeleton3D: continue
+		for c in n.get_children(): st.append(c)
+		if not (n is GeometryInstance3D) or not (n as GeometryInstance3D).is_visible_in_tree(): continue
+		if n is GPUParticles3D or n is CPUParticles3D or n is Label3D or n is Sprite3D: continue
+		var g := n as GeometryInstance3D
+		if g.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY: continue
+		var mesh: Mesh = null
+		var xfs: Array = []
+		if g is MeshInstance3D:
+			if (g as MeshInstance3D).skin != null: continue
+			mesh = (g as MeshInstance3D).mesh; xfs = [g.global_transform]
+		elif g is MultiMeshInstance3D and (g as MultiMeshInstance3D).multimesh:
+			var mm := (g as MultiMeshInstance3D).multimesh
+			if mm.instance_count > 4000: continue
+			mesh = mm.mesh
+			var n_id := 0
+			for i in (mm.visible_instance_count if mm.visible_instance_count >= 0 else mm.instance_count):
+				var lx := mm.get_instance_transform(i)
+				if lx == Transform3D.IDENTITY: n_id += 1
+				xfs.append(g.global_transform * lx)
+			if n_id > 1: print("[zfight240] multimesh %s: %d of %d instances left at its origin (identity) at %s" % [_name(g), n_id, xfs.size(), g.global_position.snapped(Vector3.ONE * 0.1)])
+		if mesh == null: continue
+		var tr := _skip(g, mesh)
+		if tr < 0: continue
+		var f := mesh.get_faces()
+		if f.size() < 3: continue
+		stats.raw = int(stats.get("raw", 0)) + f.size() / 3 * xfs.size()
+		if _a.has("--zfight240-count"): continue
+		var si := srcs.size()
+		srcs.append([_name(g), g, tr == 1, "mm" if g is MultiMeshInstance3D else "mesh", _prio(g, mesh)])
+		for xf: Transform3D in xfs:
+			if absf(xf.basis.determinant()) < 1e-6: continue
+			var w := xf * f
+			var k := 0
+			while k + 2 < w.size():
+				var a := w[k]; var b2 := w[k + 1]; var c := w[k + 2]
+				k += 3
+				var cr := (b2 - a).cross(c - a)
+				var ar := cr.length() * 0.5
+				if ar < MIN_AREA: continue
+				tv.append(a); tv.append(b2); tv.append(c)
+				tsrc.append(si); tn.append(-cr / (ar * 2.0))   # (Godot's front faces wind clockwise)
+
+## -1 skip, 0 opaque, 1 transparent
+func _skip(g: GeometryInstance3D, mesh: Mesh) -> int:
+	var mats: Array = [g.material_override]
+	for i in mesh.get_surface_count():
+		mats.append(mesh.surface_get_material(i))
+		if g is MeshInstance3D: mats.append((g as MeshInstance3D).get_surface_override_material(i))
+	var tr := 0
+	for m in mats:
+		if m is ShaderMaterial and (m as ShaderMaterial).shader:
+			var f := String((m as ShaderMaterial).shader.resource_path).get_file()
+			for k in SKIP_SHADERS: if f.contains(k): return -1
+		if m is BaseMaterial3D and (m as BaseMaterial3D).transparency != BaseMaterial3D.TRANSPARENCY_DISABLED: tr = 1
+	var nm := String(g.name).to_lower()
+	for k in SKIP_NAMES: if nm.contains(k): return -1
+	return tr
+
+static func _prio(g: GeometryInstance3D, mesh: Mesh) -> int:
+	var m: Material = g.material_override
+	if m == null and g is MeshInstance3D and mesh.get_surface_count() > 0: m = (g as MeshInstance3D).get_surface_override_material(0)
+	if m == null and mesh.get_surface_count() > 0: m = mesh.surface_get_material(0)
+	return m.render_priority if m else 0
+
+func _name(n: Node) -> String:
+	var parts := PackedStringArray()
+	var p := n
+	for i in 3:
+		if p == null or p == Game.main: break
+		var s := String(p.name).get_slice("@", 0)
+		if s != "": parts.insert(0, s)
+		p = p.get_parent()
+	if n is MeshInstance3D and (n as MeshInstance3D).mesh and (n as MeshInstance3D).mesh.resource_name != "": parts.append((n as MeshInstance3D).mesh.resource_name)
+	var out := "/".join(parts)
+	if _a.has("--zfight240-detail") and n is GeometryInstance3D:
+		var m: Mesh = (n as MeshInstance3D).mesh if n is MeshInstance3D else ((n as MultiMeshInstance3D).multimesh.mesh if n is MultiMeshInstance3D and (n as MultiMeshInstance3D).multimesh else null)
+		var mat: Material = (n as GeometryInstance3D).material_override
+		if mat == null and m and m.get_surface_count() > 0:
+			mat = (n as MeshInstance3D).get_surface_override_material(0) if n is MeshInstance3D else null
+			if mat == null: mat = m.surface_get_material(0)
+		var md := ""
+		if mat is BaseMaterial3D: md = "col %s" % (mat as BaseMaterial3D).albedo_color.to_html(false)
+		elif mat is ShaderMaterial and (mat as ShaderMaterial).shader: md = String((mat as ShaderMaterial).shader.resource_path).get_file()
+		out += " {%s %s %s %s}" % [m.get_class() if m else "-", (m.get_aabb().size.snapped(Vector3.ONE * 0.01)) if m else "", md, n.get_script().resource_path.get_file() if n.get_script() else ""]
+		var pp := n.get_parent()
+		if pp and pp.get_script(): out += " parent-script " + String(pp.get_script().resource_path).get_file()
+	return out
+
+# ---------------------------------------------------------------- pairs
+func _pairs() -> Dictionary:
+	# group by quantised normal + plane offset bucket (GAP_FAR wide); each triangle also joins the next bucket up
+	# so a pair straddling a boundary still meets. Packed as one int64 per entry (normal 21 bits, offset 19 bits,
+	# triangle 22 bits) and sorted in C++: a Dictionary of millions of entries ran out of memory.
+	var keys := PackedInt64Array()
+	keys.resize(tsrc.size() * 2)
+	for i in tsrc.size():
+		var n := tn[i]
+		var d := n.dot(tv[i * 3])
+		var nk := ((roundi(n.x / N_STEP) + 60) * 121 + (roundi(n.y / N_STEP) + 60)) * 121 + (roundi(n.z / N_STEP) + 60)
+		var db := clampi(int(floor(d / GAP_FAR)) + 200000, 0, 524286)
+		keys[i * 2] = ((nk << 19 | db) << 22) | i
+		keys[i * 2 + 1] = ((nk << 19 | (db + 1)) << 22) | i
+	keys.sort()
+	var groups: Array = []
+	var gbucket := PackedInt32Array()
+	var start := 0
+	var mask := (1 << 22) - 1
+	for k in range(1, keys.size() + 1):
+		if k < keys.size() and (keys[k] >> 22) == (keys[start] >> 22): continue
+		if k - start >= 2:
+			var arr := PackedInt32Array()
+			for q in range(start, k): arr.append(keys[q] & mask)
+			groups.append(arr); gbucket.append(((keys[start] >> 22) & ((1 << 19) - 1)) - 200000)
+		start = k
+	keys = PackedInt64Array()
+	stats.groups = groups.size()
+	print("[zfight240] %d triangles kept, %d plane groups" % [tsrc.size(), groups.size()])
+	var out := {}    # "srcA|srcB" -> {close, near, w, at, gap, n, nrm}
+	_tp = Time.get_ticks_msec()
+	var tdb := PackedInt32Array(); tdb.resize(tsrc.size())
+	for i in tsrc.size(): tdb[i] = int(floor(tn[i].dot(tv[i * 3]) / GAP_FAR))
+	var n_checked := 0
+	for gi in groups.size():
+		var arr: PackedInt32Array = groups[gi]
+		var bucket: int = gbucket[gi]     # holds triangles of offset step `bucket` and `bucket - 1`
+		var n := tn[arr[0]]
+		if gi % 20000 == 0: print("[zfight240] ... group %d of %d, %d ms" % [gi, groups.size(), Time.get_ticks_msec() - _tp])
+		# pieces against other pieces only (faces doubled inside one mesh are rare and every quad's halves meet)
+		var s0 := tsrc[arr[0]]; var one := true
+		for i in arr:
+			if tsrc[i] != s0: one = false; break
+		if one: continue
+		# 2D axes in the plane; each triangle is rasterised into RES-sized cells (cell centres inside it, or its
+		# centroid's cell when it is smaller than a cell). A cell that a triangle of another piece already holds
+		# is an overlap of RES^2 m^2 between the two pieces (counted in one plane bucket only).
+		var ax := Vector3.UP if absf(n.y) < 0.9 else Vector3.RIGHT
+		var u := n.cross(ax).normalized(); var v := n.cross(u)
+		var cells := {}     # Vector2i -> triangle index holding it
+		for i in arr:
+			var a0 := Vector2(tv[i * 3].dot(u), tv[i * 3].dot(v)) / RES
+			var a1 := Vector2(tv[i * 3 + 1].dot(u), tv[i * 3 + 1].dot(v)) / RES
+			var a2 := Vector2(tv[i * 3 + 2].dot(u), tv[i * 3 + 2].dot(v)) / RES
+			var x0 := int(floor(minf(a0.x, minf(a1.x, a2.x)))); var x1 := int(floor(maxf(a0.x, maxf(a1.x, a2.x))))
+			var y0 := int(floor(minf(a0.y, minf(a1.y, a2.y)))); var y1 := int(floor(maxf(a0.y, maxf(a1.y, a2.y))))
+			var e1 := a1 - a0; var e2 := a2 - a0
+			var den := e1.cross(e2)
+			var hit := false
+			if absf(den) > 1e-9 and (x1 - x0 + 1) * (y1 - y0 + 1) <= 40000:
+				for cx in range(x0, x1 + 1):
+					for cy in range(y0, y1 + 1):
+						var pp := Vector2(cx + 0.5, cy + 0.5) - a0
+						var bu := pp.cross(e2) / den; var bv := e1.cross(pp) / den
+						if bu < 0.0 or bv < 0.0 or bu + bv > 1.0: continue
+						hit = true
+						n_checked += _cell(cells, Vector2i(cx, cy), i, bucket, tdb, out)
+			if not hit:
+				var c := (a0 + a1 + a2) / 3.0
+				n_checked += _cell(cells, Vector2i(int(floor(c.x)), int(floor(c.y))), i, bucket, tdb, out)
+	stats.checked = n_checked
+	return out
+
+func _cell(cells: Dictionary, k: Vector2i, i: int, bucket: int, tdb: PackedInt32Array, out: Dictionary) -> int:
+	var j: int = cells.get(k, -1)
+	if j < 0: cells[k] = i; return 0
+	var sa: int = tsrc[i]; var sb: int = tsrc[j]
+	if sa == sb or maxi(tdb[i], tdb[j]) != bucket: return 0
+	if srcs[sa][2] and srcs[sb][2] and srcs[sa][4] != srcs[sb][4]: return 0    # see-through pair in a fixed order
+	if tn[i].dot(tn[j]) < 0.9995: return 0
+	var gap := absf(tn[i].dot(tv[i * 3]) - tn[i].dot(tv[j * 3]))
+	if gap > GAP_FAR: return 0
+	var ck := "%d|%d" % [mini(sa, sb), maxi(sa, sb)]
+	var e: Dictionary = out.get(ck, {})
+	if e.is_empty():
+		var at := (tv[i * 3] + tv[i * 3 + 1] + tv[i * 3 + 2]) / 3.0
+		e = { close = 0.0, near = 0.0, w = _weight(at), at = at, gap = gap, n = 0, nrm = tn[i], ti = i, tj = j }
+		out[ck] = e
+	if gap <= GAP_NEAR: e.close += RES * RES
+	else: e.near += RES * RES
+	e.gap = minf(e.gap, gap); e.n += 1
+	return 1
+
+## area of the overlap of two 2D triangles (Sutherland-Hodgman)
+func _overlap(a: Array, b: Array) -> float:
+	var poly: Array = a.duplicate()
+	# make b counter-clockwise
+	var bb: Array = b.duplicate()
+	if (bb[1] - bb[0]).cross(bb[2] - bb[0]) < 0.0: bb.reverse()
+	for e in 3:
+		var c0: Vector2 = bb[e]; var c1: Vector2 = bb[(e + 1) % 3]
+		var inp := poly; poly = []
+		if inp.is_empty(): return 0.0
+		for k in inp.size():
+			var p: Vector2 = inp[k]; var q: Vector2 = inp[(k + 1) % inp.size()]
+			var pin := (c1 - c0).cross(p - c0) >= 0.0
+			var qin := (c1 - c0).cross(q - c0) >= 0.0
+			if pin: poly.append(p)
+			if pin != qin:
+				var dp := (c1 - c0).cross(p - c0); var dq := (c1 - c0).cross(q - c0)
+				poly.append(p + (q - p) * (dp / (dp - dq)))
+	if poly.size() < 3: return 0.0
+	var ar := 0.0
+	for k in poly.size(): ar += (poly[k] as Vector2).cross(poly[(k + 1) % poly.size()])
+	return absf(ar) * 0.5
+
+# ---------------------------------------------------------------- report
+func _report(pairs: Dictionary) -> void:
+	var tot_close := 0.0; var tot_near := 0.0; var n_close := 0; var n_near := 0
+	var score := {}
+	for k in pairs:
+		var e: Dictionary = pairs[k]
+		if e.close > 0.0: n_close += 1
+		elif e.near > 0.0: n_near += 1
+		tot_close += e.close; tot_near += e.near
+		# faces turned down (bottoms on the ground, undersides) are hardly ever seen: a tenth of the weight
+		if (e.nrm as Vector3).y < -0.7: e.w *= 0.1
+		score[k] = (e.close * 3.0 + e.near) * e.w
+	print("[zfight240] piece pairs: close (<= 2 mm) %d covering %.1f m2, near (<= 2 cm) %d covering %.1f m2" % [n_close, tot_close, n_near, tot_near])
+	var w_close := 0.0; var w_near := 0.0
+	for k in pairs:
+		w_close += pairs[k].close * pairs[k].w; w_near += pairs[k].near * pairs[k].w
+	print("[zfight240] weighted by the player's path: close %.1f m2, near %.1f m2" % [w_close, w_near])
+	var vis := {}   # facing up / side / down -> [pairs close, m2 close, pairs near, m2 near]
+	for k in pairs:
+		var e: Dictionary = pairs[k]
+		var f := "up" if (e.nrm as Vector3).y > 0.7 else ("down" if (e.nrm as Vector3).y < -0.7 else "side")
+		var row: Array = vis.get(f, [0, 0.0, 0, 0.0])
+		if e.close > 0.0: row[0] += 1; row[1] += e.close
+		elif e.near > 0.0: row[2] += 1; row[3] += e.near
+		vis[f] = row
+	for f in ["up", "side", "down"]:
+		var row: Array = vis.get(f, [0, 0.0, 0, 0.0])
+		print("[zfight240] facing %s: close %d pairs %.1f m2, near %d pairs %.1f m2" % [f, row[0], row[1], row[2], row[3]])
+	var ks := score.keys()
+	ks.sort_custom(func(a, b): return score[a] > score[b])
+	# by kind of pair (names without numbers)
+	var kinds := {}
+	for k in pairs:
+		var ab: PackedStringArray = String(k).split("|")
+		var na := _kind(srcs[int(ab[0])][0]); var nb := _kind(srcs[int(ab[1])][0])
+		var kk := ("%s + %s" % [na, nb]) if na < nb else ("%s + %s" % [nb, na])
+		kinds[kk] = float(kinds.get(kk, 0.0)) + score[k]
+	var kk2 := kinds.keys(); kk2.sort_custom(func(a, b): return kinds[a] > kinds[b])
+	for k in kk2.slice(0, 20): print("[zfight240] kind %.2f  %s" % [kinds[k], k])
+	for k in ks.slice(0, top_n):
+		var e: Dictionary = pairs[k]
+		var ab: PackedStringArray = String(k).split("|")
+		var A: Array = srcs[int(ab[0])]; var B: Array = srcs[int(ab[1])]
+		print("[zfight240] top %.2f at %s gap %.1f mm close %.2f near %.2f m2 w %.2f n %s | %s%s | %s%s" % [score[k], (e.at as Vector3).snapped(Vector3.ONE * 0.1), e.gap * 1000.0, e.close, e.near, e.w, (e.nrm as Vector3).snapped(Vector3.ONE * 0.01), A[0], " (T)" if A[2] else "", B[0], " (T)" if B[2] else ""])
+	for k in ks.slice(0, 3):
+		var e: Dictionary = pairs[k]
+		var i: int = e.ti; var j: int = e.tj
+		print("[zfight240] tri sample %s %s %s / %s %s %s" % [tv[i * 3], tv[i * 3 + 1], tv[i * 3 + 2], tv[j * 3], tv[j * 3 + 1], tv[j * 3 + 2]])
+	if near_pt != Vector3.INF:
+		for k in pairs:
+			if (pairs[k].at as Vector3).distance_to(near_pt) < 6.0:
+				var ab: PackedStringArray = String(k).split("|")
+				print("[zfight240] near-pt %s gap %.1f mm %.2f/%.2f m2 | %s | %s" % [(pairs[k].at as Vector3).snapped(Vector3.ONE * 0.1), pairs[k].gap * 1000.0, pairs[k].close, pairs[k].near, srcs[int(ab[0])][0], srcs[int(ab[1])][0]])
+
+static func _kind(s: String) -> String:
+	var r := RegEx.create_from_string("[0-9]+")
+	return r.sub(s, "#", true)
