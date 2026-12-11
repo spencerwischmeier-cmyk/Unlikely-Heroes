@@ -30,6 +30,7 @@ var _rng := RandomNumberGenerator.new()
 var _cut := false
 var _hull := -1
 var _cam_min := INF
+var _cam_close_t := 0.0     # seconds with the lens within 0.6 m of Vesk's chest
 var _toast_seen := {}
 var strip := ""          # --o237-strip=<prefix>: one frame every 10 s of the first 60 s after control (needs a renderer)
 var _shots: Array = []
@@ -103,8 +104,9 @@ func _process(dt: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam:
 		var cd := cam.global_position.distance_to(pl.global_position + Vector3(0, 1.2, 0))
-		if cd < 0.6 and _cam_min >= 0.6 or cd < _cam_min - 0.1 and cd < 0.6: _ev("camera", "%.2f m from Vesk at %s" % [cd, pl.global_position.snapped(Vector3.ONE * 0.1)])
+		if cd < 0.6 and _cam_min >= 0.6 or cd < _cam_min - 0.1 and cd < 0.6: _ev("camera", "%.2f m from Vesk at %s%s" % [cd, pl.global_position.snapped(Vector3.ONE * 0.1), _why(pl)])
 		_cam_min = minf(_cam_min, cd)
+		if cd < 0.6: _cam_close_t += dt
 	var hull = Game.combat.get("hull") if Game.get("combat") else null
 	if hull != null and int(hull) != _hull:
 		if _hull >= 0: _ev("hull", str(hull))
@@ -169,17 +171,19 @@ func _walk(dt: float, pl: Node3D, _cam: Camera3D, tg, bots: Array) -> void:
 		if _detour_t > 0.0: goal = _detour
 	_face(goal, pl, 0.15)
 	var flat := Vector2(goal.x - pl.global_position.x, goal.z - pl.global_position.z).length()
-	_hold("move_forward", flat > 1.2)
+	var up: bool = goal.y - 2.0 - pl.global_position.y > 0.6 and goal == tg     # the beacon stands on something above him: get up there
+	_hold("move_forward", flat > 1.2 or up)
 	# blocked: hop; still stuck after 8 s: nudged along (logged)
 	var moved := Vector2(pl.global_position.x - _last_p.x, pl.global_position.z - _last_p.z).length()
-	if moved < 0.6 * dt * 4.0 and flat > 1.5:
+	if moved < 0.6 * dt * 4.0 and (flat > 1.5 or up):
 		_stuck_t += dt
 		_hold("jump", fmod(_stuck_t, 0.9) < 0.15)
 		if _stuck_t > 8.0:
 			stats.stuck += 1
 			var dir := (goal - pl.global_position); dir.y = 0.0
+			var at: Vector3 = pl.global_position
 			pl.global_position += dir.normalized() * minf(3.0, flat) + Vector3(0, 1.5, 0)
-			_ev("stuck", "nudged toward %s" % goal.snapped(Vector3.ONE))
+			_ev("stuck", "at %s nudged toward %s" % [at.snapped(Vector3.ONE * 0.1), goal.snapped(Vector3.ONE)])
 			_stuck_t = 0.0
 	else:
 		_stuck_t = maxf(_stuck_t - dt, 0.0); _hold("jump", false)
@@ -199,6 +203,47 @@ func _shot() -> void:
 		print("[o237] strip -> ", strip, ".png (t = 10..60 s after control)")
 
 func _report() -> void:
-	print("[o237] mode %s seed %d  %.0f s after control: lines %d, stuck nudges %d, falls %d, downs %d, hitches %d, camera closest %.2f m" % [
-		mode, _rng.seed, t, stats.lines, stats.stuck, stats.falls, stats.downs, stats.hitches, _cam_min])
+	print("[o237] mode %s seed %d  %.0f s after control: lines %d, stuck nudges %d, falls %d, downs %d, hitches %d, camera closest %.2f m, %.2f s within 0.6 m" % [
+		mode, _rng.seed, t, stats.lines, stats.stuck, stats.falls, stats.downs, stats.hitches, _cam_min, _cam_close_t])
 	for e in log: print("[o237] %6.1f  %-10s %s" % [e[0], e[1], e[2]])
+
+## what the boom ran into: a ray from the pivot back along the boom (the world only), the collider's path and size
+func _why(pl: Node3D) -> String:
+	var rig = Game.cam
+	if rig == null or rig.get("pitch_node") == null: return ""
+	var pv: Node3D = rig.pitch_node
+	var from := pv.global_position
+	var dir := pv.global_basis.z
+	var q := PhysicsRayQueryParameters3D.create(from, from + dir * 4.6); q.collision_mask = 1; q.exclude = [pl.get_rid()]
+	var h := pv.get_world_3d().direct_space_state.intersect_ray(q)
+	var s := ", pitch %.2f, boom %.2f, pivot %s" % [pv.rotation.x, (rig.arm as SpringArm3D).spring_length, from.snapped(Vector3.ONE * 0.1)]
+	if h:
+		var c: Node = h.collider
+		var path := ""
+		var n: Node = c
+		for i in 4:
+			if n == null: break
+			path = String(n.name) + ("/" + path if path != "" else ""); n = n.get_parent()
+		var sz := ""
+		for ch in c.get_children():
+			if ch is CollisionShape3D and (ch as CollisionShape3D).shape:
+				var sh: Shape3D = (ch as CollisionShape3D).shape
+				if sh is BoxShape3D: sz = " box %s" % (sh as BoxShape3D).size.snapped(Vector3.ONE * 0.1)
+				else: sz = " " + sh.get_class()
+				break
+		s += ", boom hits %s%s at %s (%.2f m)" % [path, sz, (h.position as Vector3).snapped(Vector3.ONE * 0.1), from.distance_to(h.position)]
+	else: s += ", boom ray clear"
+	# what the camera's own hard probe (r 0.16, its exclude list) touches first along the boom, and what overlaps the pivot
+	var sq := PhysicsShapeQueryParameters3D.new(); var sph := SphereShape3D.new(); sph.radius = 0.16
+	sq.shape = sph; sq.transform = Transform3D(Basis(), from); sq.motion = dir * 4.3; sq.collision_mask = 1
+	var ex = rig.get("_ex")
+	if ex is Array: sq.exclude = ex
+	var space := pv.get_world_3d().direct_space_state
+	var r := space.cast_motion(sq)
+	s += ", probe free %.2f" % (4.3 * (r[0] if r.size() > 0 else 1.0))
+	if r.size() > 0 and r[0] < 1.0:
+		sq.transform = Transform3D(Basis(), from + dir * 4.3 * r[1]); sq.motion = Vector3.ZERO
+		for o in space.intersect_shape(sq, 4):
+			var nn: Node = o.collider
+			s += " [touches %s/%s %s]" % [nn.get_parent().name if nn.get_parent() else "", nn.name, nn.get_class()]
+	return s

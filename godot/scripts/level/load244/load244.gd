@@ -6,7 +6,7 @@ extends RefCounted
 ##                The key carries the kind, the size and a hash of the drawing script, so a changed recipe draws afresh.
 ##                Also wall90's grime (120 ms) and arenafloor's crack decals (150 ms). Launch to title on the cloud box:
 ##                18.4 s -> 16.5 s (3 runs each); the first launch after a change draws them once, as before.
-static var ON: bool = not OS.get_cmdline_user_args().has("--no-load244")
+static var ON: bool = not OS.get_cmdline_user_args().has("--no-load244") and not OS.has_feature("web")   # web249: not in browsers (user:// lives in the page's memory and IndexedDB; phones are short of both)
 static var LOG: bool = OS.get_cmdline_user_args().has("--load244-log")
 const DIR := "user://load244/"
 static var _hashes := {}

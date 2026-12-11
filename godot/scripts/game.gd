@@ -107,6 +107,7 @@ static func _save_path() -> String:
 var _mem_last := 0
 
 func _ready() -> void:
+	preload("res://scripts/level/load246/load246.gd").start(); get_tree().process_frame.connect(preload("res://scripts/level/load246/load246.gd").at_title, CONNECT_ONE_SHOT)   # load246: threaded preload
 	set_physics_process(false)
 	# the checks that sample the built world (cam92 spots, react71/inter101 props) must see the same scatter every run:
 	# `--seed=N` pins the global RNG, and these tests imply a seed

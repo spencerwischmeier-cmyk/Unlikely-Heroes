@@ -168,12 +168,15 @@ static func _rect_dist(r: Rect2, q: Vector2) -> float:
 static func font(key: String, weight := 0) -> Font:
 	var id := key + str(weight)
 	if _fonts.has(id): return _fonts[id]
-	var base: FontFile = load(FONTS[key])
-	var ff: FontFile = base.duplicate()
-	ff.multichannel_signed_distance_field = true
-	ff.msdf_pixel_range = 14
-	ff.msdf_size = 64
-	ff.generate_mipmaps = true
+	var ff: FontFile = preload("res://scripts/level/load246/load246_fonts.gd").cached(key, FONTS[key])   # load246: glyphs drawn on an earlier run
+	if ff == null:
+		var base: FontFile = load(FONTS[key])
+		ff = base.duplicate()
+		ff.multichannel_signed_distance_field = true
+		ff.msdf_pixel_range = 14
+		ff.msdf_size = 64
+		ff.generate_mipmaps = true
+		preload("res://scripts/level/load246/load246_fonts.gd").made(key, FONTS[key], ff)
 	var f: Font = ff
 	if weight > 0:
 		var fv := FontVariation.new(); fv.base_font = ff
