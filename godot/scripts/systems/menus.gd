@@ -921,7 +921,7 @@ func _draw_pause() -> void:
 	var tiles := [["sprocket", GOLD, _thousands(Game.nuts()), "SPROCKETS"]]
 	var counts: Array = Game.hud.collect_counts if Game.hud and "collect_counts" in Game.hud else []
 	for k in counts:
-		tiles.append([k[0], k[1], "%d/%d" % [k[2], k[3]], "LUCKY WASHERS" if k[0] == "washer" else ("PAGES" if k[0] == "page" else str(k[0]).to_upper())])
+		tiles.append(preload("res://scripts/level/prog288/prog288.gd").tile(k))     # prog288: a nib count has no total
 
 	var tw := (cr.size.x - 52 - 16.0 * (tiles.size() - 1)) / maxf(1.0, tiles.size())
 	for i in tiles.size():
@@ -931,8 +931,7 @@ func _draw_pause() -> void:
 		var bc := Vector2(r.position.x + 38, r.get_center().y)
 		HD.badge(ci, bc, 22, tl[1])
 		HD.icon(ci, tl[0], bc, 14, tl[1], 1.0, ui_t * 0.8 if tl[0] == "sprocket" else 0.0)
-		HD.text(ci, font, Vector2(r.position.x + 72, r.position.y + 44), tl[2], 30, Color.WHITE, 0, 6)
-		HD.text(ci, body, Vector2(r.position.x + 72, r.position.y + 66), tl[3], 13, Color(0.8, 0.88, 1.0), 0, 4)
+		preload("res://scripts/level/prog288/prog288.gd").draw_tile_text(ci, font, body, r, tl)     # prog288: shrinks to fit four tiles
 	# arsenal
 	HD.icon(ci, "ammo", Vector2(x0 + 10, cr.position.y + 262), 12, CYAN)
 	HD.text(ci, font, Vector2(x0 + 32, cr.position.y + 270), "ARSENAL", 20, CYAN, 0, 5)

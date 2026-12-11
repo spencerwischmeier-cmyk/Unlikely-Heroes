@@ -127,6 +127,7 @@ static func mend(d: Dictionary) -> Dictionary:
 			if id == "cams_hit":
 				if not (sj[id] is Array): sj.erase(id)
 			elif not (sj[id] is Dictionary): sj.erase(id)
+	preload("res://scripts/level/prog288/prog288.gd").mend(d)     # prog288: old vault nibs join the spendable ones
 	return d
 
 # ---------------------------------------------------------------- Continue
@@ -142,6 +143,7 @@ static func safe_spot(menus: Node, p: Vector3) -> Variant:
 ## menus._start, just before the opening is let go: New Game remembers the opening until it has played;
 ## Continue plays one that didn't finish, then a cutscene that was cut off, and steps past a Crane Bot that is down
 static func started(menus: Node, continue_game: bool) -> void:
+	if continue_game: preload("res://scripts/level/prog288/prog288.gd").after_continue()     # prog288: the HUD strip counts the loaded save
 	if not on(): return
 	if not continue_game:
 		if menus.held_intro: Game.data["s207_intro"] = true; Game.save()
