@@ -25,6 +25,7 @@ extends "res://scripts/enemy.gd"
 ## instead of grinding against it for the rest of the fight (`--no-roller-detour` off).
 
 const SPEED := 4.4
+const F228 := preload("res://scripts/level/foes228/foes228.gd")
 const FUSE := 0.8
 const BLAST_R := 2.3
 const LAUNCH_SPEED := 19.0
@@ -274,7 +275,7 @@ func _physics_process(dt: float) -> void:
 					if eye_mat: Game.glow(eye_mat, 9.0)
 			backoff = maxf(0.0, backoff - dt)
 			var packed := _pack_on()
-			if is_on_floor() and stun <= 0.0:
+			if is_on_floor() and stun <= 0.0 and not F228.roller(self, dt):     # foes228: patrols until it notices Vesk
 				sep_t -= dt
 				if sep_t <= 0.0 or (packed and not tac_init):
 					sep_t = 0.2; sep = _separation()
