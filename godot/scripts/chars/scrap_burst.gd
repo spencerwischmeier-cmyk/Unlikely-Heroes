@@ -8,6 +8,7 @@ extends Node3D
 const BITS := "res://models/chars/scrap_bits.glb"
 const SMALL := ["sprocket", "sprocket", "sprocket_small", "bolt", "bolt", "nut", "nut", "spring"]
 const LIFE := 1.9
+const D236 := preload("res://scripts/level/debris236/debris236.gd")   # debris236: each bit lands on the floor under itself
 
 static var _meshes := {}      # bit name -> [Mesh, Material]
 static var _unlit := {}       # livery material with its glow on -> the same without (shared)
@@ -101,8 +102,9 @@ func _process(dt: float) -> void:
 		var v: Vector3 = p.vel
 		v.y -= 24.0 * dt
 		var gp := n.global_position + v * dt
-		if gp.y < ground + 0.04 and v.y < 0.0:
-			gp.y = ground + 0.04
+		var gy: float = D236.ground(self, p, gp) if D236.ON else ground
+		if gp.y < gy + 0.04 and v.y < 0.0:
+			gp.y = gy + 0.04
 			v.y = -v.y * 0.38
 			v.x *= 0.55; v.z *= 0.55
 			p.spin = p.spin * 0.5
