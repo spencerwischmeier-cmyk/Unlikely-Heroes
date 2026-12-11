@@ -87,6 +87,7 @@ func _physics_process(_dt: float) -> void:
 		if not mi.scale.is_equal_approx(want): mi.scale = want
 
 func _take(mi: MeshInstance3D) -> void:
+	if not mi.is_inside_tree(): return   # (spike294: left the tree since the sweep listed it, e.g. merged by the batcher; read as an engine ERROR)
 	var mesh := mi.mesh
 	if not (mesh is CylinderMesh or mesh is BoxMesh or mesh is CapsuleMesh): return
 	if mi.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY or not mi.is_visible_in_tree(): return

@@ -30,9 +30,11 @@ var _t0 := 0
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_t0 = Time.get_ticks_msec()
-	for p in ["res://models/roller.glb", "res://models/hornet.glb", "res://models/crew_roller.glb"]:
-		_todo.append(Model54.path(p))
-	_todo.append("res://models/chars/crew_riveter.glb")
+	# models only with a real renderer: Godot 4.7.2's headless dummy renderer loses meshes on threaded loads (flake265)
+	if DisplayServer.get_name() != "headless":
+		for p in ["res://models/roller.glb", "res://models/hornet.glb", "res://models/crew_roller.glb"]:
+			_todo.append(Model54.path(p))
+		_todo.append("res://models/chars/crew_riveter.glb")
 	_todo.append_array(["res://scripts/enemy_crew.gd", "res://scripts/enemy_crew_roller.gd"])
 	for t in ["combat_a", "combat_b", "combat_c", "boss", "boss_b", "boss_chief"]:
 		for ext in [".ogg", ".mp3"]:
