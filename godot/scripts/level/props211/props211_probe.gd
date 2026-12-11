@@ -165,9 +165,13 @@ func _settle(c: Dictionary) -> String:
 		if not is_instance_valid(it.node) or it.node.get("dead"): return "broke"
 		return ""
 	var R: Node = c.sys
-	for i in 400:
+	var t0 := Time.get_ticks_msec()
+	var win := 400
+	for a_ in OS.get_cmdline_user_args(): if a_.begins_with("--p211-settle="): win = int(float(a_.substr(14)) * 60.0)
+	for i in win:
 		if not (R.active as Array).has(it): break
 		await get_tree().physics_frame
+	if verbose or win != 400: print("[p211]     settle %s %.1f s" % [c.key, (Time.get_ticks_msec() - t0) / 1000.0])
 	if (R.active as Array).has(it): return "still-moving"
 	if it.kind != "knock" or not is_instance_valid(it.node): return ""
 	var n: Node3D = it.node

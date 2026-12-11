@@ -17,14 +17,20 @@ extends Node
 ##   walls  a tumbling prop that would pass into world collision stops at it and drops; one that ends up resting
 ##          inside collision goes home; a throw too long for react44's 5 m travel limit is shortened, so it lands and
 ##          rolls to a stop instead of halting in mid-slide at the limit.
+##   tails  (beta pass 41) a hit lamp, bell, chime or bunting string kept swinging 8-10 s: its spring's last few
+##          seconds are a sway too small to see, and the prop stays "moving" (stepped every frame) all that
+##          time. Below 15% of its own peak the swing is damped harder, so the visible swing is unchanged and the tail
+##          settles in about a second. (Broken pots stay "moving" while they wait to regrow: by design.)
 ## Only existing reactions (the systems' own kick / hit / pop / ring / dip), sounds and FX. No new props.
-## `--no-props211` turns it all off; `--no-props211-melee|bump|walls` one at a time; `--props211-log` prints counts.
+## `--no-props211` turns it all off; `--no-props211-melee|bump|walls|tails` one at a time; `--props211-log` prints counts.
 const RUN_MIN := 6.0
 const STAND := ["drum", "sheet", "vend"]
 static func a(f: String) -> bool: return OS.get_cmdline_user_args().has(f)
 var do_melee := not a("--no-props211-melee")
 var do_bump := not a("--no-props211-bump")
 var do_walls := not a("--no-props211-walls")
+var do_tails := not a("--no-props211-tails")
+const TAIL_K := 0.15            # a swing below 15% of its own peak is a tail
 var stats := { melee = 0, bump = 0, walls = 0, homes = 0, trims = 0, clipped = 0 }
 var L: Node
 var _mh_prev := 0.0
@@ -52,6 +58,7 @@ func _process(_dt: float) -> void:
 		if _mh_prev > 0.0 and mh <= 0.0 and int(pl.get("slam")) == 0: _swing(pl, sys)
 		_mh_prev = mh
 	if do_bump: _bump(pl, sys)
+	if do_tails: _tails(sys, get_process_delta_time())
 	if do_walls:
 		if not _scanned: _scan(sys)
 		_walls(sys)
@@ -142,6 +149,30 @@ func _poke(R: Node, it: Dictionary, dir: Vector3, power: float, at: Vector3, mel
 			R._awning_kick(it, power, 1.0 if dir.dot((it.h as Node3D).global_transform.basis.x) > 0.0 else -1.0)
 		_: return false
 	return true
+
+# ---------------------------------------------------------------- swing tails
+var _tf := 0
+func _tails(sys: Array, dt: float) -> void:
+	_tf += 1
+	var kd := exp(-2.5 * dt)
+	var kw := exp(-4.0 * dt)
+	for R in sys:
+		for it in R.active:
+			var k := String(it.kind)
+			if not k in ["swing", "chime", "bunting"]: continue
+			var amp: float = (it.D as Vector2).length() if it.get("D") is Vector2 else absf(float(it.get("D", 0.0)))
+			# the swing's own peak since it was last hit (a fresh hit raises it again)
+			var pk: float = maxf(float(it.get("_p211pk", 0.0)), amp)
+			if float(it.get("cd", 0.0)) > float(it.get("_p211cd", 0.0)) + 0.05: pk = amp   # hit again: new swing
+			if int(it.get("_p211f", -9)) < _tf - 1: pk = amp                              # just started moving: new swing
+			it["_p211cd"] = float(it.get("cd", 0.0))
+			it["_p211f"] = _tf
+			it["_p211pk"] = pk
+			if amp >= TAIL_K * pk: continue
+			if it.D is Vector2:
+				it.D = (it.D as Vector2) * kd; it.W = (it.W as Vector2) * kw
+			else:
+				it.D = float(it.D) * kd; it.W = float(it.W) * kw
 
 # ---------------------------------------------------------------- running into things
 func _bump(pl, sys: Array) -> void:
