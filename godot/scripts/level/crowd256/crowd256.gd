@@ -36,6 +36,8 @@ var on_turn := not a("--no-crowd256-turn")
 var on_ground := not a("--no-crowd256-ground")
 ## sidestep run2 swap (opt-in `--crowd256-skate`): it cut skating m/min roughly in half but added clip changes, so it is off
 var on_skate := a("--crowd256-skate")
+## evacuees who move in the carry clip play run2 instead (opt-in `--crowd256-carry`): their feet barely move in carry, but the swap added clip changes
+var on_carry := a("--crowd256-carry")
 ## the idle ease-in for a walker who stops (opt-in `--crowd256-stand`): measured to add clip changes without cutting in-place stepping, so it is off
 var on_stand := a("--crowd256-stand")
 
@@ -152,7 +154,7 @@ func _step(p: Dictionary, n: Node3D, dt: float) -> void:
 					r.mode = "idle"; r.mc = "idle"; r.hold = HOLD; ap.play("idle", 0.3); ap.speed_scale = 1.0; stats.stood += 1
 			else:
 				r.still_t = 0.0
-				if cn == "carry" and v > 0.6 and ap.has_animation("run2"):
+				if on_carry and cn == "carry" and v > 0.6 and ap.has_animation("run2"):
 					r.mode = "carrywalk"; r.mc = "run2"; r.hold = HOLD; ap.play("run2", 0.25); stats.carry_swapped += 1
 				else:
 					_match(ap, cn, strides, v, sc)
