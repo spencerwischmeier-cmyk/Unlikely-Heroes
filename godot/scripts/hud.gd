@@ -473,8 +473,10 @@ func _process(dt: float) -> void:
 ## HUD's state (or the bits of Vesk / the blaster / the fight they show) changes, while their own
 ## animations run, and otherwise a few times a second as a safety net. `--hud-redraw-all` restores the old way.
 const _TICKERS := ["t", "sub_t", "obj_t", "nut_gain_t", "hit_t", "gear_rot", "boss_intro", "banner_t", "wallet_idle", "_sig_props", "_last_sig", "_hot_t", "_dbg_prev",
-	"wp_a", "wp_pos", "wp_dist", "wp_edge", "wp_dir", "sub_a", "sub_who", "sub_text", "sub_col"]   # the objective marker and subtitles redraw every frame anyway
+	"wp_a", "wp_pos", "wp_dist", "wp_edge", "wp_dir", "sub_a", "sub_who", "sub_text", "sub_col", "wr_ready_t", "wr_was"]   # the objective marker and subtitles redraw every frame anyway
 var _sig_props: Array = []
+var wr_ready_t := 0.0     # melee202: the wrench gauge's "ready" pop (counts down from 0.35)
+var wr_was := false       # the wrench was cooling last frame
 var _last_sig := 0
 var _hot_t := 0.0
 var _dbg_prev := {}
@@ -1078,6 +1080,7 @@ func _draw_cross() -> void:
 		var b1 := PI * 1.32
 		cross.draw_arc(c, 44, b0, b1, 16, Color(HD.INK, 0.55), 7.0, true)
 		if ammo_f > 0.005: cross.draw_arc(c, 44, b1 - (b1 - b0) * ammo_f, b1, 16, Color(ac, 0.9), 3.5, true)
+	_draw_wrench_cool(c, ink)
 	# warnings under the reticle
 	var warn := ""
 	if uses_ammo and combat.ammo(id) <= 0: warn = "EMPTY! RESTOCK AT GIZMART"
@@ -1120,6 +1123,38 @@ func _draw_cross() -> void:
 			cross.draw_colored_polygon(pts, Color(1, 0.25, 0.18, 0.9 * al))
 			cross.draw_line(c + dir * (r0 + 6) + side * 16, tip - dir * 6, Color(1, 0.75, 0.65, 0.8 * al), 2.0, true)
 
+
+## melee202: the wrench cool-down, a short arc under the reticle that only shows while the wrench is
+## cooling. It fills left to right in wrench amber, pops white when the wrench is ready and fades away; a
+## press it swallowed shakes it and flashes it red. A small wrench glyph sits under the arc while it fills.
+## `--no-wrench-gauge` hides it.
+var _no_wgauge := OS.get_cmdline_user_args().has("--no-wrench-gauge")
+func _draw_wrench_cool(c: Vector2, ink: Color) -> void:
+	if _no_wgauge or player == null or not ("melee_cd_max" in player): return
+	var dt := get_process_delta_time()
+	var cd: float = player.melee_cd
+	var mx: float = player.melee_cd_max
+	var cooling := cd > 0.0 and mx > 0.0
+	if wr_was and not cooling: wr_ready_t = 0.35
+	wr_was = cooling
+	wr_ready_t = maxf(0.0, wr_ready_t - dt)
+	if not cooling and wr_ready_t <= 0.0: return
+	var f := 1.0 - clampf(cd / mx, 0.0, 1.0) if cooling else 1.0
+	var nope: float = clampf(float(player.get("melee_nope")) / 0.3, 0.0, 1.0) if cooling else 0.0
+	var a := 1.0 if cooling else wr_ready_t / 0.35
+	var shake := Vector2(sin(t * 70.0) * 3.0 * nope, 0)
+	var cc := c + shake
+	var r := 40.0 + (1.0 - a) * 6.0
+	var a0 := PI * 0.64
+	var a1 := PI * 0.36
+	var amber := Color(1.0, 0.78, 0.32)
+	var fill := amber.lerp(Color(1, 0.3, 0.2), nope) if cooling else Color.WHITE.lerp(amber, 1.0 - a)
+	cross.draw_arc(cc, r, a1, a0, 12, Color(HD.INK, 0.6 * a), 7.0, true)
+	cross.draw_arc(cc, r, a1, a0, 12, Color(HD.SLOT, 0.8 * a), 3.5, true)
+	if f > 0.01: cross.draw_arc(cc, r, a0 - (a0 - a1) * f, a0, maxi(2, int(12 * f)), Color(fill, a), 3.5, true)
+	if cooling:
+		const Upg := preload("res://scripts/systems/upgrades.gd")
+		Upg.draw_icon(cross, "wrench", cc + Vector2(0, r + 13), 7.0, Color(fill, 0.85), 0.85)
 
 # ---------------------------------------------------------------- objective marker
 ## Where the current objective is in the world: the next story zone's centre while you travel to it.
