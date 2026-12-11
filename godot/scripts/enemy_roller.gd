@@ -217,7 +217,7 @@ func _tactics() -> void:
 	var cap := 1 if combat and int(combat.get("hull")) <= 2 else MAX_RUSH
 	# (the waiting ring is RUSH_R + 0.8 out: a slot opening must be able to pick up a roller prowling on it)
 	if committed: committed = me.length() < RUSH_R + 2.4
-	elif me.length() < RUSH_R + 1.6 and rushing < cap and backoff <= 0.0 and Time.get_ticks_msec() - _last_commit > 650:
+	elif (me.length() < RUSH_R + 1.6 or (me.length() < 10.0 and preload("res://scripts/level/ai212/ai212.gd").stalled(self))) and rushing < cap and backoff <= 0.0 and Time.get_ticks_msec() - _last_commit > 650:
 		committed = true; _last_commit = Time.get_ticks_msec()     # (a beat between rushes: never two fuses at once)
 		A35.roller_turn(center())     # audio35: a little motor rev as it takes its turn
 
@@ -284,6 +284,7 @@ func _physics_process(dt: float) -> void:
 				var side := Vector3(-dirn.z, 0, dirn.x) * flank * clampf((dist - 3.0) / 6.0, 0.0, 0.8)
 				var want := (dirn + side + sep).normalized() * SPEED * pace * (1.15 if dist < 5.0 else 1.0)
 				if packed and dist < 12.0: want = _pack_steer(dirn, dist, dt)
+				want = preload("res://scripts/level/ai212/ai212.gd").route(self, want, player.global_position)     # ai212: a way round a long obstacle
 				if not no_detour: want = _detour(want, dirn, dist, dt)
 				velocity.x = lerpf(velocity.x, want.x, 1.0 - exp(-2.5 * dt))
 				velocity.z = lerpf(velocity.z, want.z, 1.0 - exp(-2.5 * dt))
@@ -311,6 +312,7 @@ func _physics_process(dt: float) -> void:
 	velocity.y -= 25.0 * dt
 	var was := is_on_floor()
 	move_and_slide()
+	preload("res://scripts/level/ai212/ai212.gd").stranded(self, dt)     # ai212: carried off the fight deck (the pylon lift)
 	if is_on_floor() and not was and state == "chase": FX.puff(global_position + Vector3(0, 0.1, 0), Color(1, 0.75, 0.7))
 	clamp_to_zone()
 	_spin(dt)
@@ -338,7 +340,8 @@ func _pack_steer(dirn: Vector3, dist: float, dt: float) -> Vector3:
 			wait_hop = randf_range(1.1, 2.2); velocity.y = 3.2; pop = maxf(pop, 0.5)
 			Snd.at("chars_roller_hop", global_position, -12, 0.15, 0.1)
 	var r := ring if dist < ring + 2.0 else clampf(dist * 0.5, ring, 7.0)
-	var goal := pp + Vector3(cos(approach_a), 0, sin(approach_a)) * r
+	var ga := preload("res://scripts/level/ai212/ai212.gd").ring_angle(self, pp, approach_a, r)     # ai212: a ring spot it can get to
+	var goal := pp + Vector3(cos(ga), 0, sin(ga)) * r
 	var to := goal - global_position; to.y = 0
 	var sp := SPEED * pace * clampf(to.length() / 1.5, 0.35, 1.0)
 	return ((to.normalized() if to.length() > 0.05 else Vector3.ZERO) + sep).normalized() * sp

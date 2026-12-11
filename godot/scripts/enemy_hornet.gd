@@ -157,6 +157,7 @@ func _physics_process(dt: float) -> void:
 	if away.length() < 6.0: steer += away.normalized() * (6.0 - away.length()) * 4.0
 	if stun <= 0.0: velocity = velocity.lerp(steer, 1.0 - exp(-2.0 * dt))
 	else: velocity *= exp(-1.5 * dt)
+	velocity = preload("res://scripts/level/ai212/ai212.gd").fly_clear(self, velocity, dt)     # ai212: not through the level
 	global_position += velocity * dt
 	spawn_t -= dt
 	var face := hero_c - global_position

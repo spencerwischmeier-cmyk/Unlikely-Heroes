@@ -9,9 +9,11 @@ var ts := 4.0
 var rng := RandomNumberGenerator.new()
 var base_hz := int(ProjectSettings.get_setting("physics/common/physics_ticks_per_second", 120))
 var spec := ""
+var seed_off := 0   # --mk-seed=<n>: a different set of trials (falls192 compares 3 seeds)
 func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--mk-secs="): secs = float(a.substr(10))
+		elif a.begins_with("--mk-seed="): seed_off = int(a.substr(10))
 		elif a.begins_with("--mk-trials="): trials = int(a.substr(12))
 	for s in spec.split(";"):
 		var v := s.split_floats(",")
@@ -24,6 +26,10 @@ func _go() -> void:
 	while Game.player == null or Game.cam == null or Game.level == null: await get_tree().physics_frame
 	for i in 240: await get_tree().physics_frame
 	var p: CharacterBody3D = Game.player
+	if spec == "cps":   # falls192: every real checkpoint (--walk162-hammer=cps), each one as it respawns Vesk
+		spots.clear()
+		for c in Game.level.checkpoints:
+			spots.append(c.pos); print("[hammer] cp ", spots.size() - 1, " ", c.pos)
 	Game.input_locked = false
 	Engine.time_scale = ts
 	Engine.physics_ticks_per_second = roundi(base_hz * ts)
@@ -33,7 +39,7 @@ func _go() -> void:
 	for sp in spots:
 		var falls := 0; var local := 0; var info: Array = []
 		for tr in trials:
-			rng.seed = 7000 + tr
+			rng.seed = 7000 + seed_off * 1000 + tr
 			var yaw := rng.randf_range(0.0, TAU)
 			p.global_position = sp; p.velocity = Vector3.ZERO; p.respawn_pos = sp; p.face_yaw = yaw; Game.cam.yaw = yaw
 			for i in 10: await get_tree().physics_frame
