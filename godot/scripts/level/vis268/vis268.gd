@@ -16,6 +16,10 @@ var _lists: Array = []     # [Array of ship Node3D]
 var _t := 0.0
 var _raised := 0
 var _near_min := 1e9
+var _traffic: Node = null
+var _last_y := {}
+var _max_step := 0.0
+var _lift := {}
 
 func _ready() -> void:
 	process_priority = 1000
@@ -36,6 +40,7 @@ func _run() -> void:
 	if _a.has("--vis268-probe"): _probe()
 	for a in _a:
 		if a.begins_with("--vis268-shot="): _shot(a.substr(14))
+		if a.begins_with("--vis268-liftoff="): _liftoff(a.substr(17))
 	set_process(not _lists.is_empty())
 	# react73 places its clusters one per physics frame; check the awnings once it says it is ready
 	var r73: Node = null
@@ -90,9 +95,9 @@ func _ships_setup() -> void:
 			for sp in c.ships: arr.append(sp[0])
 			lists.append(arr)
 		elif p.ends_with("panic/traffic.gd"):
-			var arr2: Array = []
-			for s in c.ships: arr2.append(s.node)
-			lists.append(arr2)
+			# the exodus ships lift off decks and tower tops on purpose (a story beat) and climb away from the islands:
+			# they are never held (no pop-in); the hold below is for cruising paths only
+			_traffic = c
 	_lists = lists
 	if _log: print("[vis268] ship lists ", _lists.map(func(a): return a.size()))
 
@@ -114,8 +119,16 @@ func _process(dt: float) -> void:
 			if nd == null or not is_instance_valid(nd) or not nd.visible: continue
 			var gp := nd.global_position
 			var need := 42.0 * (1.0 - smoothstep(40.0, 70.0, _dist_h(gp)))
-			if gp.y < need:
-				nd.global_position = Vector3(gp.x, need, gp.z); _raised += 1
+			# the lift eases (at most 4 m/s) toward what is needed, so entering or leaving a walkway's 40 m never snaps
+			var lift: float = _lift.get(nd, 0.0)
+			var want := maxf(0.0, need - gp.y)
+			lift += clampf(want - lift, -4.0 * dt, 4.0 * dt)
+			_lift[nd] = lift
+			if lift > 0.0:
+				nd.global_position = Vector3(gp.x, gp.y + lift, gp.z); _raised += 1
+			var ly = _last_y.get(nd, null)
+			if ly != null: _max_step = maxf(_max_step, absf(nd.global_position.y - ly) / maxf(dt, 0.0001))
+			_last_y[nd] = nd.global_position.y
 			if cam != null: _near_min = minf(_near_min, nd.global_position.distance_to(cam.global_position))
 	if _log and _t <= 0.0:
 		_t = 5.0
@@ -126,7 +139,7 @@ func _process(dt: float) -> void:
 					var nd := n as Node3D
 					if is_instance_valid(nd) and nd.visible and nd.global_position.distance_to(cam.global_position) < 80.0:
 						s += " %s%s" % [nd.name, nd.global_position.snappedf(0.1)]
-		print("[vis268] ships raised ", _raised, " nearest-to-camera ", snappedf(_near_min, 0.1), " m; within 80 m:", s)
+		print("[vis268] ships raised ", _raised, " nearest-to-camera ", snappedf(_near_min, 0.1), " m; max vertical speed m/s ", snappedf(_max_step, 0.001), "; within 80 m:", s)
 
 func _probe() -> void:
 	for r in Game.level.rails:
@@ -159,4 +172,25 @@ func _shot(pre: String) -> void:
 		for i in 10: await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("%s_%d.png" % [pre, k]); k += 1
+	get_tree().quit()
+
+## dev: `--vis268-liftoff=<prefix>` launches one exodus ship and saves a picture of it climbing off its deck (free camera)
+func _liftoff(pre: String) -> void:
+	if _traffic == null: print("[vis268] no traffic"); get_tree().quit(); return
+	var s = _traffic.ships[0]
+	_traffic.visible = true
+	_traffic._launch(s, 0.0)
+	var cam := Camera3D.new(); add_child(cam); cam.fov = 60.0; cam.current = true
+	for l in get_tree().root.find_children("*", "CanvasLayer", true, false): l.visible = false
+	var p0: Vector3 = s.p0
+	Game.player.global_position = p0 + Vector3(0, 8, 30)
+	for k in 3:
+		for i in 100: await get_tree().process_frame
+		var np: Vector3 = (s.node as Node3D).global_position
+		print("[vis268] liftoff u ", snappedf(s.u, 0.01), " ship ", np, " p0 ", p0)
+		cam.global_position = np + Vector3(0, -2, 32)
+		cam.look_at(np, Vector3.UP)
+		for i in 3: await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("%s_%d.png" % [pre, k])
 	get_tree().quit()
