@@ -59,6 +59,9 @@ class MockPlayer extends CharacterBody3D:
 	var using_pad := false
 	var jumps := 0
 	var dash_cd := 0.0
+	var melee_cd := 0.0          # melee202: --state=wrench shows the wrench cool-down gauge part-filled
+	var melee_cd_max := 0.0
+	var melee_nope := 0.0
 
 class MockStory extends Node:
 	var active := true
@@ -110,6 +113,9 @@ func _ready() -> void:
 	await get_tree().process_frame
 	combat.nuts_changed.emit(1240)
 	match state:
+		"wrench", "wrench_nope":   # melee202: the wrench cool-down gauge under the reticle, 40% through (--state=wrench_nope: a swallowed press)
+			player.melee_cd = 0.37; player.melee_cd_max = 0.62
+			player.melee_nope = 0.2 if state == "wrench_nope" else 0.0
 		"boss":
 			Game.data.unlocked = {"arc_lancer": true, "scatter_bloom": true, "thump_lobber": true}
 			combat.current = "scatter_bloom"; combat.lv = 3; combat.xp = 0.65; combat.am = 6; combat.mx = 32
