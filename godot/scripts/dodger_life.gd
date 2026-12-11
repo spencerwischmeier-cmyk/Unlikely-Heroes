@@ -98,6 +98,8 @@ func _on_event(kind: String, at: Vector3) -> void:
 
 var duck_from := Vector3.ZERO
 var nudge := Vector3.ZERO       # dodger119: a soft offset added to the follow goal (level/dodger119)
+var fight_goal := Vector3.ZERO  # dodger235: an in-frame spot for fights (level/dodger235), blended in by fight_k
+var fight_k := 0.0
 var hold_t := 0.0               # dodger119: keeps a look on (seconds) even while Vesk moves
 var ext_poi := Vector3.INF      # dodger119: something near he'd like to look at (taken by the next look pick)
 var _pt_cd := 0.0
@@ -224,7 +226,7 @@ func _goal(dt: float, pl: Node3D, head: Vector3) -> Vector3:
 	if poi_k > 0.01:
 		var to := poi - head; to.y = 0.0
 		if to.length() > 0.5: g += to.normalized() * 0.35 * poi_k * reach
-	g += nudge
+	g = g.lerp(fight_goal, fight_k) + nudge
 	# hiding: tucked in low behind Vesk, away from the big bot
 	hide_t -= dt
 	hide_k = move_toward(hide_k, 1.0 if hide_t > 0.0 else 0.0, dt * (5.0 if hide_t > 0.0 else 1.5))
