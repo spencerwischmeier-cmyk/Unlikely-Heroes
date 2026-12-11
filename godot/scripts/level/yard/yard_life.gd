@@ -231,7 +231,7 @@ func _pa_line(id: String, path: String, force: bool) -> void:
 		if wait <= 0.0: return
 		if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 0.3): return
 		wait -= 0.3
-	pa_player.stream = load(path); pa_player.play()
+	pa_player.stream = load(path); pa_player.volume_db = 4.0 + preload("res://scripts/level/vo282/vo282.gd").of(pa_player.stream); pa_player.play()   # vo282
 	# the cast waits for Grudd: lines queued meanwhile (or a fight call) go out after the PA, not over it
 	if snd and snd.has_method("hold_voice"): snd.hold_voice(pa_player.stream.get_length() + 0.3, true)
 	if snd: snd.line_started.emit(id, "grudd", LINES.get(id, ""))

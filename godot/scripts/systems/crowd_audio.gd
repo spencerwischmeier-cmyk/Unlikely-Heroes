@@ -148,7 +148,7 @@ func _react(p: Dictionary, kind: String, db := 0.0, anim := "") -> bool:
 	for x in players: if not x.playing: pl = x; break
 	if pl == null or not preload("res://scripts/level/voice176/voice176.gd").world_ok("citizen", 2.0): return false
 	pl.stream = load("res://audio/voice/%s.ogg" % ids.pick_random())
-	pl.pitch_scale = randf_range(0.97, 1.05); pl.volume_db = db
+	pl.pitch_scale = randf_range(0.97, 1.05); pl.volume_db = db + preload("res://scripts/level/vo282/vo282.gd").of(pl.stream)   # vo282
 	pl.global_position = (p.pos as Vector3) + Vector3(0, 1.5, 0)
 	pl.play()
 	if anim != "" and p.state == "react" and crowd.has_method("_play"): crowd._play(p, anim)

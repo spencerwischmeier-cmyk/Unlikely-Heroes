@@ -397,7 +397,7 @@ func _chief_say(b: Node3D, kind: String) -> void:
 		chief_voice.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
 		add_child(chief_voice)
 	chief_voice.stream = load("res://audio/voice/%s.ogg" % preload("res://scripts/level/repeat271/repeat271.gd").pick_line(ids, ids.pick_random()))   # repeat271
-	chief_voice.volume_db = 2.0; chief_voice.pitch_scale = randf_range(0.97, 1.03)
+	chief_voice.volume_db = 2.0 + preload("res://scripts/level/vo282/vo282.gd").of(chief_voice.stream); chief_voice.pitch_scale = randf_range(0.97, 1.03)
 	chief_voice.global_position = b.center() + Vector3(0, 1.0, 0)
 	chief_voice.play()
 	if debug: print("[audio-space] chief says ", chief_voice.stream.resource_path.get_file())
