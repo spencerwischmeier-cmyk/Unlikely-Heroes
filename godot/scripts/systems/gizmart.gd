@@ -113,8 +113,9 @@ func _process(dt: float) -> void:
 		for i in kiosks.size():
 			var f: Vector3 = kiosks[i].front
 			if Vector2(p.x - f.x, p.z - f.z).length() < RANGE and absf(p.y - f.y) < 2.0: near = i
+		if preload("res://scripts/level/prompt291/prompt291.gd").ON: near = preload("res://scripts/level/prompt291/prompt291.gd").kiosk_near(self, p)     # prompt291: counter side, same floor, in sight, held at the edge
 	var pad: bool = Game.player != null and Game.player.get("using_pad") == true
-	prompt.text = (preload("res://scripts/pad.gd").text("interact") if pad else "E") + "   SHOP AT GIZMART"
+	prompt.text = preload("res://scripts/level/prompt291/prompt291.gd").shop_key(pad) + "   SHOP AT GIZMART"     # prompt291: the button glyph, not its word
 	# the HUD draws the prompt (key cap or pad button in a panel); fall back to our own label without it
 	var hud_ok: bool = Game.hud != null and Game.hud.has_method("show_prompt")
 	prompt.visible = near >= 0 and not hud_ok
