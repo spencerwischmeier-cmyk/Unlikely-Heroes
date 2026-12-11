@@ -1004,9 +1004,10 @@ func _test_sprint(dash: bool) -> bool:
 
 func _test_courier() -> bool:
 	var L: Dictionary = lay.courier
-	_tp(Vector3(-50.6, 8.8, -40), L.yaw)
+	_tp(L.pad + Vector3(1.0, 0, 0), L.yaw)
 	if not await _wait_go(): print("   no countdown"); return false
-	auto = { t = 0.0, i = 0, ai = 0, steps = [[0.0, "move_forward", true], [0.05, "hook", true], [0.1, "hook", false], [0.45, "hook", true], [0.5, "hook", false], [2.6, "move_forward", false]] }
+	_tp(Vector3(-50.6, 8.8, -40.0), L.yaw)    # the pad is a metre in from the platform's north lip; the blind swing script was tuned from the lip itself
+	auto = { t = 0.0, i = 0, ai = 0, steps = [[0.0, "move_forward", true], [0.05, "hook", true], [0.1, "hook", false], [0.45, "hook", true], [0.5, "hook", false], [9.0, "move_forward", false]]}
 	await _wait_run(25.0)
 	var r := record("courier")
 	print("   courier end at %s, best %s (drone %.1f s)" % [Game.player.global_position, r.get("best", "-"), job("courier").par])

@@ -93,7 +93,8 @@ func _physics_process(dt: float) -> void:
 	t += dt
 	flash = maxf(0.0, flash - dt * 8.0)
 	shake = maxf(0.0, shake - dt * 6.0)
-	for m in flash_mats: m.emission_energy_multiplier = flash * 1.5
+	var hg: float = preload("res://scripts/level/a11y217/a11y217.gd").hit_glow(self, flash * 1.5, dt)   # a11y217: soft under reduced flashing
+	for m in flash_mats: m.emission_energy_multiplier = hg
 	if not dead:
 		model.position.y = lerpf(-1.3, 0.0, rise)
 		col.position.y = lerpf(-0.65, 0.65, rise)

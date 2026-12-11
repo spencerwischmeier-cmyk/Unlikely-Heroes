@@ -90,7 +90,10 @@ func _probe(state: String, jobs: Node, gz: Node) -> void:
 	var rumble_after_focus := Input.get_joy_vibration_strength(0).length() > 0.0
 	# pause (as Esc would), unless the focus loss already did
 	var was_menu: String = M.state
-	if not get_tree().paused and M._can_pause(): M.open_pause()
+	if not get_tree().paused:   # a real Esc press, through the input system (so every pause handler sees it)
+		var k := InputEventKey.new(); k.keycode = KEY_ESCAPE; k.physical_keycode = KEY_ESCAPE; k.pressed = true
+		Input.parse_input_event(k); await get_tree().process_frame
+		k = k.duplicate(); k.pressed = false; Input.parse_input_event(k); await get_tree().process_frame
 	var paused: bool = get_tree().paused
 	var s0 := _snap()
 	lines_in_pause.clear(); spawned_in_pause = 0
