@@ -115,6 +115,7 @@ var _yaw_rate := 0.0              # smoothed view turn speed (rad/s), for the tu
 ## with a slight speed-up when the stick is held fully over; aim assist keeps its bot a little longer and
 ## slows the view less (0.45 -> 0.40); recentring behind a run starts sooner; bigger crowds pull the boom back more.
 var c57 := not OS.get_cmdline_user_args().has("--no-cam57")
+const S270 := preload("res://scripts/level/stick270/stick270.gd")
 var _pad_full := 0.0
 var _assist_prev: Node3D = null
 
@@ -384,6 +385,7 @@ func update(dt: float, p) -> void:
 		lx = v.x; ly = v.y; curve = 1.6
 		_pad_full = _pad_full + dt if v.length() > 0.92 else maxf(0.0, _pad_full - dt * 3.0)
 		ramp = 1.0 + 0.2 * smoothstep(0.25, 0.8, _pad_full)
+	if S270.ON: var s270: Vector3 = S270.look(dt); lx = s270.x; ly = s270.y; curve = 1.0; ramp = s270.z   # stick270: one radial dead zone, curve on the push length
 	var friction := 1.0
 	var assist_bot: Node3D = null
 	if p.using_pad and aim_assist and assist_strength > 0.0:
@@ -403,7 +405,7 @@ func update(dt: float, p) -> void:
 			assist_free -= dt
 			if assist_free > 0.0: assist_bot = null
 		if assist_bot: friction = 1.0 - (0.40 if c57 else 0.45) * assist_strength
-	if absf(lx) + absf(ly) > 0.05:
+	if absf(lx) + absf(ly) > (0.0 if S270.ON else 0.05):   # stick270: its dead zone already starts from zero
 		look_idle = 0.0
 		yaw -= signf(lx) * pow(absf(lx), curve) * 3.4 * ramp * pad_sens * dt * friction * (-1.0 if invert_x else 1.0)
 		pitch -= signf(ly) * pow(absf(ly), curve) * 2.4 * pad_sens * dt * (-1.0 if invert_y else 1.0) * friction
