@@ -17,7 +17,7 @@ extends Node
 ##  - once the yard is done (live or from the save) the objective becomes a free-roam one, the yard PA is switched off,
 ##    the director / panic (sirens, crowd) are put in their after-the-boss calm (on Continue before the first music pick),
 ##    the area arrival lines count as heard, the yard's crane banter is retired and the panic crowd stops barking.
-const FREE_OBJ := "Skyharbor is free. Explore: side jobs and finds are still out there"
+const FREE_OBJ := "Skyharbor is free. Explore"   # (one line: a longer one wraps under the PING chip)
 const HINT := ["First", "boss_", "bp_grudd", "deck"]
 
 static var on := not OS.get_cmdline_user_args().has("--no-end242")
