@@ -46,13 +46,13 @@ const JOB := {
 const BLURB := {
 	"arc_lancer": "Zaps true at any range and never runs dry. Mind the heat!",
 	"scatter_bloom": "The closer, the harder! Its blast swats shots away.",
-	"thump_lobber": "Bouncy bombs for bunches, cover and armour plating.",
+	"thump_lobber": "Bouncy bombs for bunches, cover and armor plating.",
 	"seeker_hive": "Sure shot from afar. Up close? Bonk. Plating? Tink.",
 }
 ## Gizmart's line (470 px wide, 16 px, two lines). {fire} is worded for the device by gizmart.gd.
 const SHOP := {
 	"scatter_bloom": "Point-blank petal blaster: the closer, the harder. Each blast swats bot shots right out of the air!",
-	"thump_lobber": "Bouncy bombs for bunched-up bots, cover and armour plating. {fire} again to pop one mid-air.",
+	"thump_lobber": "Bouncy bombs for bunched-up bots, cover and armor plating. {fire} again to pop one mid-air.",
 	"seeker_hive": "Homing drones: a sure shot from afar. Weak up close, and they tink off plating. Hold {fire} to lock.",
 }
 ## MOVES page trick rows: [name, desc] (menus.gd keeps the icon and the buttons)

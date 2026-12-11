@@ -196,7 +196,7 @@
  ["banter_secret_sign_1","vesk","[groaning] Slide under it. [muttering] My knees just filed a complaint."],
  ["banter_secret_sign_2","dodger","[chipper] I will forward it to the Department of Knees."],
  ["banter_secret_twin_1","vesk","[suspicious] Who strings two cables side by side and then cuts one?"],
- ["banter_secret_twin_2","dodger","[innocent] Someone with a sense of humour. [pause] Not me. Probably."],
+ ["banter_secret_twin_2","dodger","[innocent] Someone with a sense of humor. [pause] Not me. Probably."],
  ["banter_secret_pop_1","vesk","[wary] A rail that ends in thin air. That's not a rail, that's a dare."],
  ["banter_secret_pop_2","dodger","[gleeful] And you never turn down a dare."],
  ["banter_secret_pop_3","vesk","[grumbling] I do now. [sighs] Fine."]
@@ -349,9 +349,9 @@
  "washer": ["[gasps] A Lucky Washer! That's the luckiest kind of washer!", "[delighted] Ooh, shiny! Gizmart trades those for the good stuff!", "[whispering] Lucky Washer. Pocket it before somebody sees."],
  "page": ["[curious] A pink slip? It's got Foreman Grudd's stamp on it. Huh.", "[reading slowly] 'Your position has been... discontinued.' Ouch. Who wrote this?"],
  "platedFirst": ["[alarmed] Plated one! Bolts just bounce off. Wrench it, or stomp it!"],
- "plated": ["[scoffs] Another tin can. Wrench it!", "[urgent] Armoured roller! Crack the shell!", "[amused] That one's wearing a saucepan. Wrench!"],
+ "plated": ["[scoffs] Another tin can. Wrench it!", "[urgent] Armored roller! Crack the shell!", "[amused] That one's wearing a saucepan. Wrench!"],
  "crackFirst": ["[delighted] Shell's off! Now it's just a regular grumpy ball."],
- "crack": ["[cheering] Cracked it!", "[laughing] Peeled like a tin of beans!", "[gleeful] Ha! No more armour for you."],
+ "crack": ["[cheering] Cracked it!", "[laughing] Peeled like a tin of beans!", "[gleeful] Ha! No more armor for you."],
  "phase2First": ["[shocked] It ripped its own arm off. [pause] That's... commitment. [urgent] Grind the track rail!"],
  "phase2": ["[nervous] Here we go again!"],
  "quakeFirst": ["[shouting] It's rearing up! Jump the shockwaves, jump!"],
@@ -392,7 +392,7 @@
  "buy": ["[reluctant sigh] Fine. I'll take it.", "[suspicious, grumbling] This better work."],
  "empty": ["[annoyed] Out. [sarcastic] Of course it is.", "[frustrated] Empty! [shouting] Somebody find me a crate.", "[dry, sarcastic] Click. That's the sound of bad planning."],
  "levelup": ["[surprised, impressed] Huh. That actually feels better.", "[excited, grinning] Now we are talking! [chuckles] Mostly to myself.", "[pleased laugh] Tuned it up. Like riding a bike. [mischievous] A bike that shoots."],
- "crack": ["[smug] Shell's off. [mocking] Now you're just a ball.", "[satisfied grunt] Cracked like a walnut.", "[dry, sarcastic] Nice armour. Was."],
+ "crack": ["[smug] Shell's off. [mocking] Now you're just a ball.", "[satisfied grunt] Cracked like a walnut.", "[dry, sarcastic] Nice armor. Was."],
  "quakeJump": ["[effort] Hup! [scoffs] Missed me.", "[breathless, cocky] Too slow, big guy.", "[grunting as he lands] Oof. [annoyed] My knees are retired too."],
  "clear": ["[exhales, dusting off his hands] Done. [grumbling] Where's my coffee?", "[gruff, satisfied] That's that.", "[sarcastic] Another fun day off.", "[tired chuckle] Still got it. [grumbling] Unfortunately."],
  "skirmish": ["[annoyed groan] Can't even cross a bridge in peace.", "[exasperated] More of them? [growling] Fine.", "[wary] Company. [cracks his knuckles] Alright."],
@@ -450,7 +450,7 @@
  ["sky_mast_spire_1","dodger","[excited] Last crank's up top! Round and round the spire catwalk. Go, go!"]
 ],
 "plaza_polish": [
- ["pz_lookout_1","dodger","[awestruck, excited] Ooh, you can see the whole harbour! Docks east, Terrace west, and the mast. [giggles] Big pointy thing."],
+ ["pz_lookout_1","dodger","[awestruck, excited] Ooh, you can see the whole harbor! Docks east, Terrace west, and the mast. [giggles] Big pointy thing."],
  ["pz_lookout_2","vesk","[dry, peering over the edge] Great view. [uneasy] Long way down."],
  ["pz_busker_1","dodger","[cheering] Encore! Encore! [delighted] Oh, it's paying us. Even better."],
  ["pz_busker_2","vesk","[smug chuckle] Still got the touch."],
@@ -510,7 +510,7 @@
  ["m22_mast_pa","loudspeaker","[booming loudspeaker announcement, cheerful] Attention, shift two! The relay dish stays pointed at nothing until the big broadcast. Hands off the cranks. That means you, seagulls."]
 ],
 "story30": [
- ["s30_notice_1","dodger","[reading aloud, in a stiff official voice] 'Notice. This harbour is now a work site. Report for your shift.' [normal voice] Signed: the Foreman."],
+ ["s30_notice_1","dodger","[reading aloud, in a stiff official voice] 'Notice. This harbor is now a work site. Report for your shift.' [normal voice] Signed: the Foreman."],
  ["s30_notice_2","vesk","[dry, unimpressed] Foreman of what?"],
  ["s30_notice_3","dodger","[uneasy] Doesn't say. [beat] Everything, maybe?"],
  ["s30_chat_1","dodger","[whispering, intrigued] Huh. Even the bots don't know who's in charge."],

@@ -160,7 +160,7 @@ func _lookout_tick(dt: float) -> void:
 	_look_t += dt
 	var t := _look_t
 	if was < 0.5 and t >= 0.5:
-		Junk.say("dodger", "Ooh, you can see the whole harbour! Docks east, Terrace west, and the mast. Big pointy thing.", "pz_lookout_1")
+		Junk.say("dodger", "Ooh, you can see the whole harbor! Docks east, Terrace west, and the mast. Big pointy thing.", "pz_lookout_1")
 	if was < 0.7 and t >= 0.7: Game.hud.toast_small("LOOKOUT FOUND", Color(1.0, 0.85, 0.45))
 	if was < 6.5 and t >= 6.5: Junk.say("vesk", "Great view. Long way down.", "pz_lookout_2")
 	var cam = Game.cam

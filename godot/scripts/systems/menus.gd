@@ -767,7 +767,7 @@ func _build_ui() -> void:
 	var back := _button("BACK", _close_settings); back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	sv.add_child(back)
 	var sh := _label(15, Color(0.8, 0.88, 0.95, 0.7), false)
-	sh.text = "Up / down to choose    left / right to change    Esc / B to go back"
+	sh.text = "Up / down to choose    Left / right to change    Esc / B to go back"
 	if ux: settings_keys = sh; sh.add_theme_font_size_override("font_size", 17)
 	sh.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; sv.add_child(sh)
 
@@ -1248,7 +1248,7 @@ func _note_bots() -> void:
 		if Game.hud and Game.hud.has_method("toast_small"):
 			var nm := ""
 			for row in BOTS: if row[0] == k: nm = row[1]
-			var msg := ("BOT FILE + %s (pause menu)" % nm) if ux and nm != "" else "BOT FILE: tips added (pause menu)"
+			var msg := ("BOT FILE + %s (PAUSE MENU)" % nm) if ux and nm != "" else "BOT FILE: TIPS ADDED (PAUSE MENU)"
 			if O237.on() and Teach.hard_fight():   # open237: mid story fight, the note waits for a calm moment
 				Teach.request("botfile:" + k, func(): Game.hud.toast_small(msg, CYAN), { prio = 3, ttl = 600.0, dur = 2.5, talk_ok = true, persist = false })
 			else: Game.hud.toast_small(msg, CYAN)
@@ -1497,8 +1497,8 @@ func _refresh_hints() -> void:
 	if settings_keys and not tab_ids.is_empty(): settings_keys.text = _hint("Up / down to choose    Left / right to change\nQ / E to switch tabs    Esc to go back",
 		"Up / down to choose    Left / right to change\n{lb} / {rb} to switch tabs    {ui_cancel} to go back",
 		"Tap a value to change it (its left end steps back)\nTap a tab to switch    BACK when done")
-	elif settings_keys: settings_keys.text = _hint("Up / down to choose    left / right to change    Esc to go back",
-		"Up / down to choose    left / right to change    {ui_cancel} to go back",
+	elif settings_keys: settings_keys.text = _hint("Up / down to choose    Left / right to change    Esc to go back",
+		"Up / down to choose    Left / right to change    {ui_cancel} to go back",
 		"Tap a value to change it (its left end steps back)    Drag to scroll    BACK when done")
 	if state == "moves": _moves_show(moves_tab)
 	if state == "progress": _progress_fill()
@@ -1868,7 +1868,7 @@ func _draw_info() -> void:
 	elif k.begins_with("bind:"):
 		var row := PCS._row(k.substr(5))
 		title = row[1]
-		desc = "Click a slot or press Enter (or Cross) on it, then press the new key, mouse button or controller button. One another action uses swaps over to it.\n\nController: %s" % (PCS.PAD.get(k.substr(5), "-") if Pad.old() else (Pad.word(Pad.code(k.substr(5))) if Pad.defaults().has(k.substr(5)) else "LEFT STICK"))
+		desc = "Click a slot or press Enter (or %s) on it, then press the new key, mouse button or controller button. A key another action already uses swaps over to it.\n\nController: %s" % [Pad.fill("{ui_accept}"), PCS.PAD.get(k.substr(5), "-") if Pad.old() else (Pad.word(Pad.code(k.substr(5))) if Pad.defaults().has(k.substr(5)) else "LEFT STICK")]
 	elif k != "":
 		title = row_label.get(k, k)
 		var inf: Array = PCS.INFO.get(k, ["", ""])

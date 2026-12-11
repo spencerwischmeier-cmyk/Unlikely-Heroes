@@ -750,7 +750,7 @@ func _finish_time(id: String, secs: float) -> void:
 		if pads.has(id): (pads[id].face as MeshInstance3D).material_override = mats.pad_done
 	var sub := fmt_time(secs)
 	if ok and secs < prev_best and prev_best < INF: sub += "   NEW BEST!"
-	if id == "courier": sub = ("beat the drone by %.1f s" % (par - secs)) if ok else sub
+	if id == "courier": sub = ("Beat the drone by %.1f s" % (par - secs)) if ok else sub
 	_result(j.name + (": GOLD!" if secs <= gold else (": DONE!" if ok else ": TOO SLOW")), sub, GOLD if secs <= gold else (GREEN if ok else RED))
 	_stinger(secs <= gold, ok)
 	if id == "courier" and ok: _courier_say("courier_lose_1")
