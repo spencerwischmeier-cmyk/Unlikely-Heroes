@@ -1,0 +1,95 @@
+extends Node
+## mix233: the level's sound mix after the new layers (`--no-mix233` = off). Measured with mix233_log.gd
+## (`--mix233-log`, a player-paced story-auto run): per zone and bus loudness in calm and fight, how often a cast
+## line has other sounds within 6 dB of it, sample repeats and level steps between zones. Found:
+##  - the background ships' takeoff roar (panic/traffic.gd, a far 3D player heard up to 420 m) was the loudest sound
+##    in nearly every zone and played every 1.5-3.5 s (16.7 a minute), often over a line;
+##  - lines were covered by the combo / clear / rail-unlock stings, explosions, heavy landings and the Crane Yard siren;
+##  - the yard's welding crackle (41 a minute), the mast's gust whoosh (27), the sky-car horns (18) and the mast
+##    beacon ping repeated far more often than they read.
+## Fixes, volumes / rates only (no new sounds, no shared-file edits): every one-shot player in the level is watched
+## (refreshed every 2 s); when one starts a sample listed in RULES, the start is
+##   - dropped if the same sample (or its family) started less than `gap` s ago,
+##   - trimmed by `trim` dB,
+##   - dipped `dip` dB more if a cast line is playing (Snd.talking()).
+## Loops, voice and music are never touched. PC and phone alike (it only lowers or thins sounds).
+
+## sample name (or prefix ending in "_") -> { trim dB, gap s, dip dB under a cast line }
+const RULES := {
+	"panic_ship_takeoff": { trim = -4.0, gap = 14.0, dip = 6.0 },
+	"panic_skycar_honk_": { trim = -1.0, gap = 5.0, dip = 6.0 },
+	"panic_shuttle_horn": { trim = -2.0, gap = 8.0, dip = 6.0 },
+	"yard_weld": { trim = -2.0, gap = 1.4, dip = 4.0 },
+	"mast_wind_gust": { trim = -1.0, gap = 5.0, dip = 3.0 },
+	"mast_beacon": { trim = 0.0, gap = 6.0, dip = 4.0 },
+	"yard_siren": { trim = -1.0, gap = 0.0, dip = 6.0 },
+	"combo_up": { trim = 0.0, gap = 0.0, dip = 4.0 },
+	"fight_clear": { trim = 0.0, gap = 0.0, dip = 4.0 },
+	"sting_clear": { trim = 0.0, gap = 0.0, dip = 4.0 },
+	"rail_unlock": { trim = 0.0, gap = 0.0, dip = 5.0 },
+	"explode_sub": { trim = 0.0, gap = 0.0, dip = 3.0 },
+	"explode_small": { trim = 0.0, gap = 0.0, dip = 3.0 },
+	"land_heavy": { trim = 0.0, gap = 0.0, dip = 3.0 },
+	"grind_start": { trim = 0.0, gap = 0.0, dip = 3.0 },
+	"melee_hit_": { trim = 0.0, gap = 0.0, dip = 2.0 },
+	"panic_pa_": { trim = 0.0, gap = 0.0, dip = 4.0 },
+}
+const REFRESH := 2.0
+
+var log_on := Array(OS.get_cmdline_user_args()).any(func(a): return String(a).begins_with("--mix233-log="))
+var watched: Array = []      # AudioStreamPlayer / AudioStreamPlayer3D
+var _state := {}             # instance id -> [stream, last position]
+var _last := {}              # rule key -> time of the last start let through
+var _rule_of := {}           # stream -> rule key ("" = none)
+var _refresh := 0.0
+var stats := { dropped = 0, trimmed = 0, dipped = 0 }
+
+func _ready() -> void:
+	process_priority = 10000   # (after every node that starts a sound this frame)
+
+func _now() -> float:
+	return Time.get_ticks_msec() / 1000.0
+
+func _rule_key(s: AudioStream) -> String:
+	if _rule_of.has(s): return _rule_of[s]
+	var nm := s.resource_path.get_file().get_basename()
+	var k := ""
+	if RULES.has(nm): k = nm
+	else:
+		for r in RULES:
+			if String(r).ends_with("_") and nm.begins_with(r): k = r; break
+	_rule_of[s] = k
+	return k
+
+func _process(dt: float) -> void:
+	_refresh -= dt
+	if _refresh <= 0.0:
+		_refresh = REFRESH
+		var root := get_tree().root
+		watched = root.find_children("*", "AudioStreamPlayer3D", true, false) + root.find_children("*", "AudioStreamPlayer", true, false)
+		watched = watched.filter(func(p): return p.bus != &"Voice" and p.bus != &"Music")
+	var talking: bool = Snd.talking()
+	var now := _now()
+	for p in watched:
+		if not is_instance_valid(p) or not p.playing or p.stream == null: continue
+		var s: AudioStream = p.stream
+		var id: int = p.get_instance_id()
+		var pos: float = p.get_playback_position()
+		var st: Array = _state.get(id, [null, 0.0])
+		var fresh: bool = st[0] != s or pos + 0.02 < float(st[1])
+		st[0] = s; st[1] = pos; _state[id] = st
+		if not fresh: continue
+		var k := _rule_key(s)
+		if k == "": continue
+		if s.get("loop") == true: continue
+		var r: Dictionary = RULES[k]
+		if float(r.gap) > 0.0 and now - float(_last.get(k, -99.0)) < float(r.gap):
+			p.stop(); stats.dropped += 1
+			continue
+		_last[k] = now
+		var d: float = float(r.trim)
+		if talking: d -= float(r.dip); stats.dipped += 1
+		if d != 0.0: p.volume_db += d; stats.trimmed += 1
+
+func _exit_tree() -> void:
+	if log_on: print("[mix233] starts dropped (too soon) %d, trimmed %d, dipped under a line %d" % [stats.dropped, stats.trimmed, stats.dipped])
