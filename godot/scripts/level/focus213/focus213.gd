@@ -10,6 +10,7 @@ extends Node
 ##  - Held keys and buttons: losing focus now drops every held key / button / stick (Input.action_release on each held action),
 ##    so W or fire held at the moment of the alt-tab can't keep Vesk running or firing when you come back.
 ##  - Rumble stops on focus loss and when the pause menu opens (a 0.8 s boss-quake buzz ran on into the menu).
+##  - Set piece camera beats (the runaway drum) blocked Esc and focus-loss pause; pausing now ends the beat first.
 ## `--no-focus-pause`: no pause on focus loss (the rest stays on).
 
 const MENU := ["pause", "settings", "moves", "progress"]
@@ -40,8 +41,29 @@ func _notification(what: int) -> void:
 	var m := _menus()
 	var cs: Node = Game.main.get_node_or_null("Cutscenes") if Game.main else null
 	if cs and str(cs.get("playing")) != "": return     # (a cutscene can't pause; it plays on)
-	if m and not OS.get_cmdline_user_args().has("--no-focus-pause") and str(m.state) == "" and m._can_pause():
-		m.open_pause()
+	if m and not OS.get_cmdline_user_args().has("--no-focus-pause") and str(m.state) == "":
+		_end_setpiece_beat(m)
+		if m._can_pause(): m.open_pause()
+
+## A set piece's camera beat (the runaway drum's look down the gangway) locks input for a few seconds, and the
+## pause menu only opens when input is free, so Esc and focus loss did nothing there while the drum still rolled
+## and hit Vesk (beta pass 41). Pausing then ends the beat (back to the play camera) so the menu can open.
+## `--no-f213-beat` keeps the old behaviour.
+func _end_setpiece_beat(m: Node) -> void:
+	if OS.get_cmdline_user_args().has("--no-f213-beat") or get_tree().paused: return
+	var sp: Node = Game.main.get_node_or_null("Setpieces") if Game.main else null
+	if sp == null or not ("beat" in sp) or (sp.beat as Dictionary).is_empty(): return
+	var cs: Node = Game.main.get_node_or_null("Cutscenes")
+	if cs and str(cs.get("playing")) != "": return
+	if str(m.state) == "": sp._end_beat()
+
+func _input(e: InputEvent) -> void:
+	if e.is_echo() or not e.is_action_pressed("pause"): return
+	var m := _menus()
+	if m == null or str(m.state) != "" or m._can_pause(): return   # the menus handle it as usual
+	_end_setpiece_beat(m)
+	if m._can_pause():
+		m.open_pause(); get_viewport().set_input_as_handled()
 
 func _process(_dt: float) -> void:
 	var m := _menus()
