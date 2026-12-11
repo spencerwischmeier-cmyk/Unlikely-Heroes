@@ -17,6 +17,7 @@ extends Node3D
 const Mats := preload("res://scripts/mats.gd")
 const HintDev := preload("res://scripts/level/hint_devices.gd")
 const Teach := preload("res://scripts/systems/teach.gd")
+const O237 := preload("res://scripts/level/open237/open237.gd")
 
 var fight := true
 var reveal := true
@@ -115,13 +116,16 @@ func _fight_checks(st) -> void:
 	# the hornet is down with rollers still about: back to the fight's own objective
 	if _hornet_obj and (not is_instance_valid(_hornet) or _hornet.dead):
 		_hornet_obj = false; _hornet = null
-		Game.objective_set.emit("junkyard", st.zones[st.index].get("objective", ""))
+		if not O237.on() or st.alive.any(func(x): return is_instance_valid(x) and not x.dead):   # open237: none left = no flip back
+			Game.objective_set.emit("junkyard", st.zones[st.index].get("objective", ""))
 	if not _hornet_done:
 		for b in st.alive:
 			if is_instance_valid(b) and not b.dead and b.has_method("kind") and b.kind() == "hornet":
 				_hornet_done = true; _hornet = b; _hornet_obj = true
 				say("dodger", "A flyer! Your wrench won't reach it. Shoot it down!", "junk_hornet_1")
+				var hw: WeakRef = weakref(b)
 				var show := func():
+					if O237.on() and (hw.get_ref() == null or hw.get_ref().dead): return 0.01   # open237: the hornet is already down
 					var how := HintDev.pick({ kb = "Click to fire your blaster. It locks onto the bot nearest the crosshair.",
 						pad = "Pull {fire} to fire your blaster. It locks onto the bot nearest the crosshair.",
 						touch = "Hold FIRE to shoot. It locks onto the bot nearest the crosshair." })
