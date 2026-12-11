@@ -31,6 +31,13 @@ func frames(n := 2) -> void:
 func secs(s: float) -> void:
 	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, s, true, false, true): return
 
+## flake277: a menu that closes on a press keeps the game paused until that press's physics tick is over (so Vesk can't
+## read it too); wait for the unpause (two ticks at most) before checking it
+func unpaused() -> void:
+	for i in 6:
+		if not get_tree().paused: return
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
+
 func fo() -> Control:
 	return get_viewport().gui_get_focus_owner()
 
@@ -133,6 +140,7 @@ func _start_game() -> void:
 	(M.new_btn as Button).grab_focus(); await key(KEY_ENTER)
 	if M.state == "title": await key(KEY_ENTER)
 	await secs(1.5)
+	await unpaused()
 	check("NEW GAME starts play", M.state == "" and not get_tree().paused, "%s paused %s" % [M.state, get_tree().paused])
 	# the opening cutscene (if any) can't pause: skip it, then wait until play has the floor (at most 4 min)
 	var cs: Node = Game.main.get_node_or_null("Cutscenes") if Game.main else null
@@ -159,6 +167,7 @@ func _pause_kb() -> void:
 	check("pause: arrows reach every button", missed.is_empty(), "missed %s" % [missed])
 	await walk("pause: up x10 keeps focus", M.pause_root, key.bind(KEY_UP), 10)
 	await key(KEY_ESCAPE)
+	await unpaused()
 	check("pause: Esc resumes", M.state == "" and not get_tree().paused, M.state)
 	await key(KEY_ESCAPE)
 	check("Esc reopens pause", M.state == "pause", M.state)
@@ -334,6 +343,7 @@ func _mouse_menus() -> void:
 				if (c as Button).text == "BACK": await click(c); break
 		check("mouse: progress BACK", M.state == "pause", M.state)
 	await click(M.pause_buttons.get_child(0))
+	await unpaused()
 	check("mouse: RESUME", M.state == "" and not get_tree().paused, M.state)
 
 func _gizmart() -> void:
@@ -371,6 +381,7 @@ func _gizmart() -> void:
 	check("gizmart: keys still move after that click", focus_in(G.panel), fname(fo()))
 	check("gizmart: hints back to keys", pl.get("using_pad") == false, "using_pad %s" % pl.get("using_pad"))
 	await joy(JOY_BUTTON_B)
+	await unpaused()
 	check("gizmart: Circle leaves", G.open_i < 0 and not get_tree().paused and not Game.input_locked, "%d paused %s locked %s" % [G.open_i, get_tree().paused, Game.input_locked])
 	await secs(0.3)
 	check("gizmart: Circle out doesn't dash the hero away", pl.global_position.distance_to(k.front) < 2.5, "%.1f m" % pl.global_position.distance_to(k.front))

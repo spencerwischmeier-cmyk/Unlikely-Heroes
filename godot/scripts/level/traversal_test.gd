@@ -68,6 +68,9 @@ func _ready() -> void:
 		var o: Vector3 = S.at(c[0]) - c[0]
 		c[0] = c[0] + o; c[4] = S.shift_rect(c[4], o)
 		cases[k] = c
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--trav-yaw-nudge="): _nudge = float(a.substr(17))
+		if a == "--trav-no-pin277": for k in ["vault_crate", "vault_fence", "vault_fence_run"]: _pin.erase(k)
 	var which := "all"
 	for a in OS.get_cmdline_user_args(): if a.begins_with("--traverse="): which = a.substr(11)
 	order = cases.keys() if which == "all" else which.split(",")
@@ -78,7 +81,13 @@ func _ready() -> void:
 # cases whose result depends on the player's leftover state from the case before (they land on a 0.04 m edge); the others
 # were tuned with the carried state and keep it
 const CLEAN_START := ["junk_hull_deck"]
-const PIN_YAW := ["terrace_roof_ledge", "terrace_awning_bounce", "depot_gangway", "junk_hull_deck"]
+const PIN_YAW := ["terrace_roof_ledge", "terrace_awning_bounce", "depot_gangway", "junk_hull_deck", "vault_crate", "vault_fence", "vault_fence_run"]
+# flake277: the vault cases run straight too and are pinned the same way. vault_fence lands 1.5 m inside its box's far edge
+# (z 116.1) and on its middle line (x 10.8) every run here; two older logs had it 0.45 m sideways (x 10.3), which a camera
+# drift of -0.08 rad reproduces (x 10.4). Test only: `--trav-yaw-nudge=<rad>` turns the camera that much at each case's
+# start, `--trav-no-pin277` leaves the vault cases unpinned again, to show it.
+var _nudge := 0.0
+var _pin := PIN_YAW.duplicate()
 
 func _release_all() -> void:
 	for a in ["move_forward", "jump", "hook", "move_left", "move_right", "dash"]: Input.action_release(a)
@@ -95,7 +104,7 @@ func _start(i: int) -> void:
 	if CLEAN_START.has(order[i]):
 		p.velocity = Vector3(0, 1.0, 0); p.move_and_slide()
 	p.global_position = c[0]; p.velocity = Vector3.ZERO; p.respawn_pos = c[0]
-	p.face_yaw = c[1]; Game.cam.yaw = c[1]
+	p.face_yaw = c[1]; Game.cam.yaw = c[1] + _nudge
 	# cam136: forget the previous case's motion memory. Carried over, the speed of the last landing / airborne run
 	# (air_hs, land_hs 8.4 after a scaffold run) and a still-open coyote window made a short jump travel further than
 	# the same case run alone, so junk_hull_deck overshot the ship bed after junk_hull_scaffold (a pass-alone, fail-in-
@@ -146,13 +155,13 @@ func _physics_process(dt: float) -> void:
 	# frames, so on a slow or busy machine it moves more per game second than on a quick one and the scripted inputs
 	# come out skewed. Cases that run straight at a wall (the roof ledge grab) get the camera pinned to their heading so
 	# they are frame-rate independent; cases that curve (secret_pop_line) rely on the drift and are left alone.
-	if cur >= 0 and Game.cam != null and PIN_YAW.has(order[cur]):
+	if cur >= 0 and Game.cam != null and _pin.has(order[cur]):
 		Game.cam.yaw = cases[order[cur]][1]; Game.cam.look_idle = 0.0
 	if OS.get_cmdline_user_args().has("--trace") and Engine.get_physics_frames() % 6 == 0:
 		var p: CharacterBody3D = Game.player
 		var col := p.get_last_slide_collision()
 		var on: String = str(col.get_collider().name) + "@" + str(col.get_collider().global_position.snapped(Vector3.ONE * 0.05)) + _shape_of(col.get_collider()) if col and col.get_collider() else "-"
-		print("   t=%.2f pos=%s vel=%s gr=%s jumps=%d on=%s" % [t, p.global_position, p.velocity, p.grounded, p.jumps, on])
+		print("   t=%.2f pos=%s vel=%s gr=%s jumps=%d on=%s yaw=%.3f" % [t, p.global_position, p.velocity, p.grounded, p.jumps, on, Game.cam.yaw if Game.cam else 0.0])
 	if t < 0.0:
 		Game.player.velocity = Vector3.ZERO
 		return
