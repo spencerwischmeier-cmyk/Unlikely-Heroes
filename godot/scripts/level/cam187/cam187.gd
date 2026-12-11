@@ -25,6 +25,7 @@ const Device := preload("res://scripts/device.gd")
 const LH := preload("res://scripts/level/cam146/lens_hide.gd")
 const Guard := preload("res://scripts/level/cam188/lens_guard.gd")
 const P193 := preload("res://scripts/level/perf193/perf193.gd")
+const C220 := preload("res://scripts/level/cam220/cam220.gd")   # cam220: the later fights' props as units too
 const MAX_HID := 10
 const HOLD := 0.6
 const REACH := 4.6
@@ -148,6 +149,7 @@ func _key(u: Dictionary) -> int:
 func _refresh() -> void:
 	_units.clear()
 	_units.append_array(awnings)
+	if C220.ON: _units.append_array(C220.units(Game.level))
 	var d := get_parent().get_node_or_null("Cam146") if get_parent() else null
 	if d != null and d.get("blocks") != null:
 		for rid in d.blocks:
