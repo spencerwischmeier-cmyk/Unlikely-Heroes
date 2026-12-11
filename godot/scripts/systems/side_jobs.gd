@@ -31,6 +31,7 @@ extends Node
 ## smashed camera, nags while some are left and waves you off once they're all gone.
 
 const HD := preload("res://scripts/ui/hud_draw.gd")
+const J251 := preload("res://scripts/level/jobs251/jobs251.gd")   # jobs251: no start while a fight is on around Vesk
 const GOLD := Color(1.0, 0.82, 0.3)
 const CYAN := Color(0.45, 0.95, 1.0)
 const GREEN := Color(0.55, 1.0, 0.55)
@@ -551,6 +552,7 @@ func _can_start() -> bool:
 	if Game.input_locked or get_tree().paused: return false
 	var st: Node = Game.story
 	if st and st.get("active"): return false
+	if J251.hold() and not test_on: return false
 	return true
 
 func _physics_process(dt: float) -> void:
