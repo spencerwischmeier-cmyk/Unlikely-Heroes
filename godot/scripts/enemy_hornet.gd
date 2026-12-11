@@ -20,6 +20,7 @@ const MAX_ABOVE := 4.6    # Reach: highest point of its circle over Vesk's feet 
 static var no_reach: bool = OS.get_cmdline_user_args().has("--no-hornet-reach")
 
 const A108 := preload("res://scripts/player/anim108.gd")
+const F228 := preload("res://scripts/level/foes228/foes228.gd")
 const X129 := preload("res://scripts/level/fix129/fix129.gd")
 var inner: Node3D
 var fire_t := 2.0
@@ -131,6 +132,7 @@ func _physics_process(dt: float) -> void:
 	if spawn_t > 0.0 and spawn_t + 0.02 >= 1.0: Snd.at("chars_hornet_dive", global_position, -6, 0.12, 0.2)
 	var hp_ := player.global_position
 	var hero_c := hp_ + Vector3(0, 0.9, 0)
+	hp_ = F228.hornet(self, hp_, dt)     # foes228: drifts round its drop point until it notices Vesk
 	# a livelier circle: its own speed, an occasional change of direction or range, a dart after each shot
 	turn_t -= dt
 	if turn_t <= 0.0:
@@ -152,7 +154,7 @@ func _physics_process(dt: float) -> void:
 		rr = maxf(6.5, rr - cl * 3.5)
 		up = minf(height + cl * 0.6, MAX_ABOVE) + rk * 1.5
 	var want := Vector3(hp_.x + cos(orbit_a) * rr, hp_.y + up + sin(t * 1.3) * 0.5, hp_.z + sin(orbit_a) * rr)
-	var steer := (want - global_position) * (3.0 if spawn_t > 0.0 else 1.4)
+	var steer := (want - global_position) * (3.0 if spawn_t > 0.0 else 1.4) * F228.hk(self)
 	var away := global_position - hero_c
 	if away.length() < 6.0: steer += away.normalized() * (6.0 - away.length()) * 4.0
 	if stun <= 0.0: velocity = velocity.lerp(steer, 1.0 - exp(-2.0 * dt))
@@ -160,7 +162,7 @@ func _physics_process(dt: float) -> void:
 	velocity = preload("res://scripts/level/ai212/ai212.gd").fly_clear(self, velocity, dt)     # ai212: not through the level
 	global_position += velocity * dt
 	spawn_t -= dt
-	var face := hero_c - global_position
+	var face := F228.hface(self, hero_c) - global_position
 	if face.length_squared() > 0.01 and absf(face.normalized().y) < 0.995:   # not straight above/below Vesk
 		if A108.off: look_at(hero_c, Vector3.UP, true)
 		else:

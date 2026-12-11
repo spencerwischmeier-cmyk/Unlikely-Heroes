@@ -324,7 +324,7 @@ func tick_common(dt: float) -> void:
 	lean_v += (-lean * 170.0 - lean_v * 11.0) * dt
 	lean += lean_v * dt
 	# (only written when it changes: each write re-uploads the material, and most ticks nothing flashes)
-	var fe := flash * 2.0
+	var fe := preload("res://scripts/level/a11y217/a11y217.gd").hit_glow(self, flash * 2.0, dt)   # a11y217: soft under reduced flashing
 	for m: StandardMaterial3D in flash_mats:
 		if m.emission_energy_multiplier != fe: m.emission_energy_multiplier = fe
 	if model:
@@ -360,7 +360,7 @@ func _tick_eyes(dt: float) -> void:
 		var sy := maxf(0.08, open)
 		if n.scale.y != sy: n.scale.y = sy
 		var m: StandardMaterial3D = e.mat
-		var em := (e.color as Color).lerp(Color.WHITE, flash)
+		var em := (e.color as Color).lerp(Color.WHITE, preload("res://scripts/level/a11y217/a11y217.gd").eye_k(flash))
 		if m.emission != em: m.emission = em
 
 ## Second paint job: tints every livery material (Grudd Works runs two crews: the mustard regulars and

@@ -50,10 +50,10 @@ static func layout(L) -> Dictionary:
 			],
 		},
 		courier = {
-			pad = Vector3(-51.6, 8.8, -40.0), yaw = PI / 2,
+			pad = Vector3(-51.6, 8.8, -39.0), yaw = PI / 2,
 			finish = { pos = Vector3(3.0, 7.6, -53.5), r = 2.8 },
 			# the drone's line: over both hooks, the station, the cable, the terminal
-			path = [Vector3(-51.6, 11.0, -40.0), Vector3(-44, 17.0, -40.3), Vector3(-34, 17.0, -39.7), Vector3(-27, 9.4, -40),
+			path = [Vector3(-51.6, 11.0, -39.0), Vector3(-44, 17.0, -40.3), Vector3(-34, 17.0, -39.7), Vector3(-27, 9.4, -40),
 				Vector3(-23.4, 8.9, -40.5), Vector3(-15, 7.9, -43.0), Vector3(-6, 7.4, -47.0), Vector3(1.0, 7.9, -50.5), Vector3(3.0, 8.4, -53.5)],
 			sign = [Vector3(-53.8, 8.8, -37.0), 0.0],
 		},

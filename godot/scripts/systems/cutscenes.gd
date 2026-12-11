@@ -197,6 +197,16 @@ func _eval() -> void:
 		if ct - k.t0 < k.d: keep.append(k)
 	tracks = keep
 
+## quit221: next frame, but if this node has left the tree (Quit to Title / the scene was rebuilt) the coroutine just
+## stops for good instead of running on with get_tree() == null (the scene's remaining shots, waits and cleanup
+## would each spam errors against freed or out-of-tree actors).
+signal _never
+func _nf() -> void:
+	if is_inside_tree():
+		await get_tree().process_frame
+		if is_inside_tree(): return
+	await _never
+
 func ffwd() -> bool:
 	return seek > 0.0 or skipping
 
@@ -212,12 +222,12 @@ func wait(t: float) -> void:
 				still_at.pop_front()
 				if rehearsing:
 					if loading: loading.progress = 0.15 + 0.8 * clampf(ct / rehearse_len, 0.0, 1.0)
-					for i in 2: _apply(0.0); await get_tree().process_frame
+					for i in 2: _apply(0.0); await _nf()
 					continue
-				for i in 8: _apply(0.0); await get_tree().process_frame
+				for i in 8: _apply(0.0); await _nf()
 				get_viewport().get_texture().get_image().save_png("%s/%s_%05.1f.png" % [start_args["cut-stills"], playing, ct])
 		else:
-			await get_tree().process_frame
+			await _nf()
 
 func line_len(id: String) -> float:
 	var path := Snd.vpath(id)
@@ -266,7 +276,7 @@ func _preroll(id: String) -> void:
 		if c.get_script() and String(c.get_script().resource_path).ends_with("zzz_batcher.gd"): bt = c
 	var wt := 0.0
 	while bt and not bt.get("done") and wt < 45.0:
-		await get_tree().process_frame; wt += get_process_delta_time()
+		await _nf(); wt += get_process_delta_time()
 		loading.progress = minf(0.12, 0.02 + wt * 0.01)
 	loading.progress = 0.15
 	if plog: print("[preroll] batcher ready after %d ms" % (Time.get_ticks_msec() - t0))
@@ -310,7 +320,7 @@ func _preroll(id: String) -> void:
 	Snd.voice_queue.clear()
 	if Snd.voice_player and Snd.voice_player.playing: Snd.voice_player.stop()
 	# one more frame of the clean black screen, then the real take starts as the loading screen fades
-	_apply(0.0); await get_tree().process_frame
+	_apply(0.0); await _nf()
 	for bi in muted: AudioServer.set_bus_mute(bi, false)
 	if plog:
 		var ch: Node3D = Game.level.find_child("porch_chair", false, false) if Game.level else null
@@ -482,14 +492,14 @@ func _run(id: String) -> void:
 	if start_args.has("cut-stills") and start_args.get("cut", "") == id:
 		seek = 1e6; still_at.clear(); DirAccess.make_dir_recursive_absolute(start_args["cut-stills"])
 	Game.input_locked = true
-	await get_tree().process_frame   # story is still between emitting cutscene_started and awaiting the finish
+	await _nf()   # story is still between emitting cutscene_started and awaiting the finish
 	if id != "intro" and seek <= 0.0:
 		# letterbox in and dip to black from gameplay before the scene is set up
 		fade = 0.0; bars = 0.0
 		var ft := create_tween().set_parallel()
 		ft.tween_property(self, "fade", 1.0, 0.7); ft.tween_property(self, "bars", 1.0, 0.7)
 		while ft.is_running():
-			_overlays_only(); await get_tree().process_frame
+			_overlays_only(); await _nf()
 	if Game.hud: hud_was = Game.hud.visible; Game.hud.visible = false
 	if Game.player:
 		Game.player.process_mode = Node.PROCESS_MODE_DISABLED
@@ -586,7 +596,7 @@ func _finish(id: String) -> void:
 		# a set ends on a dip to black, so the level comes back unseen
 		var dt0 := create_tween(); dt0.tween_property(self, "fade", 1.0, 0.35)
 		while dt0.is_running():
-			_apply(0.0); await get_tree().process_frame
+			_apply(0.0); await _nf()
 	seek = 0.0; skipping = false
 	tracks.clear()
 	if scene and scene.has_method("cleanup"): scene.cleanup()
@@ -623,7 +633,7 @@ func _finish(id: String) -> void:
 	var t := 0.0
 	var dur := 0.4 if was_skip else 1.3
 	while t < dur and playing == "":
-		await get_tree().process_frame
+		await _nf()
 		var dt := get_process_delta_time()
 		t += dt
 		var u := smoothstep(0.0, 1.0, t / dur)
@@ -665,7 +675,7 @@ func rig(key := 1.0, fill := 1.0, rim := 1.0) -> void:
 ## Camera cheat for the current shot (on a set): strike the pieces between the camera and what it looks at.
 ## They come back at the next cut. Call after cut() (and after move() for a moving shot: the end framing counts).
 func clear_view(r := 1.0, max_size := 30.0) -> void:
-	if stage == null: return
+	if stage == null or not is_inside_tree(): return   # quit221
 	cleared.append_array(stage.clear_line(cam_pos, cam_look, r, max_size))
 	if start_args.has("cine-log"): print("[cine] clear_view at t=%.1f: %d pieces struck" % [ct, cleared.size()])
 
