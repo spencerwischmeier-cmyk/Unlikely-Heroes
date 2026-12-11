@@ -23,6 +23,10 @@ func _frames(n: int) -> void:
 func _pick(lib_ok: bool) -> Dictionary:
 	for p in D.crowd.people:
 		if p.state == "react" and is_instance_valid(p.node) and not p.get("keeper", false) and not p.get("tipper", false) and p.anim != "cower":
+			# flake277: only someone notice195 may use. The fake bot of the swing check scares whoever stands near it, and a
+			# scared person keeps flee_from until 16 m away; pinned in place by the test they never get there, so picking
+			# them for the jump check gave +0 whenever the crowd happened to put the first standing person by the fake bot.
+			if not D._crowd_ok(p): continue
 			if p.get("lib", false) and not lib_ok: continue
 			if D._liberated_at(p.pos) and not lib_ok: continue
 			return p
@@ -87,7 +91,7 @@ func _run() -> void:
 	for i in 8:
 		pl.global_position += Vector3(0, 0.25, 0)
 		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
-	print("[notice195-test] jump: fights ", D.fights, " prev_ground ", D.prev_ground, " grounded ", pl.grounded, " near ", D._near(pl.global_position, 7.0, 3.0).size())
+	print("[notice195-test] jump: fights ", D.fights, " prev_ground ", D.prev_ground, " grounded ", pl.grounded, " near ", D._near(pl.global_position, 7.0, 3.0).size(), " q flee ", q.flee_from)
 	pl.grounded = true
 	pl.velocity = Vector3.ZERO
 	await _frames(5)
@@ -137,6 +141,22 @@ func _run() -> void:
 		var k0: int = D.stats.kid_follow
 		D.kid_cd = 0.0; D.cd.clear(); D.budget.clear()
 		print("[notice195-test] kid before: held ", Life77.held(kg.p.who), " vis ", kn.is_visible_in_tree(), " fights ", D.fights)
+		# flake277: start from the same spot of the loop every run. The kid runs its 8 m loop from a random point and turns
+		# round now and then; following Vesk outward from where it happens to be, it stops at the first blocked step, and
+		# on some stretches of the loop something stands right outside it (max 8.1-8.9 m from the centre instead of ~13.7).
+		# The kid is put at 72 degrees round the fountain (x+ from z+), a stretch with open floor outward.
+		# Test only: `--n195-kid-anywhere` leaves the kid where it is and `--n195-kid-delay=<ticks>` waits first, to show it.
+		var anywhere := OS.get_cmdline_user_args().has("--n195-kid-anywhere")
+		var dly := 0
+		for a in OS.get_cmdline_user_args(): if a.begins_with("--n195-kid-delay="): dly = int(a.substr(17))
+		for i in dly:
+			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
+		if not anywhere:
+			var lv: Vector3 = kg.root.global_basis.inverse() * Vector3(sin(deg_to_rad(72.0)), 0, cos(deg_to_rad(72.0)))
+			kg.p.a = atan2(lv.z, lv.x); kg.p.flip = 60.0
+			await _frames(3)
+		var kv := kn.global_position - centre
+		print("[notice195-test] kid start: %.0f deg round the loop%s" % [rad_to_deg(atan2(kv.x, kv.z)), "" if anywhere else " (placed)"])
 		var kp := kn.global_position
 		pl.global_position = kp + (kp - centre).normalized() * 3.0 + Vector3(0, 0.1, 0)
 		D.have_last = false
