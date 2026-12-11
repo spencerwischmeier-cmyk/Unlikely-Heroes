@@ -27,8 +27,8 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args(): if a.begins_with("--phone-shadow-d="): shadow_d = float(a.substr(17))
 	_sun()
 	# after mobile_quality's sweep (one frame in) and before the batcher groups pieces by draw distance
-	await get_tree().process_frame
-	await get_tree().process_frame
+	if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+	if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	_ranges(Game.level)
 	if OS.get_cmdline_user_args().has("--batch-log"): print("[phone-trim] %d pieces drawn less far, %d signs capped" % [n_cut, n_labels])
 

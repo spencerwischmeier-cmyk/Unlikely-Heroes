@@ -103,7 +103,7 @@ func _process(_dt: float) -> void:
 		fired = f
 		await RenderingServer.frame_post_draw
 		_save("a")
-		await get_tree().process_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 		await RenderingServer.frame_post_draw
 		_save("b")
 		print("[foes205-shots] %s done (%.1f m)" % [shots[i][0], cam.global_position.distance_to(c)])

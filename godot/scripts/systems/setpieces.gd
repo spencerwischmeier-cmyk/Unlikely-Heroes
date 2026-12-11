@@ -873,8 +873,9 @@ func _test_god() -> void:
 	if Game.combat and Game.combat.hull < Game.combat.max_hull: Game.combat.heal(Game.combat.max_hull)
 
 func _test() -> void:
-	await get_tree().create_timer(1.5).timeout
-	while Game.story == null or Game.story.index < 0: await get_tree().physics_frame
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 1.5): return
+	while Game.story == null or Game.story.index < 0:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	var results := []
 	for id in test_ids:
 		var ok := await _test_one(id)
@@ -956,8 +957,9 @@ func _test_one(id: String) -> bool:
 func _shot(spec: String) -> void:
 	var id := spec.get_slice(":", 0)
 	var out := spec.substr(id.length() + 1)
-	await get_tree().create_timer(1.5).timeout
-	while Game.story == null or Game.story.index < 0: await get_tree().physics_frame
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 1.5): return
+	while Game.story == null or Game.story.index < 0:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	var zid: String = { drum = "sp_drum", lift = "sp_lift", gate = "yard_gate" }.get(id, "")
 	_goto_zone(zid)
 	var cam := Camera3D.new(); cam.fov = 58.0; cam.far = 2500.0
@@ -987,7 +989,8 @@ func _shot(spec: String) -> void:
 			var lx: float = lay.gate.line_x
 			Game.main.add_child(cam); cam.global_position = Vector3(lx - 4.0, 7.5, isl.get_center().y + 1.0); cam.look_at(Vector3(lx + 9.0, 0.5, isl.get_center().y))
 	cam.make_current()
-	for k in 3: await get_tree().process_frame
+	for k in 3:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(out)
 	print("[setpiece-shot] saved ", out)

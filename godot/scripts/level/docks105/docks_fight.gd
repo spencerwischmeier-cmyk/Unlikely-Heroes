@@ -14,11 +14,11 @@ static func install(L) -> void:
 
 var dump := OS.get_cmdline_user_args().has("--docks105-dump")
 func _ready() -> void:
-	await get_tree().process_frame
-	await get_tree().process_frame
+	if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+	if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	_thin()
 	if dump:
-		await get_tree().create_timer(3.0).timeout
+		if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 3.0): return
 		var seen := {}
 		_walk(get_parent(), seen)
 		for k in seen: print("[d105-dump] ", k, " x", seen[k].n, " first ", seen[k].p)

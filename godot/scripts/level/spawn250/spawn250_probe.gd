@@ -69,7 +69,7 @@ func _check(b: Node) -> void:
 	var r := { t = snappedf(Time.get_ticks_msec() / 1000.0, 0.1), zone = _zone(), kind = kind, at = mark.snapped(Vector3.ONE * 0.1), air = snappedf(air, 0.1),
 		dist = snappedf(d, 0.1), vis = vis, start_vis = start_vis, behind = behind, crowd = crowd, stuck = false, entry = str(b.get_meta("spawn250_entry", "drop")) }
 	rows.append(r)
-	await get_tree().create_timer(3.0).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 3.0): return
 	if is_instance_valid(b) and b is CollisionObject3D and b.is_inside_tree():
 		var sh := PhysicsShapeQueryParameters3D.new()
 		var sp := SphereShape3D.new(); sp.radius = 0.35; sh.shape = sp

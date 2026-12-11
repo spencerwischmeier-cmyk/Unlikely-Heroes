@@ -364,7 +364,7 @@ func _play(p: Dictionary, clip: String, blend := 0.25, speed := 1.0) -> void:
 	if p.anim == clip: return
 	p.anim = clip
 	var c := clip if p.ap.has_animation(clip) else "idle"
-	if p.ap.has_animation(c): p.ap.play(c, blend)
+	if p.ap.has_animation(c): p.ap.play(c, blend); preload("res://scripts/level/repeat271/repeat271.gd").phase(p.ap, c)   # repeat271: not in step with the others
 
 func _react(p: Dictionary, what: String, dur: float) -> void:
 	p.state = "react"; p.t = dur; p.react = what
@@ -791,7 +791,7 @@ func _barks(dt: float, pp: Vector3) -> void:
 	_say(p, id)
 
 func _scream(p: Dictionary) -> void:
-	if bark_player.playing: return
+	if bark_player.playing or not preload("res://scripts/level/repeat271/repeat271.gd").rest_ok("panic_%s_6" % BARK[p.species], 30.0): return   # repeat271
 	_say(p, "panic_%s_6" % BARK[p.species])
 
 func _say(p: Dictionary, id: String) -> void:

@@ -22,8 +22,10 @@ func _p(s: String) -> void:
 	if _log: print("[vis189] ", s)
 
 func _run() -> void:
-	while Game.level == null or Game.player == null: await get_tree().process_frame
-	for i in 5: await get_tree().process_frame
+	while Game.level == null or Game.player == null:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+	for i in 5:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	if not _off("lantern"): _lantern()
 	if not _off("turbine"): _turbine()
 	if not _off("sign"): _sign_backs()

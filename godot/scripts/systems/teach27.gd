@@ -267,7 +267,7 @@ func _test() -> void:
 	# every trigger fires at once and keeps firing: they must still come out one at a time, SPACING apart
 	while t - t0 < (SPACING + QUIET + 5.0) * order.size() + 20.0 and shown.size() < order.size():
 		for k in order: _card(k)
-		await get_tree().create_timer(0.5).timeout
+		if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 0.5): return
 	var times := []
 	for e in Teach.inst.shown_log if Teach.inst else []:
 		if str(e[1]).begins_with("t27_"): times.append(e)
@@ -279,18 +279,18 @@ func _test() -> void:
 	var n := shown.size()
 	last_card = -1000.0
 	for k in order: _card(k)
-	await get_tree().create_timer(3.0).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 3.0): return
 	if shown.size() != n: ok = false; print("[teach27-test] FAIL a card showed twice")
 	# bonks and far hits need repeats
 	# (other teaching moments queued meanwhile, e.g. the Bloom's trick card, go first)
 	while not Teach.inst.queue.is_empty() or float(Teach.inst.t) < float(Teach.inst.on_until) + QUIET + 0.5:
-		await get_tree().create_timer(0.5).timeout
+		if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 0.5): return
 	last_card = -1000.0
 	_event("bonk")
-	await get_tree().create_timer(1.5).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 1.5): return
 	if shown.has("t27_hive_close"): ok = false; print("[teach27-test] FAIL one bonk was enough")
 	_event("bonk")
-	await get_tree().create_timer(3.0).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 3.0): return
 	if not shown.has("t27_hive_close"): ok = false; print("[teach27-test] FAIL two bonks did not teach")
 	print("[teach27-test] %s" % ("ALL PASS" if ok else "FAILED"))
 	get_tree().quit(0 if ok else 1)

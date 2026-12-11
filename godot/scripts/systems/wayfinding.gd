@@ -291,7 +291,8 @@ func _glance(dt: float, wp: Vector3, d: float) -> void:
 ## camera height, against collision only: props without colliders do not block), the lowest part of a beacon
 ## shaft that would be visible, and how much of the straight line has a floor under it.
 func _audit() -> void:
-	for i in 4: await get_tree().physics_frame
+	for i in 4:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	var L: Node3D = Game.level
 	var zs: Array = L.zones
 	var space := L.get_world_3d().direct_space_state
@@ -393,14 +394,15 @@ func _shot(path: String) -> void:
 	var s: Array = SPOTS.get(spot, SPOTS.pierc)
 	var pos: Vector3 = s[0]
 	var cam := Camera3D.new(); cam.fov = 60; Game.main.add_child(cam)
-	for i in 30: await get_tree().process_frame
+	for i in 30:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	for i in 80:
 		var pl := Game.player
 		if i < 5: pl.global_position = pos; pl.velocity = Vector3.ZERO
 		if i == 6: via_i = 0
 		if spot != "dodger": idle_t = 0.0
 		cam.current = true; cam.global_position = s[1]; cam.look_at(s[2])
-		await get_tree().process_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	for b in beacons: print("[wayfind] beacon vis=%s a=%.2f at %s" % [b.root.visible, b.a, b.pos])
 	print("[wayfind] goals %s idle %.1f glance %.2f hud %s" % [goals(), idle_t, glance, hud_latch])
 	await RenderingServer.frame_post_draw

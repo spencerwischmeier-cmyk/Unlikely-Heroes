@@ -17,7 +17,8 @@ func _ready() -> void:
 	_run.call_deferred()
 
 func _frames(n: int) -> void:
-	for i in n: await get_tree().process_frame
+	for i in n:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 
 func _pick(lib_ok: bool) -> Dictionary:
 	for p in D.crowd.people:
@@ -39,7 +40,7 @@ func _near_person(p: Dictionary, off: Vector3) -> void:
 func _run() -> void:
 	for i in 3000:
 		if Game.player != null and D._nodes() and D.crowd.people.size() >= 10: break
-		await get_tree().process_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	_check("crowd ready (%d people)" % D.crowd.people.size(), D.crowd.people.size() >= 10)
 	if OS.get_cmdline_user_args().has("--notice195-kidprobe"):
 		await _kidprobe(); get_tree().quit(0); return
@@ -85,7 +86,7 @@ func _run() -> void:
 	pl.velocity = Vector3(0, 6.0, 0)
 	for i in 8:
 		pl.global_position += Vector3(0, 0.25, 0)
-		await get_tree().process_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	print("[notice195-test] jump: fights ", D.fights, " prev_ground ", D.prev_ground, " grounded ", pl.grounded, " near ", D._near(pl.global_position, 7.0, 3.0).size())
 	pl.grounded = true
 	pl.velocity = Vector3.ZERO
@@ -109,7 +110,7 @@ func _run() -> void:
 			pl.global_position = hp.pos + f * 5.0 + Vector3(0, 0.1, 0) - Vector3(f.z, 0, -f.x) * 1.5
 			D.have_last = false
 			for i in 90:
-				await get_tree().process_frame
+				if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 				pl.global_position += Vector3(f.z, 0, -f.x) * 2.5 * minf(get_process_delta_time(), 0.05)
 				if D.stats.hopeful > h0: break
 		_check("a citizen in a panicking area waves at him (+%d)" % (D.stats.hopeful - h0), D.stats.hopeful > h0)
@@ -120,7 +121,7 @@ func _run() -> void:
 	pl.global_position = Vector3(0, 0.1, 27.0) + Vector3(0, 0, 13.0)
 	D.have_last = false
 	for i in 2000:                     # life43 wakes the spot (one build job a frame)
-		await get_tree().process_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 		if not kg.is_empty() and kg.root != null and (kg.p as Dictionary).has("who"): break
 	print("[notice195-test] kid spot awake: ", not kg.is_empty() and kg.root != null)
 	var spx := D.get_world_3d().direct_space_state
@@ -132,7 +133,7 @@ func _run() -> void:
 		var centre: Vector3 = kg.root.global_position
 		for i in 900:                                  # a follow from earlier in the run finishes first
 			if D.kid.is_empty(): break
-			await get_tree().process_frame
+			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 		var k0: int = D.stats.kid_follow
 		D.kid_cd = 0.0; D.cd.clear(); D.budget.clear()
 		print("[notice195-test] kid before: held ", Life77.held(kg.p.who), " vis ", kn.is_visible_in_tree(), " fights ", D.fights)
@@ -143,7 +144,7 @@ func _run() -> void:
 		var maxd := 0.0
 		var waved := false
 		for i in 260:
-			await get_tree().process_frame
+			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 			if i > 10 and i < 150: pl.global_position += away * 2.6 * minf(get_process_delta_time(), 0.05)
 			maxd = maxf(maxd, Vector2(kn.global_position.x - centre.x, kn.global_position.z - centre.z).length())
 			if D.kid.get("phase", "") == "wave": waved = true
@@ -152,7 +153,7 @@ func _run() -> void:
 		_check("the kid stops to wave", waved)
 		for i in 600:
 			if D.kid.is_empty(): break
-			await get_tree().process_frame
+			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 		_check("the kid goes back to the loop (back %d)" % D.stats.kid_back, D.kid.is_empty())
 		var dl := Vector2(kn.global_position.x - centre.x, kn.global_position.z - centre.z).length()
 		_check("and is on the loop again (%.2f m vs %.2f)" % [dl, float(kg.p.rad)], absf(dl - float(kg.p.rad)) < 0.4)
@@ -183,7 +184,7 @@ func _kidprobe() -> void:
 		if String(g.d.k) != "kids": continue
 		pl.global_position = (g.d.at as Vector3) + Vector3(0, 0.1, 10)
 		for i in 300:
-			await get_tree().process_frame
+			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 			if g.root != null or g.failed: break
 		print("[notice195-probe] kids ", g.d.zone, " at ", g.d.at, " failed ", g.failed, " root ", g.root)
 		var sp := D.get_world_3d().direct_space_state

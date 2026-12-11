@@ -68,7 +68,7 @@ func _ready() -> void:
 		if a.begins_with("--snd148-gust="): forced = float(a.substr(14))
 	for f in ["panic_bird_gasp_1", "panic_bird_gasp_2", "panic_frog_gasp_1", "panic_frog_gasp_2", "panic_mole_gasp_1", "panic_goat_gasp_1"]:
 		if ResourceLoader.exists("res://audio/voice/%s.ogg" % f): gasp_ids.append(f)
-	await get_tree().create_timer(6.0).timeout   # snd50 has placed its emitters, life144 has swapped its shaders
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 6.0): return   # snd50 has placed its emitters, life144 has swapped its shaders
 	_collect()
 
 func _exit_tree() -> void:

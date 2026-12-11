@@ -583,6 +583,7 @@ func subtitle(id: String) -> String:
 ## Play a voice line now (interrupt = true) or after the current one.
 func voice(id: String, interrupt := false) -> float:
 	_load_script()
+	id = preload("res://scripts/level/repeat271/repeat271.gd").voice_id(id, interrupt)   # repeat271: no pool line twice in 60 s ("" = unsaid)
 	var path := vpath(id)
 	if not has_voice(id): return 0.0
 	var secs := (load(path) as AudioStream).get_length()

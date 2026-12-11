@@ -23,16 +23,16 @@ func _ready() -> void:
 func _run() -> void:
 	while Game.level == null or Game.player == null:
 		if not is_inside_tree(): return
-		await get_tree().process_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	for i in 20:
 		if not is_inside_tree(): return
-		await get_tree().process_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	if not _a.has("--no-vis243-gantry"):
 		var t := 0.0
 		while t < 10.0:
 			if not is_inside_tree() or Game.level == null or not is_instance_valid(Game.level): return
 			_gantry()
-			await get_tree().create_timer(0.5).timeout
+			if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 0.5): return
 			t += 0.5
 	set_process(not _a.has("--no-vis243-rail"))
 

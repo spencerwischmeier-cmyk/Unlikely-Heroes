@@ -61,7 +61,8 @@ func _capture() -> void:
 	for i in frames.size():
 		if group_sel >= 0 and i != group_sel: continue
 		_frame(i)
-		for k in 45: await get_tree().process_frame
+		for k in 45:
+			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 		await RenderingServer.frame_post_draw
 		var path := "%s_%d.png" % [out, i]
 		get_viewport().get_texture().get_image().save_png(path)

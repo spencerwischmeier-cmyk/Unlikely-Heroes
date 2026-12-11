@@ -33,12 +33,12 @@ func _ready() -> void:
 
 ## `--resp201-guard`: a cutscene that starts while the knockout fades back in keeps its input lock.
 func _guard() -> void:
-	await get_tree().create_timer(3.0).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 3.0): return
 	Game.combat.hull = 1; Game.combat.invuln = 0.0
 	Game.combat.hurt_player(1, null, true)
-	await get_tree().create_timer(1.15, false, false, true).timeout     # (fade out 0.6 + 0.4 wait: inside the 0.3 s window)
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 1.15, false, false, true): return   # (fade out 0.6 + 0.4 wait: inside the 0.3 s window)
 	Game.input_locked = true; Game.cutscene_started.emit("resp201_guard")
-	await get_tree().create_timer(1.5, false, false, true).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 1.5, false, false, true): return
 	print("[resp201] guard %s: input still locked for the cutscene = %s" % ["PASS" if Game.input_locked else "FAIL", Game.input_locked])
 	Game.input_locked = false; Game.cutscene_finished.emit("resp201_guard")
 

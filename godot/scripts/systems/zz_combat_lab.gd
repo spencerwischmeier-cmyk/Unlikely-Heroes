@@ -45,7 +45,8 @@ func _want(s: String) -> bool:
 	return only.is_empty() or only.has(s)
 
 func _frames(n: int) -> void:
-	for i in n: await get_tree().physics_frame
+	for i in n:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 
 func _god() -> void:
 	var c = Game.combat
@@ -391,7 +392,7 @@ func _shot() -> void:
 	Game.combat.equip("arc_lancer"); Game.combat.cool = 0.0
 	Input.action_press("fire")
 	for i in 14:
-		await get_tree().physics_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 		_aim_at(b.center())
 	Input.action_release("fire")
 	await _frames(6)

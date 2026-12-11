@@ -61,7 +61,7 @@ func _ready() -> void:
 func _apply() -> void:
 	var L = get_parent()
 	if L == null or not L.is_inside_tree(): return
-	await get_tree().process_frame
+	if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	var n := mark_viaduct_rails(L)
 	var s := _sign(L)
 	if a("--walk162-log"): print("[walk162] viaduct rails %d, sign fixed %s" % [n, s])

@@ -18,8 +18,10 @@ func _ready() -> void:
 	_go.call_deferred()
 
 func _go() -> void:
-	while Game.level == null or Game.player == null: await get_tree().process_frame
-	for i in 600: await get_tree().process_frame     # beds 1 s, vending 4 s, docks / mast loops on first update
+	while Game.level == null or Game.player == null:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+	for i in 600:   # beds 1 s, vending 4 s, docks / mast loops on first update
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	var L = Game.level
 	var R0: Node = L.get_node_or_null("React44")
 	if R0 and "items" in R0:
@@ -33,7 +35,8 @@ func _go() -> void:
 	for z in L.zones:
 		var c0: Vector2 = z.rect.get_center()
 		pl0.global_position = Vector3(c0.x, float(z.get("y", 0.0)) + 1.2, c0.y)
-		for i in 40: await get_tree().process_frame
+		for i in 40:
+			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	var ems := _emitters()
 	var boxes := _boxes(L)
 	# the story route
@@ -47,7 +50,7 @@ func _go() -> void:
 		var n := maxi(1, int(a.distance_to(b) / STEP))
 		for k in n: route.append(a.lerp(b, float(k) / n))
 	print("[snd257] %d emitters, %d meshes, route %d samples (%.0f m)" % [ems.size(), boxes.size(), route.size(), route.size() * STEP])
-	await get_tree().physics_frame
+	if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	var space := (L as Node3D).get_world_3d().direct_space_state
 	for e in ems:
 		var pos: Vector3 = e.pos

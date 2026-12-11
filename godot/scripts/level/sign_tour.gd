@@ -21,8 +21,8 @@ func _ready() -> void:
 		elif a.begins_with("--sign-max="): mx = int(a.substr(11))
 		elif a.begins_with("--sign-skip="): skip = int(a.substr(12))
 	DirAccess.make_dir_recursive_absolute(dir)
-	await get_tree().process_frame
-	await get_tree().process_frame
+	if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+	if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	var seen: Array = []
 	for l: Label3D in get_tree().current_scene.find_children("*", "Label3D", true, false):
 		if not l.is_visible_in_tree() or l.text.strip_edges() == "": continue

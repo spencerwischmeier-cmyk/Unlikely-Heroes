@@ -290,7 +290,7 @@ func _bot_burst_near(pos: Vector3) -> void:
 func _run_test() -> void:
 	force_all = true
 	var res := []
-	await get_tree().create_timer(1.0).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 1.0): return
 	res.append(await _t_barrel())
 	res.append(await _t_vent_bot())
 	res.append(await _t_vent_player())
@@ -328,7 +328,7 @@ func _drop(b) -> void:
 		b.remove_meta("env_ms"); b.die(true)
 
 func _wait(s: float) -> void:
-	await get_tree().create_timer(s).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, s): return
 
 func _park_player(at: Vector3) -> void:
 	if Game.player:
@@ -496,7 +496,8 @@ func _shot(arg: String) -> void:
 	cam.look_at(Vector3(c.x, y, c.y - 1.0))
 	cam.current = true
 	_park_player(Vector3(c.x, y + 0.3, c.y + 4))
-	for i in 30: await get_tree().physics_frame
+	for i in 30:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	# a couple of bots for scale, then set something off
 	var pieces: Array = e.items
 	for h in pieces:
@@ -505,7 +506,8 @@ func _shot(arg: String) -> void:
 	for h in pieces:
 		if h is Kinds.VoltBarrel and not fused: h.ignite(3.0); fused = true
 	for i in 3: Game.main.spawn_bot("roller", Vector3(c.x + randf_range(-5, 5), y, c.y + randf_range(-4, 4)), e.rect)
-	for i in 50: await get_tree().physics_frame
+	for i in 50:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(file)
 	print("[hazards] shot saved ", file)

@@ -10,7 +10,8 @@ func _ready() -> void:
 	_run.call_deferred()
 
 func _wait(n: int) -> void:
-	for i in n: await get_tree().process_frame
+	for i in n:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 
 func _snap(scene: String) -> void:
 	await RenderingServer.frame_post_draw
@@ -47,7 +48,7 @@ func _run_dir(p: Vector3, dir: Vector3, n: int, snap_at: int, scene: String, sid
 		pl.velocity = dir * 14.0; pl.grounded = true; pl.dash_t = 0.1; pl.since_dash = 0.0
 		var pp: Vector3 = pl.global_position
 		_look(pp + right * side - dir * back + Vector3(0, up, 0), pp + dir * 1.0 + Vector3(0, 1.0, 0))
-		await get_tree().process_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 		if i == snap_at: await _snap(scene)
 	pl.velocity = Vector3.ZERO; pl.dash_t = 0.0; pl.since_dash = 9.0
 
@@ -57,7 +58,7 @@ func _want(n: String) -> bool:
 func _run() -> void:
 	for i in 900:
 		if R.stats.ready: break
-		await get_tree().physics_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	var pl = Game.player
 	pl.set_physics_process(false); Game.input_locked = true
 	if _want("wade"):

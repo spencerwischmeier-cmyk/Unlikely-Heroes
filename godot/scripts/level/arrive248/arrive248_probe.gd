@@ -38,7 +38,7 @@ func _ready() -> void:
 
 ## `--a248-at=x,y,z;...`: every body within 1 m of each point, its shapes and sizes, its node path and meshes (then quits)
 func _at(spec: String) -> void:
-	await get_tree().create_timer(4.0).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 4.0): return
 	var space := get_viewport().world_3d.direct_space_state
 	for one in spec.split(";"):
 		var f := one.split(",")
@@ -83,7 +83,7 @@ func _at(spec: String) -> void:
 	get_tree().quit()
 
 func _list() -> void:
-	await get_tree().create_timer(4.0).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 4.0): return
 	var st = Game.story
 	if st:
 		for z in st.zones: print("[a248] zone %-14s kind %-9s rect %s y %s objective %s" % [z.id, z.get("kind", "fight"), z.rect, z.get("y", 0.0), z.get("objective", "")])

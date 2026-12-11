@@ -25,8 +25,8 @@ func _ready() -> void:
 	var only := ""
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--life163-only="): only = a.substr(15)
-	await get_tree().process_frame
-	await get_tree().process_frame
+	if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+	if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	spots = D.spots.duplicate()
 	print("[life163-shots] spots: ", spots.map(func(x): return x[0]))
 	if only != "":

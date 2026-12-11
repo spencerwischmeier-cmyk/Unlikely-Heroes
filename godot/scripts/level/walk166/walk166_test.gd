@@ -9,8 +9,10 @@ func _check(n: String, ok: bool) -> void:
 	if not ok: _fails += 1
 func _ready() -> void: _run.call_deferred()
 func _run() -> void:
-	while Game.level == null or Game.player == null: await get_tree().process_frame
-	for i in 420: await get_tree().process_frame
+	while Game.level == null or Game.player == null:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+	for i in 420:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	var L: Node = Game.level
 	if L.get_node_or_null("Walk166") == null: print("[walk166-test] director off"); get_tree().quit(); return
 	await get_tree().physics_frame; await get_tree().physics_frame
@@ -34,7 +36,7 @@ func _run() -> void:
 			probe.global_position = Vector3(r.position.x + xo, -3.1, r.position.y + 2.5); probe.velocity = Vector3.ZERO
 			var minz := 1e9
 			for f in 150:
-				await get_tree().physics_frame
+				if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 				probe.velocity.y -= 26.0 * dt
 				probe.velocity.z = -8.3
 				if f == 10: probe.velocity.y = 9.2
@@ -46,7 +48,7 @@ func _run() -> void:
 	probe.global_position = Vector3(r.position.x + 5, -3.1, r.position.y + 2.6); probe.velocity = Vector3(0, 16.0, -3.0)
 	var peak := -9.0; var zmin := 1e9
 	for f in 120:
-		await get_tree().physics_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 		probe.velocity.y -= 26.0 * dt; probe.move_and_slide()
 		peak = maxf(peak, probe.global_position.y); zmin = minf(zmin, probe.global_position.z)
 	_check("a bounce launch rises clear (peak y %.2f)" % peak, peak > 0.0)

@@ -96,7 +96,7 @@ class Live extends Node:
 		if Snd.voice_player and Snd.voice_player.playing or not Snd.voice_queue.is_empty(): return
 		said = true; set_physics_process(false)
 		Snd.play("yard_pa_chime", -6, 0.0, 0.0)
-		await get_tree().create_timer(0.8).timeout
+		if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 0.8): return
 		if Game.input_locked or st.active: return
 		Game.say(ID)
 		if _log: print("[mast22] the mast loudspeaker: shift two")

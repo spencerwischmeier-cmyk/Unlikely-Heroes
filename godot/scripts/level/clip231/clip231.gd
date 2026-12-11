@@ -158,6 +158,16 @@ var _q: PhysicsShapeQueryParameters3D
 var _li := 0
 var _wait_frames := 0
 var _cur := RID()
+
+## soak258: a quit-to-title (scene reload) or quit while the grid work is still running left the private physics
+## space and its bodies behind (Jolt RIDs, one set per reload): free them with the node.
+func _exit_tree() -> void:
+	if _cur.is_valid() and not _bodies.has(_cur): PhysicsServer3D.free_rid(_cur)
+	_cur = RID()
+	for b in _bodies: PhysicsServer3D.free_rid(b)
+	_bodies.clear()
+	if _space.is_valid(): PhysicsServer3D.free_rid(_space)
+	_space = RID()
 var _cur_n := 0
 var _ci := 0
 var _hit_cells: Array[Vector2i] = []

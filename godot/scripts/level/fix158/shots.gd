@@ -4,7 +4,8 @@ var prefix := ""
 func _ready() -> void:
 	_run.call_deferred()
 func _run() -> void:
-	for i in 700: await get_tree().physics_frame   # let the late panic spawns land and the sweeps run
+	for i in 700:   # let the late panic spawns land and the sweeps run
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	Game.input_locked = true
 	var pl = Game.player
 	pl.set_physics_process(false)
@@ -22,7 +23,8 @@ func _run() -> void:
 	for v in views:
 		cam.global_position = v[0]; cam.look_at(v[1]); cam.make_current()
 		if Game.hud != null: Game.hud.visible = false
-		for i in 60: await get_tree().process_frame
+		for i in 60:
+			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("%s_%s.png" % [prefix, v[2]])
 		print("[fix158-shots] saved ", v[2])

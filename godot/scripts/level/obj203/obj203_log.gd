@@ -19,8 +19,8 @@ func _los(from: Vector3, to: Vector3) -> String:
 	return "BLOCKED by %s at %s" % [str(h.collider.name), str((h.position as Vector3).snapped(Vector3(0.1, 0.1, 0.1)))]
 
 func _on_obj(id: String, text: String) -> void:
-	await get_tree().process_frame
-	await get_tree().process_frame
+	if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+	if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	var st = Game.story
 	var wf := _wf()
 	var t = Game.hud._objective_world() if Game.hud else null
@@ -33,7 +33,7 @@ func _on_obj(id: String, text: String) -> void:
 	print(s)
 
 func _on_enter(id: String) -> void:
-	await get_tree().create_timer(0.8).timeout
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 0.8): return
 	var st = Game.story
 	if st == null: return
 	var z: Dictionary = st.zones[st.index] if st.index >= 0 and st.index < st.zones.size() else {}

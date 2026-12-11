@@ -13,7 +13,8 @@ func _ready() -> void:
 	_run.call_deferred()
 
 func _run() -> void:
-	for i in 40: await get_tree().physics_frame
+	for i in 40:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	var L = Game.level
 	S.styles()
 	var at := ""
@@ -33,7 +34,7 @@ func _run() -> void:
 				_probe(Vector3(x, h + 12.0, z), isl, false); n += 1
 				z += 3.0
 			x += 3.0
-		await get_tree().physics_frame
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	print("[step204] %d spots probed" % n)
 	var keys := results.keys(); keys.sort()
 	for k in keys: print("[step204] look %-26s -> %s" % [k, results[k]])

@@ -19,7 +19,8 @@ func _hit(n: Node) -> String:
 	return ""
 
 func _run() -> void:
-	for i in 120: await get_tree().physics_frame
+	for i in 120:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	if "--mach230-models" in OS.get_cmdline_user_args():
 		await _models()
 		get_tree().quit()
@@ -44,9 +45,11 @@ func _run() -> void:
 		if not is_instance_valid(n): continue
 		var at := n.global_position if n.global_position.length() > 1.0 else (n.global_transform * _aabb(n)).get_center()
 		Game.player.global_position = at + Vector3(6, 1, 0)
-		for i in 20: await get_tree().physics_frame
+		for i in 20:
+			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 		r.xf = n.global_transform; r.sub = _sub_xf(n)
-		for i in 150: await get_tree().physics_frame
+		for i in 150:
+			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 		r.moved = not (n.global_transform as Transform3D).is_equal_approx(r.xf) or _sub_xf(n) != r.sub
 	var by := {}
 	for r in rows:
@@ -109,10 +112,12 @@ func _models() -> void:
 		var arr: Array = cells[c].filter(func(e): return is_instance_valid(e[0]))
 		if arr.is_empty(): continue
 		Game.player.global_position = Vector3(c.x * 40 + 20, (arr[0][0] as Node3D).global_position.y + 1.0, c.y * 40 + 20)
-		for i in 20: await get_tree().physics_frame
+		for i in 20:
+			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 		var snap := []
 		for e in arr: snap.append((e[0] as Node3D).global_transform if is_instance_valid(e[0]) else Transform3D())
-		for i in 90: await get_tree().physics_frame
+		for i in 90:
+			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 		for k in arr.size():
 			var mi = arr[k][0]
 			if not is_instance_valid(mi): continue
