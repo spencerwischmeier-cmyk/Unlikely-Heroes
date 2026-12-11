@@ -30,6 +30,7 @@ const VIA := {
 	"mast_climb": [Vector3(-51.0, 8.8, -38.0), Vector3(-25.0, 6.6, -40.3)], # the promenade end (hooks), the cable car station
 	"mast_pylon": [Vector3(33.0, 12.8, -43.7)],                             # the east catwalk's end, where the cable starts
 	"mast": [Vector3(56.2, 13.0, -66.4), Vector3(51.0, 23.0, -63.5)],       # the pylon lift, then its top by the hooks
+	"yard_gate": [Vector3(20.0, 20.5, -50.6)],                              # obj203: the dish deck's rail down to the yard (the beacon stood at the far end, 20 m below); --no-obj203
 }
 
 static var _args := OS.get_cmdline_user_args()
@@ -94,6 +95,7 @@ func _via_or_goal(z: Dictionary) -> Vector3:
 	var g := _zone_goal(z)
 	var vias: Array = VIA.get(z.id, [])
 	if z.id == "plaza" and _args.has("--no-intro85"): return g
+	if z.id == "yard_gate" and _args.has("--no-obj203"): return g
 	if off or vias.is_empty() or Game.player == null: return g
 	var p: Vector3 = Game.player.global_position
 	while via_i < vias.size():
