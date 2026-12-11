@@ -215,6 +215,7 @@ const NAME_SURFACE := [["grass", "grass"], ["lawn", "grass"], ["hedge", "grass"]
 ## like (cobbled viaduct, timber Lantern Bridge, steel gantries, concrete causeway). `--no-floor-steps`: off.
 ## ground.gd style index -> footstep set (DECK, JUNK, COBBLE, TERRA, FLAG, PLANKS, TREAD, CONCRETE, CURB, SAND, TIMBER)
 const STYLE_SURFACE := ["metal", "gravel", "stone", "tile", "stone", "wood", "metal", "concrete", "stone", "stone", "wood"]
+const F290 := preload("res://scripts/level/find290/find290.gd")
 const GroundPass := preload("res://scripts/level/ground/ground.gd")
 const Amb196 := preload("res://scripts/level/amb196/amb196.gd")
 const Step204 := preload("res://scripts/level/step204/step204.gd")   # step204 (`--no-step204`)
@@ -362,8 +363,9 @@ func _update_combat(dt: float) -> void:
 ## a secret's cache opening gets its own small discovery sting (sfx/secret_found; `--no-secret-sting`: the old one)
 func _on_found(kind: String, _id: String) -> void:
 	if debug or OS.get_cmdline_user_args().has("--space-debug"): print("[audio] found ", kind, " ", _id, " secret_found=", Snd.has_sound("secret_found"))
-	if kind == "cache" and Snd.has_sound("secret_found"): Snd.play("secret_found", -3.0, 0.0, 0.0)
-	else: Snd.sting("sting_secret", -3.0)
+	if kind == "cache": F290.note_cache()
+	if kind == "cache" and Snd.has_sound("secret_found"): F290.sting_ok(); Snd.play("secret_found", -3.0, 0.0, 0.0)
+	elif F290.sting_ok(): Snd.sting("sting_secret", -3.0)   # find290: one sting per 2.5 s
 
 func _on_zone_cleared(id: String) -> void:
 	var kind := ""
