@@ -119,7 +119,7 @@ func _process(dt: float) -> void:
 		pa_t = randf_range(55.0, 80.0)
 		if near and _ads.size() > 0 and not _chime.playing and preload("res://scripts/level/voice176/voice176.gd").world_ok("pa", 8.0):
 			_voice.global_position = pa_pos
-			_voice.stream = _ads[pa_i % _ads.size()]; pa_i += 1
+			_voice.stream = _ads[pa_i % _ads.size()]; pa_i += 1; _voice.volume_db = 2.0 + preload("res://scripts/level/vo282/vo282.gd").of(_voice.stream)   # vo282
 			_voice.play()
 			var ding: AudioStream = load_ogg("res://audio/sfx/plaza_pa.ogg")
 			if ding:
