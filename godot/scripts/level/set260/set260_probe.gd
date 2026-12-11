@@ -47,7 +47,7 @@ func _snap() -> Dictionary:
 		d.env_sdfgi = env.sdfgi_enabled; d.env_ssao = env.ssao_enabled; d.env_ssil = env.ssil_enabled; d.env_vfog = env.volumetric_fog_enabled
 		d.env_glow = env.glow_enabled; d.env_ssr = env.ssr_enabled; d.env_bright = snappedf(env.adjustment_brightness, 0.001); d.env_adj = env.adjustment_enabled
 	var sun: DirectionalLight3D = m.get("sun") if m else null
-	if sun: d.sun_dist = sun.directional_shadow_max_distance; d.sun_mode = sun.directional_shadow_mode
+	if sun: d.sun_dist = sun.directional_shadow_max_distance; d.sun_mode = sun.directional_shadow_mode; d.sun_blend = sun.directional_shadow_blend_splits
 	d.ssr_allowed = PCS.ssr_allowed; d.max_fps = Engine.max_fps
 	var c = Game.cam
 	if c:
@@ -67,6 +67,43 @@ func _snap() -> Dictionary:
 	d.dz_look = snappedf(InputMap.action_get_deadzone("look_left"), 0.001) if InputMap.has_action("look_left") else 0.0
 	d.fps_label = M.fps_label.visible if M.fps_label else false
 	return d
+
+## shadow253 / vfx255 state over the whole level (graphics rows only: a full tree walk)
+func _deep() -> Dictionary:
+	var d := { cast_on = 0, cast_off = 0, cast_only = 0, prox = 0, nearfade = 0, sorted = 0, aabb = 0.0, fade_self = 0 }
+	var seen := {}
+	var casts := {}
+	for g in get_tree().root.find_children("*", "GeometryInstance3D", true, false):
+		var gi := g as GeometryInstance3D
+		casts[gi.get_instance_id()] = gi.cast_shadow
+		match gi.cast_shadow:
+			GeometryInstance3D.SHADOW_CASTING_SETTING_ON: d.cast_on += 1
+			GeometryInstance3D.SHADOW_CASTING_SETTING_OFF: d.cast_off += 1
+			GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY: d.cast_only += 1
+		if gi.visibility_range_end_margin > 0.0 and gi.visibility_range_fade_mode == GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF: d.fade_self += 1
+		if g is GPUParticles3D:
+			var p := g as GPUParticles3D
+			if p.draw_order == GPUParticles3D.DRAW_ORDER_VIEW_DEPTH: d.sorted += 1
+			d.aabb += p.visibility_aabb.size.length()
+			var m := p.draw_pass_1.surface_get_material(0) if p.draw_pass_1 and p.draw_pass_1.get_surface_count() > 0 else null
+			if p.material_override: m = p.material_override
+			if m is BaseMaterial3D and not seen.has(m):
+				seen[m] = true
+				if (m as BaseMaterial3D).proximity_fade_enabled: d.prox += 1
+				if (m as BaseMaterial3D).distance_fade_mode != BaseMaterial3D.DISTANCE_FADE_DISABLED: d.nearfade += 1
+	d.aabb = snappedf(d.aabb, 0.1)
+	d.casts = casts
+	return d
+
+## pieces present in both walks whose cast flag differs (pieces made or freed meanwhile by the game don't count)
+func _cast_changed(a: Dictionary, b: Dictionary) -> int:
+	var n := 0
+	for id in a.casts:
+		if b.casts.has(id) and b.casts[id] != a.casts[id]:
+			n += 1
+			var o := instance_from_id(id) as Node
+			if o: print("[set260]     cast flag %d->%d on %s" % [a.casts[id], b.casts[id], o.get_path()])
+	return n
 
 func _diff(a: Dictionary, b: Dictionary) -> Array:
 	var out := []
@@ -112,6 +149,8 @@ func _run() -> void:
 	var bad := 0; var dead := 0; var worst := 0.0
 	for k in keys:
 		if not DRIVES.has(k): print("[set260] %s: not in the probe's table" % k); continue
+		var gfx: bool = k == "gfx_preset" or PCS.PRESET_ROWS.has(k)
+		var deep0 := _deep() if gfx else {}
 		var orig = M.settings[k]
 		var moved := []
 		var tmax := 0.0
@@ -130,6 +169,13 @@ func _run() -> void:
 		await _frames(3)
 		var s2 := _snap()
 		var left := _diff(s0, s2)
+		if gfx:
+			var deep1 := _deep()
+			for dk in ["prox", "nearfade", "sorted", "fade_self"]:
+				if deep0[dk] != deep1[dk]: left.append("deep %s %s->%s" % [dk, deep0[dk], deep1[dk]])
+			var cc := _cast_changed(deep0, deep1)
+			if cc > 0: left.append("deep cast flags changed on %d pieces" % cc)
+			if k == "gfx_preset": print("[set260]   shadow253/vfx255 state: cast on/off/only %d/%d/%d, soft-fade mats %d, near-fade mats %d, depth-sorted %d, fade-self %d, sun blend_splits %s" % [deep1.cast_on, deep1.cast_off, deep1.cast_only, deep1.prox, deep1.nearfade, deep1.sorted, deep1.fade_self, s2.get("sun_blend")])
 		worst = maxf(worst, tmax)
 		var live := "n/a (no window)" if (DRIVES[k] as Array).is_empty() else ("LIVE" if moved.size() > 0 else "NO CHANGE")
 		if live == "NO CHANGE": dead += 1
