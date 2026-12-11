@@ -1219,6 +1219,7 @@ func _physics_process(dt: float) -> void:
 			if g and p.vel.y < 0:
 				if p.has("pull") and p.vel.y < -3.0: p.node.scale = Vector3(1.35, 0.6, 1.35)   # a squashy little bounce
 				pos.y = g.position.y + 0.12; p.vel.y = absf(p.vel.y) * (0.55 if p.has("pull") else 0.4); p.vel.x *= 0.7; p.vel.z *= 0.7
+			pos = preload("res://scripts/level/belt295/belt295.gd").ride(p, g, pos, dt)   # belt295: rides a running belt
 			if p.has("pull"): p.node.scale = p.node.scale.lerp(Vector3.ONE, 1.0 - exp(-12.0 * dt))
 			p.node.global_position = pos
 			p.node.rotation += p.spin * dt
