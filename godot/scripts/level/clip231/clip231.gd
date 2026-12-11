@@ -1,0 +1,298 @@
+extends Node
+## clip231: citizens, Dodger and bots clipping through props (fixes; `--no-clip231` turns them off).
+## Found with clip231_probe.gd (`--clip231-probe`, visible meshes checked as triangles, colliders and agents):
+##  - A breakable sprocket crate stood where someone stands still: Mabbet, the plaza stallkeeper who gives the
+##    Snoop Cams job, was inside a big crate the whole time (crate spot (-8, 0, 44), Mabbet at (-7, 0, 43.4)). Once the
+##    level is up, any crate that overlaps a citizen who stays put moves to the nearest free spot (no collider in
+##    its box, floor under it, clear of the people), 1.6-3.2 m away from them.
+##  - The panic crowd's walk grid (crowd.gd) marks a 1 m cell blocked only when a ray down its centre hits
+##    something above the floor on collision layer 1, so props with no collider (clutter scatter, kit-bashed
+##    dressing, batched pieces) and thin ones that miss the centre (railings, bench legs, counters) were walked
+##    through. Once the crowd has scanned and the static batcher is done, every still visible mesh in a crowd
+##    layer is sampled along its triangles (0.4 m steps); a cell gets blocked where some of the mesh stands
+##    between 0.25 and 1.7 m above that cell's floor, and the layer's path grid is rebuilt. Crowd only: the
+##    player, bots and collisions are untouched. (`--no-clip231-grid` leaves the grid as it was.)
+## `--clip231-log` prints what moved and how many cells were blocked per layer.
+
+var _a := OS.get_cmdline_user_args()
+var t := 0.0
+var stage := 0
+var first := {}      # citizen id -> position at the first look
+var log_on := _a.has("--clip231-log")
+
+func _ready() -> void:
+	pass
+
+func _citizens() -> Array:
+	var out: Array = []
+	var st: Array = [Game.main]
+	while not st.is_empty():
+		var n: Node = st.pop_back()
+		if n is Node3D and String(n.scene_file_path).get_file().begins_with("cit_"):
+			if (n as Node3D).is_visible_in_tree(): out.append(n)
+			continue
+		for c in n.get_children(): st.append(c)
+	return out
+
+func _process(dt: float) -> void:
+	t += dt
+	if stage == 0 and t > 8.0:
+		for c in _citizens(): first[c.get_instance_id()] = (c as Node3D).global_position
+		stage = 1; t = 0.0
+	elif stage == 1 and t > 3.0:
+		var still: Array = []
+		for c in _citizens():
+			var id: int = c.get_instance_id()
+			if first.has(id) and (first[id] as Vector3).distance_to((c as Node3D).global_position) < 0.1: still.append((c as Node3D).global_position)
+		_crates(still)
+		stage = 2
+		if _a.has("--no-clip231-grid"): set_process(false)
+	elif stage == 2:
+		if not _grid_ready(): return
+		_grid_start(); stage = 3
+	elif stage == 3:
+		if _grid_step():
+			stage = 4
+			if not Array(_a).any(func(x): return String(x).begins_with("--clip231-watch=")): set_process(false)
+	elif stage == 4:
+		_watch(dt)
+
+func _crate_half(c: Node3D) -> Vector3:
+	for ch in c.get_children():
+		if ch is CollisionShape3D and (ch as CollisionShape3D).shape is BoxShape3D:
+			return ((ch as CollisionShape3D).shape as BoxShape3D).size * 0.5 * c.global_transform.basis.get_scale()
+	return Vector3(0.8, 0.8, 0.8)
+
+func _crates(still: Array) -> void:
+	var space := get_viewport().world_3d.direct_space_state
+	for c in get_tree().get_nodes_in_group("crate"):
+		if not (c is StaticBody3D) or not is_instance_valid(c): continue
+		var cp: Vector3 = (c as Node3D).global_position
+		var half := _crate_half(c)
+		var who := Vector3.INF
+		for p in still:
+			if absf(p.y - cp.y) < 1.2 and Vector2(p.x - cp.x, p.z - cp.z).length() < maxf(half.x, half.z) + 0.45: who = p; break
+		if who == Vector3.INF: continue
+		var away := Vector2(cp.x - who.x, cp.z - who.z)
+		if away.length() < 0.01: away = Vector2(1, 0)
+		away = away.normalized()
+		var spot := Vector3.INF
+		for d in [1.2, 1.6, 2.0, 2.4, 2.8, 3.2, 3.8, 4.4]:
+			for ang in [0.0, 0.5, -0.5, 1.0, -1.0, 1.6, -1.6, 2.2, -2.2, 2.8, -2.8]:
+				var dir := away.rotated(ang)
+				var q := Vector3(who.x + dir.x * (d + maxf(half.x, half.z)), cp.y, who.z + dir.y * (d + maxf(half.x, half.z)))
+				if _free(space, q, half, c, still): spot = q; break
+			if spot != Vector3.INF: break
+		if spot == Vector3.INF:
+			if log_on: print("[clip231] crate at %s overlaps a citizen, no free spot found" % cp)
+			continue
+		(c as Node3D).global_position = spot
+		if log_on: print("[clip231] crate %s -> %s (a citizen stands at %s)" % [cp.snapped(Vector3.ONE * 0.1), spot.snapped(Vector3.ONE * 0.1), who.snapped(Vector3.ONE * 0.1)])
+
+func _free(space: PhysicsDirectSpaceState3D, q: Vector3, half: Vector3, self_body: Node, still: Array) -> bool:
+	for p in still:
+		if absf(p.y - q.y) < 1.2 and Vector2(p.x - q.x, p.z - q.z).length() < maxf(half.x, half.z) + 0.6: return false
+	# floor right under it
+	var rq := PhysicsRayQueryParameters3D.create(q + Vector3(0, 0.5, 0), q + Vector3(0, -0.4, 0))
+	rq.exclude = [(self_body as CollisionObject3D).get_rid()]
+	var hit := space.intersect_ray(rq)
+	if hit.is_empty() or absf((hit.position as Vector3).y - q.y) > 0.15: return false
+	# nothing in its box (lifted clear of the floor)
+	var bs := BoxShape3D.new(); bs.size = half * 2.0 + Vector3(0.1, -0.1, 0.1)
+	var sq := PhysicsShapeQueryParameters3D.new(); sq.shape = bs
+	sq.transform = Transform3D(Basis(), q + Vector3(0, half.y + 0.08, 0))
+	sq.exclude = [(self_body as CollisionObject3D).get_rid()]
+	sq.collide_with_areas = false
+	return space.intersect_shape(sq, 1).is_empty()
+
+# ---------------------------------------------------------------- the crowd's walk grid vs visible meshes
+const BAND_LO := 0.25
+const BAND_HI := 1.7
+const SKIP_SHADERS := ["lawn", "grass", "leaf", "ground", "garden_surface", "deck_fill", "water", "cloud", "sky"]
+const SKIP_NAMES := ["grass", "lawn", "leaf", "decal", "puddle", "shadow", "glass", "beam", "fog", "dust", "mote", "rug"]
+var crowd: Node
+var _work: Array = []       # [mesh faces, Array[Transform3D]]
+var _wi := 0
+var _faces := {}            # Mesh -> faces
+var _blocked := {}          # layer index -> count
+var _t0 := 0
+var _cpu_us := 0
+var _space: RID
+var _bodies: Array[RID] = []
+var _shapes := {}           # Mesh -> ConcavePolygonShape3D
+var _q: PhysicsShapeQueryParameters3D
+var _li := 0
+var _wait_frames := 0
+var _cur := RID()
+var _cur_n := 0
+var _ci := 0
+var _hit_cells: Array[Vector2i] = []
+
+func _grid_ready() -> bool:
+	if crowd == null:
+		for n in get_tree().root.find_children("Crowd", "Node", true, false):
+			if n.get_script() and String(n.get_script().resource_path).ends_with("panic/crowd.gd"): crowd = n; break
+		if crowd == null: return t > 60.0 and _give_up()
+	for ly in crowd.layers:
+		if ly.astar == null: return false
+	var b = Game.main.get_node_or_null("ZzzBatcher") if Game.main else null
+	if b != null and "done" in b and not b.done and t < 200.0: return false
+	return true
+
+func _give_up() -> bool:
+	set_process(false); return false
+
+func _grid_start() -> void:
+	_t0 = Time.get_ticks_msec()
+	var st: Array = [Game.main]
+	while not st.is_empty():
+		var n: Node = st.pop_back()
+		if n.name == "SkyWorld" or n == Game.player or n == crowd: continue
+		if n is Node3D and String(n.scene_file_path).get_file().begins_with("cit_"): continue
+		if n.is_in_group("bots"): continue
+		if n is CollisionObject3D and not (n is StaticBody3D): continue   # things that move or get knocked about
+		for c in n.get_children(): st.append(c)
+		if not (n is GeometryInstance3D) or not (n as GeometryInstance3D).is_visible_in_tree(): continue
+		if n is GPUParticles3D or n is CPUParticles3D or n is Label3D: continue
+		var g := n as GeometryInstance3D
+		if g.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY: continue
+		var mesh: Mesh = null
+		var xfs: Array = []
+		if g is MeshInstance3D:
+			mesh = (g as MeshInstance3D).mesh; xfs = [g.global_transform]
+		elif g is MultiMeshInstance3D and (g as MultiMeshInstance3D).multimesh:
+			var mm := (g as MultiMeshInstance3D).multimesh
+			if mm.instance_count > 4000: continue
+			mesh = mm.mesh
+			for i in (mm.visible_instance_count if mm.visible_instance_count >= 0 else mm.instance_count): xfs.append(g.global_transform * mm.get_instance_transform(i))
+		if mesh == null or _skip(g, mesh): continue
+		var f: PackedVector3Array = _faces.get(mesh, PackedVector3Array())
+		if f.is_empty():
+			f = mesh.get_faces(); _faces[mesh] = f
+		if f.size() < 3: continue
+		var lab: AABB = mesh.get_aabb()
+		for xf: Transform3D in xfs:
+			var lys := _layers_near(xf * lab)
+			if not lys.is_empty(): _work.append([mesh, xf])
+
+## crowd layers whose rect and height band an AABB reaches
+func _layers_near(ab: AABB) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	for li in crowd.layers.size():
+		var ly: Dictionary = crowd.layers[li]
+		var r: Rect2 = ly.rect
+		if ab.position.x > r.end.x or ab.end.x < r.position.x or ab.position.z > r.end.y or ab.end.z < r.position.y: continue
+		if ab.end.y < float(ly.y) + BAND_LO - 1.0 or ab.position.y > float(ly.y) + BAND_HI + 1.5: continue
+		out.append(li)
+	return out
+
+func _skip(g: GeometryInstance3D, mesh: Mesh) -> bool:
+	var mats: Array = [g.material_override]
+	for i in mesh.get_surface_count():
+		mats.append(mesh.surface_get_material(i))
+		if g is MeshInstance3D: mats.append((g as MeshInstance3D).get_surface_override_material(i))
+	for m in mats:
+		if m is ShaderMaterial and (m as ShaderMaterial).shader:
+			var f := String((m as ShaderMaterial).shader.resource_path).get_file()
+			for k in SKIP_SHADERS: if f.contains(k): return true
+		if m is BaseMaterial3D and (m as BaseMaterial3D).transparency != BaseMaterial3D.TRANSPARENCY_DISABLED: return true
+	var nm := String(g.name).to_lower()
+	for k in SKIP_NAMES: if nm.contains(k): return true
+	return false
+
+## a slice of work a frame (about 1.5 ms; `--clip231-now` does it all at once, for tests). First every mesh
+## near a crowd layer goes into a physics space of clip231's own as a triangle shape (C++ does the heavy
+## lifting), then every walkable cell is asked whether any of those triangles crosses the box from BAND_LO to
+## BAND_HI above its floor (0.8 m wide, so a cell is only blocked when the thing is well inside it).
+## True when done and the grids are rebuilt.
+func _grid_step() -> bool:
+	var lys: Array = crowd.layers
+	var t_in := Time.get_ticks_usec()
+	var until := t_in + (600000000 if _a.has("--clip231-now") else 1500)
+	if not _space.is_valid():
+		_space = PhysicsServer3D.space_create(); PhysicsServer3D.space_set_active(_space, true)
+	while Time.get_ticks_usec() < until and _wi < _work.size():
+		var w: Array = _work[_wi]; _wi += 1
+		var mesh: Mesh = w[0]
+		var sh: Shape3D = _shapes.get(mesh)
+		if sh == null:
+			var cs := ConcavePolygonShape3D.new(); cs.backface_collision = true
+			cs.set_faces(_faces[mesh]); sh = cs; _shapes[mesh] = sh
+		# up to 128 shapes share one static body: Jolt's space holds 10240 bodies at most
+		if _cur_n >= 128 or not _cur.is_valid():
+			if _cur.is_valid(): PhysicsServer3D.body_set_space(_cur, _space)
+			_cur = PhysicsServer3D.body_create(); _cur_n = 0
+			PhysicsServer3D.body_set_mode(_cur, PhysicsServer3D.BODY_MODE_STATIC)
+			_bodies.append(_cur)
+		PhysicsServer3D.body_add_shape(_cur, sh.get_rid(), w[1])
+		_cur_n += 1
+	if _wi >= _work.size() and _cur.is_valid():
+		PhysicsServer3D.body_set_space(_cur, _space); _cur = RID()
+	if _wi < _work.size():
+		_cpu_us += Time.get_ticks_usec() - t_in; return false
+	if _q == null:
+		_faces.clear()
+		_wait_frames += 1
+		if _wait_frames < 3:
+			_cpu_us += Time.get_ticks_usec() - t_in; return false      # (let a physics step settle the new bodies before asking)
+		var bx := BoxShape3D.new(); bx.size = Vector3(0.8, BAND_HI - BAND_LO, 0.8)
+		_q = PhysicsShapeQueryParameters3D.new(); _q.shape = bx; _q.collide_with_areas = false
+	var ds := PhysicsServer3D.space_get_direct_state(_space)
+	while Time.get_ticks_usec() < until and _li < lys.size():
+		var ly: Dictionary = lys[_li]
+		var n: int = int(ly.w) * int(ly.h)
+		var r: Rect2 = ly.rect
+		var w: int = ly.w
+		while _ci < n and Time.get_ticks_usec() < until:
+			var ci := _ci; _ci += 1
+			if ly.walk[ci] == 0: continue
+			var cx := ci % w; var cz := ci / w
+			_q.transform = Transform3D(Basis(), Vector3(r.position.x + cx + 0.5, float(ly.hgt[ci]) + (BAND_LO + BAND_HI) * 0.5, r.position.y + cz + 0.5))
+			if ds.intersect_shape(_q, 1).is_empty(): continue
+			_hit_cells.append(Vector2i(_li, ci))
+		if _ci >= n: _li += 1; _ci = 0
+	_cpu_us += Time.get_ticks_usec() - t_in
+	if _li < lys.size(): return false
+	for b in _bodies: PhysicsServer3D.free_rid(b)
+	_bodies.clear(); _shapes.clear()
+	PhysicsServer3D.free_rid(_space); _space = RID()
+	for h: Vector2i in _hit_cells:
+		lys[h.x].walk[h.y] = 0
+		_blocked[h.x] = int(_blocked.get(h.x, 0)) + 1
+	for li in _blocked:
+		var ly: Dictionary = lys[li]
+		ly.astar = null
+		crowd._finish_layer(ly)
+	# people already standing in a cell that just got blocked step out of it; walkers look for a new path
+	var moved := 0
+	for p in crowd.people:
+		if not _blocked.has(int(p.layer)) or p.state == "gone" or p.state == "queue": continue
+		var ly: Dictionary = lys[p.layer]
+		if crowd._walk_at(ly, crowd._cell(ly, p.pos)) == 0:
+			var c: Vector2i = crowd._nearest_walk(ly, p.pos)
+			if c.x >= 0:
+				var w: Vector3 = crowd._world(ly, c)
+				p.pos = Vector3(w.x, p.pos.y, w.z); p.node.position = p.pos; moved += 1
+		if p.state == "walk": p.want_path = true
+	if log_on: print("[clip231] crowd: %d people stepped out of blocked cells" % moved)
+	if log_on: print("[clip231] crowd grid at %.1f s: %d meshes sampled, cells blocked per layer %s, %d ms (%d ms of work)" % [Time.get_ticks_msec() / 1000.0, _work.size(), _blocked, Time.get_ticks_msec() - _t0, _cpu_us / 1000])
+	_work.clear(); _hit_cells.clear()
+	return true
+
+# ---------------------------------------------------------------- debugging
+var _wt := 0.0
+## `--clip231-watch=x,z`: every 5 s, the crowd people within 4 m of that point (state, cell, path)
+func _watch(dt: float) -> void:
+	_wt += dt
+	if _wt < 5.0: return
+	_wt = 0.0
+	var at := Vector2.ZERO
+	for x in _a:
+		if String(x).begins_with("--clip231-watch="):
+			var f := String(x).substr(16).split_floats(","); at = Vector2(f[0], f[1])
+	for p in crowd.people:
+		var q: Vector3 = p.pos
+		if Vector2(q.x, q.z).distance_to(at) > 4.0: continue
+		var ly: Dictionary = crowd.layers[p.layer]
+		var c: Vector2i = crowd._cell(ly, q)
+		print("[clip231] watch %s %s layer %d cell %s walk %d hgt %.2f path %d/%d role %s vis %s" % [q.snapped(Vector3.ONE * 0.1), p.state, p.layer, c, crowd._walk_at(ly, c), float(ly.hgt[c.y * int(ly.w) + c.x]) if c.x >= 0 and c.y >= 0 and c.x < int(ly.w) and c.y < int(ly.h) else -99.0, p.pi, p.path.size(), p.role, p.node.visible])
