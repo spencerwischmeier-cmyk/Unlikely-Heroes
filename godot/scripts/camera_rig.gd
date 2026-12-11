@@ -149,7 +149,8 @@ func _ready() -> void:
 		arm.add_excluded_object(target.get_rid())
 
 func _unhandled_input(e: InputEvent) -> void:
-	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+	e = preload("res://scripts/level/mouse266/mouse266.gd").raw(e)   # mouse266: turn per mouse count, not per stretched pixel
+	if e is InputEventMouseMotion and preload("res://scripts/level/mouse266/mouse266.gd").captured():   # mouse266: probe feeds counts headless
 		yaw -= e.relative.x * mouse_sens * (-1.0 if invert_x else 1.0)
 		pitch -= e.relative.y * mouse_sens * (-1.0 if invert_y else 1.0)
 		if e.relative.length() > 0.5: look_idle = 0.0

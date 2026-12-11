@@ -331,7 +331,7 @@ func _shadows(n: Node) -> void:
 
 func _input(e: InputEvent) -> void:
 	if e is InputEventJoypadButton or (e is InputEventJoypadMotion and absf(e.axis_value) > 0.3): using_pad = true
-	elif e is InputEventKey or e is InputEventMouseButton: using_pad = false
+	elif e is InputEventKey or e is InputEventMouseButton or preload("res://scripts/level/mouse266/mouse266.gd").mouse_moved(e): using_pad = false   # mouse266: a mouse move too
 
 func wish_dir() -> Vector3:
 	var v := Input.get_vector("move_left", "move_right", "move_back", "move_forward")
