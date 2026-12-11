@@ -268,6 +268,7 @@ func _apply_settings() -> void:
 		if Game.combat and Game.combat.has_method("apply_difficulty"): Game.combat.apply_difficulty()
 	if PCS.on(): PCS.apply(settings, get_tree())
 	_route_snd()
+	preload("res://scripts/level/set260/set260.gd").hold_mutes(cutscenes)   # set260: a cutscene rehearsal keeps its buses muted
 
 func _process(dt: float) -> void:
 	ui_t += dt

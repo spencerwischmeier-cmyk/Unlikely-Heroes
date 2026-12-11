@@ -1,0 +1,157 @@
+extends Node
+## set260 probe (`--set260-probe`, headless; add `--set260-force-pc` so the PC graphics / display path runs with no
+## window). Mid-game, through the settings menu's own _set_opt (what a click does), every option is set to each of
+## its values (sliders: low and high) and then back. After each change: does the live state it drives move (applies
+## live), after the way back is everything exactly as before (viewport, environment, sun, camera, buses, HUD, pad,
+## frame cap, Game flags), how long the apply took, and a save -> reload round trip of all values.
+## `--set260-at=<s>` waits that long first (default 25); `--set260-when=voice` waits for a voice line to be playing.
+const PCS := preload("res://scripts/pc_settings.gd")
+const Pad := preload("res://scripts/pad.gd")
+var M: Node
+var L
+var ctx := "calm"
+
+## option -> values to try (others: every choice)
+const SLIDERS := { look = [40.0, 200.0], master = [0.0, 50.0], music = [0.0, 40.0], sfx = [0.0, 50.0], voice = [0.0, 50.0],
+	brightness = [50.0, 150.0], fov = [45.0, 80.0], pad_look = [50.0, 200.0], pad_deadzone = [5.0, 45.0] }
+const TOGGLES := ["invert_y", "subtitles", "show_fps", "invert_x", "recenter", "bg_audio", "vibration"]
+## what each option should move (snapshot keys)
+const DRIVES := {
+	gfx_preset = ["vp_taa", "vp_msaa", "vp_scale", "env_sdfgi", "env_ssao", "sun_dist", "vp_lod"], shadows = ["sun_dist", "sun_mode", "vp_patlas"],
+	aa = ["vp_taa", "vp_msaa", "vp_ssaa"], render_scale = ["vp_scale"], upscaler = ["vp_smode"], gi = ["env_sdfgi"], ao = ["env_ssao", "env_ssil"],
+	vfog = ["env_vfog"], ssr = ["ssr_allowed"], bloom = ["env_glow"], aniso = ["vp_aniso"], lod = ["vp_lod"],
+	window_mode = [], window_size = [], vsync = [], fps_cap = ["max_fps"], brightness = ["env_bright"], show_fps = ["fps_label"],
+	look = ["cam_msens"], invert_y = ["cam_invy"], aim_assist = ["cam_assist"], master = ["bus_Master"], music = ["bus_Music"], sfx = ["bus_SFX"],
+	voice = ["bus_Voice"], subtitles = ["hud_subs"], sub_size = ["hud_large", "cut_font"], sub_bg = ["hud_solid"], shake = ["shake"],
+	hitstop = ["hitstop"], flashing = ["flash"], difficulty = ["difficulty"], fov = ["cam_fov", "cam_camfov"], cam_dist = ["cam_boom"],
+	invert_x = ["cam_invx"], recenter = ["cam_recenter"], pad_look = ["cam_psens"], pad_icons = ["pad_style"], vibration = ["pad_vib"],
+	pad_deadzone = ["dz_move", "dz_look"], bg_audio = [],
+}
+
+func _ready() -> void:
+	L = get_parent()
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_run.call_deferred()
+
+func _frames(n: int) -> void:
+	for i in n: await get_tree().process_frame
+
+func _snap() -> Dictionary:
+	var vp := get_viewport()
+	var d := {}
+	d.vp_taa = vp.use_taa; d.vp_msaa = vp.msaa_3d; d.vp_ssaa = vp.screen_space_aa; d.vp_scale = vp.scaling_3d_scale; d.vp_smode = vp.scaling_3d_mode
+	d.vp_aniso = vp.anisotropic_filtering_level; d.vp_lod = vp.mesh_lod_threshold; d.vp_patlas = vp.positional_shadow_atlas_size; d.vp_mip = vp.texture_mipmap_bias
+	var m = Game.main
+	var env: Environment = m.get("env") if m else null
+	if env:
+		d.env_sdfgi = env.sdfgi_enabled; d.env_ssao = env.ssao_enabled; d.env_ssil = env.ssil_enabled; d.env_vfog = env.volumetric_fog_enabled
+		d.env_glow = env.glow_enabled; d.env_ssr = env.ssr_enabled; d.env_bright = snappedf(env.adjustment_brightness, 0.001); d.env_adj = env.adjustment_enabled
+	var sun: DirectionalLight3D = m.get("sun") if m else null
+	if sun: d.sun_dist = sun.directional_shadow_max_distance; d.sun_mode = sun.directional_shadow_mode
+	d.ssr_allowed = PCS.ssr_allowed; d.max_fps = Engine.max_fps
+	var c = Game.cam
+	if c:
+		d.cam_msens = snappedf(c.mouse_sens, 0.00001); d.cam_psens = snappedf(c.pad_sens, 0.001); d.cam_invy = c.invert_y; d.cam_invx = c.invert_x
+		d.cam_assist = [c.aim_assist, c.assist_strength]; d.cam_fov = c.base_fov; d.cam_boom = c.user_boom; d.cam_recenter = c.recenter
+		d.cam_camfov = 0.0
+	for b in ["Master", "Music", "SFX", "Voice", "World", "Amb"]:
+		var i := AudioServer.get_bus_index(b)
+		if i >= 0: d["bus_" + b] = [snappedf(AudioServer.get_bus_volume_db(i), 0.01), AudioServer.is_bus_mute(i)]
+	var h = Game.hud
+	if h: d.hud_subs = h.subtitles; d.hud_large = h.sub_large; d.hud_solid = h.sub_solid
+	var cs = M.get("cutscenes")
+	if cs and "sub_rt" in cs and cs.sub_rt: d.cut_font = cs.sub_rt.get_theme_font_size("normal_font_size")
+	d.shake = Game.shake_scale; d.hitstop = Game.hitstop_reduced; d.flash = Game.reduce_flash; d.difficulty = Game.difficulty
+	d.pad_style = Pad.style; d.pad_vib = Pad.vibration
+	d.dz_move = snappedf(InputMap.action_get_deadzone("move_forward"), 0.001) if InputMap.has_action("move_forward") else 0.0
+	d.dz_look = snappedf(InputMap.action_get_deadzone("look_left"), 0.001) if InputMap.has_action("look_left") else 0.0
+	d.fps_label = M.fps_label.visible if M.fps_label else false
+	return d
+
+func _diff(a: Dictionary, b: Dictionary) -> Array:
+	var out := []
+	for k in a:
+		if k == "cam_camfov": continue
+		if str(a[k]) != str(b.get(k)): out.append("%s %s->%s" % [k, a[k], b.get(k)])
+	return out
+
+func _vals(k: String) -> Array:
+	if SLIDERS.has(k): return SLIDERS[k]
+	if k in TOGGLES: return [not bool(M.settings[k])]
+	if k == "window_size": return PCS.sizes().slice(0, 2)
+	var o: Array = M._opts(k)
+	var out := []
+	for i in o.size(): if i != int(M.settings[k]): out.append(i)
+	return out
+
+func _run() -> void:
+	while Game.main == null or Game.cam == null or Game.player == null: await get_tree().process_frame
+	for n in get_tree().root.find_children("*", "Node", true, false):
+		if n.get_script() and String(n.get_script().resource_path).ends_with("systems/menus.gd"): M = n; break
+	var wait := 25.0
+	var when := ""
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--set260-at="): wait = a.substr(12).to_float()
+		if a.begins_with("--set260-when="): when = a.substr(14)
+		if a.begins_with("--set260-ctx="): ctx = a.substr(13)
+	await get_tree().create_timer(wait, true, false, true).timeout
+	if when == "voice":
+		var t0 := Time.get_ticks_msec()
+		while not (Snd.voice_player and Snd.voice_player.playing) and Time.get_ticks_msec() - t0 < 240000: await get_tree().process_frame
+		print("[set260] voice line playing: ", Snd.voice_player.playing)
+	if when == "boss":
+		var t0 := Time.get_ticks_msec()
+		while Game.get("boss") == null and get_tree().get_nodes_in_group("boss").is_empty() and Time.get_ticks_msec() - t0 < 400000: await get_tree().process_frame
+		print("[set260] boss present: ", not get_tree().get_nodes_in_group("boss").is_empty())
+	var cm := get_viewport().get_camera_3d()
+	print("[set260] ctx=%s start (pc path %s)  launch state: vsync=%d (menu %s) max_fps=%d (menu %s) lod=%.2f msaa=%d taa=%s patlas=%d mip=%.2f" % [ctx, PCS.pc(),
+		DisplayServer.window_get_vsync_mode(), M._opts("vsync")[int(M.settings.vsync)], Engine.max_fps, M._opts("fps_cap")[int(M.settings.fps_cap)],
+		get_viewport().mesh_lod_threshold, get_viewport().msaa_3d, get_viewport().use_taa, get_viewport().positional_shadow_atlas_size, get_viewport().texture_mipmap_bias])
+	var s0 := _snap()
+	var keys: Array = M.settings.keys()
+	var bad := 0; var dead := 0; var worst := 0.0
+	for k in keys:
+		if not DRIVES.has(k): print("[set260] %s: not in the probe's table" % k); continue
+		var orig = M.settings[k]
+		var moved := []
+		var tmax := 0.0
+		for v in _vals(k):
+			var t0 := Time.get_ticks_usec()
+			M._set_opt(k, v)
+			var ms := (Time.get_ticks_usec() - t0) / 1000.0
+			tmax = maxf(tmax, ms)
+			await _frames(3)
+			var s1 := _snap()
+			for f in DRIVES[k]:
+				if str(s1.get(f)) != str(s0.get(f)) and not moved.has(f): moved.append(f)
+			if k == "fps_cap" or k == "vsync":
+				print("[set260]   %s=%s (%s): max_fps %d" % [k, v, M._opts(k)[int(v)], Engine.max_fps])
+		M._set_opt(k, orig)
+		await _frames(3)
+		var s2 := _snap()
+		var left := _diff(s0, s2)
+		worst = maxf(worst, tmax)
+		var live := "n/a (no window)" if (DRIVES[k] as Array).is_empty() else ("LIVE" if moved.size() > 0 else "NO CHANGE")
+		if live == "NO CHANGE": dead += 1
+		if not left.is_empty(): bad += 1
+		print("[set260] %-13s %-16s back=%s apply<=%.1f ms %s" % [k, live, "OK" if left.is_empty() else "WRONG", tmax, ("left: " + ", ".join(left)) if not left.is_empty() else ""])
+		s0 = s2   # carry on from the state as it is
+	# save -> reload
+	var path: String = M.SETTINGS_PATH
+	var keep := FileAccess.get_file_as_bytes(path) if FileAccess.file_exists(path) else PackedByteArray()
+	var want: Dictionary = M.settings.duplicate()
+	var tries := { gfx_preset = 1, shadows = 1, fov = 66.0, vsync = 1, fps_cap = 1, sub_size = 1, flashing = 1, master = 70.0, pad_icons = 2, invert_x = true, cam_dist = 2, window_size = "1280x720" }
+	for k in tries: if M.settings.has(k): M.settings[k] = tries[k]
+	if M.settings.has("gfx_preset"): M.settings.gfx_preset = PCS.match_preset(M.settings)
+	want = M.settings.duplicate()
+	M._save_settings()
+	for k in M.settings: M.settings[k] = M.settings_defaults[k]
+	M._load_settings()
+	var mism := []
+	for k in want: if str(want[k]) != str(M.settings[k]): mism.append("%s %s->%s" % [k, want[k], M.settings[k]])
+	print("[set260] save/reload: %s %s" % ["OK" if mism.is_empty() else "MISMATCH", ", ".join(mism)])
+	if keep.size() > 0:
+		var f := FileAccess.open(path, FileAccess.WRITE); f.store_buffer(keep); f.close()
+	else: DirAccess.remove_absolute(path)
+	print("[set260] ctx=%s TOTAL %d options, %d not restored, %d no live change, worst apply %.1f ms" % [ctx, keys.size(), bad, dead, worst])
+	get_tree().quit()
