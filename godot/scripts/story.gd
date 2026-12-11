@@ -181,7 +181,8 @@ func _physics_process(dt: float) -> void:
 	z = zones[index] if index < zones.size() else {}
 	if z.is_empty(): return
 	if not active:
-		if _inside(z, p): _begin(z)
+		if _inside(z, p):
+			if not preload("res://scripts/level/stack219/stack219.gd").hold(z): _begin(z)   # stack219: wait out the last zone's talk (capped)
 		elif z.get("kind", "") == "setpiece" and index + 1 < zones.size() and _inside(zones[index + 1], p):
 			if not _s152_off: _apply_effects(z, true)     # story152: its gate / rails / power still come on (the yard gate's west gate stayed shut)
 			Game.complete(z.id); _advance()      # went round the set piece: on with the story

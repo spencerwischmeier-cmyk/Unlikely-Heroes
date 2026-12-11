@@ -19,6 +19,7 @@ extends Node
 ## <- Amb (duck), World (reverb, duck) ; Voice (high-pass + compressor).
 
 const Mix53 := preload("res://scripts/mix53.gd")
+const S219 := preload("res://scripts/level/stack219/stack219.gd")   # stack219: story lines on their trigger
 const V176 := preload("res://scripts/level/voice176/voice176.gd")   # voice176: one budget for all voice lines (pacing, mission hold, Vesk gain, ducking)
 const DIR := "res://audio/sfx/"
 const MUSIC_DIR := "res://audio/music/"
@@ -587,8 +588,8 @@ func voice(id: String, interrupt := false) -> float:
 	var secs := (load(path) as AudioStream).get_length()
 	if not V176.line_ok(id, interrupt, secs): return 0.0   # voice176: dropped (low priority and too soon / busy, or a mission line during a fight)
 	_ensure_voice()
-	if interrupt or not voice_player.playing: _voice_now(id)
-	else: voice_queue.append(id)
+	if interrupt or not voice_player.playing or S219.cut_bark(id): _voice_now(id)   # stack219: a story line cuts a bark that just began
+	else: voice_queue.append(id); S219.queued(id)
 	return secs
 
 ## A random line from a bark set like ("dodger", "spawn").
