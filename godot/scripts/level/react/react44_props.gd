@@ -45,6 +45,10 @@ static func mat(key: String) -> Material:
 		"vend_a": m = _m(Color(0.78, 0.2, 0.2), 0.15, 0.45)
 		"vend_b": m = _m(Color(0.2, 0.5, 0.7), 0.15, 0.45)
 		"vend_glass": m = Mats.glow(Color(0.5, 0.85, 1.0), 1.1)
+		"vend_stripe": m = _m(Color(0.96, 0.8, 0.2), 0.1, 0.5)
+		"vend_btn_r": m = _m(Color(0.86, 0.18, 0.14), 0.1, 0.4)
+		"vend_btn_g": m = _m(Color(0.2, 0.7, 0.3), 0.1, 0.4)
+		"vend_btn_w": m = _m(Color(0.92, 0.9, 0.84), 0.1, 0.4)
 		"puddle": m = _puddle_mat(Color(0.16, 0.26, 0.34, 0.72))
 		"oil": m = _puddle_mat(Color(0.05, 0.04, 0.07, 0.86))
 		_: m = Mats.std(Color(0.5, 0.5, 0.5))
@@ -231,7 +235,7 @@ static func _vend(parent: Node, pos: Vector3, yaw: float, rng: RandomNumberGener
 	var mk := ["vend_a", "vend_b"][rng.randi() % 2] as String
 	var piv := Node3D.new(); piv.name = "Swing"
 	root.add_child(piv)
-	_mi(piv, merged("vend_" + mk, [[_box(0.95, 1.85, 0.62), _xf(Vector3(0, 0.95, 0)), mk], [_box(0.72, 1.05, 0.03), _xf(Vector3(-0.05, 1.18, 0.32)), "vend_glass"], [_box(0.5, 0.2, 0.04), _xf(Vector3(0, 0.3, 0.31)), "iron"], [_box(0.14, 0.4, 0.03), _xf(Vector3(0.34, 1.2, 0.32)), "iron"]]), Vector3.ZERO, true)
+	_mi(piv, merged("vend_" + mk, [[_box(0.95, 1.85, 0.62), _xf(Vector3(0, 0.95, 0)), mk], [_box(0.72, 1.05, 0.03), _xf(Vector3(-0.05, 1.18, 0.32)), "vend_glass"], [_box(0.5, 0.2, 0.04), _xf(Vector3(0, 0.3, 0.31)), "iron"], [_box(0.14, 0.4, 0.03), _xf(Vector3(0.34, 1.2, 0.32)), "iron"]] + _vend_face()), Vector3.ZERO, true)
 	var it := _swing_item("vend", piv, 1.6, 12.0, 4.0, 0.06, "vend", 2.6, 2.8)
 	# the can it drops: sits hidden inside the machine until it is thumped
 	var km := knock_mesh("can_blue")
@@ -245,6 +249,22 @@ static func _vend(parent: Node, pos: Vector3, yaw: float, rng: RandomNumberGener
 	it.front = root.global_basis * Vector3(0, 0, 1)
 	it.vend_cd = 0.0
 	return it
+
+## vis268 (N): the machine's front panel: a yellow stripe, a coin slot, a card reader, buttons (same footprint, front is +Z)
+static func _vend_face() -> Array:
+	if OS.get_cmdline_user_args().has("--no-vis268") or OS.get_cmdline_user_args().has("--no-vis268-vend"): return []
+	var P: Array = []
+	P.append([_box(0.97, 0.1, 0.64), _xf(Vector3(0, 1.8, 0)), "vend_stripe"])            # stripe wrapping the top
+	P.append([_box(0.97, 0.06, 0.64), _xf(Vector3(0, 0.55, 0)), "vend_stripe"])           # and one above the tray
+	P.append([_box(0.12, 0.09, 0.02), _xf(Vector3(0.34, 1.03, 0.345)), "brass"])          # coin plate
+	P.append([_box(0.07, 0.014, 0.02), _xf(Vector3(0.34, 1.03, 0.355)), "base_dark"])     # coin slot
+	P.append([_box(0.1, 0.07, 0.02), _xf(Vector3(0.34, 0.9, 0.345)), "base_dark"])        # card reader
+	P.append([_box(0.07, 0.012, 0.02), _xf(Vector3(0.34, 0.9, 0.357)), "vend_btn_g"])
+	for r in 3:
+		P.append([_box(0.06, 0.05, 0.03), _xf(Vector3(0.34, 1.42 - r * 0.1, 0.345)), ["vend_btn_r", "vend_btn_w", "vend_btn_g"][r]])
+	for c in 5:
+		P.append([_box(0.09, 0.05, 0.03), _xf(Vector3(-0.38 + c * 0.14, 0.62, 0.325)), ["vend_btn_r", "vend_btn_w"][c % 2]])
+	return P
 
 static func _swing_item(sub: String, piv: Node3D, reach: float, w0: float, damp: float, maxa: float, fx: String, gain: float, _x: float) -> Dictionary:
 	return { kind = "swing", sub = sub, node = piv, home = piv.global_position, reach = reach, brush = 0.0, w0 = w0, damp = damp, maxa = maxa,

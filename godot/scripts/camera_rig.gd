@@ -473,6 +473,7 @@ func update(dt: float, p) -> void:
 						var h := get_world_3d().direct_space_state.intersect_ray(_rq)
 						_ground_y = (h.position as Vector3).y if h else -INF
 					foot = maxf(pos.y + p.velocity.y * 0.13 * k, maxf(_ground_y, pos.y - 4.0))
+	var d276: float = preload("res://scripts/level/ride276/ride276.gd").deck_dy(p, dt); cam_y += d276   # ride276: the height follow moves with the deck he stands on
 	cam_y = lerpf(cam_y, foot, 1.0 - exp(-rate * dt))
 	var right := Vector3(-cos(yaw), 0, sin(yaw))
 	# lead: drift a little ahead of a run (not while aiming, grinding or swinging, which have their own framing)
@@ -504,7 +505,7 @@ func update(dt: float, p) -> void:
 		else: _lift187 = lerpf(_lift187, clampf(sin(maxf(pitch, 0.0)) * arm.spring_length - 0.62, 0.0, 1.0), 1.0 - exp(-5.0 * dt))
 	var tgt := Vector3(pos.x, cam_y + 1.55 - dip - slide_drop + _lift187 + O237.lift, pos.z) + right * -shoulder + lead
 	if polish: tgt += _fo + _c136.fo
-	var g := global_position
+	var g := global_position + Vector3(0, d276, 0)   # ride276
 	g.x = lerpf(g.x, tgt.x, 1.0 - exp(-13.0 * dt))
 	g.z = lerpf(g.z, tgt.z, 1.0 - exp(-13.0 * dt))
 	g.y = lerpf(g.y, tgt.y, 1.0 - exp(-16.0 * dt))
