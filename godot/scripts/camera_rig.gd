@@ -38,6 +38,7 @@ const C92 := preload("res://scripts/level/cam92/cam92.gd")
 var _c92: RefCounted = null
 var _lift187 := 0.0               # cam187 (`--no-cam187`): the pivot rises as the view pitches up, so the lens never sits on the floor under a flyer
 var _c187 := not OS.get_cmdline_user_args().has("--no-cam187")
+const C220 := preload("res://scripts/level/cam220/cam220.gd")
 var _c188 := not OS.get_cmdline_user_args().has("--no-cam188")      # cam188: the boom stops short of the plaza fountain's bowl (level/cam188/lens_guard.gd)
 ## cam136 (`--no-cam136`, scripts/level/cam136/cam136.gd): in a boss fight the view keeps the boss in frame (soft look target, leaning pivot, wider boom and lens)
 var _c136: RefCounted = preload("res://scripts/level/cam136/cam136.gd").new()
@@ -495,7 +496,8 @@ func update(dt: float, p) -> void:
 	dip = lerpf(dip, float(p.land_t) * 0.22, 1.0 - exp(-(30.0 if p.land_t > dip else 6.0) * dt))
 	slide_drop = lerpf(slide_drop, (0.4 if p.sliding else 0.0) if not no_cam_moves else 0.0, 1.0 - exp(-8.0 * dt))
 	if _c187:
-		_lift187 = lerpf(_lift187, clampf(sin(maxf(pitch, 0.0)) * arm.spring_length - 0.62, 0.0, 1.0), 1.0 - exp(-5.0 * dt))
+		if C220.ON: _lift187 = lerpf(_lift187, C220.lift_to(pitch, arm.spring_length), 1.0 - exp(-C220.LIFT_RATE * dt))   # cam220: may rise higher
+		else: _lift187 = lerpf(_lift187, clampf(sin(maxf(pitch, 0.0)) * arm.spring_length - 0.62, 0.0, 1.0), 1.0 - exp(-5.0 * dt))
 	var tgt := Vector3(pos.x, cam_y + 1.55 - dip - slide_drop + _lift187, pos.z) + right * -shoulder + lead
 	if polish: tgt += _fo + _c136.fo
 	var g := global_position
@@ -521,6 +523,7 @@ func update(dt: float, p) -> void:
 		pitch_node.rotation = Vector3(pitch + extra_pitch + R31_PITCH * r31_k, 0, 0)
 		arm.spring_length = _boom(dt, 4.3 - maxf(0.0, pitch) * 2.4 + extra_boom + user_boom + R31_BOOM * r31_k)
 	if _c188: arm.spring_length = preload("res://scripts/level/cam188/lens_guard.gd").limit(arm, arm.spring_length)   # cam188: not into the fountain
+	if _c187 and C220.ON: arm.spring_length = C220.boom_cap(pitch_node.rotation.x, arm.spring_length, _lift187)   # cam220: lens off the floor under flyers
 	var speed_fov := clampf((hv.length() - 9.0) / 8.0, 0.0, 1.0) * 8.0
 	fov_kick = lerpf(fov_kick, speed_fov, 1.0 - exp(-4.0 * dt))
 	camera.fov = base_fov + fov_kick + extra_fov + _c136.fov
