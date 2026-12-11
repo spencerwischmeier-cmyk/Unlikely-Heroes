@@ -34,7 +34,10 @@ static func on() -> bool: return not a("--no-crowd256")
 var on_stride := not a("--no-crowd256-stride")
 var on_turn := not a("--no-crowd256-turn")
 var on_ground := not a("--no-crowd256-ground")
-var on_skate := not a("--no-crowd256-skate")
+## sidestep run2 swap (opt-in `--crowd256-skate`): it cut skating m/min roughly in half but added clip changes, so it is off
+var on_skate := a("--crowd256-skate")
+## the idle ease-in for a walker who stops (opt-in `--crowd256-stand`): measured to add clip changes without cutting in-place stepping, so it is off
+var on_stand := a("--crowd256-stand")
 
 ## ground speed (m/s, person scale 1) at which the clip plays at speed_scale 1 with the planted foot standing still on the ground
 ## (measured live with the probe's stride report)
@@ -55,7 +58,8 @@ const V_STAND := 0.2
 const V_GO := 0.6
 const T_STAND := 0.8
 const V_SKATE := 1.2
-const T_SKATE := 0.1
+const T_SKATE := 0.3
+const HOLD := 0.7                # s: a clip this adds stays at least this long (no chatter)
 const TURN_FULL := 0.52         # rad: the body may be this far off the way it goes at full speed (30 degrees)
 const TURN_NONE := 1.4          # rad: from here on only TURN_MIN of the step
 const TURN_MIN := 0.15
@@ -87,7 +91,7 @@ func _process(dt: float) -> void:
 func _rec(p: Dictionary, n: Node3D) -> Dictionary:
 	if p.has("c256"): return p.c256
 	var m: Node3D = n.get_child(0) as Node3D if n.get_child_count() > 0 else null
-	var r := {m = m, v = 0.0, last = n.position, plast = p.pos, off = 0.0, still_t = 0.0, move_t = 0.0, mode = "", mc = "", fresh = true}
+	var r := {m = m, v = 0.0, last = n.position, plast = p.pos, off = 0.0, still_t = 0.0, move_t = 0.0, mode = "", mc = "", hold = 0.0, fresh = true}
 	p.c256 = r
 	return r
 
@@ -114,14 +118,22 @@ func _step(p: Dictionary, n: Node3D, dt: float) -> void:
 		r.v = lerpf(r.v, raw, 1.0 - exp(-14.0 * dt))
 	var v: float = r.v
 	# ---- TURN: cut this frame's step by how far the body is turned off the way it goes (walkers only)
-	if on_turn and p.state == "walk":
+	if on_turn and p.state == "walk" and p.pi < p.path.size():
+		# only the part of this frame's move that goes toward the next path point is cut (pushes from other people are left alone)
 		var d: Vector3 = p.pos - r.plast
 		d.y = 0.0
-		var dl := d.length()
-		if dl > 0.002 and dl / dt > 0.8 and dl / dt < 9.0:
-			var err := absf(angle_difference(n.rotation.y, atan2(d.x, d.z)))
-			if err > TURN_FULL:
-				p.pos -= d * (1.0 - lerpf(1.0, TURN_MIN, smoothstep(TURN_FULL, TURN_NONE, err)))
+		var to: Vector3 = (p.path[p.pi] as Vector3) - p.pos
+		to.y = 0.0
+		if to.length() > 0.3:
+			var dir := to.normalized()
+			var err := absf(angle_difference(n.rotation.y, atan2(dir.x, dir.z)))
+			var along := d.dot(dir)
+			if err > TURN_FULL and along > 0.002 and along / dt > 0.8 and along / dt < 9.0:
+				var k := 1.0 - lerpf(1.0, TURN_MIN, smoothstep(TURN_FULL, TURN_NONE, err))
+				# on their own the whole step is cut (so they do not slide sideways either); in a knot only the part toward the
+				# goal, so a push from a neighbour is never undone
+				if _alone(p): p.pos -= d * k
+				else: p.pos -= dir * along * k
 				stats.turn_cut += 1
 	r.plast = p.pos
 	# ---- clip: which one plays, at what speed
@@ -129,41 +141,42 @@ func _step(p: Dictionary, n: Node3D, dt: float) -> void:
 	var cur: String = ap.current_animation
 	var strides: Dictionary = STRIDE.get(sp, {})
 	var walk_state: bool = p.state == "walk" or p.state == "board" or p.state == "queue"
+	r.hold = maxf(r.hold - dt, 0.0)
 	if r.mode != "" and cur != r.mc:
 		r.mode = ""                                  # the crowd (or someone) started another clip: theirs now
 	if r.mode == "":
 		if walk_state and on_stride and (cn == "run" or cn == "run2" or cn == "sneak" or cn == "carry"):
 			if v < V_STAND:
 				r.still_t += dt
-				if r.still_t > T_STAND and ap.has_animation("idle"):
-					r.mode = "idle"; r.mc = "idle"; ap.play("idle", 0.3); ap.speed_scale = 1.0; stats.stood += 1
+				if on_stand and r.still_t > T_STAND and ap.has_animation("idle"):
+					r.mode = "idle"; r.mc = "idle"; r.hold = HOLD; ap.play("idle", 0.3); ap.speed_scale = 1.0; stats.stood += 1
 			else:
 				r.still_t = 0.0
 				if cn == "carry" and v > 0.6 and ap.has_animation("run2"):
-					r.mode = "carrywalk"; r.mc = "run2"; ap.play("run2", 0.25); stats.carry_swapped += 1
+					r.mode = "carrywalk"; r.mc = "run2"; r.hold = HOLD; ap.play("run2", 0.25); stats.carry_swapped += 1
 				else:
 					_match(ap, cn, strides, v, sc)
 		elif not walk_state and on_skate and cn != "run" and cn != "run2" and cn != "sneak" and cn != "carry":
 			if v > V_SKATE:
 				r.move_t += dt
 				if r.move_t > T_SKATE and ap.has_animation("run2"):
-					r.mode = "skate"; r.mc = "run2"; ap.play("run2", 0.12); stats.skated += 1
+					r.mode = "skate"; r.mc = "run2"; r.hold = HOLD; ap.play("run2", 0.12); stats.skated += 1
 			else: r.move_t = 0.0
 		else:
 			r.still_t = 0.0; r.move_t = 0.0
 	if r.mode == "idle":
-		if v > V_GO or not walk_state:
+		if (v > V_GO and r.hold <= 0.0) or not walk_state:
 			r.mode = ""; r.still_t = 0.0
 			if walk_state and ap.has_animation(cn): ap.play(cn, 0.2)
 		else: ap.speed_scale = 1.0
 	elif r.mode == "carrywalk":
-		if v < V_STAND or not walk_state or cn != "carry":
+		if (v < V_STAND and r.hold <= 0.0) or not walk_state or cn != "carry":
 			r.mode = ""; r.still_t = 0.0
 			if ap.has_animation(cn): ap.play(cn, 0.25)
 			ap.speed_scale = 1.0
 		else: _match(ap, "run2", strides, v, sc)
 	elif r.mode == "skate":
-		if v < 0.5 or walk_state:
+		if (v < 0.5 and r.hold <= 0.0) or walk_state:
 			r.mode = ""; r.move_t = 0.0
 			if ap.has_animation(cn): ap.play(cn, 0.15)
 			ap.speed_scale = 1.0
@@ -171,6 +184,19 @@ func _step(p: Dictionary, n: Node3D, dt: float) -> void:
 	# ---- GROUND
 	if on_ground:
 		_ground(p, n, r, ap, sp, dt)
+
+## nobody else within 0.9 m (the crowd's 0.75 m separation grid, already filled this frame)
+func _alone(p: Dictionary) -> bool:
+	var g: Dictionary = crowd._grid
+	var cx := floori(p.pos.x / 0.75); var cz := floori(p.pos.z / 0.75)
+	for gx in range(cx - 1, cx + 2):
+		for gz in range(cz - 1, cz + 2):
+			var c = g.get(Vector3i(p.layer, gx, gz))
+			if c == null: continue
+			for j in c:
+				var q: Dictionary = crowd.people[j]
+				if not is_same(q, p) and Vector2(q.pos.x - p.pos.x, q.pos.z - p.pos.z).length() < 0.9: return false
+	return true
 
 func _match(ap: AnimationPlayer, clip: String, strides: Dictionary, v: float, sc: float) -> void:
 	if not strides.has(clip): return
