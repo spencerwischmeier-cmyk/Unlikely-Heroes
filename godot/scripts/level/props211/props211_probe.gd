@@ -69,8 +69,10 @@ func _samples() -> Array:
 
 func _home(c: Dictionary) -> Vector3:
 	var it: Dictionary = c.it
-	if it.kind == "target": return (it.node as Node3D).global_position
-	return it.get("home", (it.get("node") as Node3D).global_position if it.get("node") else Vector3.ZERO)
+	var n = it.get("node")
+	if not is_instance_valid(n): return it.get("home", Vector3.ZERO)   # target already freed (blown up mid-probe)
+	if it.kind == "target": return (n as Node3D).global_position
+	return it.get("home", (n as Node3D).global_position)
 
 ## where a shot / swing aims at it
 func _centre(c: Dictionary) -> Vector3:
