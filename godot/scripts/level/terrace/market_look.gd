@@ -133,7 +133,7 @@ static func flush() -> void:
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.mesh = kit(name_).mesh; mm.instance_count = xfs.size()
 		for i in xfs.size(): mm.set_instance_transform(i, xfs[i])
-		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.name = "Market_" + key.replace("|", "_")
+		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.name = "Market_" + key.replace("|", "_"); mi.set_meta("xforms", xfs)   # (cam254 finds a stall's instances; the dummy renderer can't read them back)
 		var big := name_.begins_with("mk_house") or name_.begins_with("mk_stall") or name_.begins_with("mk_awning")
 		mi.visibility_range_end = 220.0 if big else 80.0
 		# small goods are a lot of little triangles: the shadow pass skips them (SSAO grounds them)
