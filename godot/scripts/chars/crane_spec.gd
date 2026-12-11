@@ -38,6 +38,8 @@ var grind_window := 0.0        # boss33 grind window: the jib sticks after a swe
 var floodlights := false       # Mk II look (level 12)
 var plating := false
 var eye_col := Color(1, 0.16, 0.16)
+var dmg_mult := 1.0            # hard249: extra damage on Vesk while this boss's curve row is in force (gentle38)
+var idle_gap := 1.0            # hard249: scales the breather between attacks (lower = the crane attacks more often)
 
 static func legacy() -> RefCounted:
 	var s = new()
@@ -50,6 +52,21 @@ static func skyharbor() -> RefCounted:
 	s.kit_hint_late = true
 	s.teach_sweeps = 2
 	s.grind_window = 3.2
+	return hard249(s)
+
+## hard249 (Spencer 2026-12-11: "make the crane boss about 20% more challenging"). Level 1's Crane Bot on Normal and
+## Spicy: 20% more health, shorter breathers between attacks, a slightly quicker magnet-slam tell (still longer than
+## the Mk II's), one more rivet in the phase 1 fan and a slightly faster jib sweep,
+## and 15% more damage per hit on Vesk (level 1's curve row for the fight: 0.7 -> about 0.8). The teaching sweeps, the grind
+## window and every tell stay. Relaxed keeps the old numbers. `--no-hard249` turns it off.
+static func hard249(s: RefCounted) -> RefCounted:
+	if OS.get_cmdline_user_args().has("--no-hard249") or Game.difficulty <= 0: return s
+	s.hp = 240.0
+	s.idle_gap = 0.8
+	s.dmg_mult = 1.15
+	s.slam_tell = 1.7
+	s.fan_n = [6, 7]
+	s.sweep_spin = 3.3; s.sweep_spin_angry = 3.6
 	return s
 
 static func mk2() -> RefCounted:
