@@ -73,7 +73,8 @@ func _exit_tree() -> void:
 	if inst == self: inst = null
 
 func _process(dt: float) -> void:
-	if ready_ or Game.player == null or Game.level == null: return
+	if ready_: _watch_gates(dt); return
+	if Game.player == null or Game.level == null: return
 	var dp = Game.main.get_node_or_null("DodgerPing") if Game.main else null
 	if dp == null or not dp.get("unlocked"): return
 	if Game.input_locked: return
@@ -102,6 +103,8 @@ func _bake(budget_us: int) -> void:
 			if (cur & 15) == 0 and Time.get_ticks_usec() - t0 > budget_us: bake_ms += (Time.get_ticks_usec() - t0) / 1000; return
 		stage = 2
 	if stage == 2:
+		_strip_movers()
+		_note_gates()
 		_build_links()
 		stage = 3; ready_ = true
 		if OS.get_cmdline_user_args().has("--ping273-dbg"): print("[ping273] graph ready: %d surfaces, %d links, %d ms of baking" % [surfaces, links.size(), bake_ms])
@@ -202,6 +205,13 @@ func _build_links() -> void:
 		if not r.get("locked", false) or na < 0 or nb < 0: continue
 		# a rail still locked (its zone not cleared) is skipped at search time, while it stays locked
 		(links[na] as Array).back().append(r); (links[nb] as Array).back().append(r)
+	for m in movers_baked:
+		var na := node_near(m.stop_a, 4, 3.0, 3.0); var nb := node_near(m.stop_b, 4, 3.0, 3.0)
+		var cost := float(m.stop_a.distance_to(m.stop_b)) * 0.6 + 8.0
+		for pr in [[na, nb], [nb, na]]:
+			if pr[0] < 0 or pr[1] < 0 or pr[0] == pr[1]: continue
+			_add_link(pr[0], pr[1], cost)
+			(links[pr[0]] as Array).back().append(m.ref)      # a ride: only while the lift is powered
 	var hs: Array = L.get("hooks").filter(func(h): return is_instance_valid(h) and (h as Node3D).is_inside_tree())
 	var hn := []
 	for h in hs:
@@ -213,10 +223,114 @@ func _build_links() -> void:
 			var d := ((hs[i] as Node3D).global_position).distance_to((hs[j] as Node3D).global_position)
 			if d <= 22.0: _add_link(hn[i], hn[j], d * 0.8 + 3.0)
 
+# ---------------------------------------------------------------- gates and lifts
+## the lifts (L.movers) were baked where they stood: their decks come out of the graph, and their two stops are linked as a ride that
+## counts only while the lift is powered. The shut force-field gates (L.gates) were baked as walls; when one opens its cells are rebaked.
+var movers_baked: Array = []      # { ref (the level's mover dict), stop_a, stop_b } (world)
+var gates_baked := {}             # id -> { node, rect: Rect2 (xz), y0, y1 }
+var _gate_t := 0.0
+var gate_col := PackedByteArray()  # 1 in the cells of a shut gate: nothing walks, jumps or glides through them
+
+func _strip_movers() -> void:
+	movers_baked.clear()
+	var L = Game.level
+	for m in L.get("movers"):
+		var body: Node3D = m.body
+		if not is_instance_valid(body) or not body.is_inside_tree(): continue
+		var cs := body.get_child(0) as CollisionShape3D
+		if cs == null or not (cs.shape is BoxShape3D): continue
+		var sz: Vector3 = (cs.shape as BoxShape3D).size
+		var u := 0.5 - 0.5 * cos(float(m.t) / float(m.period) * TAU) if m.powered else 0.0
+		var off: Vector3 = body.global_position - (m.a as Vector3).lerp(m.b, u)
+		var top := body.global_position.y + sz.y * 0.5
+		_erase_rect(Rect2(body.global_position.x - sz.x * 0.5 - 0.5, body.global_position.z - sz.z * 0.5 - 0.5, sz.x + 1.0, sz.z + 1.0), top - 0.5, top + 0.5)
+		movers_baked.append({ ref = m, stop_a = (m.a as Vector3) + off + Vector3(0, sz.y * 0.5, 0), stop_b = (m.b as Vector3) + off + Vector3(0, sz.y * 0.5, 0) })
+
+func _cells(r: Rect2) -> Rect2i:
+	var x0 := clampi(int(floorf((r.position.x - ORG_X) / CELL)), 0, W - 1); var z0 := clampi(int(floorf((r.position.y - ORG_Z) / CELL)), 0, H - 1)
+	var x1 := clampi(int(floorf((r.end.x - ORG_X) / CELL)), 0, W - 1); var z1 := clampi(int(floorf((r.end.y - ORG_Z) / CELL)), 0, H - 1)
+	return Rect2i(x0, z0, x1 - x0 + 1, z1 - z0 + 1)
+
+## take the surfaces between y0 and y1 out of the cells under r
+func _erase_rect(r: Rect2, y0: float, y1: float) -> void:
+	var cr := _cells(r)
+	for cz in range(cr.position.y, cr.end.y):
+		for cx in range(cr.position.x, cr.end.x):
+			var c := cz * W + cx
+			var keep := []
+			for k in cnt[c]:
+				var y := ys[c * K + k]
+				if y < y0 or y > y1: keep.append(y)
+			for i in keep.size(): ys[c * K + i] = keep[i]
+			surfaces -= cnt[c] - keep.size()
+			cnt[c] = keep.size()
+
+func _note_gates() -> void:
+	gates_baked.clear()
+	gate_col.resize(W * H); gate_col.fill(0)
+	var gs = Game.level.get("gates")
+	if not (gs is Dictionary): return
+	for id in gs:
+		var n: Node3D = gs[id]
+		if not is_instance_valid(n) or not n.is_inside_tree(): continue
+		var lo := Vector3(1e9, 1e9, 1e9); var hi := -lo
+		for sb in n.find_children("*", "StaticBody3D", true, false):
+			for cs in (sb as Node).get_children():
+				if cs is CollisionShape3D and (cs as CollisionShape3D).shape is BoxShape3D:
+					var sz: Vector3 = ((cs as CollisionShape3D).shape as BoxShape3D).size
+					var xf := (cs as CollisionShape3D).global_transform
+					for sx in [-0.5, 0.5]: for sy in [-0.5, 0.5]: for sz2 in [-0.5, 0.5]:
+						var q: Vector3 = xf * (Vector3(sx, sy, sz2) * sz)
+						lo = lo.min(q); hi = hi.max(q)
+		if lo.x > hi.x: continue
+		_mark_gate(Rect2(lo.x - 0.3, lo.z - 0.3, hi.x - lo.x + 0.6, hi.z - lo.z + 0.6), 1)
+		gates_baked[id] = { node = n, rect = Rect2(lo.x - 1.0, lo.z - 1.0, hi.x - lo.x + 2.0, hi.z - lo.z + 2.0), y0 = lo.y - 0.5, y1 = hi.y + 0.5 }
+
+func _mark_gate(r: Rect2, v: int) -> void:
+	var cr := _cells(r)
+	for cz in range(cr.position.y, cr.end.y):
+		for cx in range(cr.position.x, cr.end.x): gate_col[cz * W + cx] = v
+
+## a gate that has opened: its cells are scanned again once its field is gone (a worker search is never running meanwhile)
+func _watch_gates(dt: float) -> void:
+	_gate_t -= dt
+	if _gate_t > 0.0: return
+	_gate_t = 0.5
+	var gs = Game.level.get("gates") if Game.level else null
+	for id in gates_baked.keys():
+		if gs is Dictionary and gs.has(id): continue      # still shut
+		if _task >= 0: return
+		var gr: Rect2 = gates_baked[id].rect
+		_mark_gate(gr.grow(-0.7), 0)
+		_rebake_rect(gr)
+		gates_baked.erase(id)
+
+func _rebake_rect(r: Rect2) -> void:
+	var space := Game.level.get_world_3d().direct_space_state
+	var cr := _cells(r)
+	var surf0 := 0
+	for cz in range(cr.position.y, cr.end.y):
+		for cx in range(cr.position.x, cr.end.x):
+			surf0 += cnt[cz * W + cx]
+			surfaces -= cnt[cz * W + cx]
+			_scan_col(cz * W + cx, space)
+	for cz in range(maxi(cr.position.y - 1, 0), mini(cr.end.y + 1, H)):
+		for cx in range(maxi(cr.position.x - 1, 0), mini(cr.end.x + 1, W)): _walls(cz * W + cx, space)
+	_cache.clear()
+	if OS.get_cmdline_user_args().has("--ping273-dbg"): print("[ping273] gate opened: rebaked %d cells" % (cr.size.x * cr.size.y))
+
+## is p inside a shut gate (a route must not run through one)
+func in_shut_gate(p: Vector3) -> bool:
+	for id in gates_baked:
+		var g: Dictionary = gates_baked[id]
+		if (g.rect as Rect2).has_point(Vector2(p.x, p.z)) and p.y > g.y0 and p.y < g.y1: return true
+	return false
+
 # ---------------------------------------------------------------- search
 func _locked_rail(e: Array) -> bool:
 	if e.size() < 3: return false
 	var r: Dictionary = e[2]
+	if r.has("powered"): return not r.powered      # a lift ride (its stops are linked): only while it runs
 	return r.get("locked", false)
 
 func _heap_push(n: int, f: float) -> void:
@@ -244,13 +358,15 @@ func _heap_pop() -> int:
 		_hn[i] = n; _hf[i] = f
 	return top
 
+var _cur := -1
 func _emit(b: int, cost: float) -> void:
+	if not _banned.is_empty() and _banned.has(_cur * 1048576 + b): return
 	if _ne >= _en.size(): _en.resize(_ne * 2); _ec.resize(_ne * 2)
 	_en[_ne] = b; _ec[_ne] = cost; _ne += 1
 
 ## the moves out of node a into _en / _ec
 func _expand(a: int) -> void:
-	_ne = 0
+	_ne = 0; _cur = a
 	var c := a / K
 	var cx := c % W; var cz := c / W
 	var y := ys[a]
@@ -261,6 +377,7 @@ func _expand(a: int) -> void:
 		var dist := CELL if di < 4 else CELL * 1.4142
 		var wk := WALK_SLOPE * dist
 		var nc := nz * W + nx
+		if gate_col[nc] != 0: continue
 		var way := false            # a way on at this level or a jump up: not a cliff
 		for j in cnt[nc]:
 			var dy := ys[nc * K + j] - y
@@ -305,6 +422,7 @@ func _gaps(a: int, cx: int, cz: int, y: float, dxx: int, dzz: int, dist: float) 
 		if nx < 0 or nz < 0 or nx >= W or nz >= H: return
 		var d := dist * r
 		var nc := nz * W + nx
+		if gate_col[nc] != 0: return
 		var found := false
 		for j in cnt[nc]:
 			var y2 := ys[nc * K + j]
@@ -323,6 +441,7 @@ func _gaps(a: int, cx: int, cz: int, y: float, dxx: int, dzz: int, dist: float) 
 func _corridor_blocked(cx: int, cz: int, dxx: int, dzz: int, r: int, lo: float, hi: float) -> bool:
 	for i in range(1, r):
 		var c := (cz + dzz * i) * W + (cx + dxx * i)
+		if gate_col[c] != 0: return true
 		for k in cnt[c]:
 			var yy := ys[c * K + k]
 			if yy > lo and yy < hi: return true
@@ -379,7 +498,7 @@ const HW := 1.6                   # search weight on the straight distance to th
 ## a hop (jump / glide) must be clear: a ray at head height from take-off to landing
 func _hop_ok(p: int, q: int) -> bool:
 	var u := _pos(p); var v := _pos(q)
-	if Vector2(u.x - v.x, u.z - v.z).length() < 2.6: return true
+	if Vector2(u.x - v.x, u.z - v.z).length() < 1.6: return true
 	if links.has(p):
 		for e in links[p]: if e[0] == q: return true
 	var top := maxf(u.y, v.y) + 1.1
@@ -447,7 +566,7 @@ func _route(a: int, b: int, sync: bool) -> Variant:
 		var bad := false
 		var path := _job_res
 		for i in range(1, path.size()):
-			if not _hop_ok(path[i - 1], path[i]): _banned[path[i - 1] * 1048576 + path[i]] = true; bad = true
+			if not _hop_ok(path[i - 1], path[i]) or in_shut_gate(_pos(path[i])): _banned[path[i - 1] * 1048576 + path[i]] = true; bad = true
 		if not bad or _tries >= 8: break
 		_tries += 1
 		if not sync:

@@ -146,7 +146,47 @@ func _run() -> void:
 		_row("%-16s %s | %d starts | straight: %d dots, %.0f m over a void | route: %d dots, %.0f m over a void, %d hops | no route from %d%s" % [sp.id, (to as Vector3).snapped(Vector3(0.1, 0.1, 0.1)), nc, nd_old, sum_old, nd_new, sum_new, hp, nu, (" (" + ",".join(nopath) + ")") if nu > 0 else ""])
 		tot_old += sum_old; tot_new += sum_new; unreach += nu; cases += nc
 	_row("summary: %d trails, void metres straight %.0f -> route %.0f, no route %d, worst search %d ms, last search expanded %d" % [cases, tot_old, tot_new, unreach, worst_ms, g.last_expanded if g != null else 0])
+	if g != null and g.ready_ and only == "": await _gate_cases(g)
 	if out != "":
 		var f := FileAccess.open(out, FileAccess.WRITE)
 		if f: f.store_string("\n".join(rows) + "\n")
 	get_tree().quit()
+
+## each shut force-field gate: a route from 6 m before it to 6 m past it must not run through it while it is shut (a detour or none),
+## and must exist (through it) once it has opened and its cells are rebaked
+func _gate_cases(g: Node) -> void:
+	var L = Game.level
+	var bad := 0
+	for id in (L.gates as Dictionary).keys():
+		var gb = g.gates_baked.get(id)
+		if gb == null: _row("gate %-12s not in the graph (no collider)" % id); continue
+		var rect: Rect2 = gb.rect
+		var c := rect.get_center()
+		var off := Vector3(6, 0, 0) if rect.size.x < rect.size.y else Vector3(0, 0, 6)
+		var y: float = (L.gates[id] as Node3D).global_position.y
+		var a: int = g.node_near(Vector3(c.x, y, c.y) - off, 4, 2.0, 3.0); var b: int = g.node_near(Vector3(c.x, y, c.y) + off, 4, 2.0, 3.0)
+		if a < 0 or b < 0: _row("gate %-12s no floor 6 m either side" % id); continue
+		var res1 := _through(g, a, b, rect, gb)
+		L.open_gate(id)
+		await get_tree().create_timer(1.0).timeout
+		g._gate_t = 0.0; g._watch_gates(0.5)
+		var res2 := _through(g, a, b, rect, gb)
+		var ok: bool = not res1[0] and res2[1] > 0
+		if not ok: bad += 1
+		_row("gate %-12s shut: route %d nodes, through the gate %s | open: route %d nodes, through %s | %s" % [id, res1[1], res1[0], res2[1], res2[0], "OK" if ok else "FAIL"])
+	_row("gates: %d FAIL" % bad)
+
+func _through(g: Node, a: int, b: int, rect: Rect2, gb: Dictionary) -> Array:
+	var p: PackedInt32Array = g._route(a, b, true)    # the checked route (hops ray-checked, nodes in a shut gate banned)
+	var thr := false
+	for i in p.size():
+		var q: Vector3 = g._pos(p[i])
+		var q0: Vector3 = g._pos(p[maxi(i - 1, 0)])
+		for k in 9:
+			var m := q0.lerp(q, k / 8.0)
+			if rect.grow(-0.9).has_point(Vector2(m.x, m.z)) and m.y > gb.y0 and m.y < gb.y1: thr = true
+	if dbg and thr:
+		var l := []
+		for n in p: l.append(g._pos(n).snapped(Vector3(0.1, 0.1, 0.1)))
+		print("[ping273-dbg] through: rect ", rect, " y ", gb.y0, "..", gb.y1, " route ", l)
+	return [thr, p.size()]
