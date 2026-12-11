@@ -102,7 +102,9 @@ func _refresh() -> void:
 		var calm: bool = _calm_cache[z]
 		var want: bool = dist < r and (calm or not d.get("calm", false))
 		if g.root == null:
-			if want and ready and not g.failed: _build(g, calm)
+			if want and ready and not g.failed:
+				if preload("res://scripts/level/hitch241/hitch241.gd").busy(): _chk = 0.0; continue   # hitch241: the rest next frame
+				_build(g, calm)
 		else:
 			if dist > r + 22.0 or (d.get("calm", false) and not calm): _free(g)
 			elif g.built_calm != calm: _state(g, calm)
