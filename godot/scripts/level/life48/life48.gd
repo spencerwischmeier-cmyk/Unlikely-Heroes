@@ -220,7 +220,7 @@ func _clip(it: Dictionary, clip: String, blend := 0.25) -> void:
 	if it.clip == clip or it.ap == null: return
 	it.clip = clip
 	var ap: AnimationPlayer = it.ap
-	ap.play(clip if ap.has_animation(clip) else "idle", blend)
+	ap.play(clip if ap.has_animation(clip) else "idle", blend); preload("res://scripts/level/repeat271/repeat271.gd").phase(ap, clip)   # repeat271
 
 # ------------------------------------------------------------------ bots (haulers, sorters, welder)
 ## walks between two spots `len` apart (len about 2 = sorting in place) carrying a crate and putting it down at the ends

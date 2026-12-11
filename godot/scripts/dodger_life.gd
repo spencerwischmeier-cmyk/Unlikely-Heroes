@@ -123,7 +123,7 @@ func _ok() -> bool:
 ## a body beat: "roll" | "hop" | "spin" | "flinch" | "cheer" | "peek" | "curious" | "duck" | "point"
 ## ("cheer" is also the happy loop after a fight). Each one emits d.reacted(kind, position).
 func react(n: String) -> void:
-	if not _ok(): return
+	if not _ok() or not preload("res://scripts/level/repeat271/repeat271.gd").beat_ok(n): return   # repeat271: the curious tilt rests between goes
 	if d.has_signal("reacted"): d.reacted.emit(n, d.drone.global_position)
 	# a hit or a big moment cuts in; small beats don't interrupt a bigger one still playing
 	if act_t < 0.5 and act in ["cheer", "roll", "duck"] and n in ["hop", "curious", "point"]: return
