@@ -167,7 +167,11 @@ func _run() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--cam293-sweep="): sweep = a.substr(15)
 	if sweep != "": await _sweep(); return
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--cam293-live"): await _live(float(a.split("=")[1]) if a.contains("=") else 60.0); return
 	if OS.get_cmdline_user_args().has("--cam293-count"): _count(); get_tree().quit(); return
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--cam293-diff="): await _diff(a.substr(14)); get_tree().quit(); return
 	var pl = Game.player; var cam = Game.cam
 	pl.set_physics_process(false); Game.input_locked = true
 	if stills != "": DirAccess.make_dir_recursive_absolute(stills)
@@ -314,3 +318,52 @@ func _count() -> void:
 			by[key] = int(by.get(key, 0)) + 1
 			if n <= 30: print("[cam293-count] %s at %s box %s" % [p.name, sb.global_position.snapped(Vector3.ONE * 0.1), c92._cbox.size.snapped(Vector3.ONE * 0.1)])
 	print("[cam293-count] RESULT %d prop-sized bodies drawn only by a merged-away parent; by 20 m cell %s" % [n, by])
+
+## `--cam293-live[=secs]` (game seconds, after the 5 s wait): the live fight (with --enemy-test=boss --et-bot, under xvfb so the bales count), every 4th frame judged
+## like the cases (2.5 m); prints each blocked frame (time, rays, the pieces, lens / Vesk) and a RESULT line.
+func _live(secs: float) -> void:
+	_refresh()
+	var gt := 0.0
+	var f := 0; var n := 0; var bl := 0; var tops := {}; var rt := 0.0
+	while gt < secs:
+		await get_tree().process_frame
+		gt += get_process_delta_time()
+		f += 1
+		if f % 4 != 0: continue
+		if gt - rt > 5.0: rt = gt; _refresh()
+		var r := _judge(); n += 1
+		if r.hits >= 5 or r.inside != "":
+			bl += 1
+			var key: String = ("inside " + r.inside) if r.inside != "" else _top(r.names)
+			tops[key] = int(tops.get(key, 0)) + 1
+			print("[cam293-live] t %.1f blocked rays %d %s lens %s vesk %s" % [gt + 5.0, r.hits, key, (r.lens as Vector3).snapped(Vector3.ONE * 0.1), Game.player.global_position.snapped(Vector3.ONE * 0.1)])
+	var ks := tops.keys(); ks.sort_custom(func(a, b): return tops[a] > tops[b])
+	print("[cam293-live] RESULT blocked %d/%d judged frames" % [bl, n])
+	for kk in ks.slice(0, 10): print("[cam293-live]   %3d  %s" % [tops[kk], kk])
+	get_tree().quit()
+
+## `--cam293-diff=arena|plaza|yard_gate|...` (an L.islands rect): every static body there whose cam92 sorting depends on cam293
+## (its drawing parent was merged away by the static batcher / plaza merge): size, what cam92 makes of it with cam293 on and off.
+func _diff(area: String) -> void:
+	await get_tree().create_timer(15.0).timeout
+	var c92 = Game.cam._c92; var L = Game.level
+	var rect: Rect2 = L.islands[area]
+	var C := preload("res://scripts/level/cam293/cam293.gd")
+	var n := 0; var walls := 0; var tall := 0
+	for b in L.find_children("*", "StaticBody3D", true, false):
+		var sb := b as StaticBody3D
+		if not (sb.collision_layer & 1): continue
+		var gp := sb.global_position
+		if not rect.grow(6.0).has_point(Vector2(gp.x, gp.z)): continue
+		if not C.empty_parent(sb.get_parent()): continue
+		var cls: bool = c92._classify(sb.get_rid(), sb)
+		var box: AABB = c92._cbox
+		C.ON = true; var on: Array = c92._find(sb)
+		C.ON = false; var off: Array = c92._find(sb)
+		C.ON = true
+		n += 1
+		var st := C.structural(sb, box)
+		if cls and on.is_empty(): walls += 1
+		if st: tall += 1
+		print("[cam293-diff] %s at %s box %s prop-size %s on: %s off: %s%s" % [sb.get_parent().name, gp.snapped(Vector3.ONE * 0.1), box.size.snapped(Vector3.ONE * 0.1), cls, ("%d meshes" % on.size()) if not on.is_empty() else "WALL", ("%d meshes" % off.size()) if not off.is_empty() else "WALL", "  structural" if st else ""])
+	print("[cam293-diff] RESULT %s: %d bodies with a merged-away parent; prop-sized ones now walls %d; structural %d" % [area, n, walls, tall])
