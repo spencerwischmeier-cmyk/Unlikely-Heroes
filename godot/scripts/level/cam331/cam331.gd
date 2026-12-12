@@ -58,3 +58,60 @@ static func debris_hide(b: Node3D, p: Dictionary) -> void:
 			if mi.mesh != null and (mi.global_transform * mi.get_aabb()).grow(0.3).has_point(lens): inside = true; break
 	if inside or (d < DEBRIS_R and fwd.dot((c - lens) / maxf(d, 0.01)) > 0.2):
 		n.visible = false; p.h331 = true
+
+# ---------------------------------------------------------------- big enemies: the boom comes in (never hidden)
+## The Crew Chief (a big roller, ~2 m) covered a third or more of the picture for 25-48 frames of the pylon fight and once held the
+## lens: the boom ignores every "targets" body by design (bots never push the camera about), and enemies are never hidden. For BIG
+## live enemies only (box 1.7 m or more across or 1.9 m tall; not the boss, whose parts are cam269's) the boom now stops 0.35 m short
+## of where the line from the pivot to the lens enters the enemy's (0.85-shrunk) box, at once, and lets out again at 3 m/s, so the
+## lens sits in front of it and the bot stays drawn. Small bots still pass under the boom as before.
+const BIG_W := 1.7
+const BIG_H := 1.9
+const PULL_GAP := 0.35
+const PULL_MIN := 1.1
+const LET_OUT := 3.0
+static var _boxes := {}          # enemy instance id -> local AABB of its drawn meshes (or AABB() for "small, skip")
+static var _cap := INF
+static var pulls := 0            # frames the boom was pulled in (logger)
+
+static func _local_box(e: Node3D) -> AABB:
+	var id := e.get_instance_id()
+	if _boxes.has(id): return _boxes[id]
+	var inv := e.global_transform.affine_inverse()
+	var bx := AABB(); var first := true
+	for m in e.find_children("*", "MeshInstance3D", true, false):
+		var mi := m as MeshInstance3D
+		if mi.mesh == null: continue
+		var b: AABB = inv * (mi.global_transform * mi.get_aabb())
+		bx = b if first else bx.merge(b); first = false
+	if first or (maxf(bx.size.x, bx.size.z) < BIG_W and bx.size.y < BIG_H): bx = AABB()
+	if _boxes.size() > 256: _boxes.clear()
+	_boxes[id] = bx
+	return bx
+
+## camera_rig.gd, after the boom length is set
+static func limit(rig: Node3D, arm: SpringArm3D, length: float, dt: float) -> float:
+	if not ON: return length
+	var piv := arm.global_position
+	var lens: Vector3 = arm.global_transform * Vector3(0, 0, length)
+	var best := INF
+	for e in rig.get_tree().get_nodes_in_group("targets"):
+		if not (e is CharacterBody3D) or e.get("dead") == true or e.is_in_group("boss") or e.is_in_group("crate"): continue
+		var en := e as Node3D
+		if en.global_position.distance_squared_to(lens) > 49.0: continue
+		var lb := _local_box(en)
+		if lb.size == Vector3.ZERO: continue
+		var sb := AABB(lb.get_center() - lb.size * 0.425, lb.size * 0.85)
+		var inv := en.global_transform.affine_inverse()
+		var a := inv * piv; var b := inv * lens
+		if sb.has_point(a): continue                 # Vesk's shoulder is in it (hugging the bot): nothing sensible to do
+		var hit = sb.intersects_segment(a, b)
+		if hit == null: continue
+		best = minf(best, a.distance_to(hit as Vector3))
+	if best < INF:
+		_cap = maxf(best - PULL_GAP, PULL_MIN)
+		pulls += 1
+	elif _cap < INF:
+		_cap += LET_OUT * dt
+		if _cap >= length: _cap = INF
+	return minf(length, _cap)

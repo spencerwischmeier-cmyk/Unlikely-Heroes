@@ -26,12 +26,15 @@ var by_kind: Dictionary = {}   # kind -> { inside, near, cover, frames }
 var by_name: Dictionary = {}
 var _last_print: Dictionary = {}
 var tag := ""
+var shots := ""               # --cam331-shots=<dir> (xvfb): a 960x540 still of each printed event
+var _shot_name := ""
 
 func _ready() -> void:
 	process_priority = 400          # after every hider
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--cam331-log="): secs = float(a.substr(13))
 		if a.begins_with("--cam331-tag="): tag = a.substr(13)
+		if a.begins_with("--cam331-shots="): shots = a.substr(15); DirAccess.make_dir_recursive_absolute(shots)
 	_run.call_deferred()
 
 func _run() -> void:
@@ -58,7 +61,7 @@ func _kind(n: Node) -> Array:
 	var pl: Node = Game.player
 	var top: Node = get_tree().current_scene
 	while p != null and p != Game.level and p != top and p != get_tree().root:
-		if p == pl or p == Game.cam or String(p.name) == "Dome": return [null, ""]    # Vesk, the rig, Vesk's own dome (hero_dome_fx)
+		if p == pl or p == Game.cam or String(p.name) == "Dome": return [null, "skip"]    # Vesk, the rig, Vesk's own dome (hero_dome_fx)
 		if p.is_in_group("boss") or p.is_in_group("boss_parts"): return [p, "boss"]
 		if p.is_in_group("magnet_crate"): return [p, "thrown crate"]
 		if p.is_in_group("targets"): return [p, "enemy" if p.has_method("die") or p.get("hp") != null else "target"]
@@ -90,6 +93,7 @@ func _scan() -> void:
 		if box.grow(SCAN_R).has_point(lens) == false: continue
 		var k := _kind(mi)
 		var root: Node = k[0]; var kind: String = k[1]
+		if kind == "skip": continue
 		if root == null:
 			if mi.skin != null:
 				if Game.player != null and Game.player.is_ancestor_of(mi): continue
@@ -198,7 +202,15 @@ func _judge(gt: float) -> void:
 		if gt - float(_last_print.get(key, -9.0)) > 1.0:
 			_last_print[key] = gt
 			print("[cam331-log] t %.1f %s %s rays %d lens %s vesk %s" % [gt + 4.0, what.to_upper(), nm, hits, lens.snapped(Vector3.ONE * 0.1), Game.player.global_position.snapped(Vector3.ONE * 0.1)])
+			if shots != "" and _shot_name == "" and what != "near":
+				_shot_name = "%s/%s_t%05.1f_%s.png" % [shots, tag, gt + 4.0, what]
+				RenderingServer.frame_post_draw.connect(_grab, CONNECT_ONE_SHOT)
 	if any: bad_frames += 1
+
+func _grab() -> void:
+	var img := get_viewport().get_texture().get_image()
+	img.resize(960, 540, Image.INTERPOLATE_BILINEAR); img.save_png(_shot_name)
+	_shot_name = ""
 
 func _label(n: Node) -> String:
 	var s := String(n.name)
@@ -211,7 +223,7 @@ var _reported := false
 func _report() -> void:
 	if _reported: return
 	_reported = true
-	print("[cam331-log] RESULT %s bad frames %d of %d (inside/near/cover on any mover)" % [tag, bad_frames, frames])
+	print("[cam331-log] RESULT %s bad frames %d of %d (inside/near/cover on any mover), boom pulled in %d frames" % [tag, bad_frames, frames, preload("res://scripts/level/cam331/cam331.gd").pulls])
 	for k in by_kind: print("[cam331-log]   kind %-20s inside %4d  near %4d  cover %4d" % [k, by_kind[k].inside, by_kind[k].near, by_kind[k].cover])
 	var ks := by_name.keys()
 	ks.sort_custom(func(a, b): return by_name[a].inside + by_name[a].near + by_name[a].cover > by_name[b].inside + by_name[b].near + by_name[b].cover)
