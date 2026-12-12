@@ -129,7 +129,7 @@ func _tap(action: String, dur := 0.08) -> void:
 
 func _process(dt: float) -> void:
 	if not is_instance_valid(Game.player): return
-	if nodes0 == 0 and t > 5.0: nodes0 = get_tree().get_node_count()
+	if nodes0 == 0 and preload("res://scripts/level/nodes296/nodes296.gd").built(t): nodes0 = get_tree().get_node_count()
 	var real_dt := dt / maxf(Engine.time_scale, 0.01) if not get_tree().paused else dt
 	t += real_dt
 	var p: Vector3 = Game.player.global_position

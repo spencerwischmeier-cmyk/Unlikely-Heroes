@@ -420,8 +420,8 @@ func _tick_ui(dt: float) -> void:
 	meter.queue_redraw()
 	pop_t -= dt
 	var pa := clampf(pop_t / 0.5, 0.0, 1.0) if not Game.input_locked else 0.0
-	pop_label.modulate.a = pa; pop_sub.modulate.a = pa
 	pop_label.scale = pop_label.scale.lerp(Vector2.ONE, 1.0 - exp(-14.0 * dt))
+	pop_label.modulate.a = pa; pop_sub.modulate.a = preload("res://scripts/level/nodes296/nodes296.gd").sub_alpha(pa, pop_label.scale.y)
 	bonus_t -= dt
 	bonus_label.modulate.a = clampf(bonus_t / 0.5, 0.0, 1.0)
 
