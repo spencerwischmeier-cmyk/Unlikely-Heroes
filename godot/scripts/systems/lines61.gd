@@ -347,7 +347,7 @@ func _poll() -> void:
 	if close and not near_kiosk: _say("vendor", {"delay": 1.2})
 	near_kiosk = close
 	# idle banter after a quiet stretch
-	if t - last_activity > IDLE_AFTER and not fight_on and area != "":
+	if t - last_activity > IDLE_AFTER and not fight_on and area != "" and not preload("res://scripts/level/afk301/afk301.gd").hush_banter():     # afk301
 		last_activity = t - IDLE_AFTER + 12.0   # (try again in 12 s if it did not take)
 		_say("idle", {"area": area})
 

@@ -271,7 +271,7 @@ func _idle(dt: float, p: Vector3, gs: Array) -> void:
 	_glance(dt, wp, d)
 
 func _glance(dt: float, wp: Vector3, d: float) -> void:
-	glance = move_toward(glance, 1.0 if idle_t > IDLE_GLANCE and d > 14.0 else 0.0, dt * (1.2 if idle_t > IDLE_GLANCE else 4.0))
+	glance = move_toward(glance, 1.0 if idle_t > IDLE_GLANCE and d > 14.0 and not preload("res://scripts/level/afk301/afk301.gd").glance_rest() else 0.0, dt * (1.2 if idle_t > IDLE_GLANCE else 4.0))
 	if glance <= 0.001: return
 	var dg: Node = Game.main.get_node_or_null("Dodger")
 	if dg == null or dg.get("state") != "follow" or dg.get("zip_t") > 0.0: return

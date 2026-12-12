@@ -474,6 +474,7 @@ func _cheers(dt: float) -> void:
 	voice_cd -= dt
 	cheer_gap -= dt
 	if cheer_gap > 0.0 or Game.player == null or Game.input_locked: return
+	if preload("res://scripts/level/afk301/afk301.gd").no_cheers(): return     # afk301: nobody at the controls, nobody stops to cheer
 	cheer_gap = 0.25
 	var pp: Vector3 = Game.player.global_position
 	if not lib.has(area_at(pp)) or _bots_near(pp, 20.0): return
