@@ -22,6 +22,7 @@ var rows: PackedStringArray = []
 var P: CharacterBody3D
 var only := -1
 var fell := false
+var home := Vector3.ZERO
 const RUN := 8.4
 
 func _ready() -> void:
@@ -58,6 +59,10 @@ func _run() -> void:
 	if Game.combat: Game.combat.max_hull = 99; Game.combat.hull = 99
 	_row("fps: %.2f frames per physics tick = %.0f fps, physics %d Hz, belt295 %s" % [fr_ratio, fr_ratio * Engine.physics_ticks_per_second, Engine.physics_ticks_per_second,
 		"OFF" if OS.get_cmdline_user_args().has("--no-belt295") else "on"])
+	home = P.global_position
+	if OS.get_cmdline_user_args().has("--b295-ends"):
+		await _ends()
+		return
 	var own := await _flat_dash()
 	_row("still-floor dash: %.2f m in 0.6 s" % own)
 	var bs := _belts()
@@ -348,6 +353,87 @@ func _walk_on(fr: Dictionary, hz: float) -> void:
 
 func belt_under() -> bool:
 	return P.get_platform_velocity().length() > 0.1
+
+# ---------------------------------------------------------------- where riding pickups end up (`--b295-ends`)
+func _ends() -> void:
+	var A := _docks_anim()
+	for pass_ in 2:
+		if pass_ == 1:
+			if A == null: break
+			A.set_belt("line2", 5.0); await _ticks(3)
+		var bs := _belts()
+		for i in bs.size():
+			var b: StaticBody3D = bs[i]
+			if pass_ == 1 and absf(b.constant_linear_velocity.length() - 5.0) > 0.1: continue
+			var fr := _frame(b)
+			var tag := " (Line 2 reversed)" if pass_ == 1 else ""
+			_row("== belt %d at %s, %.1f m/s%s" % [i, (fr.c as Vector3).snapped(Vector3(0.1, 0.1, 0.1)), (fr.v as Vector3).length(), tag])
+			for kind in ["cell", "nut"]:
+				await _end_one(fr, kind)
+	# long session: drop 12 cells on the yard belt and Line 1 over 6 s, count what is left 30 s later
+	var cb = Game.combat
+	var bs2 := _belts()
+	var n0: int = cb.pickups.size()
+	for k in 12:
+		var fr2 := _frame(bs2[k % bs2.size()])
+		cb.drop_cell(_on_belt(fr2, -fr2.len * 0.5 + 1.0) + Vector3(0, 0.3, 0))
+		await _secs(0.5)
+	var peak: int = cb.pickups.size() - n0
+	await _secs(30.0)
+	_row("long session: dropped 12 cells onto the belts; %d pickups at most, %d left 30 s later (they expire after 25 s)" % [peak, cb.pickups.size() - n0])
+	_row("done")
+	var f := FileAccess.open(out, FileAccess.WRITE)
+	if f: f.store_string("\n".join(rows) + "\n")
+	get_tree().quit()
+
+func _end_one(fr: Dictionary, kind: String) -> void:
+	var cb = Game.combat
+	# Vesk waits on still floor far away (his start spot), so nothing pulls the pickup in
+	_place(home); await _ticks(3)
+	var at := _on_belt(fr, -fr.len * 0.5 + 1.0) + Vector3(0, 0.3, 0)
+	var n0: int = cb.pickups.size()
+	if kind == "cell": cb.drop_cell(at)
+	else: cb.drop_nuts(at, 1)
+	if cb.pickups.size() == n0: _row("  %-5s no drop" % kind); return
+	var pk: Dictionary = cb.pickups[-1]
+	pk.vel = Vector3(0, -1, 0)
+	var still := 0; var last := at; var minh := 1e9; var t := 0.0
+	var gone := ""
+	while t < 24.0:
+		await _tick(); t += 1.0 / Engine.physics_ticks_per_second
+		if not is_instance_valid(pk.node) or not cb.pickups.has(pk): gone = "collected by Vesk" if is_instance_valid(P) else "gone"; break
+		var q: Vector3 = (pk.node as Node3D).global_position
+		minh = minf(minh, q.y)
+		if q.distance_to(last) < 0.002: still += 1
+		else: still = 0
+		last = q
+		if q.y < fr.c.y - 30.0: gone = "FELL out of the level"; break
+		if still > Engine.physics_ticks_per_second * 0.75: break
+	var q: Vector3 = last
+	var where: float = (q - fr.c).dot(fr.ax) - fr.len * 0.5
+	if gone != "":
+		_row("  %-5s after %.1f s: %s (last seen %.2f m past the far end, %s)" % [kind, t, gone, where, q.snapped(Vector3(0.01, 0.01, 0.01))]); return
+	var sp := get_viewport().world_3d.direct_space_state
+	var rq := PhysicsRayQueryParameters3D.create(q + Vector3(0, 0.3, 0), q - Vector3(0, 1.0, 0))
+	var g := sp.intersect_ray(rq)
+	var fl := ("%s (belt: %s)" % [str((g.collider as Node).name), "YES" if (g.collider is StaticBody3D and (g.collider as StaticBody3D).constant_linear_velocity.length() > 0.1) else "no"]) if g else "NOTHING under it"
+	# can Vesk walk up and take it? start him 2.5 m back the way it came (on whatever floor is there) and steer to it
+	var reach := "not tried"
+	var back := q - Vector3(fr.ax.x, 0, fr.ax.z).normalized() * 2.5 + Vector3(0, 1.0, 0)
+	var g2 := sp.intersect_ray(PhysicsRayQueryParameters3D.create(back, back - Vector3(0, 3.0, 0)))
+	if g2:
+		_place(g2.position + Vector3(0, 0.1, 0)); await _ticks(3)
+		reach = "NOT reached in 4 s"
+		for k in int(Engine.physics_ticks_per_second * 4):
+			await _tick()
+			if not cb.pickups.has(pk): reach = "Vesk walks up and takes it"; break
+			var d: Vector3 = (pk.node as Node3D).global_position - P.global_position; d.y = 0
+			Game.cam.yaw = atan2(d.x, d.z); Input.action_press("move_forward")
+			if fell: reach = "Vesk FELL trying"; break
+		_rel()
+	if cb.pickups.has(pk) and is_instance_valid(pk.node): (pk.node as Node3D).global_position.y = -60.0
+	_row("  %-5s stops after %.1f s at %.2f m past the far end, %s, on %s, %.2f m over the belt end; %s" % [kind, t, where, q.snapped(Vector3(0.01, 0.01, 0.01)), fl,
+		q.y - (fr.c + fr.ax * fr.len * 0.5).y, reach])
 
 func _over(fr: Dictionary, p: Vector3) -> bool:
 	var d: Vector3 = p - (fr.c as Vector3)
