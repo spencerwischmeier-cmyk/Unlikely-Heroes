@@ -8,6 +8,9 @@ static func build(L) -> void:
 	if not args.has("--no-collect324"):
 		var n: Node = load("res://scripts/level/collect324/collect324.gd").new(); n.name = "Collect324"
 		L.add_child(n)
-	if log_on:
+	if log_on and (args.has("--story-auto") or args.has("--story-from") or "--enemy-test=boss" in args):
+		var rl: Node = load("res://scripts/level/collect324/collect324_real.gd").new(); rl.name = "Collect324Real"
+		L.add_child(rl)
+	elif log_on:
 		var t: Node = load("res://scripts/level/collect324/collect324_log.gd").new(); t.name = "Collect324Log"
 		L.add_child(t)
