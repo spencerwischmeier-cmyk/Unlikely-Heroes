@@ -620,7 +620,7 @@ func _rail_trick(wish: Vector3) -> void:
 		FX.sparks(global_position, Color(1, 0.8, 0.4), 12, 5.0)
 		Snd.play("move_rail_pop" if Snd.has_sound("move_rail_pop") else "dash", -4 if Snd.has_sound("move_rail_pop") else -6)
 		_hint("rail_pop", "RAIL POP", "Press %s right at the end of a rail for a burst of speed." % _btn("jump"))
-	else:
+	elif preload("res://scripts/level/grind315/grind315.gd").tip_ok(rail):   # grind315: the hop tip only where there is a line to hop to
 		_hint("rail_switch", "RAIL HOP", preload("res://scripts/level/hints215/hints215.gd").rail_hop(self, "%s sideways and press %s on a rail to hop onto the next one." % [_btn("stick"), _btn("jump")]))
 
 func _slide_start() -> void:
@@ -1055,7 +1055,7 @@ func _catch_rail(p: Vector3) -> bool:
 		var q: Vector3 = r.path.to_global(r.curve.sample_baked(off))
 		var dy := p.y - q.y
 		var falling := velocity.y < -1.0
-		if dy < (-0.8 if falling else -0.55) or dy > (1.0 if falling else 0.75): continue
+		if dy < (-0.8 if falling else -0.55) or dy > preload("res://scripts/level/grind315/grind315.gd").dy_top(r, p, q, falling): continue   # grind315: wider just after a hop
 		if Vector2(p.x - q.x, p.z - q.z).length() > (1.4 if not grounded else 1.0): continue
 		if velocity.y > 2.0 and p.y < q.y: continue
 		var t0: Vector3 = r.curve.sample_baked(clampf(off - 0.3, 0, r.length))
