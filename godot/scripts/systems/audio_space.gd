@@ -92,6 +92,7 @@ func _level_ok() -> bool:
 var _route_acc := 0.0
 var _every_frame := OS.get_cmdline_user_args().has("--audio-space-every-frame")
 var _lite: bool = preload("res://scripts/device.gd").lite()
+const A308 := preload("res://scripts/level/audio308/audio308.gd")
 
 func _process(dt: float) -> void:
 	if not _level_ok(): return
@@ -190,7 +191,7 @@ func _update_cover(dt: float) -> void:
 # ------------------------------------------------------------------ enemy wind-ups
 func _update_windups() -> void:
 	var seen := {}
-	for b in get_tree().get_nodes_in_group("targets"):
+	for b: Node in (A308.windup_nodes(get_tree()) if A308.ON else get_tree().get_nodes_in_group("targets")):   # audio308: enemies + boss only
 		if not (b is Node3D) or b.get("dead") == true: continue
 		var key := _telegraph(b)
 		var id := b.get_instance_id()
