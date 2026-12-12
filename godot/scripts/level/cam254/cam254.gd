@@ -64,7 +64,7 @@ static func _has_meshes(b: StaticBody3D) -> bool:
 	for m in b.find_children("*", "MeshInstance3D", true, false):
 		if (m as MeshInstance3D).mesh != null: return true
 	var p := b.get_parent()
-	if p is GeometryInstance3D: return true
+	if p is GeometryInstance3D and not preload("res://scripts/level/cam293/cam293.gd").empty_parent(p): return true     # cam293: a merged-away parent draws nothing
 	if p is Node3D and p.get_child_count() <= 12:
 		for ch in p.get_children():
 			if ch == b: continue

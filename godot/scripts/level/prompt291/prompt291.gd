@@ -42,6 +42,7 @@ static func kiosk_near(g: Node, p: Vector3) -> int:
 
 # ---------------------------------------------------------------- SWING: no ring through a wall or a floor
 const ZONE := 1 << 10     # rails31's ZONE_LAYER: invisible edge guards (late197, edge97) that only Vesk collides with
+const GUARD := 1 << 9     # rails31's GUARD_LAYER: the invisible guard over a railing (3 m up; it hid the dish deck's hook 3 from its ledge)
 ## line of sight from Vesk (chest or head) to `t`: a ray that gets within `slack` m of it counts
 ## (hooks also from 2.6 m: a waist-to-head-high railing or parapet is jumped over on the way into a swing)
 static func seen(p: Vector3, t: Vector3, slack := 0.8, heights: Array = [1.0, 1.6]) -> bool:
@@ -51,7 +52,7 @@ static func seen(p: Vector3, t: Vector3, slack := 0.8, heights: Array = [1.0, 1.
 	for hgt in heights:
 		var q := PhysicsRayQueryParameters3D.create(p + Vector3(0, hgt, 0), t)
 		q.exclude = [(pl as CollisionObject3D).get_rid()]
-		q.collision_mask = 0xFFFFFFFF & ~ZONE     # (not the invisible edge guards only Vesk bumps into: a swing goes over them)
+		q.collision_mask = 0xFFFFFFFF & ~ZONE & ~GUARD     # (not the invisible edge / railing guards only Vesk bumps into: a swing goes over them)
 		var h := space.intersect_ray(q)
 		if h.is_empty() or (h.position as Vector3).distance_to(t) < slack: return true
 	return false

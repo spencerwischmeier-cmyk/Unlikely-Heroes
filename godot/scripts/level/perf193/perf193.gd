@@ -52,6 +52,7 @@ static func near_units(units: Array, lens: Vector3, reach: float) -> Array:
 static var _chaos: Array = []
 static var _chaos_t := -1.0
 static func chaos_groups(L: Node) -> Array:
+	if preload("res://scripts/level/spike294/spike294.gd").ON: return preload("res://scripts/level/spike294/spike294.gd").chaos_groups(L)   # spike294: kept, no 5 s search
 	var now := Time.get_ticks_msec() / 1000.0
 	if _chaos_t < 0.0 or now - _chaos_t > 5.0 or _chaos.any(func(n): return not is_instance_valid(n)):
 		_chaos_t = now
