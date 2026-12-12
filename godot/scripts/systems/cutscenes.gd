@@ -53,6 +53,7 @@ const SPEAKER_COLORS := {"vesk": Color(1, 0.62, 0.25), "dodger": Color(0.5, 0.9,
 	"gizmart": Color(0.6, 1, 0.5), "nana": Color(0.75, 1, 0.7), "narrator": Color(0.92, 0.92, 0.88),
 	"speaker": Color(0.95, 0.55, 0.45)}
 const SKIP_HOLD := 0.7
+const S322 := preload("res://scripts/level/subs322/subs322.gd")
 const P39 := preload("res://scripts/systems/progress39.gd")
 const MovieSet := preload("res://scripts/cinema/movie_set.gd")
 
@@ -172,6 +173,7 @@ func _on_started(id: String) -> void:
 	if start_args.has("no-cutscenes") or start_args.has("no-cut-" + id) or scene_path(id) == "":
 		_emit_finished.call_deferred(id); return
 	_run(id)
+	if S322.on: S322.carry(self)   # subs322: a line still being said as the cutscene starts keeps its subtitle (in this box)
 
 func _emit_finished(id: String) -> void:
 	Game.cutscene_finished.emit(id)
@@ -811,12 +813,15 @@ func _on_line(id: String, sp: String, text: String) -> void:
 	if playing == "": return
 	speaking = sp
 	if auto_look and cast.has(sp): all_look(sp, cast[sp].look_target if "look_target" in cast[sp] else null)
-	var who: String = SPEAKER_NAMES.get(sp, sp.to_upper())
+	var who: String = S322.name_of(sp, SPEAKER_NAMES)
 	var col: Color = SPEAKER_COLORS.get(sp, Color.WHITE)
 	var body := text.replace("[", "(").replace("]", ")")
 	if who != "": sub_rt.text = "[color=#%s]%s[/color]   %s" % [col.to_html(false), who, body]
 	else: sub_rt.text = "[i]%s[/i]" % body
 	sub.modulate.a = 1.0; sub_t = maxf(1.5, line_len(id) + 0.2)
+	if S322.on:   # subs322: up for its reading time when nothing follows; lines wrap evenly
+		sub_t = maxf(sub_t, S322.need(text) + S322.MARGIN)
+		S322.fit_cut(sub_rt, (who + "   " if who != "" else "") + body)
 
 func _label(size: int, color: Color, heavy := false) -> Label:
 	var l := Label.new()

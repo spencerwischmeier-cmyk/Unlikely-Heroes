@@ -16,6 +16,7 @@ const A297 := preload("res://scripts/level/aim297/aim297.gd")
 const HD := preload("res://scripts/ui/hud_draw.gd")
 const T27 := preload("res://scripts/systems/teach27.gd")   # weapon job chip after a swap (`--no-teach27`)
 const T264 := preload("res://scripts/level/text264/text264.gd")   # text264: toast titles fit their card (`--no-text264`)
+const S322 := preload("res://scripts/level/subs322/subs322.gd")   # subs322: subtitle hold, one speaker, wrap, names (`--no-subs322`)
 
 const HULL_COL := Color(0.3, 0.95, 0.78)
 const LOW_COL := Color(1.0, 0.3, 0.25)
@@ -252,10 +253,11 @@ func _build_vignette() -> void:
 var _cut_on := false
 func _subtitle(_id: String, sp: String, text: String) -> void:
 	if _cut_on: return
-	sub_who = SPEAKER_NAMES.get(sp, sp.to_upper())
+	if S322.on and S322.hold_back(_id, sp, text): return   # subs322: a citizen line waits while a cast line is still said / read
+	sub_who = S322.name_of(sp, SPEAKER_NAMES)
 	sub_col = SPEAKER_COLORS.get(sp, Color.WHITE)
 	sub_text = text
-	sub_t = 1.2 + text.length() * 0.06
+	sub_t = S322.shown(_id, sp, text) if S322.on else 1.2 + text.length() * 0.06
 
 var obj_raw := ""        # truth302: the objective as the level wrote it (its key words are re-read when the bindings change)
 var _kb_hash := 0
@@ -450,6 +452,10 @@ func _process(dt: float) -> void:
 	vignette.modulate.a = maxf(vig_a, low)
 	banner_t -= dt
 	sub_t -= dt
+	if S322.on:
+		if sub_t <= 0.0 and S322.shown_text == sub_text: S322.cleared()
+		var pq := S322.next_pending()
+		if not pq.is_empty() and not _cut_on: _subtitle(pq.id, pq.sp, pq.text)
 	sub_a = move_toward(sub_a, 1.0 if sub_t > 0.0 and subtitles and sub_text != "" else 0.0, dt * (8.0 if sub_t > 0.0 else 3.0))
 	kill_t = maxf(0.0, kill_t - dt * 2.5)
 	heal_t = maxf(0.0, heal_t - dt * 1.4)
@@ -1431,6 +1437,7 @@ func _draw_subs() -> void:
 	var ci := subs
 	var fs := 34 if sub_large else 25
 	var wrap := 760.0 if sub_large else 620.0
+	if S322.on: wrap = S322.balanced_width(body, sub_text, wrap, fs)   # subs322: even lines, no word left alone
 	var sz := body.get_multiline_string_size(sub_text, HORIZONTAL_ALIGNMENT_CENTER, wrap, fs)
 	var w := minf(wrap, sz.x) + 56.0
 	var h := sz.y + 28.0
