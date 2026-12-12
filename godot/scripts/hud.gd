@@ -454,6 +454,7 @@ func _process(dt: float) -> void:
 	sub_t -= dt
 	if S322.on:
 		if sub_t <= 0.0 and S322.shown_text == sub_text: S322.cleared()
+		S322.check_carry()
 		var pq := S322.next_pending()
 		if not pq.is_empty() and not _cut_on: _subtitle(pq.id, pq.sp, pq.text)
 	sub_a = move_toward(sub_a, 1.0 if sub_t > 0.0 and subtitles and sub_text != "" else 0.0, dt * (8.0 if sub_t > 0.0 else 3.0))

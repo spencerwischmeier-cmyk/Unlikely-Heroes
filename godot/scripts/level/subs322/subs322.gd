@@ -54,18 +54,26 @@ static var shown_id := ""
 static var shown_sp := ""
 static var _left := -1.0
 
+## who gets the box: cast lines (2) > text-only story lines (1, crew bot chatter; story_beats already waits for
+## quiet before them) > citizen / PA lines (0)
+static func rank(sp: String, on_cast_player: bool, voice_len: float) -> int:
+	if is_cast(sp, on_cast_player): return 2
+	return 1 if voice_len <= 0.0 else 0
+static var shown_rank := 2
+
 ## hud._subtitle: true = keep the current line (the new one waits in `pending`, or is dropped)
-## - a cast line always goes up; a citizen / PA line it cuts off comes back after it if its voice is still going
-## - any other line waits while the box is busy: a voiced one shows once the box is free if its voice still has a
-##   second left, a text-only one (story beat text, no voice) shows once the box is free
+## - a line outranking the one on screen goes up; a citizen / PA line it cuts off comes back after it if its voice
+##   is still going; the same rank takes over too (each is paced by its own system), except citizen lines
+## - a lower one (or a citizen line while another citizen line is still said / read) waits: a voiced one shows once
+##   the box is free if its voice still has a second left, a text-only one shows once the box is free
 static func hold_back(id: String, sp: String, text: String) -> bool:
 	var v := voice_of(id)
 	var t := now()
-	if is_cast(sp, v[1]):
-		if busy() and not shown_cast and shown_voice_end - t > 1.0 and shown_text != text:
+	var r := rank(sp, v[1], float(v[0]))
+	if not busy() or r > shown_rank or (r == shown_rank and r > 0):
+		if busy() and shown_rank == 0 and r > 0 and shown_voice_end - t > 1.0 and shown_text != text:
 			pending.push_front({id = shown_id, sp = shown_sp, text = shown_text, end = shown_voice_end})
 		return false
-	if not busy(): return false
 	pending.append({id = id, sp = sp, text = text, end = t + (float(v[0]) if float(v[0]) > 0.0 else 8.0), text_only = float(v[0]) <= 0.0})
 	if pending.size() > 6: pending.pop_front()
 	return true
@@ -77,7 +85,7 @@ static func shown(id: String, sp: String, text: String) -> float:
 	if _left >= 0.0: vl = _left; _left = -1.0      # a line coming back: only the rest of its voice
 	shown_text = text; shown_at = now(); shown_need = need(text) + MARGIN
 	shown_id = id; shown_sp = sp
-	shown_cast = is_cast(sp, v[1]); shown_voice_end = shown_at + vl
+	shown_cast = is_cast(sp, v[1]); shown_rank = rank(sp, v[1], float(v[0])); shown_voice_end = shown_at + vl
 	pending = pending.filter(func(p): return p.text != text)
 	return maxf(shown_need, vl + TAIL)
 
@@ -122,6 +130,17 @@ static func carry(cs: Node) -> void:
 	cs.sub_rt.text = ("[color=#%s]%s[/color]   %s" % [col.to_html(false), who, body]) if who != "" else "[i]%s[/i]" % body
 	cs.sub.modulate.a = 1.0; cs.sub_t = left + TAIL
 	fit_cut(cs.sub_rt, (who + "   " if who != "" else "") + body)
+	carried = [cs, vp.stream.resource_path, cs.sub_rt.text]
+
+## hud._process: a carried line whose voice the cutscene then stops goes with it
+static var carried := []
+static func check_carry() -> void:
+	if carried.is_empty(): return
+	var cs: Node = carried[0]
+	if not is_instance_valid(cs) or cs.sub_rt.text != carried[2]: carried = []; return
+	var vp: AudioStreamPlayer = Snd.voice_player
+	if vp and vp.playing and vp.stream and vp.stream.resource_path == carried[1]: return
+	cs.sub_t = minf(cs.sub_t, TAIL); carried = []
 
 # ---------------------------------------------------------------- names
 ## the name over a line: the cutscene box's full names in both boxes, American spelling
