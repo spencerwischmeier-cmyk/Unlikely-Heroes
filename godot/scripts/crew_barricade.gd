@@ -24,7 +24,7 @@ func _ready() -> void:
 	collision_mask = 0
 	add_to_group("targets"); add_to_group("barricade")
 	var meshy := ResourceLoader.exists("res://models/chars/crew_barricade.glb")
-	model = load("res://models/chars/crew_barricade.glb" if meshy else "res://models/crew_barricade.glb").instantiate()
+	model = preload("res://scripts/level/spawn304/spawn304.gd").scene("res://models/chars/crew_barricade.glb" if meshy else "res://models/crew_barricade.glb").instantiate()   # spawn304: kept loaded (was its first load mid-fight)
 	add_child(model)
 	if meshy:
 		# squat the Meshy barricade to the 1.3 m collision box; its painted lamp gets a glowing cover

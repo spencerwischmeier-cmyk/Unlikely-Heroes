@@ -10,6 +10,13 @@ func _check(name_: String, ok: bool) -> void:
 	print("[crowd145-test] %s %s" % ["PASS" if ok else "FAIL", name_])
 	if not ok: _fails += 1
 
+## `--crowd145-secs=<s>` (default 30): watch the walkers longer, e.g. 200 to span the end of clip231's sliced grid
+## build (~80 s in on the cloud box), when the grid's blocked cells change under the walkers
+static func _secs() -> float:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--crowd145-secs="): return float(a.substr(16))
+	return 30.0
+
 func _init() -> void:
 	process_priority = 200
 
@@ -31,7 +38,7 @@ func _run() -> void:
 	var hop := 0.0
 	var moved := {}
 	var first := {}
-	while el < 30.0:
+	while el < _secs():
 		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 		var dt: float = minf(get_process_delta_time(), 0.05)
 		el += dt; hop -= dt
