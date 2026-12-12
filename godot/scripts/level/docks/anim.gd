@@ -21,6 +21,22 @@ var triggers: Array = []   # { box: AABB, fn: Callable, done: bool } one-shot (v
 var horns: Array = []      # { player: AudioStreamPlayer3D, every: float, t: float }
 var t := 0.0
 const P193 := preload("res://scripts/level/perf193/perf193.gd")
+const P303 := preload("res://scripts/level/phys303/phys303.gd")
+var _spr_box := AABB()
+var _spr_n := -1
+
+## phys303: true when Vesk (lp, this node's space) is outside the box round every untaken sprocket's pick-up sphere
+func _p303_spr(lp: Vector3) -> bool:
+	if sprockets.size() != _spr_n:     # (set back to -1 when one is taken)
+		_spr_n = sprockets.size()
+		var first := true
+		for s in sprockets:
+			if s.taken: continue
+			var c: Vector3 = s.pos + Vector3(0, -0.4, 0)
+			if first: _spr_box = AABB(c, Vector3.ZERO); first = false
+			else: _spr_box = _spr_box.expand(c)
+		_spr_box = AABB(Vector3(1e9, 1e9, 1e9), Vector3.ZERO) if first else _spr_box.grow(1.4)
+	return not _spr_box.has_point(lp)
 var _sdt := 0.0   # perf193: spinner time saved up between drawn frames
 
 func _physics_process(dt: float) -> void:
@@ -93,12 +109,22 @@ func _physics_process(dt: float) -> void:
 			bt.down = false
 			if not bt.once:
 				var tw2 := create_tween(); tw2.tween_property(bt.cap, "position:y", 0.0, 0.2)
+	var p303 := P303.ON and _p303_spr(lp)     # phys303: Vesk nowhere near any sprocket, none can be taken this tick
+	var cl := Vector3.INF
+	if P303.ON and vis and get_viewport().get_camera_3d(): cl = to_local(get_viewport().get_camera_3d().global_position)
 	for s in sprockets:
 		if s.taken: continue
 		var n: Node3D = s.node
-		if vis: n.rotation.y = t * 2.4 + s.pos.x; n.position.y = s.pos.y + sin(t * 2.0 + s.pos.z) * 0.12
+		# (phys303: the spin is a function of time, so one past its draw distance needs no writes)
+		if vis and (cl == Vector3.INF or cl.distance_squared_to(s.pos) < P303.draw_r2(n, s)): n.rotation.y = t * 2.4 + s.pos.x; n.position.y = s.pos.y + sin(t * 2.0 + s.pos.z) * 0.12
+		if p303:
+			if P303.CHECK:
+				P303.checks += 1
+				if lp.distance_to(s.pos + Vector3(0, -0.4, 0)) < 1.3: P303.misses += 1
+			continue
 		if lp.distance_to(s.pos + Vector3(0, -0.4, 0)) < 1.3:
 			s.taken = true
+			_spr_n = -1
 			Game.add_nuts(s.value)
 			Snd.play("nut_pickup", -6, 0.15, 0.03)
 			var tw := create_tween().set_parallel()

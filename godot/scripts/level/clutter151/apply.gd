@@ -3,6 +3,12 @@ extends Node
 ## level is still being built (before the static batcher collects), scatter leftovers, fx and life spots a few frames later.
 ## --clutter151-log prints what each entry matched (and warns about entries that matched nothing).
 const List := preload("res://scripts/level/clutter151/clutter151_list.gd")
+const P303 := preload("res://scripts/level/phys303/phys303.gd")
+## phys303: the sweeps (every 12 physics ticks for the level's first ~12 s) walked the whole tree up to six times each
+## (~75 ms, one tick in twelve); the chaos groups, fx nodes and decals are now kept lists (same sets)
+static func _is_chaos(n: Node) -> bool: return n is Node3D and String(n.name).begins_with("Chaos_")
+static func _is_fx(n: Node) -> bool: return n is GPUParticles3D or n is CPUParticles3D or n is OmniLight3D or n is SpotLight3D
+static func _is_decal(n: Node) -> bool: return n is Decal
 var _log := OS.get_cmdline_user_args().has("--clutter151-log")
 var _test := OS.get_cmdline_user_args().has("--clutter151-test")
 var _L: Node3D
@@ -30,6 +36,7 @@ func _ready() -> void:
 			await t.physics_frame
 			if not is_inside_tree(): return
 		f += SWEEP_EVERY
+	for k in ["c151_fx", "c151_chaos", "c151_decal"]: P303.release(k)
 	if _log or _test: _report()
 	if _test: get_tree().quit(1 if _failed() else 0)
 
@@ -154,8 +161,9 @@ func _act(n: Node3D, it: Dictionary) -> void:
 ## particles and lights near a point
 func _fx(it: Dictionary) -> int:
 	var n := 0
-	for k in _L.find_children("*", "Node3D", true, false):
+	for k in (P303.kept(_L, "c151_fx", _is_fx).duplicate() if P303.ON else _L.find_children("*", "Node3D", true, false)):
 		if not (k is GPUParticles3D or k is CPUParticles3D or k is OmniLight3D or k is SpotLight3D): continue
+		if P303.ON and not (is_instance_valid(k) and k.is_inside_tree()): continue   # (taken out by an earlier entry this sweep)
 		if ((k as Node3D).global_position - (it.at as Vector3)).length() > it.r: continue
 		_act(k as Node3D, it); n += 1
 	return n
@@ -167,7 +175,7 @@ func _chaos(it: Dictionary) -> int:
 	var n := 0
 	var at: Vector3 = it.at
 	var hints: PackedStringArray = String(it.get("hint", "")).split("|", false)   # optional name filter, e.g. "cone|rubble"
-	for k in _L.find_children("Chaos_*", "Node3D", true, false):
+	for k in (P303.kept(_L, "c151_chaos", _is_chaos) if P303.ON else _L.find_children("Chaos_*", "Node3D", true, false)):
 		var kn := String(k.name).to_lower()
 		if k is MultiMeshInstance3D:
 			if not hints.is_empty() and not _named(kn, hints): continue
@@ -199,7 +207,7 @@ static func _named(n: String, hints: PackedStringArray) -> bool:
 
 ## fix158: the blue-grey spill left where the sky car was: oil / scorch ground decals (Forward+ only) inside the entry's radius
 func _decals(it: Dictionary) -> void:
-	for d in _L.find_children("*", "Decal", true, false):
+	for d in (P303.kept(_L, "c151_decal", _is_decal) if P303.ON else _L.find_children("*", "Decal", true, false)):
 		var dc := d as Decal
 		if not dc.visible or (dc.global_position - (it.at as Vector3)).length() > it.r: continue
 		var tex := dc.texture_albedo.resource_path.get_file() if dc.texture_albedo != null else ""
@@ -226,3 +234,6 @@ func _life(it: Dictionary) -> int:
 			var d: Dictionary = g.d.duplicate(); d.at = it.to; g.d = d; g.at = it.to
 		n += 1
 	return n
+
+func _exit_tree() -> void:
+	for k in ["c151_fx", "c151_chaos", "c151_decal"]: P303.release(k)
