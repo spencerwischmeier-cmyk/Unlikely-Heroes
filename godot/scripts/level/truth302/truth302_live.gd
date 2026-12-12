@@ -30,5 +30,5 @@ func _demo(mode: String) -> void:
 	Game.hud.sub_t = 60.0
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--truth302-png="):
-			for i in 40: await get_tree().process_frame
+			for i in 150: await get_tree().process_frame
 			get_viewport().get_texture().get_image().save_png(a.get_slice("=", 1)); print("[truth302] saved ", a.get_slice("=", 1)); get_tree().quit()
