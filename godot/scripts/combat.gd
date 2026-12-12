@@ -158,6 +158,7 @@ var src := ""
 var fired := {}             # weapon id -> shots fired (the combat probe reads it)
 var bolts: Array = []       # player projectiles { node, vel, life, dmg, wpn, kind, ... }
 var shots: Array = []       # enemy shots
+var _no_wallet313 := OS.get_cmdline_user_args().has("--no-wallet313")   # --no-wallet313: fallen sprockets are lost again
 var pickups: Array = []     # { node, vel, t, kind }
 
 var bolt_mesh: CapsuleMesh
@@ -1240,7 +1241,13 @@ func _physics_process(dt: float) -> void:
 					"ammo": _collect_ammo(); Snd.play("cell_pickup", -5, 0.1); Snd.play("weapon_switch", -10)
 					_: heal(1); Snd.play("cell_pickup", -3)
 				p.node.queue_free(); pickups.remove_at(i); continue
-			if p.t > 25.0 or pos.y < -40.0: p.node.queue_free(); pickups.remove_at(i)
+			if p.t > 25.0 or pos.y < -40.0:
+				if p.kind == "nut" and not _no_wallet313 and target.y > -30.0:
+					# wallet313: a sprocket that sprayed off an edge and fell out of the world is not lost (the wallet and the save
+					# had counted it): it comes back to Vesk from above and is scooped up as normal
+					p.node.global_position = target + Vector3(0, 3.0, 0); p.vel = Vector3.ZERO; p.t = 5.0; p.erase("pull")
+					continue
+				p.node.queue_free(); pickups.remove_at(i)
 
 func _step_projectiles(dt: float, space: PhysicsDirectSpaceState3D) -> void:
 	var spawn_after: Array = []
