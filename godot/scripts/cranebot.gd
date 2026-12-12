@@ -63,6 +63,7 @@ const MagnetCrate := preload("res://scripts/magnet_crate.gd")
 const Finale := preload("res://scripts/chars/crane_finale.gd")
 const Polish := preload("res://scripts/chars/crane_polish.gd")
 const Spec := preload("res://scripts/chars/crane_spec.gd")
+const K318 := preload("res://scripts/level/knock318/knock318.gd")   # knock318 (`--no-knock318`)
 const A35 := preload("res://scripts/audio35.gd")   # audio35: the boss33 beats' sounds (`--no-audio35`: as before)
 const B198 := preload("res://scripts/level/boss198/boss198.gd")   # boss198: slam lock cue, no rivet fan from off-screen (`--no-boss198`)
 const P39 := preload("res://scripts/systems/progress39.gd")   # ux39: JUMP! / GRIND! as big HUD words on touch screens
@@ -624,7 +625,7 @@ func _tick_quakes(dt: float) -> void:
 			q.hit = true
 			combat.hurt_player(1, position)
 			var out := Vector3(p.x - position.x, 0, p.z - position.z).normalized()
-			player.velocity += out * 0.8 + Vector3(0, 5.0, 0)
+			player.velocity += K318.push(player, out * 0.8 + Vector3(0, 5.0, 0), "slam")
 		if r > 18.0:
 			n.queue_free(); quake_rings.erase(q)
 
@@ -1024,7 +1025,7 @@ func _sweep_hit(a0: float, a1: float) -> void:
 		sweep_hit_done = true
 		var out := Vector3(d.x, 0, d.y).normalized()
 		var tang := Vector3(cos(a1), 0, -sin(a1)) * sweep_dir
-		player.velocity += out * 5.0 + tang * 6.0 + Vector3(0, 7.0, 0)
+		player.velocity += K318.push(player, out * 5.0 + tang * 6.0 + Vector3(0, 7.0, 0), "sweep")
 		FX.sparks(p + Vector3(0, 0.9, 0), Color(1, 0.8, 0.5), 16, 7.0); FX.shake(1.0)
 		Snd.at("melee_hit", p, 2)
 
@@ -1114,7 +1115,7 @@ func _cab_strike() -> void:
 	player.riding = false; player.rail_cool = 0.8
 	var out := player.global_position - position; out.y = 0
 	out = out.normalized() if out.length() > 0.1 else Vector3(sin(yaw), 0, cos(yaw))
-	player.velocity = out * 7.0 + Vector3(0, 11.0, 0)
+	player.velocity = K318.push(player, out * 7.0 + Vector3(0, 11.0, 0), "cab")
 	player.jumps = 1
 	_rail_lock(true); rail_cd = 8.0
 	if hp > 0.0:
@@ -1181,7 +1182,7 @@ func _rip(dt: float, to_hero: Vector3) -> void:
 			FX.ring(position + Vector3(0, 0.1, 0), Color(1, 0.55, 0.25), 2.6)
 			var d := player.global_position - position; d.y = 0
 			if d.length() < 9.0 and d.length() > 0.1:
-				player.velocity += d.normalized() * minf(6.0, (9.0 - d.length()) * 0.9) + Vector3(0, 3.5, 0)
+				player.velocity += K318.push(player, d.normalized() * minf(6.0, (9.0 - d.length()) * 0.9) + Vector3(0, 3.5, 0), "shock")
 			for b in get_tree().get_nodes_in_group("bots"):
 				if b.dead or not b.has_method("knock"): continue
 				var bd: Vector3 = (b as Node3D).global_position - position; bd.y = 0
