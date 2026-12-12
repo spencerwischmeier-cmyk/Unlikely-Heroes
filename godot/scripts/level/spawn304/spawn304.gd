@@ -39,6 +39,7 @@ var _log := OS.get_cmdline_user_args().has("--s304-warm-log")
 var _todo: Array = []
 var _t0 := 0
 var _vp: SubViewport
+var _w307 := 0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -61,6 +62,8 @@ func _run() -> void:
 	for i in 4:
 		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	if _log: print("[spawn304] warm: %d models drawn off screen, %d ms after the level build" % [_scenes.size(), Time.get_ticks_msec() - _t0])
+	if _w307 > 0 and (_log or OS.get_cmdline_user_args().has("--w307-tour")): print("[warm307] warm: %d effect looks drawn off screen" % _w307)
+	if is_instance_valid(_vp) and OS.get_cmdline_user_args().has("--w307-snap"): _vp.get_texture().get_image().save_png("user://w307_warm_view.png")   # warm307 test: what the warm view drew
 	if is_instance_valid(_vp): _vp.queue_free()
 	queue_free()
 
@@ -93,6 +96,7 @@ func _build() -> void:
 	mats.append(rivet)
 	var steel := StandardMaterial3D.new(); steel.albedo_color = Color(0.22, 0.23, 0.25); steel.metallic = 0.8; steel.roughness = 0.4
 	mats.append(steel)
+	_w307 = preload("res://scripts/level/warm307/warm307.gd").add(root)   # warm307: the effects' looks in the same view
 	var meshes: Array = [SphereMesh.new(), CylinderMesh.new(), BoxMesh.new(), TorusMesh.new()]
 	var y := 2.0
 	for mt in mats:
