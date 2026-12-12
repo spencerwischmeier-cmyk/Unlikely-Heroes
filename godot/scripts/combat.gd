@@ -35,6 +35,7 @@ const C24 := preload("res://scripts/combat24.gd")
 const A35 := preload("res://scripts/audio35.gd")   # audio35 (`--no-audio35`)
 const W25 := preload("res://scripts/weapons25.gd")
 const G38Curve := preload("res://scripts/level/difficulty_curve.gd")   # gentle38: per-level / per-zone curve (`--no-gentle38`)
+const K318 := preload("res://scripts/level/knock318/knock318.gd")   # knock318: no knock-offs from small hits (`--no-knock318`)
 const Crew194 := preload("res://scripts/level/crew194/crew194.gd")   # crew194: no off-screen shots in the first fights (`--no-crew194`)
 const X59 := preload("res://scripts/systems/fx59.gd")   # fx59: combat visual effects (`--no-fx59`)
 const Tune := preload("res://scripts/systems/tuneup.gd")   # Tune-Up Bench weapon mods (Tune.on(id); `--no-tuneup`)
@@ -1060,7 +1061,7 @@ func hurt_player(n: int, from = null, force := false) -> void:
 	hull_changed.emit(hull, false)
 	if from != null and player:
 		var k: Vector3 = (player.global_position - from); k.y = 0
-		player.velocity += k.normalized() * 6.0
+		player.velocity += K318.push(player, k.normalized() * 6.0, "hit", from)   # knock318
 	if hull <= 0:
 		hull = 0
 		if Game.player_downed.get_connections().is_empty(): revive()

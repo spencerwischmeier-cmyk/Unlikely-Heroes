@@ -54,7 +54,7 @@ static func bumped(m: Node3D, dp: Vector3) -> void:
 	if pl == null: return
 	var out := Vector3(dp.x, 0, dp.z)
 	out = out.normalized() if out.length() > 0.05 else Vector3.BACK
-	pl.velocity += out * SHOVE + Vector3(0, HOP, 0)
+	pl.velocity += preload("res://scripts/level/knock318/knock318.gd").push(pl, out * SHOVE + Vector3(0, HOP, 0), "crew")   # knock318
 	if logging(): print("[crew194] crew bump, grace %.1f s" % (_grace_ms() / 1000.0))
 
 static func _nudge(m: Node3D) -> void:
