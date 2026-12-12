@@ -8,6 +8,12 @@ extends Node
 ## new column it also fires the real blaster and checks the first bolt flies the predicted way.
 ## Categories: open (walls near and far), hug (shoulder against a wall, aiming along / off it, corners), cover (behind
 ## low cover or a rail, aiming over it), up, down (from ledges), bot (bots 1.5 / 4 / 10 / 25 m away), air (mid-jump).
+## HOW TO RUN (cam325, beta pass 46): it is a whole-level walk, not a fight probe. It moves Vesk to the level's checkpoints
+## and spawns its own five frozen test bots, so run it on a quiet level:
+##   godot --headless --path . -- --no-title --no-cutscenes --no-bots --save=aim --aim297-probe [--aim297-n=3]
+## (18 anchors ~180 cases, about 3 min headless; --aim297-n=3 ~60 cases in about 1 min). It ends with a table and "[aim297] done".
+## Do NOT add --enemy-test / --story-from / --et-bot: the fight driver quits at its own time cap long before the cases
+## are done (the probe then prints the case count and nothing else), and live bots shove Vesk off the case spots.
 const A297 := preload("res://scripts/level/aim297/aim297.gd")
 var rng := RandomNumberGenerator.new()
 var cases: Array = []
@@ -29,6 +35,10 @@ const T_EVAL := 0.45
 
 func _ready() -> void:
 	rng.seed = 297
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--enemy-test") or a.begins_with("--story-auto"):
+			push_warning("aim297 probe: %s ends the run at its own cap before the cases finish; run with --no-bots and no fight driver (see the header)" % a)
+			print("[aim297] WARNING: %s quits the run before the cases finish. Run: --no-title --no-cutscenes --no-bots --save=aim --aim297-probe" % a)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--aim297-stills="): stills = a.get_slice("=", 1)
 		if a.begins_with("--aim297-n="): n_anchor = int(a.get_slice("=", 1))

@@ -28,6 +28,8 @@ const P193 := preload("res://scripts/level/perf193/perf193.gd")
 const C220 := preload("res://scripts/level/cam220/cam220.gd")   # cam220: the later fights' props as units too
 const P238 := preload("res://scripts/level/perf238/perf238.gd")   # perf238: box test before the triangle test
 const C227 := preload("res://scripts/level/canopy227/canopy227.gd")   # canopy227: cloth over the lens is cast to full reach
+const C325 := preload("res://scripts/level/cam325/cam325.gd")   # cam325: more units (beta pass 46)
+var _c325_n := 0
 const MAX_HID := 10
 const HOLD := 0.6
 const REACH := 4.6
@@ -153,6 +155,7 @@ func _refresh() -> void:
 	_units.append_array(awnings)
 	if C220.ON: _units.append_array(C220.units(Game.level))
 	_units.append_array(preload("res://scripts/level/cam293/cam293.gd").units(Game.level))     # cam293: hint signs (no collider) as units
+	_units.append_array(C325.units(Game.level))     # cam325: plaza shop awnings, landed crane drops
 	var d := get_parent().get_node_or_null("Cam146") if get_parent() else null
 	if d != null and d.get("blocks") != null:
 		for rid in d.blocks:
@@ -186,6 +189,9 @@ func _process(dt: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null: return
 	_rt -= dt
+	if C325.ON:   # cam325: a crate the arena trolley just dropped is a unit at once, not up to 2 s later
+		var nl := C325.landed(Game.level)
+		if nl != _c325_n: _c325_n = nl; _rt = 0.0
 	if _rt <= 0.0:
 		_rt = 2.0
 		_refresh()

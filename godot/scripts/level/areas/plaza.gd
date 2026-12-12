@@ -12,6 +12,7 @@ extends RefCounted
 const M := preload("res://scripts/mats.gd")
 const C94 := preload("res://scripts/level/card94/card94.gd")
 const LIFE := preload("res://scripts/level/plaza/plaza_life.gd")
+const C325 := preload("res://scripts/level/cam325/cam325.gd")   # cam325: shop awnings stay hideable for the fight camera
 const H := 5.0                 # walkable height of the upper ring
 const GALLERY := 12.2          # clock gallery
 const TOWER := Vector3(17, 0, 22.5)
@@ -399,8 +400,8 @@ static func shop(r: Rect2, face: String, wall: String, title: String, sub: Strin
 		var n := maxi(2, roundi(w / 0.55))
 		for i in n:
 			var cx := canopy.x + (i + 0.5) * w / n
-			bx(Vector3(cx, 2.44, 0.8), Vector3(w / n, 0.12, 1.6), "cloth_" + stripes[i % 2], true, f)
-			bx(Vector3(cx, 2.24, 1.62), Vector3(w / n * 0.94, 0.34, 0.05), "cloth_" + stripes[(i + 1) % 2], false, f)
+			C325.mark_awning(bx(Vector3(cx, 2.44, 0.8), Vector3(w / n, 0.12, 1.6), "cloth_" + stripes[i % 2], true, f), title)   # cam325: the awning is a camera unit
+			C325.mark_awning(bx(Vector3(cx, 2.24, 1.62), Vector3(w / n * 0.94, 0.34, 0.05), "cloth_" + stripes[(i + 1) % 2], false, f), title)
 		bx(Vector3((canopy.x + canopy.y) / 2, 2.52, 1.6), Vector3(w, 0.06, 0.06), "dark", false, f)
 		for s in [canopy.x + 0.15, canopy.y - 0.15]:
 			var br := bx(Vector3(s, 2.0, 0.45), Vector3(0.08, 0.08, 1.1), "dark", false, f); br.rotation.x = -0.6
@@ -859,15 +860,18 @@ static func _merge_static() -> void:
 		if animated: continue
 		var m: Material = mi.material_override
 		if m == null: continue
-		if not groups.has(m):
+		var gk: Variant = C325.merge_key(mi, m)   # cam325: each shop's awning cloth merges on its own (a camera unit)
+		if not groups.has(gk):
 			var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
-			groups[m] = [st, false]
-		groups[m][0].append_from(mi.mesh, 0, root_inv * mi.global_transform)
-		if mi.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF: groups[m][1] = true
+			groups[gk] = [st, false, m]
+		groups[gk][0].append_from(mi.mesh, 0, root_inv * mi.global_transform)
+		if mi.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF: groups[gk][1] = true
 		mi.mesh = null
-	for m in groups:
+	for gk in groups:
+		var m: Material = groups[gk][2]
 		var out := MeshInstance3D.new(); out.name = "PlazaMerged"
-		out.mesh = groups[m][0].commit(); out.material_override = m
-		out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if groups[m][1] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		out.mesh = groups[gk][0].commit(); out.material_override = m
+		C325.merged(out, gk)
+		out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if groups[gk][1] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		L.add_child(out)
 	_made = []
