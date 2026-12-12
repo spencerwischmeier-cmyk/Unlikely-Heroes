@@ -11,6 +11,7 @@ static var LOG: bool = OS.get_cmdline_user_args().has("--load312-log")
 const LIST := "user://load312/scripts.txt"
 static var _req: PackedStringArray = []
 static var _t0 := 0
+static var _bad: PackedStringArray = []
 
 static func start() -> void:
 	if not ON or not FileAccess.file_exists(LIST): return
@@ -24,13 +25,19 @@ static func start() -> void:
 static func at_title() -> void:
 	if not ON: return
 	var waited := 0
+	var failed := 0
 	for p in _req:
-		if ResourceLoader.load_threaded_get_status(p) != ResourceLoader.THREAD_LOAD_LOADED: waited += 1
-		ResourceLoader.load_threaded_get(p)
-	if LOG: print("[load312] %d script requests released at the title (%d still loading then)" % [_req.size(), waited])
+		var st := ResourceLoader.load_threaded_get_status(p)
+		if st == ResourceLoader.THREAD_LOAD_IN_PROGRESS: waited += 1
+		elif st != ResourceLoader.THREAD_LOAD_LOADED: failed += 1
+		var r = ResourceLoader.load_threaded_get(p)
+		if r is Script and not (r as Script).can_instantiate(): _bad.append(p)   # a stale entry that no longer parses: off the list
+	if LOG: print("[load312] %d script requests released at the title (%d still loading then, %d failed)" % [_req.size(), waited, failed])
 	_req.clear()
 	var out := PackedStringArray()
 	_walk("res://scripts", out)
+	for p in _bad:
+		if out.has(p): out.remove_at(out.find(p))
 	DirAccess.make_dir_recursive_absolute(LIST.get_base_dir())
 	var f := FileAccess.open(LIST, FileAccess.WRITE)
 	if f: f.store_string("\n".join(out)); f.close()
