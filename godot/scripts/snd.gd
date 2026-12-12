@@ -20,6 +20,7 @@ extends Node
 
 const Mix53 := preload("res://scripts/mix53.gd")
 const S219 := preload("res://scripts/level/stack219/stack219.gd")   # stack219: story lines on their trigger
+const T302 := preload("res://scripts/level/truth302/truth302.gd")   # truth302: a line that is no longer true is not said
 const V282 := preload("res://scripts/level/vo282/vo282.gd")   # vo282: per-line voice trims
 const V176 := preload("res://scripts/level/voice176/voice176.gd")   # voice176: one budget for all voice lines (pacing, mission hold, Vesk gain, ducking)
 const DIR := "res://audio/sfx/"
@@ -587,7 +588,7 @@ func voice(id: String, interrupt := false) -> float:
 	_load_script()
 	id = preload("res://scripts/level/repeat271/repeat271.gd").voice_id(id, interrupt)   # repeat271: no pool line twice in 60 s ("" = unsaid)
 	var path := vpath(id)
-	if not has_voice(id): return 0.0
+	if not has_voice(id) or (not interrupt and T302.stale(id)): return 0.0   # truth302: not a line about what is already done
 	var secs := (load(path) as AudioStream).get_length()
 	if not V176.line_ok(id, interrupt, secs): return 0.0   # voice176: dropped (low priority and too soon / busy, or a mission line during a fight)
 	_ensure_voice()
@@ -662,6 +663,9 @@ func _play_hold() -> bool:
 	return true
 
 func _voice_now(id: String) -> void:
+	if T302.stale(id):   # truth302: it waited in the queue and is no longer true: on to the next
+		if not voice_queue.is_empty(): _voice_now(voice_queue.pop_front())
+		return
 	if snd_log and voice_player.playing and voice_player.stream and not (voice_player.stream is AudioStreamWAV):
 		print("[line-cut] %.1f %s at %.1f/%.1f s by %s" % [Time.get_ticks_msec() / 1000.0, voice_player.stream.resource_path.get_file(),
 			voice_player.get_playback_position(), voice_player.stream.get_length(), id])

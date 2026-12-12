@@ -69,7 +69,7 @@ func _ready() -> void:
 ## The riveter arm (pivot at the shoulder; the crew swings it to hammer and cocks it back to fire).
 func _build_arm(head: Node3D) -> Node3D:
 	if ResourceLoader.exists("res://models/chars/crew_riveter.glb"):
-		var r: Node3D = load("res://models/chars/crew_riveter.glb").instantiate()
+		var r: Node3D = preload("res://scripts/level/spawn304/spawn304.gd").scene("res://models/chars/crew_riveter.glb").instantiate()   # spawn304: kept loaded
 		r.name = "arm"; r.position = Vector3(-0.5, 0.32, 0.02); head.add_child(r)
 		_collect(r)
 		return r

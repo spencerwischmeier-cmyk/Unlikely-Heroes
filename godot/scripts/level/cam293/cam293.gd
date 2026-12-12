@@ -63,3 +63,36 @@ static func sync_labels() -> void:
 			if not is_instance_valid(l): continue
 			if off: LH.hide(l)
 			else: LH.show(l)
+
+## STACKS (fix-back, beta pass 45: a bale stack across half the Crane Bot fight's picture, Vesk hidden behind it): cam220 made each
+## small MultiMesh instance (one scrap bale) its own cam187 unit. cam187 hides a unit when 4+ of its 15 picture rays hit it, and one
+## bale of a stack rarely takes 4 by itself even when the stack fills the picture (seed 7 ~16 s: 2 hides in the whole fight). So the
+## bales of one multimesh that touch are one unit (a stack, a wall of bales), hidden and shown together. Called once at the end of
+## cam220's multimesh pass.
+static func stack_mm(units: Array, max_d: float) -> void:
+	if not ON: return
+	var by := {}
+	for u in units:
+		if not u.has("mm") or not String(u.name).begins_with("c220mm:"): continue
+		var k: int = (u.mm[0].n as Object).get_instance_id()
+		if not by.has(k): by[k] = []
+		by[k].append(u)
+	var gone := {}
+	for k in by:
+		var L: Array = by[k]
+		if L.size() < 2: continue
+		var grp := range(L.size())
+		var find := func(i: int, f: Callable) -> int: return i if grp[i] == i else f.call(grp[i], f)
+		for i in L.size():
+			for j in range(i + 1, L.size()):
+				if not (L[i].box as AABB).grow(0.2).intersects(L[j].box): continue
+				var a: int = find.call(i, find); var b: int = find.call(j, find)
+				if a == b: continue
+				var mb: AABB = (L[a].box as AABB).merge(L[b].box)
+				if maxf(mb.size.x, maxf(mb.size.y, mb.size.z)) > max_d: continue
+				grp[b] = a
+				L[a].mm.append_array(L[b].mm); L[a].box = mb; L[a].c = mb.get_center(); gone[L[b]] = true
+	for i in range(units.size() - 1, -1, -1):
+		if gone.has(units[i]): units.remove_at(i)
+	_stacked = gone.size()
+static var _stacked := 0

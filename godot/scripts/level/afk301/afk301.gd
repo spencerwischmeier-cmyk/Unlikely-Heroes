@@ -20,7 +20,13 @@ const GLANCE_EVERY := 60.0
 const GLANCE_ON := 6.0
 const STUCK_S := 6.0
 const STUCK_R := 1.8
-static var ON: bool = not OS.get_cmdline_user_args().has("--no-afk301")
+static var ON: bool = not OS.get_cmdline_user_args().has("--no-afk301") and not _test_driver()
+## a test driver (`--life107-test`, `--enemy-test=...`, ...) moves things itself with no input: the idle gates stay off for it
+## (life107's head-turn check failed once under load, when the run went past the 45 s gate)
+static func _test_driver() -> bool:
+	for a in OS.get_cmdline_user_args():
+		if a.ends_with("-test") or a.contains("-test="): return true
+	return false
 static var last_input := 0.0
 static var _banter_t := -1e9
 static var inst: Node = null

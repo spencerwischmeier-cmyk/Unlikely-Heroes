@@ -6,7 +6,7 @@ extends RefCounted
 static func build(L) -> void:
 	_after_build.call_deferred(L)
 	var args := " ".join(OS.get_cmdline_user_args())
-	if args.contains("--cam293-cases") or args.contains("--cam293-stills") or args.contains("--cam293-case=") or args.contains("--cam293-sweep") or args.contains("--cam293-count"):
+	if args.contains("--cam293-cases") or args.contains("--cam293-stills") or args.contains("--cam293-case=") or args.contains("--cam293-sweep") or args.contains("--cam293-count") or args.contains("--cam293-live") or args.contains("--cam293-diff"):
 		var p: Node = load("res://scripts/level/cam293/cam293_cases.gd").new(); p.name = "Cam293Cases"
 		L.add_child(p)
 
