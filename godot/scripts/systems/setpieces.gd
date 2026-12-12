@@ -22,6 +22,7 @@ extends Node
 ## gate,gate_stall]` drives each piece headless and prints PASS/FAIL, then quits (use with --no-title).
 ## `--setpiece-shot=<drum|lift|gate>:<out.png>` stages a piece mid-action, saves a screenshot and quits.
 
+const R323 := preload("res://scripts/level/respawn323/respawn323.gd")
 const HD := preload("res://scripts/ui/hud_draw.gd")
 const M := preload("res://scripts/mats.gd")
 const GOLD := Color(1.0, 0.82, 0.3)
@@ -685,7 +686,7 @@ func _gate_begin() -> void:
 	run.line = ln
 	var lock: Vector3 = g.lock
 	run.lock = lock + Vector3(1.2, 1.7, 0)
-	_say("sp_gate_1")
+	if run.try == 0 or not R323.on(): _say("sp_gate_1")   # respawn323: the opening line once, not on every retry
 	if run.try == 0 and Game.player:
 		var pp := Game.player.global_position
 		_beat(pp + Vector3(-2, 3.0, 4.5), run.lock, pp + Vector3(-5, 2.4, 3.0), Vector3(lx, 0.5, isl.get_center().y), 2.0)
