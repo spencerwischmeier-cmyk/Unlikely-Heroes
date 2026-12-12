@@ -98,6 +98,7 @@ const HINT_KINDS := ["chief", "plated", "welder", "hoarder", "medic", "shield", 
 
 static func prio_of(id: String, interrupt: bool) -> int:
 	if interrupt: return 0
+	if preload("res://scripts/level/hurt298/hurt298.gd").ensuring: return 1     # hurt298: the first low-hull warning waits its turn, never dropped
 	var l210: int = load("res://scripts/level/lines210/lines210.gd").prio(id); if l210 >= 0: return l210   # lines210: first-time tips queue, never dropped
 	for p in STORY_PRE: if id.begins_with(p): return 0
 	if _story_set().has(id): return 0

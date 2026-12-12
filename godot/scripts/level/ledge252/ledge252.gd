@@ -42,6 +42,15 @@ static func why(pl: CharacterBody3D, wish: Vector3) -> String:
 	if ON and lip(pl, into, hit.position) < 0.0: return "face_goes_on"
 	return ""
 
+## height over the lip of the solid the face ray hit (its top found from above), or -1 when it is not a low kerb
+static func _kerb(pl: CharacterBody3D, at: Vector3, top: Vector3) -> float:
+	if OS.get_cmdline_user_args().has("--no-test292"): return -1.0
+	var p := at + (top - pl.global_position).normalized() * Vector3(1, 0, 1) * 0.05
+	var d := _ray(pl, Vector3(p.x, top.y + 2.0, p.z), Vector3(p.x, top.y, p.z))
+	if d.is_empty(): return -1.0
+	var g: float = d.position.y - top.y
+	return g if g > 0.0 and g <= 0.5 else -1.0
+
 ## The lip the assist found (`top`, 0.62 m in from the face), checked from Vesk's side before he is popped:
 ## - the face must end there: a level ray from Vesk toward the lip just over it (+0.25 m) and at chest height over it
 ##   (+0.9 m) must be clear. A thin panel / fence / tall crate side let the lip ray drop past it onto the floor behind,
@@ -52,10 +61,17 @@ static func why(pl: CharacterBody3D, wish: Vector3) -> String:
 static func lip(pl: CharacterBody3D, into: Vector3, top: Vector3) -> float:
 	if not ON: return 0.0
 	var gp := pl.global_position - into * 0.05
+	var kerb := 0.0
 	for dy in [0.25, 0.9]:
 		var a := Vector3(gp.x, top.y + dy, gp.z); var b := Vector3(top.x, top.y + dy, top.z)
-		if not _ray(pl, a, b).is_empty(): return -1.0
-	var extra := 0.0
+		var f := _ray(pl, a, b)
+		if not f.is_empty():
+			# test292 (`--no-test292` = off): a LOW kerb on the lip (<= 0.5 m over it, e.g. the pier-edge kerbs) is not a face that goes on:
+			# the 0.9 m ray above is clear, so pop over it like a low guard curb (pier landings after a swing were refused the pop)
+			var kt := _kerb(pl, f.position, top)
+			if dy > 0.3 or kt < 0.0: return -1.0
+			kerb = maxf(kerb, kt + 0.15)
+	var extra := kerb
 	for dy in [0.25, 0.9]:
 		var a := Vector3(gp.x, top.y + dy, gp.z); var b := Vector3(top.x, top.y + dy, top.z)
 		var g := _ray(pl, a, b, ZONE_LAYER)
