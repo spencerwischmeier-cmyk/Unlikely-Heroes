@@ -21,13 +21,50 @@ static func on() -> bool:
 static func frame(n: Node, physics := false) -> bool:
 	if not is_instance_valid(n) or not n.is_inside_tree(): return false
 	var t := n.get_tree()
+	var pk := _prof_out() if PROF else ""
 	await (t.physics_frame if physics else t.process_frame)
+	if PROF: _prof_in(pk)
 	return is_instance_valid(n) and n.is_inside_tree()
+
+## boot299 (`--b299-prof`, debug only): the time each coroutine runs between two of these waits, by the line that
+## waits, so start-up passes written as frame loops show up (perf193's per-node profiler cannot see them)
+static var PROF: bool = OS.get_cmdline_user_args().has("--b299-prof")
+static var prof_cost := {}     # key -> [usec total, slices, worst usec]
+static var _prof_t := 0
+static var _prof_key := ""
+static func _prof_out() -> String:
+	var st := get_stack()
+	var k := "?"
+	if st.size() > 2: k = "%s:%s %s" % [str(st[2].source).get_file(), st[2].line, st[2].function]
+	if _prof_key != "":
+		var d := Time.get_ticks_usec() - _prof_t
+		var c: Array = prof_cost.get(_prof_key, [0, 0, 0])
+		c[0] += d; c[1] += 1; c[2] = maxi(c[2], d)
+		prof_cost[_prof_key] = c
+		if d > 8000: print("[b299-prof] t=%.2f %.1f ms %s" % [Time.get_ticks_msec() / 1000.0, d / 1000.0, _prof_key])
+	_prof_key = ""
+	return k
+## (boot299's logger, at the first callback after the signals): the last coroutine to resume has finished its slice
+static func prof_close() -> void:
+	if _prof_key == "": return
+	_prof_in("")
+	_prof_key = ""
+
+static func _prof_in(k: String) -> void:
+	if _prof_key != "":     # the last one to resume ended without waiting again
+		var d := Time.get_ticks_usec() - _prof_t
+		var c: Array = prof_cost.get(_prof_key + " (to its end)", [0, 0, 0])
+		c[0] += d; c[1] += 1; c[2] = maxi(c[2], d)
+		prof_cost[_prof_key + " (to its end)"] = c
+		if d > 8000: print("[b299-prof] t=%.2f %.1f ms %s (to its end)" % [Time.get_ticks_msec() / 1000.0, d / 1000.0, _prof_key])
+	_prof_key = k; _prof_t = Time.get_ticks_usec()
 
 ## the same for `await get_tree().create_timer(...).timeout` (same arguments as create_timer)
 static func wait(n: Node, secs: float, process_always := true, process_in_physics := false, ignore_time_scale := false) -> bool:
 	if not is_instance_valid(n) or not n.is_inside_tree(): return false
+	var pk := _prof_out() if PROF else ""
 	await n.get_tree().create_timer(secs, process_always, process_in_physics, ignore_time_scale).timeout
+	if PROF: _prof_in(pk)
 	return is_instance_valid(n) and n.is_inside_tree()
 
 ## Scene reload with no gap: reload_current_scene() takes the old scene out of the tree at once but frees it only
