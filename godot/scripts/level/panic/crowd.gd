@@ -523,7 +523,7 @@ func _step(p: Dictionary, dt: float, pp: Vector3) -> void:
 	match p.state:
 		"react", "cower":
 			p.t -= dt
-			_face(p, (pp - p.pos) if d < 9.0 and p.state == "react" else Vector3.ZERO, dt, 3.0)
+			_face(p, (pp - p.pos) if d < 9.0 and p.state == "react" and not preload("res://scripts/level/afk301/afk301.gd").no_cheers() else Vector3.ZERO, dt, 3.0)     # afk301: they stop turning to a Vesk who isn't moving
 			if p.t <= 0.0: _go(p, true)
 		"walk":
 			if p.want_path:
