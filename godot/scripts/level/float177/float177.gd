@@ -13,6 +13,7 @@ extends Node
 ##  - floating grey leftovers: static-batched pieces whose supports were removed (flat grey plates with no prop, pot saucers). Removed
 ##    only when the piece has no collider below/around it and nothing visible touches it (same test as the probe), small ones only.
 ## `--no-float177` leaves all of it out; `--float177-log` prints what was removed; `--float177-probe=<file>` writes the census.
+const B299 := preload("res://scripts/level/boot299/boot299.gd")   # boot299: the first pass's mesh boxes are listed once (--no-boot299)
 const KEEP_LABEL := "DUCK BEHIND"
 const DECALS := ["pier_text", "yard_text", "mast_text", "bay_text", "arrow"]
 var L: Node3D
@@ -60,16 +61,18 @@ func _is_chevron(mi: MeshInstance3D) -> bool:
 
 # ------------------------------------------------------------------ floor lettering
 func _labels() -> void:
-	for n in L.find_children("*", "Label3D", true, false):
+	for n in (B299.kept(L, "label") if B299.ON else L.find_children("*", "Label3D", true, false)):
 		var l := n as Label3D
+		if l.is_queued_for_deletion(): continue   # (boot299's kept list: one freed this pass is still listed)
 		if absf(l.global_transform.basis.z.normalized().y) < 0.7: continue
 		if l.text.find(KEEP_LABEL) >= 0: continue
 		stat.labels += 1
 		l.queue_free()
 
 func _decals() -> void:
-	for n in L.find_children("*", "Decal", true, false):
+	for n in (B299.kept(L, "decal") if B299.ON else L.find_children("*", "Decal", true, false)):
 		var d := n as Decal
+		if d.is_queued_for_deletion(): continue
 		if d.texture_albedo == null: continue
 		var f := d.texture_albedo.resource_path.get_file().get_basename()
 		if f in DECALS:
@@ -202,10 +205,20 @@ static func plaza_cables(all: Array) -> Array:
 	return out
 
 # ------------------------------------------------------------------ floating grey batches
+var _boxes: Array = []
 func _batches() -> void:
 	var sb: Node = L.get_node_or_null("StaticBatches")
 	if sb == null: return
 	var sp := L.get_world_3d().direct_space_state
+	_boxes = []
+	if B299.ON:   # boot299: every candidate searched all ~8k meshes in the level (~450 ms in one frame): list their boxes once.
+		# Same result: candidates are all StaticBatches children (skipped by the parent test), so hiding one changes no other's answer.
+		for n in L.find_children("*", "MeshInstance3D", true, false):
+			var o := n as MeshInstance3D
+			if o.mesh == null or not o.visible or o.get_parent() == sb: continue
+			var ob: AABB = o.global_transform * o.mesh.get_aabb()
+			if ob.size.length() > 30.0: continue
+			_boxes.append(ob)
 	for n in sb.get_children():
 		var m := n as MeshInstance3D
 		if m == null or m.mesh == null or not m.visible: continue
@@ -225,6 +238,10 @@ func _anchored_box(sp: PhysicsDirectSpaceState3D, bb: AABB, self_m: MeshInstance
 	var sq := PhysicsShapeQueryParameters3D.new(); sq.shape = shp; sq.transform = Transform3D(Basis(), bb.get_center())
 	if not sp.intersect_shape(sq, 1).is_empty(): return true
 	var g := bb.grow(0.25)
+	if B299.ON and self_m.get_parent() == L.get_node_or_null("StaticBatches"):
+		for ob: AABB in _boxes:
+			if g.intersects(ob): return true
+		return false
 	for n in L.find_children("*", "MeshInstance3D", true, false):
 		var o := n as MeshInstance3D
 		if o == self_m or o.mesh == null or not o.visible or o.get_parent() == self_m.get_parent(): continue

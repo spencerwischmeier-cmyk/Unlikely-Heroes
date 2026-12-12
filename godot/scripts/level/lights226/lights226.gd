@@ -20,6 +20,7 @@ extends Node
 ## `--lights226-log` prints what was picked; `--lights226-fast` (stills) shortens every wait to a few seconds.
 
 const P289 := preload("res://scripts/level/perf289/perf289.gd")
+const B299 := preload("res://scripts/level/boot299/boot299.gd")   # boot299: the scan runs in slices of a few ms (it was one ~270 ms frame at 24 s), the same picks in the same order
 const START := 24.0
 const NEAR := 70.0
 const SKIP := ["Player", "Dodger", "Body", "Enemy", "Bot", "Crane", "Pickup", "Crate", "crate", "wpn_", "grin", "eyes",
@@ -41,13 +42,17 @@ func _ready() -> void:
 	if preload("res://scripts/device.gd").tier() != "pc": return   # (phones / web: off)
 	rng.seed = 226
 	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 4.0 if fast else START): return
-	_scan()
+	if B299.ON:
+		if not await _scan_sliced(): return
+	else: _scan()
 	on = true
 
 static func warm(c: Color) -> bool:
 	return c.r > 0.8 and c.g > 0.45 and c.b < 0.72 and c.r >= c.g and c.g > c.b
 
+var _skip_memo := {}   # boot299: node -> _skip result (the walk up the parents is shared by siblings)
 func _skip(n: Node) -> bool:
+	if B299.ON: return _skip_m(n)
 	var q := n
 	var L: Node = get_parent()
 	while q != null and q != L:
@@ -57,18 +62,69 @@ func _skip(n: Node) -> bool:
 		q = q.get_parent()
 	return q == null
 
-func _scan() -> void:
+func _own_skip(q: Node) -> bool:
+	var nm := String(q.name)
+	for s in SKIP: if nm.contains(s): return true
+	return q is CharacterBody3D or q is RigidBody3D
+
+func _skip_m(n: Node) -> bool:
+	var L: Node = get_parent()
+	if n == null: return true
+	if n == L: return false
+	var k := n.get_instance_id()
+	if _skip_memo.has(k): return _skip_memo[k]
+	var r := _own_skip(n) or _skip_m(n.get_parent())
+	_skip_memo[k] = r
+	return r
+
+var _slice_us := 0
+## boot299: true when the slice is used up; then waits a frame (false when this node left the tree)
+func _yield() -> bool:
+	if Time.get_ticks_usec() - _slice_us < 4000: return true
+	if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return false
+	_slice_us = Time.get_ticks_usec()
+	return true
+
+## boot299: _scan() with a frame break every ~4 ms (same order, so the same rng draws and the same picks)
+func _scan_sliced() -> bool:
 	var L: Node = get_parent()
 	var P = load("res://scripts/level/lights226/lights226_probe.gd")
-	# glowing materials: who uses them
-	var users := {}   # mat -> [GeometryInstance3D]
-	for g in L.find_children("*", "GeometryInstance3D", true, false):
+	_slice_us = Time.get_ticks_usec()
+	var users := {}
+	var geo := L.find_children("*", "GeometryInstance3D", true, false)
+	if not await _yield(): return false
+	for g in geo:
+		if not await _yield(): return false
+		if not is_instance_valid(g) or not g.is_inside_tree(): continue
 		if g is Label3D or _skip(g): continue
 		for m in P.emissive_mats(g):
 			var sm: StandardMaterial3D = m
 			if not warm(sm.emission) or sm.transparency != 0: continue
 			if not users.has(sm): users[sm] = []
 			users[sm].append(g)
+	_skip_memo.clear()
+	var lights := L.find_children("*", "Light3D", true, false)
+	var labels := L.find_children("*", "Label3D", true, false)
+	if not await _yield(): return false
+	for m in users: users[m] = users[m].filter(func(g): return is_instance_valid(g))
+	for m in users.keys(): if (users[m] as Array).is_empty(): users.erase(m)
+	_scan(users, lights.filter(func(l): return is_instance_valid(l)), labels.filter(func(l): return is_instance_valid(l)))
+	_skip_memo.clear()
+	return true
+
+func _scan(pre_users = null, pre_lights = null, pre_labels = null) -> void:
+	var L: Node = get_parent()
+	var P = load("res://scripts/level/lights226/lights226_probe.gd")
+	# glowing materials: who uses them
+	var users := {}   # mat -> [GeometryInstance3D]
+	for g in ([] if pre_users != null else L.find_children("*", "GeometryInstance3D", true, false)):
+		if g is Label3D or _skip(g): continue
+		for m in P.emissive_mats(g):
+			var sm: StandardMaterial3D = m
+			if not warm(sm.emission) or sm.transparency != 0: continue
+			if not users.has(sm): users[sm] = []
+			users[sm].append(g)
+	if pre_users != null: users = pre_users
 	# small bulbs: one-user materials on small meshes, by position
 	var bulbs: Array = []   # [pos, mat]
 	for m in users:
@@ -76,7 +132,7 @@ func _scan() -> void:
 			var mi: MeshInstance3D = users[m][0]
 			if mi.get_aabb().size.length() < 1.2: bulbs.append([mi.global_position, m])
 	var taken := {}
-	for l in L.find_children("*", "Light3D", true, false):
+	for l in (pre_lights if pre_lights != null else L.find_children("*", "Light3D", true, false)):
 		if l is DirectionalLight3D or _skip(l): continue
 		var li := l as Light3D
 		if not warm(li.light_color) or li.light_energy < 0.2: continue
@@ -96,7 +152,7 @@ func _scan() -> void:
 		mats.append({ m = sm, base = sm.emission_energy_multiplier, k = 1.0, from = 1.0, to = 1.0, t0 = 0.0, dur = 1.0,
 			next = rng.randf_range(3.0, 15.0) if fast else rng.randf_range(10.0, 60.0), last = sm.emission_energy_multiplier,
 			node = users[m][0], users = users[m].size(), pos = (users[m][0] as Node3D).global_position, near = false, released = false })
-	for lb in L.find_children("*", "Label3D", true, false):
+	for lb in (pre_labels if pre_labels != null else L.find_children("*", "Label3D", true, false)):
 		var la := lb as Label3D
 		if _skip(la) or la.shaded or la.modulate.v < 0.8 or la.text.strip_edges().length() < 3: continue
 		if la.font_size * la.pixel_size < 0.3: continue   # (titles only: a stutter on a small sub-line doesn't read)
