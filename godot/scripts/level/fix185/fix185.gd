@@ -82,8 +82,9 @@ func _run() -> void:
 		if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 0.5): return
 		t += 0.5
 
+const B299 := preload("res://scripts/level/boot299/boot299.gd")   # boot299: kept node lists instead of a whole-level search every 0.5 s (--no-boot299)
 func _sweep_posts() -> void:
-	for node in Game.level.find_children("Mount", "Node3D", true, false):
+	for node in (B299.kept(Game.level, "mount") if B299.ON else Game.level.find_children("Mount", "Node3D", true, false)):
 		var h := node as Node3D
 		if h.has_meta("poles184") or h.has_meta("fix185") or not h.visible: continue
 		var hit := false
@@ -95,7 +96,7 @@ func _sweep_posts() -> void:
 		if tall > 2.4: h.visible = false; h.set_meta("fix185", true)
 
 func _gantry_boards() -> void:
-	for l in Game.level.find_children("*", "Label3D", true, false):
+	for l in (B299.kept(Game.level, "label") if B299.ON else Game.level.find_children("*", "Label3D", true, false)):
 		var lb := l as Label3D
 		if lb.has_meta("fix185") or lb.get_parent() is Label3D: continue
 		var p := lb.global_position

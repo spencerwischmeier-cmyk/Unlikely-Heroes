@@ -402,8 +402,11 @@ func _start(continue_game: bool) -> void:
 	var col := get_parent().get_node_or_null("Collectibles")
 	if col and col.has_method("refresh"): col.refresh()
 	Game.save()
-	var tw := title_root.create_tween(); tw.tween_property(title_root, "modulate:a", 0.0, 0.3)
-	tw.tween_callback(func(): title_root.visible = false)
+	var fade := func():
+		var tw := title_root.create_tween(); tw.tween_property(title_root, "modulate:a", 0.0, 0.3)
+		tw.tween_callback(func(): title_root.visible = false)
+	var b299: bool = continue_game and preload("res://scripts/level/boot299/boot299.gd").ON   # boot299: hold the title over the level's first-tick builds
+	if not b299: fade.call()
 	state = ""
 	preload("res://scripts/level/flake277/flake277.gd").unpause(get_tree(), func(): return state == "")   # flake277: the starting press can't reach Vesk
 	Game.input_locked = false
@@ -414,6 +417,7 @@ func _start(continue_game: bool) -> void:
 	Snd.music("skyharbor", 2.0)
 	preload("res://scripts/level/save207/save207.gd").started(self, continue_game)     # save207: an opening / cutscene a quit cut off plays
 	_release_intro(not continue_game)
+	if b299: preload("res://scripts/level/boot299/boot299.gd").hold_title(self, fade)
 	Game.mem_mark("New Game set up")
 
 ## Continue: put Vesk back on the last checkpoint he touched (saves from before this existed start at the beginning).
