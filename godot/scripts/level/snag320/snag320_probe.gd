@@ -68,7 +68,7 @@ func _go() -> void:
 	get_tree().quit()
 
 func _floor(at: Vector3) -> Variant:
-	var q := PhysicsRayQueryParameters3D.create(at + Vector3(0, 3.0, 0), at - Vector3(0, 3.0, 0)); q.collision_mask = 1
+	var q := PhysicsRayQueryParameters3D.create(at + Vector3(0, 3.0, 0), at - Vector3(0, 3.0, 0)); q.collision_mask = 1 | (1 << 23)   # with the snag320 filler layer
 	q.exclude = [_p.get_rid()]
 	var h := _p.get_world_3d().direct_space_state.intersect_ray(q)
 	if h.is_empty() or (h.normal as Vector3).y < 0.8: return null

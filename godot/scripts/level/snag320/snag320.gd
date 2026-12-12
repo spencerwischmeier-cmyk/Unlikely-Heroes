@@ -9,7 +9,7 @@ extends RefCounted
 ##           he still stops, as before, but slides along at no less than the stick's share along the surface. Two walls at once (an inside corner), or a wall right along the way he would
 ##           glide, are left as they are.
 ##   slots   (snag320_live.gd, once at load) the gaps under his width between small solid boxes (a fight cover stack
-##           0.5 m off a block, junk piles 0.1-0.7 m apart, stepped market seating) get a flat collider, so he slides
+##           0.5 m off a block, junk piles 0.1-0.7 m apart, stepped market seating) get a flat collider (on a layer only he collides with), so he slides
 ##           along one face instead of wedging in the notch; not under a roof (an awning plank) where the filler would make a
 ##           ledge to wedge under. See slots() / fill().
 ## Logged by the snag logger (`--snag320-log`); the route runner is `--snag320-walk`, the spot probe `--snag320-probe`.
@@ -17,6 +17,8 @@ static var off := OS.get_cmdline_user_args().has("--no-snag320")
 const GLIDE_A0 := 30.0
 const GLIDE_A1 := 45.0
 const EDGE_A0 := 15.0
+const SLOT_LAYER := 1 << 23   # layer 24 (outside the 0xFFFFF / 0xFFFFB sight masks): the slot fillers. Only Vesk's body collides with it (snag320_live adds it to his
+                              # mask); cameras, crowds, bots, pickups and every mask-1 ray never see a filler
 
 ## the contact is on a box's vertical edge (its normal lines up with none of the box's sides) or a round post
 static func _edge(c: KinematicCollision3D, h: Vector3) -> bool:
@@ -29,7 +31,9 @@ static func _edge(c: KinematicCollision3D, h: Vector3) -> bool:
 	return absf(h.dot(b.x)) < 0.97 and absf(h.dot(b.z)) < 0.97 and absf(h.dot(b.y)) < 0.97
 
 static func after_slide(p: CharacterBody3D, hv_before: Vector3, wish: Vector3, was_grounded: bool) -> void:
-	if off or not p.grounded or not was_grounded: return
+	if off: return
+	if _vault_bridge(p, hv_before, wish): return
+	if not p.grounded or not was_grounded: return
 	var w := Vector3(wish.x, 0, wish.z)
 	if w.length() < 4.0 or hv_before.length() < 3.0: return
 	if p.riding or p.swing_hook != null or p.sliding or p.low or p.dash_t > 0.0 or p.vault_dur > 0.0 or p.slam != 0 or p.melee_t > 0.0: return
@@ -197,11 +201,41 @@ static func _ray_rect(o: Vector3, d: Vector3, hb: Vector2, max_d: float) -> floa
 		if t0 > t1: return INF
 	return t0
 
-## add the fillers (once, after the fight hazards are placed): each is a convex CollisionShape3D on layer 1, on the
-## hazard's own body when one side is a fight cover (it goes and comes back with it), else on one static body under
-## the level. Hazard-to-hazard pairs are left (either may break). Returns the count.
-static func fill(L: Node, root: Node) -> int:
+## the filler bodies (fill() keeps them) for the vault bridge
+static var bodies: Array = []
+static var centres := PackedVector3Array()   # each filler's middle, for the 3.5 m "one is near" test
+
+## Vesk's own vault check looks with mask-1 rays, which never see a filler (SLOT_LAYER), so dashing into a filler that
+## closes the slot beside a waist-high crate, or a crate whose far side lands in a filled slot, found nothing to vault (or
+## no room to land) and he stopped dead (traversal vault_crate). When he dashes or slides into a wall within 3.5 m of a
+## filler, the vault check runs here once with the fillers also on layer 1, and they go
+## straight back before anything else runs: the player's own check after this one then finds a vault already started.
+static func _vault_bridge(p: CharacterBody3D, hv_before: Vector3, wish: Vector3) -> bool:
+	if bodies.is_empty() or p.vault_dur > 0.0 or not p.is_on_wall() or hv_before.length() <= 2.0: return false
+	if p.get("_no_vault") or not (p.dash_t > 0.0 or p.sliding or p.since_dash < 0.2): return false
+	var near := false
+	var at := p.global_position
+	for c in centres:
+		if Vector2(c.x - at.x, c.z - at.z).length_squared() < 12.25 and absf(c.y - at.y) < 2.5: near = true; break
+	if not near: return false
+	var was: Array[int] = []
+	for b in bodies:
+		if not is_instance_valid(b): was.append(0); continue
+		var sb := b as StaticBody3D
+		was.append(sb.collision_layer)
+		if sb.collision_layer != 0: sb.collision_layer |= 1
+	var ok: bool = p.call("_try_vault", hv_before, wish)
+	for i in bodies.size():
+		if is_instance_valid(bodies[i]): (bodies[i] as StaticBody3D).collision_layer = was[i]
+	return ok
+
+## add the fillers (once, after the fight hazards are placed): each is a convex CollisionShape3D on SLOT_LAYER only, so
+## nothing but Vesk's own body meets it. Box-to-box slots share one static body under the level; a slot beside a fight
+## cover gets a body of its own, returned in `follow` as [filler, cover] so snag320_live keeps it up only while the
+## cover is solid. Hazard-to-hazard pairs are left (either may break). Returns the count.
+static func fill(L: Node, root: Node, follow: Array = []) -> int:
 	var n := 0
+	bodies.clear(); centres.clear()
 	var host: StaticBody3D = null
 	var space := (L as Node3D).get_world_3d().direct_space_state
 	for e in slots(root):
@@ -210,17 +244,22 @@ static func fill(L: Node, root: Node) -> int:
 		var ha := a.has_meta("owner"); var hb := b.has_meta("owner")
 		if ha and hb: continue
 		var on: StaticBody3D
-		if ha: on = a
-		elif hb: on = b
+		if ha or hb:
+			on = StaticBody3D.new(); on.name = "Snag320Cover"; on.set_meta("snag320", true); on.collision_layer = SLOT_LAYER; on.collision_mask = 0
+			L.add_child(on)
+			follow.append([on, a if ha else b]); bodies.append(on)
 		else:
 			if host == null:
-				host = StaticBody3D.new(); host.name = "Snag320Fill"; host.collision_layer = 1; host.collision_mask = 0
-				L.add_child(host)
+				host = StaticBody3D.new(); host.name = "Snag320Fill"; host.set_meta("snag320", true); host.collision_layer = SLOT_LAYER; host.collision_mask = 0
+				L.add_child(host); bodies.append(host)
 			on = host
 		var cs := CollisionShape3D.new(); var cv := ConvexPolygonShape3D.new(); cv.points = e[3]
 		cs.shape = cv; cs.name = "Snag320Slot"
 		on.add_child(cs)
 		cs.global_transform = e[2]
+		var mid := Vector3.ZERO
+		for q in (e[3] as PackedVector3Array): mid += q
+		centres.append((e[2] as Transform3D) * (mid / maxf((e[3] as PackedVector3Array).size(), 1)))
 		n += 1
 		if OS.get_cmdline_user_args().has("--snag320-slots"): print("[snag320] fill at %s gap %.2f, %d points, on %s" % [((e[2] as Transform3D) * (e[3] as PackedVector3Array)[0]).snapped(Vector3.ONE * 0.01), e[4], (e[3] as PackedVector3Array).size(), on.get_path()])
 	return n

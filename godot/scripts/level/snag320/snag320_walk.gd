@@ -75,7 +75,7 @@ func _floor_near(pl: Node3D) -> bool:
 	var v := Vector3((pl as CharacterBody3D).velocity.x, 0, (pl as CharacterBody3D).velocity.z)
 	if v.length() < 2.0 or pl.get("grounded") != true: return true
 	var a := pl.global_position + v.normalized() * 1.6
-	var q := PhysicsRayQueryParameters3D.create(a + Vector3(0, 0.6, 0), a - Vector3(0, 1.2, 0)); q.collision_mask = 1
+	var q := PhysicsRayQueryParameters3D.create(a + Vector3(0, 0.6, 0), a - Vector3(0, 1.2, 0)); q.collision_mask = 1 | (1 << 23)   # with the snag320 filler layer
 	q.exclude = [(pl as CollisionObject3D).get_rid()]
 	return not pl.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
@@ -88,7 +88,7 @@ func _hug(pl: Node3D, h: float) -> float:
 	for s in [-1.0, 1.0]:
 		var dir := fwd.rotated(Vector3.UP, s * PI / 2.0)
 		var from := pl.global_position + Vector3(0, 0.5, 0)
-		var q := PhysicsRayQueryParameters3D.create(from, from + dir * 3.0); q.exclude = ex; q.collision_mask = 1
+		var q := PhysicsRayQueryParameters3D.create(from, from + dir * 3.0); q.exclude = ex; q.collision_mask = 1 | (1 << 23)
 		var hit := space.intersect_ray(q)
 		if hit and (hit.normal as Vector3).y < 0.5:
 			var dd := from.distance_to(hit.position)
