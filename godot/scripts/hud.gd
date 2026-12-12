@@ -273,6 +273,7 @@ func _touch_words(text: String) -> String:
 		words = PAD_WORDS if preload("res://scripts/pad.gd").old() else { "(WASD to run, Space to jump)": preload("res://scripts/pad.gd").fill("(left stick to run, {jump} to jump)"),
 			"(F to swing)": preload("res://scripts/pad.gd").fill("({melee} to swing)") }
 	for k in words: text = text.replace(k, words[k])
+	if words.is_empty(): text = preload("res://scripts/level/truth302/truth302.gd").kb(text)   # truth302: the keys as the player bound them
 	return text
 
 func _nuts(n: int) -> void:
