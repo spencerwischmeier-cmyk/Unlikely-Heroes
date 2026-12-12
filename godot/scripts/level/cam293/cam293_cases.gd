@@ -26,6 +26,12 @@ const CASES := [
 	{ name = "arena_bale_in", vesk = Vector3(-8.2, 0.0, -127.4), lens = Vector3(-10.2, 1.3, -128.6), fight = "arena" },
 	{ name = "arena_bale_in_se", vesk = Vector3(8.2, 0.0, -145.0), lens = Vector3(10.2, 1.2, -146.2), fight = "arena" },
 	{ name = "arena_bale_top", vesk = Vector3(-10.3, 1.6, -126.8), lens = Vector3(-11.9, 1.6, -124.9), fight = "arena" },
+	# beta pass 46 (cam325): stage-back bale stacks (ArenaDress, outside cam220's arena rect) and plaza shop awnings (merged away)
+	{ name = "arena_back_w", vesk = Vector3(-22.5, 0.0, -167.5), lens = Vector3(-23.3, 1.3, -168.8), fight = "arena" },
+	{ name = "arena_back_s", vesk = Vector3(-10.0, 0.0, -181.0), lens = Vector3(-10.3, 1.2, -182.4), fight = "arena" },
+	# the awning ones are swing moments (3 frames in the pass): the boom stops under the slats, so the lens is put there (force)
+	{ name = "plaza_awning_kettle", vesk = Vector3(-15.0, 0.0, 24.5), lens = Vector3(-17.0, 2.75, 24.5), fight = "plaza", force = true },
+	{ name = "plaza_awning_lugnut", vesk = Vector3(-11.5, 0.0, 39.8), lens = Vector3(-11.5, 2.75, 42.6), fight = "plaza", force = true },
 ]
 
 var _meshes: Array = []
@@ -33,11 +39,13 @@ var _tris := {}
 var stills := ""
 var only: Array = []
 var extra: Array = []
+var hold := 0
 
 func _ready() -> void:
 	process_priority = 250
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--cam293-stills="): stills = a.substr(16)
+		if a.begins_with("--cam293-hold="): hold = int(a.substr(14))
 		if a.begins_with("--cam293-cases="): only = Array(a.substr(15).split(","))
 		if a.begins_with("--cam293-case="):    # name:vx,vy,vz:lx,ly,lz
 			var p := a.substr(14).split(":")
@@ -96,6 +104,14 @@ func _tri(mesh: Mesh) -> TriangleMesh:
 	return _tris[mesh]
 
 var reach := 2.5     # how near a piece must be to count (the sweep uses 4 m: a stack a few metres off still fills a third)
+
+## a forced case: the arm (whose end cam187 / cam146 read as the lens) and the camera put at the case's lens, looking at Vesk's chest
+func _force(cam, c: Dictionary) -> void:
+	var tgt: Vector3 = c.vesk + Vector3(0, 1.0, 0)
+	var b := Basis.looking_at(tgt - c.lens)    # -z toward Vesk, so +z (the arm's length axis) points from Vesk to the lens
+	var arm := cam.arm as SpringArm3D
+	arm.global_transform = Transform3D(b, c.lens - b.z * arm.spring_length)
+	cam.camera.global_transform = Transform3D(b, c.lens); cam.camera.reset_physics_interpolation()
 
 func _judge() -> Dictionary:
 	var cam = Game.cam; var pl = Game.player
@@ -190,12 +206,16 @@ func _run() -> void:
 		_refresh()
 		# the rig and every hide run for 1.2 s, then 30 frames are judged
 		var bl := 0; var below := 0; var tops := {}; var lens := Vector3.ZERO; var hmax := 0
-		for f in 102:
+		for f in 102 + hold:                     # --cam293-hold=<frames>: keep the view after the judged frames (cam325_drop's swaps)
 			cam.yaw = best[1]; cam.pitch = best[2]; cam.look_idle = 0.0
 			pl.global_position = c.vesk; pl.velocity = Vector3.ZERO
 			cam.update(1.0 / 60.0, pl)
+			if c.get("force", false):                # a swing moment the settled rig never holds (cam325 awnings): the lens put there
+				_force(cam, c)
 			await get_tree().process_frame
-			if f < 72: continue
+			if c.get("force", false):                # again after the physics step (the spring arm resets its child there)
+				_force(cam, c)
+			if f < 72 or f >= 102: continue
 			var r := _judge()
 			lens = r.lens; hmax = maxi(hmax, r.hits)
 			if r.below: below += 1

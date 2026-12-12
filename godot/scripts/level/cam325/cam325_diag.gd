@@ -26,7 +26,12 @@ func _run() -> void:
 					print("[cam325-units]      #%d at %s box %s" % [i, g.origin.snapped(Vector3.ONE * 0.1), (g * mm.mesh.get_aabb()).size.snapped(Vector3.ONE * 0.1)])
 		print("[cam325-units] cam220 rects %s" % [C220._rects(Game.level)])
 		const C325 := preload("res://scripts/level/cam325/cam325.gd")
-		for sh in C325._aw: print("[cam325-units] awning %s: %d merged meshes, %d source pieces" % [sh, C325._aw[sh].meshes.size(), C325._aw[sh].src.size()])
+		for sh in C325._aw:
+			var bx := AABB(); var first := true
+			for m in C325._aw[sh].meshes:
+				var b: AABB = (m as MeshInstance3D).global_transform * (m as MeshInstance3D).get_aabb()
+				bx = b if first else bx.merge(b); first = false
+			print("[cam325-units] awning %s: %d merged meshes, %d source pieces, box %s .. %s" % [sh, C325._aw[sh].meshes.size(), C325._aw[sh].src.size(), bx.position.snapped(Vector3.ONE * 0.1), bx.end.snapped(Vector3.ONE * 0.1)])
 		C325._arena_back(Game.level)
 		for u in C325._back: print("[cam325-units] back %s %d bales box %s at %s" % [u.name, u.mm.size(), (u.box as AABB).size.snapped(Vector3.ONE * 0.1), (u.box as AABB).get_center().snapped(Vector3.ONE * 0.1)])
 		var life: Node3D = Game.level.get_node_or_null("Spread_yard/YardLife")

@@ -7,10 +7,11 @@ extends RefCounted
 ##    their own cloth mesh and found none, and cam254 only splits out the slats that have a collider (not the valances). Now the
 ##    merge puts each shop's awning cloth into meshes of its own (one per stripe colour, +6 draw calls), and each shop's awning is one
 ##    unit: those meshes plus the slat meshes cam254 split out under the slat bodies.
-##  - CRANE DROPS (pass 46 item 1, ~55 s "a cream crate covering the left third"): the crates the arena trolley drops mid-fight
-##    (yard_life._drop: a 1.3 m painted box with a hazard plate, no collider, 5 s on the ground) are made after cam187 / cam220 list
-##    their units and have no body for cam146, so nothing could hide one. A landed drop is a unit (a falling one never is: it is the
-##    attack's tell), and cam187 relists at once when one lands.
+##  - CRANE DROPS (pass 46 item 1, "a cream crate covering the left third"): the crates the arena trolley drops (yard_life._drop: a
+##    1.3 m painted box, no collider) ARE cam269 units (its YardLife children), but cam269 relisted only every 2 s, and only when the
+##    YardLife child COUNT changed (a drop freed and a new one made in the same 2 s kept the count, so the new crate was never listed),
+##    and each relist showed every hidden unit again. With cam325 on, cam269 checks a signature of the children themselves every
+##    0.25 s and keeps hidden units hidden across a relist (cam269._find_boss).
 ##  - ARENA BACK DRESSING: see _arena_back (bale stacks past cam220's arena rect).
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-cam325")
 
@@ -53,26 +54,6 @@ static func _awning_units() -> Array:
 				if (c as MeshInstance3D).mesh != null: ms.append(c)
 		out.append({ ms = ms, box = AABB(), name = "awning325:" + String(shop), key = hash("awning325:" + String(shop)) })
 	return out
-
-# ---------------------------------------------------------------- crane drops
-static func _drop_units(L: Node) -> Array:
-	var out: Array = []
-	var life: Node = L.get_node_or_null("Spread_yard/YardLife")
-	if life == null or not ("drops" in life): return out
-	for d in life.drops:
-		if not d.landed or not is_instance_valid(d.node): continue
-		var ms: Array = []
-		for c in (d.node as Node).get_children(): if c is MeshInstance3D and (c as MeshInstance3D).mesh != null: ms.append(c)
-		if not ms.is_empty(): out.append({ ms = ms, box = AABB(), name = "drop325", key = hash(d.node) })
-	return out
-
-## landed drops now (cam187 relists when this changes)
-static func landed(L: Node) -> int:
-	var life: Node = L.get_node_or_null("Spread_yard/YardLife") if L else null
-	if life == null or not ("drops" in life): return 0
-	var n := 0
-	for d in life.drops: if d.landed: n += 1
-	return n
 
 # ---------------------------------------------------------------- arena back dressing
 ## (pass 46 item 1, ~45 s "a pallet stack in the bottom centre"): the Crane Bot stage runs from z -192 to -117 (arena_look.gd), but
@@ -119,4 +100,4 @@ static func _arena_back(L: Node) -> Array:
 ## cam187._refresh adds these
 static func units(L: Node) -> Array:
 	if not ON or L == null: return []
-	return _awning_units() + _drop_units(L) + _arena_back(L)
+	return _awning_units() + _arena_back(L)
