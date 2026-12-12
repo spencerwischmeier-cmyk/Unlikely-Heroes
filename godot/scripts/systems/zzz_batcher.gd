@@ -49,7 +49,8 @@ var no_mem104 := OS.get_cmdline_user_args().has("--no-mem104")
 const MM_MAX_VERTS := 150000     # instances x vertices of one multimesh
 var mm_budget := 2500000         # vertices unrolled in all (phone memory)
 var unroll := false
-var pc309: bool = preload("res://scripts/level/draw309/draw309.gd").pc_merge()
+const D309 := preload("res://scripts/level/draw309/draw309.gd")
+var pc309: bool = D309.pc_merge()
 var mm_verts := 0
 const WATCH_T := 1.2
 const SLICE_US := 4000
@@ -164,8 +165,8 @@ func _collect(n: Node, referenced: Dictionary, _unused: bool) -> void:
 		for k in SKIP_NAMES: if nm.contains(k): skip = true; break
 		if skip: continue
 		if c is Node3D and not (c as Node3D).visible: continue
-		if c is MeshInstance3D and _mergeable(c as MeshInstance3D): cands.append([c, (c as Node3D).global_transform, 0])
-		if c.get_child_count() > 0: _collect(c, referenced, false)
+		if c is MeshInstance3D and _mergeable(c as MeshInstance3D) and not (pc309 and not unroll and D309.keep(c, _unused or D309.shader_piece(c))): cands.append([c, (c as Node3D).global_transform, 0])
+		if c.get_child_count() > 0: _collect(c, referenced, _unused or (pc309 and not unroll and c.get_script() != null))   # draw309: (under a life node)
 
 ## no notes, or (phones) only the box size the web build stores as a note in place of the shader value
 func _meta_ok(n: Node) -> bool:
