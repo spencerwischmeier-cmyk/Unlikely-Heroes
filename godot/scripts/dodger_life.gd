@@ -437,7 +437,7 @@ func _pick_poi(pl: Node3D) -> void:
 				if cp.distance_to(me) < 14.0: _pick.append(cp); n += 1
 	_pt_cd -= _poi_t
 	var ob := _objective()
-	if ob != Vector3.INF and _pt_cd <= 0.0 and ob.distance_to(me) > 12.0 and randf() < 0.4:
+	if ob != Vector3.INF and _pt_cd <= 0.0 and ob.distance_to(me) > 12.0 and randf() < 0.4 and not preload("res://scripts/level/lost279/lost279.gd").finding(me):     # lost279: not while he is after a find
 		_pt_cd = 14.0
 		poi = ob; poi_on = true
 		react("point")

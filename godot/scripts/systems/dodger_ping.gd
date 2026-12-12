@@ -14,6 +14,7 @@ extends Node
 ## `--ping-full` (starts charged and unlocked, for screenshots).
 
 const R245 := preload("res://scripts/level/roam245/roam245.gd")   # roam245 (`--no-roam245`)
+const P273 := preload("res://scripts/level/ping273/ping273.gd")   # ping273 (`--no-ping273`): the dots follow the real route
 const HD := preload("res://scripts/ui/hud_draw.gd")
 const Device := preload("res://scripts/device.gd")
 const Teach := preload("res://scripts/systems/teach.gd")
@@ -53,6 +54,7 @@ var nudged := false
 var trail: Array = []        # MeshInstance3D pool
 var trail_t := 0.0
 var trail_n := 0
+var pend := {}               # ping273: a route search in flight { from, to, t }
 var last_pos := Vector3.INF
 # visuals (built once, reused every ping)
 var rings: Array = []
@@ -105,6 +107,7 @@ func _process(dt: float) -> void:
 	var d := _dodger()
 	unlocked = d != null and d.get("state") == "follow"
 	_tick_fx(dt)
+	if not pend.is_empty(): _poll_route(dt)
 	if not unlocked: return
 	since_unlock += dt
 	var p: Vector3 = Game.player.global_position
@@ -152,6 +155,7 @@ func _tutorial_show() -> float:
 ## how long Vesk has gone without getting any closer to the objective (fights and arrival reset it)
 func _track_stall(dt: float, p: Vector3) -> void:
 	var w = _objective()
+	if preload("res://scripts/level/lost279/lost279.gd").ping_stall(self, dt, p, w): return     # lost279: held at finds, LOST? also 15 s after the lost marker
 	var idx: int = Game.story.index if Game.story and "index" in Game.story else -1
 	if w == null:
 		stall_t = 0.0; best_d = INF; nudged = false; return
@@ -290,10 +294,12 @@ func _add_reveal(p: Vector3, icon: String, c: Color, o: Vector3, counts := true)
 	return 1 if counts else 0
 
 # ---------------------------------------------------------------- trail to the objective
-func _lay_trail(from: Vector3) -> bool:
-	var w = _objective() if not R245.level_done() else R245.find_target(from)   # roam245: after the level, the nearest find
-	if w == null or trail.is_empty(): return false
-	var to: Vector3 = w
+func _lay_trail(from: Vector3, to_in := Vector3.INF, route_in: Variant = null) -> bool:
+	var to: Vector3 = to_in
+	if to_in == Vector3.INF:
+		var w = _objective() if not R245.level_done() else R245.find_target(from)   # roam245: after the level, the nearest find
+		if w == null or trail.is_empty(): return false
+		to = w
 	var flat := Vector3(to.x - from.x, 0, to.z - from.z)
 	var dist := flat.length()
 	if dist < 6.0: return false
@@ -301,16 +307,27 @@ func _lay_trail(from: Vector3) -> bool:
 	var space := Game.player.get_world_3d().direct_space_state
 	var y := from.y
 	trail_n = 0
+	var route = route_in
+	if to_in == Vector3.INF:
+		route = P273.dots(from, to, TRAIL_DOTS, 2.2, 2.4)   # ping273: dots along the real route (null: the straight line below)
+		if route is String:      # the search runs on a worker thread: the dots come when it is done (_poll_route)
+			pend = { from = from, to = to, t = 0.0 }
+			return true
+		pend = {}
 	for i in TRAIL_DOTS:
 		var d := 2.2 + i * 2.4
-		if d > dist - 2.0: break
 		var p := from + dir * d
-		p.y = y
-		# sit on the floor below when there is one (keep the last height over gaps), rising toward the target
-		var q := PhysicsRayQueryParameters3D.create(p + Vector3(0, 3.0, 0), p - Vector3(0, 8.0, 0), 1)
-		q.exclude = [Game.player.get_rid()]
-		var hit := space.intersect_ray(q)
-		if not hit.is_empty(): y = (hit.position as Vector3).y
+		if route != null:
+			if i >= route.size(): break
+			p = route[i]; y = p.y
+		else:
+			if d > dist - 2.0: break
+			p.y = y
+			# sit on the floor below when there is one (keep the last height over gaps), rising toward the target
+			var q := PhysicsRayQueryParameters3D.create(p + Vector3(0, 3.0, 0), p - Vector3(0, 8.0, 0), 1)
+			q.exclude = [Game.player.get_rid()]
+			var hit := space.intersect_ray(q)
+			if not hit.is_empty(): y = (hit.position as Vector3).y
 		var m: MeshInstance3D = trail[i]
 		m.global_position = Vector3(p.x, y + 0.35, p.z)
 		m.scale = Vector3.ONE * 0.01
@@ -328,6 +345,15 @@ func _lay_trail(from: Vector3) -> bool:
 		get_tree().create_timer(0.8).timeout.connect(func(): var d = wd.get_ref(); if d != null: d.ping_zip(lead, 1.4))
 	stall_t = 0.0; nudged = false
 	return true
+
+## ping273: the route search finished (or took too long / found nothing): lay the dots (the straight line when there is no route)
+func _poll_route(dt: float) -> void:
+	pend.t += dt
+	var r = P273.dots(pend.from, pend.to, TRAIL_DOTS, 2.2, 2.4)
+	if r is String and pend.t < 6.0: return
+	var pd := pend
+	pend = {}
+	_lay_trail(pd.from, pd.to, null if r is String else r)
 
 # ---------------------------------------------------------------- visuals
 func _build_visuals() -> void:
@@ -563,6 +589,9 @@ func _selftest() -> void:
 	if _objective() != null:
 		stall_t = STALL_T + 1.0; charge = MAX
 		try_ping()
+		var pw := 0.0
+		while not pend.is_empty() and pw < 8.0:   # ping273: the route search runs on a worker thread
+			await get_tree().process_frame; pw += get_process_delta_time()
 		var shown := trail.filter(func(m): return m.visible).size()
 		print("[ping-test] trail dots=%d" % shown)
 		if shown < 2 and p.global_position.distance_to(_objective()) > 10.0: fails.append("no trail")

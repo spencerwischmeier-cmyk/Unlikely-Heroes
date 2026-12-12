@@ -140,7 +140,8 @@ static func rows(ctx := {}) -> Array:
 				if Game.is_collected("gripe", d.id): r.have = goal; r.state = "done"; r.desc = str(g.get("done", "Settled!"))
 				r.count = "%d/%d" % [r.have, r.total]
 			"nibs":
-				r.have = int(Game.data.get("chrome_nibs", 0)); r.count = str(r.have)
+				r.have = preload("res://scripts/level/prog288/prog288.gd").nibs_have(); r.count = str(r.have)
+				if preload("res://scripts/level/prog288/prog288.gd").ON: r.desc = "Rare chrome for weapon mods at Gizmart."     # prog288: what you hold; one line
 				if GL.on():
 					for lk in GL.list(Game.level):
 						if GL.is_open(lk.id): continue
@@ -449,7 +450,7 @@ func _test() -> void:
 	var vault_nibs := 0
 	for lk in GL.list(Game.level):
 		for rw in lk.get("rewards", []): if rw.kind == "nibs" and not GL.is_open(lk.id): vault_nibs += int(rw.n)
-	_check("nibs: in hand and waiting in the vault", nb.get("have", -1) == int(Game.data.get("chrome_nibs", 0)) and nb.get("locked_n", -1) == vault_nibs and vault_nibs == 3,
+	_check("nibs: in hand and waiting in the vault", nb.get("have", -1) == preload("res://scripts/level/prog288/prog288.gd").nibs_have() and nb.get("locked_n", -1) == vault_nibs and vault_nibs == 3,
 		"%s in hand, %d waiting" % [nb.get("count", "?"), nb.get("locked_n", -1)])
 	# rows move with the save
 	var wid := ""

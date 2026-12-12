@@ -38,6 +38,7 @@ extends Node
 ##   back. On touch screens the pause card and the settings, moves and progress pages scale up to fill the phone
 ##   (fit_scale), so their text stays readable at 844x390.
 
+const F290 := preload("res://scripts/level/find290/find290.gd")
 const P32 := preload("res://scripts/polish32.gd")
 const SETTINGS_PATH := "user://settings.cfg"
 const BUSES := ["Music", "SFX", "Voice"]
@@ -210,6 +211,7 @@ func _load_settings() -> void:
 		for k in PCS.CHOICES: settings[k] = clampi(int(settings[k]), 0, (PCS.CHOICES[k] as Array).size() - 1)
 		settings.window_size = str(settings.window_size)
 		PCS.load_keys(cf); Pad.load_cfg(cf)
+		preload("res://scripts/level/firstrun281/firstrun281.gd").defaults(settings, cf)   # firstrun281: window and preset for this PC until saved
 	_cli_settings()
 
 ## Test overrides: --set-<key>=<value>, e.g. --set-difficulty=spicy, --set-shake=0, --set-look=150 (not saved
@@ -920,7 +922,7 @@ func _draw_pause() -> void:
 	var tiles := [["sprocket", GOLD, _thousands(Game.nuts()), "SPROCKETS"]]
 	var counts: Array = Game.hud.collect_counts if Game.hud and "collect_counts" in Game.hud else []
 	for k in counts:
-		tiles.append([k[0], k[1], "%d/%d" % [k[2], k[3]], "LUCKY WASHERS" if k[0] == "washer" else ("PAGES" if k[0] == "page" else str(k[0]).to_upper())])
+		tiles.append(preload("res://scripts/level/prog288/prog288.gd").tile(k))     # prog288: a nib count has no total
 
 	var tw := (cr.size.x - 52 - 16.0 * (tiles.size() - 1)) / maxf(1.0, tiles.size())
 	for i in tiles.size():
@@ -930,8 +932,7 @@ func _draw_pause() -> void:
 		var bc := Vector2(r.position.x + 38, r.get_center().y)
 		HD.badge(ci, bc, 22, tl[1])
 		HD.icon(ci, tl[0], bc, 14, tl[1], 1.0, ui_t * 0.8 if tl[0] == "sprocket" else 0.0)
-		HD.text(ci, font, Vector2(r.position.x + 72, r.position.y + 44), tl[2], 30, Color.WHITE, 0, 6)
-		HD.text(ci, body, Vector2(r.position.x + 72, r.position.y + 66), tl[3], 13, Color(0.8, 0.88, 1.0), 0, 4)
+		preload("res://scripts/level/prog288/prog288.gd").draw_tile_text(ci, font, body, r, tl)     # prog288: shrinks to fit four tiles
 	# arsenal
 	HD.icon(ci, "ammo", Vector2(x0 + 10, cr.position.y + 262), 12, CYAN)
 	HD.text(ci, font, Vector2(x0 + 32, cr.position.y + 270), "ARSENAL", 20, CYAN, 0, 5)
@@ -1253,8 +1254,8 @@ func _note_bots() -> void:
 			for row in BOTS: if row[0] == k: nm = row[1]
 			var msg := ("BOT FILE + %s (PAUSE MENU)" % nm) if ux and nm != "" else "BOT FILE: TIPS ADDED (PAUSE MENU)"
 			if O237.on() and Teach.hard_fight():   # open237: mid story fight, the note waits for a calm moment
-				Teach.request("botfile:" + k, func(): Game.hud.toast_small(msg, CYAN), { prio = 3, ttl = 600.0, dur = 2.5, talk_ok = true, persist = false })
-			else: Game.hud.toast_small(msg, CYAN)
+				Teach.request("botfile:" + k, func(): F290.botfile_tick(); Game.hud.toast_small(msg, CYAN), { prio = 3, ttl = 600.0, dur = 2.5, talk_ok = true, persist = false })
+			else: F290.botfile_tick(); Game.hud.toast_small(msg, CYAN)
 
 func _moves_test() -> void:
 	open_pause(); _open_moves()
