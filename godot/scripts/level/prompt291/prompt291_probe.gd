@@ -38,7 +38,7 @@ func _giz() -> Node:
 func _ray(a: Vector3, b: Vector3, ex: Array = []) -> Dictionary:
 	var q := PhysicsRayQueryParameters3D.create(a, b)
 	q.exclude = ex
-	q.collision_mask = 0xFFFFFFFF & ~P291.ZONE     # (invisible edge guards are no wall to the eye)
+	q.collision_mask = 0xFFFFFFFF & ~P291.ZONE & ~P291.GUARD     # (invisible edge / railing guards are no wall to the eye)
 	return Game.player.get_world_3d().direct_space_state.intersect_ray(q)
 
 ## floors (y) under xz between y_hi and y_lo, top first
