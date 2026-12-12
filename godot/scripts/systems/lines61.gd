@@ -133,7 +133,8 @@ func _resolve(category: String, ctx: Dictionary) -> String:
 		"arrive": return "arrive_" + area
 		"idle":
 			var ak := "idle_" + area   # area flavour only while it has an exchange not yet used this session
-			if man.has(ak) and randf() < 0.6 and (used.get(ak, []) as Array).size() < (man[ak] as Array).size(): return ak
+			if man.has(ak) and randf() < 0.6 and (used.get(ak, []) as Array).size() < (man[ak] as Array).size() \
+					and preload("res://scripts/level/truth302/truth302.gd").has_true(man[ak]): return ak   # truth302: not an area line that is no longer true
 			return "idle"
 		"collect": return "collect_" + str(ctx.get("kind", "washer"))
 		"move": return "move_" + str(ctx.get("move", ""))
