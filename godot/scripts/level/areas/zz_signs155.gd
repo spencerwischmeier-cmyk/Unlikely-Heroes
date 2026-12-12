@@ -125,6 +125,7 @@ static func _billboard_plate(l: Label3D) -> void:
 		var mi := MeshInstance3D.new(); mi.mesh = q; mi.material_override = _rim_mat if pass_i == 0 else _plate_mat
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.name = "Plate155"
 		l.add_child(mi)
+		preload("res://scripts/level/sort335/sort335.gd").prompt(l, mi, pass_i == 0)   # sort335: sorting offsets, not priorities
 
 ## ---- plaza notice board: the heading sat on top of the pinned notes
 static func _notices(l: Label3D) -> void:
