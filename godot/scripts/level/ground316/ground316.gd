@@ -11,7 +11,7 @@ extends Node
 ## collision, the clutter's own colliders left out), when the miss is 1.5 cm-40 cm up or 4 cm-40 cm down. The
 ## multimesh instance and its "xfs" record (systems/liberation.gd tidies from it) move together. Rubble, the stall
 ## wreck and the tipped luggage carts are left: they are meant to lie broken into the deck.
-## PC only (phones unroll these multimeshes into batches). `--no-ground316` leaves it all out; `--ground316-log` prints
+## PC only at first; ground321 turned it on for phones too (sync_batcher keeps the phone batcher's watch record right). `--no-ground316` leaves it all out; `--ground316-log` prints
 ## each move.
 const Device := preload("res://scripts/device.gd")
 const KINDS := ["Chaos_cone", "Chaos_suitcase_teal", "Chaos_suitcase_coral", "Chaos_suitcase_mustard", "Chaos_duffel",
@@ -24,7 +24,15 @@ var moved := 0
 var _low := {}   # mesh -> its vertices
 
 static func on() -> bool:
-	return not OS.get_cmdline_user_args().has("--no-ground316") and not Device.phone()
+	var a := OS.get_cmdline_user_args()
+	return not a.has("--no-ground316") and (not Device.phone() or not a.has("--no-ground321"))   # ground321: phones too
+
+## the phone batcher watched instance 0 of each multimesh it will unroll and drops one that moved: tell it the new pose
+static func sync_batcher(mi: MultiMeshInstance3D) -> void:
+	var b: Node = Game.main.get_node_or_null("ZzzBatcher") if Game.main else null
+	if b == null or not ("cands" in b): return
+	for c in b.cands:
+		if c.size() == 4 and c[0] == mi: c[3] = mi.multimesh.get_instance_transform(0)
 
 static func build(L) -> void:
 	var n := new(); n.name = "Ground316"; L.add_child(n)
@@ -41,7 +49,7 @@ func _physics_process(_dt: float) -> void:
 	for n in L.get_children():
 		if not String(n.name).begins_with("Chaos_"): continue
 		for c in n.get_children():
-			if c is MultiMeshInstance3D and KINDS.has(String(c.name)): mmis.append(c)
+			if c is MultiMeshInstance3D and (KINDS.has(String(c.name)) or (c.name == &"Chaos_kit_barrel" and not OS.get_cmdline_user_args().has("--no-ground321"))): mmis.append(c)   # ground321: + kit barrels (2 cm up)
 			elif c is CollisionObject3D: ex.append((c as CollisionObject3D).get_rid())
 	var space := L.get_world_3d().direct_space_state
 	var q := PhysicsRayQueryParameters3D.new(); q.exclude = ex; q.collide_with_areas = false
@@ -71,6 +79,7 @@ func _physics_process(_dt: float) -> void:
 				if i < xfs.size(): xfs[i] = xf
 				moved += 1
 				if log_on: print("[ground316] %s/%s#%d %s %+.3f" % [mi.get_parent().name, mi.name, i, str(w.origin.snapped(Vector3.ONE * 0.01)), d])
+		sync_batcher(mi)
 	if log_on: print("[ground316] set down %d clutter pieces" % moved)
 
 func _verts(m: Mesh) -> PackedVector3Array:
