@@ -107,7 +107,7 @@ static func _mat(gi: GeometryInstance3D) -> Material:
 	if gi.material_override: return gi.material_override
 	if gi is MeshInstance3D and (gi as MeshInstance3D).mesh:
 		var mi := gi as MeshInstance3D
-		if mi.get_surface_override_material(0): return mi.get_surface_override_material(0)
+		if mi.get_surface_override_material_count() > 0 and mi.get_surface_override_material(0): return mi.get_surface_override_material(0)
 		if mi.mesh.get_surface_count() > 0: return mi.mesh.surface_get_material(0)
 	return null
 

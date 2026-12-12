@@ -202,6 +202,8 @@ func _swing_test() -> int:
 				var xz := Vector3(hp.x + cos(ang) * dd, 0, hp.z + sin(ang) * dd)
 				var fl := _floor(Vector3(xz.x, hp.y - 1.3, xz.z), 40.0)
 				if fl == Vector3.INF or hp.y - fl.y < 1.6 or hp.y - fl.y > 22.0 or fl.distance_to(hp) > 15.0: continue
+				# swing232 deliberately does not offer hook 5 from the cable-car station side (east of it): sample the other approaches
+				if hi == 5 and not preload("res://scripts/level/swing232/swing232.gd").off and fl.x > hp.x + 1.5: continue
 				var yaw := atan2(hp.x - xz.x, hp.z - xz.z)
 				pl.riding = false; pl.swing_hook = null
 				pl.global_position = fl + Vector3(0, 0.05, 0); pl.velocity = Vector3.ZERO; pl.face_yaw = yaw; Game.cam.yaw = yaw
