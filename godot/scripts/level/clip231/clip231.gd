@@ -15,6 +15,7 @@ extends Node
 ## `--clip231-log` prints what moved and how many cells were blocked per layer.
 
 const P289 := preload("res://scripts/level/perf289/perf289.gd")
+const M319 := preload("res://scripts/level/mem319/mem319.gd")
 var _a := OS.get_cmdline_user_args()
 var t := 0.0
 var stage := 0
@@ -229,7 +230,7 @@ func _scan_step(until: int) -> bool:
 		if mesh == null or _skip(g, mesh): continue
 		var f: PackedVector3Array = _faces.get(mesh, PackedVector3Array())
 		if f.is_empty():
-			f = mesh.get_faces(); _faces[mesh] = f
+			f = M319.faces(mesh) if M319.ON else mesh.get_faces(); _faces[mesh] = f   # mem319: get_faces() kept a TriangleMesh in every mesh
 		if f.size() < 3: continue
 		var lab: AABB = mesh.get_aabb()
 		for xf: Transform3D in xfs:

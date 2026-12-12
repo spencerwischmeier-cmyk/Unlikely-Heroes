@@ -164,6 +164,7 @@ static func make(kind: String, parent: Node, pos: Vector3, yaw: float, rng: Rand
 static func _knock(parent: Node, pos: Vector3, yaw: float, rng: RandomNumberGenerator, sub: String) -> Dictionary:
 	if sub == "": sub = ["can_red", "can_blue", "bucket", "bucket_o", "crate_g", "cone", "scrap", "pipe", "gear", "bottle"][rng.randi() % 10]
 	var km := knock_mesh(sub)
+	km[1] = preload("res://scripts/level/ground321/ground321.gd").half(sub, km[1])   # ground321: scrap and bottle sat off their floor
 	var n := _root(parent, pos + Vector3(0, km[1], 0), yaw, "React_" + sub)
 	_mi(n, km[0])
 	var upright: bool = sub in ["can_red", "can_blue", "bucket", "bucket_o", "crate", "crate_g", "cone", "bottle"]

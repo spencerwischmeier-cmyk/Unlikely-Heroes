@@ -40,6 +40,7 @@ var _todo: Array = []
 var _t0 := 0
 var _vp: SubViewport
 var _w307 := 0
+var _w307_us := 0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -58,7 +59,9 @@ func _run() -> void:
 		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	for p in _todo:
 		if ResourceLoader.load_threaded_get_status(p) == ResourceLoader.THREAD_LOAD_LOADED: _scenes[p] = ResourceLoader.load_threaded_get(p)
+	var tb := Time.get_ticks_usec()
 	_build()
+	if _log: print("[spawn304] warm view build: %.1f ms on the main thread (warm307's part %.1f ms)" % [(Time.get_ticks_usec() - tb) / 1000.0, _w307_us / 1000.0])
 	for i in 4:
 		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	if _log: print("[spawn304] warm: %d models drawn off screen, %d ms after the level build" % [_scenes.size(), Time.get_ticks_msec() - _t0])
@@ -96,7 +99,9 @@ func _build() -> void:
 	mats.append(rivet)
 	var steel := StandardMaterial3D.new(); steel.albedo_color = Color(0.22, 0.23, 0.25); steel.metallic = 0.8; steel.roughness = 0.4
 	mats.append(steel)
-	_w307 = preload("res://scripts/level/warm307/warm307.gd").add(root)   # warm307: the effects' looks in the same view
+	var tw := Time.get_ticks_usec()
+	_w307 = preload("res://scripts/level/warm307/warm307.gd").add(root)
+	_w307_us = Time.get_ticks_usec() - tw   # warm307: the effects' looks in the same view
 	var meshes: Array = [SphereMesh.new(), CylinderMesh.new(), BoxMesh.new(), TorusMesh.new()]
 	var y := 2.0
 	for mt in mats:

@@ -49,6 +49,8 @@ var no_mem104 := OS.get_cmdline_user_args().has("--no-mem104")
 const MM_MAX_VERTS := 150000     # instances x vertices of one multimesh
 var mm_budget := 2500000         # vertices unrolled in all (phone memory)
 var unroll := false
+const D309 := preload("res://scripts/level/draw309/draw309.gd")
+var pc309: bool = D309.pc_merge()
 var mm_verts := 0
 const WATCH_T := 1.2
 const SLICE_US := 4000
@@ -100,7 +102,7 @@ func _why() -> void:
 		else:
 			var a: Node = mi.get_parent()
 			while a != Game.level and a != null:
-				if a.get_script() != null and not (unroll and _life_ok(a)): r = "scripted parent " + String(a.name); break
+				if a.get_script() != null and not ((unroll or pc309) and _life_ok(a)): r = "scripted parent " + String(a.name); break
 				a = a.get_parent()
 			if r == "?":
 				a = mi
@@ -155,7 +157,7 @@ const SKIP_NAMES := ["skyworld", "chaos", "panic", "crowd", "porch_chair", "aren
 func _collect(n: Node, referenced: Dictionary, _unused: bool) -> void:
 	for c in n.get_children():
 		if referenced.has(c) or not _meta_ok(c): continue
-		if c.get_script() != null and not (unroll and _life_ok(c)): continue
+		if c.get_script() != null and not ((unroll or pc309) and _life_ok(c)): continue   # draw309: PC too
 		if c is AnimatableBody3D or c is RigidBody3D or c is CharacterBody3D or c is Skeleton3D: continue
 		if c is CanvasItem or c is AnimationMixer or c is GPUParticles3D or c is CPUParticles3D: continue
 		var nm := String(c.name).to_lower()
@@ -163,8 +165,8 @@ func _collect(n: Node, referenced: Dictionary, _unused: bool) -> void:
 		for k in SKIP_NAMES: if nm.contains(k): skip = true; break
 		if skip: continue
 		if c is Node3D and not (c as Node3D).visible: continue
-		if c is MeshInstance3D and _mergeable(c as MeshInstance3D): cands.append([c, (c as Node3D).global_transform, 0])
-		if c.get_child_count() > 0: _collect(c, referenced, false)
+		if c is MeshInstance3D and _mergeable(c as MeshInstance3D) and not (pc309 and not unroll and D309.keep(c, _unused or D309.shader_piece(c))): cands.append([c, (c as Node3D).global_transform, 0])
+		if c.get_child_count() > 0: _collect(c, referenced, _unused or (pc309 and not unroll and c.get_script() != null))   # draw309: (under a life node)
 
 ## no notes, or (phones) only the box size the web build stores as a note in place of the shader value
 func _meta_ok(n: Node) -> bool:
@@ -190,7 +192,7 @@ func _mergeable(mi: MeshInstance3D) -> bool:
 	if mi.material_overlay != null or mi.visibility_range_begin > 0.0: return false
 	for s in mi.mesh.get_surface_count():
 		var m := mi.get_active_material(s)
-		if unroll and _world_shader(m):
+		if (unroll or pc309) and _world_shader(m):   # draw309: PC too
 			if mi.mesh is ArrayMesh and (mi.mesh as ArrayMesh).surface_get_primitive_type(s) != Mesh.PRIMITIVE_TRIANGLES: return false
 			continue
 		if not (m is StandardMaterial3D): return false

@@ -22,6 +22,7 @@ const Mix53 := preload("res://scripts/mix53.gd")
 const S219 := preload("res://scripts/level/stack219/stack219.gd")   # stack219: story lines on their trigger
 const T302 := preload("res://scripts/level/truth302/truth302.gd")   # truth302: a line that is no longer true is not said
 const V282 := preload("res://scripts/level/vo282/vo282.gd")   # vo282: per-line voice trims
+const S322 := preload("res://scripts/level/subs322/subs322.gd")   # subs322: reading time before the next queued line
 const V176 := preload("res://scripts/level/voice176/voice176.gd")   # voice176: one budget for all voice lines (pacing, mission hold, Vesk gain, ducking)
 const DIR := "res://audio/sfx/"
 const MUSIC_DIR := "res://audio/music/"
@@ -592,7 +593,9 @@ func voice(id: String, interrupt := false) -> float:
 	var secs := (load(path) as AudioStream).get_length()
 	if not V176.line_ok(id, interrupt, secs): return 0.0   # voice176: dropped (low priority and too soon / busy, or a mission line during a fight)
 	_ensure_voice()
-	if interrupt or not voice_player.playing or S219.cut_bark(id): _voice_now(id)   # stack219: a story line cuts a bark that just began
+	var g322 := S322.read_gap() if S322.on and not interrupt and not voice_player.playing else 0.0   # subs322: the line on screen is read first
+	if g322 > 0.0: voice_queue.append(id); S219.queued(id); hold_voice(g322)
+	elif interrupt or not voice_player.playing or S219.cut_bark(id): _voice_now(id)   # stack219: a story line cuts a bark that just began
 	else: voice_queue.append(id); S219.queued(id)
 	return secs
 
@@ -622,6 +625,9 @@ func _ensure_voice() -> void:
 	voice_player = AudioStreamPlayer.new(); voice_player.bus = "Voice"; add_child(voice_player)
 	voice_player.finished.connect(func():
 		if _play_hold(): return
+		if not voice_queue.is_empty() and S322.on:   # subs322: the line on screen gets its reading time first
+			var g := S322.read_gap()
+			if g > 0.0: hold_voice(g); return
 		if not voice_queue.is_empty(): _voice_now(voice_queue.pop_front()))
 
 ## Someone else has the floor on another player (Grudd's yard loudspeaker PA, level/yard/yard_life.gd): for `sec`

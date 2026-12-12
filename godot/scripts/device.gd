@@ -29,7 +29,7 @@ static func phone() -> bool:
 
 ## the WebGL / phone builds (anything that isn't the full PC renderer)
 static func lite() -> bool:
-	return tier() != "pc" or RenderingServer.get_current_rendering_method() == "gl_compatibility"
+	return tier() != "pc" or (RenderingServer.get_current_rendering_method() == "gl_compatibility" and not OS.get_cmdline_user_args().has("--draw309-pc"))   # draw309: measuring the PC level under GL compat (xvfb)
 
 ## true when on-screen touch controls should show from the start
 static func touch() -> bool:

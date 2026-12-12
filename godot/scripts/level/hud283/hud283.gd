@@ -15,6 +15,7 @@ extends Node
 ## No new HUD elements; boss bar unchanged; no enemy health bars. `--no-hud283` turns it all off.
 static var ON := not OS.get_cmdline_user_args().has("--no-hud283")
 const OBJ_DROP := 7.0
+static var D317_ON: bool = not OS.get_cmdline_user_args().has("--no-display317")
 var _base_top := -1.0
 var _fr: Node = null
 var _dp: Node = null
@@ -40,6 +41,12 @@ func _process(dt: float) -> void:
 	var want: float = 8.0 + 128.0 * S - 14.0 * S + OBJ_DROP
 	if absf(h.objective.offset_top - want) > 0.01:
 		var hgt: float = h.objective.offset_bottom - h.objective.offset_top
+		# display317: hud93's layout pass (every 0.5 s) moves only the top edge back, so measuring the height each time
+		# grew the box by OBJ_DROP per pass, without end (it drew the same; its rect was thousands of px tall after an hour).
+		# The height as first seen is kept. `--no-display317` = as before.
+		if D317_ON:
+			if not h.objective.has_meta("d317_h"): h.objective.set_meta("d317_h", hgt)
+			hgt = float(h.objective.get_meta("d317_h"))
 		h.objective.offset_top = want; h.objective.offset_bottom = want + hgt
 	# 4. a new objective waits for the area report
 	if h.res_t > 0.0 and h.obj_t < 0.35 and h.obj_text != "":

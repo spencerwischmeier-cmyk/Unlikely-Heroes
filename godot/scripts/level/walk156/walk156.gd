@@ -14,6 +14,7 @@ extends Node
 ## Cost: a few dozen boxes, built once, one frame after the late files.
 
 const Walk154 := preload("res://scripts/level/walk154/walk154.gd")
+const M319 := preload("res://scripts/level/mem319/mem319.gd")
 const DEPOT := Rect2(56.0, 8.0, 86.0, 50.0)
 const KEYS := ["D_freighter", "D_jib_crane", "jib_crane", "dock_crane", "fuel_tanks", "spice_stall", "tea_house", "container"]
 const BERTH := Rect2(120.0, 20.0, 60.0, 30.0)
@@ -85,7 +86,7 @@ func _apply() -> void:
 	done = true
 
 func _tops(L: Node, sp: PhysicsDirectSpaceState3D, m: MeshInstance3D, block: bool, _high_ok: bool) -> void:
-	var f: PackedVector3Array = m.mesh.get_faces()
+	var f: PackedVector3Array = M319.faces(m.mesh) if M319.ON else m.mesh.get_faces()   # mem319: get_faces() kept a TriangleMesh in the mesh
 	if f.size() < 3 or f.size() > 60000: return
 	var xf := m.global_transform
 	var lv := {}      # key -> Array of {lo, hi, a, ya}
