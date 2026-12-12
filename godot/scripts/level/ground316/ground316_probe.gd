@@ -143,6 +143,26 @@ func _run() -> void:
 	var st := PhysicsServer3D.space_get_direct_state(space)
 	st_big = PhysicsServer3D.space_get_direct_state(space_big)
 	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--ground316-under="):   # debug: gap under every flat (PlaneMesh) instance of nodes named <prefix>*
+			var pre := a.get_slice("=", 1); var hist := {}; var nn := 0
+			for i in obs.size():
+				var o: Array = obs[i]
+				if not (o[1] is PlaneMesh) or not String((o[0] as Node).name).begins_with(pre): continue
+				var x: Transform3D = o[2]
+				var q := PhysicsRayQueryParameters3D.new(); q.hit_back_faces = true
+				q.from = x.origin + Vector3(0, 0.001, 0); q.to = x.origin - Vector3(0, 2.0, 0)
+				var gap = null
+				for kk in 16:
+					var hh := st.intersect_ray(q)
+					if hh.is_empty(): break
+					var idx: Array = bodies.get(hh.rid, [])
+					var oi: int = idx[hh.shape] if hh.shape >= 0 and hh.shape < idx.size() else -1
+					if oi >= 0 and not (obs[oi][1] is PlaneMesh) and (hh.normal as Vector3).y > 0.3: gap = x.origin.y - (hh.position as Vector3).y; break
+					q.from = (hh.position as Vector3) - Vector3(0, 0.0002, 0)
+				var k := "none" if gap == null else "%.2f" % snappedf(float(gap), 0.01)
+				hist[k] = int(hist.get(k, 0)) + 1; nn += 1
+			var ks := hist.keys(); ks.sort()
+			print("[ground316 under] %s: %d flats; gap histogram %s" % [pre, nn, str(ks.map(func(k): return "%s:%d" % [k, hist[k]]))])
 		if a.begins_with("--ground316-who="):   # debug: every drawn thing whose box holds the point
 			var v := a.get_slice("=", 1).split(","); var p := Vector3(float(v[0]), float(v[1]), float(v[2]))
 			for g in L.find_children("*", "GeometryInstance3D", true, false):
@@ -285,7 +305,7 @@ func _classify(gaps: Array) -> Dictionary:
 
 func _add_obs(n: Node, m: Mesh, x: Transform3D, inst: int, key: String) -> void:
 	var ab := x * m.get_aabb()
-	if ab.size.length() > 3000.0 or ab.size.length() < 0.02: return
+	if ab.size.length() > 400.0 or ab.size.length() < 0.02: return   # (the far backdrop would spread over thousands of cells: Jolt caps bodies at 10240)
 	var i := obs.size()
 	obs.append([n, m, x, ab, inst, key])
 	var a := (Vector2(ab.position.x, ab.position.z) / CELL).floor(); var b := (Vector2(ab.end.x, ab.end.z) / CELL).floor()
