@@ -235,8 +235,8 @@ func _physics_process(_dt: float) -> void:
 	if stills != "" and old[1] and cur.cat != "bot 1.5 m":
 		var ho := _ray(mz, mz + dl * 150.0, 5)
 		var so: Vector3 = ho.position if ho else mz + dl * 150.0
-		if mz.distance_to(so) < 3.5 and not stills_cats.has(c + str(int(pl.x / 8))) and st + stills_cats.size() - st < 99:
-			stills_cats[c + str(int(pl.x / 8))] = true
+		if mz.distance_to(so) < 8.0 and not stills_cats.has(c + str(int(pl.x / 4)) + str(int(pl.z / 4))) and st + stills_cats.size() - st < 99:
+			stills_cats[c + str(int(pl.x / 4)) + str(int(pl.z / 4))] = true
 			cur.dbg = { mz = mz, so = so, o = r.origin, pt = r.point }
 
 func _shot(o: Vector3, d: Vector3, p: Vector3, coll) -> Array:
