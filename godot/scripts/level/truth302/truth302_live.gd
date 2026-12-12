@@ -14,7 +14,9 @@ func _enter_tree() -> void:
 		if a.begins_with("--truth302-demo="): _demo.call_deferred(a.get_slice("=", 1))
 
 func _demo(mode: String) -> void:
-	await get_tree().create_timer(2.5).timeout
+	print("[truth302] demo ", mode)
+	await get_tree().create_timer(4.0, true, false, true).timeout
+	print("[truth302] demo go")
 	var T := preload("res://scripts/level/truth302/truth302.gd")
 	if mode == "rebind":
 		var P := preload("res://scripts/pc_settings.gd")
@@ -24,3 +26,9 @@ func _demo(mode: String) -> void:
 	Game.objective_set.emit("demo", "Find Dodger on top of the scrap pile (WASD to run, Space to jump)")
 	var how := T.kb("Step out of the ring, or swing first (F): the wrench sends it back at its friends.")
 	Game.hud.toast("RED RING = BOOM", how, Color(1.0, 0.45, 0.3), 30.0)
+	Game.hud._subtitle("", "dodger", T.kb("Run: (WASD to run, Space to jump). Swing: (F to swing). ") + how)
+	Game.hud.sub_t = 60.0
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--truth302-png="):
+			for i in 40: await get_tree().process_frame
+			get_viewport().get_texture().get_image().save_png(a.get_slice("=", 1)); print("[truth302] saved ", a.get_slice("=", 1)); get_tree().quit()
