@@ -52,7 +52,8 @@ static func _added(n: Node) -> void:
 ## Continue: the level's one-off builders (floor dressing, react44 / react73 props, event78 set dressing, hazards, sign
 ## mounts) wait for their first physics frames, and the title pauses the tree, so all of them ran in the first physics
 ## tick after the press (~0.3-0.4 s on the cloud box) while the title faded and the world popped in behind it.
-## hold_title(): the title stays up (input locked) until they are done, then fades as before. Capped at HOLD_MAX s.
+## hold_title(): the title stays up until they are done, then fades as before. Capped at HOLD_MAX s; a cutscene
+## that starts meanwhile (save207 resuming a cut-off one) ends the hold at once. Input is not touched (as before).
 const HOLD_MAX := 2.0
 const HOLD_MIN_TICKS := 6
 const BUILDERS := ["res://scripts/level/ground/ground.gd", "res://scripts/level/react/react44.gd",
@@ -74,11 +75,13 @@ static func hold_title(menus: Node, fade: Callable) -> void:
 	var tree := menus.get_tree()
 	var t0 := Time.get_ticks_msec()
 	var f0 := Engine.get_physics_frames()
-	Game.input_locked = true
 	while true:
 		await tree.physics_frame
 		if not is_instance_valid(menus) or not menus.is_inside_tree(): return
-		if str(menus.get("state")) != "": return   # (back on the title / paused: leave it)
+		if str(menus.get("state")) == "title": return   # (back on the title: it is showing again, leave it)
+		if str(menus.get("state")) != "": break   # (pause opened meanwhile: the title goes as before)
+		var cs: Node = Game.main.get_node_or_null("Cutscenes") if Game.main else null
+		if cs and str(cs.get("playing")) not in ["", "<null>"]: break   # a cut-off cutscene resumes (save207): show it, don't cover it
 		var left := _builders_done(Game.level)
 		var ticks := Engine.get_physics_frames() - f0
 		if ticks >= HOLD_MIN_TICKS and left.is_empty(): break
@@ -86,5 +89,4 @@ static func hold_title(menus: Node, fade: Callable) -> void:
 			if hold_log: print("[boot299] title hold cap: still building %s" % str(left))
 			break
 	if hold_log: print("[boot299] title held %d ms, %d physics ticks" % [Time.get_ticks_msec() - t0, Engine.get_physics_frames() - f0])
-	Game.input_locked = false
 	fade.call()
