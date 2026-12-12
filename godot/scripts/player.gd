@@ -348,7 +348,7 @@ func _physics_process(dt: float) -> void:
 	var jump_held := Input.is_action_pressed("jump")
 	var jp := I292.pressed("jump")
 	if jp: jump_buf = 0.14
-	jump_buf -= dt
+	if vault_dur <= 0.0 or preload("res://scripts/level/jump333/jump333.gd").off: jump_buf -= dt   # jump333: a press during a vault is kept for its landing
 	if not I292.off:
 		dash_buf -= dt
 		if I292.pressed("dash"): dash_buf = 0.15
@@ -470,14 +470,14 @@ func _physics_process(dt: float) -> void:
 			else:
 				velocity.y = JUMP; long_jump = false; Snd.play("jump", -4)
 				if not _no_perfect_land and grounded_jump_ok(): _perfect_landing()
-		elif jumps < 2 and not I292.land_soon(self):
+		elif jumps < 2 and not preload("res://scripts/level/jump333/jump333.gd").land_soon(self):   # jump333: (input292's, plus a landing inside the jump buffer)
 			jump_buf = 0.0; velocity.y = BOOST; jumps = 2; jet_t = 0.35; jump_cut = true; long_jump = false
 			if Vector2(velocity.x, velocity.z).length() > 3.0 and aim_hold <= 0.0: flip_t = 0.42
 			Snd.play("double_jump", -3)
 		elif not _no_wall_kick and wall_t > 0.0 and slam == 0:
 			_wall_kick()
 	jump_age += dt
-	if not jump_held and not jump_cut and jump_age > 0.09 and not grounded and velocity.y > 0.0 and jumps == 1 and not long_jump:
+	if not jump_held and not jump_cut and jump_age > preload("res://scripts/level/jump333/jump333.gd").cut_age() and not grounded and velocity.y > 0.0 and jumps == 1 and not long_jump:
 		velocity.y *= 0.55; jump_cut = true
 	jet_t -= dt
 	preload("res://scripts/level/hints215/hints215.gd").air(self)   # hints215: first-time double jump / glide cards
@@ -1101,7 +1101,7 @@ func _step_rail(dt: float) -> void:
 			off -= tan * off.dot(tan)
 			vis_off = (vis_off + off).limit_length(1.6)
 	velocity = tan * rail_dir * rail_speed
-	grounded = true; jumps = 0; coyote = 0.12
+	grounded = true; jumps = 0; coyote = preload("res://scripts/level/jump333/jump333.gd").rail_coyote()   # jump333: 0.15 like the ground
 	if Vector2(velocity.x, velocity.z).length() > 2.0:
 		# camera polish: you can look around on a rail; it swings back behind the ride after a short idle
 		var idle_k: float = clampf((cam.look_idle - 0.5) / 0.8, 0.0, 1.0) if cam.get("polish") else 1.0
