@@ -116,6 +116,7 @@ static func _build(L: Node) -> void:
 			if big < 1.0 or bx.size.y < 0.5 or big > MAX_D or not _in(rects, bx.get_center()): continue     # (no grass tufts, flowers, decals)
 			_units.append({ ms = [], mm = [{ n = mmi, i = i, xf = xf, g = g }], lb = [], box = bx, c = bx.get_center(), name = "c220mm:" + String(mmi.name), key = hash("%d:%d" % [mmi.get_instance_id(), i]) })
 			stats.mm += 1
+	preload("res://scripts/level/cam293/cam293.gd").stack_mm(_units, MAX_D * 0.5)     # cam293: touching bales of one multimesh are one unit (a stack)
 	var groups := {}
 	for n in L.find_children("*", "MeshInstance3D", true, false):
 		if _units.size() + groups.size() >= MAX_UNITS: break

@@ -5,6 +5,8 @@ extends Node
 ##   - the clip speed tracks the ground speed (walking clips) and walkers do not play in lockstep
 ##   - the pose layer works: its axes were found, a head turn really turns the head toward the side asked, at most mod_max run
 ##   - people standing near Vesk glance at him
+## head314 test-only options: `--life107-trace` prints every frame of the head-turn check, `--life107-stall=<ms>` makes one long
+## frame just before the turn (as under load).
 
 var D: Node3D
 var _fails := 0
@@ -139,20 +141,31 @@ func _run() -> void:
 		var sk: Skeleton3D = m.get_skeleton()
 		_check("axes: forward and up are perpendicular unit vectors", absf(m.fwd.dot(m.up)) < 0.05 and absf(m.fwd.length() - 1.0) < 0.01)
 		# a head turn toward +side must move the front of the head toward +side of the body
+		# head314: the person is held still on a frozen "idle" pose for the check. Left alone, the crowd ends a react after
+		# 1.2-3.5 s (they walk off, in a run clip that turns the body) or a threat check switches them to "cower" (a posed clip that
+		# gets no head layer, by design, look111); under load more game time passes before the check, so 1 run in 3 failed.
+		# The clip's own head motion is frozen too, so only the layer moves the head between the two readings.
+		_pin(sr)
 		m.probe = true
 		sr.gt = 999.0; sr.gv = false; sr.gn = true; sr.gy = 0.0; sr.gp = 0.0; sr.hy = 0.0; sr.hp = 0.0
-		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
-		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+		for _i in 3:
+			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+			_pin(sr)
 		var a0: float = m.probe_az
+		if OS.get_cmdline_user_args().has("--life107-trace"): print("[life107-trace] a0 f%d hy %.2f az %.2f clip %s active %s state %s d %.1f" % [Engine.get_process_frames(), sr.hy, m.probe_az, sr.clip, m.active, sr.p.state, sqrt(sr.d)])
+		for a in OS.get_cmdline_user_args(): if a.begins_with("--life107-stall="): OS.delay_msec(int(a.substr(16)))   # test only: one long frame, as under load
 		sr.gy = 0.8; sr.hy = 0.8
 		# poll a few frames (a loaded box can lag the modifier) and compare wrapped angles (+-PI seam)
 		var a1: float = a0
 		for _i in 30:
 			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+			_pin(sr)
 			a1 = m.probe_az
+			if OS.get_cmdline_user_args().has("--life107-trace"): print("[life107-trace] f%d hy %.2f gy %.2f gn %s gv %s gt %.1f az %.2f clip %s pos %.2f active %s asleep %s state %s d %.1f mods %d" % [Engine.get_process_frames(), sr.hy, sr.gy, sr.gn, sr.gv, sr.gt, m.probe_az, sr.clip, sr.ap.current_animation_position if sr.ap else -1.0, m.active, sr.get("asleep"), sr.p.state, sqrt(sr.d), D.n_mod])
 			if wrapf(a1 - a0, -PI, PI) > 0.2: break
 		print("[life107-test] head azimuth %.2f -> %.2f" % [a0, a1])
 		_check("a head turn moves the head toward the side asked (%.2f -> %.2f)" % [a0, a1], wrapf(a1 - a0, -PI, PI) > 0.2)
+		_unpin(sr)
 		# glance at Vesk: put him to one side and close, wait for the gaze to pick him
 		sr.gt = 0.0; sr.gn = false
 		var n: Node3D = sr.n
@@ -173,3 +186,19 @@ func _run() -> void:
 
 func REFS_HAS(r: Dictionary) -> bool:
 	return r.p.state == "walk" and D.REFS.has(r.p.anim)
+
+## head314: hold a crowd person standing on a frozen "idle" pose (a pose-layer clip): no react timeout, no threat switch to "cower"
+func _pin(r: Dictionary) -> void:
+	var p = r.p
+	if p != null:
+		p.state = "react"; p.t = 999.0; p.threat_t = 999.0; p.flee_from = Vector3.ZERO; p.anim = "idle"
+	var ap: AnimationPlayer = r.ap
+	if ap == null or not ap.has_animation("idle"): return
+	if String(ap.current_animation) != "idle" or ap.is_playing():
+		if String(ap.current_animation) != "idle": ap.play("idle", 0.0)
+		ap.seek(0.5, true); ap.pause()
+
+func _unpin(r: Dictionary) -> void:
+	var p = r.p
+	if p != null: p.t = 0.5; p.threat_t = 0.0
+	if r.ap != null and r.ap.has_animation("idle"): r.ap.play("idle")
