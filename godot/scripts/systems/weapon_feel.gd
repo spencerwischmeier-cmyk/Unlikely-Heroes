@@ -23,6 +23,7 @@ const I101 := preload("res://scripts/level/inter101/inter101.gd")   # inter101: 
 const W138 := preload("res://scripts/level/weapon138/weapon138.gd")   # weapon138: gun spring, bolt head glow, impact pops
 const R167 := preload("res://scripts/level/react167/react167.gd")
 const I91 := preload("res://scripts/level/inter91/inter91.gd")   # inter91: shots that hit the world answer back
+const A297 := preload("res://scripts/level/aim297/aim297.gd")   # aim297: the flash stays on the gun when the bolt starts elsewhere
 const S218 := preload("res://scripts/level/splash218/splash218.gd")
 
 var on := not OS.get_cmdline_user_args().has("--no-weapon-feel")
@@ -150,6 +151,8 @@ func _paint_flash(f: Dictionary, c: Color, gold: bool, vent: bool) -> void:
 ## A shot went out. `kind` is "" for a normal shot, "vent" for a Vent Lance, "locked" for a Hive Lock volley.
 func on_fire(id: String, muzzle: Vector3, dir: Vector3, lv: int, kind := "", proj: Node3D = null) -> void:
 	if not on: return
+	var bolt_start := muzzle
+	if A297.ON and A297.shifted > 0.001 and A297.gun != Vector3.ZERO: muzzle = A297.gun   # aim297: flash, light and sparks on the gun
 	var gold := lv >= 5
 	var vent := kind == "vent"
 	var c: Color = combat.weapon_color(id)
@@ -172,7 +175,15 @@ func on_fire(id: String, muzzle: Vector3, dir: Vector3, lv: int, kind := "", pro
 		flash_light.light_energy = (3.0 if vent else 1.6) * (0.8 + 0.1 * lv); flash_light.omni_range = 3.0 + size * 2.0
 		flash_light_t = 0.07
 	# trail on the projectile
-	if proj: trail(proj, "lance" if vent else "bolt", lv)
+	if proj:
+		trail(proj, "lance" if vent else "bolt", lv)
+		if bolt_start.distance_to(muzzle) > 0.5 and proj.get_child_count() > 0:   # aim297: the trail grows in from the bolt's start
+			var tr: Node3D = proj.get_child(0) as Node3D
+			if tr:
+				var sc := tr.scale; var ps := tr.position
+				tr.scale = Vector3(sc.x, sc.y * 0.05, sc.z); tr.position = ps * 0.05
+				var tw := tr.create_tween().set_parallel(true)
+				tw.tween_property(tr, "scale", sc, 0.08); tw.tween_property(tr, "position", ps, 0.08)
 	# recoil: the camera kicks (the arm reads combat.fire_kick itself)
 	var cam = Game.player.get("cam") if Game.player else null
 	if cam and "kick" in cam:

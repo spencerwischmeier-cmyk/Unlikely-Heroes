@@ -91,6 +91,31 @@ func _build_cases() -> void:
 					var e2: Vector3 = wp + Vector3(0, 1.4, 0)
 					var h3 := _ray(e2, e2 + dd.normalized() * 60.0, 1)
 					cases.append({ cat = "hug", pos = wp, T = h3.position if h3 else e2 + dd.normalized() * 60.0 })
+		# flat: pressed against a wall (facing it, along it, back to it), 0.4 m off; thin walls (< 0.6 m) are used first.
+		# Spots: the anchor and 7 random floor spots within 7 m of it.
+		for si in 8:
+			var sp: Vector3 = g
+			if si > 0:
+				var q0: Vector3 = g + Vector3(rng.randf_range(-7, 7), 3.0, rng.randf_range(-7, 7))
+				var fl := _ray(q0, q0 + Vector3(0, -6, 0), 1)
+				if not fl or absf((fl.normal as Vector3).y) < 0.9: continue
+				sp = (fl.position as Vector3) + Vector3(0, 0.05, 0)
+			for k in 8:
+				var a := TAU * k / 8.0
+				var o1: Vector3 = sp + Vector3(0, 1.0, 0)
+				var hf := _ray(o1, o1 + Vector3(sin(a), 0, cos(a)) * 1.6, 1)
+				if not hf or absf((hf.normal as Vector3).y) > 0.3: continue
+				var nf: Vector3 = hf.normal; nf.y = 0; nf = nf.normalized()
+				var wpf: Vector3 = (hf.position as Vector3) - Vector3(0, 1.0, 0) + nf * 0.4
+				var far := _ray((hf.position as Vector3) - nf * 0.8, (hf.position as Vector3) + nf * 0.05, 1)
+				var thin: bool = not far.is_empty() and (far.position as Vector3).distance_to(hf.position) < 0.6
+				var tf := Vector3(-nf.z, 0, nf.x)
+				for mode in 3:
+					var dd: Vector3 = [(-nf + tf * 0.5), tf, nf][mode]
+					dd = dd.normalized(); dd.y = rng.randf_range(-0.1, 0.1)
+					var e3: Vector3 = wpf + Vector3(0, 1.4, 0)
+					var h4 := _ray(e3, e3 + dd.normalized() * 60.0, 1)
+					flats.append({ cat = "flat", pos = wpf, T = h4.position if h4 else e3 + dd.normalized() * 60.0, thin = thin })
 		# cover: a ray at knee height hits within 4 m, at head height it does not
 		for k in 8:
 			var a := TAU * (k + 0.5) / 8.0
@@ -111,6 +136,10 @@ func _build_cases() -> void:
 				var dd := Vector3(sin(yd) * 0.75, -0.65, cos(yd) * 0.75).normalized()
 				var hd := _ray(eye, eye + dd * 60.0, 1)
 				cases.append({ cat = "down", pos = g, T = hd.position if hd else eye + dd * 60.0 })
+	flats.sort_custom(func(x, y): return x.thin and not y.thin)
+	var nthin := 0
+	for fc in flats.slice(0, 20): cases.append(fc); if fc.thin: nthin += 1
+	print("[aim297] flat cases %d of %d found (%d thin walls < 0.6 m)" % [mini(20, flats.size()), flats.size(), nthin])
 	# bots at 1.5 / 4 / 10 / 25 m: stand on a clear spot at that distance
 	var bots := get_tree().get_nodes_in_group("bots")
 	for b in bots:
@@ -181,6 +210,10 @@ func _save(path: String) -> void:
 	get_viewport().get_texture().get_image().save_png(path)
 	print("[aim297] still ", path, " ", cur.cat, " shifted ", snappedf(A297.shifted, 0.01))
 
+var flats: Array = []
+var viol := 0
+var viol_flat := 0
+var checked := 0
 var stills_cats := {}
 var dbg_node: MeshInstance3D = null
 func _draw_dbg(d: Dictionary) -> void:
@@ -223,6 +256,13 @@ func _physics_process(_dt: float) -> void:
 	if dn.dot(dir) < 0.3: dn = dir
 	var nw := _shot(r.origin, dn, r.point, null)
 	nw = _shot(r.origin, dn, r.point, h.collider if h and (r.point as Vector3).distance_to(pl) < 0.05 else null)
+	# the bolt's start must not be through a wall: gun -> start crosses no layer-1 solid
+	var sw := _ray(mz, r.origin, 1)
+	checked += 1
+	if sw:
+		viol += 1
+		if cur.cat == "flat": viol_flat += 1
+		print("[aim297] THROUGH-WALL start %s mz %s origin %s hit %s" % [cur.cat, mz, r.origin, sw.position])
 	var c: String = cur.cat
 	if not rows.has(c): rows[c] = []
 	var rec := [old, nw, A297.shifted, null, dn, r.origin]
@@ -281,6 +321,7 @@ func _report() -> void:
 		tot[0] += n; tot[1] += oe; tot[2] += ne; tot[3] += sh
 	print("[aim297] total %d cases: old stops short %d, new stops short %d, shifted %d" % [tot[0], tot[1], tot[2], tot[3]])
 	print("[aim297] real fire: bolts matched to a case %d, flew within 1 deg of predicted %d, worst %.2f deg" % [fire_n, fire_ok, fire_worst])
+	print("[aim297] bolt starts through a solid (gun -> start ray hits layer 1): %d of %d cases (flat/thin-wall cases: %d of %d)" % [viol, checked, viol_flat, (rows["flat"].size() if rows.has("flat") else 0)])
 	print("[aim297] done")
 
 var fire_n := 0
