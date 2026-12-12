@@ -311,6 +311,7 @@ func _follow_up(kind: String) -> void:
 # ---------------------------------------------------------------- combo meter and shot ratings
 func _on_kill(_bot: Node, pos: Vector3, _kind: String) -> void:
 	if state != "follow" or Game.player == null: return
+	if not preload("res://scripts/level/rate305/rate305.gd").counts(_bot): return     # rate305: a self-destruct / story clean-up isn't Vesk's kill
 	combo = combo + 1 if combo_t > 0.0 else 1
 	combo_t = COMBO_TIME
 	combo_peak = maxi(combo_peak, combo)
