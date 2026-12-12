@@ -128,6 +128,7 @@ func _scan(dt: float) -> bool:
 			var hit := space.intersect_ray(ray)
 			var ok := false
 			if hit and hit.normal.y > 0.85 and absf(hit.position.y - ly.y) < 0.45: ok = true
+			if ok and not preload("res://scripts/level/belt295/belt295.gd").walkable(hit): ok = false   # belt295: not on running belts
 			ly.walk[i] = 1 if ok else 0
 			ly.hgt[i] = hit.position.y if ok else ly.y
 			ly.scan += 1; budget -= 1
