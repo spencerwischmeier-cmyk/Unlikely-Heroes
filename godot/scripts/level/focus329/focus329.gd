@@ -41,7 +41,7 @@ func _notification(what: int) -> void:
 		focused = false; freed = true
 		mouse_at_out = Input.mouse_mode
 		var cs := _cs()
-		if cs and str(cs.playing) != "" and not bool(cs.get("skipping")) and float(cs.get("seek")) <= 0.0:
+		if cs and str(cs.playing) != "" and not bool(cs.get("skipping")) and float(cs.get("seek")) <= 0.0 and not _loading(cs):
 			held_cut = cs
 			cs.process_mode = Node.PROCESS_MODE_DISABLED
 			if not get_tree().paused: get_tree().paused = true; paused_by_us = true
@@ -55,6 +55,12 @@ func _notification(what: int) -> void:
 		held_cut = null
 		if paused_by_us: get_tree().paused = false
 		paused_by_us = false
+
+## the intro's loading screen: behind it the scene's silent rehearsal runs on its own coroutine (not on the cutscene
+## clock), so a hold there would only stall the bar and let the real start slip out under it
+func _loading(cs: Node) -> bool:
+	var l = cs.get("loading")
+	return bool(cs.get("rehearsing")) or (l is Node and is_instance_valid(l) and (l as Node).is_inside_tree())
 
 func _input(e: InputEvent) -> void:
 	if not focused and (e is InputEventJoypadButton or e is InputEventJoypadMotion):
@@ -86,6 +92,8 @@ func _process(_dt: float) -> void:
 	var st := str(m.state) if m else ""
 	if _was_menu == "pause" and st == "": freed = false
 	_was_menu = st
+	# a held cutscene keeps its voice still, even if a line is started meanwhile (play() clears stream_paused)
+	if held_cut and Snd.voice_player and Snd.voice_player.playing: Snd.voice_player.stream_paused = true
 	# focus went while nothing could pause (the knockout's black, a lift's locked ride...): pause the moment it can,
 	# so the fight doesn't run on while the window is away
 	if not focused and held_cut == null and m and st == "" and not get_tree().paused and m._can_pause() \
