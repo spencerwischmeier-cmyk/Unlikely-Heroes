@@ -236,5 +236,3 @@ func _life(it: Dictionary) -> int:
 			var d: Dictionary = g.d.duplicate(); d.at = it.to; g.d = d; g.at = it.to
 		n += 1
 	return n
-
-func _exit_tree() -> void:
