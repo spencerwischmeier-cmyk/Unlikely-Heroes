@@ -140,6 +140,7 @@ func _scan() -> void:
 		# a calm greeting
 		if e.never or t < e.cd or busy >= 3 or d > GREET_R * minf(reach, 1.0) or d < 1.0 or e.hold > t: continue
 		if not liberated(e): continue
+		if preload("res://scripts/level/afk301/afk301.gd").no_cheers(): continue     # afk301: they lose interest in a Vesk who isn't moving
 		if randf() > 0.45: continue              # not everyone the moment he is in range
 		var face := atan2(-dx, -dz)
 		var r := randf()
