@@ -36,8 +36,9 @@ func _run() -> void:
 			t += 0.5
 	set_process(not _a.has("--no-vis243-rail"))
 
+const B299 := preload("res://scripts/level/boot299/boot299.gd")   # boot299: kept node lists instead of a whole-level search every 0.5 s (--no-boot299)
 func _gantry() -> void:
-	for l in Game.level.find_children("*", "Label3D", true, false):
+	for l in (B299.kept(Game.level, "label") if B299.ON else Game.level.find_children("*", "Label3D", true, false)):
 		var lb := l as Label3D
 		if lb.has_meta("vis243") or lb.get_parent() is Label3D: continue
 		var p := lb.global_position
