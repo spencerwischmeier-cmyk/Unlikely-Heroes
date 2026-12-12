@@ -31,7 +31,7 @@ func _go() -> void:
 		print("[s320p] slot scan %.1f ms, %d slots" % [(Time.get_ticks_usec() - t0) / 1000.0, sl.size()])
 		for e in sl:
 			var fx: Transform3D = e[2]
-			print("[s320p] slot %.2f m at %s size %s between %s and %s" % [e[4], fx.origin.snapped(Vector3.ONE * 0.01), (e[3] as Vector3).snapped(Vector3.ONE * 0.01), _nm(e[0]), _nm(e[1])])
+			print("[s320p] slot %.2f m at %s between %s and %s" % [e[4], (fx * (e[3] as PackedVector3Array)[0]).snapped(Vector3.ONE * 0.01), _nm(e[0]), _nm(e[1])])
 		get_tree().quit(); return
 	var w := 0
 	while (Game.player == null or Game.input_locked) and w < 1200: await get_tree().physics_frame; w += 1

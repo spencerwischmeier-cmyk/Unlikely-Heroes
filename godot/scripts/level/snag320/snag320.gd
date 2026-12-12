@@ -6,11 +6,12 @@ extends RefCounted
 ##           box's corner or a round post, which he swings round), the slide
 ##           keeps the speed he had along the surface instead of the cut move_and_slide makes (8.4 -> 4.5 m/s on a
 ##           crate corner); over the next 15 deg it blends from the plain slide to the full glide. Head-on (< 30 deg)
-##           he still stops, as before. Two walls at once (an inside corner), or a wall right along the way he would
+##           he still stops, as before, but slides along at no less than the stick's share along the surface. Two walls at once (an inside corner), or a wall right along the way he would
 ##           glide, are left as they are.
-##   slots   (snag320_live.gd, once at load) the 66 gaps under his width between small solid boxes (a fight cover stack
+##   slots   (snag320_live.gd, once at load) the gaps under his width between small solid boxes (a fight cover stack
 ##           0.5 m off a block, junk piles 0.1-0.7 m apart, stepped market seating) get a flat collider, so he slides
-##           along one face instead of wedging in the notch. See slots() / fill().
+##           along one face instead of wedging in the notch; not under a roof (an awning plank) where the filler would make a
+##           ledge to wedge under. See slots() / fill().
 ## Logged by the snag logger (`--snag320-log`); the route runner is `--snag320-walk`, the spot probe `--snag320-probe`.
 static var off := OS.get_cmdline_user_args().has("--no-snag320")
 const GLIDE_A0 := 30.0
@@ -48,7 +49,7 @@ static func after_slide(p: CharacterBody3D, hv_before: Vector3, wish: Vector3, w
 	var ang := rad_to_deg(w.normalized().angle_to(-n))
 	# a box's corner or a round post: he swings round it from further in (15 deg) than along a flat face (30 deg)
 	var a0 := EDGE_A0 if edge else GLIDE_A0
-	if ang < a0: return
+	if ang < 8.0: return                  # straight in: nothing along the surface to keep
 	# a lip low enough to step up, met within the step-up's angle: the step-up right after this takes it
 	if ang < 57.0 and _low(p, n): return
 	var t := hv_before - n * hv_before.dot(n)
@@ -63,7 +64,8 @@ static func after_slide(p: CharacterBody3D, hv_before: Vector3, wish: Vector3, w
 		if cn2.length() > 0.3 and cn2.normalized().dot(t) < -0.3: return
 	var hv := Vector3(p.velocity.x, 0, p.velocity.z)
 	var k := smoothstep(a0, a0 + (GLIDE_A1 - GLIDE_A0), ang)
-	var keep := lerpf(hv.length(), hv_before.length(), k)
+	# at least the stick's own share along the surface (a 28 deg press on a long scrap wall slid at 0.4 m/s, not 3.9)
+	var keep := maxf(lerpf(hv.length(), hv_before.length(), k), minf(w.dot(t), hv_before.length()))
 	if keep <= hv.length() + 0.05: return
 	p.velocity.x = t.x * keep; p.velocity.z = t.z * keep
 	# and the distance the cut cost this frame, along the surface (stops at anything in the way)
@@ -75,12 +77,13 @@ static func _low(p: CharacterBody3D, n: Vector3) -> bool:
 	return p.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
 ## ---- narrow slots between small boxes ----
-## Two small solid boxes (crates, cover stacks, prop blocks: footprint 4 m or less a side, 0.4-2.6 m tall) standing
-## on the same floor side by side with a gap under Vesk's width (0.76 m capsule; gaps under 0.75 m) between them make a notch he can't pass and
+## Two small solid boxes (crates, cover stacks, stall blocks: footprint 4 m or less a side, 0.4-3.6 m tall) standing
+## on the same floor side by side with a gap under Vesk's width (0.76 m capsule; gaps under 0.82 m, which he can only thread exactly) between them make a notch he can't pass and
 ## catches in (the junkyard: a cover stack 0.72 m off a Look68 block pinned him dead). Returns
-## [[body a, body b, filler transform, filler size]] for each such pair: the filler fills the gap over the length the
-## two faces overlap, in a's frame, as tall as the lower box.
-const SLOT_GAP := 0.75
+## [[body a, body b, a's frame, filler hull points, gap, 2D hull]] for each such pair: the filler fills the gap over
+## the length the two faces overlap, out to b's face (a V-shaped pocket between turned blocks is filled as a wedge),
+## as tall as the lower box.
+const SLOT_GAP := 0.82
 
 static func _boxes(root: Node) -> Array:
 	var out: Array = []
@@ -99,7 +102,7 @@ static func _boxes(root: Node) -> Array:
 		if n.get_script() != null or n.is_in_group("targets") or n.is_in_group("crate"): continue
 		if ((n as StaticBody3D).collision_layer & 4) != 0 and not n.has_meta("owner"): continue
 		var sz: Vector3 = (cs.shape as BoxShape3D).size * cs.global_transform.basis.get_scale()
-		if sz.x > 4.0 or sz.z > 4.0 or sz.y < 0.4 or sz.y > 2.6: continue
+		if sz.x > 4.0 or sz.z > 4.0 or sz.y < 0.4 or sz.y > 3.6: continue
 		var xf := cs.global_transform.orthonormalized()
 		if absf(xf.basis.y.y) < 0.99: continue          # tilted: not a block standing on the floor
 		out.append([n, xf, sz])
@@ -126,16 +129,16 @@ static func slots(root: Node) -> Array:
 					if f != null: out.append(f)
 	return out
 
-## the filler between a and b, or null
+## the filler between a and b, or null: [a, b, a's frame, hull points (a's frame), narrowest gap, hull 2D points]
 static func _slot(a: Array, b: Array) -> Variant:
 	var axf: Transform3D = a[1]; var asz: Vector3 = a[2]
 	var bxf: Transform3D = b[1]; var bsz: Vector3 = b[2]
 	# both on the same floor (bottoms within 0.15 m)
 	var abot := axf.origin.y - asz.y * 0.5; var bbot := bxf.origin.y - bsz.y * 0.5
 	if absf(abot - bbot) > 0.15: return null
-	# near parallel (within 15 deg, any multiple of 90)
+	# turned against each other by at most 40 deg (any multiple of 90): a V-shaped pocket is filled too
 	var da := fposmod(axf.basis.get_euler().y - bxf.basis.get_euler().y, PI / 2.0)
-	if da > deg_to_rad(15.0) and da < PI / 2.0 - deg_to_rad(15.0): return null
+	if da > deg_to_rad(40.0) and da < PI / 2.0 - deg_to_rad(40.0): return null
 	# b's corners in a's frame
 	var inv := axf.affine_inverse()
 	var lo := Vector2(INF, INF); var hi := Vector2(-INF, -INF)
@@ -144,39 +147,66 @@ static func _slot(a: Array, b: Array) -> Variant:
 			var p := inv * (bxf * Vector3(bsz.x * sx, 0, bsz.z * sz))
 			lo = Vector2(minf(lo.x, p.x), minf(lo.y, p.z)); hi = Vector2(maxf(hi.x, p.x), maxf(hi.y, p.z))
 	var ha := Vector2(asz.x, asz.z) * 0.5
-	# a gap across x (b beside a's +x or -x face) with the z extents overlapping, or across z with x overlapping
+	var binv := bxf.affine_inverse() * axf      # a's frame -> b's frame
+	var hb := Vector2(bsz.x, bsz.z) * 0.5
+	# a gap across x (b beside a's +x or -x face) with the along extents overlapping, or across z with x overlapping
 	for ax in [0, 1]:
 		var other: int = 1 - ax
 		var olo := maxf(-ha[other], lo[other]); var ohi := minf(ha[other], hi[other])
 		if ohi - olo < 0.3: continue
-		var g0 := 0.0; var g1 := 0.0
-		if lo[ax] >= ha[ax]: g0 = ha[ax]; g1 = lo[ax]
-		elif hi[ax] <= -ha[ax]: g0 = hi[ax]; g1 = -ha[ax]
+		var sgn := 0.0
+		if lo[ax] >= ha[ax]: sgn = 1.0
+		elif hi[ax] <= -ha[ax]: sgn = -1.0
 		else: continue
-		var gap := g1 - g0
-		if gap <= 0.02 or gap >= SLOT_GAP: continue
-		# the filler: a box over [g0, g1 + a little] across, [olo, ohi] along, as tall as the lower box
+		var face := ha[ax] * sgn
+		# along a's face, how far out b is (rays from a's face straight out)
+		var pts2: Array[Vector2] = []
+		var far2: Array[Vector2] = []
+		var gmin := INF
+		for k in 7:
+			var t := lerpf(olo, ohi, k / 6.0)
+			var o := Vector3.ZERO; var dvec := Vector3.ZERO
+			o[ax * 2] = face; o[other * 2] = t; dvec[ax * 2] = sgn
+			var d := _ray_rect(binv * o, binv.basis * dvec, hb, SLOT_GAP + 0.8)
+			if d == INF: continue
+			gmin = minf(gmin, d)
+			var near2 := Vector2.ZERO; near2[ax] = face; near2[other] = t
+			var f2 := near2; f2[ax] = face + sgn * (d + 0.05)
+			pts2.append(near2); far2.append(f2)
+		if pts2.size() < 2 or gmin <= 0.02 or gmin >= SLOT_GAP: continue
+		var hull2: Array[Vector2] = pts2.duplicate()
+		hull2.append_array(far2)
 		var h := minf(asz.y, bsz.y)
-		# (b turned a little against a: the gap widens along the faces; the filler reaches b's far corner, inside b)
-		var dt := minf(da, PI / 2.0 - da)
-		var extra: float = tan(dt) * (ohi - olo)
-		var c := Vector2.ZERO; var s := Vector2.ZERO
-		var sgn := 1.0 if g1 > 0.0 and g0 >= 0.0 else -1.0
-		c[ax] = (g0 + g1) * 0.5 + sgn * extra * 0.5; s[ax] = gap + 0.1 + extra
-		c[other] = (olo + ohi) * 0.5; s[other] = ohi - olo
-		var local := Vector3(c.x, abot - axf.origin.y + h * 0.5, c.y)
-		var fx := Transform3D(axf.basis, axf * local)
-		return [a[0], b[0], fx, Vector3(s.x, h, s.y), gap]
+		var y0 := abot - axf.origin.y
+		var pts := PackedVector3Array()
+		for q in hull2:
+			pts.append(Vector3(q.x, y0, q.y)); pts.append(Vector3(q.x, y0 + h, q.y))
+		return [a[0], b[0], axf, pts, gmin, hull2]
 	return null
 
-## add the fillers (once, after the fight hazards are placed): each is a box CollisionShape3D on layer 1, on the
+## distance along d (a unit direction in b's frame) from o to b's footprint rectangle (half sizes hb), or INF past max_d
+static func _ray_rect(o: Vector3, d: Vector3, hb: Vector2, max_d: float) -> float:
+	var t0 := 0.0; var t1 := max_d
+	for i in [0, 2]:
+		var h: float = hb.x if i == 0 else hb.y
+		if absf(d[i]) < 1e-6:
+			if absf(o[i]) > h: return INF
+			continue
+		var ta := (-h - o[i]) / d[i]; var tb := (h - o[i]) / d[i]
+		t0 = maxf(t0, minf(ta, tb)); t1 = minf(t1, maxf(ta, tb))
+		if t0 > t1: return INF
+	return t0
+
+## add the fillers (once, after the fight hazards are placed): each is a convex CollisionShape3D on layer 1, on the
 ## hazard's own body when one side is a fight cover (it goes and comes back with it), else on one static body under
 ## the level. Hazard-to-hazard pairs are left (either may break). Returns the count.
 static func fill(L: Node, root: Node) -> int:
 	var n := 0
 	var host: StaticBody3D = null
+	var space := (L as Node3D).get_world_3d().direct_space_state
 	for e in slots(root):
 		var a: Node = e[0]; var b: Node = e[1]
+		if _roofed(space, e[2], e[5], (e[3] as PackedVector3Array)): continue
 		var ha := a.has_meta("owner"); var hb := b.has_meta("owner")
 		if ha and hb: continue
 		var on: StaticBody3D
@@ -187,12 +217,12 @@ static func fill(L: Node, root: Node) -> int:
 				host = StaticBody3D.new(); host.name = "Snag320Fill"; host.collision_layer = 1; host.collision_mask = 0
 				L.add_child(host)
 			on = host
-		var cs := CollisionShape3D.new(); var bs := BoxShape3D.new(); bs.size = e[3]
-		cs.shape = bs; cs.name = "Snag320Slot"
+		var cs := CollisionShape3D.new(); var cv := ConvexPolygonShape3D.new(); cv.points = e[3]
+		cs.shape = cv; cs.name = "Snag320Slot"
 		on.add_child(cs)
 		cs.global_transform = e[2]
 		n += 1
-		if OS.get_cmdline_user_args().has("--snag320-slots"): print("[snag320] fill %s size %s gap %.2f on %s" % [(e[2] as Transform3D).origin.snapped(Vector3.ONE * 0.01), (e[3] as Vector3).snapped(Vector3.ONE * 0.01), e[4], on.get_path()])
+		if OS.get_cmdline_user_args().has("--snag320-slots"): print("[snag320] fill at %s gap %.2f, %d points, on %s" % [((e[2] as Transform3D) * (e[3] as PackedVector3Array)[0]).snapped(Vector3.ONE * 0.01), e[4], (e[3] as PackedVector3Array).size(), on.get_path()])
 	return n
 
 ## where stopping is right, not a snag: running into a wall within 30 deg of head-on, or into an inside corner (two
@@ -212,4 +242,20 @@ static func blocked(p: CharacterBody3D, w: Vector3) -> bool:
 	for i in ns.size():
 		for j in range(i + 1, ns.size()):
 			if ns[i].dot(ns[j]) < 0.9: return true
+	return false
+
+## something within 2 m over the filler's top (a stall's awning plank, a shelf): filled, the gap would become a ledge he
+## climbs onto and wedges under (a plaza stall: counter, 0.65 m gap, back wall, plank overhead), so it is left open
+static func _roofed(space: PhysicsDirectSpaceState3D, xf: Transform3D, hull2: Array, pts: PackedVector3Array) -> bool:
+	var c := Vector2.ZERO
+	for q in hull2: c += q
+	c /= maxf(hull2.size(), 1)
+	var top := -INF
+	for p in pts: top = maxf(top, p.y)
+	var probes: Array = [c]
+	for q in hull2: probes.append((q as Vector2).lerp(c, 0.3))
+	for q in probes:
+		var at := xf * Vector3(q.x, top + 0.05, q.y)
+		var r := PhysicsRayQueryParameters3D.create(at, at + Vector3(0, 2.0, 0)); r.collision_mask = 1
+		if not space.intersect_ray(r).is_empty(): return true
 	return false

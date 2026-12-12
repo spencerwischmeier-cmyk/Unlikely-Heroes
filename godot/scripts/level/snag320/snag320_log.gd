@@ -175,6 +175,8 @@ func _head_on_wall() -> bool:
 func _log(kind: String, a: float, b: float, extra: String) -> void:
 	if _episode.has(kind): return
 	if kind in ["drop", "stuck", "bounce"] and _head_on_wall(): _episode[kind] = 30; return
+	# pressed into an inside corner (two walls, the stick into both): stopping is right, whatever the kind
+	if preload("res://scripts/level/snag320/snag320.gd").blocked(P, P.wish_dir()) and kind != "hitch": _episode[kind] = 30; return
 	_episode[kind] = 30
 	counts[kind] = int(counts.get(kind, 0)) + 1
 	var p := P.global_position
