@@ -678,7 +678,9 @@ func _btn(a: String) -> String:
 	if using_pad:
 		if a == "stick": return "Push the stick"
 		return preload("res://scripts/pad.gd").text(a)   # pad48: the button it is on now, in the pad's own names
-	return { jump = "Space", dash = "Shift", stick = "Hold A or D" }.get(a, a.to_upper())
+	var T302 := preload("res://scripts/level/truth302/truth302.gd")   # truth302: the keys as the player bound them
+	if a == "stick": return "Hold %s or %s" % [T302.key("move_left", "A"), T302.key("move_right", "D")]
+	return T302.key(a, { jump = "Space", dash = "Shift" }.get(a, a.to_upper()))
 
 ## A jump that comes up just short of a ledge (double jump already spent, Vesk pressed against its face
 ## and heading for it, the lip within LEDGE_MAX of his feet) pops him up onto it instead of sliding down.

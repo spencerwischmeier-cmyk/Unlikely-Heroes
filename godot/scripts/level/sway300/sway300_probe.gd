@@ -39,6 +39,7 @@ func _ready() -> void:
 		if a.begins_with("--sway300-tour="): tour_s = float(a.get_slice("=", 1))
 		if a.begins_with("--sway300-only="): only = a.get_slice("=", 1)
 		if a.begins_with("--sway300-part="): part = a.get_slice("=", 1)
+		if a.begins_with("--sway300-fine="): fine_s = float(a.get_slice("=", 1))   # sway301: a full machinery cycle per spot
 	_run.call_deferred()
 
 func _wait(n: int) -> bool:

@@ -270,7 +270,7 @@ func _on_combat_event(kind: String, _at: Vector3) -> void:
 	if _no_calls or state != "follow" or not CALLS.has(kind): return
 	var now := Time.get_ticks_msec() / 1000.0
 	if now < float(call_cd.get(kind, -1.0)): return
-	var first := not calls_seen.has(kind)
+	var first := not calls_seen.has(kind) and not preload("res://scripts/level/truth302/truth302.gd").first_heard("dodger_%sFirst" % CALL_VOICE.get(kind, kind))   # truth302: not the whole lesson again after Continue
 	# a moment Vesk reacts to as well: they take turns leading (systems/vesk_calls.gd); on his turn Dodger
 	# holds back, and now and then chips in with a short line after him
 	if VESK_SHARED.has(kind) and not first and Game.main:

@@ -256,8 +256,11 @@ func _subtitle(_id: String, sp: String, text: String) -> void:
 	sub_text = text
 	sub_t = 1.2 + text.length() * 0.06
 
-func _set_objective(text: String) -> void:
-	if text == obj_text: return
+var obj_raw := ""        # truth302: the objective as the level wrote it (its key words are re-read when the bindings change)
+var _kb_hash := 0
+func _set_objective(text: String, reword := false) -> void:
+	if text == obj_text and text == obj_raw and not reword: return
+	obj_raw = text
 	text = _touch_words(text)
 	if text == obj_text: return
 	obj_text = text; obj_t = 0.0; obj_label.text = "> " + text
@@ -273,6 +276,7 @@ func _touch_words(text: String) -> String:
 		words = PAD_WORDS if preload("res://scripts/pad.gd").old() else { "(WASD to run, Space to jump)": preload("res://scripts/pad.gd").fill("(left stick to run, {jump} to jump)"),
 			"(F to swing)": preload("res://scripts/pad.gd").fill("({melee} to swing)") }
 	for k in words: text = text.replace(k, words[k])
+	if words.is_empty(): text = preload("res://scripts/level/truth302/truth302.gd").kb(text)   # truth302: the keys as the player bound them
 	return text
 
 func _nuts(n: int) -> void:
@@ -404,6 +408,10 @@ func _guess_icon(title: String) -> String:
 # ---------------------------------------------------------------- per frame
 func _process(dt: float) -> void:
 	t += dt
+	var kh: int = preload("res://scripts/pc_settings.gd").keys.hash()   # truth302: a rebind re-words the objective's key names
+	if kh != _kb_hash:
+		_kb_hash = kh
+		if obj_raw != "" and not preload("res://scripts/level/truth302/truth302.gd").off: _set_objective(obj_raw, true)
 	hit_t -= dt
 	hull_pop = maxf(0.0, hull_pop - dt * 2.2)
 	for i in cell_flash.size(): cell_flash[i] = maxf(0.0, cell_flash[i] - dt * 2.5)
