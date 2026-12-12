@@ -14,6 +14,7 @@ extends Node
 ## Colliders only: nothing is hidden, moved or added to the picture. Cost: a few dozen boxes, built once.
 
 const Device := preload("res://scripts/device.gd")
+const M319 := preload("res://scripts/level/mem319/mem319.gd")
 const DEPOT := Rect2(56.0, 8.0, 86.0, 50.0)     # Freight Depot (bays 1-3): clutter151's, only listed
 const MIN_AREA := 0.3
 
@@ -76,7 +77,7 @@ func _stack(root: Node3D, holder: Node3D) -> void:
 	for mi in root.find_children("*", "MeshInstance3D", true, false):
 		var m := mi as MeshInstance3D
 		if m.mesh == null: continue
-		var f: PackedVector3Array = m.mesh.get_faces()
+		var f: PackedVector3Array = M319.faces(m.mesh) if M319.ON else m.mesh.get_faces()   # mem319: get_faces() kept a TriangleMesh in the mesh
 		if f.size() < 3 or f.size() > 60000: continue
 		var xf := inv * m.global_transform
 		for i in range(0, f.size(), 3):
