@@ -8,6 +8,7 @@ const Fix65 := preload("res://scripts/level/areas/zz_fix65.gd")
 
 const Teach := preload("res://scripts/systems/teach.gd")
 const C24 := preload("res://scripts/combat24.gd")
+const I292 := preload("res://scripts/level/input292/input292.gd")   # input292 (`--no-input292`): presses latched between ticks, landing jump kept
 const H153 := preload("res://scripts/level/trav153/trav153_hook.gd")   # trav153 (`--no-trav153`): swing shot targeting, input buffer, no-hook feedback
 const S232 := preload("res://scripts/level/swing232/swing232.gd")   # swing232 (`--no-swing232`): next-hook grace after a release, hook 5 not offered from the station
 const H81 := preload("res://scripts/hook81.gd")   # hook81 (`--no-hook81`): forgiving hook / zipline landings
@@ -344,8 +345,12 @@ func _physics_process(dt: float) -> void:
 	if level == null: level = get_parent().level
 	var wish := wish_dir()
 	var jump_held := Input.is_action_pressed("jump")
-	if Input.is_action_just_pressed("jump"): jump_buf = 0.14
+	var jp := I292.pressed("jump")
+	if jp: jump_buf = 0.14
 	jump_buf -= dt
+	if not I292.off:
+		dash_buf -= dt
+		if I292.pressed("dash"): dash_buf = 0.15
 	if Input.is_action_pressed("fire") or (InputMap.has_action("aim") and Input.is_action_pressed("aim")): aim_hold = 0.9   # pad48: L2 aims
 	# feel18: running with the stick after letting go of fire, the strafe hold runs out three times faster
 	elif _feel and wish.length() > 4.0 and Vector2(velocity.x, velocity.z).length() > 3.0: aim_hold -= dt * 3.0
@@ -359,7 +364,7 @@ func _physics_process(dt: float) -> void:
 		riding = false
 		_start_swing(hook_target); Snd.play("hook_fire", -3); Snd.play("hook_latch", -2)
 	if swing_hook:
-		var released := _step_swing(dt, Input.is_action_just_pressed("jump"))
+		var released := _step_swing(dt, jp)
 		jumps = 1; jump_cut = true; grounded = false
 		if released:
 			long_jump = true; Snd.play("double_jump", -3); H81.begin(self); S232.released(self)
@@ -382,7 +387,8 @@ func _physics_process(dt: float) -> void:
 		else:
 			# dash on a rail: a burst of speed (it eases back to the rail's normal top speed)
 			dash_cd -= dt
-			if Input.is_action_just_pressed("dash") and dash_cd <= 0.0:
+			if (dash_buf > 0.0 if not I292.off else Input.is_action_just_pressed("dash")) and dash_cd <= 0.0:
+				dash_buf = 0.0
 				rail_speed = minf(rail_speed + 7.0, 29.0); dash_cd = 0.6; jet_burst = 1.0
 				Snd.play("dash", -4); FX.sparks(global_position, Color(1, 0.8, 0.4), 10, 4.0)
 			_step_rail(dt)
@@ -393,8 +399,9 @@ func _physics_process(dt: float) -> void:
 
 	# --- dash ---
 	dash_cd -= dt; since_dash += dt
-	dash_buf -= dt
-	if Input.is_action_just_pressed("dash"): dash_buf = 0.15
+	if I292.off:
+		dash_buf -= dt
+		if Input.is_action_just_pressed("dash"): dash_buf = 0.15
 	if dash_buf > 0.0 and dash_cd <= 0.0:
 		dash_buf = 0.0
 		var dir := wish.normalized() if wish.length() > 0.8 else Vector3(sin(face_yaw), 0, cos(face_yaw))
@@ -462,7 +469,7 @@ func _physics_process(dt: float) -> void:
 			else:
 				velocity.y = JUMP; long_jump = false; Snd.play("jump", -4)
 				if not _no_perfect_land and grounded_jump_ok(): _perfect_landing()
-		elif jumps < 2:
+		elif jumps < 2 and not I292.land_soon(self):
 			jump_buf = 0.0; velocity.y = BOOST; jumps = 2; jet_t = 0.35; jump_cut = true; long_jump = false
 			if Vector2(velocity.x, velocity.z).length() > 3.0 and aim_hold <= 0.0: flip_t = 0.42
 			Snd.play("double_jump", -3)
@@ -933,6 +940,7 @@ func respawn() -> void:
 	sliding = false; _set_low(false)
 	global_position = respawn_pos; velocity = Vector3.ZERO; riding = false; swing_hook = null; rope.visible = false
 	dash_t = 0.0; long_jump = false; jumps = 0
+	if not I292.off: grounded = true; coyote = 0.15; dash_buf = 0.0   # input292: the first jump after a KO is a ground jump
 	if not is_nan(respawn_yaw): cam.yaw = respawn_yaw; face_yaw = respawn_yaw
 	if cam.has_method("snap"): cam.snap(self)
 	Game.player_respawned.emit(respawn_pos)

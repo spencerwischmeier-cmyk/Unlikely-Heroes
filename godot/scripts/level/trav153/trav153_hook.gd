@@ -74,7 +74,7 @@ static func _mark(h: Node3D) -> void:
 
 ## true on the frame a (possibly earlier) swing press can be used; player.gd calls it every frame
 static func press(p: CharacterBody3D, dt: float) -> bool:
-	var pressed := Input.is_action_just_pressed("hook")
+	var pressed := preload("res://scripts/level/input292/input292.gd").pressed("hook")
 	if not on(): return pressed
 	if pressed:
 		S232.press_f = Engine.get_physics_frames()
