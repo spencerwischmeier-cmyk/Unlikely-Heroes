@@ -61,6 +61,7 @@ var nuts := 0
 var hull := _BASE_HULL
 var invuln := 0.0
 var nut_chain := 0
+var nut_snd := 0   # collect324: collect sounds started (log counter)
 var nut_last := 0
 var no_nut_juice := OS.get_cmdline_user_args().has("--no-nut-juice")
 
@@ -158,6 +159,8 @@ var src := ""
 var fired := {}             # weapon id -> shots fired (the combat probe reads it)
 var bolts: Array = []       # player projectiles { node, vel, life, dmg, wpn, kind, ... }
 var shots: Array = []       # enemy shots
+var _no_c324 := OS.get_cmdline_user_args().has("--no-collect324")   # collect324: pickups ignore Vesk's own body, hop over walls (p.wp), collect sound throttle
+var _nut_snd_t := 0
 var _no_wallet313 := OS.get_cmdline_user_args().has("--no-wallet313")   # --no-wallet313: fallen sprockets are lost again
 var pickups: Array = []     # { node, vel, t, kind }
 
@@ -1211,11 +1214,13 @@ func _physics_process(dt: float) -> void:
 			var pos: Vector3 = p.node.global_position
 			var d := pos.distance_to(target)
 			if p.t > float(p.get("pull", 0.5)) and (d < (10.0 if p.kind == "nut" else 3.5) * magnet or (p.kind == "nut" and p.t > 2.2)):
-				p.vel = p.vel.lerp((target - pos).normalized() * maxf(14.0, 30.0 - d * 1.5), 1.0 - exp(-10.0 * dt))
+				var aim: Vector3 = p.get("wp", target) if not _no_c324 else target   # collect324: a hop point over a wall
+				p.vel = p.vel.lerp((aim - pos).normalized() * maxf(14.0, 30.0 - d * 1.5), 1.0 - exp(-10.0 * dt))
 			else:
 				p.vel.y -= 20.0 * dt
 			pos += p.vel * dt
 			var q := PhysicsRayQueryParameters3D.create(pos + Vector3(0, 0.3, 0), pos - Vector3(0, 0.12, 0)); q.collision_mask = 1
+			if not _no_c324 and player: q.exclude = [player.get_rid()]   # collect324: a drop over Vesk's head bounced off him and never arrived
 			var g := space.intersect_ray(q)
 			if g and p.vel.y < 0:
 				if p.has("pull") and p.vel.y < -3.0: p.node.scale = Vector3(1.35, 0.6, 1.35)   # a squashy little bounce
@@ -1235,7 +1240,10 @@ func _physics_process(dt: float) -> void:
 							Game.add_nuts(10); Snd.play("nut_pickup", -8, 0.03, 0.03, 1.0 + minf(nut_chain, 12) * 0.045)
 						else:
 							# the climb goes further, a chime marks every 8th, and each one winks gold at Vesk
-							Game.add_nuts(10); Snd.play("nut_pickup", -8, 0.02, 0.02, 1.0 + minf(nut_chain, 20) * 0.04)
+							Game.add_nuts(10)
+							if _no_c324 or now - _nut_snd_t >= 55:   # collect324: at most ~18 collect sounds a second on a big spray (the pitch still climbs)
+								_nut_snd_t = now; nut_snd += 1
+								Snd.play("nut_pickup", -8, 0.02, 0.02, 1.0 + minf(nut_chain, 20) * 0.04)
 							if nut_chain > 0 and nut_chain % 8 == 0: Snd.play("combo_up" if Snd.has_sound("combo_up") else "nut_pickup", -12, 0.0, 0.0, 1.0 + minf(nut_chain, 32) * 0.02)
 							if nut_chain % 2 == 0: FX.sparks(target, Color(1, 0.85, 0.35), 3, 2.5)
 					"ammo": _collect_ammo(); Snd.play("cell_pickup", -5, 0.1); Snd.play("weapon_switch", -10)

@@ -41,6 +41,7 @@ func _label() -> String:
 
 func _ray(a: Vector3, b: Vector3) -> Dictionary:
 	var q := PhysicsRayQueryParameters3D.create(a, b); q.collision_mask = 1
+	if Game.player: q.exclude = [Game.player.get_rid()]   # collect324: Vesk's own body is no floor
 	return get_viewport().get_world_3d().direct_space_state.intersect_ray(q)
 
 func _physics_process(dt: float) -> void:
@@ -154,6 +155,7 @@ func _homing(p: Dictionary, pos: Vector3, pp: Vector3) -> bool:
 ## is this point inside a solid body (layer 1)? A drop lying under a low deck or bench is not, and is left alone.
 func _inside(at: Vector3) -> bool:
 	var q := PhysicsPointQueryParameters3D.new(); q.position = at; q.collision_mask = 1; q.collide_with_bodies = true
+	if Game.player: q.exclude = [Game.player.get_rid()]
 	return not get_viewport().get_world_3d().direct_space_state.intersect_point(q, 1).is_empty()
 
 func _floor_near(at: Vector3, pp: Vector3) -> Vector3:
