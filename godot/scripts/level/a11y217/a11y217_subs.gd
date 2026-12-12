@@ -58,7 +58,7 @@ func _process(_dt: float) -> void:
 		var pad := 10.0
 		var y0 := top - pad
 		var y1 := (bar_top if full else top + ch + pad)
-		back.position = Vector2(rt.size.x * 0.5 - cw * 0.5 - 22.0, y0)
+		back.position = Vector2(rt.position.x + rt.size.x * 0.5 - cw * 0.5 - 22.0, y0)   # (subs322 may narrow the label inside the box)
 		back.size = Vector2(cw + 44.0, maxf(0.0, y1 - y0) + (2.0 if full else 0.0))
 		back.color = Color(0, 0, 0, 0.94 if st[1] else 0.72)
 	back.visible = want
