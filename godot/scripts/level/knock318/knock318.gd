@@ -83,6 +83,8 @@ func _ready() -> void:
 	process_physics_priority = -5     # before the player: the catch edits velocity ahead of his move
 	inst = self
 	Game.player_fell.connect(func(): _fell = true)
+	for a in _args:
+		if a.begins_with("--knock318-shots="): add_child(preload("res://scripts/level/knock318/knock318_shots.gd").new())
 	if _probe(): add_child(preload("res://scripts/level/knock318/knock318_probe.gd").new())
 	Game.player_respawned.connect(func(_p): if not rec.is_empty(): _end("respawn" if rec.stage == 1 else "ko"))
 
