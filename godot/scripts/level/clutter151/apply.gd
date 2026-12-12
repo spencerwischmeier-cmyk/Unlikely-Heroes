@@ -3,6 +3,10 @@ extends Node
 ## level is still being built (before the static batcher collects), scatter leftovers, fx and life spots a few frames later.
 ## --clutter151-log prints what each entry matched (and warns about entries that matched nothing).
 const List := preload("res://scripts/level/clutter151/clutter151_list.gd")
+const P303 := preload("res://scripts/level/phys303/phys303.gd")
+## phys303: the sweeps (every 12 physics ticks for the level's first ~12 s) walked the whole tree up to six times each
+## (~75 ms, one tick in twelve). Chaos groups and decals use boot299's kept lists (--no-boot299); the fx entry's
+## particles and lights use the same mechanism, kind "fx" (--no-phys303)
 var _log := OS.get_cmdline_user_args().has("--clutter151-log")
 var _test := OS.get_cmdline_user_args().has("--clutter151-test")
 var _L: Node3D
@@ -155,8 +159,9 @@ func _act(n: Node3D, it: Dictionary) -> void:
 ## particles and lights near a point
 func _fx(it: Dictionary) -> int:
 	var n := 0
-	for k in _L.find_children("*", "Node3D", true, false):
+	for k in (B299.kept(_L, "fx").duplicate() if P303.ON else _L.find_children("*", "Node3D", true, false)):
 		if not (k is GPUParticles3D or k is CPUParticles3D or k is OmniLight3D or k is SpotLight3D): continue
+		if P303.ON and not (is_instance_valid(k) and k.is_inside_tree()): continue   # (taken out by an earlier entry this sweep)
 		if ((k as Node3D).global_position - (it.at as Vector3)).length() > it.r: continue
 		_act(k as Node3D, it); n += 1
 	return n

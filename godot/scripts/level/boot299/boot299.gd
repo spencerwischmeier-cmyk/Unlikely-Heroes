@@ -4,7 +4,8 @@ extends RefCounted
 ## Helpers:
 ##   kept(L, kind)  the level's nodes of one kind, found once with find_children and then kept up to date from the
 ##                  tree's node_added signal, instead of a recursive find_children over the whole level (20-24k nodes)
-##                  on every call. kinds: "chaos" (Node3Ds named Chaos_*, the scatter / panic groups), "decal" (Decal), "label" (Label3D), "mount" (Node3Ds named Mount: sign posts).
+##                  on every call. kinds: "chaos" (Node3Ds named Chaos_*, the scatter / panic groups), "decal" (Decal), "label" (Label3D), "mount" (Node3Ds named Mount: sign posts),
+##                  "fx" (particles and omni/spot lights: clutter151's fx entries, phys303).
 ##                  Freed or removed nodes are dropped on the next call. `--b299-check` compares with a fresh search
 ##                  every call and prints any difference (dev check).
 static var ON := not OS.get_cmdline_user_args().has("--no-boot299")
@@ -19,6 +20,7 @@ static func _match(kind: String, n: Node) -> bool:
 		"decal": return n is Decal
 		"label": return n is Label3D
 		"mount": return n is Node3D and String(n.name) == "Mount"
+		"fx": return n is GPUParticles3D or n is CPUParticles3D or n is OmniLight3D or n is SpotLight3D   # (phys303: clutter151's fx entries)
 	return false
 
 static func _find(L: Node, kind: String) -> Array:
@@ -27,6 +29,7 @@ static func _find(L: Node, kind: String) -> Array:
 		"decal": return L.find_children("*", "Decal", true, false)
 		"label": return L.find_children("*", "Label3D", true, false)
 		"mount": return L.find_children("Mount", "Node3D", true, false)
+		"fx": return L.find_children("*", "Node3D", true, false).filter(func(n): return _match("fx", n))
 	return []
 
 static func kept(L: Node, kind: String) -> Array:
