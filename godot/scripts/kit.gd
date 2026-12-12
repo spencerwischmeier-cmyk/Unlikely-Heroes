@@ -90,6 +90,7 @@ static func place(parent: Node, prop: String, pos: Vector3, rot_y := 0.0, scale 
 	if ResourceLoader.exists(path):
 		var model := _instance(prop, path)
 		root.add_child(model)
+		if prop == "barrel" and not OS.get_cmdline_user_args().has("--no-ground321"): model.position.y = -0.025   # ground321: the mesh starts 2.5 cm up
 		_decorate(root, model)
 	else:
 		var bm := BoxMesh.new(); bm.size = size

@@ -176,6 +176,7 @@ static func _flush(parent: Node3D) -> int:
 		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm
 		if d.mat != null: mi.material_override = d.mat
 		mi.name = "L68_%d" % batches
+		mi.set_meta("xforms", d.xf)   # ground321 sets the stain flats down from it (the dummy renderer can't read them back)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if d.shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.visibility_range_end = 130.0; mi.visibility_range_end_margin = 8.0
 		Trim.tune(mi, false)
