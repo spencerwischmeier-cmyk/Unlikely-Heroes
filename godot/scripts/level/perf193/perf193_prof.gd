@@ -131,7 +131,7 @@ func _gaps(phys: bool) -> void:
 		var g: int = (arr[i].tph - arr[i - 1].tph) if phys else (arr[i].tp - arr[i - 1].tp)
 		var k: String = arr[i].key
 		acc[k] = acc.get(k, 0) + g
-		if spike_us > 0 and g > spike_us: print("[p193 spike] t=%.1f %s %.1f ms %s @%s" % [Time.get_ticks_msec() / 1000.0, "phys" if phys else "proc", g / 1000.0, k, arr[i].get_parent().get_path() if arr[i].get_parent() else ""])
+		if spike_us > 0 and g > spike_us: print("[p193 spike] t=%.2f %s %.1f ms %s @%s" % [Time.get_ticks_msec() / 1000.0, "phys" if phys else "proc", g / 1000.0, k, arr[i].get_parent().get_path() if arr[i].get_parent() else ""])
 		if k.begins_with("~") and g > 200: prevs[k + " <- " + str(arr[i - 1].key) + " @" + str(arr[i - 1].get_parent().get_path() if arr[i - 1].get_parent() else "")] = prevs.get(k + " <- " + str(arr[i - 1].key) + " @" + str(arr[i - 1].get_parent().get_path() if arr[i - 1].get_parent() else ""), 0) + g
 	var tot: float = ((arr.back().tph - arr[0].tph) if phys else (arr.back().tp - arr[0].tp)) / 1000.0
 	if phys: ph_acc += tot

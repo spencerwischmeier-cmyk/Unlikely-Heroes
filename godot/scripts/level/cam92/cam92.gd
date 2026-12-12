@@ -130,10 +130,11 @@ func _find(node: Object) -> Array:
 	var ms: Array = []
 	if not (node is Node3D): return ms
 	var nd := node as Node3D
+	if preload("res://scripts/level/cam293/cam293.gd").structural(nd, _cbox): return ms     # cam293: a tall piece of a merged structure (the plaza arch pillars) is a wall
 	_collect(nd, ms, 0)
 	if ms.is_empty():
 		var p := nd.get_parent()
-		if p is GeometryInstance3D: ms.append(p)
+		if p is GeometryInstance3D and not preload("res://scripts/level/cam293/cam293.gd").empty_parent(p): ms.append(p)     # cam293: a merged-away parent draws nothing
 		elif p is Node3D and p.get_child_count() <= 12:
 			var c := nd.global_position
 			for ch in p.get_children():
