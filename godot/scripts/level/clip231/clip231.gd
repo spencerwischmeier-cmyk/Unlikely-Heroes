@@ -379,9 +379,25 @@ func _fin_layers(k: int) -> int:
 		for ci in _by_layer[li]: ly.walk[ci] = 0
 		ly.astar = null
 		crowd._finish_layer(ly)
+		if P289.ON and not _fin.is_empty(): _repath_layer(li)   # (fix-back: the other layers wait a frame or more)
 	_cpu_us += Time.get_ticks_usec() - t_in
 	_note(Time.get_ticks_usec() - t_in, "rebuild")
 	return _fin.size()
+
+## perf289 fix-back: with one layer rebuilt a frame, walkers on a layer that just got its blocked cells kept their old
+## paths through those cells until the last layer was done (crowd145-test: a few hundred path points on blocked cells).
+## Now, right after a layer's rebuild, its people step out of blocked cells and its walkers ask for a new path, as
+## _grid_tail does for every layer at the end.
+func _repath_layer(li: int) -> void:
+	var ly: Dictionary = crowd.layers[li]
+	for p in crowd.people:
+		if int(p.layer) != li or p.state == "gone" or p.state == "queue": continue
+		if crowd._walk_at(ly, crowd._cell(ly, p.pos)) == 0:
+			var c: Vector2i = crowd._nearest_walk(ly, p.pos)
+			if c.x >= 0:
+				var w: Vector3 = crowd._world(ly, c)
+				p.pos = Vector3(w.x, p.pos.y, w.z); p.node.position = p.pos
+		if p.state == "walk": p.want_path = true
 
 # ---------------------------------------------------------------- debugging
 ## (log) one hash of every layer's walk grid: the same grid before and after a change to how the work is sliced
