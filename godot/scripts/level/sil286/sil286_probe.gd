@@ -5,7 +5,7 @@ extends Node
 ##   xvfb-run -a godot --path . --rendering-method gl_compatibility --resolution 1280x720 -- --no-title --no-cutscenes
 ##     --no-capture --quality=pc --enemy-test=zone --story-from=plaza --et-bot --et-fast --sil286-probe=/tmp/s/plaza
 ## Every `--sil286-gap` s of game time (default 3) with an enemy on screen the game is paused and two frames are drawn:
-##   A  as played (and O: the same frame with sil286's enemy edge switched off, the "before")
+##   A  as played (and O: the same frame with sil286's material values switched back, the "before")
 ##   B  the same frame with the enemies' meshes moved to a layer the camera does not draw (they still cast their shadows,
 ##      so the floor under them is the same), i.e. exactly what is behind each enemy
 ## After `--sil286-n` natural shots (default 6) two staged ones per fight pull the camera straight back 12 m and 25 m
