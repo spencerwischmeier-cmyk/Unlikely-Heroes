@@ -13,6 +13,9 @@ func _check(name_: String, ok: bool) -> void:
 func _ready() -> void:
 	_run.call_deferred()
 
+const FIX327_DOC := "react327: --no-react327 runs the old steps"
+var FIX327: bool = not OS.get_cmdline_user_args().has("--no-react327")
+
 func _frames(n: int) -> void:
 	for i in n:
 		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
@@ -103,6 +106,9 @@ func _run() -> void:
 	# a puddle splashes under a landing
 	var pud := _near_item(func(it): return it.kind == "puddle", Vector3(0, 0, 135))
 	var s0: int = R.stats.splashes
+	if FIX327:   # react327: land where the puddle is (blob262 pinned the layout; the last bell is 33 m from it, past NEAR_R)
+		pl.global_position = pud.home + Vector3(0.5, 0.1, 0)
+		await _frames(25)   # react44 rebuilds its near list every 0.3 s
 	R.shock(pud.home + Vector3(0.5, 0, 0), 0.8)
 	_check("a landing splashes a puddle", R.stats.splashes > s0)
 	# the vending machine drops its can when thumped
@@ -130,6 +136,10 @@ func _run() -> void:
 	_check("no prop past its travel limit or off its floor (%d strays)" % strays, strays == 0)
 	# --- knocked props go home once Vesk is far away
 	var far := Vector3(5000, 0, 5000)
+	if FIX327:   # react327: Vesk (and so the camera) really leaves; rest274 keeps a prop put while the camera can see it
+		pl.global_position = far + Vector3(0, 50, 0)
+		pl.cam.snap(pl)   # (Vesk's physics is off in this test, so the camera only follows when told)
+		await _frames(30)
 	for it in R.resting.duplicate(): it.t = 60.0
 	R._check_resting(far)
 	await _frames(40)
