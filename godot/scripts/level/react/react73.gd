@@ -319,6 +319,7 @@ func _track(pl, pp: Vector3, dt: float) -> void:
 	var power := clampf(hs / 14.0, 0.35, 1.2) * (1.2 if dashing else 1.0)
 	var body := pp + Vector3(0, 0.9, 0)
 	for it in near:
+		if it.has("h") and not is_instance_valid(it.h): continue   # test292: a prop freed while still listed (batched / swapped scenery)
 		match it.kind:
 			"awning":
 				if it.cd > 0.0: continue
