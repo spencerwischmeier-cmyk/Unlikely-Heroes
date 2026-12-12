@@ -1,4 +1,5 @@
 extends CanvasLayer
+const A297 := preload("res://scripts/level/aim297/aim297.gd")
 ## On-screen display. Every readout sits in its own glossy panel with an icon, so it's clear at a glance:
 ##   top left     HULL (shield + cells), JET / DASH readiness, the current OBJECTIVE
 ##   top right    SPROCKETS (gear + count), collectibles found here (washers, pages), toast cards
@@ -405,6 +406,7 @@ func _guess_icon(title: String) -> String:
 func _process(dt: float) -> void:
 	t += dt
 	hit_t -= dt
+	if cross and A297.ON: cross.modulate.a = move_toward(cross.modulate.a, 0.5 if A297.close else 1.0, dt * 6.0)   # aim297: a wall point blank dims the reticle
 	hull_pop = maxf(0.0, hull_pop - dt * 2.2)
 	for i in cell_flash.size(): cell_flash[i] = maxf(0.0, cell_flash[i] - dt * 2.5)
 	wallet_pop = maxf(0.0, wallet_pop - dt * 2.5)

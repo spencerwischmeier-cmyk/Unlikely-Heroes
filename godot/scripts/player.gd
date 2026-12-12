@@ -7,6 +7,7 @@ const Fix65 := preload("res://scripts/level/areas/zz_fix65.gd")
 ## measured by scripts/systems/zz_move_probe.gd). Faces where he runs and only strafes while shooting.
 
 const Teach := preload("res://scripts/systems/teach.gd")
+const A297 := preload("res://scripts/level/aim297/aim297.gd")
 const C24 := preload("res://scripts/combat24.gd")
 const H153 := preload("res://scripts/level/trav153/trav153_hook.gd")   # trav153 (`--no-trav153`): swing shot targeting, input buffer, no-hook feedback
 const S232 := preload("res://scripts/level/swing232/swing232.gd")   # swing232 (`--no-swing232`): next-hook grace after a release, hook 5 not offered from the station
@@ -952,11 +953,16 @@ func _combat(dt: float, wish: Vector3) -> void:
 	# what's under the crosshair
 	var from: Vector3 = cam.camera.global_position
 	var dir: Vector3 = cam.aim_dir()
-	var q := PhysicsRayQueryParameters3D.create(from + dir * 1.0, from + dir * 150.0)
-	q.collision_mask = 1 | 4; q.exclude = [get_rid()]
-	var hit := get_world_3d().direct_space_state.intersect_ray(q)
-	aim_point = hit.position if hit else from + dir * 150.0
-	if combat.try_fire(dt, Input.is_action_pressed("fire") and swing_hook == null and not Game.input_locked, _muzzle(), aim_point, dir):
+	var mzl := _muzzle()
+	if A297.ON:   # aim297: aim ray level with the muzzle, shots leave from a clear point when the gun is behind cover
+		var r: Dictionary = A297.resolve(get_world_3d().direct_space_state, get_rid(), from, dir, mzl)
+		aim_point = r.point; mzl = r.origin
+	else:
+		var q := PhysicsRayQueryParameters3D.create(from + dir * 1.0, from + dir * 150.0)
+		q.collision_mask = 1 | 4; q.exclude = [get_rid()]
+		var hit := get_world_3d().direct_space_state.intersect_ray(q)
+		aim_point = hit.position if hit else from + dir * 150.0
+	if combat.try_fire(dt, Input.is_action_pressed("fire") and swing_hook == null and not Game.input_locked, mzl, aim_point, dir):
 		weapon_kick = maxf(weapon_kick, float(combat.fire_kick) if not _no_wfeel else 1.0)   # each weapon kicks its own amount
 	# melee: a wide swing with a small lunge toward the nearest bot
 	melee_cd -= dt; combo_window -= dt
