@@ -151,6 +151,10 @@ func _grade() -> GradientTexture1D:
 	return t
 
 func spawn_bot(kind: String, pos: Vector3, zone := Rect2()) -> Node3D:
+	if preload("res://scripts/level/spawn304/spawn304_log.gd").LOG: return preload("res://scripts/level/spawn304/spawn304_log.gd").timed(self, kind, pos, zone)   # spawn304 logger (test-only)
+	return _spawn_bot(kind, pos, zone)
+
+func _spawn_bot(kind: String, pos: Vector3, zone := Rect2()) -> Node3D:
 	# foes41: the level's enemy roster (level/enemy_roster.gd) swaps a type the level doesn't field for one it does
 	kind = Roster.pick(kind)
 	if kind == "": return null
