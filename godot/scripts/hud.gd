@@ -416,7 +416,7 @@ func _process(dt: float) -> void:
 		_kb_hash = kh
 		if obj_raw != "" and not preload("res://scripts/level/truth302/truth302.gd").off: _set_objective(obj_raw, true)
 	hit_t -= dt
-	if cross and A297.ON: cross.modulate.a = move_toward(cross.modulate.a, 0.5 if A297.close else 1.0, dt * 6.0)   # aim297: a wall point blank dims the reticle
+	if cross and A297.ON: cross.modulate.a = move_toward(cross.modulate.a, preload("res://scripts/level/reticle334/reticle334.gd").wall_a() if A297.close else 1.0, dt * 6.0)   # aim297: a wall point blank dims the reticle
 	hull_pop = maxf(0.0, hull_pop - dt * 2.2)
 	for i in cell_flash.size(): cell_flash[i] = maxf(0.0, cell_flash[i] - dt * 2.5)
 	wallet_pop = maxf(0.0, wallet_pop - dt * 2.5)
@@ -1037,7 +1037,7 @@ func _draw_cross() -> void:
 	var tint := Color(1, 1, 1).lerp(wc, 0.45)
 	var sw := 1.0 + 0.5 * swap_t * swap_t
 	var hit := hit_t > 0.0
-	var ink := Color(HD.INK, 0.7)
+	var ink := preload("res://scripts/level/reticle334/reticle334.gd").ink(self, cross, c)   # reticle334: a firmer outline (and one under the kill burst)
 	var ammo_f := 1.0
 	var uses_ammo: bool = combat != null and combat.has_method("uses_ammo") and combat.uses_ammo(id)
 	if uses_ammo: ammo_f = clampf(float(combat.ammo(id)) / maxf(1.0, combat.max_ammo(id)), 0.0, 1.0)
@@ -1110,15 +1110,15 @@ func _draw_cross() -> void:
 		HD.panel(cross, wr, Color(1, 0.4, 0.3), 9, 0.12, 0.9, Color(0.45, 0.1, 0.06, 0.95), Color(0.22, 0.04, 0.03, 0.95))
 		HD.text(cross, head, Vector2(c.x, wr.position.y + 21), warn, 18, Color(1, 0.75, 0.6).lerp(Color.WHITE, 0.5 * fl), 1, 4)
 	if hit:
-		var hc := Color(1, 0.4, 0.3) if hit_kill else Color(1, 1, 1)
+		var hc: Color = preload("res://scripts/level/reticle334/reticle334.gd").marker(hit_kill)   # reticle334: kill lifted; an armour glance in steel grey
 		for d in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
-			cross.draw_line(c + d.normalized() * 10.0, c + d.normalized() * 19.0, Color(HD.INK, 0.7), 6.0, true)
+			cross.draw_line(c + d.normalized() * 10.0, c + d.normalized() * 19.0, ink, 6.0, true)   # reticle334: the same outline as the reticle (was 70%)
 			cross.draw_line(c + d.normalized() * 10.0, c + d.normalized() * 19.0, hc, 3.0, true)
 	# kill burst: an expanding ring and four shards
 	if kill_t > 0.0:
 		var k := 1.0 - kill_t
 		var rr := 14.0 + k * 34.0
-		cross.draw_arc(c, rr, 0, TAU, 32, Color(1, 0.45, 0.3, kill_t), 3.0 + 3.0 * kill_t, true)
+		cross.draw_arc(c, rr, 0, TAU, 32, preload("res://scripts/level/reticle334/reticle334.gd").burst(kill_t), 3.0 + 3.0 * kill_t, true)   # reticle334: a lighter ring
 		for i in 4:
 			var a := PI / 4 + i * PI / 2
 			var d := Vector2(cos(a), sin(a))
