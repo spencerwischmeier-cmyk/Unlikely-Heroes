@@ -14,6 +14,7 @@ const Crew194 := preload("res://scripts/level/crew194/crew194.gd")      # crew19
 const T259 := preload("res://scripts/level/tell259/tell259.gd")         # tell259: a bump lands after a short grumble + lamp flick
 const SPEED := 4.0
 const WIND := 0.6
+const B355 := preload("res://scripts/level/botmove355/botmove355.gd")   # botmove355: crew facing helpers
 
 var ball: Node3D
 var cap: Node3D
@@ -148,9 +149,9 @@ func _physics_process(dt: float) -> void:
 	if shoot_t >= 0.0 or face.length() < 0.1:
 		face = player.global_position - global_position; face.y = 0
 	var reeling := Foes21.turn and stun > 0.0     # knocked back: it keeps its eyes on Vesk, not on where it's sliding
-	if sp > 1.0 and shoot_t < 0.0 and build_t <= 0.0 and not reeling: face = flat
+	if B355.crew_travel(self, sp) and shoot_t < 0.0 and build_t <= 0.0 and not reeling: face = flat     # botmove355: hysteresis
 	_chat(dt)
-	if chat_t > 0.0 and shoot_t < 0.0 and build_t <= 0.0 and not reeling: face = chat_dir
+	if chat_t > 0.0 and shoot_t < 0.0 and build_t <= 0.0 and not reeling and B355.crew_chat(sp): face = chat_dir
 	if cap and face.length() > 0.05:
 		if Foes21.turn: cap.rotation.y = Foes21.turn_toward(cap.rotation.y, atan2(face.x, face.z), 8.0, turn_max, dt)
 		else: cap.rotation.y = lerp_angle(cap.rotation.y, atan2(face.x, face.z), 1.0 - exp(-8.0 * dt))
