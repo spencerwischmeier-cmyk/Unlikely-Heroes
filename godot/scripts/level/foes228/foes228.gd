@@ -16,6 +16,7 @@ extends Node
 ## (the hooks only replace the "want" steering while a bot is unaware; once aware nothing changes).
 ## Hooks are one line each in enemy_roller.gd, enemy_hornet.gd and enemy_crew.gd. Off with `--no-foes228`.
 static var off: bool = OS.get_cmdline_user_args().has("--no-foes228")
+const I367 := preload("res://scripts/level/idle367/idle367.gd")
 static var inst: Node = null
 static var sight_mul := 1.0     # dev stills only (foes228_shots.gd)
 static var log_on: bool = OS.get_cmdline_user_args().has("--foes228-log")
@@ -227,12 +228,12 @@ static func crew(c: Node3D, lead: CharacterBody3D, dt: float) -> bool:
 			var to := pp - m.global_position; to.y = 0
 			m.face_dir = to.normalized() if to.length() > 0.1 else c.heading
 			if m.cap and to.length() > 0.1: m.cap.rotation.y = lerp_angle(m.cap.rotation.y, atan2(to.x, to.z), 1.0 - exp(-12.0 * dt))
-		else:
+		elif not I367.crew_member(c, m, (d.home as Vector3) + side * (float(i) - float(n - 1) * 0.5) * 1.7, dt):   # idle367: own busy work
 			var tt: float = m.t
 			m.goal = (d.home as Vector3) + side * (float(i) - float(n - 1) * 0.5) * 1.7 + c.heading * sin(tt * 0.5 + i * 2.0) * 0.5 + side * sin(tt * 0.37 + i) * 0.35
 			m.speed_mul = 0.45
 			m.face_dir = c.heading
-	if ph == 0:
+	if ph == 0 and not I367.ON:          # (idle367: each member hammers on its own clock instead)
 		d.work_t -= dt
 		if d.work_t <= 0.0:
 			d.work_t = randf_range(3.0, 5.5)
