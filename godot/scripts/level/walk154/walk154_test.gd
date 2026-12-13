@@ -40,6 +40,9 @@ func _run() -> void:
 		var oq := PhysicsRayQueryParameters3D.create(top + Vector3(0, 0.3, 0), top + Vector3(0, 2.4, 0)); oq.collision_mask = 1
 		if not pl.get_world_3d().direct_space_state.intersect_ray(oq).is_empty():
 			covered += 1; continue          # (something low hangs over this spot: no room to drop him)
+		var pq := PhysicsPointQueryParameters3D.new(); pq.position = top + Vector3(0, 0.3, 0); pq.collision_mask = 1
+		if not pl.get_world_3d().direct_space_state.intersect_point(pq, 1).is_empty():
+			covered += 1; continue          # (the pile is sealed inside something solid, e.g. the plaza block at (-20, 2.3, 41.8): rays from inside miss it, and the drop's push-out depends on body order)
 		probe.global_position = top + Vector3(0, 1.2, 0)
 		probe.velocity = Vector3.ZERO
 		var landed := false
