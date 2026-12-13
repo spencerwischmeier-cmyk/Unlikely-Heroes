@@ -275,6 +275,7 @@ func _free_player(arr: Array, n: String):
 
 const F353 := preload("res://scripts/level/foley353/foley353.gd")
 const O363 := preload("res://scripts/level/occl363/occl363.gd")
+const W365 := preload("res://scripts/level/windsnd365/windsnd365.gd")   # windsnd365: the shaders' wind clock
 func play(n: String, db := 0.0, pitch_var := 0.06, gap := 0.03, pitch_base := 1.0) -> void:
 	if n == "step_metal" and _dir(): n = "step_" + director.surface()
 	if n.begins_with("step_"): db += STEP_TRIM.get(n, 0.0)
@@ -379,6 +380,7 @@ func fade_db(p: Node, target: float, step: float) -> float:
 	return cur
 
 func _process(dt: float) -> void:
+	W365.tick_clock(dt)
 	if mix_log: _mix_sample()
 	for n in loops:
 		var p: AudioStreamPlayer = loops[n]
