@@ -22,6 +22,7 @@ const Device := preload("res://scripts/device.gd")
 const R31 := preload("res://scripts/systems/rails31.gd")
 const D105 := preload("res://scripts/level/docks105/fight_clear.gd")   # docks105: keep clear of an active fight and the camera line
 const P209 := preload("res://scripts/level/panic209/panic209.gd")   # panic209: fight paths and steering clear of bots
+const F360 := preload("res://scripts/level/farlife360/farlife360.gd")   # farlife360: walkers step round standers
 var d105: Dictionary = {}
 var _d105_t := 0.0
 var _r31 := R31.on("crowd")
@@ -699,9 +700,9 @@ func _separate_grid(pp: Vector3) -> void:
 					var dd := dv.length()
 					if dd < 0.75 and dd > 0.001:
 						var k := dv / dd * (0.75 - dd) * 0.5
-						if a.state != "queue": push += k
+						if a.state != "queue": push += F360.give(a, b, k)   # farlife360: a walker steps round a stander, not shoves it along
 						if b.state != "queue":
-							var nb: Vector3 = b.pos - k
+							var nb: Vector3 = b.pos + F360.give(b, a, -k)
 							if _walk_at(ly, _cell(ly, nb)) != 0: b.pos = nb
 		if push != Vector3.ZERO:
 			var na: Vector3 = a.pos + push

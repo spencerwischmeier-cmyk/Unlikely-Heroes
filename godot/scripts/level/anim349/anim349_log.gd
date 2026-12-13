@@ -159,6 +159,18 @@ func _skel(ap: AnimationPlayer, s: Dictionary, dt: float, cam: Camera3D, cp: Vec
 	var move := Vector2(hp.x - s.hp.x, hp.z - s.hp.z).length() / maxf(dt, 0.001)
 	var u = s.get("upd")
 	s.upd = null
+	# FROZEN, judged every frame against last frame's clip time (farlife360: judging it only on frames with a skeleton
+	# update counted half-rate people as frozen: their update lands the frame after the advance, when the clip time has
+	# already been read, so every judged frame looked stuck)
+	var stuck: bool = clip == "" or not ap.is_playing() or ap.speed_scale == 0.0 or absf(pos - float(s.get("fz", -2.0))) < 0.0001
+	s.fz = pos
+	s.gap_t = 0.0 if stuck else float(s.still) + dt      # clip time covered by this frame's change (several frames' worth when advanced by hand)
+	if stuck:
+		s.still += dt
+		if s.still > 1.0 and not s.frozen_logged:
+			s.frozen_logged = true
+			_ev("FROZEN_MOVING" if move > 0.3 else "FROZEN", s.type, _id(ap), clip, "playing=%s sp=%.2f %s" % [ap.is_playing(), ap.speed_scale, _crowd_state(s)], pos, on, dist)
+	else: s.still = 0.0; s.frozen_logged = false
 	if u == null:
 		s.clip = clip; s.pos = pos; s.on = on; s.hp = hp
 		return
@@ -212,20 +224,12 @@ func _skel(ap: AnimationPlayer, s: Dictionary, dt: float, cam: Camera3D, cp: Vec
 	# RESTART
 	if clip != "" and clip == String(s.clip) and float(s.pos) >= 0.0:
 		var ln := ap.current_animation_length
-		var adv := absf(ap.speed_scale) * dt * 2.5 + 0.03
+		var adv := absf(ap.speed_scale) * maxf(dt * 2.5, float(s.get("gap_t", 0.0)) * 1.5) + 0.03
 		if pos < float(s.pos) - 0.02 and float(s.pos) < ln - adv and pos < 0.1:
 			var rs: Array = s.restarts
 			rs.append(t)
 			while not rs.is_empty() and t - float(rs[0]) > 1.0: rs.pop_front()
 			_ev("RESTART_LOOP" if rs.size() > 1 else "RESTART", s.type, _id(ap), clip, clip, float(s.pos), on, dist)
-	# FROZEN
-	var stuck: bool = clip == "" or not ap.is_playing() or ap.speed_scale == 0.0 or absf(pos - float(s.pos)) < 0.0001
-	if stuck:
-		s.still += dt
-		if s.still > 1.0 and not s.frozen_logged:
-			s.frozen_logged = true
-			_ev("FROZEN_MOVING" if move > 0.3 else "FROZEN", s.type, _id(ap), clip, "playing=%s sp=%.2f" % [ap.is_playing(), ap.speed_scale], pos, on, dist)
-	else: s.still = 0.0; s.frozen_logged = false
 	# SLIDE / GLIDE (world space feet)
 	var walking: bool = clip in WALKS and move > 0.2
 	if walking: st.walk_s += dt
@@ -297,7 +301,11 @@ func _crowd_state(s: Dictionary) -> String:
 	for p in cr.people:
 		var nd = p.get("node")
 		if nd is Node and (nd == r or (nd as Node).is_ancestor_of(r)):
-			return "st=%s react=%s anim=%s role=%s" % [p.get("state"), p.get("react"), p.get("anim"), p.get("role")]
+			var ap: AnimationPlayer = p.get("ap")
+			var pl: Node3D = Game.player
+			var dv := Vector2(p.pos.x - pl.global_position.x, p.pos.z - pl.global_position.z).length() if pl else -1.0
+			return "st=%s react=%s anim=%s role=%s near=%s act=%s adt=%.2f skip=%s ph=%s cb=%d apact=%s dV=%.1f" % [p.get("state"), p.get("react"), p.get("anim"), p.get("role"),
+				p.get("near"), p.get("active"), float(p.get("adt", 0.0)), p.get("skip"), p.get("phase"), ap.callback_mode_process if ap else -1, ap.active if ap else false, dv]
 	return ""
 
 func _id(n: Node) -> String:
