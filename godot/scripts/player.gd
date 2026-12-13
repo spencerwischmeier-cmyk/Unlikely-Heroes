@@ -1,5 +1,6 @@
 extends CharacterBody3D
 const WrenchKit := preload("res://scripts/player/wrench_kit.gd")
+const M330 := preload("res://scripts/level/melee330/melee330.gd")   # melee330 (`--no-melee330`)
 const Fix65 := preload("res://scripts/level/areas/zz_fix65.gd")
 ## Vesk: runs, jumps (hold for height), double-jumps with the jetpack, glides, dashes, long-jumps out
 ## of a dash, grinds rails, swings from hooks and bounces on pads, steps up low lips and wrench-vaults
@@ -348,7 +349,7 @@ func _physics_process(dt: float) -> void:
 	var jump_held := Input.is_action_pressed("jump")
 	var jp := I292.pressed("jump")
 	if jp: jump_buf = 0.14
-	jump_buf -= dt
+	if vault_dur <= 0.0 or preload("res://scripts/level/jump333/jump333.gd").off: jump_buf -= dt   # jump333: a press during a vault is kept for its landing
 	if not I292.off:
 		dash_buf -= dt
 		if I292.pressed("dash"): dash_buf = 0.15
@@ -470,14 +471,14 @@ func _physics_process(dt: float) -> void:
 			else:
 				velocity.y = JUMP; long_jump = false; Snd.play("jump", -4)
 				if not _no_perfect_land and grounded_jump_ok(): _perfect_landing()
-		elif jumps < 2 and not I292.land_soon(self):
+		elif jumps < 2 and not preload("res://scripts/level/jump333/jump333.gd").land_soon(self):   # jump333: (input292's, plus a landing inside the jump buffer)
 			jump_buf = 0.0; velocity.y = BOOST; jumps = 2; jet_t = 0.35; jump_cut = true; long_jump = false
 			if Vector2(velocity.x, velocity.z).length() > 3.0 and aim_hold <= 0.0: flip_t = 0.42
 			Snd.play("double_jump", -3)
 		elif not _no_wall_kick and wall_t > 0.0 and slam == 0:
 			_wall_kick()
 	jump_age += dt
-	if not jump_held and not jump_cut and jump_age > 0.09 and not grounded and velocity.y > 0.0 and jumps == 1 and not long_jump:
+	if not jump_held and not jump_cut and jump_age > preload("res://scripts/level/jump333/jump333.gd").cut_age() and not grounded and velocity.y > 0.0 and jumps == 1 and not long_jump:
 		velocity.y *= 0.55; jump_cut = true
 	jet_t -= dt
 	preload("res://scripts/level/hints215/hints215.gd").air(self)   # hints215: first-time double jump / glide cards
@@ -500,6 +501,7 @@ func _physics_process(dt: float) -> void:
 	move_and_slide()
 	grounded = is_on_floor()
 	preload("res://scripts/level/ride276/ride276.gd").after_move(self, was_grounded)   # ride276: the deck's speed at take-off / off again on landing
+	preload("res://scripts/level/snag320/snag320.gd").after_slide(self, hv_before, wish, was_grounded)   # snag320: glide along what he grazes
 	if is_on_wall() and hv_before.length() > 2.0:
 		if not _no_vault and (dash_t > 0.0 or sliding or since_dash < 0.2) and _try_vault(hv_before, wish):
 			_post(dt); return
@@ -998,7 +1000,7 @@ func _combat(dt: float, wish: Vector3) -> void:
 		var wk: Dictionary = WrenchKit.stats()
 		melee_cd = wk.fin_cool if fin else wk.cool; melee_cd_max = melee_cd
 		combo_window = 0.0 if fin else wk.cool + 0.36
-		melee_hit = 0.12 if fin else 0.09; melee_t = 0.42 if fin else 0.32
+		melee_hit = M330.delay(combo, fin); melee_t = 0.42 if fin else 0.32; M330.begin(combo, fin, wk.reach)   # melee330: the sweep starts
 		if fin: spin_t = 0.3
 		else: twist = 0.55 if combo == 1 else -0.65
 		if apol: apol.melee_start(combo)
@@ -1020,9 +1022,10 @@ func _combat(dt: float, wish: Vector3) -> void:
 		else:
 			velocity += fwd * lunge * 0.6
 			if velocity.y < 0.0: velocity.y *= 0.4   # swings hang Vesk in the air a moment
+	if M330.active: M330.step(self, combat, dt)
 	if melee_hit > 0.0:
 		melee_hit -= dt
-		if melee_hit <= 0.0:
+		if melee_hit <= 0.0 and not M330.ON:
 			combat.melee(global_position, Vector3(sin(face_yaw), 0, cos(face_yaw)), combo)
 
 ## combat24 (`--no-swing-cancel`): a dash or jump in a wrench swing's recovery (the hit already landed) ends it,
@@ -1100,7 +1103,7 @@ func _step_rail(dt: float) -> void:
 			off -= tan * off.dot(tan)
 			vis_off = (vis_off + off).limit_length(1.6)
 	velocity = tan * rail_dir * rail_speed
-	grounded = true; jumps = 0; coyote = 0.12
+	grounded = true; jumps = 0; coyote = preload("res://scripts/level/jump333/jump333.gd").rail_coyote()   # jump333: 0.15 like the ground
 	if Vector2(velocity.x, velocity.z).length() > 2.0:
 		# camera polish: you can look around on a rail; it swings back behind the ride after a short idle
 		var idle_k: float = clampf((cam.look_idle - 0.5) / 0.8, 0.0, 1.0) if cam.get("polish") else 1.0

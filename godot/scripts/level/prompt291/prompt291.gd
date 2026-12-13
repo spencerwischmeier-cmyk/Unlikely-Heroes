@@ -52,7 +52,7 @@ static func seen(p: Vector3, t: Vector3, slack := 0.8, heights: Array = [1.0, 1.
 	for hgt in heights:
 		var q := PhysicsRayQueryParameters3D.create(p + Vector3(0, hgt, 0), t)
 		q.exclude = [(pl as CollisionObject3D).get_rid()]
-		q.collision_mask = 0xFFFFFFFF & ~ZONE & ~GUARD     # (not the invisible edge / railing guards only Vesk bumps into: a swing goes over them)
+		q.collision_mask = 0xFFFFFFFF & ~ZONE & ~GUARD & ~(1 << 23)     # (and snag320 slot fillers) (not the invisible edge / railing guards only Vesk bumps into: a swing goes over them)
 		var h := space.intersect_ray(q)
 		if h.is_empty() or (h.position as Vector3).distance_to(t) < slack: return true
 	return false

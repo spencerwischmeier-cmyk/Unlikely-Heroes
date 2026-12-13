@@ -1,4 +1,5 @@
 extends Node
+const S335 := preload("res://scripts/level/sort335/sort335.gd")
 ## zfight240: faces that lie on top of each other shimmer (z-fighting), and stacked see-through decals flip
 ## their draw order as the camera moves. Found with zfight240_probe.gd (`--zfight240-probe`, GL renderer):
 ##   - kit pieces flush with each other: curbs and beams overlapping end to end (junkyard, docks, yard, west
@@ -204,6 +205,7 @@ func _decals() -> void:
 			if not (m is BaseMaterial3D) or (m as BaseMaterial3D).transparency == BaseMaterial3D.TRANSPARENCY_DISABLED: see = false
 			else: old_pr = maxi(old_pr, (m as BaseMaterial3D).render_priority)
 		if not see: continue
+		if not S335.decal(g, mats): continue      # sort335: free-standing glow cards, billboards: not decals, keep their priority
 		found.append([old_pr, (g.global_transform * g.get_aabb()).get_center().y, String(g.name), g])
 	# order: the priority they were given (look64/68 lift their wet patches with 2-4), then height, then name;
 	# all below 0, so smoke, glass and other see-through things still draw over floor decals

@@ -100,7 +100,7 @@ static func frame_end() -> void:
 
 func _ready() -> void:
 	process_physics_priority = 1000      # after combat and the bots have handled this frame's hits
-	if not off: Game.bot_hit.connect(note_hit)
+	if not off and not Game.bot_hit.is_connected(note_hit): Game.bot_hit.connect(note_hit)   # padnav348: a static callable outlives QUIT TO TITLE's reload (it errored on every reload)
 
 ## A kill that asked for no freeze at all (a Tin Hornet that spirals or drops on its way down, a bomb kill on a
 ## flier, some blaster kills) gets the kill rung of the ladder too, so every kill lands the same.

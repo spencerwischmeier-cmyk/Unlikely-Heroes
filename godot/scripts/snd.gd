@@ -18,10 +18,12 @@ extends Node
 ## Buses (also in default_bus_layout.tres): Master (limiter) <- Music (duck), SFX (glue compressor)
 ## <- Amb (duck), World (reverb, duck) ; Voice (high-pass + compressor).
 
+const E326 := preload("res://scripts/level/ears326/ears326.gd")
 const Mix53 := preload("res://scripts/mix53.gd")
 const S219 := preload("res://scripts/level/stack219/stack219.gd")   # stack219: story lines on their trigger
 const T302 := preload("res://scripts/level/truth302/truth302.gd")   # truth302: a line that is no longer true is not said
 const V282 := preload("res://scripts/level/vo282/vo282.gd")   # vo282: per-line voice trims
+const S340 := preload("res://scripts/level/seams340/seams340.gd")   # seams340: no sound cut dead at a hand-over
 const S322 := preload("res://scripts/level/subs322/subs322.gd")   # subs322: reading time before the next queued line
 const V176 := preload("res://scripts/level/voice176/voice176.gd")   # voice176: one budget for all voice lines (pacing, mission hold, Vesk gain, ducking)
 const DIR := "res://audio/sfx/"
@@ -301,7 +303,7 @@ func _play3(c: String, pos: Vector3, db: float, pitch: float, key: String) -> vo
 	var p: AudioStreamPlayer3D = _free_player(pool3, key)
 	if audio20: db += FILE_TRIM.get(c, 0.0)
 	p.stream = stream(c); p.volume_db = db; p.pitch_scale = pitch; p.set_meta("n", key)
-	p.global_position = pos; p.play()
+	p.global_position = pos; E326.shape(p, key); p.play()   # ears326: off-screen enemy warnings roll off gentler
 
 func _layers(n: String, db: float, pitch: float, pos) -> void:
 	for l in LAYERS.get(n, []):
@@ -554,6 +556,7 @@ func sting(n: String, db := 0.0, duck_db := 9.0, duck_time := -1.0) -> void:
 	if sting_player == null:
 		sting_player = AudioStreamPlayer.new(); sting_player.bus = "Music"; add_child(sting_player)
 		music_players.append(sting_player)
+	S340.handoff(sting_player, 0.25)   # seams340: a sting still ringing fades out, not cut dead
 	sting_player.stream = load(path); sting_player.volume_db = music_db + 3.0 + db; sting_player.play()
 	sting_t = duck_time if duck_time >= 0.0 else maxf(0.5, sting_player.stream.get_length() - 1.2)
 	sting_depth = duck_db
@@ -675,6 +678,7 @@ func _voice_now(id: String) -> void:
 	if snd_log and voice_player.playing and voice_player.stream and not (voice_player.stream is AudioStreamWAV):
 		print("[line-cut] %.1f %s at %.1f/%.1f s by %s" % [Time.get_ticks_msec() / 1000.0, voice_player.stream.resource_path.get_file(),
 			voice_player.get_playback_position(), voice_player.stream.get_length(), id])
+	if voice_player.playing and not (voice_player.stream is AudioStreamWAV): S340.handoff(voice_player, 0.12)   # seams340: a line cut in on fades out
 	voice_player.stream = load(vpath(id)); voice_player.volume_db = V176.line_gain(id) + V282.db(id); voice_player.play()   # vo282: per-line trim
 	var sp: String = script_lines.get(id, ["", ""])[0]
 	line_started.emit(id, sp, subtitle(id))
