@@ -3,25 +3,26 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c4y0og5r7g8oy"
-path="res://.godot/imported/crew_roller_2_normal.png-683257fdeb3224dfbae3d2f61fc5c0f4.ctex"
+path.bptc="res://.godot/imported/crew_roller_2_normal.png-683257fdeb3224dfbae3d2f61fc5c0f4.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://models/m54/crew_roller_2_normal.png"
-dest_files=["res://.godot/imported/crew_roller_2_normal.png-683257fdeb3224dfbae3d2f61fc5c0f4.ctex"]
+dest_files=["res://.godot/imported/crew_roller_2_normal.png-683257fdeb3224dfbae3d2f61fc5c0f4.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

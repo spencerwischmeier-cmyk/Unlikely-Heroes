@@ -3,20 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://5bgps0s0kgya"
-path="res://.godot/imported/jib_crane_Image_0.png-12dc5f9a95a69082208f042f245ff65c.ctex"
+path.bptc="res://.godot/imported/jib_crane_Image_0.png-12dc5f9a95a69082208f042f245ff65c.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://models/docks/jib_crane_Image_0.png"
-dest_files=["res://.godot/imported/jib_crane_Image_0.png-12dc5f9a95a69082208f042f245ff65c.ctex"]
+dest_files=["res://.godot/imported/jib_crane_Image_0.png-12dc5f9a95a69082208f042f245ff65c.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

@@ -3,20 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cvbcdyasq8ft3"
-path="res://.godot/imported/bonsai_tex_bonsai_Image_1.png-5f844f01b384b4e0b1c9db541018d28f.ctex"
+path.bptc="res://.godot/imported/bonsai_tex_bonsai_Image_1.png-5f844f01b384b4e0b1c9db541018d28f.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://models/plaza/bonsai_tex_bonsai_Image_1.png"
-dest_files=["res://.godot/imported/bonsai_tex_bonsai_Image_1.png-5f844f01b384b4e0b1c9db541018d28f.ctex"]
+dest_files=["res://.godot/imported/bonsai_tex_bonsai_Image_1.png-5f844f01b384b4e0b1c9db541018d28f.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

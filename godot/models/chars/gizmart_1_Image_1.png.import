@@ -3,20 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c6vsfiapgs7uw"
-path="res://.godot/imported/gizmart_1_Image_1.png-ce8e0b5d7dd8df673646137681ad4593.ctex"
+path.bptc="res://.godot/imported/gizmart_1_Image_1.png-ce8e0b5d7dd8df673646137681ad4593.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://models/chars/gizmart_1_Image_1.png"
-dest_files=["res://.godot/imported/gizmart_1_Image_1.png-ce8e0b5d7dd8df673646137681ad4593.ctex"]
+dest_files=["res://.godot/imported/gizmart_1_Image_1.png-ce8e0b5d7dd8df673646137681ad4593.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

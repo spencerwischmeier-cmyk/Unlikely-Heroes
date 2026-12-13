@@ -3,20 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c83kxatuhyp75"
-path="res://.godot/imported/poster_grudd.png-5fce399a0f394872a4bc3e5535ab1220.ctex"
+path.bptc="res://.godot/imported/poster_grudd.png-5fce399a0f394872a4bc3e5535ab1220.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://textures/yard/poster_grudd.png"
-dest_files=["res://.godot/imported/poster_grudd.png-5fce399a0f394872a4bc3e5535ab1220.ctex"]
+dest_files=["res://.godot/imported/poster_grudd.png-5fce399a0f394872a4bc3e5535ab1220.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
