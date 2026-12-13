@@ -2,11 +2,15 @@ extends Node
 ## wedge350 (2026-12-13): Vesk can never get wedged anywhere. Collision only, on Vesk's own layer (snag320's filler layer
 ## 24, which only he collides with): nothing visible changes, bots, crowds, shots and the camera are untouched.
 ## Found with wedge350_probe.gd (scan of every floor for corners / slots / low gaps / death perches, a jumping, dashing,
-## sliding monkey hammering each, an escape test of 8 directions x 3 s). Two traps held him (no way out with normal input):
+## sliding monkey hammering each, an escape test of 8 directions x 3 s). Five traps held him (no way out with normal input):
 ##   terrace stall   the 0.46 m strip on the stall's plinth between its back and the edge fence, under the awning's overhang
 ##                   (2.7 m): no room to jump, the fence and plinth lip pin him. Filled from the plinth to the awning.
 ##   gardens tree    the corner of the Roof Gardens approach deck: the 0.5 m strips between the tree trunk's collider and
 ##                   the two corner rails (rails66 + the rails31 guard over them). Filled to the trunk's top.
+##   plaza stall     the 0.65 m V between the counter and the back wall, under the roof slats: he hangs on the counter edge.
+##   mast deck       the 0.68 m strip between a crate and the edge rail (he hangs on the rail's lower edge).
+##   mast lower walk the corner between a turned crate and the two rails (a box in the crate's own frame).
+## The first two were only found by dropping him in; the last three a walker reached from open floor (1 in ~100 tries).
 ## Each filler is placed only where the level still matches (a ray finds the plinth / deck floor at the expected height and
 ## the gap is still there), so a layout change can't leave a stray wall. `--no-wedge350` leaves them out.
 const LAYER := 1 << 23     # snag320's slot-filler layer (Vesk-only)
