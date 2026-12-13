@@ -337,7 +337,7 @@ func _process(dt: float) -> void:
 		f.root.scale = Vector3.ONE * f.size * (1.0 + 0.4 * k) * (1.0 - k * k)
 	if flash_light and flash_light.visible:
 		flash_light_t -= dt
-		flash_light.light_energy *= 0.6
+		flash_light.light_energy *= preload("res://scripts/level/fps338/fps338.gd").decay(0.6, dt)   # fps338: the same fade at any frame rate
 		if flash_light_t <= 0.0: flash_light.visible = false
 	for m in marks:
 		if not m.node.visible: continue

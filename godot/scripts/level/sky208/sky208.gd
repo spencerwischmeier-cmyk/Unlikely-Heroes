@@ -280,7 +280,7 @@ func _dock_lanes() -> void:
 		var tg: Vector3 = pts[i] - pts[i - 1]
 		var n: Node3D = ln.node
 		n.position = p
-		n.rotation.y = lerp_angle(n.rotation.y, atan2(tg.x, tg.z) - e.d0, 0.1)
+		n.rotation.y = lerp_angle(n.rotation.y, atan2(tg.x, tg.z) - e.d0, preload("res://scripts/level/fps338/fps338.gd").w(0.1, get_process_delta_time()))   # fps338
 		_fade(n, smoothstep(0.0, 45.0, s) * smoothstep(0.0, 45.0, e.len - s))
 
 func _orbit_ships() -> void:
