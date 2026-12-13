@@ -101,6 +101,102 @@ func _gather() -> void:
 			if id == "valve" and m.get("wheel"): cases.append({ name = "e78_valve", parts = [m.wheel], fire = func(): e78._go_valve(m), rot = true, block = false })
 			if id == "bell" and m.get("swing"): cases.append({ name = "e78_bell", parts = [m.swing], fire = func(): e78._go_bell(m), rot = true, block = false })
 			if id == "lift" and m.get("car"): cases.append({ name = "e78_lift", parts = [m.car], fire = func(): e78._on_slam(m), rot = false, block = false })
+	# --- review fix-back: cargo/pylon lifts, lift doors, lock pad sink, docks crane jibs, swing hooks, fans, small cranks, crank switches
+	if lvl and "movers" in lvl:
+		for m in lvl.movers:
+			var mid: String = m.id if m.id != "" else "mover@%s" % (m.a as Vector3).snapped(Vector3.ONE)
+			var half: float = m.period * 0.5
+			if not m.powered: cases.append({ name = "lift_" + mid, parts = [m.body], fire = func(): lvl.power(m.id), rot = false, block = false, dur = minf(half + 0.6, 16.0) })
+			else: cases.append({ name = "lift_" + mid, parts = [m.body], fire = func(): pass, rot = false, block = false, dur = minf(half, 10.0), cont = true })
+			# lift doors: anything door/gate/shutter-named within 5 m of either landing or riding the deck
+			for n in get_tree().root.find_children("*", "Node3D", true, false):
+				var nm := String(n.name).to_lower()
+				if not (nm.contains("door") or nm.contains("gate") or nm.contains("shutter")): continue
+				var gp: Vector3 = (n as Node3D).global_position
+				if gp.distance_to(m.a) < 5.0 or gp.distance_to(m.b) < 5.0 or m.body.is_ancestor_of(n): print("[hinge352] LIFTDOOR %s near %s: %s" % [n.get_path(), mid, gp.snapped(Vector3.ONE * 0.1)])
+			print("[hinge352] LIFT %s a %s b %s period %.1f powered %s" % [mid, (m.a as Vector3).snapped(Vector3.ONE * 0.1), (m.b as Vector3).snapped(Vector3.ONE * 0.1), m.period, m.powered])
+	if lvl:
+		for n in lvl.get_children():
+			if not (n.has_method("_player_in_line") and n.get("mover")): continue
+			var mvr: Dictionary = n.get("mv")
+			var per2: float = mvr.get("period", 10.0) if mvr else 10.0
+			cases.append({ name = "liftgate_" + String(n.name), parts = [n.arm], fire = func(): pass, rot = true, block = false, dur = minf(per2 + 3.0, 34.0), cont = true, bar = n })
+	if gl:
+		for lk in gl.locks:
+			var pad: Node3D = lk.get("pad")
+			if pad == null or not is_instance_valid(pad) or pad.get_parent() == null: continue
+			var id2: String = lk.id
+			cases.append({ name = "lockpad_" + id2, parts = [pad.get_parent()], fire = func(): gl.open(id2, false), rot = false, block = false, padsink = true })
+	if docks and "cranes" in docks:
+		var i := 0
+		for cr in docks.cranes:
+			var per: float = TAU / maxf(cr.w, 0.01)
+			cases.append({ name = "crane_jib%d" % i, parts = [cr.node], fire = func(): pass, rot = true, block = false, dur = minf(per * 0.5, 9.0), cont = true })
+			if cr.hang: cases.append({ name = "crane_hook%d" % i, parts = [cr.hang], fire = func(): pass, rot = true, block = false, dur = minf(per * 0.5, 9.0), cont = true, local = true })
+			i += 1
+	var jl := _find("junkyard/junk_life.gd")
+	if jl:
+		var i := 0
+		for cr in jl.cranes:
+			var per: float = TAU / maxf(cr.speed, 0.01)
+			cases.append({ name = "crane_junk%d" % i, parts = [cr.jib], fire = func(): pass, rot = true, block = false, dur = minf(per * 0.5, 9.0), cont = true })
+			if cr.hook: cases.append({ name = "crane_junkhook%d" % i, parts = [cr.hook], fire = func(): pass, rot = false, block = false, dur = minf(per * 0.5, 9.0), cont = true, local = true })
+			i += 1
+	if docks and "cranes" in docks:     # where each slewing jib's base sits against its turning axis (should be on it)
+		for cr in docks.cranes: _base_check(cr.node, cr.hang)
+	if jl:
+		for cr in jl.cranes: _base_check(cr.jib, cr.hook)
+	if lvl and "hooks" in lvl:
+		var i := 0
+		for h in lvl.hooks:
+			if i >= 3: break
+			cases.append({ name = "swinghook%d" % i, parts = [h.get_meta("ring")], fire = func(): pass, rot = true, block = false, dur = 3.0, cont = true })
+			i += 1
+	var nf := 0; var nsc := 0
+	for n in get_tree().root.find_children("*", "Node3D", true, false):
+		var nm := String(n.name).to_lower()
+		if nm.begins_with("fan") and nf < 8 and n.get_parent() != null:
+			cases.append({ name = "fan%d_%s" % [nf, n.get_parent().name], parts = [n], fire = func(): pass, rot = true, block = false, dur = 1.5, cont = true }); nf += 1
+	for n in get_tree().root.find_children("SmallCrank", "Node3D", true, false):
+		if nsc >= 4: break
+		var piv: Node3D = null
+		for ch in n.get_children(): if ch is Node3D and not (ch is VisualInstance3D): piv = ch
+		if piv == null: continue
+		var own2: Node = n.get_parent()
+		while own2 and not (own2.get("crank") == piv or own2.get("crank_pivot") == piv): own2 = own2.get_parent()
+		if own2 == null: continue
+		var kick := func():
+			if "spin" in own2: own2.spin = 1.0
+			if "wob" in own2: own2.wob = 1.0
+			own2.set_process(true); own2.set_physics_process(true)
+		cases.append({ name = "smallcrank%d_%s" % [nsc, own2.name], parts = [piv], fire = kick, rot = true, block = false, dur = 3.0, cont = true }); nsc += 1
+	var ns := 0
+	for sw in get_tree().get_nodes_in_group("switches"):
+		if ns >= 3 or not ("prop" in sw) or sw.prop == null or sw.dead: continue
+		var cr2: Node3D = sw.prop._crank
+		cases.append({ name = "crankswitch%d" % ns, parts = [cr2], fire = func(): sw.damage(1.0, Vector3.ZERO, Vector3.ZERO), rot = true, block = false, dur = 1.6 }); ns += 1
+
+## the lowest metre of a slewing part's meshes, in its own frame: its centre should sit on the turning axis (x, z = 0)
+func _base_check(piv: Node3D, skip: Node3D) -> void:
+	var lo := INF; var vs := []
+	for m in piv.find_children("*", "MeshInstance3D", true, false):
+		var mi := m as MeshInstance3D
+		if skip and (skip == mi or skip.is_ancestor_of(mi)): continue
+		if mi.mesh == null or not mi.is_visible_in_tree(): continue
+		var xf: Transform3D = piv.global_transform.affine_inverse() * mi.global_transform
+		for si in mi.mesh.get_surface_count():
+			var arr = mi.mesh.surface_get_arrays(si)
+			if arr == null or arr.is_empty(): continue
+			for v in arr[Mesh.ARRAY_VERTEX]:
+				var w: Vector3 = xf * v
+				vs.append(w); lo = minf(lo, w.y)
+	var bb := AABB(); var first := true
+	for w in vs:
+		if w.y > lo + 1.0: continue
+		if first: bb = AABB(w, Vector3.ZERO); first = false
+		else: bb = bb.expand(w)
+	var c := bb.get_center()
+	print("[hinge352] CRANEBASE %s base box %s..%s centre off axis %.2f m" % [piv.get_path(), bb.position.snapped(Vector3.ONE * 0.01), bb.end.snapped(Vector3.ONE * 0.01), Vector2(c.x, c.z).length()])
 
 # ---------------------------------------------------------------- one case
 func _box(p: Node3D) -> AABB:      # part-local box of its meshes
@@ -155,39 +251,59 @@ func _run(c: Dictionary) -> void:
 	var world := P.get_world_3d()
 	var own := []
 	for p in parts: own += _own(p)
-	var rest_x: Transform3D = P.global_transform
+	if c.has("bar"): own += _own(c.bar)
+	var rest_x: Transform3D = P.transform if c.get("local", false) else P.global_transform
+	var rest_g: Transform3D = P.global_transform
 	var pts := _pts(box)
-	var door_pt: Vector3 = c.door if c.has("door") else rest_x * box.get_center()
+	var door_pt: Vector3 = c.door if c.has("door") else rest_g * box.get_center()
 	var check_gap: bool = c.get("block", true)
 	var rest_hits := _hits(P, box, own)
 	var hist: Array = []        # [t, xform]
 	var clip := {}
 	var gap := 0.0; var ghost := 0.0
 	sounds.clear()
-	# pooled players (yard_life, Snd pools) are reused, not added: watch the ones near the part for a fresh start
+	# pooled players (yard_life, Snd pools) are reused and moved, not added: watch them all for a fresh start (the
+	# distance is taken where it plays)
 	var near := []
-	var ctr0: Vector3 = rest_x * box.get_center()
+	var ctr0: Vector3 = rest_g * box.get_center()
 	for a in get_tree().root.find_children("*", "AudioStreamPlayer3D", true, false):
-		if (a as Node3D).global_position.distance_to(ctr0) < 45.0 or (a as Node3D).get_parent() is Node3D and false: near.append([a, (a as AudioStreamPlayer3D).playing, (a as AudioStreamPlayer3D).get_playback_position()])
+		if is_instance_valid(a): near.append([a, (a as AudioStreamPlayer3D).playing, (a as AudioStreamPlayer3D).get_playback_position()])
 	t0 = gtime
 	c.fire.call()
 	var last_move := 0.0
 	var started := -1.0
 	var prev: Transform3D = rest_x
 	var dt := 1.0 / Engine.physics_ticks_per_second   # (with --fixed-fps 60 a frame is 1/60 s of game time)
-	for f in 60 * 12:
+	var frames := int(Engine.physics_ticks_per_second * maxf(12.0, float(c.get("dur", 0.0)) + 1.0))
+	var bar: Node3D = c.get("bar")
+	var bar_log := []      # [t, arm angle, collider on]
+	var mv_ev := []; var was_moving := true
+	var bar_clip := {}
+	for f in frames:
 		await get_tree().physics_frame
 		if f == 0: pass
 		if not is_instance_valid(P): break
 		var now := gtime - t0
 		var x: Transform3D = P.global_transform
+		if c.get("local", false): x = P.transform
 		hist.append([now, x])
 		var moved := x.origin.distance_to(prev.origin) > 0.0005 or not x.basis.is_equal_approx(prev.basis)
+		if moved != was_moving and c.get("cont", false): mv_ev.append("%s@%.2f" % ["go" if moved else "stop", now])
+		was_moving = moved
 		if moved:
 			last_move = now
 			if started < 0.0: started = now
 			for k in _hits(P, box, own).keys():
-				if not rest_hits.has(k): clip[k] = _hits(P, box, own)[k] if not clip.has(k) else clip[k]
+				if not rest_hits.has(k):
+					clip[k] = _hits(P, box, own)[k] if not clip.has(k) else clip[k]
+					if bar:    # which stretch of the arm (0 = pivot end) and at what angle
+						var n8 := 8
+						for si in n8:
+							var sb := AABB(Vector3(box.position.x + box.size.x * si / n8, box.position.y, box.position.z), Vector3(box.size.x / n8, box.size.y, box.size.z))
+							if _hits(P, sb, own).has(k):
+								var key := "%d" % k
+								if not bar_clip.has(key): bar_clip[key] = []
+								bar_clip[key].append("%.2f:%d" % [bar.arm.rotation.z, n8 - 1 - si])
 		var cov := _covered(P, box, door_pt) and P.is_visible_in_tree()
 		var blk := _blocked(world, door_pt)
 		if parts.size() == 2: cov = cov or (_covered(parts[1], _box(parts[1]), door_pt) and parts[1].is_visible_in_tree())
@@ -195,20 +311,35 @@ func _run(c: Dictionary) -> void:
 			if cov and not blk: gap += dt
 			if blk and not cov: ghost += dt
 		prev = x
+		if bar and is_instance_valid(bar): bar_log.append([now, bar.arm.rotation.z, not bar.body.disabled])
 		for w in near:
+			if not is_instance_valid(w[0]): continue
 			var ap := w[0] as AudioStreamPlayer3D
-			if not is_instance_valid(ap): continue
 			var pp := ap.get_playback_position()
 			if ap.playing and (not w[1] or pp + 0.05 < w[2]):
 				sounds.append([gtime, ap, String(ap.stream.resource_path).get_file().get_basename() if ap.stream else "?", ap.global_position])
 			w[1] = ap.playing; w[2] = pp
-		if started >= 0.0 and now - last_move > 1.2: break
-		if started < 0.0 and now > 6.0: break
+		var dur: float = c.get("dur", 0.0)
+		if dur > 0.0:
+			if now >= dur: break
+		else:
+			if started >= 0.0 and now - last_move > 1.2: break
+			if started < 0.0 and now > 6.0: break
 	# remove end-state hits (resting against something when open is not a sweep through it)
 	if is_instance_valid(P):
 		var end_hits := _hits(P, box, own)
 		for k in end_hits.keys(): clip.erase(k)
-	var res := _motion(hist, rest_x, pts, c.rot)
+	var res := _motion(hist, rest_x, pts, c.rot, c.get("cont", false))
+	if bar_log.size(): _bar_report(c.name, bar_log)
+	for k in bar_clip.keys():
+		var l: Array = bar_clip[k]
+		var nd = instance_from_id(int(k))
+		print("[hinge352] BARCLIP %s %s first %s last %s (%d frames; angle:segment, 7 = pivot end)" % [c.name, (nd as Node).get_path() if nd else k, l[0], l[-1], l.size()])
+	if mv_ev.size(): print("[hinge352] MOVES %s %s" % [c.name, " ".join(mv_ev)])
+	if c.get("padsink", false) and is_instance_valid(P):     # how much of the sinking lock still stood above its floor when it was hidden
+		var top_end: float = (P.global_transform * box).end.y
+		var base0: float = (rest_g * box).position.y
+		print("[hinge352] PADSINK %s box h %.2f sink %.2f top-above-base at hide %.2f visible %s" % [c.name, box.size.y, rest_g.origin.y - P.global_position.y, top_end - base0, P.visible])
 	if c.rot and is_instance_valid(P): print("[hinge352] BOX %s local %s..%s scale %s clip %s" % [c.name, box.position.snapped(Vector3.ONE * 0.01), box.end.snapped(Vector3.ONE * 0.01), P.global_basis.get_scale().snapped(Vector3.ONE * 0.01), _clipinfo(clip)])
 	# visible part vs its own colliders, at the end (local to the first part's parent)
 	for p in parts:
@@ -221,7 +352,7 @@ func _run(c: Dictionary) -> void:
 				var cb: AABB = (cs as Node3D).global_transform * AABB(-sh.size / 2, sh.size)
 				print("[hinge352] FIT %s %s visual %s..%s collider %s..%s" % [c.name, p.name, vis.position.snapped(Vector3.ONE * 0.01), vis.end.snapped(Vector3.ONE * 0.01), cb.position.snapped(Vector3.ONE * 0.01), cb.end.snapped(Vector3.ONE * 0.01)])
 	var snd := []
-	var ctr: Vector3 = rest_x * box.get_center()
+	var ctr: Vector3 = rest_g * box.get_center()
 	for s in sounds:
 		var pos: Vector3 = s[3]
 		if pos != Vector3.INF and pos.distance_to(ctr) > 30.0: continue      # someone else's sound
@@ -233,9 +364,36 @@ func _run(c: Dictionary) -> void:
 	await get_tree().create_timer(0.5, true, false, true).timeout
 
 ## travel per frame along the motion, ease and overshoot, and (rotations) the best-staying point of the box
-func _motion(hist: Array, rest: Transform3D, pts: Array, rot: bool) -> Dictionary:
+func _motion(hist: Array, rest: Transform3D, pts: Array, rot: bool, cont := false) -> Dictionary:
 	var r := { travel = 0.0, pivot = -1.0, snap = 0.0, start = 0.0, end = 0.0, back = 0.0 }
 	if hist.size() < 2: return r
+	if cont:
+		# a part already moving (spinners, swinging jibs, running lifts): widest excursion, the hinge, and how even the
+		# motion is: snap = biggest frame step / median frame step of its fastest point (1 = even, > 2 = a jump)
+		var far2 := Vector3.ZERO; var best2 := -1.0
+		for p in pts:
+			var w := 0.0
+			for h in hist: w = maxf(w, ((h[1] as Transform3D) * p).distance_to(rest * p))
+			if w > best2: best2 = w; far2 = p
+		r.travel = best2
+		if _arg("--hinge352-series", "?") != "?":
+			var sf := FileAccess.open(_arg("--hinge352-series") + "/" + cur_name + ".tsv", FileAccess.WRITE)
+			for h in hist: sf.store_line("%.4f\t%.4f" % [h[0], ((h[1] as Transform3D) * far2).distance_to(rest * far2)])
+			sf.close()
+		var st := []
+		for i in range(1, hist.size()): st.append(((hist[i][1] as Transform3D) * far2).distance_to((hist[i - 1][1] as Transform3D) * far2))
+		var so := st.filter(func(v): return v > 1e-4); so.sort()      # moving frames only (lifts hold at their stops)
+		if so.is_empty(): so = [0.0]
+		var med: float = so[so.size() / 2]
+		r.snap = (st.max() / med) if med > 1e-5 else 0.0
+		if rot:
+			var lo3 := INF
+			for p in pts:
+				var w := 0.0
+				for h in hist: w = maxf(w, ((h[1] as Transform3D) * p).distance_to(rest * p))
+				lo3 = minf(lo3, w)
+			r.pivot = lo3
+		return r
 	var endx: Transform3D = hist[-1][1]
 	# a scalar progress: the box point that moves most, distance from rest along rest->end
 	var far := Vector3.ZERO; var best := -1.0
@@ -282,6 +440,22 @@ func _motion(hist: Array, rest: Transform3D, pts: Array, rot: bool) -> Dictionar
 			lo = minf(lo, worst)
 		r.pivot = lo
 	return r
+
+## a boom bar gate: when it starts down, lands, and when its collider comes on; time its collider stands while the bar
+## is still clearly up (ghost: bar above ~35 deg) and time it is down with no collider (gap)
+func _bar_report(nm: String, bl: Array) -> void:
+	var ghost := 0.0; var gap := 0.0; var ev := []
+	for i in range(1, bl.size()):
+		var dt: float = bl[i][0] - bl[i - 1][0]
+		var a: float = bl[i][1]; var on: bool = bl[i][2]
+		if on and a < -0.6: ghost += dt
+		if not on and a > -0.15: gap += dt
+		if on != bl[i - 1][2]: ev.append("col_%s@%.2f" % ["on" if on else "off", bl[i][0]])
+		var was: float = bl[i - 1][1]
+		if was == 0.0 and a < 0.0: ev.append("up_start@%.2f" % bl[i - 1][0])
+		if was <= -0.05 and a > was and (i < 2 or bl[i - 2][1] >= was): ev.append("down_start@%.2f(%.2f)" % [bl[i - 1][0], was])
+		if was < 0.0 and a >= -0.001 and (i + 1 >= bl.size() or true): ev.append("landed@%.2f" % bl[i][0])
+	print("[hinge352] BAR %s ghost %.2f s gap %.2f s  %s" % [nm, ghost, gap, " ".join(ev)])
 
 func _clipinfo(clip: Dictionary) -> String:
 	var o := []
