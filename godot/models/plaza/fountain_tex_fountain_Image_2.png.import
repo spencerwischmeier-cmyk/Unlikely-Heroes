@@ -3,20 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c8vqwiftqvnq2"
-path="res://.godot/imported/fountain_tex_fountain_Image_2.png-62cab214aab51e352c773feec802a74b.ctex"
+path.bptc="res://.godot/imported/fountain_tex_fountain_Image_2.png-62cab214aab51e352c773feec802a74b.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://models/plaza/fountain_tex_fountain_Image_2.png"
-dest_files=["res://.godot/imported/fountain_tex_fountain_Image_2.png-62cab214aab51e352c773feec802a74b.ctex"]
+dest_files=["res://.godot/imported/fountain_tex_fountain_Image_2.png-62cab214aab51e352c773feec802a74b.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

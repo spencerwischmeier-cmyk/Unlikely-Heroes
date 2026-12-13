@@ -3,25 +3,26 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bjkpldpiuspdy"
-path="res://.godot/imported/hornet_2_normal.png-6695ac3d05735ac06ca4725986b7cebb.ctex"
+path.bptc="res://.godot/imported/hornet_2_normal.png-6695ac3d05735ac06ca4725986b7cebb.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://models/m54/hornet_2_normal.png"
-dest_files=["res://.godot/imported/hornet_2_normal.png-6695ac3d05735ac06ca4725986b7cebb.ctex"]
+dest_files=["res://.godot/imported/hornet_2_normal.png-6695ac3d05735ac06ca4725986b7cebb.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

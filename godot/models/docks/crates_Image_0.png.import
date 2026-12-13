@@ -3,20 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://y1mc7vb1x281"
-path="res://.godot/imported/crates_Image_0.png-cff163b8168eb0c76ff82134121c595f.ctex"
+path.bptc="res://.godot/imported/crates_Image_0.png-cff163b8168eb0c76ff82134121c595f.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://models/docks/crates_Image_0.png"
-dest_files=["res://.godot/imported/crates_Image_0.png-cff163b8168eb0c76ff82134121c595f.ctex"]
+dest_files=["res://.godot/imported/crates_Image_0.png-cff163b8168eb0c76ff82134121c595f.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

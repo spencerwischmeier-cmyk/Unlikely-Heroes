@@ -3,20 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://y03stv7pa7t0"
-path="res://.godot/imported/relay_dish_tex_Image_2.png-d651fe94696a9ebc78e3d0a2a505d717.ctex"
+path.bptc="res://.godot/imported/relay_dish_tex_Image_2.png-d651fe94696a9ebc78e3d0a2a505d717.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://models/mast/relay_dish_tex_Image_2.png"
-dest_files=["res://.godot/imported/relay_dish_tex_Image_2.png-d651fe94696a9ebc78e3d0a2a505d717.ctex"]
+dest_files=["res://.godot/imported/relay_dish_tex_Image_2.png-d651fe94696a9ebc78e3d0a2a505d717.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

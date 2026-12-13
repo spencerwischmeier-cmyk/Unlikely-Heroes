@@ -3,20 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://i43j0qle0ctu"
-path="res://.godot/imported/container_Image_1.png-40508690b0db53825f3bd872eec64e21.ctex"
+path.bptc="res://.godot/imported/container_Image_1.png-40508690b0db53825f3bd872eec64e21.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://models/docks/container_Image_1.png"
-dest_files=["res://.godot/imported/container_Image_1.png-40508690b0db53825f3bd872eec64e21.ctex"]
+dest_files=["res://.godot/imported/container_Image_1.png-40508690b0db53825f3bd872eec64e21.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
