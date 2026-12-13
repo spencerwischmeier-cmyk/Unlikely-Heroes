@@ -69,7 +69,7 @@ func _input(e: InputEvent) -> void:
 			if Input.is_action_pressed(a) and e.is_action(a): Input.action_release(a)
 		get_viewport().set_input_as_handled(); return
 	# the click that takes the mouse back in play only grabs it (camera_rig captures on it); it doesn't fire
-	if e is InputEventMouseButton and e.pressed and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT \
+	if e is InputEventMouseButton and e.pressed and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT and not preload("res://scripts/level/phone342/phone342.gd").touch_click(e) \
 		and _mouse_free() and Game.player and not get_tree().paused and not OS.get_cmdline_user_args().has("--no-capture"):
 		var cs := _cs()
 		if cs and str(cs.playing) != "": return
