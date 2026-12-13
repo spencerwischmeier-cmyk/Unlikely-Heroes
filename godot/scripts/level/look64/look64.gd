@@ -170,6 +170,7 @@ static func _flush(parent: Node3D) -> int:
 			mm.set_instance_transform(i, d.xf[i]); mm.set_instance_color(i, d.col[i])
 		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = d.mat
 		mi.name = "L64_%d" % batches
+		mi.set_meta("xforms", d.xf)   # water351 reads the puddles back (the dummy renderer can't)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if d.shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.visibility_range_end = 120.0; mi.visibility_range_end_margin = 8.0
 		Trim.tune(mi, false)
