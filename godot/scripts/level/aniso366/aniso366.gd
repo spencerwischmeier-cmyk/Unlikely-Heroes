@@ -42,9 +42,9 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	get_tree().node_added.connect(_added)
 	while gtime < 30.0: await get_tree().physics_frame
-	var before: Dictionary = counts.duplicate()
-	if Game.level and is_instance_valid(Game.level): run(Game.level)
-	if log_on: print("[aniso366] leftovers at 30 s: %d shaders, %d materials" % [counts.shaders - before.shaders, counts.std - before.std])
+	# what is still plain by now has drawn already: changing it would compile its shader a second time mid-play, so
+	# it is only counted (the route/life tarps get their shader swapped by life144/147/route_life after they draw)
+	if log_on and Game.level and is_instance_valid(Game.level): print("[aniso366] left plain at 30 s: %s" % [leftovers(Game.level)])
 	while gtime < 90.0: await get_tree().physics_frame
 	get_tree().node_added.disconnect(_added)
 	set_physics_process(false)
@@ -73,6 +73,15 @@ static func _take(n: Node, level: Node) -> void:
 			seen[m] = true
 			if m is ShaderMaterial and (m as ShaderMaterial).shader: _patch((m as ShaderMaterial).shader)
 			elif m is BaseMaterial3D: _std(m as BaseMaterial3D, n)
+
+static func leftovers(level: Node) -> Array:
+	var out: Array = []
+	for n in level.find_children("*", "GeometryInstance3D", true, false):
+		if not (n is MeshInstance3D or n is MultiMeshInstance3D) or _skip(n, level): continue
+		var m = n.material_override
+		if m is ShaderMaterial and m.shader and not seen.has(m.shader) and m.shader.code.contains("filter_linear_mipmap,"):
+			seen[m.shader] = true; out.append(str(n.get_path()).right(48))
+	return out
 
 static func _skip(n: Node, level: Node) -> bool:
 	var o := n
