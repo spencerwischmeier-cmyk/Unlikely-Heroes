@@ -30,7 +30,7 @@ const NONE_RECT := Vector4(-100000.0, -100000.0, 100000.0, 100000.0)
 var L: Node3D
 ## The Compatibility renderer (web and phones) draws no decals at all (its decal API is empty), so there
 ## the decals and their textures (~24 MB of uncompressed video memory, loaded through the phone's heap) are skipped.
-var decals_drawn := RenderingServer.get_current_rendering_method() != "gl_compatibility"
+var decals_drawn := RenderingServer.get_current_rendering_method() != "gl_compatibility" or OS.get_cmdline_user_args().has("--decal358-force")   # (decal358-force: dev stills of the boxes on the compat renderer)
 var alb_arr: Texture2DArray
 var nrm_arr: Texture2DArray
 var macro: Texture2D
