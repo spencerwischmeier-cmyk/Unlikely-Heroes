@@ -916,6 +916,7 @@ func melee(origin: Vector3, facing: Vector3, step := 1, only = null) -> bool:
 		Snd.play("melee_hit", 0 if fin else -2, 0.08, 0.0)
 		if wrench_dash and player and hit_bot: player.dash_cd = 0.0
 		if hit_bot: C24.on_swing_connect(self)
+	else: preload("res://scripts/level/impactfx336/impactfx336.gd").wrench(origin, facing, fin)   # impactfx336: the wrench knocks on scenery
 	return any
 
 ## Vesk's air slam landing: everything on the ground within reach takes a knock outward.
