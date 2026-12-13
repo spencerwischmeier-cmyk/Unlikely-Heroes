@@ -241,6 +241,7 @@ static func _dust(p: Vector3, c: Color, n: int, size: float) -> void:
 
 ## a shot into the fountain pool: splash218 splashes; nothing else (no stone spray / mark under water)
 static func water(pos: Vector3, n: Vector3) -> bool:
+	if preload("res://scripts/level/water351/water351.gd").shot(pos, n): return true   # water351: puddles and garden water splash
 	if not ON: return false
 	if n.y >= 0.5 and preload("res://scripts/level/splash218/splash218.gd").in_water(pos, 0.25):
 		stats.water += 1

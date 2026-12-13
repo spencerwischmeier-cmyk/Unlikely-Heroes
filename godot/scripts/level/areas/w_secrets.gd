@@ -185,7 +185,8 @@ class Live extends Node:
 		if burst:
 			Game.collect("cache", "sec_" + c.id)
 			var tw := lid.create_tween()
-			tw.tween_property(lid, "rotation:x", -1.9, 0.35).set_trans(Tween.TRANS_BACK)
+			var tw_ := tw.tween_property(lid, "rotation:x", -1.9, 0.35).set_trans(Tween.TRANS_BACK)
+			if not OS.get_cmdline_user_args().has("--no-hinge352"): tw_.set_ease(Tween.EASE_OUT)   # hinge352: overshoot at the top only, not first into the box
 			if Game.combat: Game.combat.drop_nuts(c.pos + Vector3(0, 0.5, 0), 14)
 			FX.sparks(c.pos + Vector3(0, 0.4, 0), Color(1, 0.85, 0.4), 14, 5.0)
 			Snd.play("coin_burst", -4, 0.04, 0.05)
