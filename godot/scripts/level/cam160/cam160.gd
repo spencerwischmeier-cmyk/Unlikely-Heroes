@@ -25,6 +25,9 @@ static func on() -> bool: return not a("--no-cam160") and not Device.phone()
 var log_on := a("--cam160-log")
 var hid: Dictionary = {}              # mesh instance id -> { m, hold, kind }
 var stats := {crate_hides = 0, react_hides = 0}
+var _st := 0.0
+var _sig := 0
+const C331 := preload("res://scripts/level/cam331/cam331.gd")
 var _crates: Array = []               # { n: Node3D, ms: Array }
 var _react: Array = []                # MeshInstance3D
 var _seen: Dictionary = {}
@@ -56,6 +59,12 @@ func _process(dt: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null: return
 	_rt -= dt
+	_st -= dt
+	if C331.ON and _st <= 0.0:            # cam331: a crate the boss just dropped in is listed within 0.25 s, not up to 2.5 s later
+		_st = 0.25
+		var sig := 0
+		for n in get_tree().get_nodes_in_group("magnet_crate"): sig = hash([sig, n.get_instance_id()])
+		if sig != _sig: _sig = sig; _rt = 0.0
 	if _rt <= 0.0:
 		_rt = 2.5
 		_refresh()
