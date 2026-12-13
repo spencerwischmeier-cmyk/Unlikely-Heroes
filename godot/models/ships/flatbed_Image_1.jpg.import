@@ -3,20 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://7mbbdd0wu8a2"
-path="res://.godot/imported/flatbed_Image_1.jpg-cd95e9b7985aba579c3944c9983ea2f7.ctex"
+path.bptc="res://.godot/imported/flatbed_Image_1.jpg-cd95e9b7985aba579c3944c9983ea2f7.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://models/ships/flatbed_Image_1.jpg"
-dest_files=["res://.godot/imported/flatbed_Image_1.jpg-cd95e9b7985aba579c3944c9983ea2f7.ctex"]
+dest_files=["res://.godot/imported/flatbed_Image_1.jpg-cd95e9b7985aba579c3944c9983ea2f7.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

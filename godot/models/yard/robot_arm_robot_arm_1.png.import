@@ -3,20 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cp7rfsjc2pe2l"
-path="res://.godot/imported/robot_arm_robot_arm_1.png-4bfb77ce79d1784100aee170376918fe.ctex"
+path.bptc="res://.godot/imported/robot_arm_robot_arm_1.png-4bfb77ce79d1784100aee170376918fe.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://models/yard/robot_arm_robot_arm_1.png"
-dest_files=["res://.godot/imported/robot_arm_robot_arm_1.png-4bfb77ce79d1784100aee170376918fe.ctex"]
+dest_files=["res://.godot/imported/robot_arm_robot_arm_1.png-4bfb77ce79d1784100aee170376918fe.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

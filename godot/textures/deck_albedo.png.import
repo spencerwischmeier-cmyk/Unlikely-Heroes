@@ -3,20 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dg7nqjanh263q"
-path="res://.godot/imported/deck_albedo.png-d789eed4cb2c8e6e0df5aa46792a046a.ctex"
+path.bptc="res://.godot/imported/deck_albedo.png-d789eed4cb2c8e6e0df5aa46792a046a.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://textures/deck_albedo.png"
-dest_files=["res://.godot/imported/deck_albedo.png-d789eed4cb2c8e6e0df5aa46792a046a.ctex"]
+dest_files=["res://.godot/imported/deck_albedo.png-d789eed4cb2c8e6e0df5aa46792a046a.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
