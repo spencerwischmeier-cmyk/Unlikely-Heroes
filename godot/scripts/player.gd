@@ -431,7 +431,7 @@ func _physics_process(dt: float) -> void:
 			var speed := hs * exp(-14.0 * dt) if absf(diff) > 2.3 else hs
 			if absf(diff) > 2.0 and hs > 5.0 and skid_t <= 0.0:
 				skid_t = 0.28
-				if not _no_move_fx: Snd.play("step_gravel_%d" % (randi() % 8 + 1), -9, 0.1)
+				if not _no_move_fx: preload("res://scripts/level/foley353/foley353.gd").skid(self)   # foley353: the floor's own set
 			# run start from a standstill: a small kick of dust behind the feet
 			elif hs < 1.0 and want > 6.0 and not _no_move_fx and since_dash > 0.3 and _start_cd <= 0.0:
 				_start_cd = 0.4
