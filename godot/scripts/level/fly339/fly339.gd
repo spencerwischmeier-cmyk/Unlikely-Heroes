@@ -39,7 +39,7 @@ var _n_todo := 0
 var _faces := {}             # mesh -> its triangles while building
 var _refs := {}              # mesh -> pieces of it still to mark
 var _q := PhysicsRayQueryParameters3D.new()
-var stats := { pieces = 0, cells = 0, steer = 0, out = 0, cover = 0, spot = 0, build_ms = 0.0 }
+var stats := { pieces = 0, cells = 0, steer = 0, out = 0, cover = 0, spot = 0, hold = 0, build_ms = 0.0 }
 var _t0 := 0
 var _started := false
 
@@ -299,6 +299,31 @@ func _clear(h: Node3D, a: Vector3, b: Vector3) -> bool:
 	_q.from = a; _q.to = b; _q.collision_mask = 1; _q.collide_with_areas = false
 	_q.exclude = [Game.player.get_rid()] if Game.player else []
 	return h.get_world_3d().direct_space_state.intersect_ray(_q).is_empty()
+
+## before it starts to aim: true (hold the shot, as for a blocked line) when the line to Vesk runs through scenery in the
+## map: two cells in a row, more than 1.5 m from either end (so posts, lamps and sign edges, one cell thick, don't
+## count, nor the stall right by Vesk). Its circle spot is looked for again at once.
+static func hold(h: Node3D, hero_c: Vector3) -> bool:
+	if me == null or not me._sorted: return false
+	var a := h.global_position
+	var d := hero_c - a
+	var l := d.length()
+	if l < 3.5: return false
+	var step := VOX * 0.5
+	var n := ceili(l / step)
+	var run := 0
+	for i in n:
+		var x := float(i) * step
+		if x < 1.5 or x > l - 1.5: run = 0; continue
+		if me.has(me._key(a + d * (x / l))):
+			run += 1
+			if run >= 2:
+				me.stats.hold += 1
+				var keep: Array = h.get_meta("f339", [0.0, 0.0, 0, 1.0])
+				keep[2] = 0; h.set_meta("f339", keep)
+				return true
+		else: run = 0
+	return false
 
 ## true when the line from a to b crosses a layer-3 body that isn't a bot or a target (a crane counterweight, a hazard
 ## load): enemy shots fly through those, so it shouldn't shoot through them. (The map isn't used here: its cells make
