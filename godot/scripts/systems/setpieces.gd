@@ -236,6 +236,7 @@ func _end_beat() -> void:
 	if beat.freeze and Game.player: Game.player.process_mode = Node.PROCESS_MODE_INHERIT
 	beat = {}
 	Game.input_locked = false
+	preload("res://scripts/level/seams340/seams340.gd").beat_end()   # seams340: no swoop from a far follow camera
 	if Game.cam: Game.cam.camera.make_current()
 
 func _face(yaw: float) -> void:
