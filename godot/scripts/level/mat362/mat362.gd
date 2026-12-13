@@ -115,7 +115,7 @@ func _fix(b: StandardMaterial3D, n: Node) -> void:
 	if log_on and what != "": print("[mat362] %s: %s -> %s r%.2f s%.2f  %s" % [what, before, b.albedo_color.to_html(false), b.roughness, b.metallic_specular, str(n.get_path()).right(56)])
 
 ## the shared surface shaders: [code marker, colour parameter, texture parameter multiplied in or ""]
-const SH_COLOUR := [["half_ext", "tint", ""], ["paint_rough", "paint", ""], ["base_col", "base_col", ""], ["rough_v", "tint", "albedo_tex"]]
+const SH_COLOUR := [["frame_u", "tint", ""], ["paint_rough", "paint", ""], ["base_col", "base_col", ""], ["rough_v", "tint", "albedo_tex"]]
 func _fix_sh(m: ShaderMaterial, n: Node) -> void:
 	if m.shader == null: return
 	var code := m.shader.code
