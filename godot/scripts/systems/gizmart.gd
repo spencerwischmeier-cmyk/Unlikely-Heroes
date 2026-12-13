@@ -23,7 +23,6 @@ const ITEMS := {
 }
 const RANGE := 2.8
 const Upg := preload("res://scripts/systems/upgrades.gd")
-const S340 := preload("res://scripts/level/seams340/seams340.gd")   # seams340: no line cut dead
 const Fund := preload("res://scripts/systems/fixit_fund.gd")   # the Fix-It Fund's late donations (`--no-fixit-fund`)
 const MAX_ROWS := 4
 const GizmartActor := preload("res://scripts/chars/gizmart_actor.gd")
@@ -239,7 +238,7 @@ func _buy(id: String) -> void:
 		Game.unlock(id)
 		Snd.play("shop_buy", -2)
 		Snd.voice_queue.clear()
-		if Snd.voice_player: S340.cut_voice(0.08)   # seams340
+		if Snd.voice_player: Snd.voice_player.stop()
 		Snd.bark("gizmart", "upgrade" if _is_upgrade(id) and randf() < 0.7 else "buy")
 		_vesk_buy_line()
 		Kit.flash(kiosks[open_i].node, "grin", Color(1, 0.9, 0.3), 12.0, 3.0, 0.8)
@@ -269,7 +268,7 @@ func _buy_mod(id: String, it: Dictionary) -> void:
 	elif Tune.buy(id):
 		Snd.play("shop_buy", -2)
 		Snd.voice_queue.clear()
-		if Snd.voice_player: S340.cut_voice(0.08)   # seams340
+		if Snd.voice_player: Snd.voice_player.stop()
 		Snd.bark("gizmart", "upgrade" if randf() < 0.7 else "buy")
 		Kit.flash(kiosks[open_i].node, "grin", Color(0.8, 0.9, 1.0), 12.0, 3.0, 0.8)
 		_mood(open_i, "excited", 2.0)

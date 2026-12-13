@@ -105,9 +105,9 @@ static func drop(p: Node) -> void:
 		if p.volume_db <= v - 39.0: p.stop()
 		p.volume_db = v)
 
-## VOICE A line still being spoken was stopped dead when a cutscene started or was skipped, when a Gizmart buy cut
-##       the shopkeeper off for the buy bark, and when a story line cut in on a Dodger line (Snd._voice_now: one hand
-##       -off line there) (lines cut mid-word with a click). The line now fades out over
+## VOICE A line still being spoken was stopped dead when a cutscene started or was skipped, and when a story line cut
+##       in on a Dodger line (Snd._voice_now: one hand-off line there) (lines cut mid-word with a click). (A Gizmart buy
+##       still stops the shopkeeper dead for the buy bark: gizmart.gd is the weapons thread's file, left to them.) The line now fades out over
 ##       `fade` s on a copy while the player stops at once as before (so the queue, holds and subtitles are unchanged).
 static func cut_voice(fade := 0.12) -> void:
 	var v: AudioStreamPlayer = Snd.voice_player
