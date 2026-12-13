@@ -37,6 +37,7 @@ class Batch:
 			for i in a.size(): mm.set_instance_transform(i, a[i])
 			var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = mats[k]
 			mi.name = "L52_" + k.replace("|", "_")
+			mi.set_meta("xforms", a)   # water351 reads the puddles back (the dummy renderer can't)
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			mi.visibility_range_end = vis_end; mi.visibility_range_end_margin = 8.0
 			host.add_child(mi)

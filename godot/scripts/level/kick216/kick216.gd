@@ -84,6 +84,7 @@ func _count(k: String) -> void:
 	stats[k] = int(stats.get(k, 0)) + 1
 
 func _surface() -> String:
+	if preload("res://scripts/level/water351/water351.gd").wet(): return "water"   # water351: feet in water: no grit / dust layer
 	var d = Snd.get("director")
 	if d == null or not is_instance_valid(d) or not d.has_method("surface"): return ""
 	var s: String = d.surface()
