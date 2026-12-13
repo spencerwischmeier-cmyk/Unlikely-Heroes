@@ -480,7 +480,7 @@ func _probe(edges: Array) -> void:
 					if since_catch < 0.5:
 						var jump_d: float = ((cp - cam_prev) - (gp - prev)).length()
 						res.cam = maxf(res.cam, jump_d)
-						if args.has("--ledge359-dbg") and jump_d > 0.3: print("   dbgcam t=%.2f jump %.2f cam %s -> %s vesk %s" % [t, jump_d, cam_prev, cp, gp])
+						if args.has("--ledge359-dbg"): print("   dbgcam boom=%.2f" % float(Game.cam.get("_boom_len")), " lens=", c.global_position, "  t=%.2f jump %.2f cam %s -> %s vesk %s" % [t, jump_d, cam_prev, cp, gp])
 					cam_prev = cp
 				if args.has("--ledge359-trace") and not p.grounded:
 					print("      t=%.2f %s p=%s v=%s wall=%s j=%d why=%s lt=%.2f" % [t, mode, _s(gp), p.velocity.snapped(Vector3.ONE * 0.1), p.is_on_wall(), p.jumps, L252.why(p, p.wish_dir()), p.ledge_t])
