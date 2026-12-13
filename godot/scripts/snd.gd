@@ -274,6 +274,7 @@ func _free_player(arr: Array, n: String):
 	return idle if idle != null else oldest
 
 const F353 := preload("res://scripts/level/foley353/foley353.gd")
+const O363 := preload("res://scripts/level/occl363/occl363.gd")
 func play(n: String, db := 0.0, pitch_var := 0.06, gap := 0.03, pitch_base := 1.0) -> void:
 	if n == "step_metal" and _dir(): n = "step_" + director.surface()
 	if n.begins_with("step_"): db += STEP_TRIM.get(n, 0.0)
@@ -305,7 +306,7 @@ func _play3(c: String, pos: Vector3, db: float, pitch: float, key: String) -> vo
 	var p: AudioStreamPlayer3D = _free_player(pool3, key)
 	if audio20: db += FILE_TRIM.get(c, 0.0)
 	p.stream = stream(c); p.volume_db = db; p.pitch_scale = pitch; p.set_meta("n", key)
-	p.global_position = pos; E326.shape(p, key); p.play()   # ears326: off-screen enemy warnings roll off gentler
+	p.global_position = pos; E326.shape(p, key); O363.at_play(p); p.play()   # ears326: off-screen enemy warnings roll off gentler; occl363: behind a wall
 
 func _layers(n: String, db: float, pitch: float, pos) -> void:
 	for l in LAYERS.get(n, []):
