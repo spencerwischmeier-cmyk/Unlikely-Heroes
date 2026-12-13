@@ -24,6 +24,7 @@ extends Node
 ## quarter rate. Measured paired with perf193 (this node) in the report.
 
 const C256 := preload("res://scripts/level/crowd256/crowd256.gd")
+const D364 := preload("res://scripts/level/danger364/danger364.gd")
 static func a(f: String) -> bool: return OS.get_cmdline_user_args().has(f)
 static var ON := not a("--no-farlife360")
 var on_stride := not a("--no-farlife360-stride")
@@ -42,9 +43,10 @@ var stats := {stride = 0, far = 0, far_on = 0}
 ## the overlap from a walker; the walker takes the rest and steps sideways round the stander (on the side it is already on), so
 ## a walker meeting someone head on goes round instead of pushing them along ahead of it.
 static func give(x: Dictionary, y: Dictionary, kx: Vector3) -> Vector3:
-	if not on_push or x.state == y.state: return kx
-	var sx: bool = x.state == "react" or x.state == "cower"
-	var sy: bool = y.state == "react" or y.state == "cower"
+	if not on_push: return kx
+	var sx: bool = x.state == "react" or x.state == "cower" or D364.holding(x)    # (danger364: one stopped to look is standing too)
+	var sy: bool = y.state == "react" or y.state == "cower" or D364.holding(y)
+	if sx == sy: return kx
 	if sx and y.state == "walk": return kx * (STILL_SHARE * 2.0)
 	if sy and x.state == "walk":
 		var h := Vector3(sin(float(x.yaw)), 0.0, cos(float(x.yaw)))
@@ -57,7 +59,7 @@ static func give(x: Dictionary, y: Dictionary, kx: Vector3) -> Vector3:
 
 ## the same for calm172's spacing pass (xz as a Vector2)
 static func give2(x: Dictionary, y: Dictionary, kx: Vector2) -> Vector2:
-	if not on_push or x.state == y.state: return kx
+	if not on_push: return kx
 	var g := give(x, y, Vector3(kx.x, 0.0, kx.y))
 	return Vector2(g.x, g.z)
 
