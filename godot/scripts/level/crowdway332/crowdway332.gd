@@ -24,7 +24,8 @@ var last_bolt: Object = null
 var shot_t := 0.0
 const AIM_HOLD := 2.5           # s after a shot that his aim line is kept clear
 var yield_cd := {}
-var stats := { walk = 0, path = 0, yields = 0, fire = 0, counter = 0 }
+var close_cd := {}
+var stats := { walk = 0, path = 0, yields = 0, close = 0, fire = 0, counter = 0 }
 var log_on := OS.get_cmdline_user_args().has("--crowdway332-log")
 
 static func on() -> bool:
@@ -106,7 +107,18 @@ func _clear_path(pp: Vector3, hv: Vector3, sp: float) -> void:
 		for st in life.steps: if is_same(st.p, p): live = true; break
 		if live: continue
 		var side := signf(lat) if absf(lat) > 0.15 else (1.0 if ((p.node as Node3D).get_instance_id() & 1) == 0 else -1.0)
-		if _step(r, perp * side, Life134.LAT - absf(lat) + 0.15, pp, 3): stats.path += 1
+		var m := Life134.LAT - absf(lat) + 0.15
+		# right in front of him (a narrow deck: one side off the grid, he turns, or a walker heads back onto its path):
+		# step again after a short wait instead of life134's 2 s cooldown
+		if along < 1.6 and absf(lat) < 0.7:
+			var id := (p.node as Node3D).get_instance_id()
+			if close_cd.get(id, -1.0) < life.t:
+				close_cd[id] = life.t + 0.6
+				if close_cd.size() > 120: close_cd.clear()
+				life._crowd_step(p, _open_side(p, perp * side, m), m)
+				stats.close += 1
+			continue
+		if _step(r, perp * side, m, pp, 3): stats.path += 1
 
 ## life134 followers (walking after him on purpose) and rail-ride watchers keep what they are doing
 func _held(p: Dictionary) -> bool:
