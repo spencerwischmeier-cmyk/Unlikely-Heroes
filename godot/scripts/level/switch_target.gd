@@ -52,7 +52,8 @@ func damage(_amount: float, _p: Vector3, _d: Vector3) -> bool:
 	lamp_mat.emission = Color(0.3, 1, 0.45); light.light_color = Color(0.3, 1, 0.45)
 	if prop: prop.thrown()
 	else:
-		var tw := create_tween(); tw.tween_property(lever, "rotation:x", 0.7, 0.18).set_trans(Tween.TRANS_BACK)
+		var tw := create_tween(); var lt := tw.tween_property(lever, "rotation:x", 0.7, 0.18).set_trans(Tween.TRANS_BACK)
+		if not OS.get_cmdline_user_args().has("--no-hinge352"): lt.set_ease(Tween.EASE_OUT)   # hinge352: no wrong-way twitch first
 	FX.sparks(center(), Color(1, 0.9, 0.5), 18, 6)
 	Snd.at("rail_unlock", center(), -2)
 	activated.emit(self)
