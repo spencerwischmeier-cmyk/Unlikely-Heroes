@@ -22,6 +22,8 @@ const Device := preload("res://scripts/device.gd")
 const R31 := preload("res://scripts/systems/rails31.gd")
 const D105 := preload("res://scripts/level/docks105/fight_clear.gd")   # docks105: keep clear of an active fight and the camera line
 const P209 := preload("res://scripts/level/panic209/panic209.gd")   # panic209: fight paths and steering clear of bots
+const D364 := preload("res://scripts/level/danger364/danger364.gd")   # danger364: reactions to danger
+const F360 := preload("res://scripts/level/farlife360/farlife360.gd")   # farlife360: walkers step round standers
 var d105: Dictionary = {}
 var _d105_t := 0.0
 var _r31 := R31.on("crowd")
@@ -243,7 +245,8 @@ func d105_leave(p: Dictionary) -> void:
 	p.flee_from = Vector3.ZERO
 	p.dest = to; p.want_path = true; p.state = "walk"
 	if p.luggage: p.luggage.visible = false
-	p.speed = rng.randf_range(4.2, 5.2); _play(p, p.run_clip, 0.2, p.speed / 5.0)
+	p.speed = rng.randf_range(4.2, 5.2)
+	if not D364.startle(self, p, true): _play(p, p.run_clip, 0.2, p.speed / 5.0)   # danger364: look at the fight first
 
 func _nearest_walk(ly: Dictionary, p: Vector3) -> Vector2i:
 	var c := _cell(ly, p)
@@ -391,7 +394,7 @@ func _go(p: Dictionary, run := true) -> void:
 				var r := Rect2(p.pos.x - 14, p.pos.z - 14, 28, 28).intersection(area.grow(6))
 				var c := _random_cell(ly, r, 8)
 				if c.x < 0: continue
-				var d := _world(ly, c).distance_to(p.flee_from)
+				var d := D364.flee_score(self, p, _world(ly, c), k)   # danger364: away from it, out of Vesk's line, spread out
 				if d > best: best = d; to = c
 		if to.x < 0: to = _random_cell(ly, area)
 	if to.x < 0:
@@ -402,7 +405,9 @@ func _go(p: Dictionary, run := true) -> void:
 	if p.luggage: p.luggage.visible = carrying
 	if carrying: p.speed = rng.randf_range(2.3, 2.8); _play(p, "carry", 0.25, 1.3)
 	elif p.get("creep", false): p.creep = false; p.speed = 1.3; _play(p, "sneak")   # back out of hiding (liberation.gd)
-	elif run and not (calm or p.get("lib", false)): p.speed = rng.randf_range(4.2, 5.6); _play(p, p.run_clip, 0.2, p.speed / 5.0)
+	elif run and not (calm or (p.get("lib", false) and not D364.flees(p))):   # danger364: freed people run from a threat too
+		p.speed = rng.randf_range(4.2, 5.6)
+		if not D364.startle(self, p): _play(p, p.run_clip, 0.2, p.speed / 5.0)   # danger364: a calm person looks first
 	elif calm or p.get("lib", false): p.speed = rng.randf_range(2.4, 3.2); _play(p, "run2", 0.25, p.speed / 4.8)
 	else: p.speed = 1.5; _play(p, "sneak")
 
@@ -526,6 +531,7 @@ func _step(p: Dictionary, dt: float, pp: Vector3) -> void:
 			_face(p, (pp - p.pos) if d < 9.0 and p.state == "react" and not preload("res://scripts/level/afk301/afk301.gd").no_cheers() else Vector3.ZERO, dt, 3.0)     # afk301: they stop turning to a Vesk who isn't moving
 			if p.t <= 0.0: _go(p, true)
 		"walk":
+			if D364.held(self, p, dt): return       # danger364: still taking in the danger
 			if p.want_path:
 				if path_budget <= 0: return
 				path_budget -= 1
@@ -570,7 +576,8 @@ func _follow(p: Dictionary, dt: float) -> void:
 		if p.role == "evac": acts = ["wave", "wave", "shout", "hop", "look"]
 		if calm: acts = ["hop", "wave", "hop", "idle"]
 		elif p.get("lib", false): acts = ["idle", "look", "wave", "idle", "hop", "look"]   # their area is liberated (liberation.gd)
-		_react(p, acts.pick_random(), rng.randf_range(1.2, 3.5))
+		var act := D364.pick(self, p, acts)        # danger364: no waving by a bot; cower by cover
+		if not (act == "cower" and D364.to_cover(self, p)): _react(p, act, rng.randf_range(1.2, 3.5))
 		return
 	var tgt: Vector3 = p.path[p.pi]
 	var v: Vector3 = tgt - p.pos; v.y = 0
@@ -699,9 +706,9 @@ func _separate_grid(pp: Vector3) -> void:
 					var dd := dv.length()
 					if dd < 0.75 and dd > 0.001:
 						var k := dv / dd * (0.75 - dd) * 0.5
-						if a.state != "queue": push += k
+						if a.state != "queue": push += F360.give(a, b, k)   # farlife360: a walker steps round a stander, not shoves it along
 						if b.state != "queue":
-							var nb: Vector3 = b.pos - k
+							var nb: Vector3 = b.pos + F360.give(b, a, -k)
 							if _walk_at(ly, _cell(ly, nb)) != 0: b.pos = nb
 		if push != Vector3.ZERO:
 			var na: Vector3 = a.pos + push

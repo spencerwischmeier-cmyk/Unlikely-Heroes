@@ -3,6 +3,12 @@ extends Node
 ## island rect in 3 m steps, stands Vesk 0.3 m inside a real edge (floor under him, no floor within 3 m just outside) and
 ## hits him from the inland side with the push the game would use (hit 6 m/s, crew 4 m/s + hop, shock 6 m/s + 3.5 up), stick at
 ## rest. Counts a knock-off when he ends up 3+ m below where he stood. Prints "[knock318-probe]" rows and a per-island total.
+## SHORT MODE (fix343; the full walk takes more than 900 s, the beta battery's limit):
+##   `--knock318-quick`        tests every 5th rim point of each island (offset 0, so each island still has points) and stops
+##                             with the totals so far after 420 s of real time. Finishes well under 900 s.
+##   `--knock318-sample=N`     tests every Nth rim point instead (N=1 is the full walk; the quick mode is N=5).
+##   `--knock318-budget=SECS`  stop after SECS of real time (prints the totals so far, marked "partial").
+## Example: `godot --headless --path . -- --no-title --no-cutscenes --no-bots --save=k318 --knock318-probe --knock318-quick`
 const K := preload("res://scripts/level/knock318/knock318.gd")
 const FRAMES := 50
 
@@ -24,6 +30,12 @@ func _go() -> void:
 		if a.begins_with("--knock318-pt="):
 			var f := a.substr(14).split_floats(","); only = Vector2(f[0], f[1])
 	var tot := {}; var n_all := 0; var off_all := 0
+	var every := 1; var budget := 0.0; var t0 := Time.get_ticks_msec()
+	for a in OS.get_cmdline_user_args():
+		if a == "--knock318-quick": every = 5; budget = 420.0
+		if a.begins_with("--knock318-sample="): every = maxi(1, int(a.substr(18)))
+		if a.begins_with("--knock318-budget="): budget = float(a.substr(18))
+	var rim_i := 0; var partial := false
 	Game.input_locked = false
 	for nm in L.islands:
 		var r: Rect2 = L.islands[nm]; var y: float = L.heights.get(nm, 0.0)
@@ -33,6 +45,8 @@ func _go() -> void:
 			[Vector2(r.position.x, r.position.y), Vector2(0, 1), Vector2(1, 0), r.size.y],
 			[Vector2(r.end.x, r.position.y), Vector2(0, 1), Vector2(-1, 0), r.size.y]]
 		if not tot.is_empty() and tot.size() % 1 == 0: _flush(tot)
+		if partial: break
+		rim_i = 0
 		for sd in sides:
 			var s := 0.5
 			while s < sd[3]:
@@ -55,6 +69,9 @@ func _go() -> void:
 						pos = Vector3(p2.x + inn.x * 0.3, h.position.y + 0.05, p2.y + inn.y * 0.3); found = true
 					break
 				if not found: continue
+				rim_i += 1
+				if every > 1 and (rim_i - 1) % every != 0: continue
+				if budget > 0.0 and (Time.get_ticks_msec() - t0) / 1000.0 > budget: partial = true; break
 				if only != Vector2.INF and Vector2(pos.x, pos.z).distance_to(only) > 2.0: continue
 				for kind in kinds:
 					var res := await _try(pl, pos, Vector3(inn.x, 0, inn.y), kind)
@@ -65,7 +82,7 @@ func _go() -> void:
 					if res == 1: tot[nm][1] += 1; off_all += 1
 					if res == 1 or OS.get_cmdline_user_args().has("--knock318-all"): print("[knock318-probe] %s %s at %s %s" % [nm, kind, pos, "KNOCKED OFF" if res == 1 else "held"])
 	_flush(tot)
-	print("[knock318-probe-sum] ALL on=%s tests=%d knocked-off=%d" % [K.on(), n_all, off_all])
+	print("[knock318-probe-sum] ALL on=%s tests=%d knocked-off=%d%s sample=1/%d in %.0f s" % [K.on(), n_all, off_all, " (partial: budget reached)" if partial else "", every, (Time.get_ticks_msec() - t0) / 1000.0])
 	get_tree().quit()
 
 func _try(pl: CharacterBody3D, pos: Vector3, inn: Vector3, kind: String) -> int:

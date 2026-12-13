@@ -19,6 +19,7 @@ const Spread := preload("res://scripts/level/layout/spread.gd")
 const NEAR := 6.0            # m from the route
 const KEEP_STORY := 0.5      # at most this share of the luggage goes
 const WRECK_LINE := 3.5      # a toppled stall this close to the walking line goes
+const F360 := preload("res://scripts/level/farlife360/farlife360.gd")
 const MIN_GAP := 1.15
 const HERO_GAP := 0.95
 const SPACING_R := 30.0      # people within this of Vesk are checked
@@ -196,8 +197,8 @@ func _process(dt: float) -> void:
 			if qa: _nudge(cr, b, -dir * move)
 			elif qb: _nudge(cr, a, dir * move)
 			else:
-				_nudge(cr, a, dir * move * 0.5)
-				_nudge(cr, b, -dir * move * 0.5)
+				_nudge(cr, a, F360.give2(a, b, dir * move * 0.5))     # farlife360: a walker steps round a stander, not shoves it along
+				_nudge(cr, b, F360.give2(b, a, -dir * move * 0.5))
 
 ## move a person by v (xz) when the cell there is walkable; else try each side of it
 func _nudge(cr: Node, p: Dictionary, v: Vector2) -> void:
