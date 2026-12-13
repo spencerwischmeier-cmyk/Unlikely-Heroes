@@ -27,6 +27,7 @@ extends Node
 const M := preload("res://scripts/mats.gd")
 const Ui125 := preload("res://scripts/systems/ui125.gd")
 const VeskActor := preload("res://scripts/cutscene/vesk_actor.gd")
+const S340 := preload("res://scripts/level/seams340/seams340.gd")   # seams340: no line cut dead
 const DroneActor := preload("res://scripts/cutscene/drone_actor.gd")
 const CutsceneDodger := preload("res://scripts/cutscene/cutscene_dodger.gd")
 const GruddActor := preload("res://scripts/cutscene/grudd_actor.gd")
@@ -320,7 +321,7 @@ func _preroll(id: String) -> void:
 	cam_fov = 50.0; sway = 1.0; fade = 1.0; bars = 1.0; dof = 0.0; focus_d = -1.0; cam_roll = 0.0
 	orbit_on = false; look_node = null; follow_node = null; auto_look = true; speaking = ""
 	Snd.voice_queue.clear()
-	if Snd.voice_player and Snd.voice_player.playing: Snd.voice_player.stop()
+	if Snd.voice_player and Snd.voice_player.playing: S340.cut_voice()   # seams340: a short fade, not cut dead
 	# one more frame of the clean black screen, then the real take starts as the loading screen fades
 	_apply(0.0); await _nf()
 	for bi in muted: AudioServer.set_bus_mute(bi, false)
@@ -467,7 +468,7 @@ func _skip() -> void:
 	if skipping: return
 	skipping = true
 	Snd.voice_queue.clear()
-	if Snd.voice_player: Snd.voice_player.stop()
+	if Snd.voice_player: S340.cut_voice(0.2)   # seams340: fades with the skip, not cut dead
 	sub.modulate.a = 0.0
 	var t := create_tween(); t.tween_property(self, "fade", 1.0, 0.25)
 	await t.finished
@@ -521,7 +522,7 @@ func _run(id: String) -> void:
 	# lines, since those interrupt the current line but leave the queue: they are stale by the end anyway
 	Snd.voice_queue.clear()
 	Snd.release_hold()   # (a PA's hold on the cast: the scene's own lines interrupt anyway)
-	if Snd.voice_player and Snd.voice_player.playing: Snd.voice_player.stop()
+	if Snd.voice_player and Snd.voice_player.playing: S340.cut_voice()   # seams340: a short fade, not cut dead
 	scene = load(scene_path(id)).new()
 	scene.C = self
 	if cine42 and scene.has_method("dress"):

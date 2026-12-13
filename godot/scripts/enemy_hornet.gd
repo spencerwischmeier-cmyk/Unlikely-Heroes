@@ -116,7 +116,7 @@ func _check_los(hero_c: Vector3) -> void:
 	los_t = 0.3
 	var q := PhysicsRayQueryParameters3D.create(global_position, hero_c); q.collision_mask = 1
 	q.exclude = [player.get_rid()]
-	blocked = not get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+	blocked = not get_world_3d().direct_space_state.intersect_ray(q).is_empty() or preload("res://scripts/level/fly339/fly339.gd").cover(self, global_position, hero_c)   # fly339: visible cover too
 
 func _startle(away: Vector3, k: float) -> void:
 	velocity += away * (3.0 + k * 3.0) + Vector3(0, 2.5 + k * 2.0, 0)
@@ -154,11 +154,13 @@ func _physics_process(dt: float) -> void:
 		rr = maxf(6.5, rr - cl * 3.5)
 		up = minf(height + cl * 0.6, MAX_ABOVE) + rk * 1.5
 	var want := Vector3(hp_.x + cos(orbit_a) * rr, hp_.y + up + sin(t * 1.3) * 0.5, hp_.z + sin(orbit_a) * rr)
+	want = preload("res://scripts/level/fly339/fly339.gd").spot(self, want, hp_, hero_c)     # fly339: a point of its circle that is open, with a clear line
 	var steer := (want - global_position) * (3.0 if spawn_t > 0.0 else 1.4) * F228.hk(self)
 	var away := global_position - hero_c
 	if away.length() < 6.0: steer += away.normalized() * (6.0 - away.length()) * 4.0
 	if stun <= 0.0: velocity = velocity.lerp(steer, 1.0 - exp(-2.0 * dt))
 	else: velocity *= exp(-1.5 * dt)
+	velocity = preload("res://scripts/level/fly339/fly339.gd").steer(self, velocity, dt)     # fly339: nor through visible things with no collider
 	velocity = preload("res://scripts/level/ai212/ai212.gd").fly_clear(self, velocity, dt)     # ai212: not through the level
 	global_position += velocity * dt
 	spawn_t -= dt
@@ -191,6 +193,8 @@ func _physics_process(dt: float) -> void:
 		fire_t = AIM_T + randf_range(0.3, 0.6)
 	if blocked and not aiming and fire_t < AIM_T and fire_t > 0.0:
 		fire_t = AIM_T + randf_range(0.12, 0.3)    # no clear shot: keep moving
+	elif not aiming and fire_t < AIM_T and fire_t > 0.0 and preload("res://scripts/level/fly339/fly339.gd").hold(self, hero_c):
+		fire_t = AIM_T + randf_range(0.12, 0.3)    # fly339: scenery in the way of the shot: keep moving to a clear line first
 	elif not aiming and fire_t < AIM_T and fire_t > 0.0 and not combat.claim_aim(self, AIM_T + 0.1):
 		fire_t = AIM_T + randf_range(0.12, 0.35)    # someone else has the shot: keep circling a moment
 	if fire_t < AIM_T and fire_t > 0.0:

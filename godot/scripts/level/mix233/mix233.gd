@@ -58,6 +58,7 @@ func _ready() -> void:
 		for p in root.find_children("*", "AudioStreamPlayer3D", true, false) + root.find_children("*", "AudioStreamPlayer", true, false): _all[p.get_instance_id()] = p
 
 const P289 := preload("res://scripts/level/perf289/perf289.gd")
+const S340 := preload("res://scripts/level/seams340/seams340.gd")   # seams340
 var _all := {}           # instance id -> player (perf289)
 var _pending: Array = []
 func _added(n: Node) -> void:
@@ -128,7 +129,7 @@ func _process(dt: float) -> void:
 		if s.get("loop") == true: continue
 		var r: Dictionary = RULES[k]
 		if float(r.gap) > 0.0 and now - float(_last.get(k, -99.0)) < float(r.gap):
-			p.stop(); stats.dropped += 1
+			S340.drop(p); stats.dropped += 1   # seams340: a 30 ms fade, not a dead stop
 			continue
 		_last[k] = now
 		var d: float = float(r.trim)
