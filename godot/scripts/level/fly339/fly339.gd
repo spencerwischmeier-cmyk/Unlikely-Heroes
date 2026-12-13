@@ -205,9 +205,12 @@ static func steer(h: Node3D, v: Vector3, dt: float) -> Vector3:
 	var p := h.global_position
 	if me.blocked_at(p, R * 0.6):
 		var n: Vector3 = me._out_dir(p)
-		h.global_position += n * 4.0 * dt
+		# (the nudge moves it directly, past fly_clear's look-ahead: never into a collider; the speed still turns it)
+		if not me._solid(h, p + n * maxf(4.0 * dt, 0.3)): h.global_position += n * 4.0 * dt
+		var o1 := v.lerp(n * 6.0, 1.0 - exp(-10.0 * dt))
+		if me._solid(h, p + o1 * 0.35): return v     # wedged by a collider that way: leave it to fly_clear
 		me.stats.out += 1
-		return v.lerp(n * 6.0, 1.0 - exp(-10.0 * dt))
+		return o1
 	var ahead := v * 0.35
 	if ahead.length() < 1.0: ahead = (ahead.normalized() if ahead.length() > 0.01 else Vector3.ZERO) * 1.0
 	if ahead == Vector3.ZERO: return v
@@ -215,7 +218,7 @@ static func steer(h: Node3D, v: Vector3, dt: float) -> Vector3:
 	for i in range(1, steps + 1):
 		var f := float(i) / steps
 		var q := p + ahead * f
-		if me.blocked_at(q, R):
+		if me.blocked_at(q, R) or (i == steps and me._hazard(h, q)):
 			# away from the cells round the blocked point (their mean), never down, plus a climb like fly_clear
 			var c: Vector3i = me._key(q)
 			var push := Vector3.ZERO
@@ -228,15 +231,17 @@ static func steer(h: Node3D, v: Vector3, dt: float) -> Vector3:
 			if n2.y < 0.0: n2.y = 0.0
 			var into := v.dot(-n2)
 			var out := v + n2 * maxf(0.0, into) * 1.1 + Vector3(0, 3.0, 0) * (1.0 - f)
+			var o2 := v.lerp(out, 1.0 - exp(-14.0 * dt))
+			if me._solid(h, p + o2 * 0.35): return v     # turning off the map would take it into a collider: fly_clear decides
 			me.stats.steer += 1
-			return v.lerp(out, 1.0 - exp(-14.0 * dt))
+			return o2
 	return v
 
 ## its circle point, turned along the circle (and a little up or down) to the nearest spot that is open and has a clear
 ## line to Vesk, when the point itself is in the map or has no line (checked every 0.3 s; the turn is kept in between)
 const TURNS := [0.0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05, 1.4, -1.4]
-const LIFTS := [0.0, 1.0, -0.8, -1.6, 2.0, -2.4]
-const REACH := [1.0, 0.75]   # its circle, then a little closer in (Reach: round the cover rather than over it)
+const LIFTS := [0.0, 1.0, -0.8, 2.0, -1.6]
+const REACH := [1.0]         # its own circle only: a closer spot made the hornets easier to hit (review, paired runs)
 static func spot(h: Node3D, want: Vector3, hp: Vector3, hero_c: Vector3) -> Vector3:
 	if me == null or not me._sorted or h.get("dead"): return want
 	var now := Time.get_ticks_msec()
@@ -266,10 +271,25 @@ var _ball: SphereShape3D
 var _sq := PhysicsShapeQueryParameters3D.new()
 ## a collider on layer 1 where the spot is (fly_clear's 0.55 m ball)
 func _solid(h: Node3D, c: Vector3) -> bool:
-	if _ball == null: _ball = SphereShape3D.new(); _ball.radius = 0.55; _sq.shape = _ball; _sq.collision_mask = 1
+	if _ball == null: _ball = SphereShape3D.new(); _ball.radius = 0.55; _sq.shape = _ball
+	_sq.collision_mask = 1
 	_sq.transform = Transform3D(Basis(), c)
 	_sq.exclude = [(h as CollisionObject3D).get_rid()] if h is CollisionObject3D else []
 	return not h.get_world_3d().direct_space_state.intersect_shape(_sq, 1).is_empty()
+
+## a layer-3 body that isn't a bot, target or crate where the hornet would be (side-job pads, crane hazard loads):
+## fly_clear only knows layer 1
+func _hazard(h: Node3D, c: Vector3) -> bool:
+	if _ball == null: _ball = SphereShape3D.new(); _ball.radius = 0.55; _sq.shape = _ball
+	_sq.transform = Transform3D(Basis(), c); _sq.collision_mask = 4
+	_sq.exclude = [(h as CollisionObject3D).get_rid()] if h is CollisionObject3D else []
+	var hit := false
+	for r in h.get_world_3d().direct_space_state.intersect_shape(_sq, 6):
+		var col = r.collider
+		if col is Node and not (col is Area3D) and not (col as Node).is_in_group("bots") and not (col as Node).is_in_group("targets") and not (col as Node).is_in_group("crate") and not (col is CharacterBody3D):
+			hit = true; break
+	_sq.collision_mask = 1
+	return hit
 
 func _clear(h: Node3D, a: Vector3, b: Vector3) -> bool:
 	var d := b - a
