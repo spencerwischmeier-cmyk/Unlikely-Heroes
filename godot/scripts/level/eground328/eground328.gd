@@ -1,0 +1,185 @@
+extends Node
+## eground328 (H129, 2026-12-12): ground bots sit right on the ground. The logger (eground328_log.gd) found:
+##  1. The rolling ball isn't round enough for its collider. A roller's ball mesh is 0.56 m tall but 0.59 m wide, so as it
+##     rolls its wide side dips 2-4 cm under the floor (variants are scaled up, so 4-6 cm). The Plated Roller's six steel
+##     plates ride on the ball, and as they turn under it their rims cut 8-13 cm into the floor almost every frame it rolls.
+##     Fix: every physics frame (after the bots have moved), the model is raised or lowered so the lowest point of the
+##     ball and everything on it (plates) meets the bottom of the bot's collider. That's the existing model offset: one cube-map
+##     lookup per part (a precomputed lowest vertex for each direction), no rays.
+##  2. A ball can stop on the edge of a crate, kerb or deck with its centre out over the drop (the collider counts the
+##     edge as floor; Jolt even reports the top face's flat normal), so it sits up to 1.3 m in the air beside the edge.
+##     Fix: when its floor contact is over 12 cm off from under its centre and the floor straight under its centre is
+##     over 12 cm lower, it is eased off the edge (2 cm a frame, away from the contact) and drops like a ball would.
+##  3. The Crew Chief's hoarding panel hangs off its head, and the head leans into the roll, so while it shoved forward
+##     behind the panel the panel's foot went up to 19 cm into the deck. The lean is eased back just enough to keep
+##     the panel's foot on top of the deck.
+## Movement, steering and timing are unchanged. Hornets aren't touched. `--no-eground328` leaves it out.
+const KINDS := ["enemy_roller.gd", "enemy_crew_roller.gd", "enemy_chief.gd"]
+const N := 8
+const PERCH_OFF := 0.12   # floor contact this far from under its centre
+const PERCH_DROP := 0.12
+const NUDGE := 0.02
+var hull := {}      # mesh -> support table (mesh space)
+var by_key := {}
+var parts := {}     # bot instance id -> [ball subtree MeshInstance3D]
+var _q := PhysicsRayQueryParameters3D.new()
+var nudged := 0
+var lean := 0
+var log_on := OS.get_cmdline_user_args().has("--eground328-log")
+
+static func on() -> bool:
+	return not OS.get_cmdline_user_args().has("--no-eground328")
+
+func _ready() -> void:
+	process_physics_priority = 2000
+	_q.collision_mask = 1
+	if log_on: get_tree().root.tree_exiting.connect(func(): print("[eground328] perch nudges: %d frames, panel lean eased: %d frames, cost %.3f ms/frame" % [nudged, lean, _us / 1000.0 / maxf(1.0, _frames)]))
+
+## support table: for each of 6 x N x N cube-map directions, the mesh vertex furthest that way (lowest point lookup
+## in one step: about 5 mm off at worst on a 0.6 m ball). Built once per distinct mesh (same size + vertex count share).
+func _support(m: Mesh) -> PackedVector3Array:
+	if hull.has(m): return hull[m]
+	var vs := PackedVector3Array()
+	for s in m.get_surface_count():
+		var arr := m.surface_get_arrays(s)
+		if arr.size() > Mesh.ARRAY_VERTEX and arr[Mesh.ARRAY_VERTEX] is PackedVector3Array: vs.append_array(arr[Mesh.ARRAY_VERTEX])
+	var key := "%s|%d" % [str(m.get_aabb()), vs.size()]
+	if by_key.has(key): hull[m] = by_key[key]; return hull[m]
+	# fewer candidates: a vertex can only be a support point if it's on the outside, so keep the far ones
+	var c := m.get_aabb().get_center()
+	if vs.is_empty(): hull[m] = vs; return vs
+	var far := {}   # 6 x 12 x 12 direction buckets: the vertex furthest along each bucket's middle direction
+	var best_k := {}
+	for p in vs:
+		var q := p - c
+		var bi := _bin12(q)
+		var f := bi / 144; var u := (bi / 12) % 12; var v := bi % 12
+		var k := q.dot(_dir(f, (u + 0.5) / 6.0 - 1.0, (v + 0.5) / 6.0 - 1.0))
+		if k > float(best_k.get(bi, -INF)): best_k[bi] = k; far[bi] = p
+	var cand := PackedVector3Array(far.values())
+	var out := PackedVector3Array(); out.resize(6 * N * N)
+	for f in 6:
+		for u in N:
+			for v in N:
+				var d := _dir(f, (u + 0.5) / N * 2.0 - 1.0, (v + 0.5) / N * 2.0 - 1.0)
+				var best := cand[0]; var bd := -INF
+				for p in cand:
+					var k := (p - c).dot(d)
+					if k > bd: bd = k; best = p
+				out[(f * N + u) * N + v] = best
+	hull[m] = out; by_key[key] = out
+	return out
+
+static func _dir(f: int, a: float, b: float) -> Vector3:
+	match f:
+		0: return Vector3(1, a, b).normalized()
+		1: return Vector3(-1, a, b).normalized()
+		2: return Vector3(a, 1, b).normalized()
+		3: return Vector3(a, -1, b).normalized()
+		4: return Vector3(a, b, 1).normalized()
+	return Vector3(a, b, -1).normalized()
+
+static func _bin12(d: Vector3) -> int:
+	var ax := absf(d.x); var ay := absf(d.y); var az := absf(d.z)
+	var m := maxf(ax, maxf(ay, az))
+	if m <= 0.0: return 0
+	var f := (0 if d.x > 0.0 else 1) if (ax >= ay and ax >= az) else ((2 if d.y > 0.0 else 3) if ay >= az else (4 if d.z > 0.0 else 5))
+	var a := (d.y if f < 2 else d.x) / m; var b := (d.z if f < 4 else d.y) / m
+	return (f * 12 + clampi(int((a + 1.0) * 6.0), 0, 11)) * 12 + clampi(int((b + 1.0) * 6.0), 0, 11)
+
+static func _bin(d: Vector3) -> int:
+	var ax := absf(d.x); var ay := absf(d.y); var az := absf(d.z)
+	var f := 0; var a := 0.0; var b := 0.0
+	if ax >= ay and ax >= az: f = 0 if d.x > 0.0 else 1; a = d.y / ax; b = d.z / ax
+	elif ay >= az: f = 2 if d.y > 0.0 else 3; a = d.x / ay; b = d.z / ay
+	else: f = 4 if d.z > 0.0 else 5; a = d.x / az; b = d.y / az
+	var u := clampi(int((a + 1.0) * 0.5 * N), 0, N - 1); var v := clampi(int((b + 1.0) * 0.5 * N), 0, N - 1)
+	return (f * N + u) * N + v
+
+func _parts(b: Node3D) -> Array:
+	var id := b.get_instance_id()
+	if parts.has(id):
+		var ok := true
+		for mi in parts[id]: if not is_instance_valid(mi): ok = false
+		if ok: return parts[id]
+	var host: Node = b.get("ball")
+	if host == null: host = b.get("model")
+	var out: Array = []
+	if host:
+		for mi in host.find_children("*", "MeshInstance3D", true, false):
+			var g := mi as MeshInstance3D
+			if g.mesh == null or g.top_level: continue
+			out.append(g)
+		if host is MeshInstance3D and (host as MeshInstance3D).mesh: out.append(host)
+	parts[id] = out
+	return out
+
+var _us := 0
+var _frames := 0
+func _physics_process(_dt: float) -> void:
+	var t0 := Time.get_ticks_usec() if log_on else 0
+	_tick()
+	if log_on: _us += Time.get_ticks_usec() - t0; _frames += 1
+
+func _tick() -> void:
+	var space: PhysicsDirectSpaceState3D = null
+	for b in get_tree().get_nodes_in_group("bots"):
+		if not (b is CharacterBody3D) or b.get("dead"): continue
+		var s: Script = b.get_script()
+		if s == null or not KINDS.has(s.resource_path.get_file()): continue
+		var cb := b as CharacterBody3D
+		var model: Node3D = b.get("model")
+		if model == null: continue
+		# 1. lowest point of the ball and its plates onto the collider's bottom
+		var lo := INF
+		var host: Node = b.get("ball") if b.get("ball") else model
+		for mi in _parts(cb):
+			var g := mi as MeshInstance3D
+			if not g.is_visible_in_tree() or not (g == host or host.is_ancestor_of(g)): continue   # (a cracked plate flies off as debris)
+			var x := g.global_transform
+			var tab := _support(g.mesh)
+			if tab.is_empty(): continue
+			var bi := _bin(x.basis.inverse() * Vector3.DOWN)
+			if g.mesh.get_aabb().size.length() < 0.2:   # a rivet: one lookup is close enough
+				lo = minf(lo, (x * tab[bi]).y); continue
+			var f := bi / (N * N); var u := (bi / N) % N; var v := bi % N
+			for du in [-1, 0, 1]:   # the bin and its neighbours: about 1 mm off
+				for dv in [-1, 0, 1]:
+					lo = minf(lo, (x * tab[(f * N + clampi(u + du, 0, N - 1)) * N + clampi(v + dv, 0, N - 1)]).y)
+		if lo < INF:
+			var want := model.position.y + (cb.global_position.y - lo)
+			model.position.y = clampf(want, -0.06, 0.3)
+		# 2. perched on an edge with its centre over the drop: ease it off, away from the side it rests on
+		if cb.is_on_floor() and b.get("cable") == null:
+			if space == null: space = cb.get_world_3d().direct_space_state
+			var o := cb.global_position
+			_q.exclude = [cb.get_rid()]
+			_q.from = o + Vector3(0, 0.3, 0); _q.to = o - Vector3(0, 3.0, 0)
+			var h := space.intersect_ray(_q)
+			if h.is_empty() or o.y - (h.position as Vector3).y > PERCH_DROP:
+				var r := 0.5 * float(b.get("model_scale") if b.get("model_scale") else 1.0)
+				var held := Vector3.ZERO
+				for i in 8:
+					var d := Vector3(cos(i * TAU / 8.0), 0, sin(i * TAU / 8.0))
+					_q.from = o + d * r + Vector3(0, 0.3, 0); _q.to = o + d * r - Vector3(0, 0.15, 0)
+					if not space.intersect_ray(_q).is_empty(): held += d
+				var n := cb.get_floor_normal()
+				if held.length() < 0.01 and Vector2(n.x, n.z).length() > 0.2: held = -Vector3(n.x, 0, n.z)   # wedged on a lip: the contact's slope says which way is off
+				if held.length() > 0.01:
+					cb.global_position -= held.normalized() * NUDGE
+					nudged += 1
+		# 3. the Crew Chief's hoarding panel: its head leans into the roll and the panel's foot went into the deck
+		var kit = b.get("kit")
+		if kit and kit.get("pivot") and (kit.pivot as Node3D).visible and b.get("cap"):
+			var plo := INF
+			for mi in (kit.pivot as Node3D).find_children("*", "MeshInstance3D", true, false):
+				var g := mi as MeshInstance3D
+				var tab := _support(g.mesh)
+				if tab.is_empty(): continue
+				var x := g.global_transform
+				plo = minf(plo, (x * tab[_bin(x.basis.inverse() * Vector3.DOWN)]).y)
+			var short := cb.global_position.y + 0.03 - plo
+			if short > 0.0:
+				var cap: Node3D = b.get("cap")
+				cap.rotation.x = maxf(cap.rotation.x - short / 1.1, -0.2)
+				lean += 1

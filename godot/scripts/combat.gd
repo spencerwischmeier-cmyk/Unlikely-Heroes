@@ -35,6 +35,7 @@ const C24 := preload("res://scripts/combat24.gd")
 const A35 := preload("res://scripts/audio35.gd")   # audio35 (`--no-audio35`)
 const W25 := preload("res://scripts/weapons25.gd")
 const G38Curve := preload("res://scripts/level/difficulty_curve.gd")   # gentle38: per-level / per-zone curve (`--no-gentle38`)
+const M330 := preload("res://scripts/level/melee330/melee330.gd")   # melee330: the wrench hits what it passes (`--no-melee330`)
 const K318 := preload("res://scripts/level/knock318/knock318.gd")   # knock318: no knock-offs from small hits (`--no-knock318`)
 const Crew194 := preload("res://scripts/level/crew194/crew194.gd")   # crew194: no off-screen shots in the first fights (`--no-crew194`)
 const X59 := preload("res://scripts/systems/fx59.gd")   # fx59: combat visual effects (`--no-fx59`)
@@ -62,6 +63,7 @@ var nuts := 0
 var hull := _BASE_HULL
 var invuln := 0.0
 var nut_chain := 0
+var nut_snd := 0   # collect324: collect sounds started (log counter)
 var nut_last := 0
 var no_nut_juice := OS.get_cmdline_user_args().has("--no-nut-juice")
 
@@ -159,6 +161,8 @@ var src := ""
 var fired := {}             # weapon id -> shots fired (the combat probe reads it)
 var bolts: Array = []       # player projectiles { node, vel, life, dmg, wpn, kind, ... }
 var shots: Array = []       # enemy shots
+var _no_c324 := OS.get_cmdline_user_args().has("--no-collect324")   # collect324: pickups ignore Vesk's own body, hop over walls (p.wp), collect sound throttle
+var _nut_snd_t := 0
 var _no_wallet313 := OS.get_cmdline_user_args().has("--no-wallet313")   # --no-wallet313: fallen sprockets are lost again
 var pickups: Array = []     # { node, vel, t, kind }
 
@@ -883,27 +887,30 @@ func _arc_line(a: Vector3, b: Vector3) -> void:
 
 ## Wrench swing. `step` is the combo step: 1 and 2 are quick swings in front, 3 is a spinning finisher
 ## that hits all round, a little harder and further.
-func melee(origin: Vector3, facing: Vector3, step := 1) -> bool:
+## melee330: `only` (the sweep's targets this frame) skips the reach / half-plane test; callers without it are as before
+func melee(origin: Vector3, facing: Vector3, step := 1, only = null) -> bool:
 	var any := false
 	var fin := step >= 3
 	var wk: Dictionary = preload("res://scripts/player/wrench_kit.gd").stats()   # melee202: wrench parts
 	var reach: float = (3.2 if fin else 2.6) + wk.reach
 	var hit_bot := false
-	for t in get_tree().get_nodes_in_group("targets"):
+	if M330.logger: M330.logger.on_contact(origin, facing, step)
+	for t in get_tree().get_nodes_in_group("targets") if only == null else only:
 		if t.dead: continue
 		var c: Vector3 = t.center()
 		var d := c - origin
 		var dy := d.y - 0.8
 		d.y = 0
-		if d.length() < reach and absf(dy) < 1.8 and (fin or d.length() < 0.8 or d.normalized().dot(facing) > -0.1):
+		if only != null or (d.length() < reach and absf(dy) < 1.8 and (fin or d.length() < 0.8 or d.normalized().dot(facing) > -0.1)):
 			var push := facing if not fin or d.length() < 0.1 else d.normalized()
 			src = "finisher" if fin else "wrench"
 			t.damage(((4.0 if fin else 3.0) if t.is_in_group("boss") else (3.0 if fin else 2.0)) * wk.dmg, c, push)
 			src = ""
+			if M330.logger: M330.logger.on_landed(t)
 			if not t.dead: C24.on_wrench_hit(t, fin)
 			FX.sparks(c, Color(1, 0.95, 0.7), 22 if fin else 16, 7 if fin else 6)
 			any = true; hit_bot = hit_bot or not t.is_in_group("crate")
-	if fin: FX.ring(origin + Vector3(0, 0.1, 0), Color(1, 0.85, 0.45), 0.8)
+	if fin and only == null: FX.ring(origin + Vector3(0, 0.1, 0), Color(1, 0.85, 0.45), 0.8)
 	if any:
 		FX.stop(0.09 if fin else 0.05); FX.shake(0.8 if fin else 0.45)
 		Snd.play("melee_hit", 0 if fin else -2, 0.08, 0.0)
@@ -1212,11 +1219,13 @@ func _physics_process(dt: float) -> void:
 			var pos: Vector3 = p.node.global_position
 			var d := pos.distance_to(target)
 			if p.t > float(p.get("pull", 0.5)) and (d < (10.0 if p.kind == "nut" else 3.5) * magnet or (p.kind == "nut" and p.t > 2.2)):
-				p.vel = p.vel.lerp((target - pos).normalized() * maxf(14.0, 30.0 - d * 1.5), 1.0 - exp(-10.0 * dt))
+				var aim: Vector3 = p.get("wp", target) if not _no_c324 else target   # collect324: a hop point over a wall
+				p.vel = p.vel.lerp((aim - pos).normalized() * maxf(14.0, 30.0 - d * 1.5), 1.0 - exp(-10.0 * dt))
 			else:
 				p.vel.y -= 20.0 * dt
 			pos += p.vel * dt
 			var q := PhysicsRayQueryParameters3D.create(pos + Vector3(0, 0.3, 0), pos - Vector3(0, 0.12, 0)); q.collision_mask = 1
+			if not _no_c324 and player: q.exclude = [player.get_rid()]   # collect324: a drop over Vesk's head bounced off him and never arrived
 			var g := space.intersect_ray(q)
 			if g and p.vel.y < 0:
 				if p.has("pull") and p.vel.y < -3.0: p.node.scale = Vector3(1.35, 0.6, 1.35)   # a squashy little bounce
@@ -1236,7 +1245,10 @@ func _physics_process(dt: float) -> void:
 							Game.add_nuts(10); Snd.play("nut_pickup", -8, 0.03, 0.03, 1.0 + minf(nut_chain, 12) * 0.045)
 						else:
 							# the climb goes further, a chime marks every 8th, and each one winks gold at Vesk
-							Game.add_nuts(10); Snd.play("nut_pickup", -8, 0.02, 0.02, 1.0 + minf(nut_chain, 20) * 0.04)
+							Game.add_nuts(10)
+							if _no_c324 or now - _nut_snd_t >= 55:   # collect324: at most ~18 collect sounds a second on a big spray (the pitch still climbs)
+								_nut_snd_t = now; nut_snd += 1
+								Snd.play("nut_pickup", -8, 0.02, 0.02, 1.0 + minf(nut_chain, 20) * 0.04)
 							if nut_chain > 0 and nut_chain % 8 == 0: Snd.play("combo_up" if Snd.has_sound("combo_up") else "nut_pickup", -12, 0.0, 0.0, 1.0 + minf(nut_chain, 32) * 0.02)
 							if nut_chain % 2 == 0: FX.sparks(target, Color(1, 0.85, 0.35), 3, 2.5)
 					"ammo": _collect_ammo(); Snd.play("cell_pickup", -5, 0.1); Snd.play("weapon_switch", -10)
