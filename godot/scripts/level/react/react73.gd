@@ -428,6 +428,7 @@ func _bolt_seg(a: Vector3, b: Vector3, vel: Vector3) -> void:
 		var r := 0.8
 		match it.kind:
 			"awning":
+				if not is_instance_valid(it.h): continue   # snag320 review: the docks awning handle can be freed under a bolt
 				c = (it.h as Node3D).global_transform * Vector3(0, -0.3, 0.9); r = 1.3
 			"pot":
 				if it.state != 0: continue
