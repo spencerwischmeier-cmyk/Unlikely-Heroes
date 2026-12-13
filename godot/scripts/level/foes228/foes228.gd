@@ -233,12 +233,12 @@ static func crew(c: Node3D, lead: CharacterBody3D, dt: float) -> bool:
 			m.goal = (d.home as Vector3) + side * (float(i) - float(n - 1) * 0.5) * 1.7 + c.heading * sin(tt * 0.5 + i * 2.0) * 0.5 + side * sin(tt * 0.37 + i) * 0.35
 			m.speed_mul = 0.45
 			m.face_dir = c.heading
-	if ph == 0 and not I367.ON:          # (idle367: each member hammers on its own clock instead)
+	if ph == 0:
 		d.work_t -= dt
 		if d.work_t <= 0.0:
 			d.work_t = randf_range(3.0, 5.5)
 			var w: CharacterBody3D = c.members.pick_random()
-			if w.build_t <= 0.0 and w.shoot_t < 0.0:
+			if not I367.ON and w.build_t <= 0.0 and w.shoot_t < 0.0:   # idle367: the draws above stay (same global RNG); members hammer on their own clocks
 				w.build_t = 1.0
 				for k in 3:
 					get_tree_of(c).create_timer(0.15 + 0.3 * k).timeout.connect(func():

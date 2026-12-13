@@ -17,7 +17,12 @@ extends Node
 
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-idle367")
 const IDLE_TURN := deg_to_rad(150.0)
-const REACH := 2.2              # m round a member's place in the line its busy work stays within
+const REACH := 0.85             # m round a member's place in the line its busy work stays within. Kept so the nearest
+                                # crewmate is always within the 3.5 m chat range, as with the old sway (1.7 m apart, 0.85 m sway).
+## Global RNG rule: nothing here may call randf()/pick_random() or Snd.at(), which use Godot's global RNG. That would
+## shift the random sequence every other enemy draws from, and seeded on/off pairs would stop matching. Each
+## member has its own RandomNumberGenerator, and the clank goes through _clank(). No sparks: every particle emission
+## (CPUParticles3D restart) also takes a global draw.
 
 ## foes228.crew, unaware (phase 0): one member's busy work. `slot` is the member's place in the line. True when handled.
 static func crew_member(c: Node3D, m: CharacterBody3D, slot: Vector3, dt: float) -> bool:
@@ -49,8 +54,7 @@ static func crew_member(c: Node3D, m: CharacterBody3D, slot: Vector3, dt: float)
 				s.hit_t = rng.randf_range(1.0, 1.8)
 				m.build_t = rng.randf_range(0.6, 0.9)
 				var at: Vector3 = m.global_position + m.face_dir * 0.8 + Vector3(0, 0.6, 0)
-				Snd.at("melee_hit", at, -17, 0.2, 0.08)
-				FX.sparks(at, Color(1, 0.8, 0.4), 3, 2.5)
+				_clank(at, rng)
 		"look":
 			m.goal = m.global_position
 			var a: float = float(s.look) + sin(m.t * 0.9 + float(int(m.get_instance_id()) % 7)) * 0.9
@@ -63,11 +67,21 @@ static func crew_member(c: Node3D, m: CharacterBody3D, slot: Vector3, dt: float)
 		var spot: Vector3 = slot
 		for k in 4:
 			var ang := rng.randf() * TAU
-			var p: Vector3 = slot + Vector3(cos(ang), 0, sin(ang)) * rng.randf_range(0.6, REACH)
+			var p: Vector3 = slot + Vector3(cos(ang), 0, sin(ang)) * rng.randf_range(0.35, REACH)
 			p.y = m.global_position.y
 			if _ok(m, p): spot = p; break
 		s.spot = spot
 	return true
+
+## The quiet hammer clank, like Snd.at("melee_hit", at, -17, pitch 0.08) but with the member's own RNG for the pitch,
+## level and variant, and its own gap key, so the global RNG and melee_hit's gap stay as they were.
+static func _clank(at: Vector3, rng: RandomNumberGenerator) -> void:
+	if not Snd.has_sound("melee_hit"): return
+	var g: Array = Snd.groups.get("melee_hit", [])
+	var c: String = "melee_hit"
+	if g.size() > 1: c = String(g[rng.randi() % g.size()])
+	elif not Snd.streams.has(c) and g.size() == 1: c = String(g[0])
+	Snd._play3(c, at, -17.0 + rng.randf_range(-1.0, 0.4), 1.0 + rng.randf_range(-0.08, 0.08), "i367_hit")
 
 static func _ok(m: Node3D, p: Vector3) -> bool:
 	var sp := m.get_world_3d().direct_space_state
