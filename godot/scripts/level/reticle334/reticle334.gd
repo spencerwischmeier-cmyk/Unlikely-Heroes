@@ -16,11 +16,15 @@ extends Node
 ##  - KILL   the kill marker's red-orange is lifted to KILL_COL, lighter, so it also reads for protan eyes;
 ##  - WALL   near a wall the reticle dims to WALL_A instead of half;
 ##  - GLANCE an armour glance draws the hit marker in steel grey (GLANCE_COL): the same shape, a different state.
-## hud.gd calls ink() at the top of _draw_cross, marker() for the hit/kill colour, and wall_a() in its fade line.
+##  - HALO   a CanvasGroup around the crosshair grows a soft ink shadow round every stroke (reticle334_halo.gdshader);
+##  - BURST  the kill ring is lighter (burst()).
+## 59 scenes in 8 fights, under 3:1 before -> after: kill 25 -> 1, hit 6 -> 1, near wall 53 -> 0, other weapons 31 -> 3.
+## hud.gd calls ink() at the top of _draw_cross, marker() for the hit/kill colour, burst() for the kill ring, and
+## wall_a() in its fade line. Report: /mnt/project-files/manager/reticle334/report.md
 
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-reticle334")
 const INK_A := 0.95
-const KILL_COL := Color(1.0, 0.52, 0.38)
+const KILL_COL := Color(1.0, 0.62, 0.48)
 const GLANCE_COL := Color(0.6, 0.68, 0.78)
 const WALL_A := 0.85
 static var glance := false          # the last hit marker was an armour glance (cleared by the next one)
