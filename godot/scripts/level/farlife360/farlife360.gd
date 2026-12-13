@@ -1,0 +1,120 @@
+extends Node
+## farlife360 (2026-12-13): the panic crowd (crowd.gd people) keeps moving naturally at every distance. Existing people and
+## existing clips only: no new clip, model or prop, nothing on Vesk. Off with `--no-farlife360` (parts: `--no-farlife360-stride`,
+## `--no-farlife360-far`, `--no-farlife360-push`). Measured with anim349's logger (`--anim349-log`, `--anim349-near=100`) before
+## and after, paired; numbers in /mnt/project-files/manager/farlife360/report.md.
+## Found:
+##   FROZEN 35-39 m  not a real freeze. anim349's logger judged "clip time stood still" only on frames with a skeleton update.
+##           Past 24 m a person is advanced by hand every other frame and the skeleton updates at the end of that frame, so the
+##           logger's next look (the frame after) always saw the clip time it had read the frame before: every judged frame looked
+##           stuck. The logger now compares frame to frame; the half-rate band has no frozen people (report).
+##   STRIDE  crowd256 plays each walk clip at ground speed / that species' own stride, but only within NEAR_D (24 m). Past it,
+##           life107 (to 46 m) used one stride for every species times a random 0.9-1.12, and past 46 m nothing followed the
+##           ground at all: goats' feet skated, moles' crawled, and the clip speed jumped where 24 m was crossed. The same species
+##           stride now runs at every distance the person is shown and animated (ground speed of the shown body, smoothed).
+##   FAR     past ACTIVE_D (70 m) crowd.gd switches the AnimationPlayer off, but people still show to SHOW_D (105 m) and evacuees
+##           still walk there: a pose frozen mid-stride sliding along, and anyone who changed clip out there kept the old pose.
+##           While shown out there they are advanced by hand at a quarter rate (staggered, the time saved up so they keep speed).
+##   PUSH    standing people (react / cower: look, wave, shout, idle...) glided 0.6-2 m/s in their stepless clips. Near Vesk,
+##           calm172's spacing pass keeps people 1.15 m apart and split every gap half and half, so a walker passing within a
+##           metre dragged a stander round with it (found with farlife360_why.gd: all of the near glide was in that pass); crowd.gd's
+##           own 0.75 m separation does the same in a crush. A stander now takes an eighth of either push from a walker and the
+##           walker steps sideways round it (give(), give2()).
+## Cost: per shown crowd person a few vector operations a frame and one speed_scale write; the far people's advance() at a
+## quarter rate. Measured paired with perf193 (this node) in the report.
+
+const C256 := preload("res://scripts/level/crowd256/crowd256.gd")
+static func a(f: String) -> bool: return OS.get_cmdline_user_args().has(f)
+static var ON := not a("--no-farlife360")
+var on_stride := not a("--no-farlife360-stride")
+var on_far := not a("--no-farlife360-far")
+static var on_push := ON and not a("--no-farlife360-push")
+
+const WALKS := ["walk", "board", "queue"]
+const FAR_EVERY := 4            # frames between hand advances past ACTIVE_D
+const STILL_SHARE := 0.125      # of a pair's separation, the stander's part when a walker is in it (each normally takes half)
+const SIDE_K := 1.5             # the walker's sideways step round a stander, per metre of overlap push
+
+var crowd: Node
+var stats := {stride = 0, far = 0, far_on = 0}
+
+## x's separation push from y in crowd.gd (kx: crowd.gd's own half, away from y). A stander (react / cower) takes an eighth of
+## the overlap from a walker; the walker takes the rest and steps sideways round the stander (on the side it is already on), so
+## a walker meeting someone head on goes round instead of pushing them along ahead of it.
+static func give(x: Dictionary, y: Dictionary, kx: Vector3) -> Vector3:
+	if not on_push or x.state == y.state: return kx
+	var sx: bool = x.state == "react" or x.state == "cower"
+	var sy: bool = y.state == "react" or y.state == "cower"
+	if sx and y.state == "walk": return kx * (STILL_SHARE * 2.0)
+	if sy and x.state == "walk":
+		var h := Vector3(sin(float(x.yaw)), 0.0, cos(float(x.yaw)))
+		var side := Vector3(-h.z, 0.0, h.x)
+		var off: Vector3 = x.pos - y.pos
+		var sd := side.dot(off)
+		if sd < 0.0 or (absf(sd) < 0.01 and (int(x.node.get_instance_id()) & 1) == 1): side = -side
+		return kx * (2.0 - STILL_SHARE * 2.0) + side * kx.length() * SIDE_K
+	return kx
+
+## the same for calm172's spacing pass (xz as a Vector2)
+static func give2(x: Dictionary, y: Dictionary, kx: Vector2) -> Vector2:
+	if not on_push or x.state == y.state: return kx
+	var g := give(x, y, Vector3(kx.x, 0.0, kx.y))
+	return Vector2(g.x, g.z)
+
+func _ready() -> void:
+	process_priority = 125          # after the crowd (0), life107 (100), crowd145 (110) and crowd256 (120)
+
+func _process(dt: float) -> void:
+	dt = minf(dt, 0.05)
+	if dt <= 0.0: return
+	if crowd == null or not is_instance_valid(crowd):
+		var lv := get_parent()
+		crowd = lv.get_node_or_null("Panic/Crowd") if lv != null else null
+		return
+	if crowd.get("ready_") != true or crowd.get("paused") == true: return
+	var fr := Engine.get_process_frames()
+	var n_far := 0
+	for p in crowd.people:
+		var ap: AnimationPlayer = p.ap
+		if ap == null or p.state == "gone": continue
+		var n: Node3D = p.node
+		if not n.visible:
+			if p.has("f360"): _release(p, ap)
+			continue
+		var r: Dictionary = p.get("f360", {})
+		if r.is_empty():
+			r = {last = n.position, v = 0.0, fresh = true, adt = 0.0, far = false, ph = int(n.get_instance_id() % FAR_EVERY)}
+			p.f360 = r
+		# ground speed of the shown body (life107 eases it; crowd.gd moves it)
+		var dp: Vector3 = n.position - r.last; dp.y = 0.0
+		r.last = n.position
+		var raw := dp.length() / dt
+		if r.fresh or raw > 14.0: r.v = 0.0; r.fresh = false
+		else: r.v = lerpf(r.v, raw, 1.0 - exp(-14.0 * dt))
+		# FAR: shown past ACTIVE_D, the player is off: keep it moving at a quarter rate
+		if on_far and not p.active:
+			if not r.far:
+				r.far = true; r.adt = 0.0
+				ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+				ap.active = true
+			r.adt += dt
+			if (fr + int(r.ph)) % FAR_EVERY == 0:
+				ap.advance(r.adt); r.adt = 0.0; n_far += 1
+		elif r.far:
+			r.far = false; r.adt = 0.0                 # crowd.gd has it again (it set active and the callback mode itself)
+		# STRIDE past crowd256's range: the species' own stride, the same rule crowd256 uses near
+		if on_stride and not p.near and p.state in WALKS:
+			var cn := String(p.anim)
+			var strides: Dictionary = C256.STRIDE.get(p.get("species", ""), {})
+			if strides.has(cn) and String(ap.current_animation) == cn:
+				var want := clampf(r.v / (float(strides[cn]) * maxf(n.scale.x, 0.5)), 0.1, 2.6)
+				if p.state == "queue" and r.v < 0.2: want = ap.speed_scale    # queue shuffles: leave crowd.gd's speed
+				if absf(ap.speed_scale - want) > 0.004: ap.speed_scale = want
+				stats.stride += 1
+	stats.far = n_far
+
+## no longer shown: hand the player back to crowd.gd's own settings
+func _release(p: Dictionary, ap: AnimationPlayer) -> void:
+	var r: Dictionary = p.f360
+	if r.far and not p.active: ap.active = false
+	r.far = false; r.fresh = true; r.adt = 0.0
