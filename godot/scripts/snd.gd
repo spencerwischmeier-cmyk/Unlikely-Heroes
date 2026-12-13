@@ -18,6 +18,7 @@ extends Node
 ## Buses (also in default_bus_layout.tres): Master (limiter) <- Music (duck), SFX (glue compressor)
 ## <- Amb (duck), World (reverb, duck) ; Voice (high-pass + compressor).
 
+const E326 := preload("res://scripts/level/ears326/ears326.gd")
 const Mix53 := preload("res://scripts/mix53.gd")
 const S219 := preload("res://scripts/level/stack219/stack219.gd")   # stack219: story lines on their trigger
 const T302 := preload("res://scripts/level/truth302/truth302.gd")   # truth302: a line that is no longer true is not said
@@ -301,7 +302,7 @@ func _play3(c: String, pos: Vector3, db: float, pitch: float, key: String) -> vo
 	var p: AudioStreamPlayer3D = _free_player(pool3, key)
 	if audio20: db += FILE_TRIM.get(c, 0.0)
 	p.stream = stream(c); p.volume_db = db; p.pitch_scale = pitch; p.set_meta("n", key)
-	p.global_position = pos; p.play()
+	p.global_position = pos; E326.shape(p, key); p.play()   # ears326: off-screen enemy warnings roll off gentler
 
 func _layers(n: String, db: float, pitch: float, pos) -> void:
 	for l in LAYERS.get(n, []):
