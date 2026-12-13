@@ -3,25 +3,26 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bs3x86e60dlkv"
-path="res://.godot/imported/grudd_5_normal.png-7c7a4492b37c2f8efb7db814b1803b98.ctex"
+path.bptc="res://.godot/imported/grudd_5_normal.png-7c7a4492b37c2f8efb7db814b1803b98.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://models/chars/grudd_5_normal.png"
-dest_files=["res://.godot/imported/grudd_5_normal.png-7c7a4492b37c2f8efb7db814b1803b98.ctex"]
+dest_files=["res://.godot/imported/grudd_5_normal.png-7c7a4492b37c2f8efb7db814b1803b98.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

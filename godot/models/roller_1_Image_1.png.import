@@ -3,20 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://wcl41lcvi4wy"
-path="res://.godot/imported/roller_1_Image_1.png-6e6d3934a77ec606d996011116b31d2b.ctex"
+path.bptc="res://.godot/imported/roller_1_Image_1.png-6e6d3934a77ec606d996011116b31d2b.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://models/roller_1_Image_1.png"
-dest_files=["res://.godot/imported/roller_1_Image_1.png-6e6d3934a77ec606d996011116b31d2b.ctex"]
+dest_files=["res://.godot/imported/roller_1_Image_1.png-6e6d3934a77ec606d996011116b31d2b.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

@@ -3,20 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dhooec2p3yj53"
-path="res://.godot/imported/crane_base_1_Image_1.png-f94c481596fbe075afbf9b88cd599ad4.ctex"
+path.bptc="res://.godot/imported/crane_base_1_Image_1.png-f94c481596fbe075afbf9b88cd599ad4.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://models/chars/crane_base_1_Image_1.png"
-dest_files=["res://.godot/imported/crane_base_1_Image_1.png-f94c481596fbe075afbf9b88cd599ad4.ctex"]
+dest_files=["res://.godot/imported/crane_base_1_Image_1.png-f94c481596fbe075afbf9b88cd599ad4.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
