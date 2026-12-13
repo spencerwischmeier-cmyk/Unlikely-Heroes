@@ -1,0 +1,60 @@
+extends Node
+## fix343 hint sign backstop (see fix343.gd item 1). PC / web only; one box test per sign per frame, rays only for signs within 2 m.
+const LH := preload("res://scripts/level/cam146/lens_hide.gd")
+const C293 := preload("res://scripts/level/cam293/cam293.gd")
+const NEAR := 2.0
+const REACH := 3.0
+const HOLD := 0.5
+const RAYS: Array[Vector2] = [Vector2(0.5, 0.5), Vector2(0.2, 0.25), Vector2(0.8, 0.25), Vector2(0.2, 0.75), Vector2(0.8, 0.75)]
+var held := {}      # sign unit -> seconds left
+var hides := 0
+
+func _ready() -> void: process_priority = 138     # after cam187 (135), before cam293's lettering follow (140)
+
+func _process(dt: float) -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or C293._signs.is_empty(): return
+	var lens: Vector3 = cam.get_global_transform_interpolated().origin
+	var lens2 := lens
+	if cam.get_parent() is SpringArm3D:     # (the lens cam187 reads: the arm's end, which the rendered camera follows)
+		var arm := cam.get_parent() as SpringArm3D
+		lens2 = arm.global_transform * Vector3(0, 0, arm.spring_length)
+	var vs := Vector2.ZERO
+	var dirs: Array = []
+	for u in C293._signs:
+		if u.ms.is_empty() or not is_instance_valid(u.ms[0]): continue
+		var bx := _box(u)
+		var close := bx.grow(NEAR).has_point(lens) or bx.grow(NEAR).has_point(lens2)
+		if close:
+			if dirs.is_empty():
+				vs = get_viewport().get_visible_rect().size
+				for sp in RAYS: dirs.append(cam.project_ray_normal(sp * vs))
+			var seen := bx.has_point(lens) or bx.has_point(lens2)
+			if not seen:
+				for d in dirs:
+					if bx.intersects_segment(lens, lens + (d as Vector3) * REACH) or bx.intersects_segment(lens2, lens2 + (d as Vector3) * REACH): seen = true; break
+			if seen:
+				if not held.has(u):
+					for m in u.ms: if is_instance_valid(m): LH.hide(m)
+					hides += 1
+					if OS.get_cmdline_user_args().has("--fix343-log"): print("[fix343-sign] hides at lens ", lens.snapped(Vector3.ONE * 0.1))
+				held[u] = HOLD
+				continue
+		if held.has(u):
+			if bx.grow(1.2).has_point(lens) or bx.grow(1.2).has_point(lens2): held[u] = maxf(held[u], 0.1); continue
+			held[u] -= dt
+			if held[u] <= 0.0:
+				for m in u.ms: if is_instance_valid(m): LH.show(m)
+				held.erase(u)
+
+func _box(u: Dictionary) -> AABB:
+	if u.has("f343box"): return u.f343box     # (signs stand still: worked out once)
+	var first := true; var box := AABB()
+	for m in u.ms:
+		if not is_instance_valid(m): continue
+		var g := m as MeshInstance3D
+		var b: AABB = g.global_transform * g.get_aabb()
+		box = b if first else box.merge(b)
+		first = false
+	u.f343box = box
+	return box
