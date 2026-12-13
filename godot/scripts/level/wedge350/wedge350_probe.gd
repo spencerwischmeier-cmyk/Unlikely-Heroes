@@ -84,6 +84,20 @@ func _go() -> void:
 			print("[w350] still %s_%d.png at %s" % [pre, i, _s(at)])
 			cam.current = false; cam.queue_free(); i += 1
 		get_tree().quit(); return
+	var bo := _arg("--wedge350-bodies")
+	if bo != "\u0000":
+		for sp in bo.split(";"):
+			var v := sp.split_floats(",")
+			var sq := PhysicsShapeQueryParameters3D.new(); var sph := SphereShape3D.new(); sph.radius = float(v[3]) if v.size() > 3 else 1.2
+			sq.shape = sph; sq.transform = Transform3D(Basis(), Vector3(v[0], v[1] + 0.9, v[2])); sq.collision_mask = mask; sq.exclude = [p.get_rid()]
+			for h in p.get_world_3d().direct_space_state.intersect_shape(sq, 32):
+				var co: CollisionObject3D = h.collider
+				var own := co.shape_find_owner(h.shape_index if h.has("shape_index") else h.shape)
+				var cs = co.shape_owner_get_owner(own)
+				var shp = cs.shape if cs is CollisionShape3D else null
+				print("[w350] body %s L%d script %s meta %s shape %s size %s at %s basis %s" % [_nm(co), co.collision_layer, co.get_script().resource_path if co.get_script() else "-", co.get_meta_list(),
+					shp.get_class() if shp else "?", shp.get("size") if shp else "", (cs as Node3D).global_transform.origin.snapped(Vector3.ONE * 0.01) if cs is Node3D else "", (cs as Node3D).global_transform.basis.get_euler().snapped(Vector3.ONE * 0.01) if cs is Node3D else ""])
+		get_tree().quit(); return
 	var wh := _arg("--wedge350-what")
 	if wh != "\u0000":
 		var v := wh.split_floats(",")
@@ -96,9 +110,15 @@ func _go() -> void:
 	var sc := _arg("--wedge350-scan", "/tmp/w350_cands.txt")
 	if sc != "\u0000":
 		_scan(sc); get_tree().quit(); return
+	var rc := _arg("--wedge350-reach")
 	var one := _arg("--wedge350-one")
 	var cands: Array = []
-	if one != "\u0000":
+	if rc != "\u0000":
+		# x,y,z;... : each trial starts from open floor 4.5-7 m away (a random side), the monkey heads for the spot
+		for sp in rc.split(";"):
+			var v := sp.split_floats(",")
+			cands.append({ kind = "reach", at = Vector3(v[0], v[1], v[2]), start = Vector3(v[0], v[1], v[2]), reach = true })
+	elif one != "\u0000":
 		var v := one.split_floats(",")
 		var c := Vector3(v[0], v[1], v[2])
 		cands.append({ kind = "pocket", at = c, start = _start_near(c) })
@@ -107,7 +127,8 @@ func _go() -> void:
 		var fa := FileAccess.open(f, FileAccess.READ)
 		if fa == null: print("[w350] no candidate file ", f); get_tree().quit(); return
 		var i := 0
-		var part := _arg("--wedge350-part", "0/1").split("/")
+		var pa := _arg("--wedge350-part")
+		var part := (pa if pa != "\u0000" else "0/1").split("/")
 		var pi := int(part[0]); var pn := maxi(1, int(part[1]))
 		while not fa.eof_reached():
 			var ln := fa.get_line().strip_edges()
@@ -115,7 +136,7 @@ func _go() -> void:
 			var s := ln.split(" ")
 			if i % pn == pi:
 				var a := s[1].split_floats(","); var b := s[2].split_floats(",")
-				cands.append({ kind = s[0], at = Vector3(a[0], a[1], a[2]), start = Vector3(b[0], b[1], b[2]) })
+				cands.append({ kind = s[0], at = Vector3(a[0], a[1], a[2]), start = Vector3(b[0], b[1], b[2]), reach = args.has("--wedge350-asreach") })
 			i += 1
 		var only := _arg("--wedge350-kinds")
 		if only != "\u0000": cands = cands.filter(func(c): return c.kind in only.split(","))
@@ -322,11 +343,11 @@ func _place(at: Vector3, yaw: float) -> void:
 	if far and p.get("cam") and p.cam.has_method("snap"): p.cam.snap(p)     # (as respawn() does)
 	if Game.combat: Game.combat.hull = Game.combat.max_hull
 
-func _inside() -> bool:
+func _inside(m := -1) -> bool:
 	var ss := p.get_world_3d().direct_space_state
 	for up in [0.3, 1.0]:
 		var q := PhysicsPointQueryParameters3D.new(); q.position = p.global_position + Vector3(0, up, 0)
-		q.collision_mask = mask; q.exclude = [p.get_rid()]
+		q.collision_mask = mask if m < 0 else m; q.exclude = [p.get_rid()]
 		if not ss.intersect_point(q, 1).is_empty(): return true
 	return false
 
@@ -347,11 +368,18 @@ func _probe(cands: Array) -> void:
 		for tr in trials:
 			counts.runs += 1
 			rng.seed = 35000 + ci * 31 + tr
+			if c.get("reach", false):
+				st = _ring_start(at, 35000 + ci * 31 + tr)
+				if st == Vector3.INF: continue
 			var to := at - st; to.y = 0
 			var yaw0 := atan2(-to.x, -to.z) if to.length() > 0.2 else rng.randf() * TAU
 			_place(st, yaw0)
 			for i in 6:
 				if not await _frame(): return
+			# --wedge350-in-fill: a start inside a wedge350 filler counts (the fair "drop him into the old trap" check)
+			if _inside(mask & ~(1 << 23) if args.has("--wedge350-in-fill") else -1):      # a start inside something (a thin collider the capsule test missed): not his doing
+				if tr == 0: where.append("bad start")
+				continue
 			var t := 0.0; var hold_t := 0.0; var jump_t := 0.0
 			var path: Array = []
 			var ins_t := 0.0; var inv_t := 0.0
@@ -381,7 +409,9 @@ func _probe(cands: Array) -> void:
 					if rng.randf() < 0.55: Input.action_press("jump")
 				elif Input.is_action_pressed("jump") and rng.randf() < 0.05: Input.action_release("jump")
 				# checks
-				if _inside(): ins_t += gdt
+				if c.get("reach", false) and not got.get("near", false) and Vector2(pos.x - at.x, pos.z - at.z).length() < 0.6 and absf(pos.y - at.y) < 0.7:
+					got.near = true; res.near = int(res.get("near", 0)) + 1
+				if t > 0.3 and _inside(): ins_t += gdt
 				else: ins_t = 0.0
 				if ins_t >= 0.2 and not got.inside:
 					got.inside = true; res.inside += 1; where.append("INSIDE %s" % _s(pos))
@@ -414,8 +444,9 @@ func _probe(cands: Array) -> void:
 		counts.invis += 1 if res.invis > 0 else 0
 		counts.perch += 1 if res.perch > 0 else 0
 		var bad: bool = res.stuck + res.inside + res.invis + res.perch > 0
-		if bad or args.has("--wedge350-all"):
-			print("[w350] cand %s %s (start %s): stuck %d inside %d invis %d perch %d of %d | %s" % [c.kind, _s(at), _s(st), res.stuck, res.inside, res.invis, res.perch, trials, "; ".join(where.slice(0, 4))])
+		if bad or args.has("--wedge350-all") or (c.get("reach", false) and not args.has("--wedge350-asreach")):
+			print("[w350] cand %s %s (start %s): stuck %d inside %d invis %d perch %d of %d%s | %s" % [c.kind, _s(at), _s(st), res.stuck, res.inside, res.invis, res.perch, trials,
+				(" reached %d" % int(res.get("near", 0))) if c.get("reach", false) else "", "; ".join(where.slice(0, 4))])
 		if bad: found.append({ kind = c.kind, at = at, res = res })
 		if ci % 25 == 0: print("[w350] %d/%d candidates done" % [ci + 1, cands.size()])
 
@@ -496,3 +527,15 @@ func _what(at: Vector3) -> void:
 		var co: CollisionObject3D = h.collider
 		var sh := co.shape_owner_get_owner(co.shape_find_owner(h.shape))
 		if sh is CollisionShape3D: print("[w350] shape ", (sh as CollisionShape3D).shape, " ", (sh as CollisionShape3D).shape.get("size"), " at ", (sh as CollisionShape3D).global_transform.origin)
+
+## open floor 4.5-7 m from `at` at about its height (1.5 m), with room for him and nothing inside: a random side per seed
+func _ring_start(at: Vector3, sd: int) -> Vector3:
+	var r := RandomNumberGenerator.new(); r.seed = sd
+	for k in 40:
+		var a := r.randf() * TAU; var d := r.randf_range(4.5, 7.0)
+		var q := at + Vector3(cos(a) * d, 0, sin(a) * d)
+		for f in _floors(q.x, q.z, at.y + 2.0, at.y - 1.5):
+			if _fits(f):
+				_place(f, 0.0)
+				if not _inside(): return f
+	return Vector3.INF
