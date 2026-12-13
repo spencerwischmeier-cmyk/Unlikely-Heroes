@@ -79,6 +79,7 @@ static func handoff(p: Node, fade := -1.0) -> void:
 	if ln <= 0.0 or pos >= ln - 0.08: return   # (at its end anyway)
 	var c: Node = p.duplicate(0)
 	c.name = "Seams340Tail"
+	c.set_meta("s340_tail", true)   # (the name can be taken: emit347 reads this)
 	c.set_script(null)
 	c.stream = p.stream.duplicate()
 	p.get_parent().add_child(c)
