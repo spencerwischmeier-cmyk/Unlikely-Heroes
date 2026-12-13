@@ -334,7 +334,7 @@ func _run(c: Dictionary) -> void:
 	for k in bar_clip.keys():
 		var l: Array = bar_clip[k]
 		var nd = instance_from_id(int(k))
-		print("[hinge352] BARCLIP %s %s first %s last %s (%d frames; angle:segment, 7 = pivot end)" % [c.name, (nd as Node).get_path() if nd else k, l[0], l[-1], l.size()])
+		print("[hinge352] BARCLIP %s %s first %s last %s (%d frames; angle:segment, 0 = pivot end, 7 = tip)" % [c.name, (nd as Node).get_path() if nd else k, l[0], l[-1], l.size()])
 	if mv_ev.size(): print("[hinge352] MOVES %s %s" % [c.name, " ".join(mv_ev)])
 	if c.get("padsink", false) and is_instance_valid(P):     # how much of the sinking lock still stood above its floor when it was hidden
 		var top_end: float = (P.global_transform * box).end.y
