@@ -520,6 +520,7 @@ func _split_multimesh(g: MultiMeshInstance3D) -> bool:
 			if mm.use_colors: n.set_instance_color(k, mm.get_instance_color(i))
 		var mi := MultiMeshInstance3D.new()
 		mi.multimesh = n; mi.transform = g.transform; mi.cast_shadow = g.cast_shadow
+		mi.set_meta("xforms", by[st].map(func(i): return xfs[i]))   # wedge350: probes read these back (the dummy renderer can't)
 		mi.material_override = mats[st]
 		mi.set_instance_shader_parameter("rect", NONE_RECT)
 		mi.set_instance_shader_parameter("seed", float(st) * 1.7)

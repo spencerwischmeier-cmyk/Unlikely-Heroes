@@ -31,6 +31,12 @@ const CASES := [
 	{ name = "arena_back_s", vesk = Vector3(-10.0, 0.0, -181.0), lens = Vector3(-10.3, 1.2, -182.4), fight = "arena" },
 	# the awning ones are swing moments (3 frames in the pass): the boom stops under the slats, so the lens is put there (force)
 	{ name = "plaza_awning_kettle", vesk = Vector3(-15.0, 0.0, 24.5), lens = Vector3(-17.0, 2.75, 24.5), fight = "plaza", force = true },
+	# fix343 (beta pass 47): the TWIN LINES board filling the lens for 4 frames in a swing: the lens is put in front of / through the board
+	# at frame 20 of a settled view (fresh: the judged frames are the 30 right after, so a late hide shows)
+	{ name = "plaza_sign_fresh_front", vesk = Vector3(7.6, 0.0, 40.6), lens = Vector3(9.5, 2.0, 44.2), fight = "plaza", force = true, fresh = 20 },
+	{ name = "plaza_sign_fresh_close", vesk = Vector3(7.6, 0.0, 40.6), lens = Vector3(9.0, 1.9, 43.7), fight = "plaza", force = true, fresh = 20 },
+	{ name = "plaza_sign_fresh_back", vesk = Vector3(11.5, 0.0, 40.6), lens = Vector3(9.6, 2.2, 42.5), fight = "plaza", force = true, fresh = 20 },
+	{ name = "plaza_sign_fresh_edge", vesk = Vector3(12.0, 0.0, 41.0), lens = Vector3(10.7, 1.6, 43.6), fight = "plaza", force = true, fresh = 20 },
 	{ name = "plaza_awning_lugnut", vesk = Vector3(-11.5, 0.0, 39.8), lens = Vector3(-11.5, 2.75, 42.6), fight = "plaza", force = true },
 ]
 
@@ -210,12 +216,16 @@ func _run() -> void:
 			cam.yaw = best[1]; cam.pitch = best[2]; cam.look_idle = 0.0
 			pl.global_position = c.vesk; pl.velocity = Vector3.ZERO
 			cam.update(1.0 / 60.0, pl)
-			if c.get("force", false):                # a swing moment the settled rig never holds (cam325 awnings): the lens put there
+			var fr: int = c.get("fresh", 0)
+			var forced: bool = c.get("force", false) and f >= fr
+			if forced:                # a swing moment the settled rig never holds (cam325 awnings): the lens put there
 				_force(cam, c)
 			await get_tree().process_frame
-			if c.get("force", false):                # again after the physics step (the spring arm resets its child there)
+			if forced:                # again after the physics step (the spring arm resets its child there)
 				_force(cam, c)
-			if f < 72 or f >= 102: continue
+			if fr > 0:
+				if f < fr or f >= fr + 30: continue          # fix343 "fresh": the 30 frames right after the lens lands
+			elif f < 72 or f >= 102: continue
 			var r := _judge()
 			lens = r.lens; hmax = maxi(hmax, r.hits)
 			if r.below: below += 1

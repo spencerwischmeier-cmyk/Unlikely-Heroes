@@ -30,6 +30,7 @@ const P238 := preload("res://scripts/level/perf238/perf238.gd")   # perf238: box
 const C227 := preload("res://scripts/level/canopy227/canopy227.gd")   # canopy227: cloth over the lens is cast to full reach
 const C331 := preload("res://scripts/level/cam331/cam331.gd")   # cam331: Gizmart actors, breakable crates
 const C325 := preload("res://scripts/level/cam325/cam325.gd")   # cam325: more units (beta pass 46)
+const F343 := preload("res://scripts/level/fix343/fix343.gd")   # fix343: far stacks (beta pass 47)
 const MAX_HID := 10
 const HOLD := 0.6
 const REACH := 4.6
@@ -157,6 +158,7 @@ func _refresh() -> void:
 	_units.append_array(preload("res://scripts/level/cam293/cam293.gd").units(Game.level))     # cam293: hint signs (no collider) as units
 	_units.append_array(C331.units(Game.level))     # cam331: Gizmart actors, breakable crates
 	_units.append_array(C325.units(Game.level))     # cam325: plaza shop awnings, arena back stacks
+	F343.tune(_units)     # fix343: bale stacks are seen from further off
 	var d := get_parent().get_node_or_null("Cam146") if get_parent() else null
 	if d != null and d.get("blocks") != null:
 		for rid in d.blocks:
@@ -201,7 +203,7 @@ func _process(dt: float) -> void:
 	for u in (P193.near_units(P238.coarse(_units, lens) if P238.ON else _units, lens, NEAR) if P193.ON else _units):   # perf193: only the units near the lens
 		var bx: AABB = P193.unit_box(u) if P193.ON else _box(u)
 		u.box = bx
-		if bx.size == Vector3.ZERO or not bx.grow(NEAR).has_point(lens): continue
+		if bx.size == Vector3.ZERO or not bx.grow(u.get("near", NEAR)).has_point(lens): continue
 		var key := _key(u)
 		var held: bool = hid.has(key)
 		if not held and _stands_on(bx): continue
@@ -215,13 +217,13 @@ func _process(dt: float) -> void:
 		var inside := false
 		if bx.has_point(lens): inside = _inside(u, lens)
 		if not inside:
-			var reach := minf(REACH, maxf(dv - 0.3, 0.5))
+			var reach := maxf(minf(u.get("reach", REACH), maxf(dv - 0.3, 0.5)), u.get("rmin", 0.0))
 			if C227.ON: reach = C227.reach(u, lens, reach, REACH)
 			for di in _dirs.size():
 				if (not P238.ON or P238.seg(bx, lens, _dirs[di], reach)) and _ray_unit(u, lens, _dirs[di], reach):
 					hits += 1
 					if TOP_RAYS.has(di): top += 1
-		var need := POST_N if u.has("thin") else COVER_N
+		var need: int = u.get("need", POST_N if u.has("thin") else COVER_N)
 		var canopy: bool = on188() and not u.has("blk") and not u.has("thin") and top >= TOP_N and bx.position.y > lens.y - 0.3
 		if inside or hits >= need or canopy:
 			_hit[key] = true
