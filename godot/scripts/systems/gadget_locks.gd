@@ -22,6 +22,7 @@ const GL := preload("res://scripts/level/gadget_locks.gd")
 const Teach := preload("res://scripts/systems/teach.gd")
 const QUIP_GAP := 40.0
 
+const H352 := preload("res://scripts/level/hinge352/hinge352.gd")
 var locks: Array = []
 var t := 0.0
 var _last_quip := {}      # id -> t of the last quip
@@ -92,10 +93,17 @@ func _apply(lk: Dictionary, open_: bool, animate: bool) -> void:
 		if leaf:
 			if not leaf.has_meta("shut_yaw"): leaf.set_meta("shut_yaw", leaf.rotation.y)
 			var to: float = float(leaf.get_meta("shut_yaw")) + (float(lk.get("hinge", 1)) * 1.9 if open_ else 0.0)
-			if animate: leaf.create_tween().tween_property(leaf, "rotation:y", to, 1.6).set_delay(0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			if open_ and H352.ON: to = H352.swing_to(leaf, float(leaf.get_meta("shut_yaw")), float(lk.get("hinge", 1)) * 1.9)   # hinge352: stop short of the wall
+			if animate and H352.ON:      # hinge352: a heavy door eases in and out (no jolt, no overshoot) and creaks as it goes
+				leaf.create_tween().tween_property(leaf, "rotation:y", to, 1.6).set_delay(0.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+				if open_: get_tree().create_timer(0.5).timeout.connect(func(): if is_instance_valid(leaf): preload("res://scripts/level/docks/anim.gd").Snd3.at(leaf, "junkyard_creak", leaf.global_position + Vector3(0, 1.2, 0), -6.0, 40.0))
+			elif animate: leaf.create_tween().tween_property(leaf, "rotation:y", to, 1.6).set_delay(0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 			else: leaf.rotation.y = to
+	var late := open_ and animate and H352.ON and door != null    # hinge352: the doorway stays solid until the leaf is mostly open
 	for cs in lk.get("blockers", []):
-		if is_instance_valid(cs): (cs as CollisionShape3D).set_deferred("disabled", open_)
+		if not is_instance_valid(cs): continue
+		if late: get_tree().create_timer(1.05).timeout.connect(func(): if is_instance_valid(cs) and lk.get("open_now", false): (cs as CollisionShape3D).set_deferred("disabled", true))
+		else: (cs as CollisionShape3D).set_deferred("disabled", open_)
 	for n in lk.get("display", []):
 		if is_instance_valid(n): (n as Node3D).visible = not open_
 	_rewards(lk, open_)
@@ -228,10 +236,13 @@ func _run_test() -> void:
 	p.global_position = (lk.node as Node3D).global_position + front * 30.0 + Vector3(0, 0.2, 0)
 	check.call("debug_unlock opens it", debug_unlock("sky_vault") and GL.is_open("sky_vault"))
 	if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
-	check.call("open: door colliders off, page out", not blocked.call() and page_out.call())
+	if H352.ON: check.call("hinge352: doorway still solid as the door starts to swing", blocked.call())
+	else: check.call("open: door colliders off, page out", not blocked.call() and page_out.call())
 	var leaf := Kit.find_part(lk.door, "door")
 	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 2.5): return
-	check.call("door leaf swung open", leaf == null or absf(leaf.rotation.y - float(leaf.get_meta("shut_yaw", 0.0))) > 1.5)
+	if H352.ON: check.call("open: door colliders off, page out", not blocked.call() and page_out.call())
+	if leaf: print("[lock-test] leaf swing %.2f rad" % absf(leaf.rotation.y - float(leaf.get_meta("shut_yaw", 0.0))))
+	check.call("door leaf swung open", leaf == null or absf(leaf.rotation.y - float(leaf.get_meta("shut_yaw", 0.0))) > (1.3 if H352.ON else 1.5))
 	# save and load
 	Game.save()
 	var txt := FileAccess.get_file_as_string(Game.SAVE_PATH)
