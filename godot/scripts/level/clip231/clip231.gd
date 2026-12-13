@@ -230,7 +230,7 @@ func _scan_step(until: int) -> bool:
 		if mesh == null or _skip(g, mesh): continue
 		var f: PackedVector3Array = _faces.get(mesh, PackedVector3Array())
 		if f.is_empty():
-			f = M319.faces(mesh) if M319.ON else mesh.get_faces(); _faces[mesh] = f   # mem319: get_faces() kept a TriangleMesh in every mesh
+			f = M319.faces(mesh) if M319.ON else mesh.get_faces(); _faces[mesh] = preload("res://scripts/level/phonemem344/phonemem344.gd").keep(f)   # phonemem344: no faces kept from the walk; mem319: get_faces() kept a TriangleMesh in every mesh
 		if f.size() < 3: continue
 		var lab: AABB = mesh.get_aabb()
 		for xf: Transform3D in xfs:
@@ -272,6 +272,7 @@ func _skip(g: GeometryInstance3D, mesh: Mesh) -> bool:
 ## BAND_HI above its floor (0.8 m wide, so a cell is only blocked when the thing is well inside it).
 ## True when done and the grids are rebuilt.
 func _grid_step() -> bool:
+	if preload("res://scripts/level/phonemem344/phonemem344.gd").ON: return preload("res://scripts/level/phonemem344/phonemem344.gd").grid_step(self)   # phonemem344: one crowd layer at a time
 	if _cells_done: return _grid_tail()
 	var lys: Array = crowd.layers
 	var t_in := Time.get_ticks_usec()
