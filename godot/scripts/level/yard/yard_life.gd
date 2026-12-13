@@ -4,6 +4,7 @@ extends Node3D
 ## holding-pen release, the arena doors and the crowd, and crates dropping from the arena crane during the boss.
 
 const K := preload("res://scripts/level/yard/yard_kit.gd")
+const H352 := preload("res://scripts/level/hinge352/hinge352.gd")
 const B198 := preload("res://scripts/level/boss198/boss198.gd")   # boss198: crate drops wait for a gap in the boss's attacks
 
 var level: Node3D
@@ -143,6 +144,7 @@ func add_doors(g: Node3D, id: String) -> void:
 	if g == null: return
 	var dl: Node3D = Kit.find_part(g, "door_L"); var dr: Node3D = Kit.find_part(g, "door_R")
 	if dl == null or dr == null: return
+	H352.fit_slide(dl); H352.fit_slide(dr)     # hinge352: each door's collider under its own door, not mid-gate
 	doors.append({ gate = g, id = id, l = dl, r = dr, l0 = dl.position, r0 = dr.position, open = 0.0 })
 	var lock_ := Kit.find_part(g, "lock_light")
 	if lock_: doors[-1].lock = lock_
@@ -308,13 +310,24 @@ func release_pen() -> void:
 	if pen_open: return
 	pen_open = true
 	var g := get_node_or_null("/root/Game")
+	var mid := Vector3.ZERO
 	for c in pen_cages:
 		var door: Node3D = c.door
-		if is_instance_valid(c.collider): c.collider.queue_free()
-		var tw := door.create_tween(); tw.tween_property(door, "position:y", 2.7, 0.9).set_trans(Tween.TRANS_BACK)
+		mid += door.global_position / pen_cages.size()
+		if H352.ON:
+			# hinge352: the door eases up (the old in-out "back" tween dipped it into the floor first), and the
+			# collider goes as the door passes head height, not before it moves
+			var col: Node = c.collider
+			var tw := door.create_tween(); tw.tween_property(door, "position:y", 2.7, 0.9).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+			get_tree().create_timer(0.45).timeout.connect(func(): if is_instance_valid(col): col.queue_free())
+		else:
+			if is_instance_valid(c.collider): c.collider.queue_free()
+			var tw := door.create_tween(); tw.tween_property(door, "position:y", 2.7, 0.9).set_trans(Tween.TRANS_BACK)
 		c.lock.material_override = K.mat("glow_green")
 		FX.sparks(c.node.global_position + Vector3(0, 1.4, 1.6), Color(0.5, 1, 0.6), 14, 5.0)
 		if g and g.combat: g.combat.drop_nuts(c.node.global_position + Vector3(0, 1.0, 2.2), 6)
+	if H352.ON and pen_cages.size():   # hinge352: the doors are heard (own player: the yard's sound pool is often all busy)
+		preload("res://scripts/level/docks/anim.gd").Snd3.at(self, "docks_door_roll", mid + Vector3(0, 1.5, 0), -6.0, 60.0)
 	var i := 0
 	for b in pen_bots:
 		var n: Node3D = b
@@ -404,8 +417,8 @@ func _process(dt: float) -> void:
 		if want > d.open:
 			if d.open == 0.0: _sfx("yard_siren", to_local(d.gate.global_position) + Vector3(0, 3, 0), 0.0)
 			d.open = minf(1.0, d.open + dt * 0.4)
-			d.l.position = d.l0 + Vector3(-2.6 * d.open, 0, 0)
-			d.r.position = d.r0 + Vector3(2.6 * d.open, 0, 0)
+			d.l.position = d.l0 + Vector3(-2.6 * H352.ease_slide(d.open), 0, 0)    # hinge352: eased start and stop
+			d.r.position = d.r0 + Vector3(2.6 * H352.ease_slide(d.open), 0, 0)
 			if d.has("lock"): Kit.set_glow(d.gate, "lock_light", Color(0.4, 1, 0.45), 4.0)
 	var alarm_on := boss_on or doors.any(func(d): return d.open > 0.0 and d.open < 1.0)
 	for a in alarms:
