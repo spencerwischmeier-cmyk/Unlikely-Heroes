@@ -81,6 +81,22 @@ func _go() -> void:
 					var ab: AABB = (nd as Node3D).global_transform * (nd as VisualInstance3D).get_aabb()
 					if ab.grow(0.3).has_point(at): print("[l359]   near %s %s vis=%s aabb=%s meta=%s" % [nd.get_class(), _nm(nd), (nd as Node3D).is_visible_in_tree(), ab, nd.get_meta_list()])
 		get_tree().quit(); return
+	var wy := _arg("--ledge359-why")
+	if wy != "\u0000":
+		var L3 = load("res://scripts/level/ledge359/ledge359.gd")
+		for sp in wy.split(";"):
+			var v := sp.split_floats(",")
+			var at := Vector3(v[0], v[1], v[2]); var into := Vector3(sin(v[3]), 0, cos(v[3]))
+			var h := _ray(at + Vector3(0, 0.6, 0), at - Vector3(0, 0.6, 0), 1)
+			var holder: Node = h.collider.get_parent() if not h.is_empty() else null
+			var files := []
+			if holder:
+				for c in holder.get_children():
+					files.append("%s:%s%s" % [c.name, c.get_class(), (":" + c.scene_file_path) if c.scene_file_path != "" else ""])
+					if c is MeshInstance3D and (c as MeshInstance3D).mesh: files.append(" mesh " + (c as MeshInstance3D).mesh.resource_path + " " + (c as MeshInstance3D).mesh.get_class())
+				files.append(" parent " + _nm(holder.get_parent()) + " meta " + str(holder.get_meta_list()))
+			print("[l359] why %s: %s (hit %s on %s, files %s)" % [_s(at), L3.why(p, into, h), h.get("position"), _nm(h.get("collider")), files])
+		get_tree().quit(); return
 	var shs := _arg("--ledge359-still")
 	if shs != "\u0000":
 		await _stills(shs); get_tree().quit(); return
@@ -385,6 +401,7 @@ func _probe(edges: Array) -> void:
 			var prev: Vector3 = p.global_position; var vy_prev: float = p.velocity.y
 			var cam_prev := _cam().global_position if _cam() else Vector3.ZERO
 			var since_catch := 9.0; var ins_t := 0.0
+			var since_crest := 9.0; var cam_try := 0.0
 			var reach_t := false; var caught := false
 			var fwd_off := false
 			var jp_prev := false; var last_press := -9.0
@@ -455,8 +472,11 @@ func _probe(edges: Array) -> void:
 						res.inside += 1; ins_t = -99.0
 						if notes.size() < 6: notes.append("INSIDE(%s) %s" % [mode, _s(gp)])
 				var c := _cam()
+				if since_crest > 8.0 and gp.y > lip.y - 0.3 and Vector2(gp.x - lip.x, gp.z - lip.z).length() < 1.5: since_crest = 0.0
+				since_crest += gdt
 				if c:
 					var cp := c.global_position
+					if since_crest < 0.5: cam_try = maxf(cam_try, ((cp - cam_prev) - (gp - prev)).length())
 					if since_catch < 0.5:
 						var jump_d: float = ((cp - cam_prev) - (gp - prev)).length()
 						res.cam = maxf(res.cam, jump_d)
@@ -482,14 +502,18 @@ func _probe(edges: Array) -> void:
 				prev = gp; vy_prev = p.velocity.y
 				if gp.y < low.y - 5.0: break
 			_release_all()
+			if since_crest < 8.0 or caught:
+				var ck := "camc" if caught else "camn"
+				res[ck + "_n"] = int(res.get(ck + "_n", 0)) + 1
+				if cam_try > 1.0: res[ck + "_big"] = int(res.get(ck + "_big", 0)) + 1
 			if reach_t: res.reach += 1
 			if reach_t and not caught and res.ok == 0: res.reach_miss += 1
 		for k in ["ok", "ledge", "step", "vault", "pop", "bad_catch", "inside", "reach_miss"]: tot[k] += res[k]
 		if res.cam > 0.35: tot.cam += 1
 		var wl: Array = []
 		for w in whys: wl.append("%s:%d" % [w, whys[w]])
-		print("[l359] edge %s h=%.2f into=(%.2f,%.2f) lookbad=%s | ok %d/%d ledge %d step %d vault %d pop %d hop %d badcatch %d inside %d cam %.2f reach %d reachmiss %d why %s | %s" % [_s(lip), h, into.x, into.z, ebad, res.ok, trials,
-			res.ledge, res.step, res.vault, res.pop, int(res.get("hop", 0)), res.bad_catch, res.inside, res.cam, res.reach, res.reach_miss, ",".join(wl) if wl.size() > 0 else "-", "; ".join(notes)])
+		print("[l359] edge %s h=%.2f into=(%.2f,%.2f) lookbad=%s | ok %d/%d ledge %d step %d vault %d pop %d hop %d badcatch %d inside %d cam %.2f reach %d reachmiss %d why %s camc %d/%d camn %d/%d | %s" % [_s(lip), h, into.x, into.z, ebad, res.ok, trials,
+			res.ledge, res.step, res.vault, res.pop, int(res.get("hop", 0)), res.bad_catch, res.inside, res.cam, res.reach, res.reach_miss, ",".join(wl) if wl.size() > 0 else "-", int(res.get("camc_big", 0)), int(res.get("camc_n", 0)), int(res.get("camn_big", 0)), int(res.get("camn_n", 0)), "; ".join(notes)])
 
 ## ---------- stills ----------
 func _stills(shs: String) -> void:
