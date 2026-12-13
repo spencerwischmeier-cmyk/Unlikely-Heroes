@@ -6,6 +6,7 @@ extends "res://scripts/level/cam293/cam293_cases.gd"
 ## 2.5 m, or the lens is inside it. Then 40 frames with the lens back at rest. Prints per spot and a total "[fix343-sign] RESULT".
 const FRAMES := 8
 const SIGN := Vector3(9.5, 0.0, 43.2)
+var stuck := 0      # spots where the sign was still hidden 40 frames after the lens left
 var _root := "@@none@@"
 
 func _run() -> void:
@@ -48,9 +49,11 @@ func _run() -> void:
 					pl.global_position = vesk; pl.velocity = Vector3.ZERO
 					cam.update(1.0 / 60.0, pl)
 					await get_tree().process_frame
+				for u in preload("res://scripts/level/cam293/cam293.gd")._signs:
+					if u.root.global_position.distance_to(SIGN) < 1.5 and (u.ms[0] as MeshInstance3D).layers == 0: stuck += 1
 				spots += 1; tot += FRAMES; bad += bl
 				if bl > 0: print("[fix343-sign] blocked %d/%d at r %.1f angle %d h %.1f lens %s" % [bl, FRAMES, r, k, h, lens.snapped(Vector3.ONE * 0.1)])
-	print("[fix343-sign] RESULT blocked %d/%d frames over %d spots (fix343 %s)" % [bad, tot, spots, "off" if OS.get_cmdline_user_args().has("--no-fix343") else "on"])
+	print("[fix343-sign] RESULT blocked %d/%d frames over %d spots, still hidden after the lens left %d (fix343 %s)" % [bad, tot, spots, stuck, "off" if OS.get_cmdline_user_args().has("--no-fix343") else "on"])
 	get_tree().quit()
 
 ## the sign's own meshes that are still drawn (layers != 0): 5+ of the 15 picture rays hit one within 2.5 m, or the lens is inside one

@@ -6,7 +6,8 @@ const NEAR := 2.0
 const REACH := 3.0
 const HOLD := 0.5
 const RAYS: Array[Vector2] = [Vector2(0.5, 0.5), Vector2(0.2, 0.25), Vector2(0.8, 0.25), Vector2(0.2, 0.75), Vector2(0.8, 0.75)]
-var held := {}      # sign unit -> seconds left
+var held := {}      # sign's first mesh (a stable key: the unit Dictionary changes, so it can't be one) -> seconds left
+var _boxes := {}    # the same key -> the sign's box
 var hides := 0
 
 func _ready() -> void: process_priority = 138     # after cam187 (135), before cam293's lettering follow (140)
@@ -23,6 +24,7 @@ func _process(dt: float) -> void:
 	var dirs: Array = []
 	for u in C293._signs:
 		if u.ms.is_empty() or not is_instance_valid(u.ms[0]): continue
+		var k = u.ms[0]
 		var bx := _box(u)
 		var close := bx.grow(NEAR).has_point(lens) or bx.grow(NEAR).has_point(lens2)
 		if close:
@@ -34,21 +36,22 @@ func _process(dt: float) -> void:
 				for d in dirs:
 					if bx.intersects_segment(lens, lens + (d as Vector3) * REACH) or bx.intersects_segment(lens2, lens2 + (d as Vector3) * REACH): seen = true; break
 			if seen:
-				if not held.has(u):
+				if not held.has(k):
 					for m in u.ms: if is_instance_valid(m): LH.hide(m)
 					hides += 1
 					if OS.get_cmdline_user_args().has("--fix343-log"): print("[fix343-sign] hides at lens ", lens.snapped(Vector3.ONE * 0.1))
-				held[u] = HOLD
+				held[k] = HOLD
 				continue
-		if held.has(u):
-			if bx.grow(1.2).has_point(lens) or bx.grow(1.2).has_point(lens2): held[u] = maxf(held[u], 0.1); continue
-			held[u] -= dt
-			if held[u] <= 0.0:
+		if held.has(k):
+			if bx.grow(1.2).has_point(lens) or bx.grow(1.2).has_point(lens2): held[k] = maxf(held[k], 0.1); continue
+			held[k] -= dt
+			if held[k] <= 0.0:
 				for m in u.ms: if is_instance_valid(m): LH.show(m)
-				held.erase(u)
+				held.erase(k)
 
 func _box(u: Dictionary) -> AABB:
-	if u.has("f343box"): return u.f343box     # (signs stand still: worked out once)
+	var k = u.ms[0]
+	if _boxes.has(k): return _boxes[k]     # (signs stand still: worked out once)
 	var first := true; var box := AABB()
 	for m in u.ms:
 		if not is_instance_valid(m): continue
@@ -56,5 +59,5 @@ func _box(u: Dictionary) -> AABB:
 		var b: AABB = g.global_transform * g.get_aabb()
 		box = b if first else box.merge(b)
 		first = false
-	u.f343box = box
+	_boxes[k] = box
 	return box
