@@ -25,6 +25,7 @@ const R167 := preload("res://scripts/level/react167/react167.gd")
 const I91 := preload("res://scripts/level/inter91/inter91.gd")   # inter91: shots that hit the world answer back
 const A297 := preload("res://scripts/level/aim297/aim297.gd")   # aim297: the flash stays on the gun when the bolt starts elsewhere
 const S218 := preload("res://scripts/level/splash218/splash218.gd")
+const I336 := preload("res://scripts/level/impactfx336/impactfx336.gd")   # impactfx336: impacts by what was hit (`--no-impactfx336`)
 
 var on := not OS.get_cmdline_user_args().has("--no-weapon-feel")
 var phone := Device.phone()
@@ -245,27 +246,33 @@ func impact(pos: Vector3, normal: Vector3, collider: Object, wpn: String, kind: 
 	R167.shot_at(pos)   # react167: street lamps stutter
 	S218.shot(pos, normal)   # splash218: the plaza fountain pool splashes
 	I91.shot(pos)   # inter91: trees shed leaves, hanging things swing, machines ding
-	var s := _surface(collider)
+	var s := I336.resolve(collider, pos)      # impactfx336: what was hit (the mesh seen there, its own look and names), not its area's floor
+	if s == "": s = _surface(collider)
 	impacts[s] = int(impacts.get(s, 0)) + 1
 	var n := normal if normal.length() > 0.1 else Vector3.UP
 	var big := kind in ["bomb", "lance"]
-	match s:
-		"wood":
-			FX.hit_sparks(pos, -n, Color(0.75, 0.55, 0.3), 3 if kind == "pellet" else 6)
-			Snd.at("impact_wood", pos, -8 if kind == "pellet" else -4, 0.12, 0.06)
-		"stone":
-			if kind != "pellet": FX.puff(pos + n * 0.1, Color(0.7, 0.68, 0.64))
-			FX.hit_sparks(pos, -n, Color(0.8, 0.78, 0.72), 3 if kind == "pellet" else 5)
-			Snd.at("impact_stone", pos, -8 if kind == "pellet" else -4, 0.12, 0.06)
-		"grass", "gravel":
-			if kind != "pellet": FX.dust(pos + n * 0.05, 4, 0.5 if not big else 1.2)
-			Snd.at("impact_stone", pos, -11, 0.15, 0.08)
-		_:
-			FX.hit_sparks(pos, -n, Color(1.0, 0.85, 0.5), 3 if kind == "pellet" else 7)
-			Snd.at("impact_metal", pos, -8 if kind == "pellet" else -4, 0.12, 0.06)
+	if I336.water(pos, n): return      # impactfx336: into the fountain pool: splash218's splash only
+	if not I336.play(pos, n, s, kind):      # impactfx336: foliage, cloth, scrap, rubber, lawn / soil dust in its own colour
+		match s:
+			"wood":
+				FX.hit_sparks(pos, -n, Color(0.75, 0.55, 0.3), 3 if kind == "pellet" else 6)
+				Snd.at("impact_wood", pos, -8 if kind == "pellet" else -4, 0.12, 0.06)
+			"stone":
+				if kind != "pellet": FX.puff(pos + n * 0.1, Color(0.7, 0.68, 0.64))
+				FX.hit_sparks(pos, -n, Color(0.8, 0.78, 0.72), 3 if kind == "pellet" else 5)
+				Snd.at("impact_stone", pos, -8 if kind == "pellet" else -4, 0.12, 0.06)
+			"grass", "gravel":
+				if kind != "pellet": FX.dust(pos + n * 0.05, 4, 0.5 if not big else 1.2)
+				Snd.at("impact_stone", pos, -11, 0.15, 0.08)
+			_:
+				FX.hit_sparks(pos, -n, Color(1.0, 0.85, 0.5), 3 if kind == "pellet" else 7)
+				Snd.at("impact_metal", pos, -8 if kind == "pellet" else -4, 0.12, 0.06)
 	var size := { bolt = 0.32, lance = 0.75, pellet = 0.18, seeker = 0.35, bomb = 1.8 }.get(kind, 0.3) as float
 	W138.impact(pos, n, s, kind, combat.weapon_color(wpn))
-	_mark(pos, n, size * (1.0 + 0.05 * (lv - 1)), 6.0 if not phone else 3.5)
+	var msz := size * (1.0 + 0.05 * (lv - 1))
+	if I336.ON:      # impactfx336: no mark on leaves / cloth / moving things; shrink or drop one that would hang over an edge
+		msz = I336.fit(get_viewport().world_3d.direct_space_state, pos, n, msz) if I336.markable(collider, s) else 0.0
+	if msz > 0.0: _mark(pos, n, msz, 6.0 if not phone else 3.5)
 
 ## A projectile hit a bot: the Vent Lance and Hive drones get their own crunch on top of combat's sparks.
 func hit_bot(pos: Vector3, dir: Vector3, wpn: String, kind: String, kill: bool) -> void:

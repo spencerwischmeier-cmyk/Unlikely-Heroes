@@ -136,8 +136,9 @@ static func carry(cs: Node) -> void:
 static var carried := []
 static func check_carry() -> void:
 	if carried.is_empty(): return
+	if not is_instance_valid(carried[0]): carried = []; return   # a reload freed the cutscene box (typed assign of a freed node errors)
 	var cs: Node = carried[0]
-	if not is_instance_valid(cs) or cs.sub_rt.text != carried[2]: carried = []; return
+	if cs.sub_rt.text != carried[2]: carried = []; return
 	var vp: AudioStreamPlayer = Snd.voice_player
 	if vp and vp.playing and vp.stream and vp.stream.resource_path == carried[1]: return
 	cs.sub_t = minf(cs.sub_t, TAIL); carried = []
