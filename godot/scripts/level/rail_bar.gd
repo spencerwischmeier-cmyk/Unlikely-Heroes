@@ -20,6 +20,9 @@ const OPEN_R := 2.0
 var open_r := OPEN_R         # geo26: per gate (the yard's sideways pallet opens only when it's nearly docked)
 var age := 0.0               # audio35: a bar settling as the level loads stays quiet
 const A35 := preload("res://scripts/audio35.gd")
+static var H352_ON := not OS.get_cmdline_user_args().has("--no-hinge352")
+const DOWN_S := 0.45      # hinge352: the fall's length
+var down_t := -1.0; var down_from := 0.0; var landed := false
 
 func _physics_process(dt: float) -> void:
 	age += dt
@@ -29,11 +32,33 @@ func _physics_process(dt: float) -> void:
 	else: locked = level.rails[rail].locked
 	if locked:
 		if up_t >= 0.0 and not _player_in_line():     # locked again (a story replay; the lift leaving): swing back down
-			up_t = -1.0; body.disabled = false
-			if age > 1.0: A35.bar(arm.global_position, false, mover != null)     # audio35: a clack coming down
+			up_t = -1.0
+			if H352_ON: down_t = 0.0; down_from = arm.rotation.z
+			else:
+				body.disabled = false
+				if age > 1.0: A35.bar(arm.global_position, false, mover != null)     # audio35: a clack coming down
 		elif up_t >= 0.0: return
+		if H352_ON and down_t >= 0.0:
+			# hinge352: the bar falls (slow off the top, quicker as it drops), lands with a clack and a small kick back
+			# up; its collider comes on once the bar is low enough to read as across the way (not while it is still up)
+			down_t += dt
+			var k := minf(down_t / DOWN_S, 1.0)
+			var a := down_from * (1.0 - k * k)
+			if down_t > DOWN_S: a = -sin(minf((down_t - DOWN_S) / 0.16, 1.0) * PI) * 0.05
+			arm.rotation.z = a
+			if body.disabled and a > -0.6 and not _player_in_line(): body.disabled = false
+			if down_t > DOWN_S + 0.16 and body.disabled:      # Vesk stepped into its line as it fell: solid once he is out
+				if not _player_in_line(): body.disabled = false
+				arm.rotation.z = 0.0
+				return
+			if k >= 1.0 and not landed:
+				landed = true
+				if age > 1.0: A35.bar(arm.global_position, false, mover != null)     # audio35: the clack, as it lands
+			if down_t > DOWN_S + 0.16: down_t = -1.0; arm.rotation.z = 0.0
+			return
 		arm.rotation.z = minf(0.0, arm.rotation.z + get_physics_process_delta_time() * 4.0)
 		return
+	down_t = -1.0; landed = false
 	if up_t < 0.0:
 		up_t = 0.0; body.disabled = true
 		if age > 1.0: A35.bar(arm.global_position, true, mover != null)     # audio35: a whirr and clunk going up
@@ -41,6 +66,43 @@ func _physics_process(dt: float) -> void:
 	# swings up past vertical and settles back (a little cartoon bounce)
 	var k := up_t / 0.7
 	arm.rotation.z = -lerpf(0.0, PI * 0.5, 1.0 - pow(1.0 - k, 3.0)) - sin(k * PI) * 0.18
+	if H352_ON: arm.rotation.z = maxf(arm.rotation.z, -_up_limit())    # hinge352: never up into a roof or beam over it
+
+## hinge352: how far the arm may swing up without its outer part entering scenery (a canopy over the cargo lift's stop
+## caught the raised tip). Worked out once, the first time it opens; things the arm already touches lying down
+## (the post it rests on) don't count.
+var up_lim := -1.0
+func _up_limit() -> float:
+	if up_lim >= 0.0: return up_lim
+	up_lim = PI * 0.5 + 0.18
+	var space := get_world_3d().direct_space_state
+	var sh := BoxShape3D.new(); sh.size = Vector3(maxf(w - 0.4, 0.2), 0.11, 0.11)
+	var q := PhysicsShapeQueryParameters3D.new(); q.shape = sh; q.collide_with_areas = false
+	q.collision_mask = 1      # the world itself (not rails31's Vesk-only guards, which ride on this bar's body)
+	var own: Array[RID] = []
+	var sb := body.get_parent() as CollisionObject3D
+	if sb: own.append(sb.get_rid())
+	var at := func(a: float) -> Array:
+		q.transform = global_transform * Transform3D(Basis(), arm.position) * Transform3D(Basis(Vector3.BACK, -a), Vector3.ZERO) \
+			* Transform3D(Basis(), Vector3(-(w + 0.4) * 0.5, 0, 0))
+		q.exclude = own
+		return space.intersect_shape(q, 16).map(func(h): return h.rid)
+	own.append_array(at.call(0.0))
+	var a := PI * 0.5 + 0.18
+	while a > 0.9:
+		if at.call(a).is_empty(): break
+		a -= 0.03
+	up_lim = a
+	if Array(OS.get_cmdline_user_args()).any(func(x): return x.begins_with("--hinge352-probe")):
+		var why := []
+		for t in [PI * 0.5, 1.3, 1.0]:
+			q.transform = global_transform * Transform3D(Basis(), arm.position) * Transform3D(Basis(Vector3.BACK, -t), Vector3.ZERO) * Transform3D(Basis(), Vector3(-(w + 0.4) * 0.5, 0, 0))
+			for h in space.intersect_shape(q, 8):
+				var co: Node = h.collider
+				var cs := (co.get_child(h.shape) if co and h.shape < co.get_child_count() else null) as CollisionShape3D
+				why.append("%.2f:%s %s %s" % [t, co.get_path() if co else "?", cs.global_position.snapped(Vector3.ONE * 0.01) if cs else "", (cs.shape as BoxShape3D).size if cs and cs.shape is BoxShape3D else (cs.shape.get_class() if cs else "")])
+		print("[hinge352] BARLIMIT %s pivot %s up to %.2f rad; hits %s" % [name, global_position.snapped(Vector3.ONE * 0.01), up_lim, "; ".join(why)])
+	return up_lim
 
 ## the lift's position this physics step. The lift is an AnimatableBody3D synced to physics, so its node
 ## position only catches up a step later; with the mover entry (set by areas/x_geo26.gd, which also steps this

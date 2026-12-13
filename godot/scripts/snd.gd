@@ -273,11 +273,13 @@ func _free_player(arr: Array, n: String):
 		return o
 	return idle if idle != null else oldest
 
+const F353 := preload("res://scripts/level/foley353/foley353.gd")
 func play(n: String, db := 0.0, pitch_var := 0.06, gap := 0.03, pitch_base := 1.0) -> void:
 	if n == "step_metal" and _dir(): n = "step_" + director.surface()
 	if n.begins_with("step_"): db += STEP_TRIM.get(n, 0.0)
 	if n == "land" and _dir(): director.landed(db)
 	if not _ok(n, gap): return
+	if F353.LOG: F353.hear(n, db)   # foley353: movement sound logger
 	var pitch := pitch_base + randf_range(-pitch_var, pitch_var)
 	if pitch_var > 0.0: db += randf_range(-1.0, 0.4)
 	_play2(pick(n), db, pitch, n)
@@ -319,6 +321,7 @@ func _layer_now(c: String, db: float, pitch: float, key: String, pos) -> void:
 
 ## A held loop (grind, glide, ambience). Fades in and out.
 func loop(n: String, on: bool, db := 0.0) -> void:
+	if F353.LOG: F353.hear(n, db if on else -200.0, "loop")   # foley353
 	if not streams.has(n) or muted.has(n) or (new_sfx_off and is_new(n)) or (new_sfx2_off and is_new(n, NEW_SFX2)): return
 	var p: AudioStreamPlayer = loops.get(n)
 	if p == null:
@@ -379,7 +382,7 @@ func _process(dt: float) -> void:
 	for n in loops:
 		var p: AudioStreamPlayer = loops[n]
 		var target: float = (p.get_meta("want") + loop_extra.get(n, 0.0)) if p.get_meta("on") else -40.0
-		var v := fade_db(p, target, dt * 60.0)
+		var v := fade_db(p, target, dt * (F353.release(n) if not p.get_meta("on") else 60.0))   # foley353: rail/glide tails
 		if not p.get_meta("on") and v <= -39.5 and p.playing: p.stop()
 	_music_process(dt)
 	_duck_process(dt)

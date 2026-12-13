@@ -223,7 +223,8 @@ func _scan_mods(pl: Node3D) -> void:
 			k += 1
 			# the last modifier on the skeleton, so life107's (made later or earlier) is applied first
 			var par: Node = e.m.get_parent()
-			if par.get_child(par.get_child_count() - 1) != e.m: par.move_child(e.m, par.get_child_count() - 1)
+			var top: int = par.get_child_count() - (2 if par.get_child(-1).name == &"Anim349" else 1)   # anim349: its smoother keeps the very end
+			if e.m.get_index() != top: par.move_child(e.m, top)
 	for e in mods:        # (only a change is written: switching a modifier off and on resets what the skeleton keeps of the pose)
 		if e.m != null and e.m.active != e.want: e.m.active = e.want
 	stats.mods = k
