@@ -35,9 +35,18 @@ var snaps := 0
 var calls := 0
 static var debug := OS.get_cmdline_user_args().has("--anim349-debug")
 static var by := {}
+static var cost := OS.get_cmdline_user_args().has("--anim349-cost")
+static var cost_us := 0
 
 func _process_modification() -> void:
 	calls += 1
+	if cost:
+		var t0 := Time.get_ticks_usec()
+		_mod()
+		cost_us += Time.get_ticks_usec() - t0
+	else: _mod()
+
+func _mod() -> void:
 	var sk := get_skeleton()
 	if sk == null or ap == null or not is_instance_valid(ap): return
 	var n := sk.get_bone_count()
@@ -49,27 +58,43 @@ func _process_modification() -> void:
 		var gone := t_us > 0 and now - t_us > 250000          # off for a while: nothing to compare
 		if w > 0.0: w -= clampf((now - t_us) / 1000000.0, 0.0, 0.12) / BLEND
 		base_dt = clampf((now - t_chg) / 1000000.0, 0.004, 0.2)   # since the pose last moved (far people move every other frame)
-		if moved and cur_v.size() == n: prev_v = cur_v.duplicate()
+		if moved and cur_v.size() == n:
+			var sw := prev_v; prev_v = cur_v; cur_v = sw
 		if gone or prev_v.size() != n: prev_v.resize(n); prev_v.fill(0.0)
 		if moved or gone or last_r.size() != n or base_r.size() != n:
-			base_r = [] if gone or last_r.size() != n else last_r.duplicate()
-			base_p = [] if gone or last_p.size() != n else last_p.duplicate()
+			if gone or last_r.size() != n:
+				base_r = []; base_p = []
+			else:                                    # swap: last_r is written fresh at the end of every update
+				var sr := base_r; base_r = last_r; last_r = sr
+				var sp := base_p; base_p = last_p; last_p = sp
 		if gone: w = 0.0
 		t_us = now; fr_us = now; last_fr = fr; hit_fr = -1; moved = false
 		last_clip = cur_clip; cur_clip = String(ap.current_animation)
+	if last_r.size() != n: last_r.resize(n); last_p.resize(n)
+	var recorded := false
 	if base_r.size() == n and hit_fr != fr:
 		var va: PackedFloat32Array = info.get(String(ap.current_animation), PackedFloat32Array())
 		var vb: PackedFloat32Array = info.get(last_clip, PackedFloat32Array())
+		var na := va.size() == n
+		var nb := vb.size() == n
+		# A349.jump_lim / is_jump, inlined (this runs for every near person every frame)
+		var kk: float = A349.JUMP * base_dt * maxf(absf(ap.speed_scale), 1.0)
+		var sl: float = A349.SLACK + A349.SLACK_RATE * base_dt
 		var any := false
 		var hit := -1
 		if cur_v.size() != n: cur_v.resize(n)
 		for i in n:
-			var a: float = (base_r[i] as Quaternion).angle_to(sk.get_bone_pose_rotation(i))
+			var q := sk.get_bone_pose_rotation(i)
+			last_r[i] = q; last_p[i] = sk.get_bone_pose_position(i)
+			var a: float = (base_r[i] as Quaternion).angle_to(q)
 			cur_v[i] = a / base_dt
 			if a > 0.00001: any = true
-			if hit < 0 and A349.is_jump(a, A349.jump_lim(va, vb, i, base_dt, ap.speed_scale), base_dt, prev_v[i]): hit = i
+			if hit < 0 and a > sl:
+				var v := maxf(va[i] if na else 0.0, vb[i] if nb else 0.0)
+				if a > kk * v + sl and a / base_dt > A349.SPIKE * prev_v[i] + A349.SPIKE_ADD: hit = i
+		recorded = true
 		if hit >= 0:
-			cap_r = base_r; cap_p = base_p; w = 1.0; snaps += 1; hit_fr = fr
+			cap_r = base_r.duplicate(); cap_p = base_p.duplicate(); w = 1.0; snaps += 1; hit_fr = fr
 			if debug:
 				var key := "%s>%s:%s" % [last_clip, String(ap.current_animation), sk.get_bone_name(hit)]
 				by[key] = int(by.get(key, 0)) + 1
@@ -78,8 +103,11 @@ func _process_modification() -> void:
 		var k := 1.0 - w
 		k = k * k * (3.0 - 2.0 * k)
 		for i in n:
-			sk.set_bone_pose_rotation(i, (cap_r[i] as Quaternion).slerp(sk.get_bone_pose_rotation(i), k))
-			sk.set_bone_pose_position(i, (cap_p[i] as Vector3).lerp(sk.get_bone_pose_position(i), k))
-	if last_r.size() != n: last_r.resize(n); last_p.resize(n)
-	for i in n:
-		last_r[i] = sk.get_bone_pose_rotation(i); last_p[i] = sk.get_bone_pose_position(i)
+			var q := (cap_r[i] as Quaternion).slerp(sk.get_bone_pose_rotation(i), k)
+			var p := (cap_p[i] as Vector3).lerp(sk.get_bone_pose_position(i), k)
+			sk.set_bone_pose_rotation(i, q); sk.set_bone_pose_position(i, p)
+			last_r[i] = q; last_p[i] = p
+		recorded = true
+	if not recorded:
+		for i in n:
+			last_r[i] = sk.get_bone_pose_rotation(i); last_p[i] = sk.get_bone_pose_position(i)
