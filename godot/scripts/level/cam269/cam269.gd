@@ -15,6 +15,7 @@ extends Node
 ## Dev tool: cam269_probe.gd (`--cam269-probe`).
 
 const LH := preload("res://scripts/level/cam146/lens_hide.gd")
+const C325 := preload("res://scripts/level/cam325/cam325.gd")   # cam325: drops listed within 0.25 s, hides kept over a relist
 const HOLD := 0.35
 const NEAR := 1.1
 const REACH := 3.2
@@ -73,9 +74,14 @@ func _find_boss() -> void:
 	var fin = nb.get("fin") if nb != null else null
 	var yl: Node = Game.level.get_node_or_null("Spread_yard/YardLife") if Game.level != null else null
 	var sig := (nb.get_instance_id() if nb != null else 0) + (int((fin as Node3D).get_child_count()) * 7919 if fin is Node3D else 0) + (yl.get_child_count() * 104729 if yl != null else 0)
+	if C325.ON and yl != null:                 # cam325: which children, not how many (a drop freed + a new one kept the count)
+		for ch in yl.get_children(): sig = hash([sig, ch.get_instance_id()])
 	if sig == _sig: return                     # nothing new: the hides in hand stay as they are
 	_sig = sig
 	_boss = nb
+	var keep: Dictionary = {}                  # cam325: units hidden now stay hidden over the relist (no one-frame show)
+	if C325.ON:
+		for u in _units: if u.hid and is_instance_valid(u.k): keep[u.k] = u.hold
 	_release_all()
 	_units.clear()
 	var by: Dictionary = {}
@@ -89,7 +95,12 @@ func _find_boss() -> void:
 				if mi.mesh != null and mi.layers != 0 and mi.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY: ms.append(mi)
 			if not ms.is_empty(): by[ch] = ms
 	if _boss != null: _boss_units(by, fin)
-	for k in by: _units.append({ k = k, ms = by[k], hid = false, hold = 0.0, box = AABB() })
+	for k in by:
+		var u := { k = k, ms = by[k], hid = false, hold = 0.0, box = AABB() }
+		if keep.has(k):
+			for m in u.ms: LH.hide(m)
+			u.hid = true; u.hold = keep[k]
+		_units.append(u)
 
 func _boss_units(by: Dictionary, fin) -> void:
 	for m in _boss.find_children("*", "MeshInstance3D", true, false):
@@ -135,7 +146,7 @@ func _process(dt: float) -> void:
 	if cam == null or not cam.current: return
 	_rt -= dt
 	if _rt <= 0.0 or (_boss != null and (not is_instance_valid(_boss) or bool(_boss.get("dead")))):
-		_rt = 2.0
+		_rt = 0.25 if C325.ON else 2.0
 		_find_boss()
 	if _units.is_empty(): return
 	var lens := _lens(cam)

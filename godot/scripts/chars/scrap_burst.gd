@@ -9,6 +9,7 @@ const BITS := "res://models/chars/scrap_bits.glb"
 const SMALL := ["sprocket", "sprocket", "sprocket_small", "bolt", "bolt", "nut", "nut", "spring"]
 const LIFE := 1.9
 const D236 := preload("res://scripts/level/debris236/debris236.gd")   # debris236: each bit lands on the floor under itself
+const C331 := preload("res://scripts/level/cam331/cam331.gd")         # cam331: a thrown model part at the lens is hidden
 
 static var _meshes := {}      # bit name -> [Mesh, Material]
 static var _unlit := {}       # livery material with its glow on -> the same without (shared)
@@ -80,7 +81,7 @@ static func burst(parent: Node, pos: Vector3, scale := 1.0, livery_mats: Array =
 		n.global_transform = gt
 		var up := Vector3(randf_range(-0.6, 0.6), 1.0, randf_range(-0.6, 0.6)).normalized()
 		b.pieces.append({ node = n, vel = up * randf_range(5.0, 7.5) * sqrt(scale) + (gt.origin - pos).normalized() * 2.0,
-			spin = Vector3(randf_range(-9, 9), randf_range(-6, 6), randf_range(-9, 9)), life = LIFE * 1.1, s0 = n.scale.x })
+			spin = Vector3(randf_range(-9, 9), randf_range(-6, 6), randf_range(-9, 9)), life = LIFE * 1.1, s0 = n.scale.x, part = true })
 	return b
 
 func _find_ground(pos: Vector3) -> void:
@@ -114,4 +115,5 @@ func _process(dt: float) -> void:
 		var sp: Vector3 = p.spin
 		n.rotate_x(sp.x * dt); n.rotate_y(sp.y * dt); n.rotate_z(sp.z * dt)
 		if p.life < 0.3: n.scale = Vector3.ONE * p.s0 * maxf(0.01, p.life / 0.3)
+		if p.has("part") and C331.ON: C331.debris_hide(self, p)
 	if alive == 0 and t > 0.2: queue_free()
