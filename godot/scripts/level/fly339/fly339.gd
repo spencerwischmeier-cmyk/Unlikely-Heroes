@@ -1,0 +1,343 @@
+extends Node
+## fly339 (H140, 2026-12-13): flying enemies never pass through things. Measured with fly339_log.gd (et-bot fights,
+## paired with and without the flag, 3 runs a fight).
+## ai212.fly_clear() steers a Tin Hornet round colliders on layer 1 only, and its line-of-sight check (before it asks
+## for a shot) looks at layer 1 only. Much of what you see up at hornet height has no collider there: the terrace
+## market's stalls and awnings (MarketTerrace / MarketBuildUpKit / TerraceLook, 1,017 frames inside and 75 passes in
+## 3 runs of the terrace fight), the plaza antenna, flag poles and sign boards, the yard's containers, side-job pads on
+## layer 3. So hornets flew through them and shot through them.
+## This builds a light occupancy map of the still, visible level (VOX m cells kept as one 64-bit column mask per (x, z);
+## cells from FLOOR_UP m over the ground under a piece, so floors and kerbs stay out). It is built in slices after the
+## level's batcher is done, nearest Vesk first (the fight he is in is covered in about 7 s; usable while it builds).
+## Then, through three lines in enemy_hornet.gd:
+##   spot()   its circle point, turned along the circle (or a little up, down or closer) to the nearest spot that is
+##            open in the map, clear of colliders and has a clear line to Vesk, when the point itself isn't (0.3 s)
+##   steer()  before fly_clear: the same look-ahead (0.35 s, at least 1 m) against the map, taking the speed into a
+##            blocked cell away and lifting it, and easing it out if it is inside one. fly_clear runs after it, so
+##            nothing here can push a hornet into a real collider.
+##   cover()  in its line-of-sight check: a layer-3 body that isn't a bot or a target (crane counterweight, hazard load)
+##            counts as blocked. The map itself is not used there (see cover()).
+## Thin long things (cables, bunting, strings, wires, ropes, flags) and see-through things are left out of the map.
+## Speed, damage, counts and the shot timing are unchanged. PC only (Device.lite() leaves it out). `--no-fly339` off.
+const VOX := 0.75
+const FLOOR_UP := 1.2        # m over a piece's lowest point before its cells count (floors, kerbs, low clutter out)
+const R := 0.45              # the hornet's body, as clip231's skip rules and ai212's 0.55 ball are a little generous
+const SLICE_US := 2500       # per frame while building
+const SKIP_NAMES := ["grass", "lawn", "leaf", "decal", "puddle", "shadow", "glass", "beam", "fog", "dust", "mote", "rug",
+	"mat_", "floor", "ground", "deck", "plank", "cable", "bunting", "string", "wire", "rope", "flag", "petal", "clump",
+	"streak", "crack", "logo", "stain", "spark", "smoke", "cloud", "sky", "water", "light_cone", "halo"]
+const SKIP_SHADERS := ["lawn", "grass", "leaf", "ground", "garden_surface", "deck_fill", "water", "cloud", "sky"]
+
+static var me: Node = null
+var cols := {}               # Vector2i(x, z) -> int: bit (y index + YOFF) set where a cell is taken
+const YOFF := 16             # y index 0 is -12 m; 64 bits cover -12 m .. +36 m
+var built := false
+var queue: Array = []        # nodes to read
+var todo: Array = []         # [mesh, transform, mesh aabb] to mark
+var _sorted := false
+var _n_todo := 0
+var _faces := {}             # mesh -> its triangles while building
+var _refs := {}              # mesh -> pieces of it still to mark
+var _q := PhysicsRayQueryParameters3D.new()
+var stats := { pieces = 0, cells = 0, steer = 0, out = 0, cover = 0, spot = 0, hold = 0, build_ms = 0.0 }
+var _t0 := 0
+var _started := false
+
+static func on() -> bool:
+	return not OS.get_cmdline_user_args().has("--no-fly339") and not preload("res://scripts/device.gd").lite()
+
+func _ready() -> void:
+	me = self
+	if OS.get_cmdline_user_args().has("--fly339-log"):
+		get_tree().root.tree_exiting.connect(func(): print("[fly339] fix: %s" % str(stats)))
+
+func _exit_tree() -> void:
+	if me == self: me = null
+
+func _process(_dt: float) -> void:
+	if built: set_process(false); return
+	if not _started:
+		var b = Game.main.get_node_or_null("ZzzBatcher") if Game.main else null
+		if b != null and "done" in b and not b.done: return
+		if Game.main == null: return
+		_started = true; _t0 = Time.get_ticks_msec()
+		queue = [Game.main]
+		return
+	var until := Time.get_ticks_usec() + SLICE_US
+	# first gather the pieces (cheap), then mark them nearest Vesk first, so the fight he is in is covered at once
+	while not queue.is_empty() and Time.get_ticks_usec() < until:
+		_read(queue.pop_back())
+	if not queue.is_empty(): return
+	if not _sorted:
+		_sorted = true
+		_n_todo = todo.size()
+		var pp: Vector3 = Game.player.global_position if Game.player else Vector3.ZERO
+		todo.sort_custom(func(x, y): return (x[1] as Transform3D).origin.distance_squared_to(pp) > (y[1] as Transform3D).origin.distance_squared_to(pp))
+		return
+	while not todo.is_empty() and Time.get_ticks_usec() < until:
+		var it: Array = todo.pop_back()
+		_mark(it[0], it[1], it[2])
+		if stats.get("near_ms", 0) == 0 and todo.size() < _n_todo * 0.8: stats.near_ms = Time.get_ticks_msec() - _t0   # the nearest fifth
+	if todo.is_empty():
+		built = true
+		stats.cells = cols.size(); stats.build_ms = Time.get_ticks_msec() - _t0
+		_faces.clear(); _refs.clear()
+
+func _read(n) -> void:
+	if not is_instance_valid(n): return
+	if n.name == "SkyWorld" or n == Game.player: return
+	if n.is_in_group("bots") or n.is_in_group("citizens"): return
+	if n is CollisionObject3D and not (n is StaticBody3D): return    # things that move (react props, crates, bodies)
+	if n is Node3D and String(n.scene_file_path).get_file().begins_with("cit_"): return
+	for c in n.get_children(): queue.append(c)
+	if not (n is GeometryInstance3D) or not (n as GeometryInstance3D).is_visible_in_tree(): return
+	if n is GPUParticles3D or n is CPUParticles3D or n is Label3D: return
+	var g := n as GeometryInstance3D
+	if g.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY: return
+	var mesh: Mesh = null
+	var xfs: Array = []
+	if g is MeshInstance3D:
+		mesh = (g as MeshInstance3D).mesh; xfs = [g.global_transform]
+	elif g is MultiMeshInstance3D and (g as MultiMeshInstance3D).multimesh:
+		var mm := (g as MultiMeshInstance3D).multimesh
+		mesh = mm.mesh
+		if mm.instance_count > 4000: return
+		var kept = g.get_meta("xfs") if g.has_meta("xfs") else (g.get_meta("xforms") if g.has_meta("xforms") else null)
+		if kept is Array:
+			for xf in kept: if xf is Transform3D: xfs.append(g.global_transform * (xf as Transform3D))
+		elif DisplayServer.get_name() != "headless":     # (the dummy renderer reads instances back as identity)
+			for i in (mm.visible_instance_count if mm.visible_instance_count >= 0 else mm.instance_count): xfs.append(g.global_transform * mm.get_instance_transform(i))
+	if mesh == null or xfs.is_empty() or _skip(g, mesh): return
+	var ab := mesh.get_aabb()
+	if ab.size.length() > 400.0: return
+	for xf: Transform3D in xfs:
+		if absf(xf.basis.determinant()) < 1e-6: continue
+		var gab := xf * ab
+		if gab.size.y < FLOOR_UP * 0.5 and gab.position.y < 1.0: continue    # flat low things
+		todo.append([mesh, xf, ab])
+		_refs[mesh] = int(_refs.get(mesh, 0)) + 1
+
+func _mark(mesh: Mesh, xf: Transform3D, ab: AABB) -> void:
+	var gab := xf * ab
+	var lo := gab.position.y + FLOOR_UP
+	if maxf(gab.size.x, gab.size.z) < 8.0:
+		# a piece standing on something (an awning on its posts, a sign over a stall): from FLOOR_UP over the ground
+		# under it, not over its own lowest point, which may already be high up
+		_q.from = gab.get_center() + Vector3(0, gab.size.y * 0.5 + 0.1, 0); _q.to = gab.get_center() - Vector3(0, 30, 0)
+		_q.collision_mask = 1; _q.exclude = []; _q.collide_with_areas = false
+		var hit := get_viewport().world_3d.direct_space_state.intersect_ray(_q)
+		var gy: float = float(hit.position.y) if not hit.is_empty() and float(hit.position.y) < gab.position.y + 0.3 else gab.position.y
+		lo = minf(lo, gy + FLOOR_UP)
+	stats.pieces += 1
+	if ab.size.x <= VOX * 2.0 and ab.size.y <= VOX * 3.0 and ab.size.z <= VOX * 2.0:
+		_box(gab, lo); return
+	var tris: PackedVector3Array = _faces.get(mesh, PackedVector3Array())
+	if tris.is_empty():
+		tris = preload("res://scripts/level/mem319/mem319.gd").faces(mesh)
+		_faces[mesh] = tris
+	for i in range(0, tris.size() - 2, 3):
+		_tri(xf * tris[i], xf * tris[i + 1], xf * tris[i + 2], lo)
+	_refs[mesh] = int(_refs.get(mesh, 1)) - 1
+	if _refs[mesh] <= 0: _faces.erase(mesh); _refs.erase(mesh)     # (keep a mesh's triangles only while pieces of it are left)
+
+func _skip(g: GeometryInstance3D, mesh: Mesh) -> bool:
+	var nm := String(g.name).to_lower() + "|" + String(mesh.resource_name).to_lower() + "|" + String(g.get_parent().name).to_lower()
+	for k in SKIP_NAMES: if nm.contains(k): return true
+	var mats: Array = [g.material_override]
+	for i in mesh.get_surface_count(): mats.append(mesh.surface_get_material(i))
+	for m in mats:
+		if m is ShaderMaterial and (m as ShaderMaterial).shader:
+			var f := String((m as ShaderMaterial).shader.resource_path).get_file()
+			for k in SKIP_SHADERS: if f.contains(k): return true
+		if m is BaseMaterial3D and (m as BaseMaterial3D).transparency != BaseMaterial3D.TRANSPARENCY_DISABLED: return true
+	return false
+
+func _key(p: Vector3) -> Vector3i:
+	return Vector3i(floori(p.x / VOX), floori(p.y / VOX), floori(p.z / VOX))
+
+func _put(k: Vector3i) -> void:
+	var b := k.y + YOFF
+	if b < 0 or b > 62: return
+	var c := Vector2i(k.x, k.z)
+	cols[c] = int(cols.get(c, 0)) | (1 << b)
+
+func has(k: Vector3i) -> bool:
+	var b := k.y + YOFF
+	if b < 0 or b > 62: return false
+	return (int(cols.get(Vector2i(k.x, k.z), 0)) >> b) & 1 == 1
+
+func _box(b: AABB, lo: float) -> void:
+	var a := _key(Vector3(b.position.x, maxf(b.position.y, lo), b.position.z)); var e := _key(b.end)
+	for x in range(a.x, e.x + 1):
+		for y in range(a.y, e.y + 1):
+			for z in range(a.z, e.z + 1): _put(Vector3i(x, y, z))
+
+## mark the cells a triangle passes through (points on it no further apart than half a cell)
+func _tri(a: Vector3, b: Vector3, c: Vector3, lo: float) -> void:
+	if a.y < lo and b.y < lo and c.y < lo: return
+	var l := maxf(a.distance_to(b), maxf(b.distance_to(c), c.distance_to(a)))
+	var n := clampi(ceili(l / (VOX * 0.5)), 1, 40)
+	for i in n + 1:
+		for j in n + 1 - i:
+			var u := float(i) / n; var v := float(j) / n
+			var p := a + (b - a) * u + (c - a) * v
+			if p.y >= lo: _put(_key(p))
+
+# ---------------------------------------------------------------- queries
+func blocked_at(p: Vector3, r: float) -> bool:
+	if has(_key(p)): return true
+	for o: Vector3 in [Vector3(r, 0, 0), Vector3(-r, 0, 0), Vector3(0, r, 0), Vector3(0, -r, 0), Vector3(0, 0, r), Vector3(0, 0, -r)]:
+		if has(_key(p + o)): return true
+	return false
+
+## open direction out of the map at p (the way with the fewest occupied cells, up first on a tie)
+func _out_dir(p: Vector3) -> Vector3:
+	var best := Vector3.UP; var bn := 99
+	for d: Vector3 in [Vector3.UP, Vector3(1, 0, 0), Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 0, -1), Vector3(0.7, 0.7, 0), Vector3(-0.7, 0.7, 0), Vector3(0, 0.7, 0.7), Vector3(0, 0.7, -0.7)]:
+		var k := 0
+		for s in [0.5, 1.0, 1.5, 2.0]: if has(_key(p + d * s)): k += 1
+		if k < bn: bn = k; best = d
+	return best
+
+## the hornet's velocity after fly_clear, turned off visible things with no collider (see the top)
+static func steer(h: Node3D, v: Vector3, dt: float) -> Vector3:
+	if me == null or not me._sorted or h.get("dead"): return v    # (usable while it builds: the nearest pieces go first)
+	var p := h.global_position
+	if me.blocked_at(p, R * 0.6):
+		var n: Vector3 = me._out_dir(p)
+		# (the nudge moves it directly, past fly_clear's look-ahead: never into a collider; the speed still turns it)
+		if not me._solid(h, p + n * maxf(4.0 * dt, 0.3)): h.global_position += n * 4.0 * dt
+		var o1 := v.lerp(n * 6.0, 1.0 - exp(-10.0 * dt))
+		if me._solid(h, p + o1 * 0.35): return v     # wedged by a collider that way: leave it to fly_clear
+		me.stats.out += 1
+		return o1
+	var ahead := v * 0.35
+	if ahead.length() < 1.0: ahead = (ahead.normalized() if ahead.length() > 0.01 else Vector3.ZERO) * 1.0
+	if ahead == Vector3.ZERO: return v
+	var steps := ceili(ahead.length() / 0.35)
+	for i in range(1, steps + 1):
+		var f := float(i) / steps
+		var q := p + ahead * f
+		if me.blocked_at(q, R) or (i == steps and me._hazard(h, q)):
+			# away from the cells round the blocked point (their mean), never down, plus a climb like fly_clear
+			var c: Vector3i = me._key(q)
+			var push := Vector3.ZERO
+			for dx in [-1, 0, 1]:
+				for dy in [-1, 0, 1]:
+					for dz in [-1, 0, 1]:
+						if me.has(c + Vector3i(dx, dy, dz)): push -= Vector3(dx, dy, dz)
+			push.y = maxf(push.y, 0.0)
+			var n2 := push.normalized() if push.length() > 0.01 else -ahead.normalized()
+			if n2.y < 0.0: n2.y = 0.0
+			var into := v.dot(-n2)
+			var out := v + n2 * maxf(0.0, into) * 1.1 + Vector3(0, 3.0, 0) * (1.0 - f)
+			var o2 := v.lerp(out, 1.0 - exp(-14.0 * dt))
+			if me._solid(h, p + o2 * 0.35): return v     # turning off the map would take it into a collider: fly_clear decides
+			me.stats.steer += 1
+			return o2
+	return v
+
+## its circle point, turned along the circle (and a little up or down) to the nearest spot that is open and has a clear
+## line to Vesk, when the point itself is in the map or has no line (checked every 0.3 s; the turn is kept in between)
+const TURNS := [0.0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05, 1.4, -1.4]
+const LIFTS := [0.0, 1.0, -0.8, 2.0, -1.6]
+const REACH := [1.0]         # its own circle only: a closer spot made the hornets easier to hit (review, paired runs)
+static func spot(h: Node3D, want: Vector3, hp: Vector3, hero_c: Vector3) -> Vector3:
+	if me == null or not me._sorted or h.get("dead"): return want
+	var now := Time.get_ticks_msec()
+	var keep: Array = h.get_meta("f339", [0.0, 0.0, 0, 1.0])
+	if now - int(keep[2]) >= 300:
+		keep = [0.0, 0.0, now, 1.0]
+		var found := false
+		for k in REACH:
+			for lift in LIFTS:
+				for turn in TURNS:
+					var c := _turned(want, hp, turn, lift, k)
+					if c.y < hp.y + 1.6 or me.blocked_at(c, R) or me._solid(h, c) or not me._clear(h, c, hero_c): continue
+					keep = [turn, lift, now, k]; found = true; break
+				if found: break
+			if found: break
+		if found and (keep[0] != 0.0 or keep[1] != 0.0 or keep[3] != 1.0): me.stats.spot += 1
+		h.set_meta("f339", keep)
+	return _turned(want, hp, keep[0], keep[1], keep[3])
+
+static func _turned(want: Vector3, hp: Vector3, turn: float, lift: float, k := 1.0) -> Vector3:
+	if turn == 0.0 and lift == 0.0 and k == 1.0: return want
+	var o := want - hp
+	var r := Vector3(o.x, 0, o.z).rotated(Vector3.UP, turn) * k
+	return Vector3(hp.x + r.x, want.y + lift, hp.z + r.z)
+
+var _ball: SphereShape3D
+var _sq := PhysicsShapeQueryParameters3D.new()
+## a collider on layer 1 where the spot is (fly_clear's 0.55 m ball)
+func _solid(h: Node3D, c: Vector3) -> bool:
+	if _ball == null: _ball = SphereShape3D.new(); _ball.radius = 0.55; _sq.shape = _ball
+	_sq.collision_mask = 1
+	_sq.transform = Transform3D(Basis(), c)
+	_sq.exclude = [(h as CollisionObject3D).get_rid()] if h is CollisionObject3D else []
+	return not h.get_world_3d().direct_space_state.intersect_shape(_sq, 1).is_empty()
+
+## a layer-3 body that isn't a bot, target or crate where the hornet would be (side-job pads, crane hazard loads):
+## fly_clear only knows layer 1
+func _hazard(h: Node3D, c: Vector3) -> bool:
+	if _ball == null: _ball = SphereShape3D.new(); _ball.radius = 0.55; _sq.shape = _ball
+	_sq.transform = Transform3D(Basis(), c); _sq.collision_mask = 4
+	_sq.exclude = [(h as CollisionObject3D).get_rid()] if h is CollisionObject3D else []
+	var hit := false
+	for r in h.get_world_3d().direct_space_state.intersect_shape(_sq, 6):
+		var col = r.collider
+		if col is Node and not (col is Area3D) and not (col as Node).is_in_group("bots") and not (col as Node).is_in_group("targets") and not (col as Node).is_in_group("crate") and not (col is CharacterBody3D):
+			hit = true; break
+	_sq.collision_mask = 1
+	return hit
+
+func _clear(h: Node3D, a: Vector3, b: Vector3) -> bool:
+	var d := b - a
+	var n := ceili(d.length() / (VOX * 0.5))
+	for i in range(2, n - 1):
+		if has(_key(a + d * (float(i) / n))): return false
+	_q.from = a; _q.to = b; _q.collision_mask = 1; _q.collide_with_areas = false
+	_q.exclude = [Game.player.get_rid()] if Game.player else []
+	return h.get_world_3d().direct_space_state.intersect_ray(_q).is_empty()
+
+## before it starts to aim: true (hold the shot, as for a blocked line) when the line to Vesk runs through scenery in the
+## map: two cells in a row, more than 1.5 m from either end (so posts, lamps and sign edges, one cell thick, don't
+## count, nor the stall right by Vesk). Its circle spot is looked for again at once.
+static func hold(h: Node3D, hero_c: Vector3) -> bool:
+	if me == null or not me._sorted: return false
+	var a := h.global_position
+	var d := hero_c - a
+	var l := d.length()
+	if l < 3.5: return false
+	var step := VOX * 0.5
+	var n := ceili(l / step)
+	var run := 0
+	for i in n:
+		var x := float(i) * step
+		if x < 1.5 or x > l - 1.5: run = 0; continue
+		if me.has(me._key(a + d * (x / l))):
+			run += 1
+			if run >= 2:
+				me.stats.hold += 1
+				var keep: Array = h.get_meta("f339", [0.0, 0.0, 0, 1.0])
+				keep[2] = 0; h.set_meta("f339", keep)
+				return true
+		else: run = 0
+	return false
+
+## true when the line from a to b crosses a layer-3 body that isn't a bot or a target (a crane counterweight, a hazard
+## load): enemy shots fly through those, so it shouldn't shoot through them. (The map isn't used here: its cells make
+## posts, lamps and sign edges 0.75 m thick, and in paired runs it halved the hornets' shots. The circle-point move in
+## spot() is what finds it clear lines past the scenery.)
+static func cover(h: Node3D, a: Vector3, b: Vector3) -> bool:
+	if me == null or not me._sorted: return false
+	var q: PhysicsRayQueryParameters3D = me._q
+	q.from = a; q.to = b; q.collision_mask = 4; q.collide_with_areas = false
+	var ex: Array = [Game.player.get_rid()] if Game.player else []
+	if h is CollisionObject3D: ex.append((h as CollisionObject3D).get_rid())
+	q.exclude = ex
+	var hit := h.get_world_3d().direct_space_state.intersect_ray(q)
+	if not hit.is_empty() and hit.collider and not (hit.collider as Node).is_in_group("bots") and not (hit.collider as Node).is_in_group("targets"):
+		me.stats.cover += 1
+		return true
+	return false

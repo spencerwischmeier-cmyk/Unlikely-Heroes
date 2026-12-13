@@ -470,6 +470,7 @@ func _restart_checkpoint() -> void:
 	if Game.combat: Game.combat.heal(Game.combat.max_hull)
 
 func _quit_to_title() -> void:
+	if preload("res://scripts/level/seams340/seams340.gd").hold_quit(self, _quit_to_title): return   # seams340: fade to black first, held over the reload
 	Game.save()
 	Game.reset_data()     # the reloaded scene starts blank, like a fresh launch (Continue reads the file back)
 	for n in Snd.loops: Snd.loop(n, false)     # held loops (grind, weld, heartbeat...) fade out under the title

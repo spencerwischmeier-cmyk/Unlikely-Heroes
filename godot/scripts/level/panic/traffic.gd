@@ -368,6 +368,7 @@ func _cars(dt: float, pp: Vector3) -> void:
 func _sound(p: AudioStreamPlayer3D, n: String, pos: Vector3, db: float) -> void:
 	var path := "res://audio/sfx/%s.ogg" % n
 	if not ResourceLoader.exists(path): return
+	preload("res://scripts/level/seams340/seams340.gd").handoff(p)   # seams340: the sound still ringing goes on, not cut
 	p.stream = load(path); p.volume_db = db; p.global_position = pos; p.pitch_scale = rng.randf_range(0.92, 1.08); p.play()
 
 # ------------------------------------------------------------------ contrails and smoke
