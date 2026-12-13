@@ -17,6 +17,7 @@ const HD := preload("res://scripts/ui/hud_draw.gd")
 const T27 := preload("res://scripts/systems/teach27.gd")   # weapon job chip after a swap (`--no-teach27`)
 const T264 := preload("res://scripts/level/text264/text264.gd")   # text264: toast titles fit their card (`--no-text264`)
 const S322 := preload("res://scripts/level/subs322/subs322.gd")   # subs322: subtitle hold, one speaker, wrap, names (`--no-subs322`)
+const M369 := preload("res://scripts/level/marker369/marker369.gd")   # marker369: markers glued to what they mark (`--no-marker369`)
 
 const HULL_COL := Color(0.3, 0.95, 0.78)
 const LOW_COL := Color(1.0, 0.3, 0.25)
@@ -490,7 +491,7 @@ func _process(dt: float) -> void:
 ## HUD's state (or the bits of Vesk / the blaster / the fight they show) changes, while their own
 ## animations run, and otherwise a few times a second as a safety net. `--hud-redraw-all` restores the old way.
 const _TICKERS := ["t", "sub_t", "obj_t", "nut_gain_t", "hit_t", "gear_rot", "boss_intro", "banner_t", "wallet_idle", "_sig_props", "_last_sig", "_hot_t", "_dbg_prev",
-	"wp_a", "wp_pos", "wp_dist", "wp_edge", "wp_dir", "sub_a", "sub_who", "sub_text", "sub_col", "wr_ready_t", "wr_was"]   # the objective marker and subtitles redraw every frame anyway
+	"wp_a", "wp_pos", "wp_dist", "wp_edge", "wp_dir", "_wp_show", "_wp_dt", "_wp_blend", "_wp_was_edge", "sub_a", "sub_who", "sub_text", "sub_col", "wr_ready_t", "wr_was"]   # the objective marker and subtitles redraw every frame anyway
 var _sig_props: Array = []
 var wr_ready_t := 0.0     # melee202: the wrench gauge's "ready" pop (counts down from 0.35)
 var wr_was := false       # the wrench was cooling last frame
@@ -968,7 +969,7 @@ func _draw_threats() -> void:
 	for b in list:
 		if shown >= 8: break
 		if not is_instance_valid(b) or not (b is Node3D) or b.get("dead") == true: continue
-		var wp: Vector3 = (b as Node3D).global_position + Vector3(0, 1, 0)
+		var wp: Vector3 = M369.at(b, (b as Node3D).global_position + Vector3(0, 1, 0))   # marker369: where the bot is drawn
 		var dist := player.global_position.distance_to(wp)
 		if dist > 40.0 or cam.global_position.distance_to(wp) < 0.5: continue
 		var behind := cam.is_position_behind(wp)
@@ -1205,7 +1206,19 @@ func _update_waypoint(dt: float) -> void:
 		var wf := _wayfinding()
 		if wf and not wf.hud_marker_wanted(): show = false
 	wp_a = move_toward(wp_a, 1.0 if show else 0.0, dt * 3.0)
+	_wp_show = show
 	if not show: return
+	# marker369: the spot is worked out when the marker is drawn, after the camera has been posed for this frame
+	if M369.TRACK: _wp_dt += dt; return
+	_waypoint_spot(w, dt)
+
+var _wp_show := false
+var _wp_dt := 0.0
+var _wp_blend := 0.0      # marker369: s left of the glide after the marker moves between the screen edge and the target
+
+## the objective marker's screen spot: on the target, or pinned to the oval round the crosshair when the target is off screen
+func _waypoint_spot(w: Vector3, dt: float) -> void:
+	var cam := get_viewport().get_camera_3d()
 	var wpos: Vector3 = w
 	var vs := waypoint.size
 	var m := Vector2(vs.x * 0.2, vs.y * 0.17)
@@ -1229,10 +1242,22 @@ func _update_waypoint(dt: float) -> void:
 		sp = ctr + d * k
 		wp_dir = d
 	if wp_pos.x < 0.0: wp_pos = sp
+	if M369.TRACK:
+		# marker369: glued to the target while it is on screen (the 14/s glide trailed a mouse pan by 50-150 px); the
+		# glide stays for the screen-edge pin and for 0.25 s when the marker moves between the edge and the target
+		if wp_edge != _wp_was_edge: _wp_blend = 0.25
+		_wp_was_edge = wp_edge
+		_wp_blend = maxf(0.0, _wp_blend - dt)
+		if inside and _wp_blend <= 0.0: wp_pos = sp; return
 	wp_pos = wp_pos.lerp(sp, 1.0 - exp(-14.0 * dt))
+var _wp_was_edge := false
 
 func _draw_waypoint() -> void:
 	if wp_a <= 0.01: return
+	if M369.TRACK and _wp_show:
+		var w = _objective_world()
+		if w != null and get_viewport().get_camera_3d() != null: _waypoint_spot(w, _wp_dt)
+		_wp_dt = 0.0
 	var ci := waypoint
 	var a := wp_a
 	var bob := sin(t * 3.0) * 4.0

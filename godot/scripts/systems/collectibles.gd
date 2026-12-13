@@ -50,6 +50,7 @@ func _spawn(kind: String, id: String, pos: Vector3) -> void:
 	var root := Node3D.new(); root.name = "%s_%s" % [kind, id]
 	Game.level.add_child(root); root.global_position = pos
 	var spin := Node3D.new(); root.add_child(spin)
+	preload("res://scripts/level/marker369/marker369.gd").per_frame(spin)   # marker369: spin/bob are set per drawn frame
 	var light := OmniLight3D.new(); light.omni_range = 3.5; light.light_energy = 1.6
 	match kind:
 		"washer":

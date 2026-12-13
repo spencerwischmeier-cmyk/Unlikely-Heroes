@@ -328,7 +328,10 @@ func _lay_trail(from: Vector3, to_in := Vector3.INF, route_in: Variant = null) -
 			q.exclude = [Game.player.get_rid()]
 			var hit := space.intersect_ray(q)
 			if not hit.is_empty(): y = (hit.position as Vector3).y
-		var m: MeshInstance3D = trail[i]
+			# marker369: on the straight line (no route: phone, or none found) a dot over a gap with no floor under it, or
+			# one that would sit inside a wall or a tall prop (the ray starts inside it and finds the floor beneath), is left out
+			if M369.ON and (hit.is_empty() or M369.solid(space, Vector3(p.x, y + 0.35, p.z), 0.2, q.exclude)): continue
+		var m: MeshInstance3D = trail[trail_n]
 		m.global_position = Vector3(p.x, y + 0.35, p.z)
 		m.scale = Vector3.ONE * 0.01
 		m.visible = true
@@ -364,6 +367,7 @@ func _build_visuals() -> void:
 	for i in 2:
 		var mi := MeshInstance3D.new(); mi.mesh = rm; mi.material_override = mat; mi.visible = false
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		preload("res://scripts/level/marker369/marker369.gd").per_frame(mi)   # marker369: tweened per drawn frame
 		add_child(mi); rings.append(mi)
 	var dm := SphereMesh.new(); dm.radius = 0.2; dm.height = 0.4; dm.radial_segments = 10; dm.rings = 5
 	var dmat := StandardMaterial3D.new(); dmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -371,6 +375,7 @@ func _build_visuals() -> void:
 	for i in TRAIL_DOTS:
 		var mi := MeshInstance3D.new(); mi.mesh = dm; mi.material_override = dmat; mi.visible = false
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		preload("res://scripts/level/marker369/marker369.gd").per_frame(mi)   # marker369: popped per drawn frame, re-placed per trail
 		add_child(mi); trail.append(mi)
 	# screen overlay (brackets, pins, the charge pip) rides on the HUD layer, so it hides with the HUD
 	ui = Control.new(); ui.name = "DodgerPingUI"; ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -427,7 +432,12 @@ func _draw_ui() -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam and not Game.input_locked:
 		for m in marks: _draw_mark(cam, m)
-		for r in reveals: _draw_reveal(cam, r)
+		if M369.ON:
+			var lay := _pin_layout(cam)
+			lay.reverse()      # the far (tucked) pins first, under the near ones
+			for e in lay: _draw_reveal(cam, e[0], e[2])
+		else:
+			for r in reveals: _draw_reveal(cam, r)
 	if pip_a > 0.01: _draw_pip()
 
 ## lime corner brackets round a marked bot (stars circle a stunned one)
@@ -435,6 +445,7 @@ func _draw_mark(cam: Camera3D, m: Dictionary) -> void:
 	if m.born > 0.0: return
 	var b: Node3D = m.node
 	var c: Vector3 = b.center() if b.has_method("center") else b.global_position + Vector3(0, 0.8, 0)
+	c = preload("res://scripts/level/marker369/marker369.gd").at(b, c)   # marker369: on the bot as drawn, not its last tick
 	if cam.is_position_behind(c): return
 	var sp := cam.unproject_position(c)
 	if not _on_screen(sp): return
@@ -458,21 +469,48 @@ func _draw_mark(cam: Camera3D, m: Dictionary) -> void:
 func _on_screen(sp: Vector2) -> bool:
 	return ui.get_viewport_rect().grow(300.0).has_point(sp)
 
+const M369 := preload("res://scripts/level/marker369/marker369.gd")
+## marker369: where each find pin lands on screen, nearest first. A pin that would sit mostly on top of a nearer one (crates
+## stacked in a corner, a washer behind a crate) is tucked: drawn smaller and fainter, without its pulse ring and distance,
+## so the nearer pin stays readable instead of a pile of overlapping diamonds and numbers. [reveal, rect, tucked]
+func _pin_layout(cam: Camera3D) -> Array:
+	var outl := []
+	var placed: Array = []
+	var cp := cam.global_position
+	var list := reveals.filter(func(r): return r.born <= 0.0 and not cam.is_position_behind(r.pos))
+	list.sort_custom(func(a, b): return (a.pos as Vector3).distance_squared_to(cp) < (b.pos as Vector3).distance_squared_to(cp))
+	for r in list:
+		var sp := cam.unproject_position(r.pos)
+		if not _on_screen(sp): continue
+		var rc := _pin_rect(sp)
+		var tucked := false
+		for q: Rect2 in placed:
+			if rc.intersection(q).get_area() > 0.25 * rc.get_area(): tucked = true; break
+		if not tucked: placed.append(rc)
+		outl.append([r, rc, tucked])
+	return outl
+
+## the screen box of a full pin drawn for a point at `sp` (diamond above the point, distance under it)
+func _pin_rect(sp: Vector2) -> Rect2:
+	return Rect2(sp + Vector2(-22, -46), Vector2(44, 70))
+
 ## a small pin with the find's icon and its distance
-func _draw_reveal(cam: Camera3D, r: Dictionary) -> void:
+func _draw_reveal(cam: Camera3D, r: Dictionary, tucked := false) -> void:
 	if r.born > 0.0 or cam.is_position_behind(r.pos): return
 	var sp := cam.unproject_position(r.pos)
 	if not _on_screen(sp): return
 	var a := clampf(r.t / 0.8, 0.0, 1.0)
 	var pop := clampf(-r.born / 0.3, 0.0, 1.0)
 	var k := 0.6 + 0.4 * pop + 0.25 * sin(pop * PI)
-	var p := sp + Vector2(0, -26 + sin(t * 3.0) * 3.0)
+	if tucked: k *= 0.6; a *= 0.7
+	var p := sp + Vector2(0, (-26 if not tucked else -16) + sin(t * 3.0) * 3.0)
 	var pulse := fposmod(t * 1.2, 1.0)
-	ui.draw_arc(sp, 10 + pulse * 22, 0, TAU, 24, Color(PING_COL, 0.6 * (1.0 - pulse) * a), 2.5, true)
+	if not tucked: ui.draw_arc(sp, 10 + pulse * 22, 0, TAU, 24, Color(PING_COL, 0.6 * (1.0 - pulse) * a), 2.5, true)
 	var dia := PackedVector2Array([p + Vector2(0, -20) * k, p + Vector2(17, 0) * k, p + Vector2(0, 20) * k, p + Vector2(-17, 0) * k])
 	ui.draw_colored_polygon(dia, Color(HD.INK, 0.92 * a))
 	ui.draw_polyline(HD._closed(dia), Color(PING_COL, a), 2.5, true)
 	HD.icon(ui, r.icon, p, 9.0 * k, r.col, a)
+	if tucked: return
 	var txt := "%d m" % int(round(cam.global_position.distance_to(r.pos)))
 	HD.text(ui, font, p + Vector2(0, 38 * k), txt, 15, Color(0.9, 1, 0.8), 1, 4, a)
 

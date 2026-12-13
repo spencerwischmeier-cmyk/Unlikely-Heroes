@@ -19,6 +19,7 @@ const Device := preload("res://scripts/device.gd")
 const X59 := preload("res://scripts/systems/fx59.gd")
 const HD := preload("res://scripts/ui/hud_draw.gd")
 const Teach := preload("res://scripts/systems/teach.gd")
+const M369 := preload("res://scripts/level/marker369/marker369.gd")   # marker369: lock brackets on the drawn bot (`--no-marker369`)
 const I101 := preload("res://scripts/level/inter101/inter101.gd")   # inter101: flock gulls startle
 const W138 := preload("res://scripts/level/weapon138/weapon138.gd")   # weapon138: gun spring, bolt head glow, impact pops
 const R167 := preload("res://scripts/level/react167/react167.gd")
@@ -436,9 +437,10 @@ func _draw_overlay() -> void:
 					if not is_instance_valid(tg): continue
 					counts[tg] = int(counts.get(tg, 0)) + 1
 				for tg in counts:
-					var wp: Vector3 = tg.center()
+					var wp: Vector3 = M369.at(tg, tg.center())   # marker369: on the bot as drawn, not its last tick
 					if cam.is_position_behind(wp): continue
 					var sp := cam.unproject_position(wp)
+					if M369.ON and not overlay.get_viewport_rect().grow(300.0).has_point(sp): continue   # marker369: far off the side (huge coordinates)
 					var s := 22.0 + 6.0 * sin(t * 9.0)
 					for q in 4:
 						var dx := 1.0 if q % 2 == 0 else -1.0
