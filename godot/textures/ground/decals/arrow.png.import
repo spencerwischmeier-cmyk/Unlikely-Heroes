@@ -3,20 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bf4l2dggh1f6m"
-path="res://.godot/imported/arrow.png-281b16c1adf56b80b5885e6eb5dc14df.ctex"
+path.bptc="res://.godot/imported/arrow.png-281b16c1adf56b80b5885e6eb5dc14df.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://textures/ground/decals/arrow.png"
-dest_files=["res://.godot/imported/arrow.png-281b16c1adf56b80b5885e6eb5dc14df.ctex"]
+dest_files=["res://.godot/imported/arrow.png-281b16c1adf56b80b5885e6eb5dc14df.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

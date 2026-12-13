@@ -3,20 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bv18j3g7wvri3"
-path="res://.godot/imported/garden_tree_garden_tree.png-f77b07fdce398174a46abc0f235dd5de.ctex"
+path.bptc="res://.godot/imported/garden_tree_garden_tree.png-f77b07fdce398174a46abc0f235dd5de.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://models/gardens/garden_tree_garden_tree.png"
-dest_files=["res://.godot/imported/garden_tree_garden_tree.png-f77b07fdce398174a46abc0f235dd5de.ctex"]
+dest_files=["res://.godot/imported/garden_tree_garden_tree.png-f77b07fdce398174a46abc0f235dd5de.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

@@ -3,20 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d01isbbperh54"
-path="res://.godot/imported/pipes_Image_1.png-21b6631136271fefbca2a72b582d7ee0.ctex"
+path.bptc="res://.godot/imported/pipes_Image_1.png-21b6631136271fefbca2a72b582d7ee0.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://models/docks/pipes_Image_1.png"
-dest_files=["res://.godot/imported/pipes_Image_1.png-21b6631136271fefbca2a72b582d7ee0.ctex"]
+dest_files=["res://.godot/imported/pipes_Image_1.png-21b6631136271fefbca2a72b582d7ee0.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

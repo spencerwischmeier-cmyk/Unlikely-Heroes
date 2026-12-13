@@ -3,20 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bms0hy4rpetkg"
-path="res://.godot/imported/deck_rough.png-88cd2f11bdde02984b574febf607cafe.ctex"
+path.bptc="res://.godot/imported/deck_rough.png-88cd2f11bdde02984b574febf607cafe.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://textures/deck_rough.png"
-dest_files=["res://.godot/imported/deck_rough.png-88cd2f11bdde02984b574febf607cafe.ctex"]
+dest_files=["res://.godot/imported/deck_rough.png-88cd2f11bdde02984b574febf607cafe.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

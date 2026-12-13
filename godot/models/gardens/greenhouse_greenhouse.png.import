@@ -3,20 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://imfyqc2ntgmx"
-path="res://.godot/imported/greenhouse_greenhouse.png-89733c2a9aeb425197ffa3c7d9597b40.ctex"
+path.bptc="res://.godot/imported/greenhouse_greenhouse.png-89733c2a9aeb425197ffa3c7d9597b40.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://models/gardens/greenhouse_greenhouse.png"
-dest_files=["res://.godot/imported/greenhouse_greenhouse.png-89733c2a9aeb425197ffa3c7d9597b40.ctex"]
+dest_files=["res://.godot/imported/greenhouse_greenhouse.png-89733c2a9aeb425197ffa3c7d9597b40.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

@@ -3,20 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c3pdja7gbpmgf"
-path="res://.godot/imported/cloth_rough.png-0a0112d4ece96edbfad2ede32351d491.ctex"
+path.bptc="res://.godot/imported/cloth_rough.png-0a0112d4ece96edbfad2ede32351d491.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://textures/cloth_rough.png"
-dest_files=["res://.godot/imported/cloth_rough.png-0a0112d4ece96edbfad2ede32351d491.ctex"]
+dest_files=["res://.godot/imported/cloth_rough.png-0a0112d4ece96edbfad2ede32351d491.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
