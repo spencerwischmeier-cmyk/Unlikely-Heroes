@@ -1,0 +1,121 @@
+extends RefCounted
+## env361 wall styles: composes env361_kit.gd pieces onto a blank face. `dress(B, W, style, seed)`; every style keeps a
+## margin from the edges and from the floor line, spaces its windows on a grid and uses few pieces per metre (crisp, not
+## cluttered). Styles: tenement (windows, shutters, flower boxes, awning, air-con, laundry), shop (windows + awnings),
+## rust (tin patches, pipes, cables, lamps: the Junkyard), ivy (vines, lamps, small windows), works (pipe bundle, vents,
+## ladder, lamps), trim (a band and lamps only).
+const Kit := preload("res://scripts/level/env361/env361_kit.gd")
+const Y := preload("res://scripts/level/yard/yard_kit.gd")
+
+static func dress(B, W, style: String, seed_ := 0, tint := Color(0.93, 0.9, 0.82)) -> void:
+	W.rng.seed = seed_ * 7919 + 13
+	match style:
+		"tenement": _tenement(B, W, tint, true)
+		"shop": _tenement(B, W, tint, false)
+		"rust": _rust(B, W)
+		"ivy": _ivy(B, W, tint)
+		"works": _works(B, W)
+		"trim": _trim(B, W)
+
+static func _awn_col(r: RandomNumberGenerator) -> Color:
+	return [Color(0.85, 0.3, 0.28), Color(0.2, 0.55, 0.58), Color(0.95, 0.7, 0.22), Color(0.6, 0.35, 0.6)][r.randi() % 4]
+
+static func _tenement(B, W, tint: Color, upper: bool) -> void:
+	var r: RandomNumberGenerator = W.rng
+	var cols := maxi(int((W.w - 1.8) / 3.0), 1)
+	var pitch: float = (W.w - 1.8) / cols
+	var rows := maxi(floori((W.h - 1.2) / 2.5), 1)
+	var rpitch: float = minf((W.h - 1.6) / rows, 3.2)
+	var a0: float = -W.w * 0.5 + 0.9 + pitch * 0.5
+	var first_row := 1.9
+	var pipe_col := r.randi() % maxi(cols, 1)
+	for ci in cols:
+		var a: float = a0 + ci * pitch
+		for ri in rows:
+			var b: float = first_row + ri * rpitch
+			if b + 0.9 > W.h - 0.4: continue
+			if not upper and ri > 0: continue
+			var lit := r.randf() < 0.28
+			var awn := Color(0, 0, 0, 0)
+			if ri == 0 and r.randf() < 0.5: awn = _awn_col(r)
+			Kit.window(B, W, a + r.randf_range(-0.12, 0.12), b, 1.0, 1.35, lit, r.randf() < 0.45, r.randf() < 0.4 and awn.a == 0.0, awn, tint)
+			if ri > 0 and r.randf() < 0.18: Kit.vent_box(B, W, a + pitch * 0.5, b - 0.2, 0.7)
+	# one drain pipe on a column seam, one cable swag along the top, a lamp low and to the side, a laundry line on a wall that is wide enough
+	Kit.pipe_v(B, W, a0 + (pipe_col + 0.5) * pitch, 0.0, W.h - 0.5)
+	if W.w > 7.0:
+		Kit.cable(B, W, -W.w * 0.5 + 0.6, W.h - 0.7, W.w * 0.5 - 0.6, W.h - 0.9, 0.4, 8)
+	Kit.lamp(B, W, a0 + 0.5 * pitch + (pitch if cols > 1 else 0.0) * 0.0, 2.4)
+	if W.w > 9.0 and W.h > 6.0 and r.randf() < 0.8:
+		var ra := r.randi() % maxi(cols - 1, 1)
+		Kit.laundry(B, W, a0 + ra * pitch + 0.5, a0 + (ra + 1) * pitch - 0.5 + (0.0), first_row + rpitch + 1.2, r.randi())
+	Kit.band(B, W, "ten", tint.darkened(0.22), W.h - 0.2, 0.16, 0.0, -1.0, 0.07)
+
+static func _rust(B, W) -> void:
+	var r: RandomNumberGenerator = W.rng
+	var n := maxi(int(W.w / 3.5), 1)
+	var tins := [Color(0.62, 0.34, 0.2), Color(0.42, 0.5, 0.5), Color(0.7, 0.55, 0.3), Color(0.5, 0.3, 0.26)]
+	for i in n:
+		var a: float = -W.w * 0.5 + 1.2 + (W.w - 2.4) * (float(i) + r.randf()) / n
+		var b: float = r.randf_range(1.6, maxf(W.h - 2.4, 1.8))
+		Kit.tin(B, W, a, b, r.randf_range(1.6, 2.6), r.randf_range(1.0, 1.8), tins[r.randi() % tins.size()], r.randf_range(-0.05, 0.05))
+	Kit.pipe_v(B, W, -W.w * 0.5 + 0.9 + r.randf() * (W.w - 1.8), 0.0, W.h - 0.6)
+	if W.w > 8.0: Kit.pipe_h(B, W, minf(W.h - 1.2, 3.4), -W.w * 0.5 + 1.0, W.w * 0.5 - 1.0, 0.07)
+	Kit.cable(B, W, -W.w * 0.5 + 0.7, W.h - 0.8, W.w * 0.5 - 0.7, W.h - 1.0, 0.35, 8)
+	Kit.lamp(B, W, -W.w * 0.5 + 1.3 + r.randf() * (W.w - 2.6), 3.0)
+	Kit.vent_box(B, W, -W.w * 0.5 + 1.8 + r.randf() * (W.w - 3.6), minf(W.h - 1.6, 4.2), 0.8)
+
+static func _ivy(B, W, tint: Color) -> void:
+	var r: RandomNumberGenerator = W.rng
+	var n := maxi(int(W.w / 4.0), 1)
+	for i in n:
+		var a: float = -W.w * 0.5 + 1.4 + (W.w - 2.8) * (float(i) + 0.5) / n
+		Kit.ivy(B, W, a, 0.2, minf(W.h - 0.8, 2.8 + r.randf() * (W.h - 3.0)), 0.55, r.randi())
+	for i in maxi(int(W.w / 5.0), 1):
+		Kit.window(B, W, -W.w * 0.5 + 2.5 + (W.w - 5.0) * (float(i) + r.randf()) / maxi(int(W.w / 5.0), 1), minf(W.h * 0.55, 3.8), 0.9, 1.25, r.randf() < 0.3, true, true, Color(0, 0, 0, 0), tint)
+	Kit.lamp(B, W, -W.w * 0.5 + 1.0, 2.6)
+
+static func _works(B, W) -> void:
+	var r: RandomNumberGenerator = W.rng
+	var pm := [Kit.paint("pipe_cream", Color(0.8, 0.78, 0.68), 0.5, 0.3), Kit.paint("pipe_blue", Color(0.32, 0.5, 0.62), 0.5, 0.3), Kit.paint("pipe_yel", Color(0.9, 0.7, 0.2), 0.5, 0.3)]
+	var span: float = W.w - 2.0
+	for k in 2:
+		Kit.pipe_h(B, W, 1.7 + k * 0.3, -W.w * 0.5 + 1.0, W.w * 0.5 - 1.0, 0.055, pm[(k + int(W.rng.seed)) % 3])
+	var n := maxi(int(W.w / 7.0), 1)
+	for i in n:
+		var a: float = -W.w * 0.5 + 1.0 + span * (float(i) + 0.3 + r.randf() * 0.4) / n
+		var m: Material = pm[r.randi() % 3]
+		Kit.pipe_v(B, W, a, 1.7, W.h - 0.9, 0.055, m)
+		Kit.vent_box(B, W, a + 1.6, minf(W.h * 0.5, 5.0), 0.95, r.randf() < 0.6)
+	var ld: float = -W.w * 0.5 + 1.0 + span * (0.15 + r.randf() * 0.7)
+	if W.h > 6.0: Kit.ladder(B, W, ld, 0.4, W.h - 1.0)
+	Kit.cable(B, W, -W.w * 0.5 + 0.8, W.h - 0.9, W.w * 0.5 - 0.8, W.h - 0.9, 0.25, 8)
+	Kit.lamp(B, W, -W.w * 0.5 + 1.2, 3.2, Color(1.0, 0.75, 0.4))
+	Kit.lamp(B, W, W.w * 0.5 - 1.2, 3.2, Color(1.0, 0.75, 0.4))
+
+static func _trim(B, W) -> void:
+	var r: RandomNumberGenerator = W.rng
+	Kit.band(B, W, "trim", Color(0.6, 0.55, 0.5), W.h - 0.6, 0.3, 0.0, -1.0, 0.1)
+	Kit.lamp(B, W, -W.w * 0.5 + 1.2, 2.6)
+	Kit.lamp(B, W, W.w * 0.5 - 1.2, 2.6)
+	Kit.pipe_v(B, W, -W.w * 0.5 + 0.7 + r.randf() * (W.w - 1.4), 0.0, W.h - 1.0)
+
+## rows: [x, floor y, z, normal x, normal z, width, height, style, seed, (tint), (offset out)] with (x, y, z) = the face's bottom-centre.
+## Returns the world points where vents should steam (at most `max_steam`).
+static func build(B, rows: Array, max_steam := 3) -> Array:
+	var steam: Array = []
+	for r in rows:
+		var off: float = float(r[10]) if r.size() > 10 else 0.0   # the visible face stands a little proud of the collision plane
+		var W = Kit.Wall.new(Vector3(r[0], r[1], r[2]) + Vector3(r[3], 0, r[4]) * off, Vector3(r[3], 0, r[4]), r[5], r[6], int(r[8]))
+		dress(B, W, r[7], int(r[8]), r[9] if r.size() > 9 else Color(0.93, 0.9, 0.82))
+		steam.append_array(W.steam)
+	steam.resize(mini(steam.size(), max_steam))
+	return steam
+
+## the steam wisps for those points (small, soft, no shadows)
+static func steam_at(host: Node3D, pts: Array) -> void:
+	for p in pts:
+		var s := Y.smoke(host, p, 0.45, false)
+		s.name = "E361_steam"; s.amount = 8; s.lifetime = 3.2
+		s.gravity = Vector3(0.35, 0.5, 0.0)
+		s.initial_velocity_min = 0.3; s.initial_velocity_max = 0.7
+		s.visibility_range_end = 70.0

@@ -1,0 +1,278 @@
+extends RefCounted
+## env361 kit: small batched wall and roof dressing (no colliders, no lights, no instance uniforms).
+## Everything is added to one `Batch` (look52_kit.gd: one MultiMesh per mesh+material) in world space, so a whole area's
+## extras cost a handful of draws. A `Wall` is a frame on a vertical face: `o` is the face's bottom-centre point, `n` the
+## outward horizontal normal, `u` runs along the face (u = UP x n), `w` x `h` its size. Local (a, b, c) = along, up, out.
+## Pieces stand at most ~0.45 m off the face, so they never block a route or the camera's view of the play space.
+
+const K := preload("res://scripts/level/yard/look52_kit.gd")
+const Y := preload("res://scripts/level/yard/yard_kit.gd")
+
+class Wall:
+	var o: Vector3
+	var n: Vector3
+	var u: Vector3
+	var w: float
+	var h: float
+	var rng := RandomNumberGenerator.new()
+	var steam: Array = []     # world points where a vent should breathe (the area script adds the emitters)
+	func _init(origin: Vector3, normal: Vector3, width: float, height: float, seed_ := 1) -> void:
+		o = origin; n = normal.normalized(); u = Vector3.UP.cross(n).normalized(); w = width; h = height
+		rng.seed = seed_
+	func p(a: float, b: float, c := 0.0) -> Vector3:
+		return o + u * a + Vector3.UP * b + n * c
+	## basis with x along the wall, y up, z out, scaled (sx, sy, sz)
+	func basis(sx: float, sy: float, sz: float) -> Basis:
+		return Basis(u * sx, Vector3.UP * sy, n * sz)
+
+static var _cache := {}
+static var _cyl: CylinderMesh
+static var _sph: SphereMesh
+
+static func ucyl() -> CylinderMesh:   # 1 m long, 1 m across, 8 sides, axis = local Y
+	if _cyl == null:
+		_cyl = CylinderMesh.new(); _cyl.top_radius = 0.5; _cyl.bottom_radius = 0.5; _cyl.height = 1.0
+		_cyl.radial_segments = 8; _cyl.rings = 1; _cyl.cap_top = true; _cyl.cap_bottom = false
+	return _cyl
+
+static func usph() -> SphereMesh:
+	if _sph == null:
+		_sph = SphereMesh.new(); _sph.radius = 0.5; _sph.height = 1.0; _sph.radial_segments = 8; _sph.rings = 4
+	return _sph
+
+# ------------------------------------------------------------------ materials (cached)
+static func paint(key: String, col: Color, rough := 0.7, metal := 0.0) -> StandardMaterial3D:
+	return K.flat_mat("e361_" + key, col, rough, metal)
+
+static func glow(key: String, col: Color, energy := 3.0) -> StandardMaterial3D:
+	var k := "e361g_" + key
+	if _cache.has(k): return _cache[k]
+	var m := StandardMaterial3D.new()
+	m.albedo_color = col; m.emission_enabled = true; m.emission = col; m.emission_energy_multiplier = energy
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_cache[k] = m
+	return m
+
+static func cloth(key: String, col: Color) -> StandardMaterial3D:
+	var k := "e361c_" + key
+	if _cache.has(k): return _cache[k]
+	var m := StandardMaterial3D.new()
+	m.albedo_color = col; m.roughness = 0.92; m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.backlight_enabled = true; m.backlight = col * 0.35
+	_cache[k] = m
+	return m
+
+## striped awning cloth: `n` stripes of col and cream across the width
+static func stripe_mat(col: Color, cream := Color(0.95, 0.9, 0.78)) -> StandardMaterial3D:
+	var k := "e361s_%s" % col.to_html(false)
+	if _cache.has(k): return _cache[k]
+	var img := Image.create(64, 8, false, Image.FORMAT_RGB8)
+	for x in 64:
+		var c := col if (x / 8) % 2 == 0 else cream
+		var edge := 0.88 if x % 8 == 0 else 1.0
+		for y in 8: img.set_pixel(x, y, Color(c.r * edge, c.g * edge, c.b * edge))
+	img.generate_mipmaps()
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = ImageTexture.create_from_image(img); m.roughness = 0.9; m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.backlight_enabled = true; m.backlight = Color(0.3, 0.25, 0.2)
+	_cache[k] = m
+	return m
+
+## a window with frame and mullions, `lit` = warm light behind the glass, else sky-blue dark glass. Alpha-free.
+static func window_mat(lit: bool, tint := Color(0.2, 0.4, 0.5)) -> StandardMaterial3D:
+	var k := "e361w_%s_%s" % [lit, tint.to_html(false)]
+	if _cache.has(k): return _cache[k]
+	var W := 48; var H := 72
+	var img := Image.create(W, H, false, Image.FORMAT_RGB8)
+	for y in H:
+		for x in W:
+			var fx := minf(x, W - 1 - x); var fy := minf(y, H - 1 - y)
+			var c: Color
+			if fx < 3 or fy < 3: c = Color(0.93, 0.9, 0.82)                         # frame
+			elif absi(x - W / 2) < 1 or absi(y - int(H * 0.38)) < 1: c = Color(0.9, 0.87, 0.78)   # mullions
+			else:
+				var t := float(y) / H
+				if lit: c = Color(1.0, 0.78, 0.45).lerp(Color(0.95, 0.55, 0.28), t)
+				else: c = tint.lerp(tint * 0.45, t) + Color(0.08, 0.1, 0.12) * (1.0 - t) * (1.0 if (x + y) % 17 < 6 else 0.4)
+				if x < 14 and not lit and y < H * 0.4: c = c.lerp(Color(0.8, 0.9, 0.95), 0.25)   # a soft sky glint
+				if lit and x > W * 0.55 and y > H * 0.45: c = c.lerp(Color(0.75, 0.35, 0.2), 0.35)  # curtain
+			img.set_pixel(x, y, c)
+	img.generate_mipmaps()
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = ImageTexture.create_from_image(img); m.roughness = 0.35 if not lit else 0.7
+	if lit:
+		m.emission_enabled = true; m.emission_texture = m.albedo_texture; m.emission_energy_multiplier = 0.9
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	_cache[k] = m
+	return m
+
+## corrugated sheet patch: ribs run vertically
+static func tin_mat(col: Color) -> StandardMaterial3D:
+	var k := "e361t_%s" % col.to_html(false)
+	if _cache.has(k): return _cache[k]
+	var img := Image.create(32, 8, false, Image.FORMAT_RGB8)
+	for x in 32:
+		var s := 0.82 + 0.18 * (0.5 + 0.5 * sin(x / 32.0 * TAU * 4.0))
+		for y in 8: img.set_pixel(x, y, Color(col.r * s, col.g * s, col.b * s))
+	img.generate_mipmaps()
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = ImageTexture.create_from_image(img); m.roughness = 0.55; m.metallic = 0.5
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	_cache[k] = m
+	return m
+
+# ------------------------------------------------------------------ pieces
+static func _t(W: Wall, a: float, b: float, c: float, sx: float, sy: float, sz: float) -> Transform3D:
+	return Transform3D(W.basis(sx, sy, sz), W.p(a, b, c))
+
+## plain box on the face: centre (a, b), standing `d` out, size sx x sy x d
+static func slab(B, W: Wall, key: String, m: Material, a: float, b: float, sx: float, sy: float, d: float, c0 := 0.0) -> void:
+	B.add(key, K.ubox(), m, _t(W, a, b, c0 + d * 0.5, sx, sy, d))
+
+## a quad on the face, standing `c` out
+static func quad(B, W: Wall, key: String, m: Material, a: float, b: float, sx: float, sy: float, c := 0.03) -> void:
+	B.add(key, K.uquad(), m, _t(W, a, b, c, sx, sy, 1.0))
+
+static func pipe_v(B, W: Wall, a: float, b0: float, b1: float, r := 0.09, m: Material = null, off := 0.0) -> void:
+	if m == null: m = Y.mat("steel")
+	var c := r + 0.07 + off
+	B.add("pipe_" + str(m.get_instance_id()), ucyl(), m, Transform3D(Basis(W.u * (r * 2.0), Vector3.UP * (b1 - b0), W.n * (r * 2.0)), W.p(a, (b0 + b1) * 0.5, c)))
+	var bk := paint("bracket", Color(0.18, 0.19, 0.21), 0.6, 0.6)
+	var y := b0 + 0.5
+	while y < b1 - 0.2:
+		slab(B, W, "brk", bk, a, y, r * 2.8, 0.12, c - r * 0.2)
+		y += 1.6
+	# elbow stub at the foot and a cap at the top
+	B.add("pipe_cap" + str(m.get_instance_id()), usph(), m, Transform3D(Basis(W.u * (r * 2.3), Vector3.UP * (r * 1.6), W.n * (r * 2.3)), W.p(a, b1, c)))
+
+static func pipe_h(B, W: Wall, b: float, a0: float, a1: float, r := 0.07, m: Material = null) -> void:
+	if m == null: m = Y.mat("steel")
+	var c := r + 0.07
+	# a horizontal cylinder: local Y -> along u (x = up, y = u, z = -n keeps it a proper rotation)
+	var bs := Basis(Vector3.UP * (r * 2.0), W.u * (a1 - a0), -W.n * (r * 2.0))
+	B.add("pipeh_" + str(m.get_instance_id()), ucyl(), m, Transform3D(bs, W.p((a0 + a1) * 0.5, b, c)))
+	var bk := paint("bracket", Color(0.18, 0.19, 0.21), 0.6, 0.6)
+	var x := a0 + 0.6
+	while x < a1 - 0.3:
+		slab(B, W, "brk", bk, x, b, 0.12, r * 2.8, c - r * 0.2)
+		x += 1.8
+
+## a sagging cable from (a0, b0) to (a1, b1) sagging `sag`, with `segs` straight pieces
+static func cable(B, W: Wall, a0: float, b0: float, a1: float, b1: float, sag := 0.2, segs := 6, c := 0.1, wid := 0.022) -> void:
+	var cm: Material = paint("cable", Color(0.08, 0.08, 0.09), 0.3, 0.2)
+	var prev := W.p(a0, b0, c)
+	for i in range(1, segs + 1):
+		var t := float(i) / segs
+		var q := W.p(lerpf(a0, a1, t), lerpf(b0, b1, t) - sag * 4.0 * t * (1.0 - t), c)
+		B.add("cable", K.ubox(), cm, K.beam_tf(prev, q, wid))
+		prev = q
+	var ins := paint("insul", Color(0.8, 0.78, 0.7), 0.5)
+	slab(B, W, "insul", ins, a0, b0, 0.1, 0.1, c + 0.03)
+	slab(B, W, "insul", ins, a1, b1, 0.1, 0.1, c + 0.03)
+
+## a window `ww` x `wh` with sill and, optionally, shutters, a flower box or a small awning
+static func window(B, W: Wall, a: float, b: float, ww: float, wh: float, lit := false, shutters := false, flowers := false, awning := Color(0, 0, 0, 0), trim := Color(0.93, 0.9, 0.82)) -> void:
+	var gm := window_mat(lit)
+	quad(B, W, "win_%s" % lit, gm, a, b, ww, wh, 0.045)
+	var tm := paint("trim_" + trim.to_html(false), trim, 0.75)
+	slab(B, W, "sill_" + trim.to_html(false), tm, a, b - wh * 0.5 - 0.04, ww + 0.28, 0.1, 0.2)
+	slab(B, W, "lintel_" + trim.to_html(false), tm, a, b + wh * 0.5 + 0.05, ww + 0.2, 0.1, 0.1)
+	if shutters:
+		var sm := paint("shut", Color(0.2, 0.42, 0.4), 0.8)
+		for sgn in [-1.0, 1.0]:
+			slab(B, W, "shut", sm, a + sgn * (ww * 0.5 + 0.2), b, 0.34, wh, 0.07, 0.03)
+			for k in 3:
+				slab(B, W, "shutslat", paint("shutd", Color(0.14, 0.3, 0.3), 0.8), a + sgn * (ww * 0.5 + 0.2), b - wh * 0.3 + k * wh * 0.3, 0.3, 0.04, 0.03, 0.1)
+	if flowers:
+		var bm := paint("box", Color(0.45, 0.28, 0.16), 0.85)
+		slab(B, W, "fbox", bm, a, b - wh * 0.5 - 0.22, ww * 0.95, 0.2, 0.28, 0.06)
+		var rr := W.rng
+		for i in 5:
+			var fa := a + (i - 2) * ww * 0.2 + rr.randf_range(-0.05, 0.05)
+			B.add("fleaf", usph(), paint("leaf", Color(0.3, 0.55, 0.24), 0.8), _t(W, fa, b - wh * 0.5 - 0.06, 0.2, 0.26, 0.22, 0.22))
+			var fc: Color = [Color(0.95, 0.4, 0.45), Color(1.0, 0.8, 0.3), Color(0.95, 0.95, 0.9), Color(0.7, 0.45, 0.9)][rr.randi() % 4]
+			B.add("fbloom_%s" % fc.to_html(false), usph(), paint("bloom_" + fc.to_html(false), fc, 0.6), _t(W, fa + rr.randf_range(-0.04, 0.04), b - wh * 0.5 + 0.03, 0.25, 0.1, 0.1, 0.1))
+	if awning.a > 0.0:
+		awning_at(B, W, a, b + wh * 0.5 + 0.2, ww + 0.5, 0.75, awning)
+
+## a sloped striped awning of width `aw`, projecting `proj`, its top edge on the wall at height `b`
+static func awning_at(B, W: Wall, a: float, b: float, aw: float, proj: float, col: Color) -> void:
+	var sm := stripe_mat(col)
+	var top := W.p(a, b, 0.08); var bot := W.p(a, b - proj * 0.45, proj)
+	var d := bot - top
+	# quad: x along u, y along the slope, z = its normal
+	var ny := d.normalized()
+	var nz := W.u.cross(ny).normalized()
+	var xf := Transform3D(Basis(W.u * aw, ny * d.length(), nz), (top + bot) * 0.5)
+	B.add("awn_" + col.to_html(false), K.uquad(), sm, xf)
+	# scalloped front lip
+	var lip := paint("lip_" + col.to_html(false), col, 0.85)
+	B.add("awnlip_" + col.to_html(false), K.ubox(), lip, Transform3D(Basis(W.u * aw, Vector3.UP * 0.1, W.n * 0.04), bot - Vector3.UP * 0.04))
+	# two thin arms
+	var am := paint("arm", Color(0.2, 0.2, 0.22), 0.5, 0.6)
+	for sgn in [-1.0, 1.0]:
+		B.add("awnarm", K.ubox(), am, K.beam_tf(W.p(a + sgn * (aw * 0.5 - 0.1), b - proj * 0.5, 0.05), bot + W.u * sgn * (aw * 0.5 - 0.1) - Vector3.UP * 0.05, 0.03))
+
+## a wall lamp: arm, shade and a glowing bulb (no light node)
+static func lamp(B, W: Wall, a: float, b: float, col := Color(1.0, 0.82, 0.5)) -> void:
+	var dm := paint("lampdark", Color(0.16, 0.16, 0.18), 0.5, 0.5)
+	slab(B, W, "lampbk", dm, a, b, 0.12, 0.2, 0.06)
+	slab(B, W, "lamparm", dm, a, b + 0.08, 0.05, 0.05, 0.34, 0.03)
+	B.add("lampshade", ucyl(), dm, Transform3D(Basis(W.u * 0.3, Vector3.UP * 0.12, W.n * 0.3), W.p(a, b + 0.16, 0.36)))
+	B.add("lampbulb", usph(), glow("lamp", col, 3.0), Transform3D(Basis(W.u * 0.16, Vector3.UP * 0.16, W.n * 0.16), W.p(a, b + 0.08, 0.36)))
+
+## a louvred vent box: grey-blue casing, dark frame, slats; `steam` marks a wisp point above it
+static func vent_box(B, W: Wall, a: float, b: float, s := 0.8, steam := false) -> void:
+	if steam: W.steam.append(W.p(a, b + s * 0.4, 0.5))
+	slab(B, W, "ventbox", paint("ventbox", Color(0.5, 0.56, 0.62), 0.55, 0.3), a, b, s, s * 0.75, 0.3)
+	slab(B, W, "ventframe", paint("ventframe", Color(0.2, 0.22, 0.26), 0.6, 0.3), a, b, s * 0.82, s * 0.6, 0.06, 0.28)
+	for k in 5:
+		slab(B, W, "ventslat", paint("ventslat", Color(0.1, 0.11, 0.13), 0.6), a, b + (k - 2) * s * 0.11, s * 0.74, s * 0.035, 0.05, 0.31)
+
+## a fixed ladder: two rails and rungs, from b0 to b1
+static func ladder(B, W: Wall, a: float, b0: float, b1: float) -> void:
+	var m := paint("ladder", Color(0.62, 0.58, 0.5), 0.5, 0.5)
+	for sgn in [-1.0, 1.0]:
+		slab(B, W, "rail", m, a + sgn * 0.22, (b0 + b1) * 0.5, 0.05, b1 - b0, 0.06, 0.12)
+	var y := b0 + 0.3
+	while y < b1 - 0.1:
+		slab(B, W, "rung", m, a, y, 0.44, 0.035, 0.035, 0.14)
+		y += 0.32
+
+## laundry on a line from a0 to a1 at height b: several hung cloth quads
+static func laundry(B, W: Wall, a0: float, a1: float, b: float, seed_ := 0) -> void:
+	var rr := RandomNumberGenerator.new(); rr.seed = seed_ + 91
+	cable(B, W, a0, b, a1, b, 0.12, 8, 0.3, 0.02)
+	var cols := [Color(0.95, 0.9, 0.82), Color(0.3, 0.55, 0.75), Color(0.9, 0.4, 0.35), Color(0.95, 0.8, 0.3), Color(0.55, 0.75, 0.55), Color(0.85, 0.55, 0.7)]
+	var x := a0 + 0.35
+	while x < a1 - 0.3:
+		var sw := rr.randf_range(0.32, 0.6); var sh := rr.randf_range(0.45, 0.8)
+		var t := (x - a0) / (a1 - a0)
+		var sag := 0.12 * 4.0 * t * (1.0 - t)
+		var c: Color = cols[rr.randi() % cols.size()]
+		B.add("laundry_" + c.to_html(false), K.uquad(), cloth("l_" + c.to_html(false), c), _t(W, x, b - sag - sh * 0.5 - 0.02, 0.3, sw, sh, 1.0))
+		x += sw + rr.randf_range(0.12, 0.35)
+
+## ivy: clusters of leaf blobs climbing from b0 to b1 around a
+static func ivy(B, W: Wall, a: float, b0: float, b1: float, spread := 0.5, seed_ := 0) -> void:
+	var rr := RandomNumberGenerator.new(); rr.seed = seed_ + 17
+	var greens := [Color(0.2, 0.46, 0.2), Color(0.28, 0.56, 0.24), Color(0.36, 0.62, 0.28)]
+	var n := int((b1 - b0) * 7.0)
+	for i in n:
+		var t := float(i) / maxf(n - 1, 1)
+		var aa := a + rr.randf_range(-spread, spread) * (1.0 - t * 0.4)
+		var bb := lerpf(b0, b1, t) + rr.randf_range(-0.1, 0.1)
+		var g: Color = greens[rr.randi() % 3]
+		var s := rr.randf_range(0.2, 0.38)
+		B.add("ivy_" + g.to_html(false), usph(), paint("ivy_" + g.to_html(false), g, 0.85), _t(W, aa, bb, 0.08 + s * 0.2, s * 1.2, s * 0.9, s * 0.5))
+
+## horizontal band of trim along the face (breaks up a blank slab)
+static func band(B, W: Wall, key: String, col: Color, b: float, hgt := 0.28, a0 := 0.0, a1 := -1.0, d := 0.08) -> void:
+	var e := a1 if a1 > 0.0 else W.w
+	slab(B, W, "band_" + key, paint("band_" + key, col, 0.75), (a0 + e) * 0.5 - W.w * 0.5, b, e - a0, hgt, d)
+
+## a patch of corrugated tin, tilted a little for a patched-up look
+static func tin(B, W: Wall, a: float, b: float, sx: float, sy: float, col: Color, roll := 0.0) -> void:
+	var bs := W.basis(sx, sy, 1.0) * Basis(Vector3(0, 0, 1), roll)
+	B.add("tin_" + col.to_html(false), K.uquad(), tin_mat(col), Transform3D(bs, W.p(a, b, 0.05)))
+	slab(B, W, "tinrivet", paint("rivet", Color(0.25, 0.22, 0.2), 0.5, 0.5), a, b, sx * 0.94, 0.05, 0.02, 0.05)
