@@ -180,6 +180,7 @@ func _update_cover(dt: float) -> void:
 				var h := space.intersect_ray(q)
 				if not h.is_empty() and (h.normal as Vector3).y < -0.3: hits += 1
 			cover_want = clampf((hits - 1) / 3.0, 0.0, 1.0)   # one stray beam overhead isn't a roof
+			cover_want = maxf(cover_want, preload("res://scripts/level/space386/space386.gd").awning_cover(pl))   # space386: awnings fix186 made passable
 	cover = move_toward(cover, cover_want, dt * (2.5 if cover_want > cover else 1.5))
 	var lp := Snd.bus_fx("Amb", "AudioEffectLowPassFilter")
 	# muffled beds under a roof (log-spaced from open air to about 1.6 kHz); the pause menu's own dip still applies
