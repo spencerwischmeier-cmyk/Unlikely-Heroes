@@ -1042,6 +1042,7 @@ func _swing_cancel() -> void:
 	if combo >= 3: combo = 0
 	C24.stats.cancels += 1
 	A35.swing_cancel()
+	preload("res://scripts/level/vesksnd401/vesksnd401.gd").swing_cancel()   # vesksnd401: the cut swing's whoosh does not ring on
 
 func _post(dt: float) -> void:
 	A35.contacts(self)     # audio35: running into a rope rail creaks it
