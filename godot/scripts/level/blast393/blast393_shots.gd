@@ -87,7 +87,9 @@ func _run() -> void:
 	var c := _spot()
 	Game.player.global_position = c + Vector3(3.0, 1.0, 3.0)      # (react props wake near Vesk)
 	await _frames(30)
-	if cost:
+	if OS.get_cmdline_user_args().has("--b393-burst"):
+		await _burst(c)
+	elif cost:
 		await _cost(c)
 	else:
 		await _shots(c)
@@ -137,3 +139,32 @@ func _cost(c: Vector3) -> void:
 	print("[blast393] cost (%s): process %.3f ms/frame in the second after a blast, %.3f ms in the quiet half-second after; blast393 script %s us total over %s blasts (%s live frames)" % [
 		"on" if b else "off", sum / maxf(1, n), quiet_sum / maxf(1, qn), b.stats.cost_us if b else 0, b.stats.blasts if b else 0, b.stats.frames_live if b else 0])
 	if b: print("[blast393] stats ", b.stats)
+
+## `--blast393-cost --b393-burst`: 8 rounds of 6 explosions (size 1.0, 2-7 m apart) on one tick, as a fight's multi-kill;
+## prints the time of the 6 calls themselves, the worst process frame in the 5 frames after, and blast393's worst frame
+func _burst(c: Vector3) -> void:
+	var rng := RandomNumberGenerator.new(); rng.seed = 393
+	var calls: Array = []; var peaks: Array = []
+	for r in 8:
+		var t0 := Time.get_ticks_usec()
+		for i in 6:
+			var a := rng.randf() * TAU
+			FX.explosion(c + Vector3(cos(a), 0, sin(a)) * rng.randf_range(1.0, 3.5), 1.0)
+		calls.append((Time.get_ticks_usec() - t0) / 1000.0)
+		var pk := 0.0
+		for f in 5:
+			await _frames(1)
+			pk = maxf(pk, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0)
+		peaks.append(pk)
+		await _frames(55)
+	calls.sort(); peaks.sort()
+	var b = B.inst
+	print("[blast393] burst (%s): 6 explosions on one tick x8: the calls %s ms (median %.2f, worst %.2f); worst process frame after %s ms; blast393 worst frame %s us, total %s us; %s" % [
+		"on" if b else "off", calls.map(func(v): return snappedf(v, 0.01)), calls[4], calls[7], peaks.map(func(v): return snappedf(v, 0.1)),
+		b.stats.peak_us if b else 0, b.stats.cost_us if b else 0, b.stats if b else {}])
+	if b:
+		var fu: Array = b.frame_us.duplicate(); fu.sort()
+		if not fu.is_empty(): print("[blast393] frames with blast work: %d, median %d us, p90 %d us, over 1 ms %d" % [fu.size(), fu[fu.size() / 2], fu[int(fu.size() * 0.9)], fu.filter(func(v): return v > 1000).size()])
+		for k in b.job_us:
+			var a: Array = b.job_us[k]; a.sort()
+			print("[blast393] %s: %d jobs, median %d us, p90 %d us, max %d us" % [k, a.size(), a[a.size() / 2], a[int(a.size() * 0.9)], a[-1]])
