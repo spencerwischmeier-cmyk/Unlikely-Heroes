@@ -42,6 +42,7 @@ func _ready() -> void:
 	_chars(Game.level)
 	_chars(Game.main if Game.main else Game.level)
 	_up = true
+	if _a.has("--decal358-layerlog"): _layerlog()
 	get_tree().node_added.connect(_added)
 	stats.ms = Time.get_ticks_msec() - t0
 	if log_on: print("[decal358] ", stats)
@@ -92,7 +93,7 @@ func _chars(root: Node) -> void:
 	for m in root.find_children("*", "MeshInstance3D", true, false): _char_mesh(m as MeshInstance3D)
 
 func _char_mesh(m: MeshInstance3D) -> void:
-	if m.layers & 1 == 0: return
+	if m.layers & 1 == 0 or m.layers & (1 << 19) != 0: return      # (hidden by a lens system, or already a cutscene actor: leave it)
 	var is_c := m.skin != null
 	var p: Node = m.get_parent()
 	var k := 0
@@ -102,3 +103,17 @@ func _char_mesh(m: MeshInstance3D) -> void:
 	if not is_c: return
 	LH.set_layers(m, (m.layers & ~1) | CHAR_LAYER)    # cam146's safe path (Godot 4.7 light-pairing crash on a bare layers change)
 	stats.chars += 1
+
+## dev: `--decal358-layerlog` prints, once a second, how many character meshes carry each layers value (cutscene actors show bit 19 as well)
+func _layerlog() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	while is_inside_tree():
+		await get_tree().create_timer(1.0, true, false, true).timeout
+		var c := {}
+		for m in get_tree().root.find_children("*", "MeshInstance3D", true, false):
+			var mi := m as MeshInstance3D
+			if mi.layers & (CHAR_LAYER | (1 << 19)) != 0: c[mi.layers] = int(c.get(mi.layers, 0)) + 1
+		var fx := ""
+		for l in get_tree().root.find_children("*", "OmniLight3D", true, false):
+			if (l as OmniLight3D).light_cull_mask == (1 << 19): fx += "rig "
+		print("[decal358-layers] ", c, " ", fx.strip_edges().split(" ").size() if fx != "" else 0, " rig lights on layer 20")
