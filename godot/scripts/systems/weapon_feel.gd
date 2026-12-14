@@ -27,6 +27,7 @@ const I91 := preload("res://scripts/level/inter91/inter91.gd")   # inter91: shot
 const A297 := preload("res://scripts/level/aim297/aim297.gd")   # aim297: the flash stays on the gun when the bolt starts elsewhere
 const S218 := preload("res://scripts/level/splash218/splash218.gd")
 const I336 := preload("res://scripts/level/impactfx336/impactfx336.gd")   # impactfx336: impacts by what was hit (`--no-impactfx336`)
+const M385 := preload("res://scripts/level/muzzle385/muzzle385.gd")   # muzzle385: firing looks right every shot (`--no-muzzle385`)
 const H381 := preload("res://scripts/level/hitsurf381/hitsurf381.gd")   # hitsurf381: impacts look and sound like what they hit (`--no-hitsurf381`)
 
 var on := not OS.get_cmdline_user_args().has("--no-weapon-feel")
@@ -177,6 +178,7 @@ func on_fire(id: String, muzzle: Vector3, dir: Vector3, lv: int, kind := "", pro
 		flash_light.global_position = muzzle + dir * 0.3
 		flash_light.light_energy = (3.0 if vent else 1.6) * (0.8 + 0.1 * lv); flash_light.omni_range = 3.0 + size * 2.0
 		flash_light_t = 0.07
+	M385.fired(self, id, muzzle, dir)   # muzzle385: the flash rides the drawn gun, wall check, colour held
 	# trail on the projectile
 	if proj:
 		trail(proj, "lance" if vent else "bolt", lv)
