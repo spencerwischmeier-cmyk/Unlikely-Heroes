@@ -3,11 +3,11 @@ extends Node
 ## named <prefix>_<view>.png. `--decal358-only=<view>` runs one. `--decal358-gl` marks the renderer in the log.
 ## Views: [name, camera, target, stand Vesk here (or INF)]
 const VIEWS := [
-	["scorch_depot", Vector3(35.0, 2.6, -117.0), Vector3(31.5, 0.9, -121.5), Vector3.INF],
-	["scorch_garden", Vector3(-65.5, 8.4, 25.0), Vector3(-69.0, 6.6, 21.0), Vector3.INF],
-	["scorch_wreck", Vector3(1.0, 3.0, -52.5), Vector3(-2.6, 1.2, -57.0), Vector3.INF],
+	["scorch_depot", Vector3(34.2, 4.6, -118.3), Vector3(31.5, 0.9, -121.5), Vector3.INF],
+	["scorch_garden", Vector3(-66.0, 9.6, 24.0), Vector3(-69.0, 6.2, 21.0), Vector3.INF],
+	["scorch_wreck", Vector3(0.6, 5.0, -53.6), Vector3(-2.6, 1.0, -57.0), Vector3.INF],
 	["vesk_oil", Vector3(-43.0, 2.4, -122.5), Vector3(-47.0, 0.4, -127.0), Vector3(-47.0, 0.0, -127.0)],
-	["rug_table", Vector3(-100.0, 5.6, 22.5), Vector3(-104.1, 3.8, 19.7), Vector3.INF],
+	["rug_table", Vector3(-101.5, 6.6, 22.0), Vector3(-104.1, 3.8, 19.7), Vector3.INF],
 ]
 var prefix := ""
 var t := 0.0
@@ -36,8 +36,10 @@ func _run() -> void:
 		if a.begins_with("--decal358-only="): only = a.substr(16)
 	for i in 120:
 		if not await F.frame(self): return
+	for cl in get_tree().root.find_children("*", "CanvasLayer", true, false): (cl as CanvasLayer).visible = false     # (stills: no HUD)
 	for v in VIEWS:
 		if only != "" and v[0] != only: continue
+		if FileAccess.file_exists("%s_%s.png" % [prefix, v[0]]): continue      # (resumable: a run killed for memory keeps what it saved)
 		var tgt: Vector3 = v[2]
 		if Game.player:
 			if (v[3] as Vector3).is_finite():
@@ -49,7 +51,7 @@ func _run() -> void:
 		_boxes(tgt)
 		cam.look_at_from_position(_clear_cam(v[1], tgt, v[3] as Vector3), tgt)
 		cam.current = true
-		for f in 40:
+		for f in 25:
 			if not await F.frame(self): return
 		await RenderingServer.frame_post_draw
 		var img := get_viewport().get_texture().get_image()
