@@ -84,6 +84,12 @@ static func ucyl() -> CylinderMesh:   # 1 m long, 1 m across, 8 sides, axis = lo
 		_cyl.radial_segments = 8; _cyl.rings = 1; _cyl.cap_top = true; _cyl.cap_bottom = false
 	return _cyl
 
+static var _low: SphereMesh
+static func ulow() -> SphereMesh:   # leaves, blooms and vine bits: a tiny low-poly blob (about 16 triangles)
+	if _low == null:
+		_low = SphereMesh.new(); _low.radius = 0.5; _low.height = 1.0; _low.radial_segments = 5; _low.rings = 2
+	return _low
+
 static func usph() -> SphereMesh:
 	if _sph == null:
 		_sph = SphereMesh.new(); _sph.radius = 0.5; _sph.height = 1.0; _sph.radial_segments = 8; _sph.rings = 4
@@ -241,7 +247,7 @@ static func window(B, W: Wall, a: float, b: float, ww: float, wh: float, lit := 
 			var fa := a + (i - 2) * ww * 0.2 + rr.randf_range(-0.05, 0.05)
 			B.add("fleaf", usph(), paint("leaf", Color(0.3, 0.55, 0.24), 0.8), _t(W, fa, b - wh * 0.5 - 0.06, 0.2, 0.26, 0.22, 0.22))
 			var fc: Color = [Color(0.95, 0.4, 0.45), Color(1.0, 0.8, 0.3), Color(0.95, 0.95, 0.9), Color(0.7, 0.45, 0.9)][rr.randi() % 4]
-			B.add("fbloom_%s" % fc.to_html(false), usph(), paint("bloom_" + fc.to_html(false), fc, 0.6), _t(W, fa + rr.randf_range(-0.04, 0.04), b - wh * 0.5 + 0.03, 0.25, 0.1, 0.1, 0.1))
+			B.add("fbloom_%s" % fc.to_html(false), ulow(), paint("bloom_" + fc.to_html(false), fc, 0.6), _t(W, fa + rr.randf_range(-0.04, 0.04), b - wh * 0.5 + 0.03, 0.25, 0.1, 0.1, 0.1))
 	if awning.a > 0.0:
 		awning_at(B, W, a, b + wh * 0.5 + 0.2, ww + 0.5, 0.75, awning)
 
@@ -315,7 +321,7 @@ static func ivy(B, W: Wall, a: float, b0: float, b1: float, spread := 0.5, seed_
 		var bb := lerpf(b0, b1, t) + rr.randf_range(-0.1, 0.1)
 		var g: Color = greens[rr.randi() % 3]
 		var s := rr.randf_range(0.2, 0.38)
-		B.add("ivy_" + g.to_html(false), usph(), paint("ivy_" + g.to_html(false), g, 0.85), _t(W, aa, bb, 0.08 + s * 0.2, s * 1.2, s * 0.9, s * 0.5))
+		B.add("ivy_" + g.to_html(false), ulow(), paint("ivy_" + g.to_html(false), g, 0.85), _t(W, aa, bb, 0.08 + s * 0.2, s * 1.2, s * 0.9, s * 0.5))
 
 ## horizontal band of trim along the face (breaks up a blank slab)
 static func band(B, W: Wall, key: String, col: Color, b: float, hgt := 0.28, a0 := 0.0, a1 := -1.0, d := 0.08) -> void:
@@ -356,12 +362,12 @@ static func planter(B, W: Wall, a: float, b: float, w := 1.0, seed_ := 0) -> voi
 	for sgn in [-1.0, 1.0]:
 		slab(B, W, "pl_brk", br, a + sgn * w * 0.38, b - 0.2, 0.05, 0.3, 0.22, 0.02)
 	slab(B, W, "pl_box", tm, a, b, w, 0.28, 0.32, 0.02)
-	var n := int(w / 0.16) + 1
+	var n := int(w / 0.26) + 1
 	for i in n:
 		var fa := a + (i - (n - 1) * 0.5) * (w / maxf(n - 1, 1)) * 0.92
-		B.add("pl_leaf", usph(), paint("leaf", Color(0.3, 0.55, 0.24), 0.8), _t(W, fa, b + 0.22, 0.2, 0.36, 0.32, 0.3))
+		B.add("pl_leaf", ulow(), paint("leaf", Color(0.3, 0.55, 0.24), 0.8), _t(W, fa, b + 0.22, 0.2, 0.36, 0.32, 0.3))
 		var fc: Color = [Color(0.95, 0.4, 0.45), Color(1.0, 0.8, 0.3), Color(0.95, 0.95, 0.9), Color(0.7, 0.45, 0.9)][rr.randi() % 4]
-		B.add("fbloom_%s" % fc.to_html(false), usph(), paint("bloom_" + fc.to_html(false), fc, 0.6), _t(W, fa + rr.randf_range(-0.05, 0.05), b + 0.36, 0.26, 0.16, 0.16, 0.16))
+		B.add("fbloom_%s" % fc.to_html(false), ulow(), paint("bloom_" + fc.to_html(false), fc, 0.6), _t(W, fa + rr.randf_range(-0.05, 0.05), b + 0.36, 0.26, 0.16, 0.16, 0.16))
 
 ## a ladder-type cable tray along the face with a few cables laid in it and a bracket every 1.5 m
 static func cable_tray(B, W: Wall, b: float, a0: float, a1: float) -> void:
@@ -441,6 +447,6 @@ static func vine_drip(B, W: Wall, a: float, b0: float, b1: float, seed_ := 0) ->
 	while y > b0:
 		var g: Color = greens[rr.randi() % 3]
 		var sz := rr.randf_range(0.13, 0.2)
-		B.add("vine_leaf_" + g.to_html(false), usph(), paint("ivy_" + g.to_html(false), g, 0.85), _t(W, a + side * 0.08, y, 0.09, sz * 1.3, sz, 0.05))
+		B.add("vine_leaf_" + g.to_html(false), ulow(), paint("ivy_" + g.to_html(false), g, 0.85), _t(W, a + side * 0.08, y, 0.09, sz * 1.3, sz, 0.05))
 		side = -side
-		y -= rr.randf_range(0.1, 0.16)
+		y -= rr.randf_range(0.15, 0.24)
