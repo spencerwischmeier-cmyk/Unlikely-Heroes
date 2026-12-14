@@ -193,7 +193,7 @@ func _physics_process(dt: float) -> void:
 	_tick_beat(dt)
 	if parked and run.get("id", "") != "lift" and not lift_m.is_empty():
 		var bd: AnimatableBody3D = lift_m.body
-		bd.position = bd.position.move_toward(lift_m.a, 14.0 * dt)
+		bd.position = preload("res://scripts/level/ridefeel391/ridefeel391.gd").park_step(lift_m, bd.position, lift_m.a, 14.0, dt)   # ridefeel391: eased in and out of the park
 	if result.get("t", 0.0) > 0.0:
 		result.t -= dt; card.queue_redraw()
 	if run.is_empty() or Game.player == null: return

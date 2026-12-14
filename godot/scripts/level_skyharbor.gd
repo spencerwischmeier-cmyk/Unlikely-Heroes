@@ -793,7 +793,7 @@ func _physics_process(dt: float) -> void:
 	for m in movers:
 		if not m.powered: continue
 		m.t += dt
-		var u := 0.5 - 0.5 * cos(m.t / m.period * TAU)
+		var u: float = preload("res://scripts/level/ridefeel391/ridefeel391.gd").u(m)   # ridefeel391: smootherstep legs for rides that hold at stops (else the cosine)
 		m.body.position = m.a.lerp(m.b, u)
 	for b in bouncers:
 		b.squash = maxf(0.0, b.squash - dt * 5)
