@@ -115,6 +115,8 @@ func _run() -> void:
 				if not await _hit(spot, kind, "crate_break_2", [8.0]): return
 			for f in FAR:
 				if not await _hit(spot, kind, f[0], [f[1]]): return
+			# the stack check's reference: one explode_big where the stack's first hit lands (same spot, space and wall)
+			if TEST and not await _hit(spot, kind, "REF explode_big", [8.0], ["explode_big"]): return
 			if not await _hit(spot, kind, "STACK explode_big+crane_slam", [8.0, 8.0], ["explode_big", "crane_slam"]): return
 			if not await _hit(spot, kind, "STACK explode_big x2", [8.0, 8.0], ["explode_big", "explode_big"]): return
 	wp.free()
@@ -166,7 +168,7 @@ func _hit(spot: String, kind: String, label: String, dists: Array, names: Array 
 	_pull(); buf.clear()
 	var t0 := 0
 	for i in names.size():
-		var pos: Vector3 = cam.global_position + fwd * float(dists[i]) + side * (0.0 if names.size() == 1 else (-4.0 if i == 0 else 4.0))
+		var pos: Vector3 = cam.global_position + fwd * float(dists[i]) + side * ((-4.0 if label.begins_with("REF") else 0.0) if names.size() == 1 else (-4.0 if i == 0 else 4.0))
 		pos.y = Game.player.global_position.y + 0.5
 		Snd.at(names[i], pos, 0.0, 0.0, 0.0)
 	var rt := _route(names[0])
@@ -328,11 +330,19 @@ func _report() -> void:
 		lines.append("[boom368] far start after explode_big (measured, for the record): @40 %+.0f ms, @75 %+.0f ms" % [g.call("explode_big@40", "attack") - base, g.call("explode_big@75", "attack") - base])
 		print(lines[-1])
 		if g.call("slam_impact", "low") < 0.25: bad.append("slam low %.2f" % g.call("slam_impact", "low"))
-		# space386: against the loudest single near hit, not the median (a spot's room now changes a single hit's peak)
-		var st1: float = g.call("STACK explode_big+crane_slam", "peak")
-		var one := -200.0
-		for d in by.get("explode_big", []): one = maxf(one, float(d.peak))
-		if st1 > one + 3.0: bad.append("stack spike %.1f dB over one hit" % (st1 - one))
+		# per spot: each stack against one explode_big fired at the same spot, in the same space, where the stack's first
+		# hit lands (same walls, so the same occl363 bus); no more than 3 dB over it
+		var refs := {}
+		for d in res: if String(d.name) == "REF explode_big": refs[d.spot] = d
+		for d in res:
+			if not String(d.name).begins_with("STACK"): continue
+			var r = refs.get(d.spot)
+			if r == null: bad.append("no reference hit at %s" % d.spot); continue
+			if String(r.space) != String(d.space): bad.append("%s %s: space %s vs reference %s" % [d.spot, d.name, d.space, r.space]); continue
+			var over: float = float(d.peak) - float(r.peak)
+			lines.append("[boom368] stack %-14s %-28s %+5.1f dB over one hit (%5.1f vs %5.1f dBFS, %s)" % [d.spot, d.name, over, d.peak, r.peak, d.space])
+			print(lines[-1])
+			if over > 3.0: bad.append("stack spike %.1f dB over one hit at %s (%s)" % [over, d.spot, d.name])
 		# what boom368 did, read off the hit itself (exact, no noise): every near big hit rides a B368_ tail bus whose reverb
 		# is the picked space's setting, the picked space is what its rule gives where the listener stands, the trimmed
 		# files start at their trim, far hits are held d/343 s and get a lower cutoff
