@@ -157,6 +157,7 @@ func _liberated_at(pos: Vector3) -> bool:
 
 ## a reaction on one person: clip "" only turns them to face pp
 func _react(r: Dictionary, clip: String, pp: Vector3, dur: float, back := 0.0) -> void:
+	if r.has("p") and (r.p as Dictionary).has("sl"): return       # sitlean373: people on a seat or a wall stay put
 	var face := _face_to(r.pos, pp)
 	if r.has("p"):
 		var p: Dictionary = r.p

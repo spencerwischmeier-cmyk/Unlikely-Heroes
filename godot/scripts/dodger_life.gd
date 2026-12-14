@@ -28,6 +28,7 @@ const R := 0.3                  # Dodger's body radius for wall checks (0.75 sca
 const FACE_MIN := 0.78          # closest he comes to Vesk's head
 const HEAD_Y := 1.55
 const LENS_MIN := 1.7           # closest he comes to the camera
+const Fix354 := preload("res://scripts/level/fix354/fix354.gd")   # fix354: out of the scenery that has no collider (fly339's map)
 
 var d: Node                     # systems/dodger.gd
 var phone := Device.phone()
@@ -188,6 +189,9 @@ func follow(dt: float) -> void:
 	var off := np - head
 	if off.length() < FACE_MIN * 0.85 and not zipping:
 		np = head + (off.normalized() if off.length() > 0.01 else _right() * side) * FACE_MIN * 0.85
+	if not zipping:   # fix354: not into scenery that has no collider (fly339's map); _slide then keeps him out of colliders
+		var f354: Array = Fix354.step(p, np, d.vel, dt, head)
+		np = f354[0]; d.vel = f354[1]
 	np = _slide(p, np)
 	drone.global_position = np
 	_orient(dt, pl)
@@ -251,7 +255,7 @@ func _goal(dt: float, pl: Node3D, head: Vector3) -> Vector3:
 		if dc.length() < LENS_MIN: g = lens + (dc.normalized() if dc.length() > 0.01 else Vector3.UP) * LENS_MIN
 	var off := g - head
 	if off.length() < FACE_MIN: g = head + (off.normalized() if off.length() > 0.01 else right * side) * FACE_MIN
-	return _clamp(head, g)
+	return _clamp(head, Fix354.goal(self, head, g, dt))   # fix354: out of scenery with no collider (then the collider clamp)
 
 func _right() -> Vector3:
 	var cam: Node3D = Game.cam
