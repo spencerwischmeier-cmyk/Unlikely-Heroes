@@ -15,11 +15,15 @@ extends Node
 ##     mixer's own rate, and swapped into Snd's table under the same names: starting a PCM playback is a copy, not a
 ##     decoder (burst: a blast's prop reaction p90 1.6 ms -> 0.4 ms; play() 0.7-0.9 ms -> ~10 us). Same samples, same
 ##     pitch/volume/pool/occlusion path. Clips over 3 s are left alone. 38 files, 3.4 MB of PCM.
-##   - phones / web: no decode (memory); the same sounds are just loaded early, one per frame, so none loads mid-hit.
+##   - sndpcm412: the same swap also takes the game's most-played short one-shots (shots, hits, pickups, footsteps,
+##     enemy and machine sounds; list and budget in sndpcm412.gd, `--no-sndpcm412`): 174 files, 15.7 MB in all.
+##   - phones / web: no decode (memory); the same sounds are just loaded early, one per frame, so none loads mid-hit
+##     (with sndpcm412: 175 Ogg files, 2.5 MB on disk).
 ## Players already come from Snd's pools (nothing is created per reaction); FX bursts are pooled and their materials
 ## cached already (fx.gd), so those were left as they were.
 const Device := preload("res://scripts/device.gd")
 const S83 := preload("res://scripts/level/snd83/snd83.gd")
+const S412 := preload("res://scripts/level/prophitch408/sndpcm412.gd")   # sndpcm412: the frequent one-shots too
 const MAX_LEN := 3.0
 
 static var ON := not OS.get_cmdline_user_args().has("--no-prophitch408")
@@ -46,11 +50,20 @@ func _ready() -> void:
 	if not ON or _done: set_process(false); return
 	_done = true
 	var seen := {}
-	for n0 in NAMES:
+	var want: Array = NAMES.duplicate()
+	if S412.ON:
+		want.append_array(S412.FREQ)
+		var steps: Array = []
+		for g in Snd.groups: if String(g).begins_with("step_"): steps.append(g)
+		steps.sort()
+		want.append_array(steps)
+	for n0 in want:
 		var n: String = S83.alias(n0, 0.0)[0]
 		var fam: Array = (Snd.groups.get(n, []) as Array).duplicate()
 		if Snd.streams.has(n) and not fam.has(n): fam.append(n)
+		fam.sort()
 		for c in fam:
+			if S412.ON and S412.LOOPED.has(c): continue
 			if not seen.has(c) and Snd.streams.has(c): seen[c] = true; _todo.append([c, Snd.streams[c]])
 
 func _process(_dt: float) -> void:
@@ -97,12 +110,17 @@ func _finish() -> void:
 ## thread), then play it through its own new playback (nothing shared with the mixer) into PCM at the mix rate
 func _work() -> void:
 	var rate := int(AudioServer.get_mix_rate())
+	var used := 0
 	for j in _todo:
 		var s = j[1]
 		if s is String: s = ResourceLoader.load(s)
 		var w: AudioStreamWAV = null
-		if s is AudioStream and (s is AudioStreamOggVorbis or s is AudioStreamMP3) and (s as AudioStream).get_length() <= MAX_LEN:
+		if s is AudioStream and (s is AudioStreamOggVorbis or s is AudioStreamMP3) and (s as AudioStream).get_length() <= MAX_LEN \
+				and used < S412.BUDGET:
 			w = decode(s, rate)
+			if w != null:
+				if used + w.data.size() > S412.BUDGET: w = null; used = S412.BUDGET   # the list is ranked: stop here
+				else: used += w.data.size()
 		_out.append([j[0], s if s is AudioStream else null, w])
 		stats.loaded += 1
 
