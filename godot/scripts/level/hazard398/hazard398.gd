@@ -12,14 +12,17 @@ extends RefCounted
 ##   WALLS   a barrel / junction blast hurt through a wall, a cover barricade or a container in between.
 ##   SCENES  a fuse already burning when a cutscene starts blasts during it.
 ## So, for Vesk only (bots keep their own rules, so hazard kills don't change):
-##   rings   one rule everywhere: hurt when his centre is clearly inside the drawn ring (GRACE 0.35 m in from its edge,
-##           about his own half-width), and that's it.
-##   tells   when Vesk is in or near a ring, a fuse is never shorter than MIN_TELL (0.6 s); far away, chains stay quick.
+##   rings   hurt when his centre is clearly inside the drawn ring (GRACE 0.35 m in from its edge, about his own half-width),
+##           but never less far than before (difficulty flat, review: the boss arena's crate slip and magnet crates had hurt out
+##           to 1.6 / 1.3 m and the inside rule shrank them to 1.25 / 1.05, so boss hazard hits fell). Never past the ring edge.
+##   tells   when Vesk is in or near a ring, a fuse shorter than SHORT (0.4 s: the 0.22 s chain, the 0.25 s junction shock) is
+##           raised to MIN_TELL (0.6 s); a 0.5 s bot-burst fuse stays as it was; far away, chains stay quick.
 ##   walls   a blast is stopped by world collision between its centre and his chest (the hazard's own bodies don't count).
 ##   scenes  no hazard hurts him while a cutscene runs.
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-hazard398")
 const GRACE := 0.35
 const MIN_TELL := 0.6
+const SHORT := 0.4          # only fuses under this are raised (review: keep the 0.5 s bot-burst fuse as it was)
 const NEAR := 1.5            # "near a ring": within this of its edge when the fuse starts
 static var log_on := OS.get_cmdline_user_args().has("--hazard398-log")
 static var stats := { tells_raised = 0, wall_saved = 0, scene_saved = 0, hits = 0 }
@@ -34,14 +37,14 @@ static func _hook() -> void:
 
 ## the hurt radius for a drawn danger ring (`old`: what the piece used before)
 static func r(drawn: float, old: float) -> float:
-	return drawn - GRACE if ON else old
+	return clampf(maxf(drawn - GRACE, old), 0.0, drawn) if ON else old
 
 ## a fuse / overload time: at least MIN_TELL when Vesk is in or near the ring (h: the hazard, drawn: its ring radius)
 static func tell(h: Node3D, t: float, drawn: float) -> float:
 	if log_on or ON:
 		h.set_meta("h398_t0", Engine.get_physics_frames())
 		h.set_meta("h398_t", t)
-	if not ON or t >= MIN_TELL: return t
+	if not ON or t >= SHORT: return t
 	var pl: Node3D = Game.player
 	if pl == null: return t
 	var c := h.global_position
