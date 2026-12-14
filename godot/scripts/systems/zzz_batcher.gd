@@ -147,9 +147,9 @@ func _scan_value(v, out: Dictionary, depth: int, who := "") -> void:
 		for x in v: _scan_value(x, out, depth + 1, who)
 	elif v is Dictionary:
 		var keep = READ_ONLY_HOLD.get(who, null)
-		for k in v:
+		for k in preload("res://scripts/level/save397/save397.gd").keys_of(v):   # save397: a plain key list (freed-object keys looped for ever)
 			if keep != null and not no_perf67 and not (keep as Array).has(String(k)): continue
-			_scan_value(v[k], out, depth + 1, who); _scan_value(k, out, depth + 1, who)
+			_scan_value(v.get(k), out, depth + 1, who); _scan_value(k, out, depth + 1, who)
 
 const SKIP_NAMES := ["skyworld", "chaos", "panic", "crowd", "porch_chair", "arenabridge", "door", "gate",
 	"bridge", "rotor", "blade", "turbine", "dish", "lift", "fan", "flag", "beacon", "vesk", "dodger"]
