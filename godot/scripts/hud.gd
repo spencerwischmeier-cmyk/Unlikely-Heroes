@@ -417,7 +417,7 @@ func _process(dt: float) -> void:
 		_kb_hash = kh
 		if obj_raw != "" and not preload("res://scripts/level/truth302/truth302.gd").off: _set_objective(obj_raw, true)
 	hit_t -= dt
-	if cross and A297.ON: cross.modulate.a = move_toward(cross.modulate.a, preload("res://scripts/level/reticle334/reticle334.gd").wall_a() if A297.close else 1.0, dt * 6.0)   # aim297: a wall point blank dims the reticle
+	if cross and A297.ON: cross.modulate.a = move_toward(cross.modulate.a, preload("res://scripts/level/reticle334/reticle334.gd").wall_a() if A297.close or preload("res://scripts/level/target409/target409.gd").covered() else 1.0, dt * 6.0)   # aim297: a wall point blank dims the reticle; target409: so does cover in front of the bot
 	hull_pop = maxf(0.0, hull_pop - dt * 2.2)
 	for i in cell_flash.size(): cell_flash[i] = maxf(0.0, cell_flash[i] - dt * 2.5)
 	wallet_pop = maxf(0.0, wallet_pop - dt * 2.5)
