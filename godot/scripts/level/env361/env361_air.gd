@@ -69,9 +69,9 @@ func _make(key: String) -> Array:
 	var wv := Vector3(wind.x, 0, wind.y)
 	# fine motes: soft dots that wander slowly with the wind
 	var p := CPUParticles3D.new(); p.name = "Motes_" + key
-	var q := QuadMesh.new(); q.size = Vector2(1, 1) * float(d[2]); p.mesh = q
+	var q := QuadMesh.new(); q.size = Vector2(1, 1) * float(d[2]) * 1.3; p.mesh = q
 	p.material_override = _mat(_dot())
-	p.amount = 36; p.lifetime = 11.0; p.preprocess = 6.0; p.local_coords = false
+	p.amount = 44; p.lifetime = 11.0; p.preprocess = 6.0; p.local_coords = false
 	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX; p.emission_box_extents = BOX * 0.5
 	p.direction = wv; p.spread = 180.0; p.initial_velocity_min = 0.1; p.initial_velocity_max = 0.45
 	p.gravity = wv * 0.22 + Vector3(0, 0.03, 0)
@@ -83,9 +83,9 @@ func _make(key: String) -> Array:
 	p.emitting = false; add_child(p)
 	# drifters: a few larger leaves / petals / scraps tumbling slowly across
 	var s := CPUParticles3D.new(); s.name = "Drift_" + key
-	var dq := QuadMesh.new(); dq.size = Vector2(0.16, 0.16); s.mesh = dq
+	var dq := QuadMesh.new(); dq.size = Vector2(0.2, 0.2); s.mesh = dq
 	s.material_override = _mat(_leaf(), d[3] == "ember")
-	s.amount = 9; s.lifetime = 14.0; s.preprocess = 8.0; s.local_coords = false
+	s.amount = 12; s.lifetime = 14.0; s.preprocess = 8.0; s.local_coords = false
 	s.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX; s.emission_box_extents = Vector3(BOX.x * 0.5, 4.5, BOX.z * 0.5)
 	s.direction = wv; s.spread = 40.0; s.initial_velocity_min = 0.3; s.initial_velocity_max = 0.9
 	var kind: String = d[3]

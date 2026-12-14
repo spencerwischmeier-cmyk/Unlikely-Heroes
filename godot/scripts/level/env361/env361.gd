@@ -39,7 +39,7 @@ func _build() -> void:
 		load(path).build(L, B, host)
 		var n: int = B.flush(host, false, 150.0)
 		total += n
-		if log_on: print("[env361] ", a, ": ", n, " pieces")
+		if log_on: print("[env361] ", a, ": ", n, " pieces in ", host.get_child_count(), " batches (one draw each)")
 		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	if not args.has("--no-env361-air"):
 		var air := preload("res://scripts/level/env361/env361_air.gd")

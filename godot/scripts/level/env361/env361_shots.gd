@@ -35,6 +35,10 @@ func _run() -> void:
 			cam.fov = float(p[7]) if p.size() > 7 else 60.0
 			cam.global_position = Vector3(float(p[1]), float(p[2]), float(p[3]))
 			cam.look_at(Vector3(float(p[4]), float(p[5]), float(p[6])))
+			if OS.get_environment("ENV361_MOVE") != "":   # park Vesk (hidden) at the camera so the follow-me air is around it
+				Game.player.global_position = cam.global_position - Vector3(0, 1.0, 0)
+				Game.player.velocity = Vector3.ZERO
+				Game.player.set_physics_process(false)
 			await _frames(int(OS.get_environment("ENV361_WAIT")) if OS.get_environment("ENV361_WAIT") != "" else 40)
 			if not norender:
 				await RenderingServer.frame_post_draw
