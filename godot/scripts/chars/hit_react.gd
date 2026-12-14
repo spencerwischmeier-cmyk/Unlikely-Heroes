@@ -178,6 +178,7 @@ static func death(bot: Node) -> void:
 	var opts: Array = ["pop", "sputter", "spin"] if bot.flier else ["pop", "topple", "spin"]
 	if bot.last_hit >= HEAVY: opts.append("launch")
 	var v: String = bot.death_mode if bot.death_mode != "" else pick(bot, opts)
+	bot.set_meta(&"d407_mode", v)     # death407 logger: which death this bot got
 	if v == "pop" or bot.model == null:
 		# a ledge fall ends in a pop far below: its whistle already said it
 		if not bot.has_meta("hr_fell"): Snd.at("hr_popapart", bot.center(), -4.0, 0.1, 0.05)
@@ -200,7 +201,8 @@ static func death(bot: Node) -> void:
 			dur = 0.36
 			FX.sparks(c, Color(1, 0.8, 0.4), 8, 4.0)
 			Snd.at("chars_bot_break", c, -10 if not Snd.has_sound("hr_topple") else -16, 0.15, 0.05)
-			tw.tween_property(m, "rotation", r0 + axis * 1.45, dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			if not preload("res://scripts/level/death407/death407.gd").topple(tw, m, r0, axis, dur):     # death407: lurch, then fall
+				tw.tween_property(m, "rotation", r0 + axis * 1.45, dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 			tw.tween_property(m, "position", p0 + inv * (push * 0.35) + Vector3(0, -0.15, 0), dur)
 			tw.tween_callback(func():
 				FX.dust(bot.global_position, 6, 0.8)

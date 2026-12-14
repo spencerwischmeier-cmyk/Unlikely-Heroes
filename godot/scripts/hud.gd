@@ -196,7 +196,7 @@ func _ready() -> void:
 	if Game.has_signal("player_hit_from"): Game.player_hit_from.connect(func(p): dmg_arrows.append({ pos = p, t = 0.0 }))
 	Game.zone_entered.connect(_zone_started)
 	Game.zone_cleared.connect(_zone_done)
-	Game.bot_killed.connect(func(_b, _p, _k): if not zone_run.is_empty(): zone_run.kills += 1)
+	Game.bot_killed.connect(func(_b, _p, _k): if not zone_run.is_empty() and preload("res://scripts/level/death407/death407.gd").tally_ok(_b): zone_run.kills += 1)   # death407: only Vesk's kills
 	Game.player_hurt.connect(func(_h): if not zone_run.is_empty(): zone_run.hits += 1)
 	combat.nuts_changed.connect(_nuts)
 	combat.hull_changed.connect(_hull)

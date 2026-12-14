@@ -299,6 +299,7 @@ func _play2(c: String, db: float, pitch: float, key: String) -> void:
 	p.stream = stream(c); p.volume_db = db + U374.file_db(c); p.pitch_scale = pitch; p.set_meta("n", key); p.bus = U374.bus_for(key, c); p.play()
 
 func at(n: String, pos: Vector3, db := 0.0, pitch_var := 0.08, gap := 0.03) -> void:
+	if preload("res://scripts/level/death407/death407.gd").spread(self, n, pos, db, pitch_var, gap): return   # death407: a multi-kill's deaths each heard
 	if not _ok(n, gap): return
 	var pitch := 1.0 + randf_range(-pitch_var, pitch_var)
 	if pitch_var > 0.0: db += randf_range(-1.0, 0.4)

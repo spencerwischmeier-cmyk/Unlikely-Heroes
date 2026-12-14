@@ -228,6 +228,7 @@ func _launch(d: Vector3) -> void:
 	collision_layer = 0
 	state = "launched"; st_t = 1.0
 	if warn: warn.queue_free(); warn = null
+	preload("res://scripts/level/death407/death407.gd").on_die(self)     # death407: knocked out, its eyes go dark
 	d = _sender_aim(d)
 	launch_dir = d
 	velocity = d * LAUNCH_SPEED + Vector3(0, 3.5, 0)
