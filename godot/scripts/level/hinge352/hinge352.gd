@@ -119,3 +119,35 @@ static func gate_open(L: Node, n: Node3D, tw: Tween, secs: float) -> void:
 		for e in tops:
 			if e[0] != null and is_instance_valid(e[0]) and float(e[1]) - dy <= GATE_STEP:
 				(e[0] as Node).queue_free(); e[0] = null, 0.0, 1.0, secs)
+
+## Boom bars beside a railing end (beta pass 50: the Relay Pylon and pallet lift gates). The arm turns on the post's
+## centre line, so as it swings up its top corner at the post turns into the railing it is hinged against (6.5 cm in,
+## over the top 15 cm of the rail). Once, as the level settles (before it is ever seen to move), a bar whose raised arm
+## would enter the world at the post moves the arm to the side of the post (as a real boom barrier is mounted), the
+## side where the arm is clear both lying across the gap and standing up. Its collider and the gap it closes are as before.
+const SIDE := 0.2      # arm centre off the post line: railing half width 0.125 + arm half 0.065 + 1 cm
+static func side_mount(bar: Node3D) -> void:
+	if not ON: return
+	var arm: Node3D = bar.get("arm")
+	if arm == null or not arm.is_inside_tree(): return
+	var w: float = bar.get("w")
+	var space := bar.get_world_3d().direct_space_state
+	var own: Array[RID] = []
+	var cs: CollisionShape3D = bar.get("body")
+	if cs and cs.get_parent() is CollisionObject3D: own.append((cs.get_parent() as CollisionObject3D).get_rid())
+	var hit := func(z: float, a: float, from: float, to: float) -> bool:
+		var sh := BoxShape3D.new(); sh.size = Vector3(to - from, 0.13, 0.13)
+		var q := PhysicsShapeQueryParameters3D.new(); q.shape = sh; q.collision_mask = 1; q.exclude = own
+		q.transform = bar.global_transform * Transform3D(Basis(), Vector3(arm.position.x, arm.position.y, z)) \
+			* Transform3D(Basis(Vector3.BACK, -a), Vector3.ZERO) * Transform3D(Basis(), Vector3(-(from + to) * 0.5, 0, 0))
+		return not space.intersect_shape(q, 1).is_empty()
+	# the arm's first 0.5 m, standing up: clear on the post line = nothing to do
+	if not hit.call(arm.position.z, PI * 0.5, 0.0, 0.5) and not hit.call(arm.position.z, 1.0, 0.0, 0.5): return
+	for z in [SIDE, -SIDE]:
+		if hit.call(z, 0.0, 0.0, w) or hit.call(z, PI * 0.5, 0.0, w) or hit.call(z, 1.0, 0.0, w): continue
+		arm.position.z = z
+		if Array(OS.get_cmdline_user_args()).any(func(x): return x.begins_with("--hinge352-probe")):
+			print("[hinge352] SIDEMOUNT %s arm moved %.2f m to the post's side" % [bar.name, z])
+		return
+	if Array(OS.get_cmdline_user_args()).any(func(x): return x.begins_with("--hinge352-probe")):
+		print("[hinge352] SIDEMOUNT %s no clear side, left on the post line" % bar.name)

@@ -134,7 +134,9 @@ func _gather() -> void:
 			if not (n.has_method("_player_in_line") and n.get("mover")): continue
 			var mvr: Dictionary = n.get("mv")
 			var per2: float = mvr.get("period", 10.0) if mvr else 10.0
-			cases.append({ name = "liftgate_" + String(n.name), parts = [n.arm], fire = func(): pass, rot = true, block = false, dur = minf(per2 + 3.0, 34.0), cont = true, bar = n })
+			var lid: String = mvr.get("id", "") if mvr else ""
+			var need_power: bool = mvr and not mvr.get("powered", true)     # the cargo lift stands until the story powers it
+			cases.append({ name = "liftgate_" + String(n.name), parts = [n.arm], fire = (func(): lvl.power(lid)) if need_power else (func(): pass), rot = true, block = false, dur = minf(per2 + 3.0, 34.0), cont = true, bar = n })
 	if gl:
 		for lk in gl.locks:
 			var pad: Node3D = lk.get("pad")
