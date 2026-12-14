@@ -244,8 +244,12 @@ func _trace(sk: Skeleton3D, b: Dictionary, n: Node3D) -> void:
 	var face: Vector3 = sk.global_transform.basis * sk.get_bone_global_pose(b.Head).basis * (hr.inverse() * _rig_fwd(sk))
 	var m = sk.get_node_or_null("L107")
 	var mf: Vector3 = (sk.global_transform.basis * m.fwd) if m else Vector3.ZERO
-	print("[closeup392] trace %s holder %.0f hips %.0f face %.0f layer %.0f vesk %.0f gaze_yaw %.2f clip %s skel %s" % [n.name, yw.call(n.global_transform.basis.z),
-		yw.call(_hip_fwd(sk, b, n)), yw.call(face), yw.call(mf), yw.call(Game.player.global_position - hp), m.gaze_yaw if m else 0.0, _why(n)[0], sk.global_transform.basis.get_euler()])
+	var hfb := sk.find_bone("headfront")
+	var hfy := 999.0
+	if hfb >= 0: hfy = yw.call(sk.global_transform.basis * (sk.get_bone_global_pose(hfb).origin - sk.get_bone_global_pose(b.Head).origin))
+	print("[closeup392] trace hf %.0f" % hfy)
+	print("[closeup392] trace %s holder %.0f hips %.0f face %.0f layer %.0f vesk %.0f gaze_yaw %.2f clip %s gaze %.0f face_up %.2f skel %s" % [n.name, yw.call(n.global_transform.basis.z),
+		yw.call(_hip_fwd(sk, b, n)), yw.call(face), yw.call(mf), yw.call(Game.player.global_position - hp), m.gaze_yaw if m else 0.0, _why(n)[0], _gaze(sk, b, n), face.normalized().y, sk.global_transform.basis.get_euler()])
 
 ## the nearest hidden node above a hidden person (who hid them)
 func _hider(n: Node) -> String:
@@ -351,6 +355,14 @@ func _prop(n: Node3D) -> String:
 					var sh: Shape3D = (ch as CollisionShape3D).shape
 					what += " %s%s at %s" % [sh.get_class(), str(sh.size) if sh is BoxShape3D else "", str((ch as Node3D).global_position)]
 			what = " parent %s%s" % [co.get_parent().name if co.get_parent() else "-", what]
+			what += " | drawn here: " + _drawn_at(n.global_position + Vector3(0, 0.85, 0), n)
+		# fix-back (beta 53): a market prop's collider is its whole box (a stall's walk-block box takes in the keeper's
+		# spot behind the counter); what counts is whether the DRAWN prop is in the body
+		var cp = (c as Node).get_parent()
+		if cp != null and String(cp.name) == "MarketBuildUp":
+			var dc := _drawn_clear(n.global_position, cp)
+			if dc >= 0.18: continue
+			what += " drawn %.2f" % dc
 		return "%s d%.2f%s" % [str((c as Node).name).left(30), 0.18 - rr, what]
 	return ""
 
@@ -374,3 +386,45 @@ func _lod(n: Node3D) -> String:
 		if g.visibility_range_end > 0.0 and g.visibility_range_end < 6.0: return "vis_end %.1f" % g.visibility_range_end
 		if g.lod_bias < 0.5: return "lod_bias %.2f" % g.lod_bias
 	return ""
+
+## (trace) visible meshes, not people, whose box holds the point: is anything drawn where the person stands
+func _drawn_at(p: Vector3, who: Node) -> String:
+	var hits := []
+	for mi in get_tree().current_scene.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		if m.mesh == null or not m.is_visible_in_tree() or who.is_ancestor_of(m) or m.get_parent() is Skeleton3D: continue
+		var bb: AABB = m.global_transform * m.get_aabb()
+		if bb.grow(0.1).has_point(p) and bb.size.length() < 12.0: hits.append("%s(%s %.1fx%.1fx%.1f)" % [m.name, m.get_parent().name, bb.size.x, bb.size.y, bb.size.z])
+	return ", ".join(hits.slice(0, 6)) if not hits.is_empty() else "nothing"
+
+## the drawn market props' nearest surface (knee to head height) to a body's axis at p, m (their multimesh instances
+## carry their transforms in meta "xforms"; the meshes' surface points are sampled once)
+var _pts_cache := {}
+func _drawn_clear(p: Vector3, root: Node) -> float:
+	var best := 99.0
+	for mm in root.get_children():
+		if not (mm is MultiMeshInstance3D) or not mm.has_meta("xforms") or (mm as MultiMeshInstance3D).multimesh == null: continue
+		var mesh: Mesh = (mm as MultiMeshInstance3D).multimesh.mesh
+		if mesh == null: continue
+		if not _pts_cache.has(mesh): _pts_cache[mesh] = _sample(mesh)
+		var pts: PackedVector3Array = _pts_cache[mesh]
+		for xf: Transform3D in mm.get_meta("xforms"):
+			if Vector2(xf.origin.x - p.x, xf.origin.z - p.z).length() > 4.0: continue
+			for q in pts:
+				var w := xf * q
+				if w.y - p.y < 0.25 or w.y - p.y > 1.6: continue
+				best = minf(best, Vector2(w.x - p.x, w.z - p.z).length())
+	return best
+
+func _sample(mesh: Mesh) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for si in mesh.get_surface_count():
+		var arr = mesh.surface_get_arrays(si)
+		var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var idx = arr[Mesh.ARRAY_INDEX]
+		var n: int = idx.size() if idx != null and idx.size() > 0 else v.size()
+		for i in range(0, n, 3):
+			var a: Vector3 = v[idx[i] if idx else i]; var b: Vector3 = v[idx[i + 1] if idx else i + 1]; var c: Vector3 = v[idx[i + 2] if idx else i + 2]
+			for u in 5:
+				for w in 5 - u: out.append(a + (b - a) * (u / 4.0) + (c - a) * (w / 4.0))
+	return out

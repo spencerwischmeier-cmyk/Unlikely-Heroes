@@ -27,6 +27,7 @@ var gaze_pitch := 0.0        # + looks down
 var tilt := 0.0              # head roll
 var gest := 0.0              # 0..1 forearm raised (talking hand)
 var twist := 0.0             # torso twist
+var calm := 0.0              # closeup392: 0..1 of the clip's own head turn taken back out of the gaze (a "look" clip looks about while the head is held on Vesk)
 var probe := false           # the test reads where the head ended up (azimuth about `up`, from forward toward `side`)
 var probe_az := 0.0
 
@@ -69,6 +70,7 @@ func _process_modification() -> void:
 	var sk := get_skeleton()
 	if sk == null: return
 	var hl := lean * 0.6
+	var gy0 := gaze_yaw; if calm > 0.0: gaze_yaw = preload("res://scripts/level/closeup392/closeup392.gd").net_yaw(self, sk, bone[HEAD])   # closeup392: the clip's head turn counted in
 	var s1 := lean - hl                                   # lean is spread over the pelvis-to-chest bones
 	# hips: the weight shift (rolls about the forward axis)
 	_apply(sk, HIPS, Basis(fwd, sway))
@@ -81,6 +83,7 @@ func _process_modification() -> void:
 		_apply(sk, FORE, Basis(side, gest_sign * 1.15 * gest))
 	else:
 		_restore(sk, ARM); _restore(sk, FORE)
+	gaze_yaw = gy0   # (closeup392)
 	if probe:
 		var hf := sk.find_bone("headfront")
 		if hf >= 0:
