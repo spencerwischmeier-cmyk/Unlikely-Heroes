@@ -374,6 +374,7 @@ func _mm_in(grid: Dictionary, g: AABB) -> Array:
 
 func _mirror(pl: Node3D) -> void:
 	for e in handles:
+		if not is_instance_valid(e.h): continue      # (use371: liberation's tidy-up frees some handles; was ~60 errors a second at the freed docks)
 		var want: bool = not (e.h as Node3D).visible
 		if want and pl and _stood_on(e.box, pl.global_position): want = false
 		if want == e.hid: continue

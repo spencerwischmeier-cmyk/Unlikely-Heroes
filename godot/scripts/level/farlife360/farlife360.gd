@@ -43,6 +43,7 @@ var stats := {stride = 0, far = 0, far_on = 0}
 ## the overlap from a walker; the walker takes the rest and steps sideways round the stander (on the side it is already on), so
 ## a walker meeting someone head on goes round instead of pushing them along ahead of it.
 static func give(x: Dictionary, y: Dictionary, kx: Vector3) -> Vector3:
+	if x.has("sl"): return Vector3.ZERO      # sitlean373: nobody shoves a body off its seat or wall
 	if not on_push: return kx
 	var sx: bool = x.state == "react" or x.state == "cower" or D364.holding(x)    # (danger364: one stopped to look is standing too)
 	var sy: bool = y.state == "react" or y.state == "cower" or D364.holding(y)

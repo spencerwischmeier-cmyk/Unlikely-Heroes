@@ -53,7 +53,9 @@ func _run() -> void:
 			if not pick.is_empty():
 				pl.global_position = (pick[randi() % pick.size()].node as Node3D).global_position + Vector3(0, 0.1, 6.0)
 		for p in D.crowd.people:
-			if p.has("c145") and p.state == "walk" and p.c145 == p.path and not p.want_path:   # (want_path: clip231 re-blocked cells, this path is dropped next frame)
+			# (want_path: clip231 re-blocked cells, this path is dropped next frame; u371_last: use371's last stretch off the
+			# grid onto a prop spot, checked clear of the prop by use371's own room checks)
+			if p.has("c145") and p.state == "walk" and p.c145 == p.path and not p.want_path and not p.get("u371_last", false):
 				var ly: Dictionary = D.crowd.layers[p.layer]
 				for k in range(p.pi, p.path.size()):
 					checked += 1
