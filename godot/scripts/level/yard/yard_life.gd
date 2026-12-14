@@ -443,7 +443,7 @@ func _process(dt: float) -> void:
 	# the pylon top before the broadcast that introduces him. `--no-m22-yardpa`: as before)
 	var pl := _player()
 	if pl and not _pa_any and _game_done("mast"): _pa_any = true
-	if pl and _in_yard(to_local(pl.global_position)) and not boss_on and _pa_any:
+	if pl and _in_yard(to_local(pl.global_position)) and not boss_on and _pa_any and preload("res://scripts/level/bark388/bark388.gd").pa_ok():   # bark388: jokes wait out a fight
 		pa_t -= dt
 		if pa_t <= 0.0:
 			if announce(pa_order[0]):
