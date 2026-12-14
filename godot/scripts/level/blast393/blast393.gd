@@ -94,7 +94,7 @@ static func on() -> bool: return not OFF and not Device.phone()
 var L: Node
 var slots: Array = []            # {c, age, amp, R, reach: PackedFloat32Array, kind, size}
 var log_on := OS.get_cmdline_user_args().has("--blast393-log")
-var stats := { blasts = 0, merged = 0, shaders = 0, litter = 0, smoke = 0, props = 0, cost_us = 0, frames_live = 0 }
+var stats := { blasts = 0, merged = 0, litter = 0, smoke = 0, props = 0, cost_us = 0, frames_live = 0 }
 var history: Array = []          # per blast: {kind, c, size, R, counts} (log / shots)
 var _frames := 0
 var _live := false
