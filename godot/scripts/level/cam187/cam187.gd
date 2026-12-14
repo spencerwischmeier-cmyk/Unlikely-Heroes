@@ -159,6 +159,7 @@ func _refresh() -> void:
 	_units.append_array(C331.units(Game.level))     # cam331: Gizmart actors, breakable crates
 	_units.append_array(C325.units(Game.level))     # cam325: plaza shop awnings, arena back stacks
 	F343.tune(_units)     # fix343: bale stacks are seen from further off
+	preload("res://scripts/level/fix371/fix371_lip.gd").tune(_units, hid)     # fix371: a baled cover block's glowing lip hides with its stack
 	var d := get_parent().get_node_or_null("Cam146") if get_parent() else null
 	if d != null and d.get("blocks") != null:
 		for rid in d.blocks:
