@@ -1,0 +1,284 @@
+{
+"a35_fuse_warn": {
+"key": "a35_fuse_warn",
+"len": 0.48,
+"lvl": -18.3,
+"peak": -6.7
+},
+"a35_hint_card": {
+"key": "a35_hint_card",
+"len": 0.6,
+"lvl": -19.7,
+"peak": -0.5
+},
+"ammo_empty": {
+"key": "ammo_empty",
+"len": 0.42,
+"lvl": -25.4,
+"peak": -1.5
+},
+"ammo_pickup": {
+"key": "ammo_pickup",
+"len": 0.21,
+"lvl": -13.0,
+"peak": 1.2
+},
+"cell_pickup": {
+"key": "cell_pickup",
+"len": 0.69,
+"lvl": -10.5,
+"peak": 0.5
+},
+"checkpoint": {
+"key": "checkpoint",
+"len": 1.0,
+"lvl": -17.5,
+"peak": -4.8
+},
+"coin_burst": {
+"key": "coin_burst",
+"len": 1.0,
+"lvl": -16.7,
+"peak": -1.0
+},
+"combo_up": {
+"key": "combo_up",
+"len": 0.48,
+"lvl": -10.7,
+"peak": 2.4
+},
+"dodger_ping_ready": {
+"key": "dodger_ping_ready",
+"len": 0.62,
+"lvl": -17.5,
+"peak": -5.7
+},
+"fight_clear": {
+"key": "fight_clear",
+"len": 1.36,
+"lvl": -10.9,
+"peak": -0.7
+},
+"gizmart_chime": {
+"key": "gizmart_chime",
+"len": 1.0,
+"lvl": -8.8,
+"peak": -3.4
+},
+"hurt": {
+"key": "hurt",
+"len": 0.48,
+"lvl": -9.5,
+"peak": 2.3
+},
+"job_beep": {
+"key": "job_beep",
+"len": 0.48,
+"lvl": -14.4,
+"peak": -1.7
+},
+"job_fail": {
+"key": "job_fail",
+"len": 1.36,
+"lvl": -14.1,
+"peak": -6.1
+},
+"job_finish": {
+"key": "job_finish",
+"len": 1.6,
+"lvl": -11.3,
+"peak": -3.1
+},
+"job_go": {
+"key": "job_go",
+"len": 0.8,
+"lvl": -13.2,
+"peak": -7.5
+},
+"job_gold": {
+"key": "job_gold",
+"len": 2.2,
+"lvl": -14.0,
+"peak": -3.4
+},
+"job_popup": {
+"key": "job_popup",
+"len": 0.24,
+"lvl": -15.6,
+"peak": -1.8
+},
+"job_ring": {
+"key": "job_ring",
+"len": 0.48,
+"lvl": -13.4,
+"peak": -1.0
+},
+"job_stamp": {
+"key": "job_stamp",
+"len": 0.5,
+"lvl": -11.1,
+"peak": -0.8
+},
+"kill_tick": {
+"key": "kill_tick",
+"len": 0.8,
+"lvl": -16.5,
+"peak": -1.5
+},
+"lvup_build": {
+"key": "lvup_build",
+"len": 1.36,
+"lvl": -15.7,
+"peak": -1.4
+},
+"lvup_gather": {
+"key": "lvup_gather",
+"len": 0.88,
+"lvl": -18.7,
+"peak": -8.5
+},
+"lvup_v5": {
+"key": "lvup_v5",
+"len": 2.36,
+"lvl": -12.1,
+"peak": -0.1
+},
+"nib_pickup": {
+"key": "nib_pickup",
+"len": 0.8,
+"lvl": -19.6,
+"peak": -7.2
+},
+"nut_pickup": {
+"key": "nut_pickup",
+"len": 0.48,
+"lvl": -16.8,
+"peak": 2.0
+},
+"nut_pickup_1": {
+"key": "nut_pickup",
+"len": 0.29,
+"lvl": -13.8,
+"peak": 1.3
+},
+"nut_pickup_2": {
+"key": "nut_pickup",
+"len": 0.14,
+"lvl": -18.2,
+"peak": -3.2
+},
+"overheat": {
+"key": "overheat",
+"len": 1.2,
+"lvl": -10.4,
+"peak": 1.4
+},
+"page_pickup": {
+"key": "page_pickup",
+"len": 2.4,
+"lvl": -13.9,
+"peak": -2.7
+},
+"pause_in": {
+"key": "pause_in",
+"len": 0.48,
+"lvl": -10.6,
+"peak": -1.9
+},
+"rail_unlock": {
+"key": "rail_unlock",
+"len": 1.48,
+"lvl": -9.0,
+"peak": 4.8
+},
+"secret_found": {
+"key": "secret_found",
+"len": 1.6,
+"lvl": -10.3,
+"peak": -0.9
+},
+"shop_buy": {
+"key": "shop_buy",
+"len": 0.81,
+"lvl": -15.3,
+"peak": -0.1
+},
+"shop_deny": {
+"key": "shop_deny",
+"len": 0.48,
+"lvl": -11.1,
+"peak": -0.1
+},
+"style_bonus": {
+"key": "style_bonus",
+"len": 0.88,
+"lvl": -9.0,
+"peak": -0.9
+},
+"ui_back": {
+"key": "ui_back",
+"len": 0.48,
+"lvl": -11.6,
+"peak": -4.0
+},
+"ui_move": {
+"key": "ui_move",
+"len": 0.49,
+"lvl": -14.9,
+"peak": 2.0
+},
+"ui_select": {
+"key": "ui_select",
+"len": 0.48,
+"lvl": -11.3,
+"peak": 0.6
+},
+"victory_sting": {
+"key": "victory_sting",
+"len": 2.4,
+"lvl": -14.5,
+"peak": -5.9
+},
+"washer_pickup": {
+"key": "washer_pickup",
+"len": 0.53,
+"lvl": -15.7,
+"peak": -3.6
+},
+"weapon_levelup": {
+"key": "weapon_levelup",
+"len": 1.18,
+"lvl": -16.4,
+"peak": -5.6
+},
+"weapon_switch": {
+"key": "weapon_switch",
+"len": 0.47,
+"lvl": -11.1,
+"peak": 2.5
+},
+"weapon_v5": {
+"key": "weapon_v5",
+"len": 1.92,
+"lvl": -14.0,
+"peak": -2.2
+},
+"wheel_close": {
+"key": "wheel_close",
+"len": 0.45,
+"lvl": -15.8,
+"peak": -4.3
+},
+"wheel_open": {
+"key": "wheel_open",
+"len": 0.68,
+"lvl": -13.2,
+"peak": -5.4
+},
+"zone_alarm": {
+"key": "zone_alarm",
+"len": 1.2,
+"lvl": -17.0,
+"peak": -6.5
+}
+}
