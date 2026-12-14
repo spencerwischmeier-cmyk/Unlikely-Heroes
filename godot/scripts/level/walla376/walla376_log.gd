@@ -3,7 +3,7 @@ extends Node
 ## Every 0.25 s it lists the crowd voices that are playing against the citizens that are really there:
 ##   TICK t mood(panic/lib/calm) people near20 near40 onscreen crowd_db                 (crowd_db = energy sum of the crowd voices at
 ##        the listener, from each player's volume and inverse-distance roll-off; mood = panic / calm (crowd.calm))
-##   SRC  t file cls fmood d est near12 nearest lib12                         (one per audible crowd voice: cls bed / walla /
+##   SRC  t file cls fmood d est near12 nearest lib12 town12                         (one per audible crowd voice: cls bed / walla /
 ##        bark / react / cheer / lib / sfx; fmood panic / calm / any; est dB at the listener; near12 = people within
 ##        12 m of the source; nearest = metres to the closest person)
 ##   START t file cls near_at_start est_db                                     (a crowd one-shot begins)
@@ -23,6 +23,7 @@ var was := {}             # player -> stream it was playing
 var crowd: Node = null
 var last_stamp := 0.0
 var libs: Array = []
+var towns: Array = []         # the townsfolk among people / libs (they stand calm through a panic)
 var yard: Node = null
 
 static func wanted() -> bool:
@@ -93,8 +94,9 @@ func _people() -> Array:
 	if yard and is_instance_valid(yard) and yard.get("fans") != null:
 		for fa in yard.fans: if is_instance_valid(fa.node) and fa.node.is_visible_in_tree(): out.append((fa.node as Node3D).global_position)
 	# townsfolk of the life48 family (vendors, chatters, people who step out once a zone is done): calm people
+	towns.clear()
 	for q in town_people():
-		out.append(q); libs.append(q)
+		out.append(q); libs.append(q); towns.append(q)
 	if crowd == null: return out
 	for p in crowd.people:
 		if p.get("active", true) and p.state != "gone" and p.node and p.node.visible:
@@ -149,6 +151,7 @@ func _process(dt: float) -> void:
 		if on and was.get(p) != s:
 			var n := name_of(s)
 			var c := classify(n)
+			if n == "crowd_walla_cheer" and p is AudioStreamPlayer3D and Snd.pool3.has(p): c = ["cheer", "calm"]   # event78's hop-and-wave one-shot
 			if not c.is_empty() and c[0] in ["bark", "react", "cheer", "lib"] and p is AudioStreamPlayer3D:
 				_w("START %.2f %s %s %.1f %.1f" % [t, n, c[0], _nearest(ppl, (p as AudioStreamPlayer3D).global_position), est_db(p, cam.global_position) if cam else 0.0])
 		was[p] = s if on else null
@@ -167,6 +170,7 @@ func _process(dt: float) -> void:
 		if not is_instance_valid(p) or not p.playing or p.stream == null: continue
 		var n: String = name_of(p.stream)
 		var c := classify(n)
+		if n == "crowd_walla_cheer" and p is AudioStreamPlayer3D and Snd.pool3.has(p): c = ["cheer", "calm"]   # event78's hop-and-wave one-shot
 		if c.is_empty(): continue
 		var db := est_db(p, at)
 		if db < -60.0: continue
@@ -176,7 +180,9 @@ func _process(dt: float) -> void:
 		for q in ppl: if (q as Vector3).distance_to(src) < 12.0: n12 += 1
 		var l12 := 0
 		for q in libs: if (q as Vector3).distance_to(src) < 12.0: l12 += 1
-		rows.append("SRC %.2f %s %s %s %.1f %.1f %d %.1f %d" % [t, n, c[0], c[1], src.distance_to(at), db, n12, _nearest(ppl, src), l12])
+		var t12 := 0
+		for q in towns: if (q as Vector3).distance_to(src) < 12.0: t12 += 1
+		rows.append("SRC %.2f %s %s %s %.1f %.1f %d %.1f %d %d" % [t, n, c[0], c[1], src.distance_to(at), db, n12, _nearest(ppl, src), l12, t12])
 	var nl := 0
 	for q in libs: if (q as Vector3).distance_to(at) < 20.0: nl += 1
 	# calm = the Crane Bot is down; lib = most people near Vesk have been freed (their area is liberated); else panic

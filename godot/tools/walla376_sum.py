@@ -23,7 +23,7 @@ for fn in [a for a in sys.argv[1:] if not a.startswith("--")]:
         p = l.split()
         if not p: continue
         if p[0] == "TICK": ticks.append(dict(run=fn, t=float(p[1]), mood=p[2], ppl=int(p[3]), n20=int(p[4]), n40=int(p[5]), ons=int(p[6]), db=float(p[7])))
-        elif p[0] == "SRC": srcs.append(dict(run=fn, t=float(p[1]), f=p[2], cls=p[3], fm=p[4], d=float(p[5]), db=float(p[6]), n12=int(p[7]), near=float(p[8]), l12=int(p[9]) if len(p) > 9 else 0))
+        elif p[0] == "SRC": srcs.append(dict(run=fn, t=float(p[1]), f=p[2], cls=p[3], fm=p[4], d=float(p[5]), db=float(p[6]), n12=int(p[7]), near=float(p[8]), l12=int(p[9]) if len(p) > 9 else 0, t12=int(p[10]) if len(p) > 10 else 0))
         elif p[0] == "START" and (len(p) < 6 or float(p[5]) > -50.0): starts.append(dict(run=fn, t=float(p[1]), f=p[2], cls=p[3], near=float(p[4])))   # (silent warm-up plays are not heard)
         elif p[0] == "EVT": evts.append(dict(run=fn, t=float(p[1]), k=p[2]))
 mood_at = {}
@@ -42,14 +42,17 @@ for f, (n, e) in sorted(by.items(), key=lambda x: -x[1][1]): print("  %-24s audi
 if TEST and len(emp) > 0.05 * max(1, len(beds)): bad.append("empty %d/%d" % (len(emp), len(beds)))
 # mood
 # judged where the voice is: a source is in a calm place once the Crane Bot is down (calm tick) or when at least three
-# quarters of the people within 12 m of it are freed or townsfolk; a panicking place has at most a quarter calm
+# quarters of the crowd within 12 m of it are freed (townsfolk alone: calm); a panicking place has at most a quarter
 def place(s):
     m = mood_at.get((s["run"], s["t"]))
     if m == "calm": return "calm"
-    if s["n12"] > 0:   # clear majorities only: a mixed group (a quarter to three quarters calm) fits both
-        if s["l12"] * 4 >= s["n12"] * 3: return "lib"
-        if s["l12"] * 4 <= s["n12"]: return "panic"
+    # the place's state is its crowd's (townsfolk stand calm through a panic); townsfolk alone = a calm place
+    n, l = s["n12"] - s["t12"], s["l12"] - s["t12"]
+    if n > 0:   # clear majorities only: a mixed crowd (a quarter to three quarters freed) fits both
+        if l * 4 >= n * 3: return "lib"
+        if l * 4 <= n: return "panic"
         return "mixed"
+    if s["t12"] > 0: return "lib"
     return m
 pin = [s for s in srcs if place(s) in ("calm", "lib") and s["fm"] == "panic" and s["db"] > AUD]
 cin = [s for s in srcs if place(s) == "panic" and s["fm"] == "calm" and s["cls"] in ("bed", "walla") and s["db"] > -24.0]

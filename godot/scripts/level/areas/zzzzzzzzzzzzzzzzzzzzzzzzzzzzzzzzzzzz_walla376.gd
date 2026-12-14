@@ -11,3 +11,5 @@ static func build(L) -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--walla376-walk="):
 			var d := Node.new(); d.set_script(preload("res://scripts/level/walla376/walla376_walk.gd")); d.name = "Walla376Walk"; L.add_child(d)
+		if a == "--walla376-yard":
+			var y := Node.new(); y.set_script(preload("res://scripts/level/walla376/walla376_yard.gd")); y.name = "Walla376Yard"; L.add_child(y)
