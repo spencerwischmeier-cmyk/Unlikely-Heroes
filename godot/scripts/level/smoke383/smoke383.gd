@@ -20,7 +20,8 @@ extends Node
 ##   roofs    once per emitter, the path of a puff (its speed, pull at the strongest gust, damping, size) is walked
 ##            with a few short rays; if it would touch a ceiling, deck underside or wall, the emitter's lifetime is
 ##            cut so the puff has faded out before it gets there (amount scaled with it: same density); one born
-##            right against a lid (a fire's smoke under a roof) draws no puffs at all (amount_ratio 0).
+##            right under a lid (a fire's smoke under a roof) stops climbing and rolls out sideways under it toward the
+##            open side, in smaller puffs on a shorter, denser life (_spread_under).
 ##   fades    a ramp that does not end transparent gets its last stop faded; the far cut-off gets a fade margin
 ##            (PC); vfx76's sleep sweep stops emitting and lets the puffs in the air finish before hiding (linger()).
 ##   phase    lifetime and emission randomness and a small speed jitter, so pulses and neighbours do not repeat
@@ -59,7 +60,7 @@ var _cols: Array = []                            # {fv, mat, lean, pos}
 var _queue: Array = []                           # emitters waiting for their roof check (physics frames)
 var _late: Array = []                            # [node, frame added]
 var _linger: Array = []                          # [emitter, hide at msec]
-var stats := { smoke = 0, steam = 0, mist = 0, dust = 0, cols = 0, clamped = 0, faded = 0, ranged = 0, fx = 0, fx_roof = 0 }
+var stats := { smoke = 0, steam = 0, mist = 0, dust = 0, cols = 0, clamped = 0, spread = 0, faded = 0, ranged = 0, fx = 0, fx_roof = 0 }
 var clamps: Array = []                           # [name, pos, old life, new life] (probe/log)
 
 static func wdir3() -> Vector3:
@@ -330,9 +331,12 @@ func _roof(p: GeometryInstance3D) -> void:
 	var cp := p as CPUParticles3D
 	var amt: int = gp.amount if gp else cp.amount
 	var na := maxi(2, int(ceil(amt * nl / life)))
-	if gp and t < 0.3:
-		gp.amount_ratio = 0.0          # born against the lid (a fire under a roof): no puff can fit, so none is drawn
-	elif gp:
+	var low := t < 0.3 or nl < minf(1.5, life * 0.5)        # the lid is right over the nozzle: a cut plume would be a mere flicker
+	if low and p.has_meta(&"s383_spread"): return            # already rolled out under it (a late recheck): leave it
+	if low:
+		_spread_under(p, float((hit[1] as Vector3).y - p.global_position.y), life, hit[2])
+		return
+	if gp:
 		gp.lifetime = nl; gp.amount = na; gp.preprocess = minf(gp.preprocess, nl)
 	else:
 		cp.lifetime = nl; cp.amount = na
@@ -341,6 +345,57 @@ func _roof(p: GeometryInstance3D) -> void:
 		stats.clamped += 1
 	clamps.append([String(p.name), p.global_position, float(p.get_meta(&"s383_l0")), nl, hit[2]])
 	if _log: print("[smoke383] lid over %s at %s: life %.1f -> %.1f s (%s)" % [p.name, p.global_position.snapped(Vector3.ONE * 0.1), life, nl, hit[2]])
+
+## born right under a lid (a fire under a roof, mist under a deck lip): the smoke stops climbing and rolls out sideways
+## under it, downwind toward the open side, in smaller puffs that fit below the lid, on a shorter, denser life (the same
+## number of puffs). Its process material is made its own first if it was shared. Checked again until no puff touches.
+func _spread_under(p: GeometryInstance3D, h: float, life0: float, lid: String) -> void:
+	p.set_meta(&"s383_spread", true)
+	var gp := p as GPUParticles3D
+	var cp := p as CPUParticles3D
+	var wd := wdir3()
+	var r := radius(p)
+	var f := clampf(maxf(0.25, h * 0.55) / maxf(0.05, r.y), 0.15, 1.0)
+	var nl := minf(life0, 3.0)
+	var nd := (wd * 0.95 + Vector3.UP * 0.3).normalized()
+	if gp:
+		var old := gp.process_material as ParticleProcessMaterial
+		var pm := old
+		if _pms.has(old) and (_pms[old].users as Array).size() > 1:
+			pm = old.duplicate() as ParticleProcessMaterial
+			(_pms[old].users as Array).erase(gp)
+			gp.process_material = pm
+			_pms[pm] = { m = _pms[old].m, gy = 0.0, users = [gp], inv = _pms[old].inv }
+		elif _pms.has(pm): _pms[pm].gy = 0.0
+		pm.gravity = Vector3(pm.gravity.x, 0.0, pm.gravity.z)
+		pm.direction = nd; pm.spread = maxf(pm.spread, 25.0)
+		pm.initial_velocity_min *= 0.45; pm.initial_velocity_max *= 0.45
+		pm.scale_min *= f; pm.scale_max *= f
+	else:
+		for e in _cpu: if e.p == cp: e.gy = 0.0
+		cp.gravity = Vector3(cp.gravity.x, 0.0, cp.gravity.z)
+		cp.direction = nd; cp.spread = maxf(cp.spread, 25.0)
+		cp.initial_velocity_min *= 0.45; cp.initial_velocity_max *= 0.45
+		cp.scale_amount_min *= f; cp.scale_amount_max *= f
+	p.set(&"lifetime", nl)
+	if gp: gp.preprocess = minf(gp.preprocess, nl)
+	# walk it again: shrink the life (and the puffs) until no puff reaches the lid
+	var space := p.get_world_3d().direct_space_state
+	for i in 4:
+		var mo := motion(p)
+		var g: Vector3 = mo[0]
+		var km := k_max()
+		var hit := first_touch(space, p.global_position, Vector3(g.x * km, g.y, g.z * km), mo, radius(p))
+		if float(hit[0]) < 0.0: break
+		nl = maxf(0.8, float(hit[0]) * 0.95)
+		p.set(&"lifetime", nl)
+		if gp: (gp.process_material as ParticleProcessMaterial).scale_max *= 0.75; (gp.process_material as ParticleProcessMaterial).scale_min *= 0.75
+		else: cp.scale_amount_max *= 0.75; cp.scale_amount_min *= 0.75
+	if not p.has_meta(&"s383_l0"):
+		p.set_meta(&"s383_l0", life0)
+		stats.clamped += 1; stats.spread += 1
+	clamps.append([String(p.name) + " (spreads under)", p.global_position, life0, nl, lid])
+	if _log: print("[smoke383] %s at %s spreads under %s (%.1f m up): life %.1f -> %.1f s, puffs x%.2f" % [p.name, p.global_position.snapped(Vector3.ONE * 0.1), lid, h, life0, nl, f])
 
 ## FogVolume smoke columns (chaos.gd column()): turn the box so its lean (along its own +x) points downwind
 func _column(fv: FogVolume) -> void:

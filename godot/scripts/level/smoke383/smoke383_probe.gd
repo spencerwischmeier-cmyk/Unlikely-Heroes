@@ -55,7 +55,6 @@ func _report() -> void:
 	for r in rows:
 		var lid := "-" if r.hit[0] < 0.0 else "%.1f/%.1fs %s" % [r.hit[0], r.life, r.hit[2]]
 		var lid_hits: bool = r.hit[0] >= 0.0 and r.hit[0] < r.life * 0.97
-		if lid_hits and r.p is GPUParticles3D and (r.p as GPUParticles3D).amount_ratio <= 0.0: lid = "silenced"; lid_hits = false
 		if lid_hits: n_lid += 1
 		if r.off > 30.0: n_off += 1
 		sum_off += r.off
@@ -64,7 +63,7 @@ func _report() -> void:
 		if r.ex > 0.0 and r.rnd < 0.3: n_loop += 1
 		print("[smoke383p] %-26s %-5s at %-22s off-wind %5.1f deg pull %.2f | lid %-26s | life %.1f | end a %.2f | range %-10s | expl %.2f rand %.2f | %s %s" % [
 			String((r.p as Node).name).left(26), r.kind, str((r.p as Node3D).global_position.snapped(Vector3.ONE * 0.1)), r.off, (r.h as Vector2).length(),
-			lid if (lid_hits or lid == "silenced") else "-", r.life, r.end, r.rng, r.ex, r.rnd, r.owner, "gust" if r.tracked else ""])
+			lid if lid_hits else "-", r.life, r.end, r.rng, r.ex, r.rnd, r.owner, "gust" if r.tracked else ""])
 	var cols := 0; var cols_off := 0
 	for fv in L.find_children("*", "FogVolume", true, false):
 		var sm := (fv as FogVolume).material as ShaderMaterial
