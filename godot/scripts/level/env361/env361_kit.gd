@@ -327,3 +327,120 @@ static func tin(B, W: Wall, a: float, b: float, sx: float, sy: float, col: Color
 	var bs := W.basis(sx, sy, 1.0) * Basis(Vector3(0, 0, 1), roll)
 	B.add("tin_" + col.to_html(false), K.uquad(), tin_mat(col), Transform3D(bs, W.p(a, b, 0.05)))
 	slab(B, W, "tinrivet", paint("rivet", Color(0.25, 0.22, 0.2), 0.5, 0.5), a, b, sx * 0.94, 0.05, 0.02, 0.05)
+
+# ------------------------------------------------------------------ round 2 pieces
+## wooden trellis: two rails, uprights and a diagonal lattice, with a few leaf clusters climbing it
+static func trellis(B, W: Wall, a: float, b0: float, b1: float, ww := 1.6, seed_ := 0) -> void:
+	var rr := RandomNumberGenerator.new(); rr.seed = seed_ + 31
+	var wood := paint("trellis", Color(0.6, 0.45, 0.3), 0.85)
+	var h := b1 - b0
+	for sgn in [-1.0, 1.0]:
+		slab(B, W, "trl_up", wood, a + sgn * ww * 0.5, b0 + h * 0.5, 0.07, h, 0.07, 0.04)
+	for k in 3:
+		slab(B, W, "trl_rail", wood, a, b0 + h * (0.04 + k * 0.46), ww + 0.1, 0.07, 0.07, 0.04)
+	var rows := int(h / 0.45)
+	for i in rows:
+		var y := b0 + 0.3 + i * 0.45
+		if y + 0.4 > b1: break
+		var d1 := W.p(a - ww * 0.5, y, 0.07); var d2 := W.p(a + ww * 0.5, y + 0.4, 0.07)
+		B.add("trl_x", K.ubox(), wood, K.beam_tf(d1, d2, 0.035))
+		var d3 := W.p(a + ww * 0.5, y, 0.07); var d4 := W.p(a - ww * 0.5, y + 0.4, 0.07)
+		B.add("trl_x", K.ubox(), wood, K.beam_tf(d3, d4, 0.035))
+	ivy(B, W, a + rr.randf_range(-0.2, 0.2), b0 + 0.1, b0 + h * rr.randf_range(0.55, 0.9), ww * 0.4, seed_)
+
+## wall-hung planter: bracket, trough, leaves and blooms
+static func planter(B, W: Wall, a: float, b: float, w := 1.0, seed_ := 0) -> void:
+	var rr := RandomNumberGenerator.new(); rr.seed = seed_ + 53
+	var tm := paint("pl_trough", Color(0.55, 0.34, 0.22), 0.85)
+	var br := paint("pl_bracket", Color(0.2, 0.22, 0.24), 0.5, 0.5)
+	for sgn in [-1.0, 1.0]:
+		slab(B, W, "pl_brk", br, a + sgn * w * 0.38, b - 0.2, 0.05, 0.3, 0.22, 0.02)
+	slab(B, W, "pl_box", tm, a, b, w, 0.28, 0.32, 0.02)
+	var n := int(w / 0.16) + 1
+	for i in n:
+		var fa := a + (i - (n - 1) * 0.5) * (w / maxf(n - 1, 1)) * 0.92
+		B.add("pl_leaf", usph(), paint("leaf", Color(0.3, 0.55, 0.24), 0.8), _t(W, fa, b + 0.22, 0.2, 0.36, 0.32, 0.3))
+		var fc: Color = [Color(0.95, 0.4, 0.45), Color(1.0, 0.8, 0.3), Color(0.95, 0.95, 0.9), Color(0.7, 0.45, 0.9)][rr.randi() % 4]
+		B.add("fbloom_%s" % fc.to_html(false), usph(), paint("bloom_" + fc.to_html(false), fc, 0.6), _t(W, fa + rr.randf_range(-0.05, 0.05), b + 0.36, 0.26, 0.16, 0.16, 0.16))
+
+## a ladder-type cable tray along the face with a few cables laid in it and a bracket every 1.5 m
+static func cable_tray(B, W: Wall, b: float, a0: float, a1: float) -> void:
+	var tm := paint("tray", Color(0.74, 0.76, 0.78), 0.5, 0.6)
+	var bk := paint("bracket", Color(0.18, 0.19, 0.21), 0.6, 0.6)
+	var cm := paint("tray_cab", Color(0.1, 0.1, 0.12), 0.4, 0.2)
+	var len_ := a1 - a0; var mid := (a0 + a1) * 0.5
+	slab(B, W, "tray_rail", tm, mid, b + 0.15, len_, 0.05, 0.12, 0.1)
+	slab(B, W, "tray_rail", tm, mid, b - 0.15, len_, 0.05, 0.12, 0.1)
+	var x := a0 + 0.3
+	while x < a1 - 0.1:
+		slab(B, W, "tray_rung", tm, x, b, 0.04, 0.3, 0.05, 0.1)
+		x += 0.4
+	x = a0 + 0.5
+	while x < a1 - 0.3:
+		slab(B, W, "brk", bk, x, b, 0.1, 0.34, 0.1)
+		x += 1.5
+	for k in 3:
+		slab(B, W, "tray_cab", cm, mid, b - 0.09 + k * 0.09, len_ - 0.1, 0.06, 0.06, 0.16)
+
+## an insulator stack on a short arm: ceramic discs on a pin (a cross-arm insulator string stood on the face)
+static func insulator(B, W: Wall, a: float, b: float, n := 4) -> void:
+	var cm := paint("insul_c", Color(0.95, 0.92, 0.82), 0.4, 0.1)
+	var br := paint("insul_pin", Color(0.2, 0.22, 0.24), 0.5, 0.5)
+	slab(B, W, "insul_arm", br, a, b, 0.08, 0.08, 0.5, 0.02)
+	for i in n:
+		var c := 0.14 + i * 0.1
+		B.add("insul_disc", ucyl(), cm, Transform3D(Basis(W.u * 0.4, W.n * 0.07, -Vector3.UP * 0.4), W.p(a, b, c)))
+
+## a conduit run: pipe with clamps and small junction boxes along it
+static func conduit(B, W: Wall, b: float, a0: float, a1: float) -> void:
+	pipe_h(B, W, b, a0, a1, 0.05, paint("conduit", Color(0.92, 0.82, 0.5), 0.45, 0.4))
+	var jm := paint("junction", Color(0.4, 0.44, 0.48), 0.5, 0.4)
+	var x := a0 + (a1 - a0) * 0.3
+	while x < a1 - 0.5:
+		slab(B, W, "junction", jm, x, b, 0.2, 0.2, 0.12, 0.05)
+		x += (a1 - a0) * 0.4
+
+## a floodlight housing: dark lens in a hooded box on a bracket; no light, only a faint cold lens
+static func floodlight(B, W: Wall, a: float, b: float) -> void:
+	var hm := paint("flood_h", Color(0.3, 0.33, 0.36), 0.5, 0.5)
+	var br := paint("pl_bracket", Color(0.2, 0.22, 0.24), 0.5, 0.5)
+	slab(B, W, "flood_arm", br, a, b - 0.12, 0.06, 0.06, 0.5, 0.02)
+	slab(B, W, "flood_box", hm, a, b, 0.7, 0.5, 0.3, 0.46)
+	slab(B, W, "flood_hood", hm, a, b + 0.3, 0.76, 0.05, 0.4, 0.46)
+	quad(B, W, "flood_lens", paint("flood_l", Color(0.16, 0.2, 0.24), 0.2, 0.3), a, b, 0.58, 0.38, 0.765)
+
+## a canvas tarp lashed over a face: pleated sheet (alternating shade per fold), hem and rope ties along the top
+static func tarp(B, W: Wall, a: float, b0: float, b1: float, ww: float, col: Color, seed_ := 0) -> void:
+	var rr := RandomNumberGenerator.new(); rr.seed = seed_ + 71
+	var cols := maxi(int(ww / 0.55), 3)
+	var cw: float = ww / cols
+	for i in cols:
+		var t := (float(i) + 0.5) / cols
+		var aa := a + (t - 0.5) * ww
+		var shade := 0.86 if i % 2 == 0 else 1.06
+		var c := Color(col.r * shade, col.g * shade, col.b * shade)
+		var sag := sin(t * PI) * 0.05
+		var out := 0.06 + (0.035 if i % 2 == 0 else 0.0) + sag
+		slab(B, W, "tarp_" + c.to_html(false), paint("tarp_" + c.to_html(false), c, 0.95), aa, (b0 + b1) * 0.5, cw * 1.02, b1 - b0, out, 0.0)
+	var hem := col.darkened(0.3)
+	slab(B, W, "tarp_hem", paint("tarp_hem", hem, 0.95), a, b0 + 0.05, ww, 0.1, 0.11, 0.0)
+	var rp := paint("tarp_rope", Color(0.72, 0.64, 0.44), 0.9)
+	slab(B, W, "tarp_rope", rp, a, b1 - 0.04, ww, 0.04, 0.12, 0.0)
+	for i in cols + 1:
+		var aa := a + (float(i) / cols - 0.5) * ww
+		slab(B, W, "tarp_tie", rp, aa, b1 - 0.22, 0.04, 0.3, 0.04, 0.09)
+
+## a hanging vine: a thin stem with alternating leaves down its length (reads as a trailing strand, not a blob)
+static func vine_drip(B, W: Wall, a: float, b0: float, b1: float, seed_ := 0) -> void:
+	var rr := RandomNumberGenerator.new(); rr.seed = seed_ + 5
+	var st := paint("vine_stem", Color(0.2, 0.34, 0.16), 0.9)
+	slab(B, W, "vine_stem", st, a, (b0 + b1) * 0.5, 0.035, b1 - b0, 0.035, 0.05)
+	var greens := [Color(0.2, 0.46, 0.2), Color(0.28, 0.56, 0.24), Color(0.36, 0.62, 0.28)]
+	var y := b1 - 0.08
+	var side := 1.0
+	while y > b0:
+		var g: Color = greens[rr.randi() % 3]
+		var sz := rr.randf_range(0.13, 0.2)
+		B.add("vine_leaf_" + g.to_html(false), usph(), paint("ivy_" + g.to_html(false), g, 0.85), _t(W, a + side * 0.08, y, 0.09, sz * 1.3, sz, 0.05))
+		side = -side
+		y -= rr.randf_range(0.1, 0.16)

@@ -133,3 +133,102 @@ static func steam_at(host: Node3D, pts: Array) -> void:
 		s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		s.visibility_range_end = 70.0
 		host.add_child(s); s.position = p
+
+# ------------------------------------------------------------------ round 2: deck-edge faces
+## The outward faces of an island's deck slab (about 1.2 m deep, found by rays: they sit exactly on the island rectangle) take
+## dressing that hangs under the lip, clear of the play surface. `edges()` walks each island side in 0.8 m cells and only keeps
+## the stretches where nothing is attached to the face (no bridge, post or neighbouring deck within 1.6 m out), trimmed 0.9 m
+## from the corners, so nothing can clip a connection. `names` are keys of L.islands (final coordinates).
+const FACE_H := 1.1
+const EDGE_DROP := 1.15     # the face's bottom is this far under the deck top
+
+static func _cell_free(sp: PhysicsDirectSpaceState3D, p: Vector3, n: Vector3, y: float) -> bool:
+	for dy in [-0.9, -0.5, -0.1]:
+		var o := Vector3(p.x, y + dy, p.z) + n * 0.12
+		var q := PhysicsRayQueryParameters3D.create(o, o + n * 1.6); q.collision_mask = 0xFFFFF
+		if not sp.intersect_ray(q).is_empty(): return false
+	return true
+
+static func edge_faces(L, names: Array, min_len := 2.4) -> Array:
+	var out: Array = []
+	var sp: PhysicsDirectSpaceState3D = (L as Node).get_world_3d().direct_space_state
+	for nm in names:
+		if not L.islands.has(nm): continue
+		var rc: Rect2 = L.islands[nm]
+		var y: float = float(L.heights.get(nm, 0.0))
+		# side: [start point, direction along, normal, length]
+		var sides := [
+			[Vector2(rc.position.x, rc.position.y), Vector2(0, 1), Vector2(-1, 0), rc.size.y],
+			[Vector2(rc.end.x, rc.position.y), Vector2(0, 1), Vector2(1, 0), rc.size.y],
+			[Vector2(rc.position.x, rc.position.y), Vector2(1, 0), Vector2(0, -1), rc.size.x],
+			[Vector2(rc.position.x, rc.end.y), Vector2(1, 0), Vector2(0, 1), rc.size.x]]
+		for s in sides:
+			var st: Vector2 = s[0]; var dr: Vector2 = s[1]; var nr: Vector2 = s[2]; var ln: float = s[3]
+			var n3 := Vector3(nr.x, 0, nr.y)
+			var ts: Array = []
+			var t := 0.9
+			while t <= ln - 0.9 + 0.001:
+				var c0 := st + dr * t
+				ts.append([t, _cell_free(sp, Vector3(c0.x, 0, c0.y), n3, y)])
+				t += 0.8
+			var i := 0
+			while i < ts.size():
+				if not ts[i][1]: i += 1; continue
+				var j := i
+				while j + 1 < ts.size() and ts[j + 1][1]: j += 1
+				var t0: float = ts[i][0] - 0.2; var t1: float = ts[j][0] + 0.2
+				if t1 - t0 >= min_len:
+					var m := st + dr * ((t0 + t1) * 0.5)
+					out.append([Vector3(m.x, y - EDGE_DROP, m.y), n3, t1 - t0, nm])
+				i = j + 1
+	return out
+
+static func edges(L, B, names: Array, style: String, seed_ := 1, min_len := 2.4) -> void:
+	var i := 0
+	for f in edge_faces(L, names, min_len):
+		i += 1
+		var W = Kit.Wall.new(f[0], f[1], f[2], FACE_H, seed_ + i * 13)
+		match style:
+			"garden": _e_garden(B, W)
+			"mast": _e_mast(B, W)
+			"junk": _e_junk(B, W)
+			"yard": _e_yard(B, W)
+
+static func _e_garden(B, W) -> void:
+	var r: RandomNumberGenerator = W.rng
+	var n := maxi(int(W.w / 2.1), 1)
+	for k in n:
+		var a: float = -W.w * 0.5 + W.w * (k + 0.5) / n
+		if k % 2 == 0: Kit.planter(B, W, a, 0.5, minf(1.5, W.w / n - 0.4), r.randi())
+		else:
+			Kit.vine_drip(B, W, a - 0.35, -0.8, FACE_H - 0.05, r.randi())
+			Kit.vine_drip(B, W, a + 0.3, -0.5, FACE_H - 0.05, r.randi())
+
+static func _e_mast(B, W) -> void:
+	var r: RandomNumberGenerator = W.rng
+	Kit.cable_tray(B, W, 0.62, -W.w * 0.5 + 0.4, W.w * 0.5 - 0.4)
+	Kit.conduit(B, W, 0.2, -W.w * 0.5 + 0.4, W.w * 0.5 - 0.4)
+	var x: float = -W.w * 0.5 + 1.2 + r.randf() * 0.8
+	while x < W.w * 0.5 - 0.8:
+		Kit.insulator(B, W, x, 0.94, 3)
+		x += 2.6 + r.randf() * 1.2
+
+static func _e_junk(B, W) -> void:
+	var r: RandomNumberGenerator = W.rng
+	var tcols := [Color(0.34, 0.45, 0.5), Color(0.55, 0.42, 0.26), Color(0.42, 0.5, 0.36), Color(0.5, 0.3, 0.26)]
+	var x: float = -W.w * 0.5 + 0.3
+	while x < W.w * 0.5 - 1.2:
+		var seg := minf(r.randf_range(2.2, 3.6), W.w * 0.5 - 0.3 - x)
+		if seg < 1.6: break
+		match r.randi() % 3:
+			0, 1: Kit.tarp(B, W, x + seg * 0.5, 0.0, FACE_H - 0.05, seg - 0.1, tcols[r.randi() % tcols.size()], r.randi())
+			2: Kit.conduit(B, W, 0.45, x + 0.1, x + seg - 0.1)
+		x += seg + 0.35
+
+static func _e_yard(B, W) -> void:
+	var r: RandomNumberGenerator = W.rng
+	Kit.conduit(B, W, 0.2, -W.w * 0.5 + 0.4, W.w * 0.5 - 0.4)
+	var x: float = -W.w * 0.5 + 1.4 + r.randf() * 1.2
+	while x < W.w * 0.5 - 1.0:
+		Kit.floodlight(B, W, x, 0.62)
+		x += 4.8 + r.randf() * 2.0

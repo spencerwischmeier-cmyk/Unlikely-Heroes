@@ -8,4 +8,5 @@ const WALLS := [
 ]
 
 static func build(L, B, host: Node3D) -> void:
+	Walls.edges(L, B, ["mast_landing", "gallery", "mast_cable_station", "mast_terminal", "mast_pylon"], "mast", 28)
 	Walls.steam_at(host, Walls.build(B, WALLS))
