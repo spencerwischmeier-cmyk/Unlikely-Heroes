@@ -443,7 +443,7 @@ func update(dt: float, p) -> void:
 		_yaw_rate = lerpf(_yaw_rate, angle_difference(_yaw_prev, yaw) / dt, 1.0 - exp(-12.0 * dt))
 	_yaw_prev = yaw
 
-	shoulder = lerpf(shoulder, preload("res://scripts/level/body414/body414.gd").to(0.95 if p.aim_hold > 0.0 else 0.55), 1.0 - exp(-5.0 * dt))   # body414: nudge while his body hides the target
+	shoulder = lerpf(shoulder, 0.95 if p.aim_hold > 0.0 else 0.55, 1.0 - exp(-5.0 * dt))
 	# follow the body as drawn: a rail catch snaps him sideways and eases the model over (vis_off); track that
 	var pos: Vector3 = p.global_position + (Vector3(p.vis_off.x, 0, p.vis_off.z) if not no_cam_moves else Vector3.ZERO)
 	var foot := pos.y

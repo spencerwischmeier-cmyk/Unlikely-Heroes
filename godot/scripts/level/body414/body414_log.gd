@@ -11,8 +11,7 @@ extends Node
 ##   ret   1 = the crosshair itself is on Vesk
 ##   boom  lens to Vesk's head (m); pitch the view's pitch (deg, + up); ctx: close (boom < 2.6 m), up / down (pitch
 ##         past +-20 deg), ride, ledge, aim (aim held)
-##   fix   body414's own nudge / fade at that moment (on runs)
-##   dc    body414's own cover test on the target (of 9 points; its disc model, so OFF runs show what it would see)
+##   fix   body414's close-lens fade at that moment (on runs)
 ##   ta    the target's angle off the crosshair (deg)
 ##   td    the target's distance from Vesk (m; -1 none)
 ##   lens  a drawn mesh (not Vesk) crossing the first 0.6 m in front of the lens, by node path (the beta-55 "board fills
@@ -126,19 +125,12 @@ func _process(_dt: float) -> void:
 	var ln := _lens(cam, pl)
 	if ln != "": _sum("lens_block", 1)
 	var ta := rad_to_deg(tbest) if tgt else -1.0
-	var dc := -1
-	if tgt:
-		if disc == null:
-			disc = preload("res://scripts/level/body414/body414.gd").new(); disc.bind(pl)
-		var live = get_parent().get_node_or_null("Body414")
-		if live: disc._fmin = live._fmin; disc._fmax = live._fmax
-		disc.discs_now(cam); dc = disc.count(tgt)
 	var td: float = (tgt as Node3D).global_position.distance_to(pl.global_position) if tgt else -1.0
-	rows.append("%.1f\t%s\t%.2f\t%.2f\t%d\t%s\t%.2f\t%.0f\t%s\t%s\t%s\t%.1f\t%.1f\t%d" % [t, _kind(tgt), tcov, acov, 1 if ret else 0, _kind(att), boom, pitch, ",".join(ctx), fx, ln, td, ta, dc])
+	rows.append("%.1f\t%s\t%.2f\t%.2f\t%d\t%s\t%.2f\t%.0f\t%s\t%s\t%s\t%.1f\t%.1f" % [t, _kind(tgt), tcov, acov, 1 if ret else 0, _kind(att), boom, pitch, ",".join(ctx), fx, ln, td, ta])
 	_sum("ticks", 1)
 	if shots != "" and ret and not _shot_ret: _shot_ret = true; _save("ret")
 	if shots != "" and tcov >= 0.25 and td >= 2.5 and _shot_cov < 2: _shot_cov += 1; _save("cov%d" % _shot_cov)
-	if shots != "": _shoot(fx.contains("*") or (fixn == null and dc >= 4 and td >= 2.5 and ta <= 8.0 and boom > 1.8))
+	if shots != "": _shoot(boom < 1.6)
 	if tgt:
 		_sum("tgt_ticks", 1)
 		if tcov >= 0.25: _sum("tgt_cov25", 1)
@@ -149,7 +141,6 @@ func _process(_dt: float) -> void:
 	if ret: _sum("ret_on_vesk", 1)
 	if t - float(sums.get("_w", 0.0)) > 5.0: sums["_w"] = t; _write()
 
-var disc = null    # a body414 kept out of the tree: its cover test, for the dc column
 var tris := {}   # mesh instance id -> TriangleMesh (logger only)
 func _lens(cam: Camera3D, pl: Node) -> String:
 	var a := cam.global_position
@@ -170,8 +161,8 @@ func _lens(cam: Camera3D, pl: Node) -> String:
 		hit.append(p.substr(maxi(0, p.length() - 70)))
 	return ";".join(hit)
 
-## `--body414-shots=<dir>` (xvfb): a frame when the target first goes behind him (on runs: when body414 starts its slide;
-## off runs: when its test would), and one 1 s later; up to 4 such moments.
+## `--body414-shots=<dir>` (xvfb): a frame when the lens is first pushed in close (boom < 1.6 m), and one 1 s later; up to 4
+## such moments; plus the first crosshair-on-Vesk and two target-behind-Vesk frames, each with a _check copy (overlay).
 var shots := ""
 var _last_rect := Rect2()
 var _shot_ret := false
@@ -221,14 +212,12 @@ func _rect(cam: Camera3D, b: Node) -> Rect2:
 	var r: Rect2 = sil.screen_rect(meshes[id])
 	return r.grow_individual(-r.size.x * 0.2, -r.size.y * 0.2, -r.size.x * 0.2, -r.size.y * 0.2)   # its middle 60 %: box corners aren't bot
 
-func _exit_tree() -> void:
-	_write()
-	if disc: disc.free()
+func _exit_tree() -> void: _write()
 
 func _write() -> void:
 	var f := FileAccess.open(out, FileAccess.WRITE)
 	if f == null: return
-	var s := "t\ttgt\ttcov\tacov\tret\tatt\tboom\tpitch\tctx\tfix\tlens\ttd\tta\tdc\n" + "\n".join(rows) + "\n"
+	var s := "t\ttgt\ttcov\tacov\tret\tatt\tboom\tpitch\tctx\tfix\tlens\ttd\tta\n" + "\n".join(rows) + "\n"
 	for k in sums: if not str(k).begins_with("_"): s += "#sum\t%s\t%d\n" % [k, sums[k]]
 	s += "#cost\tlog_us_avg\t%.0f\n#cost\tfix_us_avg\t%.1f\n#tag\t%s\n" % [float(cost_us) / maxi(cost_n, 1), float(fix_us) / maxi(fix_n, 1), tag]
 	f.store_string(s)
