@@ -779,7 +779,7 @@ func _respawn(p: Dictionary, pp: Vector3) -> void:
 func _barks(dt: float, pp: Vector3) -> void:
 	bark_t -= dt
 	if bark_t > 0.0 or bark_player.playing: return
-	if Game.input_locked: return
+	if Game.input_locked or preload("res://scripts/level/walla376/walla376.gd").hush_barks(self): return   # walla376: no panic barks once calm
 	# a story line is playing: stay quiet under it
 	if Snd.get("voice_player") and Snd.voice_player and Snd.voice_player.playing:
 		bark_t = 1.5; return

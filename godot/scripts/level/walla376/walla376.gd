@@ -1,0 +1,305 @@
+extends Node
+## walla376 (H176, 2026-12-14): crowd voices match the crowd you see. `--no-walla376` = off.
+## See /mnt/project-files/manager/walla376/report.md.
+##   panic beds  panic.gd's five fixed crowd loops (plaza, Pier A, berth, terrace, gardens) follow the live crowd: each
+##               one's level comes from the panicking people within R m of its spot (full at FULL weighted people, so a
+##               packed plaza stays as frantic as before; one or two people are ~13 dB down; nobody = silence), it drifts
+##               toward where they are (at most DRIFT m from its spot), and it fades out once the Crane Bot is down
+##   calm beds   calm chatter loops (plaza chatter, terrace market, fish market) follow the calm people near them (freed
+##               citizens, the life48-family townsfolk, everyone once the Crane Bot is down) the same way; panicking
+##               people don't chat
+##   yard cheers yard_life's cheers come from the fans' middle, quieter for a few, not at all with no fans there
+##   one-shots   a citizen's bark, gasp, whoa, cheer or thank-you stays on that person while it plays (people run: the
+##               voice used to stay where it started), and no panic barks once the Crane Bot is down (crowd.gd hook)
+## Writes volume_db on top of whatever the owner last set (an owner's own change becomes the new base). Existing
+## sounds only. Cost: one pass over the crowd's people at 4 Hz (2 Hz on phones/web) and a few players moved a frame.
+const L376 := preload("res://scripts/level/walla376/walla376_log.gd")
+const Device := preload("res://scripts/device.gd")
+static var ON := not OS.get_cmdline_user_args().has("--no-walla376")
+static var inst: Node = null
+const DBG := false
+
+const R := 24.0
+const FULL := 6.0
+const FULL_P := 4.5           # panicking weight that makes a full panic bed (10+ people near Vesk land here: unchanged)
+const DRIFT := 12.0
+const EMPTY_DIP := -24.0      # calm chatter with no calm people near
+const PANIC_BEDS := ["panic_crowd_loop", "panic_crowd_near_loop"]
+const CALM_BEDS := ["plaza_crowd", "terrace_market", "docks_fish_market"]   # (mk_market_bed has no voices: left alone)
+const WALLA := ["crowd_walla_panic", "crowd_walla_cheer"]   # crowd_audio's walla at the people near Vesk
+
+var crowd: Node = null
+var panic: Node = null
+var beds := {}                # player -> {home, base, last, off, kind}
+var follows := {}             # player -> person dict (while it plays that person's line)
+var was := {}                 # one-shot player -> stream
+var tick := 0.0
+var scan := 2.0
+var scans := 0
+var lite := Device.lite()
+var stats := {beds = 0, follows = 0}
+
+static func usable() -> bool:
+	return ON
+
+## crowd.gd: no panic barks once the crowd is calm (the Crane Bot is down)
+static func hush_barks(c: Node) -> bool:
+	return ON and c.get("calm") == true
+
+func _ready() -> void:
+	inst = self
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	get_tree().node_added.connect(_on_added)   # beds made when an area wakes (plaza chatter at ~40 s) are caught as made
+	process_priority = 400     # after the owners (crowd_audio writes its walla level every frame), so our level is the one mixed
+
+func _exit_tree() -> void:
+	if inst == self: inst = null
+	if get_tree().node_added.is_connected(_on_added): get_tree().node_added.disconnect(_on_added)
+	if L376.wanted(): print("[walla376] cost %.1f us/frame over %d frames, %s" % [float(cost_us) / maxf(1.0, frames), frames, stats])
+
+func _find() -> void:
+	if Game.level == null or not is_instance_valid(Game.level): return
+	if crowd == null or not is_instance_valid(crowd): crowd = Game.level.find_child("Crowd", true, false)
+	if panic == null or not is_instance_valid(panic): panic = Game.level.find_child("Panic", true, false)
+	var all: Array = Game.level.find_children("*", "AudioStreamPlayer3D", true, false) + Game.level.find_children("*", "AudioStreamPlayer", true, false)
+	if Game.main:
+		for nm in ["CrowdAudio", "AudioSpace"]:     # the walla; the fish market's stall beds (audio_space.gd)
+			var o := Game.main.get_node_or_null(nm)
+			if o: all.append_array(o.find_children("*", "AudioStreamPlayer3D", true, false))
+	_add(all)
+
+## register crowd beds among these players (skips known ones)
+func _add(all: Array) -> void:
+	for p in all:
+		if beds.has(p) or not is_instance_valid(p): continue
+		var n := L376.name_of(p.stream)
+		var kind := "panic" if n in PANIC_BEDS else ("calm" if n in CALM_BEDS else ("walla" if n in WALLA else ""))
+		if kind == "": continue
+		beds[p] = {home = (p as Node3D).global_position if p is Node3D else Vector3.INF, base = p.volume_db, last = p.volume_db, off = 0.0, want = 0.0, kind = kind, fresh = true, ready = false}
+		stats.beds += 1
+		if L376.wanted(): print("[walla376] %s bed %s found at %.1f s" % [kind, n, Time.get_ticks_msec() / 1000.0])
+
+## ambient_emitters (snd50) hands its pooled players from bed to bed (its "murmur_plaza" beds play plaza_crowd):
+## follow each one's current stream (a new bed = a new home and a fresh level; a non-crowd bed = let go)
+var _ae: Node = null
+var _ae_stream := {}
+func _pooled() -> void:
+	if (_ae == null or not is_instance_valid(_ae)) and Game.level and is_instance_valid(Game.level): _ae = Game.level.get_node_or_null("AmbientEmitters")
+	if _ae == null or _ae.get("pool") == null: return
+	for p in _ae.pool:
+		if not is_instance_valid(p) or _ae_stream.get(p) == p.stream: continue
+		_ae_stream[p] = p.stream
+		beds.erase(p)
+		_add([p])
+
+var _late: Array = []
+var _ticks := 0
+func _on_added(n: Node) -> void:
+	if n is AudioStreamPlayer3D or n is AudioStreamPlayer: _late.append(n)
+
+var cost_us := 0
+var frames := 0
+func _process(dt: float) -> void:
+	if not ON: return
+	var t0 := Time.get_ticks_usec()
+	_step(dt)
+	cost_us += Time.get_ticks_usec() - t0; frames += 1
+
+func _step(dt: float) -> void:
+	# the beds are made while the level builds and its areas wake: look a few times (2-60 s in), then never again (a
+	# whole-level search; the late walla is caught on its own)
+	scan -= dt
+	if scan <= 0.0 and scans < 8:
+		scans += 1; scan = [2.0, 3.0, 5.0, 10.0, 10.0, 15.0, 15.0, 1e9][scans - 1]
+		_find()
+	if not _late.is_empty() and crowd != null:   # looked at a frame later (their stream is set by then)
+		var l := _late; _late = []; _add(l)
+	_follow()
+	_slow += 1
+	_pool_cheers()
+	if _slow % 3 == 0: _yard()   # (cost: the yard's few players, caught within 3 frames)
+	_apply(dt)
+	tick -= dt
+	if tick > 0.0: return
+	var step := 0.5 if lite else 0.25
+	tick = step
+	if crowd == null or not is_instance_valid(crowd) or crowd.get("people") == null: return
+	# crowd_audio makes its two walla players when the crowd is first heard, often after the level scans are done
+	if (_ca == null or not is_instance_valid(_ca)) and Game.main: _ca = Game.main.get_node_or_null("CrowdAudio")
+	if _ca and is_instance_valid(_ca) and _ca.get("walla") is Dictionary and _ca.walla.size() > _walla_seen:
+		_walla_seen = _ca.walla.size(); _add(_ca.walla.values())
+	_pooled()
+	var calm: bool = crowd.get("calm") == true
+	var town := L376.town_people()     # calm townsfolk (life48 family): count for the chatter, never for the panic
+	_ticks += 1
+	var cam := get_viewport().get_camera_3d()
+	var lis: Vector3 = cam.global_position if cam else Vector3.ZERO
+	for b in beds.keys():
+		if not is_instance_valid(b): beds.erase(b); continue
+		var e: Dictionary = beds[b]
+		# (cost) a bed out of earshot is looked at every 8th tick: 2 s at 4 Hz, still well before Vesk can get there
+		if b is AudioStreamPlayer3D and e.ready and _ticks % 8 != 0 and (b as Node3D).global_position.distance_to(lis) > (b as AudioStreamPlayer3D).max_distance + 20.0: continue
+		var home: Vector3 = e.home
+		# the walla sits at the middle of the people near Vesk, and a panic bed drifts toward its people: both are judged
+		# where they are now (a drifted bed judged at its spot lost the people it had followed)
+		if e.kind != "calm": home = (b as Node3D).global_position
+		var w := 0.0; var wp := 0.0; var c := Vector3.ZERO
+		var n12 := 0; var p12 := 0
+		for p in crowd.people:
+			if not p.get("active", true) or p.state == "gone": continue
+			var d: float = (p.pos as Vector3).distance_to(home)
+			if d < 12.0:
+				n12 += 1
+				if not calm and not p.get("lib", false): p12 += 1
+			if d > R: continue
+			var k := 1.0 - d / R
+			w += k
+			if not calm and not p.get("lib", false): wp += k; c += (p.pos as Vector3) * k
+		var wcr := w     # crowd people only (townsfolk stand calm through a panic: the place's state is the crowd's)
+		var t12 := 0
+		for q in town:
+			var d2: float = (q as Vector3).distance_to(home)
+			if d2 < R: w += 1.0 - d2 / R
+			if d2 < 12.0: t12 += 1
+		# a few people make a few voices: the panic bed goes with the square of the share of a full crowd (FULL_P weighted
+		# panicking people), so a full crowd is unchanged (a packed panic stays as frantic as it was) and one or two
+		# people are ~13 dB down; the chatter beds go with the calm people (to the power 1.5 of FULL, times the calm
+		# share: panicking people don't chat)
+		var want := 0.0
+		if e.kind == "panic":
+			var k2 := clampf(wp / FULL_P, 0.0, 1.0)
+			want = -60.0 if calm or k2 < 0.03 else maxf(-60.0, 2.0 * linear_to_db(k2))
+			if wp > 0.05:
+				var to := c / wp; to.y = e.home.y
+				var off: Vector3 = to - e.home
+				if off.length() > DRIFT: off = off.normalized() * DRIFT
+				(b as Node3D).global_position = (b as Node3D).global_position.lerp(e.home + off, 1.0 - exp(-1.5 * step))
+		elif e.kind == "walla":
+			# crowd_audio already scales it by the people within 20 m of Vesk and crossfades panic/cheer slowly (5 s) by
+			# how many are freed; here it is judged at the walla itself. Panic walla: the panicking people within 12 m
+			# (3+ = unchanged, 2 = -6 dB, 1 = -12 dB, 0 = gone). Cheer walla: the freed / calm ones, townsfolk only where
+			# the crowd there is not panicking (4+ = unchanged, 1-3 = -30..-22 dB), and nothing where the place panics
+			var panicking := p12 > n12 - p12     # the place: most of the crowd there still panics
+			if L376.name_of(b.stream) == "crowd_walla_panic":
+				want = [-40.0, -12.0, -6.0][p12] if p12 < 3 else 0.0
+				if n12 - p12 >= 3 * p12: want = -40.0     # three quarters or more freed / calm there: no panic walla
+			else:
+				var c12 := n12 - p12 + (0 if panicking else t12)
+				want = -40.0 if panicking or c12 == 0 else ([-40.0, -30.0, -26.0, -22.0][c12] if c12 < 4 else 0.0)
+		else:
+			# times the calm share of the crowd there (townsfolk left out of the share: a panicking place stays one)
+			var kc := clampf((w - wp) / FULL, 0.0, 1.0) * (1.0 - wp / maxf(wcr, 0.01))
+			if p12 > n12 - p12: kc = 0.0     # the crowd right at the chatter (12 m) mostly panics: no chatter
+			want = EMPTY_DIP if kc < 0.05 else maxf(EMPTY_DIP, 1.5 * linear_to_db(kc))
+		e.want = want; e.ready = true
+		if DBG and e.kind == "walla": print("[w376dbg] %.1f %s n12 %d p12 %d t12 %d want %.0f off %.1f vol %.1f calm %s" % [Time.get_ticks_msec() / 1000.0, L376.name_of(b.stream), n12, p12, t12, want, e.off, b.volume_db, calm])
+
+## every frame: move each bed's offset toward its target (up 12 dB/s, down 6 dB/s) on top of its owner's level (an owner
+## that wrote its own level since our last write sets the new base)
+func _apply(dt: float) -> void:
+	for b in beds:
+		if not is_instance_valid(b): continue
+		var e: Dictionary = beds[b]
+		if not is_equal_approx(b.volume_db, e.last): e.base = b.volume_db
+		if e.fresh and e.ready: e.off = e.want; e.fresh = false   # a bed found late starts at its level (no fade in from full)
+		var o: float = e.off
+		# (the walla follows people who come and go within seconds: it moves 30 dB/s both ways)
+		var rate: float = 30.0 if e.kind == "walla" else (12.0 if e.want > o else 6.0)
+		e.off = move_toward(o, e.want, rate * dt)
+		e.last = e.base + e.off
+		b.volume_db = e.last
+
+## one-shot citizen voices stay on their person
+func _follow() -> void:
+	if crowd == null or not is_instance_valid(crowd): return
+	var ps: Array = []
+	var bp = crowd.get("bark_player")
+	if bp: ps.append(bp)
+	if (_ca == null or not is_instance_valid(_ca)) and Game.main: _ca = Game.main.get_node_or_null("CrowdAudio")
+	if (_lib == null or not is_instance_valid(_lib)) and Game.main: _lib = Game.main.get_node_or_null("Liberation")
+	if _ca and is_instance_valid(_ca) and _ca.get("players") != null: ps.append_array(_ca.players)
+	if _lib and is_instance_valid(_lib) and _lib.get("voice") != null: ps.append(_lib.voice)
+	for p in ps:
+		var q := p as AudioStreamPlayer3D
+		if not is_instance_valid(q): continue
+		if not q.playing or q.stream == null:
+			follows.erase(q); was.erase(q); continue
+		if was.get(q) != q.stream:
+			was[q] = q.stream
+			# the speaker: the person closest to where the line was started (it is started at their head)
+			var best = null; var bd := 2.5
+			for pp in crowd.people:
+				var d: float = ((pp.pos as Vector3) + Vector3(0, 1.5, 0)).distance_to(q.global_position)
+				if d < bd: bd = d; best = pp
+			if best != null: follows[q] = best; stats.follows += 1
+			else: follows.erase(q)
+		var who = follows.get(q)
+		if who != null and who.state != "gone": q.global_position = (who.pos as Vector3) + Vector3(0, 1.5, 0)
+var _ca: Node = null
+var _walla_seen := 0
+var _lib: Node = null
+var _yl: Node = null
+var _yl_look := 0.0
+
+## event78's "nearby citizens hop and wave" plays the crowd cheer walla as a one-shot (Snd.at) for the up to four
+## people it sets hopping: it comes from the nearest of them, a few voices for a few people (1 = -12 dB, 2 = -9,
+## 3 = -6, 4 = -4), and not at all when nobody there hops
+var _pool_was := {}
+var _pool_on := {}
+var _slow := 0
+func _pool_cheers() -> void:
+	if crowd == null or not is_instance_valid(crowd): return
+	for q in Snd.pool3:
+		if not is_instance_valid(q) or not q.playing or q.stream == null:
+			_pool_was.erase(q); _pool_on.erase(q); continue
+		if _pool_was.get(q) == q.stream:
+			var who = _pool_on.get(q)    # it stays on that person while it plays
+			if who != null and who.state != "gone": q.global_position = (who.pos as Vector3) + Vector3(0, 1.5, 0)
+			continue
+		_pool_was[q] = q.stream
+		if L376.name_of(q.stream) != "crowd_walla_cheer": continue
+		var at: Vector3 = q.global_position
+		var best = null; var bd := 1e9; var n := 0
+		for p in crowd.people:
+			var d: float = (p.pos as Vector3).distance_to(at)
+			if p.get("state") == "react" and d < 18.0 and p.get("node") and is_instance_valid(p.node) and p.node.visible:
+				n += 1
+				if d < bd: bd = d; best = p
+		if best == null: q.stop(); stats.pool_hush = int(stats.get("pool_hush", 0)) + 1; continue   # nobody there to cheer
+		q.global_position = (best.pos as Vector3) + Vector3(0, 1.5, 0)    # on the nearest one hopping
+		_pool_on[q] = best
+		q.volume_db += [-12.0, -9.0, -6.0, -4.0][mini(n, 4) - 1]
+		stats.pool_cheers = int(stats.get("pool_cheers", 0)) + 1
+
+## the yard's cheers (boss start/end, pen release) were played at fixed spots: they now come from the fans who are
+## there to cheer (their middle), quieter when only a few, and not at all when no fan is within 25 m of the spot
+func _yard() -> void:
+	if _yl == null or not is_instance_valid(_yl):
+		_yl_look -= get_process_delta_time()
+		if _yl_look > 0.0 or Game.level == null or not is_instance_valid(Game.level): return
+		_yl_look = 1.0
+		_yl = Game.level.find_child("YardLife", true, false)
+		if _yl == null: return
+	var sp = _yl.get("sfx_players")
+	if sp == null: return
+	for q in sp:
+		if not is_instance_valid(q) or not q.playing or q.stream == null:
+			was.erase(q); continue
+		if was.get(q) == q.stream: continue
+		was[q] = q.stream
+		if L376.name_of(q.stream) != "yard_cheer": continue
+		var c := Vector3.ZERO; var n := 0
+		var who: Array = _yl.fans.map(func(f): return f.get("node"))
+		if _yl.get("pen_open") == true and _yl.get("pen_bots") != null: who.append_array(_yl.pen_bots)   # hopping out now
+		for fn in who:
+			if fn == null or not is_instance_valid(fn) or not fn.is_visible_in_tree(): continue
+			var fp: Vector3 = fn.global_position
+			if fp.distance_to(q.global_position) > 25.0: continue
+			c += fp; n += 1
+		var from: Vector3 = q.global_position
+		if n == 0: q.stop(); stats.yard_hush = int(stats.get("yard_hush", 0)) + 1
+		else:
+			q.global_position = c / n + Vector3(0, 1.5, 0)
+			if n < 4: q.volume_db -= 6.0
+			stats.yard_moved = int(stats.get("yard_moved", 0)) + 1
+		if L376.wanted(): print("[walla376] yard_cheer from %s: %d fans within 25 m -> %s" % [from.snapped(Vector3.ONE * 0.1), n, "stopped" if n == 0 else "at %s" % q.global_position.snapped(Vector3.ONE * 0.1)])

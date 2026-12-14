@@ -24,8 +24,11 @@ static var H352_ON := not OS.get_cmdline_user_args().has("--no-hinge352")
 const DOWN_S := 0.45      # hinge352: the fall's length
 var down_t := -1.0; var down_from := 0.0; var landed := false
 
+var side_done := false
 func _physics_process(dt: float) -> void:
 	age += dt
+	if not side_done and age > 0.3 and H352_ON:     # hinge352 (beta pass 50): arm beside its post, clear of the railing
+		side_done = true; preload("res://scripts/level/hinge352/hinge352.gd").side_mount(self)
 	var locked: bool
 	if mover: locked = lift_pos().distance_to(dock) > open_r
 	elif level == null or rail < 0 or rail >= level.rails.size(): return
