@@ -28,6 +28,9 @@ var l107: Node = null
 var sort_t := 0.0
 var near: Array = []       # life107 records within NEAR, nearest first
 var st := {}               # record id -> {hy, hp, away, t}
+var calmed := {}           # life107_mod -> frame last held: its clip's head motion is (or was) eased toward rest
+const CALM := 1.0
+const CALM_IDLE := 0.7
 var stats := {sorted = 0, held = 0, maxn = 0}
 var debug := OS.get_cmdline_user_args().has("--closeup392-debug")
 
@@ -59,6 +62,7 @@ func _run(dt: float) -> void:
 		sort_t = 0.25
 		_sort(pp)
 	var lost_interest := AFK.no_cheers()
+	var fr := Engine.get_process_frames()
 	var keep := {}
 	for r in near:
 		if not is_instance_valid(r.n): continue
@@ -81,6 +85,17 @@ func _run(dt: float) -> void:
 		s.hold = hold
 		keep[key] = true
 		_hold(r, m, sk, s, pp + Vector3(0, 1.2, 0), dt)
+		# fix-back (beta 53 NO_GAZE): a "look" clip swings the head about on its own, so a held head still missed Vesk
+		# most of the hold; while held, the layer takes that clip's head turn back out (life107_mod.calm, net_yaw())
+		var want_calm := (CALM if clip == "look" else CALM_IDLE) if s.away <= 0.0 else 0.0     # (other clips keep some of their own head life)
+		m.calm = move_toward(float(m.calm), want_calm, dt * 2.5)
+		if want_calm > 0.0 or float(m.calm) > 0.0: calmed[m] = fr
+	# a calmed head that was let go eases back to its clip's own motion
+	for m in calmed.keys():
+		if not is_instance_valid(m): calmed.erase(m); continue
+		if calmed[m] == fr: continue
+		m.calm = move_toward(float(m.calm), 0.0, dt * 2.5)
+		if float(m.calm) <= 0.0: calmed.erase(m)
 	# people let go hand their head back to life107 where it is now, so its own easing carries on from there
 	for key in st.keys():
 		if keep.has(key): continue
@@ -89,6 +104,15 @@ func _run(dt: float) -> void:
 				r.hy = st[key].hy; r.hp = st[key].hp; r.gt = minf(r.gt, 0.6)
 		st.erase(key)
 	stats.held = keep.size()
+
+## (life107_mod, inside the skeleton update, before its own layer) the gaze yaw less `calm` of the turn the clip itself
+## gives the head now, so the head ends on Vesk while the clip looks about. It reads the clip's pose (anim349 sits before
+## the layer and eases only snaps), never the layer's own result, so there is no loop to swing.
+static func net_yaw(m, sk: Skeleton3D, hb: int) -> float:
+	if hb < 0: return m.gaze_yaw
+	var d: Vector3 = sk.get_bone_global_pose(hb).basis * (sk.get_bone_global_rest(hb).basis.inverse() * (m.fwd as Vector3))
+	var cy := atan2(d.dot(m.side), d.dot(m.fwd))
+	return clampf(float(m.gaze_yaw) - cy * float(m.calm), -1.4, 1.4)
 
 ## the near people to the front of life107's list, nearest first (life107's own squared distance, kept for everyone awake)
 func _sort(pp: Vector3) -> void:
