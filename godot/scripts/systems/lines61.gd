@@ -227,6 +227,7 @@ func _can_start(p: Dictionary) -> bool:
 		if Game.hud and float(Game.hud.get("sub_t")) > 0.0: return false
 		if Teach.inst != null and float(Teach.inst.on_until) > float(Teach.inst.t): return false
 	if _spec(p.key)[4] and _bots_near(34.0) > 0: return false
+	if not preload("res://scripts/level/bark388/bark388.gd").l61_ok(p.key): return false   # bark388: waits (till its ttl) for a moment it fits
 	return true
 
 func _bots_near(r: float) -> int:

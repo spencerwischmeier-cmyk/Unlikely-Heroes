@@ -22,6 +22,7 @@ const E326 := preload("res://scripts/level/ears326/ears326.gd")
 const Mix53 := preload("res://scripts/mix53.gd")
 const S219 := preload("res://scripts/level/stack219/stack219.gd")   # stack219: story lines on their trigger
 const T302 := preload("res://scripts/level/truth302/truth302.gd")   # truth302: a line that is no longer true is not said
+const B388 := preload("res://scripts/level/bark388/bark388.gd")   # bark388: a line that no longer fits the moment is not said
 const V282 := preload("res://scripts/level/vo282/vo282.gd")   # vo282: per-line voice trims
 const S340 := preload("res://scripts/level/seams340/seams340.gd")   # seams340: no sound cut dead at a hand-over
 const S322 := preload("res://scripts/level/subs322/subs322.gd")   # subs322: reading time before the next queued line
@@ -681,7 +682,7 @@ func _play_hold() -> bool:
 	return true
 
 func _voice_now(id: String) -> void:
-	if T302.stale(id):   # truth302: it waited in the queue and is no longer true: on to the next
+	if T302.stale(id) or B388.drop(id):   # truth302: it waited in the queue and is no longer true (bark388: or no longer fits): on to the next
 		if not voice_queue.is_empty(): _voice_now(voice_queue.pop_front())
 		return
 	if snd_log and voice_player.playing and voice_player.stream and not (voice_player.stream is AudioStreamWAV):
