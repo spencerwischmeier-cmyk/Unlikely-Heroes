@@ -169,6 +169,7 @@ func _build_beacons() -> void:
 	var ring := TorusMesh.new(); ring.inner_radius = 1.45; ring.outer_radius = 1.7; ring.rings = 24; ring.ring_segments = 4
 	for i in MAX_BEACONS:
 		var root := Node3D.new(); root.name = "WayBeacon%d" % i; root.visible = false
+		preload("res://scripts/level/marker369/marker369.gd").per_frame(root)   # marker369: bob/spin/pulse are set per drawn frame
 		Game.main.add_child(root)
 		var mat := ShaderMaterial.new(); mat.shader = _shader(); mat.set_shader_parameter("col", Color(1.0, 0.68, 0.12)); mat.set_shader_parameter("base_fade", 0.03 if _args.has("--no-vis181") else 0.14); mat.set_shader_parameter("near_soft", 0.0 if _args.has("--no-fix185") else 1.0)
 		var s := MeshInstance3D.new(); s.mesh = sh; s.material_override = mat; s.position.y = 17.0
@@ -201,7 +202,9 @@ func _process(dt: float) -> void:
 		var want := i < gs.size()
 		if want:
 			var g: Vector3 = gs[i]
-			if b.pos.distance_to(g) > 0.5: b.pos = g; b.root.global_position = g; b.grow = 0.0
+			if b.pos.distance_to(g) > 0.5:
+				b.pos = g; b.grow = 0.0
+				b.root.global_position = preload("res://scripts/level/marker369/marker369.gd").beacon_spot(g, _on_switch(g))   # marker369: not inside a prop
 		var d: float = p.distance_to(b.pos) if want else 0.0
 		var target_a := 0.0
 		if want: target_a = clampf((d - NEAR * 0.5) / NEAR, 0.0, 1.0)
@@ -227,6 +230,13 @@ func _process(dt: float) -> void:
 	_rows(dt)
 
 ## light the painted chevron rows (areas/zz_wayfind.gd) that lead to the current goal
+## a goal that is a switch to throw (its beacon stands on the switch)
+func _on_switch(g: Vector3) -> bool:
+	var st = Game.story
+	if st == null or not "switches" in st: return false
+	for sw in st.switches: if is_instance_valid(sw) and (sw as Node3D).global_position.distance_to(g) < 1.5: return true
+	return false
+
 func _rows(dt: float) -> void:
 	var rows: Array = Game.level.get_meta("wayfind_rows", []) if Game.level else []
 	if rows.is_empty(): return

@@ -473,6 +473,7 @@ func update(dt: float, p) -> void:
 						var h := get_world_3d().direct_space_state.intersect_ray(_rq)
 						_ground_y = (h.position as Vector3).y if h else -INF
 					foot = maxf(pos.y + p.velocity.y * 0.13 * k, maxf(_ground_y, pos.y - 4.0))
+	var c370: Vector2 = preload("res://scripts/level/climbcam370/climbcam370.gd").follow(self, p, pos, foot, rate, cam_y, _ex); foot = c370.x; rate = c370.y   # climbcam370: pivot clear of a top he climbs onto
 	var d276: float = preload("res://scripts/level/ride276/ride276.gd").deck_dy(p, dt); cam_y += d276   # ride276: the height follow moves with the deck he stands on
 	cam_y = lerpf(cam_y, foot, 1.0 - exp(-rate * dt))
 	var right := Vector3(-cos(yaw), 0, sin(yaw))

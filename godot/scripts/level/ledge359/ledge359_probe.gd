@@ -1,4 +1,5 @@
 extends Node
+var _nan_said := false
 ## ledge359 probe (dev). Headless: --no-title --no-cutscenes --no-bots --no-capture.
 ##   `--ledge359-scan[=out]`  every edge in level 1 that Vesk could jump up to: a floor (the top) with a lower floor 0.25-3.4 m
 ##        below it just past its rim, Vesk room on both. One per 1.5 m cell, facing and height band. Each edge is described:
@@ -472,6 +473,8 @@ func _probe(edges: Array) -> void:
 						res.inside += 1; ins_t = -99.0
 						if notes.size() < 6: notes.append("INSIDE(%s) %s" % [mode, _s(gp)])
 				var c := _cam()
+				if args.has("--ledge359-nan") and not _nan_said and (not Game.cam.global_position.is_finite() or not p.global_position.is_finite() or (c and not c.global_position.is_finite()) or not is_finite(float(Game.cam.get("cam_y")))):
+					_nan_said = true; print("[l359] NAN t=%.2f mode=%s vesk=%s v=%s piv=%s camy=%s boom=%s lt=%s" % [t, mode, p.global_position, p.velocity, Game.cam.global_position, Game.cam.get("cam_y"), Game.cam.get("_boom_len"), p.ledge_t])
 				if since_crest > 8.0 and gp.y > lip.y - 0.3 and Vector2(gp.x - lip.x, gp.z - lip.z).length() < 1.5: since_crest = 0.0
 				since_crest += gdt
 				if c:
@@ -480,7 +483,7 @@ func _probe(edges: Array) -> void:
 					if since_catch < 0.5:
 						var jump_d: float = ((cp - cam_prev) - (gp - prev)).length()
 						res.cam = maxf(res.cam, jump_d)
-						if args.has("--ledge359-dbg"): print("   dbgcam boom=%.2f" % float(Game.cam.get("_boom_len")), " lens=", c.global_position, "  t=%.2f jump %.2f cam %s -> %s vesk %s" % [t, jump_d, cam_prev, cp, gp])
+						if args.has("--ledge359-dbg"): print("   dbgcam pitch=%.1f lt=%.2f g=%s camy=%.2f piv=%s" % [rad_to_deg(Game.cam.pitch_node.rotation.x), p.ledge_t, p.grounded, float(Game.cam.get("cam_y")), Game.cam.global_position], " boom=%.2f" % float(Game.cam.get("_boom_len")), " lens=", c.global_position, "  t=%.2f jump %.2f cam %s -> %s vesk %s" % [t, jump_d, cam_prev, cp, gp])
 					cam_prev = cp
 				if args.has("--ledge359-trace") and not p.grounded:
 					print("      t=%.2f %s p=%s v=%s wall=%s j=%d why=%s lt=%.2f" % [t, mode, _s(gp), p.velocity.snapped(Vector3.ONE * 0.1), p.is_on_wall(), p.jumps, L252.why(p, p.wish_dir()), p.ledge_t])
@@ -512,6 +515,14 @@ func _probe(edges: Array) -> void:
 		if res.cam > 0.35: tot.cam += 1
 		var wl: Array = []
 		for w in whys: wl.append("%s:%d" % [w, whys[w]])
+		if args.has("--ledge359-nan") and not _nan_said:
+			var bad: Array = []
+			var st: Array = [get_tree().root]
+			while not st.is_empty() and bad.size() < 4:
+				var n: Node = st.pop_back()
+				if n is Node3D and not (n as Node3D).global_transform.origin.is_finite(): bad.append(str(n.get_path()))
+				st.append_array(n.get_children())
+			if not bad.is_empty(): _nan_said = true; print("[l359] NAN nodes ", bad)
 		print("[l359] edge %s h=%.2f into=(%.2f,%.2f) lookbad=%s | ok %d/%d ledge %d step %d vault %d pop %d hop %d badcatch %d inside %d cam %.2f reach %d reachmiss %d why %s camc %d/%d camn %d/%d | %s" % [_s(lip), h, into.x, into.z, ebad, res.ok, trials,
 			res.ledge, res.step, res.vault, res.pop, int(res.get("hop", 0)), res.bad_catch, res.inside, res.cam, res.reach, res.reach_miss, ",".join(wl) if wl.size() > 0 else "-", int(res.get("camc_big", 0)), int(res.get("camc_n", 0)), int(res.get("camn_big", 0)), int(res.get("camn_n", 0)), "; ".join(notes)])
 
