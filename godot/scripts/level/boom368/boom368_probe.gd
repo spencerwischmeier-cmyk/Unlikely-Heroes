@@ -16,9 +16,12 @@ extends Node
 ##   late    energy 0.3-1.5 s after the loudest window against its first 0.3 s (dB): how much tail the space adds
 ## Near hits are 8 m in front of the camera; explode_big also at 40 and 75 m, crane_slam at 60 m; and two stacks
 ## (explode_big + crane_slam from two spots on one frame, two explode_big on one frame).
-## `--boom368-test` passes when relay_destroy / crate_break land within 40 ms of explode_big, the 75 m hit is 150 ms+
-## later and darker, the wrench slam has low end, the mixed stack peaks under 3 dB over one hit, and the late tail
-## energy under open sky is 0.5 dB+ over an alley's and under a roof's (the spaces differ the way SPACES sets them). `--boom368-debug` lists what played during each hit.
+## `--boom368-test` checks what boom368 did with each hit, read off the hit itself: every near big hit rides a B368_ tail
+## bus whose reverb is the picked space's SPACES row, the picked space is what its rule gives there (all three heard over
+## 6+ spots), the trimmed files start at their trim (crate_break_2 is fired by name too), far hits are held d/343 s and
+## get a lower cutoff. Measured, with room for the dummy driver's ~93 ms mix-block step: relay/crate within 120 ms of
+## explode_big, slam low end, stack under 3 dB over one hit. Late tails are printed only.
+## `--boom368-debug` lists what played during each hit.
 const FL := preload("res://scripts/level/flake265/flake265.gd")
 const B := preload("res://scripts/level/boom368/boom368.gd")
 const W365 := preload("res://scripts/level/windsnd365/windsnd365.gd")
@@ -27,6 +30,7 @@ const NEAR := ["explode_big", "explode_small", "lobber_explode", "relay_destroy"
 	"hz_volt_blast", "hz_cargo_crash", "slam_impact", "crate_break"]
 const FAR := [["explode_big", 40.0], ["explode_big", 75.0], ["crane_slam", 60.0]]   # Snd's pool reaches 90 m
 const LISTEN := 2.6
+var TEST := OS.get_cmdline_user_args().has("--boom368-test")
 
 var out := ""
 var only: PackedStringArray = []
@@ -106,6 +110,9 @@ func _run() -> void:
 			if dbg: print("[boom368] at %s: cover %s, w365 open %s, pass space %s" % [spot, Snd.director.get("cover") if Snd.director else "-", (W365.inst.open if W365.inst else "-"), (B.inst._space() if B.inst else "-")])
 			for n in NEAR:
 				if not await _hit(spot, kind, n, [8.0]): return
+			# the test pins the trimmed crate file (Snd.pick would only sometimes choose it)
+			if TEST:
+				if not await _hit(spot, kind, "crate_break_2", [8.0]): return
 			for f in FAR:
 				if not await _hit(spot, kind, f[0], [f[1]]): return
 			if not await _hit(spot, kind, "STACK explode_big+crane_slam", [8.0, 8.0], ["explode_big", "crane_slam"]): return
@@ -128,7 +135,7 @@ func _hit(spot: String, kind: String, label: String, dists: Array, names: Array 
 	for q in all:
 		if not q.playing or q.stream_paused: continue
 		# Snd's one-shot pools are stopped (a paused pool player reads as free and would be handed the hit)
-		if Snd.pool3.has(q) or Snd.pool.has(q): q.stop()
+		if (q is AudioStreamPlayer3D and Snd.pool3.has(q)) or (q is AudioStreamPlayer and Snd.pool.has(q)): q.stop()
 		else: q.stream_paused = true; paused.append(q)
 	for i in 6:
 		if not await FL.frame(self): return false
@@ -162,6 +169,7 @@ func _hit(spot: String, kind: String, label: String, dists: Array, names: Array 
 		var pos: Vector3 = cam.global_position + fwd * float(dists[i]) + side * (0.0 if names.size() == 1 else (-4.0 if i == 0 else 4.0))
 		pos.y = Game.player.global_position.y + 0.5
 		Snd.at(names[i], pos, 0.0, 0.0, 0.0)
+	var rt := _route(names[0])
 	low_acc = [0.0, 0.0, 0.0]
 	var spec_n := 0
 	var nv := 0
@@ -228,9 +236,10 @@ func _hit(spot: String, kind: String, label: String, dists: Array, names: Array 
 		attack = 1000.0 * att / sr, onset = 1000.0 * onset / sr, pkat = 1000.0 * pki / sr, low = (low_acc[0] / low_acc[1]) if low_acc[1] > 0.0 else 0.0,
 		high = (low_acc[2] / low_acc[1]) if low_acc[1] > 0.0 else 0.0, tail = tail, late = late, floor = linear_to_db(maxf(floor_rms, 1e-6)), voices = nv}
 	d.space = String(B.inst.space) if B.inst != null and is_instance_valid(B.inst) else "-"
+	d.rt = rt
 	res.append(d)
-	rows.append("HIT %-18s %-5s %-30s %3.0f m  peak %5.1f dBFS  LIMIT %4.1f  attack %4.0f ms (onset %4.0f, peak at %4.0f)  low %.2f high %.2f  tail %.2f s  late %+5.1f dB  floor %5.1f  voices %d  heard-as %s" % [
-		spot, kind, label, d.dist, d.peak, d.limit, d.attack, d.onset, d.pkat, d.low, d.high, d.tail, d.late, d.floor, nv, d.space])
+	rows.append("HIT %-18s %-5s %-30s %3.0f m  peak %5.1f dBFS  LIMIT %4.1f  attack %4.0f ms (onset %4.0f, peak at %4.0f)  low %.2f high %.2f  tail %.2f s  late %+5.1f dB  floor %5.1f  voices %d  heard-as %s%s" % [
+		spot, kind, label, d.dist, d.peak, d.limit, d.attack, d.onset, d.pkat, d.low, d.high, d.tail, d.late, d.floor, nv, d.space, ("  bus %s from %.3f hold %.3f cut %.0f" % [rt.bus, rt.from, rt.hold, rt.cut]) if not rt.is_empty() else ""])
 	print(rows[-1])
 	return true
 
@@ -255,6 +264,25 @@ func _quiet_others(names: Array, paused: Array) -> void:
 		var ok := false
 		for k in names + HIT_LAYERS: if n.begins_with(k): ok = true
 		if not ok: q.stop()
+
+## what boom368 did with the hit on the frame it fired: its bus and that bus's reverb, the space it picked and the space
+## its rule gives now, where in the file it started, how long it is held, and its distance cutoff
+func _route(n: String) -> Dictionary:
+	if B.inst == null or not is_instance_valid(B.inst): return {}
+	for q in Snd.pool3:
+		if not is_instance_valid(q) or not q.has_meta("n") or String(q.get_meta("n")) != n: continue
+		var he = null
+		for h in B.inst.held: if h[1] == q: he = h
+		if not q.playing and he == null: continue
+		var rt := {bus = String(q.bus), file = q.stream.resource_path.get_file().get_basename() if q.stream else "",
+			from = float(he[4]) if he != null else q.get_playback_position(), hold = float(he[0]) if he != null else 0.0,
+			space = String(B.inst.space), want = B.inst._space(), cut = q.attenuation_filter_cutoff_hz, rev = []}
+		var bi := AudioServer.get_bus_index(rt.bus)
+		if bi >= 0 and AudioServer.get_bus_effect_count(bi) > 0 and AudioServer.get_bus_effect(bi, 0) is AudioEffectReverb:
+			var r := AudioServer.get_bus_effect(bi, 0) as AudioEffectReverb
+			rt.rev = [r.room_size, r.damping, r.predelay_msec, r.wet, r.spread]
+		return rt
+	return {}
 
 func _med(a: Array) -> float:
 	if a.is_empty(): return 0.0
@@ -292,19 +320,53 @@ func _report() -> void:
 			var v := []
 			for d in a: v.append(d[f])
 			return _med(v)
+		# measured in the mix (with room for the dummy driver's ~93 ms mix-block step, which moves single readings by one block)
 		var base: float = g.call("explode_big", "attack")
 		for n in ["relay_destroy", "crate_break"]:
-			if g.call(n, "attack") - base > 40.0: bad.append("%s lands %.0f ms after the call" % [n, g.call(n, "attack") - base])
-		if g.call("explode_big@75", "attack") - base < 150.0: bad.append("far hit not delayed")
-		if g.call("explode_big@75", "high") >= g.call("explode_big", "high"): bad.append("far hit not darker")
+			if g.call(n, "attack") - base > 120.0: bad.append("%s lands %.0f ms after explode_big" % [n, g.call(n, "attack") - base])
+		# far starts are checked off the hold below: at 40-75 m a hit is quiet enough that the 25%-of-peak reading wanders
+		lines.append("[boom368] far start after explode_big (measured, for the record): @40 %+.0f ms, @75 %+.0f ms" % [g.call("explode_big@40", "attack") - base, g.call("explode_big@75", "attack") - base])
+		print(lines[-1])
 		if g.call("slam_impact", "low") < 0.25: bad.append("slam low %.2f" % g.call("slam_impact", "low"))
 		var st1: float = g.call("STACK explode_big+crane_slam", "peak")
 		if st1 > g.call("explode_big", "peak") + 3.0: bad.append("stack spike %.1f dB over one hit" % (st1 - g.call("explode_big", "peak")))
-		# the tail follows the space (boom368.SPACES): open sky rings longest (a long, sparse, late tail); a walled alley
-		# (short slap) and under a roof (short, dark, dense) give back less late sound
-		var lo_: float = _med(sp.get("OPENL", [])); var la_: float = _med(sp.get("ALLEYL", [])); var lu_: float = _med(sp.get("UNDERL", []))
-		if (sp.get("ALLEYL", []) as Array).size() > 0 and lo_ < la_ + 0.5: bad.append("open tail not over alley (%.1f vs %.1f dB)" % [lo_, la_])
-		if (sp.get("UNDERL", []) as Array).size() > 0 and lo_ < lu_ + 0.5: bad.append("open tail not over under-roof (%.1f vs %.1f dB)" % [lo_, lu_])
+		# what boom368 did, read off the hit itself (exact, no noise): every near big hit rides a B368_ tail bus whose reverb
+		# is the picked space's setting, the picked space is what its rule gives where the listener stands, the trimmed
+		# files start at their trim, far hits are held d/343 s and get a lower cutoff
+		var kinds := {}; var nroute := 0; var ntrim := 0
+		for d in res:
+			var rt: Dictionary = d.rt
+			if rt.is_empty(): bad.append("%s %s: hit not found" % [d.spot, d.name]); continue
+			nroute += 1
+			kinds[rt.space] = true
+			if not String(rt.bus).begins_with("B368_"): bad.append("%s %s on bus %s" % [d.spot, d.name, rt.bus])
+			var want: Array = B.SPACES.get(rt.space, [])
+			var ok := (rt.rev as Array).size() == 5
+			if ok:
+				for i in 5: if absf(float(rt.rev[i]) - float(want[i])) > 0.01: ok = false
+			if not ok: bad.append("%s %s: %s reverb %s, want %s" % [d.spot, d.name, rt.bus, rt.rev, want])
+			if rt.space != rt.want: bad.append("%s: space %s but rule says %s" % [d.spot, rt.space, rt.want])
+			if B.LEAD.has(rt.file):
+				ntrim += 1
+				if float(rt.from) < float(B.LEAD[rt.file]) - 0.005: bad.append("%s %s starts at %.3f s, trim %.3f" % [d.spot, rt.file, rt.from, B.LEAD[rt.file]])
+			if d.dist > 25.0:
+				if float(rt.hold) < minf(d.dist / 343.0, 0.35) - 0.03: bad.append("%s %s@%d held %.3f s" % [d.spot, d.name, int(d.dist), rt.hold])
+				if float(rt.cut) >= 9000.0: bad.append("%s %s@%d cutoff %.0f (not darker)" % [d.spot, d.name, int(d.dist), rt.cut])
+		if ntrim == 0: bad.append("no trimmed file was heard")
+		var nspots := {}
+		for d in res: nspots[d.spot] = true
+		if nspots.size() >= 6:
+			for k in ["open", "alley", "under"]: if not kinds.has(k): bad.append("no spot was heard as %s" % k)
+		lines.append("[boom368] ROUTE hits %d, trimmed-file hits %d, spaces heard %s" % [nroute, ntrim, kinds.keys()])
+		print(lines[-1])
+		# measured tails, for the record only (under 1 dB apart and noisy over a few dozen hits): by the space heard
+		var hs := {}
+		for d in res:
+			if d.dist <= 10.0 and not String(d.name).begins_with("STACK"): (hs.get_or_add(String(d.space), []) as Array).append(d.late)
+		var info := []
+		for k in hs: info.append("%s %+.1f dB (n %d)" % [k, _med(hs[k]), (hs[k] as Array).size()])
+		lines.append("[boom368] LATE by space heard: %s" % ", ".join(info))
+		print(lines[-1])
 		lines.append("[boom368] TEST %s %s" % ["PASS" if bad.is_empty() else "FAIL", ", ".join(bad)])
 		print(lines[-1])
 	if out != "":

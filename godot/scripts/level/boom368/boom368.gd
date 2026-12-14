@@ -32,6 +32,7 @@ const SUB := {"slam_impact": ["explode_sub", -9.0]}
 const STACK_GAP := 0.09
 const STAGGER := 0.045
 const NEAR := 25.0
+const SRC := ["World", "World363L", "World363H"]
 const SPACES := {   # room, damping, predelay ms, wet, spread
 	"open": [0.85, 0.45, 90.0, 0.16, 1.0],
 	"alley": [0.45, 0.3, 14.0, 0.3, 0.7],
@@ -60,7 +61,7 @@ static func big(key: String) -> bool:
 func _ready() -> void:
 	inst = self
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	for src in ["World", "World363L", "World363H"]: _bus(src)
+	for src in SRC: _bus(src)
 
 func _exit_tree() -> void:
 	if inst == self: inst = null
@@ -104,6 +105,7 @@ func _at(p: AudioStreamPlayer3D) -> bool:
 	var d := cam.global_position.distance_to(p.global_position) if cam else 0.0
 	# the tail of the space the listener stands in
 	var b := "B368_" + String(p.bus)
+	if AudioServer.get_bus_index(b) < 0 and SRC.has(String(p.bus)): _bus(String(p.bus))   # occl363 adds its buses after us
 	if AudioServer.get_bus_index(b) >= 0:
 		p.bus = StringName(b); wrapped.append(p); stats.tails += 1
 	# far: darker and later
@@ -191,7 +193,7 @@ func _process(dt: float) -> void:
 		var s := _space()
 		if s != space:
 			space = s
-			for src in ["World", "World363L", "World363H"]:
+			for src in SRC:
 				var i := AudioServer.get_bus_index("B368_" + src)
 				if i >= 0: _apply(i)
 			if log_on: print("[boom368] space ", space)
