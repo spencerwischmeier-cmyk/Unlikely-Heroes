@@ -9,6 +9,8 @@ extends Node
 ##     his back turns to a soft see-through dither instead of filling the frame. Same dither, same materials: no rim,
 ##     grade or shadow change (a fade-in by distance from the lens; the sun's shadow view is far, so it keeps his
 ##     shadow, see pop222).
+##  3. Gadget lock padlocks (the sky vault's, by the Savings & Loan door) are cam187 camera units: the rig's lens could
+##     sit inside the padlock (no collider), which filled the picture with a big flat board for a few frames (beta 55).
 ## His body on screen is a few discs on his bones (pelvis, spine, chest + pack, dome, arms, gun, legs), 10 times a second.
 
 static var ON := not OS.get_cmdline_user_args().has("--no-body414")
@@ -58,6 +60,21 @@ var cost_frames := 0
 static func to(base: float) -> float:
 	if nudge == 0.0: return base
 	return clampf(base + nudge, minf(base, SHOULDER_MIN), maxf(base, SHOULDER_MAX))
+
+## cam187._refresh adds these: each gadget lock's padlock as a unit it can hide while the lens is in or right at it
+static func units(L: Node) -> Array:
+	if not ON or L == null: return []
+	var out: Array = []
+	for lock in preload("res://scripts/level/gadget_locks.gd").list(L):
+		var pad = lock.get("pad")
+		if pad == null or not is_instance_valid(pad) or not (pad as Node).is_inside_tree(): continue
+		var ms: Array = []
+		if pad is MeshInstance3D: ms.append(pad)
+		for m in (pad as Node).find_children("*", "MeshInstance3D", true, false):
+			if (m as MeshInstance3D).mesh != null: ms.append(m)
+		if ms.is_empty(): continue
+		out.append({ ms = ms, box = AABB(), name = "lock414:" + str(lock.get("id", "")), key = hash("lock414:" + str(lock.get("id", ""))) })
+	return out
 
 func _ready() -> void:
 	process_priority = -5          # before the camera rig eases toward to()

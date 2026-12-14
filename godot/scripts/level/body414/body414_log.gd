@@ -1,7 +1,7 @@
 extends Node
 ## body414 dev logger (`--body414-log=<file.tsv>`, `--body414-tag=`, `--body414-secs=N`): every 0.1 s while a fight is on,
 ## how much of what the player is aiming at, and of the next attacker, sits behind Vesk's own body on screen
-## (body414_sil.gd: every vertex of his skinned mesh, carried by the live skeleton, splatted into an 8 px grid, gaps closed; parts nearer
+## (body414_sil.gd: ~8000 of his skinned mesh's 36.7k vertices, carried by the live skeleton, splatted into an 8 px grid, gaps closed; parts nearer
 ## the lens than the middle of his near dither fade don't count, they show the target through).
 ## Row: t  tgt  tcov  acov  ret  att  boom  pitch  ctx  fix
 ##   tgt   the bot nearest the crosshair within 15 deg (on screen, alive, within 45 m), its kind
@@ -60,7 +60,7 @@ func _process(_dt: float) -> void:
 	if pl == null or not is_instance_valid(pl) or cam == null or Game.input_locked: return
 	if sil == null:
 		sil = Sil.new()
-		if not sil.setup(pl, 100000): sil = null; return
+		if not sil.setup(pl, 8000): sil = null; return
 		print("[body414] silhouette: %d points" % sil.local.size())
 		sil.splat(cam)
 		var mn := Vector2(1e9, 1e9); var mx := Vector2(-1e9, -1e9)
@@ -136,6 +136,8 @@ func _process(_dt: float) -> void:
 	var td: float = (tgt as Node3D).global_position.distance_to(pl.global_position) if tgt else -1.0
 	rows.append("%.1f\t%s\t%.2f\t%.2f\t%d\t%s\t%.2f\t%.0f\t%s\t%s\t%s\t%.1f\t%.1f\t%d" % [t, _kind(tgt), tcov, acov, 1 if ret else 0, _kind(att), boom, pitch, ",".join(ctx), fx, ln, td, ta, dc])
 	_sum("ticks", 1)
+	if shots != "" and ret and not _shot_ret: _shot_ret = true; _save("ret")
+	if shots != "" and tcov >= 0.25 and td >= 2.5 and _shot_cov < 2: _shot_cov += 1; _save("cov%d" % _shot_cov)
 	if shots != "": _shoot(fx.contains("*") or (fixn == null and dc >= 4 and td >= 2.5 and ta <= 8.0 and boom > 1.8))
 	if tgt:
 		_sum("tgt_ticks", 1)
@@ -172,6 +174,8 @@ func _lens(cam: Camera3D, pl: Node) -> String:
 ## off runs: when its test would), and one 1 s later; up to 4 such moments.
 var shots := ""
 var _last_rect := Rect2()
+var _shot_ret := false
+var _shot_cov := 0
 var _shot_t := -1.0
 var _shot_n := 0
 func _shoot(cov: bool) -> void:
