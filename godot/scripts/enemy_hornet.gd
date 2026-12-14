@@ -145,6 +145,7 @@ func _physics_process(dt: float) -> void:
 	if not no_tactics and spawn_t <= 0.0: _check_los(hero_c)
 	climb = lerpf(climb, 2.5 if blocked else 0.0, 1.0 - exp(-1.5 * dt))
 	orbit_a += dt * orbit_spd * orbit_dir * (1.0 + dart_t * 5.0 + rk * 1.6 + (2.2 if blocked else 0.0))
+	orbit_a += preload("res://scripts/level/pos390/pos390.gd").spread(self, orbit_a, player.global_position, dt)     # pos390: not on the same bearing as another hornet
 	var rr := orbit_r + rk * 6.0
 	var up := height + climb + rk * 2.5
 	if not no_reach:
@@ -158,6 +159,7 @@ func _physics_process(dt: float) -> void:
 	var steer := (want - global_position) * (3.0 if spawn_t > 0.0 else 1.4) * F228.hk(self)
 	var away := global_position - hero_c
 	if away.length() < 6.0: steer += away.normalized() * (6.0 - away.length()) * 4.0
+	steer += preload("res://scripts/level/pos390/pos390.gd").apart(self)     # pos390: not on top of another hornet
 	if stun <= 0.0: velocity = velocity.lerp(steer, 1.0 - exp(-2.0 * dt))
 	else: velocity *= exp(-1.5 * dt)
 	velocity = preload("res://scripts/level/fly339/fly339.gd").steer(self, velocity, dt)     # fly339: nor through visible things with no collider
