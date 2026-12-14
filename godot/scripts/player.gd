@@ -13,6 +13,7 @@ const C24 := preload("res://scripts/combat24.gd")
 const I292 := preload("res://scripts/level/input292/input292.gd")   # input292 (`--no-input292`): presses latched between ticks, landing jump kept
 const H153 := preload("res://scripts/level/trav153/trav153_hook.gd")   # trav153 (`--no-trav153`): swing shot targeting, input buffer, no-hook feedback
 const S232 := preload("res://scripts/level/swing232/swing232.gd")   # swing232 (`--no-swing232`): next-hook grace after a release, hook 5 not offered from the station
+const D387 := preload("res://scripts/level/dash387/dash387.gd")   # dash387 (`--no-dash387`): same dash for the same input (landing carry, stairs)
 const H81 := preload("res://scripts/hook81.gd")   # hook81 (`--no-hook81`): forgiving hook / zipline landings
 const A35 := preload("res://scripts/audio35.gd")   # audio35 (`--no-audio35`)
 const W138 := preload("res://scripts/level/weapon138/weapon138.gd")   # weapon138 (`--no-weapon138`): gun spring layer
@@ -438,7 +439,7 @@ func _physics_process(dt: float) -> void:
 				FX.dust(global_position - Vector3(wish.x, 0, wish.z).normalized() * 0.3, 3, 0.6, -Vector3(wish.x, 0, wish.z).normalized() + Vector3.UP, 50.0)
 			# speed above a run from a long jump or a big drop carries a moment after landing (stick still that way)
 			var bleed := 7.0
-			if not _no_flow and speed > RUN and land_age < 0.8 and since_dash > 0.35 and absf(diff) < 0.5: bleed = 2.6
+			if not _no_flow and speed > RUN and land_age < 0.8 and since_dash > 0.35 and absf(diff) < 0.5 and D387.keep(self): bleed = 2.6
 			speed = minf(want, speed + 55.0 * dt) if speed < want else lerpf(speed, want, 1.0 - exp(-bleed * dt))
 			velocity.x = sin(turned) * speed; velocity.z = cos(turned) * speed
 		else:
@@ -499,7 +500,7 @@ func _physics_process(dt: float) -> void:
 	var was_grounded := grounded
 	var hv_before := Vector3(velocity.x, 0, velocity.z)
 	move_and_slide()
-	grounded = is_on_floor()
+	grounded = D387.step_down(self, is_on_floor(), was_grounded, vy_before)   # dash387: down a step on the ground, not over the stairs
 	preload("res://scripts/level/ride276/ride276.gd").after_move(self, was_grounded)   # ride276: the deck's speed at take-off / off again on landing
 	preload("res://scripts/level/snag320/snag320.gd").after_slide(self, hv_before, wish, was_grounded)   # snag320: glide along what he grazes
 	if is_on_wall() and hv_before.length() > 2.0:
@@ -829,7 +830,7 @@ func _step_up(hv: Vector3) -> void:
 	var t1 := t0.translated(up)
 	var fwd := dir * 0.3
 	if test_move(t1, fwd): return
-	var t2 := t1.translated(fwd)
+	var t2 := D387.step(self, t1, dir, t1.translated(fwd))   # dash387: just past the riser, not 0.3 m past it
 	var col := KinematicCollision3D.new()
 	if not test_move(t2, -up - Vector3(0, 0.05, 0), col): return
 	if col.get_normal().y < 0.5: return
