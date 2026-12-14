@@ -14,6 +14,7 @@ const I292 := preload("res://scripts/level/input292/input292.gd")   # input292 (
 const H153 := preload("res://scripts/level/trav153/trav153_hook.gd")   # trav153 (`--no-trav153`): swing shot targeting, input buffer, no-hook feedback
 const S232 := preload("res://scripts/level/swing232/swing232.gd")   # swing232 (`--no-swing232`): next-hook grace after a release, hook 5 not offered from the station
 const D387 := preload("res://scripts/level/dash387/dash387.gd")   # dash387 (`--no-dash387`): same dash for the same input (landing carry, stairs)
+const S380 := preload("res://scripts/level/swing380/swing380.gd")   # swing380 (`--no-swing380`): body rides the launch deck early in the arc; rope from the drawn hand
 const H81 := preload("res://scripts/hook81.gd")   # hook81 (`--no-hook81`): forgiving hook / zipline landings
 const A35 := preload("res://scripts/audio35.gd")   # audio35 (`--no-audio35`)
 const W138 := preload("res://scripts/level/weapon138/weapon138.gd")   # weapon138 (`--no-weapon138`): gun spring layer
@@ -1136,6 +1137,7 @@ func _find_hook() -> Node3D:
 func _start_swing(h: Node3D) -> void:
 	var d := h.global_position - global_position
 	if S232.start(self, h): return   # swing232: a chained swing carries the release speed into the arc
+	if S380.chain(self, h): return   # swing380: a chained press under the hook / after losing speed keeps his speed
 	s232 = {"last": h}
 	swing_hook = h; swing_t = 0.0; swing_t0 = 0.0; swing_L = d.length()
 	swing_dirv = Vector3(d.x, 0, d.z).normalized()
@@ -1158,11 +1160,11 @@ func _step_swing(dt: float, let_go: bool) -> bool:
 	var k := minf(swing_t / SWING_T, RELEASE)
 	var th := -swing_A * cos(PI * k)
 	var N := swing_hook.global_position
-	global_position = N + swing_dirv * swing_L * sin(th) + Vector3(0, -swing_L * cos(th), 0)
+	global_position = S380.ride(self, N + swing_dirv * swing_L * sin(th) + Vector3(0, -swing_L * cos(th), 0), k)   # swing380: the body rides the launch deck, not through it
 	var w := swing_A * PI / SWING_T * sin(PI * k)
 	var sp := minf(16.0, swing_L * w)
 	velocity = swing_dirv * cos(th) * sp + Vector3(0, sin(th) * sp, 0)
-	var hand := global_position + Vector3(0, 1.2, 0)
+	var hand := S380.hand(self)   # swing380: the rope leaves from the drawn body's hand
 	rope.visible = true
 	# the line shoots out to the hook over the first moment instead of appearing whole
 	var tip := N if _no_snap_smooth else hand.lerp(N, smoothstep(0.0, 0.09, swing_t - swing_t0))

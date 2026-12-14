@@ -116,6 +116,7 @@ var _yaw_rate := 0.0              # smoothed view turn speed (rad/s), for the tu
 ## slows the view less (0.45 -> 0.40); recentring behind a run starts sooner; bigger crowds pull the boom back more.
 var c57 := not OS.get_cmdline_user_args().has("--no-cam57")
 const S270 := preload("res://scripts/level/stick270/stick270.gd")
+const S380 := preload("res://scripts/level/swing380/swing380.gd")
 var _pad_full := 0.0
 var _assist_prev: Node3D = null
 
@@ -531,6 +532,7 @@ func update(dt: float, p) -> void:
 	if _c188: arm.spring_length = preload("res://scripts/level/cam188/lens_guard.gd").limit(arm, arm.spring_length)   # cam188: not into the fountain
 	arm.spring_length = preload("res://scripts/level/cam331/cam331.gd").limit(self, arm, arm.spring_length, dt)   # cam331: in front of a big bot, not through it
 	if _c187 and C220.ON: arm.spring_length = C220.boom_cap(pitch_node.rotation.x, arm.spring_length, _lift187)   # cam220: lens off the floor under flyers
+	arm.spring_length = S380.ease_boom(self, arm.spring_length, dt)   # swing380: mid-swing under a deck lip the boom eases in, no one-frame snap
 	if _c187: global_position.y = preload("res://scripts/level/cam285/cam285.gd").floor_y(self, cam_y, pitch_node.rotation.x, arm.spring_length, _ex)   # cam285: lens not under LENS_MIN while the eased lift catches up
 	var speed_fov := clampf((hv.length() - 9.0) / 8.0, 0.0, 1.0) * 8.0
 	fov_kick = lerpf(fov_kick, speed_fov, 1.0 - exp(-4.0 * dt))
