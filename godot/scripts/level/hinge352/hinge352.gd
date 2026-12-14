@@ -86,3 +86,36 @@ static func swing_to(leaf: Node3D, shut: float, delta: float) -> float:
 			break
 	leaf.rotation.y = keep
 	return shut + best
+
+## Force-field gates (level_skyharbor.open_gate; the junkyard, causeway, yard and yard-west gates). Their colliders went the
+## moment the gate began to sink, so for about 0.5 s the red field still stood across the doorway with nothing there (beta
+## pass 49: a walk-through gap). Now each collider rides down with the gate (they are its children) and goes once its own
+## top is below step height over the gate's resting floor (the field's when the field has sunk to the floor, each post's
+## when that post has), so what you see is what stops you. The sink itself (6 m, into the ground under it: every collider
+## the sinking gate passes through lies below its resting floor) is unchanged.
+const GATE_STEP := 0.25
+static func gate_open(L: Node, n: Node3D, tw: Tween, secs: float) -> void:
+	var bodies: Array = n.find_children("*", "StaticBody3D", true, false)
+	if not ON:
+		for sb in bodies: sb.queue_free()
+		return
+	var tops := []      # [body, its shapes' top over the gate's origin]
+	for sb in bodies:
+		# a part that is not drawn (the Crane Yard arena gate hides its field: its sliding doors stand in) goes at once, as before
+		var vp: Node = (sb as Node).get_parent()
+		if vp is VisualInstance3D and not (vp as VisualInstance3D).is_visible_in_tree():
+			sb.queue_free(); continue
+		var top := -INF
+		for cs in (sb as Node).find_children("*", "CollisionShape3D", false, false):
+			var sh = (cs as CollisionShape3D).shape
+			if sh == null: continue
+			var ab: AABB = _rel(cs, n) * (AABB(-sh.size / 2, sh.size) if sh is BoxShape3D else (sh as Shape3D).get_debug_mesh().get_aabb())
+			top = maxf(top, ab.end.y)
+		tops.append([sb, top if top > -INF else 0.0])
+	var y0 := n.position.y
+	tw.parallel().tween_method(func(_v: float):
+		if not is_instance_valid(n): return
+		var dy := y0 - n.position.y
+		for e in tops:
+			if e[0] != null and is_instance_valid(e[0]) and float(e[1]) - dy <= GATE_STEP:
+				(e[0] as Node).queue_free(); e[0] = null, 0.0, 1.0, secs)

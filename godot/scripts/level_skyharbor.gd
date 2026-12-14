@@ -375,10 +375,10 @@ func open_gate(id: String) -> void:
 	var n: Node3D = gates.get(id)
 	if n == null or not is_instance_valid(n): return
 	gates.erase(id)
-	for sb in n.find_children("*", "StaticBody3D", true, false): sb.queue_free()
 	Snd.at("rail_unlock", n.global_position, 0)
 	FX.ring(n.global_position + Vector3(0, 0.1, 0), Color(0.5, 1, 0.6))
 	var tw := create_tween(); tw.tween_property(n, "position:y", n.position.y - 6.0, 1.2).set_trans(Tween.TRANS_QUAD)
+	preload("res://scripts/level/hinge352/hinge352.gd").gate_open(self, n, tw, 1.2)   # hinge352: the colliders go as the field clears the doorway
 	tw.tween_callback(n.queue_free)
 
 ## start a mover that was waiting for power (the cargo lift)
