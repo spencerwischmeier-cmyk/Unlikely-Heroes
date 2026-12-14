@@ -33,13 +33,15 @@ func _build() -> void:
 		if args.has("--no-env361-" + a): continue
 		var path := "res://scripts/level/env361/areas/e361_%s.gd" % a
 		if not ResourceLoader.exists(path): continue
-		var B = Kit.K.Batch.new()
+		var B = Kit.CBatch.new()
 		var host := Node3D.new(); host.name = "Env361_" + a
 		(L as Node).add_child(host)
 		load(path).build(L, B, host)
 		var n: int = B.flush(host, false, 150.0)
 		total += n
 		if log_on: print("[env361] ", a, ": ", n, " pieces in ", host.get_child_count(), " batches (one draw each)")
+		if log_on:
+			for c in host.get_children(): print("[env361]    ", c.name)
 		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	if not args.has("--no-env361-air"):
 		var air := preload("res://scripts/level/env361/env361_air.gd")
