@@ -195,6 +195,15 @@ func _close_cells(pr: Dictionary) -> int:
 				if g is AStarGrid2D and (g as AStarGrid2D).is_in_boundsv(c): (g as AStarGrid2D).set_point_solid(c, true)
 	return n
 
+## people already walking a path planned before the machines' cells were closed plan again (it158 fix-back: crowd145-test
+## found path points on closed cells)
+func _replan_closed() -> void:
+	for p in crowd.people:
+		if p.state != "walk" or p.want_path or p.get("u371_last", false): continue
+		var ly: Dictionary = crowd.layers[p.layer]
+		for k in range(p.pi, p.path.size()):
+			if crowd._walk_at(ly, crowd._cell(ly, p.path[k])) == 0: p.want_path = true; break
+
 const F265 := preload("res://scripts/level/flake265/flake265.gd")
 var building := false
 var find_ms := 0.0
@@ -213,7 +222,8 @@ func _build() -> void:
 			build_ms = maxf(build_ms, (Time.get_ticks_usec() - step0) / 1000.0)
 			if not await F265.frame(self, true): return
 			step0 = Time.get_ticks_usec()
-		var n: Node = stack.pop_back()
+		if not is_inside_tree() or is_queued_for_deletion(): return     # the level is being freed (a reload): stop
+		var n = stack.pop_back()          # (untyped: a node in the stack may have been freed between slices)
 		if not is_instance_valid(n): continue
 		nodes += 1
 		if is_cand(n): cand.append(n)
@@ -228,6 +238,7 @@ func _build() -> void:
 	var closed := 0
 	for pr in props:
 		if pr.kind == "vending": closed += _close_cells(pr)
+	if closed > 0: _replan_closed()
 	for pr in props:
 		if pr.kind == "bench": continue
 		# a little at a time: no frame spends more than ~1.5 ms on this
