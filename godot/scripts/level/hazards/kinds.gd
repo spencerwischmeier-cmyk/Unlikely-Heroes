@@ -152,6 +152,7 @@ class VoltBarrel extends Hazard:
 
 	func ignite(t: float) -> void:
 		if state != "idle": return
+		t = preload("res://scripts/level/hazard398/hazard398.gd").tell(self, t, R)     # hazard398: never a blink-short fuse with Vesk at the ring
 		state = "fuse"; fuse = t
 		set_target(false)
 		warn = FX.warn_ring(global_position, R, t, Color(0.3, 0.9, 1.0))
@@ -191,7 +192,7 @@ class VoltBarrel extends Hazard:
 			mgr.hurt_bot(b, lerpf(2.5, 4.5, f), out, self)
 			if not b.get("dead") and "velocity" in b: b.velocity += out * (5.0 + 4.0 * f) + Vector3(0, 4.0 + 3.0 * f, 0)
 			FX.sparks(b.center(), Color(0.55, 0.95, 1.0), 8, 5.0)
-		if player_near(c, R - 0.6) and Game.combat: Game.combat.hurt_player(1, global_position)
+		if preload("res://scripts/level/hazard398/hazard398.gd").hit(self, c, R, R - 0.6) and Game.combat: Game.combat.hurt_player(1, global_position)     # hazard398: the drawn ring, not through walls
 		mgr.blast_wave(self, c, R + 0.4)
 
 	func used_up() -> bool:
@@ -417,7 +418,7 @@ class HangingCargo extends Hazard:
 			var out: Vector3 = b.global_position - global_position; out.y = 0
 			mgr.hurt_bot(b, 6.0, out.normalized() if out.length() > 0.05 else Vector3.FORWARD, self)
 			if Game.combat and b.get("dead"): Game.combat.float_text(b.center() + Vector3(0, 0.8, 0), "FLATTENED!", Color(1, 0.85, 0.4), 44)
-		if player_near(c, 1.2, 2.2) and Game.combat: Game.combat.hurt_player(1, global_position + Vector3(0.01, 0, 0))
+		if preload("res://scripts/level/hazard398/hazard398.gd").hit(self, c, CRUSH, 1.2, 2.2, false) and Game.combat: Game.combat.hurt_player(1, global_position + Vector3(0.01, 0, 0))     # hazard398: the drop ring
 		# whatever survived next to it gets shoved clear before it turns solid
 		for e in bots_near(c, 1.3, 2.6):
 			var b: Node3D = e[0]
