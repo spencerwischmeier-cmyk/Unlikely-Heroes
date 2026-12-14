@@ -559,7 +559,7 @@ func _physics_process(dt: float) -> void:
 	if grounded and level:
 		for c in level.checkpoints:
 			if Vector2(global_position.x - c.pos.x, global_position.z - c.pos.z).length() < c.r and absf(global_position.y - c.pos.y) < 0.7:
-				if respawn_pos.distance_to(c.pos) > 0.5: Snd.play("checkpoint", -4); Game.checkpoint_reached.emit(c.pos)
+				if respawn_pos.distance_to(c.pos) > 0.5: Snd.play("checkpoint", preload("res://scripts/level/cpfeel404/cpfeel404.gd").cue_db(c)); Game.checkpoint_reached.emit(c.pos)   # cpfeel404: quiet on a repeat, down under a voice line
 				respawn_pos = c.pos; Fix65.cp_yaw(self, c)
 	# footsteps and held loops
 	var hs2 := Vector2(velocity.x, velocity.z).length()
@@ -1169,9 +1169,7 @@ func _step_swing(dt: float, let_go: bool) -> bool:
 	rope.visible = true
 	# the line shoots out to the hook over the first moment instead of appearing whole
 	var tip := N if _no_snap_smooth else hand.lerp(N, smoothstep(0.0, 0.09, swing_t - swing_t0))
-	rope.global_position = (hand + tip) * 0.5
-	var up := (N - hand).normalized()
-	rope.global_basis = Basis(Quaternion(Vector3.UP, up)).scaled(Vector3(1, maxf(hand.distance_to(tip), 0.01), 1))
+	preload("res://scripts/level/fix399/fix399.gd").rope(self, hand, tip, N)   # fix399: the drawn rope wraps an edge it would cut
 	if k >= RELEASE or (let_go and swing_t - swing_t0 > 0.25):
 		swing_hook = null; rope.visible = false
 		velocity.y += 4.0

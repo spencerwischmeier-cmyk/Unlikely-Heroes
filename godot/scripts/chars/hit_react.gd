@@ -110,7 +110,7 @@ static func tick(bot: Node, dt: float) -> bool:
 		bot.flinch = Vector3.ZERO; bot.flinch_v = Vector3.ZERO; bot.twist = 0.0; bot.twist_v = 0.0
 		return true     # one last pose at exactly rest
 	fv += (-fl * 240.0 - fv * 17.0) * dt
-	fl = (fl + fv * dt).limit_length(0.35)
+	fl = (fl + fv * dt).limit_length(preload("res://scripts/level/flinch403/flinch403.gd").flinch_cap())   # flinch403: stays on its collider
 	bot.flinch = fl; bot.flinch_v = fv
 	twv += (-tw * 150.0 - twv * 10.0) * dt
 	bot.twist_v = twv
