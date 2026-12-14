@@ -8,10 +8,9 @@ const S := preload("res://scripts/level/smoke383/smoke383.gd")
 ## name: [what to look at, camera offset (across-wind metres, up, along-wind metres)]
 ## name: [the emitter's nozzle (probe positions), camera distance (m)]
 const SPOTS := {
-	"chimney": [Vector3(-60.5, 7.9, -0.5), 13.0],      # vfx76 chimney wisp, Roof Gardens
-	"vent": [Vector3(-12.0, 8.0, 45.4), 13.0],         # vfx76 vent steam by the plaza
-	"stacks": [Vector3(118.0, 13.2, 18.0), 18.0],      # a dock stack (yard_kit smoke)
-	"market": [Vector3(-99.6, 1.4, 51.0), 10.0],       # chaos fire smoke under the market roof (lid)
+	"plaza": [Vector3(-14.3, 1.2, 17.5), 9.0],         # chaos fire smoke on Dock Plaza (dark)
+	"docks": [Vector3(100.6, 1.8, 18.7), 9.0],         # chaos fire smoke on the docks (dark)
+	"market": [Vector3(-99.6, 1.4, 51.0), 8.0],        # chaos fire smoke under the market roof (lid)
 }
 var prefix := "s383"
 var only := []
