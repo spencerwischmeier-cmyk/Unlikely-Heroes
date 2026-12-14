@@ -19,7 +19,8 @@ extends RefCounted
 ##  - The batcher reads a Dictionary through keys() (a plain list), so no other leftover object keys can trap it.
 ## Two reload races of the same family, seen in the same logs (flake265's kind):
 ##  - cam220's camera-unit build waits between slices (hitch241) and went on with a level that Quit to Title had freed
-##    ("find_children on a previously freed instance", cam293.stack_mm). It now stops there. Its static list was also
+##    ("find_children on a previously freed instance", cam293.stack_mm "Trying to cast a freed object"). It now
+##    stops there, and cam293.stack_mm skips a freed piece too. Its static list was also
 ##    never rebuilt for the new level, so after a Quit to Title the later fights' camera had none of its extra units;
 ##    it now rebuilds for each new level.
 ##  - aniso366's deferred _take(n, level) ran after the reload had freed n: the engine refused the freed object for the
