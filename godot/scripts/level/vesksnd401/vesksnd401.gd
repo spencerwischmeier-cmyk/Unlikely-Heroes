@@ -18,6 +18,14 @@ static func is_vesk(key: String) -> bool:
 	for p in PREFIX: if key.begins_with(p): return true
 	return false
 
+## Beta 54: blaster_tail (a layer under every blaster shot) is a single file, so the same file played on 233 of 234
+## shots. It only moved with the shot's own pitch, always in step with it. Layers with one file now get their own
+## small variation on top: pitch x0.96-1.04, -1.2..+0.4 dB, 0-18 ms later. Returns [db add, pitch mult, extra delay s].
+const JITTER_LAYERS := ["blaster_tail"]
+static func layer_jitter(ln: String) -> Array:
+	if not ON or not JITTER_LAYERS.has(ln): return [0.0, 1.0, 0.0]
+	return [randf_range(-1.2, 0.4), randf_range(0.96, 1.04), randf_range(0.0, 0.018)]
+
 static func heard(p: Node, key: String, c: String) -> void:
 	if inst != null and is_instance_valid(inst): inst.heard(p, key, c)
 
