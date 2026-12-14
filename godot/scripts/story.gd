@@ -58,6 +58,7 @@ const CraneBot := preload("res://scripts/cranebot.gd")
 const CraneSpec := preload("res://scripts/chars/crane_spec.gd")
 const Relay := preload("res://scripts/relay.gd")
 const Switch := preload("res://scripts/level/switch_target.gd")
+const F411 := preload("res://scripts/level/fightbeat411/fightbeat411.gd")   # fightbeat411: fight start/end beats
 const G38Curve := preload("res://scripts/level/difficulty_curve.gd")   # gentle38: per-level difficulty curve (`--no-gentle38`)
 
 var zones: Array = []
@@ -210,6 +211,9 @@ func _physics_process(dt: float) -> void:
 	if alive.is_empty() or straggler:
 		if hold and not breathed:
 			breathed = true; wave_delay = float(z.get("breather_delay", 4.0))
+		if wave >= waves.size() and alive.is_empty() and F411.ON:   # fightbeat411: the final clear follows the last kill (no leftover wave gap)
+			if F411.final_ready(dt): _clear(z)
+			return
 		wave_delay -= dt
 		if wave_delay > 0.0: return
 		if wave < waves.size():
@@ -240,7 +244,7 @@ func _check_skip(p: Vector3) -> void:
 func _begin(z: Dictionary) -> void:
 	_debug_say(z)
 	active = true; wave_delay = float(z.get("first_wave_delay", 0.6)); wave_age = 0.0; wave_size = 0
-	cue_wait = -1.0; breathed = false; guards_due.clear()
+	cue_wait = -1.0; breathed = false; guards_due.clear(); F411.reset()
 	Game.zone_entered.emit(z.id)
 	var cut_lines: bool = z.get("kind", "") == "boss" and _cuts_on()
 	if not cut_lines:
@@ -473,7 +477,12 @@ func _clear(z: Dictionary) -> void:
 	if CUT_AFTER.has(z.id) and _cuts_on() and not OS.get_cmdline_user_args().has("--no-cut-" + CUT_AFTER[z.id]):
 		play_cutscene(CUT_AFTER[z.id])
 	else:
-		for l in z.get("clear_lines", []): Game.say(l)
+		var ld := F411.clear_line_delay()     # fightbeat411: the clear line follows the clear sting
+		if ld > 0.0 and not (z.get("clear_lines", []) as Array).is_empty() and z.get("kind", "") == "":
+			var lines: Array = z.get("clear_lines", [])
+			get_tree().create_timer(ld).timeout.connect(func(): for l in lines: Game.say(l))
+		else:
+			for l in z.get("clear_lines", []): Game.say(l)
 	if z.get("kind", "") == "relay": Game.boss_defeated.emit("SIGNAL RELAY")
 	var banner: String = z.get("banner", "" if z.get("kind", "") == "reach" else "AREA CLEAR")
 	if banner != "": Game.hud.show_banner(banner, z.get("name", ""), Color(0.5, 1, 0.6)); _clear_banner_at = _now()

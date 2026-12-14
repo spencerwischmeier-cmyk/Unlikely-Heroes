@@ -347,8 +347,9 @@ func _update_combat(dt: float) -> void:
 	if combat and Snd.tracks.has(Snd.track): Snd.tracks[Snd.track].db = move_toward(Snd.tracks[Snd.track].db, preload("res://scripts/level/musicint389/musicint389.gd").fight_db(near, 2.5 if near >= 4 else 1.0), dt * 2.0)   # musicint389
 	if not combat:
 		combat_t = combat_t + dt if near > 0 else 0.0
-		if combat_t > 0.35:
+		if near > 0 and combat_t >= preload("res://scripts/level/fightbeat411/fightbeat411.gd").start_wait():   # fightbeat411: a story fight's beat lands as the bots arrive (was 0.35 s later)
 			combat = true; combat_t = 0.0
+			preload("res://scripts/level/fightbeat411/fightbeat411.gd").start_beat()
 			if alert_cd <= 0.0 and Snd.adaptive:
 				Snd.sting("sting_alert", -4.0, 4.0, 1.0); alert_cd = 25.0
 				Snd.play("zone_alarm", -14.0, 0.0, 1.0)
