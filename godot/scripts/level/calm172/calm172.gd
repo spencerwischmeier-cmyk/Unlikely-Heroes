@@ -193,7 +193,7 @@ func _process(dt: float) -> void:
 			if a.state == "queue" and b.state == "queue": continue
 			var dir := dv / dd if dd > 0.01 else Vector2(cos(i * 2.4 + j), sin(i * 2.4 + j))
 			var move := minf(MIN_GAP - dd, step * 2.0)
-			var qa: bool = a.state == "queue"; var qb: bool = b.state == "queue"
+			var qa: bool = a.state == "queue" or a.get("u371_on", false); var qb: bool = b.state == "queue" or b.get("u371_on", false)   # (use371: someone at a prop stays put)
 			if qa: _nudge(cr, b, -dir * move)
 			elif qb: _nudge(cr, a, dir * move)
 			else:

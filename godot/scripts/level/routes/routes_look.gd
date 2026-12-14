@@ -159,6 +159,7 @@ static func flush() -> void:
 		mm.mesh = mesh; mm.instance_count = xfs.size()
 		for i in xfs.size(): mm.set_instance_transform(i, xfs[i])
 		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.name = "Route_" + key.replace("|", "_").replace("/", "_").replace(":", "")
+		mi.set_meta(&"use371_xfs", xfs)   # use371: headless runs can't read instances back
 		var big := path.contains("pier") or path.contains("arch") or path.contains("gate") or path.contains("gantry") or path.contains("mast") or path.contains("bay") \
 			or path.contains("cable_") or path.contains("hull") or path.contains("envelope")
 		mi.visibility_range_end = 260.0 if big else 90.0
