@@ -11,11 +11,14 @@ extends Node
 ##           level floor samples). A step, wall or prop above it falls outside the box, so no smear; an edge cuts clean.
 ##  - NORMAL fade raised to 0.55 everywhere (scorch had none): slopes and faces fade out instead of being streaked.
 ##  - CULL   decals get layer 1 only; character meshes (skinned meshes, anything under a CharacterBody3D, bots, the player) move from
-##           layer 1 to layer 20 (cameras and lights see all layers, so they look and cast shadows the same).
+##           layer 1 to layer 19 (cameras and lights see all layers, so they look and cast shadows the same).
 ##  - Decals made later (a fire starting, the arena scorch) are caught as they enter the tree.
 ## `--decal358-log` prints what it did. Only on renderers that draw Decal nodes (not gl_compatibility).
 const A := preload("res://scripts/level/decal358/decal358_audit.gd")
-const CHAR_LAYER := 1 << 19
+## render layer map (grep of layers / cull_mask / light_cull_mask): layer 1 everything; layer 20 (1<<19) = cutscene rig lights
+## (movie_set.gd CHAR_LAYER, cutscenes.gd _tag) AND perf40's vault lamp (VAULT_LAYER); nothing else sets layers. Layer 19 is free.
+const CHAR_LAYER := 1 << 18
+const LH := preload("res://scripts/level/cam146/lens_hide.gd")
 const NORMAL_FADE := 0.55
 const LO := 0.04
 const HI := 0.10
@@ -97,5 +100,5 @@ func _char_mesh(m: MeshInstance3D) -> void:
 		if p is Skeleton3D or p is CharacterBody3D or p.is_in_group("bots") or p.is_in_group("player"): is_c = true
 		p = p.get_parent(); k += 1
 	if not is_c: return
-	m.layers = (m.layers & ~1) | CHAR_LAYER
+	LH.set_layers(m, (m.layers & ~1) | CHAR_LAYER)    # cam146's safe path (Godot 4.7 light-pairing crash on a bare layers change)
 	stats.chars += 1
