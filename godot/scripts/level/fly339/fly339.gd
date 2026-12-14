@@ -44,7 +44,7 @@ var _t0 := 0
 var _started := false
 
 static func on() -> bool:
-	return not OS.get_cmdline_user_args().has("--no-fly339") and not preload("res://scripts/device.gd").lite()
+	return not OS.get_cmdline_user_args().has("--no-fly339") and (not preload("res://scripts/device.gd").lite() or OS.get_cmdline_user_args().has("--fix354-pc"))   # (--fix354-pc: fix354's stills under xvfb)
 
 func _ready() -> void:
 	me = self
@@ -85,7 +85,7 @@ func _process(_dt: float) -> void:
 
 func _read(n) -> void:
 	if not is_instance_valid(n): return
-	if n.name == "SkyWorld" or n == Game.player: return
+	if n.name == "SkyWorld" or n == Game.player or preload("res://scripts/level/fix354/fix354.gd").is_dodger(n): return   # (fix354: Dodger himself is no scenery)
 	if n.is_in_group("bots") or n.is_in_group("citizens"): return
 	if n is CollisionObject3D and not (n is StaticBody3D): return    # things that move (react props, crates, bodies)
 	if n is Node3D and String(n.scene_file_path).get_file().begins_with("cit_"): return
@@ -128,6 +128,7 @@ func _mark(mesh: Mesh, xf: Transform3D, ab: AABB) -> void:
 		var hit := get_viewport().world_3d.direct_space_state.intersect_ray(_q)
 		var gy: float = float(hit.position.y) if not hit.is_empty() and float(hit.position.y) < gab.position.y + 0.3 else gab.position.y
 		lo = minf(lo, gy + FLOOR_UP)
+	else: lo = preload("res://scripts/level/fix354/fix354.gd").floating_lo(self, gab, lo)   # fix354: a big canopy / roof hung over the ground is not a floor
 	stats.pieces += 1
 	if ab.size.x <= VOX * 2.0 and ab.size.y <= VOX * 3.0 and ab.size.z <= VOX * 2.0:
 		_box(gab, lo); return
