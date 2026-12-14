@@ -155,6 +155,7 @@ func _bot_hit(pos: Vector3, dir: Vector3, kill: bool) -> void:
 	if not kill: FX.hit_sparks(pos, dir, Color(1.0, 0.9, 0.55), 3 if lite else 5)
 
 func _pop(pos: Vector3, c: Color, size: float, life: float) -> void:
+	size = preload("res://scripts/level/fix399/fix399.gd").pop_size(pos, size)   # fix399: never fills the lens
 	if Game.reduce_flash and life < 0.1: size *= 0.6
 	var p: Dictionary = pops[pop_i]; pop_i = (pop_i + 1) % pops.size()
 	var mi: MeshInstance3D = p.node
@@ -213,7 +214,8 @@ func _boom(pos: Vector3, scale: float, forced_big: bool) -> void:
 		c.particle_flag_rotate_y = true
 	if scale >= 1.4 or forced_big:
 		_ring(fp + fn * 0.08, Color(1.0, 0.85, 0.6), 0.4, (3.0 + 1.5 * scale) * (1.0 if X135.off else 0.4), 0.7, 0.1)
-		FX._emit(pos, FX._fire_mesh, FX._bill(Color(1.0, 0.5, 0.15), 3.0), 6, 0.8, Vector2(1.0, 3.0), Vector3(0, 5, 0), Vector2(1.6, 2.8) * scale, 25, Vector3.UP)
+		var k399 := preload("res://scripts/level/fix399/fix399.gd").core(pos, scale, 0.8)   # fix399: the rising fire is smaller and dimmer near the lens
+		FX._emit(pos, FX._fire_mesh, FX._bill(Color(1.0, 0.5, 0.15), 3.0 * k399), 6, 0.8, Vector2(1.0, 3.0), Vector3(0, 5, 0), Vector2(1.6, 2.8) * scale * k399, 25, Vector3.UP)
 
 func _big(pos: Vector3, scale: float, final: bool) -> void:
 	_boom(pos, maxf(scale, 1.0) * 1.2, true)

@@ -1168,9 +1168,7 @@ func _step_swing(dt: float, let_go: bool) -> bool:
 	rope.visible = true
 	# the line shoots out to the hook over the first moment instead of appearing whole
 	var tip := N if _no_snap_smooth else hand.lerp(N, smoothstep(0.0, 0.09, swing_t - swing_t0))
-	rope.global_position = (hand + tip) * 0.5
-	var up := (N - hand).normalized()
-	rope.global_basis = Basis(Quaternion(Vector3.UP, up)).scaled(Vector3(1, maxf(hand.distance_to(tip), 0.01), 1))
+	preload("res://scripts/level/fix399/fix399.gd").rope(self, hand, tip, N)   # fix399: the drawn rope wraps an edge it would cut
 	if k >= RELEASE or (let_go and swing_t - swing_t0 > 0.25):
 		swing_hook = null; rope.visible = false
 		velocity.y += 4.0
