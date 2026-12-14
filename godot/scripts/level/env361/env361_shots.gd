@@ -24,6 +24,18 @@ func _run() -> void:
 	for c in get_tree().root.find_children("*", "CanvasLayer", true, false): (c as CanvasLayer).visible = false
 	var cam := Camera3D.new(); cam.fov = 60.0; cam.far = 1500.0; L.add_child(cam); cam.current = true
 	Game.player.visible = false
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--env361-rays="):   # lines `name x y z dx dy dz`: first physics hit, printed
+			var rf := FileAccess.open(a.substr(14), FileAccess.READ)
+			var sp0 := L.get_world_3d().direct_space_state
+			while rf and not rf.eof_reached():
+				var rl := rf.get_line().strip_edges().split(" ", false)
+				if rl.size() < 7: continue
+				var o0 := Vector3(float(rl[1]), float(rl[2]), float(rl[3])); var d0 := Vector3(float(rl[4]), float(rl[5]), float(rl[6])).normalized()
+				var q0 := PhysicsRayQueryParameters3D.create(o0, o0 + d0 * 40.0); q0.collision_mask = 0xFFFFF
+				var h0 := sp0.intersect_ray(q0)
+				if h0.is_empty(): print("[env361] ray %s none" % rl[0])
+				else: print("[env361] ray %s pos %s n %s %s <- %s" % [rl[0], (h0.position as Vector3).snapped(Vector3.ONE * 0.05), (h0.normal as Vector3).snapped(Vector3.ONE * 0.1), (h0.collider as Node).name, (h0.collider as Node).get_parent().name])
 	var f := FileAccess.open(views_path, FileAccess.READ)
 	if f:
 		while not f.eof_reached():

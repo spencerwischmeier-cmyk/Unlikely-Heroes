@@ -7,4 +7,5 @@ const Kit := preload("res://scripts/level/env361/env361_kit.gd")
 const WALLS := []
 
 static func build(L, B, host: Node3D) -> void:
+	Walls.edges(L, B, ["gardens", "conservatory", "hive_grove", "promenade"], "garden", 49)
 	Walls.steam_at(host, Walls.build(B, WALLS))
