@@ -137,6 +137,7 @@ func dust(pos: Vector3, n := 7, size := 1.0, dir := Vector3.UP, spread := 88.0) 
 func explosion(pos: Vector3, scale := 1.0, chunk_mats: Array = []) -> void:
 	X59.boom(pos, scale)   # fx59: ground shockwave, scorch, embers, smoke by size
 	preload("res://scripts/level/danger364/danger364.gd").boom(pos, scale)   # danger364: people react to blasts
+	preload("res://scripts/level/blast393/blast393.gd").boom(pos, scale)   # blast393: the air round a blast is pushed
 	var hk := X129.heat(); var sk := X129.size(); var k399 := F399.core(pos, scale, sk); sk *= k399; hk *= k399    # fix399: cores smaller and dimmer near the lens; fix129: dimmer, smaller cores (the old ones stacked into a solid white cloud)
 	_emit(pos, _fire_mesh, _bill(Color(1.0, 0.55, 0.16), 3.0 * hk), 14, 0.55, Vector2(1, 4) * scale, Vector3(0, 1.5, 0), Vector2(1.2, 2.6) * scale * sk)
 	_emit(pos, _fire_mesh, _bill(Color(1.0, 0.85, 0.55), 4.0 * hk), 3, 0.18, Vector2(0, 1), Vector3.ZERO, Vector2(2.5, 3.5) * scale * sk)
