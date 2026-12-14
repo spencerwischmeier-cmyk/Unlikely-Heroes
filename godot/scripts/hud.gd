@@ -430,7 +430,7 @@ func _process(dt: float) -> void:
 	boss_hit = maxf(0.0, boss_hit - dt * 4.0)
 	obj_t += dt
 	# sprocket counter rolls up, the gear spins on pickups
-	nut_shown = move_toward(nut_shown, nuts, maxf(1.0, absf(nuts - nut_shown) * 8.0) * dt)
+	nut_shown = move_toward(nut_shown, nuts, maxf(1.0, absf(nuts - nut_shown) * (preload("res://scripts/level/grab400/grab400.gd").HUD_RATE if preload("res://scripts/level/grab400/grab400.gd").ON else 8.0)) * dt)   # grab400: rolls over the flyers' flight
 	gear_spin = maxf(0.0, gear_spin - dt * 1.5)
 	gear_rot += dt * (0.15 + gear_spin * 9.0)
 	nut_gain_t -= dt

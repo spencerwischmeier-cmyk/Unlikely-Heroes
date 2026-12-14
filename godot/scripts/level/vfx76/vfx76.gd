@@ -62,7 +62,7 @@ func _sweep(force_off: bool) -> void:
 		var want: bool = not force_off and not _boss and pp.distance_squared_to(e.pos) < (e.r * e.r if not e.on else e.r * e.r * 1.44)
 		if want != e.on:
 			e.on = want
-			e.p.visible = want; e.p.emitting = want
+			e.p.emitting = want; e.p.visible = want or preload("res://scripts/level/smoke383/smoke383.gd").linger(e.p)   # smoke383: puffs finish fading before it hides
 		if want: n += 1
 	stats.active = n
 	if OS.get_cmdline_user_args().has("--vfx76-stats") and Engine.get_process_frames() % 300 < 20: print("[vfx76] ", stats)

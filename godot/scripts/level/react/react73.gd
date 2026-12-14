@@ -381,6 +381,7 @@ func _ring(it: Dictionary, dir: Vector3, power: float, quiet := false) -> void:
 	_wake(it)
 
 func _pop(it: Dictionary, dir: Vector3) -> void:
+	if preload("res://scripts/level/break394/break394.gd").pop(self, it, dir): return     # break394: per-material break, no smoke in fights
 	it.state = 1; it.t = 0.0; it.cd = 0.5
 	var n: Node3D = it.node
 	n.visible = false

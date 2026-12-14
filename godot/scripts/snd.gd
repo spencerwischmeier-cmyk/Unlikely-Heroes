@@ -22,6 +22,7 @@ const E326 := preload("res://scripts/level/ears326/ears326.gd")
 const Mix53 := preload("res://scripts/mix53.gd")
 const S219 := preload("res://scripts/level/stack219/stack219.gd")   # stack219: story lines on their trigger
 const T302 := preload("res://scripts/level/truth302/truth302.gd")   # truth302: a line that is no longer true is not said
+const B388 := preload("res://scripts/level/bark388/bark388.gd")   # bark388: a line that no longer fits the moment is not said
 const V282 := preload("res://scripts/level/vo282/vo282.gd")   # vo282: per-line voice trims
 const S340 := preload("res://scripts/level/seams340/seams340.gd")   # seams340: no sound cut dead at a hand-over
 const S322 := preload("res://scripts/level/subs322/subs322.gd")   # subs322: reading time before the next queued line
@@ -277,12 +278,14 @@ const F353 := preload("res://scripts/level/foley353/foley353.gd")
 const O363 := preload("res://scripts/level/occl363/occl363.gd")
 const W365 := preload("res://scripts/level/windsnd365/windsnd365.gd")   # windsnd365: the shaders' wind clock
 const B368 := preload("res://scripts/level/boom368/boom368.gd")
+const V401 := preload("res://scripts/level/vesksnd401/vesksnd401.gd")   # vesksnd401: Vesk's own sounds in the mix
 const U374 := preload("res://scripts/level/uisnd374/uisnd374.gd")   # uisnd374: UI/feedback sounds as one family   # boom368: big hits (attack, low end, space tail, distance, stagger)
 func play(n: String, db := 0.0, pitch_var := 0.06, gap := 0.03, pitch_base := 1.0) -> void:
 	if n == "step_metal" and _dir(): n = "step_" + director.surface()
-	if n.begins_with("step_"): db += STEP_TRIM.get(n, 0.0)
+	if n.begins_with("step_"): db += STEP_TRIM.get(n, 0.0) + V401.step_db(n)   # vesksnd401: floor sets within 3.5 dB
 	if n == "land" and _dir(): director.landed(db)
 	if not _ok(n, gap): return
+	if n == "nut_pickup": pitch_var = preload("res://scripts/level/grab400/grab400.gd").ladder(pitch_base, pitch_var); pitch_base = preload("res://scripts/level/grab400/grab400.gd").base   # grab400: one pitch ladder for every sprocket
 	db = U374.at_play(n, db, pitch_base); if db <= -100.0: return   # uisnd374: UI/feedback family level, one sound per action (+ logger)
 	if F353.LOG: F353.hear(n, db)   # foley353: movement sound logger
 	var pitch := pitch_base + randf_range(-pitch_var, pitch_var)
@@ -295,7 +298,8 @@ func _play2(c: String, db: float, pitch: float, key: String) -> void:
 	if c == "" or not streams.has(c): return
 	var p: AudioStreamPlayer = _free_player(pool, key)
 	if audio20: db += FILE_TRIM.get(c, 0.0)
-	p.stream = stream(c); p.volume_db = db + U374.file_db(c); p.pitch_scale = pitch; p.set_meta("n", key); p.bus = U374.bus_for(key, c); p.play()
+	p.stream = stream(c); p.volume_db = db + U374.file_db(c) + V401.file_db(key, c); p.pitch_scale = pitch; p.set_meta("n", key); p.bus = V401.bus(key, U374.bus_for(key, c)); p.play()   # vesksnd401: level inside the group, Vesk's panned bus
+	if V401.LOG: V401.heard(p, key, c)   # vesksnd401 logger
 
 func at(n: String, pos: Vector3, db := 0.0, pitch_var := 0.08, gap := 0.03) -> void:
 	if not _ok(n, gap): return
@@ -311,6 +315,7 @@ func _play3(c: String, pos: Vector3, db: float, pitch: float, key: String) -> vo
 	if audio20: db += FILE_TRIM.get(c, 0.0)
 	p.stream = stream(c); p.volume_db = db; p.pitch_scale = pitch; p.set_meta("n", key)
 	p.global_position = pos; E326.shape(p, key); O363.at_play(p); if not B368.at_play(p): p.play()   # ears326: off-screen enemy warnings roll off gentler; occl363: behind a wall
+	if V401.LOG: V401.heard(p, key, c)   # vesksnd401 logger
 
 func _layers(n: String, db: float, pitch: float, pos) -> void:
 	for l in LAYERS.get(n, []):
@@ -681,7 +686,7 @@ func _play_hold() -> bool:
 	return true
 
 func _voice_now(id: String) -> void:
-	if T302.stale(id):   # truth302: it waited in the queue and is no longer true: on to the next
+	if T302.stale(id) or B388.drop(id):   # truth302: it waited in the queue and is no longer true (bark388: or no longer fits): on to the next
 		if not voice_queue.is_empty(): _voice_now(voice_queue.pop_front())
 		return
 	if snd_log and voice_player.playing and voice_player.stream and not (voice_player.stream is AudioStreamWAV):

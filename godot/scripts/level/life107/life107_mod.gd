@@ -41,7 +41,8 @@ func setup() -> bool:
 	# forward: the way the feet point (toe minus foot), the sure thing on a rig whose axes are anybody's guess
 	var f := sk.find_bone("LeftFoot"); var tb := sk.find_bone("LeftToeBase")
 	var fw := Vector3.ZERO
-	if f >= 0 and tb >= 0: fw = sk.get_bone_global_rest(tb).origin - sk.get_bone_global_rest(f).origin
+	if sk.find_bone("headfront") >= 0 and not OS.get_cmdline_user_args().has("--no-closeup392"): fw = sk.get_bone_global_rest(sk.find_bone("headfront")).origin - hd   # closeup392: the face (the left foot splays 17-64 deg)
+	if fw == Vector3.ZERO and f >= 0 and tb >= 0: fw = sk.get_bone_global_rest(tb).origin - sk.get_bone_global_rest(f).origin
 	fw -= up * fw.dot(up)
 	if fw.length() < 0.001:
 		var hf := sk.find_bone("headfront")
