@@ -106,6 +106,7 @@ func _emit(pos: Vector3, mesh: Mesh, mat: Material, amount: int, life: float, sp
 	p.visible = true
 	if fresh: p.emitting = true
 	else: p.restart()
+	preload("res://scripts/level/smoke383/smoke383.gd").fx(p, mat, life)   # smoke383: smoke/dust bursts drift with wind225 (`--no-smoke383`)
 	get_tree().create_timer(life + 0.2).timeout.connect(_done.bind(p))
 	return p
 
