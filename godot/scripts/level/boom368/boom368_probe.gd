@@ -328,8 +328,11 @@ func _report() -> void:
 		lines.append("[boom368] far start after explode_big (measured, for the record): @40 %+.0f ms, @75 %+.0f ms" % [g.call("explode_big@40", "attack") - base, g.call("explode_big@75", "attack") - base])
 		print(lines[-1])
 		if g.call("slam_impact", "low") < 0.25: bad.append("slam low %.2f" % g.call("slam_impact", "low"))
+		# space386: against the loudest single near hit, not the median (a spot's room now changes a single hit's peak)
 		var st1: float = g.call("STACK explode_big+crane_slam", "peak")
-		if st1 > g.call("explode_big", "peak") + 3.0: bad.append("stack spike %.1f dB over one hit" % (st1 - g.call("explode_big", "peak")))
+		var one := -200.0
+		for d in by.get("explode_big", []): one = maxf(one, float(d.peak))
+		if st1 > one + 3.0: bad.append("stack spike %.1f dB over one hit" % (st1 - one))
 		# what boom368 did, read off the hit itself (exact, no noise): every near big hit rides a B368_ tail bus whose reverb
 		# is the picked space's setting, the picked space is what its rule gives where the listener stands, the trimmed
 		# files start at their trim, far hits are held d/343 s and get a lower cutoff
