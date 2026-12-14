@@ -89,19 +89,20 @@ static func window_mat(lit: bool, tint := Color(0.2, 0.4, 0.5)) -> StandardMater
 			var fx := minf(x, W - 1 - x); var fy := minf(y, H - 1 - y)
 			var c: Color
 			if fx < 3 or fy < 3: c = Color(0.93, 0.9, 0.82)                         # frame
-			elif absi(x - W / 2) < 1 or absi(y - int(H * 0.38)) < 1: c = Color(0.9, 0.87, 0.78)   # mullions
+			elif absi(x - W / 2) < 2 or absi(y - int(H * 0.38)) < 2: c = Color(0.9, 0.87, 0.78)   # mullions
 			else:
 				var t := float(y) / H
-				if lit: c = Color(1.0, 0.78, 0.45).lerp(Color(0.95, 0.55, 0.28), t)
+				if lit: c = Color(0.92, 0.66, 0.36).lerp(Color(0.8, 0.42, 0.22), t)
 				else: c = tint.lerp(tint * 0.45, t) + Color(0.08, 0.1, 0.12) * (1.0 - t) * (1.0 if (x + y) % 17 < 6 else 0.4)
 				if x < 14 and not lit and y < H * 0.4: c = c.lerp(Color(0.8, 0.9, 0.95), 0.25)   # a soft sky glint
-				if lit and x > W * 0.55 and y > H * 0.45: c = c.lerp(Color(0.75, 0.35, 0.2), 0.35)  # curtain
+				if lit and (x < W * 0.28 or x > W * 0.72) and y < H * 0.8: c = c.lerp(Color(0.55, 0.28, 0.2), 0.55)  # curtains
+				if lit and y > H * 0.82: c = c.lerp(Color(0.35, 0.2, 0.15), 0.5)   # sill-side shade
 			img.set_pixel(x, y, c)
 	img.generate_mipmaps()
 	var m := StandardMaterial3D.new()
 	m.albedo_texture = ImageTexture.create_from_image(img); m.roughness = 0.35 if not lit else 0.7
 	if lit:
-		m.emission_enabled = true; m.emission_texture = m.albedo_texture; m.emission_energy_multiplier = 0.9
+		m.emission_enabled = true; m.emission_texture = m.albedo_texture; m.emission_energy_multiplier = 0.4
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	_cache[k] = m
 	return m
@@ -215,11 +216,12 @@ static func awning_at(B, W: Wall, a: float, b: float, aw: float, proj: float, co
 
 ## a wall lamp: arm, shade and a glowing bulb (no light node)
 static func lamp(B, W: Wall, a: float, b: float, col := Color(1.0, 0.82, 0.5)) -> void:
-	var dm := paint("lampdark", Color(0.16, 0.16, 0.18), 0.5, 0.5)
-	slab(B, W, "lampbk", dm, a, b, 0.12, 0.2, 0.06)
-	slab(B, W, "lamparm", dm, a, b + 0.08, 0.05, 0.05, 0.34, 0.03)
-	B.add("lampshade", ucyl(), dm, Transform3D(Basis(W.u * 0.3, Vector3.UP * 0.12, W.n * 0.3), W.p(a, b + 0.16, 0.36)))
-	B.add("lampbulb", usph(), glow("lamp", col, 3.0), Transform3D(Basis(W.u * 0.16, Vector3.UP * 0.16, W.n * 0.16), W.p(a, b + 0.08, 0.36)))
+	# brass bracket and a round glass globe under a small cap (reads as a lantern, not a dark box)
+	var br := paint("lampbrass", Color(0.62, 0.5, 0.3), 0.45, 0.6)
+	slab(B, W, "lampbk", br, a, b + 0.14, 0.07, 0.07, 0.05)
+	slab(B, W, "lamparm", br, a, b + 0.2, 0.04, 0.04, 0.3, 0.03)
+	B.add("lampcap", usph(), br, Transform3D(Basis(W.u * 0.17, Vector3.UP * 0.09, W.n * 0.17), W.p(a, b + 0.17, 0.34)))
+	B.add("lampbulb", usph(), glow("lamp", col, 2.2), Transform3D(Basis(W.u * 0.24, Vector3.UP * 0.24, W.n * 0.24), W.p(a, b, 0.34)))
 
 ## a louvred vent box: grey-blue casing, dark frame, slats; `steam` marks a wisp point above it
 static func vent_box(B, W: Wall, a: float, b: float, s := 0.8, steam := false) -> void:

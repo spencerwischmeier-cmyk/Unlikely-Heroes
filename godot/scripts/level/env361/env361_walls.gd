@@ -113,9 +113,23 @@ static func build(B, rows: Array, max_steam := 3) -> Array:
 
 ## the steam wisps for those points (small, soft, no shadows)
 static func steam_at(host: Node3D, pts: Array) -> void:
+	# own pale emitter: additive and unshaded so a puff can only ever brighten the wall, never smudge it
+	var g := GradientTexture2D.new(); g.fill = GradientTexture2D.FILL_RADIAL; g.fill_from = Vector2(0.5, 0.5); g.fill_to = Vector2(1, 0.5)
+	var gr := Gradient.new(); gr.set_color(0, Color(1, 1, 1, 1)); gr.set_color(1, Color(0, 0, 0, 1)); g.gradient = gr
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; m.vertex_color_use_as_albedo = true
+	m.albedo_texture = g; m.no_depth_test = false
+	var q := QuadMesh.new(); q.size = Vector2(0.7, 0.7)
+	var ramp := Gradient.new(); ramp.set_color(0, Color(0.34, 0.36, 0.38)); ramp.set_color(1, Color(0, 0, 0))
+	var sc := Curve.new(); sc.add_point(Vector2(0, 0.5)); sc.add_point(Vector2(1, 2.2))
 	for p in pts:
-		var s := Y.smoke(host, p, 0.45, false)
-		s.name = "E361_steam"; s.amount = 8; s.lifetime = 3.2
-		s.gravity = Vector3(0.35, 0.5, 0.0)
+		var s := CPUParticles3D.new()
+		s.name = "E361_steam"; s.mesh = q; s.material_override = m
+		s.amount = 8; s.lifetime = 3.2; s.direction = Vector3.UP; s.spread = 12
 		s.initial_velocity_min = 0.3; s.initial_velocity_max = 0.7
+		s.gravity = Vector3(0.35, 0.5, 0.0)
+		s.color_ramp = ramp; s.scale_amount_curve = sc
+		s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		s.visibility_range_end = 70.0
+		host.add_child(s); s.position = p
