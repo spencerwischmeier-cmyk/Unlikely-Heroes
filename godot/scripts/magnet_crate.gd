@@ -95,7 +95,7 @@ func _physics_process(dt: float) -> void:
 			dropping = false; global_position = drop_to
 			FX.puff(drop_to + Vector3(0, 0.2, 0)); FX.ring(drop_to + Vector3(0, 0.05, 0), Color(1, 0.7, 0.4), 0.6); FX.shake(0.3)
 			Snd.at("land", drop_to, 0)
-			if player and Vector2(player.global_position.x - drop_to.x, player.global_position.z - drop_to.z).length() < 1.3 and combat:
+			if player and Vector2(player.global_position.x - drop_to.x, player.global_position.z - drop_to.z).length() < preload("res://scripts/level/hazard398/hazard398.gd").r(1.4, 1.3) and combat:     # hazard398: its warn ring
 				combat.hurt_player(1, drop_to)
 		return
 	# sliding toward the magnet

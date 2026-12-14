@@ -498,7 +498,7 @@ func _update_drops(dt: float, pl: Node3D) -> void:
 					_sfx("yard_crate_land", d.target, 2.0)
 					var g := get_node_or_null("/root/Game")
 					var plp := to_local(pl.global_position) if pl else Vector3.ZERO
-					if pl and g and g.combat and Vector2(plp.x - d.target.x, plp.z - d.target.z).length() < 1.6 and plp.y < 2.5:
+					if pl and g and g.combat and Vector2(plp.x - d.target.x, plp.z - d.target.z).length() < preload("res://scripts/level/hazard398/hazard398.gd").r(1.6, 1.6) and plp.y < 2.5:     # hazard398
 						g.combat.hurt_player(1, to_global(d.target))
 		else:
 			d.life -= dt
