@@ -195,6 +195,8 @@ func _physics_process(dt: float) -> void:
 		fire_t = AIM_T + randf_range(0.12, 0.3)    # no clear shot: keep moving
 	elif not aiming and fire_t < AIM_T and fire_t > 0.0 and preload("res://scripts/level/fly339/fly339.gd").hold(self, hero_c):
 		fire_t = AIM_T + randf_range(0.12, 0.3)    # fly339: scenery in the way of the shot: keep moving to a clear line first
+	elif not aiming and fire_t < AIM_T and fire_t > 0.0 and preload("res://scripts/level/arrive384/arrive384.gd").hold(self, true):
+		fire_t = AIM_T + randf_range(0.12, 0.3)    # arrive384: no first bolt before Vesk has seen it arrive
 	elif not aiming and fire_t < AIM_T and fire_t > 0.0 and not combat.claim_aim(self, AIM_T + 0.1):
 		fire_t = AIM_T + randf_range(0.12, 0.35)    # someone else has the shot: keep circling a moment
 	if fire_t < AIM_T and fire_t > 0.0:

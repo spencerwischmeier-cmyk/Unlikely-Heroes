@@ -55,6 +55,7 @@ func _spawn_members(main: Node, pos: Vector3) -> void:
 		m.combat = combat; m.player = player; m.zone = zone
 		main.add_child(m)
 		var p := pos + away * SPACING * i
+		p = preload("res://scripts/level/arrive384/arrive384.gd").member(p, pos, self)   # arrive384: on the mark's floor, not a container top
 		m.global_position = p + Vector3(0, 6 + i * 1.2, 0)
 		preload("res://scripts/level/spawn250/spawn250.gd").lift(m)   # spawn250
 		FX.ring(p + Vector3(0, 0.05, 0), Color(1, 0.7, 0.2), 0.7)
