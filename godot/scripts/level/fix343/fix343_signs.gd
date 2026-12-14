@@ -13,6 +13,7 @@ var hides := 0
 func _ready() -> void: process_priority = 138     # after cam187 (135), before cam293's lettering follow (140)
 
 func _process(dt: float) -> void:
+	if not is_inside_tree() or Game.level == null or not is_instance_valid(Game.level) or not Game.level.is_inside_tree() or Game.level.is_queued_for_deletion(): return     # (a level rebuild / reload: its signs are being freed)
 	var cam := get_viewport().get_camera_3d()
 	if cam == null or C293._signs.is_empty(): return
 	var lens: Vector3 = cam.get_global_transform_interpolated().origin
@@ -23,7 +24,7 @@ func _process(dt: float) -> void:
 	var vs := Vector2.ZERO
 	var dirs: Array = []
 	for u in C293._signs:
-		if u.ms.is_empty() or not is_instance_valid(u.ms[0]): continue
+		if u.ms.is_empty() or not is_instance_valid(u.ms[0]) or not (u.ms[0] as Node).is_inside_tree(): continue
 		var k = u.ms[0]
 		var bx := _box(u)
 		var close := bx.grow(NEAR).has_point(lens) or bx.grow(NEAR).has_point(lens2)
@@ -54,10 +55,10 @@ func _box(u: Dictionary) -> AABB:
 	if _boxes.has(k): return _boxes[k]     # (signs stand still: worked out once)
 	var first := true; var box := AABB()
 	for m in u.ms:
-		if not is_instance_valid(m): continue
+		if not is_instance_valid(m) or not (m as Node).is_inside_tree(): continue
 		var g := m as MeshInstance3D
 		var b: AABB = g.global_transform * g.get_aabb()
 		box = b if first else box.merge(b)
 		first = false
-	_boxes[k] = box
+	if not first: _boxes[k] = box     # (nothing in the tree yet: not cached)
 	return box
