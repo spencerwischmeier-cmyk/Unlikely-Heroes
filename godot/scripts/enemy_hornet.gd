@@ -158,6 +158,7 @@ func _physics_process(dt: float) -> void:
 	var steer := (want - global_position) * (3.0 if spawn_t > 0.0 else 1.4) * F228.hk(self)
 	var away := global_position - hero_c
 	if away.length() < 6.0: steer += away.normalized() * (6.0 - away.length()) * 4.0
+	steer += preload("res://scripts/level/pos390/pos390.gd").apart(self)     # pos390: not on top of another hornet
 	if stun <= 0.0: velocity = velocity.lerp(steer, 1.0 - exp(-2.0 * dt))
 	else: velocity *= exp(-1.5 * dt)
 	velocity = preload("res://scripts/level/fly339/fly339.gd").steer(self, velocity, dt)     # fly339: nor through visible things with no collider
