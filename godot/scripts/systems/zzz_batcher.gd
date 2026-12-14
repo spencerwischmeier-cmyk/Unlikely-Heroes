@@ -124,15 +124,18 @@ func _why() -> void:
 ## Every node held in some script's variables (directly, or inside arrays and dictionaries).
 func _referenced_nodes() -> Dictionary:
 	var out := {}
+	var R410 := preload("res://scripts/level/reload410/reload410.gd"); R410.scan_begin()   # reload410: counted, root test / log nodes left out, capped
 	var stack: Array = [get_tree().root]
 	while not stack.is_empty():
 		var n: Node = stack.pop_back()
+		if R410.skip_root_child(n): continue
 		stack.append_array(n.get_children())
 		var sc: Script = n.get_script()
 		if sc == null or n == self: continue
 		for prop in n.get_property_list():
 			if not (prop.usage & PROPERTY_USAGE_SCRIPT_VARIABLE): continue
 			_scan_value(n.get(prop.name), out, 0, String(sc.resource_path).get_file() + "." + String(prop.name))
+	R410.scan_end(out.size())
 	return out
 
 ## perf67: variables a script only reads from (position for a sound, a one-off look): their nodes' still children batch.
@@ -140,6 +143,7 @@ func _referenced_nodes() -> Dictionary:
 const READ_ONLY_HOLD := { "yard_life.gd.speakers": [], "yard_life.gd.pen_cages": ["door", "lock", "collider"] }
 
 func _scan_value(v, out: Dictionary, depth: int, who := "") -> void:
+	if not preload("res://scripts/level/reload410/reload410.gd").visit(): return   # reload410: counted, capped
 	if depth > 4 or (READ_ONLY_HOLD.get(who, null) == [] and not no_perf67): return
 	if typeof(v) == TYPE_OBJECT:
 		if is_instance_valid(v) and (v is Node or v is Material): out[v] = who

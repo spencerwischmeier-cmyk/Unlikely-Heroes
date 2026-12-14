@@ -27,6 +27,7 @@ static func drop_old_links() -> int:
 				var id := o.get_instance_id()
 				if not verdict.has(id): verdict[id] = _of_scene(o)
 				if verdict[id]: src.disconnect(sig.name, cb); n += 1
+	n += preload("res://scripts/level/reload410/reload410.gd").drop_script_links(Game.main)   # reload410: lambdas bound to a scene script
 	return n
 
 static func _of_scene(o: Object) -> bool:

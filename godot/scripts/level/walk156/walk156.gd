@@ -73,7 +73,7 @@ func _apply() -> void:
 		_tops(L, sp, m, key == "container", key.contains("crane") or key == "D_freighter")
 	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 3.0): return
 	for e in _made.duplicate():
-		if is_instance_valid(e.node) and (e.node as Node3D).global_position.distance_to(e.at) > (0.05 if e.has("holder") else 0.15) and is_instance_valid(e.body):
+		if is_instance_valid(e.node) and preload("res://scripts/level/reload410/reload410.gd").walk_moved((e.node as Node3D).global_position, e.at, e.has("holder")) and is_instance_valid(e.body):   # reload410: a bob is not a move
 			(e.body as Node).queue_free()
 			if a("--walk156-log"): print("[walk156] moved ", e.node.get_path(), " ", e.at, " -> ", e.node.global_position)
 			if e.has("holder"):
