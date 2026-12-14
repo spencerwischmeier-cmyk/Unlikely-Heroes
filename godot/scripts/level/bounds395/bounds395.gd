@@ -56,6 +56,8 @@ const RIM_AT := [
 	[[145.00, 3.00, 41.00], [0.707, 0, -0.707]],   # drawn floor 3.00 Batch376<StaticBatches<Level goes on 1.0 m,
 	[[145.00, 3.00, 41.00], [0.000, 0, -1.000]],   # drawn floor 3.00 Batch347<StaticBatches<Level goes on 1.0 m,
 	[[145.00, 3.00, 41.00], [-0.707, 0, -0.707]],   # drawn floor 3.00 Batch347<StaticBatches<Level goes on 1.2 m,
+	[[1.00, -0.00, 170.00], [1.000, 0, 0.000]],   # beta pass 55: junk_lookout, drawn floor 0.01 Spread_junk goes on 1.0 m (fell there in the beta's run)
+	[[82.00, 4.00, -1.00], [-0.707, 0, -0.707]],   # beta pass 55: pier_b, next to the (80, 4, -6) strip, drawn floor 4.04 Batch288 goes on 3.0 m
 ]
 const RIM_W := 2.4
 const RIM_D := 0.3
