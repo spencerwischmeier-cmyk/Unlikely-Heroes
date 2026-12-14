@@ -1375,7 +1375,7 @@ func _step_projectiles(dt: float, space: PhysicsDirectSpaceState3D) -> void:
 							continue
 						Snd.at("bolt_hit", hit.position, -6, 0.12, 0.04)
 					elif feel: feel.impact(hit.position, hit.normal, hit.collider, b.wpn, b.kind, level(b.wpn))
-					FX.sparks(hit.position, weapon_color(b.wpn), 8 if b.kind != "pellet" else 3, 4)
+					FX.sparks(hit.position, weapon_color(b.wpn), preload("res://scripts/level/hitsurf381/hitsurf381.gd").spark_n(8 if b.kind != "pellet" else 3, hit.position), 4)   # hitsurf381: not a spray on soft things
 					b.node.queue_free(); bolts.remove_at(i); continue
 		b.node.global_position = to
 		if b.life <= 0.0:
