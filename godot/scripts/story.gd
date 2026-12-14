@@ -381,6 +381,7 @@ func _spawn_in(r: Rect2, y: float, w: Dictionary) -> void:
 		for i in int(w.get(kind, 0)):
 			var spot := _mark_spot(r, y, at[n]) if n < at.size() else Vector3.INF
 			if spot == Vector3.INF: spot = _spawn_spot(r, y, base + TAU * float(n) / 5.0)
+			spot = preload("res://scripts/level/arrive384/arrive384.gd").spot(spot, r)   # arrive384: a wave bot never lands right beside Vesk
 			alive.append(Game.main.spawn_bot(kind, spot, r)); n += 1
 
 ## A wave's `at` drop marks (offsets from the zone's centre, in spawn order; x mirrored with `at_mirror` when Vesk
