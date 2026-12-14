@@ -16,6 +16,9 @@ extends Node
 ##   cam_jit    frame-to-frame change of (lens - drawn Vesk) beyond its smooth trend (cm, max and rms): bob/judder
 ##   cam_lag    the largest (lens - drawn Vesk) offset change from its value at rest (m): the camera trailing the ride
 ##   cam_jump   frames whose lens offset moved over 4 cm against the previous frame's trend
+## C (`--ridefeel391-park`, runs only C): the Tow Line park (setpieces._park_lift(true)) fired with the cargo lift at
+##   phases 0.12/0.25/0.40/0.60/0.75/0.90 of its cycle: largest speed change in one tick, top acceleration, time until it
+##   rests at Pier C, where it rests.
 ## Prints "[ridefeel391]" rows, writes them to out, quits.
 var out := "user://ridefeel391.txt"
 var rows: PackedStringArray = []
@@ -200,6 +203,36 @@ func _ride(m: Dictionary) -> void:
 		rel_max * 100.0, sqrt(rel_ss / maxf(rn, 1)) * 100.0, cam_max * 100.0, sqrt(cam_ss / maxf(cn, 1)) * 100.0, jumps, lag])
 	_cur = {}
 
+# ---------------------------------------------------------------- C: the Tow Line park
+func _park() -> void:
+	var sp: Node = null
+	for n in get_tree().root.find_children("*", "", true, false):
+		if n.has_method("_park_lift") and "lift_m" in n: sp = n; break
+	if sp == null: _row("C no setpieces node"); return
+	var m: Dictionary = sp.lift_m
+	if m.is_empty(): _row("C no cargo lift"); return
+	var hz := float(Engine.physics_ticks_per_second)
+	for ph in [0.12, 0.25, 0.40, 0.60, 0.75, 0.90]:
+		sp.parked = false
+		m.powered = true; m.t = float(m.period) * ph
+		await _ticks(30)
+		var ps: Array = []
+		sp._park_lift(true)
+		for k in int(12.0 * hz):
+			await get_tree().physics_frame
+			ps.append((m.body as Node3D).position)
+		var dvmax := 0.0; var amax := 0.0; var rest := -1.0
+		var v_prev: Vector3 = (ps[1] - ps[0]) * hz
+		for i in range(2, ps.size()):
+			var v: Vector3 = (ps[i] - ps[i - 1]) * hz
+			if (v - v_prev).length() > dvmax and OS.get_cmdline_user_args().has("--ridefeel391-trace"): print("   park dv %.2f at tick %d v %s prev %s" % [(v - v_prev).length(), i, str(v), str(v_prev)])
+			dvmax = maxf(dvmax, (v - v_prev).length()); amax = maxf(amax, (v - v_prev).length() * hz)
+			if rest < 0.0 and (ps[i] as Vector3).distance_to(m.a) < 0.01 and v.length() < 0.01: rest = float(i) / hz
+			v_prev = v
+		_row("C park at phase %.2f: top speed change in one tick %.2f m/s (accel %.1f m/s2), rests at Pier C after %.2f s, %.3f m off" % [ph, dvmax, amax, rest, (ps[ps.size() - 1] as Vector3).distance_to(m.a)])
+		sp._park_lift(false)
+		await _ticks(10)
+
 # ---------------------------------------------------------------- run
 func _run() -> void:
 	while Game.player == null or Game.level == null or Game.main == null: await get_tree().physics_frame
@@ -207,6 +240,13 @@ func _run() -> void:
 	L = Game.level; P = Game.player
 	Game.input_locked = false
 	_row("ridefeel391 off=%s movers %d physics %d Hz" % [str(OS.get_cmdline_user_args().has("--no-ridefeel391")), L.movers.size(), Engine.physics_ticks_per_second])
+	if OS.get_cmdline_user_args().has("--ridefeel391-park"):
+		await _park()
+		_row("done")
+		var f0 := FileAccess.open(out, FileAccess.WRITE)
+		if f0: f0.store_string("\n".join(rows) + "\n")
+		get_tree().quit()
+		return
 	await _motion()
 	Engine.max_fps = fps
 	for m in _movers():

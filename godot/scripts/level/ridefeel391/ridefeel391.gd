@@ -10,10 +10,15 @@ extends RefCounted
 ##  - u(): for movers that hold at their stops, each leg runs on smootherstep (speed and acceleration both zero at the
 ##    ends) instead of the cosine: all of it for the mast lift, mixed 0.6 into the cosine for the sliding yard pallet
 ##    (see BLEND). Same end points, same leg time and hold times, so ride times and routes are the same.
+##  - park_step(): the Tow Line parks the cargo lift at Pier C (setpieces.gd): it was frozen and then pulled there at a
+##    flat 14 m/s, from wherever it was and whichever way it was going, and stopped dead on arrival: two one-tick jolts
+##    (up to 22 m/s of speed change). Now it keeps its own speed into the park, turns toward Pier C at PARK_A at most
+##    and brakes into the stop. Same parking spot; it arrives within about 0.5 s of the old time.
 ##  - Tell: TELL s before a held ride leaves, its glowing lip brightens and a quiet relay click plays at the deck.
 ##    The lip eases back once it moves. Reduce-flash keeps the lip change small.
 const TELL := 0.45
-const GLOW_UP := 2.2          # lip energy multiplier at the moment of leaving (1.5 with reduce-flash)
+const GLOW_UP := 2.2
+const PARK_A := 45.0          # m/s2: the Tow Line park turns and stops over about 0.3-0.5 s instead of one tick
 static var ON := not OS.get_cmdline_user_args().has("--no-ridefeel391")
 static var _held := {}        # mover ids that hold at stops (filled by build)
 ## how much of the smootherstep is mixed into the cosine for decks that slide sideways (1 = all smootherstep: no jolt
@@ -41,6 +46,29 @@ static func u(m: Dictionary) -> float:
 static func _smoother(x: float) -> float:
 	x = clampf(x, 0.0, 1.0)
 	return x * x * x * (x * (x * 6.0 - 15.0) + 10.0)
+
+## one step of the cargo lift moving itself to its park spot `target` at up to `vmax` (replaces move_toward in setpieces)
+static func park_step(m: Dictionary, pos: Vector3, target: Vector3, vmax: float, dt: float) -> Vector3:
+	if not ON: return pos.move_toward(target, vmax * dt)
+	if not m.get("_pk391", false):
+		m["_pk391"] = true; m["_pv391"] = m.get("_v391", Vector3.ZERO)
+	var v: Vector3 = m.get("_pv391", Vector3.ZERO)
+	var to := target - pos
+	var d := to.length()
+	if d < 0.002 and v.length() < 0.05:
+		m["_pv391"] = Vector3.ZERO
+		return target
+	var want := to / maxf(d, 0.0001) * minf(vmax, sqrt(2.0 * 0.8 * PARK_A * d))
+	v = v.move_toward(want, PARK_A * dt)
+	# never faster than it can still stop in (so it settles onto the spot instead of arriving at speed)
+	var cap := sqrt(2.0 * PARK_A * d)
+	if v.length() > cap and v.dot(to) > 0.0: v = v.normalized() * cap
+	var step := v * dt
+	if step.length() >= d and v.dot(to) > 0.0:
+		m["_pv391"] = Vector3.ZERO
+		return target
+	m["_pv391"] = v
+	return pos + step
 
 ## late-file build: add the tell node; on its first ticks it finds the stop holds (x_geo_edges28 adds them after the
 ## late files) and lists the held rides (only those whose holds are on)
@@ -72,7 +100,15 @@ class Tell extends Node:
 	var L: Node
 	var bound := false
 	var tries := 0
+	var _last := {}
 	func _physics_process(dt: float) -> void:
+		# every mover's own speed (park_step starts from it) and the park state reset once it runs again
+		for m in L.movers:
+			var b: Node3D = m.body
+			var p: Vector3 = b.position
+			if _last.has(b): m["_v391"] = (p - (_last[b] as Vector3)) / dt
+			_last[b] = p
+			if m.powered: m["_pk391"] = false
 		if not bound:
 			tries += 1
 			bound = _bind_me()
