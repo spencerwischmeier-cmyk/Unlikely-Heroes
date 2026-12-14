@@ -49,6 +49,8 @@ func _ready() -> void:
 	for k in 16: mash += tap.call("melee", 0.3 + k * 0.2)
 	C["wrench_mash"] = mash + [[5.0, "end", "", 0.0]]
 	C["wrench_run"] = [[0.0, "press", "move_forward", 1.0]] + tap.call("melee", 1.0) + tap.call("melee", 1.6) + tap.call("melee", 2.4) + [[3.2, "release", "move_forward", 0.0], [4.8, "end", "", 0.0]]
+	# vesksnd401: a swing cut short by a dash (its whoosh should not ring on)
+	C["wrench_cancel"] = tap.call("melee", 0.3) + tap.call("dash", 0.42) + tap.call("melee", 1.6) + tap.call("dash", 1.7) + [[3.2, "end", "", 0.0]]
 	if hook: C["swing"] = [[0.0, "swing", "", 0.0], [1.3, "press", "jump", 1.0], [1.35, "release", "jump", 0.0], [1.35, "press", "move_forward", 1.0], [2.6, "release", "move_forward", 0.0], [4.5, "end", "", 0.0]]
 	var only := ""
 	for a in OS.get_cmdline_user_args(): if a.begins_with("--vesk278-only="): only = a.substr(15)
