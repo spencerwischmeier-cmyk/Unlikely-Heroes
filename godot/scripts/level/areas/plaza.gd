@@ -602,6 +602,7 @@ static func _clock_tower() -> void:
 # ---------------------------------------------------------------- market stalls
 static func stall(pos: Vector3, yaw: float, title: String, stripes: Array, goods: Array, glow: Color) -> void:
 	var f := frame(pos, yaw)
+	var n371 := _made.size()   # fix371: this stall's pieces become one camera unit (marked at the end)
 	bx(Vector3(0, 0.5, 0.55), Vector3(3.0, 1.0, 0.9), "wood", true, f)
 	bx(Vector3(0, 1.03, 0.62), Vector3(3.2, 0.08, 1.05), "cream", false, f)
 	bx(Vector3(0, 0.45, 0.99), Vector3(3.0, 0.5, 0.04), "cloth_" + stripes[0], false, f)
@@ -630,6 +631,7 @@ static func stall(pos: Vector3, yaw: float, title: String, stripes: Array, goods
 	cy(Vector3(1.1, 2.35, 0.9), 0.01, 0.01, 0.3, "cable", 4, f)
 	light(Vector3(0, 2.0, 1.0), Color(1, 0.75, 0.45), 1.2, 5.0, f)
 	lt.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	preload("res://scripts/level/fix371/fix371_stall.gd").mark(_made, n371, title)
 
 static func _stalls() -> void:
 	stall(Vector3(4.5, 0, 16.2), 0.0, "SKY-FRUIT", ["f6d24a", "3c9a5c"], ["e8543c", "f2a33a", "a5d04a", "f6d24a"], Color(1.0, 0.85, 0.3))
