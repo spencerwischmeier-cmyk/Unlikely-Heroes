@@ -1,12 +1,13 @@
 extends Node
 ## talk399 stills (`--talk399-shots=<dir> --talk399-spots=x,y,z;... --talk399-tag=before|after`, xvfb GL with --draw309-pc,
-## --no-cam-recenter and --fixed-fps 30): for each spot (a chat group's middle), Vesk stands DIST m off to one side of the
-## pair, the gameplay camera (the player's "close" distance) looking past him at them; after 2 s, three frames 1.5 s apart
+## --no-cam-recenter and --fixed-fps 30): for each spot (a chat group's middle), the gameplay camera (the player's "close"
+## distance) stands behind Vesk, DIST m off to one side of the pair, turned OFF degrees so the pair is beside him; after 2 s, three frames 1.5 s apart
 ## are saved side by side as <dir>/<i>_<tag>.png (the turns, the heads and the hands over about 3 s).
 var dir := "/tmp"
 var tag := "x"
 var spots: Array = []
 const DIST := 5.0
+const OFF := -17.0
 const LOG := preload("res://scripts/level/talk399/talk399_log.gd")
 
 func _ready() -> void:
@@ -50,11 +51,14 @@ func _run() -> void:
 		var a: Vector3 = (mem[0] as Node3D).global_position; var b: Vector3 = (mem[1] as Node3D).global_position
 		var mid := (a + b) * 0.5
 		var ax := (b - a); ax.y = 0; ax = ax.normalized().cross(Vector3.UP)
+		# Vesk stands DIST m off to one side of the pair; the camera orbits him, so it turns OFF degrees past the pair and
+		# the pair sits beside him in the frame instead of behind him
 		var at := mid + ax * DIST
+		var look := (mid - at).normalized().rotated(Vector3.UP, deg_to_rad(OFF))
+		var yaw := atan2(look.x, look.z)
 		pl.global_position = at + Vector3(0, 0.1, 0); pl.velocity = Vector3.ZERO; pl.reset_physics_interpolation()
-		var to := mid - at
 		Game.cam.user_boom = -0.8
-		Game.cam.yaw = atan2(to.x, to.z); pl.face_yaw = Game.cam.yaw
+		Game.cam.yaw = yaw; pl.face_yaw = yaw
 		if not await _wait(2.0): return
 		var imgs: Array = []
 		for k in 3:

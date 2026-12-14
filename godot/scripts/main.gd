@@ -158,7 +158,6 @@ func _spawn_bot(kind: String, pos: Vector3, zone := Rect2()) -> Node3D:
 	# foes41: the level's enemy roster (level/enemy_roster.gd) swaps a type the level doesn't field for one it does
 	kind = Roster.pick(kind)
 	if kind == "": return null
-	pos = preload("res://scripts/level/arrive384/arrive384.gd").spot(pos, zone)   # arrive384: never lands right beside Vesk
 	# Crew Chief mini-boss (it calls in its own squad); `--no-crew-chief` sends an ordinary Work Crew
 	if kind == "chief" and OS.get_cmdline_user_args().has("--no-crew-chief"): kind = "crew"
 	if kind == "crew": return load("res://scripts/enemy_crew.gd").spawn(self, combat, player, pos, zone)
