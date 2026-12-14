@@ -50,4 +50,89 @@ static func ride(p: CharacterBody3D, at: Vector3, k: float) -> Vector3:
 static func hand(p) -> Vector3:
 	var hd: Vector3 = p.global_position + Vector3(0, 1.2, 0)
 	if not ON: return hd
+	_note(p)
 	return hd + (p.vis_off as Vector3)
+
+## ---- chain carry (player.gd _start_swing, 1 line) ----
+## Measured: 33 of the 34 failed human-like attempts were two-hook chains where the second swing started with the first swing's
+## speed gone. Between the hooks of the mast and docks chains (and the grove) there is a deck right under the second hook: a release
+## that comes down on it (a slightly later press, a few degrees off line, a slower run-in) lands or ledge-catches there, Vesk stops,
+## and the second press then starts a swing from a stand: a short dead-hang arc (a press under the hook gave an 8 deg arc whose plane
+## was the 1 m offset to the hook, so it threw him SIDEWAYS off the pier into the water). swing232 already carries the release speed,
+## but only for a press within 0.3 s that the normal finder did not offer and only from his CURRENT speed.
+## Rule: a swing started within CHAIN_WIN s of letting go of a different hook, (a) while his speed is under KEEP of the speed he let
+## go with, or (b) from under UNDER m of the spot below the hook, starts with his speed ((a): the speed he let go with): the arc's plane is his release direction and it starts at the phase whose speed matches
+## (swing232's speed-matched start, same arc shape and time). Chains that keep their speed never take this path.
+## Not done (measured, see the report): also matching the speed of an in-air second press that player.gd's run-in carry slows (its
+## start phase is capped at k 0.16). It lifts the mast and docks chains but the grove chain is tuned to that slower second swing and
+## then lands on its far edge or past it (grove 20 -> 18/27), so it would change the routes.
+const CHAIN_WIN := 0.5
+const KEEP := 0.7
+const UNDER := 2.0     # m: closer than this to under the hook, the offset is no plane for the arc
+const MIN_SPD := 6.0
+
+## called every swing frame from hand() (after player.gd set the arc velocity): the speed and plane he will let go with
+static func _note(p) -> void:
+	var hv := Vector3(p.velocity.x, 0, p.velocity.z)
+	p.set_meta(&"s380_rel", {"f": Engine.get_physics_frames(), "v": hv + hv.normalized() * 2.0, "h": p.swing_hook})
+
+static func chain(p, h: Node3D) -> bool:
+	if not ON or not p.has_meta(&"s380_rel"): return false
+	var r: Dictionary = p.get_meta(&"s380_rel")
+	if r.h == h or float(Engine.get_physics_frames() - int(r.f)) / Engine.physics_ticks_per_second > CHAIN_WIN: return false
+	var rv: Vector3 = r.v
+	var hv := Vector3(p.velocity.x, 0, p.velocity.z)
+	var rel: Vector3 = p.global_position - h.global_position
+	var lost := hv.length() < rv.length() * KEEP
+	# (b) pressed nearly under the hook: player.gd takes the arc's plane from the offset to the hook, so a 1 m offset sideways
+	# gives a sideways 8 deg arc with none of his speed (it threw him off the docks pier into the water)
+	var under := Vector2(rel.x, rel.z).length() < UNDER
+	if not (lost or under): return false
+	var spd := minf(maxf(hv.length(), rv.length()) if lost else hv.length(), 16.0)
+	if spd < MIN_SPD: return false
+	var vdir := rv / rv.length() if lost else hv / hv.length()
+	var s := rel.dot(vdir)
+	var lat := Vector3(rel.x, 0, rel.z) - vdir * s
+	var down := -rel.y
+	if lat.length() > 2.2 or down < 1.5: return false
+	var L := Vector2(s, down).length()
+	var th := atan2(s, down)
+	var A := minf(maxf(spd * 1.05 / (L * PI * 0.588) * 0.9, absf(th) * 1.3), 1.3)
+	if absf(th) >= A * 0.78: return false
+	var k0 := acos(clampf(-th / A, -1.0, 1.0)) / PI
+	if k0 > 0.7: return false
+	p.swing_hook = h; p.swing_L = L; p.swing_A = A; p.swing_dirv = vdir
+	p.swing_t = k0 * 1.05; p.swing_t0 = p.swing_t
+	var at: Vector3 = h.global_position + vdir * L * sin(th) + Vector3(0, -L * cos(th), 0)
+	p.vis_off = (p.vis_off + p.global_position - at).limit_length(1.6)
+	p.s232 = {"last": h}
+	p.remove_meta(&"s380_rel")
+	if OS.get_cmdline_user_args().has("--swing380-trace"): print("   [s380 chain] spd=%.1f A=%.0f k0=%.2f L=%.1f" % [spd, rad_to_deg(A), k0, L])
+	return true
+
+## ---- camera: Vesk under an overhang mid-swing (camera_rig, 1 line after the boom limiters) ----
+## The docks hook 6 arc passes under a deck lip and the mast arcs beside the MastPylon: for a moment Vesk is below the lip while the
+## lens is out over it, the pivot (pulled to his head by _safe_pivot) and the boom cast meet the lip, and the boom was cut from ~4 m
+## to 0.11 m in ONE frame (a 4 m lens snap into his head and back). While he swings, and HOLD s after, the boom may only come in at
+## EASE_IN m/s and the pivot drop at PIV_EASE m/s: a short cut eases in over a few frames instead (the lens may sit behind the lip that long). The lip is not moved.
+const HOLD := 0.3
+const EASE_IN := 12.0
+const PIV_EASE := 12.0
+static var CAM_ON: bool = not OS.get_cmdline_user_args().has("--no-swing380-cam")   # this camera part alone off (for A/B)
+static func ease_boom(rig: Node3D, len: float, dt: float) -> float:
+	if not ON or not CAM_ON: return len
+	var t = rig.get("target")
+	if t == null or not ("swing_hook" in t): return len
+	var f := Engine.get_physics_frames()
+	if t.swing_hook != null: rig.set_meta(&"s380_sw", f)
+	var since := float(f - int(rig.get_meta(&"s380_sw", -100000))) / Engine.physics_ticks_per_second
+	var prev: float = rig.get_meta(&"s380_boom", len)
+	var out := len
+	var py: float = rig.global_position.y
+	if since <= HOLD:
+		out = maxf(len, prev - EASE_IN * dt)
+		# the pivot too: _safe_pivot drops it to his head in one frame when the lip comes between (0.65 m a frame seen)
+		py = maxf(py, float(rig.get_meta(&"s380_piv", py)) - PIV_EASE * dt)
+		rig.global_position.y = py
+	rig.set_meta(&"s380_boom", out); rig.set_meta(&"s380_piv", py)
+	return out

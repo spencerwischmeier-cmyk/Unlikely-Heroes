@@ -171,7 +171,7 @@ func _attempt(pl, c: Array, variant: String, jp: float, jy: float) -> Dictionary
 		if pl.swing_hook != null and not in_swing:
 			swings += 1; in_swing = true; tgt_since = -1.0
 			Input.action_release("hook")
-			if trace: print("   [att] %s swing %d hook %d A=%.0f L=%.1f t=%.2f" % [variant, swings, L.hooks.find(pl.swing_hook), rad_to_deg(pl.swing_A), pl.swing_L, t])
+			if trace: print("   [att] %s swing %d hook %d A=%.0f L=%.1f t=%.2f at=%s hook=%s dirv=%s k0=%.2f v=%s" % [variant, swings, L.hooks.find(pl.swing_hook), rad_to_deg(pl.swing_A), pl.swing_L, t, pl.global_position, pl.swing_hook.global_position, pl.swing_dirv, pl.swing_t / 1.05, pl.velocity])
 		# in the swing: rope + body + camera
 		if pl.swing_hook != null:
 			r.swing_frames += 1; watch = 0.5
@@ -200,6 +200,7 @@ func _attempt(pl, c: Array, variant: String, jp: float, jy: float) -> Dictionary
 				if r.clip_at == "": r.clip_at = _what_body(pl) + " k=%.2f" % (pl.swing_t / 1.05)
 		if in_swing and pl.swing_hook == null:
 			in_swing = false; rel_t = t
+			if trace: print("   [rel] %s swing %d at=%s v=%s t=%.2f" % [variant, swings, pl.global_position, pl.velocity, t])
 			var dvv: Vector3 = pl.velocity - v_before
 			r.dv.append(snappedf(dvv.length(), 0.1))
 			peak_after = 0.0; after_t = t
@@ -226,6 +227,7 @@ func _attempt(pl, c: Array, variant: String, jp: float, jy: float) -> Dictionary
 	for a in ["move_forward", "jump", "dash", "hook"]: Input.action_release(a)
 	r.swings = swings
 	r.end = pl.global_position
+	if trace: print("   [end] %s rect=%s y=%.1f end=%s" % [variant, rect, float(c[3]), pl.global_position])
 	var pos: Vector3 = pl.global_position
 	r.ok = rect.grow(0.3).has_point(Vector2(pos.x, pos.z)) and pos.y > float(c[3]) - 0.5 and pos.y < float(c[3]) + 2.0
 	if not r.ok:
