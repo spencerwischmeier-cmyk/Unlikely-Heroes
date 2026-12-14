@@ -344,7 +344,7 @@ func _bots_near(pos: Vector3) -> int:
 func _update_combat(dt: float) -> void:
 	var near := 0 if Game.input_locked else _bots_near(Game.player.global_position)
 	# a big fight pushes the combat track up a little
-	if combat and Snd.tracks.has(Snd.track): Snd.tracks[Snd.track].db = move_toward(Snd.tracks[Snd.track].db, 2.5 if near >= 4 else 1.0, dt * 2.0)
+	if combat and Snd.tracks.has(Snd.track): Snd.tracks[Snd.track].db = move_toward(Snd.tracks[Snd.track].db, preload("res://scripts/level/musicint389/musicint389.gd").fight_db(near, 2.5 if near >= 4 else 1.0), dt * 2.0)   # musicint389
 	if not combat:
 		combat_t = combat_t + dt if near > 0 else 0.0
 		if combat_t > 0.35:
@@ -358,7 +358,7 @@ func _update_combat(dt: float) -> void:
 			combat = false; combat_t = 0.0
 			var now := Time.get_ticks_msec() / 1000.0
 			# the fight ended because the bots got scrapped (not a zone clear, not running away): a little "phew"
-			if Snd.adaptive and now - last_kill_t < 7.0 and now - last_clear_t > 10.0: Snd.sting("sting_calm", -5.0, 5.0)
+			if Snd.adaptive and now - last_kill_t < 7.0 and now - last_clear_t > 10.0: Snd.sting("sting_calm", -5.0, preload("res://scripts/level/musicint389/musicint389.gd").end_duck(5.0))   # musicint389
 
 ## a secret's cache opening gets its own small discovery sting (sfx/secret_found; `--no-secret-sting`: the old one)
 func _on_found(kind: String, _id: String) -> void:
@@ -373,7 +373,7 @@ func _on_zone_cleared(id: String) -> void:
 		for z in Game.story.zones:
 			if z.get("id", "") == id: kind = z.get("kind", "")
 	if kind == "boss" or kind == "reach": return
-	Snd.sting("sting_clear", 0.0)
+	Snd.sting("sting_clear", 0.0, preload("res://scripts/level/musicint389/musicint389.gd").end_duck(9.0))   # musicint389: the fight theme resolves under it
 	last_clear_t = Time.get_ticks_msec() / 1000.0
 	combat_t = maxf(combat_t, 3.5)   # let the combat music go soon after
 
