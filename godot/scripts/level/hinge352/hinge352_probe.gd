@@ -4,7 +4,8 @@ extends Node
 ##   travel / time         how far and how long it moved
 ##   pivot                 rotating parts: how far the best-staying point of its box moved (0 = turns on an edge = a hinge;
 ##                         half its size = swings round its middle)
-##   clip                  scenery colliders its (2 cm shrunk) box entered while moving that it didn't touch at rest or at the end
+##   clip                  world (layer 1) colliders its (2 cm shrunk) box entered while moving that it didn't touch at rest or at the end
+##                         (boom bars: the 6 cm hinge end on its post left out); CLIPAT lines say where each one lies
 ##   gap / ghost           seconds the part still covered its doorway with no collider there (walk-through), and seconds a
 ##                         collider stood there with the part gone (invisible door)
 ##   snap                  biggest single-frame step as a share of the travel; start/end = first/last moving frame's step
@@ -73,14 +74,27 @@ func _gather() -> void:
 		for d in yl.doors:
 			var id: String = d.id
 			var mid: Vector3 = ((d.l as Node3D).global_position + (d.r as Node3D).global_position) * 0.5 + Vector3(0, 1.2, 0)
-			cases.append({ name = "yardgate_" + id, parts = [d.l, d.r], fire = func(): if lvl and lvl.has_method("open_gate"): lvl.open_gate(id), rot = false, door = mid })
+			# the arena gate is also a red force field (level.gate) that sinks as the doors slide: its colliders are the gate's
+			# own, and the field counts as covering the doorway while it stands there
+			var fg: Node3D = lvl.gates.get(id) if lvl and "gates" in lvl else null
+			var ff: Node3D = null
+			if fg:
+				for mi in fg.find_children("*", "MeshInstance3D", false, false):
+					var lb: AABB = (mi as MeshInstance3D).transform * (mi as MeshInstance3D).get_aabb()
+					if lb.position.x < 0.0 and lb.end.x > 0.0 and lb.position.z < 0.0 and lb.end.z > 0.0 and (ff == null or lb.get_volume() > (ff.transform * (ff as MeshInstance3D).get_aabb()).get_volume()): ff = mi
+			cases.append({ name = "yardgate_" + id, parts = [d.l, d.r], fire = func(): if lvl and lvl.has_method("open_gate"): lvl.open_gate(id), rot = false, door = mid, also = fg, cover2 = ff })
 		if yl.pen_cages.size():
 			cases.append({ name = "pen_cages", parts = yl.pen_cages.map(func(c): return c.door), fire = func(): yl.release_pen(), rot = false })
 	if lvl and "gates" in lvl:
 		for id in lvl.gates.keys():
 			if cases.any(func(c): return c.name == "yardgate_" + str(id)): continue
 			var n: Node3D = lvl.gates[id]
-			cases.append({ name = "fieldgate_" + str(id), parts = [n], fire = func(): lvl.open_gate(id), rot = false })
+			# the doorway at step height, covered by the field itself (the posts stand at the sides)
+			var fld: Node3D = null
+			for mi in n.find_children("*", "MeshInstance3D", false, false):
+				var lb: AABB = (mi as MeshInstance3D).transform * (mi as MeshInstance3D).get_aabb()
+				if lb.position.x < 0.0 and lb.end.x > 0.0 and lb.position.z < 0.0 and lb.end.z > 0.0 and (fld == null or lb.get_volume() > (fld.transform * (fld as MeshInstance3D).get_aabb()).get_volume()): fld = mi
+			cases.append({ name = "fieldgate_" + str(id), parts = [n], fire = func(): lvl.open_gate(id), rot = false, door = n.global_position + Vector3(0, 0.3, 0), cover = fld })
 	var gl := _find("systems/gadget_locks.gd")
 	if gl:
 		for lk in gl.locks:
@@ -226,6 +240,7 @@ func _hits(p: Node3D, b: AABB, own: Array) -> Dictionary:
 	q.transform = p.global_transform * Transform3D(Basis.IDENTITY, b.get_center())
 	q.transform.basis = q.transform.basis.orthonormalized()
 	q.exclude = own; q.collide_with_areas = false
+	q.collision_mask = 1      # the world (not rails31's invisible Vesk-only guards on layers 10/11 over railings and bars)
 	var r := {}
 	for h in p.get_world_3d().direct_space_state.intersect_shape(q, 32):
 		var c: Node = h.collider
@@ -252,12 +267,16 @@ func _run(c: Dictionary) -> void:
 	var own := []
 	for p in parts: own += _own(p)
 	if c.has("bar"): own += _own(c.bar)
+	if c.get("also") != null and is_instance_valid(c.also): own += _own(c.also)
 	var rest_x: Transform3D = P.transform if c.get("local", false) else P.global_transform
 	var rest_g: Transform3D = P.global_transform
 	var pts := _pts(box)
 	var door_pt: Vector3 = c.door if c.has("door") else rest_g * box.get_center()
 	var check_gap: bool = c.get("block", true)
 	var rest_hits := _hits(P, box, own)
+	# a boom bar is hinged on the end post of its railing: its hinge corner swings ~3 cm into that post as it turns. Leave
+	# the first 6 cm at the pivot end (local x 0) out of the clip test.
+	var cbox := AABB(box.position, box.size - Vector3(0.06, 0, 0)) if c.get("bar") != null else box
 	var hist: Array = []        # [t, xform]
 	var clip := {}
 	var gap := 0.0; var ghost := 0.0
@@ -293,9 +312,10 @@ func _run(c: Dictionary) -> void:
 		if moved:
 			last_move = now
 			if started < 0.0: started = now
-			for k in _hits(P, box, own).keys():
+			var hits_now := _hits(P, cbox, own)
+			for k in hits_now.keys():
 				if not rest_hits.has(k):
-					clip[k] = _hits(P, box, own)[k] if not clip.has(k) else clip[k]
+					clip[k] = hits_now[k] if not clip.has(k) else clip[k]
 					if bar:    # which stretch of the arm (0 = pivot end) and at what angle
 						var n8 := 8
 						for si in n8:
@@ -305,11 +325,19 @@ func _run(c: Dictionary) -> void:
 								if not bar_clip.has(key): bar_clip[key] = []
 								bar_clip[key].append("%.2f:%d" % [bar.arm.rotation.z, n8 - 1 - si])
 		var cov := _covered(P, box, door_pt) and P.is_visible_in_tree()
+		if c.get("cover") != null and is_instance_valid(c.cover): cov = _covered(c.cover, _box(c.cover), door_pt) and P.is_visible_in_tree()
+		if c.get("cover2") != null and is_instance_valid(c.cover2): cov = cov or (_covered(c.cover2, _box(c.cover2), door_pt) and (c.cover2 as Node3D).is_visible_in_tree())
 		var blk := _blocked(world, door_pt)
 		if parts.size() == 2: cov = cov or (_covered(parts[1], _box(parts[1]), door_pt) and parts[1].is_visible_in_tree())
 		if f > 0 and check_gap:
 			if cov and not blk: gap += dt
-			if blk and not cov: ghost += dt
+			if blk and not cov:
+				ghost += dt
+				if args.has("--hinge352-why"):
+					var sq := PhysicsShapeQueryParameters3D.new(); var sp := SphereShape3D.new(); sp.radius = 0.12; sq.shape = sp; sq.transform = Transform3D(Basis.IDENTITY, door_pt)
+					var hh := world.direct_space_state.intersect_shape(sq, 2)
+					print("[hinge352] WHY ghost %s t %.2f at %s: %s cover2 %s vis %s box %s local %s" % [c.name, now, door_pt, ", ".join(hh.map(func(x): return str((x.collider as Node).get_path()).right(50))), c.get("cover2"),
+						c.cover2.is_visible_in_tree() if c.get("cover2") else "-", _box(c.cover2) if c.get("cover2") else "-", (c.cover2.global_transform.affine_inverse() * door_pt) if c.get("cover2") else "-"])
 		prev = x
 		if bar and is_instance_valid(bar): bar_log.append([now, bar.arm.rotation.z, not bar.body.disabled])
 		for w in near:
@@ -329,6 +357,21 @@ func _run(c: Dictionary) -> void:
 	if is_instance_valid(P):
 		var end_hits := _hits(P, box, own)
 		for k in end_hits.keys(): clip.erase(k)
+	# what each clipped collider is: its layers and where its shapes are against the part's resting box (a collider wholly
+	# below the resting box's floor is the ground the part sinks into)
+	var base_y: float = (rest_g * box).position.y
+	for k in clip.keys():
+		var cn = instance_from_id(k)
+		if not (cn is CollisionObject3D): continue
+		var lo := INF; var hi := -INF
+		for cs in (cn as Node).find_children("*", "CollisionShape3D", false, false):
+			var sh = (cs as CollisionShape3D).shape
+			var ab: AABB = (cs as Node3D).global_transform * (AABB(-sh.size / 2, sh.size) if sh is BoxShape3D else (sh as Shape3D).get_debug_mesh().get_aabb())
+			lo = minf(lo, ab.position.y); hi = maxf(hi, ab.end.y)
+		var below := hi <= base_y + 0.05
+		print("[hinge352] CLIPAT %s %s layers %d shapes y %.2f..%.2f part rest box y %.2f..%.2f%s" % [c.name, (cn as Node).get_path(), (cn as CollisionObject3D).collision_layer,
+			lo, hi, base_y, (rest_g * box).end.y, "  (below the part's rest floor: the ground a sinking part sinks into, not counted)" if below else ""])
+		if below and c.name.begins_with("fieldgate_"): clip.erase(k)
 	var res := _motion(hist, rest_x, pts, c.rot, c.get("cont", false))
 	if bar_log.size(): _bar_report(c.name, bar_log)
 	for k in bar_clip.keys():
