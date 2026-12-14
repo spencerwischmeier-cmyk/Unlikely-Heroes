@@ -284,6 +284,7 @@ func play(n: String, db := 0.0, pitch_var := 0.06, gap := 0.03, pitch_base := 1.
 	if n.begins_with("step_"): db += STEP_TRIM.get(n, 0.0)
 	if n == "land" and _dir(): director.landed(db)
 	if not _ok(n, gap): return
+	if n == "nut_pickup": pitch_var = preload("res://scripts/level/grab400/grab400.gd").ladder(pitch_base, pitch_var); pitch_base = preload("res://scripts/level/grab400/grab400.gd").base   # grab400: one pitch ladder for every sprocket
 	db = U374.at_play(n, db, pitch_base); if db <= -100.0: return   # uisnd374: UI/feedback family level, one sound per action (+ logger)
 	if F353.LOG: F353.hear(n, db)   # foley353: movement sound logger
 	var pitch := pitch_base + randf_range(-pitch_var, pitch_var)
