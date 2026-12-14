@@ -91,7 +91,7 @@ func _sample(dt: float) -> void:
 		if not is_instance_valid(m): continue
 		var s: Dictionary = U.inst.spots[int(p.u371)]
 		if sl.ph == "out" and _once(id + "up", true): ups.append([t, p.pos])
-		if sl.ph != "on":
+		if sl.ph != "on" or not p.get("active", true):          # (past the crowd's active range people stand frozen, by design)
 			continue
 		flags[id + "up"] = false
 		seen[id] = true

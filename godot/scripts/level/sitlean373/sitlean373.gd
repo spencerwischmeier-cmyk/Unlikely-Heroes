@@ -320,6 +320,10 @@ func _step(p: Dictionary, dt: float) -> void:
 	if not is_instance_valid(m) or p.state == "gone": clear(p); return
 	# someone else took them over (a scare, a wave, a hop out of Vesk's way): back on the floor quickly
 	if sl.ph != "pop" and (p.state != "react" or not (String(p.anim).begins_with("sl/") or (sl.ph == "out" and p.anim == "idle"))):
+		if sl.ph == "turn":         # still on their feet: just let go
+			clear(p)
+			if U.inst != null: U._release(p)
+			return
 		sl.ph = "pop"; sl.pt = 0.0; sl.sp = 1.0; sl.from = sl.cur; stats.pop += 1
 		pops.append([t, p.state, String(p.anim), sl.mode])
 		if pops.size() > 50: pops.pop_front()
@@ -328,7 +332,8 @@ func _step(p: Dictionary, dt: float) -> void:
 	match sl.ph:
 		"turn":
 			var f: Vector3 = sl.face
-			if absf(angle_difference(float(p.yaw), atan2(f.x, f.z))) < 0.3 or float(sl.pt) > 1.8: _in(p)
+			# (out of the crowd's active range nobody turns: wait for that)
+			if p.get("active", true) and (absf(angle_difference(float(p.yaw), atan2(f.x, f.z))) < 0.3 or float(sl.pt) > 1.8): _in(p)
 			return
 		"in":
 			p.yaw = atan2((sl.face as Vector3).x, (sl.face as Vector3).z)       # square to the seat / wall from here on
@@ -342,6 +347,7 @@ func _step(p: Dictionary, dt: float) -> void:
 		"on":
 			w = 1.0
 			p.yaw = atan2((sl.face as Vector3).x, (sl.face as Vector3).z)
+			if not p.get("active", true): (p.node as Node3D).rotation.y = p.yaw     # (the crowd leaves far people alone)
 			var up_t: float = 0.0
 			if sl.mode == "sit": up_t = (p.ap as AnimationPlayer).get_animation("sl/sit_up").length + 0.15
 			else: up_t = 0.6
