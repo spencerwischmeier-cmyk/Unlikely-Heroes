@@ -8,6 +8,55 @@ extends RefCounted
 const K := preload("res://scripts/level/yard/look52_kit.gd")
 const Y := preload("res://scripts/level/yard/yard_kit.gd")
 
+## Colour-sharing batch: plain painted pieces (a flat colour, no texture, no emission) of one mesh and one rough/metal pair share
+## ONE MultiMesh and ONE white vertex-colour material, each instance carrying its own colour. Textured, glowing or two-sided
+## pieces keep their own batch. Cuts the draw count of a dressed building to a handful.
+class CBatch extends K.Batch:
+	var cols := {}      # key -> Array[Color] (only for merged groups)
+	static var _shared := {}
+	static func _plain(m: Material) -> bool:
+		var sm := m as StandardMaterial3D
+		if sm == null: return false
+		return sm.albedo_texture == null and not sm.emission_enabled and sm.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED \
+			and sm.cull_mode == BaseMaterial3D.CULL_BACK and sm.shading_mode == BaseMaterial3D.SHADING_MODE_PER_PIXEL and not sm.backlight_enabled
+	static func _white(rough: float, metal: float) -> StandardMaterial3D:
+		var k := "%.2f|%.2f" % [rough, metal]
+		if _shared.has(k): return _shared[k]
+		var m := StandardMaterial3D.new()
+		m.vertex_color_use_as_albedo = true; m.vertex_color_is_srgb = true; m.albedo_color = Color(1, 1, 1); m.roughness = rough; m.metallic = metal
+		_shared[k] = m
+		return m
+	func add(key: String, mesh: Mesh, mat: Material, xf: Transform3D) -> void:
+		if _plain(mat):
+			var sm := mat as StandardMaterial3D
+			var mt := 0.4 if sm.metallic > 0.2 else 0.0      # two surface classes: painted metal, matt paint
+			var rg := 0.5 if mt > 0.0 else 0.75
+			var gk := "c%d_%.2f_%.2f" % [mesh.get_instance_id(), rg, mt]
+			if not xfs.has(gk): xfs[gk] = []; mats[gk] = _white(rg, mt); meshes[gk] = mesh; cols[gk] = []
+			xfs[gk].append(xf); cols[gk].append(sm.albedo_color)
+			return
+		super.add(key, mesh, mat, xf)
+	func flush(host: Node3D, shadows := false, vis_end := 120.0) -> int:
+		var n := 0
+		for k in xfs:
+			var a: Array = xfs[k]
+			var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D
+			var has_c: bool = cols.has(k)
+			mm.use_colors = has_c
+			mm.mesh = meshes[k]; mm.instance_count = a.size()
+			for i in a.size():
+				mm.set_instance_transform(i, a[i])
+				if has_c: mm.set_instance_color(i, cols[k][i])
+			var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = mats[k]
+			mi.name = "E361_" + k.replace("|", "_")
+			mi.set_meta("xforms", a)
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mi.visibility_range_end = vis_end; mi.visibility_range_end_margin = 8.0
+			host.add_child(mi)
+			n += a.size()
+		xfs.clear(); cols.clear()
+		return n
+
 class Wall:
 	var o: Vector3
 	var n: Vector3
