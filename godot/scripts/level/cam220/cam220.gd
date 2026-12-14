@@ -38,11 +38,14 @@ static var _built := false
 static var _done := false   # hitch241: the build is spread over frames; no units until it is finished
 const H241 := preload("res://scripts/level/hitch241/hitch241.gd")
 static var _t0 := -1.0
+const S397 := preload("res://scripts/level/save397/save397.gd")
+static var _level_id := 0
 static var stats := {props = 0, mm = 0, thin = 0}
 
 ## extra units for cam187's director (cam187._refresh, every 2 s); empty until the level has settled
 static func units(L: Node) -> Array:
 	if not ON or L == null: return []
+	if S397.ON and L.get_instance_id() != _level_id: _level_id = L.get_instance_id(); _built = false; _done = false; _units.clear(); _t0 = -1.0; stats = {props = 0, mm = 0, thin = 0}   # save397: a new level (Quit to Title) builds its own list
 	if _built: return _near() if _done else []
 	var now := Time.get_ticks_msec() / 1000.0
 	if _t0 < 0.0: _t0 = now
@@ -101,7 +104,9 @@ static func _build(L: Node) -> void:
 	if rects.is_empty(): _done = true; return
 	# small MultiMesh instances (the arena's scrap bales): one unit each
 	for n in L.find_children("*", "MultiMeshInstance3D", true, false):
-		if H241.busy(): await H241.wait()
+		if H241.busy():
+			await H241.wait()
+			if S397.ON and S397.gone(L, _level_id): return   # save397: the level was freed (Quit to Title) while this waited
 		if not is_instance_valid(n): continue
 		var mmi := n as MultiMeshInstance3D
 		var mm := mmi.multimesh
@@ -120,7 +125,9 @@ static func _build(L: Node) -> void:
 	var groups := {}
 	for n in L.find_children("*", "MeshInstance3D", true, false):
 		if _units.size() + groups.size() >= MAX_UNITS: break
-		if H241.busy(): await H241.wait()
+		if H241.busy():
+			await H241.wait()
+			if S397.ON and S397.gone(L, _level_id): return   # save397: the level was freed (Quit to Title) while this waited
 		if not is_instance_valid(n): continue
 		var m := n as MeshInstance3D
 		if m.mesh == null or m.skin != null or m.layers == 0 or m.has_meta(&"cam187"): continue     # (hidden ones too: event props show later)

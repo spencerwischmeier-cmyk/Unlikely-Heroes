@@ -17,9 +17,22 @@ extends RefCounted
 ##    This also fixes a smaller bug: a new slider at a reused address counted as hooked up already, so after
 ##    Quit to Title it could drag in silence.
 ##  - The batcher reads a Dictionary through keys() (a plain list), so no other leftover object keys can trap it.
+## Two reload races of the same family, seen in the same logs (flake265's kind):
+##  - cam220's camera-unit build waits between slices (hitch241) and went on with a level that Quit to Title had freed
+##    ("find_children on a previously freed instance", cam293.stack_mm). It now stops there. Its static list was also
+##    never rebuilt for the new level, so after a Quit to Title the later fights' camera had none of its extra units;
+##    it now rebuilds for each new level.
+##  - aniso366's deferred _take(n, level) ran after the reload had freed n: the engine refused the freed object for the
+##    typed argument ("Error calling deferred method: 'GDScript::_take': Cannot convert argument 1 from Object to
+##    Object", up to 120 lines a reload). The deferred call goes through take_later(), which checks first.
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-save397")
 
 ## the keys to read a Dictionary by in a walk: its keys() list (safe with freed-object keys), or the
 ## Dictionary itself as before (with save397 off)
 static func keys_of(d: Dictionary) -> Variant:
 	return d.keys() if ON else d
+
+## (reload races, flake265's family) a level a coroutine was building for is gone: freed, out of the tree, or no longer
+## the one it started on. Untyped on purpose: a freed object can't be passed to a typed `Node` argument.
+static func gone(level, level_id: int) -> bool:
+	return not is_instance_valid(level) or not (level as Node).is_inside_tree() or level.get_instance_id() != level_id
