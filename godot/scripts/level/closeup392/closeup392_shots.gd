@@ -52,8 +52,7 @@ func _run() -> void:
 		pl.global_position = at + Vector3(0, 0.1, 0); pl.velocity = Vector3.ZERO; pl.reset_physics_interpolation()
 		Game.cam.user_boom = -0.8
 		Game.cam.yaw = yaw
-		var to := n.global_position - at
-		pl.face_yaw = atan2(to.x, to.z)
+		pl.face_yaw = yaw                              # (with --no-cam-recenter the view stays put)
 		if not await _wait(2.0): return
 		await RenderingServer.frame_post_draw
 		var a := get_viewport().get_texture().get_image()
