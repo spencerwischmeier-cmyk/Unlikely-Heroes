@@ -304,6 +304,7 @@ func at(n: String, pos: Vector3, db := 0.0, pitch_var := 0.08, gap := 0.03) -> v
 	_play3(pick(n), pos, db, pitch, n)
 	_layers(n, db, pitch, pos)
 	if IMPACTS.has(n): _impact(IMPACTS[n], pos)
+	preload("res://scripts/level/blast393/blast393.gd").heard(n, pos)   # blast393: big hits push the air
 
 func _play3(c: String, pos: Vector3, db: float, pitch: float, key: String) -> void:
 	if c == "" or not streams.has(c): return
