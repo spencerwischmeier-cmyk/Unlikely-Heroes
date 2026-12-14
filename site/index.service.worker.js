@@ -4,7 +4,7 @@
 // Incrementing CACHE_VERSION will kick off the install event and force
 // previously cached resources to be updated from the network.
 /** @type {string} */
-const CACHE_VERSION = '1797282322|9161634';
+const CACHE_VERSION = '1797286905|7700975';
 /** @type {string} */
 const CACHE_PREFIX = 'Unlikely Heroes-sw-cache-';
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
@@ -17,7 +17,7 @@ const ENSURE_CROSSORIGIN_ISOLATION_HEADERS = false;
 const CACHED_FILES = ["index.html","index.js","index.offline.html","index.icon.png","index.apple-touch-icon.png","index.audio.worklet.js","index.audio.position.worklet.js"];
 // Files that we might not want the user to preload, and will only be cached on first load.
 /** @type {string[]} */
-const CACHEABLE_FILES = ["index.wasm", "pack.json", "game.0c56f103da.00.part", "game.0c56f103da.01.part", "game.0c56f103da.02.part", "game.0c56f103da.03.part", "game-pc.a8c3e6675a.00.part", "game-pc.a8c3e6675a.01.part", "game-pc.a8c3e6675a.02.part", "game-pc.a8c3e6675a.03.part"];
+const CACHEABLE_FILES = ["index.wasm", "pack.json", "game.f9431f3542.00.part", "game.f9431f3542.01.part", "game.f9431f3542.02.part", "game.f9431f3542.03.part", "game-pc.b0a1d63635.00.part", "game-pc.b0a1d63635.01.part", "game-pc.b0a1d63635.02.part", "game-pc.b0a1d63635.03.part"];
 const FULL_CACHE = CACHED_FILES.concat(CACHEABLE_FILES);
 
 self.addEventListener('install', (event) => {
