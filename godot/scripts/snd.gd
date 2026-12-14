@@ -321,8 +321,10 @@ func _layers(n: String, db: float, pitch: float, pos) -> void:
 		var ln: String = l[0]
 		if not has_sound(ln): continue
 		var c := pick(ln)
-		if l[2] <= 0.0: _layer_now(c, db + l[1], pitch, ln, pos)
-		else: get_tree().create_timer(l[2], true, false, true).timeout.connect(_layer_now.bind(c, db + l[1], pitch, ln, pos))
+		var lj := preload("res://scripts/level/vesksnd401/vesksnd401.gd").layer_jitter(ln)     # vesksnd401: a one-file layer varies per shot
+		var ldb: float = db + l[1] + lj[0]; var lp: float = pitch * lj[1]; var ld: float = l[2] + lj[2]
+		if ld <= 0.0: _layer_now(c, ldb, lp, ln, pos)
+		else: get_tree().create_timer(ld, true, false, true).timeout.connect(_layer_now.bind(c, ldb, lp, ln, pos))
 
 func _layer_now(c: String, db: float, pitch: float, key: String, pos) -> void:
 	if pos == null: _play2(c, db, pitch, key)
