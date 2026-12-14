@@ -264,8 +264,9 @@ static func wrench(origin: Vector3, facing: Vector3, fin: bool) -> void:
 		var p: Vector3 = h.position; var n: Vector3 = h.normal
 		var s: String = resolve(h.collider, p)
 		if s == "": s = feel._surface(h.collider)
+		s = preload("res://scripts/level/hitsurf381/hitsurf381.gd").surf(h.collider, p, s, n)   # hitsurf381: glass, plain boxes by look
 		stats.wrench += 1
-		if play(p, n, s, "bolt"): return
+		if preload("res://scripts/level/hitsurf381/hitsurf381.gd").play(p, n, s, "bolt") or play(p, n, s, "bolt"): return
 		match s:
 			"wood":
 				FX.hit_sparks(p, -n, Color(0.75, 0.55, 0.3), 5)

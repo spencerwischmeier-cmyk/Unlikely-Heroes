@@ -27,6 +27,8 @@ const I91 := preload("res://scripts/level/inter91/inter91.gd")   # inter91: shot
 const A297 := preload("res://scripts/level/aim297/aim297.gd")   # aim297: the flash stays on the gun when the bolt starts elsewhere
 const S218 := preload("res://scripts/level/splash218/splash218.gd")
 const I336 := preload("res://scripts/level/impactfx336/impactfx336.gd")   # impactfx336: impacts by what was hit (`--no-impactfx336`)
+const M385 := preload("res://scripts/level/muzzle385/muzzle385.gd")   # muzzle385: firing looks right every shot (`--no-muzzle385`)
+const H381 := preload("res://scripts/level/hitsurf381/hitsurf381.gd")   # hitsurf381: impacts look and sound like what they hit (`--no-hitsurf381`)
 
 var on := not OS.get_cmdline_user_args().has("--no-weapon-feel")
 var phone := Device.phone()
@@ -176,6 +178,7 @@ func on_fire(id: String, muzzle: Vector3, dir: Vector3, lv: int, kind := "", pro
 		flash_light.global_position = muzzle + dir * 0.3
 		flash_light.light_energy = (3.0 if vent else 1.6) * (0.8 + 0.1 * lv); flash_light.omni_range = 3.0 + size * 2.0
 		flash_light_t = 0.07
+	M385.fired(self, id, muzzle, dir)   # muzzle385: the flash rides the drawn gun, wall check, colour held
 	# trail on the projectile
 	if proj:
 		trail(proj, "lance" if vent else "bolt", lv)
@@ -243,6 +246,7 @@ func trail(proj: Node3D, kind: String, lv: int) -> void:
 ## A projectile hit the world: sparks / dust / splinters, a sound and a scorch mark for that surface.
 func impact(pos: Vector3, normal: Vector3, collider: Object, wpn: String, kind: String, lv: int) -> void:
 	if not on: return
+	if H381.wrap(self, pos, normal, collider, wpn, kind, lv): return   # hitsurf381: the impact logger
 	I101.shot_at(pos)
 	R167.shot_at(pos)   # react167: street lamps stutter
 	preload("res://scripts/level/birds377/birds377.gd").shot_at(pos)   # birds377: birds near the hit take off
@@ -250,11 +254,12 @@ func impact(pos: Vector3, normal: Vector3, collider: Object, wpn: String, kind: 
 	I91.shot(pos)   # inter91: trees shed leaves, hanging things swing, machines ding
 	var s := I336.resolve(collider, pos)      # impactfx336: what was hit (the mesh seen there, its own look and names), not its area's floor
 	if s == "": s = _surface(collider)
+	s = H381.surf(collider, pos, s, normal)   # hitsurf381: glass, plain boxes by their look
 	impacts[s] = int(impacts.get(s, 0)) + 1
 	var n := normal if normal.length() > 0.1 else Vector3.UP
 	var big := kind in ["bomb", "lance"]
 	if I336.water(pos, n): return      # impactfx336: into the fountain pool: splash218's splash only
-	if not I336.play(pos, n, s, kind):      # impactfx336: foliage, cloth, scrap, rubber, lawn / soil dust in its own colour
+	if not H381.play(pos, n, s, kind) and not I336.play(pos, n, s, kind):   # hitsurf381 first      # impactfx336: foliage, cloth, scrap, rubber, lawn / soil dust in its own colour
 		match s:
 			"wood":
 				FX.hit_sparks(pos, -n, Color(0.75, 0.55, 0.3), 3 if kind == "pellet" else 6)
@@ -274,6 +279,7 @@ func impact(pos: Vector3, normal: Vector3, collider: Object, wpn: String, kind: 
 	var msz := size * (1.0 + 0.05 * (lv - 1))
 	if I336.ON:      # impactfx336: no mark on leaves / cloth / moving things; shrink or drop one that would hang over an edge
 		msz = I336.fit(get_viewport().world_3d.direct_space_state, pos, n, msz) if I336.markable(collider, s) else 0.0
+	msz = H381.mark(collider, pos, n, s, msz, get_viewport().world_3d.direct_space_state)   # hitsurf381: not on glow, signs, glass, curves, movers
 	if msz > 0.0: _mark(pos, n, msz, 6.0 if not phone else 3.5)
 
 ## A projectile hit a bot: the Vent Lance and Hive drones get their own crunch on top of combat's sparks.
