@@ -162,7 +162,7 @@ func _gull_step(g: Dictionary, dt: float, pp: Vector3) -> void:
 					a = maxf(0.0, sin(g.at * 3.0)) if g.at < 2.1 else 0.0
 					head.rotation.y = lerpf(head.rotation.y, 0.0, 1.0 - exp(-6.0 * dt))
 			(g.wl as Node3D).rotation.z = FOLD * (1.0 - a); (g.wr as Node3D).rotation.z = -FOLD * (1.0 - a)
-			if Vector2(pp.x - g.nest.x, pp.z - g.nest.z).length() < 4.0 and absf(pp.y - g.nest.y) < 5.0:
+			if not g.has("b377") and Vector2(pp.x - g.nest.x, pp.z - g.nest.z).length() < 4.0 and absf(pp.y - g.nest.y) < 5.0:   # birds377 flies it
 				g.st = 1; g.tt = 0.0; n.scale = Vector3.ONE
 				var away: Vector3 = g.nest - pp; away.y = 0
 				if away.length() < 0.1: away = Vector3.RIGHT

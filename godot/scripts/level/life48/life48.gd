@@ -326,7 +326,7 @@ func _process(dt: float) -> void:
 			"person": _person_step(it, dt, pp, d, frame)
 			"bot": _bot_step(it, dt, pp, d)
 			"weld": _weld_step(it, dt, d)
-			"bird": _bird_step(it, dt, pp, d)
+			"bird": if not it.has("b377"): _bird_step(it, dt, pp, d)   # birds377 flies it
 
 func _near_bot(p: Vector3, r: float) -> bool:
 	for q in bots_pos:
