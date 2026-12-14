@@ -23,6 +23,7 @@ const R31 := preload("res://scripts/systems/rails31.gd")
 const D105 := preload("res://scripts/level/docks105/fight_clear.gd")   # docks105: keep clear of an active fight and the camera line
 const P209 := preload("res://scripts/level/panic209/panic209.gd")   # panic209: fight paths and steering clear of bots
 const D364 := preload("res://scripts/level/danger364/danger364.gd")   # danger364: reactions to danger
+const U371 := preload("res://scripts/level/use371/use371.gd")   # use371: calm people use the props round them
 const F360 := preload("res://scripts/level/farlife360/farlife360.gd")   # farlife360: walkers step round standers
 var d105: Dictionary = {}
 var _d105_t := 0.0
@@ -385,6 +386,7 @@ func _go(p: Dictionary, run := true) -> void:
 			to = _nearest_walk(ly, queue_slots[free])
 		else:
 			to = _random_cell(ly, crowd_spot)
+	if to.x < 0: to = U371.go(self, p)      # use371: sometimes a free spot by a prop (and any old spot is given back)
 	if to.x < 0:
 		var area: Rect2 = p.home
 		if p.flee_from != Vector3.ZERO:
@@ -528,7 +530,7 @@ func _step(p: Dictionary, dt: float, pp: Vector3) -> void:
 	match p.state:
 		"react", "cower":
 			p.t -= dt
-			_face(p, (pp - p.pos) if d < 9.0 and p.state == "react" and not preload("res://scripts/level/afk301/afk301.gd").no_cheers() else Vector3.ZERO, dt, 3.0)     # afk301: they stop turning to a Vesk who isn't moving
+			_face(p, U371.face(p, (pp - p.pos) if d < 9.0 and p.state == "react" and not preload("res://scripts/level/afk301/afk301.gd").no_cheers() else Vector3.ZERO), dt, 3.0)     # afk301: they stop turning to a Vesk who isn't moving
 			if p.t <= 0.0: _go(p, true)
 		"walk":
 			if D364.held(self, p, dt): return       # danger364: still taking in the danger
@@ -567,6 +569,7 @@ func _step(p: Dictionary, dt: float, pp: Vector3) -> void:
 
 func _follow(p: Dictionary, dt: float) -> void:
 	if p.pi >= p.path.size():
+		if U371.arrive(self, p): return       # use371: onto the spot, then use the prop
 		if p.role == "evac" and p.slot >= 0 and p.flee_from == Vector3.ZERO:
 			p.state = "queue"; p.t = rng.randf_range(0.5, 2.0)
 			if p.luggage: p.luggage.visible = false

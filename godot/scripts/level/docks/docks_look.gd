@@ -68,7 +68,7 @@ func flush() -> void:
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.mesh = mesh; mm.instance_count = xfs.size()
 		for i in xfs.size(): mm.set_instance_transform(i, xfs[i])
-		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm
+		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.set_meta(&"use371_xfs", xfs)   # use371: headless runs can't read instances back
 		mi.name = "Docks_" + String(path).get_file().get_basename()
 		var big: bool = path.contains("wh_front") or path.contains("pylon")
 		mi.visibility_range_end = 280.0 if big else 90.0
