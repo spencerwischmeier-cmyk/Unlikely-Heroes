@@ -169,7 +169,7 @@ static func class_of(mi: MeshInstance3D) -> String:
 	# Mats.paint (painted steel: a little metallic under the clear coat)
 	if met >= 0.15 and S204._key(m) == "tex:paint": return "metal"
 	# small, strongly coloured round things (fruit, pumpkins, balls on stalls): soft and organic
-	if mi.mesh is SphereMesh and sa > 0.6 and met < 0.15 and (mi.global_transform * mi.get_aabb()).size.length() < 0.8: return "foliage"
+	if mi.mesh is SphereMesh and sa > 0.6 and met < 0.15 and (mi.global_transform * mi.get_aabb()).size.length() < 1.0: return "foliage"
 	# a glossy coat (rough < 0.5) that isn't wood: painted metal
 	if rough < 0.5: return "metal"
 	# plaster, stucco, light stone, terracotta brick: stone
@@ -185,10 +185,28 @@ static func surf(col: Object, p: Vector3, now: String, n := Vector3.ZERO) -> Str
 	if not ON: return now
 	var a := _at(p, n)
 	if int(a[0]) & GLASS: stats.glass += 1; last_surf = "glass"; return "glass"
-	if a[1] != "" and I336.at(p) == "" and I336.surface(col) == "":
-		stats.plain += 1; last_surf = a[1]
-		return a[1]
+	if I336.at(p) == "" and I336.surface(col) == "":
+		var c: String = a[1]
+		if c == "": c = _own_class(col)     # the hit point missed the small boxes (a prop's collider sits cm off its mesh)
+		if c != "":
+			stats.plain += 1; last_surf = c
+			return c
 	return now
+
+static var _own := {}
+## the class of the collider's own meshes (impactfx336.own_meshes), cached per collider
+static func _own_class(col: Object) -> String:
+	if not (col is Node): return ""
+	var id := col.get_instance_id()
+	if _own.has(id): return _own[id]
+	var c := ""
+	for gi in I336.own_meshes(col as Node):
+		if gi is MeshInstance3D and is_instance_valid(gi):
+			c = class_of(gi)
+			if c != "": break
+	if _own.size() > 1024: _own.clear()
+	_own[id] = c
+	return c
 
 static var _ls_pos := Vector3.ZERO
 static var _ls_f := -1

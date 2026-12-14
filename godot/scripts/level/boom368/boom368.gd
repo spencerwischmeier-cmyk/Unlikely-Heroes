@@ -38,6 +38,8 @@ const SPACES := {   # room, damping, predelay ms, wet, spread
 	"open": [0.85, 0.45, 90.0, 0.16, 1.0],
 	"alley": [0.45, 0.3, 14.0, 0.3, 0.7],
 	"under": [0.32, 0.85, 6.0, 0.36, 0.5],
+	"hall": [0.9, 0.4, 28.0, 0.38, 0.8],    # space386: warehouse / depot bay
+	"tight": [0.18, 0.6, 3.0, 0.3, 0.4],    # space386: lift car / tunnel
 }
 
 var space := "open"
@@ -222,6 +224,7 @@ func _is_held(p: Node) -> bool:
 
 ## open / alley / under from where the listener stands (windsnd365's side rays when it runs, audio_space's cover)
 func _space() -> String:
+	var s386 := preload("res://scripts/level/space386/space386.gd").boom_space(); if s386 != "": return s386   # space386
 	var cover: float = float(Snd.director.get("cover")) if Snd.director and Snd.director.get("cover") != null else 0.0
 	if cover >= 0.55: return "under"
 	var open := 1.0

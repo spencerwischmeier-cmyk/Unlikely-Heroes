@@ -96,7 +96,7 @@ static func _cut(n: String, why: String) -> void:
 ## Snd._play2: the bus for key n (file c)
 static func bus_for(n: String, _c: String) -> StringName:
 	if ON and live != null and FAM.get(n, "") in UI_FAMS and is_instance_valid(live): stats.ui_bus += 1; return &"UI"
-	return &"SFX"
+	return preload("res://scripts/level/space386/space386.gd").near_bus(&"SFX")   # space386: Vesk's own sounds get the room
 
 ## Snd._play2: file trim inside a pick group
 static func file_db(c: String) -> float:
