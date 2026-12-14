@@ -145,7 +145,6 @@ func _physics_process(dt: float) -> void:
 	if not no_tactics and spawn_t <= 0.0: _check_los(hero_c)
 	climb = lerpf(climb, 2.5 if blocked else 0.0, 1.0 - exp(-1.5 * dt))
 	orbit_a += dt * orbit_spd * orbit_dir * (1.0 + dart_t * 5.0 + rk * 1.6 + (2.2 if blocked else 0.0))
-	orbit_a += preload("res://scripts/level/pos390/pos390.gd").spread(self, orbit_a, player.global_position, dt)     # pos390: not on the same bearing as another hornet
 	var rr := orbit_r + rk * 6.0
 	var up := height + climb + rk * 2.5
 	if not no_reach:

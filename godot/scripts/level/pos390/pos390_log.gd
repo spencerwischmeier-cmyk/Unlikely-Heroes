@@ -240,8 +240,6 @@ func report() -> void:
 		int(s), 100 * tot.get("bunch", 0) / s, 100 * tot.get("inside", 0) / s, 100 * tot.get("half", 0) / s, 100 * tot.get("mapin", 0) / s,
 		100 * tot.get("leaf", 0) / s, 100 * tot.get("under", 0) / s, 100 * tot.get("hidden", 0) / s, 100 * tot.get("perch", 0) / s,
 		100.0 * frames.file / maxf(1.0, frames.fights), 100.0 * frames.side / maxf(1.0, frames.fights3), frames.pair, shots.n, shots.thru, shots.block, leaves.size()]
-	var P := preload("res://scripts/level/pos390/pos390.gd")
-	summ += " spread_steps %d" % [P.stats.spread]
 	lines.append(summ)
 	var fo := FileAccess.open(out_file, FileAccess.WRITE)
 	if fo: fo.store_string("\n".join(lines)); fo.close()
