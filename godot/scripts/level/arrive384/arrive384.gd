@@ -8,7 +8,8 @@ extends RefCounted
 ##     beside him, and a bot that came down out of view could fuse on him / fire its first bolt before he had ever
 ##     seen it (the "blind" hits: plaza, mast, yard gate).
 ## Fixes (existing spawn code only, no new models, animations or effects):
-##   spot()  main.spawn_bot: a mark closer than MIN_D to Vesk moves straight out to MIN_D+ on open floor in the zone
+##   spot()  story._spawn_in (fight waves only: bots that tests and scripts place go where they are put; beta pass 51
+##           found the weapon test's punch bot moved off): a mark closer than MIN_D to Vesk moves straight out to MIN_D+ on open floor in the zone
 ##           (the ring, spawn sound and cable drop follow it). Same kind, same wave, same moment.
 ##   hold()  a bot's FIRST attack (roller fuse, hornet bolt) waits until it has been on screen with a clear line for
 ##           SEEN_T, or until CAP seconds after it spawned: it no longer hits from an arrival he never saw. After
