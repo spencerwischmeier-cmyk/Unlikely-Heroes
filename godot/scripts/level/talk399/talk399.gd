@@ -151,7 +151,7 @@ func _step(g: Dictionary, pp: Vector3, dt: float) -> void:
 		if m.it is Dictionary and talking:
 			var it: Dictionary = m.it
 			if m.src.begins_with("l48fam"):
-				if m.base == "shout": it.base = "shout" if spk else "idle"
+				if m.base == "shout": it.base = "shout" if spk and Vector2((m.n as Node3D).global_position.x - pp.x, (m.n as Node3D).global_position.z - pp.z).length() > GLANCE_R else "idle"   # (closeup392 fix-back: with Vesk right there the shouter breaks off and looks at him; a shout takes no head turn)
 			elif m.src == "l43":
 				it.t = 99.0                                   # life43's own random pick waits
 				var want := "idle"

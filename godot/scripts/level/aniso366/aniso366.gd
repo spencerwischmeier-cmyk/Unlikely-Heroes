@@ -52,11 +52,16 @@ func _ready() -> void:
 func _added(n: Node) -> void:
 	if not (n is MeshInstance3D or n is MultiMeshInstance3D) or Game.level == null or not Game.level.is_ancestor_of(n): return
 	_take(n, Game.level)
-	_take.call_deferred(n, Game.level)          # materials set right after add_child (still before the next draw)
+	if preload("res://scripts/level/save397/save397.gd").ON: _take_later.call_deferred(n, Game.level)   # save397: n may be freed by then (a reload)
+	else: _take.call_deferred(n, Game.level)          # materials set right after add_child (still before the next draw)
 
 static func run(level: Node) -> void:
 	for n in level.find_children("*", "GeometryInstance3D", true, false): _take(n, level)
 	if log_on: print("[aniso366] %s" % [counts])
+
+## save397: the deferred _take, untyped so a node freed in between (a reload) is skipped, not an engine error
+static func _take_later(n, level) -> void:
+	if is_instance_valid(n) and is_instance_valid(level): _take(n, level)
 
 static func _take(n: Node, level: Node) -> void:
 		if not is_instance_valid(n) or not (n is MeshInstance3D or n is MultiMeshInstance3D) or _skip(n, level): return

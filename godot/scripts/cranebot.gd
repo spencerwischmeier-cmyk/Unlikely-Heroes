@@ -512,7 +512,7 @@ func kit_stun(secs: float, text: String, col: Color) -> bool:
 
 func _hurt(amount: float) -> bool:
 	hp -= amount; flash = 1.0
-	jolt_v -= minf(2.2, 0.6 + amount * 0.25)
+	jolt_v -= minf(2.2, 0.6 + amount * 0.25) * preload("res://scripts/level/flinch403/flinch403.gd").boss_k()   # flinch403: a recoil you can see (visual only)
 	if amount >= 3.0: Snd.at("chars_crane_hurt", center(), 0, 0.1, 0.8)
 	if amount >= 3.0 and not no_feel and state not in ["dying", "rip"]: _big_hit(amount)
 	if phase == 1 and hp <= BOSS_HP * spec.rip_at:
@@ -1262,7 +1262,8 @@ func _dying(dt: float) -> bool:
 	turn_yaw += dt * (0.5 + k * 0.8)
 	if phase == 1: pitch = maxf(-0.25, pitch - dt * 0.5)
 	else: jib_h = maxf(0.4, jib_h - dt * 2.0)
-	Game.glow(eye_mat, 8.0 if sin(t * 22.0) > 0.3 - k * 0.3 else 0.0)
+	var D407 := preload("res://scripts/level/death407/death407.gd")     # death407: the eye sputters out instead of staying lit more and more
+	Game.glow(eye_mat, D407.crane_eye(k, t) if D407.ON else (8.0 if sin(t * 22.0) > 0.3 - k * 0.3 else 0.0))
 	_pose(dt, player.global_position)
 	if st_t <= 0.0:
 		var at := center()
