@@ -39,7 +39,7 @@ vec3 b393_one(vec3 wp, vec4 p, vec4 s, vec4 ra, vec4 rb) {   // blast393: one bl
 	if (p.w > 1.6 || s.x <= 0.0) return vec3(0.0);
 	vec3 d = wp - p.xyz;
 	float h = length(d.xz);
-	if (h > s.y || abs(d.y) > 9.0) return vec3(0.0);
+	if (h > s.y || abs(d.y) > 10.0) return vec3(0.0);
 	float t = p.w - h / 40.0;
 	if (t <= 0.0) return vec3(0.0);
 	float f = mod(atan(d.z, d.x + 0.0001) / 0.7853982 + 8.0, 8.0);
@@ -47,9 +47,9 @@ vec3 b393_one(vec3 wp, vec4 p, vec4 s, vec4 ra, vec4 rb) {   // blast393: one bl
 	float rr[8] = float[8](ra.x, ra.y, ra.z, ra.w, rb.x, rb.y, rb.z, rb.w);
 	float reach = mix(rr[i0], rr[(i0 + 1) % 8], fract(f));
 	float k = 1.0 - h / s.y;
-	k *= k * (1.0 - smoothstep(3.0, 9.0, abs(d.y)));
+	k *= 1.0 - smoothstep(4.0, 10.0, abs(d.y));
 	k *= 1.0 - smoothstep(reach - 0.4, reach + 0.6, h);
-	float env = (1.0 - exp(-t * 28.0)) * exp(-t * 3.2) * cos(t * 5.0);
+	float env = (1.0 - exp(-t * 28.0)) * exp(-t * 3.2) * cos(t * 3.0);
 	return (vec3(d.x, 0.0, d.z) / max(h, 0.6) + vec3(0.0, 0.25, 0.0)) * (s.x * k * env);
 }
 vec3 b393_at(vec3 wp) {
@@ -62,12 +62,12 @@ vec3 b393_at(vec3 wp) {
 const EDITS := [
 	# wind225 helper: gusts get harder, pushes lean out, flags turn away
 	["return wind225.z * (0.7 + wind225.w * (b * 0.75 + n * 0.25));",
-	 "return wind225.z * (0.7 + wind225.w * (b * 0.75 + n * 0.25)) + length(b393_at(wp));"],
+	 "return wind225.z * (0.7 + wind225.w * (b * 0.75 + n * 0.25)) + 1.5 * length(b393_at(wp));"],
 	# (w225_push gets the vertex too: baked meshes sit at the world origin, so the push is taken where the vertex is)
 	["vec3 w225_push(mat4 mm, float down, float across) {", "vec3 w225_push(mat4 mm, vec3 b393v, float down, float across) {"],
 	["w225_push(MODEL_MATRIX, ", "w225_push(MODEL_MATRIX, VERTEX, "],
 	["return inverse(mat3(mm)) * ((W * down + X * across) * s);",
-	 "return inverse(mat3(mm)) * ((W * down + X * across) * s + b393_at((mm * vec4(b393v, 1.0)).xyz) * abs(down) * 5.0 * s);"],
+	 "return inverse(mat3(mm)) * ((W * down + X * across) * s + b393_at((mm * vec4(b393v, 1.0)).xyz) * abs(down) * 8.0 * s);"],
 	["float gust = w225_g(o) * (1.0 + 0.9 * wind_gust);", "float gust = w225_g((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz) * (1.0 + 0.9 * wind_gust);"],
 	["vec3 d = inverse(mat3(mm)) * vec3(wind225.x, 0.0, wind225.y);",
 	 "vec3 d = inverse(mat3(mm)) * (vec3(wind225.x, 0.0, wind225.y) + b393_at(mm[3].xyz) * 2.5);"],
@@ -185,14 +185,16 @@ func _fill(s: Dictionary, pos: Vector3, size: float, kind: String, age: float) -
 	if Game.calm(): amp *= 0.6
 	amp *= lerpf(0.5, 1.0, clampf(Game.shake_scale, 0.0, 1.0))
 	s.c = pos; s.age = age; s.size = size; s.kind = kind; s.amp = amp
-	s.R = clampf(3.5 + 6.0 * size, 4.0, 15.0)
+	s.R = clampf(4.0 + 7.0 * size, 4.5, 16.0)
 	s.reach = _reach(pos, float(s.R))
 	_live = true
 	stats.blasts += 1
 	_push_params()
 	var counts := _react(s)
 	stats.cost_us += Time.get_ticks_usec() - t0
-	if log_on: counts.merge(_census(s))
+	if log_on:
+		if _reg.is_empty(): _build_reg()
+		counts.merge(_census(s))
 	history.append({ kind = kind, c = pos, size = size, R = s.R, counts = counts })
 	if history.size() > 64: history.pop_front()
 	if log_on:
@@ -232,11 +234,11 @@ static func push_one(s: Dictionary, wp: Vector3, age_over := -1.0) -> Vector3:
 	var d := wp - (s.c as Vector3)
 	var h := Vector2(d.x, d.z).length()
 	var R: float = s.R
-	if h > R or absf(d.y) > 9.0: return Vector3.ZERO
+	if h > R or absf(d.y) > 10.0: return Vector3.ZERO
 	var t := age - h / FRONT
 	if t <= 0.0: return Vector3.ZERO
 	var k := weight(s, wp)
-	var env := (1.0 - exp(-t * 28.0)) * exp(-t * 3.2) * cos(t * 5.0)
+	var env := (1.0 - exp(-t * 28.0)) * exp(-t * 3.2) * cos(t * 3.0)
 	return (Vector3(d.x, 0, d.z) / maxf(h, 0.6) + Vector3(0, 0.25, 0)) * (float(s.amp) * k * env)
 
 ## distance and wall weight (0..1) of a point for one blast
@@ -244,13 +246,13 @@ static func weight(s: Dictionary, wp: Vector3) -> float:
 	var d := wp - (s.c as Vector3)
 	var h := Vector2(d.x, d.z).length()
 	var R: float = s.R
-	if h > R or absf(d.y) > 9.0: return 0.0
+	if h > R or absf(d.y) > 10.0: return 0.0
 	var f := fposmod(atan2(d.z, d.x + 0.0001) / (PI / 4.0) + 8.0, 8.0)
 	var i0 := int(floor(f)) % 8
 	var r: PackedFloat32Array = s.reach
 	var reach := lerpf(r[i0], r[(i0 + 1) % 8], f - floor(f))
 	var k := 1.0 - h / R
-	k *= k * (1.0 - smoothstep(3.0, 9.0, absf(d.y)))
+	k *= 1.0 - smoothstep(4.0, 10.0, absf(d.y))
 	k *= 1.0 - smoothstep(reach - 0.4, reach + 0.6, h)
 	return k
 

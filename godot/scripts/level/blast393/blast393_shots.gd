@@ -98,6 +98,13 @@ func _shots(c: Vector3) -> void:
 	cam = Camera3D.new(); cam.fov = 62.0; L.add_child(cam); cam.current = true
 	cam.global_position = _cam_at(c)
 	cam.look_at(c + Vector3(0, 1.4, 0))
+	# the blast goes off between the camera and the patch (~6 m out), so the near flags, bunting and props are in reach
+	var f := -cam.global_transform.basis.z; f.y = 0.0
+	var mid := cam.global_position + f.normalized() * 6.0
+	var q := PhysicsRayQueryParameters3D.create(mid + Vector3(0, 2, 0), mid + Vector3(0, -8, 0))
+	var h := get_viewport().world_3d.direct_space_state.intersect_ray(q)
+	if not h.is_empty(): c = (h.position as Vector3) + Vector3(0, 0.4, 0)
+	print("[blast393] camera %s, blast at %s" % [cam.global_position.snapped(Vector3.ONE * 0.1), c.snapped(Vector3.ONE * 0.1)])
 	Game.player.visible = false
 	await _frames(45)
 	await _save("before")
