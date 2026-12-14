@@ -18,6 +18,29 @@ func _mats() -> Array:
 		if m is Array and not (m as Array).is_empty(): return m
 	return [FX.load_chunk_mat()]
 
+## dev: hide one family of what a blast draws, to see which part fills the picture
+func _hide(cat: String) -> void:
+	var fx := FX
+	var meshes := {chunk = fx.get("_chunk_mesh"), spark = fx.get("_spark_mesh"), fire = fx.get("_fire_mesh")}
+	for c in fx.get_children():
+		if c is CPUParticles3D and (c as CPUParticles3D).emitting:
+			var m: Mesh = (c as CPUParticles3D).mesh
+			var bm := (c as CPUParticles3D).material_override as BaseMaterial3D
+			var mix: bool = bm != null and bm.blend_mode == BaseMaterial3D.BLEND_MODE_MIX and m == meshes.fire
+			if cat == "smoke" and mix: c.visible = false
+			elif cat == "fire" and m == meshes.fire and not mix: c.visible = false
+			elif meshes.has(cat) and cat != "fire" and m == meshes[cat]: c.visible = false
+		if cat == "light" and c is OmniLight3D: c.visible = false
+		if cat == "ring" and c is MeshInstance3D: c.visible = false
+	var X = preload("res://scripts/systems/fx59.gd").I
+	if X and cat in ["pop", "fxring", "decal"]:
+		var arr: Array = X.pops if cat == "pop" else (X.rings if cat == "fxring" else X.decals)
+		for d in arr:
+			if d.node.visible: print("[f399] hide %s scale %s at %s" % [cat, d.node.scale, d.node.global_position]); d.node.visible = false
+	if cat == "fx59":
+		for n in get_tree().root.find_children("*", "MeshInstance3D", true, false):
+			if n.get_parent() and String(n.get_parent().get_script().resource_path if n.get_parent().get_script() else "").ends_with("fx59.gd"): n.visible = false; n.set_meta("f399h", true)
+
 func _run() -> void:
 	var prefix: String = get_meta("prefix")
 	await _f(150)
@@ -31,11 +54,17 @@ func _run() -> void:
 	var fw := -cam.global_basis.z
 	var only := ""
 	for x in OS.get_cmdline_user_args(): if x.begins_with("--f399-cases="): only = "," + x.substr(13) + ","
+	var variants := [""]
+	for x in OS.get_cmdline_user_args(): if x.begins_with("--f399-hide="): variants = Array(x.substr(12).split(","))
+	var jobs := []
 	for ci in CASES.size():
 		if only != "" and not only.contains(",%d," % ci): continue
+		for v in variants: jobs.append([ci, v])
+	for job in jobs:
+		var ci: int = job[0]; var hide: String = job[1]
 		var kind: String = CASES[ci][0]; var d: float = CASES[ci][1]
 		var spot := cam.global_position + fw * d + Vector3(0, -0.6, 0)
-		var tag := "%s%d_%s%.1f" % [prefix, ci, kind, d]
+		var tag := "%s%d_%s%.1f%s" % [prefix, ci, kind, d, ("_" + hide) if hide != "" else ""]
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(tag + "_00.png")
 		var before := {}
@@ -49,7 +78,10 @@ func _run() -> void:
 		for c in FX.get_children():
 			if c is CPUParticles3D and "use_fixed_seed" in c and (c as CPUParticles3D).emitting and (c as CPUParticles3D).visible:
 				c.set("use_fixed_seed", true); c.set("seed", 1000 + i); (c as CPUParticles3D).restart(); i += 1
-		for k in FRAMES:
+		if hide != "": _hide(hide)
+		var nf := FRAMES
+		for x in OS.get_cmdline_user_args(): if x.begins_with("--f399-frames="): nf = int(x.substr(14))
+		for k in nf:
 			await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_png("%s_%02d.png" % [tag, k + 1])
 		print("[f399] case %s done (%d emitters seeded)" % [tag, i])

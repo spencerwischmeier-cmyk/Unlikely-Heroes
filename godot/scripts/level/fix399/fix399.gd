@@ -15,6 +15,11 @@ extends RefCounted
 ##                    distance from the lens (COVER x distance), and the cores dim by the same factor (14 additive cores at half
 ##                    size still added up to a white cloud). Beyond ~8 m nothing changes. Reduce-flash still drops the pop
 ##                    and the explosion flash light (unchanged), and still shrinks a short pop on top of this.
+##                    A flash card (the pops) closer than POP_SKIP m isn't drawn at all, and the blast's flash light dims with the
+##                    cores (its light on the floor right in front of the lens read as a white band).
+##             GLOW   an additive burst (fire, sparks, embers) within GLOW_R m of the lens fades its pixels out from GLOW_FAR
+##                    to GLOW_NEAR m off the lens (cam269's own fade is 0.7 -> 0.15 m, made for dust). With the chunks gone, ~100
+##                    sparks and cores 2-3 m away still stacked into a white cloud (review of the first version).
 ##  2. swing380 leftover: on the docks chain the drawn rope (hand to hook) cut through the hook-6 deck lip.
 ##       Now: ROPE    when the straight rope hand->hook passes through something solid, a bend point is searched just past
 ##                    the edge it cuts (out along the two faces' normals, up to BEND_MAX m) and the rope is drawn as two
@@ -29,20 +34,43 @@ const FADE_FAR := 1.4       # m: and start to dither out here
 const AIM_R := 7.0          # m: a chunk burst this close to the lens is thrown away from it
 const AIM_SPREAD := 40.0    # deg: cone half-width cap for such a burst
 const COVER := 0.3          # billboard size cap = COVER x distance to the lens (~20% of the picture height at 70 deg fov)
+const POP_SKIP := 3.0       # m: no flash card at all this close to the lens (a 0.14 s white pop filled the picture)
+const GLOW_R := 7.0         # m: additive bursts this close to the lens use the far fade below
+const GLOW_NEAR := 1.2
+const GLOW_FAR := 3.5       # Vesk stands ~4 m from the lens: his own sparks are never faded
 const BEND_MAX := 1.2       # m: how far past the cut edge the rope's bend may sit
 const BEND_STEP := 0.06
 
-static var stats := {chunk_bursts = 0, chunk_aimed = 0, pops_capped = 0, cores_capped = 0, rope_frames = 0, rope_cut = 0, rope_bent = 0, rope_left = 0}
+static var stats := {glows_faded = 0, chunk_bursts = 0, chunk_aimed = 0, pops_capped = 0, pops_skipped = 0, cores_capped = 0, rope_frames = 0, rope_cut = 0, rope_bent = 0, rope_left = 0}
 static var _mats := {}
+static var _glows := {}
 static var _bend: MeshInstance3D = null
 
 static func _cam() -> Camera3D:
 	var t := Engine.get_main_loop() as SceneTree
 	return t.root.get_camera_3d() if t and t.root else null
 
-# ---------------------------------------------------------------- 1a: chunks (fx.gd _emit, 1 line)
-static func chunks(p: CPUParticles3D, pos: Vector3) -> void:
+# ---------------------------------------------------------------- 1a: chunks and glows (fx.gd _emit, 1 line)
+static func emit(p: CPUParticles3D, pos: Vector3, chunk: bool) -> void:
 	if not ON: return
+	if chunk: chunks(p, pos); return
+	# an additive burst near the lens (fire, sparks, embers): its pixels fade out from GLOW_FAR to GLOW_NEAR m off the lens,
+	# instead of cam269's 0.7 -> 0.15 m (made for dust drifting onto the lens; a blast 2-3 m away still stacked into white)
+	var m := p.material_override as BaseMaterial3D
+	if m == null or m.blend_mode != BaseMaterial3D.BLEND_MODE_ADD: return
+	var cam := _cam()
+	if cam == null or cam.global_position.distance_to(pos) > GLOW_R: return
+	var c: BaseMaterial3D = _glows.get(m.get_instance_id())
+	if c == null:
+		if _glows.size() > 96: _glows.clear()
+		c = m.duplicate() as BaseMaterial3D
+		c.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+		c.distance_fade_min_distance = GLOW_NEAR; c.distance_fade_max_distance = GLOW_FAR
+		_glows[m.get_instance_id()] = c
+	p.material_override = c
+	stats.glows_faded += 1
+
+static func chunks(p: CPUParticles3D, pos: Vector3) -> void:
 	stats.chunk_bursts += 1
 	var m: Material = p.material_override
 	if m is BaseMaterial3D:
@@ -73,11 +101,16 @@ static func cap(pos: Vector3) -> float:
 	if not ON: return INF
 	var cam := _cam()
 	if cam == null: return INF
-	return maxf(0.25, COVER * cam.global_position.distance_to(pos))
+	var d := cam.global_position.distance_to(pos)
+	if d < POP_SKIP: return 0.0
+	return maxf(0.25, COVER * d)
 
-## fx59._pop: the clearing-kill / big-moment pop
+## fx59._pop: the clearing-kill / big-moment pop: none at all closer than POP_SKIP. Note: the pop cards are billboards
+## without keep-scale, so they always draw as fx59's 1 m quad whatever their size (an old fx59 quirk, left as is: fixing
+## it would make every pop up to 3x bigger); the size cap only matters if that is ever changed.
 static func pop_size(pos: Vector3, size: float) -> float:
 	var c := cap(pos)
+	if c <= 0.0: stats.pops_skipped += 1; return 0.0   # fx59._pop returns: no card at all
 	if size > c: stats.pops_capped += 1; return c
 	return size
 
@@ -85,8 +118,9 @@ static func pop_size(pos: Vector3, size: float) -> float:
 static func core(pos: Vector3, scale: float, sk: float) -> float:
 	var c := cap(pos)
 	var big := 3.5 * scale * sk
+	if c <= 0.0: stats.cores_capped += 1; return 0.05   # closer than POP_SKIP: a spark of a core (0.5 m cores 1.5 m off still filled the middle)
 	# in steps of 0.1: FX caches a billboard material per energy, so a smooth factor would make a new one per blast
-	if big > c: stats.cores_capped += 1; return maxf(0.2, snappedf(c / big, 0.1))
+	if big > c: stats.cores_capped += 1; return maxf(0.1, snappedf(c / big, 0.1))
 	return 1.0
 
 # ---------------------------------------------------------------- 2: the rope (player.gd _step_swing, 1 line for 3)

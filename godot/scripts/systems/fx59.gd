@@ -155,7 +155,8 @@ func _bot_hit(pos: Vector3, dir: Vector3, kill: bool) -> void:
 	if not kill: FX.hit_sparks(pos, dir, Color(1.0, 0.9, 0.55), 3 if lite else 5)
 
 func _pop(pos: Vector3, c: Color, size: float, life: float) -> void:
-	size = preload("res://scripts/level/fix399/fix399.gd").pop_size(pos, size)   # fix399: never fills the lens
+	size = preload("res://scripts/level/fix399/fix399.gd").pop_size(pos, size)   # fix399: no pop right at the lens
+	if size <= 0.0: return
 	if Game.reduce_flash and life < 0.1: size *= 0.6
 	var p: Dictionary = pops[pop_i]; pop_i = (pop_i + 1) % pops.size()
 	var mi: MeshInstance3D = p.node
