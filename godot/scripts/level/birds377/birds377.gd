@@ -26,6 +26,7 @@ const D364 := preload("res://scripts/level/danger364/danger364.gd")
 const I101 := preload("res://scripts/level/inter101/inter101.gd")
 const Device := preload("res://scripts/device.gd")
 const SPOTS := preload("res://scripts/level/birds377/birds377_spots.gd")
+const F339 := preload("res://scripts/level/fly339/fly339.gd")
 
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-birds377")
 static var inst: Node = null
@@ -58,6 +59,19 @@ var _pool: Array = []
 var _built := false
 var _q := PhysicsRayQueryParameters3D.new()
 var _lite := false
+var _frame := 0
+var _near: Array = []       # flying, waiting to go, or sitting within 12 m of Vesk: stepped every frame
+var _far: Array = []
+var _sort_t := 0.0
+
+func _sort(pp: Vector3) -> void:
+	_near.clear(); _far.clear()
+	for b in birds:
+		var p: Vector3 = b.pos
+		b.nr = b.st != REST or (absf(p.x - pp.x) < 12.0 and absf(p.z - pp.z) < 12.0)
+		if b.nr: _near.append(b)
+		elif absf(p.x - pp.x) < ACTIVE and absf(p.z - pp.z) < ACTIVE: _far.append(b)
+var _recent: Array = []
 var stats := { taken = 0, added = 0, flush = 0, group = 0, moves = 0, loiter = 0, home = 0, blocked = 0, sounds = 0, circ = 0 }
 var log_on := OS.get_cmdline_user_args().has("--birds377-debug")
 
@@ -137,6 +151,7 @@ func _init_bird(b: Dictionary) -> void:
 	b.ph = rng.randf() * TAU; b.idle_t = rng.randf_range(2.0, 8.0); b.yaw_to = n.rotation.y; b.roll = 0.0; b.w = 0.0
 	b.loiters = 0; b.back_t = 0.0; b.wait = 0.0; b.from = Vector3.ZERO; b.flee = Vector3.FORWARD; b.path = []; b.u = 0.0
 	b.len = 1.0; b.lt = 0.0; b.c = Vector3.ZERO; b.a = 0.0; b.r = 6.0; b.going_home = false; b.off_p = b.home; b.dir = 1.0
+	b.idx = birds.size()
 	var s := { p = b.home, area = _area(b.home), by = b, home = true }
 	spots.append(s); b.spot = s; b.home_spot = s
 	if b.sweep: _wings(b, 0.0, 1.0)
@@ -208,7 +223,17 @@ func _process(dt: float) -> void:
 	_q.exclude = [pl.get_rid()]
 	_find_threats(pl, pp, dt)
 	_snd_gap -= dt
-	for b in birds: _step(b, dt, pp)
+	_frame += 1
+	_sort_t -= dt
+	if _sort_t <= 0.0: _sort_t = 0.4; _sort(pp)
+	for b in _near: _step(b, dt, pp)
+	# the rest (sitting, away from Vesk): a third of them a frame, each with three frames' time
+	var k := _frame % 3
+	while k < _far.size():
+		var b: Dictionary = _far[k]
+		if b.st == REST: _step(b, dt * 3.0, pp)
+		elif not b.nr: b.nr = true; _near.append(b)       # took off with its group: stepped every frame from the next
+		k += 3
 	_hits.clear()
 	for c in circ: _circle(c, dt, pp)
 
@@ -229,16 +254,16 @@ func _find_threats(pl: Node3D, pp: Vector3, dt: float) -> void:
 	var cb = pl.get("combat")
 	if cb != null and cb.get("shots_fired") != null:
 		var sf: int = cb.shots_fired
-		if _shots >= 0 and sf > _shots: _threats.append([pp, 14.0, "shot"])
+		if _shots >= 0 and sf > _shots: _recent.append([pp, 14.0, "shot", _frame + 3])
 		_shots = sf
-	for h in _hits: _threats.append([h, 6.0, "hit"])
-	for h in _sw_hits: _threats.append([h, 6.0, "switch"])
+	for h in _hits: _recent.append([h, 6.0, "hit", _frame + 3])
+	for h in _sw_hits: _recent.append([h, 6.0, "switch", _frame + 3])
 	_sw_hits.clear()
 	for bm in D364.booms:
 		var key := "%.3f" % float(bm[0])
 		if _boom_seen.has(key): continue
 		_boom_seen[key] = true
-		_threats.append([bm[1] as Vector3, 10.0 + 6.0 * float(bm[2]), "boom"])
+		_recent.append([bm[1] as Vector3, 10.0 + 6.0 * float(bm[2]), "boom", _frame + 3])
 	if _boom_seen.size() > 64: _boom_seen.clear()
 	_bot_t -= dt
 	if _bot_t <= 0.0:
@@ -249,6 +274,10 @@ func _find_threats(pl: Node3D, pp: Vector3, dt: float) -> void:
 				var bp := (bt as Node3D).global_position
 				if bp.distance_to(pp) < ACTIVE: _bots.append(bp)
 	for bp in _bots: _threats.append([bp, 5.0, "bot"])
+	# one-off events (a shot, a hit, a blast, a switch) stay 3 frames: far sitting birds are looked at every 3rd frame
+	for i in range(_recent.size() - 1, -1, -1):
+		if int(_recent[i][3]) < _frame: _recent.remove_at(i)
+		else: _threats.append(_recent[i])
 
 ## a breaker or switch thrown: what sits on or by it goes (SkyPolish flushed its turbine gulls this way)
 func _watch_switches() -> void:
@@ -281,7 +310,6 @@ func _step(b: Dictionary, dt: float, pp: Vector3) -> void:
 	var st: int = b.st
 	if st == REST:
 		var p: Vector3 = b.pos
-		if absf(p.x - pp.x) > ACTIVE or absf(p.z - pp.z) > ACTIVE: return
 		var th := _scared(p)
 		if not th.is_empty():
 			_takeoff(b, th[0])
@@ -429,11 +457,12 @@ func _loiter(b: Dictionary, p: Vector3, secs: float) -> void:
 	if b.st == FLY and b.spot != null and not b.spot.home: b.spot.by = null
 	b.st = LOITER; b.tt = 0.0; b.lt = secs; b.loiters += 1
 	var c: Vector3 = p + (b.flee as Vector3) * 4.0 + Vector3(0, 4.0, 0)
-	var fl = load("res://scripts/level/fly339/fly339.gd").me
+	var fl = F339.me
 	if fl != null and is_instance_valid(fl) and fl.built:
 		for k in 6:
 			if not fl.blocked_at(c, 1.5): break
 			c.y += 2.0
+	c.y = minf(c.y, maxf(p.y, (b.home as Vector3).y) + 10.0)     # not up past where life48's culling (24 m over Vesk) hides it
 	b.c = c; b.r = rng.randf_range(5.0, 7.5); b.a = atan2(p.z - c.z, p.x - c.x); b.dir = 1.0 if rng.randf() < 0.5 else -1.0
 	stats.loiter += 1
 
@@ -442,7 +471,7 @@ func _path(p: Vector3, v: Vector3, to: Vector3) -> Array:
 	var hv := Vector3(v.x, 0, v.z)
 	var out := hv.normalized() if hv.length() > 0.3 else Vector3(to.x - p.x, 0, to.z - p.z).normalized()
 	var d := Vector2(to.x - p.x, to.z - p.z).length()
-	var fl = load("res://scripts/level/fly339/fly339.gd").me
+	var fl = F339.me
 	var fl_ok: bool = fl != null and is_instance_valid(fl) and fl.built
 	var space := get_world_3d().direct_space_state
 	for lift in [0.0, 4.0, 9.0]:
@@ -506,13 +535,14 @@ func _idle(b: Dictionary, dt: float) -> void:
 	if b.idle_t <= 0.0:
 		b.idle_t = rng.randf_range(2.5, 7.0)
 		b.yaw_to = n.rotation.y + rng.randf_range(-0.9, 0.9)
-	n.rotation.y = lerp_angle(n.rotation.y, b.yaw_to, 1.0 - exp(-5.0 * dt))
+	if absf(angle_difference(n.rotation.y, b.yaw_to)) > 0.003: n.rotation.y = lerp_angle(n.rotation.y, b.yaw_to, 1.0 - exp(-5.0 * dt))
 	var base: Vector3 = b.pos
 	if b.sys == "Pigeons":
 		n.rotation.x = maxf(0.0, sin(t * 3.0 + float(b.ph) * 5.0)) * 0.5     # pecking (plaza_life's)
 	elif b.sweep:
-		var hop := fmod(t * 0.8 + float(b.ph), 6.0)                         # life48's little hop
-		n.global_position = base + Vector3(0, 0.04 * sin(hop * 40.0) if hop < 0.3 else 0.0, 0)
+		var hop := fmod(t * 0.8 + float(b.ph), 6.0)                         # life48's little hop (only moved while it hops)
+		if hop < 0.3: n.global_position = base + Vector3(0, 0.04 * sin(hop * 40.0), 0); b.hop = true
+		elif b.get("hop", false): n.global_position = base; b.hop = false
 
 func _wings(b: Dictionary, w: float, fold: float) -> void:
 	var wl: Node3D = b.wl; var wr: Node3D = b.wr
@@ -558,13 +588,16 @@ func _circle(c: Dictionary, dt: float, pp: Vector3) -> void:
 	if c.amp > 0.0:
 		var f: Vector3 = c.f; var ph: Vector3 = c.ph
 		var off := Vector3(sin(t * f.x + ph.x) * c.amp, sin(t * f.y + ph.y) * 1.3, cos(t * f.z + ph.z) * c.amp)
-		var fl = load("res://scripts/level/fly339/fly339.gd").me
+		var fl = F339.me
 		var base := n.position
 		if base == c.get("ws", Vector3.INF): base -= c.off      # its system did not move it this frame
-		if fl != null and is_instance_valid(fl) and fl.built:
+		c.kt = int(c.get("kt", 0)) - 1
+		if c.kt <= 0 and fl != null and is_instance_valid(fl) and fl.built:     # (the map is looked at 10 times a second)
+			c.kt = 6; c.k = 0.0
 			var g := n.get_parent() as Node3D
-			for k in [1.0, 0.5, 0.0]:
-				if not fl.blocked_at(g.to_global(base + off * k), 0.4): off *= k; break
+			for k in [1.0, 0.5]:
+				if not fl.blocked_at(g.to_global(base + off * k), 0.4): c.k = k; break
+		off *= float(c.get("k", 1.0))
 		c.off = (c.off as Vector3).lerp(off, 1.0 - exp(-4.0 * dt))
 		n.position = base + c.off
 		c.ws = n.position
@@ -573,6 +606,7 @@ func _circle(c: Dictionary, dt: float, pp: Vector3) -> void:
 	var vel := (gp - (c.prev as Vector3)) / maxf(dt, 0.001)
 	c.prev = gp
 	if c.sys == "GardenLife": return            # it beats and glides already
+	if absf(gp.x - pp.x) > 40.0 or absf(gp.z - pp.z) > 40.0: return     # far: its own wings and turn are fine at that size
 	var w := _flap_w(c, vel, dt, false, 0.6, 1.5)      # (the scripted flocks circle slowly: slow is slower for them)
 	var wl: Node3D = c.wl; var wr: Node3D = c.wr
 	wl.rotation.z = w; wr.rotation.z = -w

@@ -24,10 +24,9 @@ const NEW := [
 const SPARE := [
 	Vector3(63.50, 2.500, 21.50),   # docks
 	Vector3(166.50, 1.300, 19.50),   # docks
-	Vector3(104.50, 7.130, -40.50),   # docks
 	Vector3(114.50, 9.000, 43.50),   # docks
+	Vector3(94.50, 5.300, -13.50),   # docks
 	Vector3(144.50, 3.006, 41.50),   # docks
-	Vector3(94.50, 5.300, -12.50),   # docks
 	Vector3(92.50, 1.300, 23.50),   # docks
 	Vector3(90.50, 2.400, 47.50),   # docks
 	Vector3(65.50, 5.000, 38.50),   # docks
@@ -40,6 +39,7 @@ const SPARE := [
 	Vector3(103.50, 4.800, 26.50),   # docks
 	Vector3(97.50, 2.400, 47.50),   # docks
 	Vector3(104.50, 1.300, 38.50),   # docks
+	Vector3(121.50, 0.900, 44.50),   # docks
 	Vector3(-75.50, 7.204, -23.50),   # gardens
 	Vector3(-67.50, 14.000, -65.50),   # gardens
 	Vector3(-77.50, 11.200, -60.50),   # gardens
