@@ -12,8 +12,9 @@ extends Node
 ##            sparse, late tail; a walled alley = a short bright slap; under a deck or a roof = a short, dark, dense tail
 ##   distance past 25 m a big hit starts late by the sound's travel time (d / 343 m/s, at most 0.35 s) and is darker
 ##            (the 3D roll-off filter cut-off falls from 9 kHz at 25 m to 1.6 kHz at 120 m)
-##   stacking a second big hit from another spot inside 90 ms of the last one starts 45 ms later and 2.5 dB down, so two
-##            hits do not land in one limiter spike (layers of the same hit, within 2 m, are left together)
+##   stacking a big hit that starts inside 0.3 s of another (any spot) starts 45 ms later and ducked: -7 dB for the second,
+##            -10 the third, -12 after, so a stack stays within ~3 dB of one boom and under 0 dBFS (sub/debris layers of
+##            the same hit are not counted)
 ## Existing sounds only. Cost: a dictionary look-up per 3D one-shot; a few players re-bussed or held for < 0.35 s.
 const Device := preload("res://scripts/device.gd")
 const W365 := preload("res://scripts/level/windsnd365/windsnd365.gd")
@@ -29,7 +30,7 @@ const BIG := ["explode_big", "explode_small", "explode_sub", "lobber_explode", "
 const LEAD := {"relay_destroy": 0.084, "crate_break_2": 0.165}
 ## extra low end: key -> [layer, dB under the hit]
 const SUB := {"slam_impact": ["explode_sub", -9.0]}
-const STACK_GAP := 0.09
+const STACK_WIN := 0.3
 const STAGGER := 0.045
 const NEAR := 25.0
 const SRC := ["World", "World363L", "World363H"]
@@ -42,7 +43,8 @@ const SPACES := {   # room, damping, predelay ms, wet, spread
 var space := "open"
 var held: Array = []          # [time left, player, stream, key, from, position]
 var wrapped: Array = []       # players on a tail bus
-var last_big := [-10.0, Vector3.INF]
+var recent_big: Array = []   # start times of the near big hits inside STACK_WIN
+var mains: Array = []        # [time, position, duck dB, beat s, sub taken, debris taken] of the last 0.5 s of near big hits
 var _t := 0.0
 var _tick := 0.0
 var stats := {big = 0, trimmed = 0, subs = 0, delayed = 0, staggered = 0, tails = 0}
@@ -113,13 +115,29 @@ func _at(p: AudioStreamPlayer3D) -> bool:
 	if d > NEAR:
 		p.attenuation_filter_cutoff_hz = lerpf(9000.0, 1600.0, clampf((d - NEAR) / 95.0, 0.0, 1.0))
 		delay = minf(d / 343.0, 0.35)
-	# two big hits from different spots at once: the second one a beat later and a touch down
+	# big hits stacked inside one hit's loud part (STACK_WIN): each later one a beat later and ducked under the ones
+	# already sounding (-7 dB for the second, -10 the third, -12 after), from any spot: two booms read as two, the sum
+	# stays within ~3 dB of one boom and under 0 dBFS, and a lone boom is untouched (fix-back, beta pass 50)
+	# The layers Snd adds to a hit (explode_big: explode_sub at once, debris 0.14 s later) take their own hit's duck and
+	# beat, so a ducked boom is ducked whole (its sub layer alone is nearly as loud as the boom)
 	var pos := p.global_position
-	if d <= NEAR and not key.begins_with("explode_sub") and not key.begins_with("debris"):
-		if _t - float(last_big[0]) < STACK_GAP and (last_big[1] as Vector3).distance_to(pos) > 2.0:
-			delay += STAGGER; p.volume_db -= 2.5; stats.staggered += 1
-		else:
-			last_big = [_t, pos]
+	while not mains.is_empty() and _t - float(mains[0][0]) > 0.5: mains.pop_front()
+	if key.begins_with("explode_sub") or key.begins_with("debris"):
+		var slot := 4 if key.begins_with("explode_sub") else 5
+		for m in mains:
+			if not m[slot] and (m[1] as Vector3).distance_to(pos) < 1.5 and _t - float(m[0]) < 0.3:
+				m[slot] = true
+				if float(m[2]) < 0.0: p.volume_db += float(m[2]); delay += float(m[3]); stats.staggered_layers = int(stats.get("staggered_layers", 0)) + 1
+				break
+	elif d <= NEAR:
+		while not recent_big.is_empty() and _t - float(recent_big[0]) > STACK_WIN: recent_big.pop_front()
+		var n := recent_big.size()
+		var duck := 0.0; var beat := 0.0
+		if n > 0:
+			duck = [-10.0, -12.0, -14.0][mini(n, 3) - 1]; beat = STAGGER
+			delay += beat; p.volume_db += duck; stats.staggered += 1
+		recent_big.append(_t)
+		mains.append([_t, pos, duck, beat, false, false])
 	# where the hit really starts
 	var from := 0.0
 	var file := p.stream.resource_path.get_file().get_basename() if p.stream else ""

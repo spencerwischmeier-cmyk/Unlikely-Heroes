@@ -158,6 +158,7 @@ func _refresh() -> void:
 	_units.append_array(preload("res://scripts/level/cam293/cam293.gd").units(Game.level))     # cam293: hint signs (no collider) as units
 	_units.append_array(C331.units(Game.level))     # cam331: Gizmart actors, breakable crates
 	_units.append_array(C325.units(Game.level))     # cam325: plaza shop awnings, arena back stacks
+	_units.append_array(preload("res://scripts/level/swing380/swing380.gd").units(Game.level))     # swing380: the docks cargo lift beside the hook 6 swing
 	F343.tune(_units)     # fix343: bale stacks are seen from further off
 	preload("res://scripts/level/fix371/fix371_lip.gd").tune(_units, hid)     # fix371: a baled cover block's glowing lip hides with its stack
 	var d := get_parent().get_node_or_null("Cam146") if get_parent() else null

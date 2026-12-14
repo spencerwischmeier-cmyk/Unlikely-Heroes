@@ -1,0 +1,317 @@
+extends Node
+## swing380 probe (`--swing380-probe`, headless: --no-title --no-bots --no-cutscenes --no-capture --save=<x>; `--swing380-only=<chain>`,
+## `--swing380-reps=N` (default 3), `--swing380-trace`).
+## Human-like attempts at the four level 1 hook chains (the traversal table's start ledge and landing rect, as swing232's probe),
+## each variant (foot / run / jump / dash / late / cam70 / camlag / chain / single) x reps with a little human jitter (the press
+## 0 / 70 / 140 ms after the prompt shows, the start 0 / +12 / -12 deg off the heading). Real input: move_forward held, the
+## hook press, jump, dash. Per attempt, besides success (landed in the chain's landing rect) it logs:
+##   flips     the targeted hook changed between two hooks while a hook was in reach before the first press
+##   rope_clip frames the drawn rope (hand to hook) passes through solid / swing frames
+##   rope_gap  largest gap between the rope's hand end and the drawn body (the model is drawn at vis_off) (m)
+##   body_clip swing frames Vesk's body overlaps solid (the arc is flown by setting the position)
+##   lens_snap lens_jump frames over 1.5 m (the lens into his head and back)
+##   lens_jump camera frames whose lens moved > 0.45 m more than Vesk did (a snap), during the swing and 0.5 s after
+##   dv        speed change on the release frame (m/s); gain = peak flat speed in the 0.3 s after release - flat speed just before it
+##   land      where he came down (landing spread per chain/variant)
+##   prompt_bad frames the SWING prompt showed (a hook targeted) while a press there would not attach in 0.25 s
+## Prints `[s380] ATT ...` per attempt, `[s380] CHAIN ...` per chain and `[s380] TOTAL ...`.
+var L
+var trace := false
+var only_case := ""
+var reps := 3
+var still := ""
+var still_ks: Array[float] = []
+var shot := {}
+const VARIANTS := ["foot", "run", "jump", "dash", "late", "cam70", "camlag", "chain", "single"]
+const CHAINS := ["hooks_gd_grove", "hooks_mast", "hooks_gardens", "hooks_docks"]
+const JIT_PRESS := [0.0, 0.07, 0.14]
+const JIT_YAW := [0.0, 12.0, -12.0]
+
+func _arg(k: String, d: String) -> String:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with(k + "="): return a.substr(k.length() + 1)
+	return d
+
+func _ready() -> void:
+	L = get_parent()
+	trace = OS.get_cmdline_user_args().has("--swing380-trace")
+	only_case = _arg("--swing380-only", "")
+	reps = int(_arg("--swing380-reps", "3"))
+	var st := _arg("--swing380-still", "")
+	if st != "":
+		still = st.get_slice(",", 0)
+		for x in st.get_slice(",", 1).split(";"): still_ks.append(float(x))
+	_run.call_deferred()
+
+func _frames(n: int) -> void:
+	for i in n:
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
+
+func _floor(x: float, z: float, top: float) -> Vector3:
+	var q := PhysicsRayQueryParameters3D.create(Vector3(x, top, z), Vector3(x, top - 70.0, z)); q.collision_mask = 1
+	var h: Dictionary = L.get_world_3d().direct_space_state.intersect_ray(q)
+	if h.is_empty() or h.normal.y < 0.9: return Vector3.INF
+	return h.position
+
+func _ray(a: Vector3, b: Vector3, ex: Array = []) -> bool:
+	var q := PhysicsRayQueryParameters3D.create(a, b); q.collision_mask = 1; q.exclude = ex
+	return not L.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+func _cases() -> Dictionary:
+	var S := preload("res://scripts/level/layout/spread.gd")
+	var mv := {}
+	for k in ["dj", "dj_short", "glide", "sj", "hooks2", "run", "vault"]: mv[k] = []
+	var cases := {}
+	for f in preload("res://scripts/level/areas.gd").files():
+		var sc: Script = load(f)
+		if sc.has_method("traversal_cases"): cases.merge(sc.traversal_cases(mv), true)
+	var out := {}
+	for k in CHAINS:
+		if not cases.has(k): continue
+		var c: Array = cases[k].duplicate()
+		if not (c.size() > 5 and c[5]):
+			var o: Vector3 = S.at(c[0]) - c[0]
+			c[0] = c[0] + o; c[4] = S.shift_rect(c[4], o)
+		out[k] = c
+	for k in out.keys():
+		var c: Array = out[k]
+		var bi := 0; var bd := 1e9
+		for hi in L.hooks.size():
+			var d: float = (L.hooks[hi].global_position as Vector3).distance_to(c[0])
+			if d < bd: bd = d; bi = hi
+		c.resize(8); c[5] = true; c[6] = 8.0; c[7] = bi
+		if k == "hooks_gardens": c[4] = Rect2(-33, -47, 12, 12); c[3] = 6.8   # (as swing232: the swing lands on the cable car station)
+		out[k] = c
+	return out
+
+var _shape: Shape3D = null
+func _body_clip(pl) -> bool:
+	if _shape == null:
+		for c in pl.get_children():
+			if c is CollisionShape3D: _shape = (c as CollisionShape3D).shape; _shape_xf = (c as CollisionShape3D).transform; break
+	if _shape == null: return false
+	var q := PhysicsShapeQueryParameters3D.new(); q.shape = _shape; q.transform = pl.global_transform * _shape_xf
+	q.collision_mask = 1; q.exclude = [pl.get_rid()]; q.margin = -0.05
+	return not L.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
+var _shape_xf := Transform3D()
+
+func _attempt(pl, c: Array, variant: String, jp: float, jy: float) -> Dictionary:
+	var start: Vector3 = c[0]
+	var yaw: float = float(c[1]) + deg_to_rad(jy)
+	var rect: Rect2 = c[4]
+	var dir := Vector3(sin(yaw), 0, cos(yaw))
+	var back := 0.0 if variant == "foot" else 5.0
+	var sp: Vector3 = start - dir * back
+	var fl := _floor(sp.x, sp.z, start.y + 1.0)
+	if fl != Vector3.INF and absf(fl.y - start.y) < 0.6: sp = fl + Vector3(0, 0.05, 0)
+	else: sp = start
+	pl.riding = false; pl.swing_hook = null; pl.rope.visible = false; pl.h81 = {}
+	pl.vault_dur = 0.0; pl.dash_cd = 0.0; pl.dash_t = 0.0; pl.slam = 0; pl.jumps = 0
+	pl.global_position = sp; pl.velocity = Vector3.ZERO; pl.respawn_pos = start
+	pl.face_yaw = yaw; pl.vis_off = Vector3.ZERO
+	var cam_off := deg_to_rad(70.0) if variant == "cam70" else 0.0
+	Game.cam.yaw = yaw + cam_off
+	# hold him there until the camera has caught up with the teleport (else its catch-up reads as snaps)
+	for i in 40:
+		pl.global_position = sp; pl.velocity = Vector3.ZERO; Game.cam.yaw = yaw + cam_off
+		await get_tree().physics_frame
+	var r := {variant = variant, ok = false, swings = 0, flips = 0, rope_clip = 0, rope_gap = 0.0, body_clip = 0, swing_frames = 0,
+		lens_jump = 0, lens_snap = 0, dv = [], gain = [], prompt_bad = 0, end = Vector3.ZERO, why = "", clip_at = "", rope_at = "", jump_at = ""}
+	var t := 0.0; var last_press := -1.0; var swings := 0; var jumped := false; var dashed := false
+	var fall_y: float = start.y - 25.0
+	var ever_target := false; var rel_t := -1.0; var in_swing := false
+	var prev_tgt: Node3D = null
+	var seen_t := -1.0          # when a hook first showed (for the jittered press)
+	var cam: Camera3D = get_viewport().get_camera_3d()
+	var prev_lens := cam.global_position if cam else Vector3.ZERO
+	var prev_pos: Vector3 = pl.global_position
+	var watch := 0.0           # camera watched during the swing and 0.5 s after
+	var v_before := Vector3.ZERO
+	var peak_after := 0.0; var after_t := -1.0
+	var tgt_since := -1.0      # prompt shown since (for prompt_bad: a target that is held 0.25 s without the press attaching)
+	var h0: Node3D = L.hooks[int(c[7])]
+	Input.action_release("hook")
+	Input.action_press("move_forward")
+	while t < 9.0:
+		var dt := get_physics_process_delta_time()
+		v_before = pl.velocity
+		var was_swing: bool = pl.swing_hook != null
+		await get_tree().physics_frame
+		t += dt
+		if swings == 0: Game.cam.yaw = yaw + cam_off + (deg_to_rad(60.0) if variant == "camlag" and pl.hook_target != null else 0.0)
+		elif pl.swing_hook != null: Game.cam.yaw = yaw
+		var flat := Vector3(pl.global_position.x - sp.x, 0, pl.global_position.z - sp.z)
+		if variant == "cam70" and swings == 0 and pl.swing_hook == null and pl.grounded:
+			pl.velocity.x = dir.x * 8.0; pl.velocity.z = dir.z * 8.0
+		if variant == "jump" and not jumped and pl.grounded and flat.length() > 3.5:
+			Input.action_press("jump"); jumped = true
+		if Input.is_action_pressed("jump") and pl.swing_hook == null and jumped and not pl.grounded: Input.action_release("jump")
+		if variant == "dash" and not dashed and flat.length() > 1.0:
+			Input.action_press("dash"); dashed = true
+		elif dashed and Input.is_action_pressed("dash"): Input.action_release("dash")
+		# target flips while choosing (before the first press lands)
+		if swings == 0 and pl.swing_hook == null:
+			if pl.hook_target != null and prev_tgt != null and pl.hook_target != prev_tgt: r.flips += 1
+			if pl.hook_target != null: prev_tgt = pl.hook_target
+		if pl.hook_target != null:
+			ever_target = true
+			if seen_t < 0.0: seen_t = t
+		var near_ok := true
+		if variant == "late" and swings == 0: near_ok = Vector2(pl.global_position.x - h0.global_position.x, pl.global_position.z - h0.global_position.z).length() < 6.5
+		var want := swings < (1 if variant == "single" else 2)
+		if variant == "chain" and swings == 1 and pl.swing_hook != null and pl.swing_t - pl.swing_t0 > 0.5 and not Input.is_action_pressed("hook") and last_press < t - 0.3:
+			Input.action_press("hook"); last_press = t
+		elif variant == "chain" and swings == 1 and pl.swing_hook != null: pass
+		elif want and pl.swing_hook == null and pl.hook_target != null and near_ok and t > last_press + 0.12 and (swings == 0 or t > rel_t + 0.1) and t >= seen_t + jp:
+			Input.action_press("hook"); last_press = t
+		elif Input.is_action_pressed("hook") and t > last_press + 0.05: Input.action_release("hook")
+		# prompt promising a swing that does not come: a target shown, a press made with it shown, and no attach within 0.25 s
+		if pl.swing_hook == null and pl.hook_target != null and Input.is_action_pressed("hook"): tgt_since = t
+		if tgt_since > 0.0 and pl.swing_hook == null and t > tgt_since + 0.25 and t < tgt_since + 0.25 + dt * 1.5 and not in_swing and want: r.prompt_bad += 1
+		if pl.swing_hook != null and not in_swing:
+			swings += 1; in_swing = true; tgt_since = -1.0
+			Input.action_release("hook")
+			if trace: print("   [att] %s swing %d hook %d A=%.0f L=%.1f t=%.2f at=%s hook=%s dirv=%s k0=%.2f v=%s" % [variant, swings, L.hooks.find(pl.swing_hook), rad_to_deg(pl.swing_A), pl.swing_L, t, pl.global_position, pl.swing_hook.global_position, pl.swing_dirv, pl.swing_t / 1.05, pl.velocity])
+		# in the swing: rope + body + camera
+		if pl.swing_hook != null:
+			r.swing_frames += 1; watch = 0.5
+			# stills (xvfb, not headless): `--swing380-still=<prefix>,k1;k2;..` saves the drawn frame at those arc points of swing 1
+			if still != "" and swings == 1:
+				for sk in still_ks:
+					var key := "%s_%.2f" % [variant, sk]
+					if pl.swing_t / 1.05 >= sk and not shot.has(key):
+						shot[key] = true
+						await RenderingServer.frame_post_draw
+						get_viewport().get_texture().get_image().save_png("%s_%s_%s_k%02d.png" % [still, only_case, variant, int(sk * 100)])
+			var hp: Vector3 = pl.swing_hook.global_position
+			var hand: Vector3 = pl.global_position + Vector3(0, 1.2, 0)
+			if pl.rope.visible:
+				var dirr := (hp - hand)
+				if dirr.length() > 0.6 and _ray(hand + dirr.normalized() * 0.3, hp - dirr.normalized() * 0.3, [pl.get_rid()]):
+					r.rope_clip += 1
+					if r.rope_at == "": r.rope_at = _what_ray(hand + dirr.normalized() * 0.3, hp - dirr.normalized() * 0.3, pl) + " k=%.2f" % (pl.swing_t / 1.05)
+				# the rope's hand end vs the drawn body's hand (the model is drawn at vis_off)
+				# the rope's hand end vs the drawn body's hand: the rope is drawn centred between its two ends, the tip at the hook
+				var tip_end: Vector3 = hp if pl.swing_t - pl.swing_t0 > 0.09 else hp
+				var rope_end: Vector3 = (pl.rope.global_position as Vector3) * 2.0 - tip_end
+				if pl.swing_t - pl.swing_t0 > 0.1: r.rope_gap = maxf(r.rope_gap, rope_end.distance_to(hand + (pl.vis_off as Vector3)))
+			if _body_clip(pl):
+				r.body_clip += 1
+				if r.clip_at == "": r.clip_at = _what_body(pl) + " k=%.2f" % (pl.swing_t / 1.05)
+		if in_swing and pl.swing_hook == null:
+			in_swing = false; rel_t = t
+			if trace: print("   [rel] %s swing %d at=%s v=%s t=%.2f" % [variant, swings, pl.global_position, pl.velocity, t])
+			var dvv: Vector3 = pl.velocity - v_before
+			r.dv.append(snappedf(dvv.length(), 0.1))
+			peak_after = 0.0; after_t = t
+			r["vb%d" % swings] = Vector2(v_before.x, v_before.z).length()
+		if after_t > 0.0 and t < after_t + 0.3: peak_after = maxf(peak_after, Vector2(pl.velocity.x, pl.velocity.z).length())
+		elif after_t > 0.0:
+			r.gain.append(snappedf(peak_after - float(r.get("vb%d" % swings, 0.0)), 0.1)); after_t = -1.0
+		# camera snaps
+		if cam:
+			var lens := cam.global_position
+			if trace and pl.swing_hook != null and pl.swing_t / 1.05 > 0.28 and pl.swing_t / 1.05 < 0.5:
+				var fw: Vector3 = -cam.global_basis.z
+				var near := []
+				for m in L.find_children("*", "MeshInstance3D", true, false):
+					var mi := m as MeshInstance3D
+					if mi.layers == 0 or mi.mesh == null: continue
+					var bx: AABB = mi.global_transform * mi.get_aabb()
+					if bx.size.length() < 40.0 and bx.grow(1.2).has_point(lens): near.append("%s %s" % [L.get_path_to(mi), bx.size.snapped(Vector3(.1,.1,.1))])
+				print("   [sight] k=%.2f lens=%s %s fwd=%s near=%s" % [pl.swing_t / 1.05, lens, _what_ray(lens, pl.global_position + Vector3(0, 1.0, 0), pl), _what_ray(lens, lens + fw * 3.0, pl), str(near.slice(0, 12))])
+			if watch > 0.0:
+				var mv: Vector3 = (lens - prev_lens) - (pl.global_position - prev_pos)
+				if mv.length() > 0.45:
+					r.lens_jump += 1
+					if mv.length() > 1.5: r.lens_snap += 1
+					if trace: print("   [jump] %s %.2fm %s k=%.2f boom=%.2f lens=%s piv=%s vesk=%s" % [variant, mv.length(), "swing" if pl.swing_hook else "after", pl.swing_t / 1.05, float(Game.cam.get("_boom_len")), lens, (Game.cam.get("pitch_node") as Node3D).global_position, pl.global_position])
+					if r.jump_at == "": r.jump_at = "%.2fm %s k=%.2f boom=%.2f" % [mv.length(), "swing" if pl.swing_hook else "after", pl.swing_t / 1.05, float(Game.cam.get("_boom_len"))]
+				watch -= dt
+			prev_lens = lens
+		prev_pos = pl.global_position
+		if swings == 0 and t > 4.0 and not ever_target: break
+		if pl.global_position.y < fall_y: break
+		if swings >= 1 and pl.swing_hook == null and pl.grounded and t > rel_t + 0.3: break
+	for a in ["move_forward", "jump", "dash", "hook"]: Input.action_release(a)
+	r.swings = swings
+	r.end = pl.global_position
+	if trace: print("   [end] %s rect=%s y=%.1f end=%s" % [variant, rect, float(c[3]), pl.global_position])
+	var pos: Vector3 = pl.global_position
+	r.ok = rect.grow(0.3).has_point(Vector2(pos.x, pos.z)) and pos.y > float(c[3]) - 0.5 and pos.y < float(c[3]) + 2.0
+	if not r.ok:
+		if swings == 0: r.why = "never_acquired" if not ever_target else "pressed_no_attach"
+		elif swings == 1 and variant != "single": r.why = "second_hook_missed"
+		else: r.why = "landed_off"
+	pl.swing_hook = null; pl.rope.visible = false
+	return r
+
+func _run() -> void:
+	await _frames(200)
+	var wa := _arg("--swing380-what", "")
+	if wa != "":
+		# dev: what solid is at a spot (bodies, their meshes, who built them)
+		var v := wa.split_floats(",")
+		var q := PhysicsShapeQueryParameters3D.new(); var sp := SphereShape3D.new(); sp.radius = v[3]; q.shape = sp
+		q.transform = Transform3D(Basis(), Vector3(v[0], v[1], v[2])); q.collision_mask = 0xFFFFFFFF
+		for h in L.get_world_3d().direct_space_state.intersect_shape(q, 32):
+			var o: Node = h.collider
+			print("[s380what] ", o.get_class(), " ", o.get_path(), " pos=", (o as Node3D).global_position, " layer=", (o as CollisionObject3D).collision_layer, " parent=", o.get_parent().name)
+			if o.get_parent() is MeshInstance3D: print("    parent mesh aabb=", (o.get_parent() as MeshInstance3D).global_transform * (o.get_parent() as MeshInstance3D).get_aabb())
+			for m in (o.get_parent() if o.get_parent() != L else o).find_children("*", "MeshInstance3D", true, false).slice(0, 12):
+				print("    mesh ", m.get_path(), " aabb=", (m as MeshInstance3D).global_transform * (m as MeshInstance3D).get_aabb(), " mat=", (m as MeshInstance3D).material_override.resource_name if (m as MeshInstance3D).material_override else "-")
+		get_tree().quit(); return
+	var pl = Game.player
+	Game.input_locked = false
+	pl.set_physics_process(true)
+	print("[s380] hooks in level: %d" % L.hooks.size())
+	var cases := _cases()
+	var T := {n = 0, ok = 0, flips = 0, rope_clip = 0, swing_frames = 0, body_clip = 0, lens_jump = 0, lens_snap = 0, prompt_bad = 0, rope_gap_max = 0.0, dv_max = 0.0, dv_sum = 0.0, dv_n = 0, gain_max = 0.0}
+	for k in cases.keys():
+		if only_case != "" and k != only_case: continue
+		var c: Array = cases[k]
+		var C := {n = 0, ok = 0, flips = 0, rope_clip = 0, swing_frames = 0, body_clip = 0, lens_jump = 0, lens_snap = 0, prompt_bad = 0}
+		var lands := {}
+		for v in VARIANTS:
+			if _arg("--swing380-variant", "") != "" and v != _arg("--swing380-variant", ""): continue
+			for rep in reps:
+				var r: Dictionary = await _attempt(pl, c, v, JIT_PRESS[rep % 3], JIT_YAW[rep % 3])
+				C.n += 1; T.n += 1
+				if r.ok: C.ok += 1; T.ok += 1
+				for m in ["flips", "rope_clip", "swing_frames", "body_clip", "lens_jump", "lens_snap", "prompt_bad"]:
+					C[m] += r[m]; T[m] += r[m]
+				T.rope_gap_max = maxf(T.rope_gap_max, r.rope_gap)
+				for d in r.dv: T.dv_max = maxf(T.dv_max, d); T.dv_sum += d; T.dv_n += 1
+				for g in r.gain: T.gain_max = maxf(T.gain_max, g)
+				if not lands.has(v): lands[v] = []
+				lands[v].append(r.end)
+				print("[s380] ATT %s %s rep%d %s swings=%d flips=%d rope_clip=%d/%d gap=%.2f body_clip=%d lens_jump=%d dv=%s gain=%s prompt_bad=%d end=(%.1f,%.1f,%.1f) %s | clip:%s | rope:%s | jump:%s" % [k, v, rep, "OK" if r.ok else "FAIL", r.swings, r.flips, r.rope_clip, r.swing_frames, r.rope_gap, r.body_clip, r.lens_jump, str(r.dv), str(r.gain), r.prompt_bad, r.end.x, r.end.y, r.end.z, r.why, r.clip_at, r.rope_at, r.jump_at])
+				pl.global_position = c[0] + Vector3(0, 0.05, 0); pl.velocity = Vector3.ZERO
+				await _frames(2)
+		var spread := 0.0
+		for v in lands:
+			var a: Array = lands[v]
+			for i in a.size():
+				for j in range(i + 1, a.size()): spread = maxf(spread, Vector2((a[i] as Vector3).x - (a[j] as Vector3).x, (a[i] as Vector3).z - (a[j] as Vector3).z).length())
+		print("[s380] CHAIN %s ok %d/%d flips=%d rope_clip=%d/%d body_clip=%d lens_jump=%d lens_snap=%d prompt_bad=%d max_land_spread_same_variant=%.1f" % [k, C.ok, C.n, C.flips, C.rope_clip, C.swing_frames, C.body_clip, C.lens_jump, C.lens_snap, C.prompt_bad, spread])
+	print("[s380] TOTAL ok %d/%d (%.1f%%) flips=%d rope_clip=%d/%d body_clip=%d lens_jump=%d lens_snap=%d prompt_bad=%d rope_gap_max=%.2f dv_mean=%.2f dv_max=%.2f gain_max=%.2f" % [T.ok, T.n, 100.0 * T.ok / maxf(1, T.n), T.flips, T.rope_clip, T.swing_frames, T.body_clip, T.lens_jump, T.lens_snap, T.prompt_bad, T.rope_gap_max, T.dv_sum / maxf(1, T.dv_n), T.dv_max, T.gain_max])
+	get_tree().quit()
+
+func _nm(co: Object) -> String:
+	if co == null: return "?"
+	var n := co as Node
+	var s := String(n.name)
+	if n.get_parent(): s = String(n.get_parent().name) + "/" + s
+	return s
+func _what_ray(a: Vector3, b: Vector3, pl) -> String:
+	var q := PhysicsRayQueryParameters3D.create(a, b); q.collision_mask = 1; q.exclude = [pl.get_rid()]
+	var h: Dictionary = L.get_world_3d().direct_space_state.intersect_ray(q)
+	if h.is_empty(): return "-"
+	return "%s@(%.1f,%.1f,%.1f)" % [_nm(h.collider), h.position.x, h.position.y, h.position.z]
+func _what_body(pl) -> String:
+	var q := PhysicsShapeQueryParameters3D.new(); q.shape = _shape; q.transform = pl.global_transform * _shape_xf
+	q.collision_mask = 1; q.exclude = [pl.get_rid()]; q.margin = -0.05
+	var hs: Array = L.get_world_3d().direct_space_state.intersect_shape(q, 2)
+	if hs.is_empty(): return "-"
+	var p: Vector3 = pl.global_position
+	return "%s@(%.1f,%.1f,%.1f)" % [_nm(hs[0].collider), p.x, p.y, p.z]
