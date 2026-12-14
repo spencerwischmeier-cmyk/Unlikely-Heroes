@@ -289,7 +289,8 @@ func _process(dt: float) -> void:
 	if not near.is_empty() or not active.is_empty():
 		_track(pl, pp, dt)
 		_bolts(dt)
-	_step(dt, pp)
+	var n370: int = clampi(ceili(dt / 0.03), 1, 8) if preload("res://scripts/level/climbcam370/climbcam370.gd").ON else 1   # climbcam370: springs in steps (a long frame blew them up to NaN)
+	for _k in n370: _step(dt / n370, pp)
 	_footsteps(pl, pp, dt)
 	_last_pos = pp
 

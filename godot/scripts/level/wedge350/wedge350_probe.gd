@@ -372,7 +372,7 @@ func _probe(cands: Array) -> void:
 				st = _ring_start(at, 35000 + ci * 31 + tr)
 				if st == Vector3.INF: continue
 			var to := at - st; to.y = 0
-			var yaw0 := atan2(-to.x, -to.z) if to.length() > 0.2 else rng.randf() * TAU
+			var yaw0 := atan2(to.x, to.z) if to.length() > 0.2 else rng.randf() * TAU
 			_place(st, yaw0)
 			for i in 6:
 				if not await _frame(): return
@@ -394,7 +394,7 @@ func _probe(cands: Array) -> void:
 				if hold_t <= 0.0:
 					hold_t = rng.randf_range(0.25, 1.0)
 					var d := at - pos; d.y = 0
-					var aim := atan2(-d.x, -d.z) if d.length() > 0.3 else rng.randf() * TAU
+					var aim := atan2(d.x, d.z) if d.length() > 0.3 else rng.randf() * TAU   # climbcam370: forward is (sin yaw, cos yaw); this pointed away before
 					Game.cam.yaw = aim + rng.randf_range(-0.9, 0.9) if t < secs * 0.6 else rng.randf() * TAU
 					_hold("move_forward", rng.randf() < 0.9); _hold("move_left", rng.randf() < 0.15); _hold("move_right", rng.randf() < 0.15)
 					var dash := rng.randf() < 0.18
