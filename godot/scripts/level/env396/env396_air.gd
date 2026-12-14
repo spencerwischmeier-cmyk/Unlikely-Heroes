@@ -42,7 +42,7 @@ func _haze() -> CPUParticles3D:
 	p.gravity = wv * 0.05
 	p.scale_amount_min = 0.8; p.scale_amount_max = 1.5
 	var c := Color(0.9, 0.94, 0.98)
-	var ha := 0.5
+	var ha := 0.7
 	var cr := Gradient.new(); cr.offsets = PackedFloat32Array([0.0, 0.3, 0.7, 1.0])
 	cr.colors = PackedColorArray([Color(c, 0.0), Color(c, ha), Color(c, ha), Color(c, 0.0)]); p.color_ramp = cr
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

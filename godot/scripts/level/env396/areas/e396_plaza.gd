@@ -12,7 +12,7 @@ static func build(L, B, host: Node3D) -> void:
 	var S = Kit.Wall.new(T + Vector3(0, 0, 2.5), Vector3(0, 0, 1), 5.0, 4.4, 396)
 	for a in [-1.15, 1.15]:
 		Kit.window(B, S, a, 3.72, 0.8, 0.9, a > 0.0, true, false, Color(0, 0, 0, 0), trim)
-	Kit.pipe_v(B, S, 2.2, 0.6, 4.3, 0.07, Kit.paint("pipe396", Color(0.33, 0.5, 0.52), 0.5, 0.4))
+	Kit.pipe_v(B, S, 1.85, 0.6, 4.3, 0.07, Kit.paint("pipe396", Color(0.33, 0.5, 0.52), 0.5, 0.4))
 	Kit.lamp(B, S, -1.95, 2.25)
 	# east face (towards the freight gangway)
 	var E = Kit.Wall.new(T + Vector3(2.5, 0, 0), Vector3(1, 0, 0), 5.0, 4.4, 397)
