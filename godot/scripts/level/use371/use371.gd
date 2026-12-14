@@ -26,7 +26,7 @@ static var DBG: bool = OS.get_cmdline_user_args().has("--use371-debug")
 const USE_P := 0.4              # chance a calm person heads for a prop rather than a random cell
 const REACH := 26.0             # m: spots further than this from the person are not picked
 const MIN_GAP := 1.25
-const KINDS := {
+static var KINDS := {          # (sitlean373 adds bench and lean entries)
 	rail = { dur = Vector2(9, 24), clips = ["look", "idle", "idle"], every = Vector2(3.0, 6.0), rest = Vector2(8, 20) },
 	fountain = { dur = Vector2(8, 20), clips = ["idle", "look"], every = Vector2(3.0, 6.0), rest = Vector2(6, 16) },
 	stall = { dur = Vector2(5, 13), clips = ["look", "idle", "look"], every = Vector2(1.6, 3.2), rest = Vector2(6, 18) },
@@ -264,41 +264,12 @@ func _build() -> void:
 				if hit.is_empty(): continue
 				var hp: Vector3 = hit.position
 				pos = Vector3(hp.x, pos.y, hp.z) - fdir * 0.42
-			var li := _layer_at(pos)
-			if li < 0: continue
+			var ck := check_stand(pos, cd[1], float(pr.base_y), space)
+			if ck.is_empty(): continue
+			pos = ck.pos
+			var li: int = ck.layer
+			var cell: Vector2i = ck.cell
 			var ly: Dictionary = crowd.layers[li]
-			var cell: Vector2i = crowd._cell(ly, pos)
-			pos.y = float(ly.hgt[cell.y * ly.w + cell.x])
-			if absf(pos.y - float(pr.base_y)) > 1.0: continue
-			# the walk in from the cell behind (away from the prop) must be open too
-			var back: Vector3 = pos - (cd[1] as Vector3) * 1.0
-			if crowd._walk_at(ly, crowd._cell(ly, back)) == 0: continue
-			# the last stretch from the cell's middle onto the spot must miss the prop (no brushing through a corner)
-			var cc: Vector3 = crowd._world(ly, cell)
-			var q := PhysicsShapeQueryParameters3D.new(); q.shape = _ball; q.collision_mask = 1
-			q.transform = Transform3D(Basis(), Vector3(cc.x, pos.y + 0.6, cc.z))
-			if not space.intersect_shape(q, 1).is_empty(): continue        # the cell's middle itself already touches it
-			q.motion = Vector3(pos.x - cc.x, 0, pos.z - cc.z)
-			if q.motion.length() > 0.02 and space.cast_motion(q)[0] < 0.999: continue
-			# and the ways in: every open cell round it has room for a body too (crowd paths hug props otherwise)
-			var tight := false
-			for dx in [-1, 0, 1]:
-				for dz in [-1, 0, 1]:
-					var nc := Vector2i(cell.x + dx, cell.y + dz)
-					if (dx == 0 and dz == 0) or crowd._walk_at(ly, nc) == 0: continue
-					var nw: Vector3 = crowd._world(ly, nc)
-					q.motion = Vector3.ZERO; q.transform = Transform3D(Basis(), Vector3(nw.x, pos.y + 0.6, nw.z))
-					q.shape = _ball2
-					if not space.intersect_shape(q, 1).is_empty(): tight = true
-					q.shape = _ball
-			if tight: continue
-			q.motion = Vector3(pos.x - cc.x, 0, pos.z - cc.z)
-			q.transform = Transform3D(Basis(), pos + Vector3(0, 0.6, 0)); q.motion = Vector3.ZERO
-			if not space.intersect_shape(q, 1).is_empty(): continue
-			var clash := false
-			for o in spots:
-				if (o.pos as Vector3).distance_to(pos) < MIN_GAP: clash = true; break
-			if clash: continue
 			var sp := { kind = pr.kind, prop = pr, pos = pos, face = cd[1], layer = li, cell = cell, who = null, rest_until = 0.0, q = 0, head = -1 }
 			spots.append(sp); made += 1
 			if pr.kind == "vending":
@@ -321,6 +292,54 @@ func _build() -> void:
 	var by := {}
 	for sp in spots: by[sp.kind] = int(by.get(sp.kind, 0)) + 1
 	print("[use371] %d props, %d use spots %s, %d walk cells closed under drinks machines, built over %.0f ms, longest step %.1f ms (the level walk took %.0f ms)" % [props.size(), spots.size(), str(by), closed, (Time.get_ticks_usec() - us) / 1000.0, build_ms, find_ms])
+
+## a place for a body to stand at `pos`, facing `fdir` (toward the prop): on a crowd layer, walked into from the
+## open side, with room round it and off every other spot by `gap`. Returns { pos (on the floor), layer, cell }, or {}.
+## (also sitlean373's bench spots)
+## (open_back: cells on the prop's side of the spot are not checked for room, as nobody walks in from there; benches)
+func check_stand(pos: Vector3, fdir: Vector3, base_y: float, space: PhysicsDirectSpaceState3D, gap := MIN_GAP, open_back := false) -> Dictionary:
+	var li := _layer_at(pos)
+	if li < 0: return _no(1)
+	var ly: Dictionary = crowd.layers[li]
+	var cell: Vector2i = crowd._cell(ly, pos)
+	pos.y = float(ly.hgt[cell.y * ly.w + cell.x])
+	if absf(pos.y - base_y) > 1.0: return _no(2)
+	# the walk in from the cell behind (away from the prop) must be open too
+	var back: Vector3 = pos - fdir * 1.0
+	if crowd._walk_at(ly, crowd._cell(ly, back)) == 0: return _no(3)
+	# the last stretch from the cell's middle onto the spot must miss the prop (no brushing through a corner)
+	var cc: Vector3 = crowd._world(ly, cell)
+	var q := PhysicsShapeQueryParameters3D.new(); q.shape = _ball; q.collision_mask = 1
+	q.transform = Transform3D(Basis(), Vector3(cc.x, pos.y + 0.6, cc.z))
+	if not space.intersect_shape(q, 1).is_empty(): return _no(4)        # the cell's middle itself already touches it
+	q.motion = Vector3(pos.x - cc.x, 0, pos.z - cc.z)
+	if q.motion.length() > 0.02 and space.cast_motion(q)[0] < 0.999: return _no(5)
+	# and the ways in: every open cell round it has room for a body too (crowd paths hug props otherwise)
+	var tight := false
+	for dx in [-1, 0, 1]:
+		for dz in [-1, 0, 1]:
+			var nc := Vector2i(cell.x + dx, cell.y + dz)
+			if (dx == 0 and dz == 0) or crowd._walk_at(ly, nc) == 0: continue
+			var nw: Vector3 = crowd._world(ly, nc)
+			if open_back and (nw - pos).dot(fdir) > 0.2: continue
+			q.motion = Vector3.ZERO; q.transform = Transform3D(Basis(), Vector3(nw.x, pos.y + 0.6, nw.z))
+			q.shape = _ball2
+			if not space.intersect_shape(q, 1).is_empty(): tight = true
+			q.shape = _ball
+	if tight: return _no(6)
+	q.motion = Vector3(pos.x - cc.x, 0, pos.z - cc.z)
+	q.transform = Transform3D(Basis(), pos + Vector3(0, 0.6, 0)); q.motion = Vector3.ZERO
+	if not space.intersect_shape(q, 1).is_empty(): return _no(7)
+	var clash := false
+	for o in spots:
+		if (o.pos as Vector3).distance_to(pos) < gap: clash = true; break
+	if clash: return _no(8)
+	return { pos = pos, layer = li, cell = cell }
+
+var why := 0          # (debug: which check_stand test failed last)
+func _no(w: int) -> Dictionary:
+	why = w
+	return {}
 
 # ------------------------------------------------------------------ crowd hooks
 ## crowd._go: maybe head for a free spot. Returns its walk cell, or (-1, -1) to go on as before.
@@ -375,6 +394,7 @@ static func arrive(c: Node, p: Dictionary) -> bool:
 		p.pi = 0; p.u371_last = true
 		return true
 	p.erase("u371_last")
+	if SL().ON and SL().arrive(c, p, s): return true        # sitlean373: sit on a bench, lean on a rail
 	var kd: Dictionary = KINDS.get(s.kind if s.kind != "queue" else "vending")
 	var dur: float = inst.rng.randf_range(kd.dur.x, kd.dur.y)
 	if s.kind == "queue": dur = 60.0          # until the line moves up
@@ -384,11 +404,12 @@ static func arrive(c: Node, p: Dictionary) -> bool:
 
 ## crowd's react facing: users face their prop
 static func face(p: Dictionary, dir: Vector3) -> Vector3:
-	if p.get("u371_on", false) and inst != null and p.state == "react":
-		return inst.spots[int(p.u371)].face
+	if (p.get("u371_on", false) or p.has("sl")) and inst != null and p.state == "react" and p.has("u371"):
+		return p.get("sl_face", inst.spots[int(p.u371)].face)
 	return dir
 
 static func _release(p: Dictionary) -> void:
+	if p.has("sl"): SL().clear(p)
 	if not p.has("u371"): return
 	if inst != null:
 		var s: Dictionary = inst.spots[int(p.u371)]
@@ -399,6 +420,10 @@ static func _release(p: Dictionary) -> void:
 	p.erase("u371"); p.erase("u371_on"); p.erase("u371_last")
 
 static func D364() -> GDScript: return preload("res://scripts/level/danger364/danger364.gd")
+static var _sl: GDScript = null
+static func SL() -> GDScript:
+	if _sl == null: _sl = load("res://scripts/level/sitlean373/sitlean373.gd")
+	return _sl
 
 # ------------------------------------------------------------------ per frame: clips, the line, yielding
 func _physics_process(dt: float) -> void:
@@ -445,6 +470,7 @@ func _physics_process(dt: float) -> void:
 		var bad: bool = (dv < 2.4 and vv > 1.5) or D364().danger_at(crowd, pd.pos) != Vector3.INF \
 				or not (crowd.calm or pd.get("lib", false))
 		if bad:
+			if pd.has("sl") and SL().stand(pd, true): continue      # sitlean373: up off the seat first (quickly)
 			_release(pd)
 			crowd._react(pd, "look", rng.randf_range(0.3, 0.7))
 			continue
@@ -458,6 +484,7 @@ func _physics_process(dt: float) -> void:
 				pd.state = "walk"; pd.path = PackedVector3Array([ahead.pos]); pd.pi = 0; pd.want_path = false
 				crowd._play(pd, "run2", 0.25, 0.4)
 			continue
+		if pd.has("sl"): continue        # sitlean373 runs its own clips
 		# their own small round of clips while they stay
 		pd.u371_t = float(pd.u371_t) - 0.2
 		if float(pd.u371_t) <= 0.0:
