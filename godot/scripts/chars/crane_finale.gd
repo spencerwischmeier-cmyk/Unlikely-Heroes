@@ -747,7 +747,7 @@ class Counterweight extends Piece:
 				bot.set_meta("env_ms", Time.get_ticks_msec())     # an ENVIRONMENTAL kill (systems/hazards.gd)
 				bot.damage(8.0, bc, Vector3.UP)
 		var pp: Vector3 = kit.player.global_position
-		if Vector2(pp.x - g.x, pp.z - g.z).length() < kit.CW_R - 0.4 and pp.y < kit.floor_y + 2.0:
+		if Vector2(pp.x - g.x, pp.z - g.z).length() < preload("res://scripts/level/hazard398/hazard398.gd").r(kit.CW_R, kit.CW_R - 0.4) and pp.y < kit.floor_y + 2.0:     # hazard398
 			kit.combat.hurt_player(1, g + Vector3(0.01, 0, 0))
 		state = "down"; st = 2.6
 

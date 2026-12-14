@@ -282,7 +282,7 @@ func _fall(dt: float) -> void:
 	global_position += velocity * dt
 	rotate_y(spin_v * dt)
 	if model:
-		if fall_kind == "drop": model.rotation.x = lerpf(model.rotation.x, 1.2, 1.0 - exp(-5.0 * dt)); model.rotation.z += dt * 1.2
+		if fall_kind == "drop": model.rotation.x = lerpf(model.rotation.x, 1.2, 1.0 - exp(-preload("res://scripts/level/death407/death407.gd").drop_k() * dt)); model.rotation.z += dt * 1.2   # death407: noses over sooner
 		else: model.rotation.z += dt * 4.0
 	_flap(0.5)
 	for m in flash_mats: m.emission = Color(1, 0.4, 0.1); Game.glow(m, 0.8 + sin(t * 30.0) * 0.6)

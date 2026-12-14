@@ -46,10 +46,12 @@ func _process(dt: float) -> void:
 		if Game.hud and is_instance_valid(Game.hud) and "toast_box" in Game.hud:
 			var tb: Node = Game.hud.toast_box
 			if not tb.child_entered_tree.is_connected(_toast): tb.child_entered_tree.connect(_toast)
-		for m in get_tree().root.find_children("*", "HSlider", true, false):
-			if not sliders.has(m):
-				sliders[m] = true
-				(m as HSlider).value_changed.connect(_slid.bind(m))
+		if preload("res://scripts/level/save397/save397.gd").ON: _hook_sliders()   # save397: by instance id, only the sliders there now
+		else:
+			for m in get_tree().root.find_children("*", "HSlider", true, false):
+				if not sliders.has(m):
+					sliders[m] = true
+					(m as HSlider).value_changed.connect(_slid.bind(m))
 	var now := _now()
 	var i := 0
 	while i < pending.size():
@@ -62,6 +64,16 @@ func _process(dt: float) -> void:
 			_toast_t = now; Snd.play("a35_hint_card", -9.0, 0.0, 0.0, 1.12)
 		elif p[1] == "goal" and now - _goal_t > 4.0 and not get_tree().paused and not _in_cutscene():
 			_goal_t = now; Snd.play("job_popup", -10.0, 0.0, 0.0, 1.06)
+
+## save397: sliders kept by instance id (never reused), and only the ones that exist now. Keyed by the slider
+## object, the Dictionary filled with freed sliders at each Quit to Title, and the batcher's walk of it froze the game.
+func _hook_sliders() -> void:
+	var now := {}
+	for m in get_tree().root.find_children("*", "HSlider", true, false):
+		var id: int = m.get_instance_id()
+		if not sliders.has(id): (m as HSlider).value_changed.connect(_slid.bind(m))
+		now[id] = true
+	sliders = now
 
 func _in_cutscene() -> bool:
 	return Game.get("cutscene_playing") == true or Game.input_locked

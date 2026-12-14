@@ -29,6 +29,7 @@ const ScrapBurst := preload("res://scripts/chars/scrap_burst.gd")
 const Device := preload("res://scripts/device.gd")
 const HitReact := preload("res://scripts/chars/hit_react.gd")
 const F403 := preload("res://scripts/level/flinch403/flinch403.gd")   # flinch403: readable, varied hit reactions
+const D407 := preload("res://scripts/level/death407/death407.gd")   # death407: deaths read as deaths
 const Foes21 := preload("res://scripts/chars/foes21.gd")
 const E122 := preload("res://scripts/chars/enemy122.gd")
 const Rim124 := preload("res://scripts/level/rim124/rim124.gd")   # rim124: soft rim on the bots (`--no-rim124`)
@@ -276,6 +277,7 @@ func die(self_destruct := false) -> void:
 	remove_from_group("targets"); remove_from_group("bots")
 	collision_layer = 0
 	if cable: _cable_release()
+	D407.on_die(self)     # death407: fuse ring/glow off, the eyes go out
 	var c := center()
 	if not self_destruct and combat:
 		combat.drop_nuts(c, nuts)

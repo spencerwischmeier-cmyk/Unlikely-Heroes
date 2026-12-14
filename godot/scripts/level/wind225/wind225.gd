@@ -185,7 +185,7 @@ static func patch(sh: Shader) -> String:
 				failed[fam] = int(failed.get(fam, 0)) + 1
 				return ""
 			out = out.replace(r[0], r[1])
-		out = _insert_helper(out)
+		out = load("res://scripts/level/blast393/blast393.gd").extend(_insert_helper(out))   # blast393: blasts push the wind
 		if out == "": failed[fam] = int(failed.get(fam, 0)) + 1; return ""
 		sh.code = out
 		patched[sh] = fam
