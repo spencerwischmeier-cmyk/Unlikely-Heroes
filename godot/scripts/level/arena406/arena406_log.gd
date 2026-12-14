@@ -8,6 +8,8 @@ extends Node
 ##     away), with --no-title --no-bots --no-cutscenes --no-capture: for every fight floor, the dressing on it that
 ##     LOOKS solid (a drawn thing 0.5-3.5 m tall) but has no collider in it (shots and Vesk pass through), and colliders that
 ##     block shots/Vesk with nothing drawn in them. Then quits.
+##  `--arena406-stills=<prefix>` (xvfb compat + `--fixed-fps 30`, --no-title --no-bots --no-cutscenes --no-capture): one still
+##     per changed fight-floor spot from a fixed camera, <prefix>NN_<name>.png. Run once with and once with --no-arena406.
 const SEEN_SECS := 5.0
 const FIGHTS := ["junkyard", "plaza", "docks", "terrace", "gardens", "mast", "yard_gate", "yard_row", "yard"]
 
@@ -26,6 +28,10 @@ func _ready() -> void:
 			get_tree().root.tree_exiting.connect(_dump_seen)
 			Game.zone_entered.connect(func(id): if _zone == "": _zone = id)
 			Game.boss_started.connect(func(_n): _zone = "yard")
+		elif a.begins_with("--arena406-stills="):
+			_stills.call_deferred(a.get_slice("=", 1))
+			set_physics_process(false)
+			return
 		elif a.begins_with("--arena406-census"):
 			out = a.get_slice("=", 1) if a.contains("=") else ""
 			set_physics_process(false)
@@ -173,3 +179,31 @@ func _path(n: Node) -> String:
 		if p == null or p == Game.level: break
 		s = String(p.name) + "/" + s; p = p.get_parent()
 	return s
+
+
+# ---------------------------------------------------------------- stills
+const SPOTS := [  # name, lens, look-at
+	["plaza_cart_w", Vector3(-6.5, 2.6, 40.5), Vector3(-11.4, 0.7, 36.1)],
+	["plaza_cart_e", Vector3(14.0, 2.6, 23.5), Vector3(9.3, 0.7, 19.2)],
+	["plaza_vend", Vector3(15.5, 2.4, 45.0), Vector3(11.6, 0.9, 40.9)],
+	["docks_stall_cart", Vector3(62.0, 2.8, 30.5), Vector3(68.0, 0.9, 38.5)],
+	["terrace_wreck", Vector3(-61.0, 2.8, 38.0), Vector3(-68.5, 0.6, 36.0)],
+	["yard_gate_barriers", Vector3(-11.0, 2.4, -104.0), Vector3(-16.6, 0.5, -104.0)],
+	["yard_row_vend", Vector3(-35.0, 2.4, -106.5), Vector3(-39.4, 0.9, -110.8)],
+]
+
+func _stills(prefix: String) -> void:
+	var tree := get_tree()
+	while Engine.get_physics_frames() < 600: await tree.physics_frame
+	var cam := Camera3D.new(); cam.fov = 70.0; cam.near = 0.05
+	get_tree().root.add_child(cam)
+	var i := 0
+	for s in SPOTS:
+		cam.global_position = s[1]; cam.look_at(s[2], Vector3.UP); cam.make_current()
+		for k in 8: await tree.process_frame
+		await RenderingServer.frame_post_draw
+		var img := get_viewport().get_texture().get_image()
+		var f := "%s%02d_%s.png" % [prefix, i, s[0]]
+		img.save_png(f); print("[a406] still ", f)
+		i += 1
+	tree.quit()
