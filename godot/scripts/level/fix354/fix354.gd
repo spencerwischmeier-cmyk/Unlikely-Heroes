@@ -117,6 +117,14 @@ static func _open_way(m: Node, a: Vector3, b: Vector3) -> bool:
 		if _taken(m, a + d * (float(i) / n)): return false
 	return true
 
+## inside the middle of the picture (96% across / 94% up), in front of the lens
+static func _in_frame(p: Vector3) -> bool:
+	var cam: Camera3D = F.me.get_viewport().get_camera_3d()
+	if cam == null or cam.is_position_behind(p): return false
+	var vs := cam.get_viewport().get_visible_rect().size
+	var sp := cam.unproject_position(p)
+	return sp.x > vs.x * 0.04 and sp.x < vs.x * 0.96 and sp.y > vs.y * 0.06 and sp.y < vs.y * 0.94
+
 ## his move from p to np: not from open into a taken cell
 static var _held_t := 0.0
 static var _pass_t := 0.0
@@ -124,6 +132,7 @@ static func step(p: Vector3, np: Vector3, vel: Vector3, dt: float, head: Vector3
 	if not on() or not _ready_map() or np.distance_squared_to(p) < 1e-8: return [np, vel]
 	if p.distance_squared_to(head) > LAG * LAG: return [np, vel]      # left behind: catching up (and in the picture) comes before the scenery
 	var m = F.me
+	if not _in_frame(p): return [np, vel]      # already off the picture: getting back in frame comes before the scenery
 	if _pass_t > 0.0:                      # he was held for 0.5 s: a free pass for a moment (he is never left behind scenery)
 		_pass_t -= dt
 		return [np, vel]
