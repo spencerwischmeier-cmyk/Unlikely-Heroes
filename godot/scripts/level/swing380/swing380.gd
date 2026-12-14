@@ -136,3 +136,23 @@ static func ease_boom(rig: Node3D, len: float, dt: float) -> float:
 		rig.global_position.y = py
 	rig.set_meta(&"s380_boom", out); rig.set_meta(&"s380_piv", py)
 	return out
+
+## ---- the docks cargo lift as a cam187 hide unit (cam187._refresh, 1 line) ----
+## Mid-swing off Pier C (hook 6) the line from the lens to Vesk is blocked for k 0.31-0.44: first by the Pier C deck's own edge, then
+## by the parked "cargo_lift" platform (w_routes.gd, an unpowered moving_platform beside the pier). The lift is a small separate body,
+## so cam187 may now take it off the picture like a container (rays through the picture, never while he stands on it, back 0.6 s
+## after). The pier deck is NOT a unit: it is one 16 x 16 m slab and hiding it would drop the whole pier out of the picture.
+static var _units: Array = []
+static func units(L: Node) -> Array:
+	if not ON or not CAM_ON or L == null: return []
+	# re-listed on every cam187 refresh (2 s): plat173 dresses the lift late (its hazard-painted Plat173Body), and that is the
+	# yellow-black face that filled the picture; one unit dict is kept so cam187's hide key stays the same
+	for mv in L.get("movers") if L.get("movers") != null else []:
+		if mv.get("id", "") != "cargo_lift" or not is_instance_valid(mv.body): continue
+		var ms: Array = (mv.body as Node).find_children("*", "MeshInstance3D", true, false)
+		if ms.is_empty(): continue
+		if _units.is_empty() or not is_instance_valid(_units[0].ms[0]): _units = [{ ms = ms, box = AABB(), name = "s380:cargo_lift" }]
+		elif (_units[0].ms as Array).size() != ms.size():
+			# keep the first mesh first (it is the key); add the late pieces
+			for m in ms: if not (_units[0].ms as Array).has(m): (_units[0].ms as Array).append(m)
+	return _units

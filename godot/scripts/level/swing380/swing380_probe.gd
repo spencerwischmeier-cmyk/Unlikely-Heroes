@@ -211,6 +211,15 @@ func _attempt(pl, c: Array, variant: String, jp: float, jy: float) -> Dictionary
 		# camera snaps
 		if cam:
 			var lens := cam.global_position
+			if trace and pl.swing_hook != null and pl.swing_t / 1.05 > 0.28 and pl.swing_t / 1.05 < 0.5:
+				var fw: Vector3 = -cam.global_basis.z
+				var near := []
+				for m in L.find_children("*", "MeshInstance3D", true, false):
+					var mi := m as MeshInstance3D
+					if mi.layers == 0 or mi.mesh == null: continue
+					var bx: AABB = mi.global_transform * mi.get_aabb()
+					if bx.size.length() < 40.0 and bx.grow(1.2).has_point(lens): near.append("%s %s" % [L.get_path_to(mi), bx.size.snapped(Vector3(.1,.1,.1))])
+				print("   [sight] k=%.2f lens=%s %s fwd=%s near=%s" % [pl.swing_t / 1.05, lens, _what_ray(lens, pl.global_position + Vector3(0, 1.0, 0), pl), _what_ray(lens, lens + fw * 3.0, pl), str(near.slice(0, 12))])
 			if watch > 0.0:
 				var mv: Vector3 = (lens - prev_lens) - (pl.global_position - prev_pos)
 				if mv.length() > 0.45:
@@ -239,6 +248,19 @@ func _attempt(pl, c: Array, variant: String, jp: float, jy: float) -> Dictionary
 
 func _run() -> void:
 	await _frames(200)
+	var wa := _arg("--swing380-what", "")
+	if wa != "":
+		# dev: what solid is at a spot (bodies, their meshes, who built them)
+		var v := wa.split_floats(",")
+		var q := PhysicsShapeQueryParameters3D.new(); var sp := SphereShape3D.new(); sp.radius = v[3]; q.shape = sp
+		q.transform = Transform3D(Basis(), Vector3(v[0], v[1], v[2])); q.collision_mask = 0xFFFFFFFF
+		for h in L.get_world_3d().direct_space_state.intersect_shape(q, 32):
+			var o: Node = h.collider
+			print("[s380what] ", o.get_class(), " ", o.get_path(), " pos=", (o as Node3D).global_position, " layer=", (o as CollisionObject3D).collision_layer, " parent=", o.get_parent().name)
+			if o.get_parent() is MeshInstance3D: print("    parent mesh aabb=", (o.get_parent() as MeshInstance3D).global_transform * (o.get_parent() as MeshInstance3D).get_aabb())
+			for m in (o.get_parent() if o.get_parent() != L else o).find_children("*", "MeshInstance3D", true, false).slice(0, 12):
+				print("    mesh ", m.get_path(), " aabb=", (m as MeshInstance3D).global_transform * (m as MeshInstance3D).get_aabb(), " mat=", (m as MeshInstance3D).material_override.resource_name if (m as MeshInstance3D).material_override else "-")
+		get_tree().quit(); return
 	var pl = Game.player
 	Game.input_locked = false
 	pl.set_physics_process(true)
