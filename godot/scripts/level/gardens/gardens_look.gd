@@ -291,6 +291,16 @@ static func _tree_crowns(root: Node3D) -> Array:
 			if k == 0: d = Vector3(0, cr * 0.35, 0)
 			var r := cr * rng.randf_range(0.55, 0.7)
 			out.append([Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(r, r * 0.85, r)), crown_c + d), Color(0.36, 0.64, 0.3) * rng.randf_range(0.9, 1.1)])
+		# foliage375: the smooth model crown showed between the 7 clumps; a second ring of smaller clumps sits just
+		# outside its surface (own rng, so the first 7 stay where they were)
+		if preload("res://scripts/level/foliage375/foliage375.gd").wanted():
+			var r2 := RandomNumberGenerator.new(); r2.seed = 375 + out.size()
+			for k in 9:
+				var a := TAU * k / 9.0 + r2.randf_range(-0.25, 0.25)
+				var el := r2.randf_range(-0.15, 0.55) if k < 7 else r2.randf_range(0.7, 0.95)
+				var d := Vector3(cos(a) * cos(el), sin(el), sin(a) * cos(el)) * cr * 0.88
+				var r := cr * r2.randf_range(0.36, 0.46)
+				out.append([Transform3D(Basis(Vector3.UP, r2.randf() * TAU).scaled(Vector3(r, r * 0.85, r)), crown_c + d), Color(0.36, 0.64, 0.3) * r2.randf_range(0.88, 1.08)])
 	print("[gardens-look] tree crowns: %d clumps" % out.size())
 	return out
 
