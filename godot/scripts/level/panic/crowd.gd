@@ -367,6 +367,7 @@ func _play(p: Dictionary, clip: String, blend := 0.25, speed := 1.0) -> void:
 	if p.ap == null: return
 	p.ap.speed_scale = speed * p.rate
 	if p.anim == clip: return
+	if p.has("sl") and not clip.begins_with("sl/") and U371.SL().keep(p): return     # sitlean373: stays seated / leaning
 	p.anim = clip
 	var c := clip if p.ap.has_animation(clip) else "idle"
 	if p.ap.has_animation(c): p.ap.play(c, blend); preload("res://scripts/level/repeat271/repeat271.gd").phase(p.ap, c)   # repeat271: not in step with the others
