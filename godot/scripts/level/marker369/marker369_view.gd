@@ -49,11 +49,18 @@ func _ready() -> void:
 			await get_tree().process_frame
 			t += get_process_delta_time()
 		if l.pan:
+			# software GL draws a frame in about a second: scale game time so each frame is ~1/60 s of play, as on a 60 Hz
+			# screen (the HUD's glide is per frame time)
 			t = 0.0
+			var last := Time.get_ticks_usec()
 			while t < PI / 2.0:       # one full sway; the still at its fastest moment (sin crossing zero, going right)
 				await get_tree().process_frame
+				var now := Time.get_ticks_usec()
+				Engine.time_scale = clampf((1.0 / 60.0) / maxf((now - last) / 1e6, 1e-4), 0.001, 1.0)
+				last = now
 				t += get_process_delta_time()
 				Game.cam.yaw = y0 + 0.5 * sin(4.0 * t)
+			Engine.time_scale = 1.0
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(dir.path_join(l.name + ".png"))
 		print("[marker369] still ", l.name)
