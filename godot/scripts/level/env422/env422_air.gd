@@ -53,13 +53,13 @@ static func _base(name_: String, w: float, h: float, m: Material) -> CPUParticle
 # ------------------------------------------------------------------ gardens
 static func pollen() -> CPUParticles3D:
 	var wv := _wind()
-	var p := _base("Pollen_gardens", 0.09, 0.09, _soft_mat())
-	p.amount = 46; p.lifetime = 9.0; p.preprocess = 6.0
-	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX; p.emission_box_extents = Vector3(12, 2.5, 12)
+	var p := _base("Pollen_gardens", 0.12, 0.12, _soft_mat())
+	p.amount = 50; p.lifetime = 9.0; p.preprocess = 6.0
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX; p.emission_box_extents = Vector3(8, 2.0, 8)
 	p.direction = Vector3(wv.x, 0.5, wv.z); p.spread = 180.0; p.initial_velocity_min = 0.05; p.initial_velocity_max = 0.25
 	p.gravity = wv * 0.18 + Vector3(0, 0.035, 0)
 	p.scale_amount_min = 0.6; p.scale_amount_max = 1.5
-	p.color_ramp = _alpha_ramp(Color(1.0, 0.93, 0.62), [0.0, 0.85, 0.85, 0.0], [0.0, 0.2, 0.8, 1.0])
+	p.color_ramp = _alpha_ramp(Color(1.0, 0.9, 0.5), [0.0, 1.0, 1.0, 0.0], [0.0, 0.2, 0.8, 1.0])
 	return p
 
 static func bfly_mat() -> StandardMaterial3D:
@@ -89,13 +89,13 @@ static func bfly_mat() -> StandardMaterial3D:
 
 static func butterflies() -> CPUParticles3D:
 	var wv := _wind()
-	var p := _base("Butterflies_gardens", 0.2, 0.2, bfly_mat())
-	p.amount = 7; p.lifetime = 7.0; p.preprocess = 4.0
-	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX; p.emission_box_extents = Vector3(8, 1.0, 8)
+	var p := _base("Butterflies_gardens", 0.3, 0.3, bfly_mat())
+	p.amount = 8; p.lifetime = 7.0; p.preprocess = 4.0
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX; p.emission_box_extents = Vector3(4.5, 0.8, 4.5)
 	p.direction = Vector3(1, 0.3, 0); p.spread = 180.0; p.initial_velocity_min = 0.5; p.initial_velocity_max = 0.9
 	p.gravity = wv * 0.12 + Vector3(0, 0.02, 0)
-	p.tangential_accel_min = -1.4; p.tangential_accel_max = 1.4
-	p.damping_min = 0.05; p.damping_max = 0.15
+	p.tangential_accel_min = -1.0; p.tangential_accel_max = 1.0
+	p.damping_min = 0.7; p.damping_max = 0.9      # keeps the loops tight: without it the swirl speeds them off out of view
 	p.angle_min = -25.0; p.angle_max = 25.0
 	p.scale_amount_min = 0.8; p.scale_amount_max = 1.2
 	# wing beat: the x scale snaps between open and edge-on about three times a second
@@ -113,17 +113,37 @@ static func butterflies() -> CPUParticles3D:
 	p.color_ramp = _alpha_ramp(Color(1, 1, 1), [0.0, 1.0, 1.0, 0.0], [0.0, 0.08, 0.92, 1.0])
 	return p
 
+## a bee: a hard little dark body with an amber band (alpha scissor, so it reads as a speck, not a smudge)
+static var _bee_mat: StandardMaterial3D
+static func bee_mat() -> StandardMaterial3D:
+	if _bee_mat == null:
+		var img := Image.create(16, 16, false, Image.FORMAT_RGBA8)
+		for y in 16:
+			for x in 16:
+				var u := (x - 7.5) / 7.5; var v := (y - 7.5) / 7.5
+				var a := 1.0 if u * u / 0.55 + v * v < 1.0 else 0.0
+				var c := Color(0.95, 0.68, 0.12, a) if absf(u) < 0.22 else Color(0.12, 0.09, 0.03, a)
+				img.set_pixel(x, y, c)
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		m.alpha_scissor_threshold = 0.5; m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
+		m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; m.vertex_color_use_as_albedo = true
+		m.albedo_texture = ImageTexture.create_from_image(img); m.disable_receive_shadows = true
+		_bee_mat = m
+	return _bee_mat
+
 ## bees round a hive's mouth: small dark-gold specks looping close in (pulled back to the centre, swirling round it)
 static func bees(pos: Vector3, i: int) -> CPUParticles3D:
-	var p := _base("E422_near_bees_%d" % i, 0.07, 0.07, _soft_mat())
+	var p := _base("E422_near_bees_%d" % i, 0.075, 0.075, bee_mat())
 	p.position = pos; p.seed = 4220 + i
-	p.amount = 12; p.lifetime = 3.0; p.preprocess = 3.0
+	p.amount = 16; p.lifetime = 3.0; p.preprocess = 3.0
 	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE; p.emission_sphere_radius = 0.9
 	p.direction = Vector3(1, 0.2, 0); p.spread = 180.0; p.initial_velocity_min = 0.8; p.initial_velocity_max = 1.5
 	p.gravity = Vector3.ZERO
-	p.radial_accel_min = -1.6; p.radial_accel_max = -0.8
+	p.radial_accel_min = -2.2; p.radial_accel_max = -1.4
 	p.tangential_accel_min = -3.0; p.tangential_accel_max = 3.0
-	p.color_ramp = _alpha_ramp(Color(0.32, 0.24, 0.06), [0.0, 1.0, 1.0, 0.0], [0.0, 0.1, 0.9, 1.0])
+	p.damping_min = 2.0; p.damping_max = 3.0
+	p.color = Color(1, 1, 1)
 	p.visibility_range_end = 45.0
 	return p
 
@@ -171,15 +191,15 @@ static func rim_mist(pos: Vector3, i: int, n: Vector3, ext: float) -> CPUParticl
 ## a faint mist hanging round the arc. Returns [droplets, mist].
 static func spray(pos: Vector3, i: int, n: Vector3) -> Array:
 	var wv := _wind()
-	var d := _base("E422_near_spray_%d" % i, 0.06, 0.06, _soft_mat())
+	var d := _base("E422_near_spray_%d" % i, 0.09, 0.09, _soft_mat())
 	d.position = pos; d.seed = 4280 + i
-	d.amount = 44; d.lifetime = 1.1; d.preprocess = 1.0
+	d.amount = 60; d.lifetime = 1.1; d.preprocess = 1.0
 	d.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE; d.emission_sphere_radius = 0.05
 	d.direction = (n + Vector3.UP * 0.75).normalized(); d.spread = 11.0
 	d.initial_velocity_min = 3.4; d.initial_velocity_max = 4.4
 	d.gravity = Vector3(0, -9.0, 0) + wv * 1.2
 	d.scale_amount_min = 0.6; d.scale_amount_max = 1.3
-	d.color_ramp = _alpha_ramp(Color(0.88, 0.95, 1.0), [0.0, 0.95, 0.7, 0.0], [0.0, 0.05, 0.75, 1.0])
+	d.color_ramp = _alpha_ramp(Color(0.7, 0.82, 0.94), [0.0, 1.0, 0.8, 0.0], [0.0, 0.05, 0.75, 1.0])
 	d.visibility_range_end = 60.0
 	var m := _base("E422_near_spraymist_%d" % i, 0.9, 0.9, _soft_mat())
 	m.position = pos + n * 1.1 + Vector3(0, 0.45, 0); m.seed = 4290 + i
@@ -188,7 +208,7 @@ static func spray(pos: Vector3, i: int, n: Vector3) -> Array:
 	m.direction = n; m.spread = 30.0; m.initial_velocity_min = 0.3; m.initial_velocity_max = 0.7
 	m.gravity = wv * 0.6 + Vector3(0, -0.2, 0)
 	var sc := Curve.new(); sc.max_value = 3.0; sc.add_point(Vector2(0, 0.6)); sc.add_point(Vector2(1, 1.7)); m.scale_amount_curve = sc
-	m.color_ramp = _alpha_ramp(Color(0.92, 0.96, 1.0), [0.0, 0.3, 0.15, 0.0], [0.0, 0.2, 0.6, 1.0])
+	m.color_ramp = _alpha_ramp(Color(0.86, 0.92, 0.98), [0.0, 0.4, 0.2, 0.0], [0.0, 0.2, 0.6, 1.0])
 	m.visibility_range_end = 60.0
 	return [d, m]
 

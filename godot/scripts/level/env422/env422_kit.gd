@@ -79,10 +79,10 @@ static func standpipe(B, p: Vector3, yaw: float) -> Vector3:
 static var _sock_mesh: CylinderMesh
 static var _sock_mat: StandardMaterial3D
 static func windsock(B, host: Node3D, p: Vector3, h := 3.2) -> Node3D:
-	B.add("ws_mast", Kit.ucyl(), Kit.paint("wsmast422", Color(0.85, 0.86, 0.84), 0.5, 0.4), Transform3D(Basis().scaled(Vector3(0.08, h, 0.08)), p + Vector3(0, h * 0.5, 0)))
-	B.add("ws_ring", Kit.ucyl(), Kit.paint("wsring422", Color(0.25, 0.27, 0.3), 0.5, 0.4), Transform3D(Basis().scaled(Vector3(0.36, 0.05, 0.36)), p + Vector3(0, h - 0.15, 0)))
+	B.add("ws_mast", Kit.ucyl(), Kit.paint("wsmast422", Color(0.85, 0.86, 0.84), 0.5, 0.4), Transform3D(Basis().scaled(Vector3(0.11, h, 0.11)), p + Vector3(0, h * 0.5, 0)))
+	B.add("ws_ring", Kit.ucyl(), Kit.paint("wsring422", Color(0.25, 0.27, 0.3), 0.5, 0.4), Transform3D(Basis().scaled(Vector3(0.5, 0.06, 0.5)), p + Vector3(0, h - 0.15, 0)))
 	if _sock_mesh == null:
-		_sock_mesh = CylinderMesh.new(); _sock_mesh.top_radius = 0.17; _sock_mesh.bottom_radius = 0.08; _sock_mesh.height = 1.3
+		_sock_mesh = CylinderMesh.new(); _sock_mesh.top_radius = 0.26; _sock_mesh.bottom_radius = 0.11; _sock_mesh.height = 1.9
 		_sock_mesh.radial_segments = 10; _sock_mesh.rings = 4; _sock_mesh.cap_top = false; _sock_mesh.cap_bottom = false
 		var img := Image.create(4, 16, false, Image.FORMAT_RGBA8)
 		for y in 16:
@@ -97,6 +97,6 @@ static func windsock(B, host: Node3D, p: Vector3, h := 3.2) -> Node3D:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.visibility_range_end = 120.0
 	# the tube lies along the pivot's +x (wide end at the mast), drooping a little
-	mi.transform = Transform3D(Basis(Vector3(0, 0, 1), PI / 2), Vector3(0.68, 0, 0))
+	mi.transform = Transform3D(Basis(Vector3(0, 0, 1), PI / 2), Vector3(0.98, 0, 0))
 	pivot.add_child(mi)
 	return pivot

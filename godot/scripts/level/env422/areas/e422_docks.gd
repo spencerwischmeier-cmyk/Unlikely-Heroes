@@ -51,7 +51,7 @@ static func build(L, B, host: Node3D) -> void:
 		if nm == "pier_gangway" or done.has(nm): continue
 		var n: Vector3 = f[1]
 		var u := Vector3.UP.cross(n).normalized()
-		var p: Vector3 = (f[0] as Vector3) + u * (float(f[2]) * 0.5 - 0.6) + n * 0.22
+		var p: Vector3 = (f[0] as Vector3) - u * (float(f[2]) * 0.5 - 0.6) + n * 0.22   # (the other end stood in front of the cargo-lift sign)
 		K4.windsock(B, host, p, 1.15 + 3.0)
 		done[nm] = true
 		if log_on: print("[env422] docks windsock at ", p.snapped(Vector3.ONE * 0.1), " ", nm)
