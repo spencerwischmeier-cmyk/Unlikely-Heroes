@@ -74,28 +74,32 @@ static func _run(m: Node, cont: bool) -> void:
 	var t := 0.0
 	while t < DIP:
 		await tree.process_frame
-		t += m.get_process_delta_time()
+		t += tree.root.get_process_delta_time()
 		cover.modulate.a = clampf(t / DIP, 0.0, 1.0)
 	cover.modulate.a = 1.0
 	await tree.process_frame
-	if is_instance_valid(game_cam) and hold.current: game_cam.current = true
-	hold.queue_free()
+	if is_instance_valid(hold):
+		if is_instance_valid(game_cam) and hold.current: game_cam.current = true
+		hold.queue_free()
 	_log("black, camera cut")
+	if not is_instance_valid(m):   # (menus freed by a Quit to Title / reload mid-move: nothing left to reveal)
+		if is_instance_valid(layer): layer.queue_free()
+		return
 	# hold black until the title would have gone (boot299's hold) or the loading screen covers
 	var tr: Control = m.get("title_root")
 	var black := 0.0
 	while true:
 		await tree.process_frame
-		black += m.get_process_delta_time()
+		black += tree.root.get_process_delta_time()
 		if not is_instance_valid(layer): return
 		var ls := _loading()
 		if ls != null:
 			while is_instance_valid(ls) and not ls.call("covering"): await tree.process_frame
 			_log("handed to the loading screen")
 			layer.queue_free(); return
-		if str(m.get("state")) == "title":   # (back on the title: nothing to reveal)
+		if not is_instance_valid(m) or str(m.get("state")) == "title":   # (back on the title: nothing to reveal)
 			layer.queue_free(); return
-		var gone: bool = tr == null or not tr.visible or tr.modulate.a < 0.98
+		var gone: bool = not is_instance_valid(tr) or not tr.visible or tr.modulate.a < 0.98
 		if gone and black >= MIN_BLACK: break
 		if black > 4.0: break   # (never hold black past boot299's own cap)
 	var cs2: Node = Game.main.get_node_or_null("Cutscenes")
@@ -106,7 +110,7 @@ static func _run(m: Node, cont: bool) -> void:
 	while t < REVEAL:
 		await tree.process_frame
 		if not is_instance_valid(layer): return
-		t += m.get_process_delta_time()
+		t += tree.root.get_process_delta_time()
 		cover.modulate.a = 1.0 - clampf(t / REVEAL, 0.0, 1.0)
 		if not shown and t >= REVEAL * 0.6 and hud_was: shown = true; _hud_show()
 	layer.queue_free()
