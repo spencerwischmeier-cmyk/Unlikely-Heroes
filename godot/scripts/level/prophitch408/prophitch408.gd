@@ -28,7 +28,7 @@ const MAX_LEN := 3.0
 
 static var ON := not OS.get_cmdline_user_args().has("--no-prophitch408")
 static var _done := false          # Snd is an autoload: the swap lasts the session, once is enough
-static var stats := { decoded = 0, loaded = 0, bytes = 0, skipped = 0, us = 0 }
+static var stats := { decoded = 0, loaded = 0, bytes = 0, skipped = 0, us = 0, peak_us = 0 }
 
 ## every name a prop reaction asks Snd for (prop_sounds.gd, react44.gd, react73.gd), before aliasing
 const NAMES := ["s50_can_tumble", "s50_bucket_clang", "s50_crate_thud", "s50_foliage_rustle", "s50_lantern_creak",
@@ -41,6 +41,9 @@ var _pc := Device.tier() == "pc"
 var _todo: Array = []              # [name, path or AudioStream] still to load / decode
 var _task := -1
 var _out: Array = []               # [name, AudioStream, AudioStreamWAV or null], filled by the worker
+var _collected := false
+var _got := 0                      # how many of _todo have been collected
+var _asked := 0                    # how many of _todo have had load_threaded_request
 var _wait := 2                     # frames before starting
 
 func _init() -> void:
@@ -73,47 +76,81 @@ func _process(_dt: float) -> void:
 		# phones / web: no decode, no thread; load one file a frame so none loads inside a reaction
 		if _todo.is_empty(): _finish(); return
 		Snd.stream(String(_todo.pop_front()[0])); stats.loaded += 1
-		stats.us += Time.get_ticks_usec() - t0
+		_acct(t0, "phone load")
 		return
 	if _task == -1:
 		if _todo.is_empty(): _finish(); return
+		# the files are read on the engine's loader threads (load_threaded_*: a plain load() from a worker thread
+		# leaves one loader token per file alive until exit, the "ObjectDB instances leaked" warning)
+		if _asked < _todo.size():      # ask for the files a few a frame too
+			var n := 0
+			while _asked < _todo.size() and n < 4:
+				var j: Array = _todo[_asked]; _asked += 1
+				if j[1] is String: ResourceLoader.load_threaded_request(j[1]); n += 1
+			_acct(t0, "request")
+			return
+		# collect the loaded files a few a frame, then start the decode on a frame of its own
+		while _got < _todo.size():
+			var j: Array = _todo[_got]
+			if j[1] is String:
+				if ResourceLoader.load_threaded_get_status(j[1]) == ResourceLoader.THREAD_LOAD_IN_PROGRESS: break
+				j[1] = ResourceLoader.load_threaded_get(j[1])
+			_got += 1
+			if Time.get_ticks_usec() - t0 > 300: break
+		if _got < _todo.size() or not _collected:
+			_collected = _got >= _todo.size()
+			_acct(t0, "collect")
+			return
 		_task = WorkerThreadPool.add_task(_work, false, "prophitch408 decode")
+		_acct(t0, "start task")
 		return
-	if not WorkerThreadPool.is_task_completed(_task): return
-	_install()
-	stats.us += Time.get_ticks_usec() - t0
-	_finish()
+	if _task >= 0 and not WorkerThreadPool.is_task_completed(_task): return
+	if _task >= 0: WorkerThreadPool.wait_for_task_completion(_task); _task = -3
+	# swap into Snd's table a few a frame (a fight may already be on)
+	while not _out.is_empty() and Time.get_ticks_usec() - t0 < 300: _put(_out.pop_back())
+	_acct(t0, "install")
+	if _out.is_empty(): _todo.clear(); _finish()
 
 ## the level going away (a reload) while the worker runs: wait for it, keep what it made
 func _exit_tree() -> void:
-	if _task >= 0: _install()
+	if _task >= 0 or _task == -3: _install()
+	elif _task == -1 and _asked > 0:      # files asked for, not collected yet: collect them (no token left behind)
+		for i in _asked: if _todo[i][1] is String: ResourceLoader.load_threaded_get(_todo[i][1])
+		_todo.clear()
 
 func _install() -> void:
-	WorkerThreadPool.wait_for_task_completion(_task)
+	if _task >= 0: WorkerThreadPool.wait_for_task_completion(_task)
 	_task = -2
-	for r in _out:
-		var c: String = r[0]
-		if not Snd.streams.has(c): continue
-		if r[2] != null:
-			Snd.streams[c] = r[2]
-			stats.decoded += 1; stats.bytes += (r[2] as AudioStreamWAV).data.size()
-		else:
-			if r[1] != null and Snd.streams[c] is String: Snd.streams[c] = r[1]
-			stats.skipped += 1
+	for r in _out: _put(r)
 	_out.clear(); _todo.clear()
+
+func _put(r: Array) -> void:
+	var c: String = r[0]
+	if not Snd.streams.has(c): return
+	if r[2] != null:
+		Snd.streams[c] = r[2]
+		stats.decoded += 1; stats.bytes += (r[2] as AudioStreamWAV).data.size()
+	else:
+		if r[1] != null and Snd.streams[c] is String: Snd.streams[c] = r[1]
+		stats.skipped += 1
+
+## main-thread time, in total and the most in one frame
+func _acct(t0: int, what := "") -> void:
+	var d := Time.get_ticks_usec() - t0
+	if _log and d > 1000: print("[prophitch408] %s took %d us" % [what, d])
+	stats.us += d; stats.peak_us = maxi(int(stats.peak_us), d)
 
 func _finish() -> void:
 	set_process(false)
 	if _log: print("[prophitch408] reaction sounds ready: ", stats)
 
-## worker thread (PC): load each file (the resource cache is thread-safe; Snd's table is only touched on the main
-## thread), then play it through its own new playback (nothing shared with the mixer) into PCM at the mix rate
+## worker thread (PC): each loaded clip (Snd's table is only touched on the main thread) played through its own new
+## playback (nothing shared with the mixer) into PCM at the mix rate
 func _work() -> void:
 	var rate := int(AudioServer.get_mix_rate())
 	var used := 0
 	for j in _todo:
 		var s = j[1]
-		if s is String: s = ResourceLoader.load(s)
 		var w: AudioStreamWAV = null
 		if s is AudioStream and (s is AudioStreamOggVorbis or s is AudioStreamMP3) and (s as AudioStream).get_length() <= MAX_LEN \
 				and used < S412.BUDGET:
