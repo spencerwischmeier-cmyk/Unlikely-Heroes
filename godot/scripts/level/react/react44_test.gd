@@ -23,7 +23,7 @@ func _frames(n: int) -> void:
 func _near_item(pred: Callable, from: Vector3) -> Dictionary:
 	var best := {}; var bd := 1e9
 	for it in R.items:
-		if not pred.call(it): continue
+		if not pred.call(it) or not is_instance_valid(it.node): continue   # phone426: a prop props211 removed
 		var d: float = (it.home as Vector3).distance_to(from)
 		if d < bd: bd = d; best = it
 	return best
@@ -42,6 +42,13 @@ func _run() -> void:
 	_check("every prop type was placed (missing %s)" % [missing], missing.is_empty())
 	var cols := R.find_children("*", "CollisionObject3D", true, false)
 	_check("no collision anywhere under the props (%d)" % cols.size(), cols.is_empty())
+	# phone426: props211 removes the props that sit clipped inside something at home, once, when calm172 is done (or
+	# after 4000 frames). The test used to pick its props before that and race it: a picked can freed mid-dash ("Trying
+	# to cast a freed object"), or a picked drum removed before its shot. Wait for that one pass first.
+	var p211: Node = R.get_parent().get_node_or_null("Props211")
+	for i in 4200:
+		if p211 == null or not is_instance_valid(p211) or bool(p211.get("_scanned")): break
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	var pl = Game.player
 	pl.set_physics_process(false)
 	Game.input_locked = true
@@ -101,6 +108,11 @@ func _run() -> void:
 			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 			if (it.D as Vector2).length() > 0.02 or (it.W as Vector2).length() > 0.05: swung = true
 		print("[react-test] shot at %s: swung %s" % [sub, swung])
+		if not swung:   # phone426: name what stood in the bolt's path (the same ray and mask as combat's bolts)
+			var rq := PhysicsRayQueryParameters3D.create(at + Vector3(-3, 0, 0), at + Vector3(0.6, 0, 0)); rq.collision_mask = 1 | 4
+			rq.exclude = [Game.player.get_rid()]
+			var bh := (self as Node).get_viewport().world_3d.direct_space_state.intersect_ray(rq)
+			print("[react-test]   %s at %s: hits %d -> %d, in the bolt's path now: %s" % [sub, it.home, h0, R.stats.hits, (str(bh.collider.get_path()) + " at " + str(bh.position)) if bh else "nothing"])
 		if not (swung and R.stats.hits > h0): shot_ok = false
 	_check("a shot sets a lantern, a drum and a bell moving", shot_ok)
 	# a puddle splashes under a landing
