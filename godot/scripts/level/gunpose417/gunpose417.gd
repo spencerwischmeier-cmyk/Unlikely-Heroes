@@ -22,6 +22,8 @@ const BEND_MAX := 1.3      # rad (75 deg): the most the forearm turns to meet th
 const BEND_RATE := 22.0    # how fast the bend follows the aim point (it jumps when the crosshair crosses a near prop)
 const RAIL_CARRY := 0.6    # arm hold while grinding without aiming
 
+const SNAP_RATE := 60.0    # /s: bend weight, arm hold and aim line while the trigger is held (~90% in 40 ms)
+const OUT_RATE := 6.0      # /s: bend weight letting go after aiming
 static var _w := 0.0       # bend weight (eases in with aiming)
 static var _dir := Vector3.ZERO   # smoothed aim direction, world
 static var _used := 0.0
@@ -32,11 +34,26 @@ static func want(p, base: float) -> float:
 	if p.riding: return 1.0 if p.aim_hold > 0.0 else RAIL_CARRY
 	return base
 
+static func _firing(p) -> bool:
+	return p.aim_hold > 0.0 and Input.is_action_pressed("fire")
+
+## How fast the player's arm hold follows its target: a shot raises the arm at once (was 14/s for everything).
+static func arm_rate(p, cur: float, want: float) -> float:
+	if ON and want > cur and _firing(p): return SNAP_RATE
+	return 14.0
+
 ## Turn the forearm so the gun's barrel meets the aim line. Call after the arm is posed.
 static func bend(p, dt: float) -> void:
 	if not ON: return
 	var aiming: bool = p.aim_hold > 0.0 and p.melee_t <= 0.0 and p.swing_hook == null
-	_w = lerpf(_w, 1.0 if aiming else 0.0, 1.0 - exp(-16.0 * dt))
+	# beta 59: on a shot the bend snaps in (the barrel lines up within a few frames: the ease-in left it 18-26 deg off
+	# for the first shots), and after aiming it lets go slowly; melee and swings still take it off quickly
+	var firing := _firing(p)
+	var rate := 16.0
+	if aiming: rate = SNAP_RATE if firing else 16.0
+	elif p.melee_t <= 0.0 and p.swing_hook == null: rate = OUT_RATE
+	else: rate = 20.0
+	_w = lerpf(_w, 1.0 if aiming else 0.0, 1.0 - exp(-rate * dt))
 	var w: float = _w * float(p.arm_hold)
 	if w < 0.02: _dir = Vector3.ZERO; return
 	var sk: Skeleton3D = p.skel
@@ -56,7 +73,7 @@ static func bend(p, dt: float) -> void:
 		if to.length() < 0.6: return
 		if it == 0:
 			var want_d := to.normalized()
-			_dir = want_d if _dir == Vector3.ZERO else _dir.slerp(want_d, 1.0 - exp(-BEND_RATE * dt)).normalized()
+			_dir = want_d if _dir == Vector3.ZERO else _dir.slerp(want_d, 1.0 - exp(-(SNAP_RATE if firing else BEND_RATE) * dt)).normalized()
 		var d := _dir if it == 0 else _dir.slerp(to.normalized(), 0.5).normalized()
 		var ang := fwd.angle_to(d)
 		var axis := fwd.cross(d)
