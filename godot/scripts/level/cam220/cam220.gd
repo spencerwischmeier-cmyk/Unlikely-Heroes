@@ -161,4 +161,4 @@ static func lift_to(pitch: float, boom: float) -> float:
 static func boom_cap(pitch: float, boom: float, lift: float) -> float:
 	var s := sin(maxf(pitch, 0.0))
 	if s < 0.2: return boom
-	return maxf(minf(boom, (1.55 + lift - LENS_MIN) / s), minf(boom, BOOM_MIN))
+	return maxf(minf(boom, (1.55 + lift - preload("res://scripts/level/cam444/cam444.gd").lens_min(LENS_MIN)) / s), minf(boom, BOOM_MIN))   # cam444: lower in a pitched-up fight
