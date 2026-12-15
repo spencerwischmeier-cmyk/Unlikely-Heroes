@@ -145,6 +145,7 @@ var t := 0.0
 
 ## Kept for callers that still poke at the old label (e.g. tests).
 var obj_label: Label = Label.new()
+const S430 = preload("res://scripts/level/shake430/shake430.gd")
 func _notification(what: int) -> void:   # soak258: obj_label never joins the tree, so it was orphaned on every scene reload
 	if what == NOTIFICATION_PREDELETE and is_instance_valid(obj_label): obj_label.free()
 
@@ -562,7 +563,7 @@ func _draw_vitals() -> void:
 	var low := hull <= 2
 	var pulse := 0.5 + 0.5 * sin(t * 7.0)
 	var acc := HULL_COL.lerp(LOW_COL, pulse) if low else HULL_COL
-	var shake := Vector2(sin(t * 60.0), cos(t * 47.0)) * 3.0 * hull_pop
+	var shake := Vector2(sin(t * 60.0), cos(t * 47.0)) * 3.0 * hull_pop * S430.hud_k()     # shake430: follows the Screen Shake setting
 	ci.draw_set_transform(shake)
 	var c := Vector2(84, 84)
 	# name plate: HULL and the count
@@ -857,7 +858,7 @@ func _draw_boss() -> void:
 	if boss_a <= 0.0: return
 	var a := boss_a
 	var drop := (1.0 - a) * -40.0
-	var shake := Vector2(sin(t * 70.0), cos(t * 53.0)) * 4.0 * boss_hit
+	var shake := Vector2(sin(t * 70.0), cos(t * 53.0)) * 4.0 * boss_hit * S430.hud_k()     # shake430: follows the Screen Shake setting
 	ci.draw_set_transform(Vector2(0, drop) + shake)
 	var r := Rect2(50, 12, 620, 62)
 	var rage := boss_frac <= 0.5
