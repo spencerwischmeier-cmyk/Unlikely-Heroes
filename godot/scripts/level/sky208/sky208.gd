@@ -43,10 +43,78 @@ func _gather_prepare() -> void:
 	_nodes = L.find_children("*", "VisualInstance3D", true, false)
 	_ni = 0
 
+## spike435: _gather_prepare's six name searches and its whole-level find_children as one walk, a slice a frame: the
+## same VisualInstance3D list in the same (pre-)order, and for each name the first match in find_child's order
+const S435 := preload("res://scripts/level/spike435/spike435.gd")
+const SKIP_NAMES := ["Panic", "Life70Sky", "DocksAnim", "PlazaLife", "RouteLife", "WayfindCues"]
+var _gw: RefCounted = null
+var _gw_ids: Array = []
+var _gw_first := {}          # name -> instance id
+var _gw_snap: Array = []     # (--spike435-check: the old search, taken when the walk begins)
+func _gather_walk() -> bool:
+	if _gw == null:
+		_gw = S435.Walk.new(L); _gw_ids = []; _gw_first = {}
+		if S435.CHECK: _gw_snap = L.find_children("*", "VisualInstance3D", true, false).map(func(x): return x.get_instance_id())
+	var visit := func(n: Node):
+		if n is VisualInstance3D: _gw_ids.append(n.get_instance_id())
+		if _gw_first.size() < SKIP_NAMES.size():
+			var nm := String(n.name)
+			if nm in SKIP_NAMES and not _gw_first.has(nm): _gw_first[nm] = n.get_instance_id()
+	if not _gw.step(Time.get_ticks_usec() + S435.SLICE_US, visit): return false
+	_gw = null
+	for nm in SKIP_NAMES:
+		var x = instance_from_id(int(_gw_first.get(nm, 0))) if _gw_first.has(nm) else null
+		if x != null and is_instance_valid(x) and (x as Node).is_inside_tree(): _skip.append(x)
+	_nodes = _gw_ids      # (instance ids: _gather_chunk takes each as it comes to it)
+	_ni = 0
+	if S435.CHECK:
+		var old_skip: Array = []
+		for nm in SKIP_NAMES:
+			var x := L.find_child(nm, true, false)
+			if x: old_skip.append(x)
+		S435.check("sky208 skip", old_skip == _skip, "%d vs %d" % [_skip.size(), old_skip.size()])
+		S435.compare("sky208 nodes", _gw_ids, _gw_snap)
+	_gw_hosts = _gw_first.duplicate()
+	_gw_ids = []; _gw_first = {}
+	return true
+
+## spike435: _index() a slice a frame (the same cells, filled in the same order)
+var _ix := -1
+func _index_more() -> bool:
+	if _ix < 0: _grid.clear(); _ix = 0
+	var until := Time.get_ticks_usec() + S435.SLICE_US
+	while _ix < boxes.size():
+		var bb: AABB = boxes[_ix]
+		for cx in range(int(floorf(bb.position.x / CELL)), int(floorf(bb.end.x / CELL)) + 1):
+			for cz in range(int(floorf(bb.position.z / CELL)), int(floorf(bb.end.z / CELL)) + 1):
+				var k := Vector2i(cx, cz)
+				if not _grid.has(k): _grid[k] = []
+				_grid[k].append(_ix)
+		_ix += 1
+		if _ix % 64 == 0 and Time.get_ticks_usec() >= until: return false
+	if S435.CHECK:
+		var mine := _grid.duplicate(true); _index()
+		S435.check("sky208 grid", mine == _grid, "%d cells" % mine.size())
+	return true
+
+## spike435: DocksAnim and RouteLife were found by name again over the whole level; the walk above already found each
+## name's first match (find_child's order): it is used while it is still in the level under that name
+var _gw_hosts := {}          # name -> instance id (kept after the walk)
+func _named(nm: String) -> Node:
+	if S435.ON and _gw_hosts.has(nm):
+		var x = instance_from_id(int(_gw_hosts[nm]))
+		if x != null and is_instance_valid(x) and (x as Node).is_inside_tree() and String((x as Node).name) == nm and L.is_ancestor_of(x):
+			if S435.CHECK: S435.check("sky208 " + nm, L.find_child(nm, true, false) == x)
+			return x
+	return L.find_child(nm, true, false)
+
 func _gather_chunk() -> bool:
 	var end := mini(_ni + 700, _nodes.size())
+	var until := Time.get_ticks_usec() + S435.SLICE_US
 	for i in range(_ni, end):
+		if S435.ON and i > _ni and i % 16 == 0 and Time.get_ticks_usec() >= until: end = i; break   # spike435: also stop when 2.5 ms are spent
 		var n = _nodes[i]
+		if n is int: n = instance_from_id(n)      # spike435: the walk's list is of instance ids
 		if not is_instance_valid(n) or not (n as Node3D).is_visible_in_tree(): continue
 		if n is MeshInstance3D:
 			var m := n as MeshInstance3D
@@ -145,7 +213,7 @@ func _hump(p: Vector3, rad: float) -> float:
 
 # ------------------------------------------------------------------ build the paths
 func _build_lanes() -> void:
-	_A = L.find_child("DocksAnim", true, false)
+	_A = _named("DocksAnim")
 	if _A == null: return
 	var cache := {}   # lanes with the same ends share one detour, sized for their biggest ship
 	for ln in _A.lanes:
@@ -184,7 +252,7 @@ func _ship_size(n: Node3D) -> Vector3:
 	return box.size if not first else Vector3(10, 6, 10)
 
 func _build_orbits() -> void:
-	var R := L.find_child("RouteLife", true, false)
+	var R := _named("RouteLife")
 	if R == null: return
 	for sp in R.ships:
 		var c: Vector3 = sp[1]; var r: float = sp[2]; var y: float = sp[3]
@@ -240,10 +308,14 @@ func _process(dt: float) -> void:
 		if L == null: L = Game.level
 		if L == null: return
 		match _step:
-			0: _gather_prepare(); _step = 1
+			0:
+				if not S435.ON: _gather_prepare(); _step = 1
+				elif _gather_walk(): _step = 1      # spike435: a slice a frame
 			1: if _gather_chunk(): _step = 2
 			2:
-				stats.boxes = boxes.size(); _index()
+				if S435.ON and not _index_more(): return      # spike435: the grid a slice a frame
+				stats.boxes = boxes.size()
+				if not S435.ON: _index()
 				_step = 9; await _build_lanes(); await _build_orbits(); _step = 3
 			3:
 				if _find_l70(): _step = 9; await _build_cars(); _step = 4
@@ -304,7 +376,7 @@ func _orbit_ships() -> void:
 
 var _R: Node = null
 func _R_t() -> float:
-	if _R == null or not is_instance_valid(_R): _R = L.find_child("RouteLife", true, false)
+	if _R == null or not is_instance_valid(_R): _R = _named("RouteLife")
 	return _R.t if _R else 0.0
 
 func _sky_cars() -> void:

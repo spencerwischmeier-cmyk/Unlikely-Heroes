@@ -34,6 +34,7 @@ func _ready() -> void:
 
 func _process(dt: float) -> void:
 	_scan_t -= dt
+	if S435.ON and _hw_state < 2 and _scan_t > 0.0: _host_walk()    # spike435: the hosts found before the first scan
 	if _scan_t <= 0.0:
 		_scan_t = 4.0
 		_scan()
@@ -71,6 +72,31 @@ func _scan() -> void:
 	if fx and fx.get("hum") != null and is_instance_valid(fx.hum) and not _done.has(fx.hum.get_instance_id()):
 		_done[fx.hum.get_instance_id()] = true
 		_tune(fx.hum, "mast dish hum", 6.0, 46.0)
+
+## spike435: the first scan's five whole-tree searches (9-10 ms) done as one walk over the tree, a slice a frame,
+## during the 3 s before it: each name's first match in find_child's order (pre-order) goes into _hosts, where the
+## spike427 rule below keeps or drops it; a name the walk did not find is searched for as before
+const S435 := preload("res://scripts/level/spike435/spike435.gd")
+const HOSTS := ["PlazaLife", "DocksAnim", "YardLife", "AudioSpace", "MastFX"]
+var _hw: RefCounted = null
+var _hw_state := 0          # 0 not started, 1 walking, 2 done
+var _hw_found := {}         # name -> instance id
+func _host_walk() -> void:
+	if not S427.ON: _hw_state = 2; return
+	if _hw_state == 0: _hw = S435.Walk.new(get_tree().root); _hw_state = 1
+	var visit := func(n: Node):
+		var nm := String(n.name)
+		if nm in HOSTS and not _hw_found.has(nm): _hw_found[nm] = n.get_instance_id()
+	if not _hw.step(Time.get_ticks_usec() + S435.SLICE_US, visit): return
+	_hw = null; _hw_state = 2
+	for nm in _hw_found:
+		if not _hosts.has(nm): _hosts[nm] = _hw_found[nm]
+	if S435.CHECK:
+		var bad := 0
+		for nm in HOSTS:
+			var f := get_tree().root.find_child(nm, true, false)
+			if (f.get_instance_id() if f else 0) != int(_hw_found.get(nm, 0)): bad += 1
+		S435.check("snd257 hosts", bad == 0, "%d of %d differ" % [bad, HOSTS.size()])
 
 ## spike427: a host found once is kept (by instance id) while it is still in the tree under that name; the whole-tree
 ## search runs only until it is found (the first match by name, as before)

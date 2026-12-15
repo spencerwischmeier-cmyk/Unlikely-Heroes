@@ -133,6 +133,7 @@ func _physics_process(dt: float) -> void:
 			var to := goal - global_position; to.y = 0
 			if to.length() > 0.35: want = to.normalized() * SPEED * speed_mul * clampf(to.length() / 1.2, 0.3, 1.0)
 			if to.length() > 1.0: want = wall_steer(want, dt)     # unstick: slide round a container in the way
+			want = preload("res://scripts/level/close431/close431.gd").crew(self, want)     # close431: off its crewmates and out of Vesk's capsule
 		velocity.x = lerpf(velocity.x, want.x, 1.0 - exp(-4.0 * dt))
 		velocity.z = lerpf(velocity.z, want.z, 1.0 - exp(-4.0 * dt))
 	velocity.y -= 25.0 * dt
