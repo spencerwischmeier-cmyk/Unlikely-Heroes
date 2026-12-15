@@ -28,13 +28,20 @@ static func install(L: Node) -> void:
 	L.add_child(n)
 
 func _process(_dt: float) -> void:
+	if _sort_task != -1:      # spike438: the sort on a worker thread; pairing starts once it is done
+		if not WorkerThreadPool.is_task_completed(_sort_task): return
+		WorkerThreadPool.wait_for_task_completion(_sort_task); _sort_task = -1
+		if S438.CHECK: S438.check("clean106 order", _items == _chk_items, "%d pieces" % _items.size()); _chk_items = []
+		_pairing = true
 	if _pairing: _step(); return
 	_f += 1
 	if _f < WAIT: return
 	if _stack.is_empty() and _f == WAIT: _stack.append(get_tree().root)
 	# walk the tree a slice per frame (no hitch), then pair up in one go
 	var budget := 1500
+	var until := Time.get_ticks_usec() + S438.SLICE_US
 	while budget > 0 and not _stack.is_empty():
+		if S438.ON and budget < 1500 and Time.get_ticks_usec() >= until: break     # spike438: also stop when 2.5 ms are spent
 		budget -= 1
 		var v: Variant = _stack.pop_back()
 		if not is_instance_valid(v): continue
@@ -50,6 +57,13 @@ func _process(_dt: float) -> void:
 	if not _stack.is_empty(): return
 	set_process(false)
 	_items = _items.filter(func(it): return is_instance_valid(it.mi))
+	if W419.ON and S438.ON:   # spike438: the same sort (1,700-1,900 pieces, a script comparator: 15-18 ms) off the main thread
+		if S438.CHECK:
+			_chk_items = _items.duplicate(); _chk_items.sort_custom(func(a, b): return a.x < b.x)
+		var items := _items
+		_sort_task = WorkerThreadPool.add_task(func(): items.sort_custom(func(a, b): return a.x < b.x), false, "clean106 sort")
+		set_process(true)
+		return
 	if W419.ON:   # warn419: the pairing as steps of this node's _process, not a chain of static coroutines
 		_items.sort_custom(func(a, b): return a.x < b.x)
 		_pairing = true; set_process(true)
@@ -126,12 +140,32 @@ var _prd := {}               # this round's nudges
 var _pnudged := {}           # every nudge
 var _ppairs := 0             # this round's pairs
 
+## spike438: the sort above runs on a worker thread (the comparator only reads each piece's x; nothing else touches
+## the list until it is done), and a pairing slice also stops after its own 2.5 ms (hitch241's 4 ms slice is shared and
+## its clock starts with the frame's first caller)
+const S438 := preload("res://scripts/level/spike438/spike438.gd")
+var _sort_task := -1
+var _pj := -1                # spike438: the next neighbour of piece _pi (-1: not started)
+var _chk_items: Array = []
+func _exit_tree() -> void:
+	if _sort_task != -1: WorkerThreadPool.wait_for_task_completion(_sort_task); _sort_task = -1   # (pure script: never waits on the main thread)
+
 func _step() -> void:
+	var until := Time.get_ticks_usec() + S438.SLICE_US
 	while true:
 		while _pi < _items.size():
 			if H241.busy(): return   # this frame's slice is spent: on next frame
+			if S438.ON and Time.get_ticks_usec() >= until: return     # spike438
 			var A: Dictionary = _items[_pi]
-			if is_instance_valid(A.mi): _ppairs += _pairs_of(_items, _pi, _prd, scan_only)
+			if S438.ON and is_instance_valid(A.mi):     # spike438: a long piece's pass over its neighbours resumes next frame
+				if _pj < 0: _pj = _pi + 1
+				while _pj < _items.size():
+					if (_items[_pj] as Dictionary).x > A.f[0].hi.x + 0.05: break
+					_ppairs += _pair_ij(_items, _pi, _pj, _prd, scan_only)
+					_pj += 1
+					if _pj % 16 == 0 and Time.get_ticks_usec() >= until: return
+				_pj = -1
+			elif is_instance_valid(A.mi): _ppairs += _pairs_of(_items, _pi, _prd, scan_only)
 			_pi += 1
 		_last_pairs = _ppairs
 		_pnudged.merge(_prd)
@@ -159,42 +193,50 @@ static func _pairs_of(items: Array, i: int, nudged: Dictionary, verbose: bool) -
 	for j in range(i + 1, items.size()):
 		var B: Dictionary = items[j]
 		if B.x > A.f[0].hi.x + 0.05: break
-		if not is_instance_valid(B.mi): continue
-		var hit := false
-		for fa in A.f:
-			for fb in B.f:
-				if fa.axis != fb.axis or absf(fa.pos - fb.pos) > TOL: continue
-				if fa.dir != 0 and fb.dir != 0 and fa.dir != fb.dir: continue
-				var ax: int = fa.axis
-				var o1 := (ax + 1) % 3; var o2 := (ax + 2) % 3
-				var ov1 := minf(fa.hi[o1], fb.hi[o1]) - maxf(fa.lo[o1], fb.lo[o1])
-				var ov2 := minf(fa.hi[o2], fb.hi[o2]) - maxf(fa.lo[o2], fb.lo[o2])
-				if ov1 < MIN_OV or ov2 < MIN_OV: continue
-				var a: MeshInstance3D = A.mi; var b: MeshInstance3D = B.mi
-				if _same_look(a, b): continue
-				pairs += 1
-				# the smaller footprint (trim, decal) moves out; ties move B
-				var areaA: float = (fa.hi[o1] - fa.lo[o1]) * (fa.hi[o2] - fa.lo[o2])
-				var areaB: float = (fb.hi[o1] - fb.lo[o1]) * (fb.hi[o2] - fb.lo[o2])
-				var mv: MeshInstance3D = a if areaA < areaB else b
-				var fm: Dictionary = fa if mv == a else fb
-				var fo: Dictionary = fb if mv == a else fa
-				var dir: int = fm.dir if fm.dir != 0 else fo.dir
-				if dir == 0:
-					dir = 1 if ax == 1 else 0
-					if dir == 0 and mv.mesh is QuadMesh:
-						dir = 1 if (mv.global_transform.basis.z[ax] > 0.0) else -1
-				var key := "%d_%d" % [mv.get_instance_id(), ax]
-				var did := false
-				if dir != 0 and not nudged.has(key):
-					nudged[key] = true
-					mv.global_position += Vector3(ax == 0, ax == 1, ax == 2) * float(dir) * NUDGE
-					_shift(mv, items, ax, float(dir) * NUDGE)
-					did = true
-				if verbose:
-					print("[clean106-pair] axis=%s pos=%.3f at=(%.1f,%.1f,%.1f) %s%s | %s%s" % ["xyz"[ax], fa.pos, a.global_position.x, a.global_position.y, a.global_position.z, a.get_path(), " (moved)" if did and mv == a else "", b.get_path(), " (moved)" if did and mv == b else ""])
-				hit = true; break
-			if hit: break
+		pairs += _pair_ij(items, i, j, nudged, verbose)
+	return pairs
+
+## (spike438: the body of _pairs_of for one later piece j, so a long piece's pass can be split over frames)
+static func _pair_ij(items: Array, i: int, j: int, nudged: Dictionary, verbose: bool) -> int:
+	var pairs := 0
+	var A: Dictionary = items[i]
+	var B: Dictionary = items[j]
+	if not is_instance_valid(B.mi): return 0
+	var hit := false
+	for fa in A.f:
+		for fb in B.f:
+			if fa.axis != fb.axis or absf(fa.pos - fb.pos) > TOL: continue
+			if fa.dir != 0 and fb.dir != 0 and fa.dir != fb.dir: continue
+			var ax: int = fa.axis
+			var o1 := (ax + 1) % 3; var o2 := (ax + 2) % 3
+			var ov1 := minf(fa.hi[o1], fb.hi[o1]) - maxf(fa.lo[o1], fb.lo[o1])
+			var ov2 := minf(fa.hi[o2], fb.hi[o2]) - maxf(fa.lo[o2], fb.lo[o2])
+			if ov1 < MIN_OV or ov2 < MIN_OV: continue
+			var a: MeshInstance3D = A.mi; var b: MeshInstance3D = B.mi
+			if _same_look(a, b): continue
+			pairs += 1
+			# the smaller footprint (trim, decal) moves out; ties move B
+			var areaA: float = (fa.hi[o1] - fa.lo[o1]) * (fa.hi[o2] - fa.lo[o2])
+			var areaB: float = (fb.hi[o1] - fb.lo[o1]) * (fb.hi[o2] - fb.lo[o2])
+			var mv: MeshInstance3D = a if areaA < areaB else b
+			var fm: Dictionary = fa if mv == a else fb
+			var fo: Dictionary = fb if mv == a else fa
+			var dir: int = fm.dir if fm.dir != 0 else fo.dir
+			if dir == 0:
+				dir = 1 if ax == 1 else 0
+				if dir == 0 and mv.mesh is QuadMesh:
+					dir = 1 if (mv.global_transform.basis.z[ax] > 0.0) else -1
+			var key := "%d_%d" % [mv.get_instance_id(), ax]
+			var did := false
+			if dir != 0 and not nudged.has(key):
+				nudged[key] = true
+				mv.global_position += Vector3(ax == 0, ax == 1, ax == 2) * float(dir) * NUDGE
+				_shift(mv, items, ax, float(dir) * NUDGE)
+				did = true
+			if verbose:
+				print("[clean106-pair] axis=%s pos=%.3f at=(%.1f,%.1f,%.1f) %s%s | %s%s" % ["xyz"[ax], fa.pos, a.global_position.x, a.global_position.y, a.global_position.z, a.get_path(), " (moved)" if did and mv == a else "", b.get_path(), " (moved)" if did and mv == b else ""])
+			hit = true; break
+		if hit: break
 	return pairs
 
 ## keep the cached faces of a moved piece in step with it
