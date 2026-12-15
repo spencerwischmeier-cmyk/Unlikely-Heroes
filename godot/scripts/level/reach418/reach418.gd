@@ -15,7 +15,8 @@ const SPOTS := {}
 ## GLINT   laid sprockets in side pockets (the depot's back rooms, the terrace's chime perch / wash nook / loft stairs / tea house
 ##         roof, the gardens' upper beds) that the route never shows and that 3 or fewer of 12 walk-ups see (reach418_probe.gd's
 ##         HIDDEN): each gets the washers' own sparkle (collectibles.gd's soft gold motes, fewer and smaller) so the pocket
-##         catches the eye. [host, world spot as placed]; matched to the nearest sprocket within 0.6 m. Not on phones.
+##         catches the eye once he is in it: it only sparkles with Vesk within 10 m (never a marker across the zone).
+##         [host, world spot as placed]; matched to the nearest sprocket within 0.6 m. Not on phones.
 const GLINT := [
 	["DocksAnim", Vector3(111.5, 8.9, 35.8)],   # DocksAnim_19 near 2
 	["MastFX", Vector3(18.1, 18.5, -41.6)],   # MastFX_ledge4b near 0
@@ -71,6 +72,9 @@ const C94 := preload("res://scripts/level/card94/card94.gd")
 static var _gmat: StandardMaterial3D
 static var _gmesh: QuadMesh
 var glints := 0
+const GLINT_NEAR := 10.0     # the sparkle shows only with Vesk this close (a find stays a find, not a trail across the zone)
+var _glint_nodes: Array = []
+var _gt := 0.0
 
 static func apply(L) -> int:
 	var n := 0
@@ -91,6 +95,17 @@ func _ready() -> void:
 	_ball.radius = 0.06
 	if not Device.phone(): get_tree().create_timer(1.0).timeout.connect(_glints)   # (the hosts lay their sprockets during the build)
 
+func _process(dt: float) -> void:
+	_gt -= dt
+	if _gt > 0.0 or _glint_nodes.is_empty() or Game.player == null: return
+	_gt = 0.25
+	var pp: Vector3 = (Game.player as Node3D).global_position
+	for i in range(_glint_nodes.size() - 1, -1, -1):
+		var g = _glint_nodes[i]
+		if not is_instance_valid(g): _glint_nodes.remove_at(i); continue
+		var near: bool = (g as Node3D).global_position.distance_to(pp) < GLINT_NEAR
+		if (g as CPUParticles3D).emitting != near: (g as CPUParticles3D).emitting = near
+
 func _glints() -> void:
 	var L: Node = get_parent()
 	var hosts := {}
@@ -105,7 +120,7 @@ func _glints() -> void:
 			var d: float = (n as Node3D).global_position.distance_to(g[1])
 			if d < bd: bd = d; best = n
 		if best == null or best.has_node("Glint418"): continue
-		best.add_child(_sparkle()); glints += 1
+		var spk := _sparkle(); best.add_child(spk); _glint_nodes.append(spk); glints += 1
 	if OS.get_cmdline_user_args().has("--reach418-debug"): print("[reach418] glints %d of %d" % [glints, GLINT.size()])
 
 func _steps() -> void:
@@ -136,6 +151,7 @@ static func _sparkle() -> CPUParticles3D:
 	sp.direction = Vector3.UP; sp.spread = 180; sp.initial_velocity_min = 0.1; sp.initial_velocity_max = 0.4; sp.gravity = Vector3(0, 0.4, 0)
 	var cr := Curve.new(); cr.add_point(Vector2(0, 0)); cr.add_point(Vector2(0.3, 1)); cr.add_point(Vector2(1, 0)); sp.scale_amount_curve = cr
 	sp.local_coords = false
+	sp.emitting = false     # (on only with Vesk within GLINT_NEAR, see _process)
 	return sp
 
 var _frames := 0

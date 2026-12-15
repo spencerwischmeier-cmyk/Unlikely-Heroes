@@ -10,6 +10,14 @@ extends Node
 ##  3. The Crane Bot's jib (crane_boom.glb, ~150 small pieces under the turret, which cam269 hides only as one whole unit)
 ##     gets the same kind of near dither on its own material copies: as the truss sweeps past right at the lens during the
 ##     track-rail grind it dithers out within JIB_NEAR m instead of crossing the picture (beta 56). Further off: unchanged.
+##  4. Deck drops (beta 57: about 1 s of a dark, low view as Vesk stepped off the Crane Yard's back deck under the boss): with
+##     the lens up on the deck behind him, the boom cuts through the deck's edge as he drops, and camera_rig pulls the lens in to
+##     his back; once the way is clear it waits a 0.25 s clear beat and then comes out on a slow spring, so the lens sat low at
+##     his back for a second after he landed. While falling and for 1.5 s after a drop of 0.9 m+, a boom held under 2.2 m now
+##     comes out at once toward 2.6 m (8/s), only as far as the hard probe allows and only where his chest and head see the
+##     lens. drop_ease(), 1 line in camera_rig.gd. `--body414-dropcases` measures it.
+##  5. The yard's two back posters (OVERTIME IS ITS OWN REWARD, EMPLOYEE OF THE MONTH) are cam293 sign units: hidden through
+##     lens_hide, lettering and all, when they fill the picture (beta 57, the OVERTIME board over the left third before the drop).
 ## Measured and dropped: a shoulder slide while a target sat behind him (covers last ~0.2 s; the slide couldn't arrive in
 ## time and didn't lower them). See /mnt/project-files/manager/body414/report.md.
 
@@ -52,6 +60,84 @@ static func units(L: Node) -> Array:
 		var nm := "lock414:" + str(lock.get("id", ""))
 		out.append({ ms = ms, box = AABB(), name = nm, key = hash(nm) })
 	return out
+
+## the yard's back posters as cam293 sign units (from the area file, after cam293 listed its hint signs)
+const POSTERS := ["OVERTIME IS ITS", "EMPLOYEE OF THE MONTH"]
+static func add_posters(L: Node) -> int:
+	if not ON or L == null: return 0
+	const C293 := preload("res://scripts/level/cam293/cam293.gd")
+	var n := 0
+	for l: Label3D in L.find_children("*", "Label3D", true, false):
+		var hit := false
+		for t in POSTERS: if l.text.begins_with(t): hit = true
+		if not hit: continue
+		var root := l.get_parent()
+		var dup := false
+		for u in C293._signs: if u.get("root") == root: dup = true
+		if dup or root == null or root == L: continue
+		var u := { ms = [], lb = [], box = AABB(), name = "poster414", root = root, off = false }
+		for m in root.find_children("*", "MeshInstance3D", true, false):
+			if (m as MeshInstance3D).mesh == null: continue
+			m.set_meta(&"cam293", true)
+			u.ms.append(m)
+		for c in root.get_children(): if c is Label3D: u.lb.append(c)
+		if not u.ms.is_empty(): C293._signs.append(u); n += 1
+	return n
+
+## ---- deck drops: the boom comes back out at once (camera_rig.gd, after the boom limits, 1 line) ----
+const REL_TO := 2.6              # m: the boom is brought out to this (or what is clear) ...
+const REL_RATE := 8.0            # ... at this rate (camera_rig's own: a 0.25 s clear beat, then a slow spring)
+const REL_SHORT := 2.2           # only when it is held in under this
+const DROP_MIN := 0.9            # a drop: landed this much lower than the last floor
+const DROP_HOLD := 1.5           # s after landing
+const LIP_BOOM := 3.2            # the clear check's cast
+static var _lq := PhysicsShapeQueryParameters3D.new()
+static var _lr := PhysicsRayQueryParameters3D.new()
+static var released := 0.0      # (logger) metres added this frame
+static var _dbg := OS.get_cmdline_user_args().has("--body414-lipdebug")
+static func drop_ease(rig: Node3D, len: float, dt: float) -> float:
+	released = 0.0
+	if not ON or Device.phone(): return len
+	var t = rig.get("target")
+	if t == null or not (t is CharacterBody3D) or t.get("swing_hook") != null: return len
+	var tb := t as CharacterBody3D
+	var now := Time.get_ticks_msec() * 0.001
+	var gnd: bool = tb.get("grounded") == true
+	var gy: float = rig.get_meta(&"b414_gy", tb.global_position.y)
+	if gnd:
+		if tb.global_position.y < gy - DROP_MIN: rig.set_meta(&"b414_drop", now)
+		rig.set_meta(&"b414_gy", tb.global_position.y)
+	var falling := not gnd and tb.velocity.y < -1.0 and tb.global_position.y < gy - 0.3
+	var recent := now - float(rig.get_meta(&"b414_drop", -100.0)) < DROP_HOLD
+	if not (falling or recent) or len >= REL_SHORT: return len
+	# only camera_rig's own wall/sight hold: a later limit (cam331's big bots, cam188, cam220, swing380) stands
+	if absf(len - float(rig.get("_boom_len"))) > 0.05: return len
+	var pn: Node3D = rig.get("pitch_node")
+	var ex = rig.get("_ex")
+	var probe = rig.get("_probe")
+	if pn == null or probe == null or ex == null: return len
+	var space := rig.get_world_3d().direct_space_state
+	_lq.shape = probe; _lq.collision_mask = 1; _lq.exclude = ex
+	_lr.collision_mask = 1; _lr.exclude = ex
+	var from := pn.global_position
+	var dir := pn.global_basis.z
+	var fl := _free_boom(space, from, dir)
+	var to := minf(REL_TO, fl)
+	if to <= len: return len
+	# his chest and head must see the lens where it is going (else camera_rig's hold is right)
+	for hy in [1.0, 1.6]:
+		_lr.from = tb.global_position + Vector3(0, hy, 0); _lr.to = from + dir * to
+		if not space.intersect_ray(_lr).is_empty(): return len
+	var out := lerpf(len, to, 1.0 - exp(-REL_RATE * dt))
+	if _dbg: print("[drop414] len %.2f -> %.2f (clear %.2f) fall %s recent %s" % [len, out, fl, falling, recent])
+	rig.set("_boom_len", out); rig.set("_boom_v", 0.0)      # camera_rig's spring goes on from here
+	released = out - len
+	return out
+
+static func _free_boom(space: PhysicsDirectSpaceState3D, from: Vector3, dir: Vector3) -> float:
+	_lq.transform = Transform3D(Basis(), from); _lq.motion = dir * LIP_BOOM
+	var r := space.cast_motion(_lq)
+	return maxf(LIP_BOOM * (r[0] if r.size() > 0 else 1.0) - 0.1, 0.05)
 
 func _ready() -> void:
 	pc = not Device.phone()
