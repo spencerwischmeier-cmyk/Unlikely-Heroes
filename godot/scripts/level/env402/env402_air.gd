@@ -88,18 +88,47 @@ static func press_sparks(pos: Vector3) -> CPUParticles3D:
 	p.visibility_range_end = 80.0
 	return p
 
-## a steam plume rising from under a deck lip past the railing
-static func plume(pos: Vector3, i: int) -> CPUParticles3D:
-	var p := _base("E402_near_plume_%d" % i, 2.0, false)
+## a steam plume rising from under a deck lip past the railing: a thin column of small wisps, dense at the lip and
+## fading as it climbs, leaning out over the drop with the wind (the inward part of the wind is dropped, so it never
+## drifts back over the deck). `n` = the rim's outward normal.
+static var _wisp_tex: ImageTexture
+static var _wisp_mat: StandardMaterial3D
+
+static func wisp_mat() -> StandardMaterial3D:
+	if _wisp_mat == null:
+		var img := Image.create(32, 64, false, Image.FORMAT_RGBA8)
+		for y in 64:
+			for x in 32:
+				var u := (x - 15.5) / 15.5; var v := (y - 31.5) / 31.5
+				var e := u * u + v * v
+				var brk := 0.7 + 0.3 * sin(v * 9.0 + u * 3.0) * sin(u * 7.0 - v * 4.0)   # ragged inside: reads as a wisp
+				img.set_pixel(x, y, Color(1, 1, 1, clampf((1.0 - e) * 1.6, 0.0, 1.0) * brk))
+		img.generate_mipmaps()
+		_wisp_tex = ImageTexture.create_from_image(img)
+		_wisp_mat = mat(false).duplicate() as StandardMaterial3D
+		_wisp_mat.albedo_texture = _wisp_tex
+	return _wisp_mat
+
+static func plume(pos: Vector3, i: int, n := Vector3.ZERO) -> CPUParticles3D:
+	var p := _base("E402_near_plume_%d" % i, 1.0, false)
+	(p.mesh as QuadMesh).size = Vector2(0.6, 0.95)
+	p.material_override = wisp_mat()
 	p.position = pos
-	p.amount = 9; p.lifetime = 5.5; p.preprocess = 5.0
-	p.randomness = 0.4; p.seed = 4020 + i; p.use_fixed_seed = false
-	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE; p.emission_sphere_radius = 0.5
-	p.direction = Vector3(0, 1, 0); p.spread = 12.0; p.initial_velocity_min = 0.7; p.initial_velocity_max = 1.2
-	p.gravity = _wind() * 0.25 + Vector3(0, 0.12, 0)
-	p.damping_min = 0.05; p.damping_max = 0.15
-	var sc := Curve.new(); sc.max_value = 3.0; sc.add_point(Vector2(0, 0.5)); sc.add_point(Vector2(1, 2.8)); p.scale_amount_curve = sc
-	p.color_ramp = _ramp(Color(0.97, 0.97, 0.98), 0.85, 0.12, 0.55)
+	p.amount = 18; p.lifetime = 3.8; p.preprocess = 4.0
+	p.seed = 4020 + i
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE; p.emission_sphere_radius = 0.22
+	p.direction = (Vector3.UP + n * 0.25).normalized(); p.spread = 7.0
+	p.initial_velocity_min = 1.1; p.initial_velocity_max = 1.7
+	var w := _wind()
+	w -= n * minf(0.0, w.dot(n))
+	p.gravity = w * 0.6 + n * 0.12 + Vector3(0, 0.05, 0)
+	p.damping_min = 0.25; p.damping_max = 0.45
+	p.angle_min = -180.0; p.angle_max = 180.0; p.angular_velocity_min = -25.0; p.angular_velocity_max = 25.0
+	var sc := Curve.new(); sc.max_value = 3.0; sc.add_point(Vector2(0, 0.45)); sc.add_point(Vector2(0.4, 1.0)); sc.add_point(Vector2(1, 1.7)); p.scale_amount_curve = sc
+	var g := Gradient.new(); g.offsets = PackedFloat32Array([0.0, 0.06, 0.35, 1.0])
+	var c := Color(0.97, 0.97, 0.98)
+	g.colors = PackedColorArray([Color(c, 0.0), Color(c, 0.75), Color(c, 0.32), Color(c, 0.0)])
+	p.color_ramp = g
 	p.visibility_range_end = 110.0
 	return p
 
