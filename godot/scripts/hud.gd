@@ -196,7 +196,10 @@ func _ready() -> void:
 	if Game.has_signal("player_hit_from"): Game.player_hit_from.connect(func(p): dmg_arrows.append({ pos = p, t = 0.0 }))
 	Game.zone_entered.connect(_zone_started)
 	Game.zone_cleared.connect(_zone_done)
-	Game.bot_killed.connect(func(_b, _p, _k): if not zone_run.is_empty(): zone_run.kills += 1)
+	Game.bot_killed.connect(func(_b, _p, _k):
+		if zone_run.is_empty(): return
+		zone_run.downs = int(zone_run.get("downs", 0)) + 1     # death407: any bot down (the card shows after any fight)
+		if preload("res://scripts/level/death407/death407.gd").tally_ok(_b): zone_run.kills += 1)   # death407: only Vesk's kills
 	Game.player_hurt.connect(func(_h): if not zone_run.is_empty(): zone_run.hits += 1)
 	combat.nuts_changed.connect(_nuts)
 	combat.hull_changed.connect(_hull)
@@ -314,7 +317,7 @@ func _zone_started(_id: String) -> void:
 
 func _zone_done(_id: String) -> void:
 	if zone_run.is_empty(): return
-	if zone_run.kills > 0:
+	if zone_run.kills > 0 or int(zone_run.get("downs", 0)) > 0:     # death407: a fight with no kills of Vesk's still gets its card
 		res = zone_run.duplicate()
 		res.secs = (Time.get_ticks_msec() - zone_run.start) / 1000.0
 		res.nuts = maxi(0, nuts - int(zone_run.nuts))
@@ -417,7 +420,7 @@ func _process(dt: float) -> void:
 		_kb_hash = kh
 		if obj_raw != "" and not preload("res://scripts/level/truth302/truth302.gd").off: _set_objective(obj_raw, true)
 	hit_t -= dt
-	if cross and A297.ON: cross.modulate.a = move_toward(cross.modulate.a, preload("res://scripts/level/reticle334/reticle334.gd").wall_a() if A297.close else 1.0, dt * 6.0)   # aim297: a wall point blank dims the reticle
+	if cross and A297.ON: cross.modulate.a = move_toward(cross.modulate.a, preload("res://scripts/level/reticle334/reticle334.gd").wall_a() if A297.close or preload("res://scripts/level/target409/target409.gd").covered() else 1.0, dt * 6.0)   # aim297: a wall point blank dims the reticle; target409: so does cover in front of the bot
 	hull_pop = maxf(0.0, hull_pop - dt * 2.2)
 	for i in cell_flash.size(): cell_flash[i] = maxf(0.0, cell_flash[i] - dt * 2.5)
 	wallet_pop = maxf(0.0, wallet_pop - dt * 2.5)
@@ -430,7 +433,7 @@ func _process(dt: float) -> void:
 	boss_hit = maxf(0.0, boss_hit - dt * 4.0)
 	obj_t += dt
 	# sprocket counter rolls up, the gear spins on pickups
-	nut_shown = move_toward(nut_shown, nuts, maxf(1.0, absf(nuts - nut_shown) * 8.0) * dt)
+	nut_shown = move_toward(nut_shown, nuts, maxf(1.0, absf(nuts - nut_shown) * (preload("res://scripts/level/grab400/grab400.gd").HUD_RATE if preload("res://scripts/level/grab400/grab400.gd").ON else 8.0)) * dt)   # grab400: rolls over the flyers' flight
 	gear_spin = maxf(0.0, gear_spin - dt * 1.5)
 	gear_rot += dt * (0.15 + gear_spin * 9.0)
 	nut_gain_t -= dt

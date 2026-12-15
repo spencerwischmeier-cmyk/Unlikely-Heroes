@@ -76,6 +76,7 @@ static func pa_ok() -> bool:
 
 ## crowd._say / liberation._say: a citizen's own line
 static func world_ok(id: String) -> bool:
+	if not preload("res://scripts/level/dodgerctx405/dodgerctx405.gd").world_ok(id): return false   # dodgerctx405: not over Dodger
 	if not ON: return true
 	if (id.begins_with("lib_") or id.contains("_cheer_")) and V176.fight_on(): return not _drop("cheer_fight")
 	var a := area()

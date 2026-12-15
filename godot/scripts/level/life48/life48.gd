@@ -74,8 +74,8 @@ func _plan() -> void:
 	if _flag("--no-life48-people"):
 		# Market: stalls and the lanes between them (terrace x -80..-58, bazaar x -110..-80, y 0)
 		jobs.append(func(): _person("mole", Vector3(-71.0, 0, 41.9), PI, "idle", "stall", 1, 0))
-		jobs.append(func(): _person("goat", Vector3(-104.6, 0, 53.6), 0.0, "idle", "stall", 2, 0))
-		jobs.append(func(): _person("frog", Vector3(-82.9, 0, 44.9), -PI / 2, "idle", "stall", 3, 0))
+		jobs.append(func(): _person("goat", Vector3(-104.6, 0, 53.9 if preload("res://scripts/level/closeup392/closeup392.gd").ON else 53.6), 0.0, "idle", "stall", 2, 0))   # closeup392 fix-back: out of the spice stall's drawn canopy (0.35 m clear)
+		jobs.append(func(): _person("frog", Vector3(-82.9, 0, 45.3 if preload("res://scripts/level/closeup392/closeup392.gd").ON else 44.9), -PI / 2, "idle", "stall", 3, 0))   # closeup392 fix-back: out of the cloth stall's drawn counter (0.4 m clear)
 		jobs.append(func(): _person("bird", Vector3(-89.6, 0, 51.6), 0.0, "idle", "peek", 0, 0))
 		jobs.append(func(): _person("goat", Vector3(-66.8, 0, 36.0), 2.0, "shout", "chat", 2, 0))
 		jobs.append(func(): _person("frog", Vector3(-65.2, 0, 35.4), -1.2, "look", "chat", 1, 0))

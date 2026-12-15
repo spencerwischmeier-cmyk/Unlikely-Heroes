@@ -90,7 +90,7 @@ func _ready() -> void:
 	debug = args.has("--audio-debug")
 	calm = args.has("--calm-music")
 	Game.zone_cleared.connect(_on_zone_cleared)
-	Game.item_unlocked.connect(func(_id): Snd.sting("sting_unlock", -2.0))
+	Game.item_unlocked.connect(func(_id): Snd.sting("sting_unlock", -2.0, preload("res://scripts/level/musicint389/musicint389.gd").fight_sting_duck(9.0)))   # musicint389
 	Game.collectible_found.connect(_on_found)
 	Game.bot_killed.connect(_on_bot_killed)
 	Game.zone_entered.connect(_on_zone_entered)
@@ -344,11 +344,12 @@ func _bots_near(pos: Vector3) -> int:
 func _update_combat(dt: float) -> void:
 	var near := 0 if Game.input_locked else _bots_near(Game.player.global_position)
 	# a big fight pushes the combat track up a little
-	if combat and Snd.tracks.has(Snd.track): Snd.tracks[Snd.track].db = move_toward(Snd.tracks[Snd.track].db, 2.5 if near >= 4 else 1.0, dt * 2.0)
+	if combat and Snd.tracks.has(Snd.track): Snd.tracks[Snd.track].db = move_toward(Snd.tracks[Snd.track].db, preload("res://scripts/level/musicint389/musicint389.gd").fight_db(near, 2.5 if near >= 4 else 1.0), dt * 2.0)   # musicint389
 	if not combat:
 		combat_t = combat_t + dt if near > 0 else 0.0
-		if combat_t > 0.35:
+		if near > 0 and combat_t >= preload("res://scripts/level/fightbeat411/fightbeat411.gd").start_wait():   # fightbeat411: a story fight's beat lands as the bots arrive (was 0.35 s later)
 			combat = true; combat_t = 0.0
+			preload("res://scripts/level/fightbeat411/fightbeat411.gd").start_beat()
 			if alert_cd <= 0.0 and Snd.adaptive:
 				Snd.sting("sting_alert", -4.0, 4.0, 1.0); alert_cd = 25.0
 				Snd.play("zone_alarm", -14.0, 0.0, 1.0)
@@ -358,14 +359,14 @@ func _update_combat(dt: float) -> void:
 			combat = false; combat_t = 0.0
 			var now := Time.get_ticks_msec() / 1000.0
 			# the fight ended because the bots got scrapped (not a zone clear, not running away): a little "phew"
-			if Snd.adaptive and now - last_kill_t < 7.0 and now - last_clear_t > 10.0: Snd.sting("sting_calm", -5.0, 5.0)
+			if Snd.adaptive and now - last_kill_t < 7.0 and now - last_clear_t > 10.0: Snd.sting("sting_calm", -5.0, preload("res://scripts/level/musicint389/musicint389.gd").end_duck(5.0))   # musicint389
 
 ## a secret's cache opening gets its own small discovery sting (sfx/secret_found; `--no-secret-sting`: the old one)
 func _on_found(kind: String, _id: String) -> void:
 	if debug or OS.get_cmdline_user_args().has("--space-debug"): print("[audio] found ", kind, " ", _id, " secret_found=", Snd.has_sound("secret_found"))
 	if kind == "cache": F290.note_cache()
 	if kind == "cache" and Snd.has_sound("secret_found"): F290.sting_ok(); Snd.play("secret_found", -3.0, 0.0, 0.0)
-	elif F290.sting_ok(): Snd.sting("sting_secret", -3.0)   # find290: one sting per 2.5 s
+	elif F290.sting_ok(): Snd.sting("sting_secret", -3.0, preload("res://scripts/level/musicint389/musicint389.gd").fight_sting_duck(9.0))   # find290: one sting per 2.5 s; musicint389
 
 func _on_zone_cleared(id: String) -> void:
 	var kind := ""
@@ -373,7 +374,7 @@ func _on_zone_cleared(id: String) -> void:
 		for z in Game.story.zones:
 			if z.get("id", "") == id: kind = z.get("kind", "")
 	if kind == "boss" or kind == "reach": return
-	Snd.sting("sting_clear", 0.0)
+	Snd.sting("sting_clear", 0.0, preload("res://scripts/level/musicint389/musicint389.gd").end_duck(9.0))   # musicint389: the fight theme resolves under it
 	last_clear_t = Time.get_ticks_msec() / 1000.0
 	combat_t = maxf(combat_t, 3.5)   # let the combat music go soon after
 

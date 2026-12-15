@@ -103,7 +103,7 @@ static func say(who: String, text: String, id := "") -> void:
 func _fight_checks(st) -> void:
 	if not _fuse_done:
 		for b in st.alive:
-			if is_instance_valid(b) and not b.dead and b.get("state") == "fuse" and b.get("plated") != true:
+			if is_instance_valid(b) and not b.dead and ((b.get("state") == "fuse" and b.get("plated") != true) or preload("res://scripts/level/teach415/teach415.gd").roller_close(b)):   # teach415: up as it rolls in, before the ring
 				_fuse_done = true
 				var show := func():
 					var how := HintDev.pick({ kb = "Step out of the ring, or swing first (F): the wrench sends it back at its friends.",

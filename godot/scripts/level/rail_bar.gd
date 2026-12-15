@@ -112,7 +112,7 @@ func _up_limit() -> float:
 ## bar after the level) it is worked out the way the level moves it, so the gate opens and shuts with the lift.
 func lift_pos() -> Vector3:
 	if mv.is_empty() or not mv.powered: return mover.global_position
-	var lp := (mv.a as Vector3).lerp(mv.b, 0.5 - 0.5 * cos(mv.t / mv.period * TAU))
+	var lp := (mv.a as Vector3).lerp(mv.b, preload("res://scripts/level/ridefeel391/ridefeel391.gd").u(mv))   # ridefeel391: the level's own curve
 	return (mover.get_parent() as Node3D).to_global(lp) if mover.get_parent() is Node3D else lp
 
 ## Vesk standing in the bar's line (crossing as it closes): wait, so the collider never springs up inside him

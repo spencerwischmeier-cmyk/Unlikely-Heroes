@@ -28,6 +28,8 @@ const X135 := preload("res://scripts/level/fix135/fix135.gd")
 const ScrapBurst := preload("res://scripts/chars/scrap_burst.gd")
 const Device := preload("res://scripts/device.gd")
 const HitReact := preload("res://scripts/chars/hit_react.gd")
+const F403 := preload("res://scripts/level/flinch403/flinch403.gd")   # flinch403: readable, varied hit reactions
+const D407 := preload("res://scripts/level/death407/death407.gd")   # death407: deaths read as deaths
 const Foes21 := preload("res://scripts/chars/foes21.gd")
 const E122 := preload("res://scripts/chars/enemy122.gd")
 const Rim124 := preload("res://scripts/level/rim124/rim124.gd")   # rim124: soft rim on the bots (`--no-rim124`)
@@ -221,6 +223,7 @@ func damage(amount: float, point: Vector3, dir: Vector3) -> bool:
 	amount = patch_guard(amount, point)
 	Game.bot_hit.emit(self, amount)
 	hp -= amount; flash = 1.0; pop = 1.0; last_hit = amount
+	F403.before(self)   # flinch403
 	var push := dir; push.y = 0
 	if push.length() < 0.01: push = (global_position - point); push.y = 0
 	push = push.normalized()
@@ -230,7 +233,9 @@ func damage(amount: float, point: Vector3, dir: Vector3) -> bool:
 	lean = Vector3(push.z, 0, -push.x) * minf(0.6, 0.25 + amount * 0.12)
 	lean_v = lean * 6.0
 	FX.hit_sparks(point, dir if dir.length() > 0.01 else -push, burst_color.lerp(Color.WHITE, 0.4), 6 + int(amount * 3))
+	var fv0 := flinch_v
 	if not HitReact.off: HitReact.on_hit(self, amount, point, push)
+	F403.on_hit(self, amount, push, fv0)   # flinch403: lean sized to the hit, eased, stacked, varied; light flinch halved
 	if hp <= 0.0:
 		if not X135.off:        # fix135: the killing blow flashed the whole bot white-cream for ~3 frames; it is a short warm flash now
 			flash = 0.3
@@ -272,6 +277,7 @@ func die(self_destruct := false) -> void:
 	remove_from_group("targets"); remove_from_group("bots")
 	collision_layer = 0
 	if cable: _cable_release()
+	D407.on_die(self)     # death407: fuse ring/glow off, the eyes go out
 	var c := center()
 	if not self_destruct and combat:
 		combat.drop_nuts(c, nuts)
