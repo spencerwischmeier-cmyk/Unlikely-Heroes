@@ -1,4 +1,5 @@
 extends CharacterBody3D
+const VH448 := preload("res://scripts/level/vhit448/vhit448.gd")
 const WrenchKit := preload("res://scripts/player/wrench_kit.gd")
 const M330 := preload("res://scripts/level/melee330/melee330.gd")   # melee330 (`--no-melee330`)
 const Fix65 := preload("res://scripts/level/areas/zz_fix65.gd")
@@ -270,6 +271,7 @@ func _ready() -> void:
 	add_child(rope)
 	level = get_parent().get_node_or_null("Level") if get_parent() else null
 	Game.player_hurt.connect(func(_h): hurt_t = 0.35)
+	VH448.setup(self)
 
 ## Vesk's fur: a soft rim sheen and a touch of subsurface so he doesn't read as plastic (--no-fur to compare)
 func _fur(n: Node) -> void:
@@ -1287,6 +1289,7 @@ func _animate(dt: float) -> void:
 	# flinch: rock back away from the hit and flash red for a moment
 	hurt_t = maxf(0.0, hurt_t - dt)
 	var fl := sin(clampf(hurt_t / 0.35, 0.0, 1.0) * PI) * 0.35
+	if VH448.ON: fl = VH448.pitch(self, dt)   # vhit448: tips away from the hit, sized by tier; none while aiming / locked
 	for m in fur_mats: (m as StandardMaterial3D).emission_energy_multiplier = (hurt_t / 0.35) * 1.6
 	flip_t = maxf(0.0, flip_t - dt)
 	if grounded or riding or swing_hook: flip_t = 0.0
@@ -1313,7 +1316,7 @@ func _animate(dt: float) -> void:
 	var slide_tip := 0.2 if apol and apol.ok and sliding else 0.75
 	# vault: tip forward over the wrench and swing the legs out to one side
 	var vk := sin(PI * clampf(vault_t / vault_dur, 0.0, 1.0)) if vault_dur > 0.0 else 0.0
-	body.rotation = Vector3(-fl + flip + acc_lean - slide_vis * slide_tip + vk * 0.35, 0, lean + vk * 0.5)
+	body.rotation = Vector3(-fl + flip + acc_lean - slide_vis * slide_tip + vk * 0.35, 0, lean + vk * 0.5 + (VH448.roll(self) if VH448.ON else 0.0))
 	vis_off *= exp(-12.0 * dt)
 	model.position = vis_off + Vector3(0, -0.1 * slide_vis, 0)
 	# the flip turns about Vesk's middle, not his feet

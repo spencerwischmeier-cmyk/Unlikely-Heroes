@@ -14,6 +14,7 @@ extends RefCounted
 
 const A108 := preload("res://scripts/player/anim108.gd")
 const V278 := preload("res://scripts/level/vesk278/vesk278.gd")
+const VH448 := preload("res://scripts/level/vhit448/vhit448.gd")
 var LIB: String = preload("res://scripts/hero_pick.gd").moves()
 # left-foot-forward phase (0..1 of the loop) of each locomotion clip, so walk <-> run switches keep the stride
 const PHASE := { "run": 0.033, "m/walk": 0.267 }
@@ -173,7 +174,7 @@ func _events(dt: float, speed: float, vy: float, grounded: bool) -> void:
 	# skid through a sharp reversal: lean back into the heels for its duration
 	if ok and p.skid_t > 0.26 and grounded and shot != "m/stop": _shot("m/stop", 0.26, 0.08, 1.6, 0.05)
 	# hit react: a real flinch when standing, the procedural one while moving
-	if p.hurt_t > prev_hurt + 0.1 and ok and grounded and speed < 3.0 and p.melee_t <= 0.0 and p.dash_t <= 0.0:
+	if p.hurt_t > prev_hurt + 0.1 and ok and grounded and speed < 3.0 and p.melee_t <= 0.0 and p.dash_t <= 0.0 and (not VH448.ON or VH448.clip_ok(p)):   # vhit448: no hit clip while aiming / locked
 		_shot("m/hit", 0.55, 0.06, 1.7)
 	prev_hurt = p.hurt_t
 	# take-off stretch (bigger for the jetpack double jump)
@@ -237,6 +238,7 @@ func bones_post(dt: float) -> void:
 	if absf(look_yaw) > 0.005 or absf(look_pitch) > 0.005:
 		_turn("neck", Vector3.UP, look_yaw * 0.4); _turn("head", Vector3.UP, look_yaw * 0.6)
 		_turn("neck", Vector3.RIGHT, -look_pitch * 0.4); _turn("head", Vector3.RIGHT, -look_pitch * 0.6)
+	if VH448.ON: VH448.bones(self, dt)   # vhit448: shoulder twist and dome jolt from a hit
 
 ## rotates a bone about a skeleton-space axis (expressed in the bone's own frame)
 func _turn(b: String, axis: Vector3, ang: float) -> void:
