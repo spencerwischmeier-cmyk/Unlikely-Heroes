@@ -209,9 +209,10 @@ func _event(what: String) -> void:
 ## queue the card for `what` (once ever; at most one of ours waiting; SPACING after the last one shown)
 func _card(what: String) -> void:
 	var key := "t27_" + what
-	if Teach.seen(key) or t < pending_until or t - last_card < SPACING: return
+	var urgent := preload("res://scripts/level/teach415/teach415.gd").urgent(what)   # teach415: the glint card is a warning, not a tip
+	if Teach.seen(key) or t < pending_until or (t - last_card < SPACING and not urgent): return
 	# and not hard on the heels of another teaching moment (the director's own gap in a fight is only 2 s)
-	if Teach.inst != null and float(Teach.inst.t) < float(Teach.inst.on_until) + QUIET: return
+	if Teach.inst != null and float(Teach.inst.t) < float(Teach.inst.on_until) + (2.0 if urgent else QUIET): return
 	var c = Game.combat
 	if c == null or Game.hud == null or not Game.hud.has_method("toast"): return
 	var title := ""
