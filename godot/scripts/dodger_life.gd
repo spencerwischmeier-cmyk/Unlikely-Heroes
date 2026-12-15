@@ -248,7 +248,7 @@ func _goal(dt: float, pl: Node3D, head: Vector3) -> Vector3:
 		var want_l := 0.8 * side
 		if absf(lat_d) < 0.8 and ahead < 14.0:
 			g += right * (want_l - lat_d) * clampf(1.0 - absf(lat_d) / 0.8, 0.0, 1.0)
-	g = _clear_view(g, pl, right)
+	g = _clear_view(preload("res://scripts/level/dodge464/dodge464.gd").clear(self, g), pl, right)   # dodge464: off the lens line to an attacking enemy first
 	# and never right up against the lens
 	if lens != Vector3.INF:
 		var dc := g - lens
