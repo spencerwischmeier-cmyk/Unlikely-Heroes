@@ -116,7 +116,7 @@ func _glints() -> void:
 		var best: Node3D = null; var bd := 0.6
 		for sp in h.sprockets:
 			var n = sp.get("node", sp.get("n"))
-			if not (n is Node3D) or not is_instance_valid(n): continue
+			if not is_instance_valid(n) or not (n is Node3D): continue
 			var d: float = (n as Node3D).global_position.distance_to(g[1])
 			if d < bd: bd = d; best = n
 		if best == null or best.has_node("Glint418"): continue
@@ -129,7 +129,7 @@ func _steps() -> void:
 		if h == null or not ("sprockets" in h): continue
 		for sp in h.sprockets:
 			var nd = sp.get("node", sp.get("n"))
-			if not (nd is Node3D) or not is_instance_valid(nd) or (nd as Node3D).global_position.distance_to(e[1]) > 0.4: continue
+			if not is_instance_valid(nd) or not (nd is Node3D) or (nd as Node3D).global_position.distance_to(e[1]) > 0.4: continue
 			var par := (nd as Node3D).get_parent() as Node3D
 			var ls: Vector3 = par.global_transform.basis.inverse() * (e[2] as Vector3) if par else e[2]
 			(nd as Node3D).position += ls
