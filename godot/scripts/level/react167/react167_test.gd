@@ -15,11 +15,16 @@ func _frames(n: int) -> void:
 	for i in n:
 		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 
+## flake443 (flake277 rules): waits count game time, not wall time, so a loaded machine gets the same game seconds
+var _gt := 0.0
+func _process(dt: float) -> void:
+	_gt += dt
+
 func _until(cond: Callable, secs: float) -> bool:
-	var t0 := Time.get_ticks_msec()
+	var t0 := _gt
 	while not cond.call():
-		if Time.get_ticks_msec() - t0 > secs * 1000.0: return false
-		await get_tree().process_frame
+		if _gt - t0 > secs: return false
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return false
 	return true
 
 func _run() -> void:
@@ -91,11 +96,27 @@ func _run() -> void:
 	# lamps
 	if R._lamps.size() > 0:
 		var l: Dictionary = R._lamps[0]
+		var li := l.light as OmniLight3D
+		var e0 := li.light_energy
 		R._lamps_near(l.pos, 5.0, 1.0)
-		await _frames(6)
-		_check("lamp: stutters (%d)" % s.flickers, s.flickers >= 1 and R._lamp_hot.size() >= 1)
+		await _frames(1)   # flake443: one frame, not six: 6 slow frames under load could outlast the 0.7 s stutter
+		_check("lamp: stutters (%d, %.3f under %.3f)" % [s.flickers, li.light_energy, e0], s.flickers >= 1 and R._lamp_hot.size() >= 1 and li.light_energy < e0 - 0.001)
+		var g0 := _gt; var f0 := Engine.get_process_frames()
 		await _until(func(): return R._lamp_hot.is_empty(), 20.0)
-		_check("lamp: recovers to full light", R._lamp_hot.is_empty() and absf((l.light as OmniLight3D).light_energy - l.base) < 0.001)
+		# flake443: liberation.gd owns the lamps of areas the bots hold (base * 0.45, with sputters at random 3-11 s
+		# intervals while Vesk is near). The stutter must settle back to the owner's level, read on the same frame: the
+		# old check wanted react167's frame-10 base (full power) and failed when a sputter landed between the restore
+		# and the check (beta passes 60 and 62: energy 0.1485 = 2.2 * 0.45 * 0.15).
+		var want := float(l.base); var who := "react167 base"
+		var ln: Node = Game.main.get_node_or_null("Liberation") if Game.main else null
+		if ln:
+			for e in ln.get("lamps"):
+				if e.l == li: want = float(e.base) * float(e.k); who = "liberation (area %s, k %.3f, panic %s)" % [e.area, e.k, ln.get("panic_on")]
+		var en := li.light_energy
+		var ok: bool = R._lamp_hot.is_empty() and absf(en - want) < 0.001
+		if not ok or OS.get_cmdline_user_args().has("--react167-lamp-log"):
+			print("[react167-test]   lamp %s: energy %.4f, %.4f from %s, frame-10 base %.4f, hot %d, waited %.2f s game time / %d frames" % [li.name, en, want, who, l.base, R._lamp_hot.size(), _gt - g0, Engine.get_process_frames() - f0])
+		_check("lamp: recovers to its resting light (%.3f)" % want, ok)
 	else:
 		print("[react167-test] (no street lamps found)")
 	_check("no collision under it", R.find_children("*", "CollisionObject3D", true, false).is_empty())

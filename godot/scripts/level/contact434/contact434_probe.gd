@@ -70,9 +70,15 @@ func _run() -> void:
 	if not await _wait(30): return
 	if not await _game_wait(15.0): return
 	var pl = Game.player
-	for sp in SPOTS:
+	# the level's own spots (layout/spread.gd moves them after the build: the fixed list above stood in mid-air at
+	# Pier C, the terrace, the gardens and the yard); `--contact434-only=` may name any debug spot (gallery, dish, sp_lift...)
+	var S := {}
+	var ds: Dictionary = Game.level.get("debug_spots") if Game.level and Game.level.get("debug_spots") is Dictionary else {}
+	for sp in SPOTS: S[sp] = ds.get(sp, SPOTS[sp])
+	for sp in only: if ds.has(sp) and not S.has(sp): S[sp] = ds[sp]
+	for sp in S:
 		if not only.is_empty() and not only.has(sp): continue
-		await _spot(sp, SPOTS[sp][0], SPOTS[sp][1])
+		await _spot(sp, S[sp][0], S[sp][1])
 	await _disc_test()
 	var f := FileAccess.open(out, FileAccess.WRITE)
 	f.store_string("spot\tthing\tdist\theight\tbelow_off\tbelow_on\tshadow\toffset\tflags\tsx\tsy\tpx_m\timg\tcanvas\n")
