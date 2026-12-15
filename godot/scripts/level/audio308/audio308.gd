@@ -110,6 +110,7 @@ func _process(_dt: float) -> void:
 		players = players.filter(func(p): return is_instance_valid(p) and p.is_inside_tree())
 		for id in parked.keys(): if not is_instance_valid(parked[id]): parked.erase(id)
 		for id in seen.keys(): if not is_instance_id_valid(id): seen.erase(id)
+		if preload("res://scripts/level/reload410/reload410.gd").ON: for id in backs.keys() + own.keys(): if not is_instance_id_valid(id): backs.erase(id); own.erase(id)   # reload410: (lives on the root) the old levels' players go too
 
 ## audio_space's wind-up check (crew roller rivets, hornet aim, Crane Bot moves) looked at every "targets" node each
 ## frame (crates, switches, hazards, relays too: the group is mostly props), reading each one's script path: ~0.3 ms a
