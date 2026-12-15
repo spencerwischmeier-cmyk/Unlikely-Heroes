@@ -137,7 +137,10 @@ static func core(pos: Vector3, scale: float, sk: float) -> float:
 # ---------------------------------------------------------------- fix399b
 ## the radius a ground ring may grow to at `pos` (FX.ring, fx59._ring): RING_GAP short of the lens when the lens is low
 ## and inside its reach
+static var ring_k := 1.0    # light left on the last ring_r ring (1 = full): a capped ring is dimmer too, or it piles on the core
+
 static func ring_r(pos: Vector3, r: float) -> float:
+	ring_k = 1.0
 	if not ONB: return r
 	var cam := _cam()
 	if cam == null: return r
@@ -146,7 +149,9 @@ static func ring_r(pos: Vector3, r: float) -> float:
 	var h := Vector2(c.x - pos.x, c.z - pos.z).length()
 	if h > r + RING_GAP: return r
 	stats.rings_capped += 1
-	return clampf(h - RING_GAP, 0.3, r)
+	var rc := clampf(h - RING_GAP, 0.3, r)
+	ring_k = maxf(0.25, snappedf(rc / maxf(r, 0.01), 0.25))
+	return rc
 
 ## a bot close to the lens: near dither on its own materials (once per material)
 static func bot_near(b: Node) -> void:
