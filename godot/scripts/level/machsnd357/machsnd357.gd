@@ -59,7 +59,11 @@ func _process(dt: float) -> void:
 	_t += dt
 	if not _bound:
 		# the level builds over its first ~10 s (boot299): bind once it is up, then once more for late pieces
-		if _t > 12.0: _bind(); _bound = true
+		if _t > 12.0 and S427.ON and not Device.phone():      # spike427: the census walks the tree a slice a frame
+			if not _walk(): return
+			_bind(); _bound = true
+		elif _t > 12.0:
+			_bind(); _bound = true
 		return
 	if M.is_empty(): return
 	# nearness from Vesk (the camera rides a few metres behind him; the reach below has 6 m of slack)
@@ -185,14 +189,15 @@ func _bind() -> void:
 		_add(b, "lift", seen, Vector3(0, -0.6, 0))
 	if not phone:
 		var loops: Array = []
-		for q in get_tree().root.find_children("*", "AudioStreamPlayer3D", true, false):
+		for q in (_w_aps() if _w_done else get_tree().root.find_children("*", "AudioStreamPlayer3D", true, false)):
 			var ap := q as AudioStreamPlayer3D
 			if (ap.playing or ap.stream_paused) and ap.stream != null and "loop" in ap.stream and ap.stream.loop: loops.append(ap.global_position)
 		# the three dockside cranes (docks_look.gd) share one mesh name, so only the first reads as "DockCrane"
 		var dl := L.get_node_or_null("DocksLook")
 		if dl != null and "cranes" in dl:
 			for c in dl.cranes: if c[0] is Node3D and not _has_loop_near((c[0] as Node3D).global_position, loops): _add(c[0], "crane", seen, Vector3.ZERO)
-		for n in L.find_children("*", "Node3D", true, false):
+		var _all := _w_cands() if _w_done else L.find_children("*", "Node3D", true, false)
+		for n: Node in _all:
 			var kd := kind_of(String(n.name))
 			if kd == "" or _skip(n): continue
 			var p := n.get_parent()
@@ -209,6 +214,61 @@ func _bind() -> void:
 		for e in M: by[e.kind] = int(by.get(e.kind, 0)) + 1
 		print("[machsnd357] bound %d machines %s" % [M.size(), str(by)])
 		for e in M: print("[machsnd357] BIND %s %s %s" % [e.kind, (e.n as Node).get_path(), (e.n as Node3D).global_position.snapped(Vector3.ONE)])
+
+## spike427: what _bind searched for in one frame (every AudioStreamPlayer3D in the tree, every Node3D in the level),
+## gathered by a walk over several frames instead, ~2.5 ms a frame, in the order find_children gives (pre-order).
+## Only the level's Node3Ds with a machine name are kept (the rest fail kind_of() in _bind anyway); _bind then runs as
+## before, in one frame, on these lists (a node gone meanwhile is skipped).
+const S427 := preload("res://scripts/level/spike427/spike427.gd")
+var _w_stack: Array = []      # [instance id, under L]
+var _w_ap: Array = []         # instance ids
+var _w_nd: Array = []         # instance ids
+var _w_started := false
+var _w_done := false
+func _walk() -> bool:
+	if not _w_started:
+		_w_started = true
+		var r := get_tree().root
+		var ch := r.get_children()
+		for k in range(ch.size() - 1, -1, -1): _w_stack.append([ch[k].get_instance_id(), ch[k] == L])
+	var until := Time.get_ticks_usec() + S427.SLICE_US
+	var n := 0
+	while not _w_stack.is_empty():
+		var e: Array = _w_stack.pop_back()
+		var nd = instance_from_id(int(e[0]))
+		if nd == null or not is_instance_valid(nd): continue
+		var node: Node = nd
+		var in_l: bool = e[1]
+		if node is AudioStreamPlayer3D: _w_ap.append(e[0])
+		if in_l and node != L and node is Node3D and kind_of(String(node.name)) != "": _w_nd.append(e[0])
+		var ch := node.get_children()
+		var sub: bool = in_l or node == L
+		for k in range(ch.size() - 1, -1, -1): _w_stack.append([ch[k].get_instance_id(), sub])
+		n += 1
+		if n % 32 == 0 and Time.get_ticks_usec() >= until: return false
+	_w_done = true
+	if S427.CHECK:
+		var a := get_tree().root.find_children("*", "AudioStreamPlayer3D", true, false)
+		var b := L.find_children("*", "Node3D", true, false).filter(func(x): return kind_of(String(x.name)) != "")
+		var lp := func(q): return (q.playing or q.stream_paused) and q.stream != null and "loop" in q.stream and q.stream.loop
+		var la := a.filter(lp); var lb := _w_aps().filter(lp)
+		S427.check("machsnd357 looping players", la == lb, "%d vs %d (of %d / %d players)" % [lb.size(), la.size(), _w_ap.size(), a.size()])
+		S427.check("machsnd357 machines", b == _w_cands(), "%d vs %d" % [_w_nd.size(), b.size()])
+	return true
+
+func _w_aps() -> Array:
+	var out: Array = []
+	for id in _w_ap:
+		var q = instance_from_id(int(id))
+		if q != null and is_instance_valid(q) and (q as Node).is_inside_tree(): out.append(q)
+	return out
+
+func _w_cands() -> Array:
+	var out: Array = []
+	for id in _w_nd:
+		var q = instance_from_id(int(id))
+		if q != null and is_instance_valid(q) and (q as Node).is_inside_tree() and L.is_ancestor_of(q): out.append(q)
+	return out
 
 ## the director's always-on lift loop (attached, and re-made by snd257, on its own schedule): stopped and emptied, kept by
 ## name so the director does not attach a new one

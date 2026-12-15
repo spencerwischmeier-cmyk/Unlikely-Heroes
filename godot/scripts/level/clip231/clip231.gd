@@ -36,14 +36,51 @@ func _citizens() -> Array:
 		for c in n.get_children(): st.append(c)
 	return out
 
+## spike427: _citizens()'s walk over Main (~30,000 nodes, 30 ms, done twice) a slice a frame, in the same order; the
+## second look reuses the list (a citizen not in it was not in `first` either), keeping the ones still in the tree and
+## shown, as the second walk did
+const S427 := preload("res://scripts/level/spike427/spike427.gd")
+var _cw: Array = []          # stack of instance ids
+var _cw_out: Array = []      # citizens' instance ids, in _citizens() order
+var _cw_react: Array = []    # React* props met on the way (for _react_props)
+var _cw_state := 0           # 0 not started, 1 walking, 2 done
+func _cit_walk() -> bool:
+	if _cw_state == 2: return true
+	if _cw_state == 0:
+		_cw_state = 1; _cw = [Game.main.get_instance_id()]
+	var until := Time.get_ticks_usec() + S427.SLICE_US
+	var k := 0
+	while not _cw.is_empty():
+		var nd = instance_from_id(int(_cw.pop_back()))
+		if nd == null or not is_instance_valid(nd): continue
+		var n: Node = nd
+		if n is Node3D and String(n.scene_file_path).get_file().begins_with("cit_"):
+			_cw_out.append(n.get_instance_id())
+		else:
+			if n is Node3D and String(n.name).begins_with("React"): _cw_react.append(n.get_instance_id())
+			for c in n.get_children(): _cw.append(c.get_instance_id())
+		k += 1
+		if k % 32 == 0 and Time.get_ticks_usec() >= until: return false
+	_cw_state = 2
+	return true
+
+func _cit_list() -> Array:
+	var out: Array = []
+	for id in _cw_out:
+		var n = instance_from_id(int(id))
+		if n != null and is_instance_valid(n) and (n as Node).is_inside_tree() and (n as Node3D).is_visible_in_tree(): out.append(n)
+	if S427.CHECK: S427.check("clip231 citizens", out == _citizens(), "%d" % out.size())
+	return out
+
 func _process(dt: float) -> void:
 	t += dt
 	if stage == 0 and t > 8.0:
-		for c in _citizens(): first[c.get_instance_id()] = (c as Node3D).global_position
+		if S427.ON and not _cit_walk(): return      # spike427: the citizens are listed a slice a frame
+		for c in (_cit_list() if S427.ON else _citizens()): first[c.get_instance_id()] = (c as Node3D).global_position
 		stage = 1; t = 0.0
 	elif stage == 1 and t > 3.0:
 		var still: Array = []
-		for c in _citizens():
+		for c in (_cit_list() if S427.ON else _citizens()):
 			var id: int = c.get_instance_id()
 			if first.has(id) and (first[id] as Vector3).distance_to((c as Node3D).global_position) < 0.1: still.append((c as Node3D).global_position)
 		_crates(still)
@@ -100,9 +137,22 @@ func _crates(still: Array) -> void:
 ## check, which doesn't know where the life passes' stallkeepers and loiterers stand: one sits at a docks
 ## citizen's feet all game. Same rule as the crates: one that a still citizen stands in is moved out to 1 m,
 ## home and all (it is decoration: no collision, it goes back home after a knock).
+func _react_list() -> Array:
+	if not S427.ON: return get_tree().root.find_children("React*", "Node3D", true, false)
+	var out: Array = []     # spike427: the ones the citizens' walk met (react44 props sit in the level, never in a citizen)
+	for id in _cw_react:
+		var n = instance_from_id(int(id))
+		if n != null and is_instance_valid(n) and (n as Node).is_inside_tree() and String(n.name).begins_with("React"): out.append(n)
+	out.reverse()           # the walk goes last child first; React props don't nest, so this is find_children's order
+	if S427.CHECK:
+		var old := get_tree().root.find_children("React*", "Node3D", true, false).filter(func(r): return r.get_script() and String(r.get_script().resource_path).ends_with("react/react44.gd"))
+		var now := out.filter(func(r): return r.get_script() and String(r.get_script().resource_path).ends_with("react/react44.gd"))
+		S427.check("clip231 react props", old == now, "%d / %d" % [now.size(), old.size()])
+	return out
+
 func _react_props(still: Array) -> void:
 	var space := get_viewport().world_3d.direct_space_state
-	for r in get_tree().root.find_children("React*", "Node3D", true, false):
+	for r in _react_list():
 		if not (r.get_script() and String(r.get_script().resource_path).ends_with("react/react44.gd")): continue
 		for it in r.items:
 			if not it.has("home") or not (it.get("node") is Node3D) or it.kind == "vend": continue

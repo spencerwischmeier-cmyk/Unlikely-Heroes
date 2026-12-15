@@ -33,3 +33,6 @@ func _exit_tree() -> void:
 	var w := whole.duplicate(); w.sort()
 	print("[perf420] %d frames: script ms/frame median %.2f p90 %.2f p99 %.2f | whole frame median %.1f p90 %.1f p99 %.1f, over 16.7 ms %d (%.0f%%)" % [
 		c.size(), _q(c, 0.5), _q(c, 0.9), _q(c, 0.99), _q(w, 0.5), _q(w, 0.9), _q(w, 0.99), w.filter(func(v): return v > 16.7).size(), 100.0 * w.filter(func(v): return v > 16.7).size() / w.size()])
+	# spike427: frames whose script time is over 8 / 16 / 33 ms, and the worst frame
+	print("[spike427] script ms/frame over 8: %d  over 16: %d  over 33: %d  worst %.1f | whole frame worst %.1f" % [
+		c.filter(func(v): return v > 8.0).size(), c.filter(func(v): return v > 16.0).size(), c.filter(func(v): return v > 33.0).size(), c[-1], w[-1]])

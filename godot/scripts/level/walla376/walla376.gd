@@ -57,15 +57,44 @@ func _exit_tree() -> void:
 	if get_tree().node_added.is_connected(_on_added): get_tree().node_added.disconnect(_on_added)
 	if L376.wanted(): print("[walla376] cost %.1f us/frame over %d frames, %s" % [float(cost_us) / maxf(1.0, frames), frames, stats])
 
-func _find() -> void:
+func _find(walked = null) -> void:
 	if Game.level == null or not is_instance_valid(Game.level): return
 	if crowd == null or not is_instance_valid(crowd): crowd = Game.level.find_child("Crowd", true, false)
 	if panic == null or not is_instance_valid(panic): panic = Game.level.find_child("Panic", true, false)
-	var all: Array = Game.level.find_children("*", "AudioStreamPlayer3D", true, false) + Game.level.find_children("*", "AudioStreamPlayer", true, false)
-	if Game.main:
+	if S427.ON and _searched:      # spike427: the players found by the first search and those added since
+		var all2: Array = []
+		var keep: Array = []
+		var ca: Node = Game.main.get_node_or_null("CrowdAudio") if Game.main else null
+		var asp: Node = Game.main.get_node_or_null("AudioSpace") if Game.main else null
+		for id in _kept:
+			var p = instance_from_id(id)
+			if p == null or not is_instance_valid(p): continue
+			keep.append(id)
+			if not (p as Node).is_inside_tree(): continue
+			if Game.level.is_ancestor_of(p) or (p is AudioStreamPlayer3D and ((ca != null and ca.is_ancestor_of(p)) or (asp != null and asp.is_ancestor_of(p)))): all2.append(p)
+		_kept = keep
+		_add(all2)
+		if S427.CHECK:     # every crowd bed the old search would hand to _add is registered now
+			var old: Array = Game.level.find_children("*", "AudioStreamPlayer3D", true, false) + Game.level.find_children("*", "AudioStreamPlayer", true, false)
+			for nm in ["CrowdAudio", "AudioSpace"]:
+				var o := Game.main.get_node_or_null(nm)
+				if o: old.append_array(o.find_children("*", "AudioStreamPlayer3D", true, false))
+			var miss := 0
+			for p in old:
+				var n := L376.name_of(p.stream)
+				if (n in PANIC_BEDS or n in CALM_BEDS or n in WALLA) and not beds.has(p): miss += 1
+			S427.check("walla376 scan %d" % scans, miss == 0, "%d beds missed" % miss)
+		return
+	var all: Array = walked if walked != null else Game.level.find_children("*", "AudioStreamPlayer3D", true, false) + Game.level.find_children("*", "AudioStreamPlayer", true, false)
+	if Game.main and walked == null:
 		for nm in ["CrowdAudio", "AudioSpace"]:     # the walla; the fish market's stall beds (audio_space.gd)
 			var o := Game.main.get_node_or_null(nm)
 			if o: all.append_array(o.find_children("*", "AudioStreamPlayer3D", true, false))
+	if S427.ON:
+		_searched = true
+		var have := {}
+		for id in _kept: have[id] = true
+		for p in all: if not have.has(p.get_instance_id()): _kept.append(p.get_instance_id())
 	_add(all)
 
 ## register crowd beds among these players (skips known ones)
@@ -95,7 +124,61 @@ func _pooled() -> void:
 var _late: Array = []
 var _ticks := 0
 func _on_added(n: Node) -> void:
-	if n is AudioStreamPlayer3D or n is AudioStreamPlayer: _late.append(n)
+	if n is AudioStreamPlayer3D or n is AudioStreamPlayer:
+		_late.append(n)
+		if S427.ON and scans < 8: _kept.append(n.get_instance_id())
+
+const S427 := preload("res://scripts/level/spike427/spike427.gd")
+var _kept: Array = []        # spike427: instance ids of every player the scans would see (the first search's and the added ones)
+var _searched := false
+## spike427: the first search (~45 ms over the level) walked a slice a frame instead, pre-order like find_children,
+## giving the same list in the same order (the level's 3D players, its plain players, then CrowdAudio's and
+## AudioSpace's 3D players); players added meanwhile are caught by _on_added as before
+var _fw: Array = []          # stack of [instance id, root index]
+var _fw_lists: Array = []    # [level 3D, level plain, CrowdAudio 3D, AudioSpace 3D] (instance ids)
+var _fw_state := 0           # 0 not started, 1 walking, 2 done
+func _fw_begin() -> void:
+	if Game.level == null or not is_instance_valid(Game.level): return
+	_fw_state = 1; _fw_lists = [[], [], [], []]; _fw = []
+	var roots: Array = [Game.level, Game.main.get_node_or_null("CrowdAudio") if Game.main else null, Game.main.get_node_or_null("AudioSpace") if Game.main else null]
+	for i in range(roots.size() - 1, -1, -1):
+		if roots[i] == null: continue
+		var ch: Array = roots[i].get_children()
+		for j in range(ch.size() - 1, -1, -1): _fw.append([ch[j].get_instance_id(), i])
+
+func _fw_more() -> bool:
+	var until := Time.get_ticks_usec() + S427.SLICE_US
+	var k := 0
+	while not _fw.is_empty():
+		var e: Array = _fw.pop_back()
+		var nd = instance_from_id(int(e[0]))
+		if nd == null or not is_instance_valid(nd): continue
+		var n: Node = nd
+		var r: int = e[1]
+		if n is AudioStreamPlayer3D: _fw_lists[0 if r == 0 else r + 1].append(e[0])
+		elif n is AudioStreamPlayer and r == 0: _fw_lists[1].append(e[0])
+		var ch: Array = n.get_children()
+		for j in range(ch.size() - 1, -1, -1): _fw.append([ch[j].get_instance_id(), r])
+		k += 1
+		if k % 32 == 0 and Time.get_ticks_usec() >= until: return false
+	_fw_state = 2
+	return true
+
+func _fw_found() -> Array:
+	var out: Array = []
+	for l in _fw_lists:
+		for id in l:
+			var p = instance_from_id(int(id))
+			if p != null and is_instance_valid(p) and (p as Node).is_inside_tree(): out.append(p)
+	if S427.CHECK:
+		var old: Array = Game.level.find_children("*", "AudioStreamPlayer3D", true, false) + Game.level.find_children("*", "AudioStreamPlayer", true, false)
+		for nm in ["CrowdAudio", "AudioSpace"]:
+			var o := Game.main.get_node_or_null(nm)
+			if o: old.append_array(o.find_children("*", "AudioStreamPlayer3D", true, false))
+		var miss := 0
+		for p in old: if not out.has(p) and not _kept.has(p.get_instance_id()): miss += 1
+		S427.check("walla376 first search", miss == 0 and (out.size() <= old.size()), "%d walked, %d now, %d missed" % [out.size(), old.size(), miss])
+	return out
 
 var cost_us := 0
 var frames := 0
@@ -111,7 +194,9 @@ func _step(dt: float) -> void:
 	scan -= dt
 	if scan <= 0.0 and scans < 8:
 		scans += 1; scan = [2.0, 3.0, 5.0, 10.0, 10.0, 15.0, 15.0, 1e9][scans - 1]
-		_find()
+		if not S427.ON or _searched: _find()
+		elif _fw_state == 0: _fw_begin()       # spike427: the first search a slice a frame
+	if _fw_state == 1 and _fw_more(): _find(_fw_found())
 	if not _late.is_empty() and crowd != null:   # looked at a frame later (their stream is set by then)
 		var l := _late; _late = []; _add(l)
 	_follow()
