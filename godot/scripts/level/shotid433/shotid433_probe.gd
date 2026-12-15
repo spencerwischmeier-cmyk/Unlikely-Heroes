@@ -101,7 +101,7 @@ func _physics_process(dt: float) -> void:
 	c.invuln = 99.0; c.hull = c.max_hull
 	t += dt; st += dt
 	pl.global_position = Vector3(home.x, pl.global_position.y, home.z); pl.velocity = Vector3(0, pl.velocity.y, 0)
-	Game.cam.yaw = face; Game.cam.pitch = -0.08
+	Game.cam.yaw = face; Game.cam.pitch = -0.08 if shots_dir == "" else 0.06
 	_watch()
 	if si < 0 or _step_done():
 		Input.action_release("fire")
@@ -177,11 +177,18 @@ func _watch() -> void:
 	if n != _fired_seen:
 		_fired_seen = n
 		_row("SHOT", [c.current, str(c.level(c.current)), _since_swap(), "", "", ""])
-		if shots_dir != "" and _shot_done != si and steps[si][0] == "fire" and st > 1.5: _shot_want = true
 
+var _shot_flash := 0
 func _process(_dt: float) -> void:
-	if not _shot_want: return
-	_shot_want = false; _shot_done = si
+	# stills: the frame a flash is shown (flashes last ~55 ms, under one 15 fps frame), 1.5 s into a fire state
+	if shots_dir == "" or not started or si < 0 or si >= steps.size() or _shot_done == si: return
+	var feel = Game.combat.feel
+	if feel == null: return
+	var n := int(feel.flashes_shown)
+	var fresh := n != _shot_flash
+	_shot_flash = n
+	if not fresh or steps[si][0] != "fire" or st < 1.5: return
+	_shot_done = si
 	await RenderingServer.frame_post_draw
 	var img := get_viewport().get_texture().get_image()
 	DirAccess.make_dir_recursive_absolute(shots_dir)
