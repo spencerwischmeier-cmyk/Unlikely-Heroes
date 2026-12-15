@@ -955,7 +955,7 @@ const _Foes21 := preload("res://scripts/chars/foes21.gd")
 const _A35 := preload("res://scripts/audio35.gd")
 ## Winding up at Vesk: aiming a shot (combat's turn system), or (foes21, `--no-fuse-warn`) a Scrap Roller's lit fuse.
 func _winding_up(b: Node) -> bool:
-	return combat.is_aiming(b) or (_Foes21.fuse_warn and b.get("state") == "fuse" and b.has_method("_launch")) or preload("res://scripts/level/incoming413/incoming413.gd").in_flight(b)   # incoming413: its shot is still on the way
+	return combat.is_aiming(b) or (_Foes21.fuse_warn and b.get("state") == "fuse" and b.has_method("_launch")) or preload("res://scripts/level/incoming413/incoming413.gd").in_flight(b) or preload("res://scripts/level/chief423/chief423.gd").winding(b)   # incoming413: its shot is still on the way; chief423: the Chief revving
 func _draw_threats() -> void:
 	var st = Game.story if "story" in Game else null
 	var cam := get_viewport().get_camera_3d()
