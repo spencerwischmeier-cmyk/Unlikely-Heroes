@@ -386,6 +386,7 @@ func _physics_process(dt: float) -> void:
 		if jump_buf > 0.0:
 			jump_buf = 0.0; riding = false; rail_cool = 0.45
 			velocity.y = maxf(velocity.y, 0.0) + JUMP; jumps = 1; jump_cut = true; long_jump = false
+			J436.rail_jump(self)   # jet436: this jump puffs the jets even off a climbing rail
 			carry_t = 0.0 if _no_flow else 0.7
 			Snd.play("jump", -4)
 			if not _no_rail_tricks: _rail_trick(wish)
@@ -464,6 +465,7 @@ func _physics_process(dt: float) -> void:
 	coyote -= dt
 	if jump_buf > 0.0:
 		if grounded or coyote > 0.0:
+			J436.coyote_jump(self)   # jet436: the coyote jump just after riding off a rail's end puffs the jets
 			jump_buf = 0.0; grounded = false; coyote = 0.0; jumps = 1; jump_cut = false; jump_age = 0.0
 			sliding = false
 			_swing_cancel()
@@ -1437,6 +1439,7 @@ func _update_weapon(dt: float) -> void:
 
 # ---------- jetpack flames ----------
 const JF425 = preload("res://scripts/level/jetfx425/jetfx425.gd")
+const J436 = preload("res://scripts/level/jet436/jet436.gd")
 func _build_flames() -> void:
 	chest_bone = skel.find_bone("chest")
 	if chest_bone < 0: return
@@ -1497,6 +1500,7 @@ func _update_jets(dt: float) -> void:
 	if dash_t > _prev_dash + 0.05: jet_burst = 1.0
 	if long_jump and not _prev_long: jet_burst = 1.2
 	jet_burst = maxf(jet_burst, JF425.burst(self))   # jetfx425: a brake puff before a hard landing
+	jet_burst = maxf(jet_burst, J436.burst(self))   # jet436: the first jump after a rail exit puffs like a ground jump
 	_prev_jumps = jumps; _prev_dash = dash_t; _prev_long = long_jump
 	jet_burst = maxf(0.0, jet_burst - dt * 3.2)
 	var gliding := not grounded and not riding and swing_hook == null and vy < 0.0 and jumps == 2 and Input.is_action_pressed("jump")
