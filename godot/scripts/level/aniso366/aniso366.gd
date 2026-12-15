@@ -62,15 +62,22 @@ func _added(n: Node) -> void:
 	else: _take.call_deferred(n, Game.level)          # materials set right after add_child (still before the next draw)
 
 static func run(level: Node) -> void:
-	for n in level.find_children("*", "GeometryInstance3D", true, false): _take(n, level)
+	if L454.ON:      # load454: each ancestor's skip test once for the whole pass, not once per piece under it
+		var up := L454.Up.new(_skip_one, level)
+		for n in level.find_children("*", "GeometryInstance3D", true, false):
+			var sk := up.hit(n)
+			if L454.CHECK: L454.check("aniso366 skip", sk == _skip(n, level), str(n.get_path()))
+			_take(n, level, sk)
+	else:
+		for n in level.find_children("*", "GeometryInstance3D", true, false): _take(n, level)
 	if log_on: print("[aniso366] %s" % [counts])
 
 ## save397: the deferred _take, untyped so a node freed in between (a reload) is skipped, not an engine error
 static func _take_later(n, level) -> void:
 	if is_instance_valid(n) and is_instance_valid(level): _take(n, level)
 
-static func _take(n: Node, level: Node) -> void:
-		if not is_instance_valid(n) or not (n is MeshInstance3D or n is MultiMeshInstance3D) or _skip(n, level): return
+static func _take(n: Node, level: Node, skip = null) -> void:
+		if not is_instance_valid(n) or not (n is MeshInstance3D or n is MultiMeshInstance3D) or (_skip(n, level) if skip == null else skip): return
 		var mesh: Mesh = (n as MeshInstance3D).mesh if n is MeshInstance3D else ((n as MultiMeshInstance3D).multimesh.mesh if (n as MultiMeshInstance3D).multimesh else null)
 		var mats: Array = []
 		if n.material_override: mats.append(n.material_override)
@@ -93,6 +100,15 @@ static func leftovers(level: Node) -> Array:
 		if m is ShaderMaterial and m.shader and not seen.has(_k(m.shader)) and m.shader.code.contains("filter_linear_mipmap,"):
 			seen[_k(m.shader)] = true; out.append(str(n.get_path()).right(48))
 	return out
+
+const L454 := preload("res://scripts/level/load454/load454.gd")
+## load454: _skip's test for one node (its walk up is load454's Up)
+static func _skip_one(o: Node) -> bool:
+	if o is CharacterBody3D or o is Label3D: return true
+	var nm := String(o.name)
+	for w in SKIP_NODE:
+		if nm.contains(w): return true
+	return false
 
 static func _skip(n: Node, level: Node) -> bool:
 	var o := n

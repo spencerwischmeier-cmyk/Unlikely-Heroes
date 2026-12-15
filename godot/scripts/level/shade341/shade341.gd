@@ -51,10 +51,14 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	if inst == self: inst = null
 
+static func _is_dodger(c: Node) -> bool:
+	return c.get_script() and String(c.get_script().resource_path).ends_with("systems/dodger.gd") and c.get("drone")
+
 func _find() -> void:
-	for c in get_tree().root.find_children("*", "Node", true, false):
-		if c.get_script() and String(c.get_script().resource_path).ends_with("systems/dodger.gd") and c.get("drone"):
-			drone = c.drone; break
+	drone = preload("res://scripts/level/load454/load454.gd").dodger(get_tree(), _is_dodger)   # load454: Main's own children first
+	if drone == null:
+		for c in get_tree().root.find_children("*", "Node", true, false):
+			if _is_dodger(c): drone = c.drone; break
 	if drone == null: return
 	for l in get_tree().root.find_children("*", "DirectionalLight3D", true, false):
 		if (l as DirectionalLight3D).visible and (l as DirectionalLight3D).shadow_enabled: sun = l; break
