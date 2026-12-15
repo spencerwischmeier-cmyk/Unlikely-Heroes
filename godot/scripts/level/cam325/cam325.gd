@@ -27,6 +27,7 @@ static func mark_awning(mi: MeshInstance3D, shop: String) -> void:
 static func merge_key(mi: MeshInstance3D, m: Material) -> Variant:
 	if not ON or not mi.has_meta(&"cam325_aw"): return m
 	var shop := String(mi.get_meta(&"cam325_aw"))
+	if preload("res://scripts/level/reload410/reload410.gd").ON and _aw.has(shop) and not (_aw[shop].src as Array).is_empty() and not is_instance_valid(_aw[shop].src[0]): _aw.erase(shop)   # reload410: the old level's pieces (Quit to Title) go
 	if not _aw.has(shop): _aw[shop] = { meshes = [], src = [] }
 	_aw[shop].src.append(mi)
 	return "%s|%d" % [shop, m.get_instance_id()]
@@ -63,6 +64,7 @@ static func _awning_units() -> Array:
 static var _back: Array = []
 static var _back_done := false
 static func _arena_back(L: Node) -> Array:
+	if preload("res://scripts/level/reload410/reload410.gd").new_level("cam325", L): _back_done = false; _back.clear()   # reload410: a new level (Quit to Title) lists its own
 	if not _back_done:
 		var host: Node = L.get_node_or_null("ArenaDress")
 		if host == null or host.get_child_count() == 0: return []

@@ -89,6 +89,27 @@ static func fight_sting_duck(old: float) -> float:
 	if inst == null or not is_instance_valid(inst) or not String(Snd.track).begins_with("combat_"): return old
 	return minf(old, END_DUCK)
 
+## Snd._impact: big hits push the music down up to 4-6 dB at once. At a fight's end (one bot or none left near, or a
+## fight-end sting ducking) the final kill's blast lands on top of the clear sting's duck: under a fight theme it dips at
+## most END_IMPACT dB there, so the two never add up to one sudden drop (fix-back, beta pass 56: the plaza fight's end
+## fell 6.8 dB in 0.5 s, a 4 dB blast plus the 3 dB sting duck; Container Row's last kill had no blast)
+const END_IMPACT := 1.5
+static func impact_cap(depth: float) -> float:
+	if inst == null or not is_instance_valid(inst) or not String(Snd.track).begins_with("combat_"): return depth
+	if Snd.sting_t > 0.0 or (Snd.director != null and not bool(Snd.director.combat)): return minf(depth, END_IMPACT)
+	# (the blast comes on the kill's own tick, before the director counts again: count the live bots near now)
+	var pl = Game.player
+	if pl == null or not is_instance_valid(pl): return depth
+	var pp: Vector3 = (pl as Node3D).global_position
+	var n := 0
+	for b in (inst as Node).get_tree().get_nodes_in_group("bots"):
+		if not (b is Node3D) or b.get("dead"): continue
+		var d: Vector3 = (b as Node3D).global_position - pp
+		if absf(d.y) < 14.0 and Vector2(d.x, d.z).length() < 30.0:
+			n += 1
+			if n > 1: return depth
+	return minf(depth, END_IMPACT)
+
 func _input(e: InputEvent) -> void:
 	if e is InputEventMouseMotion and (e as InputEventMouseMotion).relative.length() < 2.0: return
 	if e is InputEventJoypadMotion and absf((e as InputEventJoypadMotion).axis_value) < 0.3: return

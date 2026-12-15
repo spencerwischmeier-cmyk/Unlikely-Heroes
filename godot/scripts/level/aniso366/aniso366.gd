@@ -20,6 +20,12 @@ const SKIP_NODE := ["Player", "Vesk", "Dodger", "Enemy", "Bot", "Crowd", "Citize
 static var ON := not OS.get_cmdline_user_args().has("--no-aniso366")
 static var log_on := OS.get_cmdline_user_args().has("--aniso366-log")
 static var seen := {}
+## reload410: `seen` keyed by instance id (never reused), not the material: as objects it held every material of every
+## level built this session (none freed after Quit to Title; +~1,400 per reload). Shader files stay held as before
+## (their patched code must outlive the level that first used them).
+static func _k(r: Object) -> Variant:
+	if not preload("res://scripts/level/reload410/reload410.gd").ON or (r is Shader and (r as Shader).resource_path != ""): return r
+	return r.get_instance_id()
 static var counts := {"shaders": 0, "samplers": 0, "std": 0}
 const FILES := ["res://scripts/level/arenafloor/arenafloor_ground.gdshader", "res://scripts/level/sharp182/deck_fill.gdshader", "res://scripts/level/sharp182/container_crisp.gdshader"]
 
@@ -74,8 +80,8 @@ static func _take(n: Node, level: Node) -> void:
 				if m == null: m = mesh.surface_get_material(s)
 				if m: mats.append(m)
 		for m in mats:
-			if seen.has(m): continue
-			seen[m] = true
+			if seen.has(_k(m)): continue
+			seen[_k(m)] = true
 			if m is ShaderMaterial and (m as ShaderMaterial).shader: _patch((m as ShaderMaterial).shader)
 			elif m is BaseMaterial3D: _std(m as BaseMaterial3D, n)
 
@@ -84,8 +90,8 @@ static func leftovers(level: Node) -> Array:
 	for n in level.find_children("*", "GeometryInstance3D", true, false):
 		if not (n is MeshInstance3D or n is MultiMeshInstance3D) or _skip(n, level): continue
 		var m = n.material_override
-		if m is ShaderMaterial and m.shader and not seen.has(m.shader) and m.shader.code.contains("filter_linear_mipmap,"):
-			seen[m.shader] = true; out.append(str(n.get_path()).right(48))
+		if m is ShaderMaterial and m.shader and not seen.has(_k(m.shader)) and m.shader.code.contains("filter_linear_mipmap,"):
+			seen[_k(m.shader)] = true; out.append(str(n.get_path()).right(48))
 	return out
 
 static func _skip(n: Node, level: Node) -> bool:
@@ -100,8 +106,8 @@ static func _skip(n: Node, level: Node) -> bool:
 
 ## every non-screen sampler declared `filter_linear_mipmap` (no anisotropy) in this material's shader
 static func _patch(sh: Shader) -> void:
-	if sh == null or seen.has(sh): return
-	seen[sh] = true
+	if sh == null or seen.has(_k(sh)): return
+	seen[_k(sh)] = true
 	var code := sh.code
 	var lines := code.split("\n")
 	var hit := 0

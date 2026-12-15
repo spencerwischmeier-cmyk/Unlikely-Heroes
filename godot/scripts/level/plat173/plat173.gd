@@ -138,6 +138,7 @@ static func find_targets(L: Node3D) -> Array:
 			"mast_lift": k = "grate"
 			"cargo_lift": k = "cargo"
 		out.append({ mi = bi, kind = k, name = "lift_" + (id if id != "" else "causeway"), size = (bi.mesh as BoxMesh).size })
+	if preload("res://scripts/level/reload410/reload410.gd").new_level("plat173", L): _tdone = false; _tcache.clear()   # reload410: a new level (Quit to Title) finds its own ledges
 	if not _tdone:
 		_tdone = true
 		for c in L.get_children():

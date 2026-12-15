@@ -252,8 +252,9 @@ func _props() -> void:
 func _motes() -> void:
 	if _phone: return
 	var spots: Array = []
-	for src in [L64._placed, L68._placed]:
-		if src.has("shaft"): spots.append_array(src["shaft"])
+	for lk in [L64, L68]:
+		if preload("res://scripts/level/reload410/reload410.gd").ON and not (is_instance_valid(lk._root) and L.is_ancestor_of(lk._root)): continue   # reload410: their list is an old level's (they build after this one)
+		if lk._placed.has("shaft"): spots.append_array(lk._placed["shaft"])
 	# where the shafts did not land (they need a shaded gap), drifting dust hangs in the open sunlit air over the yards and docks
 	for nm in ["junkyard", "plaza", "pier_a", "yard_row"]:
 		if L.islands.has(nm):

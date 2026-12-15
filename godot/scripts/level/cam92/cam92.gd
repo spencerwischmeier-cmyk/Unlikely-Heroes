@@ -280,6 +280,7 @@ func fade(dt: float, rig: Node3D, target: Node3D) -> void:
 		_ft = 0.05
 		_hs = 1 - _hs
 		_chk += 1
+		if preload("res://scripts/level/reload410/reload410.gd").new_level("cam92", Game.level): _scan_i = 0; _reg.clear()   # reload410: a new level (Quit to Title) gets its own scan
 		if _scan_i != 2 and on98(): scan()
 		var from: Vector3 = lens if on98() else rig.camera.global_position
 		var to: Vector3 = target.global_position + Vector3(0, 1.0 if _hs == 0 else 1.6, 0)
