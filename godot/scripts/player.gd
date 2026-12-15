@@ -260,6 +260,7 @@ func _ready() -> void:
 		body.add_child(l); jets.append(l)
 	_build_weapons()
 	_build_flames()
+	JF425.setup(self)   # jetfx425: flames fade near the lens
 	rope = MeshInstance3D.new()
 	var rm := CylinderMesh.new(); rm.top_radius = 0.035; rm.bottom_radius = 0.035; rm.height = 1.0
 	rope.mesh = rm
@@ -961,12 +962,13 @@ func _muzzle() -> Vector3:
 	var t := _gun_pose()
 	return t.origin + t.basis.y.normalized() * 0.42
 
+const S430 = preload("res://scripts/level/shake430/shake430.gd")
 var _no_wfeel := OS.get_cmdline_user_args().has("--no-weapon-feel")
 var _dome := HeroPick.dome()
 func _combat(dt: float, wish: Vector3) -> void:
 	if combat == null: return
 	# what's under the crosshair
-	var from: Vector3 = cam.camera.global_position
+	var from: Vector3 = S430.aim_from(cam)     # shake430: from the unshaken lens
 	var dir: Vector3 = cam.aim_dir()
 	var mzl := _muzzle()
 	if A297.ON:   # aim297: aim ray level with the muzzle, shots leave from a clear point when the gun is behind cover
@@ -1205,7 +1207,7 @@ func _pose_gun_arm(dt: float, aiming: bool) -> void:
 	if arm_bones.size() < 3 or arm_bones[0] < 0: return
 	var want := 0.0 if (melee_t > 0.0 or swing_hook or riding) else 1.0
 	want = GP417.want(self, want)   # gunpose417: the blaster stays out on rails
-	arm_hold = lerpf(arm_hold, want, 1.0 - exp(-14.0 * dt))
+	arm_hold = lerpf(arm_hold, want, 1.0 - exp(-GP417.arm_rate(self, arm_hold, want) * dt))   # gunpose417: a shot raises the arm at once
 	if arm_hold < 0.02: return
 	var p := pitch_s * 0.8 + (0.0 if aiming else -0.15)
 	p += W138.arm_pitch()   # weapon138: the spring
@@ -1434,6 +1436,7 @@ func _update_weapon(dt: float) -> void:
 			mat.emission_energy_multiplier = 1.5 + llv * 1.0 + (randf() * 4.0 if llv >= 5 else 0.0)
 
 # ---------- jetpack flames ----------
+const JF425 = preload("res://scripts/level/jetfx425/jetfx425.gd")
 func _build_flames() -> void:
 	chest_bone = skel.find_bone("chest")
 	if chest_bone < 0: return
@@ -1493,6 +1496,7 @@ func _update_jets(dt: float) -> void:
 	if jumps == 2 and _prev_jumps < 2: jet_burst = 1.15
 	if dash_t > _prev_dash + 0.05: jet_burst = 1.0
 	if long_jump and not _prev_long: jet_burst = 1.2
+	jet_burst = maxf(jet_burst, JF425.burst(self))   # jetfx425: a brake puff before a hard landing
 	_prev_jumps = jumps; _prev_dash = dash_t; _prev_long = long_jump
 	jet_burst = maxf(0.0, jet_burst - dt * 3.2)
 	var gliding := not grounded and not riding and swing_hook == null and vy < 0.0 and jumps == 2 and Input.is_action_pressed("jump")
@@ -1505,18 +1509,19 @@ func _update_jets(dt: float) -> void:
 	var tilt_to := 1.05 if dash_t > 0.0 else (0.75 if long_jump and not grounded else 0.0)
 	jet_tilt = lerpf(jet_tilt, tilt_to, 1.0 - exp(-14.0 * dt))
 	for j in jets:
-		j.light_energy = 0.3 + jet_power * (3.0 + randf())
+		j.light_energy = JF425.light(jet_power)   # jetfx425: eases in with the flame
 		# browsers/phones: the two jet lights only switch on while the jets fire (each light is extra work per pixel)
 		if _lite_jets: j.visible = jet_power > 0.05
 	if chest_bone < 0: return
 	var chest := skel.global_transform * skel.get_bone_global_pose(chest_bone)
+	var fw := JF425.width(jet_power, dt)   # jetfx425: the width eases in and out (it popped at 0.04)
 	for i in flames.size():
 		var fl: Dictionary = flames[i]
 		var pv: Node3D = fl.pivot
-		var on := jet_power > 0.04
+		var on := JF425.on(jet_power)
 		var flick := 0.85 + randf() * 0.3
 		var xf: Transform3D = chest * jet_offsets[i]
 		xf.basis = xf.basis.orthonormalized() * Basis(Vector3.RIGHT, jet_tilt)
 		pv.global_transform = xf
-		pv.scale = Vector3(0.6 + jet_power * 0.6, maxf(0.01, jet_power * flick * 1.3), 0.6 + jet_power * 0.6) if on else Vector3.ONE * 0.01
+		pv.scale = Vector3(fw, maxf(0.01, jet_power * flick * 1.3), fw) if on else Vector3.ONE * 0.01
 		(fl.sparks as CPUParticles3D).emitting = jet_power > 0.3

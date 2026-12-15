@@ -350,7 +350,7 @@ func column(pos: Vector3, size := 1.0, height := 26.0, lean := 0.18) -> void:
 	# the big fires are the few lights worth a shadow
 	if HD and not fires.is_empty(): (fires[-1].light as OmniLight3D).shadow_enabled = true
 	smoke(pos + Vector3(0, 0.8 * size, 0), size * 1.2, true)
-	if not HD: return
+	if not HD or preload("res://scripts/level/warn419/warn419.gd").compat(): return   # warn419: fog shaders don't exist on gl_compatibility (engine ERROR, nothing drawn)
 	var fv := FogVolume.new()
 	fv.shape = RenderingServer.FOG_VOLUME_SHAPE_BOX
 	var w := maxf(5.0, height * 0.36) * maxf(0.8, size)
@@ -363,7 +363,7 @@ func column(pos: Vector3, size := 1.0, height := 26.0, lean := 0.18) -> void:
 
 ## a low, sunlit cloud bank drifting below the islands (FogVolume ellipsoid)
 func cloud_bank(pos: Vector3, size: Vector3) -> void:
-	if not HD: return
+	if not HD or preload("res://scripts/level/warn419/warn419.gd").compat(): return   # warn419: as above
 	var fv := FogVolume.new()
 	fv.shape = RenderingServer.FOG_VOLUME_SHAPE_ELLIPSOID
 	fv.size = size; fv.position = pos

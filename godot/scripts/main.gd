@@ -24,6 +24,7 @@ var level: Node3D
 var player: CharacterBody3D
 var cam: Node3D
 
+const S430 = preload("res://scripts/level/shake430/shake430.gd")
 func _ready() -> void:
 	Game.mem_mark("start")
 	_build_environment()
@@ -86,8 +87,9 @@ func _build_environment() -> void:
 	env.ssao_radius = 1.2
 	env.ssao_intensity = 2.0
 	env.ssao_light_affect = 0.15
-	env.ssil_enabled = true
-	env.sdfgi_enabled = true
+	var w419: bool = preload("res://scripts/level/warn419/warn419.gd").compat()   # warn419: Forward+-only effects stay off on gl_compatibility (they draw nothing there; each was an engine WARNING)
+	env.ssil_enabled = not w419
+	env.sdfgi_enabled = true   # (left on: refl378 keys its probe strength off this flag, so it is part of the phone look)
 	env.sdfgi_use_occlusion = true
 	env.sdfgi_energy = 1.25
 	env.sdfgi_bounce_feedback = 0.6
@@ -108,7 +110,7 @@ func _build_environment() -> void:
 	env.fog_depth_curve = 1.6
 	env.fog_aerial_perspective = 0.85
 	env.fog_sky_affect = 0.0
-	env.volumetric_fog_enabled = true
+	env.volumetric_fog_enabled = not w419
 	env.volumetric_fog_density = 0.0014
 	env.volumetric_fog_albedo = Color(1.0, 0.92, 0.82)
 	env.volumetric_fog_anisotropy = 0.7
@@ -215,5 +217,7 @@ func _process(dt: float) -> void:
 		FX.slow_t -= I267.real_dt(dt)
 		if FX.slow_t <= 0.0: Engine.time_scale = 1.0
 	I267.frame_end()
-	if FX.shake_request > 0.0:
-		cam.shake = maxf(cam.shake, FX.shake_request); FX.shake_request = 0.0
+	var s430 := S430.resolve(FX.shake_request)   # shake430: distance and repeat budget (folds in as before when off)
+	if s430 > 0.0:
+		cam.shake = maxf(cam.shake, s430)
+	FX.shake_request = 0.0

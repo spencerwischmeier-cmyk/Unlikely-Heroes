@@ -9,7 +9,7 @@ extends Node
 ##   GONE       a fight call about an enemy that is gone (the Chief is down, no plated roller left alive)
 ##   UNTRUE     "your hull is held together by spite" with the hull refilled; "Combo! Keep it going!" after the chain
 ##              ended; "Grind time!" off the rail; "Incoming bots" / taunts with no bot near
-##   KO         anything but the fall line while the knockout has the screen black
+##   KO         anything but the fall line while the knockout has the screen black; a low-hull line at hull 0 (the knockout pending)
 ##   CP_CUE     chatter starting right on a checkpoint cue (the cue and the SAVED chip get the moment)
 ## Plus small per-category rests (CAT_GAP) so one kind of reaction doesn't fill a fight.
 
@@ -116,6 +116,10 @@ static func hull_low() -> bool:
 	var c = Game.combat
 	return c != null and is_instance_valid(c) and int(c.get("hull")) <= 2
 
+static func hull_out() -> bool:
+	var c = Game.combat
+	return c != null and is_instance_valid(c) and int(c.get("hull")) <= 0
+
 static func combo_on() -> bool:
 	var d = Game.main.get_node_or_null("Dodger") if Game.main else null
 	return d != null and int(d.get("combo")) >= 3 and float(d.get("combo_t")) > 0.0
@@ -135,6 +139,7 @@ static func classify(id: String) -> Array:
 	if lim > 0.0 and age > lim and age < 900.0: f.append("STALE")     # (an event from before the watch began is not judged)
 	if k == "plated" and _bots(45.0, "plated") == 0: f.append("GONE")
 	if k in ["rally", "dazed", "shield", "medic", "fried", "flattened", "chief"] and _bots(60.0, "chief") == 0: f.append("GONE")
+	if k == "low" and hull_out(): f.append("KO")          # (beta 57: the hull is 0, the knockout is about to take the screen)
 	if k == "low" and not hull_low(): f.append("UNTRUE")
 	if k == "combo" and not combo_on(): f.append("UNTRUE")
 	if k == "grind" and not (Game.player != null and is_instance_valid(Game.player) and Game.player.get("riding") == true) and _ago("ride_end") > 1.5: f.append("UNTRUE")     # (read now: the bark comes the frame the ride starts)

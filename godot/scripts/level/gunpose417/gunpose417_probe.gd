@@ -32,6 +32,7 @@ var steps: Array = []
 var si := 0
 var _settle := 0.0
 var sample_t := 0.0
+var every := 0.1   # `--gp417-every=<s>`: time between samples
 var shot_at: Array = []
 # skinning
 var mi: MeshInstance3D
@@ -92,7 +93,9 @@ func _ready() -> void:
 	if rail_at != Vector3.INF: C["grind"] = [[0.0, "rail", "", 0.0], [2.0, "end", "", 0.0]]
 	if rail_at != Vector3.INF: C["grind_fire"] = [[0.0, "rail", "", 0.0], [0.2, "press", "fire", 1.0], [1.8, "release", "fire", 0.0], [2.0, "end", "", 0.0]]
 	var only := ""
-	for a in OS.get_cmdline_user_args(): if a.begins_with("--gp417-only="): only = a.substr(13)
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--gp417-only="): only = a.substr(13)
+		elif a.begins_with("--gp417-every="): every = float(a.substr(14))
 	for r in reps:
 		for k in C: if only == "" or (only.split(",") as Array).has(k): cases.append([k, C[k]])
 	print("[gp417] spot %s hook %s rail %s, %d cases, %d skin verts" % [spot, hook != null, rail_at != Vector3.INF, cases.size(), verts.size()])
@@ -332,7 +335,7 @@ func _physics_process(dt: float) -> void:
 	# measure before this tick's teleports / input (the gun follows on the player's next step)
 	sample_t -= dt
 	if sample_t <= 0.0 and t > 0.05 and not no_measure:
-		sample_t = 0.1
+		sample_t = every
 		_measure()
 	while si < steps.size() and t >= float(steps[si][0]):
 		var s: Array = steps[si]
@@ -395,3 +398,4 @@ func _report() -> void:
 		print("[gp417] %-15s %8.1f  %8.1f %-10s  %8.1f  %8.1f  %s" % [k, b.gap, b.clip, b.part, b.aim, b.pop, ",".join(b.anims.keys())])
 	print("[gp417] swaps %d" % swaps)
 	f.flush()
+

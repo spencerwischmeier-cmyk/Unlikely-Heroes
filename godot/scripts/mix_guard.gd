@@ -51,6 +51,11 @@ func _open() -> void:
 	if now - last_open < sleep_us: OS.delay_usec(sleep_us - (now - last_open))
 	last_open = Time.get_ticks_usec()
 
+## fixquit412: let the mixer lock go now (a thread that needs it is about to be joined: prophitch408's decode on quit,
+## where the frame ended with the lock held and the tree is torn down before this node's own _exit_tree)
+func release() -> void:
+	if locked: AudioServer.unlock(); locked = false
+
 func _exit_tree() -> void:
 	if locked: AudioServer.unlock(); locked = false
 	OS.low_processor_usage_mode_sleep_usec = sleep_us
