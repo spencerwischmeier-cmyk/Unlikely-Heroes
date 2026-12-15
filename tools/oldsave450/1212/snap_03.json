@@ -1,0 +1,48 @@
+{
+	"checkpoint": -1,
+	"collected": {
+		"hint:junk_blaster": true,
+		"junk:lucky_clank": true,
+		"plaza:busker": true,
+		"seen:roller": true,
+		"skyharbor:washer:w1": true,
+		"t302:said:sky_junk_bots_1": true,
+		"t302:said:sky_junk_bots_2": true,
+		"t302:said:sky_junk_found_1": true,
+		"t302:said:sky_junk_found_2": true,
+		"t302:said:sky_junk_found_3": true
+	},
+	"completed": {
+		"skyharbor:dodger_launch": true,
+		"skyharbor:junk_crash": true,
+		"skyharbor:junkyard": true
+	},
+	"level": "skyharbor",
+	"mods": {},
+	"nuts": 0,
+	"unlocked": {
+		"arc_lancer": true,
+		"spark_wrench": true,
+		"spring_coil": true,
+		"torque_grip": true
+	},
+	"weapon": "arc_lancer",
+	"weapons": {
+		"arc_lancer": {
+			"ammo": 0,
+			"xp": 0
+		},
+		"scatter_bloom": {
+			"ammo": 24,
+			"xp": 0
+		},
+		"seeker_hive": {
+			"ammo": 30,
+			"xp": 0
+		},
+		"thump_lobber": {
+			"ammo": 10,
+			"xp": 0
+		}
+	}
+}
