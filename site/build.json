@@ -1,16 +1,16 @@
 {
- "built": "2026-12-15 21:56 UTC",
- "commit": "b04e1e1",
- "pack": "9ff04e86e2+9ff04e86e2",
+ "built": "2026-12-15 23:30 UTC",
+ "commit": "6d0c6e1",
+ "pack": "8a84e80c08+eb258a2341",
  "files": {
-  "game-pc.9ff04e86e2.00.part": 39776021,
-  "game-pc.9ff04e86e2.01.part": 46864411,
-  "game-pc.9ff04e86e2.02.part": 46194115,
-  "game-pc.9ff04e86e2.03.part": 12839062,
-  "game.9ff04e86e2.00.part": 39776021,
-  "game.9ff04e86e2.01.part": 46864411,
-  "game.9ff04e86e2.02.part": 46194115,
-  "game.9ff04e86e2.03.part": 12839062,
+  "game-pc.eb258a2341.00.part": 39074528,
+  "game-pc.eb258a2341.01.part": 40767723,
+  "game-pc.eb258a2341.02.part": 26035501,
+  "game-pc.eb258a2341.03.part": 1252353,
+  "game.8a84e80c08.00.part": 39007378,
+  "game.8a84e80c08.01.part": 39847158,
+  "game.8a84e80c08.02.part": 26043156,
+  "game.8a84e80c08.03.part": 1188832,
   "index.144x144.png": 9583,
   "index.180x180.png": 14024,
   "index.512x512.png": 62520,
@@ -26,7 +26,7 @@
   "index.service.worker.js": 6112,
   "index.wasm": 39514754,
   "inflate.js": 22682,
-  "pack.json": 811,
+  "pack.json": 807,
   "sw.js": 553
  }
 }
