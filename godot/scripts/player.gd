@@ -17,6 +17,7 @@ const H153 := preload("res://scripts/level/trav153/trav153_hook.gd")   # trav153
 const S232 := preload("res://scripts/level/swing232/swing232.gd")   # swing232 (`--no-swing232`): next-hook grace after a release, hook 5 not offered from the station
 const D387 := preload("res://scripts/level/dash387/dash387.gd")   # dash387 (`--no-dash387`): same dash for the same input (landing carry, stairs)
 const S380 := preload("res://scripts/level/swing380/swing380.gd")   # swing380 (`--no-swing380`): body rides the launch deck early in the arc; rope from the drawn hand
+const S463 := preload("res://scripts/level/swing463/swing463.gd")   # swing463 (`--no-swing463`): a route's last hook swings high enough to reach its landing
 const H81 := preload("res://scripts/hook81.gd")   # hook81 (`--no-hook81`): forgiving hook / zipline landings
 const A35 := preload("res://scripts/audio35.gd")   # audio35 (`--no-audio35`)
 const W138 := preload("res://scripts/level/weapon138/weapon138.gd")   # weapon138 (`--no-weapon138`): gun spring layer
@@ -1163,6 +1164,7 @@ func _start_swing(h: Node3D) -> void:
 			var th := -swing_A * cos(PI * k0)
 			var at := h.global_position + swing_dirv * swing_L * sin(th) + Vector3(0, -swing_L * cos(th), 0)
 			if not _no_snap_smooth: vis_off = (vis_off + global_position - at).limit_length(1.6)
+	S463.tune(self, h)   # swing463: a short arc on a route's last hook is raised (up to his own speed) to reach the landing
 
 func _step_swing(dt: float, let_go: bool) -> bool:
 	swing_t += dt
