@@ -229,6 +229,7 @@ func _boom_polish(dt: float, want: float) -> float:
 	if _c92: _ex = _c92.excl(dt, self, _ex_b)       # cam92: small scenery is left out of every cast below
 	_ex = preload("res://scripts/level/chief423/chief423.gd").boom_ex(_ex)       # chief423: the Chief's deck legs don't pull the lens in (they hide)
 	_ex = preload("res://scripts/level/cam444/cam444.gd").boom_ex(self, _ex, want)       # cam444: looking up in a fight, low deck pieces don't pull the lens in (they hide)
+	_ex = preload("res://scripts/level/cam467/cam467.gd").boom_ex(_ex)       # cam467: in the boss arena the scaffold stacks and back-wall boards don't pull the lens in (they hide)
 	_boom_q.shape = _probe
 	_boom_q.transform = Transform3D(Basis(), from)
 	_boom_q.motion = dir * want
