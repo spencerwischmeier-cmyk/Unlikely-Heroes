@@ -462,8 +462,8 @@ func _apply_effects(z: Dictionary, quiet := false) -> void:
 	for i in z.get("unlock_rails", []):
 		Game.level.set_rail_locked(i, false)
 		if not quiet: Snd.play("rail_unlock", -2)
-	for g in z.get("open_gates", []): if Game.level.has_method("open_gate"): Game.level.open_gate(g)
-	for m in z.get("power", []): if Game.level.has_method("power"): Game.level.power(m)
+	for g in z.get("open_gates", []): if Game.level.has_method("open_gate") and not (quiet and preload("res://scripts/level/gate421/gate421.gd").open_quiet(Game.level, g)): Game.level.open_gate(g)   # gate421: no chime/ring on Continue
+	for m in z.get("power", []): if Game.level.has_method("power") and not (quiet and preload("res://scripts/level/gate421/gate421.gd").power_quiet(Game.level, m)): Game.level.power(m)
 	for it in z.get("grants", []): Game.unlock(it)
 	if Game.level.has_method("on_zone_cleared"): Game.level.on_zone_cleared(z.id)
 
