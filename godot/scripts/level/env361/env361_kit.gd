@@ -415,26 +415,42 @@ static func floodlight(B, W: Wall, a: float, b: float) -> void:
 	slab(B, W, "flood_hood", hm, a, b + 0.3, 0.76, 0.05, 0.4, 0.46)
 	quad(B, W, "flood_lens", paint("flood_l", Color(0.16, 0.2, 0.24), 0.2, 0.3), a, b, 0.58, 0.38, 0.765)
 
-## a canvas tarp lashed over a face: pleated sheet (alternating shade per fold), hem and rope ties along the top
+## a canvas tarp lashed over a face: pleated sheet, hem and rope ties along the top.
+## env402 (beta pass 52: the tarps read as flat pale cards): a darker weathered tone, folds that lean in and out in turn
+## (so the sun picks out every other one), a sag between the ties, a ragged hem, a grimy lower band and dark creases.
 static func tarp(B, W: Wall, a: float, b0: float, b1: float, ww: float, col: Color, seed_ := 0) -> void:
 	var rr := RandomNumberGenerator.new(); rr.seed = seed_ + 71
-	var cols := maxi(int(ww / 0.55), 3)
+	var cols := maxi(int(ww / 0.45), 4)
 	var cw: float = ww / cols
+	var worn := col.darkened(0.4).lerp(Color(0.3, 0.27, 0.22), 0.2)
+	var grime := worn.darkened(0.35)
+	var crease := paint("tarp_crease", Color(0.1, 0.09, 0.08), 0.95)
 	for i in cols:
 		var t := (float(i) + 0.5) / cols
 		var aa := a + (t - 0.5) * ww
-		var shade := 0.86 if i % 2 == 0 else 1.06
-		var c := Color(col.r * shade, col.g * shade, col.b * shade)
-		var sag := sin(t * PI) * 0.05
-		var out := 0.06 + (0.035 if i % 2 == 0 else 0.0) + sag
-		slab(B, W, "tarp_" + c.to_html(false), paint("tarp_" + c.to_html(false), c, 0.95), aa, (b0 + b1) * 0.5, cw * 1.02, b1 - b0, out, 0.0)
-	var hem := col.darkened(0.3)
-	slab(B, W, "tarp_hem", paint("tarp_hem", hem, 0.95), a, b0 + 0.05, ww, 0.1, 0.11, 0.0)
-	var rp := paint("tarp_rope", Color(0.72, 0.64, 0.44), 0.9)
-	slab(B, W, "tarp_rope", rp, a, b1 - 0.04, ww, 0.04, 0.12, 0.0)
-	for i in cols + 1:
+		var shade: float = [0.7, 1.0, 0.78, 1.06][i % 4]   # four steps only (each colour is one cached paint)
+		var c := Color(worn.r * shade, worn.g * shade, worn.b * shade)
+		var g := Color(grime.r * shade, grime.g * shade, grime.b * shade)
+		var tie_f := fmod(float(i) + 0.5, 2.0) / 2.0          # ties every two folds: the cloth sags between them
+		var top := b1 - 0.1 * sin(tie_f * PI) - 0.02
+		var bot := b0 + rr.randf_range(0.0, 0.1) + (0.06 if i % 3 == 1 else 0.0)
+		var h := top - bot
+		var lean := -0.26 if i % 2 == 0 else 0.1         # negative kicks the fold's foot out from the face
+		var rot := Basis(W.u, lean)
+		var bs := rot * W.basis(cw * 1.04, 1.0, 0.04)
+		var up := rot * Vector3.UP
+		var T := W.p(aa, top, 0.1 + (0.03 if i % 2 == 0 else 0.0))    # the fold hangs from its top edge
+		var main_h := h * 0.72
+		var low_h := h - main_h
+		B.add("tarp_" + c.to_html(false), K.ubox(), paint("tarp_" + c.to_html(false), c, 0.97), Transform3D(Basis(bs.x, bs.y * main_h, bs.z), T - up * (main_h * 0.5)))
+		B.add("tarp_" + g.to_html(false), K.ubox(), paint("tarp_" + g.to_html(false), g, 0.97), Transform3D(Basis(bs.x, bs.y * low_h, bs.z), T - up * (main_h + low_h * 0.5)))
+		if i > 0:
+			slab(B, W, "tarp_crease", crease, aa - cw * 0.5, (b0 + top) * 0.5, 0.05, top - b0 - 0.08, 0.05, 0.08)
+	var rp := paint("tarp_rope", Color(0.58, 0.5, 0.34), 0.9)
+	slab(B, W, "tarp_rope", rp, a, b1 - 0.03, ww, 0.04, 0.12, 0.02)
+	for i in range(0, cols + 1, 2):
 		var aa := a + (float(i) / cols - 0.5) * ww
-		slab(B, W, "tarp_tie", rp, aa, b1 - 0.22, 0.04, 0.3, 0.04, 0.09)
+		slab(B, W, "tarp_tie", rp, aa, b1 - 0.12, 0.05, 0.2, 0.05, 0.1)
 
 ## a hanging vine: a thin stem with alternating leaves down its length (reads as a trailing strand, not a blob)
 static func vine_drip(B, W: Wall, a: float, b0: float, b1: float, seed_ := 0) -> void:
