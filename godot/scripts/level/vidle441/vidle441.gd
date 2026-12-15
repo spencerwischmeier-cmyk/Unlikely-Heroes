@@ -6,7 +6,7 @@ extends RefCounted
 ##   VARIATION  standing still, something happens every 4-7 s (the first at 4.5-6.5 s): the look-around clip (at most
 ##              once every 25 s), a glance to one side, or a weight shift. Just after a fight (a bot near or aiming in
 ##              the last 20 s) the first one is the catch-your-breath clip.
-##   LOOK       standing still and not aiming or firing, the head turns to: Dodger while a voice line plays (within 16 m),
+##   LOOK       standing still and not aiming or firing, the head turns to: Dodger while he or Vesk has a line (within 16 m),
 ##              a citizen who just called out or waved (within 14 m, 2.5 s), a bot coming in (within 25 m: the old look
 ##              only saw bots within 11 m), else the glance. Aiming keeps the old rule: the head is on the aim point.
 ##   BREATH     a slow chest rise and a weight sway under the idle clip, a little more on a moving deck, so a long stand
@@ -31,6 +31,8 @@ static var _sway := 0.0
 static var _t := 0.0
 static var _eyes := Vector3.INF
 static var _bot: Node3D = null
+static var _hooked := false
+static var _speaker := ""
 
 const FIRST := Vector2(4.5, 6.5)
 const EVERY := Vector2(4.0, 7.0)
@@ -107,8 +109,11 @@ static func idle_target(A, dt: float) -> Vector3:
 	_kind = ""; _eyes = Vector3.INF
 	if not ON or p.aim_hold > 0.0 or Input.is_action_pressed("fire") or not _still(p): return Vector3.INF
 	var head: Vector3 = p.global_position + Vector3(0, 1.6, 0)
-	# Dodger while a line plays
-	if Snd.talking():
+	# Dodger while he (or Vesk, talking to him) has a line: not a citizen's or Grudd's
+	if not _hooked and Snd.has_signal("line_started"):
+		_hooked = true
+		Snd.line_started.connect(func(_id, sp, _tx): _speaker = str(sp).to_lower())
+	if Snd.talking() and _speaker in ["dodger", "vesk"]:
 		var dgn: Node = Game.main.get_node_or_null("Dodger") if Game.main else null
 		var dg = dgn.get("drone") if dgn else null
 		if dg is Node3D and is_instance_valid(dg) and (dg as Node3D).global_position.distance_to(head) < DODGER_R:
