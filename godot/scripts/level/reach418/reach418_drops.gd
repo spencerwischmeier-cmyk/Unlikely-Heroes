@@ -31,6 +31,9 @@ func _ready() -> void:
 	if _f: _f.store_line("tag\tt\tkind\tsx\tsy\tsz\trx\try\trz\tverdict\tend\tguard")
 
 var sweep := OS.get_cmdline_user_args().has("--reach418-dropsweep")
+## drop458: the sweep keeps ~40 cells in the air at once, and debris236 keeps at most 8 loose drops older than 1.5 s (it ages
+## the rest to their fade, p.t = 23.5), so the "p.t > 6 s" cut below judged them mid-air: every "slow(...)" row of the beta
+## sweeps. The sweep now turns that tidy-up off (it measures where drops come to rest); `--r418-keepcap` keeps it.
 var _sw: Array = []      # [zone id, pos, park]
 var _sw_i := -1
 var _sw_wait := 0.0
@@ -75,6 +78,9 @@ func _physics_process(dt: float) -> void:
 
 func _sweep(dt: float, cb) -> void:
 	if _sw_i < 0:
+		if _sw_wait == 0.0 and not OS.get_cmdline_user_args().has("--r418-keepcap"):
+			var d236: Node = Game.level.get_node_or_null("Debris236") if Game.level else null
+			if d236: d236.set_process(false); d236.set_physics_process(false); print("[reach418] sweep: debris236 tidy-up off")
 		_sw_wait += dt
 		if _sw_wait < 3.0: return
 		_sw_i = 0
@@ -99,6 +105,19 @@ func _sweep(dt: float, cb) -> void:
 					if top > -1e8: _sw.append([String(z.id) + ":air", Vector3(x, top + 4.0, zz), far, zy])
 					zz += 3.0
 				x += 3.0
+		# drop458: `--r418-near=x,z;x,z` keeps only samples within 1 m of those spots, `--r418-rep=N` drops each N times
+		var near: Array = []; var rep := 1
+		for ar in OS.get_cmdline_user_args():
+			if ar.begins_with("--r418-near="):
+				for w in ar.substr(12).split(";"): near.append(Vector2(float(w.get_slice(",", 0)), float(w.get_slice(",", 1))))
+			elif ar.begins_with("--r418-rep="): rep = int(ar.substr(11))
+		if not near.is_empty():
+			var keep: Array = []
+			for e in _sw:
+				var q: Vector3 = e[1]
+				if near.any(func(n): return Vector2(q.x, q.z).distance_to(n) < 1.0):
+					for i in rep: keep.append(e)
+			_sw = keep
 		print("[reach418] drop sweep: %d drops over %d zones" % [_sw.size(), zs.size()])
 		return
 	if cb.pickups.size() > 40: return
@@ -192,11 +211,16 @@ func _floor_y(p: Vector3, down := 30.0) -> float:
 	var h := ss.intersect_ray(q)
 	return (h.position as Vector3).y if not h.is_empty() else -1e9
 
+## drop458: the rings were 1 / 2 / 2.5 m in 8 directions, which missed the middle of a 1.2 m alley (beta 63's plaza NOSTAND,
+## a cell behind a stall that reach418's guard, searching every 0.5 m, rightly called reachable); now every 0.5 m, 8-16
+## directions, like the guard. `--r418-coarse` = the old rings.
+var _coarse := OS.get_cmdline_user_args().has("--r418-coarse")
 func _stand_near(ss: PhysicsDirectSpaceState3D, at: Vector3) -> bool:
 	var cap := CapsuleShape3D.new(); cap.radius = 0.4; cap.height = 1.6
-	for ring in [0.0, 1.0, 2.0, 2.5]:
-		for k in (1 if ring == 0.0 else 8):
-			var a := TAU * k / 8.0
+	for ring in ([0.0, 1.0, 2.0, 2.5] if _coarse else [0.0, 0.5, 1.0, 1.5, 2.0, 2.5]):
+		var nk: int = (1 if ring == 0.0 else 8) if _coarse else (1 if ring == 0.0 else int(maxf(8.0, ring * 6.0)))
+		for k in nk:
+			var a := TAU * k / float(nk)
 			var c := at + Vector3(sin(a) * ring, 0, cos(a) * ring)
 			var rq := PhysicsRayQueryParameters3D.create(c + Vector3(0, 1.2, 0), c - Vector3(0, 2.0, 0)); rq.collision_mask = 1; rq.exclude = _ex
 			var h := ss.intersect_ray(rq)
