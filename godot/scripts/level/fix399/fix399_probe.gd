@@ -5,7 +5,8 @@ extends Node
 ## "crate" = a big crate smash. Saves the frame before each blast and FRAMES frames after it as <prefix><case>_<NN>.png
 ## (fix399_scan.py turns them into covered / white fractions). Particle seeds are fixed so on and off runs throw the same.
 const FRAMES := 14
-const CASES := [["kill", 1.5], ["kill", 2.5], ["kill", 4.0], ["crate", 1.5], ["crate", 2.5], ["crate", 4.0]]
+const CASES := [["kill", 1.5], ["kill", 2.5], ["kill", 4.0], ["crate", 1.5], ["crate", 2.5], ["crate", 4.0],
+	["lens", 0.6], ["lens", 0.9], ["fuse", 2.0], ["fuse", 3.0]]   # fix399b: a Plated Roller at the lens / its fuse blast (die(true) + plated smash)
 
 func _f(n: int) -> void:
 	for i in n: await get_tree().process_frame
@@ -69,7 +70,21 @@ func _run() -> void:
 		get_viewport().get_texture().get_image().save_png(tag + "_00.png")
 		var before := {}
 		for c in FX.get_children(): before[c] = true
-		if kind == "kill":
+		var bot: Node3D = null
+		if kind in ["lens", "fuse"]:
+			bot = load("res://scripts/enemy_roller.gd").new(); bot.set("plated", true)
+			add_child(bot); bot.global_position = spot + Vector3(0, -0.2, 0)
+			bot.set_physics_process(false)
+			await _f(12)
+			if kind == "lens":
+				var c399 := preload("res://scripts/level/fix399/fix399.gd")
+				if c399.ONB: c399.bot_near(bot)
+				await _f(2)
+		if kind == "lens": pass
+		elif kind == "fuse":
+			Game.combat_event.emit("plated_smash", bot.global_position)
+			bot.call("die", true)
+		elif kind == "kill":
 			FX.death_burst(spot, 1.0, mats)
 			preload("res://scripts/systems/fx59.gd").big_moment(spot, 1.0, false)
 		else:
@@ -85,6 +100,7 @@ func _run() -> void:
 			await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_png("%s_%02d.png" % [tag, k + 1])
 		print("[f399] case %s done (%d emitters seeded)" % [tag, i])
+		if bot and is_instance_valid(bot): bot.queue_free()
 		await _f(60)
 	print(preload("res://scripts/level/fix399/fix399.gd").report())
 	print("[f399] done")

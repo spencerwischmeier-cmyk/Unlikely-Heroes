@@ -168,6 +168,7 @@ func load_chunk_mat() -> StandardMaterial3D:
 var _ring_mesh: TorusMesh
 var _ring_mats := {}
 func ring(pos: Vector3, color: Color, scale := 1.0) -> void:
+	scale = F399.ring_r(pos, 4.0 * scale) / 4.0   # fix399b: a ground ring stops short of a low lens
 	if _ring_mesh == null:
 		_ring_mesh = TorusMesh.new(); _ring_mesh.inner_radius = 0.9; _ring_mesh.outer_radius = 1.0; _ring_mesh.rings = 32; _ring_mesh.ring_segments = 8
 	var key := color.to_html()
