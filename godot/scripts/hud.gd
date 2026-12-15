@@ -956,7 +956,7 @@ const _Foes21 := preload("res://scripts/chars/foes21.gd")
 const _A35 := preload("res://scripts/audio35.gd")
 ## Winding up at Vesk: aiming a shot (combat's turn system), or (foes21, `--no-fuse-warn`) a Scrap Roller's lit fuse.
 func _winding_up(b: Node) -> bool:
-	return combat.is_aiming(b) or (_Foes21.fuse_warn and b.get("state") == "fuse" and b.has_method("_launch")) or preload("res://scripts/level/incoming413/incoming413.gd").in_flight(b) or preload("res://scripts/level/chief423/chief423.gd").winding(b)   # incoming413: its shot is still on the way; chief423: the Chief revving
+	return combat.is_aiming(b) or (_Foes21.fuse_warn and b.get("state") == "fuse" and b.has_method("_launch")) or preload("res://scripts/level/incoming413/incoming413.gd").in_flight(b) or preload("res://scripts/level/chief423/chief423.gd").winding(b) or preload("res://scripts/level/boss439/boss439.gd").winding(b)   # boss439: the crane's tells; incoming413: its shot is still on the way; chief423: the Chief revving
 func _draw_threats() -> void:
 	var st = Game.story if "story" in Game else null
 	var cam := get_viewport().get_camera_3d()
@@ -964,7 +964,7 @@ func _draw_threats() -> void:
 	var list: Array = st.alive if st != null and is_instance_valid(st) and "alive" in st else []
 	# a bot winding up a shot gets its warning even outside a story fight (skirmishes, side bots)
 	if not no_aim_warn and combat and combat.has_method("is_aiming"):
-		var extra := get_tree().get_nodes_in_group("bots").filter(func(x): return _winding_up(x) and not list.has(x))
+		var extra := (get_tree().get_nodes_in_group("bots") + preload("res://scripts/level/boss439/boss439.gd").extra(get_tree())).filter(func(x): return _winding_up(x) and not list.has(x))   # boss439: the crane too
 		if not extra.is_empty(): list = extra + list
 	if list.is_empty(): return
 	var vs := threats.size
