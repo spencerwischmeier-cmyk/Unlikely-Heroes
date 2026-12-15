@@ -18,7 +18,7 @@ extends RefCounted
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-title416")
 const DIP := 0.22         # s, title -> black
 const REVEAL := 0.45      # s, black -> level
-const HUD_IN := 0.55      # s, HUD alpha 0 -> 1 (starts half way through the reveal)
+const HUD_IN := 0.55      # s, HUD alpha 0 -> 1 when ui125 (which owns the HUD alpha) is not running
 const HUD_AFTER_CUT := 0.35   # s after the intro hands back before the HUD starts to fade in
 const MIN_BLACK := 0.08   # s fully black before the reveal can start
 
@@ -68,9 +68,8 @@ static func _run(m: Node, cont: bool) -> void:
 	var cover := ColorRect.new(); cover.color = Color(0, 0, 0, 1); cover.set_anchors_preset(Control.PRESET_FULL_RECT)
 	cover.mouse_filter = Control.MOUSE_FILTER_IGNORE; cover.modulate.a = 0.0
 	layer.add_child(cover); tree.root.add_child(layer)
-	var hud_root: CanvasItem = null
-	if Game.hud and "root" in Game.hud and Game.hud.root is CanvasItem: hud_root = Game.hud.root
-	if hud_root: hud_root.modulate.a = 0.0
+	var hud_was: bool = Game.hud != null and Game.hud.visible
+	_hud_hide()
 	_log("press %s" % ("continue" if cont else "new"))
 	var t := 0.0
 	while t < DIP:
@@ -93,12 +92,9 @@ static func _run(m: Node, cont: bool) -> void:
 		if ls != null:
 			while is_instance_valid(ls) and not ls.call("covering"): await tree.process_frame
 			_log("handed to the loading screen")
-			if hud_root and is_instance_valid(hud_root): hud_root.modulate.a = 1.0   # (the cutscene hides the HUD; its end fades it in)
 			layer.queue_free(); return
 		if str(m.get("state")) == "title":   # (back on the title: nothing to reveal)
-			layer.queue_free()
-			if hud_root: hud_root.modulate.a = 1.0
-			return
+			layer.queue_free(); return
 		var gone: bool = tr == null or not tr.visible or tr.modulate.a < 0.98
 		if gone and black >= MIN_BLACK: break
 		if black > 4.0: break   # (never hold black past boot299's own cap)
@@ -106,21 +102,41 @@ static func _run(m: Node, cont: bool) -> void:
 	var cut_on: bool = cs2 != null and str(cs2.get("playing")) not in ["", "<null>"]
 	_log("reveal (cutscene %s)" % cut_on)
 	t = 0.0
-	while t < REVEAL + HUD_IN * 0.5:
+	var shown := false
+	while t < REVEAL:
 		await tree.process_frame
 		if not is_instance_valid(layer): return
 		t += m.get_process_delta_time()
 		cover.modulate.a = 1.0 - clampf(t / REVEAL, 0.0, 1.0)
-		if hud_root and is_instance_valid(hud_root) and not cut_on: hud_root.modulate.a = clampf((t - REVEAL * 0.5) / HUD_IN, 0.0, 1.0)
+		if not shown and t >= REVEAL * 0.6 and hud_was: shown = true; _hud_show()
 	layer.queue_free()
-	if hud_root and is_instance_valid(hud_root): _fade_hud(hud_root, 0.0 if cut_on else hud_root.modulate.a)
+	if not shown and hud_was: _hud_show()
 	_log("revealed")
 
-static func _fade_hud(r: CanvasItem, from: float) -> void:
-	if from >= 0.999: r.modulate.a = 1.0; return
-	r.modulate.a = from
+## ui125 owns the HUD root's alpha (it eases it to 1 every frame, to 0 under menus), so the HUD is held hidden and
+## then shown at alpha 0 for ui125 to fade in (its own rate, ~0.17 s), or faded here when ui125 is not running.
+static func _ui125() -> Node:
+	if Game.main == null: return null
+	for c in Game.main.get_children():
+		var sc: Script = c.get_script()
+		if sc and sc.resource_path.ends_with("systems/ui125.gd") and "hud_a" in c: return c
+	return null
+
+static func _hud_hide() -> void:
+	if Game.hud: Game.hud.visible = false
+
+static func _hud_show() -> void:
+	if Game.hud == null: return
+	var cs: Node = Game.main.get_node_or_null("Cutscenes") if Game.main else null
+	if cs and str(cs.get("playing")) not in ["", "<null>"]: return   # (a cutscene shows it when it ends)
+	Game.hud.visible = true
+	var u := _ui125()
+	var r: CanvasItem = Game.hud.root if "root" in Game.hud and Game.hud.root is CanvasItem else null
+	if r == null: return
+	r.modulate.a = 0.0
+	if u: u.set("hud_a", 0.0); return
 	var tw := r.create_tween(); tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-	tw.tween_property(r, "modulate:a", 1.0, HUD_IN * (1.0 - from))
+	tw.tween_property(r, "modulate:a", 1.0, HUD_IN)
 
 static func _loading() -> Node:
 	var cs: Node = Game.main.get_node_or_null("Cutscenes") if Game.main else null
@@ -132,9 +148,7 @@ static func on_cut_done(id: String) -> void:
 	if not ON or id != "intro" or _busy: return
 	var mn: Node = Game.main.get_node_or_null("Menus") if Game.main else null
 	if mn and str(mn.get("state")) == "title": return   # (a Continue: the held intro is let go unplayed)
-	if not (Game.hud and "root" in Game.hud and Game.hud.root is CanvasItem): return
-	var r: CanvasItem = Game.hud.root
-	r.modulate.a = 0.0
-	var tw := r.create_tween(); tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-	tw.tween_interval(HUD_AFTER_CUT); tw.tween_property(r, "modulate:a", 1.0, HUD_IN)
+	if Game.hud == null or not Game.hud.visible: return
+	_hud_hide()
+	Game.get_tree().create_timer(HUD_AFTER_CUT, true, false, true).timeout.connect(_hud_show)
 	_log("intro done: HUD fades in")
