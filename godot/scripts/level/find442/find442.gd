@@ -80,14 +80,15 @@ func _spot(it: Dictionary, p: Vector3, dv: float) -> void:
 	var said := false
 	if ON:
 		var c := Color(1, 0.85, 0.4) if it.kind == "washer" else Color(1, 0.5, 0.75)
-		FX.sparks(p, c, 8, 1.4)
+		FX.sparks(p, c, 14, 2.2)
 		for ch in (it.node as Node3D).get_children():
 			if ch is OmniLight3D:
 				var l := ch as OmniLight3D
 				var e0 := l.light_energy
 				var tw := create_tween()
-				tw.tween_property(l, "light_energy", e0 * 2.6, 0.18)
-				tw.tween_property(l, "light_energy", e0, 0.7)
+				var up := 0.3 if Game.reduce_flash else 0.18     # reduce-flash: a slower swell
+				tw.tween_property(l, "light_energy", e0 * 3.2, up)
+				tw.tween_property(l, "light_energy", e0, 0.8)
 		_look(p)
 		if not str(it.id).begins_with("sec_"): said = _say(dv)   # (a secret's washer has its own chalk hint line)
 	if log_on:
