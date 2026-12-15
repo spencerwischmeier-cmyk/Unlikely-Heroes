@@ -1,8 +1,13 @@
 extends Node
 ## cam467 census (`--cam467-what`, with --enemy-test=boss): every static body in the boss arena rect (shape boxes), its
 ## top over the arena floor, its drawn meshes near it, and whether a cam187 unit box holds it (can hide). Quits.
-const RECT := Rect2(-23, -115, 46, 36)
+var RECT := Rect2(-23, -115, 46, 36)
 var _t := 0.0
+func _ready() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--cam467-what-rect="):          # x,z,w,d
+			var v := a.substr(19).split_floats(",")
+			RECT = Rect2(v[0], v[1], v[2], v[3])
 func _process(dt: float) -> void:
 	_t += dt
 	if _t < 8.0: return

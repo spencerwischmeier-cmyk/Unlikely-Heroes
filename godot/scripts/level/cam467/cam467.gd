@@ -8,7 +8,9 @@ extends Node
 ##           the four 9 m posts were not (cam220 skips instances over 8 m), so a lens inside one would have kept the posts.
 ##           Each tower's remaining instances become one more unit (cam187's persistent list, as cam444 does).
 ##  - PILE   the 1.6 m outbound pallet pile by the back wall (S30Outbound, a cam220 unit): the drop off its west end held
-##           the lens 0.5 m behind him for 1.6 s once the boards were passed.
+##           the lens 0.5 m behind him for 1.6 s once the boards were passed. Kept after 3 paired headless runs: edge 24
+##           (1.6 s) in every run without it, 0.02 s at most with it; 55-case total 3.23 s mean with, 5.52 s without
+##           (`--cam467-nopile`, dev).
 ##  - BOARD  the raised OVERTIME / EMPLOYEE poster boards on the back wall (body414 made them cam293 sign units, lettering
 ##           included), which left the lens 0.7-1.4 m behind Vesk's back for ~1.5-1.9 s after the two low back-wall steps.
 ## These colliders are left out of the boom's casts while Vesk is in the arena rect with the boss there; a piece the lens
@@ -17,6 +19,13 @@ extends Node
 const Device := preload("res://scripts/device.gd")
 const C444 := preload("res://scripts/level/cam444/cam444.gd")
 const RECT := Rect2(-23, -115, 46, 36)
+## beta pass 66: the fight floor itself (L.islands.arena, z -154 .. -120, grown 2 m). Here a tower is 7.5 m+ (the gate
+## arch's 6 m posts stay in the cast) and STACK is a ~2.4 m square, ~1.6 m tall pallet stack on the floor (four of them,
+## cam220 units): with a stack between the pivot and the lens, the boom fell to 0.1-0.3 m behind Vesk's head during the
+## rivet spray tell (frames 347-355), the picture went to the floor and the stack, and Vesk left the frame.
+const FLOOR := Rect2(-24, -156, 48, 38)
+static var PILE: bool = not OS.get_cmdline_user_args().has("--cam467-nopile")
+static var STACKS: bool = not OS.get_cmdline_user_args().has("--cam467-nostacks")
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-cam467") and not Device.phone()
 static var BOARDS: bool = not OS.get_cmdline_user_args().has("--cam467-noboards")
 static var inst: Node = null
@@ -57,11 +66,13 @@ func _find() -> void:
 		for ab in C444._shape_boxes(sb):
 			var a: AABB = ab
 			var c := a.get_center()
-			if not RECT.has_point(Vector2(c.x, c.z)): continue
+			var gate := RECT.has_point(Vector2(c.x, c.z))
+			if not gate and not FLOOR.has_point(Vector2(c.x, c.z)): continue
 			var foot := maxf(a.size.x, a.size.z)
 			var kind := ""
-			if foot <= 2.0 and a.size.y >= 6.0: kind = "tower"
-			elif String(sb.name) == "S30Outbound": kind = "pile"          # the outbound pallet pile by the back wall (a cam220 unit)
+			if foot <= 2.0 and a.size.y >= (6.0 if gate else 7.5): kind = "tower"
+			elif not gate and STACKS and minf(a.size.x, a.size.z) >= 1.8 and foot <= 3.0 and a.position.y <= 0.2 and a.size.y >= 1.2 and a.size.y <= 2.0: kind = "stack"
+			elif PILE and String(sb.name) == "S30Outbound": kind = "pile"          # the outbound pallet pile by the back wall (a cam220 unit)
 			elif BOARDS and minf(a.size.x, a.size.z) <= 0.3 and foot <= 4.0 and a.position.y >= 0.5 and a.size.y <= 3.0: kind = "board"
 			if kind == "": continue
 			bodies.append([sb.get_rid(), a, kind])
@@ -95,7 +106,8 @@ static func boom_ex(ex: Array[RID]) -> Array[RID]:
 	var pl: Node3D = Game.player
 	if pl == null: return ex
 	var p := pl.global_position
-	if not RECT.has_point(Vector2(p.x, p.z)) or inst.get_tree().get_first_node_in_group(&"boss") == null: return ex
+	var q := Vector2(p.x, p.z)
+	if not (RECT.has_point(q) or FLOOR.has_point(q)) or inst.get_tree().get_first_node_in_group(&"boss") == null: return ex
 	var f := Engine.get_process_frames()
 	if f - inst._bx_f < 6 and inst._bx_src == ex: return inst._bx
 	inst._bx_f = f; inst._bx_src = ex
