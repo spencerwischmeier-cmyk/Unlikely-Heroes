@@ -383,6 +383,7 @@ func _apply() -> void:
 	var ssr := false
 	for k in MOODS: if MOODS[k].get("ssr", false) and weight[k] > 0.5: ssr = true
 	if not preload("res://scripts/pc_settings.gd").ssr_allowed: ssr = false   # settings: REFLECTIONS off
+	if preload("res://scripts/level/warn419/warn419.gd").compat(): ssr = false   # warn419: SSR is Forward+ only (engine WARNING on gl_compatibility, nothing drawn)
 	if env.ssr_enabled != ssr:
 		env.ssr_enabled = ssr
 		env.ssr_max_steps = 48; env.ssr_fade_in = 0.15; env.ssr_fade_out = 2.0; env.ssr_depth_tolerance = 0.3

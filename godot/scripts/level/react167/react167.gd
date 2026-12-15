@@ -71,7 +71,7 @@ func _physics_process(_dt: float) -> void:
 	_frames += 1
 	if _frames == 10:
 		_find_lamps()
-		_wind_ok = RenderingServer.global_shader_parameter_get_list().has(StringName(WIND))
+		_wind_ok = preload("res://scripts/level/snd148/snd148.gd")._reg if preload("res://scripts/level/warn419/warn419.gd").ON else RenderingServer.global_shader_parameter_get_list().has(StringName(WIND))   # warn419: the list call is editor-only
 		stats.ready = true
 		if _log: print("[react167] ", stats)
 	if _frames % 30 == 0 and _koi_src == null and _frames < 2400: _find_koi()
