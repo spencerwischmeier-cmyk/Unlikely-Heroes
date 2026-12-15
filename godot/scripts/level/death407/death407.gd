@@ -49,7 +49,7 @@ static func on_die(bot: Node) -> void:
 		if mat == null: continue
 		var en := maxf(1.0, float(e.get("energy", 4.0)))
 		mat.emission_energy_multiplier = en * 0.15
-		tw.tween_property(mat, "emission_energy_multiplier", en * 0.7, 0.05).set_delay(0.04)
+		tw.tween_property(mat, "emission_energy_multiplier", preload("res://scripts/level/a11y440/a11y440.gd").death_flick(en * 0.7, en * 0.15), 0.05).set_delay(0.04)   # a11y440: reduced flashing, no flick up
 		tw.tween_property(mat, "emission_energy_multiplier", 0.15, 0.07).set_delay(0.09)
 
 ## The topple tween's rotation (hit_react.death): returns false to leave the old one.
@@ -64,7 +64,7 @@ static func topple(tw: Tween, m: Node3D, r0: Vector3, axis: Vector3, dur: float)
 ## stutter thins out and dims: on ~60% at the start, ~15% by 2.5 s and dark from 3 s, so the machine visibly dies.
 static func crane_eye(k: float, t: float) -> float:
 	if k >= 3.0: return 0.0
-	return lerpf(8.0, 1.5, clampf(k / 3.0, 0.0, 1.0)) if sin(t * 22.0) > -0.3 + k * 0.45 else 0.0
+	return lerpf(8.0, 1.5, clampf(k / 3.0, 0.0, 1.0)) if sin(t * preload("res://scripts/level/a11y440/a11y440.gd").eye_w(22.0)) > -0.3 + k * 0.45 else 0.0   # a11y440: reduced flashing pulses slowly
 
 static func drop_k() -> float:
 	return 12.0 if ON else 5.0

@@ -402,6 +402,7 @@ func _chief_say(b: Node3D, kind: String) -> void:
 	chief_voice.volume_db = 2.0 + preload("res://scripts/level/vo282/vo282.gd").of(chief_voice.stream); chief_voice.pitch_scale = randf_range(0.97, 1.03)
 	chief_voice.global_position = b.center() + Vector3(0, 1.0, 0)
 	chief_voice.play()
+	preload("res://scripts/level/a11y440/a11y440.gd").chief_sub(chief_voice.stream.resource_path.get_file().get_basename(), chief_voice.global_position)   # a11y440: its subtitle
 	if debug: print("[audio-space] chief says ", chief_voice.stream.resource_path.get_file())
 
 # ------------------------------------------------------------------ docks

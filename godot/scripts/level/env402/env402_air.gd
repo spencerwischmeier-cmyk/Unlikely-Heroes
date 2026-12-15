@@ -185,4 +185,4 @@ func _physics_process(dt: float) -> void:
 		_t += dt
 		var ph := fmod(_t, 1.6)
 		var on := (ph < 0.18) or (ph > 0.36 and ph < 0.54)
-		K2.beacon_mat().emission_energy_multiplier = 4.0 if on else 0.6
+		preload("res://scripts/level/a11y440/a11y440.gd").lamp(K2.beacon_mat(), 4.0 if on else 0.6)   # a11y440: reduced flashing eases it
