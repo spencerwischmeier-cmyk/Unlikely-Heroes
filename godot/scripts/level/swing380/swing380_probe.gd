@@ -116,7 +116,7 @@ func _attempt(pl, c: Array, variant: String, jp: float, jy: float) -> Dictionary
 		pl.global_position = sp; pl.velocity = Vector3.ZERO; Game.cam.yaw = yaw + cam_off
 		await get_tree().physics_frame
 	var r := {variant = variant, ok = false, swings = 0, flips = 0, rope_clip = 0, rope_gap = 0.0, body_clip = 0, swing_frames = 0,
-		lens_jump = 0, lens_snap = 0, dv = [], gain = [], prompt_bad = 0, end = Vector3.ZERO, why = "", clip_at = "", rope_at = "", jump_at = ""}
+		lens_jump = 0, lens_snap = 0, unseen = 0, dv = [], gain = [], prompt_bad = 0, end = Vector3.ZERO, why = "", clip_at = "", rope_at = "", jump_at = ""}
 	var t := 0.0; var last_press := -1.0; var swings := 0; var jumped := false; var dashed := false
 	var fall_y: float = start.y - 25.0
 	var ever_target := false; var rel_t := -1.0; var in_swing := false
@@ -220,6 +220,10 @@ func _attempt(pl, c: Array, variant: String, jp: float, jy: float) -> Dictionary
 					var bx: AABB = mi.global_transform * mi.get_aabb()
 					if bx.size.length() < 40.0 and bx.grow(1.2).has_point(lens): near.append("%s %s" % [L.get_path_to(mi), bx.size.snapped(Vector3(.1,.1,.1))])
 				print("   [sight] k=%.2f lens=%s %s fwd=%s near=%s" % [pl.swing_t / 1.05, lens, _what_ray(lens, pl.global_position + Vector3(0, 1.0, 0), pl), _what_ray(lens, lens + fw * 3.0, pl), str(near.slice(0, 12))])
+			# unseen: swing frames where his chest is outside the picture or behind something (swing471)
+			if pl.swing_hook != null:
+				var chest: Vector3 = pl.global_position + Vector3(0, 1.0, 0) + (pl.vis_off as Vector3)
+				if not cam.is_position_in_frustum(chest) or _ray(lens, chest, [pl.get_rid()]): r.unseen += 1
 			if watch > 0.0:
 				var mv: Vector3 = (lens - prev_lens) - (pl.global_position - prev_pos)
 				if mv.length() > 0.45:
@@ -266,11 +270,11 @@ func _run() -> void:
 	pl.set_physics_process(true)
 	print("[s380] hooks in level: %d" % L.hooks.size())
 	var cases := _cases()
-	var T := {n = 0, ok = 0, flips = 0, rope_clip = 0, swing_frames = 0, body_clip = 0, lens_jump = 0, lens_snap = 0, prompt_bad = 0, rope_gap_max = 0.0, dv_max = 0.0, dv_sum = 0.0, dv_n = 0, gain_max = 0.0}
+	var T := {n = 0, ok = 0, flips = 0, rope_clip = 0, swing_frames = 0, body_clip = 0, lens_jump = 0, lens_snap = 0, unseen = 0, prompt_bad = 0, rope_gap_max = 0.0, dv_max = 0.0, dv_sum = 0.0, dv_n = 0, gain_max = 0.0}
 	for k in cases.keys():
 		if only_case != "" and k != only_case: continue
 		var c: Array = cases[k]
-		var C := {n = 0, ok = 0, flips = 0, rope_clip = 0, swing_frames = 0, body_clip = 0, lens_jump = 0, lens_snap = 0, prompt_bad = 0}
+		var C := {n = 0, ok = 0, flips = 0, rope_clip = 0, swing_frames = 0, body_clip = 0, lens_jump = 0, lens_snap = 0, unseen = 0, prompt_bad = 0}
 		var lands := {}
 		for v in VARIANTS:
 			if _arg("--swing380-variant", "") != "" and v != _arg("--swing380-variant", ""): continue
@@ -278,7 +282,7 @@ func _run() -> void:
 				var r: Dictionary = await _attempt(pl, c, v, JIT_PRESS[rep % 3], JIT_YAW[rep % 3])
 				C.n += 1; T.n += 1
 				if r.ok: C.ok += 1; T.ok += 1
-				for m in ["flips", "rope_clip", "swing_frames", "body_clip", "lens_jump", "lens_snap", "prompt_bad"]:
+				for m in ["flips", "rope_clip", "swing_frames", "body_clip", "lens_jump", "lens_snap", "unseen", "prompt_bad"]:
 					C[m] += r[m]; T[m] += r[m]
 				T.rope_gap_max = maxf(T.rope_gap_max, r.rope_gap)
 				for d in r.dv: T.dv_max = maxf(T.dv_max, d); T.dv_sum += d; T.dv_n += 1
@@ -293,8 +297,8 @@ func _run() -> void:
 			var a: Array = lands[v]
 			for i in a.size():
 				for j in range(i + 1, a.size()): spread = maxf(spread, Vector2((a[i] as Vector3).x - (a[j] as Vector3).x, (a[i] as Vector3).z - (a[j] as Vector3).z).length())
-		print("[s380] CHAIN %s ok %d/%d flips=%d rope_clip=%d/%d body_clip=%d lens_jump=%d lens_snap=%d prompt_bad=%d max_land_spread_same_variant=%.1f" % [k, C.ok, C.n, C.flips, C.rope_clip, C.swing_frames, C.body_clip, C.lens_jump, C.lens_snap, C.prompt_bad, spread])
-	print("[s380] TOTAL ok %d/%d (%.1f%%) flips=%d rope_clip=%d/%d body_clip=%d lens_jump=%d lens_snap=%d prompt_bad=%d rope_gap_max=%.2f dv_mean=%.2f dv_max=%.2f gain_max=%.2f" % [T.ok, T.n, 100.0 * T.ok / maxf(1, T.n), T.flips, T.rope_clip, T.swing_frames, T.body_clip, T.lens_jump, T.lens_snap, T.prompt_bad, T.rope_gap_max, T.dv_sum / maxf(1, T.dv_n), T.dv_max, T.gain_max])
+		print("[s380] CHAIN %s ok %d/%d flips=%d rope_clip=%d/%d body_clip=%d lens_jump=%d lens_snap=%d prompt_bad=%d max_land_spread_same_variant=%.1f unseen=%d" % [k, C.ok, C.n, C.flips, C.rope_clip, C.swing_frames, C.body_clip, C.lens_jump, C.lens_snap, C.prompt_bad, spread, C.unseen])
+	print("[s380] TOTAL ok %d/%d (%.1f%%) flips=%d rope_clip=%d/%d body_clip=%d lens_jump=%d lens_snap=%d prompt_bad=%d rope_gap_max=%.2f dv_mean=%.2f dv_max=%.2f gain_max=%.2f unseen=%d" % [T.ok, T.n, 100.0 * T.ok / maxf(1, T.n), T.flips, T.rope_clip, T.swing_frames, T.body_clip, T.lens_jump, T.lens_snap, T.prompt_bad, T.rope_gap_max, T.dv_sum / maxf(1, T.dv_n), T.dv_max, T.gain_max, T.unseen])
 	get_tree().quit()
 
 func _nm(co: Object) -> String:

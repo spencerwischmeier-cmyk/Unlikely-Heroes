@@ -25,6 +25,9 @@ const SWING_T := 1.05     # player.gd
 const RELEASE := 0.8      # player.gd
 const GRAV := 28.0        # player.gd
 const CHAIN_WIN := 0.5    # s: swing380's chain window
+## the release may be at most this many times the speed he brings. swing471 (owner's call, H271): 1.05, the least that lets the
+## slow walk-in to the mast's second hook reach the deck (it needs a 55 deg arc, 1.03-1.05x his 12 m/s); `--no-swing471` = 1.0
+static var CAP_K: float = 1.0 if OS.get_cmdline_user_args().has("--no-swing471") else 1.05
 const H81 := preload("res://scripts/hook81.gd")
 ## routes whose landing is judged here: [area script, traversal case]. (The gardens promenade pair lands on the cable car station
 ## and runs on along the cableway; it reaches from every way in already, so it is left out.)
@@ -180,7 +183,7 @@ static func tune(p, h: Node3D) -> void:
 		var r: Dictionary = p.get_meta(&"s380_rel")
 		if r.h != h and float(Engine.get_physics_frames() - int(r.f)) / Engine.physics_ticks_per_second <= CHAIN_WIN:
 			carry = maxf(carry, (r.v as Vector3).length())
-	var a_cap := minf(carry / (L * PI / SWING_T * sin(PI * RELEASE)), A_MAX)
+	var a_cap := minf(carry * CAP_K / (L * PI / SWING_T * sin(PI * RELEASE)), A_MAX)
 	if a_cap <= A0 + 0.01: return
 	var A := a_cap
 	if reach.call(a_cap) >= aim:
