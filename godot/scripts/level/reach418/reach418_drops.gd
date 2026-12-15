@@ -118,10 +118,25 @@ func _sweep(dt: float, cb) -> void:
 		cb.drop_cell(_sw[_sw_i][1])
 		if cb.pickups.size() > before:
 			var n: Node3D = cb.pickups[before].node
-			var zf := _floor_near_y(Vector3(_sw[_sw_i][1].x, float(_sw[_sw_i][3]), _sw[_sw_i][1].z))
-			if zf > -1e8: cb.pickups[before].r418_ref = Vector3(_sw[_sw_i][1].x, zf, _sw[_sw_i][1].z)   # reach418's guard: where Vesk would stand (he is parked elsewhere)
+			var rp := _ref_near(_sw[_sw_i][1], float(_sw[_sw_i][3]))
+			if rp != Vector3.INF: cb.pickups[before].r418_ref = rp   # reach418's guard: where Vesk would stand (he is parked elsewhere)
 			_seen[n.get_instance_id()] = { kind = "cell", s = _sw[_sw_i][1], sf = _floor_y(_sw[_sw_i][1]), refp = cb.pickups[before].get("r418_ref", Vector3.INF), judged = false, r = Vector3.ZERO, v = "", last_t = 0.0, last_p = _sw[_sw_i][1], g = "", tag = tag }
 		_sw_i += 1
+
+## where Vesk would stand in the fight under a sweep drop: the zone-level floor right under it, or (drop437) when a prop or a
+## deck covers that spot, the nearest zone-level floor he fits on within 6 m (before drop437 the sweep then judged and guarded
+## the drop against Vesk parked in a zone ~90 m away; `--r418-oldref` keeps that)
+func _ref_near(s: Vector3, zy: float) -> Vector3:
+	var zf := _floor_near_y(Vector3(s.x, zy, s.z))
+	if zf > -1e8: return Vector3(s.x, zf, s.z)
+	if OS.get_cmdline_user_args().has("--r418-oldref"): return Vector3.INF
+	for r in [1.0, 2.0, 3.0, 4.5, 6.0]:
+		for k in 8:
+			var a := TAU * k / 8.0
+			var c := Vector3(s.x + sin(a) * r, zy, s.z + cos(a) * r)
+			var f := _floor_near_y(c)
+			if f > -1e8 and absf(f - zy) < 3.0: return Vector3(c.x, f, c.z)
+	return Vector3.INF
 
 ## the floor nearest height y at (x, z) where Vesk fits (a ground bot's floor), or -1e9
 func _floor_near_y(p: Vector3) -> float:
