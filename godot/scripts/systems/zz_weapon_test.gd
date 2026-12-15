@@ -79,6 +79,7 @@ func _physics_process(dt: float) -> void:
 			elif st < 0.26: _fire(dt, false, 0)
 			else: _fire(dt, st < 0.36, 0)
 		"seeker":
+			_seek_seed()
 			_fire(dt, st < 0.1, 0)      # a tap: the plain volley
 			if OS.get_cmdline_user_args().has("--wt-debug") and st < dt * 3.0:
 				print("[wpn-test] dbg seeker st %.3f locked %s wheel %s cool %.2f ammo %d bolts %s" % [st, Game.input_locked, c.wheel_open, c.cool,
@@ -87,6 +88,7 @@ func _physics_process(dt: float) -> void:
 			# (foes41) a 0.05 s tap while the Hive is still cycling (0.25 s left, as after a volley or a swap):
 			# the tap buffer fires it once the Hive is ready (`--no-tap-buffer`: the tap is lost, as before)
 			if not cyc_set: cyc_set = true; c.cool = 0.25
+			_seek_seed()
 			_fire(dt, st < 0.05, 0)
 		"hive_lock":
 			# sweep across three bots while holding, then let go
@@ -99,6 +101,17 @@ func _physics_process(dt: float) -> void:
 ## is bounded by physics ticks (about 90 s of them), so on a loaded machine it ran past its timeout. Switch the level's
 ## per-frame scripts off for the run (`--wt-full` keeps them): colliders stay in the physics space (a PROCESS_MODE_DISABLED
 ## subtree would drop them, and bolts would hit nothing), and the bots, Vesk, combat and the weapons live under Main untouched.
+## seek466: each Hive drone flies with a random wobble (combat.gd `wob = randf() * TAU`), and the two drones of a level-1
+## plain volley at a standing roller 9 m off both miss it in about 2 % of volleys (they pass ~1 m wide and dive into the
+## floor; one or the other misses in about a third). Alone, the run drew the same numbers every time and they hit; under
+## load the global RNG had been drawn a different number of times by then (process frames per physics tick vary with
+## the frame rate), so now and then a whiffing pair came up: "volleys 1, damage 0.0 over 0 hits". These cases test the
+## volley and the tap buffer, not the wobble's luck: the RNG is set to the same state on every tick until the volley is
+## out, so the drones fly the same way whatever the machine is doing (`SEEK466_SEED=n` in the environment tries another).
+const SEEK_SEED := 466
+func _seek_seed() -> void:
+	if int(c.fired.get("seeker_hive", 0)) == int(base.seeker): seed(int(OS.get_environment("SEEK466_SEED")) if OS.get_environment("SEEK466_SEED") != "" else SEEK_SEED)   # (env: try another draw)
+
 func _quiet_world() -> void:
 	if OS.get_cmdline_user_args().has("--wt-full") or Game.level == null: return
 	var n := 0
