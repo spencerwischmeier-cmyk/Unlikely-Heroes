@@ -99,7 +99,7 @@ func _ready() -> void:
 	Game.boss_started.connect(func(_n): Snd.sting("sting_alert", 0.0, 4.0, 1.0); alert_cd = 30.0; boss_phase2 = false; boss_last = false)
 	Game.boss_defeated.connect(func(_n): boss_last = false)
 	Game.boss_started.connect(func(n: String): if n == "CREW CHIEF": chief_fight = true)
-	Game.boss_defeated.connect(func(n: String): if n == "CREW CHIEF": chief_fight = false)
+	Game.boss_defeated.connect(func(n: String): if n == "CREW CHIEF": chief_fight = preload("res://scripts/level/chief423/chief423.gd").hold_march())   # chief423: the march sees the fight out
 	Game.boss_health.connect(_on_boss_health)
 	Game.boss_defeated.connect(func(n: String): if n == "CRANE BOT": calm = true)
 	get_tree().node_added.connect(_on_node_added)
@@ -647,7 +647,7 @@ func _process(dt: float) -> void:
 		else: cand = area; cand_t = 0.0
 		_update_combat(0.2)
 		_update_lift(0.2)
-		if chief_fight and not _chief_alive(): chief_fight = false; boss_last = false
+		if chief_fight and not _chief_alive() and not preload("res://scripts/level/chief423/chief423.gd").hold_march(): chief_fight = false; boss_last = false   # chief423
 		_update_music()
 		if debug and Engine.get_process_frames() % 120 < 12: _print_state()
 	_update_beds(dt)
