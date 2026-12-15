@@ -208,11 +208,19 @@ func _along(g: StaticBody3D, pp: Vector3) -> bool:
 			return absf(l.x) <= s.x * 0.5 + 0.6 and absf(l.z) <= s.z * 0.5 + 0.6
 	return false
 
+const S427 := preload("res://scripts/level/spike427/spike427.gd")
 func _find() -> void:
 	if r31 == null or not is_instance_valid(r31):
 		r31 = null
-		for c in get_tree().root.find_children("*", "Node", true, false):
-			if c.get_script() and str(c.get_script().resource_path).ends_with("rails31.gd"): r31 = c; break
+		if S427.ON and Game.main:      # spike427: main.gd adds the systems by file name: rails31.gd is Main/Rails31
+			var c: Node = Game.main.get_node_or_null("Rails31")
+			if c and c.get_script() and str(c.get_script().resource_path).ends_with("rails31.gd"): r31 = c
+		if r31 == null or S427.CHECK:
+			var f: Node = null
+			for c in get_tree().root.find_children("*", "Node", true, false):
+				if c.get_script() and str(c.get_script().resource_path).ends_with("rails31.gd"): f = c; break
+			if S427.CHECK and r31 != null: S427.check("grind315 rails31", f == r31)
+			r31 = f
 	if r31 == null: return
 	var edges: Dictionary = r31.get("edges")
 	if edges == null or edges.size() == _edges_n: return

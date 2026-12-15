@@ -20,6 +20,7 @@ extends Node
 ## `--pop222-log` prints what it changed.
 
 const Device := preload("res://scripts/device.gd")
+const S427 := preload("res://scripts/level/spike427/spike427.gd")
 const MIN_END := 60.0
 const ALLOW := ["level_skyharbor.gd", "zzz_batcher.gd", "sign_dress.gd", "ground.gd", "terrace_polish.gd", "plaza_hub.gd",
 	"yard_look.gd", "docks_look.gd", "mast_look.gd", "market_look.gd", "gardens_look.gd", "arena_look.gd", "look52_kit.gd",
@@ -72,7 +73,9 @@ func _process(dt: float) -> void:
 		_stack = [L.get_instance_id()]
 		return
 	var budget := 600
+	var t427 := Time.get_ticks_usec()
 	while budget > 0 and not _stack.is_empty():
+		if S427.ON and budget < 600 and Time.get_ticks_usec() - t427 > S427.SLICE_US: break   # spike427: also stop when 2.5 ms are spent
 		var n := instance_from_id(_stack.pop_back()) as Node
 		if n == null or n.name == "SkyWorld": continue
 		budget -= 1
