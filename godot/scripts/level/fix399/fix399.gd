@@ -192,7 +192,7 @@ static func _seg(mi: MeshInstance3D, a: Vector3, b: Vector3, aim: Vector3) -> vo
 	mi.global_position = (a + b) * 0.5
 	var dir := b - a if a.distance_to(b) > 0.001 else aim - a
 	var up := dir.normalized() if dir.length() > 0.001 else Vector3.UP
-	mi.global_basis = Basis(Quaternion(Vector3.UP, up)).scaled(Vector3(1, maxf(a.distance_to(b), 0.01), 1))
+	mi.global_basis = preload("res://scripts/level/scaled453/scaled453.gd").line(up, Vector3(1, maxf(a.distance_to(b), 0.01), 1))   # scaled453: the piece spans a to b
 
 static func _ray(ss: PhysicsDirectSpaceState3D, a: Vector3, b: Vector3, ex: Array) -> Dictionary:
 	var q := PhysicsRayQueryParameters3D.create(a, b); q.collision_mask = 1; q.exclude = ex
