@@ -42,6 +42,7 @@ var _q := PhysicsRayQueryParameters3D.new()
 var _cur: Array = []          # perf420: the piece whose triangles are being marked
 const P420 := preload("res://scripts/level/perf420/perf420.gd")
 const S427 := preload("res://scripts/level/spike427/spike427.gd")
+const S438 := preload("res://scripts/level/spike438/spike438.gd")
 var stats := { pieces = 0, cells = 0, steer = 0, out = 0, cover = 0, spot = 0, hold = 0, build_ms = 0.0 }
 var _t0 := 0
 var _started := false
@@ -97,6 +98,11 @@ func _process(_dt: float) -> void:
 		built = true
 		stats.cells = cols.size(); stats.build_ms = Time.get_ticks_msec() - _t0
 		if _chk: print("[perf420-check] fly339 triangles %d, differing %d" % [chk.tris, chk.diff])
+		if S438.CHECK:   # the finished map, to compare between a --no-spike438 run and a spike438 run
+			var ks := cols.keys(); ks.sort()
+			var h := 0
+			for k in ks: h = hash([h, k, cols[k]])
+			print("[spike438-check] fly339 map %d columns, hash %d" % [ks.size(), h])
 		_faces.clear(); _refs.clear()
 
 func _read(n) -> void:
@@ -198,7 +204,7 @@ func _mark_more(until: int) -> void:
 		if _chk: _check(i, lo)
 		else: _tri420(wt[i], wt[i + 1], wt[i + 2], lo)
 		i += 3; n += 1
-		if n % 8 == 0 and Time.get_ticks_usec() >= until: _cur[3] = i; return
+		if (S438.ON or n % 8 == 0) and Time.get_ticks_usec() >= until: _cur[3] = i; return   # spike438: every triangle (a big one is up to 820 samples)
 	_cur = []
 	_refs[mesh] = int(_refs.get(mesh, 1)) - 1
 	if _refs[mesh] <= 0: _faces.erase(mesh); _refs.erase(mesh)
@@ -340,6 +346,28 @@ func has(k: Vector3i) -> bool:
 
 func _box(b: AABB, lo: float) -> void:
 	var a := _key(Vector3(b.position.x, maxf(b.position.y, lo), b.position.z)); var e := _key(b.end)
+	if S438.ON:   # spike438: one OR of the box's y bits per column (a scaled-up small mesh can be 80,000 cells)
+		if S438.CHECK:
+			var keep := cols
+			cols = {}; _box_cells(a, e); var old := cols
+			cols = {}; _box_cols(a, e); var now := cols
+			cols = keep
+			S438.check("fly339 box", old == now and old.keys() == now.keys(), "%d columns" % now.size())
+		_box_cols(a, e); return
+	_box_cells(a, e)
+
+func _box_cols(a: Vector3i, e: Vector3i) -> void:
+	var mask := 0
+	for y in range(a.y, e.y + 1):
+		var bit := y + YOFF
+		if bit >= 0 and bit <= 62: mask |= 1 << bit
+	if mask == 0: return
+	for x in range(a.x, e.x + 1):
+		for z in range(a.z, e.z + 1):
+			var c := Vector2i(x, z)
+			cols[c] = int(cols.get(c, 0)) | mask
+
+func _box_cells(a: Vector3i, e: Vector3i) -> void:
 	for x in range(a.x, e.x + 1):
 		for y in range(a.y, e.y + 1):
 			for z in range(a.z, e.z + 1): _put(Vector3i(x, y, z))
