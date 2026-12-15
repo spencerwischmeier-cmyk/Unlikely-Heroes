@@ -67,6 +67,13 @@ func _clear(sp: PhysicsDirectSpaceState3D, a: Vector3, b: Vector3) -> bool:
 	var q := PhysicsRayQueryParameters3D.create(a, b); q.collision_mask = 1
 	return sp.intersect_ray(q).is_empty()
 
+## why a near / threat bot was not the pick: outside the assist cone (by its score), the gun can't reach it, or neither
+## (a real pick problem: in the cone, reachable, but another bot scored lower)
+func _why(sp: PhysicsDirectSpaceState3D, pl, from: Vector3, c: Dictionary, cone: float) -> String:
+	if c.s >= cone: return " OUT_OF_CONE"
+	if not _clear(sp, _origin(sp, pl, from, (c.b.center() - from).normalized()), c.b.center()): return " GUN_BLOCKED"
+	return " IN_CONE_REACHABLE"
+
 func _threat(b) -> bool:
 	return b.get("state") == "fuse" or b.get("state") == "charge" or b.get("committed") == true
 
@@ -105,14 +112,18 @@ func _physics_process(dt: float) -> void:
 	cand.sort_custom(func(x, y): return x.s < y.s)
 	if pick:
 		var pd: float = (pick.center() - from).length()
+		var ps := 0.0
+		for c in cand: if c.b == pick: ps = c.s
 		for c in cand:
 			if c.b == pick or not c.vis: continue
 			if c.d < 6.0 and pd > 2.0 * c.d and pd > 9.0 and c.a < cone * 1.6:
-				_flag("FAR_OVER_NEAR", "picked %s %.1f m, near %s %.1f m %.2f rad" % [pick.name, pd, c.b.name, c.d, c.a])
+				_flag("FAR_OVER_NEAR", "picked %s %.1f m score %.3f, near %s %.1f m %.2f rad score %.3f%s" % [pick.name, pd, ps, c.b.name, c.d, c.a, c.s, _why(sp, pl, from, c, cone)])
+				flags["FAR_OVER_NEAR" + _why(sp, pl, from, c, cone).replace(" ", "_")] = int(flags.get("FAR_OVER_NEAR" + _why(sp, pl, from, c, cone).replace(" ", "_"), 0)) + 1
 				break
 		for c in cand:
 			if c.b != pick and c.vis and c.d < 5.0 and _threat(c.b) and c.a < cone * 2.0:
-				_flag("THREAT_SKIPPED", "picked %s %.1f m, threat %s (%s) %.1f m" % [pick.name, pd, c.b.name, c.b.get("state"), c.d])
+				_flag("THREAT_SKIPPED", "picked %s %.1f m score %.3f, threat %s (%s) %.1f m score %.3f%s" % [pick.name, pd, ps, c.b.name, c.b.get("state"), c.d, c.s, _why(sp, pl, from, c, cone)])
+				flags["THREAT_SKIPPED" + _why(sp, pl, from, c, cone).replace(" ", "_")] = int(flags.get("THREAT_SKIPPED" + _why(sp, pl, from, c, cone).replace(" ", "_"), 0)) + 1
 				break
 		if not _clear(sp, _origin(sp, pl, from, (pick.center() - from).normalized()), pick.center()): _flag("GUN_BLOCKED", "picked %s %.1f m" % [pick.name, pd])
 	elif not cand.is_empty() and cand[0].s < cone and not cand[0].vis:
