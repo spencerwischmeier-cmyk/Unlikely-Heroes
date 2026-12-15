@@ -406,6 +406,7 @@ func _acct(us: int) -> void:
 func _process(dt: float) -> void:
 	_frames += 1
 	if _frames == 100 or _frames == 420: _patch_litter()
+	if _lw != null: _litter_step()      # spike435
 	if log_on and _frames == 400: _build_reg()
 	if not _live: return
 	var t0 := Time.get_ticks_usec()
@@ -446,8 +447,29 @@ func _push_params() -> void:
 		RenderingServer.global_shader_parameter_set(_pn[i][2], Vector4(r[0], r[1], r[2], r[3]))
 		RenderingServer.global_shader_parameter_set(_pn[i][3], Vector4(r[4], r[5], r[6], r[7]))
 
+## spike435: the pass walks the level a slice a frame (pre-order, find_children's order) and looks at each MultiMesh as
+## it meets it (the patch is the same; each litter shader is patched once whichever MultiMesh comes first)
+const S435 := preload("res://scripts/level/spike435/spike435.gd")
+var _lw: RefCounted = null
+func _litter_mm(mi: Node) -> void:
+	var m := (mi as GeometryInstance3D).material_override as ShaderMaterial
+	if m and m.shader and _litter(m.shader): stats.litter += 1
+
+func _litter_step() -> void:
+	if _lw == null: return
+	if L == null or not is_instance_valid(L): _lw = null; return
+	if not _lw.step(Time.get_ticks_usec() + S435.SLICE_US, func(n: Node): if n is MultiMeshInstance3D: _litter_mm(n)): return
+	_lw = null
+	if S435.CHECK:
+		var left := 0
+		for mi in L.find_children("*", "MultiMeshInstance3D", true, false):
+			var m := (mi as GeometryInstance3D).material_override as ShaderMaterial
+			if m and m.shader and m.shader.code.contains(LITTER_SIG) and m.shader.code.contains(LITTER[0]) and not m.shader.code.contains("b393_at"): left += 1
+		S435.check("blast393 litter", left == 0, "%d litter shaders left unpatched" % left)
+
 func _patch_litter() -> void:
 	if L == null: return
+	if S435.ON: _lw = S435.Walk.new(L); return
 	for mi in L.find_children("*", "MultiMeshInstance3D", true, false):
 		var m := (mi as GeometryInstance3D).material_override as ShaderMaterial
 		if m and m.shader and _litter(m.shader): stats.litter += 1
