@@ -34,6 +34,9 @@ var _move_t := 0.0
 var slow := 1.0
 var _f34: Node
 var _f34_k := ""
+## with --flow-pace, an "activate" zone's walk between its switches is a real walk too (flow34 only holds the clock
+## there and story-auto throws the switch from wherever Vesk stands): carry him to the next switch at walking pace
+var _pace := OS.get_cmdline_user_args().has("--flow-pace")
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -87,6 +90,7 @@ func _process(dt: float) -> void:
 	if st.index < 0 or st.index >= st.zones.size(): return
 	var pp: Vector3 = Game.player.global_position
 	if slow != 1.0: _slow()
+	if _pace and st.active and st.zones[st.index].get("kind", "") == "activate": _switch_walk(st, dt)
 	if st.index != _zone:
 		_zone = st.index
 		_row("state", "zone", str(st.zones[st.index].id))
@@ -110,6 +114,21 @@ func _process(dt: float) -> void:
 	if _move_t > 0.2: _move_t = 0.0; _moves(pp)
 	_view_t += dt
 	if _view_t > 0.5: _view(pp, _view_t); _view_t = 0.0
+
+func _switch_walk(st, dt: float) -> void:
+	var tgt: Node3D = null
+	for sw in st.switches:
+		if is_instance_valid(sw) and not sw.dead: tgt = sw; break
+	if tgt == null: return
+	var pp: Vector3 = Game.player.global_position
+	var to := tgt.global_position - pp; to.y = 0.0
+	if to.length() < 2.0: return
+	var step := minf(to.length() - 2.0, 5.0 / slow * dt)
+	var np := pp + to.normalized() * step
+	var q := PhysicsRayQueryParameters3D.create(np + Vector3(0, 4.0, 0), np + Vector3(0, -6.0, 0), 1)
+	var hit := Game.level.get_world_3d().direct_space_state.intersect_ray(q)
+	if not hit.is_empty(): np.y = (hit.position as Vector3).y
+	Game.player.global_position = np + Vector3(0, 0.3, 0); Game.player.velocity = Vector3.ZERO
 
 func _slow() -> void:
 	if _f34 == null:

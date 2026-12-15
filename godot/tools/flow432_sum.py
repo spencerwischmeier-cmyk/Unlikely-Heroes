@@ -132,14 +132,21 @@ def main(a):
     global STRICT
     if "--strict" in a: STRICT = True; a = [x for x in a if x != "--strict"]
     if a and a[0] == "--pair":
-        b, c = table(a[1]), table(a[2])
-        bm = collections.defaultdict(list); cm = collections.defaultdict(list)
-        for n, _, m, _ in b: bm[n].append(m)
-        for n, _, m, _ in c: cm[n].append(m)
-        print("\n%-28s %14s %14s" % ("stretch", "flat before>after", "new/min before>after"))
+        # --pair b1.tsv,b2.tsv a1.tsv,a2.tsv : per stretch, mean over the runs of each side
+        groups = []
+        for side in (a[1], a[2]):
+            g = collections.defaultdict(list)
+            for p in side.split(","):
+                for n, _, m, _ in table(p): g[n].append(m)
+            groups.append(g)
+        bm, cm = groups
+        mean = lambda ms, k: sum(m[k] for m in ms) / len(ms)
+        print("\n%-24s %18s %18s %18s" % ("stretch", "flat s (worst run)", "new/min", "empty windows"))
         for n in bm:
             if n in cm:
-                print("%-28s %6.0f > %-6.0f %6.1f > %-6.1f" % (n, bm[n][0]["flat"], cm[n][0]["flat"], bm[n][0]["epm"], cm[n][0]["epm"]))
+                print("%-24s %6.0f (%2.0f) > %4.0f (%2.0f) %6.1f > %-6.1f %6.0f%% > %3.0f%%" % (n, mean(bm[n], "flat"), max(m["flat"] for m in bm[n]),
+                      mean(cm[n], "flat"), max(m["flat"] for m in cm[n]), mean(bm[n], "epm"), mean(cm[n], "epm"),
+                      100 * mean(bm[n], "empty"), 100 * mean(cm[n], "empty")))
         return
     allr = []
     for p in a: allr += [(p, r) for r in table(p)]
