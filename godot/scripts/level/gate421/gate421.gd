@@ -43,3 +43,26 @@ func _restored(_done: Array) -> void:
 		d.l.position = d.l0 + Vector3(-2.6, 0, 0)
 		d.r.position = d.r0 + Vector3(2.6, 0, 0)
 		if d.has("lock"): Kit.set_glow(d.gate, "lock_light", Color(0.4, 1, 0.45), 4.0)
+
+## Continue (story._apply_effects quiet): a finished zone's gate goes at once, without the live open's chime, ring
+## and sink. Returns false when gate421 is off or the gate is not shut, so the caller opens it as before.
+static func open_quiet(L: Node, id: String) -> bool:
+	if not ON or L == null: return false
+	var gates = L.get("gates")
+	if not (gates is Dictionary) or not gates.has(id): return false
+	var n = gates[id]
+	gates.erase(id)
+	if n is Node3D and is_instance_valid(n):
+		(n as Node3D).visible = false
+		for sb in (n as Node).find_children("*", "StaticBody3D", true, false): sb.queue_free()
+		(n as Node).queue_free()
+	return true
+
+## Continue: a finished zone's mover (the cargo lift) comes back powered without the live chime.
+static func power_quiet(L: Node, id: String) -> bool:
+	if not ON or L == null or not (L.get("movers") is Array): return false
+	for m in L.movers:
+		if m.id == id and not m.powered:
+			m.powered = true; m.t = 0.0
+			m.lip.material_override = L.get("glow_cyan")
+	return true
