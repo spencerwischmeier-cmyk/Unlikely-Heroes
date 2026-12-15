@@ -1164,7 +1164,7 @@ func _draw_wrench_cool(c: Vector2, ink: Color) -> void:
 	var f := 1.0 - clampf(cd / mx, 0.0, 1.0) if cooling else 1.0
 	var nope: float = clampf(float(player.get("melee_nope")) / 0.3, 0.0, 1.0) if cooling else 0.0
 	var a := 1.0 if cooling else wr_ready_t / 0.35
-	var shake := Vector2(sin(t * 70.0) * 3.0 * nope, 0)
+	var shake := Vector2(sin(t * 70.0) * 3.0 * nope * preload("res://scripts/level/a11y440/a11y440.gd").shake_k(), 0)   # a11y440: follows the Screen Shake setting
 	var cc := c + shake
 	var r := 40.0 + (1.0 - a) * 6.0
 	var a0 := PI * 0.64
