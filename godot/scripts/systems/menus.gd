@@ -384,7 +384,6 @@ func _show_title() -> void:
 	if ux: _disarm_new(); _refresh_hints()
 
 func _start(continue_game: bool) -> void:
-	preload("res://scripts/level/title416/title416.gd").press(self)   # title416: the title view is kept for the dip
 	if OS.get_cmdline_user_args().has("--mem-log"): print("[mem] %s pressed" % ("Continue" if continue_game else "New Game"))   # web/memtest.js phase marker
 	Snd.play("ui_select", -4)
 	if continue_game:
@@ -419,7 +418,6 @@ func _start(continue_game: bool) -> void:
 	preload("res://scripts/level/save207/save207.gd").started(self, continue_game)     # save207: an opening / cutscene a quit cut off plays
 	_release_intro(not continue_game)
 	if b299: preload("res://scripts/level/boot299/boot299.gd").hold_title(self, fade)
-	preload("res://scripts/level/title416/title416.gd").started(self, continue_game)   # title416: dip to black, cut unseen, HUD fades in
 	Game.mem_mark("New Game set up")
 
 ## Continue: put Vesk back on the last checkpoint he touched (saves from before this existed start at the beginning).
