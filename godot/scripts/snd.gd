@@ -638,7 +638,7 @@ func bark(who: String, kind: String, chance := 1.0) -> void:
 	for k in script_lines: if k.begins_with(pre): ids.append(k)
 	if audio20 and ids.size() > 1: ids.erase(_bark_last.get(set_, ""))
 	if ids.size() > 0:
-		var id: String = ids.pick_random()
+		var id: String = preload("res://scripts/level/dodgerctx405/dodgerctx405.gd").pick(ids)   # dodgerctx405: an unheard line of the set first
 		if voice(id) > 0.0: _bark_t[set_] = now; _bark_last[set_] = id
 
 func _ensure_voice() -> void:
@@ -690,7 +690,7 @@ func _play_hold() -> bool:
 	return true
 
 func _voice_now(id: String) -> void:
-	if T302.stale(id) or B388.drop(id):   # truth302: it waited in the queue and is no longer true (bark388: or no longer fits): on to the next
+	if T302.stale(id) or B388.drop(id) or preload("res://scripts/level/dodgerctx405/dodgerctx405.gd").drop(id):   # truth302: it waited in the queue and is no longer true (bark388: or no longer fits; dodgerctx405: a Dodger line judged as it starts): on to the next
 		if not voice_queue.is_empty(): _voice_now(voice_queue.pop_front())
 		return
 	if snd_log and voice_player.playing and voice_player.stream and not (voice_player.stream is AudioStreamWAV):
