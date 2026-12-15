@@ -962,12 +962,13 @@ func _muzzle() -> Vector3:
 	var t := _gun_pose()
 	return t.origin + t.basis.y.normalized() * 0.42
 
+const S430 = preload("res://scripts/level/shake430/shake430.gd")
 var _no_wfeel := OS.get_cmdline_user_args().has("--no-weapon-feel")
 var _dome := HeroPick.dome()
 func _combat(dt: float, wish: Vector3) -> void:
 	if combat == null: return
 	# what's under the crosshair
-	var from: Vector3 = cam.camera.global_position
+	var from: Vector3 = S430.aim_from(cam)     # shake430: from the unshaken lens
 	var dir: Vector3 = cam.aim_dir()
 	var mzl := _muzzle()
 	if A297.ON:   # aim297: aim ray level with the muzzle, shots leave from a clear point when the gun is behind cover
