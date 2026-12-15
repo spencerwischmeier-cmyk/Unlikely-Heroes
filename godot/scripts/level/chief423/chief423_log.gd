@@ -21,7 +21,8 @@ var tell := {}                 # the attack being told: {kind, t0, seen, fired}
 var tells: Array = []
 var hurts := {}
 var hits := {}
-var cam := {"n": 0, "seen": 0, "lensblock": 0, "behind": 0, "vesk_block": 0}
+var cam := {"n": 0, "seen": 0, "lensblock": 0, "behind": 0, "vesk_block": 0, "scenery": 0, "vesk_front": 0}
+var vblockers := {}
 var acc := 0.0
 var chief_shots := {}          # shot node id -> true (a rivet from the Chief's fan)
 var shot_pos := {}             # shot node id -> last position
@@ -174,6 +175,40 @@ func _lens_block(count := false) -> bool:
 func _process(_dt: float) -> void:
 	if not pending.is_empty(): _shoot_pending()
 
+## the SWING prompt and the weapon's ready hint up together: does the hint's text (18 px, baseline at hint_y) sit on the
+## prompt's box?
+var prompt := {"both": 0, "overlap": 0}
+func _prompt_sample() -> void:
+	var hud = Game.hud
+	var cb = Game.combat
+	if hud == null or cb == null or float(hud.get("prompt_a")) < 0.05 or not cb.has_method("secondary_state"): return
+	var st: Dictionary = cb.secondary_state()
+	if not (st.get("on", false) and st.get("ready", false)): return
+	prompt.both += 1
+	var c := get_viewport().get_visible_rect().size * 0.5
+	var y: float = preload("res://scripts/level/chief423/chief423.gd").hint_y(112.0, c) + c.y
+	var pr: Control = hud.get("prompt")
+	var top: float = (pr.get_global_transform_with_canvas() * Vector2(320.0, 6.0)).y
+	var bottom: float = (pr.get_global_transform_with_canvas() * Vector2(320.0, 56.0)).y
+	if y > top and y - 18.0 < bottom: prompt.overlap += 1
+
+## what the eye sees in front of the Chief: deck units chief423 has hidden don't count; Vesk in front is told apart
+func _visible_block() -> String:
+	var c := get_viewport().get_camera_3d()
+	if c == null or chief == null: return ""
+	var C := preload("res://scripts/level/chief423/chief423.gd")
+	var q := PhysicsRayQueryParameters3D.create(c.global_position, chief.center()); q.collision_mask = 1
+	q.exclude = [chief.get_rid()]
+	var space := get_viewport().world_3d.direct_space_state
+	for k in 5:
+		var h := space.intersect_ray(q)
+		if h.is_empty(): return ""
+		if C.hidden(h.rid): var e := q.exclude; e.append(h.rid); q.exclude = e; continue
+		if h.collider == Game.player: return "vesk"
+		var o: Object = h.collider
+		return "%s<%s" % [o.name, o.get_parent().name] if o is Node and o.get_parent() else str(o)
+	return ""
+
 func _physics_process(dt: float) -> void:
 	t += dt
 	var cb = Game.combat
@@ -228,6 +263,10 @@ func _physics_process(dt: float) -> void:
 		if c and c.is_position_behind(chief.center()): cam.behind += 1
 		if _seen(): cam.seen += 1
 		if _lens_block(true): cam.lensblock += 1
+		_prompt_sample()
+		var vb := _visible_block()
+		if vb == "vesk": cam.vesk_front += 1
+		elif vb != "": cam.scenery += 1; vblockers[vb] = int(vblockers.get(vb, 0)) + 1
 		if c and Game.player:
 			var q := PhysicsRayQueryParameters3D.create(c.global_position, Game.player.global_position + Vector3(0, 1.0, 0)); q.collision_mask = 1
 			q.exclude = [Game.player.get_rid()]
@@ -288,6 +327,10 @@ func _sum() -> void:
 	_w("SUM hits %s" % JSON.stringify(hits))
 	_w("SUM cam samples %d seen %.2f lensblock %.2f behind %.2f vesk_block %.2f" % [cam.n, cam.seen / maxf(cam.n, 1.0), cam.lensblock / maxf(cam.n, 1.0),
 		cam.behind / maxf(cam.n, 1.0), cam.vesk_block / maxf(cam.n, 1.0)])
+	_w("SUM prompt both %d overlap %d" % [prompt.both, prompt.overlap])
+	_w("SUM sight samples %d scenery_block %.3f vesk_front %.3f raw_block %.3f" % [cam.n, cam.scenery / maxf(cam.n, 1.0), cam.vesk_front / maxf(cam.n, 1.0), cam.lensblock / maxf(cam.n, 1.0)])
+	var vl := vblockers.keys(); vl.sort_custom(func(a, b): return vblockers[a] > vblockers[b])
+	for k in vl.slice(0, 6): _w("SUM vblocker %d %s" % [vblockers[k], k])
 	var bl := blockers.keys(); bl.sort_custom(func(a, b): return blockers[a] > blockers[b])
 	for k in bl.slice(0, 6): _w("SUM blocker %d %s" % [blockers[k], k])
 	_w("SUM win %s squad_at_down %d" % [JSON.stringify(win), squad_at_down])
