@@ -110,6 +110,7 @@ func _ready() -> void:
 	preload("res://scripts/level/load246/load246.gd").start(); get_tree().process_frame.connect(preload("res://scripts/level/load246/load246.gd").at_title, CONNECT_ONE_SHOT)   # load246: threaded preload
 	preload("res://scripts/level/load312/load312.gd").start(); get_tree().process_frame.connect(preload("res://scripts/level/load312/load312.gd").at_title, CONNECT_ONE_SHOT)   # load312: threaded script compiles
 	preload("res://scripts/level/load312/load312_prof.gd").start(get_tree())   # load312 probe (--load312-prof)
+	preload("res://scripts/level/compile459/compile459.gd").start(get_tree())   # compile459: play-time script compiles
 	set_physics_process(false)
 	# the checks that sample the built world (cam92 spots, react71/inter101 props) must see the same scatter every run:
 	# `--seed=N` pins the global RNG, and these tests imply a seed
