@@ -167,7 +167,7 @@ func _announce() -> void:
 	chime_player.play()
 	pa_player.stream = load(path)
 	var id := path.get_file().get_basename()
-	get_tree().create_timer(1.6).timeout.connect(func():
+	get_tree().create_timer(1.6, not preload("res://scripts/level/pause457/pause457.gd").ON).timeout.connect(func():   # pause457: game time (the PA after its chime didn't start under the pause menu)
 		if not is_inside_tree(): return
 		pa_player.play()
 		if bd < 60.0: Snd.line_started.emit(id, "skyharbor authority", Crowd.line_text(id)))

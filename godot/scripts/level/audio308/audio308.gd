@@ -93,7 +93,7 @@ func _process(_dt: float) -> void:
 					backs[id] = int(backs.get(id, 0)) + 1
 					if backs[id] >= 3: own[id] = true
 				if DEBUG: print("[audio308] handed back %s playing=%s paused_tree=%s far=%.1f t=%d" % [a.get_path(), a.playing, get_tree().paused, far, Engine.get_process_frames()])
-			elif far < MARGIN:
+			elif far < MARGIN and not (get_tree().paused and not a.can_process() and preload("res://scripts/level/pause457/pause457.gd").ON):   # pause457: not under the pause menu (the resume un-pauses it)
 				a.stream_paused = false; a.set_physics_process_internal(true); parked.erase(id); resumes += 1
 		elif far > MARGIN and a.playing and loops(a.stream):
 			# a player only just started (play() this frame or last) gets its playback set up by the engine a frame
