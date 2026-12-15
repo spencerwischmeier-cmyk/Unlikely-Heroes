@@ -24,6 +24,7 @@ var _fade_curve: Curve
 ## `--no-lite-extra` turns that off
 var _lite_fx: bool = preload("res://scripts/device.gd").tier() != "pc" and not OS.get_cmdline_user_args().has("--no-lite-extra")
 
+const SI433P = preload("res://scripts/level/shotid433/shotid433_probe.gd")
 func _ready() -> void:
 	var q := QuadMesh.new(); q.size = Vector2(0.12, 0.12)
 	_spark_mesh = q
@@ -80,6 +81,7 @@ func _emit(pos: Vector3, mesh: Mesh, mat: Material, amount: int, life: float, sp
 		if not is_instance_valid(p): p = null
 	var fresh := p == null
 	if fresh: p = CPUParticles3D.new()
+	if SI433P.LOG and not fresh: SI433P.emitted(p, mat)   # shotid433 probe: pooled emitters aren't added again
 	p.mesh = mesh
 	p.material_override = mat
 	p.amount = preload("res://scripts/device.gd").scale(amount, 1) if _lite_fx else amount
