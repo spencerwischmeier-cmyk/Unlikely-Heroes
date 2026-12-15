@@ -157,7 +157,7 @@ func _impact(depth: float, pos) -> void:
 	if pos != null:
 		var cam := get_viewport().get_camera_3d()
 		if cam: near = clampf(1.0 - ((pos as Vector3).distance_to(cam.global_position) - 10.0) / 30.0, 0.0, 1.0)
-	impact = maxf(impact, depth * near)
+	impact = maxf(impact, preload("res://scripts/level/musicint389/musicint389.gd").impact_cap(depth * near))   # musicint389
 
 ## how many copies of one sound may ring at once (the oldest is cut)
 const MAX_INST := {"step": 2, "blaster": 3, "bolt_hit": 3, "nut_pickup": 3, "melee_hit": 3, "debris": 2,
