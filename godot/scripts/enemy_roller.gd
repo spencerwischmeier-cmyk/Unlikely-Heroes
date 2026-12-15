@@ -288,6 +288,7 @@ func _physics_process(dt: float) -> void:
 				if packed and dist < 12.0: want = _pack_steer(dirn, dist, dt)
 				want = preload("res://scripts/level/ai212/ai212.gd").route(self, want, player.global_position)     # ai212: a way round a long obstacle
 				if not no_detour: want = _detour(want, dirn, dist, dt)
+				want = preload("res://scripts/level/close431/close431.gd").pinned(self, want, dirn, dist, dt)     # close431: eases off a counter it's pinned on in front of Vesk
 				velocity.x = lerpf(velocity.x, want.x, 1.0 - exp(-2.5 * dt))
 				velocity.z = lerpf(velocity.z, want.z, 1.0 - exp(-2.5 * dt))
 			roll_snd -= dt
