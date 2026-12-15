@@ -1,0 +1,76 @@
+{
+	"checkpoint": -1,
+	"checkpoint_pos": [
+		0.0,
+		0.1,
+		-102.0
+	],
+	"checkpoint_yaw": 1.676,
+	"collected": {
+		"beat:chatter": true,
+		"beat:haul": true,
+		"beat:notice": true,
+		"beat:outbound": true,
+		"hint:dodger_ping": true,
+		"hint:hazards": true,
+		"hint:junk_blaster": true,
+		"hint:trick_arc_lancer": true,
+		"junk:lucky_clank": true,
+		"plaza:busker": true,
+		"seen:hornet": true,
+		"seen:plated": true,
+		"seen:roller": true,
+		"skyharbor:tip:terrace": true,
+		"skyharbor:washer:w1": true
+	},
+	"completed": {
+		"skyharbor:docks": true,
+		"skyharbor:dodger_launch": true,
+		"skyharbor:gardens": true,
+		"skyharbor:junk_crash": true,
+		"skyharbor:junkyard": true,
+		"skyharbor:mast": true,
+		"skyharbor:mast_climb": true,
+		"skyharbor:mast_pylon": true,
+		"skyharbor:plaza": true,
+		"skyharbor:sp_drum": true,
+		"skyharbor:sp_lift": true,
+		"skyharbor:terrace": true,
+		"skyharbor:turbines": true,
+		"skyharbor:yard_gate": true,
+		"skyharbor:yard_row": true
+	},
+	"level": "skyharbor",
+	"nuts": 295,
+	"sec_hints": {
+		"arc_lancer": true
+	},
+	"skirmishes": {
+		"gangway": true
+	},
+	"unlocked": {
+		"arc_lancer": true,
+		"shard_1": true,
+		"spark_wrench": true,
+		"spring_coil": true
+	},
+	"weapon": "arc_lancer",
+	"weapons": {
+		"arc_lancer": {
+			"ammo": 0,
+			"xp": 0
+		},
+		"scatter_bloom": {
+			"ammo": 24,
+			"xp": 0
+		},
+		"seeker_hive": {
+			"ammo": 30,
+			"xp": 0
+		},
+		"thump_lobber": {
+			"ammo": 10,
+			"xp": 0
+		}
+	}
+}
