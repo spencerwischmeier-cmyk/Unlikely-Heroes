@@ -4,6 +4,7 @@ extends RefCounted
 static func build(L) -> void:
 	if preload("res://scripts/level/closeup392/closeup392.gd").ON:
 		var c := Node.new(); c.name = "Closeup392"; c.set_script(load("res://scripts/level/closeup392/closeup392.gd")); L.add_child.call_deferred(c)
+		var cr := Node.new(); cr.name = "Closeup392Crews"; cr.set_script(load("res://scripts/level/closeup392/closeup392_crews.gd")); L.add_child.call_deferred(cr)   # beta 56: crews out of solids
 	if " ".join(OS.get_cmdline_user_args()).contains("--closeup392-probe"):
 		var pr := Node.new(); pr.name = "Closeup392Probe"; pr.set_script(load("res://scripts/level/closeup392/closeup392_probe.gd")); L.add_child.call_deferred(pr)
 	if " ".join(OS.get_cmdline_user_args()).contains("--closeup392-shots"):
