@@ -4,6 +4,7 @@ extends Node
 ## wide top over the mast gallery) is set down on the nearest open floor Vesk fits on at his level, within 16 m of where it
 ## rests; failing that (and only with Vesk within 24 m of it), within 6 m of Vesk himself. Same drops, same values: only where a stranded one comes to rest.
 ## Runs after reach418 (physics priority 150) and before the drop logger judges (200).
+const P461 := preload("res://scripts/level/pick461/pick461.gd")
 const NEAR_VESK := 24.0   # m: the fallback by Vesk only for a drop this close to him (never carried across the level)
 var moved := 0
 var stuck := 0
@@ -28,7 +29,7 @@ func _physics_process(_dt: float) -> void:
 		var vy: float = R._floor_y(ss, vp + Vector3(0, 1.0, 0), 4.0)
 		var why := g.substr(9).trim_suffix(")")
 		var y := vy if (vy > -1e8 and (why == "HIGH" or why == "EDGE")) else at.y
-		var to = R._spot(ss, at, y, 16.0)
+		var to = R._spot(ss, at, y, 16.0, P461.top(why))
 		if to == null and vy > -1e8 and Vector2(vp.x - at.x, vp.z - at.z).length() < NEAR_VESK: to = R._spot(ss, vp, vy, 6.0)
 		if to == null: p.d437 = "none"; stuck += 1; continue
 		n.global_position = (to as Vector3) + Vector3(0, 0.12, 0); p.vel = Vector3.ZERO
