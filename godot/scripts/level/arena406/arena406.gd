@@ -19,7 +19,7 @@ extends RefCounted
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-arena406")
 const FIGHTS := ["junkyard", "plaza", "docks", "terrace", "gardens", "mast", "yard_gate", "yard_row", "yard"]
 const TIDY := ["Chaos_luggage_cart", "Chaos_stall_wreck"]
-static var stats := { solid = 0, tidied = 0 }
+static var stats := { solid = 0, tidied = 0, skipped = 0 }
 
 static func _floors(L) -> Array:
 	var out: Array = []
@@ -59,10 +59,12 @@ static func solid(L) -> void:
 		if not is_instance_valid(L): return
 	if not is_instance_valid(L): return
 	var fl := _floors(L)
+	var swings := _swings(L)
 	# vending machines: react44's "Swing" pivot holding a 1.85 m box (roots are named React_vending, or @Node3D@ when the name clashed)
 	for piv in L.get_tree().root.find_children("Swing", "Node3D", true, false):
 		var root := (piv as Node).get_parent() as Node3D
 		if root == null: continue
+		if _in_swing(swings, root.global_position): stats.skipped += 1; continue   # beta 57: the plaza machine stood in the vault door's swing
 		for mi in (piv as Node).get_children():
 			if mi is MeshInstance3D and (mi as MeshInstance3D).mesh and (mi as MeshInstance3D).mesh.get_aabb().size.y > 1.6:
 				_box(root, Vector3(0.95, 1.85, 0.62), Vector3(0, 0.95, 0)); break
@@ -83,6 +85,30 @@ static func solid(L) -> void:
 			(mmi as Node).add_child(sb); sb.transform = lx
 			stats.solid += 1
 	if Array(OS.get_cmdline_user_args()).any(func(x): return x.begins_with("--arena406")): print("[arena406] ", stats)
+
+## gadget-lock door leaves (the bank vault): hinge point + reach. hinge352.swing_to stops a leaf at the first solid in
+## its sweep, so a new box there kept the vault door 0.24 rad open (beta pass 57, lock-test). Nothing gets a box there.
+static func _swings(L) -> Array:
+	var out: Array = []
+	for lk in (L.get_meta("gadget_locks", []) if L.has_meta("gadget_locks") else []):
+		var door = lk.get("door") if lk is Dictionary else null
+		if not (door is Node3D) or not is_instance_valid(door): continue
+		var leaf: Node3D = Kit.find_part(door, "door")
+		if leaf == null: leaf = door
+		var reach := 0.0; var o := leaf.global_position
+		for mi in leaf.find_children("*", "MeshInstance3D", true, false) + ([leaf] if leaf is MeshInstance3D else []):
+			var m := mi as MeshInstance3D
+			if m.mesh == null: continue
+			var ab: AABB = m.global_transform * m.mesh.get_aabb()
+			for k in 8:
+				var c := ab.get_endpoint(k); reach = maxf(reach, Vector2(c.x - o.x, c.z - o.z).length())
+		out.append({ o = o, r = reach })
+	return out
+
+static func _in_swing(swings: Array, p: Vector3) -> bool:
+	for s in swings:
+		if Vector2(p.x - s.o.x, p.z - s.o.z).length() < float(s.r) + 0.9: return true   # + the machine's half diagonal
+	return false
 
 static func _box(root: Node3D, size: Vector3, at: Vector3) -> void:
 	if root.has_node("Arena406Solid"): return
