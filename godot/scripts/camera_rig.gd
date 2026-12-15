@@ -164,7 +164,6 @@ func forward() -> Vector3:
 	return Vector3(sin(yaw), 0, cos(yaw))
 
 func aim_dir() -> Vector3:
-	if S430.ON: return -S430.aim_basis(self).z     # shake430: the unshaken lens (shake and recoil never move the aim)
 	return -camera.global_transform.basis.z
 
 func pivot() -> Vector3:
@@ -552,10 +551,7 @@ func update(dt: float, p) -> void:
 	else:
 		camera.position = Vector3.ZERO; camera.rotation = Vector3.ZERO
 	if kick > 0.001:
-		if S430.kick_lift():   # shake430: the recoil lifts the lens (about the same screen punch) instead of tilting the shot
-			camera.position.y += kick * 0.03
-		else:
-			camera.rotation.x += kick * 0.012
+		camera.rotation.x += kick * 0.012
 		camera.position.z += kick * 0.05
 		kick = maxf(0.0, kick - dt * (6.0 + 8.0 * kick))
 

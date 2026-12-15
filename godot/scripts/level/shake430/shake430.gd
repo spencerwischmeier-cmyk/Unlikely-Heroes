@@ -10,9 +10,9 @@ extends RefCounted
 ##    reads as a few distinct knocks instead of a constant buzz, and big ones stand further apart from them.
 ##  - No late release: while the play camera isn't being updated (set-piece holds) a shake winds down as usual
 ##    instead of waiting and landing when control returns (the Bay 3 drum's 1.0 landed 1.3 s late).
-##  - The aim never moves: the shot ray starts from and points along the unshaken lens (shake moved its start up to
-##    ~20 cm), and the recoil kick lifts the lens instead of tilting it (it tilted the shot direction up to 1.25 deg
-##    in a long burst while the crosshair stayed put), so what's under the crosshair is what gets hit.
+##  - Shake never moves the aim: the shot ray starts from the unshaken lens (shake moved its start up to ~20 cm). Its
+##    direction was never shaken (the shake only rolls the lens). The recoil kick's tilt is weapon recoil, not shake,
+##    and still climbs the shot exactly as before (it shows on screen with the crosshair).
 ##  - HUD: the hull meter's and boss bar's hit wobble follow the Screen Shake setting (they shook at 0%).
 
 static var ON := not OS.get_cmdline_user_args().has("--no-shake430")
@@ -91,14 +91,6 @@ static func hold_decay(cam, dt: float) -> void:
 	if float(cam.shake) > 0.0:
 		stats.held += dt
 		cam.shake = maxf(0.0, float(cam.shake) - dt * 3.0)
-
-## camera_rig: the recoil kick as a lens lift (true) instead of a tilt (false)
-static func kick_lift() -> bool:
-	return ON
-
-## the unshaken lens: the camera's parent (the camera's own local pose is only shake and recoil)
-static func aim_basis(cam) -> Basis:
-	return (cam.camera.get_parent() as Node3D).global_transform.basis if ON else cam.camera.global_transform.basis
 
 static func aim_from(cam) -> Vector3:
 	return (cam.camera.get_parent() as Node3D).global_position if ON else cam.camera.global_position

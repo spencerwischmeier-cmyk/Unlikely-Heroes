@@ -73,6 +73,7 @@ func _process(dt: float) -> void:
 	var roll := rad_to_deg(cam.rotation.z)
 	var fov := float(c.extra_fov) + float(c._c136.fov) if "_c136" in c else float(c.extra_fov)
 	# aim: the ray the game shoots along (aim_dir and its start) vs the steady lens with no shake / recoil on it
+	# (aim_deg is the recoil climb, by design; aim_cm is the ray start's shift, from shake)
 	var parent_xf: Transform3D = (cam.get_parent() as Node3D).global_transform
 	var fwd_un := -parent_xf.basis.z.normalized()
 	var fwd: Vector3 = (c.aim_dir() as Vector3).normalized()
