@@ -34,7 +34,7 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args(): if a.begins_with("--musicint389-log="): out = a.substr(18)
 	f = FileAccess.open(out, FileAccess.WRITE)
 	_w("RUN musicint389=%s" % ["on" if MI.usable() else "off"])
-	Game.bot_killed.connect(func(_b, _p, k): _w("EVT %.2f kill %s left %d" % [t, k, _near(30.0)]))
+	Game.bot_killed.connect(func(_b, _p, k): _w("EVT %.2f kill %s left %d" % [t, k, _near(30.0)]); _endblast())
 	Game.zone_cleared.connect(func(id): _w("EVT %.2f zone_cleared %s" % [t, id]))
 	Game.zone_entered.connect(func(id): _w("EVT %.2f zone_entered %s" % [t, id]))
 	Game.collectible_found.connect(func(k, id): _w("EVT %.2f found %s %s" % [t, k, id]))
@@ -44,6 +44,14 @@ func _ready() -> void:
 	Game.cutscene_started.connect(func(id): _w("EVT %.2f cutscene %s" % [t, id]))
 	Game.cutscene_finished.connect(func(id): _w("EVT %.2f cutscene_end %s" % [t, id]))
 	Game.player_hurt.connect(func(h): _w("EVT %.2f hurt %d" % [t, h]))
+
+## `--musicint389-endblast`: a fight's last kill near Vesk also sets off a big blast (explode_big, 3 m away), the path
+## the beta's plaza run took (fix-back, beta pass 56); the run then shows how far the music falls at that fight end
+func _endblast() -> void:
+	if not OS.get_cmdline_user_args().has("--musicint389-endblast") or not String(Snd.track).begins_with("combat_"): return
+	if _near(30.0) > 0 or Game.player == null or not is_instance_valid(Game.player): return
+	Snd.at("explode_big", Game.player.global_position + Vector3(3, 0.5, 0), -1)
+	_w("EVT %.2f endblast impact %.1f sting %.2f" % [t, Snd.impact, Snd.sting_t])
 
 func _w(s: String) -> void:
 	if f: f.store_line(s); f.flush()
