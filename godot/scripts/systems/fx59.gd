@@ -40,6 +40,7 @@ var pop_i := 0
 var booms := 0            # counters for the tests / probes
 var shots_dressed := 0
 
+const S433 = preload("res://scripts/level/shotid433/shotid433.gd")
 func _ready() -> void:
 	if off: set_process(false); return
 	I = self
@@ -144,7 +145,7 @@ func _dress(mi: MeshInstance3D) -> void:
 func _bomb_trail(mi: Node3D) -> void:
 	# the bomb spins, so its tail is a soft glow ball that follows it (one cached material, one quad)
 	var glow := MeshInstance3D.new(); glow.mesh = _quad
-	glow.material_override = _glow(Color(0.5, 1.0, 0.4), 1.6, _soft, true)
+	glow.material_override = _glow(S433.tint("thump_lobber", Color(0.5, 1.0, 0.4)), 1.6, _soft, true)   # shotid433: gold with the V5 gun
 	glow.scale = Vector3.ONE * (1.1 / maxf(mi.scale.x, 0.1))
 	glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.add_child(glow)
@@ -244,7 +245,7 @@ func _muzzle(id: String, pos: Vector3, dir: Vector3, lv: int, kind: String) -> v
 	if phone and kind == "": return
 	match id:
 		"scatter_bloom":
-			FX._emit(pos, FX._spark_mesh, FX._bill(Color(1.0, 0.6, 0.8), 3.0), 8 + lv, 0.32, Vector2(5, 12), Vector3(0, -6, 0), Vector2(0.5, 1.0), 28, dir)
+			FX._emit(pos, FX._spark_mesh, FX._bill(S433.tint("scatter_bloom", Color(1.0, 0.6, 0.8)), 3.0), 8 + lv, 0.32, Vector2(5, 12), Vector3(0, -6, 0), Vector2(0.5, 1.0), 28, dir)   # shotid433: gold with the V5 gun
 		"arc_lancer":
 			if kind == "vent": FX._emit(pos, FX._spark_mesh, FX._bill(Color(0.75, 1.0, 1.0), 4.0), 16, 0.4, Vector2(6, 16), Vector3(0, -4, 0), Vector2(0.6, 1.3), 14, dir)
 		"seeker_hive":

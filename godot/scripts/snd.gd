@@ -278,6 +278,7 @@ const F353 := preload("res://scripts/level/foley353/foley353.gd")
 const O363 := preload("res://scripts/level/occl363/occl363.gd")
 const W365 := preload("res://scripts/level/windsnd365/windsnd365.gd")   # windsnd365: the shaders' wind clock
 const B368 := preload("res://scripts/level/boom368/boom368.gd")
+const SI433P := preload("res://scripts/level/shotid433/shotid433_probe.gd")   # shotid433 probe hook
 const V401 := preload("res://scripts/level/vesksnd401/vesksnd401.gd")   # vesksnd401: Vesk's own sounds in the mix
 const U374 := preload("res://scripts/level/uisnd374/uisnd374.gd")   # uisnd374: UI/feedback sounds as one family   # boom368: big hits (attack, low end, space tail, distance, stagger)
 func play(n: String, db := 0.0, pitch_var := 0.06, gap := 0.03, pitch_base := 1.0) -> void:
@@ -300,6 +301,7 @@ func _play2(c: String, db: float, pitch: float, key: String) -> void:
 	if audio20: db += FILE_TRIM.get(c, 0.0)
 	p.stream = stream(c); p.volume_db = db + U374.file_db(c) + V401.file_db(key, c); p.pitch_scale = pitch; p.set_meta("n", key); p.bus = V401.bus(key, U374.bus_for(key, c)); p.play()   # vesksnd401: level inside the group, Vesk's panned bus
 	if V401.LOG: V401.heard(p, key, c)   # vesksnd401 logger
+	if SI433P.LOG: SI433P.heard(p, key)   # shotid433 probe
 
 func at(n: String, pos: Vector3, db := 0.0, pitch_var := 0.08, gap := 0.03) -> void:
 	if preload("res://scripts/level/death407/death407.gd").spread(self, n, pos, db, pitch_var, gap): return   # death407: a multi-kill's deaths each heard
@@ -318,6 +320,7 @@ func _play3(c: String, pos: Vector3, db: float, pitch: float, key: String) -> vo
 	p.stream = stream(c); p.volume_db = db; p.pitch_scale = pitch; p.set_meta("n", key)
 	p.global_position = pos; E326.shape(p, key); O363.at_play(p); if not B368.at_play(p): p.play()   # ears326: off-screen enemy warnings roll off gentler; occl363: behind a wall
 	if V401.LOG: V401.heard(p, key, c)   # vesksnd401 logger
+	if SI433P.LOG: SI433P.heard(p, key)   # shotid433 probe
 
 func _layers(n: String, db: float, pitch: float, pos) -> void:
 	for l in LAYERS.get(n, []):
