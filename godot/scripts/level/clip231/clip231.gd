@@ -493,11 +493,25 @@ var _max_op := 0            # the longest single step inside a slice (us) and wh
 var _max_what := ""
 func _note(us: int, ph: String) -> void:
 	if us > _max_us: _max_us = us; _max_ph = ph
+const S447 := preload("res://scripts/level/spike447/spike447.gd")
+var _rb447 = null                       # spike447: the layer being rebuilt (its own copy of the grid till it is done)
+var _rb447_before := PackedByteArray()  # (--spike447-check: that layer's walk grid before)
 ## block and rebuild up to `k` layers; the number still left
 func _fin_layers(k: int) -> int:
 	var t_in := Time.get_ticks_usec()
 	var lys: Array = crowd.layers
-	while k > 0 and not _fin.is_empty():
+	var until := t_in + (600000000 if _a.has("--clip231-now") else S447.SLICE_US)
+	while k > 0 and not _fin.is_empty() and S447.ON and not crowd._m89:    # spike447: a layer's rebuild a slice a frame
+		if _rb447 == null:
+			_rb447 = S447.Rebuild.new(lys[int(_fin[0])], _by_layer[int(_fin[0])])
+			if S447.CHECK: _rb447_before = (lys[int(_fin[0])].walk as PackedByteArray).duplicate()
+		if not (_rb447 as S447.Rebuild).step(until): break
+		(_rb447 as S447.Rebuild).apply(); _rb447 = null
+		k -= 1
+		var li: int = _fin.pop_front()
+		if S447.CHECK: S447.check("clip231 layer rebuild", S447.same_layer(crowd, _rb447_before, _by_layer[li], lys[li]), "layer %d" % li)
+		if P289.ON and not _fin.is_empty(): _repath_layer(li)
+	while k > 0 and not _fin.is_empty() and not (S447.ON and not crowd._m89):
 		k -= 1
 		var li: int = _fin.pop_front()
 		var ly: Dictionary = lys[li]

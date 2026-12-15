@@ -106,9 +106,13 @@ func _physics_process(dt: float) -> void:
 	_frames += 1
 	if _frames == 4:
 		if OS.get_cmdline_user_args().has("--hazard-map"): _map(); return
-		_place()
+		if S447.ON and not test_on and not str(OS.get_cmdline_user_args()).contains("--hazard-shot="): _place_begin()      # spike447: the pieces go in a slice a frame (one frame: 14-17 ms)
+		else: _place()
 		if test_on: _run_test()
 		for a in OS.get_cmdline_user_args(): if a.begins_with("--hazard-shot="): _shot(a.substr(14))
+	if not _jobs447.is_empty():
+		_place_more(Time.get_ticks_usec() + S447.SLICE_US)
+		if not _jobs447.is_empty(): return      # (the fights' hazard logic starts once every piece is in, as before)
 	if _frames < 5: return
 	_tick(dt)
 
@@ -130,28 +134,82 @@ func _place() -> void:
 	for id in extra:
 		if not zones.has(id): _place_set(id, extra[id].rect, extra[id].y, extra[id], marks)
 	if log_on: print("[hazards] placed %d, skipped %d" % [placed, skipped])
+	if S447.CHECK: print("[spike447-check] hazards %s" % _layout447())
 
 func _place_set(id: String, r: Rect2, y: float, spec: Dictionary, marks: Array) -> void:
 	var entry := { rect = r, y = y, items = [], wave = 0 }
 	zones[id] = entry
 	var c := r.get_center()
-	for it in spec.items:
-		var kind: String = it[0]
-		var opt: Dictionary = it[2] if it.size() > 2 else {}
-		var want := Vector3(c.x + it[1].x, y, c.y + it[1].y)
-		var at := _fit(kind, want, y, marks, opt)
-		if at == Vector3.INF:
-			skipped += 1
-			if log_on: print("[hazards] skipped %s in %s at %s" % [kind, id, want])
-			continue
-		var h := _make(kind, opt)
-		h.setup(self, id, spec.theme)
-		h.position = at
-		h.rotation.y = opt.get("yaw", 0.0)
-		root.add_child(h)
-		entry.items.append(h)
-		placed += 1
-		if log_on: print("[hazards] %s %s at %s%s" % [id, kind, at.snapped(Vector3(0.1, 0.1, 0.1)), "" if at.is_equal_approx(want) else " (nudged)"])
+	for it in spec.items: _place_item(id, entry, c, y, it, spec, marks)
+
+## spike447: _place's work as a list of sets, done a few pieces a frame: the same sets and pieces in the same order,
+## each fitted against the level (and the pieces already in) just before it goes in, as in one go
+const S447 := preload("res://scripts/level/spike447/spike447.gd")
+var _jobs447: Array = []     # [id, rect, y, spec] still to place
+var _ji447 := 0              # the next piece of the first set
+var _marks447: Array = []
+func _place_begin() -> void:
+	var L: Node3D = Game.level
+	if L == null or not ("zones" in L): return
+	root = Node3D.new(); root.name = "Hazards"
+	Game.main.add_child(root)
+	_marks447 = _marks(L)
+	var ids := {}
+	for z in L.zones:
+		if not LAYOUT.has(z.id): continue
+		if z.id == "mast_pylon" and (OS.get_cmdline_user_args().has("--no-chief-kit") or OS.get_cmdline_user_args().has("--no-chief-hazards")): continue
+		_jobs447.append([z.id, z.rect, z.get("y", 0.0), LAYOUT[z.id]]); ids[z.id] = true
+	var extra: Dictionary = L.get_meta("hazard_extra", {})
+	for id in extra:
+		if not ids.has(id): _jobs447.append([id, extra[id].rect, extra[id].y, extra[id]])
+	_ji447 = 0
+	if _jobs447.is_empty(): _placed447()
+
+func _place_more(until: int) -> void:
+	while not _jobs447.is_empty():
+		var j: Array = _jobs447[0]
+		var id: String = j[0]; var r: Rect2 = j[1]; var y: float = j[2]; var spec: Dictionary = j[3]
+		if _ji447 == 0: zones[id] = { rect = r, y = y, items = [], wave = 0 }
+		var items: Array = spec.items
+		while _ji447 < items.size():
+			_place_item(id, zones[id], r.get_center(), y, items[_ji447], spec, _marks447)
+			_ji447 += 1
+			if Time.get_ticks_usec() >= until and _ji447 < items.size(): return
+		_jobs447.pop_front(); _ji447 = 0
+		if Time.get_ticks_usec() >= until and not _jobs447.is_empty(): return
+	_placed447()
+
+func _placed447() -> void:
+	_marks447 = []
+	if log_on: print("[hazards] placed %d, skipped %d" % [placed, skipped])
+	if S447.CHECK: print("[spike447-check] hazards %s" % _layout447())
+
+## (--spike447-check: every piece's zone, kind and spot, to compare with a --no-spike447 run)
+func _layout447() -> String:
+	var out := PackedStringArray()
+	for id in zones:
+		for h in zones[id].items:
+			var q: Vector3 = (h as Node3D).position
+			out.append("%s %s %.5f %.5f %.5f %.4f" % [id, String((h as Node).name).trim_prefix("@").get_slice("@", 0), q.x, q.y, q.z, (h as Node3D).rotation.y])
+	return "%d pieces, %d skipped, hash %d" % [out.size(), skipped, hash(out)]
+
+func _place_item(id: String, entry: Dictionary, c: Vector2, y: float, it: Array, spec: Dictionary, marks: Array) -> void:
+	var kind: String = it[0]
+	var opt: Dictionary = it[2] if it.size() > 2 else {}
+	var want := Vector3(c.x + it[1].x, y, c.y + it[1].y)
+	var at := _fit(kind, want, y, marks, opt)
+	if at == Vector3.INF:
+		skipped += 1
+		if log_on: print("[hazards] skipped %s in %s at %s" % [kind, id, want])
+		return
+	var h := _make(kind, opt)
+	h.setup(self, id, spec.theme)
+	h.position = at
+	h.rotation.y = opt.get("yaw", 0.0)
+	root.add_child(h)
+	entry.items.append(h)
+	placed += 1
+	if log_on: print("[hazards] %s %s at %s%s" % [id, kind, at.snapped(Vector3(0.1, 0.1, 0.1)), "" if at.is_equal_approx(want) else " (nudged)"])
 
 func _make(kind: String, opt: Dictionary) -> Node3D:
 	var h: Node3D
