@@ -214,5 +214,6 @@ static func restyle(key: String) -> String:
 ## weak / strong motors 0..1 for `dur` seconds, on the pad in hand (off in settings or while on keyboard)
 static func rumble(weak: float, strong: float, dur: float) -> void:
 	preload("res://scripts/level/impact267/impact267.gd").rumble(weak, strong, dur)   # impact267 (logs what a pad would feel)
+	if preload("res://scripts/level/rumble424/rumble424.gd").take(weak, strong, dur): return   # rumble424: the rumble director plays it
 	if not vibration or not using or last_device < 0: return
 	Input.start_joy_vibration(last_device, clampf(weak, 0, 1), clampf(strong, 0, 1), dur)
