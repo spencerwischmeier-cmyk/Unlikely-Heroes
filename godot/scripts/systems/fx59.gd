@@ -175,9 +175,10 @@ func _floor_at(pos: Vector3) -> Variant:
 	return h if not h.is_empty() else null
 
 func _ring(pos: Vector3, c: Color, r0: float, r1: float, life: float, delay := 0.0) -> void:
+	r1 = preload("res://scripts/level/fix399/fix399.gd").ring_r(pos, r1); r0 = minf(r0, r1)   # fix399b: the shockwave stops short of a low lens
 	var r: Dictionary = rings[ring_i]; ring_i = (ring_i + 1) % rings.size()
 	var mi: MeshInstance3D = r.node
-	mi.material_override = _glow(c, 1.3, _ringtex)
+	mi.material_override = _glow(c, 1.3 * preload("res://scripts/level/fix399/fix399.gd").ring_k, _ringtex)   # fix399b: capped = dimmer
 	mi.global_transform = Transform3D(Basis(Vector3.RIGHT, -PI / 2), pos)
 	mi.scale = Vector3.ONE * r0 * 2.0
 	mi.transparency = 0.0

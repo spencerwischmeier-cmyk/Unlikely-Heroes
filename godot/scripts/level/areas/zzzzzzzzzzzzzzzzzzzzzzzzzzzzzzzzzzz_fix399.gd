@@ -4,6 +4,8 @@ extends RefCounted
 static func build(L) -> void:
 	var a := OS.get_cmdline_user_args()
 	var F := preload("res://scripts/level/fix399/fix399.gd")
+	if F.ONB:
+		var nb: Node = load("res://scripts/level/fix399/fix399_bots.gd").new(); nb.name = "Fix399Bots"; L.add_child(nb)
 	if a.has("--fix399-log"):
 		L.get_tree().root.tree_exiting.connect(func(): print(F.report()))
 	for x in a:

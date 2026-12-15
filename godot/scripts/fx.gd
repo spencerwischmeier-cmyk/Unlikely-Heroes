@@ -174,6 +174,7 @@ var _ring_mesh: TorusMesh
 var _ring_mats := {}
 func ring(pos: Vector3, color: Color, scale := 1.0) -> void:
 	S430.at(pos)   # shake430: where a shake in the same moment came from
+	scale = F399.ring_r(pos, 4.0 * scale) / 4.0   # fix399b: a ground ring stops short of a low lens
 	if _ring_mesh == null:
 		_ring_mesh = TorusMesh.new(); _ring_mesh.inner_radius = 0.9; _ring_mesh.outer_radius = 1.0; _ring_mesh.rings = 32; _ring_mesh.ring_segments = 8
 	var key := color.to_html()
@@ -184,7 +185,7 @@ func ring(pos: Vector3, color: Color, scale := 1.0) -> void:
 		_ring_mats[key] = m
 	var mi := MeshInstance3D.new(); mi.mesh = _ring_mesh; mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(mi); mi.global_position = pos; mi.scale = Vector3.ONE * 0.4
+	add_child(mi); mi.global_position = pos; mi.scale = Vector3.ONE * 0.4; mi.transparency = 1.0 - F399.ring_k   # fix399b: capped = dimmer
 	var tw := create_tween().set_parallel()
 	tw.tween_property(mi, "scale", Vector3(4, 1, 4) * scale, 0.35)
 	tw.tween_property(mi, "transparency", 1.0, 0.35)
