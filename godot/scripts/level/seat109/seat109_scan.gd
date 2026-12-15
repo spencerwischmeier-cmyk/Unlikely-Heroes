@@ -61,16 +61,23 @@ func _process(_dt: float) -> void:
 		0:
 			_stack.append(get_tree().root); _phase = 1
 		1:
-			while budget > 0 and not _stack.is_empty():
+			while budget > 0 and (not _stack.is_empty() or not _mmp.is_empty()):
 				budget -= 1
 				if H241.busy() and not scan_only: break   # hitch241: also stop when the frame's time slice is spent
+				if not _mmp.is_empty(): _mm_more(); continue     # spike435: a MultiMesh's instances, a few at a time
 				var nx: Variant = _stack.pop_back()
 				if is_instance_valid(nx): _visit(nx)   # nodes can be freed mid-scan by late clean-up passes
-			if _stack.is_empty():
+			if _stack.is_empty() and _mmp.is_empty() and S435.ON and H241.ON and not scan_only:
+				_phase = 3; _ss = 0; _si = 0     # spike435: the two sorts over the next frames
+			elif _stack.is_empty() and _mmp.is_empty():
 				if H241.ON: _cand = H241.sort_cands_x(_cand)
 				else: _cand.sort_custom(func(a, b): return a.wa.position.x < b.wa.position.x)
 				if H241.ON: _all = H241.sort_boxes_x(_all)
 				else: _all.sort_custom(func(a, b): return a.position.x < b.position.x)
+				_space = get_tree().root.world_3d.direct_space_state
+				_phase = 2; _i = 0
+		3:
+			if _sort_more():
 				_space = get_tree().root.world_3d.direct_space_state
 				_phase = 2; _i = 0
 		2:
@@ -118,11 +125,70 @@ func _visit(n: Node) -> void:
 		if mm == null or mm.mesh == null or not mmi.is_visible_in_tree(): return
 		if mm.mesh is BoxMesh: return   # lattice towers / girders: beams are meant to run into the ground
 		var ab := mm.mesh.get_aabb()
+		if S435.ON and not scan_only:
+			_mmp = [mmi.get_instance_id(), 0, mm.visible_instance_count if mm.visible_instance_count >= 0 else mm.instance_count]
+			return
 		for k in mm.visible_instance_count if mm.visible_instance_count >= 0 else mm.instance_count:
 			var wa: AABB = (mmi.global_transform * mm.get_instance_transform(k)) * ab
 			_total += 1
 			_all.append(wa)
 			_consider(mmi, k, wa, mm.mesh)
+
+## spike435: a MultiMesh's instances judged a few at a time (they were all judged in the frame the node was met: up to
+## 36 ms), in the same order and before the next node, so _all and _cand come out the same
+const S435 := preload("res://scripts/level/spike435/spike435.gd")
+var _mmp: Array = []         # [MultiMeshInstance3D instance id, next instance, count]
+func _mm_more() -> void:
+	var o = instance_from_id(int(_mmp[0]))
+	if o == null or not is_instance_valid(o): _mmp = []; return
+	var mmi := o as MultiMeshInstance3D
+	var mm := mmi.multimesh
+	if mm == null or mm.mesh == null: _mmp = []; return
+	var ab := mm.mesh.get_aabb()
+	var k: int = _mmp[1]
+	var e := mini(int(_mmp[2]), k + 16)
+	while k < e:
+		var wa: AABB = (mmi.global_transform * mm.get_instance_transform(k)) * ab
+		_total += 1
+		_all.append(wa)
+		_consider(mmi, k, wa, mm.mesh)
+		k += 1
+	if k >= int(_mmp[2]): _mmp = []
+	else: _mmp[1] = k
+
+## spike435: hitch241's two sorts (the same Vector2(x, index) keys and the engine's sort) over several frames: the
+## keys, the sort and the rebuild of each list are steps of their own, a rebuild going on while the slice lasts
+var _ss := 0
+var _sk: Array = []
+var _sout: Array = []
+var _si := 0
+func _sort_more() -> bool:
+	var until := Time.get_ticks_usec() + S435.SLICE_US
+	var src: Array = _cand if _ss < 3 else _all
+	match _ss % 3:
+		0:
+			if _si == 0 and _sk.size() != src.size(): _sk = []; _sk.resize(src.size())
+			while _si < src.size():
+				_sk[_si] = Vector2(((src[_si].wa if _ss < 3 else src[_si]) as AABB).position.x, _si)
+				_si += 1
+				if _si % 256 == 0 and Time.get_ticks_usec() >= until: return false
+			_ss += 1
+		1:
+			_sk.sort(); _sout = []; _sout.resize(src.size()); _si = 0
+			_ss += 1
+		2:
+			while _si < _sk.size():
+				_sout[_si] = src[int((_sk[_si] as Vector2).y)]
+				_si += 1
+				if _si % 256 == 0 and Time.get_ticks_usec() >= until: return false
+			if S435.CHECK:
+				var ref: Array = H241.sort_cands_x(src) if _ss < 3 else H241.sort_boxes_x(src)
+				S435.check("seat109 sort", ref == _sout, "%d" % _sout.size())
+			if _ss < 3: _cand = _sout
+			else: _all = _sout
+			_sk = []; _sout = []; _si = 0
+			_ss += 1
+	return _ss >= 6
 
 func _consider(n: Node3D, k: int, wa: AABB, m: Mesh) -> void:
 	if m is PlaneMesh or m is QuadMesh or m is RibbonTrailMesh or m is PointMesh: return

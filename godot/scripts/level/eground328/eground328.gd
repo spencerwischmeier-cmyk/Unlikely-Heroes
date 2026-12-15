@@ -33,6 +33,7 @@ static func on() -> bool:
 func _ready() -> void:
 	process_physics_priority = 2000
 	_q.collision_mask = 1
+	if S435.ON: _prewarm()     # spike435
 	if log_on: get_tree().root.tree_exiting.connect(func(): print("[eground328] perch nudges: %d frames, panel lean eased: %d frames, cost %.3f ms/frame" % [nudged, lean, _us / 1000.0 / maxf(1.0, _frames)]))
 
 ## support table: for each of 6 x N x N cube-map directions, the mesh vertex furthest that way (lowest point lookup
@@ -44,10 +45,21 @@ func _support(m: Mesh) -> PackedVector3Array:
 		var arr := m.surface_get_arrays(s)
 		if arr.size() > Mesh.ARRAY_VERTEX and arr[Mesh.ARRAY_VERTEX] is PackedVector3Array: vs.append_array(arr[Mesh.ARRAY_VERTEX])
 	var key := "%s|%d" % [str(m.get_aabb()), vs.size()]
-	if by_key.has(key): hull[m] = by_key[key]; return hull[m]
+	if by_key.has(key):
+		hull[m] = by_key[key]
+		if S435.CHECK and _pre_keys.has(key) and not _pre_checked.has(key):    # spike435: a prewarmed table = this mesh's own
+			_pre_checked[key] = true
+			S435.check("eground328 table", _calc(vs, m.get_aabb().get_center()) == by_key[key], key)
+		return hull[m]
 	# fewer candidates: a vertex can only be a support point if it's on the outside, so keep the far ones
 	var c := m.get_aabb().get_center()
 	if vs.is_empty(): hull[m] = vs; return vs
+	var out := _calc(vs, c)
+	hull[m] = out; by_key[key] = out
+	return out
+
+## the table itself (no engine calls: spike435 runs it on a worker thread too)
+static func _calc(vs: PackedVector3Array, c: Vector3) -> PackedVector3Array:
 	var far := {}   # 6 x 12 x 12 direction buckets: the vertex furthest along each bucket's middle direction
 	var best_k := {}
 	for p in vs:
@@ -67,8 +79,60 @@ func _support(m: Mesh) -> PackedVector3Array:
 					var k := (p - c).dot(d)
 					if k > bd: bd = k; best = p
 				out[(f * N + u) * N + v] = best
-	hull[m] = out; by_key[key] = out
 	return out
+
+## spike435: the first roller of a fight built its table in its physics step (14-23 ms). While the level loads, the
+## meshes of the roller models (roller.glb, crew_roller.glb: the Roller, Plated Roller, Work Crew and Crew Chief) are
+## read once they are in memory, and their tables made on a worker thread, under the same key (mesh size and vertex
+## count) the first bot then finds them by. Kept by that string key only.
+const S435 := preload("res://scripts/level/spike435/spike435.gd")
+const PRE_MODELS := ["res://models/roller.glb", "res://models/crew_roller.glb"]
+var _pre_keys := {}          # key -> true (prewarmed)
+var _pre_checked := {}
+var _pre_task := -1
+var _pre_job: Array = []     # [[key, vs, c, out]] for the worker
+func _prewarm() -> void:
+	var t0 := Time.get_ticks_msec()
+	var scenes: Array = []
+	for p in PRE_MODELS:
+		var q := Model54.path(p)
+		if not ResourceLoader.exists(q): continue
+		ResourceLoader.load_threaded_request(q)      # (spike294 / spawn304 asked for them already: returns at once)
+		while ResourceLoader.load_threaded_get_status(q) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+		if ResourceLoader.load_threaded_get_status(q) == ResourceLoader.THREAD_LOAD_LOADED: scenes.append(ResourceLoader.load_threaded_get(q))
+	var seen := {}
+	for sc in scenes:
+		var st: SceneState = (sc as PackedScene).get_state()
+		for i in st.get_node_count():
+			if st.get_node_type(i) != &"MeshInstance3D": continue
+			for j in st.get_node_property_count(i):
+				if st.get_node_property_name(i, j) != &"mesh": continue
+				var m = st.get_node_property_value(i, j)
+				if not (m is Mesh): continue
+				var vs := PackedVector3Array()
+				for s in (m as Mesh).get_surface_count():
+					var arr := (m as Mesh).surface_get_arrays(s)
+					if arr.size() > Mesh.ARRAY_VERTEX and arr[Mesh.ARRAY_VERTEX] is PackedVector3Array: vs.append_array(arr[Mesh.ARRAY_VERTEX])
+				var key := "%s|%d" % [str((m as Mesh).get_aabb()), vs.size()]
+				if vs.is_empty() or seen.has(key) or by_key.has(key): continue
+				seen[key] = true
+				_pre_job.append([key, vs, (m as Mesh).get_aabb().get_center(), null])
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+	if _pre_job.is_empty(): return
+	var job := _pre_job
+	_pre_task = WorkerThreadPool.add_task(func():
+		for e in job: e[3] = _calc(e[1], e[2]), false, "eground328 tables")
+	while not WorkerThreadPool.is_task_completed(_pre_task):
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+	WorkerThreadPool.wait_for_task_completion(_pre_task); _pre_task = -1
+	for e in job:
+		if not by_key.has(e[0]): by_key[e[0]] = e[3]; _pre_keys[e[0]] = true
+	_pre_job = []
+	if log_on: print("[eground328] spike435: %d tables made off the main thread, %d ms after the build (t=%.2f)" % [_pre_keys.size(), Time.get_ticks_msec() - t0, Time.get_ticks_msec() / 1000.0])
+
+func _exit_tree() -> void:
+	if _pre_task != -1: WorkerThreadPool.wait_for_task_completion(_pre_task); _pre_task = -1   # (pure maths: never waits on the main thread)
 
 static func _dir(f: int, a: float, b: float) -> Vector3:
 	match f:

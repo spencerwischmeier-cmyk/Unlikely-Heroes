@@ -48,6 +48,8 @@ func _cit_walk() -> bool:
 	if _cw_state == 2: return true
 	if _cw_state == 0:
 		_cw_state = 1; _cw = [Game.main.get_instance_id()]
+		if S435.ON: get_tree().node_added.connect(_cw_added)      # spike435: the tree as it was when the walk began
+		if S427.CHECK: _cw_snap = _citizens().map(func(c): return c.get_instance_id())
 	var until := Time.get_ticks_usec() + S427.SLICE_US
 	var k := 0
 	while not _cw.is_empty():
@@ -55,21 +57,38 @@ func _cit_walk() -> bool:
 		if nd == null or not is_instance_valid(nd): continue
 		var n: Node = nd
 		if n is Node3D and String(n.scene_file_path).get_file().begins_with("cit_"):
-			_cw_out.append(n.get_instance_id())
+			if not _cw_new.has(n.get_instance_id()): _cw_out.append(n.get_instance_id())
 		else:
 			if n is Node3D and String(n.name).begins_with("React"): _cw_react.append(n.get_instance_id())
 			for c in n.get_children(): _cw.append(c.get_instance_id())
 		k += 1
 		if k % 32 == 0 and Time.get_ticks_usec() >= until: return false
 	_cw_state = 2
+	if get_tree().node_added.is_connected(_cw_added): get_tree().node_added.disconnect(_cw_added)
+	_cw_new = {}
 	return true
+
+## spike435: a citizen made while the walk went on was not in the one search _citizens() made (the walk spans frames)
+const S435 := preload("res://scripts/level/spike435/spike435.gd")
+var _cw_new := {}            # instance ids of nodes added since the walk began
+var _cw_snap: Array = []     # (--spike427-check: _citizens() when the walk began)
+func _cw_added(n: Node) -> void:
+	_cw_new[n.get_instance_id()] = true
+
+func _shown(id) -> bool:
+	var q = instance_from_id(int(id))
+	return q != null and is_instance_valid(q) and (q as Node).is_inside_tree() and (q as Node3D).is_visible_in_tree()
 
 func _cit_list() -> Array:
 	var out: Array = []
 	for id in _cw_out:
 		var n = instance_from_id(int(id))
 		if n != null and is_instance_valid(n) and (n as Node).is_inside_tree() and (n as Node3D).is_visible_in_tree(): out.append(n)
-	if S427.CHECK: S427.check("clip231 citizens", out == _citizens(), "%d" % out.size())
+	if S427.CHECK:     # (stage 0: against _citizens() when the walk began; stage 1: the ones in `first`, all that count there)
+		var ids := out.map(func(c): return c.get_instance_id())
+		var ref: Array = _cw_snap.filter(_shown) if stage == 0 else _citizens().map(func(c): return c.get_instance_id())
+		if stage != 0: ids = ids.filter(func(id): return first.has(id)); ref = ref.filter(func(id): return first.has(id))
+		S427.check("clip231 citizens", ids == ref, "%d vs %d (stage %d)" % [ids.size(), ref.size(), stage])
 	return out
 
 func _process(dt: float) -> void:

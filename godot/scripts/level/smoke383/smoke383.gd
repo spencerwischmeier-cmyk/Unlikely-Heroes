@@ -245,7 +245,34 @@ func _recheck() -> void:
 		for u in _pms[pm].users: if is_instance_valid(u) and not _queue.has(u) and not bool(u.local_coords): _queue.append(u)
 	for e in _cpu: if is_instance_valid(e.p) and not _queue.has(e.p) and not bool(e.p.local_coords): _queue.append(e.p)
 
+const S435 := preload("res://scripts/level/spike435/spike435.gd")
+## spike435: the level walked a slice a physics frame (pre-order, find_children's order): the particles adopted as they
+## are met, then the fog volumes, as the two searches below did
+func _scan435() -> void:
+	var w := S435.Walk.new(L)
+	var fogs: Array = []
+	var got: Array = []
+	var visit := func(n: Node):
+		if n is GPUParticles3D or n is CPUParticles3D:
+			if S435.CHECK: got.append(n.get_instance_id())
+			_adopt(n)
+		elif n is FogVolume: fogs.append(n.get_instance_id())
+	while not w.step(Time.get_ticks_usec() + S435.SLICE_US, visit):
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
+		if L == null or not is_instance_valid(L): return
+	if S435.CHECK:
+		var old: Array = []
+		for p in L.find_children("*", "GeometryInstance3D", true, false): if p is GPUParticles3D or p is CPUParticles3D: old.append(p.get_instance_id())
+		var oldf: Array = L.find_children("*", "FogVolume", true, false).map(func(x): return x.get_instance_id())
+		var lost := old.filter(func(id): return not _seen.has(id)).size() + oldf.filter(func(id): return not fogs.has(id) and not _seen.has(id)).size()
+		S435.check("smoke383 scan", lost == 0, "%d not adopted (walked %d particles, %d fog; now %d / %d)" % [lost, got.size(), fogs.size(), old.size(), oldf.size()])
+	for id in fogs:
+		var fv = instance_from_id(int(id))
+		if fv != null and is_instance_valid(fv): _adopt(fv)
+	if _log: print("[smoke383] frame %d: %s" % [_frames, stats])
+
 func _scan() -> void:
+	if S435.ON: await _scan435(); return
 	var k := 0
 	for p in L.find_children("*", "GeometryInstance3D", true, false):
 		if is_instance_valid(p) and (p is GPUParticles3D or p is CPUParticles3D): _adopt(p)
