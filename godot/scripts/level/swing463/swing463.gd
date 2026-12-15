@@ -191,10 +191,14 @@ static func tune(p, h: Node3D) -> void:
 			else: lo = mid
 		A = hi
 	# the flight against the level: a short arc can come down on something between the hook and the landing (the mast spire's
-	# collar beside the mast landing). Raise it a little more (within the cap) until it comes down ON the landing.
+	# collar beside the mast landing). Raise it a little more (within the cap) until it comes down ON the landing. If no arc within
+	# the cap lands there, the swing is left as it was: a raised arc that still misses only lands him somewhere else that is wrong
+	# (the mast walk-in came down on the spire collar, and hook81's ledge pop there snapped the lens 3.7-4 m into his back)
 	var a_aim := A
 	while not _on(_flight(p, N, dirv, L, A, y), rect, y):
-		if A >= a_cap - 0.001: A = a_aim; break
+		if A >= a_cap - 0.001:
+			if TRACE: print("   [s463] %s no arc within the cap (%.0f deg, carry %.1f) lands: untouched" % [e.name, rad_to_deg(a_cap), carry])
+			return
 		A = minf(A + deg_to_rad(1.5), a_cap)
 	# the arc through his position: phase k0 where -A cos(pi k0) = -A0; undo player.gd's carry ease (its arc point moved)
 	var k_old: float = p.swing_t0 / SWING_T
