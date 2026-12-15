@@ -289,7 +289,7 @@ func _start_rev() -> void:
 	brain = "rev"; brain_t = REV_T; dust_t = 0.0
 	var len := clampf(to.length() + 4.0, 6.0, 14.0)
 	var c := global_position + charge_dir * len * 0.5
-	lane.global_transform = Transform3D(Basis.looking_at(charge_dir, Vector3.UP).scaled(Vector3(1, 1, len)), Vector3(c.x, global_position.y + 0.05, c.z))
+	lane.global_transform = Transform3D(preload("res://scripts/level/scaled453/scaled453.gd").local(Basis.looking_at(charge_dir, Vector3.UP), Vector3(1, 1, len)), Vector3(c.x, global_position.y + 0.05, c.z))   # scaled453: lane along the charge, not across it
 	lane.visible = true; lane_mat.albedo_color.a = 0.15
 	Snd.at("crane_warn", center(), -4, 0.1, 0.1)
 

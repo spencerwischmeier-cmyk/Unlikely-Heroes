@@ -129,8 +129,8 @@ func _lanes(st: String, dead: bool) -> void:
 		var lng := (p1 - p0).length()
 		var side := Vector3(dir.z, 0, -dir.x)
 		var bz := Basis(side, Vector3.UP, dir)
-		s[0].global_transform = Transform3D(bz.scaled(Vector3(INK_W, 1, lng + 0.25)), mid - Vector3(0, 0.005, 0))
-		s[1].global_transform = Transform3D(bz.scaled(Vector3(LANE_W, 1, lng)), mid)
+		s[0].global_transform = Transform3D(bz.scaled_local(Vector3(INK_W, 1, lng + 0.25)), mid - Vector3(0, 0.005, 0))
+		s[1].global_transform = Transform3D(bz.scaled_local(Vector3(LANE_W, 1, lng)), mid)   # (scaled_local: along the lane whatever its heading)
 		s[0].visible = true; s[1].visible = true
 
 ## the crane's tell under the tip card column (the HUD's right-hand toast box)
