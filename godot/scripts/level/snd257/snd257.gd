@@ -61,16 +61,31 @@ func _scan() -> void:
 	var root := get_tree().root
 	# parent name -> rule per player (matched by what the player is: its unit size / max distance as built)
 	for nm in ["PlazaLife", "DocksAnim", "YardLife", "AudioSpace", "MastFX"]:
-		var host: Node = root.find_child(nm, true, false)
+		var host: Node = _host(root, nm)
 		if host == null: continue
 		for p in host.get_children():
 			if not (p is AudioStreamPlayer3D) or _done.has(p.get_instance_id()): continue
 			if _player(nm, p): _done[p.get_instance_id()] = true
 	# the mast dish hum rides on the dish pivot
-	var fx: Node = root.find_child("MastFX", true, false)
+	var fx: Node = _host(root, "MastFX")
 	if fx and fx.get("hum") != null and is_instance_valid(fx.hum) and not _done.has(fx.hum.get_instance_id()):
 		_done[fx.hum.get_instance_id()] = true
 		_tune(fx.hum, "mast dish hum", 6.0, 46.0)
+
+## spike427: a host found once is kept (by instance id) while it is still in the tree under that name; the whole-tree
+## search runs only until it is found (the first match by name, as before)
+const S427 := preload("res://scripts/level/spike427/spike427.gd")
+var _hosts := {}       # name -> instance id
+func _host(root: Node, nm: String) -> Node:
+	if S427.ON and _hosts.has(nm):
+		var h = instance_from_id(int(_hosts[nm]))
+		if h != null and is_instance_valid(h) and (h as Node).is_inside_tree() and String((h as Node).name) == nm:
+			if S427.CHECK: S427.check("snd257 host " + nm, root.find_child(nm, true, false) == h)
+			return h
+		_hosts.erase(nm)
+	var f: Node = root.find_child(nm, true, false)
+	if S427.ON and f != null: _hosts[nm] = f.get_instance_id()
+	return f
 
 func _near(a: float, b: float) -> bool: return absf(a - b) < 0.5
 

@@ -29,7 +29,9 @@ func _ready() -> void:
 	L = get_parent()
 	process_priority = 10000          # after the director, the ambient emitters and the traffic have moved their sounds
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	get_tree().node_added.connect(func(n: Node): if n is AudioStreamPlayer3D: _loops.append(n))
+	get_tree().node_added.connect(func(n: Node):
+		if n is AudioStreamPlayer3D: _loops.append(n)
+		elif S427.ON and _ae_found and (n.name == "AmbientEmitters" or (n.get_script() != null and String(n.get_script().resource_path).ends_with("ambient_emitters.gd"))): _ae_ids.append(n.get_instance_id()))
 	_loops = get_tree().root.find_children("*", "AudioStreamPlayer3D", true, false)
 
 func _note(s: String) -> void:
@@ -73,7 +75,7 @@ func _flybys() -> void:
 	if dir and dir.get("flyby") != null and is_instance_valid(dir.flyby): ps.append(dir.flyby)
 	_aes_t -= get_process_delta_time()
 	if _aes_t <= 0.0:
-		_aes_t = 5.0; _aes = get_tree().root.find_children("AmbientEmitters", "", true, false)
+		_aes_t = 5.0; _aes = _find_aes()
 	for ae in _aes:
 		if not is_instance_valid(ae): continue
 		if ae.get("flyby_player") != null and is_instance_valid(ae.flyby_player): ps.append(ae.flyby_player)
@@ -124,6 +126,32 @@ func _takeoffs() -> void:
 			stats.takeoffs += 1
 			_note("takeoff roar rides its %s" % best.kind)
 		p.global_position = (_ride[id].ref.node as Node3D).global_position
+
+## spike427: the whole-tree search for AmbientEmitters runs once; after that the nodes added since (node_added: by name,
+## or by script, as ambient_emitters.gd names itself in _ready) are kept by instance id and filtered by name here
+const S427 := preload("res://scripts/level/spike427/spike427.gd")
+var _ae_found := false
+var _ae_ids: Array = []
+func _find_aes() -> Array:
+	if not S427.ON or not _ae_found:
+		var f := get_tree().root.find_children("AmbientEmitters", "", true, false)
+		if S427.ON:
+			_ae_found = true
+			for n in f: _ae_ids.append(n.get_instance_id())
+		return f
+	var out: Array = []
+	var keep: Array = []
+	for id in _ae_ids:
+		var n = instance_from_id(id)
+		if n == null or not is_instance_valid(n): continue
+		if keep.has(id): continue
+		keep.append(id)
+		if (n as Node).is_inside_tree() and String((n as Node).name) == "AmbientEmitters": out.append(n)
+	_ae_ids = keep
+	if S427.CHECK:
+		var f := get_tree().root.find_children("AmbientEmitters", "", true, false)
+		S427.check("emit347 aes", f.size() == out.size() and f.all(func(x): return out.has(x)), "%d vs %d" % [out.size(), f.size()])
+	return out
 
 ## copies of one loop in step: move all but one to a random point of the loop, while unheard
 func _dephase() -> void:
