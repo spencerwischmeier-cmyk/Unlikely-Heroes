@@ -152,7 +152,7 @@ class CableJunction extends Kinds.Hazard:
 		if d.length() < 0.05: return
 		# a zig-zag reads better than a straight rod: aim at a jittered midpoint for the one streak we have
 		a.global_position = (from + to) * 0.5 + Vector3(randf_range(-0.15, 0.15), randf_range(-0.1, 0.1), randf_range(-0.15, 0.15))
-		a.global_basis = Basis(Quaternion(Vector3.UP, d.normalized())).scaled(Vector3(1.0, d.length(), 1.0))
+		a.global_basis = preload("res://scripts/level/scaled453/scaled453.gd").line(d, Vector3(1.0, d.length(), 1.0))   # scaled453: the arc reaches its target
 		a.visible = true
 
 	func _ready_again() -> void:

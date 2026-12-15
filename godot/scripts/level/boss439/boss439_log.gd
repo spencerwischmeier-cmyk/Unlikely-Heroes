@@ -27,6 +27,9 @@ var tog_why := {}
 var last_state := ""
 var fight_ticks := 0
 var dbg := OS.get_cmdline_user_args().has("--boss439-dbg")
+var hurt_n := 0                  # Vesk's hurts so far (boss449: was a missed rivet fan a hurt one?)
+var pend: Array = []             # closed attacks waiting 0.8 s for their volley to land: AHURT lines
+var cards := [0, 0, 0, 0, 0]           # boss449: ticks a tell was up with tip cards showing, of them the crane under the cards, and dimmed
 var tell_states := { "slam": true, "spray": true, "sweep_wind": true, "quake_wind": true, "deck": true, "crew": true }
 
 static func wanted() -> bool:
@@ -39,7 +42,8 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--boss439-log="): path = a.get_slice("=", 1)
 	f = FileAccess.open(path, FileAccess.WRITE)
-	f.store_line("# boss439 %s on=%s" % [Time.get_datetime_string_from_system(), str(preload("res://scripts/level/boss439/boss439.gd").ON)])
+	f.store_line("# boss439 %s on=%s boss449=%s" % [Time.get_datetime_string_from_system(), str(preload("res://scripts/level/boss439/boss439.gd").ON), str(not OS.get_cmdline_user_args().has("--no-boss449"))])
+	Game.player_hurt.connect(func(_h): hurt_n += 1)
 
 ## where p lands on a 16:9 PC screen (headless windows are square, so the engine's own projection is the wrong
 ## shape), 0..1; x < -1 when behind the lens
@@ -144,6 +148,7 @@ func _shake() -> float:
 
 func _physics_process(dt: float) -> void:
 	t += dt
+	_pend(false)
 	if boss == null or not is_instance_valid(boss): _find_boss(); return
 	cam = get_viewport().get_camera_3d()
 	var st := String(boss.get("state"))
@@ -175,7 +180,7 @@ func _physics_process(dt: float) -> void:
 	# tells
 	if st != last_state:
 		_close_atk()
-		if tell_states.has(st): cur = {"name": st, "t0": t, "n": 0, "ok": 0, "why": {}, "last": [], "shake": 0.0}
+		if tell_states.has(st): cur = {"name": st, "t0": t, "n": 0, "ok": 0, "why": {}, "last": [], "shake": 0.0, "hurt0": hurt_n, "cover": 0}
 	last_state = st
 	if not cur.is_empty():
 		var w := vis_any(_tell_points(st))
@@ -193,6 +198,8 @@ func _physics_process(dt: float) -> void:
 			cur.warn = int(cur.get("warn", 0)) + 1
 		cur.last.append([t, w]); while cur.last.size() > 0 and t - cur.last[0][0] > 0.3: cur.last.pop_front()
 		cur.shake = maxf(cur.shake, _shake())
+		if st == "spray" and pl and _covered(pl.global_position + Vector3(0, 0.9, 0)): cur.cover += 1
+		if st in ["slam", "spray", "sweep_wind", "quake_wind"]: _card_tick(st)
 		# together: an add fusing/aiming at Vesk, or a shot flying, while the boss tell is up
 		var add_w := ""
 		for b in get_tree().get_nodes_in_group("bots"):
@@ -207,6 +214,54 @@ func _physics_process(dt: float) -> void:
 			if add_w == "ok": together[2] += 1
 			if w != "ok" or add_w != "ok": tog_why["boss:" + w.get_slice(":", 0) + " add:" + add_w.get_slice(":", 0)] = tog_why.get("boss:" + w.get_slice(":", 0) + " add:" + add_w.get_slice(":", 0), 0) + 1
 
+## Vesk's chest seen from the rivet port: behind scenery?
+func _covered(chest: Vector3) -> bool:
+	var from: Vector3 = boss.center()
+	var space := boss.get_world_3d().direct_space_state
+	var ex: Array[RID] = []
+	for i in 5:
+		var q := PhysicsRayQueryParameters3D.create(from, chest); q.collision_mask = 1; q.exclude = ex
+		var h := space.intersect_ray(q)
+		if h.is_empty(): return false
+		var co: Object = h.collider
+		if co == Game.player or co is Node and (boss.is_ancestor_of(co) or co == boss or ((co as Node).has_meta("owner") and (co as Node).get_meta("owner") == boss)): ex.append(h.rid); continue
+		return (h.position - chest).length() > 0.5
+	return false
+
+## tip cards (the HUD's right-hand toast column, 1280x720 layout: x 840..1262, y from 146) with a crane tell up
+func _card_tick(st: String) -> void:
+	var hud: Node = Game.hud
+	if hud == null or not ("toast_box" in hud): return
+	var tb: Control = hud.get("toast_box")
+	if tb == null or tb.get_child_count() == 0: return
+	var h := 0.0
+	for c in tb.get_children(): if c is Control and (c as Control).modulate.a > 0.3: h += (c as Control).custom_minimum_size.y + 10.0
+	if h <= 0.0: return
+	cards[0] += 1
+	var pts: Array = [boss.center()]
+	var m: Node3D = boss.get("magnet")
+	if m: pts.append(m.global_position)
+	var under := false
+	for p in pts:
+		var sp := screen(p)
+		if sp.x > (840.0 - 36.0) / 1280.0 and sp.x < (1262.0 + 36.0) / 1280.0 and sp.y > (146.0 - 36.0) / 720.0 and sp.y < (146.0 + h + 36.0) / 720.0: under = true
+	if under:
+		cards[1] += 1
+		if tb.modulate.a < 0.5: cards[2] += 1
+	# the same in this window's own projection (what boss449 judges by; the 16:9 maths above is the PC screen)
+	var r := tb.get_global_rect().grow(36.0)
+	var under_real := false
+	for p in pts:
+		if not cam.is_position_behind(p) and r.has_point(cam.unproject_position(p)): under_real = true
+	if under_real:
+		cards[3] += 1
+		if tb.modulate.a < 0.5: cards[4] += 1
+
+func _pend(all: bool) -> void:
+	while pend.size() > 0 and (all or t >= float(pend[0].end)):
+		var p: Dictionary = pend.pop_front()
+		f.store_line("AHURT %s t %.1f seen %s warned %s cover %.2f hurt %d" % [p.name, p.t0, str(p.seen), str(p.warned), p.cover, hurt_n - int(p.h0)])
+
 func _close_atk() -> void:
 	if cur.is_empty(): return
 	var last_ok: bool = cur.last.size() > 0 and cur.last.all(func(x): return x[1] == "ok")
@@ -220,7 +275,11 @@ func _close_atk() -> void:
 	var why := ""
 	for k in cur.why: why += " %s:%d" % [k, cur.why[k]]
 	var warned: bool = not seen and int(cur.get("warn", 0)) >= mini(int(0.3 * hz), maxi(1, int(cur.n * 0.5)))
-	f.store_line("ATK %s t %.1f len %.2f read %.2f seen %s warned %s last %s shake %.2f%s" % [cur.name, cur.t0, cur.n / hz, share, str(seen), str(warned), last_why, cur.shake, why])
+	# hurt: Vesk hurt during the tell or the 0.7 s after (the volley's flight); cover: share of the tell his chest was
+	# behind scenery from the rivet port (the rivets would hit that first)
+	var hurt := hurt_n - int(cur.get("hurt0", hurt_n))
+	pend.append({"name": cur.name, "t0": cur.t0, "end": t + 0.8, "h0": int(cur.get("hurt0", hurt_n)), "seen": seen, "warned": warned, "cover": float(cur.get("cover", 0)) / maxf(1.0, float(cur.n))})
+	f.store_line("ATK %s t %.1f len %.2f read %.2f seen %s warned %s last %s shake %.2f hurt %d cover %.2f%s" % [cur.name, cur.t0, cur.n / hz, share, str(seen), str(warned), last_why, cur.shake, hurt, float(cur.get("cover", 0)) / maxf(1.0, float(cur.n)), why])
 	if not atk_sum.has(cur.name): atk_sum[cur.name] = [0, 0.0, 0, {}, 0]
 	var a: Array = atk_sum[cur.name]
 	a[0] += 1; a[1] += share
@@ -236,6 +295,7 @@ func _exit_tree() -> void:
 	if f == null or summed: return
 	summed = true
 	_close_atk()
+	_pend(true)
 	for k in atk_sum:
 		var a: Array = atk_sum[k]
 		var why := ""
@@ -256,5 +316,6 @@ func _exit_tree() -> void:
 	var fw := frame_why.keys(); fw.sort_custom(func(a, b): return frame_why[a] > frame_why[b])
 	for i in mini(8, fw.size()): f.store_line("SUM frame_why %s %d" % [fw[i], frame_why[fw[i]]])
 	f.store_line("SUM together ticks %d boss_ok %d add_ok %d" % together)
+	f.store_line("SUM cards tell_ticks_with_cards %d crane_under %d dimmed %d window_under %d window_dimmed %d" % cards)
 	for k in tog_why: f.store_line("SUM together_why %s %d" % [k, tog_why[k]])
 	f.flush()

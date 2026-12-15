@@ -616,7 +616,7 @@ class MagnetPost extends Piece:
 					var z: Vector3 = b.magnet.global_position + Vector3(0, 0.4, 0)
 					var d := z - a
 					if d.length() > 0.2:
-						beam.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, d.normalized())).scaled(Vector3(1.0 + 0.4 * sin(kit.t * 40.0), d.length(), 1.0)), a + d * 0.5)
+						beam.global_transform = Transform3D(preload("res://scripts/level/scaled453/scaled453.gd").line(d, Vector3(1.0 + 0.4 * sin(kit.t * 40.0), d.length(), 1.0)), a + d * 0.5)   # scaled453: the beam reaches the magnet
 					if randf() < dt * 14.0: FX.sparks(a.lerp(z, randf()), Color(0.6, 0.85, 1.0), 3, 2.5)
 				else: _cool(9.0)
 			"cool":

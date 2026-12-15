@@ -1,0 +1,105 @@
+{
+	"checkpoint": -1,
+	"checkpoint_pos": [
+		0.0,
+		0.1,
+		-102.0
+	],
+	"checkpoint_yaw": 1.16,
+	"collected": {
+		"beat:chatter": true,
+		"beat:haul": true,
+		"beat:notice": true,
+		"beat:outbound": true,
+		"hint:dodger_ping": true,
+		"hint:hazards": true,
+		"hint:junk_blaster": true,
+		"hint:trick_arc_lancer": true,
+		"junk:lucky_clank": true,
+		"l61h:fight_end:0": true,
+		"l61h:fight_end:1": true,
+		"l61h:fight_end:3": true,
+		"l61h:fight_start:3": true,
+		"l61h:streak:0": true,
+		"l61h:streak:2": true,
+		"l61h:streak:3": true,
+		"plaza:busker": true,
+		"seen:crane": true,
+		"seen:hornet": true,
+		"seen:plated": true,
+		"seen:roller": true,
+		"skyharbor:washer:w1": true,
+		"t302:dodger_downFirst": true,
+		"t302:dodger_pingFirst": true,
+		"t302:dodger_platedFirst": true,
+		"t302:said:cargo_intro": true,
+		"t302:said:dock_intro_1": true,
+		"t302:said:dock_intro_2": true,
+		"t302:said:gardens_intro": true,
+		"t302:said:sky_junk_bots_1": true,
+		"t302:said:sky_junk_bots_2": true,
+		"t302:said:sky_junk_found_1": true,
+		"t302:said:sky_junk_found_2": true,
+		"t302:said:sky_junk_found_3": true,
+		"t302:said:sky_mast_climb_1": true,
+		"t302:said:sky_mast_climb_2": true,
+		"t302:said:sky_mast_dish_1": true,
+		"t302:said:sky_mast_pylon_1": true,
+		"t302:said:sky_mast_pylon_2": true,
+		"t302:said:sky_turbines_1": true,
+		"t302:said:terrace_intro": true
+	},
+	"completed": {
+		"skyharbor:docks": true,
+		"skyharbor:dodger_launch": true,
+		"skyharbor:gardens": true,
+		"skyharbor:junk_crash": true,
+		"skyharbor:junkyard": true,
+		"skyharbor:mast": true,
+		"skyharbor:mast_climb": true,
+		"skyharbor:mast_pylon": true,
+		"skyharbor:plaza": true,
+		"skyharbor:sp_drum": true,
+		"skyharbor:sp_lift": true,
+		"skyharbor:terrace": true,
+		"skyharbor:turbines": true,
+		"skyharbor:yard_gate": true,
+		"skyharbor:yard_row": true
+	},
+	"level": "skyharbor",
+	"mods": {},
+	"nibs": 2,
+	"nuts": 140,
+	"sec_hints": {
+		"arc_lancer": true
+	},
+	"skirmishes": {
+		"gangway": true
+	},
+	"unlocked": {
+		"arc_lancer": true,
+		"shard_1": true,
+		"spark_wrench": true,
+		"spring_coil": true,
+		"torque_grip": true
+	},
+	"weapon": "arc_lancer",
+	"weapons": {
+		"arc_lancer": {
+			"ammo": 0,
+			"xp": 0
+		},
+		"scatter_bloom": {
+			"ammo": 24,
+			"xp": 0
+		},
+		"seeker_hive": {
+			"ammo": 30,
+			"xp": 0
+		},
+		"thump_lobber": {
+			"ammo": 10,
+			"xp": 0
+		}
+	}
+}

@@ -31,6 +31,7 @@ signal ammo_changed(id: String, ammo: int, max_ammo: int)
 signal weapon_xp(id: String, level: int, frac: float)
 signal weapon_level_up(id: String, level: int)
 
+const W455 := preload("res://scripts/level/wrench455/wrench455.gd")
 const C24 := preload("res://scripts/combat24.gd")
 const A35 := preload("res://scripts/audio35.gd")   # audio35 (`--no-audio35`)
 const W25 := preload("res://scripts/weapons25.gd")
@@ -908,7 +909,7 @@ func melee(origin: Vector3, facing: Vector3, step := 1, only = null) -> bool:
 			src = ""
 			if M330.logger: M330.logger.on_landed(t)
 			if not t.dead: C24.on_wrench_hit(t, fin)
-			FX.sparks(c, Color(1, 0.95, 0.7), 22 if fin else 16, 7 if fin else 6)
+			FX.sparks(W455.spark_at(t, c) if only != null and W455.ON else c, Color(1, 0.95, 0.7), 22 if fin else 16, 7 if fin else 6)   # wrench455: sparks where the wrench meets it
 			any = true; hit_bot = hit_bot or not t.is_in_group("crate")
 	if fin and only == null: FX.ring(origin + Vector3(0, 0.1, 0), Color(1, 0.85, 0.45), 0.8)
 	if any:
