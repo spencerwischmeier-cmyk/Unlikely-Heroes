@@ -72,6 +72,7 @@ func _run() -> void:
 		for c in FX.get_children(): before[c] = true
 		var bot: Node3D = null
 		if kind in ["lens", "fuse"]:
+			seed(4242 + ci)     # (death variants and burst throws pick at random: same pick on and off)
 			bot = load("res://scripts/enemy_roller.gd").new(); bot.set("plated", true)
 			add_child(bot); bot.global_position = spot + Vector3(0, -0.2, 0)
 			bot.set_physics_process(false)
@@ -83,6 +84,7 @@ func _run() -> void:
 		if kind == "lens": pass
 		elif kind == "fuse":
 			Game.combat_event.emit("plated_smash", bot.global_position)
+			seed(5151 + ci)
 			bot.call("die", true)
 		elif kind == "kill":
 			FX.death_burst(spot, 1.0, mats)

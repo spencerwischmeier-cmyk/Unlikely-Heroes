@@ -37,8 +37,8 @@ static var ON: bool = not OS.get_cmdline_user_args().has("--no-fix399")
 ##          of sweeping through it (a ring is a flat band on the floor: from a low lens it became a white arc across the picture).
 static var ONB: bool = ON and not OS.get_cmdline_user_args().has("--no-fix399b")
 const BOT_R := 4.0
-const BOT_GONE := 0.35
-const BOT_SOLID := 1.3
+const BOT_GONE := 0.5
+const BOT_SOLID := 1.7
 const RING_GAP := 1.6
 const FADE_NEAR := 0.35     # m: chunks are gone this close to the lens
 const FADE_FAR := 1.4       # m: and start to dither out here
@@ -157,9 +157,9 @@ static func bot_near(b: Node) -> void:
 		var mats: Array = [m3.material_override]
 		if m3.mesh: for i in m3.mesh.get_surface_count(): mats.append(m3.get_active_material(i))
 		for m in mats:
-			if m is BaseMaterial3D and (m as BaseMaterial3D).distance_fade_mode == BaseMaterial3D.DISTANCE_FADE_DISABLED \
-					and (m as BaseMaterial3D).transparency == BaseMaterial3D.TRANSPARENCY_DISABLED:
-				(m as BaseMaterial3D).distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
+			if m is BaseMaterial3D and (m as BaseMaterial3D).distance_fade_mode == BaseMaterial3D.DISTANCE_FADE_DISABLED:
+				var see := (m as BaseMaterial3D).transparency != BaseMaterial3D.TRANSPARENCY_DISABLED   # (glass/glow parts fade by alpha)
+				(m as BaseMaterial3D).distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA if see else BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
 				(m as BaseMaterial3D).distance_fade_min_distance = BOT_GONE
 				(m as BaseMaterial3D).distance_fade_max_distance = BOT_SOLID
 	stats.bots_faded += 1
