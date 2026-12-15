@@ -38,6 +38,7 @@ static func at_title() -> void:
 	_walk("res://scripts", out)
 	for p in _bad:
 		if out.has(p): out.remove_at(out.find(p))
+	out = preload("res://scripts/level/compile459/compile459.gd").drop_off(out)   # compile459: not the scripts of bots this level never fields
 	DirAccess.make_dir_recursive_absolute(LIST.get_base_dir())
 	var f := FileAccess.open(LIST, FileAccess.WRITE)
 	if f: f.store_string("\n".join(out)); f.close()

@@ -9,7 +9,10 @@ const Combat := preload("res://scripts/combat.gd")
 const Hud := preload("res://scripts/hud.gd")
 const Roller := preload("res://scripts/enemy_roller.gd")
 const Hornet := preload("res://scripts/enemy_hornet.gd")
-const Welder := preload("res://scripts/enemy_welder.gd")
+static var _welder_s: Script = null   # compile459: the Spot Welder's script, loaded at its first spawn (level 1's roster never fields one), not with main.gd
+static func _welder() -> Script:
+	if _welder_s == null: _welder_s = load("res://scripts/enemy_welder.gd")
+	return _welder_s
 const Patch := preload("res://scripts/enemy_patch.gd")
 const Roster := preload("res://scripts/level/enemy_roster.gd")   # foes41: per-level enemy roster (`--no-foes41`)
 const Chief := preload("res://scripts/enemy_chief.gd")
@@ -25,6 +28,7 @@ var player: CharacterBody3D
 var cam: Node3D
 
 func _ready() -> void:
+	if not preload("res://scripts/level/compile459/compile459.gd").ON: _welder()   # (--no-compile459: compiled at the start, as the old preload was)
 	Game.mem_mark("start")
 	_build_environment()
 	var b262 := preload("res://scripts/level/blob262/blob262.gd").begin()   # blob262: same dressing every launch
@@ -180,7 +184,7 @@ func _spawn_bot(kind: String, pos: Vector3, zone := Rect2()) -> Node3D:
 		FX.ring(pos + Vector3(0, 0.05, 0), Color(1, 0.35, 0.25))
 		Snd.at("bot_spawn", pos, -2)
 		return hb
-	var b: Node3D = (Roller if kind == "roller" else Patch if kind == "patch" else Welder if kind == "welder" else Chief if kind == "chief" else Hornet).new()
+	var b: Node3D = (Roller if kind == "roller" else Patch if kind == "patch" else _welder() if kind == "welder" else Chief if kind == "chief" else Hornet).new()
 	b.combat = combat; b.player = player; b.zone = zone
 	if plated: b.set("plated", true)
 	add_child(b)
