@@ -22,13 +22,34 @@ var ring := 0.0
 var _voice: AudioStreamPlayer3D
 var _chime: AudioStreamPlayer3D
 var _ads: Array = []
+var _ad_ids: Array = []         # adsubs446: the id of each entry of _ads (plaza_ad_<n>)
+
+## adsubs446: Gizmart's PA adverts get subtitles. The words (audio/voice/plaza_ad_lines.json) go up when the voice
+## starts, as "GIZMART PA": not a cast name, so subs322 ranks them with the citizen / PA lines (0), below the cast.
+## Only ads 1-4 exist; the old loop also asked for 5-8. `--no-adsubs446` = no subtitles and the old 1-8 loop.
+static var ADSUBS446: bool = not OS.get_cmdline_user_args().has("--no-adsubs446")
+const AD_LINES := "res://audio/voice/plaza_ad_lines.json"
+const AD_SPEAKER := "gizmart pa"
+var _ad_text := {}
 
 func _ready() -> void:
 	_chime = _player(load_ogg("res://audio/sfx/plaza_chime.ogg"), 0.0, 14.0, 120.0)
 	_voice = _player(null, 2.0, 16.0, 90.0)
-	for i in range(1, 9):
+	for i in range(1, 5 if ADSUBS446 else 9):
 		var s := load_ogg("res://audio/voice/plaza_ad_%d.ogg" % i)
-		if s: _ads.append(s)
+		if s: _ads.append(s); _ad_ids.append("plaza_ad_%d" % i)
+	if ADSUBS446 and FileAccess.file_exists(AD_LINES):
+		var d = JSON.parse_string(FileAccess.get_file_as_string(AD_LINES))
+		if d is Dictionary: _ad_text = d
+
+## the advert starts after the PA ding
+func _ad_play(id: String) -> void:
+	if not is_instance_valid(_voice): return
+	_voice.play(); _ad_said(id)
+
+## adsubs446: the advert's voice starts now: its words go to the subtitle box (hud, subs322 rules)
+func _ad_said(id: String) -> void:
+	if ADSUBS446 and _ad_text.has(id): Snd.line_started.emit(id, AD_SPEAKER, str(_ad_text[id]))
 
 static func load_ogg(p: String) -> AudioStream:
 	return load(p) if ResourceLoader.exists(p) else null
@@ -119,13 +140,15 @@ func _process(dt: float) -> void:
 		pa_t = randf_range(55.0, 80.0)
 		if near and _ads.size() > 0 and not _chime.playing and preload("res://scripts/level/voice176/voice176.gd").world_ok("pa", 8.0):
 			_voice.global_position = pa_pos
+			var ad_id: String = _ad_ids[pa_i % _ads.size()]
 			_voice.stream = _ads[pa_i % _ads.size()]; pa_i += 1; _voice.volume_db = 2.0 + preload("res://scripts/level/vo282/vo282.gd").of(_voice.stream)   # vo282
 			_voice.play()
 			var ding: AudioStream = load_ogg("res://audio/sfx/plaza_pa.ogg")
 			if ding:
 				_chime.stream = ding; _chime.global_position = pa_pos; _chime.play()
-				_voice.stop(); get_tree().create_timer(1.6).timeout.connect(func(): if is_instance_valid(_voice): _voice.play())
+				_voice.stop(); get_tree().create_timer(1.6).timeout.connect(_ad_play.bind(ad_id))
 				get_tree().create_timer(4.0).timeout.connect(func(): if is_instance_valid(_chime): _chime.stream = load_ogg("res://audio/sfx/plaza_chime.ogg"))
+			else: _ad_said(ad_id)
 
 ## Pigeons peck (a little bob), take off when Vesk comes within 3 m, and wander back later.
 func _pigeons(dt: float) -> void:

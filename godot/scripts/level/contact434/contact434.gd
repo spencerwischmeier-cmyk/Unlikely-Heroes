@@ -14,6 +14,7 @@ extends Node
 
 var L: Node3D
 const Device := preload("res://scripts/device.gd")
+const C445 := preload("res://scripts/level/contact445/contact445.gd")   # contact445: decks/lifts ride, birds
 const MAX := 10
 const NEAR := 45.0
 const SH := """
@@ -52,7 +53,7 @@ func _ready() -> void:
 		d.mesh = _mesh; d.material_override = _mat.duplicate()
 		d.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		d.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-		d.top_level = true; d.visible = false
+		d.top_level = true; d.visible = false; C445.dot_setup(d)
 		add_child(d); _dots.append(d)
 	_rq.collision_mask = 1
 
@@ -67,6 +68,7 @@ func _flyers(cam: Camera3D) -> Array:
 		if sc == null or not String(sc.resource_path).ends_with("enemy_hornet.gd"): continue
 		if (b as Node3D).global_position.distance_to(cam.global_position) > NEAR: continue
 		out.append([b, "hornet"])
+	out.append_array(C445.birds(cam))
 	out.sort_custom(func(x, y): return (x[0] as Node3D).global_position.distance_squared_to(cam.global_position) < (y[0] as Node3D).global_position.distance_squared_to(cam.global_position))
 	return out.slice(0, MAX)
 
@@ -85,7 +87,7 @@ func _process(dt: float) -> void:
 		var kind: String = fl[i][1]
 		var id := n.get_instance_id()
 		seen[id] = true
-		var p := n.global_position + (Vector3(0, 0.0, 0) if kind == "dodger" else Vector3.ZERO)
+		var p := C445.at(n)
 		var want := 0.0
 		# a fresh ray every other frame (or when the dot was off); in between the last floor is kept
 		if _flip == 0 or not d.visible or not d.get_meta(&"ok", false):
@@ -94,22 +96,24 @@ func _process(dt: float) -> void:
 			_rq.exclude = _ex[id]
 			var h := space.intersect_ray(_rq)
 			if h.is_empty() or (h.normal as Vector3).y < 0.55: d.set_meta(&"ok", false)
-			else: d.set_meta(&"ok", true); d.set_meta(&"y", (h.position as Vector3).y); d.set_meta(&"n", h.normal)
+			else: d.set_meta(&"ok", true); d.set_meta(&"y", (h.position as Vector3).y); d.set_meta(&"n", h.normal); C445.keep(d, h)
 		var ok: bool = d.get_meta(&"ok", false)
 		var fy: float = d.get_meta(&"y", 0.0)
+		var fp := C445.floor_now(d, Vector3(p.x, fy, p.z)); fy = fp.y
 		var ht := 0.0
 		if ok:
 			ht = p.y - fy
-			var far_a := 6.0 if kind == "dodger" else 9.0
-			var far_b := 12.0 if kind == "dodger" else 16.0
-			want = smoothstep(0.4, 1.2, ht) * (1.0 - smoothstep(far_a, far_b, ht)) * (0.34 if kind == "dodger" else 0.38)
+			var far_a: float = {"dodger": 6.0, "bird": 3.0}.get(kind, 9.0)
+			var far_b: float = {"dodger": 12.0, "bird": 5.5}.get(kind, 16.0)
+			var lo: float = 0.25 if kind == "bird" else 0.4
+			want = smoothstep(lo, lo * 3.0, ht) * (1.0 - smoothstep(far_a, far_b, ht)) * float({"dodger": 0.34, "bird": 0.24}.get(kind, 0.38))
 		var a: float = _alpha.get(id, 0.0)
 		a = move_toward(a, want, dt * (6.0 if want > a else 4.0))
 		_alpha[id] = a
 		d.visible = a > 0.01
 		if d.visible:
 			var nrm: Vector3 = d.get_meta(&"n", Vector3.UP)
-			var sz := (0.55 if kind == "dodger" else 0.8) * lerpf(1.0, 1.5, clampf(ht / 10.0, 0.0, 1.0))
+			var sz: float = float({"dodger": 0.55, "bird": 0.32}.get(kind, 0.8)) * lerpf(1.0, 1.5, clampf(ht / 10.0, 0.0, 1.0))
 			var x := nrm.cross(Vector3.FORWARD).normalized() if absf(nrm.z) < 0.99 else Vector3.RIGHT
 			var bs := Basis(x, nrm, x.cross(nrm)).orthonormalized().scaled(Vector3(sz, 1, sz))
 			d.global_transform = Transform3D(bs, Vector3(p.x, fy, p.z) + nrm * 0.03)
