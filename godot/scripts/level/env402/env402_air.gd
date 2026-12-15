@@ -101,8 +101,8 @@ static func wisp_mat() -> StandardMaterial3D:
 			for x in 32:
 				var u := (x - 15.5) / 15.5; var v := (y - 31.5) / 31.5
 				var e := u * u + v * v
-				var brk := 0.7 + 0.3 * sin(v * 9.0 + u * 3.0) * sin(u * 7.0 - v * 4.0)   # ragged inside: reads as a wisp
-				img.set_pixel(x, y, Color(1, 1, 1, clampf((1.0 - e) * 1.6, 0.0, 1.0) * brk))
+				var brk := 0.82 + 0.18 * sin(v * 2.6 + u * 1.7)   # one soft lobe of variation (no fine pattern: it showed as a checker up close)
+				img.set_pixel(x, y, Color(1, 1, 1, pow(clampf(1.0 - e, 0.0, 1.0), 1.5) * brk))
 		img.generate_mipmaps()
 		_wisp_tex = ImageTexture.create_from_image(img)
 		_wisp_mat = mat(false).duplicate() as StandardMaterial3D
