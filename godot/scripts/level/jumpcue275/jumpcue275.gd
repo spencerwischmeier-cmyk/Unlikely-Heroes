@@ -32,6 +32,7 @@ func _ready() -> void:
 	gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	top_level = true
 	visible = false
+	preload("res://scripts/level/contact445/contact445.gd").dot_setup(self)   # contact445: placed each frame from drawn positions
 
 func _process(dt: float) -> void:
 	var p = Game.player
@@ -45,7 +46,7 @@ func _process(dt: float) -> void:
 		q.exclude = [p.get_rid()]; q.collision_mask = 1
 		var r := p.get_world_3d().direct_space_state.intersect_ray(q)
 		if r and r.normal.y > 0.55:
-			pos = r.position; nrm = r.normal; h = f.y - pos.y
+			pos = preload("res://scripts/level/contact445/contact445.gd").hit_drawn(r); nrm = r.normal; h = f.y - pos.y   # contact445: on a moving deck, the deck as drawn
 			want = smoothstep(0.12, 0.5, h) * (1.0 - smoothstep(8.0, 14.0, h))
 	# quick in, a touch slower out (a landing hides it in a few frames, no pop)
 	alpha = move_toward(alpha, want, dt * (20.0 if want > alpha else 6.0))
