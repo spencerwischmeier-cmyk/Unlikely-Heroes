@@ -135,6 +135,7 @@ func dust(pos: Vector3, n := 7, size := 1.0, dir := Vector3.UP, spread := 88.0) 
 	p.damping_min = 5.0; p.damping_max = 8.0
 
 func explosion(pos: Vector3, scale := 1.0, chunk_mats: Array = []) -> void:
+	preload("res://scripts/level/rumble424/rumble424.gd").at(pos)   # rumble424
 	X59.boom(pos, scale)   # fx59: ground shockwave, scorch, embers, smoke by size
 	preload("res://scripts/level/danger364/danger364.gd").boom(pos, scale)   # danger364: people react to blasts
 	preload("res://scripts/level/blast393/blast393.gd").boom(pos, scale)   # blast393: the air round a blast is pushed
@@ -186,6 +187,7 @@ func ring(pos: Vector3, color: Color, scale := 1.0) -> void:
 
 func shake(n: float) -> void:
 	n = I267.shake(n)     # impact267: hit feedback ladder + per-frame cap (`--no-impact267`)
+	preload("res://scripts/level/rumble424/rumble424.gd").shake(n)   # rumble424: the pad feels it at full size, by distance, whatever the shake setting
 	shake_request = maxf(shake_request, n * Game.shake_scale)
 
 func stop(t: float) -> void:
@@ -207,6 +209,7 @@ func hit_sparks(pos: Vector3, dir: Vector3, color := Color(1, 0.85, 0.5), n := 1
 ## A bot's death: a bright flash, a fireball, scrap chunks in its own colours, a second ring of sparks
 ## in `color` and a couple of small pops just after.
 func death_burst(pos: Vector3, scale := 1.0, chunk_mats: Array = [], color := Color(1, 0.55, 0.2)) -> void:
+	preload("res://scripts/level/rumble424/rumble424.gd").at(pos)   # rumble424
 	explosion(pos, scale, chunk_mats)
 	if not Game.calm(): _emit(pos, _fire_mesh, _bill(Color(1, 0.9, 0.7) if X135.off else Color(1, 0.68, 0.36), 5.0 * X129.heat()), 1, 0.1, Vector2.ZERO, Vector3.ZERO, Vector2.ONE * maxf(0.002, minf(4.0 * scale * X129.size(), F399.cap(pos))))   # (the white pop: not with reduced flashing)
 	_emit(pos, _spark_mesh, _bill(color, 4.0), 30, 0.5, Vector2(6, 14) * scale, Vector3(0, -6, 0), Vector2(0.8, 1.8), 100, Vector3.UP)
