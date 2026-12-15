@@ -37,6 +37,12 @@ static func crew_ahead(b: Node, d: float) -> bool:
 	var cam := (b as Node3D).get_viewport().get_camera_3d() if b is Node3D else null
 	return cam != null and cam.is_position_in_frustum((b as Node3D).global_position + Vector3(0, 1.0, 0))
 
+## teach27 cards that warn of a hit coming (the rivet glint): they skip teach27's 45 s spacing between its own
+## cards and its 6 s quiet after other teaching (the director's 2 s fight gap still applies). Beta pass 57: COOL
+## THE COILS showed at 34.9 s in Container Row, so the glint card was held until 79.9 s and the row cleared at 65.5 s.
+static func urgent(what: String) -> bool:
+	return ON and what == "glint"
+
 ## the RED RING card, worded as junk_opening words it
 static func fuse_card() -> float:
 	var how := HintDev.pick({ kb = "Step out of the ring, or swing first (F): the wrench sends it back at its friends.",
