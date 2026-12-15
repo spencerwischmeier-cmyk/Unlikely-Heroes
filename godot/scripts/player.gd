@@ -1197,11 +1197,14 @@ func _face(dt: float) -> void:
 	else: twist_shown = A108.ease_yaw(twist_shown, twist, 40.0, 16.0, dt)   # anim108: the swing wind-up turn eases in (~35 ms) instead of popping
 	model.rotation.y = face_yaw + yaw_pop + twist_shown - TAU * (1.0 - smoothstep(0.0, 0.3, spin_t)) * (1.0 if spin_t > 0.0 else 0.0)
 
+const GP417 = preload("res://scripts/level/gunpose417/gunpose417.gd")
+
 ## Holds the blaster out front with the right arm (the animation set has no gun-holding clips):
 ## the upper arm hangs slightly forward and the forearm and hand point where Vesk aims.
 func _pose_gun_arm(dt: float, aiming: bool) -> void:
 	if arm_bones.size() < 3 or arm_bones[0] < 0: return
 	var want := 0.0 if (melee_t > 0.0 or swing_hook or riding) else 1.0
+	want = GP417.want(self, want)   # gunpose417: the blaster stays out on rails
 	arm_hold = lerpf(arm_hold, want, 1.0 - exp(-14.0 * dt))
 	if arm_hold < 0.02: return
 	var p := pitch_s * 0.8 + (0.0 if aiming else -0.15)
@@ -1219,6 +1222,7 @@ func _pose_gun_arm(dt: float, aiming: bool) -> void:
 		var tgt := (Basis(q) * anim_g).orthonormalized()
 		skel.set_bone_pose_rotation(i, (parent_b.inverse() * tgt).get_rotation_quaternion())
 		parent_b = tgt
+	GP417.bend(self, dt)   # gunpose417: the barrel meets the aim line
 
 func _play(n: String, blend := 0.15, spd := 1.0) -> void:
 	anim.speed_scale = spd
@@ -1406,6 +1410,7 @@ func _update_weapon(dt: float) -> void:
 	var b := Basis(right, up, f)
 	var origin := t.origin - f * 0.07 * weapon_kick
 	if _dome: origin -= body.global_transform.basis.x.normalized() * 0.22 - body.global_transform.basis.y.normalized() * 0.08   # clear of the suit's gauntlet
+	if _dome: origin = GP417.origin(self, t, origin)   # gunpose417: the socket rides the hand
 	if not _no_wfeel and weapon_kick > 0.01:
 		b = b.rotated(right, -0.1 * minf(weapon_kick, 2.0))   # the muzzle flips up a touch
 	var w138 := W138.gun(b, origin, right, f)
