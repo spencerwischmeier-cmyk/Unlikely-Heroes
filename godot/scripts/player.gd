@@ -1,4 +1,5 @@
 extends CharacterBody3D
+const VI441 := preload("res://scripts/level/vidle441/vidle441.gd")
 const WrenchKit := preload("res://scripts/player/wrench_kit.gd")
 const M330 := preload("res://scripts/level/melee330/melee330.gd")   # melee330 (`--no-melee330`)
 const Fix65 := preload("res://scripts/level/areas/zz_fix65.gd")
@@ -318,6 +319,7 @@ func _pilot_face(aiming: bool) -> void:
 	elif hull >= mx and Vector2(velocity.x, velocity.z).length() < 0.5: m = "neutral"
 	face.set("mood", m)
 	if aiming and aim_point != Vector3.ZERO: face.call("look_at_world", aim_point)
+	elif VI441.eyes() != Vector3.INF: face.call("look_at_world", VI441.eyes())   # vidle441: the eyes lead the idle head look
 	else: face.set("look", Vector2.ZERO)
 
 ## The dome-suit hero is painted metal, not fur: only add the emission channel the hurt flash drives.
