@@ -28,7 +28,8 @@ static func on() -> bool: return not OS.get_cmdline_user_args().has("--no-snd148
 static func ensure() -> void:
 	if _reg: return
 	_reg = true
-	if not RenderingServer.global_shader_parameter_get_list().has(StringName(PARAM)):
+	# warn419: only this adds it (once a session, `_reg`); global_shader_parameter_get_list() is editor-only (an engine ERROR in game)
+	if preload("res://scripts/level/warn419/warn419.gd").ON or not RenderingServer.global_shader_parameter_get_list().has(StringName(PARAM)):
 		RenderingServer.global_shader_parameter_add(PARAM, RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 0.0)
 
 var log_on := OS.get_cmdline_user_args().has("--snd148-log")
