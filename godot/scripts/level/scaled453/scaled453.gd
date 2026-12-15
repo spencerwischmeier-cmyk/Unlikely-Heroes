@@ -15,6 +15,11 @@ static var ON := not OS.get_cmdline_user_args().has("--no-scaled453")
 static var PC := not Device.phone()
 
 ## a unit-length piece along local Y (Y-axis mesh 1 m long) aimed along `dir`, `s` = (width, length, width)
+## any aimed basis stretched along its own axes (the Crew Chief's charge lane: a 1.7 x 1 m box aimed with looking_at and
+## stretched to the lane's length on its local Z; with scaled() a charge along world X drew a 1 m band, 17 m wide, across it)
+static func local(b: Basis, s: Vector3) -> Basis:
+	return b.scaled_local(s) if ON and PC else b.scaled(s)
+
 static func line(dir: Vector3, s: Vector3) -> Basis:
 	var q := Basis(Quaternion(Vector3.UP, dir.normalized()))
 	return q.scaled_local(s) if ON and PC else q.scaled(s)

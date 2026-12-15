@@ -252,7 +252,7 @@ func _aim_line(charge: float, locked: bool) -> void:
 	var l := d.length()
 	if l < 0.1: aim_line.visible = false; return
 	aim_line.visible = true
-	aim_line.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, d / l)).scaled(Vector3(1.0 + charge * 1.5, l, 1.0 + charge * 1.5)), from + d * 0.5)
+	preload("res://scripts/level/hornet456/hornet456.gd").aim(self, aim_line, aim_mat, from, d, l, charge)   # hornet456: the line reaches Vesk, with a dark edge on sky
 	aim_mat.albedo_color = Color(1, 0.9 if locked else 0.15, 0.1 if not locked else 0.6, (0.9 if locked else 0.25 + charge * 0.4))
 
 func _death_fx(self_destruct: bool) -> void:

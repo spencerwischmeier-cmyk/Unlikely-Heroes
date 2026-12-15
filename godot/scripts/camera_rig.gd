@@ -228,6 +228,7 @@ func _boom_polish(dt: float, want: float) -> float:
 	_refresh_ex(dt)
 	if _c92: _ex = _c92.excl(dt, self, _ex_b)       # cam92: small scenery is left out of every cast below
 	_ex = preload("res://scripts/level/chief423/chief423.gd").boom_ex(_ex)       # chief423: the Chief's deck legs don't pull the lens in (they hide)
+	_ex = preload("res://scripts/level/cam444/cam444.gd").boom_ex(self, _ex, want)       # cam444: looking up in a fight, low deck pieces don't pull the lens in (they hide)
 	_boom_q.shape = _probe
 	_boom_q.transform = Transform3D(Basis(), from)
 	_boom_q.motion = dir * want
@@ -507,6 +508,7 @@ func update(dt: float, p) -> void:
 	if _c187:
 		if C220.ON: _lift187 = lerpf(_lift187, C220.lift_to(pitch, arm.spring_length), 1.0 - exp(-C220.LIFT_RATE * dt))   # cam220: may rise higher
 		else: _lift187 = lerpf(_lift187, clampf(sin(maxf(pitch, 0.0)) * arm.spring_length - 0.62, 0.0, 1.0), 1.0 - exp(-5.0 * dt))
+		_lift187 = preload("res://scripts/level/cam444/cam444.gd").lift(self, _lift187, dt)   # cam444: looking up in a fight, the lens clears the floor without losing Vesk
 	var tgt := Vector3(pos.x, cam_y + 1.55 - dip - slide_drop + _lift187 + O237.lift, pos.z) + right * -shoulder + lead
 	if polish: tgt += _fo + _c136.fo
 	var g := global_position + Vector3(0, d276, 0)   # ride276

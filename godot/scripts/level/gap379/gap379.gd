@@ -54,6 +54,18 @@ func _go() -> void:
 		get_tree().quit()
 	else: queue_free()
 
+const L454 := preload("res://scripts/level/load454/load454.gd")
+static var _words_lc: PackedStringArray = []
+## load454: _mover's test for one node (its walk up is load454's Up, each ancestor tested once)
+static func _mover_one(p: Node) -> bool:
+	if _words_lc.is_empty():
+		for w in MOVER_WORDS: _words_lc.append(w.to_lower())
+	if p is AnimatableBody3D or p is RigidBody3D or p is CharacterBody3D or p is PathFollow3D: return true
+	var nm := String(p.name).to_lower()
+	for w in _words_lc:
+		if nm.contains(w): return true
+	return false
+
 static func _mover(n: Node) -> bool:
 	var p := n
 	while p != null:
@@ -102,42 +114,81 @@ func _run() -> void:
 		if it.is_empty(): continue
 		items.append(it)
 	nbox = items.size()
-	items = items.filter(func(it): return meshes[it.mi.mesh] == 1 and not _mover(it.mi))
+	if L454.ON:      # load454: each ancestor's mover test once for the whole pass (57 ms walking every chain)
+		var up := L454.Up.new(_mover_one)
+		var kept: Array = []
+		for it in items:
+			if meshes[it.mi.mesh] != 1: continue
+			var mv := up.hit(it.mi)
+			if L454.CHECK: L454.check("gap379 mover", mv == _mover(it.mi), str(it.mi.get_path()))
+			if not mv: kept.append(it)
+		items = kept
+	else: items = items.filter(func(it): return meshes[it.mi.mesh] == 1 and not _mover(it.mi))
 	items.sort_custom(func(a, b): return a.lo.x < b.lo.x)
+	var found: Array = _pairs454(items) if L454.ON else _pairs(items)
+	if L454.CHECK: L454.check("gap379 seams", found == _pairs(items), "%d seams" % found.size())
+	_apply(found, nbox, items.size())
+
+## load454: _pairs with a first test that two pieces come within 0.1 m of each other on every axis (a seam needs a
+## gap of at most 0.1 m on its axis and 0.2 m of overlap on the other two), so most pairs are passed over with six
+## comparisons; the pairs that pass go through _pairs' own tests, in the same order
+func _pairs454(items: Array) -> Array:
+	var found: Array = []
+	var n := items.size()
+	var lo := PackedVector3Array(); var hi := PackedVector3Array()
+	lo.resize(n); hi.resize(n)
+	for k in n: lo[k] = items[k].lo; hi[k] = items[k].hi
+	var near := maxf(CRACK_MAX, UNDER_MAX) + 0.001
+	for i in n:
+		var alo := lo[i]; var ahi := hi[i]
+		for j in range(i + 1, n):
+			var blo := lo[j]; var bhi := hi[j]
+			if blo.x > ahi.x + CRACK_MAX: break
+			if blo.y > ahi.y + near or alo.y > bhi.y + near or blo.z > ahi.z + near or alo.z > bhi.z + near or alo.x > bhi.x + near: continue
+			_pair(items[i], items[j], found)
+	return found
+
+func _pairs(items: Array) -> Array:
 	var found: Array = []
 	for i in items.size():
 		var A: Dictionary = items[i]
 		for j in range(i + 1, items.size()):
 			var B: Dictionary = items[j]
 			if B.lo.x > A.hi.x + CRACK_MAX: break
-			for ax in 3:
-				# who is on the low side along this axis, and how far apart the facing faces are
-				var lo_it: Dictionary = A if A.hi[ax] <= B.lo[ax] + 1e-4 else (B if B.hi[ax] <= A.lo[ax] + 1e-4 else {})
-				if lo_it.is_empty(): continue
-				var hi_it: Dictionary = B if lo_it == A else A
-				var gap: float = hi_it.lo[ax] - lo_it.hi[ax]
-				var kind := "under" if ax == 1 else "crack"
-				if ax == 1:
-					if gap < UNDER_MIN or gap > UNDER_MAX: continue
-				elif gap < CRACK_MIN or gap > CRACK_MAX: continue
-				var o1 := (ax + 1) % 3; var o2 := (ax + 2) % 3
-				var ov1: float = minf(A.hi[o1], B.hi[o1]) - maxf(A.lo[o1], B.lo[o1])
-				var ov2: float = minf(A.hi[o2], B.hi[o2]) - maxf(A.lo[o2], B.lo[o2])
-				if ov1 < MIN_OV or ov2 < MIN_OV: continue
-				if _glow(A.mi) or _glow(B.mi): continue     # glow strips sit apart on purpose (hazard edging's cyan line)
-				# the piece with the smaller facing face grows across (a beam up into its roof, a trim into its wall)
-				var fa: float = (lo_it.hi[o1] - lo_it.lo[o1]) * (lo_it.hi[o2] - lo_it.lo[o2])
-				var fb: float = (hi_it.hi[o1] - hi_it.lo[o1]) * (hi_it.hi[o2] - hi_it.lo[o2])
-				var mv: Dictionary = lo_it if fa < fb else hi_it
-				# a thin board standing a few cm off a wall is a mounted board/sign on standoffs (the Foreman's Box
-				# G board, the yard panel): left as built
-				if ax != 1 and mv.hi[ax] - mv.lo[ax] < 0.2: continue
-				var at := Vector3.ZERO
-				at[ax] = (lo_it.hi[ax] + hi_it.lo[ax]) * 0.5
-				at[o1] = (maxf(A.lo[o1], B.lo[o1]) + minf(A.hi[o1], B.hi[o1])) * 0.5
-				at[o2] = (maxf(A.lo[o2], B.lo[o2]) + minf(A.hi[o2], B.hi[o2])) * 0.5
-				found.append({"kind": kind, "ax": ax, "gap": gap, "mv": mv, "other": lo_it if mv == hi_it else hi_it,
-					"dir": -1 if mv == hi_it else 1, "at": at})
+			_pair(A, B, found)
+	return found
+
+func _pair(A: Dictionary, B: Dictionary, found: Array) -> void:
+	for ax in 3:
+		# who is on the low side along this axis, and how far apart the facing faces are
+		var lo_it: Dictionary = A if A.hi[ax] <= B.lo[ax] + 1e-4 else (B if B.hi[ax] <= A.lo[ax] + 1e-4 else {})
+		if lo_it.is_empty(): continue
+		var hi_it: Dictionary = B if lo_it == A else A
+		var gap: float = hi_it.lo[ax] - lo_it.hi[ax]
+		var kind := "under" if ax == 1 else "crack"
+		if ax == 1:
+			if gap < UNDER_MIN or gap > UNDER_MAX: continue
+		elif gap < CRACK_MIN or gap > CRACK_MAX: continue
+		var o1 := (ax + 1) % 3; var o2 := (ax + 2) % 3
+		var ov1: float = minf(A.hi[o1], B.hi[o1]) - maxf(A.lo[o1], B.lo[o1])
+		var ov2: float = minf(A.hi[o2], B.hi[o2]) - maxf(A.lo[o2], B.lo[o2])
+		if ov1 < MIN_OV or ov2 < MIN_OV: continue
+		if _glow(A.mi) or _glow(B.mi): continue     # glow strips sit apart on purpose (hazard edging's cyan line)
+		# the piece with the smaller facing face grows across (a beam up into its roof, a trim into its wall)
+		var fa: float = (lo_it.hi[o1] - lo_it.lo[o1]) * (lo_it.hi[o2] - lo_it.lo[o2])
+		var fb: float = (hi_it.hi[o1] - hi_it.lo[o1]) * (hi_it.hi[o2] - hi_it.lo[o2])
+		var mv: Dictionary = lo_it if fa < fb else hi_it
+		# a thin board standing a few cm off a wall is a mounted board/sign on standoffs (the Foreman's Box
+		# G board, the yard panel): left as built
+		if ax != 1 and mv.hi[ax] - mv.lo[ax] < 0.2: continue
+		var at := Vector3.ZERO
+		at[ax] = (lo_it.hi[ax] + hi_it.lo[ax]) * 0.5
+		at[o1] = (maxf(A.lo[o1], B.lo[o1]) + minf(A.hi[o1], B.hi[o1])) * 0.5
+		at[o2] = (maxf(A.lo[o2], B.lo[o2]) + minf(A.hi[o2], B.hi[o2])) * 0.5
+		found.append({"kind": kind, "ax": ax, "gap": gap, "mv": mv, "other": lo_it if mv == hi_it else hi_it,
+			"dir": -1 if mv == hi_it else 1, "at": at})
+
+func _apply(found: Array, nbox: int, nkept: int) -> void:
 	var grown := {}
 	var fo: FileAccess = null
 	if scan_file != "":
@@ -159,7 +210,7 @@ func _run() -> void:
 			grown[key] = true
 	if fo: fo.close()
 	var nc := found.filter(func(s): return s.kind == "crack").size()
-	print("[gap379] box pieces %d (kept %d)" % [nbox, items.size()])
+	print("[gap379] box pieces %d (kept %d)" % [nbox, nkept])
 	print("[gap379] seams %d (cracks %d, under %d), pieces grown %d%s" % [found.size(), nc, found.size() - nc, grown.size(), " (scan only)" if scan_only else ""])
 
 ## grow a box piece by d along world axis ax on its dir side; the collider child is moved back so it stays put

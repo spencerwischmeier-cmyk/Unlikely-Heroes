@@ -879,11 +879,18 @@ func _explode(pos: Vector3, radius: float, dmg: float, wpn: String, scale := 1.0
 	FX.shake(0.7 * scale)
 	Snd.at("explode_small" if scale < 1.0 else "explode_big", pos, -1, 0.1, 0.0)
 
+## lance465: the basis that lays bolt_mesh (a 1 m capsule along its local Y) from a to b, `w` times as thick. The scale
+## goes on the bolt's own axes (scaled_local): Basis.scaled() scales along the world axes, which bent a level beam off
+## its line and drew it at the wrong length (the lance also divided the length by 0.6, for a 1 m mesh). Checked by
+## `--lance465-check` (lance465_check.gd: the drawn ends land on a and b).
+static func beam_basis(a: Vector3, b: Vector3, w: float) -> Basis:
+	return Basis(Quaternion(Vector3.UP, (b - a).normalized())).scaled_local(Vector3(w, a.distance_to(b), w))
+
 func _arc_line(a: Vector3, b: Vector3) -> void:
 	var mi := MeshInstance3D.new(); mi.mesh = bolt_mesh; mi.material_override = gold_mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi); mi.global_position = (a + b) * 0.5
-	mi.global_basis = Basis(Quaternion(Vector3.UP, (b - a).normalized())).scaled(Vector3(0.6, a.distance_to(b), 0.6))
+	mi.global_basis = beam_basis(a, b, 0.6)   # lance465
 	var tw := mi.create_tween(); tw.tween_interval(0.07); tw.tween_callback(mi.queue_free)
 
 ## Wrench swing. `step` is the combo step: 1 and 2 are quick swings in front, 3 is a spinning finisher
@@ -1472,10 +1479,9 @@ func _sky_rail(muzzle: Vector3, dir: Vector3, h: float, lv: int) -> bool:
 	var mi := MeshInstance3D.new(); mi.mesh = bolt_mesh; mi.material_override = lance_mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi); mi.global_position = muzzle + seg * 0.5
-	var bs := Basis(Quaternion(Vector3.UP, seg.normalized()))
-	mi.global_basis = bs.scaled(Vector3(2.2, seg.length() / 0.6, 2.2))
+	mi.global_basis = beam_basis(muzzle, end, 2.2)   # lance465
 	var tw := mi.create_tween()
-	tw.tween_method(func(f: float): if is_instance_valid(mi): mi.global_basis = bs.scaled(Vector3(2.2 * f, seg.length() / 0.6, 2.2 * f)), 1.0, 0.05, 0.28)
+	tw.tween_method(func(f: float): if is_instance_valid(mi): mi.global_basis = beam_basis(muzzle, end, 2.2 * f), 1.0, 0.05, 0.28)
 	tw.tween_callback(mi.queue_free)
 	_light(mi, Color(0.8, 1.0, 1.0), 6.0, 6.0)
 	vents += 1; rails += 1

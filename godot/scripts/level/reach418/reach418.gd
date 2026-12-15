@@ -12,6 +12,7 @@ extends Node
 ##           island with nothing under it is caught the same way before it is lost.
 ##           Sprockets are left as they are: they fly in to Vesk after 2.2 s from anywhere (they get there through anything).
 const SPOTS := {}
+const P461 := preload("res://scripts/level/pick461/pick461.gd")
 ## GLINT   laid sprockets in side pockets (the depot's back rooms, the terrace's chime perch / wash nook / loft stairs / tea house
 ##         roof, the gardens' upper beds) that the route never shows and that 3 or fewer of 12 walk-ups see (reach418_probe.gd's
 ##         HIDDEN): each gets the washers' own sparkle (collectibles.gd's soft gold motes, fewer and smaller) so the pocket
@@ -191,7 +192,7 @@ func _physics_process(_dt: float) -> void:
 		var ref: float = vy if (why == "HIGH" or why == "EDGE") else at.y
 		if ref == at.y and vy > -1e8 and at.y - vy > 3.8 and not _graph_ok(vp, at): ref = vy   # (in a prop up on a roof: down at Vesk's level)
 		if ref < -1e8: ref = at.y
-		var to = _spot(ss, at, ref)
+		var to = _spot(ss, at, ref, 6.0, P461.top(why))
 		if to == null: p.r418 = "no spot (%s)" % why; continue
 		n.global_position = (to as Vector3) + Vector3(0, 0.12, 0); p.vel = Vector3.ZERO
 		p.r418 = "moved %s %.1fm" % [why, at.distance_to(to)]
@@ -224,7 +225,8 @@ func _floor_y(ss: PhysicsDirectSpaceState3D, p: Vector3, down: float) -> float:
 	return (h.position as Vector3).y if not h.is_empty() else -1e9
 
 ## the nearest open floor to `at` (xz) at about height y: Vesk fits standing on it, nothing over it, not inside anything
-func _spot(ss: PhysicsDirectSpaceState3D, at: Vector3, y: float, rmax := 6.0) -> Variant:
+## (top: highest floor over y that counts, pick461: an UNDER drop is not set up on what it was under)
+func _spot(ss: PhysicsDirectSpaceState3D, at: Vector3, y: float, rmax := 6.0, top := INF) -> Variant:
 	var r := 0.0
 	while r <= rmax + 0.01:
 		var nk := 1 if r == 0.0 else int(maxf(8.0, r * 6.0))
@@ -235,6 +237,7 @@ func _spot(ss: PhysicsDirectSpaceState3D, at: Vector3, y: float, rmax := 6.0) ->
 			var h := ss.intersect_ray(rq)
 			if h.is_empty() or (h.normal as Vector3).y < 0.7: continue
 			var fp: Vector3 = h.position
+			if fp.y - y > top: continue
 			var sq := PhysicsShapeQueryParameters3D.new(); sq.shape = _cap; sq.transform = Transform3D(Basis(), fp + Vector3(0, 0.95, 0)); sq.collision_mask = 1; sq.exclude = _ex
 			if not ss.intersect_shape(sq, 1).is_empty(): continue
 			return fp
