@@ -257,10 +257,12 @@ func _cap(n: String) -> int:
 		if n.begins_with(k): return MAX_INST[k]
 	return 5
 
+const P457 := preload("res://scripts/level/pause457/pause457.gd")
 ## a free player from a pool (or the one to cut: the oldest copy of this sound, else the oldest of all)
 func _free_player(arr: Array, n: String):
 	var same := []; var oldest = null; var oldest_t := -1.0; var idle = null
 	for p in arr:
+		if P457.held(p): continue   # pause457: held under the pause menu, goes on when it closes
 		if not p.playing:
 			if not audio20: return p
 			if idle == null: idle = p
@@ -272,7 +274,7 @@ func _free_player(arr: Array, n: String):
 		var o = same[0]
 		for p in same: if p.get_playback_position() > o.get_playback_position(): o = p
 		return o
-	return idle if idle != null else oldest
+	return idle if idle != null else (oldest if oldest != null else arr[0])   # (pause457: every player held: cut the first)
 
 const F353 := preload("res://scripts/level/foley353/foley353.gd")
 const O363 := preload("res://scripts/level/occl363/occl363.gd")
@@ -321,6 +323,7 @@ func _play3(c: String, pos: Vector3, db: float, pitch: float, key: String) -> vo
 	if audio20: db += FILE_TRIM.get(c, 0.0)
 	p.stream = stream(c); p.volume_db = db; p.pitch_scale = pitch; p.set_meta("n", key)
 	p.global_position = pos; E326.shape(p, key); O363.at_play(p); if not B368.at_play(p): p.play()   # ears326: off-screen enemy warnings roll off gentler; occl363: behind a wall
+	P457.started3(p)   # pause457: under the pause menu it waits for the resume
 	if V401.LOG: V401.heard(p, key, c)   # vesksnd401 logger
 	if SI433P.LOG: SI433P.heard(p, key)   # shotid433 probe
 
@@ -619,6 +622,7 @@ func voice(id: String, interrupt := false) -> float:
 	var secs := (load(path) as AudioStream).get_length()
 	if not V176.line_ok(id, interrupt, secs): return 0.0   # voice176: dropped (low priority and too soon / busy, or a mission line during a fight)
 	_ensure_voice()
+	if P457.defer(id): return secs   # pause457: a line asked for under the pause menu waits for the resume (the held line reads as not playing)
 	var g322 := S322.read_gap() if S322.on and not interrupt and not voice_player.playing else 0.0   # subs322: the line on screen is read first
 	if g322 > 0.0: voice_queue.append(id); S219.queued(id); hold_voice(g322)
 	elif interrupt or not voice_player.playing or S219.cut_bark(id): _voice_now(id)   # stack219: a story line cuts a bark that just began
@@ -670,6 +674,7 @@ func hold_voice(sec: float, reset := false) -> void:
 	_hold_until = now + sec if reset else maxf(_hold_until, now + sec)
 	if snd_log: print("[hold] %.1f voice held until %.1f (%d queued)" % [now, _hold_until, voice_queue.size()])
 	_ensure_voice()
+	if voice_player.stream_paused and P457.ON: return   # pause457: a line held under the pause menu is not cut for the hold's silence
 	if not voice_player.playing or voice_player.stream is AudioStreamWAV: _play_hold()   # (re-cut to the new end)
 
 ## drop a hold (a cutscene takes the floor, or the PA it was for did not go out)
@@ -695,6 +700,7 @@ func _play_hold() -> bool:
 	return true
 
 func _voice_now(id: String) -> void:
+	if P457.defer(id): return   # pause457: not under the pause menu; it starts as the menu closes
 	if T302.stale(id) or B388.drop(id) or preload("res://scripts/level/dodgerctx405/dodgerctx405.gd").drop(id):   # truth302: it waited in the queue and is no longer true (bark388: or no longer fits; dodgerctx405: a Dodger line judged as it starts): on to the next
 		if not voice_queue.is_empty(): _voice_now(voice_queue.pop_front())
 		return
