@@ -227,7 +227,29 @@ func _blockers() -> Dictionary:
 			var under := pp.y >= bx.end.y - 0.35 and bx.grow(0.3).has_point(Vector3(pp.x, bx.position.y + 0.1, pp.z))
 			if not under: out[rid] = true
 			var e := q.exclude; e.append(rid); q.exclude = e
+	# beta 61 fix-back: the boom no longer stops at the thin legs (boom_ex), so a leg the lens sits in or right by
+	# is hidden too
+	for rid in units:
+		if not (units[rid].mm as Array).is_empty() and (units[rid].box as AABB).grow(0.7).has_point(lens): out[rid] = true
 	return out
+
+## beta 61 fix-back (camera_rig, one line after cam92's exclude list): during the Chief's fight the boom casts pass
+## through the deck's thin legs and braces (MastStruts multimesh pieces, which cam92 can't hide, so it treated them as
+## walls and pulled the lens in tight beside Vesk: the Chief and his charge lane fell outside the frame). They are
+## hidden instead while they are on the lens -> Vesk / Chief lines or at the lens.
+var _bx: Array[RID] = []
+var _bx_base := -1
+var _bx_src: Array[RID] = []
+static var BOOM_ON := not OS.get_cmdline_user_args().has("--no-chief423-boom")
+static func boom_ex(ex: Array[RID]) -> Array[RID]:
+	var me = inst
+	if me == null or not me.fight or not BOOM_ON: return ex
+	if me._bx_base != ex.size() or me._bx_src != ex:
+		me._bx_src = ex; me._bx_base = ex.size()
+		me._bx = ex.duplicate()
+		for rid in me.units:
+			if not (me.units[rid].mm as Array).is_empty(): me._bx.append(rid)
+	return me._bx
 
 func _on_defeated(n: String) -> void:
 	if n != "CREW CHIEF": return
