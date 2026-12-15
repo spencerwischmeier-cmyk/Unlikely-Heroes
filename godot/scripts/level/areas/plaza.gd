@@ -472,7 +472,8 @@ static func _bank_dressing() -> void:
 	# columns either side of the vault door, a pediment band and the neon name
 	for z in [38.7, 43.3]:
 		bx(Vector3(10.55, 0.25, z), Vector3(0.9, 0.5, 0.9), "stone", true)
-		cy(Vector3(10.55, 2.25, z), 0.3, 0.34, 3.6, "cream", 14)
+		var col := cy(Vector3(10.55, 2.25, z), 0.3, 0.34, 3.6, "cream", 14)
+		if preload("res://scripts/level/body414/body414.gd").ON: col.set_meta(&"cam325_aw", "bank_col_%d" % int(z))   # body414 (beta 55): no collider, so a camera unit, not merged away
 		bx(Vector3(10.55, 4.2, z), Vector3(0.8, 0.3, 0.8), "brass")
 	# sized to sit between the columns (it used to run behind them); no side badge, the columns are in the way
 	neon("SAVINGS & LOAN", Vector3(10.62, 3.75, 41.0), -PI / 2, Color(1.0, 0.82, 0.35), 0.0046).set_meta("sign_no_badge", true)
