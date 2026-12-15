@@ -122,6 +122,7 @@ var _assist_prev: Node3D = null
 
 var pitch_node := Node3D.new()
 var arm := SpringArm3D.new()
+const S430 = preload("res://scripts/level/shake430/shake430.gd")
 var camera := Camera3D.new()
 
 func _ready() -> void:
@@ -547,6 +548,7 @@ func update(dt: float, p) -> void:
 		camera.position = n * tr * 0.06
 		camera.rotation = Vector3(0, 0, (sin(shake_t * 27.0 + 4.1) + sin(shake_t * 13.0) * 0.5) * tr * 0.012)
 		shake = maxf(0.0, shake - dt * 3.0)
+		S430.rig_tick()
 	else:
 		camera.position = Vector3.ZERO; camera.rotation = Vector3.ZERO
 	if kick > 0.001:

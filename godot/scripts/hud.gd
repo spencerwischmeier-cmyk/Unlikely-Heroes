@@ -145,6 +145,7 @@ var t := 0.0
 
 ## Kept for callers that still poke at the old label (e.g. tests).
 var obj_label: Label = Label.new()
+const S430 = preload("res://scripts/level/shake430/shake430.gd")
 func _notification(what: int) -> void:   # soak258: obj_label never joins the tree, so it was orphaned on every scene reload
 	if what == NOTIFICATION_PREDELETE and is_instance_valid(obj_label): obj_label.free()
 
@@ -562,7 +563,7 @@ func _draw_vitals() -> void:
 	var low := hull <= 2
 	var pulse := 0.5 + 0.5 * sin(t * 7.0)
 	var acc := HULL_COL.lerp(LOW_COL, pulse) if low else HULL_COL
-	var shake := Vector2(sin(t * 60.0), cos(t * 47.0)) * 3.0 * hull_pop
+	var shake := Vector2(sin(t * 60.0), cos(t * 47.0)) * 3.0 * hull_pop * S430.hud_k()     # shake430: follows the Screen Shake setting
 	ci.draw_set_transform(shake)
 	var c := Vector2(84, 84)
 	# name plate: HULL and the count
@@ -857,7 +858,7 @@ func _draw_boss() -> void:
 	if boss_a <= 0.0: return
 	var a := boss_a
 	var drop := (1.0 - a) * -40.0
-	var shake := Vector2(sin(t * 70.0), cos(t * 53.0)) * 4.0 * boss_hit
+	var shake := Vector2(sin(t * 70.0), cos(t * 53.0)) * 4.0 * boss_hit * S430.hud_k()     # shake430: follows the Screen Shake setting
 	ci.draw_set_transform(Vector2(0, drop) + shake)
 	var r := Rect2(50, 12, 620, 62)
 	var rage := boss_frac <= 0.5
@@ -955,7 +956,7 @@ const _Foes21 := preload("res://scripts/chars/foes21.gd")
 const _A35 := preload("res://scripts/audio35.gd")
 ## Winding up at Vesk: aiming a shot (combat's turn system), or (foes21, `--no-fuse-warn`) a Scrap Roller's lit fuse.
 func _winding_up(b: Node) -> bool:
-	return combat.is_aiming(b) or (_Foes21.fuse_warn and b.get("state") == "fuse" and b.has_method("_launch")) or preload("res://scripts/level/incoming413/incoming413.gd").in_flight(b)   # incoming413: its shot is still on the way
+	return combat.is_aiming(b) or (_Foes21.fuse_warn and b.get("state") == "fuse" and b.has_method("_launch")) or preload("res://scripts/level/incoming413/incoming413.gd").in_flight(b) or preload("res://scripts/level/chief423/chief423.gd").winding(b)   # incoming413: its shot is still on the way; chief423: the Chief revving
 func _draw_threats() -> void:
 	var st = Game.story if "story" in Game else null
 	var cam := get_viewport().get_camera_3d()

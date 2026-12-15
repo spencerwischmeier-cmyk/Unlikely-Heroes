@@ -120,22 +120,26 @@ func _done(p: CPUParticles3D) -> void:
 	_pool.append(p)
 
 func sparks(pos: Vector3, color := Color(0.7, 0.98, 1.0), n := 12, speed := 6.0) -> void:
+	S430.at(pos)   # shake430: where a shake in the same moment came from
 	_emit(pos, _spark_mesh, _bill(color, 3.0), n, 0.35, Vector2(speed * 0.3, speed), Vector3(0, -12, 0), Vector2(0.6, 1.4))
 	_emit(pos, _fire_mesh, _bill(color, 2.0), 1, 0.12, Vector2.ZERO, Vector3.ZERO, Vector2(0.6, 0.6))
 
 func puff(pos: Vector3, color := Color(0.85, 0.9, 1.0)) -> void:
+	S430.at(pos)   # shake430: where a shake in the same moment came from
 	var m := _bill(color, 0.6, false, true)
 	_emit(pos, _smoke_mesh, m, 8, 0.6, Vector2(0.5, 2.0), Vector3(0, 0.5, 0), Vector2(0.3, 0.7), 80, Vector3.UP)
 
 ## Ground dust: a low, soft ring kicked up by feet (landings, skids, run starts). `size` scales spread and puffs.
 var dust_tint := Color(0.8, 0.74, 0.64)   # kick216 sets the colour of the floor under Vesk around his own physics step
 func dust(pos: Vector3, n := 7, size := 1.0, dir := Vector3.UP, spread := 88.0) -> void:
+	S430.at(pos)   # shake430: where a shake in the same moment came from
 	var m := _bill(dust_tint, 0.75, false, true, 0.6)
 	var p := _emit(pos + Vector3(0, 0.08, 0), _smoke_mesh, m, n, 0.55, Vector2(1.2, 3.2) * size, Vector3(0, 0.6, 0), Vector2(0.35, 0.8) * size, spread, dir)
 	p.damping_min = 5.0; p.damping_max = 8.0
 
 func explosion(pos: Vector3, scale := 1.0, chunk_mats: Array = []) -> void:
 	preload("res://scripts/level/rumble424/rumble424.gd").at(pos)   # rumble424
+	S430.at(pos)   # shake430: where a shake in the same moment came from
 	X59.boom(pos, scale)   # fx59: ground shockwave, scorch, embers, smoke by size
 	preload("res://scripts/level/danger364/danger364.gd").boom(pos, scale)   # danger364: people react to blasts
 	preload("res://scripts/level/blast393/blast393.gd").boom(pos, scale)   # blast393: the air round a blast is pushed
@@ -169,6 +173,7 @@ func load_chunk_mat() -> StandardMaterial3D:
 var _ring_mesh: TorusMesh
 var _ring_mats := {}
 func ring(pos: Vector3, color: Color, scale := 1.0) -> void:
+	S430.at(pos)   # shake430: where a shake in the same moment came from
 	if _ring_mesh == null:
 		_ring_mesh = TorusMesh.new(); _ring_mesh.inner_radius = 0.9; _ring_mesh.outer_radius = 1.0; _ring_mesh.rings = 32; _ring_mesh.ring_segments = 8
 	var key := color.to_html()
@@ -185,10 +190,11 @@ func ring(pos: Vector3, color: Color, scale := 1.0) -> void:
 	tw.tween_property(mi, "transparency", 1.0, 0.35)
 	tw.chain().tween_callback(mi.queue_free)
 
+const S430 = preload("res://scripts/level/shake430/shake430.gd")
 func shake(n: float) -> void:
 	n = I267.shake(n)     # impact267: hit feedback ladder + per-frame cap (`--no-impact267`)
 	preload("res://scripts/level/rumble424/rumble424.gd").shake(n)   # rumble424: the pad feels it at full size, by distance, whatever the shake setting
-	shake_request = maxf(shake_request, n * Game.shake_scale)
+	shake_request = maxf(shake_request, S430.req(n * Game.shake_scale))   # shake430: the shake budget
 
 func stop(t: float) -> void:
 	t = I267.stop(t)      # impact267
@@ -203,6 +209,7 @@ func slow(scale: float, t: float) -> void:
 
 ## Directional spark spray (hit reactions): sparks fly back along `dir` (the way the hit came from).
 func hit_sparks(pos: Vector3, dir: Vector3, color := Color(1, 0.85, 0.5), n := 10) -> void:
+	S430.at(pos)   # shake430: where a shake in the same moment came from
 	var d := -dir.normalized() if dir.length() > 0.01 else Vector3.UP
 	_emit(pos, _spark_mesh, _bill(color, 3.0), n, 0.3, Vector2(3, 8), Vector3(0, -14, 0), Vector2(0.5, 1.2), 45, (d + Vector3(0, 0.4, 0)).normalized())
 
@@ -210,6 +217,7 @@ func hit_sparks(pos: Vector3, dir: Vector3, color := Color(1, 0.85, 0.5), n := 1
 ## in `color` and a couple of small pops just after.
 func death_burst(pos: Vector3, scale := 1.0, chunk_mats: Array = [], color := Color(1, 0.55, 0.2)) -> void:
 	preload("res://scripts/level/rumble424/rumble424.gd").at(pos)   # rumble424
+	S430.at(pos)   # shake430: where a shake in the same moment came from
 	explosion(pos, scale, chunk_mats)
 	if not Game.calm(): _emit(pos, _fire_mesh, _bill(Color(1, 0.9, 0.7) if X135.off else Color(1, 0.68, 0.36), 5.0 * X129.heat()), 1, 0.1, Vector2.ZERO, Vector3.ZERO, Vector2.ONE * maxf(0.002, minf(4.0 * scale * X129.size(), F399.cap(pos))))   # (the white pop: not with reduced flashing)
 	_emit(pos, _spark_mesh, _bill(color, 4.0), 30, 0.5, Vector2(6, 14) * scale, Vector3(0, -6, 0), Vector2(0.8, 1.8), 100, Vector3.UP)

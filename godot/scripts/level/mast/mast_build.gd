@@ -96,6 +96,7 @@ static func flush(L: Node3D) -> void:
 		mm.instance_count = list.size()
 		for i in list.size(): mm.set_instance_transform(i, list[i])
 		var mmi := MultiMeshInstance3D.new(); mmi.multimesh = mm; mmi.material_override = mat; mmi.name = "MastStruts"
+		mmi.set_meta("xforms", list.duplicate())   # chief423: the struts readable headless too (camera units on the pylon deck)
 		L.add_child(mmi)
 	_batches.clear()
 

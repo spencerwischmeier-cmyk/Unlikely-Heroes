@@ -24,6 +24,7 @@ var level: Node3D
 var player: CharacterBody3D
 var cam: Node3D
 
+const S430 = preload("res://scripts/level/shake430/shake430.gd")
 func _ready() -> void:
 	Game.mem_mark("start")
 	_build_environment()
@@ -216,5 +217,7 @@ func _process(dt: float) -> void:
 		FX.slow_t -= I267.real_dt(dt)
 		if FX.slow_t <= 0.0: Engine.time_scale = 1.0
 	I267.frame_end()
-	if FX.shake_request > 0.0:
-		cam.shake = maxf(cam.shake, FX.shake_request); FX.shake_request = 0.0
+	var s430 := S430.resolve(FX.shake_request)   # shake430: distance and repeat budget (folds in as before when off)
+	if s430 > 0.0:
+		cam.shake = maxf(cam.shake, s430)
+	FX.shake_request = 0.0

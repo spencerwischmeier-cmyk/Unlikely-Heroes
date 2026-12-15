@@ -962,12 +962,13 @@ func _muzzle() -> Vector3:
 	var t := _gun_pose()
 	return t.origin + t.basis.y.normalized() * 0.42
 
+const S430 = preload("res://scripts/level/shake430/shake430.gd")
 var _no_wfeel := OS.get_cmdline_user_args().has("--no-weapon-feel")
 var _dome := HeroPick.dome()
 func _combat(dt: float, wish: Vector3) -> void:
 	if combat == null: return
 	# what's under the crosshair
-	var from: Vector3 = cam.camera.global_position
+	var from: Vector3 = S430.aim_from(cam)     # shake430: from the unshaken lens
 	var dir: Vector3 = cam.aim_dir()
 	var mzl := _muzzle()
 	if A297.ON:   # aim297: aim ray level with the muzzle, shots leave from a clear point when the gun is behind cover
@@ -1206,7 +1207,7 @@ func _pose_gun_arm(dt: float, aiming: bool) -> void:
 	if arm_bones.size() < 3 or arm_bones[0] < 0: return
 	var want := 0.0 if (melee_t > 0.0 or swing_hook or riding) else 1.0
 	want = GP417.want(self, want)   # gunpose417: the blaster stays out on rails
-	arm_hold = lerpf(arm_hold, want, 1.0 - exp(-14.0 * dt))
+	arm_hold = lerpf(arm_hold, want, 1.0 - exp(-GP417.arm_rate(self, arm_hold, want) * dt))   # gunpose417: a shot raises the arm at once
 	if arm_hold < 0.02: return
 	var p := pitch_s * 0.8 + (0.0 if aiming else -0.15)
 	p += W138.arm_pitch()   # weapon138: the spring

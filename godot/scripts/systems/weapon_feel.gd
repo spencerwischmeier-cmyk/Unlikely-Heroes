@@ -468,4 +468,4 @@ func _draw_overlay() -> void:
 					overlay.draw_circle(pc, 4.0, col if i < st.count else HD.SLOT, true, -1, true)
 			if st.count > 0: hint = "LET GO: SEND %d" % st.count
 	if hint != "":
-		HD.text(overlay, head, c + Vector2(0, 112), hint, 18, col.lightened(0.35), 1, 5, 0.75 + 0.25 * sin(t * 8.0))
+		HD.text(overlay, head, c + Vector2(0, preload("res://scripts/level/chief423/chief423.gd").hint_y(112.0, c)), hint, 18, col.lightened(0.35), 1, 5, 0.75 + 0.25 * sin(t * 8.0))   # chief423: below a press-to-use prompt
