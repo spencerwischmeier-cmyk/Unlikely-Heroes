@@ -580,7 +580,7 @@ func _fan_tell(from: Vector3, charge: float, locked: bool) -> void:
 		if ln < 0.2: l.visible = false; continue
 		l.visible = true
 		var w := 1.0 + charge * 1.5
-		l.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, d / ln)).scaled(Vector3(w, ln, w)), from + d * 0.5)
+		l.global_transform = preload("res://scripts/level/boss449/boss449.gd").fan_xf(d, ln, w, from)   # boss449: the line runs cab to target (was a mid-lane stub)
 	fan_mat.albedo_color = Color(1, 0.85, 0.5, 0.85) if locked else Color(1, 0.3, 0.1, 0.2 + charge * 0.4)
 
 ## Quake rings: expanding shockwaves along the ground. Vesk has to be in the air as one passes him.
