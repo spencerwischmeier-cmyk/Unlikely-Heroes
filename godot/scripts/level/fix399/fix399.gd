@@ -29,6 +29,17 @@ extends RefCounted
 ## while it is cut).
 
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-fix399")
+## fix399b (beta pass 59, `--no-fix399b` = off; on top of the above): in the Yard Gate fight a Plated Roller rolled up to the
+## lens and filled the lower half of the picture, then its fuse blast drew white rings across a third of it.
+##   BOTS   a bot within BOT_R m of the lens gets the same near dither Vesk has (its own materials, in place, distance
+##          fade from BOT_GONE to BOT_SOLID m): the part of it right at the lens turns see-through. Bots aren't hidden.
+##   RINGS  the blast's ground rings (FX.ring and fx59's shockwave ring) stop growing RING_GAP m short of the lens instead
+##          of sweeping through it (a ring is a flat band on the floor: from a low lens it became a white arc across the picture).
+static var ONB: bool = ON and not OS.get_cmdline_user_args().has("--no-fix399b")
+const BOT_R := 4.0
+const BOT_GONE := 0.5
+const BOT_SOLID := 1.7
+const RING_GAP := 1.6
 const FADE_NEAR := 0.35     # m: chunks are gone this close to the lens
 const FADE_FAR := 1.4       # m: and start to dither out here
 const AIM_R := 7.0          # m: a chunk burst this close to the lens is thrown away from it
@@ -41,7 +52,7 @@ const GLOW_FAR := 3.5       # Vesk stands ~4 m from the lens: his own sparks are
 const BEND_MAX := 1.2       # m: how far past the cut edge the rope's bend may sit
 const BEND_STEP := 0.06
 
-static var stats := {glows_faded = 0, chunk_bursts = 0, chunk_aimed = 0, pops_capped = 0, pops_skipped = 0, cores_capped = 0, rope_frames = 0, rope_cut = 0, rope_bent = 0, rope_left = 0}
+static var stats := {bots_faded = 0, rings_capped = 0, glows_faded = 0, chunk_bursts = 0, chunk_aimed = 0, pops_capped = 0, pops_skipped = 0, cores_capped = 0, rope_frames = 0, rope_cut = 0, rope_bent = 0, rope_left = 0}
 static var _mats := {}
 static var _glows := {}
 static var _bend: MeshInstance3D = null
@@ -122,6 +133,41 @@ static func core(pos: Vector3, scale: float, sk: float) -> float:
 	# in steps of 0.1: FX caches a billboard material per energy, so a smooth factor would make a new one per blast
 	if big > c: stats.cores_capped += 1; return maxf(0.1, snappedf(c / big, 0.1))
 	return 1.0
+
+# ---------------------------------------------------------------- fix399b
+## the radius a ground ring may grow to at `pos` (FX.ring, fx59._ring): RING_GAP short of the lens when the lens is low
+## and inside its reach
+static var ring_k := 1.0    # light left on the last ring_r ring (1 = full): a capped ring is dimmer too, or it piles on the core
+
+static func ring_r(pos: Vector3, r: float) -> float:
+	ring_k = 1.0
+	if not ONB: return r
+	var cam := _cam()
+	if cam == null: return r
+	var c := cam.global_position
+	if c.y - pos.y > 3.0: return r       # (a high lens looks down on it: a ring reads as a ring)
+	var h := Vector2(c.x - pos.x, c.z - pos.z).length()
+	if h > r + RING_GAP: return r
+	stats.rings_capped += 1
+	var rc := clampf(h - RING_GAP, 0.3, r)
+	ring_k = maxf(0.25, snappedf(rc / maxf(r, 0.01), 0.25))
+	return rc
+
+## a bot close to the lens: near dither on its own materials (once per material)
+static func bot_near(b: Node) -> void:
+	if not ONB or b.has_meta("f399b"): return
+	b.set_meta("f399b", true)
+	for mi in b.find_children("*", "MeshInstance3D", true, false):
+		var m3 := mi as MeshInstance3D
+		var mats: Array = [m3.material_override]
+		if m3.mesh: for i in m3.mesh.get_surface_count(): mats.append(m3.get_active_material(i))
+		for m in mats:
+			if m is BaseMaterial3D and (m as BaseMaterial3D).distance_fade_mode == BaseMaterial3D.DISTANCE_FADE_DISABLED:
+				var see := (m as BaseMaterial3D).transparency != BaseMaterial3D.TRANSPARENCY_DISABLED   # (glass/glow parts fade by alpha)
+				(m as BaseMaterial3D).distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA if see else BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
+				(m as BaseMaterial3D).distance_fade_min_distance = BOT_GONE
+				(m as BaseMaterial3D).distance_fade_max_distance = BOT_SOLID
+	stats.bots_faded += 1
 
 # ---------------------------------------------------------------- 2: the rope (player.gd _step_swing, 1 line for 3)
 static func rope(p, hand: Vector3, tip: Vector3, hook: Vector3) -> void:
