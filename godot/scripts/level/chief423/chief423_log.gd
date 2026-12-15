@@ -21,7 +21,7 @@ var tell := {}                 # the attack being told: {kind, t0, seen, fired}
 var tells: Array = []
 var hurts := {}
 var hits := {}
-var cam := {"n": 0, "seen": 0, "lensblock": 0, "behind": 0, "vesk_block": 0, "scenery": 0, "vesk_front": 0}
+var cam := {"n": 0, "seen": 0, "lensblock": 0, "behind": 0, "vesk_block": 0, "scenery": 0, "vesk_front": 0, "raw": 0}
 var vblockers := {}
 var acc := 0.0
 var chief_shots := {}          # shot node id -> true (a rivet from the Chief's fan)
@@ -145,10 +145,35 @@ func _find_chief() -> void:
 
 func _seen() -> bool:
 	if chief == null or not is_instance_valid(chief): return false
+	return _on_screen(chief.center())
+
+## on a 16:9 screen (a headless window is square, so the engine's own projection is the wrong shape)
+func _on_screen(p: Vector3) -> bool:
 	var c := get_viewport().get_camera_3d()
 	if c == null: return false
-	var p: Vector3 = chief.center()
-	return not c.is_position_behind(p) and Rect2(Vector2.ZERO, get_viewport().get_visible_rect().size).has_point(c.unproject_position(p))
+	var l := c.global_transform.affine_inverse() * p
+	if l.z > -0.05: return false
+	var ty := tan(deg_to_rad(c.fov * 0.5))
+	var sx := 0.5 + l.x / -l.z / (ty * 16.0 / 9.0) * 0.5
+	var sy := 0.5 - l.y / -l.z / ty * 0.5
+	return sx > 0.0 and sx < 1.0 and sy > 0.0 and sy < 1.0
+
+## the charge's red floor lane: does the stretch of it at Vesk (where the player looks) read? (on screen, no scenery
+## in front)
+func _lane_seen() -> bool:
+	var c := get_viewport().get_camera_3d()
+	var ln: Node3D = chief.get("lane") if chief else null
+	if c == null or ln == null or not ln.visible or Game.player == null: return false
+	var d: Vector3 = chief.get("charge_dir")
+	for k in [-1.5, 0.0, 1.5]:
+		var p: Vector3 = Game.player.global_position + d * k
+		p.y = ln.global_position.y + 0.02
+		if not _on_screen(p): continue
+		var q := PhysicsRayQueryParameters3D.create(c.global_position, p + Vector3(0, 0.1, 0)); q.collision_mask = 1
+		q.exclude = [Game.player.get_rid(), chief.get_rid()]
+		var h := get_viewport().world_3d.direct_space_state.intersect_ray(q)
+		if h.is_empty() or (h.position - p).length() < 0.4 or preload("res://scripts/level/chief423/chief423.gd").hidden(h.rid): return true
+	return false
 
 var blockers := {}
 func _lens_block(count := false) -> bool:
@@ -245,7 +270,7 @@ func _physics_process(dt: float) -> void:
 	if br != last_brain:
 		var seen := _seen()
 		_w("BRAIN %.2f %s -> %s hp %.1f seen %d lensblock %d dist %.1f" % [t, last_brain, br, float(chief.get("hp")), 1 if seen else 0,
-			1 if _lens_block() else 0, (chief as Node3D).global_position.distance_to(Game.player.global_position)])
+			1 if (_lens_block() and not _visible_block() in ["", "vesk"]) else 0, (chief as Node3D).global_position.distance_to(Game.player.global_position)])
 		# an attack's tell starts / ends
 		if br in ["fan_wind", "rev"]:
 			_close_tell()
@@ -255,6 +280,18 @@ func _physics_process(dt: float) -> void:
 		elif br == "shield": phases.append([t, "panel_up", seen]); _snap("panel", 0.6)
 		last_brain = br
 	if not tell.is_empty() and t - float(tell.t0) > 3.0: _close_tell()
+	# while the tell is up: did the Chief or (for the charge) its lane read, and for how long
+	if not tell.is_empty() and not tell.has("fired"):
+		var ok: bool = _seen() and _visible_block() == ""
+		var lane_ok: bool = tell.kind == "charge" and _lane_seen()
+		tell["n"] = int(tell.get("n", 0)) + 1
+		if ok: tell["chief_ok"] = int(tell.get("chief_ok", 0)) + 1
+		if ok or lane_ok: tell["ok"] = int(tell.get("ok", 0)) + 1
+		elif OS.get_cmdline_user_args().has("--chief423-telldbg") and int(tell.n) % 5 == 1:
+			var c := get_viewport().get_camera_3d()
+			var l: Vector3 = c.global_transform.affine_inverse() * chief.center()
+			var lf: Vector3 = c.global_transform.affine_inverse() * Game.player.global_position
+			_w("TD %.2f chief_local %s feet_local %s vb %s fov %.1f cam %s" % [t, str(l.snapped(Vector3.ONE * 0.1)), str(lf.snapped(Vector3.ONE * 0.1)), _visible_block(), c.fov, str(c.global_position.snapped(Vector3.ONE * 0.1))])
 	acc += dt
 	if acc >= 0.1 and started:
 		acc = 0.0
@@ -262,9 +299,13 @@ func _physics_process(dt: float) -> void:
 		var c := get_viewport().get_camera_3d()
 		if c and c.is_position_behind(chief.center()): cam.behind += 1
 		if _seen(): cam.seen += 1
-		if _lens_block(true): cam.lensblock += 1
+		var raw := _lens_block(true)
 		_prompt_sample()
 		var vb := _visible_block()
+		# lensblock: something the player sees in front of the Chief (a deck unit chief423 has hidden is not seen;
+		# the raw ray, hidden units and all, is raw_block below). Beta 61 read the raw ray as lensblock.
+		if raw and vb != "" and vb != "vesk": cam.lensblock += 1
+		if raw: cam.raw += 1
 		if vb == "vesk": cam.vesk_front += 1
 		elif vb != "": cam.scenery += 1; vblockers[vb] = int(vblockers.get(vb, 0)) + 1
 		if c and Game.player:
@@ -275,7 +316,12 @@ func _physics_process(dt: float) -> void:
 func _close_tell() -> void:
 	if tell.is_empty(): return
 	var lead := float(tell.fired) - float(tell.t0) if tell.has("fired") else -1.0
-	_w("TELL %.2f %s lead %.2f seen %d hit %d" % [float(tell.t0), tell.kind, lead, 1 if tell.seen else 0, 1 if tell.has("hit") else 0])
+	# seen: the Chief or its lane read for at least 0.3 s of the tell (seen_start: the Chief on screen as it began)
+	var hz := float(Engine.physics_ticks_per_second)
+	tell["seen_start"] = tell.seen
+	tell.seen = int(tell.get("ok", 0)) >= mini(int(0.3 * hz), maxi(1, int(int(tell.get("n", 0)) * 0.5)))
+	_w("TELL %.2f %s lead %.2f seen %d hit %d seen_start %d chief_read %.2f any_read %.2f" % [float(tell.t0), tell.kind, lead, 1 if tell.seen else 0, 1 if tell.has("hit") else 0,
+		1 if tell.seen_start else 0, float(tell.get("chief_ok", 0)) / maxf(1.0, float(tell.get("n", 0))), float(tell.get("ok", 0)) / maxf(1.0, float(tell.get("n", 0)))])
 	tells.append(tell)
 	tell = {}
 
@@ -328,7 +374,7 @@ func _sum() -> void:
 	_w("SUM cam samples %d seen %.2f lensblock %.2f behind %.2f vesk_block %.2f" % [cam.n, cam.seen / maxf(cam.n, 1.0), cam.lensblock / maxf(cam.n, 1.0),
 		cam.behind / maxf(cam.n, 1.0), cam.vesk_block / maxf(cam.n, 1.0)])
 	_w("SUM prompt both %d overlap %d" % [prompt.both, prompt.overlap])
-	_w("SUM sight samples %d scenery_block %.3f vesk_front %.3f raw_block %.3f" % [cam.n, cam.scenery / maxf(cam.n, 1.0), cam.vesk_front / maxf(cam.n, 1.0), cam.lensblock / maxf(cam.n, 1.0)])
+	_w("SUM sight samples %d scenery_block %.3f vesk_front %.3f raw_block %.3f" % [cam.n, cam.scenery / maxf(cam.n, 1.0), cam.vesk_front / maxf(cam.n, 1.0), cam.raw / maxf(cam.n, 1.0)])
 	var vl := vblockers.keys(); vl.sort_custom(func(a, b): return vblockers[a] > vblockers[b])
 	for k in vl.slice(0, 6): _w("SUM vblocker %d %s" % [vblockers[k], k])
 	var bl := blockers.keys(); bl.sort_custom(func(a, b): return blockers[a] > blockers[b])
