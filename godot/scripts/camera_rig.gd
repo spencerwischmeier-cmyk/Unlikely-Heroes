@@ -477,6 +477,7 @@ func update(dt: float, p) -> void:
 						_ground_y = (h.position as Vector3).y if h else -INF
 					foot = maxf(pos.y + p.velocity.y * 0.13 * k, maxf(_ground_y, pos.y - 4.0))
 	var c370: Vector2 = preload("res://scripts/level/climbcam370/climbcam370.gd").follow(self, p, pos, foot, rate, cam_y, _ex); foot = c370.x; rate = c370.y   # climbcam370: pivot clear of a top he climbs onto
+	var c471: Vector2 = preload("res://scripts/level/swing471/swing471.gd").follow(self, p, pos, foot, rate); foot = c471.x; rate = c471.y   # swing471: through a swing the view follows his height both ways
 	var d276: float = preload("res://scripts/level/ride276/ride276.gd").deck_dy(p, dt); cam_y += d276   # ride276: the height follow moves with the deck he stands on
 	cam_y = lerpf(cam_y, foot, 1.0 - exp(-rate * dt))
 	var right := Vector3(-cos(yaw), 0, sin(yaw))
@@ -515,6 +516,7 @@ func update(dt: float, p) -> void:
 	g.y = lerpf(g.y, tgt.y, 1.0 - exp(-16.0 * dt))
 	if polish and feel18: g = _safe_pivot(pos, g)
 	g = preload("res://scripts/level/bosscam402/bosscam402.gd").pivot(self, pos, g)   # bosscam402: the lens never on Vesk's back (boss/fight leans)
+	g = preload("res://scripts/level/swing471/swing471.gd").pivot(self, pos, g, dt)   # swing471: mid-swing the pivot slides, never cut sideways in one frame
 	global_position = g
 	rotation = Vector3(0, yaw + PI + extra_yaw, 0)
 	if polish:
@@ -536,6 +538,7 @@ func update(dt: float, p) -> void:
 	arm.spring_length = preload("res://scripts/level/cam331/cam331.gd").limit(self, arm, arm.spring_length, dt)   # cam331: in front of a big bot, not through it
 	if _c187 and C220.ON: arm.spring_length = C220.boom_cap(pitch_node.rotation.x, arm.spring_length, _lift187)   # cam220: lens off the floor under flyers
 	arm.spring_length = S380.ease_boom(self, arm.spring_length, dt)   # swing380: mid-swing under a deck lip the boom eases in, no one-frame snap
+	arm.spring_length = preload("res://scripts/level/swing471/swing471.gd").boom_out(self, arm.spring_length, dt)   # swing471: past the lip the boom comes back out
 	if _c187: global_position.y = preload("res://scripts/level/cam285/cam285.gd").floor_y(self, cam_y, pitch_node.rotation.x, arm.spring_length, _ex)   # cam285: lens not under LENS_MIN while the eased lift catches up
 	arm.spring_length = preload("res://scripts/level/body414/body414.gd").drop_ease(self, arm.spring_length, dt)   # body414: after a deck drop the boom comes back out at once
 	var speed_fov := clampf((hv.length() - 9.0) / 8.0, 0.0, 1.0) * 8.0
