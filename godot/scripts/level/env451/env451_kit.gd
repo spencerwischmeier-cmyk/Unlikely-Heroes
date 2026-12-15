@@ -35,12 +35,12 @@ static func pennant(B, host: Node3D, p: Vector3, h: float, col: Color) -> Node3D
 	B.add("pn_pole", Kit.ucyl(), Kit.paint("pnpole451", Color(0.82, 0.83, 0.8), 0.5, 0.4), Transform3D(Basis().scaled(Vector3(0.07, h, 0.07)), p + Vector3(0, h * 0.5, 0)))
 	B.add("pn_knob", Kit.usph(), Kit.paint("pnknob451", Color(0.85, 0.66, 0.25), 0.4, 0.5), Transform3D(Basis().scaled(Vector3(0.12, 0.12, 0.12)), p + Vector3(0, h + 0.04, 0)))
 	if _flag_mesh == null:
-		_flag_mesh = QuadMesh.new(); _flag_mesh.size = Vector2(1.2, 0.5); _flag_mesh.subdivide_width = 3
+		_flag_mesh = QuadMesh.new(); _flag_mesh.size = Vector2(1.5, 0.6); _flag_mesh.subdivide_width = 3
 	var pivot := Node3D.new(); pivot.name = "E451_flag"; host.add_child(pivot)
 	pivot.global_position = p + Vector3(0, h - 0.32, 0)
 	var mi := MeshInstance3D.new(); mi.mesh = _flag_mesh; mi.material_override = _flag_mat(col)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.visibility_range_end = 110.0
-	mi.position = Vector3(0.62, 0, 0)     # the hoist edge at the pole, flying out along the pivot's +x
+	mi.position = Vector3(0.77, 0, 0)     # the hoist edge at the pole, flying out along the pivot's +x
 	pivot.add_child(mi)
 	return pivot
 
@@ -68,6 +68,7 @@ static func anemometer(B, host: Node3D, p: Vector3, h := 1.6) -> Node3D:
 	pivot.global_position = p + Vector3(0, h, 0)
 	var mi := MeshInstance3D.new(); mi.mesh = _rotor_mesh; mi.material_override = _rotor_mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.visibility_range_end = 90.0
+	mi.scale = Vector3.ONE * 1.6
 	pivot.add_child(mi)
 	return pivot
 
