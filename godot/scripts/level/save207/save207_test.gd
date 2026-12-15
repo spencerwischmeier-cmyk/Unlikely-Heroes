@@ -353,6 +353,7 @@ func _setup_shift() -> void:
 	var on := await _wait_until(func(): return _playing() == "shift", 8.0)
 	if not _ok("the shift cutscene plays (cutscenes on?)", on, "playing '%s'" % _playing()): _quit(false); return
 	await _secs(2.0)
+	_ok("the shift cutscene is still playing at the quit", _playing() == "shift", "playing '%s'" % _playing())
 	_quit(false)
 
 func _check_shift() -> void:
@@ -373,6 +374,7 @@ func _setup_outro() -> void:
 	var on := await _wait_until(func(): return _playing() == "outro", 12.0)
 	_ok("the outro plays", on, "playing '%s'" % _playing())
 	await _secs(2.0)
+	_ok("the outro is still playing at the quit", _playing() == "outro", "playing '%s' (save397: a broken outro ends at once)" % _playing())
 	st.snap.pile = 300
 	_quit(false)
 

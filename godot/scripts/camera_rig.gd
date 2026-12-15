@@ -512,6 +512,7 @@ func update(dt: float, p) -> void:
 	g.z = lerpf(g.z, tgt.z, 1.0 - exp(-13.0 * dt))
 	g.y = lerpf(g.y, tgt.y, 1.0 - exp(-16.0 * dt))
 	if polish and feel18: g = _safe_pivot(pos, g)
+	g = preload("res://scripts/level/bosscam402/bosscam402.gd").pivot(self, pos, g)   # bosscam402: the lens never on Vesk's back (boss/fight leans)
 	global_position = g
 	rotation = Vector3(0, yaw + PI + extra_yaw, 0)
 	if polish:
@@ -596,8 +597,10 @@ func _frame_fight(dt: float, p, hv: Vector2) -> void:
 	_fo = fo_to + (x + tmp) * e
 	_fo_v = (_fo_v - tmp * w) * e
 
+const T409 := preload("res://scripts/level/target409/target409.gd")
 ## The bot closest to the crosshair within `cone` radians (and in sight), for controller aim assist.
 func _assist_target(cone: float, rng: float) -> Node3D:
+	if T409.on(): return T409.pick(self, cone, rng)   # target409: the first bot in the cone both the lens and the gun can reach
 	var from: Vector3 = camera.global_position
 	var fwd := aim_dir()
 	var best: Node3D = null

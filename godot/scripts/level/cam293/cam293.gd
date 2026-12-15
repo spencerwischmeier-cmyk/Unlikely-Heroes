@@ -74,6 +74,7 @@ static func stack_mm(units: Array, max_d: float) -> void:
 	var by := {}
 	for u in units:
 		if not u.has("mm") or not String(u.name).begins_with("c220mm:"): continue
+		if preload("res://scripts/level/save397/save397.gd").ON and not is_instance_valid(u.mm[0].n): continue   # save397: freed by a reload (Quit to Title)
 		var k: int = (u.mm[0].n as Object).get_instance_id()
 		if not by.has(k): by[k] = []
 		by[k].append(u)

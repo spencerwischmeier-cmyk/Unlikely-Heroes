@@ -90,7 +90,7 @@ func _ready() -> void:
 	debug = args.has("--audio-debug")
 	calm = args.has("--calm-music")
 	Game.zone_cleared.connect(_on_zone_cleared)
-	Game.item_unlocked.connect(func(_id): Snd.sting("sting_unlock", -2.0))
+	Game.item_unlocked.connect(func(_id): Snd.sting("sting_unlock", -2.0, preload("res://scripts/level/musicint389/musicint389.gd").fight_sting_duck(9.0)))   # musicint389
 	Game.collectible_found.connect(_on_found)
 	Game.bot_killed.connect(_on_bot_killed)
 	Game.zone_entered.connect(_on_zone_entered)
@@ -365,7 +365,7 @@ func _on_found(kind: String, _id: String) -> void:
 	if debug or OS.get_cmdline_user_args().has("--space-debug"): print("[audio] found ", kind, " ", _id, " secret_found=", Snd.has_sound("secret_found"))
 	if kind == "cache": F290.note_cache()
 	if kind == "cache" and Snd.has_sound("secret_found"): F290.sting_ok(); Snd.play("secret_found", -3.0, 0.0, 0.0)
-	elif F290.sting_ok(): Snd.sting("sting_secret", -3.0)   # find290: one sting per 2.5 s
+	elif F290.sting_ok(): Snd.sting("sting_secret", -3.0, preload("res://scripts/level/musicint389/musicint389.gd").fight_sting_duck(9.0))   # find290: one sting per 2.5 s; musicint389
 
 func _on_zone_cleared(id: String) -> void:
 	var kind := ""

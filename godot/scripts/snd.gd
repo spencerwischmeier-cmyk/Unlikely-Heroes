@@ -302,12 +302,14 @@ func _play2(c: String, db: float, pitch: float, key: String) -> void:
 	if V401.LOG: V401.heard(p, key, c)   # vesksnd401 logger
 
 func at(n: String, pos: Vector3, db := 0.0, pitch_var := 0.08, gap := 0.03) -> void:
+	if preload("res://scripts/level/death407/death407.gd").spread(self, n, pos, db, pitch_var, gap): return   # death407: a multi-kill's deaths each heard
 	if not _ok(n, gap): return
 	var pitch := 1.0 + randf_range(-pitch_var, pitch_var)
 	if pitch_var > 0.0: db += randf_range(-1.0, 0.4)
 	_play3(pick(n), pos, db, pitch, n)
 	_layers(n, db, pitch, pos)
 	if IMPACTS.has(n): _impact(IMPACTS[n], pos)
+	preload("res://scripts/level/blast393/blast393.gd").heard(n, pos)   # blast393: big hits push the air
 
 func _play3(c: String, pos: Vector3, db: float, pitch: float, key: String) -> void:
 	if c == "" or not streams.has(c): return
@@ -322,8 +324,10 @@ func _layers(n: String, db: float, pitch: float, pos) -> void:
 		var ln: String = l[0]
 		if not has_sound(ln): continue
 		var c := pick(ln)
-		if l[2] <= 0.0: _layer_now(c, db + l[1], pitch, ln, pos)
-		else: get_tree().create_timer(l[2], true, false, true).timeout.connect(_layer_now.bind(c, db + l[1], pitch, ln, pos))
+		var lj := preload("res://scripts/level/vesksnd401/vesksnd401.gd").layer_jitter(ln)     # vesksnd401: a one-file layer varies per shot
+		var ldb: float = db + l[1] + lj[0]; var lp: float = pitch * lj[1]; var ld: float = l[2] + lj[2]
+		if ld <= 0.0: _layer_now(c, ldb, lp, ln, pos)
+		else: get_tree().create_timer(ld, true, false, true).timeout.connect(_layer_now.bind(c, ldb, lp, ln, pos))
 
 func _layer_now(c: String, db: float, pitch: float, key: String, pos) -> void:
 	if pos == null: _play2(c, db, pitch, key)
