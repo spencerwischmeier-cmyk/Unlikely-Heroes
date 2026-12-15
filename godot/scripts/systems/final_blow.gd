@@ -15,6 +15,7 @@ func _on_kill(bot: Node, pos: Vector3, _kind: String) -> void:
 	if s.wave < z.get("waves", []).size(): return       # more waves to come
 	for b in s.alive:
 		if is_instance_valid(b) and b != bot and not b.dead: return
+	if not preload("res://scripts/level/fightbeat411/fightbeat411.gd").final_blow_ok(bot, s.index): return   # fightbeat411: once per fight, Vesk's kill only
 	FX.slow(0.3, 0.5)
 	Game.combat_event.emit("final_blow", pos)   # systems/fight_reward.gd pays a style bonus
 	FX.shake(0.5)
