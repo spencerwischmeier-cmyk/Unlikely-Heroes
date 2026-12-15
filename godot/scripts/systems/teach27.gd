@@ -185,7 +185,7 @@ func _process(dt: float) -> void:
 		var d := p.distance_to(pp)
 		if need_glint and d < 26.0:
 			var g = b.get("glint")
-			if g is Node3D and is_instance_valid(g) and ((g as Node3D).visible or preload("res://scripts/level/teach415/teach415.gd").crew_ahead(b, d)): _event("glint"); need_glint = false   # teach415: up as the crew comes into view, before its first rivet
+			if (g is Node3D and is_instance_valid(g) and (g as Node3D).visible) or preload("res://scripts/level/teach415/teach415.gd").crew_ahead(b, d): _event("glint"); need_glint = false   # teach415: up as the crew comes into view, before its first rivet
 		if need_group and d > 6.0 and d < 24.0: near.append(p)
 	if need_group and near.size() >= 3:
 		for p in near:
