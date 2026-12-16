@@ -130,6 +130,7 @@ func _ready() -> void:
 	add_child(pitch_node)
 	pitch_node.add_child(arm)
 	arm.add_child(camera)
+	preload("res://scripts/level/post476/post476.gd").attach(self)   # post476: the drawn lens never inside a yard post
 	arm.spring_length = 4.3
 	arm.margin = 0.25
 	# the arm itself never collides: update() casts for walls and eases the length (in fast, out slow),
