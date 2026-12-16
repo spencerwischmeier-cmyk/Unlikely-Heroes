@@ -57,18 +57,23 @@ func _process(dt: float) -> void:
 	if bs is Node3D and not bs.get("dead") and String(bs.get("state")) not in ["off", "intro"]: fight = true
 	if not fight: _end(); return
 	cur_zone = _zone()
-	if not z.has(cur_zone): z[cur_zone] = {fight = 0, threat = 0, cover = 0, inframe = 0, eps = 0, zip = 0}
+	if not z.has(cur_zone): z[cur_zone] = {fight = 0, threat = 0, cover = 0, inframe = 0, eps = 0, zip = 0, gcover = 0, lag = 0.0}
 	var e: Dictionary = z[cur_zone]
 	e.fight += 1
 	if float(dg.get("zip_t")) > 0.0: e.zip += 1        # zipping (the gate lock): his spot is the set piece's, not his
 	var ds := _scr(cam, drone.global_position)
 	var ty := tan(deg_to_rad(cam.fov * 0.5)); var tx := ty * 16.0 / 9.0
 	if ds.z > 0 and ds.x > 0.0 and ds.x < 1.0 and ds.y > 0.0 and ds.y < 1.0: e.inframe += 1
-	var any := false; var cov := ""
+	var any := false; var cov := ""; var gcov := false
+	var gs := _scr(cam, D464.stats.goal) if Engine.get_process_frames() - int(D464.stats.goal_f) <= 1 else Vector3(0, 0, -1)
 	for th in D464.threats(get_tree(), true):
 		var ps := _scr(cam, th[0])
 		if ps.z <= 0 or ps.x < 0 or ps.x > 1 or ps.y < 0 or ps.y > 1: continue
 		any = true
+		if gs.z > 0 and gs.z < ps.z:       # the goal he is flying to (after every clamp but the walls): does IT cover?
+			var gx := (gs.x - ps.x) * tx * 2.0; var gy := (gs.y - ps.y) * ty * 2.0
+			var gr := 0.3 / gs.z + float(th[1]) / ps.z
+			if gx * gx + gy * gy < gr * gr: gcov = true
 		if ds.z <= 0 or ds.z >= ps.z: continue
 		# radii in frame units (x measured in half-widths of tx, y in ty): compare in "y units"
 		var dx := (ds.x - ps.x) * tx * 2.0; var dy := (ds.y - ps.y) * ty * 2.0
@@ -78,6 +83,8 @@ func _process(dt: float) -> void:
 	if any: e.threat += 1
 	if cov != "":
 		e.cover += 1
+		if gcov: e.gcover += 1
+		e.lag += drone.global_position.distance_to(D464.stats.goal)
 		if run == 0.0: e.eps += 1; run_kind = cov
 		run += dt
 	else: _end()
@@ -92,6 +99,6 @@ func _exit_tree() -> void:
 	done = true; _end()
 	for k in z:
 		var e: Dictionary = z[k]
-		f.store_line("SUM %s fight %d threat %d cover %d eps %d inframe %d zip %d" % [k, e.fight, e.threat, e.cover, e.eps, e.inframe, e.zip])
-	f.store_line("SUM pushed %d moved %d stuck %d" % [D464.stats.pushed, D464.stats.moved, D464.stats.stuck])
+		f.store_line("SUM %s fight %d threat %d cover %d eps %d inframe %d zip %d gcover %d lag %.2f" % [k, e.fight, e.threat, e.cover, e.eps, e.inframe, e.zip, e.gcover, e.lag / maxf(e.cover, 1)])
+	f.store_line("SUM pushed %d moved %d stuck %d hurried %d" % [D464.stats.pushed, D464.stats.moved, D464.stats.stuck, D464.stats.hurried])
 	f.flush()

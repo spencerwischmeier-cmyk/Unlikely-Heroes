@@ -123,6 +123,11 @@ const LENS_MIN := 1.7
 const BODY_R := 0.3
 static var _last := Vector2.ZERO # last offset chosen (m in his picture plane), so he holds one way round a threat
 static func final(life: Object, head: Vector3, g: Vector3) -> Vector3:
+	var r := _final(life, head, g)
+	stats.goal = r; stats.goal_f = Engine.get_process_frames()
+	return r
+
+static func _final(life: Object, head: Vector3, g: Vector3) -> Vector3:
 	if not ON or not PC or Game.player == null: return g
 	var cr: Node3D = Game.cam
 	if cr == null or cr.get("camera") == null: return g
@@ -154,7 +159,7 @@ static func final(life: Object, head: Vector3, g: Vector3) -> Vector3:
 	if discs.is_empty() and segs.is_empty(): _last = Vector2.ZERO; return g
 	var p0 := Vector2(gl.x, gl.y)
 	var n0 := _hits(p0, discs, segs)
-	if n0 == 0: _last = _last.move_toward(Vector2.ZERO, 0.05); return g
+	if n0 == 0: _last = _last.move_toward(Vector2.ZERO, 0.05); return _hurry(life, inv, zd, g, discs, segs)
 	var ty := tan(deg_to_rad(cam.fov) * 0.5)
 	var sz := cam.get_viewport().get_visible_rect().size
 	var tx := ty * (sz.x / sz.y if sz.y > 1.0 else 16.0 / 9.0)
@@ -176,7 +181,24 @@ static func final(life: Object, head: Vector3, g: Vector3) -> Vector3:
 			if c < best_c: best_c = c; best = off
 	if best == Vector2.ZERO: stats.stuck += 1; return g
 	_last = best; stats.moved += 1
-	return xf * Vector3(p0.x + best.x, p0.y + best.y, -zd)
+	return _hurry(life, inv, zd, xf * Vector3(p0.x + best.x, p0.y + best.y, -zd), discs, segs)
+
+## the goal is clear but he is still in front of the threat (his spring takes ~0.25 s and more to get there; the
+## logger found every cover frame left was this): aim past the goal, so the spring pulls him out about twice as fast (the gap is ~1-2 m when the fight camera swings)
+const HURRY := 1.0
+const HURRY_MAX := 1.5
+static func _hurry(life: Object, inv: Transform3D, zd: float, g: Vector3, discs: Array, segs: Array) -> Vector3:
+	var dn: Node = life.get("d")
+	var dr: Node3D = dn.get("drone") if dn else null
+	if dr == null: return g
+	var p := dr.global_position
+	var vel = dn.get("vel")
+	if vel is Vector3: p += (vel as Vector3) * 0.08             # where he'll be a few frames on
+	var pl := inv * p
+	if -pl.z < 0.5: return g
+	if _hits(Vector2(pl.x, pl.y) / -pl.z * zd, discs, segs) == 0: return g
+	stats.hurried += 1
+	return g + ((g - p) * HURRY).limit_length(HURRY_MAX)
 
 static func _hits(q: Vector2, discs: Array, segs: Array) -> int:
 	var n := 0
@@ -205,4 +227,4 @@ static func _ok(_life: Object, w: Vector3, head: Vector3, pl: Node3D, c: Vector3
 		if w.distance_to(c + s * u) < r + 0.15 + 0.45 * u: return false
 	return true
 
-static var stats := { pushed = 0, moved = 0, stuck = 0 }
+static var stats := { pushed = 0, moved = 0, stuck = 0, hurried = 0, goal = Vector3.ZERO, goal_f = -1 }   # goal: the last final() result (the logger checks it)
