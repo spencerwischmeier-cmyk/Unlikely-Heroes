@@ -18,6 +18,7 @@ extends Node
 
 const Device := preload("res://scripts/device.gd")
 const LH := preload("res://scripts/level/cam146/lens_hide.gd")
+const L272 := preload("res://scripts/level/look272/look272.gd")
 const MAX_HID := 8
 const HOLD := 0.45
 const NEAR := 1.3
@@ -276,7 +277,9 @@ func _touch(rid: RID, at_once: bool, node: Object = null, low := false) -> void:
 	for m in e.ms:
 		if is_instance_valid(m): LH.hide(m)
 	for it in e.inst: _mm_set(it, true)
-	hid[rid] = { ms = e.ms, inst = e.inst, hold = HOLD, box = box }
+	var l64: Array = L272.pieces_for(box)      # look272: the look64 dressing on it goes with it
+	L272.set_hidden(l64, true)
+	hid[rid] = { ms = e.ms, inst = e.inst, hold = HOLD, box = box, l64 = l64 }
 	stats.hides += 1
 	if at_once: stats.lens_hides += 1
 	else: stats.sight_hides += 1
@@ -297,6 +300,7 @@ func _release(dt: float, lens: Vector3) -> void:
 	for rid in drop:
 		for m in hid[rid].ms: if is_instance_valid(m): LH.show(m)
 		for it in hid[rid].inst: _mm_set(it, false)
+		L272.set_hidden(hid[rid].get("l64", []), false)
 		hid.erase(rid)
 
 ## one instance of a multimesh: scaled to nothing (hidden) or put back

@@ -22,6 +22,7 @@ const Trim := preload("res://scripts/level/look_trim.gd")
 const Device := preload("res://scripts/device.gd")
 const React := preload("res://scripts/level/areas/x_react44.gd")
 const LifeData := preload("res://scripts/level/life/life_data.gd")
+const L272 := preload("res://scripts/level/look272/look272.gd")
 
 const PLAZA := Rect2(-22, 14, 44, 32)
 const DOCK_ISLANDS := ["pier_a", "pier_b", "pier_c", "pier_d", "depot", "berth"]
@@ -154,6 +155,7 @@ static func _torus(inner: float, outer: float) -> Mesh:
 	return _meshes[k]
 
 static func _add(mesh: Mesh, mat: Material, xf: Transform3D, col := Color.WHITE, shadow := false) -> void:
+	if L272.drop: L272.stats.dropped += 1; return      # look272: a buried wall spot gets nothing
 	var key := "%d_%d" % [mesh.get_instance_id(), mat.get_instance_id()]
 	if not _b.has(key): _b[key] = { mesh = mesh, mat = mat, xf = [], col = [], shadow = shadow }
 	var d: Dictionary = _b[key]
@@ -183,6 +185,7 @@ static func _tf(pos: Vector3, size := Vector3.ONE, rot := Vector3.ZERO) -> Trans
 	return Transform3D(Basis.from_euler(rot) * Basis.from_scale(size), pos)
 
 static func _solid(pos: Vector3, size: Vector3, basis := Basis()) -> void:
+	if L272.drop: return
 	var sb := StaticBody3D.new(); var cs := CollisionShape3D.new(); var sh := BoxShape3D.new()
 	sh.size = size; cs.shape = sh; sb.add_child(cs)
 	sb.transform = Transform3D(basis, pos)
@@ -280,7 +283,9 @@ static func build(L: Node3D) -> void:
 	var n := _n
 	if OS.get_cmdline_user_args().has("--look64-stats"):
 		for k in _placed: print("[look64] ", k, " ", _placed[k].size(), " e.g. ", _placed[k][0])
+		print("[look272] buried wall spots skipped %d, pieces left out %d" % [L272.stats.buried, L272.stats.dropped])
 	var batches := _flush(_root)
+	L272.dump(_root); L272.still(_root)
 	if OS.get_cmdline_user_args().has("--look64-stats"):
 		print("[look64] floors/walls/edges/rails ", counts, " | ", n, " pieces in ", batches, " batches, ",
 			_root.find_children("*", "StaticBody3D", true, false).size(), " bodies, ", Time.get_ticks_msec() - t0, " ms")
@@ -391,9 +396,18 @@ static func _dress(sc: Dictionary) -> void:
 		shutter = int((10 if plaza else 3) * S), vent = int(8 * S), conduit = int(8 * S), notice = int(6 * S), lamp = int(6 * S),
 		bench = int((7 if plaza else 0) * S), planter = int((9 if plaza else 3) * S), kerb = int((30 if plaza else 24) * S),
 		stack = int((0 if plaza else 11) * S), tarp = int((0 if plaza else 7) * S), barrel = int((3 if plaza else 8) * S), bin = int((4 if plaza else 2) * S) }
-	var order := range(walls.size()); order.shuffle()
+	var order := range(walls.size())
+	if L272.ON: L272.shuffle(order, 1)      # look272: seeded, the same every launch
+	else: order.shuffle()
+	var bur := []
+	if L272.BURY:     # look272: wall spots whose front is inside another solid (a container face against the next one)
+		var ex: Array[RID] = []
+		for sb in _root.find_children("*", "StaticBody3D", true, false): ex.append((sb as StaticBody3D).get_rid())
+		bur = L272.buried_walls(_space, walls, ex)
 	for i in order:
 		var w: Dictionary = walls[i]
+		L272.drop = not bur.is_empty() and bool(bur[i])
+		if L272.drop: L272.stats.buried += 1
 		var p: Vector3 = w.p; var n: Vector3 = w.n; var fy: float = w.fy; var h: float = w.h
 		if _by_label(p, 2.4) or _kept(p): continue
 		var wp := Vector3(p.x, fy, p.z)
@@ -445,7 +459,10 @@ static func _dress(sc: Dictionary) -> void:
 	# ---- the floor away from walls: lamp posts, bollards (plaza), nothing in the open (docks keep lanes clear)
 	if plaza:
 		var lamps := int(5 * S); var bolls := int(12 * S)
-		var fl := range(floors.size()); fl.shuffle()
+		L272.drop = false
+		var fl := range(floors.size())
+		if L272.ON: L272.shuffle(fl, 2)
+		else: fl.shuffle()
 		for i in fl:
 			if lamps + bolls <= 0: break
 			var p: Vector3 = floors[i].p
@@ -454,7 +471,10 @@ static func _dress(sc: Dictionary) -> void:
 			if bolls > 0 and not _near("boll", p, 4.0) and _bollard(p, false): bolls -= 1; _note("boll", p)
 	# ---- open pier edges: bollards, cleats, rope coils
 	var ecaps := { boll = int((0 if plaza else 14) * S), cleat = int((4 if plaza else 24) * S), coil = int((0 if plaza else 12) * S) }
-	var eo := range(edges.size()); eo.shuffle()
+	L272.drop = false
+	var eo := range(edges.size())
+	if L272.ON: L272.shuffle(eo, 3)
+	else: eo.shuffle()
 	for i in eo:
 		var e: Dictionary = edges[i]
 		var p: Vector3 = e.p; var n: Vector3 = e.n
@@ -470,7 +490,9 @@ static func _dress(sc: Dictionary) -> void:
 			_coil(T); ecaps.coil -= 1; _note("coil", p)
 	# ---- railings: life rings, rust runs, salt stains
 	var rcaps := { ring = int((0 if plaza else 8) * S), rust = int((6 if plaza else 30) * S), post = int((0 if plaza else 14) * S) }
-	var ro := range(rails.size()); ro.shuffle()
+	var ro := range(rails.size())
+	if L272.ON: L272.shuffle(ro, 4)
+	else: ro.shuffle()
 	for i in ro:
 		var rl: Dictionary = rails[i]
 		var p: Vector3 = rl.p; var n: Vector3 = rl.n; var fy: float = rl.fy
