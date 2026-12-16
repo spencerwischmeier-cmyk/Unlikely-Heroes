@@ -46,6 +46,13 @@ func _build() -> void:
 				if c is MultiMeshInstance3D: mm += 1
 				elif c is GeometryInstance3D: other += 1
 			print("[env451] ", a, ": ", n, " pieces in ", mm, " batches (one draw each) + ", other, " emitters")
+			if OS.get_cmdline_user_args().has("--env451-dump"):
+				for c in host.get_children():
+					if c is MultiMeshInstance3D and (c as MultiMeshInstance3D).multimesh:
+						var m := (c as MultiMeshInstance3D).multimesh
+						for i in m.instance_count:
+							var t: Transform3D = (c as Node3D).global_transform * m.get_instance_transform(i)
+							print("[env451-dump] ", a, " ", c.name, " ", i, " at ", t.origin.snapped(Vector3.ONE * 0.01), " scale ", t.basis.get_scale().snapped(Vector3.ONE * 0.01), " aabb ", m.mesh.get_aabb() if m.mesh else AABB())
 		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	if not args.has("--no-env451-air"):
 		var air := Node.new(); air.set_script(preload("res://scripts/level/env451/env451_air.gd")); air.name = "Env451Air"; air.set("L", L); add_child(air)

@@ -6,11 +6,13 @@ const A4 := preload("res://scripts/level/env402/env402_air.gd")
 const COLS := [Color(0.86, 0.26, 0.2), Color(0.98, 0.74, 0.2), Color(0.2, 0.58, 0.62), Color(0.95, 0.93, 0.86), Color(0.36, 0.42, 0.7)]
 const DROP := 1.15     # rim face bottom under the deck top
 
-static func pennants(L, B, host: Node3D, names: Array, spacing: float, max_n: int, seed_ := 0, avoid: Array = []) -> Array:
+## `drop`: spots (x, z) left out after the pick (within 1.5 m), so the others keep their places
+static func pennants(L, B, host: Node3D, names: Array, spacing: float, max_n: int, seed_ := 0, avoid: Array = [], drop: Array = []) -> Array:
 	var pts: Array = []
 	var i := seed_
 	for s in K5.rim_spots(L, names, spacing, max_n, 5.0, avoid):
 		var p: Vector3 = (s[0] as Vector3) + (s[1] as Vector3) * 0.24
+		if drop.any(func(d): return Vector2(p.x, p.z).distance_to(d) < 1.5): i += 1; continue
 		K5.pennant(B, host, p, DROP + 2.5, COLS[i % COLS.size()])
 		pts.append(p); i += 1
 	return pts
