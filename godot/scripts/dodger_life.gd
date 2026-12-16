@@ -179,7 +179,7 @@ func follow(dt: float) -> void:
 	# a soft spring, a touch under-damped so he swings in and settles instead of locking on; it is fed most
 	# of Vesk's own velocity, so he keeps up on a run and only lags (and swings) on starts, stops and turns
 	var far := clampf((p.distance_to(goal) - 1.5) / 4.0, 0.0, 1.0)
-	var k := 70.0 if zipping else lerpf(16.0, 40.0, far) + 25.0 * hide_k
+	var k := 70.0 if zipping else lerpf(16.0, 40.0, far) + 25.0 * hide_k + preload("res://scripts/level/dodge464/dodge464.gd").hurry_k()   # dodge464: quicker off a threat
 	var gv: Vector3 = Vector3.ZERO if zipping else pl.velocity * 0.85
 	var acc: Vector3 = (goal - p) * k + (gv - d.vel) * 1.6 * sqrt(k)
 	d.vel += acc * dt

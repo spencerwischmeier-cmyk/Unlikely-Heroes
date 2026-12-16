@@ -156,6 +156,19 @@ static func _final(life: Object, head: Vector3, g: Vector3) -> Vector3:
 			var pl := inv * (th[0] as Vector3)
 			if -pl.z <= zd + 0.1: continue                  # in front of him or level: he doesn't hide it
 			discs.append([Vector2(pl.x, pl.y) / -pl.z * zd, DR + 0.05 + float(th[1]) * zd / -pl.z])
+	# and every other live bot near Vesk: a roller that starts to fuse, a crew that starts to march, a shot that leaves
+	# a bot all start without warning, and his spring can't get clear in time (paired runs: "bot" covers doubled when
+	# only the bots already winding up were kept clear, as the new spot was often in front of the next one)
+	var pp := Game.player.global_position
+	for b in Game.player.get_tree().get_nodes_in_group("bots"):
+		if not is_instance_valid(b) or b.get("dead") or not (b is Node3D) or (b as Node3D).global_position.distance_to(pp) > 30.0: continue
+		if b.get("flier") == true: continue                 # hornets are in threats() already
+		var c: Vector3 = b.center() if b.has_method("center") else (b as Node3D).global_position + Vector3(0, 0.6, 0)
+		var bl := inv * c
+		if -bl.z <= zd + 0.1: continue
+		var hr = b.get("hull_r")
+		var rr: float = maxf(0.5, hr + 0.15) if hr is float else 0.5
+		discs.append([Vector2(bl.x, bl.y) / -bl.z * zd, DR + 0.05 + rr * zd / -bl.z])
 	if discs.is_empty() and segs.is_empty(): _last = Vector2.ZERO; return g
 	var p0 := Vector2(gl.x, gl.y)
 	var n0 := _hits(p0, discs, segs)
@@ -183,10 +196,15 @@ static func _final(life: Object, head: Vector3, g: Vector3) -> Vector3:
 	_last = best; stats.moved += 1
 	return _hurry(life, inv, zd, xf * Vector3(p0.x + best.x, p0.y + best.y, -zd), discs, segs)
 
-## the goal is clear but he is still in front of the threat (his spring takes ~0.25 s and more to get there; the
-## logger found every cover frame left was this): aim past the goal, so the spring pulls him out about twice as fast (the gap is ~1-2 m when the fight camera swings)
-const HURRY := 1.0
-const HURRY_MAX := 1.5
+## he is still in front of a threat (the goal is clear, but his spring takes ~0.25 s and more to get there, and the
+## fight camera's swings move the spot by a metre or two: the logger found nearly every cover frame left was this):
+## dodger_life's follow stiffens his spring by hurry_k() this frame, so he gets out about twice as fast. (Aiming past
+## the goal instead pushed him out of the picture.)
+const HURRY_K := 45.0
+static var _hurry_f := -1
+static func hurry_k() -> float:
+	return HURRY_K if ON and PC and _hurry_f == Engine.get_process_frames() else 0.0
+
 static func _hurry(life: Object, inv: Transform3D, zd: float, g: Vector3, discs: Array, segs: Array) -> Vector3:
 	var dn: Node = life.get("d")
 	var dr: Node3D = dn.get("drone") if dn else null
@@ -197,16 +215,8 @@ static func _hurry(life: Object, inv: Transform3D, zd: float, g: Vector3, discs:
 	var pl := inv * p
 	if -pl.z < 0.5: return g
 	if _hits(Vector2(pl.x, pl.y) / -pl.z * zd, discs, segs) == 0: return g
-	stats.hurried += 1
-	var h := inv * (g + ((g - p) * HURRY).limit_length(HURRY_MAX))
-	if -h.z < 0.5: return g
-	# still inside the picture box (the overshoot alone cost mast_pylon 5 points of in-frame time)
-	var cam: Camera3D = Game.cam.camera
-	var ty := tan(deg_to_rad(cam.fov) * 0.5)
-	var sz := cam.get_viewport().get_visible_rect().size
-	var tx := ty * (sz.x / sz.y if sz.y > 1.0 else 16.0 / 9.0)
-	h.x = clampf(h.x, -BOX_X * tx * -h.z, BOX_X * tx * -h.z); h.y = clampf(h.y, -BOX_Y * ty * -h.z, BOX_Y * ty * -h.z)
-	return cam.global_transform * h
+	stats.hurried += 1; _hurry_f = Engine.get_process_frames()
+	return g
 
 static func _hits(q: Vector2, discs: Array, segs: Array) -> int:
 	var n := 0
