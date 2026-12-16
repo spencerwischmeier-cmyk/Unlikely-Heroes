@@ -231,6 +231,7 @@ func _boom_polish(dt: float, want: float) -> float:
 	_ex = preload("res://scripts/level/cam444/cam444.gd").boom_ex(self, _ex, want)       # cam444: looking up in a fight, low deck pieces don't pull the lens in (they hide)
 	_ex = preload("res://scripts/level/cam467/cam467.gd").boom_ex(_ex)       # cam467: in the boss arena the scaffold stacks and back-wall boards don't pull the lens in (they hide)
 	_ex = preload("res://scripts/level/cam473/cam473.gd").boom_ex(self, _ex)       # cam473: the Crane Bot's base and the magnet crates don't fold the boom (its upper body stays solid)
+	_ex = preload("res://scripts/level/post474/post474.gd").boom_ex(self, _ex)       # post474: the yard magnet posts don't fold the boom (it passes them; they hide)
 	_boom_q.shape = _probe
 	_boom_q.transform = Transform3D(Basis(), from)
 	_boom_q.motion = dir * want
@@ -243,6 +244,7 @@ func _boom_polish(dt: float, want: float) -> float:
 	# fade dithers him out, beats one inside the wall)
 	free = maxf(free - 0.1, 0.05 if feel18 else 0.3)
 	free = preload("res://scripts/level/cam473/cam473.gd").boom_free(self, from, dir, free)       # cam473: not into the boss's base or upper body
+	free = preload("res://scripts/level/post474/post474.gd").boom_free(self, from, dir, free)       # post474: never inside a post; a post it passes hides
 	var want_len := free
 	if _c92 and r.size() > 0:
 		# cam92: small scenery (left out of `_ex`) still keeps the lens from sitting inside it, but only comes in as far as
