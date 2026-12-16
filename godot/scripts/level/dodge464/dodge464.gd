@@ -10,6 +10,12 @@ extends RefCounted
 ## thin cones to three points of a hornet's aim line. It runs before dodger_life's own Vesk sight-line clear, so Vesk
 ## stays the first thing kept in view, and before the lens/face/wall clamps, so they all still win. dodger235's spot
 ## keeps him in the picture: the push is at most the threat's size, sideways to the line, on the side he's already on.
+## final() (after all of dodger_life's clamps, before the wall clamps): the helper's runs showed clear() alone left the
+## aim-line cover time where it was (dodger235's spot and the later clamps put him back, and his spring lags ~1 m when
+## the fight camera swings), so the goal that comes out of the clamps is checked again, in the picture plane at his
+## depth, against every threat, every hornet's line (and the line it is about to aim, AIM_LEAD), and every live bot
+## near Vesk; if it covers one it slides to the nearest spot that covers none inside the picture box and off Vesk's
+## sight line, the crosshair ray, his face and the lens. While he is still in front, hurry_k() stiffens his spring.
 ## Voice, ratings and eye colour are untouched; so is what any bot does.
 const Device := preload("res://scripts/device.gd")
 static var ON := not OS.get_cmdline_user_args().has("--no-dodge464")
