@@ -16,6 +16,7 @@ static var ON := not OS.get_cmdline_user_args().has("--no-dodge464")
 static var PC := not Device.phone()
 const DR := 0.3 + 0.2            # Dodger's radius plus a margin
 const LINE_R := 0.25             # an aim line point's own size
+const AIM_LEAD := 0.95 + 0.45    # a hornet's aim shows at fire_t 0.95 (enemy_hornet AIM_T): count its line this early
 
 ## the threats this frame: [world point, radius]
 ## strict: only what is attacking or telling right now (the logger's measure); otherwise every hornet counts too
@@ -38,6 +39,10 @@ static func threats(tree: SceneTree, strict := false) -> Array:
 		if b.get("aiming") == true and b.get("aim_at") is Vector3:
 			var to: Vector3 = b.get("aim_at")
 			for f in [0.3, 0.55, 0.8]: out.append([c.lerp(to, f), LINE_R, c, to])
+		elif not strict and hornet and Game.player and float(b.get("fire_t") if b.get("fire_t") != null else 9.0) < AIM_LEAD:
+			# about to aim: its line will run to Vesk's middle (enemy_hornet's hero_c), so he is off it before it shows
+			var to2: Vector3 = Game.player.global_position + Vector3(0, 0.9, 0)
+			for f in [0.3, 0.55, 0.8]: out.append([c.lerp(to2, f), LINE_R, c, to2])
 	if boss is Node3D and preload("res://scripts/level/boss439/boss439.gd").winding(boss):
 		out.append([boss.call("center"), 1.6])
 		var m: Node3D = boss.get("magnet")
@@ -105,4 +110,99 @@ static func _off_segment(cam: Camera3D, inv: Transform3D, g: Vector3, a: Vector3
 	stats.pushed += 1
 	return cam.global_transform * Vector3(np.x, np.y, gl.z)
 
-static var stats := { pushed = 0 }
+## after dodger_life's own clamps (Vesk's sight line, the crosshair ray, lens, face): clear() runs first and
+## dodger235's fight spot plus those clamps can put him straight back in front of a threat (the helper's runs: aim-line
+## cover time didn't move, the Chief deck got worse). So, last of all, if the goal still covers a threat as the lens
+## sees it, slide it in the picture plane at his own depth to the nearest spot that covers nothing and still keeps every
+## one of those rules: inside the picture (dodger235's box, a touch wider), off Vesk's sight line, off the crosshair
+## ray, off his face and the lens. No such spot: the one that covers the fewest. Walls (fix354, _clamp) still come after.
+const BOX_X := 0.66              # of the half-width (dodger235 keeps 0.62)
+const BOX_Y := 0.6               # of the half-height, up and down
+const FACE_MIN := 0.78           # dodger_life's FACE_MIN, LENS_MIN and R
+const LENS_MIN := 1.7
+const BODY_R := 0.3
+static var _last := Vector2.ZERO # last offset chosen (m in his picture plane), so he holds one way round a threat
+static func final(life: Object, head: Vector3, g: Vector3) -> Vector3:
+	if not ON or not PC or Game.player == null: return g
+	var cr: Node3D = Game.cam
+	if cr == null or cr.get("camera") == null: return g
+	var cam: Camera3D = cr.camera
+	var xf := cam.global_transform
+	var inv := xf.affine_inverse()
+	var gl := inv * g
+	var zd := -gl.z
+	if zd < 0.8: return g
+	# the threats, flattened into his picture plane: discs [x, y, rad] and segments [ax, ay, bx, by, rad]
+	var discs: Array = []; var segs: Array = []; var seen := {}
+	for th in threats(Game.player.get_tree()):
+		if (th as Array).size() > 2:
+			var key := str(th[2])
+			if seen.has(key): continue
+			seen[key] = true
+			var al := inv * (th[2] as Vector3); var bl := inv * (th[3] as Vector3)
+			var za := -al.z; var zb := -bl.z
+			if maxf(za, zb) <= zd: continue                 # all in front of him
+			if za < zd: al = al.lerp(bl, clampf((zd - za) / maxf(zb - za, 0.001), 0.0, 1.0))
+			elif zb < zd: bl = bl.lerp(al, clampf((zd - zb) / maxf(za - zb, 0.001), 0.0, 1.0))
+			if -al.z < 0.1 or -bl.z < 0.1: continue
+			var pa := Vector2(al.x, al.y) / -al.z * zd; var pb := Vector2(bl.x, bl.y) / -bl.z * zd
+			segs.append([pa, pb, DR + LINE_R])
+		else:
+			var pl := inv * (th[0] as Vector3)
+			if -pl.z <= zd + 0.1: continue                  # in front of him or level: he doesn't hide it
+			discs.append([Vector2(pl.x, pl.y) / -pl.z * zd, DR + 0.05 + float(th[1]) * zd / -pl.z])
+	if discs.is_empty() and segs.is_empty(): _last = Vector2.ZERO; return g
+	var p0 := Vector2(gl.x, gl.y)
+	var n0 := _hits(p0, discs, segs)
+	if n0 == 0: _last = _last.move_toward(Vector2.ZERO, 0.05); return g
+	var ty := tan(deg_to_rad(cam.fov) * 0.5)
+	var sz := cam.get_viewport().get_visible_rect().size
+	var tx := ty * (sz.x / sz.y if sz.y > 1.0 else 16.0 / 9.0)
+	var right: Vector3 = life.call("_right")
+	var fwd := Vector3(right.z, 0, -right.x)
+	var pl3: Node3D = Game.player
+	var best := Vector2.ZERO; var best_c := 10.0 * n0 + 0.5 * _last.length()
+	for i in 16:
+		var a := TAU * i / 16.0
+		for m: float in [0.3, 0.55, 0.8, 1.1, 1.45, 1.85]:
+			var off := Vector2(cos(a), sin(a)) * m
+			var c := m + 0.5 * off.distance_to(_last)
+			if c >= best_c: continue
+			var q := p0 + off
+			if absf(q.x) > BOX_X * tx * zd or absf(q.y) > BOX_Y * ty * zd: continue
+			var w := xf * Vector3(q.x, q.y, -zd)
+			if not _ok(life, w, head, pl3, cam.global_position, right, fwd): continue
+			c += 10.0 * _hits(q, discs, segs)
+			if c < best_c: best_c = c; best = off
+	if best == Vector2.ZERO: stats.stuck += 1; return g
+	_last = best; stats.moved += 1
+	return xf * Vector3(p0.x + best.x, p0.y + best.y, -zd)
+
+static func _hits(q: Vector2, discs: Array, segs: Array) -> int:
+	var n := 0
+	for d in discs: if q.distance_to(d[0]) < float(d[1]): n += 1
+	for s in segs:
+		var pa: Vector2 = s[0]; var ab: Vector2 = s[1] - pa
+		var u := clampf((q - pa).dot(ab) / maxf(ab.length_squared(), 1e-6), 0.0, 1.0)
+		if q.distance_to(pa + ab * u) < float(s[2]): n += 1
+	return n
+
+## dodger_life's own rules for a goal (its _goal / _clear_view numbers): not on Vesk's sight line, not across the
+## crosshair ray, not in his face, not up against the lens
+static func _ok(_life: Object, w: Vector3, head: Vector3, pl: Node3D, c: Vector3, right: Vector3, fwd: Vector3) -> bool:
+	if w.distance_to(head) < FACE_MIN or w.distance_to(c) < LENS_MIN: return false
+	var rel := w - head
+	var ahead := rel.dot(fwd)
+	if ahead > 0.0 and ahead < 14.0 and absf(rel.dot(right)) < 0.7: return false
+	var r := BODY_R
+	for j in 2:
+		var v := pl.global_position + Vector3(0, 0.9 if j == 0 else 1.6, 0)
+		var s := v - c
+		var l2 := s.length_squared()
+		if l2 < 0.01: continue
+		var u := clampf((w - c).dot(s) / l2, 0.0, 1.0)
+		if u <= 0.02 or u >= 1.0: continue
+		if w.distance_to(c + s * u) < r + 0.15 + 0.45 * u: return false
+	return true
+
+static var stats := { pushed = 0, moved = 0, stuck = 0 }
