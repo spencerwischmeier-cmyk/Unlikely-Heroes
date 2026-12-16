@@ -5,7 +5,7 @@ extends Node
 ##   near (the collider nearest the lens within 1 m, "-" none)  near_d  vesk (x,z)  lens (x,y,z)  fwd (view dir)
 ##   off_deg (angle from the view axis to his chest)  boss_in (boss centre inside the picture)  dt (the frame's time, cam473)  fold (what the boom's hard cast stopped on when
 ##   under 1 m, then "|" and cam473's / post474's own stop: base / upper / post; cam473)  in_post (the lens inside a yard
-##   magnet post's box; post474). Prints "[cam467-log] <id> path ..." once per
+##   magnet post's box; post474)  fold_old (the stop as named before cam475, to compare). Prints "[cam467-log] <id> path ..." once per
 ##   collider seen in occ / near (shape boxes, meshes). Headless frustum tests use the headless viewport size: compare runs, not values.
 var _f: FileAccess = null
 var _q := PhysicsShapeQueryParameters3D.new()
@@ -16,7 +16,7 @@ func _ready() -> void:
 	process_priority = 2001
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--cam467-log="): _f = FileAccess.open(a.substr(13), FileAccess.WRITE)
-	if _f: _f.store_line("frame\tst\tcamnode\tpitch\tboom\tarm\tlens_dy\tin\tocc\tnear\tnear_d\tvesk\tlens\tfwd\toff_deg\tboss_in\tdt\tfold\tin_post")
+	if _f: _f.store_line("frame\tst\tcamnode\tpitch\tboom\tarm\tlens_dy\tin\tocc\tnear\tnear_d\tvesk\tlens\tfwd\toff_deg\tboss_in\tdt\tfold\tin_post\tfold_old")
 	var s := SphereShape3D.new(); s.radius = 1.0; _q.shape = s; _q.collision_mask = 1
 
 var _near_o: Object = null
@@ -64,6 +64,10 @@ func _process(dt: float) -> void:
 	var c473 := preload("res://scripts/level/cam473/cam473.gd")
 	var p474 := preload("res://scripts/level/post474/post474.gd")
 	var fold: String = c473.hit + "|" + c473.why + p474.why
+	var sid: int = preload("res://scripts/level/cam475/cam475.gd").stop_id
+	if sid != 0 and c473.hit != "" and not _seen.has(sid):
+		var so := instance_from_id(sid) as CollisionObject3D
+		if so != null: _seen[sid] = true; _describe(so)
 	var in_post := 0
 	for e in p474._posts:
 		if is_instance_valid(e[1]) and (e[2] as AABB).has_point((e[1] as Node3D).global_transform.affine_inverse() * c): in_post = 1
@@ -77,8 +81,8 @@ func _process(dt: float) -> void:
 	var fwd := -cam.global_basis.z
 	var to := (chest - c).normalized()
 	var bin := int(b != null and b.has_method("center") and cam.is_position_in_frustum(b.call("center")))
-	_f.store_line("%d\t%s\t%s\t%.3f\t%.2f\t%.2f\t%.2f\t%d\t%s\t%s\t%.2f\t%.1f,%.1f\t%.2f,%.2f,%.2f\t%.2f,%.2f,%.2f\t%.0f\t%d\t%.4f\t%s\t%d" % [_n, st, cam.name, asin(clampf(-cam.global_basis.z.y, -1.0, 1.0)),
+	_f.store_line("%d\t%s\t%s\t%.3f\t%.2f\t%.2f\t%.2f\t%d\t%s\t%s\t%.2f\t%.1f,%.1f\t%.2f,%.2f,%.2f\t%.2f,%.2f,%.2f\t%.0f\t%d\t%.4f\t%s\t%d\t%s" % [_n, st, cam.name, asin(clampf(-cam.global_basis.z.y, -1.0, 1.0)),
 		float(Game.cam.get("_boom_len")), float(Game.cam.arm.spring_length), c.y - pl.global_position.y,
 		int(cam.is_position_in_frustum(chest)), _occ(h), near, nd,
-		pl.global_position.x, pl.global_position.z, c.x, c.y, c.z, fwd.x, fwd.y, fwd.z, rad_to_deg(fwd.angle_to(to)), bin, dt, fold, in_post])
+		pl.global_position.x, pl.global_position.z, c.x, c.y, c.z, fwd.x, fwd.y, fwd.z, rad_to_deg(fwd.angle_to(to)), bin, dt, fold, in_post, c473.hit_old])
 	_f.flush()
