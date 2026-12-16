@@ -1,11 +1,17 @@
 extends RefCounted
 ## cpu469 (H269, 2026-12-16): the CPU cost of the layers added since PR 311, cut without changing what they do.
 ## Measured with perf193's per-node profiler (`--perf193-prof`), paired runs with and without the flag, story-auto
-## (report: /mnt/project-files/manager/cpu469/report.md). `--no-cpu469` turns every cut off.
+## (logs and the paired table: /mnt/project-files/manager/cpu469/). `--no-cpu469` turns every cut off.
 ## `--cpu469-check` runs the old way next to the new one and prints "[cpu469-check] N checks, M differences" at exit.
 ## Cuts (each described where it is):
 ##   FAR    craft452._far: per far airship lane, the boxes that can ever lift it (kept once from its fixed path),
 ##          and the path segment found from the last tick's (the same segment as the scan from the start).
+##          craft452 was the costliest new layer (~2.0 ms/frame in story-auto with its car pre pass; ~1.6 of it this
+##          physics pass, every far lane against every box near any lane): ~1.1 ms after, 0 differences in 290k checks.
+## Looked at and left: fly339's map build (a 2.5 ms slice a frame until built; its cost is the triangle sampling, and
+## a one-cell shortcut that set the same cells was no faster), craft452's car sort (the sort is not its cost; an
+## engine sort broke ties differently from sort_custom), birds377 / farlife360 (their cost is their per-bird and
+## per-person work and AnimationPlayer.advance at a quarter rate).
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-cpu469")
 static var CHECK: bool = ON and OS.get_cmdline_user_args().has("--cpu469-check")
 static var checks := {}            # cut -> [checks, differences]
