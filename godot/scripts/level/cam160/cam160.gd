@@ -41,7 +41,7 @@ func _ready() -> void:
 func _refresh() -> void:
 	_crates.clear()
 	for n in get_tree().get_nodes_in_group("magnet_crate"):
-		if not (n is Node3D) or not is_instance_valid(n) or bool(n.get("dead")): continue
+		if not is_instance_valid(n) or not (n is Node3D) or bool(n.get("dead")): continue
 		var ms: Array = []
 		for m in (n as Node).find_children("*", "MeshInstance3D", true, false): ms.append(m)
 		if not ms.is_empty(): _crates.append({ n = n, ms = ms })

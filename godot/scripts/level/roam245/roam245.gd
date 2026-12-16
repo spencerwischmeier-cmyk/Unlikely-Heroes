@@ -35,7 +35,7 @@ static func find_target(from: Vector3) -> Variant:
 	var bd := INF
 	for it in col.items:
 		var n = it.get("node")
-		if not (n is Node3D) or not is_instance_valid(n) or not (n as Node3D).is_inside_tree() or not (n as Node3D).visible: continue
+		if not is_instance_valid(n) or not (n is Node3D) or not (n as Node3D).is_inside_tree() or not (n as Node3D).visible: continue
 		var d := (n as Node3D).global_position.distance_to(from)
 		if d < bd: bd = d; best = (n as Node3D).global_position
 	return best if bd > 30.0 else null

@@ -52,7 +52,7 @@ func _on_hit(bot: Node, _amount: float) -> void:
 ## Bots and crews within ALERT_R of `p` that have not noticed Vesk yet look round (a beat without the "!").
 func alert_near(p: Vector3, except: Node = null) -> void:
 	for n in get_tree().get_nodes_in_group("bots") + get_tree().get_nodes_in_group("crews"):
-		if n == except or not n is Node3D or not is_instance_valid(n): continue
+		if n == except or not is_instance_valid(n) or not n is Node3D: continue
 		var pos: Vector3 = (n as Node3D).global_position
 		if Vector2(pos.x - p.x, pos.z - p.z).length() > ALERT_R: continue
 		if n.has_meta("f228"): (n.get_meta("f228") as Dictionary)["alerted"] = true

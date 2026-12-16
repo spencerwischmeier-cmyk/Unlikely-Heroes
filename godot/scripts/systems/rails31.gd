@@ -370,7 +370,7 @@ func _on_fight_floor(c: Vector3, foot: float) -> bool:
 	if not hit: return false
 	if "hooks" in level:
 		for h in level.hooks:
-			if h is Node3D and is_instance_valid(h):
+			if is_instance_valid(h) and h is Node3D:
 				var hp := (h as Node3D).global_position
 				if Vector2(hp.x - c.x, hp.z - c.z).length() < 6.0: return false
 	if "rails" in level:

@@ -228,5 +228,5 @@ func _find() -> void:
 	_inward.clear()
 	for id in edges:
 		var g = instance_from_id(id)
-		if g is StaticBody3D and is_instance_valid(g) and ((g as StaticBody3D).collision_layer & (GUARD_LAYER | ZONE_LAYER)) != 0:
+		if is_instance_valid(g) and g is StaticBody3D and ((g as StaticBody3D).collision_layer & (GUARD_LAYER | ZONE_LAYER)) != 0:
 			_inward[id] = edges[id]
