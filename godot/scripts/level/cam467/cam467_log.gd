@@ -3,7 +3,8 @@ extends Node
 ## Columns: frame (own count)  st (boss state)  camnode  pitch (view pitch, rad; negative = looking down)  boom (rig's raw boom)  arm (drawn boom)
 ##   lens_dy (lens height over Vesk's feet)  in (his chest inside the picture)  occ (what is between lens and chest, "-" none)
 ##   near (the collider nearest the lens within 1 m, "-" none)  near_d  vesk (x,z)  lens (x,y,z)  fwd (view dir)
-##   off_deg (angle from the view axis to his chest)  boss_in (boss centre inside the picture). Prints "[cam467-log] <id> path ..." once per
+##   off_deg (angle from the view axis to his chest)  boss_in (boss centre inside the picture)  dt (the frame's time, cam473)  fold (what the boom's hard cast stopped on when
+##   under 1 m, then "|" and cam473's own stop: base / upper; cam473). Prints "[cam467-log] <id> path ..." once per
 ##   collider seen in occ / near (shape boxes, meshes). Headless frustum tests use the headless viewport size: compare runs, not values.
 var _f: FileAccess = null
 var _q := PhysicsShapeQueryParameters3D.new()
@@ -14,7 +15,7 @@ func _ready() -> void:
 	process_priority = 2001
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--cam467-log="): _f = FileAccess.open(a.substr(13), FileAccess.WRITE)
-	if _f: _f.store_line("frame\tst\tcamnode\tpitch\tboom\tarm\tlens_dy\tin\tocc\tnear\tnear_d\tvesk\tlens\tfwd\toff_deg\tboss_in")
+	if _f: _f.store_line("frame\tst\tcamnode\tpitch\tboom\tarm\tlens_dy\tin\tocc\tnear\tnear_d\tvesk\tlens\tfwd\toff_deg\tboss_in\tdt\tfold")
 	var s := SphereShape3D.new(); s.radius = 1.0; _q.shape = s; _q.collision_mask = 1
 
 var _near_o: Object = null
@@ -34,7 +35,7 @@ func _nm(o: Object) -> String:
 	var n := o as Node
 	return "%s/%s" % [n.get_parent().name, n.name] if n.get_parent() else String(n.name)
 
-func _process(_dt: float) -> void:
+func _process(dt: float) -> void:
 	if _f == null or Game.player == null or Game.cam == null: return
 	var cam := get_viewport().get_camera_3d()
 	if cam == null: return
@@ -51,6 +52,8 @@ func _process(_dt: float) -> void:
 		if co == null: continue
 		var d := (co as Node3D).global_position.distance_to(c)
 		if d < nd: nd = d; near = _nm(co); _near_o = co
+	var c473 := preload("res://scripts/level/cam473/cam473.gd")
+	var fold: String = c473.hit + "|" + c473.why
 	_n += 1
 	var b := get_tree().get_first_node_in_group("boss")
 	var st := String(b.get("state")) if b else "-"
@@ -61,8 +64,8 @@ func _process(_dt: float) -> void:
 	var fwd := -cam.global_basis.z
 	var to := (chest - c).normalized()
 	var bin := int(b != null and b.has_method("center") and cam.is_position_in_frustum(b.call("center")))
-	_f.store_line("%d\t%s\t%s\t%.3f\t%.2f\t%.2f\t%.2f\t%d\t%s\t%s\t%.2f\t%.1f,%.1f\t%.2f,%.2f,%.2f\t%.2f,%.2f,%.2f\t%.0f\t%d" % [_n, st, cam.name, asin(clampf(-cam.global_basis.z.y, -1.0, 1.0)),
+	_f.store_line("%d\t%s\t%s\t%.3f\t%.2f\t%.2f\t%.2f\t%d\t%s\t%s\t%.2f\t%.1f,%.1f\t%.2f,%.2f,%.2f\t%.2f,%.2f,%.2f\t%.0f\t%d\t%.4f\t%s" % [_n, st, cam.name, asin(clampf(-cam.global_basis.z.y, -1.0, 1.0)),
 		float(Game.cam.get("_boom_len")), float(Game.cam.arm.spring_length), c.y - pl.global_position.y,
 		int(cam.is_position_in_frustum(chest)), _nm(h.collider) if not h.is_empty() else "-", near, nd,
-		pl.global_position.x, pl.global_position.z, c.x, c.y, c.z, fwd.x, fwd.y, fwd.z, rad_to_deg(fwd.angle_to(to)), bin])
+		pl.global_position.x, pl.global_position.z, c.x, c.y, c.z, fwd.x, fwd.y, fwd.z, rad_to_deg(fwd.angle_to(to)), bin, dt, fold])
 	_f.flush()
