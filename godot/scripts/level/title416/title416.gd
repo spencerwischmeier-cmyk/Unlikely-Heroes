@@ -37,7 +37,7 @@ static func press(m: Node) -> void:
 	if not ON: return
 	_busy = true   # (_start's _release_intro emits the intro's "finished" before started() runs)
 	var tc = m.get("title_cam")
-	if tc is Camera3D and is_instance_valid(tc) and tc.is_inside_tree():
+	if is_instance_valid(tc) and tc is Camera3D and tc.is_inside_tree():
 		_xf = (tc as Camera3D).global_transform; _fov = (tc as Camera3D).fov; _had = true
 
 ## menus._start, last line: the dip, the hand-over and the HUD fade.
@@ -145,7 +145,7 @@ static func _hud_show() -> void:
 static func _loading() -> Node:
 	var cs: Node = Game.main.get_node_or_null("Cutscenes") if Game.main else null
 	var ls = cs.get("loading") if cs else null
-	return ls if ls is Node and is_instance_valid(ls) and ls.has_method("covering") else null
+	return ls if is_instance_valid(ls) and ls is Node and ls.has_method("covering") else null
 
 ## the intro hands back: the HUD fades in as the letterbox opens (the cutscene shows it at once)
 static func on_cut_done(id: String) -> void:

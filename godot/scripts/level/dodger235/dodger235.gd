@@ -74,7 +74,7 @@ func _fight(pl: Node3D) -> bool:
 	if fr != null and fr.get("in_fight") == true: return true
 	if is_instance_valid(life.get("_bot")): return true
 	var bs = Game.story.get("boss") if Game.story else null
-	return bs is Node3D and is_instance_valid(bs) and not bs.get("dead") and (bs as Node3D).global_position.distance_to(pl.global_position) < 60.0
+	return is_instance_valid(bs) and bs is Node3D and not bs.get("dead") and (bs as Node3D).global_position.distance_to(pl.global_position) < 60.0
 
 func _process(dt: float) -> void:
 	if d == null or not is_instance_valid(d):

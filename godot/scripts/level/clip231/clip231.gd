@@ -131,7 +131,7 @@ func _crate_half(c: Node3D) -> Vector3:
 func _crates(still: Array) -> void:
 	var space := get_viewport().world_3d.direct_space_state
 	for c in get_tree().get_nodes_in_group("crate"):
-		if not (c is StaticBody3D) or not is_instance_valid(c): continue
+		if not is_instance_valid(c) or not (c is StaticBody3D): continue
 		var cp: Vector3 = (c as Node3D).global_position
 		var half := _crate_half(c)
 		var who := Vector3.INF

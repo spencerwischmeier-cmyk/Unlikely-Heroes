@@ -60,7 +60,7 @@ func _kind(b: Node) -> String:
 
 func _model(b: Node) -> Node3D:
 	var m = b.get("model")
-	return m as Node3D if m is Node3D and is_instance_valid(m) else (b as Node3D)
+	return m as Node3D if is_instance_valid(m) and m is Node3D else (b as Node3D)
 
 func _view(p: Vector3) -> Array:
 	var cam := get_viewport().get_camera_3d()
@@ -220,13 +220,13 @@ func _sign(r: Dictionary, k: String, on: bool) -> void:
 
 func _threats(r: Dictionary, b: Node) -> void:
 	var w = b.get("warn")
-	_sign(r, "warn", w is Node3D and is_instance_valid(w) and (w as Node3D).is_visible_in_tree())
+	_sign(r, "warn", is_instance_valid(w) and w is Node3D and (w as Node3D).is_visible_in_tree())
 	var al = b.get("aim_line")
-	_sign(r, "aim", al is Node3D and is_instance_valid(al) and (al as Node3D).is_visible_in_tree())
+	_sign(r, "aim", is_instance_valid(al) and al is Node3D and (al as Node3D).is_visible_in_tree())
 	var gl = b.get("glint")
-	_sign(r, "glint", gl is Node3D and is_instance_valid(gl) and (gl as Node3D).is_visible_in_tree())
+	_sign(r, "glint", is_instance_valid(gl) and gl is Node3D and (gl as Node3D).is_visible_in_tree())
 	var la = b.get("lane")
-	_sign(r, "lane", la is Node3D and is_instance_valid(la) and (la as Node3D).is_visible_in_tree())
+	_sign(r, "lane", is_instance_valid(la) and la is Node3D and (la as Node3D).is_visible_in_tree())
 	var lit := false
 	var eyes = b.get("eyes")
 	if eyes is Array:

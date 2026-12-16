@@ -92,7 +92,7 @@ static func _swings(L) -> Array:
 	var out: Array = []
 	for lk in (L.get_meta("gadget_locks", []) if L.has_meta("gadget_locks") else []):
 		var door = lk.get("door") if lk is Dictionary else null
-		if not (door is Node3D) or not is_instance_valid(door): continue
+		if not is_instance_valid(door) or not (door is Node3D): continue
 		var leaf: Node3D = Kit.find_part(door, "door")
 		if leaf == null: leaf = door
 		var reach := 0.0; var o := leaf.global_position

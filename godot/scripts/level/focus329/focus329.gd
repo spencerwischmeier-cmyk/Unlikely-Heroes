@@ -60,7 +60,7 @@ func _notification(what: int) -> void:
 ## clock), so a hold there would only stall the bar and let the real start slip out under it
 func _loading(cs: Node) -> bool:
 	var l = cs.get("loading")
-	return bool(cs.get("rehearsing")) or (l is Node and is_instance_valid(l) and (l as Node).is_inside_tree())
+	return bool(cs.get("rehearsing")) or (is_instance_valid(l) and l is Node and (l as Node).is_inside_tree())
 
 func _input(e: InputEvent) -> void:
 	if not focused and (e is InputEventJoypadButton or e is InputEventJoypadMotion):

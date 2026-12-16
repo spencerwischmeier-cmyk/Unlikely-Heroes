@@ -203,7 +203,7 @@ func _feature_roots() -> Array:
 	if Game.main:
 		for sys in ["Hazards", "SideJobs"]:
 			var s = Game.main.get_node_or_null(sys)
-			if s and "root" in s and s.root is Node and is_instance_valid(s.root): roots.append(s.root)
+			if s and "root" in s and is_instance_valid(s.root) and s.root is Node: roots.append(s.root)
 	return roots
 
 func _in_feature(n: Node) -> bool:

@@ -116,7 +116,7 @@ static func idle_target(A, dt: float) -> Vector3:
 	if Snd.talking() and _speaker in ["dodger", "vesk"]:
 		var dgn: Node = Game.main.get_node_or_null("Dodger") if Game.main else null
 		var dg = dgn.get("drone") if dgn else null
-		if dg is Node3D and is_instance_valid(dg) and (dg as Node3D).global_position.distance_to(head) < DODGER_R:
+		if is_instance_valid(dg) and dg is Node3D and (dg as Node3D).global_position.distance_to(head) < DODGER_R:
 			_kind = "dodger"; _eyes = (dg as Node3D).global_position; return _eyes
 	# a citizen who just called out
 	if _noticed_t < 2.5 and _noticed != Vector3.INF and _noticed.distance_to(head) < NOTICE_R:

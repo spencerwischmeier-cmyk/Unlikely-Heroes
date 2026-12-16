@@ -12,7 +12,7 @@ func _ready() -> void:
 		if R == null or not ("items" in R): continue
 		for it in R.items:
 			var nd = it.get("node")
-			if not (nd is Node3D) or not is_instance_valid(nd): continue
+			if not is_instance_valid(nd) or not (nd is Node3D): continue
 			if str(it.get("sub", "")) in ["lamp", "bell", "banner", "sheet", "chime", ""] and it.get("kind") == "swing" and not str(it.get("sub", "")) in ["tuft", "shrub", "drum", "vend"]: continue   # hanging things
 			n_all += 1
 			var p: Vector3 = (nd as Node3D).global_position

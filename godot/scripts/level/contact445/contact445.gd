@@ -69,7 +69,7 @@ static func birds(cam: Camera3D) -> Array:
 	for b in inst.birds:
 		if int(b.st) == 0: continue          # REST: on its perch
 		var n = b.n
-		if not (n is Node3D) or not is_instance_valid(n) or not (n as Node3D).is_visible_in_tree(): continue
+		if not is_instance_valid(n) or not (n is Node3D) or not (n as Node3D).is_visible_in_tree(): continue
 		if (n as Node3D).global_position.distance_to(cam.global_position) > BIRD_NEAR: continue
 		out.append([n, "bird"])
 	return out

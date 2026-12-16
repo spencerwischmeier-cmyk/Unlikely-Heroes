@@ -272,16 +272,16 @@ func _strobe_sample() -> void:
 		var cls: String = (b.get_script().resource_path.get_file().get_basename() if b.get_script() else "node")
 		for k in STROBE_MATS:
 			var m = b.get(k)
-			if m is Object and is_instance_valid(m): _strobe_one(cls + "." + k, m)
+			if is_instance_valid(m) and m is Object: _strobe_one(cls + "." + k, m)
 		for k in STROBE_LIGHTS:
 			var l = b.get(k)
-			if l is Object and is_instance_valid(l): _strobe_one(cls + "." + k, l)
+			if is_instance_valid(l) and l is Object: _strobe_one(cls + "." + k, l)
 		for k in STROBE_ARRS:
 			var arr = b.get(k)
 			if not (arr is Array): continue
 			for e in arr:
 				var o = e.get("mat") if e is Dictionary else e
-				if o is Object and is_instance_valid(o): _strobe_one(cls + "." + k, o)
+				if is_instance_valid(o) and o is Object: _strobe_one(cls + "." + k, o)
 	for c in FX.get_children():
 		if c is OmniLight3D: _strobe_one("fx.explosion_light", c)
 

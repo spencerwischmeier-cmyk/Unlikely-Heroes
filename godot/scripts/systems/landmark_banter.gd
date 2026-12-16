@@ -142,7 +142,7 @@ func _near_kiosk(pp: Vector3, r: float) -> bool:
 	if g == null or not ("kiosks" in g): return false
 	for k in g.kiosks:
 		var n = k.get("node")
-		if n is Node3D and is_instance_valid(n) and (n as Node3D).global_position.distance_to(pp) < r: return true
+		if is_instance_valid(n) and n is Node3D and (n as Node3D).global_position.distance_to(pp) < r: return true
 	return false
 
 func _find_secrets() -> Node:

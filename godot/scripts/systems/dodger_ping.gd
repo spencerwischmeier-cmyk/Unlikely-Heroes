@@ -209,7 +209,7 @@ func _ping() -> void:
 	var marked := 0
 	var stunned := 0
 	for b in get_tree().get_nodes_in_group("bots"):
-		if not (b is Node3D) or not is_instance_valid(b) or b.get("dead") == true or b.is_in_group("boss"): continue
+		if not is_instance_valid(b) or not (b is Node3D) or b.get("dead") == true or b.is_in_group("boss"): continue
 		var bp: Vector3 = (b as Node3D).global_position
 		var dist := bp.distance_to(o)
 		if dist > RADIUS: continue
@@ -270,7 +270,7 @@ func _reveal(o: Vector3) -> int:
 	if col and "items" in col:
 		for it in col.items:
 			var node = it.get("node")
-			if node is Node3D and is_instance_valid(node) and node.is_inside_tree():
+			if is_instance_valid(node) and node is Node3D and node.is_inside_tree():
 				n += _add_reveal(node.global_position, it.get("kind", "washer"), Color(1.0, 0.82, 0.3) if it.get("kind") != "page" else Color(1.0, 0.55, 0.78), o)
 	for c in get_tree().get_nodes_in_group("crate"):
 		if c is Node3D and c.get("dead") != true and not c.is_in_group("hazard") and not c.has_meta("no_ping"): n += _add_reveal(c.global_position + Vector3(0, 0.8, 0), "sprocket", Color(1.0, 0.78, 0.35), o, false)

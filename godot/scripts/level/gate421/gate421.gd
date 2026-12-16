@@ -52,7 +52,7 @@ static func open_quiet(L: Node, id: String) -> bool:
 	if not (gates is Dictionary) or not gates.has(id): return false
 	var n = gates[id]
 	gates.erase(id)
-	if n is Node3D and is_instance_valid(n):
+	if is_instance_valid(n) and n is Node3D:
 		(n as Node3D).visible = false
 		for sb in (n as Node).find_children("*", "StaticBody3D", true, false): sb.queue_free()
 		(n as Node).queue_free()
