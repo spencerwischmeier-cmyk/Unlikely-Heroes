@@ -9,7 +9,10 @@ const Combat := preload("res://scripts/combat.gd")
 const Hud := preload("res://scripts/hud.gd")
 const Roller := preload("res://scripts/enemy_roller.gd")
 const Hornet := preload("res://scripts/enemy_hornet.gd")
-const Welder := preload("res://scripts/enemy_welder.gd")
+static var _welder_s: Script = null   # compile459: the Spot Welder's script, loaded at its first spawn (level 1's roster never fields one), not with main.gd
+static func _welder() -> Script:
+	if _welder_s == null: _welder_s = load("res://scripts/enemy_welder.gd")
+	return _welder_s
 const Patch := preload("res://scripts/enemy_patch.gd")
 const Roster := preload("res://scripts/level/enemy_roster.gd")   # foes41: per-level enemy roster (`--no-foes41`)
 const Chief := preload("res://scripts/enemy_chief.gd")
@@ -24,7 +27,9 @@ var level: Node3D
 var player: CharacterBody3D
 var cam: Node3D
 
+const S430 = preload("res://scripts/level/shake430/shake430.gd")
 func _ready() -> void:
+	if not preload("res://scripts/level/compile459/compile459.gd").ON: _welder()   # (--no-compile459: compiled at the start, as the old preload was)
 	Game.mem_mark("start")
 	_build_environment()
 	var b262 := preload("res://scripts/level/blob262/blob262.gd").begin()   # blob262: same dressing every launch
@@ -86,8 +91,9 @@ func _build_environment() -> void:
 	env.ssao_radius = 1.2
 	env.ssao_intensity = 2.0
 	env.ssao_light_affect = 0.15
-	env.ssil_enabled = true
-	env.sdfgi_enabled = true
+	var w419: bool = preload("res://scripts/level/warn419/warn419.gd").compat()   # warn419: Forward+-only effects stay off on gl_compatibility (they draw nothing there; each was an engine WARNING)
+	env.ssil_enabled = not w419
+	env.sdfgi_enabled = true   # (left on: refl378 keys its probe strength off this flag, so it is part of the phone look)
 	env.sdfgi_use_occlusion = true
 	env.sdfgi_energy = 1.25
 	env.sdfgi_bounce_feedback = 0.6
@@ -108,7 +114,7 @@ func _build_environment() -> void:
 	env.fog_depth_curve = 1.6
 	env.fog_aerial_perspective = 0.85
 	env.fog_sky_affect = 0.0
-	env.volumetric_fog_enabled = true
+	env.volumetric_fog_enabled = not w419
 	env.volumetric_fog_density = 0.0014
 	env.volumetric_fog_albedo = Color(1.0, 0.92, 0.82)
 	env.volumetric_fog_anisotropy = 0.7
@@ -158,7 +164,6 @@ func _spawn_bot(kind: String, pos: Vector3, zone := Rect2()) -> Node3D:
 	# foes41: the level's enemy roster (level/enemy_roster.gd) swaps a type the level doesn't field for one it does
 	kind = Roster.pick(kind)
 	if kind == "": return null
-	pos = preload("res://scripts/level/arrive384/arrive384.gd").spot(pos, zone)   # arrive384: never lands right beside Vesk
 	# Crew Chief mini-boss (it calls in its own squad); `--no-crew-chief` sends an ordinary Work Crew
 	if kind == "chief" and OS.get_cmdline_user_args().has("--no-crew-chief"): kind = "crew"
 	if kind == "crew": return load("res://scripts/enemy_crew.gd").spawn(self, combat, player, pos, zone)
@@ -180,7 +185,7 @@ func _spawn_bot(kind: String, pos: Vector3, zone := Rect2()) -> Node3D:
 		FX.ring(pos + Vector3(0, 0.05, 0), Color(1, 0.35, 0.25))
 		Snd.at("bot_spawn", pos, -2)
 		return hb
-	var b: Node3D = (Roller if kind == "roller" else Patch if kind == "patch" else Welder if kind == "welder" else Chief if kind == "chief" else Hornet).new()
+	var b: Node3D = (Roller if kind == "roller" else Patch if kind == "patch" else _welder() if kind == "welder" else Chief if kind == "chief" else Hornet).new()
 	b.combat = combat; b.player = player; b.zone = zone
 	if plated: b.set("plated", true)
 	add_child(b)
@@ -216,5 +221,7 @@ func _process(dt: float) -> void:
 		FX.slow_t -= I267.real_dt(dt)
 		if FX.slow_t <= 0.0: Engine.time_scale = 1.0
 	I267.frame_end()
-	if FX.shake_request > 0.0:
-		cam.shake = maxf(cam.shake, FX.shake_request); FX.shake_request = 0.0
+	var s430 := S430.resolve(FX.shake_request)   # shake430: distance and repeat budget (folds in as before when off)
+	if s430 > 0.0:
+		cam.shake = maxf(cam.shake, s430)
+	FX.shake_request = 0.0

@@ -14,6 +14,8 @@ extends RefCounted
 
 const A108 := preload("res://scripts/player/anim108.gd")
 const V278 := preload("res://scripts/level/vesk278/vesk278.gd")
+const VI441 := preload("res://scripts/level/vidle441/vidle441.gd")
+const VH448 := preload("res://scripts/level/vhit448/vhit448.gd")
 var LIB: String = preload("res://scripts/hero_pick.gd").moves()
 # left-foot-forward phase (0..1 of the loop) of each locomotion clip, so walk <-> run switches keep the stride
 const PHASE := { "run": 0.033, "m/walk": 0.267 }
@@ -148,7 +150,8 @@ func pick(dt: float) -> void:
 		_go("m/walk" if walk else "run", 0.2, -rate if back else rate)
 	else:
 		idle_t += dt
-		if ok and idle_t > fidget_at and p.aim_hold <= 0.0:
+		if VI441.ON and ok: VI441.idle_pick(self, dt)   # vidle441: a variation every 5-9 s, breath after a fight
+		elif ok and idle_t > fidget_at and p.aim_hold <= 0.0:
 			idle_t = 0.0; fidget_at = randf_range(14.0, 22.0)
 			_shot("m/look", anim.get_animation("m/look").length - 0.3, 0.4)
 		else: _go("idle", 0.25 if p.cur_anim != "m/stop" else 0.35)
@@ -173,7 +176,7 @@ func _events(dt: float, speed: float, vy: float, grounded: bool) -> void:
 	# skid through a sharp reversal: lean back into the heels for its duration
 	if ok and p.skid_t > 0.26 and grounded and shot != "m/stop": _shot("m/stop", 0.26, 0.08, 1.6, 0.05)
 	# hit react: a real flinch when standing, the procedural one while moving
-	if p.hurt_t > prev_hurt + 0.1 and ok and grounded and speed < 3.0 and p.melee_t <= 0.0 and p.dash_t <= 0.0:
+	if p.hurt_t > prev_hurt + 0.1 and ok and grounded and speed < 3.0 and p.melee_t <= 0.0 and p.dash_t <= 0.0 and (not VH448.ON or VH448.clip_ok(p)):   # vhit448: no hit clip while aiming / locked
 		_shot("m/hit", 0.55, 0.06, 1.7)
 	prev_hurt = p.hurt_t
 	# take-off stretch (bigger for the jetpack double jump)
@@ -207,9 +210,11 @@ func bones_post(dt: float) -> void:
 	if look_scan <= 0.0:
 		look_scan = 0.25
 		look_target = p.combat.nearest_target(p.global_position, 11.0) if p.combat and p.combat.has_method("nearest_target") else null
+	var vi_t: Vector3 = VI441.idle_target(self, dt) if VI441.ON else Vector3.INF
 	var tgt := Vector3.INF
 	if aiming: tgt = p.aim_point
 	elif look_target and is_instance_valid(look_target) and look_target.has_method("center"): tgt = look_target.center()
+	elif vi_t != Vector3.INF and not (VI441.glancing() and p.hook_target): tgt = vi_t   # vidle441: Dodger talking, a citizen calling, a bot coming in, a glance
 	elif p.hook_target: tgt = p.hook_target.global_position
 	var want_y := 0.0; var want_p := 0.0
 	var head_i: int = bones.get("head", -1)
@@ -237,6 +242,8 @@ func bones_post(dt: float) -> void:
 	if absf(look_yaw) > 0.005 or absf(look_pitch) > 0.005:
 		_turn("neck", Vector3.UP, look_yaw * 0.4); _turn("head", Vector3.UP, look_yaw * 0.6)
 		_turn("neck", Vector3.RIGHT, -look_pitch * 0.4); _turn("head", Vector3.RIGHT, -look_pitch * 0.6)
+	VI441.pose(self, dt)   # vidle441: breath and weight sway under the idle clip
+	if VH448.ON: VH448.bones(self, dt)   # vhit448: shoulder twist and dome jolt from a hit
 
 ## rotates a bone about a skeleton-space axis (expressed in the bone's own frame)
 func _turn(b: String, axis: Vector3, ang: float) -> void:

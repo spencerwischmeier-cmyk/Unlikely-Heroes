@@ -192,7 +192,9 @@ func tick(dt: float) -> void:
 	if not told and t > 1.5 and (not late or t > 14.0 or boss.state == "hold"):
 		told = true
 		if (not magnets.is_empty() or cw) and Game.hud and Game.hud.has_method("toast"):
-			Game.hud.toast("TURN THE YARD ON IT", "Crane steel in a blue ring: hit the magnet box. Striped ring over the crane: shoot the latch.", MAG_COL, 6.0)
+			var yt := "Crane steel in a blue ring: hit the magnet box. Striped ring over the crane: shoot the latch."
+			if not preload("res://scripts/level/teach415/teach415.gd").yard_card("TURN THE YARD ON IT", yt, MAG_COL, 6.0):   # teach415: a fight card, not held for the whole fight
+				Game.hud.toast("TURN THE YARD ON IT", yt, MAG_COL, 6.0)
 	lance_t = maxf(0.0, lance_t - dt)
 	for m in magnets: m.tick(dt)
 	_drive_crane(dt)
@@ -614,7 +616,7 @@ class MagnetPost extends Piece:
 					var z: Vector3 = b.magnet.global_position + Vector3(0, 0.4, 0)
 					var d := z - a
 					if d.length() > 0.2:
-						beam.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, d.normalized())).scaled(Vector3(1.0 + 0.4 * sin(kit.t * 40.0), d.length(), 1.0)), a + d * 0.5)
+						beam.global_transform = Transform3D(preload("res://scripts/level/scaled453/scaled453.gd").line(d, Vector3(1.0 + 0.4 * sin(kit.t * 40.0), d.length(), 1.0)), a + d * 0.5)   # scaled453: the beam reaches the magnet
 					if randf() < dt * 14.0: FX.sparks(a.lerp(z, randf()), Color(0.6, 0.85, 1.0), 3, 2.5)
 				else: _cool(9.0)
 			"cool":
@@ -747,7 +749,7 @@ class Counterweight extends Piece:
 				bot.set_meta("env_ms", Time.get_ticks_msec())     # an ENVIRONMENTAL kill (systems/hazards.gd)
 				bot.damage(8.0, bc, Vector3.UP)
 		var pp: Vector3 = kit.player.global_position
-		if Vector2(pp.x - g.x, pp.z - g.z).length() < kit.CW_R - 0.4 and pp.y < kit.floor_y + 2.0:
+		if Vector2(pp.x - g.x, pp.z - g.z).length() < preload("res://scripts/level/hazard398/hazard398.gd").r(kit.CW_R, kit.CW_R - 0.4) and pp.y < kit.floor_y + 2.0:     # hazard398
 			kit.combat.hurt_player(1, g + Vector3(0.01, 0, 0))
 		state = "down"; st = 2.6
 

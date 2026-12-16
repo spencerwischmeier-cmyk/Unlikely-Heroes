@@ -58,6 +58,7 @@ const CraneBot := preload("res://scripts/cranebot.gd")
 const CraneSpec := preload("res://scripts/chars/crane_spec.gd")
 const Relay := preload("res://scripts/relay.gd")
 const Switch := preload("res://scripts/level/switch_target.gd")
+const F411 := preload("res://scripts/level/fightbeat411/fightbeat411.gd")   # fightbeat411: fight start/end beats
 const G38Curve := preload("res://scripts/level/difficulty_curve.gd")   # gentle38: per-level difficulty curve (`--no-gentle38`)
 
 var zones: Array = []
@@ -210,6 +211,9 @@ func _physics_process(dt: float) -> void:
 	if alive.is_empty() or straggler:
 		if hold and not breathed:
 			breathed = true; wave_delay = float(z.get("breather_delay", 4.0))
+		if wave >= waves.size() and alive.is_empty() and F411.ON:   # fightbeat411: the final clear follows the last kill (no leftover wave gap)
+			if F411.final_ready(dt): _clear(z)
+			return
 		wave_delay -= dt
 		if wave_delay > 0.0: return
 		if wave < waves.size():
@@ -240,7 +244,7 @@ func _check_skip(p: Vector3) -> void:
 func _begin(z: Dictionary) -> void:
 	_debug_say(z)
 	active = true; wave_delay = float(z.get("first_wave_delay", 0.6)); wave_age = 0.0; wave_size = 0
-	cue_wait = -1.0; breathed = false; guards_due.clear()
+	cue_wait = -1.0; breathed = false; guards_due.clear(); F411.reset()
 	Game.zone_entered.emit(z.id)
 	var cut_lines: bool = z.get("kind", "") == "boss" and _cuts_on()
 	if not cut_lines:
@@ -381,6 +385,7 @@ func _spawn_in(r: Rect2, y: float, w: Dictionary) -> void:
 		for i in int(w.get(kind, 0)):
 			var spot := _mark_spot(r, y, at[n]) if n < at.size() else Vector3.INF
 			if spot == Vector3.INF: spot = _spawn_spot(r, y, base + TAU * float(n) / 5.0)
+			spot = preload("res://scripts/level/arrive384/arrive384.gd").spot(spot, r)   # arrive384: a wave bot never lands right beside Vesk
 			alive.append(Game.main.spawn_bot(kind, spot, r)); n += 1
 
 ## A wave's `at` drop marks (offsets from the zone's centre, in spawn order; x mirrored with `at_mirror` when Vesk
@@ -457,8 +462,8 @@ func _apply_effects(z: Dictionary, quiet := false) -> void:
 	for i in z.get("unlock_rails", []):
 		Game.level.set_rail_locked(i, false)
 		if not quiet: Snd.play("rail_unlock", -2)
-	for g in z.get("open_gates", []): if Game.level.has_method("open_gate"): Game.level.open_gate(g)
-	for m in z.get("power", []): if Game.level.has_method("power"): Game.level.power(m)
+	for g in z.get("open_gates", []): if Game.level.has_method("open_gate") and not (quiet and preload("res://scripts/level/gate421/gate421.gd").open_quiet(Game.level, g)): Game.level.open_gate(g)   # gate421: no chime/ring on Continue
+	for m in z.get("power", []): if Game.level.has_method("power") and not (quiet and preload("res://scripts/level/gate421/gate421.gd").power_quiet(Game.level, m)): Game.level.power(m)
 	for it in z.get("grants", []): Game.unlock(it)
 	if Game.level.has_method("on_zone_cleared"): Game.level.on_zone_cleared(z.id)
 
@@ -472,7 +477,12 @@ func _clear(z: Dictionary) -> void:
 	if CUT_AFTER.has(z.id) and _cuts_on() and not OS.get_cmdline_user_args().has("--no-cut-" + CUT_AFTER[z.id]):
 		play_cutscene(CUT_AFTER[z.id])
 	else:
-		for l in z.get("clear_lines", []): Game.say(l)
+		var ld := F411.clear_line_delay()     # fightbeat411: the clear line follows the clear sting
+		if ld > 0.0 and not (z.get("clear_lines", []) as Array).is_empty() and z.get("kind", "") == "":
+			var lines: Array = z.get("clear_lines", [])
+			get_tree().create_timer(ld).timeout.connect(func(): for l in lines: Game.say(l))
+		else:
+			for l in z.get("clear_lines", []): Game.say(l)
 	if z.get("kind", "") == "relay": Game.boss_defeated.emit("SIGNAL RELAY")
 	var banner: String = z.get("banner", "" if z.get("kind", "") == "reach" else "AREA CLEAR")
 	if banner != "": Game.hud.show_banner(banner, z.get("name", ""), Color(0.5, 1, 0.6)); _clear_banner_at = _now()

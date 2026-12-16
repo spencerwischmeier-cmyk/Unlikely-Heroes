@@ -20,6 +20,12 @@ const SKIP_NODE := ["Player", "Vesk", "Dodger", "Enemy", "Bot", "Crowd", "Citize
 static var ON := not OS.get_cmdline_user_args().has("--no-aniso366")
 static var log_on := OS.get_cmdline_user_args().has("--aniso366-log")
 static var seen := {}
+## reload410: `seen` keyed by instance id (never reused), not the material: as objects it held every material of every
+## level built this session (none freed after Quit to Title; +~1,400 per reload). Shader files stay held as before
+## (their patched code must outlive the level that first used them).
+static func _k(r: Object) -> Variant:
+	if not preload("res://scripts/level/reload410/reload410.gd").ON or (r is Shader and (r as Shader).resource_path != ""): return r
+	return r.get_instance_id()
 static var counts := {"shaders": 0, "samplers": 0, "std": 0}
 const FILES := ["res://scripts/level/arenafloor/arenafloor_ground.gdshader", "res://scripts/level/sharp182/deck_fill.gdshader", "res://scripts/level/sharp182/container_crisp.gdshader"]
 
@@ -52,14 +58,26 @@ func _ready() -> void:
 func _added(n: Node) -> void:
 	if not (n is MeshInstance3D or n is MultiMeshInstance3D) or Game.level == null or not Game.level.is_ancestor_of(n): return
 	_take(n, Game.level)
-	_take.call_deferred(n, Game.level)          # materials set right after add_child (still before the next draw)
+	if preload("res://scripts/level/save397/save397.gd").ON: _take_later.call_deferred(n, Game.level)   # save397: n may be freed by then (a reload)
+	else: _take.call_deferred(n, Game.level)          # materials set right after add_child (still before the next draw)
 
 static func run(level: Node) -> void:
-	for n in level.find_children("*", "GeometryInstance3D", true, false): _take(n, level)
+	if L454.ON:      # load454: each ancestor's skip test once for the whole pass, not once per piece under it
+		var up := L454.Up.new(_skip_one, level)
+		for n in level.find_children("*", "GeometryInstance3D", true, false):
+			var sk := up.hit(n)
+			if L454.CHECK: L454.check("aniso366 skip", sk == _skip(n, level), str(n.get_path()))
+			_take(n, level, sk)
+	else:
+		for n in level.find_children("*", "GeometryInstance3D", true, false): _take(n, level)
 	if log_on: print("[aniso366] %s" % [counts])
 
-static func _take(n: Node, level: Node) -> void:
-		if not is_instance_valid(n) or not (n is MeshInstance3D or n is MultiMeshInstance3D) or _skip(n, level): return
+## save397: the deferred _take, untyped so a node freed in between (a reload) is skipped, not an engine error
+static func _take_later(n, level) -> void:
+	if is_instance_valid(n) and is_instance_valid(level): _take(n, level)
+
+static func _take(n: Node, level: Node, skip = null) -> void:
+		if not is_instance_valid(n) or not (n is MeshInstance3D or n is MultiMeshInstance3D) or (_skip(n, level) if skip == null else skip): return
 		var mesh: Mesh = (n as MeshInstance3D).mesh if n is MeshInstance3D else ((n as MultiMeshInstance3D).multimesh.mesh if (n as MultiMeshInstance3D).multimesh else null)
 		var mats: Array = []
 		if n.material_override: mats.append(n.material_override)
@@ -69,8 +87,8 @@ static func _take(n: Node, level: Node) -> void:
 				if m == null: m = mesh.surface_get_material(s)
 				if m: mats.append(m)
 		for m in mats:
-			if seen.has(m): continue
-			seen[m] = true
+			if seen.has(_k(m)): continue
+			seen[_k(m)] = true
 			if m is ShaderMaterial and (m as ShaderMaterial).shader: _patch((m as ShaderMaterial).shader)
 			elif m is BaseMaterial3D: _std(m as BaseMaterial3D, n)
 
@@ -79,9 +97,18 @@ static func leftovers(level: Node) -> Array:
 	for n in level.find_children("*", "GeometryInstance3D", true, false):
 		if not (n is MeshInstance3D or n is MultiMeshInstance3D) or _skip(n, level): continue
 		var m = n.material_override
-		if m is ShaderMaterial and m.shader and not seen.has(m.shader) and m.shader.code.contains("filter_linear_mipmap,"):
-			seen[m.shader] = true; out.append(str(n.get_path()).right(48))
+		if m is ShaderMaterial and m.shader and not seen.has(_k(m.shader)) and m.shader.code.contains("filter_linear_mipmap,"):
+			seen[_k(m.shader)] = true; out.append(str(n.get_path()).right(48))
 	return out
+
+const L454 := preload("res://scripts/level/load454/load454.gd")
+## load454: _skip's test for one node (its walk up is load454's Up)
+static func _skip_one(o: Node) -> bool:
+	if o is CharacterBody3D or o is Label3D: return true
+	var nm := String(o.name)
+	for w in SKIP_NODE:
+		if nm.contains(w): return true
+	return false
 
 static func _skip(n: Node, level: Node) -> bool:
 	var o := n
@@ -95,8 +122,8 @@ static func _skip(n: Node, level: Node) -> bool:
 
 ## every non-screen sampler declared `filter_linear_mipmap` (no anisotropy) in this material's shader
 static func _patch(sh: Shader) -> void:
-	if sh == null or seen.has(sh): return
-	seen[sh] = true
+	if sh == null or seen.has(_k(sh)): return
+	seen[_k(sh)] = true
 	var code := sh.code
 	var lines := code.split("\n")
 	var hit := 0

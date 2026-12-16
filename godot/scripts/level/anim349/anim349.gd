@@ -61,6 +61,7 @@ static func vmax(a: Animation) -> float:
 ## per bone of `sk`: the fastest that bone turns in the clip (rad/s at 1x); bones the clip doesn't move get 0
 static var _binfo := {}
 static func bone_vmax(a: Animation, sk: Skeleton3D) -> PackedFloat32Array:
+	if preload("res://scripts/level/reload410/reload410.gd").new_level("anim349", Game.level): _binfo.clear(); _info.clear()   # reload410: keyed by the old level's clips (freed with it)
 	var key := "%d:%d" % [a.get_instance_id(), sk.get_bone_count()]
 	if _binfo.has(key): return _binfo[key]
 	var out := PackedFloat32Array(); out.resize(sk.get_bone_count())

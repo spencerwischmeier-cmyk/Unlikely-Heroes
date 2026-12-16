@@ -122,6 +122,7 @@ var _assist_prev: Node3D = null
 
 var pitch_node := Node3D.new()
 var arm := SpringArm3D.new()
+const S430 = preload("res://scripts/level/shake430/shake430.gd")
 var camera := Camera3D.new()
 
 func _ready() -> void:
@@ -226,6 +227,9 @@ func _boom_polish(dt: float, want: float) -> float:
 	var dir := pitch_node.global_basis.z
 	_refresh_ex(dt)
 	if _c92: _ex = _c92.excl(dt, self, _ex_b)       # cam92: small scenery is left out of every cast below
+	_ex = preload("res://scripts/level/chief423/chief423.gd").boom_ex(_ex)       # chief423: the Chief's deck legs don't pull the lens in (they hide)
+	_ex = preload("res://scripts/level/cam444/cam444.gd").boom_ex(self, _ex, want)       # cam444: looking up in a fight, low deck pieces don't pull the lens in (they hide)
+	_ex = preload("res://scripts/level/cam467/cam467.gd").boom_ex(_ex)       # cam467: in the boss arena the scaffold stacks and back-wall boards don't pull the lens in (they hide)
 	_boom_q.shape = _probe
 	_boom_q.transform = Transform3D(Basis(), from)
 	_boom_q.motion = dir * want
@@ -475,6 +479,7 @@ func update(dt: float, p) -> void:
 						_ground_y = (h.position as Vector3).y if h else -INF
 					foot = maxf(pos.y + p.velocity.y * 0.13 * k, maxf(_ground_y, pos.y - 4.0))
 	var c370: Vector2 = preload("res://scripts/level/climbcam370/climbcam370.gd").follow(self, p, pos, foot, rate, cam_y, _ex); foot = c370.x; rate = c370.y   # climbcam370: pivot clear of a top he climbs onto
+	var c471: Vector2 = preload("res://scripts/level/swing471/swing471.gd").follow(self, p, pos, foot, rate); foot = c471.x; rate = c471.y   # swing471: through a swing the view follows his height both ways
 	var d276: float = preload("res://scripts/level/ride276/ride276.gd").deck_dy(p, dt); cam_y += d276   # ride276: the height follow moves with the deck he stands on
 	cam_y = lerpf(cam_y, foot, 1.0 - exp(-rate * dt))
 	var right := Vector3(-cos(yaw), 0, sin(yaw))
@@ -505,6 +510,7 @@ func update(dt: float, p) -> void:
 	if _c187:
 		if C220.ON: _lift187 = lerpf(_lift187, C220.lift_to(pitch, arm.spring_length), 1.0 - exp(-C220.LIFT_RATE * dt))   # cam220: may rise higher
 		else: _lift187 = lerpf(_lift187, clampf(sin(maxf(pitch, 0.0)) * arm.spring_length - 0.62, 0.0, 1.0), 1.0 - exp(-5.0 * dt))
+		_lift187 = preload("res://scripts/level/cam444/cam444.gd").lift(self, _lift187, dt)   # cam444: looking up in a fight, the lens clears the floor without losing Vesk
 	var tgt := Vector3(pos.x, cam_y + 1.55 - dip - slide_drop + _lift187 + O237.lift, pos.z) + right * -shoulder + lead
 	if polish: tgt += _fo + _c136.fo
 	var g := global_position + Vector3(0, d276, 0)   # ride276
@@ -512,6 +518,8 @@ func update(dt: float, p) -> void:
 	g.z = lerpf(g.z, tgt.z, 1.0 - exp(-13.0 * dt))
 	g.y = lerpf(g.y, tgt.y, 1.0 - exp(-16.0 * dt))
 	if polish and feel18: g = _safe_pivot(pos, g)
+	g = preload("res://scripts/level/bosscam402/bosscam402.gd").pivot(self, pos, g)   # bosscam402: the lens never on Vesk's back (boss/fight leans)
+	g = preload("res://scripts/level/swing471/swing471.gd").pivot(self, pos, g, dt)   # swing471: mid-swing the pivot slides, never cut sideways in one frame
 	global_position = g
 	rotation = Vector3(0, yaw + PI + extra_yaw, 0)
 	if polish:
@@ -533,7 +541,9 @@ func update(dt: float, p) -> void:
 	arm.spring_length = preload("res://scripts/level/cam331/cam331.gd").limit(self, arm, arm.spring_length, dt)   # cam331: in front of a big bot, not through it
 	if _c187 and C220.ON: arm.spring_length = C220.boom_cap(pitch_node.rotation.x, arm.spring_length, _lift187)   # cam220: lens off the floor under flyers
 	arm.spring_length = S380.ease_boom(self, arm.spring_length, dt)   # swing380: mid-swing under a deck lip the boom eases in, no one-frame snap
+	arm.spring_length = preload("res://scripts/level/swing471/swing471.gd").boom_out(self, arm.spring_length, dt)   # swing471: past the lip the boom comes back out
 	if _c187: global_position.y = preload("res://scripts/level/cam285/cam285.gd").floor_y(self, cam_y, pitch_node.rotation.x, arm.spring_length, _ex)   # cam285: lens not under LENS_MIN while the eased lift catches up
+	arm.spring_length = preload("res://scripts/level/body414/body414.gd").drop_ease(self, arm.spring_length, dt)   # body414: after a deck drop the boom comes back out at once
 	var speed_fov := clampf((hv.length() - 9.0) / 8.0, 0.0, 1.0) * 8.0
 	fov_kick = lerpf(fov_kick, speed_fov, 1.0 - exp(-4.0 * dt))
 	camera.fov = base_fov + fov_kick + extra_fov + _c136.fov
@@ -545,6 +555,7 @@ func update(dt: float, p) -> void:
 		camera.position = n * tr * 0.06
 		camera.rotation = Vector3(0, 0, (sin(shake_t * 27.0 + 4.1) + sin(shake_t * 13.0) * 0.5) * tr * 0.012)
 		shake = maxf(0.0, shake - dt * 3.0)
+		S430.rig_tick()
 	else:
 		camera.position = Vector3.ZERO; camera.rotation = Vector3.ZERO
 	if kick > 0.001:
@@ -596,8 +607,10 @@ func _frame_fight(dt: float, p, hv: Vector2) -> void:
 	_fo = fo_to + (x + tmp) * e
 	_fo_v = (_fo_v - tmp * w) * e
 
+const T409 := preload("res://scripts/level/target409/target409.gd")
 ## The bot closest to the crosshair within `cone` radians (and in sight), for controller aim assist.
 func _assist_target(cone: float, rng: float) -> Node3D:
+	if T409.on(): return T409.pick(self, cone, rng)   # target409: the first bot in the cone both the lens and the gun can reach
 	var from: Vector3 = camera.global_position
 	var fwd := aim_dir()
 	var best: Node3D = null

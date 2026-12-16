@@ -12,6 +12,7 @@ extends RefCounted
 ## The map is conservative (0.75 m cells, so a post is a 0.75 m column): he keeps a little further from stalls than the mesh needs.
 ## ITEM 2, HORNETS: see hornet_gap().
 const F := preload("res://scripts/level/fly339/fly339.gd")
+const S447 := preload("res://scripts/level/spike447/spike447.gd")
 const BODY := 0.12
 const LAG := 2.6            # m from Vesk's head past which step() lets him through (a fight leash: far is 3.5 m in dodger235's probe)
 const DIAG := 0.0            # the corner points of his box (cells only count where a triangle's samples fell)
@@ -59,8 +60,14 @@ static func goal(life: RefCounted, head: Vector3, g: Vector3, dt: float) -> Vect
 ## would take (the middle of the picture, his outer side, out of the line of fire), then, if there are none, any spot that is in the picture.
 static func _search(life: RefCounted, head: Vector3, g: Vector3) -> Vector3:
 	var p: Vector3 = (life.d.drone as Node3D).global_position
+	var memo := {}       # spike447: what one search has already asked about a spot (the same answers: nothing moves during it)
+	var open: Array = [] # spike447: the second pass's spots that were in the picture and off the map, in order, with their costs
 	for mode in [[false, true], [true, true], [true, false]]:       # [wide, the way from where he is must be open too]
-		var c := _search_pass(life, head, g, p, mode[0], mode[1])
+		var c: Vector3
+		if not S447.ON: c = _search_pass(life, head, g, p, mode[0], mode[1])
+		elif mode[0] and not mode[1]: c = _last_pass447(life, head, open, memo)
+		else: c = _search_pass447(life, head, g, p, mode[0], mode[1], memo, open)
+		if S447.CHECK: S447.check("fix354 search pass", c == _search_pass(life, head, g, p, mode[0], mode[1]), "%s (wide %s, path %s)" % [c, mode[0], mode[1]])
 		if c != Vector3.INF: return c - g
 	_stats.none += 1
 	return Vector3.ZERO
@@ -108,6 +115,121 @@ static func _search_pass(life: RefCounted, head: Vector3, g: Vector3, from: Vect
 				if not life._space().intersect_shape(life._sq, 1).is_empty(): continue       # not inside a collider either
 				best = cost; best_c = c
 	return best_c
+
+## spike447: _search_pass with the same candidates in the same order and the same costs, so the same answer. Each test is
+## a pure yes/no on a spot, so they are asked cheapest first (the picture before the map, the map before the way and the
+## physics), the map is read directly (blocked_at's seven cells, the same sums), and a spot's map, way, ray and ball
+## answers are kept for the search's other passes (memo: spot -> [taken, way, ray clear, ball clear], -1 not asked yet).
+## A search in the yard after a teleport asked the map ~1,900 times over its three passes (40-69 ms in one frame).
+static func _search_pass447(life: RefCounted, head: Vector3, g: Vector3, from: Vector3, wide: bool, path: bool, memo: Dictionary, open: Array) -> Vector3:
+	var m = F.me
+	var cam: Camera3D = life.d.get_viewport().get_camera_3d() if life.d != null else null
+	var vs := cam.get_viewport().get_visible_rect().size if cam != null else Vector2(1280, 720)
+	var cpos := cam.global_position if cam != null else Vector3.ZERO
+	var mx := 0.06 if wide else 0.14
+	var my := 0.08 if wide else 0.14
+	var rel := g - head
+	var best := INF
+	var best_c := Vector3.INF
+	var ang0 := atan2(rel.x, rel.z)
+	var right: Vector3 = life._right()
+	var fwd := Vector3(right.z, 0, -right.x)
+	var lat_g := rel.dot(right)
+	var h0 := Vector2(rel.x, rel.z).length()
+	var cols: Dictionary = m.cols
+	var rings: Array = [h0, 0.6, 0.85, 1.25, 1.7, 2.3] if wide else [h0, 0.85, 1.25, 0.6]
+	var lifts: Array = [0.0, -0.3, 0.5, -0.6, 1.0, -0.9, 1.6, 2.2] if wide else [0.0, -0.3, 0.5, -0.6, 1.0, -0.9, 1.6]
+	for ring in rings:
+		for lift in lifts:
+			for turn in [0.0, 0.5, -0.5, 1.0, -1.0, 1.6, -1.6, 2.4, -2.4, 3.14]:
+				var a: float = ang0 + turn
+				var c: Vector3 = head + Vector3(sin(a) * ring, rel.y + lift, cos(a) * ring)
+				c.y = clampf(c.y, head.y - 0.8, head.y + 2.4)
+				var rc := c - head
+				var lat_c := rc.dot(right)
+				var cost := c.distance_to(g) + 0.15 * absf(turn)
+				if not wide:
+					if lat_c * lat_g < 0.0 and absf(lat_c) > 0.2: cost += 1.5
+					if rc.dot(fwd) > 0.0 and absf(lat_c) < 0.8 and rc.dot(fwd) < 14.0: cost += 1.5
+				if cost >= best: continue
+				if cam != null:
+					if c.distance_to(cpos) < 1.7 or cam.is_position_behind(c): continue
+					var sp := cam.unproject_position(c)
+					if sp.x < vs.x * mx or sp.x > vs.x * (1.0 - mx) or sp.y < vs.y * my or sp.y > vs.y * (1.0 - my): continue
+					cost += 3.0 * maxf(absf(sp.x / vs.x * 2.0 - 1.0) - 0.62, 0.0)
+					if cost >= best: continue
+				var mm: Array = memo.get(c, [])
+				if mm.is_empty(): mm = [-1, -1, -1, -1]; memo[c] = mm
+				if mm[0] < 0:
+					mm[0] = 1 if _taken447(cols, c) else 0
+					if S447.CHECK: S447.check("fix354 map", (mm[0] == 1) == _taken(m, c), str(c))
+				if mm[0] == 1: continue
+				if wide: open.append([c, cost])
+				if path:
+					if mm[1] < 0: mm[1] = 1 if _open_way447(cols, from, c) else 0
+					if mm[1] == 0: continue
+				if mm[2] < 0:
+					life._rq.from = head; life._rq.to = c
+					mm[2] = 1 if life._space().intersect_ray(life._rq).is_empty() else 0
+				if mm[2] == 0: continue
+				if mm[3] < 0:
+					life._sq.transform = Transform3D(Basis(), c)
+					mm[3] = 1 if life._space().intersect_shape(life._sq, 1).is_empty() else 0
+				if mm[3] == 0: continue
+				best = cost; best_c = c
+	return best_c
+
+## spike447: the third pass (wide, no way test) asks the same spots as the second, at the same costs, with the same
+## picture and map tests; it only runs when the second found nothing, so every spot of the second was tested and
+## `open` holds, in order, each one that passed those. The way test is the only one it drops.
+static func _last_pass447(life: RefCounted, head: Vector3, open: Array, memo: Dictionary) -> Vector3:
+	var best := INF
+	var best_c := Vector3.INF
+	for e: Array in open:
+		var cost: float = e[1]
+		if cost >= best: continue
+		var c: Vector3 = e[0]
+		var mm: Array = memo[c]
+		if mm[2] < 0:
+			life._rq.from = head; life._rq.to = c
+			mm[2] = 1 if life._space().intersect_ray(life._rq).is_empty() else 0
+		if mm[2] == 0: continue
+		if mm[3] < 0:
+			life._sq.transform = Transform3D(Basis(), c)
+			mm[3] = 1 if life._space().intersect_shape(life._sq, 1).is_empty() else 0
+		if mm[3] == 0: continue
+		best = cost; best_c = c
+	return best_c
+
+## fly339.blocked_at(p, BODY) on the columns directly (its cell and the six a BODY ball touches on the axes; DIAG is 0)
+static func _taken447(cols: Dictionary, p: Vector3) -> bool:
+	var v: float = F.VOX
+	var x := floori(p.x / v); var y := floori(p.y / v); var z := floori(p.z / v)
+	if _cell447(cols, x, y, z): return true
+	var q := p + Vector3(BODY, 0, 0)       # (the same sums as blocked_at: in Vector3, then over VOX)
+	if _cell447(cols, floori(q.x / v), y, z): return true
+	q = p + Vector3(-BODY, 0, 0)
+	if _cell447(cols, floori(q.x / v), y, z): return true
+	q = p + Vector3(0, BODY, 0)
+	if _cell447(cols, x, floori(q.y / v), z): return true
+	q = p + Vector3(0, -BODY, 0)
+	if _cell447(cols, x, floori(q.y / v), z): return true
+	q = p + Vector3(0, 0, BODY)
+	if _cell447(cols, x, y, floori(q.z / v)): return true
+	q = p + Vector3(0, 0, -BODY)
+	return _cell447(cols, x, y, floori(q.z / v))
+
+static func _cell447(cols: Dictionary, x: int, y: int, z: int) -> bool:
+	var b := y + F.YOFF
+	if b < 0 or b > 62: return false
+	return (int(cols.get(Vector2i(x, z), 0)) >> b) & 1 == 1
+
+static func _open_way447(cols: Dictionary, a: Vector3, b: Vector3) -> bool:
+	var d := b - a
+	var n := ceili(d.length() / 0.4)
+	for i in range(1, n + 1):
+		if _taken447(cols, a + d * (float(i) / n)): return false
+	return true
 
 ## the straight way from a to b has no taken cell (so the spring that leads him there does not stop at one)
 static func _open_way(m: Node, a: Vector3, b: Vector3) -> bool:

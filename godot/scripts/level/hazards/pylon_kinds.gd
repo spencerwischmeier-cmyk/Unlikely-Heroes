@@ -81,6 +81,7 @@ class CableJunction extends Kinds.Hazard:
 
 	func overload(secs: float) -> void:
 		if state != "ready": return
+		secs = preload("res://scripts/level/hazard398/hazard398.gd").tell(self, secs, R)     # hazard398
 		state = "over"; t = secs
 		set_target(false)
 		warn = FX.warn_ring(global_position, R, secs, CYAN)
@@ -137,7 +138,7 @@ class CableJunction extends Kinds.Hazard:
 			if n < arcs.size(): _arc(arcs[n], top, b.center())
 			n += 1
 			if Game.combat and not b.get("dead") and not _is_chief(b): Game.combat.float_text(b.center() + Vector3(0, 0.9, 0), "ZAPPED!", Color(0.6, 0.95, 1.0), 42)
-		if player_near(global_position + Vector3(0, 0.8, 0), R - 0.35) and Game.combat:
+		if preload("res://scripts/level/hazard398/hazard398.gd").hit(self, global_position + Vector3(0, 0.8, 0), R, R - 0.35) and Game.combat:     # hazard398
 			Game.combat.hurt_player(1, global_position)
 			if n < arcs.size(): _arc(arcs[n], top, Game.player.global_position + Vector3(0, 0.9, 0)); n += 1
 		if n == 0:
@@ -151,7 +152,7 @@ class CableJunction extends Kinds.Hazard:
 		if d.length() < 0.05: return
 		# a zig-zag reads better than a straight rod: aim at a jittered midpoint for the one streak we have
 		a.global_position = (from + to) * 0.5 + Vector3(randf_range(-0.15, 0.15), randf_range(-0.1, 0.1), randf_range(-0.15, 0.15))
-		a.global_basis = Basis(Quaternion(Vector3.UP, d.normalized())).scaled(Vector3(1.0, d.length(), 1.0))
+		a.global_basis = preload("res://scripts/level/scaled453/scaled453.gd").line(d, Vector3(1.0, d.length(), 1.0))   # scaled453: the arc reaches its target
 		a.visible = true
 
 	func _ready_again() -> void:

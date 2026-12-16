@@ -236,9 +236,16 @@ func _knockout_check(tag: String, z: Dictionary, k: int, inside: Vector3) -> voi
 	Game.combat.hull = 1
 	Game.player_downed.emit()
 	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 2.8): return
+	# fix343 may put him on a spot up to 4.5 m round the checkpoint, away from bots near it (by design): then that spot is
+	# the one he must be on (beta pass 51: a run with a bot by the mast checkpoint failed at 4.5 m)
+	var want: Vector3 = rp
+	if pl.has_meta("fix343_spot"):
+		var fs: Vector3 = pl.get_meta("fix343_spot")
+		if fs.distance_to(rp) < 4.6: want = fs
 	_ok("%s: knocked out, Vesk is back on the respawn point with full hull" % tag,
-		pl.global_position.distance_to(rp) < 2.0 and Game.combat.hull == Game.combat.max_hull and not Game.input_locked,
-		"at %s respawn %s hull %d" % [pl.global_position.snapped(Vector3(0.1, 0.1, 0.1)), rp.snapped(Vector3(0.1, 0.1, 0.1)), Game.combat.hull])
+		pl.global_position.distance_to(want) < 2.0 and Game.combat.hull == Game.combat.max_hull and not Game.input_locked,
+		"at %s respawn %s%s hull %d" % [pl.global_position.snapped(Vector3(0.1, 0.1, 0.1)), rp.snapped(Vector3(0.1, 0.1, 0.1)),
+			(" (fix343 spot %s)" % want.snapped(Vector3(0.1, 0.1, 0.1))) if want != rp else "", Game.combat.hull])
 	if kind == "setpiece":
 		# the piece resets on a respawn and starts again when Vesk is back in the zone
 		pl.global_position = inside; pl.velocity = Vector3.ZERO

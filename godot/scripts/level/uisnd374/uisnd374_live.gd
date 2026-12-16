@@ -16,6 +16,9 @@ var _toast_t := -9.0
 var _goal_t := -9.0
 var _scan := 0.0
 var pending: Array = []     # [due (s), kind, at (s)]
+const P420 := preload("res://scripts/level/perf420/perf420.gd")
+var _followed := false
+var _added: Array = []      # perf420: HSliders added since the last 0.5 s tick
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -29,6 +32,10 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	if U.live == self: U.live = null
+	if get_tree().node_added.is_connected(_on_added): get_tree().node_added.disconnect(_on_added)
+
+func _on_added(n: Node) -> void:
+	if n is HSlider: _added.append(n)
 
 func _now() -> float:
 	return Time.get_ticks_msec() / 1000.0
@@ -46,10 +53,25 @@ func _process(dt: float) -> void:
 		if Game.hud and is_instance_valid(Game.hud) and "toast_box" in Game.hud:
 			var tb: Node = Game.hud.toast_box
 			if not tb.child_entered_tree.is_connected(_toast): tb.child_entered_tree.connect(_toast)
-		for m in get_tree().root.find_children("*", "HSlider", true, false):
-			if not sliders.has(m):
-				sliders[m] = true
-				(m as HSlider).value_changed.connect(_slid.bind(m))
+		var found: Array = []
+		if not P420.ON or not _followed:      # perf420: one whole-tree search, then the sliders added since (node_added)
+			found = get_tree().root.find_children("*", "HSlider", true, false)
+			if P420.ON: _followed = true; get_tree().node_added.connect(_on_added)
+		else:
+			found = _added.filter(func(n): return is_instance_valid(n) and n.is_inside_tree()); _added.clear()
+		if preload("res://scripts/level/save397/save397.gd").ON:   # save397: keyed by instance id (never by Object); freed ones dropped
+			for id in sliders.keys():
+				if typeof(id) != TYPE_INT or not is_instance_id_valid(id): sliders.erase(id)
+			for m in found:
+				var id: int = m.get_instance_id()
+				if not sliders.has(id):
+					sliders[id] = true
+					(m as HSlider).value_changed.connect(_slid.bind(m))
+		else:
+			for m in found:
+				if not sliders.has(m):
+					sliders[m] = true
+					(m as HSlider).value_changed.connect(_slid.bind(m))
 	var now := _now()
 	var i := 0
 	while i < pending.size():
@@ -62,6 +84,16 @@ func _process(dt: float) -> void:
 			_toast_t = now; Snd.play("a35_hint_card", -9.0, 0.0, 0.0, 1.12)
 		elif p[1] == "goal" and now - _goal_t > 4.0 and not get_tree().paused and not _in_cutscene():
 			_goal_t = now; Snd.play("job_popup", -10.0, 0.0, 0.0, 1.06)
+
+## save397: sliders kept by instance id (never reused), and only the ones that exist now. Keyed by the slider
+## object, the Dictionary filled with freed sliders at each Quit to Title, and the batcher's walk of it froze the game.
+func _hook_sliders() -> void:
+	var now := {}
+	for m in get_tree().root.find_children("*", "HSlider", true, false):
+		var id: int = m.get_instance_id()
+		if not sliders.has(id): (m as HSlider).value_changed.connect(_slid.bind(m))
+		now[id] = true
+	sliders = now
 
 func _in_cutscene() -> bool:
 	return Game.get("cutscene_playing") == true or Game.input_locked

@@ -145,6 +145,7 @@ var t := 0.0
 
 ## Kept for callers that still poke at the old label (e.g. tests).
 var obj_label: Label = Label.new()
+const S430 = preload("res://scripts/level/shake430/shake430.gd")
 func _notification(what: int) -> void:   # soak258: obj_label never joins the tree, so it was orphaned on every scene reload
 	if what == NOTIFICATION_PREDELETE and is_instance_valid(obj_label): obj_label.free()
 
@@ -196,7 +197,10 @@ func _ready() -> void:
 	if Game.has_signal("player_hit_from"): Game.player_hit_from.connect(func(p): dmg_arrows.append({ pos = p, t = 0.0 }))
 	Game.zone_entered.connect(_zone_started)
 	Game.zone_cleared.connect(_zone_done)
-	Game.bot_killed.connect(func(_b, _p, _k): if not zone_run.is_empty(): zone_run.kills += 1)
+	Game.bot_killed.connect(func(_b, _p, _k):
+		if zone_run.is_empty(): return
+		zone_run.downs = int(zone_run.get("downs", 0)) + 1     # death407: any bot down (the card shows after any fight)
+		if preload("res://scripts/level/death407/death407.gd").tally_ok(_b): zone_run.kills += 1)   # death407: only Vesk's kills
 	Game.player_hurt.connect(func(_h): if not zone_run.is_empty(): zone_run.hits += 1)
 	combat.nuts_changed.connect(_nuts)
 	combat.hull_changed.connect(_hull)
@@ -314,7 +318,7 @@ func _zone_started(_id: String) -> void:
 
 func _zone_done(_id: String) -> void:
 	if zone_run.is_empty(): return
-	if zone_run.kills > 0:
+	if zone_run.kills > 0 or int(zone_run.get("downs", 0)) > 0:     # death407: a fight with no kills of Vesk's still gets its card
 		res = zone_run.duplicate()
 		res.secs = (Time.get_ticks_msec() - zone_run.start) / 1000.0
 		res.nuts = maxi(0, nuts - int(zone_run.nuts))
@@ -417,7 +421,7 @@ func _process(dt: float) -> void:
 		_kb_hash = kh
 		if obj_raw != "" and not preload("res://scripts/level/truth302/truth302.gd").off: _set_objective(obj_raw, true)
 	hit_t -= dt
-	if cross and A297.ON: cross.modulate.a = move_toward(cross.modulate.a, preload("res://scripts/level/reticle334/reticle334.gd").wall_a() if A297.close else 1.0, dt * 6.0)   # aim297: a wall point blank dims the reticle
+	if cross and A297.ON: cross.modulate.a = move_toward(cross.modulate.a, preload("res://scripts/level/reticle334/reticle334.gd").wall_a() if A297.close or preload("res://scripts/level/target409/target409.gd").covered() else 1.0, dt * 6.0)   # aim297: a wall point blank dims the reticle; target409: so does cover in front of the bot
 	hull_pop = maxf(0.0, hull_pop - dt * 2.2)
 	for i in cell_flash.size(): cell_flash[i] = maxf(0.0, cell_flash[i] - dt * 2.5)
 	wallet_pop = maxf(0.0, wallet_pop - dt * 2.5)
@@ -430,7 +434,7 @@ func _process(dt: float) -> void:
 	boss_hit = maxf(0.0, boss_hit - dt * 4.0)
 	obj_t += dt
 	# sprocket counter rolls up, the gear spins on pickups
-	nut_shown = move_toward(nut_shown, nuts, maxf(1.0, absf(nuts - nut_shown) * 8.0) * dt)
+	nut_shown = move_toward(nut_shown, nuts, maxf(1.0, absf(nuts - nut_shown) * (preload("res://scripts/level/grab400/grab400.gd").HUD_RATE if preload("res://scripts/level/grab400/grab400.gd").ON else 8.0)) * dt)   # grab400: rolls over the flyers' flight
 	gear_spin = maxf(0.0, gear_spin - dt * 1.5)
 	gear_rot += dt * (0.15 + gear_spin * 9.0)
 	nut_gain_t -= dt
@@ -559,7 +563,7 @@ func _draw_vitals() -> void:
 	var low := hull <= 2
 	var pulse := 0.5 + 0.5 * sin(t * 7.0)
 	var acc := HULL_COL.lerp(LOW_COL, pulse) if low else HULL_COL
-	var shake := Vector2(sin(t * 60.0), cos(t * 47.0)) * 3.0 * hull_pop
+	var shake := Vector2(sin(t * 60.0), cos(t * 47.0)) * 3.0 * hull_pop * S430.hud_k()     # shake430: follows the Screen Shake setting
 	ci.draw_set_transform(shake)
 	var c := Vector2(84, 84)
 	# name plate: HULL and the count
@@ -854,7 +858,7 @@ func _draw_boss() -> void:
 	if boss_a <= 0.0: return
 	var a := boss_a
 	var drop := (1.0 - a) * -40.0
-	var shake := Vector2(sin(t * 70.0), cos(t * 53.0)) * 4.0 * boss_hit
+	var shake := Vector2(sin(t * 70.0), cos(t * 53.0)) * 4.0 * boss_hit * S430.hud_k()     # shake430: follows the Screen Shake setting
 	ci.draw_set_transform(Vector2(0, drop) + shake)
 	var r := Rect2(50, 12, 620, 62)
 	var rage := boss_frac <= 0.5
@@ -952,7 +956,7 @@ const _Foes21 := preload("res://scripts/chars/foes21.gd")
 const _A35 := preload("res://scripts/audio35.gd")
 ## Winding up at Vesk: aiming a shot (combat's turn system), or (foes21, `--no-fuse-warn`) a Scrap Roller's lit fuse.
 func _winding_up(b: Node) -> bool:
-	return combat.is_aiming(b) or (_Foes21.fuse_warn and b.get("state") == "fuse" and b.has_method("_launch"))
+	return combat.is_aiming(b) or (_Foes21.fuse_warn and b.get("state") == "fuse" and b.has_method("_launch")) or preload("res://scripts/level/incoming413/incoming413.gd").in_flight(b) or preload("res://scripts/level/chief423/chief423.gd").winding(b) or preload("res://scripts/level/boss439/boss439.gd").winding(b)   # boss439: the crane's tells; incoming413: its shot is still on the way; chief423: the Chief revving
 func _draw_threats() -> void:
 	var st = Game.story if "story" in Game else null
 	var cam := get_viewport().get_camera_3d()
@@ -960,7 +964,7 @@ func _draw_threats() -> void:
 	var list: Array = st.alive if st != null and is_instance_valid(st) and "alive" in st else []
 	# a bot winding up a shot gets its warning even outside a story fight (skirmishes, side bots)
 	if not no_aim_warn and combat and combat.has_method("is_aiming"):
-		var extra := get_tree().get_nodes_in_group("bots").filter(func(x): return _winding_up(x) and not list.has(x))
+		var extra := (get_tree().get_nodes_in_group("bots") + preload("res://scripts/level/boss439/boss439.gd").extra(get_tree())).filter(func(x): return _winding_up(x) and not list.has(x))   # boss439: the crane too
 		if not extra.is_empty(): list = extra + list
 	if list.is_empty(): return
 	var vs := threats.size
@@ -1160,7 +1164,7 @@ func _draw_wrench_cool(c: Vector2, ink: Color) -> void:
 	var f := 1.0 - clampf(cd / mx, 0.0, 1.0) if cooling else 1.0
 	var nope: float = clampf(float(player.get("melee_nope")) / 0.3, 0.0, 1.0) if cooling else 0.0
 	var a := 1.0 if cooling else wr_ready_t / 0.35
-	var shake := Vector2(sin(t * 70.0) * 3.0 * nope, 0)
+	var shake := Vector2(sin(t * 70.0) * 3.0 * nope * preload("res://scripts/level/a11y440/a11y440.gd").shake_k(), 0)   # a11y440: follows the Screen Shake setting
 	var cc := c + shake
 	var r := 40.0 + (1.0 - a) * 6.0
 	var a0 := PI * 0.64

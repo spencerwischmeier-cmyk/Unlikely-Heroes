@@ -5,6 +5,7 @@ extends Node3D
 
 const X59 := preload("res://scripts/systems/fx59.gd")
 const X129 := preload("res://scripts/level/fix129/fix129.gd")
+const F399 := preload("res://scripts/level/fix399/fix399.gd")   # fix399: chunks / flashes at the lens (`--no-fix399`)
 const X135 := preload("res://scripts/level/fix135/fix135.gd")
 const I267 := preload("res://scripts/level/impact267/impact267.gd")
 var shake_request := 0.0
@@ -23,6 +24,7 @@ var _fade_curve: Curve
 ## `--no-lite-extra` turns that off
 var _lite_fx: bool = preload("res://scripts/device.gd").tier() != "pc" and not OS.get_cmdline_user_args().has("--no-lite-extra")
 
+const SI433P = preload("res://scripts/level/shotid433/shotid433_probe.gd")
 func _ready() -> void:
 	var q := QuadMesh.new(); q.size = Vector2(0.12, 0.12)
 	_spark_mesh = q
@@ -79,6 +81,7 @@ func _emit(pos: Vector3, mesh: Mesh, mat: Material, amount: int, life: float, sp
 		if not is_instance_valid(p): p = null
 	var fresh := p == null
 	if fresh: p = CPUParticles3D.new()
+	if SI433P.LOG and not fresh: SI433P.emitted(p, mat)   # shotid433 probe: pooled emitters aren't added again
 	p.mesh = mesh
 	p.material_override = mat
 	p.amount = preload("res://scripts/device.gd").scale(amount, 1) if _lite_fx else amount
@@ -91,6 +94,7 @@ func _emit(pos: Vector3, mesh: Mesh, mat: Material, amount: int, life: float, sp
 	p.gravity = gravity
 	p.scale_amount_min = scale.x; p.scale_amount_max = scale.y
 	p.damping_min = 1.0; p.damping_max = 3.0
+	F399.emit(p, pos, mesh == _chunk_mesh)   # fix399: chunks dither out at the lens and fly away from it; glows fade out near it
 	if not fresh:
 		p.angular_velocity_min = 0.0; p.angular_velocity_max = 0.0
 		p.particle_flag_rotate_y = false
@@ -106,6 +110,7 @@ func _emit(pos: Vector3, mesh: Mesh, mat: Material, amount: int, life: float, sp
 	p.visible = true
 	if fresh: p.emitting = true
 	else: p.restart()
+	preload("res://scripts/level/smoke383/smoke383.gd").fx(p, mat, life)   # smoke383: smoke/dust bursts drift with wind225 (`--no-smoke383`)
 	get_tree().create_timer(life + 0.2).timeout.connect(_done.bind(p))
 	return p
 
@@ -117,24 +122,30 @@ func _done(p: CPUParticles3D) -> void:
 	_pool.append(p)
 
 func sparks(pos: Vector3, color := Color(0.7, 0.98, 1.0), n := 12, speed := 6.0) -> void:
+	S430.at(pos)   # shake430: where a shake in the same moment came from
 	_emit(pos, _spark_mesh, _bill(color, 3.0), n, 0.35, Vector2(speed * 0.3, speed), Vector3(0, -12, 0), Vector2(0.6, 1.4))
 	_emit(pos, _fire_mesh, _bill(color, 2.0), 1, 0.12, Vector2.ZERO, Vector3.ZERO, Vector2(0.6, 0.6))
 
 func puff(pos: Vector3, color := Color(0.85, 0.9, 1.0)) -> void:
+	S430.at(pos)   # shake430: where a shake in the same moment came from
 	var m := _bill(color, 0.6, false, true)
 	_emit(pos, _smoke_mesh, m, 8, 0.6, Vector2(0.5, 2.0), Vector3(0, 0.5, 0), Vector2(0.3, 0.7), 80, Vector3.UP)
 
 ## Ground dust: a low, soft ring kicked up by feet (landings, skids, run starts). `size` scales spread and puffs.
 var dust_tint := Color(0.8, 0.74, 0.64)   # kick216 sets the colour of the floor under Vesk around his own physics step
 func dust(pos: Vector3, n := 7, size := 1.0, dir := Vector3.UP, spread := 88.0) -> void:
+	S430.at(pos)   # shake430: where a shake in the same moment came from
 	var m := _bill(dust_tint, 0.75, false, true, 0.6)
 	var p := _emit(pos + Vector3(0, 0.08, 0), _smoke_mesh, m, n, 0.55, Vector2(1.2, 3.2) * size, Vector3(0, 0.6, 0), Vector2(0.35, 0.8) * size, spread, dir)
 	p.damping_min = 5.0; p.damping_max = 8.0
 
 func explosion(pos: Vector3, scale := 1.0, chunk_mats: Array = []) -> void:
+	preload("res://scripts/level/rumble424/rumble424.gd").at(pos)   # rumble424
+	S430.at(pos)   # shake430: where a shake in the same moment came from
 	X59.boom(pos, scale)   # fx59: ground shockwave, scorch, embers, smoke by size
 	preload("res://scripts/level/danger364/danger364.gd").boom(pos, scale)   # danger364: people react to blasts
-	var hk := X129.heat(); var sk := X129.size()    # fix129: dimmer, smaller cores (the old ones stacked into a solid white cloud)
+	preload("res://scripts/level/blast393/blast393.gd").boom(pos, scale)   # blast393: the air round a blast is pushed
+	var hk := X129.heat(); var sk := X129.size(); var k399 := F399.core(pos, scale, sk); sk *= k399; hk *= k399    # fix399: cores smaller and dimmer near the lens; fix129: dimmer, smaller cores (the old ones stacked into a solid white cloud)
 	_emit(pos, _fire_mesh, _bill(Color(1.0, 0.55, 0.16), 3.0 * hk), 14, 0.55, Vector2(1, 4) * scale, Vector3(0, 1.5, 0), Vector2(1.2, 2.6) * scale * sk)
 	_emit(pos, _fire_mesh, _bill(Color(1.0, 0.85, 0.55), 4.0 * hk), 3, 0.18, Vector2(0, 1), Vector3.ZERO, Vector2(2.5, 3.5) * scale * sk)
 	var sm := _bill(Color(0.42, 0.44, 0.5), 1.0, false, true, 0.55)
@@ -148,7 +159,7 @@ func explosion(pos: Vector3, scale := 1.0, chunk_mats: Array = []) -> void:
 	var rs := scale if X135.off else scale * 0.45     # fix135: a smaller shock ring (it filled the lower half of the screen)
 	if _lite_fx and preload("res://scripts/device.gd").phone(): ring(pos, Color(1, 0.7, 0.3), rs); return   # no flash light on phones
 	if Game.calm(): ring(pos, Color(1, 0.7, 0.3), rs); return   # intro37: reduced flashing has no flash light either
-	var light := OmniLight3D.new(); light.light_color = Color(1, 0.6, 0.25); light.light_energy = 8.0 * scale; light.omni_range = 9 * scale
+	var light := OmniLight3D.new(); light.light_color = Color(1, 0.6, 0.25); light.light_energy = 8.0 * scale * k399; light.omni_range = 9 * scale
 	add_child(light); light.global_position = pos
 	var tw := create_tween(); tw.tween_property(light, "light_energy", 0.0, 0.35); tw.tween_callback(light.queue_free)
 	ring(pos, Color(1, 0.7, 0.3), scale)
@@ -164,6 +175,8 @@ func load_chunk_mat() -> StandardMaterial3D:
 var _ring_mesh: TorusMesh
 var _ring_mats := {}
 func ring(pos: Vector3, color: Color, scale := 1.0) -> void:
+	S430.at(pos)   # shake430: where a shake in the same moment came from
+	scale = F399.ring_r(pos, 4.0 * scale) / 4.0   # fix399b: a ground ring stops short of a low lens
 	if _ring_mesh == null:
 		_ring_mesh = TorusMesh.new(); _ring_mesh.inner_radius = 0.9; _ring_mesh.outer_radius = 1.0; _ring_mesh.rings = 32; _ring_mesh.ring_segments = 8
 	var key := color.to_html()
@@ -174,15 +187,17 @@ func ring(pos: Vector3, color: Color, scale := 1.0) -> void:
 		_ring_mats[key] = m
 	var mi := MeshInstance3D.new(); mi.mesh = _ring_mesh; mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(mi); mi.global_position = pos; mi.scale = Vector3.ONE * 0.4
+	add_child(mi); mi.global_position = pos; mi.scale = Vector3.ONE * 0.4; mi.transparency = 1.0 - F399.ring_k   # fix399b: capped = dimmer
 	var tw := create_tween().set_parallel()
 	tw.tween_property(mi, "scale", Vector3(4, 1, 4) * scale, 0.35)
 	tw.tween_property(mi, "transparency", 1.0, 0.35)
 	tw.chain().tween_callback(mi.queue_free)
 
+const S430 = preload("res://scripts/level/shake430/shake430.gd")
 func shake(n: float) -> void:
 	n = I267.shake(n)     # impact267: hit feedback ladder + per-frame cap (`--no-impact267`)
-	shake_request = maxf(shake_request, n * Game.shake_scale)
+	preload("res://scripts/level/rumble424/rumble424.gd").shake(n)   # rumble424: the pad feels it at full size, by distance, whatever the shake setting
+	shake_request = maxf(shake_request, S430.req(n * Game.shake_scale))   # shake430: the shake budget
 
 func stop(t: float) -> void:
 	t = I267.stop(t)      # impact267
@@ -197,14 +212,17 @@ func slow(scale: float, t: float) -> void:
 
 ## Directional spark spray (hit reactions): sparks fly back along `dir` (the way the hit came from).
 func hit_sparks(pos: Vector3, dir: Vector3, color := Color(1, 0.85, 0.5), n := 10) -> void:
+	S430.at(pos)   # shake430: where a shake in the same moment came from
 	var d := -dir.normalized() if dir.length() > 0.01 else Vector3.UP
 	_emit(pos, _spark_mesh, _bill(color, 3.0), n, 0.3, Vector2(3, 8), Vector3(0, -14, 0), Vector2(0.5, 1.2), 45, (d + Vector3(0, 0.4, 0)).normalized())
 
 ## A bot's death: a bright flash, a fireball, scrap chunks in its own colours, a second ring of sparks
 ## in `color` and a couple of small pops just after.
 func death_burst(pos: Vector3, scale := 1.0, chunk_mats: Array = [], color := Color(1, 0.55, 0.2)) -> void:
+	preload("res://scripts/level/rumble424/rumble424.gd").at(pos)   # rumble424
+	S430.at(pos)   # shake430: where a shake in the same moment came from
 	explosion(pos, scale, chunk_mats)
-	if not Game.calm(): _emit(pos, _fire_mesh, _bill(Color(1, 0.9, 0.7) if X135.off else Color(1, 0.68, 0.36), 5.0 * X129.heat()), 1, 0.1, Vector2.ZERO, Vector3.ZERO, Vector2(4.0, 4.0) * scale * X129.size())   # (the white pop: not with reduced flashing)
+	if not Game.calm(): _emit(pos, _fire_mesh, _bill(Color(1, 0.9, 0.7) if X135.off else Color(1, 0.68, 0.36), 5.0 * X129.heat()), 1, 0.1, Vector2.ZERO, Vector3.ZERO, Vector2.ONE * maxf(0.002, minf(4.0 * scale * X129.size(), F399.cap(pos))))   # (the white pop: not with reduced flashing)
 	_emit(pos, _spark_mesh, _bill(color, 4.0), 30, 0.5, Vector2(6, 14) * scale, Vector3(0, -6, 0), Vector2(0.8, 1.8), 100, Vector3.UP)
 	ring(pos + Vector3(0, -0.3, 0), color, scale * (1.4 if X135.off else 0.55))
 	for i in 2:

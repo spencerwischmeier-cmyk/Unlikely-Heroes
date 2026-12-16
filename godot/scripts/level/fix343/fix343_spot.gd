@@ -36,6 +36,7 @@ static func rate(bots: Array, p: Vector3) -> Vector2:
 func _on_respawn(at: Vector3) -> void:
 	var pl: CharacterBody3D = Game.player
 	if pl == null: return
+	pl.remove_meta("fix343_spot")     # (tests read where this put him: story152's knockout check)
 	var st = Game.story
 	if st != null and st.active and st.index >= 0 and st.index < st.zones.size() and st.zones[st.index].get("kind", "") == "setpiece": return
 	var bots := _live_bots()
@@ -62,6 +63,7 @@ func _on_respawn(at: Vector3) -> void:
 	if OS.get_cmdline_user_args().has("--fix343-spot-log"):
 		print("[fix343-spot] respawn at %s: nearest bot %.1f m (%d within 6) -> spot %s %.1f m (%d within 6)" % [at.snapped(Vector3(0.1, 0.1, 0.1)), cur.x, int(cur.y), best.snapped(Vector3(0.1, 0.1, 0.1)), best_r.x, int(best_r.y)])
 	pl.global_position = best; pl.velocity = Vector3.ZERO
+	pl.set_meta("fix343_spot", best)
 	if pl.has_method("reset_physics_interpolation"): pl.reset_physics_interpolation()
 	var cam = Game.cam
 	if cam != null and cam.has_method("snap"): cam.snap(pl)

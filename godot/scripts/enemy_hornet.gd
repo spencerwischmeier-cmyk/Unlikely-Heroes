@@ -158,6 +158,7 @@ func _physics_process(dt: float) -> void:
 	var steer := (want - global_position) * (3.0 if spawn_t > 0.0 else 1.4) * F228.hk(self)
 	var away := global_position - hero_c
 	if away.length() < 6.0: steer += away.normalized() * (6.0 - away.length()) * 4.0
+	steer += preload("res://scripts/level/pos390/pos390.gd").apart(self)     # pos390: not on top of another hornet
 	if stun <= 0.0: velocity = velocity.lerp(steer, 1.0 - exp(-2.0 * dt))
 	else: velocity *= exp(-1.5 * dt)
 	velocity = preload("res://scripts/level/fly339/fly339.gd").steer(self, velocity, dt)     # fly339: nor through visible things with no collider
@@ -251,7 +252,7 @@ func _aim_line(charge: float, locked: bool) -> void:
 	var l := d.length()
 	if l < 0.1: aim_line.visible = false; return
 	aim_line.visible = true
-	aim_line.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, d / l)).scaled(Vector3(1.0 + charge * 1.5, l, 1.0 + charge * 1.5)), from + d * 0.5)
+	preload("res://scripts/level/hornet456/hornet456.gd").aim(self, aim_line, aim_mat, from, d, l, charge)   # hornet456: the line reaches Vesk, with a dark edge on sky
 	aim_mat.albedo_color = Color(1, 0.9 if locked else 0.15, 0.1 if not locked else 0.6, (0.9 if locked else 0.25 + charge * 0.4))
 
 func _death_fx(self_destruct: bool) -> void:
@@ -281,7 +282,7 @@ func _fall(dt: float) -> void:
 	global_position += velocity * dt
 	rotate_y(spin_v * dt)
 	if model:
-		if fall_kind == "drop": model.rotation.x = lerpf(model.rotation.x, 1.2, 1.0 - exp(-5.0 * dt)); model.rotation.z += dt * 1.2
+		if fall_kind == "drop": model.rotation.x = lerpf(model.rotation.x, 1.2, 1.0 - exp(-preload("res://scripts/level/death407/death407.gd").drop_k() * dt)); model.rotation.z += dt * 1.2   # death407: noses over sooner
 		else: model.rotation.z += dt * 4.0
 	_flap(0.5)
 	for m in flash_mats: m.emission = Color(1, 0.4, 0.1); Game.glow(m, 0.8 + sin(t * 30.0) * 0.6)

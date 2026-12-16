@@ -1,0 +1,67 @@
+{
+	"checkpoint": -1,
+	"checkpoint_pos": [
+		-60.0,
+		8.9,
+		-5.0
+	],
+	"checkpoint_yaw": 1.725,
+	"collected": {
+		"beat:chatter": true,
+		"beat:notice": true,
+		"hint:dodger_ping": true,
+		"hint:hazards": true,
+		"hint:junk_blaster": true,
+		"hint:trick_arc_lancer": true,
+		"junk:lucky_clank": true,
+		"plaza:busker": true,
+		"seen:hornet": true,
+		"seen:plated": true,
+		"seen:roller": true,
+		"skyharbor:tip:terrace": true,
+		"skyharbor:washer:w1": true
+	},
+	"completed": {
+		"skyharbor:docks": true,
+		"skyharbor:dodger_launch": true,
+		"skyharbor:junk_crash": true,
+		"skyharbor:junkyard": true,
+		"skyharbor:plaza": true,
+		"skyharbor:sp_drum": true,
+		"skyharbor:sp_lift": true,
+		"skyharbor:terrace": true,
+		"skyharbor:turbines": true
+	},
+	"level": "skyharbor",
+	"nuts": 135,
+	"sec_hints": {
+		"arc_lancer": true
+	},
+	"skirmishes": {
+		"gangway": true
+	},
+	"unlocked": {
+		"arc_lancer": true,
+		"spark_wrench": true,
+		"spring_coil": true
+	},
+	"weapon": "arc_lancer",
+	"weapons": {
+		"arc_lancer": {
+			"ammo": 0,
+			"xp": 0
+		},
+		"scatter_bloom": {
+			"ammo": 24,
+			"xp": 0
+		},
+		"seeker_hive": {
+			"ammo": 30,
+			"xp": 0
+		},
+		"thump_lobber": {
+			"ammo": 10,
+			"xp": 0
+		}
+	}
+}

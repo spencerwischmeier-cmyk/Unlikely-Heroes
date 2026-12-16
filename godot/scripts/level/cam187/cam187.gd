@@ -151,6 +151,8 @@ func _key(u: Dictionary) -> int:
 	if u.has("key"): return u.key
 	return hash(u.ms[0]) if is_instance_valid(u.ms[0]) else 0
 
+const P420 := preload("res://scripts/level/perf420/perf420.gd")
+var _blk := {}        # perf420: cam146 block rid -> its unit
 func _refresh() -> void:
 	_units.clear()
 	_units.append_array(awnings)
@@ -159,14 +161,23 @@ func _refresh() -> void:
 	_units.append_array(C331.units(Game.level))     # cam331: Gizmart actors, breakable crates
 	_units.append_array(C325.units(Game.level))     # cam325: plaza shop awnings, arena back stacks
 	_units.append_array(preload("res://scripts/level/swing380/swing380.gd").units(Game.level))     # swing380: the docks cargo lift beside the hook 6 swing
+	_units.append_array(preload("res://scripts/level/body414/body414.gd").units(Game.level))     # body414: gadget lock padlocks (beta 55 vault board)
 	F343.tune(_units)     # fix343: bale stacks are seen from further off
 	preload("res://scripts/level/fix371/fix371_lip.gd").tune(_units, hid)     # fix371: a baled cover block's glowing lip hides with its stack
 	var d := get_parent().get_node_or_null("Cam146") if get_parent() else null
 	if d != null and d.get("blocks") != null:
-		for rid in d.blocks:
-			var e: Dictionary = d.blocks[rid]
+		var bl: Dictionary = d.blocks
+		for rid in bl:
+			var e: Dictionary = bl[rid]
 			var ms: Array = e.ms
 			if ms.is_empty() or not is_instance_valid(e.n): continue
+			if P420.ON:      # perf420: one unit per block, kept between refreshes (and its cached box with it)
+				var c: Dictionary = _blk.get(rid, {})
+				if c.is_empty() or not is_same(c.ms, ms):
+					c = { ms = ms, box = AABB(), name = String((e.n as Node).name), blk = true }
+					_blk[rid] = c
+				_units.append(c)
+				continue
 			_units.append({ ms = ms, box = AABB(), name = String((e.n as Node).name), blk = true })
 
 func _lens(cam: Camera3D) -> Vector3:

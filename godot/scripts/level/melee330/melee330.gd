@@ -4,6 +4,7 @@ extends RefCounted
 ## Measured with melee330_log.gd / melee330_bot.gd (see /mnt/project-files/manager/melee330/report.md).
 ## Hooks: combat.gd melee() (begin / ok / landed), combat24.gd melee_pick() (pick).
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-melee330")
+const W455 := preload("res://scripts/level/wrench455/wrench455.gd")   # wrench455 (`--no-wrench455`)
 static var logger: Object = null
 
 ## Body radius (m) of a target, by kind: how far its surface sits from the centre combat.melee measures to.
@@ -84,6 +85,7 @@ static func begin(c: int, fin: bool, reach: float) -> void:
 	wk_reach = reach; ringed = false
 	active = true; t_sw = 0.0; combo = 3 if fin else c
 	hit_list.clear(); prev_tip = Vector3.INF
+	if W455.ON: W455.begin()
 
 static func _seg_dist(c: Vector3, a: Vector3, b: Vector3) -> float:
 	var ab := b - a
@@ -95,6 +97,7 @@ static func _seg_dist(c: Vector3, a: Vector3, b: Vector3) -> float:
 static func step(p: Node3D, cb: Node, dt: float) -> void:
 	if not active: return
 	if p.melee_t <= 0.04 or p.slam != 0:
+		if W455.ON: W455.flush(p, cb, hit_list, combo)   # wrench455: point-blank hits still owed land now
 		active = false; return
 	t_sw += dt
 	var tp := tip(p)
@@ -114,14 +117,20 @@ static func step(p: Node3D, cb: Node, dt: float) -> void:
 			var dist := d.length()
 			if dist >= reach + 0.2: continue
 			var r := rad(t)
-			if _seg_dist(c, a, tp) > r + SLACK and dist - r > 0.6: continue
+			var sd := _seg_dist(c, a, tp)
+			if sd > r + SLACK and dist - r > 0.6: continue
 			if not clear(p, t, c): continue
+			# wrench455: a point-blank bot the wrench has not reached waits for the tip's closest pass (by the window's end)
+			if W455.ON and sd > r + SLACK and not W455.pending(t, sd - r, t_sw + dt > float(w[1])): continue
 			found.append(t)
 		if fin and not ringed:
 			ringed = true; FX.ring(origin + Vector3(0, 0.1, 0), Color(1, 0.85, 0.45), 0.8)
+		if W455.ON and hit_list.is_empty() and found.is_empty() and t_sw >= (float(w[0]) + float(w[1])) * 0.5: W455.knock(p, combo)   # wrench455
 		if not found.is_empty():
 			hit_list.append_array(found)
 			swept += found.size()
 			cb.melee(origin, Vector3(sin(p.face_yaw), 0, cos(p.face_yaw)), combo, found)
 	prev_tip = tp
-	if t_sw > float(w[1]) + dt: active = false
+	if t_sw > float(w[1]) + dt:
+		if W455.ON: W455.flush(p, cb, hit_list, combo)   # wrench455: (a point-blank bot that slipped out of the loop this frame)
+		active = false

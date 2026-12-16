@@ -1,4 +1,6 @@
 extends CharacterBody3D
+const VI441 := preload("res://scripts/level/vidle441/vidle441.gd")
+const VH448 := preload("res://scripts/level/vhit448/vhit448.gd")
 const WrenchKit := preload("res://scripts/player/wrench_kit.gd")
 const M330 := preload("res://scripts/level/melee330/melee330.gd")   # melee330 (`--no-melee330`)
 const Fix65 := preload("res://scripts/level/areas/zz_fix65.gd")
@@ -13,7 +15,9 @@ const C24 := preload("res://scripts/combat24.gd")
 const I292 := preload("res://scripts/level/input292/input292.gd")   # input292 (`--no-input292`): presses latched between ticks, landing jump kept
 const H153 := preload("res://scripts/level/trav153/trav153_hook.gd")   # trav153 (`--no-trav153`): swing shot targeting, input buffer, no-hook feedback
 const S232 := preload("res://scripts/level/swing232/swing232.gd")   # swing232 (`--no-swing232`): next-hook grace after a release, hook 5 not offered from the station
+const D387 := preload("res://scripts/level/dash387/dash387.gd")   # dash387 (`--no-dash387`): same dash for the same input (landing carry, stairs)
 const S380 := preload("res://scripts/level/swing380/swing380.gd")   # swing380 (`--no-swing380`): body rides the launch deck early in the arc; rope from the drawn hand
+const S463 := preload("res://scripts/level/swing463/swing463.gd")   # swing463 (`--no-swing463`): a route's last hook swings high enough to reach its landing
 const H81 := preload("res://scripts/hook81.gd")   # hook81 (`--no-hook81`): forgiving hook / zipline landings
 const A35 := preload("res://scripts/audio35.gd")   # audio35 (`--no-audio35`)
 const W138 := preload("res://scripts/level/weapon138/weapon138.gd")   # weapon138 (`--no-weapon138`): gun spring layer
@@ -259,6 +263,7 @@ func _ready() -> void:
 		body.add_child(l); jets.append(l)
 	_build_weapons()
 	_build_flames()
+	JF425.setup(self)   # jetfx425: flames fade near the lens
 	rope = MeshInstance3D.new()
 	var rm := CylinderMesh.new(); rm.top_radius = 0.035; rm.bottom_radius = 0.035; rm.height = 1.0
 	rope.mesh = rm
@@ -268,6 +273,7 @@ func _ready() -> void:
 	add_child(rope)
 	level = get_parent().get_node_or_null("Level") if get_parent() else null
 	Game.player_hurt.connect(func(_h): hurt_t = 0.35)
+	VH448.setup(self)
 
 ## Vesk's fur: a soft rim sheen and a touch of subsurface so he doesn't read as plastic (--no-fur to compare)
 func _fur(n: Node) -> void:
@@ -316,6 +322,7 @@ func _pilot_face(aiming: bool) -> void:
 	elif hull >= mx and Vector2(velocity.x, velocity.z).length() < 0.5: m = "neutral"
 	face.set("mood", m)
 	if aiming and aim_point != Vector3.ZERO: face.call("look_at_world", aim_point)
+	elif VI441.eyes() != Vector3.INF: face.call("look_at_world", VI441.eyes())   # vidle441: the eyes lead the idle head look
 	else: face.set("look", Vector2.ZERO)
 
 ## The dome-suit hero is painted metal, not fur: only add the emission channel the hurt flash drives.
@@ -384,6 +391,7 @@ func _physics_process(dt: float) -> void:
 		if jump_buf > 0.0:
 			jump_buf = 0.0; riding = false; rail_cool = 0.45
 			velocity.y = maxf(velocity.y, 0.0) + JUMP; jumps = 1; jump_cut = true; long_jump = false
+			J436.rail_jump(self)   # jet436: this jump puffs the jets even off a climbing rail
 			carry_t = 0.0 if _no_flow else 0.7
 			Snd.play("jump", -4)
 			if not _no_rail_tricks: _rail_trick(wish)
@@ -439,7 +447,7 @@ func _physics_process(dt: float) -> void:
 				FX.dust(global_position - Vector3(wish.x, 0, wish.z).normalized() * 0.3, 3, 0.6, -Vector3(wish.x, 0, wish.z).normalized() + Vector3.UP, 50.0)
 			# speed above a run from a long jump or a big drop carries a moment after landing (stick still that way)
 			var bleed := 7.0
-			if not _no_flow and speed > RUN and land_age < 0.8 and since_dash > 0.35 and absf(diff) < 0.5: bleed = 2.6
+			if not _no_flow and speed > RUN and land_age < 0.8 and since_dash > 0.35 and absf(diff) < 0.5 and D387.keep(self): bleed = 2.6
 			speed = minf(want, speed + 55.0 * dt) if speed < want else lerpf(speed, want, 1.0 - exp(-bleed * dt))
 			velocity.x = sin(turned) * speed; velocity.z = cos(turned) * speed
 		else:
@@ -462,6 +470,7 @@ func _physics_process(dt: float) -> void:
 	coyote -= dt
 	if jump_buf > 0.0:
 		if grounded or coyote > 0.0:
+			J436.coyote_jump(self)   # jet436: the coyote jump just after riding off a rail's end puffs the jets
 			jump_buf = 0.0; grounded = false; coyote = 0.0; jumps = 1; jump_cut = false; jump_age = 0.0
 			sliding = false
 			_swing_cancel()
@@ -500,7 +509,7 @@ func _physics_process(dt: float) -> void:
 	var was_grounded := grounded
 	var hv_before := Vector3(velocity.x, 0, velocity.z)
 	move_and_slide()
-	grounded = is_on_floor()
+	grounded = D387.step_down(self, is_on_floor(), was_grounded, vy_before)   # dash387: down a step on the ground, not over the stairs
 	preload("res://scripts/level/ride276/ride276.gd").after_move(self, was_grounded)   # ride276: the deck's speed at take-off / off again on landing
 	preload("res://scripts/level/snag320/snag320.gd").after_slide(self, hv_before, wish, was_grounded)   # snag320: glide along what he grazes
 	if is_on_wall() and hv_before.length() > 2.0:
@@ -558,7 +567,7 @@ func _physics_process(dt: float) -> void:
 	if grounded and level:
 		for c in level.checkpoints:
 			if Vector2(global_position.x - c.pos.x, global_position.z - c.pos.z).length() < c.r and absf(global_position.y - c.pos.y) < 0.7:
-				if respawn_pos.distance_to(c.pos) > 0.5: Snd.play("checkpoint", -4); Game.checkpoint_reached.emit(c.pos)
+				if respawn_pos.distance_to(c.pos) > 0.5: Snd.play("checkpoint", preload("res://scripts/level/cpfeel404/cpfeel404.gd").cue_db(c)); Game.checkpoint_reached.emit(c.pos)   # cpfeel404: quiet on a repeat, down under a voice line
 				respawn_pos = c.pos; Fix65.cp_yaw(self, c)
 	# footsteps and held loops
 	var hs2 := Vector2(velocity.x, velocity.z).length()
@@ -830,7 +839,7 @@ func _step_up(hv: Vector3) -> void:
 	var t1 := t0.translated(up)
 	var fwd := dir * 0.3
 	if test_move(t1, fwd): return
-	var t2 := t1.translated(fwd)
+	var t2 := D387.step(self, t1, dir, t1.translated(fwd))   # dash387: just past the riser, not 0.3 m past it
 	var col := KinematicCollision3D.new()
 	if not test_move(t2, -up - Vector3(0, 0.05, 0), col): return
 	if col.get_normal().y < 0.5: return
@@ -960,12 +969,13 @@ func _muzzle() -> Vector3:
 	var t := _gun_pose()
 	return t.origin + t.basis.y.normalized() * 0.42
 
+const S430 = preload("res://scripts/level/shake430/shake430.gd")
 var _no_wfeel := OS.get_cmdline_user_args().has("--no-weapon-feel")
 var _dome := HeroPick.dome()
 func _combat(dt: float, wish: Vector3) -> void:
 	if combat == null: return
 	# what's under the crosshair
-	var from: Vector3 = cam.camera.global_position
+	var from: Vector3 = S430.aim_from(cam)     # shake430: from the unshaken lens
 	var dir: Vector3 = cam.aim_dir()
 	var mzl := _muzzle()
 	if A297.ON:   # aim297: aim ray level with the muzzle, shots leave from a clear point when the gun is behind cover
@@ -1041,6 +1051,7 @@ func _swing_cancel() -> void:
 	if combo >= 3: combo = 0
 	C24.stats.cancels += 1
 	A35.swing_cancel()
+	preload("res://scripts/level/vesksnd401/vesksnd401.gd").swing_cancel()   # vesksnd401: the cut swing's whoosh does not ring on
 
 func _post(dt: float) -> void:
 	A35.contacts(self)     # audio35: running into a rope rail creaks it
@@ -1153,6 +1164,7 @@ func _start_swing(h: Node3D) -> void:
 			var th := -swing_A * cos(PI * k0)
 			var at := h.global_position + swing_dirv * swing_L * sin(th) + Vector3(0, -swing_L * cos(th), 0)
 			if not _no_snap_smooth: vis_off = (vis_off + global_position - at).limit_length(1.6)
+	S463.tune(self, h)   # swing463: a short arc on a route's last hook is raised (up to his own speed) to reach the landing
 
 func _step_swing(dt: float, let_go: bool) -> bool:
 	swing_t += dt
@@ -1167,9 +1179,7 @@ func _step_swing(dt: float, let_go: bool) -> bool:
 	rope.visible = true
 	# the line shoots out to the hook over the first moment instead of appearing whole
 	var tip := N if _no_snap_smooth else hand.lerp(N, smoothstep(0.0, 0.09, swing_t - swing_t0))
-	rope.global_position = (hand + tip) * 0.5
-	var up := (N - hand).normalized()
-	rope.global_basis = Basis(Quaternion(Vector3.UP, up)).scaled(Vector3(1, maxf(hand.distance_to(tip), 0.01), 1))
+	preload("res://scripts/level/fix399/fix399.gd").rope(self, hand, tip, N)   # fix399: the drawn rope wraps an edge it would cut
 	if k >= RELEASE or (let_go and swing_t - swing_t0 > 0.25):
 		swing_hook = null; rope.visible = false
 		velocity.y += 4.0
@@ -1197,12 +1207,15 @@ func _face(dt: float) -> void:
 	else: twist_shown = A108.ease_yaw(twist_shown, twist, 40.0, 16.0, dt)   # anim108: the swing wind-up turn eases in (~35 ms) instead of popping
 	model.rotation.y = face_yaw + yaw_pop + twist_shown - TAU * (1.0 - smoothstep(0.0, 0.3, spin_t)) * (1.0 if spin_t > 0.0 else 0.0)
 
+const GP417 = preload("res://scripts/level/gunpose417/gunpose417.gd")
+
 ## Holds the blaster out front with the right arm (the animation set has no gun-holding clips):
 ## the upper arm hangs slightly forward and the forearm and hand point where Vesk aims.
 func _pose_gun_arm(dt: float, aiming: bool) -> void:
 	if arm_bones.size() < 3 or arm_bones[0] < 0: return
 	var want := 0.0 if (melee_t > 0.0 or swing_hook or riding) else 1.0
-	arm_hold = lerpf(arm_hold, want, 1.0 - exp(-14.0 * dt))
+	want = GP417.want(self, want)   # gunpose417: the blaster stays out on rails
+	arm_hold = lerpf(arm_hold, want, 1.0 - exp(-GP417.arm_rate(self, arm_hold, want) * dt))   # gunpose417: a shot raises the arm at once
 	if arm_hold < 0.02: return
 	var p := pitch_s * 0.8 + (0.0 if aiming else -0.15)
 	p += W138.arm_pitch()   # weapon138: the spring
@@ -1219,6 +1232,7 @@ func _pose_gun_arm(dt: float, aiming: bool) -> void:
 		var tgt := (Basis(q) * anim_g).orthonormalized()
 		skel.set_bone_pose_rotation(i, (parent_b.inverse() * tgt).get_rotation_quaternion())
 		parent_b = tgt
+	GP417.bend(self, dt)   # gunpose417: the barrel meets the aim line
 
 func _play(n: String, blend := 0.15, spd := 1.0) -> void:
 	anim.speed_scale = spd
@@ -1279,6 +1293,7 @@ func _animate(dt: float) -> void:
 	# flinch: rock back away from the hit and flash red for a moment
 	hurt_t = maxf(0.0, hurt_t - dt)
 	var fl := sin(clampf(hurt_t / 0.35, 0.0, 1.0) * PI) * 0.35
+	if VH448.ON: fl = VH448.pitch(self, dt)   # vhit448: tips away from the hit, sized by tier; none while aiming / locked
 	for m in fur_mats: (m as StandardMaterial3D).emission_energy_multiplier = (hurt_t / 0.35) * 1.6
 	flip_t = maxf(0.0, flip_t - dt)
 	if grounded or riding or swing_hook: flip_t = 0.0
@@ -1305,7 +1320,7 @@ func _animate(dt: float) -> void:
 	var slide_tip := 0.2 if apol and apol.ok and sliding else 0.75
 	# vault: tip forward over the wrench and swing the legs out to one side
 	var vk := sin(PI * clampf(vault_t / vault_dur, 0.0, 1.0)) if vault_dur > 0.0 else 0.0
-	body.rotation = Vector3(-fl + flip + acc_lean - slide_vis * slide_tip + vk * 0.35, 0, lean + vk * 0.5)
+	body.rotation = Vector3(-fl + flip + acc_lean - slide_vis * slide_tip + vk * 0.35, 0, lean + vk * 0.5 + (VH448.roll(self) if VH448.ON else 0.0))
 	vis_off *= exp(-12.0 * dt)
 	model.position = vis_off + Vector3(0, -0.1 * slide_vis, 0)
 	# the flip turns about Vesk's middle, not his feet
@@ -1406,6 +1421,7 @@ func _update_weapon(dt: float) -> void:
 	var b := Basis(right, up, f)
 	var origin := t.origin - f * 0.07 * weapon_kick
 	if _dome: origin -= body.global_transform.basis.x.normalized() * 0.22 - body.global_transform.basis.y.normalized() * 0.08   # clear of the suit's gauntlet
+	if _dome: origin = GP417.origin(self, t, origin)   # gunpose417: the socket rides the hand
 	if not _no_wfeel and weapon_kick > 0.01:
 		b = b.rotated(right, -0.1 * minf(weapon_kick, 2.0))   # the muzzle flips up a touch
 	var w138 := W138.gun(b, origin, right, f)
@@ -1429,6 +1445,8 @@ func _update_weapon(dt: float) -> void:
 			mat.emission_energy_multiplier = 1.5 + llv * 1.0 + (randf() * 4.0 if llv >= 5 else 0.0)
 
 # ---------- jetpack flames ----------
+const JF425 = preload("res://scripts/level/jetfx425/jetfx425.gd")
+const J436 = preload("res://scripts/level/jet436/jet436.gd")
 func _build_flames() -> void:
 	chest_bone = skel.find_bone("chest")
 	if chest_bone < 0: return
@@ -1488,6 +1506,8 @@ func _update_jets(dt: float) -> void:
 	if jumps == 2 and _prev_jumps < 2: jet_burst = 1.15
 	if dash_t > _prev_dash + 0.05: jet_burst = 1.0
 	if long_jump and not _prev_long: jet_burst = 1.2
+	jet_burst = maxf(jet_burst, JF425.burst(self))   # jetfx425: a brake puff before a hard landing
+	jet_burst = maxf(jet_burst, J436.burst(self))   # jet436: the first jump after a rail exit puffs like a ground jump
 	_prev_jumps = jumps; _prev_dash = dash_t; _prev_long = long_jump
 	jet_burst = maxf(0.0, jet_burst - dt * 3.2)
 	var gliding := not grounded and not riding and swing_hook == null and vy < 0.0 and jumps == 2 and Input.is_action_pressed("jump")
@@ -1500,18 +1520,19 @@ func _update_jets(dt: float) -> void:
 	var tilt_to := 1.05 if dash_t > 0.0 else (0.75 if long_jump and not grounded else 0.0)
 	jet_tilt = lerpf(jet_tilt, tilt_to, 1.0 - exp(-14.0 * dt))
 	for j in jets:
-		j.light_energy = 0.3 + jet_power * (3.0 + randf())
+		j.light_energy = JF425.light(jet_power)   # jetfx425: eases in with the flame
 		# browsers/phones: the two jet lights only switch on while the jets fire (each light is extra work per pixel)
 		if _lite_jets: j.visible = jet_power > 0.05
 	if chest_bone < 0: return
 	var chest := skel.global_transform * skel.get_bone_global_pose(chest_bone)
+	var fw := JF425.width(jet_power, dt)   # jetfx425: the width eases in and out (it popped at 0.04)
 	for i in flames.size():
 		var fl: Dictionary = flames[i]
 		var pv: Node3D = fl.pivot
-		var on := jet_power > 0.04
+		var on := JF425.on(jet_power)
 		var flick := 0.85 + randf() * 0.3
 		var xf: Transform3D = chest * jet_offsets[i]
 		xf.basis = xf.basis.orthonormalized() * Basis(Vector3.RIGHT, jet_tilt)
 		pv.global_transform = xf
-		pv.scale = Vector3(0.6 + jet_power * 0.6, maxf(0.01, jet_power * flick * 1.3), 0.6 + jet_power * 0.6) if on else Vector3.ONE * 0.01
+		pv.scale = Vector3(fw, maxf(0.01, jet_power * flick * 1.3), fw) if on else Vector3.ONE * 0.01
 		(fl.sparks as CPUParticles3D).emitting = jet_power > 0.3

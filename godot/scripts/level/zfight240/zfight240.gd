@@ -35,6 +35,7 @@ func _ready() -> void:
 	if not is_inside_tree(): return
 	var t0 := Time.get_ticks_msec()
 	_flush()
+	_mm_apply()
 	_decals()
 	stats.ms = Time.get_ticks_msec() - t0
 	if log_on: print("[zfight240] %s" % stats)
@@ -183,7 +184,25 @@ func _grow(p: Array, face: Array) -> void:
 	if step != Vector3.ZERO: stats.stepped += 1
 	else: stats.grown += 1
 	if int(p[1]) < 0: g.global_transform = nx
+	elif _W419.ON: _mm_late.append([g, int(p[1]), g.global_transform.affine_inverse() * nx])
 	else: (g as MultiMeshInstance3D).multimesh.set_instance_transform(p[1], g.global_transform.affine_inverse() * nx)
+
+## warn419: with physics interpolation on, a multimesh instance moved outside a physics tick is an engine WARNING
+## ("MultiMesh interpolation triggered outside physics process"). The few grown multimesh instances are written at the
+## next physics tick instead, and their interpolation reset there so they snap (no in-between frame).
+const _W419 = preload("res://scripts/level/warn419/warn419.gd")
+var _mm_late: Array = []   # [MultiMeshInstance3D, instance, local transform]
+func _mm_apply() -> void:
+	if _mm_late.is_empty() or not is_inside_tree(): return
+	await get_tree().physics_frame
+	for e in _mm_late:
+		var g = e[0]
+		if not is_instance_valid(g) or (g as MultiMeshInstance3D).multimesh == null: continue
+		var mm := (g as MultiMeshInstance3D).multimesh
+		if e[1] >= mm.instance_count: continue
+		mm.set_instance_transform(e[1], e[2])
+		mm.reset_instance_physics_interpolation(e[1])
+	_mm_late.clear()
 
 # ---------------------------------------------------------------- decals
 func _decals() -> void:

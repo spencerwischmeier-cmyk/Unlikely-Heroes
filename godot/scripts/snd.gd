@@ -22,6 +22,7 @@ const E326 := preload("res://scripts/level/ears326/ears326.gd")
 const Mix53 := preload("res://scripts/mix53.gd")
 const S219 := preload("res://scripts/level/stack219/stack219.gd")   # stack219: story lines on their trigger
 const T302 := preload("res://scripts/level/truth302/truth302.gd")   # truth302: a line that is no longer true is not said
+const B388 := preload("res://scripts/level/bark388/bark388.gd")   # bark388: a line that no longer fits the moment is not said
 const V282 := preload("res://scripts/level/vo282/vo282.gd")   # vo282: per-line voice trims
 const S340 := preload("res://scripts/level/seams340/seams340.gd")   # seams340: no sound cut dead at a hand-over
 const S322 := preload("res://scripts/level/subs322/subs322.gd")   # subs322: reading time before the next queued line
@@ -156,7 +157,7 @@ func _impact(depth: float, pos) -> void:
 	if pos != null:
 		var cam := get_viewport().get_camera_3d()
 		if cam: near = clampf(1.0 - ((pos as Vector3).distance_to(cam.global_position) - 10.0) / 30.0, 0.0, 1.0)
-	impact = maxf(impact, depth * near)
+	impact = maxf(impact, preload("res://scripts/level/musicint389/musicint389.gd").impact_cap(depth * near))   # musicint389
 
 ## how many copies of one sound may ring at once (the oldest is cut)
 const MAX_INST := {"step": 2, "blaster": 3, "bolt_hit": 3, "nut_pickup": 3, "melee_hit": 3, "debris": 2,
@@ -256,10 +257,12 @@ func _cap(n: String) -> int:
 		if n.begins_with(k): return MAX_INST[k]
 	return 5
 
+const P457 := preload("res://scripts/level/pause457/pause457.gd")
 ## a free player from a pool (or the one to cut: the oldest copy of this sound, else the oldest of all)
 func _free_player(arr: Array, n: String):
 	var same := []; var oldest = null; var oldest_t := -1.0; var idle = null
 	for p in arr:
+		if P457.held(p): continue   # pause457: held under the pause menu, goes on when it closes
 		if not p.playing:
 			if not audio20: return p
 			if idle == null: idle = p
@@ -271,20 +274,25 @@ func _free_player(arr: Array, n: String):
 		var o = same[0]
 		for p in same: if p.get_playback_position() > o.get_playback_position(): o = p
 		return o
-	return idle if idle != null else oldest
+	return idle if idle != null else (oldest if oldest != null else arr[0])   # (pause457: every player held: cut the first)
 
 const F353 := preload("res://scripts/level/foley353/foley353.gd")
 const O363 := preload("res://scripts/level/occl363/occl363.gd")
 const W365 := preload("res://scripts/level/windsnd365/windsnd365.gd")   # windsnd365: the shaders' wind clock
 const B368 := preload("res://scripts/level/boom368/boom368.gd")
+const SI433P := preload("res://scripts/level/shotid433/shotid433_probe.gd")   # shotid433 probe hook
+const W455P := preload("res://scripts/level/wrench455/wrench455_probe.gd")   # wrench455 probe hook
+const V401 := preload("res://scripts/level/vesksnd401/vesksnd401.gd")   # vesksnd401: Vesk's own sounds in the mix
 const U374 := preload("res://scripts/level/uisnd374/uisnd374.gd")   # uisnd374: UI/feedback sounds as one family   # boom368: big hits (attack, low end, space tail, distance, stagger)
 func play(n: String, db := 0.0, pitch_var := 0.06, gap := 0.03, pitch_base := 1.0) -> void:
 	if n == "step_metal" and _dir(): n = "step_" + director.surface()
-	if n.begins_with("step_"): db += STEP_TRIM.get(n, 0.0)
+	if n.begins_with("step_"): db += STEP_TRIM.get(n, 0.0) + V401.step_db(n)   # vesksnd401: floor sets within 3.5 dB
 	if n == "land" and _dir(): director.landed(db)
 	if not _ok(n, gap): return
+	if n == "nut_pickup": pitch_var = preload("res://scripts/level/grab400/grab400.gd").ladder(pitch_base, pitch_var); pitch_base = preload("res://scripts/level/grab400/grab400.gd").base   # grab400: one pitch ladder for every sprocket
 	db = U374.at_play(n, db, pitch_base); if db <= -100.0: return   # uisnd374: UI/feedback family level, one sound per action (+ logger)
 	if F353.LOG: F353.hear(n, db)   # foley353: movement sound logger
+	if W455P.LOG: W455P.hear(n)   # wrench455 probe
 	var pitch := pitch_base + randf_range(-pitch_var, pitch_var)
 	if pitch_var > 0.0: db += randf_range(-1.0, 0.4)
 	_play2(pick(n), db, pitch, n)
@@ -295,15 +303,19 @@ func _play2(c: String, db: float, pitch: float, key: String) -> void:
 	if c == "" or not streams.has(c): return
 	var p: AudioStreamPlayer = _free_player(pool, key)
 	if audio20: db += FILE_TRIM.get(c, 0.0)
-	p.stream = stream(c); p.volume_db = db + U374.file_db(c); p.pitch_scale = pitch; p.set_meta("n", key); p.bus = U374.bus_for(key, c); p.play()
+	p.stream = stream(c); p.volume_db = db + U374.file_db(c) + V401.file_db(key, c); p.pitch_scale = pitch; p.set_meta("n", key); p.bus = V401.bus(key, U374.bus_for(key, c)); p.play()   # vesksnd401: level inside the group, Vesk's panned bus
+	if V401.LOG: V401.heard(p, key, c)   # vesksnd401 logger
+	if SI433P.LOG: SI433P.heard(p, key)   # shotid433 probe
 
 func at(n: String, pos: Vector3, db := 0.0, pitch_var := 0.08, gap := 0.03) -> void:
+	if preload("res://scripts/level/death407/death407.gd").spread(self, n, pos, db, pitch_var, gap): return   # death407: a multi-kill's deaths each heard
 	if not _ok(n, gap): return
 	var pitch := 1.0 + randf_range(-pitch_var, pitch_var)
 	if pitch_var > 0.0: db += randf_range(-1.0, 0.4)
 	_play3(pick(n), pos, db, pitch, n)
 	_layers(n, db, pitch, pos)
 	if IMPACTS.has(n): _impact(IMPACTS[n], pos)
+	preload("res://scripts/level/blast393/blast393.gd").heard(n, pos)   # blast393: big hits push the air
 
 func _play3(c: String, pos: Vector3, db: float, pitch: float, key: String) -> void:
 	if c == "" or not streams.has(c): return
@@ -311,14 +323,19 @@ func _play3(c: String, pos: Vector3, db: float, pitch: float, key: String) -> vo
 	if audio20: db += FILE_TRIM.get(c, 0.0)
 	p.stream = stream(c); p.volume_db = db; p.pitch_scale = pitch; p.set_meta("n", key)
 	p.global_position = pos; E326.shape(p, key); O363.at_play(p); if not B368.at_play(p): p.play()   # ears326: off-screen enemy warnings roll off gentler; occl363: behind a wall
+	P457.started3(p)   # pause457: under the pause menu it waits for the resume
+	if V401.LOG: V401.heard(p, key, c)   # vesksnd401 logger
+	if SI433P.LOG: SI433P.heard(p, key)   # shotid433 probe
 
 func _layers(n: String, db: float, pitch: float, pos) -> void:
 	for l in LAYERS.get(n, []):
 		var ln: String = l[0]
 		if not has_sound(ln): continue
 		var c := pick(ln)
-		if l[2] <= 0.0: _layer_now(c, db + l[1], pitch, ln, pos)
-		else: get_tree().create_timer(l[2], true, false, true).timeout.connect(_layer_now.bind(c, db + l[1], pitch, ln, pos))
+		var lj := preload("res://scripts/level/vesksnd401/vesksnd401.gd").layer_jitter(ln)     # vesksnd401: a one-file layer varies per shot
+		var ldb: float = db + l[1] + lj[0]; var lp: float = pitch * lj[1]; var ld: float = l[2] + lj[2]
+		if ld <= 0.0: _layer_now(c, ldb, lp, ln, pos)
+		else: get_tree().create_timer(ld, true, false, true).timeout.connect(_layer_now.bind(c, ldb, lp, ln, pos))
 
 func _layer_now(c: String, db: float, pitch: float, key: String, pos) -> void:
 	if pos == null: _play2(c, db, pitch, key)
@@ -605,6 +622,7 @@ func voice(id: String, interrupt := false) -> float:
 	var secs := (load(path) as AudioStream).get_length()
 	if not V176.line_ok(id, interrupt, secs): return 0.0   # voice176: dropped (low priority and too soon / busy, or a mission line during a fight)
 	_ensure_voice()
+	if P457.defer(id): return secs   # pause457: a line asked for under the pause menu waits for the resume (the held line reads as not playing)
 	var g322 := S322.read_gap() if S322.on and not interrupt and not voice_player.playing else 0.0   # subs322: the line on screen is read first
 	if g322 > 0.0: voice_queue.append(id); S219.queued(id); hold_voice(g322)
 	elif interrupt or not voice_player.playing or S219.cut_bark(id): _voice_now(id)   # stack219: a story line cuts a bark that just began
@@ -629,7 +647,7 @@ func bark(who: String, kind: String, chance := 1.0) -> void:
 	for k in script_lines: if k.begins_with(pre): ids.append(k)
 	if audio20 and ids.size() > 1: ids.erase(_bark_last.get(set_, ""))
 	if ids.size() > 0:
-		var id: String = ids.pick_random()
+		var id: String = preload("res://scripts/level/dodgerctx405/dodgerctx405.gd").pick(ids)   # dodgerctx405: an unheard line of the set first
 		if voice(id) > 0.0: _bark_t[set_] = now; _bark_last[set_] = id
 
 func _ensure_voice() -> void:
@@ -656,6 +674,7 @@ func hold_voice(sec: float, reset := false) -> void:
 	_hold_until = now + sec if reset else maxf(_hold_until, now + sec)
 	if snd_log: print("[hold] %.1f voice held until %.1f (%d queued)" % [now, _hold_until, voice_queue.size()])
 	_ensure_voice()
+	if voice_player.stream_paused and P457.ON: return   # pause457: a line held under the pause menu is not cut for the hold's silence
 	if not voice_player.playing or voice_player.stream is AudioStreamWAV: _play_hold()   # (re-cut to the new end)
 
 ## drop a hold (a cutscene takes the floor, or the PA it was for did not go out)
@@ -681,7 +700,8 @@ func _play_hold() -> bool:
 	return true
 
 func _voice_now(id: String) -> void:
-	if T302.stale(id):   # truth302: it waited in the queue and is no longer true: on to the next
+	if P457.defer(id): return   # pause457: not under the pause menu; it starts as the menu closes
+	if T302.stale(id) or B388.drop(id) or preload("res://scripts/level/dodgerctx405/dodgerctx405.gd").drop(id):   # truth302: it waited in the queue and is no longer true (bark388: or no longer fits; dodgerctx405: a Dodger line judged as it starts): on to the next
 		if not voice_queue.is_empty(): _voice_now(voice_queue.pop_front())
 		return
 	if snd_log and voice_player.playing and voice_player.stream and not (voice_player.stream is AudioStreamWAV):

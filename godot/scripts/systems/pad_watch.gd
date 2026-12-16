@@ -37,7 +37,7 @@ func _process(dt: float) -> void:
 	if cam == null or p == null or get_tree().paused: return
 	# impacts the camera feels (explosions, landings, boss stomps) come through the hands too
 	var s: float = float(cam.get("shake")) if "shake" in cam else 0.0
-	if s > _shake_last + 0.15: Pad.rumble(clampf(s * 0.5, 0.1, 0.8), clampf((s - 0.3) * 0.6, 0.0, 0.9), 0.08 + minf(s, 1.0) * 0.18)
+	if s > _shake_last + 0.15 and not preload("res://scripts/level/rumble424/rumble424.gd").ON: Pad.rumble(clampf(s * 0.5, 0.1, 0.8), clampf((s - 0.3) * 0.6, 0.0, 0.9), 0.08 + minf(s, 1.0) * 0.18)
 	_shake_last = s
 	# R3: swing the camera back behind the hero
 	if not Game.input_locked and InputMap.has_action("cam_center") and Input.is_action_just_pressed("cam_center") and "face_yaw" in p and "yaw" in cam:

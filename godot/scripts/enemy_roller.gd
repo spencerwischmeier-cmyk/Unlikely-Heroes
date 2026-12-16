@@ -228,6 +228,7 @@ func _launch(d: Vector3) -> void:
 	collision_layer = 0
 	state = "launched"; st_t = 1.0
 	if warn: warn.queue_free(); warn = null
+	preload("res://scripts/level/death407/death407.gd").on_die(self)     # death407: knocked out, its eyes go dark
 	d = _sender_aim(d)
 	launch_dir = d
 	velocity = d * LAUNCH_SPEED + Vector3(0, 3.5, 0)
@@ -287,6 +288,7 @@ func _physics_process(dt: float) -> void:
 				if packed and dist < 12.0: want = _pack_steer(dirn, dist, dt)
 				want = preload("res://scripts/level/ai212/ai212.gd").route(self, want, player.global_position)     # ai212: a way round a long obstacle
 				if not no_detour: want = _detour(want, dirn, dist, dt)
+				want = preload("res://scripts/level/close431/close431.gd").pinned(self, want, dirn, dist, dt)     # close431: eases off a counter it's pinned on in front of Vesk
 				velocity.x = lerpf(velocity.x, want.x, 1.0 - exp(-2.5 * dt))
 				velocity.z = lerpf(velocity.z, want.z, 1.0 - exp(-2.5 * dt))
 			roll_snd -= dt

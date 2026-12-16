@@ -384,6 +384,7 @@ func _show_title() -> void:
 	if ux: _disarm_new(); _refresh_hints()
 
 func _start(continue_game: bool) -> void:
+	preload("res://scripts/level/title416/title416.gd").press(self)   # title416: the title view is kept for the dip
 	if OS.get_cmdline_user_args().has("--mem-log"): print("[mem] %s pressed" % ("Continue" if continue_game else "New Game"))   # web/memtest.js phase marker
 	Snd.play("ui_select", -4)
 	if continue_game:
@@ -418,6 +419,7 @@ func _start(continue_game: bool) -> void:
 	preload("res://scripts/level/save207/save207.gd").started(self, continue_game)     # save207: an opening / cutscene a quit cut off plays
 	_release_intro(not continue_game)
 	if b299: preload("res://scripts/level/boot299/boot299.gd").hold_title(self, fade)
+	preload("res://scripts/level/title416/title416.gd").started(self, continue_game)   # title416: dip to black, cut unseen, HUD fades in
 	Game.mem_mark("New Game set up")
 
 ## Continue: put Vesk back on the last checkpoint he touched (saves from before this existed start at the beginning).
@@ -440,6 +442,7 @@ func _place_at_checkpoint() -> void:
 func open_pause() -> void:
 	if state != "": return
 	state = "pause"
+	preload("res://scripts/level/pause457/pause457.gd").opened()   # pause457: the time scale and the playing sounds, kept for the resume
 	get_tree().paused = true
 	Game.input_locked = true
 	Engine.time_scale = 1.0
@@ -459,6 +462,7 @@ func close_pause() -> void:
 	if state != "pause": return
 	state = ""
 	pause_root.visible = false
+	preload("res://scripts/level/pause457/pause457.gd").closed()   # pause457: time scale and held sounds back as they were
 	preload("res://scripts/level/flake277/flake277.gd").unpause(get_tree(), func(): return state == "")   # flake277: the resuming press can't reach Vesk
 	Game.input_locked = false
 	Input.mouse_mode = prev_mouse if not OS.get_cmdline_user_args().has("--no-capture") else Input.MOUSE_MODE_VISIBLE
@@ -472,6 +476,7 @@ func _restart_checkpoint() -> void:
 func _quit_to_title() -> void:
 	if preload("res://scripts/level/seams340/seams340.gd").hold_quit(self, _quit_to_title): return   # seams340: fade to black first, held over the reload
 	Game.save()
+	preload("res://scripts/level/pause457/pause457.gd").dropped()   # pause457: sounds held under the menu go with the scene
 	Game.reset_data()     # the reloaded scene starts blank, like a fresh launch (Continue reads the file back)
 	for n in Snd.loops: Snd.loop(n, false)     # held loops (grind, weld, heartbeat...) fade out under the title
 	preload("res://scripts/level/story152/story152.gd").drop_old_links()     # story152: the old scene's autoload links go with it

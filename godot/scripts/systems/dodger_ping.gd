@@ -408,7 +408,7 @@ func _tick_fx(dt: float) -> void:
 	for m in marks:
 		m.t -= dt; m.born -= dt; m.stun -= dt
 	marks = marks.filter(func(m): return m.t > 0.0 and is_instance_valid(m.node) and m.node.get("dead") != true)
-	for r in reveals:
+	for r in ([] if preload("res://scripts/level/scaled453/scaled453.gd").hold_pins(get_tree()) else reveals):   # scaled453: find pins wait out the Crane Bot's fall
 		r.t -= dt; r.born -= dt
 	reveals = reveals.filter(func(r): return r.t > 0.0)
 	if trail_t > 0.0:
@@ -432,7 +432,8 @@ func _draw_ui() -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam and not Game.input_locked:
 		for m in marks: _draw_mark(cam, m)
-		if M369.ON:
+		if preload("res://scripts/level/scaled453/scaled453.gd").hold_pins(get_tree()): pass   # scaled453: no find pins over the falling crane
+		elif M369.ON:
 			var lay := _pin_layout(cam)
 			lay.reverse()      # the far (tucked) pins first, under the near ones
 			for e in lay: _draw_reveal(cam, e[0], e[2])

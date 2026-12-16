@@ -8,6 +8,7 @@ extends Node
 
 const C94 := preload("res://scripts/level/card94/card94.gd")
 const F290 := preload("res://scripts/level/find290/find290.gd")
+const F442 := preload("res://scripts/level/find442/find442.gd")
 const GadgetLocks := preload("res://scripts/level/gadget_locks.gd")
 const GRIPE_GOAL := 10
 ## name, desc (the toast), joke (the progress page's line, ux39), done (after), goal, level (the planet it belongs to)
@@ -142,8 +143,8 @@ func _toast_for(kind: String) -> void:
 	if Game.hud == null or not Game.hud.has_method("toast"): return
 	var c := _count(kind)
 	match kind:
-		"washer": Game.hud.toast("LUCKY WASHER  %d/%d" % [c.x, c.y], "Lucky! Trade washers for cosmetics and cheats.", Color(1, 0.82, 0.3))
-		"page": Game.hud.toast("PINK SLIP PAGE", "A page of something big. Collect them all.", Color(1, 0.5, 0.75))
+		"washer": Game.hud.toast("LUCKY WASHER  %d/%d" % [c.x, c.y], F442.card_sub(kind, "Lucky! Trade washers for cosmetics and cheats."), Color(1, 0.82, 0.3))   # find442: area count after the first
+		"page": Game.hud.toast("PINK SLIP PAGE", F442.card_sub(kind, "A page of something big. Collect them all."), Color(1, 0.5, 0.75))
 		_: Game.hud.toast(kind.to_upper(), "", Color.WHITE)
 
 # ---------------------------------------------------------------- gripe: Return to Sender

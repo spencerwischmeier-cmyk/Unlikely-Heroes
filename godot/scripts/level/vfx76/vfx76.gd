@@ -62,7 +62,7 @@ func _sweep(force_off: bool) -> void:
 		var want: bool = not force_off and not _boss and pp.distance_squared_to(e.pos) < (e.r * e.r if not e.on else e.r * e.r * 1.44)
 		if want != e.on:
 			e.on = want
-			e.p.visible = want; e.p.emitting = want
+			e.p.emitting = want; e.p.visible = want or preload("res://scripts/level/smoke383/smoke383.gd").linger(e.p)   # smoke383: puffs finish fading before it hides
 		if want: n += 1
 	stats.active = n
 	if OS.get_cmdline_user_args().has("--vfx76-stats") and Engine.get_process_frames() % 300 < 20: print("[vfx76] ", stats)
@@ -252,8 +252,9 @@ func _props() -> void:
 func _motes() -> void:
 	if _phone: return
 	var spots: Array = []
-	for src in [L64._placed, L68._placed]:
-		if src.has("shaft"): spots.append_array(src["shaft"])
+	for lk in [L64, L68]:
+		if preload("res://scripts/level/reload410/reload410.gd").ON and not (is_instance_valid(lk._root) and L.is_ancestor_of(lk._root)): continue   # reload410: their list is an old level's (they build after this one)
+		if lk._placed.has("shaft"): spots.append_array(lk._placed["shaft"])
 	# where the shafts did not land (they need a shaded gap), drifting dust hangs in the open sunlit air over the yards and docks
 	for nm in ["junkyard", "plaza", "pier_a", "yard_row"]:
 		if L.islands.has(nm):

@@ -23,10 +23,26 @@ func _frames(n: int) -> void:
 func _near_item(pred: Callable, from: Vector3) -> Dictionary:
 	var best := {}; var bd := 1e9
 	for it in R.items:
-		if not pred.call(it): continue
+		if not pred.call(it) or not is_instance_valid(it.node): continue   # phone426: a prop props211 removed
 		var d: float = (it.home as Vector3).distance_to(from)
 		if d < bd: bd = d; best = it
 	return best
+
+## flake443: the prop of kind `sub` nearest `from` that a bolt can reach, and the way to shoot it: from 3 m out on one of
+## four sides, along combat's bolt ray (mask 1|4, Vesk excluded), to 0.6 m past it, with nothing in between.
+## Falls back to the nearest prop shot along +x (the old shot), so a level with no clear line still fails loudly.
+func _clear_shot(sub: String, from: Vector3) -> Dictionary:
+	var c: Array = R.items.filter(func(i): return i.sub == sub and is_instance_valid(i.node))
+	c.sort_custom(func(a, b): return (a.home as Vector3).distance_to(from) < (b.home as Vector3).distance_to(from))
+	var space := (self as Node).get_viewport().world_3d.direct_space_state
+	for it in c.slice(0, 8):
+		var at: Vector3 = it.home + (Vector3(0, 0.5, 0) if sub == "drum" else Vector3(0, -0.4, 0))
+		for d in [Vector3(1, 0, 0), Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 0, -1)]:
+			var rq := PhysicsRayQueryParameters3D.create(at - d * 3.0, at + d * 0.6); rq.collision_mask = 1 | 4
+			rq.exclude = [Game.player.get_rid()]
+			if space.intersect_ray(rq).is_empty(): return { it = it, at = at, dir = d }
+	var it0: Dictionary = c[0] if not c.is_empty() else {}
+	return { it = it0, at = it0.home + (Vector3(0, 0.5, 0) if sub == "drum" else Vector3(0, -0.4, 0)), dir = Vector3(1, 0, 0) }
 
 func _run() -> void:
 	for i in 600:
@@ -42,6 +58,13 @@ func _run() -> void:
 	_check("every prop type was placed (missing %s)" % [missing], missing.is_empty())
 	var cols := R.find_children("*", "CollisionObject3D", true, false)
 	_check("no collision anywhere under the props (%d)" % cols.size(), cols.is_empty())
+	# phone426: props211 removes the props that sit clipped inside something at home, once, when calm172 is done (or
+	# after 4000 frames). The test used to pick its props before that and race it: a picked can freed mid-dash ("Trying
+	# to cast a freed object"), or a picked drum removed before its shot. Wait for that one pass first.
+	var p211: Node = R.get_parent().get_node_or_null("Props211")
+	for i in 4200:
+		if p211 == null or not is_instance_valid(p211) or bool(p211.get("_scanned")): break
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	var pl = Game.player
 	pl.set_physics_process(false)
 	Game.input_locked = true
@@ -88,19 +111,29 @@ func _run() -> void:
 	# --- a shot rings a lamp, a drum and a vending machine (a real combat bolt)
 	var shot_ok := true
 	for sub in ["lamp", "drum", "bell"]:
-		var it := _near_item(func(i): return i.sub == sub, Vector3(0, 0, 135))
-		var at: Vector3 = it.home + (Vector3(0, 0.5, 0) if sub == "drum" else Vector3(0, -0.4, 0))
-		pl.global_position = at + Vector3(-6, 0.1 - at.y + it.floor_y, 0)
+		# flake443: the phone's nearest drum stands 1.75 m east of a scrap heap (Spread_junk), so a bolt fired along +x from
+		# 3 m west of it always hit the heap first (combat is right: the heap is solid). Shoot each prop from a side with a
+		# clear line, nearest prop first, checked with combat's own ray (mask 1|4, Vesk excluded).
+		var pick := _clear_shot(sub, Vector3(0, 0, 135))
+		var it: Dictionary = pick.it
+		var at: Vector3 = pick.at
+		var sd: Vector3 = pick.dir
+		pl.global_position = at - sd * 6.0 + Vector3(0, 0.1 - at.y + it.floor_y, 0)
 		it.cd = 0.0
 		await _frames(25)
-		var nd := Node3D.new(); Game.combat.add_child(nd); nd.global_position = at + Vector3(-3, 0, 0)
-		Game.combat.bolts.append({ node = nd, vel = Vector3(55, 0, 0), life = 0.3, dmg = 1.0, wpn = "scatter_bloom", kind = "pellet", pierce = 0, o = nd.global_position })
+		var nd := Node3D.new(); Game.combat.add_child(nd); nd.global_position = at - sd * 3.0
+		Game.combat.bolts.append({ node = nd, vel = sd * 55.0, life = 0.3, dmg = 1.0, wpn = "scatter_bloom", kind = "pellet", pierce = 0, o = nd.global_position })
 		var h0: int = R.stats.hits
 		var swung := false
 		for i in 20:
 			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 			if (it.D as Vector2).length() > 0.02 or (it.W as Vector2).length() > 0.05: swung = true
 		print("[react-test] shot at %s: swung %s" % [sub, swung])
+		if not swung:   # phone426: name what stood in the bolt's path (the same ray and mask as combat's bolts)
+			var rq := PhysicsRayQueryParameters3D.create(at - sd * 3.0, at + sd * 0.6); rq.collision_mask = 1 | 4
+			rq.exclude = [Game.player.get_rid()]
+			var bh := (self as Node).get_viewport().world_3d.direct_space_state.intersect_ray(rq)
+			print("[react-test]   %s at %s from %s: hits %d -> %d, in the bolt's path now: %s" % [sub, it.home, -sd, h0, R.stats.hits, (str(bh.collider.get_path()) + " at " + str(bh.position)) if bh else "nothing"])
 		if not (swung and R.stats.hits > h0): shot_ok = false
 	_check("a shot sets a lantern, a drum and a bell moving", shot_ok)
 	# a puddle splashes under a landing

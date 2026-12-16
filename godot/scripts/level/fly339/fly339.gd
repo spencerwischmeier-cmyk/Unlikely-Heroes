@@ -39,6 +39,10 @@ var _n_todo := 0
 var _faces := {}             # mesh -> its triangles while building
 var _refs := {}              # mesh -> pieces of it still to mark
 var _q := PhysicsRayQueryParameters3D.new()
+var _cur: Array = []          # perf420: the piece whose triangles are being marked
+const P420 := preload("res://scripts/level/perf420/perf420.gd")
+const S427 := preload("res://scripts/level/spike427/spike427.gd")
+const S438 := preload("res://scripts/level/spike438/spike438.gd")
 var stats := { pieces = 0, cells = 0, steer = 0, out = 0, cover = 0, spot = 0, hold = 0, build_ms = 0.0 }
 var _t0 := 0
 var _started := false
@@ -68,12 +72,24 @@ func _process(_dt: float) -> void:
 	while not queue.is_empty() and Time.get_ticks_usec() < until:
 		_read(queue.pop_back())
 	if not queue.is_empty(): return
+	if not _sorted and S427.ON:
+		if not _sort427(until): return
+		_sorted = true; _n_todo = todo.size()
+		return
 	if not _sorted:
 		_sorted = true
 		_n_todo = todo.size()
 		var pp: Vector3 = Game.player.global_position if Game.player else Vector3.ZERO
 		todo.sort_custom(func(x, y): return (x[1] as Transform3D).origin.distance_squared_to(pp) > (y[1] as Transform3D).origin.distance_squared_to(pp))
 		return
+	if P420.ON:   # perf420: a big piece's triangles go over several frames, so the slice holds
+		while (not todo.is_empty() or not _cur.is_empty()) and Time.get_ticks_usec() < until:
+			if _cur.is_empty():
+				var it: Array = todo.pop_back()
+				_mark_begin(it[0], it[1], it[2])
+			else: _mark_more(until)
+			if _cur.is_empty() and stats.get("near_ms", 0) == 0 and todo.size() < _n_todo * 0.8: stats.near_ms = Time.get_ticks_msec() - _t0
+		if not _cur.is_empty(): return
 	while not todo.is_empty() and Time.get_ticks_usec() < until:
 		var it: Array = todo.pop_back()
 		_mark(it[0], it[1], it[2])
@@ -81,6 +97,12 @@ func _process(_dt: float) -> void:
 	if todo.is_empty():
 		built = true
 		stats.cells = cols.size(); stats.build_ms = Time.get_ticks_msec() - _t0
+		if _chk: print("[perf420-check] fly339 triangles %d, differing %d" % [chk.tris, chk.diff])
+		if S438.CHECK:   # the finished map, to compare between a --no-spike438 run and a spike438 run
+			var ks := cols.keys(); ks.sort()
+			var h := 0
+			for k in ks: h = hash([h, k, cols[k]])
+			print("[spike438-check] fly339 map %d columns, hash %d" % [ks.size(), h])
 		_faces.clear(); _refs.clear()
 
 func _read(n) -> void:
@@ -141,6 +163,161 @@ func _mark(mesh: Mesh, xf: Transform3D, ab: AABB) -> void:
 	_refs[mesh] = int(_refs.get(mesh, 1)) - 1
 	if _refs[mesh] <= 0: _faces.erase(mesh); _refs.erase(mesh)     # (keep a mesh's triangles only while pieces of it are left)
 
+## perf420: _mark in two parts. _mark_begin does the piece's floor ray and small boxes at once; a meshed piece's
+## triangles (in world space) are left in _cur = [mesh, xf, triangles, next index, lo] for _mark_more, which stops when the
+## slice is spent.
+func _mark_begin(mesh: Mesh, xf: Transform3D, ab: AABB) -> void:
+	var gab := xf * ab
+	var lo := gab.position.y + FLOOR_UP
+	if maxf(gab.size.x, gab.size.z) < 8.0:
+		_q.from = gab.get_center() + Vector3(0, gab.size.y * 0.5 + 0.1, 0); _q.to = gab.get_center() - Vector3(0, 30, 0)
+		_q.collision_mask = 1; _q.exclude = []; _q.collide_with_areas = false
+		var hit := get_viewport().world_3d.direct_space_state.intersect_ray(_q)
+		var gy: float = float(hit.position.y) if not hit.is_empty() and float(hit.position.y) < gab.position.y + 0.3 else gab.position.y
+		lo = minf(lo, gy + FLOOR_UP)
+	else: lo = preload("res://scripts/level/fix354/fix354.gd").floating_lo(self, gab, lo)
+	stats.pieces += 1
+	if ab.size.x <= VOX * 2.0 and ab.size.y <= VOX * 3.0 and ab.size.z <= VOX * 2.0:
+		_box(gab, lo); return
+	var tris: PackedVector3Array = _faces.get(mesh, PackedVector3Array())
+	if tris.is_empty() and S427.ON:      # spike427: read a big mesh's triangles a slice at a time (_mark_more)
+		_fs = [mesh, 0, 0, PackedVector3Array(), null, null, 0, 0]
+		_cur = [mesh, xf, null, 0, lo, null]
+		return
+	if tris.is_empty():
+		tris = preload("res://scripts/level/mem319/mem319.gd").faces(mesh)
+		_faces[mesh] = tris
+	_cur = [mesh, xf, xf * tris, 0, lo, tris]     # (the piece's triangles in world space, in one engine call)
+
+func _mark_more(until: int) -> void:
+	if _cur[2] == null:
+		if not _faces_more(until): return
+		var tris: PackedVector3Array = _fs[3]
+		_fs = []
+		_faces[_cur[0]] = tris
+		_cur[2] = (_cur[1] as Transform3D) * tris; _cur[5] = tris
+		if Time.get_ticks_usec() >= until: return
+	var mesh: Mesh = _cur[0]; var wt: PackedVector3Array = _cur[2]
+	var i: int = _cur[3]; var lo: float = _cur[4]
+	var n := 0
+	while i < wt.size() - 2:
+		if _chk: _check(i, lo)
+		else: _tri420(wt[i], wt[i + 1], wt[i + 2], lo)
+		i += 3; n += 1
+		if (S438.ON or n % 8 == 0) and Time.get_ticks_usec() >= until: _cur[3] = i; return   # spike438: every triangle (a big one is up to 820 samples)
+	_cur = []
+	_refs[mesh] = int(_refs.get(mesh, 1)) - 1
+	if _refs[mesh] <= 0: _faces.erase(mesh); _refs.erase(mesh)
+
+## `--perf420-check`: every triangle marked both ways (_tri420 and the old _tri on the untransformed triangle) into
+## maps of its own, compared, then the new one's cells kept. Prints the count at the end of the build.
+var _chk := OS.get_cmdline_user_args().has("--perf420-check")
+var chk := { tris = 0, diff = 0 }
+func _check(i: int, lo: float) -> void:
+	var keep := cols
+	var xf: Transform3D = _cur[1]; var tris: PackedVector3Array = _cur[5]; var wt: PackedVector3Array = _cur[2]
+	cols = {}; _tri420(wt[i], wt[i + 1], wt[i + 2], lo); var a := cols
+	cols = {}; _tri(xf * tris[i], xf * tris[i + 1], xf * tris[i + 2], lo); var b := cols
+	cols = keep
+	chk.tris += 1
+	if a != b: chk.diff += 1
+	for k in a: cols[k] = int(cols.get(k, 0)) | int(a[k])
+
+## perf420: _tri with _key / _put inlined, and a sample in the same cell as the one before it not written again
+## (the same points, in the same order, by the same sums; setting a bit twice changes nothing)
+func _tri420(a: Vector3, b: Vector3, c: Vector3, lo: float) -> void:
+	if a.y < lo and b.y < lo and c.y < lo: return
+	var l := maxf(a.distance_to(b), maxf(b.distance_to(c), c.distance_to(a)))
+	var n := clampi(ceili(l / (VOX * 0.5)), 1, 40)
+	var ab := b - a; var ac := c - a
+	var lx := 0; var ly := -999999; var lz := 0
+	for i in n + 1:
+		var pa := a + ab * (float(i) / n)
+		for j in n + 1 - i:
+			var p := pa + ac * (float(j) / n)
+			if p.y < lo: continue
+			var x := floori(p.x / VOX); var y := floori(p.y / VOX); var z := floori(p.z / VOX)
+			if y == ly and x == lx and z == lz: continue
+			lx = x; ly = y; lz = z
+			var bit := y + YOFF
+			if bit < 0 or bit > 62: continue
+			var col := Vector2i(x, z)
+			cols[col] = int(cols.get(col, 0)) | (1 << bit)
+
+## spike427: mem319.faces() (the same reads, the same snapping, in the same order) a slice at a time.
+## _fs = [mesh, surface, index, out, vertices, indices or null, base, count]; true when the mesh is done
+var _fs: Array = []
+func _faces_more(until: int) -> bool:
+	var mesh: Mesh = _fs[0]
+	var out: PackedVector3Array = _fs[3]
+	_fs[3] = PackedVector3Array()      # (one owner while it grows: no copy per slice)
+	while int(_fs[1]) < mesh.get_surface_count():
+		if _fs[4] == null:
+			var s: int = _fs[1]
+			if (mesh is ArrayMesh and (mesh as ArrayMesh).surface_get_primitive_type(s) != Mesh.PRIMITIVE_TRIANGLES) or mesh is PointMesh:
+				_fs[1] = s + 1; continue
+			var a := mesh.surface_get_arrays(s)
+			if a.is_empty(): _fs[1] = s + 1; continue
+			var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+			var idx = a[Mesh.ARRAY_INDEX]
+			var ix = idx if (idx is PackedInt32Array and (idx as PackedInt32Array).size() > 0) else null
+			var cnt: int = ((ix as PackedInt32Array).size() - (ix as PackedInt32Array).size() % 3) if ix != null else (v.size() - v.size() % 3)
+			_fs[4] = v; _fs[5] = ix; _fs[6] = out.size(); _fs[7] = cnt; _fs[2] = 0
+			out.resize(out.size() + cnt)
+		var vv: PackedVector3Array = _fs[4]
+		var base: int = _fs[6]; var n: int = _fs[7]; var i: int = _fs[2]
+		if _fs[5] != null:
+			var ixx: PackedInt32Array = _fs[5]
+			while i < n:
+				var e := mini(n, i + 2048)
+				while i < e: out[base + i] = vv[ixx[i]].snappedf(0.0001); i += 1
+				if i < n and Time.get_ticks_usec() >= until: _fs[2] = i; _fs[3] = out; return false
+		else:
+			while i < n:
+				var e := mini(n, i + 2048)
+				while i < e: out[base + i] = vv[i].snappedf(0.0001); i += 1
+				if i < n and Time.get_ticks_usec() >= until: _fs[2] = i; _fs[3] = out; return false
+		_fs[4] = null; _fs[5] = null; _fs[1] = int(_fs[1]) + 1
+	_fs[3] = out
+	if S427.CHECK: S427.check("fly339 faces", out == preload("res://scripts/level/mem319/mem319.gd").faces(mesh))
+	return true
+
+## spike427: the nearest-first order without a GDScript comparator: each piece's squared distance from Vesk (taken
+## once, as before) is listed a slice at a time, the distances sorted natively, and the list rebuilt farthest first
+## (pop_back takes the nearest). Pieces at exactly the same distance may come in another order among themselves.
+var _sk := {}            # squared distance -> indices into todo
+var _si := -1
+var _spp := Vector3.ZERO
+var _skeys := PackedFloat64Array()
+var _sk_k := -1
+var _sout: Array = []
+func _sort427(until: int) -> bool:
+	if _si < 0:
+		_si = 0; _sk = {}
+		_spp = Game.player.global_position if Game.player else Vector3.ZERO
+	while _si < todo.size():
+		var d: float = (todo[_si][1] as Transform3D).origin.distance_squared_to(_spp)
+		var l = _sk.get(d)
+		if l == null: _sk[d] = [_si]
+		else: (l as Array).append(_si)
+		_si += 1
+		if _si % 256 == 0 and Time.get_ticks_usec() >= until: return false
+	if _skeys.is_empty() and not _sk.is_empty():      # (the rebuild is a slice of its own, from the next frame)
+		_skeys = PackedFloat64Array(_sk.keys()); _skeys.sort(); _sk_k = _skeys.size() - 1; _sout = []
+		return false
+	while _sk_k >= 0:
+		for i in _sk[_skeys[_sk_k]]: _sout.append(todo[i])
+		_sk_k -= 1
+		if _sk_k % 128 == 0 and Time.get_ticks_usec() >= until: return false
+	var out: Array = _sout
+	if S427.CHECK:
+		var ok := out.size() == todo.size()
+		for k in range(1, out.size()):
+			if (out[k][1] as Transform3D).origin.distance_squared_to(_spp) > (out[k - 1][1] as Transform3D).origin.distance_squared_to(_spp): ok = false; break
+		S427.check("fly339 order", ok)
+	todo = out; _sk = {}; _skeys = PackedFloat64Array(); _sout = []
+	return true
+
 func _skip(g: GeometryInstance3D, mesh: Mesh) -> bool:
 	var nm := String(g.name).to_lower() + "|" + String(mesh.resource_name).to_lower() + "|" + String(g.get_parent().name).to_lower()
 	for k in SKIP_NAMES: if nm.contains(k): return true
@@ -169,6 +346,28 @@ func has(k: Vector3i) -> bool:
 
 func _box(b: AABB, lo: float) -> void:
 	var a := _key(Vector3(b.position.x, maxf(b.position.y, lo), b.position.z)); var e := _key(b.end)
+	if S438.ON:   # spike438: one OR of the box's y bits per column (a scaled-up small mesh can be 80,000 cells)
+		if S438.CHECK:
+			var keep := cols
+			cols = {}; _box_cells(a, e); var old := cols
+			cols = {}; _box_cols(a, e); var now := cols
+			cols = keep
+			S438.check("fly339 box", old == now and old.keys() == now.keys(), "%d columns" % now.size())
+		_box_cols(a, e); return
+	_box_cells(a, e)
+
+func _box_cols(a: Vector3i, e: Vector3i) -> void:
+	var mask := 0
+	for y in range(a.y, e.y + 1):
+		var bit := y + YOFF
+		if bit >= 0 and bit <= 62: mask |= 1 << bit
+	if mask == 0: return
+	for x in range(a.x, e.x + 1):
+		for z in range(a.z, e.z + 1):
+			var c := Vector2i(x, z)
+			cols[c] = int(cols.get(c, 0)) | mask
+
+func _box_cells(a: Vector3i, e: Vector3i) -> void:
 	for x in range(a.x, e.x + 1):
 		for y in range(a.y, e.y + 1):
 			for z in range(a.z, e.z + 1): _put(Vector3i(x, y, z))

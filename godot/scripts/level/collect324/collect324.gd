@@ -13,6 +13,7 @@ extends Node
 ##   - Collect sound: 60 sprockets in half a second started 60 sounds (the pool is 20 voices); combat.gd lets one start every 55 ms (the pitch
 ##     ladder and the HUD counter still count every one).
 const SWEEP_R := 0.85
+const D458 := preload("res://scripts/level/drop458/drop458.gd")   # drop458 (`--no-drop458`)
 const HOP_UP := 0.9
 const MAX_HOP := 9.0       # a wall taller than this above the sprocket holds it
 var ON: bool = not OS.get_cmdline_user_args().has("--no-collect324")
@@ -78,6 +79,14 @@ func _physics_process(dt: float) -> void:
 			if pos.distance_to(p.wp) < 0.7 or float(p.t) > 12.0:
 				if p.has("wp2") and float(p.t) <= 12.0: p["wp"] = p.wp2; p.erase("wp2")
 				else: p.erase("wp"); p.erase("wp2")
+			continue
+		# drop458: a drop nobody is pulling bounces off a wall like a fresh spray (the hop below is for pulls only)
+		if D458.ON and float(p.t) > float(p.get("pull", 0.5)) and not D458.pulled(cb, p, pp):
+			if pos.distance_to(last) > 0.02:
+				var hf := _ray(last, pos + (pos - last).normalized() * 0.1)
+				if hf and absf((hf.normal as Vector3).y) < 0.6:
+					var nf: Vector3 = hf.normal
+					n.global_position = last + nf * 0.05; p.vel = v.bounce(nf) * 0.4; stats.free_bounce = int(stats.get("free_bounce", 0)) + 1
 			continue
 		if float(p.t) > float(p.get("pull", 0.5)) and pos.distance_to(last) > 0.02 and v.length() > 3.0:
 			var h := _ray(last + Vector3(0, 0.1, 0), pos + (pos - last).normalized() * 0.15)

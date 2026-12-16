@@ -21,6 +21,9 @@ const Snd148 := preload("res://scripts/level/snd148/snd148.gd")
 
 const NEAR_R := 40.0
 const WIND := "wind_gust"
+## flake443: a lamp stutter settles back to the lamp's level when it began (or one another script set meanwhile), not to
+## the level at frame 10. `--no-flake443` restores the old full-power restore.
+static var FIX443: bool = not OS.get_cmdline_user_args().has("--no-flake443")
 
 static var inst: Node3D = null
 
@@ -71,7 +74,7 @@ func _physics_process(_dt: float) -> void:
 	_frames += 1
 	if _frames == 10:
 		_find_lamps()
-		_wind_ok = RenderingServer.global_shader_parameter_get_list().has(StringName(WIND))
+		_wind_ok = preload("res://scripts/level/snd148/snd148.gd")._reg if preload("res://scripts/level/warn419/warn419.gd").ON else RenderingServer.global_shader_parameter_get_list().has(StringName(WIND))   # warn419: the list call is editor-only
 		stats.ready = true
 		if _log: print("[react167] ", stats)
 	if _frames % 30 == 0 and _koi_src == null and _frames < 2400: _find_koi()
@@ -236,7 +239,7 @@ func _step_wake(pl, riding: bool, dt: float, boss: bool) -> void:
 func _find_lamps() -> void:
 	for c in L.get_children():
 		if c is OmniLight3D and c.visible and c.light_energy > 1.3 and c.light_energy < 2.6 and c.omni_range > 6.9 and c.omni_range < 9.1 and c.global_position.y > 0.5 and c.global_position.y < 8.0:
-			_lamps.append({ light = c, base = c.light_energy, pos = c.global_position, t = 0.0, cd = 0.0 })
+			_lamps.append({ light = c, base = c.light_energy, pos = c.global_position, t = 0.0, cd = 0.0, rest = c.light_energy, last = -1.0 })
 	stats.lamps = _lamps.size()
 
 ## a shot landed at `at` (weapon_feel.impact), or he landed hard: lamps within r stutter
@@ -245,7 +248,9 @@ func _lamps_near(at: Vector3, r: float, power: float) -> void:
 		if l.cd > 0.0 or not is_instance_valid(l.light): continue
 		if l.pos.distance_to(at) > r: continue
 		l.cd = 2.0; l.t = 0.7
-		if not _lamp_hot.has(l): _lamp_hot.append(l)
+		if not _lamp_hot.has(l):
+			_lamp_hot.append(l)
+			if FIX443: l.rest = (l.light as OmniLight3D).light_energy; l.last = -1.0
 		stats.flickers += 1
 		FX.sparks(l.pos - Vector3(0, 0.1, 0), Color(1.0, 0.85, 0.5), 4, 3.0)
 		AE.play3("armor_tink", l.pos, -13.0 + 3.0 * power, 1.3, 0.1, 0.3)
@@ -260,12 +265,21 @@ func _step_lamps(dt: float) -> void:
 	while i >= 0:
 		var l: Dictionary = _lamp_hot[i]
 		l.t -= dt
+		var rest: float = l.base
+		if FIX443 and is_instance_valid(l.light):
+			# flake443: liberation.gd dims and sputters the lamps of areas the bots hold (base * 0.45), and it may write
+			# again mid-stutter. The stutter is around whatever level the lamp was at, and a level someone else set
+			# while it runs becomes the one it settles back to: it used to snap a browned-out lamp back to full power
+			# (the base read at frame 10, before liberation's first dim) until liberation's next sputter, 3-11 s later.
+			var e := (l.light as OmniLight3D).light_energy
+			if l.last >= 0.0 and absf(e - float(l.last)) > 0.0005: l.rest = e
+			rest = l.rest
 		if is_instance_valid(l.light):
 			var k := clampf(l.t / 0.7, 0.0, 1.0)
-			# a stutter: on / off / on, then back to full
+			# a stutter: on / off / on, then back to its resting level
 			var f := 1.0 - k * (0.85 if fmod(l.t * 14.0, 1.0) < 0.55 else 0.15)
-			(l.light as OmniLight3D).light_energy = l.base * f
+			(l.light as OmniLight3D).light_energy = rest * f; l.last = rest * f
 		if l.t <= 0.0:
-			if is_instance_valid(l.light): (l.light as OmniLight3D).light_energy = l.base
+			if is_instance_valid(l.light): (l.light as OmniLight3D).light_energy = rest
 			_lamp_hot.remove_at(i)
 		i -= 1

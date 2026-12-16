@@ -40,6 +40,7 @@ var pop_i := 0
 var booms := 0            # counters for the tests / probes
 var shots_dressed := 0
 
+const S433 = preload("res://scripts/level/shotid433/shotid433.gd")
 func _ready() -> void:
 	if off: set_process(false); return
 	I = self
@@ -144,7 +145,7 @@ func _dress(mi: MeshInstance3D) -> void:
 func _bomb_trail(mi: Node3D) -> void:
 	# the bomb spins, so its tail is a soft glow ball that follows it (one cached material, one quad)
 	var glow := MeshInstance3D.new(); glow.mesh = _quad
-	glow.material_override = _glow(Color(0.5, 1.0, 0.4), 1.6, _soft, true)
+	glow.material_override = _glow(S433.tint("thump_lobber", Color(0.5, 1.0, 0.4)), 1.6, _soft, true)   # shotid433: gold with the V5 gun
 	glow.scale = Vector3.ONE * (1.1 / maxf(mi.scale.x, 0.1))
 	glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.add_child(glow)
@@ -155,6 +156,8 @@ func _bot_hit(pos: Vector3, dir: Vector3, kill: bool) -> void:
 	if not kill: FX.hit_sparks(pos, dir, Color(1.0, 0.9, 0.55), 3 if lite else 5)
 
 func _pop(pos: Vector3, c: Color, size: float, life: float) -> void:
+	size = preload("res://scripts/level/fix399/fix399.gd").pop_size(pos, size)   # fix399: no pop right at the lens
+	if size <= 0.0: return
 	if Game.reduce_flash and life < 0.1: size *= 0.6
 	var p: Dictionary = pops[pop_i]; pop_i = (pop_i + 1) % pops.size()
 	var mi: MeshInstance3D = p.node
@@ -173,9 +176,10 @@ func _floor_at(pos: Vector3) -> Variant:
 	return h if not h.is_empty() else null
 
 func _ring(pos: Vector3, c: Color, r0: float, r1: float, life: float, delay := 0.0) -> void:
+	r1 = preload("res://scripts/level/fix399/fix399.gd").ring_r(pos, r1); r0 = minf(r0, r1)   # fix399b: the shockwave stops short of a low lens
 	var r: Dictionary = rings[ring_i]; ring_i = (ring_i + 1) % rings.size()
 	var mi: MeshInstance3D = r.node
-	mi.material_override = _glow(c, 1.3, _ringtex)
+	mi.material_override = _glow(c, 1.3 * preload("res://scripts/level/fix399/fix399.gd").ring_k, _ringtex)   # fix399b: capped = dimmer
 	mi.global_transform = Transform3D(Basis(Vector3.RIGHT, -PI / 2), pos)
 	mi.scale = Vector3.ONE * r0 * 2.0
 	mi.transparency = 0.0
@@ -213,7 +217,8 @@ func _boom(pos: Vector3, scale: float, forced_big: bool) -> void:
 		c.particle_flag_rotate_y = true
 	if scale >= 1.4 or forced_big:
 		_ring(fp + fn * 0.08, Color(1.0, 0.85, 0.6), 0.4, (3.0 + 1.5 * scale) * (1.0 if X135.off else 0.4), 0.7, 0.1)
-		FX._emit(pos, FX._fire_mesh, FX._bill(Color(1.0, 0.5, 0.15), 3.0), 6, 0.8, Vector2(1.0, 3.0), Vector3(0, 5, 0), Vector2(1.6, 2.8) * scale, 25, Vector3.UP)
+		var k399 := preload("res://scripts/level/fix399/fix399.gd").core(pos, scale, 0.8)   # fix399: the rising fire is smaller and dimmer near the lens
+		FX._emit(pos, FX._fire_mesh, FX._bill(Color(1.0, 0.5, 0.15), 3.0 * k399), 6, 0.8, Vector2(1.0, 3.0), Vector3(0, 5, 0), Vector2(1.6, 2.8) * scale * k399, 25, Vector3.UP)
 
 func _big(pos: Vector3, scale: float, final: bool) -> void:
 	_boom(pos, maxf(scale, 1.0) * 1.2, true)
@@ -240,7 +245,7 @@ func _muzzle(id: String, pos: Vector3, dir: Vector3, lv: int, kind: String) -> v
 	if phone and kind == "": return
 	match id:
 		"scatter_bloom":
-			FX._emit(pos, FX._spark_mesh, FX._bill(Color(1.0, 0.6, 0.8), 3.0), 8 + lv, 0.32, Vector2(5, 12), Vector3(0, -6, 0), Vector2(0.5, 1.0), 28, dir)
+			FX._emit(pos, FX._spark_mesh, FX._bill(S433.tint("scatter_bloom", Color(1.0, 0.6, 0.8)), 3.0), 8 + lv, 0.32, Vector2(5, 12), Vector3(0, -6, 0), Vector2(0.5, 1.0), 28, dir)   # shotid433: gold with the V5 gun
 		"arc_lancer":
 			if kind == "vent": FX._emit(pos, FX._spark_mesh, FX._bill(Color(0.75, 1.0, 1.0), 4.0), 16, 0.4, Vector2(6, 16), Vector3(0, -4, 0), Vector2(0.6, 1.3), 14, dir)
 		"seeker_hive":

@@ -20,8 +20,38 @@ static var _heaps_for: Object = null
 static func _find_heaps() -> void:
 	_heaps.clear(); _heaps_for = Game.level
 	if Game.level == null: return
+	if walk_for == Game.level.get_instance_id():     # spike427: the heap nodes are already listed
+		var seen := {}
+		var nodes: Array = []
+		for id in walk_ids:
+			if seen.has(id): continue
+			seen[id] = true
+			var q = instance_from_id(int(id))
+			if q != null and is_instance_valid(q) and Game.level.is_ancestor_of(q): nodes.append(q)
+		_heaps_from(nodes)
+		if preload("res://scripts/level/spike427/spike427.gd").CHECK:
+			var mine := _heaps.duplicate()
+			_heaps.clear(); _heaps_from(Game.level.find_children("*", "Node3D", true, false))
+			var same := mine.size() == _heaps.size() and mine.all(func(x): return _heaps.has(x))
+			preload("res://scripts/level/spike427/spike427.gd").check("fix129 heaps", same, "%d vs %d" % [mine.size(), _heaps.size()])
+		return
+	_heaps_from(Game.level.find_children("*", "Node3D", true, false))
+
+## spike427: the level (instance id) whose scrap heaps and junk piles walk_ids lists in full: spike427_walk.gd walks the
+## level a slice a frame and adds the ones placed since (node_added), so the first hornet of a level no longer searches
+## all of it in its physics step (55-60 ms). The boxes are still made at that first use, from where the props are then.
+static var walk_for := 0
+static var walk_ids: Array = []
+
+## a name the heap test can match (the walk keeps only these)
+static func heap_name(nm: String) -> bool:
+	nm = nm.to_lower()
+	return nm.begins_with("scrap_heap") or nm.begins_with("junk_pile")
+
+static func _heaps_from(nodes: Array) -> void:
 	var sizes: Dictionary = preload("res://scripts/kit.gd").SIZES
-	for c in Game.level.find_children("*", "Node3D", true, false):
+	for c in nodes:
+		if not is_instance_valid(c) or not (c is Node3D) or not (c as Node).is_inside_tree(): continue
 		var nm := String(c.name).to_lower()
 		var key := "scrap_heap" if nm.begins_with("scrap_heap") else ("junk_pile" if nm.begins_with("junk_pile") else "")
 		if key == "" or not sizes.has(key): continue

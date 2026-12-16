@@ -36,14 +36,72 @@ func _citizens() -> Array:
 		for c in n.get_children(): st.append(c)
 	return out
 
+## spike427: _citizens()'s walk over Main (~30,000 nodes, 30 ms, done twice) a slice a frame, in the same order; the
+## second look reuses the list (a citizen not in it was not in `first` either), keeping the ones still in the tree and
+## shown, as the second walk did
+const S427 := preload("res://scripts/level/spike427/spike427.gd")
+var _cw: Array = []          # stack of instance ids
+var _cw_out: Array = []      # citizens' instance ids, in _citizens() order
+var _cw_react: Array = []    # React* props met on the way (for _react_props)
+var _cw_state := 0           # 0 not started, 1 walking, 2 done
+func _cit_walk() -> bool:
+	if _cw_state == 2: return true
+	if _cw_state == 0:
+		_cw_state = 1; _cw = [Game.main.get_instance_id()]
+		if S435.ON: get_tree().node_added.connect(_cw_added)      # spike435: the tree as it was when the walk began
+		if S427.CHECK: _cw_snap = _citizens().map(func(c): return c.get_instance_id())
+	var until := Time.get_ticks_usec() + S427.SLICE_US
+	var k := 0
+	while not _cw.is_empty():
+		var nd = instance_from_id(int(_cw.pop_back()))
+		if nd == null or not is_instance_valid(nd): continue
+		var n: Node = nd
+		if n is Node3D and String(n.scene_file_path).get_file().begins_with("cit_"):
+			if not _cw_new.has(n.get_instance_id()): _cw_out.append(n.get_instance_id())
+		else:
+			if n is Node3D and String(n.name).begins_with("React"): _cw_react.append(n.get_instance_id())
+			for c in n.get_children(): _cw.append(c.get_instance_id())
+		k += 1
+		if k % 32 == 0 and Time.get_ticks_usec() >= until: return false
+	_cw_state = 2
+	if get_tree().node_added.is_connected(_cw_added): get_tree().node_added.disconnect(_cw_added)
+	_cw_new = {}
+	return true
+
+## spike435: a citizen made while the walk went on was not in the one search _citizens() made (the walk spans frames)
+const S435 := preload("res://scripts/level/spike435/spike435.gd")
+const S438 := preload("res://scripts/level/spike438/spike438.gd")
+const PM344 := preload("res://scripts/level/phonemem344/phonemem344.gd")
+var _cw_new := {}            # instance ids of nodes added since the walk began
+var _cw_snap: Array = []     # (--spike427-check: _citizens() when the walk began)
+func _cw_added(n: Node) -> void:
+	_cw_new[n.get_instance_id()] = true
+
+func _shown(id) -> bool:
+	var q = instance_from_id(int(id))
+	return q != null and is_instance_valid(q) and (q as Node).is_inside_tree() and (q as Node3D).is_visible_in_tree()
+
+func _cit_list() -> Array:
+	var out: Array = []
+	for id in _cw_out:
+		var n = instance_from_id(int(id))
+		if n != null and is_instance_valid(n) and (n as Node).is_inside_tree() and (n as Node3D).is_visible_in_tree(): out.append(n)
+	if S427.CHECK:     # (stage 0: against _citizens() when the walk began; stage 1: the ones in `first`, all that count there)
+		var ids := out.map(func(c): return c.get_instance_id())
+		var ref: Array = _cw_snap.filter(_shown) if stage == 0 else _citizens().map(func(c): return c.get_instance_id())
+		if stage != 0: ids = ids.filter(func(id): return first.has(id)); ref = ref.filter(func(id): return first.has(id))
+		S427.check("clip231 citizens", ids == ref, "%d vs %d (stage %d)" % [ids.size(), ref.size(), stage])
+	return out
+
 func _process(dt: float) -> void:
 	t += dt
 	if stage == 0 and t > 8.0:
-		for c in _citizens(): first[c.get_instance_id()] = (c as Node3D).global_position
+		if S427.ON and not _cit_walk(): return      # spike427: the citizens are listed a slice a frame
+		for c in (_cit_list() if S427.ON else _citizens()): first[c.get_instance_id()] = (c as Node3D).global_position
 		stage = 1; t = 0.0
 	elif stage == 1 and t > 3.0:
 		var still: Array = []
-		for c in _citizens():
+		for c in (_cit_list() if S427.ON else _citizens()):
 			var id: int = c.get_instance_id()
 			if first.has(id) and (first[id] as Vector3).distance_to((c as Node3D).global_position) < 0.1: still.append((c as Node3D).global_position)
 		_crates(still)
@@ -100,9 +158,22 @@ func _crates(still: Array) -> void:
 ## check, which doesn't know where the life passes' stallkeepers and loiterers stand: one sits at a docks
 ## citizen's feet all game. Same rule as the crates: one that a still citizen stands in is moved out to 1 m,
 ## home and all (it is decoration: no collision, it goes back home after a knock).
+func _react_list() -> Array:
+	if not S427.ON: return get_tree().root.find_children("React*", "Node3D", true, false)
+	var out: Array = []     # spike427: the ones the citizens' walk met (react44 props sit in the level, never in a citizen)
+	for id in _cw_react:
+		var n = instance_from_id(int(id))
+		if n != null and is_instance_valid(n) and (n as Node).is_inside_tree() and String(n.name).begins_with("React"): out.append(n)
+	out.reverse()           # the walk goes last child first; React props don't nest, so this is find_children's order
+	if S427.CHECK:
+		var old := get_tree().root.find_children("React*", "Node3D", true, false).filter(func(r): return r.get_script() and String(r.get_script().resource_path).ends_with("react/react44.gd"))
+		var now := out.filter(func(r): return r.get_script() and String(r.get_script().resource_path).ends_with("react/react44.gd"))
+		S427.check("clip231 react props", old == now, "%d / %d" % [now.size(), old.size()])
+	return out
+
 func _react_props(still: Array) -> void:
 	var space := get_viewport().world_3d.direct_space_state
-	for r in get_tree().root.find_children("React*", "Node3D", true, false):
+	for r in _react_list():
 		if not (r.get_script() and String(r.get_script().resource_path).ends_with("react/react44.gd")): continue
 		for it in r.items:
 			if not it.has("home") or not (it.get("node") is Node3D) or it.kind == "vend": continue
@@ -179,15 +250,32 @@ var _ci := 0
 var _hit_cells: Array[Vector2i] = []
 
 func _grid_ready() -> bool:
+	if crowd == null and S438.ON:    # spike438: the search for the crowd a slice a frame (one search took 18 ms)
+		if _cw438 == null: _cw438 = S435.Walk.new(get_tree().root); _crowd_id = 0
+		if not _cw438.step(Time.get_ticks_usec() + S438.SLICE_US, _crowd_visit): return false
+		_cw438 = null
+		var q = instance_from_id(_crowd_id) if _crowd_id != 0 else null
+		crowd = q if q != null and is_instance_valid(q) and (q as Node).is_inside_tree() else null
+		if S438.CHECK: S438.check("clip231 crowd", crowd == _crowd_old(), str(crowd))
+		if crowd == null: return t > 60.0 and _give_up()
 	if crowd == null:
-		for n in get_tree().root.find_children("Crowd", "Node", true, false):
-			if n.get_script() and String(n.get_script().resource_path).ends_with("panic/crowd.gd"): crowd = n; break
+		crowd = _crowd_old()
 		if crowd == null: return t > 60.0 and _give_up()
 	for ly in crowd.layers:
 		if ly.astar == null: return false
 	var b = Game.main.get_node_or_null("ZzzBatcher") if Game.main else null
 	if b != null and "done" in b and not b.done and t < 200.0: return false
 	return true
+
+func _crowd_old() -> Node:
+	for n in get_tree().root.find_children("Crowd", "Node", true, false):
+		if n.get_script() and String(n.get_script().resource_path).ends_with("panic/crowd.gd"): return n
+	return null
+
+var _cw438 = null        # spike438: the walk looking for the crowd, and its instance id once seen
+var _crowd_id := 0
+func _crowd_visit(n: Node) -> void:
+	if _crowd_id == 0 and n.name == &"Crowd" and n.get_script() and String(n.get_script().resource_path).ends_with("panic/crowd.gd"): _crowd_id = n.get_instance_id()
 
 func _give_up() -> bool:
 	set_process(false); return false
@@ -206,6 +294,7 @@ func _scan_begin() -> void:
 func _scan_step(until: int) -> bool:
 	var t_in := Time.get_ticks_usec()
 	var st: Array = _scan
+	if not _mm438.is_empty() and not _mm_more(until): return false
 	while not st.is_empty() and Time.get_ticks_usec() < until:
 		var n = st.pop_back()
 		if not is_instance_valid(n): continue
@@ -226,20 +315,54 @@ func _scan_step(until: int) -> bool:
 			var mm := (g as MultiMeshInstance3D).multimesh
 			if mm.instance_count > 4000: continue
 			mesh = mm.mesh
-			for i in (mm.visible_instance_count if mm.visible_instance_count >= 0 else mm.instance_count): xfs.append(g.global_transform * mm.get_instance_transform(i))
+			if not S438.ON:
+				for i in (mm.visible_instance_count if mm.visible_instance_count >= 0 else mm.instance_count): xfs.append(g.global_transform * mm.get_instance_transform(i))
 		if mesh == null or _skip(g, mesh): continue
 		var f: PackedVector3Array = _faces.get(mesh, PackedVector3Array())
-		if f.is_empty():
+		var ht := S438.has_tris(mesh) if (f.is_empty() and S438.ON and M319.ON and PM344.ON) else -1
+		if ht >= 0:      # spike438: phonemem344 keeps only whether there are faces; that, without reading them
+			f = PM344._stub if ht == 1 else PackedVector3Array(); _faces[mesh] = f
+			if S438.CHECK: S438.check("clip231 has faces", (ht == 1) == (M319.faces(mesh).size() >= 3), String(mesh.resource_path))
+		elif f.is_empty():
 			f = M319.faces(mesh) if M319.ON else mesh.get_faces(); _faces[mesh] = preload("res://scripts/level/phonemem344/phonemem344.gd").keep(f)   # phonemem344: no faces kept from the walk; mem319: get_faces() kept a TriangleMesh in every mesh
 		if f.size() < 3: continue
 		var lab: AABB = mesh.get_aabb()
+		if S438.ON and g is MultiMeshInstance3D:     # spike438: its instances a slice at a time (up to 4,000: 8-11 ms)
+			var mm := (g as MultiMeshInstance3D).multimesh
+			_mm438 = [g.get_instance_id(), mesh, lab, 0, mm.visible_instance_count if mm.visible_instance_count >= 0 else mm.instance_count, _work.size()]
+			if not _mm_more(until): break
+			continue
 		for xf: Transform3D in xfs:
 			if absf(xf.basis.determinant()) < 1e-6: continue     # (pieces hidden by a zero scale)
 			var lys := _layers_near(xf * lab)
 			if not lys.is_empty(): _work.append([mesh, xf])
 	_cpu_us += Time.get_ticks_usec() - t_in
 	_note(Time.get_ticks_usec() - t_in, "scan")
-	return st.is_empty()
+	return st.is_empty() and _mm438.is_empty()
+
+## spike438: the rest of a multimesh's instances (the same transforms, tests and order as the list made at once);
+## _mm438 = [instance id, mesh, mesh aabb, next instance, count]. true once done
+var _mm438: Array = []
+func _mm_more(until: int) -> bool:
+	var g = instance_from_id(int(_mm438[0]))
+	if g == null or not is_instance_valid(g) or not (g as MultiMeshInstance3D).multimesh: _mm438 = []; return true
+	var mm := (g as MultiMeshInstance3D).multimesh
+	var gx: Transform3D = (g as Node3D).global_transform
+	var mesh: Mesh = _mm438[1]; var lab: AABB = _mm438[2]
+	var i: int = _mm438[3]; var n: int = mini(int(_mm438[4]), mm.instance_count)
+	while i < n:
+		var xf := gx * mm.get_instance_transform(i)
+		i += 1
+		if absf(xf.basis.determinant()) >= 1e-6 and not _layers_near(xf * lab).is_empty(): _work.append([mesh, xf])
+		if i % 64 == 0 and i < n and Time.get_ticks_usec() >= until: _mm438[3] = i; return false
+	if S438.CHECK:   # the old way: every transform at once, then the same tests
+		var old: Array = []
+		for k in (mm.visible_instance_count if mm.visible_instance_count >= 0 else mm.instance_count):
+			var xf := (g as Node3D).global_transform * mm.get_instance_transform(k)
+			if absf(xf.basis.determinant()) >= 1e-6 and not _layers_near(xf * lab).is_empty(): old.append([mesh, xf])
+		S438.check("clip231 multimesh", old == _work.slice(int(_mm438[5])), "%s: %d vs %d" % [(g as Node).name, old.size(), _work.size() - int(_mm438[5])])
+	_mm438 = []
+	return true
 
 ## crowd layers whose rect and height band an AABB reaches
 func _layers_near(ab: AABB) -> PackedInt32Array:
@@ -370,11 +493,25 @@ var _max_op := 0            # the longest single step inside a slice (us) and wh
 var _max_what := ""
 func _note(us: int, ph: String) -> void:
 	if us > _max_us: _max_us = us; _max_ph = ph
+const S447 := preload("res://scripts/level/spike447/spike447.gd")
+var _rb447 = null                       # spike447: the layer being rebuilt (its own copy of the grid till it is done)
+var _rb447_before := PackedByteArray()  # (--spike447-check: that layer's walk grid before)
 ## block and rebuild up to `k` layers; the number still left
 func _fin_layers(k: int) -> int:
 	var t_in := Time.get_ticks_usec()
 	var lys: Array = crowd.layers
-	while k > 0 and not _fin.is_empty():
+	var until := t_in + (600000000 if _a.has("--clip231-now") else S447.SLICE_US)
+	while k > 0 and not _fin.is_empty() and S447.ON and not crowd._m89:    # spike447: a layer's rebuild a slice a frame
+		if _rb447 == null:
+			_rb447 = S447.Rebuild.new(lys[int(_fin[0])], _by_layer[int(_fin[0])])
+			if S447.CHECK: _rb447_before = (lys[int(_fin[0])].walk as PackedByteArray).duplicate()
+		if not (_rb447 as S447.Rebuild).step(until): break
+		(_rb447 as S447.Rebuild).apply(); _rb447 = null
+		k -= 1
+		var li: int = _fin.pop_front()
+		if S447.CHECK: S447.check("clip231 layer rebuild", S447.same_layer(crowd, _rb447_before, _by_layer[li], lys[li]), "layer %d" % li)
+		if P289.ON and not _fin.is_empty(): _repath_layer(li)
+	while k > 0 and not _fin.is_empty() and not (S447.ON and not crowd._m89):
 		k -= 1
 		var li: int = _fin.pop_front()
 		var ly: Dictionary = lys[li]

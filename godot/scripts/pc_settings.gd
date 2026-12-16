@@ -209,8 +209,9 @@ static func _apply_graphics(s: Dictionary, tree: SceneTree) -> void:
 	if env:
 		env.sdfgi_enabled = int(s.gi) > 0
 		env.ssao_enabled = int(s.ao) > 0
-		env.ssil_enabled = int(s.ao) > 1
-		env.volumetric_fog_enabled = int(s.vfog) == 1
+		var w419: bool = preload("res://scripts/level/warn419/warn419.gd").compat()   # warn419: Forward+ only (an engine WARNING on gl_compatibility, nothing drawn)
+		env.ssil_enabled = int(s.ao) > 1 and not w419
+		env.volumetric_fog_enabled = int(s.vfog) == 1 and not w419
 		env.glow_enabled = int(s.bloom) == 1
 		if not ssr_allowed: env.ssr_enabled = false
 		env.adjustment_brightness = float(s.brightness) / 100.0
