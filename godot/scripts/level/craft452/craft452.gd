@@ -367,17 +367,32 @@ func _far(dt: float) -> void:
 		var sd: float = clampf(ln.u, 0.0, 1.0) * float(fp.len)
 		var pts: PackedVector3Array = fp.pts; var cum: PackedFloat32Array = fp.cum
 		var i := 1
-		while i < cum.size() - 1 and cum[i] < sd: i += 1
+		if C469.ON: i = C469.seg(cum, sd, int(fp.get("i", 1))); fp.i = i      # cpu469: from last tick's segment
+		if not C469.ON or C469.CHECK:
+			var i0 := 1
+			while i0 < cum.size() - 1 and cum[i0] < sd: i0 += 1
+			if C469.CHECK: C469.count("far_seg", i0 == i)
+			i = i0
 		var seg := maxf(cum[i] - cum[i - 1], 0.001)
 		var p: Vector3 = pts[i - 1].lerp(pts[i], clampf((sd - cum[i - 1]) / seg, 0.0, 1.0))
 		p.y += sin(tt * 0.4 + float(ln.bob)) * 1.5
 		var lift := 0.0
-		for bx in _far_boxes:
+		if C469.ON and not fp.has("bx"): fp.bx = C469.lane_boxes(pts, _far_boxes, FAR_R, 1.5)
+		for bx in (fp.bx if C469.ON and not C469.CHECK else _far_boxes):   # cpu469: only the boxes that can lift this lane
 			var bb := bx as AABB
 			if p.y < bb.position.y - FAR_R or p.y > bb.end.y + FAR_R: continue
 			var dx := maxf(maxf(bb.position.x - FAR_R - p.x, p.x - bb.end.x - FAR_R), 0.0)
 			var dz := maxf(maxf(bb.position.z - FAR_R - p.z, p.z - bb.end.z - FAR_R), 0.0)
 			lift = maxf(lift, bb.end.y + 3.0 + FAR_R * 0.5 - p.y - Vector2(dx, dz).length() / 3.0)
+		if C469.CHECK:
+			var l2 := 0.0
+			for bx in fp.bx:
+				var bb := bx as AABB
+				if p.y < bb.position.y - FAR_R or p.y > bb.end.y + FAR_R: continue
+				var dx := maxf(maxf(bb.position.x - FAR_R - p.x, p.x - bb.end.x - FAR_R), 0.0)
+				var dz := maxf(maxf(bb.position.z - FAR_R - p.z, p.z - bb.end.z - FAR_R), 0.0)
+				l2 = maxf(l2, bb.end.y + 3.0 + FAR_R * 0.5 - p.y - Vector2(dx, dz).length() / 3.0)
+			C469.count("far_lift", maxf(l2, 0.0) == maxf(lift, 0.0))
 		p.y += maxf(lift, 0.0) * k
 		node.position = p
 		var tg: Vector3 = pts[i] - pts[i - 1]
@@ -419,6 +434,7 @@ var _tr := 0
 var _far_paths: Array = []
 var _far_lanes: Array = []
 const FPS338 := preload("res://scripts/level/fps338/fps338.gd")
+const C469 := preload("res://scripts/level/cpu469/cpu469.gd")
 func _far_smooth(lanes: Array) -> void:
 	_far_paths.clear()
 	for e in lanes:
