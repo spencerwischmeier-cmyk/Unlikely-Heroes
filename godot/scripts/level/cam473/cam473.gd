@@ -29,7 +29,8 @@ static var _on := false                               # the base is out of the c
 static var _up: Array = []                            # the upper body's pieces [world -> own space, own box grown by R], this frame
 static var _up_f := -1
 static var LOG: bool = " ".join(OS.get_cmdline_user_args()).contains("--cam467-log=")
-static var hit := ""                                  # what the hard cast stopped on (under 1 m), for the logger
+static var hit := ""                                  # what the hard cast stopped on (under 1 m), for the logger (cam475)
+static var hit_old := ""                              # the same by the rest query at the stop point (before cam475), to compare
 static var why := ""                                  # this frame's own stop, for cam467's logger: "", base, upper
 static var _geo: Array = []
 static var _geo_f := -9999
@@ -75,7 +76,7 @@ static func boom_ex(rig: Node3D, ex: Array[RID]) -> Array[RID]:
 		for e in _low:
 			var sb2 := e[0] as StaticBody3D
 			if not is_instance_valid(sb2) or not sb2.is_inside_tree(): continue
-			var a2: AABB = e[1]
+			var a2: AABB = preload("res://scripts/level/cam475/cam475.gd").low_box(sb2, e[1])      # cam475: its live box
 			if a2.get_center().distance_to(p) > 9.0: continue
 			if p.y >= a2.end.y - 0.35 and a2.grow(0.3).has_point(Vector3(p.x, a2.position.y + 0.1, p.z)): continue
 			if not copied: out = ex.duplicate(); copied = true
@@ -101,13 +102,14 @@ static func boom_ex(rig: Node3D, ex: Array[RID]) -> Array[RID]:
 ## the hard cast's free length with the base left out: no farther than where the lens would end inside the base box,
 ## or where the boom meets the upper body
 static func boom_free(rig: Node3D, from: Vector3, dir: Vector3, free_len: float) -> float:
-	why = ""; hit = ""
+	why = ""; hit = ""; hit_old = ""
 	if LOG and free_len < 1.0:      # (what the hard cast stopped on, for the logger)
 		var q := PhysicsShapeQueryParameters3D.new(); var sp := SphereShape3D.new(); sp.radius = R + 0.02; q.shape = sp
 		q.transform = Transform3D(Basis(), from + dir * (free_len + 0.1)); q.exclude = rig.get("_ex"); q.collision_mask = 1
 		var ri := rig.get_world_3d().direct_space_state.get_rest_info(q)
 		var o := instance_from_id(ri.collider_id) as Node if ri.has("collider_id") else null
-		if o: hit = "%s/%s" % [o.get_parent().name, o.name]
+		if o: hit_old = "%s/%s" % [o.get_parent().name, o.name]
+		hit = preload("res://scripts/level/cam475/cam475.gd").stop(rig, from, dir, free_len, R)      # cam475: the nearest along the boom
 	if not _on: return free_len
 	var f := free_len
 	# the base: the lens may cross it but not end in it (tested in the box's own space: it turns with the boss)
