@@ -71,7 +71,7 @@ func _gun(id: String) -> Dictionary:
 	if wm is Dictionary and wm.has(id) and is_instance_valid(wm[id]) and (wm[id] as Node3D).visible:
 		return { pos = (wm[id] as Node3D).global_position, model = wm[id] }
 	var lf = pl.get("lancer_fx")
-	if lf is Node3D and is_instance_valid(lf) and lf.is_inside_tree():
+	if is_instance_valid(lf) and lf is Node3D and lf.is_inside_tree():
 		return { pos = (lf as Node3D).global_position, model = null }
 	var yaw: float = pl.get("face_yaw") if pl.get("face_yaw") != null else 0.0
 	return { pos = pl.global_position + Vector3(0, 1.15, 0) + Vector3(sin(yaw), 0, cos(yaw)) * 0.45, model = null }

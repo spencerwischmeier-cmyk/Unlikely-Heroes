@@ -73,7 +73,7 @@ func _entries(host: String) -> Array:
 	if h == null or not ("sprockets" in h): return out
 	for s in h.sprockets:
 		var nd = s.get("node", s.get("n"))
-		if nd is Node3D and is_instance_valid(nd): out.append([s, nd, "pos"])
+		if is_instance_valid(nd) and nd is Node3D: out.append([s, nd, "pos"])
 	return out
 
 func _find(host: String, at: Vector3) -> Array:

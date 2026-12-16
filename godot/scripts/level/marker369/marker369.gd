@@ -26,7 +26,7 @@ static var TRACK: bool = ON and Device.tier() == "pc"
 ## physics-interpolation offset. Between 120 Hz ticks at 144-240 Hz the drawn body sits between two ticks while
 ## global_position holds the last tick, so a 2D marker read off global_position steps against the body it frames.
 static func at(n, p: Vector3) -> Vector3:
-	if not TRACK or n == null or not (n is Node3D) or not is_instance_valid(n) or not n.is_inside_tree(): return p
+	if not TRACK or n == null or not is_instance_valid(n) or not (n is Node3D) or not n.is_inside_tree(): return p
 	if not (n as Node3D).is_physics_interpolated_and_enabled(): return p
 	return p + ((n as Node3D).get_global_transform_interpolated().origin - (n as Node3D).global_position)
 

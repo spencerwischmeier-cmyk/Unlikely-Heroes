@@ -345,7 +345,7 @@ func _poll() -> void:
 	if g and "kiosks" in g and Game.data.collected.get("banter:i37_gizmart", false):
 		for k in g.kiosks:
 			var n = k.get("node")
-			if n is Node3D and is_instance_valid(n) and (n as Node3D).global_position.distance_to(pl.global_position) < 5.5: close = true; break
+			if is_instance_valid(n) and n is Node3D and (n as Node3D).global_position.distance_to(pl.global_position) < 5.5: close = true; break
 	if close and not near_kiosk: _say("vendor", {"delay": 1.2})
 	near_kiosk = close
 	# idle banter after a quiet stretch

@@ -201,7 +201,7 @@ static func _own_class(col: Object) -> String:
 	if _own.has(id): return _own[id]
 	var c := ""
 	for gi in I336.own_meshes(col as Node):
-		if gi is MeshInstance3D and is_instance_valid(gi):
+		if is_instance_valid(gi) and gi is MeshInstance3D:
 			c = class_of(gi)
 			if c != "": break
 	if _own.size() > 1024: _own.clear()

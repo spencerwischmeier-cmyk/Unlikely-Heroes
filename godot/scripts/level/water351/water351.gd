@@ -525,7 +525,7 @@ func _spot_at(p: Vector3, only_new := false) -> Dictionary:
 func _actors(pp: Vector3) -> void:
 	var seen := {}
 	for b in get_tree().get_nodes_in_group("bots"):
-		if not (b is Node3D) or not is_instance_valid(b): continue
+		if not is_instance_valid(b) or not (b is Node3D): continue
 		var bp: Vector3 = (b as Node3D).global_position
 		if absf(bp.x - pp.x) > 30.0 or absf(bp.z - pp.z) > 30.0: continue
 		_actor(b, bp, pp, seen, true)

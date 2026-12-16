@@ -33,8 +33,10 @@ static func on_die(bot: Node) -> void:
 	if not ON: return
 	_died_t = _now()
 	var w = bot.get("warn")
-	if w is Node3D and is_instance_valid(w):
-		(w as Node3D).queue_free(); bot.set("warn", null)
+	# err460: a roller's fuse ring frees itself on a timer, so the bot can still hold a freed ring here: test validity before `is`
+	if is_instance_valid(w):
+		if w is Node3D: (w as Node3D).queue_free(); bot.set("warn", null)
+	elif typeof(w) == TYPE_OBJECT: bot.set("warn", null)
 	var fm = bot.get("flash_mats")
 	if fm is Array:
 		for m in fm:
