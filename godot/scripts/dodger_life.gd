@@ -179,7 +179,7 @@ func follow(dt: float) -> void:
 	# a soft spring, a touch under-damped so he swings in and settles instead of locking on; it is fed most
 	# of Vesk's own velocity, so he keeps up on a run and only lags (and swings) on starts, stops and turns
 	var far := clampf((p.distance_to(goal) - 1.5) / 4.0, 0.0, 1.0)
-	var k := 70.0 if zipping else lerpf(16.0, 40.0, far) + 25.0 * hide_k
+	var k := 70.0 if zipping else lerpf(16.0, 40.0, far) + 25.0 * hide_k + preload("res://scripts/level/dodge464/dodge464.gd").hurry_k()   # dodge464: quicker off a threat
 	var gv: Vector3 = Vector3.ZERO if zipping else pl.velocity * 0.85
 	var acc: Vector3 = (goal - p) * k + (gv - d.vel) * 1.6 * sqrt(k)
 	d.vel += acc * dt
@@ -248,13 +248,14 @@ func _goal(dt: float, pl: Node3D, head: Vector3) -> Vector3:
 		var want_l := 0.8 * side
 		if absf(lat_d) < 0.8 and ahead < 14.0:
 			g += right * (want_l - lat_d) * clampf(1.0 - absf(lat_d) / 0.8, 0.0, 1.0)
-	g = _clear_view(g, pl, right)
+	g = _clear_view(preload("res://scripts/level/dodge464/dodge464.gd").clear(self, g), pl, right)   # dodge464: off the lens line to an attacking enemy first
 	# and never right up against the lens
 	if lens != Vector3.INF:
 		var dc := g - lens
 		if dc.length() < LENS_MIN: g = lens + (dc.normalized() if dc.length() > 0.01 else Vector3.UP) * LENS_MIN
 	var off := g - head
 	if off.length() < FACE_MIN: g = head + (off.normalized() if off.length() > 0.01 else right * side) * FACE_MIN
+	g = preload("res://scripts/level/dodge464/dodge464.gd").final(self, head, g)   # dodge464: still on a threat after the clamps? slide off it, in frame
 	return _clamp(head, Fix354.goal(self, head, g, dt))   # fix354: out of scenery with no collider (then the collider clamp)
 
 func _right() -> Vector3:
