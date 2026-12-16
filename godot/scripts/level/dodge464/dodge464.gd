@@ -198,7 +198,15 @@ static func _hurry(life: Object, inv: Transform3D, zd: float, g: Vector3, discs:
 	if -pl.z < 0.5: return g
 	if _hits(Vector2(pl.x, pl.y) / -pl.z * zd, discs, segs) == 0: return g
 	stats.hurried += 1
-	return g + ((g - p) * HURRY).limit_length(HURRY_MAX)
+	var h := inv * (g + ((g - p) * HURRY).limit_length(HURRY_MAX))
+	if -h.z < 0.5: return g
+	# still inside the picture box (the overshoot alone cost mast_pylon 5 points of in-frame time)
+	var cam: Camera3D = Game.cam.camera
+	var ty := tan(deg_to_rad(cam.fov) * 0.5)
+	var sz := cam.get_viewport().get_visible_rect().size
+	var tx := ty * (sz.x / sz.y if sz.y > 1.0 else 16.0 / 9.0)
+	h.x = clampf(h.x, -BOX_X * tx * -h.z, BOX_X * tx * -h.z); h.y = clampf(h.y, -BOX_Y * ty * -h.z, BOX_Y * ty * -h.z)
+	return cam.global_transform * h
 
 static func _hits(q: Vector2, discs: Array, segs: Array) -> int:
 	var n := 0
