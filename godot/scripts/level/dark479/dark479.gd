@@ -2,12 +2,12 @@ extends Node
 ## dark479 (2026-12-17): views into the Pier D / Depot 7 container canyon rendered almost black (sky included) whenever
 ## the camera sat inside env396's docks haze layer. Found with stills from several views and toggles one at a time:
 ## shadows (all lights), cam146's block hide, post476, the grade/glow/fog/exposure and the scene itself (level hidden)
-## made no difference; `--no-env396-air` did, and hiding Haze_docks alone brought the frame back (showing it again took
-## it dark again). The haze is a dozen 8 x 3 m soft sprites (x0.8-1.5) kept around Vesk at knee to head height; with
-## no near-camera fade on gl_compatibility / the web tier (vfx255's 0.3-1.2 m fade is Forward+ only), a sprite that drifts across the lens fills the view and the frame comes out black (exposure x4
-## doesn't lift it: the HDR frame itself is black; the grade's lift turns it navy). Stills park the camera 1 m over
-## Vesk, right in that layer, so nearly every canyon view caught it; in play the camera pulled in close in the narrow
-## canyon can catch it too.
+## made no difference; `--no-env396-air` did, and hiding Haze_docks alone brought the frame back.
+## Corrected by black481 (H281): it is NOT a live haze sprite crossing the lens (a live one only whitens the view).
+## After the haze's emitter restarts (Vesk walks into the docks; lifetime 13 s, preprocess 8 s) two of its 8 slots stay
+## unborn for several seconds; Godot draws an unborn CPU-particle slot of a BILLBOARD_PARTICLES material (keep-scale off)
+## as a full-size 8 x 3 m sprite at the emitter's origin in opaque black, and the emitter sits 0.5 m under the lens.
+## black481 fixes that at the cause (the level emitters preprocess a whole lifetime); this near fade stays as a backstop.
 ## Fix (gl_compatibility / web / phone only: where vfx255's own near fade isn't active; Forward+ PC is untouched): the
 ## haze material fades out near the camera (pixel alpha, gone inside 1.5 m, full from 5 m), like the near-lens fade
 ## cam269 / vfx255 give puffs. Nothing else changes: same sprites, colour, alpha, count; no new shader,
