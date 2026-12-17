@@ -5,6 +5,7 @@ extends Node3D
 
 const X59 := preload("res://scripts/systems/fx59.gd")
 const X129 := preload("res://scripts/level/fix129/fix129.gd")
+const X482 := preload("res://scripts/level/fx482/fx482.gd")   # fx482: dead/unborn burst particles drawn at the burst point
 const F399 := preload("res://scripts/level/fix399/fix399.gd")   # fix399: chunks / flashes at the lens (`--no-fix399`)
 const X135 := preload("res://scripts/level/fix135/fix135.gd")
 const I267 := preload("res://scripts/level/impact267/impact267.gd")
@@ -87,7 +88,7 @@ func _emit(pos: Vector3, mesh: Mesh, mat: Material, amount: int, life: float, sp
 	p.amount = preload("res://scripts/device.gd").scale(amount, 1) if _lite_fx else amount
 	p.lifetime = life
 	p.one_shot = true
-	p.explosiveness = 0.95
+	p.explosiveness = X482.explosiveness(mat, 0.95)   # fx482: billboard bursts born at once, before they start (`--no-fx482`)
 	p.direction = dir
 	p.spread = spread
 	p.initial_velocity_min = speed.x; p.initial_velocity_max = speed.y
@@ -107,10 +108,12 @@ func _emit(pos: Vector3, mesh: Mesh, mat: Material, amount: int, life: float, sp
 	p.local_coords = false
 	if fresh: add_child(p)
 	p.global_position = pos
+	X482.placed(p)   # fx482: born where it is now, not where the pooled emitter last was (`--no-fx482`)
 	p.visible = true
 	if fresh: p.emitting = true
 	else: p.restart()
 	preload("res://scripts/level/smoke383/smoke383.gd").fx(p, mat, life)   # smoke383: smoke/dust bursts drift with wind225 (`--no-smoke383`)
+	X482.watch(p)   # fx482: hidden on the frame its particles die (dead billboard particles are drawn full size)
 	get_tree().create_timer(life + 0.2).timeout.connect(_done.bind(p))
 	return p
 

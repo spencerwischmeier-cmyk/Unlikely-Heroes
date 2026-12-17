@@ -119,6 +119,6 @@ func _physics_process(_dt: float) -> void:
 			if near:
 				c.global_position = pos + Vector3(0, 3.0, 0)
 				if not c.emitting:
-					c.restart(); c.emitting = true
+					preload("res://scripts/level/fx482/fx482.gd").warm_restart(c)   # fx482: preprocess capped, a frame later past the frame budget (it starts it)
 			elif c.emitting:
 				c.emitting = false

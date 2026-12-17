@@ -112,7 +112,7 @@ func _physics_process(dt: float) -> void:
 	if _on_route(pos):
 		_haze.global_position = pos + Vector3(0, 0.6, 0)
 		if not _haze.emitting:
-			_haze.restart(); _haze.emitting = true
+			preload("res://scripts/level/fx482/fx482.gd").warm_restart(_haze)   # fx482: preprocess capped, a frame later past the frame budget (it starts it)
 			if _log: print("[env451] air on: route haze at ", _haze.global_position)
 	elif _haze.emitting:
 		_haze.emitting = false
@@ -123,7 +123,7 @@ func _physics_process(dt: float) -> void:
 		if is_instance_valid(s):
 			var near: bool = s.global_position.distance_to(pos) < WAKE
 			if near and not s.emitting:
-				s.restart(); s.emitting = true
+				preload("res://scripts/level/fx482/fx482.gd").warm_restart(s)   # fx482: preprocess capped, a frame later past the frame budget (it starts it)
 				if _log: print("[env451] air on: ", s.name, " at ", s.global_position)
 			elif not near and s.emitting:
 				s.emitting = false
