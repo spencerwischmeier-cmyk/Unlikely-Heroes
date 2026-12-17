@@ -19,7 +19,7 @@ const KEEP := R + 0.12                                # the lens's end stays thi
 static var _fin_id := 0
 static var _scan_f := -9999
 static var _posts: Array = []                         # [body, its shape's node, own box] every post of the finale kit (they can move)
-static var _act: Array = []                           # [body, world -> own space this frame, own box]: the posts left out of the cast
+static var _act: Array = []                           # [body, world -> own space this frame, own box, shape node]: the posts left out of the cast
 static var why := ""                                  # this frame's own stop, for cam467's logger: "", post
 
 ## camera_rig._boom_polish, one line after cam473's
@@ -53,7 +53,7 @@ static func boom_ex(rig: Node3D, ex: Array[RID]) -> Array[RID]:
 		if not copied: out = ex.duplicate(); copied = true
 		if not is_instance_valid(e[1]): continue
 		out.append(sb.get_rid())
-		_act.append([sb, (e[1] as Node3D).global_transform.affine_inverse(), e[2]])
+		_act.append([sb, (e[1] as Node3D).global_transform.affine_inverse(), e[2], e[1]])
 	return out
 
 ## camera_rig._boom_polish, one line after cam473's boom_free: the lens never ends inside a post; a post the boom runs
