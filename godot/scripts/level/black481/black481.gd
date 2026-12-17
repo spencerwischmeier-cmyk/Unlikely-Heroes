@@ -62,5 +62,5 @@ func _one(p: CPUParticles3D) -> void:
 	stats.emitters += 1
 	var running := p.emitting and p.is_inside_tree()
 	if running:
-		p.restart(); stats.restarted += 1
+		preload("res://scripts/level/fx482/fx482.gd").warm_restart(p); stats.restarted += 1   # fx482: preprocess capped (`--no-fx482`)
 	if log_on: print("[black481]   %s  preprocess %.1f -> %.1f s (amount %d, quad %s)%s" % [p.get_path(), was, p.preprocess, p.amount, (p.mesh.get_aabb().size.snapped(Vector3.ONE * 0.01) if p.mesh else Vector3.ZERO), " restarted" if running else ""])
