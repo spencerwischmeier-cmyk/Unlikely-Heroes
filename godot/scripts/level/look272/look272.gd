@@ -47,11 +47,24 @@ static func buried_walls(space: PhysicsDirectSpaceState3D, walls: Array, ex: Arr
 static var _idx := {}               # Vector2i 4 m cell -> [[mm, i, xf, aabb]]
 static var _root_id := 0          # the Look64 node indexed (a Quit to Title rebuild makes a new one)
 static var _cnt := {}               # "multimesh instance id:i" -> blocks hiding it
+static var _extra: Array = []       # instance ids of other dressing roots that ride the same hide (env477's Depot 7 pieces)
+
+## env477: a node whose MultiMeshInstance3D children (batched dressing) hide with a cam146 block like look64's do
+static func add_root(n: Node) -> void:
+	if n == null: return
+	_extra.append(n.get_instance_id())
+	_root_id = -1           # index again on the next hide
 
 static func _index(root: Node) -> void:
-	_idx.clear(); _cnt.clear()
-	_root_id = root.get_instance_id()
-	for mi in root.get_children():
+	var rid := root.get_instance_id() if root != null else 0
+	_idx.clear()
+	if rid != _root_id and _root_id != -1: _cnt.clear()      # (a new Look64: the old counts are gone with it; not for an added root)
+	_root_id = rid
+	var kids: Array = root.get_children() if root != null else []
+	for id in _extra:
+		var r := instance_from_id(id) as Node
+		if r != null and r.is_inside_tree(): kids.append_array(r.get_children())
+	for mi in kids:
 		if not (mi is MultiMeshInstance3D) or (mi as MultiMeshInstance3D).multimesh == null: continue
 		var mm := (mi as MultiMeshInstance3D).multimesh
 		var mab := mm.mesh.get_aabb()
@@ -69,8 +82,8 @@ static func pieces_for(box: AABB) -> Array:
 	if not ON: return []
 	var L = Game.level
 	var root: Node = L.get_node_or_null("Look64") if L else null
-	if root == null: return []
-	if root.get_instance_id() != _root_id: _index(root)
+	if root == null and _extra.is_empty(): return []
+	if (root.get_instance_id() if root != null else 0) != _root_id: _index(root)
 	var g := box.grow(0.35)
 	var out := []
 	var c0 := Vector2i(floori((g.position.x - 4.0) / 4.0), floori((g.position.z - 4.0) / 4.0))
