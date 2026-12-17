@@ -23,16 +23,26 @@ static func build(L, B, host: Node3D) -> void:
 	var f := Vector2(17.5, 39.5)
 	var y := roof(L, f.x, f.y)
 	if y != INF and not K7.near_sign(L, Vector3(f.x, y, f.y), 5.0):
-		K5.pennant(B, host, Vector3(f.x, y, f.y), 2.8, Color(0.2, 0.58, 0.62))
+		var pv: Node3D = K5.pennant(B, host, Vector3(f.x, y, f.y), 2.8, Color(0.82, 0.3, 0.24))
+		var fl := pv.get_child(0) as Node3D          # a slimmer flag than env451's (it read as a plank against the billboard)
+		fl.scale = Vector3(0.72, 0.55, 1.0); fl.position.x *= 0.72
 		if log_on: print("[env477] bank pennant at ", Vector3(f.x, y, f.y))
 	elif log_on: print("[env477] bank pennant skipped (no roof or a sign near)")
 	var s2 := Vector2(16.6, 41.6)
 	y = roof(L, s2.x, s2.y)
 	if y != INF:
 		var p := Vector3(s2.x, y, s2.y)
-		B.add("stack477", Kit.ucyl(), Kit.paint("stack477", Color(0.55, 0.5, 0.46), 0.7, 0.3), Transform3D(Basis().scaled(Vector3(0.42, 1.9, 0.42)), p + Vector3(0, 0.95, 0)))
-		B.add("stackcap477", Kit.ucyl(), Kit.paint("stackcap477", Color(0.22, 0.22, 0.24), 0.6, 0.5), Transform3D(Basis().scaled(Vector3(0.56, 0.1, 0.56)), p + Vector3(0, 1.95, 0)))
-		var e: CPUParticles3D = A4.plume(p + Vector3(0, 2.05, 0), 47)
+		var pipe := Kit.paint("stack477", Color(0.62, 0.6, 0.56), 0.55, 0.5)
+		var dark := Kit.paint("stackband477", Color(0.3, 0.3, 0.32), 0.6, 0.5)
+		B.add("stack477", Kit.ucyl(), pipe, Transform3D(Basis().scaled(Vector3(0.36, 1.9, 0.36)), p + Vector3(0, 0.95, 0)))
+		B.add("stackband477", Kit.ucyl(), dark, Transform3D(Basis().scaled(Vector3(0.62, 0.12, 0.62)), p + Vector3(0, 0.06, 0)))    # roof flange
+		for by in [0.7, 1.45]:
+			B.add("stackband477", Kit.ucyl(), dark, Transform3D(Basis().scaled(Vector3(0.42, 0.07, 0.42)), p + Vector3(0, by, 0)))   # seam bands
+		for k in 3:                                                                                    # hood legs
+			var ang := TAU * k / 3.0
+			B.add("stackband477", Kit.ucyl(), dark, Transform3D(Basis().scaled(Vector3(0.03, 0.22, 0.03)), p + Vector3(cos(ang) * 0.15, 2.0, sin(ang) * 0.15)))
+		B.add("stackhood477", K7.hood(), pipe, Transform3D(Basis().scaled(Vector3(0.62, 1.0, 0.62)), p + Vector3(0, 2.2, 0)))       # rain hood
+		var e: CPUParticles3D = A4.plume(p + Vector3(0, 1.98, 0), 47)
 		e.name = "E477_near_plume_bank"
 		(e.mesh as QuadMesh).size = Vector2(0.45, 0.7); e.amount = 12
 		host.add_child(e)

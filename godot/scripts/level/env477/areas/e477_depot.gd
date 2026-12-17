@@ -3,8 +3,8 @@ extends RefCounted
 ## floors, and the facade was dressed by env396, so nothing goes on a floor or the facade:
 ##  - dust hanging in the light shafts under the hall's open roof (two slow mote volumes, warm, alpha only), and in the open
 ##    mouth of Bay 3 toward the Sky Berth;
-##  - signs of the yard being worked: weathered tarps hung over the top edge of a few containers' free long sides, with
-##    lashing straps at the ends. Only sides with 1.6 m of open air in front of them, nothing stacked on top, no sign within
+##  - signs of the yard being worked: draped canvas tarps (faded canvas, olive, tan; a sagging top, soft folds, a
+##    scalloped hem) hung flush from the top edge of a few containers' free long sides, held by two orange ratchet straps. Only sides with 1.6 m of open air in front of them, nothing stacked on top, no sign within
 ##    5 m; a seeded pick. They ride look272's cam146 block hide (BLOCK_HIDE): when cam146 hides a container, its tarp and
 ##    straps go with it.
 ## `--no-env477-depot` = off.
@@ -13,7 +13,7 @@ const K7 := preload("res://scripts/level/env477/env477_kit.gd")
 const BLOCK_HIDE := true
 const VIS := 90.0
 const CANYON := Rect2(84.0, 8.0, 32.0, 44.0)          # Pier D in front of the facade (x 86..114, z 10..50), grown 2 m
-const TARPS := [Color(0.28, 0.42, 0.6), Color(0.5, 0.52, 0.32), Color(0.78, 0.44, 0.2), Color(0.55, 0.56, 0.58), Color(0.3, 0.5, 0.46)]
+const TARPS := [Color(0.76, 0.7, 0.56), Color(0.58, 0.58, 0.4), Color(0.72, 0.6, 0.42), Color(0.6, 0.64, 0.64)]   # faded canvas, olive drab, tan, weathered grey
 const MAX_TARPS := 7
 static var tarped: Array = []     # (dev, --env477-hide-test) the AABBs of the tarped containers
 
@@ -54,7 +54,6 @@ static func build(L, B, host: Node3D) -> void:
 	var rng := RandomNumberGenerator.new(); rng.seed = 477001
 	for i in range(cands.size() - 1, 0, -1):
 		var j := rng.randi_range(0, i); var t = cands[i]; cands[i] = cands[j]; cands[j] = t
-	var strap := Kit.paint("strap477", Color(0.16, 0.16, 0.17), 0.8, 0.2)
 	var n_t := 0
 	for cd in cands:
 		if n_t >= MAX_TARPS: break
@@ -63,9 +62,7 @@ static func build(L, B, host: Node3D) -> void:
 		var W = Kit.Wall.new(o, n, lng, h, 4770 + n_t)
 		var ww := rng.randf_range(1.8, 2.6)
 		var a := rng.randf_range(-(lng * 0.5 - ww * 0.5 - 0.8), lng * 0.5 - ww * 0.5 - 0.8)
-		Kit.tarp(B, W, a, h - rng.randf_range(1.2, 1.7), h - 0.02, ww, TARPS[rng.randi() % TARPS.size()], 4770 + n_t)
-		for e in [-1.0, 1.0]:
-			Kit.slab(B, W, "strap477", strap, e * (lng * 0.5 - 0.55), h * 0.5, 0.07, h - 0.04, 0.018)
+		K7.tarp(B, W, a, h, ww, rng.randf_range(1.2, 1.6), TARPS[rng.randi() % TARPS.size()], n_t % 3)
 		if log_on: print("[env477] depot tarp at ", (o + Vector3(0, h, 0)).snapped(Vector3.ONE * 0.1), " n ", n)
 		tarped.append(cd[4])
 		n_t += 1
