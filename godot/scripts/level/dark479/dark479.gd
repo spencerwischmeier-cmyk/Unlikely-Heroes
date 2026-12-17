@@ -8,8 +8,9 @@ extends Node
 ## doesn't lift it: the HDR frame itself is black; the grade's lift turns it navy). Stills park the camera 1 m over
 ## Vesk, right in that layer, so nearly every canyon view caught it; in play the camera pulled in close in the narrow
 ## canyon can catch it too.
-## Fix: the haze material fades out near the camera (pixel alpha, gone inside 1.5 m, full from 5 m), the same
-## near-lens fade cam269 / vfx255 give puffs. Nothing else changes: same sprites, colour, alpha, count; no new shader,
+## Fix (gl_compatibility / web / phone only: where vfx255's own near fade isn't active; Forward+ PC is untouched): the
+## haze material fades out near the camera (pixel alpha, gone inside 1.5 m, full from 5 m), like the near-lens fade
+## cam269 / vfx255 give puffs. Nothing else changes: same sprites, colour, alpha, count; no new shader,
 ## light or node; grade / tonemap / glow / Vesk's rim untouched. `--no-dark479` leaves the haze as it was;
 ## `--dark479-log` prints the patch.
 const NEAR_MIN := 1.5
@@ -32,10 +33,12 @@ func _patch() -> void:
 		if OS.get_cmdline_user_args().has("--dark479-log"): print("[dark479] Haze_docks has no BaseMaterial3D: left alone")
 		return
 	var was := "fade %d %.1f-%.1f" % [m.distance_fade_mode, m.distance_fade_min_distance, m.distance_fade_max_distance]
-	# (vfx255 gives level emitters a 0.3-1.2 m near fade on Forward+; a 12 m haze sprite needs more room, so a
-	# shorter fade is widened; a longer one is kept)
-	if m.distance_fade_mode != BaseMaterial3D.DISTANCE_FADE_DISABLED and m.distance_fade_max_distance >= NEAR_MAX: return
+	# Forward+ PC is left exactly as it is: vfx255 gives the haze its own 0.3-1.2 m near fade there. Only where vfx255
+	# is not active (gl_compatibility, web, phone) and the material has no fade of its own does the haze get one.
+	if preload("res://scripts/level/vfx255/vfx255.gd").wanted() or m.distance_fade_mode != BaseMaterial3D.DISTANCE_FADE_DISABLED:
+		if OS.get_cmdline_user_args().has("--dark479-log"): print("[dark479] Haze_docks left as it is (%s, vfx255 %s, %s)" % [was, "on" if preload("res://scripts/level/vfx255/vfx255.gd").wanted() else "off", RenderingServer.get_current_rendering_method()])
+		return
 	m.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
 	m.distance_fade_min_distance = NEAR_MIN
 	m.distance_fade_max_distance = NEAR_MAX
-	if OS.get_cmdline_user_args().has("--dark479-log"): print("[dark479] Haze_docks: near-camera fade %.1f-%.1f m (was %s; after %d frames)" % [NEAR_MIN, NEAR_MAX, was, _tries])
+	if OS.get_cmdline_user_args().has("--dark479-log"): print("[dark479] Haze_docks: near-camera fade %.1f-%.1f m (was %s; %s; after %d frames)" % [NEAR_MIN, NEAR_MAX, was, RenderingServer.get_current_rendering_method(), _tries])
