@@ -100,7 +100,10 @@ func _run() -> void:
 		var e0 := li.light_energy
 		R._lamps_near(l.pos, 5.0, 1.0)
 		await _frames(1)   # flake443: one frame, not six: 6 slow frames under load could outlast the 0.7 s stutter
-		_check("lamp: stutters (%d, %.3f under %.3f)" % [s.flickers, li.light_energy, e0], s.flickers >= 1 and R._lamp_hot.size() >= 1 and li.light_energy < e0 - 0.001)
+		# flake478: liberation.gd may write its own sputter level after react167's step on the same frame (it148/it193:
+		# energy 0.149 = liberation's sputter, read as "not under" e0). react167's own write (l.last) is the stutter.
+		var dipped := li.light_energy < e0 - 0.001 or (l.has("rest") and float(l.last) >= 0.0 and float(l.last) < float(l.rest) - 0.001)
+		_check("lamp: stutters (%d, %.3f under %.3f, own %.3f)" % [s.flickers, li.light_energy, e0, float(l.get("last", -1.0))], s.flickers >= 1 and R._lamp_hot.size() >= 1 and dipped)
 		var g0 := _gt; var f0 := Engine.get_process_frames()
 		await _until(func(): return R._lamp_hot.is_empty(), 20.0)
 		# flake443: liberation.gd owns the lamps of areas the bots hold (base * 0.45, with sputters at random 3-11 s
