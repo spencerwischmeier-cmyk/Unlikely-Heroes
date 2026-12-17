@@ -72,7 +72,7 @@ func _physics_process(dt: float) -> void:
 	if _done and _on_hub(pos):
 		_veil.global_position = pos + Vector3(0, 1.6, 0)
 		if not _veil.emitting:
-			_veil.restart(); _veil.emitting = true
+			preload("res://scripts/level/fx482/fx482.gd").warm_restart(_veil)   # fx482: preprocess capped, a frame later past the frame budget (it starts it)
 			if _log: print("[env477] air on: calm veil at ", _veil.global_position.snapped(Vector3.ONE * 0.1))
 	elif _veil.emitting:
 		_veil.emitting = false
@@ -100,7 +100,7 @@ func _wake(s: CPUParticles3D, pos: Vector3, allowed: bool) -> void:
 	if not is_instance_valid(s): return
 	var near: bool = allowed and s.global_position.distance_to(pos) < WAKE
 	if near and not s.emitting:
-		s.restart(); s.emitting = true
+		preload("res://scripts/level/fx482/fx482.gd").warm_restart(s)   # fx482: preprocess capped, a frame later past the frame budget (it starts it)
 		if _log: print("[env477] air on: ", s.name, " at ", s.global_position.snapped(Vector3.ONE * 0.1))
 	elif not near and s.emitting:
 		s.emitting = false

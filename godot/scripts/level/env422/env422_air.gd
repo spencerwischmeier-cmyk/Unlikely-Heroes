@@ -247,7 +247,7 @@ func _physics_process(dt: float) -> void:
 		if g:
 			c.global_position = pos + Vector3(0, 1.6 if k == 0 else 1.1, 0)
 			if not c.emitting:
-				c.restart(); c.emitting = true
+				preload("res://scripts/level/fx482/fx482.gd").warm_restart(c)   # fx482: preprocess capped, a frame later past the frame budget (it starts it)
 				if _log: print("[env422] air on: ", c.name, " at ", c.global_position)
 		elif c.emitting:
 			c.emitting = false
@@ -259,7 +259,7 @@ func _physics_process(dt: float) -> void:
 		if is_instance_valid(s):
 			var near: bool = s.global_position.distance_to(pos) < float(e[1])
 			if near and not s.emitting:
-				s.restart(); s.emitting = true
+				preload("res://scripts/level/fx482/fx482.gd").warm_restart(s)   # fx482: preprocess capped, a frame later past the frame budget (it starts it)
 				if _log: print("[env422] air on: ", s.name, " at ", s.global_position)
 			elif not near and s.emitting:
 				s.emitting = false

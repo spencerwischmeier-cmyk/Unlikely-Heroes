@@ -78,7 +78,7 @@ func _physics_process(_dt: float) -> void:
 		if near:
 			c.global_position = pos + (Vector3(0, 0.5, 0) if k == "docks" else Vector3(0, 2.5, 0))
 			if not c.emitting:
-				c.restart(); c.emitting = true
+				preload("res://scripts/level/fx482/fx482.gd").warm_restart(c)   # fx482: preprocess capped, a frame later past the frame budget (it starts it)
 				if OS.get_cmdline_user_args().has("--env396-log"): print("[env396] air on: ", k, " at ", c.global_position)
 		elif c.emitting:
 			c.emitting = false

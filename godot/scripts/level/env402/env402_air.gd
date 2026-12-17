@@ -163,7 +163,7 @@ func _physics_process(dt: float) -> void:
 	if JUNK.has_point(Vector2(pos.x, pos.z)):
 		_dust.global_position = pos + Vector3(0, 0.45, 0)
 		if not _dust.emitting:
-			_dust.restart(); _dust.emitting = true
+			preload("res://scripts/level/fx482/fx482.gd").warm_restart(_dust)   # fx482: preprocess capped, a frame later past the frame budget (it starts it)
 			if _log: print("[env402] air on: junk dust at ", _dust.global_position)
 	elif _dust.emitting:
 		_dust.emitting = false
@@ -175,7 +175,7 @@ func _physics_process(dt: float) -> void:
 	if not is_instance_valid(c): return
 	var near: bool = c.global_position.distance_to(pos) < float(e[1])
 	if near and not c.emitting:
-		c.restart(); c.emitting = true
+		preload("res://scripts/level/fx482/fx482.gd").warm_restart(c)   # fx482: preprocess capped, a frame later past the frame budget (it starts it)
 		if _log: print("[env402] air on: ", c.name, " at ", c.global_position, " vis ", c.is_visible_in_tree(), " amt ", c.amount)
 	elif not near and c.emitting:
 		c.emitting = false
