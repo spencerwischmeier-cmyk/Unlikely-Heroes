@@ -17,6 +17,33 @@ extends Node
 ## Prints `[s380] ATT ...` per attempt, `[s380] CHAIN ...` per chain and `[s380] TOTAL ...`.
 var L
 var trace := false
+var ticks := false          # `--swing380-ticks`: every swing tick's camera state (snap485)
+## `--swing380-tickcam` (snap485): read the lens and pivot as the tick left them (a sampler after every physics node),
+## not whatever pose pc127 drew last. Without it the reads fall either side of pc127's per-frame pose (the last two tick
+## poses blended by the frame's interpolation fraction), which depends on how many frames the box drew between ticks:
+## a steady move then reads as a stall and a double step (half of the 0.45-1.2 m "jumps" were this).
+## With it the lens is also judged against his drawn body (see _body).
+## `--swing380-yaw-rate=R` (snap485): the probe's own camera turns (cam70's 70 deg, camlag's 60 deg) at most R rad/s
+## instead of in one tick (0 = one tick, as before).
+var tickcam := false
+var yaw_rate := 0.0
+var _smp: Node = null
+class Sampler extends Node:
+	var lens := Vector3.ZERO
+	var piv := Vector3.ZERO
+	func _ready() -> void: process_physics_priority = 100000
+	func _physics_process(_dt: float) -> void:
+		if Game.cam == null or Game.cam.get("camera") == null: return
+		lens = (Game.cam.camera as Node3D).global_position
+		piv = (Game.cam.pitch_node as Node3D).global_position
+func _lens(cam: Camera3D) -> Vector3: return _smp.lens if _smp else cam.global_position
+## the body the lens is judged against: with tickcam the drawn one (his position plus vis_off, the ease player.gd and
+## swing463/swing380 use to hide a body snap at an attach), else his logical position as before
+func _body(pl) -> Vector3: return pl.global_position + (pl.vis_off as Vector3) if tickcam else pl.global_position
+func _piv() -> Vector3: return _smp.piv if _smp else (Game.cam.get("pitch_node") as Node3D).global_position
+func _set_yaw(y: float, dt: float) -> void:
+	if yaw_rate <= 0.0: Game.cam.yaw = y; return
+	Game.cam.yaw = Game.cam.yaw + clampf(angle_difference(Game.cam.yaw, y), -yaw_rate * dt, yaw_rate * dt)
 var only_case := ""
 var reps := 3
 var still := ""
@@ -35,6 +62,10 @@ func _arg(k: String, d: String) -> String:
 func _ready() -> void:
 	L = get_parent()
 	trace = OS.get_cmdline_user_args().has("--swing380-trace")
+	ticks = OS.get_cmdline_user_args().has("--swing380-ticks")
+	tickcam = OS.get_cmdline_user_args().has("--swing380-tickcam")
+	yaw_rate = float(_arg("--swing380-yaw-rate", "0"))
+	if tickcam: _smp = Sampler.new(); _smp.name = "S380Sampler"; add_child(_smp)
 	only_case = _arg("--swing380-only", "")
 	reps = int(_arg("--swing380-reps", "3"))
 	var st := _arg("--swing380-still", "")
@@ -123,8 +154,8 @@ func _attempt(pl, c: Array, variant: String, jp: float, jy: float) -> Dictionary
 	var prev_tgt: Node3D = null
 	var seen_t := -1.0          # when a hook first showed (for the jittered press)
 	var cam: Camera3D = get_viewport().get_camera_3d()
-	var prev_lens := cam.global_position if cam else Vector3.ZERO
-	var prev_pos: Vector3 = pl.global_position
+	var prev_lens := _lens(cam) if cam else Vector3.ZERO
+	var prev_pos: Vector3 = _body(pl)
 	var watch := 0.0           # camera watched during the swing and 0.5 s after
 	var v_before := Vector3.ZERO
 	var peak_after := 0.0; var after_t := -1.0
@@ -138,8 +169,8 @@ func _attempt(pl, c: Array, variant: String, jp: float, jy: float) -> Dictionary
 		var was_swing: bool = pl.swing_hook != null
 		await get_tree().physics_frame
 		t += dt
-		if swings == 0: Game.cam.yaw = yaw + cam_off + (deg_to_rad(60.0) if variant == "camlag" and pl.hook_target != null else 0.0)
-		elif pl.swing_hook != null: Game.cam.yaw = yaw
+		if swings == 0: _set_yaw(yaw + cam_off + (deg_to_rad(60.0) if variant == "camlag" and pl.hook_target != null else 0.0), dt)
+		elif pl.swing_hook != null: _set_yaw(yaw, dt)
 		var flat := Vector3(pl.global_position.x - sp.x, 0, pl.global_position.z - sp.z)
 		if variant == "cam70" and swings == 0 and pl.swing_hook == null and pl.grounded:
 			pl.velocity.x = dir.x * 8.0; pl.velocity.z = dir.z * 8.0
@@ -210,7 +241,7 @@ func _attempt(pl, c: Array, variant: String, jp: float, jy: float) -> Dictionary
 			r.gain.append(snappedf(peak_after - float(r.get("vb%d" % swings, 0.0)), 0.1)); after_t = -1.0
 		# camera snaps
 		if cam:
-			var lens := cam.global_position
+			var lens := _lens(cam)
 			if trace and pl.swing_hook != null and pl.swing_t / 1.05 > 0.28 and pl.swing_t / 1.05 < 0.5:
 				var fw: Vector3 = -cam.global_basis.z
 				var near := []
@@ -224,16 +255,19 @@ func _attempt(pl, c: Array, variant: String, jp: float, jy: float) -> Dictionary
 			if pl.swing_hook != null:
 				var chest: Vector3 = pl.global_position + Vector3(0, 1.0, 0) + (pl.vis_off as Vector3)
 				if not cam.is_position_in_frustum(chest) or _ray(lens, chest, [pl.get_rid()]): r.unseen += 1
+			if ticks and watch > 0.0:
+				var arm = Game.cam.get("arm")
+				print("   [tick] t=%.3f sw=%d k=%.3f mv=%.2f boomlen=%.2f spring=%.2f yaw=%.3f pitch=%.3f lens=%s piv=%s vesk=%s" % [t, swings, pl.swing_t / 1.05 if pl.swing_hook else -1.0, ((lens - prev_lens) - (_body(pl) - prev_pos)).length(), float(Game.cam.get("_boom_len")), float(arm.spring_length) if arm else -1.0, float(Game.cam.yaw), float(Game.cam.get("pitch")) if Game.cam.get("pitch") != null else 0.0, lens.snapped(Vector3.ONE * 0.01), _piv().snapped(Vector3.ONE * 0.01), pl.global_position.snapped(Vector3.ONE * 0.01)])
 			if watch > 0.0:
-				var mv: Vector3 = (lens - prev_lens) - (pl.global_position - prev_pos)
+				var mv: Vector3 = (lens - prev_lens) - (_body(pl) - prev_pos)
 				if mv.length() > 0.45:
 					r.lens_jump += 1
 					if mv.length() > 1.5: r.lens_snap += 1
-					if trace: print("   [jump] %s %.2fm %s k=%.2f boom=%.2f lens=%s piv=%s vesk=%s" % [variant, mv.length(), "swing" if pl.swing_hook else "after", pl.swing_t / 1.05, float(Game.cam.get("_boom_len")), lens, (Game.cam.get("pitch_node") as Node3D).global_position, pl.global_position])
+					if trace: print("   [jump] %s %.2fm %s k=%.2f boom=%.2f lens=%s piv=%s vesk=%s" % [variant, mv.length(), "swing" if pl.swing_hook else "after", pl.swing_t / 1.05, float(Game.cam.get("_boom_len")), lens, _piv(), pl.global_position])
 					if r.jump_at == "": r.jump_at = "%.2fm %s k=%.2f boom=%.2f" % [mv.length(), "swing" if pl.swing_hook else "after", pl.swing_t / 1.05, float(Game.cam.get("_boom_len"))]
 				watch -= dt
 			prev_lens = lens
-		prev_pos = pl.global_position
+		prev_pos = _body(pl)
 		if swings == 0 and t > 4.0 and not ever_target: break
 		if pl.global_position.y < fall_y: break
 		if swings >= 1 and pl.swing_hook == null and pl.grounded and t > rel_t + 0.3: break

@@ -41,6 +41,7 @@ static func pivot(rig: Node3D, pos: Vector3, g: Vector3, dt: float) -> Vector3:
 			# (judged at the height the pivot will really have: swing380's ease_boom holds its drop to 12 m/s after this)
 			var y_use := maxf(g.y, rig.global_position.y - 12.0 * dt) if preload("res://scripts/level/swing380/swing380.gd").ON else g.y
 			if _clear(rig, Vector3(cand.x, y_use, cand.z)): out = cand
+			else: out = preload("res://scripts/level/snap485/snap485.gd").hold(rig, cand, g, y_use, dt)   # snap485: slide past the edge before dropping
 	rig.set_meta(&"s471_off", Vector3(out.x - pos.x, 0, out.z - pos.z))
 	if since <= HOLD: out = _under(rig, pos, out)
 	return out
