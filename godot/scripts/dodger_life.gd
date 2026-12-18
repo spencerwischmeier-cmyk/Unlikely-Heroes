@@ -256,7 +256,7 @@ func _goal(dt: float, pl: Node3D, head: Vector3) -> Vector3:
 	var off := g - head
 	if off.length() < FACE_MIN: g = head + (off.normalized() if off.length() > 0.01 else right * side) * FACE_MIN
 	g = preload("res://scripts/level/dodge464/dodge464.gd").final(self, head, g)   # dodge464: still on a threat after the clamps? slide off it, in frame
-	return _clamp(head, Fix354.goal(self, head, g, dt))   # fix354: out of scenery with no collider (then the collider clamp)
+	return preload("res://scripts/level/dodge483/dodge483.gd").final(self, head, g, _clamp(head, Fix354.goal(self, head, g, dt)))   # fix354: out of scenery with no collider (then the collider clamp); dodge483: off Vesk's aim line
 
 func _right() -> Vector3:
 	var cam: Node3D = Game.cam
