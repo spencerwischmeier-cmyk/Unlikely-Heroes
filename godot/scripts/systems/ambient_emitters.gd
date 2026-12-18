@@ -59,6 +59,7 @@ static func bed_budget() -> int: return tier_pick(3, 5, 8)
 
 ## one-shot at a spot with a fixed base pitch and a little random one (Snd.at has no base pitch); false when it did not play
 static func play3(n: String, pos: Vector3, db := 0.0, pitch := 1.0, pitch_var := 0.08, gap := 0.05) -> bool:
+	if preload("res://scripts/level/wrench455/wrench455_probe.gd").LOG: preload("res://scripts/level/wrench455/wrench455_probe.gd").hear3("ae", n)   # wrench455 probe (whiff486)
 	if not on(): return false
 	var al := S83.alias(n, db); n = al[0]; db = al[1]   # snd83: new sounds for names that did not fit
 	if not Snd.has_sound(n): return false

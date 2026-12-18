@@ -1,6 +1,9 @@
 extends Node
 ## wrench455 swing probe (`--wrench455-probe=<tsv>`, `--w455-only=<case prefix,...>`; run with --enemy-test=zone
 ## --story-from=plaza --et-god --fixed-fps 60). Test tool: nothing here ships in a level.
+## whiff486: every sound a swing fires is logged by entry point (Snd.play, Snd.at, AE.play3) as "[w486] case <id> all=...",
+## impact and prop-knock sounds with their call stack ("[w486] stack ..."); "[w486] metal prop" lists the metal-sounding
+## reactive props near the spot; `--w486-at=x,y,z` swings there instead of where Vesk stands (needs --no-cutscenes now).
 ## Vesk stands on the zone spot facing +z, every other bot is parked, one frozen target is placed (or none, or a wall), the
 ## combo step is set and Vesk swings once with his real lunge and lock-on. Per swing:
 ##   pick      what the lock-on turned him to (target / none / other)
@@ -66,6 +69,44 @@ func _w(s: String) -> void:
 
 static func hear(n: String) -> void:
 	if I and I.sw_t >= 0.0: I.heard.append(n)
+	hear3("play", n)
+
+## whiff486: every sound fired in a swing, by entry point (play = Snd.play, at = Snd.at, ae = AE.play3), with the script
+## path that fired each impact_* sound (printed as "[w486] stack ...")
+var all_heard: Array = []
+static func hear3(src: String, n: String) -> void:
+	if I == null or I.sw_t < 0.0: return
+	I.all_heard.append("%s:%s@%.0f" % [src, n, (I.t - I.sw_t) * 1000.0])
+	if n.begins_with("impact") or n.begins_with("s50_can") or n.begins_with("s50_bucket") or n.begins_with("s50_crate"):
+		var st := get_stack()
+		var where := PackedStringArray()
+		for fr in st.slice(1, 9): where.append("%s:%d %s" % [String(fr.source).get_file(), fr.line, fr.function])
+		var pl = Game.player
+		print("[w486] stack %s %s t=%.0f vesk=%s hs=%.1f combo=%d <- %s" % [src, n, (I.t - I.sw_t) * 1000.0, pl.global_position.snapped(Vector3.ONE * 0.01) if pl else Vector3.ZERO, Vector2(pl.velocity.x, pl.velocity.z).length() if pl else 0.0, int(pl.combo) if pl else -1, " <- ".join(where)])
+
+## whiff486: the metal-sounding reactive props near the swing spot (props211's finisher reach is 3.2 m all round)
+func _metal_props() -> void:
+	var rows: Array = []
+	var pings: Array = []
+	for R in get_tree().root.find_children("React*", "", true, false):
+		var nm := String(R.name)
+		if not (R.get("items") is Array): continue
+		for it in R.items:
+			if it.kind == "swing" and String(it.get("fx", "")) in ["ping", "vend"]:
+				var hp: Vector3 = it.home
+				pings.append([Vector2(hp.x - spot.x, hp.z - spot.z).length(), "%s %s %s" % [nm, it.sub, hp.snapped(Vector3.ONE * 0.1)]])
+	pings.sort_custom(func(x, y): return x[0] < y[0])
+	for r in pings.slice(0, 8): print("[w486] ping prop %.1f m: %s" % [r[0], r[1]])
+	for R in get_tree().root.find_children("React*", "", true, false):
+		var nm := String(R.name)
+		if not (R.get("items") is Array): continue
+		for it in R.items:
+			var metal: bool = (it.kind == "swing" and String(it.get("fx", "")) in ["ping", "vend"]) or (it.kind == "knock" and String(it.get("sub", "")) in ["gear", "scrap", "pipe", "bucket", "bucket_o", "can_red", "can_blue", "can_vend"])
+			if not metal: continue
+			var h: Vector3 = it.home
+			rows.append([Vector2(h.x - spot.x, h.z - spot.z).length(), "%s %s %s %s" % [nm, it.kind, it.get("sub", ""), h.snapped(Vector3.ONE * 0.1)]])
+	rows.sort_custom(func(x, y): return x[0] < y[0])
+	for r in rows.slice(0, 12): print("[w486] metal prop %.1f m: %s" % [r[0], r[1]])
 
 func _park() -> void:
 	for b in get_tree().get_nodes_in_group("bots"):
@@ -82,6 +123,10 @@ func _physics_process(dt: float) -> void:
 	if spot == Vector3.INF:
 		if t < 4.0: return
 		spot = p.global_position; t = 0.0
+		for a in OS.get_cmdline_user_args():   # whiff486: `--w486-at=x,y,z` swings somewhere else (next to a given prop)
+			if a.begins_with("--w486-at="):
+				var v := a.get_slice("=", 1).split_floats(","); spot = Vector3(v[0], v[1], v[2])
+		_metal_props()
 		_next(); return
 	var c: Dictionary = cases[ci]
 	match st:
@@ -105,7 +150,7 @@ func _physics_process(dt: float) -> void:
 func _press(p, c: Dictionary) -> void:
 	p.combo = maxi(0, int(c.combo) - 1); p.combo_window = 1.0 if int(c.combo) > 1 else 0.0
 	p.melee_buf = 0.35
-	sw_t = t; heard.clear(); stop0 = FX.stop_total
+	sw_t = t; heard.clear(); all_heard.clear(); stop0 = FX.stop_total
 	row = { touch = -1.0, near = INF, near_t = -1.0, dmg = -1.0, gap = INF, shake = 0.0, knock0 = _knocks(), blocked = 0.0, free = 0.0, prev_tip = Vector3.INF, cd_max = 0.0, fr = [], slammed = false }
 
 func _knocks() -> int:
@@ -202,6 +247,8 @@ func _finish(p, c: Dictionary) -> void:
 		("%.0f" % (row.gap * 100.0)) if row.gap < INF else "-",
 		lag, snd if snd != "" else "-", (FX.stop_total - stop0) * 1000.0, row.shake, _knocks() - int(row.knock0),
 		row.blocked * 1000.0, row.free * 1000.0, row.cd_max])
+	print("[w486] case %s all=%s" % [c.id, ",".join(PackedStringArray(all_heard))])
+	all_heard.clear()
 	sw_t = -1.0
 	_next()
 
