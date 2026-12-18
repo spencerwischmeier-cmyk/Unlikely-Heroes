@@ -308,6 +308,7 @@ func _play2(c: String, db: float, pitch: float, key: String) -> void:
 	if SI433P.LOG: SI433P.heard(p, key)   # shotid433 probe
 
 func at(n: String, pos: Vector3, db := 0.0, pitch_var := 0.08, gap := 0.03) -> void:
+	if W455P.LOG: W455P.hear3("at", n)   # wrench455 probe (whiff486)
 	if preload("res://scripts/level/death407/death407.gd").spread(self, n, pos, db, pitch_var, gap): return   # death407: a multi-kill's deaths each heard
 	if not _ok(n, gap): return
 	var pitch := 1.0 + randf_range(-pitch_var, pitch_var)

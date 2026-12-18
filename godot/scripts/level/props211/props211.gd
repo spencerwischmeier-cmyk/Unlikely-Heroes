@@ -24,6 +24,7 @@ extends Node
 ## Only existing reactions (the systems' own kick / hit / pop / ring / dip), sounds and FX. No new props.
 ## `--no-props211` turns it all off; `--no-props211-melee|bump|walls|tails` one at a time; `--props211-log` prints counts.
 const RUN_MIN := 6.0
+const W486 := preload("res://scripts/level/whiff486/whiff486.gd")   # whiff486: the finisher doesn't clang on a whiff
 const STAND := ["drum", "sheet", "vend"]
 static func a(f: String) -> bool: return OS.get_cmdline_user_args().has(f)
 var do_melee := not a("--no-props211-melee")
@@ -57,6 +58,7 @@ func _process(_dt: float) -> void:
 		var mh: float = float(pl.get("melee_hit")) if pl.get("melee_hit") != null else 0.0
 		if _mh_prev > 0.0 and mh <= 0.0 and int(pl.get("slam")) == 0: _swing(pl, sys)
 		_mh_prev = mh
+		W486.tick(self)   # whiff486
 	if do_bump: _bump(pl, sys)
 	if do_tails: _tails(sys, get_process_delta_time())
 	if do_walls:
@@ -128,6 +130,7 @@ func _swing(pl, sys: Array) -> void:
 			if l > reach or absf(dy) > 1.8: continue
 			if not (fin or l < 0.8 or d.normalized().dot(facing) > -0.1): continue
 			var dir := (facing * 0.6 + (d.normalized() if l > 0.05 else facing) * 0.4).normalized()
+			if W486.defer(fin, R, it, dir, power, c, l, l > 0.05 and d.normalized().dot(facing) > -0.1): continue   # whiff486: a finisher's all-round pokes wait for a hit
 			if _poke(R, it, dir, power, c, true): stats.melee += 1
 
 ## one reaction through the prop's own system; false when it was busy (cool-down) or can't react now
