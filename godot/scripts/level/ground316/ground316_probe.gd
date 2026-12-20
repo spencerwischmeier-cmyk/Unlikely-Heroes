@@ -7,6 +7,7 @@ extends Node
 ## skipping the piece's own meshes). Per ray: the gap from the piece's base to the first upward-facing surface (negative:
 ## the surface is above the base, the piece is sunk), or "in" when the ray starts inside something.
 ## Writes <prefix>.tsv (one row per piece with a finding, plus a summary per area) and quits.
+## Env361* / Env396* wall dressing is scenery only, not judged (small490; `--ground316-env` judges it too).
 ## `--ground316-all` writes every piece, not only findings. `--ground316-fixlog` (with the fix on) is for the after run.
 var out := ""
 var all := false
@@ -67,11 +68,13 @@ func _run() -> void:
 			for i in cnt:
 				var x := (g as Node3D).global_transform * mm.get_instance_transform(i)
 				var key := "%d#%d" % [g.get_instance_id(), i]
+				if _env(g): _add_obs(g, mm.mesh, x, i, "env:" + key); continue    # small490: scenery, not judged
 				_add_obs(g, mm.mesh, x, i, key)
 				var ab := x * mm.mesh.get_aabb()
 				groups[key] = { root = g, inst = i, ab = ab, n = 1 }
 	for e in meshes:
 		var mi: MeshInstance3D = e[0]
+		if _env(mi): _add_obs(mi, mi.mesh, mi.global_transform, -1, "env:%d" % mi.get_instance_id()); continue   # small490
 		var root: Node3D = mi
 		var p := mi.get_parent()
 		for k in 12:
@@ -111,7 +114,7 @@ func _run() -> void:
 		(c.names as Dictionary)[_path(g.root).get_slice("/", 0) + "/" + _path(g.root).get_slice("/", 1)] = true
 		var v := (g.ab as AABB).size.x * (g.ab as AABB).size.z + (g.ab as AABB).size.y * 0.01
 		if v > c.vol: c.root = g.root; c.inst = g.inst; c.vol = v
-	for o in obs: o[5] = _find(parent, o[5])
+	for o in obs: if parent.has(o[5]): o[5] = _find(parent, o[5])
 	print("[ground316] %d obstacles, %d pieces, %d clusters, %d cells (%d ms)" % [obs.size(), groups.size(), clusters.size(), cells.size(), Time.get_ticks_msec() - t0])
 	get_viewport().disable_3d = true
 	var pl: Node3D = Game.player
@@ -335,6 +338,20 @@ func _pickup_nodes(L: Node) -> Dictionary:
 			var nd = sp.get("node", sp.get("n"))
 			if nd is Node and is_instance_valid(nd): d[nd] = true
 	return d
+
+## small490 (health487 issue 9): env361 / env396 wall dressing (brackets, sills, awnings of about 0.12 m, put on a
+## wall face by their own checks, nothing more than 0.45 m off it) is not judged: it stays in as scenery that other
+## pieces may rest on, but is no piece of its own and joins no cluster. `--ground316-env` judges it as before.
+var _env_on := not OS.get_cmdline_user_args().has("--ground316-env")
+func _env(n: Node) -> bool:
+	if not _env_on: return false
+	var p := n
+	for i in 16:
+		if p == null or p == Game.level: return false
+		var nm := String(p.name)
+		if nm.begins_with("Env361") or nm.begins_with("Env396"): return true
+		p = p.get_parent()
+	return false
 
 func _skip(n: Node) -> bool:
 	if n is GPUParticles3D or n is CPUParticles3D or n is Label3D or n is Decal: return true

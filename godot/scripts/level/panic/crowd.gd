@@ -25,6 +25,7 @@ const P209 := preload("res://scripts/level/panic209/panic209.gd")   # panic209: 
 const D364 := preload("res://scripts/level/danger364/danger364.gd")   # danger364: reactions to danger
 const U371 := preload("res://scripts/level/use371/use371.gd")   # use371: calm people use the props round them
 const F360 := preload("res://scripts/level/farlife360/farlife360.gd")   # farlife360: walkers step round standers
+const S490 := preload("res://scripts/level/small490/small490.gd")
 const C488 := preload("res://scripts/level/crowd488/crowd488.gd")   # crowd488: shoves keep off the props by edge cells
 var d105: Dictionary = {}
 var _d105_t := 0.0
@@ -371,6 +372,7 @@ func _play(p: Dictionary, clip: String, blend := 0.25, speed := 1.0) -> void:
 	if p.has("sl") and not clip.begins_with("sl/") and U371.SL().keep(p): return     # sitlean373: stays seated / leaning
 	p.anim = clip
 	var c := clip if p.ap.has_animation(clip) else "idle"
+	if S490.defer(p, c, blend): return      # small490: the same canned clip started by many at once ripples
 	if p.ap.has_animation(c): p.ap.play(c, blend); preload("res://scripts/level/repeat271/repeat271.gd").phase(p.ap, c)   # repeat271: not in step with the others
 
 func _react(p: Dictionary, what: String, dur: float) -> void:
@@ -493,6 +495,7 @@ func _lod(p: Dictionary, d: float, dt: float) -> void:
 			p.ap.advance(p.adt); p.adt = 0.0
 
 func _step(p: Dictionary, dt: float, pp: Vector3) -> void:
+	if p.has("s490"): S490.tick(p, dt)
 	if p.state == "gone":
 		p.t -= dt
 		if p.t <= 0.0: _respawn(p, pp)
