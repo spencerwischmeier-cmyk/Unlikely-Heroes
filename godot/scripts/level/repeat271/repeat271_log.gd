@@ -31,6 +31,12 @@ var _anims: Array = []
 var _anim_scan := 99.0
 var _anim_t := 0.0
 var _anim_clip := {}   # ap id -> clip
+## small490: `--repeat271-seen` logs only the clip starts the logger saw happen: a person who was not in range (or not
+## shown) at the last pass is taken in silently, so a camera that jumps or runs into a crowd doesn't log everyone's
+## clip at once as a start together (health487's "3+ start the same clip together" at roam hops and zone arrivals)
+var _seen_only := OS.get_cmdline_user_args().has("--repeat271-seen")
+var _in_range := {}    # ap id -> true: in range at the last pass
+var _in_now := {}
 var _sync_last := {}   # clip -> t of last sync row
 var _dodger_hooked := false
 var _flush_t := 0.0
@@ -164,6 +170,7 @@ func _anim(dt: float) -> void:
 	if cam == null: return
 	var cp := cam.global_position
 	var by_clip := {}
+	_in_now = {}
 	for ap in _anims:
 		if not is_instance_valid(ap) or not ap.is_inside_tree(): continue
 		var host = ap.get_parent()
@@ -172,6 +179,7 @@ func _anim(dt: float) -> void:
 		if hp.distance_to(cp) > NEAR: continue
 		var clip := String(ap.current_animation)
 		var id: int = ap.get_instance_id()
+		_in_now[id] = true
 		if clip == "" or not ap.is_playing(): _anim_clip.erase(id); continue
 		var base := clip.get_slice("/", clip.get_slice_count("/") - 1).to_lower()
 		var canned := false
@@ -179,10 +187,11 @@ func _anim(dt: float) -> void:
 		if not canned: _anim_clip.erase(id); continue
 		if _anim_clip.get(id, "") != clip:
 			_anim_clip[id] = clip
-			_row("anim", base, host.name, hp)
+			if not _seen_only or _in_range.has(id): _row("anim", base, host.name, hp)
 		if not cam.is_position_in_frustum(hp): continue
 		var ln: float = maxf(0.01, ap.current_animation_length)
 		(by_clip.get_or_add(base, []) as Array).append([fposmod(ap.current_animation_position, ln), ln, hp])
+	_in_range = _in_now
 	for clip in by_clip:
 		var arr: Array = by_clip[clip]
 		if arr.size() < 3: continue
