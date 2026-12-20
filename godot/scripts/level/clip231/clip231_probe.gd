@@ -253,7 +253,26 @@ func _process(dt: float) -> void:
 		_sample()
 	if t >= secs: _report(); get_tree().quit()
 
+## (left492, `--clip231-revisit`) each tour stop counts on its own and the drawn meshes are taken again before it,
+## so a prop that crowd488 moved during one stop is where it now is at the next (`--clip231-tour=docks,docks`)
+var revisit := OS.get_cmdline_user_args().has("--clip231-revisit")
+var _visit_n := {}
+func _visit_end() -> void:
+	if tour_i >= 0 and tour_i < tour.size():
+		var rows: Array = []
+		for k in cells:
+			var d: int = int(cells[k].n) - int(_visit_n.get(k, 0))
+			if d > 0: rows.append([d, k])
+		rows.sort_custom(func(a, b): return a[0] > b[0])
+		print("[clip231] visit %d (%s): %s" % [tour_i, tour[tour_i], ", ".join(rows.slice(0, 8).map(func(r): return "%s %d" % [r[1], r[0]]))])
+	for k in cells: _visit_n[k] = int(cells[k].n)
+	for b in vbodies: PhysicsServer3D.free_rid(b)
+	vbodies.clear(); vnames.clear()
+	if vspace.is_valid(): PhysicsServer3D.free_rid(vspace)
+	_build_visual()
+
 func _next_spot() -> void:
+	if revisit and tour_i >= 0: _visit_end()
 	tour_i += 1; tour_t = 0.0; last_pos.clear()
 	if tour_i >= tour.size(): _report(); get_tree().quit(); return
 	var L = Game.level

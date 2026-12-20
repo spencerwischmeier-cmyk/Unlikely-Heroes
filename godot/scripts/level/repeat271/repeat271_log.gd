@@ -188,26 +188,38 @@ func _anim(dt: float) -> void:
 		if not canned: _anim_clip.erase(id); continue
 		if _anim_clip.get(id, "") != clip:
 			_anim_clip[id] = clip
-			if not _seen_only or _in_range.has(id): _row("anim", base, host.name, hp)
+			if not _seen_only or _in_range.has(id): _row("anim", base, host.name, hp, _owner_of(ap) if _owner_on else "")
 		if not cam.is_position_in_frustum(hp): continue
 		var ln: float = maxf(0.01, ap.current_animation_length)
-		(by_clip.get_or_add(base, []) as Array).append([fposmod(ap.current_animation_position, ln), ln, hp])
+		(by_clip.get_or_add(base, []) as Array).append([fposmod(ap.current_animation_position, ln), ln, hp, _owner_of(ap) if _owner_on else ""])
 	_in_range = _in_now
 	for clip in by_clip:
 		var arr: Array = by_clip[clip]
 		if arr.size() < 3: continue
 		var best := 0
 		var best_p := Vector3.ZERO
+		var best_o := ""
 		for a in arr:
 			var n := 0
+			var os_: Array = []
 			for b in arr:
 				var dd := absf(float(a[0]) - float(b[0]))
 				dd = minf(dd, float(a[1]) - dd)
-				if dd <= SYNC_S: n += 1
-			if n > best: best = n; best_p = a[2]
+				if dd <= SYNC_S: n += 1; os_.append(b[3])
+			if n > best: best = n; best_p = a[2]; best_o = ",".join(os_)
 		if best >= 3 and t - float(_sync_last.get(clip, -99.0)) > 3.0:
 			_sync_last[clip] = t
-			_row("sync", clip, "", best_p, "%d of %d" % [best, arr.size()])
+			_row("sync", clip, best_o, best_p, "%d of %d" % [best, arr.size()])
+
+## (left492, `--repeat271-owner`) an anim row's last column names the script that owns the person (the first
+## ancestor with one), to tell the panic crowd from the life passes
+var _owner_on := OS.get_cmdline_user_args().has("--repeat271-owner")
+func _owner_of(n: Node) -> String:
+	var p := n.get_parent()
+	while p != null:
+		if p.get_script() != null and not String(p.get_script().resource_path).get_file().begins_with("cit"): return String(p.get_script().resource_path).get_file().get_basename()
+		p = p.get_parent()
+	return "?"
 
 func _roam(dt: float) -> void:
 	if _roam0 < 0.0 or t < _roam0 or Game.player == null: return
