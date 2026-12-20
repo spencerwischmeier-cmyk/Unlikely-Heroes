@@ -38,6 +38,7 @@ static func tick(p: Dictionary, dt: float) -> void:
 	s[2] = float(s[2]) - dt
 	if float(s[2]) > 0.0: return
 	p.erase("s490")
+	if String(p.get("anim", "")) != String(s[0]): return      # moved on to another clip meanwhile
 	var ap: AnimationPlayer = p.ap
 	if ap == null or not ap.has_animation(String(s[0])): return
 	ap.play(String(s[0]), float(s[1])); preload("res://scripts/level/repeat271/repeat271.gd").phase(ap, String(s[0]))
