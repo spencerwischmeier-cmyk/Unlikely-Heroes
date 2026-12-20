@@ -86,6 +86,7 @@ var pf_col := PackedColorArray()
 var puff_live := 0
 var puff_next := 0
 var haywire_t := 9.0
+static var T489_ON: bool = not OS.get_cmdline_user_args().has("--no-traffic489")      # traffic489 (H289, health487 #2)
 var ship_t := 1.0
 var zoom_t := 0.0
 var honk_t := 4.0
@@ -355,6 +356,7 @@ func _cars(dt: float, pp: Vector3) -> void:
 		haywire_t = rng.randf_range(9.0, 18.0)
 		var cands := []
 		for c in cars:
+			if T489_ON and preload("res://scripts/level/roam245/roam245.gd").level_done(): break      # traffic489: no crashes once the city is freed
 			if c.mode != "lane": continue
 			var dd: float = (c.pos as Vector3).distance_to(pp)
 			if dd > 50.0 and dd < 260.0 and c.pos.y > pp.y + 5.0: cands.append(c)
