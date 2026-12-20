@@ -108,7 +108,7 @@ func _process(dt: float) -> void:
 		_react_props(still)
 		stage = 2
 		if _a.has("--no-clip231-grid"): set_process(false)
-	elif stage >= 2 and stage != 4 and preload("res://scripts/level/spike294/spike294.gd").hold_build(): return   # spike294: not during a fight
+	elif stage >= 2 and stage != 4 and preload("res://scripts/level/spike294/spike294.gd").hold_build() and not preload("res://scripts/level/crowd488/crowd488.gd").ON: return   # spike294: not during a fight (crowd488: the one-off grid goes on in slices, or the plaza fight is over before it is in)
 	elif stage == 2:
 		if not _grid_ready(): return
 		if P289.ON and not _a.has("--clip231-now"): _scan_begin(); stage = 5      # perf289: the scan in slices too

@@ -25,6 +25,7 @@ const P209 := preload("res://scripts/level/panic209/panic209.gd")   # panic209: 
 const D364 := preload("res://scripts/level/danger364/danger364.gd")   # danger364: reactions to danger
 const U371 := preload("res://scripts/level/use371/use371.gd")   # use371: calm people use the props round them
 const F360 := preload("res://scripts/level/farlife360/farlife360.gd")   # farlife360: walkers step round standers
+const C488 := preload("res://scripts/level/crowd488/crowd488.gd")   # crowd488: shoves keep off the props by edge cells
 var d105: Dictionary = {}
 var _d105_t := 0.0
 var _r31 := R31.on("crowd")
@@ -280,7 +281,7 @@ func _path(ly: Dictionary, p: Vector3, to: Vector2i) -> PackedVector3Array:
 	# jitter so a crowd heading the same way doesn't walk in single file
 	for k in range(out.size() - 1):
 		var q := out[k] + Vector3(rng.randf_range(-0.35, 0.35), 0, rng.randf_range(-0.35, 0.35))
-		if _walk_at(ly, _cell(ly, q)) != 0: out[k] = q
+		if C488.jit_ok(self, ly, q): out[k] = q      # crowd488: not into edge or soft cells
 	return out
 
 # ------------------------------------------------------------------ people
@@ -659,10 +660,10 @@ func _separate(pp: Vector3) -> void:
 				if a.state != "queue": push += k
 				if b.state != "queue":
 					var nb: Vector3 = b.pos - k
-					if _walk_at(ly, _cell(ly, nb)) != 0: b.pos = nb
+					if C488.sep_ok(self, ly, nb, b.pos): b.pos = nb
 		if push != Vector3.ZERO:
 			var na: Vector3 = a.pos + push
-			if _walk_at(ly, _cell(ly, na)) != 0: a.pos = na
+			if C488.sep_ok(self, ly, na, a.pos): a.pos = na
 
 func _separate_grid(pp: Vector3) -> void:
 	const G := 0.75
@@ -713,10 +714,10 @@ func _separate_grid(pp: Vector3) -> void:
 						if a.state != "queue": push += F360.give(a, b, k)   # farlife360: a walker steps round a stander, not shoves it along
 						if b.state != "queue":
 							var nb: Vector3 = b.pos + F360.give(b, a, -k)
-							if _walk_at(ly, _cell(ly, nb)) != 0: b.pos = nb
+							if C488.sep_ok(self, ly, nb, b.pos): b.pos = nb
 		if push != Vector3.ZERO:
 			var na: Vector3 = a.pos + push
-			if _walk_at(ly, _cell(ly, na)) != 0: a.pos = na
+			if C488.sep_ok(self, ly, na, a.pos): a.pos = na
 
 ## rails31: people boarding the shuttle walk a set path (off the walk grid): just keep them out of Vesk
 func _keep_off(a: Dictionary, pp: Vector3) -> void:
