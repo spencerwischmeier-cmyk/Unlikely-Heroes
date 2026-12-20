@@ -168,7 +168,8 @@ func _start(e: Dictionary, clip: String, face: float, dur: float, kind: String, 
 		it.h77 = e.hold
 		if clip != "" and it.ap != null and it.ap.has_animation(clip) and it.clip != clip:
 			if e.prev == "": e.prev = String(it.clip)
-			it.clip = clip; it.ap.play(clip, 0.2); preload("res://scripts/level/repeat271/repeat271.gd").phase(it.ap, clip)   # repeat271
+			it.clip = clip
+			if not preload("res://scripts/level/left492/left492.gd").hold(it, it.ap, clip, 0.2): it.ap.play(clip, 0.2); preload("res://scripts/level/repeat271/repeat271.gd").phase(it.ap, clip)   # repeat271
 	if not act.has(e): act.append(e)
 
 ## the step back from a fight, kept only when there is floor there and nothing in the way

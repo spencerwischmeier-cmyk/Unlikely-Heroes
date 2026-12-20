@@ -87,6 +87,7 @@ const BODY := 0.45          # the narrow test: a body (0.4 m) and a little
 const SLICE_US := 1500
 const S447 := preload("res://scripts/level/spike447/spike447.gd")
 const U371 := preload("res://scripts/level/use371/use371.gd")
+const L492 := preload("res://scripts/level/left492/left492.gd")
 
 var _a := OS.get_cmdline_user_args()
 var log_on := _a.has("--crowd488-log")
@@ -120,6 +121,7 @@ func _ready() -> void:
 	_q.shape = b; _q.collision_mask = 0xFFFFFFFF; _q.collide_with_areas = false
 	var bn := BoxShape3D.new(); bn.size = Vector3(BODY, BAND_HI - BAND_LO, BODY)
 	_qn.shape = bn; _qn.collision_mask = 0xFFFFFFFF; _qn.collide_with_areas = false
+	if L492.ON: get_tree().node_added.connect(_l492_added)
 
 func _process(dt: float) -> void:
 	t += dt
@@ -314,6 +316,16 @@ func _keepers() -> void:
 	var ids: Array = c231.get("_cw_out") if c231.get("_cw_out") != null and not (c231.get("_cw_out") as Array).is_empty() else (c231.get("first") as Dictionary).keys()
 	var pp: Vector3 = Game.player.global_position
 	var still: Array = []      # [id, position]
+	if L492.ON and not _born.is_empty():      # left492: the people a life pass built after clip231 listed them
+		var seen := {}
+		for id in ids: seen[int(id)] = true
+		ids = ids.duplicate()
+		var keep: Array = []
+		for id in _born:
+			if _done_ids.has(id) or instance_from_id(id) == null: continue
+			keep.append(id)
+			if not seen.has(id): ids.append(id)
+		_born = keep
 	for id in ids:
 		if _done_ids.has(int(id)): continue
 		var n = instance_from_id(int(id))
@@ -359,6 +371,14 @@ func _keepers() -> void:
 	_n_props += _react(still)
 	if log_on: print("[crowd488] t %.0f: still citizens checked %d (in all %d), %d moved out of colliders, %d react props moved off them" % [t, still.size(), _n_still, _n_moved, _n_props])
 
+## left492: life43 builds a spot's people only when Vesk comes near (and frees them when he goes), so the docks
+## loiterers were never in clip231's list, made once at 8 s; every citizen made later is watched too
+var _born: Array = []      # instance ids
+func _l492_added(n: Node) -> void:
+	if t > WATCH_FOR or not is_processing():
+		get_tree().node_added.disconnect(_l492_added); return
+	if n is Node3D and String(n.scene_file_path).get_file().begins_with("cit_"): _born.append(n.get_instance_id())
+
 ## the name of the static collider round the knee or chest ball at p ("" none)
 func _in_static(space: PhysicsDirectSpaceState3D, q: PhysicsShapeQueryParameters3D, p: Vector3, sc: float) -> String:
 	for h in HS:
@@ -398,12 +418,18 @@ func _react(still: Array) -> int:
 		for it in r.items:
 			if not it.has("home") or not (it.get("node") is Node3D) or it.kind == "vend" or it.kind == "puddle": continue
 			var nd: Node3D = it.node
-			var rad := _radius(nd)
-			var h: Vector3 = it.home
+			var root: Node3D = L492.prop_root(it) if L492.ON else nd     # left492: a swing lamp is its whole post
+			var rad := _radius(root)
+			var h: Vector3 = root.global_position if root != nd else it.home
+			var bx: Array = L492.boxes(root) if L492.ON else []
 			for e in still:
 				var p: Vector3 = e[1]
 				var d := Vector2(h.x - p.x, h.z - p.z)
-				if absf(p.y - h.y) > 1.2 or d.length() > rad + 0.3: continue
+				if L492.ON:
+					var cn = instance_from_id(int(e[0]))
+					var ch: float = 1.7 * ((cn as Node3D).global_transform.basis.get_scale().y if cn is Node3D else 1.0)
+					if not L492.hits(bx, p, ch): continue
+				elif absf(p.y - h.y) > 1.2 or d.length() > rad + 0.3: continue
 				var away := d.normalized() if d.length() > 0.01 else Vector2(1, 0)
 				var to := Vector3.INF
 				for ang in [0.0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8, 2.6, -2.6, PI]:
@@ -417,8 +443,9 @@ func _react(still: Array) -> int:
 					if busy: continue
 					to = q; break
 				if to == Vector3.INF: break
-				nd.global_position += to - h
-				it.home = to
+				root.global_position += to - h
+				if root != nd: it.home = (it.home as Vector3) + (to - h)
+				else: it.home = to
 				n += 1
 				if log_on: print("[crowd488] %s %s prop %s (r %.2f) -> %s (a citizen stands at %s)" % [r.name, it.kind, h.snapped(Vector3.ONE * 0.1), rad, to.snapped(Vector3.ONE * 0.1), p.snapped(Vector3.ONE * 0.1)])
 				break
