@@ -10,6 +10,7 @@ extends Node
 ##   finds       washers / pages left in the area (and in all), whether a Ping now lays a trail (it follows the objective)
 ##   alarms      the yard's alarm work lights flashing, panic sirens / PA / crowd barks, the objective text
 ##   lines       every voice line heard while there
+## The Ping goes out at the end of the dwell and the dots are counted once its route search is done (small490).
 ## Run: Continue  `--auto-continue --save=<finished save> --roam245-probe=out`  (~2 min headless)
 ##      live      `--no-title --enemy-test=zone --story-from=yard --et-bot --et-kill --et-god --et-stay --save=X --roam245-probe=out`
 ## Prints "[roam245]" rows and a per-area summary, writes them to out, quits.
@@ -27,6 +28,7 @@ var _lines: Array = []
 var _sum: Array = []
 var _outro_end := -1.0
 var _cont := false
+var _ping_at := -1.0      # small490: when this area's Ping went out (its trail is searched on a worker thread)
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -63,6 +65,15 @@ func _process(dt: float) -> void:
 		_global()
 		_go(); return
 	if t - _at < DWELL: return
+	# small490: Ping at the end of the dwell, then wait for ping273's threaded search to lay the trail (dodger_ping's
+	# `pend` empties; it gives up by itself after 6 s) before counting dots. Counting in the frame of try_ping()
+	# always read 0 dots and so a false "no trail" (health487 issue 3).
+	var ping: Node = Game.main.get_node_or_null("DodgerPing")
+	if ping and ping.has_method("try_ping"):
+		if _ping_at < 0.0:
+			ping.set("charge", ping.get("MAX")); ping.call("try_ping"); _ping_at = t
+			return
+		if not (ping.get("pend") as Dictionary).is_empty() and t - _ping_at < 8.0: return
 	_record(AREAS[_i][0])
 	_i += 1
 	if _i >= AREAS.size(): _finish(); get_tree().quit(); return
@@ -73,7 +84,7 @@ func _go() -> void:
 	if z.is_empty(): _at = t - DWELL; return
 	var p := _floor_spot(z)
 	Game.player.global_position = p; Game.player.velocity = Vector3.ZERO
-	_at = t; _lines.clear()
+	_at = t; _lines.clear(); _ping_at = -1.0
 
 func _global() -> void:
 	var L = Game.level
@@ -157,7 +168,6 @@ func _record(a: String) -> void:
 			if nd is Node3D and is_instance_valid(nd) and (nd as Node3D).is_inside_tree() and (nd as Node3D).visible:
 				left += 1; near = minf(near, (nd as Node3D).global_position.distance_to(pp))
 	if ping and ping.has_method("try_ping"):
-		ping.set("charge", ping.get("MAX")); ping.call("try_ping")
 		dots = (ping.get("trail") as Array).filter(func(m): return is_instance_valid(m) and m.visible).size()
 	if left > 0 and near > 30.0 and dots <= 0: issues.append("ping: nothing pinned, no trail (nearest find %.0f m)" % near)
 	# lines heard
