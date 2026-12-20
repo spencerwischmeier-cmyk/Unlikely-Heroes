@@ -27,6 +27,20 @@ var _seen := {}        # player instance id -> stream it was playing
 var _pos := {}         # player instance id -> playback position last sample
 var jumps: Array = []
 var _bed_hist: Array = []
+## mix491: what made each calm jump. Per sample, the bed's sources (Music + Amb + World players, linear power) and
+## whether each one is a loop, plus the ear; a jump is put down to the camera (the ear moved more than CAM_M over
+## the second: a cut, a teleport or a fast ride), a one-shot (the biggest change is a non-looping player, a voice
+## stinger included), a voice duck (the bed without the bus Amplify duck moved 6 dB or less: voice176's duck), or a bed /
+## loop step (the biggest change is a looping player: music, an area bed, a loop3). Duplicated Ogg streams are named
+## by the loaded stream whose packets they share.
+## `--mix233-why` prints every jump with its top changes and every repeat with where it played.
+const CAM_M := 6.0
+var _src_hist: Array = []     # [{ name -> power }, ear]
+var _loop_of := {}            # name -> true when it loops
+var jump_cause := {}          # "camera" / "one-shot" / "bed" -> count
+var jump_bed := {}            # bed / loop source -> count (the biggest change of a bed jump)
+var _why := OS.get_cmdline_user_args().has("--mix233-why")
+var rep_at := {}              # name -> { "x,z" (2 m grid) -> count }
 var t := 0.0
 var _acc := 0.0
 var _done := false
@@ -45,6 +59,19 @@ func _bus_db(bus: StringName) -> float:
 	while i >= 0 and guard < 8:
 		db += AudioServer.get_bus_volume_db(i)
 		if AudioServer.is_bus_mute(i): return -200.0
+		for k in AudioServer.get_bus_effect_count(i):
+			var e := AudioServer.get_bus_effect(i, k)
+			if e is AudioEffectAmplify and AudioServer.is_bus_effect_enabled(i, k): db += (e as AudioEffectAmplify).volume_db
+		if i == 0: break
+		i = AudioServer.get_bus_index(AudioServer.get_bus_send(i)); guard += 1
+	return db
+
+## the bus chain's Amplify effects only (voice176's duck)
+func _amp_db(bus: StringName) -> float:
+	var db := 0.0
+	var i := AudioServer.get_bus_index(bus)
+	var guard := 0
+	while i >= 0 and guard < 8:
 		for k in AudioServer.get_bus_effect_count(i):
 			var e := AudioServer.get_bus_effect(i, k)
 			if e is AudioEffectAmplify and AudioServer.is_bus_effect_enabled(i, k): db += (e as AudioEffectAmplify).volume_db
@@ -72,10 +99,23 @@ func _loop_names() -> void:
 	if d and d.get("beds") is Dictionary:
 		for a in d.beds: if is_instance_valid(d.beds[a]): _rev[d.beds[a].stream] = "amb_" + str(a)
 
+var _pk := {}
+var _pk_t := -99.0
+func _pack_names() -> void:
+	_pk_t = t
+	for n in Snd.streams:
+		var v = Snd.streams[n]
+		if v is AudioStreamOggVorbis and (v as AudioStreamOggVorbis).packet_sequence != null: _pk[(v as AudioStreamOggVorbis).packet_sequence.get_instance_id()] = n
+
 func _name(p: Node, s: AudioStream) -> String:
 	if s.resource_path != "": return s.resource_path.get_file().get_basename()
 	if t - _rev_t > 5.0: _loop_names()
 	if _rev.has(s): return str(_rev[s])
+	# mix491: a duplicated Ogg keeps its packet data: name it by the loaded stream that shares it
+	if s is AudioStreamOggVorbis and (s as AudioStreamOggVorbis).packet_sequence != null:
+		var pid: int = (s as AudioStreamOggVorbis).packet_sequence.get_instance_id()
+		if t - _pk_t > 5.0: _pack_names()
+		if _pk.has(pid): return str(_pk[pid])
 	if p.get_parent() and p.get_parent().get_script(): return "?%s:%s" % [p.get_parent().get_script().resource_path.get_file().get_basename(), p.get_parent().name]
 	if p.has_meta("n"): return str(p.get_meta("n"))
 	return "?" + String(p.name)
@@ -98,6 +138,8 @@ func _sample() -> void:
 	var per := {}
 	for b in BUSES: per[b] = 0.0
 	var loud: Array = []   # [db, name, bus]
+	var bed_src := {}
+	var amp_of := {}
 	var players: Array = get_tree().root.find_children("*", "AudioStreamPlayer", true, false) + get_tree().root.find_children("*", "AudioStreamPlayer3D", true, false)
 	for p in players:
 		if not p.playing or p.stream == null: continue
@@ -117,7 +159,13 @@ func _sample() -> void:
 			starts[nm] = int(starts.get(nm, 0)) + 1
 			var grp := b + ":" + nm.rstrip("0123456789_")
 			var last: Array = _last_name.get(grp, ["", -99.0])
-			if last[0] == nm and t - float(last[1]) < REPEAT_S and b != "Voice": repeats[nm] = int(repeats.get(nm, 0)) + 1
+			if last[0] == nm and t - float(last[1]) < REPEAT_S and b != "Voice":
+				repeats[nm] = int(repeats.get(nm, 0)) + 1
+				var gp: Vector3 = (p as Node3D).global_position if p is Node3D else Vector3.INF
+				var gk := "%.0f,%.0f" % [snappedf(gp.x, 2.0), snappedf(gp.z, 2.0)] if gp != Vector3.INF else "2D"
+				var ra: Dictionary = rep_at.get_or_add(nm, {})
+				ra[gk] = int(ra.get(gk, 0)) + 1
+				if _why: print("[mix233-rep] %.2f %s at %s vol %.1f dist %.1f" % [t, nm, gk, p.volume_db, ear.distance_to(gp) if gp != Vector3.INF else 0.0])
 			_last_name[grp] = [nm, t]
 		_seen[key] = s
 		if hero: continue
@@ -134,6 +182,10 @@ func _sample() -> void:
 		if db < -80.0: continue
 		per[b] += pow(10.0, db / 10.0)
 		loud.append([db, nm, b])
+		if b == "Music" or b == "Amb" or b == "World":
+			var amp: float = float(amp_of.get_or_add(p.bus, _amp_db(p.bus)))
+			bed_src[nm] = float(bed_src.get(nm, 0.0)) + pow(10.0, (db - amp) / 10.0)   # without the duck
+			if looped: _loop_of[nm] = true
 	var mode := "fight" if fight else "calm"
 	if not acc.has(z): acc[z] = { calm = {}, fight = {} }
 	var A: Dictionary = acc[z][mode]
@@ -160,10 +212,39 @@ func _sample() -> void:
 		mask[z] = m
 	# calm jumps
 	_bed_hist.append(_db(bed))
+	_src_hist.append([bed_src, ear, Snd.talking()])
 	if _bed_hist.size() > 5: _bed_hist.pop_front()
+	if _src_hist.size() > 5: _src_hist.pop_front()
 	if not fight and _bed_hist.size() == 5 and absf(_bed_hist[4] - _bed_hist[0]) > 6.0 and not Game.input_locked:
 		jumps.append("%.1f %s %+.1f dB (%.1f -> %.1f)" % [t, z, _bed_hist[4] - _bed_hist[0], _bed_hist[0], _bed_hist[4]])
-		_bed_hist.clear()
+		_cause(z)
+		_bed_hist.clear(); _src_hist.clear()
+
+func _cause(z: String) -> void:
+	var a: Dictionary = _src_hist[0][0]; var b: Dictionary = _src_hist[_src_hist.size() - 1][0]
+	var moved: float = (_src_hist[0][1] as Vector3).distance_to(_src_hist[_src_hist.size() - 1][1])
+	var ch: Array = []
+	var talk := false
+	for h in _src_hist: if h[2]: talk = true
+	var ks := {}
+	for k in a.keys() + b.keys(): ks[k] = true
+	for k in ks:
+		var d := absf(float(b.get(k, 0.0)) - float(a.get(k, 0.0)))
+		ch.append([d, k])
+	ch.sort_custom(func(x, y): return x[0] > y[0])
+	var top: String = ch[0][1] if not ch.is_empty() else ""
+	var nd0 := 0.0; var nd1 := 0.0
+	for k in a: nd0 += float(a[k])
+	for k in b: nd1 += float(b[k])
+	var cause := "camera" if moved > CAM_M else ("voice duck" if absf(_db(nd1) - _db(nd0)) <= 6.0 else ("bed" if _loop_of.has(top) else "one-shot"))
+	jump_cause[cause] = int(jump_cause.get(cause, 0)) + 1
+	if cause == "bed": jump_bed[z + ":" + top] = int(jump_bed.get(z + ":" + top, 0)) + 1
+	if _why:
+		var bits: Array = []
+		for c in ch.slice(0, 3):
+			if float(c[0]) <= 0.0: continue
+			bits.append("%s %.1f->%.1f" % [c[1], _db(float(a.get(c[1], 0.0))), _db(float(b.get(c[1], 0.0)))])
+		print("[mix233-why] %.1f %s %s (ear moved %.1f m, no duck %+.1f dB, talk %s): %s" % [t, z, cause, moved, _db(nd1) - _db(nd0), talk, ", ".join(bits)])
 
 static func _db(p: float) -> float:
 	return 10.0 * log(maxf(p, 1e-12)) / log(10.0)
@@ -217,6 +298,12 @@ func report() -> void:
 		prev = z; pv = v
 	lines.append("[mix233] calm bed between zones: " + ", ".join(nj))
 	lines.append("[mix233] calm 1 s jumps > 6 dB: %d %s" % [jumps.size(), "; ".join(jumps.slice(0, 12))])
+	var jb := jump_bed.keys(); jb.sort_custom(func(x, y): return jump_bed[x] > jump_bed[y])
+	lines.append("[mix233] calm jumps by cause: %s; bed / loop steps by zone:source: %s" % [jump_cause, ", ".join(jb.slice(0, 12).map(func(k): return "%s %d" % [k, jump_bed[k]]))])
+	for k in rk.slice(0, 3):
+		var ra: Dictionary = rep_at.get(k, {})
+		var ks2 := ra.keys(); ks2.sort_custom(func(x, y): return ra[x] > ra[y])
+		lines.append("[mix233] repeats of %s by place (2 m): %s" % [k, ", ".join(ks2.slice(0, 8).map(func(q): return "%s %d" % [q, ra[q]]))])
 	for l in lines: print(l)
 	if out != "":
 		var f := FileAccess.open(out, FileAccess.WRITE)
