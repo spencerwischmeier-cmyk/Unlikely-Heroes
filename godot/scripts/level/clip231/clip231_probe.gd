@@ -16,6 +16,8 @@ extends Node
 ## Also counts "moving" hits (the agent moved since the last sample) apart from standing ones.
 
 const SAMPLE := 0.5
+var _why := OS.get_cmdline_user_args().has("--clip231-why")   # crowd488: name the crowd state of each citizen hit
+var _why_seen := {}
 const TOUR_S := 45.0
 const R := 0.2
 var secs := 600.0
@@ -33,6 +35,7 @@ var tour_t := 0.0
 var last_pos := {}        # agent id -> Vector3
 var hits := {}            # "kind|what" -> count
 var samples := {}         # kind -> count
+var area_samples := {}    # crowd488: area -> citizen samples (to read the per-area hits against)
 var cells := {}           # "area|x,z" -> { n, kinds: {}, what: {} }
 var done := false
 var self_test_pts: Array = []
@@ -287,15 +290,20 @@ func _sample() -> void:
 	var vis := PhysicsServer3D.space_get_direct_state(vspace)
 	var near_v := Game.player.global_position if Game.player else Vector3.ZERO
 	var pts: Array = []   # for agent-vs-agent
+	var sl_ids := _seated_ids()
 	for a in list:
 		var n: Node3D = a[0]
 		var kind: String = a[1]
+		if sl_ids.has(n.get_instance_id()): kind += ":seated"     # crowd488: sitting on a bench / leaning on a rail (sitlean373) touches it by design
 		var p := n.global_position
 		if p.distance_to(near_v) > 70.0: continue          # (only where the player can see them; the crowd freezes past ~70 m)
 		var id := n.get_instance_id()
 		var moving: bool = last_pos.has(id) and (last_pos[id] as Vector3).distance_to(p) > 0.05
 		last_pos[id] = p
 		samples[kind] = int(samples.get(kind, 0)) + 1
+		if kind.begins_with("citizen"):
+			var ar := _area(p)
+			area_samples[ar] = int(area_samples.get(ar, 0)) + 1
 		var sc: float = n.global_transform.basis.get_scale().y
 		var hs: Array = [0.45, 1.05] if kind.begins_with("citizen") else ([0.0] if kind == "dodger" else [0.35, 0.7])
 		var what := ""
@@ -317,6 +325,7 @@ func _sample() -> void:
 		if what == "" and coll != "": what = coll   # (inside a collider but no visible mesh: an invisible blocker, reported apart)
 		pts.append([p, kind, id])
 		if what == "": continue
+		if _why and kind.begins_with("citizen"): _why_line(n, kind, what, p)
 		_hit(kind, what, p, moving)
 	# agents inside each other (citizens and bots; Dodger flies)
 	for i in pts.size():
@@ -326,6 +335,37 @@ func _sample() -> void:
 			var d := Vector2((a[0] as Vector3).x - (b[0] as Vector3).x, (a[0] as Vector3).z - (b[0] as Vector3).z).length()
 			if d < 0.45 and absf((a[0] as Vector3).y - (b[0] as Vector3).y) < 1.0:
 				_hit(String(a[1]), "agent:" + String(b[1]), a[0], true)
+
+## crowd488: the panic crowd's people sitting or leaning on a prop (sitlean373), by their body's instance id (this sample only)
+var _crowd_id := 0
+func _seated_ids() -> Dictionary:
+	var out := {}
+	var cr = instance_from_id(_crowd_id) if _crowd_id != 0 else null
+	if cr == null or not is_instance_valid(cr):
+		cr = preload("res://scripts/level/use371/use371.gd").find_crowd(get_tree())
+		if cr == null: return out
+		_crowd_id = (cr as Node).get_instance_id()
+	for q in cr.people:
+		if q.has("sl") and is_instance_valid(q.node):
+			for ch in (q.node as Node).get_children(): out[ch.get_instance_id()] = true
+			out[(q.node as Node).get_instance_id()] = true
+	return out
+
+## crowd488 (`--clip231-why`): one line per citizen and state: role/state/anim, whether its grid cell is walkable
+func _why_line(n: Node, kind: String, what: String, p: Vector3) -> void:
+	var cr := n.get_parent()
+	var body := n
+	while cr != null and not ("people" in cr): body = cr; cr = cr.get_parent()
+	if cr == null: return
+	for q in cr.people:
+		if q.node != body: continue
+		var ly: Dictionary = cr.layers[q.layer]
+		var w: int = cr._walk_at(ly, cr._cell(ly, q.pos))
+		var k := "%d|%s|%s" % [n.get_instance_id(), q.state, q.anim]
+		if _why_seen.has(k): return
+		_why_seen[k] = true
+		print("[clip231-why] t=%.1f %s in %s at %s role %s state %s anim %s react %s walk %d cover %s" % [t, kind, what, p.snapped(Vector3.ONE * 0.1), q.role, q.state, q.anim, q.get("react", ""), w, q.get("d364_cv", false)])
+		return
 
 func _hit(kind: String, what: String, p: Vector3, moving: bool) -> void:
 	if shot != "" and shot_t > 3.0 and not shot_busy and p.distance_to(shot_at) < 2.5: _shot_take("%s in %s at %s" % [kind, what, p])
@@ -373,6 +413,7 @@ func _report() -> void:
 		vis_k["%s %s %s" % [kind, w, String(k).get_slice("|", 2)]] = int(vis_k.get("%s %s %s" % [kind, w, String(k).get_slice("|", 2)], 0)) + int(hits[k])
 	print("[clip231] summary: ", vis_k)
 	print("[clip231] by area: ", by_area)
+	print("[clip231] citizen samples by area: ", area_samples)
 	for k in _top(hits, 18): print("[clip231] what %s %d" % [k, hits[k]])
 	var cn := {}
 	for ck in cells: cn[ck] = int(cells[ck].n)
