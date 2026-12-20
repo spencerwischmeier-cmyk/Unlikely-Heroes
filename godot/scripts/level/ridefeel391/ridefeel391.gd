@@ -124,7 +124,7 @@ class Tell extends Node:
 				want = 1.0 - float(e.hold) / TELL
 				if not r.told:
 					r.told = true
-					Snd.at("mast_relay_click", (m.body as Node3D).global_position, -10.0, 0.05, 0.2)
+					if preload("res://scripts/level/mix491/mix491.gd").heard((m.body as Node3D).global_position): Snd.at("mast_relay_click", (m.body as Node3D).global_position, -10.0, 0.05, 0.2)   # mix491: only a ride within earshot
 			if not holding: r.told = false
 			# rises with the countdown, eases off over ~0.3 s once the deck moves
 			r.k = want if want > r.k else move_toward(r.k, want, dt / 0.3)

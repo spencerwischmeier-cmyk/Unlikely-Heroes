@@ -95,6 +95,7 @@ func _process(dt: float) -> void:
 	_flush_t += dt
 	if _flush_t > 30.0: _flush_t = 0.0; _write()
 
+var _wav := OS.get_cmdline_user_args().has("--repeat271-wav")
 func _sfx(dt: float) -> void:
 	_scan_t += dt
 	if _scan_t > 2.0:
@@ -108,7 +109,7 @@ func _sfx(dt: float) -> void:
 		if bus == "Voice" or bus == "Music": continue
 		if not p.playing or p.stream == null: continue
 		var s: AudioStream = p.stream
-		if s is AudioStreamWAV: continue
+		if s is AudioStreamWAV and not _wav: continue      # (mix491: `--repeat271-wav` counts them: sndpcm412 turns some one-shots, mast_relay_click among them, into WAV)
 		var id: int = p.get_instance_id()
 		var pos: float = p.get_playback_position()
 		var prev = _seen.get(id)
