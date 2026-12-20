@@ -176,7 +176,7 @@ func _clip(p: Dictionary, c: String, speed := 1.0) -> void:
 	ap.speed_scale = speed * p.rate
 	if p.clip == c: return
 	p.clip = c
-	if ap.has_animation(c): ap.play(c, 0.25); preload("res://scripts/level/repeat271/repeat271.gd").phase(ap, c)   # repeat271
+	if ap.has_animation(c) and not preload("res://scripts/level/left492/left492.gd").hold(p, ap, c, 0.25): ap.play(c, 0.25); preload("res://scripts/level/repeat271/repeat271.gd").phase(ap, c)   # repeat271
 
 func _pick(list: Array) -> String:
 	return list[randi() % list.size()]
