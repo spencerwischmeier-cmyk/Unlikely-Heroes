@@ -4,6 +4,7 @@ extends RefCounted
 ## cam92 / cam146 can know: a parked skycar on the plaza, the market's parasols, crate walls, the junkyard's and the gangway's dressing.
 ##   covers()  cam187's director hides a unit across a big part of the picture; now also one that blocks both lines from the lens to
 ##             his head and his chest for DWELL s, however small it is in the picture (a parasol right over him is 2-3 of its 15 rays)
+##             (also the small multimeshes, one unit per piece: the sign-in kiosk by the mast hid him altogether)
 ##   units()   cam220 listed such props around the later fights only; this lists them everywhere else he can walk (one scan,
 ##             spread over frames, kept in 16 m cells; only the cells round him are handed over). Pieces with lettering are left alone.
 const C495 := preload("res://scripts/level/cam495/cam495.gd")
@@ -52,6 +53,7 @@ static func units(L: Node) -> Array:
 		for u in _cells.get(Vector2i(int(c.x) + x, int(c.z) + z), []):
 			var ok := true
 			for m in u.ms: if not is_instance_valid(m) or not (m as Node).is_inside_tree(): ok = false; break
+			for e in u.get("mm", []): if not is_instance_valid(e.n) or not (e.n as Node).is_inside_tree(): ok = false; break
 			if ok: out.append(u)
 	for u in STALLS.units:
 		if is_instance_valid(u.mm[0].n) and (u.c as Vector3).distance_to((Game.player as Node3D).global_position) < 40.0: out.append(u)
@@ -64,6 +66,7 @@ static func _scan(L: Node, id: int) -> void:
 	if isl is Dictionary:
 		for k in isl: if isl[k] is Rect2: walk.append((isl[k] as Rect2).grow(3.0))
 	var groups := {}
+	var flats: Array = []            # thin sheets: a face laid on a piece (a fallen sign's front), hidden with the piece it lies on
 	for n in L.find_children("*", "MeshInstance3D", true, false):
 		if H241.busy():
 			await H241.wait()
@@ -73,7 +76,11 @@ static func _scan(L: Node, id: int) -> void:
 		if m.mesh == null or m.skin != null or m.layers == 0 or m.has_meta(&"cam187") or m.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY: continue
 		var bx: AABB = m.global_transform * m.get_aabb()
 		var big := maxf(bx.size.x, maxf(bx.size.y, bx.size.z))
-		if big < MIN_D or big > MAX_D or bx.size.y < 0.25: continue
+		if big < MIN_D or big > MAX_D: continue
+		if bx.size.y < 0.1 and bx.get_center().y > 0.3:
+			if C220._in(walk, bx.get_center()) and not C220._in(fights, bx.get_center()) and not C220._skip(L, m) and not _keep(m): flats.append([m, bx])
+			continue
+		if bx.size.y < 0.25: continue
 		var c := bx.get_center()
 		if not C220._in(walk, c) or C220._in(fights, c) or C220._skip(L, m) or _keep(m): continue
 		var par := m.get_parent()
@@ -82,6 +89,28 @@ static func _scan(L: Node, id: int) -> void:
 		if not groups.has(key): groups[key] = { ms = [], box = bx, name = "c495:" + String(par.name if one else m.name) }
 		groups[key].ms.append(m)
 		groups[key].box = (groups[key].box as AABB).merge(bx)
+	for e in flats:
+		for k in groups:
+			if not (groups[k].box as AABB).grow(0.1).encloses(e[1]): continue
+			groups[k].ms.append(e[0])
+			break
+	# pieces drawn as a small multimesh (the mast's sign-in kiosk): one unit per instance, as cam220 has them in the fight areas
+	for n in L.find_children("*", "MultiMeshInstance3D", true, false):
+		if H241.busy():
+			await H241.wait()
+			if not is_instance_valid(L) or _level != id: return
+		if not is_instance_valid(n): continue
+		var mmi := n as MultiMeshInstance3D
+		var mm := mmi.multimesh
+		if mm == null or mm.mesh == null or mm.instance_count > 64 or mmi.layers == 0 or C220._skip(L, mmi) or _keep(mmi, false): continue
+		var ma: AABB = mm.mesh.get_aabb()
+		for i in mm.instance_count:
+			var xf: Transform3D = mm.get_instance_transform(i)
+			var g: Transform3D = mmi.global_transform * xf
+			var bx: AABB = g * ma
+			var big := maxf(bx.size.x, maxf(bx.size.y, bx.size.z))
+			if big < MIN_D or big > MAX_D or bx.size.y < 0.5 or not C220._in(walk, bx.get_center()) or C220._in(fights, bx.get_center()): continue
+			groups["%d:%d" % [mmi.get_instance_id(), i]] = { ms = [], mm = [{ n = mmi, i = i, xf = xf, g = g }], lb = [], box = bx, c = bx.get_center(), name = "c495mm:" + String(mmi.name), key = hash("%d:%d" % [mmi.get_instance_id(), i]) }
 	for k in groups:
 		var u: Dictionary = groups[k]
 		var b: AABB = u.box
@@ -98,12 +127,13 @@ static func _scan(L: Node, id: int) -> void:
 	if OS.get_cmdline_user_args().has("--cam187-log"): print("[cam495] %d loose props listed in %d cells" % [count, _cells.size()])
 
 ## a sign's board (its Label3D lettering would be left hanging in the air), a door
-static func _keep(m: Node) -> bool:
+static func _keep(m: Node, letters := true) -> bool:
 	if m.is_in_group("sign"): return true
 	var p := m.get_parent()
 	if p == null: return false
 	var nm := (String(m.name) + "/" + String(p.name)).to_lower()
 	for w in ["sign", "door", "gate", "vault", "window"]: if nm.contains(w): return true       # (a door gone from its frame is a hole in the wall)
+	if not letters: return false           # (a multimesh's parent holds a whole area's dressing: its lettering is not this piece's)
 	for c in m.get_children(): if c is Label3D: return true
 	if p.get_child_count() <= 40:
 		for c in p.get_children(): if c is Label3D: return true

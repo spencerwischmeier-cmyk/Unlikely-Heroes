@@ -24,17 +24,39 @@ func _ready() -> void:
 		for k in 200:
 			rig.yaw = deg_to_rad(v[3]); rig.pitch = deg_to_rad(v[4])
 			await get_tree().physics_frame
-		RenderingServer.render_loop_enabled = true
-		await RenderingServer.frame_post_draw
+		var draws := DisplayServer.get_name() != "headless"       # (headless: the numbers only)
+		if draws:
+			RenderingServer.render_loop_enabled = true
+			await RenderingServer.frame_post_draw
 		var c: Vector3 = rig.camera.global_position
 		var hid: Array = []
 		var d: Node = Game.level.get_node_or_null("Cam187")
 		if d: for k in d.hid: hid.append(String(d.hid[k].u.name) + str((d.hid[k].u.box as AABB).get_center().snapped(Vector3.ONE * 0.1)))
 		print("[c495s] %d at %s boom %.2f lens %s hidden %s" % [i, s, rig._boom_len, c.snapped(Vector3.ONE * 0.01), hid])
-		get_viewport().get_texture().get_image().save_jpg("%s/%s_%d.jpg" % [dir, _arg("--cam495-shots-tag", "s"), i], 0.88)
+		if d and OS.get_cmdline_user_args().has("--cam495-shots-cost"):
+			var t0 := Time.get_ticks_usec()
+			for k in 200: d._process(0.0)
+			print("[c495s]    lens-cover director %.0f us a frame, %d units" % [(Time.get_ticks_usec() - t0) / 200.0, d._units.size()])
+		if rig._boom_len < 2.0:          # what stands behind him
+			var from: Vector3 = pl.global_position + Vector3(0, 1.5, 0)
+			var sq := PhysicsShapeQueryParameters3D.new(); var sp := SphereShape3D.new(); sp.radius = 0.2
+			sq.shape = sp; sq.collision_mask = 1; sq.exclude = [(pl as CollisionObject3D).get_rid()]
+			var seen := {}
+			for k in 10:
+				sq.transform = Transform3D(Basis(), from + rig.pitch_node.global_basis.z * 0.25 * k)
+				for r in pl.get_world_3d().direct_space_state.intersect_shape(sq, 6):
+					if seen.has(r.collider): continue
+					seen[r.collider] = true
+					print("[c495s]    behind %.2f m: %s/%s ex %s %s" % [0.25 * k, r.collider.get_parent().name, r.collider.name, rig._ex.has(r.rid), preload("res://scripts/level/cam444/cam444.gd")._shape_boxes(r.collider) if r.collider is StaticBody3D else "-"])
+		if draws: get_viewport().get_texture().get_image().save_jpg("%s/%s_%d.jpg" % [dir, _arg("--cam495-shots-tag", "s"), i], 0.88)
 		RenderingServer.render_loop_enabled = false
 		if OS.get_cmdline_user_args().has("--cam495-shots-what"):          # what is still drawn between the lens and him
 			var ax: Vector3 = pl.global_position + Vector3(0, 1.0, 0)
+			for u in d.get("_units"):          # which lens-cover units are in that line
+				var ub: AABB = u.box
+				var key: int = d._key(u) if d.has_method("_key") else 0
+				if ub.intersects_segment(c, ax) != null: print("[c495s]    unit %s %s %s covers %s stands %s" % [u.name, ub.get_center().snapped(Vector3.ONE * 0.1), ub.size.snapped(Vector3.ONE * 0.1), d._ray_unit(u, c, (ax - c).normalized(), ax.distance_to(c)), key])
+			for k in Game.level.islands: if Game.level.islands[k] is Rect2 and (Game.level.islands[k] as Rect2).grow(6.0).has_point(Vector2(ax.x, ax.z)): print("[c495s]    island ", k, " ", Game.level.islands[k])
 			for n in Game.level.find_children("*", "GeometryInstance3D", true, false):
 				if n.layers == 0 or not n.is_visible_in_tree(): continue
 				var bs: Array = []
