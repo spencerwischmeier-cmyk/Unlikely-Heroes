@@ -42,6 +42,32 @@ static func run(tree: SceneTree, statics: Dictionary, skip: Node, tag: String) -
 	for e in stale.slice(0, 30): print("[soak495]   freed values %d of %d  %s" % e)
 	_rows = {}
 
+## `--soak495-where`: the script line that last took a body out of the tree (or put it in), for the orphan list
+static var _rem := {}
+static func removed(n: Node) -> void:
+	if n is StaticBody3D: _rem[n.get_instance_id()] = "removed by " + _line()
+static func added(n: Node) -> void:
+	if n is StaticBody3D: _rem.erase(n.get_instance_id())
+static func _line() -> String:
+	for b in Engine.capture_script_backtraces():
+		for i in range(b.get_frame_count()):
+			if not b.get_frame_file(i).contains("soak495"): return "%s:%d %s" % [b.get_frame_file(i).get_file(), b.get_frame_line(i), b.get_frame_function(i)]
+	return "the engine"
+
+## orphan nodes that are roots (what holds the rest), grouped: class, name, script, children under it
+static func orphans(tag: String) -> void:
+	var g := {}
+	for id in Node.get_orphan_node_ids():
+		var o := instance_from_id(id) as Node
+		if o == null or o.get_parent() != null: continue
+		var s: Script = o.get_script()
+		var kid: Node = o.get_child(0) if o.get_child_count() > 0 else null
+		var k := "%s '%s' %s children %d (all %d) first %s" % [o.get_class(), "" if String(o.name).begins_with("@") else String(o.name), s.resource_path.get_file() if s else "-", o.get_child_count(), o.find_children("*", "", true, false).size(), "%s '%s'" % [kid.get_class(), "" if String(kid.name).begins_with("@") else String(kid.name)] if kid else "-"]
+		if o is Node3D and OS.get_cmdline_user_args().has("--soak495-where"): k += " at %s %s" % [str((o as Node3D).position.snapped(Vector3.ONE * 0.1)), _rem.get(id, "never in the tree")]
+		g[k] = int(g.get(k, 0)) + 1
+	print("[soak495] orphan roots %s:" % tag)
+	for k in g: print("[soak495]   %d x %s" % [g[k], k])
+
 static func _names(n: Node, s: Script) -> Array:
 	var key := s.get_instance_id()
 	if not _props.has(key):

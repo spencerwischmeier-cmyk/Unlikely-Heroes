@@ -44,6 +44,7 @@ var reload_only := false
 var _quits := Vector2.ZERO   # soak495: random gap between quits
 var _rng := RandomNumberGenerator.new()
 var _wall := 0
+var _orph := 1
 var _busy := false           # soak495: a quit is under way (seams340 fades first, the reload is a few frames later)
 var _statics := {}          # script path -> static var names (read from the source)
 var _snaps: Array = []      # container sizes before each reload
@@ -60,6 +61,7 @@ func _ready() -> void:
 		if a.begins_with("--soak495-seed="): _rng.seed = int(a.get_slice("=", 1))
 	if _quits != Vector2.ZERO: CONTINUE_EVERY = _rng.randf_range(_quits.x, _quits.y)
 	_statics = _static_names()
+	if _a.has("--soak495-where"): get_tree().node_removed.connect(Census.removed); get_tree().node_added.connect(Census.added)
 	print("[soak258] start: %.0f game minutes, drive %s" % [minutes, drive])
 
 func _process(dt: float) -> void:
@@ -182,6 +184,8 @@ func _sample() -> void:
 		reloads = _reloads, deaths = _deaths, fights = _fights }
 	frames = 0; frame_ms = 0.0
 	rows.append(row)
+	if row.orphans != _orph and t > 0.0: Census.orphans("at %.0f s" % t)     # soak495: who they are, each time the count changes
+	_orph = row.orphans
 	print("[soak258] %5.1f min  obj %d  res %d  nodes %d  orphans %d  mem %.0f MB  proc %.2f ms  audio %d (%d on)  particles %d (%d on)  timers %d  tweens %d  reloads %d deaths %d fights %d" % [t / 60.0, row.objects, row.resources, row.nodes, row.orphans, row.mem_mb, row.frame_ms, audio, playing, parts, emitting, timers, row.tweens, _reloads, _deaths, _fights])
 	if base_kinds.is_empty() and t >= 120.0: base_kinds = kinds
 	last_kinds = kinds

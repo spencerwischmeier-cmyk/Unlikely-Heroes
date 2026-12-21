@@ -26,6 +26,7 @@ var fixed := 0
 var skipped_depot: Array = []
 var _made: Array = []
 var done := false
+const S495 := preload("res://scripts/level/soak495/soak495.gd")
 var _old: Array = []
 
 func _ready() -> void:
@@ -60,6 +61,12 @@ func _apply() -> void:
 	if a("--walk154-log"): print("[walk154] %d crate piles got bodies (%d tops), %d left in the Depot, %.1f ms" % [fixed, tops.size(), skipped_depot.size(), (Time.get_ticks_usec() - t0) / 1000.0])
 	for o in _old: if is_instance_valid(o.body) and o.body.get_parent() == null: o.body.queue_free()
 	done = true
+
+## soak495: the plain boxes taken off the piles wait out of the tree until the last check (12 s); a Quit to Title before
+## that left them behind for the rest of the session (about 25 bodies a quit)
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and S495.ON:
+		for o in _old: if is_instance_valid(o.body) and (o.body as Node).get_parent() == null: (o.body as Node).free()
 
 func _skip(root: Node3D, holder: Node3D, L: Node) -> bool:
 	var p: Node = root
