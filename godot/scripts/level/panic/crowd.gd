@@ -26,7 +26,8 @@ const D364 := preload("res://scripts/level/danger364/danger364.gd")   # danger36
 const U371 := preload("res://scripts/level/use371/use371.gd")   # use371: calm people use the props round them
 const F360 := preload("res://scripts/level/farlife360/farlife360.gd")   # farlife360: walkers step round standers
 const S490 := preload("res://scripts/level/small490/small490.gd")
-const C488 := preload("res://scripts/level/crowd488/crowd488.gd")   # crowd488: shoves keep off the props by edge cells
+const C488 := preload("res://scripts/level/crowd488/crowd488.gd")
+const SF493 := preload("res://scripts/level/sitfight493/sitfight493.gd")   # sitfight493: sitters get up before the fight reactions take them   # crowd488: shoves keep off the props by edge cells
 var d105: Dictionary = {}
 var _d105_t := 0.0
 var _r31 := R31.on("crowd")
@@ -369,7 +370,7 @@ func _play(p: Dictionary, clip: String, blend := 0.25, speed := 1.0) -> void:
 	if p.ap == null: return
 	p.ap.speed_scale = speed * p.rate
 	if p.anim == clip: return
-	if p.has("sl") and not clip.begins_with("sl/") and U371.SL().keep(p): return     # sitlean373: stays seated / leaning
+	if p.has("sl") and not clip.begins_with("sl/") and (U371.SL().keep(p) or SF493.keep_up(p)): return     # sitlean373: stays seated / leaning (sitfight493: or is getting up)
 	p.anim = clip
 	var c := clip if p.ap.has_animation(clip) else "idle"
 	if S490.defer(p, c, blend): return      # small490: the same canned clip started by many at once ripples
@@ -515,7 +516,8 @@ func _step(p: Dictionary, dt: float, pp: Vector3) -> void:
 		return
 	# threats: a bot close by makes people duck and run (queuers just flinch)
 	p.threat_t -= dt
-	if p.threat_t <= 0.0:
+	var up493: bool = p.has("sl") and SF493.hold(self, p)   # sitfight493: off the seat first
+	if p.threat_t <= 0.0 and not up493:
 		p.threat_t = 0.35
 		var near := Vector3.ZERO; var nd := 8.0
 		for b in bots:
@@ -531,7 +533,7 @@ func _step(p: Dictionary, dt: float, pp: Vector3) -> void:
 				if rng.randf() < 0.5: _scream(p)
 		elif p.flee_from != Vector3.ZERO and p.flee_from.distance_to(p.pos) > 16.0:
 			p.flee_from = Vector3.ZERO
-	if not d105.is_empty(): D105.step(self, p)
+	if not d105.is_empty() and not up493: D105.step(self, p)
 	match p.state:
 		"react", "cower":
 			p.t -= dt

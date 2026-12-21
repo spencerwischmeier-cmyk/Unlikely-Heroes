@@ -280,6 +280,7 @@ static func stand(p: Dictionary, quick: bool) -> bool:
 	if inst == null or not p.has("sl"): return false
 	var sl: Dictionary = p.sl
 	if sl.ph == "out": return true
+	if sl.ph == "pop" and preload("res://scripts/level/sitfight493/sitfight493.gd").ON: return false   # sitfight493: let the 0.25 s slide finish (clearing it here dropped the body back in one frame, up to 0.85 m)
 	if sl.ph == "turn" or sl.ph == "pop": clear(p); return false      # still on their feet
 	inst._out(p, quick)
 	return true
