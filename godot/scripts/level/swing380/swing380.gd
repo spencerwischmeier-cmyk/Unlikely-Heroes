@@ -44,6 +44,7 @@ static func ride(p: CharacterBody3D, at: Vector3, k: float) -> Vector3:
 	var lift := maxf(want, was - LIFT_EASE * p.get_physics_process_delta_time())
 	lift = clampf(lift, 0.0, LIFT_MAX * clampf((K_GONE - k) / 0.25, 0.0, 1.0))   # always gone by K_GONE: the release (k 0.8) is never moved
 	if lift != was: p.set_meta(&"s380_lift", lift)
+	preload("res://scripts/level/swingcam493/swingcam493.gd").eased(p, was, lift)   # swingcam493: a lift step eases on screen (`--no-swingcam493`)
 	return at + Vector3(0, lift, 0)
 
 ## the rope's hand end: the drawn body's hand (the body is drawn at vis_off while a snap eases out), not the logical one
