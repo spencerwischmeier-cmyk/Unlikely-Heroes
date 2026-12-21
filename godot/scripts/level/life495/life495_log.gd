@@ -24,6 +24,7 @@ var secs := 90.0
 var tag := "run"
 var tour: Array = ["pz_busker", "tp_steamer", "docks_plaza", "tp_koi"]
 var rows: PackedStringArray = []
+var roles := {}                 # life495 role -> samples / samples touching a collider (knee or chest ball)
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -53,6 +54,19 @@ func _run() -> void:
 		if pn and pn.has_method("_calm"): pn._calm()
 	var lib = Game.main.get_node_or_null("Liberation") if Game.main else null
 	var pl = Game.player
+	if OS.get_cmdline_user_args().has("--life495-follow"):
+		# (alongside another tool that moves Vesk, e.g. clip231's tour): sample wherever he is
+		var byf := {}
+		var tf := 0.0
+		while tf < secs:
+			if not await _wait(0.5): return
+			tf += 0.5
+			_sample(byf, pl.global_position, lib)
+			if int(tf * 2.0) % 120 == 0: print("[life495-log] follow %.0f s clip by role %s" % [tf, str(roles)])
+		for a in byf: _row("follow", a, byf[a], [0, 0, 0, 0])
+		_write()
+		print("[life495-log] clip by role %s" % str(roles))
+		return
 	for sp in tour:
 		if not Game.level.debug_spots.has(sp): print("[life495-log] no spot ", sp); continue
 		var s: Array = Game.level.debug_spots[sp]
@@ -78,6 +92,7 @@ func _run() -> void:
 		_write()
 		print("[life495-log] %s done %s" % [sp, str(tot)])
 	_write()
+	print("[life495-log] clip by role %s" % str(roles))
 	print("[life495-log] done, %d rows -> %s" % [rows.size() - 1, out])
 	get_tree().quit()
 
@@ -112,7 +127,17 @@ func _sample(by: Dictionary, pp: Vector3, lib) -> void:
 			# life495's people (chatting, greeting, served, carrying): a knee and a chest ball against the level's colliders
 			if l5 != null and (l5.social(p) or l5.working(p)):
 				_add(by, _area(lib, p.pos), "l495_n")
-				if _clips(p): _add(by, _area(lib, p.pos), "l495_clip")
+				var role := "cargo" if p.has("l495c") else ("serve" if p.has("l495s") else ("chat" if p.has("l495") else "greet"))
+				if role == "chat" and is_same((p.l495 as Dictionary).get("go"), p): role = "chat_walk"
+				var hit := _clips(p)
+				roles[role + "_n"] = int(roles.get(role + "_n", 0)) + 1
+				if hit and role == "cargo" and roles.size() < 60:
+					var c: Dictionary = p.l495c
+					var k := "cargo_hit %s %s %s %s" % [String(c.st), String(p.state), _hit_name, "holder" if is_same(c.holder, p) else ("by" if is_same(c.by, p) else "to")]
+					roles[k] = int(roles.get(k, 0)) + 1
+				if hit:
+					_add(by, _area(lib, p.pos), "l495_clip")
+					roles[role + "_clip"] = int(roles.get(role + "_clip", 0)) + 1
 	var chat := {}
 	for c in TLOG.chatters(get_tree()): chat[(c[0] as Node).get_instance_id()] = true
 	for n in get_tree().get_nodes_in_group("ambient_citizens"):
@@ -137,6 +162,7 @@ func _sample(by: Dictionary, pp: Vector3, lib) -> void:
 			_add(by, _area(lib, g.at), "work")
 
 var _ball := SphereShape3D.new()
+var _hit_name := ""
 func _clips(p: Dictionary) -> bool:
 	_ball.radius = 0.2
 	var space := (p.node as Node3D).get_world_3d().direct_space_state
@@ -147,6 +173,7 @@ func _clips(p: Dictionary) -> bool:
 		for r in space.intersect_shape(q, 4):
 			var col: Object = r.collider
 			if col == null or col == Game.player or col is Area3D or col is CharacterBody3D or col is RigidBody3D: continue
+			_hit_name = "%s@%.2f" % [String((col as Node).name) if col is Node else "?", h]
 			return true
 	return false
 
