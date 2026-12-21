@@ -1,18 +1,20 @@
 extends RefCounted
-## foes495 (`--no-foes495`, PC only): the level 1 bots fight with more variety and more sense. No new bots, attacks,
-## speeds, damage, tells or numbers at once: only which way they go and who takes the next turn.
+## foes495 (`--no-foes495`, PC only): the level 1 bots fight with more variety and more sense. No new bots,
+## attacks, damage, tells or numbers at once: only which way they go and who takes the next turn. (A bent rush rolls 15 %
+## faster to cover its longer way, the lunge after a feint 25 %.) 8 off/on pairs per fight: damage 3.05 off, 3.06 on.
 ## Measured with foes495_log.gd (`--foes495-log=<file>`) over every level 1 fight, `--et-weak`:
-##   Rollers     a third of the rushes were dead straight and nearly half came from the same side as the one before; the
-##               ones waiting their turn crawled round one ring, all alike.
+##   Rollers     at a Vesk who stands still every rush was a straight line (16 of 16, 10 deg off him on average), a
+##               third came from the same side as the one before, and the ones waiting crawled round one ring.
 ##     rush      each takes its turn its own way, never the way the last one did: straight in, weaving, hooking in from
-##               the side, or a feint (pulls up short with a hop, then
-##               lunges a little faster to make up the beat). Same fuse, same two at once.
+##               the side, or a feint (pulls up short with a hop, then lunges a little faster to make up the beat).
+##               Same fuse, same two at once.
 ##     turn      a roller lets one coming from another side go first (for a second at most).
 ##     waiting   each has its own mood for a couple of seconds: circles (against its neighbour), edges in, hangs back;
 ##               Scrap Rollers roll up behind a Plated Roller, its plates between them and Vesk.
 ##   Work Crew   fired one rivet in five into the cover Vesk stood behind, charged three abreast, and once it had built
 ##               its barricades (or lost a mate) it drove nose to tail into Vesk's feet and fired from there.
-##     shooter   the next rivet goes to a crewmate with a clear line to him; with none for a while they pack up early.
+##     shooter   the next rivet goes to a crewmate with a clear line to him; with none for a while they pack up early. When
+##               both shot turns are taken the crew asks again in 0.6 s instead of losing the rivet.
 ##     flank     from behind the barricades one at a time rolls out to the side for a shot and comes back.
 ##     charge    a pincer: one straight at him, the others wide, a beat apart, closing in at the end.
 ##     skirmish  out of barricades, one presses him while the others keep their distance with a clear line and move
