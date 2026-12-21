@@ -65,6 +65,7 @@ class Grid extends RefCounted:
 	var mi := PackedInt32Array()    # c._work index -> mesh index
 	var tiles := {}                 # layer -> Array of tiles (or null: nothing walkable in it)
 	var across := {}                # layer -> tiles in a row
+	var row: Array = []             # the layer in hand's tiles so far
 	var jobs: Array = []            # [layer, cells Rect2i, piece indices]
 	var ji := 0
 	var k := 0
@@ -131,12 +132,12 @@ class Grid extends RefCounted:
 			var li := tiles.size()
 			var ly: Dictionary = lys[li]
 			var nx := ceili(float(ly.w) / TILE); var nz := ceili(float(ly.h) / TILE)
-			var row: Array = []
-			for z in nz:
-				for x in nx:
-					var r := Rect2i(x * TILE, z * TILE, mini(TILE, int(ly.w) - x * TILE), mini(TILE, int(ly.h) - z * TILE))
-					row.append([li, r, []] if _any(ly, r) else null)
-			tiles[li] = row; across[li] = nx
+			while row.size() < nx * nz:
+				if Time.get_ticks_usec() >= until: return false
+				var x: int = row.size() % nx; var z: int = row.size() / nx
+				var r := Rect2i(x * TILE, z * TILE, mini(TILE, int(ly.w) - x * TILE), mini(TILE, int(ly.h) - z * TILE))
+				row.append([li, r, []] if _any(ly, r) else null)
+			tiles[li] = row; across[li] = nx; row = []
 		while wi < c._work.size():
 			if wi % 16 == 0 and Time.get_ticks_usec() >= until: return false
 			var w: Array = c._work[wi]
@@ -149,15 +150,15 @@ class Grid extends RefCounted:
 			for li in c._layers_near(ab):
 				var o: Vector2 = (lys[li].rect as Rect2).position
 				var nx: int = across[li]
-				var row: Array = tiles[li]
-				if row.is_empty(): continue
+				var tl: Array = tiles[li]
+				if tl.is_empty(): continue
 				var x0 := clampi(floori((ab.position.x - o.x - 0.1) / TILE), 0, nx - 1)
 				var x1 := clampi(floori((ab.end.x - o.x + 0.1) / TILE), 0, nx - 1)
-				var z0 := clampi(floori((ab.position.z - o.y - 0.1) / TILE), 0, row.size() / nx - 1)
-				var z1 := clampi(floori((ab.end.z - o.y + 0.1) / TILE), 0, row.size() / nx - 1)
+				var z0 := clampi(floori((ab.position.z - o.y - 0.1) / TILE), 0, tl.size() / nx - 1)
+				var z1 := clampi(floori((ab.end.z - o.y + 0.1) / TILE), 0, tl.size() / nx - 1)
 				for z in range(z0, z1 + 1):
 					for x in range(x0, x1 + 1):
-						if row[z * nx + x] != null: (row[z * nx + x][2] as Array).append(wi)
+						if tl[z * nx + x] != null: (tl[z * nx + x][2] as Array).append(wi)
 			wi += 1
 		for li in lys.size():        # row by row, every other row backwards: the next tile is a neighbour
 			var nx: int = across[li]
