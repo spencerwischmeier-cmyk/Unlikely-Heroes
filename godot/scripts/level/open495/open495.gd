@@ -3,8 +3,8 @@ extends RefCounted
 ## open237_probe.gd (`--o237-on` = through the Dock Plaza). What it fixes, each where a new player loses the thread:
 ##  - FIND    Dodger called "Ooh! Something shiny nearby!" 3 s into the game, while he lies broken on the pile the player was
 ##            just told to find him on (find442's first-sighting call). It waits until he flies; the find still glints.
-##  - KICK    the very first card of the game was WALL KICK, an advanced move, over the first climb. It waits for the launch
-##            (the hint fires again at the next wall).
+##  - KICK    the very first card of the game was WALL KICK, an advanced move, over the first climb. It waits until the
+##            Dock Plaza is won, so it stays off the reveal leap too (the hint fires again at the next wall).
 ##  - CUE     the junkyard's first roller was meant to land as Dodger says "bots incoming" (first_wave_cue), but stack219
 ##            holds a fight until all talk is over, so it came 3 s later. The hold lets go when the zone's own cue line starts.
 ##  - PLAZA   "Bots! On OUR dock!" and "Clear the bots off the Dock Plaza" came 7 s before any bot. They drop in on that line.
@@ -16,12 +16,12 @@ static func on() -> bool: return not _off
 
 ## Dodger still lies on the scrap pile (or has not been launched yet)
 static func grounded() -> bool:
-	return on() and Game.story != null and Game.story.has_method("current_id") \
+	return on() and Game.story != null \
 		and Game.story.current_id() in ["junk_crash", "junkyard", "dodger_launch"]
 
 ## player._hint: this move's card is too early
 static func hint_early(key: String) -> bool:
-	return key in HINTS and grounded()
+	return key in HINTS and (grounded() or (on() and Game.story != null and Game.story.current_id() == "plaza"))
 
 ## stack219.hold: the line playing is the one zone z's first wave comes in on
 static func on_cue(z: Dictionary, cur: String) -> bool:
