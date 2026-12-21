@@ -503,7 +503,7 @@ func _run(id: String) -> void:
 		ft.tween_property(self, "fade", 1.0, 0.7); ft.tween_property(self, "bars", 1.0, 0.7)
 		while ft.is_running():
 			_overlays_only(); await _nf()
-	if Game.hud: hud_was = Game.hud.visible; Game.hud.visible = false
+	if Game.hud: hud_was = preload("res://scripts/level/fix495/fix495.gd").hud_was(Game.hud); Game.hud.visible = false   # fix495: title416's own hide doesn't count
 	if Game.player:
 		Game.player.process_mode = Node.PROCESS_MODE_DISABLED
 		Game.player.visible = false
