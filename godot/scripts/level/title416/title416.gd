@@ -34,6 +34,7 @@ static func _log(s: String) -> void:
 ## menus._start, first line: remember where the title camera is looking.
 static func press(m: Node) -> void:
 	_had = false
+	preload("res://scripts/level/fix495/fix495.gd").hold_hud(false)
 	if not ON: return
 	_busy = true   # (_start's _release_intro emits the intro's "finished" before started() runs)
 	var tc = m.get("title_cam")
@@ -127,13 +128,15 @@ static func _ui125() -> Node:
 	return null
 
 static func _hud_hide() -> void:
-	if Game.hud: Game.hud.visible = false
+	if Game.hud:
+		if Game.hud.visible: preload("res://scripts/level/fix495/fix495.gd").hold_hud(true)   # fix495
+		Game.hud.visible = false
 
 static func _hud_show() -> void:
 	if Game.hud == null: return
 	var cs: Node = Game.main.get_node_or_null("Cutscenes") if Game.main else null
 	if cs and str(cs.get("playing")) not in ["", "<null>"]: return   # (a cutscene shows it when it ends)
-	Game.hud.visible = true
+	Game.hud.visible = true; preload("res://scripts/level/fix495/fix495.gd").hold_hud(false)
 	var u := _ui125()
 	var r: CanvasItem = Game.hud.root if "root" in Game.hud and Game.hud.root is CanvasItem else null
 	if r == null: return
