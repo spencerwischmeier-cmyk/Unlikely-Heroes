@@ -9,6 +9,7 @@ extends Node
 ## One shared box mesh and material (code-built, like life43's props), no lights, no bodies.
 
 const U371 := preload("res://scripts/level/use371/use371.gd")
+const Device := preload("res://scripts/device.gd")
 const WAKE := 60.0
 const SLEEP := 85.0
 const ZONES := {"berth": 2, "pier_a": 1, "pier_d": 1, "pier_b": 1}     # crowd home -> crates
@@ -59,7 +60,9 @@ func _wake() -> void:
 	if crates.is_empty():
 		for z in crowd.zones:
 			if not ZONES.has(String(z.name)): continue
-			for k in int(ZONES[String(z.name)]):
+			var nk := int(ZONES[String(z.name)])
+			if Device.phone(): nk = 1 if String(z.name) == "berth" else 0      # phones: one crate, on the berth
+			for k in nk:
 				crates.append({zone = z, rect = z.rect, layer = int(z.layer), node = null, pos = Vector3.ZERO, cell = Vector2i(-1, -1), closed = -1, holder = null, by = null, st = "none", t = 0.0, to = null, drop = Vector3.ZERO, spot = Vector3.ZERO})
 	for c in crates:
 		var r: Rect2 = c.rect
@@ -230,9 +233,7 @@ func _receiver(c: Dictionary, p: Dictionary) -> Vector2i:
 		for q in crowd.people:
 			if is_same(q, p) or q.layer != p.layer or q.state != "react" or q.has("l495c"): continue
 			# someone standing about, or looking out over a rail (they turn round for it; not a bench sitter or a rail leaner)
-			var at_rail: bool = q.has("u371") and q.get("u371_on", false) and not q.has("sl") and U371.inst != null and String(U371.inst.spots[int(q.u371)].kind) == "rail"
-			if not at_rail and not l5.ok_person(q): continue
-			if at_rail and (not l5._calm_p(q) or q.flee_from != Vector3.ZERO or q.has("l495")): continue
+			if not l5.ok_person(q) and not l5._at_rail(q): continue
 			if float(q.t) < 0.8 or t < float(q.get("l495_kc", 0.0)) or q.anim == "cower": continue
 			if not (c.rect as Rect2).grow(3.0).has_point(Vector2(q.pos.x, q.pos.z)): continue
 			var d := Vector2(q.pos.x - p.pos.x, q.pos.z - p.pos.z).length()

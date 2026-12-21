@@ -38,7 +38,8 @@ const GREET_COOL := Vector2(14.0, 30.0)
 const GREET_MEET_P := 0.22        # a walker greeting someone standing stops to chat
 const SERVE_R := 3.4              # m from the vendor to a browser at the counter
 const SERVE_COOL := Vector2(10.0, 20.0)
-const BOT_R := 26.0               # no new starts with a live bot this near (notice195's fight radius)
+const BOT_R := 26.0
+const TICK := 0.2                 # s: a group's checks, turns of talk, heads and clips (its facing eases every frame)               # no new starts with a live bot this near (notice195's fight radius)
 
 var crowd: Node = null
 var rng := RandomNumberGenerator.new()
@@ -91,6 +92,13 @@ func _bot_near(pos: Vector3) -> bool:
 	for b in crowd.bots:
 		if (b as Vector3).distance_squared_to(pos) < BOT_R * BOT_R: return true
 	return D364.danger_at(crowd, pos) != Vector3.INF
+
+## someone looking out over a rail (use371), not a bench sitter or a rail leaner (sitlean373): free to turn round for a chat
+func _at_rail(q: Dictionary) -> bool:
+	if not q.has("u371") or not q.get("u371_on", false) or q.has("sl") or U371.inst == null: return false
+	if not _calm_p(q) or q.flee_from != Vector3.ZERO or q.has("l495") or q.has("l495c") or q.role == "evac": return false
+	var i := int(q.u371)
+	return i >= 0 and i < U371.inst.spots.size() and String(U371.inst.spots[i].kind) == "rail"
 
 ## logger: this crowd person is doing something with someone else right now
 func social(p: Dictionary) -> bool:
@@ -158,7 +166,8 @@ func _go(c: Node, p: Dictionary) -> Vector2i:
 	if g.is_empty():
 		var best: Array = []
 		for q in c.people:
-			if is_same(q, p) or q.layer != p.layer or q.state != "react" or not ok_person(q): continue
+			if is_same(q, p) or q.layer != p.layer or q.state != "react": continue
+			if not ok_person(q) and not _at_rail(q): continue
 			if t < float(q.get("l495_cd", 0.0)) or float(q.t) < 0.6 or q.anim == "cower": continue
 			var d := Vector2(q.pos.x - p.pos.x, q.pos.z - p.pos.z).length()
 			if d < MEET_R.x or d > MEET_R.y: continue
@@ -173,6 +182,7 @@ func _go(c: Node, p: Dictionary) -> Vector2i:
 				if s != Vector3.INF: spot = s; break
 			if spot != Vector3.INF:
 				g = {mem = [q], go = null, spot = Vector3.ZERO, phase = "walk", t = 0.0, spk = 0, turn = 0.0, wait_t = 0.0, waved = false, laugh = 0.0}
+				if q.has("u371"): U371._release(q)              # off the rail spot: they turn round to talk
 				q.l495 = g
 				q.t = maxf(float(q.t), WAIT_MAX + 4.0)        # stays put while they come over
 				groups.append(g)
@@ -256,7 +266,7 @@ func _member_ok(g: Dictionary, m: Dictionary) -> bool:
 
 ## out of whatever group they were in (crowd._go, or the group ending)
 func _leave(p: Dictionary) -> void:
-	p.erase("l495_last"); p.erase("l495_wave"); p.erase("l495s")
+	p.erase("l495_last"); p.erase("l495_wave"); p.erase("l495s"); p.erase("l495_to")
 	if not p.has("l495"): return
 	var g: Dictionary = p.l495
 	p.erase("l495")
@@ -300,6 +310,12 @@ func _process(dt: float) -> void:
 
 ## one group's frame. True when it is over (removed).
 func _group(g: Dictionary, dt: float, vp: Vector3) -> bool:
+	# every frame only the facing eases (toward the aim worked out below); the rest runs at TICK
+	for m in g.mem:
+		if m.has("l495_to"): _turn_y(m, float(m.l495_to), dt, 3.0 if g.phase == "chat" else 4.0)
+	g.acc = float(g.get("acc", 0.0)) + dt
+	if g.acc < TICK: return false
+	dt = g.acc; g.acc = 0.0
 	# members taken by something else leave
 	for m in g.mem.duplicate():
 		if not _member_ok(g, m):
@@ -325,7 +341,7 @@ func _group(g: Dictionary, dt: float, vp: Vector3) -> bool:
 		# the one waited for turns to them and waves as they come up
 		var a: Dictionary = g.mem[0]
 		var dv: Vector3 = w.pos - a.pos; dv.y = 0
-		if dv.length() < 7.0: _turn(a, dv, dt, 4.0)
+		if dv.length() < 7.0: a.l495_to = atan2(dv.x, dv.z)
 		if dv.length() < 3.4 and not g.waved:
 			g.waved = true; crowd._play(a, "wave"); a.l495_wave = 1.3
 		_waves(g, dt)
@@ -366,8 +382,7 @@ func _group(g: Dictionary, dt: float, vp: Vector3) -> bool:
 		var other: Dictionary = mem[g.spk % n] if not spk else mem[(i + 1) % n]
 		# face the one talking (a pair: each other; three: toward the middle, a little toward the speaker)
 		var to: Vector3 = (other.pos - m.pos) if n == 2 else ((cen - m.pos).normalized() * 0.6 + (other.pos - m.pos).normalized() * 0.4)
-		to.y = 0
-		_turn(m, to, dt, 3.0)
+		if to.x * to.x + to.z * to.z > 0.0004: m.l495_to = atan2(to.x, to.z)
 		m.t = 999.0
 		# clips: stand and talk; a listener's little laugh now and then
 		if not m.has("l495_wave"):
@@ -389,7 +404,7 @@ func _group(g: Dictionary, dt: float, vp: Vector3) -> bool:
 			if not near_v:
 				var on: Node3D = other.node
 				r.gv = true; r.gn = true; r.gw = other.pos + Vector3(0, 1.3 * on.scale.y, 0)
-				if float(r.gt) <= 0.05: r.gt = rng.randf_range(1.0, 2.5)
+				r.gt = maxf(float(r.gt), 0.5)           # (life107 keeps it until the next tick)
 	if cost: _sec[5] += Time.get_ticks_usec() - tm
 	_waves(g, dt)
 	if g.t <= 0.0:
@@ -406,6 +421,16 @@ func _waves(g: Dictionary, dt: float) -> void:
 			if m.anim == "wave": crowd._play(m, "idle", 0.35)
 
 ## ease a person's facing toward dir (crowd's p.yaw, which life107 then shows eased)
+## ease a person's facing to a yaw (see _turn)
+func _turn_y(p: Dictionary, want: float, dt: float, rate: float) -> void:
+	var y0: float = float(p.get("l495_y", p.yaw)) if p.get("l495_yf", -1) == Engine.get_process_frames() - 1 else float(p.yaw)
+	if absf(angle_difference(y0, want)) < 0.01:
+		p.yaw = want
+	else:
+		p.yaw = lerp_angle(y0, want, 1.0 - exp(-rate * dt))
+	p.l495_y = p.yaw; p.l495_yf = Engine.get_process_frames()
+	(p.node as Node3D).rotation.y = p.yaw
+
 ## (from its own last value: the crowd's react turn toward a Vesk within 9 m would otherwise pull against it every frame)
 func _turn(p: Dictionary, dir: Vector3, dt: float, rate: float) -> void:
 	if dir.length_squared() < 0.0004: return
