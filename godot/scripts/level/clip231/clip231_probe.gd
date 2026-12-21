@@ -155,6 +155,7 @@ func _build_visual() -> void:
 		if n is Node3D and _is_citizen(n): continue
 		if n.is_in_group("bots") or n == _dodger(): continue
 		if n is CollisionObject3D and not (n is StaticBody3D): continue   # moving things (props that react, crates, bodies)
+		if B493 and String(n.name).begins_with("WayBeacon"): continue   # beacon493: tested live (_beacon_in), not as a still mesh
 		for c in n.get_children(): st.append(c)
 		if not (n is GeometryInstance3D) or not (n as GeometryInstance3D).is_visible_in_tree(): continue
 		if n is GPUParticles3D or n is CPUParticles3D or n is Label3D: continue
@@ -345,6 +346,7 @@ func _sample() -> void:
 					if col is CharacterBody3D or col is RigidBody3D: continue
 					coll = "collider:" + _name(col as Node); break
 		if _bones and kind.ends_with(":seated"): _bone_test(n, world, vis, ex)
+		if B493 and what == "": what = _beacon_in(p)
 		if what == "" and coll != "": what = coll   # (inside a collider but no visible mesh: an invisible blocker, reported apart)
 		pts.append([p, kind, id])
 		if what == "": continue
@@ -519,3 +521,31 @@ func _report() -> void:
 		print("[clip231] spot %s n %d kinds %s what %s" % [ck, c.n, c.kinds, _top(c.what, 2)])
 	for b in vbodies: PhysicsServer3D.free_rid(b)
 	vbodies.clear()
+
+## beacon493 (health493 #7, "Dodger inside WayBeacon0 at the start"): the goal beacons (wayfinding.gd) move with the
+## goal and scale with Vesk's distance every frame: far from Vesk the shaft is up to 2.6x wide, next to him it is
+## faded out and hidden. The visual space is a snapshot taken before each tour stop, while Vesk was still at the
+## last stop, so it held the far, fat shaft over the junk_crash goal (-11, 2.4, 119.8), and Dodger, waiting by Vesk
+## at the start, stood "inside" it for the whole stop. The beacons now stay out of the snapshot and are tested
+## where they are drawn this frame (visible, shaft radius x scale, gem). `--no-beacon493`: the old snapshot.
+var B493 := not OS.get_cmdline_user_args().has("--no-beacon493")
+var _beacon_ids: Array = []
+func _beacon_in(p: Vector3) -> String:
+	if _beacon_ids.is_empty() and Game.main:
+		for c in Game.main.get_children(): if String(c.name).begins_with("WayBeacon"): _beacon_ids.append(c.get_instance_id())
+	for bid in _beacon_ids:
+		var root := instance_from_id(bid) as Node3D
+		if root == null or not root.is_visible_in_tree(): continue
+		var o := root.global_position
+		for c in root.get_children():
+			var m := c as MeshInstance3D
+			if m == null or not m.visible or m.mesh == null: continue
+			var sc := m.global_transform.basis.get_scale()
+			if m.mesh is CylinderMesh:
+				var cm := m.mesh as CylinderMesh
+				var y0 := m.global_position.y - cm.height * 0.5 * sc.y
+				var rad := cm.bottom_radius * maxf(sc.x, sc.z)
+				if p.y >= y0 and p.y <= y0 + cm.height * sc.y and Vector2(p.x - o.x, p.z - o.z).length() < rad: return "mesh:%s/shaft (live)" % root.name
+			elif m.mesh is SphereMesh:
+				if p.distance_to(m.global_position) < (m.mesh as SphereMesh).radius * maxf(sc.x, sc.y): return "mesh:%s/gem (live)" % root.name
+	return ""

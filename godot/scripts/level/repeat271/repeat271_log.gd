@@ -119,6 +119,7 @@ func _sfx(dt: float) -> void:
 		if prev == null and pos > 0.3: continue           # was already going when we first saw it
 		if s.get("loop") == true: continue                 # beds and held loops
 		var file := s.resource_path.get_file().get_basename()
+		if file == "": file = s.resource_name.get_basename()   # pop493: prophitch408's decoded WAV has no path, only its file's name (every variant read as the same "")
 		var key := str(p.get_meta("n", "")) if p.has_meta("n") else ""
 		if key == "":
 			var re := RegEx.create_from_string("_\\d+$")
