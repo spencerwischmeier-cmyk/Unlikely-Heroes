@@ -42,7 +42,7 @@ func _ready() -> void:
 static func _billboard(p: CPUParticles3D) -> bool:
 	var m: Material = p.material_override
 	if m == null and p.mesh != null and p.mesh.get_surface_count() > 0: m = p.mesh.surface_get_material(0)
-	return m is BaseMaterial3D and (m as BaseMaterial3D).billboard_mode == BaseMaterial3D.BILLBOARD_PARTICLES and not (m as BaseMaterial3D).billboard_keep_scale
+	return preload("res://scripts/level/keep494/keep494.gd").plain_billboard(m)   # (keep494: a material it turned keep-scale on is still ours)
 
 func _scan() -> void:
 	if L == null or not is_instance_valid(L): return
