@@ -216,6 +216,7 @@ func _process(dt: float) -> void:
 	_hit.clear()
 	var dirs_ready := false
 	for u in (P193.near_units(P238.coarse(_units, lens) if P238.ON else _units, lens, NEAR) if P193.ON else _units):   # perf193: only the units near the lens
+		if u.has("c495") and not (u.box as AABB).intersects_segment(lens, vc) and not (u.box as AABB).grow(0.6).has_point(lens): continue       # cam495: its props only matter between the lens and him, or right at the lens
 		var bx: AABB = P193.unit_box(u) if P193.ON else _box(u)
 		u.box = bx
 		if bx.size == Vector3.ZERO or not bx.grow(u.get("near", NEAR)).has_point(lens): continue

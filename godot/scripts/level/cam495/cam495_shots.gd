@@ -34,9 +34,14 @@ func _ready() -> void:
 		if d: for k in d.hid: hid.append(String(d.hid[k].u.name) + str((d.hid[k].u.box as AABB).get_center().snapped(Vector3.ONE * 0.1)))
 		print("[c495s] %d at %s boom %.2f lens %s hidden %s" % [i, s, rig._boom_len, c.snapped(Vector3.ONE * 0.01), hid])
 		if d and OS.get_cmdline_user_args().has("--cam495-shots-cost"):
-			var t0 := Time.get_ticks_usec()
-			for k in 200: d._process(0.0)
-			print("[c495s]    lens-cover director %.0f us a frame, %d units" % [(Time.get_ticks_usec() - t0) / 200.0, d._units.size()])
+			var best := INF
+			for j in 8:
+				var t0 := Time.get_ticks_usec()
+				for k in 40: d._process(0.0)
+				best = minf(best, (Time.get_ticks_usec() - t0) / 40.0)
+			var tu := Time.get_ticks_usec()
+			var nu: int = U.units(Game.level).size()
+			print("[c495s]    lens-cover director %.0f us a frame, %d units; cam495's list %d in %d us (every 2 s)" % [best, d._units.size(), nu, Time.get_ticks_usec() - tu])
 		if rig._boom_len < 2.0:          # what stands behind him
 			var from: Vector3 = pl.global_position + Vector3(0, 1.5, 0)
 			var sq := PhysicsShapeQueryParameters3D.new(); var sp := SphereShape3D.new(); sp.radius = 0.2

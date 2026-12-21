@@ -86,7 +86,7 @@ static func _scan(L: Node, id: int) -> void:
 		var par := m.get_parent()
 		var one: bool = par != L and par.get_child_count() <= 12
 		var key: int = par.get_instance_id() if one else m.get_instance_id()
-		if not groups.has(key): groups[key] = { ms = [], box = bx, name = "c495:" + String(par.name if one else m.name) }
+		if not groups.has(key): groups[key] = { ms = [], c495 = true, box = bx, name = "c495:" + String(par.name if one else m.name) }
 		groups[key].ms.append(m)
 		groups[key].box = (groups[key].box as AABB).merge(bx)
 	for e in flats:
@@ -103,6 +103,7 @@ static func _scan(L: Node, id: int) -> void:
 		var mmi := n as MultiMeshInstance3D
 		var mm := mmi.multimesh
 		if mm == null or mm.mesh == null or mm.instance_count > 64 or mmi.layers == 0 or C220._skip(L, mmi) or _keep(mmi, false): continue
+		if mm.instance_count > 1 and mm.get_instance_transform(0) == mm.get_instance_transform(1): continue       # (headless can't read them: all at the origin)
 		var ma: AABB = mm.mesh.get_aabb()
 		for i in mm.instance_count:
 			var xf: Transform3D = mm.get_instance_transform(i)
@@ -110,7 +111,7 @@ static func _scan(L: Node, id: int) -> void:
 			var bx: AABB = g * ma
 			var big := maxf(bx.size.x, maxf(bx.size.y, bx.size.z))
 			if big < MIN_D or big > MAX_D or bx.size.y < 0.5 or not C220._in(walk, bx.get_center()) or C220._in(fights, bx.get_center()): continue
-			groups["%d:%d" % [mmi.get_instance_id(), i]] = { ms = [], mm = [{ n = mmi, i = i, xf = xf, g = g }], lb = [], box = bx, c = bx.get_center(), name = "c495mm:" + String(mmi.name), key = hash("%d:%d" % [mmi.get_instance_id(), i]) }
+			groups["%d:%d" % [mmi.get_instance_id(), i]] = { ms = [], c495 = true, mm = [{ n = mmi, i = i, xf = xf, g = g }], lb = [], box = bx, c = bx.get_center(), name = "c495mm:" + String(mmi.name), key = hash("%d:%d" % [mmi.get_instance_id(), i]) }
 	for k in groups:
 		var u: Dictionary = groups[k]
 		var b: AABB = u.box

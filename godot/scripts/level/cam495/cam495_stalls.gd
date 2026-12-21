@@ -105,7 +105,7 @@ static func scan(L: Node) -> void:
 		if (g.mm as Array).size() >= 20: _take(g)
 		var bx: AABB = g.mm[0].b
 		for e in g.mm: bx = bx.merge(e.b); (e as Dictionary).erase("b")
-		var u := { ms = [], mm = g.mm, lb = [], box = bx, c = bx.get_center(), name = "c495:stall", key = hash("c495s:%d:%d" % [(g.mm[0].n as Object).get_instance_id(), g.mm[0].i]) }
+		var u := { ms = [], c495 = true, mm = g.mm, lb = [], box = bx, c = bx.get_center(), name = "c495:stall", key = hash("c495s:%d:%d" % [(g.mm[0].n as Object).get_instance_id(), g.mm[0].i]) }
 		if maxf(bx.size.x, bx.size.z) <= 0.6 and bx.size.y >= 2.0: u.thin = true
 		us.append(u)
 	units = us
