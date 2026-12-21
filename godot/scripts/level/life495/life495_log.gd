@@ -166,7 +166,7 @@ var _hit_name := ""
 func _clips(p: Dictionary) -> bool:
 	_ball.radius = 0.2
 	var space := (p.node as Node3D).get_world_3d().direct_space_state
-	var q := PhysicsShapeQueryParameters3D.new(); q.shape = _ball; q.collision_mask = 1
+	var q := PhysicsShapeQueryParameters3D.new(); q.shape = _ball; q.collision_mask = 0xFFFFFFFF
 	var sc: float = (p.node as Node3D).scale.y
 	for h in [0.45, 1.05]:
 		q.transform = Transform3D(Basis(), (p.pos as Vector3) + Vector3(0, h * sc, 0))

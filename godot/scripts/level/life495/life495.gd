@@ -255,7 +255,7 @@ func stand_ok(q: Dictionary) -> bool:
 ## a body standing at `at` touches no collider (knee and chest height, a little room round it)
 func body_clear(at: Vector3) -> bool:
 	var space := get_viewport().get_world_3d().direct_space_state
-	var q := PhysicsShapeQueryParameters3D.new(); q.shape = _ball; q.collision_mask = 1
+	var q := PhysicsShapeQueryParameters3D.new(); q.shape = _ball; q.collision_mask = 0xFFFFFFFF      # (every layer: clip231 counts invisible blockers on other layers too)
 	for h in [0.45, 1.05]:
 		q.transform = Transform3D(Basis(), at + Vector3(0, h, 0))
 		for r in space.intersect_shape(q, 4):

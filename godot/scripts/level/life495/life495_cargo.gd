@@ -121,7 +121,7 @@ func _drop_ok(li: int, cell: Vector2i, at: Vector3) -> bool:
 	if Vector2(vp.x - at.x, vp.z - at.z).length() < 1.5: return false
 	if not l5.clear_of_props(at): return false
 	var space := get_viewport().get_world_3d().direct_space_state
-	var q := PhysicsShapeQueryParameters3D.new(); q.shape = _ball; q.collision_mask = 1
+	var q := PhysicsShapeQueryParameters3D.new(); q.shape = _ball; q.collision_mask = 0xFFFFFFFF
 	q.transform = Transform3D(Basis(), at + Vector3(0, 0.62, 0))
 	return space.intersect_shape(q, 1).is_empty()
 
