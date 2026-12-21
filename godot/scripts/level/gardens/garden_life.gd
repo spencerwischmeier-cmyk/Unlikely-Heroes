@@ -254,7 +254,7 @@ func _process(dt: float) -> void:
 	# sprockets: spin, and collect when Vesk touches one
 	var pl: Node3D = Game.player
 	var pp := to_local(pl.global_position) + Vector3(0, 0.9, 0) if pl else Vector3(0, -999, 0)
-	for i in range(sprockets.size() - 1, -1, -1):
+	for i in range(-1 if preload("res://scripts/level/perf495/perf495.gd").idle(self, sprockets, "n") else sprockets.size() - 1, -1, -1):     # perf495: none in reach or on screen
 		var s: Dictionary = sprockets[i]
 		s.n.rotation.y = t * 2.5 + s.ph
 		s.n.position.y = s.pos.y + sin(t * 2.0 + s.ph) * 0.1
