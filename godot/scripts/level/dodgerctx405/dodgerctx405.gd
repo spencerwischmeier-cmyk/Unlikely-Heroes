@@ -18,12 +18,16 @@ static var stats := {}          # reason -> lines dropped
 static var ev := {}             # event -> time (s): hurt, fall, ko, kill, find, lvup, cp, resp, ride_end, call:<kind>
 static var cat_t := {}          # category -> last time one played
 static var _hooked := false
+static var _probe := Callable()      # the first of our listeners: still connected = all are
 static func now() -> float: return Time.get_ticks_msec() / 1000.0
 
 ## (the level's node: keeps the ride / level-up watch current every frame)
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	ev = {}; cat_t = {}      # (a reloaded level starts clean; the Game signals stay hooked once)
+	# soak495: reload410.drop_script_links takes these lambdas off with the old scene (this script is on a node of it), so
+	# after a Quit to Title nothing was noted here again in that session. Hook again when ours is gone
+	if _hooked and preload("res://scripts/level/soak495/soak495.gd").ON and not (_probe.is_valid() and Game.player_hurt.is_connected(_probe)): _hooked = false
 	_hook()
 
 func _process(_dt: float) -> void:
@@ -34,7 +38,8 @@ static func _hook() -> void:
 	_hooked = true
 	# (first in line: Dodger's own handlers answer these signals with a line at once, inside the same emit, so the time
 	# has to be set before they run or a fresh reaction is judged by the event before it)
-	_first(Game.player_hurt, func(_h): ev.hurt = now())
+	_probe = func(_h): ev.hurt = now()
+	_first(Game.player_hurt, _probe)
 	_first(Game.player_fell, func(): ev.fall = now())
 	_first(Game.player_downed, func(): ev.ko = now())
 	_first(Game.player_respawned, func(_p): ev.resp = now())

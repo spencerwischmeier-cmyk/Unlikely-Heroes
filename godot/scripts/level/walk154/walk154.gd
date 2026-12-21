@@ -62,7 +62,7 @@ func _apply() -> void:
 	for o in _old: if is_instance_valid(o.body) and o.body.get_parent() == null: o.body.queue_free()
 	done = true
 
-## soak495: the plain boxes taken off the piles wait out of the tree until the last check (12 s); a Quit to Title before
+## soak495: the plain boxes taken off the piles wait out of the tree until the last check (3 s); a Quit to Title before
 ## that left them behind for the rest of the session (about 25 bodies a quit)
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE and S495.ON:
