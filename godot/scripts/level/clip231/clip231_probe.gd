@@ -14,6 +14,9 @@ extends Node
 ## Vesk stands by the spot, a camera looks at it, and the frame is saved the first time an agent clips within
 ## 2.5 m of it (or after SHOT_WAIT s if none does, which the log says), then the game quits.
 ## Also counts "moving" hits (the agent moved since the last sample) apart from standing ones.
+## `--clip231-bones` (seat493): ":seated" hits are bench sitters and rail leaners by design (the knee and chest spheres
+## sit inside the bench's one 2.1 x 0.9 x 0.7 box collider and touch its seat); this tests their skeleton joints
+## instead and splits mesh contact into up-facing (a hand on an armrest, a foot on the ground) and side faces.
 
 const SAMPLE := 0.5
 var _why := OS.get_cmdline_user_args().has("--clip231-why")   # crowd488: name the crowd state of each citizen hit
@@ -341,6 +344,7 @@ func _sample() -> void:
 					if col == null or col == Game.player or col is Area3D: continue
 					if col is CharacterBody3D or col is RigidBody3D: continue
 					coll = "collider:" + _name(col as Node); break
+		if _bones and kind.ends_with(":seated"): _bone_test(n, world, vis, ex)
 		if what == "" and coll != "": what = coll   # (inside a collider but no visible mesh: an invisible blocker, reported apart)
 		pts.append([p, kind, id])
 		if what == "": continue
@@ -354,6 +358,75 @@ func _sample() -> void:
 			var d := Vector2((a[0] as Vector3).x - (b[0] as Vector3).x, (a[0] as Vector3).z - (b[0] as Vector3).z).length()
 			if d < 0.45 and absf((a[0] as Vector3).y - (b[0] as Vector3).y) < 1.0:
 				_hit(String(a[1]), "agent:" + String(b[1]), a[0], true)
+
+## seat493 (`--clip231-bones`): a seated / leaning body's own pose against the prop it sits on. The knee and chest spheres
+## above touch a bench by design (crowd488's ":seated"); here each skeleton bone (a joint, inside the body) is tested
+## with a small sphere, so a hit is a body part really inside a seat, backrest, rail or anything else. Bones within
+## 0.12 m of the floor under the person (feet on the ground) are left out.
+var _bones := OS.get_cmdline_user_args().has("--clip231-bones")
+var bone_samples := 0
+var bone_hits := {}          # "bone|what" -> count
+var bone_people := {}        # "what" -> people samples with any bone in it
+var _bq: PhysicsShapeQueryParameters3D
+func _bone_test(n: Node, world: PhysicsDirectSpaceState3D, vis: PhysicsDirectSpaceState3D, ex: Array) -> void:
+	var sk: Skeleton3D = null
+	for c in n.find_children("*", "Skeleton3D", true, false): sk = c; break
+	if sk == null: return
+	if _bq == null:
+		_bq = PhysicsShapeQueryParameters3D.new(); var sp := SphereShape3D.new(); sp.radius = 0.05; _bq.shape = sp
+		_bq.collide_with_areas = false
+	bone_samples += 1
+	var floor_y := (n as Node3D).global_position.y
+	var fr := world.intersect_ray(PhysicsRayQueryParameters3D.create((n as Node3D).global_position + Vector3(0, 0.3, 0), (n as Node3D).global_position + Vector3(0, -1.0, 0), 1, ex))
+	if not fr.is_empty(): floor_y = (fr.position as Vector3).y
+	var any := {}
+	for i in sk.get_bone_count():
+		var bp: Vector3 = sk.global_transform * sk.get_bone_global_pose(i).origin
+		if bp.y < floor_y + 0.12: continue
+		_bq.transform = Transform3D(Basis(), bp)
+		var what := ""
+		_bq.exclude = []; _bq.collision_mask = 0xFFFFFFFF
+		for r in vis.intersect_shape(_bq, 4):
+			what = "mesh:" + String(vnames.get("%d:%d" % [(r.rid as RID).get_id(), int(r.shape)], "?")); break
+		if what != "":
+			var ri := vis.get_rest_info(_bq)
+			if not ri.is_empty(): what += " (floor)" if (ri.normal as Vector3).y > 0.7 else " (side %.2f m up)" % ((ri.point as Vector3).y - floor_y)
+		if what == "":
+			_bq.exclude = ex; _bq.collision_mask = 0xFFFFFFFF
+			for r in world.intersect_shape(_bq, 4):
+				var col: Object = r.collider
+				if col == null or col == Game.player or col is Area3D or col is CharacterBody3D or col is RigidBody3D: continue
+				what = "collider:" + _name(col as Node); break
+		if what == "": continue
+		var k := "%s|%s|%s|%s" % [_phase(n), sk.get_bone_name(i), what, _shape_of(what, bp)]
+		bone_hits[k] = int(bone_hits.get(k, 0)) + 1
+		any[what] = true
+	for w in any: bone_people[w] = int(bone_people.get(w, 0)) + 1
+
+## the sitlean373 phase (turn / in / on / out) and mode of the person this body belongs to
+func _phase(n: Node) -> String:
+	var cr := n.get_parent()
+	var body := n
+	while cr != null and not ("people" in cr): body = cr; cr = cr.get_parent()
+	if cr == null: return "?"
+	for q in cr.people:
+		if q.node == body and q.has("sl"): return "%s:%s" % [q.sl.mode, q.sl.ph]
+	return "-"
+
+## a collider hit: the shape there (a bench's one box, or what)
+func _shape_of(what: String, p: Vector3) -> String:
+	if not what.begins_with("collider"): return ""
+	var w := get_viewport().world_3d.direct_space_state
+	_bq.transform = Transform3D(Basis(), p)
+	for r in w.intersect_shape(_bq, 4):
+		var co := r.collider as CollisionObject3D
+		if co == null or co is CharacterBody3D or co is RigidBody3D: continue
+		var ow := co.shape_find_owner(int(r.shape))
+		var sh: Shape3D = co.shape_owner_get_shape(ow, 0) if ow >= 0 else null
+		var on := co.shape_owner_get_owner(ow) as Node if ow >= 0 else null
+		var d := sh.get_class() + ((" %s" % (sh as BoxShape3D).size.snapped(Vector3.ONE * 0.01)) if sh is BoxShape3D else "")
+		return "%s %s" % [on.name if on else "?", d]
+	return "?"
 
 ## crowd488: the panic crowd's people sitting or leaning on a prop (sitlean373), by their body's instance id (this sample only)
 var _crowd_id := 0
@@ -417,6 +490,11 @@ func _report() -> void:
 		var key := "%s %s" % [parts[0], parts[1].get_slice(":", 0)]
 		kc[key] = int(kc.get(key, 0)) + int(hits[k])
 	print("[clip231] by kind and what: %s" % JSON.stringify(kc, "", true))
+	if _bones:
+		var bp := 0
+		for w in bone_people: bp += int(bone_people[w])
+		print("[clip231] seated bones: %d seated samples, %d with a bone inside something; by what %s" % [bone_samples, bp, JSON.stringify(bone_people, "", true)])
+		for k in _top(bone_hits, 80): print("[clip231] seated bone %s %d" % [k, bone_hits[k]])
 	var by_kind := {}; var by_area := {}
 	for k in hits:
 		var kind: String = String(k).get_slice("|", 0)
