@@ -294,6 +294,8 @@ func _attempt(pl, c: Array, variant: String, jp: float, jy: float) -> Dictionary
 				watch -= dt
 			prev_lens = lens
 		prev_pos = _body(pl)
+		if path495 and swings == 0 and pl.swing_hook == null and Engine.get_physics_frames() % 4 == 0:
+			print("   [pre] t=%.2f pos=%s tgt=%d flat_h0=%.1f up_h0=%.1f near_ok=%s gr=%s" % [t, pl.global_position.snapped(Vector3.ONE * 0.01), L.hooks.find(pl.hook_target), Vector2(pl.global_position.x - h0.global_position.x, pl.global_position.z - h0.global_position.z).length(), h0.global_position.y - pl.global_position.y, near_ok, pl.grounded])
 		if path495 and swings >= 1 and pl.swing_hook == null and Engine.get_physics_frames() % 4 == 0:
 			print("   [path] t=%.2f pos=%s v=%s gr=%s h81=%s" % [t, pl.global_position.snapped(Vector3.ONE * 0.01), pl.velocity.snapped(Vector3.ONE * 0.01), pl.grounded, str(pl.h81.keys()) if pl.h81 is Dictionary else "-"])
 		if swings == 0 and t > 4.0 and not ever_target: break

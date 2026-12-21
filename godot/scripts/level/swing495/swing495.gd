@@ -47,7 +47,7 @@ static func _in(q: Vector3, r: Rect2, y: float) -> bool:
 const K_LATE := 0.95
 const SWING_T := 1.05
 const GRAV := 28.0
-const FAR_MARGIN := 1.0   # m inside the far edge the later release must come down (analytic, at the area's floor height)
+const FAR_MARGIN := 3.0   # m inside the far edge the later release must come down (analytic, at the area's floor height)
 static var OVER_ON: bool = ON and not OS.get_cmdline_user_args().has("--no-swing495-over")
 static var TRACE: bool = OS.get_cmdline_user_args().has("--swing463-trace") or OS.get_cmdline_user_args().has("--swing495-trace")
 
