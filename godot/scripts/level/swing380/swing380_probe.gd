@@ -50,6 +50,8 @@ var path495 := OS.get_cmdline_user_args().has("--swing495-path")   # swing495: h
 var reps := 3
 var still := ""
 var still_ks: Array[float] = []
+var still_sw := 1            # (swing496) `--swing496-still-swing=N`: the k stills on swing N
+var still_after: Array[float] = []   # (swing496) `--swing496-after=t1;t2`: stills t s after the last release (the landing blend)
 var shot := {}
 var VARIANTS := ["foot", "run", "jump", "dash", "late", "cam70", "camlag", "chain", "single"]
 ## `--swing495-more` (swing495): also the slow and dropped ways in: drop1 / drop2 (ran off the launch edge without pressing, the
@@ -78,6 +80,8 @@ func _ready() -> void:
 	if st != "":
 		still = st.get_slice(",", 0)
 		for x in st.get_slice(",", 1).split(";"): still_ks.append(float(x))
+		still_sw = int(_arg("--swing496-still-swing", "1"))
+		for x in _arg("--swing496-after", "").split(";", false): still_after.append(float(x))
 	_run.call_deferred()
 
 func _frames(n: int) -> void:
@@ -157,6 +161,8 @@ func _attempt(pl, c: Array, variant: String, jp: float, jy: float) -> Dictionary
 	var t := 0.0; var last_press := -1.0; var swings := 0; var jumped := false; var dashed := false
 	var fall_y: float = start.y - 25.0
 	var ever_target := false; var rel_t := -1.0; var in_swing := false
+	var pressed := false       # (swing496) a press was made before the first swing
+	var late_r := float(_arg("--swing380-late", "7.0"))   # swing496: the "late" press within 7 m of under the hook (was 6.5: never met on gardens +12 deg)
 	var prev_tgt: Node3D = null
 	var seen_t := -1.0          # when a hook first showed (for the jittered press)
 	var cam: Camera3D = get_viewport().get_camera_3d()
@@ -198,17 +204,17 @@ func _attempt(pl, c: Array, variant: String, jp: float, jy: float) -> Dictionary
 			if seen_t < 0.0: seen_t = t
 		var near_ok := true
 		if swings == 0: min_flat = minf(min_flat, Vector2(pl.global_position.x - h0.global_position.x, pl.global_position.z - h0.global_position.z).length())
-		if variant == "late" and swings == 0: near_ok = Vector2(pl.global_position.x - h0.global_position.x, pl.global_position.z - h0.global_position.z).length() < 6.5
+		if variant == "late" and swings == 0: near_ok = Vector2(pl.global_position.x - h0.global_position.x, pl.global_position.z - h0.global_position.z).length() < late_r
 		if variant == "late4" and swings == 0: near_ok = Vector2(pl.global_position.x - h0.global_position.x, pl.global_position.z - h0.global_position.z).length() < 4.0
 		if variant == "late2nd" and swings == 1: near_ok = t > rel_t + 0.35
 		if variant == "jdrop" and swings == 0: near_ok = jumped and pl.global_position.y < start.y - 1.0
 		if variant.begins_with("drop") and swings == 0: near_ok = pl.global_position.y < start.y - (1.0 if variant == "drop1" else 2.5)
 		var want := swings < (1 if variant == "single" else 2)
 		if variant == "chain" and swings == 1 and pl.swing_hook != null and pl.swing_t - pl.swing_t0 > 0.5 and not Input.is_action_pressed("hook") and last_press < t - 0.3:
-			Input.action_press("hook"); last_press = t
+			Input.action_press("hook"); last_press = t; pressed = true
 		elif variant == "chain" and swings == 1 and pl.swing_hook != null: pass
 		elif want and pl.swing_hook == null and pl.hook_target != null and near_ok and t > last_press + 0.12 and (swings == 0 or t > rel_t + 0.1) and t >= seen_t + jp:
-			Input.action_press("hook"); last_press = t
+			Input.action_press("hook"); last_press = t; pressed = true
 		elif Input.is_action_pressed("hook") and t > last_press + 0.05: Input.action_release("hook")
 		# prompt promising a swing that does not come: a target shown, a press made with it shown, and no attach within 0.25 s
 		if pl.swing_hook == null and pl.hook_target != null and Input.is_action_pressed("hook"): tgt_since = t
@@ -221,7 +227,7 @@ func _attempt(pl, c: Array, variant: String, jp: float, jy: float) -> Dictionary
 		if pl.swing_hook != null:
 			r.swing_frames += 1; watch = 0.5
 			# stills (xvfb, not headless): `--swing380-still=<prefix>,k1;k2;..` saves the drawn frame at those arc points of swing 1
-			if still != "" and swings == 1:
+			if still != "" and swings == still_sw:
 				for sk in still_ks:
 					var key := "%s_%.2f" % [variant, sk]
 					if pl.swing_t / 1.05 >= sk and not shot.has(key):
@@ -294,6 +300,13 @@ func _attempt(pl, c: Array, variant: String, jp: float, jy: float) -> Dictionary
 				watch -= dt
 			prev_lens = lens
 		prev_pos = _body(pl)
+		if still != "" and swings >= 1 and pl.swing_hook == null and rel_t > 0.0:
+			for sa in still_after:
+				var key2 := "%s_a%.2f_%d" % [variant, sa, swings]
+				if t - rel_t >= sa and not shot.has(key2):
+					shot[key2] = true
+					await RenderingServer.frame_post_draw
+					get_viewport().get_texture().get_image().save_png("%s_%s_%s_s%d_after%03d.png" % [still, only_case, variant, swings, int(sa * 100)])
 		if path495 and swings == 0 and pl.swing_hook == null and Engine.get_physics_frames() % 4 == 0:
 			print("   [pre] t=%.2f pos=%s tgt=%d flat_h0=%.1f up_h0=%.1f near_ok=%s gr=%s" % [t, pl.global_position.snapped(Vector3.ONE * 0.01), L.hooks.find(pl.hook_target), Vector2(pl.global_position.x - h0.global_position.x, pl.global_position.z - h0.global_position.z).length(), h0.global_position.y - pl.global_position.y, near_ok, pl.grounded])
 		if path495 and swings >= 1 and pl.swing_hook == null and Engine.get_physics_frames() % 4 == 0:
@@ -308,7 +321,7 @@ func _attempt(pl, c: Array, variant: String, jp: float, jy: float) -> Dictionary
 	var pos: Vector3 = pl.global_position
 	r.ok = rect.grow(0.3).has_point(Vector2(pos.x, pos.z)) and pos.y > float(c[3]) - 0.5 and pos.y < float(c[3]) + 2.0
 	if not r.ok:
-		if swings == 0: r.why = "never_acquired" if not ever_target else "pressed_no_attach"
+		if swings == 0: r.why = "never_acquired" if not ever_target else ("pressed_no_attach" if pressed else "no_press_made")   # swing496: a press never made is not an attach fail
 		elif swings == 1 and variant != "single": r.why = "second_hook_missed"
 		else: r.why = "landed_off"
 	pl.swing_hook = null; pl.rope.visible = false
