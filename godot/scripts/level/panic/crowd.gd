@@ -813,7 +813,7 @@ func _scream(p: Dictionary) -> void:
 	_say(p, "panic_%s_6" % BARK[p.species])
 
 func _say(p: Dictionary, id: String) -> void:
-	var path := "res://audio/voice/%s.ogg" % id
+	var path := Snd.vpath(id)   # voice496
 	if not ResourceLoader.exists(path) or not preload("res://scripts/level/bark388/bark388.gd").world_ok(id): return   # bark388
 	var stream: AudioStream = load(path)
 	if not preload("res://scripts/level/voice176/voice176.gd").world_ok("citizen", minf(stream.get_length(), 3.0) if stream else 3.0): return   # (fix186: the real length, so a plaza fight lets a short shout through)

@@ -124,6 +124,8 @@ var _pilot := preload("res://scripts/hero_pick.gd").dome()
 func vpath(id: String) -> String:
 	var v495 := preload("res://scripts/level/voice495/voice495.gd").path(id)   # voice495: re-recorded takes
 	if v495 != "": return v495
+	var v496 := preload("res://scripts/level/voice496/voice496.gd").path(id)   # voice496: citizens, Crew Chief
+	if v496 != "": return v496
 	if _pilot:
 		var p := "res://audio/voice_pilot/%s.ogg" % id
 		if ResourceLoader.exists(p): return p
