@@ -36,6 +36,8 @@ echo "== import"
 python3 "$HERE/optimize_assets.py" "$SRC" --textures-only   # images the import just extracted from models
 python3 "$HERE/fix_imports.py" "$SRC"
 "$GODOT" --headless --path "$SRC" --import >> "$REPO/build/import.log" 2>&1 || true
+# (export_presets.cfg: script_export_mode=2, compiled scripts. As text the engine keeps every loaded script's source in
+# memory at 4 bytes a character, comments included, so the wasm heap grew with every script added)
 echo "== export"
 rm -rf "$OUT"; mkdir -p "$OUT"
 "$GODOT" --headless --path "$SRC" --export-release Web "$OUT/index.html" > "$REPO/build/export.log" 2>&1
