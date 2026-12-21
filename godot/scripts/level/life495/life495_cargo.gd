@@ -279,7 +279,7 @@ func arrive(p: Dictionary) -> bool:
 	if not mine: return false
 	var to: Vector3 = (c.spot as Vector3) - p.pos; to.y = 0
 	if to.length() > 0.1 and not p.get("l495_last", false):
-		p.path = PackedVector3Array([c.spot]); p.pi = 0; p.l495_last = true
+		p.path = PackedVector3Array([l5.last_stretch(p, c.spot)]); p.pi = 0; p.l495_last = true
 		return true
 	p.erase("l495_last")
 	crowd._react(p, "carry", 999.0)
@@ -327,7 +327,7 @@ func _crate_step(c: Dictionary, dt: float) -> void:
 			if q != null:
 				var qd: Dictionary = q
 				if not is_same(qd.get("l495c"), c) or qd.state != "react" or qd.flee_from != Vector3.ZERO or float(c.t) > 20.0:
-					if is_same(qd.get("l495c"), c): qd.erase("l495c")
+					if is_same(qd.get("l495c"), c): _unhold(qd)
 					c.to = null
 					if p.state == "walk": _walk(p, _next_for(c, p))       # somewhere to set it down instead
 				else:
@@ -337,7 +337,7 @@ func _crate_step(c: Dictionary, dt: float) -> void:
 			var p: Dictionary = c.holder
 			var q = c.to
 			if not _carrier_ok(p, c) or q == null or not _ok(q, "react"):
-				if q != null and is_same((q as Dictionary).get("l495c"), c): (q as Dictionary).erase("l495c")
+				if q != null and is_same((q as Dictionary).get("l495c"), c): _unhold(q)
 				c.to = null
 				if _carrier_ok(p, c): c.st = "carry"; _walk(p, _next_for(c, p))
 				else: _set_here(c)
@@ -399,9 +399,15 @@ func _carrier_ok(p, c: Dictionary) -> bool:
 	if not is_same(pd.get("l495c"), c) or pd.state == "gone" or pd.flee_from != Vector3.ZERO or pd.anim == "cower" or not l5._calm_p(pd): return false
 	return pd.state == "walk" or pd.state == "react"
 
+## someone let go of mid-job stands no longer on a job's long timer
+func _unhold(p) -> void:
+	if p == null: return
+	var pd: Dictionary = p
+	pd.erase("l495c"); pd.erase("l495_last"); pd.erase("l495c_took")
+	if pd.state == "react" and float(pd.t) > 100.0: pd.t = rng.randf_range(0.3, 1.0)
+
 func _drop_reserve(c: Dictionary) -> void:
-	var p = c.by
-	if p != null: (p as Dictionary).erase("l495c"); (p as Dictionary).erase("l495_last")
+	_unhold(c.by)
 	c.by = null
 	if c.st == "fetch" or c.st == "lift": c.st = "ground"
 
@@ -409,9 +415,9 @@ func _drop_reserve(c: Dictionary) -> void:
 func _set_here(c: Dictionary, p = null) -> void:
 	if p == null: p = c.holder
 	var ly: Dictionary = crowd.layers[c.layer]
-	if c.to != null and is_same((c.to as Dictionary).get("l495c"), c): (c.to as Dictionary).erase("l495c")
+	if c.to != null and is_same((c.to as Dictionary).get("l495c"), c): _unhold(c.to)
 	c.to = null
-	if p != null: (p as Dictionary).erase("l495c"); (p as Dictionary).erase("l495c_took")
+	_unhold(p)
 	var from: Vector3 = (p as Dictionary).pos if p != null else c.pos
 	var c0: Vector2i = crowd._cell(ly, from)
 	for ring in range(1, 4):

@@ -51,7 +51,7 @@ func _run() -> void:
 	var crowd: Node = U371.find_crowd(get_tree())
 	var stuck := 0
 	for p in crowd.people:
-		if p.state == "react" and float(p.t) > 100.0 and not p.has("l495") and not p.has("u371"): stuck += 1
+		if p.state == "react" and float(p.t) > 100.0 and not p.has("l495") and not p.has("l495c") and not p.has("u371"): stuck += 1
 	print("[life495-test] stuck (chat timer, no group): %d" % stuck)
 	if stuck > 0: fails.append("stuck %d" % stuck)
 	# a blast by a group ends it
@@ -100,6 +100,11 @@ func _run() -> void:
 		if dd.call("hands") + dd.call("sets") < 1: fails.append("no crate handed or set down")
 		if samples > 0 and float(inside) / samples > 0.02: fails.append("people inside crates")
 		if open_cells > 0: fails.append("crate on an open cell")
+		var stuck2 := 0
+		for p in crowd.people:
+			if p.state == "react" and float(p.t) > 100.0 and not p.has("l495") and not p.has("l495c") and not p.has("u371"): stuck2 += 1
+		print("[life495-test] docks stuck (job timer, no job): %d" % stuck2)
+		if stuck2 > 0: fails.append("docks stuck %d" % stuck2)
 	print("[life495-test] %s %s" % ["PASS" if fails.is_empty() else "FAIL", str(fails)])
 	get_tree().quit(0 if fails.is_empty() else 1)
 

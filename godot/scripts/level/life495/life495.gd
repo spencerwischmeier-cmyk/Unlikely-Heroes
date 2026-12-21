@@ -239,7 +239,7 @@ func _arrive(c: Node, p: Dictionary) -> bool:
 	if not is_same(g.go, p): return false
 	var to: Vector3 = (g.spot as Vector3) - p.pos; to.y = 0
 	if to.length() > 0.1 and not p.get("l495_last", false):
-		p.path = PackedVector3Array([g.spot]); p.pi = 0; p.l495_last = true
+		p.path = PackedVector3Array([last_stretch(p, g.spot)]); p.pi = 0; p.l495_last = true
 		return true
 	p.erase("l495_last")
 	# still all there?
@@ -260,6 +260,13 @@ func _arrive(c: Node, p: Dictionary) -> bool:
 		var r = m.get("r107")
 		if r is Dictionary: r.chat = true
 	return true
+
+## the point to walk at for the last stretch: crowd._follow counts a path point reached within 0.45 m, so the point is
+## put that far past the spot along the way in, and they stop on the spot itself (not up to half a metre short of it)
+func last_stretch(p: Dictionary, spot: Vector3) -> Vector3:
+	var d: Vector3 = spot - p.pos; d.y = 0
+	if d.length() < 0.05: return spot
+	return spot + d.normalized() * minf(0.4, d.length())
 
 func _all_ok(g: Dictionary) -> bool:
 	for m in g.mem:
