@@ -24,7 +24,7 @@ const FILES := ["s50_foliage_rustle_3", "s50_foliage_rustle_4", "s50_foliage_rus
 
 ## cue -> { s clip, db, pv pitch spread, gap s between two, n at most this many in w seconds, late s after the call }
 const CUES := {
-	"plates": {s = "s496_plates", db = -5.0, pv = 0.1, gap = 0.9, n = 3, w = 8.0, late = 0.65},
+	"plates": {s = "s496_plates", db = -5.0, pv = 0.1, gap = 1.5, n = 2, w = 12.0, late = 0.65},
 	"pair_tell": {s = "s496_pair_tell", db = 0.0, pv = 0.0, gap = 1.0, n = 1, w = 3.0, late = 1.0},
 	"hoist": {s = "s496_hoist", db = 1.0, pv = 0.04, gap = 1.0, n = 1, w = 2.0},
 	"rivet_load": {s = "s496_rivet_load", db = 1.0, pv = 0.04, gap = 0.5, n = 1, w = 2.0},
