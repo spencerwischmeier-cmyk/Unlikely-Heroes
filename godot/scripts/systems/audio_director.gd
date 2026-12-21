@@ -471,6 +471,7 @@ func _update_oneshots(dt: float) -> void:
 	var ang := randf() * TAU
 	var r := randf_range(10.0, 26.0)
 	var pos: Vector3 = listen_pos + Vector3(cos(ang) * r, randf_range(1.0, 9.0), sin(ang) * r)
+	pos = preload("res://scripts/level/sound495/sound495.gd").shot_pos(s[0], pos, listen_pos); if pos == Vector3.INF: return   # sound495: off something solid
 	Snd.at(s[0], pos, s[1], 0.12, 0.0)
 
 func _update_world(dt: float) -> void:

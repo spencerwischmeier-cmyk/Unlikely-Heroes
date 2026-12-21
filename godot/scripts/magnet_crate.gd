@@ -5,6 +5,7 @@ extends AnimatableBody3D
 
 const Kit := preload("res://scripts/kit.gd")
 const SIZE := 1.6
+const F495 := preload("res://scripts/level/fix495/fix495.gd")
 const ScrapBurst := preload("res://scripts/chars/scrap_burst.gd")
 
 var hp := 4.0
@@ -80,7 +81,7 @@ func _physics_process(dt: float) -> void:
 	t += dt
 	hurt_cd -= dt
 	flash = maxf(0.0, flash - dt * 6.0)
-	for m in glow_mats: m.emission_energy_multiplier = flash * 1.5 + charge * (2.0 + preload("res://scripts/level/a11y495/a11y495.gd").wave(t, 30.0) * 1.2)
+	for m in glow_mats: F495.crate_glow(m, flash * 1.5 + charge * (2.0 + sin(t * 30.0) * 1.2), charge, flash, dt)   # fix495: steady with reduced flashing
 	model.position = Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * 0.04 * charge
 	# falling in
 	if dropping:
