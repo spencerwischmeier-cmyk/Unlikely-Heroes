@@ -21,6 +21,7 @@ const S463 := preload("res://scripts/level/swing463/swing463.gd")   # swing463 (
 const H81 := preload("res://scripts/hook81.gd")   # hook81 (`--no-hook81`): forgiving hook / zipline landings
 const A35 := preload("res://scripts/audio35.gd")   # audio35 (`--no-audio35`)
 const W138 := preload("res://scripts/level/weapon138/weapon138.gd")   # weapon138 (`--no-weapon138`): gun spring layer
+var m495 := preload("res://scripts/level/move495/move495.gd").new()   # move495 (`--no-move495`): feet grip the ground, stride matches the speed
 const GRAV := 28.0
 const RUN := 8.4
 const JUMP := 9.4
@@ -256,6 +257,7 @@ func _ready() -> void:
 		a55 = preload("res://scripts/player/anim55.gd").new()
 		a55.setup(self)
 	v130 = preload("res://scripts/player/vesk130.gd").new(); v130.setup(self)
+	m495.setup(self)
 	for b in ["RightArm", "RightForeArm", "RightHand"]: arm_bones.append(maxi(skel.find_bone("mixamorig_" + b), skel.find_bone("mixamorig:" + b)))
 	for sx in [-1, 1]:
 		var l := OmniLight3D.new(); l.light_color = Color(0.3, 0.9, 1); l.light_energy = 0.0; l.omni_range = 2.5
@@ -1331,6 +1333,7 @@ func _animate(dt: float) -> void:
 	if a55: a55.body_fx(dt)
 	if v130: v130.body_fx(dt)
 	if _dome and (grounded or riding): _keep_feet_up()
+	m495.pose(dt)   # move495: planted feet hold their spot, strides match the speed
 	_update_weapon(dt)
 	_update_jets(dt)
 
