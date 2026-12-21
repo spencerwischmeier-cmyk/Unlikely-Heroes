@@ -15,6 +15,7 @@ const A297 := preload("res://scripts/level/aim297/aim297.gd")
 
 const HD := preload("res://scripts/ui/hud_draw.gd")
 const T27 := preload("res://scripts/systems/teach27.gd")   # weapon job chip after a swap (`--no-teach27`)
+const U495 := preload("res://scripts/level/ui495/ui495.gd")   # ui495: PC spacing / alignment fixes (--no-ui495)
 const T264 := preload("res://scripts/level/text264/text264.gd")   # text264: toast titles fit their card (`--no-text264`)
 const S322 := preload("res://scripts/level/subs322/subs322.gd")   # subs322: subtitle hold, one speaker, wrap, names (`--no-subs322`)
 const M369 := preload("res://scripts/level/marker369/marker369.gd")   # marker369: markers glued to what they mark (`--no-marker369`)
@@ -562,7 +563,7 @@ func _draw_vitals() -> void:
 	var ci := vitals
 	var low := hull <= 2
 	var pulse := 0.5 + 0.5 * sin(t * 7.0)
-	var acc := HULL_COL.lerp(LOW_COL, pulse) if low else HULL_COL
+	var acc := U495.low_pulse(LOW_COL, HULL_COL, pulse) if low else HULL_COL
 	var shake := Vector2(sin(t * 60.0), cos(t * 47.0)) * 3.0 * hull_pop * S430.hud_k()     # shake430: follows the Screen Shake setting
 	ci.draw_set_transform(shake)
 	var c := Vector2(84, 84)
@@ -632,8 +633,8 @@ func _draw_vitals() -> void:
 	var jl := "GLIDE" if gliding else ("JET READY" if jet_ready else "JET USED")
 	HD.text(ci, head, Vector2(216, 115), jl, 15, jc.lightened(0.2) if jet_ready or gliding else jc, 0, 4)
 	var dc := Color(0.45, 0.85, 1.0) if dash_frac >= 1.0 else Color(0.45, 0.48, 0.58)
-	HD.icon(ci, "dash", Vector2(318, 108), 10, dc)
-	HD.text(ci, head, Vector2(332, 115), "DASH", 15, dc, 0, 4)
+	HD.icon(ci, "dash", Vector2(U495.v(310, 318), 108), 10, dc)
+	HD.text(ci, head, Vector2(U495.v(324, 332), 115), "DASH", 15, dc, 0, 4)
 	var bx := 372.0
 	ci.draw_colored_polygon(HD.rrect(Rect2(bx, 103, 26, 10), 4, -0.3), HD.SLOT)
 	if dash_frac > 0.01:
@@ -673,6 +674,7 @@ func _draw_objective() -> void:
 	var fresh := clampf(1.0 - (obj_t - 0.35) / 2.5, 0.0, 1.0)     # glow while the objective is new
 	var fs := 21
 	var tw := body.get_string_size(obj_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	if U495.one_line(body, obj_text, 18, 540.0) and tw > 540.0: fs = 18; tw = body.get_string_size(obj_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	var two := tw > 540.0          # long objectives wrap onto a second line instead of being cut off
 	if two: fs = 18
 	var wrap := 540.0
@@ -700,8 +702,8 @@ func _draw_wallet() -> void:
 	ci.draw_set_transform(Vector2(282, 38) * (1.0 - s) + Vector2(ox, 0), 0.0, Vector2(s, s))
 	var r := Rect2(48, 10, 222, 56)
 	HD.panel(ci, r, GOLD, 14, 0.2)
-	HD.text(ci, head, Vector2(86, 32), "SPROCKETS", 14, GOLD, 0, 4)
-	HD.text(ci, head, Vector2(254, 60), _thousands(int(round(nut_shown))), 34, Color(1, 0.95, 0.8), 2, 7)
+	HD.text(ci, head, Vector2(U495.v(254, 86), U495.v(29, 32)), "SPROCKETS", 14, GOLD, 2 if U495.on() else 0, 4)   # ui495: over its number, clear of the gear
+	HD.text(ci, head, Vector2(254, U495.v(61, 60)), _thousands(int(round(nut_shown))), 34, Color(1, 0.95, 0.8), 2, 7)
 	var bc := Vector2(50, 38)
 	HD.badge(ci, bc, 33, GOLD)
 	HD.icon(ci, "sprocket", bc, 22, GOLD, 1.0, gear_rot)
@@ -762,14 +764,14 @@ func _draw_weapon() -> void:
 	if lancer:
 		# heat gauge: ten segments, cyan to orange to red
 		var hot: bool = combat.overheated
-		var hc := Color(1, 0.3, 0.2) if hot else Color(0.45, 0.95, 1.0).lerp(Color(1, 0.55, 0.2), clampf(heat_shown * 1.4 - 0.3, 0, 1))
+		var hc := Color(1, 0.3, 0.2) if hot else U495.heat(Color(1, 0.55, 0.2), clampf(heat_shown * 1.4 - 0.3, 0, 1))
 		HD.icon(ci, "heat", Vector2(70, 84), 12, hc if heat_shown > 0.05 else Color(0.55, 0.6, 0.7))
 		var segs := 10
 		for i in segs:
 			var sr := Rect2(92 + i * 22, 75, 18, 16)
 			var on := heat_shown * segs > i + 0.15
 			ci.draw_colored_polygon(HD.rrect(sr.grow(1.5), 4, 0.25), HD.INK)
-			var cc := (Color(1, 0.3, 0.2) if hot else Color(0.45, 0.95, 1.0).lerp(Color(1, 0.4, 0.15), float(i) / segs)) if on else HD.SLOT
+			var cc := (Color(1, 0.3, 0.2) if hot else U495.heat(Color(1, 0.4, 0.15), float(i) / segs)) if on else HD.SLOT
 			if hot and on: cc = cc.lerp(Color.WHITE, 0.35 * (0.5 + 0.5 * sin(t * 18.0)))
 			ci.draw_colored_polygon(HD.rrect(sr, 4, 0.25), cc)
 		if hot: HD.text(ci, head, Vector2(48, 60), "OVERHEAT!", 18, Color(1, 0.45, 0.35).lerp(Color.WHITE, 0.5 + 0.5 * sin(t * 18.0)), 0, 5)
@@ -785,19 +787,19 @@ func _draw_weapon() -> void:
 		ci.draw_set_transform(Vector2(400, 80) * (1.0 - s), 0.0, Vector2(s, s))
 		HD.text(ci, body, Vector2(92, 92), "EMPTY" if a <= 0 else "AMMO", 13, ac if a <= 0 else Color(0.75, 0.82, 0.95), 0, 4)
 	# weapon XP bar along the bottom
-	var xr := Rect2(56, 114, 254, 6)
+	var xr := Rect2(56, U495.v(110, 114), 254, 6)
 	ci.draw_colored_polygon(HD.rrect(xr.grow(1.5), 4, 0.12), HD.INK)
 	ci.draw_colored_polygon(HD.rrect(xr, 3, 0.12), HD.SLOT)
 	var xf: float = 1.0 if maxed else combat.xp_frac(id)
 	if xf > 0.01: ci.draw_colored_polygon(HD.rrect(Rect2(xr.position, Vector2(xr.size.x * xf, xr.size.y)), 3, 0.12), GOLD if maxed else wc)
-	HD.text(ci, head, Vector2(24, 122), "XP", 13, GOLD, 0, 4)
+	HD.text(ci, head, Vector2(U495.v(31, 24), U495.v(118, 122)), "XP", 13, GOLD, 0, 4)
 	# emblem medallion + level chip
 	var mc := Vector2(392, 74)
 	# ammo (or heat) ring around the medallion, filling clockwise from the top
 	var rf := heat_shown if not combat.uses_ammo(id) else float(combat.ammo(id)) / maxf(1.0, combat.max_ammo(id))
 	var rc := wc
 	if not combat.uses_ammo(id):
-		rc = Color(1, 0.3, 0.2) if combat.overheated else Color(0.45, 0.95, 1.0).lerp(Color(1, 0.45, 0.15), clampf(heat_shown * 1.3 - 0.2, 0, 1))
+		rc = Color(1, 0.3, 0.2) if combat.overheated else U495.heat(Color(1, 0.45, 0.15), clampf(heat_shown * 1.3 - 0.2, 0, 1))
 	elif rf <= 0.25: rc = Color(1, 0.45, 0.3).lerp(Color.WHITE, 0.3 * (0.5 + 0.5 * sin(t * 10.0)))
 	ci.draw_arc(mc, 63, 0, TAU, 64, HD.INK, 13, true)
 	ci.draw_arc(mc, 63, 0, TAU, 64, HD.SLOT, 8, true)
@@ -832,6 +834,7 @@ func _draw_secondary_tag(ci: Control, id: String, wc: Color) -> void:
 	var w := head.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
 	var extra := 0.0
 	if st.max > 0: extra = st.max * 11.0 + 6.0
+	elif id == "arc_lancer": extra = U495.v(16.0, 0.0)   # ui495: room for the charge ring
 	var r := Rect2(30, 6, w + 44 + extra, 24)
 	var lit: bool = st.ready
 	var acc := wc.lightened(0.3) if lit else wc.darkened(0.15)
@@ -840,11 +843,12 @@ func _draw_secondary_tag(ci: Control, id: String, wc: Color) -> void:
 	HD.text(ci, head, Vector2(r.position.x + 28, r.position.y + 18), nm, 15, Color.WHITE if lit else wc.lightened(0.25), 0, 4)
 	if st.max > 0:
 		for i in st.max:
-			var pc := Vector2(r.position.x + 36 + w + i * 11.0, r.get_center().y)
+			var pc := Vector2(r.position.x + U495.v(41, 36) + w + i * 11.0, r.get_center().y)
 			ci.draw_circle(pc, 4.5, HD.INK, true, -1, true)
 			ci.draw_circle(pc, 3.2, wc.lightened(0.3) if i < st.count else HD.SLOT, true, -1, true)
-	elif id == "arc_lancer" and st.frac > 0.0:
+	elif id == "arc_lancer" and (st.frac > 0.0 or U495.on()):
 		var bx := r.end.x - 14
+		if U495.on(): ci.draw_arc(Vector2(bx, r.get_center().y), 6, 0, TAU, 24, HD.SLOT, 2.5, true)   # ui495: the empty ring, so the tag never has a hole
 		ci.draw_arc(Vector2(bx, r.get_center().y), 6, -PI / 2, -PI / 2 + TAU * st.frac, 16, Color(0.75, 1, 1) if lit else Color(0.45, 0.95, 1, 0.6), 2.5, true)
 
 # ---------------------------------------------------------------- draw: boss
@@ -1087,7 +1091,7 @@ func _draw_cross() -> void:
 				cross.draw_line(c + d * gap, c + d * (gap + 10.0), col, 2.5, true)
 			if heat_shown > 0.04:
 				var hot: bool = combat.overheated if combat and "overheated" in combat else false
-				var hc := Color(1, 0.3, 0.2) if hot else Color(0.45, 0.95, 1.0).lerp(Color(1, 0.45, 0.15), clampf(heat_shown * 1.3 - 0.2, 0, 1))
+				var hc := Color(1, 0.3, 0.2) if hot else U495.heat(Color(1, 0.45, 0.15), clampf(heat_shown * 1.3 - 0.2, 0, 1))
 				var a1 := PI * 0.32
 				var a0 := -PI * 0.32
 				cross.draw_arc(c, 30, a0, a1, 16, ink, 7.0, true)
@@ -1111,7 +1115,7 @@ func _draw_cross() -> void:
 	if warn != "":
 		var fl := 0.5 + 0.5 * sin(t * 10.0)
 		var ww := head.get_string_size(warn, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
-		var wr := Rect2(c + Vector2(-ww * 0.5 - 14, 62), Vector2(ww + 28, 28))
+		var wr := Rect2(c + Vector2(-ww * 0.5 - 14, 62.0 + U495.v(72.0, 0.0) * prompt_a), Vector2(ww + 28, 28))   # ui495: below a "press E" prompt
 		HD.panel(cross, wr, Color(1, 0.4, 0.3), 9, 0.12, 0.9, Color(0.45, 0.1, 0.06, 0.95), Color(0.22, 0.04, 0.03, 0.95))
 		HD.text(cross, head, Vector2(c.x, wr.position.y + 21), warn, 18, Color(1, 0.75, 0.6).lerp(Color.WHITE, 0.5 * fl), 1, 4)
 	if hit:
@@ -1332,18 +1336,18 @@ func _draw_lvup() -> void:
 	# name, level chips, pips
 	var x := r.position.x + 120
 	var nm: String = (combat.WEAPONS[lv_id].v5 if maxed and "v5" in combat.WEAPONS[lv_id] else combat.weapon_name(lv_id))
-	HD.text(ci, head, Vector2(x, r.position.y + 38), nm, 28, wc.lightened(0.2), 0, 6, a)
+	HD.text(ci, head, Vector2(x, r.position.y + U495.v(35, 38)), nm, 28, wc.lightened(0.2), 0, 6, a)
 	for k in 2:
-		var cr := Rect2(x + k * 86, r.position.y + 52, 54, 28)
+		var cr := Rect2(x + k * 86, r.position.y + U495.v(46, 52), 54, 28)
 		var lvn := lv_level - 1 + k
 		var on := k == 1
 		var pop := 1.0 + (0.25 * sin(clampf((el - 0.5) / 0.3, 0, 1) * PI) if on else 0.0)
 		var crs := Rect2(cr.get_center() - cr.size * 0.5 * pop, cr.size * pop)
 		HD.panel(ci, crs, GOLD if on else Color(0.7, 0.75, 0.85), 8, 0.0, a * (1.0 if on else 0.7), Color(0.55, 0.4, 0.08, 0.97) if on else HD.PANEL_TOP, Color(0.3, 0.2, 0.04, 0.97) if on else HD.PANEL_BOT)
 		HD.text(ci, head, Vector2(crs.get_center().x, crs.position.y + 21 * pop), "V%d" % lvn, int(20 * pop), GOLD if on else Color(0.8, 0.85, 0.95), 1, 4, a)
-	HD.icon(ci, "dash", Vector2(x + 70, r.position.y + 66), 9, GOLD, a)
+	HD.icon(ci, "dash", Vector2(x + 70, r.position.y + U495.v(60, 66)), 9, GOLD, a)
 	for k in 5:
-		var pc := Vector2(x + 210 + k * 32, r.position.y + 66)
+		var pc := Vector2(x + 210 + k * 32, r.position.y + U495.v(60, 66))
 		var filled := k < lv_level
 		var is_new := k == lv_level - 1
 		var ps := 11.0
@@ -1357,7 +1361,7 @@ func _draw_lvup() -> void:
 			ci.draw_circle(pc, 5, Color(HD.SLOT, a), true, -1, true)
 	var sub := "Evolved into its final form!" if maxed else "Bigger magazine, harder hits."
 	if "PERKS" in combat and combat.PERKS.has(lv_id) and combat.PERKS[lv_id][lv_level - 1] != "": sub = combat.PERKS[lv_id][lv_level - 1]
-	HD.text(ci, body, Vector2(x, r.position.y + 96), sub, 15, Color(0.85, 0.92, 1.0), 0, 4, a)
+	HD.text(ci, body, Vector2(x, r.position.y + U495.v(93, 96)), sub, 15, Color(0.85, 0.92, 1.0), 0, 4, a)
 
 # ---------------------------------------------------------------- area results
 ## After a fight zone is cleared: a tally card slides in on the left. Rows count up one after
@@ -1495,7 +1499,7 @@ func _draw_toast(card: Control) -> void:
 	var bc := Vector2(30 + ox, minf(31.0, card.size.y * 0.5))
 	HD.badge(card, bc, 26, col)
 	HD.icon(card, d.icon, bc, 15, col)
-	HD.text(card, head, Vector2(66 + ox, 32), d.title, T264.toast_fs(head, d.title, card.size.x - 80.0), col.lightened(0.1), 0, 5)
+	HD.text(card, head, Vector2(66 + ox, U495.v(card.size.y * 0.5 + 8.0, 32) if d.sub == "" else 32.0), d.title, T264.toast_fs(head, d.title, card.size.x - 80.0), col.lightened(0.1), 0, 5)
 	if d.sub != "":
 		card.draw_multiline_string(body, Vector2(66 + ox, 42 + body.get_ascent(17)), d.sub, HORIZONTAL_ALIGNMENT_LEFT, card.size.x - 96, 17, -1, Color(0.9, 0.94, 1.0))
 
