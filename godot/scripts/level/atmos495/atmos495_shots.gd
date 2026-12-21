@@ -1,0 +1,148 @@
+extends Node
+## atmos495 survey stills (`--atmos495-shots=<dir>`, dev; xvfb + gl_compatibility + `--quality=pc --draw309-pc
+## --no-title --no-cutscenes --no-bots`). Changes nothing in the game. For every story zone (duplicate rects once) it
+## finds the island edge outward from the level's middle (2 m steps, a ray down each step) and takes:
+##   out   at the edge, looking out at the horizon (tilt +2)
+##   up    from the zone's middle, looking out and up (tilt +38)
+##   down  at the edge, looking out and down over the cloud sea (tilt -26)
+##   side  at the edge, looking along the rim (out turned 75 deg)
+##   boss  (zones before the arena) toward the Crane Bot arena
+## Each still is <dir>/<zone>_<kind>.png (960x540 window); a second frame 4 s later gives `motion` = share of 1/4-size
+## pixels that changed by more than 6/255 (what moves in the view). <dir>/views.tsv lists camera, direction, motion.
+## `--atmos495-only=<kind>,..` keeps those kinds; `--atmos495-zones=a,b` those zones. <dir>/done.txt when finished.
+var L: Node3D
+var dir := ""
+const F := preload("res://scripts/level/flake265/flake265.gd")
+const ARENA := Vector3(0, 12, -84)
+var kinds := ["out", "up", "down", "side", "boss"]
+var zones_only: Array = []
+var rows: Array = []
+var pair := OS.get_cmdline_user_args().has("--atmos495-pair")   # each view twice: <name>_off.png (atmos495 hidden) then <name>.png
+
+func _atm(v: bool) -> void:
+	var a := L.get_node_or_null("Atmos495")
+	if a and a.has_method("set_shown"): a.set_shown(v)
+
+func _ready() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--atmos495-only="): kinds = Array(a.get_slice("=", 1).split(","))
+		if a.begins_with("--atmos495-zones="): zones_only = Array(a.get_slice("=", 1).split(","))
+	DirAccess.make_dir_recursive_absolute(dir)
+	_run.call_deferred()
+
+func _cam() -> Camera3D:
+	var cam: Camera3D = get_node_or_null("ShotCam")
+	if cam == null:
+		cam = Camera3D.new(); cam.name = "ShotCam"; add_child(cam); cam.far = 4000.0
+	return cam
+
+func _ray(a: Vector3, b: Vector3) -> Dictionary:
+	var q := PhysicsRayQueryParameters3D.create(a, b, 1)
+	return L.get_world_3d().direct_space_state.intersect_ray(q)
+
+## the island edge from c along o: last step with ground under it
+func _edge(c: Vector3, o: Vector3) -> Vector3:
+	var last := c; var miss := 0
+	for i in 60:
+		var p := c + o * (2.0 * i)
+		var h := _ray(p + Vector3(0, 8, 0), p + Vector3(0, -10, 0))
+		if h.is_empty():
+			miss += 1
+			if miss >= 2: break
+		else:
+			miss = 0; last = Vector3(p.x, (h.position as Vector3).y, p.z)
+	return last
+
+func _wait(sec: float) -> bool:
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < sec * 1000.0:
+		if not await F.frame(self): return false
+	return true
+
+func _grab() -> Image:
+	await RenderingServer.frame_post_draw
+	return get_viewport().get_texture().get_image()
+
+static func _motion(a: Image, b: Image) -> float:
+	var x := a.duplicate() as Image; var y := b.duplicate() as Image
+	var w := x.get_width() / 4; var hh := x.get_height() / 4
+	x.resize(w, hh, Image.INTERPOLATE_BILINEAR); y.resize(w, hh, Image.INTERPOLATE_BILINEAR)
+	var n := 0
+	for j in hh:
+		for i in w:
+			var ca := x.get_pixel(i, j); var cb := y.get_pixel(i, j)
+			if maxf(absf(ca.r - cb.r), maxf(absf(ca.g - cb.g), absf(ca.b - cb.b))) > 6.0 / 255.0: n += 1
+	return float(n) / float(w * hh)
+
+func _shot(name_: String, from: Vector3, dir_: Vector3, tilt: float, fov := 70.0) -> bool:
+	if pair:
+		_atm(false)
+		if not await _shot1(name_ + "_off", from, dir_, tilt, fov): return false
+		_atm(true)
+	return await _shot1(name_, from, dir_, tilt, fov)
+
+func _shot1(name_: String, from: Vector3, dir_: Vector3, tilt: float, fov := 70.0) -> bool:
+	var cam := _cam(); cam.fov = fov; cam.current = true
+	cam.global_position = from
+	var o := Vector3(dir_.x, 0, dir_.z).normalized()
+	cam.look_at(from + o * 100.0 + Vector3(0, tan(deg_to_rad(tilt)) * 100.0, 0))
+	if not await _wait(1.2): return false
+	var a: Image = await _grab()
+	a.save_png("%s/%s.png" % [dir, name_])
+	if not await _wait(4.0): return false
+	var b: Image = await _grab()
+	var m := _motion(a, b)
+	rows.append("%s\t%s\t%s\t%.1f\t%.4f" % [name_, str(from.snapped(Vector3.ONE * 0.1)), str(o.snapped(Vector3.ONE * 0.01)), tilt, m])
+	print("[atmos495shots] %s motion %.4f" % [name_, m])
+	return true
+
+func _run() -> void:
+	var t0 := Time.get_ticks_msec()
+	for i in 4000:
+		if not await F.frame(self): return
+		var S0: Node = L.get_node_or_null("Sky208")
+		if i > 120 and (S0 == null or S0.stats.ready): break
+		if Time.get_ticks_msec() - t0 > 150000: break         # the traffic is settled enough for stills by then
+	print("[atmos495shots] start after %d ms" % (Time.get_ticks_msec() - t0))
+	if not await _wait(2.0): return
+	var pl = Game.player
+	pl.set_physics_process(false); Game.input_locked = true
+	pl.global_position = Vector3(0, -400, 0)
+	var zs: Array = Game.level.zones if Game.level and "zones" in Game.level else []
+	var cs: Array = []; var ids: Array = []; var seen := {}
+	var mid := Vector3.ZERO
+	for z in zs:
+		var r: Rect2 = z.rect
+		var key := str(r)
+		if seen.has(key): continue
+		seen[key] = true
+		cs.append(Vector3(r.get_center().x, float(z.get("y", 0.0)), r.get_center().y)); ids.append(String(z.id))
+		mid += cs[-1]
+	mid /= maxf(1.0, cs.size())
+	var arena_i := ids.find("arena")
+	for k in cs.size():
+		var id: String = ids[k]
+		if not zones_only.is_empty() and not zones_only.has(id): continue
+		var c: Vector3 = cs[k]
+		var o := Vector3(c.x - mid.x, 0, c.z - mid.z)
+		if o.length() < 5.0: o = Vector3(0, 0, 1)
+		o = o.normalized()
+		var g := _ray(c + Vector3(0, 6, 0), c + Vector3(0, -6, 0))
+		if not g.is_empty(): c.y = (g.position as Vector3).y
+		var e := _edge(c, o)
+		var up := Vector3(0, 2.2, 0)
+		if kinds.has("out") and not await _shot(id + "_out", e + up - o * 2.0, o, 2.0): return
+		if kinds.has("up") and not await _shot(id + "_up", c + up, o, 38.0): return
+		if kinds.has("down") and not await _shot(id + "_down", e + up, o, -26.0): return
+		if kinds.has("side"):
+			var s := o.rotated(Vector3.UP, deg_to_rad(75.0))
+			if not await _shot(id + "_side", e + up - o * 1.0, s, 3.0): return
+		if kinds.has("boss") and (arena_i < 0 or k < arena_i):
+			var to := ARENA - c
+			if Vector2(to.x, to.z).length() > 30.0:
+				var tilt := rad_to_deg(atan2(ARENA.y - (c.y + 2.2), Vector2(to.x, to.z).length()))
+				if not await _shot(id + "_boss", c + up, to, tilt, 62.0): return
+	var f := FileAccess.open(dir + "/views.tsv", FileAccess.WRITE)
+	f.store_string("name\tcam\tdir\ttilt\tmotion\n" + "\n".join(rows) + "\n"); f.close()
+	var d := FileAccess.open(dir + "/done.txt", FileAccess.WRITE); d.store_string("done\n"); d.close()
+	get_tree().quit(0)
