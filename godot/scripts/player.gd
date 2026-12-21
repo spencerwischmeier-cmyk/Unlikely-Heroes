@@ -679,7 +679,7 @@ func _try_stand() -> void:
 ## A small one-time HUD hint for a move (remembered in the save).
 func _hint(key: String, title: String, sub: String) -> void:
 	if _no_move_hints or Game.hud == null or not Game.hud.has_method("toast"): return
-	if Teach.seen(key): return
+	if Teach.seen(key) or preload("res://scripts/level/open495/open495.gd").hint_early(key): return   # open495: no wall kick card before Dodger flies
 	# through the teaching director: shown in a calm moment soon after the move, or again next time
 	Teach.request(key, func(): Game.hud.toast(title, sub, Color(0.55, 0.9, 1.0), 3.2, "up"), { prio = 2, ttl = 8.0, dur = 3.9, talk_ok = true })
 
