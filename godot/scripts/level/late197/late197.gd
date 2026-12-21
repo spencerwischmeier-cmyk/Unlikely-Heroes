@@ -86,6 +86,7 @@ func _go() -> void:
 					skipped[why] = skipped.get(why, 0) + 1
 			var c2 := _seal(root, run, nrm, y, nm, hi, kind)
 			segs += c2; if c2 > 0: metres += run.size() * STEP
+	segs += preload("res://scripts/level/edge493/edge493.gd").seal(self, ss, root)   # edge493: pier_b's west edge past the perch (`--no-edge493`)
 	for m in L.movers:
 		if m.get("id") in LIFTS and is_instance_valid(m.get("body")) and not _args.has("--no-late197-lifts"): _lift_walls(m.body)
 	Game.player.collision_mask |= ZONE_LAYER
