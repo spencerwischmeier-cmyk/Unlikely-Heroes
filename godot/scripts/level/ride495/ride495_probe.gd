@@ -5,12 +5,14 @@ extends Node
 ##     over 0.25 m), dropped off the level, or left inside the deck. Rides keep their normal motion.
 ##  `--ride495-wait`  the cargo lift: Vesk waits at each dock with the lift at 8 phases of its cycle: seconds until its
 ##     deck is level with the dock and slow enough to step on (< 1.5 m/s), and how long it then stays (< 0.5 m/s).
+##  `--ride495-shot=<prefix>`  two stills of a ride's hover pods (needs a display: xvfb)
 ##  `--ride495-log`   passive: rides along with any run (`--setpiece-test=lift`): largest one-tick speed change of the deck
 ##     Vesk stands on, per second, with the Tow Line's phase. Prints as it goes.
 var L: Node
 var P: CharacterBody3D
 var mode := ""
 var only: Array = []
+var shot := ""
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -19,6 +21,7 @@ func _ready() -> void:
 		if a.begins_with("--ride495-hit"):
 			mode = "hit"
 			if a.contains("="): only = Array(a.get_slice("=", 1).split(","))
+		elif a.begins_with("--ride495-shot="): mode = "shot"; shot = a.substr(15)
 		elif a.begins_with("--ride495-wait"): mode = "wait"
 		elif a == "--ride495-log": mode = "log"
 	_run.call_deferred()
@@ -36,12 +39,32 @@ func _run() -> void:
 	while Game.player == null or Game.level == null or Game.main == null: await get_tree().physics_frame
 	L = Game.level; P = Game.player
 	if mode == "log": return
+	if mode == "shot": get_viewport().disable_3d = true      # (software rendering: draw only the stills)
 	await _ticks(1500)
 	Game.input_locked = false
 	if mode == "hit": await _hit()
 	elif mode == "wait": await _wait()
+	elif mode == "shot": await _shot()
 	_row("done")
 	get_tree().quit()
+
+## stills of the junkyard lookout's pods from the side: just leaving its stop, and at top speed
+func _shot() -> void:
+	var m := {}
+	for q in L.movers: if q.id == "junk_lookout": m = q
+	var b: Node3D = m.body
+	_put(b.global_position + Vector3(0, 0.4, 0))
+	var c := Camera3D.new(); L.add_child(c)
+	for k in [0.0, 0.25]:
+		m.t = float(m.period) * (k + 0.75 if k == 0.0 else 0.0)
+		while absf(fposmod(m.t / m.period, 1.0) - k) > 0.01: await get_tree().physics_frame
+		c.global_position = b.global_position + Vector3(6.0, 0.9, 3.0); c.look_at(b.global_position + Vector3(0, -0.3, 0)); c.make_current()
+		get_viewport().disable_3d = false
+		await RenderingServer.frame_post_draw
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("%s_%d.png" % [shot, int(k * 100)])
+		for q in b.get_children(): if q is MeshInstance3D: _row("%s %s visible %s layers %d scale.y %.2f" % [q.name, (q as MeshInstance3D).mesh.get_class(), q.is_visible_in_tree(), q.layers, q.scale.y])
+		get_viewport().disable_3d = true
 
 func _put(p: Vector3) -> void:
 	P.velocity = Vector3.ZERO; P.global_position = p; P.respawn_pos = p
