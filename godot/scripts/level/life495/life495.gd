@@ -51,6 +51,7 @@ var scan_t := 0.5
 var debug := OS.get_cmdline_user_args().has("--life495-debug")
 var cost := OS.get_cmdline_user_args().has("--life495-cost")
 var _us := 0; var _fr := 0; var _ct := 0.0
+var _sec := [0, 0, 0, 0, 0, 0]          # (--life495-cost: groups, greets+serves, scan, crowd._go hook)
 var _ball := SphereShape3D.new()
 var _post: Node = null
 var cargo: Node = null          # life495_cargo.gd: dock workers moving crates hand to hand
@@ -120,7 +121,11 @@ func serving(n: Node) -> bool:
 ## crowd._go (after use371's pick): maybe walk over to someone for a chat. The walk cell, or (-1, -1) to go on as before.
 static func go(c: Node, p: Dictionary) -> Vector2i:
 	if inst == null: return Vector2i(-1, -1)
-	return inst._go(c, p)
+	if not inst.cost: return inst._go(c, p)
+	var t0 := Time.get_ticks_usec()
+	var r: Vector2i = inst._go(c, p)
+	inst._sec[3] += Time.get_ticks_usec() - t0
+	return r
 
 func _go(c: Node, p: Dictionary) -> Vector2i:
 	_leave(p)
@@ -273,21 +278,25 @@ func _process(dt: float) -> void:
 	if cargo != null and cargo.crowd == null: cargo.crowd = crowd
 	if not crowd.ready_ or crowd.paused: return
 	var vp := _vesk()
+	var t1 := Time.get_ticks_usec() if cost else 0
 	for i in range(groups.size() - 1, -1, -1):
 		if _group(groups[i], dt, vp): groups.remove_at(i)
+	var t2 := Time.get_ticks_usec() if cost else 0
 	for i in range(greets.size() - 1, -1, -1):
 		if _greet_step(greets[i], dt): greets.remove_at(i)
 	for i in range(serves.size() - 1, -1, -1):
 		if _serve_step(serves[i], dt): serves.remove_at(i)
+	var t3 := Time.get_ticks_usec() if cost else 0
 	scan_t -= dt
 	if scan_t <= 0.0:
 		scan_t = 0.33
 		_scan(vp)
+	if cost: _sec[0] += t2 - t1; _sec[1] += t3 - t2; _sec[2] += Time.get_ticks_usec() - t3
 	if cost:
 		_us += Time.get_ticks_usec() - t0; _fr += 1; _ct += dt
 		if _ct >= 10.0:
-			print("[life495] cost %.1f us a frame (%d frames) groups %d greets %d serves %d %s" % [float(_us) / maxi(_fr, 1), _fr, groups.size(), greets.size(), serves.size(), str(stats)])
-			_us = 0; _fr = 0; _ct = 0.0
+			print("[life495] cost %.1f us a frame (%d frames; groups %.1f, greets+serves %.1f, scan %.1f, go %.1f us/frame; in groups: danger %.1f, members %.1f) now groups %d greets %d serves %d %s" % [float(_us) / maxi(_fr, 1), _fr, _sec[0] / maxf(_fr, 1), _sec[1] / maxf(_fr, 1), _sec[2] / maxf(_fr, 1), _sec[3] / maxf(_fr, 1), _sec[4] / maxf(_fr, 1), _sec[5] / maxf(_fr, 1), groups.size(), greets.size(), serves.size(), str(stats)])
+			_us = 0; _fr = 0; _ct = 0.0; _sec = [0, 0, 0, 0, 0, 0]
 
 ## one group's frame. True when it is over (removed).
 func _group(g: Dictionary, dt: float, vp: Vector3) -> bool:
@@ -304,7 +313,9 @@ func _group(g: Dictionary, dt: float, vp: Vector3) -> bool:
 			_leave(wd); w = null
 	if g.mem.is_empty() or (g.mem.size() == 1 and w == null and g.phase == "chat"):
 		_end(g); return true
+	var tb := Time.get_ticks_usec() if cost else 0
 	var danger := _bot_near(g.mem[0].pos)
+	if cost: _sec[4] += Time.get_ticks_usec() - tb
 	if g.phase == "walk":
 		g.wait_t += dt
 		if w == null or g.wait_t > WAIT_MAX or danger:
@@ -348,6 +359,7 @@ func _group(g: Dictionary, dt: float, vp: Vector3) -> bool:
 			g.laugh = 0.9; stats.laughs += 1
 	if g.laugh > 0.0:
 		g.laugh -= dt
+	var tm := Time.get_ticks_usec() if cost else 0
 	for i in n:
 		var m: Dictionary = mem[i]
 		var spk: bool = i == g.spk % n
@@ -378,6 +390,7 @@ func _group(g: Dictionary, dt: float, vp: Vector3) -> bool:
 				var on: Node3D = other.node
 				r.gv = true; r.gn = true; r.gw = other.pos + Vector3(0, 1.3 * on.scale.y, 0)
 				if float(r.gt) <= 0.05: r.gt = rng.randf_range(1.0, 2.5)
+	if cost: _sec[5] += Time.get_ticks_usec() - tm
 	_waves(g, dt)
 	if g.t <= 0.0:
 		_end(g, true); return true
@@ -420,16 +433,26 @@ func _end(g: Dictionary, bye := false) -> void:
 	g.mem.clear(); g.go = null
 
 # ------------------------------------------------------------------ greetings in passing, and serving at the counters
+var _near: Array = []           # calm people round Vesk (rebuilt every NEAR_EVERY scans)
+var _near_k := 0
+const NEAR_EVERY := 3
 func _scan(vp: Vector3) -> void:
+	_near_k -= 1
+	if _near_k <= 0:
+		_near_k = NEAR_EVERY
+		_near.clear()
+		var r2 := (ACT * 0.75 + 4.0) * (ACT * 0.75 + 4.0)
+		for p in crowd.people:
+			var pp: Vector3 = p.pos
+			if (pp.x - vp.x) * (pp.x - vp.x) + (pp.z - vp.z) * (pp.z - vp.z) > r2: continue
+			if p.role == "evac" or p.state == "gone" or not _calm_p(p): continue
+			_near.append(p)
+		_serve_scan(vp)
 	var near: Array = []
 	var pos := PackedVector3Array()
-	var ppl: Array = crowd.people
-	var r2 := (ACT * 0.75) * (ACT * 0.75)
-	for p in ppl:
-		var pp: Vector3 = p.pos
-		if (pp.x - vp.x) * (pp.x - vp.x) + (pp.z - vp.z) * (pp.z - vp.z) > r2: continue
-		if p.state == "gone" or not p.active or p.flee_from != Vector3.ZERO or p.role == "evac" or not _calm_p(p): continue
-		near.append(p); pos.append(pp)
+	for p in _near:
+		if p.state == "gone" or not p.active or p.flee_from != Vector3.ZERO: continue
+		near.append(p); pos.append(p.pos)
 	var nn := near.size()
 	if greets.size() < 4:
 		var lo := GREET_R.x * GREET_R.x; var hi := GREET_R.y * GREET_R.y
@@ -455,7 +478,6 @@ func _scan(vp: Vector3) -> void:
 				_greet(a, b)
 				break
 			if greets.size() >= 4: break
-	_serve_scan(vp)
 
 func _greet(a: Dictionary, b: Dictionary) -> void:
 	var gr := {a = a, b = b, t = rng.randf_range(1.2, 1.7), nod_a = 0.0, nod_b = 0.0, wave_b = false, prev_b = ""}

@@ -218,6 +218,14 @@ func _stand_by(c: Dictionary, from: Vector3) -> Vector3:
 func _next_for(c: Dictionary, p: Dictionary) -> Vector2i:
 	var ly: Dictionary = crowd.layers[p.layer]
 	if c.to == null and not p.get("l495c_took", false):
+		var rc := _receiver(c, p)
+		if rc.x >= 0: return rc
+	return _drop_for(c, p)
+
+## a workmate standing about (or looking out over a rail) to hand it to: their reach spot's cell, or (-1, -1)
+func _receiver(c: Dictionary, p: Dictionary) -> Vector2i:
+	var ly: Dictionary = crowd.layers[p.layer]
+	if true:
 		var best: Array = []
 		for q in crowd.people:
 			if is_same(q, p) or q.layer != p.layer or q.state != "react" or q.has("l495c"): continue
@@ -241,6 +249,10 @@ func _next_for(c: Dictionary, p: Dictionary) -> Vector2i:
 				c.to = q; c.spot = s; c.st = "carry"; c.t = 0.0
 				q.l495c = c; q.t = maxf(float(q.t), 22.0)
 				return crowd._cell(ly, s)
+	return Vector2i(-1, -1)
+
+func _drop_for(c: Dictionary, p: Dictionary) -> Vector2i:
+	var ly: Dictionary = crowd.layers[p.layer]
 	# nobody to hand it to (or just taken over): a new place to set it down, a few metres off
 	for k in 24:
 		var r := Rect2(p.pos.x - 12, p.pos.z - 12, 24, 24).intersection((c.rect as Rect2).grow(-1.0))
@@ -303,6 +315,12 @@ func _crate_step(c: Dictionary, dt: float) -> void:
 			if p.state == "walk":
 				if p.anim != "carry": crowd._play(p, "carry", 0.25)
 				p.speed = minf(float(p.speed), 1.9)
+				# on the way to set it down: a workmate turns up near the way, hand it to them instead
+				c.rt = float(c.get("rt", 0.0)) - dt
+				if c.to == null and not p.get("l495c_took", false) and float(c.rt) <= 0.0:
+					c.rt = 1.0
+					var rc := _receiver(c, p)
+					if rc.x >= 0: p.dest = rc; p.want_path = true
 			var q = c.to
 			if q != null:
 				var qd: Dictionary = q
