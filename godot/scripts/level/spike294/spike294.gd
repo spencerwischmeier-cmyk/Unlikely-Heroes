@@ -39,6 +39,7 @@ func _ready() -> void:
 	for t in ["combat_a", "combat_b", "combat_c", "boss", "boss_b", "boss_chief"]:
 		for ext in [".ogg", ".mp3"]:
 			if ResourceLoader.exists(Snd.MUSIC_DIR + t + ext): _todo.append(Snd.MUSIC_DIR + t + ext); break
+	_todo.append_array(preload("res://scripts/level/music495/music495.gd").files())   # music495: the themes' layers
 	for n in Snd.streams:
 		var v = Snd.streams[n]
 		if v is String: _todo.append(v)
