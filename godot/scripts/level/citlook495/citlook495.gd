@@ -9,10 +9,10 @@ extends RefCounted
 ##  - a slightly different height and girth.
 ## Crowd people get the look least worn by others of their kind nearby; spot people (life43/48/70) get theirs from where
 ## they stand, so the same person is there when Vesk comes back. Nothing here draws from the shared RNG (blob262: same level each launch).
-## Mabbet (life102) is someone in particular and isn't touched. PC only: phones and browsers keep the plain bodies, and
-## web/build.sh leaves the textures out. Flags: `--no-citlook495`, `--no-citlook495-wear`; `--citlook495-log` prints the build time.
+## Mabbet (life102) is someone in particular and isn't touched. PC only: phones keep the plain bodies, and
+## so does the website on a computer, because web/build.sh leaves the textures out and without them this stays off. Flags: `--no-citlook495`, `--no-citlook495-wear`; `--citlook495-log` prints the build time.
 const Device := preload("res://scripts/device.gd")
-static var ON: bool = not OS.get_cmdline_user_args().has("--no-citlook495") and not Device.phone()
+static var ON: bool = not OS.get_cmdline_user_args().has("--no-citlook495") and not Device.phone() and ResourceLoader.exists("res://models/citizens/looks/cit_frog_1.webp")
 static var WEAR_ON: bool = not OS.get_cmdline_user_args().has("--no-citlook495-wear")
 const OUTFITS := 6
 ## what each kind can wear, with the bone it rides on
