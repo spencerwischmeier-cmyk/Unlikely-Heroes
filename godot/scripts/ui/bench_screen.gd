@@ -29,6 +29,7 @@ const ROW_H := [92.0, 92.0, 92.0, 128.0]
 const XP_PER_KILL := 10       # weapon XP is shown as points: 10 a bot, 100 a boss (combat.gd counts 1 and 10)
 const WEAPONS := ["arc_lancer", "scatter_bloom", "thump_lobber", "seeker_hive"]
 
+const P495 := preload("res://scripts/level/pad495/pad495.gd")   # pad495: the d-pad moves here too
 var font: Font
 var body: Font
 var weapon := "arc_lancer"
@@ -103,17 +104,17 @@ func _keys() -> void:
 	if Input.is_action_just_pressed("pause") or Input.is_action_just_pressed("dash") or Input.is_action_just_pressed("interact"):
 		_close(); return
 	var moved := false
-	if Input.is_action_just_pressed("move_forward"):
+	if P495.nav("move_forward", "ui_up"):
 		if row == 0: row = 1; col = 1 if Tune.path_of(weapon) == 0 else Tune.path_of(weapon) - 1
 		elif row < 4: row += 1
 		moved = true
-	elif Input.is_action_just_pressed("move_back"):
+	elif P495.nav("move_back", "ui_down"):
 		if row == 4: row = 3
 		elif row == 1: row = 0
 		elif row > 0: row -= 1
 		moved = true
-	elif Input.is_action_just_pressed("move_left") or Input.is_action_just_pressed("move_right"):
-		var step := -1 if Input.is_action_just_pressed("move_left") else 1
+	elif P495.nav("move_left", "ui_left") or P495.nav("move_right", "ui_right"):
+		var step := -1 if P495.nav("move_left", "ui_left") else 1
 		if row == 4: _switch_weapon(step)
 		elif row > 0: col = clampi(col + step, 0, 2)
 		moved = true
