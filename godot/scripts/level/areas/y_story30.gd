@@ -119,8 +119,8 @@ static func _chatter(L) -> Dictionary:
 			var t: Tween = bots[i].create_tween(); t.tween_property(bots[i], "position:y", CHAT_AT.y + 0.18, 0.08); t.tween_property(bots[i], "position:y", CHAT_AT.y, 0.12)
 	var flee := func() -> float:
 		for i in bots.size():
+			if not is_instance_valid(bots[i]): continue
 			var b: Node3D = bots[i]
-			if not is_instance_valid(b): continue
 			b.look_at(CHAT_FLEE + Vector3(i * 1.2, 0, 0), Vector3.UP, true)
 			var t: Tween = b.create_tween()
 			t.tween_property(b, "position:y", CHAT_AT.y + 0.5, 0.15)

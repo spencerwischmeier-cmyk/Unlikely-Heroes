@@ -44,6 +44,7 @@ var _was_riding := false
 var _hook: Node3D = null            # the hook he is swinging from
 var _hk: Dictionary = {}            # hook instance id -> { n, base: Basis, t (jolt), lean (0..1) }
 # pads
+const S495 := preload("res://scripts/level/soak495/soak495.gd")
 var _pad_seen := {}
 # koi
 var _koi_src: Node = null
@@ -172,9 +173,10 @@ func _clang(h: Node3D) -> void:
 func _step_pads(pp: Vector3) -> void:
 	for b in L.bouncers:
 		var sq: float = b.get("squash", 0.0)
-		if sq > 0.9 and not _pad_seen.has(b):
+		var key: Variant = (b.node as Object).get_instance_id() if S495.ON and is_instance_valid(b.node) else b     # soak495: a Dictionary key is matched by its contents, and squash changes each frame
+		if sq > 0.9 and not _pad_seen.has(key):
 			if Vector2(b.pos.x - pp.x, b.pos.z - pp.z).length() > NEAR_R: continue
-			_pad_seen[b] = true
+			_pad_seen[key] = true
 			stats.pads += 1
 			var at: Vector3 = b.pos + Vector3(0, 0.35, 0)
 			var col := Color(0.5, 1.0, 0.65)
@@ -182,8 +184,8 @@ func _step_pads(pp: Vector3) -> void:
 			FX.sparks(at, col, 5 if _phone else 9, 5.0)
 			if not _phone: FX.dust(b.pos + Vector3(0, 0.05, 0), 5, 0.7)
 			if _log: print("[react167] pad pop at ", at.snapped(Vector3.ONE * 0.1))
-		elif sq < 0.3 and _pad_seen.has(b):
-			_pad_seen.erase(b)
+		elif sq < 0.3 and _pad_seen.has(key):
+			_pad_seen.erase(key)
 
 # ------------------------------------------------------------------ koi
 func _find_koi() -> void:

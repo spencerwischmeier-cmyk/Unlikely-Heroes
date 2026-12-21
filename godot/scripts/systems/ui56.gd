@@ -67,12 +67,12 @@ func _process(_dt: float) -> void:
 		if st in ["settings", "moves", "progress"]: _fade_in(st)
 		prev_state = st
 	for b in menus.all_buttons:
-		if not _seen.has(b): _wire(b)
+		if not _seen.has(b.get_instance_id()): _wire(b)
 	if ko.visible: ko.queue_redraw()
 
 # ---------------------------------------------------------------- buttons
 func _wire(b: Button) -> void:
-	_seen[b] = true
+	_seen[b.get_instance_id()] = true
 	b.button_down.connect(func():
 		b.pivot_offset = b.size * 0.5
 		b.create_tween().tween_property(b, "scale", Vector2(0.965, 0.93), 0.06))
