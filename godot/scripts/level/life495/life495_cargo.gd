@@ -215,7 +215,7 @@ func _stand_by(c: Dictionary, from: Vector3) -> Vector3:
 		var cl: Vector2i = crowd._cell(ly, s)
 		if crowd._walk_at(ly, cl) == 0: continue
 		s.y = crowd._floor_y(ly, s)
-		if not l5.open_body(ly, s) or not l5.clear_of_props(s) or not l5.body_clear(s): continue
+		if not _open_by(ly, s, crowd._cell(ly, at)) or not l5.clear_of_props(s) or not l5.body_clear(s): continue
 		return s
 	return Vector3.INF
 
@@ -226,6 +226,13 @@ func _next_for(c: Dictionary, p: Dictionary) -> Vector2i:
 		var rc := _receiver(c, p)
 		if rc.x >= 0: return rc
 	return _drop_for(c, p)
+
+## life495.open_body, but the crate's own cell (closed while it stands there) counts as open: the body stands by it
+func _open_by(ly: Dictionary, s: Vector3, own: Vector2i) -> bool:
+	for o in [Vector3(0.35, 0, 0.35), Vector3(-0.35, 0, 0.35), Vector3(0.35, 0, -0.35), Vector3(-0.35, 0, -0.35)]:
+		var cl: Vector2i = crowd._cell(ly, s + o)
+		if cl != own and crowd._walk_at(ly, cl) == 0: return false
+	return true
 
 ## a workmate standing about (or looking out over a rail) to hand it to: their reach spot's cell, or (-1, -1)
 func _receiver(c: Dictionary, p: Dictionary) -> Vector2i:
