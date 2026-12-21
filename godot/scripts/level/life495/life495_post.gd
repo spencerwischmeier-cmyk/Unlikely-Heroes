@@ -14,6 +14,10 @@ func _process(dt: float) -> void:
 		gr.nod_b = _nod(gr.b, float(gr.nod_b), dt)
 	for s in l.serves:
 		if s.has("nod"): s.nod = _nod(s.p, float(s.nod), dt)
+	for i in range(l.extra.size() - 1, -1, -1):
+		var e: Dictionary = l.extra[i]
+		e.nod = _nod(e.p, float(e.nod), dt)
+		if float(e.nod) <= 0.0: l.extra.remove_at(i)
 
 func _nod(p: Dictionary, k: float, dt: float) -> float:
 	if k <= 0.0: return 0.0

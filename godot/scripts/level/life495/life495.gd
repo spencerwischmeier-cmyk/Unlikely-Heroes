@@ -46,13 +46,15 @@ var t := 0.0
 var groups: Array = []            # {mem: [p], go: p|null (on the way), spot: Vector3, phase, t, spk, turn, wait_t}
 var greets: Array = []            # {a: p, b: p, t, nod_a, nod_b, wave_b, prev_b}
 var serves: Array = []            # {v: vend227 record, p: crowd person, t}
-var stats := {meets = 0, joins = 0, chats = 0, ends = 0, broken = 0, gaveup = 0, greets = 0, greet_meets = 0, serves = 0, laughs = 0}
+var stats := {meets = 0, joins = 0, chats = 0, ends = 0, broken = 0, gaveup = 0, greets = 0, greet_meets = 0, serves = 0, laughs = 0, apart = 0, picks = 0, lifts = 0, hands = 0, sets = 0, dropped = 0}
 var scan_t := 0.5
 var debug := OS.get_cmdline_user_args().has("--life495-debug")
 var cost := OS.get_cmdline_user_args().has("--life495-cost")
 var _us := 0; var _fr := 0; var _ct := 0.0
 var _ball := SphereShape3D.new()
 var _post: Node = null
+var cargo: Node = null          # life495_cargo.gd: dock workers moving crates hand to hand
+var extra: Array = []           # {p, nod}: a nod of thanks (cargo hand-over)
 var _meet_p: float = MEET_P * (0.6 if Device.phone() else 1.0)
 
 func _ready() -> void:
@@ -62,6 +64,9 @@ func _ready() -> void:
 	process_priority = 50             # after the crowd's step (0), before life107 (100) reads yaw and gaze
 	var post := Node.new(); post.name = "Post"; post.set_script(load("res://scripts/level/life495/life495_post.gd"))
 	add_child(post); _post = post
+	if not OS.get_cmdline_user_args().has("--no-life495-cargo"):
+		cargo = Node.new(); cargo.name = "Cargo"; cargo.set_script(load("res://scripts/level/life495/life495_cargo.gd")); cargo.l5 = self
+		add_child(cargo)
 
 func _exit_tree() -> void:
 	if inst == self: inst = null
@@ -74,7 +79,7 @@ func _calm_p(p: Dictionary) -> bool:
 func ok_person(p: Dictionary) -> bool:
 	if not _calm_p(p) or p.role == "evac" or p.get("keeper", false) or p.get("tipper", false): return false
 	if p.flee_from != Vector3.ZERO or p.get("creep", false) or p.state == "gone" or not p.active: return false
-	if p.has("sl") or p.has("u371") or p.has("l495"): return false
+	if p.has("sl") or p.has("u371") or p.has("l495") or p.has("l495c"): return false
 	return true
 
 func _vesk() -> Vector3:
@@ -92,9 +97,18 @@ func social(p: Dictionary) -> bool:
 		var g: Dictionary = p.l495
 		return g.phase != "walk" or not is_same(g.go, p)
 	if p.has("l495s"): return true
+	if p.has("l495c") and String(p.l495c.st) in ["hand", "handed"]: return true
 	for gr in greets:
 		if is_same(gr.a, p) or is_same(gr.b, p): return true
 	return false
+
+## logger: carrying cargo about (a job)
+func working(p: Dictionary) -> bool:
+	return p.has("l495c")
+
+## a nod (life495_post.gd)
+func nod(p: Dictionary) -> void:
+	extra.append({p = p, nod = 1.0})
 
 ## logger: this ambient node is a vendor serving someone
 func serving(n: Node) -> bool:
@@ -111,6 +125,9 @@ static func go(c: Node, p: Dictionary) -> Vector2i:
 func _go(c: Node, p: Dictionary) -> Vector2i:
 	_leave(p)
 	if crowd == null: crowd = c
+	if cargo != null and cargo.crowd != null:
+		var cc: Vector2i = cargo.go(p)
+		if cc.x >= 0: return cc
 	if not ok_person(p) or t < float(p.get("l495_cd", 0.0)): return Vector2i(-1, -1)
 	var vp := _vesk()
 	if Vector2(p.pos.x - vp.x, p.pos.z - vp.z).length() > ACT: return Vector2i(-1, -1)
@@ -188,7 +205,9 @@ func _spot_ok(p: Dictionary, at: Vector3, with: Array) -> Vector3:
 
 ## crowd._follow at the end of a path: the last stretch onto the spot, then join the chat. True when handled.
 static func arrive(c: Node, p: Dictionary) -> bool:
-	if inst == null or not p.has("l495"): return false
+	if inst == null: return false
+	if inst.cargo != null and p.has("l495c") and inst.cargo.arrive(p): return true
+	if not p.has("l495"): return false
 	return inst._arrive(c, p)
 
 func _arrive(c: Node, p: Dictionary) -> bool:
@@ -251,6 +270,7 @@ func _process(dt: float) -> void:
 	if crowd == null or not is_instance_valid(crowd):
 		crowd = U371.find_crowd(get_tree())
 		if crowd == null: return
+	if cargo != null and cargo.crowd == null: cargo.crowd = crowd
 	if not crowd.ready_ or crowd.paused: return
 	var vp := _vesk()
 	for i in range(groups.size() - 1, -1, -1):
@@ -312,6 +332,12 @@ func _group(g: Dictionary, dt: float, vp: Vector3) -> bool:
 	var cen := Vector3.ZERO
 	for m in mem: cen += m.pos
 	cen /= float(n)
+	# pulled apart (a sidestep out of Vesk's way, a shove): they break off with a wave rather than talk across a gap
+	for i in n:
+		for j in range(i + 1, n):
+			if Vector2(mem[i].pos.x - mem[j].pos.x, mem[i].pos.z - mem[j].pos.z).length() > 2.1:
+				stats.apart += 1
+				_end(g, true); return true
 	# ---- turns
 	g.turn -= dt
 	var swap: bool = g.turn <= 0.0

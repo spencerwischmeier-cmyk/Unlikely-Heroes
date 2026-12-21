@@ -4,6 +4,7 @@ extends Node
 ## face each other (within 40 deg once settled), nobody is left holding a chat timer after their group is gone, and a blast
 ## by a chatting group (danger364) ends it within a second. Prints [life495-test] lines and PASS / FAIL, then quits.
 const TEST_S := 150.0
+const DOCK_S := 180.0
 const L495 := preload("res://scripts/level/life495/life495.gd")
 const U371 := preload("res://scripts/level/use371/use371.gd")
 const D364 := preload("res://scripts/level/danger364/danger364.gd")
@@ -72,6 +73,33 @@ func _run() -> void:
 		for m in mem: if m.has("l495"): still += 1
 		print("[life495-test] blast by a group of %d: %d still chatting after 1 s" % [mem.size(), still])
 		if still > 0: fails.append("blast did not end the chat")
+	# the docks: crates picked up, handed over, set down; nobody inside a crate on the boards
+	if not OS.get_cmdline_user_args().has("--no-life495-cargo"):
+		var ds: Array = Game.level.debug_spots["docks_plaza"]
+		pl.global_position = (ds[0] as Vector3) + Vector3(0, 0.1, 0); pl.velocity = Vector3.ZERO
+		var st0: Dictionary = (l5.stats as Dictionary).duplicate()
+		var inside := 0; var samples := 0; var open_cells := 0; var n_crates := 0
+		t = 0.0
+		while t < DOCK_S:
+			if not await _wait(0.25): return
+			t += 0.25
+			for c in l5.cargo.crates:
+				if c.node == null or c.st != "ground": continue
+				samples += 1
+				var ly: Dictionary = crowd.layers[c.layer]
+				if crowd._walk_at(ly, c.cell) != 0: open_cells += 1
+				for p in crowd.people:
+					if p.state == "gone": continue
+					if absf(float(p.pos.y) - float(c.pos.y)) < 1.0 and Vector2(p.pos.x - c.pos.x, p.pos.z - c.pos.z).length() < 0.4: inside += 1
+		for c in l5.cargo.crates: if c.node != null: n_crates += 1
+		var st1: Dictionary = l5.stats
+		var dd := func(k: String) -> int: return int(st1[k]) - int(st0[k])
+		print("[life495-test] docks: %d crates, picks %d lifts %d hands %d sets %d dropped %d; chats %d greets %d; person inside a crate %d of %d crate samples; open cell under a crate %d" % [n_crates, dd.call("picks"), dd.call("lifts"), dd.call("hands"), dd.call("sets"), dd.call("dropped"), dd.call("chats"), dd.call("greets"), inside, samples, open_cells])
+		if n_crates < 1: fails.append("no crates at the docks")
+		if dd.call("lifts") < 1: fails.append("no crate lifted")
+		if dd.call("hands") + dd.call("sets") < 1: fails.append("no crate handed or set down")
+		if samples > 0 and float(inside) / samples > 0.02: fails.append("people inside crates")
+		if open_cells > 0: fails.append("crate on an open cell")
 	print("[life495-test] %s %s" % ["PASS" if fails.is_empty() else "FAIL", str(fails)])
 	get_tree().quit(0 if fails.is_empty() else 1)
 

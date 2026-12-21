@@ -143,6 +143,7 @@ func _area(lib, p: Vector3) -> String:
 ## one crowd person's class (also life495's own debug)
 static func classify(p: Dictionary, l5) -> String:
 	if l5 != null and l5.social(p): return "social"
+	if l5 != null and l5.working(p): return "work"
 	if p.has("sl") or p.get("u371_on", false) or (p.has("u371") and p.state == "react"): return "prop"
 	if p.get("keeper", false) and p.state != "walk": return "work"
 	if p.state == "cower" or p.flee_from != Vector3.ZERO: return "scared"
