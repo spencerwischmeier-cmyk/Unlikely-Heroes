@@ -10,6 +10,8 @@ static func build(L) -> void:
 	var fp := RenderingServer.get_current_rendering_method() == "forward_plus" or a.has("--pop222-force")
 	if Device.tier() == "pc" and fp and not a.has("--no-pop222"):
 		var n: Node = load("res://scripts/level/pop222/pop222.gd").new(); n.name = "Pop222"; L.add_child(n)
+	if Device.tier() == "pc" and fp and not a.has("--no-pop493"):   # pop493: the yard, its life scene and the chaos haze fade too
+		var n4: Node = load("res://scripts/level/pop493/pop493.gd").new(); n4.name = "Pop493"; L.add_child(n4)
 	for s in a:
 		if s == "--pop222-probe" or s.begins_with("--pop222-probe="):
 			var p: Node = load("res://scripts/level/pop222/pop222_probe.gd").new(); p.name = "Pop222Probe"; L.add_child(p)
