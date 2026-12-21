@@ -14,10 +14,10 @@ extends RefCounted
 ##               one by one), and splitting the areas made the build wait for the later parts.
 ##  - CAM146     its start-up pass looked through every multimesh piece of the fight areas for each body with no mesh
 ##               of its own (~0.35 s at the title and on every reload); it now looks in the 1 m cells around the body.
-## The hub is kept until the game closes, never dropped: the engine clears the scripts a freed script was the only one
+## The parts are kept until the game closes, never dropped: the engine clears the scripts a freed script was the only one
 ## to preload, even while nodes still use them. (It also means Quit to Title finds every script compiled.)
 ## Skipped where load312 is (first launch: no list yet; web; headless: flake265). `--load495-headless` runs it in a
-## headless run too, on the main thread (a test run starts ~4 s sooner here).
+## headless run too, on the main thread (the title came up ~1.8 s sooner here).
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-load495") and not OS.has_feature("web")
 static var HEADLESS: bool = OS.get_cmdline_user_args().has("--load495-headless")
 static var LOG: bool = OS.get_cmdline_user_args().has("--load495-log")
