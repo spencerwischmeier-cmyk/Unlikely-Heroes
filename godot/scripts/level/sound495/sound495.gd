@@ -120,6 +120,7 @@ func _process(dt: float) -> void:
 	_step(dt)
 	var u := Time.get_ticks_usec() - t0
 	stats.frames += 1; stats.us += u; stats.max_us = maxi(stats.max_us, u)
+	if u > 1500: print("[sound495] %d us at %.1f s, %d nodes left, %d voices" % [u, Time.get_ticks_msec() / 1000.0, _todo.size(), wander.size()])
 
 func _step(dt: float) -> void:
 	_wander(dt)
@@ -280,7 +281,7 @@ func _take(p: AudioStreamPlayer) -> void:
 	var s: AudioStream = p.stream
 	if s == null or s.get_length() < 3.0 or s == hush(): return
 	_known[p.get_instance_id()] = true
-	var w := {p = p, real = s, v = [], i = 0, x = 1.0, hold = 0.0, len = s.get_length()}
+	var w := {p = p, real = s, v = [], i = 0, x = 1.0, hold = 0.0, ahead = 0.0, len = s.get_length()}
 	var was := p.playing
 	var at := p.get_playback_position() if was else 0.0
 	var host := _host(_runs_under_menu(p))
@@ -291,6 +292,7 @@ func _take(p: AudioStreamPlayer) -> void:
 	if was:
 		p.play()
 		w.v[0].volume_db = p.volume_db; w.v[0].play(at); w.hold = _hold(w)
+		w.v[1].play(); _run_ahead(w, w.v[1])
 	wander.append(w)
 
 ## beds that run on under the pause menu keep their voices apart from those that stop with the game (pause457's probe
@@ -326,7 +328,8 @@ func _wander(dt: float) -> void:
 	if _beds_t <= 0.0:
 		_beds_t = 1.0
 		for p in _beds():
-			if p != null and is_instance_valid(p) and not _known.has(p.get_instance_id()): _take(p)
+			if p != null and is_instance_valid(p) and not _known.has(p.get_instance_id()):
+				_take(p); _beds_t = 0.05; break     # one a frame: each costs a seek
 		wander = wander.filter(func(w): 
 			if is_instance_valid(w.p): return true
 			for v in w.v: v.queue_free()
@@ -339,24 +342,32 @@ func _wander(dt: float) -> void:
 		var b: AudioStreamPlayer = w.v[1 - w.i]
 		if paused and not a.can_process(): continue     # stopped in place by the tree, like its bed
 		if not p.playing:
-			if a.playing: a.stop()
-			if b.playing: b.stop()
+			if a.playing: a.stop(); b.stop()
 			continue
 		if a.bus != p.bus: a.bus = p.bus; b.bus = p.bus
 		if not a.playing:       # the owner has just started its bed
-			b.stop(); w.x = 1.0; w.hold = _hold(w)
+			w.x = 1.0; w.hold = _hold(w)
 			a.pitch_scale = p.pitch_scale; a.volume_db = p.volume_db; a.play(randf() * float(w.len) * 0.9)
+			b.volume_db = -80.0; b.play(); _run_ahead(w, b)
 			continue
 		if w.x < 1.0:
 			w.x = minf(1.0, w.x + dt / _fade_s(w))
-			if w.x >= 1.0: b.stop(); w.hold = _hold(w)
+			if w.x >= 1.0: w.hold = _hold(w); b.volume_db = -80.0; _run_ahead(w, b)
 			else: Snd.set_db(b, p.volume_db + linear_to_db(maxf(cos(w.x * PI * 0.5), 0.001)))
 			Snd.set_db(a, p.volume_db + linear_to_db(maxf(sin(w.x * PI * 0.5), 0.001)))
 			continue
 		Snd.set_db(a, p.volume_db)
+		if w.ahead > 0.0:
+			w.ahead -= dt
+			if w.ahead <= 0.0: b.stream_paused = true
 		w.hold -= dt
-		if w.hold > 0.0: continue
-		var at := fposmod(a.get_playback_position() + float(w.len) * randf_range(0.25, 0.75), float(w.len))
+		if w.hold > 0.0 or w.ahead > 0.0: continue
 		w.i = 1 - w.i; w.x = 0.0; stats.swaps += 1
 		b.pitch_scale = p.pitch_scale * randf_range(1.0 - PITCH, 1.0 + PITCH)
-		b.volume_db = -80.0; b.play(at)
+		b.stream_paused = false
+
+## the silent voice runs fast for a random moment, then waits: that puts it at another spot of the file without a seek (an
+## Ogg seek costs the frame several ms)
+static func _run_ahead(w: Dictionary, v: AudioStreamPlayer) -> void:
+	v.pitch_scale = 4.0
+	w.ahead = randf_range(0.05, 0.25) * float(w.len)
