@@ -100,4 +100,6 @@ func _run() -> void:
 			print("[fx482] %s #%d (%d emitters, %s) base %.0f |%s" % [kind, rep, ems.size(), "new" if ems.any(func(e): return not before.has(e.get_instance_id())) else "pooled", base, row if row != "" else " no not-alive slot drawn"])
 			for i in 40: await get_tree().process_frame
 	print("[fx482] frames with an FX burst on screen %d, with a not-alive slot drawn %d" % [total, bad])
+	if preload("res://scripts/level/keep494/keep494.gd").ON:   # keep494: with keep-scale on a not-alive slot's zero basis draws nothing
+		print("[fx482] keep494 on: the not-alive slots counted above are in the buffer but collapse to nothing")
 	get_tree().quit()

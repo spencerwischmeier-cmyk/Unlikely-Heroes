@@ -39,8 +39,7 @@ static var stats := { bursts = 0, hidden = 0, capped = 0, deferred = 0, acc_ms =
 static var _watch: Watch
 
 static func _bill(mat: Material) -> bool:
-	return mat is BaseMaterial3D and (mat as BaseMaterial3D).billboard_mode == BaseMaterial3D.BILLBOARD_PARTICLES \
-		and not (mat as BaseMaterial3D).billboard_keep_scale
+	return preload("res://scripts/level/keep494/keep494.gd").plain_billboard(mat)   # (keep494: a material it turned keep-scale on is still ours)
 
 ## black481: restart a looping emitter whose preprocess is a whole lifetime, its preprocess capped at BUDGET
 static func warm_restart(p: CPUParticles3D) -> void:

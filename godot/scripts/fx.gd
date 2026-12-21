@@ -105,6 +105,7 @@ func _emit(pos: Vector3, mesh: Mesh, mat: Material, amount: int, life: float, sp
 		p.scale_amount_curve = _fade_curve   # one shared curve, not a new one per burst
 	else:
 		p.scale_amount_curve = null
+	preload("res://scripts/level/keep494/keep494.gd").fx(p)   # keep494: keep-scale on, never-meant sizes retuned (`--no-keep494`)
 	p.local_coords = false
 	if fresh: add_child(p)
 	p.global_position = pos
