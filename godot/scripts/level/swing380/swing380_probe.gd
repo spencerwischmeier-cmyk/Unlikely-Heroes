@@ -15,6 +15,7 @@ extends Node
 ##   land      where he came down (landing spread per chain/variant)
 ##   prompt_bad frames the SWING prompt showed (a hook targeted) while a press there would not attach in 0.25 s
 ## Prints `[s380] ATT ...` per attempt, `[s380] CHAIN ...` per chain and `[s380] TOTAL ...`.
+var _a493 := OS.get_cmdline_user_args().has("--no-pop493")   # pop493: read fix399's bent rope as drawn
 var L
 var trace := false
 var ticks := false          # `--swing380-ticks`: every swing tick's camera state (snap485)
@@ -217,13 +218,25 @@ func _attempt(pl, c: Array, variant: String, jp: float, jy: float) -> Dictionary
 			var hp: Vector3 = pl.swing_hook.global_position
 			var hand: Vector3 = pl.global_position + Vector3(0, 1.2, 0)
 			if pl.rope.visible:
-				var dirr := (hp - hand)
-				if dirr.length() > 0.6 and _ray(hand + dirr.normalized() * 0.3, hp - dirr.normalized() * 0.3, [pl.get_rid()]):
-					r.rope_clip += 1
-					if r.rope_at == "": r.rope_at = _what_ray(hand + dirr.normalized() * 0.3, hp - dirr.normalized() * 0.3, pl) + " k=%.2f" % (pl.swing_t / 1.05)
-				# the rope's hand end vs the drawn body's hand (the model is drawn at vis_off)
+				# pop493: fix399 draws a rope that would cut an edge as two pieces, hand -> bend -> hook (the bend piece is a
+				# visible top-level child of the rope). The straight hand -> hook line was tested and the rope's centre was
+				# taken as halfway to the hook, so a bent rope read as rope_clip and as an 8-9.6 m gap. Now the drawn
+				# pieces are read. `--no-pop493`: the straight-line read.
+				var bend := Vector3.INF
+				if not _a493:
+					for rc in pl.rope.get_children():
+						if rc is MeshInstance3D and (rc as MeshInstance3D).visible: bend = (rc as MeshInstance3D).global_position * 2.0 - hp
+				var legs: Array = [[hand, hp]] if bend == Vector3.INF else [[hand, bend], [bend, hp]]
+				for lg in legs:
+					var la: Vector3 = lg[0]; var lb: Vector3 = lg[1]
+					var dirr := (lb - la)
+					if dirr.length() > 0.6 and _ray(la + dirr.normalized() * 0.3, lb - dirr.normalized() * 0.3, [pl.get_rid()]):
+						r.rope_clip += 1
+						if r.rope_at == "": r.rope_at = _what_ray(la + dirr.normalized() * 0.3, lb - dirr.normalized() * 0.3, pl) + " k=%.2f%s" % [pl.swing_t / 1.05, "" if bend == Vector3.INF else " bent"]
+						break
 				# the rope's hand end vs the drawn body's hand: the rope is drawn centred between its two ends, the tip at the hook
-				var tip_end: Vector3 = hp if pl.swing_t - pl.swing_t0 > 0.09 else hp
+				# (or at the bend, when fix399 bent it)
+				var tip_end: Vector3 = hp if bend == Vector3.INF else bend
 				var rope_end: Vector3 = (pl.rope.global_position as Vector3) * 2.0 - tip_end
 				if pl.swing_t - pl.swing_t0 > 0.1: r.rope_gap = maxf(r.rope_gap, rope_end.distance_to(hand + (pl.vis_off as Vector3)))
 			if _body_clip(pl):

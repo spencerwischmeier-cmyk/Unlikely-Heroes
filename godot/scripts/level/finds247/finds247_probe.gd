@@ -164,7 +164,8 @@ func _static_checks() -> void:
 		var big := maxf(bb.size.x, maxf(bb.size.y, bb.size.z))
 		if big > 12.0 or big < 0.3: continue
 		if bb.grow(1.5).has_point(p): clutter += 1
-		if bb.grow(-0.1).has_point(p): inside.append("%s/%s %.1fx%.1fx%.1f" % [m.get_parent().name, m.name, bb.size.x, bb.size.y, bb.size.z])
+		var shr := Vector3(minf(0.1, bb.size.x * 0.5), minf(0.1, bb.size.y * 0.5), minf(0.1, bb.size.z * 0.5))   # pop493: thin boxes shrink to a plane, not a negative size (57,965 errors in health493)
+		if AABB(bb.position + shr, bb.size - shr * 2.0).has_point(p): inside.append("%s/%s %.1fx%.1fx%.1f" % [m.get_parent().name, m.name, bb.size.x, bb.size.y, bb.size.z])
 	res.inside = inside; res.clutter = clutter
 
 # ---------------------------------------------------------------- reach: the autopilot

@@ -22,6 +22,7 @@ var n_events := 0
 var done := false
 var refresh := 0.0
 var log_each := OS.get_cmdline_user_args().has("--pop222-each")
+var P493_PROBE := not OS.get_cmdline_user_args().has("--pop222-legacy")   # pop493: honest start state + node path on --pop222-each (--pop222-legacy: the old count)
 # --pop222-route[=<m/s>]: a camera of its own flies the story route (zone to zone, 3.2 m up, looking ahead) at
 # running speed, so every run sees the same thing; --pop222-zones=<a>,<b> limits it to that stretch
 var route := false
@@ -113,8 +114,14 @@ func _gather() -> void:
 		var r := ab.size.length() * 0.5 * g.global_transform.basis.get_scale().x
 		if r < 0.15: continue
 		if g.visibility_range_end > 0.0 and g.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:   # (pop222's shadow twins: not seen)
-			ranged.append([g, true, _src(g), r])
+			# pop493: start from the piece's real side of its range. Starting every piece "in" made each refresh count
+			# the far pieces in view as pops (a crossing at 285 m on a 64 m range); --pop222-legacy keeps the old count
+			var was_in := true
+			var cam := get_viewport().get_camera_3d()
+			if P493_PROBE and cam: was_in = cam.global_position.distance_to(g.global_transform * ab.get_center()) <= g.visibility_range_end
+			ranged.append([g, was_in, _src(g), r])
 		var id := g.get_instance_id()
+		if P493_PROBE and g.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY: continue   # pop493: shadow twins are not seen either
 		if not seen.has(id): vis[id] = [g, g.is_visible_in_tree(), "", r]
 
 func _px(cam: Camera3D, c: Vector3, r: float) -> float:
@@ -128,7 +135,7 @@ func _process(dt: float) -> void:
 	if t >= 12.0 and not ready_go:
 		# start once the batcher, pc126 and pop222 have finished with the level (else pieces change under the count)
 		var busy := false
-		for nm in ["Pc126", "Pop222"]:
+		for nm in ["Pc126", "Pop222", "Pop493"]:
 			var nd: Node = get_parent().get_node_or_null(nm)
 			if nd and nd.is_processing(): busy = true
 		var b = Game.main.get_node_or_null("ZzzBatcher") if Game.main else null
@@ -175,7 +182,7 @@ func _process(dt: float) -> void:
 			if fade: faded[src] = int(faded.get(src, 0)) + 1
 			else:
 				pops[src] = int(pops.get(src, 0)) + 1; spot_pops[spot] = int(spot_pops.get(spot, 0)) + 1; n_events += 1
-				if log_each: print("[pop222] pop %s at %.0f m (%s) %s px %.0f end %.0f r %.1f" % [src, d, "in" if inside else "out", spot, _px(cam, c, float(e[3])), g.visibility_range_end, float(e[3])])
+				if log_each: print("[pop222] pop %s at %.0f m (%s) %s px %.0f end %.0f r %.1f%s" % [src, d, "in" if inside else "out", spot, _px(cam, c, float(e[3])), g.visibility_range_end, float(e[3]), _why(g) if P493_PROBE else ""])
 	if frame % 30 == 0:
 		var jv := jumped_v; jumped_v = false
 		var cp2 := cam.global_position
@@ -236,3 +243,20 @@ func _near() -> void:
 		var c := g.global_transform * g.get_aabb().get_center()
 		if c.distance_to(rcam.global_position) < 7.0 and rcam.is_position_in_frustum(c):
 			print("[pop222-near] %s vis %s layers %d cast %d end %.0f meta %s parent %s" % [g.get_path(), g.is_visible_in_tree(), g.layers, g.cast_shadow, g.visibility_range_end, g.get_meta_list(), g.get_parent().name])
+
+## pop493: where a popping piece lives and what it draws with, so a pop can be traced to its builder
+func _why(g: GeometryInstance3D) -> String:
+	var m: Material = g.material_override
+	if m == null and g is MeshInstance3D and (g as MeshInstance3D).mesh and (g as MeshInstance3D).mesh.get_surface_count() > 0:
+		m = (g as MeshInstance3D).get_surface_override_material(0)
+		if m == null: m = (g as MeshInstance3D).mesh.surface_get_material(0)
+	if m == null and g is MultiMeshInstance3D and (g as MultiMeshInstance3D).multimesh and (g as MultiMeshInstance3D).multimesh.mesh:
+		var mm := (g as MultiMeshInstance3D).multimesh.mesh
+		if mm.get_surface_count() > 0: m = mm.surface_get_material(0)
+	var mt := "null"
+	if m is ShaderMaterial and (m as ShaderMaterial).shader: mt = String((m as ShaderMaterial).shader.resource_path).get_file()
+	elif m is StandardMaterial3D:
+		var sm := m as StandardMaterial3D
+		mt = "std%s%s%s" % [" transp" if sm.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED else "", " emis" if sm.emission_enabled else "", " fade" if sm.distance_fade_mode != BaseMaterial3D.DISTANCE_FADE_DISABLED else ""]
+	elif m: mt = m.get_class()
+	return " %s [%s fm%d m%.0f b%.0f vp%s sh%d]" % [g.get_path(), mt, g.visibility_range_fade_mode, g.visibility_range_end_margin, g.visibility_range_begin, "" if g.visibility_parent.is_empty() else "1", g.cast_shadow]
