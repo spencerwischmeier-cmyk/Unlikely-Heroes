@@ -4,8 +4,10 @@ extends Node
 ## found the outward views full (sky49 rings, SkyWorld towers and districts, env402 roofs, traffic, cloud sea, sky429's
 ## drift) and the emptiest views were the ones looking up (bare blue between the dome's horizon banks) and the far
 ## districts, which had roofs and chimneys but nothing living. Built here, all reusing what the level already has:
-##   high    a slow train of high cumulus puffs overhead (60-90 m over the decks, 70-420 m out), drawn with SkyWorld's
-##           own puff material (docks/sky.gd PUFF as sky429 patched it: soft edges, depth fade, sway), one MultiMesh.
+##   high    a slow train of high cumulus clouds overhead (18 clouds of 3-4 puffs, 115-170 m over the decks,
+##           within 270 m of the islands' line downwind, so they cross the view looking up), drawn with
+##           SkyWorld's own puff shader (docks/sky.gd PUFF as sky429 patched it: soft edges, depth fade, sway) in its own
+##           copy of the material (brighter, sunlit tops), one MultiMesh. Faded out near the sun's disc (seen from the lens).
 ##           They really drift: downwind at 1.1-1.9 m/s on wind225's direction, fading in and out over the ends of their
 ##           run so a puff never pops (alpha in the instance colour, 10 Hz).
 ##   smoke   thin chimney smoke rising from env402's far district roofs (the chimneys env402 built, read back from its
@@ -82,50 +84,66 @@ func _puff_mat(sw: Node3D) -> Material:
 			if m is ShaderMaterial and (m as ShaderMaterial).shader != null and (m as ShaderMaterial).shader.code.contains(PUFF_SIG): return m
 	return null
 
-const HIGH_N := 34
-const HIGH_SPAN := 900.0      # the length of a puff's run downwind (m); it fades over the first and last 18 %
+const HIGH_CLOUDS := 18       # clouds, each 3-4 puffs
+const HIGH_SPAN := 760.0      # the length of a cloud's run downwind (m); it fades over the first and last 18 %
+const SUN_FADE := Vector2(14.0, 30.0)   # degrees from the sun: gone inside x, full outside y (a puff can't go silver-lit, so it
+										# would read as a dark blot against the sun's glare)
+var _sun_dir := Vector3.ZERO  # toward the sun (world)
 
 func _build_high(sw: Node3D) -> void:
-	var m := _puff_mat(sw)
-	if m == null:
+	var m0 := _puff_mat(sw)
+	if m0 == null:
 		if log_on: print("[atmos495] high: no puff material, skipped")
 		return
+	# the same shader (sky429's patched puff), its own uniforms: sunlit tops, pale undersides (high cloud, not fog banks)
+	var m := m0.duplicate() as ShaderMaterial
+	m.set_shader_parameter("lit", Color(1.0, 0.98, 0.94))
+	m.set_shader_parameter("shade", Color(0.8, 0.84, 0.94))
+	m.set_shader_parameter("opacity", 0.9)
+	var sun = Game.main.get("sun") if Game.main else null
+	if sun is DirectionalLight3D: _sun_dir = ((sun as DirectionalLight3D).global_transform.basis.z).normalized()
 	var rng := RandomNumberGenerator.new(); rng.seed = 495001
 	var side := Vector3.UP.cross(_wind).normalized()
+	var puffs: Array = []
+	var k := 0
+	while k < HIGH_CLOUDS:
+		# a lane across the islands (sideways offset) and a start along the run
+		var off := rng.randf_range(-270.0, 270.0)
+		var u := rng.randf()
+		var p0 := MID + side * off - _wind * (HIGH_SPAN * 0.5) + Vector3(0, rng.randf_range(115.0, 170.0), 0)
+		var sc := rng.randf_range(62.0, 105.0)
+		var cl := { p0 = p0, u = u, v = rng.randf_range(1.1, 1.9) / HIGH_SPAN, a = rng.randf_range(0.5, 0.72), puffs = [] }
+		for j in rng.randi_range(3, 4):
+			var o := Vector3(rng.randf_range(-1, 1) * sc * 0.7, rng.randf_range(-0.1, 0.25) * sc, rng.randf_range(-1, 1) * sc * 0.5)
+			var ss := sc * rng.randf_range(0.6, 1.05)
+			cl.puffs.append({ o = o, s = Vector2(ss, ss * rng.randf_range(0.5, 0.62)), a = rng.randf_range(0.75, 1.0), i = puffs.size() })
+			puffs.append(Color(rng.randf(), 0, 0, 0))
+		_hi.append(cl)
+		k += 1
 	_hmm = MultiMesh.new(); _hmm.transform_format = MultiMesh.TRANSFORM_3D; _hmm.use_colors = true; _hmm.use_custom_data = true
 	var q := QuadMesh.new(); q.size = Vector2(1, 1); _hmm.mesh = q
-	_hmm.instance_count = HIGH_N
-	var k := 0
-	while k < HIGH_N:
-		# a lane across the islands (sideways offset) and a start along the run
-		var off := rng.randf_range(-420.0, 420.0)
-		var u := rng.randf()
-		var p0 := MID + side * off - _wind * (HIGH_SPAN * 0.5)
-		var pm := p0 + _wind * (HIGH_SPAN * u)
-		if Vector2(pm.x - MID.x, pm.z - MID.z).length() < 70.0 and absf(off) < 70.0: continue   # not straight over the middle at start
-		var sc := rng.randf_range(38.0, 70.0)
-		var h := { p0 = p0 + Vector3(0, rng.randf_range(62.0, 92.0), 0), s = Vector2(sc, sc * rng.randf_range(0.45, 0.6)),
-			a = rng.randf_range(0.42, 0.62), u = u, v = rng.randf_range(1.1, 1.9) / HIGH_SPAN }
-		_hi.append(h)
-		_hmm.set_instance_custom_data(k, Color(rng.randf(), 0, 0, 0))
-		k += 1
-	_place_high()
+	_hmm.instance_count = puffs.size()
+	for i in puffs.size(): _hmm.set_instance_custom_data(i, puffs[i])
+	_place_high(Vector3.INF)
 	var mi := MultiMeshInstance3D.new(); mi.name = "Atmos495High"; mi.multimesh = _hmm; mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.extra_cull_margin = 120.0
 	sw.add_child(mi)
 	_high_mi = mi
-	stats.high = HIGH_N
+	stats.high = puffs.size()
 
-func _place_high() -> void:
-	for i in _hi.size():
-		var h: Dictionary = _hi[i]
-		var u: float = h.u
-		var p: Vector3 = (h.p0 as Vector3) + _wind * (HIGH_SPAN * u)
-		var s: Vector2 = h.s
-		_hmm.set_instance_transform(i, Transform3D(Basis().scaled(Vector3(s.x, s.y, 1.0)), p))
+func _place_high(cp: Vector3) -> void:
+	for cl in _hi:
+		var u: float = cl.u
+		var c: Vector3 = (cl.p0 as Vector3) + _wind * (HIGH_SPAN * u)
 		var f := smoothstep(0.0, 0.18, u) * (1.0 - smoothstep(0.82, 1.0, u))
-		_hmm.set_instance_color(i, Color(1, 1, 1, float(h.a) * f))
+		if cp != Vector3.INF and _sun_dir != Vector3.ZERO:
+			var ang := rad_to_deg((c - cp).normalized().angle_to(_sun_dir))
+			f *= smoothstep(SUN_FADE.x, SUN_FADE.y, ang)
+		for pf in cl.puffs:
+			var s: Vector2 = pf.s
+			_hmm.set_instance_transform(int(pf.i), Transform3D(Basis().scaled(Vector3(s.x, s.y, 1.0)), c + (pf.o as Vector3)))
+			_hmm.set_instance_color(int(pf.i), Color(1, 1, 1, float(cl.a) * float(pf.a) * f))
 
 # ------------------------------------------------------------------ smoke: far district chimneys
 const CHIM_COL := Color(0.55, 0.36, 0.3)
@@ -270,7 +288,7 @@ func _process(dt: float) -> void:
 	if _ht >= 0.1 and _hmm != null:
 		for h in _hi:
 			h.u = fposmod(float(h.u) + float(h.v) * _ht, 1.0)
-		_place_high()
+		_place_high(cp)
 		_ht = 0.0
 	_gate -= dt
 	if _gate <= 0.0:

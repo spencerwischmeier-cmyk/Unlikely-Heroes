@@ -7,6 +7,7 @@ extends Node
 ##   down  at the edge, looking out and down over the cloud sea (tilt -26)
 ##   side  at the edge, looking along the rim (out turned 75 deg)
 ##   boss  (zones before the arena) toward the Crane Bot arena
+##   look  sky429's four lookouts (toward the far districts)
 ## Each still is <dir>/<zone>_<kind>.png (960x540 window); a second frame 4 s later gives `motion` = share of 1/4-size
 ## pixels that changed by more than 6/255 (what moves in the view). <dir>/views.tsv lists camera, direction, motion.
 ## `--atmos495-only=<kind>,..` keeps those kinds; `--atmos495-zones=a,b` those zones. <dir>/done.txt when finished.
@@ -14,7 +15,15 @@ var L: Node3D
 var dir := ""
 const F := preload("res://scripts/level/flake265/flake265.gd")
 const ARENA := Vector3(0, 12, -84)
-var kinds := ["out", "up", "down", "side", "boss"]
+## kind `look`: sky429's four lookouts (sky429_shots.gd VIEWS), where the far districts fill the view:
+## [Vesk's spot (camera 2.2 m over it), outward (x, z), tilt, fov]
+const LOOKS := {
+	"dish_out": [Vector3(17, 20.1, -31), Vector2(-0.61, -0.79), 10.0, 70.0],
+	"west_out": [Vector3(-44, 0.1, 40), Vector2(-1, 0.1), 0.0, 70.0],
+	"pier_out": [Vector3(64, 6.1, -38), Vector2(1, 0.15), 0.0, 70.0],
+	"junk_out": [Vector3(20, 0.5, 110), Vector2(0.5, 0.86), -4.0, 70.0],
+}
+var kinds := ["out", "up", "down", "side", "boss", "look"]
 var zones_only: Array = []
 var rows: Array = []
 var pair := OS.get_cmdline_user_args().has("--atmos495-pair")   # each view twice: <name>_off.png (atmos495 hidden) then <name>.png
@@ -75,6 +84,8 @@ static func _motion(a: Image, b: Image) -> float:
 	return float(n) / float(w * hh)
 
 func _shot(name_: String, from: Vector3, dir_: Vector3, tilt: float, fov := 70.0) -> bool:
+	if FileAccess.file_exists("%s/%s.png" % [dir, name_]) and (not pair or FileAccess.file_exists("%s/%s_off.png" % [dir, name_])):
+		return true                  # resume: a killed run (memory) picks up where it stopped
 	if pair:
 		_atm(false)
 		if not await _shot1(name_ + "_off", from, dir_, tilt, fov): return false
@@ -92,7 +103,11 @@ func _shot1(name_: String, from: Vector3, dir_: Vector3, tilt: float, fov := 70.
 	if not await _wait(4.0): return false
 	var b: Image = await _grab()
 	var m := _motion(a, b)
-	rows.append("%s\t%s\t%s\t%.1f\t%.4f" % [name_, str(from.snapped(Vector3.ONE * 0.1)), str(o.snapped(Vector3.ONE * 0.01)), tilt, m])
+	var row := "%s\t%s\t%s\t%.1f\t%.4f" % [name_, str(from.snapped(Vector3.ONE * 0.1)), str(o.snapped(Vector3.ONE * 0.01)), tilt, m]
+	var vp := dir + "/views.tsv"
+	var vf := FileAccess.open(vp, FileAccess.READ_WRITE) if FileAccess.file_exists(vp) else FileAccess.open(vp, FileAccess.WRITE)
+	if vf.get_length() == 0: vf.store_string("name\tcam\tdir\ttilt\tmotion\n")
+	vf.seek_end(); vf.store_string(row + "\n"); vf.close()
 	print("[atmos495shots] %s motion %.4f" % [name_, m])
 	return true
 
@@ -119,7 +134,7 @@ func _run() -> void:
 		cs.append(Vector3(r.get_center().x, float(z.get("y", 0.0)), r.get_center().y)); ids.append(String(z.id))
 		mid += cs[-1]
 	mid /= maxf(1.0, cs.size())
-	var arena_i := ids.find("arena")
+	var arena_i := ids.find("yard")       # the Crane Yard arena zone
 	for k in cs.size():
 		var id: String = ids[k]
 		if not zones_only.is_empty() and not zones_only.has(id): continue
@@ -142,7 +157,10 @@ func _run() -> void:
 			if Vector2(to.x, to.z).length() > 30.0:
 				var tilt := rad_to_deg(atan2(ARENA.y - (c.y + 2.2), Vector2(to.x, to.z).length()))
 				if not await _shot(id + "_boss", c + up, to, tilt, 62.0): return
-	var f := FileAccess.open(dir + "/views.tsv", FileAccess.WRITE)
-	f.store_string("name\tcam\tdir\ttilt\tmotion\n" + "\n".join(rows) + "\n"); f.close()
+	if kinds.has("look"):
+		for v in LOOKS:
+			var lv: Array = LOOKS[v]
+			var o2 := Vector3((lv[1] as Vector2).x, 0, (lv[1] as Vector2).y).normalized()
+			if not await _shot("look_" + v, (lv[0] as Vector3) + Vector3(0, 2.2, 0) - o2 * 3.0, o2, float(lv[2]), float(lv[3])): return
 	var d := FileAccess.open(dir + "/done.txt", FileAccess.WRITE); d.store_string("done\n"); d.close()
 	get_tree().quit(0)
