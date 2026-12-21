@@ -20,6 +20,7 @@ extends Node
 ##                (PC only), and the steel crates hop as it passes under them.
 ## Hooks: cranebot.gd (one line each at pick, slam start, landing, hold end, quake, damage). The node half draws.
 
+const S496 := preload("res://scripts/level/sound496/sound496.gd")   # sound496: sounds for these moments (`--no-sound496`)
 const Device := preload("res://scripts/device.gd")
 static var ON := not OS.get_cmdline_user_args().has("--no-boss495")
 const PAIR_BEAT := 0.55        # how long the magnet lies there before a pair's second drop
@@ -73,6 +74,7 @@ static func quake_len(b: Node3D) -> float:
 static func follow(b: Node3D) -> bool:
 	if not ON or b.hp <= 0.0 or (b.fin and b.fin.shut_t > 0.0): return false
 	b.state = "spray"; b.st_t = 0.8; b.sprays = 2
+	S496.cue("rivet_load", b.center())
 	if Engine.has_meta("et_log"): print("[boss495] stomp into rivet fan")
 	return true
 
@@ -93,6 +95,7 @@ static func slam_start(b: Node3D) -> void:
 		pair = last == 0 or (last == 1 and randf() < PAIR_ODDS)
 		b.set_meta("b495_last", 2 if pair else 1)
 	b.set_meta("b495_pair", 2 if pair else 0)
+	if pair: S496.cue("pair_tell", b.position)
 
 ## the magnet has landed: how long it lies there
 static func hold_time(b: Node3D, secs: float) -> float:
@@ -105,7 +108,7 @@ static func again(b: Node3D) -> bool:
 	if b.pending_rip or int(b.phase) != 1: return false
 	b.state = "slam"; b.st_t = PAIR_TELL; b.warn.visible = true
 	Snd.at("crane_warn", b.position, 2, 0.0)
-	Snd.at("crane_move", b.magnet.global_position, 0, 0.1)
+	if not S496.cue("hoist", b.magnet.global_position): Snd.at("crane_move", b.magnet.global_position, 0, 0.1)
 	FX.sparks(b.magnet.global_position, Color(1, 0.6, 0.3), 14, 5.0)
 	if Engine.has_meta("et_log"): print("[boss495] second drop")
 	return true
@@ -143,7 +146,7 @@ func _cough(first: bool) -> void:
 	wakes += 1
 	boss.rock_v += Vector2(1.6 if first else 2.4, randf_range(-0.8, 0.8))
 	for st in boss.stacks: FX.smoke_trail((st as Node3D).global_position, 1.2 if first else 1.8)
-	Snd.at("crane_jam_sputter" if first else "crane_move", boss.center(), 0.0 if first else 3.0, 0.05, 0.1)
+	if not S496.cue("cough1" if first else "cough2", boss.center()): Snd.at("crane_jam_sputter" if first else "crane_move", boss.center(), 0.0 if first else 3.0, 0.05, 0.1)
 
 func _twin() -> void:
 	var w: MeshInstance3D = boss.warn
@@ -173,6 +176,7 @@ func _quakes() -> void:
 			var key := "%d/%d" % [id, c.get_instance_id()]
 			if hopped.has(key) or Vector2(c.global_position.x - pos.x, c.global_position.z - pos.z).length() > r: continue
 			hopped[key] = true; hops.append([c, 0.0])
+			S496.cue("crate_hop", c.global_position)
 			FX.puff(c.global_position + Vector3(0, 0.1, 0), Color(0.85, 0.75, 0.6))
 		if Device.phone(): continue
 		if not inks.has(id):
