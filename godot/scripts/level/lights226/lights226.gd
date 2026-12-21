@@ -20,6 +20,7 @@ extends Node
 ## `--lights226-log` prints what was picked; `--lights226-fast` (stills) shortens every wait to a few seconds.
 
 const P289 := preload("res://scripts/level/perf289/perf289.gd")
+const P495 := preload("res://scripts/level/perf495/perf495.gd")
 const B299 := preload("res://scripts/level/boot299/boot299.gd")   # boot299: the scan runs in slices of a few ms (it was one ~270 ms frame at 24 s), the same picks in the same order
 const START := 24.0
 const NEAR := 70.0
@@ -164,6 +165,8 @@ func _scan(pre_users = null, pre_lights = null, pre_labels = null) -> void:
 			lamps.filter(func(e): return e.worn).size(), lamps.filter(func(e): return e.bulb != null).size(), mats.size(), signs.size()])
 		for s in signs: print("[l226]   worn sign '%s'" % (s.lb as Label3D).text.replace("\n", " ").left(30))
 
+var _busy: Array = []       # perf495
+var _busy_on := false
 func _process(dt: float) -> void:
 	if not on: return
 	t += dt
@@ -196,9 +199,10 @@ func _process(dt: float) -> void:
 					var left := float(e.dip_end) - t
 					var dark := fmod(left * 8.0 * float(e.stut), 1.0) < 0.55
 					if dark: k *= 0.55
-			if e.bulb: (e.bulb as StandardMaterial3D).emission_energy_multiplier = float(e.bulb_base) * (0.6 if k < 0.8 else 1.0)
+			if e.bulb: P495.bulb(e, float(e.bulb_base) * (0.6 if k < 0.8 else 1.0))     # perf495
 		l.light_energy = float(e.base) * k; e.last = l.light_energy
-	for e in mats:
+	if check or not P495.ON: _busy_on = false      # perf495: every window on the 0.5 s pass, the busy ones between
+	for e in (_busy if _busy_on else mats):
 		# perf289: far and settled until its next change: the old pass would only have found nothing to do
 		if fast_skip and not e.near and t <= float(e.next) and t - float(e.t0) >= float(e.dur):
 			if P289.CHECK and not e.get("released", false):
@@ -212,13 +216,25 @@ func _process(dt: float) -> void:
 		if absf(m.emission_energy_multiplier - float(e.last)) > 0.0005: e.released = true
 		if e.get("released", false): continue
 		if check: e.near = (e.pos as Vector3).distance_to(cp) < NEAR * 1.5
+		if P495.ON and t <= float(e.next) and e.get("p495", false):     # perf495: settled, and its glow already written
+			if P495.CHECK: P495.count("glow", absf(float(e.base) * lerpf(float(e.from), float(e.to), 1.0) - m.emission_energy_multiplier) < 0.000001 * maxf(1.0, float(e.base)) and t - float(e.t0) >= float(e.dur))
+			continue
 		if t > float(e.next):
 			e.from = e.k; e.to = rng.randf_range(0.85, 1.06); e.t0 = t; e.dur = rng.randf_range(2.0, 5.0)
 			e.next = t + (rng.randf_range(3.0, 15.0) if fast else rng.randf_range(20.0, 70.0))
+			e.p495 = false
 		var a := clampf((t - float(e.t0)) / float(e.dur), 0.0, 1.0)
 		e.k = lerpf(float(e.from), float(e.to), a * a * (3.0 - 2.0 * a))
 		if not e.get("near", false) and a >= 1.0 and absf(float(e.k) * float(e.base) - m.emission_energy_multiplier) < 0.0005: continue
 		m.emission_energy_multiplier = float(e.base) * float(e.k); e.last = m.emission_energy_multiplier
+		e.p495 = a >= 1.0
+	if P495.ON and not _busy_on: _busy = P495.busy(mats, t); _busy_on = true
+	if P495.CHECK:
+		for e in mats:
+			if e.get("released", false) or _busy.has(e): continue
+			var em: float = (e.m as StandardMaterial3D).emission_energy_multiplier
+			if absf(em - float(e.last)) > 0.0005: continue      # someone else drives it now (let go of on the next pass)
+			P495.count("busy", t <= float(e.next) and t - float(e.t0) >= float(e.dur) and absf(float(e.k) * float(e.base) - em) < 0.0005)
 	for s in signs:
 		if not is_instance_valid(s.lb) or s.get("released", false): continue
 		var lb: Label3D = s.lb
@@ -242,6 +258,7 @@ func _release_lamp(e: Dictionary) -> void:
 
 ## reduced flashing: every item back to its start value, held there
 func _restore() -> void:
+	_busy_on = false
 	for e in lamps:
 		# perf289: a far lamp someone else drives is only noticed on the 0.5 s pass: check it here first
 		if not e.released and is_instance_valid(e.l) and absf((e.l as Light3D).light_energy - float(e.last)) > 0.0005: _release_lamp(e)
@@ -252,7 +269,7 @@ func _restore() -> void:
 	for e in mats:
 		if absf((e.m as StandardMaterial3D).emission_energy_multiplier - float(e.last)) > 0.0005: e.released = true
 		if e.get("released", false): continue
-		(e.m as StandardMaterial3D).emission_energy_multiplier = float(e.base); e.last = float(e.base); e.k = 1.0; e.from = 1.0; e.to = 1.0
+		(e.m as StandardMaterial3D).emission_energy_multiplier = float(e.base); e.last = float(e.base); e.k = 1.0; e.from = 1.0; e.to = 1.0; e.p495 = false
 	for s in signs:
 		if is_instance_valid(s.lb) and not s.get("released", false):
 			(s.lb as Label3D).modulate = s.base; (s.lb as Label3D).outline_modulate = s.obase; s.last = s.base; s.end = -1.0
