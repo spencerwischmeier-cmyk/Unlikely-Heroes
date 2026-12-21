@@ -9,10 +9,12 @@ extends RefCounted
 ##     the landing) was out of sight. Off the line by more than a few degrees it now turns quicker, toward where the rail is
 ##     about to go. Down the steep zips the follow also trailed his drop by a metre, which put him under the bottom of the
 ##     picture; it now moves down (and up) with the rail. The turn never acts while he aims or moves the view himself, and not with camera recentring off.
+##   - Running on: caught up to a metre short of a rail's start, he skipped forward to it in one frame (75-107 cm on 8 of the
+##     14 rails). His body (and the view) now ease over that part too.
 ##   - Railings: a zip that leaves a deck runs past the deck's edge railing, and the boom, just above its top bar, sometimes
 ##     caught on it: the lens shot from 4.8 to 1.9 m and he was out of the picture for up to a third of the plaza zip.
 ##     On a rail the edge railings near him (rails31's list) are left out of the boom's casts.
-## Looks only: speeds, catches, jumps and exits are untouched (player.gd: one line in _step_rail,
+## Looks only: speeds, catches, jumps and exits are untouched (player.gd: two lines in _step_rail,
 ## one in _animate; camera_rig.gd: the boom's two exclude lists).
 ## Report: /mnt/project-files/manager/grind495/report.md.
 
@@ -86,6 +88,12 @@ static func boom_ex(ex: Array[RID]) -> Array[RID]:
 	var out: Array[RID] = ex.duplicate()
 	out.append_array(_near)
 	return out
+
+## player.gd _step_rail, the first tick on a rail: running on, he is caught up to a metre short of its start and his spot skips
+## to it; the part of that skip along the rail, for the body to ease over like the part across
+static func snap(p, off: Vector3, tan: Vector3, dt: float) -> Vector3:
+	if not ON: return Vector3.ZERO
+	return tan * (off.dot(tan) + p.rail_dir * p.rail_speed * dt)
 
 ## player.gd _animate, once the body's lean and squash are set
 static func body(p, dt: float) -> void:

@@ -160,6 +160,19 @@ func _ready() -> void:
 				giz.rows[2].button.grab_focus()
 				await get_tree().create_timer(0.2).timeout
 				giz._buy("seeker_hive")
+		"shop_shelf":   # econ495: a mid-level shelf: --nuts=<n>, --shelf-row=<n>
+			var giz: Node = load("res://scripts/systems/gizmart.gd").new(); add_child(giz)
+			Game.data.unlocked = {"arc_lancer": true, "scatter_bloom": true, "spring_coil": true}
+			var nuts_in := 700
+			var row_in := -1
+			for a in OS.get_cmdline_user_args():
+				if a.begins_with("--nuts="): nuts_in = int(a.substr(7))
+				elif a.begins_with("--shelf-row="): row_in = int(a.substr(12))
+			combat.nuts_changed.emit(nuts_in); Game.data.nuts = nuts_in
+			giz.kiosks.append({ node = Node3D.new(), spot = { stock = ["scatter_bloom", "thump_lobber", "hull_plate", "spring_coil", "torque_grip", "glide_fins", "ammo_pouch", "heavy_head"] }, front = Vector3.ZERO, actor = null })
+			giz._open(0, false)
+			await get_tree().create_timer(0.3).timeout
+			if row_in >= 0: giz.rows[row_in].button.grab_focus()
 		"combat":
 			var cam := Camera3D.new(); add_child(cam); cam.current = true
 			var st := MockStory.new(); add_child(st); Game.story = st

@@ -61,10 +61,10 @@ func _run() -> void:
 	print("[grind495] feet bones ", feet.map(func(i): return P.skel.get_bone_name(i)))
 	print("[grind495] foot rest %.3f m" % (P._feet_rest * P.skel.global_basis.get_scale().y))
 	await _frames(30)
-	_row("rail\tcase\tslope_max\tticks\tfoot_lo\tfoot_hi\tfoot_side\tpitch_err_p95\tpitch_err_max\tbank_want_max\tbank_err_p95\tview_off_p95\tview_off_max\tspd_in\tspd_on\tspd_mid\tspd_out\tcatch_jump\tsparks_mean\tfov_max\tframe_y_max\tout_pct\tnote")
+	_row("rail\tcase\tslope_max\tticks\tfoot_lo\tfoot_hi\tfoot_side\tpitch_err_p95\tpitch_err_max\tbank_want_max\tbank_err_p95\tview_off_p95\tview_off_max\tspd_in\tspd_on\tspd_mid\tspd_out\tcatch_jump\tsparks_mean\tfov_max\tframe_y_max\tout_pct\tfoot_early\tpop_catch\tpop_ride\tpop_air\tnote")
 	for i in L.rails.size():
 		if not only.is_empty() and not only.has(str(i)): continue
-		for c in ["fwd", "back", "slow", "buffer", "aside"]:
+		for c in ["fwd", "back", "slow", "buffer", "aside", "run"]:
 			if not cases.is_empty() and not cases.has(c): continue
 			await _case(i, c)
 	var f := FileAccess.open(out, FileAccess.WRITE)
@@ -92,6 +92,15 @@ func _who_blocks(t: float, was: float) -> void:
 			for cs in c.get_children(): if cs is CollisionShape3D: print("[grind495]   shape ", (cs.shape as BoxShape3D).size if cs.shape is BoxShape3D else cs.shape, " at ", cs.global_position, " disabled ", cs.disabled, " metas ", c.get_meta_list(), " layer ", c.collision_layer)
 			print("[grind495] boom cut at t %.2f (%.2f -> %.2f): %s at %.1f m along, spot %s" % [t, was, rig.arm.spring_length, str(c.get_path()).right(110), k * 0.35, q.transform.origin.snapped(Vector3.ONE * 0.1)])
 
+## where his boots are drawn
+func _feet() -> Array:
+	return feet.map(func(k): return P.skel.global_transform * P.skel.get_bone_global_pose(k).origin)
+
+func _hop(a: Array, b: Array, dt: float) -> float:
+	var m := 0.0
+	for k in a.size(): m = maxf(m, (a[k] as Vector3 + P.velocity * dt).distance_to(b[k]))
+	return m
+
 func _p95(a: Array) -> float:
 	if a.is_empty(): return 0.0
 	a.sort()
@@ -110,6 +119,12 @@ func _case(i: int, c: String) -> void:
 	P.global_position = _q(r, u0) + Vector3(0, 0.5, 0) - t0 * 0.3
 	P.velocity = t0 * spd + Vector3(0, -2.0, 0)
 	P.grounded = false; P.jumps = 1
+	if c == "run":      # runs onto its start from the floor before it
+		var fq := PhysicsRayQueryParameters3D.create(_q(r, 0.0) - t0 * 3.5 + Vector3(0, 1.5, 0), _q(r, 0.0) - t0 * 3.5 - Vector3(0, 2.0, 0)); fq.collision_mask = 1; fq.exclude = [P.get_rid()]
+		var fh: Dictionary = L.get_world_3d().direct_space_state.intersect_ray(fq)
+		if fh.is_empty(): return
+		P.global_position = fh.position + Vector3(0, 0.05, 0) + t0.cross(Vector3.UP) * 0.5; P.velocity = Vector3.ZERO
+		Input.action_press("move_forward")
 	P.cam.yaw = atan2(t0.x, t0.z) + (1.2 if c == "aside" else 0.0); P.face_yaw = atan2(t0.x, t0.z)
 	P.cam.look_idle = 9.0
 	if P.cam.has_method("snap"): P.cam.snap(P)
@@ -118,6 +133,8 @@ func _case(i: int, c: String) -> void:
 	var lo := INF; var hi := -INF; var side := 0.0
 	var pe: Array = []; var be: Array = []; var vo: Array = []
 	var parm := 0.0
+	var early := 0.0; var pop := 0.0; var popc := 0.0; var popx := 0.0      # boots: worst gap in the first 0.3 s, worst one-tick jump off his own path (catch, ride, in the air after)
+	var was_f: Array = []
 	var fy := 0.0; var fout := 0
 	var slope := 0.0; var bw := 0.0; var fov := 0.0
 	var on := 0; var t := 0.0; var son := 0.0; var smid := 0.0; var sout := 0.0; var cj := 0.0; var sp := 0
@@ -130,11 +147,20 @@ func _case(i: int, c: String) -> void:
 		var dt := get_physics_process_delta_time()
 		t += dt
 		if not P.riding:
-			if on > 0: sout = Vector2(P.velocity.x, P.velocity.z).length(); note = "left after %.2f s" % (on * dt); break
+			if on > 0:
+				sout = Vector2(P.velocity.x, P.velocity.z).length(); note = "left after %.2f s" % (on * dt)
+				for n in 72:
+					var fx := _feet()
+					if not was_f.is_empty(): popx = maxf(popx, _hop(was_f, fx, dt))
+					was_f = fx
+					if P.grounded: break      # (running: the legs swing)
+					await get_tree().physics_frame
+				break
 			if fell or t > 2.0: note = "no catch"; break
 			last_v = P.velocity
+			was_f = _feet()
 			continue
-		if on == 0: son = P.rail_speed; cj = P.rail_speed - last_v.dot(_t(P.rail, P.rail_off) * P.rail_dir)
+		if on == 0: Input.action_release("move_forward"); son = P.rail_speed; cj = P.rail_speed - last_v.dot(_t(P.rail, P.rail_off) * P.rail_dir)
 		on += 1
 		var rr: Dictionary = P.rail
 		var tan: Vector3 = _t(rr, P.rail_off) * P.rail_dir
@@ -156,6 +182,14 @@ func _case(i: int, c: String) -> void:
 		if sy > 0.95: fout += 1
 		if trace and on * dt > 0.3 and P.cam.arm.spring_length < parm - 0.01: _who_blocks(on * dt, parm)
 		parm = P.cam.arm.spring_length
+		var fnow := _feet()
+		if on * dt < 0.1: popc = maxf(popc, _hop(was_f, fnow, dt))
+		else: pop = maxf(pop, _hop(was_f, fnow, dt))
+		was_f = fnow
+		if on * dt < 0.3 and on > 1:
+			for w: Vector3 in fnow:
+				var ou: float = rr.curve.get_closest_offset(rr.path.to_local(w))
+				early = maxf(early, absf((w - _q(rr, ou)).y - 0.13))
 		if on * dt < 0.3: continue      # (the catch eases on)
 		var nrm: Vector3 = tan.cross(Vector3.UP).normalized().cross(tan).normalized()
 		for k in feet:
@@ -180,7 +214,7 @@ func _case(i: int, c: String) -> void:
 	for v in vo: vm = maxf(vm, v)
 	var pm := 0.0
 	for v in pe: pm = maxf(pm, v)
-	_row("%d\t%s\t%.0f\t%d\t%.2f\t%.2f\t%.2f\t%.1f\t%.1f\t%.1f\t%.1f\t%.0f\t%.0f\t%.1f\t%.1f\t%.1f\t%.1f\t%.1f\t%.2f\t%.1f\t%.2f\t%d\t%s" % [i, c, slope, on, lo, hi, side, _p95(pe), pm, bw, _p95(be), _p95(vo), vm, spd, son, smid, sout, cj, float(sp) / maxi(on, 1), fov, fy, 100 * fout / maxi(on, 1), note])
+	_row("%d\t%s\t%.0f\t%d\t%.2f\t%.2f\t%.2f\t%.1f\t%.1f\t%.1f\t%.1f\t%.0f\t%.0f\t%.1f\t%.1f\t%.1f\t%.1f\t%.1f\t%.2f\t%.1f\t%.2f\t%d\t%.2f\t%.1f\t%.1f\t%.1f\t%s" % [i, c, slope, on, lo, hi, side, _p95(pe), pm, bw, _p95(be), _p95(vo), vm, spd, son, smid, sout, cj, float(sp) / maxi(on, 1), fov, fy, 100 * fout / maxi(on, 1), early, popc * 100.0, pop * 100.0, popx * 100.0, note])
 	P.riding = false; P.velocity = Vector3.ZERO
 	P.global_position = L.start_pos if L.get("start_pos") != null else Vector3(0, 1, 0)
 	await _frames(20)
