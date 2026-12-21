@@ -119,6 +119,7 @@ func _drop_ok(li: int, cell: Vector2i, at: Vector3) -> bool:
 		if Vector2(sp.x - at.x, sp.z - at.z).length() < 1.8: return false
 	var vp: Vector3 = l5._vesk()
 	if Vector2(vp.x - at.x, vp.z - at.z).length() < 1.5: return false
+	if not l5.clear_of_props(at): return false
 	var space := get_viewport().get_world_3d().direct_space_state
 	var q := PhysicsShapeQueryParameters3D.new(); q.shape = _ball; q.collision_mask = 1
 	q.transform = Transform3D(Basis(), at + Vector3(0, 0.62, 0))
@@ -214,7 +215,7 @@ func _stand_by(c: Dictionary, from: Vector3) -> Vector3:
 		var cl: Vector2i = crowd._cell(ly, s)
 		if crowd._walk_at(ly, cl) == 0: continue
 		s.y = crowd._floor_y(ly, s)
-		if not l5.body_clear(s): continue
+		if not l5.open_body(ly, s) or not l5.clear_of_props(s) or not l5.body_clear(s): continue
 		return s
 	return Vector3.INF
 
@@ -239,6 +240,7 @@ func _receiver(c: Dictionary, p: Dictionary) -> Vector2i:
 			if not (c.rect as Rect2).grow(3.0).has_point(Vector2(q.pos.x, q.pos.z)): continue
 			var d := Vector2(q.pos.x - p.pos.x, q.pos.z - p.pos.z).length()
 			if d < HAND_R.x or d > HAND_R.y: continue
+			if not l5.stand_ok(q): continue
 			best.append([d, q])
 		best.sort_custom(func(x, y): return x[0] < y[0])
 		for e in best.slice(0, 3):

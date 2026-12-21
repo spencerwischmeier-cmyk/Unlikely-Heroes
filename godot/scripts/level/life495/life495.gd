@@ -172,6 +172,7 @@ func _go(c: Node, p: Dictionary) -> Vector2i:
 			var d := Vector2(q.pos.x - p.pos.x, q.pos.z - p.pos.z).length()
 			if d < MEET_R.x or d > MEET_R.y: continue
 			if not (p.home as Rect2).grow(3.0).has_point(Vector2(q.pos.x, q.pos.z)): continue
+			if not stand_ok(q): continue
 			best.append([d + rng.randf() * 4.0, q])
 		best.sort_custom(func(x, y): return x[0] < y[0])
 		for e in best.slice(0, 3):
@@ -201,6 +202,7 @@ func _spot_ok(p: Dictionary, at: Vector3, with: Array) -> Vector3:
 	var ly: Dictionary = crowd.layers[p.layer]
 	var cell: Vector2i = crowd._cell(ly, at)
 	if crowd._walk_at(ly, cell) == 0: return Vector3.INF
+	if not open_body(ly, at) or not clear_of_props(at): return Vector3.INF
 	at.y = crowd._floor_y(ly, at)
 	var w0: Dictionary = with[0]
 	if absf(at.y - float(w0.pos.y)) > 0.3: return Vector3.INF
@@ -215,6 +217,41 @@ func _spot_ok(p: Dictionary, at: Vector3, with: Array) -> Vector3:
 	if not body_clear(at): return Vector3.INF
 	return at
 
+## the floor all round a body standing at `at` is walk grid (a 0.35 m square): the grid has clip231's visible-mesh
+## blocking, so this keeps a body off props with no collider (dressing, stall fronts, planters)
+func open_body(ly: Dictionary, at: Vector3) -> bool:
+	for o in [Vector3(0.35, 0, 0.35), Vector3(-0.35, 0, 0.35), Vector3(0.35, 0, -0.35), Vector3(-0.35, 0, -0.35)]:
+		if crowd._walk_at(ly, crowd._cell(ly, at + o)) == 0: return false
+	return true
+
+## no reactive prop (react44 / react71 / react73: pots, cans, buckets, tufts; decoration with no collision, which moves
+## when knocked) within 0.65 m of where a body would stand
+var _rp := PackedVector3Array()
+var _rp_t := -10.0
+func clear_of_props(at: Vector3) -> bool:
+	if t - _rp_t > 2.0:
+		_rp_t = t
+		_rp.clear()
+		var vp := _vesk()
+		for nm in ["React44", "React71", "React73"]:
+			var r: Node = Game.level.get_node_or_null(nm) if Game.level else null
+			if r == null or not ("items" in r): continue
+			for it in r.items:
+				if not (it is Dictionary) or String(it.get("kind", "")) in ["puddle", "vend"]: continue
+				var n = it.get("node")
+				if not (n is Node3D) or not is_instance_valid(n): continue
+				var q: Vector3 = (n as Node3D).global_position
+				if Vector2(q.x - vp.x, q.z - vp.z).length() < ACT + 20.0: _rp.append(q)
+	for q in _rp:
+		if absf(q.y - at.y) < 1.2 and Vector2(q.x - at.x, q.z - at.z).length() < 0.65: return false
+	return true
+
+## where a partner already stands is fit to be stood at for a while (else they are not asked)
+func stand_ok(q: Dictionary) -> bool:
+	if not clear_of_props(q.pos): return false
+	if q.has("u371"): return true                # (a rail spot: use371 checked it)
+	return open_body(crowd.layers[q.layer], q.pos) and body_clear(q.pos)
+
 ## a body standing at `at` touches no collider (knee and chest height, a little room round it)
 func body_clear(at: Vector3) -> bool:
 	var space := get_viewport().get_world_3d().direct_space_state
@@ -223,7 +260,7 @@ func body_clear(at: Vector3) -> bool:
 		q.transform = Transform3D(Basis(), at + Vector3(0, h, 0))
 		for r in space.intersect_shape(q, 4):
 			var col: Object = r.collider
-			if col == null or col is Area3D or col is CharacterBody3D or col is RigidBody3D: continue
+			if col == null or col is Area3D or col is CharacterBody3D: continue
 			return false
 	return true
 
@@ -532,7 +569,7 @@ func _greet(a: Dictionary, b: Dictionary) -> void:
 	var gr := {a = a, b = b, t = rng.randf_range(1.2, 1.7), nod_a = 0.0, nod_b = 0.0, wave_b = false, prev_b = ""}
 	stats.greets += 1
 	var standing: bool = b.state == "react" and not b.get("u371_on", false) and not b.has("u371") and b.anim != "cower"
-	if standing and rng.randf() < GREET_MEET_P and ok_person(b) and t >= float(b.get("l495_cd", 0.0)) and t >= float(a.get("l495_cd", 0.0)) and float(b.t) > 0.6:
+	if standing and rng.randf() < GREET_MEET_P and ok_person(b) and stand_ok(b) and t >= float(b.get("l495_cd", 0.0)) and t >= float(a.get("l495_cd", 0.0)) and float(b.t) > 0.6:
 		# the walker goes over for a chat (a MEET with this one)
 		var dir: Vector3 = a.pos - b.pos; dir.y = 0; dir = dir.normalized()
 		var spot := _spot_ok(a, b.pos + dir * GAP, [b])
