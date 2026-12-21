@@ -1486,7 +1486,7 @@ func _close_progress() -> void:
 func _progress_fill() -> void:
 	progress_hint.text = _hint("Up / down or mouse wheel: scroll    Esc: back", "Up / down: scroll    {ui_cancel}: back", "Drag to scroll    BACK to return")
 	for c in progress_list.get_children(): progress_list.remove_child(c); c.queue_free()
-	for r in P39.rows(progress_ctx()):
+	for r in preload("res://scripts/level/roam495/roam495.gd").rows() + P39.rows(progress_ctx()):   # roam495: what each area still holds, in free roam
 		var row := Control.new(); row.custom_minimum_size = Vector2(1080, P39.ROW_H)
 		row.mouse_filter = Control.MOUSE_FILTER_PASS   # drags fall through to the scroll (touch)
 		row.set_meta("title", r.title)
