@@ -506,7 +506,7 @@ func _ships(dt: float, pp: Vector3) -> void:
 				ship_t = rng.randf_range(1.5, 3.5)
 				s.wait = rng.randf_range(2.0, 8.0)
 				_launch(s)
-				if s.p0.distance_to(pp) < 420.0: _sound(far_sfx, "panic_ship_takeoff", s.p0, 2.0 if s.kind == "freighter" else -2.0)
+				if s.p0.distance_to(pp) < 420.0: _sound(far_sfx, "panic_ship_takeoff", s.p0, (2.0 if s.kind == "freighter" else -2.0) + preload("res://scripts/level/sound495/sound495.gd").takeoff_db())   # sound495
 			continue
 		s.u += dt / s.dur
 		var p := _bez(s, minf(s.u, 1.0))

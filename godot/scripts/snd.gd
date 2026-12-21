@@ -193,6 +193,8 @@ func _ready() -> void:
 	if OS.get_cmdline_user_args().has("--no-audio35"):
 		for n in streams.keys():
 			if (n as String).begins_with("a35_"): streams.erase(n)
+	if not preload("res://scripts/level/sound495/sound495.gd").ON:
+		for n in preload("res://scripts/level/sound495/sound495.gd").FILES: streams.erase(n)
 	if OS.get_cmdline_user_args().has("--no-lazy-sfx"):
 		for n in streams.keys(): stream(n)
 	_build_groups()
