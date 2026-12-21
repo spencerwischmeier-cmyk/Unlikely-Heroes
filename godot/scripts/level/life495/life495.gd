@@ -172,6 +172,7 @@ func _go(c: Node, p: Dictionary) -> Vector2i:
 			var d := Vector2(q.pos.x - p.pos.x, q.pos.z - p.pos.z).length()
 			if d < MEET_R.x or d > MEET_R.y: continue
 			if not (p.home as Rect2).grow(3.0).has_point(Vector2(q.pos.x, q.pos.z)): continue
+			if Vector2(q.pos.x - vp.x, q.pos.z - vp.z).length() > ACT: continue
 			if not stand_ok(q): continue
 			best.append([d + rng.randf() * 4.0, q])
 		best.sort_custom(func(x, y): return x[0] < y[0])
@@ -194,7 +195,7 @@ func _go(c: Node, p: Dictionary) -> Vector2i:
 	else: stats.meets += 1
 	p.l495 = g
 	var ly: Dictionary = c.layers[p.layer]
-	if debug: print("[life495] meet: %s goes to %s (%d there)" % [str(p.node.get_instance_id()), str(spot.snapped(Vector3.ONE * 0.1)), g.mem.size()])
+	if debug: print("[life495] meet: %s at %s goes to %s by %s (%d there, rail %s)" % [str(p.node.get_instance_id()), str(p.pos.snapped(Vector3.ONE * 0.1)), str(spot.snapped(Vector3.ONE * 0.1)), str(g.mem[0].pos.snapped(Vector3.ONE * 0.1)), g.mem.size(), str(g.mem[0].has("u371"))])
 	return c._cell(ly, spot)
 
 ## a place to stand at `at`: walkable, on the same floor, clear of colliders, nobody else there, off Vesk. INF if not.
