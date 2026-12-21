@@ -22,6 +22,7 @@ const LOOKS := {
 	"west_out": [Vector3(-44, 0.1, 40), Vector2(-1, 0.1), 0.0, 70.0],
 	"pier_out": [Vector3(64, 6.1, -38), Vector2(1, 0.15), 0.0, 70.0],
 	"junk_out": [Vector3(20, 0.5, 110), Vector2(0.5, 0.86), -4.0, 70.0],
+	"smoke_near": [Vector3(-20, 18.0, -150), Vector2(-0.5, -0.87), 4.0, 50.0],   # (check) in the air, toward the district at (-60, 8, -230)
 }
 var kinds := ["out", "up", "down", "side", "boss", "look"]
 var zones_only: Array = []

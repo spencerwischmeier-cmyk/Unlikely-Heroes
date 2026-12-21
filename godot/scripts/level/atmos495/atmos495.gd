@@ -32,13 +32,15 @@ var stats := { high = 0, smoke = 0, birds = 0, flocks = 0 }
 # high puffs
 var _hmm: MultiMesh
 var _hi: Array = []          # { p0: Vector3, s: Vector2, a: float, u: float, v: float, span: float }
-var _wind := Vector3(0, 0, 1)
+var _wind := Vector3(0, 0, 1)   # SkyWorld frame
+var _wind_w := Vector3(0, 0, 1) # world (the plumes simulate in world space)
 var _ht := 0.0
 # far flocks
 var _flocks: Array = []      # { node, c, r: Vector2, h, w, ph }
 var _plumes: Array = []      # CPUParticles3D
 var _gate := 0.0
 var _high_mi: MultiMeshInstance3D
+var _sw: Node3D              # SkyWorld: everything here lives in its frame (docks/sky.gd coordinates)
 var shown := true            # (dev) atmos495_shots.gd hides it all for the paired 'before' still
 
 ## (dev) show or hide everything atmos495 built, for paired stills in one run
@@ -65,11 +67,13 @@ func _build() -> void:
 	for i in 14:                     # after env402 (its district roofs) and sky429 (the puff patch)
 		if not await F.frame(self, true): return
 	var sw := (L as Node).find_child("SkyWorld", false, false) as Node3D
+	_sw = sw
 	if sw == null:
 		if log_on: print("[atmos495] no SkyWorld: nothing built")
 		return
 	var w2: Vector2 = W225.dir()
-	_wind = Vector3(w2.x, 0, w2.y).normalized()
+	_wind_w = Vector3(w2.x, 0, w2.y).normalized()
+	_wind = (sw.global_transform.basis.inverse() * Vector3(w2.x, 0, w2.y)).normalized()   # in SkyWorld's frame
 	if part("high"): _build_high(sw)
 	if part("smoke"): _build_smoke(sw)
 	if part("birds"): _build_birds(sw)
@@ -101,7 +105,7 @@ func _build_high(sw: Node3D) -> void:
 	m.set_shader_parameter("shade", Color(0.8, 0.84, 0.94))
 	m.set_shader_parameter("opacity", 0.9)
 	var sun = Game.main.get("sun") if Game.main else null
-	if sun is DirectionalLight3D: _sun_dir = ((sun as DirectionalLight3D).global_transform.basis.z).normalized()
+	if sun is DirectionalLight3D: _sun_dir = (sw.global_transform.basis.inverse() * (sun as DirectionalLight3D).global_transform.basis.z).normalized()
 	var rng := RandomNumberGenerator.new(); rng.seed = 495001
 	var side := Vector3.UP.cross(_wind).normalized()
 	var puffs: Array = []
@@ -146,43 +150,44 @@ func _place_high(cp: Vector3) -> void:
 			_hmm.set_instance_color(int(pf.i), Color(1, 1, 1, float(cl.a) * float(pf.a) * f))
 
 # ------------------------------------------------------------------ smoke: far district chimneys
-const CHIM_COL := Color(0.55, 0.36, 0.3)
 const MAX_PLUMES := 9
 
-## env402's district chimney tops (world), read back from its colour batch: instances of the chimney paint, 0.7 m square
+## env402's district chimney tops (in SkyWorld's frame), read back from its batch: env361's CBatch keeps every batch's
+## transforms in the "xforms" meta, and the chimney is the only 0.7 x 0.7 m box env402 puts on a district roof
 static func chimneys(sw: Node3D) -> Array:
 	var out: Array = []
-	var host := sw.find_child("Env402_sky", false, false)
+	var host := sw.find_child("Env402_sky", false, false) as Node3D
 	if host == null: return out
+	var to_sw := sw.global_transform.affine_inverse() * host.global_transform
 	for c in host.get_children():
-		if not (c is MultiMeshInstance3D): continue
+		if not (c is MultiMeshInstance3D) or not c.has_meta("xforms"): continue
 		var mm := (c as MultiMeshInstance3D).multimesh
-		if mm == null or not mm.use_colors: continue
-		for i in mm.instance_count:
-			var col := mm.get_instance_color(i)
-			if absf(col.r - CHIM_COL.r) > 0.01 or absf(col.g - CHIM_COL.g) > 0.01 or absf(col.b - CHIM_COL.b) > 0.01: continue
-			var t := mm.get_instance_transform(i)
-			if absf(t.basis.x.length() - 0.7) > 0.02 or absf(t.basis.z.length() - 0.7) > 0.02: continue
-			out.append((c as Node3D).global_transform * (t.origin + t.basis.y * 0.5))
+		if mm == null or not (mm.mesh is BoxMesh): continue
+		for t in (c.get_meta("xforms") as Array):
+			var x: Transform3D = t
+			if absf(x.basis.x.length() - 0.7) > 0.02 or absf(x.basis.z.length() - 0.7) > 0.02 or x.basis.y.length() < 1.5: continue
+			out.append(to_sw * (x.origin + x.basis.y * 0.5))
 	return out
 
 static func far_plume(pos: Vector3, i: int, wind: Vector3) -> CPUParticles3D:
 	var p := CPUParticles3D.new(); p.name = "Atmos495Smoke%d" % i
-	var q := QuadMesh.new(); q.size = Vector2(2.2, 3.0); p.mesh = q
+	var q := QuadMesh.new(); q.size = Vector2(13.0, 16.0); p.mesh = q   # big soft puffs (a puff's scale curve does not reach the quad here, checked in tools/atmos495/plume_test.gd)
 	p.material_override = A4.wisp_mat()
 	p.local_coords = false; p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	p.position = pos; p.seed = 4950 + i
-	p.amount = 16; p.lifetime = 16.0; p.preprocess = 16.0
+	p.amount = 18; p.lifetime = 16.0; p.preprocess = 16.0
 	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE; p.emission_sphere_radius = 0.3
 	p.direction = Vector3.UP; p.spread = 6.0
-	p.initial_velocity_min = 1.6; p.initial_velocity_max = 2.2
+	p.initial_velocity_min = 2.2; p.initial_velocity_max = 2.8
+	p.scale_amount_min = 0.7; p.scale_amount_max = 1.3
 	p.gravity = wind * 0.32 + Vector3(0, 0.04, 0)
 	p.damping_min = 0.08; p.damping_max = 0.16
 	p.angle_min = -180.0; p.angle_max = 180.0; p.angular_velocity_min = -8.0; p.angular_velocity_max = 8.0
 	var sc := Curve.new(); sc.max_value = 5.0; sc.add_point(Vector2(0, 0.5)); sc.add_point(Vector2(0.35, 1.6)); sc.add_point(Vector2(1, 4.2)); p.scale_amount_curve = sc
 	var g := Gradient.new(); g.offsets = PackedFloat32Array([0.0, 0.07, 0.45, 1.0])
-	var c := Color(0.9, 0.88, 0.86)
-	g.colors = PackedColorArray([Color(c, 0.0), Color(c, 0.55), Color(c, 0.3), Color(c, 0.0)])
+	var c := Color(0.5, 0.5, 0.54)      # coal-grey: a pale plume vanishes into the haze at 150-300 m (the fog lightens it)
+	g.offsets = PackedFloat32Array([0.0, 0.08, 0.55, 1.0])
+	g.colors = PackedColorArray([Color(c, 0.0), Color(c, 0.7), Color(c, 0.48), Color(c, 0.0)])
 	p.color_ramp = g
 	p.emitting = true
 	return p
@@ -209,10 +214,10 @@ func _build_smoke(sw: Node3D) -> void:
 			if i >= MAX_PLUMES: break
 			var t: Vector3 = g[rng.randi() % g.size()]
 			g.erase(t)
-			var e := far_plume(t + Vector3(0, 0.2, 0), i, _wind)
+			var e := far_plume(t + Vector3(0, 0.2, 0), i, _wind_w)
 			sw.add_child(e)
 			_plumes.append(e)
-			if log_on: print("[atmos495] smoke at ", t.snapped(Vector3.ONE * 0.1))
+			if log_on: print("[atmos495] smoke at ", sw.to_global(t).snapped(Vector3.ONE * 0.1), " (world)")
 			i += 1
 	stats.smoke = _plumes.size()
 
@@ -273,7 +278,7 @@ func _process(dt: float) -> void:
 	for f in _flocks:
 		var c: Vector3 = f.c
 		var nd: Node3D = f.node
-		var vis := shown and cp.distance_to(c) < GATE
+		var vis := shown and cp.distance_to(_sw.to_global(c)) < GATE
 		if nd.visible != vis: nd.visible = vis
 		if not vis: continue
 		var a: float = t * float(f.w) + float(f.ph)
@@ -288,7 +293,7 @@ func _process(dt: float) -> void:
 	if _ht >= 0.1 and _hmm != null:
 		for h in _hi:
 			h.u = fposmod(float(h.u) + float(h.v) * _ht, 1.0)
-		_place_high(cp)
+		_place_high(_sw.to_local(cp))
 		_ht = 0.0
 	_gate -= dt
 	if _gate <= 0.0:
