@@ -64,5 +64,6 @@ func _physics_process(_dt: float) -> void:
 			moved += 1
 		Ground316.sync_batcher(mi)
 	if log_on: print("[ground321] stain flats: %d seen, %d brought down to the floor" % [seen, moved])
+	preload("res://scripts/level/misc493/zf493.gd").lift(L)   # zf493: then 4 mm up off the floor (near-tier z-fight on compat)
 
 const Ground316 := preload("res://scripts/level/ground316/ground316.gd")

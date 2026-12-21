@@ -49,6 +49,7 @@ const POP_SKIP := 3.0       # m: no flash card at all this close to the lens (a 
 const GLOW_R := 7.0         # m: additive bursts this close to the lens use the far fade below
 const GLOW_NEAR := 1.2
 const GLOW_FAR := 3.5       # Vesk stands ~4 m from the lens: his own sparks are never faded
+const R493 := preload("res://scripts/level/misc493/rope493.gd")
 const BEND_MAX := 1.2       # m: how far past the cut edge the rope's bend may sit
 const BEND_STEP := 0.06
 
@@ -222,15 +223,17 @@ static func _find_bend(p, hand: Vector3, tip: Vector3) -> Vector3:
 	var out := n1 + n2
 	out = out - d.normalized() * out.dot(d.normalized())
 	if out.length() < 0.05: out = n1 - d.normalized() * n1.dot(d.normalized())
-	if out.length() < 0.05: stats.rope_left += 1; return Vector3.INF
-	out = out.normalized()
-	var s := BEND_STEP
-	while s <= BEND_MAX:
-		var b := mid + out * s
-		if _clear(ss, hand, b, ex) and _clear(ss, b, tip, ex):
-			stats.rope_bent += 1
-			return b
-		s += BEND_STEP
+	if out.length() >= 0.05:
+		out = out.normalized()
+		var s := BEND_STEP
+		while s <= BEND_MAX:
+			var b := mid + out * s
+			if _clear(ss, hand, b, ex) and _clear(ss, b, tip, ex):
+				stats.rope_bent += 1
+				return b
+			s += BEND_STEP
+	var b2 := R493.around(ss, hand, tip, mid, d, ex)     # rope493: round the slab's far side (a deck or platform cut through its middle)
+	if b2 != Vector3.INF: stats.rope_bent += 1; stats.rope_round = int(stats.get("rope_round", 0)) + 1; return b2
 	stats.rope_left += 1
 	return Vector3.INF
 

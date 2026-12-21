@@ -226,13 +226,24 @@ func _attempt(pl, c: Array, variant: String, jp: float, jy: float) -> Dictionary
 				if not _a493:
 					for rc in pl.rope.get_children():
 						if rc is MeshInstance3D and (rc as MeshInstance3D).visible: bend = (rc as MeshInstance3D).global_position * 2.0 - hp
-				var legs: Array = [[hand, hp]] if bend == Vector3.INF else [[hand, bend], [bend, hp]]
+				# rope493 (misc493): the drawn rope leaves from the drawn hand (body + vis_off: swing380 rides the body over
+				# the launch deck, swingcam493 eases it), not from the body's own +1.2 m, and only once it has shot out to
+				# the hook (the first 0.1 s it is shorter than hand -> hook). The body line read the cargo platform
+				# (plat173, @AnimatableBody3D near (86.7, 5.4, -36)) as cut by the rope at k 0.44 on hooks_docks; the drawn
+				# rope passes over it. `--no-rope493`: the body line.
+				var rh0: Vector3 = hand
+				var r493 := not _a493 and not OS.get_cmdline_user_args().has("--no-rope493")
+				if r493: rh0 = (pl.rope.global_position as Vector3) * 2.0 - (hp if bend == Vector3.INF else bend)
+				var legs: Array = [[rh0, hp]] if bend == Vector3.INF else [[rh0, bend], [bend, hp]]
+				if r493 and pl.swing_t - pl.swing_t0 <= 0.1: legs = []
 				for lg in legs:
 					var la: Vector3 = lg[0]; var lb: Vector3 = lg[1]
 					var dirr := (lb - la)
 					if dirr.length() > 0.6 and _ray(la + dirr.normalized() * 0.3, lb - dirr.normalized() * 0.3, [pl.get_rid()]):
 						r.rope_clip += 1
 						if r.rope_at == "": r.rope_at = _what_ray(la + dirr.normalized() * 0.3, lb - dirr.normalized() * 0.3, pl) + " k=%.2f%s" % [pl.swing_t / 1.05, "" if bend == Vector3.INF else " bent"]
+						if OS.get_cmdline_user_args().has("--swing380-ropewhy"):
+							print("   [ropewhy] k=%.2f %s from %s to %s bend %s fix399 %s" % [pl.swing_t / 1.05, _what_ray(la + dirr.normalized() * 0.3, lb - dirr.normalized() * 0.3, pl), la.snapped(Vector3.ONE * 0.01), lb.snapped(Vector3.ONE * 0.01), bend != Vector3.INF, str(preload("res://scripts/level/fix399/fix399.gd").stats).replace(" ", "")])
 						break
 				# the rope's hand end vs the drawn body's hand: the rope is drawn centred between its two ends, the tip at the hook
 				# (or at the bend, when fix399 bent it)
