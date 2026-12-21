@@ -362,7 +362,7 @@ func _group(g: Dictionary, dt: float, vp: Vector3) -> bool:
 	# pulled apart (a sidestep out of Vesk's way, a shove): they break off with a wave rather than talk across a gap
 	for i in n:
 		for j in range(i + 1, n):
-			if Vector2(mem[i].pos.x - mem[j].pos.x, mem[i].pos.z - mem[j].pos.z).length() > 2.1:
+			if Vector2(mem[i].pos.x - mem[j].pos.x, mem[i].pos.z - mem[j].pos.z).length() > 1.95:
 				stats.apart += 1
 				_end(g, true); return true
 	# ---- turns
@@ -429,7 +429,7 @@ func _turn_y(p: Dictionary, want: float, dt: float, rate: float) -> void:
 	else:
 		p.yaw = lerp_angle(y0, want, 1.0 - exp(-rate * dt))
 	p.l495_y = p.yaw; p.l495_yf = Engine.get_process_frames()
-	(p.node as Node3D).rotation.y = p.yaw
+	# (the node takes p.yaw at the crowd's next step: writing it here too was a second transform update a frame)
 
 ## (from its own last value: the crowd's react turn toward a Vesk within 9 m would otherwise pull against it every frame)
 func _turn(p: Dictionary, dir: Vector3, dt: float, rate: float) -> void:
@@ -438,7 +438,6 @@ func _turn(p: Dictionary, dir: Vector3, dt: float, rate: float) -> void:
 	var y0: float = float(p.get("l495_y", p.yaw)) if p.get("l495_yf", -1) == Engine.get_process_frames() - 1 else float(p.yaw)
 	p.yaw = lerp_angle(y0, want, 1.0 - exp(-rate * dt))
 	p.l495_y = p.yaw; p.l495_yf = Engine.get_process_frames()
-	(p.node as Node3D).rotation.y = p.yaw
 
 ## the chat is over: a goodbye wave from one of them, then each goes their own way (staggered)
 func _end(g: Dictionary, bye := false) -> void:
