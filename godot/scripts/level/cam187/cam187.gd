@@ -31,6 +31,7 @@ const C227 := preload("res://scripts/level/canopy227/canopy227.gd")   # canopy22
 const C331 := preload("res://scripts/level/cam331/cam331.gd")   # cam331: Gizmart actors, breakable crates
 const C325 := preload("res://scripts/level/cam325/cam325.gd")   # cam325: more units (beta pass 46)
 const F343 := preload("res://scripts/level/fix343/fix343.gd")   # fix343: far stacks (beta pass 47)
+const C495U := preload("res://scripts/level/cam495/cam495_units.gd")   # cam495
 const MAX_HID := 10
 const HOLD := 0.6
 const REACH := 4.6
@@ -162,6 +163,7 @@ func _refresh() -> void:
 	_units.append_array(C325.units(Game.level))     # cam325: plaza shop awnings, arena back stacks
 	_units.append_array(preload("res://scripts/level/swing380/swing380.gd").units(Game.level))     # swing380: the docks cargo lift beside the hook 6 swing
 	_units.append_array(preload("res://scripts/level/body414/body414.gd").units(Game.level))     # body414: gadget lock padlocks (beta 55 vault board)
+	_units.append_array(C495U.units(Game.level))     # cam495: loose props outside the later fights
 	F343.tune(_units)     # fix343: bale stacks are seen from further off
 	preload("res://scripts/level/fix371/fix371_lip.gd").tune(_units, hid)     # fix371: a baled cover block's glowing lip hides with its stack
 	var d := get_parent().get_node_or_null("Cam146") if get_parent() else null
@@ -238,7 +240,7 @@ func _process(dt: float) -> void:
 					if TOP_RAYS.has(di): top += 1
 		var need: int = u.get("need", POST_N if u.has("thin") else COVER_N)
 		var canopy: bool = on188() and not u.has("blk") and not u.has("thin") and top >= TOP_N and bx.position.y > lens.y - 0.3
-		if inside or hits >= need or canopy:
+		if inside or hits >= need or canopy or C495U.covers(self, u, key, bx, lens, held):     # cam495: or it hides Vesk altogether
 			_hit[key] = true
 			if held: hid[key].hold = HOLD
 			elif hid.size() < MAX_HID:

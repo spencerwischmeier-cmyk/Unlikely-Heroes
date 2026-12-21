@@ -47,6 +47,7 @@ var _cele_t := 0.0                # seconds of the post-clear celebration framin
 var _cele_k := 0.0                # its weight (0..1)
 var _thr_far := 0.0               # farthest weighted threat from Vesk (m), last scan
 var _ex_b: Array[RID] = []
+const C495 := preload("res://scripts/level/cam495/cam495.gd")   # cam495 (`--no-cam495`): tight places
 
 var target: Node3D
 var yaw := PI
@@ -268,6 +269,7 @@ func _boom_polish(dt: float, want: float) -> float:
 	_boom_q.motion = dir * want
 	if r2.size() > 0 and r2[0] < 1.0:
 		want_len = minf(want_len, maxf(want * r2[0] + 0.1, minf(1.5, free)))
+	want_len = minf(want_len, C495.ahead(self, from, dir, want, dt))   # cam495: a wall the turn is about to bring behind the lens
 	if target:
 		var at := from + dir * free
 		_rq.exclude = _ex
@@ -287,22 +289,23 @@ func _boom_polish(dt: float, want: float) -> float:
 			if _occl_t > 0.12:
 				# cam113: a wall right next to Vesk (hd < 2.2 m) with the lens held out at OCCL_MIN puts its face over the whole screen:
 				# let the lens come in front of it (no closer than 0.7 m) instead
-				want_len = maxf(free * hd / maxf(tot, 0.01) - 0.35, minf(clampf(hd - 0.2, 0.7, OCCL_MIN) if _c92 else OCCL_MIN, free))
+				want_len = maxf(free * hd / maxf(tot, 0.01) - 0.35, minf(C495.one_line(self, clampf(hd - 0.2, 0.7, OCCL_MIN), OCCL_MIN) if _c92 else OCCL_MIN, free))   # cam495: only when both lines are blocked
 		else:
 			_occl_t = 0.0
 	if want_len < _boom_len - 0.05: _clear_t = 0.0
 	else: _clear_t += dt
 	var was := _boom_len
+	var o495: Vector3 = C495.out(self, want_len)   # cam495: a folded boom comes back sooner
 	if want_len < _boom_len:
 		# in: critically damped (even the first frame is gentle); a sudden hard hit is capped so the lens
 		# stops just short of what the probe touched (never inside), keeping the spring's speed continuous
-		var bs := _spring(Vector2(_boom_len, _boom_v), want_len, 14.0 if turning else 9.0, dt)
+		var bs := _spring(Vector2(_boom_len, _boom_v), want_len, C495.in_rate(14.0 if turning else 9.0), dt)
 		_boom_len = bs.x; _boom_v = bs.y
-	elif _clear_t > 0.25:
+	elif _clear_t > o495.x:
 		# out: slower, after a short clear beat, and never past the target
-		var bs2 := _spring(Vector2(_boom_len, _boom_v), want_len, 3.4, dt)
+		var bs2 := _spring(Vector2(_boom_len, _boom_v), want_len, o495.y, dt)
 		_boom_len = minf(bs2.x, want_len); _boom_v = bs2.y if bs2.x < want_len else 0.0
-		if _c92: _boom_len = minf(_boom_len, was + 4.0 * dt)       # cam110: never a jump out, whatever the frame time
+		if _c92: _boom_len = minf(_boom_len, was + o495.z * dt)       # cam110: never a jump out, whatever the frame time
 	else:
 		_boom_v = 0.0
 	# (feel18: the lens may run only a little past the probe's stop, not 0.2 m, which put it in the wall)
@@ -312,7 +315,7 @@ func _boom_polish(dt: float, want: float) -> float:
 		_boom_v = (_boom_len - was) / dt
 		# feel18: a hard cap can hand the spring a huge inward speed that then overshoots the boom past
 		# Vesk (negative length: the lens swings through to his front); keep the speed sane, never < 0.05 m
-		if feel18: _boom_v = maxf(_boom_v, -20.0)
+		if feel18: _boom_v = maxf(_boom_v, C495.hit_v(self))   # cam495: it stops there, not 0.2 m further in
 	if feel18 and _boom_len < 0.05:
 		_boom_len = 0.05; _boom_v = maxf(_boom_v, 0.0)
 	if _c92:
@@ -519,6 +522,7 @@ func update(dt: float, p) -> void:
 	var l473: float = preload("res://scripts/level/cam473/cam473.gd").lift(self, dt)   # cam473: over the Crane Bot's base, not into it
 	var tgt := Vector3(pos.x, cam_y + 1.55 - dip - slide_drop + _lift187 + O237.lift + l473, pos.z) + right * -shoulder + lead
 	if polish: tgt += _fo + _c136.fo
+	if polish: tgt += C495.slide(self, pos, tgt, dt)   # cam495: off a wall the boom would graze
 	var g := global_position + Vector3(0, d276, 0)   # ride276
 	g.x = lerpf(g.x, tgt.x, 1.0 - exp(-13.0 * dt))
 	g.z = lerpf(g.z, tgt.z, 1.0 - exp(-13.0 * dt))
@@ -526,6 +530,7 @@ func update(dt: float, p) -> void:
 	if polish and feel18: g = _safe_pivot(pos, g)
 	g = preload("res://scripts/level/bosscam402/bosscam402.gd").pivot(self, pos, g)   # bosscam402: the lens never on Vesk's back (boss/fight leans)
 	g = preload("res://scripts/level/swing471/swing471.gd").pivot(self, pos, g, dt)   # swing471: mid-swing the pivot slides, never cut sideways in one frame
+	g = C495.clear(self, pos, g)   # cam495: never right against a wall
 	global_position = g
 	rotation = Vector3(0, yaw + PI + extra_yaw, 0)
 	if polish:
@@ -545,7 +550,7 @@ func update(dt: float, p) -> void:
 		arm.spring_length = _boom(dt, 4.3 - maxf(0.0, pitch) * 2.4 + extra_boom + user_boom + R31_BOOM * r31_k)
 	if _c188: arm.spring_length = preload("res://scripts/level/cam188/lens_guard.gd").limit(arm, arm.spring_length)   # cam188: not into the fountain
 	arm.spring_length = preload("res://scripts/level/cam331/cam331.gd").limit(self, arm, arm.spring_length, dt)   # cam331: in front of a big bot, not through it
-	if _c187 and C220.ON: arm.spring_length = C220.boom_cap(pitch_node.rotation.x, arm.spring_length, _lift187)   # cam220: lens off the floor under flyers
+	if _c187 and C220.ON: arm.spring_length = C495.cap_ease(self, arm.spring_length, C220.boom_cap(pitch_node.rotation.x, arm.spring_length, _lift187), dt)   # cam220: lens off the floor under flyers
 	arm.spring_length = S380.ease_boom(self, arm.spring_length, dt)   # swing380: mid-swing under a deck lip the boom eases in, no one-frame snap
 	arm.spring_length = preload("res://scripts/level/swing471/swing471.gd").boom_out(self, arm.spring_length, dt)   # swing471: past the lip the boom comes back out
 	if _c187: global_position.y = preload("res://scripts/level/cam285/cam285.gd").floor_y(self, cam_y, pitch_node.rotation.x, arm.spring_length, _ex)   # cam285: lens not under LENS_MIN while the eased lift catches up
