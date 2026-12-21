@@ -161,7 +161,7 @@ func _pop(pos: Vector3, c: Color, size: float, life: float) -> void:
 	if Game.reduce_flash and life < 0.1: size *= 0.6
 	var p: Dictionary = pops[pop_i]; pop_i = (pop_i + 1) % pops.size()
 	var mi: MeshInstance3D = p.node
-	mi.material_override = _glow(c, 3.0, _soft, true)
+	mi.material_override = _glow(c, preload("res://scripts/level/a11y495/a11y495.gd").pop_e(3.0), _soft, true)
 	mi.global_position = pos; mi.scale = Vector3.ONE * size
 	mi.visible = true
 	p.t = 0.0; p.life = life; p.size = size

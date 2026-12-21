@@ -212,7 +212,7 @@ func _brain(dt: float) -> void:
 			face_dir = charge_dir
 			# lane telegraph, pulsing brighter as it is about to go
 			var k := 1.0 - clampf(brain_t / REV_T, 0.0, 1.0)
-			lane_mat.albedo_color.a = 0.15 + 0.35 * k * (0.7 + 0.3 * sin(t * 25.0))
+			lane_mat.albedo_color.a = 0.15 + 0.35 * k * (0.7 + 0.3 * preload("res://scripts/level/a11y495/a11y495.gd").wave(t, 25.0))
 			dust_t -= dt
 			if dust_t <= 0.0:
 				dust_t = 0.12

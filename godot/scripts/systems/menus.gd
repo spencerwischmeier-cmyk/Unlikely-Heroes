@@ -1767,6 +1767,12 @@ func _fill_tab(id: String, p: VBoxContainer) -> void:
 			_choice_row(p, "sub_bg", "SUBTITLE BACKING")
 			_choice_row(p, "hitstop", "HIT-STOP / SLOW-MO")
 			_choice_row(p, "flashing", "FLASHING LIGHTS")
+			if preload("res://scripts/level/a11y495/a11y495_hold.gd").rows():   # a11y495
+				_section(p, "HOLD OR TOGGLE")
+				_choice_row(p, "hold_fire", "FIRE")
+				_choice_row(p, "hold_aim", "AIM / STRAFE")
+				_choice_row(p, "hold_wheel", "WEAPON WHEEL")
+				_choice_row(p, "hold_jump", "JUMP / GLIDE")
 	for k in setting_rows:
 		if row_tab.has(k): continue
 		row_tab[k] = id

@@ -285,7 +285,7 @@ func _fall(dt: float) -> void:
 		if fall_kind == "drop": model.rotation.x = lerpf(model.rotation.x, 1.2, 1.0 - exp(-preload("res://scripts/level/death407/death407.gd").drop_k() * dt)); model.rotation.z += dt * 1.2   # death407: noses over sooner
 		else: model.rotation.z += dt * 4.0
 	_flap(0.5)
-	for m in flash_mats: m.emission = Color(1, 0.4, 0.1); Game.glow(m, 0.8 + sin(t * 30.0) * 0.6)
+	for m in flash_mats: m.emission = Color(1, 0.4, 0.1); Game.glow(m, 0.8 + preload("res://scripts/level/a11y495/a11y495.gd").wave(t, 30.0) * 0.6)
 	if randf() < 0.7: FX.smoke_trail(global_position, 0.8)
 	var q := PhysicsRayQueryParameters3D.create(global_position, global_position + Vector3(0, -0.9, 0) + velocity * dt); q.collision_mask = 1
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)

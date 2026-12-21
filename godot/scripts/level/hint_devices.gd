@@ -15,6 +15,7 @@ const Signs := preload("res://scripts/level/areas/zz_signs.gd")
 
 var labels: Array = []      # [Label3D, variants]
 var cur := ""
+var _binds := 0               # a11y495: the bindings the wording was made with
 var t := 0.0
 static var _built := false   # for --hint-swap: keyboard wording until the watcher is running
 
@@ -45,7 +46,7 @@ static func watch(L: Node, l: Label3D, v: Dictionary) -> void:
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	cur = device()
+	cur = device(); _binds = preload("res://scripts/level/a11y495/a11y495.gd").binds_sig()
 
 func _process(dt: float) -> void:
 	_built = true
@@ -53,8 +54,9 @@ func _process(dt: float) -> void:
 	if t > 0.0: return
 	t = 0.25
 	var d := device()
-	if d == cur: return
-	cur = d
+	var b := preload("res://scripts/level/a11y495/a11y495.gd").binds_sig()
+	if d == cur and b == _binds: return   # a11y495: a key rebound in the menu rewords the signs too
+	cur = d; _binds = b
 	for e in labels:
 		var l: Label3D = e[0]
 		if not is_instance_valid(l): continue

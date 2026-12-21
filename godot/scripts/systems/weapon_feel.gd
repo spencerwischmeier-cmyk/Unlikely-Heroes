@@ -364,7 +364,7 @@ func _process(dt: float) -> void:
 		if b.kind != "bomb" or not is_instance_valid(b.node) or b.node.get_child_count() == 0: continue
 		var left := clampf(float(b.life) / (0.9 if b.small else 1.6), 0.0, 1.0)
 		var rate := lerpf(16.0, 4.0, left)
-		(b.node.get_child(0) as Node3D).visible = fmod(t * rate, 1.0) < 0.6
+		(b.node.get_child(0) as Node3D).visible = preload("res://scripts/level/a11y495/a11y495.gd").blink(fmod(t * rate, 1.0) < 0.6)   # a11y495: reduced flashing keeps the band lit
 	# the Vent Lance's ready tick: heard the moment the heat is high enough to let go
 	var vr: bool = combat.current == "arc_lancer" and not combat.sec_off.has("arc_lancer") and not combat.overheated \
 		and combat.heat >= combat.VENT_MIN and combat.fire_held >= combat.VENT_HOLD

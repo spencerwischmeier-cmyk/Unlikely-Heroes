@@ -1,0 +1,69 @@
+extends RefCounted
+## a11y495: the accessibility options against everything in the level on 2026-12-21. `--no-a11y495` turns it all off.
+## Defaults (FLASHING ON, every HOLD / TOGGLE row on HOLD) play and look exactly as before.
+##   FLASHING LIGHTS REDUCED   fast blinks that a11y217 / a11y440 had not reached (fight tells written straight to a material,
+##                             square waves Game.glow's limiter only made smaller, on / off visibility blinks). Every tell keeps
+##                             its colour, place and timing: it rises steadily or swells at SLOW rad/s instead of blinking.
+##   HOLD / TOGGLE             a11y495_hold.gd: FIRE, AIM, WEAPON WHEEL and HOVER can each be a press instead of a hold.
+##   KEY REMAPPING             hint signs reword as soon as a key is rebound (hint_devices.gd), and the dash key in them too.
+## Census: `--a11y495-log` (a11y495_probe.gd).
+
+static var ON: bool = not OS.get_cmdline_user_args().has("--no-a11y495")
+const SLOW := 5.0        # rad/s, 0.8 swells a second: reduced, the fastest a tell may pulse (the usual limit is 3 flashes a second)
+
+static func calm() -> bool:
+	return ON and Game.calm()
+
+## sin(t * w); reduced, never faster than SLOW
+static func wave(t: float, w: float) -> float:
+	return sin(t * (minf(w, SLOW) if calm() else w))
+
+## an on / off blink; reduced, it stays on
+static func blink(on: bool) -> bool:
+	return on or calm()
+
+## a square blink's speed; reduced, `slow` (0 = a still pattern: a jammed breaker's strip shows every other bulb, not a color alone)
+static func rate(r: float, slow: float) -> float:
+	return slow if calm() else r
+
+## per-frame random flicker 0..1; reduced, its average
+static func flicker() -> float:
+	return 0.5 if calm() else randf()
+
+## a Roller's fuse, k 0 -> 1 as it burns: the blink between `lo` and `hi`; reduced, one steady climb
+static func fuse(is_on: bool, k: float, lo: float, hi: float) -> float:
+	if calm(): return lerpf(lo, hi, clampf(k, 0.0, 1.0))
+	return hi if is_on else lo
+
+## a scrap fire's light (chaos.gd); reduced, the same average breathing slowly
+static func fire(t: float, ph: float) -> float:
+	if calm(): return 0.75 + 0.1 * sin(t * 1.7 + ph) * sin(t * 1.1 + ph * 2.0)
+	return 0.75 + 0.25 * sin(t * 13.0 + ph) * sin(t * 7.3 + ph * 2.0) + 0.1 * sin(t * 31.0 + ph)
+
+## the white pop where a shot lands (fx59.gd), once per shot; reduced, dimmer (the sparks still show the hit)
+static func pop_e(e: float) -> float:
+	return e * 0.4 if calm() else e
+
+## a shot lamp's stutter, how far it dims (react167.gd, 14 a second); reduced, one dip that fades back
+static func stutter(low: bool) -> float:
+	return 0.5 if calm() else (0.85 if low else 0.15)
+
+## how far a bot's eyes go white on a hit (a11y217's share): a stream of hits still flashed them at the fire rate
+static func eye_k(share: float) -> float:
+	return 0.0 if ON else share
+
+## a full-screen white-out's strength (cutscenes.gd's reduced share)
+static func whiteout(a: float) -> float:
+	return a * 0.35 if calm() else a
+
+# ---------------------------------------------------------------- keys as bound
+## changes whenever a key or pad button is rebound (hint_devices.gd: reword the signs)
+static func binds_sig() -> int:
+	if not ON: return 0
+	return hash([preload("res://scripts/pc_settings.gd").keys, preload("res://scripts/pad.gd").pads])
+
+## the names of these actions' keys, "/" between them, or `default` while none was rebound
+static func keys(rows: Array, default: String) -> String:
+	var P := preload("res://scripts/pc_settings.gd")
+	if not ON or not rows.any(func(r): return P.keys.has(r)): return default
+	return "/".join(rows.map(func(r): return P.label(r, "-")))

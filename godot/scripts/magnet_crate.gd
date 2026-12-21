@@ -80,7 +80,7 @@ func _physics_process(dt: float) -> void:
 	t += dt
 	hurt_cd -= dt
 	flash = maxf(0.0, flash - dt * 6.0)
-	for m in glow_mats: m.emission_energy_multiplier = flash * 1.5 + charge * (2.0 + sin(t * 30.0) * 1.2)
+	for m in glow_mats: m.emission_energy_multiplier = flash * 1.5 + charge * (2.0 + preload("res://scripts/level/a11y495/a11y495.gd").wave(t, 30.0) * 1.2)
 	model.position = Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * 0.04 * charge
 	# falling in
 	if dropping:

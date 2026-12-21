@@ -274,7 +274,7 @@ func _paint_ring(s: Dictionary) -> void:
 		"idle":
 			if Game.story and Game.story.active and Game.story.current_id() == "turbines": c = C_OFF.lerp(C_CHARGE, 0.35 + 0.25 * sin(t * 3.0))
 		"spin":
-			c = (C_JAM if fmod(t * 6.0, 2.0) < 1.0 else C_OFF) if s.jam else C_CHARGE * (0.75 + 0.25 * sin(t * 8.0))
+			c = (C_JAM if fmod(t * preload("res://scripts/level/a11y495/a11y495.gd").rate(6.0, 1.0), 2.0) < 1.0 else C_OFF) if s.jam else C_CHARGE * (0.75 + 0.25 * sin(t * 8.0))
 		"online":
 			c = C_ON * 0.6
 	c.a = 1.0
@@ -300,7 +300,7 @@ func _paint(s: Dictionary) -> void:
 					var chase := 0.55 + 0.45 * sin(k * 0.9 - t * 14.0)
 					c = C_CHARGE * chase
 					if k >= int(lit) - 1: c = Color(1, 0.95, 0.75)      # the head of the run
-				if s.jam and fmod(t * 9.0 + k, 2.0) < 1.0: c = C_JAM if k < lit + 2 else C_OFF
+				if s.jam and fmod(t * preload("res://scripts/level/a11y495/a11y495.gd").rate(9.0, 0.0) + k, 2.0) < 1.0: c = C_JAM if k < lit + 2 else C_OFF
 				c.a = 1.0
 				mm.set_instance_color(k, c)
 		"online":

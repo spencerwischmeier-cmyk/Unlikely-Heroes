@@ -152,6 +152,7 @@ const KB := [
 	["(WASD to run, Space to jump)", "", "", ""],      # handled by hud_words()
 	["(F to swing)", "melee", "F", "(%s to swing)"], ["swing first (F)", "melee", "F", "swing first (%s)"], ["F: WRENCH IT", "melee", "F", "%s: WRENCH IT"],
 	["Space to jump", "jump", "SPACE", "%s to jump"], ["SPACE: JUMP", "jump", "SPACE", "%s: JUMP"], ["Press SPACE or ENTER", "jump", "SPACE", "Press %s or ENTER"],
+	["DASH (SHIFT)", "dash", "SHIFT", "DASH (%s)"],      # a11y495
 	["Click to fire", "fire", "LMB", "Press %s to fire"], ["(click to fire)", "fire", "LMB", "(%s to fire)"],
 	["the mouse button", "fire", "LMB", "%s"],
 ]
