@@ -7,6 +7,7 @@ extends RefCounted
 
 const K := preload("res://scripts/level/yard/look52_kit.gd")
 const Y := preload("res://scripts/level/yard/yard_kit.gd")
+const R496 := preload("res://scripts/level/react496/react496_rec.gd")   # react496: which batch instances make up a pipe, a vent, a shutter
 
 ## Colour-sharing batch: plain painted pieces (a flat colour, no texture, no emission) of one mesh and one rough/metal pair share
 ## ONE MultiMesh and ONE white vertex-colour material, each instance carrying its own colour. Textured, glowing or two-sided
@@ -34,8 +35,10 @@ class CBatch extends K.Batch:
 			var gk := "c%d_%.2f_%.2f" % [mesh.get_instance_id(), rg, mt]
 			if not xfs.has(gk): xfs[gk] = []; mats[gk] = _white(rg, mt); meshes[gk] = mesh; cols[gk] = []
 			xfs[gk].append(xf); cols[gk].append(sm.albedo_color)
+			R496.note(key, gk, xf)
 			return
 		super.add(key, mesh, mat, xf)
+		R496.note(key, key, xf)
 	func flush(host: Node3D, shadows := false, vis_end := 120.0) -> int:
 		var n := 0
 		for k in xfs:
