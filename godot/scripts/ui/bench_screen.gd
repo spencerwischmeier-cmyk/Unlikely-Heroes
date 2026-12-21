@@ -12,6 +12,7 @@ extends Control
 signal closed
 
 const Tune := preload("res://scripts/systems/tuneup.gd")
+const U495 := preload("res://scripts/level/ui495/ui495.gd")   # ui495: PC spacing / alignment fixes (--no-ui495)
 const HD := preload("res://scripts/ui/hud_draw.gd")
 const HintDev := preload("res://scripts/level/hint_devices.gd")
 const DW := 1600.0
@@ -277,8 +278,9 @@ func _header() -> void:
 		x += tw + 18
 	var nr := Rect2(1330, 28, 206, 50)
 	HD.panel(self, nr, NIB, 24, 0.0, 1.0, Color(0.2, 0.28, 0.45, 0.96), Color(0.08, 0.11, 0.2, 0.96))
-	HD.icon(self, "nib", Vector2(nr.position.x + 40, nr.get_center().y), 15, NIB)
-	HD.text(self, font, Vector2(nr.position.x + 66, nr.get_center().y + 9), "%d NIBS" % Tune.nibs(), 25, Color(0.92, 0.97, 1.0), 0, 6)
+	var nx := U495.v(nr.get_center().x - (44.0 + font.get_string_size("%d NIBS" % Tune.nibs(), HORIZONTAL_ALIGNMENT_LEFT, -1, 25).x) * 0.5, nr.position.x + 22)   # ui495: centred in its pill
+	HD.icon(self, "nib", Vector2(nx + 18, nr.get_center().y), 15, NIB)
+	HD.text(self, font, Vector2(nx + 44, nr.get_center().y + 9), "%d NIBS" % Tune.nibs(), 25, Color(0.92, 0.97, 1.0), 0, 6)
 
 func _left() -> void:
 	var r := Rect2(56, 140, 316, 676)

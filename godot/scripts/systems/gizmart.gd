@@ -311,6 +311,7 @@ const HD := preload("res://scripts/ui/hud_draw.gd")
 const GREEN := Color(0.55, 1.0, 0.45)
 const GOLD := Color(1.0, 0.82, 0.3)
 const TICKER := "SKYHARBOR SKY-HIGH EDITION   +++   PRICES SO LOW THEY FLOAT! (PRICES DO NOT FLOAT.)   +++   NO REFUNDS, NO RETURNS, NO QUESTIONS   +++   NOW WITH 12% MORE BLAST   +++   "
+const U495 := preload("res://scripts/level/ui495/ui495.gd")   # ui495: PC spacing / alignment fixes (--no-ui495)
 const W := 840.0
 const ROW_H := 104.0
 const ROW_GAP := 12.0
@@ -351,7 +352,7 @@ func _build_ui() -> void:
 	_anchor(panel, Vector2(0.5, 0.5), Rect2(-W * 0.5, -280, W, 560))
 	panel.draw.connect(_draw_panel)
 	marquee = Control.new(); marquee.clip_contents = true; marquee.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	marquee.position = Vector2(198, 80); marquee.size = Vector2(420, 30)
+	marquee.position = Vector2(198, 80); marquee.size = Vector2(U495.v(404, 420), 30)
 	marquee.draw.connect(_draw_marquee)
 	panel.add_child(marquee)
 	list = VBoxContainer.new(); list.add_theme_constant_override("separation", int(ROW_GAP))
@@ -426,6 +427,8 @@ func _fill(stock: Array) -> void:
 		b.focus_entered.connect(func(): info_text = _status("bench"))
 		list.add_child(b)
 		rows.append({ id = "bench", button = b })
+	if U495.on() and rows.size() <= MAX_ROWS:   # ui495: no scroll bar, so the rows take its room
+		for r in rows: (r.button as Button).custom_minimum_size.x = W - 44
 	var vis := mini(rows.size(), MAX_ROWS)
 	var list_h := vis * (ROW_H + ROW_GAP) - ROW_GAP
 	if fund_header and rows.size() <= MAX_ROWS: list_h += HEADER_H + ROW_GAP   # (all of it fits: no scroll for the header)
@@ -558,7 +561,7 @@ func _draw_panel() -> void:
 	ci.draw_set_transform(wr.get_center() * (1.0 - s), 0.0, Vector2(s, s))
 	HD.panel(ci, wr, GOLD, 14, 0.0)
 	HD.text(ci, font, Vector2(wr.end.x - 16, wr.position.y + 26), "YOUR SPROCKETS", 13, GOLD, 2, 4)
-	HD.text(ci, font, Vector2(wr.end.x - 16, wr.position.y + 56), str(int(round(wallet_shown))), 30, Color(1, 0.95, 0.8), 2, 6)
+	HD.text(ci, font, Vector2(wr.end.x - 16, wr.position.y + 56), U495.num(int(round(wallet_shown))), 30, Color(1, 0.95, 0.8), 2, 6)
 	HD.badge(ci, Vector2(wr.position.x + 4, wr.get_center().y), 26, GOLD)
 	HD.icon(ci, "sprocket", Vector2(wr.position.x + 4, wr.get_center().y), 17, GOLD, 1.0, t * 0.6)
 	ci.draw_set_transform(Vector2.ZERO)
@@ -661,9 +664,9 @@ func _draw_row(b: Button, id: String) -> void:
 	var wc: Color = it.color if up else (Game.combat.weapon_color(wid) if Game.combat and Game.combat.has_method("weapon_color") else GREEN)
 	if locked: wc = Color(0.55, 0.62, 0.6)
 	var sh: float = shake.get(id, 0.0)
-	var ox := (1.0 - ease) * 60.0 + (10.0 if sel else 0.0) + sin(t * 60.0) * 10.0 * sh
+	var ox := (1.0 - ease) * 60.0 + (10.0 if sel else 0.0) + U495.v(5.0, 0.0) + sin(t * 60.0) * 10.0 * sh
 	var a := ease
-	var r := Rect2(ox, 4, b.size.x - 24, b.size.y - 8)
+	var r := Rect2(ox, 4, b.size.x - U495.v(18, 24), b.size.y - 8)
 	var acc := wc if sel else Color(0.35, 0.6, 0.4)
 	if sel: acc = acc.lerp(Color.WHITE, 0.25 + 0.15 * sin(t * 5.0))
 	HD.panel(b, r, acc, 16, 0.0, a, Color(0.16, 0.3, 0.22, 0.96) if sel else Color(0.1, 0.2, 0.15, 0.93), Color(0.03, 0.1, 0.06, 0.96))
@@ -711,12 +714,12 @@ func _draw_row(b: Button, id: String) -> void:
 		var bob2 := sin(t * 3.0 + idx) * 2.0 if sel else 0.0
 		var col2 := NIB if afford else Color(1, 0.42, 0.35)
 		if sh > 0.0: col2 = col2.lerp(Color(1, 0.2, 0.15), 0.6)
-		var pr2 := Rect2(pc.x - 74, pc.y - 26 + bob2, 148, 52)
+		var pr2 := Rect2(pc.x - 74, pc.y - 26 + bob2 - (U495.v(8, 0) if sel and not afford else 0.0), 148, 52)
 		HD.panel(b, pr2, col2, 14, 0.0, a, Color(0.22, 0.3, 0.38, 0.96) if afford else Color(0.38, 0.1, 0.08, 0.96), Color(0.08, 0.12, 0.17, 0.96) if afford else Color(0.18, 0.04, 0.03, 0.96))
 		HD.icon(b, "nib", Vector2(pr2.position.x + 26, pr2.get_center().y), 15, NIB, a, 0.0)
-		HD.text(b, font, Vector2(pr2.end.x - 14, pr2.get_center().y + 11), str(it.price), 30, col2.lightened(0.3), 2, 6, a)
+		HD.text(b, font, Vector2(pr2.end.x - 14, pr2.get_center().y + 11), U495.num(int(it.price)), 30, col2.lightened(0.3), 2, 6, a)
 		if sel and not afford:
-			HD.text(b, HD.body_font(), Vector2(pr2.get_center().x, pr2.end.y + 14), "NEED %d MORE" % (int(it.price) - Tune.nibs()), 12, Color(1, 0.6, 0.5), 1, 4, a)
+			HD.text(b, HD.body_font(), Vector2(pr2.get_center().x, pr2.end.y + U495.v(18, 14)), "NEED %s MORE" % U495.num(int(it.price) - Tune.nibs()), 12, Color(1, 0.6, 0.5), 1, 4, a)
 	elif owned:
 		b.draw_set_transform(pc, -0.12, Vector2.ONE)
 		var stamp := Rect2(-70, -22, 140, 44)
@@ -727,12 +730,12 @@ func _draw_row(b: Button, id: String) -> void:
 		var bob := sin(t * 3.0 + idx) * 2.0 if sel else 0.0
 		var col := GOLD if afford else Color(1, 0.42, 0.35)
 		if sh > 0.0: col = col.lerp(Color(1, 0.2, 0.15), 0.6)
-		var pr := Rect2(pc.x - 74, pc.y - 26 + bob, 148, 52)
+		var pr := Rect2(pc.x - 74, pc.y - 26 + bob - (U495.v(8, 0) if sel and not afford else 0.0), 148, 52)
 		HD.panel(b, pr, col, 14, 0.0, a, Color(0.45, 0.32, 0.08, 0.96) if afford else Color(0.38, 0.1, 0.08, 0.96), Color(0.2, 0.13, 0.03, 0.96) if afford else Color(0.18, 0.04, 0.03, 0.96))
 		HD.icon(b, "sprocket", Vector2(pr.position.x + 26, pr.get_center().y), 14, GOLD, a, t * (1.5 if sel else 0.3))
-		HD.text(b, font, Vector2(pr.end.x - 14, pr.get_center().y + 11), str(it.price), 30, col.lightened(0.3), 2, 6, a)
+		HD.text(b, font, Vector2(pr.end.x - 14, pr.get_center().y + 11), U495.num(int(it.price)), 30, col.lightened(0.3), 2, 6, a)
 		if sel and not afford:
-			HD.text(b, HD.body_font(), Vector2(pr.get_center().x, pr.end.y + 14), "NEED %d MORE" % (int(it.price) - Game.nuts()), 12, Color(1, 0.6, 0.5), 1, 4, a)
+			HD.text(b, HD.body_font(), Vector2(pr.get_center().x, pr.end.y + U495.v(18, 14)), "NEED %s MORE" % U495.num(int(it.price) - Game.nuts()), 12, Color(1, 0.6, 0.5), 1, 4, a)
 
 ## the Fix-It Fund's header over its rows (UX pass): what these are, so nobody expects a weapon
 func _draw_fund_header() -> void:
@@ -824,7 +827,7 @@ func _draw_bench_row(b: Button) -> void:
 	var appear := clampf((open_t - 0.05 - idx * 0.07) / 0.22, 0.0, 1.0)
 	var a := 1.0 - pow(1.0 - appear, 3.0)
 	var sel := b.has_focus()
-	var r := Rect2((1.0 - a) * 60.0 + (10.0 if sel else 0.0), 4, b.size.x - 24, b.size.y - 8)
+	var r := Rect2((1.0 - a) * 60.0 + (10.0 if sel else 0.0) + U495.v(5.0, 0.0), 4, b.size.x - U495.v(18, 24), b.size.y - 8)
 	var acc := NIB if sel else Color(0.4, 0.5, 0.65)
 	if sel: acc = acc.lerp(Color.WHITE, 0.2 + 0.15 * sin(t * 5.0))
 	HD.panel(b, r, acc, 16, 0.0, a, Color(0.16, 0.22, 0.36, 0.96) if sel else Color(0.1, 0.14, 0.25, 0.93), Color(0.04, 0.06, 0.13, 0.96))
