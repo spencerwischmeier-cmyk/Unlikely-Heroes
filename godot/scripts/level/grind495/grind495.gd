@@ -9,7 +9,7 @@ extends RefCounted
 ##     the landing) was out of sight. Off the line by more than a few degrees it now turns quicker, toward where the rail is
 ##     about to go. Down the steep zips the follow also trailed his drop by a metre, which put him under the bottom of the
 ##     picture; it now moves down (and up) with the rail. The turn never acts while he aims or moves the view himself, and not with camera recentring off.
-##   - Running on: caught up to a metre short of a rail's start, he skipped forward to it in one frame (75-107 cm on 8 of the
+##   - Running on: caught up to a metre short of a rail's start, he skipped forward to it in one frame (75-107 cm on 9 of the
 ##     14 rails). His body (and the view) now ease over that part too.
 ##   - Railings: a zip that leaves a deck runs past the deck's edge railing, and the boom, just above its top bar, sometimes
 ##     caught on it: the lens shot from 4.8 to 1.9 m and he was out of the picture for up to a third of the plaza zip.
