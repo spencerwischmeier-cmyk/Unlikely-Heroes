@@ -40,7 +40,7 @@ func _scan() -> void:
 func _add(r: Object, n: Node3D, kind: String) -> void:
 	var id := r.get_instance_id()
 	if not src.has(id):
-		src[id] = { ref = weakref(r), nodes = [], name = "%s %s" % [kind, str(n.get_path()).replace("/root/", "")], lo = 0.0, hi = 0.0, up = false, edges = [], max = 0, amp = 0.0, first = true }
+		src[id] = { ref = weakref(r), nodes = [], name = "%s %s" % [kind, str(n.get_path()).replace("/root/", "")], lo = 0.0, hi = 0.0, up = false, edges = [], max = 0, amp = 0.0, first = true, info = "" }
 		var q: Node = n        # the nearest script above it says whose it is
 		while q and q.get_script() == null: q = q.get_parent()
 		if q: src[id].name += "  [%s]" % String(q.get_script().resource_path).get_file()
@@ -76,6 +76,7 @@ func _process(dt: float) -> void:
 			if float(s.hi) - v >= need:       # up and down again: one flash
 				s.up = false; s.amp = maxf(s.amp, float(s.hi) - float(s.lo)); s.lo = v
 				(s.edges as Array).append(t)
+				if (s.edges as Array).size() > 1: s.info = "#%s e%.1f..%.1f at %.1f s" % [(r.emission if r is StandardMaterial3D and r.emission_enabled else (r.albedo_color if r is StandardMaterial3D else r.light_color)).to_html(false), s.lo, s.hi, t]
 				s.edges = (s.edges as Array).filter(func(x): return t - x < 1.0)
 				s.max = maxi(s.max, (s.edges as Array).size())
 		else:
@@ -95,9 +96,9 @@ func _report() -> void:
 		var s: Dictionary = src[id]
 		if int(s.max) <= LIMIT: continue
 		var k := rx.sub(s.name, "#", true)
-		if not by.has(k): by[k] = [0, 0.0, 0]
-		by[k] = [maxi(by[k][0], s.max), maxf(by[k][1], s.amp), by[k][2] + 1]
+		if not by.has(k): by[k] = [0, 0.0, 0, ""]
+		by[k] = [maxi(by[k][0], s.max), maxf(by[k][1], s.amp), by[k][2] + 1, s.info if int(s.max) >= int(by[k][0]) else by[k][3]]
 	var ks: Array = by.keys()
 	ks.sort_custom(func(a, b): return by[a][0] > by[b][0])
 	print("[a11y495] flashing %s, %.0f s, %d sources watched, %d kinds over %d flashes in a second" % ["REDUCED" if Game.calm() else "ON", t, src.size(), ks.size(), LIMIT])
-	for k in ks: print("[a11y495]   %d/s  size %.2f  x%d  %s" % [by[k][0], by[k][1], by[k][2], k])
+	for k in ks: print("[a11y495]   %d/s  size %.2f  x%d  %s  %s" % [by[k][0], by[k][1], by[k][2], k, by[k][3]])

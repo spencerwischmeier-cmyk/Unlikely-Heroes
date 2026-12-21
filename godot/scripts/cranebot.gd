@@ -1324,8 +1324,9 @@ func _pose(dt: float, _hero: Vector3) -> void:
 	cable.scale = Vector3(1, maxf(0.05, top.distance_to(bot)), 1)
 	if state != "dying":
 		var hot := phase == 2
-		var ev := (10.0 if hot else 6.0) + sin(t * (14.0 if hot else 5.0)) * 3.0
-		if stun_t > 0.0: ev = 2.0 if sin(t * 18.0) > 0.0 else 0.0
+		var A495 := preload("res://scripts/level/a11y495/a11y495.gd")   # a11y495: reduced flashing pulses the visor slowly
+		var ev := (10.0 if hot else 6.0) + A495.wave(t, 14.0 if hot else 5.0) * 3.0
+		if stun_t > 0.0: ev = 2.0 if A495.wave(t, 18.0) > 0.0 else 0.0
 		Game.glow(eye_mat, ev)
 	if phase == 2 and state != "dying" and randf() < dt * 4.0: FX.smoke_trail(stub.global_position + Vector3(0, 0.3, 0), 1.0)
 	if intro_warn and not is_instance_valid(intro_warn): intro_warn = null
