@@ -8,6 +8,7 @@ extends RefCounted
 ##             spread over frames, kept in 16 m cells; only the cells round him are handed over). Pieces with lettering are left alone.
 const C495 := preload("res://scripts/level/cam495/cam495.gd")
 const C220 := preload("res://scripts/level/cam220/cam220.gd")
+const STALLS := preload("res://scripts/level/cam495/cam495_stalls.gd")
 const H241 := preload("res://scripts/level/hitch241/hitch241.gd")
 const DWELL := 0.12
 const CELL := 16.0
@@ -43,7 +44,7 @@ static func units(L: Node) -> Array:
 	if not ON or L == null or Game.player == null: return out
 	if L.get_instance_id() != _level:
 		_level = L.get_instance_id(); _state = 0; _cells = {}; count = 0; _t0 = Time.get_ticks_msec()
-		_since.clear(); _last.clear()
+		_since.clear(); _last.clear(); STALLS.reset()
 	if _state == 0 and Time.get_ticks_msec() - _t0 > 4000: _state = 1; _scan(L, _level)
 	if _state != 2: return out
 	var c := ((Game.player as Node3D).global_position / CELL).floor()
@@ -52,6 +53,8 @@ static func units(L: Node) -> Array:
 			var ok := true
 			for m in u.ms: if not is_instance_valid(m) or not (m as Node).is_inside_tree(): ok = false; break
 			if ok: out.append(u)
+	for u in STALLS.units:
+		if is_instance_valid(u.mm[0].n) and (u.c as Vector3).distance_to((Game.player as Node3D).global_position) < 40.0: out.append(u)
 	return out
 
 static func _scan(L: Node, id: int) -> void:
@@ -89,6 +92,8 @@ static func _scan(L: Node, id: int) -> void:
 		if not _cells.has(ck): _cells[ck] = []
 		(_cells[ck] as Array).append(u)
 		count += 1
+	await STALLS.scan(L)
+	if not is_instance_valid(L) or _level != id: return
 	_state = 2
 	if OS.get_cmdline_user_args().has("--cam187-log"): print("[cam495] %d loose props listed in %d cells" % [count, _cells.size()])
 

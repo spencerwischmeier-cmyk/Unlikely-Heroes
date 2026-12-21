@@ -2,6 +2,7 @@ extends RefCounted
 ## cam495: late file. Dev only here: the tight-place camera logger / tour (`--cam495-log=`, `--cam495-tour=`,
 ## scripts/level/cam495/cam495_log.gd). The fixes themselves are called from camera_rig.gd (`--no-cam495`).
 static func build(L) -> void:
+	for a in OS.get_cmdline_user_args(): if a.begins_with("--cam495-shots="): L.add_child(load("res://scripts/level/cam495/cam495_shots.gd").new()); break
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--cam495-log=") or a.begins_with("--cam495-tour="):
 			var n: Node = load("res://scripts/level/cam495/cam495_log.gd").new(); n.name = "Cam495Log"

@@ -234,6 +234,7 @@ func _boom_polish(dt: float, want: float) -> float:
 	_ex = preload("res://scripts/level/cam467/cam467.gd").boom_ex(_ex)       # cam467: in the boss arena the scaffold stacks and back-wall boards don't pull the lens in (they hide)
 	_ex = preload("res://scripts/level/cam473/cam473.gd").boom_ex(self, _ex)       # cam473: the Crane Bot's base and the magnet crates don't fold the boom (its upper body stays solid)
 	_ex = preload("res://scripts/level/post474/post474.gd").boom_ex(self, _ex)       # post474: the yard magnet posts don't fold the boom (it passes them; they hide)
+	_ex = preload("res://scripts/level/cam495/cam495_stalls.gd").boom_ex(self, _ex)       # cam495: in the Market Terrace fight the stalls, crates and rails don't pull the lens in (they hide)
 	_boom_q.shape = _probe
 	_boom_q.transform = Transform3D(Basis(), from)
 	_boom_q.motion = dir * want
