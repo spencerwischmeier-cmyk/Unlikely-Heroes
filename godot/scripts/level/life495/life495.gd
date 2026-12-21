@@ -1,0 +1,554 @@
+extends Node
+## life495 (2026-12-21, H303, `--no-life495` = off): townsfolk doing things together. Existing crowd people (panic/crowd.gd),
+## clips and props only: nobody new, no new clips, voices or meshes. Calm or freed people only (crowd.calm after the boss, or
+## p.lib in a liberated area), never near danger (danger364: a bot, a blast, a fight).
+## Survey (life495_log.gd, before): about 0-3 % of the townsfolk near Vesk were doing anything with someone else. The
+## life43 / life48 chat spots and crews are fixed pairs; the crowd itself walked and stood alone (report.md has the table).
+##   MEET   a calm walker heading off somewhere sometimes picks a neighbour standing about (2.5-14 m away, same home) and walks
+##          over for a chat instead: the one waited for turns to them and waves as they come up, the one arriving waves too.
+##          They stand GAP apart, face each other and take turns (the speaker's life107 hand gesture early in the turn, the
+##          listener nods; heads on the partner, Vesk only from close up, as talk399 does for the fixed pairs), now and then a
+##          little laugh (hop). A third can join a pair (they stand in a triangle). After 9-22 s someone waves goodbye and they
+##          go their own ways, each with a cooldown. Any member taken by something else (a scare, a cheer, Vesk's push, a
+##          danger, the panic) ends it for them; the rest carry on if two are left.
+##   GREET  two calm people passing within ~4.5 m (one walking toward the other) glance at each other; a walker nods, someone
+##          standing waves. Now and then the walker stops and goes over to chat (a MEET).
+##   SERVE  a browser at a stall counter (use371) with a working vendor behind it (vend227) gets served: the vendor turns to
+##          them, both reach over the counter (carry), the customer nods and heads off a moment later; the vendor waves.
+## Crowd hooks are single lines in crowd.gd (_go: go(); _follow at the end of a path: arrive()); one in vend227._step (vend()).
+## Cost: work only for people within ACT of Vesk, a scan at 3 Hz; per-frame work only for the few in a meeting or greeting.
+
+static var ON := not OS.get_cmdline_user_args().has("--no-life495")
+static var inst: Node = null
+const Device := preload("res://scripts/device.gd")
+const U371 := preload("res://scripts/level/use371/use371.gd")
+const D364 := preload("res://scripts/level/danger364/danger364.gd")
+
+const ACT := 45.0                 # m round Vesk: beyond it nobody starts anything (nobody would see it)
+const MEET_P := 0.3               # a calm walker heading off: chance to pick someone to chat with
+const MEET_R := Vector2(2.5, 14.0)
+const JOIN_P := 0.3               # of those picks, a pair already chatting (a third joins) when one is in reach
+const GAP := 1.25                 # m between two chatting
+const CHAT_DUR := Vector2(9.0, 22.0)
+const COOL := Vector2(25.0, 55.0) # per person, after a chat
+const WAIT_MAX := 14.0            # s the one waited for waits before giving up
+const GREET_R := Vector2(1.4, 4.5)
+const GREET_P := 0.45
+const GREET_COOL := Vector2(14.0, 30.0)
+const GREET_MEET_P := 0.22        # a walker greeting someone standing stops to chat
+const SERVE_R := 3.4              # m from the vendor to a browser at the counter
+const SERVE_COOL := Vector2(10.0, 20.0)
+const BOT_R := 26.0               # no new starts with a live bot this near (notice195's fight radius)
+
+var crowd: Node = null
+var rng := RandomNumberGenerator.new()
+var t := 0.0
+var groups: Array = []            # {mem: [p], go: p|null (on the way), spot: Vector3, phase, t, spk, turn, wait_t}
+var greets: Array = []            # {a: p, b: p, t, nod_a, nod_b, wave_b, prev_b}
+var serves: Array = []            # {v: vend227 record, p: crowd person, t}
+var stats := {meets = 0, joins = 0, chats = 0, ends = 0, broken = 0, gaveup = 0, greets = 0, greet_meets = 0, serves = 0, laughs = 0}
+var scan_t := 0.5
+var debug := OS.get_cmdline_user_args().has("--life495-debug")
+var cost := OS.get_cmdline_user_args().has("--life495-cost")
+var _us := 0; var _fr := 0; var _ct := 0.0
+var _ball := SphereShape3D.new()
+var _post: Node = null
+var _meet_p: float = MEET_P * (0.6 if Device.phone() else 1.0)
+
+func _ready() -> void:
+	inst = self
+	rng.seed = 495
+	_ball.radius = 0.28
+	process_priority = 50             # after the crowd's step (0), before life107 (100) reads yaw and gaze
+	var post := Node.new(); post.name = "Post"; post.set_script(load("res://scripts/level/life495/life495_post.gd"))
+	add_child(post); _post = post
+
+func _exit_tree() -> void:
+	if inst == self: inst = null
+
+# ------------------------------------------------------------------ who can take part
+func _calm_p(p: Dictionary) -> bool:
+	return crowd != null and (crowd.calm or p.get("lib", false))
+
+## a crowd person free to start something social
+func ok_person(p: Dictionary) -> bool:
+	if not _calm_p(p) or p.role == "evac" or p.get("keeper", false) or p.get("tipper", false): return false
+	if p.flee_from != Vector3.ZERO or p.get("creep", false) or p.state == "gone" or not p.active: return false
+	if p.has("sl") or p.has("u371") or p.has("l495"): return false
+	return true
+
+func _vesk() -> Vector3:
+	var pl: Node3D = Game.player
+	return pl.global_position if pl and is_instance_valid(pl) and pl.is_inside_tree() else Vector3(1e6, 0, 1e6)
+
+func _bot_near(pos: Vector3) -> bool:
+	for b in crowd.bots:
+		if (b as Vector3).distance_squared_to(pos) < BOT_R * BOT_R: return true
+	return D364.danger_at(crowd, pos) != Vector3.INF
+
+## logger: this crowd person is doing something with someone else right now
+func social(p: Dictionary) -> bool:
+	if p.has("l495"):
+		var g: Dictionary = p.l495
+		return g.phase != "walk" or not is_same(g.go, p)
+	if p.has("l495s"): return true
+	for gr in greets:
+		if is_same(gr.a, p) or is_same(gr.b, p): return true
+	return false
+
+## logger: this ambient node is a vendor serving someone
+func serving(n: Node) -> bool:
+	for s in serves:
+		if is_same(s.v.n, n): return true
+	return false
+
+# ------------------------------------------------------------------ crowd hooks
+## crowd._go (after use371's pick): maybe walk over to someone for a chat. The walk cell, or (-1, -1) to go on as before.
+static func go(c: Node, p: Dictionary) -> Vector2i:
+	if inst == null: return Vector2i(-1, -1)
+	return inst._go(c, p)
+
+func _go(c: Node, p: Dictionary) -> Vector2i:
+	_leave(p)
+	if crowd == null: crowd = c
+	if not ok_person(p) or t < float(p.get("l495_cd", 0.0)): return Vector2i(-1, -1)
+	var vp := _vesk()
+	if Vector2(p.pos.x - vp.x, p.pos.z - vp.z).length() > ACT: return Vector2i(-1, -1)
+	if rng.randf() > _meet_p: return Vector2i(-1, -1)
+	if _bot_near(p.pos): return Vector2i(-1, -1)
+	var spot := Vector3.INF
+	var g := {}
+	# a pair already chatting, for a third
+	if rng.randf() < JOIN_P:
+		for og in groups:
+			if og.phase != "chat" or og.mem.size() != 2 or og.go != null or float(og.t) < 6.0: continue
+			var a: Dictionary = og.mem[0]; var b: Dictionary = og.mem[1]
+			if a.layer != p.layer: continue
+			var mid: Vector3 = (a.pos + b.pos) * 0.5
+			var dm := Vector2(mid.x - p.pos.x, mid.z - p.pos.z).length()
+			if dm < MEET_R.x or dm > MEET_R.y: continue
+			var ab: Vector3 = b.pos - a.pos; ab.y = 0
+			var side := Vector3(-ab.z, 0, ab.x).normalized()
+			if side.dot(p.pos - mid) < 0.0: side = -side
+			var s := _spot_ok(p, mid + side * GAP * 0.9, [a, b])
+			if s == Vector3.INF: continue
+			spot = s; g = og; break
+	if g.is_empty():
+		var best: Array = []
+		for q in c.people:
+			if is_same(q, p) or q.layer != p.layer or q.state != "react" or not ok_person(q): continue
+			if t < float(q.get("l495_cd", 0.0)) or float(q.t) < 0.6 or q.anim == "cower": continue
+			var d := Vector2(q.pos.x - p.pos.x, q.pos.z - p.pos.z).length()
+			if d < MEET_R.x or d > MEET_R.y: continue
+			if not (p.home as Rect2).grow(3.0).has_point(Vector2(q.pos.x, q.pos.z)): continue
+			best.append([d + rng.randf() * 4.0, q])
+		best.sort_custom(func(x, y): return x[0] < y[0])
+		for e in best.slice(0, 3):
+			var q: Dictionary = e[1]
+			var dir: Vector3 = p.pos - q.pos; dir.y = 0; dir = dir.normalized()
+			for ang in [0.0, 0.5, -0.5, 1.0, -1.0]:
+				var s := _spot_ok(p, q.pos + dir.rotated(Vector3.UP, ang) * GAP, [q])
+				if s != Vector3.INF: spot = s; break
+			if spot != Vector3.INF:
+				g = {mem = [q], go = null, spot = Vector3.ZERO, phase = "walk", t = 0.0, spk = 0, turn = 0.0, wait_t = 0.0, waved = false, laugh = 0.0}
+				q.l495 = g
+				q.t = maxf(float(q.t), WAIT_MAX + 4.0)        # stays put while they come over
+				groups.append(g)
+				break
+	if g.is_empty(): return Vector2i(-1, -1)
+	g.go = p; g.spot = spot; g.wait_t = 0.0; g.waved = false
+	if g.phase == "chat": stats.joins += 1
+	else: stats.meets += 1
+	p.l495 = g
+	var ly: Dictionary = c.layers[p.layer]
+	if debug: print("[life495] meet: %s goes to %s (%d there)" % [str(p.node.get_instance_id()), str(spot.snapped(Vector3.ONE * 0.1)), g.mem.size()])
+	return c._cell(ly, spot)
+
+## a place to stand at `at`: walkable, on the same floor, clear of colliders, nobody else there, off Vesk. INF if not.
+func _spot_ok(p: Dictionary, at: Vector3, with: Array) -> Vector3:
+	var ly: Dictionary = crowd.layers[p.layer]
+	var cell: Vector2i = crowd._cell(ly, at)
+	if crowd._walk_at(ly, cell) == 0: return Vector3.INF
+	at.y = crowd._floor_y(ly, at)
+	var w0: Dictionary = with[0]
+	if absf(at.y - float(w0.pos.y)) > 0.3: return Vector3.INF
+	# the stretch from them to it is floor too (no gap or rail between partners)
+	var mid: Vector3 = (at + w0.pos) * 0.5
+	if crowd._walk_at(ly, crowd._cell(ly, mid)) == 0: return Vector3.INF
+	var vp := _vesk()
+	if Vector2(at.x - vp.x, at.z - vp.z).length() < 1.5: return Vector3.INF
+	for o in crowd.people:
+		if is_same(o, p) or is_same(o, with[0]) or (with.size() > 1 and is_same(o, with[1])) or o.state == "gone": continue
+		if absf(float(o.pos.y) - at.y) < 1.5 and Vector2(o.pos.x - at.x, o.pos.z - at.z).length() < 0.85: return Vector3.INF
+	var space := get_viewport().get_world_3d().direct_space_state
+	var q := PhysicsShapeQueryParameters3D.new(); q.shape = _ball; q.collision_mask = 1
+	q.transform = Transform3D(Basis(), at + Vector3(0, 0.7, 0))
+	if not space.intersect_shape(q, 1).is_empty(): return Vector3.INF
+	return at
+
+## crowd._follow at the end of a path: the last stretch onto the spot, then join the chat. True when handled.
+static func arrive(c: Node, p: Dictionary) -> bool:
+	if inst == null or not p.has("l495"): return false
+	return inst._arrive(c, p)
+
+func _arrive(c: Node, p: Dictionary) -> bool:
+	var g: Dictionary = p.l495
+	if not is_same(g.go, p): return false
+	var to: Vector3 = (g.spot as Vector3) - p.pos; to.y = 0
+	if to.length() > 0.1 and not p.get("l495_last", false):
+		p.path = PackedVector3Array([g.spot]); p.pi = 0; p.l495_last = true
+		return true
+	p.erase("l495_last")
+	# still all there?
+	if g.mem.is_empty() or not _all_ok(g):
+		_leave(p); return false
+	g.go = null
+	g.mem.append(p)
+	for m in g.mem:
+		m.t = 999.0; m.react = "idle"
+	c._react(p, "wave" if not g.waved or g.mem.size() > 2 else "idle", 999.0)
+	p.l495_wave = 1.1
+	if g.phase != "chat":
+		g.phase = "chat"; g.t = rng.randf_range(CHAT_DUR.x, CHAT_DUR.y); g.spk = g.mem.size() - 1; g.turn = rng.randf_range(1.5, 3.0)
+		stats.chats += 1
+	else:
+		g.t = maxf(float(g.t), rng.randf_range(6.0, 10.0))
+	for m in g.mem:
+		var r = m.get("r107")
+		if r is Dictionary: r.chat = true
+	return true
+
+func _all_ok(g: Dictionary) -> bool:
+	for m in g.mem:
+		if not _member_ok(g, m): return false
+	return true
+
+## a member still with the group (not taken by a scare, a cheer, a push, a danger, the panic)
+func _member_ok(g: Dictionary, m: Dictionary) -> bool:
+	if not is_same(m.get("l495"), g) or m.state != "react" or m.flee_from != Vector3.ZERO or not _calm_p(m): return false
+	if float(m.t) < 100.0 and g.phase == "chat": return false        # someone else gave them a reaction of their own
+	if m.anim == "cower": return false
+	return true
+
+## out of whatever group they were in (crowd._go, or the group ending)
+func _leave(p: Dictionary) -> void:
+	p.erase("l495_last"); p.erase("l495_wave"); p.erase("l495s")
+	if not p.has("l495"): return
+	var g: Dictionary = p.l495
+	p.erase("l495")
+	var r = p.get("r107")
+	if r is Dictionary: r.chat = false
+	if is_same(g.go, p): g.go = null
+	for i in range(g.mem.size() - 1, -1, -1):
+		if is_same(g.mem[i], p): g.mem.remove_at(i)
+
+# ------------------------------------------------------------------ per frame
+func _process(dt: float) -> void:
+	if not ON: return
+	dt = minf(dt, 0.05)
+	var t0 := Time.get_ticks_usec() if cost else 0
+	t += dt
+	if crowd == null or not is_instance_valid(crowd):
+		crowd = U371.find_crowd(get_tree())
+		if crowd == null: return
+	if not crowd.ready_ or crowd.paused: return
+	var vp := _vesk()
+	for i in range(groups.size() - 1, -1, -1):
+		if _group(groups[i], dt, vp): groups.remove_at(i)
+	for i in range(greets.size() - 1, -1, -1):
+		if _greet_step(greets[i], dt): greets.remove_at(i)
+	for i in range(serves.size() - 1, -1, -1):
+		if _serve_step(serves[i], dt): serves.remove_at(i)
+	scan_t -= dt
+	if scan_t <= 0.0:
+		scan_t = 0.33
+		_scan(vp)
+	if cost:
+		_us += Time.get_ticks_usec() - t0; _fr += 1; _ct += dt
+		if _ct >= 10.0:
+			print("[life495] cost %.1f us a frame (%d frames) groups %d greets %d serves %d %s" % [float(_us) / maxi(_fr, 1), _fr, groups.size(), greets.size(), serves.size(), str(stats)])
+			_us = 0; _fr = 0; _ct = 0.0
+
+## one group's frame. True when it is over (removed).
+func _group(g: Dictionary, dt: float, vp: Vector3) -> bool:
+	# members taken by something else leave
+	for m in g.mem.duplicate():
+		if not _member_ok(g, m):
+			stats.broken += 1
+			_leave(m)
+			if m.state == "react" and float(m.t) > 100.0: m.t = rng.randf_range(0.2, 0.8)
+	var w = g.go
+	if w != null:
+		var wd: Dictionary = w
+		if not is_same(wd.get("l495"), g) or wd.state != "walk" or wd.flee_from != Vector3.ZERO or not _calm_p(wd):
+			_leave(wd); w = null
+	if g.mem.is_empty() or (g.mem.size() == 1 and w == null and g.phase == "chat"):
+		_end(g); return true
+	var danger := _bot_near(g.mem[0].pos)
+	if g.phase == "walk":
+		g.wait_t += dt
+		if w == null or g.wait_t > WAIT_MAX or danger:
+			stats.gaveup += 1
+			if w != null: _leave(w); crowd._react(w, "look", rng.randf_range(0.5, 1.2))
+			_end(g); return true
+		# the one waited for turns to them and waves as they come up
+		var a: Dictionary = g.mem[0]
+		var dv: Vector3 = w.pos - a.pos; dv.y = 0
+		if dv.length() < 7.0: _turn(a, dv, dt, 4.0)
+		if dv.length() < 3.4 and not g.waved:
+			g.waved = true; crowd._play(a, "wave"); a.l495_wave = 1.3
+		_waves(g, dt)
+		return false
+	# chat (a third may be walking up)
+	if danger:
+		_end(g); return true
+	if w != null:
+		g.wait_t += dt
+		if g.wait_t > WAIT_MAX: _leave(w); crowd._react(w, "look", 1.0); stats.gaveup += 1
+	g.t -= dt
+	g.age = float(g.get("age", 0.0)) + dt
+	var mem: Array = g.mem
+	var n := mem.size()
+	var cen := Vector3.ZERO
+	for m in mem: cen += m.pos
+	cen /= float(n)
+	# ---- turns
+	g.turn -= dt
+	var swap: bool = g.turn <= 0.0
+	if swap:
+		g.spk = (g.spk + 1 + (rng.randi() % (n - 1) if n > 2 else 0)) % n
+		g.turn = rng.randf_range(2.5, 6.0)
+		if rng.randf() < 0.12 and g.t > 2.0:
+			g.laugh = 0.9; stats.laughs += 1
+	if g.laugh > 0.0:
+		g.laugh -= dt
+	for i in n:
+		var m: Dictionary = mem[i]
+		var spk: bool = i == g.spk % n
+		var other: Dictionary = mem[g.spk % n] if not spk else mem[(i + 1) % n]
+		# face the one talking (a pair: each other; three: toward the middle, a little toward the speaker)
+		var to: Vector3 = (other.pos - m.pos) if n == 2 else ((cen - m.pos).normalized() * 0.6 + (other.pos - m.pos).normalized() * 0.4)
+		to.y = 0
+		_turn(m, to, dt, 3.0)
+		m.t = 999.0
+		# clips: stand and talk; a listener's little laugh now and then
+		if not m.has("l495_wave"):
+			var want := "idle"
+			if g.laugh > 0.0 and not spk and i == (g.spk + 1) % n: want = "hop"
+			if m.anim != want and not (m.anim == "hop" and g.laugh > 0.0): crowd._play(m, want, 0.3)
+		# heads, hands and nods through life107 (as talk399 does for the fixed pairs)
+		var r = m.get("r107")
+		if r is Dictionary:
+			r.chat = true
+			if not spk: r.gest_t = maxf(float(r.gest_t), 0.6)
+			if swap:
+				if spk:
+					if float(r.gest_t) > 1.2: r.gest_t = rng.randf_range(0.2, 1.0)
+					r.nod_t = maxf(float(r.nod_t), 3.0)
+				else:
+					r.nod_t = rng.randf_range(0.6, 1.8)
+			var near_v := Vector2(m.pos.x - vp.x, m.pos.z - vp.z).length() < 4.0
+			if not near_v:
+				var on: Node3D = other.node
+				r.gv = true; r.gn = true; r.gw = other.pos + Vector3(0, 1.3 * on.scale.y, 0)
+				if float(r.gt) <= 0.05: r.gt = rng.randf_range(1.0, 2.5)
+	_waves(g, dt)
+	if g.t <= 0.0:
+		_end(g, true); return true
+	return false
+
+## the short greeting / goodbye waves: back to standing when done
+func _waves(g: Dictionary, dt: float) -> void:
+	for m in g.mem:
+		if not m.has("l495_wave"): continue
+		m.l495_wave = float(m.l495_wave) - dt
+		if float(m.l495_wave) <= 0.0:
+			m.erase("l495_wave")
+			if m.anim == "wave": crowd._play(m, "idle", 0.35)
+
+## ease a person's facing toward dir (crowd's p.yaw, which life107 then shows eased)
+## (from its own last value: the crowd's react turn toward a Vesk within 9 m would otherwise pull against it every frame)
+func _turn(p: Dictionary, dir: Vector3, dt: float, rate: float) -> void:
+	if dir.length_squared() < 0.0004: return
+	var want := atan2(dir.x, dir.z)
+	var y0: float = float(p.get("l495_y", p.yaw)) if p.get("l495_yf", -1) == Engine.get_process_frames() - 1 else float(p.yaw)
+	p.yaw = lerp_angle(y0, want, 1.0 - exp(-rate * dt))
+	p.l495_y = p.yaw; p.l495_yf = Engine.get_process_frames()
+	(p.node as Node3D).rotation.y = p.yaw
+
+## the chat is over: a goodbye wave from one of them, then each goes their own way (staggered)
+func _end(g: Dictionary, bye := false) -> void:
+	if g.go != null: _leave(g.go)
+	var mem: Array = g.mem.duplicate()
+	var waver := rng.randi() % maxi(mem.size(), 1)
+	for i in mem.size():
+		var m: Dictionary = mem[i]
+		_leave(m)
+		m.l495_cd = t + rng.randf_range(COOL.x, COOL.y)
+		if m.state == "react":
+			if bye and i == waver:
+				crowd._react(m, "wave", rng.randf_range(1.0, 1.4))
+			else:
+				crowd._react(m, "idle" if bye else "look", rng.randf_range(0.3, 1.6) + (1.0 if bye else 0.0))
+	if bye: stats.ends += 1
+	g.mem.clear(); g.go = null
+
+# ------------------------------------------------------------------ greetings in passing, and serving at the counters
+func _scan(vp: Vector3) -> void:
+	var near: Array = []
+	var pos := PackedVector3Array()
+	var ppl: Array = crowd.people
+	var r2 := (ACT * 0.75) * (ACT * 0.75)
+	for p in ppl:
+		var pp: Vector3 = p.pos
+		if (pp.x - vp.x) * (pp.x - vp.x) + (pp.z - vp.z) * (pp.z - vp.z) > r2: continue
+		if p.state == "gone" or not p.active or p.flee_from != Vector3.ZERO or p.role == "evac" or not _calm_p(p): continue
+		near.append(p); pos.append(pp)
+	var nn := near.size()
+	if greets.size() < 4:
+		var lo := GREET_R.x * GREET_R.x; var hi := GREET_R.y * GREET_R.y
+		for i in nn:
+			var a: Dictionary = near[i]
+			if a.state != "walk" or t < float(a.get("l495_gc", 0.0)) or a.has("l495") or a.has("u371"): continue
+			var ap: Vector3 = pos[i]
+			var fx := sin(float(a.yaw)); var fz := cos(float(a.yaw))
+			for j in nn:
+				if j == i: continue
+				var bp: Vector3 = pos[j]
+				var dx := bp.x - ap.x; var dz := bp.z - ap.z
+				var d2 := dx * dx + dz * dz
+				if d2 < lo or d2 > hi or absf(bp.y - ap.y) > 1.0: continue
+				if fx * dx + fz * dz < 0.35 * sqrt(d2): continue
+				var b: Dictionary = near[j]
+				if b.layer != a.layer or b.has("l495") or b.has("sl") or t < float(b.get("l495_gc", 0.0)): continue
+				if b.state != "walk" and b.state != "react": continue
+				a.l495_gc = t + rng.randf_range(GREET_COOL.x, GREET_COOL.y)
+				b.l495_gc = t + rng.randf_range(GREET_COOL.x, GREET_COOL.y)
+				if rng.randf() > GREET_P: break
+				if _bot_near(ap): break
+				_greet(a, b)
+				break
+			if greets.size() >= 4: break
+	_serve_scan(vp)
+
+func _greet(a: Dictionary, b: Dictionary) -> void:
+	var gr := {a = a, b = b, t = rng.randf_range(1.2, 1.7), nod_a = 0.0, nod_b = 0.0, wave_b = false, prev_b = ""}
+	stats.greets += 1
+	var standing: bool = b.state == "react" and not b.get("u371_on", false) and not b.has("u371") and b.anim != "cower"
+	if standing and rng.randf() < GREET_MEET_P and ok_person(b) and t >= float(b.get("l495_cd", 0.0)) and t >= float(a.get("l495_cd", 0.0)) and float(b.t) > 0.6:
+		# the walker goes over for a chat (a MEET with this one)
+		var dir: Vector3 = a.pos - b.pos; dir.y = 0; dir = dir.normalized()
+		var spot := _spot_ok(a, b.pos + dir * GAP, [b])
+		if spot != Vector3.INF:
+			var g := {mem = [b], go = a, spot = spot, phase = "walk", t = 0.0, spk = 0, turn = 0.0, wait_t = 0.0, waved = true, laugh = 0.0}
+			b.l495 = g; a.l495 = g; b.t = maxf(float(b.t), WAIT_MAX + 4.0)
+			groups.append(g)
+			var ly: Dictionary = crowd.layers[a.layer]
+			a.dest = crowd._cell(ly, spot); a.want_path = true
+			stats.greet_meets += 1; stats.meets += 1
+	if standing:
+		gr.wave_b = true; gr.prev_b = String(b.anim)
+		crowd._play(b, "wave")
+	else:
+		gr.nod_b = 1.0
+	gr.nod_a = 1.0
+	for e in [[a, b], [b, a]]:
+		var r = e[0].get("r107")
+		if r is Dictionary:
+			var on: Node3D = e[1].node
+			r.gv = true; r.gn = true; r.gw = (e[1].pos as Vector3) + Vector3(0, 1.3 * on.scale.y, 0); r.gt = gr.t
+	greets.append(gr)
+
+## true when over
+func _greet_step(gr: Dictionary, dt: float) -> bool:
+	gr.t -= dt
+	var a: Dictionary = gr.a; var b: Dictionary = gr.b
+	for e in [[a, b], [b, a]]:
+		var r = e[0].get("r107")
+		if r is Dictionary and float(r.gt) > 0.0 and r.gv:
+			r.gw = (e[1].pos as Vector3) + Vector3(0, 1.3 * (e[1].node as Node3D).scale.y, 0)
+	if gr.wave_b and b.state == "react" and not b.has("l495"): _turn(b, a.pos - b.pos, dt, 3.0)
+	if gr.t <= 0.0:
+		if gr.wave_b and b.anim == "wave" and b.state == "react" and not b.has("l495"): crowd._play(b, gr.prev_b if gr.prev_b != "" and gr.prev_b != "wave" else "idle", 0.35)
+		return true
+	return false
+
+## a nod of a walker in a greeting (life495_post.gd, after life107 wrote the pose layer)
+func nods() -> Array: return greets
+
+var _stalls: Array = []          # use371's stall spot indices
+var _stalls_of: Node = null
+func _serve_scan(vp: Vector3) -> void:
+	var v227: Node = Game.level.get_node_or_null("Vend227") if Game.level else null
+	var u: Node = U371.inst
+	if v227 == null or u == null or not u.ready_: return
+	if not is_same(_stalls_of, u):
+		_stalls_of = u; _stalls = []
+		for i in u.spots.size(): if u.spots[i].kind == "stall": _stalls.append(i)
+	for v in v227.vendors:
+		if not is_instance_valid(v.n) or not v.work or v.get("l495") != null: continue
+		if t < float(v.get("l495_cd", 0.0)) or v.st == "wave" or v.st == "call": continue
+		var at: Vector3 = (v.n as Node3D).global_position
+		if at.distance_to(vp) > ACT: continue
+		for i in _stalls:
+			var s: Dictionary = u.spots[i]
+			if s.who == null: continue
+			var p: Dictionary = s.who
+			if not p.get("u371_on", false) or p.state != "react" or p.has("l495s") or p.has("sl") or p.get("l495_sv", -1.0) > t: continue
+			if (p.pos as Vector3).distance_to(at) > SERVE_R or absf(p.pos.y - at.y) > 0.8: continue
+			if _bot_near(at): break
+			v.l495 = true; v.l495_cd = t + rng.randf_range(SERVE_COOL.x, SERVE_COOL.y)
+			p.l495s = true; p.l495_sv = t + 40.0
+			serves.append({v = v, p = p, t = 0.0, v227 = v227, done = false})
+			stats.serves += 1
+			if debug: print("[life495] serve at %s" % str(at.snapped(Vector3.ONE * 0.1)))
+			break
+
+## vend227._step hook: a vendor serving someone runs this instead of its own loop. True when handled.
+static func vend(v227: Node, v: Dictionary, dt: float) -> bool:
+	if inst == null or v.get("l495") == null: return false
+	for s in inst.serves:
+		if is_same(s.v, v): return inst._vend(v227, s, dt)
+	v.erase("l495")
+	return false
+
+const SERVE_T := [1.0, 2.6, 3.4, 4.6]     # turn to them | hand over (carry) | a nod | a wave as they go
+
+func _vend(v227: Node, s: Dictionary, dt: float) -> bool:
+	var v: Dictionary = s.v; var p: Dictionary = s.p
+	var at: Vector3 = (v.n as Node3D).global_position
+	var to: Vector3 = p.pos - at
+	var ft := float(s.t)
+	v.face = clampf(angle_difference(float(v.yaw_w), atan2(to.x, to.z)), -1.3, 1.3) * minf(ft / 0.6, 1.0)
+	v.x_to = clampf((to).dot(Vector3(cos(float(v.yaw0)), 0, -sin(float(v.yaw0)))), -0.4, 0.4)
+	if ft < SERVE_T[0]: v.clip = "look"
+	elif ft < SERVE_T[1]: v.clip = "carry"
+	elif ft < SERVE_T[2]: v.clip = "idle"
+	else: v.clip = "wave"
+	v227._offset(v, dt)
+	v227._apply(v, dt)
+	return true
+
+func _serve_step(s: Dictionary, dt: float) -> bool:
+	s.t = float(s.t) + dt
+	var p: Dictionary = s.p; var v: Dictionary = s.v
+	var ok: bool = is_instance_valid(v.n) and v.work and p.state == "react" and p.get("u371_on", false) and p.flee_from == Vector3.ZERO
+	var ft := float(s.t)
+	if ok:
+		p.u371_t = maxf(float(p.get("u371_t", 0.0)), 0.6)      # use371's own browse clips wait
+		# the customer: looks at the vendor, reaches over as it is handed over, nods, then heads off a moment later
+		var r = p.get("r107")
+		if r is Dictionary:
+			r.gv = true; r.gn = true; r.gw = (v.n as Node3D).global_position + Vector3(0, 1.3, 0); r.gt = maxf(float(r.gt), 0.3)
+		if ft >= SERVE_T[0] + 0.15 and ft < SERVE_T[1]:
+			if p.anim != "carry": crowd._play(p, "carry", 0.25)
+		elif ft >= SERVE_T[1] and p.anim == "carry": crowd._play(p, "idle", 0.3)
+		if ft >= SERVE_T[1] and not s.done:
+			s.done = true; s.nod = 1.0
+			p.t = minf(float(p.t), (SERVE_T[3] - SERVE_T[1]) + rng.randf_range(0.2, 1.0))
+	if not ok or ft >= SERVE_T[3]:
+		v.erase("l495")
+		p.erase("l495s")
+		if ok and p.anim == "carry": crowd._play(p, "idle", 0.3)
+		return true
+	return false

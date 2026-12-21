@@ -392,6 +392,7 @@ func _go(p: Dictionary, run := true) -> void:
 		else:
 			to = _random_cell(ly, crowd_spot)
 	if to.x < 0: to = U371.go(self, p)      # use371: sometimes a free spot by a prop (and any old spot is given back)
+	if to.x < 0: to = preload("res://scripts/level/life495/life495.gd").go(self, p)      # life495: sometimes over to someone for a chat
 	if to.x < 0:
 		var area: Rect2 = p.home
 		if p.flee_from != Vector3.ZERO:
@@ -577,6 +578,7 @@ func _step(p: Dictionary, dt: float, pp: Vector3) -> void:
 func _follow(p: Dictionary, dt: float) -> void:
 	if p.pi >= p.path.size():
 		if U371.arrive(self, p): return       # use371: onto the spot, then use the prop
+		if preload("res://scripts/level/life495/life495.gd").arrive(self, p): return       # life495: onto the spot, then chat
 		if p.role == "evac" and p.slot >= 0 and p.flee_from == Vector3.ZERO:
 			p.state = "queue"; p.t = rng.randf_range(0.5, 2.0)
 			if p.luggage: p.luggage.visible = false
