@@ -26,6 +26,7 @@ extends "res://scripts/enemy.gd"
 
 const SPEED := 4.4
 const F228 := preload("res://scripts/level/foes228/foes228.gd")
+const E495 := preload("res://scripts/level/eanim495/eanim495.gd")   # eanim495: drawn motion helpers
 const FUSE := 0.8
 const BLAST_R := 2.3
 const LAUNCH_SPEED := 19.0
@@ -84,7 +85,7 @@ func _ready() -> void:
 	if plated: _build_plates()
 	elif roll_variant() and cap:
 		apply_variant(Color(1.05, 0.74, 0.6), 1.08)
-		var ant := Node3D.new(); ant.position = Vector3(0.16, 1.0, -0.18); ant.rotation = Vector3(-0.35, 0, -0.3); cap.add_child(ant)
+		var ant := Node3D.new(); ant.name = "loose495"; ant.position = Vector3(0.16, 1.0, -0.18); ant.rotation = Vector3(-0.35, 0, -0.3); cap.add_child(ant)
 		add_prop(ant, cyl(0.045, 0.08), Color(0.17, 0.19, 0.22), Vector3(0, 0.0, 0), Vector3.ZERO, 0.7)
 		add_prop(ant, cyl(0.014, 0.42), Color(0.6, 0.62, 0.66), Vector3(0, 0.22, 0), Vector3.ZERO, 0.85)
 		add_prop(ant, cyl(0.014, 0.16), Color(0.6, 0.62, 0.66), Vector3(0.05, 0.47, 0), Vector3(0, 0, -0.7), 0.85)
@@ -256,7 +257,7 @@ func _physics_process(dt: float) -> void:
 			# a little shake and hop before it starts rolling
 			st_t -= dt
 			eye_open = lerpf(eye_open, 1.0, 1.0 - exp(-10.0 * dt))
-			if model: model.rotation.y = sin(t * 40.0) * 0.15
+			if model: model.rotation.y = sin(t * 40.0) * 0.15 * E495.wake_k(st_t, 0.45)
 			if st_t <= 0.0:
 				state = "chase"; velocity.y = 3.0; eye_open = 1.0; pop = 0.8
 				if plated: Game.combat_event.emit("plated_seen", global_position)
@@ -304,7 +305,7 @@ func _physics_process(dt: float) -> void:
 			for m in flash_mats: m.emission = Color(1, 0.2, 0.1); Game.glow(m, 3.0 if blink else 0.3)
 			if eye_mat: Game.glow(eye_mat, 14.0 if blink else 4.0)
 			if cap: cap.position.y = 0.55 + absf(sin(t * 30.0)) * 0.05
-			if model: model.scale = Vector3.ONE * (1.0 + (FUSE - fuse) * 0.45)
+			if model: model.scale = E495.fuse_scale(self, (FUSE - fuse) * 0.45)
 			if warn: warn.global_position = global_position + Vector3(0, 0.06, 0)
 			if fuse <= 0.0:
 				var hd := Vector2(to.x, to.z).length()
@@ -394,7 +395,7 @@ func _spin(dt: float) -> void:
 	tilt = lerpf(tilt, clampf(sp * 0.05, 0.0, 0.25), 1.0 - exp(-6.0 * dt))
 	if cap and state != "fuse":
 		cap.rotation.x = tilt
-		cap.position.y = 0.55 + absf(sin(t * sp * 2.2)) * 0.035 * minf(1.0, sp / 3.0)
+		cap.position.y = 0.55 + absf(sin(E495.bob(self, sp * 2.2, dt))) * 0.035 * minf(1.0, sp / 3.0)
 
 ## Return to Sender aims itself a little: if a bot or the boss is roughly where it was knocked, it flies at that.
 func _sender_aim(d: Vector3) -> Vector3:
