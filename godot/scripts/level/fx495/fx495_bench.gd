@@ -40,7 +40,7 @@ func _ready() -> void:
 	for s in ["res://scripts/systems/fx59.gd", "res://scripts/level/vfx255/vfx255.gd"]:
 		var n: Node = load(s).new(); add_child(n)
 	if OS.get_cmdline_user_args().has("--fx495-cost"): _cost.call_deferred()
-	else: _run.call_deferred()
+	elif not OS.get_cmdline_user_args().has("--fx496-cost"): _run.call_deferred()
 
 func _fire(kind: String) -> void:
 	var paint := StandardMaterial3D.new(); paint.albedo_color = Color(0.85, 0.6, 0.15); paint.roughness = 0.5; paint.metallic = 0.3

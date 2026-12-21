@@ -41,6 +41,7 @@ func _run() -> void:
 	_time("puff", func(): FX.puff(FAR))
 	_time("dust", func(): FX.dust(FAR))
 	_time("wisp", func(): FX.wisp(FAR))
+	_time("fx496", func(): preload("res://scripts/level/fx496/fx496.gd").prewarm(FAR))
 	_time("smoke_trail", func(): FX.smoke_trail(FAR))
 	_time("ring", func(): FX.ring(FAR, Color(1, 0.6, 0.3)))
 	_time("warn_ring", func(): FX.warn_ring(FAR, 3.0, 0.5))

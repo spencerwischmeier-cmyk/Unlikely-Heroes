@@ -4,6 +4,7 @@ extends RefCounted
 ## sparks (spark_n). See /mnt/project-files/manager/hitsurf381/report.md.
 const S204 := preload("res://scripts/level/step204/step204.gd")
 const I336 := preload("res://scripts/level/impactfx336/impactfx336.gd")
+const X496 := preload("res://scripts/level/fx496/fx496.gd")
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-hitsurf381")
 static var stats := { glass = 0, plain = 0, soft_sparks = 0, mark_glow = 0, mark_sign = 0, mark_curve = 0, mark_curve_half = 0, mark_moved = 0 }
 
@@ -214,12 +215,14 @@ const SOFT := ["foliage", "cloth", "grass", "glass"]
 
 ## combat's weapon-coloured spark spray after a world hit: one spark (the bolt's own flash stays) on soft things
 static func spark_n(n: int, pos: Vector3) -> int:
-	if not ON or _ls_f != Engine.get_physics_frames() or pos.distance_to(_ls_pos) > 0.01 or not (last_surf in SOFT): return n
+	if not ON or _ls_f != Engine.get_physics_frames() or pos.distance_to(_ls_pos) > 0.01: return n     # (a bot, not the world)
+	if not (last_surf in SOFT): return X496.spray(n, last_surf)   # fx496: just a touch, the surface throws its own
 	stats.soft_sparks += 1
 	return 1
 
 ## the answers hitsurf381 plays itself; false = impactfx336 / weapon_feel play theirs
 static func play(pos: Vector3, n: Vector3, s: String, kind: String) -> bool:
+	if X496.play(pos, n, s, kind): return true   # fx496: bits, dust and a mark per surface (PC)
 	if not ON: return false
 	var pel := kind == "pellet"
 	match s:
@@ -248,7 +251,10 @@ static func curve_err(space: PhysicsDirectSpaceState3D, p: Vector3, n: Vector3, 
 static func mark(col: Object, p: Vector3, n: Vector3, s: String, msz: float, space: PhysicsDirectSpaceState3D) -> float:
 	if msz <= 0.0: return msz
 	if not ON: _watch(col, p); return msz
-	if s == "glass": return 0.0
+	if s == "glass":
+		var cg := curve_err(space, p, n, msz)
+		if cg.x <= 0.04 and cg.y >= 0.9 and not (flags_at(p, n) & SIGN): X496.mark(col, p, n, s, msz)   # fx496: cracks, on a flat pane
+		return 0.0
 	var fl := flags_at(p, n)
 	if fl & GLOW: stats.mark_glow += 1; return 0.0
 	if fl & SIGN: stats.mark_sign += 1; return 0.0
@@ -258,6 +264,7 @@ static func mark(col: Object, p: Vector3, n: Vector3, s: String, msz: float, spa
 		var ce2 := curve_err(space, p, n, msz * 0.5)
 		if ce2.x > 0.04 or ce2.y < 0.9: stats.mark_curve += 1; return 0.0
 		stats.mark_curve_half += 1; msz *= 0.5
+	if X496.mark(col, p, n, s, msz): return 0.0   # fx496: this surface's own mark
 	_watch(col, p)
 	return msz
 
@@ -315,6 +322,7 @@ static func wrap_call(f: Callable, pos: Vector3, normal: Vector3, col: Object, w
 	var snd: Dictionary = Snd.last.duplicate()
 	var feel: Node = Game.combat.feel if Game.combat else null
 	var mi: int = feel.mark_i if feel else 0
+	var m6: int = X496.stats.marks
 	last_surf = ""
 	f.call()
 	var played: Array = []
@@ -322,6 +330,7 @@ static func wrap_call(f: Callable, pos: Vector3, normal: Vector3, col: Object, w
 		if float(Snd.last[k]) != float(snd.get(k, -99.0)): played.append(k)
 	var msz := 0.0
 	if feel and feel.mark_i != mi: msz = float(feel.marks[mi].size)
+	if X496.stats.marks != m6: msz = X496.last   # fx496: its own ring of marks
 	_pend.append({ pos = pos, n = normal, wpn = wpn, kind = kind, s = last_surf, snd = played, mark = msz, fx = [], tag = cur_tag,
 		col = (col as Node).name if col is Node else "-" })
 	_in = false
