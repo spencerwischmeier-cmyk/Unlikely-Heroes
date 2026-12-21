@@ -62,13 +62,15 @@ static func talk_due() -> bool:
 ## story.gd: true = don't begin zone z yet (the player is inside it)
 static func hold(z: Dictionary) -> bool:
 	if not on: return false
+	if preload("res://scripts/level/story495/story495.gd").hold_gate(z): return true   # story495: the OUTBOUND crates before the gate fight
 	var kind: String = z.get("kind", "")
 	if kind != "" and kind != "activate": return false   # (fights and crank / switch fights only: set pieces are rides)
 	if Game.input_locked: return false
 	var id := String(z.get("id", ""))
 	if _hold_z != id: _hold_z = id; _hold_t = now(); _hold_said = false
 	var waited := now() - _hold_t
-	if waited < HOLD_CAP and talk_due(): return true
+	var talk := talk_due()
+	if waited < HOLD_CAP and (talk or preload("res://scripts/level/story495/story495.gd").hold(z, talk)): return true   # story495: clear talk on its way, and a breath after it
 	if log_on and waited > 0.1 and not _hold_said: _hold_said = true; print("[s219] HOLD %s began after %.1f s%s" % [id, waited, " (cap)" if waited >= HOLD_CAP else ""])
 	return false
 

@@ -480,6 +480,7 @@ func _clear(z: Dictionary) -> void:
 		var ld := F411.clear_line_delay()     # fightbeat411: the clear line follows the clear sting
 		if ld > 0.0 and not (z.get("clear_lines", []) as Array).is_empty() and z.get("kind", "") == "":
 			var lines: Array = z.get("clear_lines", [])
+			preload("res://scripts/level/story495/story495.gd").clear_due(ld)   # story495: the next zone and the story beats wait for this talk
 			get_tree().create_timer(ld).timeout.connect(func(): for l in lines: Game.say(l))
 		else:
 			for l in z.get("clear_lines", []): Game.say(l)
