@@ -288,6 +288,9 @@ func _attempt(pl, c: Array, variant: String, jp: float, jy: float) -> Dictionary
 				var chest: Vector3 = pl.global_position + Vector3(0, 1.0, 0) + (pl.vis_off as Vector3)
 				if not cam.is_position_in_frustum(chest) or _ray(lens, chest, [pl.get_rid()]): r.unseen += 1
 			if ticks and watch > 0.0:
+				# (swing496) the body as drawn: animation, the vis_off ease, how far his facing is off his travel, the rope
+				var hvv := Vector2(pl.velocity.x, pl.velocity.z)
+				print("   [feel] t=%.3f sw=%d k=%.3f anim=%s visoff=%.2f face_off=%.0f vy=%.1f hv=%.1f rope=%s gr=%s" % [t, swings, pl.swing_t / 1.05 if pl.swing_hook else -1.0, str(pl.cur_anim), (pl.vis_off as Vector3).length(), rad_to_deg(angle_difference(float(pl.face_yaw), atan2(hvv.x, hvv.y))) if hvv.length() > 1.0 else 0.0, pl.velocity.y, hvv.length(), pl.rope.visible, pl.grounded])
 				var arm = Game.cam.get("arm")
 				print("   [tick] t=%.3f sw=%d k=%.3f mv=%.2f boomlen=%.2f spring=%.2f yaw=%.3f pitch=%.3f lens=%s piv=%s vesk=%s" % [t, swings, pl.swing_t / 1.05 if pl.swing_hook else -1.0, ((lens - prev_lens) - (_body(pl) - prev_pos)).length(), float(Game.cam.get("_boom_len")), float(arm.spring_length) if arm else -1.0, float(Game.cam.yaw), float(Game.cam.get("pitch")) if Game.cam.get("pitch") != null else 0.0, lens.snapped(Vector3.ONE * 0.01), _piv().snapped(Vector3.ONE * 0.01), pl.global_position.snapped(Vector3.ONE * 0.01)])
 			if watch > 0.0:
@@ -300,6 +303,10 @@ func _attempt(pl, c: Array, variant: String, jp: float, jy: float) -> Dictionary
 				watch -= dt
 			prev_lens = lens
 		prev_pos = _body(pl)
+		if still != "" and not still_after.is_empty() and swings >= 1 and pl.swing_hook == null and rel_t > 0.0 and pl.grounded and not shot.has("%s_land%d" % [variant, swings]):
+			shot["%s_land%d" % [variant, swings]] = true   # (swing496) the landing frame
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png("%s_%s_%s_s%d_land.png" % [still, only_case, variant, swings])
 		if still != "" and swings >= 1 and pl.swing_hook == null and rel_t > 0.0:
 			for sa in still_after:
 				var key2 := "%s_a%.2f_%d" % [variant, sa, swings]
@@ -310,7 +317,7 @@ func _attempt(pl, c: Array, variant: String, jp: float, jy: float) -> Dictionary
 		if path495 and swings == 0 and pl.swing_hook == null and Engine.get_physics_frames() % 4 == 0:
 			print("   [pre] t=%.2f pos=%s tgt=%d flat_h0=%.1f up_h0=%.1f near_ok=%s gr=%s" % [t, pl.global_position.snapped(Vector3.ONE * 0.01), L.hooks.find(pl.hook_target), Vector2(pl.global_position.x - h0.global_position.x, pl.global_position.z - h0.global_position.z).length(), h0.global_position.y - pl.global_position.y, near_ok, pl.grounded])
 		if path495 and swings >= 1 and pl.swing_hook == null and Engine.get_physics_frames() % 4 == 0:
-			print("   [path] t=%.2f pos=%s v=%s gr=%s h81=%s" % [t, pl.global_position.snapped(Vector3.ONE * 0.01), pl.velocity.snapped(Vector3.ONE * 0.01), pl.grounded, str(pl.h81.keys()) if pl.h81 is Dictionary else "-"])
+			print("   [path] t=%.2f pos=%s v=%s gr=%s h81=%s anim=%s visoff=%.2f" % [t, pl.global_position.snapped(Vector3.ONE * 0.01), pl.velocity.snapped(Vector3.ONE * 0.01), pl.grounded, str(pl.h81.keys()) if pl.h81 is Dictionary else "-", str(pl.cur_anim), (pl.vis_off as Vector3).length()])
 		if swings == 0 and t > 4.0 and not ever_target: break
 		if pl.global_position.y < fall_y: break
 		if swings >= 1 and pl.swing_hook == null and pl.grounded and t > rel_t + 0.3: break
