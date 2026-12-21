@@ -212,11 +212,20 @@ func _spot_ok(p: Dictionary, at: Vector3, with: Array) -> Vector3:
 	for o in crowd.people:
 		if is_same(o, p) or is_same(o, with[0]) or (with.size() > 1 and is_same(o, with[1])) or o.state == "gone": continue
 		if absf(float(o.pos.y) - at.y) < 1.5 and Vector2(o.pos.x - at.x, o.pos.z - at.z).length() < 0.85: return Vector3.INF
+	if not body_clear(at): return Vector3.INF
+	return at
+
+## a body standing at `at` touches no collider (knee and chest height, a little room round it)
+func body_clear(at: Vector3) -> bool:
 	var space := get_viewport().get_world_3d().direct_space_state
 	var q := PhysicsShapeQueryParameters3D.new(); q.shape = _ball; q.collision_mask = 1
-	q.transform = Transform3D(Basis(), at + Vector3(0, 0.7, 0))
-	if not space.intersect_shape(q, 1).is_empty(): return Vector3.INF
-	return at
+	for h in [0.45, 1.05]:
+		q.transform = Transform3D(Basis(), at + Vector3(0, h, 0))
+		for r in space.intersect_shape(q, 4):
+			var col: Object = r.collider
+			if col == null or col is Area3D or col is CharacterBody3D or col is RigidBody3D: continue
+			return false
+	return true
 
 ## crowd._follow at the end of a path: the last stretch onto the spot, then join the chat. True when handled.
 static func arrive(c: Node, p: Dictionary) -> bool:
@@ -266,7 +275,7 @@ func _member_ok(g: Dictionary, m: Dictionary) -> bool:
 
 ## out of whatever group they were in (crowd._go, or the group ending)
 func _leave(p: Dictionary) -> void:
-	p.erase("l495_last"); p.erase("l495_wave"); p.erase("l495s"); p.erase("l495_to")
+	p.erase("l495_last"); p.erase("l495_wave"); p.erase("l495s"); p.erase("l495_to"); p.erase("l495_ok")
 	if not p.has("l495"): return
 	var g: Dictionary = p.l495
 	p.erase("l495")
@@ -311,8 +320,10 @@ func _process(dt: float) -> void:
 ## one group's frame. True when it is over (removed).
 func _group(g: Dictionary, dt: float, vp: Vector3) -> bool:
 	# every frame only the facing eases (toward the aim worked out below); the rest runs at TICK
+	# (once turned, nobody else moves a standing person's facing unless Vesk is near: crowd._step turns them to him within 9 m)
+	var vn: bool = g.get("vnear", true)
 	for m in g.mem:
-		if m.has("l495_to"): _turn_y(m, float(m.l495_to), dt, 3.0 if g.phase == "chat" else 4.0)
+		if m.has("l495_to") and (vn or not m.get("l495_ok", false)): _turn_y(m, float(m.l495_to), dt, 3.0 if g.phase == "chat" else 4.0)
 	g.acc = float(g.get("acc", 0.0)) + dt
 	if g.acc < TICK: return false
 	dt = g.acc; g.acc = 0.0
@@ -329,6 +340,8 @@ func _group(g: Dictionary, dt: float, vp: Vector3) -> bool:
 			_leave(wd); w = null
 	if g.mem.is_empty() or (g.mem.size() == 1 and w == null and g.phase == "chat"):
 		_end(g); return true
+	var g0: Vector3 = g.mem[0].pos
+	g.vnear = Vector2(g0.x - vp.x, g0.z - vp.z).length() < 17.0      # (life134 turns people to watch a rail ride within 16 m)
 	var tb := Time.get_ticks_usec() if cost else 0
 	var danger := _bot_near(g.mem[0].pos)
 	if cost: _sec[4] += Time.get_ticks_usec() - tb
@@ -341,7 +354,7 @@ func _group(g: Dictionary, dt: float, vp: Vector3) -> bool:
 		# the one waited for turns to them and waves as they come up
 		var a: Dictionary = g.mem[0]
 		var dv: Vector3 = w.pos - a.pos; dv.y = 0
-		if dv.length() < 7.0: a.l495_to = atan2(dv.x, dv.z)
+		if dv.length() < 7.0: _aim(a, atan2(dv.x, dv.z))
 		if dv.length() < 3.4 and not g.waved:
 			g.waved = true; crowd._play(a, "wave"); a.l495_wave = 1.3
 		_waves(g, dt)
@@ -382,7 +395,7 @@ func _group(g: Dictionary, dt: float, vp: Vector3) -> bool:
 		var other: Dictionary = mem[g.spk % n] if not spk else mem[(i + 1) % n]
 		# face the one talking (a pair: each other; three: toward the middle, a little toward the speaker)
 		var to: Vector3 = (other.pos - m.pos) if n == 2 else ((cen - m.pos).normalized() * 0.6 + (other.pos - m.pos).normalized() * 0.4)
-		if to.x * to.x + to.z * to.z > 0.0004: m.l495_to = atan2(to.x, to.z)
+		if to.x * to.x + to.z * to.z > 0.0004: _aim(m, atan2(to.x, to.z))
 		m.t = 999.0
 		# clips: stand and talk; a listener's little laugh now and then
 		if not m.has("l495_wave"):
@@ -421,11 +434,16 @@ func _waves(g: Dictionary, dt: float) -> void:
 			if m.anim == "wave": crowd._play(m, "idle", 0.35)
 
 ## ease a person's facing toward dir (crowd's p.yaw, which life107 then shows eased)
+## a new facing aim (the per-frame easing starts again if it moved)
+func _aim(m: Dictionary, y: float) -> void:
+	if absf(angle_difference(float(m.get("l495_to", 1e3)), y)) > 0.01: m.l495_ok = false
+	m.l495_to = y
+
 ## ease a person's facing to a yaw (see _turn)
 func _turn_y(p: Dictionary, want: float, dt: float, rate: float) -> void:
 	var y0: float = float(p.get("l495_y", p.yaw)) if p.get("l495_yf", -1) == Engine.get_process_frames() - 1 else float(p.yaw)
 	if absf(angle_difference(y0, want)) < 0.01:
-		p.yaw = want
+		p.yaw = want; p.l495_ok = true
 	else:
 		p.yaw = lerp_angle(y0, want, 1.0 - exp(-rate * dt))
 	p.l495_y = p.yaw; p.l495_yf = Engine.get_process_frames()

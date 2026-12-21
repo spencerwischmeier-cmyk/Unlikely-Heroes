@@ -32,7 +32,7 @@ func _ready() -> void:
 		elif a.begins_with("--life495-secs="): secs = float(a.substr(15))
 		elif a.begins_with("--life495-tag="): tag = a.substr(14)
 		elif a.begins_with("--life495-tour="): tour = Array(a.substr(15).split(","))
-	rows.append("tag\tspot\tarea\tsamples\t" + "\t".join(CLASSES) + "\tsocial_share\tmeets\tgreets\tserves\tjoins")
+	rows.append("tag\tspot\tarea\tsamples\t" + "\t".join(CLASSES) + "\tsocial_share\tmeets\tgreets\tserves\tjoins\tl495_n\tl495_clip\tall_n\tall_clip")
 	_run.call_deferred()
 
 func _wait(s: float) -> bool:
@@ -88,6 +88,7 @@ func _row(sp: String, area: String, c: Dictionary, ev: Array) -> void:
 	for k in CLASSES: cols.append(str(int(c.get(k, 0))))
 	cols.append("%.3f" % (float(c.get("social", 0)) / maxf(n, 1)))
 	for e in ev: cols.append(str(e))
+	for k in ["l495_n", "l495_clip", "all_n", "all_clip"]: cols.append(str(int(c.get(k, 0))))
 	rows.append("\t".join(cols))
 
 func _write() -> void:
@@ -106,6 +107,12 @@ func _sample(by: Dictionary, pp: Vector3, lib) -> void:
 			if p.state == "gone" or not is_instance_valid(p.node) or not (p.node as Node3D).visible: continue
 			if (p.pos as Vector3).distance_to(pp) > R: continue
 			_add(by, _area(lib, p.pos), classify(p, l5))
+			_add(by, _area(lib, p.pos), "all_n")
+			if _clips(p): _add(by, _area(lib, p.pos), "all_clip")
+			# life495's people (chatting, greeting, served, carrying): a knee and a chest ball against the level's colliders
+			if l5 != null and (l5.social(p) or l5.working(p)):
+				_add(by, _area(lib, p.pos), "l495_n")
+				if _clips(p): _add(by, _area(lib, p.pos), "l495_clip")
 	var chat := {}
 	for c in TLOG.chatters(get_tree()): chat[(c[0] as Node).get_instance_id()] = true
 	for n in get_tree().get_nodes_in_group("ambient_citizens"):
@@ -128,6 +135,20 @@ func _sample(by: Dictionary, pp: Vector3, lib) -> void:
 			if not k in ["kids", "sweep", "fisher"]: continue
 			if (g.at as Vector3).distance_to(pp) > R: continue
 			_add(by, _area(lib, g.at), "work")
+
+var _ball := SphereShape3D.new()
+func _clips(p: Dictionary) -> bool:
+	_ball.radius = 0.2
+	var space := (p.node as Node3D).get_world_3d().direct_space_state
+	var q := PhysicsShapeQueryParameters3D.new(); q.shape = _ball; q.collision_mask = 1
+	var sc: float = (p.node as Node3D).scale.y
+	for h in [0.45, 1.05]:
+		q.transform = Transform3D(Basis(), (p.pos as Vector3) + Vector3(0, h * sc, 0))
+		for r in space.intersect_shape(q, 4):
+			var col: Object = r.collider
+			if col == null or col == Game.player or col is Area3D or col is CharacterBody3D or col is RigidBody3D: continue
+			return true
+	return false
 
 func _vend_state(n: Node) -> String:
 	var v227: Node = Game.level.get_node_or_null("Vend227")

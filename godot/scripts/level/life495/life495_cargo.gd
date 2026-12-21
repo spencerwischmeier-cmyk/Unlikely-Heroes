@@ -214,6 +214,7 @@ func _stand_by(c: Dictionary, from: Vector3) -> Vector3:
 		var cl: Vector2i = crowd._cell(ly, s)
 		if crowd._walk_at(ly, cl) == 0: continue
 		s.y = crowd._floor_y(ly, s)
+		if not l5.body_clear(s): continue
 		return s
 	return Vector3.INF
 
