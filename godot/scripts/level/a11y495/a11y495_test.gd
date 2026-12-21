@@ -3,7 +3,6 @@ extends Node
 ## trigger events through Input, HOLD then TOGGLE, and the rebind wording. Prints PASS / FAIL lines, then quits.
 const Hold := preload("res://scripts/level/a11y495/a11y495_hold.gd")
 const PCS := preload("res://scripts/pc_settings.gd")
-const HintDev := preload("res://scripts/level/hint_devices.gd")
 const F265 := preload("res://scripts/level/flake265/flake265.gd")
 var fails := 0
 var H: Node
@@ -136,14 +135,8 @@ func _run() -> void:
 	# back to HOLD
 	for r in ["hold_fire", "hold_aim", "hold_wheel", "hold_jump"]: setm(r, 0)
 	await tap(kf); check("back on HOLD: fire ends on release", not Input.is_action_pressed("fire"))
-	# rebinding rewords signs, hints and the shop
-	var w: Node = Game.level.find_child("HintDevices", true, false)
-	var lab: Array = []
-	if w: lab = w.labels.filter(func(e): return is_instance_valid(e[0]) and String(e[1].get("kb", "")).contains("SPACE"))
-	PCS.bind("jump", 0, "k:%d" % KEY_K); PCS.bind("dash", 0, "k:%d" % KEY_L); await get_tree().create_timer(0.6).timeout
-	check("rebound jump: signs reword at once", not lab.is_empty() and (lab[0][0] as Label3D).text.begins_with("K:"), (lab[0][0] as Label3D).text if not lab.is_empty() else "no sign")
-	var dash: String = HintDev.pick({ kb = "LONG JUMP: DASH (SHIFT), THEN JUMP" }, "kb")
-	check("rebound dash: the long jump sign names it", dash.contains("DASH (L)"), dash)
+	# rebinding rewords the shop
+	PCS.bind("jump", 0, "k:%d" % KEY_K)
 	check("rebound jump: the shop's BUY key", preload("res://scripts/level/a11y495/a11y495.gd").keys(["jump"], "SPACE") == "K")
 	PCS.reset_keys()
 	print("[a11y495-test] %s, %d failed" % ["ALL PASS" if fails == 0 else "FAILED", fails])

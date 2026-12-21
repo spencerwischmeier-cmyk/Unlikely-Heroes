@@ -5,7 +5,7 @@ extends RefCounted
 ##                             square waves Game.glow's limiter only made smaller, on / off visibility blinks). Every tell keeps
 ##                             its colour, place and timing: it rises steadily or swells at SLOW rad/s instead of blinking.
 ##   HOLD / TOGGLE             a11y495_hold.gd: FIRE, AIM, WEAPON WHEEL and HOVER can each be a press instead of a hold.
-##   KEY REMAPPING             hint signs reword as soon as a key is rebound (hint_devices.gd), and the dash key in them too.
+##   KEY REMAPPING             the shop's CHOOSE / BUY hints name the keys as bound (hint signs are left as they are).
 ## Census: `--a11y495-log` (a11y495_probe.gd).
 
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-a11y495")
@@ -57,11 +57,6 @@ static func whiteout(a: float) -> float:
 	return a * 0.35 if calm() else a
 
 # ---------------------------------------------------------------- keys as bound
-## changes whenever a key or pad button is rebound (hint_devices.gd: reword the signs)
-static func binds_sig() -> int:
-	if not ON: return 0
-	return hash([preload("res://scripts/pc_settings.gd").keys, preload("res://scripts/pad.gd").pads])
-
 ## the names of these actions' keys, "/" between them, or `default` while none was rebound
 static func keys(rows: Array, default: String) -> String:
 	var P := preload("res://scripts/pc_settings.gd")
