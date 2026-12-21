@@ -584,7 +584,7 @@ static func traversal_cases(moves: Dictionary) -> Dictionary:
 		hooks_docks = [Vector3(90.4, 6.1, -36), -PI / 2, moves.hooks2, 3.0, Rect2(54, -40, 8, 12), true],
 		rail_balloon = [Vector3(56.2, 3.1, -33.6), -PI / 2 - 0.5, run, 3.0, Rect2(30, -54, 8, 12), true, 8.0],
 		# the long dish rail to the Crane Yard gate
-		rail_yard = [Vector3(20, 20.1, -48.5), PI, run, 0.0, Rect2(-18, -111, 36, 14), true, 10.0],
+		rail_yard = [Vector3(20, 20.1, -50.0), PI, run, 0.0, Rect2(-18, -111, 36, 14), true, 10.0],
 		# walk the freight approach through the checkpoint to the causeway
 		approach_walk = [Vector3(-6, 0.1, 8), PI, [[0.0, "move_forward", true], [9.6, "move_forward", false]], 0.0, Rect2(-10, -80, 8, 14), true, 12.0],
 	}
