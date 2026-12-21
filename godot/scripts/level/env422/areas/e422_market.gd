@@ -52,7 +52,7 @@ static func build(L, B, host: Node3D) -> void:
 					var kind: int = kinds[(j + (0 if s < 0 else 2)) % kinds.size()]
 					var ln := 0.8 if kind == 0 else (0.65 if kind == 1 else 0.6)
 					if wp.y - ln < t.origin.y + MIN_Y: continue
-					K4.goods(B, wp, kind, rng); hung += 1
+					preload("res://scripts/level/react495/react495.gd").goods(K4, B, wp, kind, rng, ln); hung += 1   # react495: they swing when hit
 			for sp in STALLS[prop][1]:
 				host.add_child(Air.stall_steam(t * (sp as Vector3), steam, false)); steam += 1
 			if STALLS[prop][2]:
