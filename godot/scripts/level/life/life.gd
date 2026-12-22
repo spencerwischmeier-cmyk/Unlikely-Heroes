@@ -197,7 +197,8 @@ func _build(g: Dictionary, calm: bool) -> void:
 	var k: String = d.k
 	var pos: Vector3 = d.at
 	var clear: float = {hoist = 5.0, chat = 1.6, vendor = 2.0, sweep = 1.6, ladder = 1.3, kids = 0.5, flag = 0.7}.get(k, 0.0)
-	if not d.get("fixed", false) and clear > 0.0 and k != "kids":
+	if k == "hoist" and X689.ON: pos = X689.PUT
+	elif not d.get("fixed", false) and clear > 0.0 and k != "kids":
 		pos = _find(d.at, clear)
 		if pos == Vector3.INF:
 			g.failed = true
@@ -409,6 +410,7 @@ func _t_fisher(p: Dictionary, dt: float) -> void:
 		else: _clip(f, _pick(["look", "idle"]))
 
 # --- cargo hoist: a yard crane that swings a crate from one pile to another (piles 4.2 m either side of the mast)
+const X689 := preload("res://scripts/level/hoist689/hoist689.gd")      # its shapes on PC, and where it stands
 const HOIST_T := 24.0
 func _b_hoist(g: Dictionary, d: Dictionary) -> void:
 	var mast := Props.hoist_mast(); g.root.add_child(mast)
@@ -423,12 +425,13 @@ func _b_hoist(g: Dictionary, d: Dictionary) -> void:
 	var sig := _person(g.root, d.get("sp", "frog")); sig.node.position = Vector3(0, 0, 3.0); sig.node.rotation.y = PI
 	g.p = {boom = boom, rope = rope, rope_n = rope_n, crate = crate, pile = pile, pile_b = pile_b, sig = sig, ph = randf_range(0, HOIST_T), last = -1}
 	_clip(sig, "idle")
+	X689.dress(mast, bm, g.p)
 
 func _crate() -> Node3D:
 	var n := Node3D.new()
 	var sc: PackedScene = load("res://models/kit/crate_small.glb") if ResourceLoader.exists("res://models/kit/crate_small.glb") else null
 	if sc:
-		var m: Node3D = sc.instantiate(); n.add_child(m); m.position.y = 0.52
+		var m: Node3D = sc.instantiate(); n.add_child(m); m.position.y = 0.52 if not X689.ON else 0.023      # the model stands on its origin: 0.52 left it in the air
 		for mi in m.find_children("*", "MeshInstance3D", true, false): (mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return n
 
@@ -461,6 +464,7 @@ func _t_hoist(g: Dictionary, p: Dictionary, dt: float) -> void:
 	var cr: Node3D = p.crate
 	cr.visible = carrying
 	cr.position = Vector3(0, -rl - 0.05, 0)
+	X689.hang(p, rl)
 	if step != p.last:
 		p.last = step
 		var at: Vector3 = (p.boom as Node3D).global_position
