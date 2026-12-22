@@ -105,6 +105,7 @@ static func _gate(L, B, e) -> void:
 		base.mesh = cm; base.material_override = JK.mat("dark"); base.position = Vector3(x, 6.3, 68.3); L.add_child(base)
 		var mi := MeshInstance3D.new(); mi.mesh = sm; mi.material_override = m; mi.position = Vector3(x, 6.6, 68.3)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; L.add_child(mi)
+		preload("res://scripts/level/lamp531/lamp531.gd").signal_light(mi, 0.28, base)   # lamp531
 
 # ---------------------------------------------------------------- a work lantern on the porch beam
 static func _lantern(L, e, life) -> void:

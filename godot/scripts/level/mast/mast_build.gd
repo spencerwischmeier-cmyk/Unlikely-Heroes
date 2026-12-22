@@ -199,8 +199,8 @@ static func lattice(parent: Node3D, c: Vector3, h0: float, h1: float, w0: float,
 
 static func beacon(fx: Node3D, parent: Node3D, pos: Vector3, r := 0.22, light := false, rate := 0.8, phase := 0.0, col := Color(1, 0.12, 0.08)) -> void:
 	var m := M.glow(col, 7.0)
-	cylm(parent, pos - Vector3(0, r * 0.9, 0), r * 0.7, r * 0.8, r * 0.6, mats.steel, 10)
-	sphere(parent, pos, r, m)
+	var foot := cylm(parent, pos - Vector3(0, r * 0.9, 0), r * 0.7, r * 0.8, r * 0.6, mats.steel, 10)
+	preload("res://scripts/level/lamp531/lamp531.gd").signal_light(sphere(parent, pos, r, m), r, foot)   # lamp531
 	var l: OmniLight3D = null
 	if light:
 		l = OmniLight3D.new(); l.light_color = col; l.omni_range = 10.0; l.light_energy = 2.0; l.position = pos

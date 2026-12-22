@@ -135,6 +135,7 @@ func flush() -> void:
 		for i in pts.size(): mm.set_instance_transform(i, Transform3D(Basis(), pts[i]))
 		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = m; mi.name = "MastSignalLamps%d" % ph
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.visibility_range_end = 260.0
+		preload("res://scripts/level/lamp531/lamp531.gd").signal_lights(mi, 0.17)   # lamp531
 		add_child(mi)
 
 func _process(dt: float) -> void:
