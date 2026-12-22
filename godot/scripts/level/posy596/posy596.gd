@@ -21,6 +21,7 @@ static func shape(path: String, old: Mesh) -> Mesh:
 				"kit/planter": _planter(s)
 				_: _flowerbox(s, key.ends_with("a"))
 			_made[key] = s.mesh(old)
+			preload("res://scripts/level/g638/g638.gd").petals(key, _made[key])      # matte petals
 			_shadows(old, _made[key])
 		return _made[key]
 	return old
