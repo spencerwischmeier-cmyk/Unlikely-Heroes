@@ -227,5 +227,6 @@ static func shrub(v: int, main: Material, side: Material, xf: Array) -> ArrayMes
 	a.set_material(leafy(main, "shrub_%d" % main.get_instance_id()))
 	b.set_material(leafy(side, "shrub_%d" % side.get_instance_id()))
 	var m := a.commit(); b.commit(m)
+	if L603.ON: m = L603.shrub_far(m, [[true, false], [false]])      # o612: from where a leaf is a few pixels
 	_made[key] = m
 	return m

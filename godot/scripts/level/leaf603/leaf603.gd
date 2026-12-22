@@ -25,8 +25,24 @@ static func puff(big: bool) -> ArrayMesh:
 				for k: int in [0, 3, 2, 0, 4, 3]: far.append(at + k * 3 + 2)      # rim corner k is the last corner of its triangle
 				at += LIT
 	var arr := st.commit_to_arrays(); arr[Mesh.ARRAY_INDEX] = PackedInt32Array(range((arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()))
-	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], { FAR: far })
+	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], { FAR: far }); _far[big] = [far, arr[Mesh.ARRAY_INDEX].size()]
 	return m
+
+static var _far := {}      # big -> [the light version's corners, corners of the ball]
+
+## o612: a bush joined from balls loses their light versions; it gets them back. `balls`: the kinds in each surface, in order.
+static func shrub_far(m: ArrayMesh, balls: Array) -> ArrayMesh:
+	if not load("res://scripts/level/o612/o612.gd").on(): return m
+	var out := ArrayMesh.new()
+	for s in m.get_surface_count():
+		var a := m.surface_get_arrays(s); var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else PackedInt32Array(range(a[Mesh.ARRAY_VERTEX].size()))
+		var far := PackedInt32Array(); var at := 0
+		for big: bool in balls[s]:
+			for k: int in _far[big][0]: far.append(ix[at + k])
+			at += int(_far[big][1])
+		a[Mesh.ARRAY_INDEX] = ix
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], { FAR * 0.7: far }); out.surface_set_material(s, m.surface_get_material(s))
+	return out
 
 static func _core(st: SurfaceTool, r: float, seg: int, rings: int) -> void:
 	var at := func(i: int, j: int) -> Vector3:
