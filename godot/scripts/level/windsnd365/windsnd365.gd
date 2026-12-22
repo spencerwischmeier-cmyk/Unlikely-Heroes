@@ -100,22 +100,21 @@ func _exit_tree() -> void:
 func _scan() -> void:
 	# after the late passes have swapped their materials and wind225 has patched them (it does so at frame 90)
 	# (spike504: 12 s of this level, not of the launch: after a Continue it looked while the level was still being built
-	# and missed things)
-	const S504 := preload("res://scripts/level/spike504/spike504.gd")      # spike504: also, both searches a few ms a frame (--no-spike504)
-	var from := Engine.get_physics_frames() if S504.ON else 0
+	# and missed things; --no-spike504 = the old way)
+	var from := Engine.get_physics_frames() if preload("res://scripts/level/spike504/spike504.gd").ON else 0
 	while Engine.get_physics_frames() - from < 12 * Engine.physics_ticks_per_second:
 		if not await FL.frame(self, true): return
 	if L == null or not is_instance_valid(L): return
-	var got = null
-	if S504.ON:
-		got = await S504.search(self, L, ["AudioStreamPlayer3D", "GeometryInstance3D"])
-		if got == null: return
-	for a in (got[0] if S504.ON else L.find_children("*", "AudioStreamPlayer3D", true, false)): _fixed_check(a)
+	var au: Variant = await preload("res://scripts/level/load501/load501.gd").all(L, "AudioStreamPlayer3D", self)
+	if au == null: return
+	for a in au: if is_instance_valid(a): _fixed_check(a)
 	if preload("res://scripts/level/load498/load498.gd").ON and not await FL.frame(self): return
 	var cells := {}
 	var n := 0
+	var gis: Variant = await preload("res://scripts/level/load501/load501.gd").all(L, "GeometryInstance3D", self)
+	if gis == null: return
 	var ts := Time.get_ticks_usec()
-	for gi in (got[1] if S504.ON else L.find_children("*", "GeometryInstance3D", true, false)):
+	for gi in gis:
 		n += 1
 		if preload("res://scripts/level/load498/load498.gd").due(ts, n % 400 == 0):
 			if not await FL.frame(self): return

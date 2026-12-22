@@ -59,8 +59,9 @@ static var _level: Object = null
 
 static func index_slices(n: Node) -> void:
 	_grid.clear(); ready = false; _level = Game.level
-	var all: Array = []
-	_gather(Game.level, all)
+	var found: Variant = await preload("res://scripts/level/load501/load501.gd").walk(Game.level, _look, n)
+	if found == null: return
+	var all: Array = found
 	if preload("res://scripts/level/load498/load498.gd").ON and not await preload("res://scripts/level/flake265/flake265.gd").frame(n): return
 	var k := 0
 	var ts := Time.get_ticks_usec()
@@ -88,10 +89,9 @@ static func index_slices(n: Node) -> void:
 	ready = true
 	print("[impactfx336] index %d meshes, %d cells" % [all.size(), _grid.size()])
 
-static func _gather(n: Node, acc: Array) -> void:
-	if n.is_in_group("targets"): return
-	if n is MeshInstance3D and (n as MeshInstance3D).mesh: acc.append(n)
-	for c in n.get_children(): _gather(c, acc)
+static func _look(n: Node) -> int:
+	if n.is_in_group("targets"): return 0
+	return 2 if n is MeshInstance3D and (n as MeshInstance3D).mesh else 1
 
 static func at(p: Vector3) -> String:
 	if not ready or _level != Game.level: return ""

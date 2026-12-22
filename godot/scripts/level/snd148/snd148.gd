@@ -81,14 +81,11 @@ func _collect() -> void:
 	if not is_instance_valid(L): return
 	var cell := {}
 	const L498 := preload("res://scripts/level/load498/load498.gd")
-	const S504 := preload("res://scripts/level/spike504/spike504.gd")      # spike504: the search a few ms a frame (--no-spike504)
-	var got = null
-	if S504.ON:
-		got = await S504.search(self, L, ["Node3D"])
-		if got == null: return
-	var ts := Time.get_ticks_usec()
 	var found: Array = []
-	for n in (got[0] if S504.ON else L.find_children("*", "Node3D", true, false)):
+	var nodes: Variant = await preload("res://scripts/level/load501/load501.gd").all(L, "Node3D", self)
+	if nodes == null: return
+	var ts := Time.get_ticks_usec()
+	for n in nodes:
 		if L498.due(ts):
 			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 			ts = Time.get_ticks_usec()

@@ -20,6 +20,7 @@ const AE := preload("res://scripts/systems/ambient_emitters.gd")
 const Device := preload("res://scripts/device.gd")
 
 const R274 := preload("res://scripts/level/rest274/rest274.gd")
+const V495 := preload("res://scripts/level/vfix495/vfix495.gd")
 const NEAR_R := 30.0
 const RESPAWN := 30.0
 
@@ -156,7 +157,7 @@ func _wall_spot(p: Vector3, fy: float, front: float) -> Dictionary:
 		if absf(_floor(w + n * front, fy) - fy) > 0.25: continue     # a floor in front
 		var ctr := w + n * (front * 0.5 + 0.1) + Vector3(0, 2.4, 0)  # and open air where the cloth hangs
 		if not _free_box(ctr, Vector3(2.6, 0.9, front - 0.1), Basis(Vector3.UP, atan2(n.x, n.z))): continue
-		return { pos = w, n = n }
+		return { pos = w, n = n, gate = V495.on_gate(get_parent(), h.collider) }
 	return {}
 
 func _place(cl: Dictionary) -> void:
@@ -186,6 +187,8 @@ func _place(cl: Dictionary) -> void:
 						"awning": _make_awning(p, ws.n)
 						"chime": _make_chime(p, ws.n, it[1])
 						"bunting": _make_bunting(p, ws.n)
+					if ws.gate:   # vfix495: a gate's field sinks when it opens. Built first and then dropped, so the random draws (and every other piece) stay the same
+						(items.pop_back().h as Node).queue_free(); stats[kind] -= 1; stats.placed -= 1
 				here.append(p); ok = true; stats.placed += 1; break
 			if not ok: stats.skipped += 1
 
