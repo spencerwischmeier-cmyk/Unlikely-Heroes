@@ -58,7 +58,7 @@ static func _g(k: float) -> Color: return Color(k, k, k)
 static func _vc(m: Material) -> Material:
 	if not (m is StandardMaterial3D): return m
 	if not _mats.has(m):
-		var d: StandardMaterial3D = m.duplicate(); d.vertex_color_use_as_albedo = true; _mats[m] = d
+		var d: StandardMaterial3D = m.duplicate(); d.vertex_color_use_as_albedo = true; d.vertex_color_is_srgb = true; _mats[m] = d       # sRGB: Forward+ would read plain numbers as linear light and wash the shading out
 	return _mats[m]
 
 static func _put(mi: MeshInstance3D, m: Mesh) -> void:
@@ -476,6 +476,7 @@ static func _clank(s: Node) -> void:
 			var a := -PI * 0.5 + PI * k / 12.0; pr.append([maxf(cos(a), 0.0) * 0.08 if k > 0 and k < 12 else 0.0, sin(a) * 0.08, cos(a), sin(a), _g(1.0)])
 		B._lathe(pr, Transform3D.IDENTITY, 20); _hoop(0.079, 0.0, 0.012, 0.004, _g(0.75), Transform3D.IDENTITY, 20)
 		var mm: MultiMesh = s.balls.multimesh; mm.mesh = _end()
+		s.balls.material_override = s.balls.material_override.duplicate(); s.balls.material_override.vertex_color_is_srgb = true       # bright capsules, not pastel, on Forward+
 		var rng := RandomNumberGenerator.new(); rng.seed = 7
 		for i in mm.instance_count:
 			var x := mm.get_instance_transform(i); x.basis = Basis.from_euler(Vector3(rng.randf() * TAU, rng.randf() * TAU, 0)); mm.set_instance_transform(i, x)
