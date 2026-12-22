@@ -11,6 +11,7 @@ extends RefCounted
 
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-move495")
 
+const O637 := preload("res://scripts/level/o637/o637.gd")   # o637: one read per leg, the rest worked out
 const LOCO := { "run": 0.033, "m/walk": 0.267 }      # clip phase where the left foot lands (vesk_anim.gd PHASE)
 const STAND := ["idle", "land", "m/look", "m/breath", "m/hit"]
 const SWINGS := ["m/slash_r", "m/slash_l"]           # (the spinning finisher keeps its own legs)
@@ -79,6 +80,7 @@ func setup(player: CharacterBody3D) -> void:
 	for k in SRC:
 		if not p.anim.has_animation(SRC[k][0]): return
 		tab[k] = _sample(p.anim.get_animation(SRC[k][0]))
+		_ends(k)
 	ok = true
 
 ## the legs of a clip, sampled in skeleton space
@@ -106,6 +108,12 @@ func _sample(a: Animation) -> Array:
 			row.q.append((g[f.foot] as Transform3D).basis.get_rotation_quaternion())
 		out.append(row)
 	return out
+
+## o637: where each foot's stance starts and ends in a clip, one entry a foot
+func _ends(k: String) -> void:
+	for i in 2:
+		var row: Dictionary = tab[k][i]
+		row.s0 = _tab(row.toe, SRC[k][1 + i]); row.s1 = _tab(row.toe, SRC[k][1 + i] + SRC[k][3])
 
 func _fk(a: Animation, tr: Dictionary, b: int, t: float) -> Transform3D:
 	var l := skel.get_bone_rest(b)
@@ -262,7 +270,7 @@ func _stride(dt: float, speed: float, hv: Vector3, changed: bool, k_err: float) 
 			var c0: float = src[1 + i]; var cd: float = src[3]
 			var t := c0 + (cd * x / duty if x < duty else cd + (1.0 - cd) * (x - duty) / (1.0 - duty))
 			var v := _tab(row.toe, t)
-			var s0 := _tab(row.toe, c0); var s1 := _tab(row.toe, c0 + cd)
+			var s0: Vector3 = row.s0 if O637.ON else _tab(row.toe, c0); var s1: Vector3 = row.s1 if O637.ON else _tab(row.toe, c0 + cd)
 			# stretch front-to-back so the stance covers exactly the ground he covers; a share of the clip's overshoot stays
 			var z := 0.0
 			if x < duty: z = lerpf(0.5, -0.5, x / duty) * travel
@@ -333,6 +341,60 @@ func _stand(dt: float, changed: bool, clip_pos: Array[Vector3], clip_q: Array[Qu
 ## puts the toe joint on f.shown with the foot turned to f.shown_q; the heel comes up when the leg can't reach otherwise.
 ## `knee` (world) is the way the knee points; zero keeps the clip's.
 func _solve(f: Foot, xf: Transform3D, rot: Quaternion, org: Vector3, knee: Vector3) -> void:
+	if not O637.ON: _solve_old(f, xf, rot, org, knee); return
+	if not O637.CHECK: _solve_new(f, xf, rot, org, knee); return
+	var ids := [f.thigh, f.shin, f.foot]
+	var was := O637.locals(skel, ids)
+	_solve_old(f, xf, rot, org, knee)
+	var a := O637.joints(skel, ids + [f.toe])
+	O637.put(skel, ids, was)
+	_solve_new(f, xf, rot, org, knee)
+	O637.compare("leg", a, O637.joints(skel, ids + [f.toe]))
+
+## o637: _solve_old with the hip's and thigh's place read once; the shin and foot follow from the turns made here
+func _solve_new(f: Foot, xf: Transform3D, rot: Quaternion, org: Vector3, knee: Vector3) -> void:
+	var toe := xf.affine_inverse() * (org + f.shown)
+	var q := (rot.inverse() * f.shown_q).normalized()
+	var th := skel.get_bone_global_pose(f.thigh)
+	var hip := th.origin
+	var full := (f.l1 + f.l2) * 0.995
+	var ball := q * f.toe_local
+	var ankle := toe - ball
+	if hip.distance_to(ankle) > full:
+		var ax := ball.cross(Vector3.UP).normalized()       # pitch about the ball of the foot, heel up
+		var lo := 0.0; var hi := 0.9
+		for n in 6:
+			var mid := (lo + hi) * 0.5
+			if hip.distance_to(toe - Quaternion(ax, -mid) * ball) > full: lo = mid
+			else: hi = mid
+		q = (Quaternion(ax, -hi) * q).normalized()
+		ankle = toe - q * f.toe_local
+	var d := ankle - hip
+	var dist := d.length()
+	if dist > full:
+		stats.short = maxf(stats.short, (dist - full) * xf.basis.y.length())
+		d *= full / dist; dist = full
+	dist = maxf(dist, absf(f.l1 - f.l2) + 1.0)
+	var u := d.normalized()
+	var kn := rot.inverse() * knee if knee != Vector3.ZERO else skel.get_bone_global_pose(f.shin).origin - hip
+	kn -= u * kn.dot(u)
+	if kn.length() < 0.001: kn = Vector3.BACK - u * u.z
+	kn = kn.normalized()
+	if f.kw > 0.02:      # the knee swings round, it doesn't flip
+		var was := f.kn - u * f.kn.dot(u)
+		if was.length() > 1.0: kn = kn.rotated(u, kn.signed_angle_to(was.normalized(), u) * f.kw)
+	var c := clampf((f.l1 * f.l1 + dist * dist - f.l2 * f.l2) / (2.0 * f.l1 * dist), -1.0, 1.0)
+	var mid_p := hip + u * f.l1 * c + kn * f.l1 * sqrt(1.0 - c * c)
+	var tq := th.basis.get_rotation_quaternion()
+	var lq := skel.get_bone_pose_rotation(f.thigh)
+	var tn := (Quaternion((tq * Vector3.UP).normalized(), (mid_p - hip).normalized()) * tq).normalized()
+	var sq := tn * skel.get_bone_pose_rotation(f.shin)
+	var sn := (Quaternion((sq * Vector3.UP).normalized(), (hip + u * dist - mid_p).normalized()) * sq).normalized()
+	skel.set_bone_pose_rotation(f.thigh, (lq * tq.inverse() * tn).normalized())      # (lq * tq^-1 = the parent's turn, undone)
+	skel.set_bone_pose_rotation(f.shin, (tn.inverse() * sn).normalized())
+	skel.set_bone_pose_rotation(f.foot, (sn.inverse() * q).normalized())
+
+func _solve_old(f: Foot, xf: Transform3D, rot: Quaternion, org: Vector3, knee: Vector3) -> void:
 	var inv := xf.affine_inverse()
 	var toe := inv * (org + f.shown)
 	var q := (rot.inverse() * f.shown_q).normalized()

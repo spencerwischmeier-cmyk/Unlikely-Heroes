@@ -12,6 +12,8 @@ extends Node
 ##     clear line again, and the sprocket glints meanwhile (pickup261). Nothing is lost: wallet313 still returns anything that falls out.
 ##   - Collect sound: 60 sprockets in half a second started 60 sounds (the pool is 20 voices); combat.gd lets one start every 55 ms (the pitch
 ##     ladder and the HUD counter still count every one).
+const O611 := preload("res://scripts/level/o611/o611.gd")
+const O610 := preload("res://scripts/level/o610/o610.gd")
 const SWEEP_R := 0.85
 const D458 := preload("res://scripts/level/drop458/drop458.gd")   # drop458 (`--no-drop458`)
 const HOP_UP := 0.9
@@ -22,6 +24,7 @@ var _have_prev := false
 var _coll: Node = null
 var _coll_t := 0.0
 var _held_t := 0.0
+var _finds := O610.Near.new()
 var stats := { swept = 0, swept_items = 0, hops = 0, held = 0, freed = 0 }
 
 func _ready() -> void:
@@ -112,7 +115,18 @@ func _physics_process(dt: float) -> void:
 				if c.get_script() and String(c.get_script().resource_path).ends_with("systems/collectibles.gd"): _coll = c; break
 		return
 	if Game.input_locked: return
-	for i in range(_coll.items.size() - 1, -1, -1):
+	if O611.ON:      # o611: they lie still, and a step longer than 6 m is no sweep (above)
+		if _finds.stale(pp, _coll.items.size()):
+			for i in _coll.items.size(): if is_instance_valid(_coll.items[i].node): _finds.add(i, _coll.items[i].node.global_position, 12.0)
+		if O611.CHECK:
+			for i in _coll.items.size():
+				if not is_instance_valid(_coll.items[i].node): continue
+				var hit := seg_dist(prev, pp, _coll.items[i].node.global_position) < float(_coll.RADIUS)
+				if hit or i % 16 == 0: O610.count("finds", not hit or _finds.ids.has(i))
+		if _finds.ids.is_empty(): return
+	var todo: Array = range(_coll.items.size()) if not O611.ON else Array(_finds.ids)
+	todo.reverse()      # (from the end: a hit is taken out of the list)
+	for i in todo:
 		var it: Dictionary = _coll.items[i]
 		if not is_instance_valid(it.node): continue
 		if seg_dist(prev, pp, it.node.global_position) < float(_coll.RADIUS):

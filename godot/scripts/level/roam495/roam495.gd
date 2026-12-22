@@ -22,6 +22,7 @@ extends Node
 ## `--roam495-log` prints what it does. Probe: `--roam495-probe[=out]`.
 
 const A499 := preload("res://scripts/level/a11y499/a11y499.gd")   # a11y499: captions for the far speakers
+const S496 := preload("res://scripts/level/sound496/sound496.gd")   # sound496: sounds for these moments (`--no-sound496`)
 const Device := preload("res://scripts/device.gd")
 const V176 := preload("res://scripts/level/voice176/voice176.gd")
 const Jobs := preload("res://scripts/systems/side_jobs.gd")
@@ -302,12 +303,13 @@ func _found(items: Array) -> void:
 		if n == 0 and int(_area_left[i]) > 0 and not items.is_empty():
 			_log("area done: " + area_name(i))
 			Game.hud.toast("%s: ALL FOUND" % Menus.FIND_AREAS[i].name, "Nothing left to turn up here.", GREEN, 4.0, "star")
+			S496.cue("area_done")
 			if i == _area_of(Game.player.global_position): _cheer(AREA_IDS[i])
 		_area_left[i] = n
 	if items.is_empty() and not Game.data.collected.get(DONE_KEY, false): _finish_t = _t + 4.0     # after the last find's own card and chime
 
 func _cheer(area: String) -> void:
-	var l77: Node = Game.level.find_child("Life77", true, false) if Game.level else null
+	var l77: Node = preload("res://scripts/level/spike532/spike532.gd").named(Game.level, "Life77") if Game.level else null
 	if l77 and l77.has_method("celebrate"): l77.celebrate(area, 0.6)
 
 ## all of it
@@ -384,7 +386,7 @@ func _pa(dt: float) -> void:
 		var pp: Vector3 = Game.player.global_position
 		if bd > 40.0: at = pp + ((pn.pa_spots[0] as Vector3) - pp).normalized() * Vector3(25, 0, 25) + Vector3(0, 10, 0)
 		V176._world_t.erase("pa")
-	if at == Vector3.INF or _busy_job(): return
+	if at == Vector3.INF or _busy_job() or not preload("res://scripts/level/voice498/voice498.gd").pa_ok(): return   # voice498: not over a citizen, not in a fight
 	_pa_line = _line_due()
 	var path := "res://audio/voice/free_pa_%d.ogg" % _pa_line
 	if not ResourceLoader.exists(path) or not V176.world_ok("pa", _pa_secs(path)): return
@@ -434,7 +436,7 @@ func _ships() -> void:
 			_launches += 1
 			(s.glow as Node3D).visible = true
 			if turn:
-				s.home = true
+				s.home = true; s.s496 = false
 				stats.home += 1
 				var pad: Vector3 = s.p0
 				s.p0 = s.p2; s.p2 = pad
@@ -445,6 +447,7 @@ func _ships() -> void:
 				n.reset_physics_interpolation()
 		_u[i] = s.u
 		if not s.get("home", false): continue
+		S496.ship_home(_traffic, s)
 		if s.u < 1.0:
 			if s.u < 0.12: _grow(n, clampf(s.u / 0.08, 0.02, 1.0))
 		elif n.is_inside_tree():

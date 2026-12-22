@@ -9,9 +9,12 @@ const C509 := preload("res://scripts/level/cloth509/cloth509.gd")   # cloth509: 
 const Mat500 := preload("res://scripts/level/mat500/mat500.gd")
 const G503 := preload("res://scripts/level/goods503/goods503.gd")
 
+const B592 := preload("res://scripts/level/blossom592/blossom592.gd")
 static var root: Node3D
 static var _mats := {}
 const T541 := preload("res://scripts/level/tkit541/tkit541.gd")     # tkit541: smooth outlines on PC
+const G656 := preload("res://scripts/level/g656/g656.gd")     # g656: worn stone treads (PC)
+const R608 := preload("res://scripts/level/rock608/rock608.gd")     # rock608: laid sandstone on PC
 static var _meshes := {}
 static var _batches := {}
 
@@ -146,8 +149,8 @@ static func mat(n: String) -> Material:
 	if _mats.has(n): return _mats[n]
 	var m: Material = null
 	match n:
-		"rock": m = _rock_mat(Color(0.93, 0.7, 0.5), Color(0.62, 0.4, 0.3), 0.16)
-		"rock_dark": m = _rock_mat(Color(0.7, 0.5, 0.4), Color(0.38, 0.27, 0.25), 0.12)
+		"rock": m = R608.mat(Color(0.93, 0.7, 0.5), Color(0.62, 0.4, 0.3), "rock") if R608.ON else _rock_mat(Color(0.93, 0.7, 0.5), Color(0.62, 0.4, 0.3), 0.16)
+		"rock_dark": m = R608.mat(Color(0.7, 0.5, 0.4), Color(0.38, 0.27, 0.25), "rock_dark") if R608.ON else _rock_mat(Color(0.7, 0.5, 0.4), Color(0.38, 0.27, 0.25), 0.12)
 		"plaster": m = M.std(Color(0.96, 0.88, 0.74), 0.0, 0.85)
 		"wood": m = M.wood(Color(1.0, 0.95, 0.9))
 		"wood_dark": m = M.wood(Color(0.6, 0.48, 0.4))
@@ -220,8 +223,9 @@ void fragment() {
 	RIM = 0.2;
 }
 """
-	var m := ShaderMaterial.new(); m.shader = sh; m.set_shader_parameter("amp", amp)
 	sh.code = preload("res://scripts/level/true583/true583.gd").cloth(sh.code)      # the colours as written, on PC too
+	sh = preload("res://scripts/level/o618/once618.gd").of(sh.code, true)      # o618: one object, the shared wind from the start
+	var m := ShaderMaterial.new(); m.shader = sh; m.set_shader_parameter("amp", amp)
 	return m
 
 ## a see-through column of rising air: bright streaks scrolling up, fading out at the top and bottom
@@ -237,7 +241,8 @@ void fragment() {
 	ALBEDO = vec3(0.55, 0.95, 1.0) * (s * 0.9 + 0.12) * fade;
 }
 """
-	sh.code = preload("res://scripts/level/beam535/beam535.gd").soft(sh.code, 0.85)
+	sh.code = preload("res://scripts/level/beam535/beam535.gd").soft(sh.code, 0.85); sh.code = preload("res://scripts/level/g640/g640.gd").add(sh.code)
+	sh = preload("res://scripts/level/o618/once618.gd").of(sh.code)      # o618: one object a text
 	var m := ShaderMaterial.new(); m.shader = sh
 	return m
 
@@ -271,9 +276,9 @@ static func block(pos: Vector3, size: Vector3, m: String, collide := true, rot :
 static func post(pos: Vector3, h: float, r := 0.08, m := "brass") -> void:
 	add(cyl_mesh(8), mat(m), tf(pos + Vector3(0, h / 2, 0), Vector3(r * 2, h, r * 2)))
 
-static func rock(pos: Vector3, size: Vector3, yaw := 0.0, kind := -1, m := "rock") -> void:
+static func rock(pos: Vector3, size: Vector3, yaw := 0.0, kind := -1, m := "rock", in_face := false) -> void:
 	if kind < 0: kind = int(_hash3(pos) * 3.0) % 3
-	add(rock_mesh(kind), mat(m), tf(pos, size, Vector3(0, yaw, 0)))
+	add(R608.slab(rock_mesh(kind), kind) if in_face and R608.ON else rock_mesh(kind), mat(m), tf(pos, size, Vector3(0, yaw, 0)))
 
 ## a sandstone cliff face along a line: stacked, staggered slabs (strata) from y0 up to y1, `out` metres thick,
 ## pushed out from the line by `push` toward `side` (a unit vector on the ground plane)
@@ -291,7 +296,7 @@ static func cliff(a: Vector2, b: Vector2, y0: float, y1: float, side: Vector2, o
 			var u := (i + 0.5 + (_hash3(Vector3(i, y, li)) - 0.5) * 0.3) / n
 			var p := a.lerp(b, u) + side * (push + out * 0.5 * (0.6 + _hash3(Vector3(y, i, a.x)) * 0.5))
 			var w := len / n * (1.25 + _hash3(Vector3(i, li, 3)) * 0.3)
-			rock(Vector3(p.x, y + h / 2, p.y), Vector3(w, h * 1.15, out * (0.8 + _hash3(Vector3(li, i, 9)) * 0.5)), yaw + (_hash3(Vector3(i, li, y)) - 0.5) * 0.2)
+			rock(Vector3(p.x, y + h / 2, p.y), Vector3(w, h * 1.15, out * (0.8 + _hash3(Vector3(li, i, 9)) * 0.5)), yaw + (_hash3(Vector3(i, li, y)) - 0.5) * 0.2, -1, "rock", true)
 		y += h; li += 1
 
 ## an upside-down rocky mountain under a floating shelf: centre, radii on x/z, top height and depth
@@ -431,8 +436,10 @@ static func stairs(a: Vector3, b: Vector3, width: float, step_mat := "pave", sid
 		var top := a.y + d.y * (i + 0.5) / n
 		var h := top - (a.y - 0.4)
 		var c := a + fwd * run * u
-		add(box_mesh(), mat(step_mat), tf(Vector3(c.x, a.y - 0.4 + h / 2, c.z), Vector3(width, h, run / n + 0.02), Vector3(0, yaw, 0)))
+		var cut := G656.SLAB - 0.01 if G656.ON else 0.0      # g656 lays a worn tread on top
+		add(box_mesh(), mat(step_mat), tf(Vector3(c.x, a.y - 0.4 + (h - cut) / 2, c.z), Vector3(width, h - cut, run / n + 0.02), Vector3(0, yaw, 0)))
 		if h > 0.6: solid(Vector3(c.x, a.y - 0.4 + (h - 0.35) / 2, c.z), Vector3(width, h - 0.35, run / n + 0.02), Basis(Vector3.UP, yaw))
+		if G656.ON: G656.step(load("res://scripts/level/terrace/tkit.gd"), i, Vector3(c.x, top, c.z), width, run / n + 0.02, yaw, step_mat); continue
 		# brass nosing on each step
 		add(box_mesh(), mat("brass"), tf(Vector3(c.x, top + 0.01, c.z) - fwd * (run / n * 0.5 - 0.04), Vector3(width, 0.04, 0.08), Vector3(0, yaw, 0)), false)
 	ramp(a, b, width)
@@ -619,13 +626,16 @@ static func goods_heap(pos: Vector3, yaw := 0.0, s := 1.0) -> void:
 
 ## a potted tree with a puffy canopy (blossom or green)
 static func tree(pos: Vector3, h := 3.0, kind := "leaf") -> void:
-	add(cyl_mesh(10), mat("pot"), tf(pos + Vector3(0, 0.35, 0), Vector3(1.0, 0.7, 1.0)))
-	add(cyl_mesh(6), mat("wood_dark"), tf(pos + Vector3(0, 0.7 + h * 0.3, 0), Vector3(0.18, h * 0.6, 0.18)), false)
+	if not B592.stand(load("res://scripts/level/terrace/tkit.gd"), pos, h):      # blossom592: turned pot, forked trunk (PC)
+		add(cyl_mesh(10), mat("pot"), tf(pos + Vector3(0, 0.35, 0), Vector3(1.0, 0.7, 1.0)))
+		add(cyl_mesh(6), mat("wood_dark"), tf(pos + Vector3(0, 0.7 + h * 0.3, 0), Vector3(0.18, h * 0.6, 0.18)), false)
 	for i in 5:
 		var a := i * TAU / 5 + pos.x
 		var r := 0.5 + _hash3(Vector3(i, pos.x, pos.z)) * 0.4
-		add(sphere_mesh(), mat(kind if i % 2 == 0 else ("leaf" if kind == "blossom" else "leaf_dark")), tf(pos + Vector3(cos(a) * 0.55, 0.6 + h * 0.6 + (i % 2) * 0.3, sin(a) * 0.55), Vector3.ONE * r * 1.5), true)
-	add(sphere_mesh(), mat(kind), tf(pos + Vector3(0, 0.9 + h * 0.65, 0), Vector3.ONE * 1.3))
+		var k: String = kind if i % 2 == 0 else ("leaf" if kind == "blossom" else "leaf_dark"); var b := B592.ball(sphere_mesh(), mat(k), k)
+		add(b[0], b[1], tf(pos + Vector3(cos(a) * 0.55, 0.6 + h * 0.6 + (i % 2) * 0.3, sin(a) * 0.55), Vector3.ONE * r * 1.5), true)
+	var top := B592.ball(sphere_mesh(), mat(kind), kind)
+	add(top[0], top[1], tf(pos + Vector3(0, 0.9 + h * 0.65, 0), Vector3.ONE * 1.3))
 	solid(pos + Vector3(0, 0.5, 0), Vector3(0.9, 1.0, 0.9))
 
 ## a tall mast with a pennant on top (for ropes, sails and lantern strings)

@@ -4,12 +4,15 @@ extends RefCounted
 ##   - the gantry: knee braces, ladders, hazard feet, a festoon of bulbs under each girder and across the back
 ##   - glossy puddles, a dashed fight ring and exit chevrons on the floor, roof work lamps, two cool/warm lights
 
+const G633 := preload("res://scripts/level/g633/g633.gd")
 const Kit := preload("res://scripts/level/yard/look52_kit.gd")
 const AL := preload("res://scripts/level/yard/arena_look.gd")
 const K := preload("res://scripts/level/yard/yard_kit.gd")
 
 const BANDS := [Color(0.93, 0.9, 0.82), Color(0.9, 0.62, 0.15), Color(0.17, 0.22, 0.34), Color(0.78, 0.3, 0.2), Color(0.25, 0.5, 0.5)]
 const CARGO := [Color(0.52, 0.36, 0.2), Color(0.62, 0.52, 0.36), Color(0.28, 0.4, 0.5), Color(0.7, 0.28, 0.2), Color(0.45, 0.46, 0.4)]
+
+static var BAND594 := not OS.get_cmdline_user_args().has("--no-band594")
 
 static func build(L: Node3D, host: Node3D) -> int:
 	var R: Rect2 = L.islands.yard_row
@@ -57,21 +60,21 @@ static func _container(boxes: Array, idx: int, D, S) -> void:
 		band.a = 0.62
 		var shift := -open_sg * 0.7
 		var bk := "band|%s" % band.to_html()
-		D.add(bk, Kit.uquad(), Kit.decal_mat(bk, null, band), Kit.face_tf(fc + ldir * shift + Vector3(0, H * 0.5 - 0.55, 0), n, 4.6 - absf(open_sg) * 0.6, 0.26))
+		D.add(bk, Kit.uquad(), Kit.decal_mat(bk, null, band), Kit.face_tf(fc + ldir * _keep(shift, 4.6 - absf(open_sg) * 0.6) + Vector3(0, H * 0.5 - 0.55, 0), n, 4.6 - absf(open_sg) * 0.6, 0.26))
 		# faded logo
 		var kind := rng.randi() % 5
 		var u := rng.randf_range(-1.1, 1.1) + shift
 		var lw := rng.randf_range(1.6, 2.2)
 		var lkey := "logo%d|%s" % [kind, logo_col.to_html()]
-		D.add(lkey, Kit.uquad(), Kit.decal_mat(lkey, Kit.logo_tex(kind), logo_col), Kit.face_tf(fc + ldir * u + Vector3(0, 0.1, 0), n, lw, lw * 0.5, rng.randf_range(-0.012, 0.012)))
+		D.add(lkey, Kit.uquad(), Kit.decal_mat(lkey, Kit.logo_tex(kind), logo_col), Kit.face_tf(fc + ldir * _keep(u, lw) + Vector3(0, 0.1, 0), n, lw, lw * 0.5, rng.randf_range(-0.012, 0.012)))
 		# rust streaks from the top edge and corrosion up from the foot
 		for k in rng.randi_range(1, 3):
 			var v := rng.randi() % 3
 			var w := rng.randf_range(0.5, 1.3); var h := rng.randf_range(0.9, 1.7)
 			var su := rng.randf_range(-2.1, 2.1) + shift * 0.5
-			D.add("streak%d" % v, Kit.uquad(), Kit.decal_mat("streak%d" % v, Kit.streak_tex(v), Color.WHITE), Kit.face_tf(c + n * 1.218 + ldir * su + Vector3(0, H * 0.5 - h * 0.5, 0), n, w, h))
+			D.add("streak%d" % v, Kit.uquad(), Kit.decal_mat("streak%d" % v, Kit.streak_tex(v), Color.WHITE), Kit.face_tf(c + n * 1.218 + ldir * _keep(su, w) + Vector3(0, H * 0.5 - h * 0.5, 0), n, w, h))
 		var fw := rng.randf_range(1.6, 2.6)
-		D.add("streak1", Kit.uquad(), Kit.decal_mat("streak1", Kit.streak_tex(1), Color.WHITE), Kit.face_tf(c + n * 1.219 + ldir * rng.randf_range(-1.6, 1.6) + Vector3(0, -H * 0.5 + 0.3, 0), n, fw, 0.6, PI))
+		D.add("streak1", Kit.uquad(), Kit.decal_mat("streak1", Kit.streak_tex(1), Color.WHITE), Kit.face_tf(c + n * 1.219 + ldir * _keep(rng.randf_range(-1.6, 1.6), fw) + Vector3(0, -H * 0.5 + 0.3, 0), n, fw, 0.6, PI))
 	# end faces
 	for sg in ends:
 		var n: Vector3 = ldir * sg
@@ -95,11 +98,18 @@ static func _container(boxes: Array, idx: int, D, S) -> void:
 				var p: Vector3 = c + ldir * sg * (2.5 - 0.6) + sdir * ss * 1.255
 				S.add("leaf|%s" % dc.to_html(), Kit.ubox(), Kit.flat_mat("leaf|%s" % dc.to_html(), dc, 0.55, 0.15), Kit.tf(p, (ldir.abs() * 1.18 + sdir.abs() * 0.07 + Vector3(0, H - 0.1, 0))))
 				S.add("lockbar", Kit.ubox(), K.mat("steel"), Kit.tf(p + sdir * ss * 0.06 + ldir * sg * -0.45, (Vector3(0, H - 0.25, 0) + ldir.abs() * 0.05 + sdir.abs() * 0.05)))
-		else:
+		elif not (G633.ON and sg == (1.0 if long_x else -1.0)):   # g633: the container's own door end has its lock rods now
 			# closed door: two lock bars each side of the seam, a dark seam line
 			for bx in [-0.8, -0.45, 0.45, 0.8]:
 				S.add("lockbar", Kit.ubox(), K.mat("steel"), Kit.tf(fc + sdir * bx + n * 0.03, (Vector3(0, H - 0.3, 0) + ldir.abs() * 0.06 + sdir.abs() * 0.05)))
 			D.add("seam", Kit.uquad(), Kit.flat_mat("seam", Color(0.02, 0.02, 0.02, 0.7), 1.0, 0.0, true), Kit.face_tf(fc + n * 0.014, n, 0.05, H - 0.1))
+
+## band594 (`--no-band594`): where along a 5 m side a mark `wide` metres wide may sit without its end hanging in the air
+## (on a container with an open door the colour band, some logos and rust streaks stuck out up to 0.6 m past the corner).
+static func _keep(at: float, wide: float) -> float:
+	if not BAND594: return at
+	var room := maxf(0.0, 2.48 - wide * 0.5)
+	return clampf(at, -room, room)
 
 static func _others(boxes: Array, idx: int) -> Array:
 	var o := boxes.duplicate()
@@ -107,6 +117,7 @@ static func _others(boxes: Array, idx: int) -> Array:
 	return o
 
 # ------------------------------------------------------------------ the gantry over the Row
+const G635 := preload("res://scripts/level/g635/g635.gd")      # rolled braces, round rungs (PC)
 static func _gantry(off: Vector3, boxes: Array, S) -> void:
 	var hz := AL.steel_mat("hazard", true)
 	var yl := AL.steel_mat("yellow", true)
@@ -120,13 +131,13 @@ static func _gantry(off: Vector3, boxes: Array, S) -> void:
 			S.add("g_haz", Kit.ubox(), hz, Kit.tf(p + Vector3(0, 3.0, 0), Vector3(0.7, 0.4, 0.7)))
 			for s in [-1.0, 1.0]:
 				# knee braces to the girder (along the girder's z), and a pair across it
-				S.add("g_yel", Kit.ubox(), yl, Kit.beam_tf(p + Vector3(0, 7.6, 0), p + Vector3(0, 10.1, dirz * 2.6), 0.2))
+				if not G635.knee(S, p + Vector3(0, 7.6, 0), p + Vector3(0, 10.1, dirz * 2.6), 0.2): S.add("g_yel", Kit.ubox(), yl, Kit.beam_tf(p + Vector3(0, 7.6, 0), p + Vector3(0, 10.1, dirz * 2.6), 0.2))
 				if s > 0: continue
-				S.add("g_yel", Kit.ubox(), yl, Kit.beam_tf(p + Vector3(0, 8.4, 0), p + Vector3(inward * 1.5, 10.1, 0), 0.18))
+				if not G635.knee(S, p + Vector3(0, 8.4, 0), p + Vector3(inward * 1.5, 10.1, 0), 0.18): S.add("g_yel", Kit.ubox(), yl, Kit.beam_tf(p + Vector3(0, 8.4, 0), p + Vector3(inward * 1.5, 10.1, 0), 0.18))
 			# ladder on the inward face
 			var lf := p + Vector3(inward * 0.38, 0, 0)
 			for r in [-0.2, 0.2]: S.add("g_dark", Kit.ubox(), dk, Kit.tf(lf + Vector3(0, 5.2, r), Vector3(0.05, 9.4, 0.05)))
-			for k in 22: S.add("g_dark", Kit.ubox(), dk, Kit.tf(lf + Vector3(0, 1.0 + k * 0.4, 0), Vector3(0.05, 0.05, 0.4)))
+			for k in 22: if not G635.rung(S, lf + Vector3(0, 1.0 + k * 0.4, -0.2), lf + Vector3(0, 1.0 + k * 0.4, 0.2)): S.add("g_dark", Kit.ubox(), dk, Kit.tf(lf + Vector3(0, 1.0 + k * 0.4, 0), Vector3(0.05, 0.05, 0.4)))
 			# lamp cage near the top and a cable run down the post
 			S.add("g_dark", Kit.ubox(), dk, Kit.tf(p + Vector3(inward * 0.5, 8.9, 0.0), Vector3(0.45, 0.4, 0.5)))
 			S.add("glow_white", Kit.ubox(), K.mat("glow_white"), Kit.tf(p + Vector3(inward * 0.76, 8.9, 0.0), Vector3(0.06, 0.28, 0.36)))

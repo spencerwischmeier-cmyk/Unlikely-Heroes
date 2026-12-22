@@ -11,6 +11,7 @@ extends "res://scripts/level/pop493/pop493.gd"
 ##            fade in over SHOW s instead of appearing whole. Costs nothing between shows (visibility_changed)
 ##
 ## The fades use GeometryInstance3D.transparency (materials untouched). Forward+ only, like the rest of the pop passes.
+const O610 := preload("res://scripts/level/o610/o610.gd")
 const SHOW := 0.45
 const NEAR := 20.0
 const PARENTS := ["Life48", "Life70", "Life70Sky"]
@@ -120,6 +121,7 @@ func _see(ps: Array, k: float) -> void:
 		if is_instance_valid(g): (g as GeometryInstance3D).transparency = k
 
 func _run_ends() -> void:
+	if O610.ON: _run_ends2(); return
 	if is_instance_valid(_yard):
 		for ch in _yard.chains:
 			for h in ch.hooks:
@@ -131,6 +133,40 @@ func _run_ends() -> void:
 			if g.root == null or String(g.d.k) != "ferry" or not g.p.has("ship"): continue
 			var s: float = g.p.ph      # 16 s in, 30 s moored, 16 s out (life/life.gd _t_ferry)
 			_end(g.p.ship, smoothstep(0.0, 1.5, s) * (1.0 - smoothstep(60.5, 62.0, s)))
+
+## o610: the same, but a hook well inside its run sleeps until it could be near an end (26 s a run, yard/yard_life.gd: half the
+## time left, 2 s at most), and the ferries are picked out once
+var _hooks := []            # [hook, a, run's length, sleep]
+var _hooks_of := 0
+var _ferries := []
+var _ferries_n := -1
+func _run_ends2() -> void:
+	var dt := get_process_delta_time()
+	if is_instance_valid(_yard):
+		if _hooks_of != _yard.get_instance_id() or _hooks.is_empty():
+			_hooks_of = _yard.get_instance_id(); _hooks.clear()
+			for ch in _yard.chains:
+				for h in ch.hooks: _hooks.append([h, ch.a, (ch.a as Vector3).distance_to(ch.b), 0.0])
+		for e in _hooks:
+			if e[3] > 0.0:
+				e[3] -= dt
+				if e[3] > 0.0:
+					if O610.CHECK: O610.count("ends", _there(e) == 1.0)
+					continue
+			var u: float = (e[0].position as Vector3).distance_to(e[1]) / e[2]
+			_end(e[0], smoothstep(0.02, 0.07, u) * (1.0 - smoothstep(0.93, 0.98, u)))
+			if u > 0.08 and u < 0.92: e[3] = minf((0.93 - u) * 13.0, 2.0)
+	if is_instance_valid(_life43):
+		var gs: Array = _life43.groups
+		if gs.size() != _ferries_n: _ferries_n = gs.size(); _ferries = gs.filter(func(g): return String(g.d.k) == "ferry")
+		for g in _ferries:
+			if g.root == null or not g.p.has("ship"): continue
+			var s: float = g.p.ph
+			_end(g.p.ship, smoothstep(0.0, 1.5, s) * (1.0 - smoothstep(60.5, 62.0, s)))
+
+func _there(e: Array) -> float:
+	var u: float = (e[0].position as Vector3).distance_to(e[1]) / e[2]
+	return smoothstep(0.02, 0.07, u) * (1.0 - smoothstep(0.93, 0.98, u))
 
 ## how much of the node is there: 0 none, 1 all of it
 func _end(n: Node3D, there: float) -> void:

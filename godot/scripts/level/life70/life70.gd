@@ -113,7 +113,7 @@ func _haul(r: Rect2, y: float, len_: float, kind: String, tint := Color(1, 1, 1)
 	var body: Node3D = null
 	if kind == "bot":
 		body = _model(BOT, tint, "bot70_%s" % tint.to_html()); body.scale = Vector3.ONE * 0.9; holder.add_child(body)
-		crate.mesh = _box(Vector3(0.5, 0.4, 0.5)); crate.material_override = _mat("crate", Color(0.52, 0.4, 0.26))
+		crate.mesh = preload("res://scripts/level/drop536/drop536.gd").crate(_box(Vector3(0.5, 0.4, 0.5))); crate.material_override = _mat("crate", Color(0.52, 0.4, 0.26))
 	else:
 		var f := _forklift(); f.scale = Vector3.ONE * 1.1; holder.add_child(f)
 		crate.mesh = _box(Vector3(0.9, 0.8, 0.9)); crate.material_override = _mat("crate70", Color(0.85, 0.62, 0.2))

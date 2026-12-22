@@ -44,7 +44,7 @@ func _process(dt: float) -> void:
 			r.on = false; continue
 		keep.append(p)
 		var dx: float = p.pos.x - pp.x; var dz: float = p.pos.z - pp.z
-		if dx * dx + dz * dz > 11.0 * 11.0:
+		if dx * dx + dz * dz > 11.0 * 11.0 and not preload("res://scripts/level/fix500/fix500.gd").held(p):
 			p.yaw = lerp_angle(p.yaw, r.yaw, 1.0 - exp(-2.5 * dt))
 	act = keep
 

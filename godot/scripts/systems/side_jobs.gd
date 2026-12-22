@@ -617,7 +617,7 @@ func _near_lines(pp: Vector3) -> void:
 		var s: Vector3 = spots[id]
 		if Vector2(pp.x - s.x, pp.z - s.z).length() > (7.0 if id != "stamps" else 9.0) or absf(pp.y - s.y) > 4.0: continue
 		var k: String = "hint:job_" + id
-		if Game.data.collected.get(k, false) or quiet or J498.city(): continue
+		if Game.data.collected.get(k, false) or quiet or J498.city() or preload("res://scripts/level/voice498/voice498.gd").hush(): continue   # voice498: nor over its result card
 		# the job's intro line, in the next quiet moment while Vesk is still near it (teaching director)
 		var line: Array = LINES[id]
 		var vid: String = LINE_VOICE.get(id, "")
@@ -629,7 +629,7 @@ func _near_lines(pp: Vector3) -> void:
 		var dn := pp.distance_to(npc.global_position)
 		# Mabbet chats: a nag when Vesk comes back with cameras still up, a goodbye as he leaves once they're gone
 		var close := dn < 6.0
-		if close != npc_near and not quiet and Game.data.collected.get("hint:job_cams", false) and t > npc_cd:
+		if close != npc_near and not quiet and not preload("res://scripts/level/voice498/voice498.gd").hush() and Game.data.collected.get("hint:job_cams", false) and t > npc_cd:
 			var done: bool = record("cams").get("done", false)
 			if close and not done: Snd.bark("mabbet", "nag", 0.8); npc_cd = t + 30.0
 			elif not close and done and dn < 9.0: Snd.bark("mabbet", "bye", 0.8); npc_cd = t + 45.0
@@ -1018,7 +1018,7 @@ func _test() -> void:
 		if res.get(id, false) and not (keep and (saved.side_jobs as Dictionary).has(id)): keep = false
 	print("[jobs-test] sprockets %d -> %d, saved to disk: %s, menu rows: %d, done %s" % [nuts0, Game.nuts(), keep, rows().size(), done_count()])
 	print("[jobs-test] done: %d/%d passed" % [res.values().count(true), res.size()])
-	get_tree().quit()
+	get_tree().quit(1 if res.values().has(false) else 0)   # flake499: a FAIL sets the exit code
 
 ## dash: tap dash along the cable (should make gold); without it the run must still beat par
 func _test_sprint(dash: bool) -> bool:

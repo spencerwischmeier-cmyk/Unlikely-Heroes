@@ -14,7 +14,9 @@ extends RefCounted
 
 const W557 := preload("res://scripts/level/works557/works557.gd")
 const M := preload("res://scripts/mats.gd")
+const G609 := preload("res://scripts/level/guard609/guard609.gd")     # guard609: the guard booth up close (PC)
 const S495 := preload("res://scripts/level/stuck495/stuck495.gd")   # stuck495
+const G656 := preload("res://scripts/level/g656/g656.gd")   # g656: the halt's ramp (PC)
 const Chaos := preload("res://scripts/level/layout/chaos.gd")
 const JK := preload("res://scripts/level/junkyard/junk_kit.gd")
 const Junk := preload("res://scripts/level/areas/junkyard.gd")
@@ -170,12 +172,13 @@ static func _ramp(L, lo: Vector3, hi: Vector3, width: float, mat: Material) -> v
 	var mid := (lo + hi) / 2
 	var mi: MeshInstance3D = L.box(mid + Vector3(0, -0.15, 0), Vector3(width, 0.3, len), mat)
 	mi.rotation = Vector3(atan2(d.y, flat), atan2(-d.x, -d.z), 0)
+	G656.ramp(mi, width, len)      # g656: a steel gangway (PC)
 	# step strips on top (visual)
 	var n := int(len / 0.5)
 	for k in n:
 		var u := (k + 0.5) / n
 		var s: MeshInstance3D = L.box(lo.lerp(hi, u) + Vector3(0, 0.02, 0), Vector3(width - 0.1, 0.04, 0.08), L.mat_dark, false)
-		s.rotation = mi.rotation
+		s.rotation = mi.rotation; G656.cleat(s, width - 0.1)
 
 # ------------------------------------------------------------------ Scrapline: Junkyard -> Plaza
 static func _scrapline(L, rng: RandomNumberGenerator) -> void:
@@ -442,9 +445,9 @@ static func _approach(L, rng: RandomNumberGenerator) -> void:
 	for s in [-1, 1]:
 		_railing(L, "freight", -6 + s * 4, 9, -6 + s * 4, -6, 0.0)
 		_railing(L, "freight", -6 + s * 4, -20, -6 + s * 4, -30.5, 0.0)
-	YK.bx(L, Vector3(-13, 1.4, -13), Vector3(3.0, 2.8, 3.0), "yellow", true)
-	YK.bx(L, Vector3(-13, 2.9, -13), Vector3(3.6, 0.3, 3.6), "dark")
-	YK.bx(L, Vector3(-11.45, 1.7, -13), Vector3(0.06, 1.0, 2.2), "glass")
+	var gb := YK.bx(L, Vector3(-13, 1.4, -13), Vector3(3.0, 2.8, 3.0), "yellow", true)
+	var gr := YK.bx(L, Vector3(-13, 2.9, -13), Vector3(3.6, 0.3, 3.6), "dark")
+	G609.dress(gb, gr, [YK.bx(L, Vector3(-11.45, 1.7, -13), Vector3(0.06, 1.0, 2.2), "glass")], Vector3.FORWARD)
 	YK.poster(L, Vector3(-11.4, 0, -10.8), PI / 2, "CHECKPOINT 7", "res://textures/yard/poster_fist.png", Vector2(2.2, 1.6), "SHOW YOUR BADGE")
 	for z in [-8.5, -17.5]:
 		var post := YK.bx(L, Vector3(-10.6, 0.6, z), Vector3(0.5, 1.2, 0.5), "dark", true)

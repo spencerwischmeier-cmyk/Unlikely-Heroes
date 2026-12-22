@@ -124,8 +124,10 @@ static func model(parent: Node3D, name_: String, pos: Vector3, yaw := 0.0, heigh
 	holder.add_child(n)
 	n.scale = Vector3.ONE * s
 	n.position = -Vector3(ab.get_center().x, ab.position.y, ab.get_center().z) * s
+	preload("res://scripts/level/spool610/spool610.gd").dress(n, name_.get_file())      # round spools (PC)
 	if collide:
-		add_collider(holder, Vector3(ab.size.x * s * shrink, ab.size.y * s, ab.size.z * s * shrink), Vector3(0, ab.size.y * s / 2, 0))
+		var sb := add_collider(holder, Vector3(ab.size.x * s * shrink, ab.size.y * s, ab.size.z * s * shrink), Vector3(0, ab.size.y * s / 2, 0))
+		preload("res://scripts/level/f705/f705.gd").fit(name_, sb.get_child(0), height)      # a floodlight's post stands on its pole
 	return holder
 
 # ---------------------------------------------------------------- set pieces
@@ -279,6 +281,8 @@ static func smoke(parent: Node3D, pos: Vector3, scale := 1.0, dark := false) -> 
 	else:
 		ramp.set_color(0, Color(1, 0.92, 0.82, 0.6)); ramp.set_color(1, Color(1, 1, 1, 0))
 	p.color_ramp = ramp
+	const U528 := preload("res://scripts/level/unseen528/unseen528.gd")
+	if U528.wanted() and scale < 2.0: U528.dress(p, U528.DARK if dark else U528.SMOKE)     # not the arena's big stacks
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(p); p.position = pos
 	return p

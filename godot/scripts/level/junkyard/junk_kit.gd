@@ -6,6 +6,8 @@ extends RefCounted
 const M := preload("res://scripts/mats.gd")
 const DIR := "res://models/junkyard/"
 const X129 := preload("res://scripts/level/fix129/fix129.gd")
+const G647 := preload("res://scripts/level/g647/g647.gd")         # the scrap's finish up close (PC)
+const R583 := preload("res://scripts/level/rope583/rope583.gd")   # boards, ropes, links, bulbs and tarps up close (PC)
 
 # scrap paint colours (vertex-tinted, so one material per piece shape)
 const RUST := Color(0.62, 0.36, 0.2)
@@ -47,7 +49,7 @@ static func _pit_tex() -> Texture2D:
 
 ## The layered scrap shader (paint from the instance colour, baked edge/cavity wear from UV2).
 static func scrap_shader_mat(rust := 0.7, chip := 0.85) -> ShaderMaterial:
-	var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/scrap.gdshader")
+	var sm := ShaderMaterial.new(); sm.shader = load(G647.shader())
 	sm.set_shader_parameter("pit_nrm", _pit_tex()); sm.set_shader_parameter("rust", rust); sm.set_shader_parameter("chip", chip)
 	return sm
 static var _aabbs := {}
@@ -58,6 +60,8 @@ static func mat(kind: String) -> Material:
 	if kind == "scrap" and hd_on():
 		_mats[kind] = scrap_shader_mat(); return _mats[kind]
 	if kind == "bale" and hd_on():
+		var B604 := preload("res://scripts/level/bale604/bale604.gd")
+		if B604.ON: _mats[kind] = B604.material(); return _mats[kind]      # creased sheet metal (PC)
 		var bm := ShaderMaterial.new(); bm.shader = load("res://shaders/bale.gdshader")
 		_mats[kind] = bm; return bm
 	match kind:
@@ -93,6 +97,8 @@ static func paint(c: Color) -> Material:
 ## Unit meshes for clutter pieces (scaled per instance).
 static func mesh(kind: String) -> Mesh:
 	if _meshes.has(kind): return _meshes[kind]
+	var own := R583.mesh(kind)
+	if own: _meshes[kind] = own; return own
 	_load_hd()
 	if _hd.has(kind):
 		var hm: Mesh = _hd[kind]
@@ -101,6 +107,8 @@ static func mesh(kind: String) -> Mesh:
 			hm = hm.duplicate()
 			hm.surface_set_material(0, mat("bale") if kind == "bale" else mat("rubber"))
 			hm.surface_set_material(1, scrap_shader_mat(0.35, 0.9))
+		var up := G647.mesh(kind, hm)
+		if up: hm = up
 		_meshes[kind] = hm
 		return hm
 	var m: Mesh
@@ -226,13 +234,13 @@ static func plank_bridge(L: Node3D, a: Vector3, b: Vector3, width: float, rng: R
 	var n := int(len / 0.55)
 	for i in n:
 		var p := a + dir * (len * (i + 0.5) / n) + Vector3(0, -0.08 + rng.randf_range(-0.02, 0.02), 0)
-		var pl := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(width + rng.randf_range(-0.3, 0.2), 0.12, 0.48); pl.mesh = bm
+		var pl := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(width + rng.randf_range(-0.3, 0.2), 0.12, 0.48); pl.mesh = bm; R583.plank(pl, i)
 		pl.material_override = mat("plank"); pl.position = p; pl.rotation.y = yaw + rng.randf_range(-0.06, 0.06)
 		L.add_child(pl)
 	var side := Vector3(dir.z, 0, -dir.x)
 	for s in [-1.0, 1.0]:
 		for e in [a, b]:
-			var post := MeshInstance3D.new(); var pm := CylinderMesh.new(); pm.top_radius = 0.07; pm.bottom_radius = 0.09; pm.height = 1.3; post.mesh = pm
+			var post := MeshInstance3D.new(); var pm := CylinderMesh.new(); pm.top_radius = 0.07; pm.bottom_radius = 0.09; pm.height = 1.3; post.mesh = pm; R583.post(post)
 			post.material_override = mat("wood"); post.position = e + side * s * (width / 2 - 0.1) + Vector3(0, 0.55, 0); L.add_child(post)
 		rope(L, a + side * s * (width / 2 - 0.1) + Vector3(0, 1.1, 0), b + side * s * (width / 2 - 0.1) + Vector3(0, 1.1, 0), 0.35)
 		# rope rail colliders so nobody walks off the side by accident
@@ -240,6 +248,7 @@ static func plank_bridge(L: Node3D, a: Vector3, b: Vector3, width: float, rng: R
 
 ## A sagging rope (or cable) from a to b, as a few straight segments (cheap, no CSG).
 static func rope(L: Node3D, a: Vector3, b: Vector3, sag: float, thick := 0.03, m: Material = null) -> void:
+	if R583.rope(L, a, b, sag, thick, m if m else mat("rope")): return
 	var n := 6
 	var pts := []
 	for i in n + 1:
@@ -262,7 +271,7 @@ static func bulbs(B: Batch, L: Node3D, a: Vector3, b: Vector3, sag: float, n: in
 	for i in n:
 		var u := (i + 0.5) / n
 		var p := a.lerp(b, u) + Vector3(0, -sag * 4.0 * u * (1.0 - u) - 0.12, 0)
-		B.add("ball", "bulb", xform(p, Vector3.ZERO, Vector3.ONE * 0.16))
+		R583.bulb(B, xform(p, Vector3.ZERO, Vector3.ONE * 0.16))
 	if hd_on() and a.distance_to(b) > 3.0:
 		var l := omni(L, a.lerp(b, 0.5) + Vector3(0, -sag - 0.4, 0), Color(1.0, 0.68, 0.38), 0.9, minf(a.distance_to(b) * 0.7, 9.0))
 		l.light_volumetric_fog_energy = 0.4
@@ -278,19 +287,20 @@ static func chain(B: Batch, top: Vector3, length: float) -> Vector3:
 ## A tarp thrown over a lump of junk: a box of junk with a cloth skin that sags at the sides, tied down.
 static func tarp(L: Node3D, pos: Vector3, size: Vector3, yaw: float, c: Color) -> void:
 	var n := Node3D.new(); n.position = pos; n.rotation.y = yaw; L.add_child(n)
-	var body := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = size * Vector3(0.68, 0.9, 0.68); body.mesh = bm
-	body.material_override = mat("dark"); body.position.y = size.y * 0.45; n.add_child(body)
-	var top := MeshInstance3D.new(); var tm := SphereMesh.new(); tm.radius = 0.5; tm.height = 1.0; tm.is_hemisphere = true
-	top.mesh = tm; top.material_override = cloth(c); top.scale = Vector3(size.x * 1.08, size.y * 0.5, size.z * 1.08)
-	top.position.y = size.y * 0.82; n.add_child(top)
-	var skirt := MeshInstance3D.new(); var sm := CylinderMesh.new(); sm.top_radius = 0.5; sm.bottom_radius = 0.56; sm.height = 1.0; sm.radial_segments = 12
-	skirt.mesh = sm; skirt.material_override = cloth(c); skirt.scale = Vector3(size.x * 1.06, size.y * 0.84, size.z * 1.06)
-	skirt.position.y = size.y * 0.42; n.add_child(skirt)
-	# a couple of lumps poking up under the cloth
-	for k in 2:
-		var lump := MeshInstance3D.new(); lump.mesh = sm; lump.material_override = cloth(c)
-		lump.scale = Vector3(size.x * 0.3, size.y * 0.35, size.z * 0.3); lump.position = Vector3((k - 0.5) * size.x * 0.4, size.y * 1.05, (0.5 - k) * size.z * 0.2)
-		n.add_child(lump)
+	if not R583.tarp(n, size, cloth(c), mat("rope")):
+		var body := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = size * Vector3(0.68, 0.9, 0.68); body.mesh = bm
+		body.material_override = mat("dark"); body.position.y = size.y * 0.45; n.add_child(body)
+		var top := MeshInstance3D.new(); var tm := SphereMesh.new(); tm.radius = 0.5; tm.height = 1.0; tm.is_hemisphere = true
+		top.mesh = tm; top.material_override = cloth(c); top.scale = Vector3(size.x * 1.08, size.y * 0.5, size.z * 1.08)
+		top.position.y = size.y * 0.82; n.add_child(top)
+		var skirt := MeshInstance3D.new(); var sm := CylinderMesh.new(); sm.top_radius = 0.5; sm.bottom_radius = 0.56; sm.height = 1.0; sm.radial_segments = 12
+		skirt.mesh = sm; skirt.material_override = cloth(c); skirt.scale = Vector3(size.x * 1.06, size.y * 0.84, size.z * 1.06)
+		skirt.position.y = size.y * 0.42; n.add_child(skirt)
+		# a couple of lumps poking up under the cloth
+		for k in 2:
+			var lump := MeshInstance3D.new(); lump.mesh = sm; lump.material_override = cloth(c)
+			lump.scale = Vector3(size.x * 0.3, size.y * 0.35, size.z * 0.3); lump.position = Vector3((k - 0.5) * size.x * 0.4, size.y * 1.05, (0.5 - k) * size.z * 0.2)
+			n.add_child(lump)
 	var sb := StaticBody3D.new(); var cs := CollisionShape3D.new(); var sh := BoxShape3D.new(); sh.size = size * Vector3(0.95, 1.0, 0.95)
 	cs.shape = sh; cs.position.y = size.y / 2; sb.add_child(cs); n.add_child(sb)
 

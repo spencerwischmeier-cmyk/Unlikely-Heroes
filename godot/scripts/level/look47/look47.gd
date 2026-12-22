@@ -172,6 +172,7 @@ func flush() -> void:
 		for i in xfs.size(): mm.set_instance_transform(i, xfs[i])
 		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = _mat(parts[1])
 		mi.name = "L47_%s_%s" % [parts[0], parts[1]]
+		if not phone: mi.set_meta("xf669", xfs)      # f669: the Crew Chief's camera hides a deck's edge pieces with the deck
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.visibility_range_end = 220.0
 		add_child(mi)

@@ -45,6 +45,7 @@ static func _in(q: Vector3, r: Rect2, y: float) -> bool:
 ##    A release that already lands on (or short of) the area is never touched; nor is one where no phase up to K_LATE lands.
 ##    `--no-swing495-over` turns this part off alone.
 const K_LATE := 0.95
+const S608 := preload("res://scripts/level/swing608/swing608.gd")
 const SWING_T := 1.05
 const GRAV := 28.0
 const FAR_MARGIN := 3.0   # m inside the far edge the later release must come down (analytic, at the area's floor height)
@@ -66,8 +67,9 @@ static func _pick(p, base: float) -> float:
 	S463._table(p.level)
 	var h: Node3D = p.swing_hook
 	var e = (S463._land as Dictionary).get(h.get_instance_id())
+	if e == null: e = S608.land(p.level, h)   # swing608: the gardens hook 5 lands on the cableway station
 	if e == null: return base
-	var N := h.global_position
+	var N: Vector3 = load("res://scripts/level/s661/s661.gd").pivot(p, h.global_position)   # s661: an arc beside the hook
 	var dirv: Vector3 = p.swing_dirv; var L: float = p.swing_L; var A: float = p.swing_A
 	var rect: Rect2 = e.rect; var y: float = e.y
 	var sp: Array = S463._span(Vector2(N.x, N.z), Vector2(dirv.x, dirv.z), rect)
@@ -85,6 +87,11 @@ static func _pick(p, base: float) -> float:
 			if TRACE: print("   [s495] %s over: release k %.2f -> %.2f (A %.0f L %.1f) reach %.1f -> %.1f far %.1f" % [e.name, base, kk, rad_to_deg(A), L, r0, reach.call(kk), far])
 			return kk
 		kk += 0.01
+	# swing608: no later phase lands: the automatic release comes earlier on the same arc (`--no-swing608`)
+	var ke := S608.early(base, reach, func(k2: float) -> bool: return S463._on(_flight(S463, p, N, dirv, L, A, y, k2), rect.grow(-S608.SIDE), y), near, far, FAR_MARGIN)
+	if ke != base:
+		if TRACE: print("   [s608] %s over: release k %.2f -> %.2f (A %.0f L %.1f) reach %.1f -> %.1f far %.1f" % [e.name, base, ke, rad_to_deg(A), L, r0, reach.call(ke), far])
+		return ke
 	if TRACE: print("   [s495] %s over: reach %.1f far %.1f, no later release lands: untouched" % [e.name, r0, far])
 	return base
 

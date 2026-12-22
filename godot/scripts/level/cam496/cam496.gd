@@ -87,7 +87,7 @@ static func ahead(rig: Node3D, from: Vector3, dir: Vector3, want: float, dt: flo
 static func _at(rig: Node3D, t: Node3D, from: Vector3, axis: Vector3, dir: Vector3, right: Vector3, yr: float, pr: float, pt: float, s: float, want: float) -> float:
 	var a := clampf(yr * s, -1.6, 1.6)
 	# (the shoulder turns with the view; the slide off a wall does not)
-	var f := from if yr == 0.0 else C495.clear(rig, t.global_position, axis + (from - axis - C495._sl - _sd).rotated(Vector3.UP, a) + C495._sl + _sd)
+	var f := from if yr == 0.0 else C495.clear_on(rig, t.global_position, axis + (from - axis - C495._sl - _sd).rotated(Vector3.UP, a) + C495._sl + _sd)
 	var d := dir if pr == 0.0 else dir.rotated(right, minf(pr * minf(s, 0.18), maxf(0.55 - pt, 0.0)))
 	var r := C495._cast(rig, f, d.rotated(Vector3.UP, a) * want, 0.16)
 	return want if r.size() == 0 or r[0] >= 1.0 else maxf(want * r[0] - 0.1, 0.05)

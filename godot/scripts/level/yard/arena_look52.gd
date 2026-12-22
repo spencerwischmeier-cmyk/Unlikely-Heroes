@@ -10,6 +10,7 @@ const Kit := preload("res://scripts/level/yard/look52_kit.gd")
 const AL := preload("res://scripts/level/yard/arena_look.gd")
 const K := preload("res://scripts/level/yard/yard_kit.gd")
 const S554 := preload("res://scripts/level/stage554/stage554.gd")
+const F668 := preload("res://scripts/level/f668/f668.gd")      # the back corners
 
 static func build(L: Node3D, host: Node3D) -> int:
 	var br: Node3D = L.find_child("ArenaBridge", true, false)
@@ -148,4 +149,6 @@ static func _markings(c: Vector3, S, D) -> void:
 	for k in 3:
 		D.add("chev", Kit.uquad(), Kit.decal_mat("chev", Kit.chevron_tex(), Color(0.96, 0.78, 0.28, 0.75 - k * 0.12)), Kit.floor_tf(c + Vector3(-18.0 + k * 2.4, 0.034, 0), 1.7, 1.7, -PI / 2))
 	# a glowing slag seam along the back edge of the stage
-	S.add("glow_molten", Kit.ubox(), K.mat("glow_molten"), Kit.tf(c + Vector3(0, 0.03, -16.45), Vector3(40.0, 0.03, 0.12)))
+	if F668.ON:
+		for x in F668.SEAM: S.add("glow_molten", Kit.ubox(), K.mat("glow_molten"), Kit.tf(c + Vector3((x[0] + x[1]) * 0.5, 0.03, -16.45), Vector3(x[1] - x[0], 0.03, 0.12)))
+	else: S.add("glow_molten", Kit.ubox(), K.mat("glow_molten"), Kit.tf(c + Vector3(0, 0.03, -16.45), Vector3(40.0, 0.03, 0.12)))

@@ -46,7 +46,9 @@ func _run() -> void:
 	pl.global_position = c + Vector3(0, 0, 40); pl.grounded = true; pl.velocity = Vector3.ZERO
 	await _f(10)
 	var s0: int = st.steps
-	var ax: Vector3 = W.at(pud, 1.0, 0.0) - c
+	# the puddle's long way as it is drawn (g662; without it W.inside is mirrored, and so is W.at)
+	var ax: Vector3 = _drawn(pud).x * float(pud.hx) if W.G662.ON else W.at(pud, 1.0, 0.0) - c
+	if W.G662.ON: _turns()
 	pl.global_position = Vector3(c.x, fl, c.z) - ax * 2.0; w._near_t = 0.0
 	await _f(2)
 	for i in 24:
@@ -116,3 +118,32 @@ func _run() -> void:
 	_check("garden water ripples drift with wind225", patched or not preload("res://scripts/level/wind225/wind225.gd").on())
 	print("[water351-test] ", st, " ", "ALL PASS" if _fails == 0 else "%d FAILED" % _fails)
 	get_tree().quit(1 if _fails > 0 else 0)
+
+## g662: W.inside against the way each piece is DRAWN, for every kind of water: 0.9 of the way out along its own two axes (and into
+## the corners of a square one) is water, 1.1 of the way isn't
+func _turns() -> void:
+	var n := {}
+	for s in W.spots:
+		if not n.has(s.src): n[s.src] = [0, 0, 0, 0]      # points, wrong, wrong with the old turn, pieces turned and longer one way
+		var q: Array = n[s.src]; var b := _drawn(s)
+		if absf(sin(2.0 * float(s.yaw))) > 0.05 and absf(float(s.hx) - float(s.hz)) > 0.05: q[3] += 1
+		var pts := [Vector2(0.9, 0), Vector2(-0.9, 0), Vector2(0, 0.9), Vector2(0, -0.9), Vector2(1.1, 0), Vector2(-1.1, 0), Vector2(0, 1.1), Vector2(0, -1.1)]
+		if not s.round: pts += [Vector2(0.9, 0.9), Vector2(-0.9, 0.9), Vector2(0.9, -0.9), Vector2(-0.9, -0.9)]
+		if s.has("r_in"): pts = pts.slice(4)              # the fountain is a ring
+		for u: Vector2 in pts:
+			var p: Vector3 = (s.c as Vector3) + b.x * u.x * float(s.hx) + b.z * u.y * float(s.hz)
+			var want := maxf(absf(u.x), absf(u.y)) < 1.0
+			q[0] += 1
+			if W.inside(s, p) != want: q[1] += 1
+			W.G662.ON = false
+			if W.inside(s, p) != want: q[2] += 1
+			W.G662.ON = true
+	for k in n: _check("%s: water where it is drawn (%d of %d points wrong, %d with the old turn; %d long turned pieces)" % [k, n[k][1], n[k][0], n[k][2], n[k][3]], n[k][1] == 0)
+
+## the axes a piece of water is drawn along, read from its node or its place in the MultiMesh (the round basins are not turned)
+static func _drawn(s: Dictionary) -> Basis:
+	match s.src:
+		"look64", "look68", "row52": return (s.mi.global_transform * (s.mi.get_meta("xforms")[s.idx] as Transform3D)).basis.orthonormalized()
+		"react": return ((s.node.get_child(0) if s.node.get_child_count() > 0 else s.node) as Node3D).global_transform.basis.orthonormalized()
+		"gardens": return (s.mi as Node3D).global_transform.basis.orthonormalized()
+	return Basis()

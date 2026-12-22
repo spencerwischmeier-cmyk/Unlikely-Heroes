@@ -40,6 +40,7 @@ const DEPOT := Rect2(100, 4, 54, 50)
 const PAPER := [Color(0.8, 0.77, 0.68), Color(0.74, 0.72, 0.68), Color(0.8, 0.66, 0.42), Color(0.5, 0.64, 0.66)]
 const LEAF := [Color(0.5, 0.6, 0.24), Color(0.72, 0.56, 0.2), Color(0.66, 0.38, 0.18), Color(0.42, 0.54, 0.26)]
 enum { OFF, LIE, GO, FALL }
+static var T555 := not OS.get_cmdline_user_args().has("--no-true555")
 
 const HEAT := """
 shader_type spatial;
@@ -80,7 +81,12 @@ void vertex() {
 	VERTEX.y += INSTANCE_CUSTOM.x * s + INSTANCE_CUSTOM.y * max(s - 0.32, 0.0);
 	VERTEX.x *= 1.0 - 0.18 * abs(INSTANCE_CUSTOM.x);
 }
-void fragment() { ALBEDO = COLOR.rgb; ROUGHNESS = 0.9; }
+uniform bool srgb = true;      // true555: the colours are written as they should look; Forward+ read them as linear light (too pale)
+void fragment() {
+	ALBEDO = COLOR.rgb;
+	if (srgb && !OUTPUT_IS_SRGB) { ALBEDO = mix(pow((ALBEDO + 0.055) / 1.055, vec3(2.4)), ALBEDO / 12.92, lessThan(ALBEDO, vec3(0.04045))); }
+	ROUGHNESS = 0.9;
+}
 """
 
 class Bit:
@@ -253,6 +259,7 @@ static func _sheet(w: float, d: float, leaf: bool) -> ArrayMesh:
 	var m := st.commit()
 	var mat := StandardMaterial3D.new(); mat.vertex_color_use_as_albedo = true; mat.roughness = 0.95
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED; mat.metallic_specular = 0.2
+	mat.vertex_color_is_srgb = T555     # true555: as written on Forward+ too; no change on gl_compatibility
 	m.surface_set_material(0, mat)
 	return m
 
@@ -280,13 +287,24 @@ static func _gull_mesh() -> ArrayMesh:
 				st.set_color(dark if i == 2 else grey); st.add_vertex(Vector3(v.x * sd, v.y, v.z))
 	st.generate_normals()
 	var m := st.commit()
-	var sh := Shader.new(); sh.code = GULL
+	var sh: Shader = preload("res://scripts/level/o618/once618.gd").of(GULL)      # (air499's birds too; o631 has drawn it behind the title)
 	var mat := ShaderMaterial.new(); mat.shader = sh
+	mat.set_shader_parameter("srgb", T555)
 	m.surface_set_material(0, mat)
 	return m
 
 # ------------------------------------------------------------------ building the late parts
 ## spots just off the docks' rims, in open air all round: one island a tick, once fly339's map is there. True when done
+## gull512 (`--no-gull512` = off): an island's 28 spots are drawn together but tried 3 a tick, not all in one (12-26 ms). It is
+## done before the next island's turn, ten ticks on, so the same stations come out at the same time.
+static var SPREAD: bool = not OS.get_cmdline_user_args().has("--no-gull512")
+const PERCHES := 3
+var _perch: Array[Vector3] = []
+func _perches(n: int) -> void:
+	for p in _perch.slice(0, n):
+		if _roomy(p) and _roomy(p + Vector3(0, 4.0, 0)) and _roomy(p + Vector3(0, 7.0, 0)): stations.append(p)
+	_perch = _perch.slice(n)
+
 func _build_gulls() -> bool:
 	if _walk != null: return false
 	if F339.me != null and is_instance_valid(F339.me) and not F339.me.built: return false
@@ -301,7 +319,8 @@ func _build_gulls() -> bool:
 				Vector2(r.position.x + u * r.size.x, r.position.y - out), Vector2(r.position.x + u * r.size.x, r.end.y + out)][i % 4]
 			if L.islands.values().any(func(q): return (q as Rect2).grow(2.0).has_point(p2)): continue
 			var p := Vector3(p2.x, y + _rng.randf_range(3.5, 7.5), p2.y)
-			if _roomy(p) and _roomy(p + Vector3(0, 4.0, 0)) and _roomy(p + Vector3(0, 7.0, 0)): stations.append(p)
+			_perch.append(p)
+		_perches(PERCHES if SPREAD else _perch.size())
 		return false
 	if stations.size() >= 8:
 		_dock_c = _docks.get_center(); _dock_r = _docks.size.length() * 0.5 + 50.0
@@ -309,7 +328,7 @@ func _build_gulls() -> bool:
 		for i in N_GULLS:
 			var g := Gull.new(); g.to = (i * stations.size()) / N_GULLS; g.pos = stations[g.to]; g.t = _rng.randf_range(3.0, 12.0); g.ph = i * 2.1
 			gulls.append(g); _gdue.append(0)
-	if log_on: print("[air496] gulls %d on %d stations" % [gulls.size(), stations.size()])
+	if log_on: print("[air496] gulls %d on %d stations, %d" % [gulls.size(), stations.size(), hash(stations)])
 	return true
 
 func _build_heat() -> void:
@@ -406,6 +425,7 @@ func _tick() -> void:
 	_f += 1
 	if _f < 130: return
 	if _f == 130: _late(); return
+	if not _perch.is_empty(): _perches(PERCHES)
 	if not _gulls_in and _f % 10 == 0: _gulls_in = _build_gulls()
 	var pl = Game.player
 	if pl == null or not is_instance_valid(pl) or not pl.is_inside_tree(): return

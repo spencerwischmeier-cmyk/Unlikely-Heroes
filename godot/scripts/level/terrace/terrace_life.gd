@@ -44,6 +44,7 @@ func add_gull(c: Vector3, r: float, speed: float, mat_body: Material, mat_wing: 
 		var w := MeshInstance3D.new(); w.mesh = TK.box_mesh(); w.material_override = mat_wing
 		w.scale = Vector3(0.75, 0.03, 0.3); w.position = Vector3(0.4 * s, 0, 0); piv.add_child(w)
 		wings.append(piv)
+	preload("res://scripts/level/gull587/gull587.gd").terrace(body, wings)   # gull587
 	gulls.append({ node = n, c = c, r = r, speed = speed, phase = randf() * TAU, wings = wings })
 
 func add_swinger(n: Node3D, amp := 0.12, speed := 1.3) -> void:
@@ -133,7 +134,7 @@ func _process(dt: float) -> void:
 		for i in range(triggers.size() - 1, -1, -1):
 			var tr: Dictionary = triggers[i]
 			var pp := to_local(p.global_position)
-			if (tr.rect as Rect2).has_point(Vector2(pp.x, pp.z)) and absf(pp.y - tr.y) < 1.5:
+			if (tr.rect as Rect2).has_point(Vector2(pp.x, pp.z)) and absf(pp.y - tr.y) < 1.5 and not preload("res://scripts/level/voice498/voice498.gd").hush():   # voice498: a City Run is on: next time
 				triggers.remove_at(i)
 				if Game.input_locked: continue
 				for id in tr.ids: Snd.voice(id)

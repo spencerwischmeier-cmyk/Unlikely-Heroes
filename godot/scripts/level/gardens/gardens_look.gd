@@ -18,6 +18,7 @@ extends RefCounted
 const Chaos := preload("res://scripts/level/layout/chaos.gd")
 const Scatter := preload("res://scripts/level/layout/scatter.gd")
 const JK := preload("res://scripts/level/junkyard/junk_kit.gd")
+const G636 := preload("res://scripts/level/g636/g636.gd")   # g636: clipped hedges, stems, turf edges (PC)
 const LEAF_SHADER := "res://shaders/leaf_clump.gdshader"
 const GRASS_SHADER := "res://shaders/grass_tuft.gdshader"
 const SURF_SHADER := "res://shaders/garden_surface.gdshader"
@@ -48,6 +49,7 @@ static func build(L) -> void:
 	var leaves := _foliage(K, root, extra)
 	_koi_pond(K, root)
 	var surf := _surfaces(K, root)
+	G636.lawns(K, root)
 	_grass_seed(L, K, root)
 	_mist(L)
 	_air(L)
@@ -173,7 +175,9 @@ static func _foliage(K, root: Node3D, extra: Array = []) -> int:
 		var mmi := c as MultiMeshInstance3D
 		var mm := mmi.multimesh
 		if mm == null or mmi.material_override != K.foliage_mat: continue
-		if mm.mesh == K.blob_mesh:
+		if mmi.name == "MM_leafhedge":      # g636: the clipped hedges have leaves of their own
+			mmi.visible = false; mmi.queue_free()
+		elif mm.mesh == K.blob_mesh:
 			for i in mm.instance_count:
 				var xf := mm.get_instance_transform(i)
 				var sc := xf.basis.get_scale()
@@ -203,11 +207,16 @@ static func _foliage(K, root: Node3D, extra: Array = []) -> int:
 					for ly in [s.y * 0.32, -s.y * 0.05]:
 						for lx in ([0.0] if ly > 0.0 else [-s.x * 0.3, s.x * 0.3]):
 							var p: Vector3 = xf.origin + bx * Vector3(lx, ly, lz)
-							add.call(Transform3D(Basis(Vector3.UP, randf() * TAU).scaled(Vector3.ONE * r * randf_range(0.9, 1.1)), p), _vary(col))
+							var one := Transform3D(Basis(Vector3.UP, randf() * TAU).scaled(Vector3.ONE * r * randf_range(0.9, 1.1)), p); var tint := _vary(col)
+							if G636.ON: continue      # (the random numbers are drawn all the same)
+							add.call(one, tint)
 							count += 1
 				core.set_instance_transform(i, Transform3D(bx.scaled_local(s * Vector3(0.82, 0.86, 0.96)), xf.origin))
 				core.set_instance_color(i, col * Color(0.55, 0.6, 0.55))
+				if G636.ON:
+					core.set_instance_transform(i, G636.hedge(root, xf, col)); core.set_instance_color(i, col * Color(0.22, 0.24, 0.22))
 			mmi.multimesh = core
+			if G636.ON: mmi.material_override = G636.inside()
 	var mat := leaf_mat()
 	var holder := Node3D.new(); holder.name = "LeafClumps"; root.add_child(holder)
 	for key in groups:
@@ -258,7 +267,9 @@ static func _beds(K, root: Node3D) -> void:
 			for k in int(area * 9.0):
 				if rng.randf() < 0.18: col = pal[rng.randi() % pal.size()]
 				var p := xf.origin + Vector3(rng.randf_range(-0.46, 0.46) * sz.x, 0, rng.randf_range(-0.46, 0.46) * sz.z)
-				K.flower(Vector3(p.x, top + rng.randf_range(0.3, 0.62), p.z), col, rng.randf_range(0.16, 0.28))
+				var bloom := Vector3(p.x, top + rng.randf_range(0.3, 0.62), p.z)
+				K.flower(bloom, col, rng.randf_range(0.16, 0.28))
+				G636.stem(K, bloom, top)
 			# rosettes spilling over the rim
 			for k in int((sz.x + sz.z) * 1.6):
 				var u := rng.randf()
@@ -416,7 +427,7 @@ static func _surfaces(K, root: Node3D) -> int:
 	(K.lawn_mat as ShaderMaterial).shader = load("res://shaders/lawn_hd.gdshader")
 	# clear water with depth, refraction and foam; glassy falls breaking into white. The kit's flowing
 	# channels duplicate water_mat but share its Shader, so swapping the code reaches all of them.
-	(K.water_mat as ShaderMaterial).shader.code = (load("res://shaders/water_hd.gdshader") as Shader).code
+	preload("res://scripts/level/o618/once618.gd").water((K.water_mat as ShaderMaterial).shader, preload("res://scripts/level/i658/i658.gd").extend((load("res://shaders/water_hd.gdshader") as Shader).code))   # o618: the shared wind from the start
 	# fall511: the streaks no longer squeeze into grain as the game runs (`--no-fall511` = the old sheet)
 	var fall := "fall_hd" if OS.get_cmdline_user_args().has("--no-fall511") else "fall511"
 	(K.fall_mat as ShaderMaterial).shader.code = (load("res://shaders/%s.gdshader" % fall) as Shader).code
@@ -482,6 +493,7 @@ class GrassSeeder extends Node3D:
 			var xfs := []
 			for i in n:
 				var p := Vector3(c.x + rng.randf_range(-0.485, 0.485) * sz.x, deck, c.z + rng.randf_range(-0.485, 0.485) * sz.y)
+				if G636.ON: p = G636.pull(p, c, sz)
 				var q := Vector2(p.x, p.z)
 				var blocked := false
 				for pv in (near.get(Vector2i(floori(q.x * 0.5), floori(q.y * 0.5)), []) if P561.ON else pave):

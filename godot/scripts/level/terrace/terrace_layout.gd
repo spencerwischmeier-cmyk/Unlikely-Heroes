@@ -13,6 +13,7 @@ extends RefCounted
 
 const V496 := preload("res://scripts/level/vfix496/vfix496_props.gd")
 const TK := preload("res://scripts/level/terrace/tkit.gd")
+const G656 := preload("res://scripts/level/g656/g656.gd")   # g656: ribbed brass edge trim (PC)
 const Life := preload("res://scripts/level/terrace/terrace_life.gd")
 const MODELS := "res://models/terrace/"
 
@@ -52,7 +53,8 @@ static func _deck(L: Node3D, name_: String, r: Rect2, y: float, thick := 1.2) ->
 	TK.block(Vector3(c.x, y - thick / 2, c.y), Vector3(r.size.x, thick, r.size.y), "pave")
 	for e in [[Vector3(c.x, y - 0.06, r.position.y), Vector3(r.size.x + 0.2, 0.16, 0.2)], [Vector3(c.x, y - 0.06, r.end.y), Vector3(r.size.x + 0.2, 0.16, 0.2)],
 			[Vector3(r.position.x, y - 0.06, c.y), Vector3(0.2, 0.16, r.size.y)], [Vector3(r.end.x, y - 0.06, c.y), Vector3(0.2, 0.16, r.size.y)]]:
-		TK.add(TK.box_mesh(), TK.mat("brass"), TK.tf(e[0], e[1]), false)
+		if G656.ON: G656.trim(TK, e[0], e[1])
+		else: TK.add(TK.box_mesh(), TK.mat("brass"), TK.tf(e[0], e[1]), false)
 		TK.add(TK.box_mesh(), TK.mat("lantern"), TK.tf(e[0] - Vector3(0, 0.14, 0), e[1] * Vector3(1, 0.4, 1) + Vector3(0.03, 0, 0.03)), false)
 
 static func _islands(L: Node3D) -> void:

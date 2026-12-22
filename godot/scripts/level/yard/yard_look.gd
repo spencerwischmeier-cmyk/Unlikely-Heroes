@@ -146,7 +146,7 @@ func cone(from: Vector3, dir: Vector3, length: float, radius: float) -> void:
 	if not gantry: return
 	if Device.phone() and not OS.get_cmdline_user_args().has("--no-lite-extra"): return
 	if cone_mat == null:
-		var sh := Shader.new(); sh.code = preload("res://scripts/level/beam535/beam535.gd").soft(preload("res://scripts/level/cone555/cone555.gd").code(CONE))   # cone555 soft sides, then beam535 (PC)
+		var sh := Shader.new(); sh.code = preload("res://scripts/level/beam535/beam535.gd").soft(preload("res://scripts/level/cone555/cone555.gd").code(CONE)); sh.code = preload("res://scripts/level/g640/g640.gd").add(sh.code)   # cone555 soft sides, then beam535 (PC)
 		cone_mat = ShaderMaterial.new(); cone_mat.shader = sh
 	var cm := CylinderMesh.new(); cm.top_radius = 0.35; cm.bottom_radius = radius; cm.height = length
 	cm.radial_segments = preload("res://scripts/level/cone555/cone555.gd").segs(14); cm.rings = 1; cm.cap_top = false; cm.cap_bottom = false
@@ -165,6 +165,7 @@ func cone(from: Vector3, dir: Vector3, length: float, radius: float) -> void:
 func goliath(c: Vector3) -> void:
 	# squashed to 0.78 high so the beam (15.6 m) and its lettering sit in view from the bridge
 	var x := put("yd_goliath", c, 0.0, Vector3(1.0, 0.78, 1.0))
+	preload("res://scripts/level/g635/g635.gd").goliath(self, x, RL.kit(YK + "yd_goliath.glb").mesh)      # the box girder's ribs and rivets (PC)
 	label("CRANE YARD 7", x * Vector3(-2.2, 21.2, 1.27), 0.0, 120, 0.009, Color(1.0, 0.72, 0.25), 18, Color(0.05, 0.04, 0.03), 300.0)
 	label("GRUDD", x * Vector3(4.0, 21.2, 1.27), 0.0, 120, 0.009, Color(1.0, 0.35, 0.22), 18, Color(0.05, 0.04, 0.03), 300.0)
 	label("CRANE YARD 7", x * Vector3(0, 21.2, -1.17), PI, 150, 0.009, Color(1.0, 0.72, 0.25), 18, Color(0.05, 0.04, 0.03), 300.0)

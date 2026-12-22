@@ -51,7 +51,7 @@ func _paths() -> void:
 		crowd = lv.get_node_or_null("Panic/Crowd") if lv != null else null
 		if crowd == null: return
 	if crowd.get("ready_") != true: return
-	for p in crowd.people:
+	for p in preload("res://scripts/level/o620/o620.gd").awake(crowd):      # o620: nobody at rest is walking
 		if p.state != "walk" or p.want_path or p.path.size() < 2: continue
 		if p.has("c145") and p.c145 == p.path: continue            # (already cut, or too short to cut)
 		if keep_orig: p.c145o = p.path
@@ -119,7 +119,7 @@ func _scan() -> void:
 			elif k == "ferry" and g.p.has("people"): who.append_array(g.p.people)
 			for w in who:
 				var n: Node3D = w.node
-				if n.has_meta("c145"): continue
+				if n.has_meta("c145") or n.has_meta("g652"): continue      # g652: takes its own small steps
 				if w.ap == null: continue
 				n.set_meta("c145", true)
 				amb.append({n = n, it = w, ap = w.ap, last = n.position, v = 0.0, forced = false, ph = randf(), kids = k == "kids", yaw = n.rotation.y, init = false})

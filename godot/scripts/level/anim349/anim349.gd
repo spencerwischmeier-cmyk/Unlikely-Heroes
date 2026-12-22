@@ -11,6 +11,7 @@ extends Node
 ##           the smoother.
 ## Only clips and code already in the game; no model work. Cost: one modifier per person within NEAR of the camera that
 ## animates every frame (24 bones, a compare per bone); off past NEAR.
+const S498 := preload("res://scripts/level/spike498/spike498.gd")
 
 const Mod := preload("res://scripts/level/anim349/anim349_mod.gd")
 const NEAR := 30.0
@@ -133,6 +134,7 @@ func _tick(dt: float) -> void:
 			if not is_instance_valid(e[0]): continue     # (before the typed assign: a freed one stops the scan)
 			var ap: AnimationPlayer = e[0]
 			if not ap.is_inside_tree() or mods.has(ap.get_instance_id()): continue
+			if S498.ON and not _measured(ap, s0): keep.append(e); continue      # spike498: its clips are measured first
 			if not _add(ap) and int(e[1]) < 30: e[1] = int(e[1]) + 1; keep.append(e)   # its rig may join a frame later
 		pending = keep
 		var su := Time.get_ticks_usec() - s0
@@ -193,6 +195,21 @@ func _scan() -> void:
 		if not mods.has(ap.get_instance_id()): _add(ap)
 
 ## gives a person's skeleton its smoother; false when it has no rig (yet)
+## spike498: true once every clip of this person is measured (kept in _binfo, so _add reads them); stops when this frame's
+## slice is spent
+func _measured(ap: AnimationPlayer, t0: int) -> bool:
+	if Game.player and Game.player.is_ancestor_of(ap): return true
+	var root: Node = ap.get_node_or_null(ap.root_node)
+	if root == null: root = ap.get_parent()
+	if not (root is Node3D): return true
+	var sk: Skeleton3D = null
+	for c in root.find_children("*", "Skeleton3D", true, false): sk = c; break
+	if sk == null: return true
+	for c in ap.get_animation_list():
+		if Time.get_ticks_usec() - t0 > S498.SLICE_US: return false
+		bone_vmax(ap.get_animation(c), sk)
+	return true
+
 func _add(ap: AnimationPlayer) -> bool:
 		var vesk: Node = Game.player
 		if vesk and vesk.is_ancestor_of(ap): return true
@@ -214,7 +231,7 @@ func _add(ap: AnimationPlayer) -> bool:
 		return true
 
 func _layer_added(c: Node) -> void:
-	if c is SkeletonModifier3D and not (c.get_script() == Mod) and not layers.has(c.get_instance_id()):
+	if c is SkeletonModifier3D and not (c.get_script() == Mod) and not c.has_meta("own_fade") and not layers.has(c.get_instance_id()):
 		layers[c.get_instance_id()] = 0.0; (c as SkeletonModifier3D).influence = 0.0
 		var sk := c.get_parent()
 		for r in mods.values(): if r.sk == sk: _order.call_deferred(r)
@@ -225,7 +242,7 @@ func _order(r: Dictionary) -> void:
 	var sk: Skeleton3D = r.sk
 	var lay: Array = []; var ids: Array = []
 	for c in sk.get_children():
-		if c is SkeletonModifier3D and c != r.mod:
+		if c is SkeletonModifier3D and c != r.mod and not c.has_meta("own_fade"):
 			var id := c.get_instance_id()
 			lay.append(c); ids.append(id)
 			if not layers.has(id): layers[id] = 1.0 if (c as SkeletonModifier3D).active else 0.0

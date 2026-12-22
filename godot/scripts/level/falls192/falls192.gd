@@ -31,6 +31,7 @@ static func build(L) -> void:
 		[-23.0, -44.0, -23.0, -42.0, 6.6, 1.1, 4.0], [-23.0, -39.0, -23.0, -36.0, 6.6, 1.1, 4.0],
 	]
 	for g in gs: _guard(L, g)
+	preload("res://scripts/level/swing503/swing503.gd").start(L)   # swing503: late197's hook-edge curb where a hook is out past a guard (--no-swing503)
 	_cp(L, Vector3(46.0, 13.1, -63.0), Vector3(47.5, 13.1, -66.0), dbg)
 	_cp(L, Vector3(1.5, 0.1, 76.0), Vector3(0.0, 0.1, 83.0), dbg)
 	_cp(L, Vector3(58.0, 3.1, -30.6), Vector3(57.5, 3.1, -34.5), dbg)
@@ -47,6 +48,7 @@ static func _guard(L, g: Array) -> void:
 	bx.size = Vector3(len if along_x else 0.3, h, 0.3 if along_x else len); cs.shape = bx; sb.add_child(cs)
 	L.add_child(sb)
 	sb.global_position = Vector3((a.x + b.x) * 0.5, float(g[4]) + float(g[5]) + h * 0.5, (a.y + b.y) * 0.5)
+	preload("res://scripts/level/swing503/swing503.gd").note(sb, a, b, float(g[4]), float(g[5]))
 
 static func _cp(L, from: Vector3, to: Vector3, dbg: bool) -> void:
 	for c in L.checkpoints:

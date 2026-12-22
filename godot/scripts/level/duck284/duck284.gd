@@ -3,11 +3,12 @@ extends RefCounted
 ## under a cast line while a fight is on, driven by what is actually in the mix: a spectrum analyser at the end of
 ## the Voice, Music and SFX buses reads the speech band (300-3400 Hz) every frame. When the bed (Music + SFX, which
 ## carries Amb and World) comes within TARGET dB of the voice in that band, Music dips up to MUSIC_MAX dB, then SFX up
-## to SFX_MAX. Fast in, gentle out, so the music does not pump; nothing happens in calm areas, in cutscenes (they have
+## to SFX_MAX. Fast in, gentle out, so the music does not pump; in calm only a small Music dip (a670), nothing in cutscenes (they have
 ## their own full dip) or between lines. A fight = bots close or a fight/boss theme playing. Called from Snd._duck_process after voice176's dip (`--no-duck284`).
 ## The analysers are read-only taps (they do not change the sound); the logger (`--duck284-log`) reads them too.
 
 const V176 := preload("res://scripts/level/voice176/voice176.gd")
+const A670 := preload("res://scripts/level/a670/a670.gd")   # a670: a smaller dip under calm lines too
 const LO := 300.0
 const HI := 3400.0
 const TARGET := 6.0        # speech-band margin wanted over the bed, dB
@@ -62,7 +63,9 @@ static func process(snd: Node, dt: float) -> void:
 	if not ensure(): return
 	var want_m := 0.0
 	var want_s := 0.0
-	var live: bool = snd.talking() and not Game.input_locked and fighting(snd)
+	var fight: bool = fighting(snd)
+	var live: bool = snd.talking() and not Game.input_locked and (fight or A670.ON)
+	var m_max: float = MUSIC_MAX if fight else A670.CALM_MAX
 	if live:
 		var v := band("Voice")
 		_venv = maxf(v, _venv - 8.0 * dt)
@@ -70,8 +73,8 @@ static func process(snd: Node, dt: float) -> void:
 		var m := band("Music") + md
 		var s := band("SFX") + sd
 		if _venv > -120.0:
-			while want_m < MUSIC_MAX and _venv - psum(m - want_m, s) < TARGET: want_m += 0.5
-			while want_m >= MUSIC_MAX and want_s < SFX_MAX and _venv - psum(m - want_m, s - want_s) < TARGET: want_s += 0.5
+			while want_m < m_max and _venv - psum(m - want_m, s) < TARGET: want_m += 0.5
+			while fight and want_m >= MUSIC_MAX and want_s < SFX_MAX and _venv - psum(m - want_m, s - want_s) < TARGET: want_s += 0.5
 	else:
 		_venv = -200.0
 	md = move_toward(md, want_m, dt * (ATTACK if want_m > md else RELEASE))

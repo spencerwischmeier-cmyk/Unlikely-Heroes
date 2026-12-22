@@ -4,13 +4,16 @@ extends RefCounted
 ## two chimneys and the market roofs' chimneys were plain slabs of one colour. They get a running-bond brick surface in the
 ## colour they had, and the outside of the Flue gets piers, bands and a corbelled top. The two faces Vesk kicks between
 ## (and their chalk marks) stay flat. No colliders added or changed.
-## The brick picture is drawn once in code (1024 px over 2 m, so a brick is 25 x 8 cm) and mapped in world space.
+## The brick picture is 1024 px over 2 m, so a brick is 25 x 8 cm, and is mapped in world space.
+## o627: the pictures are files now (textures/wall516, saved from _pictures below), so they reach the graphics card
+## compressed (2.7 MB instead of 10.7). `--no-o627` = drawn in code as before. After changing the recipe, save them again.
 const Device := preload("res://scripts/device.gd")
 const PX := 1024
 const COURSES := 24
 const PER_ROW := 8
 
 static var ON := not OS.get_cmdline_user_args().has("--no-wall516")
+static var O627 := not OS.get_cmdline_user_args().has("--no-o627")
 static var _made := {}
 
 static func on() -> bool:
@@ -22,6 +25,11 @@ static func _h(a: float, b: float) -> float:
 ## the picture is a shade around white, so the material's colour stays what it was
 static func _pictures() -> void:
 	if _made.has("alb"): return
+	if O627:
+		_made.alb = load("res://textures/wall516/brick_albedo.png"); _made.nor = load("res://textures/wall516/brick_normal.png")
+		if _made.alb != null and _made.nor != null:
+			for t: Texture2D in [_made.alb, _made.nor]: t.resource_path = ""     # no file name, as when drawn: img496 picks its fine layer by that
+			return
 	var alb := Image.create(PX, PX, false, Image.FORMAT_RGB8); alb.fill(Color(0.66, 0.64, 0.62))
 	var hgt := Image.create(PX, PX, false, Image.FORMAT_RGB8); hgt.fill(Color(0.25, 0.25, 0.25))
 	var rh := float(PX) / COURSES; var bw := float(PX) / PER_ROW

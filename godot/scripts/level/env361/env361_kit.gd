@@ -12,6 +12,8 @@ const K565 := preload("res://scripts/level/kit565/kit565.gd")
 const W564 := preload("res://scripts/level/wall564/wall564.gd")
 const C509 := preload("res://scripts/level/cloth509/cloth509.gd")   # cloth509: garments on the washing lines (PC)
 const Leaf := preload("res://scripts/level/leaf502/leaf502.gd")   # leaf502: real leaves in place of the green balls (PC)
+const G657 := preload("res://scripts/level/g657/g657.gd")   # g657: soft contact shade on the wall behind flat pieces (PC)
+const T574 := preload("res://scripts/level/tarp574/tarp574.gd")
 const Img := preload("res://scripts/level/img495/img495.gd")   # img495: shadows for the bigger pieces, finer code-made textures (PC)
 
 ## Colour-sharing batch: plain painted pieces (a flat colour, no texture, no emission) of one mesh and one rough/metal pair share
@@ -33,7 +35,7 @@ class CBatch extends K.Batch:
 		_shared[k] = m
 		return m
 	func add(key: String, mesh: Mesh, mat: Material, xf: Transform3D) -> void:
-		mesh = K565.shape(key, W564.shape(key, mesh))   # wall564, kit565
+		mesh = T574.shape(key, K565.shape(key, W564.shape(key, mesh)))   # wall564, kit565, tarp574
 		if _plain(mat):
 			var sm := mat as StandardMaterial3D
 			var mt := 0.4 if sm.metallic > 0.2 else 0.0      # two surface classes: painted metal, matt paint
@@ -204,6 +206,10 @@ static func slab(B, W: Wall, key: String, m: Material, a: float, b: float, sx: f
 static func quad(B, W: Wall, key: String, m: Material, a: float, b: float, sx: float, sy: float, c := 0.03) -> void:
 	B.add(key, K.uquad(), m, _t(W, a, b, c, sx, sy, 1.0))
 
+## g657: the soft shade a piece sx x sy leaves on the face behind it
+static func _shade(B, W: Wall, kind: String, a: float, b: float, sx: float, sy: float) -> void:
+	B.add("g657_" + kind, G657.quad(), G657.mat(kind), G657.behind(_t(W, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0), Vector3(a, b, 0.0), sx, sy))
+
 static func pipe_v(B, W: Wall, a: float, b0: float, b1: float, r := 0.09, m: Material = null, off := 0.0) -> void:
 	if m == null: m = Y.mat("steel")
 	var c := r + 0.07 + off
@@ -245,6 +251,7 @@ static func cable(B, W: Wall, a0: float, b0: float, a1: float, b1: float, sag :=
 static func window(B, W: Wall, a: float, b: float, ww: float, wh: float, lit := false, shutters := false, flowers := false, awning := Color(0, 0, 0, 0), trim := Color(0.93, 0.9, 0.82)) -> void:
 	var gm := window_mat(lit)
 	quad(B, W, "win_%s" % lit, gm, a, b, ww, wh, 0.045)
+	if G657.on(): _shade(B, W, "panel", a, b, ww + (0.74 if shutters else 0.2), wh + (0.0 if shutters else 0.2))
 	var tm := paint("trim_" + trim.to_html(false), trim, 0.75)
 	slab(B, W, "sill_" + trim.to_html(false), tm, a, b - wh * 0.5 - 0.04, ww + 0.28, 0.1, 0.2)
 	slab(B, W, "lintel_" + trim.to_html(false), tm, a, b + wh * 0.5 + 0.05, ww + 0.2, 0.1, 0.1)
@@ -344,6 +351,7 @@ static func ivy(B, W: Wall, a: float, b0: float, b1: float, spread := 0.5, seed_
 		var g: Color = greens[rr.randi() % 3]
 		var s := rr.randf_range(0.2, 0.38)
 		B.add("ivy_" + g.to_html(false), Leaf.pad(i) if Leaf.on() else ulow(), paint("ivy_" + g.to_html(false), g, 0.85), _t(W, aa, bb, 0.08 + s * 0.2, s * 1.2, s * 0.9, s * 0.5))
+		if G657.on(): _shade(B, W, "leaf", aa, bb, s * 1.2, s * 0.9)
 
 ## horizontal band of trim along the face (breaks up a blank slab)
 static func band(B, W: Wall, key: String, col: Color, b: float, hgt := 0.28, a0 := 0.0, a1 := -1.0, d := 0.08) -> void:
@@ -446,6 +454,7 @@ static func tarp(B, W: Wall, a: float, b0: float, b1: float, ww: float, col: Col
 	var cols := maxi(int(ww / 0.45), 4)
 	var cw: float = ww / cols
 	var worn := col.darkened(0.4).lerp(Color(0.3, 0.27, 0.22), 0.2)
+	if T574.tarp(B, W, a, b0, b1, ww, paint("tarp_" + worn.to_html(false), worn, 0.97), paint("tarp_rope", Color(0.58, 0.5, 0.34), 0.9), seed_): return
 	var grime := worn.darkened(0.35)
 	var crease := paint("tarp_crease", Color(0.1, 0.09, 0.08), 0.95)
 	for i in cols:

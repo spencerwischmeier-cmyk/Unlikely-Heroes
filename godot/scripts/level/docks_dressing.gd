@@ -44,11 +44,13 @@ static func place(parent: Node3D, name: String, pos: Vector3, rot_y := 0.0, heig
 	holder.add_child(n)
 	n.scale = Vector3.ONE * s
 	if name == "island": preload("res://scripts/level/islet543/islet543.gd").dress(n)      # layered rock (PC)
+	preload("res://scripts/level/spool610/spool610.gd").dress(n, name)      # round spools and bollards (PC)
 	n.position = -Vector3(ab.get_center().x, ab.position.y, ab.get_center().z) * s
 	if collide:
 		var sb := StaticBody3D.new(); var cs := CollisionShape3D.new(); var sh := BoxShape3D.new()
 		sh.size = Vector3(ab.size.x * s * shrink, ab.size.y * s, ab.size.z * s * shrink)
 		cs.shape = sh; cs.position = Vector3(0, ab.size.y * s / 2, 0)
+		preload("res://scripts/level/f705/f705.gd").fit(name, cs, height)      # a floodlight's post stands on its pole
 		sb.add_child(cs); holder.add_child(sb)
 	return holder
 
@@ -134,6 +136,8 @@ static func steam(parent: Node3D, pos: Vector3, scale := 1.0) -> void:
 	var c := Curve.new(); c.add_point(Vector2(0, 0.4)); c.add_point(Vector2(1, 2.4)); p.scale_amount_curve = c
 	var ramp := Gradient.new(); ramp.set_color(0, Color(1, 0.97, 0.92, 0.7)); ramp.set_color(1, Color(1, 1, 1, 0)); p.color_ramp = ramp
 	if f129: ramp.set_color(0, Color(0.96, 0.94, 0.9, 0.3)); p.amount = 14     # fix129: thinner, so overlapping puffs stay translucent (not a white pillar)
+	const U528 := preload("res://scripts/level/unseen528/unseen528.gd")
+	if U528.wanted(): U528.dress(p, U528.STEAM)
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(p); p.position = pos
 
@@ -158,6 +162,7 @@ static func drift(n: Node3D, from: Vector3, to: Vector3, period: float) -> void:
 static func dress(L: Node3D) -> void:
 	# ---- Pier A
 	place(L, "dock_crane", Vector3(31, 0, 42), PI * 0.75, 13.0, true, 0.35)
+	preload("res://scripts/level/g655/g655.gd").legs(L, Vector3(31, 0, 42), PI * 0.75)      # bolted legs (PC)
 	place(L, "crates", Vector3(29.6, 0, 36.5), 0.4, 2.2, true)
 	place(L, "crates", Vector3(48.6, 0, 31), -1.2, 1.9, true)
 	place(L, "barrels", Vector3(30.2, 0, 23.5), 0.0, 1.3, true)

@@ -1,7 +1,15 @@
 extends RefCounted
 ## cam146: hide / show a mesh through its render layers, counted, so two systems (fix142's arena blocks, cam146's lens
 ## clearing) can hide the same mesh and it comes back only when the last one lets go. No allocations after the first use.
+const Y501 := preload("res://scripts/level/yard501/yard501.gd")   # yard501: a block's glowing lip goes with it
+const G659 := preload("res://scripts/level/g659/g659.gd")   # g659: a door's ribs, trim and frame go with its slab
 static func hide(m: VisualInstance3D) -> void:
+	var lip := Y501.lip_of(m)
+	if lip: hide(lip)
+	for p in G659.take(m): _off(p)
+	_off(m)
+
+static func _off(m: VisualInstance3D) -> void:
 	var n := int(m.get_meta(&"c146_n", 0))
 	if n == 0:
 		m.set_meta(&"c146_lay", m.layers)
@@ -9,6 +17,12 @@ static func hide(m: VisualInstance3D) -> void:
 	m.set_meta(&"c146_n", n + 1)
 
 static func show(m: VisualInstance3D) -> void:
+	var lip := Y501.lip_of(m)
+	if lip: show(lip)
+	for p in G659.give(m): _back(p)
+	_back(m)
+
+static func _back(m: VisualInstance3D) -> void:
 	var n := int(m.get_meta(&"c146_n", 0)) - 1
 	if n > 0:
 		m.set_meta(&"c146_n", n)

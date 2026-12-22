@@ -176,6 +176,7 @@ static func flag_mat(c: Color) -> ShaderMaterial:
 	if _flag_mats.has(k): return _flag_mats[k]
 	if _flag_shader == null:
 		_flag_shader = Shader.new(); _flag_shader.code = FLAG_SHADER
+		preload("res://scripts/level/o618/once618.gd").ready(_flag_shader)      # o618: the shared wind from the start
 	var m := ShaderMaterial.new(); m.shader = _flag_shader
 	m.set_shader_parameter("col", c); m.set_shader_parameter("col2", c.lightened(0.7))
 	_flag_mats[k] = m

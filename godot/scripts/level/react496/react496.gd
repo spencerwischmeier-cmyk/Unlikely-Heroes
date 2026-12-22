@@ -58,6 +58,9 @@ var _voice_f := -1
 var beads: MeshInstance3D = null
 var _bead_box := AABB()
 var _bead_cd := 0.0
+const O633 := preload("res://scripts/level/o633/o633.gd")
+const STAMP_NO := ["bell", "pipe", "conduit", "valve", "gauge"]
+var _soft: Array = []          # o633: the things a stamp or a dash can shake, sorted out once (asked every frame of a dash)
 var us := 0
 
 func _ready() -> void:
@@ -153,6 +156,7 @@ func _collect() -> void:
 	if part("bell") and _bell_host != null and is_instance_valid(_bell_host) and _bell_host.bell is Node3D:
 		var c: Vector3 = (_bell_host.bell as Node3D).global_position - Vector3(0, 0.3, 0)
 		_thing("bell", c, c, 2.9, Vector3.ZERO)      # the bell hangs between four stone piers: a hit on those counts
+	_soft = things.filter(func(e: Dictionary) -> bool: return not e.kind in STAMP_NO)
 	stats.ready = true
 	if log_on: print("[react496] ready at frame ", _frames, ": ", counts())
 
@@ -193,8 +197,8 @@ func _strike(p: Vector3, power: float, n: Vector3) -> void:
 	if best != null: _answer(best, bq, power, n)
 
 func _near(p: Vector3, r: float, power: float) -> void:
-	for e in things:
-		if e.cd > _clock or e.kind in ["bell", "pipe", "conduit", "valve", "gauge"]: continue      # a stamp doesn't burst a pipe
+	for e in (_soft if O633.ON else things):
+		if e.cd > _clock or (not O633.ON and e.kind in STAMP_NO): continue      # a stamp doesn't burst a pipe
 		var q := _nearest(e, p)
 		if absf(q.y - p.y) < 3.0 and q.distance_to(p) < r: _answer(e, q, power, Vector3.ZERO)
 
@@ -400,6 +404,7 @@ const TOP := 5.36                               # just under the beam
 const BEAD_SH := """
 shader_type spatial;
 render_mode diffuse_burley;
+uniform bool srgb = true;
 //HELPER
 void vertex() {
 	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -412,7 +417,10 @@ void fragment() {
 	// close to the lens the beads thin out (a fixed dither), so the camera can pass through the curtain
 	float near = smoothstep(0.5, 1.6, length(VERTEX));
 	if (fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715)))) > near) discard;
-	ALBEDO = COLOR.rgb; ROUGHNESS = 0.45; SPECULAR = 0.4;
+	ALBEDO = COLOR.rgb;
+	// true557: the bead colours are written as they should look; Forward+ read them as linear light (pastel beads)
+	if (srgb && !OUTPUT_IS_SRGB) { ALBEDO = mix(pow((ALBEDO + 0.055) / 1.055, vec3(2.4)), ALBEDO / 12.92, lessThan(ALBEDO, vec3(0.04045))); }
+	ROUGHNESS = 0.45; SPECULAR = 0.4;
 }
 """
 static var _bead_mat: ShaderMaterial
@@ -425,6 +433,7 @@ static func bead_material() -> ShaderMaterial:
 		code = code.replace("//HELPER", R495.HELPER).replace("//PUSH", "o += r495_at(wp) * smoothstep(0.0, 1.8, low) * 1.1;")
 	var sh := Shader.new(); sh.code = code
 	_bead_mat = ShaderMaterial.new(); _bead_mat.shader = sh
+	if OS.get_cmdline_user_args().has("--no-true557"): _bead_mat.set_shader_parameter("srgb", false)
 	return _bead_mat
 
 ## how high a strand ends: near the floor by the posts, up over everyone's head in the middle

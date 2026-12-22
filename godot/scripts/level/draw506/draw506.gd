@@ -11,13 +11,16 @@ extends Node
 ## The kits hand over the arrays while they make a mesh (keep()) and the props they place (add()), so nothing is read back.
 ## Whoever moves or hides one instance while playing does it with put(). One prop batch a tick is also
 ## compared whole: a change nobody passed on is copied, and a batch whose mesh was swapped goes back to casting itself.
+const O610 := preload("res://scripts/level/o610/o610.gd")
 const D498 := preload("res://scripts/level/draw498/draw498.gd")
 const L572 := preload("res://scripts/level/lod572/lod572.gd")   # far versions
+const O612 := preload("res://scripts/level/o612/o612.gd")
 const Device := preload("res://scripts/device.gd")
 static var _on := -1
 static var _kept := {}               # Mesh -> per surface [points, indices, all arrays (null: a plain material)]
 static var _made := {}               # Mesh -> its shadow mesh, or null: not worth one (the kits keep their meshes over a reload too)
 static var _adds: Array[int] = []    # MultiMeshInstance3Ds the kits placed
+static var n_swapped := 0            # draw607: kits whose placed mesh replaced the kept one
 static var _twin := {}               # MultiMesh instance id -> its shadow MultiMesh
 
 var _log := OS.get_cmdline_user_args().has("--draw506-log")
@@ -49,9 +52,25 @@ static func keep(m: ArrayMesh, st: SurfaceTool, mat: Material) -> void:
 
 ## a surface added to a kit's mesh afterwards (front503's window panes)
 static func keep_more(m: ArrayMesh, a: Array, mat: Material) -> void:
-	if not _kept.has(m): return
+	if not _kept.has(m) or _kept[m] == null: return
 	var plain: bool = mat is StandardMaterial3D and mat.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED
 	_kept[m].append([a[Mesh.ARRAY_VERTEX], a[Mesh.ARRAY_INDEX], null if plain else a])
+
+## draw607 (`--no-draw607` = off): the kits reshape the mesh they kept after keep() (lamp601, post602, tower593, volt558, span571,
+## cart578, cabin583, rugs585 ... return a new mesh), so _kept was keyed by a mesh that is never placed and those props kept
+## casting every surface. The kit calls this once, with the mesh it kept and the one it places: the placed one is kept instead,
+## its surfaces read back when the batches are planned (one kit's mesh is still changed in place after kit() returns: a shadow
+## read at swap time came out 0.8 m narrower than the drawn prop).
+static func swap(old: Mesh, now: Mesh) -> void:
+	if not on() or OS.get_cmdline_user_args().has("--no-draw607") or old == null or now == null or old == now or not _kept.has(old): return
+	if not (now is ArrayMesh): return
+	_kept.erase(old); _kept[now] = null     # read when the batches are planned: a pass may still change the mesh in place after this
+	n_swapped += 1
+
+## a swapped-in mesh's surfaces, read as they are now (draw607)
+static func _read(m: ArrayMesh) -> void:
+	_kept[m] = []
+	for i in m.get_surface_count(): keep_more(m, m.surface_get_arrays(i), m.surface_get_material(i))
 
 static func add(g: MultiMeshInstance3D) -> void:
 	if on(): _adds.append(g.get_instance_id())
@@ -84,7 +103,8 @@ func _physics_process(dt: float) -> void:     # (instances are written in physic
 			while Time.get_ticks_usec() - t0 < 1500:
 				if _jobs.is_empty():
 					_state = 3
-					if _log: print("[draw506] %d prop batches: %d shadow surfaces -> %d" % [_rows.size(), n_before, n_after])
+					if _log: print("[draw506] %d prop batches: %d shadow surfaces -> %d (draw607: %d kit meshes swapped in%s)" % [_rows.size(), n_before, n_after, n_swapped, (", shape check %d meshes, %d differ" % [n_checked, n_bad]) if _check607 else ""])
+					if _log: print("[draw506] kept meshes left after the plan: %d, shadow meshes made %d" % [_kept.size(), _made.size()])
 					return
 				_put_up()
 		3: _look()
@@ -97,6 +117,7 @@ func _plan() -> void:
 		if g == null or not g.is_inside_tree() or g.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_ON or g.material_override != null \
 			or g.material_overlay != null or g.multimesh == null or g.multimesh.use_colors or g.multimesh.use_custom_data: continue
 		var m := g.multimesh.mesh
+		if _kept.get(m, []) == null: _read(m as ArrayMesh)   # draw607
 		if _made.has(m):
 			if _made[m] == null: continue
 		elif not _kept.has(m) or (_kept[m] as Array).size() != m.get_surface_count(): continue
@@ -116,8 +137,8 @@ func _plan() -> void:
 			else: seen[c] = true
 			how.append(c)
 		if m.get_surface_count() - own - seen.size() < 2: _made[m] = null; continue
-		todo.append([m, _kept[m], how, [], by[m]])
-	_kept.clear()
+		todo.append([m, _kept[m], how, [], by[m], O612.old_of(m)])
+	_kept.clear(); O612.forget()
 	_todo = todo
 	_jobs.append_array(todo)
 	if not todo.is_empty(): _tid = WorkerThreadPool.add_group_task(_join, todo.size(), -1, false, "draw506")
@@ -153,7 +174,9 @@ func _join(i: int) -> void:
 				for k: int in si: ix.append(base + k)
 		if not ix.is_empty():
 			var w := D498.weld(v, ix)
-			j[3].append([c, w, L572.lods(w)])
+			var far := L572.lods(w)
+			O612.add_old_shadow(j[5], j[2], c, w, far, j[1])   # o612
+			j[3].append([c, w, far])
 
 func _put_up() -> void:
 	var j: Array = _jobs.back()
@@ -168,6 +191,7 @@ func _put_up() -> void:
 			am.surface_set_material(am.get_surface_count() - 1, (j[0] as Mesh).surface_get_material(s))
 		j[1] = am; j[3] = null
 		_made[j[0]] = am
+		if _check607: _check(j[0], am)
 		return
 	if (j[4] as Array).is_empty(): _jobs.pop_back(); return
 	var g := instance_from_id(j[4].pop_back()) as MultiMeshInstance3D
@@ -197,6 +221,38 @@ func _put_up() -> void:
 	_twin[a.get_instance_id()] = b
 	_rows.append([g.get_instance_id(), a, j[0], t])
 	n_before += (j[0] as Mesh).get_surface_count(); n_after += (j[1] as Mesh).get_surface_count()
+
+## draw607 (`--draw607-check`): the shadow mesh is the placed mesh's shape: same bounds of the points its triangles use (1 cm),
+## same triangle count
+static func _used(m: Mesh) -> AABB:
+	var ab := AABB(); var first := true
+	for i in m.get_surface_count():
+		var a := m.surface_get_arrays(i)
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var ix = a[Mesh.ARRAY_INDEX]
+		var idx: PackedInt32Array = ix if ix != null else PackedInt32Array(range(v.size()))
+		for k in idx:
+			if first: ab = AABB(v[k], Vector3.ZERO); first = false
+			else: ab = ab.expand(v[k])
+	return ab
+
+var _check607 := OS.get_cmdline_user_args().has("--draw607-check")
+var n_checked := 0
+var n_bad := 0
+func _check(src: Mesh, sh: ArrayMesh) -> void:
+	var t_src := 0; var t_sh := 0
+	for i in src.get_surface_count():
+		var a := src.surface_get_arrays(i)
+		t_src += (a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else a[Mesh.ARRAY_VERTEX]).size() / 3
+	for i in sh.get_surface_count():
+		var a := sh.surface_get_arrays(i)
+		t_sh += (a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else a[Mesh.ARRAY_VERTEX]).size() / 3
+	var ab0 := _used(src); var ab1 := _used(sh)
+	var ok := t_src == t_sh and ab0.position.distance_to(ab1.position) < 0.01 and ab0.size.distance_to(ab1.size) < 0.01
+	n_checked += 1
+	if not ok:
+		n_bad += 1
+		print("[draw607] check DIFF %s: tris %d vs shadow %d, aabb %s vs %s" % [src.resource_name, t_src, t_sh, ab0, ab1])
 
 static func _copy(a: MultiMesh, b: MultiMesh) -> void:
 	var buf := a.buffer
@@ -229,6 +285,9 @@ func _look() -> void:
 	var b := t.multimesh
 	if b.visible_instance_count != a.visible_instance_count: b.visible_instance_count = a.visible_instance_count
 	if t.visibility_range_end != g.visibility_range_end: t.visibility_range_end = g.visibility_range_end
+	if r.size() == 4 and O610.ON:      # o610: once per batch, so the engine keeps both in memory from here on
+		if a.instance_count > 0: a.get_instance_transform(0); b.get_instance_transform(0)
+		r.append(true)
 	if a.buffer != b.buffer:
 		_copy(a, b); n_synced += 1
 		if _log: print("[draw506] caught up with a change to %s" % g.name)

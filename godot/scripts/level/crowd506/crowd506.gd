@@ -6,10 +6,21 @@ extends RefCounted
 ## Not below 40 fps (the steps would get long), not for people boarding the shuttle. `--no-crowd506`.
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-crowd506")
 const C498 := preload("res://scripts/level/crowd498/crowd498.gd")
+const O620 := preload("res://scripts/level/o620/o620.gd")
 const LONG := 0.025
 
 ## the time this person steps by this frame, or -1: not this frame
 static func turn(p: Dictionary, dt: float) -> float:
+	if O620.ON:      # o620: the same, with the cheap questions first
+		if p.rest506:
+			var sum: float = dt + p.t506
+			p.t506 = 0.0; p.rest506 = false; p.dt506 = sum
+			return sum
+		if ON and p.off and (Engine.get_process_frames() + int(p.phase)) % 2 == 1 and p.active and dt < LONG and p.state != "board" and p.state != "gone" and C498.off(p.pos):
+			p.t506 = dt; p.rest506 = true
+			return -1.0
+		p.dt506 = dt
+		return dt
 	var all: float = dt + p.get("t506", 0.0)
 	# (the same frames crowd498 moves their bones on: those with frame % 4 == phase % 4)
 	if ON and p.off and p.active and p.state != "board" and p.state != "gone" and all == dt and dt < LONG and (Engine.get_process_frames() + int(p.phase)) % 2 == 1 and C498.off(p.pos):

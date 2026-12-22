@@ -17,6 +17,7 @@ const G553 := preload("res://scripts/level/guard553/guard553.gd")
 const A498 := preload("res://scripts/level/a11y498/a11y498.gd")
 const M := preload("res://scripts/mats.gd")
 const Spread := preload("res://scripts/level/layout/spread.gd")
+const Y501 := preload("res://scripts/level/yard501/yard501.gd")
 
 var start_pos := Vector3(0, 0.5, 91)
 var start_yaw := PI
@@ -70,6 +71,8 @@ var glow_cyan := M.glow(Color(0.25, 0.94, 1.0), 4.0)
 var glow_warm := M.glow(Color(1.0, 0.63, 0.19), 3.0)
 
 func _ready() -> void:
+	preload("res://scripts/level/seam501/seam501.gd").warm()   # seam501: whole roller and work crew bodies before anyone spawns
+	Y501.lips_reset()
 	_build()
 	_debug_start()
 
@@ -108,7 +111,7 @@ func box(pos: Vector3, size: Vector3, mat: Material, collide := true, parent: No
 ## a raised block standing on y0 with a glowing lip
 func block(x: float, z: float, sx: float, sz: float, h: float, y0 := 0.0, mat: Material = null, lip := true) -> MeshInstance3D:
 	var m := box(Vector3(x, y0 + h / 2, z), Vector3(sx, h, sz), mat if mat else M.deck(Color(0.75, 0.82, 0.88)))
-	if lip: box(Vector3(x, y0 + h - 0.03, z), Vector3(sx + 0.03, 0.05, sz + 0.03), glow_warm, false)
+	if lip: Y501.lip(m, box(Vector3(x, y0 + h - 0.03, z), Vector3(sx + 0.03, 0.05, sz + 0.03), glow_warm, false))   # yard501: a hidden block takes its lip along
 	return m
 
 func cyl(pos: Vector3, r_top: float, r_bot: float, h: float, mat: Material, sides := 24, collide := false) -> MeshInstance3D:
@@ -378,9 +381,10 @@ func gate(id: String, center: Vector3, width: float, height := 4.0, along_x := t
 	box(Vector3(0, height / 2, 0), size, field_mat, true, n)
 	for s in [-1, 1]:
 		var off: Vector3 = Vector3(s * width / 2, 0, 0) if along_x else Vector3(0, 0, s * width / 2)
-		box(off + Vector3(0, height / 2 + 0.2, 0), Vector3(0.5, height + 0.4, 0.5), mat_dark, true, n)
+		var post := box(off + Vector3(0, height / 2 + 0.2, 0), Vector3(0.5, height + 0.4, 0.5), mat_dark, true, n)
 		mesh_at(SphereMesh.new(), M.glow(Color(1, 0.3, 0.2), 5.0), off + Vector3(0, height + 0.6, 0), n).scale = Vector3.ONE * 0.5
 		P505.post(self, n, off, height + 0.4)
+		preload("res://scripts/level/g659/g659.gd").with(post, n.get_children().slice(post.get_index() + 1))   # g659: its trim and lamp go when the camera hides it
 	gates[id] = n
 
 func open_gate(id: String) -> void:
@@ -420,6 +424,8 @@ func turbine(pos: Vector3, rot_y := 0.0) -> void:
 func _build() -> void:
 	# each area is built at its original coordinates, tagged, and pushed out from the plaza by Spread.apply()
 	# (scripts/level/layout/spread.gd); the routes between areas are built after that (areas/w_routes.gd)
+	preload("res://scripts/level/smooth500/smooth500.gd").warm(self)   # smooth500: rounded props lose their chipped shading before anything copies them
+	preload("res://scripts/level/flush515/flush515.gd").warm()   # flush515: no two paints fighting for the same face inside a model
 	Spread.reset()
 	Spread.begin(self, "junk"); _build_junkyard(); Spread.end(self); Game.mem_mark("level junkyard")
 	Spread.begin(self, "plaza"); _build_plaza(); Spread.end(self); Game.mem_mark("level plaza")
@@ -469,8 +475,8 @@ func _build_junkyard() -> void:
 	prop("generator", Vector3(10, 0, 94.5), 0.3)
 	prop("antenna", Vector3(-15, 0, 94))
 	# tutorial run: low junk walls to hop
-	block(0, 86, 9, 0.8, 0.8, 0, mat_rust)
-	block(-3, 80.5, 0.8, 7, 1.0, 0, mat_rust)
+	preload("res://scripts/level/hop591/hop591.gd").wall(block(0, 86, 9, 0.8, 0.8, 0, mat_rust), 0)   # hop591
+	preload("res://scripts/level/hop591/hop591.gd").wall(block(-3, 80.5, 0.8, 7, 1.0, 0, mat_rust), 1)   # hop591
 	hint_sign_dev({ kb = "SPACE: JUMP. HOLD IT TO GO HIGHER", pad = "{jump}: JUMP. HOLD IT TO GO HIGHER", touch = "TAP JUMP TO HOP. HOLD IT TO GO HIGHER" }, Vector3(4.8, 0, 87), PI)
 	# the scrap pile where Dodger crashed (two jumps up), and a hidden shelf above it
 	block(-9, 78.5, 4, 4, 1.2, 0, mat_rust)
@@ -511,6 +517,7 @@ func _build_plaza() -> void:
 	hint_sign("CRANE YARD: CLOSED FOR SIGNAL MAINTENANCE", Vector3(-1, 0, 15.6), 0.0)
 
 func _build_terrace() -> void:
+	preload("res://scripts/level/hoop502/hoop502.gd").warm()   # hoop502: market barrels, baskets, sacks and carts with their round parts the right way round
 	# Market Terrace (west of the plaza), then tiers that need the double jump, a glide gap, pillars,
 	# and the Roof Gardens on top
 	var t1 := rect(-39, 37, 22, 26)

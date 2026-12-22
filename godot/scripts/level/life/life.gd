@@ -304,13 +304,18 @@ func _b_sweep(g: Dictionary, d: Dictionary) -> void:
 	var piv := Node3D.new(); w.node.add_child(piv); piv.position = Vector3(0, 0.85, 0.5)
 	var br := Props.broom(); piv.add_child(br); br.rotation.x = -0.55
 	br.position = Vector3(0, 0, 0)
-	_clip(w, "idle")
+	preload("res://scripts/level/g652/g652.gd").broom(w, piv, br)      # g652: on the floor, in both hands
+	_clip(w, "carry" if w.node.has_meta("g652") else "idle")
 	g.p.who = w; g.p.piv = piv; g.p.x = 0.0; g.p.dir = 1.0
+	g.p.lane = preload("res://scripts/level/g652/g652.gd").lane(g.root, 1.8)      # g703
 
 func _t_sweep(p: Dictionary, dt: float) -> void:
+	if p.get("w652", false): return      # w652: resting on the broom
 	var w: Dictionary = p.who
 	p.x += p.dir * 0.28 * dt
-	if absf(p.x) > 1.8: p.dir = -signf(p.x); p.x = signf(p.x) * 1.8
+	var ln: Vector2 = p.lane
+	if p.x < ln.x: p.dir = 1.0; p.x = ln.x
+	elif p.x > ln.y: p.dir = -1.0; p.x = ln.y
 	w.node.position.x = p.x
 	w.node.rotation.y = lerp_angle(w.node.rotation.y, PI / 2 * p.dir, 1.0 - exp(-4.0 * dt))
 	(p.piv as Node3D).rotation.y = sin(t * 3.3) * 0.5
@@ -389,6 +394,7 @@ func _b_fisher(g: Dictionary, d: Dictionary) -> void:
 	var rod := Props.rod(); piv.add_child(rod)
 	rod.rotation.x = 0.0; rod.position = Vector3.ZERO
 	piv.rotation.x = -0.55
+	preload("res://scripts/level/g652/g652.gd").rod(f, piv)      # g652: in both hands
 	var tip := Node3D.new(); piv.add_child(tip); tip.position = Vector3(0, 0, 2.0)
 	var ln := Props.line(); tip.add_child(ln)
 	var bk := Props.bucket(); g.root.add_child(bk); bk.position = Vector3(-0.75, 0, 0.1)
@@ -484,7 +490,7 @@ func _b_ferry(g: Dictionary, d: Dictionary) -> void:
 	var sc: PackedScene = load("res://models/dockskit/dk_blimp.glb") if ResourceLoader.exists("res://models/dockskit/dk_blimp.glb") else null
 	if sc == null: g.failed = true
 	else:
-		var hull: Node3D = sc.instantiate(); ship.add_child(hull)
+		var hull: Node3D = sc.instantiate(); ship.add_child(hull); preload("res://scripts/level/stall584/stall584.gd").fit(hull, "dk_blimp")
 		for mi in hull.find_children("*", "MeshInstance3D", true, false): (mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var plank := Props.plank(); g.root.add_child(plank); plank.visible = false
 	var rail := Node3D.new(); ship.add_child(rail)
