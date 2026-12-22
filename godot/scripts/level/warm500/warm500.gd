@@ -21,6 +21,7 @@ const WIND := preload("res://scripts/level/wind225/wind225.gd")
 const BLAST := preload("res://scripts/level/blast393/blast393.gd")
 const CRISP := preload("res://scripts/level/sharp182/sharp182.gd")
 const CONT := preload("res://scripts/level/sharp182/container_mesh.gd")
+const O631 := preload("res://scripts/level/o631/o631.gd")
 const SWAY := preload("res://scripts/level/sway300/sway300.gd")
 const PER_FRAME := 1       # looks added to the view a frame (each may take a while on a PC's very first launch)
 const KEEP := 4            # frames each one is drawn
@@ -71,6 +72,7 @@ var _swayed := {}
 var _littered := {}
 var _fam := {}             # sway shader id -> sway300's family
 var _s300: Node
+var _o631 = O631.new() if O631.ON else null
 var _wind := false
 var _blast := false
 var _us := 0
@@ -110,6 +112,7 @@ func _run() -> void:
 		var ok: bool = e[1] and (s == null or n == L or POP.ALLOW.has(String(s.resource_path).get_file()))
 		if n is GeometryInstance3D:
 			_sway(n)
+			if _o631 != null: _o631.piece(self, n, pop)
 			if _s300 != null: _damp(n)
 			if ok and s == null: _predict(n, pop)
 		for c in n.get_children(): stack.append([c.get_instance_id(), ok])
@@ -117,6 +120,7 @@ func _run() -> void:
 	if CRISP.on() and pop != null:        # containers that are painted later than this
 		var cm := ShaderMaterial.new(); cm.shader = load(CRISP.SHADER)
 		_shader_looks(cm, _plain_box(), layout(_plain_box(), 0), true, false, pop)
+	if _o631 != null: _o631.last(self)
 	for x in EXTRA: _want(_from_key(x[0]), ClassDB.instantiate(x[1]), PRIM)
 	_want(load("res://scripts/level/air150/air150.gd").bird_mat(), load("res://scripts/level/air150/air150.gd").bird_mesh(), layout(load("res://scripts/level/air150/air150.gd").bird_mesh(), 0))
 	for m in preload("res://scripts/level/g646/g646.gd").looks(): _want(m, PlaneMesh.new(), PRIM)        # the puddles, far and near
@@ -146,6 +150,7 @@ func _sway_mat(m: Material, litter: bool) -> void:
 	if not _swayed.has(id):
 		_swayed[id] = true
 		WIND.ensure(); WIND.patch(sh)
+		if _o631 != null: _o631.sharp(sh)
 		if _s300 != null and SWAY.family(m) != "": _fam[id] = SWAY.family(m)
 	if litter and _blast and not _littered.has(id):
 		_littered[id] = true
@@ -168,6 +173,7 @@ func _damp(g: GeometryInstance3D) -> void:
 		if sh == null: continue
 		var c := ShaderMaterial.new(); c.shader = sh
 		_want(c, me, layout(me, s))
+		if _o631 != null and layout(me, s) == O631.CUT: _want(c, null, O631.TINTED)      # (cam254's pieces of it)
 
 ## the looks pop222 and the batcher will give this piece
 func _predict(g: GeometryInstance3D, pop: Node) -> void:
@@ -194,8 +200,9 @@ func _predict(g: GeometryInstance3D, pop: Node) -> void:
 		var can: bool = fades and sm.distance_fade_mode == BaseMaterial3D.DISTANCE_FADE_DISABLED and not sm.emission_enabled
 		if can: _want(sm, me, lay, true)
 		if merges and sm.billboard_mode == BaseMaterial3D.BILLBOARD_DISABLED:
-			_want(sm, me, PRIM, false, true)
-			if can: _want(sm, me, PRIM, true, true)
+			var bl: String = PRIM if _o631 == null or not sm.vertex_color_use_as_albedo else O631.TINTED
+			_want(sm, me, bl, false, true)
+			if can: _want(sm, me, bl, true, true)
 
 func _shader_looks(m: Material, me: Mesh, lay: String, fades: bool, merges: bool, pop: Node) -> void:
 	var sh := (m as ShaderMaterial).shader
@@ -246,7 +253,7 @@ func _want(m: Material, me: Mesh, lay: String, fade := false, batch := false) ->
 		c = d
 	_seen[k] = true
 	_held[k] = c
-	_todo.append([c, _box if lay == PRIM else (_kit_box() if lay == KIT else me), lay])
+	_todo.append([c, _box if lay == PRIM else (_kit_box() if lay == KIT else (O631.box(lay) if me == null or lay == O631.TINTED else me)), lay])
 
 var _box := BoxMesh.new()
 var _plain: ArrayMesh
@@ -271,6 +278,7 @@ func _kit_box() -> ArrayMesh:
 static func _from_key(k: String) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.texture_repeat = false; m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	if O631.ON: m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED      # o631: a key without shading_mode is an unlit look (it was drawn lit)
 	for w in k.split(" ").slice(1):
 		if w.contains("="): m.set(w.get_slice("=", 0), int(w.get_slice("=", 1)))
 		else: m.set(w, true)
