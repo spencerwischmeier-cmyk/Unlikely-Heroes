@@ -42,6 +42,8 @@ func _ready() -> void:
 	_leaves()
 	_mist()
 	_clouds()
+	const Faint := preload("res://scripts/level/faint517/faint517.gd")
+	if Faint.wanted(): Faint.apply(em)
 	Game.boss_started.connect(func(_n): _boss = true; _sweep(true))
 	Game.boss_defeated.connect(func(_n): _boss = false)
 	if OS.get_cmdline_user_args().has("--vfx76-stats"):
