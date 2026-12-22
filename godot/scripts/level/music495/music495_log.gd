@@ -69,9 +69,9 @@ func _process(dt: float) -> void:
 	if live and (cur.begins_with("combat_") or cur.begins_with("boss")): theme = cur
 	if bool(d.combat) != live:
 		live = bool(d.combat)
-		if live: fight_t = t
+		if live: fight_t = t; theme = cur if cur.begins_with("combat_") or cur.begins_with("boss") else "held"     # (held: music496's skirmish)
 		elif t - fight_t > 3.0:
-			var same: bool = not fights.is_empty() and fights[-1][0] == theme
+			var same: bool = not fights.is_empty() and fights[-1][0] == theme and theme != "held"
 			fights.append([theme, t - fight_t, same]); _row("fight %d: %s, %.0f s%s" % [fights.size(), theme, t - fight_t, "  SAME" if same else ""])
 	var mode := "F"
 	if M.layers.has(cur): mode = M.layers[cur].mode

@@ -108,10 +108,17 @@ func _want(t: String, l: Dictionary, bar: int) -> Array:
 		if l.mode != "F" and l.get("thin", false): return ["F", true]
 		if open_t > 0.0 or Snd.music_lift > 0.05 or near >= 4: return ["F", true]
 		return [_plan(FIGHT_PLAN, l.n, phrase), false]
+	var m496: String = _m496().mix()   # music496: full for a skirmish, no drums under a story beat
+	if m496 != "": return [m496, true]
 	if settle > 0.0: return ["M", true]
 	var mi = preload("res://scripts/level/musicint389/musicint389.gd").inst
 	if mi != null and is_instance_valid(mi) and float(mi.idle_k) > 0.5: return ["M", true]
 	return [_plan(AREA_PLAN, l.n, phrase), false]
+
+static var _m496s: GDScript = null
+static func _m496() -> GDScript:
+	if _m496s == null: _m496s = load("res://scripts/level/music496/music496.gd")   # (it preloads this file)
+	return _m496s
 
 static func _plan(p: Array, n: int, phrase: int) -> String:
 	var row: String = p[n if n < p.size() else 1 + (n - 1) % (p.size() - 1)]
