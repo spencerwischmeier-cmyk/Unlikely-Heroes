@@ -12,6 +12,7 @@ extends Node
 ## Whoever moves or hides one instance while playing does it with put(). One prop batch a tick is also
 ## compared whole: a change nobody passed on is copied, and a batch whose mesh was swapped goes back to casting itself.
 const D498 := preload("res://scripts/level/draw498/draw498.gd")
+const L572 := preload("res://scripts/level/lod572/lod572.gd")   # far versions
 const Device := preload("res://scripts/device.gd")
 static var _on := -1
 static var _kept := {}               # Mesh -> per surface [points, indices, all arrays (null: a plain material)]
@@ -150,14 +151,16 @@ func _join(i: int) -> void:
 				for k in v.size() - base: ix.append(base + k)
 			else:
 				for k: int in si: ix.append(base + k)
-		if not ix.is_empty(): j[3].append([c, D498.weld(v, ix)])
+		if not ix.is_empty():
+			var w := D498.weld(v, ix)
+			j[3].append([c, w, L572.lods(w)])
 
 func _put_up() -> void:
 	var j: Array = _jobs.back()
 	if j[3] != null:                 # first its shadow mesh, then its batches one by one
 		var am := ArrayMesh.new()
 		for e in j[3]:
-			am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, e[1])
+			am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, e[1], [], e[2])
 			if e[0] != 0: am.surface_set_material(am.get_surface_count() - 1, _plain_mat(e[0]))
 		for s in (j[2] as PackedInt32Array).size():
 			if j[2][s] >= 0: continue
