@@ -20,11 +20,19 @@ extends Node
 ## draw504 (`--no-draw504`): pieces with the level's own surface shaders too (painted steel, floor slabs, garden surfaces),
 ## if the shader neither moves the surface nor cuts holes in it (read from its code). pop222's dithering copies of them dither
 ## their shadow away as well; those go in batches of their own that do the same, dot for dot.
-## Left alone: meshes that live only on the renderer's side (ArrayMesh: reading them back would stall it mid-play).
+## draw505 (`--no-draw505`): the batcher's merged level pieces (StaticBatches, about 540, one per material and cell) too. Their
+## positions are kept back when they are made (keep()), corners shared, and dropped once read.
+## Left alone: other meshes that live only on the renderer's side (reading them back would stall it mid-play), and any batch
+## of more than KEEP_VERTS points (49 of them hold two thirds of all points: little to win, a lot of memory).
 const T := preload("res://scripts/level/draw498/draw498_twin.gd")
 static var ON := not OS.get_cmdline_user_args().has("--no-draw498")
 static var ON504 := not OS.get_cmdline_user_args().has("--no-draw504")
 const BIG := 40.0                # draw504: a floor slab longer than this stays on its own (its batch would reach into every cascade)
+static var ON505 := ON and not OS.get_cmdline_user_args().has("--no-draw505")
+const KEEP_VERTS := 8000
+const BIG_BATCH := 80.0
+static var kept := {}            # Mesh -> [points, indices], from the batcher until they are read here
+static var _live := 0            # the instance they are for (none on phones and the web)
 const SLICE_US := 1500
 const MIN_GROUP := 3
 const WATCH := 3.0               # seconds between listing the pieces and merging them: one that moved meanwhile is a mover, left alone
@@ -86,9 +94,12 @@ var _dirty: Array[int] = []
 var skipped := {}
 var n_batches := 0
 var n_moved := 0
+var n_kept := 0                  # draw505: batcher pieces taken in, and their points
+var v_kept := 0
 var _worst := 0                  # longest building frame, us
 
 func _ready() -> void:
+	_live = get_instance_id()
 	process_priority = 1000      # after everything that hides or moves pieces this frame
 
 func _process(dt: float) -> void:
@@ -106,7 +117,13 @@ func _process(dt: float) -> void:
 			_aa = a
 			twins.append_array(casters); casters.clear()
 			_state = 1
-		1: _sort()
+			_weld_jobs = kept.values()
+			if not _weld_jobs.is_empty(): _weld_id = WorkerThreadPool.add_group_task(_weld, _weld_jobs.size(), -1, false, "draw498")
+		1:
+			if _weld_id >= 0:
+				if not WorkerThreadPool.is_group_task_completed(_weld_id): return
+				WorkerThreadPool.wait_for_group_task_completion(_weld_id); _weld_id = -1; _weld_jobs.clear()
+			_sort()
 		2:
 			_t += dt
 			if _t < WATCH: return
@@ -126,7 +143,7 @@ func _sort() -> void:
 		var t := instance_from_id(twins[_i]) as MeshInstance3D
 		_i += 1
 		if t == null or not t.is_inside_tree(): _skip("gone"); continue
-		if not (t.mesh is PrimitiveMesh): _skip("array mesh"); continue
+		if not (t.mesh is PrimitiveMesh) and not kept.has(t.mesh): _skip("array mesh"); continue
 		if t.get_script() != null or t.skin != null: _skip("scripted"); continue
 		if t.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY and (t.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_ON \
 			or t.visibility_range_begin > 0.0 or not t.visibility_parent.is_empty() or t.visibility_range_fade_mode != GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED):
@@ -136,7 +153,7 @@ func _sort() -> void:
 		if m is ShaderMaterial and ON504:
 			var how := _plain(m as ShaderMaterial)
 			if how < 0 or t.material_overlay != null: _skip("material"); continue
-			if (t.global_transform.basis.get_scale() * t.mesh.get_aabb().size).length() > BIG: _skip("big slab"); continue
+			if (t.global_transform.basis.get_scale() * t.mesh.get_aabb().size).length() > (BIG if t.mesh is PrimitiveMesh else BIG_BATCH): _skip("big slab"); continue
 			cull = how
 		elif m != null:
 			if not (m is StandardMaterial3D): _skip("material"); continue
@@ -183,8 +200,8 @@ func _build() -> void:
 	if _todo.is_empty() and _verts.is_empty():
 		if _jobs.is_empty():
 			_state = 3
-			_cells.clear(); _lines.clear(); twins.clear()
-			if _log: print("[draw498] %d pieces cast from %d batches, longest building frame %.1f ms; left alone %s" % [rows.size(), n_batches, _worst / 1000.0, skipped])
+			_cells.clear(); _lines.clear(); twins.clear(); kept.clear()
+			if _log: print("[draw498] %d pieces cast from %d batches, longest building frame %.1f ms; %d of them merged level pieces (%d points); left alone %s" % [rows.size(), n_batches, _worst / 1000.0, n_kept, v_kept, skipped])
 			return
 		_key = _jobs.pop_back()
 		_todo = _cells[_key]
@@ -217,9 +234,17 @@ func _read(c: Array) -> void:
 	var piece: Node3D = t if own_shadow else t.get_parent()
 	var line: bool = _lines.has(piece.get_instance_id())
 	if not still(t.global_transform, c[1], line): _skip("moves"); return
-	var arr := (t.mesh as PrimitiveMesh).get_mesh_arrays()
-	var src: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
-	var si: PackedInt32Array = arr[Mesh.ARRAY_INDEX] if arr[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+	var src: PackedVector3Array
+	var si := PackedInt32Array()
+	if t.mesh is PrimitiveMesh:
+		var arr := (t.mesh as PrimitiveMesh).get_mesh_arrays()
+		src = arr[Mesh.ARRAY_VERTEX]
+		if arr[Mesh.ARRAY_INDEX] != null: si = arr[Mesh.ARRAY_INDEX]
+	else:
+		if not kept.has(t.mesh): _skip("mesh changed"); return
+		src = kept[t.mesh][0]; si = kept[t.mesh][1]
+		kept.erase(t.mesh)
+		n_kept += 1; v_kept += src.size()
 	if si.is_empty(): _skip("no index"); return
 	var xf: Transform3D = t.global_transform
 	var d: float = t.visibility_range_end if t.visibility_range_end > 0.0 else FAR
@@ -309,6 +334,27 @@ func _material(cull: int) -> ShaderMaterial:
 		m.set_shader_parameter("px_k", maxf(_k, 0.0))
 		_mats[cull] = m
 	return _mats[cull]
+
+## a mesh made from arrays the maker has at hand: its points and indices, corners shared (a shadow has no normals or UVs)
+static func keep(m: ArrayMesh, arrays: Array) -> void:
+	if _live == 0 or not ON505 or arrays[Mesh.ARRAY_INDEX] == null or (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() > KEEP_VERTS or m.get_surface_count() != 1: return
+	kept[m] = [arrays[Mesh.ARRAY_VERTEX], arrays[Mesh.ARRAY_INDEX]]
+
+## on a worker thread: points at the same place become one (a box: 24 -> 8)
+var _weld_id := -1
+var _weld_jobs: Array = []
+func _weld(i: int) -> void:
+	var e: Array = _weld_jobs[i]
+	var a := []; a.resize(Mesh.ARRAY_MAX)
+	a[Mesh.ARRAY_VERTEX] = e[0]; a[Mesh.ARRAY_INDEX] = e[1]
+	var st := SurfaceTool.new()
+	st.create_from_arrays(a); st.deindex(); st.index()
+	var o := st.commit_to_arrays()
+	if o[Mesh.ARRAY_INDEX] != null: e[0] = o[Mesh.ARRAY_VERTEX]; e[1] = o[Mesh.ARRAY_INDEX]
+
+func _exit_tree() -> void:
+	if _weld_id >= 0: WorkerThreadPool.wait_for_group_task_completion(_weld_id); _weld_id = -1
+	if _live == get_instance_id(): _live = 0; kept.clear()
 
 ## the widening follows the lens and the window like aa280's
 func _follow() -> void:
