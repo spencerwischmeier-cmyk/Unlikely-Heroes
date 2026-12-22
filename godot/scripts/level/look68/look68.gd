@@ -52,12 +52,14 @@ static func on() -> bool:
 static func _tint() -> Material:
 	if not _mats.has("tint"):
 		var m := StandardMaterial3D.new(); m.vertex_color_use_as_albedo = true; m.roughness = 0.9
+		preload("res://scripts/level/true583/true583.gd").yard(m)      # true602: its colours as written, on PC too
 		_mats["tint"] = m
 	return _mats["tint"]
 
 static func _metal_tint() -> Material:
 	if not _mats.has("mtint"):
 		var m := StandardMaterial3D.new(); m.vertex_color_use_as_albedo = true; m.roughness = 0.55; m.metallic = 0.45
+		preload("res://scripts/level/true583/true583.gd").yard(m)      # true602: its colours as written, on PC too
 		_mats["mtint"] = m
 	return _mats["mtint"]
 
