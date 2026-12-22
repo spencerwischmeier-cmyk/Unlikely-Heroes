@@ -57,6 +57,7 @@ static func kit(name_: String) -> Dictionary:
 			am.surface_set_material(am.get_surface_count() - 1, _mat(m))
 		out.mesh = am
 		scn.free()
+	out.mesh = preload("res://scripts/level/cart578/cart578.gd").dress(path, out.mesh)   # cart578: shapes that hold up close (PC)
 	_kits[name_] = out
 	return out
 
