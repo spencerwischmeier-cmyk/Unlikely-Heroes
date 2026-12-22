@@ -22,6 +22,7 @@ var _px: Array = []            # share of the box drawn on, a sample each
 var _worst: Array = []         # [share, name]
 var _n := 0
 var _clear := Color()
+var _blank: Environment = null
 var _words_too := OS.get_cmdline_user_args().has("--i674-words")
 
 static func arg() -> String:
@@ -60,15 +61,19 @@ func _labels() -> Array:
 
 func _process(dt: float) -> void:
 	super._process(dt)
+	if _words_too:      # the lens sees the words and nothing else of the world, from the start (the whole level is too slow to draw)
+		var cam := get_viewport().get_camera_3d()
+		if cam:
+			cam.cull_mask = 1 << 12
+			if _blank == null:
+				_blank = Environment.new(); _blank.background_mode = Environment.BG_COLOR; _blank.background_color = _clear
+			cam.environment = _blank
+		if Game.main and Game.main.get("sun"): Game.main.sun.visible = false
+		for l: Label3D in _labels(): l.layers = 1 << 12
 	var h = Game.hud
 	if _done or h == null or Game.get("in_cutscene") or get_tree().paused: return
 	var h93 = h.get("h93")
 	if h93 == null or not h93.in_combat(): _was = {}; return
-	if _words_too:      # the lens sees the words and nothing else of the world
-		var cam := get_viewport().get_camera_3d()
-		if cam: cam.cull_mask = 1 << 12
-		if Game.main and Game.main.get("sun"): Game.main.sun.visible = false
-		for l: Label3D in _labels(): l.layers = 1 << 12
 	var real := dt / maxf(Engine.time_scale, 0.01)
 	_ft += real; _clock += real
 	var box := _box(); var now := {}

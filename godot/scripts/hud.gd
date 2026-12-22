@@ -18,6 +18,7 @@ const F497 := preload("res://scripts/level/finds497/finds497.gd")   # finds497: 
 const T27 := preload("res://scripts/systems/teach27.gd")   # weapon job chip after a swap (`--no-teach27`)
 const U495 := preload("res://scripts/level/ui495/ui495.gd")   # ui495: PC spacing / alignment fixes (--no-ui495)
 const T264 := preload("res://scripts/level/text264/text264.gd")   # text264: toast titles fit their card (`--no-text264`)
+const I675 := preload("res://scripts/level/i675/i675.gd")   # i675: a shout over a cast line keeps its subtitle (`--no-i675`)
 const S322 := preload("res://scripts/level/subs322/subs322.gd")   # subs322: subtitle hold, one speaker, wrap, names (`--no-subs322`)
 const I674 := preload("res://scripts/level/i674/i674.gd")   # i674: the middle stays clear in a fight (`--no-i674`)
 const M369 := preload("res://scripts/level/marker369/marker369.gd")   # marker369: markers glued to what they mark (`--no-marker369`)
@@ -1516,7 +1517,7 @@ func _draw_banner() -> void:
 		HD.text(ci, body, Vector2(cx, r.position.y + 98), banner_sub, A497.fs(22, 28), Color(1, 1, 1), 1, 5, a)
 
 func _draw_subs() -> void:
-	if sub_a <= 0.0: return
+	if sub_a <= 0.0: I675.draw(self, 160.0); return
 	var ci := subs
 	var fs := 34 if sub_large else 25
 	var wrap := A497.sub_wrap() if sub_large else 620.0
@@ -1535,6 +1536,7 @@ func _draw_subs() -> void:
 		var nr := Rect2(r.position.x + 18, r.position.y - 16 - (nfs - 18), nw, 28 + (nfs - 18))
 		HD.panel(ci, nr, sub_col, 10, -0.15, sub_a, sub_col.darkened(0.45), sub_col.darkened(0.7))
 		HD.text(ci, head, Vector2(nr.get_center().x, nr.position.y + 21 + (nfs - 18)), sub_who, nfs, Color(1, 1, 1), 1, 4, sub_a)
+	I675.draw(self, r.position.y - (22.0 if sub_large else 16.0))
 
 # ---------------------------------------------------------------- draw: toast cards
 func _draw_toast(card: Control) -> void:
