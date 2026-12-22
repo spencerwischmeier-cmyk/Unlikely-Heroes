@@ -15,6 +15,7 @@ extends Node3D
 ## (Device.scale), phone people cast no shadows, far people animate every few frames.
 ## Flags: --no-life48 (all), --no-life48-people, --no-life48-bots, --no-life48-birds, --life48-log (prints what was placed).
 
+const B513 := preload("res://scripts/level/bird513/bird513.gd")   # a bird in flight stays in sight however high it climbs (PC)
 const Device := preload("res://scripts/device.gd")
 const S83 := preload("res://scripts/level/snd83/snd83.gd")
 const Life77 := preload("res://scripts/level/life77/life77.gd")   # life77: the people stand in the "ambient_citizens" group
@@ -321,7 +322,7 @@ func _process(dt: float) -> void:
 	for it in items:
 		var d: float = (it.pos as Vector3).distance_to(pp)
 		var n: Node3D = it.n
-		var far := d > ACT or absf((it.pos as Vector3).y - pp.y) > 24.0
+		var far := d > ACT or (absf((it.pos as Vector3).y - pp.y) > 24.0 and not B513.aloft(it))
 		if far:
 			if n.visible: n.visible = false
 			continue
