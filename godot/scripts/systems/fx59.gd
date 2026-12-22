@@ -49,6 +49,7 @@ func _ready() -> void:
 	_cap = CapsuleMesh.new(); _cap.radius = 0.05; _cap.height = 1.0; _cap.radial_segments = 6; _cap.rings = 2
 	_cone = CylinderMesh.new(); _cone.top_radius = 1.0; _cone.bottom_radius = 0.0; _cone.height = 1.0
 	_cone.radial_segments = 5; _cone.rings = 1; _cone.cap_top = false; _cone.cap_bottom = false
+	preload("res://scripts/level/spark516/spark516.gd").smooth(_cap, _cone)     # spark516
 	_soft = _grad(Vector2(0.5, 0.5), Vector2(1.0, 0.5), true, [[0.0, Color(1, 1, 1, 1)], [0.4, Color(1, 1, 1, 0.7)], [1.0, Color(1, 1, 1, 0)]])
 	_ringtex = _grad(Vector2(0.5, 0.5), Vector2(1.0, 0.5), true, [[0.0, Color(1, 1, 1, 0)], [0.62, Color(1, 1, 1, 0.0)], [0.86, Color(1, 1, 1, 1)], [1.0, Color(1, 1, 1, 0)]])
 	_tailtex = _grad(Vector2(0.5, 0.0), Vector2(0.5, 1.0), false, [[0.0, Color(1, 1, 1, 0.95)], [1.0, Color(1, 1, 1, 0)]], 4, 32)
@@ -98,7 +99,7 @@ func _slot(parent: Node3D, mesh: Mesh, mat: Material) -> Dictionary:
 	if mat: mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
-	return { node = mi, t = 0.0, life = 1.0, size = 1.0, r0 = 0.3, r1 = 3.0, delay = 0.0 }
+	return { node = mi, t = 0.0, life = 0.0, size = 1.0, r0 = 0.3, r1 = 3.0, delay = 0.0 }
 
 # ---------------------------------------------------------------- hooks (static: safe when the system is off)
 ## FX.explosion calls this for every blast.
@@ -134,7 +135,7 @@ func _dress(mi: MeshInstance3D) -> void:
 	shell.scale = Vector3(2.3, 1.5, 2.3)
 	var core := MeshInstance3D.new(); core.mesh = _cap; core.material_override = _core_mat
 	core.scale = Vector3(0.55, 1.05, 0.55)
-	var tail := MeshInstance3D.new(); tail.mesh = _cone; tail.material_override = _glow(Color(1.0, 0.38, 0.12), 2.6, _tailtex)
+	var tail := MeshInstance3D.new(); tail.mesh = _cone; tail.material_override = preload("res://scripts/level/spark516/spark516.gd").tail(_glow(Color(1.0, 0.38, 0.12), 2.6, _tailtex))     # spark516: a soft tail
 	var wl := 2.4; var wr := 0.15            # world length and radius of the tail
 	tail.scale = Vector3(wr / maxf(ps.x, 0.01), wl / maxf(ps.y, 0.01), wr / maxf(ps.z, 0.01))
 	tail.position = Vector3(0, -0.5 * wl / maxf(ps.y, 0.01), 0)
@@ -164,7 +165,7 @@ func _pop(pos: Vector3, c: Color, size: float, life: float) -> void:
 	var p: Dictionary = pops[pop_i]; pop_i = (pop_i + 1) % pops.size()
 	var mi: MeshInstance3D = p.node
 	size = X495.pop_size(size)   # fx495
-	mi.material_override = X495.pop_mat(_glow(c, preload("res://scripts/level/a11y495/a11y495.gd").pop_e(3.0), _soft, true))
+	mi.material_override = X495.pop_mat(_glow(c, preload("res://scripts/level/a11y495/a11y495.gd").pop_e(3.0), preload("res://scripts/level/spark516/spark516.gd").burst(_soft), true))
 	mi.global_position = pos; mi.scale = Vector3.ONE * size
 	mi.visible = true
 	p.t = 0.0; p.life = life; p.size = size
