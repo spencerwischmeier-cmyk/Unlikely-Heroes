@@ -6,6 +6,7 @@ extends RefCounted
 const M := preload("res://scripts/mats.gd")
 const DIR := "res://models/junkyard/"
 const X129 := preload("res://scripts/level/fix129/fix129.gd")
+const G647 := preload("res://scripts/level/g647/g647.gd")         # the scrap's finish up close (PC)
 const R583 := preload("res://scripts/level/rope583/rope583.gd")   # boards, ropes, links, bulbs and tarps up close (PC)
 
 # scrap paint colours (vertex-tinted, so one material per piece shape)
@@ -48,7 +49,7 @@ static func _pit_tex() -> Texture2D:
 
 ## The layered scrap shader (paint from the instance colour, baked edge/cavity wear from UV2).
 static func scrap_shader_mat(rust := 0.7, chip := 0.85) -> ShaderMaterial:
-	var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/scrap.gdshader")
+	var sm := ShaderMaterial.new(); sm.shader = load(G647.shader())
 	sm.set_shader_parameter("pit_nrm", _pit_tex()); sm.set_shader_parameter("rust", rust); sm.set_shader_parameter("chip", chip)
 	return sm
 static var _aabbs := {}
@@ -59,6 +60,8 @@ static func mat(kind: String) -> Material:
 	if kind == "scrap" and hd_on():
 		_mats[kind] = scrap_shader_mat(); return _mats[kind]
 	if kind == "bale" and hd_on():
+		var B604 := preload("res://scripts/level/bale604/bale604.gd")
+		if B604.ON: _mats[kind] = B604.material(); return _mats[kind]      # creased sheet metal (PC)
 		var bm := ShaderMaterial.new(); bm.shader = load("res://shaders/bale.gdshader")
 		_mats[kind] = bm; return bm
 	match kind:
@@ -104,6 +107,8 @@ static func mesh(kind: String) -> Mesh:
 			hm = hm.duplicate()
 			hm.surface_set_material(0, mat("bale") if kind == "bale" else mat("rubber"))
 			hm.surface_set_material(1, scrap_shader_mat(0.35, 0.9))
+		var up := G647.mesh(kind, hm)
+		if up: hm = up
 		_meshes[kind] = hm
 		return hm
 	var m: Mesh

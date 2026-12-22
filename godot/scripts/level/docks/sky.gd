@@ -43,6 +43,7 @@ void fragment() {
 }
 """
 
+const O629 := preload("res://scripts/level/o629/o629.gd")
 const PUFF := """
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, blend_mix;
@@ -212,7 +213,7 @@ static func _clouds(root: Node3D) -> void:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(mi)
 	var q := QuadMesh.new(); q.size = Vector2(1, 1)
-	var pm := _shader(PUFF)
+	var pm := _shader(O629.puff(PUFF))   # o629
 	var rng := RandomNumberGenerator.new(); rng.seed = 99
 	var items := []
 	# low banks: rings of big puffs around and under the islands, below the walking decks

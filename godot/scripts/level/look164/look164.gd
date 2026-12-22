@@ -20,6 +20,7 @@ const TABLE := [
 	[Vector3(16.0, 19.2, -52.0), Vector3(8.0, 0.799999, 8.0), Vector3(0, 0.012, 0)],
 	[Vector3(-19.17, 3.43, 53.83), Vector3(1.240002, 0.02, 1.239998), Vector3(0, 0.012, 0)],
 ]
+static var X686 := not OS.get_cmdline_user_args().has("--no-x686")
 var _f := 0
 var moved := 0
 var lifted := 0
@@ -52,6 +53,7 @@ func _process(_dt: float) -> void:
 			continue
 		if _f != WAIT: continue
 		if not (mi.mesh is BoxMesh or mi.mesh is ArrayMesh): continue
+		if X686 and not mi.is_inside_tree(): continue      # x686: the walk is spread over frames, so a piece may have left the level meanwhile
 		var wa: AABB = mi.global_transform * mi.mesh.get_aabb()
 		if wa.size.x > 40.0 or wa.size.y < 0.05: continue
 		for t in TABLE:

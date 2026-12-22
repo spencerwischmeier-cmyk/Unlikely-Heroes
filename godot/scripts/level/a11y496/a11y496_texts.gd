@@ -5,6 +5,8 @@ const LONG_OBJECTIVE := "Find Dodger on top of the scrap pile (WASD to run, Spac
 const LONG_LINE := "Lost property now holds four hundred suitcases, nine hats, and one gentleman. Please collect your gentleman."
 
 const TOASTS := [
+	["NO HOOK IN REACH", "Face a glowing hook ring above you, up to 15 m away, and press D-PAD RIGHT."],
+	["HOOK TOO HIGH", "This hook ring is too far above you. Climb closer to it, then press D-PAD RIGHT."],
 	["GIZMART: HULL PLATE MK II IN REACH", ""], ["GIZMART: RATCHET HANDLE IN REACH", ""],
 	["GIZMART RESTOCKED", "SPARK WRENCH, SCRAP MAGNET, RATCHET HANDLE, HULL PLATE MK II"],
 	["GIZMART RESTOCKED", "TORQUE GRIP, HEAVY HEAD"],

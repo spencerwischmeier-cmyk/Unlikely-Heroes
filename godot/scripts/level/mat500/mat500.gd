@@ -11,6 +11,7 @@ extends RefCounted
 ##    turns off just this part.
 ##  - Reactive grass tufts: five flat-lime cones up to 1.6 m. Now 16 thin curved blades, lower, darker at the root.
 const Device := preload("res://scripts/device.gd")
+const L603 := preload("res://scripts/level/leaf603/leaf603.gd")
 
 static var ON := not OS.get_cmdline_user_args().has("--no-mat500")
 static var LOG := OS.get_cmdline_user_args().has("--mat500-log")     # prints each leaf ball as it is swapped in
@@ -64,7 +65,11 @@ static func rock_mat(m: StandardMaterial3D, hi: Color, lo: Color) -> void:
 # ------------------------------------------------------------------ hanging vines
 ## a strand in the cloth card's unit space (x -0.5..0.5, y 0..-1): a stem and leaves in pairs. `len_m` and `wid_m`
 ## are the metres it will be scaled to, so the leaves come out leaf-shaped at any length
-static func strand(len_m: float, wid_m: float) -> Mesh:
+static func strand(len_m: float, wid_m: float) -> Mesh:     # load614: kept on disk between launches
+	var key := "strand%d_%d" % [clampi(int(round(len_m / 0.13)), 4, 22), clampi(int(round(wid_m * 10.0)), 2, 7)]
+	if not _made.has(key): _made[key] = preload("res://scripts/level/load614/load614_mesh.gd").mesh("m500 " + key, func() -> Mesh: return _strand614(len_m, wid_m))
+	return _made[key]
+static func _strand614(len_m: float, wid_m: float) -> Mesh:
 	var pairs := clampi(int(round(len_m / 0.13)), 4, 22)
 	var wq := clampi(int(round(wid_m * 10.0)), 2, 7)
 	var key := "strand%d_%d" % [pairs, wq]
@@ -164,6 +169,7 @@ const PUFF_MATS := ["leaf", "leaf_dark", "blossom", "moss"]
 static func puff(big: bool) -> Mesh:
 	var key := "puff%d" % int(big)
 	if _made.has(key): return _made[key]
+	if L603.ON: _made[key] = L603.puff(big); return _made[key]      # leaf603: leaves shaped like leaves, closer together
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var n := 210 if big else 70
 	var ln := 0.155 if big else 0.24
@@ -225,5 +231,6 @@ static func shrub(v: int, main: Material, side: Material, xf: Array) -> ArrayMes
 	a.set_material(leafy(main, "shrub_%d" % main.get_instance_id()))
 	b.set_material(leafy(side, "shrub_%d" % side.get_instance_id()))
 	var m := a.commit(); b.commit(m)
+	if L603.ON: m = L603.shrub_far(m, [[true, false], [false]])      # o612: from where a leaf is a few pixels
 	_made[key] = m
 	return m

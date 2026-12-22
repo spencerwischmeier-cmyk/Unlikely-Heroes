@@ -41,7 +41,9 @@ static func gear(disc: MeshInstance3D, teeth: Array, hub: MeshInstance3D) -> voi
 	for t: MeshInstance3D in teeth: t.queue_free()
 	hub.mesh = K511._lathe([Vector2(0, 0.05), Vector2(0.1, 0.045), Vector2(0.14, 0.02), Vector2(0.15, 0.0), Vector2(0.36, 0.0), Vector2(0.38, 0.03), Vector2(0.43, 0.03), Vector2(0.45, 0.01), Vector2(0.45, -0.03), Vector2(0, -0.03)])
 
-static func _shape(key: String) -> Mesh:
+static func _shape(key: String) -> Mesh:     # load614: kept on disk between launches
+	return preload("res://scripts/level/load614/load614_mesh.gd").mesh("stall549 " + key, func() -> Mesh: return _shape614(key))
+static func _shape614(key: String) -> Mesh:
 	var st := J535._tool()
 	match key:
 		"counter":      # boards between corner posts, on a set-back foot

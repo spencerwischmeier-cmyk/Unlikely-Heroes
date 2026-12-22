@@ -83,7 +83,7 @@ static func _is(m: CylinderMesh, r: float, h: float) -> bool:
 # ---------------------------------------------------------------- building
 static func _made(key: String, f: Callable) -> Mesh:
 	if not _kept.has(key):
-		F._begin(); f.call(); _kept[key] = F._end()
+		_kept[key] = preload("res://scripts/level/load614/load614_mesh.gd").mesh("r559 " + key, func() -> Mesh: F._begin(); f.call(); return F._end())   # load614: kept on disk
 	return _kept[key]
 
 static func _torus(inner: float, outer: float, seg: int, sides: int) -> Mesh:

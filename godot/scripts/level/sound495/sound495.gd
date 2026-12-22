@@ -18,6 +18,7 @@ extends Node
 static var ON := not OS.get_cmdline_user_args().has("--no-sound495")
 static var inst: Node = null
 const Device := preload("res://scripts/device.gd")
+const A672 := preload("res://scripts/level/a672/a672.gd")
 const AE := preload("res://scripts/systems/ambient_emitters.gd")
 
 ## every file of the pass (dropped by --no-sound495, snd.gd _ready)
@@ -39,6 +40,7 @@ static func takeoff_db() -> float:
 
 ## audio_director _update_oneshots: where a random one-shot comes from (INF = nothing there to make it: skip it)
 static func shot_pos(n: String, pos: Vector3, ear: Vector3) -> Vector3:
+	if A672.silent(n): return Vector3.INF     # a672: no power for it
 	if not usable() or inst == null: return pos
 	return inst._shot_pos(n, pos, ear)
 
@@ -243,8 +245,9 @@ func _city(dt: float) -> void:
 	var d = Snd.director
 	if d == null or not is_instance_valid(d) or Game.player == null or not is_instance_valid(Game.player): return
 	if Game.input_locked or d.combat or _boss or Snd.talking() or float(d.cover) > 0.5 or not _at_peace(d.area): _city_t = 3.0; return
-	_city_t = randf_range(26.0, 52.0)
+	_city_t = A672.city_wait(randf_range(26.0, 52.0))
 	var c: Array = CITY.pick_random()
+	if A672.silent(c[0]): return
 	Snd.at(c[0], Game.player.global_position + Vector3(cos(c[1]) * 28.0, 9.0, sin(c[1]) * 28.0), 3.0, 0.03, 1.0)
 	stats.city += 1
 

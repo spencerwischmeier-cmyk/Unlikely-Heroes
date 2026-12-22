@@ -20,7 +20,7 @@ static func on() -> bool:
 
 static func build(L) -> void:
 	if OS.get_cmdline_user_args().has("--rail66-map"):
-		var n := Node.new(); n.set_script(preload("res://scripts/level/areas/rail66_map.gd")); L.add_child(n)
+		var n := Node.new(); n.set_script(load("res://scripts/level/areas/rail66_map.gd")); L.add_child(n)
 	for a in OS.get_cmdline_user_args():      # stills: --rail66-at=x,z,yaw puts Vesk on the deck there
 		if a.begins_with("--rail66-at="):
 			var v := a.substr(12).split_floats(","); L.start_pos = Vector3(v[0], 4.1, v[1]); L.start_yaw = v[2]

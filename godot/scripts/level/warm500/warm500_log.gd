@@ -21,6 +21,7 @@ var _late: Array = []
 var _on := false
 var _dump := ""           # `--warm500-dump=<dir>`: every shader's code to a file, <seconds in>_<n>.gdshader, for a bench without the level
 var _ids := {}            # shader instance id -> first seen
+var _texts := {}          # shader instance id -> hash of its text
 var _digest := ""         # `--warm500-digest=<file>`: 28 s in, how many pieces draw with each look and each shader text (compare two runs)
 var _codes := {}          # md5 of the code -> every shader object with that very code
 
@@ -76,6 +77,11 @@ func _look(n: GeometryInstance3D) -> void:
 					_ids[id] = _t
 					if _dump != "": _save(m.shader, n)
 					_codes.get_or_add(m.shader.code.md5_text(), []).append([_t, m.shader.resource_path if m.shader.resource_path != "" else "in code", _owner(n), m.shader.code.length()])
+				var h: int = m.shader.code.hash()       # o631: a text rewritten later compiles again
+				if _texts.get(id, h) != h:
+					if _dump != "": _save(m.shader, n)
+					print("[warm500] REWRITTEN %.1f s  %s | %s" % [_t, k.left(150), _owner(n)])
+				_texts[id] = h
 			if not _known.has(k):
 				_known[k] = _t
 				if _t > _lead:

@@ -14,8 +14,10 @@ const Teach := preload("res://scripts/systems/teach.gd")
 const A297 := preload("res://scripts/level/aim297/aim297.gd")
 const C24 := preload("res://scripts/combat24.gd")
 const I292 := preload("res://scripts/level/input292/input292.gd")   # input292 (`--no-input292`): presses latched between ticks, landing jump kept
+const O637 := preload("res://scripts/level/o637/o637.gd")   # o637: his own scripts' cost (`--no-o637`)
 const P498 := preload("res://scripts/level/phys498/phys498.gd")   # phys498: rails and checkpoints out of reach are skipped (`--no-phys498`)
 const H153 := preload("res://scripts/level/trav153/trav153_hook.gd")   # trav153 (`--no-trav153`): swing shot targeting, input buffer, no-hook feedback
+const S661 := preload("res://scripts/level/s661/s661.gd")   # s661 (`--no-s661`): swings that start too low to reach the next platform
 const S232 := preload("res://scripts/level/swing232/swing232.gd")   # swing232 (`--no-swing232`): next-hook grace after a release, hook 5 not offered from the station
 const S495 := preload("res://scripts/level/stuck495/stuck495.gd")   # stuck495 (`--no-stuck495`): knee-high edges
 const D387 := preload("res://scripts/level/dash387/dash387.gd")   # dash387 (`--no-dash387`): same dash for the same input (landing carry, stairs)
@@ -359,8 +361,33 @@ func wish_dir() -> Vector3:
 	var right := Vector3(-cos(yaw), 0, sin(yaw))
 	return (fwd * v.y + right * v.x).limit_length(1.0) * RUN
 
+## o637: is any hook, rail, checkpoint or bounce pad within reach of the next two metres? Asked again once he has moved that far, four
+## times a second, or when a pad comes or goes; while a kind is out of reach its loop is left out of the tick.
+var _r637_at := Vector3.INF
+var _r637_f := -99
+var _r637_pads := -1
+var _r_hooks := true
+var _r_rails := true
+var _r_cps := true
+var _r_pads := true
+var _loop_g := true               # the grind / glide loops were on last tick
+var _loop_l := true
+var _aim_f := -1                  # drawn frame the aim point was last worked out in
+const R637 := 2.0
+func _reach637() -> void:
+	var here := global_position
+	if here.distance_squared_to(_r637_at) < R637 * R637 and Engine.get_physics_frames() - _r637_f < 30 and level.bouncers.size() == _r637_pads: return
+	_r637_at = here; _r637_f = Engine.get_physics_frames(); _r637_pads = level.bouncers.size()
+	_r_rails = not P498.ON or not P498.rails(level.rails, here).is_empty()
+	var was := _r_hooks
+	_r_hooks = not H153.on() or level.hooks.any(func(h): return is_instance_valid(h) and here.distance_to((h as Node3D).global_position) < H153.RANGE + R637 + 0.5)
+	if was and not _r_hooks: H153.find(self, level)      # (takes the last ring's highlight off)
+	_r_cps = level.checkpoints.any(func(c): return Vector2(here.x - c.pos.x, here.z - c.pos.z).length() < c.r + R637 + 0.5)
+	_r_pads = level.bouncers.any(func(b): return Vector2(here.x - b.pos.x, here.z - b.pos.z).length() < 1.15 + R637 + 0.5)
+
 func _physics_process(dt: float) -> void:
 	if level == null: level = get_parent().level
+	if O637.ON and level: _reach637()
 	var wish := wish_dir()
 	var jump_held := Input.is_action_pressed("jump")
 	var jp := I292.pressed("jump")
@@ -499,7 +526,7 @@ func _physics_process(dt: float) -> void:
 	if not jump_held and not jump_cut and jump_age > preload("res://scripts/level/jump333/jump333.gd").cut_age() and not grounded and velocity.y > 0.0 and jumps == 1 and not long_jump:
 		velocity.y *= 0.55; jump_cut = true
 	jet_t -= dt
-	preload("res://scripts/level/hints215/hints215.gd").air(self)   # hints215: first-time double jump / glide cards
+	if not O637.ON or not (grounded or riding): preload("res://scripts/level/hints215/hints215.gd").air(self)   # hints215: first-time double jump / glide cards
 	var gliding := not grounded and velocity.y < 0.0 and jump_held and jumps == 2
 	# a fresh press just above the floor is a jump for the landing (buffered), not the start of a glide
 	if gliding and jump_buf > 0.0 and not _no_flow and _air_height() < -velocity.y * 0.15 + 0.45: gliding = false
@@ -518,10 +545,12 @@ func _physics_process(dt: float) -> void:
 	var hv_before := Vector3(velocity.x, 0, velocity.z)
 	var at498 := global_position
 	move_and_slide()
-	grounded = D387.step_down(self, is_on_floor(), was_grounded, vy_before)   # dash387: down a step on the ground, not over the stairs
+	grounded = is_on_floor()
+	if not O637.ON or (was_grounded and not grounded): grounded = D387.step_down(self, grounded, was_grounded, vy_before)   # dash387: down a step on the ground, not over the stairs
 	preload("res://scripts/level/ride276/ride276.gd").after_move(self, was_grounded)   # ride276: the deck's speed at take-off / off again on landing
-	preload("res://scripts/level/snag320/snag320.gd").after_slide(self, hv_before, wish, was_grounded)   # snag320: glide along what he grazes
-	preload("res://scripts/level/swing496/swing496.gd").funnel(self, hv_before, was_grounded)   # swing496: just off a hook, a railing's end beside a gap is round: he slides into the gap
+	if not O637.ON or is_on_wall(): preload("res://scripts/level/snag320/snag320.gd").after_slide(self, hv_before, wish, was_grounded)   # snag320: glide along what he grazes
+	if not O637.ON or (is_on_wall() and not grounded): preload("res://scripts/level/swing496/swing496.gd").funnel(self, hv_before, was_grounded)   # swing496: just off a hook, a railing's end beside a gap is round: he slides into the gap
+	preload("res://scripts/level/s663/s663.gd").after_slide(self, hv_before, wish)   # s663: a gap filler never carries him sideways in a jump
 	preload("res://scripts/level/move498/move498.gd").after_slide(self, at498)   # move498: out of a wedge-shaped gap, not hung in it
 	if is_on_wall() and hv_before.length() > 2.0:
 		if not _no_vault and (dash_t > 0.0 or sliding or since_dash < 0.2) and _try_vault(hv_before, wish):
@@ -565,7 +594,7 @@ func _physics_process(dt: float) -> void:
 		jumps = 1   # walked off a ledge (coyote time still allows a jump)
 
 	# --- bounce pads ---
-	if grounded and level:
+	if grounded and level and (_r_pads or not O637.ON):
 		for b in level.bouncers:
 			if Vector2(global_position.x - b.pos.x, global_position.z - b.pos.z).length() < 1.15 and absf(global_position.y - b.pos.y) < 0.6:
 				velocity.y = b.power; grounded = false; jumps = 1; jump_cut = true; long_jump = false; coyote = 0.0
@@ -576,7 +605,7 @@ func _physics_process(dt: float) -> void:
 		respawn()
 		Game.player_fell.emit()
 		if combat: combat.hurt_player(1, null, true)
-	if grounded and level:
+	if grounded and level and (_r_cps or not O637.ON):
 		for c in P498.checkpoints(level.checkpoints, global_position):     # phys498: the near ones
 			if Vector2(global_position.x - c.pos.x, global_position.z - c.pos.z).length() < c.r and absf(global_position.y - c.pos.y) < 0.7:
 				if respawn_pos.distance_to(c.pos) > 0.5: Snd.play("checkpoint", preload("res://scripts/level/cpfeel404/cpfeel404.gd").cue_db(c)); Game.checkpoint_reached.emit(c.pos)   # cpfeel404: quiet on a repeat, down under a voice line
@@ -993,6 +1022,12 @@ var _dome := HeroPick.dome()
 func _combat(dt: float, wish: Vector3) -> void:
 	if combat == null: return
 	# what's under the crosshair
+	# o637: the blaster down and nothing pressed, only the reticle's dimming reads the aim point: once a drawn frame is enough
+	if O637.ON and aim_hold <= 0.0 and combat.tap_buf <= 0.0 and not combat.fire_prev and Engine.get_process_frames() == _aim_f and not Input.is_action_pressed("fire"):
+		combat.try_fire(dt, false, global_position, aim_point, cam.aim_dir())
+		_melee(dt, wish)
+		return
+	_aim_f = Engine.get_process_frames()
 	var from: Vector3 = S430.aim_from(cam)     # shake430: from the unshaken lens
 	var dir: Vector3 = cam.aim_dir()
 	var mzl := _muzzle()
@@ -1006,7 +1041,10 @@ func _combat(dt: float, wish: Vector3) -> void:
 		aim_point = hit.position if hit else from + dir * 150.0
 	if combat.try_fire(dt, Input.is_action_pressed("fire") and swing_hook == null and not Game.input_locked, mzl, aim_point, dir):
 		weapon_kick = maxf(weapon_kick, float(combat.fire_kick) if not _no_wfeel else 1.0)   # each weapon kicks its own amount
-	# melee: a wide swing with a small lunge toward the nearest bot
+	_melee(dt, wish)
+
+## a wide swing with a small lunge toward the nearest bot
+func _melee(dt: float, wish: Vector3) -> void:
 	melee_cd -= dt; combo_window -= dt
 	# a press a moment early (mid-swing) is kept and fires when the swing allows, so combos flow
 	melee_buf -= dt
@@ -1073,8 +1111,10 @@ func _swing_cancel() -> void:
 
 func _post(dt: float) -> void:
 	A35.contacts(self)     # audio35: running into a rope rail creaks it
-	Snd.loop("grind_loop", riding, -6)
-	Snd.loop("glide", not grounded and not riding and velocity.y < 0.0 and jumps == 2 and Input.is_action_pressed("jump"), -8)
+	var gl := not grounded and not riding and velocity.y < 0.0 and jumps == 2 and Input.is_action_pressed("jump")
+	if not O637.ON or riding or _loop_g: Snd.loop("grind_loop", riding, -6)      # o637: an off loop is told once
+	if not O637.ON or gl or _loop_l: Snd.loop("glide", gl, -8)
+	_loop_g = riding; _loop_l = gl
 	cam.update(dt, self)
 	_face(dt)
 	_animate(dt)
@@ -1084,6 +1124,9 @@ func _try_rail() -> void:
 	# test where Vesk is now and half a step back along his motion, so a fast drop or a jump across
 	# the rail can't slip between two physics frames; the catch box is a little generous on purpose
 	var dt := get_physics_process_delta_time()
+	if O637.ON and not _r_rails:
+		if O637.CHECK: O637.note("rail", 0.0 if P498.rails(level.rails, global_position - velocity * dt * 0.5).is_empty() or not _catch_rail(global_position) else INF)
+		return
 	for p in [global_position, global_position - velocity * dt * 0.5]:
 		if _catch_rail(p): return
 
@@ -1150,6 +1193,9 @@ func _step_rail(dt: float) -> void:
 # ---------- swing hooks ----------
 func _find_hook() -> Node3D:
 	if level == null or swing_hook: return null
+	if O637.ON and not _r_hooks:
+		if O637.CHECK: O637.note("hook", 0.0 if H153.find(self, level) == null else INF)
+		return null
 	if H153.on(): return H153.find(self, level)
 	var best: Node3D = null
 	var bs := INF
@@ -1166,6 +1212,7 @@ func _find_hook() -> Node3D:
 
 func _start_swing(h: Node3D) -> void:
 	var d := h.global_position - global_position
+	S661.begin(self)
 	if S232.start(self, h): return   # swing232: a chained swing carries the release speed into the arc
 	if S380.chain(self, h): return   # swing380: a chained press under the hook / after losing speed keeps his speed
 	if preload("res://scripts/level/swing502/swing502.gd").start(self, h): return   # swing502: a first press under the hook keeps his speed too (--no-swing502)
@@ -1186,6 +1233,7 @@ func _start_swing(h: Node3D) -> void:
 			var at := h.global_position + swing_dirv * swing_L * sin(th) + Vector3(0, -swing_L * cos(th), 0)
 			if not _no_snap_smooth: vis_off = (vis_off + global_position - at).limit_length(1.6)
 	S463.tune(self, h)   # swing463: a short arc on a route's last hook is raised (up to his own speed) to reach the landing
+	S661.start(self, h)   # s661: a chained press beside a route's last hook swings along his travel, not sideways
 
 func _step_swing(dt: float, let_go: bool) -> bool:
 	swing_t += dt
@@ -1193,11 +1241,12 @@ func _step_swing(dt: float, let_go: bool) -> bool:
 	var k := minf(swing_t / SWING_T, rel_k)
 	var th := -swing_A * cos(PI * k)
 	var N := swing_hook.global_position
-	global_position = S380.ride(self, N + swing_dirv * swing_L * sin(th) + Vector3(0, -swing_L * cos(th), 0), k)   # swing380: the body rides the launch deck, not through it
+	global_position = S380.ride(self, S661.pivot(self, N) + swing_dirv * swing_L * sin(th) + Vector3(0, -swing_L * cos(th), 0), k)   # swing380: the body rides the launch deck, not through it
+	preload("res://scripts/level/swing613/swing613.gd").fix(self, k)   # swing613: the drawn body clears what the arc passes through (look only, --no-swing613)
 	var w := swing_A * PI / SWING_T * sin(PI * k)
 	var sp := minf(16.0, swing_L * w)
 	velocity = swing_dirv * cos(th) * sp + Vector3(0, sin(th) * sp, 0)
-	var hand := S380.hand(self)   # swing380: the rope leaves from the drawn body's hand
+	var hand := S380.hand(self) + preload("res://scripts/level/swing613/swing613.gd").drawn(self)   # swing380: the rope leaves from the drawn body's hand (swing613: as drawn)
 	rope.visible = true
 	# the line shoots out to the hook over the first moment instead of appearing whole
 	var tip := N if _no_snap_smooth else hand.lerp(N, smoothstep(0.0, 0.09, swing_t - swing_t0))
@@ -1245,6 +1294,28 @@ func _pose_gun_arm(dt: float, aiming: bool) -> void:
 	var dirs := [Vector3(-0.18, -0.8, 0.45).normalized(), Vector3(0.12, sin(p), cos(p)).normalized(), Vector3(0.05, sin(p), cos(p)).normalized()]
 	if _dome:   # the suit is wide: elbow out past the chest plate and turbine so the blaster shows beside him
 		dirs = [Vector3(-0.85, -0.42, 0.3).normalized(), Vector3(-0.08, sin(p), cos(p)).normalized(), Vector3(-0.02, sin(p), cos(p)).normalized()]
+	if O637.ON:
+		var o_ids: Array = arm_bones.slice(0, 3) if O637.CHECK else []
+		var o_was := O637.locals(skel, o_ids) if O637.CHECK else []
+		var pq := skel.get_bone_global_pose(skel.get_bone_parent(arm_bones[0])).basis.get_rotation_quaternion()
+		for k in 3:
+			var i: int = arm_bones[k]
+			var g := pq * skel.get_bone_pose_rotation(i)
+			var y := (g * Vector3.UP).normalized()
+			if y.cross(dirs[k]).length() > 1e-4: g = Quaternion(y, y.slerp(dirs[k], arm_hold).normalized()) * g
+			g = g.normalized()
+			skel.set_bone_pose_rotation(i, pq.inverse() * g)
+			pq = g
+		if not O637.CHECK: GP417.bend(self, dt); return
+		var o_new := O637.locals(skel, o_ids); var o_a := O637.joints(skel, o_ids)
+		O637.put(skel, o_ids, o_was)
+		_gun_arm_old(dirs)
+		O637.compare("gun arm pose", O637.joints(skel, o_ids), o_a)
+		O637.put(skel, o_ids, o_new)
+	else: _gun_arm_old(dirs)
+	GP417.bend(self, dt)   # gunpose417: the barrel meets the aim line
+
+func _gun_arm_old(dirs: Array) -> void:
 	var parent_b := skel.get_bone_global_pose(skel.get_bone_parent(arm_bones[0])).basis.orthonormalized()
 	for k in 3:
 		var i: int = arm_bones[k]
@@ -1254,7 +1325,6 @@ func _pose_gun_arm(dt: float, aiming: bool) -> void:
 		var tgt := (Basis(q) * anim_g).orthonormalized()
 		skel.set_bone_pose_rotation(i, (parent_b.inverse() * tgt).get_rotation_quaternion())
 		parent_b = tgt
-	GP417.bend(self, dt)   # gunpose417: the barrel meets the aim line
 
 func _play(n: String, blend := 0.15, spd := 1.0) -> void:
 	anim.speed_scale = spd
@@ -1263,6 +1333,8 @@ func _play(n: String, blend := 0.15, spd := 1.0) -> void:
 		cur_anim = n
 		anim.play(n, blend)
 
+var _rest_ids: Array = []
+var _fur_lit := true
 func _animate(dt: float) -> void:
 	m496.plain()   # move496: every layer below starts from the body without its lean
 	anim_t += dt
@@ -1293,8 +1365,8 @@ func _animate(dt: float) -> void:
 	elif speed > 0.6: _play("run", 0.12, clampf(speed / 8.4, 0.6, 1.7))
 	else: _play("idle", 0.2)
 	# bones we add to procedurally go back to rest first, so clips that don't key them can't let our offsets pile up
-	for i in [bones.get("pelvis", -1), bones.get("spine", -1), bones.get("chest", -1), bones.get("neck", -1), bones.get("head", -1)] + arm_bones:
-		if i >= 0: skel.reset_bone_pose(i)
+	if _rest_ids.is_empty(): _rest_ids = ([bones.get("pelvis", -1), bones.get("spine", -1), bones.get("chest", -1), bones.get("neck", -1), bones.get("head", -1)] + arm_bones).filter(func(i): return i >= 0)
+	for i: int in _rest_ids: skel.reset_bone_pose(i)
 	anim.advance(dt)
 	# aim: lean the upper body toward the crosshair (or hold the blaster low when not shooting)
 	var aim_pitch: float = cam.pitch if aiming else -0.25
@@ -1317,7 +1389,9 @@ func _animate(dt: float) -> void:
 	hurt_t = maxf(0.0, hurt_t - dt)
 	var fl := sin(clampf(hurt_t / 0.35, 0.0, 1.0) * PI) * 0.35
 	if VH448.ON: fl = VH448.pitch(self, dt)   # vhit448: tips away from the hit, sized by tier; none while aiming / locked
-	for m in fur_mats: (m as StandardMaterial3D).emission_energy_multiplier = (hurt_t / 0.35) * preload("res://scripts/level/flash503/flash503.gd").vesk_peak(1.6)   # flash503
+	if not O637.ON or hurt_t > 0.0 or _fur_lit:
+		_fur_lit = hurt_t > 0.0
+		for m in fur_mats: (m as StandardMaterial3D).emission_energy_multiplier = (hurt_t / 0.35) * preload("res://scripts/level/flash503/flash503.gd").vesk_peak(1.6)   # flash503
 	flip_t = maxf(0.0, flip_t - dt)
 	if grounded or riding or swing_hook: flip_t = 0.0
 	var flip := TAU * smoothstep(0.42, 0.0, flip_t) if flip_t > 0.0 else 0.0
@@ -1345,7 +1419,7 @@ func _animate(dt: float) -> void:
 	var vk := sin(PI * clampf(vault_t / vault_dur, 0.0, 1.0)) if vault_dur > 0.0 else 0.0
 	body.rotation = Vector3(-fl + flip + acc_lean - slide_vis * slide_tip + vk * 0.35, 0, lean + vk * 0.5 + (VH448.roll(self) if VH448.ON else 0.0))
 	vis_off *= exp(-12.0 * dt)
-	model.position = vis_off + Vector3(0, -0.1 * slide_vis, 0)
+	model.position = vis_off + Vector3(0, -0.1 * slide_vis, 0) + preload("res://scripts/level/swing613/swing613.gd").drawn(self, dt)   # swing613
 	# the flip turns about Vesk's middle, not his feet
 	var piv := Vector3(0, 0.85, 0)
 	body.position = piv - Basis.from_euler(body.rotation) * piv if flip != 0.0 else Vector3.ZERO
@@ -1437,10 +1511,67 @@ func _gun_pose() -> Transform3D:
 	var g := skel.get_bone_global_pose(hand) * skel.get_bone_rest(gb) if hand >= 0 else skel.get_bone_global_pose(gb)
 	return skel.global_transform * g
 
+var _gun_hand := -2      # o637: the gun bone's parent and its rest, kept
+var _gun_rest := Transform3D.IDENTITY
+
 func _update_weapon(dt: float) -> void:
 	if gun_bone < 0 or combat == null: return
 	held_weapon = combat.current
 	weapon_kick = maxf(0.0, weapon_kick - dt * (9.0 if _no_wfeel else 7.0 + 4.0 * weapon_kick))
+	if _gun_hand == -2: _gun_hand = skel.get_bone_parent(gun_bone); _gun_rest = skel.get_bone_rest(gun_bone)
+	if O637.ON and GP417.ON and _dome and _gun_hand >= 0:
+		_weapon_new()
+		if O637.CHECK: _weapon_check()
+		return
+	_weapon_old()
+
+## o637: _weapon_old for the dome hero: the hand and the body read once, a holder touched only when it changes
+func _weapon_new() -> void:
+	var hx := skel.global_transform * skel.get_bone_global_pose(_gun_hand)
+	var t := hx * _gun_rest
+	var f := t.basis.y.normalized()
+	var right := body.global_transform.basis.y.normalized().cross(f).normalized()
+	var up := f.cross(right).normalized()
+	var b := Basis(right, up, f)
+	var origin := hx.origin + hx.basis.orthonormalized() * GP417.SOCK - f * 0.07 * weapon_kick
+	if not _no_wfeel and weapon_kick > 0.01: b = b.rotated(right, -0.1 * minf(weapon_kick, 2.0))   # the muzzle flips up a touch
+	if W138.I != null:
+		var w138 := W138.gun(b, origin, right, f)
+		b = w138.basis; origin = w138.origin
+	for id in weapon_models:
+		var h: Node3D = weapon_models[id]
+		var on: bool = id == held_weapon
+		if h.visible != on: h.visible = on
+		if not on: continue
+		var lv: int = combat.level(id)
+		if int(h.get_meta("lv")) != lv: _weapon_look(h, id, lv)
+		h.global_transform = Transform3D(b.scaled(Vector3.ONE * float(h.get_meta("scale", 1.0))), origin)
+	var glow := false
+	if held_weapon == "arc_lancer":
+		var llv: int = combat.level("arc_lancer")
+		glow = llv >= 2
+		if glow: _lancer_glow(Transform3D(b, t.origin), llv)
+	if lancer_fx.visible != glow: lancer_fx.visible = glow
+
+func _weapon_check() -> void:
+	var at: Array = [_muzzle()]
+	var look: Array = [lancer_fx.visible]
+	for id in weapon_models: look.append(weapon_models[id].visible); at.append(weapon_models[id].global_transform if weapon_models[id].visible else Transform3D.IDENTITY)
+	_weapon_old()
+	var m: float = (at[0] as Vector3).distance_to(_muzzle()); var deg := 0.0
+	var same: bool = look[0] == lancer_fx.visible
+	var n := 1
+	for id in weapon_models:
+		var h: Node3D = weapon_models[id]
+		if look[n] != h.visible: same = false
+		elif h.visible:
+			m = maxf(m, (at[n] as Transform3D).origin.distance_to(h.global_position))
+			deg = maxf(deg, rad_to_deg((at[n] as Transform3D).basis.get_rotation_quaternion().angle_to(h.global_basis.get_rotation_quaternion())))
+		n += 1
+	O637.note("weapon", m if same else INF, deg)
+	_weapon_new()
+
+func _weapon_old() -> void:
 	var t := _gun_pose()
 	var f := t.basis.y.normalized()
 	var up := body.global_transform.basis.y.normalized()
@@ -1464,13 +1595,15 @@ func _update_weapon(dt: float) -> void:
 	# the Arc Lancer is skinned into the hero mesh: fold it away while another gun is out
 	var llv: int = combat.level("arc_lancer")
 	lancer_fx.visible = held_weapon == "arc_lancer" and llv >= 2
-	if lancer_fx.visible:
-		lancer_fx.global_transform = Transform3D(b, t.origin)
-		var hot: float = combat.heat
-		for c in lancer_fx.get_children():
-			var mat: StandardMaterial3D = c.material_override
-			mat.emission = combat.weapon_color("arc_lancer").lerp(Color(1, 0.35, 0.2), hot * hot)
-			mat.emission_energy_multiplier = 1.5 + llv * 1.0 + (preload("res://scripts/level/a11y495/a11y495.gd").flicker() * 4.0 if llv >= 5 else 0.0)
+	if lancer_fx.visible: _lancer_glow(Transform3D(b, t.origin), llv)
+
+func _lancer_glow(at: Transform3D, llv: int) -> void:
+	lancer_fx.global_transform = at
+	var hot: float = combat.heat
+	for c in lancer_fx.get_children():
+		var mat: StandardMaterial3D = c.material_override
+		mat.emission = combat.weapon_color("arc_lancer").lerp(Color(1, 0.35, 0.2), hot * hot)
+		mat.emission_energy_multiplier = 1.5 + llv * 1.0 + (preload("res://scripts/level/a11y495/a11y495.gd").flicker() * 4.0 if llv >= 5 else 0.0)
 
 # ---------- jetpack flames ----------
 const JF425 = preload("res://scripts/level/jetfx425/jetfx425.gd")
@@ -1548,7 +1681,8 @@ func _update_jets(dt: float) -> void:
 	var tilt_to := 1.05 if dash_t > 0.0 else (0.75 if long_jump and not grounded else 0.0)
 	jet_tilt = lerpf(jet_tilt, tilt_to, 1.0 - exp(-14.0 * dt))
 	for j in jets:
-		j.light_energy = JF425.light(jet_power)   # jetfx425: eases in with the flame
+		var e637 := JF425.light(jet_power)   # jetfx425: eases in with the flame
+		if not O637.ON or absf(e637 - j.light_energy) > 1e-4: j.light_energy = e637
 		# browsers/phones: the two jet lights only switch on while the jets fire (each light is extra work per pixel)
 		if _lite_jets: j.visible = jet_power > 0.05
 	if chest_bone < 0: return
@@ -1561,6 +1695,16 @@ func _update_jets(dt: float) -> void:
 		var flick := 0.85 + randf() * 0.3
 		var xf: Transform3D = chest * jet_offsets[i]
 		xf.basis = xf.basis.orthonormalized() * Basis(Vector3.RIGHT, jet_tilt)
+		if O637.ON:      # o637: turned and sized in one go; the sparks told only when they start or stop
+			var sz := Vector3(fw, maxf(0.01, jet_power * flick * 1.3), fw) if on else Vector3.ONE * 0.01
+			pv.global_transform = Transform3D(xf.basis * Basis.from_scale(sz), xf.origin)
+			if O637.CHECK:
+				var o_got := pv.global_transform
+				pv.global_transform = xf; pv.scale = sz
+				O637.note("flame", maxf(o_got.origin.distance_to(pv.global_position), maxf(maxf((o_got.basis.x - pv.global_basis.x).length(), (o_got.basis.y - pv.global_basis.y).length()), (o_got.basis.z - pv.global_basis.z).length())))
+			var sk: CPUParticles3D = fl.sparks
+			if sk.emitting != (jet_power > 0.3): sk.emitting = jet_power > 0.3
+			continue
 		pv.global_transform = xf
 		pv.scale = Vector3(fw, maxf(0.01, jet_power * flick * 1.3), fw) if on else Vector3.ONE * 0.01
 		(fl.sparks as CPUParticles3D).emitting = jet_power > 0.3

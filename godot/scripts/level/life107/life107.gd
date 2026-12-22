@@ -22,6 +22,7 @@ const C498 := preload("res://scripts/level/crowd498/crowd498.gd")   # crowd498: 
 const P193 := preload("res://scripts/level/perf193/perf193.gd")
 ## ground speed (m/s, for a person of scale 1) at which each walking clip plays at speed_scale 1 with no foot slide
 const CL496 := preload("res://scripts/level/citlook496/citlook496.gd")   # citlook496: joins a walk on the right foot itself
+const O620 := preload("res://scripts/level/o620/o620.gd")   # o620: hidden people far off
 const REFS := {"run": 5.0, "run2": 4.8, "carry": 1.96, "sneak": 1.5}
 const LOOPS := ["idle", "look", "run", "run2", "carry", "sneak"]
 const MAXW_WALK := 6.5          # rad/s, fastest a walking person turns
@@ -55,7 +56,7 @@ func _new_rig(n: Node3D, ap: AnimationPlayer, p, kind: String) -> Dictionary:
 		base = 0.0, sw = -1.0, age = 0.0, pstate = "", clip = "", moving = false,
 		hy = 0.0, hp = 0.0, tilt = 0.0, gt = randf() * 2.0, gw = Vector3.ZERO, gv = false, gy = 0.0, gp = 0.0, gn = false,
 		lean = 0.0, bank = 0.0, sway = 0.0, sw_a = 0.0, sw_t = randf_range(1.0, 4.0), sw_to = 0.0, sph = randf() * TAU, sf = randf_range(0.4, 0.8),
-		nod_t = randf_range(2.0, 6.0), nod = 0.0, gest_t = randf_range(4.0, 12.0), gest = 0.0, gest_v = 0.0, chat = false, pace = 0.0, d = 999.0, snap = false, asleep = true, pvx = 0.0, pvz = 0.0, gest_len = 2.0}
+		nod_t = randf_range(2.0, 6.0), nod = 0.0, gest_t = randf_range(4.0, 12.0), gest = 0.0, gest_v = 0.0, chat = false, pace = 0.0, d = 999.0, snap = false, asleep = true, p193s = 0, pvx = 0.0, pvz = 0.0, gest_len = 2.0}
 	r.chat = kind == "chat"
 	return r
 
@@ -104,14 +105,21 @@ func _process(dt: float) -> void:
 		for b in get_tree().get_nodes_in_group("bots"):
 			if b is Node3D and b.is_inside_tree() and not b.is_in_group("dead") and b.get("dead") != true:
 				bots.append((b as Node3D).global_position)
-	n_mod = 0
+	n_mod = 0; _made615 = 0
 	for r in rigs:
+		if O620.ON and r.p193s > 0 and P193.ON and not O620.CHECK:      # o620: asked first
+			r.p193s -= 1; continue
 		if not is_instance_valid(r.n):
 			continue
 		if P193.ON and r.get("p193s", 0) > 0:   # perf193: well out of range, look again in a few frames
-			r.p193s -= 1; continue
+			r.p193s -= 1
+			if O620.CHECK and r.n.is_inside_tree() and r.n.visible: O620.count("life107 far", Vector2(r.n.global_position.x - pp.x, r.n.global_position.z - pp.z).length() > far_r)
+			continue
 		var n: Node3D = r.n
 		if not n.is_inside_tree() or not n.visible:
+			if O620.ON and P193.ON and n.is_inside_tree() and (r.p == null or r.p.state != "gone"):      # o620: hidden and far: as below
+				var g2 := n.global_position
+				if Vector2(g2.x - pp.x, g2.z - pp.z).length_squared() > (far_r + 12.0) * (far_r + 12.0): r.p193s = 4 + (Engine.get_process_frames() + int(n.get_instance_id())) % 4
 			continue
 		var rdt: float = preload("res://scripts/level/crowd506/crowd506.gd").after(r.p, dt) if r.p != null else dt     # crowd506: off screen every other frame
 		if rdt < 0.0: continue
@@ -194,6 +202,8 @@ func _step(r: Dictionary, dt: float, pp: Vector3, bot_list: Array) -> void:
 		return
 	if m == null:
 		if r.mod_fail: return
+		if F615.ON and _made615 >= 2: return          # first615: the crowd came to life in one frame; the rest follow in the next few
+		_made615 += 1
 		m = _make_mod(r)
 		if m == null: return
 	if not m.active: m.active = true
@@ -243,6 +253,8 @@ func _pace(r: Dictionary, p: Dictionary, dt: float) -> void:
 	r.sw = p.speed
 
 # ------------------------------------------------------------------ the pose layer
+const F615 := preload("res://scripts/level/first615/first615.gd")
+var _made615 := 0
 func _make_mod(r: Dictionary):
 	var n: Node3D = r.n
 	var sks := n.find_children("*", "Skeleton3D", true, false)

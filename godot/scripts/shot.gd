@@ -10,6 +10,7 @@ var side_cam := false
 var _dbg: Camera3D
 
 func _init() -> void:     # load495: the script compiles start with the first autoload, not at Game._ready
+	preload("res://scripts/level/load614/load614_mesh.gd").start()     # load614: the kept shapes are read meanwhile
 	preload("res://scripts/level/load312/load312.gd").start(true)
 
 func _ready() -> void:

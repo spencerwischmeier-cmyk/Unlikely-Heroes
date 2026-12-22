@@ -24,6 +24,20 @@ func _area_items(rect: Rect2, pred: Callable) -> Array:
 		if rect.grow(2.0).has_point(Vector2(h.x, h.z)) and pred.call(it): out.append(it)
 	return out
 
+## t701: which lantern to shoot and from which side (react44_test.gd's _clear_shot, kept to the area's own lanterns): the first
+## that a bolt reaches from 3 m off, along combat's bolt ray (mask 1|4, Vesk excluded) to 0.6 m past it, with nothing between.
+## Container Row's first lantern has Y_smelter west of it, where every shot came from. With no clear line anywhere it is the old
+## shot, so the check still fails.
+func _clear_shot(lamps: Array) -> Dictionary:
+	var space := (self as Node).get_viewport().world_3d.direct_space_state
+	for it in lamps:
+		var at: Vector3 = it.home + Vector3(0, -0.4, 0)
+		for d in [Vector3(1, 0, 0), Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 0, -1)]:
+			var rq := PhysicsRayQueryParameters3D.create(at - d * 3.0, at + d * 0.6); rq.collision_mask = 1 | 4
+			rq.exclude = [Game.player.get_rid()]
+			if space.intersect_ray(rq).is_empty(): return { it = it, at = at, dir = d }
+	return { it = lamps[0], at = lamps[0].home + Vector3(0, -0.4, 0), dir = Vector3(1, 0, 0) }
+
 func _run() -> void:
 	for i in 600:
 		if R.stats.ready: break
@@ -60,17 +74,20 @@ func _run() -> void:
 		# a shot rings a lantern
 		var lamps: Array = _area_items(areas[k], func(i2): return i2.sub == "lamp")
 		if not lamps.is_empty():
-			var lp: Dictionary = lamps[0]
-			var at: Vector3 = lp.home + Vector3(0, -0.4, 0)
-			pl.global_position = at + Vector3(-6, 0.1 - at.y + lp.floor_y, 0)
+			var pick := _clear_shot(lamps)
+			var lp: Dictionary = pick.it
+			var at: Vector3 = pick.at
+			var sd: Vector3 = pick.dir
+			print("[react71-test] %s: shooting lantern %d of %d along %s" % [k, lamps.find(lp) + 1, lamps.size(), sd])
+			pl.global_position = at - sd * 6.0 + Vector3(0, 0.1 - at.y + lp.floor_y, 0)
 			lp.cd = 0.0
 			# the lantern list refreshes every 0.3 s of frame time and bolts move on physics ticks: wait on physics ticks
 			# (not rendered frames, which headless runs far faster than 60 Hz)
 			for i in 40:
 				if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 			await _frames(2)
-			var nd := Node3D.new(); Game.combat.add_child(nd); nd.global_position = at + Vector3(-3, 0, 0)
-			Game.combat.bolts.append({ node = nd, vel = Vector3(55, 0, 0), life = 0.3, dmg = 1.0, wpn = "scatter_bloom", kind = "pellet", pierce = 0, o = nd.global_position })
+			var nd := Node3D.new(); Game.combat.add_child(nd); nd.global_position = at - sd * 3.0
+			Game.combat.bolts.append({ node = nd, vel = sd * 55.0, life = 0.3, dmg = 1.0, wpn = "scatter_bloom", kind = "pellet", pierce = 0, o = nd.global_position })
 			var swung := false
 			for i in 90:
 				if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return

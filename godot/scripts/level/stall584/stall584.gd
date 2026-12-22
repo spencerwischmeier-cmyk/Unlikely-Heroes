@@ -18,13 +18,17 @@ static func shape(path: String, old: Mesh) -> Mesh:
 	if not blimp and not path.contains("dk_fish_stall"): return old
 	if _made.has(old): return _made[old]
 	if old.get_surface_count() != (8 if blimp else 15): return old
+	_made[old] = preload("res://scripts/level/load614/load614_mesh.gd").mesh("s584 %s %s %s" % [path, old.resource_path, old.get_aabb()], _draw.bind(old, blimp), preload("res://scripts/level/load614/load614_mesh.gd").mats(old))     # load614: kept on disk between launches
+	return _made[old]
+
+static func _draw(old: Mesh, blimp: bool) -> ArrayMesh:
 	var own := _blimp() if blimp else _stall(); var out := ArrayMesh.new()
 	for s in old.get_surface_count():
 		if own.has(s):
 			var st: SurfaceTool = own[s]; st.index(); st.generate_tangents(); st.commit(out)
 		else: out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, old.surface_get_arrays(s))
 		out.surface_set_material(s, old.surface_get_material(s))
-	_made[old] = out; return out
+	return out
 
 ## A route kit's mesh, reshaped. The new one goes back into the kit list, where life144 looks for the cloth it sways.
 static func kit(RL: GDScript, path: String) -> Mesh:

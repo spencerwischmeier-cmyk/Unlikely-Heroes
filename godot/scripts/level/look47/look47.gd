@@ -172,12 +172,14 @@ func flush() -> void:
 		for i in xfs.size(): mm.set_instance_transform(i, xfs[i])
 		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = _mat(parts[1])
 		mi.name = "L47_%s_%s" % [parts[0], parts[1]]
+		if not phone: mi.set_meta("xf669", xfs)      # f669: the Crew Chief's camera hides a deck's edge pieces with the deck
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.visibility_range_end = 220.0
 		add_child(mi)
 	batches.clear()
 	if n_cable > 0:
 		var mi := MeshInstance3D.new(); mi.mesh = cables.commit(); mi.name = "L47_cables"
+		if preload("res://scripts/level/mem616/mem616.gd").ON: cables.clear()      # mem616: the mesh has it all now
 		mi.material_override = MT.cable(0.14)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.visibility_range_end = 200.0
 		mi.extra_cull_margin = 2.0

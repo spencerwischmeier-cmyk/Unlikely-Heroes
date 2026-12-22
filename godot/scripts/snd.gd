@@ -288,8 +288,9 @@ const O363 := preload("res://scripts/level/occl363/occl363.gd")
 const W365 := preload("res://scripts/level/windsnd365/windsnd365.gd")   # windsnd365: the shaders' wind clock
 const B368 := preload("res://scripts/level/boom368/boom368.gd")
 const W498 := preload("res://scripts/systems/web_audio_stream.gd")   # phone498: long sounds stream on the web
-const SI433P := preload("res://scripts/level/shotid433/shotid433_probe.gd")   # shotid433 probe hook
-const W455P := preload("res://scripts/level/wrench455/wrench455_probe.gd")   # wrench455 probe hook
+const L614 := preload("res://scripts/level/load614/load614.gd")   # mem616: probes are not loaded in a plain launch
+static var SI433P = L614.dev("res://scripts/level/shotid433/shotid433_probe.gd")   # shotid433 probe hook
+static var W455P = L614.dev("res://scripts/level/wrench455/wrench455_probe.gd")   # wrench455 probe hook
 const V401 := preload("res://scripts/level/vesksnd401/vesksnd401.gd")   # vesksnd401: Vesk's own sounds in the mix
 const S497 := preload("res://scripts/level/sound497/sound497.gd")   # sound497: Vesk's moves fit the floor
 const S498 := preload("res://scripts/level/sound498/sound498.gd")
@@ -302,7 +303,7 @@ func play(n: String, db := 0.0, pitch_var := 0.06, gap := 0.03, pitch_base := 1.
 	if n == "nut_pickup": pitch_var = preload("res://scripts/level/grab400/grab400.gd").ladder(pitch_base, pitch_var); pitch_base = preload("res://scripts/level/grab400/grab400.gd").base   # grab400: one pitch ladder for every sprocket
 	db = U374.at_play(n, db, pitch_base); if db <= -100.0: return   # uisnd374: UI/feedback family level, one sound per action (+ logger)
 	if F353.LOG: F353.hear(n, db)   # foley353: movement sound logger
-	if W455P.LOG: W455P.hear(n)   # wrench455 probe
+	if W455P and W455P.LOG: W455P.hear(n)   # wrench455 probe
 	var pitch := pitch_base + randf_range(-pitch_var, pitch_var)
 	if pitch_var > 0.0: db += randf_range(-1.0, 0.4)
 	_play2(pick(n), db, pitch, n)
@@ -317,10 +318,10 @@ func _play2(c: String, db: float, pitch: float, key: String) -> void:
 	if W498.POOLS: W498.pool_play(p)   # phone498: long sounds stream on the web
 	p.play()
 	if V401.LOG: V401.heard(p, key, c)   # vesksnd401 logger
-	if SI433P.LOG: SI433P.heard(p, key)   # shotid433 probe
+	if SI433P and SI433P.LOG: SI433P.heard(p, key)   # shotid433 probe
 
 func at(n: String, pos: Vector3, db := 0.0, pitch_var := 0.08, gap := 0.03) -> void:
-	if W455P.LOG: W455P.hear3("at", n)   # wrench455 probe (whiff486)
+	if W455P and W455P.LOG: W455P.hear3("at", n)   # wrench455 probe (whiff486)
 	if preload("res://scripts/level/death407/death407.gd").spread(self, n, pos, db, pitch_var, gap): return   # death407: a multi-kill's deaths each heard
 	if not _ok(n, gap): return
 	var pitch := 1.0 + randf_range(-pitch_var, pitch_var)
@@ -340,7 +341,7 @@ func _play3(c: String, pos: Vector3, db: float, pitch: float, key: String) -> vo
 	if not B368.at_play(p): p.play()   # ears326: off-screen enemy warnings roll off gentler; occl363: behind a wall
 	P457.started3(p)   # pause457: under the pause menu it waits for the resume
 	if V401.LOG: V401.heard(p, key, c)   # vesksnd401 logger
-	if SI433P.LOG: SI433P.heard(p, key)   # shotid433 probe
+	if SI433P and SI433P.LOG: SI433P.heard(p, key)   # shotid433 probe
 
 func _layers(n: String, db: float, pitch: float, pos) -> void:
 	for l in LAYERS.get(n, []):

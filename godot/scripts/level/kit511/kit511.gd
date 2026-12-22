@@ -43,7 +43,9 @@ static func wear(mi: MeshInstance3D) -> void:
 
 ## Spins `line` (radius, height; from the top centre round to the bottom centre) about Y. Corners sharper than 50 degrees
 ## stay sharp, the rest shade smoothly.
-static func _lathe(line: Array[Vector2]) -> ArrayMesh:
+static func _lathe(line: Array[Vector2]) -> ArrayMesh:     # load614: kept on disk between launches
+	return preload("res://scripts/level/load614/load614_mesh.gd").mesh("k511 %d " % SIDES + preload("res://scripts/level/load614/load614_mesh.gd").hex(line), func() -> Mesh: return _lathe614(line))
+static func _lathe614(line: Array[Vector2]) -> ArrayMesh:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var norm: Array[Vector2] = []
 	for i in line.size() - 1:

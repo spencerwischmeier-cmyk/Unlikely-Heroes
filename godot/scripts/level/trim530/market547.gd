@@ -80,6 +80,7 @@ class Fit extends Node:
 	var _slow := 0                # usec, the longest frame of its own
 
 	func _ready() -> void:
+		add_to_group(&"only_reads")            # o628: _nodes is every drawn piece of the level; without this the batcher took them all for movers and joined nothing
 		if jobs.is_empty(): _stage = 4; return
 		_nodes = get_parent().find_children("*", "GeometryInstance3D", true, false)
 

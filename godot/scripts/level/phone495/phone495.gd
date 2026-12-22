@@ -1,5 +1,5 @@
 extends RefCounted
-## phone495 (H325, 2026-12-21): the crowd grid passes (clip231, crowd488) kept light on phones. PC and desktop web: unchanged.
+## phone495 (H325, 2026-12-21): the crowd grid passes (clip231, crowd488) kept light on phones. PC and desktop web: only `tiles`.
 ## `--no-phone495` = all off; `--no-phone495-hold`, `--no-phone495-tiles`, `--no-phone495-rebuild` = one at a time.
 ##   hold     crowd488 let clip231's one-off grid go on during fights, so the plaza crowd stands clear of the props in
 ##            the first fight. On a phone that was 1.7 ms of every fight frame for minutes, and its memory came on top
@@ -10,20 +10,23 @@ extends RefCounted
 ##            tile needs keeps its shapes (reading a mesh back from WebGL stalls the GPU), the rest go, and a mesh's
 ##            faces go as soon as its shapes are made. Every cell sees the same pieces, so the same cells are blocked
 ##            (`--phone495-check` then does the grid the old way too, on the same list, and compares).
+##            mem616: on PC too (`--no-mem616` there): it held about 150 MB more for the first two minutes of play.
 ##   rebuild  the path grids at the end of both passes: one layer in one frame on phones (mem89's patches; spike447
 ##            sliced only the PC's): 60 ms for layer 0 on the cloud box, twice. Now a slice at a time on a copy, put in
 ##            in one frame (`--phone495-check` compares each with crowd._finish_layer).
 ## `--phone495-log` prints the grid's tiles, reads and peak shapes. Nothing is kept by Node or Object.
 const Device := preload("res://scripts/device.gd")
 const S447 := preload("res://scripts/level/spike447/spike447.gd")
+const P499 := preload("res://scripts/level/perf499/perf499.gd")
 const S438 := preload("res://scripts/level/spike438/spike438.gd")
 static var ON: bool = Device.phone() and not OS.get_cmdline_user_args().has("--no-phone495")
 static var HOLD: bool = ON and not OS.get_cmdline_user_args().has("--no-phone495-hold")
-static var TILES: bool = ON and not OS.get_cmdline_user_args().has("--no-phone495-tiles")
+static var TILES: bool = (ON or (not Device.phone() and preload("res://scripts/level/mem616/mem616.gd").ON)) and not OS.get_cmdline_user_args().has("--no-phone495-tiles")
 static var REBUILD: bool = ON and not OS.get_cmdline_user_args().has("--no-phone495-rebuild")
 static var CHECK := OS.get_cmdline_user_args().has("--phone495-check")
 static var LOG := OS.get_cmdline_user_args().has("--phone495-log") or CHECK
 const TILE := 40
+const PC_TILE := 80        # mem616: as much work in all as a layer at a time (40 cost a tenth more)
 const SLICE_US := 1500
 
 ## both grids: true while a phone is in a fight
@@ -41,7 +44,9 @@ static func rebuild(crowd: Node, ly: Dictionary, block: PackedInt32Array) -> S44
 ## then in c._hit_cells
 static func grid_step(c: Node) -> bool:
 	var g: Grid = c.get_meta("p495") if c.has_meta("p495") else null
-	if g == null: g = Grid.new(); g.log_on = LOG; c.set_meta("p495", g)
+	if g == null:
+		g = Grid.new(); g.log_on = LOG; c.set_meta("p495", g)
+		if not ON: g.tile = PC_TILE; g.near = true      # mem616
 	var t_in := Time.get_ticks_usec()
 	var done := g.step(c, t_in + (600000000 if c._a.has("--clip231-now") else SLICE_US))
 	c._cpu_us += Time.get_ticks_usec() - t_in
@@ -57,6 +62,10 @@ static func compare(c: Node, mine: Array) -> void:
 
 ## the tiles still to do, and the one in hand. The space, bodies and open body are clip231's own (its _exit_tree frees them)
 class Grid extends RefCounted:
+	var tile := TILE
+	var near := false               # mem616 (PC): leave out the pieces no walkable cell can touch
+	var cull = null                 # (the layer being read for that, and the ones done)
+	var culls: Array = []
 	var log_on := false             # (an inner class does not see the outer static vars)
 	var phase := "index"
 	var wi := 0
@@ -131,13 +140,17 @@ class Grid extends RefCounted:
 			if Time.get_ticks_usec() >= until: return false
 			var li := tiles.size()
 			var ly: Dictionary = lys[li]
-			var nx := ceili(float(ly.w) / TILE); var nz := ceili(float(ly.h) / TILE)
+			var nx := ceili(float(ly.w) / tile); var nz := ceili(float(ly.h) / tile)
 			while row.size() < nx * nz:
 				if Time.get_ticks_usec() >= until: return false
 				var x: int = row.size() % nx; var z: int = row.size() / nx
-				var r := Rect2i(x * TILE, z * TILE, mini(TILE, int(ly.w) - x * TILE), mini(TILE, int(ly.h) - z * TILE))
+				var r := Rect2i(x * tile, z * tile, mini(tile, int(ly.w) - x * tile), mini(tile, int(ly.h) - z * tile))
 				row.append([li, r, []] if _any(ly, r) else null)
 			tiles[li] = row; across[li] = nx; row = []
+		while near and culls.size() < lys.size():      # mem616: perf499's rule: a piece nobody can walk near stays out
+			if cull == null: cull = P499.Tiles.new(lys[culls.size()], c.BAND_LO, c.BAND_HI)
+			if not cull.step(until): return false
+			culls.append(cull); cull = null
 		while wi < c._work.size():
 			if wi % 16 == 0 and Time.get_ticks_usec() >= until: return false
 			var w: Array = c._work[wi]
@@ -152,10 +165,11 @@ class Grid extends RefCounted:
 				var nx: int = across[li]
 				var tl: Array = tiles[li]
 				if tl.is_empty(): continue
-				var x0 := clampi(floori((ab.position.x - o.x - 0.1) / TILE), 0, nx - 1)
-				var x1 := clampi(floori((ab.end.x - o.x + 0.1) / TILE), 0, nx - 1)
-				var z0 := clampi(floori((ab.position.z - o.y - 0.1) / TILE), 0, tl.size() / nx - 1)
-				var z1 := clampi(floori((ab.end.z - o.y + 0.1) / TILE), 0, tl.size() / nx - 1)
+				if near and not culls[li].touches(ab): continue
+				var x0 := clampi(floori((ab.position.x - o.x - 0.1) / tile), 0, nx - 1)
+				var x1 := clampi(floori((ab.end.x - o.x + 0.1) / tile), 0, nx - 1)
+				var z0 := clampi(floori((ab.position.z - o.y - 0.1) / tile), 0, tl.size() / nx - 1)
+				var z1 := clampi(floori((ab.end.z - o.y + 0.1) / tile), 0, tl.size() / nx - 1)
 				for z in range(z0, z1 + 1):
 					for x in range(x0, x1 + 1):
 						if tl[z * nx + x] != null: (tl[z * nx + x][2] as Array).append(wi)
@@ -166,7 +180,7 @@ class Grid extends RefCounted:
 				var z: int = i / nx
 				var j = tiles[li][z * nx + (i % nx if z % 2 == 0 else nx - 1 - i % nx)]
 				if j != null and not (j[2] as Array).is_empty(): jobs.append(j)
-		tiles.clear(); wi = 0
+		tiles.clear(); culls.clear(); wi = 0
 		return true
 
 	func _any(ly: Dictionary, r: Rect2i) -> bool:

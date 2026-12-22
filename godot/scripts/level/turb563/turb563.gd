@@ -16,7 +16,7 @@ static var _kept := {}
 
 static func _keep(key: String, make: Callable) -> Mesh:
 	if not _kept.has(key):
-		var st := J535._tool(); make.call(st); st.index(); _kept[key] = st.commit()
+		_kept[key] = preload("res://scripts/level/load614/load614_mesh.gd").mesh("t563 " + key, func() -> Mesh: var st := J535._tool(); make.call(st); st.index(); return st.commit())   # load614: kept on disk
 	return _kept[key]
 
 # ---------------------------------------------------------------- the turbine

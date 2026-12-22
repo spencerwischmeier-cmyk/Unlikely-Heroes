@@ -274,7 +274,7 @@ func _build() -> void:
 				var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(a, a + fdir * 3.5, 1))
 				if hit.is_empty(): continue
 				var hp: Vector3 = hit.position
-				pos = Vector3(hp.x, pos.y, hp.z) - fdir * 0.42
+				pos = Vector3(hp.x, pos.y, hp.z) - fdir * (0.55 if pr.kind != "rail" and preload("res://scripts/level/g652/g652.gd").ON else 0.42)      # g652: out of their own hands' reach
 			var ck := check_stand(pos, cd[1], float(pr.base_y), space)
 			if ck.is_empty(): continue
 			pos = ck.pos

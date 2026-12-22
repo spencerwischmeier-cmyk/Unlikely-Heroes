@@ -348,6 +348,7 @@ func _make_burst(kind: String) -> CPUParticles3D:
 	return p
 
 func _ripple(pos: Vector3, size: float) -> void:
+	if preload("res://scripts/level/i658/i658.gd").water(pos, size): return      # the water draws it itself
 	var r: Dictionary = {}
 	for q in _ring_pool:
 		if not q.on: r = q; break
