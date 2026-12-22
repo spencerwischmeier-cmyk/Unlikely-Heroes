@@ -82,6 +82,7 @@ static func kit(path: String) -> Dictionary:
 			st.commit(am)
 			am.surface_set_material(am.get_surface_count() - 1, _mat(m))
 			preload("res://scripts/level/draw506/draw506.gd").keep(am, st, _mat(m))   # draw506
+		var was := am
 		kept506 = am   # draw607: the mesh draw506 kept (whatever reshapes it below, the placed one is swapped in at the end)
 		am = preload("res://scripts/level/lamp601/lamp601.gd").shape(full, am)   # lamp601: the viaduct's twin lamps, the floodlight masts (PC)
 		am = preload("res://scripts/level/post602/post602.gd").shape(full, am)   # post602: the poster boards, the freight gantries' steel (PC)
@@ -90,6 +91,7 @@ static func kit(path: String) -> Dictionary:
 		am = preload("res://scripts/level/booth597/booth597.gd").shape(full, am)   # booth597: the ticket booth (PC)
 		am = preload("res://scripts/level/gas598/gas598.gd").shape(full, am)   # gas598: the balloon barge's envelope (PC)
 		am = preload("res://scripts/level/gate599/gate599.gd").shape(full, am)   # gate599: the Lantern Bridge's gateways (PC)
+		preload("res://scripts/level/o612/o612.gd").remember(full, was, am)   # o612: the old model is the far version
 		preload("res://scripts/level/front502/front503.gd").kit(full, am, order.map(func(m): return m.resource_name))   # rooms behind the windows (PC)
 		preload("res://scripts/level/barge548/barge548.gd").kit(full, am, order.map(func(m): return m.resource_name))   # the balloon barge's plated hull (PC)
 		preload("res://scripts/level/pad549/pad549.gd").kit(full, am, order.map(func(m): return m.resource_name))   # the landing pads' hoppers, right way up (PC)
@@ -180,23 +182,25 @@ static func flush() -> void:
 		var path: String = key.get_slice("|", 1)
 		var mesh: Mesh = kit(path).mesh
 		if mesh == null: continue
-		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = mesh; mm.instance_count = xfs.size()
-		for i in xfs.size(): mm.set_instance_transform(i, xfs[i])
-		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.name = "Route_" + key.replace("|", "_").replace("/", "_").replace(":", "")
-		mi.set_meta(&"use371_xfs", xfs)   # use371: headless runs can't read instances back
-		var big := path.contains("pier") or path.contains("arch") or path.contains("gate") or path.contains("gantry") or path.contains("mast") or path.contains("bay") \
-			or path.contains("cable_") or path.contains("hull") or path.contains("envelope")
-		mi.visibility_range_end = 260.0 if big else 90.0
-		mi.visibility_range_end_margin = 10.0
-		mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-		# the small dressing (rails, flowers) skips the shadow pass; the structure casts
-		if path.contains("flowers") or path.contains("rail_") or path.contains("post") or path.contains("parapet") \
-				or path.contains("pennant") or path.contains("head") or path.contains("arm") or path.contains("signal") or path.contains("garden_lamp") \
-				or path.contains("queue") or path.contains("poster") or path.contains("mk_"):
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		root.add_child(mi)
-		preload("res://scripts/level/draw506/draw506.gd").add(mi)   # draw506
+		var n := 0
+		for part: Array in preload("res://scripts/level/o612/o612.gd").stretches(mesh, xfs):   # o612: long groups in stretches
+			var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = mesh; mm.instance_count = part[0].size()
+			for i in part[0].size(): mm.set_instance_transform(i, part[0][i])
+			var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.name = "Route_" + key.replace("|", "_").replace("/", "_").replace(":", "") + ("" if n == 0 else "_%d" % n); n += 1
+			mi.set_meta(&"use371_xfs", part[0])   # use371: headless runs can't read instances back
+			var big := path.contains("pier") or path.contains("arch") or path.contains("gate") or path.contains("gantry") or path.contains("mast") or path.contains("bay") \
+				or path.contains("cable_") or path.contains("hull") or path.contains("envelope")
+			mi.visibility_range_end = (260.0 if big else 90.0) + float(part[1])
+			mi.visibility_range_end_margin = 10.0
+			mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+			# the small dressing (rails, flowers) skips the shadow pass; the structure casts
+			if path.contains("flowers") or path.contains("rail_") or path.contains("post") or path.contains("parapet") \
+					or path.contains("pennant") or path.contains("head") or path.contains("arm") or path.contains("signal") or path.contains("garden_lamp") \
+					or path.contains("queue") or path.contains("poster") or path.contains("mk_"):
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			root.add_child(mi)
+			preload("res://scripts/level/draw506/draw506.gd").add(mi)   # draw506
 	batches.clear()
 
 # ------------------------------------------------------------------ build

@@ -60,6 +60,8 @@ static func mat(kind: String) -> Material:
 	if kind == "scrap" and hd_on():
 		_mats[kind] = scrap_shader_mat(); return _mats[kind]
 	if kind == "bale" and hd_on():
+		var B604 := preload("res://scripts/level/bale604/bale604.gd")
+		if B604.ON: _mats[kind] = B604.material(); return _mats[kind]      # creased sheet metal (PC)
 		var bm := ShaderMaterial.new(); bm.shader = load("res://shaders/bale.gdshader")
 		_mats[kind] = bm; return bm
 	match kind:

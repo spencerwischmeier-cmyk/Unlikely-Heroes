@@ -36,15 +36,22 @@ static func arch(body: MeshInstance3D, hat: MeshInstance3D) -> void:
 ## One string of the lantern bridge: hoops and caps for every paper lantern, and the cord they hang from.
 static func paper(L: Node3D, balls: Array, dark: Material) -> void:
 	if not ON or balls.is_empty(): return
-	var st := J535._tool(); var last := Vector3.INF
+	var st := J535._tool(); var last := Vector3.INF; var far := J535._tool()      # far (o612): cords and caps, few-sided
 	for b: MeshInstance3D in balls:
 		var s := b.mesh as SphereMesh; s.radial_segments = 32; s.rings = 16
 		J535._put(st, _hoops(), b.position)
 		var top := b.position + Vector3(0, 0.34, 0)
-		if last != Vector3.INF: J535._rod(st, last, top, 0.012)
+		for q: Array in [[0.085, 0.07, 0.245], [0.06, 0.085, -0.245]]:      # and the caps
+			var cap := CylinderMesh.new(); cap.top_radius = q[1]; cap.bottom_radius = q[0]; cap.height = 0.045; cap.radial_segments = 8; cap.rings = 0
+			far.append_from(cap, 0, Transform3D(Basis.IDENTITY, b.position + Vector3(0, q[2], 0)))
+		if last != Vector3.INF:
+			J535._rod(st, last, top, 0.012)
+			var way := top - last; var y := way.normalized(); var x := y.cross(Vector3.RIGHT if absf(y.x) < 0.8 else Vector3.FORWARD).normalized()
+			var c := CylinderMesh.new(); c.top_radius = 0.012; c.bottom_radius = 0.012; c.height = way.length(); c.radial_segments = 4; c.rings = 0; c.cap_top = false; c.cap_bottom = false
+			far.append_from(c, 0, Transform3D(Basis(x, y, x.cross(y)), (last + top) * 0.5))
 		last = top
 		if b.material_override is StandardMaterial3D: _paper(b.material_override)
-	var mi := J535._mesh(L, st.commit(), dark); mi.name = "String539Cord"
+	var mi := J535._mesh(L, preload("res://scripts/level/o612/o612.gd").with_far(st.commit(), far.commit(), 30.0), dark); mi.name = "String539Cord"
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 ## A Roof Gardens glow pod gets its stem and leaves (they bob with it).
