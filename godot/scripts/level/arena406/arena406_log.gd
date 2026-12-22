@@ -17,7 +17,7 @@ var out := ""
 var rows: Array = []
 var _t0 := -1
 var _zone := ""
-var _bots := {}           # bot -> { spawn, seen, kind, why }
+var _bots := {}           # bot's instance id -> { spawn, seen, kind, why }
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -47,12 +47,13 @@ func _physics_process(_dt: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null or Game.player == null: return
 	for b in tree.get_nodes_in_group("bots"):
-		if not _bots.has(b) and b is Node3D and not b.get("dead"):
+		if not _bots.has(b.get_instance_id()) and b is Node3D and not b.get("dead"):
 			if _t0 < 0: _t0 = _f()
-			_bots[b] = { spawn = _f(), seen = -1, kind = (b.get_script().resource_path.get_file().get_basename() if b.get_script() else b.get_class()) + ("+plated" if b.get("plated") == true else ""), why = "", at = (b as Node3D).global_position, zone = _zone }
+			_bots[b.get_instance_id()] = { spawn = _f(), seen = -1, kind = (b.get_script().resource_path.get_file().get_basename() if b.get_script() else b.get_class()) + ("+plated" if b.get("plated") == true else ""), why = "", at = (b as Node3D).global_position, zone = _zone }
 	if _t0 < 0 or _f() - _t0 > int(SEEN_SECS * 120.0): return
-	for b in _bots:
-		var r: Dictionary = _bots[b]
+	for id in _bots:     # (arena498: by id. Keyed by the bots themselves, the loop in _dump_seen could run forever once they were freed: 9 GB)
+		var r: Dictionary = _bots[id]
+		var b: Variant = instance_from_id(id)
 		if r.seen >= 0 or not is_instance_valid(b): continue
 		var c: Vector3 = b.center() if b.has_method("center") else (b as Node3D).global_position + Vector3(0, 0.6, 0)
 		if not cam.is_position_in_frustum(c):
@@ -75,8 +76,8 @@ func _nm(n: Object) -> String:
 func _dump_seen() -> void:
 	var lines: Array = []
 	var n := 0; var by2 := 0; var first := INF
-	for b in _bots:
-		var r: Dictionary = _bots[b]
+	for id in _bots:
+		var r: Dictionary = _bots[id]
 		if r.spawn - _t0 > 120 * 2: continue     # the fight's first bots: spawned in its first 2 s
 		n += 1
 		var ds: float = (r.seen - r.spawn) / 120.0 if r.seen >= 0 else -1.0
