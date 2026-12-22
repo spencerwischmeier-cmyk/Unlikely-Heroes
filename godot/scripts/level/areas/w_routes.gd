@@ -20,6 +20,7 @@ const Junk := preload("res://scripts/level/areas/junkyard.gd")
 const YK := preload("res://scripts/level/yard/yard_kit.gd")
 const DD := preload("res://scripts/level/docks_dressing.gd")
 const S := preload("res://scripts/level/layout/spread.gd")
+const R554 := preload("res://scripts/level/rail554/rail554.gd")
 const RL := preload("res://scripts/level/routes/routes_look.gd")
 
 static var steel: Material
@@ -185,15 +186,17 @@ static func _scrapline(L, rng: RandomNumberGenerator) -> void:
 	L.checkpoints.append({ pos = Vector3(0, 0.1, 106), r = 3.0 })
 	L.label("SCRAPLINE HALT", Vector3(4, 0, 106), 4.0, Color(0.85, 1, 0.95))
 	# the track: two rails from the halt all the way to the plaza (decor)
-	for x in [-0.75, 0.75]:
-		L.box(Vector3(x, 0.05, 79.5), Vector3(0.12, 0.1, 27), steel, false)
-		L.box(Vector3(x, 0.05, 56), Vector3(0.12, 0.1, 20), steel, false)
-		L.box(Vector3(x, 0.05, 103), Vector3(0.12, 0.1, 20), steel, false)
-	for z in range(48, 112, 2):
-		if z > 66 and z < 72: continue
-		L.box(Vector3(0, 0.03, z), Vector3(2.2, 0.06, 0.3), M.wood(Color(0.5, 0.38, 0.28)), false)
-	# the siding with the last tram, stalled and dark
-	for x in [8.25, 9.75]: L.box(Vector3(x, 0.05, 103), Vector3(0.12, 0.1, 18), steel, false)
+	if R554.on(): R554.build(L, steel)     # rail554: a real track on PC, open at the gap
+	else:
+		for x in [-0.75, 0.75]:
+			L.box(Vector3(x, 0.05, 79.5), Vector3(0.12, 0.1, 27), steel, false)
+			L.box(Vector3(x, 0.05, 56), Vector3(0.12, 0.1, 20), steel, false)
+			L.box(Vector3(x, 0.05, 103), Vector3(0.12, 0.1, 20), steel, false)
+		for z in range(48, 112, 2):
+			if z > 66 and z < 72: continue
+			L.box(Vector3(0, 0.03, z), Vector3(2.2, 0.06, 0.3), M.wood(Color(0.5, 0.38, 0.28)), false)
+		# the siding with the last tram, stalled and dark
+		for x in [8.25, 9.75]: L.box(Vector3(x, 0.05, 103), Vector3(0.12, 0.1, 18), steel, false)
 	C.prop("tram_car", Vector3(9, 0, 102), 0.0)
 	C.box_collider(Vector3(9, 1.5, 102), Vector3(2.6, 3.0, 8.0))
 	if preload("res://scripts/level/unclip/unclip.gd").on():
@@ -243,7 +246,7 @@ static func _scrapline(L, rng: RandomNumberGenerator) -> void:
 			var x := -3.2 + k * 2.1 + rng.randf_range(-0.3, 0.3)
 			var chunk: MeshInstance3D = L.box(Vector3(x, -0.35, z0 + e[1] * rng.randf_range(0.2, 0.7)), Vector3(1.8, 0.5, rng.randf_range(0.6, 1.4)), M.deck(Color(0.8, 0.78, 0.76)), false)
 			chunk.rotation = Vector3(rng.randf_range(-0.4, 0.4), rng.randf_range(-0.3, 0.3), rng.randf_range(-0.2, 0.2))
-		for x in [-0.75, 0.75]:
+		for x in ([] if R554.on() else [-0.75, 0.75]):
 			var dangle: MeshInstance3D = L.box(Vector3(x, -1.1, z0 - e[1] * 0.9), Vector3(0.12, 0.1, 2.6), steel, false)
 			dangle.rotation.x = e[1] * 0.9
 	var fallen: MeshInstance3D = L.box(Vector3(-1.5, -5.5, 69.5), Vector3(7, 0.6, 5), M.deck(Color(0.78, 0.76, 0.74)), false)
