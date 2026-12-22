@@ -18,7 +18,6 @@ extends Node
 ## Flags: --no-cam254, --cam254-log (what it did), --cam254-scan (prints every candidate and why, then quits).
 const Device := preload("res://scripts/device.gd")
 const C92 := preload("res://scripts/level/cam92/cam92.gd")
-const B540 := preload("res://scripts/level/backs540/backs540.gd")
 const MAX_SPLIT_TRIS := 4000        # a body whose box takes more than this from one merged mesh is left alone (not a prop)
 
 static var _dummy := DisplayServer.get_name() == "headless"
@@ -163,9 +162,6 @@ func prepare(L: Node3D) -> void:
 		var e: Dictionary = cands[k]
 		e.ms = []
 		if not is_instance_valid(e.b): e.pieces = []; e.big = []; continue
-		if B540.ON:     # backs540: walk154 may have put a stepped body in its place since; a freed box took the drawing with it
-			e.b = B540.swapped(e.b)
-			if e.b == null: e.pieces = []; e.big = []; continue
 		if not (e.pieces as Array).is_empty():
 			stats.piece += 1
 			if scan: continue
@@ -265,8 +261,6 @@ func _split_many(mi: MeshInstance3D, ks: Array, cands: Array, dry: bool) -> void
 					own[t] = n; tot[n] += 1; any = true
 				break
 		plans.append([arr, own] if any else null)
-	# backs540: a crate pile against a cargo container: the container's wall is not the pile's drawing
-	if B540.ON and String(mi.get_parent().name).begins_with("container"): return
 	# a box that takes too much (it is not a prop's drawing) or the whole surface keeps nothing
 	for n in ks.size():
 		if tot[n] > MAX_SPLIT_TRIS: tot[n] = -1
@@ -298,7 +292,6 @@ func _split_many(mi: MeshInstance3D, ks: Array, cands: Array, dry: bool) -> void
 			for kk in 3:
 				var vi := idx[t * 3 + kk] if idx.size() > 0 else t * 3 + kk
 				if o < 0: ib.append(vi)
-				elif B540.ON: ia[o].append(vi)     # (`as` makes a copy: the pieces stayed empty)
 				else: (ia[o] as PackedInt32Array).append(vi)
 		if not ib.is_empty():
 			var a_out := arr0.duplicate(); a_out[Mesh.ARRAY_INDEX] = ib
@@ -307,7 +300,6 @@ func _split_many(mi: MeshInstance3D, ks: Array, cands: Array, dry: bool) -> void
 		for n in ks.size():
 			if (ia[n] as PackedInt32Array).is_empty(): continue
 			var a_in := arr0.duplicate(); a_in[Mesh.ARRAY_INDEX] = ia[n]
-			if B540.ON: a_in = B540.compact(arr0, ia[n])
 			var om: ArrayMesh = outs[n]
 			om.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a_in, [], {}, fl); om.surface_set_material(om.get_surface_count() - 1, ov if ov else mat)
 	if not is_instance_valid(mi): return
