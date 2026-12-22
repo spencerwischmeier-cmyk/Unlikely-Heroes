@@ -94,7 +94,7 @@ func _shoot(b: Node3D, key: String, cam: Camera3D) -> void:
 	cam.cull_mask = mask
 	for m in keep: if is_instance_valid(m): LensHide.set_layers(m, keep[m])
 	for l in cv: if is_instance_valid(l): l.visible = true
-	f.store_line(JSON.stringify({ n = n, key = key, dist = snappedf(cam.global_position.distance_to(b.global_position), 0.1), pieces = ps.size() })); f.flush()
+	f.store_line(JSON.stringify({ n = n, key = key, dist = snappedf(cam.global_position.distance_to(b.global_position), 0.1), pieces = ps.size(), cam = str(cam.global_position.snapped(Vector3.ONE * 0.01)), look = str((-cam.global_basis.z).snapped(Vector3.ONE * 0.01)) })); f.flush()
 	print("[t259v] %02d %s %.0f m, %d pieces" % [n, key, cam.global_position.distance_to(b.global_position), ps.size()])
 	if OS.get_cmdline_user_args().has("--tell259-view-dump"):
 		for m in ps:
