@@ -6,6 +6,7 @@ extends RefCounted
 const Look501 := preload("res://scripts/level/look501/look501.gd")
 const Bags := preload("res://scripts/level/bags514/bags514.gd")
 const Device := preload("res://scripts/device.gd")
+const Sack607 := preload("res://scripts/level/sack607/sack607.gd")
 
 static var ON := not OS.get_cmdline_user_args().has("--no-wreck515")
 
@@ -37,7 +38,7 @@ static func dress(root: Node, name_: String) -> void:
 				else: _swap(mi, func(h): return Bags._shell(h, 0.012, [], [], [], Callable(), Callable(), 0.0, true))
 			"sandbags":
 				var low := mi.position.y < 0.2
-				_use(mi, _bag(n, 0.12 if low else 0.0975))
+				_use(mi, (Sack607.bag if Sack607.ON else _bag).call(n, 0.12 if low else 0.0975))
 				if low: mi.position.y += 0.0225         # the lower row fills the gap the two rows had between them
 			"rubble":
 				if k.begins_with("chunk"): _swap(mi, func(h): return _broken(h, n))
