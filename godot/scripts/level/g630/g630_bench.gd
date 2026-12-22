@@ -51,16 +51,16 @@ func _setup() -> void:
 		sv.mesh_lod_threshold = float(_a("--lod", "1.0"))
 		if big: sv.msaa_3d = Viewport.MSAA_2X; sv.texture_mipmap_bias = 1.0; sv.mesh_lod_threshold = 0.5
 		else: sv.use_taa = _a("--aa", "taa") == "taa"; sv.msaa_3d = Viewport.MSAA_2X; sv.texture_mipmap_bias = -0.5
-		var c := Camera3D.new(); c.fov = rad_to_deg(2.0 * atan(tan(deg_to_rad(35.0)) * H / 1080.0)); c.far = 900.0
+		var c := Camera3D.new(); c.fov = rad_to_deg(2.0 * atan(tan(deg_to_rad(35.0)) * H / 1080.0)); c.far = 4000.0
 		sv.add_child(c); root.add_child(sv); c.current = true; views.append(sv); cams.append(c)
 	var only := _a("--only").split(",", false)
-	for p in _props(): if only.is_empty() or only.has(p[0]): props.append(p)
+	for p in (_sky() if _a("--sky") != "" else _props()): if only.is_empty() or only.has(p[0]): props.append(p)
 	var x := 0.0
 	for p in props:
 		p[1].position += Vector3(x, 0, 0); p[2] += Vector3(x, 0, 0); x += 400.0; w.add_child(p[1])
 		var fl := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(60, 1, 60); fl.mesh = bm; fl.position = Vector3(p[2].x, -0.5, 0)
-		var gm := StandardMaterial3D.new(); gm.albedo_color = Color(0.5, 0.42, 0.34); fl.material_override = gm; w.add_child(fl)
-		for d in _a("--dist", "20,45,85").split_floats(","): 
+		var gm := StandardMaterial3D.new(); gm.albedo_color = Color(0.5, 0.42, 0.34); fl.material_override = gm; if p.size() <= 4: w.add_child(fl)
+		for d in (p[4] if p.size() > 4 else Array(_a("--dist", "20,45,85").split_floats(","))): 
 			for v in _a("--set", "as is").split("/"): steps.append([p, d, v])
 	load("res://scripts/level/lod511/lod511.gd").settle(0, true)
 	if _a("--fix") != "":
@@ -72,6 +72,25 @@ func _setup() -> void:
 
 func _mesh(m: Mesh, at := Vector3.ZERO, k := 1.0) -> Node3D:
 	var n := Node3D.new(); var g := MeshInstance3D.new(); g.mesh = m; g.position = at; g.scale = Vector3.ONE * k; n.add_child(g); return n
+
+## the far view (g631): each piece at the distances it is seen from in the level. The clock stands still, so only the view moves.
+func _sky() -> Array:
+	Engine.time_scale = 0.0
+	var DD = load("res://scripts/level/docks_dressing.gd"); var F = load("res://scripts/level/far586/far586.gd"); var S = load("res://scripts/level/docks/sky.gd")
+	var o := []
+	var h := Node3D.new(); F.lighthouse(h, Vector3.ZERO); o.append(["house", h, Vector3(0, 98, 0), Vector3(0.6, -0.25, 0.8), [220.0, 330.0]])
+	h = Node3D.new(); F.deck(h, Vector3.ZERO, 24.0); DD.place(h, "sky_tower", Vector3(-8, 0, 0), 0.7, 45.0); DD.place(h, "sky_tower", Vector3(9, 0, 4), 2.1, 30.0)
+	o.append(["deck", h, Vector3(4, 4, 0), Vector3(0.5, 0.12, 0.8), [130.0, 230.0]])
+	h = Node3D.new(); DD.place(h, "island", Vector3.ZERO, 0.4, 24.0); o.append(["islet", h, Vector3(0, 13, 0), Vector3(0.5, 0.1, 0.8), [60.0, 160.0]])
+	h = Node3D.new(); DD.place(h, "airship", Vector3.ZERO, 0.4, 8.0); DD.place(h, "freighter", Vector3(14, -6, 0), 1.2, 16.0); o.append(["ships", h, Vector3(6, 2, 0), Vector3(0.5, 0.05, 0.8), [120.0, 240.0]])
+	h = Node3D.new(); var B = load("res://scripts/level/flock588/flock588.gd"); var it := []; var rng := RandomNumberGenerator.new(); rng.seed = 31
+	for k in 14: it.append([Transform3D(Basis(Vector3.UP, 0.5).scaled(Vector3.ONE * rng.randf_range(0.8, 1.3)), Vector3(rng.randf_range(-6, 6), rng.randf_range(-1.5, 1.5), rng.randf_range(-6, 6))), Color.WHITE, Color(rng.randf(), rng.randf(), 0, 0)])
+	S._mm(h, B.mesh(), B.material(), it, true); o.append(["birds", h, Vector3.ZERO, Vector3(0.5, -0.25, 0.8), [50.0, 130.0]])
+	var WB = load("res://scripts/level/sky/world_beyond.gd"); var cfg: Dictionary = load("res://scripts/level/sky/skyline_cfg.gd").get_cfg("skyharbor")
+	for k in cfg.layers.size():      # the painted rings, from their middle
+		var wb = WB.new(); wb._add_layer(cfg.layers[k], 96); wb._mats[0].set_shader_parameter("soft", 1.0); wb._mats[0].set_shader_parameter("haze_mix", cfg.layers[k].haze + 0.1); var r: float = cfg.layers[k].r
+		var d := Vector3(sin(0.6), 0.09, cos(0.6)); o.append(["ring%d" % k, wb, d * r, -d, [r * d.length()]])
+	return o
 
 func _props() -> Array:
 	var RL = load("res://scripts/level/routes/routes_look.gd"); var CH = load("res://scripts/level/layout/chaos.gd")
@@ -103,6 +122,10 @@ func _process(_dt: float) -> bool:
 	if not ready_: return false
 	if i >= steps.size(): print("[g630] bench done in %d ms" % (Time.get_ticks_msec() - t0)); return true
 	var p: Array = steps[i][0]; var d: float = steps[i][1]; var v: String = steps[i][2]
+	if t == 0:
+		for q in props: q[1].visible = q == p
+	if t == 0 and v.begins_with("g631:"):      # the far view's own switch, both in one run: the birds stop at another beat each launch
+		for g in p[1].find_children("*", "GeometryInstance3D", true, false): if g.material_override is ShaderMaterial: g.material_override.set_shader_parameter("g631", float(v.substr(5)))
 	if t == 0 and fixer and v.contains(":"):
 		for e in v.split(","):
 			for m in fixer._held.values(): if m: m.set_shader_parameter("g630_" + e.get_slice(":", 0), float(e.get_slice(":", 1)))

@@ -6,6 +6,8 @@ extends RefCounted
 ##               and a lantern room with bars round the same lamp
 ##   deck        a kerb, a round edge with a dark service band, paving in rings; the beacon sits in a cup on the rim
 ## One draw per lighthouse body and per deck. Lines fade out below a pixel. Nothing new glows. `--no-far586` = as before.
+## g631: the rod on the roof stays about a pixel wide, so it no longer comes and goes (`--no-g631`). Not the lantern bars: wider
+## ones would dim the lamp.
 
 const Device := preload("res://scripts/device.gd")
 
@@ -15,6 +17,8 @@ render_mode cull_back;
 uniform bool tower = false;
 varying vec3 lp;
 varying vec3 ln;
+uniform float g631 = 1.0;
+#include "res://scripts/level/g630/g630_thin.gdshaderinc"
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 // a line of half width w at distance d, never thinner than a pixel but fainter instead
@@ -23,7 +27,10 @@ float line(float d, float w, float px) {
 	return (1.0 - smoothstep(hw - px * 0.5, hw + px * 0.5, d)) * min(w / hw, 1.0);
 }
 
-void vertex() { lp = VERTEX; ln = NORMAL; }
+void vertex() {
+	lp = VERTEX; ln = NORMAL;
+	if (tower && abs(PROJECTION_MATRIX[2][3]) > 0.5) VERTEX = g630_thin(VERTEX, CUSTOM0 * vec4(1.0, 1.0, 1.0, g631), MODEL_MATRIX, MODELVIEW_MATRIX, 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y));
+}
 
 void fragment() {
 	vec3 c = COLOR.rgb;
@@ -84,6 +91,7 @@ static func _mat(tower: bool) -> ShaderMaterial:
 	if not _mats.has(tower):
 		var sh := Shader.new(); sh.code = CODE
 		var m := ShaderMaterial.new(); m.shader = sh; m.set_shader_parameter("tower", tower)
+		m.set_shader_parameter("g631", 0.0 if OS.get_cmdline_user_args().has("--no-g631") else 1.0)
 		_mats[tower] = m
 	return _mats[tower]
 
@@ -98,10 +106,12 @@ static func _lathe(st: SurfaceTool, rows: Array, sides: int, at := Vector3.ZERO)
 			var n0 := d0 * out.x + Vector3.UP * out.y; var n1 := d1 * out.x + Vector3.UP * out.y
 			var q := [d0 * r0 + Vector3.UP * y0, d1 * r0 + Vector3.UP * y0, d1 * r1 + Vector3.UP * y1, d0 * r1 + Vector3.UP * y1]
 			var qn := [n0, n1, n1, n0]
+			var way := []      # g631: the way out from a thin rod's middle, and its half thickness
+			for e in [[d0, r0], [d1, r0], [d1, r1], [d0, r1]]: way.append(Color(e[0].x, 0, e[0].z, e[1] if e[1] < 0.2 else 0.0))
 			for t in [[0, 1, 2], [0, 2, 3]]:
 				if (q[t[1]] - q[t[0]]).cross(q[t[2]] - q[t[0]]).length_squared() < 1e-9: continue      # a point on the axis
 				for v in t:
-					st.set_color(rows[j][2] as Color); st.set_normal(qn[v]); st.add_vertex(q[v] + at)
+					st.set_color(rows[j][2] as Color); st.set_custom(0, way[v]); st.set_normal(qn[v]); st.add_vertex(q[v] + at)
 
 static func _box(st: SurfaceTool, c: Vector3, along: Vector3, half: Vector3, col: Color) -> void:      # along = the x axis, y up
 	var z := along.cross(Vector3.UP)
@@ -111,14 +121,14 @@ static func _box(st: SurfaceTool, c: Vector3, along: Vector3, half: Vector3, col
 		var q := [f[0] - f[1] - f[2], f[0] + f[1] - f[2], f[0] + f[1] + f[2], f[0] - f[1] + f[2]]
 		var ok: bool = (b * (q[2] - q[0])).cross(b * (q[1] - q[0])).dot(n) >= 0.0
 		for t in ([0, 1, 2, 0, 2, 3] if ok else [0, 2, 1, 0, 3, 2]):
-			st.set_color(col); st.set_normal(n); st.add_vertex(c + b * (q[t] as Vector3))
+			st.set_color(col); st.set_custom(0, Color(0, 0, 0, 0)); st.set_normal(n); st.add_vertex(c + b * (q[t] as Vector3))
 
 static func _show(root: Node3D, st: SurfaceTool, at: Vector3, tower: bool) -> void:
 	var mi := MeshInstance3D.new(); mi.mesh = st.commit(); mi.material_override = _mat(tower); mi.position = at; root.add_child(mi)
 
 ## The body, gallery, lantern bars and roof; sky.gd still adds the lamp itself and the turning beams.
 static func lighthouse(root: Node3D, base: Vector3) -> void:
-	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); st.set_custom_format(0, SurfaceTool.CUSTOM_RGBA_HALF)
 	var rows := [[0.0, 0.0, WHITE]]
 	for k in 6:
 		var y := k * 16.0; var r := 7.6 - k * 0.6
@@ -139,7 +149,7 @@ static func lighthouse(root: Node3D, base: Vector3) -> void:
 
 ## A district's deck: r at the top, 3 m thick, its top at c.
 static func deck(root: Node3D, c: Vector3, r: float) -> void:
-	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); st.set_custom_format(0, SurfaceTool.CUSTOM_RGBA_HALF)
 	var low := r * 0.92
 	_lathe(st, [[0.0, -3.0, STEEL], [low, -3.0, DECK], [low + 0.35, -2.75, DECK], [r - 0.55, -1.75, STEEL], [r - 0.85, -1.7, STEEL], [r - 0.75, -0.95, DECK], [r - 0.2, -0.9, DECK],
 		[r, -0.7, DECK], [r, 0.35, DECK], [r - 0.15, 0.5, DECK], [r - 0.65, 0.5, DECK], [r - 0.75, 0.4, DECK], [r - 0.75, 0.0, DECK], [0.0, 0.0, DECK]], 72)
