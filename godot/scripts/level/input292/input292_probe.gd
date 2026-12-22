@@ -14,6 +14,7 @@ const JUMPV := 5.0
 var out := "user://input292.txt"
 var rows: PackedStringArray = []
 var L: Node
+var trace := OS.get_cmdline_user_args().has("--input292-trace")   # s709: the ticks round each press
 var P: CharacterBody3D
 var A := Vector3(400, 80, 400)
 var yF := 0.0                      # lower floor top
@@ -102,7 +103,7 @@ func _physics_process(_dt: float) -> void:
 	if _prev_grounded and not g and trig_kind == "leave" and trig_us == 0: trig_us = Time.get_ticks_usec()
 	if trig_kind == "grab" and trig_us == 0 and P.ledge_t > 0.0: trig_us = Time.get_ticks_usec()
 	_prev_grounded = g
-	ticks.append([Time.get_ticks_usec(), Engine.get_physics_frames(), g, P.velocity.y, P.jumps, P.dash_t, P.swing_hook != null, P.coyote, P.dash_cd, P.ledge_t])
+	ticks.append([Time.get_ticks_usec(), Engine.get_physics_frames(), g, P.velocity.y, P.jumps, P.dash_t, P.swing_hook != null, P.coyote, P.dash_cd, P.ledge_t, P.global_position.y - yF, P.jump_buf])
 	if lift:
 		lift_t += _dt
 		lift.global_position.y = lift_y0 + (sin(lift_t * 0.55) * 0.5 + 0.5) * 7.0
@@ -115,7 +116,7 @@ func _event(act: String, us: int) -> Dictionary:
 		if t[0] < us: continue
 		match act:
 			"jump":
-				if t[3] > JUMPV and t[3] > q[3] + 4.0: return {"kind": "ground" if t[4] <= 1 else ("double" if q[4] < 2 else "wall"), "t": (t[0] - us) / 1000.0, "jumps": t[4], "i": i}
+				if t[3] > JUMPV and (t[3] > q[3] + 4.0 or t[4] > q[4]): return {"kind": "ground" if t[4] <= 1 else ("double" if q[4] < 2 else "wall"), "t": (t[0] - us) / 1000.0, "jumps": t[4], "i": i}
 			"dash":
 				if t[5] > 0.0 and q[5] <= 0.0: return {"kind": "dash", "t": (t[0] - us) / 1000.0, "i": i}
 			"hook":
@@ -137,6 +138,8 @@ func _trial(setup: Callable, act: String, delay_ms: float, trigger := "", extra 
 	_press(act, delay_ms, trigger)
 	if extra.is_valid(): extra.call()
 	await _wait(1.0)
+	var end := Time.get_ticks_usec() + 1500000
+	while not sched.is_empty() and Time.get_ticks_usec() < end and (not sched.back().sent or Time.get_ticks_usec() < sched.back().st.us + 700000): await get_tree().physics_frame   # s709: 0.7 s after the press itself (a press at 1000 ms was judged before it could land)
 	_rel()
 	var s: Dictionary = sched.back() if not sched.is_empty() else {}
 	if s.is_empty() or not s.sent: return {"v": "nopress", "kind": "", "t": 0.0}
@@ -145,7 +148,16 @@ func _trial(setup: Callable, act: String, delay_ms: float, trigger := "", extra 
 	var v := "eaten"
 	if not ev.is_empty(): v = "ok" if ev.t <= 220.0 else "late"
 	elif not able: v = "unable"      # (no jump left / dash cooling at the press, and nothing kept it)
+	if trace: _trace(act, delay_ms, v, s.st)
 	return {"v": v, "kind": ev.get("kind", ""), "t": ev.get("t", -1.0), "st": s.st}
+
+func _trace(act: String, d: float, v: String, st: Dictionary) -> void:
+	print("[input292-trace] %s d=%.0f %s at press: grounded=%s coyote=%.2f jumps=%d vy=%.2f" % [act, d, v, st.grounded, st.coyote, st.jumps, st.vy])
+	var s := ""
+	for t in ticks:
+		var ms: float = (t[0] - st.us) / 1000.0
+		if ms > -40.0 and ms < 260.0: s += " %d:%s j%d v%.1f c%.2f l%.2f y%.2f b%.2f|" % [ms, "G" if t[2] else "a", t[4], t[3], t[7], t[9], t[10], t[11]]
+	print("   ", s)
 
 func _cnt(label: String, res: Array) -> void:
 	var n := {}
@@ -171,6 +183,7 @@ func _run() -> void:
 	if only == "" or only == "sweep": await _sweeps()
 	if only == "" or only == "cases": await _cases()
 	if only == "climb": await _climb()
+	if only == "climbt": await _climb_ticks()
 	_row("done")
 	var f := FileAccess.open(out, FileAccess.WRITE)
 	if f: f.store_string("\n".join(rows) + "\n")
@@ -245,6 +258,61 @@ func _climb() -> void:
 		for d in [330, 400, 470, 540, 610, 680, 750, 850, 1000]:
 			res.append(await _trial(_run_wall, act, float(d)))
 		_cnt("climb top (ledge grab)  %s" % act, res)
+
+## s709: every moment of a climb, on the game's own clock (needs --fixed-fps 60: two ticks a frame, the same on a busy machine).
+## He runs at a block and jumps at its face; one more press goes out k frames later. `low` = a 2.0 m block, jump held;
+## `tap` = the same with a tapped first jump; `lip` = a 3.2 m block, jump and double jump, then a third press.
+func _climb_ticks() -> void:
+	Engine.max_fps = 0
+	_box(Vector3(A.x + 5, yF + 1.6, A.z - 45), Vector3(5, 3.2, 6))
+	var part := ""      # --input292-climbt=low|tap|lip|lip:28:54 (case, first and last press frame)
+	for a in OS.get_cmdline_user_args(): if a.begins_with("--input292-climbt="): part = a.substr(18)
+	var pp := part.split(":")
+	for c in [["low", -30.0, 20, [], 22, 46], ["tap", -30.0, 4, [], 6, 40], ["lip", -45.0, 20, [22], 28, 80]]:
+		if part != "" and pp[0] != c[0]: continue
+		var n := {}
+		for k in range(int(pp[1]) if pp.size() > 2 else c[4], int(pp[2]) if pp.size() > 2 else c[5]):
+			_rel(); await _frames(3)
+			_place(Vector3(A.x - 1.0, yF + 0.05, A.z + c[1]), PI * 0.5); await _frames(30)
+			Input.action_press("move_forward"); await _frames(18)
+			ticks.clear()
+			var sent := 0
+			var st := {}
+			for f in 220:
+				if f == 0: _send("jump", true)
+				if f == c[2]: _send("jump", false)
+				for d in c[3]:
+					if f == d: _send("jump", true)
+					if f == d + 4: _send("jump", false)
+				if f == k:
+					sent = Time.get_ticks_usec(); st = {"i": ticks.size(), "g": P.grounded, "j": P.jumps, "lt": P.ledge_t, "vy": P.velocity.y, "y": P.global_position.y - yF, "x": P.global_position.x - A.x, "wall": P.wall_t}
+					_send("jump", true)
+				if f == k + 4: _send("jump", false)
+				await _frames(1)
+				if f > k + 90: break
+			var got := "none"; var lag := -1; var kx := 0.0
+			for i in range(maxi(int(st.i), 1), ticks.size()):
+				var t: Array = ticks[i]; var q: Array = ticks[i - 1]
+				if t[9] > q[9]: continue      # (the ledge catch itself)
+				if t[4] > q[4] and t[3] > 4.0: got = "ground" if t[4] == 1 else "double"
+				elif t[3] > q[3] + 4.0: got = "kick" if t[4] >= 2 else "ground"
+				if got != "none": lag = i - int(st.i); break
+			var rise := 0.0      # (a kick on the way up adds less than 4 m/s)
+			for i in range(maxi(int(st.i), 1), mini(int(st.i) + 3, ticks.size())): rise = maxf(rise, ticks[i][3] - ticks[i - 1][3])
+			if lag > 3 and rise > 2.0 and int(st.j) >= 2: got = "kick"; lag = 0
+			var low := 99.0      # the lowest he got before standing on anything again
+			for i in range(int(st.i), ticks.size()):
+				low = minf(low, ticks[i][10])
+				if ticks[i][2]: break
+			var landed := -1
+			for i in range(int(st.i), ticks.size()):
+				if ticks[i][2]: landed = i - int(st.i); break
+			n[got] = int(n.get(got, 0)) + 1
+			_row("  %s k=%2d press: %s j%d vy %5.1f y %.2f x %.2f ledge %.2f wall %.2f -> %s after %d ticks, floor after %d, low %.2f end y %.2f" % [c[0], k, "floor" if st.g else "air  ", st.j, st.vy, st.y, st.x, st.lt, st.wall, got, lag, landed, low, P.global_position.y - yF])
+		_row("CLIMBT %s %s" % [c[0], str(n)])
+
+func _frames(n: int) -> void:
+	for i in n: await get_tree().process_frame
 
 func _cases() -> void:
 	Engine.max_fps = 144
