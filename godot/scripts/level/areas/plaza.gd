@@ -820,6 +820,7 @@ static func _pigeon(p: Vector3, yaw: float) -> void:
 	sphere(Vector3(0, 0.26, 0.11), 0.07, "6f7a86", f)
 	bx(Vector3(0, 0.25, 0.19), Vector3(0.03, 0.03, 0.06), "e8a83a", false, f)
 	bx(Vector3(0, 0.15, -0.16), Vector3(0.1, 0.03, 0.12), "6f7a86", false, f)
+	preload("res://scripts/level/vfix496/vfix496_props.gd").pigeon_legs(f)
 
 # ---------------------------------------------------------------- hanging banners
 static func banner(pos: Vector3, yaw: float, c: String, h := 2.6) -> void:

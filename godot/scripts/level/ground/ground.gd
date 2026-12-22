@@ -195,7 +195,7 @@ func _img(path: String, size: int) -> Image:
 	if img == null: img = Image.load_from_file(path)
 	if img == null:
 		img = Image.create(size, size, false, Image.FORMAT_RGBA8); img.fill(Color(0.6, 0.6, 0.6, 0.7))
-	if img.is_compressed(): img.decompress()
+	img = preload("res://scripts/level/mem500/mem500.gd").raw(img)
 	if img.has_mipmaps(): img.clear_mipmaps()
 	img.convert(Image.FORMAT_RGBA8)
 	if img.get_width() != size or img.get_height() != size: img.resize(size, size, Image.INTERPOLATE_LANCZOS)
