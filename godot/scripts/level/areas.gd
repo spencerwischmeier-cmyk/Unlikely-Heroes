@@ -16,9 +16,7 @@ const LATE := ["w_", "x_", "y_", "zz_", "zzz_"]
 
 static func files() -> Array:
 	var out := []
-	for f0 in DirAccess.get_files_at(DIR):
-		var f := f0.trim_suffix(".remap")     # (phone495: the web export holds compiled scripts, listed as x.gdc + x.gd.remap)
-		if f.ends_with(".gd"): out.append(DIR + f)
+	for f in preload("res://scripts/level/phone495/res_dir.gd").files(DIR, ["gd"]): out.append(DIR + f)   # phone496: also finds an export's compiled scripts
 	out.sort()
 	return out
 

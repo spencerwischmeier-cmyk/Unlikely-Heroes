@@ -35,7 +35,8 @@ static func at_title() -> void:
 	if LOG: print("[load312] %d script requests released at the title (%d still loading then, %d failed)" % [_req.size(), waited, failed])
 	_req.clear()
 	var out := PackedStringArray()
-	_walk("res://scripts", out)
+	for p in preload("res://scripts/level/phone495/res_dir.gd").walk("res://scripts", ["gd"]):
+		if ResourceLoader.has_cached(p): out.append(p)
 	for p in _bad:
 		if out.has(p): out.remove_at(out.find(p))
 	out = preload("res://scripts/level/compile459/compile459.gd").drop_off(out)   # compile459: not the scripts of bots this level never fields
@@ -43,11 +44,3 @@ static func at_title() -> void:
 	var f := FileAccess.open(LIST, FileAccess.WRITE)
 	if f: f.store_string("\n".join(out)); f.close()
 	if LOG: print("[load312] %d scripts loaded at the title written for next launch" % out.size())
-
-static func _walk(dir: String, out: PackedStringArray) -> void:
-	for d in DirAccess.get_directories_at(dir): _walk(dir.path_join(d), out)
-	for f in DirAccess.get_files_at(dir):
-		f = f.trim_suffix(".remap")
-		if f.get_extension() != "gd": continue
-		var p := dir.path_join(f)
-		if ResourceLoader.has_cached(p): out.append(p)
