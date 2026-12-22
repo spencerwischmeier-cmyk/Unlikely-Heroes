@@ -62,6 +62,7 @@ signal half
 
 const R507 := preload("res://scripts/level/rail507/rail507.gd")      # the wrecked jib's rail up close (PC)
 const MagnetCrate := preload("res://scripts/magnet_crate.gd")
+const O696 := preload("res://scripts/level/o696/o696.gd")   # o696: glows written on a change, idle parts not called
 const Finale := preload("res://scripts/chars/crane_finale.gd")
 const Polish := preload("res://scripts/chars/crane_polish.gd")
 const Spec := preload("res://scripts/chars/crane_spec.gd")
@@ -317,6 +318,7 @@ func _skin() -> void:
 func _skin_model(path: String, parent: Node3D, pos: Vector3, scl: Vector3) -> Node3D:
 	var m: Node3D = load(path).instantiate()
 	parent.add_child(m); m.position = pos; m.scale = scl
+	var coats := {}     # o624: a material's instance id -> his one copy of it (the jib's 140 pieces share 5; they always flash together)
 	for mi in m.find_children("*", "MeshInstance3D", true, false):
 		var g := mi as MeshInstance3D
 		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
@@ -324,10 +326,12 @@ func _skin_model(path: String, parent: Node3D, pos: Vector3, scl: Vector3) -> No
 			var src := g.get_active_material(i)
 			if src is StandardMaterial3D:
 				if skin_mats.size() < 4: skin_mats.append(src)
+				if coats.has(src.get_instance_id()): g.set_surface_override_material(i, coats[src.get_instance_id()]); continue
 				var c := (src as StandardMaterial3D).duplicate() as StandardMaterial3D
 				c.emission_enabled = true; c.emission = Color(1, 0.9, 0.8); c.emission_energy_multiplier = 0.0
 				preload("res://scripts/level/metal507/metal507.gd").wear(c, 0.8)     # metal507: the jib
 				g.set_surface_override_material(i, c); flash_mats.append(c)
+				if preload("res://scripts/level/o624/o624.gd").ON: coats[src.get_instance_id()] = c
 	return m
 
 ## Damage states: the stacks smoke below 2/3 health, the cab sparks and both stacks belch below 1/3,
@@ -757,8 +761,13 @@ func _physics_process(dt: float) -> void:
 	stun_immune = maxf(0.0, stun_immune - dt)
 	var hg: float = preload("res://scripts/level/a11y217/a11y217.gd").hit_glow(self, flash * preload("res://scripts/level/flash503/flash503.gd").peak(1.5), dt)   # a11y217: soft under reduced flashing
 	if hg <= 0.0: preload("res://scripts/level/flash503/flash503.gd").clear(self, Color(1, 0.9, 0.8))     # flash503
-	for m in flash_mats: m.emission_energy_multiplier = hg + (0.12 + sin(t * (4.0 if preload("res://scripts/level/a11y217/a11y217.gd").on() else 25.0)) * 0.1 if stun_t > 0.0 else 0.0)
-	crates = crates.filter(func(c): return is_instance_valid(c) and not c.dead)
+	var fe := hg + (0.12 + sin(t * (4.0 if preload("res://scripts/level/a11y217/a11y217.gd").on() else 25.0)) * 0.1 if stun_t > 0.0 else 0.0)
+	for m in flash_mats:
+		if not O696.ON or m.emission_energy_multiplier != fe: m.emission_energy_multiplier = fe
+	var gone := not O696.ON
+	for c in crates:
+		if not is_instance_valid(c) or c.dead: gone = true; break
+	if gone: crates = crates.filter(func(c): return is_instance_valid(c) and not c.dead)
 	var hero := player.global_position
 	var hero_flat := Vector3(hero.x, 0, hero.z)
 	var to_hero := hero_flat - Vector3(position.x, 0, position.z)

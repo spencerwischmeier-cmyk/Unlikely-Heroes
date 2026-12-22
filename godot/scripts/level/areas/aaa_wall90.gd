@@ -4,5 +4,5 @@ extends RefCounted
 static func build(L) -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--wall90-shots="):
-			var sh: Node = preload("res://scripts/level/wall90/wall90_shots.gd").new(); sh.name = "Wall90Shots"
+			var sh: Node = load("res://scripts/level/wall90/wall90_shots.gd").new(); sh.name = "Wall90Shots"
 			L.add_child(sh)

@@ -20,7 +20,7 @@ static func on() -> bool:
 # ------------------------------------------------------------------ pipes on the wall
 ## the cable pipe of the fuse box at `x`: up from its gland, along at `top`, into the wall
 static func conduit(K: Dictionary, T: Transform3D, x: float, top: float) -> void:
-	K.add.call(_once("w_conduit%.2f" % top, _conduit.bind(top)), K.tint, T * Trim._at(Vector3(x, 0, 0)), Color(0.2, 0.2, 0.215))
+	K.add.call(Trim._once("w_conduit%.2f" % top, _conduit.bind(top)), K.tint, T * Trim._at(Vector3(x, 0, 0)), Color(0.2, 0.2, 0.215))
 
 static func _conduit(top: float) -> Mesh:
 	var z := 0.06; var a := -0.12; var b := 1.35
@@ -42,8 +42,8 @@ static func _saddle(at: Transform3D) -> Array:
 	return p
 
 static func drain(K: Dictionary, T: Transform3D, hp: float) -> void:
-	K.add.call(_once("w_drain%.2f" % hp, _drain.bind(hp)), TK.mat("iron"), T)
-	K.add.call(_once("w_shoe", _shoe), TK.mat("brass"), T)
+	K.add.call(Trim._once("w_drain%.2f" % hp, _drain.bind(hp)), TK.mat("iron"), T)
+	K.add.call(Trim._once("w_shoe", _shoe), TK.mat("brass"), T)
 
 static func _drain(hp: float) -> Mesh:
 	var c := Vector3(0, 0, 0.14)
@@ -69,7 +69,7 @@ static func _shoe() -> Mesh:
 
 # ------------------------------------------------------------------ kerb
 static func kerb(K: Dictionary, T: Transform3D, c: Color, striped: bool) -> void:
-	K.add.call(_once("w_kerb%d" % int(striped), _kerb.bind(striped)), K.tint, T, c.lightened(0.25))
+	K.add.call(Trim._once("w_kerb%d" % int(striped), _kerb.bind(striped)), K.tint, T, c.lightened(0.25))
 
 ## two cast stones, end to end. The stripes run across the top and down the face
 static func _kerb(striped: bool) -> Mesh:
@@ -109,7 +109,7 @@ static func _kerb(striped: bool) -> Mesh:
 
 # ------------------------------------------------------------------ lamps
 static func wall_lamp(K: Dictionary, T: Transform3D, y: float) -> void:
-	K.add.call(_once("w_lamp_arm", _arm), TK.mat("iron"), T * Trim._at(Vector3(0, y, 0)))
+	K.add.call(Trim._once("w_lamp_arm", _arm), TK.mat("iron"), T * Trim._at(Vector3(0, y, 0)))
 	lantern(K, T * Trim._at(Vector3(0, y - 0.22, 0.3)))
 
 static func _arm() -> Mesh:
@@ -123,9 +123,9 @@ static func _arm() -> Mesh:
 
 ## the glowing globe (0.28 wide, 0.36 tall, round T) in an iron cage with a brass cap
 static func lantern(K: Dictionary, T: Transform3D) -> void:
-	K.add.call(_once("w_globe", _globe), TK.mat("lantern"), T)
-	K.add.call(_once("w_cage", _cage), TK.mat("iron"), T)
-	K.add.call(_once("w_cap", _cap), TK.mat("brass"), T)
+	K.add.call(Trim._once("w_globe", _globe), TK.mat("lantern"), T)
+	K.add.call(Trim._once("w_cage", _cage), TK.mat("iron"), T)
+	K.add.call(Trim._once("w_cap", _cap), TK.mat("brass"), T)
 
 static func _globe() -> Mesh:
 	return Look501._lathe("w_glass", [0.0, -0.168, 0.05, -0.166, 0.082, -0.14, 0.112, -0.09, 0.13, -0.03, 0.132, 0.03, 0.118, 0.09, 0.09, 0.135, 0.06, 0.16, 0.0, 0.165], 20)
@@ -147,7 +147,7 @@ static func _cap() -> Mesh:
 # ------------------------------------------------------------------ rail plate
 ## the striped plate on a rail (0.6 by 0.18, round T), both faces
 static func plate(K: Dictionary, T: Transform3D) -> void:
-	K.add.call(_once("w_plate", _plate), K.tint, T, YELLOW)
+	K.add.call(Trim._once("w_plate", _plate), K.tint, T, YELLOW)
 
 static func _plate() -> Mesh:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -170,9 +170,6 @@ static func _plate() -> Mesh:
 	return Trim._join(p)
 
 # ------------------------------------------------------------------ helpers
-static func _once(key: String, make: Callable) -> Mesh:
-	return preload("res://scripts/level/g630/g630.gd").offer(Trim._once(key, make))      # g630: thin rods stay a pixel wide
-
 ## `corners` with each inner one rounded by radii[i]
 static func _bent(corners: Array, radii: Array) -> Array:
 	var out := [corners[0]]

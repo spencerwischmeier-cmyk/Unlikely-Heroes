@@ -22,8 +22,8 @@ const KEEP := 0.8
 const BUF := 0.25
 
 static func on() -> bool:
-	var a := OS.get_cmdline_user_args()
-	return not a.has("--no-trav153") and not a.has("--no-trav153-hook")
+	return _on
+static var _on := not OS.get_cmdline_user_args().has("--no-trav153") and not OS.get_cmdline_user_args().has("--no-trav153-hook")      # (o637: read once)
 
 static var buf := 0.0
 static var _armed := false
@@ -45,7 +45,7 @@ static func find(p: CharacterBody3D, level) -> Node3D:
 		if not is_instance_valid(h): continue
 		var d: Vector3 = (h as Node3D).global_position - here
 		var dist := d.length()
-		if dist > RANGE or dist < MIN_D or d.y < MIN_UP: continue
+		if dist > RANGE or dist < MIN_D or d.y < MIN_UP or preload("res://scripts/level/s661/s661.gd").too_low(d.y): continue   # s661
 		var flat := Vector3(d.x, 0, d.z)
 		var facing := -1.0
 		if flat.length() < 0.5: facing = 1.0
@@ -97,4 +97,6 @@ static func miss(p: CharacterBody3D) -> void:
 	var now := Time.get_ticks_msec() / 1000.0
 	if _toasts < 4 and now - _toast_t > 6.0 and Game.hud != null and Game.hud.has_method("toast"):
 		_toast_t = now; _toasts += 1
+		var hi: Array = preload("res://scripts/level/i676/i676.gd").too_high(p, p.level, RANGE)   # i676: a ring right over him, but too high to swing on (s661)
+		if not hi.is_empty(): Game.hud.toast(hi[0], preload("res://scripts/level/pad498/pad498.gd").words(hi[1] % preload("res://scripts/level/prompt291/prompt291.gd").miss_key(p.using_pad), [preload("res://scripts/level/pad498/pad498.gd").hook_key]), Color(1.0, 0.8, 0.35), 3.0, "up"); return
 		Game.hud.toast("NO HOOK IN REACH", preload("res://scripts/level/pad498/pad498.gd").words("Face a glowing hook ring above you, up to %d m away, and press %s." % [int(RANGE) - 2, preload("res://scripts/level/prompt291/prompt291.gd").miss_key(p.using_pad)], [preload("res://scripts/level/pad498/pad498.gd").hook_key]), Color(1.0, 0.8, 0.35), 3.0, "up")

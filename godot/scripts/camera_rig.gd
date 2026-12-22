@@ -180,6 +180,10 @@ var _boom_len := 4.3
 var _occl_t := 0.0
 const OCCL_MIN := 2.0
 var _boom_q := PhysicsShapeQueryParameters3D.new()
+const O637 := preload("res://scripts/level/o637/o637.gd")   # o637: helpers that can do nothing this tick are not called
+const P498 := preload("res://scripts/level/phys498/phys498.gd")   # phys498: the skip lists go to the engine only when they change
+var _boom_qb := PhysicsShapeQueryParameters3D.new()     # phys498: the same cast with the plain list, and the wide one
+var _boom_qs := PhysicsShapeQueryParameters3D.new()
 ## Camera distance after walls: pulls in at once when something is in the way, eases back out over
 ## about half a second once it clears.
 func _boom(dt: float, want: float) -> float:
@@ -233,32 +237,31 @@ func _boom_polish(dt: float, want: float) -> float:
 	if _c92: _ex = _c92.excl(dt, self, _ex_b)       # cam92: small scenery is left out of every cast below
 	_ex = preload("res://scripts/level/chief423/chief423.gd").boom_ex(_ex)       # chief423: the Chief's deck legs don't pull the lens in (they hide)
 	_ex = preload("res://scripts/level/cam444/cam444.gd").boom_ex(self, _ex, want)       # cam444: looking up in a fight, low deck pieces don't pull the lens in (they hide)
-	_ex = preload("res://scripts/level/cam467/cam467.gd").boom_ex(_ex)       # cam467: in the boss arena the scaffold stacks and back-wall boards don't pull the lens in (they hide)
-	_ex = preload("res://scripts/level/cam473/cam473.gd").boom_ex(self, _ex)       # cam473: the Crane Bot's base and the magnet crates don't fold the boom (its upper body stays solid)
-	_ex = preload("res://scripts/level/post474/post474.gd").boom_ex(self, _ex)       # post474: the yard magnet posts don't fold the boom (it passes them; they hide)
-	_ex = preload("res://scripts/level/grind495/grind495.gd").boom_ex(_ex)       # grind495: on a rail, the railings it runs past don't fold the boom
+	if _yard: _ex = preload("res://scripts/level/cam467/cam467.gd").boom_ex(_ex)       # cam467: in the boss arena the scaffold stacks and back-wall boards don't pull the lens in (they hide)
+	if _yard: _ex = C473.boom_ex(self, _ex)       # cam473: the Crane Bot's base and the magnet crates don't fold the boom (its upper body stays solid)
+	if _yard: _ex = preload("res://scripts/level/post474/post474.gd").boom_ex(self, _ex)       # post474: the yard magnet posts don't fold the boom (it passes them; they hide)
+	var rl: bool = not O637.ON or (target != null and target.get("riding") == true)      # o637: grind495 acts on a rail only
+	if rl: _ex = preload("res://scripts/level/grind495/grind495.gd").boom_ex(_ex)       # grind495: on a rail, the railings it runs past don't fold the boom
 	_ex = preload("res://scripts/level/rail498/rail498.gd").boom_ex(_ex)       # rail498: a railing the rail runs right past, the lens goes past it too
 	_ex = preload("res://scripts/level/cam495/cam495_stalls.gd").boom_ex(self, _ex)       # cam495: in the Market Terrace fight the stalls, crates and rails don't pull the lens in (they hide)
 	_boom_q.shape = _probe
 	_boom_q.transform = Transform3D(Basis(), from)
 	_boom_q.motion = dir * want
 	_boom_q.collision_mask = 1
-	_boom_q.exclude = _ex
+	P498.excl(_boom_q, _ex)
 	var space := get_world_3d().direct_space_state
 	var r := space.cast_motion(_boom_q)
 	var free := want * (r[0] if r.size() > 0 else 1.0)
 	# (feel18: backed right up to a wall the boom may shrink below 0.3 m: a lens in his ear, where the near
 	# fade dithers him out, beats one inside the wall)
 	free = maxf(free - 0.1, 0.05 if feel18 else 0.3)
-	free = preload("res://scripts/level/cam473/cam473.gd").boom_free(self, from, dir, free)       # cam473: not into the boss's base or upper body
-	free = preload("res://scripts/level/post474/post474.gd").boom_free(self, from, dir, free)       # post474: never inside a post; a post it passes hides
+	if _yard: free = C473.boom_free(self, from, dir, free)       # cam473: not into the boss's base or upper body
+	if _yard: free = preload("res://scripts/level/post474/post474.gd").boom_free(self, from, dir, free)       # post474: never inside a post; a post it passes hides
 	var want_len := free
 	if _c92 and r.size() > 0:
 		# cam92: small scenery (left out of `_ex`) still keeps the lens from sitting inside it, but only comes in as far as
 		# 2.4 m, not to the wall-hugging distance a solid gets; it is hidden while it's in the way (cam92.gd fade)
-		_boom_q.exclude = _ex_b
-		var rp := space.cast_motion(_boom_q)
-		_boom_q.exclude = _ex
+		var rp := space.cast_motion(P498.twin(_boom_q, _boom_qb, _ex_b))
 		if rp.size() > 0 and rp[0] < r[0] - 0.002:
 			want_len = minf(want_len, maxf(want * rp[0] - 0.1, minf(2.4, free)))
 	# a wider probe sees a post or a corner coming a beat early, so the lens is already in when the
@@ -266,19 +269,21 @@ func _boom_polish(dt: float, want: float) -> float:
 	_boom_q.shape = _soft
 	var turning := feel18 and absf(_yaw_rate) > 0.6
 	if turning: _boom_q.motion = dir.rotated(Vector3.UP, clampf(_yaw_rate * 0.25, -0.9, 0.9)) * want
-	if _c92: _boom_q.exclude = preload("res://scripts/level/grind495/grind495.gd").boom_ex(preload("res://scripts/level/rail498/rail498.gd").boom_ex(_c92.soft_ex()))       # cam98: the wide probe ignores low kerbs too
-	var r2 := space.cast_motion(_boom_q)
-	_boom_q.exclude = _ex
+	var soft: Array[RID] = _ex
+	if _c92:       # cam98: the wide probe ignores low kerbs too
+		soft = preload("res://scripts/level/rail498/rail498.gd").boom_ex(_c92.soft_ex())
+		if rl: soft = preload("res://scripts/level/grind495/grind495.gd").boom_ex(soft)
+	var r2 := space.cast_motion(P498.twin(_boom_q, _boom_qs, soft))
 	if r2.size() > 0 and r2[0] < 1.0 and _c92: r2[0] = _c92.relax(self, _boom_q, want, want * r2[0]) / want   # cam98: a thin corner
 	_boom_q.shape = _probe
 	_boom_q.motion = dir * want
 	if r2.size() > 0 and r2[0] < 1.0:
 		want_len = minf(want_len, maxf(want * r2[0] + 0.1, minf(1.5, free)))
-	want_len = preload("res://scripts/level/grind495/grind495.gd").boom_in(from, dir, want, want_len)       # grind495: on a rail, in ahead of a railing it crosses, no snap
+	if rl: want_len = preload("res://scripts/level/grind495/grind495.gd").boom_in(from, dir, want, want_len)       # grind495: on a rail, in ahead of a railing it crosses, no snap
 	want_len = minf(want_len, C496.ahead(self, from, dir, want, dt))   # cam495 / cam496: a wall the turn is about to bring behind the lens
 	if target:
 		var at := from + dir * free
-		_rq.exclude = _ex
+		P498.excl(_rq, _ex)
 		# two sight lines (chest, head); phones cast one per frame and keep the other's last answer
 		for i in 2:
 			if _lite and i != _sight_i: continue
@@ -327,7 +332,7 @@ func _boom_polish(dt: float, want: float) -> float:
 	if _c92:
 		# cam110: last word, a hair-thin sweep of the final length against the walls (props are left out): never end a frame inside one
 		_guard.radius = 0.03
-		_boom_q.shape = _guard; _boom_q.motion = dir * _boom_len; _boom_q.exclude = _ex
+		_boom_q.shape = _guard; _boom_q.motion = dir * _boom_len; P498.excl(_boom_q, _ex)
 		var rg := space.cast_motion(_boom_q)
 		_boom_q.shape = _probe
 		if rg.size() > 0 and rg[0] < 1.0:
@@ -340,7 +345,7 @@ func _safe_pivot(pos: Vector3, g: Vector3) -> Vector3:
 	var from := Vector3(pos.x, minf(g.y, pos.y + 1.45), pos.z)
 	var mv := g - from
 	if mv.length() < 0.02 or _ex_n < 0: return g
-	_piv_q.shape = _probe; _piv_q.collision_mask = 1; _piv_q.exclude = _ex
+	_piv_q.shape = _probe; _piv_q.collision_mask = 1; P498.excl(_piv_q, _ex)
 	_piv_q.transform = Transform3D(Basis(), from); _piv_q.motion = mv
 	var r := get_world_3d().direct_space_state.cast_motion(_piv_q)
 	if r.size() == 0 or r[0] >= 1.0: return g
@@ -390,7 +395,31 @@ func snap(p: Node3D) -> void:
 	global_position = p.global_position + Vector3(0, 1.55, 0) + right * -shoulder
 	rotation = Vector3(0, yaw + PI + extra_yaw, 0)
 
+## o637. `_calm`: he has not swung for half a second, longer than any of the swing helpers look back: they would hand back what they got
+## and only note the framing, which is noted here and passed on when a swing starts. `_yard`: near the Crane Bot's yard (or just left it):
+## only there the boss-arena helpers do anything.
+var _calm := false
+var _calm_v := [Vector3.ZERO, 0.0, 0.0]      # pivot offset, boom, pivot height of the last calm tick
+var _calm_had := false
+var _sw_f := -100000
+var _yard := true
+var _yard_n := 2
+const C188 := preload("res://scripts/level/cam188/lens_guard.gd")
+const C473 := preload("res://scripts/level/cam473/cam473.gd")
+const YARD := Rect2(-30.0, -162.0, 60.0, 89.0)
+func _gates(p) -> void:
+	var f := Engine.get_physics_frames()
+	if p.swing_hook != null: _sw_f = f
+	_calm = O637.ON and p.swing_hook == null and f - _sw_f > Engine.physics_ticks_per_second / 2
+	if not _calm and _calm_had:
+		_calm_had = false
+		if O637.CHECK and has_meta(&"s380_piv"): O637.note("swing start", maxf((_calm_v[0] as Vector3).distance_to(get_meta(&"s471_off")), maxf(absf(_calm_v[1] - get_meta(&"s380_boom")), absf(_calm_v[2] - get_meta(&"s380_piv")))))
+		set_meta(&"s471_off", _calm_v[0]); set_meta(&"s471_pre", _calm_v[1]); set_meta(&"s380_boom", _calm_v[1]); set_meta(&"s380_piv", _calm_v[2])
+	_yard_n = 2 if YARD.has_point(Vector2(p.global_position.x, p.global_position.z)) else maxi(_yard_n - 1, 0)
+	_yard = not O637.ON or _yard_n > 0 or C473.LOG or C473._lift > 1e-4
+
 func update(dt: float, p) -> void:
+	_gates(p)
 	# controller look, with a curve so small pushes aim precisely
 	var lx := Input.get_axis("look_left", "look_right")
 	var ly := Input.get_axis("look_up", "look_down")
@@ -488,13 +517,13 @@ func update(dt: float, p) -> void:
 					_gr_t -= 1
 					if _gr_t <= 0:
 						_gr_t = 4
-						_rq.exclude = _ex
+						P498.excl(_rq, _ex)
 						_rq.from = pos + Vector3(0, 0.3, 0); _rq.to = pos + Vector3(0, -60, 0)
 						var h := get_world_3d().direct_space_state.intersect_ray(_rq)
 						_ground_y = (h.position as Vector3).y if h else -INF
 					foot = maxf(pos.y + p.velocity.y * 0.13 * k, maxf(_ground_y, pos.y - 4.0))
-	var c370: Vector2 = preload("res://scripts/level/climbcam370/climbcam370.gd").follow(self, p, pos, foot, rate, cam_y, _ex); foot = c370.x; rate = c370.y   # climbcam370: pivot clear of a top he climbs onto
-	var c471: Vector2 = preload("res://scripts/level/swing471/swing471.gd").follow(self, p, pos, foot, rate); foot = c471.x; rate = c471.y   # swing471: through a swing the view follows his height both ways
+	if not O637.ON or not (p.grounded or p.riding): var c370: Vector2 = preload("res://scripts/level/climbcam370/climbcam370.gd").follow(self, p, pos, foot, rate, cam_y, _ex); foot = c370.x; rate = c370.y   # climbcam370: pivot clear of a top he climbs onto
+	if not _calm: var c471: Vector2 = preload("res://scripts/level/swing471/swing471.gd").follow(self, p, pos, foot, rate); foot = c471.x; rate = c471.y   # swing471: through a swing the view follows his height both ways
 	var d276: float = preload("res://scripts/level/ride276/ride276.gd").deck_dy(p, dt); cam_y += d276   # ride276: the height follow moves with the deck he stands on
 	cam_y = lerpf(cam_y, foot, 1.0 - exp(-rate * dt))
 	var right := Vector3(-cos(yaw), 0, sin(yaw))
@@ -526,7 +555,7 @@ func update(dt: float, p) -> void:
 		if C220.ON: _lift187 = lerpf(_lift187, C220.lift_to(pitch, arm.spring_length), 1.0 - exp(-C220.LIFT_RATE * dt))   # cam220: may rise higher
 		else: _lift187 = lerpf(_lift187, clampf(sin(maxf(pitch, 0.0)) * arm.spring_length - 0.62, 0.0, 1.0), 1.0 - exp(-5.0 * dt))
 		_lift187 = preload("res://scripts/level/cam444/cam444.gd").lift(self, _lift187, dt)   # cam444: looking up in a fight, the lens clears the floor without losing Vesk
-	var l473: float = preload("res://scripts/level/cam473/cam473.gd").lift(self, dt)   # cam473: over the Crane Bot's base, not into it
+	var l473: float = C473.lift(self, dt) if _yard else 0.0   # cam473: over the Crane Bot's base, not into it
 	var tgt := Vector3(pos.x, cam_y + 1.55 - dip - slide_drop + _lift187 + O237.lift + l473, pos.z) + right * -shoulder + lead
 	if polish: tgt += _fo + _c136.fo
 	var v498: Vector2 = preload("res://scripts/level/rail498/rail498.gd").frame(self, p, dt); tgt += right * v498.x   # rail498: past a railing at the rail's side, lean to its open end
@@ -538,7 +567,11 @@ func update(dt: float, p) -> void:
 	g.y = lerpf(g.y, tgt.y, 1.0 - exp(-16.0 * dt))
 	if polish and feel18: g = _safe_pivot(pos, g)
 	g = preload("res://scripts/level/bosscam402/bosscam402.gd").pivot(self, pos, g)   # bosscam402: the lens never on Vesk's back (boss/fight leans)
-	g = preload("res://scripts/level/swing471/swing471.gd").pivot(self, pos, g, dt)   # swing471: mid-swing the pivot slides, never cut sideways in one frame
+	if O637.CHECK and _calm: O637.note("swing pivot", preload("res://scripts/level/swing471/swing471.gd").pivot(self, pos, g, dt).distance_to(g) + preload("res://scripts/level/swing471/swing471.gd").follow(self, p, pos, foot, rate).distance_to(Vector2(foot, rate)))
+	if O637.CHECK and not _yard:
+		O637.note("yard", 0.0 if C473.boom_ex(self, _ex) == _ex and preload("res://scripts/level/post474/post474.gd").boom_ex(self, _ex) == _ex and preload("res://scripts/level/cam467/cam467.gd").boom_ex(_ex) == _ex and C473.lift(self, dt) < 1e-3 else INF)
+	if _calm: _calm_v[0] = Vector3(g.x - pos.x, 0, g.z - pos.z)
+	else: g = preload("res://scripts/level/swing471/swing471.gd").pivot(self, pos, g, dt)   # swing471: mid-swing the pivot slides, never cut sideways in one frame
 	g = C495.clear(self, pos, g)   # cam495: never right against a wall
 	global_position = g
 	rotation = Vector3(0, yaw + PI + extra_yaw, 0)
@@ -557,11 +590,15 @@ func update(dt: float, p) -> void:
 		if _r31_on: _r31_frame(dt)
 		pitch_node.rotation = Vector3(pitch + extra_pitch + R31_PITCH * r31_k, 0, 0)
 		arm.spring_length = _boom(dt, 4.3 - maxf(0.0, pitch) * 2.4 + extra_boom + user_boom + R31_BOOM * r31_k)
-	if _c188: arm.spring_length = preload("res://scripts/level/cam188/lens_guard.gd").limit(arm, arm.spring_length)   # cam188: not into the fountain
+	if _c188 and (not O637.ON or (C188.ready and global_position.distance_squared_to(C188._c) < 900.0)): arm.spring_length = C188.limit(arm, arm.spring_length)   # cam188: not into the fountain
 	arm.spring_length = preload("res://scripts/level/cam331/cam331.gd").limit(self, arm, arm.spring_length, dt)   # cam331: in front of a big bot, not through it
 	if _c187 and C220.ON: arm.spring_length = C495.cap_ease(self, arm.spring_length, C220.boom_cap(pitch_node.rotation.x, arm.spring_length, _lift187), dt)   # cam220: lens off the floor under flyers
-	arm.spring_length = S380.ease_boom(self, arm.spring_length, dt)   # swing380: mid-swing under a deck lip the boom eases in, no one-frame snap
-	arm.spring_length = preload("res://scripts/level/swing471/swing471.gd").boom_out(self, arm.spring_length, dt)   # swing471: past the lip the boom comes back out
+	if O637.CHECK and _calm:
+		var o_len := arm.spring_length; var o_y := global_position.y
+		O637.note("swing boom", absf(preload("res://scripts/level/swing471/swing471.gd").boom_out(self, S380.ease_boom(self, o_len, dt), dt) - o_len) + absf(global_position.y - o_y))
+	if _calm: _calm_v[1] = arm.spring_length; _calm_v[2] = global_position.y; _calm_had = true
+	else: arm.spring_length = S380.ease_boom(self, arm.spring_length, dt)   # swing380: mid-swing under a deck lip the boom eases in, no one-frame snap
+	if not _calm: arm.spring_length = preload("res://scripts/level/swing471/swing471.gd").boom_out(self, arm.spring_length, dt)   # swing471: past the lip the boom comes back out
 	if _c187: global_position.y = preload("res://scripts/level/cam285/cam285.gd").floor_y(self, cam_y, pitch_node.rotation.x, arm.spring_length, _ex)   # cam285: lens not under LENS_MIN while the eased lift catches up
 	arm.spring_length = preload("res://scripts/level/body414/body414.gd").drop_ease(self, arm.spring_length, dt)   # body414: after a deck drop the boom comes back out at once
 	var speed_fov := clampf((hv.length() - 9.0) / 8.0, 0.0, 1.0) * 8.0

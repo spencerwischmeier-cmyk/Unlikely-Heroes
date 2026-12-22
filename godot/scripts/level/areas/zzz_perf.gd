@@ -10,7 +10,7 @@ static func build(L) -> void:
 	for g in L.find_children("*", "GeometryInstance3D", true, false):
 		var gi := g as GeometryInstance3D
 		if gi.visibility_range_end > 0.0: continue
-		if gi is GPUParticles3D or gi is CPUParticles3D or gi is Label3D or gi.has_meta(&"o632_free"): continue      # o632: marked to have none
+		if gi is GPUParticles3D or gi is CPUParticles3D or gi is Label3D: continue
 		if _in_sky(gi, L): continue
 		var ab := gi.get_aabb()
 		var big := maxf(ab.size.x * gi.global_transform.basis.get_scale().x, maxf(ab.size.y * gi.global_transform.basis.get_scale().y, ab.size.z * gi.global_transform.basis.get_scale().z))

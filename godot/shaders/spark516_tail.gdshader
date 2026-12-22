@@ -4,6 +4,7 @@ shader_type spatial;
 render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;
 uniform vec3 color : source_color = vec3(1.0, 0.38, 0.12);
 uniform float energy = 3.0;
+uniform float still = 0.0;                                                      // i678: 1 with flashing reduced: the ripple holds still
 
 varying flat vec3 axis;
 
@@ -14,7 +15,7 @@ void fragment() {
 	float mid = pow(clamp(abs(dot(normalize(NORMAL), VIEW)), 0.0, 1.0), 0.9);
 	mid = mix(mid, 0.9, smoothstep(0.55, 0.9, abs(dot(axis, VIEW))));             // coming at the lens it stays as bright as it was: that shot matters most
 	float body = smoothstep(0.0, 0.10, v) * (1.0 - v * v);
-	float run = 0.75 + 0.25 * sin(UV.x * 50.0 + sin(v * 9.0) * 2.0) * sin(v * 26.0 - TIME * 60.0);
+	float run = 0.75 + 0.25 * sin(UV.x * 50.0 + sin(v * 9.0) * 2.0) * sin(v * 26.0 - TIME * 60.0 * (1.0 - still));
 	float hot = mid * mid * (1.0 - smoothstep(0.0, 0.45, v));
 	ALBEDO = mix(color, vec3(1.0, 0.8, 0.5), hot) * energy;
 	ALPHA = clamp(mid * body * run * 1.4, 0.0, 1.0) * smoothstep(0.15, 0.7, length(VERTEX));   // clear of the lens, as cam269 does

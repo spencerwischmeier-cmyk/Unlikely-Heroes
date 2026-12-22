@@ -7,5 +7,5 @@ static func build(L) -> void:
 		var n := Node.new(); n.name = "Vesksnd401Pan"; n.set_script(preload("res://scripts/level/vesksnd401/vesksnd401_pan.gd"))
 		L.add_child(n)
 	if V.LOG:
-		var p := Node.new(); p.name = "Vesksnd401Log"; p.set_script(preload("res://scripts/level/vesksnd401/vesksnd401_log.gd"))
+		var p := Node.new(); p.name = "Vesksnd401Log"; p.set_script(load("res://scripts/level/vesksnd401/vesksnd401_log.gd"))
 		L.add_child(p)

@@ -90,7 +90,7 @@ func _make_flocks() -> void:
 
 func _make_flags() -> void:
 	for f in FLAGS:
-		var root := Node3D.new(); add_child(root); root.position = f[0]; root.rotation.y = 0.4 + f[0].x * 0.05 if not Props.F690.ON else Props.F690.yaw()
+		var root := Node3D.new(); add_child(root); root.position = f[0]; root.rotation.y = 0.4 + f[0].x * 0.05
 		root.add_child(Props.pole())
 		var fl := Props.flag(f[1]); fl.position = Vector3(0.68, 3.2, 0); root.add_child(fl)
 		root.visible = false

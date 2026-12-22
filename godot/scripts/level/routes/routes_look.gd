@@ -27,6 +27,7 @@ extends RefCounted
 
 const M := preload("res://scripts/mats.gd")
 const SkyW := preload("res://scripts/level/docks/sky.gd")
+const G637 := preload("res://scripts/level/g637/g637.gd")   # g637: dressed stone (PC)
 const DIR := "res://models/routes/"
 
 static var segs: Array = []      # [style, Vector2 a, Vector2 b, y] from w_routes._railing
@@ -61,7 +62,7 @@ static func _mat(m: Material) -> Material:
 			sm = sm.duplicate()
 			sm.set_shader_parameter("rust", 0.0)
 			sm.set_shader_parameter("grime", 0.45)
-			_stone[n] = sm
+			_stone[n] = G637.stone(sm)
 		return _stone[n]
 	var k := M.kit(n)
 	return k if k else m
@@ -70,6 +71,7 @@ static func kit(path: String) -> Dictionary:
 	if _kits.has(path): return _kits[path]
 	var full := path if path.begins_with("res://") else DIR + path + ".glb"
 	var out := { mesh = null, marks = {} }
+	var kept506: Mesh = null
 	if ResourceLoader.exists(full):
 		var scn: Node3D = (load(full) as PackedScene).instantiate()
 		var by_mat := {}; var order: Array = []
@@ -81,8 +83,10 @@ static func kit(path: String) -> Dictionary:
 			am.surface_set_material(am.get_surface_count() - 1, _mat(m))
 			preload("res://scripts/level/draw506/draw506.gd").keep(am, st, _mat(m))   # draw506
 		var was := am
+		kept506 = am   # draw607: the mesh draw506 kept (whatever reshapes it below, the placed one is swapped in at the end)
 		am = preload("res://scripts/level/lamp601/lamp601.gd").shape(full, am)   # lamp601: the viaduct's twin lamps, the floodlight masts (PC)
 		am = preload("res://scripts/level/post602/post602.gd").shape(full, am)   # post602: the poster boards, the freight gantries' steel (PC)
+		am = preload("res://scripts/level/g643/g643.gd").shape(full, am)   # g643: the gantry sign board clear of its edge strip (PC)
 		am = preload("res://scripts/level/posy596/posy596.gd").shape(full, am)   # posy596: leaves, petals, lamps (PC)
 		am = preload("res://scripts/level/booth597/booth597.gd").shape(full, am)   # booth597: the ticket booth (PC)
 		am = preload("res://scripts/level/gas598/gas598.gd").shape(full, am)   # gas598: the balloon barge's envelope (PC)
@@ -93,7 +97,10 @@ static func kit(path: String) -> Dictionary:
 		preload("res://scripts/level/pad549/pad549.gd").kit(full, am, order.map(func(m): return m.resource_name))   # the landing pads' hoppers, right way up (PC)
 		preload("res://scripts/level/shed556/shed556.gd").kit(full, am, order.map(func(m): return m.resource_name))   # the docks warehouses: boards, sides and a back (PC)
 		preload("res://scripts/level/office584/office584.gd").kit(full, am, order.map(func(m): return m.resource_name))   # the mast's station office: plates, boards, hatch and vent (PC)
+		am = G637.shape(full, am)      # g637: which stone is which; before anything that makes far versions of `am`
+		if preload("res://scripts/level/draw506/draw506.gd")._kept.has(am): kept506 = am      # g637 hands draw506's corners on itself
 		am = preload("res://scripts/level/tower593/tower593.gd").dress(full, am)      # tower593: rolled steel (PC); before anything that makes far versions of `am`
+		am = preload("res://scripts/level/g635/g635.gd").dress(full, am)      # g635: the goliath gantry's legs (PC)
 		out.mesh = preload("res://scripts/level/lod511/lod511.gd").far(am)   # lod511: far versions
 		scn.free()
 	else:
@@ -102,7 +109,7 @@ static func kit(path: String) -> Dictionary:
 	out.mesh = preload("res://scripts/level/span571/span571.gd").dress(full, out.mesh)   # span571: bridge railings, posts, lamps (PC)
 	out.mesh = preload("res://scripts/level/cart578/cart578.gd").dress(full, out.mesh)   # cart578: the market's loose things (PC)
 	out.mesh = preload("res://scripts/level/cabin583/cabin583.gd").dress(full, out.mesh)   # cabin583: cabins and hand props (PC)
-	if out.mesh != null and not preload("res://scripts/level/lod511/lod511.gd").pending.any(func(j: Dictionary) -> bool: return j.mesh == out.mesh): preload("res://scripts/level/g630/g630.gd").offer(out.mesh)   # g630: thin rods stay a pixel wide (lod511 hands over its own)
+	preload("res://scripts/level/draw506/draw506.gd").swap(kept506, out.mesh)   # draw607: draw506 keeps the mesh that is placed
 	_kits[path] = out
 	return out
 
@@ -304,7 +311,7 @@ static func _viaduct() -> void:
 			var p := Vector3(x, rng.randf_range(-6.5, -1.6), z0 + dir * (1.1 + reach * 0.5))
 			var sz := Vector3(rng.randf_range(0.6, 1.4), rng.randf_range(0.5, 0.9), reach)
 			mmx.append(Transform3D(Basis.from_euler(Vector3(rng.randf_range(-0.5, 0.5), rng.randf_range(-0.3, 0.3), rng.randf_range(-0.3, 0.3))).scaled_local(sz), p))
-	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = bm; mm.instance_count = mmx.size()
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = G637.rubble(bm); mm.instance_count = mmx.size()
 	for i in mmx.size(): mm.set_instance_transform(i, mmx[i])
 	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = stone; mi.name = "Route_viaduct_rubble"
 	root.add_child(mi)
@@ -404,7 +411,7 @@ static func _mast(pos: Vector3, yaw: float, c: Color) -> void:
 # ------------------------------------------------------------------ clouds under the bridges
 static func _clouds() -> void:
 	var q := QuadMesh.new(); q.size = Vector2(1, 1)
-	var pm: ShaderMaterial = SkyW._shader(SkyW.PUFF)
+	var pm: ShaderMaterial = SkyW._shader(SkyW.O629.puff(SkyW.PUFF))
 	var rng := RandomNumberGenerator.new(); rng.seed = 4242
 	var items := []
 	# [start, end, spread] along each route, well below the decks

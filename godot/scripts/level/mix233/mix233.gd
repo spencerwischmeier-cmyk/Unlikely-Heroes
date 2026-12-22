@@ -59,6 +59,7 @@ func _ready() -> void:
 
 const P289 := preload("res://scripts/level/perf289/perf289.gd")
 const M496 := preload("res://scripts/level/mix496/mix496.gd")   # mix496: PCM copies' names, more rules
+const A670 := preload("res://scripts/level/a670/a670.gd")   # a670: more rules
 const S340 := preload("res://scripts/level/seams340/seams340.gd")   # seams340
 var _all := {}           # instance id -> player (perf289)
 var _pending: Array = []
@@ -108,6 +109,9 @@ func _rule_key(s: AudioStream) -> String:
 	if k == "" and M496.ON:
 		for r in M496.RULES:
 			if nm == r or (String(r).ends_with("_") and nm.begins_with(r)): k = r; break
+	if k == "" and A670.ON:
+		for r in A670.RULES:
+			if nm == r or (String(r).ends_with("_") and nm.begins_with(r)): k = r; break
 	_rule_of[s] = k
 	return k
 
@@ -155,7 +159,7 @@ func _process(dt: float) -> void:
 		var k := _rule_key(s)
 		if k == "": continue
 		if s.get("loop") == true: continue
-		var r: Dictionary = RULES.get(k, M496.RULES.get(k))
+		var r: Dictionary = RULES.get(k, M496.RULES.get(k, A670.RULES.get(k)))
 		if float(r.gap) > 0.0 and now - float(_last.get(k, -99.0)) < float(r.gap):
 			S340.drop(p); stats.dropped += 1   # seams340: a 30 ms fade, not a dead stop
 			continue

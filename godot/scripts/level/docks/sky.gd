@@ -43,6 +43,7 @@ void fragment() {
 }
 """
 
+const O629 := preload("res://scripts/level/o629/o629.gd")
 const PUFF := """
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, blend_mix;
@@ -100,7 +101,7 @@ void fragment() { ALBEDO = col; ROUGHNESS = 0.9; }
 """
 
 static func _shader(code: String) -> ShaderMaterial:
-	var sh := Shader.new(); sh.code = code
+	var sh: Shader = preload("res://scripts/level/o618/once618.gd").of(code)   # o618: one object a text
 	var m := ShaderMaterial.new(); m.shader = sh
 	return m
 
@@ -212,7 +213,7 @@ static func _clouds(root: Node3D) -> void:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(mi)
 	var q := QuadMesh.new(); q.size = Vector2(1, 1)
-	var pm := _shader(PUFF)
+	var pm := _shader(O629.puff(PUFF))   # o629
 	var rng := RandomNumberGenerator.new(); rng.seed = 99
 	var items := []
 	# low banks: rings of big puffs around and under the islands, below the walking decks
@@ -307,6 +308,7 @@ static func _birds(root: Node3D, A: Node3D) -> void:
 			items.append([Transform3D(Basis().scaled(Vector3.ONE * s), o), Color.WHITE, Color(rng.randf(), rng.randf(), 0, 0)])
 		var mm := _mm(n, bird, mat, items, true)
 		mm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		preload("res://scripts/level/g640/g640.gd").flock(mm)
 		A.flocks.append({ node = n, c = f[0], r = f[1], h = f[2], w = f[3], ph = rng.randf() * TAU })
 		A.horns.append({ node = n, every = 26.0, t = rng.randf_range(4.0, 20.0), sound = "docks_birds", db = -8.0, near = 45.0 })
 

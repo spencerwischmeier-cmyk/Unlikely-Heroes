@@ -17,7 +17,7 @@ extends RefCounted
 const TK := preload("res://scripts/level/terrace/tkit.gd")
 const Look := preload("res://scripts/level/terrace/terrace_look.gd")
 const Run := preload("res://scripts/level/terrace/rooftop_run.gd")
-const Shots := preload("res://scripts/level/terrace/market_shots.gd")
+const Shots := "res://scripts/level/terrace/market_shots.gd"   # mem616: a dev script, loaded only when its flag is given
 const Trim := preload("res://scripts/level/look_trim.gd")
 const Audio := preload("res://scripts/level/terrace/terrace_audio.gd")
 
@@ -52,7 +52,7 @@ static func build(L) -> void:
 		L.add_child(au)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--terrace-shots="):
-			var s: Node = Shots.new(); s.prefix = a.substr(16); s.name = "TerraceShots"
+			var s: Node = load(Shots).new(); s.prefix = a.substr(16); s.name = "TerraceShots"
 			s.spots = SPOTS; s.tag = "terrace-shots"
 			for b in OS.get_cmdline_user_args(): if b.begins_with("--terrace-only="): s.only = Array(b.substr(15).split(","))
 			L.add_child(s)

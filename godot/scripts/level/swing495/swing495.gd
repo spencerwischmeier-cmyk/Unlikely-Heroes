@@ -46,8 +46,10 @@ static func _in(q: Vector3, r: Rect2, y: float) -> bool:
 ##    `--no-swing495-over` turns this part off alone.
 const K_LATE := 0.95
 const S608 := preload("res://scripts/level/swing608/swing608.gd")
+const S692 := preload("res://scripts/level/s692/s692.gd")
 const SWING_T := 1.05
 const GRAV := 28.0
+const RUN := 8.4   # player.gd
 const FAR_MARGIN := 3.0   # m inside the far edge the later release must come down (analytic, at the area's floor height)
 static var OVER_ON: bool = ON and not OS.get_cmdline_user_args().has("--no-swing495-over")
 static var TRACE: bool = OS.get_cmdline_user_args().has("--swing463-trace") or OS.get_cmdline_user_args().has("--swing495-trace")
@@ -69,7 +71,7 @@ static func _pick(p, base: float) -> float:
 	var e = (S463._land as Dictionary).get(h.get_instance_id())
 	if e == null: e = S608.land(p.level, h)   # swing608: the gardens hook 5 lands on the cableway station
 	if e == null: return base
-	var N := h.global_position
+	var N: Vector3 = load("res://scripts/level/s661/s661.gd").pivot(p, h.global_position)   # s661: an arc beside the hook
 	var dirv: Vector3 = p.swing_dirv; var L: float = p.swing_L; var A: float = p.swing_A
 	var rect: Rect2 = e.rect; var y: float = e.y
 	var sp: Array = S463._span(Vector2(N.x, N.z), Vector2(dirv.x, dirv.z), rect)
@@ -80,6 +82,24 @@ static func _pick(p, base: float) -> float:
 		return 1e9 if q == Vector3.INF else Vector2(q.x - N.x, q.z - N.z).dot(Vector2(dirv.x, dirv.z))
 	var r0: float = reach.call(base)
 	if r0 <= far: return base   # lands on (or short of) the area: untouched
+	# s692: a release that lands with the stick held as it is now and at rest comes first (`--no-s692`)
+	var wish := S692.held(p)
+	if wish.length() > 1.0:
+		var both := func(k2: float) -> bool:
+			var q := _land_at(N, dirv, L, A, y, k2, wish)
+			if q == Vector3.INF or Vector2(q.x - N.x, q.z - N.z).dot(Vector2(dirv.x, dirv.z)) > far - S692.HELD_MARGIN: return false
+			return S463._on(_flight(S463, p, N, dirv, L, A, y, k2, wish), rect, y) and S463._on(_flight(S463, p, N, dirv, L, A, y, k2), rect, y)
+		var kh := base + 0.02
+		while kh <= K_LATE + 0.0001:
+			var rh: float = reach.call(kh)
+			if rh <= far - FAR_MARGIN and rh >= near and both.call(kh):
+				if TRACE: print("   [s692] %s over: release k %.2f -> %.2f lands with the stick held" % [e.name, base, kh])
+				return kh
+			kh += 0.02   # (two level-checked flights a step: half as many steps)
+		var kb := S692.early(base, reach, both, near, far, FAR_MARGIN)
+		if kb != base:
+			if TRACE: print("   [s692] %s over: release k %.2f -> %.2f (earlier) lands with the stick held" % [e.name, base, kb])
+			return kb
 	var kk := base + 0.01
 	while kk <= K_LATE + 0.0001:
 		var rk: float = reach.call(kk)
@@ -107,11 +127,12 @@ static func _rel(N: Vector3, dirv: Vector3, L: float, A: float, k: float) -> Arr
 	return [pos, v]
 
 ## swing463._land_at with the release phase as a parameter
-static func _land_at(N: Vector3, dirv: Vector3, L: float, A: float, y: float, k: float) -> Vector3:
+static func _land_at(N: Vector3, dirv: Vector3, L: float, A: float, y: float, k: float, wish := Vector3.ZERO) -> Vector3:
 	var r := _rel(N, dirv, L, A, k)
 	var pos: Vector3 = r[0]; var v: Vector3 = r[1]
 	var dt := 1.0 / 60.0
 	for i in 180:
+		if wish != Vector3.ZERO: v = S692.steer(v, wish, RUN, dt)
 		var g := 0.7 if absf(v.y) < 2.5 else (1.25 if v.y < 0.0 else 1.0)
 		v.y = maxf(v.y - GRAV * dt * g, -30.0)
 		var prev := pos
@@ -122,7 +143,7 @@ static func _land_at(N: Vector3, dirv: Vector3, L: float, A: float, y: float, k:
 
 ## swing463._flight (against the level, hook81's planner included) with the release phase as a parameter
 static var _q: PhysicsShapeQueryParameters3D = null
-static func _flight(S463, p, N: Vector3, dirv: Vector3, L: float, A: float, y: float, k: float) -> Vector3:
+static func _flight(S463, p, N: Vector3, dirv: Vector3, L: float, A: float, y: float, k: float, wish := Vector3.ZERO) -> Vector3:
 	var r := _rel(N, dirv, L, A, k)
 	var pos: Vector3 = r[0]; var v: Vector3 = r[1]
 	var ss: PhysicsDirectSpaceState3D = p.get_world_3d().direct_space_state
@@ -134,6 +155,7 @@ static func _flight(S463, p, N: Vector3, dirv: Vector3, L: float, A: float, y: f
 	var dt := 1.0 / 30.0
 	for i in 90:
 		if not H81.off and (i == 0 or i == 6 or i == 12) and S463._h81_pulls(p, ss, pos, v): return Vector3.INF
+		if wish != Vector3.ZERO: v = S692.steer(v, wish, RUN, dt)
 		var g := 0.7 if absf(v.y) < 2.5 else (1.25 if v.y < 0.0 else 1.0)
 		v.y = maxf(v.y - GRAV * dt * g, -30.0)
 		var prev := pos

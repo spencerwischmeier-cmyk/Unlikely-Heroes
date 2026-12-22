@@ -41,7 +41,18 @@ static func bump_ok(m: Node) -> bool:
 	if c != null and float(c.invuln) > 0.0: return true
 	return float(inst.close.get(m.get_instance_id(), 0.0)) >= GRACE
 
+const O696 := preload("res://scripts/level/o696/o696.gd")
+static var _crew_s := {}      # o696: script instance id -> is it a crew bot's
 static func _is_crew(b: Node) -> bool:
+	if not O696.ON: return _is_crew_old(b)
+	var s = b.get_script()
+	if s == null: return false
+	var id: int = s.get_instance_id()
+	var r = _crew_s.get(id)
+	if r == null: r = _is_crew_old(b); _crew_s[id] = r
+	return r
+
+static func _is_crew_old(b: Node) -> bool:
 	var s: Script = b.get_script()
 	if s == null: return false
 	var f := s.resource_path.get_file()
@@ -67,16 +78,20 @@ func _physics_process(dt: float) -> void:
 			var k := clampf(float(flick[id]) / FLICK, 0.0, 1.0)
 			for m in b.get("lamp_mats"): Game.glow(m, 6.0 + 14.0 * k)
 			if float(flick[id]) <= 0.0: flick.erase(id)
-	for id in close.keys(): if not live.has(id): close.erase(id)
+	if not close.is_empty(): for id in close.keys(): if not live.has(id): close.erase(id)
 	_crate_drops()
 
 ## the yard trolley's crate drops: a chain rattle at the hook as one starts to slip
 func _crate_drops() -> void:
 	if _yl == null or not is_instance_valid(_yl):
-		_yl = Game.level.find_child("YardLife", true, false) if Game.level else null
+		_yl = preload("res://scripts/level/spike532/spike532.gd").named(Game.level, "YardLife") if Game.level else null
 		if _yl == null: return
 	var drops = _yl.get("drops")
 	if not (drops is Array): return
+	if O696.ON:      # o696: a crate that starts to slip is put on the end of the list
+		if drops.is_empty(): return
+		var ln = drops.back().get("node")
+		if is_instance_valid(ln) and _drops_seen.has(ln.get_instance_id()): return
 	for d in drops:
 		var n = d.get("node")
 		if not is_instance_valid(n): continue

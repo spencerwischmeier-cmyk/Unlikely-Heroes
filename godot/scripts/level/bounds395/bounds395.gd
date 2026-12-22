@@ -67,7 +67,6 @@ var t := 0.0
 var tries := 0
 var n_kerbs := 0
 var n_rims := 0
-const O632 := preload("res://scripts/level/o632/o632.gd")
 var rim_done: Array = []
 var log_on := OS.get_cmdline_user_args().has("--bounds395-log")
 
@@ -157,7 +156,7 @@ func _rims(ss: PhysicsDirectSpaceState3D, B) -> void:
 		rim_done.append([rim, d])
 		var c := Vector3(rim.x, y + 0.012, rim.z) - d * (RIM_D * 0.5)
 		var b := Basis(d.cross(Vector3.UP).normalized(), Vector3.UP, -d)
-		B.add(O632.stretch("rim", c), K.ubox(), M.hazard(), Transform3D(b.scaled_local(Vector3(RIM_W, 0.02, RIM_D)), c))
+		B.add("rim", K.ubox(), M.hazard(), Transform3D(b.scaled_local(Vector3(RIM_W, 0.02, RIM_D)), c))
 		n_rims += 1
 		marks.append(rim)
 		if log_on: print("[bounds395] rim %s" % c.snapped(Vector3.ONE * 0.1))

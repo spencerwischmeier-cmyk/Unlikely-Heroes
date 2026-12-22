@@ -43,11 +43,7 @@ func _run() -> void:
 	var sm: MultiMeshInstance3D = B.get_node("UnderSpikes"); sm.multimesh.mesh = D.spike(S._rock_mesh(0.5, 0.03, 1.0, 5))
 	var rock := ShaderMaterial.new(); rock.shader = load("res://scripts/level/keel544/keel544.gd").shader(load("res://shaders/sky171_rock.gdshader")); sm.material_override = rock
 	D.dress(B)
-	var G: Node = load("res://scripts/level/glow170/glow170.gd").new()
-	if D.ON: var cut: Node = D.new(); cut._cut(B.get_node("UnderLamps")); cut.free()
-	for c in B.get_children(): for m in G._mats_of(c): if m is StandardMaterial3D and m.emission_enabled: G._one(m)      # calmed as the level's neon is
-	G.free()
-	for c in B.get_children(): c.owner = null; B.remove_child(c); at.add_child(c)
+	for c in B.get_children(): B.remove_child(c); at.add_child(c)
 	B.free(); S.free()
 	await _skip(9)
 	await _shot(Vector3(0, 3.2, 0), Vector3(0.2, -0.05, 1), 13.0)

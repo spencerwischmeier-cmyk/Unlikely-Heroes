@@ -50,6 +50,7 @@ static func place(parent: Node3D, name: String, pos: Vector3, rot_y := 0.0, heig
 		var sb := StaticBody3D.new(); var cs := CollisionShape3D.new(); var sh := BoxShape3D.new()
 		sh.size = Vector3(ab.size.x * s * shrink, ab.size.y * s, ab.size.z * s * shrink)
 		cs.shape = sh; cs.position = Vector3(0, ab.size.y * s / 2, 0)
+		preload("res://scripts/level/f705/f705.gd").fit(name, cs, height)      # a floodlight's post stands on its pole
 		sb.add_child(cs); holder.add_child(sb)
 	return holder
 
@@ -161,6 +162,7 @@ static func drift(n: Node3D, from: Vector3, to: Vector3, period: float) -> void:
 static func dress(L: Node3D) -> void:
 	# ---- Pier A
 	place(L, "dock_crane", Vector3(31, 0, 42), PI * 0.75, 13.0, true, 0.35)
+	preload("res://scripts/level/g655/g655.gd").legs(L, Vector3(31, 0, 42), PI * 0.75)      # bolted legs (PC)
 	place(L, "crates", Vector3(29.6, 0, 36.5), 0.4, 2.2, true)
 	place(L, "crates", Vector3(48.6, 0, 31), -1.2, 1.9, true)
 	place(L, "barrels", Vector3(30.2, 0, 23.5), 0.0, 1.3, true)

@@ -23,6 +23,7 @@ const Vault574 := preload("res://scripts/level/trim530/vault574.gd")
 const TK := preload("res://scripts/level/terrace/tkit.gd")
 const Trim := preload("res://scripts/level/look_trim.gd")
 const Device := preload("res://scripts/device.gd")
+const G657 := preload("res://scripts/level/g657/g657.gd")   # g657: soft contact shade on the wall behind flat pieces (PC)
 const React := preload("res://scripts/level/areas/x_react44.gd")
 const LifeData := preload("res://scripts/level/life/life_data.gd")
 const L272 := preload("res://scripts/level/look272/look272.gd")
@@ -42,6 +43,8 @@ static var _box: BoxShape3D
 static var _root: Node3D
 static var _keep: Array = []          # [Vector2 centre, radius]
 static var _labels: Array = []
+const L614 := preload("res://scripts/level/load614/load614.gd")
+static var _near614 := L614.Near.new()
 static var _placed := {}
 static var _scale := 1.0
 static var _cat := ""                 # "plaza" or "docks" while dressing
@@ -233,6 +236,7 @@ static func _kept(p: Vector3) -> bool:
 	return false
 
 static func _by_label(p: Vector3, r: float) -> bool:
+	if L614.ON: return _near614.hit(_labels, p, r)     # load614: only the labels in the cells round `p`
 	for l: Vector3 in _labels:
 		if absf(l.y - p.y) < 6.0 and Vector2(l.x, l.z).distance_to(Vector2(p.x, p.z)) < r: return true
 	return false
@@ -532,6 +536,7 @@ static func _pipe(T: Transform3D, hp: float) -> void:
 	var m := TK.mat("iron")
 	if Wire606.on(): Wire606.drain(_k(), T, hp)
 	else: _add(TK.cyl_mesh(8), m, T * _tf(Vector3(0, hp / 2, 0.14), Vector3(0.13, hp, 0.13)))
+	if G657.on() and G657.wall_behind(_ray, T, Vector3(0, hp / 2, 0), 0.13, hp): _add(G657.quad(), G657.mat("panel"), G657.behind(T, Vector3(0, hp / 2, 0), 0.13, hp))
 	var y := 0.4
 	while y < hp and not Wire606.on():
 		_add(TK.box_mesh(), m, T * _tf(Vector3(0, y, 0.07), Vector3(0.07, 0.07, 0.14)))

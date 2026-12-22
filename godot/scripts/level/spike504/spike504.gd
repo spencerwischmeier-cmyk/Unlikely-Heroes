@@ -14,6 +14,7 @@ extends RefCounted
 ## `--spike504-check` does the old search too, in the frame the new one ends, and prints any difference; `--spike504-log`
 ## prints how long each took.
 const F := preload("res://scripts/level/flake265/flake265.gd")
+const O638 := preload("res://scripts/level/o638/o638.gd")
 static var ON := not OS.get_cmdline_user_args().has("--no-spike504")
 static var CHECK := OS.get_cmdline_user_args().has("--spike504-check")
 static var LOG := CHECK or OS.get_cmdline_user_args().has("--spike504-log")
@@ -36,13 +37,27 @@ static func search(owner: Node, L: Node, classes: Array, physics := false, slice
 		for c in classes: if n.is_class(c): late.append(n); break
 	tree.node_added.connect(seen)
 	var done := await _walk(owner, L, classes, out, physics, slice)
+	var left := [false]      # o638: something was taken out while the lists were being tidied
+	if done and O638.ON:
+		var out_of_tree := func(n: Node) -> void:
+			if not left[0]: for c in classes: if n.is_class(c): left[0] = true; break
+		tree.node_removed.connect(out_of_tree)
+		for go in 4:
+			left[0] = false
+			done = await _tidy(owner, out, physics, slice)
+			if not done or not left[0]: break
+		tree.node_removed.disconnect(out_of_tree)
 	tree.node_added.disconnect(seen)
 	if not done: return null
 	late = late.filter(func(n): return is_instance_valid(n) and n.is_inside_tree() and L.is_ancestor_of(n))
 	var ids := {}
 	for n in late: ids[n.get_instance_id()] = n     # (once each; the walk may have met it too)
 	for i in out.size():
-		out[i] = out[i].filter(func(n): return is_instance_valid(n) and n.is_inside_tree() and not ids.has(n.get_instance_id()))
+		if O638.ON and not left[0] and ids.size() <= 32:
+			for id in ids:      # (few, and find() is the engine's own loop)
+				var at: int = out[i].find(ids[id])
+				if at >= 0: out[i].remove_at(at)
+		else: out[i] = out[i].filter(func(n): return is_instance_valid(n) and n.is_inside_tree() and not ids.has(n.get_instance_id()))
 		for id in ids: if ids[id].is_class(classes[i]): out[i].append(ids[id])
 	if CHECK:
 		for i in classes.size():
@@ -52,6 +67,20 @@ static func search(owner: Node, L: Node, classes: Array, physics := false, slice
 			var gone: int = was[i].filter(func(n): return is_instance_valid(n) and n.is_inside_tree() and not a.has(n.get_instance_id())).size()
 			print("[spike504] check %s %s: the old way had %d, %d of them missing here" % [_name(owner), classes[i], was[i].size(), gone])
 	return out
+
+## o638: drops what was freed or taken out, a few ms a frame (17,000 entries took one long frame)
+static func _tidy(owner: Node, out: Array, physics: bool, slice: int) -> bool:
+	var t0 := Time.get_ticks_usec()
+	for i in out.size():
+		var keep: Array = []; var k := 0
+		for n in out[i]:
+			if is_instance_valid(n) and n.is_inside_tree(): keep.append(n)
+			k += 1
+			if k % 256 == 0 and Time.get_ticks_usec() - t0 > slice:
+				if not await F.frame(owner, physics): return false
+				t0 = Time.get_ticks_usec()
+		out[i] = keep
+	return true
 
 static func _walk(owner: Node, L: Node, classes: Array, out: Array, physics: bool, slice: int) -> bool:
 	var t0 := Time.get_ticks_usec()

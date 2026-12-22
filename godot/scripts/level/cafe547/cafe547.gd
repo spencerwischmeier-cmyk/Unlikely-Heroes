@@ -48,7 +48,9 @@ static func _turned(kept: Dictionary, key: String, yaw: float) -> Mesh:
 static func _moved(m: Mesh, by: Vector3) -> Mesh:
 	var st := J535._tool(); st.append_from(m, 0, Transform3D(Basis.IDENTITY, by)); return st.commit()
 
-static func _shape(key: String) -> Mesh:
+static func _shape(key: String) -> Mesh:     # load614: kept on disk between launches
+	return preload("res://scripts/level/load614/load614_mesh.gd").mesh("cafe547 " + key, func() -> Mesh: return _shape614(key))
+static func _shape614(key: String) -> Mesh:
 	var st := J535._tool()
 	match key:
 		"foot": return K511._lathe([Vector2(0, 0.38), Vector2(0.2, 0.38), Vector2(0.2, 0.355), Vector2(0.06, 0.33), Vector2(0.04, 0.25), Vector2(0.036, 0.0), Vector2(0.05, -0.05), Vector2(0.05, -0.08), Vector2(0.04, -0.12), Vector2(0.045, -0.22),

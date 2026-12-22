@@ -12,6 +12,7 @@ const L244 := preload("res://scripts/level/load244/load244.gd")
 const CODE := "res://scripts/level/img496/img496_crisp.gdshaderinc"
 const ME := "res://scripts/level/img496/img496.gd"
 const U567 := preload("res://scripts/level/uv567/uv567.gd")   # the big machines (--no-uv567)
+const G638 := preload("res://scripts/level/g638/g638.gd")   # sets for the new pieces (--no-g638)
 const PX := 512
 
 ## name -> how to find it (tex: albedo file starts with; under: a node on its path starts with; flat: has no texture;
@@ -39,6 +40,7 @@ const SETS := {
 	"yard_stacks": {"under": "Look64|Look68", "flat": true, "look": ["paint", 0.13, 0.28, 0.35, 0.6, 0.0, 0.21]},
 	"bare_steel": {"under": "StaticBatches", "flat": true, "steel": true, "look": ["paint", 0.15, 0.28, 0.45, 0.6, 0.0, 0.21]},
 }
+static var _sets: Dictionary = G638.sets(SETS)
 const SKIP := ["SkyWorld", "Panic"]     # far scenery and scripted traffic
 
 static var _args := OS.get_cmdline_user_args()
@@ -94,7 +96,7 @@ func _process(dt: float) -> void:
 		if n is MeshInstance3D or n is MultiMeshInstance3D: _piece(n as GeometryInstance3D)
 	if _stack.is_empty():
 		set_process(false)
-		if log_on: print("[img496] done at %.0f s: %d of %d sets, pieces %s, %d materials; left alone %s" % [_t, stats.size(), SETS.size(), stats, _mats.size(), skipped])
+		if log_on: print("[img496] done at %.0f s: %d of %d sets, pieces %s, %d materials; left alone %s" % [_t, stats.size(), _sets.size(), stats, _mats.size(), skipped])
 
 func _piece(g: GeometryInstance3D) -> void:
 	if g.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY: return
@@ -111,6 +113,7 @@ func _piece(g: GeometryInstance3D) -> void:
 		if k == "": continue
 		var m := _copy(b, k, _taken.get(g.get_instance_id()))
 		if m == null: continue
+		preload("res://scripts/level/o631/o631_rs.gd").tell(g, m, -1 if g.material_override else s)
 		if g.material_override: RenderingServer.instance_geometry_set_material_override(g.get_instance(), m.get_rid())
 		elif g is MeshInstance3D: RenderingServer.instance_set_surface_override_material(g.get_instance(), s, m.get_rid())
 		elif mesh.get_surface_count() == 1: RenderingServer.instance_geometry_set_material_override(g.get_instance(), m.get_rid())
@@ -124,8 +127,8 @@ func _piece(g: GeometryInstance3D) -> void:
 static func pick(b: StandardMaterial3D, path: String) -> String:
 	var t := b.albedo_texture
 	var file := t.resource_path.get_file() if t else ""
-	for k: String in SETS:
-		var e: Dictionary = SETS[k]
+	for k: String in _sets:
+		var e: Dictionary = _sets[k]
 		if e.has("tex"):
 			if file == "" or not file.begins_with(e.tex): continue
 		elif (e.has("flat") and t != null) or (e.has("code") and (t == null or file != "")): continue
@@ -145,7 +148,7 @@ func _copy(s: StandardMaterial3D, set_: String, line: ShaderMaterial) -> ShaderM
 	var why := odd(s)
 	if why != "": skipped[set_ + ": " + why] = int(skipped.get(set_ + ": " + why, 0)) + 1; _mats[key] = null; return null
 	var m := plain(s, line)
-	var l: Array = (SETS[set_] if SETS.has(set_) else U567.SETS[set_]).look
+	var l: Array = (_sets[set_] if _sets.has(set_) else U567.SETS[set_]).look
 	m.set_shader_parameter("detail", _tex[l[0]])
 	var i := 1
 	for u: String in ["d_shade", "d_bump", "d_gloss", "d_tile", "d_sharp", "d_drift"]: m.set_shader_parameter(u, l[i]); i += 1
@@ -163,7 +166,6 @@ func plain(s: StandardMaterial3D, line: ShaderMaterial) -> ShaderMaterial:
 	if s.cull_mode == BaseMaterial3D.CULL_DISABLED: d.append("TWO")
 	if s.detail_enabled: d.append("DET")
 	if line: d.append("THIN")
-	if s.clearcoat_enabled: d.append("COAT")
 	var m := ShaderMaterial.new(); m.shader = _shader(" ".join(d)); m.render_priority = s.render_priority
 	for u: String in ["d_shade", "d_bump", "d_gloss", "d_sharp"]: m.set_shader_parameter(u, 0.0)
 	m.set_shader_parameter("albedo", s.albedo_color); m.set_shader_parameter("vcol_srgb", 1.0 if s.vertex_color_is_srgb else 0.0)
@@ -176,7 +178,6 @@ func plain(s: StandardMaterial3D, line: ShaderMaterial) -> ShaderMaterial:
 		m.set_shader_parameter("tex_d", s.detail_albedo)
 		if s.detail_normal: m.set_shader_parameter("tex_n", s.detail_normal)
 	m.set_shader_parameter("uv_scale", s.uv1_scale); m.set_shader_parameter("uv_off", s.uv1_offset); m.set_shader_parameter("tri_sharp", s.uv1_triplanar_sharpness)
-	if s.clearcoat_enabled: m.set_shader_parameter("coat", Vector2(s.clearcoat, s.clearcoat_roughness))
 	if fade: m.set_shader_parameter("p222_fade", Vector2(s.distance_fade_max_distance, s.distance_fade_min_distance))
 	if line: for u: String in ["size", "mid"]: m.set_shader_parameter(u, line.get_shader_parameter(u))
 	return m

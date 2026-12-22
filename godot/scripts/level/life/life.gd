@@ -197,8 +197,7 @@ func _build(g: Dictionary, calm: bool) -> void:
 	var k: String = d.k
 	var pos: Vector3 = d.at
 	var clear: float = {hoist = 5.0, chat = 1.6, vendor = 2.0, sweep = 1.6, ladder = 1.3, kids = 0.5, flag = 0.7}.get(k, 0.0)
-	if k == "hoist" and X689.ON: pos = X689.PUT
-	elif not d.get("fixed", false) and clear > 0.0 and k != "kids":
+	if not d.get("fixed", false) and clear > 0.0 and k != "kids":
 		pos = _find(d.at, clear)
 		if pos == Vector3.INF:
 			g.failed = true
@@ -305,13 +304,18 @@ func _b_sweep(g: Dictionary, d: Dictionary) -> void:
 	var piv := Node3D.new(); w.node.add_child(piv); piv.position = Vector3(0, 0.85, 0.5)
 	var br := Props.broom(); piv.add_child(br); br.rotation.x = -0.55
 	br.position = Vector3(0, 0, 0)
-	_clip(w, "idle")
+	preload("res://scripts/level/g652/g652.gd").broom(w, piv, br)      # g652: on the floor, in both hands
+	_clip(w, "carry" if w.node.has_meta("g652") else "idle")
 	g.p.who = w; g.p.piv = piv; g.p.x = 0.0; g.p.dir = 1.0
+	g.p.lane = preload("res://scripts/level/g652/g652.gd").lane(g.root, 1.8)      # g703
 
 func _t_sweep(p: Dictionary, dt: float) -> void:
+	if p.get("w652", false): return      # w652: resting on the broom
 	var w: Dictionary = p.who
 	p.x += p.dir * 0.28 * dt
-	if absf(p.x) > 1.8: p.dir = -signf(p.x); p.x = signf(p.x) * 1.8
+	var ln: Vector2 = p.lane
+	if p.x < ln.x: p.dir = 1.0; p.x = ln.x
+	elif p.x > ln.y: p.dir = -1.0; p.x = ln.y
 	w.node.position.x = p.x
 	w.node.rotation.y = lerp_angle(w.node.rotation.y, PI / 2 * p.dir, 1.0 - exp(-4.0 * dt))
 	(p.piv as Node3D).rotation.y = sin(t * 3.3) * 0.5
@@ -390,6 +394,7 @@ func _b_fisher(g: Dictionary, d: Dictionary) -> void:
 	var rod := Props.rod(); piv.add_child(rod)
 	rod.rotation.x = 0.0; rod.position = Vector3.ZERO
 	piv.rotation.x = -0.55
+	preload("res://scripts/level/g652/g652.gd").rod(f, piv)      # g652: in both hands
 	var tip := Node3D.new(); piv.add_child(tip); tip.position = Vector3(0, 0, 2.0)
 	var ln := Props.line(); tip.add_child(ln)
 	var bk := Props.bucket(); g.root.add_child(bk); bk.position = Vector3(-0.75, 0, 0.1)
@@ -410,7 +415,6 @@ func _t_fisher(p: Dictionary, dt: float) -> void:
 		else: _clip(f, _pick(["look", "idle"]))
 
 # --- cargo hoist: a yard crane that swings a crate from one pile to another (piles 4.2 m either side of the mast)
-const X689 := preload("res://scripts/level/hoist689/hoist689.gd")      # its shapes on PC, and where it stands
 const HOIST_T := 24.0
 func _b_hoist(g: Dictionary, d: Dictionary) -> void:
 	var mast := Props.hoist_mast(); g.root.add_child(mast)
@@ -425,13 +429,12 @@ func _b_hoist(g: Dictionary, d: Dictionary) -> void:
 	var sig := _person(g.root, d.get("sp", "frog")); sig.node.position = Vector3(0, 0, 3.0); sig.node.rotation.y = PI
 	g.p = {boom = boom, rope = rope, rope_n = rope_n, crate = crate, pile = pile, pile_b = pile_b, sig = sig, ph = randf_range(0, HOIST_T), last = -1}
 	_clip(sig, "idle")
-	X689.dress(mast, bm, g.p)
 
 func _crate() -> Node3D:
 	var n := Node3D.new()
 	var sc: PackedScene = load("res://models/kit/crate_small.glb") if ResourceLoader.exists("res://models/kit/crate_small.glb") else null
 	if sc:
-		var m: Node3D = sc.instantiate(); n.add_child(m); m.position.y = 0.52 if not X689.ON else 0.023      # the model stands on its origin: 0.52 left it in the air
+		var m: Node3D = sc.instantiate(); n.add_child(m); m.position.y = 0.52
 		for mi in m.find_children("*", "MeshInstance3D", true, false): (mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return n
 
@@ -464,7 +467,6 @@ func _t_hoist(g: Dictionary, p: Dictionary, dt: float) -> void:
 	var cr: Node3D = p.crate
 	cr.visible = carrying
 	cr.position = Vector3(0, -rl - 0.05, 0)
-	X689.hang(p, rl)
 	if step != p.last:
 		p.last = step
 		var at: Vector3 = (p.boom as Node3D).global_position
@@ -478,7 +480,7 @@ func _b_flag(g: Dictionary, d: Dictionary) -> void:
 	var pole := Props.pole(); g.root.add_child(pole)
 	var fl := Props.flag(d.get("col", Color(0.9, 0.3, 0.25))); g.root.add_child(fl)
 	fl.position = Vector3(0.68, 3.2, 0)
-	g.root.rotation.y = 0.3 + g.at.x * 0.05 if not Props.F690.ON else Props.F690.yaw()
+	g.root.rotation.y = 0.3 + g.at.x * 0.05
 	g.tick = false
 
 # --- the sky ferry: arrives, moors beside the pier, a gangplank drops, people swap, it leaves again

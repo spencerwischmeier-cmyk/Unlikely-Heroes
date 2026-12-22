@@ -17,6 +17,7 @@ extends Node
 ## once, with a card) they lead on to the next one to beat, never back to the pad he just used, and the objective takes a new best time.
 ## Hooks: roam495.gd (objective, ping_target, rows, _busy_job), yard_life.gd, liberation.gd. Looks, sounds and card style come from side_jobs.gd.
 ## `--roam496-log` prints runs. Probe: `--roam496-probe[=out]` (roam496_probe.gd).
+const O611 := preload("res://scripts/level/o611/o611.gd")
 const HD := preload("res://scripts/ui/hud_draw.gd")
 const Jobs := preload("res://scripts/systems/side_jobs.gd")
 const J251 := preload("res://scripts/level/jobs251/jobs251.gd")
@@ -207,10 +208,12 @@ func _process(_dt: float) -> void:
 		over.visible = not run.is_empty() or card.get("t", 0.0) > 0.0
 		over.queue_redraw()
 
+var _r5: Script = null         # o611: kept, not looked up each tick
 func _physics_process(dt: float) -> void:
 	_t += dt
 	if pads.is_empty():
-		var r5: Node = load("res://scripts/level/roam495/roam495.gd").inst
+		if _r5 == null or not O611.ON: _r5 = load("res://scripts/level/roam495/roam495.gd")
+		var r5: Node = _r5.inst
 		if r5 != null and r5.free: _build()
 		return
 	if Game.player == null or not is_instance_valid(J): return

@@ -19,6 +19,8 @@ const N := 8
 const PERCH_OFF := 0.12   # floor contact this far from under its centre
 const PERCH_DROP := 0.12
 const NUDGE := 0.02
+const O696 := preload("res://scripts/level/o696/o696.gd")
+var _kind_s := {}      # o696: script instance id -> one of KINDS
 var hull := {}      # mesh -> support table (mesh space)
 var by_key := {}
 var parts := {}     # bot instance id -> [ball subtree MeshInstance3D]
@@ -160,6 +162,29 @@ static func _bin(d: Vector3) -> int:
 	var u := clampi(int((a + 1.0) * 0.5 * N), 0, N - 1); var v := clampi(int((b + 1.0) * 0.5 * N), 0, N - 1)
 	return (f * N + u) * N + v
 
+## phys499 (`--no-phys499`, `--phys499-check`): a ball has ~30 pieces and only the lowest counts. The ball itself is looked at
+## first, then every piece whose farthest vertex can't come below that is passed over. The answer is the same.
+static var P499: bool = not OS.get_cmdline_user_args().has("--no-phys499")
+static var P499_CHECK: bool = OS.get_cmdline_user_args().has("--phys499-check")
+var _far := {}          # mesh -> its farthest support vertex from its own origin, m
+var _p499 := [0, 0]     # (check: pieces passed over, of them ones that did reach lower)
+
+func _reach(m: Mesh) -> float:
+	var r = _far.get(m)
+	if r == null:
+		r = 0.0
+		for v in _support(m): r = maxf(r, v.length())
+		r += 1e-4
+		_far[m] = r
+	return r
+
+func _check_skip(g: MeshInstance3D, host: Node, lo: float) -> void:
+	if not g.is_visible_in_tree() or not (g == host or host.is_ancestor_of(g)): return
+	if _p499[0] == 0: get_tree().root.tree_exiting.connect(func(): print("[phys499-check] eground328 pieces passed over %d, lower than the one kept %d" % _p499))
+	_p499[0] += 1
+	var x := g.global_transform
+	for v in _support(g.mesh): if (x * v).y < lo - 1e-4: _p499[1] += 1; break
+
 func _parts(b: Node3D) -> Array:
 	var id := b.get_instance_id()
 	if parts.has(id):
@@ -175,6 +200,8 @@ func _parts(b: Node3D) -> Array:
 			if g.mesh == null or g.top_level: continue
 			out.append(g)
 		if host is MeshInstance3D and (host as MeshInstance3D).mesh: out.append(host)
+	if P499 and out.size() > 1:      # phys499: largest first (the ball)
+		out.sort_custom(func(x, y): return (x as MeshInstance3D).get_aabb().size.length() > (y as MeshInstance3D).get_aabb().size.length())
 	parts[id] = out
 	return out
 
@@ -185,31 +212,76 @@ func _physics_process(_dt: float) -> void:
 	_tick()
 	if log_on: _us += Time.get_ticks_usec() - t0; _frames += 1
 
+## the lowest drawn point of a bot's ball and what is fixed to it (INF: nothing to look at)
+func _low_old(cb: CharacterBody3D, host: Node) -> float:
+	var lo := INF
+	for mi in _parts(cb):
+		var g := mi as MeshInstance3D
+		if P499 and lo < INF:      # phys499: a piece that can't reach as low as one already looked at (most of them)
+			var gt := g.global_transform
+			if gt.origin.y - _reach(g.mesh) * maxf(gt.basis.x.length(), maxf(gt.basis.y.length(), gt.basis.z.length())) >= lo:
+				if P499_CHECK: _check_skip(g, host, lo)
+				continue
+		if not g.is_visible_in_tree() or not (g == host or host.is_ancestor_of(g)): continue   # (a cracked plate flies off as debris)
+		var x := g.global_transform
+		var tab := _support(g.mesh)
+		if tab.is_empty(): continue
+		var bi := _bin(x.basis.inverse() * Vector3.DOWN)
+		if g.mesh.get_aabb().size.length() < 0.2:   # a rivet: one lookup is close enough
+			lo = minf(lo, (x * tab[bi]).y); continue
+		var f := bi / (N * N); var u := (bi / N) % N; var v := bi % N
+		for du in [-1, 0, 1]:   # the bin and its neighbours: about 1 mm off
+			for dv in [-1, 0, 1]:
+				lo = minf(lo, (x * tab[(f * N + clampi(u + du, 0, N - 1)) * N + clampi(v + dv, 0, N - 1)]).y)
+	return lo
+
+## o696: the same, with each piece's reach, table and size kept beside it
+var _seat := {}          # bot instance id -> [pieces, [reach], [table], [rivet?]]
+func _low_new(cb: CharacterBody3D, host: Node) -> float:
+	var ps := _parts(cb)
+	var id := cb.get_instance_id()
+	var e: Array = _seat.get(id, [])
+	if e.is_empty() or not is_same(e[0], ps):
+		if _seat.size() > 48: _seat.clear()
+		e = [ps, ps.map(func(g): return _reach(g.mesh)), ps.map(func(g): return _support(g.mesh)), ps.map(func(g): return g.mesh.get_aabb().size.length() < 0.2)]
+		_seat[id] = e
+	var lo := INF
+	for i in ps.size():
+		var g: MeshInstance3D = ps[i]
+		var x := g.global_transform
+		if P499 and lo < INF and x.origin.y - float(e[1][i]) * maxf(x.basis.x.length(), maxf(x.basis.y.length(), x.basis.z.length())) >= lo: continue
+		if not g.is_visible_in_tree() or not (g == host or host.is_ancestor_of(g)): continue
+		var tab: PackedVector3Array = e[2][i]
+		if tab.is_empty(): continue
+		var bi := _bin(x.basis.inverse() * Vector3.DOWN)
+		if e[3][i]: lo = minf(lo, (x * tab[bi]).y); continue
+		var f := bi / (N * N) * N; var u := (bi / N) % N; var v := bi % N
+		for uu: int in [maxi(u - 1, 0), u, mini(u + 1, N - 1)]:
+			var row := (f + uu) * N
+			lo = minf(lo, minf((x * tab[row + maxi(v - 1, 0)]).y, minf((x * tab[row + v]).y, (x * tab[row + mini(v + 1, N - 1)]).y)))
+	return lo
+
 func _tick() -> void:
 	var space: PhysicsDirectSpaceState3D = null
 	for b in get_tree().get_nodes_in_group("bots"):
 		if not (b is CharacterBody3D) or b.get("dead"): continue
 		var s: Script = b.get_script()
-		if s == null or not KINDS.has(s.resource_path.get_file()): continue
+		if s == null: continue
+		var known = _kind_s.get(s.get_instance_id())
+		if known == null: known = KINDS.has(s.resource_path.get_file()); _kind_s[s.get_instance_id()] = known
+		if not known: continue
 		var cb := b as CharacterBody3D
 		var model: Node3D = b.get("model")
 		if model == null: continue
 		# 1. lowest point of the ball and its plates onto the collider's bottom
 		var lo := INF
 		var host: Node = b.get("ball") if b.get("ball") else model
-		for mi in _parts(cb):
-			var g := mi as MeshInstance3D
-			if not g.is_visible_in_tree() or not (g == host or host.is_ancestor_of(g)): continue   # (a cracked plate flies off as debris)
-			var x := g.global_transform
-			var tab := _support(g.mesh)
-			if tab.is_empty(): continue
-			var bi := _bin(x.basis.inverse() * Vector3.DOWN)
-			if g.mesh.get_aabb().size.length() < 0.2:   # a rivet: one lookup is close enough
-				lo = minf(lo, (x * tab[bi]).y); continue
-			var f := bi / (N * N); var u := (bi / N) % N; var v := bi % N
-			for du in [-1, 0, 1]:   # the bin and its neighbours: about 1 mm off
-				for dv in [-1, 0, 1]:
-					lo = minf(lo, (x * tab[(f * N + clampi(u + du, 0, N - 1)) * N + clampi(v + dv, 0, N - 1)]).y)
+		if not O696.ON: lo = _low_old(cb, host)
+		elif b.react_mass >= 2.0 or not O696.hidden(cb.global_position):
+			lo = _low_new(cb, host)
+			if O696.CHECK:
+				var was := _low_old(cb, host)
+				O696.note("seat", lo == was or absf(lo - was) < 1e-6, "%s, was %s" % [lo, was])
 		if lo < INF:
 			var want := model.position.y + (cb.global_position.y - lo)
 			model.position.y = clampf(want, -0.06, 0.3)

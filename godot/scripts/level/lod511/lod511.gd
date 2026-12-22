@@ -78,7 +78,6 @@ static func settle(us := 1000, all := false) -> void:
 
 static func _fill(job: Dictionary) -> void:
 	var m: ArrayMesh = job.mesh
-	if m.get_surface_count() == job.lods.size(): preload("res://scripts/level/g630/g630.gd").offer(m, job.arrs if job.any else [], job.lods if job.any else [])      # g630: thin rods stay a pixel wide
 	if not job.any or m.get_surface_count() != job.lods.size(): return      # (somebody added to it meanwhile: it stays as it is)
 	var keep: Array = []                 # materials and names as they are now, not as they were when it was handed over
 	for i in job.lods.size(): keep.append([m.surface_get_material(i), m.surface_get_name(i), m.surface_get_format(i) & Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES])

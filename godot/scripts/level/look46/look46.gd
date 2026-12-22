@@ -17,12 +17,12 @@ extends RefCounted
 const TK := preload("res://scripts/level/terrace/tkit.gd")
 const W516 := preload("res://scripts/level/wall516/wall516.gd")   # wall516: brick chimneys (PC)
 const Leaf := preload("res://scripts/level/leaf502/leaf502.gd")   # leaf502: real leaves in place of the green balls (PC)
+const G657 := preload("res://scripts/level/g657/g657.gd")   # g657: soft contact shade on the wall behind flat pieces (PC)
 const Trim := preload("res://scripts/level/look_trim.gd")
 const Device := preload("res://scripts/device.gd")
 const React := preload("res://scripts/level/areas/x_react44.gd")
 const Market547 := preload("res://scripts/level/trim530/market547.gd")
 const Fix161 := preload("res://scripts/level/look46/fix161.gd")
-const Shots := preload("res://scripts/level/terrace/market_shots.gd")
 
 ## [name, player position, look-at point, camera pitch]; a 5th element = a free camera at that position
 const SPOTS := [
@@ -48,6 +48,8 @@ static var _box: BoxShape3D
 static var _root: Node3D
 static var _keep: Array = []          # [Vector2 centre, radius]
 static var _labels: Array = []
+const L614 := preload("res://scripts/level/load614/load614.gd")
+static var _near614 := L614.Near.new()
 static var _placed := {}              # kind -> [Vector3]
 static var _scale := 1.0
 
@@ -206,6 +208,7 @@ static func _kept(p: Vector3) -> bool:
 	return false
 
 static func _by_label(p: Vector3, r: float) -> bool:
+	if L614.ON: return _near614.hit(_labels, p, r)     # load614: only the labels in the cells round `p`
 	for l: Vector3 in _labels:
 		if absf(l.y - p.y) < 6.0 and Vector2(l.x, l.z).distance_to(Vector2(p.x, p.z)) < r: return true
 	return false
@@ -370,6 +373,7 @@ static func _pipe(T: Transform3D, hp: float, market: bool) -> void:
 	Market547.hold(T, [Vector2(0, 0.4), Vector2(0, hp * 0.5), Vector2(0, hp - 0.2)])      # market547: laid onto the wall you can see
 	var m := TK.mat("iron") if market else TK.mat("brass")
 	_add(TK.cyl_mesh(8), m, T * _tf(Vector3(0, hp / 2, 0.14), Vector3(0.13, hp, 0.13)))
+	if G657.on() and G657.wall_behind(_ray, T, Vector3(0, hp / 2, 0), 0.13, hp): _add(G657.quad(), G657.mat("panel"), G657.behind(T, Vector3(0, hp / 2, 0), 0.13, hp))
 	var y := 0.4
 	while y < hp:
 		_add(TK.box_mesh(), TK.mat("iron"), T * _tf(Vector3(0, y, 0.07), Vector3(0.07, 0.07, 0.14)))
@@ -404,6 +408,7 @@ static func _ivy(T: Transform3D, hi: float, market: bool) -> void:
 		if is_nan(z): x = 0.0; z = _wall_z(T, x, y)
 		if is_nan(z): continue
 		_add(Leaf.pad(i), Leaf.shaded(m), T * _tf(Vector3(x, y, z + 0.02 + s * 0.2), Vector3(s * 1.3, s, s * 0.5), Vector3(0, 0, roll * 0.3 - 0.45)))
+		if G657.on() and G657.wall_behind(_ray, T, Vector3(x, y, z), s * 1.3, s): _add(G657.quad(), G657.mat("leaf"), G657.behind(T, Vector3(x, y, z), s * 1.3, s, roll * 0.3 - 0.45))
 		if i % 5 == 0: _add(Leaf.bloom(), _tint(), T * _tf(Vector3(x + 0.1, y + 0.05, z + 0.12 + s * 0.2), Vector3.ONE * 0.13), bloom_col)
 	# a vine line up the wall under the leaves
 	var lean := _rng.randf_range(-0.12, 0.12)

@@ -25,6 +25,7 @@ const DIR_TAU := 0.12         # s, smoothing of the travel direction the head fo
 const POP_IN := 0.05          # s, squash ease-in
 const HORNET_RATE := 300.0    # deg/s, Tin Hornet body turn (anim108 capped it at 9 rad/s = 515)
 
+const O696 := preload("res://scripts/level/o696/o696.gd")
 var st := {}                  # bot instance id -> per-bot state
 
 func _ready() -> void:
@@ -54,19 +55,29 @@ func _physics_process(dt: float) -> void:
 		if s.is_empty():
 			s = _init_bot(b)
 			st[id] = s
-		var paused: bool = b.has_method("paused") and b.call("paused")
-		if not paused:
-			_ball(b, s, dt)
-			_head(b, s, dt)
-			_turn(b, s, dt)
-			_hover(b, s)
-		_squash(b, s, dt)
+		var paused: bool = (Game.input_locked or b.player == null) if s.enemy and O696.ON else b.has_method("paused") and b.call("paused")
+		if O696.ON:      # o696: only the layers this kind of bot has, no ball out of the picture, no squash at rest
+			if not paused:
+				if s.bb != null and not (s.roll_free and O696.hidden((b as Node3D).global_position)): _ball(b, s, dt)
+				if s.roller: _head(b, s, dt)
+				if s.flier:
+					_turn(b, s, dt)
+					_hover(b, s)
+			if not s.enemy or s.pe != 0.0 or b.pop != 0.0 or b.pop_drawn != 0.0: _squash(b, s, dt)
+		else:
+			if not paused:
+				_ball(b, s, dt)
+				_head(b, s, dt)
+				_turn(b, s, dt)
+				_hover(b, s)
+			_squash(b, s, dt)
 		s.p = (b as Node3D).global_position
 	if st.size() > seen.size():
 		for id in st.keys(): if not seen.has(id): st.erase(id)
 
 func _init_bot(b: Node) -> Dictionary:
-	var s := { p = (b as Node3D).global_position, bm = null, bb = null, yaw = 0.0, dir = Vector3.ZERO, pe = 0.0, roller = false }
+	var s := { p = (b as Node3D).global_position, bm = null, bb = null, yaw = 0.0, dir = Vector3.ZERO, pe = 0.0, roller = false,
+		enemy = b.get("pop_drawn") != null, flier = b.get("flier") == true, roll_free = b.get("ball") != null and float(b.get("react_mass")) < 2.0 }
 	var ball = b.get("ball")
 	if ball is Node3D:
 		s.bm = ball_mesh(ball)

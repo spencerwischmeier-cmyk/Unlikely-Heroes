@@ -217,8 +217,10 @@ func fire(pos: Vector3, size := 1.0, light := true) -> void:
 	q.material = _fire_mat
 	if HD:
 		if not _smoke_mats.has("fire_hd"):
-			var fm := ShaderMaterial.new(); fm.shader = load("res://shaders/fire_particle.gdshader"); _smoke_mats["fire_hd"] = fm
+			var fm := ShaderMaterial.new(); fm.shader = preload("res://scripts/level/o619/o619.gd").shader("res://shaders/fire_particle.gdshader"); _smoke_mats["fire_hd"] = fm
 			if ON529: fm.set_shader_parameter("compat_depth", true)
+			preload("res://scripts/level/g640/g640.gd").look(fm)
+			preload("res://scripts/level/g641/g641.gd").flame(fm)
 			if not preload("res://scripts/level/fix129/fix129.gd").off: fm.set_shader_parameter("intensity", 1.35); fm.set_shader_parameter("whiten", 0.2)   # fix129: warm see-through flame, not a white pillar
 		q.material = _smoke_mats["fire_hd"]
 		pm.color_ramp = _fire_ramp_hd()
@@ -269,11 +271,11 @@ func smoke(pos: Vector3, size := 1.0, dark := true) -> void:
 	if HD:
 		var hk := key + "_hd"
 		if not _smoke_mats.has(hk):
-			var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/smoke_particle.gdshader")
+			var sm := ShaderMaterial.new(); sm.shader = preload("res://scripts/level/o619/o619.gd").shader("res://shaders/smoke_particle.gdshader")
 			sm.set_shader_parameter("ember", 1.2 if dark else 0.0)
 			sm.set_shader_parameter("true583", dark and preload("res://scripts/level/true583/true583.gd").ON)
 			if ON529: sm.set_shader_parameter("compat_depth", true)
-			_smoke_mats[hk] = sm
+			_smoke_mats[hk] = sm; preload("res://scripts/level/g640/g640.gd").look(sm)
 		q.material = _smoke_mats[hk]
 		p.amount = 28
 		if dark: gr.colors = PackedColorArray([Color(0.16, 0.14, 0.13, 0), Color(0.2, 0.18, 0.17, 0.85), Color(0.42, 0.4, 0.38, 0)])
@@ -313,7 +315,7 @@ func embers(pos: Vector3, size := 1.0) -> void:
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 		m.vertex_color_use_as_albedo = true; m.albedo_texture = _soft_tex(); m.albedo_color = Color(4.0, 3.0, 2.0)
-		_smoke_mats["ember"] = m
+		_smoke_mats["ember"] = m; preload("res://scripts/level/g641/g641.gd").ember(m)
 	q.material = _smoke_mats["ember"]
 	p.draw_pass_1 = q
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -350,7 +352,7 @@ func haze(pos: Vector3, size := 1.0) -> void:
 	mi.mesh = q; mi.material_override = _smoke_mats["haze"]
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.position = pos + Vector3(0, 0.8 * size, 0)
-	mi.visibility_range_end = 40.0
+	mi.visibility_range_end = 40.0; preload("res://scripts/level/g640/g640.gd").shimmer(mi, size)
 	add_child(mi)
 
 static func _noise_tex3d() -> Texture3D:
@@ -376,7 +378,7 @@ func column(pos: Vector3, size := 1.0, height := 26.0, lean := 0.18) -> void:
 	fv.position = pos + Vector3(w * lean * 0.35, height * 0.5 - 0.5, 0)
 	var m := ShaderMaterial.new(); m.shader = load("res://shaders/smoke_column.gdshader")
 	m.set_shader_parameter("noise_tex", _noise_tex3d()); m.set_shader_parameter("lean", lean)
-	fv.material = m
+	fv.material = m; preload("res://scripts/level/g650/g650.gd").dress(fv)
 	add_child(fv)
 
 ## a low, sunlit cloud bank drifting below the islands (FogVolume ellipsoid)

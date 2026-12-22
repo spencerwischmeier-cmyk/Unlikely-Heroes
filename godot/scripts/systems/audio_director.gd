@@ -15,6 +15,7 @@ extends Node
 ##   speed, footstep surface per area/island, heavy landing layers.
 ## - Events: zone clear / unlock / secret stingers, bot death variety.
 ## Debug: `-- --audio-debug` prints the state every 2 s; `-- --audio-test` runs a quick check and quits.
+const S498 := preload("res://scripts/level/spike498/spike498.gd")
 
 const AREAS := {
 	"junkyard": {"combat": "combat_b", "surface": "gravel", "amb_db": -7.0, "verb": 0.14,
@@ -227,6 +228,9 @@ const GroundPass := preload("res://scripts/level/ground/ground.gd")
 const Amb196 := preload("res://scripts/level/amb196/amb196.gd")
 const Step204 := preload("res://scripts/level/step204/step204.gd")   # step204 (`--no-step204`)
 const Surf221 := preload("res://scripts/level/surf221/surf221.gd")   # surf221 (`--no-surf221`)
+const A672 := preload("res://scripts/level/a672/a672.gd")   # a672: beds and hum follow the city's outages (`--no-a672`)
+const A674 := preload("res://scripts/level/a674/a674.gd")   # a674: the street thins with height and open drops, closes in between walls (`--no-a674`)
+const A673 := preload("res://scripts/level/a673/a673.gd")   # a673: Continue starts on the freed area's calm theme (`--no-a673`)
 const M518 := preload("res://scripts/level/music518/music518.gd")   # music518 (`--no-music518`)
 const M239 := preload("res://scripts/level/music239/music239.gd")   # music239 handoffs (`--no-music239`)
 var floor_steps := not OS.get_cmdline_user_args().has("--no-floor-steps")
@@ -320,7 +324,7 @@ func _music_for() -> String:
 	if chief_fight and chief_music and Snd.has_music("boss_chief"): return "boss_chief"
 	var a := area if AREAS.has(area) else "plaza"
 	if combat: return preload("res://scripts/level/music495/music495.gd").theme(a, AREAS[a].combat)   # music495: not the last fight's theme again
-	if (calm or calm_areas.has(a)) and Snd.has_music("area_%s_calm" % a): return "area_%s_calm" % a
+	if (calm or calm_areas.has(a) or A673.freed(a)) and Snd.has_music("area_%s_calm" % a): return "area_%s_calm" % a
 	return "area_" + a
 
 func pick_track(fade := 2.0) -> void:
@@ -431,19 +435,27 @@ func _on_bot_killed(_bot: Node, pos: Vector3, _kind: String) -> void:
 
 # ------------------------------------------------------------------ ambience
 var _beds_made := false
+var _bed_todo: Array = []      # spike498: the areas whose bed is still to be made (one a frame)
 func _ensure_beds() -> void:
+	if not _bed_todo.is_empty(): _make_bed(_bed_todo.pop_front(), get_node("Beds")); return
 	if not beds.is_empty(): return
 	# once only: with no ambience streams (a stale import) a fresh holder every frame was a node leak
 	if _beds_made and not OS.get_cmdline_user_args().has("--no-phone29"): return
 	_beds_made = true
 	var holder := Node.new(); holder.name = "Beds"; add_child(holder)
-	for a in AREAS:
-		var n: String = "amb_" + a
-		if not Snd.streams.has(n): continue
-		var s: AudioStream = Snd.stream(n).duplicate()
-		if "loop" in s: s.loop = true
-		var p := AudioStreamPlayer.new(); p.stream = s; p.bus = "Amb"; p.volume_db = -60.0
-		holder.add_child(p); beds[a] = p; bed_w[a] = 0.0
+	if S498.ON:
+		_bed_todo = AREAS.keys()
+		if _bed_todo.has(area): _bed_todo.erase(area); _bed_todo.push_front(area)      # Vesk's area first
+		_make_bed(_bed_todo.pop_front(), holder); return
+	for a in AREAS: _make_bed(a, holder)
+
+func _make_bed(a: String, holder: Node) -> void:
+	var n: String = "amb_" + a
+	if not Snd.streams.has(n): return
+	var s: AudioStream = Snd.stream(n).duplicate()
+	if "loop" in s: s.loop = true
+	var p := AudioStreamPlayer.new(); p.stream = s; p.bus = "Amb"; p.volume_db = -60.0
+	holder.add_child(p); beds[a] = p; bed_w[a] = 0.0
 
 func _update_beds(dt: float) -> void:
 	_ensure_beds()
@@ -456,7 +468,7 @@ func _update_beds(dt: float) -> void:
 		if lin > 0.01:
 			if M518.parked(p): M518.go_on(p); randf()     # music518: goes on from its place (and the same random numbers are drawn)
 			elif not p.playing: p.play(randf() * maxf(p.stream.get_length() - 1.0, 0.0))
-			Snd.set_db(p, AREAS[a].amb_db + linear_to_db(lin) - (5.0 if _area_has_own_bed(a) else 0.0))   # only on a real change (snd.gd)
+			Snd.set_db(p, AREAS[a].amb_db + linear_to_db(lin) - (5.0 if _area_has_own_bed(a) else 0.0) + A672.bed_db(a) + A674.bed_db(a))   # only on a real change (snd.gd)
 		elif p.playing and not M518.parked(p):
 			if not M518.park(p): p.stop()
 
@@ -491,7 +503,7 @@ func _update_world(dt: float) -> void:
 	# more wind higher up (and less under a roof)
 	var y: float = Game.player.global_position.y
 	Snd.loop_extra["wind_loop"] = clampf((y - 5.0) / 14.0, 0.0, 1.0) * 6.0 - cover * 8.0
-	Snd.loop_extra["city_loop"] = -clampf((y - 8.0) / 12.0, 0.0, 1.0) * 6.0
+	Snd.loop_extra["city_loop"] = -clampf((y - 8.0) / 12.0, 0.0, 1.0) * 6.0 + A672.hum_db() + A674.hum_db()
 
 func _in_pause_menu() -> bool:
 	var m: Node = Game.main.get_node_or_null("Menus") if Game.main else null
@@ -543,6 +555,7 @@ func _update_flyby(dt: float) -> void:
 func _attach(n: Node, sound: String, db: float, unit := 3.0, maxd := 28.0, offset := Vector3.ZERO) -> void:
 	if n == null or not is_instance_valid(n) or not (n is Node3D) or n.has_node("SndLoop"): return
 	if not Snd.streams.has(sound): return
+	if S498.ON and _emit_t0 > 0 and Time.get_ticks_usec() - _emit_t0 > S498.SLICE_US: emit_t = 0.0; return      # spike498: the rest next frame
 	var s: AudioStream = Snd.stream(sound).duplicate()
 	if "loop" in s: s.loop = true
 	var p := AudioStreamPlayer3D.new(); p.name = "SndLoop"; p.stream = s; p.volume_db = db; p.bus = "World"
@@ -551,15 +564,36 @@ func _attach(n: Node, sound: String, db: float, unit := 3.0, maxd := 28.0, offse
 	n.add_child(p)
 	p.play(randf() * maxf(s.get_length() - 0.5, 0.0))
 
+var _turb: S498.Walk = null
+func _turbines_more() -> void:
+	if not _turb.step(): return
+	var found := 0
+	for t in _turb.out:
+		if found >= 8: break
+		if is_instance_valid(t): _attach(t, "turbine_loop", -12.0, 4.0, 34.0, Vector3(0, 6.0, 0)); found += 1
+	_turb = null
+
+## spike498: when this pass over the emitters began (0: not in one). Each emitter is attached once (_attach looks for its
+## player), so a pass that runs out of time is simply run again next frame.
+var _emit_t0 := 0
 func _update_emitters() -> void:
+	_emit_t0 = Time.get_ticks_usec()
+	_emitters_pass()
+	_emit_t0 = 0
+
+func _emitters_pass() -> void:
 	for m in Game.level.get("movers") if Game.level.get("movers") != null else []:
 		if m is Dictionary and m.has("body"): _attach(m.body, "lift_move", -20.0, 2.5, 18.0)
+	if not turbines_done and S498.ON:      # spike498: the search by name a slice a frame (_turbines_more)
+		turbines_done = true
+		_turb = S498.Walk.new(Game.level, "", "*wind_turbine*")
 	if not turbines_done:
 		turbines_done = true
 		var found := 0
 		for t in Game.level.find_children("*wind_turbine*", "", true, false):
 			if found >= 8: break
 			_attach(t, "turbine_loop", -12.0, 4.0, 34.0, Vector3(0, 6.0, 0)); found += 1
+	if S498.ON and Time.get_ticks_usec() - _emit_t0 > S498.SLICE_US: emit_t = 0.0; return      # (before the fountain's one try)
 	if not fountain_done and not Snd.streams.has("plaza_fountain") and Game.level.islands.has("plaza") and (Game.level.islands.plaza as Rect2).has_point(Vector2(0, 28)):
 		fountain_done = true
 		var f := Node3D.new(); f.name = "FountainSnd"; Game.level.add_child(f); f.global_position = Vector3(0, 1.2, 28)
@@ -668,6 +702,7 @@ func _process(dt: float) -> void:
 	_update_flyby(dt)
 	emit_t -= dt
 	if emit_t <= 0.0: emit_t = 2.0; _update_emitters()
+	if _turb != null: _turbines_more()
 	_update_world(dt)
 	_update_hero()
 

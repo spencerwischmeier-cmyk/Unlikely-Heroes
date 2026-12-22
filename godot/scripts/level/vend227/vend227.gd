@@ -205,6 +205,9 @@ func _offset(v: Dictionary, dt: float) -> void:
 	var yaw: float = v.yaw0                           # (in the parent's space, as the node's position is)
 	var side := Vector3(cos(yaw), 0, -sin(yaw))         # the vendor's own left/right
 	var want: Vector3 = side * float(v.x)
+	if v.src == "l43" and preload("res://scripts/level/g652/g652.gd").ON:           # g652: clear of the cart, and up to it to work on the counter
+		v.z = move_toward(float(v.get("z", -0.2)), -0.08 if v.work and v.st in ["wipe", "arrange"] else -0.2, dt * 0.35)
+		want += Vector3(sin(yaw), 0, cos(yaw)) * float(v.z)
 	var n: Node3D = v.n
 	n.position += want - (v.off as Vector3)
 	v.off = want

@@ -8,6 +8,7 @@ extends Node
 ##            (up to 2100 deg/s, 36 to 55 degrees in a frame). The crew's own capped turn does it alone now.
 ## Logger and driver: eanim496_log.gd.
 const B355 := preload("res://scripts/level/botmove355/botmove355.gd")
+const O696 := preload("res://scripts/level/o696/o696.gd")
 static var ON := not OS.get_cmdline_user_args().has("--no-eanim496")
 
 var st := {}                  # bot instance id -> { b, bm, o, q }
@@ -28,6 +29,7 @@ func _physics_process(dt: float) -> void:
 			s = { bm = B355.ball_mesh(ball), o = ball.global_position, q = _turn(ball) }
 			if s.bm: st[id] = s
 			continue
+		if O696.ON and b.react_mass < 2.0 and O696.hidden(b.global_position): s.o = ball.global_position; continue      # o696: nobody sees it roll
 		_ball(b, ball, s)
 	if st.size() > bots.size():
 		var live := {}

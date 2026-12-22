@@ -24,6 +24,7 @@ extends CharacterBody3D
 
 signal died(bot)
 
+const O696 := preload("res://scripts/level/o696/o696.gd")   # o696: helpers that can do nothing this tick are not called
 const X135 := preload("res://scripts/level/fix135/fix135.gd")
 const ScrapBurst := preload("res://scripts/chars/scrap_burst.gd")
 const Device := preload("res://scripts/device.gd")
@@ -71,6 +72,8 @@ var idle_look := 0.0              # while bots are held still (cutscenes) they g
 var look_phase := randf() * TAU
 var wear_t := 0.0                 # damaged bots smoke and crackle (a "one more hit" cue without health bars)
 var startle_cd := 0.0
+var glow_rest := false            # o696: the hit glow is all the way down
+var bob_a := 0.0                  # o696: eanim495's head bob angle (was a meta)
 var no_number_frame := -1         # combat skips the damage number on this physics frame (glances, armour cracks)
 static var _no_wear := OS.get_cmdline_user_args().has("--no-bot-wear")
 static var _no_react := OS.get_cmdline_user_args().has("--no-bot-react")
@@ -331,28 +334,40 @@ func tick_common(dt: float) -> void:
 	if ticks == 1: E122.attach(self)     # enemy122: weight, anticipation and squash layer on the mesh
 	if ticks == 1 and cable_on and not is_on_floor(): _cable_attach()
 	if cable and is_on_floor(): _cable_release()
-	_cable_tick()
+	if cable: _cable_tick()
 	flash = maxf(0.0, flash - dt * 8.0)
 	pop = maxf(0.0, pop - dt * 7.0)
 	stun = maxf(0.0, stun - dt)
 	startle_cd = maxf(0.0, startle_cd - dt)
-	if not no_tactics and not dead and player and not paused(): _dash_check()
-	if not _no_wear and not dead and hp < max_hp and hp <= max_hp * 0.5 and not paused(): _wear(dt)
+	if not O696.ON:
+		if not no_tactics and not dead and player and not paused(): _dash_check()
+	elif not no_tactics and not dead and player and not Game.input_locked:      # o696: called only as a dash starts
+		var sd = player.get("since_dash")
+		if sd != null:
+			if float(sd) < last_dash - 0.05: _dash_check()
+			else: last_dash = float(sd)
+	if hp <= max_hp * 0.5 and hp < max_hp and not _no_wear and not dead and not paused(): _wear(dt)
 	# springy lean: a hit knocks the bot back and it wobbles upright again (overshoots once or twice)
 	lean_v += (-lean * 170.0 - lean_v * 11.0) * dt
 	lean += lean_v * dt
 	# (only written when it changes: each write re-uploads the material, and most ticks nothing flashes)
-	var fe := preload("res://scripts/level/a11y217/a11y217.gd").hit_glow(self, flash * (preload("res://scripts/level/flash503/flash503.gd").peak(2.0) if hp > 0.0 else 2.0), dt)   # a11y217: soft under reduced flashing
+	var fe := 0.0
+	if not O696.ON or flash > 0.0 or not glow_rest: fe = preload("res://scripts/level/a11y217/a11y217.gd").hit_glow(self, flash * (preload("res://scripts/level/flash503/flash503.gd").peak(2.0) if hp > 0.0 else 2.0), dt)   # a11y217: soft under reduced flashing
+	elif O696.CHECK: O696.note("glow", preload("res://scripts/level/a11y217/a11y217.gd").hit_glow(self, 0.0, dt) == 0.0)
+	glow_rest = flash <= 0.0 and fe <= 0.0 and float(get_meta(&"a217_g", 0.0)) == 0.0 if not glow_rest else flash <= 0.0
 	for m: StandardMaterial3D in flash_mats:
 		if m.emission_energy_multiplier != fe: m.emission_energy_multiplier = fe
-	if fe <= 0.0: preload("res://scripts/level/flash503/flash503.gd").clear(self)     # flash503
+	if fe <= 0.0 and has_meta(&"f503"): preload("res://scripts/level/flash503/flash503.gd").clear(self)     # flash503
 	if model:
 		model.scale = Vector3(1.0 + pop * 0.28, 1.0 - pop * 0.18, 1.0 + pop * 0.28) * model_scale; pop_drawn = pop
 		var held := paused() and not dead
 		var want := (sin(t * 0.9 + look_phase) * 0.45 + sin(t * 2.3 + look_phase * 2.0) * 0.12) if held else 0.0
 		idle_look = lerpf(idle_look, want, 1.0 - exp(-3.0 * dt))
 		model.rotation = lean + Vector3(0, idle_look, 0)
-		if not HitReact.off and HitReact.tick(self, dt): HitReact.pose(self)
+		# o696: nothing to spring back (the same test as the top of HitReact.tick)
+		if O696.ON and flinch == Vector3.ZERO and flinch_v == Vector3.ZERO and twist == 0.0 and twist_v == 0.0 and loose == null and wear_stage < 2 and shudder <= 0.0 and knocked_t <= 0.0 and tumble == 0.0:
+			if O696.CHECK: O696.note("flinch", HitReact.off or not HitReact.tick(self, dt))
+		elif not HitReact.off and HitReact.tick(self, dt): HitReact.pose(self)
 	_tick_eyes(dt)
 
 ## Badly damaged: a thin smoke wisp and the odd crackle of sparks, so "one more hit" reads at a glance.
@@ -379,7 +394,8 @@ func _tick_eyes(dt: float) -> void:
 		var sy := maxf(0.08, open)
 		if n.scale.y != sy: n.scale.y = sy
 		var m: StandardMaterial3D = e.mat
-		var em := (e.color as Color).lerp(Color.WHITE, preload("res://scripts/level/a11y217/a11y217.gd").eye_k(flash))
+		var em: Color = e.color if O696.ON and flash <= 0.0 else (e.color as Color).lerp(Color.WHITE, preload("res://scripts/level/a11y217/a11y217.gd").eye_k(flash))
+		if O696.CHECK: O696.note("eyes", em == (e.color as Color).lerp(Color.WHITE, preload("res://scripts/level/a11y217/a11y217.gd").eye_k(flash)))
 		if m.emission != em: m.emission = em
 
 ## Second paint job: tints every livery material (Grudd Works runs two crews: the mustard regulars and
@@ -521,6 +537,10 @@ func clamp_to_zone() -> void:
 	if zone.size.x > 0.0:
 		global_position.x = clampf(global_position.x, zone.position.x + 0.6, zone.end.x - 0.6)
 		global_position.z = clampf(global_position.z, zone.position.y + 0.6, zone.end.y - 0.6)
+
+## o696: is it well inside its zone (nothing for clamp_to_zone to do)?
+func in_zone() -> bool:
+	return zone.size.x > 1.2 and zone.size.y > 1.2 and zone.grow(-0.6).has_point(Vector2(global_position.x, global_position.z))
 
 ## Input lock (cutscenes, menus): bots hold still.
 func paused() -> bool:

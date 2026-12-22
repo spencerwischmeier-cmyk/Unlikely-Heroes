@@ -13,11 +13,13 @@ extends Node
 ##               voice used to stay where it started), and no panic barks once the Crane Bot is down (crowd.gd hook)
 ## Writes volume_db on top of whatever the owner last set (an owner's own change becomes the new base). Existing
 ## sounds only. Cost: one pass over the crowd's people at 4 Hz (2 Hz on phones/web) and a few players moved a frame.
+const O633 := preload("res://scripts/level/o633/o633.gd")
 const L376 := preload("res://scripts/level/walla376/walla376_log.gd")
 const Device := preload("res://scripts/device.gd")
 static var ON := not OS.get_cmdline_user_args().has("--no-walla376")
 static var inst: Node = null
 const DBG := false
+const A674 := preload("res://scripts/level/a674/a674.gd")   # a674: far crowd beds thin with height and open drops
 
 const R := 24.0
 const FULL := 6.0
@@ -59,6 +61,10 @@ func _exit_tree() -> void:
 
 func _find(walked = null) -> void:
 	if Game.level == null or not is_instance_valid(Game.level): return
+	if S498.ON:      # spike498: where they are, before a search of the whole level (16 ms)
+		if panic == null or not is_instance_valid(panic): panic = Game.level.get_node_or_null("Panic")
+		if crowd == null or not is_instance_valid(crowd): crowd = Game.level.get_node_or_null("Panic/Crowd")
+		if S498.CHECK: S498.check("walla376 crowd", crowd == Game.level.find_child("Crowd", true, false) and panic == Game.level.find_child("Panic", true, false))
 	if crowd == null or not is_instance_valid(crowd): crowd = Game.level.find_child("Crowd", true, false)
 	if panic == null or not is_instance_valid(panic): panic = Game.level.find_child("Panic", true, false)
 	if S427.ON and _searched:      # spike427: the players found by the first search and those added since
@@ -130,6 +136,7 @@ func _on_added(n: Node) -> void:
 		_late.append(n)
 		if S427.ON and scans < 8: _kept.append(n.get_instance_id())
 
+const S498 := preload("res://scripts/level/spike498/spike498.gd")
 const S427 := preload("res://scripts/level/spike427/spike427.gd")
 var _kept: Array = []        # spike427: instance ids of every player the scans would see (the first search's and the added ones)
 var _searched := false
@@ -200,7 +207,7 @@ func _step(dt: float) -> void:
 		scans += 1; scan = [2.0, 3.0, 5.0, 10.0, 10.0, 15.0, 15.0, 1e9][scans - 1]
 		if not S427.ON or _searched: _find()
 		elif _fw_state == 0: _fw_begin()       # spike427: the first search a slice a frame
-	if _fw_state == 1 and _fw_more(): _find(_fw_found())
+	if _fw_state == 1 and (not S498.ON or L376.ids_ready()) and _fw_more(): _find(_fw_found())
 	if not _late.is_empty() and crowd != null:   # looked at a frame later (their stream is set by then)
 		var l := _late; _late = []; _add(l)
 	_follow()
@@ -223,6 +230,12 @@ func _step(dt: float) -> void:
 	_ticks += 1
 	var cam := get_viewport().get_camera_3d()
 	var lis: Vector3 = cam.global_position if cam else Vector3.ZERO
+	# o633: where the crowd's people are, read once for all beds
+	var at_p := PackedVector3Array(); var panics := PackedByteArray()
+	if O633.ON:
+		for p in crowd.people:
+			if not p.get("active", true) or p.state == "gone": continue
+			at_p.append(p.pos); panics.append(1 if not calm and not p.get("lib", false) else 0)
 	for id in beds.keys():
 		var e: Dictionary = beds[id]
 		var b = e.p
@@ -235,16 +248,18 @@ func _step(dt: float) -> void:
 		if e.kind != "calm": home = (b as Node3D).global_position
 		var w := 0.0; var wp := 0.0; var c := Vector3.ZERO
 		var n12 := 0; var p12 := 0
-		for p in crowd.people:
-			if not p.get("active", true) or p.state == "gone": continue
-			var d: float = (p.pos as Vector3).distance_to(home)
-			if d < 12.0:
-				n12 += 1
-				if not calm and not p.get("lib", false): p12 += 1
-			if d > R: continue
-			var k := 1.0 - d / R
-			w += k
-			if not calm and not p.get("lib", false): wp += k; c += (p.pos as Vector3) * k
+		if O633.ON:
+			for i in at_p.size():
+				var d := at_p[i].distance_to(home)
+				if d > R: continue
+				if d < 12.0: n12 += 1; p12 += panics[i]
+				var k := 1.0 - d / R
+				w += k
+				if panics[i] != 0: wp += k; c += at_p[i] * k
+			if O633.CHECK: O633.check("walla376 bed", _count_old(home, calm) == [n12, p12, w, wp, c])
+		else:
+			var o := _count_old(home, calm)
+			n12 = o[0]; p12 = o[1]; w = o[2]; wp = o[3]; c = o[4]
 		var wcr := w     # crowd people only (townsfolk stand calm through a panic: the place's state is the crowd's)
 		var t12 := 0
 		for q in town:
@@ -284,6 +299,22 @@ func _step(dt: float) -> void:
 		e.want = want; e.ready = true
 		if DBG and e.kind == "walla": print("[w376dbg] %.1f %s n12 %d p12 %d t12 %d want %.0f off %.1f vol %.1f calm %s" % [Time.get_ticks_msec() / 1000.0, L376.name_of(b.stream), n12, p12, t12, want, e.off, b.volume_db, calm])
 
+## the people round a bed: [within 12 m, of those panicking, weight within R, panicking weight, their middle x weight]
+func _count_old(home: Vector3, calm: bool) -> Array:
+	var w := 0.0; var wp := 0.0; var c := Vector3.ZERO
+	var n12 := 0; var p12 := 0
+	for p in crowd.people:
+		if not p.get("active", true) or p.state == "gone": continue
+		var d: float = (p.pos as Vector3).distance_to(home)
+		if d < 12.0:
+			n12 += 1
+			if not calm and not p.get("lib", false): p12 += 1
+		if d > R: continue
+		var k := 1.0 - d / R
+		w += k
+		if not calm and not p.get("lib", false): wp += k; c += (p.pos as Vector3) * k
+	return [n12, p12, w, wp, c]
+
 ## every frame: move each bed's offset toward its target (up 12 dB/s, down 6 dB/s) on top of its owner's level (an owner
 ## that wrote its own level since our last write sets the new base)
 func _apply(dt: float) -> void:
@@ -296,7 +327,7 @@ func _apply(dt: float) -> void:
 		# (the walla follows people who come and go within seconds: it moves 30 dB/s both ways)
 		var rate: float = 30.0 if e.kind == "walla" else (12.0 if e.want > o else 6.0)
 		e.off = move_toward(o, e.want, rate * dt)
-		e.last = e.base + e.off
+		e.last = e.base + e.off + A674.crowd_db(b)
 		b.volume_db = e.last
 
 ## one-shot citizen voices stay on their person
@@ -372,7 +403,7 @@ func _yard() -> void:
 		_yl_look -= get_process_delta_time()
 		if _yl_look > 0.0 or Game.level == null or not is_instance_valid(Game.level): return
 		_yl_look = 1.0
-		_yl = Game.level.find_child("YardLife", true, false)
+		_yl = preload("res://scripts/level/spike532/spike532.gd").named(Game.level, "YardLife")     # spike532
 		if _yl == null: return
 	var sp = _yl.get("sfx_players")
 	if sp == null: return

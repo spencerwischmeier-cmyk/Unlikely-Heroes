@@ -1018,7 +1018,7 @@ func _test() -> void:
 		if res.get(id, false) and not (keep and (saved.side_jobs as Dictionary).has(id)): keep = false
 	print("[jobs-test] sprockets %d -> %d, saved to disk: %s, menu rows: %d, done %s" % [nuts0, Game.nuts(), keep, rows().size(), done_count()])
 	print("[jobs-test] done: %d/%d passed" % [res.values().count(true), res.size()])
-	get_tree().quit()
+	get_tree().quit(1 if res.values().has(false) else 0)   # flake499: a FAIL sets the exit code
 
 ## dash: tap dash along the cable (should make gold); without it the run must still beat par
 func _test_sprint(dash: bool) -> bool:

@@ -17,6 +17,9 @@ extends Node
 ##                line its drawing goes off the render layers (lens_hide, counted with cam187's) and comes back HOLD s
 ##                after the line is clear. Their meshes are left out of the static batches (the batcher's cam254 note).
 ##                Colliders and physics are untouched.
+##                f669 (`--no-f669`): the generator is a little taller than its collider, so it was never hidden, and a panel of
+##                the crate beside it went instead. The upper deck went without its striped edge and rivets (look47 draws
+##                those in shared batches), which hung in the air as a ring: they go and come back with it now.
 ##   prompts      (fix-back) the hook ring's SWING prompt (hud, under the reticle) and the weapon's ready hint ("LET GO: VENT
 ##                LANCE", weapon_feel, 112 px under the reticle) drew on top of each other on the pylon deck. While a
 ##                press-to-use prompt shows, the hint drops below the prompt's box: both stay up and both read (the prompt,
@@ -26,6 +29,7 @@ extends Node
 ##   march now says the fight isn't over)
 
 static var ON := not OS.get_cmdline_user_args().has("--no-chief423")
+static var F669 := not OS.get_cmdline_user_args().has("--no-f669")
 static var inst: Node = null
 const Device := preload("res://scripts/device.gd")
 
@@ -84,7 +88,9 @@ func _tag() -> void:
 			var g: AABB = (bx as AABB).grow(0.35)
 			for m in meshes:
 				var mb: AABB = (m as MeshInstance3D).global_transform * (m as MeshInstance3D).get_aabb()
-				if g.encloses(mb): ms.append(m)
+				var of := _body_of(m) if F669 else null       # f669: a prop's own drawing goes with its own body
+				if of != null and of != sb: continue
+				if g.encloses(mb) or (of == sb and g.has_point(mb.get_center())): ms.append(m)
 			var mm: Array = _struts(L, bx as AABB)
 			if not mm.is_empty(): ms.clear()      # a strut pole: only its own instance (a rail piece beside it stays)
 			if ms.is_empty() and mm.is_empty(): continue
@@ -96,6 +102,24 @@ func _tag() -> void:
 	stats.units = units.size()
 	if log_on:
 		for rid in units: print("[chief423] unit %s box %s meshes %d struts %d" % [units[rid].name, str((units[rid].box as AABB).size.snapped(Vector3.ONE * 0.1)), units[rid].ms.size(), units[rid].mm.size()])
+
+## the solid body a mesh hangs under, if any
+static func _body_of(m: Node) -> StaticBody3D:
+	var p := m.get_parent()
+	while p != null and not (p is StaticBody3D): p = p.get_parent()
+	return p as StaticBody3D
+
+## f669: a deck's striped edge and its rivets (look47.fascia) and painted rim (bounds395) -> [{n, i, xf}]
+func _trim(L: Node, bx: AABB) -> Array:
+	var out: Array = []
+	var near := AABB(bx.position - Vector3(0.15, 0.05, 0.15), bx.size + Vector3(0.3, 0.1, 0.3))
+	for n in L.find_children("L47_*", "MultiMeshInstance3D", true, false) + L.find_children("L52_rim*", "MultiMeshInstance3D", true, false):
+		var xs: Array = n.get_meta("xf669", n.get_meta("xforms", []))
+		if xs.size() != (n as MultiMeshInstance3D).multimesh.instance_count: continue
+		for i in xs.size():
+			var g: Transform3D = (n as MultiMeshInstance3D).global_transform * (xs[i] as Transform3D)
+			if near.has_point(g.origin) and g.basis.get_scale().length() < 3.5: out.append({"n": n, "i": i, "xf": xs[i]})
+	return out
 
 ## the mast's struts are one MultiMesh per material (mast_build.flush; "xforms" meta): the instances that make up this
 ## collider's pole (origin inside its box, as long as it) -> [{n, i, xf}]
@@ -115,6 +139,11 @@ func _struts(L: Node, bx: AABB) -> Array:
 func _late_units() -> void:
 	var L: Node = get_parent()
 	if L == null or deck.size == Vector3.ZERO: return
+	for rid in units:          # (here, not in _tag: bounds395 paints its rims a few seconds after the build)
+		var bx: AABB = units[rid].box
+		if not F669 or bx.size.x < 5.0 or bx.size.z < 5.0: continue
+		units[rid].trim = _trim(L, bx)
+		if log_on: print("[chief423] unit %s edge pieces %d" % [units[rid].name, units[rid].trim.size()])
 	for b in get_tree().root.find_children("*", "StaticBody3D", true, false):
 		var sb := b as StaticBody3D
 		var hc: Node = sb.get_parent()
@@ -151,7 +180,7 @@ func _unit_show(rid: RID, on: bool) -> void:
 		if not is_instance_valid(m): continue
 		if on: LH.show(m)
 		else: LH.hide(m)
-	for e in units[rid].mm:
+	for e in units[rid].mm + units[rid].get("trim", []):
 		if not is_instance_valid(e.n): continue
 		var xf: Transform3D = e.xf
 		(e.n as MultiMeshInstance3D).multimesh.set_instance_transform(int(e.i), xf if on else Transform3D(Basis().scaled(Vector3(0.0001, 0.0001, 0.0001)), xf.origin))

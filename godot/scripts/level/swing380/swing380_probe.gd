@@ -181,6 +181,26 @@ func _body_clip(pl) -> bool:
 	q.collision_mask = 1; q.exclude = [pl.get_rid()]; q.margin = -0.05
 	return not L.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
 var _shape_xf := Transform3D()
+var _clips613 := OS.get_cmdline_user_args().has("--swing613-clips")
+## swing613: the body as drawn (his position + vis_off + swing613's drawn offset) overlaps solid
+func _drawn_clip613(pl) -> bool:
+	if _shape == null: return _body_clip(pl)
+	var off: Vector3 = (pl.vis_off as Vector3) + preload("res://scripts/level/swing613/swing613.gd").drawn(pl)
+	var q := PhysicsShapeQueryParameters3D.new(); q.shape = _shape; q.transform = pl.global_transform.translated(off) * _shape_xf
+	q.collision_mask = 1; q.exclude = [pl.get_rid()]; q.margin = -0.05
+	return not L.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
+
+## swing613: one line per clipping swing frame: k, the logical and drawn body, what it is in, and the contact (normal, depth)
+func _clip613(pl, variant: String) -> void:
+	var q := PhysicsShapeQueryParameters3D.new(); q.shape = _shape; q.transform = pl.global_transform * _shape_xf
+	q.collision_mask = 1; q.exclude = [pl.get_rid()]; q.margin = -0.05
+	var ss: PhysicsDirectSpaceState3D = L.get_world_3d().direct_space_state
+	var ri: Dictionary = ss.get_rest_info(q)
+	var pts: Array = ss.collide_shape(q, 8)
+	var depth := 0.0
+	for i in range(0, pts.size() - 1, 2): depth = maxf(depth, ((pts[i] as Vector3) - (pts[i + 1] as Vector3)).length())
+	var nm := _what_body(pl)
+	print("   [c613] %s hook %s k=%.2f pos=%s vis=%s n=%s depth=%.2f lift=%.2f in=%s" % [variant, str(pl.swing_hook.global_position.snapped(Vector3.ONE * 0.1)) if pl.swing_hook else "-", pl.swing_t / 1.05, pl.global_position.snapped(Vector3.ONE * 0.01), (pl.global_position + (pl.vis_off as Vector3)).snapped(Vector3.ONE * 0.01), (ri.get("normal", Vector3.ZERO) as Vector3).snapped(Vector3.ONE * 0.01), depth, float(pl.get_meta(&"s380_lift", 0.0)), nm])
 
 func _attempt(pl, c: Array, variant: String, jp: float, jy: float) -> Dictionary:
 	var start: Vector3 = c[0]
@@ -369,9 +389,11 @@ func _attempt(pl, c: Array, variant: String, jp: float, jy: float) -> Dictionary
 				# (or at the bend, when fix399 bent it)
 				var tip_end: Vector3 = hp if bend == Vector3.INF else bend
 				var rope_end: Vector3 = (pl.rope.global_position as Vector3) * 2.0 - tip_end
-				if pl.swing_t - pl.swing_t0 > 0.1: r.rope_gap = maxf(r.rope_gap, rope_end.distance_to(hand + (pl.vis_off as Vector3)))
+				if pl.swing_t - pl.swing_t0 > 0.1: r.rope_gap = maxf(r.rope_gap, rope_end.distance_to(hand + (pl.vis_off as Vector3) + preload("res://scripts/level/swing613/swing613.gd").drawn(pl)))   # (swing613: the drawn hand)
+			if _clips613 and _drawn_clip613(pl): print("   [d613] %s k=%.2f drawn clip" % [variant, pl.swing_t / 1.05])   # swing613: the body as drawn
 			if _body_clip(pl):
 				r.body_clip += 1
+				if _clips613: _clip613(pl, variant)   # swing613: every clip frame, with its push-out
 				if r.clip_at == "": r.clip_at = _what_body(pl) + " k=%.2f" % (pl.swing_t / 1.05)
 		if in_swing and pl.swing_hook == null:
 			in_swing = false; rel_t = t

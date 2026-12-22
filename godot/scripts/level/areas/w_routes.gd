@@ -15,8 +15,8 @@ extends RefCounted
 const W557 := preload("res://scripts/level/works557/works557.gd")
 const M := preload("res://scripts/mats.gd")
 const G609 := preload("res://scripts/level/guard609/guard609.gd")     # guard609: the guard booth up close (PC)
-const T721 := preload("res://scripts/level/truss721/truss721.gd")     # truss721: the gangway's steel frames (PC)
 const S495 := preload("res://scripts/level/stuck495/stuck495.gd")   # stuck495
+const G656 := preload("res://scripts/level/g656/g656.gd")   # g656: the halt's ramp (PC)
 const Chaos := preload("res://scripts/level/layout/chaos.gd")
 const JK := preload("res://scripts/level/junkyard/junk_kit.gd")
 const Junk := preload("res://scripts/level/areas/junkyard.gd")
@@ -172,12 +172,13 @@ static func _ramp(L, lo: Vector3, hi: Vector3, width: float, mat: Material) -> v
 	var mid := (lo + hi) / 2
 	var mi: MeshInstance3D = L.box(mid + Vector3(0, -0.15, 0), Vector3(width, 0.3, len), mat)
 	mi.rotation = Vector3(atan2(d.y, flat), atan2(-d.x, -d.z), 0)
+	G656.ramp(mi, width, len)      # g656: a steel gangway (PC)
 	# step strips on top (visual)
 	var n := int(len / 0.5)
 	for k in n:
 		var u := (k + 0.5) / n
 		var s: MeshInstance3D = L.box(lo.lerp(hi, u) + Vector3(0, 0.02, 0), Vector3(width - 0.1, 0.04, 0.08), L.mat_dark, false)
-		s.rotation = mi.rotation
+		s.rotation = mi.rotation; G656.cleat(s, width - 0.1)
 
 # ------------------------------------------------------------------ Scrapline: Junkyard -> Plaza
 static func _scrapline(L, rng: RandomNumberGenerator) -> void:
@@ -407,13 +408,11 @@ static func _gangway(L, rng: RandomNumberGenerator) -> void:
 	# yellow truss sides with flood lights
 	for s in [26.0, 34.0]:
 		_railing(L, "freight", 22.5, s, 57.5, s, 0.0)
-		var posts := []; var braces := []
 		for x in range(24, 58, 6):
-			posts.append(L.box(Vector3(x, 1.8, s), Vector3(0.25, 3.6, 0.25), yellow, false))
-		var top: MeshInstance3D = L.box(Vector3(40, 3.7, s), Vector3(36, 0.3, 0.3), yellow, false)
+			L.box(Vector3(x, 1.8, s), Vector3(0.25, 3.6, 0.25), yellow, false)
+		L.box(Vector3(40, 3.7, s), Vector3(36, 0.3, 0.3), yellow, false)
 		for k in 6:
-			braces.append(YK.beam(L, Vector3(24 + k * 6, 3.6, s), Vector3(27 + k * 6, 0.9, s), 0.12, "yellow"))
-		T721.dress(posts, top, braces, signf(s - 30.0))
+			var b := YK.beam(L, Vector3(24 + k * 6, 3.6, s), Vector3(27 + k * 6, 0.9, s), 0.12, "yellow")
 	L.label("FREIGHT GANGWAY", Vector3(40, 0, 30), 4.0, Color(0.75, 0.98, 1))
 	C.broken_sign("ALL FLIGHTS BOARDING AT PIER A", Vector3(40, 4.6, 34.0), 0.0, Color(0.5, 0.95, 1.0), -0.08, 0.009)
 	# a cargo pod torn loose and spilled across the walk, crates everywhere

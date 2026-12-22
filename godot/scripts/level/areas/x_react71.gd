@@ -8,7 +8,6 @@ extends RefCounted
 ## from L.islands. `--no-react71` leaves it out, `--react71-test` runs the headless check (react71_test.gd).
 
 const React := preload("res://scripts/level/react/react44.gd")
-const Test := preload("res://scripts/level/react/react71_test.gd")
 
 static func on() -> bool:
 	return not OS.get_cmdline_user_args().has("--no-react71")
@@ -21,7 +20,7 @@ static func build(L) -> void:
 	L.add_child(R)
 	for cl in plan(L): R.add_cluster(cl[0], cl[1], cl[2])
 	if OS.get_cmdline_user_args().has("--react71-test"):
-		var t: Node = Test.new(); t.name = "React71Test"; t.R = R
+		var t: Node = load("res://scripts/level/react/react71_test.gd").new(); t.name = "React71Test"; t.R = R
 		L.add_child(t)
 
 static func plan(L) -> Array:

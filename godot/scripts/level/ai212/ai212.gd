@@ -18,12 +18,16 @@ static func on() -> bool:
 
 # ---------------------------------------------------------------- hornets
 ## the hornet's velocity, turned so it doesn't fly into the level (look-ahead 0.35 s, at least 1 m)
+const O696 := preload("res://scripts/level/o696/o696.gd")
+static var _sq: PhysicsShapeQueryParameters3D
 static func fly_clear(h: Node3D, v: Vector3, dt: float) -> Vector3:
 	if _off or not h.is_inside_tree(): return v
 	if _ball == null: _ball = SphereShape3D.new(); _ball.radius = 0.55
 	var space := h.get_world_3d().direct_space_state
 	var p := h.global_position
-	var q := PhysicsShapeQueryParameters3D.new(); q.shape = _ball; q.collision_mask = 1
+	if _sq == null or not O696.ON: _sq = PhysicsShapeQueryParameters3D.new(); _sq.shape = _ball; _sq.collision_mask = 1      # o696: kept
+	var q := _sq
+	q.motion = Vector3.ZERO
 	q.exclude = [h.get_rid()] if h is CollisionObject3D else []
 	q.transform = Transform3D(Basis(), p)
 	# already inside something (it can sit in a post when its circle point is in there): straight out sideways,

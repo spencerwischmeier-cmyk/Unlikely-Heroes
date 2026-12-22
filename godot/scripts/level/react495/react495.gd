@@ -30,6 +30,8 @@ const BLAST := preload("res://scripts/level/blast393/blast393.gd")
 
 const S435 := preload("res://scripts/level/spike435/spike435.gd")
 
+const I656 := preload("res://scripts/level/i656/i656_rec.gd")
+
 const NP := 4
 const PULSE_LIFE := 1.1
 const CELL := 2.0
@@ -257,6 +259,7 @@ func _collect_washing() -> void:
 ## where the swaying pieces are (for the shots that pass through them and for the rustle as he brushes by)
 var _kinds := {}                  # material instance id -> kind, while the index is built
 func _kind_of(m: Material) -> int:
+	if m is StandardMaterial3D and preload("res://scripts/level/i659/i659.gd").take(m): return 0      # i659: leaf balls
 	if not (m is ShaderMaterial) or (m as ShaderMaterial).shader == null: return -1
 	var id := m.get_instance_id()
 	if not _kinds.has(id): _kinds[id] = _kind_from(m)
@@ -265,6 +268,7 @@ func _kind_of(m: Material) -> int:
 static func _kind_from(m: Material) -> int:
 	var c := (m as ShaderMaterial).shader.code
 	if not c.contains("r495_at"): return -1
+	if c.contains("// i659"): return preload("res://scripts/level/i659/i659.gd").kind(m)
 	if c.contains("float outer = info.x;") or c.contains("float up = clamp(VERTEX.y + 0.6"): return 0
 	if c.contains("uniform float wind = 0.09;"): return -1       # grass: too many, and it makes no sound of its own
 	if c.contains("uniform float hang"): return 2 if float((m as ShaderMaterial).get_shader_parameter("mode") if (m as ShaderMaterial).get_shader_parameter("mode") != null else 0.0) < 0.5 else -1
@@ -505,6 +509,7 @@ func _flight(a: Vector3, b: Vector3, vel: Vector3, ended: bool) -> void:
 	var ab := b - a; var l := ab.length()
 	if l < 0.01 or l > 20.0: return
 	var dir := vel.normalized()
+	I656.flight(a, b, dir)   # i656: lamps, sacks and wires
 	for e in near:
 		if e.cd > 0.0: continue
 		var c := _low(e)

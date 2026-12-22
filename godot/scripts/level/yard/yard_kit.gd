@@ -126,7 +126,8 @@ static func model(parent: Node3D, name_: String, pos: Vector3, yaw := 0.0, heigh
 	n.position = -Vector3(ab.get_center().x, ab.position.y, ab.get_center().z) * s
 	preload("res://scripts/level/spool610/spool610.gd").dress(n, name_.get_file())      # round spools (PC)
 	if collide:
-		add_collider(holder, Vector3(ab.size.x * s * shrink, ab.size.y * s, ab.size.z * s * shrink), Vector3(0, ab.size.y * s / 2, 0))
+		var sb := add_collider(holder, Vector3(ab.size.x * s * shrink, ab.size.y * s, ab.size.z * s * shrink), Vector3(0, ab.size.y * s / 2, 0))
+		preload("res://scripts/level/f705/f705.gd").fit(name_, sb.get_child(0), height)      # a floodlight's post stands on its pole
 	return holder
 
 # ---------------------------------------------------------------- set pieces

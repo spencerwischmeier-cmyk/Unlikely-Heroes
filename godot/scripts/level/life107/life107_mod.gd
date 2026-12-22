@@ -5,16 +5,17 @@ extends SkeletonModifier3D
 ## head that turns toward what the person is looking at, a nod, and a forearm raised while talking.
 ## Cheap: five bones, no allocation beyond a few Basis values, and it is switched off (active = false) when the person is far.
 
-const NAMES := ["Hips", "Spine02", "Spine", "neck", "Head", "RightArm", "RightForeArm"]
-enum { HIPS, SP1, SP2, NECK, HEAD, ARM, FORE }
+const NAMES := ["Hips", "Spine02", "Spine", "neck", "Head", "RightArm", "RightForeArm", "LeftUpLeg", "RightUpLeg"]
+enum { HIPS, SP1, SP2, NECK, HEAD, ARM, FORE, LEGL, LEGR }
 
+const G652 := preload("res://scripts/level/g652/g652.gd")
 var ok := false
 var fwd := Vector3(0, 0, 1)
 var up := Vector3.UP
 var side := Vector3.RIGHT
 var gest_sign := -1.0        # the way about `side` that swings the arm forward
 var arm_sign := -1.0
-var bone := PackedInt32Array([-1, -1, -1, -1, -1, -1, -1])
+var bone := PackedInt32Array([-1, -1, -1, -1, -1, -1, -1, -1, -1])
 var _orig: Array = []
 var _wr: Array = []
 
@@ -74,6 +75,7 @@ func _process_modification() -> void:
 	var s1 := lean - hl                                   # lean is spread over the pelvis-to-chest bones
 	# hips: the weight shift (rolls about the forward axis)
 	_apply(sk, HIPS, Basis(fwd, sway))
+	if G652.ON: _apply(sk, LEGL, Basis(fwd, -sway)); _apply(sk, LEGR, Basis(fwd, -sway))      # g652: the feet stay where they stand
 	_apply(sk, SP1, Basis(side, s1) * Basis(fwd, -bank - sway * 0.6) * Basis(up, twist * 0.5))
 	_apply(sk, SP2, Basis(side, hl * 0.5) * Basis(fwd, -sway * 0.5) * Basis(up, twist * 0.5 + gaze_yaw * 0.2))
 	_apply(sk, NECK, Basis(side, -lean * 0.5 + gaze_pitch * 0.3) * Basis(up, gaze_yaw * 0.3) * Basis(fwd, bank * 0.7))

@@ -5,8 +5,7 @@
 //     object position in metres, so it can't stretch and stays put on moving pieces
 // img496.gd puts a variant's #defines in front: TRI (world triplanar base), OBJ (with TRI: in object space), DET (wall90's
 // grime layer over the albedo; both for img497's railings), TWO (two-sided), FADE (pop222's distance
-// dither), VCOL (vertex colour), THIN (img495's one-pixel minimum width), RODS (the same for rods
-// welded into a joined mesh, g630), COAT (clearcoat paint, also for g630).
+// dither), VCOL (vertex colour), THIN (img495's one-pixel minimum width).
 uniform vec4 albedo : source_color = vec4(1.0);
 uniform sampler2D tex_a : source_color, filter_linear_mipmap_anisotropic, repeat_enable, hint_default_white;
 uniform sampler2D tex_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -20,9 +19,6 @@ uniform vec4 ch_m = vec4(0.0, 0.0, 1.0, 0.0);
 uniform float rough = 1.0;
 uniform float metal = 0.0;
 uniform float spec = 0.5;
-#ifdef COAT
-uniform vec2 coat = vec2(0.0);       // clearcoat and its roughness
-#endif
 uniform float nrm = 0.0;             // the piece's own normal map depth (0 = it has none)
 uniform vec3 uv_scale = vec3(1.0);
 uniform vec3 uv_off = vec3(0.0);
@@ -50,9 +46,6 @@ varying vec3 tpow;
 #ifdef THIN
 #include "res://scripts/level/img495/img495_thin.gdshaderinc"
 #endif
-#ifdef RODS
-#include "res://scripts/level/g630/g630_thin.gdshaderinc"
-#endif
 
 void vertex() {
 	vec3 sc = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
@@ -79,9 +72,6 @@ void vertex() {
 #endif
 #ifdef THIN
 	if (abs(PROJECTION_MATRIX[2][3]) > 0.5) VERTEX = img495_thin(VERTEX, size, mid, MODEL_MATRIX, MODELVIEW_MATRIX, 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y));
-#endif
-#ifdef RODS
-	if (abs(PROJECTION_MATRIX[2][3]) > 0.5) VERTEX = g630_thin(VERTEX, CUSTOM0, MODEL_MATRIX, MODELVIEW_MATRIX, 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y));
 #endif
 }
 
@@ -152,9 +142,6 @@ void fragment() {
 		vec3 gv = mat3(VIEW_MATRIX) * (mat3(normalize(MODEL_MATRIX[0].xyz), normalize(MODEL_MATRIX[1].xyz), normalize(MODEL_MATRIX[2].xyz)) * g);
 		n = normalize(n + (gv - n * dot(gv, n)) * d_bump * near);
 	}
-#ifdef COAT
-	CLEARCOAT = coat.x; CLEARCOAT_ROUGHNESS = coat.y;
-#endif
 	NORMAL = n;
 	ALBEDO = c;
 	ROUGHNESS = clamp(r, 0.04, 1.0);

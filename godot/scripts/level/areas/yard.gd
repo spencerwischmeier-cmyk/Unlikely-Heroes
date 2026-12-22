@@ -11,6 +11,7 @@ extends RefCounted
 
 const K := preload("res://scripts/level/yard/yard_kit.gd")
 const G609 := preload("res://scripts/level/guard609/guard609.gd")     # guard609: the guard booth up close (PC)
+const G635 := preload("res://scripts/level/g635/g635.gd")      # crane and gantry steel up close (PC)
 const P551 := preload("res://scripts/level/pen551/pen551.gd")
 const Life := preload("res://scripts/level/yard/yard_life.gd")
 const POSTER := "res://textures/yard/poster_grudd.png"
@@ -60,9 +61,9 @@ static func _causeway(L, life) -> void:
 	for z in [3.0, -29.0]:
 		for x in [-9.6, -2.4]:
 			K.bx(L, Vector3(x, 4.6, z), Vector3(0.5, 9.2, 0.5), "yellow", true)
-			K.bx(L, Vector3(x, 0.15, z), Vector3(1.0, 0.3, 1.0), "dark")
+			G635.foot(K.bx(L, Vector3(x, 0.15, z), Vector3(1.0, 0.3, 1.0), "dark")); G635.leg(L, Vector3(x, 0, z), 0.5, 9.1, 0.0, K.mat("yellow"), K.mat("dark"))
 		K.bx(L, Vector3(-6, 9.4, z), Vector3(7.8, 0.6, 0.8), "yellow")
-		K.stripe(L, Vector3(-6, 9.7, z), Vector2(7.8, 0.4))
+		K.stripe(L, Vector3(-6, 9.7, z), Vector2(7.8, 0.4)); G635.beam(L, Vector3(-6, 9.4, z), Vector3(7.8, 0.6, 0.8), K.mat("yellow"), K.mat("dark"))
 	K.girder(L, Vector3(-6, 9.7, 3), Vector3(-6, 9.7, -29), 1.1, "yellow")
 	for m in L.movers:
 		if m.a == Vector3(-6, -0.3, -6):
@@ -72,7 +73,7 @@ static func _causeway(L, life) -> void:
 	K.girder(L, Vector3(16.8, 8.0, -66), Vector3(29.0, 8.0, -66), 0.9, "yellow")
 	for x in [16.8, 29.0]:
 		K.lattice(L, Vector3(x, 0, -69.6), 1.2, 8.0)
-		K.bx(L, Vector3(x, 8.4, -67.8), Vector3(0.4, 0.4, 4.4), "yellow")
+		K.bx(L, Vector3(x, 8.4, -67.8), Vector3(0.4, 0.4, 4.4), "yellow"); G635.beam(L, Vector3(x, 8.4, -67.8), Vector3(4.4, 0.4, 0.4), K.mat("yellow"), K.mat("dark"), PI / 2)
 	# propaganda along the walk
 	K.poster(L, Vector3(-9.4, 0, 6.0), PI / 2, "WELCOME TO THE CRANE YARD", POSTER2, Vector2(3.0, 2.0), "NOW HIRING: NOBODY")
 	K.poster(L, Vector3(-2.6, 0, -31.0), -PI / 2, "BREAKS ARE FOR BRAKES", POSTER, Vector2(3.0, 2.0), "- FOREMAN GRUDD")
@@ -213,7 +214,7 @@ static func _row(L, life) -> void:
 	# overhead gantry crane spanning the Row, carrying a container back and forth
 	for x in [-58.3, -30.6]:
 		for z in [-68.5 if x > -40 else -62.6, -99.4]:
-			K.bx(L, Vector3(x, 5.5, z), Vector3(0.6, 11, 0.6), "yellow", true)
+			K.bx(L, Vector3(x, 5.5, z), Vector3(0.6, 11, 0.6), "yellow", true); G635.leg(L, Vector3(x, 0, z), 0.6, 11.0, 0.62, K.mat("yellow"), K.mat("dark"))
 		K.girder(L, Vector3(x, 10.4, -62.5), Vector3(x, 10.4, -99.5), 1.0, "yellow")
 	var bridge := K.node(L, Vector3(-44, 11.4, -80))
 	K.girder(bridge, Vector3(-15.5, 0, 0), Vector3(15.5, 0, 0), 1.0, "yellow")
@@ -336,11 +337,11 @@ static func _arena(L, life) -> void:
 		for z in [-115.5, -104.0, -78.5]:
 			K.lattice(L, Vector3(x, 0, z), 1.4, 13.0)
 		K.girder(L, Vector3(x, 13.2, -116.5), Vector3(x, 13.2, -77.5), 1.2, "yellow")
-		K.bx(L, Vector3(x, 13.0, -97), Vector3(0.6, 0.3, 39), "hazard")
+		K.bx(L, Vector3(x, 13.0, -97), Vector3(0.6, 0.3, 39), "hazard"); G635.rail(L, Vector3(x, 14.52, -116.5), Vector3(x, 14.52, -77.5), K.mat("steel"), K.mat("dark"))
 	var bridge := K.node(L, Vector3(0, 14.4, -97), 0.0, "ArenaBridge")
 	K.girder(bridge, Vector3(-25.5, 0, 0), Vector3(25.5, 0, 0), 1.4, "yellow")
 	for s in [-1, 1]:
-		K.bx(bridge, Vector3(s * 24.5, 0.6, 0), Vector3(1.6, 1.8, 2.4), "dark")
+		G635.truck(K.bx(bridge, Vector3(s * 24.5, 0.6, 0), Vector3(1.6, 1.8, 2.4), "dark"))
 		K.cy(bridge, Vector3(s * 24.5, -0.4, 0.7), 0.35, 0.5, "glow_amber", Vector3(0, 0, PI / 2))
 	var trolley := K.node(bridge, Vector3(0, 0, 0), 0.0, "Trolley")
 	K.bx(trolley, Vector3(0, 0.7, 0), Vector3(3.0, 1.6, 2.6), "dark")
@@ -389,6 +390,7 @@ static func _arena(L, life) -> void:
 	# floodlight towers in the far corners
 	for p in [Vector3(17.0, 0, -113.2), Vector3(-17.0, 0, -113.2)]:
 		var f := K.model(L, "docks/floodlight", p, atan2(-p.x, -p.z - 97), 9.0, true, 0.3)
+		preload("res://scripts/level/f668/f668.gd").post(f)      # its solid post stands on the drawn pole
 		if f: K.omni(L, p + Vector3(0, 8.0, 0) + (Vector3(0, 0, -97) - p).normalized() * 2.0, Color(1, 0.85, 0.65), 2.5, 12.0)
 	life.add_speaker(K.loudspeaker(L, Vector3(-17.0, 0, -80.8), PI * 0.75, 6.0))
 	life.add_speaker(K.loudspeaker(L, Vector3(17.0, 0, -80.8), -PI * 0.75, 6.0))
