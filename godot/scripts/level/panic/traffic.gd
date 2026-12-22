@@ -562,9 +562,10 @@ func _process(dt: float) -> void:
 	puff_dirty = false
 	# web/phone: the contrail puffs (about a thousand live, slow drifting smoke) step every other frame with
 	# the time saved up, so the loop and the 90 KB buffer upload run at half rate (`--no-lite-extra`: every frame)
-	_puff_dt += dt; _puff_frame += 1
+	var pdt: float = preload("res://scripts/level/beat505/beat505.gd").step(5, dt)     # beat505: the smoke every other frame above ~100 fps
+	_puff_dt += maxf(pdt, 0.0); _puff_frame += 1
 	var _t0 := Time.get_ticks_usec() if _time_it else 0
-	if not _puff_half or _puff_frame % 2 == 0:
+	if pdt >= 0.0 and (not _puff_half or _puff_frame % 2 == 0):
 		_puffs(_puff_dt); _puff_dt = 0.0
 	if _time_it:
 		_puff_us += Time.get_ticks_usec() - _t0; _puff_n += 1

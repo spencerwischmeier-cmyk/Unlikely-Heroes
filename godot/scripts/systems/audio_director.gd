@@ -625,6 +625,8 @@ func _update_hero() -> void:
 
 # ------------------------------------------------------------------ main loop
 func _process(dt: float) -> void:
+	dt = preload("res://scripts/level/beat505/beat505.gd").step(4, dt)     # beat505: every other frame above ~100 fps
+	if dt < 0.0: return
 	if not _level_ok(): return
 	alert_cd -= dt
 	tick -= dt

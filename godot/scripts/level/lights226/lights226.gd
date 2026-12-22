@@ -168,6 +168,8 @@ func _scan(pre_users = null, pre_lights = null, pre_labels = null) -> void:
 var _busy: Array = []       # perf495
 var _busy_on := false
 func _process(dt: float) -> void:
+	dt = preload("res://scripts/level/beat505/beat505.gd").step(2, dt)     # beat505: every other frame above ~100 fps
+	if dt < 0.0: return
 	if not on: return
 	t += dt
 	var calm: bool = Game.calm()
