@@ -11,6 +11,7 @@ extends RefCounted
 
 const P505 := preload("res://scripts/level/pick505/pick505.gd")      # pickups up close (PC)
 const M := preload("res://scripts/mats.gd")
+const B574 := preload("res://scripts/level/berth574/berth574.gd")   # the Sky Berth's cradle and ramps up close (PC)
 const D545 := preload("res://scripts/level/dock545/dock545.gd")   # conveyors, doors, racks, pipes, towers and drones up close (PC)
 const Anim := preload("res://scripts/level/docks/anim.gd")
 const CH := 2.4        # container height (a double jump clears one)
@@ -361,7 +362,7 @@ static func _moored_blimp(L: Node3D, A: Node3D) -> void:
 	L.fence(g, deck_y, [["n", 67, 71]])
 	# ramp from the pier edge (z 50, y 0) up to the gondola (z 52.5, y 1.2)
 	var ramp: MeshInstance3D = L.box(Vector3(69, 0.6, 51.25), Vector3(3.6, 0.25, 2.9), M.wood(Color(0.85, 0.7, 0.55)))
-	ramp.rotation.x = -atan2(deck_y, 2.5)
+	ramp.rotation.x = -atan2(deck_y, 2.5); B574.ramp(ramp, 2.9, 0.25, 3.6, L.mat_dark, -PI / 2)
 	L.railing(67.2, 50, 67.2, 52.5, 0.6); L.railing(70.8, 50, 70.8, 52.5, 0.6)
 	var ship := Node3D.new(); ship.position = Vector3(69, deck_y + 9.0, 56); L.add_child(ship)
 	DocksDressing.place(ship, "airship", Vector3.ZERO, PI / 2, 9.0, false)
@@ -565,16 +566,16 @@ static func _berth(L: Node3D, A: Node3D) -> void:
 	# cradle arms reaching up to the hull, a gangway stair up to the hatch platform
 	for z in [22.0, 38.0]:
 		for x in [123.0, 135.0]:
-			L.box(Vector3(x, 1.6, z), Vector3(0.7, 3.2, 0.7), L.mat_dark, false)
-		L.box(Vector3(129, 3.1, z), Vector3(13, 0.4, 0.8), M.hazard(), false)
+			B574.column(L.box(Vector3(x, 1.6, z), Vector3(0.7, 3.2, 0.7), L.mat_dark, false), 0.7, 3.2 if not B574.ON else 2.9)
+		B574.beam(L.box(Vector3(129, 3.1, z), Vector3(13, 0.4, 0.8), M.hazard(), false), 13.0, L.mat_dark)
 	# hatch platform (y 4) on the hull's west flank, reached by a stair from the berth deck
 	var hp: Rect2 = Rect2(119.5, 27, 3.5, 6)
 	L.block(hp.get_center().x, hp.get_center().y, hp.size.x, hp.size.y, 0.4, 3.6, M.deck(Color(0.8, 0.78, 0.72)))
 	# a gangway ramp up to it (walkable slope) with posts under the platform
 	var r0 := Vector3(113.2, 0.0, 30); var r1 := Vector3(119.6, 4.0, 30)
 	var ramp: MeshInstance3D = L.box((r0 + r1) / 2 - Vector3(0, 0.15, 0), Vector3(r0.distance_to(r1), 0.3, 2.6), M.deck(Color(0.78, 0.74, 0.7)))
-	ramp.rotation.z = atan2(r1.y - r0.y, r1.x - r0.x)
-	for pz in [27.4, 32.6]: L.box(Vector3(120, 1.8, pz), Vector3(0.4, 3.6, 0.4), L.mat_dark, false)
+	ramp.rotation.z = atan2(r1.y - r0.y, r1.x - r0.x); B574.ramp(ramp, r0.distance_to(r1), 0.3, 2.6, L.mat_dark)
+	for pz in [27.4, 32.6]: B574.column(L.box(Vector3(120, 1.8, pz), Vector3(0.4, 3.6, 0.4), L.mat_dark, false), 0.4, 3.6)
 	L.railing(119.5, 27, 123, 27, 4.0); L.railing(119.5, 33, 123, 33, 4.0)
 	sprocket_line(A, Vector3(120.5, 4.9, 28), Vector3(120.5, 4.9, 32), 3, 10)
 	DocksDressing.place(L, "crates", Vector3(127, 0, 21), 0.3, 1.6, true)
