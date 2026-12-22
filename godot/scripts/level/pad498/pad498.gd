@@ -12,6 +12,7 @@ const Device := preload("res://scripts/device.gd")
 const Pad := preload("res://scripts/pad.gd")
 const PCS := preload("res://scripts/pc_settings.gd")
 const Mouse266 := preload("res://scripts/level/mouse266/mouse266.gd")
+const P499 := preload("res://scripts/level/pad499/pad499.gd")
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-pad498") and Device.tier() == "pc"
 
 # ---------------------------------------------------------------- the device in hand
@@ -25,6 +26,7 @@ static var _used := [-100000, -100000] # ms each was last used
 static var _lost := [-1, -1]           # when the other took over from it (ms), -1 once it has rested since
 static var _run := 0                   # presses on the one in hand since the other was last touched
 static var _wait := false              # the other one was pressed while the first was busy
+static var _push := false              # pad499: a stick was pushed while the mouse or keys were busy
 static var _axis := {}                 # stick / trigger axis (int) -> the value that last counted
 static var _seen := 0                  # the event already judged this frame
 static var _seen_f := -1
@@ -41,10 +43,11 @@ static func feed(e: InputEvent) -> void:
 		if absf(v) <= PUSH - FRESH: _axis[a] = 0.0      # (let go: the next push counts)
 		elif absf(v) > PUSH and absf(v - float(_axis.get(a, 0.0))) >= FRESH: _axis[a] = v; Pad.last_device = e.device; _use(1, false)
 	elif e is InputEventKey:
+		P499.key(e)
 		if e.pressed and not e.echo: _use(0, true)
 	elif e is InputEventMouseButton:
 		if e.pressed and e.device != InputEvent.DEVICE_ID_EMULATION: _use(0, true)
-	elif Mouse266.mouse_moved(e): _use(0, false)
+	elif P499.mouse(e) if P499.ON else Mouse266.mouse_moved(e): _use(0, false)
 
 static func _use(d: int, press: bool) -> void:
 	var t := Time.get_ticks_msec()
@@ -53,6 +56,8 @@ static func _use(d: int, press: bool) -> void:
 	if d == dev:
 		if press: _run += 1
 		_put()
+	elif not press and P499.ON and (t - int(_used[dev]) < QUIET or P499.held(dev)):      # pad499: what is held keeps the hand
+		_run = 0; _push = d == 1
 	elif t - int(_used[dev]) >= QUIET or (press and (int(_lost[d]) < 0 or _run >= RUN)): _switch(d, press)
 	else:
 		_run = 0
@@ -60,7 +65,7 @@ static func _use(d: int, press: bool) -> void:
 
 static func _switch(d: int, press := false) -> void:
 	_lost[dev] = Time.get_ticks_msec()
-	dev = d; _wait = false; _run = 1 if press else 0; switches += 1
+	dev = d; _wait = false; _push = false; _run = 1 if press else 0; switches += 1
 	_put(); reword()
 
 static func _put() -> void:
@@ -192,6 +197,9 @@ static func _hash() -> int:
 
 func _process(_dt: float) -> void:
 	if _wait and Time.get_ticks_msec() - int(_used[dev]) >= QUIET: _switch(1 - dev)
+	if _push and dev == 0 and Time.get_ticks_msec() - int(_used[0]) >= QUIET and not P499.held(0):
+		if P499.stick(): _switch(1)
+		else: _push = false
 	if _menus == null or _menus.get_ref() == null:
 		var m := get_tree().root.find_child("Menus", true, false)
 		if m != null and "ui_dev" in m: _menus = weakref(m); if dev == 1: _put()

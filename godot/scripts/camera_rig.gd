@@ -399,7 +399,7 @@ func update(dt: float, p) -> void:
 	if S270.ON: var s270: Vector3 = P495.look(S270.look(dt), dt); lx = s270.x; ly = s270.y; curve = 1.0; ramp = s270.z   # stick270: one radial dead zone, curve on the push length
 	var friction := 1.0
 	var assist_bot: Node3D = null
-	if p.using_pad and aim_assist and assist_strength > 0.0:
+	if preload("res://scripts/level/pad499/pad499.gd").aim(p) and aim_assist and assist_strength > 0.0:
 		assist_bot = _assist_target(0.14 * (1.3 if assist_strength > 1.0 else 1.0), 60.0)
 		if c57:
 			# sticky: keep the last bot while it is still near the crosshair, so the pull doesn't flicker between two
