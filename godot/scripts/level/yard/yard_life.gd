@@ -392,7 +392,7 @@ func _process(dt: float) -> void:
 			w.t = randf_range(0.6, 1.6) if w.on else randf_range(1.0, 2.6)
 			w.p.emitting = w.on
 			if w.on and is_instance_valid(w.arm): _sfx("yard_weld", to_local(w.p.global_position), -8.0)
-		w.light.light_energy = (1.5 + randf() * 2.5) if w.on else 0.0
+		w.light.light_energy = (1.5 + preload("res://scripts/level/a11y495/a11y495.gd").flicker() * 2.5) if w.on else 0.0
 		if is_instance_valid(w.arm): w.arm.rotation.y = w.yaw + sin(t * 0.7 + w.yaw * 3.0) * 0.25
 	for s in sparkers:
 		s.t -= dt
