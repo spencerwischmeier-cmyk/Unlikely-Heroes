@@ -10,6 +10,7 @@ extends RefCounted
 const Mats := preload("res://scripts/mats.gd")
 const X129 := preload("res://scripts/level/fix129/fix129.gd")
 const Mat500 := preload("res://scripts/level/mat500/mat500.gd")
+const Look501 := preload("res://scripts/level/look501/look501.gd")
 
 static var _mesh_cache := {}
 static var _mat_cache := {}
@@ -71,6 +72,7 @@ static func _puddle_mat(c: Color) -> StandardMaterial3D:
 ## parts: [[Mesh, Transform3D, material key], ...] -> one ArrayMesh with a surface per material (cached by name)
 static func merged(key: String, parts: Array) -> ArrayMesh:
 	if _mesh_cache.has(key): return _mesh_cache[key]
+	parts = Look501.parts(key, parts)
 	var groups := {}
 	for p in parts:
 		if not groups.has(p[2]): groups[p[2]] = []
