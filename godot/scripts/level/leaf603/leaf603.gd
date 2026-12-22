@@ -4,12 +4,13 @@ extends RefCounted
 ## smooth green ball. Now each leaf is a small pointed oval folded along its middle, about twice as many, over a second layer of
 ## shaded leaves and a dark lumpy core. Same unit ball (nothing reaches past radius 0.5), same material.
 ## off by default since 2026-12-22 (manager): the leaf balls switch to their far version per whole group, so the terrace view gains ~355k triangles; leaf611 splits the groups and turns it back on. `--leaf603` turns it on.
-static var ON: bool = OS.get_cmdline_user_args().has("--leaf603") and not OS.get_cmdline_user_args().has("--no-leaf603") and preload("res://scripts/device.gd").tier() == "pc"
+static var ON: bool = not OS.get_cmdline_user_args().has("--no-leaf603") and preload("res://scripts/device.gd").tier() == "pc"
 
 static func _h(a: float, b: float) -> float: return fposmod(sin(a * 127.1 + b * 311.7) * 43758.5453, 1.0)
 
 ## From where a leaf is a few pixels (about 25 m) only the core and two flat triangles per lit leaf are drawn.
 const FAR := 0.03
+const L611 := preload("res://scripts/level/leaf611/leaf611.gd")      # smaller groups, the joined bush
 
 static func puff(big: bool) -> ArrayMesh:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -25,12 +26,13 @@ static func puff(big: bool) -> ArrayMesh:
 				for k: int in [0, 3, 2, 0, 4, 3]: far.append(at + k * 3 + 2)      # rim corner k is the last corner of its triangle
 				at += LIT
 	var arr := st.commit_to_arrays(); arr[Mesh.ARRAY_INDEX] = PackedInt32Array(range((arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()))
-	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], { FAR: far }); _far[big] = [far, arr[Mesh.ARRAY_INDEX].size()]
+	var m := ArrayMesh.new(); var lods := { FAR: far }; _far[big] = [far, arr[Mesh.ARRAY_INDEX].size()]
+	L611.ball(m, lods); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], lods)
 	return m
 
 static var _far := {}      # big -> [the light version's corners, corners of the ball]
 
-## o612: a bush joined from balls loses their light versions; it gets them back. `balls`: the kinds in each surface, in order.
+## o612: a bush joined from balls loses their light versions; it gets them back (only with --no-leaf611: leaf611's join() carries them over). `balls`: the kinds in each surface, in order.
 static func shrub_far(m: ArrayMesh, balls: Array) -> ArrayMesh:
 	if not load("res://scripts/level/o612/o612.gd").on(): return m
 	var out := ArrayMesh.new()
