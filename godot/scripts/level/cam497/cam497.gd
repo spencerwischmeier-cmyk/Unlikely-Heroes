@@ -9,6 +9,7 @@ extends RefCounted
 const L272 := preload("res://scripts/level/look272/look272.gd")
 const Device := preload("res://scripts/device.gd")
 const ROOTS := ["Look52", "Look64", "Env361", "Env422", "Env451", "Env477"]
+const Lens573 := preload("res://scripts/level/lens573/lens573.gd")      # what stands on a piece that goes, goes too
 const CELL := 4.0
 const SIDE := 0.15
 const OVER := 0.9            # m above the prop's top: what stands on it
@@ -26,7 +27,7 @@ static func held(act: Array) -> void:
 		_held.remove_at(i)
 	for e in act:
 		if e.k <= 0.4 or e.get("box") == null or _holds(e): continue
-		var ps := _on(e.box)
+		var ps := Lens573.whole(_on(e.box), _idx, CELL)
 		L272.set_hidden(ps, true)
 		_held.append([e, ps])
 
@@ -36,7 +37,7 @@ static func with(box: AABB, l64: Array) -> Array:
 	for it in l64: have["%d:%d" % [(it[0] as Object).get_instance_id(), it[1]]] = true
 	for it in _on(box.grow(0.2)):
 		if not have.has("%d:%d" % [(it[0] as Object).get_instance_id(), it[1]]): l64.append(it)
-	return l64
+	return Lens573.whole(l64, _idx, CELL)
 
 static func _in(act: Array, e: Dictionary) -> bool:
 	for x in act: if is_same(x, e): return true
