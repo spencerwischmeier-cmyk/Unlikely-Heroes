@@ -274,6 +274,7 @@ func _boom_polish(dt: float, want: float) -> float:
 		soft = preload("res://scripts/level/rail498/rail498.gd").boom_ex(_c92.soft_ex())
 		if rl: soft = preload("res://scripts/level/grind495/grind495.gd").boom_ex(soft)
 	var r2 := space.cast_motion(P498.twin(_boom_q, _boom_qs, soft))
+	C496.near = r2.size() > 0 and r2[0] < 1.0       # t712
 	if r2.size() > 0 and r2[0] < 1.0 and _c92: r2[0] = _c92.relax(self, _boom_q, want, want * r2[0]) / want   # cam98: a thin corner
 	_boom_q.shape = _probe
 	_boom_q.motion = dir * want
