@@ -3,7 +3,8 @@ extends RefCounted
 ## terrace trees' crowns, moss, the reactive bush) with leaves that look like leaves. They were large kites far apart on a
 ## smooth green ball. Now each leaf is a small pointed oval folded along its middle, about twice as many, over a second layer of
 ## shaded leaves and a dark lumpy core. Same unit ball (nothing reaches past radius 0.5), same material.
-static var ON: bool = not OS.get_cmdline_user_args().has("--no-leaf603") and preload("res://scripts/device.gd").tier() == "pc"
+## off by default since 2026-12-22 (manager): the leaf balls switch to their far version per whole group, so the terrace view gains ~355k triangles; leaf611 splits the groups and turns it back on. `--leaf603` turns it on.
+static var ON: bool = OS.get_cmdline_user_args().has("--leaf603") and not OS.get_cmdline_user_args().has("--no-leaf603") and preload("res://scripts/device.gd").tier() == "pc"
 
 static func _h(a: float, b: float) -> float: return fposmod(sin(a * 127.1 + b * 311.7) * 43758.5453, 1.0)
 
