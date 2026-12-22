@@ -184,6 +184,7 @@ func _person(species: String, pos: Vector3, yaw: float, clip: String, kind: Stri
 	var n := _model(SPECIES[species], TINTS[tint], "%s%d" % [species, tint])
 	_add(n, f, yaw); n.scale = Vector3.ONE * rng.randf_range(0.92, 1.05)
 	preload("res://scripts/level/citlook495/citlook495.gd").spot(n, species, f)   # citlook495
+	preload("res://scripts/level/citlook496/citlook496.gd").spot(n, species, f)   # citlook496
 	var ap: AnimationPlayer = n.find_child("AnimationPlayer", true, false)
 	var it := { k = "person", kind = kind, n = n, ap = ap, pos = f, yaw = yaw, base = clip, clip = "", greet = rng.randf() * 6.0, cd = 0.0,
 		off = -1.1 if kind == "peek" else 0.0, ph = items.size() % 3, adt = 0.0, near = true, cur_yaw = yaw, w = null, cheer = "" }

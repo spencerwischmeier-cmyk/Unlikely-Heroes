@@ -28,6 +28,7 @@ const F360 := preload("res://scripts/level/farlife360/farlife360.gd")   # farlif
 const S490 := preload("res://scripts/level/small490/small490.gd")
 const C488 := preload("res://scripts/level/crowd488/crowd488.gd")   # crowd488: shoves keep off the props by edge cells
 const CL495 := preload("res://scripts/level/citlook495/citlook495.gd")   # citlook495: outfits, hats, sizes
+const CL496 := preload("res://scripts/level/citlook496/citlook496.gd")   # citlook496: how they walk
 const SF493 := preload("res://scripts/level/sitfight493/sitfight493.gd")   # sitfight493: sitters get up before the fight reactions take them
 var d105: Dictionary = {}
 var _d105_t := 0.0
@@ -101,7 +102,7 @@ func setup(level: Node3D) -> void:
 	for s in SPECIES:
 		var p := Model54.path("res://models/citizens/%s.glb" % s)
 		if ResourceLoader.exists(p): scenes[s] = load(p)
-	CL495.warm(scenes)
+	CL495.warm(scenes); CL496.warm()
 
 ## a walk layer: everything at floor height y inside r
 func add_layer(name_: String, y: float, r: Rect2) -> int:
@@ -362,8 +363,9 @@ func _spawn(zone: Dictionary, role: String, species_ := "") -> Dictionary:
 		run_clip = "run" if rng.randf() < 0.6 else "run2", rate = rng.randf_range(0.9, 1.12), threat_t = rng.randf(), want_path = false,
 		dest = Vector2i(-1, -1), react = "look",
 		meshes = node.find_children("*", "MeshInstance3D", true, false), near = true, shad = true, adt = 0.0, phase = people.size() % 3, skip = 0 }
+	CL496.crowd(p, people.size())
 	if role == "evac":
-		p.luggage = _luggage(node, 1.7)
+		p.luggage = _luggage(node, 1.7); CL496.bag(p, p.luggage)
 		p.luggage.visible = false
 	people.append(p)
 	_react(p, ["look", "idle", "wave"].pick_random(), rng.randf_range(0.3, 2.5))
@@ -375,9 +377,10 @@ func _play(p: Dictionary, clip: String, blend := 0.25, speed := 1.0) -> void:
 	if p.anim == clip: return
 	if p.has("sl") and not clip.begins_with("sl/") and (U371.SL().keep(p) or SF493.keep_up(p)): return     # sitlean373: stays seated / leaning (sitfight493: or is getting up)
 	p.anim = clip
-	var c := clip if p.ap.has_animation(clip) else "idle"
+	var c := CL496.clip(p, clip) if p.ap.has_animation(clip) else "idle"
+	var was := String(p.ap.current_animation); var was_at := CL496.at(p)
 	if S490.defer(p, c, blend): return      # small490: the same canned clip started by many at once ripples
-	if p.ap.has_animation(c): p.ap.play(c, blend); preload("res://scripts/level/repeat271/repeat271.gd").phase(p.ap, c)   # repeat271: not in step with the others
+	if p.ap.has_animation(c): p.ap.play(c, blend); preload("res://scripts/level/repeat271/repeat271.gd").phase(p.ap, c); CL496.phase(p, c, was, was_at)   # repeat271: not in step with the others
 
 func _react(p: Dictionary, what: String, dur: float) -> void:
 	p.state = "react"; p.t = dur; p.react = what

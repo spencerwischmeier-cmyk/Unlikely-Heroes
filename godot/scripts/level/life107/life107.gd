@@ -20,6 +20,7 @@ const Device := preload("res://scripts/device.gd")
 const Mod := preload("res://scripts/level/life107/life107_mod.gd")
 const P193 := preload("res://scripts/level/perf193/perf193.gd")
 ## ground speed (m/s, for a person of scale 1) at which each walking clip plays at speed_scale 1 with no foot slide
+const CL496 := preload("res://scripts/level/citlook496/citlook496.gd")   # citlook496: joins a walk on the right foot itself
 const REFS := {"run": 5.0, "run2": 4.8, "carry": 1.96, "sneak": 1.5}
 const LOOPS := ["idle", "look", "run", "run2", "carry", "sneak"]
 const MAXW_WALK := 6.5          # rad/s, fastest a walking person turns
@@ -178,7 +179,7 @@ func _step(r: Dictionary, dt: float, pp: Vector3, bot_list: Array) -> void:
 		var cn: String = String(p.anim) if crowd_p else String(ap.current_animation)
 		if cn != r.clip:
 			r.clip = cn
-			if LOOPS.has(cn) and ap.current_animation_length > 0.0: ap.seek(randf() * ap.current_animation_length, false)
+			if LOOPS.has(cn) and not (crowd_p and CL496.own_phase(p)) and ap.current_animation_length > 0.0: ap.seek(randf() * ap.current_animation_length, false)
 		if crowd_p and REFS.has(cn) and (p.state == "walk" or p.state == "board" or p.state == "queue"):
 			var ref: float = REFS[cn] * maxf(n.scale.x, 0.5) * r.stride
 			ap.speed_scale = clampf(r.v / ref, 0.12, 2.2)

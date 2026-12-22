@@ -16,7 +16,7 @@ GODOT="${GODOT:-godot}"
 
 echo "== copy the project"
 rm -rf "$SRC"; mkdir -p "$SRC"
-tar -C "$REPO/godot" --exclude=.godot --exclude=export --exclude='*.import' --exclude=./models/citizens/looks -cf - . | tar -C "$SRC" -xf -
+tar -C "$REPO/godot" --exclude=.godot --exclude=export --exclude='*.import' --exclude=./models/citizens/looks --exclude=./models/citizens/gaits -cf - . | tar -C "$SRC" -xf -
 rm -f "$SRC/models/vesk_old.glb"
 
 echo "== shrink textures inside the models"

@@ -66,7 +66,7 @@ func _process(dt0: float) -> void:
 			var lo := 0.12; var hi := 2.2
 			var c256 := get_parent().get_node_or_null("Crowd256")   # crowd256 matches the clip to the species' own stride speed (and plays run2 for carry)
 			if c256 != null:
-				var st: Dictionary = c256.STRIDE.get(String(r.p.species), {})
+				var st: Dictionary = preload("res://scripts/level/citlook496/citlook496.gd").strides(r.p, c256.STRIDE.get(String(r.p.species), {}))
 				var cn: String = r.ap.current_animation
 				if not st.has(cn) or cn != String(r.p.anim): continue
 				want = r.v / (float(st[cn]) * maxf(n.scale.x, 0.5)); lo = 0.1; hi = 2.6

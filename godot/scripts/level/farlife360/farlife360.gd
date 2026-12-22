@@ -24,6 +24,7 @@ extends Node
 ## quarter rate. Measured paired with perf193 (this node) in the report.
 
 const C256 := preload("res://scripts/level/crowd256/crowd256.gd")
+const CL496 := preload("res://scripts/level/citlook496/citlook496.gd")   # citlook496: strides per person, standing
 const D364 := preload("res://scripts/level/danger364/danger364.gd")
 static func a(f: String) -> bool: return OS.get_cmdline_user_args().has(f)
 static var ON := not a("--no-farlife360")
@@ -107,8 +108,8 @@ func _process(dt: float) -> void:
 			r.far = false; r.adt = 0.0                 # crowd.gd has it again (it set active and the callback mode itself)
 		# STRIDE past crowd256's range: the species' own stride, the same rule crowd256 uses near
 		if on_stride and not p.near and p.state in WALKS:
-			var cn := String(p.anim)
-			var strides: Dictionary = C256.STRIDE.get(p.get("species", ""), {})
+			var cn := CL496.step(p, r.v, dt)
+			var strides: Dictionary = CL496.strides(p, C256.STRIDE.get(p.get("species", ""), {}))
 			if strides.has(cn) and String(ap.current_animation) == cn:
 				var want := clampf(r.v / (float(strides[cn]) * maxf(n.scale.x, 0.5)), 0.1, 2.6)
 				if p.state == "queue" and r.v < 0.2: want = ap.speed_scale    # queue shuffles: leave crowd.gd's speed
