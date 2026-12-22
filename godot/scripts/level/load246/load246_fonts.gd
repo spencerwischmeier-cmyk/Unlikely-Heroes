@@ -6,10 +6,13 @@ extends RefCounted
 ## Keyed by the source font file, the sign script's hash and the engine version; any change makes them afresh.
 const L := preload("res://scripts/level/load246/load246.gd")
 const SIGNS := "res://scripts/level/areas/zz_signs.gd"
+static var O626: bool = not OS.get_cmdline_user_args().has("--no-o626")
 static var _made := {}     # path -> FontFile made this launch (saved at the title)
 
 static func _path(key: String, src: String) -> String:
-	var h := "%08x" % (hash(FileAccess.get_file_as_string(SIGNS) + FileAccess.get_file_as_string(src + ".import")) & 0xffffffff)
+	var signs := FileAccess.get_file_as_string(SIGNS)
+	if signs == "" and O626: signs = preload("res://scripts/level/load599/load599.gd").compiled_hash(SIGNS)   # o626: a pack has no script text, so key by the compiled script (as load244 does)
+	var h := "%08x" % (hash(signs + FileAccess.get_file_as_string(src + ".import")) & 0xffffffff)
 	return "user://load246/font_%s_%s_%s.res" % [key, h, Engine.get_version_info().string.md5_text().left(6)]
 
 static func cached(key: String, src: String) -> FontFile:

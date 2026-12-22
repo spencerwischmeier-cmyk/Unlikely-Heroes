@@ -140,6 +140,6 @@ func _sky_gd() -> void:
 func _reshade(sm: ShaderMaterial, code: String) -> void:
 	var keep := {}
 	for p in sm.shader.get_shader_uniform_list(): keep[p.name] = sm.get_shader_parameter(p.name)
-	var sh := Shader.new(); sh.code = code
+	var sh: Shader = preload("res://scripts/level/o618/once618.gd").of(code)   # o618: one object a text
 	sm.shader = sh
 	for k in keep: if keep[k] != null: sm.set_shader_parameter(k, keep[k])

@@ -392,6 +392,10 @@ func _set_spot(s: Dictionary, pos, k: float, row_marks: Array) -> void:
 		sx[sh[1]] = sxf; smi.multimesh.set_instance_transform(sh[1], sxf); Ground316.sync_batcher(smi)
 
 # ------------------------------------------------------------------ Roof Gardens water drifts with the shared wind (PC)
+static func _windy(code: String) -> String:
+	code = code.replace("varying vec3 wpos;", "varying vec3 wpos;\nglobal uniform vec4 wind225;   // water351: ripples drift downwind")
+	return code.replace("TIME * vec2(0.13, 0.07)", "- TIME * wind225.xy * 0.15").replace("TIME * vec2(0.09, 0.17)", "TIME * wind225.xy * 0.22")
+
 func _wind_water() -> void:
 	var W225 := preload("res://scripts/level/wind225/wind225.gd")
 	if not W225.on(): return
@@ -404,10 +408,8 @@ func _wind_water() -> void:
 		if m == null or m.shader == null or done.has(m.shader): continue
 		done[m.shader] = true
 		var code := m.shader.code
-		if not code.contains("float ripple(vec2 p)") or code.contains("water351"): continue
-		code = code.replace("varying vec3 wpos;", "varying vec3 wpos;\nglobal uniform vec4 wind225;   // water351: ripples drift downwind")
-		code = code.replace("TIME * vec2(0.13, 0.07)", "- TIME * wind225.xy * 0.15").replace("TIME * vec2(0.09, 0.17)", "TIME * wind225.xy * 0.22")
-		m.shader.code = code
+		if not code.contains("float ripple(vec2 p)") or code.contains("water351") and not m.shader.has_meta("o618_wind"): continue
+		if not m.shader.has_meta("o618_wind"): m.shader.code = _windy(code)      # (o618: gardens_look made it with the wind in)
 		stats["wind"] = int(stats.get("wind", 0)) + 1
 
 # ------------------------------------------------------------------ is Vesk standing in water (kick216 asks)

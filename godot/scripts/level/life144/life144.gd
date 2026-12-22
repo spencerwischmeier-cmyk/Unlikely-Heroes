@@ -133,6 +133,7 @@ static func _sh() -> Shader:
 	if _shader == null:
 		preload("res://scripts/level/snd148/snd148.gd").ensure()
 		_shader = Shader.new(); _shader.code = SHADER
+		preload("res://scripts/level/o618/once618.gd").ready(_shader)      # o618: the shared wind from the start
 	return _shader
 
 ## the cloth/plant material (a kit StandardMaterial3D) as a wind material with the same colour, texture, roughness, rim, emission

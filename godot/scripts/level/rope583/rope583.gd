@@ -6,8 +6,7 @@ extends RefCounted
 ## sockets, cloth that drapes and folds under two ropes. Same places, sizes, colours, colliders and lights. Thin wires
 ## stay as they were: aa280 keeps those from flickering far away, and it only knows plain rods.
 
-## off by default since 2026-12-22: with it on, the open237 new-player walker gets stuck at (-10, 0, 119) in 5 of 6 runs (Tester H). `--rope583` turns it on.
-static var ON: bool = OS.get_cmdline_user_args().has("--rope583") and not OS.get_cmdline_user_args().has("--no-rope583") and preload("res://scripts/device.gd").tier() == "pc"
+static var ON: bool = not OS.get_cmdline_user_args().has("--no-rope583") and preload("res://scripts/device.gd").tier() == "pc"
 const J535 := preload("res://scripts/level/jib535/jib535.gd")
 const BOARDS := 6
 
