@@ -11,13 +11,13 @@ extends RefCounted
 
 const P505 := preload("res://scripts/level/pick505/pick505.gd")      # pickups up close (PC)
 const M := preload("res://scripts/mats.gd")
-const B574 := preload("res://scripts/level/berth574/berth574.gd")   # the Sky Berth's cradle and ramps up close (PC)
 const D545 := preload("res://scripts/level/dock545/dock545.gd")   # conveyors, doors, racks, pipes, towers and drones up close (PC)
 const Anim := preload("res://scripts/level/docks/anim.gd")
 const CH := 2.4        # container height (a double jump clears one)
 const Tone := preload("res://scripts/level/docks105/crate_tone.gd")   # docks105: warm containers muted so the bots read
 const CL := 6.0        # container length
 const CW := 2.5        # container width
+const B574 := preload("res://scripts/level/berth574/berth574.gd")   # the Sky Berth's cradle and ramps up close (PC)
 
 static var _mats := {}
 
