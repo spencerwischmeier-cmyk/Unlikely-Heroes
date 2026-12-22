@@ -4,6 +4,10 @@ extends Node
 ## its values (sliders: low and high) and then back. After each change: does the live state it drives move (applies
 ## live), after the way back is everything exactly as before (viewport, environment, sun, camera, buses, HUD, pad,
 ## frame cap, Game flags), how long the apply took, and a save -> reload round trip of all values.
+## The graphics rows change with the tree paused, as they do under the real settings menu, and the level runs on between rows:
+## the passes that switch shadows and fades by distance work all the time, and what they did used to count as "not restored" (t716).
+## Exits 1 if anything is not restored, has no live effect or is lost by the reload. `--set260-break` spoils two way-backs on
+## purpose (SHADOWS leaves one piece's shadow switched, BLOOM leaves the fog flipped): both must be reported.
 ## `--set260-at=<s>` waits that long first (default 25); `--set260-when=voice` waits for a voice line to be playing.
 const PCS := preload("res://scripts/pc_settings.gd")
 const Pad := preload("res://scripts/pad.gd")
@@ -74,7 +78,7 @@ func _snap() -> Dictionary:
 func _deep() -> Dictionary:
 	var d := { cast_on = 0, cast_off = 0, cast_only = 0, prox = 0, nearfade = 0, sorted = 0, aabb = 0.0, fade_self = 0 }
 	var seen := {}
-	var casts := {}
+	var casts := {}; var fades := {}
 	for g in get_tree().root.find_children("*", "GeometryInstance3D", true, false):
 		var gi := g as GeometryInstance3D
 		casts[gi.get_instance_id()] = gi.cast_shadow
@@ -82,7 +86,7 @@ func _deep() -> Dictionary:
 			GeometryInstance3D.SHADOW_CASTING_SETTING_ON: d.cast_on += 1
 			GeometryInstance3D.SHADOW_CASTING_SETTING_OFF: d.cast_off += 1
 			GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY: d.cast_only += 1
-		if gi.visibility_range_end_margin > 0.0 and gi.visibility_range_fade_mode == GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF: d.fade_self += 1
+		if gi.visibility_range_end_margin > 0.0 and gi.visibility_range_fade_mode == GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF: d.fade_self += 1; fades[gi.get_instance_id()] = true
 		if g is GPUParticles3D:
 			var p := g as GPUParticles3D
 			if p.draw_order == GPUParticles3D.DRAW_ORDER_VIEW_DEPTH: d.sorted += 1
@@ -94,7 +98,7 @@ func _deep() -> Dictionary:
 				if (m as BaseMaterial3D).proximity_fade_enabled: d.prox += 1
 				if (m as BaseMaterial3D).distance_fade_mode != BaseMaterial3D.DISTANCE_FADE_DISABLED: d.nearfade += 1
 	d.aabb = snappedf(d.aabb, 0.1)
-	d.casts = casts
+	d.casts = casts; d.fades = fades
 	return d
 
 ## pieces present in both walks whose cast flag differs (pieces made or freed meanwhile by the game don't count)
@@ -107,12 +111,29 @@ func _cast_changed(a: Dictionary, b: Dictionary) -> int:
 			if o: print("[set260]     cast flag %d->%d on %s" % [a.casts[id], b.casts[id], o.get_path()])
 	return n
 
+## the same for the fade at the draw distance (the batcher still joins pieces half a minute in: the joined ones are freed)
+func _fade_changed(a: Dictionary, b: Dictionary) -> int:
+	var n := 0
+	for id in a.casts:
+		if not b.casts.has(id) or a.fades.has(id) == b.fades.has(id): continue
+		n += 1
+		var o := instance_from_id(id) as Node
+		if o: print("[set260]     fade %s on %s" % ["lost" if a.fades.has(id) else "gained", o.get_path()])
+	return n
+
 func _diff(a: Dictionary, b: Dictionary) -> Array:
 	var out := []
 	for k in a:
 		if k == "cam_camfov": continue
 		if str(a[k]) != str(b.get(k)): out.append("%s %s->%s" % [k, a[k], b.get(k)])
 	return out
+
+## `--set260-break`: one thing left as the option's other value would leave it
+func _spoil(k: String) -> void:
+	if k == "bloom": Game.main.env.volumetric_fog_enabled = not Game.main.env.volumetric_fog_enabled; return
+	for g in L.find_children("*", "MeshInstance3D", true, false):
+		if (g as MeshInstance3D).cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON:
+			(g as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; return
 
 func _vals(k: String) -> Array:
 	if SLIDERS.has(k): return SLIDERS[k]
@@ -168,9 +189,12 @@ func _run() -> void:
 	var s0 := _snap()
 	var keys: Array = M.settings.keys()
 	var bad := 0; var dead := 0; var worst := 0.0
+	var spoil := OS.get_cmdline_user_args().has("--set260-break")
 	for k in keys:
 		if not DRIVES.has(k): print("[set260] %s: not in the probe's table" % k); continue
 		var gfx: bool = k == "gfx_preset" or PCS.PRESET_ROWS.has(k)
+		var held: bool = gfx and not get_tree().paused
+		if held: get_tree().paused = true; await _frames(2)
 		var deep0 := _deep() if gfx else {}
 		var orig = M.settings[k]
 		var moved := []
@@ -187,13 +211,18 @@ func _run() -> void:
 			if k == "fps_cap" or k == "vsync":
 				print("[set260]   %s=%s (%s): max_fps %d" % [k, v, M._opts(k)[int(v)], Engine.max_fps])
 		M._set_opt(k, orig)
+		if spoil and k in ["shadows", "bloom"]: _spoil(k)
 		await _frames(3)
+		var deep1 := _deep() if gfx else {}
+		if held and not get_tree().paused: print("[set260] %s: the game unpaused itself, its deep check may count the level's own work" % k)
+		if held: get_tree().paused = false; await _frames(10)      # area_mood.gd puts its reflections back when it runs again
 		var s2 := _snap()
 		var left := _diff(s0, s2)
 		if gfx:
-			var deep1 := _deep()
-			for dk in ["prox", "nearfade", "sorted", "fade_self"]:
+			for dk in ["prox", "nearfade", "sorted"]:
 				if deep0[dk] != deep1[dk]: left.append("deep %s %s->%s" % [dk, deep0[dk], deep1[dk]])
+			var fc := _fade_changed(deep0, deep1)
+			if fc > 0: left.append("deep fades changed on %d pieces" % fc)
 			var cc := _cast_changed(deep0, deep1)
 			if cc > 0: left.append("deep cast flags changed on %d pieces" % cc)
 			if k == "gfx_preset": print("[set260]   shadow253/vfx255 state: cast on/off/only %d/%d/%d, soft-fade mats %d, near-fade mats %d, depth-sorted %d, fade-self %d, sun blend_splits %s" % [deep1.cast_on, deep1.cast_off, deep1.cast_only, deep1.prox, deep1.nearfade, deep1.sorted, deep1.fade_self, s2.get("sun_blend")])
@@ -221,4 +250,4 @@ func _run() -> void:
 		var f := FileAccess.open(path, FileAccess.WRITE); f.store_buffer(keep); f.close()
 	else: DirAccess.remove_absolute(path)
 	print("[set260] ctx=%s TOTAL %d options, %d not restored, %d no live change, worst apply %.1f ms" % [ctx, keys.size(), bad, dead, worst])
-	get_tree().quit()
+	get_tree().quit(0 if bad == 0 and dead == 0 and mism.is_empty() else 1)
