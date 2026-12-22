@@ -17,9 +17,9 @@ GODOT="${GODOT:-godot}"
 echo "== copy the project"
 rm -rf "$SRC"; mkdir -p "$SRC"
 tar -C "$REPO/godot" --exclude=.godot --exclude=export --exclude=./audio/music/stems --exclude='*.import' --exclude=./models/citizens/looks --exclude=./models/citizens/gaits -cf - . | tar -C "$SRC" -xf -
-rm -f "$SRC/models/vesk_old.glb"
 # developer tools: phones would only carry them in memory (NO_STRIP_DEV=1 keeps them, to run a --*-test on a web build)
 [ -n "${NO_STRIP_DEV:-}" ] || python3 "$HERE/strip_dev.py" "$SRC"
+python3 "$HERE/drop_unused.py" "$SRC"   # files the game never loads (older heroes, first signs, replaced voice lines)
 
 echo "== shrink textures inside the models"
 (cd "$HERE" && [ -d node_modules ] || npm ci --silent)
