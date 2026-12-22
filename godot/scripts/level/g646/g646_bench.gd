@@ -23,6 +23,8 @@ func _run() -> void:
 	_box(w, Vector3(1.3, 1.3, 1.3), Vector3(1.6, 0.65, -2.2), Color(0.8, 0.45, 0.12), 0.4)     # crate
 	_box(w, Vector3(0.16, 4, 0.16), Vector3(4.1, 2.0, -2.0), Color(0.1, 0.1, 0.13))            # post
 	_box(w, Vector3(0.5, 1.7, 0.4), Vector3(-0.2, 0.85, 0.5), Color(0.75, 0.2, 0.15))          # someone standing in it
+	for y: float in [0.5, 1.0]: _box(w, Vector3(5, 0.06, 0.06), Vector3(5.0, y, -2.4), Color(0.6, 0.95, 0.9))      # a thin railing: its mirror image must not break into dots
+	for i in 4: _box(w, Vector3(0.07, 1.0, 0.07), Vector3(2.6 + 1.6 * i, 0.5, -2.4), Color(0.85, 0.85, 0.85))
 	var x: Node = X.new(); w.add_child(x); x.set_process(false)
 	var g: Node = G.new(); w.add_child(g)
 	var disc := CylinderMesh.new(); disc.top_radius = 1.0; disc.bottom_radius = 1.0; disc.height = 0.012; disc.radial_segments = 16

@@ -3,7 +3,7 @@
 uniform sampler2D pic646 : hint_screen_texture, filter_linear_mipmap, repeat_disable;
 uniform sampler2D dep646 : hint_depth_texture, filter_nearest, repeat_disable;
 uniform float mirror = 1.0;      // 0 with the player's "reflections" setting off
-const int STEPS646 = 20;
+const int STEPS646 = 32;
 const float FAR646 = 14.0;       // metres a ray is followed
 
 float hash646(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -28,13 +28,13 @@ float far646(vec2 uv, mat4 ip) {       // metres in front of the lens
 }
 vec2 at646(vec3 q, mat4 pr) { vec4 c = pr * vec4(q, 1.0); return c.xy / c.w * 0.5 + 0.5; }
 
-// rgb = the mirrored colour, a = how sure (0: nothing met, the sky stays)
-vec4 mirror646(vec3 p, vec3 n, vec2 px, mat4 pr, mat4 ip) {
+// rgb = the mirrored colour, a = how sure (0: nothing met, the sky stays). A step can jump over anything thinner than itself, which
+// drew railings as loose dots: so a thing counts only if the ray stays behind it for a whole step, and thin ones fade out evenly.
+vec4 mirror646(vec3 p, vec3 n, mat4 pr, mat4 ip) {
 	vec3 r = reflect(normalize(p), n);
-	float j = fract(52.9829189 * fract(dot(px, vec2(0.06711056, 0.00583715))));
-	float t0 = 0.0; float t1 = 0.0; bool front = true; bool hit = false; vec2 uv = vec2(0.0);
+	float t0 = 0.0; float t1 = 0.0; bool front = true; bool hit = false; vec2 uv = vec2(0.0); float sure = 0.0;
 	for (int i = 0; i < STEPS646 && !hit; i++) {
-		float k = (float(i) + 0.4 + 0.6 * j) / float(STEPS646);
+		float k = (float(i) + 1.0) / float(STEPS646);
 		float t = 0.02 + FAR646 * k * k;
 		vec3 q = p + r * t;
 		if (q.z > -0.05) return vec4(0.0);
@@ -49,6 +49,14 @@ vec4 mirror646(vec3 p, vec3 n, vec2 px, mat4 pr, mat4 ip) {
 			}
 			q = p + r * t1; uv = at646(q, pr);
 			hit = abs(-q.z - far646(uv, ip)) < 0.12 + 0.04 * t1;      // no: it only passed behind a nearer thing, go on
+			if (hit) {
+				float dt = 2.2 * FAR646 * k / float(STEPS646);
+				for (int b = 0; b < 4; b++) {
+					vec3 w = p + r * (t1 + dt * (1.0 + 0.25 * float(b)));
+					sure += w.z > -0.05 || -w.z > far646(at646(w, pr), ip) ? 0.25 : 0.0;
+				}
+				hit = sure > 0.0;
+			}
 		}
 		front = !behind;
 		t0 = t;
@@ -59,5 +67,5 @@ vec4 mirror646(vec3 p, vec3 n, vec2 px, mat4 pr, mat4 ip) {
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 	c = pow(max(c, vec3(0.0)), vec3(2.2));
 #endif
-	return vec4(min(c, vec3(4.0)), e.x * e.y * (1.0 - smoothstep(FAR646 * 0.6, FAR646, t1)));
+	return vec4(min(c, vec3(4.0)), sure * e.x * e.y * (1.0 - smoothstep(FAR646 * 0.6, FAR646, t1)));
 }

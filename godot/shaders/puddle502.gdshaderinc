@@ -55,7 +55,7 @@ void fragment() {
 	vec2 wv = ripple646(wp, fwidth(wp.x) + fwidth(wp.y)) * deep;
 	vec3 mn = normalize((VIEW_MATRIX * vec4(-wv.x, 1.0, -wv.y, 0.0)).xyz);
 	NORMAL = mn;
-	vec4 m = mirror > 0.0 && water > 0.0 ? mirror646(VERTEX, mn, FRAGCOORD.xy, PROJECTION_MATRIX, INV_PROJECTION_MATRIX) * vec4(vec3(1.0), mirror) : vec4(0.0);
+	vec4 m = mirror > 0.0 && water > 0.0 ? mirror646(VERTEX, mn, PROJECTION_MATRIX, INV_PROJECTION_MATRIX) * vec4(vec3(1.0), mirror) : vec4(0.0);
 	float share = m.a * water;
 	SPECULAR *= 1.0 - share;                // what stands there covers the sky and the sun
 	EMISSION = m.rgb * share * mix(0.16, 1.0, min(fr * 1.5, 1.0)) / max(ALPHA, 0.2);      // 0.16 = what SPECULAR 1 gives the sky straight down
