@@ -142,23 +142,7 @@ func _copy(s: StandardMaterial3D, set_: String, line: ShaderMaterial) -> ShaderM
 	if _mats.has(key): return _mats[key]
 	var why := odd(s)
 	if why != "": skipped[set_ + ": " + why] = int(skipped.get(set_ + ": " + why, 0)) + 1; _mats[key] = null; return null
-	var fade := s.distance_fade_mode == BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
-	var d := PackedStringArray()
-	if s.vertex_color_use_as_albedo: d.append("VCOL")
-	if s.uv1_triplanar: d.append("TRI")
-	if fade: d.append("FADE")
-	if s.cull_mode == BaseMaterial3D.CULL_DISABLED: d.append("TWO")
-	if line: d.append("THIN")
-	var m := ShaderMaterial.new(); m.shader = _shader(" ".join(d)); m.render_priority = s.render_priority
-	m.set_shader_parameter("albedo", s.albedo_color); m.set_shader_parameter("vcol_srgb", 1.0 if s.vertex_color_is_srgb else 0.0)
-	m.set_shader_parameter("rough", s.roughness); m.set_shader_parameter("metal", s.metallic); m.set_shader_parameter("spec", s.metallic_specular)
-	if s.albedo_texture: m.set_shader_parameter("tex_a", s.albedo_texture)
-	if s.roughness_texture: m.set_shader_parameter("tex_r", s.roughness_texture); m.set_shader_parameter("ch_r", channel(s.roughness_texture_channel))
-	if s.metallic_texture: m.set_shader_parameter("tex_m", s.metallic_texture); m.set_shader_parameter("ch_m", channel(s.metallic_texture_channel))
-	if s.normal_enabled and s.normal_texture: m.set_shader_parameter("tex_n", s.normal_texture); m.set_shader_parameter("nrm", s.normal_scale)
-	m.set_shader_parameter("uv_scale", s.uv1_scale); m.set_shader_parameter("uv_off", s.uv1_offset); m.set_shader_parameter("tri_sharp", s.uv1_triplanar_sharpness)
-	if fade: m.set_shader_parameter("p222_fade", Vector2(s.distance_fade_max_distance, s.distance_fade_min_distance))
-	if line: for u: String in ["size", "mid"]: m.set_shader_parameter(u, line.get_shader_parameter(u))
+	var m := plain(s, line)
 	var l: Array = SETS[set_].look
 	m.set_shader_parameter("detail", _tex[l[0]])
 	var i := 1
@@ -166,13 +150,40 @@ func _copy(s: StandardMaterial3D, set_: String, line: ShaderMaterial) -> ShaderM
 	_mats[key] = m
 	return m
 
+## the material's own look in the crisp shader, with no fine layer yet; a pixel wide if `line` is given (its size and mid)
+func plain(s: StandardMaterial3D, line: ShaderMaterial) -> ShaderMaterial:
+	var fade := s.distance_fade_mode == BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
+	var d := PackedStringArray()
+	if s.vertex_color_use_as_albedo: d.append("VCOL")
+	if s.uv1_triplanar: d.append("TRI" if s.uv1_world_triplanar else "TRI OBJ")
+	if fade: d.append("FADE")
+	if s.cull_mode == BaseMaterial3D.CULL_DISABLED: d.append("TWO")
+	if s.detail_enabled: d.append("DET")
+	if line: d.append("THIN")
+	var m := ShaderMaterial.new(); m.shader = _shader(" ".join(d)); m.render_priority = s.render_priority
+	for u: String in ["d_shade", "d_bump", "d_gloss", "d_sharp"]: m.set_shader_parameter(u, 0.0)
+	m.set_shader_parameter("albedo", s.albedo_color); m.set_shader_parameter("vcol_srgb", 1.0 if s.vertex_color_is_srgb else 0.0)
+	m.set_shader_parameter("rough", s.roughness); m.set_shader_parameter("metal", s.metallic); m.set_shader_parameter("spec", s.metallic_specular)
+	if s.albedo_texture: m.set_shader_parameter("tex_a", s.albedo_texture)
+	if s.roughness_texture: m.set_shader_parameter("tex_r", s.roughness_texture); m.set_shader_parameter("ch_r", channel(s.roughness_texture_channel))
+	if s.metallic_texture: m.set_shader_parameter("tex_m", s.metallic_texture); m.set_shader_parameter("ch_m", channel(s.metallic_texture_channel))
+	if s.normal_enabled and s.normal_texture: m.set_shader_parameter("tex_n", s.normal_texture); m.set_shader_parameter("nrm", s.normal_scale)
+	if s.detail_enabled:                    # (an opaque detail layer's normal map takes the place of the material's own)
+		m.set_shader_parameter("tex_d", s.detail_albedo)
+		if s.detail_normal: m.set_shader_parameter("tex_n", s.detail_normal)
+	m.set_shader_parameter("uv_scale", s.uv1_scale); m.set_shader_parameter("uv_off", s.uv1_offset); m.set_shader_parameter("tri_sharp", s.uv1_triplanar_sharpness)
+	if fade: m.set_shader_parameter("p222_fade", Vector2(s.distance_fade_max_distance, s.distance_fade_min_distance))
+	if line: for u: String in ["size", "mid"]: m.set_shader_parameter(u, line.get_shader_parameter(u))
+	return m
+
 ## something the crisp shader doesn't draw ("" = nothing)
 static func odd(s: StandardMaterial3D) -> String:
 	if s.emission_enabled: return "glows"
 	if s.cull_mode == BaseMaterial3D.CULL_FRONT: return "inside out"
 	if s.uv1_triplanar and not s.uv1_world_triplanar: return "object triplanar"
+	if s.detail_enabled: return "detail layer"
 	if s.rim_enabled or s.clearcoat_enabled or s.backlight_enabled or s.anisotropy_enabled or s.subsurf_scatter_enabled or s.refraction_enabled: return "special light"
-	if s.ao_enabled or s.heightmap_enabled or s.detail_enabled or s.grow or s.next_pass != null or s.stencil_mode != BaseMaterial3D.STENCIL_MODE_DISABLED: return "extra layer"
+	if s.ao_enabled or s.heightmap_enabled or s.grow or s.next_pass != null or s.stencil_mode != BaseMaterial3D.STENCIL_MODE_DISABLED: return "extra layer"
 	if s.billboard_mode != BaseMaterial3D.BILLBOARD_DISABLED or s.fixed_size: return "billboard"
 	if s.distance_fade_mode != BaseMaterial3D.DISTANCE_FADE_DISABLED and s.distance_fade_mode != BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER: return "own fade"
 	return ""

@@ -3,13 +3,17 @@
 //   - an unsharp pass on the piece's own texture (edges already in it read crisper when it is magnified)
 //   - two scales of a shared fine texture (r = shade, g b = slope, a = gloss; all average to "no change"), laid on by
 //     object position in metres, so it can't stretch and stays put on moving pieces
-// img496.gd puts a variant's #defines in front: TRI (world triplanar base), TWO (two-sided), FADE (pop222's distance
+// img496.gd puts a variant's #defines in front: TRI (world triplanar base), OBJ (with TRI: in object space), DET (wall90's
+// grime layer over the albedo; both for img497's railings), TWO (two-sided), FADE (pop222's distance
 // dither), VCOL (vertex colour), THIN (img495's one-pixel minimum width).
 uniform vec4 albedo : source_color = vec4(1.0);
 uniform sampler2D tex_a : source_color, filter_linear_mipmap_anisotropic, repeat_enable, hint_default_white;
 uniform sampler2D tex_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D tex_r : filter_linear_mipmap_anisotropic, repeat_enable, hint_default_white;
 uniform sampler2D tex_m : filter_linear_mipmap_anisotropic, repeat_enable, hint_default_white;
+#ifdef DET
+uniform sampler2D tex_d : source_color, filter_linear_mipmap_anisotropic, repeat_enable, hint_default_white;
+#endif
 uniform vec4 ch_r = vec4(0.0, 1.0, 0.0, 0.0);
 uniform vec4 ch_m = vec4(0.0, 0.0, 1.0, 0.0);
 uniform float rough = 1.0;
@@ -47,12 +51,19 @@ void vertex() {
 	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	cam_d = length(w - MAIN_CAM_INV_VIEW_MATRIX[3].xyz);
 #ifdef TRI
+#ifdef OBJ
+	mat3 to_obj = mat3(1.0);
+	vec3 n = NORMAL;
+	tpos = (VERTEX * uv_scale + uv_off) * vec3(1.0, -1.0, 1.0);
+#else
+	mat3 to_obj = inverse(MODEL_NORMAL_MATRIX);
 	vec3 n = normalize(MODEL_NORMAL_MATRIX * NORMAL);
 	tpos = (w * uv_scale + uv_off) * vec3(1.0, -1.0, 1.0);
+#endif
 	tpow = pow(abs(n), vec3(tri_sharp)); tpow /= dot(tpow, vec3(1.0));
-	// the same frame BaseMaterial3D gives a world triplanar normal map
-	TANGENT = inverse(MODEL_NORMAL_MATRIX) * normalize(vec3(0.0, 0.0, -1.0) * abs(n.x) + vec3(1.0, 0.0, 0.0) * (abs(n.y) + abs(n.z)));
-	BINORMAL = inverse(MODEL_NORMAL_MATRIX) * normalize(vec3(0.0, 1.0, 0.0) * (abs(n.x) + abs(n.z)) + vec3(0.0, 0.0, -1.0) * abs(n.y));
+	// the same frame BaseMaterial3D gives a triplanar normal map
+	TANGENT = to_obj * normalize(vec3(0.0, 0.0, -1.0) * abs(n.x) + vec3(1.0, 0.0, 0.0) * (abs(n.y) + abs(n.z)));
+	BINORMAL = to_obj * normalize(vec3(0.0, 1.0, 0.0) * (abs(n.x) + abs(n.z)) + vec3(0.0, 0.0, -1.0) * abs(n.y));
 #else
 	UV = UV * uv_scale.xy + uv_off.xy;
 #endif
@@ -87,9 +98,12 @@ void fragment() {
 	vec3 c = base_tex(tex_a, UV, 0.0).rgb;
 	if (near > 0.0) c = clamp(c + (c - base_tex(tex_a, UV, 1.5).rgb) * d_sharp * near, c * 0.5, c * 1.6 + 0.02);
 	c *= albedo.rgb;
+#ifdef DET
+	c *= base_tex(tex_d, UV, 0.0).rgb;
+#endif
 #ifdef VCOL
 	vec3 v = COLOR.rgb;
-	v = mix(v, mix(pow((v + vec3(0.055)) * (1.0 / 1.055), vec3(2.4)), v * (1.0 / 12.92), lessThan(v, vec3(0.04045))), vcol_srgb);
+	if (!OUTPUT_IS_SRGB) v = mix(v, mix(pow((v + vec3(0.055)) * (1.0 / 1.055), vec3(2.4)), v * (1.0 / 12.92), lessThan(v, vec3(0.04045))), vcol_srgb);
 	c *= v;
 #endif
 	float r = dot(base_tex(tex_r, UV, 0.0), ch_r) * rough;

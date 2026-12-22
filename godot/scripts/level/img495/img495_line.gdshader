@@ -32,7 +32,7 @@ void fragment() {
 		if (fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715)))) > f) discard;
 	}
 	vec3 c = COLOR.rgb;
-	c = mix(c, mix(pow((c + vec3(0.055)) * (1.0 / 1.055), vec3(2.4)), c * (1.0 / 12.92), lessThan(c, vec3(0.04045))), vcol_srgb);
+	if (!OUTPUT_IS_SRGB) c = mix(c, mix(pow((c + vec3(0.055)) * (1.0 / 1.055), vec3(2.4)), c * (1.0 / 12.92), lessThan(c, vec3(0.04045))), vcol_srgb);
 	ALBEDO = albedo.rgb * mix(vec3(1.0), c, vcol);
 	ROUGHNESS = rough; METALLIC = metal; SPECULAR = spec;
 }
