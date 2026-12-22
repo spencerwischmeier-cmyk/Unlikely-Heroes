@@ -13,7 +13,9 @@ def score(fr, empty):      # both in % of the thing's contrast against the wall
     B = np.median([e[1] for e in empty], 0); d = [nd.uniform_filter(np.abs(a[1] - B).mean(2), 2) for a in fr]
     M = [nd.maximum_filter(x > 8, 3) for x in d]; g = []; r = []; e = []; f = []; still = np.median([a[0] for a in empty], 0)
     for t in range(6, len(fr)):
-        now = M[t]; trail = np.any(M[t - 6:t], 0) & ~nd.maximum_filter(now, 3); c = d[t][now].mean()
+        now = M[t]
+        if now.sum() < 10: continue      # (it has left the picture)
+        trail = np.any(M[t - 6:t], 0) & ~nd.maximum_filter(now, 3); c = d[t][now].mean()
         # what is left of the thing where it was a moment ago: the change from the bare wall's own picture
         if trail.sum() > 10:
             col = np.median(fr[t][1][d[t] > 0.6 * d[t].max()], 0); w = (col - still)[trail]; r.append(((fr[t][0] - still)[trail] * w).sum() / (w * w).sum())
