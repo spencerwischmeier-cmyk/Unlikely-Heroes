@@ -13,6 +13,8 @@ extends Node
 ## step off first, the clock keeps its digits still, and the cards grow with LARGE text once a11y497 is in the build.
 ## roam498 (`--no-roam498`): on a phone the cards are drawn up to 1.4 times bigger (their small print was 7 points high), and every pad
 ## and ring shares its few meshes (each run built its own).
+## roam499 (`--no-roam499`): with everything found, the objective and the Ping lead to a run he hasn't tried yet; once all five are run (said
+## once, with a card) they lead on to the next one to beat, never back to the pad he just used, and the objective takes a new best time.
 ## Hooks: roam495.gd (objective, ping_target, rows, _busy_job), yard_life.gd, liberation.gd. Looks, sounds and card style come from side_jobs.gd.
 ## `--roam496-log` prints runs. Probe: `--roam496-probe[=out]` (roam496_probe.gd).
 const HD := preload("res://scripts/ui/hud_draw.gd")
@@ -44,10 +46,15 @@ const RUNS := [
 		gates = [Vector3(-17.5, 0, -103.5), Vector3(-33.5, 0, -105.5), Vector3(-49.5, 0, -115.5), Vector3(-45.5, 0, -129.0), Vector3(-31.5, 0, -133.5), Vector3(-7.5, 0, -137.5), Vector3(10.5, 0, -130.5)] },
 ]
 
+const ALL_KEY := "hint:city_runs_all"
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-roam496")
 static var ON497: bool = not OS.get_cmdline_user_args().has("--no-roam497")
 static var ON498: bool = not OS.get_cmdline_user_args().has("--no-roam498")
+static var ON499: bool = not OS.get_cmdline_user_args().has("--no-roam499")
 static var inst: Node = null
+var _ran: Array = []           # roam499: names of what he ran since the launch, the latest last
+var _bests := {}               # name -> best at the last look
+var _after_t := 0.0
 var _dpr := 1.0                # phone: canvas pixels per screen point
 var _shapes := {}              # roam498: mesh by name, shared
 var A497: Script = load(A497_PATH) if ON497 and ResourceLoader.exists(A497_PATH) else null     # LARGE text's sizes (null: this build hasn't got them)
@@ -116,12 +123,32 @@ static func replays() -> Array:
 			best = float(Jobs.record(j.id).get("best", 0.0)), courier = j.id == "courier" })
 	return out
 
+## the City Runs never finished yet
+static func _untried() -> Array:
+	return replays().slice(0, RUNS.size()).filter(func(r): return r.best <= 0.0)
+
+## when he ran it: its place in _ran (-1: not since the launch)
+static func _last(r: Dictionary) -> int:
+	return inst._ran.find(r.name)
+
+static func _nearest(items: Array, from: Vector3) -> Dictionary:
+	var out := {}; var bd := INF
+	for r in items:
+		var d := (r.pos as Vector3).distance_to(from)
+		if d < bd: bd = d; out = r
+	return out
+
 ## the objective with everything found, in area i ("" = keep roam495's)
 static func objective(i: int, area: String) -> String:
-	if not on() or i < 0: return ""
+	if not on() and not (ON499 and ON and inst != null and i < 0): return ""       # (a Continue asks a moment before the pads are up)
+	var todo := _untried() if ON499 else []
+	if i < 0: return "" if not ON499 else ("All City Runs done. Beat your best times" if todo.is_empty() else "%d City Run%s left to try" % [todo.size(), "" if todo.size() == 1 else "s"])
 	var here := replays().filter(func(r): return r.area == i)
+	if not todo.is_empty() and not here.any(func(r): return r.best <= 0.0):
+		var nx := _nearest(todo, Game.player.global_position)
+		return "%d City Run%s left. Next: %s" % [todo.size(), "" if todo.size() == 1 else "s", nx.name]
 	if here.is_empty(): return ""
-	here.sort_custom(func(a, b): return a.best < b.best)       # one never run comes first
+	here.sort_custom(func(a, b): return a.best < b.best if not ON499 or a.best <= 0.0 or b.best <= 0.0 or _last(a) == _last(b) else _last(a) < _last(b))       # one never run comes first
 	var r: Dictionary = here[0]
 	if r.get("courier", false): return "%s: rematch the courier" % area
 	return "%s: %s" % [area, "try the %s" % r.name if r.best <= 0.0 else "beat %s, %s" % [Jobs.fmt_time(r.best), r.name]]
@@ -129,6 +156,13 @@ static func objective(i: int, area: String) -> String:
 ## a Ping's trail with everything found: the nearest thing to run again (null: it is pinned already)
 static func ping_target(from: Vector3) -> Variant:
 	if not on(): return null
+	if ON499:
+		if running(): return null       # its own arrow shows the way
+		var pool := _untried()
+		if pool.is_empty(): pool = replays().filter(func(r): return _last(r) < 0)
+		if pool.is_empty(): pool = replays().filter(func(r): return _last(r) < inst._ran.size() - 1)
+		var nx := _nearest(pool, from)
+		return nx.pos if not nx.is_empty() and (nx.pos as Vector3).distance_to(from) > 30.0 else null
 	var best = null; var bd := INF
 	for r in replays():
 		var d: float = (r.pos as Vector3).distance_to(from)
@@ -140,8 +174,11 @@ static func rows() -> Array:
 	if not on(): return []
 	var from: Vector3 = Game.player.global_position if is_instance_valid(Game.player) else Vector3.ZERO
 	var done := 0; var bd := INF; var near: Dictionary = RUNS[0]
+	var skip := ON499 and not _untried().is_empty()       # the nearest one still to try
 	for r in RUNS:
-		if float(record(r.id).get("best", 0.0)) > 0.0: done += 1
+		if float(record(r.id).get("best", 0.0)) > 0.0:
+			done += 1
+			if skip: continue
 		var d: float = (r.pad as Vector3).distance_to(from)
 		if d < bd: bd = d; near = r
 	var b := float(record(near.id).get("best", 0.0))
@@ -175,6 +212,9 @@ func _physics_process(dt: float) -> void:
 		return
 	if Game.player == null or not is_instance_valid(J): return
 	card.t = maxf(float(card.get("t", 0.0)) - dt, 0.0)
+	if ON499:
+		_after_t -= dt
+		if _after_t <= 0.0: _after_t = 0.5; _after()
 	_split[2] = maxf(_split[2] - dt, 0.0)
 	var pp: Vector3 = Game.player.global_position
 	for id in pads:
@@ -319,8 +359,30 @@ func _off(why: String) -> void:
 	card = { title = "TRY AGAIN", sub = why, col = RED, t = CARD_T }
 	Snd.play(Snd.alt("job_fail", "shop_deny"), -3, 0.0, 0.0)
 
+func _ran_it(n: String) -> void:
+	_ran.erase(n); _ran.append(n)
+
+## once a result card is gone: the fifth run is said once, and with everything found the objective names the new time or the next run
+func _after() -> void:
+	if not run.is_empty() or card.t > 0.0 or not J.run.is_empty() or Game.input_locked: return
+	var now := {}; var news := false
+	for r in replays():
+		now[r.name] = r.best
+		if _bests.has(r.name) and _bests[r.name] != r.best:
+			news = true
+			if not r.name in _ran: _ran_it(r.name)      # a side job: only its record says so
+	_bests = now
+	if not news: return
+	if _untried().is_empty() and not Game.data.collected.get(ALL_KEY, false):
+		Game.data.collected[ALL_KEY] = true
+		Game.hud.toast("ALL CITY RUNS DONE", "Every pad keeps your best time. Come back and beat it.", GREEN, 5.0, "flag")
+		Game.save()
+	var r5: Node = load("res://scripts/level/roam495/roam495.gd").inst
+	if r5 != null and r5.free: r5.refresh_objective()
+
 func _finish() -> void:
 	var id: String = run.id
+	_ran_it(_nice(def(id).name))
 	var secs := snappedf(run.t, 0.01)
 	var was := float(record(id).get("best", 0.0))
 	var better := was <= 0.0 or secs < was

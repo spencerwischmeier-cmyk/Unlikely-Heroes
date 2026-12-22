@@ -279,6 +279,11 @@ func _say_objective(items: Array, i: int) -> void:
 	_log("objective: " + tx)
 	Game.objective_set.emit("free_roam", tx)
 
+## roam499: a run or a time job was just beaten. Only matters once nothing is left to find
+func refresh_objective() -> void:
+	var items := left()
+	if items.is_empty() and Game.data.collected.get(DONE_KEY, false): _say_objective(items, _area)
+
 func _found(items: Array) -> void:
 	for i in _area_left:
 		var n := in_area(items, i).size()
