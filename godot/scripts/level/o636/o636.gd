@@ -89,6 +89,7 @@ class Piece:
 	var round: AABB                # and that box in the level
 	func _init(c: Node, m: Mesh, at: Transform3D) -> void:
 		xf = at; mesh = m; tris = c._tri(m); inv = at.affine_inverse()
+		if m == null: return                # (f667: the batcher took this piece's drawing; no tris, so no ray hits it)
 		box = m.get_aabb(); box = box.grow(maxf(0.02, box.get_longest_axis_size() * 0.01))
 		round = (at * box).grow(0.01)
 
