@@ -44,10 +44,17 @@ static func rigging(c: Vector3, parts: Array, wheels: Array, S, steel: Callable)
 	S.meshes["junction"] = _keep("junction", _junction); S.mats["junction"] = steel.call("dark", false)
 	for i in S.xfs["junction"].size():
 		var at: Vector3 = S.xfs["junction"][i].origin; S.xfs["junction"][i] = Transform3D(Basis(Vector3.UP, 0.0 if at.x > c.x else PI), at)
-	S.meshes["bulb"] = _keep("bulb", _bulb); S.meshes["cable"] = _keep("cable", _cable)
-	for i in S.xfs["cable"].size():      # the round cable runs along Y: turn each piece so its long side does
-		var tf: Transform3D = S.xfs["cable"][i]; var b := tf.basis
-		if b.z.length() > b.y.length(): S.xfs["cable"][i] = Transform3D(Basis(b.x, b.z, -b.y), tf.origin)
+	S.meshes["bulb"] = bulb(); round_cables(S)
+
+static func bulb() -> Mesh: return _keep("bulb", _bulb)
+static func cable() -> Mesh: return _keep("cable", _cable)
+static func round_cables(S) -> void: S.meshes["cable"] = cable(); along(S, "cable")
+
+## The round cable runs along Y: turns each piece so its long side does.
+static func along(S, key: String) -> void:
+	for i in S.xfs[key].size():
+		var tf: Transform3D = S.xfs[key][i]; var b := tf.basis
+		if b.z.length() > b.y.length(): S.xfs[key][i] = Transform3D(Basis(b.x, b.z, -b.y), tf.origin)
 
 static func _keep(key: String, make: Callable) -> Mesh: return T550._keep("554" + key, make)
 
