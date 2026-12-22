@@ -44,7 +44,7 @@ static func is_off() -> bool:
 	return OS.get_cmdline_user_args().has("--no-fixit-fund") or Upg.is_off()
 
 static func price(id: String) -> int:
-	var p: float = ITEMS[id].price * Upg.PRICE_MULT[clampi(Game.difficulty, 0, 2)]
+	var p: float = preload("res://scripts/level/econ495/econ495.gd").gift(id, ITEMS[id].price) * Upg.PRICE_MULT[clampi(Game.difficulty, 0, 2)]
 	return int(round(p / 10.0)) * 10
 
 ## listed in a kiosk right now (owned ones stay listed)

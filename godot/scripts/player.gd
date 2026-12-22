@@ -1,5 +1,6 @@
 extends CharacterBody3D
 const VI441 := preload("res://scripts/level/vidle441/vidle441.gd")
+const S497 := preload("res://scripts/level/sound497/sound497.gd")   # sound497 (`--no-sound497`)
 const VH448 := preload("res://scripts/level/vhit448/vhit448.gd")
 const WrenchKit := preload("res://scripts/player/wrench_kit.gd")
 const M330 := preload("res://scripts/level/melee330/melee330.gd")   # melee330 (`--no-melee330`)
@@ -21,6 +22,8 @@ const S463 := preload("res://scripts/level/swing463/swing463.gd")   # swing463 (
 const H81 := preload("res://scripts/hook81.gd")   # hook81 (`--no-hook81`): forgiving hook / zipline landings
 const A35 := preload("res://scripts/audio35.gd")   # audio35 (`--no-audio35`)
 const W138 := preload("res://scripts/level/weapon138/weapon138.gd")   # weapon138 (`--no-weapon138`): gun spring layer
+var m495 := preload("res://scripts/level/move495/move495.gd").new()   # move495 (`--no-move495`): feet grip the ground, stride matches the speed
+var m496 := preload("res://scripts/level/move496/move496.gd").new()   # move496 (`--no-move496`): hands on ledges and walls, no jerk on a step-up
 const GRAV := 28.0
 const RUN := 8.4
 const JUMP := 9.4
@@ -256,6 +259,8 @@ func _ready() -> void:
 		a55 = preload("res://scripts/player/anim55.gd").new()
 		a55.setup(self)
 	v130 = preload("res://scripts/player/vesk130.gd").new(); v130.setup(self)
+	m495.setup(self)
+	m496.setup(self)
 	for b in ["RightArm", "RightForeArm", "RightHand"]: arm_bones.append(maxi(skel.find_bone("mixamorig_" + b), skel.find_bone("mixamorig:" + b)))
 	for sx in [-1, 1]:
 		var l := OmniLight3D.new(); l.light_color = Color(0.3, 0.9, 1); l.light_energy = 0.0; l.omni_range = 2.5
@@ -377,7 +382,7 @@ func _physics_process(dt: float) -> void:
 		var released := _step_swing(dt, jp)
 		jumps = 1; jump_cut = true; grounded = false
 		if released:
-			long_jump = true; Snd.play("double_jump", -3); H81.begin(self); S232.released(self)
+			long_jump = true; Snd.play("double_jump", -3); S497.unhook(); H81.begin(self); S232.released(self)
 		else:
 			_post(dt); return
 
@@ -393,7 +398,7 @@ func _physics_process(dt: float) -> void:
 			velocity.y = maxf(velocity.y, 0.0) + JUMP; jumps = 1; jump_cut = true; long_jump = false
 			J436.rail_jump(self)   # jet436: this jump puffs the jets even off a climbing rail
 			carry_t = 0.0 if _no_flow else 0.7
-			Snd.play("jump", -4)
+			Snd.play("jump", -4); S497.rail_off(true)
 			if not _no_rail_tricks: _rail_trick(wish)
 		else:
 			# dash on a rail: a burst of speed (it eases back to the rail's normal top speed)
@@ -417,7 +422,7 @@ func _physics_process(dt: float) -> void:
 		dash_buf = 0.0
 		var dir := wish.normalized() if wish.length() > 0.8 else Vector3(sin(face_yaw), 0, cos(face_yaw))
 		velocity.x = dir.x * 18.0; velocity.z = dir.z * 18.0
-		dash_t = 0.16; dash_cd = dash_cool; since_dash = 0.0; Snd.play("dash", -3)
+		dash_t = 0.16; dash_cd = dash_cool; since_dash = 0.0; Snd.play("dash", -3); S497.dash(self)
 		_swing_cancel()
 		if combat: combat.invuln = maxf(combat.invuln, 0.25)   # a dash slips through shots and blasts
 
@@ -547,6 +552,7 @@ func _physics_process(dt: float) -> void:
 				var imp := clampf(-vy_before / 20.0, 0.4, 1.0)
 				FX.dust(global_position, int(5 + imp * 7), 0.7 + imp * 0.6)
 			if vy_before < -3.0: Snd.play("land", lerpf(-10.0, 0.0, clampf(-vy_before / 20.0, 0, 1)))
+			elif coyote < -0.3: S497.touch()   # sound497: down out of a glide
 			long_jump = false
 		jumps = 0; coyote = 0.12 if _no_flow else 0.15
 		carry_t = 0.0
@@ -641,7 +647,7 @@ func _rail_trick(wish: Vector3) -> void:
 
 func _slide_start() -> void:
 	sliding = true; _set_low(true); slide_rel = 0.0
-	Snd.play("land", -8, 0.1)
+	if not S497.slide(): Snd.play("land", -8, 0.1)
 	_hint("slide", "SLIDE", "Hold %s after a dash to slide: under gaps, faster down ramps. Press %s mid-slide to jump out with the speed." % [_btn("dash"), _btn("jump")])
 
 ## Sliding: little friction, gravity pulls him faster down a slope, the stick steers gently. Lets go when
@@ -731,7 +737,7 @@ func _ledge_assist(wish: Vector3) -> void:
 	if OS.get_cmdline_user_args().has("--trace"): print("   LEDGE h=%.2f at %s vy=%.2f jumps=%d" % [h, global_position, velocity.y, jumps])
 	velocity.y = sqrt(2.0 * GRAV * (h + 0.3 + x252)); jump_cut = true; long_jump = false
 	land_t = 0.25
-	Snd.play("land", -10)
+	if not S497.ledge(hit.position): Snd.play("land", -10)
 
 var _no_slam := OS.get_cmdline_user_args().has("--no-slam")
 
@@ -848,10 +854,11 @@ func _step_up(hv: Vector3) -> void:
 	if col.get_normal().y < 0.5: return
 	var rise := STEP_MAX - col.get_travel().length()
 	if rise < 0.04: return
+	var at496 := global_position; m496.steps += 1
 	global_position = t2.origin + col.get_travel()
 	velocity.x = hv.x * 0.97; velocity.z = hv.z * 0.97
 	if velocity.y < 0.0: velocity.y = 0.0
-	if not _no_snap_smooth: vis_off = (vis_off - Vector3(0, rise, 0) - dir * 0.2).limit_length(1.6)
+	if not _no_snap_smooth: vis_off = (vis_off - (m496.stepped(at496, hv, get_physics_process_delta_time()) if m496.ON else Vector3(0, rise, 0) + dir * 0.2)).limit_length(1.6)   # move496: hide the move he made, no more
 	grounded = true
 	if OS.get_cmdline_user_args().has("--trace"): print("   STEP UP %.2f m at %s" % [rise, global_position])
 
@@ -923,7 +930,8 @@ func _try_vault(hv: Vector3, wish: Vector3) -> bool:
 	if apol: apol.stretch = 1.0
 	var plant := global_position + dir * 0.5 + Vector3(0, _vs_top + 0.02, 0)
 	if not _no_move_fx: FX.sparks(plant, Color(1, 0.8, 0.4), 6, 3.0)
-	Snd.play("melee_swing", -7, 0.1, 0.0); Snd.play("step_metal", -6, 0.1)
+	Snd.play("melee_swing", -7, 0.1, 0.0)
+	if not S497.vault(plant): Snd.play("step_metal", -6, 0.1)
 	_vault_hint()
 	if OS.get_cmdline_user_args().has("--trace"): print("   VAULT top=%.2f over %.1f m at %s" % [_vs_top, dist, global_position])
 	return true
@@ -965,6 +973,7 @@ func respawn() -> void:
 	Game.player_respawned.emit(respawn_pos)
 
 func _muzzle() -> Vector3:
+	if m496.gun_moved: return m496.gun_at   # move496: a gun tipped up at a wall does not move the shot
 	var wm: Node3D = weapon_models.get(held_weapon)
 	if wm and wm.visible:
 		var mz: Node3D = wm.get_meta("muzzle")
@@ -1117,6 +1126,7 @@ func _step_rail(dt: float) -> void:
 		if not _no_snap_smooth:
 			var off := before - global_position
 			off -= tan * off.dot(tan)
+			off += preload("res://scripts/level/grind495/grind495.gd").snap(self, before - global_position, tan, dt)   # grind495: caught short of the start, ease the skip forward too
 			vis_off = (vis_off + off).limit_length(1.6)
 	velocity = tan * rail_dir * rail_speed
 	grounded = true; jumps = 0; coyote = preload("res://scripts/level/jump333/jump333.gd").rail_coyote()   # jump333: 0.15 like the ground
@@ -1124,10 +1134,12 @@ func _step_rail(dt: float) -> void:
 		# camera polish: you can look around on a rail; it swings back behind the ride after a short idle
 		var idle_k: float = clampf((cam.look_idle - 0.5) / 0.8, 0.0, 1.0) if cam.get("polish") else 1.0
 		cam.yaw += angle_difference(cam.yaw, atan2(velocity.x, velocity.z)) * (1.0 - exp(-1.1 * dt)) * idle_k
+		preload("res://scripts/level/grind495/grind495.gd").view(self, dt)   # grind495: and quicker toward the line ahead on a bend
 	if done:
 		last_rail = rail; last_rail_t = 1.2
-		riding = false; rail_cool = 0.45; velocity.y += 3.0; grounded = false; jumps = 1
+		riding = false; rail_cool = 0.45; velocity.y += 3.0; grounded = false; jumps = 1; S497.rail_off()
 		carry_t = 0.0 if _no_flow else 0.7
+		preload("res://scripts/level/rail496/rail496.gd").ends(self)   # rail496: stick at rest, he lands clear of a wall past the end
 		H81.begin(self)
 
 # ---------- swing hooks ----------
@@ -1246,6 +1258,7 @@ func _play(n: String, blend := 0.15, spd := 1.0) -> void:
 		anim.play(n, blend)
 
 func _animate(dt: float) -> void:
+	m496.plain()   # move496: every layer below starts from the body without its lean
 	anim_t += dt
 	var aiming := aim_hold > 0.0
 	if face: _pilot_face(aiming)
@@ -1335,6 +1348,10 @@ func _animate(dt: float) -> void:
 	if a55: a55.body_fx(dt)
 	if v130: v130.body_fx(dt)
 	if _dome and (grounded or riding): _keep_feet_up()
+	preload("res://scripts/level/grind495/grind495.gd").body(self, dt)   # grind495: pitched with the rail, banked into its bends
+	m496.body(dt)   # move496: tips over a ledge, unwinds a cut flip
+	m495.pose(dt)   # move495: planted feet hold their spot, strides match the speed
+	m496.pose(dt)   # move496: hands on the lip / the wall, blaster up when there is no room
 	_update_weapon(dt)
 	_update_jets(dt)
 
