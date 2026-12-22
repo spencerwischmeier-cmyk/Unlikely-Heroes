@@ -90,6 +90,8 @@ var pf_col := PackedColorArray()
 var puff_live := 0
 var puff_next := 0
 var haywire_t := 9.0
+const O632 := preload("res://scripts/level/o632/o632.gd")
+var _split632: O632.Cars
 const T517 := preload("res://scripts/level/trail517/trail517.gd")      # trails without gaps (PC)
 static var T489_ON: bool = not OS.get_cmdline_user_args().has("--no-traffic489")      # traffic489 (H289, health487 #2)
 var ship_t := 1.0
@@ -240,7 +242,9 @@ func _build_cars() -> void:
 	var mmi := MultiMeshInstance3D.new(); mmi.multimesh = car_mm; mmi.material_override = sm
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mmi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # moved every drawn frame
+	O632.endless(mmi)      # o632: no draw distance (it was measured from the middle of all the cars)
 	add_child(mmi)
+	if O632.on() and not headless: _split632 = O632.Cars.new(self, mmi)
 	set_meta("car_base", base)
 	for li in lanes.size():
 		var ln: Dictionary = lanes[li]
@@ -391,6 +395,7 @@ func _build_puffs() -> void:
 	var mmi := MultiMeshInstance3D.new(); mmi.multimesh = puffs; mmi.material_override = sm
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mmi.custom_aabb = AABB(Vector3(-3000, -2000, -3000), Vector3(6000, 4000, 6000))
+	O632.endless(mmi)      # o632
 	mmi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(mmi)
 	if P507.ON: RenderingServer.multimesh_set_physics_interpolated(puffs.get_rid(), false)      # puff507: a birth is not a move
@@ -578,7 +583,8 @@ func _process(dt: float) -> void:
 	var _tc := Time.get_ticks_usec() if _time_it else 0
 	_cars(dt, pp)
 	if _time_it: _cars_us += Time.get_ticks_usec() - _tc
-	if not headless: car_mm.buffer = car_buf
+	if _split632 != null and _split632.far != null: var c632 := get_viewport().get_camera_3d(); _split632.put(car_buf, c632.global_position if c632 else pp)      # o632: near and far cars
+	elif not headless: car_mm.buffer = car_buf
 	_ships(dt, pp)
 	puff_dirty = false
 	var _t0 := Time.get_ticks_usec() if _time_it else 0
