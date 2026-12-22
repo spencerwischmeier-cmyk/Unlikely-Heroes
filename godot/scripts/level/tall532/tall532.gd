@@ -132,6 +132,10 @@ class Build:
 			v.append(a[Mesh.ARRAY_VERTEX]); n.append(a[Mesh.ARRAY_NORMAL]); x.append(a[Mesh.ARRAY_INDEX])
 			mats.append(old.surface_get_material(s))
 
+	## a new empty surface; its number is the surfaces' count before
+	func add(m: Material) -> void:
+		v.append(PackedVector3Array()); n.append(PackedVector3Array()); x.append(PackedInt32Array()); mats.append(m)
+
 	func clear(s: int) -> void:
 		v[s] = PackedVector3Array(); n[s] = PackedVector3Array(); x[s] = PackedInt32Array()
 
