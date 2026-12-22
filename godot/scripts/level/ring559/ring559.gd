@@ -11,8 +11,8 @@ const F := preload("res://scripts/level/find526/find526.gd")
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-ring559")
 static var _kept := {}                    # finished meshes by name: a run hangs up to a dozen gates of the same size
 static var _steel: StandardMaterial3D
-const DARK := Color(0.2, 0.22, 0.26)
-const EDGE := Color(0.42, 0.45, 0.5)
+const DARK := Color(0.14, 0.16, 0.19)
+const EDGE := Color(0.34, 0.37, 0.42)
 
 static func on() -> bool:
 	return ON and not Device.lite()
@@ -110,11 +110,11 @@ static func _collar(mid: float, t: float, a: float, half: float, col: Color) -> 
 ## a start pad's lit face: a hub and two rings of plates, the same disc cut by narrow grooves, each plate with a bevelled edge
 static func _tread() -> void:
 	F._tube(0.34, 0.34, 0.04, Transform3D.IDENTITY, Color.WHITE, 40)
-	for ring in [[0.37, 0.76, 8], [0.79, 1.2, 12]]:
+	for ring in [[0.38, 0.755, 8], [0.795, 1.2, 12]]:
 		var n: int = ring[2]
 		for k in n:
 			var a0 := TAU * k / n; var a1 := TAU * (k + 1) / n
-			_plate(ring[0], ring[1], a0, a1, 0.014)
+			_plate(ring[0], ring[1], a0, a1, 0.02)
 
 static func _plate(r0: float, r1: float, a0: float, a1: float, gap: float) -> void:
 	var seg := 6; var y := 0.02; var bv := 0.012
