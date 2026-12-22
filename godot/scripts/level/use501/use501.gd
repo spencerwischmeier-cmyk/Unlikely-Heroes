@@ -9,6 +9,7 @@ extends RefCounted
 const Device := preload("res://scripts/device.gd")
 const J500 := preload("res://scripts/level/jobs500/jobs500.gd")
 const Look := preload("res://scripts/level/hazards/look.gd")
+const P589 := preload("res://scripts/level/pop589/pop589.gd")
 const STEEL := "metal:#3a3f48"
 const SEAM := "rubber:#1c1e22"
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-use501") and Device.tier() == "pc"
@@ -31,7 +32,9 @@ static func _put(id: String, to: Node3D, make: Callable, at := Vector3.ZERO) -> 
 		var s := J500.Shapes500.new(); make.call(s); _kits[id] = s.meshes()
 	for key in _kits[id]:
 		var mi: MeshInstance3D = Look.piece(to, _kits[id][key], Look.mat(key), at, id.begins_with("jib"))      # small parts throw no shadow of their own
-		if not id.begins_with("jib"): mi.visibility_range_end = 70.0      # a corner cap is about two pixels by then
+		if not id.begins_with("jib"):
+			mi.visibility_range_end = 70.0      # a corner cap is about two pixels by then
+			P589.soft(mi)      # the straps, ribs and rails are more: 8 to 18
 
 static func _bolt(s, at: Vector3, face: Vector3, r := 0.02) -> void:
 	var b := Basis(Quaternion(Vector3.UP, face)) if face.dot(Vector3.UP) > -0.99 else Basis(Vector3.RIGHT, PI)
