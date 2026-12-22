@@ -33,7 +33,7 @@ func _run() -> void:
 	var out := Image.create(W * 3, H * 3, false, Image.FORMAT_RGB8); var n := 0
 	for v in [[Vector3(0, 0.6, 0), Vector3(0.6, 0.5, 1), 2.6], [Vector3(0, 2.8, 0), Vector3(1, 0.2, 0.6), 4.5], [Vector3(0, 5, 0), Vector3(1, 0.1, 0.8), 14.0],
 			[Vector3(8, 0.7, 0), Vector3(-0.5, 0.4, 1), 2.8], [Vector3(6, 4, 6), Vector3(-0.6, -0.3, 1), 4.5], [Vector3(-10, 4.9, 0), Vector3(-1, 0.15, 0.6), 3.4],
-			[Vector3(-10, 5, 0), Vector3(-0.7, -0.4, 1), 7.0], [Vector3(-8, 15, -30), Vector3(-0.3, -0.25, 1), 9.0], [Vector3(0, 8, -30), Vector3(0.2, 0.05, 1), 32.0]]:
+			[Vector3(-10, 5, 0), Vector3(-0.7, -0.4, 1), 7.0], [Vector3(-9.5, 14, -30), Vector3(0.5, -0.2, 1), 8.0], [Vector3(0, 8, -30), Vector3(0.2, 0.05, 1), 32.0]]:
 		cam.position = v[0] + (v[1] as Vector3).normalized() * v[2]; cam.look_at(v[0]); cam.reset_physics_interpolation()
 		RenderingServer.render_loop_enabled = false
 		for i in 3: await process_frame
