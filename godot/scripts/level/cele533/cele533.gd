@@ -80,6 +80,7 @@ static func cog(hole: float, r: float, h: float, teeth: int) -> Mesh:
 		_quad3(st, [_v(oi, y - bev), _v(oj, y - bev), _v(oj, bev - y), _v(oi, bev - y)], Vector3(e.y, 0, -e.x).normalized())
 		var c := -(ii + ij).normalized()
 		_quad3(st, [_v(ii, y), _v(ij, y), _v(ij, -y), _v(ii, -y)], Vector3(c.x, 0, c.y))
+	st.index()      # so it can be merged with other parts
 	_cogs[key] = st.commit()
 	return _cogs[key]
 

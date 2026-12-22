@@ -196,9 +196,9 @@ func fence(r: Rect2, y: float, gaps: Array, sides := "nsew") -> void:
 			else: railing(fixed, cur, fixed, b, y)
 
 func lamp(x: float, z: float, c := Color(1.0, 0.75, 0.45), y := 0.0) -> void:
-	cyl(Vector3(x, y + 1.6, z), 0.07, 0.1, 3.2, mat_dark, 8)
+	var pole := cyl(Vector3(x, y + 1.6, z), 0.07, 0.1, 3.2, mat_dark, 8)
 	var s := SphereMesh.new(); s.radius = 0.2; s.height = 0.4
-	mesh_at(s, M.glow(c, 6.0), Vector3(x, y + 3.25, z))
+	preload("res://scripts/level/post534/post534.gd").lamp(pole, mesh_at(s, M.glow(c, 6.0), Vector3(x, y + 3.25, z)))   # post534
 	var l := OmniLight3D.new()
 	l.light_color = c; l.light_energy = 2.5; l.omni_range = 9.0
 	l.position = Vector3(x, y + 3.1, z)
@@ -452,6 +452,7 @@ func _build_junkyard() -> void:
 		var tooth := mesh_at(tm, mat_brass, Vector3(cos(i * TAU / 10) * 0.27, 0, sin(i * TAU / 10) * 0.27), gear)
 		tooth.rotation.y = -i * TAU / 10
 	g0.set_meta("heart_cog", true)
+	preload("res://scripts/level/post534/post534.gd").gear(g0, gear.get_children().filter(func(c): return c != g0))   # post534
 	lamp(-6.5, 91, Color(1, 0.7, 0.4)); lamp(6.5, 91, Color(1, 0.7, 0.4))
 	prop("water_tower", Vector3(14, 0, 92))
 	prop("generator", Vector3(10, 0, 94.5), 0.3)
