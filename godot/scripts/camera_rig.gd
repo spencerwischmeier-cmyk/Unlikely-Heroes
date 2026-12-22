@@ -233,6 +233,7 @@ func _boom_polish(dt: float, want: float) -> float:
 	_ex = preload("res://scripts/level/cam467/cam467.gd").boom_ex(_ex)       # cam467: in the boss arena the scaffold stacks and back-wall boards don't pull the lens in (they hide)
 	_ex = preload("res://scripts/level/cam473/cam473.gd").boom_ex(self, _ex)       # cam473: the Crane Bot's base and the magnet crates don't fold the boom (its upper body stays solid)
 	_ex = preload("res://scripts/level/post474/post474.gd").boom_ex(self, _ex)       # post474: the yard magnet posts don't fold the boom (it passes them; they hide)
+	_ex = preload("res://scripts/level/grind495/grind495.gd").boom_ex(_ex)       # grind495: on a rail, the railings it runs past don't fold the boom
 	_boom_q.shape = _probe
 	_boom_q.transform = Transform3D(Basis(), from)
 	_boom_q.motion = dir * want
@@ -260,7 +261,7 @@ func _boom_polish(dt: float, want: float) -> float:
 	_boom_q.shape = _soft
 	var turning := feel18 and absf(_yaw_rate) > 0.6
 	if turning: _boom_q.motion = dir.rotated(Vector3.UP, clampf(_yaw_rate * 0.25, -0.9, 0.9)) * want
-	if _c92: _boom_q.exclude = _c92.soft_ex()       # cam98: the wide probe ignores low kerbs too
+	if _c92: _boom_q.exclude = preload("res://scripts/level/grind495/grind495.gd").boom_ex(_c92.soft_ex())       # cam98: the wide probe ignores low kerbs too
 	var r2 := space.cast_motion(_boom_q)
 	_boom_q.exclude = _ex
 	if r2.size() > 0 and r2[0] < 1.0 and _c92: r2[0] = _c92.relax(self, _boom_q, want, want * r2[0]) / want   # cam98: a thin corner

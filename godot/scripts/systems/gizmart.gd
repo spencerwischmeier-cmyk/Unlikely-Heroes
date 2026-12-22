@@ -23,6 +23,7 @@ const ITEMS := {
 }
 const RANGE := 2.8
 const Upg := preload("res://scripts/systems/upgrades.gd")
+const E495 := preload("res://scripts/level/econ495/econ495.gd")   # econ495: shelf order, goal, facts (`--no-econ495`)
 const Fund := preload("res://scripts/systems/fixit_fund.gd")   # the Fix-It Fund's late donations (`--no-fixit-fund`)
 const MAX_ROWS := 4
 const GizmartActor := preload("res://scripts/chars/gizmart_actor.gd")
@@ -163,6 +164,7 @@ func _open(i: int, pause := true) -> void:
 		info_text = "NEW STOCK! Gizmart restocks as Skyharbor gets less broken."
 	elif hello_cd <= 0.0: Snd.bark("gizmart", "hello"); hello_cd = 20.0
 	if rows.size() > 0: rows[0].button.grab_focus()
+	E495.opened(self, fresh)
 
 ## Gizmart pulls a face on his screen (see scripts/chars/gizmart_actor.gd).
 func _mood(i: int, m: String, secs: float) -> void:
@@ -246,6 +248,7 @@ func _buy(id: String) -> void:
 		info_text = ("%s fitted to Vesk. Nice and snug." if _is_upgrade(id) else "%s: Skyharbor thanks you. No refunds." if Fund.ITEMS.has(id) else "%s added to your arsenal.") % it.name
 		if ux and Fund.ITEMS.has(id): info_text = "%s: Skyharbor thanks you. No refunds, lots of gratitude." % it.name
 		_fx_buy(id)
+		E495.bought(self, id)
 	else:
 		Snd.play("shop_deny", -2)
 		if not (Snd.voice_player and Snd.voice_player.playing): Snd.bark("gizmart", "poor")
@@ -390,7 +393,7 @@ func _fill(stock: Array) -> void:
 	_tap_sel = ""
 	var empty := StyleBoxEmpty.new()
 	fund_header = null
-	for id in stock:
+	for id in E495.shelf(self, stock):
 		var it: Dictionary = _item(id)
 		if it.is_empty(): continue
 		if _is_upgrade(id) and not Upg.available(id): continue
@@ -484,6 +487,8 @@ func _status(id: String) -> String:
 		if gift: return "You already chipped in for the %s. The city remembers. So does Gizmart." % it.name
 		return "%s is already yours. Gizmart remembers every customer." % it.name
 	var key := HintDev.pick({ kb = "Press SPACE or ENTER", pad = "Press {jump}", touch = "Tap it again" })
+	var fact := E495.status(self, id, key)
+	if fact != "": return fact
 	if Game.nuts() >= int(it.price):
 		if gift: return "%s: %d sprockets to the Fix-It Fund. No power, just something nice for the city. %s to give." % [it.name, it.price, key]
 		return "%s costs %d sprockets. %s and it's yours." % [it.name, it.price, key]
@@ -730,6 +735,7 @@ func _draw_row(b: Button, id: String) -> void:
 		if sh > 0.0: col = col.lerp(Color(1, 0.2, 0.15), 0.6)
 		var pr := Rect2(pc.x - 74, pc.y - 26 + bob - (U495.v(8, 0) if sel and not afford else 0.0), 148, 52)
 		HD.panel(b, pr, col, 14, 0.0, a, Color(0.45, 0.32, 0.08, 0.96) if afford else Color(0.38, 0.1, 0.08, 0.96), Color(0.2, 0.13, 0.03, 0.96) if afford else Color(0.18, 0.04, 0.03, 0.96))
+		if not afford: E495.bar(self, b, id, pr, sel, a)
 		HD.icon(b, "sprocket", Vector2(pr.position.x + 26, pr.get_center().y), 14, GOLD, a, t * (1.5 if sel else 0.3))
 		HD.text(b, font, Vector2(pr.end.x - 14, pr.get_center().y + 11), U495.num(int(it.price)), 30, col.lightened(0.3), 2, 6, a)
 		if sel and not afford:
