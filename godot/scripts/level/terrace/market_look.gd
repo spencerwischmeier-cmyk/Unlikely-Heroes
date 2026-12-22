@@ -55,7 +55,7 @@ static func kit(name_: String) -> Dictionary:
 			var st: SurfaceTool = by_mat[m]
 			st.commit(am)
 			am.surface_set_material(am.get_surface_count() - 1, _mat(m))
-		out.mesh = am
+		out.mesh = preload("res://scripts/level/lod511/lod511.gd").far(am)   # lod511: far versions
 		scn.free()
 	_kits[name_] = out
 	return out
