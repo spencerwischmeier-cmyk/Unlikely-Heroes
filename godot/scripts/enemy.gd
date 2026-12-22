@@ -395,14 +395,17 @@ func add_prop(parent: Node3D, mesh: Mesh, color: Color, pos: Vector3, rot := Vec
 	if glow <= 0.0: flash_mats.append(m)
 	var mi := MeshInstance3D.new(); mi.mesh = mesh; mi.material_override = m; mi.position = pos; mi.rotation = rot
 	parent.add_child(mi)
+	if preload("res://scripts/level/kit511/kit511.gd").ON: preload("res://scripts/level/kit511/kit511.gd").wear(mi)     # kit511: worn paint
 	return mi
 
-static func cyl(r: float, h: float, r2 := -1.0) -> CylinderMesh:
+static func cyl(r: float, h: float, r2 := -1.0) -> Mesh:
+	if preload("res://scripts/level/kit511/kit511.gd").ON: return preload("res://scripts/level/kit511/kit511.gd").tube(r, r if r2 < 0.0 else r2, h)     # kit511: round, with a lip
 	var c := CylinderMesh.new(); c.top_radius = r; c.bottom_radius = r if r2 < 0.0 else r2; c.height = h; c.radial_segments = 10
 	return c
 
 static func ball_mesh(r: float) -> SphereMesh:
 	var sm := SphereMesh.new(); sm.radius = r; sm.height = r * 2.0; sm.radial_segments = 12; sm.rings = 6
+	if preload("res://scripts/level/kit511/kit511.gd").ON: sm.radial_segments = 24; sm.rings = 12     # kit511
 	return sm
 
 static func box(sz: Vector3) -> Mesh:

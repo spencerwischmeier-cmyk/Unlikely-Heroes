@@ -69,8 +69,9 @@ func _ready() -> void:
 	horn = Node3D.new(); holder.add_child(horn)
 	add_prop(horn, cyl(0.035, 0.16), Color(0.2, 0.2, 0.22), Vector3(0, -0.08, 0), Vector3.ZERO, 0.6)
 	add_prop(horn, cyl(0.05, 0.12), Color(0.85, 0.2, 0.12), Vector3(0, 0.02, 0.02), Vector3(PI / 2, 0, 0), 0.3)
-	add_prop(horn, cyl(0.17, 0.32, 0.05), Color(0.95, 0.95, 0.92), Vector3(0, 0.02, 0.24), Vector3(PI / 2, 0, 0), 0.3)
-	add_prop(horn, cyl(0.175, 0.035), Color(0.85, 0.2, 0.12), Vector3(0, 0.02, 0.4), Vector3(PI / 2, 0, 0), 0.3)
+	var k511 := preload("res://scripts/level/kit511/kit511.gd")     # kit511: a hollow bell with a rolled rim
+	add_prop(horn, k511.horn(0.17, 0.05, 0.32) if k511.ON else cyl(0.17, 0.32, 0.05), Color(0.95, 0.95, 0.92), Vector3(0, 0.02, 0.24), Vector3(PI / 2, 0, 0), 0.3)
+	add_prop(horn, k511.rim(0.17, 0.016) if k511.ON else cyl(0.175, 0.035), Color(0.85, 0.2, 0.12), Vector3(0, 0.02, 0.4), Vector3(PI / 2, 0, 0), 0.3)
 	var lbl := Label3D.new(); lbl.text = "CHIEF"; lbl.font_size = 40; lbl.outline_size = 8
 	lbl.modulate = Color(0.1, 0.1, 0.1); lbl.outline_modulate = Color(1, 0.85, 0.3)
 	lbl.position = Vector3(0, 0.95, 0.43); lbl.rotation.x = -0.45; lbl.pixel_size = 0.004
