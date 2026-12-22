@@ -72,6 +72,7 @@ var _tris500: S500.Tris
 func _exit_tree() -> void:
 	if _tris500 == null: return
 	if S500.tris == _tris500: S500.tris = null
+	if S500.CHECK: print("[spike500-check] triangles made ahead: ", _tris500.stats)
 	_tris500.close(); _tris500 = null
 
 ## the thin cloth pieces overhead (stall roofs, shop canopies, their valances): one unit per parent

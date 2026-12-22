@@ -153,7 +153,7 @@ class Tris extends RefCounted:
 	var _mesh: Mesh = null       # the one being made,
 	var _arr: Array = []         # its surfaces,
 	var _out: TriangleMesh = null
-	var stats := { made = 0, tris = 0, asked = 0, late = 0 }
+	var stats := { made = 0, tris = 0, asked = 0, used = 0, late = 0 }
 
 	func want(u: Dictionary) -> void:
 		u._q500 = true
@@ -202,8 +202,9 @@ class Tris extends RefCounted:
 	## null: not here, the caller makes it
 	func of(mesh: Mesh) -> TriangleMesh:
 		if _task != -1 and _mesh == mesh: _finish(); stats.late += 1     # half done already: quicker than starting over
-		stats.asked += 1
 		var e = done.get(mesh.get_instance_id())
+		stats.asked += 1
+		if e != null: stats.used += 1
 		return e[1] if e != null else null
 
 	func close() -> void:
@@ -227,7 +228,7 @@ static func check(what: String, same: bool) -> void:
 	if not same: diffs += 1; if diffs < 60: print("[spike500-check] DIFFERENT %s" % what)
 	if not _hooked:
 		_hooked = true
-		(Engine.get_main_loop() as SceneTree).root.tree_exiting.connect(func(): print("[spike500-check] %d checks, %d differences %s" % [checks, diffs, tris.stats if tris != null else ""]))
+		(Engine.get_main_loop() as SceneTree).root.tree_exiting.connect(func(): print("[spike500-check] %d checks, %d differences" % [checks, diffs]))
 
 ## the new list against one built at once now, by name and order (a crate that broke or came since is allowed)
 static func check_list(new: Array, old: Array) -> void:
