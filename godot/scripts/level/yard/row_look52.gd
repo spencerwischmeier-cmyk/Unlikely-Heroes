@@ -4,6 +4,7 @@ extends RefCounted
 ##   - the gantry: knee braces, ladders, hazard feet, a festoon of bulbs under each girder and across the back
 ##   - glossy puddles, a dashed fight ring and exit chevrons on the floor, roof work lamps, two cool/warm lights
 
+const G633 := preload("res://scripts/level/g633/g633.gd")
 const Kit := preload("res://scripts/level/yard/look52_kit.gd")
 const AL := preload("res://scripts/level/yard/arena_look.gd")
 const K := preload("res://scripts/level/yard/yard_kit.gd")
@@ -97,7 +98,7 @@ static func _container(boxes: Array, idx: int, D, S) -> void:
 				var p: Vector3 = c + ldir * sg * (2.5 - 0.6) + sdir * ss * 1.255
 				S.add("leaf|%s" % dc.to_html(), Kit.ubox(), Kit.flat_mat("leaf|%s" % dc.to_html(), dc, 0.55, 0.15), Kit.tf(p, (ldir.abs() * 1.18 + sdir.abs() * 0.07 + Vector3(0, H - 0.1, 0))))
 				S.add("lockbar", Kit.ubox(), K.mat("steel"), Kit.tf(p + sdir * ss * 0.06 + ldir * sg * -0.45, (Vector3(0, H - 0.25, 0) + ldir.abs() * 0.05 + sdir.abs() * 0.05)))
-		else:
+		elif not (G633.ON and sg == (1.0 if long_x else -1.0)):   # g633: the container's own door end has its lock rods now
 			# closed door: two lock bars each side of the seam, a dark seam line
 			for bx in [-0.8, -0.45, 0.45, 0.8]:
 				S.add("lockbar", Kit.ubox(), K.mat("steel"), Kit.tf(fc + sdir * bx + n * 0.03, (Vector3(0, H - 0.3, 0) + ldir.abs() * 0.06 + sdir.abs() * 0.05)))
