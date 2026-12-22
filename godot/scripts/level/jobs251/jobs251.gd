@@ -105,6 +105,7 @@ func _why_not() -> String:
 	var st: Node = Game.story
 	if st and st.get("active"): return "SIDE JOB: AFTER THIS FIGHT"
 	if fight_on(): return "SIDE JOB: CLEAR THE FIGHT FIRST"
+	if preload("res://scripts/level/jobs498/jobs498.gd").city(): return "SIDE JOB: FINISH THIS RUN FIRST"
 	return ""
 
 func _silent_pads() -> void:

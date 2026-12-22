@@ -33,7 +33,7 @@ func _exit_tree() -> void:
 # ---------------------------------------------------------------- hooks
 ## roam245.gd trail_ok: a job is running
 static func busy() -> bool:
-	return inst != null and inst.J != null and not (inst.J.run as Dictionary).is_empty()
+	return preload("res://scripts/level/jobs498/jobs498.gd").city() or (inst != null and inst.J != null and not (inst.J.run as Dictionary).is_empty())     # (jobs498: a City Run counts)
 
 ## landmark_banter.gd: a job is running or has just ended
 static func hush() -> bool:
@@ -58,7 +58,7 @@ func _physics_process(dt: float) -> void:
 		if J == null: return
 	if J.get("off") or J.get("root") == null or Game.player == null: return
 	var run: Dictionary = J.run
-	quiet = HUSH if not run.is_empty() else maxf(quiet - dt, 0.0)
+	quiet = HUSH if busy() else maxf(quiet - dt, 0.0)
 	if run.get("id", "") == "sprint" and run.phase == "go": _gate(run)
 	_card()
 	last = run.duplicate() if not run.is_empty() else {}

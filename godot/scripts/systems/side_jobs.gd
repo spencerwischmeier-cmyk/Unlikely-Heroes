@@ -34,6 +34,7 @@ const HD := preload("res://scripts/ui/hud_draw.gd")
 const A497 := preload("res://scripts/level/a11y497/a11y497.gd")   # a11y497: LARGE text grows this too
 const J251 := preload("res://scripts/level/jobs251/jobs251.gd")   # jobs251: no start while a fight is on around Vesk
 const J496 := preload("res://scripts/level/jobs496/jobs496.gd")   # jobs496: free roam (`--no-jobs496`)
+const J498 := preload("res://scripts/level/jobs498/jobs498.gd")   # jobs498: apart from the City Runs (`--no-jobs498`)
 const J497 := preload("res://scripts/level/jobs497/jobs497.gd")   # jobs497: the card at every text size, fair endings (`--no-jobs497`)
 const J495 := preload("res://scripts/level/jobs495/jobs495.gd")   # jobs495: clearer cards, pace, splits, courier rematch (`--no-jobs495`)
 const GOLD := Color(1.0, 0.82, 0.3)
@@ -557,6 +558,7 @@ func _can_start() -> bool:
 	var st: Node = Game.story
 	if st and st.get("active"): return false
 	if J251.hold() and not test_on: return false
+	if J498.city(): return false
 	return true
 
 func _physics_process(dt: float) -> void:
@@ -606,7 +608,7 @@ func _near_lines(pp: Vector3) -> void:
 		var s: Vector3 = spots[id]
 		if Vector2(pp.x - s.x, pp.z - s.z).length() > (7.0 if id != "stamps" else 9.0) or absf(pp.y - s.y) > 4.0: continue
 		var k: String = "hint:job_" + id
-		if Game.data.collected.get(k, false) or quiet: continue
+		if Game.data.collected.get(k, false) or quiet or J498.city(): continue
 		# the job's intro line, in the next quiet moment while Vesk is still near it (teaching director)
 		var line: Array = LINES[id]
 		var vid: String = LINE_VOICE.get(id, "")
