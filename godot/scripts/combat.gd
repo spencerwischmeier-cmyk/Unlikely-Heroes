@@ -33,6 +33,7 @@ signal weapon_level_up(id: String, level: int)
 
 const W455 := preload("res://scripts/level/wrench455/wrench455.gd")
 const C24 := preload("res://scripts/combat24.gd")
+const O714 := preload("res://scripts/level/o714/o714.gd")   # o714: the cost of this tick (`--no-o714`)
 const A35 := preload("res://scripts/audio35.gd")   # audio35 (`--no-audio35`)
 const W25 := preload("res://scripts/weapons25.gd")
 const G38Curve := preload("res://scripts/level/difficulty_curve.gd")   # gentle38: per-level / per-zone curve (`--no-gentle38`)
@@ -1178,9 +1179,14 @@ func damage_number(pos: Vector3, amount: float, kill: bool, hot := false) -> voi
 
 func _physics_process(dt: float) -> void:
 	invuln -= dt
-	C24.tick(dt)
+	if O714.ON and C24._rattled.is_empty(): C24.clock += dt      # o714: (all tick() does then)
+	else: C24.tick(dt)
+	if O714.ON and bolts.is_empty() and shots.is_empty() and pickups.is_empty():
+		if not brambles.is_empty(): _step_brambles(dt)
+		return
 	var space := get_world_3d().direct_space_state
-	_step_projectiles(dt, space)
+	if not O714.ON or not bolts.is_empty(): _step_projectiles(dt, space)
+	if not O714.ON or not brambles.is_empty(): _step_brambles(dt)
 	# enemy shots
 	var hero_c := player.global_position + Vector3(0, 0.9, 0) if player else Vector3.ZERO
 	for i in range(shots.size() - 1, -1, -1):
@@ -1226,10 +1232,13 @@ func _physics_process(dt: float) -> void:
 			s.node.queue_free(); shots.remove_at(i); continue
 		s.node.global_position = to
 	# pickups
-	if player:
+	if player and (not O714.ON or not pickups.is_empty()):
 		var target := player.global_position + Vector3(0, 0.8, 0)
+		if _q_drop == null or _q_for != player.get_instance_id(): _kept_queries()
 		for i in range(pickups.size() - 1, -1, -1):
 			var p: Dictionary = pickups[i]
+			var was := []
+			if O714.CHECK: was = O714.drop_was(space, p, p.node.global_position, p.node.scale, (p.node.basis as Basis).orthonormalized().get_euler(), target, magnet, _no_c324, player, dt)
 			p.t += dt
 			var pos: Vector3 = p.node.global_position
 			var d := pos.distance_to(target)
@@ -1239,16 +1248,22 @@ func _physics_process(dt: float) -> void:
 			else:
 				p.vel.y -= 20.0 * dt
 			pos += p.vel * dt
-			var q := PhysicsRayQueryParameters3D.create(pos + Vector3(0, 0.3, 0), pos - Vector3(0, 0.12, 0)); q.collision_mask = 1
-			if not _no_c324 and player: q.exclude = [player.get_rid()]   # collect324: a drop over Vesk's head bounced off him and never arrived
+			var q := _q_drop      # (o714: kept) collect324: not Vesk: a drop over his head bounced off him and never arrived
+			if not O714.ON:
+				q = PhysicsRayQueryParameters3D.new(); q.collision_mask = 1
+				if not _no_c324 and player: q.exclude = [player.get_rid()]
+			q.from = pos + Vector3(0, 0.3, 0); q.to = pos - Vector3(0, 0.12, 0)
 			var g := space.intersect_ray(q)
 			if g and p.vel.y < 0:
 				if p.has("pull") and p.vel.y < -3.0: p.node.scale = Vector3(1.35, 0.6, 1.35)   # a squashy little bounce
 				pos.y = g.position.y + 0.12; p.vel.y = absf(p.vel.y) * (0.55 if p.has("pull") else 0.4); p.vel.x *= 0.7; p.vel.z *= 0.7
-			pos = preload("res://scripts/level/belt295/belt295.gd").ride(p, g, pos, dt)   # belt295: rides a running belt
-			if p.has("pull"): p.node.scale = p.node.scale.lerp(Vector3.ONE, 1.0 - exp(-12.0 * dt))
+			if not O714.ON or O714.belted(p, g): pos = preload("res://scripts/level/belt295/belt295.gd").ride(p, g, pos, dt)   # belt295: rides a running belt
+			if p.has("pull"):
+				var size: Vector3 = p.node.scale
+				if not O714.ON or not size.is_equal_approx(Vector3.ONE): p.node.scale = size.lerp(Vector3.ONE, 1.0 - exp(-12.0 * dt))
 			p.node.global_position = pos
 			p.node.rotation += p.spin * dt
+			if O714.CHECK: O714.note("drop", O714.drop_same(was, p), "%s %s, was %s" % [p.kind, [p.node.global_position, p.vel, p.node.scale, p.node.rotation], was])
 			if d < 0.75:
 				match p.kind:
 					"nut":
@@ -1277,13 +1292,32 @@ func _physics_process(dt: float) -> void:
 					continue
 				p.node.queue_free(); pickups.remove_at(i)
 
+## o714: the ray queries of the tick, kept (they are the same but for their ends)
+var _q_drop: PhysicsRayQueryParameters3D       # a drop's floor
+var _q_bolt: PhysicsRayQueryParameters3D       # a bolt's way
+var _q_for := 0                                # Vesk's instance id they leave out
+func _kept_queries() -> void:
+	_q_for = player.get_instance_id() if player else 0
+	_q_drop = PhysicsRayQueryParameters3D.new(); _q_drop.collision_mask = 1
+	_q_bolt = PhysicsRayQueryParameters3D.new(); _q_bolt.collision_mask = 1 | 4
+	if player:
+		_q_bolt.exclude = [player.get_rid()]
+		if not _no_c324: _q_drop.exclude = [player.get_rid()]
+
 func _step_projectiles(dt: float, space: PhysicsDirectSpaceState3D) -> void:
 	var spawn_after: Array = []
+	if _q_bolt == null or _q_for != (player.get_instance_id() if player else 0): _kept_queries()
 	for i in range(bolts.size() - 1, -1, -1):
 		var b: Dictionary = bolts[i]
 		if not is_instance_valid(b.node): bolts.remove_at(i); continue
 		b.life -= dt
 		var from: Vector3 = b.node.global_position
+		if O714.ON and b.life > 0.0 and b.kind != "bomb" and b.kind != "seeker" and not b.has("exclude"):      # o714: free flight
+			var fly: Vector3 = from + b.vel * dt
+			_q_bolt.from = from; _q_bolt.to = fly
+			var clear := space.intersect_ray(_q_bolt).is_empty()
+			if O714.CHECK: O714.note("bolt", clear == O714.bolt_was(space, b, from, fly, player).is_empty(), "%s at %s" % [b.kind, from])
+			if clear: b.node.global_position = fly; continue
 		match b.kind:
 			"bomb":
 				b.vel.y -= 22.0 * dt
@@ -1399,7 +1433,6 @@ func _step_projectiles(dt: float, space: PhysicsDirectSpaceState3D) -> void:
 			elif b.kind == "pellet" and b.wpn == "scatter_bloom" and level("scatter_bloom") >= 5: FX.sparks(to, GOLD, 2, 2)
 			b.node.queue_free(); bolts.remove_at(i)
 	for s in spawn_after: _spawn_bomb(s[0], s[1], s[2], true)
-	_step_brambles(dt)
 
 ## Homing Fuse: a falling bomb drifts sideways toward the nearest bot within 8 m.
 func _home_bomb(b: Dictionary, from: Vector3, dt: float) -> void:
