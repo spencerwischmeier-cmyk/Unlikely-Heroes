@@ -79,6 +79,7 @@ var _orm := {}              # switches -> a material whose metal and roughness a
 var _two := 0               # materials with two different ones
 var n_orm := 0
 var _ready_done := false
+var edits = null            # tri502_ab.gd: every rewrite as [flag's number, Shader or RID, old text, new text], so it can be undone and redone
 
 static func orm_kind(m: BaseMaterial3D) -> int:       # 1: one picture for both, 2: a metal picture that isn't the roughness one, 0: neither
 	if not (m is StandardMaterial3D) or m.uv1_triplanar or m.metallic_texture == null: return 0
@@ -100,6 +101,9 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	inst = self
 	add_to_group(GROUP)
+	if OS.get_cmdline_user_args().has("--tri502-ab"):
+		edits = []
+		var ab: Node = load("res://scripts/level/tri502/tri502_ab.gd").new(); ab.name = "Tri502AB"; ab.tri = self; get_parent().add_child.call_deferred(ab)
 	var t := Time.get_ticks_usec()
 	_walk(get_parent())            # (the calls are handed over at the end of this frame, before it is drawn)
 	_ready_done = true
@@ -156,16 +160,21 @@ func _ours(sh: Shader) -> void:
 	_seen[sh.get_instance_id()] = true
 	var code := shorten(sh.code)
 	if code == "": return
+	if edits != null: edits.append([503, sh, sh.code, code])
 	sh.code = code; n_ours += 1
 
 func _inspect_shader(shader: RID) -> void:
 	var code := RenderingServer.shader_get_code(shader)
 	if code.contains("// tri502") or code.contains("orm516"): return
 	if ON516 and code.contains(ORM_OLD[0]) and code.contains(ORM_OLD[1]):
-		RenderingServer.shader_set_code(shader, code.replace(ORM_OLD[0], ORM_NEW[0]).replace(ORM_OLD[1], ORM_NEW[1]))
+		var orm := code.replace(ORM_OLD[0], ORM_NEW[0]).replace(ORM_OLD[1], ORM_NEW[1])
+		if edits != null: edits.append([516, shader, code, orm])
+		RenderingServer.shader_set_code(shader, orm)
 		n_orm += 1; return
 	if not code.contains(OLD): n_odd += 1; return
-	RenderingServer.shader_set_code(shader, code.replace(OLD, NEW.replace("SHARE", MIN_SHARE)))
+	var short := code.replace(OLD, NEW.replace("SHARE", MIN_SHARE))
+	if edits != null: edits.append([502, shader, code, short])
+	RenderingServer.shader_set_code(shader, short)
 	n_set += 1
 
 func _check() -> void:
