@@ -282,7 +282,7 @@ func _tick_ping(dt: float) -> void:
 	if pn == null: return
 	if not ping_told and t > 9.0 and pn.is_unlocked() and pn.charge >= pn.MAX and _fighting() and Game.hud and Game.hud.has_method("toast_small"):
 		ping_told = true
-		Game.hud.toast_small(preload("res://scripts/level/pad498/pad498.gd").words("%s: PING IT! DODGER FINDS THE WEAK POINT" % pn.key_name(), [pn.key_name]), PING_COL)
+		Game.hud.toast_small(preload("res://scripts/level/pad498/pad498.gd").words("%s: PING IT! DODGER FINDS THE WEAK POINT" % pn.key_word(), [pn.key_word]), PING_COL)
 	var u := int(pn.uses)
 	if ping_uses < 0: ping_uses = u
 	if u == ping_uses: return

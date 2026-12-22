@@ -36,6 +36,7 @@ static func key(e: InputEventKey) -> void:
 
 ## is something held down on it (0 keyboard and mouse, 1 pad)?
 static func held(d: int) -> bool:
+	if preload("res://scripts/level/pad500/pad500.gd").latched() and Pad.using == (d == 1): return true     # pad500: FIRE / AIM on TOGGLE
 	if d == 0:
 		if Input.get_mouse_button_mask() & 7: return true
 		for k in _keys.keys():

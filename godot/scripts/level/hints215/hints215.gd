@@ -38,7 +38,10 @@ static func air(p: Node) -> void:
 	if p.jumps == 1 and p.velocity.y < 2.0:
 		p._hint("double_jump", "DOUBLE JUMP", "Press %s again in the air for a jetpack boost up to high ledges." % p._btn("jump"))
 	elif p.jumps == 2 and p.velocity.y < -3.0 and not Input.is_action_pressed("jump") and Teach.seen("double_jump"):
-		p._hint("glide", "GLIDE", "Hold %s after the boost to glide and sink slowly across gaps." % p._btn("jump"))
+		p._hint("glide", "GLIDE", glide_line(p))
+
+static func glide_line(p: Node) -> String:
+	return preload("res://scripts/level/pad500/pad500.gd").glide(p._btn("jump"), "Hold %s after the boost to glide and sink slowly across gaps." % p._btn("jump"))     # pad500: JUMP on TOGGLE glides by itself (a11y495)
 
 ## Rail Hop wording: "Hold A or D sideways" read badly. Keyboard: steer with A or D; pad and touch: the stick.
 static func rail_hop(p: Node, old: String) -> String:

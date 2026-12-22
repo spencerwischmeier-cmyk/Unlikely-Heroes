@@ -30,6 +30,7 @@ extends Node
 ## higher while it races). The first-time lines are voiced, and Mabbet (an original designed voice) cheers each
 ## smashed camera, nags while some are left and waves you off once they're all gone.
 
+const P500 := preload("res://scripts/level/pad500/pad500.gd")     # pad500: pad rumble
 const HD := preload("res://scripts/ui/hud_draw.gd")
 const A497 := preload("res://scripts/level/a11y497/a11y497.gd")   # a11y497: LARGE text grows this too
 const J251 := preload("res://scripts/level/jobs251/jobs251.gd")   # jobs251: no start while a fight is on around Vesk
@@ -660,11 +661,12 @@ func _tick_run(dt: float, pp: Vector3) -> void:
 		var b := int(ceil(run.count))
 		if b < int(run.beep):
 			run.beep = b
-			if b > 0: Snd.play(Snd.alt("job_beep", "ui_move"), -2, 0.0, 0.0, 0.9)
+			if b > 0: P500.feel("beep"); Snd.play(Snd.alt("job_beep", "ui_move"), -2, 0.0, 0.0, 0.9)
 		if run.count <= 0.0:
 			run.phase = "go"; run.t = 0.0
 			Snd.play(Snd.alt("job_go", "panic_pa_chime" if Snd.has_sound("panic_pa_chime") else "checkpoint"), -4, 0.0, 0.0)
 			if id == "courier": _drone_snd(true)
+			P500.feel("go")
 			_log("%s GO" % id)
 		return
 	run.t = float(run.t) + dt
@@ -678,6 +680,7 @@ func _tick_run(dt: float, pp: Vector3) -> void:
 				Snd.play(Snd.alt("job_ring", "combo_up"), -4, 0.0, 0.0, 1.0 + i * 0.07)
 				run.next = i + 1
 				if run.next >= rings.size(): _finish_time("sprint", float(run.t)); return
+				P500.feel("ring")
 				(rings[run.next].get_child(0) as MeshInstance3D).material_override = mats.ring
 			if run.t > job("sprint").par * 2.2: _abort("OUT OF TIME"); return
 			if pp.distance_to(r.pos) > 45.0: _abort("OFF THE COURSE"); return
@@ -725,7 +728,7 @@ func _abort(why: String) -> void:
 	if run.is_empty(): return
 	_log("%s called off: %s" % [run.id, why])
 	_cleanup(run.id)
-	if why != "": _result("TRY AGAIN", why, RED); Snd.play(Snd.alt("job_fail", "shop_deny"), -6 if not Snd.has_sound("job_fail") else -3, 0.0, 0.0)
+	if why != "": P500.feel("fail"); _result("TRY AGAIN", why, RED); Snd.play(Snd.alt("job_fail", "shop_deny"), -6 if not Snd.has_sound("job_fail") else -3, 0.0, 0.0)
 	run = {}
 
 func _cleanup(id: String) -> void:
@@ -806,6 +809,7 @@ func _say(who: String, text: String, vid := "") -> void:
 
 ## end of a run: gold fanfare, a clear jingle, or a sad trombone (old build: only the fail buzz)
 func _stinger(gold: bool, ok: bool) -> void:
+	P500.feel("best" if gold else ("done" if ok else "fail"))
 	if Snd.has_sound("job_finish"): Snd.play("job_gold" if gold else ("job_finish" if ok else "job_fail"), -3 if ok else -4, 0.0, 0.0)
 	elif not ok: Snd.play("shop_deny", -6, 0.0, 0.0)
 
