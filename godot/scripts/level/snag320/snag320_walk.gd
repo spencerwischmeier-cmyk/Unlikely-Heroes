@@ -13,7 +13,7 @@ var _st := 0.0
 var _dash_t := 0.0
 var _plain_t := 0.0
 var _falls: Array = []
-var _trace := OS.get_cmdline_user_args().has("--snag320-trace")
+var _trace320 := OS.get_cmdline_user_args().has("--snag320-trace")
 
 func _ready() -> void:
 	super._ready()
@@ -27,7 +27,7 @@ func _walk(dt: float, pl: Node3D, cam: Camera3D, tg, bots: Array) -> void:
 		_hold("move_left", false); _hold("move_right", false); _hold("dash", false)
 		super._walk(dt, pl, cam, tg, bots); return
 	_st += dt
-	if _trace and fmod(_st, 0.25) < dt: print("[s320w] t %.2f pos %s vel %s gr %s plain %.2f edge %.2f yaw %.0f" % [t, pl.global_position.snapped(Vector3.ONE * 0.1), (pl as CharacterBody3D).velocity.snapped(Vector3.ONE * 0.1), pl.get("grounded"), _plain_t, _edge_t, rad_to_deg(Game.cam.yaw)])
+	if _trace320 and fmod(_st, 0.25) < dt: print("[s320w] t %.2f pos %s vel %s gr %s plain %.2f edge %.2f yaw %.0f" % [t, pl.global_position.snapped(Vector3.ONE * 0.1), (pl as CharacterBody3D).velocity.snapped(Vector3.ONE * 0.1), pl.get("grounded"), _plain_t, _edge_t, rad_to_deg(Game.cam.yaw)])
 	var goal: Vector3 = tg
 	var d := goal - pl.global_position; d.y = 0.0
 	var flat := d.length()

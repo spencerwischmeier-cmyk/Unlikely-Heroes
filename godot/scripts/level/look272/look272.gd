@@ -56,27 +56,56 @@ static func add_root(n: Node) -> void:
 	_extra.append(n.get_instance_id())
 	_root_id = -1           # index again on the next hide
 
-static func _index(root: Node) -> void:
-	var rid := root.get_instance_id() if root != null else 0
-	_idx.clear()
-	if rid != _root_id and _root_id != -1: _cnt.clear()      # (a new Look64: the old counts are gone with it; not for an added root)
-	_root_id = rid
-	var kids: Array = root.get_children() if root != null else []
+## the nodes that hold the pieces: Look64, and the added ones
+static func _roots(root: Node) -> Array:
+	var out: Array = []
+	if root != null: out.append(root)
 	for id in _extra:
 		var r := instance_from_id(id) as Node
-		if r != null and r.is_inside_tree(): kids.append_array(r.get_children())
-	for mi in kids:
-		if not (mi is MultiMeshInstance3D) or (mi as MultiMeshInstance3D).multimesh == null: continue
-		var mm := (mi as MultiMeshInstance3D).multimesh
-		var mab := mm.mesh.get_aabb()
-		var gx := (mi as Node3D).global_transform
-		var xfs = mi.get_meta("xforms") if mi.has_meta("xforms") else null
-		for i in mm.instance_count:
-			var xf: Transform3D = xfs[i] if xfs is Array else mm.get_instance_transform(i)
-			var ab: AABB = (gx * xf) * mab
-			var c := Vector2i(floori(ab.get_center().x / 4.0), floori(ab.get_center().z / 4.0))
-			if not _idx.has(c): _idx[c] = []
-			_idx[c].append([mi, i, xf, ab])
+		if r != null and r.is_inside_tree(): out.append(r)
+	return out
+
+## pieces from .. to - 1 of one multimesh into `idx`
+static func _add(idx: Dictionary, mi: MultiMeshInstance3D, from: int, to: int) -> void:
+	var mm := mi.multimesh
+	var mab := mm.mesh.get_aabb()
+	var gx := mi.global_transform
+	var xfs = mi.get_meta("xforms") if mi.has_meta("xforms") else null
+	for i in range(from, to):
+		var xf: Transform3D = xfs[i] if xfs is Array else mm.get_instance_transform(i)
+		var ab: AABB = (gx * xf) * mab
+		var c := Vector2i(floori(ab.get_center().x / 4.0), floori(ab.get_center().z / 4.0))
+		if not idx.has(c): idx[c] = []
+		idx[c].append([mi, i, xf, ab])
+
+static func _whole(root: Node) -> Dictionary:
+	var idx := {}
+	for r in _roots(root):
+		for mi in r.get_children():
+			if mi is MultiMeshInstance3D and (mi as MultiMeshInstance3D).multimesh != null: _add(idx, mi, 0, mi.multimesh.instance_count)
+	return idx
+
+static func _index(root: Node) -> void:
+	var rid := root.get_instance_id() if root != null else 0
+	if rid != _root_id and _root_id != -1: _cnt.clear()      # (a new Look64: the old counts are gone with it; not for an added root)
+	_root_id = rid
+	if S531.ON and _job != null and _job_root == rid:      # spike531: made a slice a frame since the level began
+		_idx = _job.finish(_roots(root), _add)
+		if S531.CHECK: S531.check("look272", _idx, _whole(root), _job.late)
+	else: _idx = _whole(root)
+	_job = null
+
+const S531 := preload("res://scripts/level/spike531/spike531.gd")
+static var _job: S531.Index
+static var _job_root := 0
+## spike531: once a frame (cam497) until the index is needed
+static func ahead(L: Node) -> void:
+	if not ON: return
+	var root := L.get_node_or_null("Look64")
+	var rid := root.get_instance_id() if root != null else 0
+	if rid == _root_id or root == null: return
+	if _job == null or _job_root != rid: _job = S531.Index.new(); _job_root = rid
+	_job.step(_roots(root), _add)
 
 ## the look64 pieces touching a hidden block's box (grown 0.35 m), its floor decals left out
 static func pieces_for(box: AABB) -> Array:
