@@ -143,16 +143,45 @@ func _ready() -> void:
 			timeline = [[5, "fire", true], [10, "move_left", true], [90, "move_left", false], [100, "fire", false]]
 			end_frame = 100; shot_from = 30
 		"wallkick":
-			_box(stage, Vector3(6.0, 3.0, 0), Vector3(0.5, 6, 6), Color(0.5, 0.55, 0.6))
+			_box(stage, Vector3(6.0, 3.0, 0), Vector3(0.5, 6, 2.4), Color(0.5, 0.55, 0.6))
 			timeline = [[10, "move_forward", true], [30, "jump", true], [36, "jump", false], [46, "jump", true], [50, "jump", false], [62, "jump", true], [66, "jump", false]]
 			end_frame = 120; shot_from = 50; every = 3
 		"hit":
 			timeline = []
 			end_frame = 70; follow_x = false
+		"ledge":     # a double jump that comes up short: the ledge catch
+			_box(stage, Vector3(10.0, 1.45, 0), Vector3(10, 2.9, 2.4), Color(0.5, 0.55, 0.6))
+			timeline = [[10, "move_forward", true], [28, "jump", true], [36, "jump", false], [50, "jump", true], [60, "jump", false], [130, "move_forward", false]]
+			end_frame = 160; shot_from = 50; every = 3
+		"ledgeslow":     # the same from a standing start right at the face
+			_box(stage, Vector3(6.0, 1.5, 0), Vector3(10, 3.0, 2.4), Color(0.5, 0.55, 0.6))
+			timeline = [[10, "move_forward", true, 0.5], [45, "jump", true], [55, "jump", false], [70, "jump", true], [80, "jump", false], [160, "move_forward", false]]
+			end_frame = 190; shot_from = 60; every = 3
+		"kerb":     # runs up a 0.36 m block and off it again
+			_box(stage, Vector3(7.0, 0.18, 0), Vector3(4, 0.36, 6), Color(0.5, 0.55, 0.6))
+			timeline = [[10, "move_forward", true], [110, "move_forward", false]]
+			end_frame = 140; shot_from = 40; every = 2
+		"stairs":     # 0.2 m stairs up, then back down
+			for i in 10: _box(stage, Vector3(4.0 + i * 0.35 + 5.0, 0.1 + i * 0.2 - 1.0, 0), Vector3(10, 2.2, 4), Color(0.5, 0.55 - 0.02 * (i % 2), 0.6))
+			timeline = [[10, "move_forward", true], [110, "move_forward", false], [130, "move_back", true], [230, "move_back", false]]
+			end_frame = 240; shot_from = 40; every = 3
+		"vault":     # dashes into a waist-high crate
+			_box(stage, Vector3(6.0, 0.45, 0), Vector3(0.7, 0.9, 3), Color(0.5, 0.55, 0.6))
+			timeline = [[10, "move_forward", true], [40, "dash", true], [44, "dash", false], [100, "move_forward", false]]
+			end_frame = 130; shot_from = 40; every = 2
+		"wallglide":     # presses into a wall and glides down it
+			_box(stage, Vector3(5.0, 4.0, 0), Vector3(1.0, 8, 2.4), Color(0.5, 0.55, 0.6))
+			timeline = [[10, "move_forward", true], [28, "jump", true], [36, "jump", false], [46, "jump", true], [150, "jump", false], [170, "move_forward", false]]
+			end_frame = 190; shot_from = 44; every = 4
+		"walllean":     # runs along a wall while pushing into it, then straight at it
+			_box(stage, Vector3(10.0, 1.5, -1.2), Vector3(30, 3, 1), Color(0.5, 0.55, 0.6))
+			timeline = [[10, "move_forward", true], [10, "move_left", true, 0.4], [110, "move_forward", false], [110, "move_left", false], [112, "move_left", true], [170, "move_left", false]]
+			end_frame = 190; shot_from = 40
 		"idle":
 			end_frame = 60 * 12; every = 60
 	if OS.get_cmdline_user_args().has("--log"):
 		var lg: Node = load("res://scripts/level/vesk278/vesk278_log.gd").new(); lg.name = "Vesk278Log"; stage.add_child(lg); lg.set("case", scene)
+	if OS.get_cmdline_user_args().has("--log496"): stage.add_child(load("res://scripts/level/move496/move496_log.gd").new())
 	Game.player = pl; Game.cam = cam_node; Game.combat = combat
 	print("stage ", scene)
 
@@ -177,6 +206,7 @@ func _process(_d: float) -> void:
 	var p := pl.global_position
 	side.global_position = Vector3(p.x if follow_x else 0.6, 1.05, 4.6)
 	side.look_at(Vector3(side.global_position.x, 0.85 + (p.y * 0.6), 0))
+	if scene in ["ledge", "ledgeslow", "stairs", "wallglide", "wallkick"]: side.global_position = Vector3(p.x, p.y + 1.1, 4.8); side.look_at(p + Vector3(0, 0.8, 0))
 	if scene == "slope": side.global_position = p + Vector3(0, 1.4, 4.6); side.look_at(p + Vector3(0, 0.75, 0))
 	if DisplayServer.get_name() != "headless" and n >= shot_from and (n - shot_from) % every == 0:
 		RenderingServer.force_draw()
