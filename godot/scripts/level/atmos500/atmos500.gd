@@ -4,8 +4,8 @@ extends Node
 ## 70 %: atmos499's survey). The exodus (panic/traffic.gd's take-off ships, which climb from the districts up and out to
 ## 550-800 m) now has a far end: big ships far out, 500-1400 m from the islands, climbing slowly outward and up to 1.1 km on
 ## the same radial line, seen as hazy silhouettes in the up-and-out sky every up view looks into. 7 at a time, all round.
-## traffic.gd's shuttle model (models/panic/shuttle.glb, no new asset) at 45-75 m, in one MultiMesh, with one flat dark
-## material (a silhouette; the fog hazes it with distance like the far towers). Each grows in from a speck and shrinks to
+## traffic.gd's shuttle model (models/panic/shuttle.glb, no new asset) at 30-48 m, in one MultiMesh, in its own materials
+## (the fog hazes it with distance like the far towers). Each grows in from a speck and shrinks to
 ## one at the ends of its climb, so none ever pops.
 ## After the boss the exodus eases out with atmos497's recovery (fewer launches, none from k 0.9); a Continue on a finished
 ## save (k snapped to 1) clears them at once. Without atmos497 they stop once the level is done.
@@ -20,6 +20,9 @@ const SHIPS := 7
 const R := Vector2(520.0, 1400.0)          # m from the middle: start .. end of a climb
 const H := Vector2(280.0, 1150.0)          # m up: start .. end
 const DUR := Vector2(120.0, 180.0)         # s a climb takes
+## the model's own (textured, lit) materials: with a flat dark override the haze at 600-1400 m turned the hull into a pale
+## featureless blob in the stills; its own panels and windows keep it reading as a ship. `--atmos500-flat` = the flat one.
+var FLAT := OS.get_cmdline_user_args().has("--atmos500-flat")
 
 var L
 var log_on := OS.get_cmdline_user_args().has("--atmos500-log")
@@ -88,7 +91,8 @@ func _build() -> void:
 	m.albedo_color = Color(0.22, 0.24, 0.3); m.roughness = 1.0; m.metallic = 0.0
 	_mm = MultiMesh.new(); _mm.transform_format = MultiMesh.TRANSFORM_3D; _mm.mesh = mesh
 	_mm.instance_count = SHIPS
-	_mi = MultiMeshInstance3D.new(); _mi.name = "Atmos500Ships"; _mi.multimesh = _mm; _mi.material_override = m
+	_mi = MultiMeshInstance3D.new(); _mi.name = "Atmos500Ships"; _mi.multimesh = _mm
+	if FLAT: _mi.material_override = m          # (the first pass: a flat dark hull, which the haze turned into a pale blob)
 	_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF    # posed in _process
 	_mi.custom_aabb = AABB(MID + Vector3(-1600, 150, -1600), Vector3(3200, 1150, 3200))
@@ -106,7 +110,7 @@ func _launch(s: Dictionary, i: int, u0 := 0.0) -> void:
 	s.a = (float(i) + _rng.randf_range(-0.35, 0.35)) * TAU / SHIPS
 	s.u = u0
 	s.v = 1.0 / _rng.randf_range(DUR.x, DUR.y)
-	s.len = _rng.randf_range(45.0, 75.0)
+	s.len = _rng.randf_range(30.0, 48.0)
 	stats.launched += 1
 
 func _a497() -> Node:
