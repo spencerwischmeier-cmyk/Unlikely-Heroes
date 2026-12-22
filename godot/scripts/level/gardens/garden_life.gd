@@ -3,6 +3,7 @@ extends Node3D
 ## flower beds, koi in the conservatory pond, garden bots on their rounds, floating sprocket trails you can
 ## collect, and the garden ambience (birdsong and water, waterfall loops). One node, one _process.
 
+const P505 := preload("res://scripts/level/pick505/pick505.gd")      # pickups up close (PC)
 const M := preload("res://scripts/mats.gd")
 const SFX := "res://audio/sfx/"
 
@@ -156,12 +157,15 @@ func add_sprocket(pos: Vector3) -> void:
 		gear_mat.emission = Color(1.0, 0.6, 0.15); gear_mat.emission_energy_multiplier = 1.2
 	var n := Node3D.new(); add_child(n); n.position = pos
 	var g := MeshInstance3D.new(); g.mesh = gear_mesh; g.material_override = gear_mat; g.rotation.x = PI / 2; n.add_child(g)
-	for k in 8:
+	if P505.ON: g.mesh = P505.cog(0.35, 0.045); g.rotation.x = 0.0
+	for k in 0 if P505.ON else 8:
 		var tooth := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(0.1, 0.1, 0.08); tooth.mesh = bm
 		tooth.material_override = gear_mat; var a := k * TAU / 8
 		tooth.position = Vector3(cos(a) * 0.3, sin(a) * 0.3, 0); tooth.rotation.z = a; n.add_child(tooth)
 	var hole := MeshInstance3D.new(); var hm := CylinderMesh.new(); hm.top_radius = 0.09; hm.bottom_radius = 0.09; hm.height = 0.1
-	hole.mesh = hm; hole.material_override = M.std(Color(0.25, 0.2, 0.15)); hole.rotation.x = PI / 2; n.add_child(hole)
+	hole.mesh = hm; hole.material_override = M.std(Color(0.25, 0.2, 0.15)); hole.rotation.x = PI / 2
+	if P505.ON: hole.free()
+	else: n.add_child(hole)
 	sprockets.append({ n = n, pos = pos, ph = rng.randf() * TAU })
 
 ## a sprocket trail along a straight line (count gears from a to b)

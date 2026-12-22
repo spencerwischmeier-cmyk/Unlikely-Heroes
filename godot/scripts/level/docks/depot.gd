@@ -9,6 +9,7 @@ extends RefCounted
 ##     sprockets and the switch that rolls up the east loading-bay door).
 ##   The sky berth (x 112..138, z 18..42): a cargo freighter moored in its cradle, a second jib crane loading it.
 
+const P505 := preload("res://scripts/level/pick505/pick505.gd")      # pickups up close (PC)
 const M := preload("res://scripts/mats.gd")
 const Anim := preload("res://scripts/level/docks/anim.gd")
 const CH := 2.4        # container height (a double jump clears one)
@@ -52,7 +53,8 @@ static func sprocket(A: Node3D, pos: Vector3, value := 5) -> void:
 	var mi := MeshInstance3D.new(); mi.mesh = tor; mi.material_override = mat; mi.rotation.x = PI / 2
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	holder.add_child(mi)
-	for k in 6:   # teeth
+	if P505.ON: mi.mesh = P505.cog(0.38, 0.05); mi.rotation.x = 0.0
+	for k in 0 if P505.ON else 6:   # teeth
 		var tb := BoxMesh.new(); tb.size = Vector3(0.12, 0.1, 0.12)
 		var tm := MeshInstance3D.new(); tm.mesh = tb; tm.material_override = mat
 		tm.position = Vector3(cos(k * TAU / 6), 0, sin(k * TAU / 6)) * 0.33
@@ -149,6 +151,7 @@ static func button(L: Node3D, A: Node3D, pos: Vector3, label: String, fn: Callab
 	var cap := Node3D.new(); n.add_child(cap)
 	var c := CylinderMesh.new(); c.top_radius = 0.7; c.bottom_radius = 0.75; c.height = 0.25
 	L.mesh_at(c, M.glow(color, 3.0), Vector3(0, 0.3, 0), cap)
+	if P505.ON: (cap.get_child(0) as MeshInstance3D).mesh = P505.button_cap(); P505.button_collar(L, n)
 	var l := OmniLight3D.new(); l.light_color = color; l.light_energy = 1.5; l.omni_range = 4.0; l.position.y = 0.8; n.add_child(l)
 	var t := Label3D.new(); t.text = label; t.font_size = 64; t.pixel_size = 0.006; t.outline_size = 12
 	t.modulate = Color(1, 0.9, 0.6); t.billboard = BaseMaterial3D.BILLBOARD_ENABLED; t.position.y = 2.0; n.add_child(t)
