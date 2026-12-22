@@ -109,6 +109,7 @@ func _pack_names() -> void:
 
 func _name(p: Node, s: AudioStream) -> String:
 	if s.resource_path != "": return s.resource_path.get_file().get_basename()
+	if s.resource_name != "": return s.resource_name.get_basename()   # mix496: sndpcm412's PCM copies carry the file name here
 	if t - _rev_t > 5.0: _loop_names()
 	if _rev.has(s): return str(_rev[s])
 	# mix491: a duplicated Ogg keeps its packet data: name it by the loaded stream that shares it
