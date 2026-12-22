@@ -898,7 +898,7 @@ func _test() -> void:
 		results.append("%s %s" % [id, "PASS" if ok else "FAIL"])
 		print("[setpiece-test] %s %s (resets %d)" % [id, "PASS" if ok else "FAIL", resets])
 	print("[setpiece-test] summary: ", ", ".join(results))
-	get_tree().quit()
+	get_tree().quit(1 if results.any(func(x): return String(x).ends_with("FAIL")) else 0)   # flake499: a FAIL sets the exit code
 
 func _hold(action: String, on: bool) -> void:
 	if on: Input.action_press(action)
