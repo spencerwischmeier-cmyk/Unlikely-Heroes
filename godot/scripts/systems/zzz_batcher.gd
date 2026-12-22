@@ -648,7 +648,12 @@ func _merge() -> void:
 	var gone := {}
 	var t_build := 0
 	if OS.has_feature("threads") and not OS.get_cmdline_user_args().has("--batch-no-threads"):
-		for job in jobs: _fetch(job)
+		var fetch_t := 0        # load498: the grouping's frame ends here; the reading goes on a few ms a frame (_fetch copes with pieces gone since)
+		for job in jobs:
+			if preload("res://scripts/level/load498/load498.gd").due(fetch_t):
+				if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+				fetch_t = Time.get_ticks_usec()
+			_fetch(job)
 		t_fetch = Time.get_ticks_msec() - t0 - t_group
 		_tid = WorkerThreadPool.add_group_task(_build_job, jobs.size(), -1, true, "batcher")
 		while not WorkerThreadPool.is_group_task_completed(_tid):

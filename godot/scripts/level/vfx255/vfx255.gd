@@ -62,12 +62,12 @@ func _ready() -> void:
 	_on = 1
 	if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	if not is_inside_tree(): return
-	_scan_level()
+	await _scan_level()      # (not sliced: no wait)
 	get_tree().node_added.connect(_added)          # emitters made later (FX's pool, bursts, events): one check each
 	for w in [4.0, 12.0]:                          # late builders that set their particles up after adding them
 		if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, w): return
 		if not is_inside_tree(): return
-		_scan_level()
+		if not await _scan_level(preload("res://scripts/level/load498/load498.gd").ON): return
 	if log_on: print("[vfx255] %s" % stats)
 
 func _process(dt: float) -> void:
@@ -99,12 +99,23 @@ func _flush() -> void:
 		if is_instance_valid(n) and n.is_inside_tree(): _node(n, fx != null and n.get_parent() == fx)
 	_pending.clear()
 
-func _scan_level() -> void:
+## sliced (load498, the two late looks): a few ms a frame
+func _scan_level(sliced := false) -> bool:
+	const L498 := preload("res://scripts/level/load498/load498.gd")
+	var ts := Time.get_ticks_usec()
 	_bills()
 	var fx: Node = get_tree().root.get_node_or_null("FX")
 	if fx: for c in fx.get_children(): _node(c, true)
-	for n in L.find_children("*", "CPUParticles3D", true, false): _node(n, false)
-	for n in L.find_children("*", "GPUParticles3D", true, false): _node(n, false)
+	for k in ["CPUParticles3D", "GPUParticles3D"]:
+		if sliced:
+			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return false
+			ts = Time.get_ticks_usec()
+		for n in L.find_children("*", k, true, false):
+			if sliced and L498.due(ts):
+				if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return false
+				ts = Time.get_ticks_usec()
+			if is_instance_valid(n) and (not sliced or (n as Node).is_inside_tree()): _node(n, false)
+	return true
 
 func _node(n: Node, from_fx: bool) -> void:
 	if not (n is CPUParticles3D or n is GPUParticles3D): return

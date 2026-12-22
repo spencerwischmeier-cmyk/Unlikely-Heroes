@@ -103,10 +103,16 @@ func _process(dt: float) -> void:
 	var p := get_parent().get_node_or_null("Pop222")
 	if _t < 6.0 or (p != null and p.is_processing() and _t < 200.0): return
 	set_process(false)
+	var ts := Time.get_ticks_usec()
 	for c in get_parent().get_children():
+		if not is_instance_valid(c): continue
 		if SKIP.has(String(c.name)): continue
 		if c is GeometryInstance3D: _line(c)
-		for g in c.find_children("*", "GeometryInstance3D", true, false): _line(g)
+		for g in c.find_children("*", "GeometryInstance3D", true, false):
+			if preload("res://scripts/level/load498/load498.gd").due(ts):      # load498: a few ms a frame
+				if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+				ts = Time.get_ticks_usec()
+			if is_instance_valid(g): _line(g)
 	if log_on: print("[img495] lines: %d thin pieces in %d batches and cables, %d materials; left alone %s; shadows %s" % [n_lines, n_nodes, _keep.size(), skipped, stats])
 
 func _line(g: GeometryInstance3D) -> void:
