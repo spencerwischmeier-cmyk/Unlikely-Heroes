@@ -30,6 +30,7 @@ const HOOK1 := Vector3(37.8, 29.4, -47.0)
 const HOOK2 := Vector3(29.2, 29.4, -41.9)
 const RING_Y := 16.2                           # maintenance ring round the tower
 const T586 := preload("res://scripts/level/truss586/truss586.gd")   # rolled steel sections, joints and feet (PC)
+const G634 := preload("res://scripts/level/g634/g634.gd")            # joists, bolts and grating on the decks (PC)
 const HELIX_Y0 := 20.3                         # spiral catwalk round the spire: bottom (by the deck) ...
 const HELIX_Y1 := 28.4                         # ... and the lookout at the top
 const PERCH_C1 := Rect2(24.9, -27.9, 1.8, 1.8) # wind perch off the catwalk, top 12.8
@@ -375,6 +376,7 @@ static func _tower(L: Node3D, fx: Node3D) -> void:
 	# brackets under the ring
 	for s in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
 		strut(root, Vector3(C.x + s.x * 1.75, y - 2.2, C.z + s.y * 1.75), Vector3(C.x + s.x * 3.1, y - 0.3, C.z + s.y * 3.1), 0.12, mats.steel)
+	G634.ring(root, Vector3(C.x, y, C.z), w_in, w_out, mats.steel)
 	L.railing(C.x - w_out, C.z - w_out, C.x + w_out, C.z - w_out, y)
 	L.railing(C.x + w_out, C.z - w_out, C.x + w_out, C.z + w_out, y)
 	L.railing(C.x - w_out, C.z - w_out, C.x - w_out, C.z + w_out, y)
@@ -388,6 +390,9 @@ static func _tower(L: Node3D, fx: Node3D) -> void:
 	boxm(root, Vector3(C.x, 19.0, C.z), Vector3(7.6, 0.5, 7.6), mats.steel)
 	for s in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
 		strut(root, Vector3(C.x + s.x * 1.75, 16.6, C.z + s.y * 1.75), Vector3(C.x + s.x * 3.7, 18.8, C.z + s.y * 3.7), 0.18, mats.red)
+	G634.deck(Transform3D(Basis.IDENTITY, Vector3(C.x, 19.25, C.z)), 7.6, 7.6, 0.5, { joists = 1.3, beam = 0.2 })
+	G634.deck(Transform3D(Basis.IDENTITY, Vector3(C.x, 20.0, C.z)), 8.0, 8.0, 0.8, { kerb = 0.3, plate = 2.0 })
+	G634.flush(root, mats.steel)
 
 static func _spire(L: Node3D, fx: Node3D) -> void:
 	var root := Node3D.new(); root.name = "MastSpire"; L.add_child(root)
@@ -415,9 +420,11 @@ static func _spire(L: Node3D, fx: Node3D) -> void:
 	# braces tying the spire to the tower
 	for y in [12.0, 16.0]:
 		strut(root, s + Vector3(-0.7, y, 0.7), Vector3(C.x + 1.8, y + 0.8, C.z - 1.8), 0.14, mats.steel)
+	G634.deck(Transform3D(Basis.IDENTITY, s + Vector3(0, 33.09, 0)), 2.0, 2.0, 0.18, { joists = 0.7, beam = 0.12, grate = [Rect2(-0.95, -0.95, 1.9, 1.9)] })
 	# a flag from the crow's nest
 	flag_pole(root, fx, s + Vector3(-0.9, 33.1, -0.9), 2.6, Vector3(0, 0, 1), Color(0.95, 0.42, 0.18), flag_mat(fx))
 	_helix(L, fx, root)
+	G634.flush(root, mats.steel)
 
 ## a box collider (and optional mesh) with an arbitrary basis (columns scaled by size)
 static func obox(parent: Node3D, basis: Basis, size: Vector3, pos: Vector3, mat: Material, collide := true) -> void:
@@ -449,6 +456,7 @@ static func _helix(L: Node3D, fx: Node3D, root: Node3D) -> void:
 		var len := pa.distance_to(pb) + 0.16
 		obox(root, b, Vector3(1.15, 0.16, len), mid - up * 0.08, mats.grate)
 		obox(root, b, Vector3(1.2, 0.05, len), mid - up * 0.2, mats.steel, false)
+		G634.step(b, mid, 1.15, len, 0.225)
 		# outer rail (solid) and inner guard (solid, a thin pipe to look at)
 		obox(root, b, Vector3(0.08, 0.9, len), mid - rad * 0.62 + up * 0.45, null)
 		if i > 0:   # the first step is open on the outside: that's where the bridge from the deck joins
@@ -466,6 +474,7 @@ static func _helix(L: Node3D, fx: Node3D, root: Node3D) -> void:
 	var side0 := dir0.cross(Vector3.UP).normalized()
 	var b0 := Basis(side0, dir0.cross(side0) if dir0.cross(side0).y > 0 else -dir0.cross(side0), dir0)
 	obox(root, b0, Vector3(1.1, 0.16, d0.distance_to(h0) + 0.3), (d0 + h0) * 0.5 - Vector3(0, 0.08, 0), mats.grate)
+	G634.step(b0, (d0 + h0) * 0.5, 1.1, d0.distance_to(h0) - 0.2)
 	# the lookout at the top
 	var ae := a0 + turn
 	var rd := Vector3(cos(ae), 0, sin(ae))
@@ -476,6 +485,8 @@ static func _helix(L: Node3D, fx: Node3D, root: Node3D) -> void:
 	obox(root, lb, Vector3(2.4, 0.24, 2.4), Vector3(lc.x, y1 - 0.12, lc.z), mats.grate)
 	for e in [[lz * 1.2, Vector3(2.4, 0.22, 0.2)], [lx * 1.2, Vector3(0.2, 0.22, 2.4)], [-lx * 1.2, Vector3(0.2, 0.22, 2.4)]]:
 		obox(root, lb, e[1], Vector3(lc.x, y1 - 0.08, lc.z) + e[0], mats.hazard, false)
+	G634.deck(Transform3D(lb, Vector3(lc.x, y1, lc.z)), 2.4, 2.4, 0.24, { joists = 0.8, beam = 0.14, kerb = 0.2, rim_y = 0.03, rim = [[0, 1.0, 2.4], [1, 1.0, 2.4], [1, -1.0, 2.4]],
+		grate = [Rect2(-1.05, -1.1, 2.1, 2.15)] })
 	# far railing (solid); the sides are open to the wind
 	obox(root, lb, Vector3(2.4, 1.05, 0.1), Vector3(lc.x, y1 + 0.52, lc.z) + lz * 1.2, null)
 	strut(root, Vector3(lc.x, y1 + 1.0, lc.z) + lz * 1.2 - lx * 1.2, Vector3(lc.x, y1 + 1.0, lc.z) + lz * 1.2 + lx * 1.2, 0.08, mats.white)
@@ -595,6 +606,9 @@ static func _east_route(L: Node3D, fx: Node3D) -> void:
 	for x in [25.0, 28.0, 30.4]:
 		strut(root, Vector3(x, C1_Y - 0.35, C1.position.y), Vector3(x, C1_Y - 0.35, C1.end.y), 0.12, mats.steel)
 		strut(root, Vector3(x, C1_Y - 0.3, C1.end.y), Vector3(C.x + 1.8, 19.4, C.z + 1.8), 0.05, mats.steel)
+	G634.deck(Transform3D(Basis.IDENTITY, Vector3(c.x, C1_Y, c.y)), C1.size.x, C1.size.y, 0.36, { joists = 1.3, beam = 0.16, kerb = 0.2, rim_y = 0.01, rim = [[0, 1.0, C1.size.x], [0, -1.0, C1.size.x]],
+		grate = [Rect2(-4.5, -0.95, 2.96, 1.9), Rect2(-1.48, -0.95, 2.96, 1.9), Rect2(1.54, -0.95, 2.96, 1.9)] })
+	G634.flush(root, mats.steel)
 	# wind baffles: stand south of one and the gust can't reach you
 	var shelters: Array = []
 	for bx in [23.4, 27.2]:
@@ -675,6 +689,8 @@ static func _pylon(L: Node3D, fx: Node3D) -> void:
 	L.islands["mast_pylon"] = P1; L.heights["mast_pylon"] = P1_Y
 	boxm(root, Vector3(c1.x, P1_Y - 0.3, c1.y), Vector3(P1.size.x, 0.6, P1.size.y), mats.grate, true)
 	_edges(root, P1, P1_Y)
+	G634.deck(Transform3D(Basis.IDENTITY, Vector3(c1.x, P1_Y, c1.y)), P1.size.x, P1.size.y, 0.6, { joists = 1.5, beam = 0.24, kerb = 0.25, plate = 2.1 })
+	G634.flush(root, mats.steel)
 	# the pylon under P1 down into the clouds
 	lattice(root, Vector3(c1.x, 0, c1.y), -40.0, P1_Y - 0.6, 6.5, 4.2, 6, 0.4, 0.15, [mats.red, mats.white], mats.steel)
 	for s in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
@@ -700,6 +716,8 @@ static func _pylon(L: Node3D, fx: Node3D) -> void:
 	L.islands["mast_pylon_top"] = P2; L.heights["mast_pylon_top"] = P2_Y
 	boxm(root, Vector3(c2.x, P2_Y - 0.3, c2.y), Vector3(P2.size.x, 0.6, P2.size.y), mats.grate, true)
 	_edges(root, P2, P2_Y)
+	G634.deck(Transform3D(Basis.IDENTITY, Vector3(c2.x, P2_Y, c2.y)), P2.size.x, P2.size.y, 0.6, { joists = 1.25, beam = 0.24, kerb = 0.25, plate = 2.05 })
+	G634.flush(root, mats.steel)      # (within the slab's own box + 0.35 m: chief423 hides them together)
 	for s in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
 		var top := Vector3(c2.x + s.x * (P2.size.x * 0.5 - 0.3), P2_Y - 0.6, c2.y + s.y * (P2.size.y * 0.5 - 0.3))
 		var bot := Vector3(top.x, P1_Y, top.z)
