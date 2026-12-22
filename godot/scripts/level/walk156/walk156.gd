@@ -57,6 +57,7 @@ func _apply() -> void:
 	tops.append_array(w.tops)
 	w.tops.clear()
 	_old = w._old.duplicate()
+	w._old.clear()   # fix496: soak495 frees a walk154's held boxes as it goes; these are ours now
 	w.free()
 	var sp := L.get_world_3d().direct_space_state
 	for node in L.find_children("*", "MeshInstance3D", true, false):
