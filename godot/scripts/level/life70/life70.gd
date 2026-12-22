@@ -115,7 +115,7 @@ func _haul(r: Rect2, y: float, len_: float, kind: String, tint := Color(1, 1, 1)
 		crate.mesh = _box(Vector3(0.5, 0.4, 0.5)); crate.material_override = _mat("crate", Color(0.52, 0.4, 0.26))
 	else:
 		var f: MeshInstance3D = S560.forklift() if S560.ON else _forklift(); f.scale = Vector3.ONE * 1.1; holder.add_child(f)
-		crate.mesh = S560.crate(Vector3(0.9, 0.8, 0.9)) if S560.ON else _box(Vector3(0.9, 0.8, 0.9)); crate.material_override = _mat("crate70", Color(0.85, 0.62, 0.2))
+		crate.mesh = S560.crate(Vector3(0.9, 0.8, 0.9)) if S560.ON else _box(Vector3(0.9, 0.8, 0.9)); crate.material_override = null if S560.ON else _mat("crate70", Color(0.85, 0.62, 0.2))
 	holder.add_child(crate)
 	_add(holder, a, 0.0)
 	var it := { k = "bot", n = holder, body = body, crate = crate, a = a, b = b, u = rng.randf(), dir = 1, pause = 0.0, sp = rng.randf_range(0.9, 1.3) if kind == "bot" else rng.randf_range(1.4, 1.9),
