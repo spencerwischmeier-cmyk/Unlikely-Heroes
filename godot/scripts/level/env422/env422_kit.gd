@@ -94,7 +94,7 @@ static func windsock(B, host: Node3D, p: Vector3, h := 3.2) -> Node3D:
 	var pivot := Node3D.new(); pivot.name = "E422_sock"; host.add_child(pivot)
 	pivot.global_position = p + Vector3(0, h - 0.15, 0)
 	var mi := MeshInstance3D.new(); mi.mesh = _sock_mesh; mi.material_override = _sock_mat
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if Kit.Img.wanted("shadows") else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.visibility_range_end = 120.0
 	# the tube lies along the pivot's +x (wide end at the mast), drooping a little
 	mi.transform = Transform3D(Basis(Vector3(0, 0, 1), PI / 2), Vector3(0.98, 0, 0))

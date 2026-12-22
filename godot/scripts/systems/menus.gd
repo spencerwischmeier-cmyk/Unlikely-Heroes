@@ -78,7 +78,7 @@ const CHOICES := {
 }
 const CHOICE_DEFAULTS := { difficulty = 1, shake = 2, hitstop = 0, sub_size = 0, sub_bg = 0, flashing = 0, aim_assist = 2, vsync = 0, fps_cap = 0 }
 const CHOICE_HINTS := {
-	difficulty = ["Bots hit softer and take turns, a bigger hull, checkpoints patch you up.", "The game as tuned.", "Harder hits, quicker shots, a smaller hull."],
+	difficulty = ["Softer hits, bots that take turns, a bigger hull, and checkpoints that patch you up.", "The way it was built to be played.", "Harder hits, quicker shots, a smaller hull."],
 }
 
 var layer: CanvasLayer
@@ -1028,7 +1028,7 @@ static func _thousands(n: int) -> String:
 ## [name, icon, button tokens, description]; "@x" tokens are actions drawn as keys, the rest small words
 const MOVES := [
 	["JUMP + JETPACK", "up", ["@jump", "x2"], "Hop, then press again in the air to fire the jetpack for a second jump."],
-	["GLIDE", "jet", ["@jump", "hold"], "After the jetpack jump, hold jump while falling to float down slowly."],
+	["GLIDE", "jet", ["@jump", "hold"], "After the jetpack jump, keep holding jump to glide down slowly."],
 	["DASH", "dash", ["@dash"], "A quick burst along the ground or through the air."],
 	["LONG JUMP", "dash", ["@dash", "then", "@jump"], "Jump straight out of a running dash to fly much further."],
 	["SLIDE", "dash", ["@dash", "hold"], "Keep holding dash as a dash ends: slide under low gaps and pick up speed downhill. Jump out to keep it."],
@@ -1052,9 +1052,9 @@ const BOTS := [
 	["plated", "PLATED ROLLER", Color(0.75, 0.8, 0.9), "Bolts just TINK off. Crack the plates with a heavy hit (wrench, stomp, air slam, lobber), then finish it."],
 	["hornet", "TIN HORNET", Color(1.0, 0.8, 0.3), "Circles and shoots. When its red aim line freezes, sidestep or jump. Hit it while it charges to stagger it."],
 	["welder", "SPOT WELDER", Color(0.55, 0.85, 1.0), "Welds a line along the floor at you: hop the bead or step off the chalk. After three seams it overheats: wrench it then."],
-	["patch", "PATCH DRONE", Color(0.45, 1.0, 0.88), "Tapes itself to another bot: mends it and soaks your bolts. Hit the drone first (one hit snaps the tape), or wrench the bot to pop the bubble."],
-	["hoarder", "SCRAP HOARDER", Color(0.55, 0.8, 1.0), "Hides behind a wall of magnet scrap: bolts CLANK off the front. Get round the side, wrench the wall apart, or dodge its throw (leave the red rings) and hit it while its magnet is empty."],
-	["crew", "WORK CREW", Color(1.0, 0.75, 0.25), "Three hard-hats build barricades and fire rivets over them. Get round the side, and move when a hat lamp flares."],
+	["patch", "PATCH DRONE", Color(0.45, 1.0, 0.88), "Tapes itself to another bot: patches it up and soaks up your bolts. Hit the drone first (one hit snaps the tape), or wrench the bot to pop the bubble."],
+	["hoarder", "SCRAP HOARDER", Color(0.55, 0.8, 1.0), "Hides behind a wall of magnet scrap: bolts CLANK off the front. Get around the side, wrench the wall apart, or dodge its throw (leave the red rings) and hit it while its magnet is empty."],
+	["crew", "WORK CREW", Color(1.0, 0.75, 0.25), "Three hard-hats build barricades and fire rivets over them. Get around the side, and move when a hat lamp flares."],
 	["chief", "CREW CHIEF", Color(1.0, 0.45, 0.3), "Runs a squad. Step out of its red charge lane: if it hits a wall it is dazed and takes double damage."],
 	["crane", "CRANE BOT", Color(1.0, 0.35, 0.3), "Leave the red ring before the magnet drops, and wrench its Scrap Rollers back into the crane for big damage."],
 ]
@@ -1074,8 +1074,8 @@ const LEARNED := [
 const TRICKS := {
 	"arc_lancer": ["VENT LANCE", "bolt", ["@fire", "hold, let go"], "Fire till the Arc Lancer runs hot, then let go: the stored heat goes out as one big lance."],
 	"scatter_bloom": ["PETAL PUNCH", "dash", ["@fire", "up close"], "Blast a bot point-blank with the Scatter Bloom to shove it (and its friends) back."],
-	"thump_lobber": ["AIRBURST", "star", ["@fire", "again"], "Press fire again while a Thump Lobber bomb is in the air to pop it over bots' heads."],
-	"seeker_hive": ["HIVE LOCK", "star", ["@fire", "hold, let go"], "Hold fire on bots to lock them, let go to send the Seeker Hive drones after every lock."],
+	"thump_lobber": ["AIRBURST", "star", ["@fire", "again"], "Press fire again while a thump-bomb is in the air to pop it over the bots' heads."],
+	"seeker_hive": ["HIVE LOCK", "star", ["@fire", "hold, let go"], "Hold fire on bots to lock on, then let go to send Seeker Hive drones after every lock."],
 }
 
 ## the MOVES page: every basic move, then the weapon tricks for weapons owned and what has been taught since
@@ -1467,8 +1467,8 @@ func _draw_progress_head() -> void:
 	var nm := str(d.get("name", "SKYHARBOR"))
 	HD.badge(ci, Vector2(30, 31), 24, GOLD)
 	HD.icon(ci, "washer", Vector2(30, 31), 15, GOLD, 1.0, 0.0)
-	var w := HD.text(ci, font, Vector2(68, U495.v(44, 40)), "LEVEL %d  ·  %s" % [int(d.get("num", 1)), nm], 38, Color(1, 0.86, 0.45), 0, 8)
-	HD.text(ci, body, Vector2(U495.v(88, 76) + w, U495.v(42, 40)), "What's here, and what waits for later", 20, Color(0.85, 0.92, 1.0), 0, 4)
+	var w := HD.text(ci, font, Vector2(68, U495.v(44, 40)), preload("res://scripts/level/text495/text495.gd").v("EPISODE %d  ·  %s", "LEVEL %d  ·  %s") % [int(d.get("num", 1)), nm], 38, Color(1, 0.86, 0.45), 0, 8)
+	HD.text(ci, body, Vector2(U495.v(88, 76) + w, U495.v(42, 40)), preload("res://scripts/level/text495/text495.gd").v("What's here, what waits for later", "What's here, and what waits for later"), 20, Color(0.85, 0.92, 1.0), 0, 4)
 
 func _open_progress() -> void:
 	if state != "pause": return

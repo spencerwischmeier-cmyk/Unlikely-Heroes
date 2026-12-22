@@ -64,7 +64,7 @@ const TRICK := {
 }
 ## bot file tips that the new rules change: [key, extra sentence]
 const BOT_EXTRA := {
-	"plated": " Seeker drones just tink off it.",
+	"plated": " Seeker drones bounce off too.",
 	"patch": " Seeker drones only chip its bubble.",
 	"crew": " An orange glint over the wall means a rivet: move!",
 }
@@ -104,7 +104,7 @@ static func move_rows() -> Array:
 	if off: return []
 	var c = _c24()
 	var out := []
-	if c.rattle: out.append(["WRENCH, THEN BLAST", "hull", ["@melee", "then", "@fire"], "A wrench hit rattles a bot: while the stars spin, blaster hits land half again as hard."])
+	if c.rattle: out.append(["WRENCH, THEN BLAST", "hull", ["@melee", "then", "@fire"], "A wrench hit rattles a bot: while the stars spin, blaster hits land 50% harder."])
 	if c.quench: out.append(["COOL THE COILS", "heat", ["@melee", "when hot"], "Arc Lancer running hot? A wrench swing that lands cools it, even out of an overheat."])
 	if c.swing_cancel: out.append(["SWING CANCEL", "dash", ["@dash", "or", "@jump"], "Dash or jump out of a wrench swing: the next swing is ready at once."])
 	if c.quick_draw: out.append(["QUICK DRAW", "ammo", ["@swap"], "Swaps are near instant: swap instead of waiting out a slow reload."])
@@ -221,7 +221,7 @@ func _card(what: String) -> void:
 	match what:
 		"hive_plate":
 			id = "seeker_hive"; title = "DRONES GO TINK!"
-			sub = ("Plating shrugs off drones. Lob a Thump bomb (%s) or wrench it (%s)." % [_key("lobber"), _key("melee")]) if c.usable("thump_lobber") \
+			sub = ("Plating shrugs off drones. Lob a thump-bomb (%s) or wrench it (%s)." % [_key("lobber"), _key("melee")]) if c.usable("thump_lobber") \
 				else "Plating shrugs off drones. Crack it with the wrench (%s) or a stomp." % _key("melee")
 		"hive_close":
 			id = "seeker_hive"; title = "TOO CLOSE FOR DRONES!"
@@ -234,7 +234,7 @@ func _card(what: String) -> void:
 			sub = "Scatter Bloom blasts knock bot shots right out of the air."
 		"group":
 			id = "thump_lobber"; title = "BUNCHED UP!"
-			sub = "Lob a Thump bomb into the pack (%s)." % _key("lobber")
+			sub = "Lob a thump-bomb into the pack (%s)." % _key("lobber")
 		"quench":
 			if not _c24().quench: return
 			id = "arc_lancer"; title = "COOL THE COILS"

@@ -131,7 +131,7 @@ func _payout(lk: Dictionary) -> void:
 	for r in lk.get("rewards", []):
 		if r.kind == "nibs":
 			Game.data["chrome_nibs"] = int(Game.data.get("chrome_nibs", 0)) + int(r.n)
-			if Game.hud and Game.hud.has_method("toast"): Game.hud.toast("CHROME NIBS +%d" % int(r.n), "Rare parts for weapon mods.", Color(0.8, 0.9, 1.0))
+			if Game.hud and Game.hud.has_method("toast"): Game.hud.toast("+%d CHROME NIBS" % int(r.n), "Rare parts for weapon mods.", Color(0.8, 0.9, 1.0))
 
 func _refresh_lights() -> void:
 	for lk in locks:

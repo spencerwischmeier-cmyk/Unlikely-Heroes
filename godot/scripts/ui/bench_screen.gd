@@ -180,7 +180,7 @@ func _press(id: String) -> void:
 				if int(it.path) > 0 and Tune.TREE[weapon].paths[int(it.path) - 1].ids[0] == id:
 					info = "%s fitted: you're on the %s path." % [it.name, Tune.TREE[weapon].paths[int(it.path) - 1].name]
 			else:
-				_deny("You need %d more Chrome Nibs. Nibs hide in secret stashes, Gripes and side jobs." % (int(it.price) - Tune.nibs()))
+				_deny("You need %s. %s" % [preload("res://scripts/level/text495/text495.gd").more(int(it.price) - Tune.nibs(), "Chrome Nib"), preload("res://scripts/level/text495/text495.gd").nib_tip()])
 
 func _deny(s: String) -> void:
 	Snd.play("shop_deny", -4)

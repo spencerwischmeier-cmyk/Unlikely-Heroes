@@ -33,6 +33,7 @@ const T27 := preload("res://scripts/systems/teach27.gd")   # weapon jobs in the 
 ## Tune-Up Bench (2026-12-09): weapon mods under their own header after the stock, opened by weapon level and paid in
 ## Chrome Nibs (systems/tuneup.gd). A fitted mod's row switches it off and on. `--no-tuneup` hides them.
 const Tune := preload("res://scripts/systems/tuneup.gd")
+const T495 := preload("res://scripts/level/text495/text495.gd")   # the shop lines' wording (`--no-text495`)
 const NIB := Color(0.78, 0.9, 1.0)
 
 var kiosks: Array = []        # { node: Node3D, spot: Dictionary, front: Vector3 }
@@ -279,7 +280,7 @@ func _buy_mod(id: String, it: Dictionary) -> void:
 		Snd.play("shop_deny", -2)
 		if not (Snd.voice_player and Snd.voice_player.playing): Snd.bark("gizmart", "poor")
 		_mood(open_i, "sad", 1.6)
-		info_text = "You need %d more Chrome Nibs. Nibs hide in secret stashes, Gripes and side jobs." % (int(it.price) - Tune.nibs())
+		info_text = "You need %s. %s" % [T495.more(int(it.price) - Tune.nibs(), "Chrome Nib"), T495.nib_tip()]
 		_fx_deny(id)
 	_refresh()
 
@@ -474,13 +475,14 @@ func _status(id: String) -> String:
 		var wn: String = Game.combat.weapon_name(it.weapon) if Game.combat else ""
 		var k := HintDev.pick({ kb = "Press SPACE or ENTER", pad = "Press {jump}", touch = "Tap it again" })
 		if Tune.owned(id): return "%s is fitted and %s. %s to switch it %s." % [it.name, "ON" if Tune.on(id) else "OFF", k, "off" if Tune.on(id) else "on"]
+		if not Tune.slot_open(id) and T495.on: return "Slot %d opens when the %s reaches V%d. Keep using it!" % [int(it.lv) - 1, wn, int(it.lv)]
 		if not Tune.slot_open(id): return "Slot %d of the %s opens at V%d. Use the %s to level it up." % [int(it.lv) - 1, wn, int(it.lv), wn]
 		if Tune.nibs() >= int(it.price): return "%s costs %d Chrome Nibs. %s and it's fitted." % [it.name, it.price, k]
-		return "You need %d more Chrome Nibs for %s. Nibs hide in secret stashes, Gripes and side jobs." % [int(it.price) - Tune.nibs(), it.name]
+		return "You need %s for %s. %s" % [T495.more(int(it.price) - Tune.nibs(), "Chrome Nib"), it.name, T495.nib_tip()]
 	if not ux:
 		if Game.has(id): return "%s is already yours. Gizmart remembers every customer." % it.name
 		if Game.nuts() >= int(it.price): return "%s costs %d sprockets. %s" % [it.name, it.price, "Tap it twice and it's yours." if Device.touch() else "Press buy and it's yours."]
-		return "You need %d more sprockets for the %s." % [int(it.price) - Game.nuts(), it.name]
+		return "You need %s for the %s." % [T495.more(int(it.price) - Game.nuts(), "sprocket"), it.name]
 	var gift := Fund.ITEMS.has(id)
 	if Game.has(id):
 		if gift: return "You already chipped in for the %s. The city remembers. So does Gizmart." % it.name
@@ -489,7 +491,7 @@ func _status(id: String) -> String:
 	if Game.nuts() >= int(it.price):
 		if gift: return "%s: %d sprockets to the Fix-It Fund. No power, just something nice for the city. %s to give." % [it.name, it.price, key]
 		return "%s costs %d sprockets. %s and it's yours." % [it.name, it.price, key]
-	return "You need %d more sprockets for the %s. Smash crates, beat bots and poke around for finds." % [int(it.price) - Game.nuts(), it.name]
+	return "You need %s for the %s. Smash crates, beat bots and poke around for finds." % [T495.more(int(it.price) - Game.nuts(), "sprocket"), it.name]
 
 func _refresh() -> void:
 	wallet_pop = 1.0

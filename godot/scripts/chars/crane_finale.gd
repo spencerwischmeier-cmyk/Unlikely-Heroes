@@ -192,7 +192,7 @@ func tick(dt: float) -> void:
 	if not told and t > 1.5 and (not late or t > 14.0 or boss.state == "hold"):
 		told = true
 		if (not magnets.is_empty() or cw) and Game.hud and Game.hud.has_method("toast"):
-			var yt := "Crane steel in a blue ring: hit the magnet box. Striped ring over the crane: shoot the latch."
+			var yt: String = preload("res://scripts/level/text495/text495.gd").v("Its magnet over a blue ring? Hit the magnet box. Striped ring over the crane? Shoot the latch.", "Crane steel in a blue ring: hit the magnet box. Striped ring over the crane: shoot the latch.")
 			if not preload("res://scripts/level/teach415/teach415.gd").yard_card("TURN THE YARD ON IT", yt, MAG_COL, 6.0):   # teach415: a fight card, not held for the whole fight
 				Game.hud.toast("TURN THE YARD ON IT", yt, MAG_COL, 6.0)
 	lance_t = maxf(0.0, lance_t - dt)
