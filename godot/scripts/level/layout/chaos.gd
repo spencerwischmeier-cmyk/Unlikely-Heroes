@@ -215,7 +215,7 @@ func fire(pos: Vector3, size := 1.0, light := true) -> void:
 	q.material = _fire_mat
 	if HD:
 		if not _smoke_mats.has("fire_hd"):
-			var fm := ShaderMaterial.new(); fm.shader = load("res://shaders/fire_particle.gdshader"); _smoke_mats["fire_hd"] = fm
+			var fm := ShaderMaterial.new(); fm.shader = preload("res://scripts/level/o619/o619.gd").shader("res://shaders/fire_particle.gdshader"); _smoke_mats["fire_hd"] = fm
 			if ON529: fm.set_shader_parameter("compat_depth", true)
 			preload("res://scripts/level/g640/g640.gd").look(fm)
 			if not preload("res://scripts/level/fix129/fix129.gd").off: fm.set_shader_parameter("intensity", 1.35); fm.set_shader_parameter("whiten", 0.2)   # fix129: warm see-through flame, not a white pillar
@@ -268,7 +268,7 @@ func smoke(pos: Vector3, size := 1.0, dark := true) -> void:
 	if HD:
 		var hk := key + "_hd"
 		if not _smoke_mats.has(hk):
-			var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/smoke_particle.gdshader")
+			var sm := ShaderMaterial.new(); sm.shader = preload("res://scripts/level/o619/o619.gd").shader("res://shaders/smoke_particle.gdshader")
 			sm.set_shader_parameter("ember", 1.2 if dark else 0.0)
 			sm.set_shader_parameter("true583", dark and preload("res://scripts/level/true583/true583.gd").ON)
 			if ON529: sm.set_shader_parameter("compat_depth", true)
