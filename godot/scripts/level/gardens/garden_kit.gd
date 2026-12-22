@@ -768,6 +768,7 @@ void fragment() {
 	RIM_TINT = 0.4;
 }
 """
+	preload("res://scripts/level/o618/once618.gd").ready(s)      # o618: the shared wind from the start
 	return s
 
 static func _water_shader() -> Shader:

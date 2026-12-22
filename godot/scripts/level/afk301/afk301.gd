@@ -91,7 +91,7 @@ var unstuck := 0
 ## walkers held up right next to a still Vesk get a new destination
 func _unstick() -> void:
 	if not ON or afk() < 10.0 or Game.player == null or Game.level == null: _stuck.clear(); return
-	if _crowd == null or not is_instance_valid(_crowd): _crowd = Game.level.find_child("Crowd", true, false)
+	if _crowd == null or not is_instance_valid(_crowd): _crowd = preload("res://scripts/level/spike532/spike532.gd").named(Game.level, "Crowd")     # spike532
 	if _crowd == null or _crowd.get("people") == null: return
 	var pp: Vector3 = Game.player.global_position
 	var seen := {}

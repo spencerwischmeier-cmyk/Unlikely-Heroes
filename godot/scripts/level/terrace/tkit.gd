@@ -222,8 +222,9 @@ void fragment() {
 	RIM = 0.2;
 }
 """
-	var m := ShaderMaterial.new(); m.shader = sh; m.set_shader_parameter("amp", amp)
 	sh.code = preload("res://scripts/level/true583/true583.gd").cloth(sh.code)      # the colours as written, on PC too
+	sh = preload("res://scripts/level/o618/once618.gd").of(sh.code, true)      # o618: one object, the shared wind from the start
+	var m := ShaderMaterial.new(); m.shader = sh; m.set_shader_parameter("amp", amp)
 	return m
 
 ## a see-through column of rising air: bright streaks scrolling up, fading out at the top and bottom
@@ -239,7 +240,8 @@ void fragment() {
 	ALBEDO = vec3(0.55, 0.95, 1.0) * (s * 0.9 + 0.12) * fade;
 }
 """
-	sh.code = preload("res://scripts/level/beam535/beam535.gd").soft(sh.code, 0.85)
+	sh.code = preload("res://scripts/level/beam535/beam535.gd").soft(sh.code, 0.85); sh.code = preload("res://scripts/level/g640/g640.gd").add(sh.code)
+	sh = preload("res://scripts/level/o618/once618.gd").of(sh.code)      # o618: one object a text
 	var m := ShaderMaterial.new(); m.shader = sh
 	return m
 

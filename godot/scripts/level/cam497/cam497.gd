@@ -19,6 +19,7 @@ static var _lvl := 0
 static var _held: Array = [] # [cam92 entry, pieces]
 
 static func held(act: Array) -> void:
+	if ON and S531.ON: _ahead()
 	if not ON or (act.is_empty() and _held.is_empty()): return
 	for i in range(_held.size() - 1, -1, -1):
 		var e: Dictionary = _held[i][0]
@@ -59,20 +60,44 @@ static func _on(box: AABB) -> Array:
 				if is_instance_valid(it[0]) and g.encloses(it[3]) and (it[3] as AABB).end.y > box.position.y + 0.45: out.append(it)
 	return out
 
-static func _index(L: Node) -> void:
-	_lvl = L.get_instance_id(); _idx = {}; _held.clear()
+## pieces from .. to - 1 of one multimesh into `idx`
+static func _add(idx: Dictionary, mi: MultiMeshInstance3D, from: int, to: int) -> void:
+	var mm := mi.multimesh
+	var ma := mm.mesh.get_aabb(); var gx := mi.global_transform
+	var xs = mi.get_meta("xforms") if mi.has_meta("xforms") else null
+	for i in range(from, to):
+		var xf: Transform3D = xs[i] if xs is Array and i < (xs as Array).size() else mm.get_instance_transform(i)
+		if absf(xf.basis.determinant()) < 1e-9: continue        # (hidden already when this runs: look272 has it)
+		var ab: AABB = (gx * xf) * ma
+		var k := Vector2i(floori(ab.get_center().x / CELL), floori(ab.get_center().z / CELL))
+		if not idx.has(k): idx[k] = []
+		idx[k].append([mi, i, xf, ab])
+
+static func _whole(L: Node) -> Dictionary:
+	var idx := {}
 	for r in L.get_children():
 		var nm := String(r.name)
 		if not ROOTS.any(func(w): return nm.begins_with(w)): continue
 		for mi in r.get_children():
-			if not (mi is MultiMeshInstance3D) or (mi as MultiMeshInstance3D).multimesh == null or (mi as MultiMeshInstance3D).multimesh.mesh == null: continue
-			var mm := (mi as MultiMeshInstance3D).multimesh
-			var ma := mm.mesh.get_aabb(); var gx := (mi as Node3D).global_transform
-			var xs = mi.get_meta("xforms") if mi.has_meta("xforms") else null
-			for i in mm.instance_count:
-				var xf: Transform3D = xs[i] if xs is Array and i < (xs as Array).size() else mm.get_instance_transform(i)
-				if absf(xf.basis.determinant()) < 1e-9: continue        # (hidden already when this runs: look272 has it)
-				var ab: AABB = (gx * xf) * ma
-				var k := Vector2i(floori(ab.get_center().x / CELL), floori(ab.get_center().z / CELL))
-				if not _idx.has(k): _idx[k] = []
-				_idx[k].append([mi, i, xf, ab])
+			if mi is MultiMeshInstance3D and (mi as MultiMeshInstance3D).multimesh != null and (mi as MultiMeshInstance3D).multimesh.mesh != null: _add(idx, mi, 0, mi.multimesh.instance_count)
+	return idx
+
+static func _index(L: Node) -> void:
+	_lvl = L.get_instance_id(); _held.clear()
+	if S531.ON and _roots != null and _roots.level == _lvl:     # spike531: made a slice a frame since the level began
+		_idx = _job.finish(_roots.all(L), _add)
+		if S531.CHECK: S531.check("cam497", _idx, _whole(L), _job.late)
+	else: _idx = _whole(L)
+	_job = null; _roots = null
+
+const S531 := preload("res://scripts/level/spike531/spike531.gd")
+static var _job: S531.Index
+static var _roots: S531.Roots
+## spike531: once a frame until the indexes are needed, look272's too
+static func _ahead() -> void:
+	var L = Game.level
+	if L == null or not is_instance_valid(L): return
+	L272.ahead(L)
+	if L.get_instance_id() == _lvl: return
+	if _roots == null or _roots.level != L.get_instance_id(): _roots = S531.Roots.new(L, ROOTS); _job = S531.Index.new()
+	if _roots.step(Time.get_ticks_usec() + S531.SLICE): _job.step(_roots.out, _add)

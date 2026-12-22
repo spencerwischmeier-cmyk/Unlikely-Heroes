@@ -17,6 +17,7 @@ const Device := preload("res://scripts/device.gd")
 const W225 := preload("res://scripts/level/wind225/wind225.gd")
 const R245 := preload("res://scripts/level/roam245/roam245.gd")
 const F := preload("res://scripts/level/flake265/flake265.gd")
+const O623 := preload("res://scripts/level/o623/o623.gd")
 const MID := Vector3(25, 0, -5)            # the middle of the islands (docks/sky.gd frame)
 const SEG := 36.0                          # m of contrail a segment
 const SPEED := 70.0                        # m/s, the craft
@@ -40,6 +41,7 @@ var _rng := RandomNumberGenerator.new()
 var _t := 0.0                              # s since built
 var _next := 0.0
 var _tick := 0.0
+var _o6: O623.Trails                       # o623: the node drifts, a few segments a frame are rewritten
 var _wind := Vector3(0, 0, 1)              # SkyWorld frame
 var _log_t := 0.0
 
@@ -52,6 +54,7 @@ func _ready() -> void:
 	process_priority = 233
 	set_process(false)
 	_rng.seed = 499000
+	for x in OS.get_cmdline_user_args(): if x.begins_with("--o623-check"): add_child((load("res://scripts/level/o623/o623_check.gd") as Script).new()); break
 	_build.call_deferred()
 
 ## (dev) show or hide everything atmos499 built, for paired stills in one run
@@ -104,6 +107,7 @@ func _build() -> void:
 	_ci.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_ci.custom_aabb = _mi.custom_aabb
 	_sw.add_child(_ci)
+	if O623.ON: _o6 = O623.Trails.new(self)
 	# the sky is not empty at the start: two crossings already under way (one well along, one older and fading)
 	_start(0.55)
 	_start(1.0, 30.0)
@@ -157,6 +161,7 @@ func _clear() -> void:
 			_free.append(i); sg.i = -1
 		_cm.set_instance_transform(int(tr.k), Transform3D(Basis().scaled(Vector3.ONE * 0.001), Vector3(0, -5000, 0)))
 	_trails.clear()
+	if _o6: _o6.clear()
 	if log_on: print("[atmos499] the level is done (a Continue): no contrails")
 
 func _lay(tr: Dictionary, t0: float) -> void:
@@ -165,10 +170,11 @@ func _lay(tr: Dictionary, t0: float) -> void:
 	var n: int = (tr.segs as Array).size()
 	var c: Vector3 = (tr.p0 as Vector3) + (tr.dir as Vector3) * (SEG * (n + 0.5))
 	(tr.segs as Array).append({ i = i, t0 = t0, c = c })
+	if _o6: _o6.add(tr, tr.segs[-1])
 
 func _process(dt: float) -> void:
 	_t += dt
-	var over := R245.level_done()
+	var over := (_o6 == null or _t < 20.0 or _next <= dt or log_on) and R245.level_done()     # (o623: asked only when it is needed)
 	# a Continue on a finished save: the city is already free, so the crossings laid at the start are cleared at once
 	if over and not _cleared and _t < 20.0: _clear()
 	# craft fly every frame (they are specks, but they move fast)
@@ -199,6 +205,10 @@ func _process(dt: float) -> void:
 			for tr in _trails: if not tr.done: live += 1
 			if live < MAX_TRAILS: _start()
 	# the segments: 10 Hz (they widen and fade over a minute or more)
+	if _o6:
+		_o6.step(dt)
+		_log(0.0 if not log_on else dt, over)
+		return
 	_tick -= dt
 	if _tick > 0.0: return
 	_tick = 0.1
@@ -228,7 +238,10 @@ func _process(dt: float) -> void:
 		if alive or not tr.done: keep.append(tr)
 	_trails = keep
 	stats.trails = _trails.size(); stats.segs_live = segs_live
-	_log_t -= 0.1
+	_log(0.1, over)
+
+func _log(dt: float, over: bool) -> void:
+	_log_t -= dt
 	if log_on and _log_t <= 0.0:
 		_log_t = 15.0
 		print("[atmos499] ", stats, " over ", over)

@@ -11,9 +11,9 @@ const MODELS := ["rt_cable_tower", "rt_cable_pylon", "rt_girder_bay"]
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-tower593") and preload("res://scripts/device.gd").tier() == "pc"
 static var stats := {}
 
-static func dress(path: String, am: ArrayMesh) -> ArrayMesh:
+static func dress(path: String, am: ArrayMesh, models := MODELS, pitch := 1.6) -> ArrayMesh:
 	var nm := path.get_file().get_basename()
-	if not ON or am == null or not MODELS.has(nm): return am
+	if not ON or am == null or not models.has(nm): return am
 	var out := ArrayMesh.new(); var done := 0
 	for s in am.get_surface_count():
 		var a := am.surface_get_arrays(s); var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
@@ -22,7 +22,7 @@ static func dress(path: String, am: ArrayMesh) -> ArrayMesh:
 		for l: Array in _pieces(v, ix):
 			var tris := PackedInt32Array(l)
 			var b := _stick(v, tris)
-			if b.is_empty() and _rod(k, v, tris): done += 1; continue
+			if b.is_empty() and _rod(k, v, tris, pitch): done += 1; continue
 			if b.is_empty(): keep.append_array(tris); continue
 			_put(k, b[0], b[1]); done += 1
 		if k.p.has("a"):
@@ -97,7 +97,7 @@ static func _stick(v: PackedVector3Array, tris: PackedInt32Array) -> Array:
 	return [Transform3D(Basis(ax[x] * sz[x], ax[y] * sz[y], bz * sz[z]), c), "h" if thin > 0.15 else "c"]
 
 ## an eight-sided stick with flat ends (28 triangles), straight or tapered: put its round tube into `k`
-static func _rod(k, v: PackedVector3Array, tris: PackedInt32Array) -> bool:
+static func _rod(k, v: PackedVector3Array, tris: PackedInt32Array, pitch := 1.6) -> bool:
 	if tris.size() != 28 * 3: return false
 	var a := v[tris[0]]; var b := a
 	for _i in 2:      # the two points furthest apart lie on opposite ends
@@ -122,8 +122,8 @@ static func _rod(k, v: PackedVector3Array, tris: PackedInt32Array) -> bool:
 	var prof := [[0.0, -h], [r[0], -h]]
 	if len > 3.0 and w > 0.07:
 		prof = [[0.0, -h], [w * 1.75, -h], [w * 1.75, -h + 0.03], [w * 1.2, -h + 0.045], [r[0], -h + 0.16]]
-		for i in range(1, int(len / 1.6)):      # sleeves where the lengths of tube join
-			var u := float(i) / int(len / 1.6); var q := lerpf(r[0], r[1], u); var y := lerpf(-h, h, u)
+		for i in range(1, int(len / pitch)):      # sleeves where the lengths of tube join
+			var u := float(i) / int(len / pitch); var q := lerpf(r[0], r[1], u); var y := lerpf(-h, h, u)
 			prof.append_array([[q, y - 0.07], [q * 1.12, y - 0.06], [q * 1.12, y + 0.06], [q, y + 0.07]])
 	prof.append_array([[r[1], h], [0.0, h]])
 	k.turn("a", prof, Transform3D(Basis(Quaternion(Vector3.UP, up)), (c[0] + c[1]) * 0.5), 20 if w > 0.07 else 12)
