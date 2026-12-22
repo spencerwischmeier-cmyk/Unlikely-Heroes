@@ -5,6 +5,7 @@ extends CanvasLayer
 ## health bars. Hits landing on the same frame (a scatter blast) count once.
 
 const HD := preload("res://scripts/ui/hud_draw.gd")
+const A497 := preload("res://scripts/level/a11y497/a11y497.gd")   # a11y497: LARGE text grows this too
 const CHAIN_T := 2.6
 const MIN_SHOW := 3
 const COLORS := [Color(1.0, 0.82, 0.3), Color(1.0, 0.6, 0.25), Color(1.0, 0.4, 0.5), Color(0.6, 0.7, 1.0)]
@@ -78,9 +79,10 @@ func _draw_chip() -> void:
 		var k: float = hh.chain_scale()
 		chip.draw_set_transform(hh.chain_pos(), 0.0, Vector2(k, k))
 		r = Rect2(0, -22 * (s - 1.0), 128 * s, 44 * s)
+		if A497.big(): r = Rect2(0, 0, 88 * s, 62 * s)      # a11y497: CHAIN under the number
 	HD.panel(chip, r, col, 12, 0.12, a * 0.95)
-	HD.text(chip, head, Vector2(r.position.x + 14, r.position.y + 33 * s), "x%d" % shown, int(28 * s), col.lerp(Color.WHITE, 0.35), 0, 6, a)
-	HD.text(chip, body, Vector2(r.end.x - 12, r.position.y + 28 * s), "CHAIN", int(14 * s), Color(0.9, 0.92, 1.0), 2, 4, a)
+	HD.text(chip, head, Vector2(r.position.x + 14, r.position.y + A497.v(33, 29) * s), "x%d" % shown, int(28 * s), col.lerp(Color.WHITE, 0.35), 0, 6, a)
+	HD.text(chip, body, Vector2(r.end.x - 12, r.position.y + A497.v(28, 48) * s), "CHAIN", int(A497.fs(14, 19) * s), Color(0.9, 0.92, 1.0), 2, 4, a)
 	if on:
 		# time left before the chain breaks
 		var w := (r.size.x - 24) * clampf(left / CHAIN_T, 0.0, 1.0)
@@ -89,7 +91,7 @@ func _draw_chip() -> void:
 	if bonus_t > 0.0:
 		var ba := clampf(bonus_t / 0.4, 0.0, 1.0)
 		var y := r.end.y + 24 - (1.6 - bonus_t) * 14.0
-		HD.text(chip, head, Vector2(r.position.x + 14, y), "+%d BONUS" % bonus, 20, Color(1.0, 0.9, 0.4), 0, 5, ba)
+		HD.text(chip, head, Vector2(r.position.x + A497.v(14, -6), y), "+%d BONUS" % bonus, 20, Color(1.0, 0.9, 0.4), 0, 5, ba)
 	chip.draw_set_transform(Vector2.ZERO)
 
 ## hud93: screen rect of the chain chip while it shows (empty otherwise)
@@ -97,4 +99,4 @@ func chip_rect() -> Rect2:
 	var hh = Game.hud.get("h93") if Game.hud else null
 	if hh == null or (chain < MIN_SHOW and fade <= 0.0): return Rect2()
 	var k: float = hh.chain_scale()
-	return Rect2(hh.chain_pos(), Vector2(128.0, 44.0) * k)
+	return Rect2(hh.chain_pos(), Vector2(A497.v(128.0, 88.0), A497.v(44.0, 62.0)) * k)
