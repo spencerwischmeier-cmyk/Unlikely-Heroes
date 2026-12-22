@@ -21,6 +21,7 @@ extends RefCounted
 const Device := preload("res://scripts/device.gd")
 const ScrapBurst := preload("res://scripts/chars/scrap_burst.gd")
 const E122 := preload("res://scripts/chars/enemy122.gd")
+const E495 := preload("res://scripts/level/eanim495/eanim495.gd")   # eanim495: a bot shot in mid-air keeps falling
 const HEAVY := 1.8                 # at or above this a hit counts as heavy (wrench 2+, charged shots, slams)
 
 static var off: bool = OS.get_cmdline_user_args().has("--no-hit-react")
@@ -199,6 +200,7 @@ static func death(bot: Node) -> void:
 	match v:
 		"topple":
 			dur = 0.36
+			E495.fall(bot, tw, dur)
 			FX.sparks(c, Color(1, 0.8, 0.4), 8, 4.0)
 			Snd.at("chars_bot_break", c, -10 if not Snd.has_sound("hr_topple") else -16, 0.15, 0.05)
 			if not preload("res://scripts/level/death407/death407.gd").topple(tw, m, r0, axis, dur):     # death407: lurch, then fall
@@ -211,7 +213,11 @@ static func death(bot: Node) -> void:
 			dur = 0.46
 			var dist := _clear(bot, push, 1.4)
 			tw.tween_property(m, "rotation:y", r0.y + randf_range(9.0, 12.0) * (1.0 if randf() < 0.5 else -1.0), dur).set_ease(Tween.EASE_OUT)
-			tw.tween_property(bot, "global_position", gp + push * dist, dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			if E495.fall(bot, tw, dur):
+				tw.tween_property(bot, "global_position:x", gp.x + push.x * dist, dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+				tw.tween_property(bot, "global_position:z", gp.z + push.z * dist, dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			else:
+				tw.tween_property(bot, "global_position", gp + push * dist, dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 			tw.tween_property(m, "position:y", p0.y + 0.3, dur * 0.45).set_ease(Tween.EASE_OUT)
 			tw.tween_property(m, "position:y", p0.y, dur * 0.5).set_ease(Tween.EASE_IN).set_delay(dur * 0.45)
 			if not _phone:
