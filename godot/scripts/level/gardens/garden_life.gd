@@ -4,6 +4,7 @@ extends Node3D
 ## collect, and the garden ambience (birdsong and water, waterfall loops). One node, one _process.
 
 const M := preload("res://scripts/mats.gd")
+const G587 := preload("res://scripts/level/gull587/gull587.gd")
 const SFX := "res://audio/sfx/"
 
 var butterflies: Array = []    # { n, wings: [MeshInstance3D, MeshInstance3D], c: Vector3, r: float, ph: float, sp: float }
@@ -94,7 +95,9 @@ func add_bird(c: Vector3, r: float, h := 0.0) -> void:
 		var w := MeshInstance3D.new(); w.mesh = bm; w.material_override = mat; w.position = Vector3(s * 0.38, 0, 0); pivot.add_child(w)
 		var tip := MeshInstance3D.new(); var tb := BoxMesh.new(); tb.size = Vector3(0.3, 0.045, 0.22); tip.mesh = tb
 		tip.material_override = dark; tip.position = Vector3(s * 0.85, 0, 0.03); pivot.add_child(tip)
+		G587.wing(w, tip, s)   # gull587
 		wings.append(pivot)
+	G587.body(body, beak)
 	birds.append({ n = n, wings = wings, c = c, r = r, ph = rng.randf() * TAU, sp = rng.randf_range(0.18, 0.3) * (1 if rng.randf() < 0.5 else -1), h = h })
 
 ## a pollinator drone shuttling along route (a loop of points)

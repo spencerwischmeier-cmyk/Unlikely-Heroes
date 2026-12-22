@@ -43,6 +43,7 @@ func add_gull(c: Vector3, r: float, speed: float, mat_body: Material, mat_wing: 
 		var w := MeshInstance3D.new(); w.mesh = TK.box_mesh(); w.material_override = mat_wing
 		w.scale = Vector3(0.75, 0.03, 0.3); w.position = Vector3(0.4 * s, 0, 0); piv.add_child(w)
 		wings.append(piv)
+	preload("res://scripts/level/gull587/gull587.gd").terrace(body, wings)   # gull587
 	gulls.append({ node = n, c = c, r = r, speed = speed, phase = randf() * TAU, wings = wings })
 
 func add_swinger(n: Node3D, amp := 0.12, speed := 1.3) -> void:
