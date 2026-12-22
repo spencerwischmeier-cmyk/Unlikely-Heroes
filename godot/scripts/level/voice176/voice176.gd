@@ -102,6 +102,7 @@ static func prio_of(id: String, interrupt: bool) -> int:
 	var l210: int = load("res://scripts/level/lines210/lines210.gd").prio(id); if l210 >= 0: return l210   # lines210: first-time tips queue, never dropped
 	for p in STORY_PRE: if id.begins_with(p): return 0
 	if _story_set().has(id): return 0
+	if id.begins_with("l61_first_") or id.begins_with("l61_escape_") or id.begins_with("l61_chain_"): return 1   # dodger496: rare moments, already waited for a quiet spot
 	for p in MISSION_PRE: if id.begins_with(p): return 1
 	for p in HINT_PRE: if id.begins_with(p): return 2
 	if id.begins_with("dodger_"):
