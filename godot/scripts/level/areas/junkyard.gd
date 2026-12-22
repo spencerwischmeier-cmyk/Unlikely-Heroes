@@ -116,7 +116,7 @@ static func _yard(L, B, rng: RandomNumberGenerator, life) -> void:
 		B.add("tire", "rubber", JK.xform(Vector3(x, 6.0, 68.3), Vector3(PI / 2, 0, 0), Vector3.ONE * 1.1))
 	var arch := JK.sign(L, "VESK'S JUNKYARD", Vector3(0, 0, 68.3), 0.0, 10.6, 1.3, 5.1, Color(1.0, 0.8, 0.4), Color(0.45, 0.26, 0.14))
 	for c in arch.get_children(): if c is MeshInstance3D and (c.mesh as BoxMesh).size.y > 5.0: c.visible = false   # pillars do the holding
-	for x in [-4.2, -1.4, 1.4, 4.2]: B.add("ball", "bulb", JK.xform(Vector3(x, 6.6, 68.25), Vector3.ZERO, Vector3.ONE * 0.2))
+	for x in [-4.2, -1.4, 1.4, 4.2]: JK.R583.bulb(B, JK.xform(Vector3(x, 6.6, 68.25), Vector3.ZERO, Vector3.ONE * 0.2))
 	# hanging chains and a hook off the porch roofline beam, and tools on the wall
 	# polish32 (`--no-polish32-cam`): on phones (and touch screens: the short wide frame of rails31's opening
 	# framing) the beam still crossed the top of the first shot as a dark line; there it sits 1.2 m higher on
