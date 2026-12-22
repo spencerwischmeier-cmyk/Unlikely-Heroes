@@ -46,6 +46,9 @@ func t_now() -> float: return Engine.get_physics_frames() / float(Engine.physics
 
 const ARM := 0.07             # a foot is "up" once it is this far over the floor
 const PLANT := 0.012          # ... and a plant when it comes back down within this of it
+const SETTLE := 0.03          # a foot move495 set down has sunk onto its sole this much later
+var _planted := [-9.0, -9.0]
+var _due := [0.0, 0.0]        # when the step of a foot move495 set down is played, if the height rule hasn't by then
 const LOCO := ["m/walk", "run", "m/stop", "idle"]
 var _land_t := -9.0
 var _was_g := true
@@ -68,6 +71,8 @@ func _physics_process(dt: float) -> void:
 		hn[i] = (skel.get_bone_global_pose(feet[i]).origin.y - rest) * sc
 		lo[i] = minf(lo[i] + dt * 0.03, hn[i])
 	var ref := minf(lo[0], lo[1])
+	var m495 = pl.get("m495")          # move495: places his feet, and says when one comes down
+	var skid: bool = m495 != null and m495.ok and String(pl.get("cur_anim")) == "m/stop"
 	for i in 2:
 		var fl: float = own[i] if own[i] < 9.0 else ref
 		var v: float = (hn[i] - h[i]) / maxf(dt, 1e-4)
@@ -79,9 +84,22 @@ func _physics_process(dt: float) -> void:
 			if own[i] < 9.0: own[i] += dt * 0.02          # (a stance can sit a little higher than the last one)
 			peak[i] = maxf(peak[i], hn[i])
 			# back down to its floor, or come down and stopped just over it (a heel strike: the ankle bone rides higher)
-			if hn[i] < fl + PLANT or (hn[i] < fl + 0.05 and peak[i] - hn[i] > 0.05 and v > -0.02):
+			# (out of a skid the heel drags with the toes up: the step is the foot coming down flat)
+			if hn[i] < fl + PLANT or (not skid and hn[i] < fl + 0.05 and peak[i] - hn[i] > 0.05 and v > -0.02):
 				up[i] = false
 				own[i] = hn[i]
+				_plant(i)
+	# a foot move495 set down that the rule above missed (out of a landing it comes straight down, never "up" from a floor;
+	# at the end of a skid it goes from the heel onto the sole)
+	if m495 != null and m495.ok:
+		for i in 2:
+			if m495.feet[i].landed:
+				m495.feet[i].landed = false
+				if t_now() - _planted[i] > 0.1:
+					if skid and m495.mode == "stand": _due[i] = t_now()
+					elif t_now() - _land_t < 0.6: _due[i] = t_now() + SETTLE
+			if _due[i] > 0.0 and t_now() >= _due[i]:
+				up[i] = false; own[i] = hn[i]
 				_plant(i)
 	if g: _vy_air = 0.0
 	if ON and _on_feet(): pl.step_t = 1.0          # player.gd's own step clock is replaced by the foot plants
@@ -94,6 +112,7 @@ func _on_feet() -> bool:
 ## a foot came down
 func _plant(i: int) -> void:
 	var t := t_now()
+	_planted[i] = t; _due[i] = 0.0
 	if LOG: plants.append([t, i, bool(pl.grounded), Vector2(pl.velocity.x, pl.velocity.z).length(), String(pl.get("cur_anim"))])
 	if not ON: return
 	if not pl.grounded or not _on_feet() or bool(pl.get("sliding")) or float(pl.get("dash_t")) > 0.0: return

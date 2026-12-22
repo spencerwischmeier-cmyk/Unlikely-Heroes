@@ -44,6 +44,7 @@ var nuts := 4
 var dead := false
 var flash := 0.0
 var pop := 0.0
+var pop_drawn := 0.0              # eanim495: the pop this tick's model scale was made with
 var stun := 0.0
 var t := 0.0
 var zone: Rect2 = Rect2()
@@ -336,7 +337,7 @@ func tick_common(dt: float) -> void:
 	for m: StandardMaterial3D in flash_mats:
 		if m.emission_energy_multiplier != fe: m.emission_energy_multiplier = fe
 	if model:
-		model.scale = Vector3(1.0 + pop * 0.28, 1.0 - pop * 0.18, 1.0 + pop * 0.28) * model_scale
+		model.scale = Vector3(1.0 + pop * 0.28, 1.0 - pop * 0.18, 1.0 + pop * 0.28) * model_scale; pop_drawn = pop
 		var held := paused() and not dead
 		var want := (sin(t * 0.9 + look_phase) * 0.45 + sin(t * 2.3 + look_phase * 2.0) * 0.12) if held else 0.0
 		idle_look = lerpf(idle_look, want, 1.0 - exp(-3.0 * dt))
