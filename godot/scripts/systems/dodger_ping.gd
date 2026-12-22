@@ -510,6 +510,8 @@ func _draw_reveal(cam: Camera3D, r: Dictionary, tucked := false) -> void:
 	if not _on_screen(sp): return
 	var a := clampf(r.t / 0.8, 0.0, 1.0)
 	var pop := clampf(-r.born / 0.3, 0.0, 1.0)
+	var yields := preload("res://scripts/level/i674/i674.gd").pin_yields(sp, ui.get_viewport_rect().size)      # i674: small and faint over the middle of a fight
+	if yields: tucked = true; a *= 0.6
 	var k := 0.6 + 0.4 * pop + 0.25 * sin(pop * PI)
 	if tucked: k *= 0.6; a *= 0.7
 	var p := sp + Vector2(0, (-26 if not tucked else -16) + sin(t * 3.0) * 3.0)

@@ -19,6 +19,7 @@ const T27 := preload("res://scripts/systems/teach27.gd")   # weapon job chip aft
 const U495 := preload("res://scripts/level/ui495/ui495.gd")   # ui495: PC spacing / alignment fixes (--no-ui495)
 const T264 := preload("res://scripts/level/text264/text264.gd")   # text264: toast titles fit their card (`--no-text264`)
 const S322 := preload("res://scripts/level/subs322/subs322.gd")   # subs322: subtitle hold, one speaker, wrap, names (`--no-subs322`)
+const I674 := preload("res://scripts/level/i674/i674.gd")   # i674: the middle stays clear in a fight (`--no-i674`)
 const M369 := preload("res://scripts/level/marker369/marker369.gd")   # marker369: markers glued to what they mark (`--no-marker369`)
 
 const HULL_COL := Color(0.3, 0.95, 0.78)
@@ -180,7 +181,7 @@ func _ready() -> void:
 	_place(saved, Vector2(0, 1), Rect2(14, -96, 340, 80), _draw_saved)
 	_place(cross, Vector2(0.5, 0.5), Rect2(-160, -160, 320, 320), _draw_cross)
 	_place(prompt, Vector2(0.5, 0.5), Rect2(-320, 70, 640, 60), _draw_prompt)
-	_place(banner, Vector2(0.5, 0), Rect2(-640, 286, 1280, 150), _draw_banner)
+	_place(banner, Vector2(0.5, 0), Rect2(-640, I674.banner_y(), 1280, 150), _draw_banner)
 	_place(subs, Vector2(0.5, 1), Rect2(-520, -190, 1040, 170), _draw_subs)
 	flyer_layer.set_anchors_preset(Control.PRESET_FULL_RECT); flyer_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	flyer_layer.draw.connect(_draw_flyers); root.add_child(flyer_layer)
@@ -1135,8 +1136,9 @@ func _draw_cross() -> void:
 	_draw_wrench_cool(c, ink)
 	# warnings under the reticle
 	var warn := ""
+	if ammo_f > 0.25: I674.not_low(id)
 	if uses_ammo and combat.ammo(id) <= 0: warn = "EMPTY! RESTOCK AT GIZMART"
-	elif uses_ammo and ammo_f <= 0.25: warn = "LOW AMMO"
+	elif uses_ammo and ammo_f <= 0.25: warn = "LOW AMMO" if I674.low_plate(id) else ""
 	elif id == "arc_lancer" and combat and "overheated" in combat and combat.overheated: warn = "OVERHEAT!"
 	if warn != "":
 		var fl := 0.5 + 0.5 * sin(t * 10.0)
