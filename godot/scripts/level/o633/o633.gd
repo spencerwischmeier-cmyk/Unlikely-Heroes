@@ -5,9 +5,8 @@ extends RefCounted
 ##            systems, 1.5 ms each time, 4 times a second for the whole game. react44 now reports itself here.
 ##   QUEUE    life497's check of the props by the shuttle queue goes a few props a frame instead of all in one.
 ##   VOICES   walla376 read every crowd person's record again for each crowd bed: their places are read once a look.
-##   LENS     crowd123 walked the crowd and the townsfolk twice per look (for the lens, then for the posture caps): once now.
 ##   DASH     react496 went through all its pipes and valves too on every frame of a dash: only through what can shake.
-## `--o633-check` works REACT, VOICES and LENS both ways side by side and counts differences (a line every 10 s).
+## `--o633-check` works REACT and VOICES both ways side by side and counts differences (a line every 10 s).
 static var ON := not OS.get_cmdline_user_args().has("--no-o633")
 static var CHECK := ON and OS.get_cmdline_user_args().has("--o633-check")
 const QUEUE_N := 48                # life497: props looked at a frame (it stops at the first one near the queue)

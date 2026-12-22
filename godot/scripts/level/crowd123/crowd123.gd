@@ -14,7 +14,6 @@ extends Node3D
 ## Cost: a list of the people near the lens at 10 Hz, the capped few per frame; the posture modifier only on the nearest people
 ## (Device.scale); nothing is allocated per frame. No lights, no instance uniforms.
 
-const O633 := preload("res://scripts/level/o633/o633.gd")
 const Device := preload("res://scripts/device.gd")
 const Mod := preload("res://scripts/level/crowd123/crowd123_mod.gd")
 const FC := preload("res://scripts/level/docks105/fight_clear.gd")
@@ -119,46 +118,6 @@ func _process(dt: float) -> void:
 
 # ------------------------------------------------------------------ gathering (10 Hz)
 func _scan(pl: Node3D) -> void:
-	if O633.ON:
-		var near := _scan_once()
-		if O633.CHECK:
-			var got := cand.duplicate()
-			_scan_cand()
-			O633.check("crowd123 lens", got == cand)
-			if posture_on(): O633.check("crowd123 posture", near == _near_mods())
-		if posture_on(): _set_mods(near)
-		return
-	_scan_cand()
-	if posture_on(): _set_mods(_near_mods())
-
-## o633: both lists in one walk over the crowd and the townsfolk
-func _scan_once() -> Array:
-	cand.clear()
-	var near: Array = []
-	var post := posture_on()
-	var r2 := NEAR_R * NEAR_R
-	var m2: float = mod_r * mod_r
-	var top := maxf(r2 + 50.0, m2)      # (nobody further away than this is in either list)
-	for p in _people():
-		var n: Node3D = p.node
-		if not is_instance_valid(n) or p.state == "gone": continue
-		var g := n.global_position
-		var d := g.distance_squared_to(_lens)
-		if d > top: continue
-		var dx := g.x - _lens.x; var dz := g.z - _lens.z
-		if dx * dx + dz * dz < r2 and absf(g.y - _lens.y) < 7.0: cand.append(n)
-		if post and d < m2 and n.visible: near.append([d, n, p.ap, p])
-	for n in get_tree().get_nodes_in_group("ambient_citizens"):
-		if not (n is Node3D) or not n.is_inside_tree(): continue
-		var g := (n as Node3D).global_position
-		var d := g.distance_squared_to(_lens)
-		if d > top: continue
-		var dx := g.x - _lens.x; var dz := g.z - _lens.z
-		if dx * dx + dz * dz < r2 and absf(g.y - _lens.y) < 7.0: cand.append(n)
-		if post and d < m2 and (n as Node3D).visible: near.append([d, n, n.get_meta("c77", {}).get("ap"), null])
-	return near
-
-func _scan_cand() -> void:
 	cand.clear()
 	var r2 := NEAR_R * NEAR_R
 	for p in _people():
@@ -172,6 +131,7 @@ func _scan_cand() -> void:
 		var g := (n as Node3D).global_position
 		var dx := g.x - _lens.x; var dz := g.z - _lens.z
 		if dx * dx + dz * dz < r2 and absf(g.y - _lens.y) < 7.0: cand.append(n)
+	if posture_on(): _scan_mods(pl)
 
 # ------------------------------------------------------------------ lens
 ## does this person's body touch the lens (or stand in the line to Vesk)?
@@ -224,7 +184,8 @@ func _hide(n: Node3D) -> void:
 	stats.hides += 1
 
 # ------------------------------------------------------------------ posture
-func _near_mods() -> Array:
+func _scan_mods(pl: Node3D) -> void:
+	var pp := pl.global_position
 	var near: Array = []
 	for p in _people():
 		var n: Node3D = p.node
@@ -237,9 +198,6 @@ func _near_mods() -> Array:
 		if d < mod_r * mod_r:
 			var c: Dictionary = n.get_meta("c77", {})
 			near.append([d, n, c.get("ap"), null])
-	return near
-
-func _set_mods(near: Array) -> void:
 	near.sort_custom(func(x, y): return x[0] < y[0])
 	# switch everyone off, then the nearest `mod_max` on (a modifier is created once and kept)
 	for e in mods: e.want = false
