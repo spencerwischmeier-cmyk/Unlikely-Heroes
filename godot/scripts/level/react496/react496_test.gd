@@ -79,6 +79,7 @@ func _test() -> void:
 		_check("%s: a hit is answered" % k, int(R.kicked.get(k, 0)) == n0 + 1)
 		if k in ["pipe", "valve"]: _check("%s: steam" % k, R.stats.jets == j0 + 1)
 		if k == "bell": _check("bell: swings", float(R._bell_host.ring) > 0.9)
+		var moving: bool = e.live      # read at the hit: the slats rest after 0.9 s, which 20 slow frames outlast
 		if k == "bay":
 			var peak := 0.0
 			for i in 20:
@@ -86,7 +87,7 @@ func _test() -> void:
 				for q in e.kids: peak = maxf(peak, (q[0] as Node3D).position.distance_to(q[1]))
 			_check("bay: slats rattle (%.3f m)" % peak, peak > 0.003 and peak < 0.03)
 		if k in ["valve", "gauge", "vent", "shutter", "bay", "bin"]:
-			_check("%s: moving" % k, e.live)
+			_check("%s: moving" % k, moving)
 			var t0 := _gt
 			while _gt - t0 < 4.0 and e.live: await _frames(1)
 			_check("%s: over in %.1f s" % [k, _gt - t0], not e.live)
