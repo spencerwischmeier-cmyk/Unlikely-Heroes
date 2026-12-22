@@ -9,3 +9,9 @@ static func build(L) -> void:
 		if a.begins_with("--wet502-shots="):
 			var h := Node.new(); h.set_script(load("res://scripts/level/wet502/wet502_shots.gd")); h.name = "Wet502Shots"
 			h.set("dir", a.substr(15)); L.add_child(h)
+		elif a.begins_with("--g646-shots="):
+			var g := Node.new(); g.set_script(load("res://scripts/level/g646/g646_shots.gd")); g.name = "G646Shots"
+			g.set("dir", a.substr(13)); L.add_child(g)
+		elif a.begins_with("--g654-probe="):
+			var q := Node.new(); q.set_script(load("res://scripts/level/g654/g654_probe.gd")); q.name = "G654Probe"
+			q.set("dir", a.substr(13)); L.add_child(q)
