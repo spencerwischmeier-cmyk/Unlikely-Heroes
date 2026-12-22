@@ -15,6 +15,8 @@ varying vec3 lnrm;
 varying vec3 wpos;
 varying vec3 ext;
 
+// Every colour below is written as it looks on screen (sRGB numbers). The compat renderer takes them so; the PC renderer wants linear light.
+vec3 enc(vec3 c) { c = max(c, vec3(0.0)); return OUTPUT_IS_SRGB ? c : mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
 float h1(float n) { return fract(sin(n * 12.9898) * 43758.5453); }
 float h2(vec2 p) { p = fract(p * vec2(0.1031, 0.1137) + 0.37); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
 float vn(vec2 x) {
@@ -125,7 +127,7 @@ void fragment() {
 		met = 0.5 * (1.0 - worn); rough = 0.5 + 0.35 * worn;
 	}
 	c *= 1.0 - 0.45 * (1.0 - smoothstep(0.0, 0.35 + 0.4 * n1, y));   // grime at the foot
-	ALBEDO = c;
+	ALBEDO = enc(pow(max(c, vec3(0.0)), vec3(0.8)));      // a little lift, so the shaded sides still read
 	METALLIC = met;
 	ROUGHNESS = rough;
 	NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(0.0, 0.0, slope, 0.0)).xyz);
