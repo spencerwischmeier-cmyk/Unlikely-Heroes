@@ -448,7 +448,7 @@ func _pick_poi(pl: Node3D) -> void:
 	_crowd_t -= _poi_t
 	if (_crowd == null or not is_instance_valid(_crowd)) and _crowd_t <= 0.0 and Game.level:
 		_crowd_t = 8.0
-		_crowd = Game.level.find_child("Crowd", true, false)
+		_crowd = preload("res://scripts/level/spike532/spike532.gd").named(Game.level, "Crowd")     # spike532
 	if _crowd and is_instance_valid(_crowd) and _crowd.get("people") is Array:
 		var n := 0
 		for pp in _crowd.people:

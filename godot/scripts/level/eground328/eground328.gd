@@ -160,6 +160,29 @@ static func _bin(d: Vector3) -> int:
 	var u := clampi(int((a + 1.0) * 0.5 * N), 0, N - 1); var v := clampi(int((b + 1.0) * 0.5 * N), 0, N - 1)
 	return (f * N + u) * N + v
 
+## phys499 (`--no-phys499`, `--phys499-check`): a ball has ~30 pieces and only the lowest counts. The ball itself is looked at
+## first, then every piece whose farthest vertex can't come below that is passed over. The answer is the same.
+static var P499: bool = not OS.get_cmdline_user_args().has("--no-phys499")
+static var P499_CHECK: bool = OS.get_cmdline_user_args().has("--phys499-check")
+var _far := {}          # mesh -> its farthest support vertex from its own origin, m
+var _p499 := [0, 0]     # (check: pieces passed over, of them ones that did reach lower)
+
+func _reach(m: Mesh) -> float:
+	var r = _far.get(m)
+	if r == null:
+		r = 0.0
+		for v in _support(m): r = maxf(r, v.length())
+		r += 1e-4
+		_far[m] = r
+	return r
+
+func _check_skip(g: MeshInstance3D, host: Node, lo: float) -> void:
+	if not g.is_visible_in_tree() or not (g == host or host.is_ancestor_of(g)): return
+	if _p499[0] == 0: get_tree().root.tree_exiting.connect(func(): print("[phys499-check] eground328 pieces passed over %d, lower than the one kept %d" % _p499))
+	_p499[0] += 1
+	var x := g.global_transform
+	for v in _support(g.mesh): if (x * v).y < lo - 1e-4: _p499[1] += 1; break
+
 func _parts(b: Node3D) -> Array:
 	var id := b.get_instance_id()
 	if parts.has(id):
@@ -175,6 +198,8 @@ func _parts(b: Node3D) -> Array:
 			if g.mesh == null or g.top_level: continue
 			out.append(g)
 		if host is MeshInstance3D and (host as MeshInstance3D).mesh: out.append(host)
+	if P499 and out.size() > 1:      # phys499: largest first (the ball)
+		out.sort_custom(func(x, y): return (x as MeshInstance3D).get_aabb().size.length() > (y as MeshInstance3D).get_aabb().size.length())
 	parts[id] = out
 	return out
 
@@ -199,6 +224,11 @@ func _tick() -> void:
 		var host: Node = b.get("ball") if b.get("ball") else model
 		for mi in _parts(cb):
 			var g := mi as MeshInstance3D
+			if P499 and lo < INF:      # phys499: a piece that can't reach as low as one already looked at (most of them)
+				var gt := g.global_transform
+				if gt.origin.y - _reach(g.mesh) * maxf(gt.basis.x.length(), maxf(gt.basis.y.length(), gt.basis.z.length())) >= lo:
+					if P499_CHECK: _check_skip(g, host, lo)
+					continue
 			if not g.is_visible_in_tree() or not (g == host or host.is_ancestor_of(g)): continue   # (a cracked plate flies off as debris)
 			var x := g.global_transform
 			var tab := _support(g.mesh)

@@ -10,6 +10,7 @@ extends Node
 ##     up close, where it's already wider than that). Collision is untouched (only the mesh node scales).
 const Device := preload("res://scripts/device.gd")
 const MIN_PX := 1.0
+const P498 := preload("res://scripts/level/phys498/phys498.gd")
 const PER_TICK := 64
 const CUT := 6.0             # (img497) the camera moved this far in one tick: a cut, a respawn or a load
 const CUT_TICK := 1024       # then every piece is sized again within a few ticks, not over half a second
@@ -76,9 +77,14 @@ func _physics_process(_dt: float) -> void:
 	_was = cp
 	var many := CUT_TICK if _due > 0 else PER_TICK
 	_due = maxi(_due - many, 0)
+	var odo := P498.lens(cp, k)
+	var now := Engine.get_physics_frames()
 	for j in mini(many, _lines.size()):
 		_i = (_i + 1) % _lines.size()
 		var e: Array = _lines[_i]
+		if e.size() > 8 and odo < e[7] and now < e[8] and P498.ON:     # phys498: the lens has not moved enough to matter
+			if P498.CHECK: P498.line_check(e, cp, k, MIN_PX)
+			continue
 		var mi = e[0]
 		if not is_instance_valid(mi) or not mi.is_inside_tree():
 			# merged into a batch or freed: drop it (swap with the last one)
@@ -91,11 +97,14 @@ func _physics_process(_dt: float) -> void:
 		var ax: Vector3 = (xf.basis * e[5]).normalized()
 		var o := xf.origin
 		var q := o + ax * clampf((cp - o).dot(ax), -float(e[4]), float(e[4]))
-		var need := MIN_PX * k * cp.distance_to(q)
+		var dq := cp.distance_to(q)
+		var need := MIN_PX * k * dq
 		var f := clampf(need / float(e[3]), 1.0, 8.0)
 		var bs: Vector3 = e[1]; var m: Vector3 = e[2]
 		var want := Vector3(bs.x * (f if m.x > 0.5 else 1.0), bs.y * (f if m.y > 0.5 else 1.0), bs.z * (f if m.z > 0.5 else 1.0))
-		if not mi.scale.is_equal_approx(want): mi.scale = want
+		var wr: bool = not mi.scale.is_equal_approx(want) and not P498.line_ok(e, xf, f)
+		if wr: mi.scale = want
+		P498.line_done(e, xf, dq, need, f, wr)
 
 func _take(mi: MeshInstance3D) -> void:
 	if not mi.is_inside_tree(): return   # (spike294: left the tree since the sweep listed it, e.g. merged by the batcher; read as an engine ERROR)

@@ -123,6 +123,11 @@ static func apply(mi: MeshInstance3D, kind: String) -> void:
 		sl.scale *= Vector3(1.0 - 0.008 / maxf(sz.x, 0.1), 1.0, 1.0 - 0.008 / maxf(sz.z, 0.1))
 	mi.get_parent().add_child(sl)
 	mi.visible = false
+	_home.call_deferred(sl, mi)
+
+## yard501: this runs before the Spread pass moves the areas, so the slab follows its box once the level is built
+static func _home(sl, mi) -> void:
+	if is_instance_valid(sl) and is_instance_valid(mi): preload("res://scripts/level/yard501/yard501.gd").home(sl, mi)
 
 static var _tcache: Array = []
 static var _tdone := false

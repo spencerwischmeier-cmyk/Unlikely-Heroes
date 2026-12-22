@@ -227,6 +227,7 @@ func _can_start(p: Dictionary) -> bool:
 	var cs: Node = Game.main.get_node_or_null("Cutscenes") if Game.main else null
 	if cs and str(cs.get("playing")) != "": return false
 	if not _channel_free() or t - voice_end < float(BREATH[p.prio]): return false
+	if preload("res://scripts/level/voice498/voice498.gd").l61_waits(p): return false   # voice498: not during a City Run
 	if p.prio >= 3:
 		if Game.hud and float(Game.hud.get("sub_t")) > 0.0: return false
 		if Teach.inst != null and float(Teach.inst.on_until) > float(Teach.inst.t): return false
@@ -253,7 +254,7 @@ func _process(dt: float) -> void:
 	was_talking = tk
 	# an exchange in progress: the next line when the channel has had its breath
 	if not cur.is_empty():
-		if Game.input_locked: cur.clear(); return
+		if Game.input_locked or preload("res://scripts/level/voice498/voice498.gd").l61_stops(cur_prio): cur.clear(); return   # voice498: idle talk stops when a fight breaks out
 		if _channel_free() and t >= gap_t: _next_line()
 		return
 	# expire stale requests, then start the best one that may go

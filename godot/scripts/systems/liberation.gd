@@ -22,6 +22,7 @@ extends Node
 ## out, saves; 2 reloads that save and checks everything is restored and no tip repeats: run =2 with the same
 ## --save=<name> as =1, or it loads a different save, finds nothing liberated and fails), --liberation-debug,
 ## --liberation-shot (hides the HUD for screenshots; use with --panic-cam=x,y,z,tx,ty,tz and --shot).
+const S498 := preload("res://scripts/level/spike498/spike498.gd")
 
 const D506 := preload("res://scripts/level/draw506/draw506.gd")   # its put() moves an instance and its shadow
 const AD := preload("res://scripts/systems/audio_director.gd")
@@ -111,11 +112,26 @@ func _scan() -> void:
 	if L == null: return
 	_map_islands()
 	_h241 = true   # hitch241: the scan is spread over frames; nothing else runs until it is done
-	for c in L.find_children("*", "Node3D", true, false):
+	var n3: Array = []; var li3: Array = []
+	if S498.ON:      # spike498: the two searches a slice a frame
+		var w := S498.Walk.new(L, "Node3D")
+		while not w.step():
+			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+			if not is_instance_valid(L): return
+		n3 = w.out
+	else: n3 = L.find_children("*", "Node3D", true, false)
+	for c in n3:
 		if (H241.busy()) and not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 		if is_instance_valid(c) and c.get_script() == ChaosS: _scan_chaos(c)
 	# lamps: every light that isn't a fire's, the sky city's or animated by its own system (checked on a second look)
-	for l in L.find_children("*", "Light3D", true, false):
+	if S498.ON:
+		var w := S498.Walk.new(L, "Light3D")
+		while not w.step():
+			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+			if not is_instance_valid(L): return
+		li3 = w.out
+	else: li3 = L.find_children("*", "Light3D", true, false)
+	for l in li3:
 		if (H241.busy()) and not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 		if not is_instance_valid(l): continue
 		var li := l as Light3D
@@ -586,7 +602,7 @@ func _tip_step(dt: float) -> void:
 	if not tp.said:
 		if d > 34.0 or tp.t > 25.0 or _bots_near(pp, 18.0) or _busy():
 			p.tipper = false; tipping = {}; tip_check = 6.0; return   # Vesk moved on: another time
-		if d < 2.6 and not (Snd.voice_player and Snd.voice_player.playing and not OS.get_cmdline_user_args().has("--no-dodger199-voice")):   # dodger199: not over a cast line
+		if d < 2.6 and preload("res://scripts/level/voice498/voice498.gd").citizen_ok() and not (Snd.voice_player and Snd.voice_player.playing and not OS.get_cmdline_user_args().has("--no-dodger199-voice")):   # dodger199: not over a cast line
 			tp.said = true; tp.t = 0.0
 			crowd._react(p, "wave", 4.0)
 			var len := _say(p, preload("res://scripts/level/roam496/roam496.gd").tip_line(AREAS[tp.area].who, tp.area), 1.0)   # roam496: a thank-you when the thing is already found
