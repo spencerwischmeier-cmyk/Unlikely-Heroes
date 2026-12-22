@@ -18,6 +18,7 @@ const Device := preload("res://scripts/device.gd")
 static var ON := not OS.get_cmdline_user_args().has("--no-walla376")
 static var inst: Node = null
 const DBG := false
+const A674 := preload("res://scripts/level/a674/a674.gd")   # a674: far crowd beds thin with height and open drops
 
 const R := 24.0
 const FULL := 6.0
@@ -301,7 +302,7 @@ func _apply(dt: float) -> void:
 		# (the walla follows people who come and go within seconds: it moves 30 dB/s both ways)
 		var rate: float = 30.0 if e.kind == "walla" else (12.0 if e.want > o else 6.0)
 		e.off = move_toward(o, e.want, rate * dt)
-		e.last = e.base + e.off
+		e.last = e.base + e.off + A674.crowd_db(b)
 		b.volume_db = e.last
 
 ## one-shot citizen voices stay on their person
