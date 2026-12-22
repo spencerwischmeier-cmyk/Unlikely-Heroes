@@ -4,6 +4,7 @@ extends RefCounted
 ## market draws as a few dozen MultiMeshes instead of thousands of nodes. Materials and meshes are shared.
 
 const M := preload("res://scripts/mats.gd")
+const Mat500 := preload("res://scripts/level/mat500/mat500.gd")
 
 static var root: Node3D
 static var _mats := {}
@@ -39,6 +40,8 @@ static func flush() -> void:
 	_batches.clear()
 
 static func add(mesh: Mesh, mat: Material, xf: Transform3D, shadow := true, color = null) -> void:
+	var ball := Mat500.ball(mesh, _meshes.get("sphere"), mat, _mats, xf.basis.x.length())
+	if ball.size(): mesh = ball[0]; mat = ball[1]
 	var key := "%d_%d" % [mesh.get_instance_id(), mat.get_instance_id()]
 	if not _batches.has(key): _batches[key] = { mesh = mesh, mat = mat, xf = [], colors = [], shadow = shadow }
 	var b: Dictionary = _batches[key]
@@ -115,7 +118,7 @@ static func rock_mesh(kind: int) -> Mesh:
 	var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
 	for i in idx.size(): st.add_vertex(v[idx[i]])
 	st.generate_normals()
-	var m := st.commit()
+	var m := st.commit() if not Mat500.on() else Mat500.chip(v, idx)
 	_meshes[key] = m
 	return m
 
@@ -188,6 +191,7 @@ static func _rock_mat(hi: Color, lo: Color, scale: float) -> StandardMaterial3D:
 	m.roughness = 0.92
 	m.uv1_triplanar = true; m.uv1_world_triplanar = true; m.uv1_scale = Vector3.ONE * scale; m.uv1_triplanar_sharpness = 3.0
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	if Mat500.on(): Mat500.rock_mat(m, hi, lo)
 	return m
 
 ## Cloth that ripples in the breeze (vertex shader); colour comes from the instance / vertex colour.
@@ -633,7 +637,8 @@ static func vines(a: Vector3, b: Vector3, side: Vector3, density := 1.2) -> void
 		var h := 0.8 + _hash3(Vector3(a.z, i, 4)) * 2.2
 		var p := a.lerp(b, u) + side * 0.35
 		var g := Color(0.3, 0.58, 0.24).lerp(Color(0.5, 0.75, 0.3), _hash3(Vector3(i, 7, a.x)))
-		add(cloth_mesh(), mat("flutter_soft"), tf(p, Vector3(0.35 + _hash3(Vector3(i, 1, 1)) * 0.3, h, 1), Vector3(0, yaw, 0)), false, g)
+		var w := 0.35 + _hash3(Vector3(i, 1, 1)) * 0.3
+		add(Mat500.strand(h, w) if Mat500.on() else cloth_mesh(), mat("flutter_soft"), tf(p, Vector3(w, h, 1), Vector3(0, yaw, 0)), false, g)
 		if i % 3 == 0: add(sphere_mesh(), mat("moss"), tf(p + Vector3(0, -0.05, 0), Vector3(0.7, 0.35, 0.6)), false)
 
 ## a patterned rug on the floor (decor only, flush with the floor)
@@ -651,4 +656,5 @@ static func flower_basket(pos: Vector3) -> void:
 	for i in 5:
 		var a := i * TAU / 5 + pos.x
 		add(sphere_mesh(), mat("blossom" if i % 2 == 0 else "leaf"), tf(pos + Vector3(cos(a) * 0.22, 0.2, sin(a) * 0.22), Vector3.ONE * 0.32), false)
-		add(cloth_mesh(), mat("flutter_soft"), tf(pos + Vector3(cos(a) * 0.3, 0.0, sin(a) * 0.3), Vector3(0.2, 0.6 + (i % 2) * 0.3, 1), Vector3(0, a, 0)), false, Color(0.35, 0.62, 0.28))
+		var h := 0.6 + (i % 2) * 0.3
+		add(Mat500.strand(h, 0.2) if Mat500.on() else cloth_mesh(), mat("flutter_soft"), tf(pos + Vector3(cos(a) * 0.3, 0.0, sin(a) * 0.3), Vector3(0.2, h, 1), Vector3(0, a, 0)), false, Color(0.35, 0.62, 0.28))
