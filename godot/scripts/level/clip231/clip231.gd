@@ -14,6 +14,7 @@ extends Node
 ##    player, bots and collisions are untouched. (`--no-clip231-grid` leaves the grid as it was.)
 ## `--clip231-log` prints what moved and how many cells were blocked per layer.
 
+const O638 := preload("res://scripts/level/o638/o638.gd")
 const P289 := preload("res://scripts/level/perf289/perf289.gd")
 const P499 := preload("res://scripts/level/perf499/perf499.gd")
 const M319 := preload("res://scripts/level/mem319/mem319.gd")
@@ -513,6 +514,7 @@ func _grid_tail() -> bool:
 	if log_on: print("[clip231] grid hash %s" % _grid_hash(lys))
 	if log_on: print("[clip231] crowd grid at %.1f s: %d meshes sampled, cells blocked per layer %s, %d ms (%d ms of work, longest frame %.1f ms in %s; longest step %.1f ms, %s)" % [Time.get_ticks_msec() / 1000.0, _work.size(), _blocked, Time.get_ticks_msec() - _t0, _cpu_us / 1000, _max_us / 1000.0, _max_ph, _max_op / 1000.0, _max_what])
 	if log_on: print("[clip231] crowd grid took %d frames" % (Engine.get_process_frames() - _f0))
+	if O638.ON: O638.let_go(_work); _work = []      # o638: some 100,000 little lists, freed a few a frame
 	_work.clear(); _hit_cells.clear(); _reach.clear()
 	return true
 

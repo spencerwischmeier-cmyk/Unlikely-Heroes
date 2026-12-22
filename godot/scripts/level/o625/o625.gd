@@ -13,6 +13,7 @@ extends Node
 ## in the game's own thread and compares the two.
 const Device := preload("res://scripts/device.gd")
 const F := preload("res://scripts/level/flake265/flake265.gd")
+const O638 := preload("res://scripts/level/o638/o638.gd")
 const V176 := preload("res://scripts/level/voice176/voice176.gd")
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-o625") and Device.tier() == "pc" and not OS.has_feature("web")
 static var CHECK := OS.get_cmdline_user_args().has("--o625-check")
@@ -63,6 +64,7 @@ func _steps() -> Array:
 	var P: GDScript = load("res://scripts/level/life/life_props.gd")
 	var out: Array = []
 	for m in ["pet", "tail", "cart", "awning", "broom", "ladder", "rod", "line", "bucket", "plank", "hoist_mast", "hoist_boom", "pole"]:
+		if O638.ON and m in O638.SPREAD: continue      # o638 makes these a part a frame
 		out.append([m, func(): (P.call(m) as Node).free()])
 	var C: GDScript = load("res://scripts/level/citlook496/citlook496.gd")
 	if C.ON:

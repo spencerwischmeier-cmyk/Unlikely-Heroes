@@ -7,6 +7,7 @@ extends RefCounted
 ## The plaza's barrel organ (plaza_polish) and the garden's wheelbarrow (garden_kit) take their wheels from here too. Same places, sizes and colours, still one
 ## mesh with vertex colours on life_props' one material, so there are no extra draws.
 const Device := preload("res://scripts/device.gd")
+const O638 := preload("res://scripts/level/o638/o638.gd")
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-life513")
 static var _meshes := {}
 static var _own: StandardMaterial3D
@@ -21,29 +22,38 @@ static var _c: PackedColorArray
 
 static func mesh(key: String, parts: Array) -> ArrayMesh:
 	if _meshes.has(key): return _meshes[key]
+	if O638.listing: O638.noted[key] = parts; return null      # o638: made ahead, a part a frame
+	open(key)
+	for k in parts.size(): part(key, k, parts[k])
+	return close(key)
+
+## (mesh() in three steps, so o638 can spread one over several frames)
+static func open(key: String) -> void:
 	_v = PackedVector3Array(); _n = PackedVector3Array(); _c = PackedColorArray()
 	_lin = not (key.begins_with("wheel_") or key.begins_with("pipe_"))
-	for k in parts.size():
-		var p: Array = parts[k]
-		var sz: Vector3 = p[1]; var xf: Transform3D = p[2]; var col: Color = p[3]
-		match p[0]:
-			"box":
-				if key == "broom" and k == 1: _bristles(sz, xf, col)
-				else: _box(sz, xf, col)
-			"wheel": _wheel(sz.x, sz.y, xf, col, false)
-			"pipe":
-				_cyl(sz.x, sz.y, xf * Transform3D(Basis.IDENTITY, Vector3(0, sz.y * 0.5, 0)), col)
-				_box(Vector3(sz.x * 1.1, sz.x * 0.7, sz.x * 0.3), xf * Transform3D(Basis.IDENTITY, Vector3(0, 0.07, sz.x * 0.92)), Color(0.1, 0.08, 0.06))
-				_cyl(sz.x * 1.14, 0.012, xf * Transform3D(Basis.IDENTITY, Vector3(0, sz.y - 0.006, 0)), col.lightened(0.2))
-			"cyl":
-				if sz.x > 0.22 and sz.y < sz.x: _wheel(sz.x, sz.y, xf, col, key == "forklift70")
-				elif key == "bucket": _bucket(sz.x, sz.y, xf, col)
-				elif key == "pet": _ball(Vector3(sz.x * 1.25, sz.y * 0.85, sz.x * 1.5), xf, col)
-				else: _cyl(sz.x, sz.y, xf, col)
-			_:
-				if key == "cart": _bun(sz.x, xf, col)
-				elif key == "pet": _pet_ball(k, sz.x, xf, col)
-				else: _ball(Vector3.ONE * sz.x, xf, col)
+
+static func part(key: String, k: int, p: Array) -> void:
+	var sz: Vector3 = p[1]; var xf: Transform3D = p[2]; var col: Color = p[3]
+	match p[0]:
+		"box":
+			if key == "broom" and k == 1: _bristles(sz, xf, col)
+			else: _box(sz, xf, col)
+		"wheel": _wheel(sz.x, sz.y, xf, col, false)
+		"pipe":
+			_cyl(sz.x, sz.y, xf * Transform3D(Basis.IDENTITY, Vector3(0, sz.y * 0.5, 0)), col)
+			_box(Vector3(sz.x * 1.1, sz.x * 0.7, sz.x * 0.3), xf * Transform3D(Basis.IDENTITY, Vector3(0, 0.07, sz.x * 0.92)), Color(0.1, 0.08, 0.06))
+			_cyl(sz.x * 1.14, 0.012, xf * Transform3D(Basis.IDENTITY, Vector3(0, sz.y - 0.006, 0)), col.lightened(0.2))
+		"cyl":
+			if sz.x > 0.22 and sz.y < sz.x: _wheel(sz.x, sz.y, xf, col, key == "forklift70")
+			elif key == "bucket": _bucket(sz.x, sz.y, xf, col)
+			elif key == "pet": _ball(Vector3(sz.x * 1.25, sz.y * 0.85, sz.x * 1.5), xf, col)
+			else: _cyl(sz.x, sz.y, xf, col)
+		_:
+			if key == "cart": _bun(sz.x, xf, col)
+			elif key == "pet": _pet_ball(k, sz.x, xf, col)
+			else: _ball(Vector3.ONE * sz.x, xf, col)
+
+static func close(key: String) -> ArrayMesh:
 	if key == "ladder": _ladder_extra()
 	if key == "cart": _cart_extra()
 	var a := []; a.resize(Mesh.ARRAY_MAX)

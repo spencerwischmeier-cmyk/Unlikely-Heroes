@@ -12,11 +12,14 @@ var lever := Node3D.new()
 var pulse := 0.0
 var prop: Node3D           # crank179 prop (null with --no-crank179)
 const Crank := preload("res://scripts/level/crank179/crank_prop.gd")
+const O638 := preload("res://scripts/level/o638/o638.gd")
 
 func _ready() -> void:
 	add_to_group("targets"); add_to_group("switches")
 	if Crank.enabled():     # crank179: modelled crank prop (level/crank179/crank_prop.gd); --no-crank179 keeps the old lever box
-		prop = Crank.new(); add_child(prop)
+		prop = O638.crank()     # o638: one put together ahead
+		if prop == null: prop = Crank.new()
+		add_child(prop)
 		var cb := StaticBody3D.new(); var cc := CollisionShape3D.new(); var cbs := BoxShape3D.new(); cbs.size = Vector3(0.8, 1.3, 0.6)
 		cc.shape = cbs; cc.position.y = 0.65; cb.add_child(cc); add_child(cb)
 	else: Kit.place(self, "turbine_switch", Vector3.ZERO, 0.0, 1.0, true)
