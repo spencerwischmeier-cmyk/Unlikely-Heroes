@@ -214,9 +214,11 @@ func _ready() -> void:
 	# outriggers (dropped in phase 2)
 	for c in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
 		var o := Node3D.new(); o.position = Vector3(c.x * 2.5, 0, c.y * 1.9); add_child(o)
-		_box(o, Vector3(0.35, 1.0, 0.35), yellow, Vector3(0, 0.7, 0))
-		_box(o, Vector3(1.0, 0.18, 1.0), dark, Vector3(0, 0.1, 0))
-		_box(o, Vector3(1.2, 0.25, 0.3), dark, Vector3(-c.x * 0.6, 1.1, 0))
+		if preload("res://scripts/level/rig514/rig514.gd").ON: preload("res://scripts/level/rig514/rig514.gd").build(o, c.x)     # rig514: jacks instead of boxes
+		else:
+			_box(o, Vector3(0.35, 1.0, 0.35), yellow, Vector3(0, 0.7, 0))
+			_box(o, Vector3(1.0, 0.18, 1.0), dark, Vector3(0, 0.1, 0))
+			_box(o, Vector3(1.2, 0.25, 0.3), dark, Vector3(-c.x * 0.6, 1.1, 0))
 		o.visible = false; outriggers.append(o)
 	turn.position.y = 1.6; add_child(turn)
 	if not no_feel: preload("res://scripts/chars/enemy122.gd").attach_boss(self, turn)     # enemy122: the turret rocks with the tracks
