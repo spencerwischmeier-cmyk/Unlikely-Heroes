@@ -19,7 +19,7 @@ var _rng := RandomNumberGenerator.new()
 func build(L: Node3D) -> void:
 	_rng.seed = 5005
 	L_glow = L.glow_cyan
-	if not _a.has("--no-under500-feet"): _feet(_collect(L)[2])
+	if not _a.has("--no-under500-feet"): _feet(_collect(L))
 	if _a.has("--no-under500-nozzles"): return
 	# vis190 still hides the small rocks under walkways 13 frames in: look at the engines after that (still behind the load screen)
 	while Game.level == null or Game.player == null:
@@ -84,6 +84,7 @@ func _nozzles(discs: Array, rocks: Array) -> void:
 		d.visible = false
 		if held: xs.append(Transform3D(Basis.from_scale(Vector3(r, r * 0.8, r)), p + Vector3(0, r * 0.3, 0)))      # pushed up onto the rock's tip
 		else: lone += 1
+	if _a.has("--no-isle515") == false: xs.append_array(_far())
 	_mm("Nozzles", shell, shell_m, xs)
 	var ts: Array = []
 	for x: Transform3D in xs: ts.append(x * Transform3D(Basis(), Vector3(0, -0.42, 0)))      # just below the rock's tip
@@ -118,10 +119,43 @@ func _mm(nm: String, mesh: Mesh, mat: Material, xs: Array) -> void:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
 
+## isle515: the far floating districts (docks/sky.gd _districts) had a plain glowing ball stuck to the rock's tip. Same engine
+## there, a touch wider than the ball
+func _far() -> Array:
+	var out: Array = []
+	var sw := Game.level.get_node_or_null("SkyWorld") if Game.level else null
+	if sw == null: return out
+	for c in sw.get_children():
+		if not (c is MeshInstance3D and c.mesh is SphereMesh and c.mesh.radius > 2.5 and c.mesh.radius < 5.0): continue
+		var mt := c.material_override as StandardMaterial3D
+		if mt == null or not mt.emission_enabled or c.position.y > -25.0: continue
+		var r: float = c.mesh.radius * 1.15
+		c.visible = false
+		out.append(Transform3D(Basis.from_scale(Vector3(r, r * 0.8, r)), c.global_position + Vector3(0, r * 0.3, 0)))
+	print("[under500] far districts' engines %d" % out.size())
+	return out
+
 # ---------------------------------------------------------------- feet
-func _feet(feet: Array) -> void:
+## isle515: a piece whose end is wrapped inside a longer one (a trunk's roots, a pier's upper section) is no foot: cloud there
+## hid the middle of the trunk and left its lower end hanging on its own
+func _engine_at(f: Array, discs: Array) -> bool:      # a narrow rock with an engine on its tip is no pier either
+	for d: MeshInstance3D in discs:
+		if d.global_position.distance_to(f[0]) < 5.0: return true
+	return false
+
+func _goes_on(f: Array, feet: Array) -> bool:
+	var c: Vector3 = f[0]
+	for o in feet:
+		var d: Vector3 = o[0]; var h: Vector3 = o[1]
+		if d.y < c.y - 3.0 and d.y + h.y * 2.0 > c.y - 2.0 and absf(d.x - c.x) < h.x + 1.5 and absf(d.z - c.z) < h.z + 1.5: return true
+	return false
+
+func _feet(got: Array) -> void:
+	var feet: Array = got[2]
 	if feet.is_empty(): return
 	var xs: Array = []
+	if not _a.has("--no-isle515"): feet = feet.filter(func(f) -> bool: return not _goes_on(f, feet) and not _engine_at(f, got[0]) and f[0].y < -18.0)      # an end higher up than that has no cloud near it to sink into
+	var lift := 0.0 if _a.has("--no-isle515") else 0.18          # isle515: a little up the pier, so the cut end itself is covered
 	for f in feet:
 		var c: Vector3 = f[0]; var h: Vector3 = f[1]
 		if _log: print("[under500] foot at %s half %s" % [c.snapped(Vector3.ONE * 0.1), h.snapped(Vector3.ONE * 0.1)])
@@ -129,7 +163,7 @@ func _feet(feet: Array) -> void:
 		for k in PER_FOOT:
 			var a := TAU * (k + _rng.randf() * 0.5) / PER_FOOT
 			var sz := clampf(r * 2.2, 8.0, 18.0) * _rng.randf_range(0.85, 1.2)
-			var p := c + Vector3(cos(a) * (h.x + 0.8), _rng.randf_range(-0.2, 0.2) * sz, sin(a) * (h.z + 0.8))
+			var p := c + Vector3(cos(a) * (h.x + 0.8), (_rng.randf_range(-0.2, 0.2) + lift) * sz, sin(a) * (h.z + 0.8))
 			xs.append(Transform3D(Basis.from_scale(Vector3.ONE * sz), p))
 	var q := QuadMesh.new(); q.size = Vector2.ONE * 1.6
 	var m := ShaderMaterial.new(); m.shader = PUFF; m.set_shader_parameter("puff", _puff_tex())
