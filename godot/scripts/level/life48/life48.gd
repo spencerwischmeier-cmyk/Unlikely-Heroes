@@ -19,6 +19,7 @@ const B513 := preload("res://scripts/level/bird513/bird513.gd")   # a bird in fl
 const Device := preload("res://scripts/device.gd")
 const S83 := preload("res://scripts/level/snd83/snd83.gd")
 const Life77 := preload("res://scripts/level/life77/life77.gd")   # life77: the people stand in the "ambient_citizens" group
+const C498 := preload("res://scripts/level/crowd498/crowd498.gd")   # crowd498: cheaper while off screen
 const SPECIES := {frog = "res://models/citizens/cit_frog.glb", bird = "res://models/citizens/cit_bird.glb",
 	mole = "res://models/citizens/cit_mole.glb", goat = "res://models/citizens/cit_goat.glb"}
 const BOT := "res://models/gardens/garden_bot.glb"
@@ -185,6 +186,7 @@ func _person(species: String, pos: Vector3, yaw: float, clip: String, kind: Stri
 	var n := _model(SPECIES[species], TINTS[tint], "%s%d" % [species, tint])
 	_add(n, f, yaw); n.scale = Vector3.ONE * rng.randf_range(0.92, 1.05)
 	preload("res://scripts/level/citlook495/citlook495.gd").spot(n, species, f)   # citlook495
+	preload("res://scripts/level/citlook496/citlook496.gd").spot(n, species, f)   # citlook496
 	var ap: AnimationPlayer = n.find_child("AnimationPlayer", true, false)
 	var it := { k = "person", kind = kind, n = n, ap = ap, pos = f, yaw = yaw, base = clip, clip = "", greet = rng.randf() * 6.0, cd = 0.0,
 		off = -1.1 if kind == "peek" else 0.0, ph = items.size() % 3, adt = 0.0, near = true, cur_yaw = yaw, w = null, cheer = "" }
@@ -341,13 +343,15 @@ func _person_step(it: Dictionary, dt: float, pp: Vector3, d: float, frame: int) 
 	var ap: AnimationPlayer = it.ap
 	if ap:
 		var near := d < NEAR
-		if near != it.near:
-			it.near = near
-			ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE if near else AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+		var off := C498.off(it.pos)       # crowd498: off screen their bones move every 6th frame
+		if near != it.near or off != it.get("c498", false):
+			if off != it.get("c498", false) and it.adt > 0.0: ap.advance(it.adt)
+			it.near = near; it.c498 = off
+			ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE if near and not off else AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 			it.adt = 0.0
-		if not near:
+		if off or not near:
 			it.adt += dt
-			if frame % 3 == it.ph: ap.advance(it.adt); it.adt = 0.0
+			if frame % (6 if off else 3) == it.ph: ap.advance(it.adt); it.adt = 0.0
 	var scared := _near_bot(it.pos, 14.0)
 	var want_off := 0.0
 	var face := it.yaw as float

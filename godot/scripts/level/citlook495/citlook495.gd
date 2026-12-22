@@ -32,6 +32,9 @@ const PX := {
 static var _mats := {}      # "<material id>:<outfit>" -> Material
 static var _meshes := {}    # "<mesh path>:<wear>" -> Mesh
 static var _keep: Array = []   # the base materials, so an id in _mats is never reused
+static var all: Array = []     # instance ids of every dressed holder, crowd and spots (citlook497)
+static var SPOTS_ON := not OS.get_cmdline_user_args().has("--no-citlook497")
+static var _spots: Array = []
 static var _worn: Array = []   # crowd people: [holder instance id, species, outfit, wear, position]
 
 # ------------------------------------------------------------------ who wears what
@@ -62,7 +65,13 @@ static func spot(holder: Node3D, species: String, pos: Vector3) -> void:
 	if not ON: return
 	if not species.begins_with("cit_"): species = "cit_" + species
 	var h := hash("%s:%d:%d" % [species, roundi(pos.x * 2.0), roundi(pos.z * 2.0)])
-	_dress(holder, species, posmod(h, OUTFITS), maxi(0, posmod(h >> 8, 4) - 1), h)
+	var o := posmod(h, OUTFITS); var w := maxi(0, posmod(h >> 8, 4) - 1)
+	if SPOTS_ON:                       # citlook497: not the double of someone standing close by
+		var k := 0
+		while k < 6 and _spots.any(func(q): return q[0] == species and q[1] == o and q[2] == w and (q[3] as Vector3).distance_to(pos) < 16.0 and is_instance_id_valid(q[4])):
+			k += 1; o = (o + 1) % OUTFITS
+		_spots.append([species, o, w, pos, holder.get_instance_id()])
+	_dress(holder, species, o, w, h)
 
 static func _f(h: int, shift: int) -> float: return float((h >> shift) & 255) / 255.0
 
@@ -75,7 +84,7 @@ static func _least(use: PackedFloat32Array, h: int, slack: float) -> int:
 
 static func _dress(holder: Node3D, species: String, outfit: int, wear: int, h: int) -> void:
 	if wear > (WEAR[species] as Array).size() or not WEAR_ON: wear = 0
-	holder.set_meta("citlook495", [species, outfit, wear])
+	holder.set_meta("citlook495", [species, outfit, wear]); all.append(holder.get_instance_id())
 	var body: Node3D = null
 	for c in holder.find_children("*", "MeshInstance3D", true, false):
 		var mi := c as MeshInstance3D
@@ -91,6 +100,19 @@ static func _dress(holder: Node3D, species: String, outfit: int, wear: int, h: i
 		var g := 0.94 + 0.13 * _f(h, 24)
 		m.scale = Vector3(m.scale.x * g, m.scale.y, m.scale.z * g)
 
+## citlook497: the same person in other clothes; height and girth stay theirs
+static func relook(holder: Node3D, species: String, outfit: int, wear: int) -> void:
+	if not WEAR_ON: wear = 0
+	holder.set_meta("citlook495", [species, outfit, wear])
+	for c in holder.find_children("*", "MeshInstance3D", true, false):
+		var mi := c as MeshInstance3D
+		if mi.skin == null or mi.mesh == null: continue
+		if mi.mesh.has_meta("citlook495"): mi.mesh = mi.mesh.get_meta("citlook495_src")
+		var base := mi.mesh.surface_get_material(0)
+		if not (base is StandardMaterial3D): continue
+		if wear > 0: mi.mesh = _mesh(mi, species, wear)
+		mi.set_surface_override_material(0, _mat(base, species, outfit) if outfit > 0 else null)
+
 static func _mat(base: Material, species: String, outfit: int) -> Material:
 	var key := "%d:%d" % [base.get_instance_id(), outfit]
 	if not _mats.has(key):
@@ -105,7 +127,7 @@ static func _mat(base: Material, species: String, outfit: int) -> Material:
 static func warm(scenes: Dictionary) -> void:
 	if not ON: return
 	var t0 := Time.get_ticks_usec()
-	_worn.clear()
+	_worn.clear(); all = all.filter(func(id): return is_instance_id_valid(id))
 	for sp: String in WEAR:
 		for sc: PackedScene in [scenes.get(sp), load("res://models/citizens/%s.glb" % sp)]:
 			if sc == null: continue
@@ -178,7 +200,7 @@ static func _mesh(mi: MeshInstance3D, species: String, wear: int) -> Mesh:
 	var out := ArrayMesh.new()
 	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], lods, src.surface_get_format(0) & Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES)
 	out.surface_set_material(0, src.surface_get_material(0))
-	out.set_meta("citlook495", key)
+	out.set_meta("citlook495", key); out.set_meta("citlook495_src", src)
 	_meshes[key] = out
 	return out
 

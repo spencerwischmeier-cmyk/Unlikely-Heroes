@@ -419,7 +419,7 @@ func _tick_ui(dt: float) -> void:
 	meter_a = move_toward(meter_a, 1.0 if show else 0.0, dt * (6.0 if show else 2.0))
 	meter.modulate.a = meter_a
 	meter.set_meta("pop", maxf(0.0, float(meter.get_meta("pop")) - dt * 5.0))
-	meter.queue_redraw()
+	preload("res://scripts/level/hudrest510/hudrest510.gd").tick(meter, meter_a > 0.0)
 	pop_t -= dt
 	var pa := clampf(pop_t / 0.5, 0.0, 1.0) if not Game.input_locked else 0.0
 	pop_label.scale = pop_label.scale.lerp(Vector2.ONE, 1.0 - exp(-14.0 * dt))

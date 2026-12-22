@@ -11,6 +11,7 @@ extends Node
 ##    container, or sitting on a container's roof, move to the nearest open air at the same height.
 ##  - RECOLOUR: lights whose own bulb glows another colour take the bulb's hue (checked one by one on stills).
 const Device := preload("res://scripts/device.gd")
+const S504 := preload("res://scripts/level/spike504/spike504.gd")   # spike504: the searches and the per-light tests are spread over frames (--no-spike504)
 const MAX_SHADOWS := 14
 const SHADOW_FADE := 18.0
 const FILL_OWNERS := ["Light75Lamps", "Look64", "Look68", "Look52"]
@@ -33,14 +34,28 @@ func _ready() -> void:
 	var lvl: Node = Game.level
 	if lvl == null or not is_instance_valid(lvl): return
 	var space := (lvl as Node3D).get_world_3d().direct_space_state
-	var lights: Array = lvl.find_children("*", "OmniLight3D", true, false) + lvl.find_children("*", "SpotLight3D", true, false)
+	var lights: Array
+	if S504.ON:
+		var got = await S504.search(self, lvl, ["OmniLight3D", "SpotLight3D"], true)
+		if got == null: return
+		lights = got[0] + got[1]
+	else: lights = lvl.find_children("*", "OmniLight3D", true, false) + lvl.find_children("*", "SpotLight3D", true, false)
 	lights = lights.filter(func(l): return l.is_inside_tree() and l.is_visible_in_tree() and not _sign(l))
-	_unbury(space, lights)
+	_t0 = Time.get_ticks_usec()
+	await _unbury(space, lights)
 	_recolour(lights)
-	_shadows(space, lights)
+	await _shadows(space, lights)
 	if log_on:
 		for r in report: print("[lightsrc356] ", r)
 		print("[lightsrc356] done: %d changes" % report.size())
+
+var _t0 := 0
+## spike504: once a slice is used up, wait a physics frame (false: `l` is gone, or this node left the tree)
+func _go_on(l) -> bool:
+	if S504.ON and S504.due(_t0):
+		if not await S504.F.frame(self, true): return false
+		_t0 = Time.get_ticks_usec()
+	return is_instance_valid(l) and l.is_inside_tree()
 
 func _sign(n: Node) -> bool:
 	var o := n
@@ -78,9 +93,10 @@ func _drop(space: PhysicsDirectSpaceState3D, p: Vector3) -> float:
 	return p.distance_to(h.position) if h else 99.0
 
 func _unbury(space: PhysicsDirectSpaceState3D, lights: Array) -> void:
-	for l: Light3D in lights:
+	for l in lights:
+		if not await _go_on(l): continue
 		if not _owned_by(l, FILL_OWNERS): continue
-		var p := l.global_position
+		var p: Vector3 = l.global_position
 		var why := ""
 		if _box_at(space, p) != null: why = "inside a building/container"
 		else:
@@ -110,7 +126,8 @@ func _unbury(space: PhysicsDirectSpaceState3D, lights: Array) -> void:
 # ------------------------------------------------------------------ colours checked on stills
 func _recolour(lights: Array) -> void:
 	for e in RECOLOUR:
-		for l: Light3D in lights:
+		for l in lights:
+			if not is_instance_valid(l): continue
 			if l.global_position.distance_to(e[0]) < 0.3:
 				report.append("recoloured %s %s -> %s" % [str(l.get_path()).right(48), l.light_color.to_html(false), (e[1] as Color).to_html(false)])
 				l.light_color = e[1]
@@ -118,12 +135,14 @@ func _recolour(lights: Array) -> void:
 # ------------------------------------------------------------------ leak shadows
 func _shadows(space: PhysicsDirectSpaceState3D, lights: Array) -> void:
 	var ranked: Array = []
-	for l: Light3D in lights:
+	for l in lights:
+		if not await _go_on(l): continue
 		if l.shadow_enabled or l.light_energy < 0.3: continue
 		var rng: float = (l as OmniLight3D).omni_range if l is OmniLight3D else (l as SpotLight3D).spot_range
 		if rng < 3.0: continue
 		var lk := leak(space, l, l.global_position, rng)
 		if lk[0] >= 4: ranked.append([lk[1], l, lk[0]])
+	ranked = ranked.filter(func(r): return is_instance_valid(r[1]))
 	ranked.sort_custom(func(a, b): return a[0] > b[0])
 	for i in mini(ranked.size(), MAX_SHADOWS):
 		var l: Light3D = ranked[i][1]

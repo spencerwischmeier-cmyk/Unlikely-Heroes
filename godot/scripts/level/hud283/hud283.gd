@@ -63,7 +63,7 @@ func _process(dt: float) -> void:
 		if float(_dp.pip_a) > cap + 0.01:
 			if float(_dp.pip_a) > 0.5 and cap < 0.5: counts.pip += 1
 			_dp.pip_a = cap
-			if _dp.get("ui"): _dp.ui.queue_redraw()
+			if _dp.get("ui"): preload("res://scripts/level/hudrest510/hudrest510.gd").ping(_dp)      # (redraws it: hudrest510)
 	# 5. low hull: the REPAIR! badge under the hull ring lands on the objective chip, so the objective fades out
 	#    while it shows (the player has one thing to do then) and comes back when the hull is out of the red
 	var low: bool = int(h.hull) <= 2

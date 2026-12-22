@@ -310,6 +310,7 @@ func _cars(dt: float, pp: Vector3) -> void:
 				if not _no_lod:
 					var fd: float = (c.pos as Vector3).distance_squared_to(pp)
 					var every := 3 if fd > 122500.0 else (2 if fd > 32400.0 else 1)
+					if P507.CARS and C498.off(c.pos): every = 4      # puff507: outside the picture (4 m or more)
 					if every > 1 and (_frame + i) % every != 0:
 						continue
 				xf = _lane_xf(c)
@@ -382,7 +383,8 @@ func _sound(p: AudioStreamPlayer3D, n: String, pos: Vector3, db: float) -> void:
 # ------------------------------------------------------------------ contrails and smoke
 func _build_puffs() -> void:
 	var q := QuadMesh.new(); q.size = Vector2(1, 1)
-	var sm := ShaderMaterial.new(); var sh := Shader.new(); sh.code = PUFF_SHADER; sm.shader = sh
+	var sm := ShaderMaterial.new(); var sh := Shader.new(); sh.code = P507.SHADER if P507.ON else PUFF_SHADER; sm.shader = sh
+	_puff_mat = sm
 	puffs = MultiMesh.new(); puffs.transform_format = MultiMesh.TRANSFORM_3D; puffs.use_colors = true; puffs.mesh = q
 	puffs.instance_count = MAX_PUFFS
 	var mmi := MultiMeshInstance3D.new(); mmi.multimesh = puffs; mmi.material_override = sm
@@ -390,21 +392,31 @@ func _build_puffs() -> void:
 	mmi.custom_aabb = AABB(Vector3(-3000, -2000, -3000), Vector3(6000, 4000, 6000))
 	mmi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(mmi)
+	if P507.ON: RenderingServer.multimesh_set_physics_interpolated(puffs.get_rid(), false)      # puff507: a birth is not a move
 	pf_pos.resize(MAX_PUFFS); pf_vel.resize(MAX_PUFFS); pf_age.resize(MAX_PUFFS); pf_life.resize(MAX_PUFFS)
 	pf_size.resize(MAX_PUFFS); pf_col.resize(MAX_PUFFS)
 	pf_age0.resize(MAX_PUFFS)
 	pf_age.fill(1.0); pf_life.fill(0.0); pf_size.fill(0.0); pf_col.fill(Color(1, 1, 1, 0))
 	for i in MAX_PUFFS:
 		puffs.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 0.001), Vector3(0, -3000, 0)))
+	if P507.ON:
+		for i in MAX_PUFFS: puffs.set_instance_transform(i, P507.row(Vector3(0, -3000, 0), Vector3.ZERO, 0.0, 0.001, -1.0)); puffs.set_instance_color(i, Color(1, 1, 1, 0))
+		return
 	puff_buf.resize(MAX_PUFFS * 16); puff_buf.fill(0.0)
 	for i in MAX_PUFFS: _put(puff_buf, i * 16, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 0.001), Vector3(0, -3000, 0)))
 
+const P507 := preload("res://scripts/level/puff507/puff507.gd")
+const C498 := preload("res://scripts/level/crowd498/crowd498.gd")
+var _puff_mat: ShaderMaterial
+var _puff_now := 0.0      # puff507: the clock the shader reads
 func _puff(pos: Vector3, vel: Vector3, col: Color, size: float, life: float) -> void:
 	var i := puff_next
 	puff_next = (puff_next + 1) % MAX_PUFFS
-	if pf_life[i] <= 0.0: puff_live += 1
+	if pf_life[i] <= 0.0 and not P507.ON: puff_live += 1
 	pf_pos[i] = pos; pf_vel[i] = vel; pf_age[i] = 0.0; pf_life[i] = life; pf_size[i] = size; pf_col[i] = col
 	pf_age0[i] = 0
+	if P507.ON:      # puff507: written once, the shader does the rest
+		puffs.set_instance_transform(i, P507.row(pos, vel, size, life, _puff_now)); puffs.set_instance_color(i, col)
 
 ## (--perf495-check: what _puffs leaves out is in the buffer already)
 func _puff_same(o: int, c: Color) -> bool:
@@ -567,12 +579,15 @@ func _process(dt: float) -> void:
 	if not headless: car_mm.buffer = car_buf
 	_ships(dt, pp)
 	puff_dirty = false
-	# web/phone: the contrail puffs (about a thousand live, slow drifting smoke) step every other frame with
-	# the time saved up, so the loop and the 90 KB buffer upload run at half rate (`--no-lite-extra`: every frame)
-	_puff_dt += dt; _puff_frame += 1
 	var _t0 := Time.get_ticks_usec() if _time_it else 0
-	if not _puff_half or _puff_frame % 2 == 0:
-		_puffs(_puff_dt); _puff_dt = 0.0
+	if P507.ON:
+		_puff_now += dt; _puff_mat.set_shader_parameter("now", _puff_now)
+	else:
+		# web/phone: the contrail puffs (about a thousand live, slow drifting smoke) step every other frame with
+		# the time saved up, so the loop and the 90 KB buffer upload run at half rate (`--no-lite-extra`: every frame)
+		_puff_dt += dt; _puff_frame += 1
+		if not _puff_half or _puff_frame % 2 == 0:
+			_puffs(_puff_dt); _puff_dt = 0.0
 	if _time_it:
 		_puff_us += Time.get_ticks_usec() - _t0; _puff_n += 1
 		if _puff_n >= 300:
