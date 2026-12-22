@@ -1,8 +1,9 @@
 extends RefCounted
 ## stall584 (PC only, `--no-stall584` leaves it out): two dockside models up close. The striped balloon (dk_blimp: moored
 ## at the docks, the sky ferry people step off, one in the far lanes) was a faceted egg with boards for fins and a box for
-## a cabin; the fish stalls (dk_fish_stall) a wooden block under eight flat slabs. Each surface keeps its place, size,
-## material and order, only the shapes in it are new. The fish and the chalk marks stay as they are.
+## a cabin; the fish stalls (dk_fish_stall) a wooden block under eight flat slabs, with fish like
+## wrapped sweets. Each surface keeps its place, size, material and order, only the shapes in it are new. The chalk marks
+## stay as they are.
 
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-stall584") and preload("res://scripts/device.gd").tier() == "pc"
 const J535 := preload("res://scripts/level/jib535/jib535.gd")
@@ -118,7 +119,7 @@ static func _loft(st: SurfaceTool, rows: Array) -> void:
 # ---- the fish stall: customers at +z, counter 2.4 wide, awning from 2.34 at the back to 2.0 at the front
 static func _stall() -> Dictionary:
 	var own := {}
-	for s in [0, 1, 2, 9, 10, 11, 12, 13]: own[s] = J535._tool()
+	for s in 14: own[s] = J535._tool()
 	var pale: SurfaceTool = own[0]; var dark: SurfaceTool = own[1]
 	# counter: upright boards on two rails, between corner posts, on a plinth
 	J535._box(pale, Vector3(2.3, 0.84, 0.9), Vector3(0, 0.46, 0), 0.01)
@@ -155,6 +156,11 @@ static func _stall() -> Dictionary:
 	J535._box(own[13], Vector3(0.9, 0.5, 0.03), Vector3(-0.6, 1.75, 0.455), 0.006)
 	_ice(own[2])
 	for i in 8: _awning(own[9 if i % 2 == 0 else 10], -1.09 + 0.3125 * i)
+	# the catch, on its side on the ice: colour (surface), x along the row
+	var g := RandomNumberGenerator.new(); g.seed = 11
+	for e: Array in [[-0.17, [3, 4, 5, 6, 7, 8, 3]], [0.19, [4, 5, 6, 7, 8, 3, 4]]]:
+		for i in 7: _fish(own[e[1][i]], own[11], Transform3D(Basis.from_euler(Vector3(g.randf_range(-0.16, 0.16), g.randf_range(-0.3, 0.3) + 0.25, g.randf_range(-0.05, 0.05))), Vector3(-0.89 + 0.297 * i, 1.086, e[0])), 1.0)
+	for i in 4: _fish(own[3 + i], own[11], Transform3D(Basis.from_euler(Vector3(g.randf_range(-0.1, 0.1), PI / 2 + g.randf_range(-0.15, 0.15), 0)), Vector3(1.43 + 0.115 * i, 0.34, 0.2)), 0.88)
 	# the hanging scale: hook, three chains, a dished pan
 	var hang: SurfaceTool = own[11]; var pan := Vector3(0.8, 1.55, 0.3)
 	J535._rod(hang, Vector3(0.8, 2.035, 0.3), Vector3(0.8, 1.86, 0.3), 0.009); J535._rod(hang, Vector3(0.8, 1.87, 0.3), Vector3(0.8, 1.8, 0.3), 0.022)
@@ -162,6 +168,28 @@ static func _stall() -> Dictionary:
 		var a := TAU * i / 3.0 + 0.4; J535._rod(hang, Vector3(0.8, 1.81, 0.3), pan + Vector3(cos(a) * 0.132, 0.02, sin(a) * 0.132), 0.004)
 	own[12].append_from(K511._lathe([Vector2(0, -0.012), Vector2(0.08, -0.008), Vector2(0.125, 0.012), Vector2(0.135, 0.026), Vector2(0.142, 0.026), Vector2(0.14, 0.012), Vector2(0.09, -0.022), Vector2(0, -0.028)] as Array[Vector2]), 0, Transform3D(Basis.IDENTITY, pan))
 	return own
+
+## A fish lying on its side, nose to -x, 0.3 with its tail; the eye goes into the dark surface.
+static func _fish(st: SurfaceTool, eye: SurfaceTool, xf: Transform3D, size: float) -> void:
+	const T := [0.0, 0.05, 0.14, 0.25, 0.29, 0.31, 0.45, 0.6, 0.76, 0.9, 1.0]; const H := [0.1, 0.4, 0.72, 0.95, 0.99, 0.93, 1.0, 0.86, 0.55, 0.26, 0.2]; const S := 14
+	var one := J535._tool(); one.set_smooth_group(0)
+	var at := func(i: int, s: int) -> Vector3:
+		var a := TAU * (s % S) / S; var h: float = H[i] * 0.058; return Vector3(-0.125 + 0.23 * T[i], cos(a) * h * 0.58, sin(a) * h + 0.004 * sin(T[i] * PI))
+	for i in T.size() - 1:
+		for s in S:
+			for c in [[0, 0], [0, 1], [1, 1], [0, 0], [1, 1], [1, 0]]: one.set_uv(Vector2(T[i + c[0]], float(s + c[1]) / S)); one.add_vertex(at.call(i + c[0], s + c[1]))
+	one.set_smooth_group(-1)
+	for s in S:
+		for p: Vector3 in [Vector3(-0.129, 0, 0), at.call(0, s + 1), at.call(0, s)]: one.set_uv(Vector2.ZERO); one.add_vertex(p)
+	one.generate_normals(); one.index()
+	# tail, back fin, belly fin, side fin: thin leaves, thicker at the root
+	for f: Array in [[Vector3(0.098, 0, 0), Vector3(0.175, 0.004, -0.062), Vector3(0.142, 0.002, 0.0), Vector3(0.175, 0.004, 0.062)], [Vector3(-0.045, 0, -0.05), Vector3(-0.005, 0, -0.084), Vector3(0.045, 0, -0.068), Vector3(0.05, 0, -0.035)],
+			[Vector3(0.0, 0, 0.05), Vector3(0.03, 0, 0.078), Vector3(0.052, 0, 0.066), Vector3(0.05, 0, 0.034)], [Vector3(-0.05, 0.031, 0.006), Vector3(-0.022, 0.044, 0.03), Vector3(0.012, 0.04, 0.024), Vector3(-0.012, 0.032, 0.006)]]:
+		var mid: Vector3 = (f[0] + f[1] + f[2] + f[3]) * 0.25
+		for up: float in [-1.0, 1.0]:
+			for k in 4: J535._face(one, [mid + Vector3(0, up * 0.005, 0), f[k], f[(k + 1) % 4]], Vector3(0, up, 0))
+	st.append_from(one.commit(), 0, xf * Transform3D(Basis.from_scale(Vector3.ONE * size), Vector3.ZERO))
+	for up: float in [-1.0, 1.0]: J535._bolt(eye, xf * (Vector3(-0.088, up * 0.021, -0.014) * size), 0.0085 * size, 0.004, xf.basis.y * up)
 
 ## Crushed ice heaped in a shallow tray.
 static func _ice(st: SurfaceTool) -> void:

@@ -37,7 +37,7 @@ func _run() -> void:
 	await _shot(Vector3(0, 4.2, -3.6), Vector3(0.8, 0.1, -1), 3.2)
 	n = 0
 	await _shot(Vector3(12.1, 1.15, 0), Vector3(-0.35, 0.2, 1), 4.6, H)
-	await _shot(Vector3(12.3, 1.25, 0.3), Vector3(0.45, 0.45, 1), 1.9, H)
+	await _shot(Vector3(12.45, 1.12, 0.1), Vector3(0.35, 0.75, 1), 1.25, H)
 	await _shot(Vector3(12.8, 1.9, 0.5), Vector3(-0.5, -0.1, 1), 1.9, H)
 	await _shot(Vector3(13.3, 0.4, 0.3), Vector3(0.4, 0.45, 1), 2.0, H)
 	out.save_png(pre + ".png"); print("[stall584] saved ", pre, ".png")
