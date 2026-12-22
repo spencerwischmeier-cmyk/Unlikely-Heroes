@@ -22,8 +22,8 @@ const AREAS := [
 	{ nm = "Gardens", of = ["gardens", "promenade", "tier4"], swift = true },
 	{ nm = "Mast", of = ["gallery", "mast_landing", "dish_deck"], swift = false },
 	{ nm = "Yard", of = ["yard_gate", "yard_row", "yard_pen", "arena"], swift = false }]
-## drawn pieces fly339's map leaves out, found by the test: the mast's rigging by the gallery
-const KEEP := [AABB(Vector3(18, 9, -33), Vector3(4, 8, 4))]
+## drawn pieces fly339's map leaves out, found by the test: the mast's rigging and cables by the gallery
+const KEEP := [AABB(Vector3(18, 9, -33), Vector3(4, 8, 4)), AABB(Vector3(9.5, 11, -43), Vector3(3, 4, 3))]
 const FAR_OLD := "VERTEX.y += sin(TIME * sp + ph) * side * 0.9;\n\tVERTEX.y += sin(TIME * 0.7 + ph) * 0.6;"
 const FAR_NEW := """// air499: beats, then a glide; its own way inside the flock, banked into it; up when a gust passes
 	float q = INSTANCE_CUSTOM.y;
@@ -62,7 +62,7 @@ var A                             # air496
 var birds: Array = []
 var areas: Array = []             # { nm, spots, birds } (tests)
 var log_on := OS.get_cmdline_user_args().has("--air499-log")
-var stats := { spots = 0, trips = 0, stuck = 0, far = 0 }
+var stats := { spots = 0, trips = 0, stuck = 0, over = 0, far = 0 }
 var _due := PackedInt32Array()    # the frame each bird is stepped next
 var _turn := 0
 var _t := 0.0
@@ -130,8 +130,8 @@ func _try(nm: String, side: int, spots: Array) -> void:
 	for q in L.islands.values(): if (q as Rect2).grow(2.0).has_point(p2): return
 	var p := Vector3(p2.x, float(L.heights.get(nm, 0.0)) + _rng.randf_range(3.5, 7.5), p2.y)
 	for q in spots: if p.distance_squared_to(q) < 9.0: return
-	for q: AABB in KEEP: if q.grow(4.0).has_point(p): return
-	if A._roomy(p) and A._roomy(p + Vector3(0, 4.0, 0)) and A._roomy(p + Vector3(0, 7.0, 0)): spots.append(p); stats.spots += 1
+	for q: AABB in KEEP: if q.grow(3.5).has_point(p): return
+	if A._roomy(p) and A._roomy(p + Vector3(0, 4.0, 0)) and A._roomy(p + Vector3(0, 7.0, 0)) and _bare(p): spots.append(p); stats.spots += 1
 
 func _hatch(S: Dictionary, a: Dictionary) -> void:
 	if a.spots.size() < N + 2: return
@@ -201,11 +201,15 @@ func _fly(b: Bird) -> void:
 	var fight: bool = A._fight
 	if _t > b.beat and not fight and (b.t <= 0.0 or Game.player.global_position.distance_squared_to(b.pos) < 36.0): _peel(b)
 	b.gt += 1
-	if b.gt % 4 == 1 or b.every == 8: b.gs = W365.gust01(b.pos)
+	if b.gt % 4 == 1 or b.every == 8:
+		b.gs = W365.gust01(b.pos)
+		if b.vel.length_squared() > 4.0 and A._seen_at(b.pos + b.vel * 0.4, 0.75): b.vel.y += 3.5; stats.over += 1      # something in its way after all: over it
 	var g := b.gs
 	var wind := Vector3(_wd.x, 0, _wd.y)
-	var goal: Vector3 = b.spots[b.to] + Vector3(-_wd.y, 0, _wd.x) * sin(_t * (0.8 if b.swift else 0.31) + b.ph) * 1.9 + wind * (sin(_t * 0.23 + b.ph * 1.7) * 0.8 + g * 0.9)
-	goal.y += sin(_t * 0.47 + b.ph) * 0.7 + g * 0.9 + (7.0 if fight else 0.0)
+	var spot: Vector3 = b.spots[b.to]
+	var here := clampf(1.6 - b.pos.distance_to(spot) * 0.2, 0.0, 1.0)       # on its way it keeps to the line that was checked
+	var goal: Vector3 = spot + (Vector3(-_wd.y, 0, _wd.x) * sin(_t * (0.8 if b.swift else 0.31) + b.ph) * 1.9 + wind * (sin(_t * 0.23 + b.ph * 1.7) * 0.8 + g * 0.9)) * here
+	goal.y += (sin(_t * 0.47 + b.ph) * 0.7 + g * 0.9) * here + (7.0 if fight else 0.0)
 	var way := goal - b.pos
 	b.vel = b.vel.lerp(way.limit_length(8.0) * (1.4 if b.swift else 0.8), 1.0 - exp((-2.2 if b.swift else -1.3) * dt))
 	b.pos += b.vel * dt
@@ -237,8 +241,22 @@ func _peel(b: Bird) -> void:
 		if taken: continue
 		if KEEP.any(func(q): return (q as AABB).grow(1.0).intersects_segment(b.pos, b.spots[j])): continue
 		looks += 1
-		if A.clear_way(b.pos, b.spots[j]):
+		if _wide(b.pos, b.spots[j]) and A.clear_way(b.pos, b.spots[j]):
 			b.to = j; b.t = _rng.randf_range(2.5, 7.0) if b.swift else _rng.randf_range(8.0, 18.0); stats.trips += 1
 			return
 		if looks >= 3: break
 	stats.stuck += 1
+
+## room beside the straight line too: it swings a little wide on the way
+func _wide(a: Vector3, z: Vector3) -> bool:
+	var n := ceili(a.distance_to(z) / 1.5)
+	for i in range(1, n): if A._seen_at(a.lerp(z, float(i) / n), 1.8): return false
+	return true
+
+## nothing thin (a line, a lamp) where it hangs and slides about: every cell of fly339's map, 3.75 m round it
+func _bare(p: Vector3) -> bool:
+	if F339.me == null or not is_instance_valid(F339.me): return true
+	for y in range(-2, 6):
+		for x in range(-5, 6):
+			for z in range(-5, 6): if F339.me.has(F339.me._key(p + Vector3(x, y, z) * 0.75)): return false
+	return true

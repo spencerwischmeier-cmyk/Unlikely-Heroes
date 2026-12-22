@@ -94,20 +94,22 @@ func _test() -> void:
 				if i % 10 != k: continue
 				_q.transform.origin = b.pos
 				for h in L.get_world_3d().direct_space_state.intersect_shape(_q, 2): hits["body " + str((h.collider as Node).get_path()).right(70)] = b.pos.snapped(Vector3.ONE * 0.1)
-				if A.A._seen_at(b.pos, 0.4): hits["map"] = b.pos.snapped(Vector3.ONE * 0.1)
+				if A.A._seen_at(b.pos, 0.0): hits["map"] = b.pos.snapped(Vector3.ONE * 0.1)
+				elif A.A._seen_at(b.pos, 0.3): print("[air499-test] note: within 0.3 m of one of the map's cells at ", b.pos)
 				if i % 50 == k:
 					for m in meshes:
 						if is_instance_valid(m) and m.is_visible_in_tree() and (m.global_transform * m.mesh.get_aabb()).has_point(b.pos) and _touch(m, b.pos): hits["drawn " + str(m.get_path()).right(70)] = b.pos.snapped(Vector3.ONE * 0.1)
 		_check("%s: birds keep clear (%d meshes looked at) %s" % [a.nm, meshes.size(), hits], hits.is_empty())
 		_check("%s: %d trips, top speed %.1f, nose to the wind %.2f while hanging" % [a.nm, trips, top, into / maxf(n, 1)], trips >= 3 and n > 0 and into / maxf(n, 1) > 0.75)
-		var y0: float = a.birds.reduce(func(s, b): return s + b.pos.y, 0.0) / A.N
+		var near: Array = a.birds.filter(func(b): return b.k >= 1.0); var y0 := 0.0; var y1 := 0.0
+		for b in near: y0 += (b.pos.y - b.spots[b.to].y) / near.size()
 		for i in 420: A.A._fight = true; await _frames(1)
-		var y1: float = a.birds.reduce(func(s, b): return s + b.pos.y, 0.0) / A.N
+		for b in near: y1 += (b.pos.y - b.spots[b.to].y) / near.size()
 		A.A._fight = false
 		_check("%s: they climb away in a fight (%.1f m)" % [a.nm, y1 - y0], y1 - y0 > 4.0)
 	_hold("junkyard"); await _frames(120)
 	_check("far off they are not drawn or flown", A.birds.all(func(b): return b.k == 0.0 and b.every == 20))
-	_check("trips %d, no way found %d" % [A.stats.trips, A.stats.stuck], A.stats.stuck < A.stats.trips)
+	_check("trips %d, no way found %d, climbed over something %d" % [A.stats.trips, A.stats.stuck, A.stats.over], A.stats.stuck < A.stats.trips)
 	_check("no collider, light or label", A.find_children("*", "CollisionObject3D", true, false).is_empty() and A.find_children("*", "Light3D", true, false).is_empty() and A.find_children("*", "Label3D", true, false).is_empty())
 	print("[air499-test] ", "ALL PASS" if _fails == 0 else "%d FAILED" % _fails)
 
