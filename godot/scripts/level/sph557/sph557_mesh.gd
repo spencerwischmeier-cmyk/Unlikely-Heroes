@@ -2,10 +2,13 @@ extends RefCounted
 ## sph557's mesh work, apart from the level (sph557_check.gd runs it on its own)
 const L511 := preload("res://scripts/level/lod511/lod511.gd")
 
-static func key(m: SphereMesh) -> Array: return [m.radius, m.height, m.radial_segments, m.rings, m.is_hemisphere]
+const Cap584 := preload("res://scripts/level/cap584/cap584.gd")
+
+static func key(m: PrimitiveMesh) -> Array: return Cap584.key(m) if not m is SphereMesh else [m.radius, m.height, m.radial_segments, m.rings, m.is_hemisphere]
 
 ## the vertices and far versions of one size of sphere (runs on worker threads)
 static func make(k: Array) -> Array:
+	if k[0] is String: return Cap584.make(k)      # a capsule or a ring
 	var a := arrays(k[0], k[1], k[2], k[3], k[4])
 	var im := ImporterMesh.new(); im.add_surface(Mesh.PRIMITIVE_TRIANGLES, a); im.generate_lods(60.0, 25.0, [])
 	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var full := L511.area(v, a[Mesh.ARRAY_INDEX]); var lods := {}
@@ -17,7 +20,7 @@ static func make(k: Array) -> Array:
 	return [a, lods]
 
 ## fills `m` again with the vertices and far versions of its size; false when there are none worth having
-static func fill(m: SphereMesh, made: Array) -> bool:
+static func fill(m: PrimitiveMesh, made: Array) -> bool:
 	if made[1].is_empty(): return false
 	var r := m.get_rid()       # builds a sphere that has not been drawn yet, so it isn't built over ours later
 	RenderingServer.mesh_clear(r)

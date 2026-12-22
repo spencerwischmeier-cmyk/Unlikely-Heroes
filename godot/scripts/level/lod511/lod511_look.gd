@@ -1,7 +1,7 @@
 extends Node
 ## lod511 picture check (dev only, xvfb): `--lod511-look=dir`. Only the props with far versions are drawn, lamps off, game paused; the same
 ## views are taken with every prop in full (lod_bias up) and at the player's detail setting. Views are taken at each story place.
-## `--lod511-what=sph` looks at sph557's spheres instead, `--lod511-what=batch` at lod556's merged pieces.
+## `--lod511-what=sph` looks at sph557's spheres instead, `cap` at cap584's capsules and rings, `--lod511-what=batch` at lod556's merged pieces.
 const A := preload("res://scripts/level/lod511/lod511.gd")
 var dir := ""
 var what := ""
@@ -17,7 +17,7 @@ func _ready() -> void:
 	var gs: Array = []
 	for g in get_tree().root.find_children("*", "VisualInstance3D", true, false):
 		var m: Mesh = g.mesh if g is MeshInstance3D else (g.multimesh.mesh if g is MultiMeshInstance3D and g.multimesh else null)
-		if m and (A.made.has(m.get_instance_id()) if what == "" else (m is SphereMesh if what == "sph" else String(g.name).begins_with("Batch"))): gs.append(g)
+		if m and (A.made.has(m.get_instance_id()) if what == "" else (m is SphereMesh if what == "sph" else (m is CapsuleMesh or m is TorusMesh) if what == "cap" else String(g.name).begins_with("Batch"))): gs.append(g)
 		elif not g is Light3D: g.layers = 0
 		elif not g is DirectionalLight3D: g.visible = false
 	get_tree().paused = true

@@ -18,6 +18,7 @@ var _begun := false
 var found := {}               # mesh id -> may it be done
 var todo: Array = []
 const Work := preload("res://scripts/level/sph557/sph557_mesh.gd")
+const Cap584 := preload("res://scripts/level/cap584/cap584.gd")
 var kinds := {}               # size and segments -> its place in made
 var _keys: Array = []
 var _made: Array = []         # [vertices, far versions] of each size, worked out on worker threads
@@ -50,7 +51,7 @@ func _process(dt: float) -> void:
 		set_process(false); kinds.clear(); _keys.clear(); _made.clear(); found.clear(); return
 	else:
 		while not todo.is_empty() and Time.get_ticks_usec() - t0 < 1000:
-			var m := instance_from_id(int(todo.pop_back())) as SphereMesh
+			var m := instance_from_id(int(todo.pop_back())) as PrimitiveMesh
 			if m == null: continue
 			var at: int = kinds.get(Work.key(m), -1)      # -1: its size changed since it was found
 			if at >= 0 and Work.fill(m, _made[at]): stats.spheres += 1
@@ -59,10 +60,10 @@ func _process(dt: float) -> void:
 
 func _start() -> void:
 	for id in found.keys():
-		var m := instance_from_id(int(id)) as SphereMesh
+		var m := instance_from_id(int(id)) as PrimitiveMesh
 		if m == null or not found[id]: continue
 		if swaying.has(id):        # they keep a full sphere of their own
-			var own := m.duplicate() as SphereMesh
+			var own := m.duplicate() as PrimitiveMesh
 			for gid in swaying[id]:
 				var g := instance_from_id(int(gid))
 				if g is MeshInstance3D: g.mesh = own; stats.own += 1
@@ -80,10 +81,10 @@ func _exit_tree() -> void: _wait()      # the workers read this node
 
 func _look(g: GeometryInstance3D) -> void:
 	var mm: MultiMesh = g.multimesh if g is MultiMeshInstance3D else null
-	var m := (mm.mesh if mm else null) as SphereMesh if g is MultiMeshInstance3D else g.mesh as SphereMesh
-	if m == null: return
+	var m := (mm.mesh if mm else null) as PrimitiveMesh if g is MultiMeshInstance3D else g.mesh as PrimitiveMesh
+	if m == null or not (m is SphereMesh or Cap584.takes(m)): return      # cap584: capsules and rings too
 	var id := m.get_instance_id()
-	var ok := not m.flip_faces and not m.add_uv2 and m.radial_segments * (m.rings + 1) * 2 >= MIN_TRIS and m.radius > 0.0 and m.height > 0.0
+	var ok: bool = not m.flip_faces and not m.add_uv2 and (m.radial_segments * (m.rings + 1) * 2 >= MIN_TRIS and m.radius > 0.0 and m.height > 0.0 if m is SphereMesh else Cap584.big_enough(m))
 	if not ok: found[id] = false; return
 	var sway := false
 	for x in [g.material_override, g.get_surface_override_material(0) if g is MeshInstance3D else null, g.material_overlay, m.material]: sway = sway or _moving(x)
