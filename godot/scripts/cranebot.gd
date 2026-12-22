@@ -317,6 +317,7 @@ func _skin() -> void:
 func _skin_model(path: String, parent: Node3D, pos: Vector3, scl: Vector3) -> Node3D:
 	var m: Node3D = load(path).instantiate()
 	parent.add_child(m); m.position = pos; m.scale = scl
+	var coats := {}     # o624: a material's instance id -> his one copy of it (the jib's 140 pieces share 5; they always flash together)
 	for mi in m.find_children("*", "MeshInstance3D", true, false):
 		var g := mi as MeshInstance3D
 		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
@@ -324,10 +325,12 @@ func _skin_model(path: String, parent: Node3D, pos: Vector3, scl: Vector3) -> No
 			var src := g.get_active_material(i)
 			if src is StandardMaterial3D:
 				if skin_mats.size() < 4: skin_mats.append(src)
+				if coats.has(src.get_instance_id()): g.set_surface_override_material(i, coats[src.get_instance_id()]); continue
 				var c := (src as StandardMaterial3D).duplicate() as StandardMaterial3D
 				c.emission_enabled = true; c.emission = Color(1, 0.9, 0.8); c.emission_energy_multiplier = 0.0
 				preload("res://scripts/level/metal507/metal507.gd").wear(c, 0.8)     # metal507: the jib
 				g.set_surface_override_material(i, c); flash_mats.append(c)
+				if preload("res://scripts/level/o624/o624.gd").ON: coats[src.get_instance_id()] = c
 	return m
 
 ## Damage states: the stacks smoke below 2/3 health, the cab sparks and both stacks belch below 1/3,
