@@ -133,7 +133,7 @@ class VoltBarrel extends Hazard:
 		var bm: Material = Look.mat(BODY.get(theme, BODY.junk))
 		band_mat = Look.mat("glow:#3fe6ff:3.5")
 		hot_mat = Look.mat("glow:#e8fbff:9")
-		Look.piece(model, Look.cyl(0.38, 0.38, 0.92), bm, Vector3(0, 0.46, 0))
+		Look.piece(model, Look.H523.drum() if Look.H523.ON else Look.cyl(0.38, 0.38, 0.92), bm, Vector3(0, 0.46, 0))
 		Look.piece(model, Look.cyl(0.4, 0.4, 0.06), Look.mat("metal:#3a3f48"), Vector3(0, 0.04, 0))
 		Look.piece(model, Look.cyl(0.4, 0.4, 0.06), Look.mat("metal:#3a3f48"), Vector3(0, 0.9, 0))
 		for y in [0.3, 0.62]:
