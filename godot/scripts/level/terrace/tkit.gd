@@ -228,6 +228,7 @@ void fragment() {
 	ALBEDO = vec3(0.55, 0.95, 1.0) * (s * 0.9 + 0.12) * fade;
 }
 """
+	sh.code = preload("res://scripts/level/beam535/beam535.gd").soft(sh.code, 0.85)
 	var m := ShaderMaterial.new(); m.shader = sh
 	return m
 
