@@ -4,6 +4,7 @@ extends Node
 ## mask. A filler beside a fight cover then follows the cover: up while the cover is solid, gone when it is down or
 ## freed. It stays up to keep the layer in his mask (a respawn may rebuild him). The wall glide runs from player.gd (snag320.gd after_slide).
 const S := preload("res://scripts/level/snag320/snag320.gd")
+const S497 := preload("res://scripts/level/stuck497/stuck497.gd")   # stuck497: corner gaps, long walls, round props
 var _f := 0
 var _follow: Array = []   # [filler body, cover body]
 
@@ -13,6 +14,7 @@ func _physics_process(_dt: float) -> void:
 	if _f == 8:
 		var t0 := Time.get_ticks_usec()
 		var n := S.fill(get_parent(), Game.main, _follow)
+		var more := S497.new(); more.name = "Stuck497"; more.follow = _follow; get_parent().add_child(more)
 		if " --snag320-" in " " + " ".join(OS.get_cmdline_user_args()):
 			print("[snag320] filled %d narrow slots (%d beside covers) in %.1f ms" % [n, _follow.size(), (Time.get_ticks_usec() - t0) / 1000.0])
 	if Game.player != null and is_instance_valid(Game.player):
