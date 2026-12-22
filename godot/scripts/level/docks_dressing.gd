@@ -49,6 +49,7 @@ static func place(parent: Node3D, name: String, pos: Vector3, rot_y := 0.0, heig
 		var sb := StaticBody3D.new(); var cs := CollisionShape3D.new(); var sh := BoxShape3D.new()
 		sh.size = Vector3(ab.size.x * s * shrink, ab.size.y * s, ab.size.z * s * shrink)
 		cs.shape = sh; cs.position = Vector3(0, ab.size.y * s / 2, 0)
+		preload("res://scripts/level/f705/f705.gd").fit(name, cs, height)      # a floodlight's post stands on its pole
 		sb.add_child(cs); holder.add_child(sb)
 	return holder
 

@@ -51,3 +51,4 @@ static func build_all(L: Node3D) -> void:
 		var sc: Script = load(f)
 		if sc.has_method("build"): sc.build(L); Game.mem_mark("area " + f.get_file())
 		if Game._mem_last: Game.mem_mark.call_deferred("deferred work of " + f.get_file())
+	preload("res://scripts/level/f705/f705.gd").settle()      # the floodlights' solid posts, once everything has found its place
