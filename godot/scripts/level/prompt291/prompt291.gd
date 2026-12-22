@@ -12,7 +12,7 @@ static func shop_key(pad: bool) -> String:
 ## the key the NO HOOK IN REACH card names
 static func miss_key(pad: bool) -> String:
 	if not ON: return preload("res://scripts/pad.gd").btn("hook") if pad else "E"
-	return preload("res://scripts/pad.gd").btn("hook") if pad else preload("res://scripts/pc_settings.gd").label("hook", "E")
+	return preload("res://scripts/level/i676/i676.gd").hook_word() if pad else preload("res://scripts/pc_settings.gd").label("hook", "E")   # i676: its name, not the keycap's letter
 
 # ---------------------------------------------------------------- SHOP: which kiosk Vesk is at
 ## gizmart's pick, the old one with three rules added: Vesk on the counter's side (not behind or beside the kiosk),
