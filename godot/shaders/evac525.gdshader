@@ -4,12 +4,13 @@ render_mode unshaded, blend_add, cull_disabled, shadows_disabled, depth_draw_nev
 // the nozzle, orange and thin toward the tip, softer at the edges, with slow streaks running down it.
 uniform vec3 col : source_color = vec3(1.0, 0.6, 0.25);
 uniform float power = 5.0;
+instance uniform float room = 1.15;      // how wide the part may swell before the flame only grows longer
 
 float hash(float n) { return fract(sin(n) * 43758.5453); }
 
 void vertex() {      // at take-off the owner swells the whole part: the flame grows longer but stays inside its bell
 	float s = length(MODEL_MATRIX[0].xyz);
-	VERTEX.xz *= min(1.0, 1.15 / max(s, 0.01));
+	VERTEX.xz *= min(1.0, room / max(s, 0.01));
 }
 
 void fragment() {
