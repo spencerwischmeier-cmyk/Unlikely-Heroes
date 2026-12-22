@@ -27,7 +27,7 @@ func _run() -> void:
 		var hit: bool = f.last == e[0] and d.poi.distance_to(e[1]) < 0.6
 		if hit: ok += 1
 		else: bad += 1
-		print("[finds495-nose] %s\t%.1f m\t%s after %.1f s" % [e[0], at.distance_to(e[1]), "LOOKED" if hit else "missed (%s, calm %s)" % [f.last, f._calm()], t])
+		print("[finds495-nose] %s\t%.1f m\t%s after %.1f s" % [e[0], at.distance_to(e[1]), "LOOKED" if hit else "missed (%s, calm %s, looks at %s, act %s, finds496 %s, dodger495 %s)" % [f.last, f._calm(), d.poi, d.act, _beat496(), _trip495()], t])
 	f._rest = 0.0; f.last = ""
 	_place(Vector3(0, 0.2, 30), Vector3(0, 0, 0))
 	for i in 480: await get_tree().physics_frame
@@ -40,6 +40,15 @@ func _run() -> void:
 	for i in 60: await get_tree().physics_frame
 	print("[finds495-nose] %s  flue line on the approach" % ("PASS" if line.get("done", false) else "FAIL"))
 	get_tree().quit()
+
+## what else may have turned his head
+func _beat496() -> String:
+	var n: Node = Game.level.get_node_or_null("Finds496")
+	return "off" if n == null else str(n.cur.get("id", "-"))
+
+func _trip495() -> String:
+	var n: Node = Game.main.find_child("Dodger495", true, false)
+	return "off" if n == null else "%s %s" % [n.trip, n.look]
 
 func _place(at: Vector3, tgt: Vector3) -> void:
 	var pl: Node3D = Game.player
