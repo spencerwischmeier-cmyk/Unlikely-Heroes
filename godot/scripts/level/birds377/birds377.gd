@@ -94,6 +94,12 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	if inst == self: inst = null
 
+## soak496: a bird and its perch point at each other, and nothing frees such a pair when this node goes
+func _notification(what: int) -> void:
+	if what != NOTIFICATION_PREDELETE or not preload("res://scripts/level/soak496/soak496.gd").ON: return
+	for b in birds: b.spot = null; b.home_spot = null
+	for s in spots: s.by = null
+
 # ---------------------------------------------------------------- taking the birds over
 func _adopt() -> void:
 	var L := get_parent()

@@ -94,6 +94,8 @@ func _go(n: String, blend: float, spd := 1.0) -> void:
 	elif PHASE.has(n) and not PHASE.has(p.cur_anim):
 		# starting to move: begin just before the lead foot pushes off, not mid-stride
 		from = fposmod(PHASE[n] + 0.35, 1.0) * anim.get_animation(n).length
+		var ph495: float = p.m495.start_phase(n)   # move495: a run out of a landing starts as the leading foot meets the floor
+		if ph495 >= 0.0: from = ph495 * anim.get_animation(n).length
 	blend = A108.fb(p.cur_anim, n, blend)
 	p.cur_anim = n
 	anim.play(n, blend)
@@ -132,6 +134,9 @@ func pick(dt: float) -> void:
 	elif p.sliding and ok: p._play("m/slide", 0.1, 1.0)
 	elif p.dash_t > 0.0 or p.sliding: p._play("dash", 0.05)
 	elif not grounded and V278.preland(p, vy): pass   # vesk278: the landing pose starts just before touchdown
+	elif not grounded and ok and p.m495.preland(vy):   # move495: landing into a run, the stride starts just before touchdown
+		var w495 := speed < TO_WALK
+		_go("m/walk" if w495 else "run", 0.1, p.m495.rate(1.0, "m/walk" if w495 else "run", speed))
 	elif not grounded:
 		if p.jumps == 2 and vy < 0.0 and Input.is_action_pressed("jump"): p._play("glide", 0.2)
 		# the jump clip runs a touch faster on big launches so the tuck reads before the peak
@@ -147,6 +152,7 @@ func pick(dt: float) -> void:
 		var back := aiming and Vector2(p.velocity.x, p.velocity.z).dot(fwd) < -0.35 * speed
 		# (feel18: the run clip may slow to 0.5x, so a half-stick run after a full one doesn't skate)
 		var rate := clampf(speed / WALK_1X, 0.55, 1.35) if walk else clampf(speed / RUN_1X, 0.5 if p._feel else 0.75, 1.7)
+		rate = p.m495.rate(rate, "m/walk" if walk else "run", speed)   # move495: cadence his legs can really keep at this speed
 		if p.v130: rate = p.v130.rate(rate, "m/walk" if walk else "run", dt)   # vesk130: smoothed stride rate
 		_go("m/walk" if walk else "run", 0.2, -rate if back else rate)
 	else:

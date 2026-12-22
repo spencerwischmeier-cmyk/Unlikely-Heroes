@@ -115,7 +115,7 @@ func _gather_chunk() -> bool:
 		if S435.ON and i > _ni and i % 16 == 0 and Time.get_ticks_usec() >= until: end = i; break   # spike435: also stop when 2.5 ms are spent
 		var n = _nodes[i]
 		if n is int: n = instance_from_id(n)      # spike435: the walk's list is of instance ids
-		if not is_instance_valid(n) or not (n as Node3D).is_visible_in_tree(): continue
+		if not is_instance_valid(n) or preload("res://scripts/level/fix498/fix498.gd").gone(n) or not (n as Node3D).is_visible_in_tree(): continue
 		if n is MeshInstance3D:
 			var m := n as MeshInstance3D
 			if m.mesh == null or m.material_override is ShaderMaterial or m.mesh is QuadMesh: continue
