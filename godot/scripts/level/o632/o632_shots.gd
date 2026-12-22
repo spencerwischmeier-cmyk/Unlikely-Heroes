@@ -2,6 +2,7 @@ extends Node
 ## o632 stills (dev only, xvfb): `--o632-shots=<dir>`, with and without `--no-o632`. The sky from the story places, the edge strips, the
 ## number of flying cars the engine would draw at each place, and the time traffic.gd's cars take. Only the traffic, the strips, the sky
 ## and pieces larger than 12 m are drawn (a software renderer needs minutes for the whole level).
+const O632 := preload("res://scripts/level/o632/o632.gd")
 var dir := ""
 func _ready() -> void:
 	for a in OS.get_cmdline_user_args(): if a.begins_with("--o632-shots="): dir = a.get_slice("=", 1)
@@ -45,11 +46,14 @@ func _ready() -> void:
 	if "_split632" in tr and tr._split632 != null and tr._split632.far != null:
 		var x = tr._split632; print("[o632] cars: %d corners full, far version %d corners" % [(x.near.mesh as ArrayMesh).surface_get_array_index_len(0), (x.far.mesh as ArrayMesh).surface_get_array_index_len(0)])
 		var u := Time.get_ticks_usec()
-		for k in 200: x.put(tr.car_buf, up)
+		for k in 200: x.put(tr.car_buf, up, up)
 		print("[o632] sorting the cars: %.3f ms a frame" % ((Time.get_ticks_usec() - u) / 200000.0))
+	if OS.get_cmdline_user_args().has("--o632-sheet"):      # as a player sees them: plaza and Roof Gardens, eye height, a little up
+		views = [[Vector3(0, 2.6, 40), Vector3(0.18, deg_to_rad(-60), 0)], [Vector3(-66, 11.6, -43), Vector3(0.18, deg_to_rad(-60), 0)]]
+		for v in views: var n := tr.cars.map(func(c): return O632.Cars.aside(c.pos, v[0]).distance_to(v[0])).min() as float; print("[o632] nearest car drawn from %s: %.0f m" % [v[0], n])
 	for i in views.size():
 		cam.position = views[i][0]; cam.rotation = views[i][1]; cam.fov = views[i][2] if views[i].size() > 2 else 75.0
-		if "_split632" in tr and tr._split632 != null and tr._split632.far != null: tr._split632.put(tr.car_buf, cam.position)
+		if "_split632" in tr and tr._split632 != null and tr._split632.far != null: tr._split632.put(tr.car_buf, cam.position, cam.position)
 		for k in 2: await RenderingServer.frame_post_draw
 		vp.get_texture().get_image().save_png("%s/v%d.png" % [dir, i])
 	print("[o632] saved"); get_tree().quit()
