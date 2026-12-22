@@ -46,6 +46,12 @@ func _set_yaw(y: float, dt: float) -> void:
 	if yaw_rate <= 0.0: Game.cam.yaw = y; return
 	Game.cam.yaw = Game.cam.yaw + clampf(angle_difference(Game.cam.yaw, y), -yaw_rate * dt, yaw_rate * dt)
 var only_case := ""
+## `--swing497-after[=s]` (swing497): after the last touchdown keep running s (default 1.0) with the stick as it was (held), or
+## released at touchdown with `--swing497-release`; a `[land]` line per tick (clip, vis_off, land_t, speeds, camera boom / pivot /
+## lens) and an `[after]` summary per attempt (touchdown speeds, slide, stayed on the landing, camera dip and lens jumps, clips)
+var after497 := 0.0
+var release497 := OS.get_cmdline_user_args().has("--swing497-release")
+var ticks497 := OS.get_cmdline_user_args().has("--swing497-ticks")
 var path495 := OS.get_cmdline_user_args().has("--swing495-path")   # swing495: his flight after each release, every 4 ticks
 var reps := 3
 var still := ""
@@ -73,6 +79,9 @@ func _ready() -> void:
 	tickcam = OS.get_cmdline_user_args().has("--swing380-tickcam")
 	yaw_rate = float(_arg("--swing380-yaw-rate", "0"))
 	if tickcam: _smp = Sampler.new(); _smp.name = "S380Sampler"; add_child(_smp)
+	for a in OS.get_cmdline_user_args():
+		if a == "--swing497-after": after497 = 1.0
+		elif a.begins_with("--swing497-after="): after497 = float(a.substr(17))
 	only_case = _arg("--swing380-only", "")
 	if OS.get_cmdline_user_args().has("--swing495-more"): VARIANTS = VARIANTS + ["drop1", "drop2", "late4", "late2nd", "jdrop", "walk"]
 	reps = int(_arg("--swing380-reps", "3"))
@@ -321,11 +330,14 @@ func _attempt(pl, c: Array, variant: String, jp: float, jy: float) -> Dictionary
 		if swings == 0 and t > 4.0 and not ever_target: break
 		if pl.global_position.y < fall_y: break
 		if swings >= 1 and pl.swing_hook == null and pl.grounded and t > rel_t + 0.3: break
+	var touch: Vector3 = pl.global_position   # (swing497) where he came down: what the attempt is judged on
+	if after497 > 0.0 and swings >= 1 and pl.grounded and pl.swing_hook == null:
+		await _after(pl, c, variant, v_before, cam, rect)
 	for a in ["move_forward", "jump", "dash", "hook"]: Input.action_release(a)
 	r.swings = swings
-	r.end = pl.global_position
-	if trace: print("   [end] %s rect=%s y=%.1f end=%s min_flat_h0=%.1f" % [variant, rect, float(c[3]), pl.global_position, min_flat])
-	var pos: Vector3 = pl.global_position
+	r.end = touch
+	if trace: print("   [end] %s rect=%s y=%.1f end=%s min_flat_h0=%.1f" % [variant, rect, float(c[3]), touch, min_flat])
+	var pos: Vector3 = touch
 	r.ok = rect.grow(0.3).has_point(Vector2(pos.x, pos.z)) and pos.y > float(c[3]) - 0.5 and pos.y < float(c[3]) + 2.0
 	if not r.ok:
 		if swings == 0: r.why = "never_acquired" if not ever_target else ("pressed_no_attach" if pressed else "no_press_made")   # swing496: a press never made is not an attach fail
@@ -333,6 +345,39 @@ func _attempt(pl, c: Array, variant: String, jp: float, jy: float) -> Dictionary
 		else: r.why = "landed_off"
 	pl.swing_hook = null; pl.rope.visible = false
 	return r
+
+## (swing497) the second after the touchdown, tick by tick
+func _after(pl, c: Array, variant: String, v_in: Vector3, cam: Camera3D, rect: Rect2) -> void:
+	if release497: Input.action_release("move_forward")
+	var p0: Vector3 = pl.global_position
+	var t := 0.0; var clips := []; var stop_t := -1.0; var max_lj := 0.0; var n_lj := 0
+	var piv_dy_min := 1e9; var piv_dy_max := -1e9; var boom_min := 1e9; var boom0 := float(Game.cam.get("_boom_len"))
+	var piv_y0: float = _piv().y - pl.global_position.y
+	var prev_lens := _lens(cam) if cam else Vector3.ZERO; var prev_body: Vector3 = _body(pl)
+	var air := 0.0; var max_vis := 0.0; var hs_peak := 0.0
+	var dt := get_physics_process_delta_time()
+	while t < after497:
+		await get_tree().physics_frame
+		t += dt
+		var hv := Vector2(pl.velocity.x, pl.velocity.z).length(); hs_peak = maxf(hs_peak, hv)
+		if clips.is_empty() or clips[-1][0] != str(pl.cur_anim): clips.append([str(pl.cur_anim), snappedf(t, 0.01)])
+		if not pl.grounded: air += dt
+		if stop_t < 0.0 and hv < 0.5: stop_t = t
+		max_vis = maxf(max_vis, (pl.vis_off as Vector3).length())
+		var boom := float(Game.cam.get("_boom_len")); boom_min = minf(boom_min, boom)
+		var pdy: float = _piv().y - pl.global_position.y
+		piv_dy_min = minf(piv_dy_min, pdy); piv_dy_max = maxf(piv_dy_max, pdy)
+		if cam:
+			var lens := _lens(cam)
+			var mv: float = ((lens - prev_lens) - (_body(pl) - prev_body)).length()
+			max_lj = maxf(max_lj, mv)
+			if mv > 0.45: n_lj += 1
+			prev_lens = lens
+		prev_body = _body(pl)
+		if ticks497: print("   [land] t=%.3f anim=%s visoff=%.2f land_t=%.2f land_play=%.2f gr=%s hv=%.1f vy=%.1f pos=%s boom=%.2f piv_dy=%.2f lock=%s" % [t, str(pl.cur_anim), (pl.vis_off as Vector3).length(), float(pl.land_t), float(pl.land_play), pl.grounded, hv, pl.velocity.y, pl.global_position.snapped(Vector3.ONE * 0.01), boom, pdy, Game.input_locked])
+	var pe: Vector3 = pl.global_position
+	var stay := rect.grow(0.3).has_point(Vector2(pe.x, pe.z)) and pe.y > float(c[3]) - 0.5 and pe.y < float(c[3]) + 2.0
+	print("   [after] %s %s vy_in=%.1f hs_in=%.1f slide=%.2f stop_t=%.2f stayed=%s air=%.2f vis_max=%.2f boom %.2f->min %.2f piv_dy %.2f [%.2f..%.2f] lens_max=%.2f jumps=%d clips=%s end=%s" % [variant, "release" if release497 else "hold", v_in.y, Vector2(v_in.x, v_in.z).length(), Vector2(pe.x - p0.x, pe.z - p0.z).length(), stop_t, stay, air, max_vis, boom0, boom_min, piv_y0, piv_dy_min, piv_dy_max, max_lj, n_lj, str(clips), pe.snapped(Vector3.ONE * 0.1)])
 
 func _run() -> void:
 	await _frames(200)
