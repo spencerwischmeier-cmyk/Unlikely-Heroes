@@ -113,7 +113,7 @@ static func on() -> bool:
 
 static func material(kind: int) -> ShaderMaterial:
 	if _sh == null:
-		_sh = Shader.new(); _sh.code = CODE
+		_sh = Shader.new(); _sh.code = preload("res://scripts/level/g707/g707.gd").real(CODE)      # --g707: colours as written on PC
 	var m := ShaderMaterial.new(); m.shader = _sh
 	m.set_shader_parameter("kind", kind)
 	m.set_shader_parameter("billboards", not Device.phone())
