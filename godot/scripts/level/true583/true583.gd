@@ -7,6 +7,9 @@ extends RefCounted
 ##   smoke_particle.gdshader has its own switch (`true583`), set by chaos.gd on the dark smoke
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-true583")
 
+## The same fault in look64's solid dressing (plaza and docks: shutters, planters, drums, bollards, rope, life rings). `--no-true601` = off.
+static var DRESS: bool = not OS.get_cmdline_user_args().has("--no-true601")
+
 const LINE := "ALBEDO = COLOR.rgb;"
 const REAL := """vec3 true583 = COLOR.rgb;
 	if (!OUTPUT_IS_SRGB) true583 = mix(pow((true583 + vec3(0.055)) / 1.055, vec3(2.4)), true583 / 12.92, lessThan(true583, vec3(0.04045)));
@@ -18,3 +21,6 @@ static func cloth(code: String) -> String:
 
 static func std(m: StandardMaterial3D) -> void:
 	if ON: m.vertex_color_is_srgb = true
+
+static func dress(m: StandardMaterial3D) -> void:
+	if DRESS: m.vertex_color_is_srgb = true
