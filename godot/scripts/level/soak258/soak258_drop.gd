@@ -12,7 +12,8 @@ extends Node
 ## When the level leaves the tree they are emptied; the next level fills them again as on a fresh launch.
 ## `--no-soak258` leaves them as they were.
 
-const CACHES := [
+static var LEAK617_ON: bool = not OS.get_cmdline_user_args().has("--no-leak617")      # (above CACHES, which reads it)
+static var CACHES: Array = [
 	["res://scripts/level/wind225/wind225.gd", ["_seen", "patched"]],
 	["res://scripts/level/areas/y_junk_retrofit.gd", ["_mats", "_smooth"]],
 	["res://scripts/level/life147/life147.gd", ["_cache"]],
@@ -21,6 +22,13 @@ const CACHES := [
 	["res://scripts/level/docks/depot.gd", ["_mats"]],
 	["res://scripts/level/keep494/keep494.gd", ["_meshes"]],   # soak495: keyed by the source mesh's id: the old level's resized copies can't be asked for again
 	["res://scripts/level/look183/look183.gd", ["_lan_cache"]],   # keyed by life147's material ids (new each load once life147's cache is dropped)
+] + (LEAK617 if LEAK617_ON else [])
+## leak617: caches of the night of 12-22 keyed by the level's own meshes and materials (new each load): 7.5 MB more after every
+## Continue. `--no-leak617` keeps them. Made in code, they have no path, so the "resources" count never showed them.
+const LEAK617 := [
+	["res://scripts/level/areas/y_junk_retrofit.gd", ["_made"]],
+	["res://scripts/level/stall584/stall584.gd", ["_made"]],
+	["res://scripts/level/bloom506/bloom506.gd", ["_made"]],
 ]
 
 ## soak495: caches keyed by instance id alone (ids are never reused): when a level starts, the ids of what has been freed
