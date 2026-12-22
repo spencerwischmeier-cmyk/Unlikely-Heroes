@@ -59,7 +59,7 @@ static func _plan(p: CharacterBody3D) -> void:
 	var pos := p.global_position; var v := p.velocity
 	var hv := Vector3(v.x, 0, v.z)
 	if hv.length() < 1.0: return
-	var cand := Vector3.INF; var cand_t := 0.0; var nat_y := -INF
+	var cand := Vector3.INF; var cand_t := 0.0; var nat_y := -INF; var nat_at := Vector3.INF
 	var i := 0
 	while i < 50:
 		i += 1
@@ -77,11 +77,12 @@ static func _plan(p: CharacterBody3D) -> void:
 		if v.y >= 0.0: continue
 		# a floor under the path: he lands (this is where a flight that works ends)
 		var nat: Dictionary = _floor(sp, p, prev + Vector3(0, 0.2, 0), pos - Vector3(0, 0.35, 0))
-		if not nat.is_empty(): nat_y = nat.position.y; break
+		if not nat.is_empty(): nat_y = nat.position.y; nat_at = nat.position; break
 		if cand != Vector3.INF or i % 2 != 0: continue
 		var found := _pad(sp, p, pos, v, hv.normalized())
 		if found != Vector3.INF: cand = found; cand_t = i * STEP
 	if cand == Vector3.INF or nat_y >= cand.y - MAX_DROP: return
+	if preload("res://scripts/level/swing495/swing495.gd").keep(p, nat_at, cand, true): return   # swing495: a flight landing on its route's landing is not pulled off it
 	var d := Vector3(cand.x - pos.x, 0, cand.z - pos.z)
 	# the path above, at the time of the sighting, is what we correct: recompute where it was then
 	var t := cand_t

@@ -116,6 +116,7 @@ var _yaw_rate := 0.0              # smoothed view turn speed (rad/s), for the tu
 ## slows the view less (0.45 -> 0.40); recentring behind a run starts sooner; bigger crowds pull the boom back more.
 var c57 := not OS.get_cmdline_user_args().has("--no-cam57")
 const S270 := preload("res://scripts/level/stick270/stick270.gd")
+const P495 := preload("res://scripts/level/pad495/pad495.gd")   # pad495: pad swing-in, wheel hold
 const S380 := preload("res://scripts/level/swing380/swing380.gd")
 var _pad_full := 0.0
 var _assist_prev: Node3D = null
@@ -395,7 +396,7 @@ func update(dt: float, p) -> void:
 		lx = v.x; ly = v.y; curve = 1.6
 		_pad_full = _pad_full + dt if v.length() > 0.92 else maxf(0.0, _pad_full - dt * 3.0)
 		ramp = 1.0 + 0.2 * smoothstep(0.25, 0.8, _pad_full)
-	if S270.ON: var s270: Vector3 = S270.look(dt); lx = s270.x; ly = s270.y; curve = 1.0; ramp = s270.z   # stick270: one radial dead zone, curve on the push length
+	if S270.ON: var s270: Vector3 = P495.look(S270.look(dt), dt); lx = s270.x; ly = s270.y; curve = 1.0; ramp = s270.z   # stick270: one radial dead zone, curve on the push length
 	var friction := 1.0
 	var assist_bot: Node3D = null
 	if p.using_pad and aim_assist and assist_strength > 0.0:
@@ -430,8 +431,9 @@ func update(dt: float, p) -> void:
 	# while running with a controller and not steering the view, swing in behind the run
 	var hv := Vector2(p.velocity.x, p.velocity.z)
 	# (held off for a moment after a wall kick or rail hop, so a flip in direction does not whip the view round)
-	if p.using_pad and look_idle > (0.5 if c57 else 0.7) and p.aim_hold <= 0.0 and not p.riding and hv.length() > 3.0 and (p.cam_hold <= 0.0 or no_cam_moves):
-		yaw += angle_difference(yaw, atan2(hv.x, hv.y)) * (1.0 - exp(-(1.2 if c57 else 0.9) * dt)) * minf(1.0, (hv.length() - 3.0) / 4.0)
+	if p.using_pad and (recenter or not P495.ON) and look_idle > (0.5 if c57 else 0.7) and p.aim_hold <= 0.0 and not p.riding and hv.length() > 3.0 and (p.cam_hold <= 0.0 or no_cam_moves):
+		if P495.ON: yaw += P495.swing(angle_difference(yaw, atan2(hv.x, hv.y)), look_idle, hv.length(), dt)
+		else: yaw += angle_difference(yaw, atan2(hv.x, hv.y)) * (1.0 - exp(-(1.2 if c57 else 0.9) * dt)) * minf(1.0, (hv.length() - 3.0) / 4.0)
 	# mouse / keyboard / touch: once the view has been left alone for a moment, drift in behind a run
 	# (gentler, and never swings round when he runs back toward the camera)
 	elif recenter and not p.using_pad and look_idle > (1.2 if c57 else 1.4) and p.aim_hold <= 0.0 and not p.riding and p.grounded and hv.length() > 4.0:

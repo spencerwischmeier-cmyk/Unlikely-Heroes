@@ -392,7 +392,7 @@ func _process(dt: float) -> void:
 			w.t = randf_range(0.6, 1.6) if w.on else randf_range(1.0, 2.6)
 			w.p.emitting = w.on
 			if w.on and is_instance_valid(w.arm): _sfx("yard_weld", to_local(w.p.global_position), -8.0)
-		w.light.light_energy = (1.5 + randf() * 2.5) if w.on else 0.0
+		w.light.light_energy = (1.5 + preload("res://scripts/level/a11y495/a11y495.gd").flicker() * 2.5) if w.on else 0.0
 		if is_instance_valid(w.arm): w.arm.rotation.y = w.yaw + sin(t * 0.7 + w.yaw * 3.0) * 0.25
 	for s in sparkers:
 		s.t -= dt
@@ -476,9 +476,10 @@ func _step_drops(dt: float, pl: Node3D) -> void:
 		target = Vector3(clampf(plp.x + randf_range(-2, 2), -19, 19), 0, clampf(plp.z + randf_range(-2, 2), -111, -83))
 	if Vector2(target.x, target.z + 102).length() < 4.5: return   # never onto the boss
 	var n := K.node(self, Vector3(target.x, 16.0, target.z))
-	var c := K.bx(n, Vector3.ZERO, Vector3(1.3, 1.3, 1.3), "steel")
-	c.material_override = K.M.paint(Color(0.9, 0.65, 0.18))
-	K.bx(n, Vector3(0, 0, 0.66), Vector3(1.0, 0.25, 0.02), "hazard")
+	if not preload("res://scripts/level/fix495/fix495.gd").drop_model(n):   # fix495: the cargo crate in orange
+		var c := K.bx(n, Vector3.ZERO, Vector3(1.3, 1.3, 1.3), "steel")
+		c.material_override = K.M.paint(Color(0.9, 0.65, 0.18))
+		K.bx(n, Vector3(0, 0, 0.66), Vector3(1.0, 0.25, 0.02), "hazard")
 	var ring: Node3D = FX.warn_ring(to_global(target), 1.6, 1.6, Color(1, 0.3, 0.15)) if FX.has_method("warn_ring") else null
 	drops.append({ node = n, vel = 0.0, target = target, landed = false, life = 1.4, ring = ring })
 
@@ -493,7 +494,7 @@ func _update_drops(dt: float, pl: Node3D) -> void:
 				n.position.y -= d.vel * dt
 				n.rotation.x += dt * 1.5
 				if n.position.y <= 0.65:
-					n.position.y = 0.65; n.rotation = Vector3(0, randf() * TAU, 0); d.landed = true; d.life = 5.0
+					n.position.y = 0.65; n.rotation = Vector3(0, randf() * TAU, 0); d.landed = true; d.life = 5.0; preload("res://scripts/level/fix495/fix495.gd").landed(n)
 					FX.shake(0.5); FX.sparks(to_global(d.target) + Vector3(0, 0.2, 0), Color(1, 0.75, 0.3), 16, 7.0); FX.puff(to_global(d.target) + Vector3(0, 0.3, 0))
 					_sfx("yard_crate_land", d.target, 2.0)
 					var g := get_node_or_null("/root/Game")

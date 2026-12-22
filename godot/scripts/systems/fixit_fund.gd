@@ -93,7 +93,8 @@ func _restock_toast(zone: String) -> void:
 	for id in ITEMS: if ITEMS[id].get("after", "") == zone and not Game.has(id): names.append(ITEMS[id].name)
 	if names.is_empty() or Game.hud == null or not Game.hud.has_method("toast_small"): return
 	var show := func():
-		Game.hud.toast_small("FIX-IT FUND OPEN AT GIZMART: " + ", ".join(names), Color(1.0, 0.75, 0.45))
+		if preload("res://scripts/level/text495/text495.gd").on: Game.hud.toast("FIX-IT FUND OPEN AT GIZMART", ", ".join(names), Color(1.0, 0.75, 0.45), 2.6)   # text495: ran off the screen as a title
+		else: Game.hud.toast_small("FIX-IT FUND OPEN AT GIZMART: " + ", ".join(names), Color(1.0, 0.75, 0.45))
 		return 1.9
 	get_tree().create_timer(9.0).timeout.connect(func(): preload("res://scripts/systems/teach.gd").request("fund_" + zone, show, { prio = 3, ttl = 40.0, persist = false }))
 
