@@ -277,7 +277,7 @@ func _step_lamps(dt: float) -> void:
 		if is_instance_valid(l.light):
 			var k := clampf(l.t / 0.7, 0.0, 1.0)
 			# a stutter: on / off / on, then back to its resting level
-			var f := 1.0 - k * (0.85 if fmod(l.t * 14.0, 1.0) < 0.55 else 0.15)
+			var f := 1.0 - k * preload("res://scripts/level/a11y495/a11y495.gd").stutter(fmod(l.t * 14.0, 1.0) < 0.55)
 			(l.light as OmniLight3D).light_energy = rest * f; l.last = rest * f
 		if l.t <= 0.0:
 			if is_instance_valid(l.light): (l.light as OmniLight3D).light_energy = rest

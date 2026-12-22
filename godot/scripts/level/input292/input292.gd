@@ -18,7 +18,7 @@ const ACTS := ["jump", "dash", "hook", "melee"]
 static var _stamp := {}         # action -> usec of the latest unused press event
 
 func _input(e: InputEvent) -> void:
-	if off or not e.is_pressed() or e.is_echo(): return
+	if off or not e.is_pressed() or e.is_echo() or e.device == preload("res://scripts/level/a11y495/a11y495_hold.gd").DEV: return   # a11y495: its latch is not a press
 	for a in ACTS:
 		if e.is_action(a): _stamp[a] = Time.get_ticks_usec()
 
