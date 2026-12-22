@@ -122,6 +122,7 @@ static func _lantern(L, e, life) -> void:
 		core.material_override = m; core.position.y = -1.0; core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; piv.add_child(core)
 		var hat := MeshInstance3D.new(); var hm := CylinderMesh.new(); hm.top_radius = 0.0; hm.bottom_radius = 0.26; hm.height = 0.16; hm.radial_segments = 8; hm.rings = 1
 		hat.mesh = hm; hat.material_override = JK.mat("rust_obj"); hat.position.y = -0.74; piv.add_child(hat)
+		preload("res://scripts/level/clank537/clank537.gd").lantern(cage, core, hat)   # clank537
 		life.swing(piv, Vector3(0.05, 0.0, 0.13), 1.15, x)
 
 # ---------------------------------------------------------------- a barrel fire by the lane
@@ -129,9 +130,11 @@ static func _drum_fire(L, B) -> void:
 	var p := Vector3(6.4, 0, 77.2)
 	var d := MeshInstance3D.new(); var cm := CylinderMesh.new(); cm.top_radius = 0.42; cm.bottom_radius = 0.38; cm.height = 0.95; cm.radial_segments = 12; cm.rings = 1
 	d.mesh = cm; d.material_override = JK.mat("rust_obj"); d.position = p + Vector3(0, 0.47, 0); L.add_child(d)
+	preload("res://scripts/level/clank537/clank537.gd").drum(d)   # clank537
 	for y in [0.2, 0.75]:
 		var band := MeshInstance3D.new(); var bm := CylinderMesh.new(); bm.top_radius = 0.43; bm.bottom_radius = 0.43; bm.height = 0.06; bm.radial_segments = 12; bm.rings = 1
 		band.mesh = bm; band.material_override = JK.mat("dark"); band.position = p + Vector3(0, y, 0); L.add_child(band)
+		preload("res://scripts/level/clank537/clank537.gd").hoop(band)   # clank537
 	JK.cyl_collider(L, p, 0.45, 0.95)
 	var C: Node3D = Chaos.make(L, "junk_drum_fire")
 	C.center = p; C.radius = 30.0
