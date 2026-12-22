@@ -22,6 +22,7 @@ const Jobs := preload("res://scripts/systems/side_jobs.gd")
 const J251 := preload("res://scripts/level/jobs251/jobs251.gd")
 const Device := preload("res://scripts/device.gd")
 const A497_PATH := "res://scripts/level/a11y497/a11y497.gd"
+const W496 := preload("res://scripts/level/way496/way496.gd")   # way496 (`--no-way496`)
 const GOLD := Color(1.0, 0.82, 0.3)
 const GREEN := Color(0.55, 1.0, 0.55)
 const RED := Color(1.0, 0.45, 0.35)
@@ -162,7 +163,7 @@ static func ping_target(from: Vector3) -> Variant:
 		if pool.is_empty(): pool = replays().filter(func(r): return _last(r) < 0)
 		if pool.is_empty(): pool = replays().filter(func(r): return _last(r) < inst._ran.size() - 1)
 		var nx := _nearest(pool, from)
-		return nx.pos if not nx.is_empty() and (nx.pos as Vector3).distance_to(from) > 30.0 else null
+		return nx.pos if not nx.is_empty() and ((nx.pos as Vector3).distance_to(from) > 30.0 or W496.hard(from, nx.pos)) else null
 	var best = null; var bd := INF
 	for r in replays():
 		var d: float = (r.pos as Vector3).distance_to(from)
