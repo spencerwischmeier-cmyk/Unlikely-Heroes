@@ -83,6 +83,7 @@ static func kit(path: String) -> Dictionary:
 		scn.free()
 	else:
 		push_warning("[routes] missing " + full)
+	out.mesh = preload("res://scripts/level/volt558/volt558.gd").dress(full, out.mesh)   # volt558: close-up shapes (PC)
 	_kits[path] = out
 	return out
 
