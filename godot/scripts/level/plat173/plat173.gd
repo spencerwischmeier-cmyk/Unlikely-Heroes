@@ -10,6 +10,7 @@ extends Node
 ##   (tarred deck) junkyard float. `--no-plat173` leaves it all out; `--plat173-shots=<prefix>` still tool
 ##   (works with the flag off too, for before shots).
 const M := preload("res://scripts/mats.gd")
+const N558 := preload("res://scripts/level/norm558/norm558.gd")
 const T := preload("res://scripts/level/plat173/plat173_tex.gd")
 const SLAB := 0.04
 const FRAME := 0.2
@@ -68,7 +69,7 @@ static func trim_mat(kind: String) -> StandardMaterial3D:
 	return m
 
 static func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, n: Vector3, uv: Callable) -> void:
-	for p in [a, b, c, a, c, d]:
+	for p in ([a, b, c, a, c, d] if not N558.ON or N558.face(a, b, c, n) else [a, c, b, a, d, c]):
 		st.set_normal(n); st.set_uv(uv.call(p)); st.add_vertex(p)
 
 ## the slab for a box of `size` (its top at +size.y/2): interior, frame, sides

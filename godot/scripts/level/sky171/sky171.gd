@@ -11,6 +11,7 @@ extends Node
 ## No new nodes in the world, no lights, no instance uniforms.
 
 const Device := preload("res://scripts/device.gd")
+const N558 := preload("res://scripts/level/norm558/norm558.gd")
 const ROCK := preload("res://shaders/sky171_rock.gdshader")
 
 var L
@@ -100,7 +101,11 @@ func _rock_mesh(r_top: float, r_bot: float, h: float, seed_: int) -> Mesh:
 		for i in sides:
 			var a := j * sides + i; var b := j * sides + (i + 1) % sides
 			var c := (j + 1) * sides + i; var d := (j + 1) * sides + (i + 1) % sides
-			# clockwise seen from outside (Godot front face)
+			# clockwise seen from outside (Godot front face); norm558: the old order was the other way round
+			if N558.ON:
+				st.add_index(a); st.add_index(c); st.add_index(b)
+				st.add_index(b); st.add_index(c); st.add_index(d)
+				continue
 			st.add_index(a); st.add_index(b); st.add_index(c)
 			st.add_index(b); st.add_index(d); st.add_index(c)
 	st.generate_normals()
@@ -117,7 +122,7 @@ func _rock_mesh(r_top: float, r_bot: float, h: float, seed_: int) -> Mesh:
 		for i in sides:
 			var p1: Vector3 = arrv[base + i]; var p2: Vector3 = arrv[base + (i + 1) % sides]
 			cs.set_normal(nrm); cs.set_uv(Vector2(0.5, 0.0 if end == 0 else 1.0))
-			var tri := [c0 + Vector3(0, 0, 0), p1, p2] if end == 1 else [c0, p2, p1]
+			var tri := [c0 + Vector3(0, 0, 0), p1, p2] if (end == 1) != N558.ON else [c0, p2, p1]
 			for v in tri: cs.set_normal(nrm); cs.add_vertex(v)
 		cs.commit(mesh)
 	_cache[key] = mesh
