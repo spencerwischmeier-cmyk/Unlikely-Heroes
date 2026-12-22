@@ -60,7 +60,7 @@ static func _car() -> Mesh:
 		var nose := 0.09 * exp(-pow((z + 0.35) / 0.25, 2.0)) * smoothstep(0.75, 1.15, x)                                                   # one corner pushed in
 		var line := 0.012 * exp(-pow((y - 0.09) / 0.02, 2.0)) * end * smoothstep(0.75, 0.95, absf(sa))                                         # a crease along the side
 		return Vector3(x - nose, 0.12 + h + y, z + signf(sa) * line)
-	var p := [[Bags._skin(body, xs, n), T530._at(), func(q: Vector3) -> float: return 0.7 + 0.3 * smoothstep(0.1, 0.35, q.y), Vector2(0.12, 0.0)],
+	var p := [[Bags._skin(body, xs, n), T530._at(), func(q: Vector3) -> float: return 0.7 + 0.3 * smoothstep(0.1, 0.35, q.y), Vector2(0.25, 0.45)],
 		[_glass(), T530._at(), 0.07]]
 	# the pillars: bent where the roof came down
 	for s in [-1.0, 1.0]:
@@ -109,7 +109,7 @@ static func _lids() -> Mesh:
 	var hood := func(u: float, v: float) -> Vector3:
 		var t := u * 0.5 + 0.5
 		return Vector3(0.5 + t * 0.66 - 0.05 * v * t, 0.67 + t * 0.3 + 0.07 * sin(t * PI) - 0.05 * v * t * t + 0.02 * sin(v * 5.0 + t * 7.0) * t, -v * (0.53 - 0.06 * t))
-	return T530._join([[T530._sheet(roof, 14, 12), T530._at(), 1.0, Vector2(0.15, 0)], [T530._sheet(hood, 10, 10), T530._at(), 1.0, Vector2(0.2, 0)],
+	return T530._join([[T530._sheet(roof, 14, 12), T530._at(), 1.0, Vector2(0.25, 0.5)], [T530._sheet(hood, 10, 10), T530._at(), 1.0, Vector2(0.25, 0.5)],
 		[T530._soft(Vector3(0.2, 0.07, 0.24), 0.02), T530._at(Vector3(0.82, 0.61, 0.0)), 0.25, WORN],
 		[Look501._lathe("y_filter", [0.0, 0.0, 0.12, 0.0, 0.13, 0.01, 0.13, 0.05, 0.12, 0.06, 0.03, 0.065, 0.02, 0.085, 0.0, 0.085], 16), T530._at(Vector3(0.78, 0.67, 0.04)), 0.4, WORN]])
 
