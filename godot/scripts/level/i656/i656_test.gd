@@ -55,6 +55,20 @@ func _first(nm: String):
 	for e in R.things: if e.name == nm: return e
 	return null
 
+## the first of its kind that the camera has not taken away from where he stands
+func _drawn(nm: String):
+	for e in R.things:
+		if e.name != nm: continue
+		for d: Vector3 in [Vector3(5, 0, 5), Vector3(-5, 0, -5)]:
+			await _go((e.at as Vector3) + d)
+			if not R._shrunk(_now(e)): return e
+	return null
+
+## where it is drawn now (headless can't read that back)
+func _now(e: Dictionary) -> Transform3D:
+	if e.has("mm") and DisplayServer.get_name() != "headless": return (e.mm as MultiMesh).get_instance_transform(e.i)
+	return (e.line as Node3D).global_transform if e.has("line") else e.x
+
 ## how far a corner of the thing is from its place, from the move i656 works out
 func _off(e: Dictionary) -> float:
 	var m: Transform3D
@@ -79,15 +93,15 @@ func _test() -> void:
 	for k in R.LINE: _check("found: %s (%d)" % [k, int(c.get(k, 0))], int(c.get(k, 0)) > 0)
 	_check("no collider in the pass", R.find_children("*", "CollisionObject3D", true, false).is_empty())
 	for k in R.WANT.keys() + R.LINE.keys():
-		var e = _first(k)
+		var e = await _drawn(k)
+		_check("%s: one of them is drawn" % k, e != null)
 		if e == null: continue
-		await _go((e.at as Vector3) + Vector3(5, 0, 5))
-		var x0: Transform3D = e.x; var n0 := int(R.kicked.get(k, 0))
+		var x0: Transform3D = _now(e); var n0 := int(R.kicked.get(k, 0))
 		R._answer(e, Vector3.RIGHT, 1.0, e.at)
 		var peak := 0.0; var t0 := _gt; var t1 := 0.0
 		while e.live and _gt - t0 < 4.0:
 			await _frames(1); peak = maxf(peak, _off(e)); t1 = _gt - t0
-		_check("%s: answers, moves %.3f m, over in %.1f s, back in place" % [k, peak, t1], int(R.kicked.get(k, 0)) == n0 + 1 and peak > 0.015 and peak < 0.45 and not e.live and t1 < 3.0 and e.x == x0
+		_check("%s: answers, moves %.3f m, over in %.1f s, back in place" % [k, peak, t1], int(R.kicked.get(k, 0)) == n0 + 1 and peak > 0.015 and peak < 0.45 and not e.live and t1 < 3.0 and _now(e).is_equal_approx(x0)
 			and (not e.has("line") or (e.line as Node3D).global_transform.is_equal_approx(x0)))
 	# the ends of a line stay put
 	for k in R.LINE:
