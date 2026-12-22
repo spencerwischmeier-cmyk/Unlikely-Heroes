@@ -13,9 +13,10 @@ extends RefCounted
 ##     14 rails). His body (and the view) now ease over that part too.
 ##   - Railings: a zip that leaves a deck runs past the deck's edge railing, and the boom, just above its top bar, sometimes
 ##     caught on it: the lens shot from 4.8 to 1.9 m and he was out of the picture for up to a third of the plaza zip.
-##     On a rail the edge railings near him (rails31's list) are left out of the boom's casts.
+##     On a rail the edge railings that run alongside it (rails31's list) are left out of the boom's casts. One the rail
+##     crosses stays in (the lens would end up behind it), and the boom eases in ahead of it instead of snapping.
 ## Looks only: speeds, catches, jumps and exits are untouched (player.gd: two lines in _step_rail,
-## one in _animate; camera_rig.gd: the boom's two exclude lists).
+## one in _animate; camera_rig.gd: the boom's two exclude lists and the length it eases to).
 ## Report: /mnt/project-files/manager/grind495/report.md.
 
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-grind495")
@@ -64,16 +65,19 @@ static func view(p, dt: float) -> void:
 	_turn = lerpf(_turn, want, 1.0 - exp(-9.0 * dt))
 	cam.yaw += _turn * dt
 
-## camera_rig.gd _boom_polish: the boom's exclude list, plus the edge railings round him while he rides
+## camera_rig.gd _boom_polish: the boom's exclude list, plus the edge railings round him that run alongside his rail
 const RAILING_R := 9.0
+const RAILING_ALONG := 6.0       # m of rail, from the railing on the way he rides, that has to run alongside it
+const RAILING_TURN := cos(deg_to_rad(20.0))
 static var _near: Array[RID] = []
+static var _cross: Array = []    # shapes of the ones his rail crosses: [inverse transform, padded box]
 static var _near_f := -9999
 static func boom_ex(ex: Array[RID]) -> Array[RID]:
 	var p = Game.player
 	if not ON or p == null or not p.riding: return ex
 	var now := Engine.get_physics_frames()
 	if now - _near_f > 15 or now < _near_f:
-		_near_f = now; _near.clear()
+		_near_f = now; _near.clear(); _cross.clear()
 		var r31: Node = Game.main.get_node_or_null("Rails31") if Game.main else null
 		if r31 and r31.get("edges") is Dictionary:
 			for id in r31.edges:
@@ -83,11 +87,49 @@ static func boom_ex(ex: Array[RID]) -> Array[RID]:
 					if not (c is CollisionShape3D) or not (c.shape is BoxShape3D): continue
 					var h: Vector3 = (c.shape as BoxShape3D).size * 0.5
 					var l: Vector3 = c.global_transform.affine_inverse() * p.global_position
-					if (l - l.clamp(-h, h)).length() < RAILING_R: _near.append(b.get_rid())
+					if (l - l.clamp(-h, h)).length() >= RAILING_R: continue
+					if _alongside(p, c, h): _near.append(b.get_rid())
+					elif not preload("res://scripts/level/rail498/rail498.gd").passes(b.get_rid()): _cross.append([c.global_transform.affine_inverse(), AABB(-h, h * 2.0).grow(RAILING_LENS)])
 	if _near.is_empty(): return ex
 	var out: Array[RID] = ex.duplicate()
 	out.append_array(_near)
 	return out
+
+## camera_rig.gd _boom_polish, the length the boom eases to: in ahead of a railing the rail crosses. Where the boom will be over
+## the next moments (he follows the rail, the view comes round with it) and how much of it stays clear of the railing.
+const RAILING_LENS := 0.26       # m the boom's own probe stops from a railing
+const RAILING_AHEAD := 0.6       # s
+const RAILING_STEPS := 6
+const RAILING_MIN := 1.5         # m, no closer than this ahead of time
+static func boom_in(from: Vector3, dir: Vector3, want: float, len: float) -> float:
+	var p = Game.player
+	if not ON or p == null or not p.riding or _cross.is_empty(): return len
+	var here: Vector3 = p.rail.path.to_global(p.rail.curve.sample_baked(p.rail_off))
+	var t0: Vector3 = _tan(p.rail, p.rail_off) * p.rail_dir
+	var near := want
+	for i in range(1, RAILING_STEPS + 1):
+		var off: float = p.rail_off + p.rail_dir * p.rail_speed * RAILING_AHEAD * i / RAILING_STEPS
+		if off < 0.0 or off > p.rail.length: break
+		var t: Vector3 = _tan(p.rail, off) * p.rail_dir
+		var a: Vector3 = from + p.rail.path.to_global(p.rail.curve.sample_baked(off)) - here
+		var turn := angle_difference(atan2(t0.x, t0.z), atan2(t.x, t.z)) * 0.6
+		var b := a + dir.rotated(Vector3.UP, turn) * want
+		for r in _cross:
+			var la: Vector3 = r[0] * a
+			var hit = (r[1] as AABB).intersects_segment(la, r[0] * b)
+			if hit != null: near = minf(near, la.distance_to(hit))
+	return minf(len, maxf(near - 0.1, minf(RAILING_MIN, len))) if near < want else len
+
+## does this railing run along his rail, from where the rail is closest to it to a boom's length on? The same answer all ride
+## long, so the boom never changes its mind on the way.
+static func _alongside(p, c: CollisionShape3D, h: Vector3) -> bool:
+	var long: Vector3 = c.global_transform.basis.x if h.x > h.z else c.global_transform.basis.z
+	var flat := Vector2(long.x, long.z).normalized()
+	var at: float = p.rail.curve.get_closest_offset(p.rail.path.to_local(c.global_position))
+	for i in 4:
+		var t: Vector3 = _tan(p.rail, at + p.rail_dir * RAILING_ALONG * i / 3.0)
+		if absf(Vector2(t.x, t.z).normalized().dot(flat)) < RAILING_TURN: return false
+	return true
 
 ## player.gd _step_rail, the first tick on a rail: running on, he is caught up to a metre short of its start and his spot skips
 ## to it; the part of that skip along the rail, for the body to ease over like the part across

@@ -235,6 +235,7 @@ func _boom_polish(dt: float, want: float) -> float:
 	_ex = preload("res://scripts/level/cam473/cam473.gd").boom_ex(self, _ex)       # cam473: the Crane Bot's base and the magnet crates don't fold the boom (its upper body stays solid)
 	_ex = preload("res://scripts/level/post474/post474.gd").boom_ex(self, _ex)       # post474: the yard magnet posts don't fold the boom (it passes them; they hide)
 	_ex = preload("res://scripts/level/grind495/grind495.gd").boom_ex(_ex)       # grind495: on a rail, the railings it runs past don't fold the boom
+	_ex = preload("res://scripts/level/rail498/rail498.gd").boom_ex(_ex)       # rail498: a railing the rail runs right past, the lens goes past it too
 	_boom_q.shape = _probe
 	_boom_q.transform = Transform3D(Basis(), from)
 	_boom_q.motion = dir * want
@@ -262,7 +263,7 @@ func _boom_polish(dt: float, want: float) -> float:
 	_boom_q.shape = _soft
 	var turning := feel18 and absf(_yaw_rate) > 0.6
 	if turning: _boom_q.motion = dir.rotated(Vector3.UP, clampf(_yaw_rate * 0.25, -0.9, 0.9)) * want
-	if _c92: _boom_q.exclude = preload("res://scripts/level/grind495/grind495.gd").boom_ex(_c92.soft_ex())       # cam98: the wide probe ignores low kerbs too
+	if _c92: _boom_q.exclude = preload("res://scripts/level/grind495/grind495.gd").boom_ex(preload("res://scripts/level/rail498/rail498.gd").boom_ex(_c92.soft_ex()))       # cam98: the wide probe ignores low kerbs too
 	var r2 := space.cast_motion(_boom_q)
 	_boom_q.exclude = _ex
 	if r2.size() > 0 and r2[0] < 1.0 and _c92: r2[0] = _c92.relax(self, _boom_q, want, want * r2[0]) / want   # cam98: a thin corner
@@ -270,6 +271,7 @@ func _boom_polish(dt: float, want: float) -> float:
 	_boom_q.motion = dir * want
 	if r2.size() > 0 and r2[0] < 1.0:
 		want_len = minf(want_len, maxf(want * r2[0] + 0.1, minf(1.5, free)))
+	want_len = preload("res://scripts/level/grind495/grind495.gd").boom_in(from, dir, want, want_len)       # grind495: on a rail, in ahead of a railing it crosses, no snap
 	if target:
 		var at := from + dir * free
 		_rq.exclude = _ex
@@ -522,6 +524,7 @@ func update(dt: float, p) -> void:
 	var l473: float = preload("res://scripts/level/cam473/cam473.gd").lift(self, dt)   # cam473: over the Crane Bot's base, not into it
 	var tgt := Vector3(pos.x, cam_y + 1.55 - dip - slide_drop + _lift187 + O237.lift + l473, pos.z) + right * -shoulder + lead
 	if polish: tgt += _fo + _c136.fo
+	var v498: Vector2 = preload("res://scripts/level/rail498/rail498.gd").frame(self, p, dt); tgt += right * v498.x   # rail498: past a railing at the rail's side, lean to its open end
 	var g := global_position + Vector3(0, d276, 0)   # ride276
 	g.x = lerpf(g.x, tgt.x, 1.0 - exp(-13.0 * dt))
 	g.z = lerpf(g.z, tgt.z, 1.0 - exp(-13.0 * dt))
@@ -539,7 +542,7 @@ func update(dt: float, p) -> void:
 			tilt_to = -0.16 * clampf((fall - 2.5) / 4.0, 0.0, 1.0)
 		_tilt = _spring(_tilt, tilt_to, 4.0, dt)
 		if _r31_on: _r31_frame(dt)
-		pitch_node.rotation = Vector3(pitch + _tilt.x + extra_pitch + R31_PITCH * r31_k, 0, 0)
+		pitch_node.rotation = Vector3(pitch + _tilt.x + v498.y + extra_pitch + R31_PITCH * r31_k, 0, 0)
 		arm.spring_length = _boom(dt, 4.3 - maxf(0.0, pitch) * 2.4 + _zoom.x + _c136.boom + extra_boom + user_boom + R31_BOOM * r31_k + 1.3 * _cele_k)
 		if _c92 and target: _c92.fade(dt, self, target)
 	else:
