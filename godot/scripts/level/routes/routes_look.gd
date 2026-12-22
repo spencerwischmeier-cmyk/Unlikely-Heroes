@@ -80,8 +80,9 @@ static func kit(path: String) -> Dictionary:
 			st.commit(am)
 			am.surface_set_material(am.get_surface_count() - 1, _mat(m))
 		preload("res://scripts/level/front502/front503.gd").kit(full, am, order.map(func(m): return m.resource_name))   # rooms behind the windows (PC)
+		am = preload("res://scripts/level/tower593/tower593.gd").dress(full, am)      # tower593: rolled steel (PC); before anything that makes far versions of `am`
 		out.mesh = am
-		scn.free(); out.mesh = preload("res://scripts/level/tower593/tower593.gd").dress(full, am)      # tower593: rolled steel (PC)
+		scn.free()
 	else:
 		push_warning("[routes] missing " + full)
 	_kits[path] = out
