@@ -31,6 +31,7 @@ const C227 := preload("res://scripts/level/canopy227/canopy227.gd")   # canopy22
 const C331 := preload("res://scripts/level/cam331/cam331.gd")   # cam331: Gizmart actors, breakable crates
 const C325 := preload("res://scripts/level/cam325/cam325.gd")   # cam325: more units (beta pass 46)
 const F343 := preload("res://scripts/level/fix343/fix343.gd")   # fix343: far stacks (beta pass 47)
+const P500 := preload("res://scripts/level/phase500/phase500.gd")   # phase500: the list is made a slice a frame
 const MAX_HID := 10
 const HOLD := 0.6
 const REACH := 4.6
@@ -52,6 +53,7 @@ var stats := {awnings = 0, hides = 0, cover_hides = 0, inside_hides = 0}
 var _tris: Dictionary = {}
 var _pl: Node3D
 var _rt := 0.0
+var _job: P500.Units                # phase500: the next list, in the making
 var _units: Array = []              # awnings + cam146 blocks, rebuilt every 2 s
 var _dirs: Array[Vector3] = []
 var _hit := {}
@@ -153,32 +155,43 @@ func _key(u: Dictionary) -> int:
 
 const P420 := preload("res://scripts/level/perf420/perf420.gd")
 var _blk := {}        # perf420: cam146 block rid -> its unit
+## the whole list at once (phase500: the pieces below, which it otherwise takes a slice a frame)
 func _refresh() -> void:
-	_units.clear()
-	_units.append_array(awnings)
-	if C220.ON: _units.append_array(C220.units(Game.level))
-	_units.append_array(preload("res://scripts/level/cam293/cam293.gd").units(Game.level))     # cam293: hint signs (no collider) as units
-	_units.append_array(C331.units(Game.level))     # cam331: Gizmart actors, breakable crates
-	_units.append_array(C325.units(Game.level))     # cam325: plaza shop awnings, arena back stacks
-	_units.append_array(preload("res://scripts/level/swing380/swing380.gd").units(Game.level))     # swing380: the docks cargo lift beside the hook 6 swing
-	_units.append_array(preload("res://scripts/level/body414/body414.gd").units(Game.level))     # body414: gadget lock padlocks (beta 55 vault board)
-	F343.tune(_units)     # fix343: bale stacks are seen from further off
-	preload("res://scripts/level/fix371/fix371_lip.gd").tune(_units, hid)     # fix371: a baled cover block's glowing lip hides with its stack
+	var l := P500.Units.new()
+	while not l.step(self): pass
+	_units.assign(l.out)
+
+func add_static(to: Array, part: int) -> void:
+	match part:
+		0:
+			if C220.ON: to.append_array(C220.units(Game.level))
+			to.append_array(preload("res://scripts/level/cam293/cam293.gd").units(Game.level))     # cam293: hint signs (no collider) as units
+		1: to.append_array(C325.units(Game.level))     # cam325: plaza shop awnings, arena back stacks
+		2:
+			to.append_array(preload("res://scripts/level/swing380/swing380.gd").units(Game.level))     # swing380: the docks cargo lift beside the hook 6 swing
+			to.append_array(preload("res://scripts/level/body414/body414.gd").units(Game.level))     # body414: gadget lock padlocks (beta 55 vault board)
+		3:
+			F343.tune(to)     # fix343: bale stacks are seen from further off
+			preload("res://scripts/level/fix371/fix371_lip.gd").tune(to, hid)     # fix371: a baled cover block's glowing lip hides with its stack
+
+func block_ids() -> Array:
 	var d := get_parent().get_node_or_null("Cam146") if get_parent() else null
-	if d != null and d.get("blocks") != null:
-		var bl: Dictionary = d.blocks
-		for rid in bl:
-			var e: Dictionary = bl[rid]
-			var ms: Array = e.ms
-			if ms.is_empty() or not is_instance_valid(e.n): continue
-			if P420.ON:      # perf420: one unit per block, kept between refreshes (and its cached box with it)
-				var c: Dictionary = _blk.get(rid, {})
-				if c.is_empty() or not is_same(c.ms, ms):
-					c = { ms = ms, box = AABB(), name = String((e.n as Node).name), blk = true }
-					_blk[rid] = c
-				_units.append(c)
-				continue
-			_units.append({ ms = ms, box = AABB(), name = String((e.n as Node).name), blk = true })
+	return (d.blocks as Dictionary).keys() if d != null and d.get("blocks") != null else []
+
+func add_block(rid, to: Array) -> void:
+	var d := get_parent().get_node_or_null("Cam146") if get_parent() else null
+	if d == null or not d.blocks.has(rid): return
+	var e: Dictionary = d.blocks[rid]
+	var ms: Array = e.ms
+	if ms.is_empty() or not is_instance_valid(e.n): return
+	if P420.ON:      # perf420: one unit per block, kept between refreshes (and its cached box with it)
+		var c: Dictionary = _blk.get(rid, {})
+		if c.is_empty() or not is_same(c.ms, ms):
+			c = { ms = ms, box = AABB(), name = String((e.n as Node).name), blk = true }
+			_blk[rid] = c
+		to.append(c)
+		return
+	to.append({ ms = ms, box = AABB(), name = String((e.n as Node).name), blk = true })
 
 func _lens(cam: Camera3D) -> Vector3:
 	if cam.get_parent() is SpringArm3D:
@@ -206,8 +219,12 @@ func _process(dt: float) -> void:
 	if cam == null: return
 	_rt -= dt
 	if _rt <= 0.0:
-		_rt = 2.0
-		_refresh()
+		_rt = P500.EVERY187 if P500.ON else 2.0
+		if P500.ON and not _units.is_empty(): _job = P500.Units.new()
+		else: _refresh()
+	if _job != null and _job.step(self):
+		if P500.CHECK: P500.check_units(self, _job)
+		_units.assign(_job.out); _job = null
 	var lens := _lens(cam)
 	var vc := _pl.global_position + Vector3(0, 1.0, 0)
 	var dv := lens.distance_to(vc)
