@@ -16,6 +16,7 @@ static func dress(cone: MeshInstance3D, chunks: Array, cap: MeshInstance3D, r: f
 	cone.mesh = _rock(rng, r, r * 0.12, r * 1.8, 26, 9); cone.material_override = stone
 	for c: MeshInstance3D in chunks: c.mesh = _rock(rng, r * 0.35, r * 0.04, r, 11, 5); c.material_override = stone
 	cap.mesh = _turf(rng, r); cap.material_override = turf
+	preload("res://scripts/level/g653/g653.gd").lid(cap)   # g653: the turf throws its shadow on the rock (PC)
 	var st := J535._tool()
 	for i in 7:
 		var a := TAU * (i + rng.randf_range(-0.3, 0.3)) / 7.0; var o := Vector3(cos(a), 0, sin(a)); var ln := r * rng.randf_range(0.25, 0.55); var side := Vector3(-o.z, 0, o.x) * rng.randf_range(-0.12, 0.12) * r
