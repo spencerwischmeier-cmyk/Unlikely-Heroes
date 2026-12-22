@@ -4,7 +4,8 @@ extends RefCounted
 ## a parapet whose rings are octagons, signal lamps with octagon lenses. Now round pipes with couplings and clips, a turned
 ## finial, round studs and rings, ribbed lenses under proper hoods, twisted queue ropes.
 ## Same outer sizes, places, materials and lamp marks; the railings' colliders are separate and untouched. The kit loader
-## (routes_look.gd) calls dress() once per model, so every copy shares one mesh; there are many copies, so shapes stay lean.
+## (routes_look.gd) calls dress() once per model, so every copy shares one mesh; there are many copies, so shapes stay lean (a MultiMesh
+## draws every copy at the detail of its nearest one).
 const T := preload("res://scripts/level/tall532/tall532.gd")
 const V := preload("res://scripts/level/volt558/volt558.gd")
 const Device := preload("res://scripts/device.gd")
@@ -34,72 +35,70 @@ static func dress(path: String, mesh: Mesh) -> Mesh:
 static func _at(x: float, y: float, z: float, turn := Basis.IDENTITY) -> Transform3D: return Transform3D(turn, Vector3(x, y, z))
 
 static func _freight_rail(b: T.Build) -> void:
-	const PAINT := 0; const PLATE := 1; const WIRE := 2
+	const PAINT := 0; const WIRE := 2
 	b.clear(PAINT)
 	for p: Array in [[1.02, 0.043], [0.55, 0.035]]:
 		var y: float = p[0]; var r: float = p[1]
-		b.lathe(PAINT, [Vector2(0.0, -1.0), Vector2(r, -1.0), Vector2(r, 1.0), Vector2(0.0, 1.0)], 18, _at(0, y, 0, ALONG))
+		b.lathe(PAINT, [Vector2(0.0, -1.0), Vector2(r, -1.0), Vector2(r, 1.0), Vector2(0.0, 1.0)], 14, _at(0, y, 0, ALONG))
 		for x: float in [-0.5, 0.5]:                                                              # couplings, with a clip to the mesh
-			b.lathe(PAINT, [Vector2(r, x - 0.045), Vector2(r + 0.007, x - 0.038), Vector2(r + 0.007, x + 0.038), Vector2(r, x + 0.045)], 18, _at(0, y, 0, ALONG))
+			b.lathe(PAINT, [Vector2(r, x - 0.045), Vector2(r + 0.007, x - 0.038), Vector2(r + 0.007, x + 0.038), Vector2(r, x + 0.045)], 14, _at(0, y, 0, ALONG))
 	for x: float in [-0.95, 0.95]: b.box(WIRE, Vector3(x, 0.565, 0), Vector3(0.026, 0.79, 0.022))
 	for y: float in [0.955, 0.175]: b.box(WIRE, Vector3(0, y, 0), Vector3(1.92, 0.024, 0.022))
 	for x: float in [-0.72, 0.0, 0.72]:
 		b.box(WIRE, Vector3(x, 0.965, 0), Vector3(0.045, 0.05, 0.05))
-		for s: float in [-1.0, 1.0]: b.bolt(WIRE, Vector3(x, 0.085, s * 0.015), Vector3(0, 0, s), 0.016)
 
 static func _freight_post(b: T.Build) -> void:
 	const BASE := 0; const PAINT := 1; const STEEL := 2
 	b.clear(PAINT); b.clear(STEEL)
-	b.lathe(PAINT, [Vector2(0.06, 0.02), Vector2(0.06, 1.11), Vector2(0.066, 1.115), Vector2(0.066, 1.13)], 24)
-	V._turned(b, PAINT, [Vector2(0.066, 1.13), Vector2(0.063, 1.15), Vector2(0.05, 1.17), Vector2(0.028, 1.182), Vector2(0.0, 1.185)], 24)
+	b.lathe(PAINT, [Vector2(0.06, 0.02), Vector2(0.06, 1.11), Vector2(0.066, 1.115), Vector2(0.066, 1.13)], 16)
+	V._turned(b, PAINT, [Vector2(0.066, 1.13), Vector2(0.063, 1.15), Vector2(0.05, 1.17), Vector2(0.028, 1.182), Vector2(0.0, 1.185)], 16)
 	for y: float in [0.55, 1.02]:
-		b.lathe(PAINT, [Vector2(0.06, y - 0.06), Vector2(0.07, y - 0.052), Vector2(0.07, y + 0.052), Vector2(0.06, y + 0.06)], 24)
+		b.lathe(PAINT, [Vector2(0.06, y - 0.06), Vector2(0.07, y - 0.052), Vector2(0.07, y + 0.052), Vector2(0.06, y + 0.06)], 16)
 		b.bolt(STEEL, Vector3(0, y, 0.069), Vector3.BACK, 0.016); b.bolt(STEEL, Vector3(0, y, -0.069), Vector3.FORWARD, 0.016)
-	b.lathe(BASE, [Vector2(0.085, 0.04), Vector2(0.085, 0.055), Vector2(0.06, 0.08)], 24)
+	b.lathe(BASE, [Vector2(0.085, 0.04), Vector2(0.085, 0.055), Vector2(0.06, 0.08)], 16)
 	for i in 4:
 		var d := Basis(Vector3.UP, PI / 4 + i * PI / 2) * Vector3.BACK
 		b.box(BASE, Vector3(0, 0.08, 0) + d * 0.085, Vector3(0.012, 0.08, 0.06), Basis(Vector3.UP, PI / 4 + i * PI / 2))
-		b.lathe(STEEL, [Vector2(0.024, 0.04), Vector2(0.024, 0.045), Vector2(0.0, 0.045)], 12, _at(d.x * 0.15, 0, d.z * 0.15))
-		b.bolt(STEEL, Vector3(0, 0.045, 0) + d * 0.15, Vector3.UP, 0.016)
+		b.lathe(STEEL, [Vector2(0.022, 0.04), Vector2(0.016, 0.054), Vector2(0.0, 0.056)], 8, _at(d.x * 0.15, 0, d.z * 0.15))
 
 static func _lacquer_rail(b: T.Build) -> void:
-	const RED := 0; const BRASS := 1
+	const BRASS := 1
 	b.keep(BRASS, func(p: Vector3) -> bool: return p.y > 0.9)
 	for i in 5:
 		var x := -0.8 + i * 0.4
 		for s: float in [-1.0, 1.0]:
 			var f := _at(x, 0.4, 0, Basis(Vector3(s, 0, 0), Vector3(0, 0, s), Vector3(0, -1, 0)))
-			b.lathe(BRASS, [Vector2(0.06, 0.0), Vector2(0.06, 0.018), Vector2(0.05, 0.027), Vector2(0.042, 0.02)], 16, f)
-			V._turned(b, BRASS, [Vector2(0.042, 0.02), Vector2(0.03, 0.033), Vector2(0.014, 0.039), Vector2(0.0, 0.04)], 12, f)
+			b.lathe(BRASS, [Vector2(0.06, 0.0), Vector2(0.06, 0.018), Vector2(0.05, 0.027), Vector2(0.042, 0.02)], 12, f)
+			V._turned(b, BRASS, [Vector2(0.042, 0.02), Vector2(0.025, 0.035), Vector2(0.0, 0.04)], 12, f)
 		for y: float in [0.665, 0.935]:                                                           # collars where the short posts meet the rails
 			b.box(BRASS, Vector3(x, y, 0), Vector3(0.064, 0.03, 0.064))
 	for x: float in [-0.6, -0.2, 0.2, 0.6]:
 		for s: float in [-1.0, 1.0]:
-			b.lathe(BRASS, [Vector2(0.018, 0.08), Vector2(0.014, 0.088), Vector2(0.0, 0.09)], 12, _at(x, 1.0, 0, Basis(Vector3(s, 0, 0), Vector3(0, 0, s), Vector3(0, -1, 0))))
+			b.lathe(BRASS, [Vector2(0.018, 0.08), Vector2(0.0, 0.09)], 8, _at(x, 1.0, 0, Basis(Vector3(s, 0, 0), Vector3(0, 0, s), Vector3(0, -1, 0))))
 
 static func _lacquer_post(b: T.Build) -> void:
 	const RED := 1; const BRASS := 2
 	b.keep(RED, func(p: Vector3) -> bool: return p.y < 1.38)
 	b.keep(BRASS, func(p: Vector3) -> bool: return p.y < 1.5)
-	b.lathe(RED, [Vector2(0.1, 1.41), Vector2(0.1, 1.425), Vector2(0.075, 1.435)], 28)
-	V._turned(b, RED, [Vector2(0.066, 1.435), Vector2(0.06, 1.445), Vector2(0.075, 1.465), Vector2(0.09, 1.49), Vector2(0.092, 1.51), Vector2(0.08, 1.535), Vector2(0.055, 1.56), Vector2(0.036, 1.58)], 28)
-	V._turned(b, BRASS, [Vector2(0.036, 1.575), Vector2(0.044, 1.58), Vector2(0.044, 1.59), Vector2(0.03, 1.6), Vector2(0.03, 1.612), Vector2(0.018, 1.628), Vector2(0.0, 1.645)], 20)
+	b.lathe(RED, [Vector2(0.1, 1.41), Vector2(0.1, 1.425), Vector2(0.075, 1.435)], 18)
+	V._turned(b, RED, [Vector2(0.066, 1.435), Vector2(0.06, 1.445), Vector2(0.075, 1.465), Vector2(0.09, 1.49), Vector2(0.092, 1.51), Vector2(0.08, 1.535), Vector2(0.055, 1.56), Vector2(0.036, 1.58)], 18)
+	V._turned(b, BRASS, [Vector2(0.036, 1.575), Vector2(0.044, 1.58), Vector2(0.044, 1.59), Vector2(0.03, 1.6), Vector2(0.03, 1.612), Vector2(0.018, 1.628), Vector2(0.0, 1.645)], 12)
 	for y: float in [0.3, 1.24]:                                                                  # brass sleeves, with studs
 		for i in 4:
 			var t := Basis(Vector3.UP, i * PI / 2)
 			b.box(BRASS, t * Vector3(0, y, 0.112), Vector3(0.232, 0.07, 0.008), t)
-			for x: float in [-0.07, 0.07]: b.lathe(BRASS, [Vector2(0.013, 0.114), Vector2(0.01, 0.123), Vector2(0.0, 0.125)], 10, Transform3D(t * FRONT, t * Vector3(x, y, 0)))
+			for x: float in [-0.07, 0.07]: b.lathe(BRASS, [Vector2(0.013, 0.116), Vector2(0.0, 0.124)], 6, Transform3D(t * FRONT, t * Vector3(x, y, 0)))
 
 static func _parapet(b: T.Build) -> void:
-	const PANEL := 2; const IRON := 3
+	const IRON := 3
 	b.clear(IRON)
 	b.lathe(IRON, [Vector2(0.0, -1.0), Vector2(0.02, -1.0), Vector2(0.02, 1.0), Vector2(0.0, 1.0)], 14, _at(0, 1.02, 0, ALONG))
 	for i in 8:
 		var x := -0.875 + i * 0.25
-		V._turned(b, IRON, [Vector2(0.03, 0.74), Vector2(0.028, 0.752), Vector2(0.013, 0.765), Vector2(0.011, 0.84), Vector2(0.018, 0.855), Vector2(0.018, 0.865), Vector2(0.011, 0.88), Vector2(0.011, 1.01)], 10, _at(x, 0, 0))
+		V._turned(b, IRON, [Vector2(0.03, 0.74), Vector2(0.013, 0.765), Vector2(0.011, 0.84), Vector2(0.019, 0.86), Vector2(0.011, 0.88), Vector2(0.011, 1.01)], 7, _at(x, 0, 0))
 		var ring: Array = []
-		for k in 19: ring.append(Vector3(x + 0.125 + cos(k * TAU / 18.0) * 0.06, 0.9 + sin(k * TAU / 18.0) * 0.06, 0))
-		V._tube(b, IRON, ring, 0.0115, 6)
+		for k in 17: ring.append(Vector3(x + 0.125 + cos(k * TAU / 16.0) * 0.06, 0.9 + sin(k * TAU / 16.0) * 0.06, 0))
+		V._tube(b, IRON, ring, 0.0115, 5)
 		b.box(IRON, Vector3(x + 0.125, 0.985, 0), Vector3(0.012, 0.05, 0.012))                    # a short stem to the rail above
 		for s: float in [-1.0, 1.0]: b.box(IRON, Vector3(x + 0.125 + s * 0.093, 0.9, 0), Vector3(0.05, 0.01, 0.01))
 
