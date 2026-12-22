@@ -118,7 +118,7 @@ func is_prop(rid: RID, node: Object) -> bool:
 	if r:
 		var ms := _find(node)
 		if ms.is_empty(): r = false
-		else: _ent[rid] = {ms = ms, k = 0.0, hold = 0.0, on = false, dw = 0.0, stamp = -9, box = _cbox.grow(0.3)}
+		else: preload("res://scripts/level/g659/g659.gd").join(ms); _ent[rid] = {ms = ms, k = 0.0, hold = 0.0, on = false, dw = 0.0, stamp = -9, box = _cbox.grow(0.3)}
 	_props[rid] = r
 	if r: stats.props += 1
 	else: stats.walls += 1
