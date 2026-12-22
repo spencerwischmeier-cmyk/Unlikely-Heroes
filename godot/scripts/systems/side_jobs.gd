@@ -33,6 +33,9 @@ extends Node
 const HD := preload("res://scripts/ui/hud_draw.gd")
 const A497 := preload("res://scripts/level/a11y497/a11y497.gd")   # a11y497: LARGE text grows this too
 const J251 := preload("res://scripts/level/jobs251/jobs251.gd")   # jobs251: no start while a fight is on around Vesk
+const J496 := preload("res://scripts/level/jobs496/jobs496.gd")   # jobs496: free roam (`--no-jobs496`)
+const J498 := preload("res://scripts/level/jobs498/jobs498.gd")   # jobs498: apart from the City Runs (`--no-jobs498`)
+const J497 := preload("res://scripts/level/jobs497/jobs497.gd")   # jobs497: the card at every text size, fair endings (`--no-jobs497`)
 const J495 := preload("res://scripts/level/jobs495/jobs495.gd")   # jobs495: clearer cards, pace, splits, courier rematch (`--no-jobs495`)
 const GOLD := Color(1.0, 0.82, 0.3)
 const CYAN := Color(0.45, 0.95, 1.0)
@@ -91,6 +94,7 @@ var popups: Array = []  # Popup nodes
 var plates: Array = []  # { node, pos, lit, top: MeshInstance3D }
 var drone: Node3D
 var drone_rotors: Array = []
+const J500 := preload("res://scripts/level/jobs500/jobs500.gd")   # jobs500: Mabbet, the snoop cams and the drone up close (`--no-jobs500`)
 var npc: Node3D
 var npc_ap: AnimationPlayer
 var npc_anim := ""
@@ -303,14 +307,8 @@ func _build_cams() -> void:
 		elif h > 0.0: base.y = _floor_at(c.pos, 3.0)
 		var cam := SpyCam.new(); cam.index = i; cam.owner_sys = self; cam.phase = i * 1.7
 		root.add_child(cam); cam.global_position = base + Vector3(0, h, 0)
-		if h > 0.0: _mesh(_cylm(0.06, 0.08, h, 8), mats.dark, Vector3(0, -h / 2, 0), cam)
-		_mesh(_boxm(Vector3(0.4, 0.12, 0.4)), mats.dark, Vector3(0, 0.06, 0), cam)
 		var hd := Node3D.new(); hd.position = Vector3(0, 0.38, 0); cam.add_child(hd); cam.head_n = hd
-		_mesh(_cylm(0.05, 0.05, 0.26, 6), mats.grey, Vector3(0, -0.16, 0), hd)
-		_mesh(_boxm(Vector3(0.36, 0.32, 0.6)), mats.orange, Vector3.ZERO, hd)
-		_mesh(_boxm(Vector3(0.4, 0.06, 0.66)), mats.dark, Vector3(0, 0.19, -0.02), hd)
-		var lens := _mesh(_cylm(0.12, 0.14, 0.14, 12), mats.lens, Vector3(0, 0, 0.36), hd); lens.rotation.x = PI / 2
-		var led := _mesh(SphereMesh.new(), mats.red, Vector3(0.12, 0.12, 0.31), hd); led.scale = Vector3.ONE * 0.08
+		if not J500.cam(self, cam, hd, h): _plain_cam(cam, hd, h)   # jobs500
 		var sb := StaticBody3D.new(); sb.collision_layer = 4; sb.collision_mask = 0; sb.set_meta("owner", cam)
 		var cs := CollisionShape3D.new(); var sh := BoxShape3D.new(); sh.size = Vector3(0.9, 0.9, 0.9); cs.shape = sh; cs.position.y = 0.35
 		sb.add_child(cs); cam.add_child(sb)
@@ -320,6 +318,15 @@ func _build_cams() -> void:
 			cam.add_to_group("targets"); cam.add_to_group("switches"); cam.add_to_group("ping_reveal"); cam.set_meta("ping_icon", "boss")
 		cams.append(cam)
 		i += 1
+
+func _plain_cam(cam: Node3D, hd: Node3D, h: float) -> void:
+	if h > 0.0: _mesh(_cylm(0.06, 0.08, h, 8), mats.dark, Vector3(0, -h / 2, 0), cam)
+	_mesh(_boxm(Vector3(0.4, 0.12, 0.4)), mats.dark, Vector3(0, 0.06, 0), cam)
+	_mesh(_cylm(0.05, 0.05, 0.26, 6), mats.grey, Vector3(0, -0.16, 0), hd)
+	_mesh(_boxm(Vector3(0.36, 0.32, 0.6)), mats.orange, Vector3.ZERO, hd)
+	_mesh(_boxm(Vector3(0.4, 0.06, 0.66)), mats.dark, Vector3(0, 0.19, -0.02), hd)
+	var lens := _mesh(_cylm(0.12, 0.14, 0.14, 12), mats.lens, Vector3(0, 0, 0.36), hd); lens.rotation.x = PI / 2
+	var led := _mesh(SphereMesh.new(), mats.red, Vector3(0.12, 0.12, 0.31), hd); led.scale = Vector3.ONE * 0.08
 
 ## Continue / New Game (menus.gd): the cams were built before the save was read; match them to it now.
 func reload_from_save() -> void:
@@ -380,8 +387,8 @@ func _build_npc() -> void:
 		npc_ap = m.find_child("AnimationPlayer", true, false)
 		if npc_ap:
 			for a in npc_ap.get_animation_list(): npc_ap.get_animation(a).loop_mode = Animation.LOOP_LINEAR
-		# her shop apron, so she reads as someone in particular
-		_mesh(_boxm(Vector3(0.5, 0.5, 0.05)), mats.yellow, Vector3(0, 0.75, 0.26), npc)
+		# her shop apron, so she reads as someone in particular (jobs500: the one on her own model, not this box)
+		if J500.apron(): _mesh(_boxm(Vector3(0.5, 0.5, 0.05)), mats.yellow, Vector3(0, 0.75, 0.26), npc)
 	else:
 		_mesh(CapsuleMesh.new(), mats.overall, Vector3(0, 0.9, 0), npc)
 	_npc_play("idle")
@@ -396,6 +403,13 @@ func _npc_play(clip: String) -> void:
 func _build_drone() -> void:
 	drone = Node3D.new(); drone.name = "CourierDrone"; root.add_child(drone)
 	drone.global_position = lay.courier.path[0]
+	drone_rotors = J500.drone(self, drone)   # jobs500
+	if drone_rotors.is_empty(): _plain_drone()
+	drone.add_to_group("ping_reveal")
+	drone.set_meta("ping_icon", "flag")
+	_drone_snd(false)
+
+func _plain_drone() -> void:
 	_mesh(_boxm(Vector3(0.9, 0.34, 0.7)), mats.orange, Vector3.ZERO, drone)
 	_mesh(_boxm(Vector3(0.94, 0.1, 0.74)), mats.dark, Vector3(0, 0.2, 0), drone)
 	_mesh(_boxm(Vector3(0.6, 0.5, 0.5)), mats.parcel, Vector3(0, -0.5, 0), drone)
@@ -409,9 +423,6 @@ func _build_drone() -> void:
 		_mesh(_boxm(Vector3(0.62, 0.02, 0.08)), mats.grey, Vector3(0, 0.06, 0), rot)
 		drone_rotors.append(rot)
 	var lamp := _mesh(SphereMesh.new(), mats.red, Vector3(0, 0.05, 0.37), drone); lamp.scale = Vector3.ONE * 0.12
-	drone.add_to_group("ping_reveal")
-	drone.set_meta("ping_icon", "flag")
-	_drone_snd(false)
 
 func _drone_at(dist: float) -> Vector3:
 	var pts: Array = lay.courier.path
@@ -555,6 +566,7 @@ func _can_start() -> bool:
 	var st: Node = Game.story
 	if st and st.get("active"): return false
 	if J251.hold() and not test_on: return false
+	if J498.city(): return false
 	return true
 
 func _physics_process(dt: float) -> void:
@@ -604,7 +616,7 @@ func _near_lines(pp: Vector3) -> void:
 		var s: Vector3 = spots[id]
 		if Vector2(pp.x - s.x, pp.z - s.z).length() > (7.0 if id != "stamps" else 9.0) or absf(pp.y - s.y) > 4.0: continue
 		var k: String = "hint:job_" + id
-		if Game.data.collected.get(k, false) or quiet: continue
+		if Game.data.collected.get(k, false) or quiet or J498.city(): continue
 		# the job's intro line, in the next quiet moment while Vesk is still near it (teaching director)
 		var line: Array = LINES[id]
 		var vid: String = LINE_VOICE.get(id, "")
@@ -698,7 +710,7 @@ func _tick_run(dt: float, pp: Vector3) -> void:
 				Snd.at("os_horn", dp, -4, 0.0, 0.0)
 				_courier_say("courier_win_1")
 			if run.t > dur + 1.5: _abort("THE COURIER WON. TRY AGAIN!"); return
-			if pp.distance_to(dp) > 60.0: _abort("OFF THE COURSE"); return
+			if J496.off_course(pp, dp, lay.courier.path): _abort("OFF THE COURSE"); return
 		"gallery":
 			var total := int(job("gallery").total)
 			run.next_pop = float(run.next_pop) - dt
@@ -725,7 +737,7 @@ func _abort(why: String) -> void:
 	if run.is_empty(): return
 	_log("%s called off: %s" % [run.id, why])
 	_cleanup(run.id)
-	if why != "": _result("TRY AGAIN", why, RED); Snd.play(Snd.alt("job_fail", "shop_deny"), -6 if not Snd.has_sound("job_fail") else -3, 0.0, 0.0)
+	if why != "" and not J497.called_off(self, why): _result("TRY AGAIN", why, RED); Snd.play(Snd.alt("job_fail", "shop_deny"), -6 if not Snd.has_sound("job_fail") else -3, 0.0, 0.0)
 	run = {}
 
 func _cleanup(id: String) -> void:
@@ -736,6 +748,7 @@ func _cleanup(id: String) -> void:
 		"courier": _drone_snd(false)
 
 func _finish_time(id: String, secs: float) -> void:
+	secs = J497.judged(secs)
 	var j := job(id)
 	var r := record(id)
 	var prev_best := float(r.get("best", INF))
@@ -755,7 +768,7 @@ func _finish_time(id: String, secs: float) -> void:
 		if pads.has(id): (pads[id].face as MeshInstance3D).material_override = mats.pad_done
 	var sub := fmt_time(secs)
 	if ok and secs < prev_best and prev_best < INF: sub += "   NEW BEST!"
-	if id == "courier": sub = ("Beat the drone by %.1f s" % (par - secs)) if ok else sub
+	if id == "courier": sub = J497.beat_by("Beat the drone by %.1f s" % (par - secs), par - secs) if ok else sub
 	_result(j.name + (": GOLD!" if secs <= gold else (": DONE!" if ok else ": TOO SLOW")), sub, GOLD if secs <= gold else (GREEN if ok else RED))
 	_stinger(secs <= gold, ok)
 	if id == "courier" and ok: _courier_say("courier_lose_1")
@@ -846,7 +859,7 @@ func _draw_card() -> void:
 		HD.icon(card, j.icon, bc, 15, GOLD)
 		HD.text(card, head, Vector2(r.position.x + 82, r.position.y + 36), j.name, 24, Color(1, 0.88, 0.5), 0, 6)
 		var tm := fmt_time(float(run.t)) if run.phase == "go" else "READY"
-		HD.text(card, head, Vector2(r.end.x - 22, r.position.y + 50), tm, 36, J495.timer_col(run), 2, 7)
+		J497.clock(card, head, Vector2(r.end.x - 22, r.position.y + 50), tm, 36, J495.timer_col(run), 7)
 		HD.text(card, body, Vector2(r.position.x + 82, r.position.y + 64), J495.status(self, _status_line()), 16, Color(0.86, 0.93, 1.0), 0, 4)
 		card.draw_set_transform(Vector2.ZERO)
 		if run.phase == "count":
