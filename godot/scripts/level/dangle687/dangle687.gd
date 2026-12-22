@@ -6,7 +6,7 @@ extends Node
 ## counts, sizes, colours and light; every mesh keeps the old one's box, because chunka and vis190 hide pieces by it.
 ## Each kind was one batch over the whole level, which Godot always draws in full: once those two are done, a batch is cut
 ## into 32 m squares, so what is far off or out of view is drawn simply or not at all.
-static var ON: bool = not OS.get_cmdline_user_args().has("--no-dangle687") and preload("res://scripts/device.gd").tier() == "pc"
+static var ON: bool = OS.get_cmdline_user_args().has("--dangle687") and preload("res://scripts/device.gd").tier() == "pc"   # manager: OFF by default until the rim lamp halo + docks frame cost fix (`--dangle687` turns it on)
 const J535 := preload("res://scripts/level/jib535/jib535.gd")
 const K511 := preload("res://scripts/level/kit511/kit511.gd")
 const P596 := preload("res://scripts/level/posy596/posy596.gd")
