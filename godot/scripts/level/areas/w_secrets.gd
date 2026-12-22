@@ -7,6 +7,7 @@ extends RefCounted
 ##   Twin Lines       (off the plaza's south edge)                ride one line, hop to its twin before it is cut
 ##   Pop Line         (off the plaza's south-west corner)         a short line that ends in the air: pop at the end
 
+const S558 := preload("res://scripts/level/secr558/secr558.gd")
 const M := preload("res://scripts/mats.gd")
 const S := preload("res://scripts/level/layout/spread.gd")
 
@@ -32,12 +33,12 @@ static func _flue(L, live, brick: Material, dark: Material, deck: Material) -> v
 	# a pad off the north deck's east railing (hop the railing), a 9 m wall and a 6.2 m signal tower 2.1 m apart
 	L.box(Vector3(2.125, -0.3, -25.75), Vector3(7.75, 0.6, 10.5), deck)
 	L.cyl(Vector3(2.1, -2.0, -25.75), 3.2, 0.2, 2.8, dark, 8)
-	L.box(Vector3(3, 4.5, -21.55), Vector3(5, 9, 0.5), brick)                     # tall wall (south)
-	L.box(Vector3(3, 3.1, -26.2), Vector3(5, 6.2, 5), brick)                      # the tower (north)
-	L.box(Vector3(3, 6.25, -26.2), Vector3(5.2, 0.1, 5.2), dark, false)           # its cap
+	var wall: MeshInstance3D = L.box(Vector3(3, 4.5, -21.55), Vector3(5, 9, 0.5), brick)                     # tall wall (south)
+	var tower: MeshInstance3D = L.box(Vector3(3, 3.1, -26.2), Vector3(5, 6.2, 5), brick)                      # the tower (north)
+	S558.flue(wall, tower, L.box(Vector3(3, 6.25, -26.2), Vector3(5.2, 0.1, 5.2), dark, false))           # its cap
 	L.box(Vector3(3, 9.05, -21.55), Vector3(5.2, 0.1, 0.7), L.glow_warm, false)
 	for x in [1.0, 5.0]:   # a signal lamp each side of the wall top
-		L.cyl(Vector3(x, 9.4, -21.55), 0.18, 0.18, 0.6, M.glow(Color(1, 0.35, 0.2), 2.5), 8)
+		S558.lamp(L.cyl(Vector3(x, 9.4, -21.55), 0.18, 0.18, 0.6, M.glow(Color(1, 0.35, 0.2), 2.5), 8))
 	# chalk: zig-zag arrows climbing both inner faces, scuffs at the foot
 	for i in 4:
 		var y := 1.4 + i * 1.3
@@ -55,10 +56,12 @@ static func _flue(L, live, brick: Material, dark: Material, deck: Material) -> v
 static func _tram_sign(L, live, dark: Material, paint: Material) -> void:
 	# the Scrapline viaduct's west lane: a tram billboard came down across it, its underside 1.2 m off the deck
 	var z0 := 59.5; var z1 := 63.1
-	L.box(Vector3(-2.15, 1.33, (z0 + z1) / 2), Vector3(3.7, 0.26, z1 - z0), paint)
+	var board: MeshInstance3D = L.box(Vector3(-2.15, 1.33, (z0 + z1) / 2), Vector3(3.7, 0.26, z1 - z0), paint)
+	var legs := []
 	L.box(Vector3(-2.15, 1.47, (z0 + z1) / 2), Vector3(3.5, 0.04, z1 - z0 - 0.3), L.glow_warm, false)
 	for z in [z0 + 0.3, z1 - 0.3]:   # its crumpled legs at the lane's inner edge
-		L.box(Vector3(-0.42, 0.6, z), Vector3(0.2, 1.2, 0.2), dark)
+		legs.append(L.box(Vector3(-0.42, 0.6, z), Vector3(0.2, 1.2, 0.2), dark))
+	S558.billboard(board, legs)
 	var lab := Label3D.new(); lab.text = "SCRAPLINE  ->  JUNKYARD"; lab.font_size = 64; lab.pixel_size = 0.006
 	lab.modulate = Color(0.15, 0.12, 0.1); lab.outline_size = 0; lab.rotation = Vector3(-PI / 2, -PI / 2, 0)
 	lab.position = Vector3(-2.15, 1.5, (z0 + z1) / 2); L.add_child(lab)
@@ -83,7 +86,7 @@ static func _twin_lines(L, live, dark: Material, deck: Material) -> void:
 	L.box(Vector3(13.3, 3.75, 80), Vector3(6, 0.5, 7.5), deck)
 	L.cyl(Vector3(13.3, 1.6, 80), 2.6, 0.15, 3.8, dark, 8)
 	L.box(Vector3(13.3, 4.02, 80), Vector3(6.05, 0.05, 7.55), L.glow_warm, false)
-	L.box(Vector3(13.3, 4.5, 83.65), Vector3(6, 1.0, 0.2), dark)             # a low parapet at the far end
+	S558.parapet(L.box(Vector3(13.3, 4.5, 83.65), Vector3(6, 1.0, 0.2), dark), Vector3(6, 1.0, 0.2))             # a low parapet at the far end
 	_cache(L, live, "twin", Vector3(12.8, 4.0, 82.9), 0.0)          # against the far parapet, in line with the rail
 	L.pickup_spots.append({ kind = "washer", id = "sec_twin", pos = Vector3(12.8, 4.8, 81.0) })
 	live.lines.append({ pos = Vector3(8, 0, 42), r = 6.0, key = "twin", text = "That near line's snapped. Hop to the other one before you run out of rail!" })
@@ -99,8 +102,8 @@ static func _pop_line(L, live, dark: Material, deck: Material) -> void:
 	L.box(c, Vector3(6, 0.5, 6), deck)
 	L.cyl(c + Vector3(0, -2.15, 0), 2.5, 0.15, 3.8, dark, 8)
 	L.box(c + Vector3(0, 0.27, 0), Vector3(6.05, 0.05, 6.05), L.glow_warm, false)
-	L.box(c + Vector3(0, 0.75, 2.9), Vector3(6, 1.0, 0.2), dark)          # a low parapet on the far sides
-	L.box(c + Vector3(-2.9, 0.75, 0), Vector3(0.2, 1.0, 5.6), dark)
+	S558.parapet(L.box(c + Vector3(0, 0.75, 2.9), Vector3(6, 1.0, 0.2), dark), Vector3(6, 1.0, 0.2))          # a low parapet on the far sides
+	S558.parapet(L.box(c + Vector3(-2.9, 0.75, 0), Vector3(0.2, 1.0, 5.6), dark), Vector3(0.2, 1.0, 5.6))
 	L.hint_sign("POP LINE - jump right at the end of the rail", Vector3(-27.5, 0, 35.9), 0.0)
 	_cache(L, live, "pop", Vector3(-41.6, 4.8, 55.6), PI * 0.75)          # where the launch carries him
 	L.pickup_spots.append({ kind = "washer", id = "sec_pop", pos = Vector3(-40.7, 5.6, 54.4) })
@@ -135,9 +138,9 @@ static func _chalk(L, text: String, pos: Vector3, yaw: float, size: float) -> vo
 ## a small locked tool crate; Vesk walking up to it bursts it open for a spray of nuts (once per save)
 static func _cache(L, live, id: String, pos: Vector3, yaw: float, h := 0.7) -> void:
 	var n := Node3D.new(); n.position = pos; n.rotation.y = yaw; L.add_child(n)
-	L.box(Vector3(0, h / 2, 0), Vector3(1.0, h, 0.7), M.paint(Color(0.2, 0.5, 0.75)), false, n)
+	var body: MeshInstance3D = L.box(Vector3(0, h / 2, 0), Vector3(1.0, h, 0.7), M.paint(Color(0.2, 0.5, 0.75)), false, n)
 	var lid: MeshInstance3D = L.box(Vector3(0, h + 0.05, 0), Vector3(1.05, 0.1, 0.75), M.paint(Color(0.93, 0.7, 0.18)), false, n)
-	L.box(Vector3(0, h * 0.6, 0.36), Vector3(0.6, 0.08, 0.02), M.glow(Color(1, 0.8, 0.3), 2.5), false, n)
+	S558.crate(body, lid, L.box(Vector3(0, h * 0.6, 0.36), Vector3(0.6, 0.08, 0.02), M.glow(Color(1, 0.8, 0.3), 2.5), false, n), h)
 	live.caches.append({ id = id, node = n, lid = lid, pos = pos + Vector3(0, 0.4, 0), open = false })
 
 ## watches Vesk's distance to the secrets a few times a second: first-time Dodger lines and the caches
