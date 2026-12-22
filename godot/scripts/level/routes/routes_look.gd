@@ -81,7 +81,7 @@ static func kit(path: String) -> Dictionary:
 			am.surface_set_material(am.get_surface_count() - 1, _mat(m))
 		preload("res://scripts/level/front502/front503.gd").kit(full, am, order.map(func(m): return m.resource_name))   # rooms behind the windows (PC)
 		out.mesh = am
-		scn.free()
+		scn.free(); out.mesh = preload("res://scripts/level/tower593/tower593.gd").dress(full, am)      # tower593: rolled steel (PC)
 	else:
 		push_warning("[routes] missing " + full)
 	_kits[path] = out
