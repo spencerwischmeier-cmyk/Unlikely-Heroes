@@ -80,7 +80,7 @@ func prop(name_: String, pos: Vector3, yaw := 0.0, scale_ := 1.0, tilt := Vector
 	if not batch.has(name_): batch[name_] = []
 	batch[name_].append(xf)
 	if collide:
-		var ab := am.get_aabb()
+		var ab: AABB = W515.box.get(name_, am.get_aabb())   # wreck515: the collider stays as it was
 		var sb := StaticBody3D.new(); var cs := CollisionShape3D.new(); var sh := BoxShape3D.new()
 		sh.size = ab.size * 0.9; cs.shape = sh; cs.position = ab.get_center()
 		sb.add_child(cs); sb.transform = xf; add_child(sb)

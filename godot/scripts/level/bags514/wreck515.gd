@@ -2,12 +2,14 @@ extends RefCounted
 ## wreck515: what the panic knocked over (models/chaos: stall_wreck, sandbags, rubble, sawhorse, luggage_cart) was made of
 ## smooth slabs and pillows. Each part keeps its place, size, colour and material and gets a finished shape: a counter and
 ## crates of boards, sagging awning cloth, filled bags with pinched ends, broken concrete with bent bars, a barrier with
-## clean stripes, tube rails on the cart. PC tier only, `--no-wreck515` turns it off. Colliders are chaos.gd's own boxes.
+## clean stripes, tube rails on the cart. PC tier only, `--no-wreck515` turns it off. Colliders keep their size (`box`).
 const Look501 := preload("res://scripts/level/look501/look501.gd")
 const Bags := preload("res://scripts/level/bags514/bags514.gd")
 const Device := preload("res://scripts/device.gd")
 
 static var ON := not OS.get_cmdline_user_args().has("--no-wreck515")
+
+static var box := {}                              # prop -> its old outside box: chaos.gd sizes some colliders from the mesh
 
 static func on() -> bool:
 	return ON and Device.tier() == "pc" and not Device.lite()
@@ -15,6 +17,12 @@ static func on() -> bool:
 ## chaos.gd mesh_of(): reshape the model's parts before they are merged
 static func dress(root: Node, name_: String) -> void:
 	if not on() or not name_ in ["stall_wreck", "sandbags", "rubble", "sawhorse", "luggage_cart"]: return
+	var had := []
+	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		var xf := mi.transform; var up := mi.get_parent()
+		while up is Node3D: xf = (up as Node3D).transform * xf; up = up.get_parent()
+		had.append(xf * mi.mesh.get_aabb())
+	box[name_] = had.reduce(func(a, b): return a.merge(b))
 	var n := 0
 	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
 		n += 1
