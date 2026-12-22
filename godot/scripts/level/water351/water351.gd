@@ -114,10 +114,14 @@ static func _plaza_water_mat():
 	if P == null: return null
 	return (P._mats as Dictionary).get("water")
 
+const G662 := preload("res://scripts/level/g662/g662.gd")
 ## is p inside the spot (grow: metres added to both half extents)
 static func inside(s: Dictionary, p: Vector3, grow := 0.0) -> bool:
 	var d := p - (s.c as Vector3)
-	var cs := cos(-float(s.yaw)); var sn := sin(-float(s.yaw))
+	# g662: the turn was the wrong way round, so a long puddle answered steps beside its ends and not on them. (`at` below has the
+	# same slip, but it only samples the floor when the puddles are placed: turning it would move them all)
+	var yw := float(s.yaw) if G662.ON else -float(s.yaw)
+	var cs := cos(yw); var sn := sin(yw)
 	var lx := d.x * cs - d.z * sn; var lz := d.x * sn + d.z * cs
 	var hx: float = s.hx + grow; var hz: float = s.hz + grow
 	if s.has("r_in") and Vector2(d.x, d.z).length() < float(s.r_in): return false

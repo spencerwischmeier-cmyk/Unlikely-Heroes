@@ -46,7 +46,15 @@ func _run() -> void:
 	pl.global_position = c + Vector3(0, 0, 40); pl.grounded = true; pl.velocity = Vector3.ZERO
 	await _f(10)
 	var s0: int = st.steps
-	var ax: Vector3 = W.at(pud, 1.0, 0.0) - c
+	# the puddle's long way as it is DRAWN (g662: this came from W.at, whose turn is mirrored, as W.inside's was)
+	var ax := _drawn_x(pud) * float(pud.hx)
+	var off := 0; var all := 0
+	for s in W.spots:
+		if s.src != "look64": continue
+		for e in [_drawn_x(s) * float(s.hx) * 0.9, _drawn_x(s) * float(s.hx) * -0.9]:
+			all += 1
+			if not W.inside(s, (s.c as Vector3) + e): off += 1
+	_check("both ends of every drawn plaza / docks puddle count as water (%d of %d don't)" % [off, all], off == 0)
 	pl.global_position = Vector3(c.x, fl, c.z) - ax * 2.0; w._near_t = 0.0
 	await _f(2)
 	for i in 24:
@@ -116,3 +124,7 @@ func _run() -> void:
 	_check("garden water ripples drift with wind225", patched or not preload("res://scripts/level/wind225/wind225.gd").on())
 	print("[water351-test] ", st, " ", "ALL PASS" if _fails == 0 else "%d FAILED" % _fails)
 	get_tree().quit(1 if _fails > 0 else 0)
+
+## the direction a look64 puddle's x axis is drawn in, from its place in the MultiMesh
+static func _drawn_x(s: Dictionary) -> Vector3:
+	return (s.mi.global_transform * (s.mi.get_meta("xforms")[s.idx] as Transform3D)).basis.x.normalized()
