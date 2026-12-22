@@ -13,5 +13,5 @@ static func build(L) -> void:
 	if Look.on(): Look.build(L)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--look68-shots="):
-			var s: Node = preload("res://scripts/level/look68/look68_shots.gd").new(); s.name = "Look68Shots"
+			var s: Node = load("res://scripts/level/look68/look68_shots.gd").new(); s.name = "Look68Shots"
 			L.add_child(s)

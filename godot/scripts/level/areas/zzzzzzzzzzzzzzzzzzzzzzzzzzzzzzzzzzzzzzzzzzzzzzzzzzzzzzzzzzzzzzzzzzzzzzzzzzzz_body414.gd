@@ -11,7 +11,7 @@ static func build(L) -> void:
 			print("[body414] yard posters as camera units: %d" % C.add_posters(L))
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--body414-log="):
-			var lg: Node = preload("res://scripts/level/body414/body414_log.gd").new(); lg.name = "Body414Log"; L.add_child(lg)
+			var lg: Node = load("res://scripts/level/body414/body414_log.gd").new(); lg.name = "Body414Log"; L.add_child(lg)
 			break
 	if OS.get_cmdline_user_args().has("--body414-droplog") or OS.get_cmdline_user_args().has("--body414-dropcases"):
 		var dl: Node = load("res://scripts/level/body414/body414_droplog.gd").new(); dl.name = "Body414Drop"; L.add_child(dl)

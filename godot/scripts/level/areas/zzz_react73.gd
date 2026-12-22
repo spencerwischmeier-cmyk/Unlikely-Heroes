@@ -5,7 +5,6 @@ extends RefCounted
 ## `--no-react73` leaves it out, `--react73-test` runs the headless check, `--react73-log` prints counts.
 
 const React := preload("res://scripts/level/react/react73.gd")
-const Test := preload("res://scripts/level/react/react73_test.gd")
 const Shots := preload("res://scripts/level/react/react73_shots.gd")
 
 static func build(L) -> void:
@@ -17,7 +16,7 @@ static func build(L) -> void:
 	R.dust_zones = [Vector3(0, 135, 50), L.islands.pier_a, L.islands.yard_row]
 	R.leaf_zones = [Vector3(-65, -24, 38)]
 	if OS.get_cmdline_user_args().has("--react73-test"):
-		var t: Node = Test.new(); t.name = "React73Test"; t.R = R
+		var t: Node = load("res://scripts/level/react/react73_test.gd").new(); t.name = "React73Test"; t.R = R
 		L.add_child(t)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--react73-shots="):

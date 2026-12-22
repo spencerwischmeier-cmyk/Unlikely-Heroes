@@ -201,6 +201,7 @@ func _install_systems() -> void:
 	var dir := "res://scripts/systems/"
 	var names := Array(preload("res://scripts/level/phone495/res_dir.gd").files(dir, ["gd"]))   # phone496: also finds an export's compiled scripts
 	names.sort()
+	names = preload("res://scripts/level/load614/load614.gd").systems(names)   # load614: no test systems in a plain launch
 	for f in names:
 		var n: Node = load(dir + f).new(); n.name = f.get_basename().capitalize().replace(" ", ""); add_child(n)
 		Game.mem_mark("system " + f)

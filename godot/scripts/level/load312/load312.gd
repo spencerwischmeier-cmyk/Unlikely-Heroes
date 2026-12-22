@@ -46,6 +46,7 @@ static func at_title() -> void:
 	for p in _bad:
 		if out.has(p): out.remove_at(out.find(p))
 	out = preload("res://scripts/level/compile459/compile459.gd").drop_off(out)   # compile459: not the scripts of bots this level never fields
+	out = preload("res://scripts/level/load614/load614.gd").drop_dev(out)   # load614: not the test scripts
 	DirAccess.make_dir_recursive_absolute(LIST.get_base_dir())
 	var f := FileAccess.open(LIST, FileAccess.WRITE)
 	if f: f.store_string("\n".join(out)); f.close()

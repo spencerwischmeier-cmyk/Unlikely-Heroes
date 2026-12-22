@@ -7,5 +7,5 @@ static func build(L) -> void:
 		var n := Node.new(); n.set_script(B); n.name = "Boom368"; L.add_child(n)
 	for x in OS.get_cmdline_user_args():
 		if x.begins_with("--boom368-probe"):
-			var p := Node.new(); p.set_script(preload("res://scripts/level/boom368/boom368_probe.gd")); p.name = "Boom368Probe"; L.add_child(p)
+			var p := Node.new(); p.set_script(load("res://scripts/level/boom368/boom368_probe.gd")); p.name = "Boom368Probe"; L.add_child(p)
 			break
