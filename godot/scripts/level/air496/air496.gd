@@ -40,6 +40,7 @@ const DEPOT := Rect2(100, 4, 54, 50)
 const PAPER := [Color(0.8, 0.77, 0.68), Color(0.74, 0.72, 0.68), Color(0.8, 0.66, 0.42), Color(0.5, 0.64, 0.66)]
 const LEAF := [Color(0.5, 0.6, 0.24), Color(0.72, 0.56, 0.2), Color(0.66, 0.38, 0.18), Color(0.42, 0.54, 0.26)]
 enum { OFF, LIE, GO, FALL }
+static var T555 := not OS.get_cmdline_user_args().has("--no-true555")
 
 const HEAT := """
 shader_type spatial;
@@ -80,7 +81,12 @@ void vertex() {
 	VERTEX.y += INSTANCE_CUSTOM.x * s + INSTANCE_CUSTOM.y * max(s - 0.32, 0.0);
 	VERTEX.x *= 1.0 - 0.18 * abs(INSTANCE_CUSTOM.x);
 }
-void fragment() { ALBEDO = COLOR.rgb; ROUGHNESS = 0.9; }
+uniform bool srgb = true;      // true555: the colours are written as they should look; Forward+ read them as linear light (too pale)
+void fragment() {
+	ALBEDO = COLOR.rgb;
+	if (srgb && !OUTPUT_IS_SRGB) { ALBEDO = mix(pow((ALBEDO + 0.055) / 1.055, vec3(2.4)), ALBEDO / 12.92, lessThan(ALBEDO, vec3(0.04045))); }
+	ROUGHNESS = 0.9;
+}
 """
 
 class Bit:
@@ -253,6 +259,7 @@ static func _sheet(w: float, d: float, leaf: bool) -> ArrayMesh:
 	var m := st.commit()
 	var mat := StandardMaterial3D.new(); mat.vertex_color_use_as_albedo = true; mat.roughness = 0.95
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED; mat.metallic_specular = 0.2
+	mat.vertex_color_is_srgb = T555     # true555: as written on Forward+ too; no change on gl_compatibility
 	m.surface_set_material(0, mat)
 	return m
 
@@ -282,6 +289,7 @@ static func _gull_mesh() -> ArrayMesh:
 	var m := st.commit()
 	var sh := Shader.new(); sh.code = GULL
 	var mat := ShaderMaterial.new(); mat.shader = sh
+	mat.set_shader_parameter("srgb", T555)
 	m.surface_set_material(0, mat)
 	return m
 

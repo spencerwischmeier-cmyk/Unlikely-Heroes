@@ -18,6 +18,10 @@ const SPOTS := [
 	["arches", Vector3(-53.0, 8.9, -38.5), Vector3(-53, 11.0, -14), 0.05],
 	["koi", Vector3(-73.6, 8.9, -45.0), Vector3(-71.5, 9.0, -43.0), -0.6],
 	["channel", Vector3(-66.8, 8.9, -12.5), Vector3(-69.25, 9.0, -2.0), -0.4],
+	["g636_hedge", Vector3(-65.8, 8.9, 0.2), Vector3(-65.9, 9.3, 3.6), -0.12],
+	["g636_edge", Vector3(-60.0, 8.9, 1.6), Vector3(-58.5, 8.8, -1.0), -0.35],
+	["g636_bed", Vector3(-58.6, 8.9, -7.4), Vector3(-56.5, 9.5, -10.0), -0.22],
+	["g636_side", Vector3(-51.7, 8.9, -6.6), Vector3(-50.4, 9.2, -10.5), -0.2],
 ]
 var only := []
 var _i := -1
@@ -31,6 +35,7 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--gardens-only="): only = Array(a.substr(15).split(","))
 		if a == "--gardens-fast": fast = true
+	if fast: RenderingServer.render_loop_enabled = false      # draw only the frames a picture needs: seconds each on a software renderer
 
 func _process(dt: float) -> void:
 	var game := get_tree().root.get_node_or_null("Game")
@@ -52,6 +57,7 @@ func _process(dt: float) -> void:
 		_place(p, cam)
 		return
 	_aim(cam)
+	if fast: RenderingServer.render_loop_enabled = _f >= 19 and _f <= 22
 	if _f > (8 if fast else 40): _ft += dt; _fn += 1
 	if _f == (22 if fast else 105):
 		var fps := _fn / maxf(_ft, 0.001)

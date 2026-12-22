@@ -5,6 +5,7 @@ render_mode blend_add, unshaded, cull_disabled, depth_draw_never, shadows_disabl
 
 uniform float intensity = 2.6;
 uniform float whiten = 0.6;          // how far the core goes toward white-hot (fix129 lowers it)
+uniform bool compat_depth = false;    // unseen529: `--unseen529` turns it on (chaos.gd)
 uniform sampler2D depth_texture : hint_depth_texture, filter_linear_mipmap;
 
 varying vec4 pc;
@@ -39,6 +40,9 @@ void fragment() {
 	vec3 col = mix(pc.rgb, vec3(1.0, 0.92, 0.7), core * whiten);
 	// soft where it meets geometry
 	float d = textureLod(depth_texture, SCREEN_UV, 0.0).r;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	if (compat_depth) { d = d * 2.0 - 1.0; }     // the website and phones: depth runs -1..1 there; read as 0..1 the fade below hides every puff
+#endif
 	vec4 vp = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, d, 1.0); vp.xyz /= vp.w;
 	float soft = clamp((VERTEX.z - vp.z) / 0.4, 0.0, 1.0);
 	ALBEDO = col * intensity * a * pc.a * soft;

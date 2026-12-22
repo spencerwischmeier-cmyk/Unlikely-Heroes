@@ -9,6 +9,7 @@ const P32 := preload("res://scripts/polish32.gd")
 const I91 := preload("res://scripts/level/inter91/inter91.gd")   # inter91: wading and tree-shake registries
 const B506 := preload("res://scripts/level/bloom506/bloom506.gd")   # bloom506: flower heads and leaf rosettes with a shape (PC)
 const L582 := preload("res://scripts/level/lily582/lily582.gd")   # coping stones along the streams (PC)
+const G636 := preload("res://scripts/level/g636/g636.gd")   # g636: clipped hedges, stems, turf edges (PC)
 const DIR := "res://models/gardens/"
 
 var L: Node3D
@@ -227,6 +228,7 @@ func flower_patch(x0: float, z0: float, x1: float, z1: float, y: float, density 
 		if rng.randf() < 0.3: col = pal[rng.randi() % pal.size()]
 		var p := Vector3(rng.randf_range(x0, x1), y + rng.randf_range(0.25, 0.5), rng.randf_range(z0, z1))
 		flower(p, col, rng.randf_range(0.22, 0.34))
+		G636.stem(self, p, y)
 
 ## a raised wooden bed (top of the soil at y0 + h) full of flowers. collide=true makes it solid.
 func flower_bed(cx: float, cz: float, w: float, d: float, y0: float, h := 0.5, collide := true, density := 6.0, palette: Array = []) -> void:
@@ -242,6 +244,7 @@ func flower_bed(cx: float, cz: float, w: float, d: float, y0: float, h := 0.5, c
 			add_inst("cap", box_mesh, brass_mat, Transform3D(Basis().scaled_local(Vector3(0.2, 0.08, 0.2)), holder.position + Vector3(sx * (w / 2 - 0.07), h + 0.02, sz * (d / 2 - 0.07))))
 	add_inst("soil", box_mesh, soil_mat, Transform3D(Basis().scaled_local(Vector3(w - 2 * t, 0.06, d - 2 * t)), holder.position + Vector3(0, h - 0.06, 0)), Color.WHITE, false)
 	if collide: collider(holder, Vector3(w, h, d), Vector3(0, h / 2, 0))
+	G636.cover(self, Vector3(cx, y0 + h - 0.03, cz), w - 2 * t, d - 2 * t)
 	flower_patch(cx - w / 2 + 0.25, cz - d / 2 + 0.25, cx + w / 2 - 0.25, cz + d / 2 - 0.25, y0 + h - 0.06, density, palette)
 
 ## a clipped hedge (solid) from a to b, standing on y
@@ -261,11 +264,11 @@ func hedge(a: Vector2, b: Vector2, y: float, h := 1.1, thick := 0.9, col := Colo
 		var u := (i + 0.5) / n
 		var p2 := a.lerp(b, u)
 		var r := thick * rng.randf_range(0.5, 0.62)
-		add_inst("leaf", blob_mesh, foliage_mat, xf_at(Vector3(p2.x, y + h - r * 0.55, p2.y), Vector3(r, r * 0.75, r), rng.randf() * TAU), _vary(col, 0.05))
+		add_inst(G636.key(), blob_mesh, foliage_mat, xf_at(Vector3(p2.x, y + h - r * 0.55, p2.y), Vector3(r, r * 0.75, r), rng.randf() * TAU), _vary(col, 0.05))
 		for sd in [-1, 1]:
 			var off := bs * Vector3(sd * thick * 0.42, 0, 0)
 			var rr := thick * 0.38
-			add_inst("leaf", blob_mesh, foliage_mat, xf_at(Vector3(p2.x, y + rng.randf_range(0.3, h - 0.3), p2.y) + off, Vector3(rr * 0.6, rr, rr), rng.randf() * TAU), _vary(col, 0.05))
+			add_inst(G636.key(), blob_mesh, foliage_mat, xf_at(Vector3(p2.x, y + rng.randf_range(0.3, h - 0.3), p2.y) + off, Vector3(rr * 0.6, rr, rr), rng.randf() * TAU), _vary(col, 0.05))
 
 ## a stylised tree: curvy trunk and a crown of soft blobs. Solid trunk when collide.
 func tree(base: Vector3, h := 4.5, crown := 1.8, col := Color(0.34, 0.7, 0.34), collide := true) -> void:

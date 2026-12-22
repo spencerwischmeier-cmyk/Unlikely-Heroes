@@ -3,18 +3,20 @@ extends RefCounted
 ## terrace trees' crowns, moss, the reactive bush) with leaves that look like leaves. They were large kites far apart on a
 ## smooth green ball. Now each leaf is a small pointed oval folded along its middle, about twice as many, over a second layer of
 ## shaded leaves and a dark lumpy core. Same unit ball (nothing reaches past radius 0.5), same material.
+## off by default since 2026-12-22 (manager): the leaf balls switch to their far version per whole group, so the terrace view gains ~355k triangles; leaf611 splits the groups and turns it back on. `--leaf603` turns it on.
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-leaf603") and preload("res://scripts/device.gd").tier() == "pc"
 
 static func _h(a: float, b: float) -> float: return fposmod(sin(a * 127.1 + b * 311.7) * 43758.5453, 1.0)
 
 ## From where a leaf is a few pixels (about 25 m) only the core and two flat triangles per lit leaf are drawn.
 const FAR := 0.03
+const L611 := preload("res://scripts/level/leaf611/leaf611.gd")      # a middle version, smaller groups
 
 static func puff(big: bool) -> ArrayMesh:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_core(st, 0.445 if big else 0.42, 16 if big else 12, 9 if big else 7)
 	var body: int = (st.commit_to_arrays()[Mesh.ARRAY_VERTEX] as PackedVector3Array).size(); var at := body
-	var far := PackedInt32Array(range(body))
+	var far := PackedInt32Array(range(body)); var lit := PackedInt32Array(); var shaded := PackedInt32Array()
 	for inner in 2:      # the lit layer, then a shaded one close to the core
 		var n := [300 if big else 130, 260 if big else 110][inner] as int
 		for i in n:
@@ -22,9 +24,12 @@ static func puff(big: bool) -> ArrayMesh:
 			_leaf(st, Vector3(rr * cos(ph), y, rr * sin(ph)), i + inner * 1000, 0.13 if big else 0.19, (0.452 if big else 0.428) + inner * 0.014, inner == 1)
 			if inner == 0:
 				for k: int in [0, 3, 2, 0, 4, 3]: far.append(at + k * 3 + 2)      # rim corner k is the last corner of its triangle
-				at += LIT
+				lit.append(at); at += LIT
+			else: shaded.append(at); at += 6
 	var arr := st.commit_to_arrays(); arr[Mesh.ARRAY_INDEX] = PackedInt32Array(range((arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()))
-	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], { FAR: far })
+	var m := ArrayMesh.new(); var lods := { FAR: far }
+	if L611.ON: lods = L611.lods(m, body, lit, shaded, far); m.set_meta("lods611", lods)
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], lods)
 	return m
 
 static func _core(st: SurfaceTool, r: float, seg: int, rings: int) -> void:
