@@ -27,6 +27,7 @@ const LAUNCH := Vector3(42.4, 23.0, -49.8)     # where the hook chain to the dec
 const HOOK1 := Vector3(37.8, 29.4, -47.0)
 const HOOK2 := Vector3(29.2, 29.4, -41.9)
 const RING_Y := 16.2                           # maintenance ring round the tower
+const T586 := preload("res://scripts/level/truss586/truss586.gd")   # rolled steel sections, joints and feet (PC)
 const HELIX_Y0 := 20.3                         # spiral catwalk round the spire: bottom (by the deck) ...
 const HELIX_Y1 := 28.4                         # ... and the lookout at the top
 const PERCH_C1 := Rect2(24.9, -27.9, 1.8, 1.8) # wind perch off the catwalk, top 12.8
@@ -93,13 +94,15 @@ static func strut(parent: Node3D, a: Vector3, b: Vector3, t: float, mat: Materia
 static func flush(L: Node3D) -> void:
 	for mat in _batches:
 		var list: Array = _batches[mat]
-		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = unit_box()
-		mm.instance_count = list.size()
-		for i in list.size(): mm.set_instance_transform(i, list[i])
-		var mmi := MultiMeshInstance3D.new(); mmi.multimesh = mm; mmi.material_override = mat; mmi.name = "MastStruts"
-		mmi.set_meta("xforms", list.duplicate())   # chief423: the struts readable headless too (camera units on the pylon deck)
-		L.add_child(mmi)
-	_batches.clear()
+		for part in T586.parts(unit_box(), list):      # truss586: rolled sections by thickness (PC), else the one box
+			list = part[1]
+			var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = part[0]
+			mm.instance_count = list.size()
+			for i in list.size(): mm.set_instance_transform(i, list[i])
+			var mmi := MultiMeshInstance3D.new(); mmi.multimesh = mm; mmi.material_override = mat; mmi.name = "MastStruts"
+			mmi.set_meta("xforms", list.duplicate())   # chief423: the struts readable headless too (camera units on the pylon deck)
+			L.add_child(mmi)
+	_batches.clear(); T586.flush(L)
 
 static func boxm(parent: Node3D, pos: Vector3, size: Vector3, mat: Material, collide := false) -> MeshInstance3D:
 	var mi := MeshInstance3D.new(); mi.mesh = unit_box(); mi.material_override = mat
@@ -193,6 +196,8 @@ static func lattice(parent: Node3D, c: Vector3, h0: float, h1: float, w0: float,
 			strut(parent, c + cb[k], c + cb[k2], brace_t * 1.3, brace_mat)
 			strut(parent, c + ca[k], c + cb[k2], brace_t, brace_mat)
 			strut(parent, c + ca[k2], c + cb[k], brace_t, brace_mat)
+			if i < n - 1:
+				for e in [[k, k2], [k2, k]]: T586.joint(parent, c + cb[e[0]], c + cb[e[1]], c + Vector3(0, yb, 0), leg_t, brace_t, brace_mat)
 		if i < ring_mats.size() and ring_mats[i] != null:
 			for k in 4:
 				var k2 := (k + 1) % 4
@@ -327,7 +332,7 @@ static func _tower(L: Node3D, fx: Node3D) -> void:
 	# base plates and gussets on the gallery
 	for s in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
 		var p := Vector3(C.x + s.x * 1.9, 8.0, C.z + s.y * 1.9)
-		boxm(root, p + Vector3(0, 0.12, 0), Vector3(0.9, 0.24, 0.9), mats.steel)
+		boxm(root, p + Vector3(0, 0.12, 0), Vector3(0.9, 0.24, 0.9), mats.steel); T586.foot(root, p + Vector3(0, 0.235, 0), 0.34, mats.steel)
 		for b in [Vector3(0.3, 0.3, 0.3), Vector3(-0.3, 0.3, 0.3), Vector3(0.3, 0.3, -0.3), Vector3(-0.3, 0.3, -0.3)]:
 			sphere(root, p + b * Vector3(1, 0.85, 1), 0.06, mats.brass)
 		fx.spark_spots.append(p + Vector3(0, 6.0, 0))
@@ -691,7 +696,7 @@ static func _pylon(L: Node3D, fx: Node3D) -> void:
 	for s in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
 		var top := Vector3(c2.x + s.x * (P2.size.x * 0.5 - 0.3), P2_Y - 0.6, c2.y + s.y * (P2.size.y * 0.5 - 0.3))
 		var bot := Vector3(top.x, P1_Y, top.z)
-		strut(root, bot, top, 0.3, mats.red)
+		strut(root, bot, top, 0.3, mats.red); T586.foot(root, bot, 0.3, mats.steel)
 		collider(root, (bot + top) * 0.5, Vector3(0.3, top.y - bot.y, 0.3))
 	for s in [-1, 1]:
 		strut(root, Vector3(P2.position.x + 0.3, P1_Y + 0.4, c2.y + s * 2.8), Vector3(P2.position.x + 0.3, P2_Y - 0.9, c2.y - s * 2.8), 0.12, mats.steel)
