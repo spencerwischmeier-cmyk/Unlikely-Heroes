@@ -3,8 +3,9 @@ extends RefCounted
 ## terrace trees' crowns, moss, the reactive bush) with leaves that look like leaves. They were large kites far apart on a
 ## smooth green ball. Now each leaf is a small pointed oval folded along its middle, about twice as many, over a second layer of
 ## shaded leaves and a dark lumpy core. Same unit ball (nothing reaches past radius 0.5), same material.
-## off by default since 2026-12-22 (manager): the leaf balls switch to their far version per whole group, so the terrace view gains ~355k triangles; leaf611 splits the groups and turns it back on. `--leaf603` turns it on.
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-leaf603") and preload("res://scripts/device.gd").tier() == "pc"
+
+const G642 := preload("res://scripts/level/g642/g642.gd")
 
 static func _h(a: float, b: float) -> float: return fposmod(sin(a * 127.1 + b * 311.7) * 43758.5453, 1.0)
 
@@ -26,7 +27,8 @@ static func puff(big: bool) -> ArrayMesh:
 				for k: int in [0, 3, 2, 0, 4, 3]: far.append(at + k * 3 + 2)      # rim corner k is the last corner of its triangle
 				at += LIT
 	var arr := st.commit_to_arrays(); arr[Mesh.ARRAY_INDEX] = PackedInt32Array(range((arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()))
-	var m := ArrayMesh.new(); var lods := { FAR: far }; _far[big] = [far, arr[Mesh.ARRAY_INDEX].size()]
+	var lods := G642.steps(body, 300 if big else 130, 260 if big else 110) if G642.ON else { FAR: far }      # g642: four small steps
+	var m := ArrayMesh.new(); _far[big] = [far, arr[Mesh.ARRAY_INDEX].size()]
 	L611.ball(m, lods); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], lods)
 	return m
 
