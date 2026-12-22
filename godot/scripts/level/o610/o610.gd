@@ -45,8 +45,8 @@ class Near:
 		if n == _n and _t > 0 and p.distance_squared_to(_at) < MOVE * MOVE: return false
 		_n = n; _t = AGE; _at = p; ids.clear()
 		return true
-	func add(i: int, at: Vector3) -> void:
-		if at.distance_squared_to(_at) < (NEAR + MOVE) * (NEAR + MOVE): ids.append(i)
+	func add(i: int, at: Vector3, r := NEAR) -> void:
+		if at.distance_squared_to(_at) < (r + MOVE) * (r + MOVE): ids.append(i)
 
 # ---------------------------------------------------------------- PIP
 static var _key := ""
