@@ -255,6 +255,7 @@ void fragment() {
 	ROUGHNESS = 0.8;
 }
 """
+	sh.code = preload("res://scripts/level/true583/true583.gd").cloth(sh.code)      # the colours as written, on PC too
 	var m := ShaderMaterial.new(); m.shader = sh
 	fx.flag_mats.append(m)
 	return m
