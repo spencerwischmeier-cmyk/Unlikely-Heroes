@@ -236,6 +236,7 @@ func _buy(id: String) -> void:
 		return
 	if Game.spend_nuts(int(it.price)):
 		Game.unlock(id)
+		preload("res://scripts/level/dodger496/dodger496.gd").bought(_owned_n())     # dodger496: Dodger on the first buy
 		Snd.play("shop_buy", -2)
 		Snd.voice_queue.clear()
 		if Snd.voice_player: Snd.voice_player.stop()
@@ -266,6 +267,7 @@ func _buy_mod(id: String, it: Dictionary) -> void:
 		info_text = "This slot opens when the %s reaches V%d. Keep using it!" % [wname, int(it.lv)]
 		_fx_deny(id)
 	elif Tune.buy(id):
+		preload("res://scripts/level/dodger496/dodger496.gd").bought(_owned_n())
 		Snd.play("shop_buy", -2)
 		Snd.voice_queue.clear()
 		if Snd.voice_player: Snd.voice_player.stop()
@@ -281,6 +283,11 @@ func _buy_mod(id: String, it: Dictionary) -> void:
 		info_text = "You need %d more Chrome Nibs. Nibs hide in secret stashes, Gripes and side jobs." % (int(it.price) - Tune.nibs())
 		_fx_deny(id)
 	_refresh()
+
+## how many of the shop's things Vesk has
+func _owned_n() -> int:
+	var all: Array = ITEMS.keys() + Upg.ITEMS.keys() + Fund.ITEMS.keys()
+	return all.filter(func(k): return Game.has(k)).size() + Tune.MODS.keys().filter(func(k): return Tune.owned(k)).size()
 
 func _vesk_buy_line() -> void:
 	# Vesk grumbles once Gizmart's pitch is done (queued behind it)
