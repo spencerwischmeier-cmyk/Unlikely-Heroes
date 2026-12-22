@@ -70,6 +70,7 @@ var glow_cyan := M.glow(Color(0.25, 0.94, 1.0), 4.0)
 var glow_warm := M.glow(Color(1.0, 0.63, 0.19), 3.0)
 
 func _ready() -> void:
+	preload("res://scripts/level/seam501/seam501.gd").warm()   # seam501: whole roller and work crew bodies before anyone spawns
 	_build()
 	_debug_start()
 
@@ -420,6 +421,8 @@ func turbine(pos: Vector3, rot_y := 0.0) -> void:
 func _build() -> void:
 	# each area is built at its original coordinates, tagged, and pushed out from the plaza by Spread.apply()
 	# (scripts/level/layout/spread.gd); the routes between areas are built after that (areas/w_routes.gd)
+	preload("res://scripts/level/smooth500/smooth500.gd").warm(self)   # smooth500: rounded props lose their chipped shading before anything copies them
+	preload("res://scripts/level/flush515/flush515.gd").warm()   # flush515: no two paints fighting for the same face inside a model
 	Spread.reset()
 	Spread.begin(self, "junk"); _build_junkyard(); Spread.end(self); Game.mem_mark("level junkyard")
 	Spread.begin(self, "plaza"); _build_plaza(); Spread.end(self); Game.mem_mark("level plaza")
@@ -511,6 +514,7 @@ func _build_plaza() -> void:
 	hint_sign("CRANE YARD: CLOSED FOR SIGNAL MAINTENANCE", Vector3(-1, 0, 15.6), 0.0)
 
 func _build_terrace() -> void:
+	preload("res://scripts/level/hoop502/hoop502.gd").warm()   # hoop502: market barrels, baskets, sacks and carts with their round parts the right way round
 	# Market Terrace (west of the plaza), then tiers that need the double jump, a glide gap, pillars,
 	# and the Roof Gardens on top
 	var t1 := rect(-39, 37, 22, 26)
