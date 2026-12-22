@@ -1144,11 +1144,20 @@ func _collect_ammo() -> void:
 	if got > 0 and Game.hud and Game.hud.has_method("toast_small"):
 		Game.hud.toast_small("+%d %s AMMO" % [got, WEAPONS[id].name], weapon_color(id))
 
+## heap512 (phones): each letter size a font is ever drawn at keeps 1-2 MB of heap for good. These short floats use 32 px letters
+## there, as big on screen as before.
+static var SMALL512: bool = preload("res://scripts/device.gd").phone() and not OS.get_cmdline_user_args().has("--no-heap512")
+static func _small512(l: Label3D) -> void:
+	if not SMALL512: return
+	var k := l.font_size / 32.0
+	l.font_size = 32; l.outline_size = roundi(l.outline_size / k); l.pixel_size *= k
+
 ## A short word that rises and fades over a spot (same style as the damage numbers).
 func float_text(pos: Vector3, text: String, color: Color, size := 44) -> void:
 	var l := Label3D.new()
 	l.text = text; l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; l.no_depth_test = true
 	l.font_size = size; l.outline_size = 12; l.modulate = color; l.pixel_size = 0.006
+	_small512(l)
 	add_child(l); l.global_position = pos
 	var tw := create_tween().set_parallel().set_ignore_time_scale(true)
 	tw.tween_property(l, "global_position", pos + Vector3(0, 0.8, 0), 0.8).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
@@ -1165,6 +1174,7 @@ func damage_number(pos: Vector3, amount: float, kill: bool, hot := false) -> voi
 	l.outline_size = 12
 	l.modulate = Color(1, 0.85, 0.3) if kill else (Color(1.0, 0.62, 0.22) if hot else Color(1, 1, 1))
 	l.pixel_size = 0.006
+	_small512(l)
 	add_child(l); l.global_position = pos + Vector3(randf_range(-0.3, 0.3), 0.4, randf_range(-0.3, 0.3))
 	var tw := create_tween().set_parallel()
 	tw.tween_property(l, "global_position", l.global_position + Vector3(0, 1.2, 0), 0.7).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
