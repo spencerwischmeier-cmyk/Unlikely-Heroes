@@ -122,8 +122,6 @@ func alt(n: String, fallback: String) -> String:
 ## Vesk's lines of the same id while that hero is active (scripts/hero_pick.gd; --hero-vesk keeps Vesk's voice).
 var _pilot := preload("res://scripts/hero_pick.gd").dome()
 func vpath(id: String) -> String:
-	var v495 := preload("res://scripts/level/voice495/voice495.gd").path(id)   # voice495: re-recorded takes
-	if v495 != "": return v495
 	if _pilot:
 		var p := "res://audio/voice_pilot/%s.ogg" % id
 		if ResourceLoader.exists(p): return p

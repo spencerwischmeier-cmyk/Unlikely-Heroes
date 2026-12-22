@@ -21,6 +21,7 @@ const LH := preload("res://scripts/level/cam146/lens_hide.gd")
 const L272 := preload("res://scripts/level/look272/look272.gd")
 const MAX_HID := 8
 const HOLD := 0.45
+const L495 := preload("res://scripts/level/load495/load495.gd")
 const NEAR := 1.3
 
 static func a(f: String) -> bool: return OS.get_cmdline_user_args().has(f)
@@ -90,6 +91,7 @@ func _register() -> void:
 		var b := n as CollisionObject3D
 		if not _in_regions(b.global_position, regs): continue
 		_try_one(b, mmi_all)
+	L495.near_done()
 	if log_on: print("[cam146] %d blocks recorded, %d pieces kept out of the batcher, %.1f ms" % [stats.blocks, stats.marked, (Time.get_ticks_usec() - t0) / 1000.0])
 
 ## one body: record it as a block when it is a hideable size and its picture can be found (false: not a block)
@@ -105,7 +107,7 @@ func _try_one(b: CollisionObject3D, mmi_all: Array) -> bool:
 	var inst: Array = []
 	if ms.is_empty():
 		# a piece drawn by a multimesh (a scatter pass): the instances standing on its body
-		for it in mmi_all:
+		for it in L495.near(mmi_all, gp) if L495.ON else mmi_all:     # load495: only the pieces in the cells around the body, in the same order
 			var wp: Vector3 = it[3]
 			if Vector2(wp.x - gp.x, wp.z - gp.z).length() < 0.9 and absf(wp.y - gp.y) < 3.0 and inst.size() < 4: inst.append(it)
 		if inst.is_empty(): return false
