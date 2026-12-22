@@ -15,6 +15,7 @@ extends Node
 ##            round the queue and the hero on Pier A.
 ## `--no-calm172` leaves both out (flags `--no-calm172-litter`, `--no-calm172-spacing` one by one), `--calm172-log` prints counts.
 const Spread := preload("res://scripts/level/layout/spread.gd")
+const S495 := preload("res://scripts/level/stuck495/stuck495.gd")   # stuck495
 
 const NEAR := 6.0            # m from the route
 const KEEP_STORY := 0.5      # at most this share of the luggage goes
@@ -149,6 +150,7 @@ func _gone(a: Dictionary) -> void:
 	if a.has("mmi"):
 		var mmi: MultiMeshInstance3D = a.mmi
 		var xfs: Array = mmi.get_meta("xfs", [])
+		S495.litter_gone(mmi, a.i)     # stuck495: its solid box goes with it
 		var o: Vector3 = (xfs[a.i] as Transform3D).origin
 		var t := Transform3D(Basis.from_scale(Vector3.ONE * 0.0001), o)
 		mmi.multimesh.set_instance_transform(a.i, t)

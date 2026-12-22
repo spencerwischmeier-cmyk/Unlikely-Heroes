@@ -14,6 +14,7 @@ extends Node
 ## Colliders only: nothing is hidden, moved or added to the picture. Cost: a few dozen boxes, built once.
 
 const Device := preload("res://scripts/device.gd")
+const S495 := preload("res://scripts/level/stuck495/stuck495.gd")   # stuck495
 const M319 := preload("res://scripts/level/mem319/mem319.gd")
 const DEPOT := Rect2(56.0, 8.0, 86.0, 50.0)     # Freight Depot (bays 1-3): clutter151's, only listed
 const MIN_AREA := 0.3
@@ -53,8 +54,8 @@ func _apply() -> void:
 	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 3.0): return   # a pile that rides a crane hook or a belt moves: its body goes
 	for e in _made.duplicate():
 		if is_instance_valid(e.holder) and (e.holder as Node3D).global_position.distance_to(e.at) > 0.05:
+			for o in _old: if o.holder == e.holder: e.holder.add_child(o.body); S495.give_back(e.body, o.body)
 			if is_instance_valid(e.body): (e.body as Node).queue_free()
-			for o in _old: if o.holder == e.holder: e.holder.add_child(o.body)
 			tops = tops.filter(func(t): return t.holder != e.holder)
 			fixed -= 1
 	if a("--walk154-log"): print("[walk154] %d crate piles got bodies (%d tops), %d left in the Depot, %.1f ms" % [fixed, tops.size(), skipped_depot.size(), (Time.get_ticks_usec() - t0) / 1000.0])
@@ -112,7 +113,7 @@ func _stack(root: Node3D, holder: Node3D) -> void:
 	if n == 0: sb.free(); return
 	for c in holder.get_children():       # the plain full-height box place() gave it (a flat top above the steps): the stepped body replaces it
 		if c is StaticBody3D and c.get_child_count() == 1 and (c.get_child(0) as CollisionShape3D).shape is BoxShape3D:
-			_old.append({holder = holder, body = c}); holder.remove_child(c)
+			_old.append({holder = holder, body = c}); S495.swapped(c, sb); holder.remove_child(c)   # stuck495: cam254 hands the pile's drawing to the new body
 	holder.add_child(sb)
 	_made.append({holder = holder, at = holder.global_position, body = sb})
 	fixed += 1
