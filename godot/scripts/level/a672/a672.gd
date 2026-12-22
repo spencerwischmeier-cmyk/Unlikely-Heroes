@@ -184,10 +184,11 @@ func _play_due(ear: Vector3) -> void:
 	if _due.is_empty(): return
 	var shut: bool = _boss or Game.input_locked
 	var talk: bool = Snd.talking()
+	var busy: bool = preload("res://scripts/level/a693/a693.gd").fight()     # a693: not over a fight
 	var keep: Array = []
 	for e in _due:
 		if _t < float(e.at): keep.append(e); continue
-		if shut or (talk and e.n != THUMP):      # (the thump is all below the voices, and the first line starts as the lights go)
+		if shut or ((talk or busy) and e.n != THUMP):      # (the thump is all below the voices, and the first line starts as the lights go)
 			if _t < float(e.late): keep.append(e)
 			else: stats.dropped += 1
 			continue

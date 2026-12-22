@@ -13,12 +13,13 @@ extends Node
 ##   crowd    the crowd beds (walla376) thin by up to CROWD dB with `air`, only those further off than NEAR m: people beside
 ##            Vesk stay as they are
 ##   alley    the ambience's low-pass (audio_space: until now only under a roof) closes partly between walls
-## Slow on purpose (RATE a second): a jump or a passing post does not pump the mix. Fights: the wind's share is halved (enemy
-## sounds stay readable). Cutscenes and the pause menu: everything eases back to 0. Under a cast line the wind gives its whole lift
+## Slow on purpose (RATE a second): a jump or a passing post does not pump the mix. Fights: the wind's lift goes out and the street
+## holds still (a693; `--no-a693`: the wind's share is halved). Cutscenes and the pause menu: everything eases back to 0. Under a cast line the wind gives its whole lift
 ## back at once (`clear`), so the voice stands over the ambience as far as before.
 ## Existing sounds only. PC only. `--no-a674` = off; `--a674-log`; `--a674-probe=<dir>` = a674_probe.gd.
 const Device := preload("res://scripts/device.gd")
 const S386 := preload("res://scripts/level/space386/space386.gd")
+const A693 := preload("res://scripts/level/a693/a693.gd")
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-a674")
 static var inst: Node = null
 
@@ -99,6 +100,7 @@ func _process(dt: float) -> void:
 	var a := 0.0
 	var c := 0.0
 	var m := 0.0
+	var w := 0.0
 	var fight := false
 	if not Game.input_locked and not get_tree().paused:
 		_look(pl, _i); _i = (_i + 1) % 8
@@ -106,11 +108,14 @@ func _process(dt: float) -> void:
 		var cover: float = float(d.get("cover")) if d != null and is_instance_valid(d) else 0.0
 		fight = d != null and is_instance_valid(d) and bool(d.get("combat"))
 		a = air_of(side, drop, pl.global_position.y, cover)
-		m = lerpf(MAST.x, MAST.y, a * (0.5 if fight else 1.0))
+		w = a * (0.5 if fight else 1.0)
+		m = lerpf(MAST.x, MAST.y, w)
 		c = closed_of(S386.boom_space() == "alley", cover)
+		if A693.fight():      # a693: no wind lift in a fight, and the street stays where it was
+			w = 0.0; m = minf(m, 0.0); a = air; c = closed
 	air = move_toward(air, a, RATE * dt)
 	closed = move_toward(closed, c, RATE * 2.0 * dt)
-	wind = move_toward(wind, a * (0.5 if fight else 1.0), RATE * dt)
+	wind = move_toward(wind, w, RATE * dt)
 	clear = move_toward(clear, 0.0 if Snd.talking() else 1.0, dt * (5.0 if Snd.talking() else 0.4))
 	mast = move_toward(mast, m, 2.5 * dt)
 	if log_on:
