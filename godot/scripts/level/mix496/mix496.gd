@@ -18,6 +18,10 @@ const RULES := {
 	"blaster_": { trim = 0.0, gap = 0.0, dip = 4.0 },     # shots 1-3, the tail and the snap
 	"dash": { trim = 0.0, gap = 0.0, dip = 3.0 },
 	"dash_whoosh": { trim = 0.0, gap = 0.0, dip = 3.0 },
+	"dash_": { trim = 0.0, gap = 0.0, dip = 3.0 },            # sound497's further takes: the rule their first file has
+	"land_heavy_": { trim = 0.0, gap = 0.0, dip = 3.0 },
+	"grind_start_": { trim = 0.0, gap = 0.0, dip = 3.0 },
+	"s497_grind_start": { trim = 0.0, gap = 0.0, dip = 3.0 },
 	"hz_volt_blast": { trim = 0.0, gap = 0.0, dip = 3.0 },
 	"s83_kite_flap": { trim = -4.0, gap = 0.4, dip = 0.0 },
 	"s496_rivet_load": { trim = 4.0, gap = 0.0, dip = -8.0 },
