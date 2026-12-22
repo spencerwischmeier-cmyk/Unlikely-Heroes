@@ -494,6 +494,8 @@ static func _crane(L, B, life, base: Vector3) -> void:
 	for p in [Vector3(-0.78, -0.3, 0.8), Vector3(0.78, -0.3, -0.8), Vector3(0.78, -0.3, 0.8)]:
 		var w := MeshInstance3D.new(); w.mesh = JK.mesh("tire"); w.material_override = JK.mat("rubber"); w.position = p; w.rotation.z = PI / 2
 		w.scale = Vector3.ONE * 0.7; car.add_child(w)
+	tip.set_meta("keep535", true); jib.set_meta("warm535", L.glow_warm)
+	preload("res://scripts/level/jib535/jib535.gd").crane(jib, hook, car, JK.paint(yel), JK.paint(JK.RED), JK.paint(JK.RED.lightened(0.2)))   # jib535
 	jib.rotation.y = 0.0
 	life.crane(jib, 0.75, 0.16, hook)
 	life.bob(car, 0.05, 1.7)
@@ -544,12 +546,13 @@ static func _vista(L, B, rng: RandomNumberGenerator, life) -> void:
 	for g in [[Vector3(-34, 15, 86), 9.0, 0.45], [Vector3(-30, 18, 90), 13.0, -0.32], [Vector3(36, 16, 82), 10.0, 0.4]]:
 		var piv := Node3D.new(); piv.position = g[0]; L.add_child(piv)
 		var bird := Node3D.new(); bird.position = Vector3(g[1], 0, 0); bird.rotation.y = 0.0 if g[2] > 0 else PI; piv.add_child(bird)
-		L.box(Vector3.ZERO, Vector3(0.22, 0.2, 0.7), wing_m, false, bird)
-		L.box(Vector3(0, 0.02, -0.42), Vector3(0.1, 0.08, 0.16), JK.paint(JK.YELLOW), false, bird)
+		var gull := [L.box(Vector3.ZERO, Vector3(0.22, 0.2, 0.7), wing_m, false, bird)]
+		gull.append(L.box(Vector3(0, 0.02, -0.42), Vector3(0.1, 0.08, 0.16), JK.paint(JK.YELLOW), false, bird))
 		for sd in [-1, 1]:
 			var w := Node3D.new(); w.position = Vector3(sd * 0.1, 0.05, 0); bird.add_child(w)
-			L.box(Vector3(sd * 0.55, 0, 0.05), Vector3(1.1, 0.04, 0.38), wing_m, false, w)
+			gull.append(L.box(Vector3(sd * 0.55, 0, 0.05), Vector3(1.1, 0.04, 0.38), wing_m, false, w))
 			life.swing(w, Vector3(0, 0, 0.5 * sd), 5.0 + rng.randf(), 0.0)
+		preload("res://scripts/level/jib535/jib535.gd").gull(gull[0], gull[1], [gull[2], gull[3]])   # jib535
 		life.spin(piv, Vector3.UP, g[2])
 		life.bob(bird, 0.6, 0.8, g[1])
 	for c in [Vector3(-36, -6, 118), Vector3(34, -9, 122), Vector3(-22, 4, 150), Vector3(26, 1, 146), Vector3(46, -4, 108), Vector3(-48, -3, 110)]:
@@ -561,6 +564,7 @@ static func _vista(L, B, rng: RandomNumberGenerator, life) -> void:
 		JK.pile(B, rng, c + Vector3(0, 0.4, 0), r * 0.8, r * 0.9, 26)
 		var glow := MeshInstance3D.new(); var gm := SphereMesh.new(); gm.radius = 0.3; gm.height = 0.6
 		glow.mesh = gm; glow.material_override = L.glow_cyan; glow.position = c + Vector3(0, -r * 1.65, 0); L.add_child(glow)
+		preload("res://scripts/level/jib535/jib535.gd").islet(rock, top, glow, r, int(c.x))   # jib535
 
 # ---------------------------------------------------------------- traversal cases
 static func traversal_cases(moves: Dictionary) -> Dictionary:
