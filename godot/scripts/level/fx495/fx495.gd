@@ -18,6 +18,7 @@ extends RefCounted
 ## see-through looks go in FX._bills, so vfx255 gives them its soft fades like any other FX look.
 const Device := preload("res://scripts/device.gd")
 const F399 := preload("res://scripts/level/fix399/fix399.gd")
+const F498 := "res://scripts/level/fx498/fx498.gd"
 const PUFF_TEX := "res://textures/fx/fx495_puff.png"
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-fx495") and Device.tier() == "pc"
 
@@ -215,7 +216,7 @@ static func explosion(pos: Vector3, scale: float, mats: Array, bot := false) -> 
 	fire(pos, 9, 0.5, Vector2(1.0, 3.6) * v, 1.6, Vector2(0.75, 1.5) * s * near)
 	smoke(pos + Vector3(0, 0.15 * s, 0), Color(0.36, 0.36, 0.4), 0.5, 7, 1.5, Vector2(0.6, 2.2) * v, 1.3, Vector2(0.8, 1.6) * s)
 	FX._emit(pos, FX._spark_mesh, FX._bill(Color(1, 0.7, 0.25), 3.0), 20, 0.55, Vector2(4, 12) * v, Vector3(0, -9, 0), Vector2(0.6, 1.6))
-	shards(pos, mats[0] if mats.size() > 0 else scrap_mat(), 5 if bot else 10, 1.3, Vector2(4, 9) * v, Vector2(0.6, 1.6) * v)
+	if load(F498).plates: shards(pos, mats[0] if mats.size() > 0 else scrap_mat(), 5 if bot else 10, 1.3, Vector2(4, 9) * v, Vector2(0.6, 1.6) * v)
 	if scale < 0.35 or preload("res://scripts/systems/fx59.gd").off: FX.ring(pos, Color(1, 0.7, 0.3), scale * 0.45)   # (from 0.35 up fx59 draws the ground ring)
 	if Game.calm(): return
 	var light := OmniLight3D.new(); light.light_color = Color(1, 0.6, 0.25); light.light_energy = 8.0 * scale * near; light.omni_range = 9.0 * scale
@@ -230,7 +231,7 @@ static func death_sparks(pos: Vector3, scale: float, color: Color) -> void:
 static func boom(pos: Vector3, scale: float, big: bool) -> void:
 	var s := size_of(scale); var v := sqrt(s)
 	FX._emit(pos, FX._spark_mesh, FX._bill(Color(1.0, 0.55, 0.18), 3.0), 10 if scale < 1.2 else 18, 1.3, Vector2(1.5, 4.5) * v, Vector3(0, -1.6, 0), Vector2(0.5, 1.1), 180, Vector3.UP)
-	smoke(pos + Vector3(0, 0.4 * s, 0), Color(0.24, 0.24, 0.28), 0.5, 5 if scale < 1.2 else 8, 2.2, Vector2(0.4, 1.6), 1.8, Vector2(0.7, 1.4) * s, 40.0)
+	if big or not load(F498).stacked: smoke(pos + Vector3(0, 0.4 * s, 0), Color(0.24, 0.24, 0.28), 0.5, 5 if scale < 1.2 else 8, 2.2, Vector2(0.4, 1.6), 1.8, Vector2(0.7, 1.4) * s, 40.0)
 	if scale >= 0.9: shards(pos, scrap_mat(), 4 if scale < 1.5 else 7, 1.5, Vector2(5, 10) * v, Vector2(1.0, 1.8) * v, 55.0)
 	if big: fire(pos, 6, 0.8, Vector2(1.0, 3.0), 5.0, Vector2(0.8, 1.5) * s * F399.core(pos, s, 0.45), 25.0)
 

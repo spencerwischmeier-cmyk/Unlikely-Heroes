@@ -61,7 +61,7 @@ static func far(p: CPUParticles3D, pos: Vector3, mesh: Mesh) -> Vector3:
 			var k := clampf(CHIP_PX * px / 0.032, 1.0, CHIP_MAX)
 			p.scale_amount_min *= k; p.scale_amount_max *= k
 		_:
-			if p.amount == 1 and mesh == FX._smoke_mesh and p.initial_velocity_max < 0.01:
+			if p.amount == preload("res://scripts/level/fx498/fx498.gd").cards() and mesh == FX._smoke_mesh and p.initial_velocity_max < 0.01:
 				p.scale_amount_min *= FLASH_SIZE; p.scale_amount_max *= FLASH_SIZE
 				return pos + (cam.global_position - pos).normalized() * FLASH_OUT
 	return pos
