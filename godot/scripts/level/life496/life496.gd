@@ -4,8 +4,8 @@ extends Node
 ## pass adds cells under visible meshes. A collider thinner than a cell that misses both (a rail, a post, a bollard, a
 ## fence, an invisible partition) leaves its cells walkable and the step between them open, so people walked through it
 ## and stood in it (life495 found the freight rail at (-2, 0, -30): a 0.25 m box between two cell middles).
-## Once the grid is final (after clip231's pass, which rebuilds layers from a copy and would undo blocks made earlier),
-## one pass over every walkable cell, a slice a frame:
+## As soon as the crowd's grid is in, one pass over every walkable cell, a slice a frame (clip231's own mesh pass can
+## take minutes of slices on a slow machine; when it rebuilds a layer's path grid, the blocks made here are put back in):
 ##   BOX   a 0.5 x 0.5 m box round the cell's middle, from 0.35 to 1.5 m above its floor, against static bodies on
 ##         layer 1 (what the crowd's own scan uses): something within ~0.25 m of where a body stands.
 ##   STEP  a ray at knee and chest height from the cell's middle to each walkable neighbour's (straight and diagonal):
@@ -15,7 +15,8 @@ extends Node
 ## so a line of blocks can never cut a lane, a doorway or a stair across. Nothing is moved or reopened.
 ## Then: people standing in a newly blocked cell step to the nearest open cell they can reach without crossing a
 ## collider (no stepping out through the wall), walkers whose path crosses a new block plan again, and use371 spots
-## (rails, stalls, benches ...) on a blocked cell are retired. One-off: a few hundred ms of slices at load, then idle.
+## (rails, stalls, benches ...) on a blocked cell are retired. One-off: a few hundred ms of slices at load; after it, only a
+## check twice a second whether a layer's path grid was swapped.
 ## `--life496-log` prints the counts.
 
 const U371 := preload("res://scripts/level/use371/use371.gd")
@@ -55,12 +56,18 @@ func _ready() -> void:
 func _process(dt: float) -> void:
 	t += dt
 	if stage == 4:
+		_keep_t -= dt
+		if _keep_t <= 0.0: _keep_t = 0.5; _keep()
+		if log_on and t < _done_t + 120.0: _watch(dt)
 		_spot_t -= dt
 		if _spot_t <= 0.0: _spot_t = 2.0; _retire_spots()      # (sitlean373 adds bench spots after use371)
 		return
 	if stage == 0:
 		if not _grid_final(): return
 		stage = 1
+		if log_on:
+			var c2: Node = Game.level.get_node_or_null("Clip231") if Game.level else null
+			print("[life496] pass starts at %.1f s (engine %.1f s), clip231 stage %s" % [t, Time.get_ticks_msec() / 1000.0, str(c2.get("stage")) if c2 else "none"])
 		_mem0 = OS.get_static_memory_usage()
 		blocked.resize(crowd.layers.size())
 		for k in blocked.size(): blocked[k] = PackedInt32Array()
@@ -76,16 +83,23 @@ func _process(dt: float) -> void:
 				_test(space, ly, i); i += 1
 			if i >= n: stage = 2; i = 0
 		elif stage == 2:
-			_apply(crowd.layers[li])
+			if not _apply(crowd.layers[li], until): continue
+			ai = 0
 			li += 1
 			if li < crowd.layers.size(): stage = 1; _begin_layer()
 			else: stage = 3
 		elif stage == 3:
 			_people(space)
 			_retire_spots()
-			stage = 4
+			stage = 4; _done_t = t
+			_grids.resize(crowd.layers.size())
+			for k in crowd.layers.size(): _grids[k] = crowd.layers[k].astar
 			cand = PackedInt32Array(); mark = PackedByteArray()
 			if log_on:
+				var ks := by_what.keys(); ks.sort_custom(func(x, y): return int(by_what[x]) > int(by_what[y]))
+				var top := []
+				for k in ks.slice(0, 25): top.append("%s %d" % [k, by_what[k]])
+				print("[life496] hits by collider: %s" % str(top))
 				print("[life496] memory: peak +%.0f KB during the pass, +%.0f KB kept after it" % [mem_peak / 1024.0, (OS.get_static_memory_usage() - _mem0) / 1024.0])
 				var per := []
 				for k in blocked.size(): per.append((blocked[k] as PackedInt32Array).size())
@@ -94,7 +108,7 @@ func _process(dt: float) -> void:
 	var d := Time.get_ticks_usec() - t0
 	us += d; long_us = maxi(long_us, d); frames += 1
 
-## the crowd's grid is in and clip231's pass (if any) has finished rebuilding it
+## the crowd's grid is in (clip231's own pass may still be under way: see _keep)
 func _grid_final() -> bool:
 	if crowd == null:
 		crowd = U371.find_crowd(get_tree())
@@ -102,8 +116,6 @@ func _grid_final() -> bool:
 	if not crowd.ready_: return false
 	for ly in crowd.layers:
 		if ly.astar == null: return false
-	var c: Node = Game.level.get_node_or_null("Clip231") if Game.level else null
-	if c != null and not OS.get_cmdline_user_args().has("--no-clip231-grid") and int(c.get("stage")) < 4: return false
 	return true
 
 func _begin_layer() -> void:
@@ -127,7 +139,7 @@ func _test(space: PhysicsDirectSpaceState3D, ly: Dictionary, idx: int) -> void:
 	_box.transform = Transform3D(Basis(), Vector3(a.x, ya + (LO + HI) * 0.5, a.z))
 	for r in space.intersect_shape(_box, 4):
 		if _solid(r.collider):
-			stats.box += 1; _add(idx); return
+			stats.box += 1; _note(r.collider); _add(idx); return
 	# STEP: something between this cell's middle and a neighbour's
 	for d in DIRS:
 		var nb: Vector2i = c + d
@@ -141,13 +153,19 @@ func _test(space: PhysicsDirectSpaceState3D, ly: Dictionary, idx: int) -> void:
 			_ray.from = Vector3(a.x, ya + h, a.z); _ray.to = Vector3(b.x, yb + h, b.z)
 			var r := space.intersect_ray(_ray)
 			if r.is_empty() or not _solid(r.collider): continue
-			stats.step += 1
+			stats.step += 1; _note(r.collider)
 			var da := Vector2(r.position.x - a.x, r.position.z - a.z).length()
 			var db := Vector2(r.position.x - b.x, r.position.z - b.z).length()
 			if absf(da - db) < 0.08: _add(idx if _open_round(ly, c) <= _open_round(ly, nb) else j)
 			elif da < db: _add(idx)
 			else: _add(j)
 			break
+
+var by_what := {}               # (--life496-log) collider path start -> cells
+func _note(col: Object) -> void:
+	if not log_on: return
+	var k := str((col as Node).get_path()).get_slice("/", 3) + "/" + str((col as Node).get_path()).get_slice("/", 4)
+	by_what[k] = int(by_what.get(k, 0)) + 1
 
 static func _solid(col: Object) -> bool:
 	return col != null and col is StaticBody3D and col != Game.player
@@ -177,11 +195,16 @@ func _simple(ly: Dictionary, c: Vector2i) -> bool:
 	if runs == 0: runs = 1                                    # (all four sides joined round)
 	return runs == 1
 
-func _apply(ly: Dictionary) -> void:
+var ai := 0                     # where _apply is in this layer's candidates
+func _apply(ly: Dictionary, until: int) -> bool:
 	var gs: Array = ly.astar if ly.astar is Array else [ly.astar]
 	var w: int = ly.w
 	var out: PackedInt32Array = blocked[li]
-	for idx in cand:
+	while ai < cand.size():
+		if Time.get_ticks_usec() > until:
+			blocked[li] = out
+			return false
+		var idx: int = cand[ai]; ai += 1
 		if ly.walk[idx] == 0: continue
 		var c := Vector2i(idx % w, idx / w)
 		if not _simple(ly, c): stats.kept += 1; continue
@@ -191,6 +214,46 @@ func _apply(ly: Dictionary) -> void:
 		out.append(idx)
 		stats.blocked += 1
 	blocked[li] = out
+	return true
+
+## clip231's grid pass (sliced over minutes on a slow machine) rebuilds a layer's path grid from a copy of the walk grid
+## it took before the blocks here: when a layer's grid object changes, the blocks go back in (walk 0, solid) and
+## walkers through them plan again
+var _grids: Array = []          # per layer: the path grid (AStarGrid2D or the phone's Array of them) the blocks are in
+var _keep_t := 0.0
+var reapplied := 0
+var _c231_seen := false
+var lost := 0                   # (log) blocks found undone when clip231's pass ended
+func _keep() -> void:
+	var all := false
+	if not _c231_seen:
+		var c: Node = Game.level.get_node_or_null("Clip231") if Game.level else null
+		if c == null or int(c.get("stage")) == 4: _c231_seen = true; all = true      # (its pass is over: check every layer once)
+	var changed := false
+	for k in crowd.layers.size():
+		var ly: Dictionary = crowd.layers[k]
+		if ly.astar == null: continue
+		if not all and is_same(ly.astar, _grids[k]): continue
+		_grids[k] = ly.astar
+		var bl: PackedInt32Array = blocked[k]
+		if bl.is_empty(): continue
+		var gs: Array = ly.astar if ly.astar is Array else [ly.astar]
+		var w: int = ly.w
+		var n0 := 0
+		for idx in bl:
+			var c := Vector2i(idx % w, idx / w)
+			var undone: bool = ly.walk[idx] != 0
+			ly.walk[idx] = 0
+			for g in gs:
+				if g is AStarGrid2D and (g as AStarGrid2D).is_in_boundsv(c):
+					if not (g as AStarGrid2D).is_point_solid(c): undone = true
+					(g as AStarGrid2D).set_point_solid(c, true)
+			if undone: n0 += 1
+		lost += n0
+		if n0 > 0: reapplied += 1; changed = true
+	if changed:
+		_people((crowd as Node3D).get_world_3d().direct_space_state)
+	if (changed or all) and log_on: print("[life496] blocks checked after a grid rebuild at %.1f s: %d found undone and put back (%d layer grids)" % [t, lost, reapplied])
 
 ## people in a newly blocked cell step out on their own side; walkers through one plan again
 func _people(space: PhysicsDirectSpaceState3D) -> void:
@@ -263,3 +326,27 @@ func _retire_spots() -> void:
 			s.rest_until = INF; stats.spots += 1
 	_spot_n = sp.size()
 	if log_on and stage == 4: print("[life496] use371 spots on blocked cells retired: %d of %d" % [stats.spots, _spot_n])
+
+var _done_t := 0.0
+var _w_t := 0.0
+var _w_seen := 0
+## (--life496-log, 2 min after the pass) walkers with a path point on a blocked cell
+func _watch(dt: float) -> void:
+	_w_t -= dt
+	if _w_t > 0.0: return
+	_w_t = 1.0
+	for p in crowd.people:
+		if p.state != "walk" or p.want_path: continue
+		var ly: Dictionary = crowd.layers[p.layer]
+		var pts: PackedVector3Array = p.get("path", PackedVector3Array())
+		for k in range(int(p.pi), pts.size()):
+			var c: Vector2i = crowd._cell(ly, pts[k])
+			if crowd._walk_at(ly, c) != 0: continue
+			if _w_seen < 40:
+				_w_seen += 1
+				var keys := []
+				for kk in p.keys():
+					var ks := String(kk)
+					if ks.begins_with("u371") or ks.begins_with("l495") or ks.begins_with("c145") or ks == "sl" or ks.begins_with("d364"): keys.append(ks)
+				print("[life496] t=%.1f walker path point %d/%d on a closed cell %s (ours %s) pos %s role %s dest %s keys %s" % [t, k, pts.size(), c, _was_blocked(p.layer, c), (p.pos as Vector3).snapped(Vector3.ONE * 0.1), p.role, p.get("dest"), keys])
+			break
