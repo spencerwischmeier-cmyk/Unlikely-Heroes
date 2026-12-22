@@ -5,7 +5,7 @@ extends Node
 ##   lines   washing strung from house to house over the lanes between them, just under the eaves,
 ##           or to a pole on the rim on the side the islands see
 ##   vents   turbine vents on the pitched roofs' ridges, turning faster as a gust passes
-##   flags   plain two-colour flags on the towers' spires and on some ridges: they hang in a lull and stand out in a gust
+##   flags   plain two-colour flags on the taller towers' spires and on some ridges: they hang in a lull and stand out in a gust
 ## Everything moves in the shader on wind225's gust band, so a gust is seen to cross a district and then the next one. One
 ## MultiMesh a kind, one shader, no shadows, colliders or lights, and nothing runs in script once it is built. Seeded (691).
 ## `--no-w691` = off; `--no-w691-<lines|vents|flags>`; `--w691-log` = census.
@@ -16,7 +16,7 @@ const Kit := preload("res://scripts/level/w691/w691_kit.gd")
 const MID := Vector3(25, 0, -5)      # the middle of the islands (docks/sky.gd frame)
 const SPIRE := Vector3(0.1865, 0.873, 0.2145)      # sky_tower.glb: a point on its spire, in the model's own space
 const WASH := [Color(0.96, 0.94, 0.88), Color(0.36, 0.58, 0.82), Color(0.92, 0.42, 0.34), Color(0.97, 0.8, 0.32), Color(0.5, 0.76, 0.6), Color(0.9, 0.6, 0.72)]
-const FLAGS := [[Color(0.93, 0.36, 0.26), Color(0.97, 0.92, 0.82)], [Color(0.98, 0.76, 0.24), Color(0.2, 0.42, 0.58)], [Color(0.22, 0.62, 0.62), Color(0.97, 0.92, 0.82)], [Color(0.94, 0.52, 0.2), Color(0.3, 0.3, 0.5)]]
+const FLAGS := [[Color(0.93, 0.36, 0.26), Color(0.18, 0.44, 0.5)], [Color(0.98, 0.76, 0.24), Color(0.5, 0.26, 0.42)], [Color(0.22, 0.62, 0.62), Color(0.97, 0.88, 0.7)], [Color(0.94, 0.52, 0.2), Color(0.3, 0.3, 0.5)]]      # no country flies these
 
 var L
 var log_on := OS.get_cmdline_user_args().has("--w691-log")
@@ -65,7 +65,8 @@ func _build() -> void:
 		var cols: Array = FLAGS[i % FLAGS.size()]      # a district flies its own colours
 		_roofs(hs, vents, flags, cols, rng)
 		if part("flags"):
-			for t in range(0, ts.size(), 2): _spire(ts[t], flags, cols, rng)
+			ts.sort_custom(func(a, b): return _tower_box(a)[4] > _tower_box(b)[4])      # the taller half, which stand out against the sky
+			for t in (ts.size() + 1) / 2: _spire(ts[t], flags, cols, rng)
 	stats.districts = decks.size(); stats.bays = bays.size(); stats.vents = vents.size(); stats.flags = flags.size()
 	_host = Node3D.new(); _host.name = "W691"
 	_mm(Kit.bay, bays, "W691Lines"); _mm(Kit.vent, vents, "W691Vents"); _mm(Kit.flag, flags, "W691Flags")
