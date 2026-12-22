@@ -115,9 +115,11 @@ func _on_unlocked(id: String) -> void:
 
 func _on_zone_cleared(id: String) -> void:
 	if not on("fund_fireworks") or id == "yard": return
-	var s: Node = Game.story
-	if s == null: return
-	for z in s.get("zones"):
+	# health496: the zone list is the level's (Story.zones is the same array once the story starts; under --no-bots the
+	# story never starts, and --fund-test then saw no zones at all and failed "a cleared zone gets rockets")
+	var zs: Array = Game.story.get("zones") if Game.story != null else []
+	if zs.is_empty() and Game.level != null and Game.level.get("zones") is Array: zs = Game.level.zones
+	for z in zs:
 		if z.get("id", "") == id and z.get("kind", "") != "reach": _show(3, 1.5); return
 
 # ---------------------------------------------------------------- fireworks
@@ -289,6 +291,10 @@ func _test() -> void:
 	_on_zone_cleared("yard_row")
 	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 4.0): return
 	check.call(rockets_fired > before, "a cleared zone gets rockets")
+	before = rockets_fired
+	_on_zone_cleared("mast_climb"); _on_zone_cleared("yard")     # a reach zone, and the boss (it has its own finale)
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 3.0): return
+	check.call(rockets_fired == before and _show_pending == 0, "no rockets for a reach zone or the boss zone")
 	var hb: int = Game.combat.hull_bonus if Game.combat else 0
 	check.call(hb == 0 and Game.combat.magnet == 1.0, "no effect on combat")
 	var fails := lines.filter(func(l): return l.begins_with("FAIL")).size()

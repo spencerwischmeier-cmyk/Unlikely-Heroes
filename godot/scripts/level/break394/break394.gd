@@ -239,8 +239,8 @@ func _regrow(pp: Vector3, dt: float) -> void:
 		var b: Dictionary = broken[i]
 		b.t += dt
 		var it: Dictionary = b.it
-		var R: Node = b.R
-		if not is_instance_valid(R) or not is_instance_valid(it.node):
+		var R: Node = b.R if is_instance_valid(b.R) else null
+		if R == null or not is_instance_valid(it.node):
 			broken.remove_at(i); i -= 1; continue
 		var h: Vector3 = it.home
 		if b.t > RESPAWN and Vector2(h.x - pp.x, h.z - pp.z).length() > FAR and not R274.seen(h) and not R274.seen(h + Vector3(0, 0.3, 0)):
