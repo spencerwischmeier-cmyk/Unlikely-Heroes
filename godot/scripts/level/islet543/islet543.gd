@@ -9,6 +9,8 @@ extends RefCounted
 
 const Device := preload("res://scripts/device.gd")
 
+const O629 := preload("res://scripts/level/o629/o629.gd")
+
 const CODE := """
 shader_type spatial;
 render_mode cull_disabled;
@@ -108,7 +110,7 @@ static func on() -> bool:
 ## model: a placed models/docks/island.glb
 static func dress(model: Node) -> void:
 	if model == null or not on(): return
-	if _sh == null: _sh = Shader.new(); _sh.code = CODE
+	if _sh == null: _sh = Shader.new(); _sh.code = O629.rock(CODE)
 	var list := model.find_children("*", "MeshInstance3D", true, false)
 	if model is MeshInstance3D: list.append(model)
 	for mi: MeshInstance3D in list:
