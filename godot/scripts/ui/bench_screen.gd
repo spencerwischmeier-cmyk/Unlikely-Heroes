@@ -213,6 +213,7 @@ func _refund() -> int:
 func _key(action: String) -> String:
 	var dev := HintDev.device()
 	if dev == "pad": return HintDev.pick({ pad = "{%s}" % P496.key(action) }, dev)
+	if dev == "kb" and P496.P497.bench_key(action) != "": return P496.P497.bench_key(action)   # pad497: the key as bound
 	return { "melee": "F" if dev == "kb" else "MELEE", "fire": "CLICK" if dev == "kb" else "FIRE" }.get(action, action.to_upper())
 
 func _wname() -> String:

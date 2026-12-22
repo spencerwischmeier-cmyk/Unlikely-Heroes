@@ -15,6 +15,7 @@ extends Node
 ##           shows the d-pad picture (it said "DPAD_LEFT   SWING").
 const Device := preload("res://scripts/device.gd")
 const Pad := preload("res://scripts/pad.gd")
+const P497 := preload("res://scripts/level/pad497/pad497.gd")     # keyboard and mouse
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-pad496") and Device.tier() == "pc"
 
 # ---------------------------------------------------------------- shop and bench buttons
@@ -26,12 +27,12 @@ static func _hit(a: String) -> bool:
 
 ## leave the shop / bench (`old` = the rule for keys, mouse and touch)
 static func back(old: bool) -> bool:
-	if not _on_pad(): return old
+	if not _on_pad(): return P497.back(old) if ON else old
 	return _hit("pause") or _hit("ui_cancel") or (_hit("interact") and not _hit("ui_accept"))
 
 ## buy the focused thing
 static func buy(old: bool) -> bool:
-	if not _on_pad(): return old
+	if not _on_pad(): return P497.buy(old) if ON else old
 	return (_hit("ui_accept") or (_hit("fire") and Pad.code("fire") != Pad.code(tool_row()))) and not _hit("ui_cancel")
 
 ## the row whose button re-tools: MELEE, or whatever sits on Square while MELEE is on Cross or Circle
@@ -41,7 +42,8 @@ static func tool_row() -> String:
 	return "melee"
 
 static func tool(old: bool) -> bool:
-	return _hit(tool_row()) if _on_pad() and tool_row() != "melee" else old
+	if not _on_pad(): return P497.tool(old) if ON else old
+	return _hit(tool_row()) if tool_row() != "melee" else old
 
 ## the button to name for a bench action
 static func key(action: String) -> String:
@@ -116,33 +118,40 @@ func _picked(kinds_ammo: bool) -> void:
 const WORDS := { "CROSS": "A", "CIRCLE": "B", "SQUARE": "X", "TRIANGLE": "Y", "D-PAD UP": "UP", "D-PAD DOWN": "DOWN", "D-PAD LEFT": "LEFT", "D-PAD RIGHT": "RIGHT",
 	"L1": "L1", "R1": "R1", "L2": "L2", "R2": "R2", "L3": "L3", "R3": "R3" }
 const COL := { "A": Color(0.55, 0.7, 1.0), "B": Color(1.0, 0.42, 0.45), "X": Color(1.0, 0.55, 0.85), "Y": Color(0.35, 0.9, 0.75) }
-static var live := false                 # a PlayStation pad is in hand (set once a frame)
+static var live := false                 # a PlayStation pad, or the keyboard, is in hand (set once a frame)
+static var keys := false                 # ... the keyboard
 static var _re: RegEx = null
-static var _paras := {}                  # "size|width|font|text" -> TextParagraph or null (no button in it)
+static var _paras := {}                  # (emptied when the device or the bindings change) "size|width|font|text" -> TextParagraph or null (no button in it)
 
 static func _para(f: Font, s: String, size: int, width := -1.0) -> TextParagraph:
-	if not live or s.length() < 4: return null        # (a bare "L1" is a keycap's own label)
+	if not live or s.length() < (6 if keys else 4): return null        # (a bare "L1" is a keycap's own label)
 	var k := "%d|%d|%d|%s" % [size, int(width), f.get_instance_id(), s]
 	if _paras.has(k): return _paras[k]
 	if _paras.size() > 256: _paras.clear()
 	if _re == null: _re = RegEx.create_from_string("\\b(CROSS|CIRCLE|SQUARE|TRIANGLE|D-PAD (?:UP|DOWN|LEFT|RIGHT)|[LR][123])\\b")
-	var hits := _re.search_all(s)
+	var hits := []             # [start, end, picture]
+	if keys: hits = P497.spans(s).map(func(h): return [h[0], h[1], "K:" + h[2]])
+	else: hits = _re.search_all(s).map(func(h): return [h.get_start(), h.get_end(), WORDS[h.get_string()]])
 	var tp: TextParagraph = null
 	if not hits.is_empty():
 		tp = TextParagraph.new()
 		tp.width = width
 		var at := 0
 		for i in hits.size():
-			var h := hits[i]
-			if h.get_start() > at: tp.add_string(s.substr(at, h.get_start() - at), f, size)
-			var g: String = WORDS[h.get_string()]
+			var h: Array = hits[i]
+			if h[0] > at: tp.add_string(s.substr(at, h[0] - at), f, size)
+			var g: String = h[2]
 			tp.add_object([i, g], Vector2(_gw(g, size), size), INLINE_ALIGNMENT_CENTER, 1)
-			at = h.get_end()
+			at = h[1]
 		if at < s.length(): tp.add_string(s.substr(at), f, size)
 	_paras[k] = tp
 	return tp
 
+static func _cap_w(g: String, h: float) -> float:
+	return maxf(h * 1.05, load("res://scripts/ui/hud_draw.gd").head_font().get_string_size(g, HORIZONTAL_ALIGNMENT_LEFT, -1, maxi(8, int(h * 0.68))).x + h * 0.42)
+
 static func _gw(g: String, size: int) -> float:
+	if g.begins_with("K:"): return _cap_w(g.substr(2), size * 1.22) + size * 0.08
 	return size * (1.7 if g.length() == 2 and g != "UP" else 1.35)
 
 ## does this text show a button picture now?
@@ -183,9 +192,12 @@ static func _glyph(ci: CanvasItem, c: Vector2, g: String, h: float, a: float) ->
 	var ink := Color(HD.INK, a)
 	var dark := Color(0.12, 0.14, 0.2, a)
 	var r := h * 0.5
-	if g.length() == 2 and g != "UP":
+	var kb := g.begins_with("K:")
+	if kb or (g.length() == 2 and g != "UP"):
+		if kb: g = g.substr(2)
 		var f: Font = HD.head_font()
-		var box := Rect2(c - Vector2(h * 0.62, r * 0.92), Vector2(h * 1.24, h * 0.92))
+		var bw := _cap_w(g, h) if kb else h * 1.24
+		var box := Rect2(c - Vector2(bw * 0.5, r * 0.92), Vector2(bw, h * 0.92))
 		ci.draw_colored_polygon(HD.rrect(box, h * 0.24), ink)
 		ci.draw_colored_polygon(HD.rrect(box.grow(-h * 0.06), h * 0.2), Color(0.96, 0.97, 1.0, a))
 		var fs := maxi(8, int(h * 0.68))
@@ -213,6 +225,10 @@ static func _glyph(ci: CanvasItem, c: Vector2, g: String, h: float, a: float) ->
 	for d in arms:
 		ci.draw_rect(Rect2(c + arms[d] * b * 1.9 - Vector2(b, b), Vector2(b, b) * 2.0), Color(1.0, 0.85, 0.35, a) if d == g else grey, true)
 
+## a small keycap for a corner (hud.gd weapon strip)
+static func small_cap(ci: CanvasItem, c: Vector2, g: String, a: float) -> void:
+	_glyph(ci, c, "K:" + g, 16.0, a)
+
 ## hud.gd's prompt: how long its button name may be, and how wide its keycap is
 static func prompt_len(pad: bool) -> int:
 	return 11 if ON and pad else 6
@@ -238,7 +254,10 @@ func _ready() -> void:
 
 func _process(_d: float) -> void:
 	var dt := minf(get_process_delta_time() / maxf(Engine.time_scale, 0.01), 0.05)
-	live = Pad.using and Pad.ps()
+	var was := [live, keys]
+	keys = P497.ON and not Pad.using
+	live = keys or (Pad.using and Pad.ps())
+	if P497.changed() or was != [live, keys]: _paras.clear()
 	if M == null or not is_instance_valid(M): M = get_tree().root.find_child("Menus", true, false)
 	if G == null or not is_instance_valid(G): G = get_tree().root.find_child("Gizmart", true, false)
 	var c = Game.combat

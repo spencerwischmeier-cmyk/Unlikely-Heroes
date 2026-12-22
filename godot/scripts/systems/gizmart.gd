@@ -591,7 +591,7 @@ func _draw_panel() -> void:
 	var pad: bool = Game.player != null and Game.player.get("using_pad") == true
 	var hx := 34.0
 	var hy := r.size.y - 26.0
-	var hints := [["L", "CHOOSE"], ["A", "BUY"], ["B", "LEAVE"]] if pad else [["W/S", "CHOOSE"], ["SPACE", "BUY"], [preload("res://scripts/pc_settings.gd").label("interact", "E"), "LEAVE"]]   # menus206: the USE key as bound
+	var hints := [["L", "CHOOSE"], ["A", "BUY"], ["B", "LEAVE"]] if pad else [[P496.P497.choose_key("W/S"), "CHOOSE"], ["SPACE", "BUY"], [P496.P497.leave_key(preload("res://scripts/pc_settings.gd").label("interact", "E")), "LEAVE"]]   # menus206: the USE key as bound
 	if Device.touch() and not pad: hints = [["TAP", "CHOOSE"], ["TAP AGAIN", "BUY"]] + ([["DRAG", "SCROLL"]] if rows.size() > MAX_ROWS else []) + [["BACK", "LEAVE"]]
 	for h in hints:
 		var key: String = h[0]

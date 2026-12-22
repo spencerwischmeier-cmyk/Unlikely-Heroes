@@ -1531,7 +1531,9 @@ func _draw_wstrip() -> void:
 			var k := c + Vector2(-16, 13)
 			ci.draw_circle(k, 9, Color(HD.INK, a), true, -1, true)
 			ci.draw_circle(k, 7, Color(0.9, 0.93, 1.0, a) if cur else Color(0.55, 0.6, 0.7, a), true, -1, true)
-			HD.text(ci, head, k + Vector2(0, 5), str(i + 1), 13, Color(0.08, 0.1, 0.18), 1, 0, a)
+			var gk := P496.P497.gun_key(i)        # pad497: the key as bound
+			if gk.length() > 1: P496.small_cap(ci, k, gk, a)
+			else: HD.text(ci, head, k + Vector2(0, 5), gk, 13, Color(0.08, 0.1, 0.18), 1, 0, a)
 	if pad:
 		if preload("res://scripts/pad.gd").old(): HD.text(ci, head, Vector2(x - 40, 30), "LB", 16, Color(0.85, 0.9, 1), 1, 5, a)
 		else: HD.keycap(ci, Vector2(x - 40, 24), preload("res://scripts/pad.gd").btn("weapon_wheel"), true, a)   # pad48: wheel button glyph
