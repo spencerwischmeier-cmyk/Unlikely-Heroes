@@ -67,6 +67,7 @@ func _ready() -> void:
 	unroll = Device.phone() and not args.has("--no-phone-trim2") and not args.has("--no-batch-mm")
 	if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+	var r512 := preload("res://scripts/level/round512/round512.gd"); r512.run(Game.level, self)   # round512: round things get enough sides (PC), a slice a frame
 	var t0 := Time.get_ticks_msec()
 	var referenced := _referenced_nodes()
 	refs = referenced
@@ -78,6 +79,8 @@ func _ready() -> void:
 	while c254 != null and is_instance_valid(c254) and not c254.done:
 		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	cands = cands.filter(func(c): return not is_instance_valid(c[0]) or not (c[0] as Object).has_meta("cam254"))
+	while r512.busy:   # (before their triangles are merged)
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	await _merge()
 	if not is_inside_tree(): return
 	if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
