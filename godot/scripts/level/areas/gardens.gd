@@ -274,6 +274,7 @@ static func _sky_tree(L: Node3D, K, life) -> void:
 		K.cyl_collider(pad, 1.6, 0.5)
 		var top: Node3D = K.cylm(p + Vector3(0, 0.005, 0), 1.6, 1.6, 0.02, M.leaf(Color(0.4, 0.66, 0.32)), 14)
 		top.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for d in [pad, top]: preload("res://scripts/level/string539/string539.gd").disc(d)
 		# branch from the trunk under the pad
 		var from := T + Vector3(0, p.y - 1.6, 0)
 		var to := p - Vector3(0, 0.55, 0)
@@ -286,6 +287,7 @@ static func _sky_tree(L: Node3D, K, life) -> void:
 			K.add_inst("leaf", K.blob_mesh, K.foliage_mat, K.xf_at(p + Vector3(cos(a) * 1.55, -0.5, sin(a) * 1.55), Vector3(0.55, 0.35, 0.55)), Color(0.34, 0.66, 0.32))
 		var pod := MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = 0.22; sm.height = 0.5; pod.mesh = sm
 		pod.material_override = M.glow(Color(0.6, 1.0, 0.5), 3.0); pod.position = p + Vector3(0.6, -1.3, 0.4); K.root.add_child(pod)
+		preload("res://scripts/level/string539/string539.gd").pod(pod, M.leaf(Color(0.24, 0.5, 0.22)))
 		life.add_bobber(pod, 0.12, 1.5)
 		life.add_sprocket(p + Vector3(0, 1.0, 0))
 		for k in 4:
