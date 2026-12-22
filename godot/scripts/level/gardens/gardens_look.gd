@@ -580,6 +580,7 @@ static func _air(L: Node3D) -> void:
 	var ash := StandardMaterial3D.new()
 	ash.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; ash.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	ash.vertex_color_use_as_albedo = true; ash.albedo_texture = Chaos._soft_tex(); ash.roughness = 1.0
+	preload("res://scripts/level/true583/true583.gd").std(ash)
 	var pa := GPUParticles3D.new()
 	pa.amount = 220; pa.lifetime = 12.0; pa.preprocess = 12.0
 	var pam := ParticleProcessMaterial.new()

@@ -266,6 +266,7 @@ func smoke(pos: Vector3, size := 1.0, dark := true) -> void:
 		if not _smoke_mats.has(hk):
 			var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/smoke_particle.gdshader")
 			sm.set_shader_parameter("ember", 1.2 if dark else 0.0)
+			sm.set_shader_parameter("true583", dark and preload("res://scripts/level/true583/true583.gd").ON)
 			if ON529: sm.set_shader_parameter("compat_depth", true)
 			_smoke_mats[hk] = sm
 		q.material = _smoke_mats[hk]

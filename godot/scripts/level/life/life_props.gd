@@ -14,6 +14,7 @@ static func mat() -> StandardMaterial3D:
 		_mat = StandardMaterial3D.new()
 		_mat.vertex_color_use_as_albedo = true
 		_mat.roughness = 0.78
+		preload("res://scripts/level/true583/true583.gd").std(_mat)
 		_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	return _mat
 

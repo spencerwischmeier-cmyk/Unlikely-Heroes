@@ -218,6 +218,7 @@ void fragment() {
 }
 """
 	var m := ShaderMaterial.new(); m.shader = sh; m.set_shader_parameter("amp", amp)
+	sh.code = preload("res://scripts/level/true583/true583.gd").cloth(sh.code)      # the colours as written, on PC too
 	return m
 
 ## a see-through column of rising air: bright streaks scrolling up, fading out at the top and bottom

@@ -11,6 +11,7 @@ uniform sampler2D depth_texture : hint_depth_texture, filter_linear_mipmap;
 varying vec4 pc;
 varying float age;
 varying float seed;
+uniform bool true583 = false;      // the dark smoke as dark as it is written, on PC too (scripts/level/true583)
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p) {
@@ -44,7 +45,7 @@ void fragment() {
 #endif
 	vec4 vp = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, d, 1.0); vp.xyz /= vp.w;
 	float soft = clamp((VERTEX.z - vp.z) / 1.2, 0.0, 1.0);
-	ALBEDO = pc.rgb * (0.75 + 0.5 * n);
+	ALBEDO = (true583 && !OUTPUT_IS_SRGB ? mix(pow((pc.rgb + vec3(0.055)) / 1.055, vec3(2.4)), pc.rgb / 12.92, lessThan(pc.rgb, vec3(0.04045))) : pc.rgb) * (0.75 + 0.5 * n);
 	ALPHA = clamp(a * pc.a * soft * (0.7 + 0.6 * n), 0.0, 1.0);
 	BACKLIGHT = vec3(0.35, 0.3, 0.26);
 	EMISSION = ember_col * ember * pow(clamp(1.0 - age * 3.0, 0.0, 1.0), 2.0) * a;
