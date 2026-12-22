@@ -9,6 +9,7 @@ extends Node3D
 
 const DIR := "res://models/chaos/"
 const M := preload("res://scripts/mats.gd")
+const W515 := preload("res://scripts/level/bags514/wreck515.gd")
 const B514 := preload("res://scripts/level/bags514/bags514.gd")
 
 static var _meshes := {}         # glb name -> ArrayMesh (all parts merged, one surface per material)
@@ -45,6 +46,7 @@ static func mesh_of(name_: String) -> ArrayMesh:
 	var root: Node3D = (load(path) as PackedScene).instantiate()
 	var by_mat := {}   # Material -> SurfaceTool
 	var order: Array = []
+	W515.dress(root, name_)   # wreck515: finished parts on PC
 	_collect(root, Transform3D.IDENTITY, by_mat, order)
 	var am := ArrayMesh.new()
 	for m in order:
