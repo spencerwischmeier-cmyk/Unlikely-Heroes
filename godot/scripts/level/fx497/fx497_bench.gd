@@ -2,7 +2,7 @@ extends "res://scripts/level/fx496/fx496_bench.gd"
 ## fx497 range bench (dev): the fx496 set seen from 20-40 m, every frame drawn (TAA needs its history). The window is a
 ## crop of a 1080p game frame: 640x360 at a 20.9 degree lens has the same pixels to a metre as 1920x1080 at the game's 58.
 ##   ... --resolution 640x360 --fixed-fps 60 res://scripts/level/fx497/fx497_bench.tscn -- --fx497-out=/tmp/fx/a
-##   [--fx497-dist=20,30,40] [--fx497-kinds=hit,surf,wrench,roller,crate,puff] [--fx497-frames=40] [--fx497-ref] [--no-fx497]
+##   [--fx497-dist=20,30,40] [--fx497-kinds=hit,surf,wrench,roller,crate,puff] [--fx497-frames=40] [--fx497-ref] [--fx497-pan=0.25] [--no-fx497]
 ## `--fx497-ref`: no TAA, drawn at twice the size and averaged down: what the frame should look like. frames go in one strip.
 ## `--fx497-stack` (headless): three fights at once for 12 s, counts what is alive, on and off in turn.
 const RANGE_KINDS := "hit,surf,wrench,roller,crate,puff"
@@ -16,6 +16,7 @@ func _run() -> void:
 	var out := _arg("--fx497-out", "/tmp/fx/a")
 	var ref := OS.get_cmdline_user_args().has("--fx497-ref")
 	var n := int(_arg("--fx497-frames", "40"))
+	var pan := float(_arg("--fx497-pan", "0"))     # degrees a frame
 	var vp := get_viewport()
 	vp.use_taa = not ref; vp.msaa_3d = Viewport.MSAA_DISABLED
 	if ref: vp.scaling_3d_scale = 2.0
@@ -25,6 +26,7 @@ func _run() -> void:
 		cam.global_position = Vector3(1.5, 3.2, float(d)); cam.look_at(Vector3(0, 1.3, 0))
 		for kind in _arg("--fx497-kinds", RANGE_KINDS).split(","):
 			vp.disable_3d = false
+			cam.look_at(Vector3(0, 1.3, 0)); cam.rotate_y(deg_to_rad(-pan * 6.0))
 			for i in (2 if ref else 12): await get_tree().process_frame     # the history settles on the empty set
 			seed(7)
 			await get_tree().physics_frame
@@ -34,6 +36,7 @@ func _run() -> void:
 				await RenderingServer.frame_post_draw
 				var im := vp.get_texture().get_image(); im.convert(Image.FORMAT_RGB8)
 				strip.blit_rect(im, Rect2i(0, 0, 640, 360), Vector2i(0, 360 * f))
+				if pan != 0.0: cam.rotate_y(deg_to_rad(pan))
 				await get_tree().process_frame
 			strip.save_png("%s_%s_%s.png" % [out, kind, d])
 			vp.disable_3d = true
