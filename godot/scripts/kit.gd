@@ -26,6 +26,7 @@ class_name Kit
 ##   turbine_switch "lever" (rotate about x) / "status_light", gantry "trolley".
 ## pipe_corner ends: (0.3, 0.3, -0.3) facing -Z and (-0.3, 0.3, 0.3) facing -X; pipe_straight runs along Z, 2 m.
 
+const Heap518 := preload("res://scripts/level/heap518/heap518.gd")
 const M := preload("res://scripts/mats.gd")
 
 const SIZES := {
@@ -92,6 +93,7 @@ static func place(parent: Node, prop: String, pos: Vector3, rot_y := 0.0, scale 
 		root.add_child(model)
 		if prop == "barrel" and not OS.get_cmdline_user_args().has("--no-ground321"): model.position.y = -0.025   # ground321: the mesh starts 2.5 cm up
 		_decorate(root, model)
+		Heap518.dress(prop, model)   # heap518: junk piles made of scrap (PC)
 	else:
 		var bm := BoxMesh.new(); bm.size = size
 		var mi := MeshInstance3D.new(); mi.mesh = bm; mi.position.y = size.y / 2
