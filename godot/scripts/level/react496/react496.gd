@@ -17,6 +17,7 @@ extends Node
 ## Existing sounds and effects only. No colliders, lights or instance uniforms; no cover, route, reward or damage changes.
 ## `--no-react496-pipes|vents|shutters|bin|bell|beads|birds` = off one by one; `--react496-log`; `--react496-test`;
 ## `--react496-cost`; `--react496-shots=<prefix>`.
+const D506 := preload("res://scripts/level/draw506/draw506.gd")   # its put() moves an instance and its shadow
 const Device := preload("res://scripts/device.gd")
 const AE := preload("res://scripts/systems/ambient_emitters.gd")
 const REC := preload("res://scripts/level/react496/react496_rec.gd")
@@ -352,20 +353,20 @@ func _pose(e: Dictionary, dt: float) -> bool:
 			var o: Vector3 = e.hinge
 			var R := Transform3D(Basis(Vector3.UP, a * float(e.sgn)), Vector3.ZERO)
 			R.origin = o - R.basis * o
-			for p in e.ps: (p[0] as MultiMesh).set_instance_transform(p[1], R * (p[2] as Transform3D))
+			for p in e.ps: D506.put(p[0], p[1], R * (p[2] as Transform3D))
 		"bin":
 			if t > 1.0: return _rest(e)
 			var up := 4.0 * 0.32 * amp * (t / 0.42) * (1.0 - t / 0.42) if t < 0.42 else 0.05 * amp * absf(sin((t - 0.42) * 16.0)) * exp(-(t - 0.42) * 7.0)
 			var tilt := amp * 0.45 * (sin(PI * t / 0.42) if t < 0.42 else 0.12 * sin((t - 0.42) * 32.0) * exp(-(t - 0.42) * 7.0))
 			for p in e.ps:
 				var x: Transform3D = p[2]
-				(p[0] as MultiMesh).set_instance_transform(p[1], Transform3D(Basis(Vector3(0.8, 0, 0.6), tilt) * x.basis, x.origin + Vector3(0, up, 0)))
+				D506.put(p[0], p[1], Transform3D(Basis(Vector3(0.8, 0, 0.6), tilt) * x.basis, x.origin + Vector3(0, up, 0)))
 		"valve", "gauge":
 			if t > 2.6: return _rest(e)
 			var o: Vector3 = e.c if e.has("c") else (e.ps[0][2] as Transform3D).origin
 			var a := amp * (9.0 * (1.0 - exp(-t * 1.6)) if e.kind == "valve" else -0.9 * exp(-t * 2.6) * sin(t * 19.0))
 			var R := Transform3D(Basis(e.n, a), Vector3.ZERO); R.origin = o - R.basis * o
-			for p in e.ps: (p[0] as MultiMesh).set_instance_transform(p[1], R * (p[2] as Transform3D))
+			for p in e.ps: D506.put(p[0], p[1], R * (p[2] as Transform3D))
 		"bay":
 			if t > 0.9 or not is_instance_valid(e.node): return _rest(e)
 			var k := amp * exp(-t * 4.5) * 0.022
@@ -376,10 +377,10 @@ func _pose(e: Dictionary, dt: float) -> bool:
 	return true
 
 func _shift(p: Array, d: Vector3) -> void:
-	(p[0] as MultiMesh).set_instance_transform(p[1], (p[2] as Transform3D).translated(d))
+	D506.put(p[0], p[1], (p[2] as Transform3D).translated(d))
 
 func _rest(e: Dictionary) -> bool:
-	for p in e.ps: (p[0] as MultiMesh).set_instance_transform(p[1], p[2])
+	for p in e.ps: D506.put(p[0], p[1], p[2])
 	for k in e.get("kids", []): if is_instance_valid(k[0]): (k[0] as Node3D).position = k[1]
 	return false
 

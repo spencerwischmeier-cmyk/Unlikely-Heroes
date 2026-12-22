@@ -17,6 +17,7 @@ extends Node
 ## takes a piece Vesk is standing on (`_process` here puts it back). PC and web only (phones batch harder).
 ## Flags: --no-cam254, --cam254-log (what it did), --cam254-scan (prints every candidate and why, then quits).
 const P501 := preload("res://scripts/level/perf501/perf501.gd")
+const D506 := preload("res://scripts/level/draw506/draw506.gd")   # its put() moves an instance and its shadow
 const Device := preload("res://scripts/device.gd")
 const C92 := preload("res://scripts/level/cam92/cam92.gd")
 const S495 := preload("res://scripts/level/stuck495/stuck495.gd")   # stuck495: split-out triangles were lost
@@ -418,7 +419,7 @@ func _mirror(pl: Node3D) -> void:
 		for it in e.inst:
 			var mm := it[0] as MultiMesh
 			if want and not _dummy: it[2] = mm.get_instance_transform(it[1])     # (as it is now: put back exactly that)
-			mm.set_instance_transform(it[1], Transform3D(Basis.from_scale(Vector3(0.0001, 0.0001, 0.0001)), (it[2] as Transform3D).origin) if want else it[2])
+			D506.put(mm, it[1], Transform3D(Basis.from_scale(Vector3(0.0001, 0.0001, 0.0001)), (it[2] as Transform3D).origin) if want else it[2])
 
 static func _stood_on(b: AABB, f: Vector3) -> bool:
 	return f.y > b.end.y - 0.3 and f.y < b.end.y + 0.6 and f.x > b.position.x - 0.4 and f.x < b.end.x + 0.4 and f.z > b.position.z - 0.4 and f.z < b.end.z + 0.4
@@ -471,4 +472,4 @@ func _check() -> void:
 func _exit_tree() -> void:
 	for e in handles:     # (instances back as they were)
 		if e.hid:
-			for it in e.inst: (it[0] as MultiMesh).set_instance_transform(it[1], it[2])
+			for it in e.inst: D506.put(it[0], it[1], it[2])
