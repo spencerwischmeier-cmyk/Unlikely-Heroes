@@ -80,6 +80,7 @@ static func kit(path: String) -> Dictionary:
 			st.commit(am)
 			am.surface_set_material(am.get_surface_count() - 1, _mat(m))
 		preload("res://scripts/level/front502/front503.gd").kit(full, am, order.map(func(m): return m.resource_name))   # rooms behind the windows (PC)
+		preload("res://scripts/level/barge548/barge548.gd").kit(full, am, order.map(func(m): return m.resource_name))   # the balloon barge's plated hull (PC)
 		out.mesh = am
 		scn.free()
 	else:
