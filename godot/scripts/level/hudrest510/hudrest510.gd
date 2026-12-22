@@ -8,6 +8,7 @@ extends RefCounted
 ## meter (redrawn whole for its glow). Their still parts are kept, moved along where needed; the ring, arrow, glow and distance are redrawn.
 ## Resting layers are still redrawn every 15th frame, so nothing can stay out of date for longer than that.
 ## `--no-hudrest510`: the old way. `--hudrest510-log`: redraws per layer every 600 frames.
+const O610 := preload("res://scripts/level/o610/o610.gd")
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-hudrest510")
 static var LOG: bool = OS.get_cmdline_user_args().has("--hudrest510-log")
 static var _n := {}
@@ -100,4 +101,5 @@ static func pip(d) -> void:
 	var at: Rect2 = d.pip_rect()
 	tick(base, shaking, [d.pip_a, full, at])
 	tick(glow, full)
-	tick(top, shaking, [d.pip_a, full, at, d.ready_pop, d.use_pop, snappedf(d.charge, 0.5), d.key_name(), Game.player != null and Game.player.get("using_pad") == true])
+	var pad: bool = Game.player != null and Game.player.get("using_pad") == true
+	tick(top, shaking, [d.pip_a, full, at, d.ready_pop, d.use_pop, snappedf(d.charge, 0.5), O610.key_name(d, pad), pad])

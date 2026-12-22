@@ -330,7 +330,9 @@ func _pick_props(s: Dictionary) -> Array:
 func _poke(q: Array, c: Vector3) -> void:
 	var R: Node = q[0]; var it: Dictionary = q[1]; var kind: String = q[2]; var out: Vector3 = q[3]; var power: float = q[4]; var p: Vector3 = q[5]
 	if not is_instance_valid(R) or float(it.get("cd", 0.0)) > 0.0: return
-	if it.has("node") and it.node != null and not is_instance_valid(it.node): return
+	# f700: gone since it was picked (props211's one-time scan frees props stuck in walls, and the pokes come one a frame). A
+	# freed object counts as == null, so a `!= null and not valid` test lets it through
+	if kind in ["knock", "pot"] and not is_instance_valid(it.get("node")): return
 	match kind:
 		"knock":
 			if int(it.get("state", 0)) in [1, 3] or not (it.node as Node3D).visible or absf(p.y - c.y) > 1.6: return

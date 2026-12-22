@@ -38,7 +38,7 @@ static func prio(id: String) -> int:
 static func _cut_playing() -> bool:
 	if _cs == null or not is_instance_valid(_cs):
 		var tree := Engine.get_main_loop() as SceneTree
-		_cs = tree.root.find_child("Cutscenes", true, false) if tree else null
+		_cs = preload("res://scripts/level/spike531/spike531.gd").system(tree, "Cutscenes") if tree else null     # spike531
 	return _cs != null and "playing" in _cs and str(_cs.playing) != ""
 
 ## true: don't play this line now (a non-interrupt line during a cutscene)

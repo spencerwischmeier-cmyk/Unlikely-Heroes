@@ -55,4 +55,4 @@ func _start(p: CharacterBody3D) -> void:
 func _done() -> void:
 	_rel()
 	print("[hook81-test] done: %d/%d passed" % [results.count(true), results.size()])
-	get_tree().quit(); set_physics_process(false)
+	get_tree().quit(1 if results.has(false) else 0); set_physics_process(false)   # flake499: a FAIL sets the exit code

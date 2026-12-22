@@ -134,7 +134,7 @@ func _release_all() -> void:
 			u.hid = false
 
 func _tri(mesh: Mesh) -> TriangleMesh:
-	if not _tris.has(mesh): _tris[mesh] = mesh.generate_triangle_mesh()
+	if not _tris.has(mesh): _tris[mesh] = preload("res://scripts/level/spike500/spike500.gd").tri(mesh)     # spike500: made ahead by a worker thread
 	return _tris[mesh]
 
 func _lens(cam: Camera3D) -> Vector3:
