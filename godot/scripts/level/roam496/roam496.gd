@@ -16,6 +16,7 @@ extends Node
 const HD := preload("res://scripts/ui/hud_draw.gd")
 const Jobs := preload("res://scripts/systems/side_jobs.gd")
 const J251 := preload("res://scripts/level/jobs251/jobs251.gd")
+const A499 := preload("res://scripts/level/a11y499/a11y499.gd")   # a11y499: LARGE text at the off-screen pointer
 const A497_PATH := "res://scripts/level/a11y497/a11y497.gd"
 const GOLD := Color(1.0, 0.82, 0.3)
 const GREEN := Color(0.55, 1.0, 0.55)
@@ -400,4 +401,4 @@ func _chevron(vp: Vector2, body: Font) -> void:
 	over.draw_colored_polygon(tri, GOLD)
 	tri.append(tri[0])
 	over.draw_polyline(tri, HD.INK, 4.0, true)
-	HD.text(over, body, c - dir * 34 + Vector2(0, 6), "%d M" % int(round(_aim_d)), 16, Color.WHITE, 1, 5)
+	HD.text(over, body, c - dir * 34 + Vector2(0, 6), "%d M" % int(round(_aim_d)), A499.fs(16), Color.WHITE, 1, 5)
