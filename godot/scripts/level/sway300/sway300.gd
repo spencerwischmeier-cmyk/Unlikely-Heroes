@@ -7,6 +7,7 @@ extends Node
 ## anywhere else. Zones come from tools/sway300_zones.py over the probe's TSV; pieces whose obstacle sways with them
 ## (a lamp's own shade, cloth on cloth, plant on plant) are left alone. Machinery, carried crates, the dock gate and pad
 ## parts that pass into things do so by design or while hidden (see the report). `--no-sway300` leaves it out; PC only.
+const S498 := preload("res://scripts/level/spike498/spike498.gd")
 const Device := preload("res://scripts/device.gd")
 const NZ := 64
 const FADE := 0.4
@@ -186,6 +187,7 @@ func _ready() -> void:
 		if not _grid.has(k): _grid[k] = []
 		_grid[k].append(i)
 
+var _walk: S498.Walk = null
 func _physics_process(_dt: float) -> void:
 	_frames += 1
 	if _todo.is_empty():
@@ -193,15 +195,23 @@ func _physics_process(_dt: float) -> void:
 		var b = Game.main.get_node_or_null("ZzzBatcher") if Game.main else null
 		if b != null and "done" in b and not b.done and _frames < 14400: return   # the batcher merges the dressing first
 		if not _walked:
+			if S498.ON:      # spike498: the search a slice a frame
+				if _walk == null: _walk = S498.Walk.new(L, "GeometryInstance3D")
+				if not _walk.step(): return
+				for g in _walk.out: if is_instance_valid(g): _todo.append(g.get_instance_id())
+				_walk = null
+			else:
+				for g in L.find_children("*", "GeometryInstance3D", true, false): _todo.append(g.get_instance_id())
 			_walked = true
-			for g in L.find_children("*", "GeometryInstance3D", true, false): _todo.append(g.get_instance_id())
 		else:
 			set_physics_process(false); return
 	var budget := 500
+	var until := Time.get_ticks_usec() + S498.SLICE_US
 	while budget > 0 and not _todo.is_empty():
 		budget -= 1
 		var g := instance_from_id(_todo.pop_back()) as GeometryInstance3D
 		if g and g.is_inside_tree() and g.visible: _try(g)
+		if S498.ON and Time.get_ticks_usec() >= until: break      # spike498: not 500 whatever they cost
 	if _todo.is_empty():
 		if log_on: print("[sway300] damped %d pieces with %d shader copies" % [fixed.size(), _shaders.size()])
 		set_physics_process(false)
@@ -233,6 +243,12 @@ func _zones_in(ab: AABB) -> Array:
 	var out: Array = []
 	var a := Vector3i((ab.position / CELL).floor()); var b := Vector3i((ab.end / CELL).floor())
 	if (b - a).x * (b - a).y * (b - a).z > 400: return out
+	if S498.ON and ((b - a).x + 1) * ((b - a).y + 1) * ((b - a).z + 1) > _grid.size():      # spike498: a wide flat piece (the sky world's 91 ms one): the zones' own cells instead, in the same order
+		var ks: Array = _grid.keys().filter(func(k: Vector3i): return k.x >= a.x and k.x <= b.x and k.y >= a.y and k.y <= b.y and k.z >= a.z and k.z <= b.z)
+		ks.sort()
+		for k in ks:
+			for i in _grid[k]: if ab.has_point(ZONES[i][1]): out.append(i)
+		return out
 	for x in range(a.x, b.x + 1):
 		for y in range(a.y, b.y + 1):
 			for z in range(a.z, b.z + 1):

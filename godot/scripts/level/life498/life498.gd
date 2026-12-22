@@ -19,6 +19,7 @@ extends Node
 ## Nothing is kept by Node or Object: props are the react systems' item dicts, spots are life43's group dicts.
 
 const L492 := preload("res://scripts/level/left492/left492.gd")
+const O633 := preload("res://scripts/level/o633/o633.gd")
 const P231 := preload("res://scripts/level/clip231/clip231_probe.gd")
 static var ON := not OS.get_cmdline_user_args().has("--no-life498")
 const KINDS := { chat = 1.6, vendor = 2.0, sweep = 1.6, ladder = 1.3, fisher = 0.0 }
@@ -51,11 +52,13 @@ func _process(dt: float) -> void:
 
 ## the react systems, once each has placed all its props
 func _systems() -> Array:
+	if O633.ON and not O633.CHECK: return O633.react(get_parent())
 	var out: Array = []
 	for r in get_parent().get_children():
 		if not (r.get_script() and String(r.get_script().resource_path).ends_with("react/react44.gd")): continue
 		if not bool((r.get("stats") as Dictionary).get("ready", false)): return []
 		out.append(r)
+	if O633.CHECK: O633.check("life498 systems", O633.react(get_parent()) == out)
 	return out
 
 # ---------------------------------------------------------------- 1. before anyone is built
