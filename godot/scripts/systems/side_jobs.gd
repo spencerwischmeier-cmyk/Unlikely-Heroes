@@ -32,6 +32,7 @@ extends Node
 
 const HD := preload("res://scripts/ui/hud_draw.gd")
 const J251 := preload("res://scripts/level/jobs251/jobs251.gd")   # jobs251: no start while a fight is on around Vesk
+const J495 := preload("res://scripts/level/jobs495/jobs495.gd")   # jobs495: clearer cards, pace, splits, courier rematch (`--no-jobs495`)
 const GOLD := Color(1.0, 0.82, 0.3)
 const CYAN := Color(0.45, 0.95, 1.0)
 const GREEN := Color(0.55, 1.0, 0.55)
@@ -361,7 +362,7 @@ func _cam_smashed(cam: SpyCam) -> void:
 		_result("SNOOP CAMS: DONE!", "All six cameras smashed", GREEN)
 		_npc_play("hop")
 	else:
-		if Game.hud and Game.hud.has_method("toast_small"): Game.hud.toast_small("SNOOP CAM  %d/%d" % [hit.size(), total], GOLD)
+		if Game.hud and Game.hud.has_method("toast_small"): Game.hud.toast_small(J495.cam_toast("SNOOP CAM  %d/%d" % [hit.size(), total], hit, total), GOLD)
 		Snd.play("combo_up", -6, 0.0, 0.0)
 		# Mabbet cheers from her stall when she can see it (Vesk not too far from her)
 		if npc and not quiet and Game.player and Game.player.global_position.distance_to(npc.global_position) < 40.0:
@@ -642,6 +643,7 @@ func _start(id: String) -> void:
 			var k := rng.randi() % popups.size()
 			if k == last: k = (k + 1 + rng.randi() % (popups.size() - 1)) % popups.size()
 			run.order.append(k); last = k
+	J495.started(self)
 	_log("%s countdown" % id)
 
 func _tick_run(dt: float, pp: Vector3) -> void:
@@ -652,7 +654,7 @@ func _tick_run(dt: float, pp: Vector3) -> void:
 	if run.phase == "count":
 		var pad: Vector3 = pads[id].pos
 		if Vector2(pp.x - pad.x, pp.z - pad.z).length() > PAD_R + 0.8:
-			_abort("FALSE START! WAIT FOR GO"); return
+			_abort("" if J495.passing(run) else "FALSE START! WAIT FOR GO"); return
 		run.count = float(run.count) - dt
 		var b := int(ceil(run.count))
 		if b < int(run.beep):
@@ -739,6 +741,7 @@ func _finish_time(id: String, secs: float) -> void:
 	var par: float = j.par
 	var gold: float = j.gold
 	if id == "courier": gold = par - 2.0
+	par = J495.par_for(run, par)
 	var ok := secs <= par
 	var first: bool = ok and not r.get("done", false)
 	var gold_now: bool = secs <= gold and not r.get("gold", false)
@@ -746,6 +749,7 @@ func _finish_time(id: String, secs: float) -> void:
 		r.done = true
 		if secs < prev_best: r.best = snappedf(secs, 0.01)
 		if secs <= gold: r.gold = true
+		J495.keep(id, r, run, secs < prev_best)
 		_set_record(id, r)
 		if pads.has(id): (pads[id].face as MeshInstance3D).material_override = mats.pad_done
 	var sub := fmt_time(secs)
@@ -840,8 +844,8 @@ func _draw_card() -> void:
 		HD.icon(card, j.icon, bc, 15, GOLD)
 		HD.text(card, head, Vector2(r.position.x + 82, r.position.y + 36), j.name, 24, Color(1, 0.88, 0.5), 0, 6)
 		var tm := fmt_time(float(run.t)) if run.phase == "go" else "READY"
-		HD.text(card, head, Vector2(r.end.x - 22, r.position.y + 50), tm, 36, Color.WHITE, 2, 7)
-		HD.text(card, body, Vector2(r.position.x + 82, r.position.y + 64), _status_line(), 16, Color(0.86, 0.93, 1.0), 0, 4)
+		HD.text(card, head, Vector2(r.end.x - 22, r.position.y + 50), tm, 36, J495.timer_col(run), 2, 7)
+		HD.text(card, body, Vector2(r.position.x + 82, r.position.y + 64), J495.status(self, _status_line()), 16, Color(0.86, 0.93, 1.0), 0, 4)
 		if run.phase == "count":
 			var n := int(ceil(run.count))
 			var k := 1.0 - fmod(run.count, 1.0)

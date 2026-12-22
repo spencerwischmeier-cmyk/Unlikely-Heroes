@@ -167,6 +167,7 @@ func _person(parent: Node3D, sp: String, s := 1.0) -> Dictionary:
 			if an.loop_mode != Animation.LOOP_LINEAR: an.loop_mode = Animation.LOOP_LINEAR
 	for mi in m.find_children("*", "MeshInstance3D", true, false):
 		(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if _reach >= 1.0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	preload("res://scripts/level/citlook495/citlook495.gd").spot(holder, sp, parent.global_position + Vector3(parent.get_child_count(), 0, 0))   # citlook495
 	return p
 
 func _clip(p: Dictionary, c: String, speed := 1.0) -> void:
