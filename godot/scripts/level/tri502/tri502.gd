@@ -67,6 +67,23 @@ const OURS := {
 	],
 }
 
+## orm516 (`--no-orm516`): the props from model files keep roughness and metal in one picture, and the engine's shader reads it once for each at every
+## pixel (4 reads, all anisotropic, where 3 do). Read once here; the pixels come out identical. The shader is shared by every material with the
+## same switches, so one with no metal picture (the engine's 4x4 white) must still get 1. One with two different pictures would come out wrong:
+## if the level has any (none on 2026-12-22, models included), nothing is rewritten.
+static var ON516 := not OS.get_cmdline_user_args().has("--no-orm516")
+const ORM_OLD := ["float metallic_tex = dot(texture(texture_metallic, base_uv), metallic_texture_channel);", "float roughness_tex = dot(texture(texture_roughness, base_uv), roughness_texture_channel);"]
+const ORM_NEW := ["vec4 orm516 = texture(texture_roughness, base_uv);\n\tfloat metallic_tex = textureSize(texture_metallic, 0).x <= 4 ? dot(vec4(1.0), metallic_texture_channel) : dot(orm516, metallic_texture_channel);",
+	"float roughness_tex = dot(orm516, roughness_texture_channel);"]
+var _orm := {}              # switches -> a material whose metal and roughness are one picture
+var _two := 0               # materials with two different ones
+var n_orm := 0
+var _ready_done := false
+
+static func orm_kind(m: BaseMaterial3D) -> int:       # 1: one picture for both, 2: a metal picture that isn't the roughness one, 0: neither
+	if not (m is StandardMaterial3D) or m.uv1_triplanar or m.metallic_texture == null: return 0
+	return 1 if m.metallic_texture == m.roughness_texture else 2
+
 static var _held := {}      # switches -> one material with them: it keeps the engine's shader (and the rewrite) alive for the session
 static var inst: Node
 var _seen := {}             # material ids looked at
@@ -77,7 +94,7 @@ var _us := 0
 var _log := OS.get_cmdline_user_args().has("--tri502-log")
 
 static func wanted() -> bool:
-	return (ON or ON503) and Device.tier() == "pc" and DisplayServer.get_name() != "headless" and RenderingServer.get_current_rendering_method() == "forward_plus"
+	return (ON or ON503 or ON516) and Device.tier() == "pc" and DisplayServer.get_name() != "headless" and RenderingServer.get_current_rendering_method() == "forward_plus"
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -85,9 +102,11 @@ func _ready() -> void:
 	add_to_group(GROUP)
 	var t := Time.get_ticks_usec()
 	_walk(get_parent())            # (the calls are handed over at the end of this frame, before it is drawn)
+	_ready_done = true
+	if _two == 0: for k in _orm: (_orm[k] as Material).inspect_native_shader_code()
 	_us = Time.get_ticks_usec() - t
 	if _log:
-		get_tree().create_timer(1.0).timeout.connect(func(): print("[tri502] %d sets of switches rewritten, %d with another text, %d shaders of our own, %.0f ms to find them among %d materials" % [n_set, n_odd, n_ours, _us / 1000.0, _seen.size()]))
+		get_tree().create_timer(1.0).timeout.connect(func(): print("[tri502] %d sets of switches rewritten, %d with another text, %d shaders of our own, %d of %d for model files (%d with two pictures), %.0f ms to find them among %d materials" % [n_set, n_odd, n_ours, n_orm, _orm.size(), _two, _us / 1000.0, _seen.size()]))
 		get_tree().create_timer(30.0).timeout.connect(_check)
 
 func _exit_tree() -> void:
@@ -105,11 +124,19 @@ func _walk(n: Node) -> void:
 ## have this material's shader rewritten, if it is a triplanar one with switches not seen before (warm500 hands over the looks to come)
 func take(m: Material) -> void:
 	if m is ShaderMaterial and ON503: _ours((m as ShaderMaterial).shader); return
-	if not ON or not (m is BaseMaterial3D): return
+	if not (m is BaseMaterial3D): return
 	var id := m.get_instance_id()
 	if _seen.has(id): return
 	_seen[id] = true
-	if not ((m as BaseMaterial3D).uv1_triplanar or (m as BaseMaterial3D).uv2_triplanar): return
+	if ON516:
+		var o := orm_kind(m)
+		if o == 2: _two += 1
+		elif o == 1:
+			var ko := LOG.key(m)
+			if not _orm.has(ko):
+				_orm[ko] = m.duplicate()
+				if _ready_done and _two == 0: (_orm[ko] as Material).inspect_native_shader_code()
+	if not ON or not ((m as BaseMaterial3D).uv1_triplanar or (m as BaseMaterial3D).uv2_triplanar): return
 	var k := LOG.key(m)
 	if _held.has(k): return
 	_held[k] = m.duplicate()       # (a copy: the level's own may change its switches later)
@@ -133,7 +160,10 @@ func _ours(sh: Shader) -> void:
 
 func _inspect_shader(shader: RID) -> void:
 	var code := RenderingServer.shader_get_code(shader)
-	if code.contains("// tri502"): return
+	if code.contains("// tri502") or code.contains("orm516"): return
+	if ON516 and code.contains(ORM_OLD[0]) and code.contains(ORM_OLD[1]):
+		RenderingServer.shader_set_code(shader, code.replace(ORM_OLD[0], ORM_NEW[0]).replace(ORM_OLD[1], ORM_NEW[1]))
+		n_orm += 1; return
 	if not code.contains(OLD): n_odd += 1; return
 	RenderingServer.shader_set_code(shader, code.replace(OLD, NEW.replace("SHARE", MIN_SHARE)))
 	n_set += 1
