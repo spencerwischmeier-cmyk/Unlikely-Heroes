@@ -345,7 +345,7 @@ func _bands_tease(u: float) -> void:
 	ph = "tease"
 	for s in 2:
 		_show_set(s, true)
-		(mats[s] as StandardMaterial3D).albedo_color.a = 0.2 * (0.5 + 0.5 * sin(u * 30.0 + s * PI)) * clampf((u - 0.4) * 3.0, 0, 1)
+		(mats[s] as StandardMaterial3D).albedo_color.a = 0.2 * (0.5 + 0.5 * preload("res://scripts/level/a11y495/a11y495.gd").wave(u + s * PI / 30.0, 30.0)) * clampf((u - 0.4) * 3.0, 0, 1)
 
 func _show_set(s: int, on: bool) -> void:
 	for i in range(s, bands.size(), 2): (bands[i] as Node3D).visible = on

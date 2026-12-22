@@ -75,6 +75,7 @@ func _touch() -> bool:
 func _layout() -> void:
 	S = 0.7 if _touch() else 0.78
 	S = preload("res://scripts/systems/ui125.gd").hud_scale(S)   # ui125: bigger panels on small touch screens
+	S = preload("res://scripts/level/a11y497/a11y497.gd").scale(S)   # a11y497: LARGE text
 	var table := {
 		"vitals": 1.0, "objective": 1.0, "wallet": 1.0, "collect": 1.0, "boss": 1.1, "weapon": 1.0, "wstrip": 1.0,
 		"waves": 1.0, "lvup": 0.82, "results": 0.86, "saved": 0.9, "prompt": 1.05, "banner": 0.62, "subs": 1.12 * preload("res://scripts/systems/ui125.gd").subs_mul(), "toast_box": 1.0,
@@ -84,14 +85,14 @@ func _layout() -> void:
 		if c == null: continue
 		var w: float = c.offset_right - c.offset_left
 		var h: float = c.offset_bottom - c.offset_top
-		var k: float = S * float(table[n])
+		var k: float = S * preload("res://scripts/level/a11y497/a11y497.gd").mul(n, float(table[n]))
 		var pv := Vector2(w * c.anchor_left, h * c.anchor_top)
 		if not c.scale.is_equal_approx(Vector2(k, k)) or c.pivot_offset != pv: c.queue_redraw()   # (phone: the cached HUD layer redraws)
 		c.scale = Vector2(k, k)
 		c.pivot_offset = pv
 	# the objective hangs under the (smaller) vitals cluster; the area report under the objective chip
 	hud.objective.offset_top = 8.0 + 128.0 * S - 14.0 * S
-	hud.results.offset_top = hud.objective.offset_top + 60.0 * S + 20.0
+	hud.results.offset_top = hud.objective.offset_top + 60.0 * S + 20.0 + preload("res://scripts/level/a11y497/a11y497.gd").v(0.0, 10.0)
 	hud.wallet_tuck = 3.5
 
 ## the sprocket gear in screen space (flyers aim for it)
@@ -104,6 +105,7 @@ func chain_scale() -> float:
 	return S * 0.95
 
 func chain_pos() -> Vector2:
+	if preload("res://scripts/level/a11y497/a11y497.gd").big(): return Vector2(410.0, 14.0)      # a11y497: beside the HULL plate, clear of the boss bar
 	return Vector2(14.0 + 420.0 * S + 14.0, 8.0 + 6.0 * S)
 
 # ---------------------------------------------------------------- combat state
@@ -258,7 +260,7 @@ func popups() -> Dictionary:
 	if fr:
 		var r: Rect2 = fr.stamp_rect()
 		if r.size.x > 0.0: out["stamp"] = r
-	if hud.res_t > 0.0 and not hud.res.is_empty(): out["report"] = _xf_rect(hud.results, Rect2(24, 18, 370, 236))
+	if hud.res_t > 0.0 and not hud.res.is_empty(): out["report"] = _xf_rect(hud.results, Rect2(24, 18, 370, 236 + preload("res://scripts/level/a11y497/a11y497.gd").v(0, 24)))
 	if hud.lv_t > 0.0 and hud.lv_id != "": out["levelup"] = _xf_rect(hud.lvup, Rect2(30, -2, 500, 144))
 	var hc: Node = Game.main.get_node_or_null("HitChain") if Game.main else null
 	if hc:
@@ -269,8 +271,10 @@ func popups() -> Dictionary:
 
 ## the fixed panels (never overlapped by a popup)
 func panels() -> Dictionary:
+	var big: bool = preload("res://scripts/level/a11y497/a11y497.gd").big()      # a11y497: the chain sits beside the HULL plate, over the longer jet strip
 	return {
-		"vitals": _xf_rect(hud.vitals, Rect2(8, 7, 410, 125)),
+		"vitals": _xf_rect(hud.vitals, Rect2(8, 7, 382 if big else 410, 125)),
+		"jets": _xf_rect(hud.vitals, Rect2(176, 92, 262 if big else 232, 32)),
 		"objective": _xf_rect(hud.objective, Rect2(30, 14, 640 if hud.obj_k < 0.5 else 300, 82 if hud.obj_k < 0.5 else 32)),
 		"wallet": _xf_rect(hud.wallet, Rect2(10, 0, 268, 76)),
 		"weapon": _xf_rect(hud.weapon, Rect2(8, 4, 450, 140)),

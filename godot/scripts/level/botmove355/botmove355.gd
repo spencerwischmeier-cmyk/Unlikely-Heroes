@@ -18,6 +18,7 @@ extends Node
 
 const Foes21 := preload("res://scripts/chars/foes21.gd")
 static var off := OS.get_cmdline_user_args().has("--no-botmove355")
+const E495 := preload("res://scripts/level/eanim495/eanim495.gd")
 const HEAD_RATE := 330.0      # deg/s, Scrap / Plated Roller head (was 520)
 const HEAD_EASE := 9.0
 const DIR_TAU := 0.12         # s, smoothing of the travel direction the head follows
@@ -123,6 +124,7 @@ func _head(b: Node, s: Dictionary, dt: float) -> void:
 	if (float(b.get("stun")) > 0.0 or float(b.get("backoff")) > 0.0) and pl is Node3D:
 		var tp: Vector3 = (pl as Node3D).global_position - (b as Node3D).global_position
 		tgt = atan2(tp.x, tp.z)
+	elif not is_nan(E495.look_yaw(b)): tgt = E495.look_yaw(b)     # eanim495: looking round, or noticing Vesk
 	elif dir.length() > 0.2: tgt = atan2(dir.x, dir.z)
 	s.yaw = Foes21.turn_toward(float(s.yaw), tgt, HEAD_EASE, deg_to_rad(HEAD_RATE), dt)   # (no target: holds its heading)
 	cap.rotation.y = s.yaw
@@ -154,6 +156,8 @@ func _squash(b: Node, s: Dictionary, dt: float) -> void:
 	var model = b.get("model")
 	if not (model is Node3D): return
 	var pop: float = float(b.get("pop")) if b.get("pop") != null else 0.0
+	# eanim495: a landing or hop sets `pop` after the scale was drawn; dividing by it then shrank the bot 18% for one tick
+	if E495.ON and b.get("pop_drawn") != null: pop = float(b.get("pop_drawn"))
 	var pe: float = s.pe
 	pe = minf(pop, pe + dt / POP_IN) if pop > pe else pop
 	s.pe = pe
