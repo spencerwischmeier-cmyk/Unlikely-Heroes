@@ -216,7 +216,16 @@ func _lanterns() -> void:
 		var m := TK.mat(kname) as StandardMaterial3D
 		if m: cols[kname] = m.emission
 	var swapped := 0
-	for node in L.find_children("*", "GeometryInstance3D", true, false):
+	const L501 := preload("res://scripts/level/load501/load501.gd")
+	const FL := preload("res://scripts/level/flake265/flake265.gd")
+	var nodes: Variant = await L501.all(L, "GeometryInstance3D", self)
+	if nodes == null: return
+	var ts := Time.get_ticks_usec()
+	for node in nodes:
+		if L501.ON and Time.get_ticks_usec() - ts > L501.SLICE_US:
+			if not await FL.frame(self): return
+			ts = Time.get_ticks_usec()
+		if not is_instance_valid(node): continue
 		var gi := node as GeometryInstance3D
 		var mesh: Mesh = null
 		if gi is MultiMeshInstance3D and (gi as MultiMeshInstance3D).multimesh: mesh = (gi as MultiMeshInstance3D).multimesh.mesh

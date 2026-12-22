@@ -73,6 +73,8 @@ func _run() -> void:
 		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	if not is_inside_tree() or not is_instance_valid(Game.level): return
 	_gate_closed()
+	if preload("res://scripts/level/load501/load501.gd").ON:     # (its searches in frames of their own)
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self) or not is_instance_valid(Game.level): return
 	# the sign_mounts posts appear on physics frame 2+: keep sweeping for ~8 s
 	var t := 0.0
 	while t < 8.0:
@@ -109,7 +111,7 @@ func _gantry_boards() -> void:
 		if sb: (sb as Node3D).visible = false
 
 func _gate_closed() -> void:
-	for l in Game.level.find_children("*", "Label3D", true, false):
+	for l in (B299.kept(Game.level, "label") if B299.ON and preload("res://scripts/level/load501/load501.gd").ON else Game.level.find_children("*", "Label3D", true, false)):
 		var lb := l as Label3D
 		if lb.text != "GATE CLOSED" or lb.get_parent() is Label3D: continue
 		var n := lb.get_parent() as Node3D
