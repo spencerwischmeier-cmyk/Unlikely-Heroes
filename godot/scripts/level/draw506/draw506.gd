@@ -43,8 +43,12 @@ static func on() -> bool:
 ## called by a kit for each surface it commits to `m`, in order
 static func keep(m: ArrayMesh, st: SurfaceTool, mat: Material) -> void:
 	if not on(): return
-	var a := st.commit_to_arrays()
 	if not _kept.has(m): _kept[m] = []
+	keep_more(m, st.commit_to_arrays(), mat)
+
+## a surface added to a kit's mesh afterwards (front503's window panes)
+static func keep_more(m: ArrayMesh, a: Array, mat: Material) -> void:
+	if not _kept.has(m): return
 	var plain: bool = mat is StandardMaterial3D and mat.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED
 	_kept[m].append([a[Mesh.ARRAY_VERTEX], a[Mesh.ARRAY_INDEX], null if plain else a])
 

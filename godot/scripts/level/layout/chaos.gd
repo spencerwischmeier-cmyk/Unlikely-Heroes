@@ -52,6 +52,7 @@ static func mesh_of(name_: String) -> ArrayMesh:
 		am.surface_set_material(am.get_surface_count() - 1, m)
 		preload("res://scripts/level/draw506/draw506.gd").keep(am, st, m)   # draw506
 	root.free()
+	preload("res://scripts/level/cab514/cab514.gd").mesh(am)   # cab514: a cabin behind the tram car's windows (PC)
 	_meshes[name_] = am
 	return am
 
@@ -88,6 +89,7 @@ func model(path: String, pos: Vector3, yaw := 0.0, scale_ := 1.0, tilt := Vector
 	var n: Node3D = (load(path) as PackedScene).instantiate()
 	n.position = pos; n.rotation = Vector3(tilt.x, yaw, tilt.y); n.scale = Vector3.ONE * scale_
 	add_child(n)
+	if path.ends_with("gondola.glb"): preload("res://scripts/level/cab514/cab514.gd").node(n)   # cab514: and behind the gondola's
 	return n
 
 func box_collider(pos: Vector3, size: Vector3, yaw := 0.0) -> void:

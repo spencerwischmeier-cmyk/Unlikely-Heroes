@@ -3,6 +3,7 @@ extends RefCounted
 ## stairs and bridges. Small repeated decorations go through a batcher (add/flush) so the whole cliffside
 ## market draws as a few dozen MultiMeshes instead of thousands of nodes. Materials and meshes are shared.
 
+const V496 := preload("res://scripts/level/vfix496/vfix496_props.gd")
 const M := preload("res://scripts/mats.gd")
 
 static var root: Node3D
@@ -559,7 +560,7 @@ static func stall(pos: Vector3, yaw: float, c1: String, c2: String, text: String
 	if goods == "spice": spice_bowls(T * tf(Vector3(0, 1.08, 0.4)), 2.5)
 	elif goods == "fruit":
 		for i in 14:
-			var gp := Vector3(-1.2 + (i % 7) * 0.4, 1.17 + 0.16 * (i / 7), 0.25 + 0.3 * (i / 7))
+			var gp := Vector3(-1.2 + (i % 7) * 0.4, 1.17 + (0.0 if V496.on() else 0.16) * (i / 7), 0.25 + 0.3 * (i / 7))
 			add(sphere_mesh(), mat("spice_orange" if i % 3 else "spice_green"), T * tf(gp, Vector3.ONE * 0.28), false)
 	elif goods == "cloth":
 		for i in 5:

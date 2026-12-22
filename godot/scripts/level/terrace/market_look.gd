@@ -56,6 +56,7 @@ static func kit(name_: String) -> Dictionary:
 			st.commit(am)
 			am.surface_set_material(am.get_surface_count() - 1, _mat(m))
 			preload("res://scripts/level/draw506/draw506.gd").keep(am, st, _mat(m))   # draw506
+		preload("res://scripts/level/front502/front503.gd").kit(path, am, order.map(func(m): return m.resource_name))   # rooms behind the windows (PC)
 		out.mesh = am
 		scn.free()
 	_kits[name_] = out
