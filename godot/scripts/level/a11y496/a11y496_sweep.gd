@@ -5,6 +5,7 @@ extends Node
 ## Flags per text: CUT (runs past its card, box or the screen, or is shortened to "..."), WIDOW (the last line of a wrapped
 ## text is one short word), OVER <x> (its box crosses the boss bar, the open objective box or the subtitle).
 const Texts := preload("res://scripts/level/a11y496/a11y496_texts.gd")
+const A497 := preload("res://scripts/level/a11y497/a11y497.gd")
 const A496 := preload("res://scripts/level/a11y496/a11y496.gd")
 const S322 := preload("res://scripts/level/subs322/subs322.gd")
 const SIZES := [Vector2i(1280, 720), Vector2i(2560, 1440)]
@@ -31,7 +32,7 @@ func _obj_r(text: String) -> Rect2:
 	return _rect(h.objective, Rect2(8, 14, clampf((540.0 if two else tw) + 92.0, 260.0, 640.0) + 22.0, 82.0 if two else 54.0))
 func _subs_r(text: String) -> Rect2:
 	var fs := 34 if h.sub_large else 25
-	var wrap: float = S322.balanced_width(h.body, text, 760.0 if h.sub_large else 620.0, fs)
+	var wrap: float = S322.balanced_width(h.body, text, A497.sub_wrap() if h.sub_large else 620.0, fs)
 	var sz: Vector2 = h.body.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, wrap, fs)
 	var hh := sz.y + 28.0
 	var up := 22.0 if h.sub_large else 16.0
@@ -150,7 +151,7 @@ func _cards() -> void:
 		var fl := []
 		if _w(h.head, c[0], 32) > 440.0: fl.append("CUT title %d px" % int(_w(h.head, c[0], 32) - 440.0))
 		if _w(h.body, c[1], 17) > 440.0: fl.append("CUT line %d px" % int(_w(h.body, c[1], 17) - 440.0))
-		_row("result stamp", "%s // %s" % [c[0], c[1]], Rect2(vs.x * 0.5 - 235, vs.y * 0.26 - 55, 470, 110), fl)
+		_row("result stamp", "%s // %s" % [c[0], c[1]], Rect2(vs.x * 0.5 - 235 * A497.card(), vs.y * A497.result_y(0.26) - 55 * A497.card(), 470 * A497.card(), 110 * A497.card()), fl)
 
 ## Gizmart's info line: two lines at 17 px across the panel (gizmart.gd _draw_panel)
 func _shop() -> void:
@@ -198,6 +199,6 @@ func _subs() -> void:
 	for s: String in lines:
 		var fl := []
 		if s == "": continue
-		var wrap: float = S322.balanced_width(h.body, s, 760.0 if h.sub_large else 620.0, fs)
+		var wrap: float = S322.balanced_width(h.body, s, A497.sub_wrap() if h.sub_large else 620.0, fs)
 		if A496.alone(h.body, s, wrap, fs): fl.append("WIDOW")
 		_row("subtitle", s, _subs_r(s), fl, "%d lines" % S322.wrap_lines(h.body, s, wrap, fs).size())

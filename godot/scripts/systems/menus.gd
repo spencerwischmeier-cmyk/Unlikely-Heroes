@@ -38,6 +38,7 @@ extends Node
 ##   back. On touch screens the pause card and the settings, moves and progress pages scale up to fill the phone
 ##   (fit_scale), so their text stays readable at 844x390.
 
+const A497 := preload("res://scripts/level/a11y497/a11y497.gd")
 const F290 := preload("res://scripts/level/find290/find290.gd")
 const P32 := preload("res://scripts/polish32.gd")
 const SETTINGS_PATH := "user://settings.cfg"
@@ -770,7 +771,7 @@ func _build_ui() -> void:
 	_slider_row(sv, "voice", "VOICE VOLUME", 0, 100)
 	_section(sv, "ACCESSIBILITY")
 	_check_row(sv, "subtitles", "SUBTITLES")
-	_choice_row(sv, "sub_size", "SUBTITLE SIZE")
+	_choice_row(sv, "sub_size", "TEXT SIZE" if A497.ON and not preload("res://scripts/device.gd").touch() else "SUBTITLE SIZE")
 	_choice_row(sv, "sub_bg", "SUBTITLE BACKING")
 	_choice_row(sv, "shake", "SCREEN SHAKE")
 	_choice_row(sv, "hitstop", "HIT-STOP / SLOW-MO")
@@ -1773,7 +1774,7 @@ func _fill_tab(id: String, p: VBoxContainer) -> void:
 			_choice_row(p, "difficulty", "DIFFICULTY")
 			_section(p, "ACCESSIBILITY")
 			_toggle_row(p, "subtitles", "SUBTITLES")
-			_choice_row(p, "sub_size", "SUBTITLE SIZE")
+			_choice_row(p, "sub_size", "TEXT SIZE" if A497.ON and not preload("res://scripts/device.gd").touch() else "SUBTITLE SIZE")
 			_choice_row(p, "sub_bg", "SUBTITLE BACKING")
 			_choice_row(p, "hitstop", "HIT-STOP / SLOW-MO")
 			_choice_row(p, "flashing", "FLASHING LIGHTS")
@@ -1904,6 +1905,7 @@ func _draw_info() -> void:
 	elif k != "":
 		title = row_label.get(k, k)
 		var inf: Array = PCS.INFO.get(k, ["", ""])
+		if k == "sub_size" and A497.ON: inf = ["The size of subtitles, messages, the objective and the rest of the on-screen display.", ""]   # a11y497
 		desc = inf[0]; cost = inf[1]
 		if CHOICE_HINTS.has(k): desc = (desc + "\n\n" if desc != "" else "") + _opts(k)[int(settings[k])] + ": " + CHOICE_HINTS[k][int(settings[k])]
 	HD.text(ci, font, Vector2(x0, 50), title, 26, GOLD, 0, 6)
