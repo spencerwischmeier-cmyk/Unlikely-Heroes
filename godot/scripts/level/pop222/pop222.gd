@@ -32,7 +32,7 @@ var _stack: Array = []
 var _t := 0.0
 var _waiting := true
 var _copies := {}       # key -> Material
-var _shaders := {}      # source Shader -> copy with the dither fade at the top of fragment()
+static var _shaders := {}      # source shader id -> [source, copy with the dither fade at the top of fragment()] (kept over a level reload: warm500)
 ## the level's own opaque surface shaders (kit-bash pieces, painted steel, crisp containers, scrap): a copy of the
 ## shader gets the same dither fade as the standard materials, driven by the uniform p222_fade (near, far)
 const SHADERS := ["kitbash.gdshader", "painted_steel.gdshader", "container_crisp.gdshader", "scrap.gdshader"]
@@ -198,7 +198,8 @@ func _copy_shader(src: ShaderMaterial, near: float, far: float, end: float, step
 	var key := "%d|%d|%d" % [src.get_instance_id(), int(end), int(step)]
 	var c: ShaderMaterial = _copies.get(key)
 	if c: return c
-	var sh: Shader = _shaders.get(src.shader)
+	var had: Array = _shaders.get(src.shader.get_instance_id(), [])
+	var sh: Shader = had[1] if not had.is_empty() else null
 	if sh == null:
 		var code := src.shader.code
 		var at := code.find("void fragment() {")
@@ -211,7 +212,7 @@ func _copy_shader(src: ShaderMaterial, near: float, far: float, end: float, step
 		var u := code.find("\nvoid ")
 		code = code.substr(0, u) + "\nuniform vec2 p222_fade = vec2(0.0, -1.0);\nvarying float p222_cam_d;" + code.substr(u)
 		sh = Shader.new(); sh.code = code
-		_shaders[src.shader] = sh
+		_shaders[src.shader.get_instance_id()] = [src.shader, sh]
 	c = src.duplicate() as ShaderMaterial
 	c.shader = sh
 	for u in src.shader.get_shader_uniform_list():   # the copy's values, under the new shader

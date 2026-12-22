@@ -499,7 +499,7 @@ func _thresholds() -> void:
 	for k in pieces:
 		var xs: Array = pieces[k]
 		if xs.is_empty(): continue
-		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = bm; mm.instance_count = xs.size()
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = preload("res://scripts/level/grit575/grit575.gd").mesh(k, bm); mm.instance_count = xs.size()
 		for i in xs.size(): mm.set_instance_transform(i, xs[i])
 		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = mats_[k]; mi.name = "Thresholds_" + k
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -755,6 +755,7 @@ func _mesh(kind: String) -> Mesh:
 		"tuft": m = _tuft_mesh()
 		"rope":
 			var t := TorusMesh.new(); t.inner_radius = 0.14; t.outer_radius = 0.24; t.rings = 10; t.ring_segments = 5; m = t
+	m = preload("res://scripts/level/grit575/grit575.gd").mesh(kind, m)   # grit575
 	_meshes[kind] = m
 	return m
 

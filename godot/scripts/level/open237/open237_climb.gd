@@ -14,10 +14,6 @@ var _times: Array = []
 var _jams := 0          # tries with at least one nudge
 var _nudges_before := 0
 var _wait := 1.0
-var _near := 0.0         # seconds this try with the lens within 0.6 m of his chest
-var _near_all := 0.0
-var _near_min := INF
-var _near_n := 0
 
 func _ready() -> void:
 	process_priority = 1500
@@ -41,18 +37,10 @@ func _process(dt: float) -> void:
 	(st as Node).process_mode = Node.PROCESS_MODE_DISABLED      # the level's story stays at the climb
 	var p := pl.global_position
 	_tt += dt
-	var cam := get_viewport().get_camera_3d()
-	if cam:
-		var cd := cam.global_position.distance_to(p + Vector3(0, 1.2, 0))
-		if cd < 0.6:
-			if _near <= 0.0: print("[climb] lens %.2f m from Vesk at %s%s" % [cd, p.snapped(Vector3.ONE * 0.1), _why(pl)])
-			_near += dt; _near_all += dt; _near_min = minf(_near_min, cd)
 	var up: bool = p.y > 2.2 and (z.rect as Rect2).has_point(Vector2(p.x, p.z)) and pl.get("grounded") == true
 	if _try < 0 or up or _tt > 90.0:
 		if _try >= 0:
 			_times.append(_tt)
-			if _near > 0.0: _near_n += 1
-			_near = 0.0
 			print("[climb] try %d: %.1f s, at %s" % [_try, _tt, p.snapped(Vector3.ONE * 0.1)])
 			if stats.stuck > _nudges_before:
 				_jams += 1
@@ -61,7 +49,6 @@ func _process(dt: float) -> void:
 		if _try >= tries:
 			_times.sort()
 			print("[climb] %d tries, stuck in %d, nudges %d, time to the top: median %.1f s, longest %.1f s" % [tries, _jams, stats.stuck, _times[_times.size() / 2], _times[-1]])
-			print("[climb] lens within 0.6 m of Vesk in %d tries, %.1f s in all, closest %.2f m" % [_near_n, _near_all, _near_min if _near_n else 9.99])
 			_release_all(); get_tree().quit(); return
 		_rng.seed = _seed + _try
 		pl.global_position = Vector3(_rng.randf_range(-1.5, 1.5), 0.6, 136.0 + _rng.randf_range(-1.0, 1.0)); pl.set("velocity", Vector3.ZERO)
