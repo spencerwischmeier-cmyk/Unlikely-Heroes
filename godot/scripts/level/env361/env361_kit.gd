@@ -8,6 +8,7 @@ extends RefCounted
 const K := preload("res://scripts/level/yard/look52_kit.gd")
 const Y := preload("res://scripts/level/yard/yard_kit.gd")
 const R496 := preload("res://scripts/level/react496/react496_rec.gd")   # react496: which batch instances make up a pipe, a vent, a shutter
+const K565 := preload("res://scripts/level/kit565/kit565.gd")
 const W564 := preload("res://scripts/level/wall564/wall564.gd")
 const Img := preload("res://scripts/level/img495/img495.gd")   # img495: shadows for the bigger pieces, finer code-made textures (PC)
 
@@ -30,7 +31,7 @@ class CBatch extends K.Batch:
 		_shared[k] = m
 		return m
 	func add(key: String, mesh: Mesh, mat: Material, xf: Transform3D) -> void:
-		mesh = W564.shape(key, mesh)   # wall564
+		mesh = K565.shape(key, W564.shape(key, mesh))   # wall564, kit565
 		if _plain(mat):
 			var sm := mat as StandardMaterial3D
 			var mt := 0.4 if sm.metallic > 0.2 else 0.0      # two surface classes: painted metal, matt paint
