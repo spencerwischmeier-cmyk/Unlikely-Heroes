@@ -27,8 +27,10 @@ func build(L: Node3D) -> void:
 	for i in 16:
 		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
+	_deep.clear()
 	var c := _collect(L)
 	_nozzles(c[0], c[1])
+	_deep.clear()
 
 func _collect(L: Node3D) -> Array:
 	var discs: Array = []      # MeshInstance3D
@@ -45,24 +47,26 @@ func _collect(L: Node3D) -> Array:
 			var ab: AABB = mi.global_transform * mi.mesh.get_aabb()
 			if ab.position.y > -6.0: continue
 			if _is_disc(mi, L): discs.append(mi); continue
-			_sort_in(ab, mi.mesh, rocks, feet)
+			_sort_in(ab, mi.mesh, rocks, feet, mi.global_transform)
 		elif n is MultiMeshInstance3D and (n as MultiMeshInstance3D).multimesh and (n as MultiMeshInstance3D).multimesh.mesh:
 			var g := n as MultiMeshInstance3D
 			if g.multimesh.instance_count > 200: continue
 			var lab := g.multimesh.mesh.get_aabb()
 			for i in g.multimesh.instance_count:
 				var ab: AABB = g.global_transform * g.multimesh.get_instance_transform(i) * lab
-				if ab.position.y < -6.0: _sort_in(ab, g.multimesh.mesh, rocks, feet)
+				if ab.position.y < -6.0: _sort_in(ab, g.multimesh.mesh, rocks, feet, g.global_transform * g.multimesh.get_instance_transform(i))
 	return [discs, rocks, feet]
 
 func _is_disc(mi: MeshInstance3D, L) -> bool:
 	return mi.mesh is CylinderMesh and is_equal_approx((mi.mesh as CylinderMesh).height, 0.6) and mi.material_override == L.glow_cyan \
 		or (mi.mesh is CylinderMesh and is_equal_approx((mi.mesh as CylinderMesh).height, 0.6) and mi.get_active_material(0) == L.glow_cyan)
 
-func _sort_in(ab: AABB, mesh: Mesh, rocks: Array, feet: Array) -> void:
+var _deep: Array = []       # [world AABB, mesh, transform] of the same rocks
+
+func _sort_in(ab: AABB, mesh: Mesh, rocks: Array, feet: Array, xf: Transform3D) -> void:
 	if mesh is QuadMesh or mesh is PlaneMesh: return
 	var w := minf(ab.size.x, ab.size.z)
-	if ab.size.y > 4.0 and w > 3.0: rocks.append(ab)
+	if ab.size.y > 4.0 and w > 3.0: rocks.append(ab); _deep.append([ab, mesh, xf])
 	if ab.position.y < -13.0 and ab.size.y > 13.0 and w > 1.2 and maxf(ab.size.x, ab.size.z) < 18.0 and ab.size.y > w * 1.7:
 		feet.append([Vector3(ab.get_center().x, ab.position.y, ab.get_center().z), ab.size * 0.5])
 
@@ -82,6 +86,7 @@ func _nozzles(discs: Array, rocks: Array) -> void:
 			if absf(ab.position.y - p.y) < 1.6 and ab.grow(0.5).has_point(Vector3(p.x, ab.position.y + 0.3, p.z)): held = true; break
 		if _log: print("[under500] disc at %s r %.1f %s" % [p.snapped(Vector3.ONE * 0.1), r, "" if held else "alone: hidden"])
 		d.visible = false
+		if held: p = _tip(p, r)
 		if held: xs.append(Transform3D(Basis.from_scale(Vector3(r, r * 0.8, r)), p + Vector3(0, r * 0.3, 0)))      # pushed up onto the rock's tip
 		else: lone += 1
 	if _a.has("--no-isle515") == false: xs.append_array(_far())
@@ -94,6 +99,29 @@ func _nozzles(discs: Array, rocks: Array) -> void:
 	for i in ts.size(): ts[i] = (xs[i] as Transform3D) * Transform3D(Basis(), Vector3(0, 0.9, 0))
 	_mm("Seams", tm, L_glow, ts)
 	print("[under500] engines %d, lone discs hidden %d" % [xs.size(), lone])
+
+## tip553: engines sat where the old discs had been, but many of these rocks lean, so their tip is off to one side, and some
+## (the Market Terrace's) go on a few metres below their engine and poked out through it. An engine belongs on the lowest
+## tip within reach. `--no-tip553` = where the old disc was
+func _tip(p: Vector3, r: float) -> Vector3:
+	if _a.has("--no-tip553"): return p
+	var at := p; var deepest := INF
+	for d: Array in _deep:
+		var ab: AABB = d[0]
+		if ab.position.y > p.y + 1.6 or ab.position.y < p.y - 9.0 or ab.position.y > deepest or not ab.grow(0.5).has_point(Vector3(p.x, ab.position.y + 0.3, p.z)): continue
+		var vs := PackedVector3Array()
+		for s in (d[1] as Mesh).get_surface_count(): vs.append_array((d[2] as Transform3D) * ((d[1] as Mesh).surface_get_arrays(s)[Mesh.ARRAY_VERTEX] as PackedVector3Array))
+		var low := INF
+		for v in vs: low = minf(low, v.y)
+		var box := AABB(); var first := true
+		for v in vs:
+			if v.y > low + 0.4: continue
+			box = AABB(v, Vector3.ZERO) if first else box.expand(v); first = false
+		var m := box.get_center()
+		if Vector2(m.x - p.x, m.z - p.z).length() > r * 2.6: continue
+		deepest = low; at = Vector3(m.x, p.y if absf(low - p.y) < 1.6 else low, m.z)
+	if _log: print("[under500] engine at %s goes to %s" % [p.snapped(Vector3.ONE * 0.1), at.snapped(Vector3.ONE * 0.1)])
+	return at
 
 var L_glow: Material
 
@@ -123,15 +151,18 @@ func _mm(nm: String, mesh: Mesh, mat: Material, xs: Array) -> void:
 ## there, a touch wider than the ball
 func _far() -> Array:
 	var out: Array = []
+	_deep.clear()
 	var sw := Game.level.get_node_or_null("SkyWorld") if Game.level else null
 	if sw == null: return out
+	for c in sw.get_children():
+		if c is MeshInstance3D and c.mesh and c.visible and c.mesh.get_aabb().size.y > 20.0: _deep.append([c.global_transform * c.mesh.get_aabb(), c.mesh, c.global_transform])
 	for c in sw.get_children():
 		if not (c is MeshInstance3D and c.mesh is SphereMesh and c.mesh.radius > 2.5 and c.mesh.radius < 5.0): continue
 		var mt := c.material_override as StandardMaterial3D
 		if mt == null or not mt.emission_enabled or c.position.y > -25.0: continue
 		var r: float = c.mesh.radius * 1.15
 		c.visible = false
-		out.append(Transform3D(Basis.from_scale(Vector3(r, r * 0.8, r)), c.global_position + Vector3(0, r * 0.3, 0)))
+		out.append(Transform3D(Basis.from_scale(Vector3(r, r * 0.8, r)), _tip(c.global_position, r) + Vector3(0, r * 0.3, 0)))
 	print("[under500] far districts' engines %d" % out.size())
 	return out
 
