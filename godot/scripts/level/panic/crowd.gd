@@ -101,6 +101,7 @@ func setup(level: Node3D) -> void:
 	for s in SPECIES:
 		var p := Model54.path("res://models/citizens/%s.glb" % s)
 		if ResourceLoader.exists(p): scenes[s] = load(p)
+	preload("res://scripts/level/close499/close499.gd").warm()   # close499: smooth bodies, before citlook495 copies them
 	CL495.warm(scenes)
 
 ## a walk layer: everything at floor height y inside r

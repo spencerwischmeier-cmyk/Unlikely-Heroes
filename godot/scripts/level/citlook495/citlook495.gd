@@ -75,6 +75,7 @@ static func _least(use: PackedFloat32Array, h: int, slack: float) -> int:
 
 static func _dress(holder: Node3D, species: String, outfit: int, wear: int, h: int) -> void:
 	if wear > (WEAR[species] as Array).size() or not WEAR_ON: wear = 0
+	preload("res://scripts/level/close499/close499.gd").warm()   # close499: smooth bodies first
 	holder.set_meta("citlook495", [species, outfit, wear])
 	var body: Node3D = null
 	for c in holder.find_children("*", "MeshInstance3D", true, false):
