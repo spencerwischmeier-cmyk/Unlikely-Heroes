@@ -145,6 +145,7 @@ func _line(g: GeometryInstance3D) -> void:
 		var why := "own shader" if src is ShaderMaterial else "textured or see-through"
 		skipped[why] = int(skipped.get(why, 0)) + n; other.append(g); return
 	RenderingServer.instance_geometry_set_material_override(g.get_instance(), m.get_rid())
+	preload("res://scripts/level/o631/o631_rs.gd").tell(g, m)
 	taken[g.get_instance_id()] = m      # (img496 draws these with its own shader, keeping them a pixel wide)
 	n_lines += n; n_nodes += 1
 
@@ -205,7 +206,7 @@ func _cable_copy(src: ShaderMaterial, tube: float) -> ShaderMaterial:
 		VERTEX += NORMAL * clamp(img_z / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y) - %f, 0.0, %f);
 	}
 """ % [tube, tube * 7.0] + code.substr(end)
-	var sh := Shader.new(); sh.code = code
+	var sh := preload("res://scripts/level/o618/once618.gd").of(code)      # one shader for the same text (o694: the warm-up draws this very one)
 	var m := src.duplicate() as ShaderMaterial
 	m.shader = sh
 	for u in src.shader.get_shader_uniform_list(): m.set_shader_parameter(u.name, src.get_shader_parameter(u.name))

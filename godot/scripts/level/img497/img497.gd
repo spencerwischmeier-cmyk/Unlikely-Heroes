@@ -146,6 +146,7 @@ func _take(g: MultiMeshInstance3D) -> void:
 func _use(g: MultiMeshInstance3D, m: ShaderMaterial) -> void:
 	RenderingServer.instance_geometry_set_material_override(g.get_instance(), m.get_rid())
 	taken[g.get_instance_id()] = m
+	preload("res://scripts/level/o631/o631_rs.gd").tell(g, m)
 
 func _bird(src: ShaderMaterial) -> ShaderMaterial:
 	var id := src.get_instance_id()
