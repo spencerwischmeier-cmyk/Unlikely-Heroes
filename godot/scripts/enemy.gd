@@ -50,6 +50,7 @@ var t := 0.0
 var zone: Rect2 = Rect2()
 var model: Node3D
 var flash_mats: Array = []
+var coats := {}      # spawn521: the model's material -> this bot's copy of it
 var chunk_mats: Array = []
 var lean := Vector3.ZERO          # hit lean (model rotation, eases back to zero)
 var stagger_time := 0.22          # how long a hit stops the bot's steering
@@ -187,13 +188,17 @@ func _collect(n: Node) -> void:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		for s in mi.mesh.get_surface_count():
 			var m := mi.get_active_material(s)
-			if m is StandardMaterial3D and not (m as StandardMaterial3D).emission_enabled:
+			if coats.has(m):     # spawn521: already copied for another piece of this bot
+				mi.set_surface_override_material(s, coats[m])
+				if chunk_mats.size() < 3: chunk_mats.append(m)
+			elif m is StandardMaterial3D and not (m as StandardMaterial3D).emission_enabled:
 				var c := (m as StandardMaterial3D).duplicate() as StandardMaterial3D
 				c.emission_enabled = true; c.emission = Color.WHITE; c.emission_energy_multiplier = 0.0
 				Rim124.bot(c)
 				preload("res://scripts/level/sil286/sil286.gd").tune(self, c)     # sil286: deeper paint so the bot reads against the scenery (`--no-sil286`)
 				mi.set_surface_override_material(s, c)
 				flash_mats.append(c)
+				if preload("res://scripts/level/spawn521/spawn521.gd").ON: coats[m] = c     # spawn521
 				if chunk_mats.size() < 3: chunk_mats.append(m)
 	for c in n.get_children(): _collect(c)
 
