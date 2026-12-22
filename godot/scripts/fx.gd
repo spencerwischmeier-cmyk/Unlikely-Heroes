@@ -182,18 +182,20 @@ func load_chunk_mat() -> StandardMaterial3D:
 
 ## The torus and its material are built once (per colour) and shared: building a fresh torus and
 ## material for every ring cost ~25 ms a time on the PC (the mast's broadcast pulse hitched every 3.2 s).
-var _ring_mesh: TorusMesh
+var _ring_mesh: Mesh
 var _ring_mats := {}
 func ring(pos: Vector3, color: Color, scale := 1.0) -> void:
 	S430.at(pos)   # shake430: where a shake in the same moment came from
 	scale = F399.ring_r(pos, 4.0 * scale) / 4.0   # fix399b: a ground ring stops short of a low lens
 	if _ring_mesh == null:
-		_ring_mesh = TorusMesh.new(); _ring_mesh.inner_radius = 0.9; _ring_mesh.outer_radius = 1.0; _ring_mesh.rings = 32; _ring_mesh.ring_segments = 8
+		var tm := TorusMesh.new(); tm.inner_radius = 0.9; tm.outer_radius = 1.0; tm.rings = 32; tm.ring_segments = 8
+		_ring_mesh = preload("res://scripts/level/wave513/wave513.gd").mesh(0.3, 0.06) if preload("res://scripts/level/wave513/wave513.gd").ON else tm     # wave513: a low wave
 	var key := color.to_html()
 	var m: StandardMaterial3D = _ring_mats.get(key)
 	if m == null:
 		m = StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; m.albedo_color = color * 2.0
+		if preload("res://scripts/level/wave513/wave513.gd").ON: preload("res://scripts/level/wave513/wave513.gd").dress(m)     # wave513
 		_ring_mats[key] = m
 	var mi := MeshInstance3D.new(); mi.mesh = _ring_mesh; mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

@@ -599,7 +599,8 @@ static func quake_ring_res() -> Array:
 		var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 		m.albedo_color = Color(1, 0.55, 0.2, 0.9)
-		_quake_res = [tm, m]
+		if preload("res://scripts/level/wave513/wave513.gd").ON: preload("res://scripts/level/wave513/wave513.gd").dress(m)     # wave513: a low wave, same radius
+		_quake_res = [preload("res://scripts/level/wave513/wave513.gd").mesh(0.3, 0.5) if preload("res://scripts/level/wave513/wave513.gd").ON else tm, m]
 	return _quake_res
 
 func _quake_ring() -> void:
