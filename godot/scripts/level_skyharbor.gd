@@ -77,6 +77,7 @@ func rect(cx: float, cz: float, w: float, d: float) -> Rect2:
 
 # ---------- building blocks ----------
 const P505 := preload("res://scripts/level/pick505/pick505.gd")   # gate posts up close (PC)
+const F585 := preload("res://scripts/level/foot585/foot585.gd")   # the relay dish's steel foot (PC)
 const R507 := preload("res://scripts/level/rail507/rail507.gd")   # grind rails up close (PC)
 const R503 := preload("res://scripts/level/ride503/ride503.gd")   # hooks, pads, decks and keels up close (PC)
 const S109 := preload("res://scripts/level/seat109/seat109_scan.gd")
@@ -637,7 +638,7 @@ func _build_mast() -> void:
 	island("dish_deck", rect(C.x, C.z, 8, 8), 20.0, Color(0.8, 0.82, 0.86), 0.8)
 	checkpoints.append({ pos = Vector3(16.5, 20.1, -36), r = 1.4 })
 	dish_pivot = Node3D.new(); dish_pivot.position = Vector3(C.x, 23.2, C.z - 0.5); add_child(dish_pivot)
-	cyl(Vector3(C.x, 20.6, C.z - 0.5), 0.55, 0.9, 1.2, mat_dark, 16)
+	F585.foot(self, cyl(Vector3(C.x, 20.6, C.z - 0.5), 0.55, 0.9, 1.2, mat_dark, 16), mat_dark, mat_white, mat_brass)
 	if ResourceLoader.exists("res://models/mast/relay_dish.glb"):
 		var dm: Node3D = load("res://models/mast/relay_dish.glb").instantiate()
 		dm.scale = Vector3.ONE * 2.65; dish_pivot.add_child(dm)
