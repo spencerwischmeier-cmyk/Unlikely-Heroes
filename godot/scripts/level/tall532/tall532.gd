@@ -125,11 +125,15 @@ class Build:
 	var n: Array[PackedVector3Array] = []
 	var x: Array[PackedInt32Array] = []
 	var mats: Array[Material] = []
+	var raw := {}                # surfaces with UVs or colours of their own (front503's window rooms): handed on untouched
 
 	func _init(old: Mesh) -> void:
 		for s in old.get_surface_count():
 			var a := old.surface_get_arrays(s)
-			v.append(a[Mesh.ARRAY_VERTEX]); n.append(a[Mesh.ARRAY_NORMAL]); x.append(a[Mesh.ARRAY_INDEX])
+			if a[Mesh.ARRAY_TEX_UV] != null or a[Mesh.ARRAY_COLOR] != null: raw[s] = a
+			v.append(a[Mesh.ARRAY_VERTEX])
+			n.append(a[Mesh.ARRAY_NORMAL] if a[Mesh.ARRAY_NORMAL] != null else PackedVector3Array())
+			x.append(a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else PackedInt32Array(range(v[s].size())))
 			mats.append(old.surface_get_material(s))
 
 	## a new empty surface; its number is the surfaces' count before
@@ -242,7 +246,8 @@ class Build:
 		var im := ImporterMesh.new()
 		for s in v.size():
 			var a := []; a.resize(Mesh.ARRAY_MAX)
-			a[Mesh.ARRAY_VERTEX] = v[s]; a[Mesh.ARRAY_NORMAL] = n[s]; a[Mesh.ARRAY_INDEX] = x[s]
+			if raw.has(s) and v[s].size() == (raw[s][Mesh.ARRAY_VERTEX] as PackedVector3Array).size(): a = raw[s]; a[Mesh.ARRAY_INDEX] = x[s]
+			else: a[Mesh.ARRAY_VERTEX] = v[s]; a[Mesh.ARRAY_NORMAL] = n[s]; a[Mesh.ARRAY_INDEX] = x[s]
 			im.add_surface(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, mats[s])
 		im.generate_lods(60.0, 0.0, [])
 		return im.get_mesh()
