@@ -20,7 +20,6 @@ const Device := preload("res://scripts/device.gd")
 const C92 := preload("res://scripts/level/cam92/cam92.gd")
 const MAX_SPLIT_TRIS := 4000        # a body whose box takes more than this from one merged mesh is left alone (not a prop)
 
-static var WALL506: bool = not OS.get_cmdline_user_args().has("--no-wall506")   # the pieces split off are drawn (off = lost, as before 2026-12-22)
 static var _dummy := DisplayServer.get_name() == "headless"
 static var log_on := OS.get_cmdline_user_args().has("--cam254-log")
 var bodies: Array = []              # { b: StaticBody3D, box: AABB, ms: [MeshInstance3D] }
@@ -292,7 +291,6 @@ func _split_many(mi: MeshInstance3D, ks: Array, cands: Array, dry: bool) -> void
 			for kk in 3:
 				var vi := idx[t * 3 + kk] if idx.size() > 0 else t * 3 + kk
 				if o < 0: ib.append(vi)
-				elif WALL506: ia[o].append(vi)   # wall506: never through `as` (that appends to a copy: the cut-out triangles were lost)
 				else: (ia[o] as PackedInt32Array).append(vi)
 		if not ib.is_empty():
 			var a_out := arr0.duplicate(); a_out[Mesh.ARRAY_INDEX] = ib
