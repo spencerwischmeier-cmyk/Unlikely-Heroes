@@ -14,6 +14,8 @@ extends CanvasLayer
 
 signal done
 
+const F569 := preload("res://scripts/level/forge569/forge569.gd")       # finer bolts, scrap, backdrop on PC
+
 const WEAPON_MODELS := { arc_lancer = "res://models/wpn_lancer.glb", scatter_bloom = "res://models/wpn_scatter.glb",
 	thump_lobber = "res://models/wpn_lobber.glb", seeker_hive = "res://models/wpn_seeker.glb" }
 const GOLD := Color(1.0, 0.82, 0.3)
@@ -43,6 +45,7 @@ var bits: Array = []
 var _regen := 0.0
 var _fit := 1.0
 var font: Font
+var _edge: ColorRect             # forge569's screen-edge colour
 
 func setup(weapon: String, level: int, color: Color) -> void:
 	id = weapon; lv = level; col = color
@@ -62,6 +65,7 @@ func _ready() -> void:
 	over = Control.new(); over.set_anchors_preset(Control.PRESET_FULL_RECT); over.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	over.draw.connect(_draw_over)
 	add_child(over)
+	if F569.on(): _edge = F569.edge(over); vp.use_debanding = true
 	_set_gun_look(lv - 1)
 	Snd.play("lvup_gather", -1, 0.0, 0.0)
 
@@ -74,6 +78,7 @@ func _build_world() -> void:
 	env.ambient_light_color = Color(0.5, 0.52, 0.6); env.ambient_light_energy = 0.6
 	env.glow_enabled = true; env.glow_intensity = 0.7; env.glow_bloom = 0.0; env.glow_hdr_threshold = 1.0
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	if F569.on(): F569.studio(env)
 	var we := WorldEnvironment.new(); we.environment = env; vp.add_child(we)
 	var cam := Camera3D.new(); cam.fov = 32; cam.position = Vector3(0, 0, 4.2); cam.current = true; vp.add_child(cam)
 	var key := DirectionalLight3D.new(); key.light_energy = 1.6; key.rotation_degrees = Vector3(-35, 30, 0); vp.add_child(key)
@@ -87,7 +92,7 @@ func _build_world() -> void:
 	var gt := GradientTexture2D.new(); gt.fill = GradientTexture2D.FILL_RADIAL; gt.fill_from = Vector2(0.5, 0.5); gt.fill_to = Vector2(1.0, 0.5)
 	var gr := Gradient.new(); gr.set_color(0, Color(1, 1, 1, 1)); gr.set_color(1, Color(1, 1, 1, 0)); gr.add_point(0.25, Color(1, 1, 1, 0.45))
 	gt.gradient = gr; gt.width = 256; gt.height = 256
-	halo_mat.albedo_texture = gt
+	halo_mat.albedo_texture = F569.halo() if F569.on() else gt
 	halo.material_override = halo_mat; halo.position = Vector3(0, 0, -0.6); vp.add_child(halo)
 	# tendrils: one mesh rebuilt a few times a second
 	tendril_mi = MeshInstance3D.new()
@@ -111,6 +116,7 @@ func _build_world() -> void:
 	(meshes[0] as BoxMesh).size = Vector3(0.07, 0.04, 0.1)
 	(meshes[1] as TorusMesh).inner_radius = 0.025; (meshes[1] as TorusMesh).outer_radius = 0.05
 	(meshes[2] as PrismMesh).size = Vector3(0.07, 0.07, 0.04)
+	if F569.on(): mats = F569.scrap_mat(col.lightened(0.4)); meshes = [F569.scrap(0), F569.scrap(1), F569.scrap(2)]
 	for i in 18:
 		var mi := MeshInstance3D.new(); mi.mesh = meshes[i % 3]; mi.material_override = mats; vp.add_child(mi)
 		bits.append({ node = mi, a = TAU * i / 18.0 + randf() * 0.3, r = randf_range(1.6, 2.2), y = randf_range(-0.9, 0.9), d = randf() * 0.25,
@@ -153,6 +159,7 @@ func _tone() -> Color:
 	return GOLD if lv >= 5 else col.lerp(Color(1.0, 0.3, 0.55), 0.75)
 
 func _build_tendrils(power: float) -> void:
+	if F569.on(): tendril_mi.mesh = F569.bolts(TENDRILS, power, _tone()); return
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var c := _tone()
 	for k in TENDRILS:
@@ -252,7 +259,8 @@ func _draw_over() -> void:
 		fa = clampf((t - (T_FLASH - 0.08)) / 0.08, 0.0, 1.0) if t < T_FLASH else 1.0 - clampf((t - T_FLASH) / 0.3, 0.0, 1.0)
 	# vignette in the gun's colour
 	var vr := sz.length() * 0.5
-	for k in 6:
+	if _edge: F569.tint(_edge, _tone().darkened(0.6))
+	for k in (0 if _edge else 6):
 		var rr := vr * (1.0 - k * 0.06)
 		over.draw_arc(c, rr, 0, TAU, 64, Color(_tone().darkened(0.6), 0.12), vr * 0.12, true)
 	# words after the swap: name and the level stamp
