@@ -212,7 +212,7 @@ func _phase_zone() -> void:
 	var inside := Vector3(rc.x, float(z.get("y", 0.0)) + 0.3, rc.y)
 	pl.global_position = inside; pl.velocity = Vector3.ZERO
 	var kind: String = z.get("kind", "")
-	var started := await _wait_until(func(): return story.active or Game.is_complete(z.id) or story.index != k, 12.0)
+	var started := await _wait_until(func(): return story.active or Game.is_complete(z.id) or story.index != k, 20.0 if z.id == "yard_gate" else 12.0)     # (story495: on a first visit the gate fight waits for the OUTBOUND crates' talk, about 12 s)
 	_ok("%s: the zone starts when Vesk walks in" % tag, started, "kind '%s' active %s" % [kind, story.active])
 	if v == 0 and started and kind != "boss":
 		await _knockout_check(tag, z, k, inside)

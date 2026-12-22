@@ -62,13 +62,15 @@ static func talk_due() -> bool:
 ## story.gd: true = don't begin zone z yet (the player is inside it)
 static func hold(z: Dictionary) -> bool:
 	if not on: return false
+	if preload("res://scripts/level/story495/story495.gd").hold_gate(z): return true   # story495: the OUTBOUND crates before the gate fight
 	var kind: String = z.get("kind", "")
 	if kind != "" and kind != "activate": return false   # (fights and crank / switch fights only: set pieces are rides)
 	if Game.input_locked: return false
 	var id := String(z.get("id", ""))
 	if _hold_z != id: _hold_z = id; _hold_t = now(); _hold_said = false
 	var waited := now() - _hold_t
-	if waited < HOLD_CAP and talk_due(): return true
+	var talk := talk_due()
+	if waited < HOLD_CAP and (talk or preload("res://scripts/level/story495/story495.gd").hold(z, talk)): return true   # story495: clear talk on its way, and a breath after it
 	if log_on and waited > 0.1 and not _hold_said: _hold_said = true; print("[s219] HOLD %s began after %.1f s%s" % [id, waited, " (cap)" if waited >= HOLD_CAP else ""])
 	return false
 
@@ -100,7 +102,8 @@ static func _stem(id: String) -> String:
 
 func _ready() -> void:
 	_cur = ""; _shard_due = false; _hold_z = ""
-	Snd.line_started.connect(func(id, _sp, _t): _cur = String(id); _cur_t = now())
+	Snd.line_started.connect(func(id, _sp, _t):
+		if preload("res://scripts/level/story496/story496.gd").on_cast(id): _cur = String(id); _cur_t = now())   # story496: not a passer-by's shout or the PA
 	Game.zone_cleared.connect(_on_clear)
 
 var _quiet_t := 0.0
