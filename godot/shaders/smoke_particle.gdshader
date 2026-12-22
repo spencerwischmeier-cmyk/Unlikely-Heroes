@@ -5,6 +5,7 @@ render_mode blend_mix, cull_disabled, depth_draw_never, diffuse_lambert_wrap, sp
 
 uniform float ember = 0.0;
 uniform vec3 ember_col : source_color = vec3(1.0, 0.42, 0.12);
+uniform bool compat_depth = false;    // unseen529: `--unseen529` turns it on (chaos.gd)
 uniform sampler2D depth_texture : hint_depth_texture, filter_linear_mipmap;
 
 varying vec4 pc;
@@ -38,6 +39,9 @@ void fragment() {
 	vec3 nrm = normalize(vec3(q * 1.6 + (vec2(n) - 0.5) * 0.6, 0.6));
 	NORMAL = nrm;
 	float d = textureLod(depth_texture, SCREEN_UV, 0.0).r;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	if (compat_depth) { d = d * 2.0 - 1.0; }     // the website and phones: depth runs -1..1 there; read as 0..1 the fade below hides every puff
+#endif
 	vec4 vp = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, d, 1.0); vp.xyz /= vp.w;
 	float soft = clamp((VERTEX.z - vp.z) / 1.2, 0.0, 1.0);
 	ALBEDO = pc.rgb * (0.75 + 0.5 * n);
