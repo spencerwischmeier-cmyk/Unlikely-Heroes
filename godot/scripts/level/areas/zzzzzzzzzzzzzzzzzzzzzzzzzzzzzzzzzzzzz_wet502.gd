@@ -24,3 +24,6 @@ static func build(L) -> void:
 		elif a.begins_with("--g662-cut="):
 			var y := Node.new(); y.set_script(load("res://scripts/level/g662/g662_cut.gd")); y.name = "G662Cut"
 			y.set("dir", a.substr(11)); L.add_child(y)
+		elif a.begins_with("--g704-cut="):
+			var z := Node.new(); z.set_script(load("res://scripts/level/g662/g704_cut.gd")); z.name = "G704Cut"
+			z.set("dir", a.substr(11)); L.add_child(z)
