@@ -144,8 +144,10 @@ class Parts:
 	func mesh(old: Mesh) -> ArrayMesh:
 		var out := ArrayMesh.new()
 		for i in solid.size():
-			var n := out.get_surface_count(); (solid[i] as SurfaceTool).generate_tangents(); (solid[i] as SurfaceTool).commit(out)
-			if out.get_surface_count() == n: out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, old.surface_get_arrays(i))
+			var st: SurfaceTool = solid[i]
+			var got = st.commit_to_arrays()[Mesh.ARRAY_VERTEX]
+			if got != null and got.size() > 0: st.generate_tangents(); st.commit(out)
+			else: out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, old.surface_get_arrays(i))
 			out.surface_set_material(i, old.surface_get_material(i))
 		return out
 	## A round stem through `pts` with a radius at each, `sides` flat sides, smooth to the light.
