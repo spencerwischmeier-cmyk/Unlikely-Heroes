@@ -376,7 +376,7 @@ func column(pos: Vector3, size := 1.0, height := 26.0, lean := 0.18) -> void:
 	fv.position = pos + Vector3(w * lean * 0.35, height * 0.5 - 0.5, 0)
 	var m := ShaderMaterial.new(); m.shader = load("res://shaders/smoke_column.gdshader")
 	m.set_shader_parameter("noise_tex", _noise_tex3d()); m.set_shader_parameter("lean", lean)
-	fv.material = m
+	fv.material = m; preload("res://scripts/level/g650/g650.gd").dress(fv)
 	add_child(fv)
 
 ## a low, sunlit cloud bank drifting below the islands (FogVolume ellipsoid)
