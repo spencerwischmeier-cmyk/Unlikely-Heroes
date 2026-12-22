@@ -17,9 +17,14 @@ extends Node
 ##   - aa280 holds thin lines at least a pixel wide by scaling them with distance; their shadows widen with them.
 ## pop222's stand-ins keep their `mesh`: only the renderer's instance is emptied, because other scripts read the meshes they
 ## find under a piece (cam187 traces rays through them). They carry the meta `draw498`.
+## draw504 (`--no-draw504`): pieces with the level's own surface shaders too (painted steel, floor slabs, garden surfaces),
+## if the shader neither moves the surface nor cuts holes in it (read from its code). pop222's dithering copies of them dither
+## their shadow away as well; those go in batches of their own that do the same, dot for dot.
 ## Left alone: meshes that live only on the renderer's side (ArrayMesh: reading them back would stall it mid-play).
 const T := preload("res://scripts/level/draw498/draw498_twin.gd")
 static var ON := not OS.get_cmdline_user_args().has("--no-draw498")
+static var ON504 := not OS.get_cmdline_user_args().has("--no-draw504")
+const BIG := 40.0                # draw504: a floor slab longer than this stays on its own (its batch would reach into every cascade)
 const SLICE_US := 1500
 const MIN_GROUP := 3
 const WATCH := 3.0               # seconds between listing the pieces and merging them: one that moved meanwhile is a mover, left alone
@@ -28,6 +33,11 @@ const CELL := 32.0
 const FAR := 1.0e6               # "no draw distance"
 const SHADER := """shader_type spatial;
 render_mode cull_back;
+#define DITHER 0
+#if DITHER
+varying float cam_d;
+varying flat vec2 fade;
+#endif
 uniform float px_k = 0.0;        // aa280: metres per pixel per metre of distance
 void vertex() {
 	// CUSTOM0: the piece's middle, a thin line's thickness (0: not a line). CUSTOM1: a line's half length along its axis, the draw distance
@@ -43,6 +53,18 @@ void vertex() {
 		vec3 along = h * (dot(v, h) / dot(h, h));
 		VERTEX = CUSTOM0.xyz + along + (v - along) * f;
 	}
+#if DITHER
+	fade = UV;                                                 // where it dithers away, as in pop222's copy of its shader
+	cam_d = distance((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz, cam);
+#endif
+}
+void fragment() {
+#if DITHER
+	if (fade.y > 0.0 && cam_d > fade.x) {
+		float k = clamp((fade.y - cam_d) / max(0.01, fade.y - fade.x), 0.0, 1.0);
+		if (fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715)))) > k) discard;
+	}
+#endif
 }
 """
 
@@ -110,8 +132,13 @@ func _sort() -> void:
 			or t.visibility_range_begin > 0.0 or not t.visibility_parent.is_empty() or t.visibility_range_fade_mode != GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED):
 			_skip("casts another way"); continue
 		var m := t.get_active_material(0)
-		var cull := BaseMaterial3D.CULL_BACK
-		if m != null:
+		var cull := int(BaseMaterial3D.CULL_BACK)
+		if m is ShaderMaterial and ON504:
+			var how := _plain(m as ShaderMaterial)
+			if how < 0 or t.material_overlay != null: _skip("material"); continue
+			if (t.global_transform.basis.get_scale() * t.mesh.get_aabb().size).length() > BIG: _skip("big slab"); continue
+			cull = how
+		elif m != null:
 			if not (m is StandardMaterial3D): _skip("material"); continue
 			var s := m as StandardMaterial3D
 			if s.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED or s.distance_fade_mode != BaseMaterial3D.DISTANCE_FADE_DISABLED \
@@ -126,6 +153,26 @@ func _sort() -> void:
 		else: _skip("few in cell", _cells[k].size())
 	_t = 0.0
 	_state = 2
+
+## draw504: a surface shader whose shadow is just the mesh's own shape: its cull mode (+ DITHERS if it is one of pop222's
+## dithering copies), else -1. Read once per shader.
+const DITHERS := 10
+var _shaders := {}               # Shader -> as above
+func _plain(m: ShaderMaterial) -> int:
+	if m.shader == null or m.next_pass != null: return -1
+	if not _shaders.has(m.shader): _shaders[m.shader] = plain_code(m.shader.code)
+	return _shaders[m.shader]
+
+static func plain_code(code: String) -> int:
+	var c := RegEx.create_from_string("//[^\n]*|/\\*[\\s\\S]*?\\*/").sub(code, "", true)
+	# (ALPHA, holes, moved vertices, pictures of its own depth, other passes, code from elsewhere)
+	if RegEx.create_from_string("\\b(ALPHA\\w*|DEPTH|POSITION|PROJECTION_MATRIX|skip_vertex_transform|world_vertex_coords|shadows_disabled|shadow_to_opacity|depth_test_disabled|depth_draw_never|blend_add|blend_sub|blend_mul|IN_SHADOW_PASS)\\b|#include").search(c) != null: return -1
+	if RegEx.create_from_string("\\bVERTEX(\\.\\w+)?\\s*[-+*/]?=[^=]|\\bMODEL(VIEW)?_MATRIX\\s*[-+*/]?=[^=]").search(c) != null: return -1
+	var cull := 1 if c.contains("cull_front") else (2 if c.contains("cull_disabled") else 0)
+	match c.count("discard"):
+		0: return cull
+		1: return cull + DITHERS if c.contains("p222_k) discard;") else -1
+	return -1
 
 ## one small step: a piece read into the batch being made, that batch put up, or one of its pieces told to stop casting
 ## (until then it casts twice, which looks the same)
@@ -161,6 +208,7 @@ var _verts := PackedVector3Array()
 var _ix := PackedInt32Array()
 var _c0 := PackedFloat32Array()
 var _c1 := PackedFloat32Array()
+var _uv := PackedVector2Array()  # dithering pieces: from, to (metres)
 
 func _read(c: Array) -> void:
 	var t = c[0]
@@ -188,6 +236,10 @@ func _read(c: Array) -> void:
 	var pos := Transform3D(xf.basis, xf.origin - _org) * src
 	_c0.append_array(_times([mid.x, mid.y, mid.z, thin], src.size()))
 	_c1.append_array(_times([h.x, h.y, h.z, d], src.size()))
+	if int(_key[1]) >= DITHERS:
+		var f = (t.get_active_material(0) as ShaderMaterial).get_shader_parameter("p222_fade")
+		var uv := PackedVector2Array(); uv.resize(src.size()); uv.fill(f if f is Vector2 else Vector2(0.0, -1.0))
+		_uv.append_array(uv)
 	var base := _verts.size()
 	if xf.basis.determinant() < 0.0: si.reverse()             # mirrored: keep the same side facing out
 	for j in si.size(): si[j] += base
@@ -211,6 +263,7 @@ func _put_up() -> void:
 	out[Mesh.ARRAY_INDEX] = _ix
 	out[Mesh.ARRAY_CUSTOM0] = _c0
 	out[Mesh.ARRAY_CUSTOM1] = _c1
+	if not _uv.is_empty(): out[Mesh.ARRAY_TEX_UV] = _uv
 	_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out, [], {},
 		(Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT))
 	_mesh.surface_set_material(0, _material(_key[1]))
@@ -227,7 +280,7 @@ func _put_up() -> void:
 	n_batches += 1
 	_made = _new
 	_new = []
-	_verts = PackedVector3Array(); _ix = PackedInt32Array(); _c0 = PackedFloat32Array(); _c1 = PackedFloat32Array()
+	_verts = PackedVector3Array(); _ix = PackedInt32Array(); _c0 = PackedFloat32Array(); _c1 = PackedFloat32Array(); _uv = PackedVector2Array()
 
 func _hand_over(r: int) -> void:
 	_dirty.append(r)                                          # one look at it, in case it changed state unseen
@@ -250,7 +303,8 @@ func _hand_over(r: int) -> void:
 func _material(cull: int) -> ShaderMaterial:
 	if not _mats.has(cull):
 		var sh := Shader.new()
-		sh.code = SHADER.replace("cull_back", ["cull_back", "cull_front", "cull_disabled"][cull])
+		sh.code = SHADER.replace("cull_back", ["cull_back", "cull_front", "cull_disabled"][cull % DITHERS])
+		if cull >= DITHERS: sh.code = sh.code.replace("#define DITHER 0", "#define DITHER 1")
 		var m := ShaderMaterial.new(); m.shader = sh
 		m.set_shader_parameter("px_k", maxf(_k, 0.0))
 		_mats[cull] = m
