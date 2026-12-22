@@ -123,7 +123,7 @@ func _start(u0 := 0.0, extra := 0.0) -> void:
 	var dir := Vector3(cos(a), 0, sin(a))
 	var side := Vector3.UP.cross(dir)
 	var p0 := MID + side * _rng.randf_range(-320.0, 320.0) - dir * (RUN * 0.5) + Vector3(0, _rng.randf_range(260.0, 360.0), 0)
-	var tr := { p0 = p0, dir = dir, d = 0.0, life = _rng.randf_range(LIFE.x, LIFE.y), segs = [], done = false, k = slot }
+	var tr := { p0 = p0, dir = dir, d = 0.0, life = _rng.randf_range(LIFE.x, LIFE.y), segs = [], done = false, k = slot, f = 1.0 - 0.6 * recovery() }
 	_trails.append(tr)
 	stats.started += 1
 	if u0 > 0.0:
@@ -133,6 +133,17 @@ func _start(u0 := 0.0, extra := 0.0) -> void:
 			_lay(tr, _t - extra - (flown - (j + 1) * SEG) / SPEED)     # laid as the craft passed: the first is the oldest
 		tr.d = flown
 		if u0 >= 1.0: tr.done = true
+
+## atmos500 (`--no-atmos500` = atmos499 as it shipped): the contrails follow atmos497's recovery after the boss
+static var A500: bool = not OS.get_cmdline_user_args().has("--no-atmos500")
+var _a497n: Node = null
+func _a497() -> Node:
+	if _a497n == null or not is_instance_valid(_a497n): _a497n = L.get_node_or_null("Atmos497") if L else null
+	return _a497n
+## atmos497's k (0 before the boss .. 1 recovered); 0 without it or with atmos500 off
+func recovery() -> float:
+	var n: Node = _a497() if A500 else null
+	return clampf(float(n.get("k")), 0.0, 1.0) if n else 0.0
 
 var _cleared := false
 func _clear() -> void:
@@ -177,7 +188,13 @@ func _process(dt: float) -> void:
 	_next -= dt
 	if _next <= 0.0:
 		_next = _rng.randf_range(22.0, 45.0)
-		if not over:
+		# atmos500: with atmos497 there, the exodus eases out along its recovery (fewer and fainter crossings, none from
+		# k 0.9) instead of stopping at the defeat; without it (or `--no-atmos500`), none once the level is done
+		var go := not over
+		if A500 and _a497() != null:
+			var rk := recovery()
+			go = rk <= 0.0 or (rk < 0.9 and _rng.randf() >= rk)     # (no roll before the boss: the seeded sky is as atmos499's)
+		if go:
 			var live := 0
 			for tr in _trails: if not tr.done: live += 1
 			if live < MAX_TRAILS: _start()
@@ -204,7 +221,7 @@ func _process(dt: float) -> void:
 				continue
 			alive = true; segs_live += 1
 			var w := 1.8 + 11.0 * (1.0 - exp(-age / 35.0))                      # m wide: a thin line that spreads
-			var a := 0.62 * smoothstep(0.0, 2.5, age) * (1.0 - smoothstep(life * 0.45, life, age)) * (1.0 - 0.35 * smoothstep(0.0, 40.0, age))
+			var a := float(tr.get("f", 1.0)) * 0.62 * smoothstep(0.0, 2.5, age) * (1.0 - smoothstep(life * 0.45, life, age)) * (1.0 - 0.35 * smoothstep(0.0, 40.0, age))
 			var c: Vector3 = (s.c as Vector3) + _wind * (1.4 * age)               # it drifts downwind
 			_mm.set_instance_transform(i, Transform3D(Basis(d * (SEG * 1.02), Vector3.UP, across * w), c))
 			_mm.set_instance_color(i, Color(1, 1, 1, a))
