@@ -12,6 +12,7 @@ extends Node
 ## No lights, colliders, new shaders or additive blending; grade / tonemap / glow / fog untouched; signs untouched. Seeded
 ## (500xxx). PC only: phones build nothing. `--no-atmos500` = off (this and the contrail easing in atmos499);
 ## `--atmos500-log` = census.
+const O623 := preload("res://scripts/level/o623/o623.gd")
 const Device := preload("res://scripts/device.gd")
 const R245 := preload("res://scripts/level/roam245/roam245.gd")
 const F := preload("res://scripts/level/flake265/flake265.gd")
@@ -112,12 +113,37 @@ func _launch(s: Dictionary, i: int, u0 := 0.0) -> void:
 	s.v = 1.0 / _rng.randf_range(DUR.x, DUR.y)
 	s.len = _rng.randf_range(30.0, 48.0)
 	stats.launched += 1
+	# o623: the hull's turn is the same all the way up
+	s.out = Vector3(cos(float(s.a)), 0, sin(float(s.a)))
+	s.bs = Basis.looking_at(_heading(s.out), Vector3.UP).scaled(Vector3.ONE * float(s.len))
+	s.x = Transform3D(s.bs, Vector3.ZERO) * _base
+
+## nose up, but not as steep as the climb
+static func _heading(out: Vector3) -> Vector3:
+	var fw := (out * (R.y - R.x) + Vector3(0, H.y - H.x, 0)).normalized()
+	return (out + Vector3(0, clampf(fw.y, 0.0, 0.45), 0)).normalized()
 
 func _a497() -> Node:
 	if _a497n == null or not is_instance_valid(_a497n): _a497n = L.get_node_or_null("Atmos497") if L else null
 	return _a497n
 
 func _place(i: int, s: Dictionary) -> void:
+	if O623.ON:
+		if float(s.u) < 0.0:
+			if s.get("hid", false): return
+			s.hid = true
+		else:
+			s.hid = false
+			var v: float = s.u
+			var o: Vector3 = s.out
+			var ev := v * v * (3.0 - 2.0 * v) * 0.35 + v * 0.65
+			var at := MID + o * lerpf(R.x, R.y, ev) + Vector3(0, lerpf(H.x, H.y, ev), 0)
+			var x: Transform3D = s.x
+			if v < 0.05 or v > 0.94:      # a speck at each end
+				var k := maxf(smoothstep(0.0, 0.05, v) * (1.0 - smoothstep(0.94, 1.0, v)), 0.002)
+				x = Transform3D(x.basis * k, x.origin * k)
+			_mm.set_instance_transform(i, Transform3D(x.basis, at + x.origin))
+			return
 	if float(s.u) < 0.0:
 		_mm.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ONE * 0.001), Vector3(0, -5000, 0)))
 		return
@@ -125,14 +151,27 @@ func _place(i: int, s: Dictionary) -> void:
 	var out := Vector3(cos(float(s.a)), 0, sin(float(s.a)))
 	var e := u * u * (3.0 - 2.0 * u) * 0.35 + u * 0.65                     # a little slower to start
 	var p := MID + out * lerpf(R.x, R.y, e) + Vector3(0, lerpf(H.x, H.y, e), 0)
-	var fw := (out * (R.y - R.x) + Vector3(0, H.y - H.x, 0)).normalized()
-	var look := (out + Vector3(0, clampf(fw.y, 0.0, 0.45), 0)).normalized()   # nose up, but not as steep as the climb
+	var look := _heading(out)
 	var g := smoothstep(0.0, 0.05, u) * (1.0 - smoothstep(0.94, 1.0, u))      # a speck at each end
 	var sc := float(s.len) * maxf(g, 0.002)
 	_mm.set_instance_transform(i, Transform3D(Basis.looking_at(look, Vector3.UP).scaled(Vector3.ONE * sc), p) * _base)
 
+var _turn := 0
+## o623: while no ship starts or arrives there is nothing else to look after. False = one does this frame
+func _climb(dt: float) -> bool:
+	for s in _ships:
+		if float(s.wait) <= dt if float(s.u) < 0.0 else float(s.u) + float(s.v) * dt >= 1.0: return false
+	_turn += 1
+	for i in _ships.size():
+		var s: Dictionary = _ships[i]
+		if float(s.u) < 0.0: s.wait = float(s.wait) - dt; continue
+		s.u = float(s.u) + float(s.v) * dt
+		if (_turn + i) % 2 == 0: _place(i, s)
+	return true
+
 func _process(dt: float) -> void:
 	_t += dt
+	if O623.ON and _t >= 20.0 and not log_on and _climb(dt): return
 	var over := R245.level_done()
 	var n497 := _a497()
 	var k: float = clampf(float(n497.get("k")), 0.0, 1.0) if n497 else (1.0 if over else 0.0)

@@ -18,6 +18,7 @@ const Tone := preload("res://scripts/level/docks105/crate_tone.gd")   # docks105
 const CL := 6.0        # container length
 const CW := 2.5        # container width
 const B574 := preload("res://scripts/level/berth574/berth574.gd")   # the Sky Berth's cradle and ramps up close (PC)
+const G655 := preload("res://scripts/level/g655/g655.gd")   # bay frames, deck edges, the crane's drum up close (PC)
 const P583 := preload("res://scripts/level/pole583/pole583.gd")   # power poles, pier lamp posts, fuel line ends up close (PC)
 
 static var _mats := {}
@@ -208,6 +209,7 @@ static func jib_crane(L: Node3D, A: Node3D, pos: Vector3, plinth: float, height:
 	var cr := DocksDressing.place(piv, "jib_crane", Vector3(-0.33 * s, 0, 0), 0.0, height, false)
 	if cr == null:
 		L.box(Vector3(0, height * 0.4, 0), Vector3(2, height * 0.8, 2), M.paint(Color(0.95, 0.75, 0.2)), false, piv)
+	else: G655.drum(piv, height, s, L.mat_dark)
 	# the load: a container on a cable under the hook
 	var tip := Vector3(-1.21 * s, 0.47 * s, 0)
 	var hang := Node3D.new(); hang.position = tip; piv.add_child(hang)
@@ -238,6 +240,7 @@ static func build(L: Node3D, A: Node3D) -> void:
 static func _canyon(L: Node3D, A: Node3D) -> void:
 	var pd: Rect2 = L.rect(70, 30, 28, 40)
 	L.island("pier_d", pd, 0.0, Color(0.9, 0.92, 0.95))
+	G655.edges(L, pd, 0.0, [["n", 56, 84], ["s", 56, 84], ["w", 10, 50], ["e", 10, 14], ["e", 46, 50]], L.mat_dark)
 	# railings: gangway gap west, rail gap north, open to the warehouse east, freighter gangway south
 	L.fence(pd, 0.0, [["w", 27, 33], ["n", 71, 77], ["s", 66, 72]], "nsw")
 	L.railing(84, 10, 84, 14, 0.0); L.railing(84, 46, 84, 50, 0.0)
@@ -383,6 +386,7 @@ static func _moored_blimp(L: Node3D, A: Node3D) -> void:
 static func _warehouse(L: Node3D, A: Node3D) -> void:
 	var r: Rect2 = L.rect(98, 30, 28, 32)
 	L.island("depot", r, 0.0, Color(0.86, 0.85, 0.82))
+	G655.edges(L, r, 0.0, [["n", 84, 112], ["s", 84, 112], ["e", 14, 18], ["e", 42, 46]], L.mat_dark)
 	var H := 9.0
 	var wall := _m("wall", func(): return M.surface("paint", Color(0.83, 0.79, 0.7), 0.35, 0.55, 0.35, true)) as Material
 	var trim := _m("trim", func(): return M.paint(Color(0.2, 0.42, 0.5), true)) as Material
@@ -395,7 +399,9 @@ static func _warehouse(L: Node3D, A: Node3D) -> void:
 	for x in range(86, 112, 4):
 		for z in [13.9, 46.1]: L.box(Vector3(x, H / 2, z), Vector3(0.5, H, 0.3), trim, false)
 	for z in range(16, 46, 4):
-		for x in [83.9, 112.1]: L.box(Vector3(x, H / 2, z), Vector3(0.3, H, 0.5), trim, false)
+		for x in [83.9, 112.1]:
+			var foot := G655.over_bay(z, [[37, 42], [18, 23]] if x < 100 else [[27, 33]])      # not down through a doorway (PC)
+			L.box(Vector3(x, (H + foot) / 2, z), Vector3(0.3, H - foot, 0.5), trim, false)
 	L.box(Vector3(98, H + 0.25, 30), Vector3(28.6, 0.5, 32.6), trim, false)
 	_sign(L, "DEPOT 7", Vector3(83.7, 7.3, 30), -PI / 2, 2.2, Color(1, 0.85, 0.4))
 	_sign(L, "GRUDDCO FREIGHT\nNO LOITERING. NO WHISTLING. NO JOY.", Vector3(98, 7.2, 46.2), 0.0, 0.9, Color(1, 0.55, 0.35))
@@ -431,10 +437,7 @@ static func _warehouse(L: Node3D, A: Node3D) -> void:
 	shutter(L, A, "bay1", Vector3(84.3, 0, 39.5), 5.0, 5.2, false, AABB(Vector3(76, -1, 36.5), Vector3(14, 6, 6.5)))
 	shutter(L, A, "bay2", Vector3(84.3, 0, 20.5), 5.0, 5.2, false, AABB(Vector3(78, -1, 17.5), Vector3(12, 6, 6)))
 	shutter(L, A, "bay3", Vector3(111.7, 0, 30), 6.0, 5.2, false)
-	for d in [[84.3, 39.5, 5.0], [84.3, 20.5, 5.0], [111.7, 30, 6.0]]:
-		L.box(Vector3(d[0], 5.45, d[1]), Vector3(0.9, 0.5, d[2] + 0.8), M.hazard(), false)
-		for s in [-1, 1]: L.box(Vector3(d[0], 2.6, d[1] + s * (d[2] / 2 + 0.2)), Vector3(0.9, 5.2, 0.4), M.hazard(), false)
-		beacon(L, A, Vector3(d[0] + (-0.6 if d[0] < 100 else 0.6), 6.0, d[1]), Color(1, 0.55, 0.1), 1.0, 0.0, 0.5, 0.2, false)
+	bay_frames(L, A, [[84.3, 39.5, 5.0], [84.3, 20.5, 5.0], [111.7, 30, 6.0]])
 	# interior lights
 	for p in [Vector3(90, 7.5, 22), Vector3(90, 7.5, 38), Vector3(100, 7.5, 22), Vector3(100, 7.5, 38), Vector3(108, 7.5, 30)]:
 		var l := OmniLight3D.new(); l.light_color = Color(1, 0.82, 0.6); l.light_energy = 2.2; l.omni_range = 11.0
@@ -527,6 +530,14 @@ static func _warehouse(L: Node3D, A: Node3D) -> void:
 	DocksDressing.skin_box(tc, "container", cont_mat(2).albedo_color)
 	A.loopers.append({ node = trolley, pts = PackedVector3Array([Vector3(87, 0, 34.5), Vector3(109, 0, 34.5)]), len = 44.0, speed = 2.0, d = 0.0, yaw_off = 0.0 })
 
+## the striped frame round each loading bay: [x, z, width]
+static func bay_frames(L: Node3D, A: Node3D, bays: Array) -> void:
+	for d in bays:
+		L.box(Vector3(d[0], 5.45, d[1]), Vector3(0.9, 0.5, d[2] + 0.8), M.hazard(), false)
+		for s in [-1, 1]: L.box(Vector3(d[0], 2.6, d[1] + s * (d[2] / 2 + 0.2)), Vector3(0.9, 5.2, 0.4), M.hazard(), false)
+		beacon(L, A, Vector3(d[0] + (-0.6 if d[0] < 100 else 0.6), 6.0, d[1]), Color(1, 0.55, 0.1), 1.0, 0.0, 0.5, 0.2, false)
+		G655.bay(L, Vector3(d[0], 0, d[1]), d[2], d[0] > 100, L.mat_dark)
+
 static func _rack(L: Node3D, p: Vector3) -> void:
 	var steel := _m("rack", func(): return M.paint(Color(0.2, 0.42, 0.62)))
 	var shelf := _m("rack_shelf", func(): return M.paint(Color(0.95, 0.55, 0.15)))
@@ -560,7 +571,7 @@ static func _sign(L: Node3D, text: String, pos: Vector3, yaw: float, size: float
 static func _berth(L: Node3D, A: Node3D) -> void:
 	var r: Rect2 = Rect2(112, 18, 26, 24)
 	L.island("berth", r, 0.0, Color(0.88, 0.9, 0.93))
-	L.fence(r, 0.0, [], "nse")
+	L.fence(r, 0.0, [], "nse"); G655.edges(L, r, 0.0, [["n", 112, 138], ["s", 112, 138], ["e", 18, 42]], L.mat_dark)
 	L.label("SKY BERTH", Vector3(117, 0, 30), 2.4, Color(0.75, 0.98, 1), PI / 2)
 	# the freighter rides above the cradle, bow north
 	var ship := Node3D.new(); ship.position = Vector3(129, 0, 30); L.add_child(ship)
