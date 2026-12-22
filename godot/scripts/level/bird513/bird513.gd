@@ -10,6 +10,7 @@ const Device := preload("res://scripts/device.gd")
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-bird513") and Device.tier() == "pc"
 static var _mat: StandardMaterial3D
 static var _cache := {}
+const K := preload("res://scripts/level/load614/load614_mesh.gd")
 
 ## back, belly, head, neck, wing, wing tip, bar, beak, legs
 const LOOK := {
@@ -98,7 +99,9 @@ static func _legs(s: Hide513, L: Array, y: float) -> void:
 ## sitting: chest up, head over it, wings folded, legs. Flying: stretched level
 static func body(look: String, pose: String, with_head := true) -> ArrayMesh:
 	var key := "%s|%s|%s" % [look, pose, with_head]
-	if _cache.has(key): return _cache[key]
+	if not _cache.has(key): _cache[key] = K.mesh("b513 " + key, _body.bind(look, pose, with_head))     # load614: kept on disk
+	return _cache[key]
+static func _body(look: String, pose: String, with_head: bool) -> ArrayMesh:
 	var s := Hide513.new(); var L: Array = LOOK[look]; var gull := look == "gull"
 	var sheen := look == "pigeon"
 	var feather := func(t: float, _i: int) -> Color: return (L[0] as Color).lerp(L[1], smoothstep(1.2, 2.0, t))
@@ -122,13 +125,15 @@ static func body(look: String, pose: String, with_head := true) -> ArrayMesh:
 				var w := [[Vector3(sd * 0.066, 0.14, -0.1), 0.0, 0.0], [Vector3(sd * 0.071, 0.138, -0.092), 0.012, 0.026], [Vector3(sd * 0.079, 0.13, -0.05), 0.016, 0.046], [Vector3(sd * 0.08, 0.124, 0.0), 0.015, 0.05], [Vector3(sd * 0.07, 0.12, 0.05), 0.013, 0.044],
 					[Vector3(sd * 0.063, 0.12, 0.07), 0.012, 0.04], [Vector3(sd * 0.055, 0.118, 0.09), 0.011, 0.034], [Vector3(sd * 0.038, 0.115, 0.135), 0.008, 0.02], [Vector3(sd * 0.016, 0.114, 0.19), 0.004, 0.008], [Vector3(sd * 0.012, 0.114, 0.2), 0.0, 0.0]]
 				s.loft(w, func(i, _t): return L[5] if i >= 6 else (L[6] if i == 5 or (sheen and i == 3) else L[4]))
-	var m := s.mesh(); _cache[key] = m; return m
+	return s.mesh()
 
 ## one spread wing out to side sd, root at the pivot, span 1: the arm bows forward to the wrist, then the hand sweeps back to
 ## the tip; the trailing edge is cut into feathers
 static func wing(look: String, sd: float) -> ArrayMesh:
 	var key := "w%s|%s" % [look, sd]
-	if _cache.has(key): return _cache[key]
+	if not _cache.has(key): _cache[key] = K.mesh("b513 " + key, _spread.bind(look, sd))     # load614: kept on disk
+	return _cache[key]
+static func _spread(look: String, sd: float) -> ArrayMesh:
 	var s := Hide513.new(); var L: Array = LOOK[look]
 	var gull := look == "gull"
 	const NU := 22; const NV := 6
@@ -156,7 +161,21 @@ static func wing(look: String, sd: float) -> ArrayMesh:
 			for r in rows: r.reverse()
 			for k in cols: k.reverse()
 		s.sheet(rows, cols, false)
-	var m := s.mesh(); _cache[key] = m; return m
+	return s.mesh()
+
+static func _lone_head(look: String) -> ArrayMesh:
+	var key := "head|" + look
+	if not _cache.has(key):
+		_cache[key] = K.mesh("b513 " + key, func() -> Mesh: var sk := Hide513.new(); _head(sk, LOOK[look], Vector3.ZERO, true); return sk.mesh())
+	return _cache[key]
+
+## first615: every shape the birds below take, with the level instead of when they come
+static func draw_all() -> void:
+	if not ON: return
+	for look: String in ["gull", "pigeon", "dove", "sparrow", "dark"]:
+		if look != "dark": body(look, "sit")
+		body(look, "fly"); wing(look, -1.0); wing(look, 1.0)
+	body("gull", "sit", false); body("gull", "stand", false); _lone_head("gull")
 
 # ---------------------------------------------------------------- putting them on
 static func _hide(n: Node, keep: Array = []) -> void:      # (hidden, not freed: their own systems may still know them)
@@ -198,11 +217,8 @@ static func perched(b: Dictionary) -> void:
 	b.b513_sit = _put(n, body(look, "sit", not own_head), Vector3.ONE * s, turn, true)
 	b.b513_fly = _put(n, body(look, "stand" if own_head else "fly", not own_head), Vector3.ONE * s, turn, true)
 	if own_head:
-		var key := "head|" + look
-		if not _cache.has(key):
-			var sk := Hide513.new(); _head(sk, LOOK[look], Vector3.ZERO, true); _cache[key] = sk.mesh()
 		(b.d.head as Node3D).position = Vector3(0, 0.232, -0.15) * s
-		_put(b.d.head, _cache[key], Vector3.ONE * s, false, true)
+		_put(b.d.head, _lone_head(look), Vector3.ONE * s, false, true)
 	_wing(b.wl, look, _side(b.wl), span, turn); _wing(b.wr, look, _side(b.wr), span, turn)
 	b.b513_up = 2
 	show(b, true)

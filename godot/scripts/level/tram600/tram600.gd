@@ -15,17 +15,19 @@ static func dress(name_: String, old: ArrayMesh) -> ArrayMesh:
 	for i in old.get_surface_count():
 		if old.surface_get_material(i): at[old.surface_get_material(i).resource_name] = i
 	for n: String in NEEDS: if not at.has(n): return old
-	var s := Parts.new(old.get_surface_count())
-	for n: String in ["cx_tram_teal", "cx_tram_cream", "cx_cart_red"]: (s.solid[at[n]] as SurfaceTool).append_from(old, at[n], Transform3D.IDENTITY)
-	# one side and one end, then the same turned round for the other; one bogie, then a copy
-	var half := Parts.new(old.get_surface_count()); var truck := Parts.new(old.get_surface_count())
-	_side(half.solid[at.cx_dark], half.solid[at.cx_steel], half.solid[at.cx_tram_teal], half.solid[at.cx_tram_cream])
-	_end(half, at.cx_steel, half.solid[at.cx_dark], half.solid[at.cx_steel], half.solid[at.cx_cart_red])
-	_bogie(truck.solid[at.cx_dark], truck.solid[at.cx_steel])
-	s.add(half, Transform3D.IDENTITY); s.add(half, Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO))
-	for z: float in [2.8, -2.8]: s.add(truck, Transform3D(Basis.IDENTITY, Vector3(0, 0, z)))
-	_roof(s, at.cx_steel, s.solid[at.cx_dark], s.solid[at.cx_steel], s.solid[at.cx_tram_teal]); _belly(s, at.cx_steel, s.solid[at.cx_dark], s.solid[at.cx_steel])
-	var out: ArrayMesh = s.mesh(old); _shadows(old, out)
+	var out: ArrayMesh = preload("res://scripts/level/load614/load614_mesh.gd").mesh("tram600 " + name_, func() -> Mesh:     # load614: kept on disk
+		var s := Parts.new(old.get_surface_count())
+		for n: String in ["cx_tram_teal", "cx_tram_cream", "cx_cart_red"]: (s.solid[at[n]] as SurfaceTool).append_from(old, at[n], Transform3D.IDENTITY)
+		# one side and one end, then the same turned round for the other; one bogie, then a copy
+		var half := Parts.new(old.get_surface_count()); var truck := Parts.new(old.get_surface_count())
+		_side(half.solid[at.cx_dark], half.solid[at.cx_steel], half.solid[at.cx_tram_teal], half.solid[at.cx_tram_cream])
+		_end(half, at.cx_steel, half.solid[at.cx_dark], half.solid[at.cx_steel], half.solid[at.cx_cart_red])
+		_bogie(truck.solid[at.cx_dark], truck.solid[at.cx_steel])
+		s.add(half, Transform3D.IDENTITY); s.add(half, Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO))
+		for z: float in [2.8, -2.8]: s.add(truck, Transform3D(Basis.IDENTITY, Vector3(0, 0, z)))
+		_roof(s, at.cx_steel, s.solid[at.cx_dark], s.solid[at.cx_steel], s.solid[at.cx_tram_teal]); _belly(s, at.cx_steel, s.solid[at.cx_dark], s.solid[at.cx_steel])
+		return s.mesh(old), preload("res://scripts/level/load614/load614_mesh.gd").mats(old))
+	_shadows(old, out)
 	return out
 
 static func _side(dark: SurfaceTool, steel: SurfaceTool, teal: SurfaceTool, cream: SurfaceTool) -> void:

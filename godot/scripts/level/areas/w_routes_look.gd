@@ -12,7 +12,7 @@ extends RefCounted
 
 const Look := preload("res://scripts/level/routes/routes_look.gd")
 const Life := preload("res://scripts/level/routes/route_life.gd")
-const Shots := preload("res://scripts/level/routes/routes_shots.gd")
+const Shots := "res://scripts/level/routes/routes_shots.gd"   # mem616: a dev script, loaded only when its flag is given
 const S := preload("res://scripts/level/layout/spread.gd")
 
 static func build(L) -> void:
@@ -22,5 +22,5 @@ static func build(L) -> void:
 		Life.build(L)   # --no-route-life leaves the routes still
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--routes-shots="):
-			var s: Node = Shots.new(); s.prefix = a.substr(15); s.name = "RoutesShots"
+			var s: Node = load(Shots).new(); s.prefix = a.substr(15); s.name = "RoutesShots"
 			L.add_child(s)

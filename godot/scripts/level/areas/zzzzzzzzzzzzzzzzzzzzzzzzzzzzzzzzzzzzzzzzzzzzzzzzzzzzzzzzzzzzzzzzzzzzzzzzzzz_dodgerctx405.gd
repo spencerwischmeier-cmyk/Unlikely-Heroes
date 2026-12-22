@@ -8,5 +8,5 @@ static func build(L) -> void:
 		var n: Node = C.new(); n.name = "Dodgerctx405"; L.add_child(n)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--dodgerctx405-log="):
-			var lg: Node = preload("res://scripts/level/dodgerctx405/dodgerctx405_log.gd").new(); lg.name = "Dodgerctx405Log"; L.add_child(lg)
+			var lg: Node = load("res://scripts/level/dodgerctx405/dodgerctx405_log.gd").new(); lg.name = "Dodgerctx405Log"; L.add_child(lg)
 			break

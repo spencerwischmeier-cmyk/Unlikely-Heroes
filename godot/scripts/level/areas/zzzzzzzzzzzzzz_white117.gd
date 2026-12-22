@@ -12,6 +12,6 @@ static func build(L) -> void:
 			L.add_child(n)
 		elif a.begins_with("--white117-shots="):
 			var n := Node.new(); n.name = "White117Shots"
-			n.set_script(preload("res://scripts/level/white117/white117_shots.gd"))
+			n.set_script(load("res://scripts/level/white117/white117_shots.gd"))
 			n.prefix = a.substr(17)
 			L.add_child(n)

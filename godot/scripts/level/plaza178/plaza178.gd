@@ -49,8 +49,11 @@ func _tufts() -> void:
 func _litter(cal: Node) -> void:
 	if cal == null: return
 	var n := 0
-	for k in _L.find_children("Chaos_*", "MultiMeshInstance3D", true, false):
+	const F615 := preload("res://scripts/level/first615/first615.gd")
+	const B299 := preload("res://scripts/level/boot299/boot299.gd")
+	for k in (B299.kept(_L, "chaos") if F615.ON and B299.ON else _L.find_children("Chaos_*", "MultiMeshInstance3D", true, false)):
 		var mmi := k as MultiMeshInstance3D
+		if mmi == null: continue
 		if not (String(mmi.name).trim_prefix("Chaos_") in LOOSE) or mmi.multimesh == null: continue
 		var xfs: Array = mmi.get_meta("xfs", [])
 		for i in mini(xfs.size(), mmi.multimesh.instance_count):

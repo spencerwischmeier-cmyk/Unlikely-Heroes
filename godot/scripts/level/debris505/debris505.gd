@@ -10,7 +10,10 @@ static var ON: bool = not OS.get_cmdline_user_args().has("--no-debris505") and p
 static var _kept := {}      # size or name -> mesh
 
 ## A box of `sz` with rounded edges (54 to 60 vertices in all, no more surfaces than before).
-static func box(sz: Vector3) -> Mesh:
+static func box(sz: Vector3) -> Mesh:     # load614: kept on disk between launches
+	if not _kept.has(sz): _kept[sz] = preload("res://scripts/level/load614/load614_mesh.gd").mesh("d505 box " + preload("res://scripts/level/load614/load614_mesh.gd").hex([sz]), func() -> Mesh: return _box614(sz))
+	return _kept[sz]
+static func _box614(sz: Vector3) -> Mesh:
 	if _kept.has(sz): return _kept[sz]
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_add_box(st, sz, Transform3D.IDENTITY)
@@ -75,7 +78,10 @@ static func _add_bolt(st: SurfaceTool, at: Vector3, r: float, hi: float, toward 
 				st.set_normal(bs * (f[3] as Vector3)); st.set_uv(Vector2(0.5, 0.5)); st.add_vertex(at + bs * (f[k] as Vector3))
 
 ## The torn-loose panel (0.24 x 0.2 x 0.035): two leaves folded along a crease, bolts along the hinge side.
-static func panel(sz: Vector3) -> Mesh:
+static func panel(sz: Vector3) -> Mesh:     # load614: kept on disk between launches
+	if not _kept.has("panel"): _kept["panel"] = preload("res://scripts/level/load614/load614_mesh.gd").mesh("d505 panel " + preload("res://scripts/level/load614/load614_mesh.gd").hex([sz]), func() -> Mesh: return _panel614(sz))
+	return _kept["panel"]
+static func _panel614(sz: Vector3) -> Mesh:
 	if _kept.has("panel"): return _kept["panel"]
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var t := sz.z * 0.45
@@ -86,7 +92,10 @@ static func panel(sz: Vector3) -> Mesh:
 	return _done("panel", st)
 
 ## The hook block bots are lowered on (0.36 x 0.3 x 0.2): a body between two cheek plates, with an axle bolt.
-static func block(sz: Vector3) -> Mesh:
+static func block(sz: Vector3) -> Mesh:     # load614: kept on disk between launches
+	if not _kept.has("block"): _kept["block"] = preload("res://scripts/level/load614/load614_mesh.gd").mesh("d505 block " + preload("res://scripts/level/load614/load614_mesh.gd").hex([sz]), func() -> Mesh: return _block614(sz))
+	return _kept["block"]
+static func _block614(sz: Vector3) -> Mesh:
 	if _kept.has("block"): return _kept["block"]
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_add_box(st, Vector3(sz.x * 0.86, sz.y * 0.9, sz.z * 0.62), Transform3D.IDENTITY, 0.03)

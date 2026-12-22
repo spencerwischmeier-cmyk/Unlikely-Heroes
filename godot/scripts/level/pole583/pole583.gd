@@ -13,7 +13,7 @@ static func _t(at: Vector3, rot := Vector3.ZERO) -> Transform3D: return Transfor
 
 static func _once(key: String, fill: Callable) -> Mesh:
 	if not _cache.has(key):
-		var k := P532.Kit532.new(); fill.call(k); _cache[key] = k.meshes().a
+		_cache[key] = preload("res://scripts/level/load614/load614_mesh.gd").mesh("p583 " + key, func() -> Mesh: var k := P532.Kit532.new(); fill.call(k); return k.meshes().a)   # load614: kept on disk
 	return _cache[key]
 
 static func _bolts(k, at: Vector3, r: float, n: int, s: float) -> void:

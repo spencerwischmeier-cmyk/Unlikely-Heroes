@@ -7,7 +7,7 @@ extends RefCounted
 ##                       (--arena-only=a,b to pick spots)
 
 const Look := preload("res://scripts/level/yard/arena_look.gd")
-const Shots := preload("res://scripts/level/yard/arena_shots.gd")
+const Shots := "res://scripts/level/yard/arena_shots.gd"   # mem616: a dev script, loaded only when its flag is given
 
 static func build(L) -> void:
 	if not L.islands.has("arena"): return
@@ -16,5 +16,5 @@ static func build(L) -> void:
 		Look.build(L)
 	for a in args:
 		if a.begins_with("--arena-shots="):
-			var s: Node = Shots.new(); s.prefix = a.substr(14); s.name = "ArenaShots"
+			var s: Node = load(Shots).new(); s.prefix = a.substr(14); s.name = "ArenaShots"
 			L.add_child(s)
