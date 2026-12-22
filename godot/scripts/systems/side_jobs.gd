@@ -614,6 +614,7 @@ func _near_lines(pp: Vector3) -> void:
 	var spots := { sprint = lay.sprint.pad, cams = lay.cams.npc, courier = lay.courier.pad, gallery = lay.gallery.pad, stamps = lay.stamps.plates[0] }
 	for id in spots:
 		if not enabled(id): continue
+		if id == "sprint" and preload("res://scripts/level/open237/open237_live.gd").W680 and preload("res://scripts/level/open495/open495.gd").grounded(): continue      # w680: Dodger is a wreck on the pile until the launch, no races yet
 		var s: Vector3 = spots[id]
 		if Vector2(pp.x - s.x, pp.z - s.z).length() > (7.0 if id != "stamps" else 9.0) or absf(pp.y - s.y) > 4.0: continue
 		var k: String = "hint:job_" + id
