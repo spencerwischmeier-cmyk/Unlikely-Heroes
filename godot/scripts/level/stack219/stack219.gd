@@ -102,7 +102,8 @@ static func _stem(id: String) -> String:
 
 func _ready() -> void:
 	_cur = ""; _shard_due = false; _hold_z = ""
-	Snd.line_started.connect(func(id, _sp, _t): _cur = String(id); _cur_t = now())
+	Snd.line_started.connect(func(id, _sp, _t):
+		if preload("res://scripts/level/story496/story496.gd").on_cast(id): _cur = String(id); _cur_t = now())   # story496: not a passer-by's shout or the PA
 	Game.zone_cleared.connect(_on_clear)
 
 var _quiet_t := 0.0

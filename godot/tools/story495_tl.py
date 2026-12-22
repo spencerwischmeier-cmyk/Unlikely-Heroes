@@ -5,6 +5,8 @@
       --lines210-log --beat-log --repeat271-log=<run>.tsv --flow432-log --save=<x>   > <run>.log
   tools/story495_tl.py <run>.tsv            every cast line in order: start, silence before it, fight or walk, zone
   tools/story495_tl.py --sum a=<glob> b=<glob>   the same, pooled per set of runs
+  tools/story495_tl.py --walks a=<glob> b=<glob> every walk (no fight, no cutscene) of 15 s or more: its length, its longest
+                                                 silence, and how much of the talk in it is story or the pair's own banter
 
 An exchange is lines less than 2 s apart. STORY lines are the plot (Foreman notice, crew chatter, haul, outbound,
 broadcast, the signal, Grudd); LANDMARK is banter; the rest is direction, tips and barks."""
@@ -68,7 +70,42 @@ def stats(path):
         story_fight=[l["id"] for l in s if l["fight"]], mark=len({l["id"] for l in cast(lines) if tag(l["id"]) == "MARK"}),
         long=[r for r in runs if r[0] > 14], gaps=[g for g in gaps if g[0] > 45])
 
+PAIR = re.compile(r"^(l61_|sky_walk_|banter_|intro_0[56])")
+def walks(path, least=15.0):
+    """[zone, start, seconds, longest silence, cast lines, story or banter lines, their ids]"""
+    lines, fights, zones, end = read(path)
+    cuts, cut = [], None
+    for r in open(path, encoding="utf8", errors="replace"):
+        f = r.rstrip("\n").split("\t")
+        if len(f) > 3 and f[1] == "state" and f[2] == "cut":
+            if f[3] == "1": cut = float(f[0])
+            elif cut is not None: cuts.append((cut, float(f[0]))); cut = None
+    busy = sorted([(a, b) for a, b in fights + cuts if b - a > 1.0]) + [(end, end)]
+    talk, out, at = cast(lines), [], 0.0
+    for a, b in busy:
+        if a - at >= least:
+            ls = [l for l in talk if l["end"] > at and l["t"] < a]
+            marks = [at] + [x for l in ls for x in (l["t"], l["end"])] + [a]
+            quiet = max(marks[i + 1] - marks[i] for i in range(0, len(marks), 2))
+            own = [l["id"] for l in ls if tag(l["id"]) or PAIR.match(l["id"])]
+            zone = [z for t, z in zones if t <= at + 2.0]
+            out.append([zone[-1] if zone else "-", at, a - at, quiet, len(ls), len(own), own])
+        at = max(at, b)
+    return out
+
 def main():
+    if sys.argv[1] == "--walks":
+        for a in sys.argv[2:]:
+            name, g = a.split("=", 1)
+            tot = []
+            for p in sorted(glob.glob(g)):
+                print(f"{name} {os.path.basename(p)}")
+                for z, t, d, q, n, o, ids in walks(p):
+                    print(f"  {t:7.0f}  {z:<14} {d:4.0f} s  silence {q:3.0f} s  {n:2d} lines, {o} own  {' '.join(ids)}")
+                    tot.append((d, q, o))
+            if tot: print(f"{name}: {len(tot)} walks, {sum(d for d, _, _ in tot):.0f} s, silence over 20 s in {sum(q > 20 for _, q, _ in tot)}, "
+                          f"longest {max(q for _, q, _ in tot):.0f} s, walks with nothing of their own {sum(o == 0 for _, _, o in tot)}")
+        return
     if sys.argv[1] == "--sum":
         for a in sys.argv[2:]:
             name, g = a.split("=", 1)
