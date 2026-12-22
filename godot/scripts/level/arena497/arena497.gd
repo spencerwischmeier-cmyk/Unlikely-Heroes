@@ -3,7 +3,7 @@ extends RefCounted
 ## The reactive props (react44.gd in five areas, react73.gd) are fitted a cluster a physics frame from frame 3 or 4, each
 ## spot tested against what stands there. The fight hazards (systems/hazards.gd) go in from frame 4, and since spike447
 ## as many a frame as fit in 2.5 ms of real time. So the clock decided which hazards were in when a cluster was tested.
-## Container Row is the last on both lists: about one launch in three (cloud), its steam vent came too late, a prop
+## Container Row is the last on both lists: about one launch in five (cloud), its steam vent came too late, a prop
 ## landed on the vent, the props' dice ran on from there and some 50 props of the row lay elsewhere.
 ## Now a fixed number of hazards goes in each frame, about what 2.5 ms held. The layout is the one with all of them in at
 ## once (as before spike447), but for one tin in the plaza. Checked the same with 5, 6, 7 and 8 a frame.
