@@ -1,35 +1,29 @@
 extends RefCounted
 ## round512: round things look round. PC only; `--no-round512` = off, `--round512-log` prints what it did.
 ## The level's poles, bollards, pipes, lamp globes, drums and pots are engine cylinders and balls, most with 8 to 16
-## sides, so their outlines show corners from as near as Vesk passes them. Before the batcher (systems/zzz_batcher.gd)
-## gathers the level, each one near a place Vesk can stand gets as many sides as its size needs to look round from about
-## 3 m (its flats fall less than SAG short of the true circle). Sizes, places, materials and collision stay the same.
+## sides, so their outlines show corners from as near as Vesk passes them. Just before the batcher (systems/zzz_batcher.gd)
+## merges the level (on a Continue that is after first control, so loading takes no longer), each one near a place Vesk can
+## stand gets as many sides as its size needs to look round from about 3 m (its flats fall less than SAG short of the true
+## circle). Sizes, places, materials and collision stay the same.
 ## Left alone: thin poles that already pass, shapes under 8 sides (nuts, spikes, roofs), wide 8-siders (octagons on
 ## purpose), puddles (wet502 draws those), the islands' rock undersides, anything far from the islands, and imported models (smooth500's).
 const Device := preload("res://scripts/device.gd")
 const F265 := preload("res://scripts/level/flake265/flake265.gd")
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-round512") and Device.tier() == "pc"
-static var busy := false
 const SAG := 0.004          # metres
 const MAX_SIDES := 40
 const MAX_R := 3.0
 const OCT_R := 0.4          # an 8-sided shape wider than this is an octagon
 const REACH := 14.0
 const MM_TRIS := 60000      # one multimesh may gain this many triangles, all its copies together
-const SLICE_US := 30000      # three or four slices, while the level is still behind the title or the loading screen
+const SLICE_US := 3000
 
 static func sides_for(r: float) -> int:
 	if r <= SAG: return 0
 	return mini(ceili(PI / acos(1.0 - SAG / r) / 4.0) * 4, MAX_SIDES)
 
 static func run(L: Node, on: Node) -> void:
-	busy = false
 	if not ON or L == null: return
-	busy = true
-	await _run(L, on)
-	busy = false
-
-static func _run(L: Node, on: Node) -> void:
 	var t0 := Time.get_ticks_msec(); var t := Time.get_ticks_usec(); var worst := 0; var slices := 1; var cpu := 0
 	var rects: Array = []
 	for k in L.islands: rects.append([(L.islands[k] as Rect2).grow(REACH), float(L.heights.get(k, 0.0))])
