@@ -57,6 +57,7 @@ static func rope(host: Node3D, a: Vector3, b: Vector3, sag: float, thick: float,
 		_laid(st, coil, thick * 0.85)
 	var mi := MeshInstance3D.new(); mi.mesh = _made(st); mi.material_override = m; mi.position = mid
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; host.add_child(mi)
+	preload("res://scripts/level/i656/i656_rec.gd").line(mi, a - mid, b - mid, sag, "rope")   # i656: it twangs
 	return true
 
 ## Cloth over a lump of junk, `size` as in junk_kit.tarp(): it lies on what is under it, folds down the sides, spreads on
