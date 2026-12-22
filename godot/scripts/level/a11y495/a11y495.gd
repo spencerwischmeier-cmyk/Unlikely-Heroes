@@ -44,6 +44,17 @@ static func fire(t: float, ph: float) -> float:
 static func pop_e(e: float) -> float:
 	return e * 0.4 if calm() else e
 
+## the gun's muzzle flash (weapon_feel.gd, once a shot after muzzle385 set its colors); reduced, dimmed like the shot pop.
+## The materials are the flash's own; the full color is kept on each, so it comes back when the setting does.
+static func muzzle(f: Dictionary) -> void:
+	for part in [f.core, f.a, f.b]:
+		var m := (part as MeshInstance3D).material_override as StandardMaterial3D
+		if m == null or not (calm() or m.has_meta(&"a495_full")): continue
+		if not m.has_meta(&"a495_full"): m.set_meta(&"a495_full", m.albedo_color)
+		var c: Color = m.get_meta(&"a495_full")
+		var k := pop_e(1.0)
+		m.albedo_color = Color(c.r * k, c.g * k, c.b * k, c.a)
+
 ## a shot lamp's stutter, how far it dims (react167.gd, 14 a second); reduced, one dip that fades back
 static func stutter(low: bool) -> float:
 	return 0.5 if calm() else (0.85 if low else 0.15)
