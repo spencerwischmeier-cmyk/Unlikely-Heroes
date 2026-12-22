@@ -75,9 +75,10 @@ static func _wire(key: String, pts: Array, r: float) -> Mesh:
 	if _made.has(key): return _made[key]
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var rings := []
+	var ref := Vector3.UP if absf((pts[1] - pts[0]).normalized().y) < 0.7 else Vector3.RIGHT     # one for the whole wire, or it twists
 	for i in pts.size():
 		var d: Vector3 = (pts[mini(i + 1, pts.size() - 1)] - pts[maxi(i - 1, 0)]).normalized()
-		var a := d.cross(Vector3.UP if absf(d.y) < 0.9 else Vector3.RIGHT).normalized(); var b := d.cross(a)
+		var a := d.cross(ref).normalized(); var b := d.cross(a)
 		var ring := []
 		for k in 6: ring.append(a * cos(k * TAU / 6) + b * sin(k * TAU / 6))
 		rings.append(ring)
@@ -91,6 +92,25 @@ static func _wire(key: String, pts: Array, r: float) -> Mesh:
 	st.generate_tangents()
 	_made[key] = st.commit()
 	return _made[key]
+
+## a closed round shape from `at(i, j)`: i round the axis, j from the top down. Normals come from the neighbours on the
+## grid (SurfaceTool's own left a dark slit in the side)
+static func _blob(at: Callable, seg: int, rings: int) -> Mesh:
+	var nrm := func(i: int, j: int) -> Vector3:
+		if j == 0: return Vector3.UP
+		if j == rings: return Vector3.DOWN
+		var a: Vector3 = at.call(posmod(i + 1, seg), j) - at.call(posmod(i - 1, seg), j)
+		var b: Vector3 = at.call(i % seg, j + 1) - at.call(i % seg, j - 1)
+		return a.cross(b).normalized()
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for j in rings:
+		for i in seg:
+			for t in [[[i, j], [i + 1, j + 1], [i + 1, j]], [[i, j], [i, j + 1], [i + 1, j + 1]]]:
+				if (j == 0 and t[2][1] == 0) or (j == rings - 1 and t[1][1] == rings and t[2][1] == rings): continue     # nothing at the poles
+				for e in t:
+					st.set_uv(Vector2(float(e[0]) / seg, float(e[1]) / rings)); st.set_normal(nrm.call(e[0], e[1])); st.add_vertex(at.call(e[0] % seg, e[1]))
+	st.index(); st.generate_tangents()
+	return st.commit()
 
 # ------------------------------------------------------------------ props
 static func _can(r: float, h: float, m: String) -> Array:
@@ -210,13 +230,7 @@ static func _pumpkin() -> Mesh:
 		var rib := 1.0 - 0.13 * pow(absf(cos(ph * 4.5)), 6.0) * sin(th)         # nine lobes with narrow creases (cos 4.5 x: 9 zeros)
 		var y := cos(th) * 0.19 - 0.05 * pow(absf(cos(th)), 6.0) * signf(cos(th))   # dimples at the stem and under it
 		return Vector3(cos(ph) * sin(th) * 0.24 * rib, y, sin(ph) * sin(th) * 0.24 * rib)
-	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for j in rings:
-		for i in seg:
-			for e in [[i, j], [i + 1, j], [i + 1, j + 1], [i, j], [i + 1, j + 1], [i, j + 1]]:
-				st.add_vertex(at.call(e[0] % seg, e[1]))
-	st.index(); st.generate_normals()
-	_made["pumpkin"] = st.commit()
+	_made["pumpkin"] = _blob(at, seg, rings)
 	return _made.pumpkin
 
 # ------------------------------------------------------------------ the plaza's produce sacks and window boxes
