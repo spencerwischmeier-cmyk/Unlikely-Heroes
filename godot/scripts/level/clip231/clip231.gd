@@ -15,6 +15,7 @@ extends Node
 ## `--clip231-log` prints what moved and how many cells were blocked per layer.
 
 const P289 := preload("res://scripts/level/perf289/perf289.gd")
+const P499 := preload("res://scripts/level/perf499/perf499.gd")
 const M319 := preload("res://scripts/level/mem319/mem319.gd")
 var _a := OS.get_cmdline_user_args()
 var t := 0.0
@@ -335,7 +336,7 @@ func _scan_step(until: int) -> bool:
 		for xf: Transform3D in xfs:
 			if absf(xf.basis.determinant()) < 1e-6: continue     # (pieces hidden by a zero scale)
 			var lys := _layers_near(xf * lab)
-			if not lys.is_empty(): _work.append([mesh, xf])
+			if not lys.is_empty(): _add_work(mesh, xf, lys)
 	_cpu_us += Time.get_ticks_usec() - t_in
 	_note(Time.get_ticks_usec() - t_in, "scan")
 	return st.is_empty() and _mm438.is_empty()
@@ -353,7 +354,9 @@ func _mm_more(until: int) -> bool:
 	while i < n:
 		var xf := gx * mm.get_instance_transform(i)
 		i += 1
-		if absf(xf.basis.determinant()) >= 1e-6 and not _layers_near(xf * lab).is_empty(): _work.append([mesh, xf])
+		if absf(xf.basis.determinant()) >= 1e-6:
+			var lys := _layers_near(xf * lab)
+			if not lys.is_empty(): _add_work(mesh, xf, lys)
 		if i % 64 == 0 and i < n and Time.get_ticks_usec() >= until: _mm438[3] = i; return false
 	if S438.CHECK:   # the old way: every transform at once, then the same tests
 		var old: Array = []
@@ -363,6 +366,15 @@ func _mm_more(until: int) -> bool:
 		S438.check("clip231 multimesh", old == _work.slice(int(_mm438[5])), "%s: %d vs %d" % [(g as Node).name, old.size(), _work.size() - int(_mm438[5])])
 	_mm438 = []
 	return true
+
+## perf499: each layer's own pieces are noted as they are found (grid_step looked through every piece once a layer)
+var _reach: Array = []       # layer index -> PackedInt32Array of indices into _work
+func _add_work(mesh: Mesh, xf: Transform3D, lys: PackedInt32Array) -> void:
+	if P499.ON:
+		if _reach.is_empty():
+			for i in crowd.layers.size(): _reach.append(PackedInt32Array())
+		for li in lys: _reach[li].append(_work.size())
+	_work.append([mesh, xf])
 
 ## crowd layers whose rect and height band an AABB reaches
 func _layers_near(ab: AABB) -> PackedInt32Array:
@@ -481,7 +493,7 @@ func _grid_tail() -> bool:
 	if log_on: print("[clip231] crowd: %d people stepped out of blocked cells" % moved)
 	if log_on: print("[clip231] grid hash %s" % _grid_hash(lys))
 	if log_on: print("[clip231] crowd grid at %.1f s: %d meshes sampled, cells blocked per layer %s, %d ms (%d ms of work, longest frame %.1f ms in %s; longest step %.1f ms, %s)" % [Time.get_ticks_msec() / 1000.0, _work.size(), _blocked, Time.get_ticks_msec() - _t0, _cpu_us / 1000, _max_us / 1000.0, _max_ph, _max_op / 1000.0, _max_what])
-	_work.clear(); _hit_cells.clear()
+	_work.clear(); _hit_cells.clear(); _reach.clear()
 	return true
 
 var _cells_done := false
