@@ -19,13 +19,28 @@ static func on() -> bool:
 
 ## the systems build after the level, and a City Run hangs its gates when it starts: follow what they add
 static func watch(L: Node) -> void:
-	L.child_entered_tree.connect(func(n: Node): _seen.call_deferred(n))
+	# ring604: defer by instance id, not the node: a child freed before the deferred call ran made the engine fail to
+	# pass it ("Cannot convert argument 1 from Object to Object", once per load). `--no-ring604` = the old call.
+	if _args_has("--no-ring604"): L.child_entered_tree.connect(func(n: Node): _seen.call_deferred(n))
+	else: L.child_entered_tree.connect(func(n: Node): _seen_id.call_deferred(n.get_instance_id()))
 	for n in L.get_children(): _seen(n)
+
+static func _args_has(a: String) -> bool:
+	return OS.get_cmdline_user_args().has(a)
+
+static func _seen_id(id: int) -> void:
+	var n := instance_from_id(id) as Node
+	if n: _seen(n)
+
+static func _dress_id(id: int) -> void:
+	var n := instance_from_id(id) as Node
+	if n: _dress(n)
 
 static func _seen(n: Node) -> void:
 	if not is_instance_valid(n) or not n.is_inside_tree(): return
 	if n.name == &"SideJobs":
-		n.child_entered_tree.connect(func(c: Node): _dress.call_deferred(c))
+		if _args_has("--no-ring604"): n.child_entered_tree.connect(func(c: Node): _dress.call_deferred(c))
+		else: n.child_entered_tree.connect(func(c: Node): _dress_id.call_deferred(c.get_instance_id()))
 		for c in n.get_children(): _dress(c)
 		_gate(2.4)                           # the City Runs' size, ready before the first run hangs its gates
 	elif n.name.begins_with("SkyTurbineRun"): _cable_run(n)
