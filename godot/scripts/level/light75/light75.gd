@@ -160,7 +160,7 @@ func _build_lights(L: Node) -> void:
 	var root := Node3D.new(); root.name = "Light75Lamps"; L.add_child(root)
 	for d in LAMPS:
 		var l := OmniLight3D.new()
-		l.position = d[0] + (Stray.shift(d[0]) if d.size() > 4 else Vector3.ZERO); l.light_color = d[1]; l.light_energy = d[2]; l.omni_range = d[3]
+		l.position = d[0] + (Stray.typed(d[0]) if d.size() > 4 else Vector3.ZERO); l.light_color = d[1]; l.light_energy = d[2]; l.omni_range = d[3]
 		l.shadow_enabled = false; l.light_specular = 0.3; l.omni_attenuation = 1.4
 		l.distance_fade_enabled = true; l.distance_fade_begin = 38.0; l.distance_fade_length = 10.0
 		root.add_child(l); lights.append(l)

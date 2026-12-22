@@ -152,7 +152,7 @@ func _leaves() -> void:
 			pm.color_ramp = fade
 			var mesh: Mesh = _near_fade("steam", Vector2(0.11, 0.11)) if petal else _near_fade("leaf", Vector2(0.3, 0.18))
 			var half: Vector3 = s[1]
-			_emit("petal" if petal else "leaf", s[0] + (Stray.shift(s[0]) if s.size() > 4 else Vector3.ZERO), pm, mesh, cnt, 6.5, 55.0,
+			_emit("petal" if petal else "leaf", s[0] + (Stray.typed(s[0]) if s.size() > 4 else Vector3.ZERO), pm, mesh, cnt, 6.5, 55.0,
 				AABB(-half - Vector3(6, 16, 6), half * 2.0 + Vector3(26, 20, 14)), true)
 
 # ------------------------------------------------------------------ more dust in the sunny open air

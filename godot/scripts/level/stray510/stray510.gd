@@ -7,14 +7,19 @@ extends RefCounted
 
 const Device := preload("res://scripts/device.gd")
 const Spread := preload("res://scripts/level/layout/spread.gd")
+const V495 := preload("res://scripts/level/vfix495/vfix495.gd")
 
 static var ON := not OS.get_cmdline_user_args().has("--no-stray510")
 
 static func wanted() -> bool:
 	return ON and Device.tier() == "pc"
 
-## how far the area holding `p` (an original position: the prop's own, or its island's centre) moves
+## for a position read off the level while building: nothing to add when vfix495 already builds these files after Spread
 static func shift(p: Vector3) -> Vector3:
+	return Vector3.ZERO if V495.on("order") else typed(p)
+
+## how far the area holding `p` (an original position typed into the file, or read before Spread) moves
+static func typed(p: Vector3) -> Vector3:
 	return Spread.offset(Spread.group_at(p)) if wanted() else Vector3.ZERO
 
 static func shift2(c: Vector2, y := 0.0) -> Vector3:
