@@ -116,6 +116,10 @@ static func apply(mi: MeshInstance3D, kind: String) -> void:
 	var sl := MeshInstance3D.new(); sl.name = "Plat173Body"; sl.mesh = slab(kind, (mi.mesh as BoxMesh).size)
 	sl.transform = mi.transform
 	sl.position.y += 0.012   # a lift can slide level with a deck and a pad can sit on the ground: no z-fight
+	if preload("res://scripts/level/vfix499/vfix499.gd").ON:      # vfix499: wet patches lie 12 mm up too, and a lift can stand flush against a deck's side
+		sl.position.y += 0.004
+		var sz := (mi.mesh as BoxMesh).size
+		sl.scale *= Vector3(1.0 - 0.008 / maxf(sz.x, 0.1), 1.0, 1.0 - 0.008 / maxf(sz.z, 0.1))
 	mi.get_parent().add_child(sl)
 	mi.visible = false
 
