@@ -25,6 +25,7 @@ static func install(L: Node3D) -> void:
 var _stack: Array = []
 var _lines: Array = []     # [node, base scale, thin-axis mask (Vector3 of 0/1), thickness m, half length m, long axis]
 var _i := 0
+var px_k := 0.0        # metres per pixel per metre of distance, last tick (draw498's shadows widen by the same rule)
 var patched := 0
 
 func _ready() -> void:
@@ -64,6 +65,7 @@ func _physics_process(_dt: float) -> void:
 	var vp := get_viewport()
 	var h := vp.get_visible_rect().size.y * (vp.scaling_3d_scale if vp.scaling_3d_mode != Viewport.SCALING_3D_MODE_BILINEAR or vp.scaling_3d_scale < 1.0 else 1.0)
 	var k := 2.0 * tan(deg_to_rad(cam.fov) * 0.5) / maxf(h, 1.0)   # metres per pixel per metre of distance
+	px_k = k
 	var cp := cam.global_position
 	for j in mini(PER_TICK, _lines.size()):
 		_i = (_i + 1) % _lines.size()

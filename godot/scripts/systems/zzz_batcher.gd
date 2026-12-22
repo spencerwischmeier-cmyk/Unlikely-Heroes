@@ -718,6 +718,7 @@ func _upload(job: Dictionary, root: Node3D, need: Dictionary, gone: Dictionary, 
 	if unroll and not no_mem104 and not job.want_k: fl |= Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES
 	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, job.out, [], job.get("lods", {}), fl)
 	am.surface_set_material(0, _batch_mat(g.mk, g.mat))
+	preload("res://scripts/level/draw498/draw498.gd").keep(am, job.out)   # draw505
 	job.out = null; job.parts = []
 	var out := MeshInstance3D.new(); out.mesh = am; out.name = "Batch%d" % st.made
 	out.cast_shadow = src.cast_shadow; out.layers = src.layers; out.gi_mode = src.gi_mode
