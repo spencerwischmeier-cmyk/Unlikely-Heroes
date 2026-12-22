@@ -42,6 +42,7 @@ static func _now() -> float:
 static func pick(d: Node, t: String, fade: float) -> Array:
 	if not on: return [t, fade]
 	var cur: String = Snd.track
+	if preload("res://scripts/level/music496/music496.gd").hold(d, cur, t): return [cur, fade]   # music496: a short skirmish or a story beat keeps the theme
 	# a fight keeps its combat track
 	if cur.begins_with("combat_") and t.begins_with("combat_") and bool(d.get("combat")): return [cur, fade]
 	# a new area theme has to stay wanted for a moment (both ends plain area themes)
