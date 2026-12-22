@@ -30,6 +30,12 @@ const A496 := preload("res://scripts/level/atmos496/atmos496.gd")
 const TR := preload("res://scripts/level/panic/traffic.gd")
 const RAMP := 240.0
 const GULL_GATE := 420.0
+## atmos498 (`--no-atmos498` = as atmos497 shipped): the gulls over the docks were a few pale pixels against the bright sky
+## (0.78 grey on a pale sky reads as nothing). A mid grey (a gull's shaded underside seen from below) and 1.3x the size
+## (a big gull's ~2 m span instead of SkyWorld's 1.5 m) so they read as birds from the piers. Nothing else changes.
+static var A498: bool = not OS.get_cmdline_user_args().has("--no-atmos498")
+const GULL_COL_498 := Color(0.46, 0.47, 0.5)
+const GULL_SCALE_498 := 1.3
 
 var L
 var log_on := OS.get_cmdline_user_args().has("--atmos497-log")
@@ -456,7 +462,7 @@ func _gull_mat() -> Material:
 				var m = (g as MultiMeshInstance3D).material_override
 				if m is ShaderMaterial and (m as ShaderMaterial).shader != null and (m as ShaderMaterial).shader.code.contains("float sp = 9.0 + INSTANCE_CUSTOM.y * 4.0;"):
 					var d := (m as ShaderMaterial).duplicate() as ShaderMaterial
-					d.set_shader_parameter("col", Color(0.78, 0.78, 0.76))   # pale gulls close by (SkyWorld's far ones are dark specks)
+					d.set_shader_parameter("col", GULL_COL_498 if A498 else Color(0.78, 0.78, 0.76))   # (SkyWorld's far ones are dark specks)
 					return d
 	return null
 
@@ -486,7 +492,7 @@ func _build_gulls() -> void:
 		mm.instance_count = int(f[2])
 		for j in mm.instance_count:
 			var o := Vector3(rng.randf_range(-5, 5), rng.randf_range(-1.5, 1.5), rng.randf_range(-5, 5) - j * 0.6)
-			mm.set_instance_transform(j, Transform3D(Basis().scaled(Vector3.ONE * rng.randf_range(0.9, 1.15)), o))
+			mm.set_instance_transform(j, Transform3D(Basis().scaled(Vector3.ONE * rng.randf_range(0.9, 1.15) * (GULL_SCALE_498 if A498 else 1.0)), o))
 			mm.set_instance_custom_data(j, Color(rng.randf(), rng.randf(), 0, 0))
 		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = mat
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
