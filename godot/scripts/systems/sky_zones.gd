@@ -274,7 +274,7 @@ func _paint_ring(s: Dictionary) -> void:
 		"idle":
 			if Game.story and Game.story.active and Game.story.current_id() == "turbines": c = C_OFF.lerp(C_CHARGE, 0.35 + 0.25 * sin(t * 3.0))
 		"spin":
-			c = (C_JAM if fmod(t * 6.0, 2.0) < 1.0 else C_OFF) if s.jam else C_CHARGE * (0.75 + 0.25 * sin(t * 8.0))
+			c = (C_JAM if fmod(t * preload("res://scripts/level/a11y495/a11y495.gd").rate(6.0, 1.0), 2.0) < 1.0 else C_OFF) if s.jam else C_CHARGE * (0.75 + 0.25 * sin(t * 8.0))
 		"online":
 			c = C_ON * 0.6
 	c.a = 1.0
@@ -300,7 +300,7 @@ func _paint(s: Dictionary) -> void:
 					var chase := 0.55 + 0.45 * sin(k * 0.9 - t * 14.0)
 					c = C_CHARGE * chase
 					if k >= int(lit) - 1: c = Color(1, 0.95, 0.75)      # the head of the run
-				if s.jam and fmod(t * 9.0 + k, 2.0) < 1.0: c = C_JAM if k < lit + 2 else C_OFF
+				if s.jam and fmod(t * preload("res://scripts/level/a11y495/a11y495.gd").rate(9.0, 0.0) + k, 2.0) < 1.0: c = C_JAM if k < lit + 2 else C_OFF
 				c.a = 1.0
 				mm.set_instance_color(k, c)
 		"online":
@@ -351,9 +351,11 @@ func _mast_step(done: int, total: int) -> void:
 			if i == lit - 1 and L and L.get("mast_top") != null: FX.ring(Vector3(L.mast_top.x, 8.0 + i * 3.0, L.mast_top.z), C_ON, 1.4)
 		if fx.hum: create_tween().tween_property(fx.hum, "pitch_scale", lerpf(0.72, 0.95, float(done) / total), 0.8)
 	Snd.play("mast_relay_click", -4, 0.0)
-	if polish and done == total - 1 and total > 1: Snd.voice("sky_mast_spire_1")
+	const T495 := preload("res://scripts/level/text495/text495.gd")
+	var spire: bool = not T495.on or T495.last_switch() == 2      # text495: the spire crank can be turned first
+	if polish and done == total - 1 and total > 1 and spire: Snd.voice("sky_mast_spire_1")
 	if Game.hud and done < total:
-		Game.hud.toast_small(("DISH %d/%d - SIGNAL CRACKLING" if done == 1 else "DISH %d/%d - LAST CRANK IS UP THE SPIRE") % [done, total], C_ON)
+		Game.hud.toast_small(("DISH %d/%d - SIGNAL CRACKLING" if done == 1 else "DISH %d/%d - LAST CRANK IS UP THE SPIRE" if spire else "DISH %d/%d - LAST CRANK IS ON THE DECK") % [done, total], C_ON)
 
 # ---------------------------------------------------------------- pay-off: the surge scraps the leftovers
 func _on_cleared(id: String) -> void:

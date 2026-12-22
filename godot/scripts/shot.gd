@@ -9,6 +9,9 @@ var _n := 0
 var side_cam := false
 var _dbg: Camera3D
 
+func _init() -> void:     # load495: the script compiles start with the first autoload, not at Game._ready
+	preload("res://scripts/level/load312/load312.gd").start(true)
+
 func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--shot="): path = a.substr(7)

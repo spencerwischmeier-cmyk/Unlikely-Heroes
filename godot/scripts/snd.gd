@@ -193,6 +193,8 @@ func _ready() -> void:
 	if OS.get_cmdline_user_args().has("--no-audio35"):
 		for n in streams.keys():
 			if (n as String).begins_with("a35_"): streams.erase(n)
+	if not preload("res://scripts/level/sound495/sound495.gd").ON:
+		for n in preload("res://scripts/level/sound495/sound495.gd").FILES: streams.erase(n)
 	if OS.get_cmdline_user_args().has("--no-lazy-sfx"):
 		for n in streams.keys(): stream(n)
 	_build_groups()
@@ -552,6 +554,7 @@ func set_track(t: String, fade := 1.5, db := 0.0) -> void:
 		var s: AudioStream = (load(path) as AudioStream).duplicate()
 		if "loop" in s: s.loop = true
 		if "loop_offset" in s and loop_points.has(t): s.loop_offset = float(loop_points[t])
+		s = preload("res://scripts/level/music495/music495.gd").layer(t, s)   # music495: rhythm / melody layers locked to the theme
 		var p := AudioStreamPlayer.new(); p.stream = s; p.volume_db = -60; p.bus = "Music"; add_child(p)
 		music_players.append(p)
 		tr = {p = p, fade = 0.0, rate = 1.0, pos = 0.0, db = db}

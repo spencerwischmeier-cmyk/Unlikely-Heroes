@@ -104,6 +104,7 @@ func _look(p: Vector3) -> void:
 	stats.looked += 1
 
 func _say(dv: float) -> bool:
+	if preload("res://scripts/level/open495/open495.gd").grounded(): return false   # open495: he is broken on the scrap pile
 	if dv < SAY_MIN or _now() - _said_t < SAY_REST or _now() - _line_t < 6.0: return false
 	if Game.hud and float(Game.hud.get("banner_t")) > 0.0: return false
 	if Snd.talking() or not Snd.voice_queue.is_empty(): return false

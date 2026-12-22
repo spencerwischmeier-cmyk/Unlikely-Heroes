@@ -21,6 +21,7 @@ var triggers: Array = []   # { box: AABB, fn: Callable, done: bool } one-shot (v
 var horns: Array = []      # { player: AudioStreamPlayer3D, every: float, t: float }
 var t := 0.0
 const P193 := preload("res://scripts/level/perf193/perf193.gd")
+const P495 := preload("res://scripts/level/perf495/perf495.gd")
 const P303 := preload("res://scripts/level/phys303/phys303.gd")
 var _spr_box := AABB()
 var _spr_n := -1
@@ -72,8 +73,9 @@ func _physics_process(dt: float) -> void:
 			if c.node.global_position.distance_to(pp) < 45.0: Snd3.at(self, "docks_crane_whir", c.node.global_position + Vector3(0, 10, 0), -6.0)
 	for l in loopers:
 		l.d = fposmod(l.d + l.speed * dt, l.len)
-		var q := _along(l.pts, l.d)
-		var q2 := _along(l.pts, fposmod(l.d + 0.6, l.len))
+		var q := P495.along(l, l.d) if P495.ON else _along(l.pts, l.d)     # perf495: with the leg lengths kept
+		var q2 := P495.along(l, fposmod(l.d + 0.6, l.len)) if P495.ON else _along(l.pts, fposmod(l.d + 0.6, l.len))
+		if P495.CHECK: P495.count("loop", q == _along(l.pts, l.d) and q2 == _along(l.pts, fposmod(l.d + 0.6, l.len)))
 		var n: Node3D = l.node
 		n.position = q
 		var fw := q2 - q
@@ -82,8 +84,12 @@ func _physics_process(dt: float) -> void:
 	var vis := P193.first_step(get_instance_id())   # perf193: visual-only parts once per drawn frame
 	for bk in blinkers:
 		if not vis: break
+		if P495.ON and t < float(bk.get("p495_t", 0.0)):     # perf495: not before its next flip
+			if P495.CHECK: P495.count("blink", is_equal_approx(bk.mat.emission_energy_multiplier, bk.peak if fposmod(t / bk.period + bk.ph, 1.0) < bk.on else bk.low))
+			continue
 		var ph: float = fposmod(t / bk.period + bk.ph, 1.0)
 		var e: float = bk.peak if ph < bk.on else bk.low
+		if P495.ON: bk.p495_t = P495.blink_until(t, bk, ph)
 		if not P193.ON or bk.mat.emission_energy_multiplier != e: bk.mat.emission_energy_multiplier = e   # perf193: write only on a change
 	if not powerlines.is_empty() and Game.level:
 		var tbs: Array = Game.level.get("turbines")
@@ -112,7 +118,7 @@ func _physics_process(dt: float) -> void:
 	var p303 := P303.ON and _p303_spr(lp)     # phys303: Vesk nowhere near any sprocket, none can be taken this tick
 	var cl := Vector3.INF
 	if P303.ON and vis and get_viewport().get_camera_3d(): cl = to_local(get_viewport().get_camera_3d().global_position)
-	for s in sprockets:
+	for s in ([] if p303 and (not vis or P495.idle(self, sprockets, "node")) else sprockets):     # perf495: none in reach or on screen
 		if s.taken: continue
 		var n: Node3D = s.node
 		# (phys303: the spin is a function of time, so one past its draw distance needs no writes)

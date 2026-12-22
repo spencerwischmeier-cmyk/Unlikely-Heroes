@@ -36,6 +36,7 @@ const CHOICES := {
 	fps_cap = ["UNLIMITED", "30", "60", "90", "120", "144", "165", "240"],
 	cam_dist = ["CLOSE", "NORMAL", "FAR"],
 	pad_icons = ["AUTO", "PLAYSTATION", "XBOX"],
+	hold_fire = ["HOLD", "TOGGLE"], hold_aim = ["HOLD", "TOGGLE"], hold_wheel = ["HOLD", "TOGGLE"], hold_jump = ["HOLD", "TOGGLE"],   # a11y495
 }
 const SCALES := [0.5, 0.67, 0.75, 0.85, 1.0, 1.25, 1.5]
 const FPS_CAPS := [0, 30, 60, 90, 120, 144, 165, 240]
@@ -55,6 +56,7 @@ const DEFAULTS := {
 	window_mode = 0, window_size = "1600x900", vsync = 3, fps_cap = 0, brightness = 100.0, show_fps = false,
 	pad_look = 100.0, invert_x = false, fov = 58.0, cam_dist = 1, recenter = true, bg_audio = true,
 	pad_icons = 0, vibration = true, pad_deadzone = 20.0,
+	hold_fire = 0, hold_aim = 0, hold_wheel = 0, hold_jump = 0,
 }
 
 ## what the right-hand panel says about the focused row: [description, performance cost ("" = none)]
@@ -96,7 +98,11 @@ const INFO := {
 	subtitles = ["Subtitles for every spoken line, in cutscenes and in play.", ""], sub_size = ["Subtitle text size.", ""],
 	sub_bg = ["A solid box behind subtitles makes them easier to read over bright scenes.", ""],
 	hitstop = ["The short freeze-frames and slow-motion on big hits and final blows.", ""],
-	flashing = ["Tones down full-screen flashes from explosions and hits.", ""],
+	flashing = ["Turns fast blinking, strobes and full-screen flashes into slow, soft glows. Warnings keep their color, place and timing.", ""],
+	hold_fire = ["HOLD: fires while the button is down. TOGGLE: press to keep firing, press again to stop.", ""],
+	hold_aim = ["HOLD: aims while the button is down. TOGGLE: press to aim, press again to stop.", ""],
+	hold_wheel = ["HOLD: the weapon wheel is up while the button is down. TOGGLE: press to open it, press again to pick. Two quick taps still swap to your last weapon.", ""],
+	hold_jump = ["HOLD: hold jump to go higher and to glide. TOGGLE: one press gives the full jump, and the boost glides until you press again or land.", ""],
 }
 
 ## rebindable actions: [row id, label, actions it sets (all get the same keys)]
@@ -104,7 +110,7 @@ const BINDS := [
 	["move_forward", "MOVE FORWARD", ["move_forward"]], ["move_back", "MOVE BACK", ["move_back"]],
 	["move_left", "MOVE LEFT", ["move_left"]], ["move_right", "MOVE RIGHT", ["move_right"]],
 	["jump", "JUMP / JET", ["jump"]], ["dash", "DASH", ["dash"]], ["fire", "FIRE", ["fire"]], ["melee", "WRENCH HIT", ["melee"]],
-	["hook", "USE / GRAPPLE", ["hook", "interact"]], ["dodger_ping", "DODGER PING", ["dodger_ping"]],
+	["hook", "USE / HOOK", ["hook", "interact"]], ["dodger_ping", "DODGER PING", ["dodger_ping"]],
 	["weapon_wheel", "WEAPON WHEEL", ["weapon_wheel"]], ["weapon_next", "NEXT WEAPON", ["weapon_next"]], ["weapon_prev", "PREVIOUS WEAPON", ["weapon_prev"]],
 	["weapon_1", "WEAPON 1", ["weapon_1"]], ["weapon_2", "WEAPON 2", ["weapon_2"]], ["weapon_3", "WEAPON 3", ["weapon_3"]], ["weapon_4", "WEAPON 4", ["weapon_4"]],
 	["aim", "AIM / STRAFE", ["aim"]], ["cam_center", "CAMERA BEHIND", ["cam_center"]],
@@ -160,6 +166,7 @@ static func apply(s: Dictionary, tree: SceneTree) -> void:
 	_apply_graphics(s, tree)
 
 static func _apply_camera(s: Dictionary) -> void:
+	preload("res://scripts/level/a11y495/a11y495_hold.gd").apply(s)   # a11y495: HOLD / TOGGLE rows
 	# pad48: controller rows
 	var Pad := preload("res://scripts/pad.gd")
 	Pad.style = int(s.get("pad_icons", 0))

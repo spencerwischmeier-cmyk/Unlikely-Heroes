@@ -15,6 +15,7 @@ extends Node
 
 const X135 := preload("res://scripts/level/fix135/fix135.gd")
 const Device := preload("res://scripts/device.gd")
+const X495 := preload("res://scripts/level/fx495/fx495.gd")
 static var I: Node = null
 static var off := OS.get_cmdline_user_args().has("--no-fx59")
 
@@ -161,7 +162,8 @@ func _pop(pos: Vector3, c: Color, size: float, life: float) -> void:
 	if Game.reduce_flash and life < 0.1: size *= 0.6
 	var p: Dictionary = pops[pop_i]; pop_i = (pop_i + 1) % pops.size()
 	var mi: MeshInstance3D = p.node
-	mi.material_override = _glow(c, 3.0, _soft, true)
+	size = X495.pop_size(size)   # fx495
+	mi.material_override = X495.pop_mat(_glow(c, preload("res://scripts/level/a11y495/a11y495.gd").pop_e(3.0), _soft, true))
 	mi.global_position = pos; mi.scale = Vector3.ONE * size
 	mi.visible = true
 	p.t = 0.0; p.life = life; p.size = size
@@ -207,6 +209,9 @@ func _boom(pos: Vector3, scale: float, forced_big: bool) -> void:
 	_ring(fp + fn * 0.06, warm, 0.3, (1.8 + 2.2 * scale) * (1.0 if X135.off else 0.45), 0.4 + 0.1 * scale)     # fix135: a smaller shock ring
 	if fl and scale >= 0.5: _scorch(fp, fn, 1.3 * scale + 0.6)
 	if scale < 0.6: return
+	if X495.ON:   # fx495: the same pieces, sized to the blast
+		if scale >= 1.4 or forced_big: _ring(fp + fn * 0.08, Color(1.0, 0.85, 0.6), 0.4, (3.0 + 1.5 * scale) * 0.4, 0.7, 0.1)
+		X495.boom(pos, scale, scale >= 1.4 or forced_big); return
 	# embers that hang in the air and a rolling column of smoke
 	FX._emit(pos, FX._spark_mesh, FX._bill(Color(1.0, 0.55, 0.18), 3.0), 10 if scale < 1.2 else 18, 1.3, Vector2(1.5, 4.5) * scale, Vector3(0, -1.6, 0), Vector2(0.5, 1.1), 180, Vector3.UP)
 	FX._emit(pos + Vector3(0, 0.4, 0), FX._smoke_mesh, FX._bill(Color(0.22, 0.22, 0.26), 1.0, false, true, 0.6), 5 if scale < 1.2 else 8, 2.2, Vector2(0.4, 1.6), Vector3(0, 1.8, 0), Vector2(0.9, 2.0) * scale, 40, Vector3.UP)
@@ -234,8 +239,9 @@ func _big(pos: Vector3, scale: float, final: bool) -> void:
 	FX._emit(pos, FX._spark_mesh, FX._bill(gold, 4.0), 30 if final else 18, 1.8, Vector2(4, 14) * scale, Vector3(0, -3.0, 0), Vector2(0.8, 1.6), 180, Vector3.UP)
 	if final:
 		# a rolling fireball and a column of smoke that climbs well after the blast
-		FX._emit(pos + Vector3(0, 0.8, 0), FX._fire_mesh, FX._bill(Color(1.0, 0.45, 0.12), 3.0), 10, 1.1, Vector2(1.0, 4.0), Vector3(0, 3.0, 0), Vector2(2.4, 4.2) * scale, 60, Vector3.UP)
-		FX._emit(pos + Vector3(0, 1.0, 0), FX._smoke_mesh, FX._bill(Color(0.18, 0.18, 0.22), 1.0, false, true, 0.65), 12, 3.2, Vector2(0.6, 2.4), Vector3(0, 2.4, 0), Vector2(2.0, 4.5) * scale, 50, Vector3.UP)
+		if X495.ON: X495.finale(pos, scale)   # fx495
+		else: FX._emit(pos + Vector3(0, 0.8, 0), FX._fire_mesh, FX._bill(Color(1.0, 0.45, 0.12), 3.0), 10, 1.1, Vector2(1.0, 4.0), Vector3(0, 3.0, 0), Vector2(2.4, 4.2) * scale, 60, Vector3.UP)
+		if not X495.ON: FX._emit(pos + Vector3(0, 1.0, 0), FX._smoke_mesh, FX._bill(Color(0.18, 0.18, 0.22), 1.0, false, true, 0.65), 12, 3.2, Vector2(0.6, 2.4), Vector3(0, 2.4, 0), Vector2(2.0, 4.5) * scale, 50, Vector3.UP)
 		for i in 3:
 			var off := Vector3(randf_range(-1.8, 1.8), randf_range(0.0, 1.6), randf_range(-1.8, 1.8)) * scale * 0.7
 			get_tree().create_timer(0.25 + 0.22 * i).timeout.connect(func(): if is_inside_tree(): _boom(pos + off, scale * 0.7, false))
