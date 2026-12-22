@@ -9,7 +9,7 @@ extends Node
 ##     begins, each tower at its own moment over the first 9 s, its windows winking out over 2.5 s;
 ##   - when atmos501 brings its district back (atmos497's k), the tower's windows come back 0-6 s behind the district's
 ##     wave along the same sweep, over 1.5 s; a Continue (atmos501's end state at once) shows the ring lit at once.
-## Emission only (the lit windows); aircraft lights and billboards are left alone. No lights, no new draws, no grade /
+## Emission only (the lit windows); aircraft lights are left alone (atmos509: the billboards flicker and dim with them; `--no-atmos509` = off). No lights, no new draws, no grade /
 ## glow / exposure / tonemap changes. Nothing flickers. PC only, seeded (508xxx).
 ## `--no-atmos508` = off (the shader's per_tower stays false: as main); `--atmos508-log` = census.
 const Device := preload("res://scripts/device.gd")
@@ -27,6 +27,9 @@ var _tw: Array = []                 # towers: { d, goal, at, delay, v, inst: [[m
 var _tick := 0.0
 var _log_t := 0.0
 var shown := true
+
+static func bb_on() -> bool:       # atmos509: the billboards follow the windows
+	return on() and not OS.get_cmdline_user_args().has("--no-atmos509")
 
 static func on() -> bool:
 	return not OS.get_cmdline_user_args().has("--no-atmos508") and not Device.phone()
@@ -125,6 +128,7 @@ func _build() -> void:
 		for t in _tw: if int(t.d) == di: t.delay = 6.0 * (float(t.al) - lo) / maxf(1.0, hi - lo)
 	stats.towers = _tw.size()
 	_mat.set_shader_parameter("per_tower", true)
+	_mat.set_shader_parameter("bb_cut", bb_on())
 	if log_on: print("[atmos508] built ", stats)
 	set_process(true)
 
@@ -141,7 +145,7 @@ func _process(dt: float) -> void:
 	if _mat and _mat != (_mis[0] as MultiMeshInstance3D).material_override:      # someone swapped the material (a copy): follow it
 		var m = (_mis[0] as MultiMeshInstance3D).material_override
 		if m is ShaderMaterial and (m as ShaderMaterial).shader and (m as ShaderMaterial).shader.code.contains("out508"):
-			_mat = m; _mat.set_shader_parameter("per_tower", shown)
+			_mat = m; _mat.set_shader_parameter("per_tower", shown); _mat.set_shader_parameter("bb_cut", bb_on())
 	var state := String(_a501.get("_state"))
 	if state == "": return                                              # before the panic: as main
 	var ds: Array = _a501.get("_d")
@@ -168,7 +172,7 @@ func _process(dt: float) -> void:
 		if wave_t >= 0.0: back_n += 1
 		if absf(v - float(t.sent)) < 0.004 and not (v == 0.0 and float(t.sent) != 0.0): continue
 		t.sent = v
-		for e in t.inst: (_mms[int(e[0])] as MultiMesh).set_instance_custom_data(int(e[1]), Color(v, 0, 0, 0))
+		for e in t.inst: (_mms[int(e[0])] as MultiMesh).set_instance_custom_data(int(e[1]), Color(v, clampf(v / maxf(0.01, float(t.goal)), 0.0, 1.0) if bb_on() else 0.0, 0, 0))
 	stats.out = out_n; stats.back = back_n
 	if state == "end" and out_n == 0:
 		set_process(false)
