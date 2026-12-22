@@ -24,6 +24,7 @@ extends Node
 
 const R323 := preload("res://scripts/level/respawn323/respawn323.gd")
 const HD := preload("res://scripts/ui/hud_draw.gd")
+const A497 := preload("res://scripts/level/a11y497/a11y497.gd")   # a11y497: LARGE text grows this too
 const M := preload("res://scripts/mats.gd")
 const GOLD := Color(1.0, 0.82, 0.3)
 const GREEN := Color(0.55, 1.0, 0.55)
@@ -798,6 +799,7 @@ func _draw_card() -> void:
 	if not info.is_empty():
 		var w := 540.0; var h := 92.0
 		var r := Rect2(cx - w * 0.5, 22, w, h)
+		A497.card_xf(card, Vector2(cx, 22))
 		var col: Color = info.col
 		HD.panel(card, r, col, 16, 0.0, 0.95)
 		var bc := Vector2(r.position.x + 44, r.get_center().y)
@@ -810,11 +812,12 @@ func _draw_card() -> void:
 			var br := Rect2(r.position.x + 82, r.position.y + 68, w - 110, 10)
 			card.draw_rect(br, Color(0, 0, 0, 0.55))
 			card.draw_rect(Rect2(br.position, Vector2(br.size.x * clampf(info.bar, 0.0, 1.0), br.size.y)), info.get("bar_col", col))
+		card.draw_set_transform(Vector2.ZERO)
 	if result.get("t", 0.0) > 0.0:
 		var a := clampf(float(result.t) / 0.5, 0.0, 1.0)
 		var age := 3.4 - float(result.t)
 		var s := lerpf(1.5, 1.0, clampf(age / 0.2, 0.0, 1.0))
-		card.draw_set_transform(Vector2(cx, vp.y * 0.27), -0.04, Vector2(s, s))
+		card.draw_set_transform(Vector2(cx, vp.y * A497.result_y(0.27)), -0.04, Vector2(s, s) * A497.card())
 		var w2 := 480.0; var h2 := 90.0
 		HD.panel(card, Rect2(-w2 * 0.5, -h2 * 0.5, w2, h2), result.col, 14, 0.1, a * 0.95)
 		HD.text(card, head, Vector2(0, -4), result.title, 32, (result.col as Color).lerp(Color.WHITE, 0.3), 1, 7, a)

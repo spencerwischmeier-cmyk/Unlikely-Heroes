@@ -390,7 +390,7 @@ func _process(dt: float) -> void:
 	if cam and cam.global_position.distance_to(center) > radius + 60.0: return
 	for f in fires:
 		var l: OmniLight3D = f.light
-		l.light_energy = f.base * (0.75 + 0.25 * sin(t * 13.0 + f.ph) * sin(t * 7.3 + f.ph * 2.0) + 0.1 * sin(t * 31.0 + f.ph))
+		l.light_energy = f.base * preload("res://scripts/level/a11y495/a11y495.gd").fire(t, f.ph)
 	for s in signs:
 		var u := fmod(t * s.rate + s.ph, 4.0)
 		var on := not ((u > 1.2 and u < 1.35) or (u > 1.5 and u < 1.58) or (u > 3.0 and u < 3.6))

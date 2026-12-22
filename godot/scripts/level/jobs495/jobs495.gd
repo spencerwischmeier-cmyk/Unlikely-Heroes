@@ -19,6 +19,7 @@ extends Node
 ##              toast names the place.
 ## Hooks: side_jobs.gd (static calls below), story.gd (hold()).
 const HD := preload("res://scripts/ui/hud_draw.gd")
+const A497 := preload("res://scripts/level/a11y497/a11y497.gd")   # a11y497: LARGE text grows this too
 const BEAT := 3.6         # as long as the result card is up
 const HOLD_CAP := 20.0
 const PASS_T := 1.5
@@ -268,12 +269,14 @@ func _draw() -> void:
 		var par := _par(run); var gold := _gold(run.id)
 		var x := cx - 178.0; var w := 416.0; var y := 95.0
 		var k := clampf(1.0 - float(run.t) / par, 0.0, 1.0)
+		A497.card_xf(over, Vector2(cx, 22))
 		over.draw_rect(Rect2(x, y, w, 5), Color(0, 0, 0, 0.5))
 		over.draw_rect(Rect2(x, y, w * k, 5), timer_col(run))
 		if gold < par: over.draw_rect(Rect2(x + w * (1.0 - gold / par) - 1.0, y - 2, 3, 9), GOLD)
 		if split_t > 0.0:
 			var a := clampf(split_t / 0.4, 0.0, 1.0)
 			HD.text(over, J.head, Vector2(cx, 142), split_txt, 32, split_col, 1, 7, a)
+		over.draw_set_transform(Vector2.ZERO)
 	if aim_at != null:
 		var cam := get_viewport().get_camera_3d()
 		if cam == null: return
@@ -288,7 +291,7 @@ func _draw() -> void:
 		over.draw_colored_polygon(tri, GOLD)
 		var edge := tri.duplicate(); edge.append(tri[0])
 		over.draw_polyline(edge, HD.INK, 4.0, true)
-		HD.text(over, J.body, c - dir * 34 + Vector2(0, 6), "%d M" % int(round(aim_dist)), 16, Color.WHITE, 1, 5)
+		HD.text(over, J.body, c - dir * 34 + Vector2(0, 6), "%d M" % int(round(aim_dist)), A497.fs(16), Color.WHITE, 1, 5)
 
 # ---------------------------------------------------------------- snoop cams watch Vesk
 func _cams(dt: float) -> void:
