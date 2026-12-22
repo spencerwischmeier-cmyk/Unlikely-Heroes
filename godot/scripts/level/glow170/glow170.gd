@@ -12,6 +12,7 @@ extends Node
 ## (their scripts re-set the energy every frame), the Panic traffic and the SkyWorld backdrop.
 ## `--no-glow170` = off. `--glow170-census` dev-prints every emissive material. `--glow170-log` prints the before/after table.
 const S504 := preload("res://scripts/level/spike504/spike504.gd")   # spike504: the looks at the level are spread over frames (--no-spike504)
+const C505 := preload("res://scripts/level/cont505/cont505.gd")
 const TRIM := 0.42
 const TRIM_WARM := 0.45   # also the paper lanterns: orange at ~1.4 reads orange, at 3.2 it bloomed to white
 const CORE := 0.5
@@ -82,10 +83,13 @@ func _pass() -> void:
 
 func _one(s: StandardMaterial3D) -> void:
 	_done[s.get_instance_id()] = true
+	var before := s.emission_energy_multiplier
+	# cont505: a material kept from the level before a Continue is already lowered (unless someone set it anew)
+	if C505.ON and s.has_meta("glow170") and is_equal_approx(float(s.get_meta("glow170")), before): return
 	var f := rule(s)
 	if f >= 1.0: return
-	var before := s.emission_energy_multiplier
 	s.emission_energy_multiplier = before * f
+	s.set_meta("glow170", before * f)
 	var k := "x%.2f" % f
 	var st: Dictionary = _stat.get(k, { n = 0, a = 0.0, b = 0.0 })
 	st.n += 1; st.a += before; st.b += s.emission_energy_multiplier; _stat[k] = st
