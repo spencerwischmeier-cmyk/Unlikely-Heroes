@@ -119,7 +119,7 @@ func _scan() -> void:
 			elif k == "ferry" and g.p.has("people"): who.append_array(g.p.people)
 			for w in who:
 				var n: Node3D = w.node
-				if n.has_meta("c145"): continue
+				if n.has_meta("c145") or n.has_meta("g652"): continue      # g652: takes its own small steps
 				if w.ap == null: continue
 				n.set_meta("c145", true)
 				amb.append({n = n, it = w, ap = w.ap, last = n.position, v = 0.0, forced = false, ph = randf(), kids = k == "kids", yaw = n.rotation.y, init = false})
