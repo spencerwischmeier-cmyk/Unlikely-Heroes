@@ -86,7 +86,8 @@ static func _stain(kind: String) -> Material:
 			img.set_pixel(x, y, Color(1, 1, 1, clampf(a, 0.0, 1.0)))
 	img.generate_mipmaps()
 	var m := StandardMaterial3D.new()
-	m.albedo_texture = ImageTexture.create_from_image(img)
+	var hd = preload("res://scripts/level/stain504/stain504.gd").tex("look46", kind)     # stain504: the same mask, sharp
+	m.albedo_texture = hd if hd != null else ImageTexture.create_from_image(img)
 	m.vertex_color_use_as_albedo = true
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED

@@ -38,6 +38,9 @@ var _sfx_players: Array = []
 var _sfx_i := 0
 var _sfx_cache := {}
 var _dbg_t := 5.0
+var _built_at := 0.0
+const WAIT_S := 0.15
+const X513 := preload("res://scripts/level/life513/life513.gd")
 var _reach: float = Device.reach()
 
 func setup(spots: Array) -> void:
@@ -103,7 +106,12 @@ func _refresh() -> void:
 		var want: bool = dist < r and (calm or not d.get("calm", false))
 		if g.root == null:
 			if want and ready and not g.failed:
-				if preload("res://scripts/level/hitch241/hitch241.gd").busy(): _chk = 0.0; continue   # hitch241: the rest next frame
+				if preload("res://scripts/level/hitch241/hitch241.gd").busy():   # hitch241: the rest next frame
+					# life513: another pass can start that clock first in every frame for up to a minute after a load, and then
+					# no spot was ever built: people, cart and flags beside Vesk stayed missing. One gets through every WAIT_S.
+					_chk = 0.0
+					if t - _built_at < WAIT_S or not X513.on(): continue
+				_built_at = t
 				_build(g, calm)
 		else:
 			if dist > r + 22.0 or (d.get("calm", false) and not calm): _free(g)
