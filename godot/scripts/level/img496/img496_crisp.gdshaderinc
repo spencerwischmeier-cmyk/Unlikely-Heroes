@@ -33,6 +33,9 @@ uniform float d_bump = 0.5;
 uniform float d_gloss = 0.3;
 uniform float d_tile = 0.7;          // metres across one repeat of the finer pass
 uniform float d_sharp = 0.5;
+uniform vec2 d_range = vec2(5.0, 12.0);   // metres over which the fine layer fades out
+uniform float d_edge = 0.0;          // uv567: how many sizes down the sharpening compares with, counted from the size on screen (0 = a plain bias, which does nothing once the texture is magnified past its own size)
+uniform float d_two = 0.8;           // how much of the coarser second pass
 uniform float d_drift = 0.0;         // soft hand-sized shade changes, for pieces with no texture at all
 
 varying vec3 opos;
@@ -94,8 +97,20 @@ void fragment() {
 		if (fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715)))) > f) discard;
 	}
 #endif
-	float near = 1.0 - smoothstep(5.0, 12.0, cam_d);
+	float near = 1.0 - smoothstep(d_range.x, d_range.y, cam_d);
 	vec3 c = base_tex(tex_a, UV, 0.0).rgb;
+#ifndef TRI
+	if (d_edge > 0.0) {
+		vec2 px = vec2(textureSize(tex_a, 0));
+		vec2 ux = dFdx(UV) * px; vec2 uy = dFdy(UV) * px;
+		float lod = max(0.0, 0.5 * log2(max(max(dot(ux, ux), dot(uy, uy)), 1e-8)));
+		if (near > 0.0) {      // real edges only: faint stains in plain paint stay faint
+			vec3 d = c - textureLod(tex_a, UV, lod + d_edge).rgb;
+			float big = max(abs(d.r), max(abs(d.g), abs(d.b))) / (max(c.r, max(c.g, c.b)) + 0.05);
+			c = clamp(c + d * d_sharp * near * smoothstep(0.06, 0.3, big), c * 0.5, c * 1.6 + 0.02);
+		}
+	} else
+#endif
 	if (near > 0.0) c = clamp(c + (c - base_tex(tex_a, UV, 1.5).rgb) * d_sharp * near, c * 0.5, c * 1.6 + 0.02);
 	c *= albedo.rgb;
 #ifdef DET
@@ -119,7 +134,7 @@ void fragment() {
 		vec3 w = pow(abs(normalize(onrm)), vec3(4.0)); w /= w.x + w.y + w.z;
 		vec3 g = vec3(0.0);
 		vec2 a = fine(opos / d_tile, w, g);
-		a += fine(opos / (d_tile * 3.3) + 0.37, w, g) * 0.8;
+		if (d_two > 0.0) a += fine(opos / (d_tile * 3.3) + 0.37, w, g) * d_two;
 		vec3 junk = vec3(0.0);
 		if (d_drift > 0.0) a.x += fine(opos / (d_tile * 11.0) + 0.71, w, junk).x * d_drift;
 		c *= max(1.0 + a.x * d_shade * near, 0.2);
