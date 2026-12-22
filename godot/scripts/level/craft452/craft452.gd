@@ -68,7 +68,10 @@ func _find() -> void:
 				stats["ships_unboxed"] = (docks.get("lanes") as Array).size()
 
 # ------------------------------------------------------------------ cars: follow the car ahead in your slot
-func _cars_pre(dt: float) -> void:
+const O702 := preload("res://scripts/level/o702/o702.gd")
+func _cars_pre(frame: float) -> void:
+	var dt := O702.follow(frame)      # o702: a few times less often
+	if dt <= 0.0: return
 	if traffic == null or not is_instance_valid(traffic): _find()
 	if traffic == null or not traffic.is_visible_in_tree(): return
 	var cars: Array = traffic.cars
@@ -527,6 +530,7 @@ func _far(dt: float) -> void:
 		var sl: Array = sky208.get("_lanes")
 		if sl.is_empty(): return
 		_far_lanes = sl.duplicate(); sl.clear()
+		O702.took(_far_lanes)
 		_far_smooth(_far_lanes)
 	if P496.ON:
 		if not P496.CHECK: _far_step(tt, k, dt); return
