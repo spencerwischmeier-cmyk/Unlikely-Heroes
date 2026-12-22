@@ -14,6 +14,7 @@ extends RefCounted
 ##   ORDER   look64's four shuffles used Godot's global random numbers, so which wall got which piece changed with
 ##           whatever else drew random numbers before it (another flag was enough). Each now has its own seeded RNG;
 ##           look64's own draws (_rng, seed 6464) are untouched.
+const D506 := preload("res://scripts/level/draw506/draw506.gd")   # its put() moves an instance and its shadow
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-look272")
 static var BURY: bool = ON and not OS.get_cmdline_user_args().has("--no-look272-bury")     # (check runs: ORDER alone)
 static var LOG: bool = OS.get_cmdline_user_args().has("--look64-stats")
@@ -104,11 +105,11 @@ static func set_hidden(items: Array, off: bool) -> void:
 		var n := int(_cnt.get(k, 0)) + (1 if off else -1)
 		if n <= 0:
 			_cnt.erase(k)
-			if not off: mm.set_instance_transform(int(it[1]), it[2])
+			if not off: D506.put(mm, int(it[1]), it[2])
 		else:
 			_cnt[k] = n
 			if off and n == 1:
-				mm.set_instance_transform(int(it[1]), Transform3D(Basis.from_scale(Vector3.ONE * 0.0001), (it[2] as Transform3D).origin))
+				D506.put(mm, int(it[1]), Transform3D(Basis.from_scale(Vector3.ONE * 0.0001), (it[2] as Transform3D).origin))
 				stats.hidden += 1
 
 # ------------------------------------------------------------------ `--look272-dump=<file>`: every look64 piece, sorted

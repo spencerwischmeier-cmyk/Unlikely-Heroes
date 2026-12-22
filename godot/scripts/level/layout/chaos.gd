@@ -50,6 +50,7 @@ static func mesh_of(name_: String) -> ArrayMesh:
 		var st: SurfaceTool = by_mat[m]
 		st.commit(am)
 		am.surface_set_material(am.get_surface_count() - 1, m)
+		preload("res://scripts/level/draw506/draw506.gd").keep(am, st, m)   # draw506
 	root.free()
 	preload("res://scripts/level/cab514/cab514.gd").mesh(am)   # cab514: a cabin behind the tram car's windows (PC)
 	_meshes[name_] = am
@@ -109,6 +110,7 @@ func flush() -> void:
 		mi.visibility_range_end = 150.0; mi.visibility_range_end_margin = 10.0
 		mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		add_child(mi)
+		preload("res://scripts/level/draw506/draw506.gd").add(mi)   # draw506
 	batch.clear()
 	if lo.x < INF:
 		center = (lo + hi) * 0.5; radius = maxf(30.0, (hi - lo).length() * 0.5 + 40.0)
