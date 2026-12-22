@@ -129,7 +129,18 @@ func _ray(a: Vector3, b: Vector3, m := -1) -> Dictionary:
 	return p.get_world_3d().direct_space_state.intersect_ray(q)
 
 func _fits(at: Vector3) -> bool:
-	return not p.test_move(Transform3D(Basis(), at + Vector3(0, 0.06, 0)), Vector3(0, 0.02, 0))
+	if p.test_move(Transform3D(Basis(), at + Vector3(0, 0.06, 0)), Vector3(0, 0.02, 0)): return false
+	return not _solid(at)
+
+## move497: test_move says "free" for a spot deep inside a solid box (and the floor rays pass through it from inside), so
+## Vesk was set down inside the Market Terrace stalls and shoved 0.45 m out when he moved. Points in his body tell.
+func _solid(at: Vector3) -> bool:
+	var ss := p.get_world_3d().direct_space_state
+	for up in [0.3, 1.0, 1.5]:
+		var q := PhysicsPointQueryParameters3D.new(); q.position = at + Vector3(0, up, 0)
+		q.collision_mask = mask; q.exclude = [p.get_rid()]
+		if not ss.intersect_point(q, 1).is_empty(): return true
+	return false
 
 func _floors(x: float, z: float, top: float, bottom: float) -> Array:
 	var out: Array = []
@@ -338,12 +349,7 @@ func _place(at: Vector3, yaw: float) -> void:
 	p.jump_cut = false; p.jump_buf = -0.4; p.ledge_used = false; p.ledge_t = 0.0
 
 func _inside() -> bool:
-	var ss := p.get_world_3d().direct_space_state
-	for up in [0.3, 1.0, 1.5]:
-		var q := PhysicsPointQueryParameters3D.new(); q.position = p.global_position + Vector3(0, up, 0)
-		q.collision_mask = mask; q.exclude = [p.get_rid()]
-		if not ss.intersect_point(q, 1).is_empty(): return true
-	return false
+	return _solid(p.global_position)
 
 const MODES := ["foot", "run", "dash", "tap", "walk", "late", "dashin"]
 
@@ -375,6 +381,8 @@ func _probe(edges: Array) -> void:
 		var lip := Vector3(lv[0], lv[1], lv[2]); var into := Vector3(iv[0], 0, iv[1]).normalized(); var low := Vector3(wv[0], wv[1], wv[2])
 		var h := float(s[3])
 		var ebad := (edges[ei] as String).get_slice("bad=", 1)
+		if _solid(low):      # move497: an edge list from before the _fits fix can hold a stand point inside a solid
+			print("[l359] edge (%.1f,%.1f,%.1f) skipped: its stand point is inside something solid" % [lip.x, lip.y, lip.z]); continue
 		tot.edges += 1
 		var res := { ok = 0, ledge = 0, step = 0, vault = 0, pop = 0, bad_catch = 0, inside = 0, cam = 0.0, reach = 0, reach_miss = 0 }
 		var notes: Array = []

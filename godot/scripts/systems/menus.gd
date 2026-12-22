@@ -374,6 +374,7 @@ func _show_title() -> void:
 	if Game.hud: hud_was = Game.hud.visible; Game.hud.visible = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	title_cam = Camera3D.new(); title_cam.fov = 60; title_cam.far = 2500; title_cam.process_mode = Node.PROCESS_MODE_ALWAYS
+	preload("res://scripts/level/fix498/fix498.gd").drawn(title_cam)
 	Game.main.add_child(title_cam); title_cam.current = true
 	_process(0.0)
 	Snd.music("title", 1.0)
@@ -1488,7 +1489,7 @@ func _close_progress() -> void:
 func _progress_fill() -> void:
 	progress_hint.text = _hint("Up / down or mouse wheel: scroll    Esc: back", "Up / down: scroll    {ui_cancel}: back", "Drag to scroll    BACK to return")
 	for c in progress_list.get_children(): progress_list.remove_child(c); c.queue_free()
-	for r in P39.rows(progress_ctx()):
+	for r in preload("res://scripts/level/roam495/roam495.gd").rows() + P39.rows(progress_ctx()):   # roam495: what each area still holds, in free roam
 		var row := Control.new(); row.custom_minimum_size = Vector2(1080, P39.ROW_H)
 		row.mouse_filter = Control.MOUSE_FILTER_PASS   # drags fall through to the scroll (touch)
 		row.set_meta("title", r.title)

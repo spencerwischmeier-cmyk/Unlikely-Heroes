@@ -3,6 +3,7 @@ extends Node3D
 ## loose sprockets to collect in the side pockets, swaying wind chimes, spinning fan rotors, drifting sky
 ## lanterns, a whistling tea kettle and the area's ambience loops.
 
+const P505 := preload("res://scripts/level/pick505/pick505.gd")      # pickups up close (PC)
 const TK := preload("res://scripts/level/terrace/tkit.gd")
 
 ## { pos: Vector3 (fan centre), r: float, top: float (lift fades out near it), vmax: float, accel: float, rotor: Node3D }
@@ -28,7 +29,7 @@ func add_fan(pos: Vector3, r: float, top: float, vmax: float, accel: float, roto
 	fans.append({ pos = pos, r = r, top = top, vmax = vmax, accel = accel, rotor = rotor })
 
 func add_sprocket(pos: Vector3) -> void:
-	var n := MeshInstance3D.new(); n.mesh = TK.sprocket_mesh(); n.material_override = _sprocket_mat
+	var n := MeshInstance3D.new(); n.mesh = P505.cog(0.34, 0.045) if P505.ON else TK.sprocket_mesh(); n.material_override = _sprocket_mat
 	n.scale = Vector3.ONE * 1.25
 	add_child(n); n.global_position = pos
 	sprockets.append({ node = n, pos = pos, phase = randf() * TAU })

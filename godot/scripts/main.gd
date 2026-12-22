@@ -199,7 +199,7 @@ func _spawn_bot(kind: String, pos: Vector3, zone := Rect2()) -> Node3D:
 ## Add new gameplay systems there instead of editing this file.
 func _install_systems() -> void:
 	var dir := "res://scripts/systems/"
-	var names := Array(DirAccess.get_files_at(dir)).filter(func(f): return f.ends_with(".gd"))
+	var names := Array(preload("res://scripts/level/phone495/res_dir.gd").files(dir, ["gd"]))   # phone496: also finds an export's compiled scripts
 	names.sort()
 	for f in names:
 		var n: Node = load(dir + f).new(); n.name = f.get_basename().capitalize().replace(" ", ""); add_child(n)

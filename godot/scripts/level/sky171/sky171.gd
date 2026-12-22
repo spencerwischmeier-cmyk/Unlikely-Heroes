@@ -11,10 +11,11 @@ extends Node
 ## No new nodes in the world, no lights, no instance uniforms.
 
 const Device := preload("res://scripts/device.gd")
+const N558 := preload("res://scripts/level/norm558/norm558.gd")
 const ROCK := preload("res://shaders/sky171_rock.gdshader")
-## solid559 (PC): these rocks were wound inside out, so from outside only the far inner wall was drawn, with whatever stands in
-## the rock in front of it. `--no-solid559` = as it was
-static var SOLID: bool = Device.tier() == "pc" and not OS.get_cmdline_user_args().has("--no-solid559")
+## solid559 (PC, on top of norm558): the narrow end's cap sits on the end itself, and under500 centres its engines on the now
+## solid rock. `--no-solid559` = without both
+static var SOLID: bool = N558.ON and Device.tier() == "pc" and not OS.get_cmdline_user_args().has("--no-solid559")
 
 var L
 var env: Environment
@@ -103,12 +104,13 @@ func _rock_mesh(r_top: float, r_bot: float, h: float, seed_: int) -> Mesh:
 		for i in sides:
 			var a := j * sides + i; var b := j * sides + (i + 1) % sides
 			var c := (j + 1) * sides + i; var d := (j + 1) * sides + (i + 1) % sides
-			if SOLID:      # clockwise seen from outside (Godot front face)
+			# clockwise seen from outside (Godot front face); norm558: the old order was the other way round
+			if N558.ON:
 				st.add_index(a); st.add_index(c); st.add_index(b)
 				st.add_index(b); st.add_index(c); st.add_index(d)
-			else:
-				st.add_index(a); st.add_index(b); st.add_index(c)
-				st.add_index(b); st.add_index(d); st.add_index(c)
+				continue
+			st.add_index(a); st.add_index(b); st.add_index(c)
+			st.add_index(b); st.add_index(d); st.add_index(c)
 	st.generate_normals()
 	var mesh := st.commit()
 	# end caps (only when the end is wide enough to be seen): flat fans
@@ -126,7 +128,7 @@ func _rock_mesh(r_top: float, r_bot: float, h: float, seed_: int) -> Mesh:
 		for i in sides:
 			var p1: Vector3 = arrv[base + i]; var p2: Vector3 = arrv[base + (i + 1) % sides]
 			cs.set_normal(nrm); cs.set_uv(Vector2(0.5, 0.0 if end == 0 else 1.0))
-			var tri := [c0 + Vector3(0, 0, 0), p1, p2] if (end == 1) != SOLID else [c0, p2, p1]
+			var tri := [c0 + Vector3(0, 0, 0), p1, p2] if (end == 1) != N558.ON else [c0, p2, p1]
 			for v in tri: cs.set_normal(nrm); cs.add_vertex(v)
 		cs.commit(mesh)
 	_cache[key] = mesh

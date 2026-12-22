@@ -12,6 +12,7 @@ extends Node3D
 
 const M := preload("res://scripts/mats.gd")
 const Device := preload("res://scripts/device.gd")
+const R495 := preload("res://scripts/level/roam495/roam495.gd")   # roam495: once the city is free most ships come home
 const TOWER_SEED := 7
 const DISTRICTS := [[Vector3(205, -6, 10), 26.0], [Vector3(170, 4, -120), 20.0], [Vector3(60, -12, 175), 22.0],
 	[Vector3(-150, 0, -150), 24.0], [Vector3(-190, -10, 60), 20.0], [Vector3(110, 14, -210), 28.0],
@@ -512,6 +513,7 @@ func _launch(s: Dictionary, u0 := 0.0) -> void:
 	s.node.visible = true
 
 func _bez(s: Dictionary, u: float) -> Vector3:
+	if s.get("home", false): return R495.home_pos(s)
 	var e := u * u * (1.6 - 0.6 * u)          # slow lift-off, then speeding up
 	var a: Vector3 = (s.p0 as Vector3).lerp(s.p1, e); var b: Vector3 = (s.p1 as Vector3).lerp(s.p2, e)
 	return a.lerp(b, e)
@@ -526,7 +528,7 @@ func _ships(dt: float, pp: Vector3) -> void:
 				ship_t = rng.randf_range(1.5, 3.5)
 				s.wait = rng.randf_range(2.0, 8.0)
 				_launch(s)
-				if s.p0.distance_to(pp) < 420.0: _sound(far_sfx, "panic_ship_takeoff", s.p0, (2.0 if s.kind == "freighter" else -2.0) + preload("res://scripts/level/sound495/sound495.gd").takeoff_db())   # sound495
+				if s.p0.distance_to(pp) < 420.0 and not R495.coming_home(): _sound(far_sfx, "panic_ship_takeoff", s.p0, (2.0 if s.kind == "freighter" else -2.0) + preload("res://scripts/level/sound495/sound495.gd").takeoff_db())   # sound495
 			continue
 		s.u += dt / s.dur
 		var p := _bez(s, minf(s.u, 1.0))

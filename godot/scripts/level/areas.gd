@@ -20,8 +20,7 @@ const V495 := preload("res://scripts/level/vfix495/vfix495.gd")
 
 static func files() -> Array:
 	var out := []
-	for f in DirAccess.get_files_at(DIR):
-		if f.ends_with(".gd"): out.append(DIR + f)
+	for f in preload("res://scripts/level/phone495/res_dir.gd").files(DIR, ["gd"]): out.append(DIR + f)   # phone496: also finds an export's compiled scripts
 	out.sort()
 	return out
 

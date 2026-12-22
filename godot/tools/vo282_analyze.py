@@ -11,7 +11,7 @@ for l in open('/tmp/vo/dump.txt'):
     p = vpath.replace('audio/','') if not path.endswith('.mp3') else path.replace('audio/','')
     rows[id_] = (spk, p)
 def src(id_, spk):
-    if id_.startswith('panic_pa_'): return 'pa_panic', 1.0, 'PA'
+    if id_.startswith(('panic_pa_', 'free_pa_')): return 'pa_panic', 1.0, 'PA'
     if id_.startswith('plaza_ad_'): return 'pa_plaza', 2.0, 'PA'
     if p.endswith('.mp3'): return 'pa_yard', 4.0, 'PA (Grudd)'
     if id_.startswith('chief_'): return 'chief', 2.0, 'crew chief'

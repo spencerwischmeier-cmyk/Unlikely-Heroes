@@ -9,7 +9,9 @@ extends RefCounted
 ##                       roof and the old fourth ledge under the deck
 ## Runtime animation lives in mast_fx.gd.
 
+const P505 := preload("res://scripts/level/pick505/pick505.gd")      # pickups up close (PC)
 const M := preload("res://scripts/mats.gd")
+const B540 := preload("res://scripts/level/backs540/backs540.gd")     # backs540: cables wound the right way out
 const FXS := preload("res://scripts/level/mast/mast_fx.gd")
 const DIR := "res://models/mast/"
 
@@ -171,7 +173,8 @@ static func tube(parent: Node3D, pts: PackedVector3Array, r: float, mat: Materia
 	for i in pts.size() - 1:
 		for k in sides:
 			var k2 := (k + 1) % sides
-			for v in [rings[i][k], rings[i + 1][k], rings[i + 1][k2], rings[i][k], rings[i + 1][k2], rings[i][k2]]:
+			for v in ([rings[i][k], rings[i + 1][k2], rings[i + 1][k], rings[i][k], rings[i][k2], rings[i + 1][k2]] if B540.ON
+					else [rings[i][k], rings[i + 1][k], rings[i + 1][k2], rings[i][k], rings[i + 1][k2], rings[i][k2]]):
 				st.set_normal(v[1]); st.add_vertex(v[0])
 	var mi := MeshInstance3D.new(); mi.mesh = st.commit(); mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -224,7 +227,7 @@ static func gear_mesh() -> Mesh:
 static func sprocket(L: Node3D, fx: Node3D, id: String, pos: Vector3) -> void:
 	if Game.is_collected("mast_sprocket", id): return
 	var n := Node3D.new(); n.position = pos + Vector3(0, 0.75, 0); L.add_child(n)
-	var mi := MeshInstance3D.new(); mi.mesh = gear_mesh()
+	var mi := MeshInstance3D.new(); mi.mesh = P505.cog(0.36, 0.05) if P505.ON else gear_mesh()
 	var m := M.std(Color(0.95, 0.72, 0.3), 0.9, 0.25); m.emission_enabled = true; m.emission = Color(1, 0.65, 0.2); m.emission_energy_multiplier = 0.8
 	mi.material_override = m; n.add_child(mi)
 	fx.sprockets.append({ node = n, id = id, pos = n.position })
@@ -411,6 +414,7 @@ static func _spire(L: Node3D, fx: Node3D) -> void:
 
 ## a box collider (and optional mesh) with an arbitrary basis (columns scaled by size)
 static func obox(parent: Node3D, basis: Basis, size: Vector3, pos: Vector3, mat: Material, collide := true) -> void:
+	if B540.ON and basis.determinant() < 0.0: basis.x = -basis.x     # (mirrored = drawn inside out; a box is the same either way)
 	if mat:
 		var mi := MeshInstance3D.new(); mi.mesh = unit_box(); mi.material_override = mat
 		parent.add_child(mi); mi.transform = Transform3D(basis.scaled_local(size), pos)

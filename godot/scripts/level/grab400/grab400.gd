@@ -52,26 +52,41 @@ static func ladder(pitch_base: float, pitch_var: float) -> float:
 	if LOG: snd_log.append([Engine.get_process_frames(), now, base])
 	return 0.0001
 
+static var _born := 0.0      # s, when this level's grab400 started (debug line)
 func _ready() -> void:
 	process_priority = 205
+	_born = Time.get_ticks_msec() / 1000.0
 
 static var _owners := {}
 static var _scan_ms := -100000
+static var _level_id := 0             # the level _owners was looked up in
+static var OWN508: bool = not OS.get_cmdline_user_args().has("--no-own508")
 ## the owner node by name, wherever the areas put it. One walk of the level finds all four (after the build, again at most once a
-## minute if one went away, e.g. a reload); a name that isn't there is simply skipped.
+## minute if one went away); a name that isn't there is simply skipped. own508: a new level (Continue, New Game, Restart) is
+## walked at once. The minute's wait used to hold there too, so after a quick Continue no laid sprocket was drawn in until it was
+## over, and the old level's owners stayed on the list. `--no-own508` = as before.
 static func owner_of(nm: String) -> Node3D:
 	var o = _owners.get(nm)
 	if o != null and is_instance_valid(o) and (o as Node).is_inside_tree(): return o
-	if o == null and _scan_ms > -100000 and _owners.get("_level") == Game.level: return null   # looked already: not in this level
-	if Game.level == null or Time.get_ticks_msec() - _scan_ms < 60000: return null
+	if Game.level == null: return null
+	var fresh: bool = Game.level.get_instance_id() != _level_id
+	if not fresh and o == null: return null   # looked already: not in this level
+	if Time.get_ticks_msec() - _scan_ms < 60000 and not (OWN508 and fresh): return null
 	_scan_ms = Time.get_ticks_msec()
-	_owners.clear(); _owners["_level"] = Game.level
+	_level_id = Game.level.get_instance_id()
+	_owners.clear()
 	var stack: Array = [Game.level]
 	while not stack.is_empty():
 		var n: Node = stack.pop_back()
 		if OWNERS.has(String(n.name)) and n is Node3D and n.get("sprockets") is Array: _owners[String(n.name)] = n
-		if _owners.size() == OWNERS.size() + 1: break
-		if n.get_child_count() < 400 or n == Game.level: stack.append_array(n.get_children())
+		if _owners.size() == OWNERS.size(): break
+		if n.get_child_count() < 400 or n == Game.level: stack.append_array(n.get_children()); continue
+		if DEBUG: print("[grab400] %s has %d children" % [n.name, n.get_child_count()])
+		if OWN508:      # a very full node (the docks area has grown past 400): not walked, but asked for them by name
+			for k in OWNERS:
+				var c := n.get_node_or_null(NodePath(k))
+				if c is Node3D and c.get("sprockets") is Array: _owners[k] = c
+	if DEBUG: print("[grab400] level %d: %d owners found (%s) %.1f s into it" % [_level_id, _owners.size(), ", ".join(_owners.keys()), Time.get_ticks_msec() / 1000.0 - _born])
 	var r = _owners.get(nm)
 	return r if r != null else null
 

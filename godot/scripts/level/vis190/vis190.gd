@@ -60,8 +60,9 @@ func _is_chain_hook(n: Node) -> bool:
 	return false
 
 # ------------------------------------------------------------------ K: spikes
+const A498 := preload("res://scripts/level/arena498/arena498.gd")
 func _spikes() -> void:
-	var keels: bool = preload("res://scripts/device.gd").tier() == "pc" and not OS.get_cmdline_user_args().has("--no-under500") and not OS.get_cmdline_user_args().has("--no-under500-keels")
+	var keels: bool = preload("res://scripts/device.gd").tier() == "pc" and not OS.get_cmdline_user_args().has("--no-under500") and OS.get_cmdline_user_args().has("--under500-keels")  # held for Spencer's look: off unless --under500-keels
 	var walks := _walkways()
 	var rng := RandomNumberGenerator.new(); rng.seed = 190190
 	var B: Node = L.get_node_or_null("Below84")
@@ -83,7 +84,7 @@ func _spikes() -> void:
 		if _under_walk(ab, walks):
 			m.visible = false; stats.under += 1; continue
 		if ab.size.y > 8.0: continue                      # the big island keels stay; only the small ones thin out
-		if rng.randf() < 0.34: m.visible = false; stats.cones += 1
+		if rng.randf() < 0.34 and not A498.stands(L, ab): m.visible = false; stats.cones += 1      # arena498: not the dish's stand
 
 func _thin_mm(mmi: MultiMeshInstance3D, walks: Array, rng: RandomNumberGenerator, drop: float, kind: String) -> void:
 	var mm := mmi.multimesh
