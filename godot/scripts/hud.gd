@@ -835,7 +835,7 @@ func _draw_weapon() -> void:
 	var ls := 1.0 + 0.3 * sin(lvl_pop * PI)
 	var lr := Rect2(mc.x - 30 * ls, mc.y + 36, 60 * ls, 28 * ls)
 	HD.panel(ci, lr, GOLD if maxed else Color.WHITE, 9, 0.0, 1.0, Color(0.55, 0.4, 0.08, 0.97) if maxed else HD.PANEL_TOP, Color(0.3, 0.2, 0.04, 0.97) if maxed else HD.PANEL_BOT)
-	HD.text(ci, head, Vector2(mc.x, lr.position.y + 22 * ls), "V%d" % lv, int(20 * ls), GOLD if maxed else Color.WHITE, 1, 5)
+	HD.text_pop(ci, head, Vector2(mc.x, lr.position.y + 22 * ls), "V%d" % lv, 20, ls, GOLD if maxed else Color.WHITE, 1, 5, 1.0, Transform2D(0.0, Vector2(s, s), 0.0, Vector2(400, 80) * (1.0 - s)))
 	_draw_secondary_tag(ci, id, wc)
 	ci.draw_set_transform(Vector2.ZERO)
 
@@ -1364,7 +1364,7 @@ func _draw_lvup() -> void:
 		var pop := 1.0 + (0.25 * sin(clampf((el - 0.5) / 0.3, 0, 1) * PI) if on else 0.0)
 		var crs := Rect2(cr.get_center() - cr.size * 0.5 * pop, cr.size * pop)
 		HD.panel(ci, crs, GOLD if on else Color(0.7, 0.75, 0.85), 8, 0.0, a * (1.0 if on else 0.7), Color(0.55, 0.4, 0.08, 0.97) if on else HD.PANEL_TOP, Color(0.3, 0.2, 0.04, 0.97) if on else HD.PANEL_BOT)
-		HD.text(ci, head, Vector2(crs.get_center().x, crs.position.y + 21 * pop), "V%d" % lvn, int(20 * pop), GOLD if on else Color(0.8, 0.85, 0.95), 1, 4, a)
+		HD.text_pop(ci, head, Vector2(crs.get_center().x, crs.position.y + 21 * pop), "V%d" % lvn, 20, pop, GOLD if on else Color(0.8, 0.85, 0.95), 1, 4, a)
 	HD.icon(ci, "dash", Vector2(x + 70, r.position.y + U495.v(60, 66)), 9, GOLD, a)
 	for k in 5:
 		var pc := Vector2(x + 210 + k * 32, r.position.y + U495.v(60, 66))
