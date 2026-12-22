@@ -41,7 +41,7 @@ var mod_r := MOD_R * Device.reach()
 var t := 0.0
 var scan_t := 0.0
 var cand: Array = []                     # nodes near the lens (10 Hz)
-var hid: Dictionary = {}                 # node -> { hold, crowd person or null }
+var hid: Dictionary = {}                 # instance id (soak495: two freed nodes as keys can loop a for-in forever) -> { n, hold, crowd person or null }
 var mods: Array = []                     # { n, ap, p, m }
 var amb: Array = []                      # ambient citizen records { n, ap, it, src, ... }
 var leavers: Array = []
@@ -152,21 +152,22 @@ func _blocks(n: Node3D) -> bool:
 
 func _lens_step(dt: float) -> void:
 	for n in cand:
-		if hid.has(n) or not is_instance_valid(n): continue
+		if not is_instance_valid(n) or hid.has(n.get_instance_id()): continue
 		var nn := n as Node3D
 		if nn.visible and _blocks(nn): _hide(nn)
 	if hid.is_empty(): stats.hidden = 0; return
 	var drop: Array = []
-	for n in hid:
-		if not is_instance_valid(n): drop.append(n); continue
-		var e: Dictionary = hid[n]
+	for id in hid:
+		var e: Dictionary = hid[id]
+		var n = e.n
+		if not is_instance_valid(n): drop.append(id); continue
 		if _blocks(n as Node3D): e.hold = HOLD
 		else: e.hold -= dt
-		if e.hold <= 0.0: drop.append(n)
-	for n in drop:
-		var e: Dictionary = hid[n]
-		hid.erase(n)
-		if is_instance_valid(n):
+		if e.hold <= 0.0: drop.append(id)
+	for id in drop:
+		var e: Dictionary = hid[id]
+		hid.erase(id)
+		if is_instance_valid(e.n):
 			for i in e.ms.size():
 				if is_instance_valid(e.ms[i]): LensHide.set_layers(e.ms[i] as VisualInstance3D, e.lay[i])
 	stats.hidden = hid.size()
@@ -179,7 +180,7 @@ func _hide(n: Node3D) -> void:
 	for m in ms:
 		lay.append((m as VisualInstance3D).layers)
 		LensHide.set_layers(m as VisualInstance3D, 0)
-	hid[n] = {hold = HOLD, ms = ms, lay = lay}
+	hid[n.get_instance_id()] = {n = n, hold = HOLD, ms = ms, lay = lay}
 	stats.hides += 1
 
 # ------------------------------------------------------------------ posture

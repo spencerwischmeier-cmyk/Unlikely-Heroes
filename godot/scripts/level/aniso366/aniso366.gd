@@ -32,8 +32,7 @@ const FILES := ["res://scripts/level/arenafloor/arenafloor_ground.gdshader", "re
 ## first thing in the level build: the shared shader files, before anything copies or draws them
 static func patch_files() -> void:
 	var list: Array = FILES.duplicate()
-	for f in DirAccess.get_files_at("res://shaders/"):
-		if f.ends_with(".gdshader"): list.append("res://shaders/" + f)
+	for f in preload("res://scripts/level/phone495/res_dir.gd").files("res://shaders/", ["gdshader"]): list.append("res://shaders/" + f)
 	for p in list:
 		if not ResourceLoader.exists(p): continue
 		var sh := load(p) as Shader

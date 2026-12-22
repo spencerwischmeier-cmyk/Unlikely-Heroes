@@ -217,7 +217,8 @@ static func _terrace() -> void:
 	# the café corner by the entrance: a parasol still up, one blown over, stools everywhere
 	put("terrace", "mk_parasol_teal", Vector3(-62.6, 0, 27.6), 0.3, { col = true, shrink = 0.12, col_h = 2.4 })
 	put("terrace", "mk_stools", Vector3(-62.5, 0, 27.7), 2.0)
-	put("terrace", "mk_parasol_red", Vector3(-65.6, 0.35, 29.0), 1.1, { tilt = Vector2(1.32, 0.1) })
+	if preload("res://scripts/level/arena496/arena496.gd").parasol():     # arena496: it hid whole enemies in the terrace fight
+		put("terrace", "mk_parasol_red", Vector3(-65.6, 0.35, 29.0), 1.1, { tilt = Vector2(1.32, 0.1) })
 	# the middle of the terrace: an island of stalls splitting the crowd into two lanes
 	put("terrace", "mk_stall_fruit", Vector3(-71.0, 0, 40.4), PI, { col = true, shrink = 0.9, lit = true })
 	put("terrace", "mk_produce_table", Vector3(-66.4, 0, 39.6), PI + 0.05, { col = true })

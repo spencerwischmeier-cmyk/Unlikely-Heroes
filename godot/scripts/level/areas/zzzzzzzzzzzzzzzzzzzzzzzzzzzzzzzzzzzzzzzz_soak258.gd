@@ -14,3 +14,4 @@ static func build(L) -> void:
 			if root.get_node_or_null("Soak258") == null:
 				var n: Node = load("res://scripts/level/soak258/soak258.gd").new(); n.name = "Soak258"
 				root.add_child.call_deferred(n)
+	if a.has("--soak495-test"): var ts: Node = load("res://scripts/level/soak495/soak495_test.gd").new(); ts.name = "Soak495Test"; L.add_child(ts)

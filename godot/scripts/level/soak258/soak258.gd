@@ -9,13 +9,20 @@ extends Node
 ## Every SAMPLE s (game time) it logs: objects, resources, nodes, orphan nodes, static memory, frame time (game ms
 ## per frame, process ms), audio players (and playing), particle emitters (and emitting), Timer nodes, live tweens,
 ## and per-kind node counts (class + script/name); at each 10 min mark the kinds that grew the most since 2 min.
+## soak495: `--soak495-quits=<a>,<b>` quits at a random gap of a..b s instead (early quits, mid-build and mid-fight);
+## `--soak495-fights` starts the small fights from the start (no story-auto); a frame longer than STALL s of real time is
+## printed; before each reload and at the end soak495_census.gd lists dictionaries keyed by objects (and freed keys).
 ## At the end: the table at 0/10/30/60 min, the growth list and Godot's orphan list. `--soak258-drive=0` only logs.
 
+const Tour := preload("res://scripts/level/soak496/soak496_tour.gd")   # soak496: `--soak496-cps`, and what a quit leaves running
+const Loops := preload("res://scripts/level/soak496/soak496_loops.gd")
+const Census := preload("res://scripts/level/soak495/soak495_census.gd")
 const SAMPLE := 30.0
 const ROAM_EVERY := 20.0
 const FIGHT_EVERY := 75.0
 const FIGHT_LEN := 25.0
 const DIE_EVERY := 240.0
+const STALL := 2.0
 var CONTINUE_EVERY := 720.0
 
 var minutes := 60.0
@@ -36,6 +43,13 @@ var _fights := 0
 var _done := false
 var _a := OS.get_cmdline_user_args()
 var reload_only := false
+var tour := Tour.new(OS.get_cmdline_user_args())
+var _quits := Vector2.ZERO   # soak495: random gap between quits
+var _rng := RandomNumberGenerator.new()
+var _toured := -1
+var _wall := 0
+var _orph := 1
+var _busy := false           # soak495: a quit is under way (seams340 fades first, the reload is a few frames later)
 var _statics := {}          # script path -> static var names (read from the source)
 var _snaps: Array = []      # container sizes before each reload
 
@@ -46,11 +60,20 @@ func _ready() -> void:
 		if a == "--soak258-drive=0": drive = false
 		if a.begins_with("--soak258-cont="): CONTINUE_EVERY = float(a.substr(15))
 		if a == "--soak258-reload-only": reload_only = true
+		if a.begins_with("--soak495-quits="):
+			var q := a.get_slice("=", 1).split_floats(","); _quits = Vector2(q[0], q[1])
+		if a.begins_with("--soak495-seed="): _rng.seed = int(a.get_slice("=", 1))
+	if _quits != Vector2.ZERO: CONTINUE_EVERY = _rng.randf_range(_quits.x, _quits.y)
+	if tour.on: CONTINUE_EVERY = tour.every
 	_statics = _static_names()
+	if _a.has("--soak495-where"): get_tree().node_removed.connect(Census.removed); get_tree().node_added.connect(Census.added)
 	print("[soak258] start: %.0f game minutes, drive %s" % [minutes, drive])
 
 func _process(dt: float) -> void:
 	if _done: return
+	var now := Time.get_ticks_msec()
+	if _wall > 0 and now - _wall > STALL * 1000.0: print("[soak495] STALL %.1f s of real time in one frame at %.0f s (reloads %d, busy %s)" % [(now - _wall) / 1000.0, t, _reloads, _busy])
+	_wall = now
 	var gdt := dt
 	t += gdt
 	frames += 1
@@ -59,7 +82,8 @@ func _process(dt: float) -> void:
 	if since.sample >= SAMPLE or rows.is_empty():
 		since.sample = 0.0
 		_sample()
-	if drive: _drive()
+	if drive and not _busy: _drive()
+	_wall = maxi(_wall, Time.get_ticks_msec()) if _wall else 0   # (the logger's own counting is not a stall)
 	if t >= minutes * 60.0: _finish()
 
 func _story() -> Node:
@@ -87,8 +111,11 @@ func _drive() -> void:
 		since.cont = 0.0
 		_continue()
 		return
+	if tour.on:
+		if since.cont >= 6.0 and _toured != _reloads: _toured = _reloads; tour.check(); tour.next()     # 6 s after a Continue: on to the next one
+		return
 	if reload_only: return
-	if auto_on and t < 25.0 * 60.0: return     # story-auto is playing the level
+	if auto_on and t < 25.0 * 60.0 and not _a.has("--soak495-fights"): return     # story-auto is playing the level
 	if since.roam >= ROAM_EVERY and st:
 		since.roam = 0.0
 		var zs: Array = st.get("zones")
@@ -112,12 +139,29 @@ func _continue() -> void:
 	if m == null or not m.has_method("_quit_to_title"): return
 	_reloads += 1
 	_snaps.append(_containers())
+	tour.pieces("before reload %d" % _reloads)
 	print("[soak258] %.0f s: quit to title + Continue (%d)  static %.1f MB  objects %d  resources %d  tex %.1f MB  buf %.1f MB" % [t, _reloads, Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, Performance.get_monitor(Performance.OBJECT_COUNT), Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT), Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0, Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED) / 1048576.0])
 	_fight.clear(); _fight_t = -1.0
+	if _reloads % 4 == 1: Census.run(get_tree(), _statics, self, "before reload %d" % _reloads)
+	if _reloads == 2: Loops.run(get_tree(), _statics, self, "before reload 2")
+	_busy = true
+	var old := Game.main.get_instance_id()
+	tour.quitting(get_tree())
 	m.call("_quit_to_title")
+	# wait for the new scene's menu (soak495: the quit fades to black first, so a fixed 6 frames pressed Continue on the old one)
+	var m2: Node = null
+	var t0 := Time.get_ticks_msec()
+	while m2 == null and Time.get_ticks_msec() - t0 < 120000:
+		await get_tree().process_frame
+		if Game.main and is_instance_valid(Game.main) and Game.main.get_instance_id() != old: m2 = Game.main.get_node_or_null("Menus")
 	for i in 6: await get_tree().process_frame
-	var m2: Node = Game.main.get_node_or_null("Menus") if Game.main and is_instance_valid(Game.main) else null
-	if m2 and m2.has_method("_start"): m2.call("_start", true)
+	if m2 == null or not is_instance_valid(m2): print("[soak495] RELOAD FAILED: no new menu after 120 s")
+	else:
+		tour.after_quit(get_tree(), _reloads)
+		m2.call("_start", true)
+	_busy = false
+	since.cont = 0.0
+	if _quits != Vector2.ZERO: CONTINUE_EVERY = _rng.randf_range(_quits.x, _quits.y)
 
 func _kind(n: Node) -> String:
 	var s: Script = n.get_script()
@@ -153,6 +197,8 @@ func _sample() -> void:
 		reloads = _reloads, deaths = _deaths, fights = _fights }
 	frames = 0; frame_ms = 0.0
 	rows.append(row)
+	if row.orphans != _orph and t > 0.0: Census.orphans("at %.0f s" % t)     # soak495: who they are, each time the count changes
+	_orph = row.orphans
 	print("[soak258] %5.1f min  obj %d  res %d  nodes %d  orphans %d  mem %.0f MB  proc %.2f ms  audio %d (%d on)  particles %d (%d on)  timers %d  tweens %d  reloads %d deaths %d fights %d" % [t / 60.0, row.objects, row.resources, row.nodes, row.orphans, row.mem_mb, row.frame_ms, audio, playing, parts, emitting, timers, row.tweens, _reloads, _deaths, _fights])
 	if base_kinds.is_empty() and t >= 120.0: base_kinds = kinds
 	last_kinds = kinds
@@ -169,6 +215,9 @@ func _growth(tag: String) -> void:
 
 func _finish() -> void:
 	_done = true
+	Census.run(get_tree(), _statics, self, "end")
+	Loops.run(get_tree(), _statics, self, "end")
+	tour.done()
 	_container_growth()
 	_growth("end")
 	print("[soak258] TABLE min | objects | resources | nodes | orphans | static MB | proc ms | audio (on) | particles (on) | timers | tweens")
