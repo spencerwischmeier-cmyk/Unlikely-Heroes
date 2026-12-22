@@ -5,6 +5,7 @@ extends RefCounted
 
 const M := preload("res://scripts/mats.gd")
 
+const B592 := preload("res://scripts/level/blossom592/blossom592.gd")
 static var root: Node3D
 static var _mats := {}
 const T541 := preload("res://scripts/level/tkit541/tkit541.gd")     # tkit541: smooth outlines on PC
@@ -606,13 +607,16 @@ static func goods_heap(pos: Vector3, yaw := 0.0, s := 1.0) -> void:
 
 ## a potted tree with a puffy canopy (blossom or green)
 static func tree(pos: Vector3, h := 3.0, kind := "leaf") -> void:
-	add(cyl_mesh(10), mat("pot"), tf(pos + Vector3(0, 0.35, 0), Vector3(1.0, 0.7, 1.0)))
-	add(cyl_mesh(6), mat("wood_dark"), tf(pos + Vector3(0, 0.7 + h * 0.3, 0), Vector3(0.18, h * 0.6, 0.18)), false)
+	if not B592.stand(load("res://scripts/level/terrace/tkit.gd"), pos, h):      # blossom592: turned pot, forked trunk (PC)
+		add(cyl_mesh(10), mat("pot"), tf(pos + Vector3(0, 0.35, 0), Vector3(1.0, 0.7, 1.0)))
+		add(cyl_mesh(6), mat("wood_dark"), tf(pos + Vector3(0, 0.7 + h * 0.3, 0), Vector3(0.18, h * 0.6, 0.18)), false)
 	for i in 5:
 		var a := i * TAU / 5 + pos.x
 		var r := 0.5 + _hash3(Vector3(i, pos.x, pos.z)) * 0.4
-		add(sphere_mesh(), mat(kind if i % 2 == 0 else ("leaf" if kind == "blossom" else "leaf_dark")), tf(pos + Vector3(cos(a) * 0.55, 0.6 + h * 0.6 + (i % 2) * 0.3, sin(a) * 0.55), Vector3.ONE * r * 1.5), true)
-	add(sphere_mesh(), mat(kind), tf(pos + Vector3(0, 0.9 + h * 0.65, 0), Vector3.ONE * 1.3))
+		var k: String = kind if i % 2 == 0 else ("leaf" if kind == "blossom" else "leaf_dark"); var b := B592.ball(sphere_mesh(), mat(k), k)
+		add(b[0], b[1], tf(pos + Vector3(cos(a) * 0.55, 0.6 + h * 0.6 + (i % 2) * 0.3, sin(a) * 0.55), Vector3.ONE * r * 1.5), true)
+	var top := B592.ball(sphere_mesh(), mat(kind), kind)
+	add(top[0], top[1], tf(pos + Vector3(0, 0.9 + h * 0.65, 0), Vector3.ONE * 1.3))
 	solid(pos + Vector3(0, 0.5, 0), Vector3(0.9, 1.0, 0.9))
 
 ## a tall mast with a pennant on top (for ropes, sails and lantern strings)
