@@ -137,6 +137,8 @@ static func _flight(S463, p, N: Vector3, dirv: Vector3, L: float, A: float, y: f
 			_q.transform = Transform3D(Basis(), prev + Vector3(0, 1.0, 0) + (pos - prev) * f[1])
 			var ri := ss.get_rest_info(_q)
 			if not ri.is_empty() and (ri.normal as Vector3).y < 0.7: return Vector3.INF
+		var ft: Vector3 = preload("res://scripts/level/swing496/swing496.gd").foot(ss, prev, pos, ex, v.y)   # swing496: a floor under his feet beside the line
+		if ft != Vector3.INF: return ft
 		if v.y >= 0.0: continue
 		var fq := PhysicsRayQueryParameters3D.create(prev + Vector3(0, 0.2, 0), pos - Vector3(0, 0.35, 0)); fq.collision_mask = 1; fq.exclude = ex
 		var fh := ss.intersect_ray(fq)
