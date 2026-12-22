@@ -404,7 +404,7 @@ static func _warehouse(L: Node3D, A: Node3D) -> void:
 		var w := 5.0 if z != 44.75 else 2.5
 		L.box(Vector3(98, H + 0.1, z), Vector3(28, 0.3, w), _m("roof", func(): return M.surface("paint", Color(0.55, 0.6, 0.62), 0.6, 0.5, 0.4, true)), false)
 	for x in range(86, 112, 6):
-		L.box(Vector3(x, H - 0.4, 30), Vector3(0.35, 0.6, 31.4), L.mat_dark, false)
+		B574.girder(L.box(Vector3(x, H - 0.4, 30), Vector3(0.35, 0.6, 31.4), L.mat_dark, false), 31.4, 0.6, 0.35, true)
 	for z in [20.5, 28.5, 36.5]:
 		var glass: MeshInstance3D = L.box(Vector3(98, H + 0.05, z), Vector3(28, 0.08, 3.0), M.glass(Color(0.75, 0.9, 1.0)), false)
 		glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -416,7 +416,7 @@ static func _warehouse(L: Node3D, A: Node3D) -> void:
 	L.prop("antenna", Vector3(88.5, H + 0.25, 42), 0.0, 1.6, false)
 	beacon(L, A, Vector3(88.5, H + 8.6, 42), Color(1, 0.25, 0.2), 1.6, 0.0, 0.3, 0.3, false)
 	var bb := Node3D.new(); bb.position = Vector3(98, H + 0.25, 15.2); L.add_child(bb)
-	for sx in [-5.5, 5.5]: L.box(Vector3(sx, 2.0, 0), Vector3(0.3, 4.0, 0.3), L.mat_dark, false, bb)
+	for sx in [-5.5, 5.5]: B574.column(L.box(Vector3(sx, 2.0, 0), Vector3(0.3, 4.0, 0.3), L.mat_dark, false, bb), 0.3, 4.0)
 	L.box(Vector3(0, 4.6, 0), Vector3(13, 3.2, 0.3), M.paint(Color(0.16, 0.2, 0.28)), false, bb)
 	L.box(Vector3(0, 3.0, 0), Vector3(13.2, 0.12, 0.4), L.glow_warm, false, bb)
 	L.box(Vector3(0, 6.2, 0), Vector3(13.2, 0.12, 0.4), L.glow_warm, false, bb)
@@ -447,7 +447,7 @@ static func _warehouse(L: Node3D, A: Node3D) -> void:
 	var l1 := belt(L, A, "line1", Vector3(106, y1, 30.5), Vector3(88, y1, 30.5), 3.0, 4.0)
 	belt_crates(L, A, l1, 2, 1.2)
 	for x in range(89, 106, 3):
-		for s in [-1, 1]: L.box(Vector3(x, (y1 - 0.4) / 2, 30.5 + s * 1.2), Vector3(0.3, y1 - 0.4, 0.3), L.mat_dark, false)
+		for s in [-1, 1]: B574.column(L.box(Vector3(x, (y1 - 0.4) / 2, 30.5 + s * 1.2), Vector3(0.3, y1 - 0.4, 0.3), L.mat_dark, false), 0.3, y1 - 0.4)
 	# steps up to its west end
 	L.block(86.5, 30.5, 1.4, 3.0, 1.0, 0.0, M.deck(Color(0.75, 0.75, 0.72)))
 	L.block(87.6, 32.6, 1.6, 1.4, 2.0, 0.0, M.deck(Color(0.75, 0.75, 0.72)))
@@ -471,13 +471,13 @@ static func _warehouse(L: Node3D, A: Node3D) -> void:
 	for i in ramp_supports:
 		var u := (i + 0.5) / ramp_supports
 		var p: Vector3 = Vector3(89.5, 0.05, 19.5).lerp(Vector3(104, y2, 19.5), u)
-		for s in [-1, 1]: L.box(Vector3(p.x, (p.y - 0.4) / 2, 19.5 + s * 1.2), Vector3(0.3, maxf(p.y - 0.4, 0.1), 0.3), L.mat_dark, false)
+		for s in [-1, 1]: B574.column(L.box(Vector3(p.x, (p.y - 0.4) / 2, 19.5 + s * 1.2), Vector3(0.3, maxf(p.y - 0.4, 0.1), 0.3), L.mat_dark, false), 0.3, maxf(p.y - 0.4, 0.1))
 	L.hint_sign("LINE 2: TO THE MEZZANINE", Vector3(86.0, 0, 16.2), -PI / 2)
 	# the mezzanine (x 104..111.4, z 14.6..26)
 	var mz: Rect2 = Rect2(104, 14.6, 7.4, 11.4)
 	L.block(mz.get_center().x, mz.get_center().y, mz.size.x, mz.size.y, 0.5, y2 - 0.5, M.deck(Color(0.8, 0.78, 0.72)))
 	for c in [Vector2(104.4, 15), Vector2(104.4, 25.6)]:
-		L.box(Vector3(c.x, (y2 - 0.5) / 2, c.y), Vector3(0.4, y2 - 0.5, 0.4), L.mat_dark, false)
+		B574.column(L.box(Vector3(c.x, (y2 - 0.5) / 2, c.y), Vector3(0.4, y2 - 0.5, 0.4), L.mat_dark, false), 0.4, y2 - 0.5)
 	L.fence(mz, y2, [["w", 17.8, 21.2]], "nw")
 	L.railing(104, 26, 111.4, 26, y2)
 	DocksDressing.place(L, "crates", Vector3(110.4, y2, 15.8), 0.0, 1.5, true)
@@ -516,9 +516,9 @@ static func _warehouse(L: Node3D, A: Node3D) -> void:
 		tl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; tl.modulate = Color(1, 0.95, 0.85); tl.outline_size = 8
 		tl.position = Vector3(0, 0, -0.05); tl.rotation.y = PI; ban.add_child(tl)
 	# overhead gantry trolley on a beam (purely visual)
-	L.box(Vector3(98, 7.6, 34.5), Vector3(27, 0.4, 0.5), M.paint(Color(0.95, 0.72, 0.15)), false)
+	B574.girder(L.box(Vector3(98, 7.6, 34.5), Vector3(27, 0.4, 0.5), M.paint(Color(0.95, 0.72, 0.15)), false), 27.0, 0.4, 0.5)
 	var trolley := Node3D.new(); L.add_child(trolley)
-	L.box(Vector3(0, 7.2, 0), Vector3(1.2, 0.6, 1.0), L.mat_dark, false, trolley)
+	B574.trolley(L.box(Vector3(0, 7.2, 0), Vector3(1.2, 0.6, 1.0), L.mat_dark, false, trolley))
 	L.cyl(Vector3(0, 6.0, 0), 0.03, 0.03, 2.2, L.mat_dark, 4).reparent(trolley, false)
 	var tc: MeshInstance3D = L.box(Vector3(0, 4.3, 0), Vector3(2.4, 1.2, 1.6), cont_mat(2), false, trolley)
 	DocksDressing.skin_box(tc, "container", cont_mat(2).albedo_color)
