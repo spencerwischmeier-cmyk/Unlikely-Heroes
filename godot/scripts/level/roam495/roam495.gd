@@ -74,6 +74,7 @@ var _obj_t := -99.0
 var _area_left := {}           # area index -> left at the last look
 var _pins := {}                # item key -> pin node (group ping_reveal)
 var _finish_t := -1.0
+var _runs_t := -1.0            # roam499: when the objective moves on to the City Runs after the ending
 var stats := { pa = 0, home = 0, landed = 0, objective = 0 }
 
 func _ready() -> void:
@@ -245,6 +246,8 @@ func _start() -> void:
 	_say_objective(items, -1)
 	_sync_pins(items)
 	_pa_t = 12.0
+	# all found before the Crane Bot fell, or a quit just after the last find: the ending is still owed
+	if R496.ON499 and items.is_empty() and not Game.data.collected.get(DONE_KEY, false): _finish_t = _t + 4.0
 	_log("free roam: %d of %d left" % [_n, all().size()])
 	if _n > 0 and Game.hud: Game.hud.toast("THE CITY IS YOURS", "%d thing%s left. %sPause > Level Progress shows where." % [_n, "" if _n == 1 else "s", _ping_words()], GREEN, 6.0, "flag")
 
@@ -264,6 +267,7 @@ func _look() -> void:
 		_n = items.size()
 		_say_objective(items, _area)
 	if _finish_t >= 0.0 and _t >= _finish_t: _finish()
+	if _runs_t >= 0.0 and _t >= _runs_t and not _busy_job(): _runs_t = -1.0; refresh_objective()
 	# the area Vesk has been in for 2.5 s (a rail or a jump across a corner of another one doesn't count)
 	var a := _area_of(Game.player.global_position)
 	if a != _cand: _cand = a; _cand_t = _t
@@ -274,7 +278,7 @@ func _say_objective(items: Array, i: int) -> void:
 	var tx := objective(items, i, Game.player.global_position)
 	if items.is_empty() and Game.data.collected.get(DONE_KEY, false):
 		var again := R496.objective(i, area_name(i))
-		if again != "": tx = again
+		if again != "": tx = again; _runs_t = -1.0
 	stats.objective += 1
 	_log("objective: " + tx)
 	Game.objective_set.emit("free_roam", tx)
@@ -304,6 +308,7 @@ func _finish() -> void:
 	Game.data.collected[DONE_KEY] = true
 	Game.save()
 	_log("everything found")
+	if R496.ON499: _runs_t = _t + 8.0       # after the banner
 	Game.hud.show_banner("SKYHARBOR COMPLETE", "Every washer, job and find. Not a bolt out of place!", GOLD)
 	Snd.play("victory_sting" if Snd.has_sound("victory_sting") else "checkpoint", -2, 0.0, 0.0)
 	var a := _area_of(Game.player.global_position)

@@ -2,11 +2,14 @@ extends "res://scripts/level/roam496/roam496_probe.gd"
 ## roam499 probe: what the objective, the Ping and LEVEL PROGRESS say from "everything found, no run tried" to "all five run".
 ## `--auto-continue --no-cutscenes --no-capture --save=<copy of a finished save> --roam499-probe`. Four runs are put in the save by hand, the
 ## fifth is really run (and then beaten). `--no-roam499` beside it is the control: the checks fail.
+## `--roam499-probe=ending`, with a save where all is found but "roam495:all" is not set (a quit right after the last find): the ending
+## still plays, once, and the objective moves on to the runs.
 const FAR := Vector3(98, 6.2, -38)       # Pier C, 30 m from every pad
 var said: Array = []
 
 func _ready() -> void:
-	mode = "499"
+	mode = "ending" if OS.get_cmdline_user_args().has("--roam499-probe=ending") else "499"
+	Game.objective_set.connect(func(id, tx): said.append([id, tx]))
 	process_physics_priority = -55
 	_run.call_deferred()
 
@@ -15,8 +18,8 @@ func _run() -> void:
 	while R.inst == null or R.inst.pads.is_empty():
 		await get_tree().physics_frame
 		if Time.get_ticks_msec() - ms > 900000: _check(false, "the pads never came"); _end(); return
+	if mode == "ending": await _ending(); _end(); return
 	P.inst.bake_now()
-	Game.objective_set.connect(func(id, tx): said.append([id, tx]))
 	Game.data[R.KEY] = {}
 	for it in R495.left():
 		match it.kind:
@@ -89,6 +92,15 @@ func _run() -> void:
 	n0 = said.size(); R495.inst.refresh_objective()
 	_check(said.size() == n0, "FINDS with something still to find, a run doesn't touch the objective")
 	_end()
+
+func _ending() -> void:
+	_check(R495.left().is_empty(), "ENDING the save has nothing left to find")
+	var early: bool = Game.data.collected.get(R495.DONE_KEY, false)
+	await _wait(20.0)
+	var words: Array = said.map(func(a): return a[1])
+	_check(not early and Game.data.collected.get(R495.DONE_KEY, false), "ENDING it was owed, and it played")
+	_check(R495.inst._finish_t < 0.0 and R495.inst._runs_t < 0.0, "ENDING once, nothing still waiting")
+	_check(words.any(func(w): return w.contains("you found it all")) and (String(words[-1]).contains("City Run") or String(words[-1]).contains(": try") or String(words[-1]).contains(": beat")), "ENDING the objective moves on to the runs: %s" % [words])
 
 func _put(id: String, best: float) -> void:
 	Game.data[R.KEY][id] = { best = best, splits = [] }
