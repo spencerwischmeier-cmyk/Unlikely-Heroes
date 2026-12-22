@@ -124,7 +124,7 @@ func _world(id: String, lv: int, after_cut: bool) -> void:
 	for i in n:
 		var mi := MeshInstance3D.new()
 		mi.mesh = bit_meshes[i % bit_meshes.size()]
-		mi.material_override = mat
+		mi.material_override = preload("res://scripts/level/cele533/cele533.gd").mat(mat, col)   # cele533
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var host: Node = Game.main if Game.main else self
 		host.add_child(mi)
@@ -147,6 +147,7 @@ func _world(id: String, lv: int, after_cut: bool) -> void:
 	core.mesh = csm; core.material_override = mat
 	core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	core.transparency = 0.35
+	preload("res://scripts/level/cele533/cele533.gd").glow(core, col, false)   # cele533
 	(Game.main if Game.main else self).add_child(core)
 	core.global_position = c; core.scale = Vector3.ONE * 0.01
 	if not after_cut:
@@ -180,7 +181,7 @@ func _ensure_meshes() -> void:
 	var tor := TorusMesh.new(); tor.inner_radius = 0.06; tor.outer_radius = 0.13; tor.rings = 8; tor.ring_segments = 6
 	var cy := CylinderMesh.new(); cy.top_radius = 0.05; cy.bottom_radius = 0.05; cy.height = 0.28; cy.radial_segments = 6
 	var pr := PrismMesh.new(); pr.size = Vector3(0.18, 0.18, 0.1)
-	bit_meshes = [bx, tor, cy, pr]
+	bit_meshes = preload("res://scripts/level/cele533/cele533.gd").bits([bx, tor, cy, pr])   # cele533
 
 func _mat(col: Color) -> StandardMaterial3D:
 	var k := col.to_html()
@@ -272,6 +273,7 @@ func _slam(s: Dictionary, c: Vector3) -> void:
 	var fl := MeshInstance3D.new()
 	var sm := SphereMesh.new(); sm.radius = 0.25; sm.height = 0.5; sm.radial_segments = 12; sm.rings = 6
 	fl.mesh = sm; fl.material_override = _mat(Color(1, 1, 1))
+	preload("res://scripts/level/cele533/cele533.gd").glow(fl, Color(1, 1, 1), true)   # cele533
 	fl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var host: Node = Game.main if Game.main else self
 	host.add_child(fl); fl.global_position = c
