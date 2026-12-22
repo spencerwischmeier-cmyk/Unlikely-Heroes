@@ -55,7 +55,7 @@ func center() -> Vector3:
 
 func damage(amount: float, point: Vector3, dir: Vector3) -> bool:
 	if dead: return false
-	hp -= amount; flash = 1.0; shake = 1.0
+	hp -= amount; flash = 1.0; shake = 1.0; preload("res://scripts/level/flash503/flash503.gd").hit(self)     # flash503
 	FX.hit_sparks(point, dir, Color(1, 0.75, 0.35), 5)
 	Snd.at("bolt_hit", point, -8, 0.15, 0.05)
 	if hp <= 0.0:
@@ -93,7 +93,8 @@ func _physics_process(dt: float) -> void:
 	t += dt
 	flash = maxf(0.0, flash - dt * 8.0)
 	shake = maxf(0.0, shake - dt * 6.0)
-	var hg: float = preload("res://scripts/level/a11y217/a11y217.gd").hit_glow(self, flash * 1.5, dt)   # a11y217: soft under reduced flashing
+	var hg: float = preload("res://scripts/level/a11y217/a11y217.gd").hit_glow(self, flash * preload("res://scripts/level/flash503/flash503.gd").peak(1.5), dt)   # a11y217: soft under reduced flashing
+	if hg <= 0.0: preload("res://scripts/level/flash503/flash503.gd").clear(self)     # flash503
 	for m in flash_mats: m.emission_energy_multiplier = hg
 	if not dead:
 		model.position.y = lerpf(-1.3, 0.0, rise)

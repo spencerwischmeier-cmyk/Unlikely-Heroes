@@ -515,7 +515,7 @@ func kit_stun(secs: float, text: String, col: Color) -> bool:
 	return true
 
 func _hurt(amount: float) -> bool:
-	hp -= amount; flash = 1.0
+	hp -= amount; flash = 1.0; preload("res://scripts/level/flash503/flash503.gd").hit(self)     # flash503
 	jolt_v -= minf(2.2, 0.6 + amount * 0.25) * preload("res://scripts/level/flinch403/flinch403.gd").boss_k()   # flinch403: a recoil you can see (visual only)
 	if amount >= 3.0: Snd.at("chars_crane_hurt", center(), 0, 0.1, 0.8)
 	if amount >= 3.0 and not no_feel and state not in ["dying", "rip"]: _big_hit(amount)
@@ -738,7 +738,8 @@ func _physics_process(dt: float) -> void:
 	flash = maxf(0.0, flash - dt * 7.0)
 	stun_t = maxf(0.0, stun_t - dt)
 	stun_immune = maxf(0.0, stun_immune - dt)
-	var hg: float = preload("res://scripts/level/a11y217/a11y217.gd").hit_glow(self, flash * 1.5, dt)   # a11y217: soft under reduced flashing
+	var hg: float = preload("res://scripts/level/a11y217/a11y217.gd").hit_glow(self, flash * preload("res://scripts/level/flash503/flash503.gd").peak(1.5), dt)   # a11y217: soft under reduced flashing
+	if hg <= 0.0: preload("res://scripts/level/flash503/flash503.gd").clear(self, Color(1, 0.9, 0.8))     # flash503
 	for m in flash_mats: m.emission_energy_multiplier = hg + (0.12 + sin(t * (4.0 if preload("res://scripts/level/a11y217/a11y217.gd").on() else 25.0)) * 0.1 if stun_t > 0.0 else 0.0)
 	crates = crates.filter(func(c): return is_instance_valid(c) and not c.dead)
 	var hero := player.global_position

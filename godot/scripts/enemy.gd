@@ -237,6 +237,8 @@ func damage(amount: float, point: Vector3, dir: Vector3) -> bool:
 	var fv0 := flinch_v
 	if not HitReact.off: HitReact.on_hit(self, amount, point, push)
 	F403.on_hit(self, amount, push, fv0)   # flinch403: lean sized to the hit, eased, stacked, varied; light flinch halved
+	if hp > 0.0: preload("res://scripts/level/flash503/flash503.gd").hit(self)     # flash503: the flash lights the bot's own paint instead of blanking it white
+	else: preload("res://scripts/level/flash503/flash503.gd").clear(self)
 	if hp <= 0.0:
 		if not X135.off:        # fix135: the killing blow flashed the whole bot white-cream for ~3 frames; it is a short warm flash now
 			flash = 0.3
@@ -333,9 +335,10 @@ func tick_common(dt: float) -> void:
 	lean_v += (-lean * 170.0 - lean_v * 11.0) * dt
 	lean += lean_v * dt
 	# (only written when it changes: each write re-uploads the material, and most ticks nothing flashes)
-	var fe := preload("res://scripts/level/a11y217/a11y217.gd").hit_glow(self, flash * 2.0, dt)   # a11y217: soft under reduced flashing
+	var fe := preload("res://scripts/level/a11y217/a11y217.gd").hit_glow(self, flash * (preload("res://scripts/level/flash503/flash503.gd").peak(2.0) if hp > 0.0 else 2.0), dt)   # a11y217: soft under reduced flashing
 	for m: StandardMaterial3D in flash_mats:
 		if m.emission_energy_multiplier != fe: m.emission_energy_multiplier = fe
+	if fe <= 0.0: preload("res://scripts/level/flash503/flash503.gd").clear(self)     # flash503
 	if model:
 		model.scale = Vector3(1.0 + pop * 0.28, 1.0 - pop * 0.18, 1.0 + pop * 0.28) * model_scale; pop_drawn = pop
 		var held := paused() and not dead
