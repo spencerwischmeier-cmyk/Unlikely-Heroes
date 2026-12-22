@@ -16,8 +16,8 @@ static func _t(at: Vector3, rot := Vector3.ZERO) -> Transform3D: return Transfor
 # ------------------------------------------------------------------ the outbound pile
 static func pile(n: Node3D) -> void:
 	var k := P532.Kit532.new(); _pallet(k, -1.3)
-	k.add(_bench(), _t(Vector3(-1.3, 0.16, 0)))
-	k.add(_bench(), _t(Vector3(-1.3, 1.11, 0), Vector3(PI, 0, 0)))      # the second one upside down on the first
+	var bench := _bench(); k.add(bench, _t(Vector3(-1.3, 0.16, 0)))
+	k.add(bench, _t(Vector3(-1.3, 1.11, 0), Vector3(PI, 0, 0)))      # the second one upside down on the first
 	k.add(_clock(), _t(Vector3(-0.3, 1.19, 0), Vector3(0, 0, PI / 2)))
 	for x in [-1.8, -0.8]: _band(k, x, [Vector2(1.08, 0.12), Vector2(0.36, 1.12), Vector2(0.1, 1.28), Vector2(-0.1, 1.28), Vector2(-0.36, 1.12), Vector2(-1.08, 0.12)])
 	for x in [-1.66, -0.94]: k.box("wood", Vector3(x, 0.72, 1.06), Vector3(0.07, 1.2, 0.05), 0.008)      # stakes for the shipping tag's board
@@ -25,7 +25,8 @@ static func pile(n: Node3D) -> void:
 	_put(n, k)      # a pallet at a time: the camera's see-through hides whole meshes
 	k = P532.Kit532.new(); _pallet(k, 1.3)
 	# three street lamps: two on chocks, one in the groove between them
-	for l in [[0.27, 0.33], [0.27, 0.63], [0.45, 0.48]]: k.add(_lamp(), _t(Vector3(-0.02, l[0], l[1]), Vector3(-PI / 2, 0, -PI / 2)))
+	var lamp := _lamp()
+	for l in [[0.27, 0.33], [0.27, 0.63], [0.45, 0.48]]: k.add(lamp, _t(Vector3(-0.02, l[0], l[1]), Vector3(-PI / 2, 0, -PI / 2)))
 	for x in [0.45, 2.0]: k.box("wood", Vector3(x, 0.17, 0.48), Vector3(0.1, 0.05, 0.62), 0.008)
 	_planter(k, Vector3(1.9, 0.16, -0.45))
 	_band(k, 0.75, [Vector2(1.08, 0.12), Vector2(0.72, 0.42), Vector2(0.56, 0.53), Vector2(0.4, 0.53), Vector2(0.16, 0.36), Vector2(0.06, 0.13)])
@@ -47,9 +48,9 @@ static func _put(n: Node3D, k) -> void:
 
 ## 2.4 x 0.16 x 2.2: boards on three runners
 static func _pallet(k, px: float) -> void:
-	for i in 9: k.box("pallet", Vector3(px, 0.147, lerpf(-1.0, 1.0, i / 8.0)), Vector3(2.4, 0.026, 0.19), 0.005)
-	for x in [-1.12, 0.0, 1.12]: k.box("pallet", Vector3(px + x, 0.08, 0), Vector3(0.1, 0.108, 2.16), 0.006)
-	for z in [-1.0, 0.0, 1.0]: k.box("pallet", Vector3(px, 0.013, z), Vector3(2.36, 0.026, 0.16), 0.005)
+	for i in 9: k.box("pallet", Vector3(px, 0.147, lerpf(-1.0, 1.0, i / 8.0)), Vector3(2.4, 0.026, 0.19), 0.005, 1)
+	for x in [-1.12, 0.0, 1.12]: k.box("pallet", Vector3(px + x, 0.08, 0), Vector3(0.1, 0.108, 2.16), 0.006, 1)
+	for z in [-1.0, 0.0, 1.0]: k.box("pallet", Vector3(px, 0.013, z), Vector3(2.36, 0.026, 0.16), 0.005, 1)
 	for x in [-1.12, 0.0, 1.12]:
 		for i in [0, 4, 8]: k.turn("iron", [[0.009, 0.0], [0.007, 0.003], [0.0, 0.003]], _t(Vector3(px + x, 0.16, lerpf(-1.0, 1.0, i / 8.0))), 8)
 
@@ -158,7 +159,7 @@ static func board(n: Node3D) -> void:
 		k.box("post", Vector3(x, 0.012, -0.08), Vector3(0.22, 0.024, 0.22), 0.007)
 		k.prism("post", 4, 0.085, [[1.0, 0.0], [1.0, 0.014], [0.55, 0.045], [0.02, 0.055]], Vector3(x, 2.295, -0.08), PI / 4)
 		for b in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]: k.prism("post", 6, 0.016, [[1.0, 0.0], [1.0, 0.012], [0.8, 0.016], [0.02, 0.016]], Vector3(x + b.x * 0.082, 0.024, -0.08 + b.y * 0.082))
-	k.box("ply", Vector3(0, 1.35, -0.06), Vector3(1.36, 1.7, 0.05), 0.008)
+	k.box("ply", Vector3(0, 1.35, -0.058), Vector3(1.36, 1.7, 0.05), 0.008)
 	for y in [0.53, 2.17]: k.box("post", Vector3(0, y, -0.04), Vector3(1.16, 0.045, 0.05), 0.01)
 	k.box("yellow", Vector3(0, 0.3, -0.06), Vector3(1.4, 0.16, 0.12), 0.022, 3)
 	k.box("yellow", Vector3(0, 2.26, -0.06), Vector3(1.4, 0.08, 0.14), 0.022, 3)
