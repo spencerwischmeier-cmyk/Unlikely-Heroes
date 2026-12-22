@@ -45,8 +45,9 @@ func _collect(L: Node3D) -> Array:
 		if n is MeshInstance3D and (n as MeshInstance3D).mesh:
 			var mi := n as MeshInstance3D
 			var ab: AABB = mi.global_transform * mi.mesh.get_aabb()
-			if ab.position.y > -6.0: continue
+			if ab.position.y > (-6.0 if _a.has("--no-tip553") else 0.0): continue
 			if _is_disc(mi, L): discs.append(mi); continue
+			if ab.position.y > -6.0 and (mi.mesh is QuadMesh or ab.size.y < 4.0 or minf(ab.size.x, ab.size.z) < 3.0): continue
 			_sort_in(ab, mi.mesh, rocks, feet, mi.global_transform, mi)
 		elif n is MultiMeshInstance3D and (n as MultiMeshInstance3D).multimesh and (n as MultiMeshInstance3D).multimesh.mesh:
 			var g := n as MultiMeshInstance3D
