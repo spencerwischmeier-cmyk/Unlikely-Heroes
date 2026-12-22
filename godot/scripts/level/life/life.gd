@@ -474,7 +474,7 @@ func _b_ferry(g: Dictionary, d: Dictionary) -> void:
 	var sc: PackedScene = load("res://models/dockskit/dk_blimp.glb") if ResourceLoader.exists("res://models/dockskit/dk_blimp.glb") else null
 	if sc == null: g.failed = true
 	else:
-		var hull: Node3D = sc.instantiate(); ship.add_child(hull)
+		var hull: Node3D = sc.instantiate(); ship.add_child(hull); preload("res://scripts/level/stall584/stall584.gd").fit(hull, "dk_blimp")
 		for mi in hull.find_children("*", "MeshInstance3D", true, false): (mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var plank := Props.plank(); g.root.add_child(plank); plank.visible = false
 	var rail := Node3D.new(); ship.add_child(rail)
