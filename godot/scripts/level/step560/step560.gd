@@ -239,8 +239,10 @@ static func crate(size: Vector3) -> ArrayMesh:
 		for x in [-1.0, 1.0]: c.box("w", Vector3(x * (w / 2.0 - 0.055), 0, -0.012), Vector3(0.09, size.y, 0.024), 0.006)
 		for y in [-1.0, 1.0]: c.box("w", Vector3(0, y * (h.y - 0.05), -0.012), Vector3(w - 0.2, 0.09, 0.024), 0.006)
 		c.boxt("w", Transform3D(Basis(Vector3.BACK, atan2(size.y - 0.2, w - 0.2)), Vector3(0, 0, -0.014)), Vector3(Vector2(w - 0.22, size.y - 0.2).length() - 0.04, 0.08, 0.02), 0.005)
+		for i in c.n["w"].size():      # joints a few mm wide are thinner than a shadow texel: lit from above they shine through the shade
+			if c.n["w"][i].y > 0.05: c.n["w"][i] = Vector3.BACK
 		k.add(c, Transform3D(bs, bs * Vector3(0, 0, h.z)))
 	for i in 6: k.box("w", Vector3(lerpf(-h.x + 0.08, h.x - 0.08, i / 5.0), h.y - 0.02, 0), Vector3((size.x - 0.02) / 6.0 - 0.012, 0.03, size.z - 0.03), 0.006)
-	k.box("w", Vector3.ZERO, size - Vector3.ONE * 0.14, 0.004)      # no daylight between the planks
+	k.box("w", Vector3.ZERO, size - Vector3.ONE * 0.054, 0.004)      # shallow joints: deep ones let the sun leak in as bright slits
 	k.box("w", Vector3(0, -h.y + 0.02, 0), Vector3(size.x - 0.04, 0.03, size.z - 0.04), 0.006)
 	return k.meshes()["w"]
