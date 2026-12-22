@@ -216,7 +216,7 @@ func _beat(from: Vector3, look: Vector3, to: Vector3, look2: Vector3, dur: float
 		beat_cam = Camera3D.new(); beat_cam.name = "SetpieceCam"; beat_cam.fov = 62.0; beat_cam.far = 2500.0
 		Game.main.add_child(beat_cam)
 	beat = { from = from, look = look, to = to, look2 = look2, dur = dur, t = 0.0, freeze = freeze }
-	beat_cam.global_position = from; beat_cam.look_at(look); beat_cam.make_current()
+	beat_cam.global_position = from; beat_cam.look_at(look); preload("res://scripts/level/fix498/fix498.gd").cut(beat_cam); beat_cam.make_current()
 	Game.input_locked = true
 	if freeze and Game.player:
 		Game.player.velocity = Vector3.ZERO

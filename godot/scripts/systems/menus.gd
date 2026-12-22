@@ -373,6 +373,7 @@ func _show_title() -> void:
 	if Game.hud: hud_was = Game.hud.visible; Game.hud.visible = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	title_cam = Camera3D.new(); title_cam.fov = 60; title_cam.far = 2500; title_cam.process_mode = Node.PROCESS_MODE_ALWAYS
+	preload("res://scripts/level/fix498/fix498.gd").drawn(title_cam)
 	Game.main.add_child(title_cam); title_cam.current = true
 	_process(0.0)
 	Snd.music("title", 1.0)
