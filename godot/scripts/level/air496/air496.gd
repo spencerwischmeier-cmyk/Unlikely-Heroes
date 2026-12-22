@@ -623,7 +623,7 @@ func _gulls(pp: Vector3) -> void:
 	for i in _gdue.size():
 		if LEAN and _gdue[i] > _turn: continue
 		var g: Gull = gulls[i]
-		var dt := minf(_t - g.at, 0.2)
+		var dt := minf(_t - g.at, 0.4)       # (8 frames at 20 a second; 0.2 had them in slow motion below 40)
 		g.at = _t
 		if LEAN: g.every = _pace(g.pos, 45.0); _gdue[i] = _turn + g.every
 		var at: Vector3 = stations[g.to]

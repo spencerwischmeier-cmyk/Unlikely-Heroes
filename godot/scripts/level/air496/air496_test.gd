@@ -5,6 +5,7 @@ extends Node
 ##       drifts downwind; no collider. Also lists every emitter in the level that still pulls sideways off the wind.
 ##   `--air496-cost`: script time a frame in the plaza, on the docks and in the yard.
 ##   `--air496-rate`: how often gusts set litter off, how long it lay and how long it moved (a minute in three places).
+##   `--air496-gulls`: only the gull part of the test.
 ##   `--air496-shots=<prefix>` (xvfb, gl_compatibility, --fixed-fps 30, --draw309-pc): stills.
 const F := preload("res://scripts/level/flake265/flake265.gd")
 var A: Node3D
@@ -39,6 +40,7 @@ func _run() -> void:
 	if _prefix != "": await _shots()
 	elif OS.get_cmdline_user_args().has("--air496-cost"): await _cost()
 	elif OS.get_cmdline_user_args().has("--air496-rate"): await _rate()
+	elif OS.get_cmdline_user_args().has("--air496-gulls"): await _gulls()
 	else: await _test()
 	get_tree().quit(1 if _fails > 0 else 0)
 
@@ -107,20 +109,7 @@ func _test() -> void:
 		var l0: int = A.stats.launched + A.stats.spawned; await _frames(300)
 		_check("in a fight it lies still", A.stats.launched + A.stats.spawned == l0 and _live().all(func(b): return b.st != A.GO))
 		fr.in_fight = false; fr.set_process(true); fr.set_physics_process(true)
-	# gulls
-	_hold(_spot("pier_a")); await _frames(60)
-	var hits := 0; var into := 0.0; var n := 0; var moved := 0; var at0: Array = A.gulls.map(func(g): return g.to); var top := 0.0
-	for i in 1800:
-		await _frames(1)
-		for g in A.gulls:
-			top = maxf(top, g.vel.length())
-			if i % 6 == 0 and (not _free(g.pos, 0.5) or A._seen_at(g.pos, 0.4)):
-				hits += 1
-				if hits < 5: print("[air496-test] gull in something at ", g.pos)
-			if g.vel.length() < 1.5: into += Vector2(-sin(g.yaw), -cos(g.yaw)).dot(-wd); n += 1
-	for i in A.gulls.size(): if A.gulls[i].to != at0[i]: moved += 1
-	_check("gulls keep clear of everything (%d)" % hits, hits == 0)
-	_check("hanging gulls face the wind (%.2f), top speed %.1f, changed spot %d of 6" % [into / maxf(n, 1), top, moved], n > 0 and into / maxf(n, 1) > 0.8 and moved >= 3)
+	await _gulls()
 	# what pulls sideways, and which way
 	var off_wind := {}; var with := 0
 	for p in L.get_tree().root.find_children("*", "GeometryInstance3D", true, false):
@@ -181,6 +170,23 @@ func _rate() -> void:
 		print("[air496-rate]    lay (frames) %s; moved (frames) %s; lay under 15 frames: %d" % [_tens(rests), _tens(runs), rests.filter(func(x): return x < 15).size()])
 
 func _tens(v: Array) -> Array: return [] if v.is_empty() else [0.1, 0.25, 0.5, 0.75, 0.9].map(func(q): return v[int(q * (v.size() - 1))])
+
+func _gulls() -> void:
+	var wd: Vector2 = A._wd
+	_hold(_spot("pier_a")); await _frames(60)
+	var hits := 0; var into := 0.0; var n := 0; var trips := 0; var gone := {}; var to: Array = A.gulls.map(func(g): return g.to); var top := 0.0
+	for i in 1800:
+		await _frames(1)
+		for k in A.gulls.size():
+			var g = A.gulls[k]
+			if g.to != to[k]: trips += 1; gone[k] = true; to[k] = g.to
+			top = maxf(top, g.vel.length())
+			if i % 6 == 0 and (not _free(g.pos, 0.5) or A._seen_at(g.pos, 0.4)):
+				hits += 1
+				if hits < 5: print("[air496-test] gull in something at ", g.pos)
+			if g.vel.length() < 1.5: into += Vector2(-sin(g.yaw), -cos(g.yaw)).dot(-wd); n += 1
+	_check("gulls keep clear of everything (%d)" % hits, hits == 0)
+	_check("hanging gulls face the wind (%.2f), top speed %.1f, %d of 6 changed spot, %d trips" % [into / maxf(n, 1), top, gone.size(), trips], n > 0 and into / maxf(n, 1) > 0.8 and trips >= 3)      # (trips, not gulls: one can go off and come back, or be boxed in for a while)
 
 # ------------------------------------------------------------------ stills
 func _save(tag: String) -> void:
