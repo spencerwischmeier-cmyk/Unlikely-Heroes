@@ -30,6 +30,8 @@ const BLAST := preload("res://scripts/level/blast393/blast393.gd")
 
 const S435 := preload("res://scripts/level/spike435/spike435.gd")
 
+const I656 := preload("res://scripts/level/i656/i656_rec.gd")
+
 const NP := 4
 const PULSE_LIFE := 1.1
 const CELL := 2.0
@@ -507,6 +509,7 @@ func _flight(a: Vector3, b: Vector3, vel: Vector3, ended: bool) -> void:
 	var ab := b - a; var l := ab.length()
 	if l < 0.01 or l > 20.0: return
 	var dir := vel.normalized()
+	I656.flight(a, b, dir)   # i656: lamps, sacks and wires
 	for e in near:
 		if e.cd > 0.0: continue
 		var c := _low(e)

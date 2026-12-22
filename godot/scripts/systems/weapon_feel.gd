@@ -252,6 +252,7 @@ func impact(pos: Vector3, normal: Vector3, collider: Object, wpn: String, kind: 
 	R167.shot_at(pos)   # react167: street lamps stutter
 	preload("res://scripts/level/birds377/birds377.gd").shot_at(pos)   # birds377: birds near the hit take off
 	preload("res://scripts/level/react496/react496_rec.gd").shot_at(pos, normal)   # react496: pipes hiss, shutters bang, the tower bell rings
+	preload("res://scripts/level/i656/i656_rec.gd").shot_at(pos, normal)   # i656: lamps swing, sacks thump, wires twang
 	S218.shot(pos, normal)   # splash218: the plaza fountain pool splashes
 	I91.shot(pos)   # inter91: trees shed leaves, hanging things swing, machines ding
 	var s := I336.resolve(collider, pos)      # impactfx336: what was hit (the mesh seen there, its own look and names), not its area's floor

@@ -20,6 +20,7 @@ extends Node
 ## `--no-kick216` turns it off (areas/zzz..._kick216.gd); `--no-kick216-land|dash|slide|grass` one at a time; `--kick216-log`
 ## prints counts per surface; `--kick216-shots=<prefix>` saves stills of each layer (kick216_shots.gd).
 const Device := preload("res://scripts/device.gd")
+const I657 := preload("res://scripts/level/i657/i657.gd")
 static func a(f: String) -> bool: return OS.get_cmdline_user_args().has(f)
 var do_land := not a("--no-kick216-land")
 var do_dash := not a("--no-kick216-dash")
@@ -48,6 +49,13 @@ const LOOK := {
 	"wood": { dust = Color(0.72, 0.64, 0.52), chunk = Color(0.5, 0.36, 0.22), n = 6, cloud = false },
 	"metal": { dust = Color(0.55, 0.56, 0.58), chunk = Color(0.24, 0.24, 0.26), n = 4, cloud = false },
 	"grass": { dust = Color(0.66, 0.72, 0.52), chunk = Color(0.3, 0.52, 0.22), n = 10, cloud = false },
+	# i657: looks the footstep lookup has no name for
+	"sand": { dust = Color(0.82, 0.68, 0.52), chunk = Color(0.6, 0.46, 0.33), n = 2, cloud = true },          # sandstone
+	"sack": { dust = Color(0.8, 0.71, 0.53), chunk = Color(0.66, 0.56, 0.38), n = 0, cloud = true },          # sandbags, market sacks
+	"cloth": { dust = Color(0.8, 0.77, 0.72), chunk = Color(0.7, 0.66, 0.6), n = 0, cloud = true },           # awnings, tarps
+	"scrap": { dust = Color(0.56, 0.44, 0.36), chunk = Color(0.32, 0.19, 0.12), n = 8, cloud = true },        # rusty plates and bales
+	"rubber": { dust = Color(0.42, 0.41, 0.4), chunk = Color(0.13, 0.13, 0.13), n = 2, cloud = false },       # tyres
+	"glass": { dust = Color(0.84, 0.88, 0.9), chunk = Color(0.8, 0.85, 0.88), n = 0, cloud = false },         # greenhouse, domes
 }
 var _chunk_small: BoxMesh
 var _blade: BoxMesh
@@ -70,6 +78,10 @@ func _pre_step(dt: float) -> void:
 		_tint_t = 0.25
 		var pl = Game.player
 		_tint_s = _surface() if pl != null and is_instance_valid(pl) and bool(pl.grounded) else _tint_s
+	var fl = Game.player      # i657: about to land: the floor he comes down on, not the one he left (his own puff goes up in this step)
+	if I657.inst != null and fl != null and is_instance_valid(fl) and not fl.grounded and fl.velocity.y < -6.0:
+		var to := I657.landing(fl)
+		if to != Vector3.INF: _tint_s = _surface(to); _tint_t = 0.25
 	if do_tint and LOOK.has(_tint_s): FX.dust_tint = (LOOK[_tint_s] as Dictionary).dust
 
 func _ready() -> void:
@@ -83,8 +95,10 @@ func _ready() -> void:
 func _count(k: String) -> void:
 	stats[k] = int(stats.get(k, 0)) + 1
 
-func _surface() -> String:
+func _surface(at := Vector3.INF) -> String:
 	if preload("res://scripts/level/water351/water351.gd").wet(): return "water"   # water351: feet in water: no grit / dust layer
+	var i657: String = I657.at(Game.player.global_position if at == Vector3.INF else at)     # i657: what is drawn under his feet (`--no-i657`)
+	if LOOK.has(i657): return i657
 	var d = Snd.get("director")
 	if d == null or not is_instance_valid(d) or not d.has_method("surface"): return ""
 	var s: String = d.surface()
