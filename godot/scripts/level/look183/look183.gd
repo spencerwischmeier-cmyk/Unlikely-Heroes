@@ -206,6 +206,7 @@ func _paper_shader(src: Shader) -> Shader:
 	code = code.replace("ALBEDO = c;", "ALBEDO = mix(emit.rgb, vec3(1.0, 0.95, 0.85), 0.4) * 0.6 * (0.8 + 0.2 * l183);")
 	code = code.replace("EMISSION = emit.rgb * emit_energy;", "EMISSION = emit.rgb * emit_energy * l183;")
 	var sh := Shader.new(); sh.code = code
+	preload("res://scripts/level/img499/img499.gd").patch(sh)   # img499: hoops and seams average out when they are thinner than a pixel
 	_lan_cache[k] = sh
 	return sh
 
