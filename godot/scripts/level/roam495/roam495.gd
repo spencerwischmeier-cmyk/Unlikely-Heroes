@@ -350,6 +350,12 @@ func _line_due() -> int:
 	if l == WASHER_LINE and not left().any(func(it): return it.kind == "washer"): l = ORDER[(i + 1) % ORDER.size()]
 	return l
 
+## voice497 (`--no-voice497` = the old 9 s): how long the PA holds Dodger's chatter back, the 1.6 s chime and the whole line.
+## Lines 1 and 8 run 9.7 and 10.0 s, so he could start on their last words, and pa428 then ducked the punchline under him.
+static var ON_V497: bool = not OS.get_cmdline_user_args().has("--no-voice497")
+static func _pa_secs(path: String) -> float:
+	return 1.6 + (load(path) as AudioStream).get_length() if ON_V497 else 9.0
+
 func _pa(dt: float) -> void:
 	# a line that pa428 stopped at once (the cast was talking) is not spent
 	if _pa_check > 0.0:
@@ -374,7 +380,7 @@ func _pa(dt: float) -> void:
 	if at == Vector3.INF or _busy_job(): return
 	_pa_line = _line_due()
 	var path := "res://audio/voice/free_pa_%d.ogg" % _pa_line
-	if not ResourceLoader.exists(path) or not V176.world_ok("pa", 9.0): return
+	if not ResourceLoader.exists(path) or not V176.world_ok("pa", _pa_secs(path)): return
 	var ch: AudioStreamPlayer3D = pn.get("chime_player")
 	var p: AudioStreamPlayer3D = pn.get("pa_player")
 	ch.global_position = at; p.global_position = at
