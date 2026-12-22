@@ -19,6 +19,7 @@ static var ON := not OS.get_cmdline_user_args().has("--no-shake430")
 static var log_on := false
 const LOG := preload("res://scripts/level/shake430/shake430_log.gd")
 
+const P496 := preload("res://scripts/level/pad496/pad496.gd")
 const BIG := 1.2            # asked size (before the setting) from which a shake is a big moment: no distance fade
 const SMALL := 0.7          # below this a shake is a small jolt (repeat rule)
 const NEAR := 10.0          # m: full size within this
@@ -49,6 +50,7 @@ static func at(pos: Vector3) -> void:
 
 ## main.gd: what the camera gets this frame (folded = FX.shake_request, which hurt298 may have halved)
 static func resolve(folded: float) -> float:
+	P496.flush(_pos)          # pad496: the frame's rumble, placed like its shake
 	var out := folded
 	if not _reqs.is_empty():
 		var p = Game.player

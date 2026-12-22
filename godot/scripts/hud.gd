@@ -135,6 +135,7 @@ var prompt_a := 0.0
 var prompt_text := ""
 var banner_title := ""
 var banner_sub := ""
+const P496 := preload("res://scripts/level/pad496/pad496.gd")
 const P495 := preload("res://scripts/level/pad495/pad495.gd")
 var banner_col := GOLD
 var banner_t := 0.0
@@ -368,7 +369,7 @@ func toast_now(title: String, sub := "", color := GOLD, seconds := 3.6, icon := 
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var w := 422.0
 	var sub_h := 0.0
-	if sub != "": sub_h = body.get_multiline_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, w - 96, 17).y
+	if sub != "": sub_h = P496.height(body, sub, 17, w - 96)
 	card.custom_minimum_size = Vector2(w, maxf(62.0, 44.0 + sub_h + 10.0))
 	card.set_meta("d", {title = title, sub = sub, color = color, icon = icon, born = t})
 	card.draw.connect(_draw_toast.bind(card))
@@ -664,8 +665,8 @@ func _draw_objective() -> void:
 		# hud93: after a few seconds the card shrinks to a one-line chip (the full card returns when the objective changes)
 		var ca := obj_k * 0.8 * a
 		var line := obj_text
-		while line.length() > 8 and body.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x > P495.chip_w(obj_text): line = line.substr(0, line.length() - 4) + "..."
-		var cw := body.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 62.0
+		while line.length() > 8 and P496.width(body, line, 15) > P495.chip_w(obj_text): line = line.substr(0, line.length() - 4) + "..."
+		var cw := P496.width(body, line, 15) + 62.0
 		var cr := Rect2(30, 14, cw, 32)
 		HD.panel(ci, cr, OBJ_COL, 10, -0.12, ca)
 		HD.icon(ci, "flag", Vector2(46, 30), 9, OBJ_COL, ca)
@@ -675,8 +676,8 @@ func _draw_objective() -> void:
 	var slide := (1.0 - a) * (1.0 - a) * -50.0
 	var fresh := clampf(1.0 - (obj_t - 0.35) / 2.5, 0.0, 1.0)     # glow while the objective is new
 	var fs := 21
-	var tw := body.get_string_size(obj_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-	if U495.one_line(body, obj_text, 18, 540.0) and tw > 540.0: fs = 18; tw = body.get_string_size(obj_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var tw := P496.width(body, obj_text, fs)
+	if U495.one_line(body, obj_text, 18, 540.0) and tw > 540.0: fs = 18; tw = P496.width(body, obj_text, fs)
 	var two := tw > 540.0          # long objectives wrap onto a second line instead of being cut off
 	if two: fs = 18
 	var wrap := 540.0
@@ -691,6 +692,7 @@ func _draw_objective() -> void:
 		HD.text(ci, head, Vector2(150 + slide, 34), "NEW", 15, Color(1, 1, 1, fresh), 0, 4, a)
 	if two:
 		var pos := Vector2(66 + slide, 56)
+		if P496.draw(ci, body, pos, obj_text, fs, Color(1, 1, 1, a), HD.capped_outline(fs, 5), Color(HD.INK, a), wrap, 2): return
 		ci.draw_multiline_string_outline(body, pos, obj_text, HORIZONTAL_ALIGNMENT_LEFT, wrap, fs, 2, HD.capped_outline(fs, 5), Color(HD.INK, a))
 		ci.draw_multiline_string(body, pos, obj_text, HORIZONTAL_ALIGNMENT_LEFT, wrap, fs, 2, Color(1, 1, 1, a))
 	else:
@@ -1426,14 +1428,14 @@ func _draw_prompt() -> void:
 	var key := ""
 	var label := prompt_text.strip_edges()
 	var sp := label.find("  ")
-	if sp > 0 and sp <= 6:
+	if sp > 0 and sp <= P496.prompt_len(_pad()):
 		key = label.substr(0, sp); label = label.substr(sp).strip_edges()
 	# touch: the interact / hook keys are the on-screen USE button
 	if key in ["E", "Y"] and preload("res://scripts/device.gd").touch(): key = "USE"
 	elif key == "E" and not _pad(): key = preload("res://scripts/pc_settings.gd").label("interact", "E")   # settings: rebound USE key
 	var fs := 22
 	var lw := head.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-	var kw := (maxf(34.0, head.get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 18.0) + 12.0) if key != "" else 0.0
+	var kw := (P496.cap_w(key, _pad(), maxf(34.0, head.get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 18.0)) + 12.0) if key != "" else 0.0
 	var w := lw + kw + 44.0
 	var bob := sin(t * 4.0) * 2.0
 	var r := Rect2(320 - w * 0.5, 8 + bob, w, 44)
@@ -1453,7 +1455,7 @@ func _draw_banner() -> void:
 	var grow := 0.85 + 0.15 * clampf((3.2 - banner_t) / 0.25, 0.0, 1.0)
 	var cx := 640.0
 	var tw := head.get_string_size(banner_title, HORIZONTAL_ALIGNMENT_LEFT, -1, 56).x
-	var sw := body.get_string_size(banner_sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x if banner_sub != "" else 0.0
+	var sw := P496.width(body, banner_sub, 22) if banner_sub != "" else 0.0
 	var w := (maxf(tw, sw) + 120.0) * grow
 	var h := 116.0 if banner_sub != "" else 84.0
 	var r := Rect2(cx - w * 0.5, 10, w, h)
@@ -1503,7 +1505,7 @@ func _draw_toast(card: Control) -> void:
 	HD.icon(card, d.icon, bc, 15, col)
 	HD.text(card, head, Vector2(66 + ox, U495.v(card.size.y * 0.5 + 8.0, 32) if d.sub == "" else 32.0), d.title, T264.toast_fs(head, d.title, card.size.x - 80.0), col.lightened(0.1), 0, 5)
 	if d.sub != "":
-		card.draw_multiline_string(body, Vector2(66 + ox, 42 + body.get_ascent(17)), d.sub, HORIZONTAL_ALIGNMENT_LEFT, card.size.x - 96, 17, -1, Color(0.9, 0.94, 1.0))
+		if not P496.draw(card, body, Vector2(66 + ox, 42 + body.get_ascent(17)), d.sub, 17, Color(0.9, 0.94, 1.0), 0, HD.INK, card.size.x - 96): card.draw_multiline_string(body, Vector2(66 + ox, 42 + body.get_ascent(17)), d.sub, HORIZONTAL_ALIGNMENT_LEFT, card.size.x - 96, 17, -1, Color(0.9, 0.94, 1.0))
 
 # ---------------------------------------------------------------- draw: owned-weapon strip
 ## Small emblems for every owned weapon above the weapon card, the current one raised and ringed.

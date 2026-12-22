@@ -290,10 +290,10 @@ func _vesk_buy_line() -> void:
 
 func _shop_input() -> void:
 	if bench and bench.visible: return   # the bench screen reads its own keys
-	if Input.is_action_just_pressed("pause") or Input.is_action_just_pressed("dash") or Input.is_action_just_pressed("interact"):
+	if P496.back(Input.is_action_just_pressed("pause") or Input.is_action_just_pressed("dash") or Input.is_action_just_pressed("interact")):   # pad496: Circle leaves, Cross buys, however they are bound
 		_close(); return
 	var f := panel.get_viewport().gui_get_focus_owner()
-	if (Input.is_action_just_pressed("move_forward") or Input.is_action_just_pressed("move_back")) and not (Input.is_action_just_pressed("ui_up") or Input.is_action_just_pressed("ui_down")):   # menus206: the stick is both, and the focus already moved
+	if P496.steps(Input.is_action_just_pressed("move_forward") or Input.is_action_just_pressed("move_back")) and not (Input.is_action_just_pressed("ui_up") or Input.is_action_just_pressed("ui_down")):   # menus206: the stick is both, and the focus already moved
 		var idx := -1
 		for i in rows.size(): if rows[i].button == f: idx = i
 		var step := -1 if Input.is_action_just_pressed("move_forward") else 1
@@ -307,6 +307,7 @@ func _shop_input() -> void:
 ## Gizmart screen face, a scrolling LED ticker, a wallet chip, item rows with emblem medallions,
 ## a light sweep on the selected row, coin confetti on a purchase and a shake when you're short.
 const HD := preload("res://scripts/ui/hud_draw.gd")
+const P496 := preload("res://scripts/level/pad496/pad496.gd")
 const GREEN := Color(0.55, 1.0, 0.45)
 const GOLD := Color(1.0, 0.82, 0.3)
 const TICKER := "SKYHARBOR SKY-HIGH EDITION   +++   PRICES SO LOW THEY FLOAT! (PRICES DO NOT FLOAT.)   +++   NO REFUNDS, NO RETURNS, NO QUESTIONS   +++   NOW WITH 12% MORE BLAST   +++   "
