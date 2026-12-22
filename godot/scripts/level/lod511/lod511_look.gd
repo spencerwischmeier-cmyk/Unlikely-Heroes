@@ -1,20 +1,23 @@
 extends Node
 ## lod511 picture check (dev only, xvfb): `--lod511-look=dir`. Only the props with far versions are drawn, lamps off, game paused; the same
 ## views are taken with every prop in full (lod_bias up) and at the player's detail setting. Views are taken at each story place.
+## `--lod511-what=sph` looks at sph557's spheres instead, `--lod511-what=batch` at lod556's merged pieces.
 const A := preload("res://scripts/level/lod511/lod511.gd")
 var dir := ""
+var what := ""
 var only: Array = []   # `--lod511-spots=0,5`: just these places (to split the check over two runs)
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	for a in OS.get_cmdline_user_args(): if a.begins_with("--lod511-look="): dir = a.get_slice("=", 1)
 	for a in OS.get_cmdline_user_args(): if a.begins_with("--lod511-spots="): only = Array(a.get_slice("=", 1).split(",")).map(func(v): return int(v))
+	for a in OS.get_cmdline_user_args(): if a.begins_with("--lod511-what="): what = a.get_slice("=", 1)
 	var vp := get_viewport(); vp.disable_3d = true
-	await get_tree().create_timer(28.0).timeout
+	await get_tree().create_timer(28.0 if what == "" else 40.0).timeout
 	print("[lod511-look] %s" % str(A.stats))
 	var gs: Array = []
 	for g in get_tree().root.find_children("*", "VisualInstance3D", true, false):
 		var m: Mesh = g.mesh if g is MeshInstance3D else (g.multimesh.mesh if g is MultiMeshInstance3D and g.multimesh else null)
-		if m and A.made.has(m.get_instance_id()): gs.append(g)
+		if m and (A.made.has(m.get_instance_id()) if what == "" else (m is SphereMesh if what == "sph" else String(g.name).begins_with("Batch"))): gs.append(g)
 		elif not g is Light3D: g.layers = 0
 		elif not g is DirectionalLight3D: g.visible = false
 	get_tree().paused = true

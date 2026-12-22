@@ -81,7 +81,7 @@ func _view(cam: Camera3D, yaw: float) -> void:
 	var thr := 1.0 / 1920.0
 	var full := 0; var picked := 0; var nolod := 0; var far_nolod := 0; var sh := 0
 	var by := {}
-	var a_sum := 0; var b_sum := 0; var gain := {}
+	var a_sum := 0; var b_sum := 0; var gain := {}; var gl := []; var prim := []   # prim (lod556): plain shapes (spheres, tubes, rings), which never have far versions
 	for g: GeometryInstance3D in Game.level.find_children("*", "GeometryInstance3D", true, false):
 		if not g.is_visible_in_tree() or not (g is MeshInstance3D or g is MultiMeshInstance3D): continue
 		if g.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY: continue
@@ -124,12 +124,26 @@ func _view(cam: Camera3D, yaw: float) -> void:
 					var isc: Vector3 = (g.global_transform.basis * g.multimesh.get_instance_transform(q).basis).get_scale()
 					pb += _pick(su, xf.origin.clamp(ib.position, ib.end).distance_to(xf.origin), maxf(isc.x, maxf(isc.y, isc.z)) / g.lod_bias, mult, thr)
 		a_sum += pa; b_sum += pb
+		if m is ArrayMesh and k - pa > 0:
+			for lim in [0, 300, 800, 2000]:
+				if f / cnt >= lim:
+					if not gain.has(lim): gain[lim] = [0, {}, 0]
+					gain[lim][0] += k - pa; gain[lim][1][m.get_instance_id()] = 1
+		if m is ArrayMesh and k - pa > 1500: gl.append([k - pa, k, f / cnt, cnt, near, String(Game.level.get_path_to(g)).left(60)])
+		if m is PrimitiveMesh and k - pa > 500: prim.append([k - pa, k, f / cnt, cnt, near, m.get_class(), String(Game.level.get_path_to(g)).left(70)])
 		var key := "%s|%s" % [String(Game.level.get_path_to(g)).left(46), m.resource_path.get_file() if m.resource_path != "" else m.get_class()]
 		by[key] = [k, f, near, cnt, has, r, g.visibility_range_end, pa, pb]
 	cam.global_transform = keep
 	print("[lod500] yaw %3.0f: full %d k tris, drawn %d k, of these without far versions %d k (%d k of them over 40 m away)" % [yaw, full / 1000, picked / 1000, nolod / 1000, far_nolod / 1000])
 	print("[lod500]   %d nodes in view" % by.size())
 	print("[lod500]   with far versions %d k; and if grouped props picked one by one %d k (%d meshes made in %.1f s)" % [a_sum / 1000, b_sum / 1000, made.size(), made_us / 1e6])
+	for lim in gain: print("[lod500]   code-built meshes of %d or more triangles: %d k saved by %d meshes" % [lim, gain[lim][0] / 1000, gain[lim][1].size()])
+	gl.sort(); gl.reverse()
+	for e in gl.slice(0, top): print("[lod500]   saves %6d of %6d (%d x%d) at %.0f m  %s" % e)
+	prim.sort(); prim.reverse(); var psum := 0
+	for e in prim: psum += e[0]
+	print("[lod500]   plain shapes: %d k could go (%d groups)" % [psum / 1000, prim.size()])
+	for e in prim.slice(0, top): print("[lod500]   shape %6d of %6d (%d x%d) at %.0f m  %s %s" % e)
 	var ks := by.keys(); ks.sort_custom(func(a, b): return by[a][0] > by[b][0])
 	for i in mini(top, ks.size()):
 		var e: Array = by[ks[i]]
