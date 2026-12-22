@@ -218,6 +218,7 @@ func fire(pos: Vector3, size := 1.0, light := true) -> void:
 			var fm := ShaderMaterial.new(); fm.shader = load("res://shaders/fire_particle.gdshader"); _smoke_mats["fire_hd"] = fm
 			if ON529: fm.set_shader_parameter("compat_depth", true)
 			preload("res://scripts/level/g640/g640.gd").look(fm)
+			preload("res://scripts/level/g641/g641.gd").flame(fm)
 			if not preload("res://scripts/level/fix129/fix129.gd").off: fm.set_shader_parameter("intensity", 1.35); fm.set_shader_parameter("whiten", 0.2)   # fix129: warm see-through flame, not a white pillar
 		q.material = _smoke_mats["fire_hd"]
 		pm.color_ramp = _fire_ramp_hd()
@@ -312,7 +313,7 @@ func embers(pos: Vector3, size := 1.0) -> void:
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 		m.vertex_color_use_as_albedo = true; m.albedo_texture = _soft_tex(); m.albedo_color = Color(4.0, 3.0, 2.0)
-		_smoke_mats["ember"] = m
+		_smoke_mats["ember"] = m; preload("res://scripts/level/g641/g641.gd").ember(m)
 	q.material = _smoke_mats["ember"]
 	p.draw_pass_1 = q
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
