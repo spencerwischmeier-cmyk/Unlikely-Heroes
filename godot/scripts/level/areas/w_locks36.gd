@@ -41,9 +41,10 @@ static func build(L) -> void:
 	for s in L.pickup_spots:
 		if s.kind == "page" and s.id == "p1": s["lock"] = "sky_vault"; s.pos = DISPLAY_PAGE
 	var front := Vector3(sin(vd.yaw), 0, cos(vd.yaw))
-	GL.place(L, { id = "sky_vault", gadget = "pulse_key", kind = "door", pos = vd.pos + front * 0.66, yaw = vd.yaw,
+	var lock := GL.place(L, { id = "sky_vault", gadget = "pulse_key", kind = "door", pos = vd.pos + front * 0.66, yaw = vd.yaw,
 		size = Vector2(2.7, 3.0), lift = 1.42, door = door, hinge = 1, blockers = blockers, display = display,
 		rewards = [{ kind = "page", id = "p1" }, { kind = "nibs", n = 3 }], quips = QUIPS, near = 6.5, pad_scale = 1.45 })
+	if door: preload("res://scripts/level/g659/g659.gd").with(door.find_children("*", "MeshInstance3D", true, false).front(), [lock])   # g659: the camera hides the lock with its door
 	L.debug_spots["vault"] = [vd.pos + front * 5.5 + Vector3(0, 0.1, 0), vd.yaw + PI]
 	L.debug_spots["vault_window"] = [Vector3(20.0, 0.1, 32.0), -0.12]
 	for a in OS.get_cmdline_user_args():

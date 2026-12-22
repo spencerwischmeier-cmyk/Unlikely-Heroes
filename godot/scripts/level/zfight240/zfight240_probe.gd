@@ -13,6 +13,8 @@ extends Node
 ## `--zfight240-top=<n>` (default 30) rows printed. `--zfight240-near=x,y,z` prints every pair within 6 m of a point.
 ## `--zfight240-pc` (vfix499) lists only what can fight on PC: Forward+ has a reversed 32-bit depth buffer, so faces
 ## PC_GAP or more apart are safe there; pairs that look the same and faces turned down are left out too.
+## `--zfight240-nodraw` (g643) draws nothing meanwhile: the GL renderer still holds the multimeshes, and a cloud box gets there far sooner.
+## `--zfight240-tris` (g643) prints a triangle of each piece of a pair.
 ## `--zfight240-quit` quits after the report.
 
 const MIN_AREA := 0.01
@@ -39,6 +41,7 @@ var _tp := 0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	if _a.has("--zfight240-nodraw"): get_viewport().disable_3d = true
 	for a in _a:
 		if a.begins_with("--zfight240-top="): top_n = int(a.substr(16))
 		if a.begins_with("--zfight240-near="):
@@ -279,7 +282,9 @@ func _cell(cells: Dictionary, k: Vector2i, i: int, bucket: int, tdb: PackedInt32
 			var p := []; var q := []
 			for c in 3:
 				p.append(Vector2(tv[i * 3 + c].dot(u), tv[i * 3 + c].dot(v))); q.append(Vector2(tv[j * 3 + c].dot(u), tv[j * 3 + c].dot(v)))
-			e.pc = float(e.get("pc", 0.0)) + _overlap(p, q)
+			var ov := _overlap(p, q)
+			e.pc = float(e.get("pc", 0.0)) + ov
+			if ov > float(e.get("pmax", 0.0)): e.pmax = ov; e.pi = i; e.pj = j
 	return 1
 
 ## area of the overlap of two 2D triangles (Sutherland-Hodgman)
@@ -381,6 +386,8 @@ func _report_pc(pairs: Dictionary) -> void:
 		var e: Dictionary = q[1]
 		print("[zfight240] pc %.2f at %s gap %.2f mm %.3f m2 w %.2f n %s | %s%s %s | %s%s %s" % [q[0], (e.at as Vector3).snapped(Vector3.ONE * 0.1), e.gap * 1000.0, e.pc, e.w,
 			(e.nrm as Vector3).snapped(Vector3.ONE * 0.01), q[2][0], " (T)" if q[2][2] else "", (q[2][1] as Node).get_path(), q[3][0], " (T)" if q[3][2] else "", (q[3][1] as Node).get_path()])
+		if _a.has("--zfight240-tris"):      # g643: one triangle of each, to find what they belong to in a merged mesh
+			for i: int in [e.pi, e.pj]: print("[zfight240]     %s: %s %s %s" % [srcs[tsrc[i]][0].left(60), tv[i * 3].snapped(Vector3.ONE * 0.001), tv[i * 3 + 1].snapped(Vector3.ONE * 0.001), tv[i * 3 + 2].snapped(Vector3.ONE * 0.001)])
 
 ## what the piece looks like: same material, or same shader / colour / picture
 func _look(g: GeometryInstance3D) -> String:

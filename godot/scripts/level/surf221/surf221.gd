@@ -20,6 +20,7 @@ const GP := preload("res://scripts/level/ground/ground.gd")
 ## copies of the ground shader that step204 doesn't read as ground (their "layer" says which floor they show)
 const GROUND_COPIES := ["deck_fill", "arenafloor_ground"]
 
+const A671 := preload("res://scripts/level/a671/a671.gd")
 static var enabled := not OS.get_cmdline_user_args().has("--no-surf221")
 static var last_why := ""
 static var _level: Object = null
@@ -40,6 +41,15 @@ static func surface_at(pl: Node3D) -> String:
 		last_why = "cover " + c.kind
 		return c.set
 	S.styles()
+	if slab_at(hit.position) == "":           # a671: up on a prop, not on a floor slab: the prop's own sound
+		var prop := A671.prop_at(hit.position)
+		if prop != "":
+			last_why = "prop"
+			return prop
+		# the roof gardens' name made every roof up there grass: the greenhouse and pavilion roofs are frames and glass
+		if A671.ON and Game.level.heights.get(Snd.director.cur_island, INF) + 2.5 < hit.position.y and _under(hit.collider, "RoofGardens"):
+			last_why = "garden roof"
+			return "metal"
 	var look := S.look_of(hit.collider)
 	if S.EXPECT.has(look): return ""          # step204 knows this one
 	var set := _ground_copy(hit.collider)
@@ -58,6 +68,13 @@ static func surface_at(pl: Node3D) -> String:
 		last_why = "slab under " + look
 		return set
 	return ""
+
+static func _under(n: Node, nm: String) -> bool:
+	for i in 4:
+		if n == null: return false
+		if String(n.name) == nm: return true
+		n = n.get_parent()
+	return false
 
 ## a floor drawn with a copy of the ground shader (the yard's deck_fill, the arena's slab): its layer's set
 static func _ground_copy(col: Object) -> String:

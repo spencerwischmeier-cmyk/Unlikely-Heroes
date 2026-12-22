@@ -15,6 +15,7 @@ extends RefCounted
 const W557 := preload("res://scripts/level/works557/works557.gd")
 const M := preload("res://scripts/mats.gd")
 const S495 := preload("res://scripts/level/stuck495/stuck495.gd")   # stuck495
+const G656 := preload("res://scripts/level/g656/g656.gd")   # g656: the halt's ramp (PC)
 const Chaos := preload("res://scripts/level/layout/chaos.gd")
 const JK := preload("res://scripts/level/junkyard/junk_kit.gd")
 const Junk := preload("res://scripts/level/areas/junkyard.gd")
@@ -170,12 +171,13 @@ static func _ramp(L, lo: Vector3, hi: Vector3, width: float, mat: Material) -> v
 	var mid := (lo + hi) / 2
 	var mi: MeshInstance3D = L.box(mid + Vector3(0, -0.15, 0), Vector3(width, 0.3, len), mat)
 	mi.rotation = Vector3(atan2(d.y, flat), atan2(-d.x, -d.z), 0)
+	G656.ramp(mi, width, len)      # g656: a steel gangway (PC)
 	# step strips on top (visual)
 	var n := int(len / 0.5)
 	for k in n:
 		var u := (k + 0.5) / n
 		var s: MeshInstance3D = L.box(lo.lerp(hi, u) + Vector3(0, 0.02, 0), Vector3(width - 0.1, 0.04, 0.08), L.mat_dark, false)
-		s.rotation = mi.rotation
+		s.rotation = mi.rotation; G656.cleat(s, width - 0.1)
 
 # ------------------------------------------------------------------ Scrapline: Junkyard -> Plaza
 static func _scrapline(L, rng: RandomNumberGenerator) -> void:

@@ -19,6 +19,7 @@ const CL := 6.0        # container length
 const CW := 2.5        # container width
 const B574 := preload("res://scripts/level/berth574/berth574.gd")   # the Sky Berth's cradle and ramps up close (PC)
 const G655 := preload("res://scripts/level/g655/g655.gd")   # bay frames, deck edges, the crane's drum up close (PC)
+const G659 := preload("res://scripts/level/g659/g659.gd")   # a door the camera hides goes whole (PC)
 const P583 := preload("res://scripts/level/pole583/pole583.gd")   # power poles, pier lamp posts, fuel line ends up close (PC)
 
 static var _mats := {}
@@ -178,6 +179,7 @@ static func shutter(L: Node3D, A: Node3D, id: String, center_bottom: Vector3, wi
 		ribs.append(L.box(Vector3(0, 0.25 + i * 0.5, 0), rib, L.mat_dark, false, n))
 	var kick: MeshInstance3D = L.box(Vector3(0, 0.3, 0), Vector3(width, 0.6, 0.3) if along_x else Vector3(0.3, 0.6, width), M.hazard(), false, n)
 	D545.shutter(n, slab, ribs, kick, width, height, along_x, L.mat_dark)
+	G659.door(n, slab)
 	var rec := { node = n, open_y = center_bottom.y + height - 0.4, closed_y = center_bottom.y, trigger = trigger, id = id, open = false }
 	A.doors.append(rec)
 	return rec
@@ -533,10 +535,12 @@ static func _warehouse(L: Node3D, A: Node3D) -> void:
 ## the striped frame round each loading bay: [x, z, width]
 static func bay_frames(L: Node3D, A: Node3D, bays: Array) -> void:
 	for d in bays:
+		var from := L.get_child_count()
 		L.box(Vector3(d[0], 5.45, d[1]), Vector3(0.9, 0.5, d[2] + 0.8), M.hazard(), false)
 		for s in [-1, 1]: L.box(Vector3(d[0], 2.6, d[1] + s * (d[2] / 2 + 0.2)), Vector3(0.9, 5.2, 0.4), M.hazard(), false)
 		beacon(L, A, Vector3(d[0] + (-0.6 if d[0] < 100 else 0.6), 6.0, d[1]), Color(1, 0.55, 0.1), 1.0, 0.0, 0.5, 0.2, false)
 		G655.bay(L, Vector3(d[0], 0, d[1]), d[2], d[0] > 100, L.mat_dark)
+		G659.frame(L, from, Vector3(d[0], 0, d[1]))
 
 static func _rack(L: Node3D, p: Vector3) -> void:
 	var steel := _m("rack", func(): return M.paint(Color(0.2, 0.42, 0.62)))

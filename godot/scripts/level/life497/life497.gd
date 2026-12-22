@@ -15,6 +15,7 @@ extends Node
 ## Nothing is kept by Node or Object: props are the react systems' own item dicts.
 
 const L492 := preload("res://scripts/level/left492/left492.gd")
+const O633 := preload("res://scripts/level/o633/o633.gd")
 const U371 := preload("res://scripts/level/use371/use371.gd")
 static var ON := not OS.get_cmdline_user_args().has("--no-life497")
 const STEP := 0.3
@@ -35,6 +36,7 @@ var stats := { checks = 0, moved = 0, stuck = 0, us = 0 }
 
 func _process(dt: float) -> void:
 	t += dt
+	if not _todo.is_empty(): _more(); return
 	if t < _next: return
 	_next = t + EVERY
 	if t > FOR_S:
@@ -48,7 +50,22 @@ func _process(dt: float) -> void:
 	if sys.is_empty(): return
 	var t0 := Time.get_ticks_usec()
 	stats.checks += 1
-	for r in sys: _check(r)
+	if O633.ON: _todo = sys; _at = 0
+	else:
+		for r in sys: _check(r)
+	stats.us += Time.get_ticks_usec() - t0
+
+## o633: the check a few props a frame, one prop by the queue at most (each react system in turn)
+var _todo: Array = []
+var _at := 0
+func _more() -> void:
+	var t0 := Time.get_ticks_usec()
+	var r = _todo[0]
+	var left := O633.QUEUE_N
+	while left > 0 and is_instance_valid(r) and _at < r.items.size():
+		_at += 1; left -= 1
+		if _one(r, r.items[_at - 1]): break
+	if not is_instance_valid(r) or _at >= r.items.size(): _todo.pop_front(); _at = 0
 	stats.us += Time.get_ticks_usec() - t0
 
 ## the queue's slots and the straight lines between them
@@ -74,10 +91,12 @@ func _systems() -> Array:
 	var lv: Node = crowd.get_parent()
 	while lv != null and lv.get_node_or_null("React44") == null and lv.get_node_or_null("React71") == null: lv = lv.get_parent()
 	if lv == null: return out
+	if O633.ON and not O633.CHECK: return O633.react(lv)
 	for r in lv.get_children():
 		if not (r.get_script() and String(r.get_script().resource_path).ends_with("react/react44.gd")): continue
 		if not bool((r.get("stats") as Dictionary).get("ready", false)): return []
 		out.append(r)
+	if O633.CHECK: O633.check("life497 systems", O633.react(lv) == out)
 	return out
 
 func _on_line(bx: Array, dy := 0.0) -> Vector3:
@@ -86,31 +105,35 @@ func _on_line(bx: Array, dy := 0.0) -> Vector3:
 	return Vector3.INF
 
 func _check(r: Node) -> void:
-	for it in r.items:
-		if not it.has("home") or not (it.get("node") is Node3D) or it.kind == "puddle": continue
-		if int(it.get("state", 0)) != 0: continue      # knocked over: it goes home first
-		var root: Node3D = L492.prop_root(it)
-		if not root.is_inside_tree(): continue
-		var h: Vector3 = root.global_position
-		if h.x < lo.x - 3.0 or h.x > hi.x + 3.0 or h.z < lo.y - 3.0 or h.z > hi.y + 3.0: continue
-		var bx := L492.boxes(root)
-		var at := _on_line(bx)
-		if at == Vector3.INF: continue
-		var d := _spot(r, it, bx, h)
-		if d == Vector3.INF:
-			var key := str(h.snapped(Vector3.ONE * 0.1))
-			if _stuck.has(key): continue
-			_stuck[key] = true
-			stats.stuck += 1
-			if _log: print("[life497] %s %s %s at %s is on the queue line at %s, no clear spot" % [r.name, it.kind, it.get("sub", ""), h.snapped(Vector3.ONE * 0.1), at.snapped(Vector3.ONE * 0.1)])
-			continue
-		var to := h + d
-		root.global_position += d
-		if it.has("floor_y"): it.floor_y = float(it.floor_y) + d.y
-		it.home = (it.home as Vector3) + d
-		if it.has("can"): it.can.home = (it.can.home as Vector3) + d
-		stats.moved += 1
-		if _log: print("[life497] t %.0f: %s %s %s prop %s -> %s (off the queue line at %s)" % [t, r.name, it.kind, it.get("sub", ""), h.snapped(Vector3.ONE * 0.1), to.snapped(Vector3.ONE * 0.1), at.snapped(Vector3.ONE * 0.1)])
+	for it in r.items: _one(r, it)
+
+## one prop; true when it stands by the queue (its drawn boxes were measured)
+func _one(r: Node, it: Dictionary) -> bool:
+	if not it.has("home") or not (it.get("node") is Node3D) or it.kind == "puddle": return false
+	if int(it.get("state", 0)) != 0: return false      # knocked over: it goes home first
+	var root: Node3D = L492.prop_root(it)
+	if not root.is_inside_tree(): return false
+	var h: Vector3 = root.global_position
+	if h.x < lo.x - 3.0 or h.x > hi.x + 3.0 or h.z < lo.y - 3.0 or h.z > hi.y + 3.0: return false
+	var bx := L492.boxes(root)
+	var at := _on_line(bx)
+	if at == Vector3.INF: return true
+	var d := _spot(r, it, bx, h)
+	if d == Vector3.INF:
+		var key := str(h.snapped(Vector3.ONE * 0.1))
+		if _stuck.has(key): return true
+		_stuck[key] = true
+		stats.stuck += 1
+		if _log: print("[life497] %s %s %s at %s is on the queue line at %s, no clear spot" % [r.name, it.kind, it.get("sub", ""), h.snapped(Vector3.ONE * 0.1), at.snapped(Vector3.ONE * 0.1)])
+		return true
+	var to := h + d
+	root.global_position += d
+	if it.has("floor_y"): it.floor_y = float(it.floor_y) + d.y
+	it.home = (it.home as Vector3) + d
+	if it.has("can"): it.can.home = (it.can.home as Vector3) + d
+	stats.moved += 1
+	if _log: print("[life497] t %.0f: %s %s %s prop %s -> %s (off the queue line at %s)" % [t, r.name, it.kind, it.get("sub", ""), h.snapped(Vector3.ONE * 0.1), to.snapped(Vector3.ONE * 0.1), at.snapped(Vector3.ONE * 0.1)])
+	return true
 
 ## the nearest clear spot off the line, sideways first
 ## (the move, from the prop's floor to the new spot's floor)
