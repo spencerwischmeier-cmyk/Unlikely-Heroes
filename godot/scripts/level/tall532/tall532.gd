@@ -30,6 +30,7 @@ static func dress(prop: String, model: Node) -> void:
 				"wind_turbine_body": _mill(b)
 			_made[part] = b.done()
 		mi.mesh = _made[part]
+		mi.set_meta(&"tall532", true)      # cam254 still takes the finer tower for a prop the camera may see past
 
 static func _gantry(b: Build) -> void:
 	var dark := 0; var yellow := 1

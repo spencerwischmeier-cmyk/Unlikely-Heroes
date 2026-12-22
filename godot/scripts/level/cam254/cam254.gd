@@ -263,7 +263,7 @@ func _split_many(mi: MeshInstance3D, ks: Array, cands: Array, dry: bool) -> void
 		plans.append([arr, own] if any else null)
 	# a box that takes too much (it is not a prop's drawing) or the whole surface keeps nothing
 	for n in ks.size():
-		if tot[n] > MAX_SPLIT_TRIS: tot[n] = -1
+		if tot[n] > (MAX_SPLIT_TRIS * 4 if mi.has_meta(&"tall532") else MAX_SPLIT_TRIS): tot[n] = -1     # tall532: a riveted water tower is still a prop
 	var take := false
 	for n in ks.size(): if tot[n] > 0: take = true; cands[ks[n]].tris = int(cands[ks[n]].get("tris", 0)) + tot[n]
 	if not take or dry: return
@@ -292,14 +292,14 @@ func _split_many(mi: MeshInstance3D, ks: Array, cands: Array, dry: bool) -> void
 			for kk in 3:
 				var vi := idx[t * 3 + kk] if idx.size() > 0 else t * 3 + kk
 				if o < 0: ib.append(vi)
-				else: (ia[o] as PackedInt32Array).append(vi)
+				else: ia[o].append(vi)      # cam533: `(x as PackedInt32Array).append()` fills a copy, so the piece came out empty and the prop vanished
 		if not ib.is_empty():
 			var a_out := arr0.duplicate(); a_out[Mesh.ARRAY_INDEX] = ib
 			rest.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a_out, [], {}, fl); rest.surface_set_material(rest.get_surface_count() - 1, mat)
 			if ov: mi.set_surface_override_material(rest.get_surface_count() - 1, ov)
 		for n in ks.size():
 			if (ia[n] as PackedInt32Array).is_empty(): continue
-			var a_in := arr0.duplicate(); a_in[Mesh.ARRAY_INDEX] = ia[n]
+			var a_in := _only(arr0, ia[n])
 			var om: ArrayMesh = outs[n]
 			om.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a_in, [], {}, fl); om.surface_set_material(om.get_surface_count() - 1, ov if ov else mat)
 	if not is_instance_valid(mi): return
@@ -314,6 +314,24 @@ func _split_many(mi: MeshInstance3D, ks: Array, cands: Array, dry: bool) -> void
 		nm.set_meta("cam254", true)
 		(e.b as Node).add_child(nm); nm.global_transform = xf
 		(e.ms as Array).append(nm)
+
+## cam533: a surface's arrays cut down to the vertices these indices use (a piece of a merged mesh carried all of it)
+static func _only(arr: Array, idx: PackedInt32Array) -> Array:
+	var nv := (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+	var at := {}; var used := PackedInt32Array(); var ix := PackedInt32Array()
+	for i in idx:
+		if not at.has(i): at[i] = used.size(); used.append(i)
+		ix.append(at[i])
+	var out := arr.duplicate()
+	for k in arr.size():
+		if arr[k] == null or k == Mesh.ARRAY_INDEX: continue
+		var from = arr[k]; var each: int = from.size() / nv
+		var to = from.slice(0, used.size() * each)
+		for j in used.size():
+			for c in each: to[j * each + c] = from[used[j] * each + c]
+		out[k] = to
+	out[Mesh.ARRAY_INDEX] = ix
+	return out
 
 ## the custom channel formats of a surface (add_surface_from_arrays reads CUSTOM0-3 as RGBA8 bytes without them)
 static func _fmt_flags(f: int) -> int:
