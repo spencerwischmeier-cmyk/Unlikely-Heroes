@@ -223,7 +223,7 @@ func _process(dt: float) -> void:
 		if P500.ON and not _units.is_empty(): _job = P500.Units.new()
 		else: _refresh()
 	if _job != null and _job.step(self):
-		if P500.CHECK: P500.check_units(self, _job.out)
+		if P500.CHECK: P500.check_units(self, _job)
 		_units.assign(_job.out); _job = null
 	var lens := _lens(cam)
 	var vc := _pl.global_position + Vector3(0, 1.0, 0)

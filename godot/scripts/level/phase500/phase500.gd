@@ -31,12 +31,14 @@ class Units:
 	var at := 0
 	var src: Array = []
 	var keep := {}
+	var from := Vector3.INF          # where Vesk was when it began (check only)
 
 	## one frame's work; true when `out` is whole
 	func step(c: Node) -> bool:
 		var L: Node = Game.level
 		match stage:
 			0:
+				if Game.player: from = Game.player.global_position
 				out.append_array(c.awnings)
 				c.add_static(out, 0)
 			1:
@@ -83,10 +85,15 @@ class Props:
 ## the sliced list against one made in one go now. A crate that broke or fell while it was made may differ: those are left out.
 static func _id(u: Dictionary) -> String: return "%s|%d|%d|%s" % [u.name, u.ms.size(), u.get("key", 0), u.get("near", 0)]
 
-static func check_units(c: Node, got: Array) -> void:
+static func check_units(c: Node, got: Units) -> void:
 	var l := Units.new()
 	while not l.step(c): pass
-	_compare(got.map(_id), l.out.map(_id), "cam187")
+	var a := got.out; var b := l.out
+	# cam220 and cam325 list what is near Vesk: that part is only the same if he stood still (it is at most as old as it used to get)
+	if got.from.distance_to(l.from) > 0.01:
+		var near := func(u): return not (String(u.name).begins_with("c220") or String(u.name).begins_with("back325"))
+		a = a.filter(near); b = b.filter(near)
+	_compare(a.map(_id), b.map(_id), "cam187")
 
 static func check_props(c: Node, got: Props) -> void:
 	var l := Props.new()
