@@ -496,6 +496,9 @@ func _run() -> void:
 		for h in L.get_world_3d().direct_space_state.intersect_shape(q, 32):
 			var o: Node = h.collider
 			print("[s380what] ", o.get_class(), " ", o.get_path(), " pos=", (o as Node3D).global_position, " layer=", (o as CollisionObject3D).collision_layer, " parent=", o.get_parent().name)
+			var ix := o.get_index(); var par := o.get_parent()
+			print("    index ", ix, " siblings: ", range(maxi(0, ix - 6), mini(par.get_child_count(), ix + 6)).map(func(j): return "%s(%s)" % [par.get_child(j).name, par.get_child(j).get_class()]))
+			print("    metas=", o.get_meta_list(), " name=", o.name, " shapes=", o.get_children().map(func(c): return (c.shape.size if c is CollisionShape3D and c.shape is BoxShape3D else c.get_class())), " basis=", (o as Node3D).global_basis)
 			if o.get_parent() is MeshInstance3D: print("    parent mesh aabb=", (o.get_parent() as MeshInstance3D).global_transform * (o.get_parent() as MeshInstance3D).get_aabb())
 			for m in (o.get_parent() if o.get_parent() != L else o).find_children("*", "MeshInstance3D", true, false).slice(0, 12):
 				print("    mesh ", m.get_path(), " aabb=", (m as MeshInstance3D).global_transform * (m as MeshInstance3D).get_aabb(), " mat=", (m as MeshInstance3D).material_override.resource_name if (m as MeshInstance3D).material_override else "-")
