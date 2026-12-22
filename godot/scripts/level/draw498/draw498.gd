@@ -325,11 +325,13 @@ func _hand_over(r: int) -> void:
 	t.set("own", self); t.set("idx", r)
 	t.set_notify_transform(true)
 
+static func text(cull: int) -> String:
+	var c := SHADER.replace("cull_back", ["cull_back", "cull_front", "cull_disabled"][cull % DITHERS])
+	return c.replace("#define DITHER 0", "#define DITHER 1") if cull >= DITHERS else c
+
 func _material(cull: int) -> ShaderMaterial:
 	if not _mats.has(cull):
-		var sh := Shader.new()
-		sh.code = SHADER.replace("cull_back", ["cull_back", "cull_front", "cull_disabled"][cull % DITHERS])
-		if cull >= DITHERS: sh.code = sh.code.replace("#define DITHER 0", "#define DITHER 1")
+		var sh: Shader = preload("res://scripts/level/o618/once618.gd").of(text(cull))      # (o631 has drawn it behind the title)
 		var m := ShaderMaterial.new(); m.shader = sh
 		m.set_shader_parameter("px_k", maxf(_k, 0.0))
 		_mats[cull] = m
