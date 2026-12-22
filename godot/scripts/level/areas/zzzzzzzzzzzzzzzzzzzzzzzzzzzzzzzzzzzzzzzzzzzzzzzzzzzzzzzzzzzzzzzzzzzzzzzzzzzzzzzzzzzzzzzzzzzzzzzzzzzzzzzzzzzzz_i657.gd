@@ -8,3 +8,5 @@ static func build(L) -> void:
 			var t: Node = load("res://scripts/level/i657/i657_probe.gd").new(); t.name = "I657Probe"; L.add_child(t); break
 		if a == "--i657-test" or a.begins_with("--i657-shots="):
 			var t: Node = load("res://scripts/level/i657/i657_test.gd").new(); t.name = "I657Test"; L.add_child(t); break
+		if a == "--i695-probe":
+			var t: Node = load("res://scripts/level/i695/i695_probe.gd").new(); t.name = "I695Probe"; L.add_child(t); break
