@@ -29,6 +29,7 @@ const S490 := preload("res://scripts/level/small490/small490.gd")
 const C488 := preload("res://scripts/level/crowd488/crowd488.gd")   # crowd488: shoves keep off the props by edge cells
 const CL495 := preload("res://scripts/level/citlook495/citlook495.gd")   # citlook495: outfits, hats, sizes
 const CL496 := preload("res://scripts/level/citlook496/citlook496.gd")   # citlook496: how they walk
+const C498 := preload("res://scripts/level/crowd498/crowd498.gd")   # crowd498: cheaper while off screen
 const SF493 := preload("res://scripts/level/sitfight493/sitfight493.gd")   # sitfight493: sitters get up before the fight reactions take them
 var d105: Dictionary = {}
 var _d105_t := 0.0
@@ -362,7 +363,7 @@ func _spawn(zone: Dictionary, role: String, species_ := "") -> Dictionary:
 		speed = 5.0, anim = "", role = role, active = true, luggage = null, slot = -1, flee_from = Vector3.ZERO,
 		run_clip = "run" if rng.randf() < 0.6 else "run2", rate = rng.randf_range(0.9, 1.12), threat_t = rng.randf(), want_path = false,
 		dest = Vector2i(-1, -1), react = "look",
-		meshes = node.find_children("*", "MeshInstance3D", true, false), near = true, shad = true, adt = 0.0, phase = people.size() % 3, skip = 0 }
+		meshes = node.find_children("*", "MeshInstance3D", true, false), near = true, off = false, shad = true, adt = 0.0, phase = people.size() % 3, skip = 0 }
 	CL496.crowd(p, people.size())
 	if role == "evac":
 		p.luggage = _luggage(node, 1.7); CL496.bag(p, p.luggage)
@@ -492,13 +493,17 @@ func _lod(p: Dictionary, d: float, dt: float) -> void:
 			if is_instance_valid(mi): (mi as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shad else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if p.ap == null: return
 	var near := d < NEAR_D
-	if near != p.near:
-		p.near = near
-		p.ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE if near else AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	var off: bool = (near or p.active) and C498.off(p.pos)
+	if near != p.near or off != p.off:
+		# off screen their own clock stops; coming back they first catch up on the time saved up
+		if off != p.off and p.adt > 0.0 and p.active: p.ap.advance(p.adt)
+		p.near = near; p.off = off
+		p.ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE if near and not off else AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 		p.adt = 0.0
-	if not near and p.active:
+	if (off or not near) and p.active:
 		p.adt += dt
-		if Engine.get_process_frames() % 2 == p.phase % 2:
+		var ev := C498.EVERY if off else 2
+		if Engine.get_process_frames() % ev == p.phase % ev:
 			p.ap.advance(p.adt); p.adt = 0.0
 
 func _step(p: Dictionary, dt: float, pp: Vector3) -> void:
@@ -577,6 +582,7 @@ func _step(p: Dictionary, dt: float, pp: Vector3) -> void:
 			if _r31: p.pos += _steer(p, v.normalized()) * minf(v.length(), 2.4 * dt) * _slow(p, v)
 			else: p.pos += v.normalized() * minf(v.length(), 2.4 * dt)
 			_face(p, v, dt, 8.0)
+	if C498.same(p.node, p.pos, p.yaw): return
 	p.node.position = p.pos
 	p.node.rotation.y = p.yaw
 

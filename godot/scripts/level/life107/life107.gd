@@ -18,6 +18,7 @@ extends Node3D
 
 const Device := preload("res://scripts/device.gd")
 const Mod := preload("res://scripts/level/life107/life107_mod.gd")
+const C498 := preload("res://scripts/level/crowd498/crowd498.gd")   # crowd498: cheaper while off screen
 const P193 := preload("res://scripts/level/perf193/perf193.gd")
 ## ground speed (m/s, for a person of scale 1) at which each walking clip plays at speed_scale 1 with no foot slide
 const CL496 := preload("res://scripts/level/citlook496/citlook496.gd")   # citlook496: joins a walk on the right foot itself
@@ -159,7 +160,7 @@ func _step(r: Dictionary, dt: float, pp: Vector3, bot_list: Array) -> void:
 			r.vv = (r.vv - W * tmp) * exp(-W * dt)
 			r.vis = tgt + (x + tmp) * exp(-W * dt)
 			r.vis.y = tgt.y
-		n.position = r.vis
+		if not C498.ON or n.position != r.vis: n.position = r.vis
 		r.vw = n.position
 		# ground speed of what is shown: smoothed a little for the clip speed
 		var pv := Vector3(r.vis.x - r.pvx, 0, r.vis.z - r.pvz).length() / dt
@@ -186,7 +187,7 @@ func _step(r: Dictionary, dt: float, pp: Vector3, bot_list: Array) -> void:
 	if crowd_p: _pace(r, p, dt)
 	# ---- the pose layer (only for people near enough to be seen properly)
 	var m = r.mod
-	if not near:
+	if not near or (p.off if crowd_p else C498.off(n.global_position)):       # crowd498: nobody sees it
 		if m != null and m.active: m.active = false
 		return
 	if m == null:
@@ -213,7 +214,7 @@ func _yaw(r: Dictionary, dt: float) -> void:
 		if absf(step) >= absf(err): step = err; r.om = 0.0
 		r.sy = wrapf(r.sy + step, -PI, PI)
 		if absf(r.om) > stats.maxw: stats.maxw = absf(r.om)
-	n.rotation.y = r.sy
+	if not C498.ON or n.rotation.y != Vector3(0, r.sy, 0).y: n.rotation.y = r.sy
 	r.w = n.rotation.y
 
 ## walkers: pace drift, slow starts and stops, and slower in a sharp turn. Writes crowd's p.speed (the owner's own value is kept in r.base).

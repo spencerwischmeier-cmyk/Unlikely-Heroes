@@ -26,6 +26,7 @@ extends Node
 const C256 := preload("res://scripts/level/crowd256/crowd256.gd")
 const CL496 := preload("res://scripts/level/citlook496/citlook496.gd")   # citlook496: strides per person, standing
 const D364 := preload("res://scripts/level/danger364/danger364.gd")
+const C498 := preload("res://scripts/level/crowd498/crowd498.gd")   # crowd498: cheaper while off screen
 static func a(f: String) -> bool: return OS.get_cmdline_user_args().has(f)
 static var ON := not a("--no-farlife360")
 var on_stride := not a("--no-farlife360-stride")
@@ -102,7 +103,7 @@ func _process(dt: float) -> void:
 				ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 				ap.active = true
 			r.adt += dt
-			if (fr + int(r.ph)) % FAR_EVERY == 0:
+			if (fr + int(r.ph)) % FAR_EVERY == 0 and ((fr + int(r.ph)) % (FAR_EVERY * 4) == 0 or not C498.off(n.position)):      # crowd498: hardly ever off screen
 				ap.advance(r.adt); r.adt = 0.0; n_far += 1
 		elif r.far:
 			r.far = false; r.adt = 0.0                 # crowd.gd has it again (it set active and the callback mode itself)

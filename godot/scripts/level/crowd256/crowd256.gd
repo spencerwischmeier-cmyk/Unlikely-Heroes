@@ -189,7 +189,7 @@ func _step(p: Dictionary, n: Node3D, dt: float) -> void:
 			ap.speed_scale = 1.0
 		else: _match(ap, "run2", strides, v, sc)
 	# ---- GROUND
-	if on_ground:
+	if on_ground and not p.off:        # crowd498: not while off screen
 		_ground(p, n, r, ap, sp, dt)
 
 ## nobody else within 0.9 m (the crowd's 0.75 m separation grid, already filled this frame)
