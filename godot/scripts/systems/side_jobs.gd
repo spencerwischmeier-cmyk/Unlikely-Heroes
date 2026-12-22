@@ -577,10 +577,12 @@ func _physics_process(dt: float) -> void:
 	if test_on: _autopilot(dt)
 	var pp := p.global_position
 	# pads: spin the tokens; step on one to start the countdown
+	var vdt := preload("res://scripts/level/o621/o621.gd").step(self, dt)     # o621: what is only looked at, once a drawn frame
 	for id in pads:
 		var pd: Dictionary = pads[id]
-		(pd.token as Node3D).rotation.y += dt * 1.6
-		(pd.token as Node3D).position.y = 2.3 + sin(t * 2.0) * 0.12
+		if vdt > 0.0:
+			(pd.token as Node3D).rotation.y += vdt * 1.6
+			(pd.token as Node3D).position.y = 2.3 + sin(t * 2.0) * 0.12
 		var d := Vector2(pp.x - pd.pos.x, pp.z - pd.pos.z).length()
 		var on := d < PAD_R and absf(pp.y - pd.pos.y) < 1.2
 		if d > PAD_R + 1.2: pd.armed = true
@@ -589,14 +591,15 @@ func _physics_process(dt: float) -> void:
 			_start(id)
 	_tick_run(dt, pp)
 	# idle drone hovers over its pad
-	if drone and run.get("id", "") != "courier":
+	if drone and vdt > 0.0 and run.get("id", "") != "courier":
 		drone.global_position = (lay.courier.path[0] as Vector3) + Vector3(0, sin(t * 1.7) * 0.2, 0)
-		drone.rotation.y += dt * 0.4
-	for r in drone_rotors: (r as Node3D).rotation.y += dt * 40.0
-	for pl in plates:
-		if not pl.lit: (pl.arrow as Node3D).position.y = 3.0 + sin(t * 3.0) * 0.25; (pl.arrow as Node3D).rotation.y += dt * 2.0
+		drone.rotation.y += vdt * 0.4
+	if vdt > 0.0:
+		for r in drone_rotors: (r as Node3D).rotation.y += vdt * 40.0
+	for pl in (plates if vdt > 0.0 else []):
+		if not pl.lit: (pl.arrow as Node3D).position.y = 3.0 + sin(t * 3.0) * 0.25; (pl.arrow as Node3D).rotation.y += vdt * 2.0
 	# spy cams swivel, their lamps blink
-	for c in cams:
+	for c in (cams if vdt > 0.0 else []):
 		if not c.dead: c.head_n.rotation.y = sin(t * 0.7 + c.phase) * 0.9
 	var red_e := 1.0 + 5.0 * float(fmod(t, 1.2) < 0.25)
 	if mats.red.emission_energy_multiplier != red_e: mats.red.emission_energy_multiplier = red_e   # perf193: write on a change only

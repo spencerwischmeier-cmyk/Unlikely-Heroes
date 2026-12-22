@@ -38,6 +38,7 @@ func _p303_spr(lp: Vector3) -> bool:
 			else: _spr_box = _spr_box.expand(c)
 		_spr_box = AABB(Vector3(1e9, 1e9, 1e9), Vector3.ZERO) if first else _spr_box.grow(1.4)
 	return not _spr_box.has_point(lp)
+const O621 := preload("res://scripts/level/o621/o621.gd")
 var _sdt := 0.0   # perf193: spinner time saved up between drawn frames
 
 func _physics_process(dt: float) -> void:
@@ -61,7 +62,9 @@ func _physics_process(dt: float) -> void:
 			r.body.sync_to_physics = true
 		else:
 			r.body.position = r.a.lerp(r.b, r.u)
+	var vis := P193.first_step(get_instance_id())   # perf193: visual-only parts once per drawn frame
 	for c in cranes:
+		if O621.ON and not vis and c.node.global_position.distance_squared_to(pp) > O621.FAR2: continue     # o621
 		var s := sin(t * c.w + c.ph)
 		c.node.rotation.y = c.base + c.amp * s
 		if c.hang:
@@ -72,7 +75,13 @@ func _physics_process(dt: float) -> void:
 			c.last_dir = dirn
 			if c.node.global_position.distance_to(pp) < 45.0: Snd3.at(self, "docks_crane_whir", c.node.global_position + Vector3(0, 10, 0), -6.0)
 	for l in loopers:
-		l.d = fposmod(l.d + l.speed * dt, l.len)
+		var ldt := dt
+		if O621.ON:     # o621: far from Vesk once a drawn frame, by the time of both ticks
+			ldt += float(l.get("o621", 0.0))
+			var skip: bool = not vis and l.node.global_position.distance_squared_to(pp) > O621.FAR2
+			l.o621 = ldt if skip else 0.0
+			if skip: continue
+		l.d = fposmod(l.d + l.speed * ldt, l.len)
 		var q := P495.along(l, l.d) if P495.ON else _along(l.pts, l.d)     # perf495: with the leg lengths kept
 		var q2 := P495.along(l, fposmod(l.d + 0.6, l.len)) if P495.ON else _along(l.pts, fposmod(l.d + 0.6, l.len))
 		if P495.CHECK: P495.count("loop", q == _along(l.pts, l.d) and q2 == _along(l.pts, fposmod(l.d + 0.6, l.len)))
@@ -80,8 +89,7 @@ func _physics_process(dt: float) -> void:
 		n.position = q
 		var fw := q2 - q
 		if fw.length_squared() > 1e-4:
-			n.rotation.y = lerp_angle(n.rotation.y, atan2(fw.x, fw.z) + l.get("yaw_off", 0.0), 1.0 - exp(-6.0 * dt))
-	var vis := P193.first_step(get_instance_id())   # perf193: visual-only parts once per drawn frame
+			n.rotation.y = lerp_angle(n.rotation.y, atan2(fw.x, fw.z) + l.get("yaw_off", 0.0), 1.0 - exp(-6.0 * ldt))
 	for bk in blinkers:
 		if not vis: break
 		if P495.ON and t < float(bk.get("p495_t", 0.0)):     # perf495: not before its next flip

@@ -5,6 +5,7 @@ extends Node
 ## freed. It stays up to keep the layer in his mask (a respawn may rebuild him). The wall glide runs from player.gd (snag320.gd after_slide).
 const S := preload("res://scripts/level/snag320/snag320.gd")
 const S497 := preload("res://scripts/level/stuck497/stuck497.gd")   # stuck497: corner gaps, long walls, round props
+const O621 := preload("res://scripts/level/o621/o621.gd")
 var _f := 0
 var _follow: Array = []   # [filler body, cover body]
 
@@ -17,16 +18,18 @@ func _physics_process(_dt: float) -> void:
 		var more := S497.new(); more.name = "Stuck497"; more.follow = _follow; get_parent().add_child(more)
 		if " --snag320-" in " " + " ".join(OS.get_cmdline_user_args()):
 			print("[snag320] filled %d narrow slots (%d beside covers) in %.1f ms" % [n, _follow.size(), (Time.get_ticks_usec() - t0) / 1000.0])
-	if Game.player != null and is_instance_valid(Game.player):
+	if Game.player != null and is_instance_valid(Game.player) and (not O621.ON or (Game.player.collision_mask & S.SLOT_LAYER) == 0):
 		Game.player.collision_mask |= S.SLOT_LAYER
 	var i := _follow.size() - 1
 	while i >= 0:
+		if O621.ON and _f > 40 and (_f + i) % 4 != 0: i -= 1; continue      # o621: each cover every 4th tick
 		var fb: StaticBody3D = _follow[i][0]; var cv = _follow[i][1]
 		if not is_instance_valid(cv) or not cv.is_inside_tree():
 			if is_instance_valid(fb): fb.queue_free()
 			_follow.remove_at(i)
 		else:
-			fb.collision_layer = S.SLOT_LAYER if ((cv as CollisionObject3D).collision_layer & 1) != 0 else 0
+			var want: int = S.SLOT_LAYER if ((cv as CollisionObject3D).collision_layer & 1) != 0 else 0
+			if not O621.ON or fb.collision_layer != want: fb.collision_layer = want
 		i -= 1
 
 	if _f == 40 and OS.get_cmdline_user_args().has("--snag320-who"): _who()
