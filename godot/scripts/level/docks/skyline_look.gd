@@ -34,6 +34,7 @@ varying vec4 inst;   // radius, height, seed, top of this piece (world y)
 varying vec2 ctr;
 varying flat float out508;
 varying flat float bb509;
+varying flat float seed509;   // the seed, not interpolated: one flicker for the whole billboard
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 
@@ -46,6 +47,7 @@ void vertex() {
 	ctr = c.xz;
 	out508 = per_tower ? INSTANCE_CUSTOM.r : 0.0;
 	bb509 = (per_tower && bb_cut) ? INSTANCE_CUSTOM.g : 0.0;
+	seed509 = inst.z;
 }
 
 void fragment() {
@@ -94,7 +96,7 @@ void fragment() {
 				alb = bb;
 				em = bb * (1.0 - frame) * (0.9 + 0.8 * dusk);
 				if (bb509 > 0.0) {   // atmos509: flickers while it goes out or comes back, dim between
-					float on = step(bb509, hash(vec2(floor(TIME * 11.0), seed * 31.0)));
+					float on = step(bb509, hash(vec2(floor(TIME * 11.0), seed509 * 31.0)));
 					em *= bb509 > 0.999 ? 0.12 : mix(0.12, 1.0, on);
 				}
 				rough = 0.4;
