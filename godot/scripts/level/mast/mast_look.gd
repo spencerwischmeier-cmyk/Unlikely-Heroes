@@ -160,7 +160,7 @@ func _process(dt: float) -> void:
 			nl[2] = t + randf_range(2.0, 9.0)
 			nl.append(t + randf_range(0.08, 0.35))   # dark until
 		if nl.size() > 3:
-			var dark := t < float(nl[3]) and fmod(t * 23.0, 1.0) < 0.6
+			var dark := t < float(nl[3]) and fmod(t * 23.0, 1.0) < 0.6 and not preload("res://scripts/level/a11y495/a11y495.gd").still678()     # i678
 			lb.modulate = (nl[1] as Color).darkened(0.75) if dark else nl[1]
 			lb.outline_modulate = Color((nl[1] as Color), 0.15 if dark else 0.55)
 			if t >= float(nl[3]): nl.resize(3)
