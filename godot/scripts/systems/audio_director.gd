@@ -311,7 +311,7 @@ func _music_for() -> String:
 	if _shop_open() and Snd.has_music("shop"): return "shop"
 	if chief_fight and chief_music and Snd.has_music("boss_chief"): return "boss_chief"
 	var a := area if AREAS.has(area) else "plaza"
-	if combat: return AREAS[a].combat
+	if combat: return preload("res://scripts/level/music495/music495.gd").theme(a, AREAS[a].combat)   # music495: not the last fight's theme again
 	if (calm or calm_areas.has(a)) and Snd.has_music("area_%s_calm" % a): return "area_%s_calm" % a
 	return "area_" + a
 
@@ -471,6 +471,7 @@ func _update_oneshots(dt: float) -> void:
 	var ang := randf() * TAU
 	var r := randf_range(10.0, 26.0)
 	var pos: Vector3 = listen_pos + Vector3(cos(ang) * r, randf_range(1.0, 9.0), sin(ang) * r)
+	pos = preload("res://scripts/level/sound495/sound495.gd").shot_pos(s[0], pos, listen_pos); if pos == Vector3.INF: return   # sound495: off something solid
 	Snd.at(s[0], pos, s[1], 0.12, 0.0)
 
 func _update_world(dt: float) -> void:

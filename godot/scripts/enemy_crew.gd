@@ -14,6 +14,7 @@ extends Node3D
 
 const Member := preload("res://scripts/enemy_crew_roller.gd")
 const Barricade := preload("res://scripts/crew_barricade.gd")
+const F495 := preload("res://scripts/level/foes495/foes495.gd")
 const F228 := preload("res://scripts/level/foes228/foes228.gd")
 const Foes21 := preload("res://scripts/chars/foes21.gd")
 const SPACING := 1.6
@@ -127,6 +128,7 @@ func _physics_process(dt: float) -> void:
 				var side := Vector3(to.z, 0, -to.x).normalized() * (float(i) - 1.0) * 1.2
 				m.goal = p + side; m.has_goal = true; m.speed_mul = 1.4; m.face_dir = Vector3.ZERO
 			if st_t <= 0.0: state = "march"; st_t = 2.5
+	F495.crew(self, dt)     # foes495: flank, pincer charge, press and cover
 
 ## The leader heads for `target`; each roller follows the one ahead, nose to tail.
 func _line_up(target: Vector3, speed: float) -> void:
@@ -157,8 +159,11 @@ func _fire_turns(dt: float, gap: float, max_d: float) -> void:
 	if Foes21.rhythm:
 		fire_t = gap * randf_range(0.72, 1.28)
 		if members.size() >= 3 and randf() < 0.4: fire_i = (fire_i + 1) % members.size()
+	var si := F495.shooter(self, fire_i)     # foes495: one with a clear line
+	if si < 0: fire_t = 0.5; return
+	fire_i = si
 	var m: Node3D = members[fire_i]
-	if m.global_position.distance_to(player.global_position) < max_d: m.fire()
+	if m.global_position.distance_to(player.global_position) < max_d: m.fire(); fire_t = F495.asked(m, fire_t)     # foes495: no shot turn free, ask again soon
 
 func _start_build(lead: Node3D, n: Vector3) -> void:
 	builds += 1
