@@ -33,7 +33,8 @@ static func _pole(st: SurfaceTool, rt: float, rb: float, h: float) -> void:
 static func car(n: Node3D) -> void:
 	if not ON: return
 	var own := _own(n)
-	own[0].mesh = _keep("body", _car_body); own[1].mesh = _keep("cabin", _car_cabin); own[2].mesh = _keep("glass", _car_glass); own[6].mesh = _keep("trim", _car_trim)
+	own[0].mesh = _keep("body", _car_body); own[1].mesh = _keep("cabin", _car_cabin); own[2].mesh = _keep("glass", _car_glass); own[2].mesh.remove_meta("made556");      # glass does not rust
+	own[6].mesh = _keep("trim", _car_trim)
 
 static func _car_body(st: SurfaceTool) -> void:      # round (0, 0.75, 0)
 	J535._prism(st, [Vector2(-1.72, -0.28), Vector2(-1.8, -0.1), Vector2(-1.78, 0.12), Vector2(-1.66, 0.22), Vector2(-0.8, 0.36), Vector2(1.1, 0.38), Vector2(1.68, 0.28), Vector2(1.8, 0.1), Vector2(1.78, -0.2), Vector2(1.7, -0.3)], 0.86, 0.8)

@@ -190,6 +190,7 @@ static func _put(st: SurfaceTool, part: Mesh, at := Vector3.ZERO) -> void:
 	st.append_from(part, 0, Transform3D(Basis.IDENTITY, at))
 
 static func _mesh(parent: Node3D, mesh: Mesh, mat: Material) -> MeshInstance3D:
+	mesh.set_meta("made556", true)      # junk556: the Junkyard's worn finish takes it
 	var mi := MeshInstance3D.new(); mi.mesh = mesh; mi.material_override = mat; parent.add_child(mi); return mi
 
 ## Takes the bare parts off `p`: its own meshes, not the ones hanging under other nodes. The red tip light stays (it has

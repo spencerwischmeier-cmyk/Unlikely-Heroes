@@ -28,6 +28,7 @@ func _run() -> void:
 	var R = load("res://scripts/level/areas/w_routes.gd"); var rng := RandomNumberGenerator.new(); rng.seed = 4417
 	R._sorting_works(L, rng); R._approach(L, rng); R._balloon_line(L, rng)
 	for c in L.get_children(): L.remove_child(c); w.add_child(c)
+	load("res://scripts/level/areas/y_junk_retrofit.gd").build(w)      # the area's worn finish, as in the game
 	await _skip(9)
 	await _shot(Vector3(-24.5, 3.2, 91), Vector3(-0.75, 0.2, 1), 9.0)
 	await _shot(Vector3(-46.0, 0.9, 92), Vector3(-0.7, 0.45, 1), 3.4)

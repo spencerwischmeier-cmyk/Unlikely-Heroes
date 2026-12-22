@@ -31,6 +31,7 @@ func _run() -> void:
 	J._home(L, B, rng, life); J._heap(L, B, rng, life); J._hull_dock(L, B, rng, life); J._lookout(L, B, rng, life); B.flush(L, JK)
 	for c in L.get_children():
 		if c != life: L.remove_child(c); w.add_child(c)
+	load("res://scripts/level/areas/y_junk_retrofit.gd").build(w)      # the area's worn finish, as in the game
 	await _skip(9)
 	await _shot(Vector3(-30.5, 0.9, 93.0), Vector3(-0.35, 0.55, -1), 5.2)
 	await _shot(Vector3(8.0, 1.25, 97.8), Vector3(-0.35, 0.25, -1), 1.5)

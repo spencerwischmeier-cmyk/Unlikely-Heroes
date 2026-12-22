@@ -77,7 +77,7 @@ static func _meshes(n: Node) -> Array[MeshInstance3D]:
 
 static func _keep(key: String, make: Callable) -> Mesh:
 	if not _kept.has(key):
-		var st := J535._tool(); make.call(st); st.index(); _kept[key] = st.commit()
+		var st := J535._tool(); make.call(st); st.index(); _kept[key] = st.commit(); _kept[key].set_meta("made556", true)      # junk556: the Junkyard's worn finish takes it
 	return _kept[key]
 
 ## A cast foot `w` wide and `t` thick round its middle, with a collar and four bolts.
