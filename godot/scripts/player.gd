@@ -269,6 +269,7 @@ func _ready() -> void:
 	rope.mesh = rm
 	var gm := StandardMaterial3D.new(); gm.albedo_color = Color.BLACK; gm.emission_enabled = true; gm.emission = Color(1, 0.8, 0.35); gm.emission_energy_multiplier = 3
 	rope.material_override = gm
+	preload("res://scripts/level/jet532/jet532.gd").line(rope)   # jet532
 	rope.top_level = true; rope.visible = false
 	add_child(rope)
 	level = get_parent().get_node_or_null("Level") if get_parent() else null
@@ -1480,6 +1481,7 @@ func _build_flames() -> void:
 		for mi in [core, outer]:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			pivot.add_child(mi)
+		preload("res://scripts/level/jet532/jet532.gd").flame(core, outer)   # jet532
 		var p := CPUParticles3D.new()
 		var q := QuadMesh.new(); q.size = Vector2(0.09, 0.09); p.mesh = q; p.material_override = spark_mat
 		p.amount = 28; p.lifetime = 0.32; p.local_coords = false; p.emitting = false
