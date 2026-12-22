@@ -4,6 +4,7 @@ extends Node
 ##       fight, stays out of walls and is kicked by Vesk; gulls keep clear of everything solid and face the wind; what drifts
 ##       drifts downwind; no collider. Also lists every emitter in the level that still pulls sideways off the wind.
 ##   `--air496-cost`: script time a frame in the plaza, on the docks and in the yard.
+##   `--air496-rate`: how often gusts set litter off, how long it lay and how long it moved (a minute in three places).
 ##   `--air496-shots=<prefix>` (xvfb, gl_compatibility, --fixed-fps 30, --draw309-pc): stills.
 const F := preload("res://scripts/level/flake265/flake265.gd")
 var A: Node3D
@@ -37,6 +38,7 @@ func _run() -> void:
 		await _frames(1)
 	if _prefix != "": await _shots()
 	elif OS.get_cmdline_user_args().has("--air496-cost"): await _cost()
+	elif OS.get_cmdline_user_args().has("--air496-rate"): await _rate()
 	else: await _test()
 	get_tree().quit(1 if _fails > 0 else 0)
 
@@ -157,6 +159,28 @@ func _cost() -> void:
 		for i in 900: A.us = 0; await _frames(1); v.append(A.us)
 		v.sort()
 		print("[air496-cost] %s: mean %.0f us, median %d, p99 %d; physics ticks %.0f of it" % [nm, v.reduce(func(a, b): return a + b, 0) / 900.0, v[450], v[891], A.us_tick / 900.0])
+
+func _rate() -> void:
+	for nm in ["plaza", "pier_a", "terrace"]:
+		_hold(_spot(nm)); await _frames(600)
+		var was := {}; var since := {}       # by index in bits
+		var rests: Array = []; var runs: Array = []; var walled := 0; var shown := [0, 0]; var sp0: int = A.stats.spawned; var n0: int = A.stats.launched; var go := 0; var all := 0
+		for f in 3600:
+			await _frames(1)
+			for i in A.bits.size():
+				var b = A.bits[i]
+				if b.st != A.OFF:
+					all += 1; go += int(b.st == A.GO)
+					if get_viewport().get_camera_3d().is_position_in_frustum(b.pos): shown[0] += 1; shown[1] += int(b.st == A.GO and was.get(i, -1) == A.LIE)
+				if b.st == was.get(i, -1): continue
+				if b.st == A.GO and was.get(i, -1) == A.LIE: rests.append(f - since[i]); walled += int(b.wall != Vector2.ZERO)
+				elif was.get(i, -1) == A.GO: runs.append(f - since[i])
+				was[i] = b.st; since[i] = f
+		rests.sort(); runs.sort()
+		print("[air496-rate] %s: set off %d in 60 s (%d seen between frames), %d of them at a wall; moving %d%%; spawned %d; in the picture %.1f a minute per bit" % [nm, A.stats.launched - n0, rests.size(), walled, 100 * go / maxi(all, 1), A.stats.spawned - sp0, 3600.0 * shown[1] / maxi(shown[0], 1)])
+		print("[air496-rate]    lay (frames) %s; moved (frames) %s; lay under 15 frames: %d" % [_tens(rests), _tens(runs), rests.filter(func(x): return x < 15).size()])
+
+func _tens(v: Array) -> Array: return [] if v.is_empty() else [0.1, 0.25, 0.5, 0.75, 0.9].map(func(q): return v[int(q * (v.size() - 1))])
 
 # ------------------------------------------------------------------ stills
 func _save(tag: String) -> void:

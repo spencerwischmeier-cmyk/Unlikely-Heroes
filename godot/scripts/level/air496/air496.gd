@@ -15,6 +15,7 @@ extends Node3D
 ## air497 (`--no-air497` = off): the same picture for about half the script time. What the lens can't see is stepped a few
 ## times a second, what is over 9 m (gulls 45 m) from it every other frame, always by the time that has passed. Lying bits
 ## are looked at less often unless Vesk is within 5 m, and nothing is done for litter where there is none.
+## air498 (`--no-air498` = off): a bit that comes down while the gust still blows goes straight up again.
 ## No colliders, no lights, nothing additive, no signs; grade, tonemap, glow and fog untouched.
 const Device := preload("res://scripts/device.gd")
 const W225 := preload("res://scripts/level/wind225/wind225.gd")
@@ -25,6 +26,7 @@ const F339 := preload("res://scripts/level/fly339/fly339.gd")     # what is real
 const S435 := preload("res://scripts/level/spike435/spike435.gd")
 const REC := preload("res://scripts/level/react496/react496_rec.gd")
 const SOLID := 1
+static var AGAIN := not OS.get_cmdline_user_args().has("--no-air498")
 const NEVER := 1 << 30
 static var LEAN := not OS.get_cmdline_user_args().has("--no-air497")
 
@@ -99,6 +101,7 @@ class Bit:
 	var wall := Vector2.ZERO      # the way out of the wall it is against
 	var was := Vector3.ZERO       # where it was last looked at
 	var at := 0.0                 # when it was last stepped
+	var nook := false             # caught in a corner
 	var every := 1                # stepped every so many frames (air497)
 
 class Gull:
@@ -477,15 +480,18 @@ func _feel(b: Bit) -> void:
 		var lead := way.normalized() * 0.2 + Vector3(b.vel.x, 0, b.vel.y) * (0.1 if b.every < 8 else 0.2)       # as far as it gets before the next look
 		var from := Vector3(b.was.x, b.pos.y, b.was.z) + up
 		var w := _ray(from, from + way + lead) if way + lead != Vector3.ZERO else {}
-		if not w.is_empty():
+		if w.is_empty(): b.nook = false
+		else:
 			var n := Vector2(w.normal.x, w.normal.z)
 			if n.length() < 0.5: n = Vector2(-lead.x, -lead.z)
 			n = n.normalized()
 			if b.wall == Vector2.ZERO: stats.walls += 1
-			elif b.wall.dot(n) < 0.7: b.vel = Vector2.ZERO      # a corner
+			elif b.wall.dot(n) < 0.7: b.vel = Vector2.ZERO; b.nook = true      # a corner
+			else: b.nook = false
 			b.wall = n
 			var d := Vector2(b.pos.x - w.position.x, b.pos.z - w.position.z).dot(n)
-			if d < 0.16: b.pos.x += n.x * (0.16 - d); b.pos.z += n.y * (0.16 - d)
+			if d < 0.16 or (AGAIN and b.every == 8):       # (air498: out of sight it goes right up to the wall it was about to meet)
+				b.pos.x += n.x * (0.16 - d); b.pos.z += n.y * (0.16 - d)
 	var hit := _ray(b.pos + Vector3(0, b.h + 0.4, 0), b.pos + Vector3(0, -0.6, 0))
 	if hit.is_empty():
 		b.st = FALL; b.t = 0.0; b.vh = 0.3; stats.over += 1
@@ -509,7 +515,7 @@ func _spawn(b: Bit, pp: Vector3) -> void:
 	if not clear_at(hit.position + Vector3(0, 0.45, 0), 0.35): return
 	b.at = _t; b.every = 1; _live += 1
 	b.st = LIE; b.gone = false; b.k = 0.0; b.t = 0.0; b.pos = hit.position; b.was = b.pos; b.h = 0.0; b.vh = 0.0; b.vel = Vector2.ZERO
-	b.wall = Vector2.ZERO; b.paper = _rng.randf() < float(hb[2]); b.yaw = _rng.randf() * TAU; b.roll = 0.0; b.need = _rng.randf_range(0.3, 0.8)
+	b.wall = Vector2.ZERO; b.nook = false; b.paper = _rng.randf() < float(hb[2]); b.yaw = _rng.randf() * TAU; b.roll = 0.0; b.need = _rng.randf_range(0.3, 0.8)
 	var i := bits.find(b)
 	_due[i] = 0
 	var set_: Array = PAPER if b.paper else LEAF
@@ -552,8 +558,7 @@ func _litter(pp: Vector3, pv: Vector3) -> void:
 				if not _fight and b.k >= 1.0:
 					var g := gust(b.pos)
 					if g > b.need:
-						b.st = GO; b.t = 0.0; b.gs = g; b.vh = _rng.randf_range(0.6, 1.6); b.h = 0.02
-						b.spin = _rng.randf_range(4.0, 9.0) * (0.6 if b.paper else 1.0); stats.launched += 1
+						b.gs = g; _lift(b)
 				if b.k != was: _draw(i, b)
 				if b.st == LIE:       # lying still: every fourth frame, or less with Vesk well away
 					b.every = 1 if b.k < 1.0 or b.gone else (4 if d2 < 25.0 or not LEAN else 12)
@@ -567,22 +572,27 @@ func _litter(pp: Vector3, pv: Vector3) -> void:
 				want += Vector2(-_wd.y, _wd.x) * side
 				b.vel = b.vel.lerp(want, 1.0 - exp(-(2.2 if b.h > 0.02 else 1.1) * dt))
 				if b.wall != Vector2.ZERO: b.vel -= b.wall * minf(b.vel.dot(b.wall), 0.0)       # along the wall, or it stays there
+				if AGAIN and b.nook and b.every == 8: b.vel = b.vel.limit_length(0.2)      # (air498: a long step would throw it out of its corner)
 				var drop := (3.2 if b.paper else 4.2) * dt
 				b.vh -= drop
 				b.h += (b.vh + (drop * 0.5 if LEAN else 0.0)) * dt       # (the same hop however long the step)
+				var down := false
 				if b.h <= 0.0:
+					var late := clampf(b.h / b.vh, 0.0, dt) if b.vh < 0.0 else 0.0      # it touched down this long ago
 					b.h = 0.0
 					var sp := b.vel.length()
 					if sp > 0.9: b.vh = _rng.randf_range(0.5, 1.0) + sp * _rng.randf_range(0.1, 0.35); stats.hops += 1
 					else: b.vh = 0.0
 					b.spin = _rng.randf_range(3.0, 7.0) * minf(sp, 2.0) * 0.6
 					if sp < 0.35:
-						b.st = LIE; b.t = 0.0; b.need = _rng.randf_range(0.35, 0.8)
+						b.st = LIE; b.t = 0.0; b.need = _rng.randf_range(0.35, 0.8); down = true
+						if LEAN and AGAIN and not _fight and not b.gone and g > b.need:      # air498: the gust takes it straight up again, as it does
+							_lift(b); b.h = maxf(0.02, b.vh * late)                          # a frame later when every frame is stepped (flutter at a wall)
 				b.roll = (b.roll + b.spin * dt) if b.h > 0.0 else lerp_angle(b.roll, 0.0, 1.0 - exp(-8.0 * dt))
 				if b.st == LIE: b.roll = 0.0
 				b.yaw += side * dt * 1.5
 				b.pos.x += b.vel.x * dt; b.pos.z += b.vel.y * dt
-				if LEAN and (b.every == 8 or b.st == LIE): _feel(b)      # and where it comes to rest, so none is left in a wall
+				if LEAN and (b.every == 8 or down): _feel(b)      # and where it comes to rest, so none is left in a wall
 			FALL:
 				b.vh = maxf(b.vh - 2.0 * dt, -1.6); b.h += b.vh * dt
 				b.vel = b.vel.lerp(_wd * 2.2, dt); b.roll += 4.0 * dt; b.yaw += sin(_t * 2.0 + i) * dt * 2.0
@@ -591,6 +601,11 @@ func _litter(pp: Vector3, pv: Vector3) -> void:
 		b.every = _pace(b.pos, 9.0) if LEAN and d2 > 9.0 else 1
 		_due[i] = _turn + b.every
 		_draw(i, b)
+
+## a gust sets it off
+func _lift(b: Bit) -> void:
+	b.st = GO; b.t = 0.0; b.vh = _rng.randf_range(0.6, 1.6); b.h = 0.02
+	b.spin = _rng.randf_range(4.0, 9.0) * (0.6 if b.paper else 1.0); stats.launched += 1
 
 func _draw(i: int, b: Bit) -> void:
 	var m: MultiMesh = _mm[int(b.paper)]
