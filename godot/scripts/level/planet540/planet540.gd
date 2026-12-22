@@ -84,6 +84,9 @@ vec3 p540_moon(vec2 uv, vec3 q, vec3 s, vec3 ca, vec3 cb, out float lit) {
 		tip += v / max(rad, 0.001) * (1.0 - smoothstep(0.75, 1.15, d)) * smoothstep(0.1, 0.8, d) * (o == 0 ? 0.55 : 0.4);
 		c *= 1.0 + 0.14 * smoothstep(0.8, 1.0, d) * (1.0 - smoothstep(1.0, 1.5, d)) * step(0.01, rad);
 	}
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+	c = pow(c, vec3(2.0)) * 0.8;      // the PC renderer reads these numbers as light: as pale as the sky round it otherwise
+#endif
 	lit = smoothstep(-0.1, 0.5, dot(normalize(q - vec3(tip, 0.0)), s));
 	return c;
 }
