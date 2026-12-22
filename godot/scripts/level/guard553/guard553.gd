@@ -31,7 +31,7 @@ static func post(mi: MeshInstance3D, foot := true) -> void:
 		if foot:
 			_cyl(st, 0.05, 0.075, 0.07, Vector3(0, -0.44, 0), 14); _cyl(st, 0.1, 0.105, 0.03, Vector3(0, -0.485, 0), 16)
 			for i in 4: _cyl(st, 0.013, 0.013, 0.014, Vector3(sin((i + 0.5) * PI / 2) * 0.082, -0.465, cos((i + 0.5) * PI / 2) * 0.082), 6)
-		_kept[key] = st.commit()
+		_kept[key] = st.commit(); _kept[key].set_meta("made556", true)
 	mi.mesh = _kept[key]
 
 ## Along Z, `len` long.
@@ -43,7 +43,7 @@ static func _line(len: float, glow: bool, knee: bool) -> Mesh:
 		else:
 			_rod(st, 0.05, len, 0.0, 16, true)
 			if knee: _rod(st, 0.02, len, KNEE, 10, false)
-		_kept[key] = st.commit()
+		_kept[key] = st.commit(); _kept[key].set_meta("made556", true)
 	return _kept[key]
 
 static func _rod(st: SurfaceTool, r: float, len: float, y: float, sides: int, domed: bool) -> void:
