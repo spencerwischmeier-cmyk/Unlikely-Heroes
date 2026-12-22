@@ -451,7 +451,7 @@ func _litter_rays(pp: Vector3) -> void:
 	var k := _f / 2 if LEAN else _f       # (120 ticks a second; air497 comes here every other one)
 	for i in range(k % 5, bits.size(), 5):       # the ones on the move are looked at 24 times a second (air497: 12)
 		var m: Bit = bits[i]
-		if m.st == GO and (m.every < 8 or (k / 5) % 3 == 0): _feel(m)      # (out of sight: 4 times)
+		if m.st == GO and m.every < 8: _feel(m)      # (out of sight: with each step, in _litter)
 	if _f % 30 == 0:
 		_hub = -1
 		for i in _hubs.size():
@@ -474,7 +474,7 @@ func _feel(b: Bit) -> void:
 			var o := Vector3(b.wall.x, 0, b.wall.y)
 			if _ray(b.pos + up + o * 0.05, b.pos + up - o * 0.5).is_empty(): b.wall = Vector2.ZERO
 		var way := Vector3(b.pos.x - b.was.x, 0, b.pos.z - b.was.z)
-		var lead := way.normalized() * 0.2 + Vector3(b.vel.x, 0, b.vel.y) * 0.1
+		var lead := way.normalized() * 0.2 + Vector3(b.vel.x, 0, b.vel.y) * (0.1 if b.every < 8 else 0.2)       # as far as it gets before the next look
 		var from := Vector3(b.was.x, b.pos.y, b.was.z) + up
 		var w := _ray(from, from + way + lead) if way + lead != Vector3.ZERO else {}
 		if not w.is_empty():
@@ -567,8 +567,9 @@ func _litter(pp: Vector3, pv: Vector3) -> void:
 				want += Vector2(-_wd.y, _wd.x) * side
 				b.vel = b.vel.lerp(want, 1.0 - exp(-(2.2 if b.h > 0.02 else 1.1) * dt))
 				if b.wall != Vector2.ZERO: b.vel -= b.wall * minf(b.vel.dot(b.wall), 0.0)       # along the wall, or it stays there
-				b.vh -= (3.2 if b.paper else 4.2) * dt
-				b.h += b.vh * dt
+				var drop := (3.2 if b.paper else 4.2) * dt
+				b.vh -= drop
+				b.h += (b.vh + (drop * 0.5 if LEAN else 0.0)) * dt       # (the same hop however long the step)
 				if b.h <= 0.0:
 					b.h = 0.0
 					var sp := b.vel.length()
@@ -581,6 +582,7 @@ func _litter(pp: Vector3, pv: Vector3) -> void:
 				if b.st == LIE: b.roll = 0.0
 				b.yaw += side * dt * 1.5
 				b.pos.x += b.vel.x * dt; b.pos.z += b.vel.y * dt
+				if LEAN and (b.every == 8 or b.st == LIE): _feel(b)      # and where it comes to rest, so none is left in a wall
 			FALL:
 				b.vh = maxf(b.vh - 2.0 * dt, -1.6); b.h += b.vh * dt
 				b.vel = b.vel.lerp(_wd * 2.2, dt); b.roll += 4.0 * dt; b.yaw += sin(_t * 2.0 + i) * dt * 2.0

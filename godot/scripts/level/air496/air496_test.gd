@@ -67,9 +67,12 @@ func _test() -> void:
 	for nm in ["plaza", "pier_a", "terrace"]:
 		_hold(_spot(nm)); await _frames(40)
 		var go := 0; var lie := 0; var down := 0.0; var bad := 0; var high := 0.0; var n0: int = A.stats.launched; var inside := 0
+		var seen := [0, 0, 0]      # of those in the picture: looks, moving, inside something
 		for i in 900:
 			await _frames(1)
 			for b in _live():
+				var shown: bool = get_viewport().get_camera_3d().is_position_in_frustum(b.pos)
+				if shown: seen[0] += 1; seen[1] += int(b.st == A.GO)
 				high = maxf(high, b.h if b.st == A.GO else 0.0)
 				if b.st == A.GO: go += 1; down += b.vel.dot(wd)
 				elif b.st == A.LIE:
@@ -77,8 +80,9 @@ func _test() -> void:
 					if i % 60 == 0:
 						var h: Dictionary = A._ray(b.pos + Vector3(0, 0.3, 0), b.pos + Vector3(0, -0.3, 0))
 						if h.is_empty() or absf(h.position.y - b.pos.y) > 0.05: bad += 1
-				if i % 60 == 0 and not b.gone and not _free(b.pos + Vector3(0, b.h + 0.09, 0), 0.04): inside += 1
+				if i % 60 == 0 and not b.gone and not _free(b.pos + Vector3(0, b.h + 0.09, 0), 0.04): inside += 1; seen[2] += int(shown)
 		print("[air496-test] %s: live %d, moving %d%% of the time, mean downwind speed %.2f, highest hop %.2f, set off %d; %s" % [nm, _live().size(), 100 * go / maxi(go + lie, 1), down / maxf(go, 1), high, A.stats.launched - n0, A.stats])
+		print("[air496-test] %s, in the picture: moving %d%% of the time, %d inside something" % [nm, 100 * seen[1] / maxi(seen[0], 1), seen[2]])
 		_check(nm + ": there is litter", _live().size() >= 6)
 		_check(nm + ": it lies on the floor (%d off it)" % bad, bad == 0)
 		_check(nm + ": (nearly) none inside something: %d of %d looks" % [inside, _live().size() * 15], inside <= 5)      # one caught in something shrinks away within half a second
