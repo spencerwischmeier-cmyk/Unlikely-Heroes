@@ -304,7 +304,8 @@ func _b_sweep(g: Dictionary, d: Dictionary) -> void:
 	var piv := Node3D.new(); w.node.add_child(piv); piv.position = Vector3(0, 0.85, 0.5)
 	var br := Props.broom(); piv.add_child(br); br.rotation.x = -0.55
 	br.position = Vector3(0, 0, 0)
-	_clip(w, "idle")
+	preload("res://scripts/level/g652/g652.gd").broom(w, piv, br)      # g652: on the floor, in both hands
+	_clip(w, "carry" if w.node.has_meta("g652") else "idle")
 	g.p.who = w; g.p.piv = piv; g.p.x = 0.0; g.p.dir = 1.0
 
 func _t_sweep(p: Dictionary, dt: float) -> void:
@@ -389,6 +390,7 @@ func _b_fisher(g: Dictionary, d: Dictionary) -> void:
 	var rod := Props.rod(); piv.add_child(rod)
 	rod.rotation.x = 0.0; rod.position = Vector3.ZERO
 	piv.rotation.x = -0.55
+	preload("res://scripts/level/g652/g652.gd").rod(f, piv)      # g652: in both hands
 	var tip := Node3D.new(); piv.add_child(tip); tip.position = Vector3(0, 0, 2.0)
 	var ln := Props.line(); tip.add_child(ln)
 	var bk := Props.bucket(); g.root.add_child(bk); bk.position = Vector3(-0.75, 0, 0.1)
