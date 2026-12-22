@@ -59,6 +59,7 @@ func add_cluster(c: Vector3, r: float, its: Array) -> void:
 
 func _ready() -> void:
 	_phone = Device.phone()
+	preload("res://scripts/level/o633/o633.gd").add_react(self)      # o633: life497 / life498 ask for the react systems
 
 # ---------------------------------------------------------------- placement (spread over physics frames)
 func _physics_process(_dt: float) -> void:
