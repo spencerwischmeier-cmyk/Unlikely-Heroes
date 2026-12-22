@@ -19,6 +19,7 @@ extends Node
 ##            counts as blocked. The map itself is not used there (see cover()).
 ## Thin long things (cables, bunting, strings, wires, ropes, flags) and see-through things are left out of the map.
 ## Speed, damage, counts and the shot timing are unchanged. PC only (Device.lite() leaves it out). `--no-fly339` off.
+const P496 := preload("res://scripts/level/perf496/perf496.gd")
 const VOX := 0.75
 const FLOOR_UP := 1.2        # m over a piece's lowest point before its cells count (floors, kerbs, low clutter out)
 const R := 0.45              # the hornet's body, as clip231's skip rules and ai212's 0.55 ball are a little generous
@@ -56,9 +57,14 @@ func _ready() -> void:
 		get_tree().root.tree_exiting.connect(func(): print("[fly339] fix: %s" % str(stats)))
 
 func _exit_tree() -> void:
+	if _task != -1: _job.stop = true; WorkerThreadPool.wait_for_task_completion(_task); _task = -1
 	if me == self: me = null
 
 func _process(_dt: float) -> void:
+	if not P496.LOG: _build(); return
+	var t0 := Time.get_ticks_usec(); _build(); P496.spent("fly339 build", t0)
+
+func _build() -> void:
 	if built: set_process(false); return
 	if not _started:
 		var b = Game.main.get_node_or_null("ZzzBatcher") if Game.main else null
@@ -82,6 +88,8 @@ func _process(_dt: float) -> void:
 		var pp: Vector3 = Game.player.global_position if Game.player else Vector3.ZERO
 		todo.sort_custom(func(x, y): return (x[1] as Transform3D).origin.distance_squared_to(pp) > (y[1] as Transform3D).origin.distance_squared_to(pp))
 		return
+	if P496.THREAD:   # perf496: the triangles are marked on a worker thread
+		if not _mark496(until): return
 	if P420.ON:   # perf420: a big piece's triangles go over several frames, so the slice holds
 		while (not todo.is_empty() or not _cur.is_empty()) and Time.get_ticks_usec() < until:
 			if _cur.is_empty():
@@ -96,9 +104,10 @@ func _process(_dt: float) -> void:
 		if stats.get("near_ms", 0) == 0 and todo.size() < _n_todo * 0.8: stats.near_ms = Time.get_ticks_msec() - _t0   # the nearest fifth
 	if todo.is_empty():
 		built = true
+		if P496.CHECK: P496.check("fly339 map (%d columns)" % cols.size(), cols == _cols_old)
 		stats.cells = cols.size(); stats.build_ms = Time.get_ticks_msec() - _t0
 		if _chk: print("[perf420-check] fly339 triangles %d, differing %d" % [chk.tris, chk.diff])
-		if S438.CHECK:   # the finished map, to compare between a --no-spike438 run and a spike438 run
+		if S438.CHECK or P496.CHECK:   # the finished map, to compare between a --no-spike438 run and a spike438 run
 			var ks := cols.keys(); ks.sort()
 			var h := 0
 			for k in ks: h = hash([h, k, cols[k]])
@@ -166,6 +175,16 @@ func _mark(mesh: Mesh, xf: Transform3D, ab: AABB) -> void:
 ## perf420: _mark in two parts. _mark_begin does the piece's floor ray and small boxes at once; a meshed piece's
 ## triangles (in world space) are left in _cur = [mesh, xf, triangles, next index, lo] for _mark_more, which stops when the
 ## slice is spent.
+## where a piece's cells start: FLOOR_UP over the ground under it (see _mark)
+func _lo(gab: AABB) -> float:
+	var lo := gab.position.y + FLOOR_UP
+	if maxf(gab.size.x, gab.size.z) >= 8.0: return preload("res://scripts/level/fix354/fix354.gd").floating_lo(self, gab, lo)
+	_q.from = gab.get_center() + Vector3(0, gab.size.y * 0.5 + 0.1, 0); _q.to = gab.get_center() - Vector3(0, 30, 0)
+	_q.collision_mask = 1; _q.exclude = []; _q.collide_with_areas = false
+	var hit := get_viewport().world_3d.direct_space_state.intersect_ray(_q)
+	var gy: float = float(hit.position.y) if not hit.is_empty() and float(hit.position.y) < gab.position.y + 0.3 else gab.position.y
+	return minf(lo, gy + FLOOR_UP)
+
 func _mark_begin(mesh: Mesh, xf: Transform3D, ab: AABB) -> void:
 	var gab := xf * ab
 	var lo := gab.position.y + FLOOR_UP
@@ -209,6 +228,118 @@ func _mark_more(until: int) -> void:
 	_refs[mesh] = int(_refs.get(mesh, 1)) - 1
 	if _refs[mesh] <= 0: _faces.erase(mesh); _refs.erase(mesh)
 
+## perf496: the same pieces in the same nearest-first order, but only what needs the engine is done here (the floor ray, a
+## mesh's arrays, once per mesh): the triangles of up to JOB_TRIS at a time are marked on a worker thread into a map of the
+## job's own, which is then ORed into `cols`. Setting bits has no order, so the finished map is the same.
+const JOB_TRIS := 4000
+class Job extends RefCounted:
+	var items: Array = []      # [box, lo] or [mesh id, its surfaces the first time (or null), transform, lo, last piece of it]
+	var faces := {}            # mesh id -> its triangles: passed on from job to job, only the running one touches it
+	var out := {}
+	var stop := false
+var _task := -1
+var _job: Job = null
+var _next: Array = []
+var _next_tris := 0
+var _tri_n := {}             # mesh id -> triangles, once its arrays were sent
+var _w_faces := {}
+var _mk: Array = []           # keys of the finished job still to be ORed in
+var _mi := 0
+
+## true when everything is in the map
+func _mark496(until: int) -> bool:
+	while true:
+		while _mi < _mk.size():
+			var k: Vector2i = _mk[_mi]
+			cols[k] = int(cols.get(k, 0)) | int(_job.out[k])
+			_mi += 1
+			if _mi % 64 == 0 and Time.get_ticks_usec() >= until: return false
+		if _task != -1 and WorkerThreadPool.is_task_completed(_task):
+			WorkerThreadPool.wait_for_task_completion(_task); _task = -1
+			_mk = _job.out.keys(); _mi = 0
+			continue
+		while not todo.is_empty() and _next_tris < JOB_TRIS:
+			_prep496(todo.pop_back())
+			if stats.get("near_ms", 0) == 0 and todo.size() < _n_todo * 0.8: stats.near_ms = Time.get_ticks_msec() - _t0
+			if Time.get_ticks_usec() >= until: break
+		if _task == -1:
+			if _next.is_empty(): _mk = []; _w_faces = {}; _job = null; return true
+			_job = Job.new(); _job.items = _next; _job.faces = _w_faces
+			_next = []; _next_tris = 0; _mk = []; _mi = 0
+			_task = WorkerThreadPool.add_task(_run496.bind(_job), false, "fly339 map")
+		return false
+	return false
+
+func _prep496(it: Array) -> void:
+	var mesh: Mesh = it[0]; var xf: Transform3D = it[1]; var ab: AABB = it[2]
+	if P496.CHECK: _old496(mesh, xf, ab)
+	var gab := xf * ab
+	var lo := _lo(gab)
+	stats.pieces += 1
+	if ab.size.x <= VOX * 2.0 and ab.size.y <= VOX * 3.0 and ab.size.z <= VOX * 2.0:
+		_next.append([gab, lo]); _next_tris += 20; return
+	var id := mesh.get_instance_id()
+	var raw: Variant = null
+	if not _tri_n.has(id):
+		raw = _raw496(mesh); var n := 0
+		for s in raw: n += (s[1] if s[1] != null else s[0]).size() / 3
+		_tri_n[id] = n
+	_refs[mesh] = int(_refs.get(mesh, 1)) - 1
+	var last: bool = _refs[mesh] <= 0
+	if last: _refs.erase(mesh); _next_tris += int(_tri_n[id]); _tri_n.erase(id)
+	else: _next_tris += int(_tri_n[id])
+	_next.append([id, raw, xf, lo, last])
+
+## `--perf496-check`: the piece marked the old way as well, into a map of its own, compared at the end
+var _cols_old := {}
+func _old496(mesh: Mesh, xf: Transform3D, ab: AABB) -> void:
+	var keep := cols
+	cols = _cols_old; stats.pieces -= 1
+	_refs[mesh] = int(_refs.get(mesh, 0)) + 1      # (_mark takes it off again, or not for a small piece)
+	var had := int(_refs[mesh])
+	_mark(mesh, xf, ab)
+	if int(_refs.get(mesh, 0)) == had: _refs[mesh] = had - 1
+	_cols_old = cols; cols = keep
+
+## the surfaces mem319.faces() reads: [vertices, indices or null] each
+static func _raw496(mesh: Mesh) -> Array:
+	var r: Array = []
+	if mesh is PointMesh: return r
+	for s in mesh.get_surface_count():
+		if mesh is ArrayMesh and (mesh as ArrayMesh).surface_get_primitive_type(s) != Mesh.PRIMITIVE_TRIANGLES: continue
+		var a := mesh.surface_get_arrays(s)
+		if a.is_empty(): continue
+		var idx = a[Mesh.ARRAY_INDEX]
+		r.append([a[Mesh.ARRAY_VERTEX], idx if idx is PackedInt32Array and (idx as PackedInt32Array).size() > 0 else null])
+	return r
+
+## on the worker: packed arrays and numbers only, no nodes, no meshes
+static func _run496(job: Job) -> void:
+	for it: Array in job.items:
+		if job.stop: return
+		if it[0] is AABB: _box_into(job.out, it[0], it[1]); continue
+		if it[1] != null: job.faces[it[0]] = _faces496(it[1])
+		var wt: PackedVector3Array = (it[2] as Transform3D) * (job.faces[it[0]] as PackedVector3Array)
+		var lo: float = it[3]
+		for i in range(0, wt.size() - 2, 3): _tri_into(job.out, wt[i], wt[i + 1], wt[i + 2], lo)
+		if it[4]: job.faces.erase(it[0])
+
+static func _faces496(raw: Array) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for s in raw:
+		var v: PackedVector3Array = s[0]
+		var base := out.size()
+		if s[1] != null:
+			var ix: PackedInt32Array = s[1]
+			var n := ix.size() - ix.size() % 3
+			out.resize(base + n)
+			for i in n: out[base + i] = v[ix[i]].snappedf(0.0001)
+		else:
+			var n := v.size() - v.size() % 3
+			out.resize(base + n)
+			for i in n: out[base + i] = v[i].snappedf(0.0001)
+	return out
+
 ## `--perf420-check`: every triangle marked both ways (_tri420 and the old _tri on the untransformed triangle) into
 ## maps of its own, compared, then the new one's cells kept. Prints the count at the end of the build.
 var _chk := OS.get_cmdline_user_args().has("--perf420-check")
@@ -226,6 +357,9 @@ func _check(i: int, lo: float) -> void:
 ## perf420: _tri with _key / _put inlined, and a sample in the same cell as the one before it not written again
 ## (the same points, in the same order, by the same sums; setting a bit twice changes nothing)
 func _tri420(a: Vector3, b: Vector3, c: Vector3, lo: float) -> void:
+	_tri_into(cols, a, b, c, lo)
+
+static func _tri_into(cols: Dictionary, a: Vector3, b: Vector3, c: Vector3, lo: float) -> void:
 	if a.y < lo and b.y < lo and c.y < lo: return
 	var l := maxf(a.distance_to(b), maxf(b.distance_to(c), c.distance_to(a)))
 	var n := clampi(ceili(l / (VOX * 0.5)), 1, 40)
@@ -330,7 +464,7 @@ func _skip(g: GeometryInstance3D, mesh: Mesh) -> bool:
 		if m is BaseMaterial3D and (m as BaseMaterial3D).transparency != BaseMaterial3D.TRANSPARENCY_DISABLED: return true
 	return false
 
-func _key(p: Vector3) -> Vector3i:
+static func _key(p: Vector3) -> Vector3i:
 	return Vector3i(floori(p.x / VOX), floori(p.y / VOX), floori(p.z / VOX))
 
 func _put(k: Vector3i) -> void:
@@ -356,7 +490,12 @@ func _box(b: AABB, lo: float) -> void:
 		_box_cols(a, e); return
 	_box_cells(a, e)
 
-func _box_cols(a: Vector3i, e: Vector3i) -> void:
+static func _box_into(out: Dictionary, b: AABB, lo: float) -> void:
+	_cols_into(out, _key(Vector3(b.position.x, maxf(b.position.y, lo), b.position.z)), _key(b.end))
+
+func _box_cols(a: Vector3i, e: Vector3i) -> void: _cols_into(cols, a, e)
+
+static func _cols_into(cols: Dictionary, a: Vector3i, e: Vector3i) -> void:
 	var mask := 0
 	for y in range(a.y, e.y + 1):
 		var bit := y + YOFF

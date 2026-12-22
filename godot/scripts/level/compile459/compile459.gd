@@ -48,7 +48,11 @@ static var _pin_paths: PackedStringArray = []
 static func play_scripts() -> PackedStringArray:
 	var out := PackedStringArray()
 	var args := OS.get_cmdline_user_args()
-	for e in [["env361", "e361"], ["env396", "e396"], ["env402", "e402"]]:      # (load(): all three are compiled by the title)
+	var envs := [["env361", "e361"], ["env396", "e396"], ["env402", "e402"]]
+	if not args.has("--no-load496"):     # load496 (2026-12-22): the later dressing layers too, and the light survey lights226 runs ~40 s into play
+		envs.append_array([["env422", "e422"], ["env451", "e451"], ["env477", "e477"]])
+		if not args.has("--no-lights226"): out.append("res://scripts/level/lights226/lights226_probe.gd")
+	for e in envs:      # (load(): all of them are compiled by the title)
 		var E: Script = load("res://scripts/level/%s/%s.gd" % [e[0], e[0]])
 		if not E.on(): continue
 		for a in E.AREAS:
@@ -136,15 +140,9 @@ static func _check_pins() -> void:
 		check("play script cached", ResourceLoader.has_cached(_pin_paths[i]) and load(_pin_paths[i]) == s and s.can_instantiate(), _pin_paths[i])
 	check("no request left", _req.is_empty(), str(_req))
 
-static func _scan_all(dir: String) -> void:
-	for d in DirAccess.get_directories_at(dir): _scan_all(dir.path_join(d))
-	for f in DirAccess.get_files_at(dir):
-		f = f.trim_suffix(".remap")
-		if f.get_extension() == "gd": _all.append(dir.path_join(f))
-
 ## first frame (the title, or play with --no-title): note what is compiled, then look every frame for new ones
 static func _poll(tree: SceneTree) -> void:
-	_scan_all("res://scripts")
+	_all = preload("res://scripts/level/phone495/res_dir.gd").walk("res://scripts", ["gd"])
 	for p in _all: if ResourceLoader.has_cached(p): _was[p] = true
 	_t_title = Time.get_ticks_msec()
 	print("[compile459] %d of %d scripts compiled at the first frame" % [_was.size(), _all.size()])
