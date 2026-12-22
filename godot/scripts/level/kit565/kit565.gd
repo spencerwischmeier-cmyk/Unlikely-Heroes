@@ -1,7 +1,7 @@
 extends RefCounted
 ## kit565 (PC only, `--no-kit565` leaves it out): the props of the later env kits (env396, env402, env422), hooked where
 ## wall564 is: env361_kit's batch swaps the stretched box, rod or ball for a unit shape by the piece's name.
-##  - far rooftop districts: houses get windows, a door side, a plinth, tiled roofs with a ridge and eaves; water tanks
+##  - far rooftop districts: houses get corner stones, a plinth and cornice, tiled roofs with a ridge and eaves; water tanks
 ##    get staves, hoops and four legs; chimneys a cap and pots; trees a lumpy crown.
 ##  - up close: planked street crates, ribbed bins with domed lids, the press's control box and gauge, the warning
 ##    lamp's ribbed glass, woven hanging baskets, the standpipe's spoked valve wheel.
@@ -17,12 +17,12 @@ static var _kept := {}
 static func shape(key: String, mesh: Mesh) -> Mesh:
 	if not ON: return mesh
 	match key:
-		"h_body": return _unit(key, _house, Vector3(7, 6.5, 5.8))
+		"h_trim": return _unit(key, _trim, Vector3(7, 6.5, 5.8))
+		"h_pots": return _unit(key, _pots, Vector3(0.7, 1, 0.7))
 		"h_roof": return _unit(key, _roof, Vector3(7, 2.6, 6))
 		"h_tank": return _unit(key, _tank, Vector3(1.6, 1.8, 1.6))
 		"h_tank_cap": return _unit(key, _tank_cap, Vector3(1.7, 0.6, 1.7))
 		"h_tank_legs": return _unit(key, _tank_legs, Vector3(1.2, 1.1, 1.2))
-		"h_chim": return _unit(key, _chimney, Vector3(0.7, 3.6, 0.7))
 		"t_crown": return _unit(key, _crown, Vector3.ONE)
 		"crate": return _unit(key, _crate, Vector3.ONE * 0.6)
 		"bin": return _unit(key, _bin, Vector3(0.6, 0.82, 0.6))
@@ -54,29 +54,20 @@ static func _part(make: Callable) -> Mesh:
 	var st := J535._tool(); make.call(st); return st.commit()
 
 const W := Color.WHITE
-const GLASS := Color(0.34, 0.42, 0.5)
 const DARK := Color(0.55, 0.5, 0.48)
 
 # ---------------------------------------------------------------- the far roofs
-static func _house() -> Array:
-	var wall := _part(func(st: SurfaceTool):
-		_plain(st, Vector3(7, 6.5, 5.8), Vector3.ZERO))
-	var trim := _part(func(st: SurfaceTool):
-		_plain(st, Vector3(7.24, 0.5, 6.04), Vector3(0, -3.0, 0))
-		for s in [-1.0, 1.0]:
-			for f in 2:
-				for x: float in [-2.1, 0.0, 2.1]:
-					var y := -1.75 + f * 3.75
-					_plain(st, Vector3(1.4, 0.2, 0.3), Vector3(x, y - 0.95, 2.95 * s))
-					_plain(st, Vector3(1.4, 0.16, 0.2), Vector3(x, y + 0.88, 2.95 * s))
-			for f in 2: _plain(st, Vector3(0.3, 0.2, 1.4), Vector3(3.55 * s, -2.7 + f * 3.75, 0.9)))
-	var glass := _part(func(st: SurfaceTool):
-		for s in [-1.0, 1.0]:
-			for f in 2:
-				for x: float in [-2.1, 0.0, 2.1]: _plain(st, Vector3(1.1, 1.6, 0.06), Vector3(x, -1.75 + f * 3.75, 2.92 * s))
-				_plain(st, Vector3(0.06, 1.6, 1.1), Vector3(3.52 * s, -1.75 + f * 3.75, 0.9))
-			_plain(st, Vector3(0.06, 2.2, 1.2), Vector3(3.52 * s, -1.6, -1.5)))
-	return [[wall, W], [trim, Color(1.06, 1.05, 1.03)], [glass, GLASS]]
+## The wall box and the chimney box stay as they are: atmos496 finds the houses (its windows and balconies) and atmos495
+## the chimneys (its smoke) by those plain boxes. Their trim is a piece of its own, added by env402's house().
+static func trim(B, bs: Basis, p: Vector3, size: Vector3, m: Material, box: Mesh) -> void:
+	if ON: B.add("h_trim", box, m, Transform3D(bs.scaled_local(size), p + Vector3.UP * size.y * 0.5))
+static func pots(B, bs: Basis, top: Vector3, m: Material, box: Mesh) -> void:
+	if ON: B.add("h_pots", box, m, Transform3D(bs.scaled_local(Vector3(0.7, 1, 0.7)), top))
+static func _trim() -> Array:
+	return [[_part(func(st: SurfaceTool):
+		_plain(st, Vector3(7.2, 0.45, 6.0), Vector3(0, -3.03, 0))
+		_plain(st, Vector3(7.2, 0.3, 6.0), Vector3(0, 3.05, 0))
+		for sx in [-1.0, 1.0]: for sz in [-1.0, 1.0]: _plain(st, Vector3(0.5, 6.4, 0.5), Vector3(3.3 * sx, 0, 2.7 * sz))), W]]
 
 ## Ridge along Z at the top, as the prism had it: five courses of tiles a side, gable boards, a ridge cap.
 static func _roof() -> Array:
@@ -120,13 +111,10 @@ static func _tank_legs() -> Array:
 			J535._rod(st, Vector3(0.5 * s, -0.5, -0.5), Vector3(0.5 * s, 0.5, 0.5), 0.05); J535._rod(st, Vector3(-0.5, -0.5, 0.5 * s), Vector3(0.5, 0.5, 0.5 * s), 0.05)
 		_plain(st, Vector3(1.3, 0.1, 1.3), Vector3(0, 0.5, 0))), W]]
 
-static func _chimney() -> Array:
-	var stack := _part(func(st: SurfaceTool):
-		_plain(st, Vector3(0.7, 3.3, 0.7), Vector3(0, -0.15, 0))
-		_plain(st, Vector3(0.9, 0.2, 0.9), Vector3(0, 1.45, 0)))
-	var pots := _part(func(st: SurfaceTool):
-		for s in [-1.0, 1.0]: J535._put(st, K511.tube(0.12, 0.15, 0.4), Vector3(0.18 * s, 1.72, 0)))
-	return [[stack, W], [pots, Color(0.8, 0.7, 0.66)]]
+static func _pots() -> Array:
+	return [[_part(func(st: SurfaceTool): _plain(st, Vector3(0.9, 0.2, 0.9), Vector3(0, -0.1, 0))), W],
+		[_part(func(st: SurfaceTool):
+			for s in [-1.0, 1.0]: J535._put(st, K511.tube(0.12, 0.15, 0.4), Vector3(0.18 * s, 0.17, 0))), Color(0.8, 0.7, 0.66)]]
 
 static func _crown() -> Array:
 	var out := []
