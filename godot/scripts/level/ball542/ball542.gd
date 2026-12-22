@@ -68,7 +68,7 @@ static func _fin(st: SurfaceTool, cream: Color) -> void:
 			for ring in 4:
 				var t0 := ring / 4.0; var t1 := (ring + 1) / 4.0
 				var q := [[a, t0], [b, t0], [b, t1], [a, t1]]
-				for k in ([0, 1, 2, 0, 2, 3] if s < 0.0 else [0, 2, 1, 0, 3, 2]):
+				for k in ([0, 1, 2, 0, 2, 3] if s > 0.0 else [0, 2, 1, 0, 3, 2]):
 					var t: float = q[k][1]; var e: Vector2 = (q[k][0] as Vector2).lerp(mid, t); var out := (q[k][0] as Vector2) - mid
 					var nn := Vector3(out.x * (1.0 - t) * 0.5, out.y * (1.0 - t) * 0.5, s * (0.35 + t)).normalized()
 					st.set_color(cream.darkened(0.16 if ring == 0 else 0.0)); st.set_normal(nn); st.set_uv(e)

@@ -105,7 +105,7 @@ static func _canopy(st: SurfaceTool) -> void:
 		for j in 64:
 			var q: Array = []
 			for k in [[i, j], [i, j + 1], [i + 1, j + 1], [i + 1, j]]: q.append(Vector2(k[0] / 8.0, TAU * k[1] / 64.0))
-			for k in [0, 2, 1, 0, 3, 2]:
+			for k in [0, 1, 2, 0, 2, 3]:
 				var v: float = q[k].x; var a: float = q[k].y
 				var n := (_cloth(v, a + 0.02) - _cloth(v, a - 0.02)).cross(_cloth(minf(v + 0.02, 1.0), a) - _cloth(maxf(v - 0.02, 0.0), a)).normalized()
 				st.set_normal(n if n.y > 0.0 else -n); st.set_uv(Vector2(a, v)); st.add_vertex(_cloth(v, a))
@@ -119,4 +119,4 @@ static func _valance(st: SurfaceTool) -> void:
 		for k in [[0, j], [0, j + 1], [1, j + 1], [1, j]]:
 			var a: float = TAU * k[1] / 128.0; var p := _cloth(1.0, a) + Vector3(0, 0.23, 0)
 			q.append([p + Vector3(sin(a), 0, cos(a)) * (0.004 + 0.012 * k[0]) - Vector3(0, k[0] * (0.07 + 0.045 * absf(sin(a * 8.0))), 0), Vector3(sin(a), 0.1, cos(a)).normalized()])
-		for k in [0, 2, 1, 0, 3, 2]: st.set_normal(q[k][1]); st.set_uv(Vector2(j / 8.0, 0)); st.add_vertex(q[k][0])
+		for k in [0, 1, 2, 0, 2, 3]: st.set_normal(q[k][1]); st.set_uv(Vector2(j / 8.0, 0)); st.add_vertex(q[k][0])
