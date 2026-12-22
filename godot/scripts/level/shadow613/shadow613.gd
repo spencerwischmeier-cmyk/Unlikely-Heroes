@@ -6,11 +6,16 @@ extends Node
 ## by one shadows-only MultiMesh per square of CELL m instead, so squares outside a cascade are skipped and far ones use the
 ## prop's simpler far versions (lod511's rule: an error under the player's detail setting). The square around the lens still casts
 ## in full. The patches come and go together, exactly where the batch did (zone585's stand-in).
+## Only long, heavy batches are split (o635, counted at nine spots: 16 m squares, or splitting the short lantern, iron and parapet
+## post rows, saved under a quarter for four or five times the draws). A short batch gets one caster, and only if its own has no
+## far versions to use.
 ## Pieces stay put; a piece the camera hides for a moment (cam254) keeps its shadow on the floor.
 const D498 := preload("res://scripts/level/draw498/draw498.gd")
 const D506 := preload("res://scripts/level/draw506/draw506.gd")
 const L572 := preload("res://scripts/level/lod572/lod572.gd")
-const CELL := 16.0               # m
+const CELL := 32.0               # m
+const LONG := 40.0               # m: a batch shorter than this isn't split
+const SPLIT_TRIS := 20000        # nor one lighter than this
 const MIN_TRIS := 9000           # a lighter batch isn't worth more draws
 const MIN_R := 6.0               # m, half its box's diagonal
 static var ON := not (OS.get_cmdline_user_args().has("--no-shadow613") or OS.get_cmdline_user_args().has("--no-o613"))
@@ -61,8 +66,11 @@ func _take(g: MultiMeshInstance3D) -> void:
 	var from := m; var gm := g.multimesh.mesh as ArrayMesh
 	if src != g and gm != null and gm != m and _tris(gm) == tris and _has_far(gm) and not _has_far(m): from = gm
 	if tris * mm.instance_count < MIN_TRIS or (src.global_transform * src.get_aabb()).size.length() * 0.5 < MIN_R: return
+	var sz := (src.global_transform * src.get_aabb()).size
+	var split := maxf(sz.x, sz.z) >= LONG and tris * mm.instance_count >= SPLIT_TRIS
+	if not split and _has_far(m): return
 	stats.tris += tris * mm.instance_count
-	_job = { g = g, src = src, mesh = m, buf = mm.buffer, parts = [] }
+	_job = { g = g, src = src, mesh = m, buf = mm.buffer, parts = [], split = split }
 	if _mesh.has(m.get_instance_id()): return
 	# a mesh whose surfaces are all plain shapes to a shadow is joined, points only; any other is used as it is
 	for i in from.get_surface_count():
@@ -146,10 +154,10 @@ func _put_up() -> void:
 	var cells := {}
 	for i in mm.instance_count:
 		var o := src.global_transform * Vector3(j.buf[i * st + 3], j.buf[i * st + 7], j.buf[i * st + 11])
-		var k := Vector2i(floori(o.x / CELL), floori(o.z / CELL))
+		var k := Vector2i(floori(o.x / CELL), floori(o.z / CELL)) if j.split else Vector2i.ZERO
 		if not cells.has(k): cells[k] = PackedInt32Array()
 		cells[k].append(i)
-	if cells.size() < 2 and own: return
+	if cells.size() < 2 and (own or not _has_far(_mesh[id])): return         # nothing to gain
 	var hold := Node3D.new(); hold.name = "Shadow613"
 	var past: MultiMeshInstance3D = null
 	if src.visibility_range_end > 0.0:
