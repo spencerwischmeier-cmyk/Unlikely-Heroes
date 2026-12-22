@@ -66,7 +66,7 @@ static func _blade(st: SurfaceTool, from: float, to: float) -> void:
 	for j in rows.size() - 1:
 		for i in N:
 			var q := [rows[j][i], rows[j + 1][i], rows[j + 1][i + 1], rows[j][i + 1]]
-			for k: int in [0, 1, 2, 0, 2, 3]:
+			for k: int in [0, 2, 1, 0, 3, 2]:
 				st.set_normal(q[k][1]); st.set_uv(q[k][2]); st.add_vertex(q[k][0])
 
 ## The collar round the tower's foot: 0.7 high about its middle, 1.05 wide at the bottom.
