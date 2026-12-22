@@ -60,6 +60,7 @@ static func on() -> bool:
 static func _tint() -> Material:
 	if not _mats.has("tint"):
 		var m := StandardMaterial3D.new(); m.vertex_color_use_as_albedo = true; m.roughness = 0.9
+		preload("res://scripts/level/g704/g704.gd").std(m)      # g704: its colours as written, on PC too
 		_mats["tint"] = m
 	return _mats["tint"]
 
@@ -67,6 +68,7 @@ static func _tint() -> Material:
 static func _gloss() -> Material:
 	if not _mats.has("gloss"):
 		var m := StandardMaterial3D.new(); m.vertex_color_use_as_albedo = true; m.roughness = 0.35; m.metallic = 0.1
+		preload("res://scripts/level/g704/g704.gd").std(m)      # g704: its colours as written, on PC too
 		_mats["gloss"] = m
 	return _mats["gloss"]
 
