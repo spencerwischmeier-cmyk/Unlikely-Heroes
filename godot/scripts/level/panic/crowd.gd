@@ -145,7 +145,9 @@ func _scan(dt: float) -> bool:
 			ly.scan += 1; budget -= 1
 		if ly.scan < n: return false
 	for ly in layers:
-		if ly.astar == null: _finish_layer(ly)
+		if ly.astar == null:
+			_finish_layer(ly)
+			if preload("res://scripts/level/press561/press561.gd").ON and preload("res://scripts/level/press561/press561.gd").due(_tick_t): return false      # press561: the next layer's grid next tick
 	return true
 
 func _finish_layer(ly: Dictionary) -> void:
@@ -433,12 +435,24 @@ func _free_slot() -> int:
 	return -1
 
 # ------------------------------------------------------------------ per frame
+var _tick_t := 0
+var _made := -1            # press561: people made so far (-1: the walk grid isn't done)
+var _todo561: Array = []
 func _physics_process(dt: float) -> void:
 	if not ready_:
 		if L == null or not L.is_inside_tree(): return
 		t += dt
 		if t < 0.2: return        # let the level's bodies register first
-		if _scan(dt):
+		_tick_t = Time.get_ticks_usec()
+		if _made >= 0 or _scan(dt):
+			if _made < 0:
+				_made = 0; _todo561 = []
+				for z in zones:
+					for k in z.count: _todo561.append([z, z.roles[k % z.roles.size()]])
+			while _made < _todo561.size():      # press561: a few people a tick, in the same order (they were all made in one)
+				if preload("res://scripts/level/press561/press561.gd").ON and preload("res://scripts/level/press561/press561.gd").due(_tick_t): return
+				_spawn(_todo561[_made][0], _todo561[_made][1]); _made += 1
+			_todo561 = []
 			ready_ = true
 			Game.mem_mark("crowd walk grid")
 			if OS.get_cmdline_user_args().has("--mem-layers"):
@@ -447,8 +461,6 @@ func _physics_process(dt: float) -> void:
 					for i in ly.w * ly.h: if ly.walk[i] != 0: wk += 1
 					print("[layers] %s %dx%d cells %d walkable %d" % [ly.name, ly.w, ly.h, ly.w * ly.h, wk])
 			queue.resize(queue_slots.size()); queue.fill(null)
-			for z in zones:
-				for k in z.count: _spawn(z, z.roles[k % z.roles.size()])
 			Game.mem_mark("crowd people")
 			for a in OS.get_cmdline_user_args():
 				if a.begins_with("--panic-map="): _dump_map(a.substr(12))

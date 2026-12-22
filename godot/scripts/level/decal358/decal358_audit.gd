@@ -20,7 +20,8 @@ static func is_char(o: Object) -> bool:
 
 ## Decal node: floor under the footprint. Returns { h: PackedFloat32Array (floor height per sample, NAN = none),
 ## ny: normals' up, floors: colliders, n, med }
-static func decal_floor(sp: PhysicsDirectSpaceState3D, d: Decal) -> Dictionary:
+## `mark` (press561): only colliders made before this one count (0: all). Object ids count up as objects are made.
+static func decal_floor(sp: PhysicsDirectSpaceState3D, d: Decal, mark := 0) -> Dictionary:
 	var xf := d.global_transform
 	var up := xf.basis.y.normalized()
 	var hs: Array = []; var nys: Array = []; var floors := {}
@@ -31,11 +32,20 @@ static func decal_floor(sp: PhysicsDirectSpaceState3D, d: Decal) -> Dictionary:
 			var lz := (float(j) / (GRID_D - 1) * 2.0 - 1.0) * half.z * 0.96
 			var p := xf * Vector3(lx, 0, lz)
 			var h := ray(sp, p + up * 1.2, p - up * 1.2)
+			if mark != 0 and not h.is_empty() and int(h.collider_id) > mark: h = _ray_before(sp, p + up * 1.2, p - up * 1.2, mark)
 			if h.is_empty(): hs.append(NAN); nys.append(0.0); continue
 			var hp: Vector3 = h.position
 			hs.append((hp - xf.origin).dot(up)); nys.append((h.normal as Vector3).dot(up))
 			if (h.normal as Vector3).dot(up) > 0.9: floors[h.collider] = true
 	return { h = hs, ny = nys, floors = floors }
+
+static func _ray_before(sp: PhysicsDirectSpaceState3D, a: Vector3, b: Vector3, mark: int) -> Dictionary:
+	var q := PhysicsRayQueryParameters3D.create(a, b, 1); var ex: Array[RID] = []
+	for i in 6:
+		var h := sp.intersect_ray(q)
+		if h.is_empty() or int(h.collider_id) <= mark: return h
+		ex.append(h.rid); q.exclude = ex
+	return {}
 
 ## everything the Decal's box touches that is not the floor under it: { chars: n, props: n, names: [] }
 static func decal_touch(sp: PhysicsDirectSpaceState3D, d: Decal, floors: Dictionary) -> Dictionary:
@@ -141,6 +151,14 @@ static func floor_level(hs: Array, nys: Array, ref: float) -> float:
 	for i in hs.size():
 		if not is_nan(hs[i]) and nys[i] > 0.9: valid.append(hs[i])
 	if valid.is_empty(): return NAN
+	if preload("res://scripts/level/press561/press561.gd").ON and float(valid.max()) - float(valid.min()) < 0.06:      # press561: one flat floor, every sample is in one cluster: the one closest to ref
+		var b1: float = valid[0]
+		for v in valid: if absf(v - ref) < absf(b1 - ref): b1 = v
+		if preload("res://scripts/level/press561/press561.gd").CHECK and b1 != _level_all(valid, ref): print("[press561] floor level differs: ", b1, " ", _level_all(valid, ref))
+		return b1
+	return _level_all(valid, ref)
+
+static func _level_all(valid: Array, ref: float) -> float:
 	var best := NAN; var bc := 0; var bd := INF
 	for v in valid:
 		if absf(v - ref) > 0.3: continue

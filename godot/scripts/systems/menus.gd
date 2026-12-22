@@ -385,6 +385,7 @@ func _show_title() -> void:
 	title_root.create_tween().tween_property(title_root, "modulate:a", 1.0, 0.6)
 	(continue_btn if not continue_btn.disabled else title_buttons.get_child(1)).grab_focus()
 	if ux: _disarm_new(); _refresh_hints()
+	preload("res://scripts/level/press561/press561.gd").start(self)      # press561: the level's first searches run while the title is up
 
 func _start(continue_game: bool) -> void:
 	preload("res://scripts/level/title416/title416.gd").press(self)   # title416: the title view is kept for the dip
