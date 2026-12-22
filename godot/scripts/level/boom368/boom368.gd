@@ -142,7 +142,7 @@ func _at(p: AudioStreamPlayer3D) -> bool:
 		mains.append([_t, pos, duck, beat, false, false])
 	# where the hit really starts
 	var from := 0.0
-	var file := p.stream.resource_path.get_file().get_basename() if p.stream else ""
+	var file := preload("res://scripts/level/mix496/mix496.gd").file_of(p.stream)   # mix496: PCM copies too
 	if LEAD.has(file): from = LEAD[file]; stats.trimmed += 1
 	# extra low end
 	for k in SUB:

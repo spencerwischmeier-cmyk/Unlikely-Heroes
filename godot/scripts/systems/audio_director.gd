@@ -288,7 +288,7 @@ func surface() -> String:
 func landed(db: float) -> void:
 	Snd.play("step_" + surface(), db + 3.0, 0.08, 0.0)
 	if db > -5.0: Snd.play("land_heavy", db - 1.0, 0.06, 0.1)
-	if db > -2.0: Snd.play("debris", db - 12.0, 0.1, 0.3)
+	if db > -2.0 and Snd.S497.rubble(surface()): Snd.play("debris", db - 12.0, 0.1, 0.3)
 
 # ------------------------------------------------------------------ music
 ## the music cue for the cutscene that is starting (Snd.music("cutscene") asks)
@@ -620,7 +620,7 @@ func _update_hero() -> void:
 	if ht != null and ht != prev_hook and pl.get("swing_hook") == null and not paused: Snd.play("hook_lock", -11.0, 0.0, 0.3)
 	prev_hook = ht
 	var swinging: bool = pl.get("swing_hook") != null
-	if swinging and not prev_swing: Snd.play("rope_swing", -10.0, 0.08, 0.3)
+	if swinging and not prev_swing and not Snd.S497.usable(): Snd.play("rope_swing", -10.0, 0.08, 0.3)
 	prev_swing = swinging
 
 # ------------------------------------------------------------------ main loop

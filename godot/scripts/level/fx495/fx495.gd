@@ -16,6 +16,7 @@ extends RefCounted
 ## Reduced flashing (Game.calm()): no core flash, no pop on a kill, no flash light; the fire body is dimmer.
 ## Costs: fewer particles and rings per blast than before; materials, meshes and curves are cached and shared. The
 ## see-through looks go in FX._bills, so vfx255 gives them its soft fades like any other FX look.
+const S496 := preload("res://scripts/level/sound496/sound496.gd")   # sound496: sounds for these moments (`--no-sound496`)
 const Device := preload("res://scripts/device.gd")
 const F399 := preload("res://scripts/level/fix399/fix399.gd")
 const F498 := "res://scripts/level/fx498/fx498.gd"
@@ -208,6 +209,7 @@ static func scrap_mat() -> StandardMaterial3D:
 
 ## fx.gd explosion(), after its shared hooks. `bot`: a bot's death, which throws its own scrap as well
 static func explosion(pos: Vector3, scale: float, mats: Array, bot := false) -> void:
+	S496.plates(pos, scale)
 	var s := size_of(scale)
 	var near := F399.core(pos, s, 0.7)   # smaller near the lens
 	var v := sqrt(s)

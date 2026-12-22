@@ -20,6 +20,7 @@ extends RefCounted
 ##     skirmish  out of barricades, one presses him while the others keep their distance with a clear line and move
 ##               after every rivet; they swap every few seconds.
 ##   Tin Hornet  already moved between every shot; it now also changes how it flies: low and fast, high, or wide.
+const S496 := preload("res://scripts/level/sound496/sound496.gd")   # sound496: sounds for these moments (`--no-sound496`)
 const Device := preload("res://scripts/device.gd")
 const A212 := preload("res://scripts/level/ai212/ai212.gd")
 const F228 := preload("res://scripts/level/foes228/foes228.gd")
@@ -88,11 +89,11 @@ static func roller(b: CharacterBody3D, want: Vector3, dirn: Vector3, dist: float
 				if float(d.get("feint", 0.0)) > 0.0:
 					d.feint = float(d.feint) - dt
 					b.velocity.x *= exp(-8.0 * dt); b.velocity.z *= exp(-8.0 * dt)      # brakes hard, so it reads
-					if float(d.feint) <= 0.0: d.style = "lunge"
+					if float(d.feint) <= 0.0: d.style = "lunge"; S496.cue("lunge", b.global_position)
 					return (-dirn + perp * float(d.side)).normalized() * b.SPEED * 0.6
 				if dist < 3.2 and b.is_on_floor():
 					d.feint = 0.32; b.velocity.y = 2.6; b.pop = maxf(b.pop, 0.5)
-					Snd.at("chars_roller_hop", b.global_position, -10, 0.15, 0.1)
+					Snd.at("chars_roller_hop", b.global_position, -10, 0.15, 0.1); S496.cue("skid", b.global_position)
 		if out != want and not _way_ok(b, d, out, dt): d.style = "straight"; return want
 		if out != want:      # it leans into the turns (a ball on its own momentum barely bends in the 3-4 m a rush has)
 			b.velocity.x = lerpf(b.velocity.x, out.x, 1.0 - exp(-3.0 * dt)); b.velocity.z = lerpf(b.velocity.z, out.z, 1.0 - exp(-3.0 * dt))
@@ -201,6 +202,7 @@ static func crew(c: Node3D, dt: float) -> void:
 		d.st = c.state; d.t = 0.0; d.flank = 0; d.next = rng.randf_range(0.8, 1.6); d.none = 0
 		d.lead = rng.randi() % 3
 		for m in c.members: _job(m, "")
+		if c.state == "charge" and c.members.size() > 1: S496.cue("crew_rev", c.members.back().global_position)
 	d.t = float(d.t) + dt
 	match c.state:
 		"hold": _hold(c, d, dt)
@@ -229,7 +231,7 @@ static func _hold(c: Node3D, d: Dictionary, dt: float) -> void:
 		var w := signf(angle_difference(a, a2)) * 4.2 / maxf(Vector2(o.x, o.z).length(), 4.0)
 		var g := _spot(c, m, pp, a, clampf(Vector2(o.x, o.z).length() + 0.3, 5.0, 14.0), [w, w * 1.3, w * 0.75])
 		if g == Vector3.INF: return
-		d.flank = m.get_instance_id(); d.goal = g; d.ft = 0.0; d.shot = false; _job(m, "flank")
+		d.flank = m.get_instance_id(); d.goal = g; d.ft = 0.0; d.shot = false; _job(m, "flank"); S496.cue("crew_rev", m.global_position, -4.0)
 		return
 	d.ft = float(d.ft) + dt
 	fl.goal = d.goal; fl.speed_mul = 1.3; fl.face_dir = (pp - fl.global_position) * Vector3(1, 0, 1)

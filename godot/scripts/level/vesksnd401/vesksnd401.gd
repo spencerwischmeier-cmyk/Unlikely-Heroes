@@ -12,7 +12,7 @@ const KEYS := ["land", "land_heavy", "jump", "double_jump", "dash", "dash_whoosh
 	"melee_swing", "melee_hit", "slam_impact", "hurt", "hurt_armor", "blaster", "scatter_fire", "scatter_punch", "scatter_rack",
 	"lobber_fire", "seeker_fire", "overheat", "ammo_empty", "weapon_switch", "bounce_pad", "a35_swing_cancel", "a35_quench",
 	"a35_quick_draw", "lance_ready", "blaster_tail"]
-const PREFIX := ["step_", "move_", "slide_", "wrench_"]
+const PREFIX := ["s497_", "step_", "move_", "slide_", "wrench_"]
 static func is_vesk(key: String) -> bool:
 	if KEYS.has(key): return true
 	for p in PREFIX: if key.begins_with(p): return true

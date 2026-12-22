@@ -18,6 +18,7 @@ extends Node
 ##  - CAMS      a snoop cam turns to watch Vesk when it sees him within 16 m, lamp solid, with a chirp; when one is left the
 ##              toast names the place.
 ## Hooks: side_jobs.gd (static calls below), story.gd (hold()).
+const S496 := preload("res://scripts/level/sound496/sound496.gd")   # sound496: sounds for these moments (`--no-sound496`)
 const HD := preload("res://scripts/ui/hud_draw.gd")
 const A497 := preload("res://scripts/level/a11y497/a11y497.gd")   # a11y497: LARGE text grows this too
 const BEAT := 3.6         # as long as the result card is up
@@ -200,6 +201,7 @@ func _splits(run: Dictionary) -> void:
 	split_txt = "%s%.2f" % ["+" if d >= 0.0 else "-", absf(d)]
 	split_col = RED if d > 0.0 else GREEN
 	split_t = 1.4
+	S496.cue("split_bad" if d > 0.0 else "split_good")
 
 func _finish_mark(run: Dictionary) -> void:
 	var on: bool = run.get("id", "") == "courier"
@@ -314,7 +316,7 @@ func _cams(dt: float) -> void:
 			if s.see != was: _lamp(c, s)
 			if s.see and not was and s.cd <= 0.0:
 				s.cd = 12.0
-				if not (Game.story and Game.story.get("active")): Snd.at("job_beep", at, -5, 0.0, 0.0)
+				if not (Game.story and Game.story.get("active")) and not S496.cue("cam_spot", at): Snd.at("job_beep", at, -5, 0.0, 0.0)
 		var sway: float = c.head_n.rotation.y      # side_jobs.gd's idle swing for this tick
 		if not s.see and not s.on: s.yaw = sway; s.pitch = 0.0; continue
 		var want_y := sway; var want_p := 0.0
