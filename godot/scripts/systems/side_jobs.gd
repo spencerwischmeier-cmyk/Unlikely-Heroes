@@ -33,6 +33,7 @@ extends Node
 const HD := preload("res://scripts/ui/hud_draw.gd")
 const J251 := preload("res://scripts/level/jobs251/jobs251.gd")   # jobs251: no start while a fight is on around Vesk
 const J496 := preload("res://scripts/level/jobs496/jobs496.gd")   # jobs496: free roam (`--no-jobs496`)
+const J497 := preload("res://scripts/level/jobs497/jobs497.gd")   # jobs497: the card at every text size, fair endings (`--no-jobs497`)
 const J495 := preload("res://scripts/level/jobs495/jobs495.gd")   # jobs495: clearer cards, pace, splits, courier rematch (`--no-jobs495`)
 const GOLD := Color(1.0, 0.82, 0.3)
 const CYAN := Color(0.45, 0.95, 1.0)
@@ -725,7 +726,7 @@ func _abort(why: String) -> void:
 	if run.is_empty(): return
 	_log("%s called off: %s" % [run.id, why])
 	_cleanup(run.id)
-	if why != "": _result("TRY AGAIN", why, RED); Snd.play(Snd.alt("job_fail", "shop_deny"), -6 if not Snd.has_sound("job_fail") else -3, 0.0, 0.0)
+	if why != "" and not J497.called_off(self, why): _result("TRY AGAIN", why, RED); Snd.play(Snd.alt("job_fail", "shop_deny"), -6 if not Snd.has_sound("job_fail") else -3, 0.0, 0.0)
 	run = {}
 
 func _cleanup(id: String) -> void:
@@ -736,6 +737,7 @@ func _cleanup(id: String) -> void:
 		"courier": _drone_snd(false)
 
 func _finish_time(id: String, secs: float) -> void:
+	secs = J497.judged(secs)
 	var j := job(id)
 	var r := record(id)
 	var prev_best := float(r.get("best", INF))
@@ -755,7 +757,7 @@ func _finish_time(id: String, secs: float) -> void:
 		if pads.has(id): (pads[id].face as MeshInstance3D).material_override = mats.pad_done
 	var sub := fmt_time(secs)
 	if ok and secs < prev_best and prev_best < INF: sub += "   NEW BEST!"
-	if id == "courier": sub = ("Beat the drone by %.1f s" % (par - secs)) if ok else sub
+	if id == "courier": sub = J497.beat_by("Beat the drone by %.1f s" % (par - secs), par - secs) if ok else sub
 	_result(j.name + (": GOLD!" if secs <= gold else (": DONE!" if ok else ": TOO SLOW")), sub, GOLD if secs <= gold else (GREEN if ok else RED))
 	_stinger(secs <= gold, ok)
 	if id == "courier" and ok: _courier_say("courier_lose_1")
@@ -845,7 +847,7 @@ func _draw_card() -> void:
 		HD.icon(card, j.icon, bc, 15, GOLD)
 		HD.text(card, head, Vector2(r.position.x + 82, r.position.y + 36), j.name, 24, Color(1, 0.88, 0.5), 0, 6)
 		var tm := fmt_time(float(run.t)) if run.phase == "go" else "READY"
-		HD.text(card, head, Vector2(r.end.x - 22, r.position.y + 50), tm, 36, J495.timer_col(run), 2, 7)
+		J497.clock(card, head, Vector2(r.end.x - 22, r.position.y + 50), tm, 36, J495.timer_col(run), 7)
 		HD.text(card, body, Vector2(r.position.x + 82, r.position.y + 64), J495.status(self, _status_line()), 16, Color(0.86, 0.93, 1.0), 0, 4)
 		if run.phase == "count":
 			var n := int(ceil(run.count))

@@ -96,7 +96,7 @@ static func timer_col(run: Dictionary) -> Color:
 	return GOLD if tt <= _gold(run.id) else (Color.WHITE if tt <= _par(run) else RED)
 
 static func status(j: Node, old: String) -> String:
-	return old if inst == null else inst._status(j, old)
+	return old if inst == null else j.J497.line(j, j.run, inst._status(j, old))      # jobs497
 
 static func cam_toast(old: String, hit: Array, total: int) -> String:
 	if inst == null or hit.size() != total - 1: return old
