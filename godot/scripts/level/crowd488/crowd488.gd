@@ -85,6 +85,7 @@ const BAND_HI := 1.7
 const BOX := 0.8
 const BODY := 0.45          # the narrow test: a body (0.4 m) and a little
 const SLICE_US := 1500
+const P495 := preload("res://scripts/level/phone495/phone495.gd")      # phone495: phones: not in fights, sliced rebuild
 const S447 := preload("res://scripts/level/spike447/spike447.gd")
 const U371 := preload("res://scripts/level/use371/use371.gd")
 const L492 := preload("res://scripts/level/left492/left492.gd")
@@ -127,6 +128,7 @@ func _process(dt: float) -> void:
 	t += dt
 	var c231: Node = get_parent().get_node_or_null("Clip231")
 	if _watch != "" and crowd != null: _watch_tick(dt)
+	if (stage == 1 or stage == 2) and P495.hold(): return
 	match stage:
 		0:      # wait for clip231's grid (or, with clip231 off, the crowd's own scan) and use371's spots
 			if t < 10.0: return
@@ -251,7 +253,7 @@ func _note(t_in: int) -> void:
 	var us := Time.get_ticks_usec() - t_in
 	_cpu_us += us; _max_us = maxi(_max_us, us)
 
-## block and rebuild one layer a frame (spike447's sliced rebuild on PC, crowd._finish_layer on phones as clip231 does)
+## block and rebuild one layer a frame (spike447's sliced rebuild on PC, phone495's on phones)
 func _rebuild() -> bool:
 	var t_in := Time.get_ticks_usec()
 	var until := t_in + (600000000 if now else S447.SLICE_US)
@@ -259,8 +261,8 @@ func _rebuild() -> bool:
 	if _fin.is_empty(): return true
 	var li: int = _fin[0]
 	var ly: Dictionary = lys[li]
-	if S447.ON and not crowd._m89:
-		if _rb == null: _rb = S447.Rebuild.new(ly, _by_layer[li])
+	if P495.sliced(crowd):
+		if _rb == null: _rb = P495.rebuild(crowd, ly, _by_layer[li])
 		if not (_rb as S447.Rebuild).step(until): _note(t_in); return false
 		(_rb as S447.Rebuild).apply(); _rb = null
 	else:

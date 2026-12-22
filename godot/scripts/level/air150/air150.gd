@@ -16,6 +16,7 @@ extends Node3D
 ## `--air150-stats` (counts), `--air150-burst` (stills: gust bursts every 5 s regardless of wind), `--air150-birds=<s>` (first flyover).
 
 const Device := preload("res://scripts/device.gd")
+const Fix499 := preload("res://scripts/level/fix499/fix499.gd")
 const Vfx := preload("res://scripts/level/vfx76/vfx76.gd")
 const Wind := preload("res://scripts/level/snd148/snd148.gd")
 
@@ -237,6 +238,7 @@ func _birds(dt: float) -> void:
 		_bird = MultiMeshInstance3D.new(); _bird.multimesh = mm; _bird.material_override = mat; _bird.name = "Air150_birds"
 		_bird.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_bird.extra_cull_margin = 40.0
+		Fix499.drawn(_bird)
 		add_child(_bird)
 	var fwd := -cam.global_transform.basis.z; fwd.y = 0.0; fwd = fwd.normalized()
 	var right := fwd.cross(Vector3.UP).normalized()

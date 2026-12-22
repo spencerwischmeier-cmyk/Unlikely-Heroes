@@ -6,7 +6,7 @@ const NEAR := 2.0
 const REACH := 3.0
 const HOLD := 0.5
 const RAYS: Array[Vector2] = [Vector2(0.5, 0.5), Vector2(0.2, 0.25), Vector2(0.8, 0.25), Vector2(0.2, 0.75), Vector2(0.8, 0.75)]
-var held := {}      # sign's first mesh (a stable key: the unit Dictionary changes, so it can't be one) -> seconds left
+var held := {}      # instance id of the sign's first mesh (a stable key: the unit Dictionary changes, so it can't be one) -> seconds left
 var _boxes := {}    # the same key -> the sign's box
 var hides := 0
 
@@ -25,7 +25,7 @@ func _process(dt: float) -> void:
 	var dirs: Array = []
 	for u in C293._signs:
 		if u.ms.is_empty() or not is_instance_valid(u.ms[0]) or not (u.ms[0] as Node).is_inside_tree(): continue
-		var k = u.ms[0]
+		var k: int = (u.ms[0] as Node).get_instance_id()     # (soak495: its id, never the node)
 		var bx := _box(u)
 		var close := bx.grow(NEAR).has_point(lens) or bx.grow(NEAR).has_point(lens2)
 		if close:
@@ -51,7 +51,7 @@ func _process(dt: float) -> void:
 				held.erase(k)
 
 func _box(u: Dictionary) -> AABB:
-	var k = u.ms[0]
+	var k: int = (u.ms[0] as Node).get_instance_id()
 	if _boxes.has(k): return _boxes[k]     # (signs stand still: worked out once)
 	var first := true; var box := AABB()
 	for m in u.ms:
