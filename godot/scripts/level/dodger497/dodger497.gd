@@ -4,7 +4,7 @@ extends RefCounted
 ##   carry   he turns round Vesk with the view          stiff   a stiffer spring while he is well off his spot
 ##   settle  he keeps a clear spot, no hopping about    _slip   his body in front of a bot: across it quicker
 ##   extra   the next hook, the landing spot and the rail ahead are things to stay off, like a bot about to attack
-## Fights, swings and rails only (_k); calm play is as it was. Logger and A/B: dodger497_log.gd. He never uses his eye colour here.
+## The first four work in fights, on swings and on rails only (_k); `extra` also on any jump or fall. Logger and A/B: dodger497_log.gd. He never uses his eye colour here.
 const D464 := preload("res://scripts/level/dodge464/dodge464.gd")
 const D483 := preload("res://scripts/level/dodge483/dodge483.gd")
 const Device := preload("res://scripts/device.gd")
