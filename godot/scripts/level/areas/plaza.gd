@@ -444,8 +444,7 @@ static func _arch() -> void:
 		for s in [-1, 1]: bx(Vector3(x + s * 0.72, 2.4, 45.5), Vector3(0.12, 3.6, 1.0), "teal")
 		bx(Vector3(x, 4.25, 45.5), Vector3(1.7, 0.3, 1.7), "brass")
 		var lt := frame(Vector3(x - signf(x) * 0.76, 3.1, 44.9), 0.0)
-		cy(Vector3.ZERO, 0.18, 0.14, 0.45, "lantern", 8, lt)
-		cy(Vector3(0, 0.3, 0), 0.0, 0.22, 0.2, "dark", 8, lt)
+		preload("res://scripts/level/string539/string539.gd").arch(cy(Vector3.ZERO, 0.18, 0.14, 0.45, "lantern", 8, lt), cy(Vector3(0, 0.3, 0), 0.0, 0.22, 0.2, "dark", 8, lt))
 	# the deck across the top (part of the ring), joining the Lug Nut roof and the bank roof
 	bx(Vector3(0.35, H - 0.3, 45.5), Vector3(20.7, 0.6, 1.8), "roof", true)
 	bx(Vector3(0.35, H - 0.62, 45.5), Vector3(20.7, 0.1, 1.9), "brass")
@@ -759,6 +758,7 @@ static func _cables() -> void:
 			elif cdef[3] == "bunting":
 				var yaw := atan2(-d.z, d.x)
 				flags.append([Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, PI), mid + Vector3(0, -0.3, 0)), cols[flags.size() % cols.size()]])
+	preload("res://scripts/level/string539/string539.gd").plaza(L, seg_mm, lan_mm, flag_mm, segs, lans, flags, mat("dark"))
 	seg_mm.instance_count = segs.size()
 	for i in segs.size(): seg_mm.set_instance_transform(i, segs[i])
 	lan_mm.instance_count = lans.size()

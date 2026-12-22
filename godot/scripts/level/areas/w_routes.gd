@@ -360,11 +360,13 @@ static func _lantern_bridge(L, rng: RandomNumberGenerator) -> void:
 		L.box(Vector3(x, 5.65, 33), Vector3(1.0, 0.2, 9.4), L.mat_dark, false)
 	var lan := [M.glow(Color(1.0, 0.55, 0.25), 2.5), M.glow(Color(1.0, 0.8, 0.35), 2.5)]
 	for z in [29.6, 36.4]:
+		var balls: Array = []
 		for k in 15:
 			var x := -49.0 + k * 18.0 / 14.0
 			var sag := sin(k / 14.0 * PI) * 1.2
 			var s := SphereMesh.new(); s.radius = 0.22; s.height = 0.5
-			var mi := MeshInstance3D.new(); mi.mesh = s; mi.material_override = lan[k % 2]; mi.position = Vector3(x, 5.0 - sag, z); L.add_child(mi)
+			var mi := MeshInstance3D.new(); mi.mesh = s; mi.material_override = lan[k % 2]; mi.position = Vector3(x, 5.0 - sag, z); L.add_child(mi); balls.append(mi)
+		preload("res://scripts/level/string539/string539.gd").paper(L, balls, L.mat_dark)
 	for x in [-31.0, -49.0]:
 		var l := OmniLight3D.new(); l.light_color = Color(1, 0.65, 0.35); l.light_energy = 1.6; l.omni_range = 9.0; l.position = Vector3(x, 4.2, 33); L.add_child(l)
 	# chaos: a stall that was being wheeled to market, flattened; a sky car into the south rail; bags, a cart
