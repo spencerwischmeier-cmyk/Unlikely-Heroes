@@ -59,6 +59,10 @@ func _exit_tree() -> void:
 
 func _find(walked = null) -> void:
 	if Game.level == null or not is_instance_valid(Game.level): return
+	if S498.ON:      # spike498: where they are, before a search of the whole level (16 ms)
+		if panic == null or not is_instance_valid(panic): panic = Game.level.get_node_or_null("Panic")
+		if crowd == null or not is_instance_valid(crowd): crowd = Game.level.get_node_or_null("Panic/Crowd")
+		if S498.CHECK: S498.check("walla376 crowd", crowd == Game.level.find_child("Crowd", true, false) and panic == Game.level.find_child("Panic", true, false))
 	if crowd == null or not is_instance_valid(crowd): crowd = Game.level.find_child("Crowd", true, false)
 	if panic == null or not is_instance_valid(panic): panic = Game.level.find_child("Panic", true, false)
 	if S427.ON and _searched:      # spike427: the players found by the first search and those added since

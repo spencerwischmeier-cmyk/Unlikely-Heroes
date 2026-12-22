@@ -15,7 +15,7 @@ extends RefCounted
 ##               (56-110 ms with its search for the turbines by name)
 ##   rails31, liberation, wind225, cam220   their whole-level searches (25-45 ms each)
 ##   anim349     a new kind of person's clips were all measured in the frame it joined (17-33 ms): a clip at a time first
-##   walla376    its table of sound names (28 ms): a sound a frame
+##   walla376    its table of sound names, a sound a frame, and the crowd looked up where it is first (28 ms)
 ##   birds377    every 3 s for the first 150 s, ten whole-level name searches in one frame (12-31 ms): one name a frame
 ## `--spike498-check` does each step the old way too and prints any difference.
 const Device := preload("res://scripts/device.gd")
