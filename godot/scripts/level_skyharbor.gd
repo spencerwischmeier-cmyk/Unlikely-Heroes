@@ -77,7 +77,6 @@ func rect(cx: float, cz: float, w: float, d: float) -> Rect2:
 
 # ---------- building blocks ----------
 const P505 := preload("res://scripts/level/pick505/pick505.gd")   # gate posts up close (PC)
-const F585 := preload("res://scripts/level/foot585/foot585.gd")   # the relay dish's steel foot (PC)
 const R507 := preload("res://scripts/level/rail507/rail507.gd")   # grind rails up close (PC)
 const R503 := preload("res://scripts/level/ride503/ride503.gd")   # hooks, pads, decks and keels up close (PC)
 const S109 := preload("res://scripts/level/seat109/seat109_scan.gd")
@@ -606,6 +605,7 @@ func _hanging(pos: Vector3, rot_y: float, mat: Material) -> void:
 		cab.rotate_object_local(Vector3.RIGHT, PI / 2)
 	DocksDressing.balloon(self, ring, rot_y, mat)
 
+const F585 := preload("res://scripts/level/foot585/foot585.gd")   # the relay dish's steel foot (PC)
 func _build_mast() -> void:
 	# the Signal Mast at the center: east landing (3) -> gallery (8) -> ledges -> catwalk, cable rail, relay
 	# pylon lift and a hook chain -> dish deck (20). The lattice, spire, pylon and dressing are built in

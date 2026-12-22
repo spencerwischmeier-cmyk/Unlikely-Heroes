@@ -9,7 +9,6 @@ extends RefCounted
 ##                       roof and the old fourth ledge under the deck
 ## Runtime animation lives in mast_fx.gd.
 
-const T586 := preload("res://scripts/level/truss586/truss586.gd")   # rolled steel sections, joints and feet (PC)
 const P505 := preload("res://scripts/level/pick505/pick505.gd")      # pickups up close (PC)
 const M := preload("res://scripts/mats.gd")
 const FXS := preload("res://scripts/level/mast/mast_fx.gd")
@@ -28,6 +27,7 @@ const LAUNCH := Vector3(42.4, 23.0, -49.8)     # where the hook chain to the dec
 const HOOK1 := Vector3(37.8, 29.4, -47.0)
 const HOOK2 := Vector3(29.2, 29.4, -41.9)
 const RING_Y := 16.2                           # maintenance ring round the tower
+const T586 := preload("res://scripts/level/truss586/truss586.gd")   # rolled steel sections, joints and feet (PC)
 const HELIX_Y0 := 20.3                         # spiral catwalk round the spire: bottom (by the deck) ...
 const HELIX_Y1 := 28.4                         # ... and the lookout at the top
 const PERCH_C1 := Rect2(24.9, -27.9, 1.8, 1.8) # wind perch off the catwalk, top 12.8
