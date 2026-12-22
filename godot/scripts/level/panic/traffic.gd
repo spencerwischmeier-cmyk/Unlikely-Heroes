@@ -80,6 +80,8 @@ var puffs: MultiMesh
 var pf_pos := PackedVector3Array()
 var pf_vel := PackedVector3Array()
 var pf_age := PackedFloat32Array()
+var pf_age0 := PackedByteArray()      # perf495: 1 once a puff's whole row is in the buffer
+const P495 := preload("res://scripts/level/perf495/perf495.gd")
 var pf_life := PackedFloat32Array()   # 0 = free slot
 var pf_size := PackedFloat32Array()
 var pf_col := PackedColorArray()
@@ -386,6 +388,7 @@ func _build_puffs() -> void:
 	add_child(mmi)
 	pf_pos.resize(MAX_PUFFS); pf_vel.resize(MAX_PUFFS); pf_age.resize(MAX_PUFFS); pf_life.resize(MAX_PUFFS)
 	pf_size.resize(MAX_PUFFS); pf_col.resize(MAX_PUFFS)
+	pf_age0.resize(MAX_PUFFS)
 	pf_age.fill(1.0); pf_life.fill(0.0); pf_size.fill(0.0); pf_col.fill(Color(1, 1, 1, 0))
 	for i in MAX_PUFFS:
 		puffs.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 0.001), Vector3(0, -3000, 0)))
@@ -397,6 +400,12 @@ func _puff(pos: Vector3, vel: Vector3, col: Color, size: float, life: float) -> 
 	puff_next = (puff_next + 1) % MAX_PUFFS
 	if pf_life[i] <= 0.0: puff_live += 1
 	pf_pos[i] = pos; pf_vel[i] = vel; pf_age[i] = 0.0; pf_life[i] = life; pf_size[i] = size; pf_col[i] = col
+	pf_age0[i] = 0
+
+## (--perf495-check: what _puffs leaves out is in the buffer already)
+func _puff_same(o: int, c: Color) -> bool:
+	for k in [1, 2, 4, 6, 8, 9]: if puff_buf[o + k] != 0.0: return false
+	return is_equal_approx(puff_buf[o + 12], c.r) and is_equal_approx(puff_buf[o + 13], c.g) and is_equal_approx(puff_buf[o + 14], c.b)
 
 func _puffs(dt: float) -> void:
 	if puff_live <= 0: return
@@ -417,6 +426,14 @@ func _puffs(dt: float) -> void:
 		var pos := pf_pos[i] + pf_vel[i] * dt
 		pf_pos[i] = pos
 		var sc := pf_size[i] * (0.6 + u * 1.8)
+		if P495.ON and pf_age0[i] != 0:      # perf495: the zeros and the colour are there since its first step
+			puff_buf[o] = sc; puff_buf[o + 3] = pos.x
+			puff_buf[o + 5] = sc; puff_buf[o + 7] = pos.y
+			puff_buf[o + 10] = sc; puff_buf[o + 11] = pos.z
+			puff_buf[o + 15] = pf_col[i].a * (1.0 - u) * minf(1.0, u * 8.0 + 0.2)
+			if P495.CHECK: P495.count("puff", _puff_same(o, pf_col[i]))
+			continue
+		pf_age0[i] = 1
 		# a uniform scale at pos (the same 3x4 rows _put writes); the basis is diagonal
 		puff_buf[o] = sc; puff_buf[o + 1] = 0.0; puff_buf[o + 2] = 0.0; puff_buf[o + 3] = pos.x
 		puff_buf[o + 4] = 0.0; puff_buf[o + 5] = sc; puff_buf[o + 6] = 0.0; puff_buf[o + 7] = pos.y
@@ -506,7 +523,7 @@ func _ships(dt: float, pp: Vector3) -> void:
 				ship_t = rng.randf_range(1.5, 3.5)
 				s.wait = rng.randf_range(2.0, 8.0)
 				_launch(s)
-				if s.p0.distance_to(pp) < 420.0: _sound(far_sfx, "panic_ship_takeoff", s.p0, 2.0 if s.kind == "freighter" else -2.0)
+				if s.p0.distance_to(pp) < 420.0: _sound(far_sfx, "panic_ship_takeoff", s.p0, (2.0 if s.kind == "freighter" else -2.0) + preload("res://scripts/level/sound495/sound495.gd").takeoff_db())   # sound495
 			continue
 		s.u += dt / s.dur
 		var p := _bez(s, minf(s.u, 1.0))

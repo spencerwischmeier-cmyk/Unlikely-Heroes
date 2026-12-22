@@ -24,6 +24,7 @@ extends Node
 
 const R323 := preload("res://scripts/level/respawn323/respawn323.gd")
 const HD := preload("res://scripts/ui/hud_draw.gd")
+const A497 := preload("res://scripts/level/a11y497/a11y497.gd")   # a11y497: LARGE text grows this too
 const M := preload("res://scripts/mats.gd")
 const GOLD := Color(1.0, 0.82, 0.3)
 const GREEN := Color(0.55, 1.0, 0.55)
@@ -34,6 +35,7 @@ const DRUM_R := 1.9          # drum radius (m); it is as wide as the gangway
 const DRUM_W := 6.6
 const DRUM_VMAX := 12.0
 const RIDE_T := 15.0          # the cargo lift's trip (half its 30 s cycle)
+const R495 := preload("res://scripts/level/ride495/ride495.gd")   # `--no-ride495`
 const U_HOOK := 0.42          # how far out the barge grapples the lift
 const DRAG_MAX := 6.0         # how far the barge hauls the lift off its line before the clock runs out
 const BARGE_D := 11.0         # barge stand-off from the lift
@@ -447,7 +449,7 @@ func _lift_tick(dt: float) -> void:
 			bd.position = bd.position.move_toward(lift_m.a, 6.0 * dt)
 			if run.board <= 0.0: run.phase = "ride"; Snd.at("lift_move", bd.global_position, -2)
 		"ride":
-			run.u = minf(1.0, run.u + dt / RIDE_T * run.speed)
+			run.u = minf(1.0, run.u + dt / RIDE_T * R495.tow_speed(run, dt))   # ride495: eased back to speed after the snap
 			if not run.hooked and run.u >= 0.2 and not run.has("barge"): _barge_spawn()
 			if not run.hooked and run.u >= U_HOOK: _lift_hook()
 			if run.u >= 1.0: _lift_arrive(); return
@@ -455,6 +457,7 @@ func _lift_tick(dt: float) -> void:
 			run.tow -= dt
 			var drag: float = 1.0 - maxf(run.tow, 0.0) / run.tow_max
 			run.off = lerpf(run.off, DRAG_MAX * drag, 1.0 - exp(-3.0 * dt))
+			R495.tow_brake(run, dt, RIDE_T)   # ride495: the bite brakes the lift, not one dead stop
 			run.bot_t = run.get("bot_t", 0.0) + dt
 			if run.bot_t > 10.0 and not run.get("third", false):
 				run.third = true; _lift_hornets(1)
@@ -462,7 +465,7 @@ func _lift_tick(dt: float) -> void:
 			if run.tow <= 0.0: _lift_towed()
 		"snap":
 			run.snap_t -= dt
-			run.off = move_toward(run.off, 0.0, 4.0 * dt)
+			run.off = R495.tow_back(run, dt)   # ride495
 			if run.snap_t <= 0.0 and run.off < 0.05: run.phase = "ride"; run.speed = 1.0
 		"towed":
 			run.tow_back -= dt
@@ -609,7 +612,7 @@ func _lift_towed() -> void:
 	run.phase = "towed"; run.tow_back = 4.5; run.barge_mode = "tow"; towed_count += 1
 	run.tow_from = (lift_m.body as Node3D).position
 	_say("sp_lift_fail", true)
-	_result("TOWED BACK", "Break all three clamps before the clock runs out.", RED)
+	_result("TOWED BACK", preload("res://scripts/level/text495/text495.gd").v("Smash all three clamps before the clock runs out.", "Break all three clamps before the clock runs out."), RED)
 	for b in run.bots: if is_instance_valid(b) and not b.dead: b.die(true)
 	Snd.at("os_winch", (lift_m.body as Node3D).global_position, 2)
 	_log("tow clock out: dragged back to Pier C")
@@ -798,6 +801,7 @@ func _draw_card() -> void:
 	if not info.is_empty():
 		var w := 540.0; var h := 92.0
 		var r := Rect2(cx - w * 0.5, 22, w, h)
+		A497.card_xf(card, Vector2(cx, 22))
 		var col: Color = info.col
 		HD.panel(card, r, col, 16, 0.0, 0.95)
 		var bc := Vector2(r.position.x + 44, r.get_center().y)
@@ -810,11 +814,12 @@ func _draw_card() -> void:
 			var br := Rect2(r.position.x + 82, r.position.y + 68, w - 110, 10)
 			card.draw_rect(br, Color(0, 0, 0, 0.55))
 			card.draw_rect(Rect2(br.position, Vector2(br.size.x * clampf(info.bar, 0.0, 1.0), br.size.y)), info.get("bar_col", col))
+		card.draw_set_transform(Vector2.ZERO)
 	if result.get("t", 0.0) > 0.0:
 		var a := clampf(float(result.t) / 0.5, 0.0, 1.0)
 		var age := 3.4 - float(result.t)
 		var s := lerpf(1.5, 1.0, clampf(age / 0.2, 0.0, 1.0))
-		card.draw_set_transform(Vector2(cx, vp.y * 0.27), -0.04, Vector2(s, s))
+		card.draw_set_transform(Vector2(cx, vp.y * A497.result_y(0.27)), -0.04, Vector2(s, s) * A497.card())
 		var w2 := 480.0; var h2 := 90.0
 		HD.panel(card, Rect2(-w2 * 0.5, -h2 * 0.5, w2, h2), result.col, 14, 0.1, a * 0.95)
 		HD.text(card, head, Vector2(0, -4), result.title, 32, (result.col as Color).lerp(Color.WHITE, 0.3), 1, 7, a)
@@ -837,7 +842,7 @@ func _card_info() -> Dictionary:
 					for c in run.clamps: if is_instance_valid(c) and not c.dead: left += 1
 					var tw: float = maxf(float(run.tow), 0.0)
 					return { title = "TOW LINE", icon = "bolt", col = RED if tw < 8.0 else GOLD,
-						line = "Smash the claws and the winch lock: %d LEFT" % left, bar = tw / run.tow_max,
+						line = preload("res://scripts/level/text495/text495.gd").v("Smash the clamps: %d left", "Smash the claws and the winch lock: %d LEFT") % left, bar = tw / run.tow_max,
 						bar_col = RED if tw < 8.0 else GOLD, big = "%d S" % ceili(tw) }
 				"towed": return { title = "TOW LINE", icon = "bolt", col = RED, line = "Dragged back to Pier C..." }
 			return {}
@@ -845,7 +850,7 @@ func _card_info() -> Dictionary:
 			if run.get("intro", 0.0) > 0.0: return {}
 			var stall: bool = run.stall
 			return { title = "HOLD THE GATE", icon = "hull", col = RED if stall else CYAN,
-				line = "BOT OVER THE LINE! Dodger can't cut." if stall else "Keep the bots east of the glowing line.",
+				line = "BOT OVER THE LINE! Dodger can't cut." if stall else preload("res://scripts/level/text495/text495.gd").v("Keep the bots behind the glowing line.", "Keep the bots east of the glowing line."),
 				bar = run.p, bar_col = RED if stall else CYAN, big = "%d%%" % int(run.p * 100.0) }
 	return {}
 

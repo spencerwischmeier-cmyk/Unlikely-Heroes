@@ -14,6 +14,7 @@ const Crew194 := preload("res://scripts/level/crew194/crew194.gd")      # crew19
 const T259 := preload("res://scripts/level/tell259/tell259.gd")         # tell259: a bump lands after a short grumble + lamp flick
 const SPEED := 4.0
 const WIND := 0.6
+const E495 := preload("res://scripts/level/eanim495/eanim495.gd")       # eanim495: drawn motion helpers
 const B355 := preload("res://scripts/level/botmove355/botmove355.gd")   # botmove355: crew facing helpers
 
 var ball: Node3D
@@ -60,7 +61,7 @@ func _ready() -> void:
 	# night-shift paint job: rust orange with a toolbox strapped to the back of the hat
 	if roll_variant() and cap:
 		apply_variant(Color(1.05, 0.74, 0.6), 1.05)
-		var tb := Node3D.new(); tb.position = Vector3(0.05, 0.72, -0.42); tb.rotation = Vector3(0.15, 0, 0); cap.add_child(tb)
+		var tb := Node3D.new(); tb.name = "loose495"; tb.position = Vector3(0.05, 0.72, -0.42); tb.rotation = Vector3(0.15, 0, 0); cap.add_child(tb)
 		add_prop(tb, box(Vector3(0.36, 0.2, 0.16)), Color(0.62, 0.2, 0.14), Vector3.ZERO)
 		add_prop(tb, box(Vector3(0.37, 0.04, 0.17)), Color(0.12, 0.13, 0.15), Vector3(0, 0.06, 0), Vector3.ZERO, 0.6)
 		add_prop(tb, box(Vector3(0.2, 0.025, 0.03)), Color(0.6, 0.62, 0.66), Vector3(0, 0.15, 0), Vector3.ZERO, 0.85)
@@ -145,7 +146,7 @@ func _physics_process(dt: float) -> void:
 		ball.rotate(Vector3(flat.z, 0, -flat.x).normalized(), sp * dt / 0.5)
 	if cap:
 		cap.rotation.x = lerpf(cap.rotation.x, clampf(sp * 0.05, 0.0, 0.22) - (0.12 if shoot_t >= 0.0 else 0.0), 1.0 - exp(-6.0 * dt))
-		cap.position.y = 0.5 + absf(sin(t * maxf(sp, 1.0) * 2.2)) * 0.03 + sin(t * 3.0) * 0.012 + (absf(sin(t * 12.0)) * 0.04 if build_t > 0.0 else 0.0)
+		cap.position.y = 0.5 + absf(sin(E495.bob(self, maxf(sp, 1.0) * 2.2, dt))) * 0.03 + sin(t * 3.0) * 0.012 + (absf(sin(t * 12.0)) * 0.04 if build_t > 0.0 else 0.0)
 	var face := face_dir
 	if shoot_t >= 0.0 or face.length() < 0.1:
 		face = player.global_position - global_position; face.y = 0
@@ -159,14 +160,14 @@ func _physics_process(dt: float) -> void:
 	# arm: hammering, winding up, or resting
 	var arm_x := 0.0
 	if build_t > 0.0:
-		build_t -= dt; arm_x = -0.9 + absf(sin(t * 12.0)) * 1.3
+		build_t -= dt; arm_x = E495.hammer(self)
 	elif shoot_t >= 0.0:
 		arm_x = -lerpf(0.0, 1.1, 1.0 - shoot_t / WIND)
 	if arm: arm.rotation.x = lerpf(arm.rotation.x, arm_x, 1.0 - exp(-20.0 * dt))
 	var glow := 5.0
 	if shoot_t >= 0.0:
 		shoot_t -= dt
-		glow = 5.0 + (1.0 - shoot_t / WIND) * 14.0 * (0.6 + 0.4 * sin(t * 40.0))
+		glow = 5.0 + (1.0 - shoot_t / WIND) * 14.0 * (0.6 + 0.4 * preload("res://scripts/level/a11y495/a11y495.gd").wave(t, 40.0))
 		if shoot_t < 0.0: _shoot()
 	for m in lamp_mats: Game.glow(m, glow)
 	if Foes21.glint: _tick_glint(dt)

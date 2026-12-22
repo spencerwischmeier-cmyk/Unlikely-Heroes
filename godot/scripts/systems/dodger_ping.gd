@@ -14,8 +14,10 @@ extends Node
 ## `--ping-full` (starts charged and unlocked, for screenshots).
 
 const R245 := preload("res://scripts/level/roam245/roam245.gd")   # roam245 (`--no-roam245`)
+const W495 := preload("res://scripts/level/way495/way495.gd")   # way495 (`--no-way495`): the LOST? card's Ping lays the trail
 const P273 := preload("res://scripts/level/ping273/ping273.gd")   # ping273 (`--no-ping273`): the dots follow the real route
 const HD := preload("res://scripts/ui/hud_draw.gd")
+const A497 := preload("res://scripts/level/a11y497/a11y497.gd")   # a11y497: LARGE text grows this too
 const Device := preload("res://scripts/device.gd")
 const Teach := preload("res://scripts/systems/teach.gd")
 const ACTION := "dodger_ping"
@@ -222,7 +224,7 @@ func _ping() -> void:
 	var finds := _reveal(o)
 	# lost? a trail to the objective
 	var trailed := false
-	if stall_t >= STALL_T or _args.has("--ping-trail") or R245.trail_ok(): trailed = _lay_trail(pl.global_position)   # roam245: free roam, to what's left
+	if stall_t >= STALL_T or W495.wants_trail(self) or _args.has("--ping-trail") or R245.trail_ok(): trailed = _lay_trail(pl.global_position)   # roam245: free roam, to what's left
 	# Dodger's line
 	if not (Snd.voice_player and Snd.voice_player.playing):
 		if trailed and not R245.level_done(): Snd.voice("dodger_pingTrail_1")   # (roam245: "going in circles" is for the story trail)
@@ -513,7 +515,13 @@ func _draw_reveal(cam: Camera3D, r: Dictionary, tucked := false) -> void:
 	HD.icon(ui, r.icon, p, 9.0 * k, r.col, a)
 	if tucked: return
 	var txt := "%d m" % int(round(cam.global_position.distance_to(r.pos)))
-	HD.text(ui, font, p + Vector2(0, 38 * k), txt, 15, Color(0.9, 1, 0.8), 1, 4, a)
+	HD.text(ui, font, p + Vector2(0, 38 * k), txt, A497.fs(15), Color(0.9, 1, 0.8), 1, 4, a)
+
+## where the ping meter sits (screen)
+func pip_rect() -> Rect2:
+	if not A497.big(): return Rect2(232, 140, 188, 32)
+	var o: Control = Game.hud.objective
+	return Rect2(Vector2(232, o.offset_top + 46.0 * o.scale.y + 6.0), Vector2(188, 32) * A497.PIP)
 
 ## the charge pip: under the jet / dash strip, clear of the REPAIR chip and the objective panel
 func _draw_pip() -> void:
@@ -521,6 +529,10 @@ func _draw_pip() -> void:
 	var full := charge >= MAX
 	var shake := Vector2(sin(t * 70.0) * 4.0 * deny_t / 0.4, 0)
 	var r := Rect2(Vector2(232, 140) + shake, Vector2(188, 32))
+	var big := A497.big()         # a11y497: the meter hangs under the (lower) objective chip and grows
+	var xo := Vector2.ZERO
+	var xk := 1.0
+	if big: xo = pip_rect().position; xk = A497.PIP; r.position = shake; ui.draw_set_transform(xo, 0.0, Vector2(xk, xk))
 	var acc := PING_COL if full else Color(0.55, 0.68, 0.5)
 	var glow := (0.5 + 0.5 * sin(t * 5.0)) if full else 0.0
 	HD.panel(ui, r, acc, 10, -0.2, a)
@@ -532,9 +544,10 @@ func _draw_pip() -> void:
 	if full:
 		HD.text(ui, font, r.position + Vector2(44, 23), "PING READY", 15, PING_COL.lightened(0.3), 0, 4, a)
 		if not Device.touch():
-			ui.draw_set_transform(r.position + Vector2(r.size.x - 20, 16), 0.0, Vector2(0.72, 0.72))
+			ui.draw_set_transform(xo + (r.position + Vector2(r.size.x - 20, 16)) * xk, 0.0, Vector2(0.72, 0.72) * xk * A497.v(1.0, 1.06))
 			HD.keycap(ui, Vector2.ZERO, key_name(), Game.player != null and Game.player.get("using_pad") == true, a)
 			ui.draw_set_transform(Vector2.ZERO)
+		if big: ui.draw_set_transform(Vector2.ZERO)
 		return
 	HD.text(ui, font, r.position + Vector2(44, 23), "PING", 15, acc, 0, 4, a)
 	# five charge cells
@@ -547,6 +560,7 @@ func _draw_pip() -> void:
 		var f := clampf(frac() * n - i, 0.0, 1.0)
 		if f > 0.01:
 			ui.draw_colored_polygon(HD.rrect(Rect2(cr.position, Vector2(w * f, 10)), 3, -0.3), Color(acc.lightened(0.15 if f >= 1.0 else -0.1), a))
+	if big: ui.draw_set_transform(Vector2.ZERO)
 
 # ---------------------------------------------------------------- headless test
 ## `--ping-test`: unlocks, checks the tutorial, input binding, marking, hornet stun, a reveal and the trail.

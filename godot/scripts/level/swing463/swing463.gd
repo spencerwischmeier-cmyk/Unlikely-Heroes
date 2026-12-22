@@ -115,6 +115,8 @@ static func _flight(p, N: Vector3, dirv: Vector3, L: float, A: float, y: float) 
 			_q.transform = Transform3D(Basis(), prev + Vector3(0, 1.0, 0) + (pos - prev) * f[1])
 			var ri := ss.get_rest_info(_q)
 			if not ri.is_empty() and (ri.normal as Vector3).y < 0.7: return Vector3.INF
+		var ft: Vector3 = preload("res://scripts/level/swing496/swing496.gd").foot(ss, prev, pos, ex, v.y)   # swing496: a floor under his feet beside the line
+		if ft != Vector3.INF: return ft
 		if v.y >= 0.0: continue
 		var fq := PhysicsRayQueryParameters3D.create(prev + Vector3(0, 0.2, 0), pos - Vector3(0, 0.35, 0)); fq.collision_mask = 1; fq.exclude = ex
 		var fh := ss.intersect_ray(fq)
@@ -126,7 +128,7 @@ static func _h81_pulls(p, ss: PhysicsDirectSpaceState3D, pos: Vector3, v: Vector
 	var hv := Vector3(v.x, 0, v.z)
 	if hv.length() < 1.0: return false
 	var fwd := hv.normalized()
-	var cand := Vector3.INF; var cand_t := 0.0; var nat_y := -INF
+	var cand := Vector3.INF; var cand_t := 0.0; var nat_y := -INF; var nat_at := Vector3.INF
 	for i in range(1, 51):
 		var g := 0.7 if absf(v.y) < 2.5 else (1.25 if v.y < 0.0 else 1.0)
 		v.y = maxf(v.y - GRAV * H81.STEP * g, -30.0)
@@ -134,11 +136,11 @@ static func _h81_pulls(p, ss: PhysicsDirectSpaceState3D, pos: Vector3, v: Vector
 		pos += v * H81.STEP
 		if v.y >= 0.0: continue
 		var nat: Dictionary = H81._floor(ss, p, prev + Vector3(0, 0.2, 0), pos - Vector3(0, 0.35, 0))
-		if not nat.is_empty(): nat_y = nat.position.y; break
+		if not nat.is_empty(): nat_y = nat.position.y; nat_at = nat.position; break
 		if cand != Vector3.INF or i % 2 != 0: continue
 		var found: Vector3 = H81._pad(ss, p, pos, v, fwd)
 		if found != Vector3.INF: cand = found; cand_t = i * H81.STEP
-	return cand != Vector3.INF and nat_y < cand.y - H81.MAX_DROP and cand_t >= 0.3
+	return cand != Vector3.INF and nat_y < cand.y - H81.MAX_DROP and cand_t >= 0.3 and not preload("res://scripts/level/swing495/swing495.gd").keep(p, nat_at, cand)   # swing495: as hook81 now
 
 static func _on(q: Vector3, rect: Rect2, y: float) -> bool:
 	return q != Vector3.INF and rect.has_point(Vector2(q.x, q.z)) and q.y > y - 0.5 and q.y < y + 1.5

@@ -38,6 +38,7 @@ extends Node
 ##   back. On touch screens the pause card and the settings, moves and progress pages scale up to fill the phone
 ##   (fit_scale), so their text stays readable at 844x390.
 
+const A497 := preload("res://scripts/level/a11y497/a11y497.gd")
 const F290 := preload("res://scripts/level/find290/find290.gd")
 const P32 := preload("res://scripts/polish32.gd")
 const SETTINGS_PATH := "user://settings.cfg"
@@ -48,6 +49,7 @@ const Roster := preload("res://scripts/level/enemy_roster.gd")   # foes41: the b
 const T27 := preload("res://scripts/systems/teach27.gd")
 const CYAN := Color(0.45, 0.95, 1.0)
 const GOLD := Color(1.0, 0.82, 0.3)
+const U495 := preload("res://scripts/level/ui495/ui495.gd")   # ui495: PC spacing / alignment fixes (--no-ui495)
 const PAUSE_SIZE := Vector2(1160, 640)
 const Pc127 := preload("res://scripts/systems/pc127.gd")
 const P39 := preload("res://scripts/systems/progress39.gd")
@@ -76,7 +78,7 @@ const CHOICES := {
 }
 const CHOICE_DEFAULTS := { difficulty = 1, shake = 2, hitstop = 0, sub_size = 0, sub_bg = 0, flashing = 0, aim_assist = 2, vsync = 0, fps_cap = 0 }
 const CHOICE_HINTS := {
-	difficulty = ["Bots hit softer and take turns, a bigger hull, checkpoints patch you up.", "The game as tuned.", "Harder hits, quicker shots, a smaller hull."],
+	difficulty = ["Softer hits, bots that take turns, a bigger hull, and checkpoints that patch you up.", "The way it was built to be played.", "Harder hits, quicker shots, a smaller hull."],
 }
 
 var layer: CanvasLayer
@@ -724,7 +726,7 @@ func _build_ui() -> void:
 	if not (ux and OS.has_feature("web")): pause_buttons.add_child(_button("QUIT GAME", func(): Game.save(); get_tree().quit(), "power"))
 	pause_buttons.add_theme_constant_override("separation", 6)
 	# (seven buttons, on a desktop with QUIT GAME and LEVEL PROGRESS: a little shorter, to fit the backing)
-	var bh := 58.0 if pause_buttons.get_child_count() <= 6 else 52.0
+	var bh := 58.0 if pause_buttons.get_child_count() <= 6 else U495.v(50.0, 52.0)
 	if bh < 58.0: pause_buttons.add_theme_constant_override("separation", 4)
 	for b in pause_buttons.get_children(): (b as Control).custom_minimum_size = Vector2(440, bh)
 	# ---- settings ----
@@ -769,7 +771,7 @@ func _build_ui() -> void:
 	_slider_row(sv, "voice", "VOICE VOLUME", 0, 100)
 	_section(sv, "ACCESSIBILITY")
 	_check_row(sv, "subtitles", "SUBTITLES")
-	_choice_row(sv, "sub_size", "SUBTITLE SIZE")
+	_choice_row(sv, "sub_size", "TEXT SIZE" if A497.ON and not preload("res://scripts/device.gd").touch() else "SUBTITLE SIZE")
 	_choice_row(sv, "sub_bg", "SUBTITLE BACKING")
 	_choice_row(sv, "shake", "SCREEN SHAKE")
 	_choice_row(sv, "hitstop", "HIT-STOP / SLOW-MO")
@@ -810,6 +812,7 @@ func _focus_box() -> StyleBoxFlat:
 
 func _slider_row(parent: Control, key: String, text: String, lo: float, hi: float, stp := 5.0) -> void:
 	var h := _row(parent, text)
+	if PCS.on(): h.custom_minimum_size.y = U495.v(48, 0)   # ui495: the same row height as the choice rows
 	var s := HSlider.new(); s.min_value = lo; s.max_value = hi; s.step = stp; s.custom_minimum_size = Vector2(300 if PCS.on() else 260, 34)
 	s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	s.focus_mode = Control.FOCUS_ALL
@@ -891,7 +894,7 @@ func _draw_pause() -> void:
 	HD.panel(ci, hr, GOLD, 18, 0.0)
 	var vb := Vector2(56, 46 + sin(ui_t * 2.2) * 2.0)
 	HD.badge(ci, vb, 28, GOLD)
-	HD.icon(ci, "vesk", vb, 22, Color(0.95, 0.62, 0.3))
+	HD.icon(ci, U495.hero(), vb + Vector2(0, U495.v(2, 0)), U495.v(20, 22), Color(0.95, 0.62, 0.3))
 	HD.text(ci, font, Vector2(102, 66), "PAUSED", 50, Color(1, 0.88, 0.5), 0, 8)
 	HD.text(ci, font, Vector2(W - 34, 44), "SKYHARBOR", 28, CYAN, 2, 6)
 	HD.text(ci, body, Vector2(W - 34, 68), "EPISODE 1", 15, Color(0.8, 0.88, 1.0), 2, 4)
@@ -910,14 +913,14 @@ func _draw_pause() -> void:
 	var obj := ""
 	if Game.hud and "obj_text" in Game.hud: obj = Game.hud.obj_text
 	if obj == "": obj = "Explore Skyharbor."
-	var oy := 76.0 if not ux else 72.0
+	var oy := 76.0 if not ux else U495.v(69.0, 72.0)
 	ci.draw_multiline_string_outline(body, Vector2(x0, cr.position.y + oy), obj, HORIZONTAL_ALIGNMENT_LEFT, cr.size.x - 52, 20, 2, HD.capped_outline(20, 5), HD.INK)
 	ci.draw_multiline_string(body, Vector2(x0, cr.position.y + oy), obj, HORIZONTAL_ALIGNMENT_LEFT, cr.size.x - 52, 20, 2, Color(0.92, 0.97, 1.0))
 	var ty := 142.0
 	if ux:
 		# where am I: the area, its finds and every find so far
 		var wl := _where_line()
-		var wy := cr.position.y + 124
+		var wy := cr.position.y + U495.v(127, 124)
 		HD.icon(ci, "flag", Vector2(x0 + 8, wy - 6), 9, CYAN)
 		var wx := x0 + 24 + HD.text(ci, font, Vector2(x0 + 24, wy), "YOU'RE IN  " + wl[0], 17, CYAN, 0, 5)
 		for k in [1, 2]:
@@ -982,7 +985,7 @@ func _draw_pause() -> void:
 	if ux: pad = ui_dev == 1
 	var hy := PAUSE_SIZE.y - 70
 	var x := 24.0
-	var keys := [["A" if pad else "Enter", "SELECT"], ["B" if pad else "Esc", "RESUME"]]
+	var keys := [["A" if pad else ("ENTER" if U495.on() else "Enter"), "SELECT"], ["B" if pad else ("ESC" if U495.on() else "Esc"), "RESUME"]]
 	if ux and _touch(): keys = [["TAP", "A BUTTON TO PICK IT"]]
 	for pair in keys:
 		var kw := 36.0 if pad else maxf(34.0, font.get_string_size(pair[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 18.0)
@@ -1024,7 +1027,7 @@ static func _thousands(n: int) -> String:
 ## [name, icon, button tokens, description]; "@x" tokens are actions drawn as keys, the rest small words
 const MOVES := [
 	["JUMP + JETPACK", "up", ["@jump", "x2"], "Hop, then press again in the air to fire the jetpack for a second jump."],
-	["GLIDE", "jet", ["@jump", "hold"], "After the jetpack jump, hold jump while falling to float down slowly."],
+	["GLIDE", "jet", ["@jump", "hold"], "After the jetpack jump, keep holding jump to glide down slowly."],
 	["DASH", "dash", ["@dash"], "A quick burst along the ground or through the air."],
 	["LONG JUMP", "dash", ["@dash", "then", "@jump"], "Jump straight out of a running dash to fly much further."],
 	["SLIDE", "dash", ["@dash", "hold"], "Keep holding dash as a dash ends: slide under low gaps and pick up speed downhill. Jump out to keep it."],
@@ -1048,9 +1051,9 @@ const BOTS := [
 	["plated", "PLATED ROLLER", Color(0.75, 0.8, 0.9), "Bolts just TINK off. Crack the plates with a heavy hit (wrench, stomp, air slam, lobber), then finish it."],
 	["hornet", "TIN HORNET", Color(1.0, 0.8, 0.3), "Circles and shoots. When its red aim line freezes, sidestep or jump. Hit it while it charges to stagger it."],
 	["welder", "SPOT WELDER", Color(0.55, 0.85, 1.0), "Welds a line along the floor at you: hop the bead or step off the chalk. After three seams it overheats: wrench it then."],
-	["patch", "PATCH DRONE", Color(0.45, 1.0, 0.88), "Tapes itself to another bot: mends it and soaks your bolts. Hit the drone first (one hit snaps the tape), or wrench the bot to pop the bubble."],
-	["hoarder", "SCRAP HOARDER", Color(0.55, 0.8, 1.0), "Hides behind a wall of magnet scrap: bolts CLANK off the front. Get round the side, wrench the wall apart, or dodge its throw (leave the red rings) and hit it while its magnet is empty."],
-	["crew", "WORK CREW", Color(1.0, 0.75, 0.25), "Three hard-hats build barricades and fire rivets over them. Get round the side, and move when a hat lamp flares."],
+	["patch", "PATCH DRONE", Color(0.45, 1.0, 0.88), "Tapes itself to another bot: patches it up and soaks up your bolts. Hit the drone first (one hit snaps the tape), or wrench the bot to pop the bubble."],
+	["hoarder", "SCRAP HOARDER", Color(0.55, 0.8, 1.0), "Hides behind a wall of magnet scrap: bolts CLANK off the front. Get around the side, wrench the wall apart, or dodge its throw (leave the red rings) and hit it while its magnet is empty."],
+	["crew", "WORK CREW", Color(1.0, 0.75, 0.25), "Three hard-hats build barricades and fire rivets over them. Get around the side, and move when a hat lamp flares."],
 	["chief", "CREW CHIEF", Color(1.0, 0.45, 0.3), "Runs a squad. Step out of its red charge lane: if it hits a wall it is dazed and takes double damage."],
 	["crane", "CRANE BOT", Color(1.0, 0.35, 0.3), "Leave the red ring before the magnet drops, and wrench its Scrap Rollers back into the crane for big damage."],
 ]
@@ -1070,8 +1073,8 @@ const LEARNED := [
 const TRICKS := {
 	"arc_lancer": ["VENT LANCE", "bolt", ["@fire", "hold, let go"], "Fire till the Arc Lancer runs hot, then let go: the stored heat goes out as one big lance."],
 	"scatter_bloom": ["PETAL PUNCH", "dash", ["@fire", "up close"], "Blast a bot point-blank with the Scatter Bloom to shove it (and its friends) back."],
-	"thump_lobber": ["AIRBURST", "star", ["@fire", "again"], "Press fire again while a Thump Lobber bomb is in the air to pop it over bots' heads."],
-	"seeker_hive": ["HIVE LOCK", "star", ["@fire", "hold, let go"], "Hold fire on bots to lock them, let go to send the Seeker Hive drones after every lock."],
+	"thump_lobber": ["AIRBURST", "star", ["@fire", "again"], "Press fire again while a thump-bomb is in the air to pop it over the bots' heads."],
+	"seeker_hive": ["HIVE LOCK", "star", ["@fire", "hold, let go"], "Hold fire on bots to lock on, then let go to send Seeker Hive drones after every lock."],
 }
 
 ## the MOVES page: every basic move, then the weapon tricks for weapons owned and what has been taught since
@@ -1114,6 +1117,7 @@ func _build_moves() -> void:
 	moves_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	moves_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(moves_scroll)
+	U495.bar(moves_scroll, CYAN, GOLD)
 	moves_list = VBoxContainer.new(); moves_list.add_theme_constant_override("separation", 8)
 	moves_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	moves_scroll.add_child(moves_list)
@@ -1174,8 +1178,9 @@ func _draw_move_row(row: Control, m: Array) -> void:
 	var bc := Vector2(r.position.x + 40, r.get_center().y)
 	HD.badge(row, bc, 24, GOLD)
 	HD.icon(row, m[1], bc, 14, GOLD)
-	HD.text(row, font, Vector2(r.position.x + 80, r.position.y + 32), m[0], 23, Color(1, 0.88, 0.5), 0, 6)
-	_wrap(row, m[3], Vector2(r.position.x + 80, r.position.y + 58), 640, 17)
+	var dy := U495.row_dy(body, m[3], 640, 17)
+	HD.text(row, font, Vector2(r.position.x + 80, r.position.y + 32 + dy), m[0], 23, Color(1, 0.88, 0.5), 0, 6)
+	_wrap(row, m[3], Vector2(r.position.x + 80, r.position.y + 58 + dy), 640, 17)
 	# the buttons, right-aligned: keycaps for actions, small words between
 	var pad := moves_dev == 1
 	var parts := []
@@ -1209,8 +1214,10 @@ func _draw_bot_row(row: Control, b: Array) -> void:
 	var bc := Vector2(r.position.x + 40, r.get_center().y)
 	HD.badge(row, bc, 24, col, 1.0 if met else 0.7)
 	HD.icon(row, "boss" if met else "lock", bc, 14, col)
-	HD.text(row, font, Vector2(r.position.x + 80, r.position.y + 32), b[1] if met else "? ? ?", 23, col.lightened(0.25), 0, 6)
-	_wrap(row, b[3] if met else "Not met yet. Its tips go here once you run into one.", Vector2(r.position.x + 80, r.position.y + 58), 960, 17)
+	var tip: String = b[3] if met else "Not met yet. Its tips go here once you run into one."
+	var dy := U495.row_dy(body, tip, 960, 17)
+	HD.text(row, font, Vector2(r.position.x + 80, r.position.y + 32 + dy), b[1] if met else "? ? ?", 23, col.lightened(0.25), 0, 6)
+	_wrap(row, tip, Vector2(r.position.x + 80, r.position.y + 58 + dy), 960, 17)
 
 ## a side job (systems/side_jobs.gd rows()): done / gold / to do, where it is, its best and its targets
 func _draw_job_row(row: Control, j: Dictionary) -> void:
@@ -1221,15 +1228,17 @@ func _draw_job_row(row: Control, j: Dictionary) -> void:
 	var bc := Vector2(r.position.x + 40, r.get_center().y)
 	HD.badge(row, bc, 24, col)
 	HD.icon(row, "star" if j.gold else j.icon, bc, 14, col)
-	var w := HD.text(row, font, Vector2(r.position.x + 80, r.position.y + 32), j.name, 23, col.lightened(0.25), 0, 6)
-	HD.text(row, body, Vector2(r.position.x + 92 + w, r.position.y + 31), j.where.to_upper(), 15, Color(0.8, 0.88, 1.0), 0, 4)
-	_wrap(row, j.goal, Vector2(r.position.x + 80, r.position.y + 58), 640, 17)
+	var dy := U495.row_dy(body, j.goal, 640, 17)
+	var w := HD.text(row, font, Vector2(r.position.x + 80, r.position.y + 32 + dy), j.name, 23, col.lightened(0.25), 0, 6)
+	HD.text(row, body, Vector2(r.position.x + 92 + w, r.position.y + 31 + dy), j.where.to_upper(), 15, Color(0.8, 0.88, 1.0), 0, 4)
+	_wrap(row, j.goal, Vector2(r.position.x + 80, r.position.y + 58 + dy), 640, 17)
 	var tag: String = "GOLD!" if j.gold else ("DONE" if j.done else ("TO DO" if ux else "NOT DONE"))
-	HD.text(row, font, Vector2(r.end.x - 20, r.position.y + 34), tag, 24, col if j.done else Color(0.75, 0.8, 0.88), 2, 6)
+	HD.text(row, font, Vector2(r.end.x - 20, r.position.y + (U495.v(44, 34) if j.best == "" else 34.0)), tag, 24, col if j.done else Color(0.75, 0.8, 0.88), 2, 6)
 	if j.best != "": HD.text(row, font, Vector2(r.end.x - 20, r.position.y + 60), j.best, 18, Color.WHITE, 2, 5)
-	HD.text(row, body, Vector2(r.end.x - 20, r.position.y + 82), j.target, 13, Color(0.8, 0.88, 1.0), 2, 4)
+	HD.text(row, body, Vector2(r.end.x - 20, r.position.y + (U495.v(68, 82) if j.best == "" else 82.0)), j.target, 13, Color(0.8, 0.88, 1.0), 2, 4)
 
 func _wrap(ci: CanvasItem, s: String, pos: Vector2, width: float, size: int) -> void:
+	width = preload("res://scripts/level/a11y496/a11y496.gd").tidy(body, s, width, size)   # a11y496
 	ci.draw_multiline_string_outline(body, pos, s, HORIZONTAL_ALIGNMENT_LEFT, width, size, 2, HD.capped_outline(size, 4), HD.INK)
 	ci.draw_multiline_string(body, pos, s, HORIZONTAL_ALIGNMENT_LEFT, width, size, 2, Color(0.9, 0.96, 1.0))
 
@@ -1444,6 +1453,7 @@ func _build_progress() -> void:
 	progress_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	progress_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(progress_scroll)
+	U495.bar(progress_scroll, CYAN, GOLD)
 	progress_list = VBoxContainer.new(); progress_list.add_theme_constant_override("separation", 8)
 	progress_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	progress_scroll.add_child(progress_list)
@@ -1456,8 +1466,8 @@ func _draw_progress_head() -> void:
 	var nm := str(d.get("name", "SKYHARBOR"))
 	HD.badge(ci, Vector2(30, 31), 24, GOLD)
 	HD.icon(ci, "washer", Vector2(30, 31), 15, GOLD, 1.0, 0.0)
-	var w := HD.text(ci, font, Vector2(68, 40), "LEVEL %d  ·  %s" % [int(d.get("num", 1)), nm], 38, Color(1, 0.86, 0.45), 0, 8)
-	HD.text(ci, body, Vector2(76 + w, 40), "What's here, and what waits for later", 20, Color(0.85, 0.92, 1.0), 0, 4)
+	var w := HD.text(ci, font, Vector2(68, U495.v(44, 40)), preload("res://scripts/level/text495/text495.gd").v("EPISODE %d  ·  %s", "LEVEL %d  ·  %s") % [int(d.get("num", 1)), nm], 38, Color(1, 0.86, 0.45), 0, 8)
+	HD.text(ci, body, Vector2(U495.v(88, 76) + w, U495.v(42, 40)), preload("res://scripts/level/text495/text495.gd").v("What's here, what waits for later", "What's here, and what waits for later"), 20, Color(0.85, 0.92, 1.0), 0, 4)
 
 func _open_progress() -> void:
 	if state != "pause": return
@@ -1634,7 +1644,7 @@ func _tabs_wanted() -> Array:
 	if PCS.pc(): t.append_array([["graphics", "GRAPHICS", "bloom"], ["display", "DISPLAY", "play"]])
 	t.append(["audio", "AUDIO", "chat"])
 	t.append(["controls", "CONTROLS", "sliders"])
-	t.append(["camera", "CAMERA", "vesk"])
+	t.append(["camera", "CAMERA", U495.hero()])
 	t.append(["gameplay", "GAMEPLAY", "flag"])
 	# (OS.get_cmdline_user_args() --settings-all-tabs shows graphics / display in headless tests too)
 	if not PCS.pc() and OS.get_cmdline_user_args().has("--settings-all-tabs"):
@@ -1671,6 +1681,7 @@ func _build_settings_pc() -> void:
 	card.add_child(scroll); settings_scroll = scroll
 	var vb := scroll.get_v_scroll_bar(); vb.custom_minimum_size.x = 14
 	var trk := StyleBoxFlat.new(); trk.bg_color = Color(0.1, 0.18, 0.26, 0.8); trk.set_corner_radius_all(7)
+	U495.reserve(trk)
 	var grb := StyleBoxFlat.new(); grb.bg_color = Color(CYAN, 0.75); grb.set_corner_radius_all(7)
 	var grh := grb.duplicate(); grh.bg_color = GOLD
 	vb.add_theme_stylebox_override("scroll", trk)
@@ -1680,7 +1691,7 @@ func _build_settings_pc() -> void:
 		var page := VBoxContainer.new(); page.add_theme_constant_override("separation", 9)
 		page.size_flags_horizontal = Control.SIZE_EXPAND_FILL; page.visible = false
 		var pad := MarginContainer.new(); pad.add_theme_constant_override("margin_left", 14); pad.add_theme_constant_override("margin_top", 8)
-		pad.add_theme_constant_override("margin_bottom", 8); pad.add_theme_constant_override("margin_right", 10)
+		pad.add_theme_constant_override("margin_bottom", 8); pad.add_theme_constant_override("margin_right", int(U495.v(14, 10)))
 		pad.add_child(page); holder.add_child(pad); pad.visible = false
 		tab_pages[t[0]] = page
 		_fill_tab(t[0], page)
@@ -1692,7 +1703,7 @@ func _build_settings_pc() -> void:
 	var back := _button("BACK", _close_settings, "home"); back.position = Vector2(34, 704)
 	back.custom_minimum_size = Vector2(270, 60); card.add_child(back)
 	back.set_deferred("size", Vector2(270, 60))   # hud202: the 400 px default minimum is only dropped on the next frame, so a size set now stayed 400 wide (BACK ran under RESET TAB)
-	reset_btn = _button("RESET TAB", _reset_tab, "restart"); reset_btn.position = Vector2(326, 704)
+	reset_btn = _button("RESET TAB", _reset_tab, "restart"); reset_btn.position = Vector2(U495.v(300, 326), 704)
 	reset_btn.custom_minimum_size = Vector2(310, 60); card.add_child(reset_btn)
 	reset_btn.set_deferred("size", Vector2(310, 60))
 	var sh := _label(16, Color(0.8, 0.88, 0.95, 0.75), false)
@@ -1763,10 +1774,16 @@ func _fill_tab(id: String, p: VBoxContainer) -> void:
 			_choice_row(p, "difficulty", "DIFFICULTY")
 			_section(p, "ACCESSIBILITY")
 			_toggle_row(p, "subtitles", "SUBTITLES")
-			_choice_row(p, "sub_size", "SUBTITLE SIZE")
+			_choice_row(p, "sub_size", "TEXT SIZE" if A497.ON and not preload("res://scripts/device.gd").touch() else "SUBTITLE SIZE")
 			_choice_row(p, "sub_bg", "SUBTITLE BACKING")
 			_choice_row(p, "hitstop", "HIT-STOP / SLOW-MO")
 			_choice_row(p, "flashing", "FLASHING LIGHTS")
+			if preload("res://scripts/level/a11y495/a11y495_hold.gd").rows():   # a11y495
+				_section(p, "HOLD OR TOGGLE")
+				_choice_row(p, "hold_fire", "FIRE")
+				_choice_row(p, "hold_aim", "AIM / STRAFE")
+				_choice_row(p, "hold_wheel", "WEAPON WHEEL")
+				_choice_row(p, "hold_jump", "JUMP / GLIDE")
 	for k in setting_rows:
 		if row_tab.has(k): continue
 		row_tab[k] = id
@@ -1888,15 +1905,17 @@ func _draw_info() -> void:
 	elif k != "":
 		title = row_label.get(k, k)
 		var inf: Array = PCS.INFO.get(k, ["", ""])
+		if k == "sub_size" and A497.ON: inf = ["The size of subtitles, messages, the objective and the rest of the on-screen display.", ""]   # a11y497
 		desc = inf[0]; cost = inf[1]
 		if CHOICE_HINTS.has(k): desc = (desc + "\n\n" if desc != "" else "") + _opts(k)[int(settings[k])] + ": " + CHOICE_HINTS[k][int(settings[k])]
 	HD.text(ci, font, Vector2(x0, 50), title, 26, GOLD, 0, 6)
 	ci.draw_line(Vector2(x0, 66), Vector2(r.end.x - 26, 66), Color(CYAN, 0.35), 2.0)
 	var y := 98.0
 	if desc != "":
-		ci.draw_multiline_string_outline(body, Vector2(x0, y), desc, HORIZONTAL_ALIGNMENT_LEFT, w, 19, -1, 4, HD.INK)
-		ci.draw_multiline_string(body, Vector2(x0, y), desc, HORIZONTAL_ALIGNMENT_LEFT, w, 19, -1, Color(0.9, 0.96, 1.0))
-		var lines := body.get_multiline_string_size(desc, HORIZONTAL_ALIGNMENT_LEFT, w, 19).y
+		var dw: float = preload("res://scripts/level/a11y496/a11y496.gd").tidy(body, desc, w, 19)   # a11y496
+		ci.draw_multiline_string_outline(body, Vector2(x0, y), desc, HORIZONTAL_ALIGNMENT_LEFT, dw, 19, -1, 4, HD.INK)
+		ci.draw_multiline_string(body, Vector2(x0, y), desc, HORIZONTAL_ALIGNMENT_LEFT, dw, 19, -1, Color(0.9, 0.96, 1.0))
+		var lines := body.get_multiline_string_size(desc, HORIZONTAL_ALIGNMENT_LEFT, dw, 19).y
 		y += lines + 16
 	if cost != "":
 		var cc := { "LOW": Color(0.55, 1.0, 0.55), "MEDIUM": GOLD, "HIGH": Color(1.0, 0.5, 0.35), "VARIES": CYAN }.get(cost, CYAN) as Color

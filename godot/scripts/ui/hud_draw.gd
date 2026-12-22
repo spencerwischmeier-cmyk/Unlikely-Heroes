@@ -5,6 +5,7 @@ extends RefCounted
 ##
 ## Use from any Control's draw callback:  HD.panel(ctrl, rect, accent)  /  HD.icon(ctrl, "sprocket", centre, 20, colour)
 
+const U495 := preload("res://scripts/level/ui495/ui495.gd")   # ui495: PC spacing / alignment fixes (--no-ui495)
 const INK := Color(0.02, 0.035, 0.08, 0.96)          # outlines
 const PANEL_TOP := Color(0.16, 0.23, 0.38, 0.92)
 const PANEL_BOT := Color(0.035, 0.06, 0.13, 0.9)
@@ -135,7 +136,7 @@ static func text(ci: CanvasItem, f: Font, pos: Vector2, s: String, size: int, co
 	var x := pos.x - (w * 0.5 if align == 1 else (w if align == 2 else 0.0))
 	if Engine.has_meta("t264"): Engine.get_meta("t264").txt(ci, f, Vector2(x, pos.y), s, size)   # text264 logger (off unless --text264-log)
 	outline = capped_outline(size, outline)
-	if outline > 0: ci.draw_string_outline(f, Vector2(x, pos.y), s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, outline, _fade(INK, alpha))
+	if outline > 0: ci.draw_string_outline(f, Vector2(x, pos.y), s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, outline, _fade(INK, U495.outline_a(col, alpha)))
 	ci.draw_string(f, Vector2(x, pos.y), s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, _fade(col, alpha))
 	return w
 
@@ -238,7 +239,8 @@ static func icon(ci: CanvasItem, kind: String, c: Vector2, s: float, col: Color,
 			ci.draw_circle(c, s * 0.5, _fade(col.darkened(0.25), alpha), true, -1, true)
 			ci.draw_circle(c, s * 0.27, _fade(INK, alpha), true, -1, true)
 			ci.draw_arc(c, s * 0.6, PI * 1.1, PI * 1.6, 10, Color(1, 1, 1, 0.5 * alpha), s * 0.1, true)
-		"nib":   # a Chrome Nib: a faceted chrome hex gem with a glint
+		"nib":   # a Chrome Nib: a faceted chrome hex gem with a glint (ui495: the pen nib of the progress screen)
+			if U495.on(): load("res://scripts/systems/progress39.gd").draw_nib(ci, c, s, col, alpha); return
 			var hx := []
 			for i in 6: hx.append(Vector2(cos(TAU * i / 6.0 + PI / 6.0), sin(TAU * i / 6.0 + PI / 6.0)) * 0.95)
 			_shape(ci, c, s, hx, col, alpha, rot)

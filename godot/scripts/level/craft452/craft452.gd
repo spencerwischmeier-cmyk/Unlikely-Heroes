@@ -394,33 +394,30 @@ func _far(dt: float) -> void:
 				l2 = maxf(l2, bb.end.y + 3.0 + FAR_R * 0.5 - p.y - Vector2(dx, dz).length() / 3.0)
 			C469.count("far_lift", maxf(l2, 0.0) == maxf(lift, 0.0))
 		p.y += maxf(lift, 0.0) * k
-		node.position = p
-		var tg: Vector3 = pts[i] - pts[i - 1]
-		fp.yaw = lerp_angle(float(fp.yaw), atan2(tg.x, tg.z) - float(e.d0), FPS338.w(0.1, dt))
-		# lean into the swing round a detour: the path's sideways pull (tangent change over two 10 m steps x speed^2), at
-		# 0.8 of a plane's bank, at most 0.3 rad, eased
-		var j0 := maxi(i - 1, 1); var j1 := mini(i + 1, pts.size() - 1)
-		var t0 := (pts[j0] - pts[j0 - 1]).normalized()
-		var t1 := (pts[j1] - pts[j1 - 1]).normalized()
-		var span := maxf(0.5 * (cum[j1] + cum[j1 - 1] - cum[j0] - cum[j0 - 1]), 1.0)
+		if not C495.ON: node.position = p     # perf495: written once, below, with its heading
 		var v := float(ln.speed)
-		var lat := (t1 - t0) / span * v * v
-		lat.y = 0.0
-		var up := (Vector3.UP + lat / 9.8 * 0.8).normalized()
-		var h := Vector3(up.x, 0.0, up.z)
-		if h.length() > 0.2955: up = (h.normalized() * 0.2955 + Vector3.UP * 0.9553).normalized()   # at most 0.3 rad
-		fp.up = (fp.up as Vector3).lerp(up, FPS338.w(0.15, dt)).normalized()
-		var lean := Basis()
-		var ax := Vector3.UP.cross(fp.up as Vector3)
-		if ax.length() > 1e-4: lean = Basis(ax.normalized(), Vector3.UP.angle_to(fp.up as Vector3))
-		var bs := lean * Basis(Vector3.UP, float(fp.yaw))
+		if not C495.ON or i != int(fp.get("p495_i", -1)) or v != float(fp.p495_v):     # perf495: once per path leg
+			fp.p495_t = _far_turn(pts, cum, i, float(e.d0), v); fp.p495_i = i; fp.p495_v = v
+		var turn: Array = fp.p495_t
+		if C495.CHECK: C495.count("far_turn", turn == _far_turn(pts, cum, i, float(e.d0), v))
+		var yaw := lerp_angle(float(fp.yaw), float(turn[0]), FPS338.w(0.1, dt))
+		var up := (fp.up as Vector3).lerp(turn[1], FPS338.w(0.15, dt)).normalized()
+		if not C495.ON or yaw != float(fp.yaw) or up != fp.up or not fp.has("p495_b"):      # perf495: kept while it holds its heading
+			fp.p495_b = _far_basis(up, yaw)
+		fp.yaw = yaw; fp.up = up
+		var bs: Basis = fp.p495_b
+		if C495.CHECK: C495.count("far_basis", bs == _far_basis(up, yaw))
 		# sky208's fade at the lane ends
 		var f := smoothstep(0.0, 45.0, sd) * smoothstep(0.0, 45.0, float(fp.len) - sd)
 		if f < 0.02:
+			if C495.ON: node.position = p
 			if node.visible: node.visible = false
 		else:
-			if not node.visible: node.visible = true; node.reset_physics_interpolation()
-			node.basis = bs.scaled_local(Vector3.ONE * f)
+			if not node.visible:
+				if C495.ON: node.position = p
+				node.visible = true; node.reset_physics_interpolation()
+			if C495.ON: node.transform = Transform3D(bs.scaled_local(Vector3.ONE * f), p)
+			else: node.basis = bs.scaled_local(Vector3.ONE * f)
 		# back to the lane's start: drawn there at once (the tick blend would streak it back across the sky)
 		if float(ln.u) < float(fp.u) - 0.5: node.reset_physics_interpolation()
 		fp.u = float(ln.u)
@@ -428,12 +425,35 @@ func _far(dt: float) -> void:
 			_tr += 1; print("[craft452far] %s p %s lift %.1f k %.2f" % [node.name, p, lift, k])
 var _tr := 0
 
+## A far airship's heading and lean on leg `i` of its path: [yaw, up]
+static func _far_turn(pts: PackedVector3Array, cum: PackedFloat32Array, i: int, d0: float, v: float) -> Array:
+	var tg: Vector3 = pts[i] - pts[i - 1]
+	# lean into the swing round a detour: the path's sideways pull (tangent change over two 10 m steps x speed^2), at
+	# 0.8 of a plane's bank, at most 0.3 rad, eased
+	var j0 := maxi(i - 1, 1); var j1 := mini(i + 1, pts.size() - 1)
+	var t0 := (pts[j0] - pts[j0 - 1]).normalized()
+	var t1 := (pts[j1] - pts[j1 - 1]).normalized()
+	var span := maxf(0.5 * (cum[j1] + cum[j1 - 1] - cum[j0] - cum[j0 - 1]), 1.0)
+	var lat := (t1 - t0) / span * v * v
+	lat.y = 0.0
+	var up := (Vector3.UP + lat / 9.8 * 0.8).normalized()
+	var h := Vector3(up.x, 0.0, up.z)
+	if h.length() > 0.2955: up = (h.normalized() * 0.2955 + Vector3.UP * 0.9553).normalized()   # at most 0.3 rad
+	return [atan2(tg.x, tg.z) - d0, up]
+
+static func _far_basis(up: Vector3, yaw: float) -> Basis:
+	var lean := Basis()
+	var ax := Vector3.UP.cross(up)
+	if ax.length() > 1e-4: lean = Basis(ax.normalized(), Vector3.UP.angle_to(up))
+	return lean * Basis(Vector3.UP, yaw)
+
 ## sky208's detours are offsets per 10 m with no easing, so the airships yawed hard where a detour starts and ends
 ## (5k "flat hard turns" in the log once the bend was drawn). The sideways offsets are rounded off (12 passes of a
 ## 1-2-1 average, never pulled back towards the lane where sky208 needed them most) and the length re-summed.
 var _far_paths: Array = []
 var _far_lanes: Array = []
 const FPS338 := preload("res://scripts/level/fps338/fps338.gd")
+const C495 := preload("res://scripts/level/perf495/perf495.gd")
 const C469 := preload("res://scripts/level/cpu469/cpu469.gd")
 func _far_smooth(lanes: Array) -> void:
 	_far_paths.clear()
