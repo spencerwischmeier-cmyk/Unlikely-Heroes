@@ -39,6 +39,9 @@ class Foot:
 	var down := false                  # held to the floor
 	var lifted := false                # has been off the floor since it last came down
 	var landed := false                # came down this tick (foley353 plays the footstep and clears it)
+	var floor_y := 0.0                 # the floor under it, from his origin (eased over a step-up)
+	var kn := Vector3.ZERO             # which way the knee pointed last tick (skeleton space)
+	var kw := 0.0                      # move496: how much of it is kept when another pose takes the leg over
 	var step := -1.0                   # standing: 0..1 through a step
 	var from := Vector3.ZERO
 	var from_q := Quaternion.IDENTITY
@@ -173,6 +176,7 @@ func pose(dt: float) -> void:
 	if fresh:
 		fresh = false
 		for i in 2: feet[i].shown = clip_pos[i]; feet[i].shown_q = clip_q[i]
+	if changed and p.m496.ON: for f in feet: f.kw = 1.0
 	# planted spots stay on the floor while he moves on
 	for f in feet: f.plant -= hv * dt; f.from -= hv * dt
 	var k_err := exp(-(16.0 if mode == "" else 12.0) * dt)
@@ -185,10 +189,14 @@ func pose(dt: float) -> void:
 			f.down = false; f.step = -1.0
 			f.err *= k_err; f.err_q = Quaternion.IDENTITY.slerp(f.err_q, k_err)
 			f.shown = clip_pos[i] + f.err; f.shown_q = f.err_q * clip_q[i]
-			if f.err.length() > 0.004: _solve(f, xf, rot, org, Vector3.ZERO)
+			if f.err.length() > 0.004 or f.kw > 0.02: _solve(f, xf, rot, org, Vector3.ZERO)
+
+	for f in feet:
+		f.kw *= exp(-16.0 * dt)
+		f.kn = skel.get_bone_global_pose(f.shin).origin - skel.get_bone_global_pose(f.thigh).origin
 
 func _ground(o: Vector3) -> float:
-	return p.model.position.y - clampf((normal.x * o.x + normal.z * o.z) / maxf(normal.y, 0.5), -0.16, 0.16)
+	return p.m496.ground(o, p.model.position.y - clampf((normal.x * o.x + normal.z * o.z) / maxf(normal.y, 0.5), -0.16, 0.16))   # move496: stairs
 
 func _tab(a: PackedVector3Array, ph: float) -> Vector3:
 	var x := fposmod(ph, 1.0) * N
@@ -254,7 +262,9 @@ func _stride(dt: float, speed: float, hv: Vector3, changed: bool, k_err: float) 
 			var tq := _tabq(row.q, t)
 			q = tq if m == 0 or kr > 0.999 else q.slerp(tq, w)
 		q = turn * q
-		pos.y += _ground(pos)
+		var gy := _ground(pos)
+		f.floor_y = lerpf(f.floor_y, gy, 1.0 - exp(-28.0 * dt)) if p.m496.step_t < 0.25 else gy
+		pos.y += f.floor_y
 		if changed:
 			f.err = f.shown - pos; f.err_q = (f.shown_q * q.inverse()).normalized(); f.down = false; f.step = -1.0
 		if stance:
@@ -335,6 +345,9 @@ func _solve(f: Foot, xf: Transform3D, rot: Quaternion, org: Vector3, knee: Vecto
 	kn -= u * kn.dot(u)
 	if kn.length() < 0.001: kn = Vector3.BACK - u * u.z
 	kn = kn.normalized()
+	if f.kw > 0.02:      # the knee swings round, it doesn't flip
+		var was := f.kn - u * f.kn.dot(u)
+		if was.length() > 1.0: kn = kn.rotated(u, kn.signed_angle_to(was.normalized(), u) * f.kw)
 	var c := clampf((f.l1 * f.l1 + dist * dist - f.l2 * f.l2) / (2.0 * f.l1 * dist), -1.0, 1.0)
 	var mid_p := hip + u * f.l1 * c + kn * f.l1 * sqrt(1.0 - c * c)
 	_aim(f.thigh, (mid_p - hip).normalized())
