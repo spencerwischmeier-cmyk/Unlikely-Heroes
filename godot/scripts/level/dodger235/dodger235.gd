@@ -73,6 +73,7 @@ func _fight(pl: Node3D) -> bool:
 	var fr: Node = Game.main.get_node_or_null("FightReward") if Game.main else null
 	if fr != null and fr.get("in_fight") == true: return true
 	if is_instance_valid(life.get("_bot")): return true
+	if preload("res://scripts/level/dodger498/dodger498.gd").running(): return true   # dodger498: a City Run's clock is going
 	var bs = Game.story.get("boss") if Game.story else null
 	return is_instance_valid(bs) and bs is Node3D and not bs.get("dead") and (bs as Node3D).global_position.distance_to(pl.global_position) < 60.0
 
