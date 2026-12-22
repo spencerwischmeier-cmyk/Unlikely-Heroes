@@ -67,6 +67,16 @@ if OLD in s:
 else:
     print("[site] WARNING: index.js audio samples changed, each play still copies its buffer")
 
+# The engine's memory grows by a fifth each time it runs out: 300 -> 360 -> 432 MB. A long fight that needs
+# 361 MB then reserves 432, and a browser that has to move the memory to grow it (older iPhones) holds both
+# at once. Up to 360 MB the steps stay as they are; past it they are at most 24 MB more than was asked for.
+s = open(js).read()
+OLD = "Math.min(overGrownHeapSize,requestedSize+100663296)"
+if s.count(OLD) == 1:
+    open(js, "w").write(s.replace(OLD, "Math.min(overGrownHeapSize,requestedSize+(oldSize>335544320?25165824:100663296))"))
+else:
+    print("[site] WARNING: index.js heap growth changed, the memory grows by a fifth each time")
+
 sha = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
 json.dump({"built": time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime()), "commit": sha, "pack": digest,
            "files": {f: os.path.getsize(os.path.join(out, f)) for f in sorted(os.listdir(out))}},
