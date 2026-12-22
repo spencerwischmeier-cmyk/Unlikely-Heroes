@@ -7,7 +7,8 @@ extends Node
 ##  - RUN     while a City Run is on, talk that can wait does not start: the pair's chatter, quiet-walk talk and first-visit lines, which
 ##            stay due for the next visit (jobs498 holds landmark talk, job hellos and tips). Warnings, first-move remarks and the reply
 ##            to a line already said still play.
-##  - ONE     in free roam a citizen does not start over the PA or over another citizen who can be heard, and the PA waits for them
+##  - ONE     in free roam a citizen does not start over the PA, over another citizen who can be heard, or between two lines of the
+##            pair's exchange, and the PA waits for a citizen
 ##  - FIGHT   the PA ("The emergency is over") does not start in a fight, and idle talk does not carry on into one
 ## Hooks (one line each): lines61 (2), story496, liberation, side_jobs, docks/anim, terrace_life, bark388, voice176, roam495.
 
@@ -17,6 +18,7 @@ const R495P := "res://scripts/level/roam495/roam495.gd"
 const R496P := "res://scripts/level/roam496/roam496.gd"
 const CHIME := 1.6             # s from the PA's chime to its first word
 const AFTER := 2.0             # s
+const PA_FAR := 80.0           # m: the PA is only a murmur from here on (it fades out at 110)
 static var _run_t := -99.0     # a City Run was last on
 static var _who := ""          # the citizen's or PA's line that can be heard now
 static var _end := -99.0       # and when it is over (V176.now())
@@ -52,7 +54,18 @@ static func _roam() -> Node:
 static func citizen_ok() -> bool:
 	if not ON: return true
 	var r := _roam()
-	return r == null or (V176.now() >= _end and float(r.get("_pa_check")) <= 0.0)
+	if r == null: return true
+	if V176.now() < _end or float(r.get("_pa_check")) > 0.0 or _mid_talk(): return false
+	var pn: Node = Game.level.get_node_or_null("Panic") if Game.level else null
+	var pa: AudioStreamPlayer3D = pn.get("pa_player") if pn else null
+	return pa == null or not pa.playing or Game.player == null or pa.global_position.distance_to(Game.player.global_position) > PA_FAR
+
+## Vesk and Dodger are between two lines of an exchange (a citizen who started in that gap was talked over by the reply)
+static func _mid_talk() -> bool:
+	for n in ["Lines61", "LandmarkBanter"]:
+		var s: Node = Game.main.get_node_or_null(n) if Game.main else null
+		if s != null and s.get("cur") is Array and not (s.cur as Array).is_empty(): return true
+	return false
 
 ## the free roam PA may ring its chime
 static func pa_ok() -> bool:
