@@ -149,6 +149,7 @@ func prepare(L: Node3D) -> void:
 				for k in cg.get(c, []): if not hit.has(k) and (cands[k].g as AABB).intersects(mb): hit.append(k)
 		if hit.is_empty(): continue
 		if _scripted(par, L, script_up): continue
+		if preload("res://scripts/level/misc493/wash493.gd").is_find(par, L): continue   # wash493: a washer's / page's own ring stays with it
 		for k in hit:
 			var e: Dictionary = cands[k]
 			if (e.g as AABB).grow(0.1).encloses(mb): (e.pieces as Array).append(mi); break     # (one body each: two boxes can hold the same piece)

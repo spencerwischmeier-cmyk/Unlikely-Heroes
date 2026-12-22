@@ -9,14 +9,17 @@ extends RefCounted
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-load312") and not OS.has_feature("web")
 static var LOG: bool = OS.get_cmdline_user_args().has("--load312-log")
 const LIST := "user://load312/scripts.txt"
+const L495 := preload("res://scripts/level/load495/load495.gd")
 static var _req: PackedStringArray = []
 static var _t0 := 0
 static var _bad: PackedStringArray = []
 
-static func start() -> void:
+static func start(early := false) -> void:     # load495: shot.gd calls it first (early), Game again for --no-load495
+	if early != L495.ON: return
 	if not ON or not FileAccess.file_exists(LIST): return
-	if preload("res://scripts/level/flake265/flake265.gd").no_threaded_loads(): return   # flake265: headless dummy renderer races
+	if preload("res://scripts/level/flake265/flake265.gd").no_threaded_loads() and not (L495.ON and L495.HEADLESS): return   # flake265: headless dummy renderer races
 	_t0 = Time.get_ticks_msec()
+	if L495.start(FileAccess.get_file_as_string(LIST).split("\n", false)): return   # load495: read once, in two parts
 	for p in FileAccess.get_file_as_string(LIST).split("\n", false):
 		if not ResourceLoader.exists(p) or ResourceLoader.has_cached(p): continue
 		if ResourceLoader.load_threaded_request(p, "", false) == OK: _req.append(p)
@@ -24,6 +27,9 @@ static func start() -> void:
 
 static func at_title() -> void:
 	if not ON: return
+	if not L495.at_title():     # load495: a part failed; find the scripts that no longer parse
+		for p in FileAccess.get_file_as_string(LIST).split("\n", false):
+			if ResourceLoader.has_cached(p) and not (load(p) as Script).can_instantiate(): _bad.append(p)
 	var waited := 0
 	var failed := 0
 	for p in _req:

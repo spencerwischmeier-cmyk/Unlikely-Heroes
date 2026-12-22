@@ -188,7 +188,7 @@ func start_overtime() -> void:
 		if Snd.audio20: get_tree().create_timer(0.9, false).timeout.connect(func(): Game.say("bp_grudd_overtime", true))
 		else: Game.say("bp_grudd_overtime", true)
 	if Game.hud and Game.hud.has_method("show_banner"):
-		Game.hud.show_banner("OVERTIME!", "The deck goes live: dark plates or high ground!", DECK_COL)
+		Game.hud.show_banner("OVERTIME!", preload("res://scripts/level/text495/text495.gd").v("The deck's going live: stand on a dark plate or get up high!", "The deck goes live: dark plates or high ground!"), DECK_COL)
 	Game.combat_event.emit("boss_overtime", boss.position)
 	if Engine.has_meta("et_log"): print("[boss] overtime at hp %.0f" % boss.hp)
 
@@ -345,7 +345,7 @@ func _bands_tease(u: float) -> void:
 	ph = "tease"
 	for s in 2:
 		_show_set(s, true)
-		(mats[s] as StandardMaterial3D).albedo_color.a = 0.2 * (0.5 + 0.5 * sin(u * 30.0 + s * PI)) * clampf((u - 0.4) * 3.0, 0, 1)
+		(mats[s] as StandardMaterial3D).albedo_color.a = 0.2 * (0.5 + 0.5 * preload("res://scripts/level/a11y495/a11y495.gd").wave(u + s * PI / 30.0, 30.0)) * clampf((u - 0.4) * 3.0, 0, 1)
 
 func _show_set(s: int, on: bool) -> void:
 	for i in range(s, bands.size(), 2): (bands[i] as Node3D).visible = on

@@ -20,7 +20,7 @@ extends Node
 const MODS := {
 	# ---- Arc Lancer (evolves into ARC STORM)
 	"lancer_cool": { weapon = "arc_lancer", lv = 2, price = 2, path = 0, name = "COOL COILS",
-		desc = "Copper coils from a Skyharbor fridge. Heat builds 25% slower, so you fire longer before the vent." },
+		desc = "Copper coils from a Skyharbor fridge. Heat builds 25% slower, so you fire longer before it overheats." },
 	"lancer_bounce": { weapon = "arc_lancer", lv = 3, price = 3, path = 1, name = "BOUNCE BOLTS",
 		desc = "Springy bolt tips. A bolt that hits a wall ricochets once and keeps looking for bots." },
 	"lancer_cling": { weapon = "arc_lancer", lv = 4, price = 5, path = 1, name = "STATIC CLING",
@@ -38,7 +38,7 @@ const MODS := {
 	"lancer_twin": { weapon = "arc_lancer", lv = 4, price = 5, path = 3, name = "TWIN LANCE",
 		desc = "Vent Lance fires two piercing lances in a V." },
 	"lancer_melt": { weapon = "arc_lancer", lv = 5, price = 8, path = 3, fin = true, name = "MELTDOWN",
-		desc = "Evolution finisher. Arc Storm never jams: at full heat it bursts in a lightning nova that knocks bots flat and cools right down." },
+		desc = "Evolution finisher. Arc Storm never overheats: at full heat it bursts in a lightning nova that knocks bots flat and cools right down." },
 	# ---- Scatter Bloom (evolves into FULL BLOOM)
 	"bloom_thorn": { weapon = "scatter_bloom", lv = 2, price = 2, path = 0, name = "THORNY PETALS",
 		desc = "Sharper petals. Every pellet goes through one more bot." },
@@ -313,7 +313,7 @@ func _late_migrate() -> void:
 
 func _on_found(kind: String, id: String) -> void:
 	match kind:
-		"cache": if id.begins_with("sec_"): _pay(1, "Secret stash")
+		"cache": if id.begins_with("sec_"): _pay(1, preload("res://scripts/level/text495/text495.gd").v("Secret cache", "Secret stash"))
 		"gripe": _pay(GRIPE_NIBS, "Gripe settled")
 		"washer": if id.begins_with("job_"): _pay(1, "Side job gold")
 
