@@ -214,9 +214,11 @@ func _ready() -> void:
 	# outriggers (dropped in phase 2)
 	for c in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
 		var o := Node3D.new(); o.position = Vector3(c.x * 2.5, 0, c.y * 1.9); add_child(o)
-		_box(o, Vector3(0.35, 1.0, 0.35), yellow, Vector3(0, 0.7, 0))
-		_box(o, Vector3(1.0, 0.18, 1.0), dark, Vector3(0, 0.1, 0))
-		_box(o, Vector3(1.2, 0.25, 0.3), dark, Vector3(-c.x * 0.6, 1.1, 0))
+		if preload("res://scripts/level/rig514/rig514.gd").ON: preload("res://scripts/level/rig514/rig514.gd").build(o, c.x)     # rig514: jacks instead of boxes
+		else:
+			_box(o, Vector3(0.35, 1.0, 0.35), yellow, Vector3(0, 0.7, 0))
+			_box(o, Vector3(1.0, 0.18, 1.0), dark, Vector3(0, 0.1, 0))
+			_box(o, Vector3(1.2, 0.25, 0.3), dark, Vector3(-c.x * 0.6, 1.1, 0))
 		o.visible = false; outriggers.append(o)
 	turn.position.y = 1.6; add_child(turn)
 	if not no_feel: preload("res://scripts/chars/enemy122.gd").attach_boss(self, turn)     # enemy122: the turret rocks with the tracks
@@ -234,7 +236,8 @@ func _ready() -> void:
 	_box(turn, Vector3(2.62, 0.2, 1.22), yellow, Vector3(0, 1.2, -1.7))
 	# jib mount and the stub left when the jib is ripped off
 	stub.position = Vector3(0, 2.5, 0.8); turn.add_child(stub)
-	_box(stub, Vector3(1.0, 0.5, 0.5), dark, Vector3.ZERO)
+	if preload("res://scripts/level/rig514/rig514.gd").ON: preload("res://scripts/level/rig514/rig514.gd").mount(stub)     # rig514: a hinge bracket
+	else: _box(stub, Vector3(1.0, 0.5, 0.5), dark, Vector3.ZERO)
 	boom.position = Vector3(0, 2.5, 0.8); turn.add_child(boom)
 	for p in [Vector2(-0.35, -0.3), Vector2(0.35, -0.3), Vector2(-0.35, 0.3), Vector2(0.35, 0.3)]:
 		_box(boom, Vector3(0.12, 0.12, BOOM), yellow, Vector3(p.x, p.y, BOOM / 2))
@@ -599,7 +602,8 @@ static func quake_ring_res() -> Array:
 		var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 		m.albedo_color = Color(1, 0.55, 0.2, 0.9)
-		_quake_res = [tm, m]
+		if preload("res://scripts/level/wave513/wave513.gd").ON: preload("res://scripts/level/wave513/wave513.gd").dress(m)     # wave513: a low wave, same radius
+		_quake_res = [preload("res://scripts/level/wave513/wave513.gd").mesh(0.3, 0.5) if preload("res://scripts/level/wave513/wave513.gd").ON else tm, m]
 	return _quake_res
 
 func _quake_ring() -> void:
