@@ -267,7 +267,7 @@ func port_pos() -> Vector3:
 
 # ------------------------------------------------------------------ Dodger Ping: the weak point
 func _build_weak_plate() -> void:
-	weak_plate = MeshInstance3D.new(); weak_plate.mesh = Look.box(Vector3(1.15, 0.34, 0.08))
+	weak_plate = MeshInstance3D.new(); weak_plate.mesh = Look.box(Vector3(1.15, 0.34, 0.08)) if not preload("res://scripts/level/lip520/lip520.gd").ON else preload("res://scripts/level/debris505/debris505.gd").box(Vector3(1.15, 0.34, 0.08))
 	weak_plate.material_override = Look.mat("glow:#9eff59:6")
 	weak_plate.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	weak_plate.position = Vector3(0, 1.28, 1.47); weak_plate.visible = false
@@ -658,7 +658,7 @@ class Counterweight extends Piece:
 		hit_body(Vector3(1.8, 2.0, 1.8), Vector3(0, -0.5, 0), false, block)
 		cable = Look.piece(self, Look.cyl(0.05, 0.05, 1.0, 6), Look.mat("metal:#20242a"), Vector3.ZERO, false)
 		cable.top_level = true
-		ring = Look.piece(self, Look.torus(kit.CW_R - 0.25, kit.CW_R, 40), Look.mat("hazard"), Vector3.ZERO, false)
+		ring = Look.piece(self, Look.torus(kit.CW_R - 0.25, kit.CW_R, 96 if preload("res://scripts/level/lip520/lip520.gd").ON else 40), Look.mat("hazard"), Vector3.ZERO, false)
 		ring.top_level = true; ring.scale = Vector3(1, 0.06, 1)
 		_target(true)
 

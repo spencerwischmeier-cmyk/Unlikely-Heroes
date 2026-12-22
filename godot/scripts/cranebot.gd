@@ -687,6 +687,7 @@ func _build_lip() -> void:
 		lip = MultiMeshInstance3D.new(); lip.multimesh = mm; lip.material_override = lip_mat
 		lip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; lip.top_level = true
 		add_child(lip)
+		preload("res://scripts/level/lip520/lip520.gd").lamps(lip, lip_mat)     # lip520: trays with a glass strip
 	var xfs: Array = []
 	var r := area
 	var sides := [[Vector2(r.position.x, r.position.y), Vector2(r.end.x, r.position.y), Vector2(0, -1)],
