@@ -130,7 +130,7 @@ func _line(g: GeometryInstance3D) -> void:
 		if mesh == null or not (mesh is BoxMesh or mesh is CylinderMesh or mesh is CapsuleMesh): return
 		n = _thin(g as MultiMeshInstance3D, mesh.get_aabb())
 		if n == 0: return
-	elif g is MeshInstance3D and CABLES.has(String(g.name)):
+	elif g is MeshInstance3D and (CABLES.has(String(g.name)) or String(g.name).begins_with("MastCable")):      # i656: a mesh a cable
 		mesh = (g as MeshInstance3D).mesh
 		if mesh == null or mesh.get_surface_count() != 1: return
 		tube = _tube_r(mesh); n = 1
