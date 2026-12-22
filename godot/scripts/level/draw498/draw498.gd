@@ -24,7 +24,9 @@ extends Node
 ## positions are kept back when they are made (keep()), corners shared, and dropped once read.
 ## Left alone: other meshes that live only on the renderer's side (reading them back would stall it mid-play), and any batch
 ## of more than KEEP_VERTS points (49 of them hold two thirds of all points: little to win, a lot of memory).
+## o628 (`--no-o628`): small meshes made in code too (the close-up shape layers): read a few a frame once the rest is sorted (level/o628/o628.gd).
 const T := preload("res://scripts/level/draw498/draw498_twin.gd")
+const O628 := preload("res://scripts/level/o628/o628.gd")
 static var ON := not OS.get_cmdline_user_args().has("--no-draw498")
 static var ON504 := not OS.get_cmdline_user_args().has("--no-draw504")
 const BIG := 40.0                # draw504: a floor slab longer than this stays on its own (its batch would reach into every cascade)
@@ -124,6 +126,7 @@ func _process(dt: float) -> void:
 				if not WorkerThreadPool.is_group_task_completed(_weld_id): return
 				WorkerThreadPool.wait_for_group_task_completion(_weld_id); _weld_id = -1; _weld_jobs.clear()
 			_sort()
+		4: _fetch()
 		2:
 			_t += dt
 			if _t < WATCH: return
@@ -132,6 +135,27 @@ func _process(dt: float) -> void:
 			_worst = maxi(_worst, Time.get_ticks_usec() - t0)
 			_follow(); _flush()
 		3: _follow(); _flush()
+
+## o628: pieces with a small mesh made in code: which, and how often each mesh is used; then the meshes left to read
+var _later: Array[int] = []
+var _uses := {}                  # Mesh -> pieces
+var _own := {}                   # Mesh -> true: read here (it may serve several pieces)
+var _reads: Array = []
+var n_own := 0
+var _raw: Array = []
+func _fetch() -> void:
+	var t0 := Time.get_ticks_usec()
+	for k in O628.A_FRAME:
+		if _reads.is_empty() or (k > 0 and Time.get_ticks_usec() - t0 > 700): break
+		var m: ArrayMesh = _reads.pop_back()
+		var e := O628.read(m)
+		if not e.is_empty(): kept[m] = e; _own[m] = true; _weld_jobs.append(e)
+	_worst_read = maxi(_worst_read, Time.get_ticks_usec() - t0)
+	if not _reads.is_empty(): return
+	if not _weld_jobs.is_empty(): _weld_id = WorkerThreadPool.add_group_task(_weld, _weld_jobs.size(), -1, false, "draw498")
+	twins = _later; _later = []; _i = 0
+	_state = 1
+var _worst_read := 0
 
 func _skip(why: String, n := 1) -> void:
 	skipped[why] = int(skipped.get(why, 0)) + n
@@ -143,7 +167,10 @@ func _sort() -> void:
 		var t := instance_from_id(twins[_i]) as MeshInstance3D
 		_i += 1
 		if t == null or not t.is_inside_tree(): _skip("gone"); continue
-		if not (t.mesh is PrimitiveMesh) and not kept.has(t.mesh): _skip("array mesh"); continue
+		if not (t.mesh is PrimitiveMesh) and not kept.has(t.mesh):
+			if _own.is_empty() and O628.takes(t): _later.append(twins[_i - 1]); _uses[t.mesh] = int(_uses.get(t.mesh, 0)) + 1
+			else: _skip("array mesh")
+			continue
 		if t.get_script() != null or t.skin != null: _skip("scripted"); continue
 		if t.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY and (t.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_ON \
 			or t.visibility_range_begin > 0.0 or not t.visibility_parent.is_empty() or t.visibility_range_fade_mode != GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED):
@@ -161,15 +188,32 @@ func _sort() -> void:
 			if s.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED or s.distance_fade_mode != BaseMaterial3D.DISTANCE_FADE_DISABLED \
 				or s.grow or s.billboard_mode != BaseMaterial3D.BILLBOARD_DISABLED or s.no_depth_test: _skip("material"); continue
 			cull = s.cull_mode
+		if t.mesh.get_surface_count() > 1 and not _alike(t, cull): _skip("material"); continue
 		var c := (t.global_transform * t.mesh.get_aabb().get_center() / CELL).floor()
 		var k := [c, cull, t.layers]
 		if not _cells.has(k): _cells[k] = []
 		_cells[k].append([t, t.global_transform])
+	if not _later.is_empty() and _own.is_empty():             # o628: a second round with these, once their meshes are read
+		for m: ArrayMesh in _uses:
+			if int(_uses[m]) * O628.points(m) <= O628.MAX_ALL: _reads.append(m)
+		_own[null] = true
+		_state = 4
+		return
 	for k in _cells:
 		if _cells[k].size() >= MIN_GROUP: _jobs.append(k)
 		else: _skip("few in cell", _cells[k].size())
 	_t = 0.0
 	_state = 2
+
+## o628: every surface's shadow is just the mesh's own shape, with the first one's cull mode
+func _alike(t: MeshInstance3D, cull: int) -> bool:
+	for i in t.mesh.get_surface_count():
+		var m := t.get_active_material(i)
+		if m == null:
+			if cull != 0: return false
+		elif D506._cull(m) != cull: return false
+	return true
+const D506 := preload("res://scripts/level/draw506/draw506.gd")
 
 ## draw504: a surface shader whose shadow is just the mesh's own shape: its cull mode (+ DITHERS if it is one of pop222's
 ## dithering copies), else -1. Read once per shader.
@@ -200,8 +244,8 @@ func _build() -> void:
 	if _todo.is_empty() and _verts.is_empty():
 		if _jobs.is_empty():
 			_state = 3
-			_cells.clear(); _lines.clear(); twins.clear(); kept.clear()
-			if _log: print("[draw498] %d pieces cast from %d batches, longest building frame %.1f ms; %d of them merged level pieces (%d points); left alone %s" % [rows.size(), n_batches, _worst / 1000.0, n_kept, v_kept, skipped])
+			_cells.clear(); _lines.clear(); twins.clear(); kept.clear(); _uses.clear()
+			if _log: print("[draw498] %d pieces cast from %d batches, longest building frame %.1f ms; %d of them merged level pieces, %d small meshes made in code (%d read, longest frame %.1f ms), together %d points; left alone %s" % [rows.size(), n_batches, _worst / 1000.0, n_kept, n_own, _own.size() - 1, _worst_read / 1000.0, v_kept, skipped])
 			return
 		_key = _jobs.pop_back()
 		_todo = _cells[_key]
@@ -243,8 +287,9 @@ func _read(c: Array) -> void:
 	else:
 		if not kept.has(t.mesh): _skip("mesh changed"); return
 		src = kept[t.mesh][0]; si = kept[t.mesh][1]
-		kept.erase(t.mesh)
-		n_kept += 1; v_kept += src.size()
+		if _own.has(t.mesh): n_own += 1; si = si.duplicate()  # (may serve another piece; the indices are changed below)
+		else: kept.erase(t.mesh); n_kept += 1
+		v_kept += src.size()
 	if si.is_empty(): _skip("no index"); return
 	var xf: Transform3D = t.global_transform
 	var d: float = t.visibility_range_end if t.visibility_range_end > 0.0 else FAR
@@ -325,11 +370,13 @@ func _hand_over(r: int) -> void:
 	t.set("own", self); t.set("idx", r)
 	t.set_notify_transform(true)
 
+static func text(cull: int) -> String:
+	var c := SHADER.replace("cull_back", ["cull_back", "cull_front", "cull_disabled"][cull % DITHERS])
+	return c.replace("#define DITHER 0", "#define DITHER 1") if cull >= DITHERS else c
+
 func _material(cull: int) -> ShaderMaterial:
 	if not _mats.has(cull):
-		var sh := Shader.new()
-		sh.code = SHADER.replace("cull_back", ["cull_back", "cull_front", "cull_disabled"][cull % DITHERS])
-		if cull >= DITHERS: sh.code = sh.code.replace("#define DITHER 0", "#define DITHER 1")
+		var sh: Shader = preload("res://scripts/level/o618/once618.gd").of(text(cull))      # (o631 has drawn it behind the title)
 		var m := ShaderMaterial.new(); m.shader = sh
 		m.set_shader_parameter("px_k", maxf(_k, 0.0))
 		_mats[cull] = m

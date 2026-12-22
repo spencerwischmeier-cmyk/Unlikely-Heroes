@@ -381,9 +381,10 @@ func gate(id: String, center: Vector3, width: float, height := 4.0, along_x := t
 	box(Vector3(0, height / 2, 0), size, field_mat, true, n)
 	for s in [-1, 1]:
 		var off: Vector3 = Vector3(s * width / 2, 0, 0) if along_x else Vector3(0, 0, s * width / 2)
-		box(off + Vector3(0, height / 2 + 0.2, 0), Vector3(0.5, height + 0.4, 0.5), mat_dark, true, n)
+		var post := box(off + Vector3(0, height / 2 + 0.2, 0), Vector3(0.5, height + 0.4, 0.5), mat_dark, true, n)
 		mesh_at(SphereMesh.new(), M.glow(Color(1, 0.3, 0.2), 5.0), off + Vector3(0, height + 0.6, 0), n).scale = Vector3.ONE * 0.5
 		P505.post(self, n, off, height + 0.4)
+		preload("res://scripts/level/g659/g659.gd").with(post, n.get_children().slice(post.get_index() + 1))   # g659: its trim and lamp go when the camera hides it
 	gates[id] = n
 
 func open_gate(id: String) -> void:

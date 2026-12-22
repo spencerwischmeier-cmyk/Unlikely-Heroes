@@ -41,7 +41,7 @@ func _twin(m: MeshInstance3D) -> void:
 	if not _codes.has(mat.shader):
 		var c := far_code(mat.shader.code)
 		var s: Shader = null
-		if c != "": s = Shader.new(); s.code = c
+		if c != "": s = preload("res://scripts/level/o618/once618.gd").of(c)      # (o631 has drawn it behind the title)
 		_codes[mat.shader] = s
 	if _codes[mat.shader] == null: stats.left += 1; return
 	var fm: ShaderMaterial = mat.duplicate(); fm.shader = _codes[mat.shader]

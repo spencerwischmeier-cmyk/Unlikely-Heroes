@@ -17,6 +17,7 @@ extends Node
 const LH := preload("res://scripts/level/cam146/lens_hide.gd")
 const F495 := preload("res://scripts/level/fix495/fix495.gd")   # fix495: a landed arena drop covering Vesk
 const C325 := preload("res://scripts/level/cam325/cam325.gd")   # cam325: drops listed within 0.25 s, hides kept over a relist
+const O702 := preload("res://scripts/level/o702/o702.gd")
 const HOLD := 0.35
 const NEAR := 1.1
 const REACH := 3.2
@@ -153,6 +154,9 @@ func _process(dt: float) -> void:
 	var lens := _lens(cam)
 	var vs := get_viewport().get_visible_rect().size
 	for u in _units:
+		if O702.ON and not u.hid:     # o702: only its pieces near the lens; the rest of the loop is for one that is or gets hidden
+			var nu = O702.near(u, lens, REACH, dt)
+			if (nu == null or not _blocked(nu, lens, cam, vs)) and not (is_instance_valid(u.k) and F495.covers(u.k, u.ms, lens)): continue
 		var box := AABB(); var first := true
 		for m in u.ms:
 			if not is_instance_valid(m): continue
