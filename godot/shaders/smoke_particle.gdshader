@@ -5,11 +5,13 @@ render_mode blend_mix, cull_disabled, depth_draw_never, diffuse_lambert_wrap, sp
 
 uniform float ember = 0.0;
 uniform vec3 ember_col : source_color = vec3(1.0, 0.42, 0.12);
+uniform float soft_k = 0.0;   // haze577: soft edge as a share of the puff's width (0 = 1.2 m for every puff)
 uniform sampler2D depth_texture : hint_depth_texture, filter_linear_mipmap;
 
 varying vec4 pc;
 varying float age;
 varying float seed;
+varying float soft_m;
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p) {
@@ -24,6 +26,7 @@ void vertex() {
 	w = w * mat4(vec4(cos(a), -sin(a), 0, 0), vec4(sin(a), cos(a), 0, 0), vec4(0, 0, 1, 0), vec4(0, 0, 0, 1));
 	MODELVIEW_MATRIX = VIEW_MATRIX * w * mat4(vec4(length(MODEL_MATRIX[0].xyz), 0, 0, 0), vec4(0, length(MODEL_MATRIX[1].xyz), 0, 0), vec4(0, 0, length(MODEL_MATRIX[2].xyz), 0), vec4(0, 0, 0, 1));
 	MODELVIEW_NORMAL_MATRIX = mat3(MODELVIEW_MATRIX);
+	soft_m = max(1.2, soft_k * 2.0 * abs(VERTEX.x) * length(MODEL_MATRIX[0].xyz));
 	pc = COLOR;
 	age = INSTANCE_CUSTOM.y;
 	seed = float(INSTANCE_ID) * 3.17;
@@ -38,8 +41,15 @@ void fragment() {
 	vec3 nrm = normalize(vec3(q * 1.6 + (vec2(n) - 0.5) * 0.6, 0.6));
 	NORMAL = nrm;
 	float d = textureLod(depth_texture, SCREEN_UV, 0.0).r;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	if (soft_k > 0.0) d = d * 2.0 - 1.0;   // haze577: this renderer's depth runs -1..1
+#endif
 	vec4 vp = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, d, 1.0); vp.xyz /= vp.w;
-	float soft = clamp((VERTEX.z - vp.z) / 1.2, 0.0, 1.0);
+	float soft = clamp((VERTEX.z - vp.z) / soft_m, 0.0, 1.0);
+	if (soft_k > 0.0) {
+		soft = soft * soft * (3.0 - 2.0 * soft);
+		a *= 1.0 - smoothstep(0.6, 1.0, length(q) * 2.0);   // haze577: round, and gone before the card's own border
+	}
 	ALBEDO = pc.rgb * (0.75 + 0.5 * n);
 	ALPHA = clamp(a * pc.a * soft * (0.7 + 0.6 * n), 0.0, 1.0);
 	BACKLIGHT = vec3(0.35, 0.3, 0.26);
