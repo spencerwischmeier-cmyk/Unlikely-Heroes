@@ -8,6 +8,7 @@ extends RefCounted
 const T := preload("res://scripts/level/tall532/tall532.gd")
 const Device := preload("res://scripts/device.gd")
 const M := preload("res://scripts/mats.gd")
+const Retro := preload("res://scripts/level/areas/y_junk_retrofit.gd")
 
 const HALF := 0.75            # rail to track centre
 ## the rail's outline, foot to head, right side (mirrored)
@@ -25,8 +26,34 @@ static func build(L: Node3D, steel: Material) -> void:
 		var b := T.Build.new(ArrayMesh.new())
 		b.add(steel); b.add(M.wood(Color(0.5, 0.38, 0.28))); b.add(L.mat_dark)
 		_stretch(b, r[1], r[2], r[3], r[4], rng)
-		var mi := MeshInstance3D.new(); mi.name = "TramTrack"; mi.mesh = b.done(); mi.position = Vector3(r[0], 0, 0)
+		var mi := MeshInstance3D.new(); mi.name = "TramTrack"; mi.mesh = _rusted(b, r[1], r[2]) if r[1] > 93.0 - 0.01 and not OS.get_cmdline_user_args().has("--no-junk-retrofit") else b.done(); mi.position = Vector3(r[0], 0, 0)
 		L.add_child(mi)
+
+## the halt stands in the Junkyard, whose plain pieces all get the rusty finish of y_junk_retrofit.gd. That pass only knows
+## boxes, so these tracks bring the same material and the measures it reads (kitbash.gdshader: each vertex's place and normal
+## in its own piece, and the piece's half extents) themselves.
+static func _rusted(b: T.Build, z0: float, z1: float) -> ArrayMesh:
+	var out := ArrayMesh.new()
+	for s in b.v.size():
+		var n := b.v[s].size()
+		if n == 0: continue
+		var half: Vector3 = [Vector3(0.06, 0.05, (z1 - z0) * 0.5), Vector3(1.1, 0.03, 0.15), Vector3(0.12, 0.05, 0.1)][s]
+		var uv := PackedVector2Array(); uv.resize(n); uv.fill(Vector2(half.x, half.y))
+		var uv2 := PackedVector2Array(); uv2.resize(n); uv2.fill(Vector2(half.z, 0.0))
+		var at := PackedFloat32Array(); at.resize(n * 4); var nr := PackedFloat32Array(); nr.resize(n * 4)
+		for i in n:
+			var p := b.v[s][i]; var q := Vector3.ZERO
+			match s:
+				0: q = Vector3(p.x - signf(p.x) * HALF, p.y - 0.095, p.z - (z0 + z1) * 0.5)          # the rail it is on
+				1: q = Vector3(p.x, p.y - 0.03, p.z - roundf(p.z))                                    # its sleeper
+			for k in 3: at[i * 4 + k] = q[k]; nr[i * 4 + k] = b.n[s][i][k]
+		var arr := []; arr.resize(Mesh.ARRAY_MAX)
+		arr[Mesh.ARRAY_VERTEX] = b.v[s]; arr[Mesh.ARRAY_NORMAL] = b.n[s]; arr[Mesh.ARRAY_INDEX] = b.x[s]
+		arr[Mesh.ARRAY_TEX_UV] = uv; arr[Mesh.ARRAY_TEX_UV2] = uv2; arr[Mesh.ARRAY_CUSTOM0] = at; arr[Mesh.ARRAY_CUSTOM1] = nr
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT))
+		var sm := b.mats[s] as StandardMaterial3D
+		out.surface_set_material(out.get_surface_count() - 1, Retro._mat(sm) if sm else b.mats[s])
+	return out
 
 static func _stretch(b: T.Build, z0: float, z1: float, broken: int, sleepers: bool, rng: RandomNumberGenerator) -> void:
 	for sx: float in [-1.0, 1.0]:
