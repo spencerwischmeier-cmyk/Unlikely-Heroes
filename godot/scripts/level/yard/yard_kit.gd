@@ -4,6 +4,7 @@ extends RefCounted
 
 const C94 := preload("res://scripts/level/card94/card94.gd")
 const M := preload("res://scripts/mats.gd")
+const T550 := preload("res://scripts/level/truss550/truss550.gd")
 
 static var _mats := {}
 static var _meshes := {}
@@ -161,7 +162,8 @@ static func lattice(parent: Node, pos: Vector3, w: float, h: float, m := "yellow
 			var b := Vector2(1, -1).rotated(side * PI / 2) * hw
 			web.append(_beam_tf(Vector3(a.x, y0, a.y), Vector3(b.x, y0 + sh, b.y), 0.12))
 			main.append(_box_tf(Vector3((a.x + b.x) * 0.5, y0 + sh, (a.y + b.y) * 0.5), Vector3(absf(b.x - a.x) + 0.2, 0.2, absf(b.y - a.y) + 0.2)))
-	_mm(n, m, main); _mm(n, "steel", web)
+	T550.tower(main, hw, sh, steps)
+	_mm(n, m, main); _mm(n, "steel", T550.angles(web, 0.12))
 	if collide: add_collider(n, Vector3(w + 0.2, h, w + 0.2), Vector3(0, h * 0.5, 0))
 	return n
 
@@ -181,7 +183,8 @@ static func girder(parent: Node, a: Vector3, b: Vector3, gh := 1.0, m := "yellow
 			if i % 2 == 0: web.append(_beam_tf(p0, p1 + Vector3(0, gh, 0), 0.1))
 			else: web.append(_beam_tf(p0 + Vector3(0, gh, 0), p1, 0.1))
 			if i % 3 == 0: web.append(_beam_tf(p0 + Vector3(0, gh, 0), p0 + Vector3(0, gh, 0) - side * s * 2.0, 0.1))
-	_mm(n, m, main); _mm(n, "steel", web)
+	T550.chords(main, a, b, side, gh, maxi(2, roundi(L / gh)))
+	_mm(n, m, main); _mm(n, "steel", T550.angles(web, 0.1))
 	return n
 
 ## Hazard stripe band on the floor (thin, no collision).
@@ -198,6 +201,7 @@ static func work_light(parent: Node, pos: Vector3, yaw := 0.0, c := Color(1, 0.8
 	head.name = "head"
 	cy(n, Vector3(0, h - 0.27, 0.82), 0.25, 0.05, "glow_white", Vector3(-1.1, 0, 0))
 	omni(n, Vector3(0, h - 0.9, 1.4), c, 2.2, 10.0)
+	T550.lamp(n, h)
 	return n
 
 ## A propaganda poster board on two legs. `text` is the slogan, `img` an optional texture path.
@@ -226,6 +230,7 @@ static func poster(parent: Node, pos: Vector3, yaw: float, text: String, img := 
 	if lit:
 		bx(n, Vector3(0, top + 0.3, 0.4), Vector3(size.x * 0.6, 0.1, 0.1), "dark")
 		bx(n, Vector3(0, top + 0.22, 0.42), Vector3(size.x * 0.55, 0.06, 0.12), "glow_white")
+	T550.poster(n, size, lit)
 	return n
 
 ## A propaganda loudspeaker pole: four horns and a red beacon. Returns the pole; "beacon" child spins.
@@ -242,6 +247,7 @@ static func loudspeaker(parent: Node, pos: Vector3, yaw := 0.0, h := 5.5) -> Nod
 	cy(beacon, Vector3.ZERO, 0.18, 0.35, "glow_red", Vector3.ZERO, 10)
 	bx(beacon, Vector3(0.13, 0, 0), Vector3(0.1, 0.3, 0.3), "chrome")
 	omni(n, Vector3(0, h + 0.3, 0), Color(1, 0.2, 0.12), 1.6, 7.0)
+	T550.speaker(n, h)
 	return n
 
 ## A cargo container (box collider, skinned with the docks container model).

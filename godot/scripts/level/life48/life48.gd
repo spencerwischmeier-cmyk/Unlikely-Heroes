@@ -209,6 +209,7 @@ func _gardener(species: String, r: Rect2, y: float, tint: int) -> void:
 	can.add_child(body)
 	var spout := MeshInstance3D.new(); spout.mesh = _box(Vector3(0.05, 0.05, 0.3)); spout.material_override = _mat("can", Color(0.35, 0.6, 0.55))
 	spout.position = Vector3(0, 0.08, 0.26); spout.rotation.x = 0.4; can.add_child(spout)
+	preload("res://scripts/level/drop536/drop536.gd").watering_can(body, spout)   # drop536
 	var cp := CPUParticles3D.new(); cp.amount = 10; cp.lifetime = 0.7; cp.emitting = false
 	cp.mesh = _drop(); cp.direction = Vector3(0, -0.3, 1); cp.spread = 14.0; cp.initial_velocity_min = 1.0; cp.initial_velocity_max = 1.6
 	cp.gravity = Vector3(0, -7, 0); cp.position = Vector3(0, 0.12, 0.42); cp.local_coords = false
@@ -250,7 +251,7 @@ func _hauler(r: Rect2, y: float, len_: float, tint_i: int) -> void:
 		return
 	var n := _model(BOT, Color(1.0, 0.72, 0.5), "bot_rust")
 	var holder := Node3D.new(); holder.add_child(n); n.scale = Vector3.ONE * 0.9
-	var crate := MeshInstance3D.new(); crate.mesh = _box(Vector3(0.5, 0.4, 0.5)); crate.material_override = _mat("crate", Color(0.52, 0.4, 0.26))
+	var crate := MeshInstance3D.new(); crate.mesh = preload("res://scripts/level/drop536/drop536.gd").crate(_box(Vector3(0.5, 0.4, 0.5))); crate.material_override = _mat("crate", Color(0.52, 0.4, 0.26))
 	holder.add_child(crate)
 	_add(holder, a, 0.0)
 	items.append({ k = "bot", n = holder, body = n, crate = crate, a = a, b = b, u = rng.randf(), dir = 1, pause = 0.0, sp = rng.randf_range(0.9, 1.3),

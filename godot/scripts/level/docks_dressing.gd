@@ -7,6 +7,7 @@ class_name DocksDressing
 const DIR := "res://models/docks/"
 const M := preload("res://scripts/mats.gd")
 
+const B542 := preload("res://scripts/level/ball542/ball542.gd")
 static var _aabbs := {}
 static var _tinted := {}   # shared tinted copies so containers of one colour batch
 
@@ -98,6 +99,8 @@ static func balloon(L: Node3D, ring: Vector3, rot_y: float, tint_mat: Material) 
 	if not _tinted.has("balloon_cream"): _tinted["balloon_cream"] = M.cloth(Color(0.95, 0.9, 0.8))
 	var tor := TorusMesh.new(); tor.inner_radius = 0.3; tor.outer_radius = 0.42; tor.ring_segments = 8; tor.rings = 16
 	var rm := MeshInstance3D.new(); rm.mesh = tor; rm.material_override = M.brass(); n.add_child(rm)
+	if B542.ON:      # ball542: sewn envelope, lines and fin on PC
+		B542.build(n, c.lightened(0.1), Color(0.95, 0.9, 0.8)); return
 	var env := SphereMesh.new(); env.radius = 2.6; env.height = 5.2; env.radial_segments = 24; env.rings = 12
 	var em := MeshInstance3D.new(); em.mesh = env; em.material_override = _tinted[key]; em.position.y = 3.6
 	em.scale = Vector3(1.25, 0.95, 1.0); n.add_child(em)

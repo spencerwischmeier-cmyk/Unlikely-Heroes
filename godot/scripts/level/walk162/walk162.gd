@@ -82,7 +82,7 @@ func _sign(L) -> bool:
 				bi.material_override = _board_mat; break
 		for m in L.find_children("*", "MeshInstance3D", false, false):
 			var mi := m as MeshInstance3D
-			if mi.mesh is SphereMesh and (mi.mesh as SphereMesh).radius < 0.2 and absf(mi.global_position.x - lp.x) < 0.2 and absf(mi.global_position.z - lp.z) < 0.4 and mi.global_position.y > lp.y and mi.global_position.y - lp.y < 1.0:
+			if ((mi.mesh is SphereMesh and (mi.mesh as SphereMesh).radius < 0.2) or float(mi.get_meta("bulb531", 1.0)) < 0.2) and absf(mi.global_position.x - lp.x) < 0.2 and absf(mi.global_position.z - lp.z) < 0.4 and mi.global_position.y > lp.y and mi.global_position.y - lp.y < 1.0:
 				mi.position.y += 0.5
 				return true
 		return false

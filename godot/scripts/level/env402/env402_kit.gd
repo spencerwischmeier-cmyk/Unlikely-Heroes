@@ -76,6 +76,7 @@ static func house(B, rng: RandomNumberGenerator, p: Vector3, yaw: float, w: floa
 	var wc: Color = WALLS[rng.randi() % WALLS.size()]
 	var rc: Color = ROOFS[rng.randi() % ROOFS.size()]
 	B.add("h_body", K.ubox(), Kit.paint("h_w_" + wc.to_html(false), wc, 0.85), Transform3D(bs.scaled_local(Vector3(w, h, d)), p + Vector3.UP * h * 0.5))
+	Kit.K565.trim(B, bs, p, Vector3(w, h, d), Kit.paint("h_t_" + wc.to_html(false), wc.darkened(0.12), 0.85), K.ubox())   # kit565
 	var flat := rng.randf() < 0.3
 	var top := p + Vector3.UP * h
 	if flat:
@@ -92,6 +93,7 @@ static func house(B, rng: RandomNumberGenerator, p: Vector3, yaw: float, w: floa
 		if rng.randf() < 0.75:   # a chimney poking through the slope
 			var cp := top + bs * Vector3(w * rng.randf_range(0.15, 0.3) * (1.0 if rng.randf() < 0.5 else -1.0), 0, d * rng.randf_range(-0.3, 0.3))
 			B.add("h_chim", K.ubox(), Kit.paint("h_chim", Color(0.55, 0.36, 0.3), 0.85), Transform3D(bs.scaled_local(Vector3(0.7, rh + 1.2, 0.7)), cp + Vector3.UP * (rh + 1.2) * 0.5))
+			Kit.K565.pots(B, bs, cp + Vector3.UP * (rh + 1.2), Kit.paint("h_chim", Color(0.55, 0.36, 0.3), 0.85), K.ubox())   # kit565
 	if rng.randf() < 0.25:   # a thin aerial
 		B.add("h_aerial", K.ubox(), Kit.paint("h_legs", Color(0.25, 0.24, 0.24), 0.7), Transform3D(Basis().scaled(Vector3(0.12, 3.5, 0.12)), top + bs * Vector3(-w * 0.3, 0, -d * 0.25) + Vector3.UP * 1.75))
 	# a warm window or two on the side (tiny emissive quads, read as lit rooms from far)

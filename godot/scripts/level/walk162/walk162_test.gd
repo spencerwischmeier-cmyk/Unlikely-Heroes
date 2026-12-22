@@ -71,7 +71,7 @@ func _run() -> void:
 			sign_ok = not lb.shaded
 			for m in L.find_children("*", "MeshInstance3D", false, false):
 				var mi := m as MeshInstance3D
-				if mi.mesh is SphereMesh and absf(mi.global_position.x - lb.global_position.x) < 0.2 and mi.global_position.y > lb.global_position.y + 0.9: bulb_ok = true
+				if (mi.mesh is SphereMesh or mi.has_meta("bulb531")) and absf(mi.global_position.x - lb.global_position.x) < 0.2 and mi.global_position.y > lb.global_position.y + 0.9: bulb_ok = true
 	_check("off-world sign: lettering unshaded", sign_ok)
 	_check("off-world sign: bulb raised clear of the board", bulb_ok)
 	print("[walk162-test] ", "ALL PASS" if _fails == 0 else "%d FAILED" % _fails)
