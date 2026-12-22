@@ -417,7 +417,9 @@ static func _surfaces(K, root: Node3D) -> int:
 	# clear water with depth, refraction and foam; glassy falls breaking into white. The kit's flowing
 	# channels duplicate water_mat but share its Shader, so swapping the code reaches all of them.
 	(K.water_mat as ShaderMaterial).shader.code = (load("res://shaders/water_hd.gdshader") as Shader).code
-	(K.fall_mat as ShaderMaterial).shader.code = (load("res://shaders/fall_hd.gdshader") as Shader).code
+	# fall511: the streaks no longer squeeze into grain as the game runs (`--no-fall511` = the old sheet)
+	var fall := "fall_hd" if OS.get_cmdline_user_args().has("--no-fall511") else "fall511"
+	(K.fall_mat as ShaderMaterial).shader.code = (load("res://shaders/%s.gdshader" % fall) as Shader).code
 	# richer, darker soil in the beds
 	if K.soil_mat is StandardMaterial3D:
 		var s := K.soil_mat as StandardMaterial3D
