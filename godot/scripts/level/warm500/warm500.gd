@@ -23,7 +23,6 @@ const CRISP := preload("res://scripts/level/sharp182/sharp182.gd")
 const CONT := preload("res://scripts/level/sharp182/container_mesh.gd")
 const O698 := preload("res://scripts/level/o631/o698.gd")
 const O631 := preload("res://scripts/level/o631/o631.gd")
-const G661 := preload("res://scripts/level/g661/g661.gd")
 const SWAY := preload("res://scripts/level/sway300/sway300.gd")
 const PER_FRAME := 1       # looks added to the view a frame (each may take a while on a PC's very first launch)
 const KEEP := 4            # frames each one is drawn
@@ -101,20 +100,16 @@ func _run() -> void:
 	_s300 = L.get_node_or_null("Sway300")
 	_wind = WIND.on(); _blast = L.get_node_or_null("Blast393") != null
 	var stack: Array = [[L.get_instance_id(), true]]   # [node, may pop222 / the batcher touch what is in it]
-	var g661 := G661.scout()      # the fast movers' looks (null with --no-g661)
 	var t := Time.get_ticks_usec()
 	var t1 := Time.get_ticks_msec()
 	while not stack.is_empty():
 		if Time.get_ticks_usec() - t > SLICE_US:
 			_us += Time.get_ticks_usec() - t
-			if not await FR.frame(self):
-				if g661: g661.free()
-				return
+			if not await FR.frame(self): return
 			t = Time.get_ticks_usec()
 		var e: Array = stack.pop_back()
 		var n := instance_from_id(e[0]) as Node
 		if n == null or n.name == "SkyWorld": continue
-		if g661: g661._look_at(n)
 		var s: Script = n.get_script()
 		var ok: bool = e[1] and (s == null or n == L or POP.ALLOW.has(String(s.resource_path).get_file()))
 		if n is GeometryInstance3D:
@@ -132,9 +127,6 @@ func _run() -> void:
 	_want(load("res://scripts/level/air150/air150.gd").bird_mat(), load("res://scripts/level/air150/air150.gd").bird_mesh(), layout(load("res://scripts/level/air150/air150.gd").bird_mesh(), 0))
 	for m in preload("res://scripts/level/g646/g646.gd").looks(): _want(m, PlaneMesh.new(), PRIM)        # the puddles, far and near
 	if preload("res://scripts/level/i658/i658.gd").on(): var q658: QuadMesh = preload("res://scripts/level/i658/i658.gd")._dot(); _want(q658.material, q658, PRIM)        # i658's drops
-	if g661:
-		for x in g661.looks(L, pop != null): _want(x[0], x[1], layout(x[1], 0))
-		g661.free()
 	var turn = O698.new(self) if _o631 != null and O698.ON else null
 	if turn != null:
 		if DisplayServer.get_name() == "headless" and _sim < 0: await turn.look(pop)
