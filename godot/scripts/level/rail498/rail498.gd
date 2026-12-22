@@ -40,9 +40,7 @@ static func find(r: Dictionary, dir: float, shoulder: float) -> Array:
 		var right := Vector3(t.x, 0, t.z).normalized().cross(Vector3.UP)
 		spots.append([u, _p_at(r, u) + Vector3(0, 1.55, 0) - right * shoulder, right])
 		u += 0.25
-	var reach := AABB(spots[0][1], Vector3.ZERO)
-	for s in spots: reach = reach.expand(s[1])
-	for id in preload("res://scripts/level/ride508/ride508.gd").near(r31.edges, reach.grow(TOUCH)):      # ride508: those the rail comes near
+	for id in r31.edges:
 		var b = instance_from_id(id)
 		if not (b is StaticBody3D) or not b.is_inside_tree() or not (b.collision_layer & 1): continue
 		for c in b.get_children():
@@ -73,7 +71,6 @@ static func passes(rid: RID) -> bool:
 
 ## camera_rig.gd update, before the pivot is placed: (lean to the right in m, tilt in rad)
 static func frame(cam, p, dt: float) -> Vector2:
-	preload("res://scripts/level/ride508/ride508.gd").tick()
 	if not ON: return Vector2.ZERO
 	var to := Vector2.ZERO
 	if p.riding:

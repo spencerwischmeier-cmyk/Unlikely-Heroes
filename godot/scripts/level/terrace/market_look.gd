@@ -46,7 +46,6 @@ static func kit(name_: String) -> Dictionary:
 	if _kits.has(name_): return _kits[name_]
 	var path := DIR + name_ + ".glb"
 	var out := { mesh = null, marks = {} }
-	var kept506: Mesh = null
 	if ResourceLoader.exists(path):
 		var scn: Node3D = (load(path) as PackedScene).instantiate()
 		var by_mat := {}; var order: Array = []
@@ -57,13 +56,11 @@ static func kit(name_: String) -> Dictionary:
 			st.commit(am)
 			am.surface_set_material(am.get_surface_count() - 1, _mat(m))
 			preload("res://scripts/level/draw506/draw506.gd").keep(am, st, _mat(m))   # draw506
-		kept506 = am   # draw607: the mesh draw506 kept (whatever reshapes it below, the placed one is swapped in at the end)
 		preload("res://scripts/level/front502/front503.gd").kit(path, am, order.map(func(m): return m.resource_name))   # rooms behind the windows (PC)
 		out.mesh = preload("res://scripts/level/lod511/lod511.gd").far(am)   # lod511: far versions
 		scn.free()
 	out.mesh = preload("res://scripts/level/cart578/cart578.gd").dress(path, out.mesh)   # cart578: shapes that hold up close (PC)
 	out.mesh = preload("res://scripts/level/rugs585/rugs585.gd").dress(path, out.mesh)   # rugs585: rugs, tarp, lamps, barrels, handcart (PC)
-	preload("res://scripts/level/draw506/draw506.gd").swap(kept506, out.mesh)   # draw607: draw506 keeps the mesh that is placed
 	_kits[name_] = out
 	return out
 

@@ -33,7 +33,7 @@ static func far(m: ArrayMesh) -> ArrayMesh:
 		tris += (a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else a[Mesh.ARRAY_VERTEX]).size() / 3
 		arrs.append(a)
 	if tris < MIN_TRIS: return m
-	var job := { mesh = m, arrs = arrs, lods = [], any = false, task = -1 }
+	var job := { mesh = m, arrs = arrs, lods = [], any = false, task = -1, old = load("res://scripts/level/o612/o612.gd").old_of(m), o612 = load("res://scripts/level/o612/o612.gd") }   # o612
 	if THREADED:
 		job.task = WorkerThreadPool.add_task(_simplify.bind(job), false, "lod511")
 		pending.append(job)
@@ -61,6 +61,7 @@ static func _simplify(job: Dictionary) -> void:
 			var ix := im.get_surface_lod_indices(i, l)
 			if area(a[Mesh.ARRAY_VERTEX], ix) < full * KEEP: break
 			lods[im.get_surface_lod_size(i, l)] = ix; job.any = true
+		if not job.old.is_empty(): job.o612.add_old(job.old, i, a, lods); job.any = true      # o612: the older model, further off
 		job.arrs[i] = a; job.lods.append(lods)
 
 ## fills in the meshes whose far versions are ready, up to `us` microseconds of them; `all` waits for every one

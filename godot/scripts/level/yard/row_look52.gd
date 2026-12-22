@@ -4,7 +4,6 @@ extends RefCounted
 ##   - the gantry: knee braces, ladders, hazard feet, a festoon of bulbs under each girder and across the back
 ##   - glossy puddles, a dashed fight ring and exit chevrons on the floor, roof work lamps, two cool/warm lights
 
-const G633 := preload("res://scripts/level/g633/g633.gd")
 const Kit := preload("res://scripts/level/yard/look52_kit.gd")
 const AL := preload("res://scripts/level/yard/arena_look.gd")
 const K := preload("res://scripts/level/yard/yard_kit.gd")
@@ -98,7 +97,7 @@ static func _container(boxes: Array, idx: int, D, S) -> void:
 				var p: Vector3 = c + ldir * sg * (2.5 - 0.6) + sdir * ss * 1.255
 				S.add("leaf|%s" % dc.to_html(), Kit.ubox(), Kit.flat_mat("leaf|%s" % dc.to_html(), dc, 0.55, 0.15), Kit.tf(p, (ldir.abs() * 1.18 + sdir.abs() * 0.07 + Vector3(0, H - 0.1, 0))))
 				S.add("lockbar", Kit.ubox(), K.mat("steel"), Kit.tf(p + sdir * ss * 0.06 + ldir * sg * -0.45, (Vector3(0, H - 0.25, 0) + ldir.abs() * 0.05 + sdir.abs() * 0.05)))
-		elif not (G633.ON and sg == (1.0 if long_x else -1.0)):   # g633: the container's own door end has its lock rods now
+		else:
 			# closed door: two lock bars each side of the seam, a dark seam line
 			for bx in [-0.8, -0.45, 0.45, 0.8]:
 				S.add("lockbar", Kit.ubox(), K.mat("steel"), Kit.tf(fc + sdir * bx + n * 0.03, (Vector3(0, H - 0.3, 0) + ldir.abs() * 0.06 + sdir.abs() * 0.05)))
@@ -117,7 +116,6 @@ static func _others(boxes: Array, idx: int) -> Array:
 	return o
 
 # ------------------------------------------------------------------ the gantry over the Row
-const G635 := preload("res://scripts/level/g635/g635.gd")      # rolled braces, round rungs (PC)
 static func _gantry(off: Vector3, boxes: Array, S) -> void:
 	var hz := AL.steel_mat("hazard", true)
 	var yl := AL.steel_mat("yellow", true)
@@ -131,13 +129,13 @@ static func _gantry(off: Vector3, boxes: Array, S) -> void:
 			S.add("g_haz", Kit.ubox(), hz, Kit.tf(p + Vector3(0, 3.0, 0), Vector3(0.7, 0.4, 0.7)))
 			for s in [-1.0, 1.0]:
 				# knee braces to the girder (along the girder's z), and a pair across it
-				if not G635.knee(S, p + Vector3(0, 7.6, 0), p + Vector3(0, 10.1, dirz * 2.6), 0.2): S.add("g_yel", Kit.ubox(), yl, Kit.beam_tf(p + Vector3(0, 7.6, 0), p + Vector3(0, 10.1, dirz * 2.6), 0.2))
+				S.add("g_yel", Kit.ubox(), yl, Kit.beam_tf(p + Vector3(0, 7.6, 0), p + Vector3(0, 10.1, dirz * 2.6), 0.2))
 				if s > 0: continue
-				if not G635.knee(S, p + Vector3(0, 8.4, 0), p + Vector3(inward * 1.5, 10.1, 0), 0.18): S.add("g_yel", Kit.ubox(), yl, Kit.beam_tf(p + Vector3(0, 8.4, 0), p + Vector3(inward * 1.5, 10.1, 0), 0.18))
+				S.add("g_yel", Kit.ubox(), yl, Kit.beam_tf(p + Vector3(0, 8.4, 0), p + Vector3(inward * 1.5, 10.1, 0), 0.18))
 			# ladder on the inward face
 			var lf := p + Vector3(inward * 0.38, 0, 0)
 			for r in [-0.2, 0.2]: S.add("g_dark", Kit.ubox(), dk, Kit.tf(lf + Vector3(0, 5.2, r), Vector3(0.05, 9.4, 0.05)))
-			for k in 22: if not G635.rung(S, lf + Vector3(0, 1.0 + k * 0.4, -0.2), lf + Vector3(0, 1.0 + k * 0.4, 0.2)): S.add("g_dark", Kit.ubox(), dk, Kit.tf(lf + Vector3(0, 1.0 + k * 0.4, 0), Vector3(0.05, 0.05, 0.4)))
+			for k in 22: S.add("g_dark", Kit.ubox(), dk, Kit.tf(lf + Vector3(0, 1.0 + k * 0.4, 0), Vector3(0.05, 0.05, 0.4)))
 			# lamp cage near the top and a cable run down the post
 			S.add("g_dark", Kit.ubox(), dk, Kit.tf(p + Vector3(inward * 0.5, 8.9, 0.0), Vector3(0.45, 0.4, 0.5)))
 			S.add("glow_white", Kit.ubox(), K.mat("glow_white"), Kit.tf(p + Vector3(inward * 0.76, 8.9, 0.0), Vector3(0.06, 0.28, 0.36)))

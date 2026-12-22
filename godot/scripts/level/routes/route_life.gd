@@ -206,7 +206,7 @@ func _sway_material(m: Material, mode: float, sh: Shader) -> Material:
 	return sm
 
 func _sway() -> void:
-	var sh := Shader.new(); sh.code = SWAY_SHADER; preload("res://scripts/level/o618/once618.gd").ready(sh)      # o618: the shared wind from the start
+	var sh := Shader.new(); sh.code = SWAY_SHADER
 	for path in Look._kits:
 		var p := String(path)
 		var mode := -1.0

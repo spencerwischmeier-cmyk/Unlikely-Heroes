@@ -73,7 +73,7 @@ func _physics_process(dt: float) -> void:
 ## the yard trolley's crate drops: a chain rattle at the hook as one starts to slip
 func _crate_drops() -> void:
 	if _yl == null or not is_instance_valid(_yl):
-		_yl = preload("res://scripts/level/spike532/spike532.gd").named(Game.level, "YardLife") if Game.level else null
+		_yl = Game.level.find_child("YardLife", true, false) if Game.level else null
 		if _yl == null: return
 	var drops = _yl.get("drops")
 	if not (drops is Array): return

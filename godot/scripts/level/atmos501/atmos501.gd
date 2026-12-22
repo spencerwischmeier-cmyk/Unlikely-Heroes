@@ -19,7 +19,6 @@ extends Node
 const Device := preload("res://scripts/device.gd")
 const F := preload("res://scripts/level/flake265/flake265.gd")
 const R245 := preload("res://scripts/level/roam245/roam245.gd")
-const O623 := preload("res://scripts/level/o623/o623.gd")
 const RAMP := 240.0                 # without atmos497: its ramp, from the moment the level is done
 
 var L
@@ -38,8 +37,6 @@ var _done_t := -1.0                 # (no atmos497) when the level was first see
 var _force := -1.0
 var _log_t := 0.0
 var _out := PackedFloat32Array()
-var _settle := true                 # one more look at every window once they should all be out
-var _flick: Array = []              # the flickering windows of _w (o623: with the power out for good only these change)
 
 static func on() -> bool:
 	return not OS.get_cmdline_user_args().has("--no-atmos501") and not Device.phone()
@@ -93,7 +90,7 @@ func _build() -> void:
 		var along := (dc.sweep as Vector3).dot(rel)
 		_w.append({ i = i, d = best, kind = kind, at = rng.randf_range(0.0, 8.0), along = along, delay = 0.0, out = 0.0, ph = rng.randf() * 100.0 })
 		if kind == 1: stats.dark += 1
-		else: stats.flicker += 1; _flick.append(_w[-1])
+		else: stats.flicker += 1
 		per[best] = true
 	# the wave: each window 0-5 s behind the district's first, along its sweep
 	for di in _d.size():
@@ -164,7 +161,6 @@ func _push() -> void:
 func _process(dt: float) -> void:
 	_t += dt
 	if _state == "end" or not is_instance_valid(_a496): return
-	if O623.ON and _state != "" and _tick - dt > 0.0: _tick -= dt; return     # (o623: nothing below changes a light between two ticks)
 	var done := R245.level_done()
 	var pn: Node = L.get_node_or_null("Panic") if L else null
 	if _state == "":
@@ -190,9 +186,7 @@ func _process(dt: float) -> void:
 		if _state == "back" and k >= float(dc.thr) and float(dc.wave_t) < 0.0: dc.wave_t = _t
 		if float(dc.wave_t) >= 0.0: back += 1
 	stats.back = back
-	var o6 = _a496.get("_o6") if O623.ON and shown else null
-	# o623: 10 s in, every window that fails is out (the last goes at 8 s + 0.6), so only the flickering ones still change
-	for w in (_flick if o6 != null and _state == "out" and since > 10.0 and not _settle else _w):
+	for w in _w:
 		var dc: Dictionary = _d[int(w.d)]
 		var goal := 0.0
 		if float(dc.wave_t) >= 0.0:
@@ -204,16 +198,12 @@ func _process(dt: float) -> void:
 		if int(w.kind) == 2 and goal > 0.0 and o >= 1.0:
 			# a flickering one: on, with irregular dips out (reduced flashing: held out)
 			var f := 1.0 if calm else (1.0 if sin(_t * 7.3 + float(w.ph)) * sin(_t * 2.9 + float(w.ph) * 1.7) > 0.35 else 0.15)
-			if o6 != null and not is_equal_approx(_out[int(w.i)], f): o6.touch(int(w.i))
 			_out[int(w.i)] = f
 			continue
-		var v := o * (1.0 if int(w.kind) == 1 else 0.15)
-		if o6 != null and not is_equal_approx(_out[int(w.i)], v): o6.touch(int(w.i))
-		_out[int(w.i)] = v          # a flickering window between dips stays mostly lit
-	if since > 10.0: _settle = false
+		_out[int(w.i)] = o * (1.0 if int(w.kind) == 1 else 0.15)          # a flickering window between dips stays mostly lit
 	if not shown: return
 	_a496.set("outage", _out)
-	if o6 == null: _a496.set("outage_dirty", true)
+	_a496.set("outage_dirty", true)
 	# the underglow
 	for dc in _d:
 		if dc.mat == null or int(dc.orb_kind) == 0: continue

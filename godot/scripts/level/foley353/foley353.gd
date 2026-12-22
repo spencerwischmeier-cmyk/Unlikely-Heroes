@@ -1,8 +1,6 @@
 extends Node
 ## foley353 (H154, 2026-12-13): Vesk's movement sounds land in step. `--no-foley353` = off.
 ## See /mnt/project-files/manager/foley353/report.md.
-## Test: `--foley353-test --no-title --no-bots --no-cutscenes --no-capture --vesk278-drive=1
-## --vesk278-only=walk,run,turn90,reverse,drop_run,drop_big,dash_run`, with `--fixed-fps 60` before `--`.
 const Device := preload("res://scripts/device.gd")
 static var ON := not OS.get_cmdline_user_args().has("--no-foley353")
 static var LOG := false
@@ -26,7 +24,6 @@ func _ready() -> void:
 	process_physics_priority = 160        # after the player (it advances the clip in its own physics step) and kick216
 	for x in OS.get_cmdline_user_args():
 		if x.begins_with("--foley353-log") or x == "--foley353-test": LOG = true
-	if a("--foley353-test"): preload("res://scripts/level/fix500/fix500.gd").no_drive(self)
 
 func _exit_tree() -> void:
 	if inst == self: inst = null

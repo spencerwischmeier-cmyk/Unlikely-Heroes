@@ -22,7 +22,6 @@ extends Node3D
 ## PC tier only (Device.lite(): off). `--no-birds377` off. Shared files: one line each in life48.gd (skip the item it
 ## flies), life163.gd (no own flush for a gull it flies) and weapon_feel.gd (shot_at).
 const B513 := preload("res://scripts/level/bird513/bird513.gd")   # bird shapes (PC)
-const S498 := preload("res://scripts/level/spike498/spike498.gd")
 const SRC := preload("res://scripts/level/birds377/birds377_src.gd")
 const D364 := preload("res://scripts/level/danger364/danger364.gd")
 const I101 := preload("res://scripts/level/inter101/inter101.gd")
@@ -107,7 +106,7 @@ func _notification(what: int) -> void:
 # ---------------------------------------------------------------- taking the birds over
 func _adopt() -> void:
 	var L := get_parent()
-	for v in SRC.collect(L, _names if S498.ON else null):
+	for v in SRC.collect(L):
 		var n: Node3D = v.n
 		var id := n.get_instance_id()
 		if _seen.has(id): continue
@@ -226,8 +225,6 @@ func _area(p: Vector3) -> String:
 	return lib.area_at(p)
 
 # ---------------------------------------------------------------- per frame
-var _name_i := -1
-var _names := {}
 func _process(dt: float) -> void:
 	var pl: Node3D = Game.player
 	if pl == null or not is_instance_valid(pl) or not pl.is_inside_tree(): return
@@ -240,10 +237,7 @@ func _process(dt: float) -> void:
 			return
 		_built = true; _add_new()
 	_adopt_t -= dt
-	if _adopt_t <= 0.0 and t < 150.0: _adopt_t = 3.0; _name_i = 0; _names = {}; if not S498.ON: _adopt()
-	if S498.ON and _name_i >= 0:      # spike498: the systems looked up one a frame, then the birds taken over
-		if _name_i < SRC.NAMES.size(): _names[SRC.NAMES[_name_i]] = SRC.node(get_parent(), SRC.NAMES[_name_i]); _name_i += 1
-		else: _name_i = -1; _adopt()
+	if _adopt_t <= 0.0 and t < 150.0: _adopt_t = 3.0; _adopt()
 	var pp := pl.global_position
 	_sw_t -= dt
 	if _sw_t <= 0.0: _sw_t = 2.0; _watch_switches()

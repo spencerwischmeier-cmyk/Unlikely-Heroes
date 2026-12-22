@@ -18,7 +18,6 @@ varying vec3 ln;    // mesh-local normal
 varying vec3 hm;    // half size in metres
 varying vec3 sc;
 varying float seed;
-varying vec3 part;  // g633: the shaped mesh's parts (g633.gd); any other mesh is all ones
 
 float h1(float x) { return fract(sin(x * 127.1) * 43758.5453); }
 float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -33,7 +32,6 @@ void vertex() {
 	lp = VERTEX * sc;
 	ln = NORMAL;
 	hm = half_ext * sc;
-	part = COLOR.rgb;
 	vec3 o = MODEL_MATRIX[3].xyz;
 	seed = fract(sin(dot(floor(o * 2.0), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
 }
@@ -54,18 +52,13 @@ void fragment() {
 	vec3 col = base;
 	float metal = 0.25; float rough = 0.55; float ao = 1.0;
 	vec2 bend = vec2(0.0);   // extra normal tilt for painted-on details (door rods, handles), in (u, v)
-	bool shaped = part.b < 0.5;   // g633: doors, slots and roof ribs are geometry here, not paint
-	if (shaped) ao = part.g;
-	if (shaped && part.r < 0.75) {
-		if (part.r < 0.25) { col = (vec3(0.15, 0.145, 0.14) + base * 0.06) * smoothstep(0.1, 0.8, part.g); rough = 0.72; metal = 0.5; }
-		else { col = mix(base, vec3(0.2), 0.55); rough = 0.42; metal = 0.6; }
-	} else if (corner) {
+	if (corner) {
 		col = vec3(0.15, 0.145, 0.14) + base * 0.06; rough = 0.72; metal = 0.5;
 		vec2 q = vec2(hu - abs(u), hv - abs(v));
-		if (!shaped && length(q - vec2(fw * 0.65)) < fw * 0.28) { col *= 0.3; ao = 0.5; }
+		if (length(q - vec2(fw * 0.65)) < fw * 0.28) { col *= 0.3; ao = 0.5; }
 	} else if (frame) {
 		col = base * 0.74; rough = 0.62;
-	} else if (face == 2 && !shaped) {
+	} else if (face == 2) {
 		float x = abs(u) / (hu - fw);
 		if (abs(u) < 0.012) { col = base * 0.3; ao = 0.6; }
 		// three pressings across each door
@@ -91,10 +84,10 @@ void fragment() {
 		float per = (face == 1) ? 0.6 : 0.3;
 		float pn = floor((u + hu) / per);
 		col *= 0.955 + 0.09 * h1(pn + 7.0 * float(face) + seed * 31.0);
-		if (face == 1 && !shaped) {   // a few shallow roof bows
+		if (face == 1) {   // a few shallow roof bows
 			float rb = fract((u + hu) / per);
 			if (rb < 0.08) bend.x = 0.35; else if (rb > 0.92) bend.x = -0.35;
-		} else if (face != 1) {
+		} else {
 			float st = fbm(vec2(u * 9.0 + seed * 17.0, v * 0.6 + 4.0));
 			col *= 1.0 - streaks * smoothstep(0.55, 0.8, st) * (0.35 + 0.65 * smoothstep(-hv, hv, v));
 		}

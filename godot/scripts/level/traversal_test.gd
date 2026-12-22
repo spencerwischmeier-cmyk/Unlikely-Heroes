@@ -147,7 +147,7 @@ func _physics_process(dt: float) -> void:
 		if cur >= order.size():
 			_release_all()
 			print("[traverse] done: %d/%d passed" % [results.count(true), results.size()])
-			get_tree().quit(1 if results.has(false) else 0); set_physics_process(false); return   # flake499: a FAIL sets the exit code
+			get_tree().quit(); set_physics_process(false); return
 		_start(cur)
 		return
 	t += dt

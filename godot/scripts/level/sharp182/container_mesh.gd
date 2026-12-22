@@ -10,7 +10,6 @@ const SIDE_RIBS := 16
 const END_RIBS := 7
 
 static var _mesh: ArrayMesh
-const G633 := preload("res://scripts/level/g633/g633.gd")      # g633: shaped doors, castings and ribs on PC
 
 static func get_mesh() -> ArrayMesh:
 	if _mesh: return _mesh
@@ -37,7 +36,6 @@ static func get_mesh() -> ArrayMesh:
 			for sy in [-1.0, 1.0]:   # corner castings
 				_box(st, Vector3(sx * (H.x - F * 0.6), sy * (H.y - F * 0.6), sz * (H.z - F * 0.6)), Vector3(F * 0.6, F * 0.6, F * 0.6))
 	_mesh = st.commit()
-	if G633.ON: _mesh = G633.make(HALF, _mesh)
 	return _mesh
 
 ## a quad facing n at distance d along n, spanning a0..a1 on axis a and b0..b1 on axis b

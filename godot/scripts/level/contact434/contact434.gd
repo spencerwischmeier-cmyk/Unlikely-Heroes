@@ -45,7 +45,7 @@ func cue_nodes() -> Array:
 func _ready() -> void:
 	if Device.phone():
 		set_process(false); return
-	var s: Shader = preload("res://scripts/level/o618/once618.gd").of(SH)   # o618: one object a text
+	var s := Shader.new(); s.code = SH
 	_mat = ShaderMaterial.new(); _mat.shader = s; _mat.render_priority = -1
 	_mesh = QuadMesh.new(); _mesh.size = Vector2.ONE; _mesh.orientation = PlaneMesh.FACE_Y
 	for i in MAX:

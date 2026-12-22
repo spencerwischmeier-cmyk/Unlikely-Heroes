@@ -13,7 +13,6 @@ var missed := 0
 var checked := 0
 var left := 0              # quits after which something of the old session still ran
 var _tw: Array = []        # the running tweens at the quit
-var _bytes := {}           # sound name -> bytes, measured once
 var _title := {}           # engine-wide state at the first title
 
 func _init(args: PackedStringArray) -> void:
@@ -65,31 +64,9 @@ func after_quit(tree: SceneTree, n: int) -> void:
 		left += 1
 		print("[soak496] LEFT RUNNING after quit %d: %d of %d tweens, for %s s so far" % [n, run.size(), _tw.size(), ", ".join(run.map(func(t): return "%.1f (loops left %d)" % [t.get_total_elapsed_time(), t.get_loops_left()]).slice(0, 12))])
 	_tw.clear()
-	_memory(n)
 	var s := state(tree)
 	if _title.is_empty(): _title = s; return
 	for k in s: if str(s[k]) != str(_title.get(k)): print("[soak496] STATE after quit %d: %s is %s, was %s after the first quit" % [n, k, s[k], _title.get(k)])
-
-## soak498: memory at the same moment of every quit (the new title is up, the level's late builders have not started), so
-## quits compare; and how much of it is sound files, which Snd loads at first use and keeps
-func _memory(n: int) -> void:
-	var c := 0; var b := 0
-	for k in Snd.streams:
-		var v = Snd.streams[k]
-		if not (v is AudioStream): continue
-		c += 1
-		if not _bytes.has(k): _bytes[k] = _size(v)
-		b += int(_bytes[k])
-	print("[soak498] title %d: static %.2f MB, objects %d, resources %d, sounds loaded %d of %d (%.2f MB)" % [n, Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, Performance.get_monitor(Performance.OBJECT_COUNT), Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT), c, Snd.streams.size(), b / 1048576.0])
-
-static func _size(v: AudioStream) -> int:
-	if v is AudioStreamWAV: return (v as AudioStreamWAV).data.size()
-	if v is AudioStreamMP3: return (v as AudioStreamMP3).data.size()
-	if v is AudioStreamOggVorbis and (v as AudioStreamOggVorbis).packet_sequence:
-		var s := 0
-		for page in (v as AudioStreamOggVorbis).packet_sequence.packet_data: for p in page: s += (p as PackedByteArray).size()
-		return s
-	return 0
 
 func done() -> void:
 	print("[soak496] tour: %d laps, %d checks, %d missed the checkpoint; quits with old tweens still running %d" % [laps, checked, missed, left])

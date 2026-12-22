@@ -138,7 +138,7 @@ func _continue() -> void:
 	var m: Node = Game.main.get_node_or_null("Menus") if Game.main else null
 	if m == null or not m.has_method("_quit_to_title"): return
 	_reloads += 1
-	if _reloads == 1 or _reloads % 10 == 0: _snaps.append(_containers())     # soak498: not every reload, 100 KB each
+	_snaps.append(_containers())
 	tour.pieces("before reload %d" % _reloads)
 	print("[soak258] %.0f s: quit to title + Continue (%d)  static %.1f MB  objects %d  resources %d  tex %.1f MB  buf %.1f MB" % [t, _reloads, Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, Performance.get_monitor(Performance.OBJECT_COUNT), Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT), Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0, Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED) / 1048576.0])
 	_fight.clear(); _fight_t = -1.0
@@ -281,9 +281,9 @@ func _container_growth() -> void:
 		var g := int(b[k]) - int(a.get(k, 0))
 		if g > 0: d.append([g, k, int(a.get(k, 0)), int(b[k])])
 	d.sort_custom(func(x, y): return x[0] > y[0])
-	print("[soak258] containers that grew between reload 1 and reload %d (static vars of scripts, autoload vars):" % (_reloads - _reloads % 10))
+	print("[soak258] containers that grew between reload 1 and reload %d (static vars of scripts, autoload vars):" % _snaps.size())
 	for e in d.slice(0, 40): print("[soak258]   +%d  %s  (%d -> %d)" % e)
-	# at reload 1, 10, 20 ..., the biggest ones, to see steady growth
+	# per reload, the biggest ones, to see steady growth
 	for e in d.slice(0, 8):
 		var line := ""
 		for sn in _snaps: line += "%d " % int(sn.get(e[1], 0))

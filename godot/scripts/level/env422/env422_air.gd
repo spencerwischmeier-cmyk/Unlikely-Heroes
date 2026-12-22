@@ -83,7 +83,7 @@ static func bfly_mat() -> StandardMaterial3D:
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 		m.alpha_scissor_threshold = 0.5
 		m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; m.vertex_color_use_as_albedo = true
-		m.albedo_texture = ImageTexture.create_from_image(img); m.disable_receive_shadows = not preload("res://scripts/level/o618/once618.gd").on()
+		m.albedo_texture = ImageTexture.create_from_image(img); m.disable_receive_shadows = true
 		_bfly_mat = m
 	return _bfly_mat
 
@@ -128,7 +128,7 @@ static func bee_mat() -> StandardMaterial3D:
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 		m.alpha_scissor_threshold = 0.5; m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
 		m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; m.vertex_color_use_as_albedo = true
-		m.albedo_texture = ImageTexture.create_from_image(img); m.disable_receive_shadows = not preload("res://scripts/level/o618/once618.gd").on()
+		m.albedo_texture = ImageTexture.create_from_image(img); m.disable_receive_shadows = true
 		_bee_mat = m
 	return _bee_mat
 

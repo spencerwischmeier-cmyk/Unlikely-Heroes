@@ -44,30 +44,15 @@ func _ready() -> void:
 
 ## duplicated streams (loop copies) lose their resource_path: name them by their shared packet data
 static var _ids := {}
-## spike498: name_of's table made one sound a frame (all in one frame took 28 ms, at the first level search); true once it
-## is there. name_of makes it whole if it is asked first, as before.
-static var _ids_new := {}
-static var _ids_at := 0
-static func ids_ready() -> bool:
-	if not _ids.is_empty(): return true
-	var names: Array = PANIC_BEDS + CALM_BEDS + CHEERS
-	if _ids_at < names.size():
-		_id_of(names[_ids_at], _ids_new); _ids_at += 1
-		return false
-	_ids = _ids_new; _ids_new = {}; _ids_at = 0
-	return true
-
-static func _id_of(n: String, ids: Dictionary) -> void:
-	if not Snd.has_sound(n): return
-	var o: AudioStream = Snd.stream(n)
-	if o is AudioStreamOggVorbis: ids[(o as AudioStreamOggVorbis).packet_sequence] = n
-	elif o is AudioStreamMP3: ids[_mp3_key(o)] = n
-
 static func name_of(s: AudioStream) -> String:
 	if s == null: return ""
 	if s.resource_path != "": return s.resource_path.get_file().get_basename()
 	if _ids.is_empty():
-		for n in PANIC_BEDS + CALM_BEDS + CHEERS: _id_of(n, _ids)
+		for n in PANIC_BEDS + CALM_BEDS + CHEERS:
+			if not Snd.has_sound(n): continue
+			var o: AudioStream = Snd.stream(n)
+			if o is AudioStreamOggVorbis: _ids[(o as AudioStreamOggVorbis).packet_sequence] = n
+			elif o is AudioStreamMP3: _ids[_mp3_key(o)] = n
 	if s is AudioStreamOggVorbis: return String(_ids.get((s as AudioStreamOggVorbis).packet_sequence, ""))
 	if s is AudioStreamMP3:
 		var id := s.get_instance_id()

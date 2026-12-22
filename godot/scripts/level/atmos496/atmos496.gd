@@ -22,7 +22,6 @@ const Fix499 := preload("res://scripts/level/fix499/fix499.gd")
 const Kit := preload("res://scripts/level/env361/env361_kit.gd")
 const W225 := preload("res://scripts/level/wind225/wind225.gd")
 const F := preload("res://scripts/level/flake265/flake265.gd")
-const O623 := preload("res://scripts/level/o623/o623.gd")
 const MID := Vector3(25, 0, -5)            # the middle of the islands (docks/sky.gd frame)
 const GATE := 500.0
 
@@ -40,9 +39,6 @@ var _gate_t := 0.0
 var _wmm: MultiMesh
 var _win: Array = []                       # { on: bool, lit: Color, k: float (0 dark..1 lit), next: float }
 var _wt := 0.0
-var _o6: O623.Windows                      # o623: only the windows with something to do
-var _figs_t := 0.0
-var _figs_go := false                      # a figure is on its way out or in
 # fans
 var _fmm: MultiMesh
 var _fans: Array = []                      # { p: Vector3, a: float, w: float }
@@ -249,7 +245,6 @@ func snap_rec(v: float) -> void:
 		w.k = 1.0 if w.on else 0.0
 		w.next = rng.randf_range(5.0, 140.0)
 		if _wmm: _wmm.set_instance_color(i, win_col(i, w))
-	if _o6: _o6.reset()
 	for i in _figs.size():
 		var f: Dictionary = _figs[i]
 		var out_ := rng.randf() < 0.4 * v
@@ -257,10 +252,6 @@ func snap_rec(v: float) -> void:
 		f.out = 1.0 if out_ else 0.0
 		f.t = rng.randf_range(4.0, 30.0) if out_ else rng.randf_range(5.0, 60.0) * (1.0 - 0.65 * v)
 		if _bmm: _place_fig(i)
-
-## s until a window that has just been switched on / off switches again
-func win_wait(on_: bool) -> float:
-	return _rng.randf_range(25.0, 140.0) * ((1.0 + rec) if on_ else 0.6 * (1.0 - 0.5 * rec))
 
 ## window i's colour: dark .. its lit colour by its own ease, held down by atmos501's outage
 func win_col(i: int, w: Dictionary) -> Color:
@@ -386,18 +377,14 @@ func _process(dt: float) -> void:
 	var calm := Game.calm()
 	if _wmm:
 		_wt += dt
-		if _wt >= 0.25 and O623.ON:
-			if _o6 == null: _o6 = O623.Windows.new(self)
-			_o6.step(_wt, calm)
-			_wt = 0.0
-		elif _wt >= 0.25:
+		if _wt >= 0.25:
 			for i in _win.size():
 				var w: Dictionary = _win[i]
 				if not calm:
 					w.next = float(w.next) - _wt
 					if float(w.next) <= 0.0:
 						w.on = not bool(w.on)
-						w.next = win_wait(w.on)
+						w.next = _rng.randf_range(25.0, 140.0) * ((1.0 + rec) if w.on else 0.6 * (1.0 - 0.5 * rec))
 				var goal := 1.0 if w.on else 0.0
 				if not is_equal_approx(float(w.k), goal) or outage_dirty:
 					w.k = move_toward(float(w.k), goal, _wt / 2.5)
@@ -416,12 +403,8 @@ func _process(dt: float) -> void:
 			_place_sheets(t)
 			_lt = 0.0
 	if _bmm:
-		_figs_t += dt
-		if O623.ON and not _figs_go and _figs_t < 0.1: return     # (o623: all standing still, only their waits run)
-		dt = _figs_t; _figs_t = 0.0; _figs_go = false
 		for i in _figs.size():
 			var f: Dictionary = _figs[i]
-			if int(f.state) % 2 == 1: _figs_go = true
 			f.t = float(f.t) - dt
 			match int(f.state):
 				0:      # inside

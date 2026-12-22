@@ -80,7 +80,7 @@ static func boom_ex(ex: Array[RID]) -> Array[RID]:
 		_near_f = now; _near.clear(); _cross.clear()
 		var r31: Node = Game.main.get_node_or_null("Rails31") if Game.main else null
 		if r31 and r31.get("edges") is Dictionary:
-			for id in preload("res://scripts/level/ride508/ride508.gd").near(r31.edges, AABB(p.global_position, Vector3.ZERO).grow(RAILING_R)):      # ride508: those round him
+			for id in r31.edges:
 				var b = instance_from_id(id)
 				if not (b is StaticBody3D) or not b.is_inside_tree() or not (b.collision_layer & 1): continue
 				for c in b.get_children():

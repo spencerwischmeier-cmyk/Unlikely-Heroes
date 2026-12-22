@@ -87,11 +87,8 @@ static func shack(h: Node3D) -> void:
 			for t in range(0, tris.size(), 3):
 				var a := tris[t]; var b := tris[t + 1]; var d := tris[t + 2]
 				var bb: AABB = q[0]
-				if not (bb.has_point(a) and bb.has_point(b) and bb.has_point(d)): continue
-				var up: float = (d - a).cross(b - a).normalized().dot(q[1])
-				if up > 0.85: pane.append_array([a, b, d])
-				elif G648 and up < -0.85: pane.append_array([a, d, b])      # (painted on its back: the model draws both sides)
-			if G648 and q[4] < 0.25: pane = _level(pane, q[1])
+				if bb.has_point(a) and bb.has_point(b) and bb.has_point(d) and (d - a).cross(b - a).normalized().dot(q[1]) > 0.85:
+					pane.append_array([a, b, d])
 			if not pane.is_empty(): _face(out, pane, _box(pane), q[1], q[2], q[3], q[4], k)
 		var am := ArrayMesh.new()
 		_commit(am, out, _mat_for("shack", null))
@@ -100,16 +97,6 @@ static func shack(h: Node3D) -> void:
 		f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; f.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 		mi.add_child(f)
 		return
-
-## g648 (`--no-g648` = off): a pane of the shack that is dented, or has a triangle facing in, let wedges of its old yellow paint
-## through the room. The whole pane lies in one plane now, at its outermost point.
-static var G648 := not OS.get_cmdline_user_args().has("--no-g648")
-static func _level(p: PackedVector3Array, n: Vector3) -> PackedVector3Array:
-	var top := -INF
-	for v in p: top = maxf(top, v.dot(n))
-	var out := PackedVector3Array()
-	for v in p: out.append(v + n * (top - v.dot(n)))
-	return out
 
 static func _tris(arr: Array) -> PackedVector3Array:
 	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]

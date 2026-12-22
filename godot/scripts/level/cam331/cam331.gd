@@ -19,43 +19,31 @@ const DEBRIS_R := 1.8
 
 ## cam187._refresh: the Gizmart actors and the breakable crates as units
 static func units(L: Node) -> Array:
-	var out := gizmarts(L)
-	var keep := {}
-	for c in crates(L): crate_unit(c, keep, out)
-	crates_done(keep)
-	return out
-
-# phase500: the parts of the list, so that cam187 can take it a slice a frame
-static func gizmarts(L: Node) -> Array:
 	var out: Array = []
 	if not ON or L == null: return out
-	for k in L.find_children("Gizmart*", "", false, false):
+	for k in L.get_children():
+		if not String(k.name).begins_with("Gizmart"): continue
 		var a := k.get_node_or_null("GizmartActor")
 		if a == null: continue
 		var ms := _meshes(a)
 		if not ms.is_empty(): out.append({ ms = ms, box = AABB(), name = "gizmart331:" + String(k.name), key = hash("gizmart331:" + String(k.name)) })
+	var keep := {}
+	for c in L.get_tree().get_nodes_in_group("crate"):
+		if c.is_in_group("magnet_crate") or not (c is Node3D) or c.get("dead") == true or not (c as Node).is_inside_tree(): continue
+		if P420.ON:      # perf420: a crate's unit is kept while the crate lives (same node, same child count): no mesh search every 2 s
+			var id := (c as Node).get_instance_id()
+			var e: Array = _crates.get(id, [])
+			if e.is_empty() or not is_same(e[0], c) or int(e[1]) != (c as Node).get_child_count():
+				var cm := _meshes(c)
+				e = [c, (c as Node).get_child_count(), { ms = cm, box = AABB(), name = "crate331:" + String(c.name), key = hash(c) } if not cm.is_empty() else {}]
+				_crates[id] = e
+			keep[id] = e
+			if not (e[2] as Dictionary).is_empty(): out.append(e[2])
+			continue
+		var ms := _meshes(c)
+		if not ms.is_empty(): out.append({ ms = ms, box = AABB(), name = "crate331:" + String(c.name), key = hash(c) })
+	if P420.ON: _crates = keep
 	return out
-
-static func crates(L: Node) -> Array:
-	return L.get_tree().get_nodes_in_group("crate") if ON and L != null else []
-
-static func crate_unit(c: Node, keep: Dictionary, out: Array) -> void:
-	if c.is_in_group("magnet_crate") or not (c is Node3D) or c.get("dead") == true or not c.is_inside_tree(): return
-	if P420.ON:      # perf420: a crate's unit is kept while the crate lives (same node, same child count): no mesh search every 2 s
-		var id := c.get_instance_id()
-		var e: Array = _crates.get(id, [])
-		if e.is_empty() or not is_same(e[0], c) or int(e[1]) != c.get_child_count():
-			var cm := _meshes(c)
-			e = [c, c.get_child_count(), { ms = cm, box = AABB(), name = "crate331:" + String(c.name), key = hash(c) } if not cm.is_empty() else {}]
-			_crates[id] = e
-		keep[id] = e
-		if not (e[2] as Dictionary).is_empty(): out.append(e[2])
-		return
-	var ms := _meshes(c)
-	if not ms.is_empty(): out.append({ ms = ms, box = AABB(), name = "crate331:" + String(c.name), key = hash(c) })
-
-static func crates_done(keep: Dictionary) -> void:
-	if P420.ON and ON: _crates = keep
 
 const P420 := preload("res://scripts/level/perf420/perf420.gd")
 static var _crates := {}     # perf420: crate instance id -> [crate, child count, unit]
@@ -122,7 +110,7 @@ static func limit(rig: Node3D, arm: SpringArm3D, length: float, dt: float) -> fl
 	var piv := arm.global_position
 	var lens: Vector3 = arm.global_transform * Vector3(0, 0, length)
 	var best := INF
-	for e in preload("res://scripts/level/phys498/phys498.gd").bots(rig.get_tree()):     # phys498: characters only, kept
+	for e in rig.get_tree().get_nodes_in_group("targets"):
 		if not (e is CharacterBody3D) or e.get("dead") == true or e.is_in_group("boss") or e.is_in_group("crate"): continue
 		var en := e as Node3D
 		if en.global_position.distance_squared_to(lens) > 49.0: continue

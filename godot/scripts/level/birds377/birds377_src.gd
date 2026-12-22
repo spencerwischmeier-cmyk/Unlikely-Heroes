@@ -15,10 +15,10 @@ static func node(L: Node, nm: String) -> Node:
 	if n == null: n = L.find_child(nm, true, false)
 	return n
 
-static func collect(L: Node, found = null) -> Array:      # found (spike498): name -> its node, already looked up
+static func collect(L: Node) -> Array:
 	var out: Array = []
 	for nm in NAMES:
-		var s: Node = node(L, nm) if found == null else (found.get(nm) if is_instance_valid(found.get(nm)) else null)
+		var s := node(L, nm)
 		if s == null: continue
 		match nm:
 			"Life48", "Life70", "Life102":

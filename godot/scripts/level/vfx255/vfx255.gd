@@ -63,9 +63,7 @@ func _ready() -> void:
 	_on = 1
 	if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	if not is_inside_tree(): return
-	_first = true
 	await _scan_level()      # (not sliced: no wait)
-	_first = false
 	get_tree().node_added.connect(_added)          # emitters made later (FX's pool, bursts, events): one check each
 	for w in [4.0, 12.0]:                          # late builders that set their particles up after adding them
 		if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, w): return
@@ -88,7 +86,6 @@ func _bills() -> void:
 		for m in (bills as Dictionary).values(): _soft(m, true, 0.0)
 
 var _n_bills := -1
-var _first := false     # o618: the look at the level as built (look99 sweeps that too)
 var _pending: Array = []
 
 func _added(n: Node) -> void:
@@ -129,9 +126,7 @@ func _node(n: Node, from_fx: bool) -> void:
 	var g := n as GeometryInstance3D
 	var m := _mat(g)
 	var size := _size(g)
-	if not from_fx:
-		if _first and g.material_override != null: preload("res://scripts/level/o618/once618.gd").sharp(g.material_override)   # o618: before its soft look is built
-		_soft(m, false, size)
+	if not from_fx: _soft(m, false, size)
 	var id := g.get_instance_id()
 	var mix := m is BaseMaterial3D and (m as BaseMaterial3D).transparency != BaseMaterial3D.TRANSPARENCY_DISABLED and (m as BaseMaterial3D).blend_mode == BaseMaterial3D.BLEND_MODE_MIX
 	if from_fx:

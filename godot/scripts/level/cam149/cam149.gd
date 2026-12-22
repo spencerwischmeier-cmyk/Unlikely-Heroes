@@ -188,6 +188,6 @@ func _ray(tm: TriangleMesh, m: MeshInstance3D, inv: Transform3D, lo: Vector3, le
 
 func _tri(mesh: Mesh) -> TriangleMesh:
 	if _tris.has(mesh): return _tris[mesh]
-	var tm: TriangleMesh = preload("res://scripts/level/spike500/spike500.gd").tri(mesh)     # spike500: made ahead by a worker thread
+	var tm: TriangleMesh = mesh.generate_triangle_mesh()
 	_tris[mesh] = tm
 	return tm

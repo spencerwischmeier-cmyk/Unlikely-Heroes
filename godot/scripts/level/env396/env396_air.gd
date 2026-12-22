@@ -27,7 +27,7 @@ static func _mat(tex: Texture2D, additive: bool) -> StandardMaterial3D:
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	if additive: m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; m.vertex_color_use_as_albedo = true
-	m.albedo_texture = tex; m.disable_receive_shadows = not preload("res://scripts/level/o618/once618.gd").on()
+	m.albedo_texture = tex; m.disable_receive_shadows = true
 	return m
 
 func _haze() -> CPUParticles3D:

@@ -295,16 +295,6 @@ static func _gull_mesh() -> ArrayMesh:
 
 # ------------------------------------------------------------------ building the late parts
 ## spots just off the docks' rims, in open air all round: one island a tick, once fly339's map is there. True when done
-## gull512 (`--no-gull512` = off): an island's 28 spots are drawn together but tried 3 a tick, not all in one (12-26 ms). It is
-## done before the next island's turn, ten ticks on, so the same stations come out at the same time.
-static var SPREAD: bool = not OS.get_cmdline_user_args().has("--no-gull512")
-const PERCHES := 3
-var _perch: Array[Vector3] = []
-func _perches(n: int) -> void:
-	for p in _perch.slice(0, n):
-		if _roomy(p) and _roomy(p + Vector3(0, 4.0, 0)) and _roomy(p + Vector3(0, 7.0, 0)): stations.append(p)
-	_perch = _perch.slice(n)
-
 func _build_gulls() -> bool:
 	if _walk != null: return false
 	if F339.me != null and is_instance_valid(F339.me) and not F339.me.built: return false
@@ -319,8 +309,7 @@ func _build_gulls() -> bool:
 				Vector2(r.position.x + u * r.size.x, r.position.y - out), Vector2(r.position.x + u * r.size.x, r.end.y + out)][i % 4]
 			if L.islands.values().any(func(q): return (q as Rect2).grow(2.0).has_point(p2)): continue
 			var p := Vector3(p2.x, y + _rng.randf_range(3.5, 7.5), p2.y)
-			_perch.append(p)
-		_perches(PERCHES if SPREAD else _perch.size())
+			if _roomy(p) and _roomy(p + Vector3(0, 4.0, 0)) and _roomy(p + Vector3(0, 7.0, 0)): stations.append(p)
 		return false
 	if stations.size() >= 8:
 		_dock_c = _docks.get_center(); _dock_r = _docks.size.length() * 0.5 + 50.0
@@ -328,7 +317,7 @@ func _build_gulls() -> bool:
 		for i in N_GULLS:
 			var g := Gull.new(); g.to = (i * stations.size()) / N_GULLS; g.pos = stations[g.to]; g.t = _rng.randf_range(3.0, 12.0); g.ph = i * 2.1
 			gulls.append(g); _gdue.append(0)
-	if log_on: print("[air496] gulls %d on %d stations, %d" % [gulls.size(), stations.size(), hash(stations)])
+	if log_on: print("[air496] gulls %d on %d stations" % [gulls.size(), stations.size()])
 	return true
 
 func _build_heat() -> void:
@@ -425,7 +414,6 @@ func _tick() -> void:
 	_f += 1
 	if _f < 130: return
 	if _f == 130: _late(); return
-	if not _perch.is_empty(): _perches(PERCHES)
 	if not _gulls_in and _f % 10 == 0: _gulls_in = _build_gulls()
 	var pl = Game.player
 	if pl == null or not is_instance_valid(pl) or not pl.is_inside_tree(): return

@@ -5,10 +5,13 @@ extends RefCounted
 ## shaded leaves and a dark lumpy core. Same unit ball (nothing reaches past radius 0.5), same material.
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-leaf603") and preload("res://scripts/device.gd").tier() == "pc"
 
+const G642 := preload("res://scripts/level/g642/g642.gd")
+
 static func _h(a: float, b: float) -> float: return fposmod(sin(a * 127.1 + b * 311.7) * 43758.5453, 1.0)
 
 ## From where a leaf is a few pixels (about 25 m) only the core and two flat triangles per lit leaf are drawn.
 const FAR := 0.03
+const L611 := preload("res://scripts/level/leaf611/leaf611.gd")      # smaller groups, the joined bush
 
 static func puff(big: bool) -> ArrayMesh:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -24,8 +27,26 @@ static func puff(big: bool) -> ArrayMesh:
 				for k: int in [0, 3, 2, 0, 4, 3]: far.append(at + k * 3 + 2)      # rim corner k is the last corner of its triangle
 				at += LIT
 	var arr := st.commit_to_arrays(); arr[Mesh.ARRAY_INDEX] = PackedInt32Array(range((arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()))
-	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], { FAR: far })
+	var lods := G642.steps(body, 300 if big else 130, 260 if big else 110) if G642.ON else { FAR: far }      # g642: four small steps
+	var m := ArrayMesh.new(); _far[big] = [far, arr[Mesh.ARRAY_INDEX].size()]
+	L611.ball(m, lods); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], lods)
 	return m
+
+static var _far := {}      # big -> [the light version's corners, corners of the ball]
+
+## o612: a bush joined from balls loses their light versions; it gets them back (only with --no-leaf611: leaf611's join() carries them over). `balls`: the kinds in each surface, in order.
+static func shrub_far(m: ArrayMesh, balls: Array) -> ArrayMesh:
+	if not load("res://scripts/level/o612/o612.gd").on(): return m
+	var out := ArrayMesh.new()
+	for s in m.get_surface_count():
+		var a := m.surface_get_arrays(s); var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else PackedInt32Array(range(a[Mesh.ARRAY_VERTEX].size()))
+		var far := PackedInt32Array(); var at := 0
+		for big: bool in balls[s]:
+			for k: int in _far[big][0]: far.append(ix[at + k])
+			at += int(_far[big][1])
+		a[Mesh.ARRAY_INDEX] = ix
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], { FAR * 0.7: far }); out.surface_set_material(s, m.surface_get_material(s))
+	return out
 
 static func _core(st: SurfaceTool, r: float, seg: int, rings: int) -> void:
 	var at := func(i: int, j: int) -> Vector3:

@@ -145,7 +145,6 @@ func _physics_process(_dt: float) -> void:
 		s148.wind_dir = Vector3(-dir().x, 0, -dir().y)
 	if _frames > 90 and s148 == null: set_physics_process(false)
 
-const S498 := preload("res://scripts/level/spike498/spike498.gd")
 func _patch_all() -> void:
 	if L == null: return
 	if preload("res://scripts/level/first506/first506.gd").ON:      # first506: found and patched a few ms a frame
@@ -158,15 +157,7 @@ func _patch_all() -> void:
 				t0 = Time.get_ticks_usec()
 			_try(m)
 		return
-	var all: Array = []
-	if S498.ON and _frames >= 90:      # spike498: the second pass's search a slice a frame
-		var w := S498.Walk.new(L, "GeometryInstance3D")
-		while not w.step():
-			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
-			if L == null or not is_instance_valid(L): return
-		all = w.out
-	else: all = L.find_children("*", "GeometryInstance3D", true, false)
-	for gi in all:
+	for gi in L.find_children("*", "GeometryInstance3D", true, false):
 		if (preload("res://scripts/level/hitch241/hitch241.gd").busy()) and not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return   # hitch241: spread over frames
 		if not is_instance_valid(gi): continue
 		var g := gi as GeometryInstance3D

@@ -65,7 +65,6 @@ func _run() -> void:
 		var hp := h.global_position
 		var ledges := _ledges(hp)
 		if hi == 5 and not load("res://scripts/level/swing232/swing232.gd").off: ledges = ledges.filter(func(l): return l.x <= hp.x + 1.5)   # swing232: not offered from the station side
-		ledges = ledges.filter(func(l): return not load("res://scripts/level/s661/s661.gd").too_low(hp.y - l.y - 0.05))   # s661: not offered from a floor too far under the hook (he stands 0.05 over the ledge)
 		var res := {"A": [0, 0, 0], "B": [0, 0, 0], "C": [0, 0, 0], "D": [0, 0, 0]}   # tried, some hook, this hook
 		var attached := 0; var tried_att := 0; var none_a := []
 		for fl in ledges:

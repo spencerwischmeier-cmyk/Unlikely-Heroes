@@ -96,7 +96,7 @@ func setup(L) -> void:
 	glint_mat = StandardMaterial3D.new(); glint_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	glint_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; glint_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	glint_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED; glint_mat.albedo_texture = C94.soft(); glint_mat.albedo_color = Color(0, 0, 0)
-	glint_mat.disable_receive_shadows = not preload("res://scripts/level/o618/once618.gd").on(); glint_mat.disable_fog = true
+	glint_mat.disable_receive_shadows = true; glint_mat.disable_fog = true
 	glint.material_override = glint_mat; glint.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; glint.visible = false
 	L.add_child(glint)
 

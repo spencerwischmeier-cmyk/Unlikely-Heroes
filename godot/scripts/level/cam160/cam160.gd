@@ -13,7 +13,6 @@ extends Node
 const Device := preload("res://scripts/device.gd")
 const LH := preload("res://scripts/level/cam146/lens_hide.gd")
 const P193 := preload("res://scripts/level/perf193/perf193.gd")
-const P500 := preload("res://scripts/level/phase500/phase500.gd")   # phase500: the lists are made a slice a frame
 const MAX_HID := 12
 const HOLD := 0.5
 const CRATE_NEAR := 3.3
@@ -33,36 +32,28 @@ var _crates: Array = []               # { n: Node3D, ms: Array }
 var _react: Array = []                # MeshInstance3D
 var _seen: Dictionary = {}
 var _rt := 0.0
-var _job: P500.Props                # phase500: the next lists, in the making
-var _now := false                   # (a new boss crate: list at once, as before)
 var _f := 0
 
 func _ready() -> void:
 	if not on(): set_process(false); return
 	process_priority = 134            # after cam146 / cam149
 
-## both lists at once (phase500: the pieces below, which it otherwise takes a slice a frame)
 func _refresh() -> void:
-	var l := P500.Props.new()
-	while not l.step(self): pass
-	_crates.assign(l.crates); _react.assign(l.react)
-
-func list_crates(to: Array) -> void:
+	_crates.clear()
 	for n in get_tree().get_nodes_in_group("magnet_crate"):
 		if not is_instance_valid(n) or not (n is Node3D) or bool(n.get("dead")): continue
 		var ms: Array = []
 		for m in (n as Node).find_children("*", "MeshInstance3D", true, false): ms.append(m)
-		if not ms.is_empty(): to.append({ n = n, ms = ms })
-
-func react_roots() -> Array:
+		if not ms.is_empty(): _crates.append({ n = n, ms = ms })
+	_react.clear()
 	var L = Game.level
-	if L == null: return []
-	return REACT_SYS.map(func(nm): return L.get_node_or_null(nm)).filter(func(r): return r != null)
-
-func list_react(n: Node, to: Array) -> void:
-	if n is MeshInstance3D and (n as MeshInstance3D).mesh != null: to.append(n)
-	for m in n.find_children("*", "MeshInstance3D", true, false):
-		if (m as MeshInstance3D).mesh != null: to.append(m)
+	if L == null: return
+	for nm in REACT_SYS:
+		var r := L.get_node_or_null(nm)
+		if r == null: continue
+		for m in r.find_children("*", "MeshInstance3D", true, false):
+			var mi := m as MeshInstance3D
+			if mi.mesh != null: _react.append(mi)
 
 func _process(dt: float) -> void:
 	var cam := get_viewport().get_camera_3d()
@@ -73,15 +64,10 @@ func _process(dt: float) -> void:
 		_st = 0.25
 		var sig := 0
 		for n in get_tree().get_nodes_in_group("magnet_crate"): sig = hash([sig, n.get_instance_id()])
-		if sig != _sig: _sig = sig; _rt = 0.0; _now = true
+		if sig != _sig: _sig = sig; _rt = 0.0
 	if _rt <= 0.0:
-		_rt = P500.EVERY160 if P500.ON else 2.5
-		if P500.ON and not _react.is_empty() and _now == false: _job = P500.Props.new()
-		else: _refresh(); _job = null
-		_now = false
-	if _job != null and _job.step(self):
-		if P500.CHECK: P500.check_props(self, _job)
-		_crates.assign(_job.crates); _react.assign(_job.react); _job = null
+		_rt = 2.5
+		_refresh()
 	_f += 1
 	if _f % 2 == 1 and hid.is_empty(): return
 	var lens := cam.global_position

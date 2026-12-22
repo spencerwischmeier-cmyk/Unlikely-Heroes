@@ -6,6 +6,7 @@ extends RefCounted
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-posy596") and preload("res://scripts/device.gd").tier() == "pc"
 const J535 := preload("res://scripts/level/jib535/jib535.gd")
 const K511 := preload("res://scripts/level/kit511/kit511.gd")
+const F686 := preload("res://scripts/level/frond686/frond686.gd")      # curved leaves (--no-frond686)
 const SURFACES := {"rt_garden_lamp": 14, "rt_flowers_a": 8, "rt_flowers_b": 8, "kit/planter": 8}
 static var _made := {}      # model -> new mesh
 
@@ -21,7 +22,6 @@ static func shape(path: String, old: Mesh) -> Mesh:
 				"kit/planter": _planter(s)
 				_: _flowerbox(s, key.ends_with("a"))
 			_made[key] = s.mesh(old)
-			preload("res://scripts/level/g638/g638.gd").petals(key, _made[key])      # matte petals
 			_shadows(old, _made[key])
 		return _made[key]
 	return old
@@ -41,11 +41,12 @@ static func fit(n: Node, path: String) -> void:
 
 ## One mesh in the making: per surface the solid parts, and the leaves and petals (loose corners, joined at the end).
 class Parts:
-	var solid := []; var loose := []; var rng := RandomNumberGenerator.new()
+	var solid := []; var loose := []; var leaves := []; var rng := RandomNumberGenerator.new()
 	func _init(count: int, seed_: int) -> void:
 		rng.seed = seed_
-		for i in count: solid.append(J535._tool()); loose.append(J535._tool())
+		for i in count: solid.append(J535._tool()); loose.append(J535._tool()); leaves.append(F686.Leaves.new())
 	func mesh(old: Mesh) -> Mesh:
+		if F686.ON: return F686.mesh(solid, leaves, old)
 		var out := ArrayMesh.new()
 		for i in solid.size():
 			var add: SurfaceTool = loose[i]; add.index(); var part := add.commit()
@@ -70,7 +71,8 @@ class Parts:
 					one.set_normal(o); one.set_uv(Vector2(float(k + v[1]) / sides, i + v[0])); one.add_vertex(pts[i + v[0]] + o * float(rad[i + v[0]]))
 		one.index(); (solid[s] as SurfaceTool).append_from(one.commit(), 0, Transform3D.IDENTITY)
 	## A leaf or petal folded along its middle, seen from both sides.
-	func blade(s: int, root: Vector3, dir: Vector3, up: Vector3, ln: float, half: float, droop := 0.2) -> void:
+	func blade(s: int, root: Vector3, dir: Vector3, up: Vector3, ln: float, half: float, droop := 0.2, petal := false) -> void:
+		if F686.ON: F686.blade(leaves[s], root, dir, up, ln, half, droop, petal); return
 		var side := dir.cross(up).normalized(); var n := side.cross(dir).normalized()
 		var mid := root + dir * ln * 0.45 + n * ln * 0.06; var tip := root + dir * ln - n * ln * droop
 		for k: float in [1.0, -1.0]:
@@ -111,7 +113,7 @@ class Parts:
 	func flower(s: int, heart: int, stalk: int, at: Vector3, r: float, up: Vector3) -> void:
 		up = up.normalized(); var x := up.cross(Vector3.RIGHT if absf(up.x) < 0.8 else Vector3.BACK).normalized().rotated(up, rng.randf() * TAU); var z := x.cross(up)
 		for k in 5:
-			var a := TAU * k / 5.0; blade(s, at, (x * cos(a) + z * sin(a) + up * 0.45).normalized(), up, r, r * 0.42, 0.12)
+			var a := TAU * k / 5.0; blade(s, at, (x * cos(a) + z * sin(a) + up * 0.45).normalized(), up, r, r * 0.42, 0.12, true)
 		var ball := SphereMesh.new(); ball.radius = r * 0.24; ball.height = r * 0.36; ball.radial_segments = 7; ball.rings = 3
 		J535._put(solid[heart], ball, at + up * r * 0.12)
 		stem(stalk, [at - up * r * 1.5, at], [r * 0.06, r * 0.05], 3)

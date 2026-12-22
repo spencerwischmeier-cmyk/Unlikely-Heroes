@@ -69,7 +69,7 @@ static func _pick(p, base: float) -> float:
 	var e = (S463._land as Dictionary).get(h.get_instance_id())
 	if e == null: e = S608.land(p.level, h)   # swing608: the gardens hook 5 lands on the cableway station
 	if e == null: return base
-	var N: Vector3 = load("res://scripts/level/s661/s661.gd").pivot(p, h.global_position)   # s661: an arc beside the hook
+	var N := h.global_position
 	var dirv: Vector3 = p.swing_dirv; var L: float = p.swing_L; var A: float = p.swing_A
 	var rect: Rect2 = e.rect; var y: float = e.y
 	var sp: Array = S463._span(Vector2(N.x, N.z), Vector2(dirv.x, dirv.z), rect)

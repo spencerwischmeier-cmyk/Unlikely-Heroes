@@ -77,7 +77,7 @@ func _process(_dt: float) -> void:
 	# the level is done: free roam
 	if not Game.is_complete("yard"): return
 	if _yl == null or not is_instance_valid(_yl):
-		_yl = preload("res://scripts/level/spike532/spike532.gd").named(Game.level, "YardLife") if Game.level else null
+		_yl = Game.level.find_child("YardLife", true, false) if Game.level else null
 		if _yl == null: _yl = self    # (no yard life: look once)
 	if _yl != self and float(_yl.get("pa_t")) < 1e8: _yl.set("pa_t", 1e9)
 	# the panic crowd's barks ("...the toasters never did THIS!") went on after the boss, calm or not: quiet now

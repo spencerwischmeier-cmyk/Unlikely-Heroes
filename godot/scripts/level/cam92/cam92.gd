@@ -69,7 +69,7 @@ func excl(dt: float, rig: Node3D, base: Array[RID]) -> Array[RID]:
 	_q.transform = Transform3D(Basis(), rig.pitch_node.global_position)
 	_q.exclude = base
 	var hits := rig.get_world_3d().direct_space_state.intersect_shape(_q, 64)
-	merged.clear(); preload("res://scripts/level/phys498/phys498.gd").refills += 1     # phys498: (the lists are filled again in place)
+	merged.clear()
 	merged.append_array(base)
 	_budget = 6
 	var c98 := on98()

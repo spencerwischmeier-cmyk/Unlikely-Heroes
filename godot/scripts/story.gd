@@ -119,7 +119,6 @@ func start() -> void:
 	# --story-from=<zone id>: debug start, every zone before it counts as done (use with --at=<spot>)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--story-from="):
-			if preload("res://scripts/level/fix500/fix500.gd").bad_zone(self, zones, a.substr(13)): return
 			for z in zones:
 				if z.id == a.substr(13): break
 				(Game.data.completed as Dictionary)["%s:%s" % [Game.data.level, z.id]] = true

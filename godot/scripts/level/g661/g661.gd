@@ -1,17 +1,22 @@
 extends Node
-## g661: fast thin movers leave no trail under TAA on the PC. `--no-g661` = off, `--g661-log` prints what was done.
+## g661: fast thin movers leave no trail under TAA on the PC. `--no-g661` = off, `--g661-log` prints what was done,
+## `--g661-rope` adds the swing rope.
 ## Numbers and stills: manager/g661/report.md. How it works: g661.gdshaderinc. The anti-aliasing setting itself is untouched.
 const I496 := preload("res://scripts/level/img496/img496.gd")
+const SWIM := preload("res://scripts/systems/swim579.gd")
+const LOOK := preload("res://scripts/level/g661/g661_look.gd")
 const G630 := preload("res://scripts/level/g630/g630.gd")
 const Device := preload("res://scripts/device.gd")
 const FAST := 3.0                # rad/s: slower things keep TAA's smoothing
 const PARAM := "g661_was"
 const TAIL := "\n\tVERTEX = g661_fresh(VERTEX, PROJECTION_MATRIX, MODELVIEW_MATRIX);\n"
-const STEP := [1.2, 1.25]         # 3000 and 3125 m: past the end of everything (below84's sea fades out at 2900 m). Neither is a value a camera has by itself, so a camera just switched to is never mistaken
+const STEP := [1.02, 1.06]        # x the camera's own far plane. Never the own value itself, so a camera just switched to is never mistaken
+                                 # for last frame's. What reaches past it (only below84's sea) is still cut where it always was: _cut()
 static var _args := OS.get_cmdline_user_args()
 static var _shaders := {}
 
 static var _added := false
+static var rope_on := _args.has("--g661-rope")      # off: its trail halves, but the swinging rope's edge gets rougher
 static var log_on := _args.has("--g661-log")
 
 static func wanted() -> bool:
@@ -24,9 +29,19 @@ static func ready_param() -> void:
 		_added = true
 		RenderingServer.global_shader_parameter_add(PARAM, RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 0.0)
 
+static var made := 0             # shaders made, and what that took
+static var made_ms := 0.0
+
 ## the shader with the extra line at the end of its vertex(), or null
-static func fresh(sh: Shader) -> Shader:
-	var code := _whole(sh.code); var h := code.hash()
+static func fresh(text: String) -> Shader:
+	var t0 := Time.get_ticks_usec(); var n := _shaders.size(); var out := _fresh(text)
+	if out and _shaders.size() > n:
+		var ms := (Time.get_ticks_usec() - t0) / 1000.0; made += 1; made_ms += ms
+		if log_on: print("[g661] shader %d, %.1f ms: %s" % [made, ms, text.left(300).replace("\n", " / ")])
+	return out
+
+static func _fresh(text: String) -> Shader:
+	var code := _whole(text); var h := code.hash()
 	if _shaders.has(h): return _shaders[h]
 	_shaders[h] = null
 	if code.contains("g661_fresh"): return null
@@ -61,16 +76,23 @@ var _odd := false
 func beat(cam: Camera3D, taa: bool) -> void:
 	taa = taa and cam != null and not cam.is_physics_interpolated()      # (the engine would blend its planes between ticks)
 	if cam != _cam or not taa:
-		if is_instance_valid(_cam): _cam.far = _far
+		if is_instance_valid(_cam): _cam.far = _far; _cut(100000.0)
 		_cam = cam if taa else null
 		if _cam: _far = _cam.far
 		RenderingServer.global_shader_parameter_set(PARAM, 0.0)
-		if _cam: _cam.far = _far * STEP[int(_odd)]
+		if _cam: _cam.far = _far * STEP[int(_odd)]; _cut(_far)
 		return
 	if _cam == null: return
 	RenderingServer.global_shader_parameter_set(PARAM, _cam.near / (_cam.far - _cam.near))
 	_odd = not _odd
 	_cam.far = _far * STEP[int(_odd)]
+
+var _sea: ShaderMaterial = null
+func _cut(at: float) -> void:
+	if _sea == null and is_inside_tree():
+		var n := get_parent().get_node_or_null("Below84/Sea") as MeshInstance3D
+		if n: _sea = n.material_override as ShaderMaterial
+	if _sea: _sea.set_shader_parameter("far_end", at)
 
 # ------------------------------------------------------------------ what moves fast in the level
 var stats := {}                  # kind -> pieces
@@ -82,8 +104,7 @@ var _stack: Array[int] = []
 var _queue := []                 # [instance id, kind]
 var _copies := {}                # material id -> img496's copies of it
 var _worst := 0.0
-var _crisp: Node = null          # img496's shaders
-var _own := false
+var _mine: Node = null           # g661_look.gd
 var _lines := {}                 # img495's: thin pieces kept a pixel wide
 var _held := {}                  # material (and thin mesh) -> its copy or null
 var _keep := []
@@ -98,7 +119,7 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	beat(null, false)
-	if _own and is_instance_valid(_crisp): _crisp.free()
+	if _mine: _mine.free(); _mine = null
 
 func _process(dt: float) -> void:
 	var vp := get_viewport()
@@ -108,7 +129,7 @@ func _process(dt: float) -> void:
 		var i496 := get_parent().get_node_or_null("Img496")
 		if _t < 6.0 or (_t < 200.0 and i496 != null and i496.is_processing()): return
 		if not _begun:
-			_begun = true; _crisp = i496; var l := get_parent().get_node_or_null("Img495"); if l: _lines = l.taken
+			_begun = true; var l := get_parent().get_node_or_null("Img495"); if l: _lines = l.taken
 			_stack = [get_parent().get_instance_id()]
 			if i496:
 				for k: String in i496._mats:
@@ -133,7 +154,7 @@ func _process(dt: float) -> void:
 		if fast != w[2]:
 			w[2] = fast
 			for g: GeometryInstance3D in w[1]: if is_instance_valid(g): _dress(g, "turbine", fast)
-	if is_instance_valid(_rope) and _rope.visible:
+	if rope_on and is_instance_valid(_rope) and _rope.visible:
 		for g: MeshInstance3D in [_rope] + _rope.find_children("*", "MeshInstance3D", false, false):      # (fix399 adds a bent second half)
 			if not _roped.has(g.get_instance_id()): _roped[g.get_instance_id()] = true; _dress(g, "rope")
 
@@ -150,13 +171,13 @@ func _look_at(n: Node) -> void:
 				if f is Dictionary and f.get("node") is Node3D: for g in _pieces(f.node): _queue.append([g.get_instance_id(), "birds"])
 	if n is MultiMeshInstance3D and n.material_override is ShaderMaterial and n.material_override.shader:      # (gulls and the loose birds: air150, air499)
 		var code: String = n.material_override.shader.code
-		if code.contains("TIME") and (code.contains("* side") or code.contains("float beat")): _dress(n, "birds")
+		if code.contains("TIME") and (code.contains("* side") or code.contains("float beat")): _queue.append([n.get_instance_id(), "birds"])
 	if String(n.name).begins_with("fan"):  for g in _pieces(n): _queue.append([g.get_instance_id(), "fan"])      # (kit.gd turns these)
 
 static func _pieces(n: Node) -> Array:
 	var o := n.find_children("*", "GeometryInstance3D", true, false).filter(func(g: Node) -> bool: return g is MeshInstance3D or g is MultiMeshInstance3D)
 	if n is MeshInstance3D: o.append(n)
-	return o
+	return o.filter(func(g: GeometryInstance3D) -> bool: return g.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY)      # (pop222 splits some off)
 
 var _done := {}
 ## on the RenderingServer only, as img496 does, so scripts still read the originals
@@ -200,20 +221,44 @@ func _made(src: Material) -> ShaderMaterial:
 			if log_on: print("[g661] left alone: %s, %s, tex %s" % [why, s.resource_name, s.albedo_texture.resource_path if s.albedo_texture else ""], " detail %s ao %s rim %s back %s cull %d fade %d normal %s" % [s.detail_enabled, s.ao_enabled, s.rim_enabled, s.backlight_enabled, s.cull_mode, s.distance_fade_mode, s.normal_enabled])
 			left[why] = int(left.get(why, 0)) + 1; return null
 		else:
-			if _crisp == null: _crisp = I496.new(); _own = true
-			from = _crisp.plain(s, null)
+			if _mine == null: _mine = LOOK.new(); _mine.make = func(code: String) -> Shader: return fresh(code)
+			_mine.rim = rim != Vector2.ZERO; from = _mine.plain(s, null)
+			if _mine.rim: from.set_shader_parameter("g661_rim", rim)
+			return from
 	if from == null or from.shader == null: return null
-	var sh := fresh(from.shader if rim == Vector2.ZERO else _with_rim(from.shader))
+	var sh := fresh(from.shader.code)
 	if sh == null: left["shader"] = int(left.get("shader", 0)) + 1; return null
 	var c := from.duplicate() as ShaderMaterial; c.shader = sh
 	for u in from.shader.get_shader_uniform_list(): c.set_shader_parameter(u.name, from.get_shader_parameter(u.name))
-	if rim != Vector2.ZERO: c.set_shader_parameter("g661_rim", rim)
 	return c
 
-static func _with_rim(sh: Shader) -> Shader:
-	var out := Shader.new(); var code := _whole(sh.code)
-	out.code = code.replace("void fragment() {", "uniform vec2 g661_rim;\nvoid fragment() {\n\tRIM = g661_rim.x;\n\tRIM_TINT = g661_rim.y;")
-	return out
+# ------------------------------------------------------------------ first use
+## warm500 draws every look once behind the title or the loading screen: it shows this each node, then takes looks()
+static func scout() -> Node:
+	if not wanted(): return null
+	ready_param(); return new()
+
+func looks(level: Node, fades := true) -> Array:      # [material, mesh]
+	var o := []; var had := {}
+	for tb: Dictionary in level.get("turbines"): for g in _pieces(tb.rotor): _queue.append([g.get_instance_id(), "turbine"])
+	for q: Array in _queue:
+		var g := instance_from_id(q[0]) as GeometryInstance3D
+		var mesh: Mesh = null if g == null else ((g as MeshInstance3D).mesh if g is MeshInstance3D else (g as MultiMeshInstance3D).multimesh.mesh)
+		if mesh == null: continue
+		for k in mesh.get_surface_count():
+			var src: Material = g.material_override if g.material_override else ((g as MeshInstance3D).get_active_material(k) if g is MeshInstance3D else mesh.surface_get_material(k))
+			var w := src
+			if fades and src is StandardMaterial3D and src.distance_fade_mode == BaseMaterial3D.DISTANCE_FADE_DISABLED:      # (as pop222 will have it)
+				w = src.duplicate(); w.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
+			if SWIM.by_world(w) and w is ShaderMaterial:      # (as swim579 will have it: its marks stay on the moving piece)
+				w = w.duplicate(); w.shader = SWIM.shader(w.shader.code)
+			var m := _hold(w)
+			if m and not had.has([m.shader.get_rid(), mesh.get_instance_id()]): had[[m.shader.get_rid(), mesh.get_instance_id()]] = true; o.append([m, mesh])
+	_queue.clear()
+	var A := load("res://scripts/level/air150/air150.gd")      # (its birds come later in play)
+	o.append([_hold(A.bird_mat()), A.bird_mesh()])
+	if _mine: _mine.free(); _mine = null
+	return o
 
 static func glow(s: StandardMaterial3D) -> ShaderMaterial:
 	var m := ShaderMaterial.new(); m.shader = Shader.new()
