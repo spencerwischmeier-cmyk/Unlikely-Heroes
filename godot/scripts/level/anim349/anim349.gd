@@ -231,7 +231,7 @@ func _add(ap: AnimationPlayer) -> bool:
 		return true
 
 func _layer_added(c: Node) -> void:
-	if c is SkeletonModifier3D and not (c.get_script() == Mod) and not layers.has(c.get_instance_id()):
+	if c is SkeletonModifier3D and not (c.get_script() == Mod) and not c.has_meta("own_fade") and not layers.has(c.get_instance_id()):
 		layers[c.get_instance_id()] = 0.0; (c as SkeletonModifier3D).influence = 0.0
 		var sk := c.get_parent()
 		for r in mods.values(): if r.sk == sk: _order.call_deferred(r)
@@ -242,7 +242,7 @@ func _order(r: Dictionary) -> void:
 	var sk: Skeleton3D = r.sk
 	var lay: Array = []; var ids: Array = []
 	for c in sk.get_children():
-		if c is SkeletonModifier3D and c != r.mod:
+		if c is SkeletonModifier3D and c != r.mod and not c.has_meta("own_fade"):
 			var id := c.get_instance_id()
 			lay.append(c); ids.append(id)
 			if not layers.has(id): layers[id] = 1.0 if (c as SkeletonModifier3D).active else 0.0
