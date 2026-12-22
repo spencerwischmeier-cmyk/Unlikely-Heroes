@@ -1129,6 +1129,7 @@ func _step_rail(dt: float) -> void:
 		last_rail = rail; last_rail_t = 1.2
 		riding = false; rail_cool = 0.45; velocity.y += 3.0; grounded = false; jumps = 1
 		carry_t = 0.0 if _no_flow else 0.7
+		preload("res://scripts/level/rail496/rail496.gd").ends(self)   # rail496: stick at rest, he lands clear of a wall past the end
 		H81.begin(self)
 
 # ---------- swing hooks ----------
