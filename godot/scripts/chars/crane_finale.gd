@@ -192,7 +192,7 @@ func tick(dt: float) -> void:
 	if not told and t > 1.5 and (not late or t > 14.0 or boss.state == "hold"):
 		told = true
 		if (not magnets.is_empty() or cw) and Game.hud and Game.hud.has_method("toast"):
-			var yt := "Crane steel in a blue ring: hit the magnet box. Striped ring over the crane: shoot the latch."
+			var yt: String = preload("res://scripts/level/text495/text495.gd").v("Its magnet over a blue ring? Hit the magnet box. Striped ring over the crane? Shoot the latch.", "Crane steel in a blue ring: hit the magnet box. Striped ring over the crane: shoot the latch.")
 			if not preload("res://scripts/level/teach415/teach415.gd").yard_card("TURN THE YARD ON IT", yt, MAG_COL, 6.0):   # teach415: a fight card, not held for the whole fight
 				Game.hud.toast("TURN THE YARD ON IT", yt, MAG_COL, 6.0)
 	lance_t = maxf(0.0, lance_t - dt)
@@ -276,7 +276,7 @@ func _build_weak_plate() -> void:
 func _tick_ping(dt: float) -> void:
 	if weak_plate == null: return
 	weak_t = maxf(0.0, weak_t - dt)
-	weak_plate.visible = weak_t > 0.0 and (weak_t > 1.5 or fmod(weak_t, 0.3) < 0.18)
+	weak_plate.visible = weak_t > 0.0 and (weak_t > 1.5 or preload("res://scripts/level/a11y495/a11y495.gd").blink(fmod(weak_t, 0.3) < 0.18))
 	if weak_plate.visible: weak_plate.scale = Vector3.ONE * (1.0 + 0.08 * sin(t * 12.0))
 	var pn := _ping_node()
 	if pn == null: return
@@ -586,7 +586,7 @@ class MagnetPost extends Piece:
 		match state:
 			"ready":
 				var hot := _steel_in()
-				ring.material_override = Look.mat("glow:#7fd8ff:5") if hot and fmod(kit.t, 0.4) < 0.25 else Look.mat("glow:#2e6fd0:1.2")
+				ring.material_override = Look.mat("glow:#7fd8ff:5") if hot and preload("res://scripts/level/a11y495/a11y495.gd").blink(fmod(kit.t, 0.4) < 0.25) else Look.mat("glow:#2e6fd0:1.2")
 				if hot: kit._hint("mag", center() + Vector3(0, 1.6, 0), "HIT THE MAGNET BOX!", kit.MAG_COL, 2)
 			"charge":
 				spark_t -= dt
@@ -695,7 +695,7 @@ class Counterweight extends Piece:
 					block.scale = Vector3.ONE * maxf(0.05, k)
 					if st <= 0.0: state = "hang"; block.scale = Vector3.ONE; _target(true)
 				over = state == "hang" and kit._fighting() and _crane_d() < kit.CW_HIT - 0.3
-				ring.material_override = Look.mat("glow:#ffb43a:5") if over and fmod(kit.t, 0.3) < 0.2 else Look.mat("hazard")
+				ring.material_override = Look.mat("glow:#ffb43a:5") if over and preload("res://scripts/level/a11y495/a11y495.gd").blink(fmod(kit.t, 0.3) < 0.2) else Look.mat("hazard")
 				if over: kit._hint("cw", center() + Vector3(0, 1.2, 0), "SHOOT THE LATCH!", Color(1, 0.75, 0.35), 2)
 			"fall":
 				vy -= 34.0 * dt

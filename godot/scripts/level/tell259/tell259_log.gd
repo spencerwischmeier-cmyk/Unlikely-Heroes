@@ -23,6 +23,8 @@ var phase_since := {} # instance id -> [phase, t0]
 var last_attack := {} # instance id -> [phase, t0, t_end] of the last finished attack phase
 var snds: Array = []  # [t, key, pos, db]
 var _seen_p := {}
+var _wind := {}       # crew / Chief bot id -> its shoot_t last tick
+var _fired := {}      # crew / Chief bot id -> t its rivet left (shoot_t ran out): who fired, when two crewmates stand together
 var shot_src := {}    # shot node id -> { bot_id, kind, t, phase_ms }
 var rows: Array = []
 var hits: Array = []  # dicts
@@ -99,6 +101,17 @@ func _enemies() -> Array:
 func _center(b: Node3D) -> Vector3:
 	return b.call("center") if b.has_method("center") else b.global_position + Vector3(0, 1.0, 0)
 
+## the bot that fired a shot now at `p`: of the ones whose rivet left within the last 2 ticks the nearest, else the nearest.
+## (By distance alone 9 of 257 crew rivets went to an idle crewmate beside the shooter and read as untold.)
+func _shooter(p: Vector3, dt: float) -> Node3D:
+	var best: Node3D = null; var bd := 3.0; var sure := false
+	for b in _enemies():
+		var d := _center(b).distance_to(p)
+		if d >= 3.0: continue
+		var f: bool = t - float(_fired.get(b.get_instance_id(), -9.0)) < dt * 2.5
+		if (f and not sure) or (f == sure and d < bd): bd = d; best = b; sure = f
+	return best
+
 func _in_picture(p: Vector3) -> bool:
 	if cam == null or not cam.is_position_in_frustum(p): return false
 	var cp := cam.global_position
@@ -116,6 +129,9 @@ func _physics_process(dt: float) -> void:
 	for b in _enemies():
 		var id: int = b.get_instance_id()
 		var ph := phase_of(b)
+		if b.get("shoot_t") != null:
+			if float(_wind.get(id, -1.0)) >= 0.0 and float(b.shoot_t) < 0.0: _fired[id] = t
+			_wind[id] = float(b.shoot_t)
 		var seen := _in_picture(_center(b))
 		var h: Array = hist.get(id, [])
 		h.append([t, ph, seen])
@@ -159,10 +175,7 @@ func _physics_process(dt: float) -> void:
 			if not is_instance_valid(n): continue
 			var nid: int = n.get_instance_id()
 			if shot_src.has(nid): continue
-			var best: Node3D = null; var bd := 3.0
-			for b in _enemies():
-				var d := (_center(b)).distance_to((n as Node3D).global_position)
-				if d < bd: bd = d; best = b
+			var best := _shooter((n as Node3D).global_position, dt)
 			var info := { t = t, bot = best.get_instance_id() if best else 0, kind = kind_of(best) if best else "?", wind = 0.0, node = n, seen = [] }
 			if best:
 				var a := _attack_of(best)

@@ -183,7 +183,7 @@ func _physics_process(dt: float) -> void:
 	if z.is_empty(): return
 	if not active:
 		if _inside(z, p):
-			if not preload("res://scripts/level/stack219/stack219.gd").hold(z): _begin(z)   # stack219: wait out the last zone's talk (capped)
+			if not (preload("res://scripts/level/stack219/stack219.gd").hold(z) or preload("res://scripts/level/jobs495/jobs495.gd").hold(z)): _begin(z)   # stack219: wait out the last zone's talk (capped)
 		elif z.get("kind", "") == "setpiece" and index + 1 < zones.size() and _inside(zones[index + 1], p):
 			if not _s152_off: _apply_effects(z, true)     # story152: its gate / rails / power still come on (the yard gate's west gate stayed shut)
 			Game.complete(z.id); _advance()      # went round the set piece: on with the story
@@ -480,6 +480,7 @@ func _clear(z: Dictionary) -> void:
 		var ld := F411.clear_line_delay()     # fightbeat411: the clear line follows the clear sting
 		if ld > 0.0 and not (z.get("clear_lines", []) as Array).is_empty() and z.get("kind", "") == "":
 			var lines: Array = z.get("clear_lines", [])
+			preload("res://scripts/level/story495/story495.gd").clear_due(ld)   # story495: the next zone and the story beats wait for this talk
 			get_tree().create_timer(ld).timeout.connect(func(): for l in lines: Game.say(l))
 		else:
 			for l in z.get("clear_lines", []): Game.say(l)

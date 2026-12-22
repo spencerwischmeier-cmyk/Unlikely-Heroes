@@ -25,7 +25,9 @@ extends "res://scripts/enemy.gd"
 ## instead of grinding against it for the rest of the fight (`--no-roller-detour` off).
 
 const SPEED := 4.4
+const F495 := preload("res://scripts/level/foes495/foes495.gd")
 const F228 := preload("res://scripts/level/foes228/foes228.gd")
+const E495 := preload("res://scripts/level/eanim495/eanim495.gd")   # eanim495: drawn motion helpers
 const FUSE := 0.8
 const BLAST_R := 2.3
 const LAUNCH_SPEED := 19.0
@@ -84,7 +86,7 @@ func _ready() -> void:
 	if plated: _build_plates()
 	elif roll_variant() and cap:
 		apply_variant(Color(1.05, 0.74, 0.6), 1.08)
-		var ant := Node3D.new(); ant.position = Vector3(0.16, 1.0, -0.18); ant.rotation = Vector3(-0.35, 0, -0.3); cap.add_child(ant)
+		var ant := Node3D.new(); ant.name = "loose495"; ant.position = Vector3(0.16, 1.0, -0.18); ant.rotation = Vector3(-0.35, 0, -0.3); cap.add_child(ant)
 		add_prop(ant, cyl(0.045, 0.08), Color(0.17, 0.19, 0.22), Vector3(0, 0.0, 0), Vector3.ZERO, 0.7)
 		add_prop(ant, cyl(0.014, 0.42), Color(0.6, 0.62, 0.66), Vector3(0, 0.22, 0), Vector3.ZERO, 0.85)
 		add_prop(ant, cyl(0.014, 0.16), Color(0.6, 0.62, 0.66), Vector3(0.05, 0.47, 0), Vector3(0, 0, -0.7), 0.85)
@@ -218,7 +220,8 @@ func _tactics() -> void:
 	var cap := 1 if combat and int(combat.get("hull")) <= 2 else MAX_RUSH
 	# (the waiting ring is RUSH_R + 0.8 out: a slot opening must be able to pick up a roller prowling on it)
 	if committed: committed = me.length() < RUSH_R + 2.4
-	elif (me.length() < RUSH_R + 1.6 or (me.length() < 10.0 and preload("res://scripts/level/ai212/ai212.gd").stalled(self))) and rushing < cap and backoff <= 0.0 and Time.get_ticks_msec() - _last_commit > 650:
+	elif (me.length() < RUSH_R + 1.6 or (me.length() < 10.0 and preload("res://scripts/level/ai212/ai212.gd").stalled(self))) and rushing < cap and backoff <= 0.0 and Time.get_ticks_msec() - _last_commit > 650 and not F495.yields(self, my_a):     # foes495: one from another side first
+		F495.rush(self, my_a)     # foes495: its own way in
 		committed = true; _last_commit = Time.get_ticks_msec()     # (a beat between rushes: never two fuses at once)
 		A35.roller_turn(center())     # audio35: a little motor rev as it takes its turn
 
@@ -256,7 +259,7 @@ func _physics_process(dt: float) -> void:
 			# a little shake and hop before it starts rolling
 			st_t -= dt
 			eye_open = lerpf(eye_open, 1.0, 1.0 - exp(-10.0 * dt))
-			if model: model.rotation.y = sin(t * 40.0) * 0.15
+			if model: model.rotation.y = sin(t * 40.0) * 0.15 * E495.wake_k(st_t, 0.45)
 			if st_t <= 0.0:
 				state = "chase"; velocity.y = 3.0; eye_open = 1.0; pop = 0.8
 				if plated: Game.combat_event.emit("plated_seen", global_position)
@@ -285,7 +288,7 @@ func _physics_process(dt: float) -> void:
 				var dirn := to.normalized()
 				var side := Vector3(-dirn.z, 0, dirn.x) * flank * clampf((dist - 3.0) / 6.0, 0.0, 0.8)
 				var want := (dirn + side + sep).normalized() * SPEED * pace * (1.15 if dist < 5.0 else 1.0)
-				if packed and dist < 12.0: want = _pack_steer(dirn, dist, dt)
+				if packed and dist < 12.0: want = F495.roller(self, _pack_steer(dirn, dist, dt), dirn, dist, dt)     # foes495: varied rushes and waiting
 				want = preload("res://scripts/level/ai212/ai212.gd").route(self, want, player.global_position)     # ai212: a way round a long obstacle
 				if not no_detour: want = _detour(want, dirn, dist, dt)
 				want = preload("res://scripts/level/close431/close431.gd").pinned(self, want, dirn, dist, dt)     # close431: eases off a counter it's pinned on in front of Vesk
@@ -301,10 +304,10 @@ func _physics_process(dt: float) -> void:
 			velocity.x *= exp(-8.0 * dt); velocity.z *= exp(-8.0 * dt)
 			fuse -= dt
 			var blink := sin(t * lerpf(25.0, 60.0, 1.0 - fuse / FUSE)) > 0.0
-			for m in flash_mats: m.emission = Color(1, 0.2, 0.1); Game.glow(m, 3.0 if blink else 0.3)
-			if eye_mat: Game.glow(eye_mat, 14.0 if blink else 4.0)
+			for m in flash_mats: m.emission = Color(1, 0.2, 0.1); Game.glow(m, preload("res://scripts/level/a11y495/a11y495.gd").fuse(blink, 1.0 - fuse / FUSE, 0.3, 3.0))
+			if eye_mat: Game.glow(eye_mat, preload("res://scripts/level/a11y495/a11y495.gd").fuse(blink, 1.0 - fuse / FUSE, 4.0, 14.0))
 			if cap: cap.position.y = 0.55 + absf(sin(t * 30.0)) * 0.05
-			if model: model.scale = Vector3.ONE * (1.0 + (FUSE - fuse) * 0.45)
+			if model: model.scale = E495.fuse_scale(self, (FUSE - fuse) * 0.45)
 			if warn: warn.global_position = global_position + Vector3(0, 0.06, 0)
 			if fuse <= 0.0:
 				var hd := Vector2(to.x, to.z).length()
@@ -319,7 +322,7 @@ func _physics_process(dt: float) -> void:
 	if is_on_floor() and not was and state == "chase": FX.puff(global_position + Vector3(0, 0.1, 0), Color(1, 0.75, 0.7))
 	clamp_to_zone()
 	_spin(dt)
-	if bulb_mat: Game.glow(bulb_mat, (8.0 if fmod(t, 1.1) < 0.12 else 0.6) if state != "fuse" else (12.0 if sin(t * 50.0) > 0.0 else 0.5))
+	if bulb_mat: Game.glow(bulb_mat, (8.0 if fmod(t, 1.1) < 0.12 else 0.6) if state != "fuse" else preload("res://scripts/level/a11y495/a11y495.gd").fuse(sin(t * 50.0) > 0.0, 1.0 - fuse / FUSE, 0.5, 12.0))
 	if global_position.y < -40.0: die(true)
 
 ## Pack tactics on? (foes21 wired them in; a cracked, angry Plated Roller just charges)
@@ -394,7 +397,7 @@ func _spin(dt: float) -> void:
 	tilt = lerpf(tilt, clampf(sp * 0.05, 0.0, 0.25), 1.0 - exp(-6.0 * dt))
 	if cap and state != "fuse":
 		cap.rotation.x = tilt
-		cap.position.y = 0.55 + absf(sin(t * sp * 2.2)) * 0.035 * minf(1.0, sp / 3.0)
+		cap.position.y = 0.55 + absf(sin(E495.bob(self, sp * 2.2, dt))) * 0.035 * minf(1.0, sp / 3.0)
 
 ## Return to Sender aims itself a little: if a bot or the boss is roughly where it was knocked, it flies at that.
 func _sender_aim(d: Vector3) -> Vector3:
@@ -425,7 +428,7 @@ func _separation() -> Vector3:
 func _fly(dt: float) -> void:
 	t += dt; st_t -= dt
 	flash = maxf(0.0, flash - dt * 4.0); pop = maxf(0.0, pop - dt * 5.0)
-	for m in flash_mats: m.emission = Color(1, 0.9, 0.6); Game.glow(m, 1.5 + sin(t * 40.0))
+	for m in flash_mats: m.emission = Color(1, 0.9, 0.6); Game.glow(m, 1.5 + preload("res://scripts/level/a11y495/a11y495.gd").wave(t, 40.0))
 	velocity.y -= 9.0 * dt
 	var was_wall := false
 	var col := move_and_collide(velocity * dt)

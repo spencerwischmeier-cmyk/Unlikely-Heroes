@@ -15,6 +15,7 @@ extends Node
 ## Dev tool: cam269_probe.gd (`--cam269-probe`).
 
 const LH := preload("res://scripts/level/cam146/lens_hide.gd")
+const F495 := preload("res://scripts/level/fix495/fix495.gd")   # fix495: a landed arena drop covering Vesk
 const C325 := preload("res://scripts/level/cam325/cam325.gd")   # cam325: drops listed within 0.25 s, hides kept over a relist
 const HOLD := 0.35
 const NEAR := 1.1
@@ -161,7 +162,7 @@ func _process(dt: float) -> void:
 			box = bx if first else box.merge(bx); first = false
 		if first: continue
 		u.box = box
-		var bad := box.grow(REACH).has_point(lens) and _blocked(u, lens, cam, vs)
+		var bad: bool = (box.grow(REACH).has_point(lens) and _blocked(u, lens, cam, vs)) or F495.covers(u.k, u.ms, lens)
 		if u.hid:
 			if bad or box.grow(KEEP).has_point(lens): u.hold = HOLD
 			else:
