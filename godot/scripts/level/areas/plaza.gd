@@ -55,6 +55,7 @@ static func build(level: Node3D) -> void:
 	_banners()
 	_park()
 	_sky_life()
+	preload("res://scripts/level/cafe547/cafe547.gd").dress(_made)     # cafe547
 	_merge_static()
 	# hidden sprocket crates up on the ring
 	L.crate_spots.append_array([
