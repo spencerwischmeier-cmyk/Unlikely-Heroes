@@ -51,7 +51,7 @@ func _paths() -> void:
 		crowd = lv.get_node_or_null("Panic/Crowd") if lv != null else null
 		if crowd == null: return
 	if crowd.get("ready_") != true: return
-	for p in crowd.people:
+	for p in preload("res://scripts/level/o620/o620.gd").awake(crowd):      # o620: nobody at rest is walking
 		if p.state != "walk" or p.want_path or p.path.size() < 2: continue
 		if p.has("c145") and p.c145 == p.path: continue            # (already cut, or too short to cut)
 		if keep_orig: p.c145o = p.path

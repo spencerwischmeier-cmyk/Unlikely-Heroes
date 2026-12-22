@@ -9,6 +9,7 @@ extends RefCounted
 ## - run: a hip/shoulder counter-sway locked to the stride phase of the playing clip
 ## Hooks in player.gd: setup after apol, pose() after apol.bones_post, body_fx() after apol.body_post.
 
+const O637 := preload("res://scripts/level/o637/o637.gd")
 var p: CharacterBody3D
 var skel: Skeleton3D
 var bones := {}
@@ -43,6 +44,11 @@ func setup(player: CharacterBody3D) -> void:
 func _turn(b: String, axis: Vector3, ang: float) -> void:
 	var i: int = bones.get(b, -1)
 	if i < 0 or absf(ang) < 0.0005: return
+	if O637.ON:      # o637: (vector * basis = the inverse of a pure turn)
+		var ax2 := (axis * skel.get_bone_global_pose(i).basis).normalized()
+		if O637.CHECK: O637.note("turn", 0.0, rad_to_deg(ax2.angle_to((skel.get_bone_global_pose(i).basis.orthonormalized().inverse() * axis).normalized())) * absf(ang))
+		skel.set_bone_pose_rotation(i, skel.get_bone_pose_rotation(i) * Quaternion(ax2, ang))
+		return
 	var gb := skel.get_bone_global_pose(i).basis.orthonormalized()
 	var ax := (gb.inverse() * axis).normalized()
 	skel.set_bone_pose_rotation(i, skel.get_bone_pose_rotation(i) * Quaternion(ax, ang))
