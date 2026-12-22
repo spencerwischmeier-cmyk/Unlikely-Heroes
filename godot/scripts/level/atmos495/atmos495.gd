@@ -10,8 +10,9 @@ extends Node
 ##           copy of the material (brighter, sunlit tops), one MultiMesh. Faded out near the sun's disc (seen from the lens).
 ##           They really drift: downwind at 1.1-1.9 m/s on wind225's direction, fading in and out over the ends of their
 ##           run so a puff never pops (alpha in the instance colour, 10 Hz).
-##   smoke   thin chimney smoke rising from env402's far district roofs (the chimneys env402 built, read back from its
-##           batch), a soft column leaning downwind: soft alpha quads, nothing additive, fogged like the districts.
+##   smoke   chimney smoke rising from env402's far district roofs (the chimneys env402 built, read back from its batch;
+##           1-2 a district, on the side the islands see): a tall soft grey column (~75 m, so it clears the near islands'
+##           skyline) leaning downwind; env402's wisp quads, alpha only, nothing additive, fogged like the districts.
 ##   birds   far flocks wheeling over the floating districts and the cloud sea (SkyWorld's gull mesh and flapping shader,
 ##           2.2x size so they read as specks at 150-300 m), one MultiMesh a flock.
 ## Nothing collides, no lights, no new shaders (the puff and bird shaders are SkyWorld's), no additive particles, no
@@ -31,7 +32,7 @@ var stats := { high = 0, smoke = 0, birds = 0, flocks = 0 }
 
 # high puffs
 var _hmm: MultiMesh
-var _hi: Array = []          # { p0: Vector3, s: Vector2, a: float, u: float, v: float, span: float }
+var _hi: Array = []          # clouds: { p0: Vector3, u: run 0..1, v: run per s, a: alpha, puffs: [{ o, s, a, i }] }
 var _wind := Vector3(0, 0, 1)   # SkyWorld frame
 var _wind_w := Vector3(0, 0, 1) # world (the plumes simulate in world space)
 var _ht := 0.0

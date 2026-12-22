@@ -26,7 +26,6 @@ const LOOKS := {
 }
 var kinds := ["out", "up", "down", "side", "boss", "look"]
 var zones_only: Array = []
-var rows: Array = []
 var pair := OS.get_cmdline_user_args().has("--atmos495-pair")   # each view twice: <name>_off.png (atmos495 hidden) then <name>.png
 
 func _atm(v: bool) -> void:
