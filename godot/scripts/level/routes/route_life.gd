@@ -72,6 +72,7 @@ func _cable_car(L: Node3D) -> void:
 		var g: Node3D = ps.instantiate()
 		g.position = Vector3(0, -4.7, 0)
 		car.add_child(g)
+		preload("res://scripts/level/cab514/cab514.gd").node(g)   # cab514: a cabin behind its windows (PC)
 		car.rotation.y = atan2(RET_B.x - RET_A.x, RET_B.z - RET_A.z)
 	var lamp := OmniLight3D.new(); lamp.light_color = Color(1.0, 0.8, 0.55); lamp.light_energy = 0.8
 	lamp.omni_range = 5.0; lamp.position = Vector3(0, -3.6, 0); lamp.shadow_enabled = false
