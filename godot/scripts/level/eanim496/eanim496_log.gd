@@ -14,7 +14,7 @@ var rows: Array = []
 func _ready() -> void:
 	process_priority = 100000
 	for a in OS.get_cmdline_user_args(): if a.begins_with("--eanim496-log="): out = a.get_slice("=", 1)
-	if OS.get_cmdline_user_args().has("--eanim496-drive"): _drive()
+	if OS.get_cmdline_user_args().has("--eanim496-drive") or OS.get_cmdline_user_args().has("--eanim496-drive=crew"): _drive()
 
 func _process(dt: float) -> void:
 	if dt <= 0.0: return
@@ -62,6 +62,16 @@ func _one(b: Node3D, dt: float) -> void:
 				else: _end(s)
 			else: _end(s)
 		else: _end(s)
+		if k == "crew_roller":      # when the crew notices, starts fighting, winds up and fires (attack timing must not move)
+			var c: Node = get_tree().get_first_node_in_group("crews")
+			var ph := int((c.get_meta("f228") as Dictionary).ph) if c and c.has_meta("f228") else -1
+			if ph != s.get("ph", ph): rows.append([t, k, "PHASE", float(ph), "id %d" % id])
+			var cs := String(c.state) if c else ""
+			if cs != s.get("cs", cs): rows.append([t, k, "STATE", 0.0, cs])
+			s.cs = cs
+			var w: bool = b.shoot_t >= 0.0
+			if w != s.get("w", w): rows.append([t, k, "WINDUP" if w else "FIRE", b.shoot_t, "id %d" % id])
+			s.ph = ph; s.w = w
 		var dy := absf(rad_to_deg(angle_difference(s.yaw, yaw)))
 		u.turn = maxf(u.turn, dy / dt)
 		if trace and tag.begins_with("fuse") and d < 2.0: rows.append([t, k, "TRACE", d, "ball %.3f turn %.3f r %.3f fl %s model %.3f lean %s sc %.2f" % [Vector2(o.x - s.o.x, o.z - s.o.z).length(), (s.q as Quaternion).angle_to(q), E496.height(b, s.bm), b.is_on_floor(), (b.model as Node3D).position.length(), str(b.model.rotation.snapped(Vector3.ONE * 0.01)), b.model.scale.y]])
@@ -105,12 +115,13 @@ func _put(kind: String, n: int, d: float) -> Array:
 func _drive() -> void:
 	await _wait(6.0)
 	var home: Vector3 = Game.player.global_position
-	for i in 2:
+	var crew_only := OS.get_cmdline_user_args().has("--eanim496-drive=crew")
+	for i in (0 if crew_only else 2):
 		var a := _put("roller" if i == 0 else "plated", 2, 5.0)
 		await _wait(5.0)
 		for b in a: if is_instance_valid(b) and not b.dead: b.die(true)
 		await _wait(0.5)
-	for kind in ["roller", "plated", "crew"]:
+	for kind in (["crew"] if crew_only else ["roller", "plated", "crew"]):
 		var l := _put(kind, 2 if kind != "crew" else 1, 14.0 if kind != "crew" else 12.5)
 		var done := false
 		for i in 900:                         # until it notices: that moment its head is facing the other way
@@ -125,7 +136,7 @@ func _drive() -> void:
 						if i == 300: (m.get_meta("f228") as Dictionary)["alerted"] = true
 				elif m and i > 300: done = true
 			if done: break
-		await _wait(2.0)
+		await _wait(2.0 if kind != "crew" else 7.0)
 		var mid := Vector3.ZERO
 		var n := 0
 		for b in l: if is_instance_valid(b) and not b.dead: mid += b.global_position; n += 1

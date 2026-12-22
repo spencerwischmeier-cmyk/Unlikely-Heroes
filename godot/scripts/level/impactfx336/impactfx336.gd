@@ -50,6 +50,7 @@ static var _cache := {}
 ## A collider often has no link to its mesh (kit pieces sit side by side in an area node; merged bodies cover many meshes),
 ## so the hit point decides: the smallest mesh box around it. Its class may be "" (unknown look): then the collider decides.
 const CELL := 4.0
+const M500 := preload("res://scripts/level/mem500/mem500.gd")
 static var _grid := {}          # Vector2i -> Array of [AABB, class, volume]
 static var ready := false
 static var _level: Object = null
@@ -70,11 +71,12 @@ static func index_slices(n: Node) -> void:
 		var a := Vector2i(floori(bb.position.x / CELL), floori(bb.position.z / CELL))
 		var b := Vector2i(floori(bb.end.x / CELL), floori(bb.end.z / CELL))
 		if (b.x - a.x + 1) * (b.y - a.y + 1) > 400: continue
+		var one := [bb.grow(0.15), cl, v]
 		for x in range(a.x, b.x + 1):
 			for z in range(a.y, b.y + 1):
 				var key := Vector2i(x, z)
 				if not _grid.has(key): _grid[key] = []
-				(_grid[key] as Array).append([bb.grow(0.15), cl, v])
+				(_grid[key] as Array).append(one if M500.ON else [bb.grow(0.15), cl, v])     # mem500
 		if k % 800 == 0:
 			if not await preload("res://scripts/level/flake265/flake265.gd").frame(n): return
 	ready = true
