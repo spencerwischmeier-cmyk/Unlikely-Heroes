@@ -62,6 +62,7 @@ static func mesh_of(name_: String) -> ArrayMesh:
 	preload("res://scripts/level/cab514/cab514.gd").mesh(am)   # cab514: a cabin behind the tram car's windows (PC)
 	am = B514.dress(name_, am)   # bags514: luggage shapes on PC
 	preload("res://scripts/level/grit605/grit605.gd").dress(name_, am)   # grit605: broken concrete (PC)
+	preload("res://scripts/level/sack607/sack607.gd").dress(name_, am)   # sack607: sandbags in sackcloth (PC)
 	am = preload("res://scripts/level/lod511/lod511.gd").far(am)   # lod511: far versions
 	_meshes[name_] = am
 	return am
