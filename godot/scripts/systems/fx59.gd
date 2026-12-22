@@ -25,7 +25,7 @@ var _quad: QuadMesh
 var _cap: CapsuleMesh
 var _cone: CylinderMesh
 var _soft: GradientTexture2D
-var _ringtex: GradientTexture2D
+var _ringtex: Texture2D
 var _tailtex: GradientTexture2D
 var _mats := {}
 var _shell_mat: StandardMaterial3D
@@ -58,8 +58,9 @@ func _ready() -> void:
 	_scorch_mat = _unshaded(Color(0.04, 0.03, 0.03, 0.62), false)
 	_scorch_mat.albedo_texture = _soft
 	var holder := Node3D.new(); holder.name = "Fx59Pool"; add_child(holder)
+	_ringtex = preload("res://scripts/level/mark512/mark512.gd").ring(_ringtex)     # mark512: crisp front, dusty tail
 	for i in (4 if phone else 8): rings.append(_slot(holder, _quad, null))
-	for i in (4 if phone else 10): decals.append(_slot(holder, _quad, _scorch_mat))
+	for i in (4 if phone else 10): decals.append(_slot(holder, _quad, preload("res://scripts/level/mark512/mark512.gd").soot(_scorch_mat, i)))     # mark512: ragged soot
 	for i in (6 if phone else 12): pops.append(_slot(holder, _quad, null))
 
 func _grad(from: Vector2, to: Vector2, radial: bool, stops: Array, w := 64, h := 64) -> GradientTexture2D:
