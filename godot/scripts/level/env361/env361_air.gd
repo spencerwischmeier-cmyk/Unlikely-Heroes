@@ -89,6 +89,7 @@ func _make(key: String) -> Array:
 	s.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX; s.emission_box_extents = Vector3(BOX.x * 0.5, 4.5, BOX.z * 0.5)
 	s.direction = wv; s.spread = 40.0; s.initial_velocity_min = 0.3; s.initial_velocity_max = 0.9
 	var kind: String = d[3]
+	if kind == "ash": preload("res://scripts/level/true583/true583.gd").std(s.material_override)      # the ash as dark as written, on PC too
 	s.gravity = wv * 0.35 + Vector3(0, -0.12 if kind != "ash" else 0.08, 0)
 	if kind == "feather": s.gravity = wv * 0.4 + Vector3(0, 0.02, 0)
 	if kind == "ember": s.gravity = wv * 0.3 + Vector3(0, 0.45, 0); s.lifetime = 7.0; s.amount = 14
