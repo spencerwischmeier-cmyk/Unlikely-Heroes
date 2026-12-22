@@ -10,6 +10,7 @@ extends RefCounted
 ## Geometry lives in _build_crane_yard() in level_skyharbor.gd; this file dresses it and adds the life.
 
 const K := preload("res://scripts/level/yard/yard_kit.gd")
+const P551 := preload("res://scripts/level/pen551/pen551.gd")
 const Life := preload("res://scripts/level/yard/yard_life.gd")
 const POSTER := "res://textures/yard/poster_grudd.png"
 const POSTER2 := "res://textures/yard/poster_fist.png"
@@ -216,12 +217,10 @@ static func _row(L, life) -> void:
 		K.girder(L, Vector3(x, 10.4, -62.5), Vector3(x, 10.4, -99.5), 1.0, "yellow")
 	var bridge := K.node(L, Vector3(-44, 11.4, -80))
 	K.girder(bridge, Vector3(-15.5, 0, 0), Vector3(15.5, 0, 0), 1.0, "yellow")
-	K.bx(bridge, Vector3(0, 0.5, 0), Vector3(2.2, 1.6, 2.0), "dark")
-	K.bx(bridge, Vector3(0, 1.4, 0), Vector3(2.4, 0.2, 2.2), "hazard")
+	P551.trolley(K.bx(bridge, Vector3(0, 0.5, 0), Vector3(2.2, 1.6, 2.0), "dark"), K.bx(bridge, Vector3(0, 1.4, 0), Vector3(2.4, 0.2, 2.2), "hazard"))
 	for s in [-1, 1]: K.cy(bridge, Vector3(s * 0.6, -3.2, 0), 0.04, 6.4, "cable")
 	var load_ := K.node(bridge, Vector3(0, -7.6, 0))
-	K.bx(load_, Vector3(0, 0, 0), Vector3(5.0, 2.2, 2.4), "red")
-	K.bx(load_, Vector3(0, 1.2, 0), Vector3(1.6, 0.25, 0.4), "dark")
+	P551.load_box(K.bx(load_, Vector3(0, 0, 0), Vector3(5.0, 2.2, 2.4), "red"), K.bx(load_, Vector3(0, 1.2, 0), Vector3(1.6, 0.25, 0.4), "dark"))
 	life.add_slider(bridge, Vector3(-44, 11.4, -70), Vector3(-44, 11.4, -92), 26.0)
 	# Grudd's words of encouragement
 	K.poster(L, Vector3(-57.6, 0, -94.0), PI / 2, "A HAPPY BOT IS A BUSY BOT", POSTER, Vector2(3.4, 2.3), "A BUSY BOT ASKS NO QUESTIONS")
@@ -268,7 +267,7 @@ static func _pen(L, life) -> void:
 	var tp := Vector3(30.6, 0, -75.0)
 	K.lattice(L, tp, 2.0, 5.0)
 	K.bx(L, tp + Vector3(0, 5.15, 0), Vector3(2.8, 0.3, 2.8), "dark", true)
-	K.bx(L, tp + Vector3(0, 6.9, 0), Vector3(2.9, 0.25, 2.9), "red")
+	var roof551 := K.bx(L, tp + Vector3(0, 6.9, 0), Vector3(2.9, 0.25, 2.9), "red")
 	for c in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
 		K.bx(L, tp + Vector3(c.x * 1.3, 6.0, c.y * 1.3), Vector3(0.14, 1.7, 0.14), "dark")
 	var sl := K.node(L, tp + Vector3(0, 5.9, 0))
@@ -277,6 +276,7 @@ static func _pen(L, life) -> void:
 	var spot := SpotLight3D.new(); spot.light_color = Color(1, 0.92, 0.7); spot.light_energy = 6.0; spot.spot_range = 22.0
 	spot.spot_angle = 14.0; spot.shadow_enabled = false; spot.position = Vector3(0, 0, 0.7); spot.rotation.y = PI; sl.add_child(spot)
 	life.add_searchlight(sl, Vector3(40, 0, -76))
+	P551.watch(roof551, sl)
 	K.model(L, "docks/crates", Vector3(46.0, 0, -66.5), 0.3, 1.8, true)
 	K.model(L, "docks/barrels", Vector3(50.8, 0, -64.4), 0.0, 1.2, true)
 	K.model(L, "docks/floodlight", Vector3(51.0, 0, -77.0), -PI / 2, 6.0, true, 0.3)
@@ -308,6 +308,7 @@ static func _cage(L, pos: Vector3, yaw: float) -> Dictionary:
 	K.bx(door, Vector3(0, h * 0.5, 0.05), Vector3(w - 0.4, 0.12, 0.12), "yellow")
 	var lock_ := K.bx(door, Vector3(0, h * 0.5 - 0.3, 0.12), Vector3(0.3, 0.36, 0.14), "glow_red")
 	var dsb := K.add_collider(door, Vector3(w, h, 0.2), Vector3(0, h * 0.5, 0))
+	P551.cage(n, door, w, h, d)
 	return { node = n, door = door, lock = lock_, collider = dsb, pos = pos }
 
 # ---------------------------------------------------------------- the arena (x -22..22, z -114..-80)
@@ -347,6 +348,8 @@ static func _arena(L, life) -> void:
 	K.bx(hook_block, Vector3.ZERO, Vector3(1.2, 0.8, 0.8), "yellow")
 	K.bx(hook_block, Vector3(0, -0.6, 0), Vector3(1.8, 0.4, 1.8), "dark")
 	K.omni(trolley, Vector3(0, -1.0, 0), Color(1, 0.75, 0.45), 2.0, 12.0)
+	var tm551 := P551.T550._meshes(trolley); P551.trolley(tm551[0], tm551[1]); P551.eye(tm551[2], 0.55)
+	var hm551 := P551.T550._meshes(hook_block); P551.hook(hm551[0], hm551[1])
 	life.arena_bridge = bridge; life.arena_trolley = trolley; life.arena_hook = hook_block
 	# crowd stands on the east side: three steps of cheering cargo bots
 	for i in 3:
@@ -418,7 +421,8 @@ static func _foundry(L, life) -> void:
 	K.cy(ladle, Vector3(0, 1.31, 0), 1.85, 0.06, "glow_molten", Vector3.ZERO, 16)
 	K.bx(ladle, Vector3(0, 2.6, 0), Vector3(4.6, 0.3, 0.3), "yellow")
 	for s in [-1, 1]: K.bx(ladle, Vector3(s * 2.2, 1.6, 0), Vector3(0.3, 2.2, 0.3), "yellow")
-	K.cy(L, Vector3(15.0, 14.2, -126), 0.06, 3.6, "cable")
+	P551.ladle(ladle)
+	P551.rope(K.cy(L, Vector3(15.0, 14.2, -126), 0.06, 3.6, "cable"))
 	var pour := K.cy(L, Vector3(17.0, 5.2, -126.0), 0.22, 9.0, "glow_hot")
 	pour.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	K.bx(L, Vector3(17.0, y0 + 0.5, -126), Vector3(5.0, 1.0, 3.0), "dark")
