@@ -13,6 +13,9 @@ static var ON := not OS.get_cmdline_user_args().has("--no-volt558")
 
 static func dress(path: String, mesh: Mesh) -> Mesh:
 	if not ON or mesh == null or Device.tier() != "pc" or Device.lite(): return mesh
+	if not path.get_file().get_basename() in ["ms_transformer", "ms_cable_drum", "ms_junction", "ms_insulator_pole", "dk_crates_a", "dk_crates_b", "dk_barrels", "dk_bollard", "dk_mooring_post"]: return mesh
+	return preload("res://scripts/level/load614/load614_mesh.gd").mesh("volt558 " + path, func() -> Mesh: return _dress614(path, mesh), preload("res://scripts/level/load614/load614_mesh.gd").mats(mesh))   # load614: kept on disk
+static func _dress614(path: String, mesh: Mesh) -> Mesh:
 	var b: T.Build
 	match path.get_file().get_basename():
 		"ms_transformer": b = T.Build.new(mesh); _transformer(b)

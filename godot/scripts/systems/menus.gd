@@ -1622,7 +1622,7 @@ func _continue_test() -> void:
 	if not fb_ok: fails += 1
 	print("[continue-test] %s fallback (next zone gardens): %s area %s" % ["PASS" if fb_ok else "FAIL", fb, FIND_AREAS[_area_at(fb)].name if fb_ok else "-"])
 	print("[continue-test] where line here: %s; title line: %s" % [_where_line(), _title_info_text()])
-	fails += preload("res://scripts/level/save207/save207_test.gd").old_save_checks(self)     # save207: old / odd save files mended
+	fails += load("res://scripts/level/save207/save207_test.gd").old_save_checks(self)     # save207: old / odd save files mended
 	print("[continue-test] %s: %d checkpoints, %d failed" % ["ALL PASS" if fails == 0 else "FAILED", cps.size(), fails])
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Game.SAVE_PATH))
 	get_tree().quit(0 if fails == 0 else 1)

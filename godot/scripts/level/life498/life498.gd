@@ -20,7 +20,6 @@ extends Node
 
 const L492 := preload("res://scripts/level/left492/left492.gd")
 const O633 := preload("res://scripts/level/o633/o633.gd")
-const P231 := preload("res://scripts/level/clip231/clip231_probe.gd")
 static var ON := not OS.get_cmdline_user_args().has("--no-life498")
 const KINDS := { chat = 1.6, vendor = 2.0, sweep = 1.6, ladder = 1.3, fisher = 0.0 }
 const SPARE := 0.2
@@ -85,6 +84,9 @@ func _pre(l43: Node, sys: Array) -> void:
 			if _movable(it): _off(r, it, _pts, "spot")
 	if _log: print("[life498] t %.1f: %d life43 spots, %d stand points, %d react props moved off them, %d with no clear spot" % [t, stats.spots, stats.points, stats.pre, stats.stuck])
 
+## as clip231_probe.gd tells one (mem616: without loading that probe in every game)
+static func _is_citizen(n: Node) -> bool: return String(n.scene_file_path).get_file().begins_with("cit_")
+
 # ---------------------------------------------------------------- 2. each spot once, the frame after it is built
 func _backstop(l43: Node, sys: Array) -> void:
 	var groups: Array = l43.get("groups")
@@ -99,7 +101,7 @@ func _backstop(l43: Node, sys: Array) -> void:
 		_seen[i] = id
 		var who := PackedVector3Array()
 		for n in (root as Node).find_children("*", "Node3D", true, false):
-			if P231._is_citizen(n): who.append((n as Node3D).global_position)
+			if _is_citizen(n): who.append((n as Node3D).global_position)
 		if who.is_empty(): continue
 		var c: Vector3 = (root as Node3D).global_position
 		for r in sys:

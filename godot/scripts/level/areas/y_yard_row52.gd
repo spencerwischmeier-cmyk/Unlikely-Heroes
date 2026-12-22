@@ -7,5 +7,5 @@ static func build(L) -> void:
 	preload("res://scripts/level/yard/look52.gd").build(L)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--look52-shots="):
-			var s: Node = preload("res://scripts/level/yard/look52_shots.gd").new(); s.name = "Look52Shots"
+			var s: Node = load("res://scripts/level/yard/look52_shots.gd").new(); s.name = "Look52Shots"
 			L.add_child(s)

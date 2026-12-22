@@ -45,6 +45,10 @@ func _ready() -> void:
 	if log_on: print("[zfight240] %s" % stats)
 	# decals made a little later (look passes that wait a frame or two) get theirs too
 	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 3.0): return
+	await _late()
+	if preload("res://scripts/level/mem616/mem616.gd").ON: _tops = []      # mem616: read by the passes above only
+
+func _late() -> void:
 	if is_inside_tree():
 		var before: int = stats.decals
 		if not await _decals(preload("res://scripts/level/load498/load498.gd").ON): return

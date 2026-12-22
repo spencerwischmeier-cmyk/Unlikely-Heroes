@@ -10,6 +10,6 @@ static func build(L) -> void:
 		L.add_child(late)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--shake430-log="):
-			var lg: Node = preload("res://scripts/level/shake430/shake430_log.gd").new(); lg.name = "Shake430Log"; L.add_child(lg)
+			var lg: Node = load("res://scripts/level/shake430/shake430_log.gd").new(); lg.name = "Shake430Log"; L.add_child(lg)
 			preload("res://scripts/level/shake430/shake430.gd").log_on = true
 			break

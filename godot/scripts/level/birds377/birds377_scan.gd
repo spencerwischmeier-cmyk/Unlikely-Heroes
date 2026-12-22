@@ -5,7 +5,7 @@ extends Node
 ## (the logger's triangle check: every visible mesh near it) is within 3 cm of the collider, with nothing drawn or solid in
 ## the 1.2 m over it, and an edge (the top ends within 45 cm on some side): where a bird would sit. Prints one line per
 ## perch: area, position, the yaw facing off the edge. birds377_spots.gd is picked from it (tools/pick_spots.py).
-const LOG := preload("res://scripts/level/birds377/birds377_log.gd")
+const LOG := "res://scripts/level/birds377/birds377_log.gd"   # mem616: a dev script, loaded only when its flag is given
 var out := ""
 var t := 0.0
 var done := false
@@ -25,7 +25,7 @@ func _process(dt: float) -> void:
 func _scan() -> void:
 	var L = Game.level
 	var lib = Game.main.get_node_or_null("Liberation")
-	var lg = LOG.new()
+	var lg = load(LOG).new()
 	lg.views = []
 	var space: PhysicsDirectSpaceState3D = (L as Node3D).get_world_3d().direct_space_state
 	var q := PhysicsRayQueryParameters3D.new(); q.collision_mask = 1

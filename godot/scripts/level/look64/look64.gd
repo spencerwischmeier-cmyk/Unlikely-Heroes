@@ -43,6 +43,8 @@ static var _box: BoxShape3D
 static var _root: Node3D
 static var _keep: Array = []          # [Vector2 centre, radius]
 static var _labels: Array = []
+const L614 := preload("res://scripts/level/load614/load614.gd")
+static var _near614 := L614.Near.new()
 static var _placed := {}
 static var _scale := 1.0
 static var _cat := ""                 # "plaza" or "docks" while dressing
@@ -234,6 +236,7 @@ static func _kept(p: Vector3) -> bool:
 	return false
 
 static func _by_label(p: Vector3, r: float) -> bool:
+	if L614.ON: return _near614.hit(_labels, p, r)     # load614: only the labels in the cells round `p`
 	for l: Vector3 in _labels:
 		if absf(l.y - p.y) < 6.0 and Vector2(l.x, l.z).distance_to(Vector2(p.x, p.z)) < r: return true
 	return false

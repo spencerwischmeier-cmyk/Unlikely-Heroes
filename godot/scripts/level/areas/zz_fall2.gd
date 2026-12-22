@@ -4,13 +4,13 @@ extends RefCounted
 static func build(L) -> void:
 	var args := OS.get_cmdline_user_args()
 	if args.has("--fall2-monkey"):
-		var n := Node.new(); n.set_script(preload("res://scripts/level/areas/fall2_monkey.gd")); L.add_child(n)
+		var n := Node.new(); n.set_script(load("res://scripts/level/areas/fall2_monkey.gd")); L.add_child(n)
 	for a in args:
 		if a.begins_with("--fall2-map="):
-			var m := Node.new(); m.set_script(preload("res://scripts/level/areas/fall2_map.gd")); m.set("spec", a.substr(12)); L.add_child(m)
+			var m := Node.new(); m.set_script(load("res://scripts/level/areas/fall2_map.gd")); m.set("spec", a.substr(12)); L.add_child(m)
 	for a in args:
 		if a.begins_with("--fall2-edges="):
-			var m2 := Node.new(); m2.set_script(preload("res://scripts/level/areas/fall2_edges.gd")); m2.set("spec", a.substr(14)); L.add_child(m2)
+			var m2 := Node.new(); m2.set_script(load("res://scripts/level/areas/fall2_edges.gd")); m2.set("spec", a.substr(14)); L.add_child(m2)
 	if args.has("--no-fall2"): return
 	var dbg := args.has("--fall2-log")
 	_rail_all(L, TIER3_RAILS)

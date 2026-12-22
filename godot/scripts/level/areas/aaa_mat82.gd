@@ -15,7 +15,7 @@ const OFF := "const float m82 = 0.0;"
 static func build(L) -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--mat82-shots="):
-			var sh: Node = preload("res://scripts/level/mat82/mat82_shots.gd").new(); sh.name = "Mat82Shots"
+			var sh: Node = load("res://scripts/level/mat82/mat82_shots.gd").new(); sh.name = "Mat82Shots"
 			L.add_child(sh)
 	var Device := preload("res://scripts/device.gd")
 	if not (OS.get_cmdline_user_args().has("--no-mat82") or Device.phone()): return

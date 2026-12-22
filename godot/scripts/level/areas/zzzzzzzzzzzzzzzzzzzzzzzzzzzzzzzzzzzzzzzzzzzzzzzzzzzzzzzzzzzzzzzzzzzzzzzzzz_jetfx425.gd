@@ -5,5 +5,5 @@ extends RefCounted
 static func build(L) -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--jetfx425-probe"):
-			var pr: Node = preload("res://scripts/level/jetfx425/jetfx425_probe.gd").new(); pr.name = "Jetfx425Probe"; L.add_child(pr)
+			var pr: Node = load("res://scripts/level/jetfx425/jetfx425_probe.gd").new(); pr.name = "Jetfx425Probe"; L.add_child(pr)
 			break
