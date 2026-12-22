@@ -403,7 +403,8 @@ static func ball_mesh(r: float) -> SphereMesh:
 	var sm := SphereMesh.new(); sm.radius = r; sm.height = r * 2.0; sm.radial_segments = 12; sm.rings = 6
 	return sm
 
-static func box(sz: Vector3) -> BoxMesh:
+static func box(sz: Vector3) -> Mesh:
+	if preload("res://scripts/level/debris505/debris505.gd").ON: return preload("res://scripts/level/debris505/debris505.gd").box(sz)     # debris505: rounded edges
 	var b := BoxMesh.new(); b.size = sz
 	return b
 
@@ -419,7 +420,7 @@ func _cable_attach() -> void:
 	var line := CylinderMesh.new(); line.top_radius = 0.025; line.bottom_radius = 0.025; line.height = 30.0; line.radial_segments = 6
 	_cable_part(line, steel, Vector3(0, 15.55, 0), Vector3.ZERO)
 	var blk := BoxMesh.new(); blk.size = Vector3(0.36, 0.3, 0.2)
-	_cable_part(blk, yellow, Vector3(0, 0.45, 0), Vector3.ZERO)
+	_cable_part(preload("res://scripts/level/debris505/debris505.gd").block(blk.size) if preload("res://scripts/level/debris505/debris505.gd").ON else blk, yellow, Vector3(0, 0.45, 0), Vector3.ZERO)     # debris505: cheek plates and bolts
 	var stripe := BoxMesh.new(); stripe.size = Vector3(0.37, 0.07, 0.21)
 	_cable_part(stripe, black, Vector3(0, 0.45, 0), Vector3.ZERO)
 	var hook := TorusMesh.new(); hook.inner_radius = 0.09; hook.outer_radius = 0.14; hook.rings = 16; hook.ring_segments = 8
