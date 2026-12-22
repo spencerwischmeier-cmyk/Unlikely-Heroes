@@ -473,7 +473,9 @@ func _process(dt: float) -> void:
 	if _d105_t <= 0.0:
 		_d105_t = 0.25
 		D105.refresh(self)
-	for p in people: _step(p, dt, pp)
+	for p in people:
+		var pdt := C506.turn(p, dt)      # crowd506: off screen every other frame
+		if pdt >= 0.0: _step(p, pdt, pp)
 	var _t0 := Time.get_ticks_usec() if _time_it else 0
 	_separate(pp)
 	if _time_it:
@@ -508,6 +510,7 @@ func _lod(p: Dictionary, d: float, dt: float) -> void:
 		if Engine.get_process_frames() % ev == p.phase % ev:
 			p.ap.advance(p.adt); p.adt = 0.0
 
+const C506 := preload("res://scripts/level/crowd506/crowd506.gd")
 func _step(p: Dictionary, dt: float, pp: Vector3) -> void:
 	if p.has("s490"): S490.tick(p, dt)
 	if p.state == "gone":

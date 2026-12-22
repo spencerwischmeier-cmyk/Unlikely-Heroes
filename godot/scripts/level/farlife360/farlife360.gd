@@ -90,26 +90,28 @@ func _process(dt: float) -> void:
 		if r.is_empty():
 			r = {last = n.position, v = 0.0, fresh = true, adt = 0.0, far = false, ph = int(n.get_instance_id() % FAR_EVERY)}
 			p.f360 = r
+		var pdt: float = preload("res://scripts/level/crowd506/crowd506.gd").after(p, dt)     # crowd506
+		if pdt < 0.0: continue
 		# ground speed of the shown body (life107 eases it; crowd.gd moves it)
 		var dp: Vector3 = n.position - r.last; dp.y = 0.0
 		r.last = n.position
-		var raw := dp.length() / dt
+		var raw := dp.length() / pdt
 		if r.fresh or raw > 14.0: r.v = 0.0; r.fresh = false
-		else: r.v = lerpf(r.v, raw, 1.0 - exp(-14.0 * dt))
+		else: r.v = lerpf(r.v, raw, 1.0 - exp(-14.0 * pdt))
 		# FAR: shown past ACTIVE_D, the player is off: keep it moving at a quarter rate
 		if on_far and not p.active:
 			if not r.far:
 				r.far = true; r.adt = 0.0
 				ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 				ap.active = true
-			r.adt += dt
+			r.adt += pdt
 			if (fr + int(r.ph)) % FAR_EVERY == 0 and ((fr + int(r.ph)) % (FAR_EVERY * 4) == 0 or not C498.off(n.position)):      # crowd498: hardly ever off screen
 				ap.advance(r.adt); r.adt = 0.0; n_far += 1
 		elif r.far:
 			r.far = false; r.adt = 0.0                 # crowd.gd has it again (it set active and the callback mode itself)
 		# STRIDE past crowd256's range: the species' own stride, the same rule crowd256 uses near
 		if on_stride and not p.near and p.state in WALKS:
-			var cn := CL496.step(p, r.v, dt)
+			var cn := CL496.step(p, r.v, pdt)
 			var strides: Dictionary = CL496.strides(p, C256.STRIDE.get(p.get("species", ""), {}))
 			if strides.has(cn) and String(ap.current_animation) == cn:
 				var want := clampf(r.v / (float(strides[cn]) * maxf(n.scale.x, 0.5)), 0.1, 2.6)

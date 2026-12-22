@@ -89,7 +89,8 @@ func _process(dt: float) -> void:
 		if not p.near or not p.active or not n.visible:
 			if p.has("c256"): _release(p)
 			continue
-		_step(p, n, dt)
+		var pdt: float = preload("res://scripts/level/crowd506/crowd506.gd").after(p, dt)     # crowd506
+		if pdt >= 0.0: _step(p, n, pdt)
 
 func _rec(p: Dictionary, n: Node3D) -> Dictionary:
 	if p.has("c256"): return p.c256

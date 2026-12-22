@@ -48,16 +48,21 @@ func _process(dt0: float) -> void:
 		var id: int = n.get_instance_id()
 		if last_yaw.has(id) and last_fr.get(id, -9) != fr - 1:
 			last_yaw.erase(id); last_v.erase(id)    # not sampled last frame (paused, sleeping): the old yaw is no reference
+		# crowd506: someone outside the picture steps every other frame: measured on the frames they step, over the time they stepped by
+		var pdt: float = preload("res://scripts/level/crowd506/crowd506.gd").after(r.p, dt)
+		if pdt < 0.0:
+			if last_fr.has(id): last_fr[id] = fr
+			continue
 		if last_yaw.has(id):
 			var lp: Vector3 = last_pos[id]
 			var jumped: bool = (n.position - lp).length() > 1.4
-			var rate: float = absf(angle_difference(last_yaw[id], n.rotation.y)) / dt
+			var rate: float = absf(angle_difference(last_yaw[id], n.rotation.y)) / pdt
 			if not jumped and rate > worst_turn:
 				worst_turn = rate
-				if rate > 8.0: print("[life107-test] spike %.1f dt %.4f kind %s state %s sy %.2f tgt %.2f om %.2f rot %.2f last %.2f py %.2f d %.1f moving %s path %s clip %s pos %s lastpos %s frame %d" % [rate, dt, r.kind, r.p.state, r.sy, r.tgt, r.om, n.rotation.y, last_yaw[id], r.p.yaw, sqrt(r.d), r.moving, n.get_path(), r.clip, n.position, lp, Engine.get_process_frames()])
+				if rate > 8.0: print("[life107-test] spike %.1f dt %.4f kind %s state %s sy %.2f tgt %.2f om %.2f rot %.2f last %.2f py %.2f d %.1f moving %s path %s clip %s pos %s lastpos %s frame %d" % [rate, pdt, r.kind, r.p.state, r.sy, r.tgt, r.om, n.rotation.y, last_yaw[id], r.p.yaw, sqrt(r.d), r.moving, n.get_path(), r.clip, n.position, lp, Engine.get_process_frames()])
 			if not jumped and r.p.state == "walk":
-				var v: float = Vector2(n.position.x - lp.x, n.position.z - lp.z).length() / dt
-				if last_v.has(id): accs.append(absf(v - last_v[id]) / dt)
+				var v: float = Vector2(n.position.x - lp.x, n.position.z - lp.z).length() / pdt
+				if last_v.has(id): accs.append(absf(v - last_v[id]) / pdt)
 				last_v[id] = v
 			if jumped: last_v.erase(id)
 		last_yaw[id] = n.rotation.y; last_pos[id] = n.position; last_fr[id] = fr

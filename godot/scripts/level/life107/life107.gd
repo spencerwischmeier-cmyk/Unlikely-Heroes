@@ -113,6 +113,8 @@ func _process(dt: float) -> void:
 		var n: Node3D = r.n
 		if not n.is_inside_tree() or not n.visible:
 			continue
+		var rdt: float = preload("res://scripts/level/crowd506/crowd506.gd").after(r.p, dt) if r.p != null else dt     # crowd506: off screen every other frame
+		if rdt < 0.0: continue
 		var gp := n.global_position
 		var dx := gp.x - pp.x; var dz := gp.z - pp.z
 		var d2 := dx * dx + dz * dz
@@ -121,7 +123,7 @@ func _process(dt: float) -> void:
 			_sleep(r)
 			if P193.ON and d2 > (far_r + 12.0) * (far_r + 12.0): r.p193s = 4 + (Engine.get_process_frames() + int(n.get_instance_id())) % 4
 			continue
-		_step(r, dt, pp, bots)
+		_step(r, rdt, pp, bots)
 	# drop records of freed people now and then
 	if Engine.get_process_frames() % 300 == 0:
 		var alive: Array = []
