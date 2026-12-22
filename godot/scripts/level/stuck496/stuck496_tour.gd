@@ -1,7 +1,7 @@
 extends "res://scripts/level/wedge350/wedge350_probe.gd"
 ## stuck496 deck tour (dev): snag320's route runner heads for the story beacon and can't glide, climb tiers or swing, so it never
 ## got through Roof Gardens, Container Row, the relay pylon or the Crane Yard. This one runs the floors themselves.
-## `--stuck496-tour=<island id> --stuck496-style=run|weave|hug|strafe [--stuck496-secs=n] [--stuck496-seed=n] --snag320-log=<out> --snag320-tag=<name>`,
+## `--stuck496-tour=<island ids with commas, or list> --stuck496-style=run|weave|hug|strafe [--stuck496-secs=n] [--stuck496-seed=n] --snag320-log=<out> --snag320-tag=<name>`,
 ##   headless --fixed-fps 60 with --no-title --no-cutscenes --no-bots --no-capture --stuck495-quiet.
 ## The floors of the island are read on a 1 m grid and joined where he can walk from one to the next. On every deck of 12 cells or
 ## more he is sent to one unvisited cell after another until 95% have been passed, straight lines wherever nothing taller than
@@ -34,6 +34,16 @@ func _go() -> void:
 	var ms := _arg("--stuck496-map")
 	if ms != "\u0000": _map(ms); get_tree().quit(); return
 	var id := _arg("--stuck496-tour")
+	if id == "list":
+		for k in L.islands: print("[s496] island %s %s y %.1f" % [k, L.islands[k], float(L.heights.get(k, 0.0))])
+		get_tree().quit(); return
+	for one in id.split(","): await _island(L, one)
+	_release_all()
+	get_tree().quit()
+
+func _island(L, id: String) -> void:
+	cells = {}; links = {}
+	_hst = { stuck = 0, freed = 0, fell = 0, cells = 0, passed = 0, decks = 0 }
 	var r: Rect2 = L.islands[id]
 	var y0 := float(L.heights.get(id, 0.0))
 	r = r.grow(4.0)
@@ -54,7 +64,6 @@ func _go() -> void:
 	_release_all()
 	print("[s496-sum] %s %s fix %s: decks %d, cells passed %d of %d, stuck %d (hopped out %d), fell %d" % [id, style, "off" if args.has("--no-stuck496") else "on",
 		_hst.decks, _hst.passed, _hst.cells, _hst.stuck, _hst.freed, _hst.fell])
-	get_tree().quit()
 
 func _near(k: Vector3i) -> Array:
 	var out: Array = []
