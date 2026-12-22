@@ -1,10 +1,13 @@
 extends Node3D
-## rod557 (level 1, PC): the 34 thin steel rods under the grind rails (level_skyharbor.gd rail()) were 30 m long and cut off
+## rod557 (level 1, PC): the thin steel rods under the grind rails (level_skyharbor.gd rail()) were 30 m long and cut off
 ## flat in mid-air below the decks. Their upper part stays exactly as it was; the lower part is a separate
 ## piece that thins out into the haze. Nothing collides, nothing runs per frame. `--no-rod557`, `--rod557-log`.
 
 const KEEP := 0.45      # how much of the length stays solid
 const RINGS := 6
+const FLAKE := preload("res://scripts/level/flake265/flake265.gd")
+
+var _pairs: Array = []      # [upper part, lower part]
 
 func build(L: Node3D) -> void:
 	var st: Array = L.get_children()
@@ -14,7 +17,19 @@ func build(L: Node3D) -> void:
 		if o == self or o.name == "SkyWorld" or o.name == "WorldBeyond" or o is CharacterBody3D: continue
 		st.append_array(o.get_children())
 		if o is MeshInstance3D and (o as MeshInstance3D).visible and o.get_child_count() == 0 and _is_rod(o): _cut(o); n += 1
-	print("[rod557] rods %d" % n)
+	# half of the rods are hidden by other passes (17 of 34 on 12-22), some only after this one: their
+	# lower part must go too. Still behind the load screen
+	while Game.level == null or Game.player == null:
+		if not await FLAKE.frame(self): return
+	for i in 16:
+		if not await FLAKE.frame(self): return
+	var hid := 0
+	for q: Array in _pairs:
+		if is_instance_valid(q[0]) and (q[0] as Node3D).is_visible_in_tree(): continue
+		if is_instance_valid(q[1]): (q[1] as Node).queue_free()
+		hid += 1
+	_pairs.clear()
+	print("[rod557] rods %d, hidden by another pass %d" % [n, hid])
 
 func _is_rod(m: MeshInstance3D) -> bool:
 	if not (m.material_override is StandardMaterial3D) or m.global_basis.y.normalized().y < 0.99: return false
@@ -40,6 +55,7 @@ func _cut(m: MeshInstance3D) -> void:
 	low.material_override = _mat(m.material_override); low.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(low)
 	low.global_transform = m.global_transform.translated_local(Vector3(0, h * 0.5 - h * KEEP, 0))
+	_pairs.append([m, low])
 	m.mesh = up; m.translate_object_local(Vector3(0, h * 0.5 * (1.0 - KEEP), 0))
 	if OS.get_cmdline_user_args().has("--rod557-log"): print("[rod557] %s h %.1f ends %.1f" % [m.global_position.snapped(Vector3.ONE * 0.1), h, low.global_position.y - h * (1.0 - KEEP)])
 
