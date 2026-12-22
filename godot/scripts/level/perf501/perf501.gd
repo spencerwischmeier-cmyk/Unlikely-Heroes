@@ -11,7 +11,6 @@ extends RefCounted
 ##           when its mesh is shown or hidden (its own signal), and each once in a while all the same.
 ##   SOUND   occl363: a silent player that is already clear is passed over without a look at its record.
 ##   MACH    machsnd357: the time since a machine's last look is taken from the clock, not added up for each every frame.
-##   FAR     garden_life: circling birds and the garden drones move every 3rd frame from outside the gardens.
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-perf501")
 static var CHECK: bool = ON and OS.get_cmdline_user_args().has("--perf501-check")
 static var checks := {}            # cut -> [checks, differences]
