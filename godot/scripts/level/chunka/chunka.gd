@@ -98,7 +98,7 @@ func _poke() -> void:
 		var mmi := B.get_node_or_null(nm) as MultiMeshInstance3D
 		if mmi == null or mmi.multimesh == null: continue
 		var mm := mmi.multimesh
-		var ab := mm.mesh.get_aabb()
+		var ab: AABB = preload("res://scripts/level/dangle687/dangle687.gd").box(mm.mesh)      # dangle687: the box of the shape it stands in for, so the same ones are hidden
 		var list: Array = []
 		for i in mm.instance_count:
 			var b: AABB = (mmi.global_transform * mm.get_instance_transform(i)) * ab
