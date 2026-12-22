@@ -1,13 +1,14 @@
 extends "res://scripts/level/wedge350/wedge350_probe.gd"
 ## stuck496 deck tour (dev): snag320's route runner heads for the story beacon and can't glide, climb tiers or swing, so it never
 ## got through Roof Gardens, Container Row, the relay pylon or the Crane Yard. This one runs the floors themselves.
-## `--stuck496-tour=<island id> --stuck496-style=run|weave|hug|strafe [--stuck496-secs=n] --snag320-log=<out> --snag320-tag=<name>`,
+## `--stuck496-tour=<island id> --stuck496-style=run|weave|hug|strafe [--stuck496-secs=n] [--stuck496-seed=n] --snag320-log=<out> --snag320-tag=<name>`,
 ##   headless --fixed-fps 60 with --no-title --no-cutscenes --no-bots --no-capture --stuck495-quiet.
 ## The floors of the island are read on a 1 m grid and joined where he can walk from one to the next. On every deck of 12 cells or
 ## more he is sent to one unvisited cell after another until 95% have been passed, straight lines wherever nothing taller than
 ## 0.5 m is in the way (so he runs into the low things a player runs into), in snag320_walk's styles.
 ## snag320's logger counts the snags. Here: STUCK = under 0.5 m made in 1.5 s with the stick held; then he hops, and `hop out` says
 ## whether that freed him. FELL = off the deck. UNREACHED = cells never passed.
+## `--stuck496-map=x,y,z,r;...`: where Vesk's body fits round a point, every 0.2 m (`.` fits, `o` only 0.5 m up, `#` solid, ` ` no floor), and the solids there.
 const UP := 0.5             # m between two cells he can run up (stuck495's step) and down
 const STUCK_S := 1.5
 var style := "run"
@@ -24,11 +25,14 @@ func _go() -> void:
 		if i > 360 and (bt == null or not ("done" in bt) or bt.done): break
 	p = Game.player; mask = p.collision_mask; Game.input_locked = false
 	rng.seed = 496
+	var sd := _arg("--stuck496-seed"); if sd != "\u0000": rng.seed = int(sd)
 	var st := _arg("--stuck496-style"); if st != "\u0000": style = st
 	var L = Game.level
 	for i in L.rails.size(): L.set_rail_locked(i, false)
 	for g in L.gates.keys(): L.open_gate(g)
 	for i in 240: if not await _frame(): return
+	var ms := _arg("--stuck496-map")
+	if ms != "\u0000": _map(ms); get_tree().quit(); return
 	var id := _arg("--stuck496-tour")
 	var r: Rect2 = L.islands[id]
 	var y0 := float(L.heights.get(id, 0.0))
@@ -200,3 +204,32 @@ func _hug(h: float) -> float:
 		var dd := from.distance_to(hit.position)
 		if dd < best: best = dd; out = h + s * deg_to_rad(15.0 if dd < 1.2 else 30.0)
 	return out if _edge_ok(out) else h
+
+func _map(spots: String) -> void:
+	for sp in spots.split(";"):
+		var v := sp.split_floats(","); var c := Vector3(v[0], v[1], v[2]); var n := roundi(v[3] / 0.2)
+		print("[s496] map %s, x right, z down, X the middle" % _s(c))
+		for j in range(-n, n + 1):
+			var ln := ""
+			for i in range(-n, n + 1):
+				var at := c + Vector3(i * 0.2, 0, j * 0.2)
+				if i == 0 and j == 0: ln += "X"; continue
+				if _fits(at): ln += "." if not _ray(at + Vector3(0, 0.5, 0), at - Vector3(0, 0.6, 0)).is_empty() else " "
+				else: ln += "o" if _fits(at + Vector3(0, 0.5, 0)) else "#"
+			print("[s496] |%s|" % ln)
+		var q := PhysicsShapeQueryParameters3D.new(); var bx := BoxShape3D.new(); bx.size = Vector3(v[3] * 2.0, 1.6, v[3] * 2.0)
+		q.shape = bx; q.transform = Transform3D(Basis(), c + Vector3(0, 1.0, 0)); q.collision_mask = mask; q.exclude = [p.get_rid()]
+		for h in p.get_world_3d().direct_space_state.intersect_shape(q, 32):
+			var b: Node3D = h.collider; var o := ""
+			for k in b.find_children("*", "CollisionShape3D", true, false):
+				var sh: Shape3D = k.shape
+				o += " %s%s at %s yaw %.2f" % [sh.get_class().trim_suffix("Shape3D"), " " + str(sh.size.snapped(Vector3.ONE * 0.01)) if sh is BoxShape3D else "", str(k.global_position.snapped(Vector3.ONE * 0.01)), k.global_rotation.y]
+			print("[s496]   %s |%s" % [_nm(b), o.left(260)])
+
+## (wedge350's test_move version calls a spot inside a solid free: a body that starts embedded is pushed out, not reported)
+func _fits(at: Vector3) -> bool:
+	var cs: CollisionShape3D = null
+	for c in p.get_children(): if c is CollisionShape3D and not c.disabled: cs = c; break
+	var q := PhysicsShapeQueryParameters3D.new(); q.shape = cs.shape; q.collision_mask = mask; q.exclude = [p.get_rid()]
+	q.transform = Transform3D(Basis(), at + Vector3(0, 0.05, 0)) * cs.transform
+	return p.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
