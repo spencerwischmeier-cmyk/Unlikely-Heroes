@@ -8,6 +8,7 @@ extends Node
 ## No instance uniforms, no per-frame allocation; the phone tier gets the cheap value blends only (no lights).
 
 const Device := preload("res://scripts/device.gd")
+const Stray := preload("res://scripts/level/stray510/stray510.gd")
 const SKY_KEYS := ["horizon", "haze_band"]
 const SKY_DEFAULT := { "horizon": Color(0.98, 0.84, 0.62), "haze_band": Color(1.0, 0.9, 0.74) }
 
@@ -143,8 +144,8 @@ func _process(dt: float) -> void:
 const LAMPS := [
 	[Vector3(-17.0, 2.6, 32.0), Color(1.0, 0.78, 0.46), 1.3, 7.0],      # plaza west gap: toward the lantern bridge
 	[Vector3(18.0, 2.4, 21.0), Color(1.0, 0.78, 0.46), 1.3, 7.0],       # plaza east landing: toward the docks
-	[Vector3(-57.0, 4.6, 27.0), Color(1.0, 0.74, 0.42), 1.3, 7.0],      # over tier 2, the double-jump step up from the terrace
-	[Vector3(-56.0, 6.6, 5.0), Color(1.0, 0.76, 0.44), 1.2, 7.0],       # over tier 3, the glide launch
+	[Vector3(-57.0, 4.6, 27.0), Color(1.0, 0.74, 0.42), 1.3, 7.0, true],   # (original position) over tier 2, the double-jump step up from the terrace
+	[Vector3(-56.0, 6.6, 5.0), Color(1.0, 0.76, 0.44), 1.2, 7.0, true],   # (original position) over tier 3, the glide launch
 	[Vector3(-26.0, 10.6, -36.0), Color(1.0, 0.8, 0.5), 1.2, 7.0],      # the promenade (look88: was over empty air west of the gardens)
 	[Vector3(0.0, 4.0, -140.0), Color(1.0, 0.36, 0.16), 2.2, 12.0],     # the arena: a low forge-red kick behind the stage
 ]
@@ -153,7 +154,7 @@ func _build_lights(L: Node) -> void:
 	var root := Node3D.new(); root.name = "Light75Lamps"; L.add_child(root)
 	for d in LAMPS:
 		var l := OmniLight3D.new()
-		l.position = d[0]; l.light_color = d[1]; l.light_energy = d[2]; l.omni_range = d[3]
+		l.position = d[0] + (Stray.shift(d[0]) if d.size() > 4 else Vector3.ZERO); l.light_color = d[1]; l.light_energy = d[2]; l.omni_range = d[3]
 		l.shadow_enabled = false; l.light_specular = 0.3; l.omni_attenuation = 1.4
 		l.distance_fade_enabled = true; l.distance_fade_begin = 38.0; l.distance_fade_length = 10.0
 		root.add_child(l); lights.append(l)

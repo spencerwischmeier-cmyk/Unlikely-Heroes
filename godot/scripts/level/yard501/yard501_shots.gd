@@ -50,7 +50,7 @@ func _ready() -> void:
 		cam.look_at(Vector3(float(p[4]), float(p[5]), float(p[6])))
 		cam.reset_physics_interpolation()
 		if Game.player: Game.player.global_position = cam.global_position - Vector3(0, 1.5, 0)
-		for i in 4: await get_tree().process_frame   # distance fades and streaming settle, not drawn
+		for i in int(_arg("--yard501-settle", "4")): await get_tree().process_frame   # distance fades and streaming settle, not drawn
 		vp.disable_3d = false
 		for i in FRAMES: await get_tree().process_frame
 		await RenderingServer.frame_post_draw
