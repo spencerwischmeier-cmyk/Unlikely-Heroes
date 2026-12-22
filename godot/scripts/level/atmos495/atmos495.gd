@@ -171,23 +171,23 @@ static func chimneys(sw: Node3D) -> Array:
 
 static func far_plume(pos: Vector3, i: int, wind: Vector3) -> CPUParticles3D:
 	var p := CPUParticles3D.new(); p.name = "Atmos495Smoke%d" % i
-	var q := QuadMesh.new(); q.size = Vector2(13.0, 16.0); p.mesh = q   # big soft puffs (a puff's scale curve does not reach the quad here, checked in tools/atmos495/plume_test.gd)
+	var q := QuadMesh.new(); q.size = Vector2(9.0, 11.0); p.mesh = q   # soft puffs swelling up the column
 	p.material_override = A4.wisp_mat()
 	p.local_coords = false; p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	p.position = pos; p.seed = 4950 + i
-	p.amount = 18; p.lifetime = 16.0; p.preprocess = 16.0
+	p.amount = 22; p.lifetime = 24.0; p.preprocess = 24.0   # a 70-80 m column: it has to clear the near islands' skyline to be seen
 	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE; p.emission_sphere_radius = 0.3
 	p.direction = Vector3.UP; p.spread = 6.0
-	p.initial_velocity_min = 2.2; p.initial_velocity_max = 2.8
+	p.initial_velocity_min = 3.0; p.initial_velocity_max = 3.6
 	p.scale_amount_min = 0.7; p.scale_amount_max = 1.3
 	p.gravity = wind * 0.32 + Vector3(0, 0.04, 0)
 	p.damping_min = 0.08; p.damping_max = 0.16
 	p.angle_min = -180.0; p.angle_max = 180.0; p.angular_velocity_min = -8.0; p.angular_velocity_max = 8.0
-	var sc := Curve.new(); sc.max_value = 5.0; sc.add_point(Vector2(0, 0.5)); sc.add_point(Vector2(0.35, 1.6)); sc.add_point(Vector2(1, 4.2)); p.scale_amount_curve = sc
-	var g := Gradient.new(); g.offsets = PackedFloat32Array([0.0, 0.07, 0.45, 1.0])
-	var c := Color(0.5, 0.5, 0.54)      # coal-grey: a pale plume vanishes into the haze at 150-300 m (the fog lightens it)
-	g.offsets = PackedFloat32Array([0.0, 0.08, 0.55, 1.0])
-	g.colors = PackedColorArray([Color(c, 0.0), Color(c, 0.7), Color(c, 0.48), Color(c, 0.0)])
+	var sc := Curve.new(); sc.max_value = 5.0; sc.add_point(Vector2(0, 0.5)); sc.add_point(Vector2(0.35, 1.4)); sc.add_point(Vector2(1, 3.4)); p.scale_amount_curve = sc
+	var g := Gradient.new()
+	var c := Color(0.58, 0.58, 0.62)      # mid grey: a pale plume vanishes into the haze at 150-300 m (the fog lightens it)
+	g.offsets = PackedFloat32Array([0.0, 0.08, 0.5, 1.0])
+	g.colors = PackedColorArray([Color(c, 0.0), Color(c, 0.5), Color(c, 0.3), Color(c, 0.0)])
 	p.color_ramp = g
 	p.emitting = true
 	return p
@@ -209,11 +209,13 @@ func _build_smoke(sw: Node3D) -> void:
 	var i := 0
 	for k in keys:
 		var g: Array = groups[k]
+		# the chimneys on the side the islands see first (env402 rings its roofs round the rim): a column from the back
+		# of a district hides behind its towers
+		g.sort_custom(func(a, b): return Vector2(a.x - MID.x, a.z - MID.z).length() < Vector2(b.x - MID.x, b.z - MID.z).length())
 		var n := mini(g.size(), 1 + int(rng.randf() < 0.4))
 		for j in n:
 			if i >= MAX_PLUMES: break
-			var t: Vector3 = g[rng.randi() % g.size()]
-			g.erase(t)
+			var t: Vector3 = g[j]
 			var e := far_plume(t + Vector3(0, 0.2, 0), i, _wind_w)
 			sw.add_child(e)
 			_plumes.append(e)

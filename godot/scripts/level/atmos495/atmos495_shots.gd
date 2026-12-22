@@ -99,6 +99,13 @@ func _shot1(name_: String, from: Vector3, dir_: Vector3, tilt: float, fov := 70.
 	var o := Vector3(dir_.x, 0, dir_.z).normalized()
 	cam.look_at(from + o * 100.0 + Vector3(0, tan(deg_to_rad(tilt)) * 100.0, 0))
 	if not await _wait(1.2): return false
+	if OS.get_cmdline_user_args().has("--atmos495-log"):
+		for e in L.find_children("Atmos495Smoke*", "CPUParticles3D", true, false):
+			var pe := e as CPUParticles3D
+			var sp := cam.unproject_position(pe.global_position)
+			print("[atmos495shots] %s %s at %s px %s behind %s vis %s emit %s life %.1f amt %d scale %.2f-%.2f speed %.2f mesh %s" % [name_, pe.name,
+				pe.global_position.snapped(Vector3.ONE * 0.1), sp.snapped(Vector2.ONE), cam.is_position_behind(pe.global_position), pe.is_visible_in_tree(),
+				pe.emitting, pe.lifetime, pe.amount, pe.scale_amount_min, pe.scale_amount_max, pe.speed_scale, (pe.mesh as QuadMesh).size])
 	var a: Image = await _grab()
 	a.save_png("%s/%s.png" % [dir, name_])
 	if not await _wait(4.0): return false
