@@ -15,6 +15,7 @@ extends RefCounted
 const W557 := preload("res://scripts/level/works557/works557.gd")
 const M := preload("res://scripts/mats.gd")
 const G609 := preload("res://scripts/level/guard609/guard609.gd")     # guard609: the guard booth up close (PC)
+const T721 := preload("res://scripts/level/truss721/truss721.gd")     # truss721: the gangway's steel frames (PC)
 const S495 := preload("res://scripts/level/stuck495/stuck495.gd")   # stuck495
 const Chaos := preload("res://scripts/level/layout/chaos.gd")
 const JK := preload("res://scripts/level/junkyard/junk_kit.gd")
@@ -406,11 +407,13 @@ static func _gangway(L, rng: RandomNumberGenerator) -> void:
 	# yellow truss sides with flood lights
 	for s in [26.0, 34.0]:
 		_railing(L, "freight", 22.5, s, 57.5, s, 0.0)
+		var posts := []; var braces := []
 		for x in range(24, 58, 6):
-			L.box(Vector3(x, 1.8, s), Vector3(0.25, 3.6, 0.25), yellow, false)
-		L.box(Vector3(40, 3.7, s), Vector3(36, 0.3, 0.3), yellow, false)
+			posts.append(L.box(Vector3(x, 1.8, s), Vector3(0.25, 3.6, 0.25), yellow, false))
+		var top: MeshInstance3D = L.box(Vector3(40, 3.7, s), Vector3(36, 0.3, 0.3), yellow, false)
 		for k in 6:
-			var b := YK.beam(L, Vector3(24 + k * 6, 3.6, s), Vector3(27 + k * 6, 0.9, s), 0.12, "yellow")
+			braces.append(YK.beam(L, Vector3(24 + k * 6, 3.6, s), Vector3(27 + k * 6, 0.9, s), 0.12, "yellow"))
+		T721.dress(posts, top, braces, signf(s - 30.0))
 	L.label("FREIGHT GANGWAY", Vector3(40, 0, 30), 4.0, Color(0.75, 0.98, 1))
 	C.broken_sign("ALL FLIGHTS BOARDING AT PIER A", Vector3(40, 4.6, 34.0), 0.0, Color(0.5, 0.95, 1.0), -0.08, 0.009)
 	# a cargo pod torn loose and spilled across the walk, crates everywhere
