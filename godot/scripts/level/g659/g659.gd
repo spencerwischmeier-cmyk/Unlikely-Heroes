@@ -13,6 +13,7 @@ extends RefCounted
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-g659") and preload("res://scripts/device.gd").tier() == "pc"
 static var _doors := {}      # slab id -> { node: id, y: height when shut, frame: [ids] } (ids, never nodes)
 static var _with := {}       # mesh id -> [ids of the nodes that go with it]
+static var _pairs := {}      # mesh id -> [node id, node id, where each stands when shut]
 static var _gone := {}       # slab id -> [the ids each hide took along] (a show gives back exactly those)
 
 ## a door just built: `slab` carries the body, everything of the door hangs under `node`
@@ -41,6 +42,14 @@ static func with(mesh: MeshInstance3D, nodes: Array) -> void:
 		for m in _drawn(n): ids[m.get_instance_id()] = true      # (by name too: cam254 moves the padlock's shackle under the door's body)
 	_with[mesh.get_instance_id()] = ids.keys()
 
+## g663: two leaves of one gate, as they stand shut: hide one and the other goes too, while both are still there
+static func pair(a: Node3D, b: Node3D) -> void:
+	if not ON: return
+	_tidy()
+	for n in [a, b]:
+		var ms := _drawn(n)
+		if not ms.is_empty(): _pairs[ms[0].get_instance_id()] = [a.get_instance_id(), b.get_instance_id(), a.position, b.position]
+
 ## cam92: `ms`, the meshes it will hide for a body, and what goes with them
 static func join(ms: Array) -> void:
 	for m in ms.duplicate(): for p in _company(m): if not ms.has(p): ms.append(p)
@@ -52,7 +61,7 @@ static func _company(m: Node) -> Array:
 
 ## (a level that has been freed)
 static func _tidy() -> void:
-	for d: Dictionary in [_doors, _with, _gone]:
+	for d: Dictionary in [_doors, _with, _pairs, _gone]:
 		for k in d.keys(): if not is_instance_id_valid(k): d.erase(k)
 
 static func _drawn(n: Node) -> Array:
@@ -63,13 +72,18 @@ static func _drawn(n: Node) -> Array:
 ## lens_hide.hide(m): what goes with it (nothing for most meshes)
 static func take(m: Node) -> Array:
 	var id := m.get_instance_id()
-	if not _doors.has(id) and not _with.has(id): return []
+	if not _doors.has(id) and not _with.has(id) and not _pairs.has(id): return []
 	var ids: Array = _company(m).map(func(p): return p.get_instance_id())
 	var d: Dictionary = _doors.get(id, {})
 	var n := instance_from_id(d.node) as Node3D if d else null
 	if n:
 		for p in _drawn(n): if p != m: ids.append(p.get_instance_id())
 		if absf(n.position.y - d.y) < 0.3: ids.append_array(d.frame)
+	var pr: Array = _pairs.get(id, [])
+	var two := _nodes(pr.slice(0, 2))
+	if two.size() == 2 and two[0].position.distance_to(pr[2]) < 0.1 and two[1].position.distance_to(pr[3]) < 0.1:
+		var own: Node = two[0] if two[0] == m or two[0].is_ancestor_of(m) else two[1]
+		for p in _drawn(two[1] if own == two[0] else two[0]): ids.append(p.get_instance_id())
 	if not _gone.has(id): _gone[id] = []
 	_gone[id].append(ids)
 	return _nodes(ids)
