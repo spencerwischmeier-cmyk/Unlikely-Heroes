@@ -232,7 +232,7 @@ func _process(dt: float) -> void:
 		var e := clampf(expo, 0.0, 1.0)
 		var want := clampf(_bed_base() + (g - 0.4) * 8.0 * e * (0.6 + 0.4 * hgt), -22.0, 8.0)
 		bed_db = move_toward(bed_db, want, dt * 10.0)
-		Snd.loop_extra["wind_loop"] = bed_db
+		Snd.loop_extra["wind_loop"] = bed_db + preload("res://scripts/level/a674/a674.gd").wind_db()   # a674: open drops and height
 	# the swell rides the crest
 	if swell and swell.playing:
 		var off := crest_offset(ear)
