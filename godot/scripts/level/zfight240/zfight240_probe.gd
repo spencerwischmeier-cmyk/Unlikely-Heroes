@@ -11,6 +11,8 @@ extends Node
 ## Pairs are summed per (piece A, piece B) and ranked by overlap area x how close it is to the player's path
 ## (debug spots and story zone centres: full weight within 15 m, falling off to 0.1 at 150 m).
 ## `--zfight240-top=<n>` (default 30) rows printed. `--zfight240-near=x,y,z` prints every pair within 6 m of a point.
+## `--zfight240-pc` (vfix499) lists only what can fight on PC: Forward+ has a reversed 32-bit depth buffer, so faces
+## PC_GAP or more apart are safe there; pairs that look the same and faces turned down are left out too.
 ## `--zfight240-quit` quits after the report.
 
 const MIN_AREA := 0.01
@@ -267,6 +269,17 @@ func _cell(cells: Dictionary, k: Vector2i, i: int, bucket: int, tdb: PackedInt32
 	if gap <= GAP_NEAR: e.close += RES * RES
 	else: e.near += RES * RES
 	e.gap = minf(e.gap, gap); e.n += 1
+	if pc and gap <= PC_GAP:      # vfix499: the cells also count faces that only meet at an edge, so measure the pair exactly
+		var pk := (mini(i, j) << 24) | maxi(i, j)
+		if not pc_seen.has(pk):
+			pc_seen[pk] = true
+			var n := tn[i]
+			var ax := Vector3.UP if absf(n.y) < 0.9 else Vector3.RIGHT
+			var u := n.cross(ax).normalized(); var v := n.cross(u)
+			var p := []; var q := []
+			for c in 3:
+				p.append(Vector2(tv[i * 3 + c].dot(u), tv[i * 3 + c].dot(v))); q.append(Vector2(tv[j * 3 + c].dot(u), tv[j * 3 + c].dot(v)))
+			e.pc = float(e.get("pc", 0.0)) + _overlap(p, q)
 	return 1
 
 ## area of the overlap of two 2D triangles (Sutherland-Hodgman)
@@ -345,6 +358,43 @@ func _report(pairs: Dictionary) -> void:
 			if (pairs[k].at as Vector3).distance_to(near_pt) < 6.0:
 				var ab: PackedStringArray = String(k).split("|")
 				print("[zfight240] near-pt %s gap %.1f mm %.2f/%.2f m2 | %s | %s" % [(pairs[k].at as Vector3).snapped(Vector3.ONE * 0.1), pairs[k].gap * 1000.0, pairs[k].close, pairs[k].near, srcs[int(ab[0])][0], srcs[int(ab[1])][0]])
+
+	if _a.has("--zfight240-pc"): _report_pc(pairs)
+
+const PC_GAP := 0.0005
+var pc := _a.has("--zfight240-pc")
+var pc_seen := {}
+func _report_pc(pairs: Dictionary) -> void:
+	var rows: Array = []
+	var m2 := 0.0
+	for k in pairs:
+		var e: Dictionary = pairs[k]
+		if float(e.get("pc", 0.0)) < 0.004 or (e.nrm as Vector3).y < -0.7: continue
+		var ab: PackedStringArray = String(k).split("|")
+		var A: Array = srcs[int(ab[0])]; var B: Array = srcs[int(ab[1])]
+		if _look(A[1]) == _look(B[1]): continue
+		m2 += e.pc
+		rows.append([e.pc * e.w, e, A, B])
+	rows.sort_custom(func(a, b): return a[0] > b[0])
+	print("[zfight240] pc: %d pairs, %.1f m2" % [rows.size(), m2])
+	for q in rows.slice(0, top_n):
+		var e: Dictionary = q[1]
+		print("[zfight240] pc %.2f at %s gap %.2f mm %.3f m2 w %.2f n %s | %s%s %s | %s%s %s" % [q[0], (e.at as Vector3).snapped(Vector3.ONE * 0.1), e.gap * 1000.0, e.pc, e.w,
+			(e.nrm as Vector3).snapped(Vector3.ONE * 0.01), q[2][0], " (T)" if q[2][2] else "", (q[2][1] as Node).get_path(), q[3][0], " (T)" if q[3][2] else "", (q[3][1] as Node).get_path()])
+
+## what the piece looks like: same material, or same shader / colour / picture
+func _look(g: GeometryInstance3D) -> String:
+	var mesh: Mesh = (g as MeshInstance3D).mesh if g is MeshInstance3D else (g as MultiMeshInstance3D).multimesh.mesh
+	var out := PackedStringArray()
+	for i in mesh.get_surface_count():
+		var m: Material = g.material_override
+		if m == null and g is MeshInstance3D: m = (g as MeshInstance3D).get_surface_override_material(i)
+		if m == null: m = mesh.surface_get_material(i)
+		if m is BaseMaterial3D:
+			var b := m as BaseMaterial3D
+			out.append("%s %s %s" % [b.albedo_color.to_html(), b.albedo_texture, b.emission.to_html() if b.emission_enabled else ""])
+		else: out.append(str(m))
+	return "/".join(out)
 
 static func _kind(s: String) -> String:
 	var r := RegEx.create_from_string("[0-9]+")

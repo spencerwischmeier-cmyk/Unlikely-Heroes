@@ -14,7 +14,9 @@ extends Node
 ## `--ping-full` (starts charged and unlocked, for screenshots).
 
 const R245 := preload("res://scripts/level/roam245/roam245.gd")   # roam245 (`--no-roam245`)
+const R495 := preload("res://scripts/level/roam495/roam495.gd")   # roam495 (`--no-roam495`)
 const W495 := preload("res://scripts/level/way495/way495.gd")   # way495 (`--no-way495`): the LOST? card's Ping lays the trail
+const W496 := preload("res://scripts/level/way496/way496.gd")   # way496 (`--no-way496`)
 const P273 := preload("res://scripts/level/ping273/ping273.gd")   # ping273 (`--no-ping273`): the dots follow the real route
 const HD := preload("res://scripts/ui/hud_draw.gd")
 const A497 := preload("res://scripts/level/a11y497/a11y497.gd")   # a11y497: LARGE text grows this too
@@ -284,7 +286,7 @@ func _reveal(o: Vector3) -> int:
 		if x is Node3D and x.is_visible_in_tree() and x.get("dead") != true: n += _add_reveal(x.global_position, String(x.get_meta("ping_icon", "star")), PING_COL, o)
 	# keep the nearest pins only, so a crowded spot can't push close finds off the list
 	if reveals.size() > MAX_PINS:
-		reveals.sort_custom(func(a, b): return (a.pos as Vector3).distance_squared_to(o) < (b.pos as Vector3).distance_squared_to(o))
+		reveals.sort_custom(func(a, b): return R495.pin_order(a, o) < R495.pin_order(b, o))   # roam495: by distance; in free roam crates come last
 		reveals.resize(MAX_PINS)
 	return n
 
@@ -304,8 +306,8 @@ func _lay_trail(from: Vector3, to_in := Vector3.INF, route_in: Variant = null) -
 		to = w
 	var flat := Vector3(to.x - from.x, 0, to.z - from.z)
 	var dist := flat.length()
-	if dist < 6.0: return false
-	var dir := flat / dist
+	if dist < 6.0 and not W496.hard(from, to): return false      # way496: not when it is high over his head
+	var dir := flat / maxf(dist, 0.01)
 	var space := Game.player.get_world_3d().direct_space_state
 	var y := from.y
 	trail_n = 0
