@@ -32,8 +32,7 @@ func _input(e: InputEvent) -> void:
 	_menus()
 	var shop: bool = G != null and int(G.open_i) >= 0
 	# device in hand while the tree is paused (player.gd's rule)
-	if preload("res://scripts/level/pad498/pad498.gd").ON: preload("res://scripts/level/pad498/pad498.gd").feed(e)   # pad498
-	elif get_tree().paused and Game.player and "using_pad" in Game.player:
+	if get_tree().paused and Game.player and "using_pad" in Game.player:
 		if e is InputEventJoypadButton or (e is InputEventJoypadMotion and absf((e as InputEventJoypadMotion).axis_value) > 0.3): Game.player.using_pad = true
 		elif e is InputEventKey or (e is InputEventMouseButton and e.device != InputEvent.DEVICE_ID_EMULATION): Game.player.using_pad = false
 	if e.is_echo() or not e.is_pressed(): return

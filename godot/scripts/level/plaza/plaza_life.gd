@@ -102,7 +102,6 @@ func make_birds(center: Vector3, n: int) -> void:
 			w.mesh = q; w.material_override = m; w.position.x = s * 0.27; b.add_child(w); wings.append(w)
 		var body := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(0.12, 0.1, 0.36); body.mesh = bm
 		body.material_override = m; b.add_child(body)
-		preload("res://scripts/level/ship545/ship545.gd").bird(body, wings)
 		birds.append({ node = b, r = randf_range(7.0, 14.0), h = randf_range(-3.0, 4.0), speed = randf_range(0.25, 0.45) * (1 if i % 3 else -1),
 			phase = randf() * TAU, wings = wings })
 

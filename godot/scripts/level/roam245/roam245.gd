@@ -24,7 +24,6 @@ static func level_done() -> bool:
 
 ## dodger_ping: a Ping with nothing nearby lays the trail in free roam
 static func trail_ok() -> bool:
-	if preload("res://scripts/level/jobs496/jobs496.gd").busy(): return false     # jobs496: not away from a running side job
 	return level_done() and find_target(Game.player.global_position) != null
 
 ## the nearest washer / page still lying about (placed in the world, not picked up); null when one is within the Ping's own

@@ -180,11 +180,6 @@ func _case(i: int, c: String) -> void:
 			var t1 := _th(r, 1.0)
 			pos = _q(r, 1.0) + Vector3(0, 0.25, 0) - t1 * 0.3; vel = t1 * 8.0 + Vector3(0, -1.0, 0); stick = Vector3.ZERO; th = t1
 	_reset(pos, vel, th)
-	if OS.get_cmdline_user_args().has("--grind315-settle"):   # rail499: hold him where he was put until the lens has caught up, so the catch itself can be judged
-		for k in 90:   # (pinned, not switched off: the player drives the camera)
-			P.riding = false; P.rail_cool = 1.0; P.global_position = pos; P.velocity = Vector3.ZERO
-			await get_tree().physics_frame
-		P.rail_cool = 0.0; P.global_position = pos; P.velocity = vel; P.vis_off = Vector3.ZERO; P.grounded = false; P.jumps = 1; P.jump_buf = 0.0
 	_stick(stick)
 	var acc := { caught = -1.0, gap = 0.0, rail = -1, sin = Vector2(vel.x, vel.z).length(), son = 0.0, sout = 0.0, dmax = 0.0, blips = 0,
 		loop_on = 0, ride_f = 0, ring = -1.0, cam_in = 0, cam_hid = 0, yaw_max = 0.0, lens_max = 0.0, exit = Vector3.INF, land = Vector3.INF,

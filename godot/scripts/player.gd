@@ -292,7 +292,7 @@ func _fur(n: Node) -> void:
 				f.roughness = maxf(f.roughness, 0.55)
 				# the hurt flash (_animate) drives these; fur_mats was never filled, so hits showed no flash
 				if not f.emission_enabled:
-					f.emission_enabled = true; f.emission = preload("res://scripts/level/flash503/flash503.gd").vesk_color(Color(1.0, 0.18, 0.12)); f.emission_energy_multiplier = 0.0
+					f.emission_enabled = true; f.emission = Color(1.0, 0.18, 0.12); f.emission_energy_multiplier = 0.0
 					fur_mats.append(f)
 				mi.set_surface_override_material(i, f)
 
@@ -336,7 +336,7 @@ func _hurt_flash(n: Node) -> void:
 			var m := mi.get_active_material(i)
 			if m is StandardMaterial3D and not (m as StandardMaterial3D).emission_enabled:
 				var f := (m as StandardMaterial3D).duplicate() as StandardMaterial3D
-				f.emission_enabled = true; f.emission = preload("res://scripts/level/flash503/flash503.gd").vesk_color(Color(1.0, 0.18, 0.12)); f.emission_energy_multiplier = 0.0
+				f.emission_enabled = true; f.emission = Color(1.0, 0.18, 0.12); f.emission_energy_multiplier = 0.0
 				fur_mats.append(f)
 				mi.set_surface_override_material(i, f)
 
@@ -345,7 +345,6 @@ func _shadows(n: Node) -> void:
 	for c in n.get_children(): _shadows(c)
 
 func _input(e: InputEvent) -> void:
-	if preload("res://scripts/level/pad498/pad498.gd").ON: preload("res://scripts/level/pad498/pad498.gd").feed(e); return   # pad498: one answer to what is in hand
 	if e is InputEventJoypadButton or (e is InputEventJoypadMotion and absf(e.axis_value) > 0.3): using_pad = true
 	elif e is InputEventKey or e is InputEventMouseButton or preload("res://scripts/level/mouse266/mouse266.gd").mouse_moved(e): using_pad = false   # mouse266: a mouse move too
 
@@ -513,13 +512,11 @@ func _physics_process(dt: float) -> void:
 	var vy_before := velocity.y
 	var was_grounded := grounded
 	var hv_before := Vector3(velocity.x, 0, velocity.z)
-	var at498 := global_position
 	move_and_slide()
 	grounded = D387.step_down(self, is_on_floor(), was_grounded, vy_before)   # dash387: down a step on the ground, not over the stairs
 	preload("res://scripts/level/ride276/ride276.gd").after_move(self, was_grounded)   # ride276: the deck's speed at take-off / off again on landing
 	preload("res://scripts/level/snag320/snag320.gd").after_slide(self, hv_before, wish, was_grounded)   # snag320: glide along what he grazes
 	preload("res://scripts/level/swing496/swing496.gd").funnel(self, hv_before, was_grounded)   # swing496: just off a hook, a railing's end beside a gap is round: he slides into the gap
-	preload("res://scripts/level/move498/move498.gd").after_slide(self, at498)   # move498: out of a wedge-shaped gap, not hung in it
 	if is_on_wall() and hv_before.length() > 2.0:
 		if not _no_vault and (dash_t > 0.0 or sliding or since_dash < 0.2) and _try_vault(hv_before, wish):
 			_post(dt); return
@@ -691,7 +688,6 @@ func _hint(key: String, title: String, sub: String) -> void:
 	if _no_move_hints or Game.hud == null or not Game.hud.has_method("toast"): return
 	if Teach.seen(key) or preload("res://scripts/level/open495/open495.gd").hint_early(key): return   # open495: no wall kick card before the plaza is won
 	# through the teaching director: shown in a calm moment soon after the move, or again next time
-	sub = preload("res://scripts/level/pad498/pad498.gd").move_words(self, sub)   # pad498: follows a swap of device while it waits or shows
 	Teach.request(key, func(): Game.hud.toast(title, sub, Color(0.55, 0.9, 1.0), 3.2, "up"), { prio = 2, ttl = 8.0, dur = 3.9, talk_ok = true })
 
 ## The button for an action as the player sees it right now: the on-screen button on touch, the pad
@@ -1312,7 +1308,7 @@ func _animate(dt: float) -> void:
 	hurt_t = maxf(0.0, hurt_t - dt)
 	var fl := sin(clampf(hurt_t / 0.35, 0.0, 1.0) * PI) * 0.35
 	if VH448.ON: fl = VH448.pitch(self, dt)   # vhit448: tips away from the hit, sized by tier; none while aiming / locked
-	for m in fur_mats: (m as StandardMaterial3D).emission_energy_multiplier = (hurt_t / 0.35) * preload("res://scripts/level/flash503/flash503.gd").vesk_peak(1.6)   # flash503
+	for m in fur_mats: (m as StandardMaterial3D).emission_energy_multiplier = (hurt_t / 0.35) * 1.6
 	flip_t = maxf(0.0, flip_t - dt)
 	if grounded or riding or swing_hook: flip_t = 0.0
 	var flip := TAU * smoothstep(0.42, 0.0, flip_t) if flip_t > 0.0 else 0.0
@@ -1396,7 +1392,6 @@ func _build_weapons() -> void:
 		body.add_child(holder)
 		var m: Node3D = load(WEAPON_MODELS[id]).instantiate()
 		holder.add_child(m)
-		preload("res://scripts/level/gun506/gun506.gd").finish(m)     # gun506: worn paint and metal instead of flat plastic
 		_shadows(m)
 		holder.set_meta("muzzle", m.find_child("muzzle_*", true, false))
 		holder.set_meta("lv", 0)

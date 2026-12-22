@@ -38,9 +38,6 @@ var _sfx_players: Array = []
 var _sfx_i := 0
 var _sfx_cache := {}
 var _dbg_t := 5.0
-var _built_at := 0.0
-const WAIT_S := 0.15
-const X513 := preload("res://scripts/level/life513/life513.gd")
 var _reach: float = Device.reach()
 
 func setup(spots: Array) -> void:
@@ -95,7 +92,7 @@ func _process(dt: float) -> void:
 func _refresh() -> void:
 	var pp := _player_pos()
 	_calm_cache.clear()
-	var ready := preload("res://scripts/level/cont505/cont505.gd").ticks(self) > 30
+	var ready := Engine.get_physics_frames() > 30
 	for g in groups:
 		var d: Dictionary = g.d
 		var r: float = d.get("r", 45.0) * _reach
@@ -106,12 +103,7 @@ func _refresh() -> void:
 		var want: bool = dist < r and (calm or not d.get("calm", false))
 		if g.root == null:
 			if want and ready and not g.failed:
-				if preload("res://scripts/level/hitch241/hitch241.gd").busy():   # hitch241: the rest next frame
-					# life513: another pass can start that clock first in every frame for up to a minute after a load, and then
-					# no spot was ever built: people, cart and flags beside Vesk stayed missing. One gets through every WAIT_S.
-					_chk = 0.0
-					if t - _built_at < WAIT_S or not X513.on(): continue
-				_built_at = t
+				if preload("res://scripts/level/hitch241/hitch241.gd").busy(): _chk = 0.0; continue   # hitch241: the rest next frame
 				_build(g, calm)
 		else:
 			if dist > r + 22.0 or (d.get("calm", false) and not calm): _free(g)
@@ -176,7 +168,6 @@ func _person(parent: Node3D, sp: String, s := 1.0) -> Dictionary:
 	for mi in m.find_children("*", "MeshInstance3D", true, false):
 		(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if _reach >= 1.0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	preload("res://scripts/level/citlook495/citlook495.gd").spot(holder, sp, parent.global_position + Vector3(parent.get_child_count(), 0, 0))   # citlook495
-	preload("res://scripts/level/citlook496/citlook496.gd").spot(holder, sp, parent.global_position + Vector3(parent.get_child_count(), 0, 0))   # citlook496
 	return p
 
 func _clip(p: Dictionary, c: String, speed := 1.0) -> void:
@@ -358,7 +349,6 @@ func _b_kids(g: Dictionary, d: Dictionary) -> bool:
 	if not good: return false
 	g.root.global_position = c; g.root.rotation = Vector3.ZERO
 	var kid := _person(g.root, d.get("sp", "mole"), 0.62)
-	preload("res://scripts/level/citlook496/citlook496.gd").kid(kid.node, d.get("sp", "mole"))   # citlook496
 	_clip(kid, "run", 0.95)
 	var pet := Props.pet(); g.root.add_child(pet)
 	var tl := Props.tail(); pet.add_child(tl); tl.position = Vector3(0, 0.3, -0.3)

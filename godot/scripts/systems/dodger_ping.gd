@@ -104,10 +104,6 @@ func key_name() -> String:
 	if Game.player and Game.player.get("using_pad") == true: return preload("res://scripts/pad.gd").btn(ACTION)
 	return preload("res://scripts/pc_settings.gd").label(ACTION, "R")   # settings: rebound ping key
 
-## the same in a sentence
-func key_word() -> String:
-	return preload("res://scripts/level/pad500/pad500.gd").ping_word(key_name(), Game.player != null and Game.player.get("using_pad") == true)
-
 # ---------------------------------------------------------------- per frame
 func _process(dt: float) -> void:
 	if off or Game.player == null: return
@@ -157,7 +153,7 @@ func _tutorial_show() -> float:
 	var dr := _dodger()
 	if dr and dr.has_method("_emote"): dr._emote("happy", 2.0)
 	if Game.hud and Game.hud.has_method("toast"):
-		Game.hud.toast("DODGER PING", preload("res://scripts/level/pad498/pad498.gd").words("%s: Dodger marks bots, stuns flyers and sniffs out secrets. Charges as you fight and explore." % key_word(), [key_word]), PING_COL, 7.0, "dodger")
+		Game.hud.toast("DODGER PING", "%s: Dodger marks bots, stuns flyers and sniffs out secrets. Charges as you fight and explore." % key_name(), PING_COL, 7.0, "dodger")
 	return 7.5
 
 ## how long Vesk has gone without getting any closer to the objective (fights and arrival reset it)
@@ -177,7 +173,7 @@ func _track_stall(dt: float, p: Vector3) -> void:
 	if stall_t > STALL_T and charge >= MAX and not nudged:
 		nudged = true
 		if Game.hud and Game.hud.has_method("toast"):
-			Teach.request("lost", func(): Game.hud.toast("LOST?", preload("res://scripts/level/pad498/pad498.gd").words("%s: Dodger Ping shows the way." % key_word(), [key_word]), PING_COL, 4.0, "dodger"), { prio = 2, ttl = 15.0, dur = 4.5, persist = false })
+			Teach.request("lost", func(): Game.hud.toast("LOST?", "%s: Dodger Ping shows the way." % key_name(), PING_COL, 4.0, "dodger"), { prio = 2, ttl = 15.0, dur = 4.5, persist = false })
 
 func _objective() -> Variant:
 	if Game.hud and Game.hud.has_method("_objective_world"): return Game.hud._objective_world()
@@ -434,7 +430,7 @@ func _tick_fx(dt: float) -> void:
 			for m in trail: m.visible = false
 	var target := 1.0 if unlocked and not Game.input_locked else 0.0
 	pip_a = move_toward(pip_a, target, dt * 3.0)
-	if ui: preload("res://scripts/level/hudrest510/hudrest510.gd").ping(self)
+	if ui: ui.queue_redraw()
 
 func _draw_ui() -> void:
 	var cam := get_viewport().get_camera_3d()
@@ -447,7 +443,7 @@ func _draw_ui() -> void:
 			for e in lay: _draw_reveal(cam, e[0], e[2])
 		else:
 			for r in reveals: _draw_reveal(cam, r)
-	if pip_a > 0.01 and not preload("res://scripts/level/hudrest510/hudrest510.gd").ON: _draw_pip()      # (else in parts: hudrest510)
+	if pip_a > 0.01: _draw_pip()
 
 ## lime corner brackets round a marked bot (stars circle a stunned one)
 func _draw_mark(cam: Camera3D, m: Dictionary) -> void:
@@ -530,8 +526,7 @@ func pip_rect() -> Rect2:
 	return Rect2(Vector2(232, o.offset_top + 46.0 * o.scale.y + 6.0), Vector2(188, 32) * A497.PIP)
 
 ## the charge pip: under the jet / dash strip, clear of the REPAIR chip and the objective panel
-## `part` (hudrest510): 0 = all of it, 1 = the panel, 2 = the glow over it, 3 = the rest
-func _draw_pip(ci: CanvasItem = ui, part := 0) -> void:
+func _draw_pip() -> void:
 	var a := pip_a
 	var full := charge >= MAX
 	var shake := Vector2(sin(t * 70.0) * 4.0 * deny_t / 0.4, 0)
@@ -539,36 +534,35 @@ func _draw_pip(ci: CanvasItem = ui, part := 0) -> void:
 	var big := A497.big()         # a11y497: the meter hangs under the (lower) objective chip and grows
 	var xo := Vector2.ZERO
 	var xk := 1.0
-	if big: xo = pip_rect().position; xk = A497.PIP; r.position = shake; ci.draw_set_transform(xo, 0.0, Vector2(xk, xk))
+	if big: xo = pip_rect().position; xk = A497.PIP; r.position = shake; ui.draw_set_transform(xo, 0.0, Vector2(xk, xk))
 	var acc := PING_COL if full else Color(0.55, 0.68, 0.5)
 	var glow := (0.5 + 0.5 * sin(t * 5.0)) if full else 0.0
-	if part < 2: HD.panel(ci, r, acc, 10, -0.2, a)
-	if full and (part == 0 or part == 2): ci.draw_colored_polygon(HD.rrect(r.grow(3.0 + glow * 2.0), 12, -0.2), Color(PING_COL, 0.12 * glow * a))
-	if part == 1 or part == 2: return
+	HD.panel(ui, r, acc, 10, -0.2, a)
+	if full: ui.draw_colored_polygon(HD.rrect(r.grow(3.0 + glow * 2.0), 12, -0.2), Color(PING_COL, 0.12 * glow * a))
 	var bs := 1.0 + ready_pop * 0.5 + use_pop * 0.3
 	var ic := r.position + Vector2(22, 16)
-	HD.badge(ci, ic, 15 * bs, acc, a)
-	HD.icon(ci, "dodger", ic + Vector2(0, 1), 10 * bs, acc, a)
+	HD.badge(ui, ic, 15 * bs, acc, a)
+	HD.icon(ui, "dodger", ic + Vector2(0, 1), 10 * bs, acc, a)
 	if full:
-		HD.text(ci, font, r.position + Vector2(44, 23), "PING READY", 15, PING_COL.lightened(0.3), 0, 4, a)
+		HD.text(ui, font, r.position + Vector2(44, 23), "PING READY", 15, PING_COL.lightened(0.3), 0, 4, a)
 		if not Device.touch():
-			ci.draw_set_transform(xo + (r.position + Vector2(r.size.x - 20, 16)) * xk, 0.0, Vector2(0.72, 0.72) * xk * A497.v(1.0, 1.06))
-			HD.keycap(ci, Vector2.ZERO, key_name(), Game.player != null and Game.player.get("using_pad") == true, a)
-			ci.draw_set_transform(Vector2.ZERO)
-		if big: ci.draw_set_transform(Vector2.ZERO)
+			ui.draw_set_transform(xo + (r.position + Vector2(r.size.x - 20, 16)) * xk, 0.0, Vector2(0.72, 0.72) * xk * A497.v(1.0, 1.06))
+			HD.keycap(ui, Vector2.ZERO, key_name(), Game.player != null and Game.player.get("using_pad") == true, a)
+			ui.draw_set_transform(Vector2.ZERO)
+		if big: ui.draw_set_transform(Vector2.ZERO)
 		return
-	HD.text(ci, font, r.position + Vector2(44, 23), "PING", 15, acc, 0, 4, a)
+	HD.text(ui, font, r.position + Vector2(44, 23), "PING", 15, acc, 0, 4, a)
 	# five charge cells
 	var x0 := r.position.x + 92.0
 	var n := 5
 	var w := 16.0
 	for i in n:
 		var cr := Rect2(x0 + i * (w + 3.0), r.position.y + 11, w, 10)
-		ci.draw_colored_polygon(HD.rrect(cr, 3, -0.3), Color(HD.SLOT, a))
+		ui.draw_colored_polygon(HD.rrect(cr, 3, -0.3), Color(HD.SLOT, a))
 		var f := clampf(frac() * n - i, 0.0, 1.0)
 		if f > 0.01:
-			ci.draw_colored_polygon(HD.rrect(Rect2(cr.position, Vector2(w * f, 10)), 3, -0.3), Color(acc.lightened(0.15 if f >= 1.0 else -0.1), a))
-	if big: ci.draw_set_transform(Vector2.ZERO)
+			ui.draw_colored_polygon(HD.rrect(Rect2(cr.position, Vector2(w * f, 10)), 3, -0.3), Color(acc.lightened(0.15 if f >= 1.0 else -0.1), a))
+	if big: ui.draw_set_transform(Vector2.ZERO)
 
 # ---------------------------------------------------------------- headless test
 ## `--ping-test`: unlocks, checks the tutorial, input binding, marking, hornet stun, a reveal and the trail.

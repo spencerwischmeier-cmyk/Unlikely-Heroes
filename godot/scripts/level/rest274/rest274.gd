@@ -40,8 +40,7 @@ func _ready() -> void:
 func _sleep_chaos() -> void:
 	var L := get_parent()
 	stats.chaos_slept = 0; stats.chaos_awake = 0
-	var F506 := preload("res://scripts/level/first506/first506.gd")      # first506: boot299's kept list, not a search
-	for c in preload("res://scripts/level/boot299/boot299.gd").kept(L, "chaos") if F506.ON else L.find_children("Chaos_*", "Node3D", true, false):
+	for c in L.find_children("Chaos_*", "Node3D", true, false):
 		if c.get("fires") == null: continue
 		var live := false
 		for f in c.fires: if is_instance_valid(f.light): live = true

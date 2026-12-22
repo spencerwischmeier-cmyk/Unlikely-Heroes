@@ -17,12 +17,16 @@ extends RefCounted
 ## shadows. No instance uniforms.
 ##   --no-look64   leave it out        --look64-stats   print counts and timing
 
+const Air582 := preload("res://scripts/level/air582/air582.gd")      # hang things on what is drawn
+const H565 := preload("res://scripts/level/hover565/hover565.gd")
+const Vault574 := preload("res://scripts/level/trim530/vault574.gd")
 const TK := preload("res://scripts/level/terrace/tkit.gd")
 const Trim := preload("res://scripts/level/look_trim.gd")
 const Device := preload("res://scripts/device.gd")
 const React := preload("res://scripts/level/areas/x_react44.gd")
 const LifeData := preload("res://scripts/level/life/life_data.gd")
 const L272 := preload("res://scripts/level/look272/look272.gd")
+const Trim530 := preload("res://scripts/level/trim530/trim530.gd")
 
 const PLAZA := Rect2(-22, 14, 44, 32)
 const DOCK_ISLANDS := ["pier_a", "pier_b", "pier_c", "pier_d", "depot", "berth"]
@@ -69,8 +73,6 @@ static func _glow(c: Color, e := 3.0) -> Material:
 static func _tex(kind: String) -> Texture2D:
 	var k := "tex_" + kind
 	if _mats.has(k): return _mats[k]
-	var hd = preload("res://scripts/level/stain504/stain504.gd").tex("look64", kind)     # stain504: the same mask, sharp
-	if hd != null: _mats[k] = hd; return hd
 	var s := 64
 	var img := Image.create(s, s, false, Image.FORMAT_RGBA8)
 	var nz := FastNoiseLite.new(); nz.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH; nz.seed = 64
@@ -158,11 +160,18 @@ static func _torus(inner: float, outer: float) -> Mesh:
 
 static func _add(mesh: Mesh, mat: Material, xf: Transform3D, col := Color.WHITE, shadow := false) -> void:
 	if L272.drop: L272.stats.dropped += 1; return      # look272: a buried wall spot gets nothing
+	if Vault574.shut(xf.origin): return
+	var ball := Trim530.ball(mesh, mat, xf, _tint())
+	if ball: mesh = ball[0]; mat = ball[1]; xf = ball[2]
 	var key := "%d_%d" % [mesh.get_instance_id(), mat.get_instance_id()]
 	if not _b.has(key): _b[key] = { mesh = mesh, mat = mat, xf = [], col = [], shadow = shadow }
 	var d: Dictionary = _b[key]
 	d.xf.append(xf); d.col.append(col)
 	_n += 1
+
+## trim530: what its finished pieces are drawn with
+static func _k() -> Dictionary:
+	return { add = _add, ray = _ray, tint = _tint(), metal = _metal_tint() }
 
 static func _flush(parent: Node3D) -> int:
 	var batches := 0
@@ -187,7 +196,7 @@ static func _tf(pos: Vector3, size := Vector3.ONE, rot := Vector3.ZERO) -> Trans
 	return Transform3D(Basis.from_euler(rot) * Basis.from_scale(size), pos)
 
 static func _solid(pos: Vector3, size: Vector3, basis := Basis()) -> void:
-	if L272.drop: return
+	if L272.drop or Vault574.shut(pos): return
 	var sb := StaticBody3D.new(); var cs := CollisionShape3D.new(); var sh := BoxShape3D.new()
 	sh.size = size; cs.shape = sh; sb.add_child(cs)
 	sb.transform = Transform3D(basis, pos)
@@ -290,7 +299,7 @@ static func build(L: Node3D) -> void:
 	L272.dump(_root); L272.still(_root)
 	if OS.get_cmdline_user_args().has("--look64-stats"):
 		print("[look64] floors/walls/edges/rails ", counts, " | ", n, " pieces in ", batches, " batches, ",
-			_root.find_children("*", "StaticBody3D", true, false).size(), " bodies, ", Time.get_ticks_msec() - t0, " ms")
+			_root.find_children("*", "StaticBody3D", true, false).size(), " bodies, air582 ", Air582.stats, ", ", Time.get_ticks_msec() - t0, " ms")
 
 # ------------------------------------------------------------------ scan the finished level
 ## floors: [{p}] level ground on a grid; walls: [{p, n, fy, h}] tall vertical faces; edges: [{p, n}] open pier edges (n
@@ -339,11 +348,11 @@ static func _scan(r: Rect2) -> Dictionary:
 					if hh.is_empty(): break
 					hgt += 1.0
 				if hgt >= 2.0:
-					walls.append({ p = w.position, n = wn, fy = p.y, h = hgt })
+					walls.append({ p = w.position, n = wn, fy = p.y, h = hgt, air = Air582.no_wall(w.collider) })
 				else:
 					var beyond: Vector3 = w.position - wn * 1.6
 					if _ray(beyond + Vector3(0, 0.5, 0), beyond + Vector3(0, -1.5, 0)).is_empty():
-						rails.append({ p = w.position, n = wn, fy = p.y })
+						rails.append({ p = w.position, n = wn, fy = p.y, thin = Air582.thin(w.collider) })
 				continue
 			# nothing in the way: is the floor still there 1.1 m on?
 			var q := p + d * 1.1
@@ -408,7 +417,7 @@ static func _dress(sc: Dictionary) -> void:
 		bur = L272.buried_walls(_space, walls, ex)
 	for i in order:
 		var w: Dictionary = walls[i]
-		L272.drop = not bur.is_empty() and bool(bur[i])
+		L272.drop = (not bur.is_empty() and bool(bur[i])) or bool(w.air)
 		if L272.drop: L272.stats.buried += 1
 		var p: Vector3 = w.p; var n: Vector3 = w.n; var fy: float = w.fy; var h: float = w.h
 		if _by_label(p, 2.4) or _kept(p): continue
@@ -500,14 +509,18 @@ static func _dress(sc: Dictionary) -> void:
 		var p: Vector3 = rl.p; var n: Vector3 = rl.n; var fy: float = rl.fy
 		if _kept(p) or _by_label(p, 2.0): continue
 		var T := Transform3D(Basis.looking_at(-n, Vector3.UP), Vector3(p.x, fy, p.z))
+		var thin: bool = rl.thin      # air582: a railing, open under its bar
+		if thin: T.origin -= n * Air582.IN; Air582.stats.rails += 1
 		if rcaps.ring > 0 and _rng.randf() < 0.3 and not _near("ring", p, 8.0):
 			_life_ring(T); rcaps.ring -= 1; _note("ring", p)
 		elif rcaps.rust > 0 and not _near("rust", p, 1.6):
+			L272.drop = thin
 			_add(_hang(), _decal("streak"), T * _tf(Vector3(_rng.randf_range(-0.3, 0.3), 0.95, 0.03), Vector3(_rng.randf_range(0.3, 0.6), _rng.randf_range(0.6, 0.95), 1)), Color(0.5, 0.24, 0.1, 0.55))
 			_add(_hang(), _decal("tide"), T * _tf(Vector3(0, 0.42, 0.03), Vector3(_rng.randf_range(1.2, 2.0), 0.4, 1)), Color(0.85, 0.88, 0.85, 0.28))
+			L272.drop = false
 			rcaps.rust -= 1; _note("rust", p)
 		elif rcaps.post > 0 and not _near("rpost", p, 3.2):
-			_rail_dressing(T); rcaps.post -= 1; _note("rpost", p)
+			_rail_dressing(T, thin); rcaps.post -= 1; _note("rpost", p)
 
 # ---- wall pieces (T: origin on the wall at floor level, +z out of the wall, +y up)
 static func _pipe(T: Transform3D, hp: float) -> void:
@@ -526,21 +539,26 @@ static func _pipe(T: Transform3D, hp: float) -> void:
 static func _window_box(T: Transform3D, h: float) -> void:
 	var y := clampf(1.25 + _rng.randf() * 0.6, 1.2, h - 1.4)
 	var cols := [Color(1, 0.45, 0.55), Color(1, 0.82, 0.25), Color(0.8, 0.5, 0.95), Color(0.98, 0.95, 0.9)]
-	_add(TK.box_mesh(), TK.mat("wood_dark"), T * _tf(Vector3(0, y, 0.2), Vector3(1.1, 0.26, 0.32)), Color.WHITE, true)
-	for s in [-1, 1]: _add(TK.box_mesh(), TK.mat("iron"), T * _tf(Vector3(s * 0.45, y - 0.2, 0.12), Vector3(0.05, 0.2, 0.2)))
-	_add(TK.box_mesh(), _tint(), T * _tf(Vector3(0, y + 0.1, 0.2), Vector3(1.0, 0.06, 0.26)), Color(0.28, 0.2, 0.13))
+	if Trim530.on(): Trim530.window_box(_k(), T, y)
+	else:
+		_add(TK.box_mesh(), TK.mat("wood_dark"), T * _tf(Vector3(0, y, 0.2), Vector3(1.1, 0.26, 0.32)), Color.WHITE, true)
+		for s in [-1, 1]: _add(TK.box_mesh(), TK.mat("iron"), T * _tf(Vector3(s * 0.45, y - 0.2, 0.12), Vector3(0.05, 0.2, 0.2)))
+		_add(TK.box_mesh(), _tint(), T * _tf(Vector3(0, y + 0.1, 0.2), Vector3(1.0, 0.06, 0.26)), Color(0.28, 0.2, 0.13))
 	for i in 6:
 		var x := -0.45 + i * 0.18
 		_add(TK.sphere_mesh(), TK.mat("leaf" if i % 2 else "leaf_dark"), T * _tf(Vector3(x, y + 0.2, 0.2), Vector3(0.24, 0.22, 0.22)))
 		if i % 2 == 0: _add(TK.sphere_mesh(), _tint(), T * _tf(Vector3(x + 0.04, y + 0.34, 0.24), Vector3.ONE * 0.1), cols[(i + int(absf(T.origin.x))) % 4])
-	_add(TK.box_mesh(), _tint(), T * _tf(Vector3(0, y + 1.05, 0.04), Vector3(1.2, 0.08, 0.1)), Color(0.9, 0.86, 0.78))   # lintel strip
+	if Trim530.on(): Trim530.lintel(_k(), T, y + 1.05)
+	else:
+		_add(TK.box_mesh(), _tint(), T * _tf(Vector3(0, y + 1.05, 0.04), Vector3(1.2, 0.08, 0.1)), Color(0.9, 0.86, 0.78))   # lintel strip
 
 static func _shutters(T: Transform3D, h: float) -> void:
 	var y := clampf(1.9, 1.6, h - 1.1)
 	var c: Color = [Color(0.2, 0.55, 0.58), Color(0.75, 0.32, 0.25), Color(0.3, 0.4, 0.6), Color(0.85, 0.7, 0.3)][(int(absf(T.origin.x * 2.0 + T.origin.z)) + 1) % 4]
+	if Trim530.on(): Trim530.shutters(_k(), T, y, c); return
 	for s in [-1, 1]:
-		_add(TK.box_mesh(), _tint(), T * _tf(Vector3(s * 0.62, y, 0.05), Vector3(0.5, 1.3, 0.05), Vector3(0, s * 0.18, 0)), c)
-		for k in 5: _add(TK.box_mesh(), _tint(), T * _tf(Vector3(s * 0.62, y - 0.5 + k * 0.25, 0.085), Vector3(0.4, 0.03, 0.02), Vector3(0, s * 0.18, 0)), c.darkened(0.3))
+		_add(TK.box_mesh(), _tint(), T * _tf(Vector3(s * H565.half(), y, 0.05), Vector3(0.5, 1.3, 0.05), Vector3(0, s * H565.swing(), 0)), c)
+		for k in 5: _add(TK.box_mesh(), _tint(), T * _tf(Vector3(s * H565.half(), y - 0.5 + k * 0.25, 0.085), Vector3(0.4, 0.03, 0.02), Vector3(0, s * H565.swing(), 0)), c.darkened(0.3))
 	_add(TK.box_mesh(), TK.mat("iron"), T * _tf(Vector3(0, y + 0.72, 0.05), Vector3(1.7, 0.05, 0.06)))
 
 static func _wall_lamp(T: Transform3D) -> void:
@@ -553,24 +571,31 @@ static func _wall_lamp(T: Transform3D) -> void:
 
 static func _vent(T: Transform3D) -> void:
 	var y := 0.9 + _rng.randf() * 0.8
-	_add(TK.box_mesh(), TK.mat("iron"), T * _tf(Vector3(0, y, 0.14), Vector3(0.7, 0.5, 0.28)), Color.WHITE, true)
-	for k in 4: _add(TK.box_mesh(), _tint(), T * _tf(Vector3(0, y - 0.15 + k * 0.1, 0.285), Vector3(0.6, 0.03, 0.02)), Color(0.05, 0.05, 0.06))
+	if Trim530.on(): Trim530.vent(_k(), T, y)
+	else:
+		_add(TK.box_mesh(), TK.mat("iron"), T * _tf(Vector3(0, y, 0.14), Vector3(0.7, 0.5, 0.28)), Color.WHITE, true)
+		for k in 4: _add(TK.box_mesh(), _tint(), T * _tf(Vector3(0, y - 0.15 + k * 0.1, 0.285), Vector3(0.6, 0.03, 0.02)), Color(0.05, 0.05, 0.06))
 	_add(_hang(), _decal("streak"), T * _tf(Vector3(0.1, y - 0.25, 0.01), Vector3(0.6, 0.9, 1)), Color(0.25, 0.2, 0.15, 0.5))
 
 static func _conduit(T: Transform3D, hp: float) -> void:
 	var x := _rng.randf_range(-0.5, 0.5)
-	_add(TK.box_mesh(), _tint(), T * _tf(Vector3(x, 1.1, 0.12), Vector3(0.45, 0.55, 0.2)), Color(0.34, 0.4, 0.42), true)
+	if Trim530.on(): Trim530.fuse_box(_k(), T, x, Color(0.34, 0.4, 0.42))
+	else:
+		_add(TK.box_mesh(), _tint(), T * _tf(Vector3(x, 1.1, 0.12), Vector3(0.45, 0.55, 0.2)), Color(0.34, 0.4, 0.42), true)
 	_add(TK.sphere_mesh(), _glow(Color(1.0, 0.7, 0.2), 2.0), T * _tf(Vector3(x + 0.12, 1.28, 0.23), Vector3.ONE * 0.06))
 	_add(TK.cyl_mesh(6), _tint(), T * _tf(Vector3(x - 0.12, 2.2, 0.06), Vector3(0.05, 2.2, 0.05)), Color(0.12, 0.12, 0.13))
 	_add(TK.cyl_mesh(6), _tint(), T * _tf(Vector3(x + 0.7, hp - 0.2, 0.06), Vector3(0.05, 1.3, 0.05), Vector3(0, 0, PI / 2)), Color(0.12, 0.12, 0.13))
 
 static func _notice(T: Transform3D) -> void:
 	var x := _rng.randf_range(-0.6, 0.6)
-	_add(TK.box_mesh(), TK.mat("wood_dark"), T * _tf(Vector3(x, 1.6, 0.03), Vector3(0.9, 0.7, 0.05)), Color.WHITE, true)
+	if Trim530.on(): Trim530.board(_k(), T, x)
+	else:
+		_add(TK.box_mesh(), TK.mat("wood_dark"), T * _tf(Vector3(x, 1.6, 0.03), Vector3(0.9, 0.7, 0.05)), Color.WHITE, true)
 	var cols := [Color(0.96, 0.9, 0.7), Color(0.95, 0.6, 0.45), Color(0.6, 0.82, 0.85)]
 	for i in 4:
 		var c: Color = cols[(i + int(absf(x * 10.0))) % 3]
-		_add(TK.box_mesh(), _tint(), T * _tf(Vector3(x - 0.3 + (i % 2) * 0.3 + _rng.randf_range(-0.05, 0.05), 1.7 - (i / 2) * 0.3, 0.07), Vector3(0.24, 0.26, 0.01), Vector3(0, 0, _rng.randf_range(-0.12, 0.12))), c)
+		var at := _tf(Vector3(x - 0.3 + (i % 2) * 0.3 + _rng.randf_range(-0.05, 0.05), 1.7 - (i / 2) * 0.3, 0.07), Vector3.ONE if Trim530.on() else Vector3(0.24, 0.26, 0.01), Vector3(0, 0, _rng.randf_range(-0.12, 0.12)))
+		_add(Trim530.paper() if Trim530.on() else TK.box_mesh(), _tint(), T * at, c)
 
 ## a low kerb strip along the wall foot, painted in hazard or soft pastel
 static func _kerb(T: Transform3D) -> void:
@@ -585,33 +610,39 @@ static func _kerb(T: Transform3D) -> void:
 static func _bench(T: Transform3D, wp: Vector3, n: Vector3) -> bool:
 	if not _free(wp + n * 0.45 + Vector3(0, 0.5, 0), Vector3(0.9, 0.38, 0.32), atan2(n.x, n.z)) or not _open_out(wp, n): return false
 	var wood := TK.mat("wood")
-	for k in 4: _add(TK.box_mesh(), wood, T * _tf(Vector3(0, 0.46, 0.2 + k * 0.1), Vector3(1.7, 0.05, 0.08)), Color.WHITE, true)
-	for k in 3: _add(TK.box_mesh(), wood, T * _tf(Vector3(0, 0.72 + k * 0.12, 0.08), Vector3(1.7, 0.08, 0.04), Vector3(-0.12, 0, 0)))
-	for s in [-1, 1]:
-		_add(TK.box_mesh(), TK.mat("iron"), T * _tf(Vector3(s * 0.78, 0.22, 0.34), Vector3(0.06, 0.44, 0.5)))
-		_add(TK.box_mesh(), TK.mat("iron"), T * _tf(Vector3(s * 0.78, 0.6, 0.08), Vector3(0.06, 0.8, 0.06)))
+	if Trim530.on(): Trim530.bench(_k(), T)
+	else:
+		for k in 4: _add(TK.box_mesh(), wood, T * _tf(Vector3(0, 0.46, 0.2 + k * 0.1), Vector3(1.7, 0.05, 0.08)), Color.WHITE, true)
+		for k in 3: _add(TK.box_mesh(), wood, T * _tf(Vector3(0, 0.72 + k * 0.12, 0.08), Vector3(1.7, 0.08, 0.04), Vector3(-0.12, 0, 0)))
+		for s in [-1, 1]:
+			_add(TK.box_mesh(), TK.mat("iron"), T * _tf(Vector3(s * 0.78, 0.22, 0.34), Vector3(0.06, 0.44, 0.5)))
+			_add(TK.box_mesh(), TK.mat("iron"), T * _tf(Vector3(s * 0.78, 0.6, 0.08), Vector3(0.06, 0.8, 0.06)))
 	_solid(wp + n * 0.35 + Vector3(0, 0.45, 0), Vector3(1.8, 0.9, 0.6), T.basis)
 	return true
 
 static func _planter(T: Transform3D, wp: Vector3, n: Vector3) -> bool:
 	if not _free(wp + n * 0.6 + Vector3(0, 0.5, 0), Vector3(0.9, 0.38, 0.5), atan2(n.x, n.z)) or not _open_out(wp, n): return false
 	var tcol := Color(0.78, 0.42, 0.3) if _rng.randf() < 0.5 else Color(0.22, 0.52, 0.55)
-	_add(TK.box_mesh(), _tint(), T * _tf(Vector3(0, 0.3, 0.5), Vector3(1.7, 0.6, 0.7)), tcol, true)
-	_add(TK.box_mesh(), _tint(), T * _tf(Vector3(0, 0.62, 0.5), Vector3(1.8, 0.07, 0.8)), tcol.darkened(0.25))
-	_add(TK.box_mesh(), _tint(), T * _tf(Vector3(0, 0.6, 0.5), Vector3(1.6, 0.06, 0.6)), Color(0.28, 0.2, 0.13))
+	if Trim530.on(): Trim530.planter(_k(), T, tcol)
+	else:
+		_add(TK.box_mesh(), _tint(), T * _tf(Vector3(0, 0.3, 0.5), Vector3(1.7, 0.6, 0.7)), tcol, true)
+		_add(TK.box_mesh(), _tint(), T * _tf(Vector3(0, 0.62, 0.5), Vector3(1.8, 0.07, 0.8)), tcol.darkened(0.25))
+		_add(TK.box_mesh(), _tint(), T * _tf(Vector3(0, 0.6, 0.5), Vector3(1.6, 0.06, 0.6)), Color(0.28, 0.2, 0.13))
 	for i in 7:
 		var u := _rng.randf_range(-0.75, 0.75); var v := _rng.randf_range(0.3, 0.7)
 		var sz := _rng.randf_range(0.28, 0.5)
-		_add(TK.sphere_mesh(), TK.mat("leaf" if i % 2 else "leaf_dark"), T * _tf(Vector3(u, 0.85 + sz * 0.15, v), Vector3(sz, sz * 0.9, sz)))
-		if i % 2 == 0: _add(TK.sphere_mesh(), _tint(), T * _tf(Vector3(u + 0.05, 1.05 + sz * 0.1, v + 0.05), Vector3.ONE * 0.13), [Color(1, 0.5, 0.6), Color(1, 0.82, 0.25), Color(0.85, 0.5, 0.95)][i % 3])
+		_add(TK.sphere_mesh(), TK.mat("leaf" if i % 2 else "leaf_dark"), T * _tf(Vector3(u, 0.85 + sz * 0.15 + H565.drop(sz), v), Vector3(sz, sz * 0.9, sz)))
+		if i % 2 == 0: _add(TK.sphere_mesh(), _tint(), T * _tf(Vector3(u + 0.05, 1.05 + sz * 0.1 + H565.drop(sz), v + 0.05), Vector3.ONE * 0.13), [Color(1, 0.5, 0.6), Color(1, 0.82, 0.25), Color(0.85, 0.5, 0.95)][i % 3])
 	_solid(wp + n * 0.5 + Vector3(0, 0.35, 0), Vector3(1.8, 0.7, 0.8), T.basis)
 	return true
 
 static func _bin(T: Transform3D, wp: Vector3, n: Vector3) -> bool:
 	if not _free(wp + n * 0.4 + Vector3(0, 0.55, 0), Vector3(0.3, 0.45, 0.3), 0.0) or not _open_out(wp, n): return false
-	_add(TK.cyl_mesh(10), _metal_tint(), T * _tf(Vector3(0, 0.45, 0.4), Vector3(0.55, 0.9, 0.55)), Color(0.28, 0.42, 0.4), true)
-	_add(TK.cyl_mesh(10), _metal_tint(), T * _tf(Vector3(0, 0.93, 0.4), Vector3(0.6, 0.07, 0.6)), Color(0.2, 0.3, 0.3))
-	_add(TK.box_mesh(), _tint(), T * _tf(Vector3(0, 0.6, 0.675), Vector3(0.3, 0.12, 0.02)), Color(0.05, 0.05, 0.05))
+	if Trim530.on(): Trim530.bin(_k(), T)
+	else:
+		_add(TK.cyl_mesh(10), _metal_tint(), T * _tf(Vector3(0, 0.45, 0.4), Vector3(0.55, 0.9, 0.55)), Color(0.28, 0.42, 0.4), true)
+		_add(TK.cyl_mesh(10), _metal_tint(), T * _tf(Vector3(0, 0.93, 0.4), Vector3(0.6, 0.07, 0.6)), Color(0.2, 0.3, 0.3))
+		_add(TK.box_mesh(), _tint(), T * _tf(Vector3(0, 0.6, 0.675), Vector3(0.3, 0.12, 0.02)), Color(0.05, 0.05, 0.05))
 	_solid(wp + n * 0.4 + Vector3(0, 0.45, 0), Vector3(0.6, 0.9, 0.6), T.basis)
 	return true
 
@@ -619,14 +650,16 @@ static func _bin(T: Transform3D, wp: Vector3, n: Vector3) -> bool:
 static func _net_stack(T: Transform3D, wp: Vector3, n: Vector3) -> bool:
 	if not _free(wp + n * 0.7 + Vector3(0, 0.9, 0), Vector3(0.7, 0.8, 0.6), atan2(n.x, n.z)) or not _open_out(wp, n): return false
 	var wood := TK.mat("wood")
-	_add(TK.box_mesh(), wood, T * _tf(Vector3(-0.4, 0.4, 0.55), Vector3(0.8, 0.8, 0.8), Vector3(0, 0.05, 0)), Color.WHITE, true)
-	_add(TK.box_mesh(), TK.mat("wood_dark"), T * _tf(Vector3(0.42, 0.4, 0.55), Vector3(0.8, 0.8, 0.8), Vector3(0, -0.04, 0)), Color.WHITE, true)
-	_add(TK.box_mesh(), wood, T * _tf(Vector3(0.0, 1.15, 0.55), Vector3(0.9, 0.7, 0.8), Vector3(0, 0.1, 0)), Color.WHITE, true)
-	var rope := TK.mat("rope")
-	# the net: a lattice of thin ropes laid over the front face and the top
-	for i in 6: _add(TK.box_mesh(), rope, T * _tf(Vector3(-0.7 + i * 0.28, 0.75, 0.96), Vector3(0.03, 1.5, 0.03)))
-	for j in 5: _add(TK.box_mesh(), rope, T * _tf(Vector3(0, 0.2 + j * 0.28, 0.965), Vector3(1.6, 0.03, 0.03)))
-	for i in 5: _add(TK.box_mesh(), rope, T * _tf(Vector3(-0.55 + i * 0.28, 1.515, 0.55), Vector3(0.03, 0.03, 0.8)))
+	if Trim530.on(): Trim530.net_stack(_k(), T)
+	else:
+		_add(TK.box_mesh(), wood, T * _tf(Vector3(-0.4, 0.4, 0.55), Vector3(0.8, 0.8, 0.8), Vector3(0, 0.05, 0)), Color.WHITE, true)
+		_add(TK.box_mesh(), TK.mat("wood_dark"), T * _tf(Vector3(0.42, 0.4, 0.55), Vector3(0.8, 0.8, 0.8), Vector3(0, -0.04, 0)), Color.WHITE, true)
+		_add(TK.box_mesh(), wood, T * _tf(Vector3(0.0, 1.15, 0.55), Vector3(0.9, 0.7, 0.8), Vector3(0, 0.1, 0)), Color.WHITE, true)
+		var rope := TK.mat("rope")
+		# the net: a lattice of thin ropes laid over the front face and the top
+		for i in 6: _add(TK.box_mesh(), rope, T * _tf(Vector3(-0.7 + i * 0.28, 0.75, 0.96), Vector3(0.03, 1.5, 0.03)))
+		for j in 5: _add(TK.box_mesh(), rope, T * _tf(Vector3(0, 0.2 + j * 0.28, 0.965), Vector3(1.6, 0.03, 0.03)))
+		for i in 5: _add(TK.box_mesh(), rope, T * _tf(Vector3(-0.55 + i * 0.28, 1.515, 0.55), Vector3(0.03, 0.03, 0.8)))
 	_add(TK.sphere_mesh(), TK.mat("iron"), T * _tf(Vector3(-0.8, 0.05, 0.97), Vector3.ONE * 0.1))
 	_add(TK.sphere_mesh(), TK.mat("iron"), T * _tf(Vector3(0.8, 0.05, 0.97), Vector3.ONE * 0.1))
 	_solid(wp + n * 0.55 + Vector3(0, 0.75, 0) + T.basis.x * 0.0, Vector3(1.8, 1.5, 0.95), T.basis)
@@ -636,11 +669,13 @@ static func _net_stack(T: Transform3D, wp: Vector3, n: Vector3) -> bool:
 static func _tarp_pile(T: Transform3D, wp: Vector3, n: Vector3) -> bool:
 	if not _free(wp + n * 0.7 + Vector3(0, 0.7, 0), Vector3(0.8, 0.6, 0.65), atan2(n.x, n.z)) or not _open_out(wp, n): return false
 	var tc: Color = [Color(0.2, 0.5, 0.6), Color(0.75, 0.55, 0.22), Color(0.3, 0.42, 0.28), Color(0.68, 0.3, 0.25)][_rng.randi() % 4]
-	_add(TK.box_mesh(), _tint(), T * _tf(Vector3(0, 0.45, 0.62), Vector3(1.5, 0.9, 1.0)), tc, true)
-	_add(TK.sphere_mesh(), _tint(), T * _tf(Vector3(0, 0.95, 0.62), Vector3(1.7, 0.55, 1.15)), tc.lightened(0.08), true)
-	_add(TK.sphere_mesh(), _tint(), T * _tf(Vector3(-0.35, 0.78, 1.0), Vector3(0.7, 0.7, 0.4)), tc.darkened(0.12))
-	for s in [-1, 1]: _add(TK.box_mesh(), TK.mat("rope"), T * _tf(Vector3(s * 0.45, 0.62, 1.13), Vector3(0.04, 1.0, 0.04), Vector3(0, 0, s * 0.1)))
-	_add(TK.box_mesh(), TK.mat("rope"), T * _tf(Vector3(0, 0.1, 1.13), Vector3(1.3, 0.04, 0.04)))
+	if Trim530.on(): Trim530.tarp(_k(), T, tc)
+	else:
+		_add(TK.box_mesh(), _tint(), T * _tf(Vector3(0, 0.45, 0.62), Vector3(1.5, 0.9, 1.0)), tc, true)
+		_add(TK.sphere_mesh(), _tint(), T * _tf(Vector3(0, 0.95, 0.62), Vector3(1.7, 0.55, 1.15)), tc.lightened(0.08), true)
+		_add(TK.sphere_mesh(), _tint(), T * _tf(Vector3(-0.35, 0.78, 1.0), Vector3(0.7, 0.7, 0.4)), tc.darkened(0.12))
+		for s in [-1, 1]: _add(TK.box_mesh(), TK.mat("rope"), T * _tf(Vector3(s * 0.45, 0.62, 1.13), Vector3(0.04, 1.0, 0.04), Vector3(0, 0, s * 0.1)))
+		_add(TK.box_mesh(), TK.mat("rope"), T * _tf(Vector3(0, 0.1, 1.13), Vector3(1.3, 0.04, 0.04)))
 	_solid(wp + n * 0.62 + Vector3(0, 0.6, 0), Vector3(1.7, 1.2, 1.1), T.basis)
 	return true
 
@@ -649,6 +684,7 @@ static func _barrels(T: Transform3D, wp: Vector3, n: Vector3) -> bool:
 	for i in 2:
 		var o := Vector3(i * 0.85 - 0.4, 0, 0.45 + 0.1 * i)
 		var c := Color(0.22, 0.5, 0.58) if (i + int(absf(wp.x))) % 2 == 0 else Color(0.8, 0.38, 0.22)
+		if Trim530.on(): Trim530.barrel(_k(), T * _tf(o), c); continue
 		_add(TK.cyl_mesh(12), _metal_tint(), T * _tf(o + Vector3(0, 0.45, 0), Vector3(0.74, 0.9, 0.74)), c, true)
 		for y in [0.18, 0.72]: _add(TK.cyl_mesh(12), _metal_tint(), T * _tf(o + Vector3(0, y, 0), Vector3(0.77, 0.07, 0.77)), c.darkened(0.3))
 		_add(TK.cyl_mesh(12), TK.mat("iron"), T * _tf(o + Vector3(0, 0.91, 0), Vector3(0.66, 0.03, 0.66)))
@@ -667,12 +703,14 @@ static func _lamp_post(p: Vector3) -> bool:
 	if not _by_wall(p): return false
 	if not _free(p + Vector3(0, 1.5, 0), Vector3(0.3, 1.4, 0.3), 0.0): return false
 	var T := Transform3D(Basis(), p)
-	_add(TK.cyl_mesh(8), TK.mat("iron"), T * _tf(Vector3(0, 0.15, 0), Vector3(0.4, 0.3, 0.4)), Color.WHITE, true)
-	_add(TK.cyl_mesh(8), TK.mat("iron"), T * _tf(Vector3(0, 1.7, 0), Vector3(0.1, 3.0, 0.1)), Color.WHITE, true)
+	if Trim530.on(): Trim530.lamp_post(_k(), T)
+	else:
+		_add(TK.cyl_mesh(8), TK.mat("iron"), T * _tf(Vector3(0, 0.15, 0), Vector3(0.4, 0.3, 0.4)), Color.WHITE, true)
+		_add(TK.cyl_mesh(8), TK.mat("iron"), T * _tf(Vector3(0, 1.7, 0), Vector3(0.1, 3.0, 0.1)), Color.WHITE, true)
 	_add(TK.cyl_mesh(8), TK.mat("brass"), T * _tf(Vector3(0, 0.4, 0), Vector3(0.18, 0.1, 0.18)))
-	_add(TK.box_mesh(), TK.mat("iron"), T * _tf(Vector3(0.2, 3.05, 0), Vector3(0.4, 0.05, 0.05)))
+	if not Trim530.on(): _add(TK.box_mesh(), TK.mat("iron"), T * _tf(Vector3(0.2, 3.05, 0), Vector3(0.4, 0.05, 0.05)))
 	_add(TK.sphere_mesh(), TK.mat("lantern"), T * _tf(Vector3(0.38, 2.88, 0), Vector3(0.3, 0.36, 0.3)))
-	_add(TK.cone_mesh(), TK.mat("iron"), T * _tf(Vector3(0.38, 3.12, 0), Vector3(0.38, 0.16, 0.38)))
+	if not Trim530.on(): _add(TK.cone_mesh(), TK.mat("iron"), T * _tf(Vector3(0.38, 3.12, 0), Vector3(0.38, 0.16, 0.38)))
 	_add(_flat(), _decal("blot"), T * _tf(Vector3(0.3, 0.035, 0), Vector3(3.4, 1, 3.4)), Color(1.0, 0.8, 0.45, 0.16))
 	_solid(p + Vector3(0, 1.0, 0), Vector3(0.3, 2.0, 0.3))
 	return true
@@ -683,28 +721,34 @@ static func _bollard(p: Vector3, tall: bool) -> bool:
 	var T := Transform3D(Basis(), p)
 	var c := Color(0.25, 0.28, 0.32) if _cat == "docks" else Color(0.6, 0.58, 0.55)
 	var hh := 0.8 if tall else 0.7
-	_add(TK.cyl_mesh(10), _metal_tint(), T * _tf(Vector3(0, hh / 2, 0), Vector3(0.28, hh, 0.28)), c, true)
-	_add(TK.sphere_mesh(), _metal_tint(), T * _tf(Vector3(0, hh, 0), Vector3(0.3, 0.2, 0.3)), c.lightened(0.1))
-	_add(TK.cyl_mesh(10), _tint(), T * _tf(Vector3(0, hh * 0.65, 0), Vector3(0.3, 0.1, 0.3)), Color(0.96, 0.78, 0.18))
-	_add(TK.cyl_mesh(10), _tint(), T * _tf(Vector3(0, hh * 0.45, 0), Vector3(0.3, 0.06, 0.3)), Color(0.12, 0.12, 0.12))
-	if tall:   # a rope loop thrown over the head
-		_add(_torus(0.14, 0.2), TK.mat("rope"), T * _tf(Vector3(0, hh * 0.9, 0), Vector3(1, 1, 1)))
+	if Trim530.on(): Trim530.bollard(_k(), T, hh, c, tall)
+	else:
+		_add(TK.cyl_mesh(10), _metal_tint(), T * _tf(Vector3(0, hh / 2, 0), Vector3(0.28, hh, 0.28)), c, true)
+		_add(TK.sphere_mesh(), _metal_tint(), T * _tf(Vector3(0, hh, 0), Vector3(0.3, 0.2, 0.3)), c.lightened(0.1))
+		_add(TK.cyl_mesh(10), _tint(), T * _tf(Vector3(0, hh * 0.65, 0), Vector3(0.3, 0.1, 0.3)), Color(0.96, 0.78, 0.18))
+		_add(TK.cyl_mesh(10), _tint(), T * _tf(Vector3(0, hh * 0.45, 0), Vector3(0.3, 0.06, 0.3)), Color(0.12, 0.12, 0.12))
+		if tall:   # a rope loop thrown over the head
+			_add(_torus(0.14, 0.2), TK.mat("rope"), T * _tf(Vector3(0, hh * 0.9, 0), Vector3(1, 1, 1)))
 	_solid(p + Vector3(0, 0.4, 0), Vector3(0.3, 0.8, 0.3))
 	return true
 
 # ---- pier edge pieces (T at the floor, +z toward the deck)
 static func _cleat(T: Transform3D) -> void:
 	var m := TK.mat("iron")
-	_add(TK.box_mesh(), m, T * _tf(Vector3(0, 0.12, 0), Vector3(0.5, 0.06, 0.18), Vector3(0, 0.3, 0)))
-	_add(TK.box_mesh(), m, T * _tf(Vector3(0, 0.05, 0), Vector3(0.16, 0.1, 0.16), Vector3(0, 0.3, 0)))
-	_add(TK.sphere_mesh(), m, T * _tf(Vector3(-0.19, 0.14, 0.02), Vector3(0.12, 0.1, 0.12)))
-	_add(TK.sphere_mesh(), m, T * _tf(Vector3(0.19, 0.14, -0.04), Vector3(0.12, 0.1, 0.12)))
+	if Trim530.on(): Trim530.cleat(_k(), T)
+	else:
+		_add(TK.box_mesh(), m, T * _tf(Vector3(0, 0.12, 0), Vector3(0.5, 0.06, 0.18), Vector3(0, 0.3, 0)))
+		_add(TK.box_mesh(), m, T * _tf(Vector3(0, 0.05, 0), Vector3(0.16, 0.1, 0.16), Vector3(0, 0.3, 0)))
+		_add(TK.sphere_mesh(), m, T * _tf(Vector3(-0.19, 0.14, 0.02), Vector3(0.12, 0.1, 0.12)))
+		_add(TK.sphere_mesh(), m, T * _tf(Vector3(0.19, 0.14, -0.04), Vector3(0.12, 0.1, 0.12)))
 	if _rng.randf() < 0.4:   # a rope end wound on it
-		_add(_torus(0.04, 0.09), TK.mat("rope"), T * _tf(Vector3(0, 0.16, 0), Vector3(1.5, 1.2, 0.8), Vector3(0, 0.3, 0)))
+		if Trim530.on(): Trim530.hank(_k(), T * _tf(Vector3(0, 0.16, 0), Vector3(1.5, 1.2, 0.8), Vector3(0, 0.3, 0)))
+		else: _add(_torus(0.04, 0.09), TK.mat("rope"), T * _tf(Vector3(0, 0.16, 0), Vector3(1.5, 1.2, 0.8), Vector3(0, 0.3, 0)))
 
 static func _coil(T: Transform3D) -> void:
 	var rope := TK.mat("rope")
 	var c := Color(0.85, 0.75, 0.6) if _rng.randf() < 0.6 else Color(0.9, 0.55, 0.3)
+	if Trim530.on(): Trim530.coil(_k(), T, c); return
 	for k in 3: _add(_torus(0.2 - k * 0.02, 0.34 - k * 0.02), _tint(), T * _tf(Vector3(0, 0.05 + k * 0.07, 0.4), Vector3.ONE), c.darkened(k * 0.08))
 	_add(_torus(0.04, 0.08), _tint(), T * _tf(Vector3(0.35, 0.05, 0.62), Vector3(1.2, 1, 0.9), Vector3(0, 0.6, 0)), c)
 	_add(TK.box_mesh(), rope, T * _tf(Vector3(0.45, 0.04, 0.8), Vector3(0.6, 0.04, 0.04), Vector3(0, 0.5, 0)))
@@ -717,8 +761,9 @@ static func _life_ring(T: Transform3D) -> void:
 	n.global_transform = T
 	var B := Basis(Vector3.RIGHT, PI / 2)
 	_piece(n, TK.box_mesh(), TK.mat("iron"), _tf(Vector3(0, 1.02, 0.03), Vector3(0.12, 0.05, 0.05)))
-	_piece(n, _torus(0.12, 0.3), _flat_mat(Color(0.96, 0.94, 0.9)), Transform3D(B, Vector3(0, 0.82, 0.1)))
-	for k in 4:
+	if Trim530.on(): _piece(n, Trim530.life_ring(), _tint(), _tf(Vector3(0, 0.82, 0.1)))
+	else: _piece(n, _torus(0.12, 0.3), _flat_mat(Color(0.96, 0.94, 0.9)), Transform3D(B, Vector3(0, 0.82, 0.1)))
+	for k in (4 if not Trim530.on() else 0):
 		var a := k * PI / 2
 		_piece(n, TK.box_mesh(), _flat_mat(Color(0.9, 0.2, 0.15)), _tf(Vector3(cos(a) * 0.21, 0.82 + sin(a) * 0.21, 0.1), Vector3(0.1, 0.1, 0.12), Vector3(0, 0, a)))
 	_piece(n, TK.cyl_mesh(5), TK.mat("rope"), _tf(Vector3(0, 0.55, 0.1), Vector3(0.015, 0.4, 0.015)))
@@ -746,11 +791,16 @@ static func _life_ring_batched(T: Transform3D) -> void:
 	_add(TK.cyl_mesh(5), TK.mat("rope"), T * _tf(Vector3(0, 0.55, 0.1), Vector3(0.015, 0.4, 0.015)))
 
 ## salt-white caps on the rail posts and a coil of rope hung over the rail
-static func _rail_dressing(T: Transform3D) -> void:
-	_add(_torus(0.04, 0.1), TK.mat("rope"), T * _tf(Vector3(_rng.randf_range(-0.3, 0.3), 0.85, 0.07), Vector3(1.0, 1.0, 1.0), Vector3(PI / 2, 0, 0)))
-	_add(_hang(), _decal("tide"), T * _tf(Vector3(0, 0.55, 0.03), Vector3(1.6, 0.5, 1)), Color(0.9, 0.92, 0.9, 0.3))
+static func _rail_dressing(T: Transform3D, thin := false) -> void:
+	var hung := T * _tf(Vector3(_rng.randf_range(-0.3, 0.3), 0.85 + (Air582.HANK_Y if thin else 0.0), 0.07), Vector3(1.0, 1.0, 1.0), Vector3(PI / 2, 0, 0))
+	if Trim530.on(): Trim530.hank(_k(), hung)
+	else: _add(_torus(0.04, 0.1), TK.mat("rope"), hung)
+	if not thin: _add(_hang(), _decal("tide"), T * _tf(Vector3(0, 0.55, 0.03), Vector3(1.6, 0.5, 1)), Color(0.9, 0.92, 0.9, 0.3))
+	if thin: T.origin += T.basis * Vector3(0, Air582.PLATE_Y, -0.03)
 	_add(TK.box_mesh(), _tint(), T * _tf(Vector3(0, 0.46, 0.03), Vector3(0.6, 0.18, 0.01)), Color(0.95, 0.78, 0.2))
 	for k in 3: _add(TK.box_mesh(), _tint(), T * _tf(Vector3(-0.18 + k * 0.18, 0.46, 0.04), Vector3(0.08, 0.2, 0.01), Vector3(0, 0, 0.5)), Color(0.1, 0.1, 0.1))
+	if thin:      # open rail: its back shows too
+		for k in 3: _add(TK.box_mesh(), _tint(), T * _tf(Vector3(-0.18 + k * 0.18, 0.46, 0.02), Vector3(0.08, 0.2, 0.01), Vector3(0, 0, 0.5)), Color(0.1, 0.1, 0.1))
 
 # ------------------------------------------------------------------ light
 ## a few slanting sun shafts where light slips between the buildings (soft additive quads, no lights)

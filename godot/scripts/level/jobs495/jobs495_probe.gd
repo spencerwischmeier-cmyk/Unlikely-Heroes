@@ -24,7 +24,7 @@ func _ready() -> void:
 		if a.begins_with("--jobs495-probe="): modes = Array(a.substr(16).split(","))
 		if a.begins_with("--jobs495-out="): out = a.substr(14)
 	process_physics_priority = -55
-	if not modes.is_empty(): _run.call_deferred()     # (jobs496's probe uses this one as its player)
+	_run.call_deferred()
 
 func _physics_process(dt: float) -> void: t += dt
 

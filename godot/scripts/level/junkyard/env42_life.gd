@@ -10,7 +10,6 @@ extends Node3D
 const R_SCARE := 6.5
 const R_BACK := 16.0
 
-const C561 := preload("res://scripts/level/crow561/crow561.gd")
 var pulse_mats: Array = []     # { mat: StandardMaterial3D, base: float, rate: float, ph: float, flicker: bool }
 var crows: Array = []          # { node, wl, wr, perch: Vector3, yaw: float, state: int, t: float, vel: Vector3, ph: float }
 var circlers: Array = []       # { node, wl, wr, c: Vector3, r: float, h: float, spd: float, ph: float }
@@ -72,7 +71,7 @@ func _crow(c: Dictionary, dt: float) -> void:
 			_flap(c, false, dt)
 			(c.wl as Node3D).rotation.z = 0.0; (c.wr as Node3D).rotation.z = 0.0
 			if d < R_SCARE and _pp.y > c.perch.y - 5.0:
-				c.state = 1; c.t = 0.0; C561.sit(c, false)
+				c.state = 1; c.t = 0.0
 				var away: Vector3 = c.perch - _pp; away.y = 0.0
 				away = away.normalized() if away.length() > 0.1 else Vector3.FORWARD
 				c.vel = away * 5.0 + Vector3(0, 4.5, 0)
@@ -89,4 +88,4 @@ func _crow(c: Dictionary, dt: float) -> void:
 		2:
 			c.t += dt
 			if c.t > 20.0 and _pp.distance_to(c.perch) > R_BACK:
-				c.state = 0; C561.sit(c, true); n.visible = true; n.position = c.perch; n.rotation = Vector3(0, c.yaw, 0)
+				c.state = 0; n.visible = true; n.position = c.perch; n.rotation = Vector3(0, c.yaw, 0)

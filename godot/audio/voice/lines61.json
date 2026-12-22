@@ -274,42 +274,5 @@
 "l61_fight_end_4_1",
 "l61_fight_end_4_2"
 ]
-],
-"first_find": [
-[
-"l61_first_find_1_1"
-]
-],
-"first_job": [
-[
-"l61_first_job_1_1"
-]
-],
-"first_buy": [
-[
-"l61_first_buy_1_1"
-]
-],
-"escape": [
-[
-"l61_escape_1_1"
-],
-[
-"l61_escape_2_1"
-],
-[
-"l61_escape_3_1"
-]
-],
-"chain": [
-[
-"l61_chain_1_1"
-],
-[
-"l61_chain_2_1"
-],
-[
-"l61_chain_3_1"
-]
 ]
 }

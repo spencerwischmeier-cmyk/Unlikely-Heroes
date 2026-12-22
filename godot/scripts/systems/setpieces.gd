@@ -22,7 +22,6 @@ extends Node
 ## gate,gate_stall]` drives each piece headless and prints PASS/FAIL, then quits (use with --no-title).
 ## `--setpiece-shot=<drum|lift|gate>:<out.png>` stages a piece mid-action, saves a screenshot and quits.
 
-const P506 := preload("res://scripts/level/piece506/piece506.gd")
 const R323 := preload("res://scripts/level/respawn323/respawn323.gd")
 const HD := preload("res://scripts/ui/hud_draw.gd")
 const A497 := preload("res://scripts/level/a11y497/a11y497.gd")   # a11y497: LARGE text grows this too
@@ -269,7 +268,6 @@ func _drum_build() -> Node3D:
 	Game.level.add_child(n)
 	var spin := Node3D.new(); spin.name = "Spin"; n.add_child(spin)
 	# axis along z: the core wound with cable, two wooden flanges with painted spokes, a hazard band to show the spin
-	if P506.ON: P506.drum(self, spin, DRUM_R, DRUM_W); return n      # piece506: up close (PC)
 	var core := _mi(_mesh_cyl(DRUM_R * 0.78, DRUM_W - 0.7, 28), _mat("cable"), Vector3.ZERO, spin); core.rotation.x = PI / 2
 	for k in 5:
 		var ring := _mi(_mesh_cyl(DRUM_R * 0.8, 0.12, 28), _mat("dark"), Vector3(0, 0, -DRUM_W * 0.36 + k * DRUM_W * 0.18), spin); ring.rotation.x = PI / 2
@@ -502,11 +500,9 @@ func _barge_spawn() -> void:
 	var w := Node3D.new(); w.name = "Winch"; n.add_child(w)
 	w.global_position = n.global_position
 	run.winch = w
-	if P506.ON: P506.winch(self, w, signf(n.global_basis.z.dot(side)))
-	else:
-		var wd := _mi(_mesh_cyl(0.8, 2.4, 16), _mat("dark"), Vector3.ZERO, w); wd.rotation.x = PI / 2
-		_mi(_mesh_box(Vector3(0.5, 0.5, 4.0)), _mat("hazard"), Vector3(0, 0.9, 0), w)
-		_mi(_mesh_cyl(0.25, 0.4, 10), _mat("red_glow"), Vector3(0, 1.4, 0), w)
+	var wd := _mi(_mesh_cyl(0.8, 2.4, 16), _mat("dark"), Vector3.ZERO, w); wd.rotation.x = PI / 2
+	_mi(_mesh_box(Vector3(0.5, 0.5, 4.0)), _mat("hazard"), Vector3(0, 0.9, 0), w)
+	_mi(_mesh_cyl(0.25, 0.4, 10), _mat("red_glow"), Vector3(0, 1.4, 0), w)
 	var lamp := OmniLight3D.new(); lamp.light_color = Color(1, 0.3, 0.2); lamp.light_energy = 3.0; lamp.omni_range = 10.0; lamp.position.y = 1.8; w.add_child(lamp)
 	run.barge = n
 	run.barge_k = 0.0
@@ -546,7 +542,7 @@ func _barge_tick(dt: float) -> void:
 	for c in run.clamps:
 		if not is_instance_valid(c) or c.dead or c.on_barge: continue
 		if ci >= run.chains.size():
-			run.chains.append(P506.chain(self) if P506.ON else _mi(_mesh_cyl(0.08, 1.0, 8), _mat("chain"), Vector3.ZERO, Game.level))
+			var mi := _mi(_mesh_cyl(0.08, 1.0, 8), _mat("chain"), Vector3.ZERO, Game.level); run.chains.append(mi)
 		_stretch(run.chains[ci], w.global_position, c.global_position + Vector3(0, 0.4, 0))
 		ci += 1
 	while run.chains.size() > ci:
@@ -556,7 +552,6 @@ func _barge_tick(dt: float) -> void:
 		n.queue_free(); run.erase("barge")
 
 func _stretch(mi: Node3D, a: Vector3, b: Vector3) -> void:
-	if mi is MultiMeshInstance3D: P506.hang(mi, a, b); return
 	var d := b - a
 	var l := d.length()
 	if l < 0.01: return
@@ -646,18 +641,16 @@ class Clamp extends Node3D:
 	var on_barge := false
 	var big := false
 	var lamp: MeshInstance3D
-	var lamp_s := 1.0
 	var pulse := 0.0
 	func _ready() -> void:
 		add_to_group("targets")
 		var s := 1.5 if big else 1.0
 		var sp: Node = owner_node
-		if P506.ON: lamp = P506.claw(sp, self, s); lamp_s = s
-		else: sp._mi(sp._mesh_box(Vector3(0.9, 0.5, 0.7) * s), sp._mat("hazard"), Vector3(0, 0.25 * s, 0), self)
-		for x in [] if P506.ON else [-0.3, 0.3]:
+		sp._mi(sp._mesh_box(Vector3(0.9, 0.5, 0.7) * s), sp._mat("hazard"), Vector3(0, 0.25 * s, 0), self)
+		for x in [-0.3, 0.3]:
 			var prong: MeshInstance3D = sp._mi(sp._mesh_box(Vector3(0.14, 0.7, 0.14) * s), sp._mat("dark"), Vector3(x * s, -0.1 * s, 0.25 * s), self)
 			prong.rotation.x = 0.5
-		if lamp == null: lamp = sp._mi(sp._mesh_cyl(0.16 * s, 0.22 * s, 10), sp._mat("red_glow"), Vector3(0, 0.62 * s, 0), self)
+		lamp = sp._mi(sp._mesh_cyl(0.16 * s, 0.22 * s, 10), sp._mat("red_glow"), Vector3(0, 0.62 * s, 0), self)
 		var sb := StaticBody3D.new(); sb.collision_layer = 4; sb.collision_mask = 0
 		var cs := CollisionShape3D.new(); var sh := BoxShape3D.new(); sh.size = Vector3(1.1, 1.0, 1.0) * s
 		cs.shape = sh; cs.position.y = 0.3 * s; sb.add_child(cs); add_child(sb); sb.set_meta("owner", self)
@@ -675,7 +668,7 @@ class Clamp extends Node3D:
 		return true
 	func _process(dt: float) -> void:
 		pulse += dt
-		if lamp: lamp.scale = Vector3.ONE * lamp_s * (1.0 + 0.25 * sin(pulse * 8.0))
+		if lamp: lamp.scale = Vector3.ONE * (1.0 + 0.25 * sin(pulse * 8.0))
 
 # ================================================================ HOLD THE GATE
 func _gate_begin() -> void:

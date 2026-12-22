@@ -23,6 +23,7 @@ extends Node
 ## --save=<name> as =1, or it loads a different save, finds nothing liberated and fails), --liberation-debug,
 ## --liberation-shot (hides the HUD for screenshots; use with --panic-cam=x,y,z,tx,ty,tz and --shot).
 
+const D506 := preload("res://scripts/level/draw506/draw506.gd")   # its put() moves an instance and its shadow
 const AD := preload("res://scripts/systems/audio_director.gd")
 const ChaosS := preload("res://scripts/level/layout/chaos.gd")
 const Device := preload("res://scripts/device.gd")
@@ -313,7 +314,7 @@ func _reopen_stall(a: String, w: Array, live: bool) -> void:
 var hidden := {}                # "<multimesh id>:<index>" -> true
 func _hide_instance(mm: MultiMesh, i: int) -> void:
 	hidden["%d:%d" % [mm.get_instance_id(), i]] = true
-	mm.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ONE * 0.0001), mm.get_instance_transform(i).origin))
+	D506.put(mm, i, Transform3D(Basis().scaled(Vector3.ONE * 0.0001), mm.get_instance_transform(i).origin))
 
 func _apply_lamp(lm: Dictionary) -> void:
 	if is_instance_valid(lm.l): (lm.l as Light3D).light_energy = lm.base * lm.k
@@ -566,7 +567,6 @@ func _tips(dt: float) -> void:
 ## a story fight or set piece is on, or a side job is running (the Pop-Up Gallery is in the docks): no tip now
 func _busy() -> bool:
 	if Game.story and Game.story.get("active") == true: return true
-	if preload("res://scripts/level/jobs498/jobs498.gd").city(): return true
 	var jobs: Node = Game.main.get_node_or_null("SideJobs") if Game.main else null
 	var r = jobs.get("run") if jobs else null
 	return r is Dictionary and not r.is_empty()

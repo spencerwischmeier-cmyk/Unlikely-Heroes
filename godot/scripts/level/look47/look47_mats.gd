@@ -105,7 +105,6 @@ static var _cache := {}
 static func _sm(code: String, key: String) -> ShaderMaterial:
 	if _cache.has(key): return _cache[key]
 	var sh := Shader.new(); sh.code = code
-	preload("res://scripts/level/img499/img499.gd").patch(sh)   # img499: smooth stripe edges
 	var m := ShaderMaterial.new(); m.shader = sh
 	_cache[key] = m
 	return m

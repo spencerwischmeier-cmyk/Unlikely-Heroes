@@ -4,7 +4,6 @@ extends RefCounted
 ## whole system adds no textures, no per-prop materials and no instance uniforms. The flag cloth is a small
 ## vertex-wave shader (plain material uniforms, one material per colour).
 
-const X513 := preload("res://scripts/level/life513/life513.gd")
 static var _mat: StandardMaterial3D
 static var _meshes := {}
 static var _flag_shader: Shader
@@ -46,8 +45,7 @@ static func merged(key: String, parts: Array) -> ArrayMesh:
 
 static func inst(key: String, parts: Array, shadow := true) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
-	mi.mesh = X513.mesh(key, parts) if X513.on() else merged(key, parts)      # life513: the same parts, built finer on PC
-	mi.material_override = mat()
+	mi.mesh = merged(key, parts); mi.material_override = mat()
 	if not shadow: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return mi
 

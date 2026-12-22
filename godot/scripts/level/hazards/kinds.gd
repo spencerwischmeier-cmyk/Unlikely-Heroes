@@ -19,7 +19,6 @@ extends RefCounted
 
 const V499 := preload("res://scripts/level/vfix499/vfix499.gd")
 const Look := preload("res://scripts/level/hazards/look.gd")
-const U501 := preload("res://scripts/level/use501/use501.gd")   # use501: rounded edges and fittings (PC, `--no-use501`)
 const Device := preload("res://scripts/device.gd")
 const X129 := preload("res://scripts/level/fix129/fix129.gd")
 const X135 := preload("res://scripts/level/fix135/fix135.gd")
@@ -135,7 +134,7 @@ class VoltBarrel extends Hazard:
 		var bm: Material = Look.mat(BODY.get(theme, BODY.junk))
 		band_mat = Look.mat("glow:#3fe6ff:3.5")
 		hot_mat = Look.mat("glow:#e8fbff:9")
-		Look.piece(model, Look.H523.drum() if Look.H523.ON else Look.cyl(0.38, 0.38, 0.92), bm, Vector3(0, 0.46, 0))
+		Look.piece(model, Look.cyl(0.38, 0.38, 0.92), bm, Vector3(0, 0.46, 0))
 		Look.piece(model, Look.cyl(0.4, 0.4, 0.06), Look.mat("metal:#3a3f48"), Vector3(0, 0.04, 0))
 		Look.piece(model, Look.cyl(0.4, 0.4, 0.06), Look.mat("metal:#3a3f48"), Vector3(0, 0.9, 0))
 		for y in [0.3, 0.62]:
@@ -225,16 +224,16 @@ class SteamVent extends Hazard:
 	func _build() -> void:
 		water = theme == "gardens"
 		var frame_mat: Material = Look.mat("metal:#2f4a3c" if water else "metal:#33373e")
-		Look.piece(self, U501.box(Vector3(1.9, 0.08, 1.9)), frame_mat, Vector3(0, 0.04, 0))
+		Look.piece(self, Look.box(Vector3(1.9, 0.08, 1.9)), frame_mat, Vector3(0, 0.04, 0))
 		idle_mat = Look.mat("glow:#3a7fb0:1.2" if water else "glow:#ff7a2a:1.0")
 		warm_mat = Look.mat("glow:#7fd8ff:4" if water else "glow:#ffae3a:4")
 		white_mat = Look.mat("glow:#f4fbff:8")
 		for i in 4:
-			slots.append(Look.piece(self, U501.box(Vector3(1.45, 0.03, 0.14)), idle_mat, Vector3(0, 0.085, -0.54 + i * 0.36), false))
+			slots.append(Look.piece(self, Look.box(Vector3(1.45, 0.03, 0.14)), idle_mat, Vector3(0, 0.085, -0.54 + i * 0.36), false))
 		# hazard-striped rim so it reads as "something comes out of here"
 		for s in [[Vector3(0, 0.05, 1.02), Vector3(2.1, 0.06, 0.16)], [Vector3(0, 0.05, -1.02), Vector3(2.1, 0.06, 0.16)],
 				[Vector3(1.02, 0.05, 0), Vector3(0.16, 0.06, 1.9)], [Vector3(-1.02, 0.05, 0), Vector3(0.16, 0.06, 1.9)]]:
-			Look.piece(self, U501.box(s[1]), Look.mat("hazard"), s[0] + Vector3(0, 0.004 if V499.ON else 0.0, 0), false)   # vfix499: its top was level with the frame's
+			Look.piece(self, Look.box(s[1]), Look.mat("hazard"), s[0] + Vector3(0, 0.004 if V499.ON else 0.0, 0), false)   # vfix499: its top was level with the frame's
 		body(Vector3(1.6, 0.3, 1.6), Vector3(0, 0.15, 0), false)
 		column = CPUParticles3D.new()
 		column.mesh = Look.quad(); column.material_override = Look.mat("puff:#bfe6ff" if water else "puff:#f2f2f2")
@@ -346,21 +345,20 @@ class HangingCargo extends Hazard:
 	func _build() -> void:
 		var post_mat: Material = Look.mat("paint:#e2b12c" if theme == "docks" else "metal:#4a4f58")
 		var post := side * 2.6
-		Look.piece(self, U501.box(Vector3(0.32, arm_y, 0.32)), post_mat, post + Vector3(0, arm_y / 2, 0))
-		Look.piece(self, U501.box(Vector3(0.9, 0.14, 0.9)), Look.mat("metal:#3a3f48"), post + Vector3(0, 0.07, 0))
-		var arm := Look.piece(self, U501.box(Vector3(3.0, 0.24, 0.26)), post_mat, side * 1.25 + Vector3(0, arm_y, 0))
+		Look.piece(self, Look.box(Vector3(0.32, arm_y, 0.32)), post_mat, post + Vector3(0, arm_y / 2, 0))
+		Look.piece(self, Look.box(Vector3(0.9, 0.14, 0.9)), Look.mat("metal:#3a3f48"), post + Vector3(0, 0.07, 0))
+		var arm := Look.piece(self, Look.box(Vector3(3.0, 0.24, 0.26)), post_mat, side * 1.25 + Vector3(0, arm_y, 0))
 		arm.rotation.y = atan2(-side.z, side.x)
-		Look.piece(self, U501.box(Vector3(0.3, 0.3, 0.3)), Look.mat("metal:#3a3f48"), Vector3(0, arm_y - 0.15, 0))
+		Look.piece(self, Look.box(Vector3(0.3, 0.3, 0.3)), Look.mat("metal:#3a3f48"), Vector3(0, arm_y - 0.15, 0))
 		body(Vector3(0.36, arm_y, 0.36), post + Vector3(0, arm_y / 2, 0), true)
 		cable = Look.piece(self, Look.cyl(0.03, 0.03, 1.0, 6), Look.mat("metal:#20242a"), Vector3.ZERO, false)
 		var cols: Array = CRATE.get(theme, CRATE.docks)
 		crate = Node3D.new(); add_child(crate)
-		Look.piece(crate, U501.box(Vector3(1.4, 1.2, 1.4)), Look.mat(cols[0]), Vector3(0, 0.6, 0))
+		Look.piece(crate, Look.box(Vector3(1.4, 1.2, 1.4)), Look.mat(cols[0]), Vector3(0, 0.6, 0))
 		for x in [-0.72, 0.72]:
-			Look.piece(crate, U501.box(Vector3(0.06, 1.24, 1.44)), Look.mat(cols[1]), Vector3(x, 0.6, 0))
+			Look.piece(crate, Look.box(Vector3(0.06, 1.24, 1.44)), Look.mat(cols[1]), Vector3(x, 0.6, 0))
 		# the latch glows red: "shoot me"
-		Look.piece(crate, U501.box(Vector3(0.36, 0.22, 0.36)), Look.mat("glow:#ff3a2a:4"), Vector3(0, 1.31, 0), false)
-		U501.cargo(self, crate, cols[0], side, arm_y, "paint:#e2b12c" if theme == "docks" else "metal:#4a4f58")   # use501
+		Look.piece(crate, Look.box(Vector3(0.36, 0.22, 0.36)), Look.mat("glow:#ff3a2a:4"), Vector3(0, 1.31, 0), false)
 		crate.position.y = HANG
 		crate_body = body(Vector3(1.4, 1.4, 1.4), Vector3(0, 0.7, 0), false, crate)
 		solid_body = StaticBody3D.new(); solid_body.collision_layer = 0; solid_body.collision_mask = 0
@@ -456,18 +454,18 @@ class MagnetCrane extends Hazard:
 	func _build() -> void:
 		var paint: Material = Look.mat("paint:#e2b12c")
 		var post := side * 3.2
-		Look.piece(self, U501.box(Vector3(0.45, 7.0, 0.45)), paint, post + Vector3(0, 3.5, 0))
-		var arm := Look.piece(self, U501.box(Vector3(3.8, 0.34, 0.34)), paint, side * 1.5 + Vector3(0, 7.0, 0))
+		Look.piece(self, Look.box(Vector3(0.45, 7.0, 0.45)), paint, post + Vector3(0, 3.5, 0))
+		var arm := Look.piece(self, Look.box(Vector3(3.8, 0.34, 0.34)), paint, side * 1.5 + Vector3(0, 7.0, 0))
 		arm.rotation.y = atan2(-side.z, side.x)
 		for k in 3:
-			var stripe := Look.piece(self, U501.box(Vector3(0.47, 0.3, 0.47)), Look.mat("hazard"), post + Vector3(0, 1.0 + k * 2.0, 0), false)
+			var stripe := Look.piece(self, Look.box(Vector3(0.47, 0.3, 0.47)), Look.mat("hazard"), post + Vector3(0, 1.0 + k * 2.0, 0), false)
 			stripe.rotation.y = 0.0
 		body(Vector3(0.5, 7.0, 0.5), post + Vector3(0, 3.5, 0), true)
 		# control box at the post's foot, facing the fight
 		var cb := post - side * 0.6
-		Look.piece(self, U501.box(Vector3(0.8, 1.1, 0.6)), Look.mat("metal:#3a3f48"), cb + Vector3(0, 0.55, 0))
+		Look.piece(self, Look.box(Vector3(0.8, 1.1, 0.6)), Look.mat("metal:#3a3f48"), cb + Vector3(0, 0.55, 0))
 		lamp = Look.piece(self, Look.ball(0.12), Look.mat("glow:#4cff6a:5"), cb + Vector3(0, 1.22, 0), false)
-		var plate := Look.piece(self, U501.box(Vector3(0.5, 0.3, 0.05)), Look.mat("glow:#3fe6ff:2.5"), cb + Vector3(0, 0.72, 0) - side * 0.31, false)
+		var plate := Look.piece(self, Look.box(Vector3(0.5, 0.3, 0.05)), Look.mat("glow:#3fe6ff:2.5"), cb + Vector3(0, 0.72, 0) - side * 0.31, false)
 		plate.rotation.y = atan2(side.x, side.z)
 		body(Vector3(0.85, 1.15, 0.65), cb + Vector3(0, 0.575, 0), true)
 		# the magnet on its cable
@@ -475,7 +473,7 @@ class MagnetCrane extends Hazard:
 		magnet = Node3D.new(); magnet.position = Vector3(0, 4.3, 0); add_child(magnet)
 		Look.piece(magnet, Look.cyl(1.0, 1.0, 0.34, 18), Look.mat("paint:#c8463c"), Vector3.ZERO)
 		face = Look.piece(magnet, Look.cyl(0.85, 0.85, 0.05, 18), Look.mat("glow:#3a6fb0:1"), Vector3(0, -0.19, 0), false)
-		Look.piece(magnet, U501.box(Vector3(0.3, 0.3, 0.3)), Look.mat("metal:#3a3f48"), Vector3(0, 0.3, 0))
+		Look.piece(magnet, Look.box(Vector3(0.3, 0.3, 0.3)), Look.mat("metal:#3a3f48"), Vector3(0, 0.3, 0))
 		body(Vector3(1.9, 0.5, 1.9), Vector3.ZERO, false, magnet)
 
 	func center() -> Vector3:
@@ -566,13 +564,12 @@ class Cover extends Hazard:
 
 	func _build() -> void:
 		var l: Array = LOOK.get(theme, LOOK.junk)
-		parts.append(Look.piece(self, U501.box(Vector3(2.3, 0.62, 0.66)), Look.mat(l[0]), Vector3(0, 0.31, 0)))
-		var a := Look.piece(self, U501.box(Vector3(1.0, 0.46, 0.6)), Look.mat(l[1]), Vector3(-0.55, 0.85, 0))
+		parts.append(Look.piece(self, Look.box(Vector3(2.3, 0.62, 0.66)), Look.mat(l[0]), Vector3(0, 0.31, 0)))
+		var a := Look.piece(self, Look.box(Vector3(1.0, 0.46, 0.6)), Look.mat(l[1]), Vector3(-0.55, 0.85, 0))
 		a.rotation.y = 0.08
-		var b := Look.piece(self, U501.box(Vector3(0.9, 0.4, 0.56)), Look.mat(l[0]), Vector3(0.6, 0.82, 0.02))
+		var b := Look.piece(self, Look.box(Vector3(0.9, 0.4, 0.56)), Look.mat(l[0]), Vector3(0.6, 0.82, 0.02))
 		b.rotation.y = -0.12
 		parts.append(a); parts.append(b)
-		U501.dress(parts[0], l[0], Vector3(2.3, 0.62, 0.66)); U501.dress(a, l[1], Vector3(1.0, 0.46, 0.6)); U501.dress(b, l[0], Vector3(0.9, 0.4, 0.56))   # use501
 		body(Vector3(2.3, 1.1, 0.66), Vector3(0, 0.55, 0), true)
 
 	func center() -> Vector3:
@@ -668,7 +665,7 @@ class Sprinkler extends Hazard:
 		head = Node3D.new(); head.position = Vector3(0, 0.88, 0); add_child(head)
 		Look.piece(head, Look.cyl(0.16, 0.12, 0.16, 10), Look.mat("brass"), Vector3.ZERO)
 		for k in 2:
-			var arm := Look.piece(head, U501.box(Vector3(0.6, 0.05, 0.06)), Look.mat("brass"), Vector3(0, 0.02, 0))
+			var arm := Look.piece(head, Look.box(Vector3(0.6, 0.05, 0.06)), Look.mat("brass"), Vector3(0, 0.02, 0))
 			arm.rotation.y = k * PI / 2.0
 		wheel = Node3D.new(); wheel.position = Vector3(0, 0.32, 0.12); add_child(wheel)
 		var w := Look.piece(wheel, Look.torus(0.13, 0.18, 12, 4), Look.mat("paint:#d23a2a"), Vector3.ZERO)

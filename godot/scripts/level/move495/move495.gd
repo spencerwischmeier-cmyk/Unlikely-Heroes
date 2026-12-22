@@ -49,15 +49,11 @@ class Foot:
 var p: CharacterBody3D
 var skel: Skeleton3D
 var ok := false
-var _no499 := OS.get_cmdline_user_args().has("--no-move499")
 var feet: Array[Foot] = []
 var tab := {}                  # "walk" / "run" -> [per foot: { toe, knee, q }]
 var mode := ""                 # "stride", "stand" or "" (the clip's own legs)
 var fresh := true
 var normal := Vector3.UP
-var leg_sp := 0.0             # the speed and strides a second his stride is shaped for
-var leg_fs := 1.0
-var bumped := false           # that speed is still coming down after he ran into something
 var phase := 0.0              # where he is in the stride: 0 = left foot lands, 0.5 = right
 var axis_yaw := 0.0            # stride direction from the model's facing
 var landing := -1.0            # clip phase offset (strides before the touchdown) for the next run start
@@ -130,9 +126,7 @@ func preland(vy: float) -> bool:
 	if not ok or vy > -2.0 or p.swing_hook != null or p.riding or p.vault_dur > 0.0 or p.dash_t > 0.0 or p.long_jump: return false
 	var hs := Vector2(p.velocity.x, p.velocity.z).length()
 	if hs < 1.5: return false
-	# already reaching for the floor: until he is there (move499: a fast fall starts this 1.3-2 m up, over the 1.2 m limit,
-	# and swapped the run and the fall every tick until he landed; `--no-move499` = that again)
-	if LOCO.has(p.cur_anim) and mode == "stride": return p._air_height() < (1.2 if _no499 else maxf(1.2, -vy * 0.1 + 0.4))
+	if LOCO.has(p.cur_anim) and mode == "stride": return p._air_height() < 1.2     # (already reaching for the floor)
 	var ray := PhysicsRayQueryParameters3D.create(p.global_position + Vector3(0, 0.1, 0), p.global_position + Vector3(p.velocity.x * 0.1, vy * 0.1 - 0.05, p.velocity.z * 0.1))
 	ray.collision_mask = p.collision_mask
 	ray.exclude = [p.get_rid()]
@@ -225,17 +219,9 @@ func _stride(dt: float, speed: float, hv: Vector3, changed: bool, k_err: float) 
 	else:             # a wrench swing or the end of a skid on the run: the legs run on under it
 		if changed: phase = 0.2 + (0.0 if feet[0].shown.dot(hv) >= feet[1].shown.dot(hv) else 0.5)
 		phase = fposmod(phase + f_s * dt, 1.0)
-	# move499: running into a wall drops his speed in one tick; the stride's shape follows over about 0.07 s, or the same
-	# moment of the stride is a different pose and a foot jumps 0.4 m
-	if leg_sp - speed > 1.0 and p.is_on_wall(): bumped = true
-	if changed or _no499 or leg_sp - speed < 0.1: bumped = false
-	if not bumped: leg_sp = speed; leg_fs = f_s
-	else:
-		var k := 1.0 - exp(-14.0 * dt)
-		leg_sp = lerpf(leg_sp, speed, k); leg_fs = lerpf(leg_fs, f_s, k)
-	var duty := minf(DUTY, REACH * leg_fs / maxf(leg_sp, 0.1))
-	var travel := leg_sp * duty / leg_fs
-	var kr := smoothstep(2.2, 4.2, leg_sp)
+	var duty := minf(DUTY, REACH * f_s / maxf(speed, 0.1))
+	var travel := speed * duty / f_s
+	var kr := smoothstep(2.2, 4.2, speed)
 	# stride line: the way he moves, seen from his facing (backwards: the reverse of it)
 	var face: float = p.model.rotation.y
 	var to := clampf(angle_difference(face, atan2(hv.x, hv.z) + (PI if back else 0.0)), -1.2, 1.2)

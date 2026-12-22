@@ -14,7 +14,7 @@ extends Node
 
 const CACHES := [
 	["res://scripts/level/wind225/wind225.gd", ["_seen", "patched"]],
-	["res://scripts/level/areas/y_junk_retrofit.gd", ["_mats", "_smooth"]],
+	["res://scripts/level/areas/y_junk_retrofit.gd", ["_mats"]],
 	["res://scripts/level/life147/life147.gd", ["_cache"]],
 	["res://scripts/level/perf193/perf193.gd", ["_tick"]],
 	["res://scripts/level/yard/yard_kit.gd", ["_meshes"]],

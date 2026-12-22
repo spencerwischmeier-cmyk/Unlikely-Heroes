@@ -50,7 +50,6 @@ var t := 0.0
 var zone: Rect2 = Rect2()
 var model: Node3D
 var flash_mats: Array = []
-var coats := {}      # spawn521: the model's material -> this bot's copy of it
 var chunk_mats: Array = []
 var lean := Vector3.ZERO          # hit lean (model rotation, eases back to zero)
 var stagger_time := 0.22          # how long a hit stops the bot's steering
@@ -188,18 +187,13 @@ func _collect(n: Node) -> void:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		for s in mi.mesh.get_surface_count():
 			var m := mi.get_active_material(s)
-			if coats.has(m):     # spawn521: already copied for another piece of this bot
-				mi.set_surface_override_material(s, coats[m])
-				if chunk_mats.size() < 3: chunk_mats.append(m)
-			elif m is StandardMaterial3D and not (m as StandardMaterial3D).emission_enabled:
+			if m is StandardMaterial3D and not (m as StandardMaterial3D).emission_enabled:
 				var c := (m as StandardMaterial3D).duplicate() as StandardMaterial3D
 				c.emission_enabled = true; c.emission = Color.WHITE; c.emission_energy_multiplier = 0.0
-				preload("res://scripts/level/metal507/metal507.gd").wear(c, 2.6)     # metal507: untextured parts (the riveter arm) get worn paint
 				Rim124.bot(c)
 				preload("res://scripts/level/sil286/sil286.gd").tune(self, c)     # sil286: deeper paint so the bot reads against the scenery (`--no-sil286`)
 				mi.set_surface_override_material(s, c)
 				flash_mats.append(c)
-				if preload("res://scripts/level/spawn521/spawn521.gd").ON: coats[m] = c     # spawn521
 				if chunk_mats.size() < 3: chunk_mats.append(m)
 	for c in n.get_children(): _collect(c)
 
@@ -210,7 +204,6 @@ func add_eye(parent: Node3D, pos: Vector3, r: float, color: Color, energy := 4.0
 	m.albedo_color = color * 0.3; m.emission_enabled = true; m.emission = color; m.emission_energy_multiplier = energy
 	m.roughness = 0.2
 	var sm := SphereMesh.new(); sm.radius = r; sm.height = r * 2.0; sm.radial_segments = 16; sm.rings = 8
-	preload("res://scripts/level/eye509/eye509.gd").lens(m, sm)     # eye509: a lamp behind a lens, not a flat ball
 	var mi := MeshInstance3D.new(); mi.mesh = sm; mi.material_override = m; mi.position = pos
 	mi.scale = Vector3(1, 1, flat); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
@@ -244,8 +237,6 @@ func damage(amount: float, point: Vector3, dir: Vector3) -> bool:
 	var fv0 := flinch_v
 	if not HitReact.off: HitReact.on_hit(self, amount, point, push)
 	F403.on_hit(self, amount, push, fv0)   # flinch403: lean sized to the hit, eased, stacked, varied; light flinch halved
-	if hp > 0.0: preload("res://scripts/level/flash503/flash503.gd").hit(self)     # flash503: the flash lights the bot's own paint instead of blanking it white
-	else: preload("res://scripts/level/flash503/flash503.gd").clear(self)
 	if hp <= 0.0:
 		if not X135.off:        # fix135: the killing blow flashed the whole bot white-cream for ~3 frames; it is a short warm flash now
 			flash = 0.3
@@ -342,10 +333,9 @@ func tick_common(dt: float) -> void:
 	lean_v += (-lean * 170.0 - lean_v * 11.0) * dt
 	lean += lean_v * dt
 	# (only written when it changes: each write re-uploads the material, and most ticks nothing flashes)
-	var fe := preload("res://scripts/level/a11y217/a11y217.gd").hit_glow(self, flash * (preload("res://scripts/level/flash503/flash503.gd").peak(2.0) if hp > 0.0 else 2.0), dt)   # a11y217: soft under reduced flashing
+	var fe := preload("res://scripts/level/a11y217/a11y217.gd").hit_glow(self, flash * 2.0, dt)   # a11y217: soft under reduced flashing
 	for m: StandardMaterial3D in flash_mats:
 		if m.emission_energy_multiplier != fe: m.emission_energy_multiplier = fe
-	if fe <= 0.0: preload("res://scripts/level/flash503/flash503.gd").clear(self)     # flash503
 	if model:
 		model.scale = Vector3(1.0 + pop * 0.28, 1.0 - pop * 0.18, 1.0 + pop * 0.28) * model_scale; pop_drawn = pop
 		var held := paused() and not dead
@@ -400,21 +390,17 @@ func add_prop(parent: Node3D, mesh: Mesh, color: Color, pos: Vector3, rot := Vec
 	if glow <= 0.0: flash_mats.append(m)
 	var mi := MeshInstance3D.new(); mi.mesh = mesh; mi.material_override = m; mi.position = pos; mi.rotation = rot
 	parent.add_child(mi)
-	if preload("res://scripts/level/kit511/kit511.gd").ON: preload("res://scripts/level/kit511/kit511.gd").wear(mi)     # kit511: worn paint
 	return mi
 
-static func cyl(r: float, h: float, r2 := -1.0) -> Mesh:
-	if preload("res://scripts/level/kit511/kit511.gd").ON: return preload("res://scripts/level/kit511/kit511.gd").tube(r, r if r2 < 0.0 else r2, h)     # kit511: round, with a lip
+static func cyl(r: float, h: float, r2 := -1.0) -> CylinderMesh:
 	var c := CylinderMesh.new(); c.top_radius = r; c.bottom_radius = r if r2 < 0.0 else r2; c.height = h; c.radial_segments = 10
 	return c
 
 static func ball_mesh(r: float) -> SphereMesh:
 	var sm := SphereMesh.new(); sm.radius = r; sm.height = r * 2.0; sm.radial_segments = 12; sm.rings = 6
-	if preload("res://scripts/level/kit511/kit511.gd").ON: sm.radial_segments = 24; sm.rings = 12     # kit511
 	return sm
 
-static func box(sz: Vector3) -> Mesh:
-	if preload("res://scripts/level/debris505/debris505.gd").ON: return preload("res://scripts/level/debris505/debris505.gd").box(sz)     # debris505: rounded edges
+static func box(sz: Vector3) -> BoxMesh:
 	var b := BoxMesh.new(); b.size = sz
 	return b
 
@@ -424,14 +410,13 @@ func _cable_attach() -> void:
 	var top := center().y - global_position.y + 0.75
 	cable = Node3D.new(); cable.name = "DropCable"; cable.top_level = true
 	add_child(cable); cable.global_position = global_position + Vector3(0, top, 0)
-	if preload("res://scripts/level/drop536/drop536.gd").ON: preload("res://scripts/level/drop536/drop536.gd").cable(cable); return     # drop536
 	var steel := StandardMaterial3D.new(); steel.albedo_color = Color(0.22, 0.23, 0.25); steel.metallic = 0.8; steel.roughness = 0.4
 	var yellow := StandardMaterial3D.new(); yellow.albedo_color = Color(0.85, 0.6, 0.13); yellow.metallic = 0.3; yellow.roughness = 0.5
 	var black := StandardMaterial3D.new(); black.albedo_color = Color(0.08, 0.08, 0.09); black.roughness = 0.6
 	var line := CylinderMesh.new(); line.top_radius = 0.025; line.bottom_radius = 0.025; line.height = 30.0; line.radial_segments = 6
 	_cable_part(line, steel, Vector3(0, 15.55, 0), Vector3.ZERO)
 	var blk := BoxMesh.new(); blk.size = Vector3(0.36, 0.3, 0.2)
-	_cable_part(preload("res://scripts/level/debris505/debris505.gd").block(blk.size) if preload("res://scripts/level/debris505/debris505.gd").ON else blk, yellow, Vector3(0, 0.45, 0), Vector3.ZERO)     # debris505: cheek plates and bolts
+	_cable_part(blk, yellow, Vector3(0, 0.45, 0), Vector3.ZERO)
 	var stripe := BoxMesh.new(); stripe.size = Vector3(0.37, 0.07, 0.21)
 	_cable_part(stripe, black, Vector3(0, 0.45, 0), Vector3.ZERO)
 	var hook := TorusMesh.new(); hook.inner_radius = 0.09; hook.outer_radius = 0.14; hook.rings = 16; hook.ring_segments = 8

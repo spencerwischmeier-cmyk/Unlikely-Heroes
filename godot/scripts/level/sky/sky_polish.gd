@@ -13,7 +13,6 @@ extends Node3D
 ## subtitle with a chirp (junk_opening.gd say()). Props are built once; wobbles animate only while they move.
 
 const Teach := preload("res://scripts/systems/teach.gd")
-const G552 := preload("res://scripts/level/gag552/gag552.gd")
 const Junk := preload("res://scripts/level/junkyard/junk_opening.gd")
 const K := preload("res://scripts/level/yard/yard_kit.gd")
 const Yard := preload("res://scripts/level/yard/yard_polish.gd")
@@ -164,7 +163,6 @@ func _make_board() -> void:
 	# a little Dodger doodle top left: a circle head (eye left blank) and a rotor bar
 	K.cy(b, Vector3(-0.45, 1.6, 0.035), 0.12, 0.01, "cream", Vector3(PI / 2, 0, 0), 12)
 	K.bx(b, Vector3(-0.45, 1.76, 0.035), Vector3(0.34, 0.025, 0.01), "cream")
-	G552.board(b)
 	_tally = Node3D.new(); b.add_child(_tally)
 	for g in 3:            # three groups of five: four strokes and the slash
 		for k in 4: K.bx(_tally, Vector3(-0.15 + g * 0.34 + k * 0.055, 1.22, 0.035), Vector3(0.025, 0.24, 0.01), "cream")
@@ -205,7 +203,6 @@ func _make_cards() -> void:
 	K.cy(r, Vector3(0.0, 0.86, 0.0), 0.11, 0.1, "brass", Vector3.ZERO, 10)         # the pot tin
 	K.cy(r, Vector3(-0.5, 0.92, -0.3), 0.06, 0.24, "steel", Vector3.ZERO, 8)       # a thermos
 	K.cy(r, Vector3(0.5, 0.84, 0.3), 0.05, 0.08, "cream", Vector3.ZERO, 8)         # a mug, gone cold
-	G552.cards(r)
 
 func _find_cards() -> void:
 	_pay(KEY_CARDS, func():
@@ -228,7 +225,6 @@ func _make_radio() -> void:
 	K.bx(b, Vector3(0, 1.08, 0), Vector3(0.36, 0.04, 0.04), "dark")               # handle
 	K.beam(b, Vector3(0.25, 1.05, -0.05), Vector3(0.45, 1.65, -0.1), 0.015, "steel")   # whip aerial
 	K.cy(b, Vector3(-0.25, 1.1, 0.0), 0.06, 0.12, "cream", Vector3.ZERO, 8)       # the tip mug
-	G552.radio(b)
 	w.need = 1
 
 func _radio_hit(w: Yard.Whack, _n: int) -> void:

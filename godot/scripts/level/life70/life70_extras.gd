@@ -83,7 +83,6 @@ func _make_flocks() -> void:
 				var piv := Node3D.new(); piv.position = Vector3(0.1 * sd, 0.05, 0); n.add_child(piv)
 				var w := MeshInstance3D.new(); w.mesh = wing; w.material_override = mat; w.position = Vector3(0.35 * sd, 0, 0); piv.add_child(w)
 				ws.append(piv)
-			preload("res://scripts/level/drop536/drop536.gd").gull(body, [ws[0].get_child(0), ws[1].get_child(0)])   # drop536
 			n.visible = false
 			gulls.append({n = n, wl = ws[0], wr = ws[1], c = fl[0], r = fl[1] * (0.85 + 0.15 * k), dir = fl[2], ph = k * 2.1 + fi, ys = k * 0.9})
 

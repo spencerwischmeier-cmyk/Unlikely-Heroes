@@ -13,7 +13,6 @@ uniform vec3 size = vec3(0.0);     // the mesh's own size and middle (line-like 
 uniform vec3 mid = vec3(0.0);
 uniform float tube = 0.0;          // > 0: a built cable of this radius, widened along its normals instead
 varying float cam_d;
-#include "res://scripts/level/img495/img495_thin.gdshaderinc"
 void vertex() {
 	cam_d = length((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz - MAIN_CAM_INV_VIEW_MATRIX[3].xyz);
 	if (abs(PROJECTION_MATRIX[2][3]) > 0.5) {      // perspective: the view, not the sun's shadow map
@@ -22,7 +21,15 @@ void vertex() {
 			float z = -(MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).z;
 			VERTEX += NORMAL * clamp(0.5 * k * z - tube, 0.0, tube * 7.0);
 		} else {
-			VERTEX = img495_thin(VERTEX, size, mid, MODEL_MATRIX, MODELVIEW_MATRIX, k);
+			vec3 e = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz)) * size;
+			vec3 ax = (e.x >= e.y && e.x >= e.z) ? vec3(1.0, 0.0, 0.0) : (e.y >= e.z ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
+			vec3 across = e * (1.0 - ax);
+			float thin = max(across.x, max(across.y, across.z));
+			if (thin > 0.0 && thin <= 0.15 && dot(e, ax) >= thin * 8.0) {
+				vec3 on_axis = mix(mid, VERTEX, ax);
+				float z = -(MODELVIEW_MATRIX * vec4(on_axis, 1.0)).z;
+				VERTEX = on_axis + (VERTEX - on_axis) * clamp(k * z / thin, 1.0, 8.0);
+			}
 		}
 	}
 }
@@ -32,7 +39,7 @@ void fragment() {
 		if (fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715)))) > f) discard;
 	}
 	vec3 c = COLOR.rgb;
-	if (!OUTPUT_IS_SRGB) c = mix(c, mix(pow((c + vec3(0.055)) * (1.0 / 1.055), vec3(2.4)), c * (1.0 / 12.92), lessThan(c, vec3(0.04045))), vcol_srgb);
+	c = mix(c, mix(pow((c + vec3(0.055)) * (1.0 / 1.055), vec3(2.4)), c * (1.0 / 12.92), lessThan(c, vec3(0.04045))), vcol_srgb);
 	ALBEDO = albedo.rgb * mix(vec3(1.0), c, vcol);
 	ROUGHNESS = rough; METALLIC = metal; SPECULAR = spec;
 }

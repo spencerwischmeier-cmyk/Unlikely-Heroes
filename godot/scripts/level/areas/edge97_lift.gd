@@ -6,7 +6,6 @@ extends Node
 ##  - The rope gate across the north mouth (fix87) is only 1.1 m high, so a jump carried Vesk over it while the lift
 ##    was away. It gets a tall Vesk-only twin (up to 9 m) across the mouth that is off while the lift is docked
 ##    (its south end within 2.2 m of the slab), so walking on and off the lift works as before.
-const G553 := preload("res://scripts/level/guard553/guard553.gd")
 const ZONE_LAYER := 1 << 10
 var L: Node
 var lift: Node3D
@@ -44,12 +43,12 @@ func _build() -> void:
 		var cs := CollisionShape3D.new(); var bx := BoxShape3D.new(); bx.size = Vector3(0.25, 3.2, size.z)
 		cs.shape = bx; cs.position = Vector3(x, top + 1.6, 0); guard.add_child(cs)
 		var bar := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(0.1, 0.1, size.z)
-		bar.mesh = bm; bar.material_override = L.mat_white; bar.position = Vector3(x, top + 1.0, 0); lift.add_child(bar); G553.bar(bar, false)
+		bar.mesh = bm; bar.material_override = L.mat_white; bar.position = Vector3(x, top + 1.0, 0); lift.add_child(bar)
 		var gl := MeshInstance3D.new(); var gm := BoxMesh.new(); gm.size = Vector3(0.04, 0.04, size.z)
-		gl.mesh = gm; gl.material_override = L.glow_cyan; gl.position = Vector3(x, top + 0.88, 0); lift.add_child(gl); G553.bar(gl, false, true)
+		gl.mesh = gm; gl.material_override = L.glow_cyan; gl.position = Vector3(x, top + 0.88, 0); lift.add_child(gl)
 		for k in 3:
 			var pm := MeshInstance3D.new(); pm.mesh = posts; pm.material_override = L.mat_white
-			pm.position = Vector3(x, top + 0.5, (k - 1) * (size.z * 0.5 - 0.1)); lift.add_child(pm); G553.post(pm)
+			pm.position = Vector3(x, top + 0.5, (k - 1) * (size.z * 0.5 - 0.1)); lift.add_child(pm)
 	# the tall twin of the north mouth rope gate (z 176.15, x -2.9..2.9; the fence guards beside it are 3 m)
 	var sb := StaticBody3D.new(); sb.collision_layer = ZONE_LAYER; sb.collision_mask = 0
 	gate_shape = CollisionShape3D.new(); var gb := BoxShape3D.new(); gb.size = Vector3(5.8, 9.0, 0.25)

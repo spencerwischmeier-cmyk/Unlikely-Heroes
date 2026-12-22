@@ -75,7 +75,6 @@ func _retry_card() -> void:
 	if J.pads.has(last_id) and Game.player:
 		var pp: Vector3 = Game.player.global_position; var pd: Vector3 = J.pads[last_id].pos
 		on_pad = Vector2(pp.x - pd.x, pp.z - pd.z).length() < J.PAD_R + 1.2
-	if preload("res://scripts/level/jobs497/jobs497.gd").moved(sub): on_pad = false
 	# how to go again, longest first; the first that fits the card's second line (460 px panel, 17 px text) is used
 	var agains: Array = ["SLAM A STAMP TO GO AGAIN", "SLAM A STAMP AGAIN", "SLAM AGAIN"] if last_id == "stamps" else \
 		(["STEP OFF AND BACK ON THE PAD", "STEP OFF, THEN BACK ON", "OFF AND BACK ON"] if on_pad else ["BACK ON THE PAD TO GO AGAIN", "BACK ON THE PAD", "BACK TO THE PAD"])
@@ -105,7 +104,6 @@ func _why_not() -> String:
 	var st: Node = Game.story
 	if st and st.get("active"): return "SIDE JOB: AFTER THIS FIGHT"
 	if fight_on(): return "SIDE JOB: CLEAR THE FIGHT FIRST"
-	if preload("res://scripts/level/jobs498/jobs498.gd").city(): return "SIDE JOB: FINISH THIS RUN FIRST"
 	return ""
 
 func _silent_pads() -> void:

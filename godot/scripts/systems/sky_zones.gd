@@ -74,7 +74,6 @@ func _setup() -> void:
 	var sws: Array = z.switches
 	if _bulb == null:
 		_bulb = SphereMesh.new(); _bulb.radius = 0.09; _bulb.height = 0.18; _bulb.radial_segments = 8; _bulb.rings = 4
-		preload("res://scripts/level/lock522/lock522.gd").round_ball(_bulb)     # lock522
 		_bulb_mat = StandardMaterial3D.new(); _bulb_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		_bulb_mat.vertex_color_use_as_albedo = true
 		_cable_mat = StandardMaterial3D.new(); _cable_mat.albedo_color = Color(0.12, 0.12, 0.13); _cable_mat.roughness = 0.8
@@ -260,7 +259,6 @@ func _online(s: Dictionary, quiet := false) -> void:
 func _rings(L: Node) -> void:
 	if _ring == null:
 		_ring = TorusMesh.new(); _ring.inner_radius = JAM_R - 0.3; _ring.outer_radius = JAM_R; _ring.rings = 32; _ring.ring_segments = 3
-		preload("res://scripts/level/lock522/lock522.gd").round_ring(_ring, 8)     # lock522
 	ring_mm = MultiMesh.new(); ring_mm.transform_format = MultiMesh.TRANSFORM_3D; ring_mm.use_colors = true; ring_mm.mesh = _ring
 	ring_mm.instance_count = tb.size()
 	for s in tb:

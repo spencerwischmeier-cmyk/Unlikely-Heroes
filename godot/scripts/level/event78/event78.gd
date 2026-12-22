@@ -18,7 +18,6 @@ extends Node3D
 ## `--event78-log` prints placement.
 
 const Device := preload("res://scripts/device.gd")
-const E509 := preload("res://scripts/level/event509/event509.gd")
 const S83 := preload("res://scripts/level/snd83/snd83.gd")
 const NEAR_R := 30.0
 
@@ -128,6 +127,7 @@ func floor_at(p: Vector3, want_y: float) -> float:
 	return h.position.y
 
 func spot_ok(p: Vector3, fp: float, want_y: float, relaxed := false) -> bool:
+	if preload("res://scripts/level/trim530/vault574.gd").sealed(p): return false      # inside the locked bank vault nobody can play it
 	if relaxed:
 		# last-resort pass (a moving platform or a late prop may sit on every clean spot at this instant): flat floor
 		# under the footprint is enough, the moment itself has no solid collision
@@ -183,7 +183,6 @@ func _place(sp: Dictionary) -> void:
 		var m := { id = sp.id, pos = p, root = root, yaw = yaw, fired = false, cd = 0.0, island = sp.island }
 		M[sp.id] = m
 		call("_build_" + sp.id, m)
-		E509.refit(m)      # event509: proper shapes on those nodes (PC)
 		spots_used.append(p); stats.placed += 1
 		if _log: print("[event78] %s at %s" % [sp.id, p])
 		return
@@ -372,7 +371,6 @@ func _fruit_burst(m: Dictionary) -> void:
 	var n := 6 if _phone else 11
 	for i in n:
 		var f := part(self, "sph", [0.17], cg + Vector3(0, 0.3, 0), mat(cols[i % 3]))
-		if E509.ON: f.mesh = E509.fruit_mesh()
 		var a := TAU * float(i) / n + rng.randf_range(-0.3, 0.3)
 		var dist := rng.randf_range(1.3, 3.3)
 		var end := Vector3(cg.x + cos(a) * dist, m.pos.y + 0.17, cg.z + sin(a) * dist)

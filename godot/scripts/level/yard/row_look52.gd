@@ -22,7 +22,6 @@ static func build(L: Node3D, host: Node3D) -> int:
 	_gantry(off, boxes, S)
 	_floor(L, off, boxes, D)
 	_lamps(off, boxes, S)
-	preload("res://scripts/level/row555/row555.gd").dress(S, AL.steel_mat)
 	var n := D.flush(host, false, 90.0) + S.flush(host, false, 100.0)
 	for l in [[Vector3(-44, 8.6, -88), Color(1, 0.86, 0.66), 1.6, 14.0], [Vector3(-37, 7.5, -68.5), Color(0.72, 0.92, 1.0), 1.3, 12.0]]:
 		var o := OmniLight3D.new(); o.light_color = l[1]; o.light_energy = l[2]; o.omni_range = l[3]; o.omni_attenuation = 1.3

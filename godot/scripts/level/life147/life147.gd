@@ -409,7 +409,7 @@ func _find_chains() -> void:
 	var cm: Array = []; var hk: Array = []
 	for mmi in mms:
 		var nm := String(mmi.name)
-		if nm.begins_with("L52_chain"): cm.append(mmi)
+		if nm == "L52_chain": cm.append(mmi)
 		elif nm == "L52_hook" or nm == "L52_hook_t": hk.append(mmi)
 	var before := chains.size()
 	for cmi in cm:

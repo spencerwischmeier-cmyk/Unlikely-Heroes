@@ -16,10 +16,7 @@ func _frames(n: int) -> void:
 func _run() -> void:
 	while Game.player == null or Game.level == null:
 		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
-	var warm := OS.get_environment("ENV361_WARM")      # frames before the first shot, undrawn (default 200, drawn)
-	get_viewport().disable_3d = warm != ""
-	await _frames(int(warm) if warm != "" else 200)
-	get_viewport().disable_3d = false
+	await _frames(200)
 	var L = Game.level
 	if OS.get_cmdline_user_args().has("--env361-dump"):
 		for k in L.islands: print("[env361] island ", k, " ", L.islands[k], " y=", L.heights.get(k, 0))

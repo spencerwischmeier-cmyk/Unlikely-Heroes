@@ -245,7 +245,6 @@ func _scale_tick(dt: float) -> void:
 ## A busker's barrel-organ cart, left in the panic. Each wrench hit (or shot) cranks out a note; the third plays
 ## its tune and the tip hat pays out. Once spent it still toots a note per hit, but pays nothing.
 class Busker extends StaticBody3D:
-	const X513 := preload("res://scripts/level/life513/life513.gd")
 	var dead := false
 	var hits := 0
 	var spent := false
@@ -273,15 +272,12 @@ class Busker extends StaticBody3D:
 		_box(Vector3(0, 0.85, 0.36), Vector3(0.8, 0.5, 0.02), cream)                # front panel
 		for i in 5:                                                                 # pipes on the front
 			var h := 0.22 + 0.06 * absf(2 - i)
-			if X513.on():      # life513: round pipes with a mouth
-				var pm := MeshInstance3D.new(); X513.dress(pm, X513.organ_pipe(0.036, h)); pm.position = Vector3(-0.24 + i * 0.12, 0.8, 0.39); body.add_child(pm)
-			else: _box(Vector3(-0.24 + i * 0.12, 0.8 + h / 2.0, 0.38), Vector3(0.07, h, 0.04), brass)
+			_box(Vector3(-0.24 + i * 0.12, 0.8 + h / 2.0, 0.38), Vector3(0.07, h, 0.04), brass)
 		_box(Vector3(0, 0.42, 0), Vector3(1.2, 0.08, 0.8), dark)                    # chassis
 		_box(Vector3(-0.75, 0.75, 0), Vector3(0.06, 0.06, 0.6), dark)                # push handle
 		for s in [-1.0, 1.0]:                                                       # two cart wheels
 			var w := MeshInstance3D.new(); var wm := CylinderMesh.new(); wm.top_radius = 0.34; wm.bottom_radius = 0.34; wm.height = 0.06; wm.radial_segments = 14; wm.rings = 1
 			w.mesh = wm; w.material_override = dark; w.position = Vector3(0.25, 0.34, s * 0.44); w.rotation.x = PI / 2; body.add_child(w)
-			if X513.on(): X513.dress(w, X513.wheel(0.34, 0.07))      # life513: tyre, rim, spokes and hub in place of a black disc
 		const SmallCrank := preload("res://scripts/level/crank_small/small_crank.gd")
 		if SmallCrank.enabled():    # crank_small: crank179-style hub/gear/handle on the case side; spins about the side's normal
 			crank = SmallCrank.build(body, Vector3(0.55, 0.95, 0.0), Vector3(0, PI / 2, 0), 0.7, 0.4)

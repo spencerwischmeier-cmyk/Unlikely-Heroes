@@ -352,7 +352,6 @@ static func _push(row: String) -> void:
 
 static func apply_keys() -> void:
 	capture_defaults()
-	(load("res://scripts/level/pad497/pad497.gd") as Script).untangle()   # pad497: no key on two actions
 	for r in keys: _push(r)
 
 static func load_keys(cf: ConfigFile) -> void:

@@ -33,7 +33,6 @@ const GADGETS := {
 }
 const M := preload("res://scripts/mats.gd")
 const P40 := preload("res://scripts/perf40.gd")
-const L522 := preload("res://scripts/level/lock522/lock522.gd")
 const LOCKED_RED := Color(1.0, 0.22, 0.15)
 const READY_GREEN := Color(0.4, 1.0, 0.5)
 
@@ -105,9 +104,7 @@ static func _hasp(body: Node3D, size: Vector2, y: float, flat: bool) -> void:
 	_box(body, Vector3(0, y + 0.08, 0.125), Vector3(size.x + 0.3, 0.05, 0.02), _m("hazard"))
 	for s in [-1, 1]:
 		_box(body, Vector3(s * (size.x / 2 + 0.05), y, 0.08), Vector3(0.3, 0.55, 0.2), _m("dark"))
-		for k in [-1, 1]:
-			if L522.ON: L522.bolt(body, Vector3(s * (size.x / 2 + 0.05), y + k * 0.17, 0.19), Vector3(0.09, 0.09, 0.04), _m("bolt"))
-			else: _box(body, Vector3(s * (size.x / 2 + 0.05), y + k * 0.17, 0.19), Vector3(0.09, 0.09, 0.04), _m("bolt"))
+		for k in [-1, 1]: _box(body, Vector3(s * (size.x / 2 + 0.05), y + k * 0.17, 0.19), Vector3(0.09, 0.09, 0.04), _m("bolt"))
 	if flat:   # a second strap crosswise
 		_box(body, Vector3(0, y, 0.05), Vector3(0.26, size.y + 0.3, 0.1), _m("steel"))
 
@@ -125,7 +122,6 @@ static func _padlock(body: Node3D, at: Vector3, g: Dictionary) -> Node3D:
 	var light := MeshInstance3D.new(); light.mesh = _sphere(); light.position = Vector3(0.27, 0.2, 0.22)
 	var lm := M.glow(LOCKED_RED, 3.0); light.material_override = lm   # one per lock: the system pulses it
 	pad.add_child(light)
-	L522.face(pad, _m("dark"), _m("bolt"))
 	pad.set_meta("light", lm)
 	return pad
 
@@ -170,14 +166,12 @@ static func _stick(at: Node3D, m: Material, a: Vector2, b: Vector2, w := 0.035) 
 	var mi := MeshInstance3D.new(); mi.mesh = _unit(); mi.material_override = m
 	mi.position = Vector3((a.x + b.x) / 2, (a.y + b.y) / 2, 0)
 	mi.rotation.z = atan2(d.y, d.x); mi.scale = Vector3(d.length() + w, w, 0.012)
-	L522.stroke(at, mi, a, b, w)
 	at.add_child(mi)
 
 # ---------------------------------------------------------------- shared meshes and materials
 static func _box(parent: Node3D, pos: Vector3, size: Vector3, m: Material) -> MeshInstance3D:
 	var mi := MeshInstance3D.new(); mi.mesh = _unit(); mi.material_override = m
 	mi.position = pos; mi.scale = size
-	L522.soften(mi, size)     # lock522: rounded edges
 	parent.add_child(mi)
 	return mi
 
@@ -188,14 +182,12 @@ static func _unit() -> BoxMesh:
 static func _torus() -> TorusMesh:
 	if not _mesh.has("torus"):
 		var t := TorusMesh.new(); t.inner_radius = 0.2; t.outer_radius = 0.29; t.rings = 16; t.ring_segments = 8
-		L522.round_ring(t, 16)
 		_mesh.torus = t
 	return _mesh.torus
 
 static func _sphere() -> SphereMesh:
 	if not _mesh.has("sphere"):
 		var s := SphereMesh.new(); s.radius = 0.055; s.height = 0.11; s.radial_segments = 10; s.rings = 5
-		L522.round_ball(s)
 		_mesh.sphere = s
 	return _mesh.sphere
 

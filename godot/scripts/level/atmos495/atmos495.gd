@@ -38,36 +38,6 @@ var _wind := Vector3(0, 0, 1)   # SkyWorld frame
 var _wind_w := Vector3(0, 0, 1) # world (the plumes simulate in world space)
 var _ht := 0.0
 # far flocks
-# atmos497 (the city after the Crane Bot): `thin` 0..1 thins the far smoke; plumes go out one by one (seeded order) and the
-# rest fade to a lighter column. 0 = as before (atmos495 alone never changes it).
-var thin := 0.0
-var _thin_set := 0.0
-var _gone := {}              # plume index -> true: put out at once (a Continue on a finished save), hidden
-const THIN_OUT := [4, 7, 1, 8, 2, 5]   # the order plumes go out in (the rest keep smoking, lighter)
-
-## plume i still smokes at the current thinning
-func plume_live(i: int) -> bool:
-	var n_out := roundi(thin * minf(THIN_OUT.size(), _plumes.size() * 2.0 / 3.0))
-	var r := THIN_OUT.find(i)
-	return r < 0 or r >= n_out
-
-func _plume_alpha(e: CPUParticles3D) -> void:
-	var a := lerpf(1.0, 0.5, thin)
-	var g := e.color_ramp
-	var c := g.get_color(1)
-	g.colors = PackedColorArray([Color(c, 0.0), Color(c, 0.5 * a), Color(c, 0.3 * a), Color(c, 0.0)])
-
-## atmos497: thinned to v at once (Continue on a finished save): the plumes already out show no column at all
-func snap_thin(v: float) -> void:
-	thin = v
-	_gone.clear()
-	for i in _plumes.size():
-		var e: CPUParticles3D = _plumes[i]
-		if not plume_live(i): _gone[i] = true; e.emitting = false; e.visible = false
-		elif not e.emitting: e.emitting = true; e.restart()   # (dev pair) back on at once: its 24 s preprocess fills the column
-		_plume_alpha(e)
-	_thin_set = thin
-
 var _flocks: Array = []      # { node, c, r: Vector2, h, w, ph }
 var _plumes: Array = []      # CPUParticles3D
 var _gate := 0.0
@@ -333,14 +303,8 @@ func _process(dt: float) -> void:
 	_gate -= dt
 	if _gate <= 0.0:
 		_gate = 0.5
-		for i in _plumes.size():
-			var e: CPUParticles3D = _plumes[i]
-			var near_ := cp.distance_to(e.global_position) < GATE
-			var live := plume_live(i)
-			if live: _gone.erase(i)
-			var on_ := near_ and live
-			if e.emitting != on_:
-				e.emitting = on_
-			e.visible = near_ and shown and not _gone.has(i)
-			if thin != _thin_set: _plume_alpha(e)
-		_thin_set = thin
+		for e in _plumes:
+			var on_ := cp.distance_to((e as Node3D).global_position) < GATE
+			if (e as CPUParticles3D).emitting != on_:
+				(e as CPUParticles3D).emitting = on_
+			(e as Node3D).visible = on_ and shown

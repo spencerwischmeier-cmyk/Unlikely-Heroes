@@ -125,5 +125,5 @@ static func ping_stall(pg: Node, dt: float, p: Vector3, w) -> bool:
 	if (pg.stall_t > pg.STALL_T or after_marker) and pg.charge >= pg.MAX and not pg.nudged and not _find_within(p, HEAD_R):     # (not for someone poking about after a find)
 		pg.nudged = true; load("res://scripts/level/way495/way495.gd").card()
 		if Game.hud and Game.hud.has_method("toast"):
-			Teach.request("lost", func(): Game.hud.toast("LOST?", preload("res://scripts/level/pad498/pad498.gd").words("%s: Dodger Ping shows the way." % pg.key_word(), [pg.key_word]), pg.PING_COL, 4.0, "dodger"), { prio = 2, ttl = 15.0, dur = 4.5, persist = false })
+			Teach.request("lost", func(): Game.hud.toast("LOST?", "%s: Dodger Ping shows the way." % pg.key_name(), pg.PING_COL, 4.0, "dodger"), { prio = 2, ttl = 15.0, dur = 4.5, persist = false })
 	return true

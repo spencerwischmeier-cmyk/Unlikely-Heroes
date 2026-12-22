@@ -54,14 +54,14 @@ func _break() -> void:
 
 func _process(dt: float) -> void:
 	if get_tree().paused or Game.get("input_locked"):
-		preload("res://scripts/level/hudrest510/hudrest510.gd").tick(chip, false); return
+		chip.queue_redraw(); return
 	if chain > 0:
 		left -= dt
 		if left <= 0.0: _break()
 	pop = maxf(0.0, pop - dt * 5.0)
 	fade = maxf(0.0, fade - dt)
 	bonus_t = maxf(0.0, bonus_t - dt)
-	preload("res://scripts/level/hudrest510/hudrest510.gd").tick(chip, chain >= MIN_SHOW or fade > 0.0)
+	chip.queue_redraw()
 
 func _draw_chip() -> void:
 	if get_tree().paused or Game.get("input_locked"): return
@@ -74,17 +74,15 @@ func _draw_chip() -> void:
 	# top left, tucked beside the jet/dash strip of the vitals cluster (kept clear of the crosshair)
 	var r := Rect2(462, 96 - 22 * (s - 1.0), 128 * s, 44 * s)
 	var hh = Game.hud.get("h93") if Game.hud else null
-	var base := Transform2D.IDENTITY
 	if hh != null:
 		# hud93: smaller, beside the (smaller) vitals cluster; the chip's own origin moves there
 		var k: float = hh.chain_scale()
-		base = Transform2D(0.0, Vector2(k, k), 0.0, hh.chain_pos())
-		chip.draw_set_transform_matrix(base)
+		chip.draw_set_transform(hh.chain_pos(), 0.0, Vector2(k, k))
 		r = Rect2(0, -22 * (s - 1.0), 128 * s, 44 * s)
 		if A497.big(): r = Rect2(0, 0, 88 * s, 62 * s)      # a11y497: CHAIN under the number
 	HD.panel(chip, r, col, 12, 0.12, a * 0.95)
-	HD.text_pop(chip, head, Vector2(r.position.x + 14, r.position.y + A497.v(33, 29) * s), "x%d" % shown, 28, s, col.lerp(Color.WHITE, 0.35), 0, 6, a, base)
-	HD.text_pop(chip, body, Vector2(r.end.x - 12, r.position.y + A497.v(28, 48) * s), "CHAIN", A497.fs(14, 19), s, Color(0.9, 0.92, 1.0), 2, 4, a, base)
+	HD.text(chip, head, Vector2(r.position.x + 14, r.position.y + A497.v(33, 29) * s), "x%d" % shown, int(28 * s), col.lerp(Color.WHITE, 0.35), 0, 6, a)
+	HD.text(chip, body, Vector2(r.end.x - 12, r.position.y + A497.v(28, 48) * s), "CHAIN", int(A497.fs(14, 19) * s), Color(0.9, 0.92, 1.0), 2, 4, a)
 	if on:
 		# time left before the chain breaks
 		var w := (r.size.x - 24) * clampf(left / CHAIN_T, 0.0, 1.0)

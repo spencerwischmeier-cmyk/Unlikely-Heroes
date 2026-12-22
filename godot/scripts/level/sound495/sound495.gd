@@ -342,10 +342,8 @@ func _wander(dt: float) -> void:
 		var b: AudioStreamPlayer = w.v[1 - w.i]
 		if paused and not a.can_process(): continue     # stopped in place by the tree, like its bed
 		if not p.playing:
-			if B520: _park(w, a, b); continue
 			if a.playing: a.stop(); b.stop()
 			continue
-		if B520 and _go_on(w, a, b): continue
 		if a.bus != p.bus: a.bus = p.bus; b.bus = p.bus
 		if not a.playing:       # the owner has just started its bed
 			w.x = 1.0; w.hold = _hold(w)
@@ -367,28 +365,6 @@ func _wander(dt: float) -> void:
 		w.i = 1 - w.i; w.x = 0.0; stats.swaps += 1
 		b.pitch_scale = p.pitch_scale * randf_range(1.0 - PITCH, 1.0 + PITCH)
 		b.stream_paused = false
-
-## bed520: a bed that stops keeps its two voices waiting where they are, and they go on from there when it comes back: a
-## start at a random spot searched the file (5-9 ms on the cloud box) at each area change and fight end.
-## `--no-bed520` = stop and start as before.
-static var B520: bool = not OS.get_cmdline_user_args().has("--no-bed520")
-static func _park(w: Dictionary, a: AudioStreamPlayer, b: AudioStreamPlayer) -> void:
-	if not a.playing: return
-	w.parked = b.playing     # (the silent one may be waiting already)
-	a.stream_paused = true; b.stream_paused = true
-
-static func _go_on(w: Dictionary, a: AudioStreamPlayer, b: AudioStreamPlayer) -> bool:
-	if not w.has("parked"): return false
-	var b_ran: bool = w.parked
-	w.erase("parked")
-	if not a.has_stream_playback(): return false     # never got going: started as before
-	Snd.set_db(a, w.p.volume_db if w.x >= 1.0 else -80.0)     # (mid-crossfade: the next frame sets both)
-	a.stream_paused = false
-	if b_ran: b.stream_paused = false
-	stat520 += 1
-	for i in 3: randf()     # the draws a start makes, so nothing else in the game rolls differently
-	return true
-static var stat520 := 0
 
 ## the silent voice runs fast for a random moment, then waits: that puts it at another spot of the file without a seek (an
 ## Ogg seek costs the frame several ms)

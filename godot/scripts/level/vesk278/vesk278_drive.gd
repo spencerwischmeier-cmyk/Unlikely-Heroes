@@ -42,7 +42,6 @@ func _ready() -> void:
 	C["drop_small"] = [[0.0, "lift", "", 1.5], [2.5, "end", "", 0.0]]
 	C["drop_big"] = [[0.0, "lift", "", 6.0], [3.0, "end", "", 0.0]]
 	C["drop_run"] = [[0.0, "press", "move_forward", 1.0], [1.2, "lift", "", 3.0], [3.0, "release", "move_forward", 0.0], [4.5, "end", "", 0.0]]
-	C["drop_run_big"] = [[0.0, "press", "move_forward", 1.0], [1.2, "lift", "", 9.0], [3.6, "release", "move_forward", 0.0], [4.8, "end", "", 0.0]]   # move499
 	C["dash_stand"] = tap.call("dash", 0.3) + [[2.0, "end", "", 0.0]]
 	C["dash_run"] = [[0.0, "press", "move_forward", 1.0]] + tap.call("dash", 1.2) + [[2.6, "release", "move_forward", 0.0], [4.0, "end", "", 0.0]]
 	C["wrench_one"] = tap.call("melee", 0.3) + [[3.0, "end", "", 0.0]]

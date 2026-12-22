@@ -11,9 +11,6 @@ extends Node
 const Device := preload("res://scripts/device.gd")
 const MIN_PX := 1.0
 const PER_TICK := 64
-const CUT := 6.0             # (img497) the camera moved this far in one tick: a cut, a respawn or a load
-const CUT_TICK := 1024       # then every piece is sized again within a few ticks, not over half a second
-static var CUTS := not OS.get_cmdline_user_args().has("--no-img497")
 
 static func on() -> bool:
 	if OS.get_cmdline_user_args().has("--no-aa280") or Device.phone(): return false
@@ -28,9 +25,8 @@ static func install(L: Node3D) -> void:
 var _stack: Array = []
 var _lines: Array = []     # [node, base scale, thin-axis mask (Vector3 of 0/1), thickness m, half length m, long axis]
 var _i := 0
+var px_k := 0.0        # metres per pixel per metre of distance, last tick (draw498's shadows widen by the same rule)
 var patched := 0
-var _was := Vector3.INF
-var _due := 0                # pieces still sized for where the camera was before a cut
 
 func _ready() -> void:
 	patched = patch_cutouts()
@@ -69,12 +65,9 @@ func _physics_process(_dt: float) -> void:
 	var vp := get_viewport()
 	var h := vp.get_visible_rect().size.y * (vp.scaling_3d_scale if vp.scaling_3d_mode != Viewport.SCALING_3D_MODE_BILINEAR or vp.scaling_3d_scale < 1.0 else 1.0)
 	var k := 2.0 * tan(deg_to_rad(cam.fov) * 0.5) / maxf(h, 1.0)   # metres per pixel per metre of distance
+	px_k = k
 	var cp := cam.global_position
-	if CUTS and cp.distance_squared_to(_was) > CUT * CUT: _due = _lines.size()
-	_was = cp
-	var many := CUT_TICK if _due > 0 else PER_TICK
-	_due = maxi(_due - many, 0)
-	for j in mini(many, _lines.size()):
+	for j in mini(PER_TICK, _lines.size()):
 		_i = (_i + 1) % _lines.size()
 		var e: Array = _lines[_i]
 		var mi = e[0]

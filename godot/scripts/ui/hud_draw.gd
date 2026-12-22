@@ -5,7 +5,6 @@ extends RefCounted
 ##
 ## Use from any Control's draw callback:  HD.panel(ctrl, rect, accent)  /  HD.icon(ctrl, "sprocket", centre, 20, colour)
 
-const P496 := preload("res://scripts/level/pad496/pad496.gd")
 const U495 := preload("res://scripts/level/ui495/ui495.gd")   # ui495: PC spacing / alignment fixes (--no-ui495)
 const INK := Color(0.02, 0.035, 0.08, 0.96)          # outlines
 const PANEL_TOP := Color(0.16, 0.23, 0.38, 0.92)
@@ -137,24 +136,9 @@ static func text(ci: CanvasItem, f: Font, pos: Vector2, s: String, size: int, co
 	var x := pos.x - (w * 0.5 if align == 1 else (w if align == 2 else 0.0))
 	if Engine.has_meta("t264"): Engine.get_meta("t264").txt(ci, f, Vector2(x, pos.y), s, size)   # text264 logger (off unless --text264-log)
 	outline = capped_outline(size, outline)
-	if P496.live and P496.rich(f, s, size):     # pad496: a button named in it shows as its picture
-		var pw := P496.width(f, s, size)
-		P496.draw(ci, f, Vector2(pos.x - (pw * 0.5 if align == 1 else (pw if align == 2 else 0.0)), pos.y), s, size, _fade(col, alpha), outline, _fade(INK, U495.outline_a(col, alpha)))
-		return pw
 	if outline > 0: ci.draw_string_outline(f, Vector2(x, pos.y), s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, outline, _fade(INK, U495.outline_a(col, alpha)))
 	ci.draw_string(f, Vector2(x, pos.y), s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, _fade(col, alpha))
 	return w
-
-## heap512 (`--no-heap512`): text that grows and shrinks (a pop). A font keeps its own glyph pictures for every size it was ever
-## drawn at, plain and outlined, 0.13-0.5 MB each on the phone's heap for good, so a pop through eight sizes cost megabytes and
-## a hitch. This draws the resting size and stretches it by k. `base` is the transform the caller has set on `ci`, if any.
-static var _pop512 := not OS.get_cmdline_user_args().has("--no-heap512")
-static func text_pop(ci: CanvasItem, f: Font, pos: Vector2, s: String, size: int, k: float, col: Color, align := 0, outline := 6, alpha := 1.0, base := Transform2D.IDENTITY) -> void:
-	if not _pop512 or is_equal_approx(k, 1.0):
-		text(ci, f, pos, s, int(size * k), col, align, outline, alpha); return
-	ci.draw_set_transform_matrix(base * Transform2D(0.0, Vector2(k, k), 0.0, pos))
-	text(ci, f, Vector2.ZERO, s, size, col, align, outline, alpha)
-	ci.draw_set_transform_matrix(base)
 
 ## A button glyph: a coloured face button for pad letters A/B/X/Y when `pad`, else a keyboard key cap.
 static func keycap(ci: CanvasItem, c: Vector2, key: String, pad: bool, alpha := 1.0) -> float:

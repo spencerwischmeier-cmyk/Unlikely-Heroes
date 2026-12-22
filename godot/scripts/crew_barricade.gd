@@ -35,7 +35,6 @@ func _ready() -> void:
 		var lmat := StandardMaterial3D.new(); lmat.albedo_color = Color(1, 0.5, 0.1); lmat.emission_enabled = true
 		lmat.emission = Color(1, 0.45, 0.08); lmat.emission_energy_multiplier = 6.0
 		model.add_child(lamp_mi)
-		if preload("res://scripts/level/post534/post534.gd").ON: preload("res://scripts/level/lamp531/lamp531.gd").signal_light(lamp_mi, 0.1)   # post534
 		lamp_mi.set_surface_override_material(0, lmat)
 	for mi in model.find_children("*", "MeshInstance3D", true, false):
 		(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
@@ -56,7 +55,7 @@ func center() -> Vector3:
 
 func damage(amount: float, point: Vector3, dir: Vector3) -> bool:
 	if dead: return false
-	hp -= amount; flash = 1.0; shake = 1.0; preload("res://scripts/level/flash503/flash503.gd").hit(self)     # flash503
+	hp -= amount; flash = 1.0; shake = 1.0
 	FX.hit_sparks(point, dir, Color(1, 0.75, 0.35), 5)
 	Snd.at("bolt_hit", point, -8, 0.15, 0.05)
 	if hp <= 0.0:
@@ -94,8 +93,7 @@ func _physics_process(dt: float) -> void:
 	t += dt
 	flash = maxf(0.0, flash - dt * 8.0)
 	shake = maxf(0.0, shake - dt * 6.0)
-	var hg: float = preload("res://scripts/level/a11y217/a11y217.gd").hit_glow(self, flash * preload("res://scripts/level/flash503/flash503.gd").peak(1.5), dt)   # a11y217: soft under reduced flashing
-	if hg <= 0.0: preload("res://scripts/level/flash503/flash503.gd").clear(self)     # flash503
+	var hg: float = preload("res://scripts/level/a11y217/a11y217.gd").hit_glow(self, flash * 1.5, dt)   # a11y217: soft under reduced flashing
 	for m in flash_mats: m.emission_energy_multiplier = hg
 	if not dead:
 		model.position.y = lerpf(-1.3, 0.0, rise)

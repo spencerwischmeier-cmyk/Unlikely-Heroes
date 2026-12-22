@@ -104,35 +104,7 @@ func _added(n: Node) -> void:
 	elif n is MeshInstance3D: _char_mesh(n as MeshInstance3D)
 
 func _later(d: Decal) -> void:
-	if preload("res://scripts/level/press561/press561.gd").ON:      # press561: a few in the same frame, as before; the floor dressing's 440 a few ms a frame, those near Vesk first
-		var f := Engine.get_physics_frames() + Engine.get_process_frames()
-		if f != _mf:      # (what stands on the floor at this moment counts, not the props that go up while the stain waits)
-			_mf = f; var o := Object.new(); _mark = o.get_instance_id(); o.free()
-		if is_instance_valid(d): d.set_meta(&"m561", _mark); _q.append(d)
-		if not _qrun: _qrun = true; _flush.call_deferred()      # (after the others deferred in this frame have joined)
-		return
 	if is_instance_valid(d) and d.is_inside_tree(): _fix(d)
-
-var _q: Array = []
-var _qrun := false
-var _mark := 0
-var _mf := -1
-func _flush() -> void:
-	while true:
-		_q = _q.filter(func(d): return is_instance_valid(d) and d.is_inside_tree())
-		if _q.size() > 40 and Game.player != null:
-			var c: Vector3 = Game.player.global_position
-			var far := {}
-			for d in _q: far[d.get_instance_id()] = (d as Decal).global_position.distance_squared_to(c)
-			_q.sort_custom(func(x, y): return far[x.get_instance_id()] > far[y.get_instance_id()])
-		var t := Time.get_ticks_usec()
-		while not _q.is_empty():
-			_fix(_q.pop_back())
-			if preload("res://scripts/level/press561/press561.gd").due(t, 5.0): break
-		if _q.is_empty(): break
-		await get_tree().process_frame
-		if not is_inside_tree(): return
-	_qrun = false
 
 # ------------------------------------------------------------------ decal boxes
 func _fix(d: Decal) -> void:
@@ -144,7 +116,7 @@ func _fix(d: Decal) -> void:
 	d.normal_fade = maxf(d.normal_fade, NORMAL_FADE)
 	d.cull_mask = 1
 	var up := d.global_transform.basis.y.normalized()
-	var fl := A.decal_floor(sp, d, int(d.get_meta(&"m561", 0)))
+	var fl := A.decal_floor(sp, d)
 	var hs: Array = fl.h; var nys: Array = fl.ny
 	var med := A.floor_level(hs, nys, 0.5 if scorch else 0.0)
 	var nup := 0

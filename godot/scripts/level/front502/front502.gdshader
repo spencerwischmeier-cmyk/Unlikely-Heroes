@@ -6,7 +6,7 @@ render_mode cull_back;
 // walk past; there is no geometry behind it. Fine parts fade to their mean before they get smaller than a pixel.
 uniform float gain = 1.0;                       // front502.gd: the old window material's brightness now (lights226 breathes it)
 uniform float boost = 1.0;                      // front503.gd: COLOR.b holds its rooms' light divided by this
-uniform vec3 warm = vec3(1.0, 0.72, 0.4);
+uniform vec3 warm : source_color = vec3(1.0, 0.72, 0.4);
 
 varying flat vec3 id;         // kind, seed, light: flat, so the seed is the same number at every pixel
 varying flat float own;       // COLOR.a: 1 = draw the frame and its bars; front503's panes sit in a model's own frame: 0.5 = bars only, 0 = glass only
@@ -18,8 +18,6 @@ void vertex() {
 
 float h1(float n) { return fract(sin(n * 91.345) * 47453.545); }
 float h2(vec2 p) { return fract(sin(dot(p, vec2(12.99, 78.23))) * 43758.545); }
-// Every colour below is written as it looks on screen (sRGB numbers). The compat renderer takes them so; the PC renderer wants linear light.
-vec3 enc(vec3 c) { c = max(c, vec3(0.0)); return OUTPUT_IS_SRGB ? c : mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
 vec3 pal(float k) {
 	if (k < 0.2) return vec3(0.75, 0.3, 0.2);
 	if (k < 0.4) return vec3(0.18, 0.42, 0.42);
@@ -158,8 +156,8 @@ void fragment() {
 		c = mix(c, mix(pal(fract(seed * 3.1)), vec3(0.95, 0.78, 0.58), 0.45) * fold * 0.75, 1.0 - smoothstep(w - aa, w + aa, side));
 	}
 	float shade = 0.55 + 0.45 * smoothstep(0.0, 0.09, edge - (own > 0.75 ? 0.05 : 0.0));       // the frame's shadow on the glass
-	ALBEDO = enc(mix(vec3(0.02), paint * (1.0 - 0.45 * clamp(relief, 0.0, 1.0)), wood));
+	ALBEDO = mix(vec3(0.02), paint * (1.0 - 0.45 * clamp(relief, 0.0, 1.0)), wood);
 	ROUGHNESS = mix(0.08, door ? 0.45 : 0.6, wood);
 	SPECULAR = 0.5;
-	EMISSION = enc(c * mix(vec3(1.0), warm, cab ? 0.0 : 0.55) * gain * boost * id.z * shade * (1.0 - wood));
+	EMISSION = c * mix(vec3(1.0), warm, cab ? 0.0 : 0.55) * gain * boost * id.z * shade * (1.0 - wood);
 }

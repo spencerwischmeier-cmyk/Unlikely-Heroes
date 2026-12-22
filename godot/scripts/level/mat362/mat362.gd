@@ -12,8 +12,6 @@ extends Node
 ##  - STRETCH: listed UV-mapped pieces whose texture was smeared along one axis get a matching uv1_scale.
 ## Glass, water, puddles, screens, lenses and anything that glows are left alone.
 const Device := preload("res://scripts/device.gd")
-const Tex143 := preload("res://scripts/level/tex143/tex143.gd")
-const S504 := preload("res://scripts/level/spike504/spike504.gd")   # spike504: the late look is spread over frames by time (--no-spike504)
 const SKIP_NODE := ["SkyWorld", "Traffic", "Player", "Vesk", "Dodger", "Enemy", "Bot", "Crowd", "Citizen", "Cutscene", "MovieSet", "Sign", "sign", "Hud", "Pickup", "Collect"]
 const SKIP_MAT := ["glass", "water", "puddle", "wet", "chrome", "window", "screen", "lens", "glow", "lamp_bulb", "neon"]
 const BRIGHT_MAX := 0.62
@@ -41,11 +39,7 @@ func _ready() -> void:
 	for at in [0.5, 24.0]:
 		while gtime < at: await get_tree().physics_frame
 		if Game.level == null or not is_instance_valid(Game.level): return
-		if S504.ON and at > 1.0:      # (the first look is under the title: it stays quick)
-			var got = await S504.search(self, Game.level, ["GeometryInstance3D"])
-			if got == null: return
-			await _pass(got[0], true)
-		else: await _pass(Game.level.find_children("*", "GeometryInstance3D", true, false))
+		await _pass(Game.level.find_children("*", "GeometryInstance3D", true, false))
 	if log_on: print("[mat362] done: %s (%d materials looked at)" % [counts, done.size()])
 	while is_inside_tree():
 		await get_tree().create_timer(1.0, false).timeout
@@ -58,14 +52,9 @@ var pending: Array = []
 func _added(n: Node) -> void:
 	if (n is MeshInstance3D or n is MultiMeshInstance3D) and gtime >= 24.0: pending.append(n)
 
-func _pass(list: Array, by_time := false) -> void:
-	var t0 := Time.get_ticks_usec()
+func _pass(list: Array) -> void:
 	for i in list.size():
-		if by_time:
-			if S504.due(t0):
-				if not await S504.F.frame(self): return
-				t0 = Time.get_ticks_usec()
-		elif i % 1500 == 1499: await get_tree().process_frame
+		if i % 1500 == 1499: await get_tree().process_frame
 		var n = list[i]
 		if not is_instance_valid(n) or not n.is_inside_tree() or not (n is MeshInstance3D or n is MultiMeshInstance3D): continue
 		if Game.level == null or not Game.level.is_ancestor_of(n): continue
@@ -79,7 +68,7 @@ func _pass(list: Array, by_time := false) -> void:
 				var m: Material = (n as MeshInstance3D).get_active_material(s) if n is MeshInstance3D else mesh.surface_get_material(s)
 				if m: mats.append(m)
 		for m in mats:
-			if done.has(m) or gtime < 24.0 and Tex143.waiting(m): continue      # (tex500: tex143 gives it its texture first)
+			if done.has(m): continue
 			done[m] = true
 			if m is StandardMaterial3D: _fix(m, n)
 			elif m is ShaderMaterial: _fix_sh(m, n)

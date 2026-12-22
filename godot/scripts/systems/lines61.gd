@@ -28,7 +28,6 @@ extends Node
 ##     move          first use of a move, once per save             {move: dash|double|glide|slam|swing|finisher}
 ##     fight_start   enemies close in
 ##     fight_end     the last enemy of a fight goes down
-##     first_find / first_job / first_buy (once per save), escape, chain   the player's milestones (level/dodger496)
 ##   ctx also takes {force: true} (skip cooldown, chance and once-only: tests) and {delay: seconds before it may go}.
 ##   Returns true when the request was accepted (it may still be dropped if the moment passes).
 ## Flags: `--no-lines61` (off), `--lines61-debug` (prints every decision), `--lines61-test` (a scripted pass through
@@ -43,9 +42,6 @@ const CATS := {
 	"collect_washer": [3, 45.0, 6.0, 0.6, true], "collect_page": [2, 0.0, 12.0, 1.0, true],
 	"vendor": [3, 120.0, 10.0, 0.5, true],
 	"move": [2, 0.0, 6.0, 1.0, false],
-	# dodger496 (level/dodger496): the player's milestones
-	"first_find": [2, 0.0, 20.0, 1.0, true], "first_job": [2, 0.0, 20.0, 1.0, true], "first_buy": [2, 0.0, 15.0, 1.0, true],
-	"escape": [2, 180.0, 14.0, 1.0, true], "chain": [3, 300.0, 6.0, 1.0, true],
 	"fight_start": [2, 70.0, 3.0, 0.5, false], "fight_end": [3, 50.0, 9.0, 0.55, false],
 }
 const GAP_AFTER := {1: 3.0, 2: 8.0, 3: 15.0, 4: 15.0}   # quiet seconds after an exchange before the next of that priority
@@ -161,7 +157,7 @@ func _say(category: String, ctx: Dictionary) -> bool:
 	var spec := _spec(key)
 	if spec.is_empty() or not man.has(key) or (man[key] as Array).is_empty():
 		_count(category + ":nolines"); return false
-	var once := key.begins_with("arrive_") or key.begins_with("move_") or key.begins_with("first_") or key == "collect_page"
+	var once := key.begins_with("arrive_") or key.begins_with("move_") or key == "collect_page"
 	var flag := "l61:" + key
 	if once and not force and Game.data.collected.get(flag, false): return false
 	if not force and t < float(next_ok.get(_cd_key(key), 0.0)): _count(category + ":cooldown"); return false
@@ -254,7 +250,13 @@ func _process(dt: float) -> void:
 	# an exchange in progress: the next line when the channel has had its breath
 	if not cur.is_empty():
 		if Game.input_locked: cur.clear(); return
-		if _channel_free() and t >= gap_t: _next_line()
+		if _channel_free() and t >= gap_t:
+			var id: String = cur.pop_front()
+			var secs := Snd.voice(id)
+			if secs <= 0.0: cur.clear()
+			elif cur.is_empty():
+				for p in range(cur_prio, 5): chat_ok[p] = maxf(float(chat_ok[p]), t + secs + float(GAP_AFTER[cur_prio]) * (0.6 if p > cur_prio else 1.0))
+			else: gap_t = t + secs + LINE_GAP
 		return
 	# expire stale requests, then start the best one that may go
 	for i in range(pend.size() - 1, -1, -1):
@@ -267,25 +269,6 @@ func _process(dt: float) -> void:
 		poll_t = 0.25
 		if _live(): _poll()
 		if test: _test_step(0.25)
-
-func _next_line() -> void:
-	var id: String = cur.pop_front()
-	var secs := Snd.voice(id)
-	if secs <= 0.0: cur.clear()
-	elif cur.is_empty():
-		for p in range(cur_prio, 5): chat_ok[p] = maxf(float(chat_ok[p]), t + secs + float(GAP_AFTER[cur_prio]) * (0.6 if p > cur_prio else 1.0))
-	else: gap_t = t + secs + LINE_GAP
-
-## a once-per-save line said this instant if the channel is free and the story isn't about to talk (dodger496: the first find)
-static func now(key: String) -> bool:
-	return inst != null and inst._now(key)
-
-func _now(key: String) -> bool:
-	if not _live() or not man.has(key) or Game.data.collected.get("l61:" + key, false): return false
-	if Game.input_locked or t < quiet_until or not cur.is_empty() or not _channel_free(): return false
-	_start({"cat": key, "key": key, "ex": _pick(key, ""), "prio": _spec(key)[0], "once": true, "flag": "l61:" + key})
-	_next_line()
-	return true
 
 func _start(p: Dictionary) -> void:
 	pend.erase(p)
@@ -322,8 +305,9 @@ func _on_hurt(hull: int) -> void:
 		low_hull = true
 		_say("worry", {"delay": 1.7})
 
-func _on_found(kind: String, _id: String) -> void:
+func _on_found(kind: String, id: String) -> void:
 	last_activity = t
+	if preload("res://scripts/level/finds497/finds497.gd").in_flight(id) or preload("res://scripts/level/finds497/finds497.gd").l61_spent(kind): return   # finds497: it picks the line (one an area, never the same one twice)
 	if F290.skip_collect_line(): return   # find290: Dodger's bark already has the channel
 	if kind == "washer" or kind == "page": _say("collect", {"kind": kind, "delay": 0.8})
 

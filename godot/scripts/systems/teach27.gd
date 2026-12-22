@@ -246,7 +246,6 @@ func _card(what: String) -> void:
 	var col: Color = c.weapon_color(id) if id != "" else Color(1.0, 0.62, 0.25)
 	var icon := HD.weapon_icon(id) if id != "" else "star"
 	pending_until = t + TTL
-	sub = preload("res://scripts/level/pad498/pad498.gd").words(sub, [_key.bind("lobber"), _key.bind("melee"), _key.bind("dash")])   # pad498: the buttons in hand when it shows
 	var show := func():
 		last_card = t; pending_until = -1.0; shown.append(key)
 		Game.hud.toast(title, sub, col, 4.0, icon)

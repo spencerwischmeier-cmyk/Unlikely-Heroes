@@ -29,7 +29,6 @@ const FACE_MIN := 0.78          # closest he comes to Vesk's head
 const HEAD_Y := 1.55
 const LENS_MIN := 1.7           # closest he comes to the camera
 const Pass495 := preload("res://scripts/level/dodger495/dodger495.gd")
-const Pass497 := preload("res://scripts/level/dodger497/dodger497.gd")
 const Fix354 := preload("res://scripts/level/fix354/fix354.gd")   # fix354: out of the scenery that has no collider (fly339's map)
 
 var d: Node                     # systems/dodger.gd
@@ -62,6 +61,8 @@ var poi := Vector3.ZERO
 var poi_k := 0.0
 var poi_on := false
 var _poi_t := 0.0
+var keep_poi := Vector3.ZERO      # finds495: while keep_t runs his look stays here, whatever other idle glance comes due
+var keep_t := 0.0
 var _chirp_cd := 6.0
 var _crowd: Node = null
 var _crowd_t := 0.0
@@ -85,7 +86,7 @@ func _init(owner_: Node) -> void:
 	_sq.shape = _ball; _sq.collision_mask = 1
 	_rq.collision_mask = 1
 	Game.player_hurt.connect(func(_h): react("flinch"))
-	Game.collectible_found.connect(func(_k, _id): react("spin" if t - _find_t > 4.0 or OS.get_cmdline_user_args().has("--no-dodger199-cp") else "hop"); _find_t = t)   # dodger199: a quick second find gets a hop
+	Game.collectible_found.connect(func(_k, id): react(preload("res://scripts/level/finds497/finds497.gd").body(id, "spin" if t - _find_t > 4.0 or OS.get_cmdline_user_args().has("--no-dodger199-cp") else "hop")); _find_t = t)   # dodger199: a quick second find gets a hop
 	Game.boss_defeated.connect(func(_n): react("cheer"))
 	Game.boss_started.connect(func(_n): _hide_from_big())
 	Game.combat_event.connect(_on_event)
@@ -185,14 +186,12 @@ func follow(dt: float) -> void:
 	# a soft spring, a touch under-damped so he swings in and settles instead of locking on; it is fed most
 	# of Vesk's own velocity, so he keeps up on a run and only lags (and swings) on starts, stops and turns
 	var far := clampf((p.distance_to(goal) - 1.5) / 4.0, 0.0, 1.0)
-	var k := 70.0 if zipping else lerpf(16.0, 40.0, far) + 25.0 * hide_k + preload("res://scripts/level/dodge464/dodge464.gd").hurry_k() + Pass497.stiff(p.distance_to(goal), dt)   # dodge464: quicker off a threat; dodger497: quicker to a spot far off
+	var k := 70.0 if zipping else lerpf(16.0, 40.0, far) + 25.0 * hide_k + preload("res://scripts/level/dodge464/dodge464.gd").hurry_k()   # dodge464: quicker off a threat
 	var gv: Vector3 = Vector3.ZERO if zipping else pl.velocity * 0.85
-	if not zipping: gv += Pass497.feed(pl)   # dodger497: the rest of it in fights, on swings and rails
 	var acc: Vector3 = (goal - p) * k + (gv - d.vel) * 1.6 * sqrt(k)
 	d.vel += acc * dt
 	if d.vel.length() > 30.0: d.vel = d.vel.normalized() * 30.0
 	var np: Vector3 = p + d.vel * dt
-	if not zipping: np += Pass497.carry(self, p, head, pl, dt)   # dodger497: carried round Vesk with the view's turn
 	# never in his face, even mid-swing
 	var off := np - head
 	if off.length() < FACE_MIN * 0.85 and not zipping:
@@ -264,8 +263,7 @@ func _goal(dt: float, pl: Node3D, head: Vector3) -> Vector3:
 	var off := g - head
 	if off.length() < FACE_MIN: g = head + (off.normalized() if off.length() > 0.01 else right * side) * FACE_MIN
 	g = preload("res://scripts/level/dodge464/dodge464.gd").final(self, head, g)   # dodge464: still on a threat after the clamps? slide off it, in frame
-	g = preload("res://scripts/level/dodge483/dodge483.gd").final(self, head, g, _clamp(head, Fix354.goal(self, head, g, dt)))   # fix354: out of scenery with no collider (then the collider clamp); dodge483: off Vesk's aim line
-	return Pass497.settle(self, head, g, dt)   # dodger497: he keeps a spot that is in nobody's way
+	return preload("res://scripts/level/dodge483/dodge483.gd").final(self, head, g, _clamp(head, Fix354.goal(self, head, g, dt)))   # fix354: out of scenery with no collider (then the collider clamp); dodge483: off Vesk's aim line
 
 func _right() -> Vector3:
 	var cam: Node3D = Game.cam
@@ -418,6 +416,11 @@ func _orient(dt: float, pl: Node3D) -> void:
 func _tick_look(dt: float, pl: Node3D) -> void:
 	_chirp_cd -= dt
 	hold_t -= dt
+	if keep_t > 0.0:
+		keep_t -= dt
+		poi = keep_poi; poi_on = true; hold_t = maxf(hold_t, 0.05); _poi_t = maxf(_poi_t, 0.5)
+		poi_k = move_toward(poi_k, 1.0, dt * 1.5)
+		return
 	if idle_t < 3.0:
 		if hold_t <= 0.0: poi_on = false
 	else:

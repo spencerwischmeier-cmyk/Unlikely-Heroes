@@ -11,8 +11,6 @@ extends Node
 ## (they must stay easy to see), anything transparent, anything under a sign node, anything pulsing from code
 ## (their scripts re-set the energy every frame), the Panic traffic and the SkyWorld backdrop.
 ## `--no-glow170` = off. `--glow170-census` dev-prints every emissive material. `--glow170-log` prints the before/after table.
-const S504 := preload("res://scripts/level/spike504/spike504.gd")   # spike504: the looks at the level are spread over frames (--no-spike504)
-const C505 := preload("res://scripts/level/cont505/cont505.gd")
 const TRIM := 0.42
 const TRIM_WARM := 0.45   # also the paper lanterns: orange at ~1.4 reads orange, at 3.2 it bloomed to white
 const CORE := 0.5
@@ -61,12 +59,6 @@ func _mats_of(n: Node) -> Array:
 func _pass() -> void:
 	_passes += 1
 	var lvl := get_parent()
-	if S504.ON:
-		var found = await _look(lvl)
-		if found == null: return
-		if S504.CHECK: S504.same(self, "materials", found, _look_now(lvl))
-		for s: StandardMaterial3D in found: _one(s)
-		_print_log(); return
 	var stack: Array = [lvl]
 	while not stack.is_empty():
 		var n: Node = stack.pop_back()
@@ -78,54 +70,14 @@ func _pass() -> void:
 			if not (m is StandardMaterial3D): continue
 			var s := m as StandardMaterial3D
 			if not s.emission_enabled or _done.has(s.get_instance_id()): continue
-			_one(s)
-	_print_log()
-
-func _one(s: StandardMaterial3D) -> void:
-	_done[s.get_instance_id()] = true
-	var before := s.emission_energy_multiplier
-	# cont505: a material kept from the level before a Continue is already lowered (unless someone set it anew)
-	if C505.ON and s.has_meta("glow170") and is_equal_approx(float(s.get_meta("glow170")), before): return
-	var f := rule(s)
-	if f >= 1.0: return
-	s.emission_energy_multiplier = before * f
-	s.set_meta("glow170", before * f)
-	var k := "x%.2f" % f
-	var st: Dictionary = _stat.get(k, { n = 0, a = 0.0, b = 0.0 })
-	st.n += 1; st.a += before; st.b += s.emission_energy_multiplier; _stat[k] = st
-
-## spike504: the glowing materials not seen yet, found a few ms a frame (null: this node left the tree). The energies
-## are all changed together at the end, so the neon still steps down in one frame.
-func _look(lvl: Node) -> Variant:
-	var out: Array = []; var seen := {}
-	var stack: Array = [lvl]
-	var t0 := Time.get_ticks_usec()
-	while not stack.is_empty():
-		if S504.due(t0):
-			if not await S504.F.frame(self): return null
-			t0 = Time.get_ticks_usec()
-		var n = stack.pop_back()
-		if is_instance_valid(n) and n.is_inside_tree(): _visit(n, stack, out, seen)
-	return out
-
-func _look_now(lvl: Node) -> Array:      # (--spike504-check: the same in one go)
-	var out: Array = []; var seen := {}
-	var stack: Array = [lvl]
-	while not stack.is_empty(): _visit(stack.pop_back(), stack, out, seen)
-	return out
-
-func _visit(n: Node, stack: Array, out: Array, seen: Dictionary) -> void:
-	var nm := String(n.name)
-	if nm.begins_with("Panic") or nm == "SkyWorld" or nm.findn("sign") >= 0 or n is Label3D: return
-	stack.append_array(n.get_children())
-	if not (n is MeshInstance3D or n is MultiMeshInstance3D): return
-	for m in _mats_of(n):
-		if not (m is StandardMaterial3D) or not m.emission_enabled: continue
-		var id: int = m.get_instance_id()
-		if _done.has(id) or seen.has(id): continue
-		seen[id] = true; out.append(m)
-
-func _print_log() -> void:
+			_done[s.get_instance_id()] = true
+			var f := rule(s)
+			if f >= 1.0: continue
+			var before := s.emission_energy_multiplier
+			s.emission_energy_multiplier = before * f
+			var k := "x%.2f" % f
+			var st: Dictionary = _stat.get(k, { n = 0, a = 0.0, b = 0.0 })
+			st.n += 1; st.a += before; st.b += s.emission_energy_multiplier; _stat[k] = st
 	if OS.get_cmdline_user_args().has("--glow170-log"):
 		for k in _stat: print("[glow170] pass %d %s materials=%d mean energy %.2f -> %.2f" % [_passes, k, _stat[k].n, _stat[k].a / _stat[k].n, _stat[k].b / _stat[k].n])
 

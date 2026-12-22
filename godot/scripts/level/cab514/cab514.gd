@@ -34,7 +34,6 @@ static func mesh(am: ArrayMesh) -> void:
 		return
 
 static func node(root: Node3D) -> void:
-	preload("res://scripts/level/gond527/gond527.gd").node(root)   # gond527: the body round the windows
 	if root == null or not _on(): return
 	var out: Array = F._new()
 	for c in root.find_children("*", "MeshInstance3D", true, false):

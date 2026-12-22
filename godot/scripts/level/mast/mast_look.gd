@@ -114,6 +114,7 @@ func flush() -> void:
 		if not big: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
 		preload("res://scripts/level/look_trim.gd").tune(mi, big)   # phones: shorter, no fade
+		preload("res://scripts/level/draw506/draw506.gd").add(mi)   # draw506
 	batches.clear()
 	# the cables
 	var cm := StandardMaterial3D.new(); cm.albedo_color = Color(0.13, 0.15, 0.17); cm.roughness = 0.7
@@ -135,7 +136,6 @@ func flush() -> void:
 		for i in pts.size(): mm.set_instance_transform(i, Transform3D(Basis(), pts[i]))
 		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = m; mi.name = "MastSignalLamps%d" % ph
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.visibility_range_end = 260.0
-		preload("res://scripts/level/lamp531/lamp531.gd").signal_lights(mi, 0.17)   # lamp531
 		add_child(mi)
 
 func _process(dt: float) -> void:

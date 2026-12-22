@@ -5,7 +5,6 @@ extends RefCounted
 ## per-instance ones.
 
 const M := preload("res://scripts/mats.gd")
-const H523 := preload("res://scripts/level/haz523/haz523.gd")     # haz523: rounder round parts on PC
 
 static var _mesh := {}
 static var _mat := {}
@@ -16,9 +15,8 @@ static func box(size: Vector3) -> BoxMesh:
 		var m := BoxMesh.new(); m.size = size; _mesh[k] = m
 	return _mesh[k]
 
-static func cyl(r_top: float, r_bot: float, h: float, sides := 14) -> Mesh:
+static func cyl(r_top: float, r_bot: float, h: float, sides := 14) -> CylinderMesh:
 	var k := "cyl%.3f|%.3f|%.3f|%d" % [r_top, r_bot, h, sides]
-	if not _mesh.has(k) and H523.ON: _mesh[k] = H523.cyl(r_top, r_bot, h)
 	if not _mesh.has(k):
 		var m := CylinderMesh.new(); m.top_radius = r_top; m.bottom_radius = r_bot; m.height = h
 		m.radial_segments = sides; m.rings = 1; _mesh[k] = m
@@ -27,13 +25,13 @@ static func cyl(r_top: float, r_bot: float, h: float, sides := 14) -> Mesh:
 static func torus(inner: float, outer: float, rings := 24, sides := 6) -> TorusMesh:
 	var k := "tor%.3f|%.3f|%d" % [inner, outer, rings]
 	if not _mesh.has(k):
-		var m := TorusMesh.new(); m.inner_radius = inner; m.outer_radius = outer; m.rings = rings; m.ring_segments = sides; H523.torus(m); _mesh[k] = m
+		var m := TorusMesh.new(); m.inner_radius = inner; m.outer_radius = outer; m.rings = rings; m.ring_segments = sides; _mesh[k] = m
 	return _mesh[k]
 
 static func ball(r: float) -> SphereMesh:
 	var k := "ball%.3f" % r
 	if not _mesh.has(k):
-		var m := SphereMesh.new(); m.radius = r; m.height = r * 2.0; m.radial_segments = 12; m.rings = 6; H523.ball(m); _mesh[k] = m
+		var m := SphereMesh.new(); m.radius = r; m.height = r * 2.0; m.radial_segments = 12; m.rings = 6; _mesh[k] = m
 	return _mesh[k]
 
 static func quad() -> QuadMesh:

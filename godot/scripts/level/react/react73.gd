@@ -15,8 +15,7 @@ extends Node3D
 ## in private dictionaries (no group or signal to hook), so it needs an edit to their files.
 ## `--no-react73` leaves it all out, `--react73-test` runs the headless check (react73_test.gd), `--react73-log`.
 
-const P499 := preload("res://scripts/level/perf499/perf499.gd")
-const K524 := preload("res://scripts/level/kick524/kick524.gd")
+const Look501 := preload("res://scripts/level/look501/look501.gd")
 const AE := preload("res://scripts/systems/ambient_emitters.gd")
 const Device := preload("res://scripts/device.gd")
 
@@ -108,13 +107,10 @@ func _mi(parent: Node3D, mesh: Mesh, mat: Material, pos := Vector3.ZERO, vis_end
 	parent.add_child(mi)
 	return mi
 
-func _box(sz: Vector3) -> Mesh:
-	if K524.ON and sz.x != 1.0: return K524.D505.box(sz)     # kick524 (the bunting's string is stretched: left alone)
+func _box(sz: Vector3) -> BoxMesh:
 	return _m("box%s" % sz, func(): var b := BoxMesh.new(); b.size = sz; return b)
 
-func _cyl(key: String, rt: float, rb: float, h: float, seg := 8) -> Mesh:
-	var k: Mesh = K524.cyl(rt, rb, h, seg)
-	if k: return k
+func _cyl(key: String, rt: float, rb: float, h: float, seg := 8) -> CylinderMesh:
 	return _m(key, func(): var c := CylinderMesh.new(); c.top_radius = rt; c.bottom_radius = rb; c.height = h; c.radial_segments = seg; c.rings = 1; return c)
 
 # ---------------------------------------------------------------- placement (one cluster per physics frame)
@@ -220,7 +216,7 @@ func _make_chime(w: Vector3, n: Vector3, sub: String) -> void:
 	var piv := Node3D.new(); piv.position = Vector3(0, -0.02, 0.6); h.add_child(piv)
 	if sub == "bell":
 		_mi(piv, _cyl("bellm", 0.05, 0.17, 0.24, 10), _mt("brass", Color(0.9, 0.7, 0.25), 0.35, 0.25), Vector3(0, -0.2, 0), 45.0)
-		_mi(piv, _m("clap", func(): var s := SphereMesh.new(); s.radius = 0.04; s.height = 0.08; s.radial_segments = 6; s.rings = 3; return K524.ball(s)),
+		_mi(piv, _m("clap", func(): var s := SphereMesh.new(); s.radius = 0.04; s.height = 0.08; s.radial_segments = 6; s.rings = 3; return s),
 			_mt("brass", Color(0.9, 0.7, 0.25)), Vector3(0, -0.34, 0), 45.0)
 	else:
 		_mi(piv, _cyl("chdisc", 0.16, 0.16, 0.03, 10), _mt("wood", Color(0.55, 0.36, 0.2)), Vector3(0, -0.1, 0), 45.0)
@@ -258,19 +254,20 @@ func _make_pot(p: Vector3, sub: String) -> void:
 	var col := Color(0.5, 0.3, 0.2)
 	match sub:
 		"pot":
-			_mi(n, K524.pot() if K524.ON else _cyl("pot", 0.2, 0.13, 0.3), _mt("terra", Color(0.78, 0.4, 0.26)), Vector3(0, 0.15, 0), 60.0)
-			_mi(n, _m("bush", func(): var s := SphereMesh.new(); s.radius = 0.2; s.height = 0.3; s.radial_segments = 8; s.rings = 4; return K524.ball(s)),
+			_mi(n, _cyl("pot", 0.2, 0.13, 0.3), _mt("terra", Color(0.78, 0.4, 0.26)), Vector3(0, 0.15, 0), 60.0)
+			_mi(n, _m("bush", func(): var s := SphereMesh.new(); s.radius = 0.2; s.height = 0.3; s.radial_segments = 8; s.rings = 4; return s),
 				_mt("leafg", Color(0.35, 0.7, 0.3)), Vector3(0, 0.38, 0), 60.0)
 			col = Color(0.78, 0.4, 0.26)
 		"pumpkin":
-			var pm := _mi(n, K524.pumpkin() if K524.ON else _m("pump", func(): var s := SphereMesh.new(); s.radius = 0.24; s.height = 0.38; s.radial_segments = 10; s.rings = 5; return s),
+			var pm := _mi(n, _m("pump", func(): var s := SphereMesh.new(); s.radius = 0.24; s.height = 0.38; s.radial_segments = 10; s.rings = 5; return s),
 				_mt("pump", Color(0.95, 0.52, 0.12)), Vector3(0, 0.19, 0), 60.0)
 			pm.scale = Vector3(1, 0.9, 1)
 			_mi(n, _box(Vector3(0.05, 0.1, 0.05)), _mt("stem", Color(0.3, 0.5, 0.2)), Vector3(0, 0.4, 0), 60.0)
 			col = Color(0.95, 0.52, 0.12)
 		_:
-			_mi(n, K524.bottle73() if K524.ON else _cyl("bot", 0.035, 0.07, 0.32), _mt("glassg", Color(0.3, 0.7, 0.45), 0.2, 0.15), Vector3(0, 0.16, 0), 60.0)
+			_mi(n, _cyl("bot", 0.035, 0.07, 0.32), _mt("glassg", Color(0.3, 0.7, 0.45), 0.2, 0.15), Vector3(0, 0.16, 0), 60.0)
 			col = Color(0.4, 0.8, 0.55)
+	Look501.dress_pot(n, sub)
 	_reg({ kind = "pot", sub = sub, node = n, home = p + Vector3(0, 0.2, 0), col = col, state = 0, t = 0.0, cd = 0.0, floor_y = p.y })
 	stats.pot += 1
 
@@ -412,7 +409,6 @@ func _pop(it: Dictionary, dir: Vector3) -> void:
 func _bolts(dt: float) -> void:
 	var cb = Game.combat
 	if cb == null or not is_instance_valid(cb): return
-	_pts_ok = false
 	var seen := {}
 	for b in cb.bolts:
 		var nd = b.node
@@ -434,55 +430,23 @@ func _bolt_seg(a: Vector3, b: Vector3, vel: Vector3) -> void:
 	var l2 := ab.length_squared()
 	if l2 < 0.0001: return
 	var dir := Vector3(vel.x, 0, vel.z).normalized()
-	if P499.ON:       # perf499: only what lies by this bolt's path
-		if not _pts_ok or _pts.size() != near.size(): _read_pts()
-		var box := AABB(a, Vector3.ZERO).expand(b).grow(1.6)      # (the widest reach is 1.5 m)
-		if P499.CHECK: _check_seg(a, ab, l2, box)
-		for i in _pts.size():
-			if i < near.size() and box.has_point(_pts[i]) and _bolt_one(near[i], a, ab, l2, dir): _read_pts()
-		return
-	for it in near: _bolt_one(it, a, ab, l2, dir)
-
-var _pts := PackedVector3Array()       # where a bolt would hit near[i] this frame (perf499)
-var _pts_ok := false
-func _read_pts() -> void:
-	_pts.resize(near.size()); _pts_ok = true
-	for i in near.size(): _pts[i] = _bolt_at(near[i])
-
-func _bolt_at(it: Dictionary) -> Vector3:
-	match it.kind:
-		"awning": return (it.h as Node3D).global_transform * Vector3(0, -0.3, 0.9) if is_instance_valid(it.h) else it.home
-		"pot": return (it.node as Node3D).global_position + Vector3(0, 0.25, 0) if it.state == 0 else it.home
-	return it.home
-
-## (--perf499-check) everything the old loop would hit lies in the box
-func _check_seg(a: Vector3, ab: Vector3, l2: float, box: AABB) -> void:
-	for i in near.size():
-		var it: Dictionary = near[i]
-		if (it.kind == "awning" and not is_instance_valid(it.h)) or (it.kind == "pot" and it.state != 0): continue
-		var c := _bolt_at(it); var r: float = { "awning": 1.3, "pot": 0.5, "bunting": 1.5 }.get(it.kind, 0.8)
-		var was := (a + ab * clampf((c - a).dot(ab) / l2, 0.0, 1.0)).distance_squared_to(c) <= r * r
-		P499.check("react73 bolts", c == _pts[i] and (not was or box.has_point(_pts[i])))
-		if was: P499.check("react73 bolt hits", box.has_point(_pts[i]))
-
-func _bolt_one(it: Dictionary, a: Vector3, ab: Vector3, l2: float, dir: Vector3) -> bool:
-	var c: Vector3 = it.home
-	var r := 0.8
-	match it.kind:
-		"awning":
-			if not is_instance_valid(it.h): return false   # snag320 review: the docks awning handle can be freed under a bolt
-			c = (it.h as Node3D).global_transform * Vector3(0, -0.3, 0.9); r = 1.3
-		"pot":
-			if it.state != 0: return false
-			c = (it.node as Node3D).global_position + Vector3(0, 0.25, 0); r = 0.5
-		"bunting": r = 1.5
-	var k := clampf((c - a).dot(ab) / l2, 0.0, 1.0)
-	if (a + ab * k).distance_squared_to(c) > r * r: return false
-	match it.kind:
-		"awning": _awning_kick(it, 0.9, 1.0 if rng.randf() < 0.5 else -1.0)
-		"pot": _pop(it, dir)
-		_: _ring(it, dir, 0.9)
-	return true
+	for it in near:
+		var c: Vector3 = it.home
+		var r := 0.8
+		match it.kind:
+			"awning":
+				if not is_instance_valid(it.h): continue   # snag320 review: the docks awning handle can be freed under a bolt
+				c = (it.h as Node3D).global_transform * Vector3(0, -0.3, 0.9); r = 1.3
+			"pot":
+				if it.state != 0: continue
+				c = (it.node as Node3D).global_position + Vector3(0, 0.25, 0); r = 0.5
+			"bunting": r = 1.5
+		var k := clampf((c - a).dot(ab) / l2, 0.0, 1.0)
+		if (a + ab * k).distance_squared_to(c) > r * r: continue
+		match it.kind:
+			"awning": _awning_kick(it, 0.9, 1.0 if rng.randf() < 0.5 else -1.0)
+			"pot": _pop(it, dir)
+			_: _ring(it, dir, 0.9)
 
 # ---------------------------------------------------------------- springs and respawns
 func _step(dt: float, pp: Vector3) -> void:

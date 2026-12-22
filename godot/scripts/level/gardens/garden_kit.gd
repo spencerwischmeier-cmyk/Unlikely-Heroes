@@ -3,7 +3,6 @@ extends RefCounted
 ## Small repeated things (flower heads, leaf blobs, petals, ribs) are batched into MultiMeshes: call add_*()
 ## while building, then flush() once at the end. Everything here is visual unless a function says it collides.
 
-const P532 := preload("res://scripts/level/plot532/plot532.gd")   # lamps, hives, beds, pots and gear up close (PC)
 const M := preload("res://scripts/mats.gd")
 const P32 := preload("res://scripts/polish32.gd")
 const I91 := preload("res://scripts/level/inter91/inter91.gd")   # inter91: wading and tree-shake registries
@@ -222,12 +221,11 @@ func flower_patch(x0: float, z0: float, x1: float, z1: float, y: float, density 
 func flower_bed(cx: float, cz: float, w: float, d: float, y0: float, h := 0.5, collide := true, density := 6.0, palette: Array = []) -> void:
 	var holder := Node3D.new(); holder.position = Vector3(cx, y0, cz); root.add_child(holder)
 	var t := 0.14
-	var fine: bool = P532.bed(holder, w, d, h, plank_mat, brass_mat, soil_mat)
-	for s in [] if fine else [[Vector3(0, h / 2, -d / 2 + t / 2), Vector3(w, h, t)], [Vector3(0, h / 2, d / 2 - t / 2), Vector3(w, h, t)],
+	for s in [[Vector3(0, h / 2, -d / 2 + t / 2), Vector3(w, h, t)], [Vector3(0, h / 2, d / 2 - t / 2), Vector3(w, h, t)],
 			[Vector3(-w / 2 + t / 2, h / 2, 0), Vector3(t, h, d - 2 * t)], [Vector3(w / 2 - t / 2, h / 2, 0), Vector3(t, h, d - 2 * t)]]:
 		add_inst("plank", box_mesh, plank_mat, Transform3D(Basis().scaled_local(s[1]), holder.position + s[0]))
 	# brass corner caps
-	for sx in [] if fine else [-1, 1]:
+	for sx in [-1, 1]:
 		for sz in [-1, 1]:
 			add_inst("cap", box_mesh, brass_mat, Transform3D(Basis().scaled_local(Vector3(0.2, 0.08, 0.2)), holder.position + Vector3(sx * (w / 2 - 0.07), h + 0.02, sz * (d / 2 - 0.07))))
 	add_inst("soil", box_mesh, soil_mat, Transform3D(Basis().scaled_local(Vector3(w - 2 * t, 0.06, d - 2 * t)), holder.position + Vector3(0, h - 0.06, 0)), Color.WHITE, false)
@@ -312,7 +310,6 @@ var _pave: CylinderMesh
 func stone_path(pts: Array, y: float, width := 1.4) -> void:
 	if _pave == null:
 		_pave = CylinderMesh.new(); _pave.top_radius = 1.0; _pave.bottom_radius = 1.0; _pave.height = 1.0; _pave.radial_segments = 7; _pave.rings = 1
-	var pave_mesh: Mesh = P532.pave() if P532.ON else _pave
 	for i in pts.size() - 1:
 		var a: Vector2 = pts[i]; var b: Vector2 = pts[i + 1]
 		var n := maxi(1, int(a.distance_to(b) / 0.55))
@@ -322,7 +319,7 @@ func stone_path(pts: Array, y: float, width := 1.4) -> void:
 			for j in 2:
 				var q := p + side * (j - 0.5) * width * 0.5 + Vector2(rng.randf_range(-0.12, 0.12), rng.randf_range(-0.12, 0.12))
 				var r := rng.randf_range(0.26, 0.36)
-				add_inst("pave", pave_mesh, stone_mat, xf_at(Vector3(q.x, y + 0.04, q.y), Vector3(r, 0.06, r * rng.randf_range(0.8, 1.1)), rng.randf() * TAU), Color.WHITE, false)
+				add_inst("pave", _pave, stone_mat, xf_at(Vector3(q.x, y + 0.04, q.y), Vector3(r, 0.06, r * rng.randf_range(0.8, 1.1)), rng.randf() * TAU), Color.WHITE, false)
 
 # ------------------------------------------------------------------ water
 ## a water surface quad (flows along `flow` in world xz)
@@ -414,11 +411,11 @@ func pots(c: Vector3, n := 3, spread := 0.6) -> void:
 
 var pot_mat: StandardMaterial3D
 var _pot: CylinderMesh
-func _pot_mesh() -> Mesh:
+func _pot_mesh() -> CylinderMesh:
 	if _pot == null:
 		_pot = CylinderMesh.new(); _pot.top_radius = 1.0; _pot.bottom_radius = 0.7; _pot.height = 1.0; _pot.radial_segments = 10; _pot.rings = 1
 		pot_mat = M.std(Color(0.8, 0.42, 0.26), 0.0, 0.85)
-	return P532.pot() if P532.ON else _pot
+	return _pot
 
 ## gardening gear the bots left lying around: watering can, rake, seed sacks, a wheelbarrow of soil
 func garden_tools(base: Vector3, yaw := 0.0) -> void:
@@ -445,12 +442,9 @@ func garden_tools(base: Vector3, yaw := 0.0) -> void:
 	var tub := mesh(box_mesh, M.paint(Color(0.9, 0.45, 0.2)), Vector3(0, 0.5, 0), wb); tub.scale = Vector3(0.7, 0.35, 1.0)
 	var dirt := mesh(box_mesh, soil_mat, Vector3(0, 0.66, 0), wb); dirt.scale = Vector3(0.6, 0.05, 0.9)
 	var wheel := cylm(Vector3(0, 0.2, 0.6), 0.2, 0.2, 0.08, M.rubber(), 12, wb); wheel.rotation.z = PI / 2
-	var X513 := preload("res://scripts/level/life513/life513.gd")
-	if X513.on(): X513.dress(wheel, X513.wheel(0.2, 0.08))      # life513
 	for sx in [-1, 1]:
 		var leg := mesh(box_mesh, frame_mat, Vector3(sx * 0.28, 0.2, -0.35), wb); leg.scale = Vector3(0.05, 0.4, 0.05)
 		var arm := mesh(box_mesh, frame_mat, Vector3(sx * 0.3, 0.55, -0.75), wb); arm.scale = Vector3(0.05, 0.05, 0.7)
-	P532.tools(n, {green = green, brass = brass_mat, frame = frame_mat, plank = plank_mat, sack = sack_mat, tub = tub.material_override, soil = soil_mat, rubber = wheel.material_override})
 	bush(base + Basis(Vector3.UP, yaw) * (Vector3(0.6, 0.85, -0.9)), 0.22, Color(0.35, 0.7, 0.32), 2)
 
 ## a small floating garden islet for the skyline: rock cone, grass cap, a couple of trees, a waterfall
@@ -594,7 +588,6 @@ func garden_lamp(base: Vector3, yaw := 0.0, c := Color(1.0, 0.8, 0.5), with_ligh
 	var gl := cylm(Vector3(1.45, 3.45, 0), 0.17, 0.17, 0.42, M.glow(c, 5.0), 6, holder)
 	gl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	cylm(Vector3(1.45, 3.2, 0), 0.2, 0.08, 0.1, frame_mat, 6, holder)
-	P532.lamp(holder, frame_mat, brass_mat, gl)
 	if with_light:
 		var l := OmniLight3D.new(); l.light_color = c; l.light_energy = 2.2; l.omni_range = 8.0; l.position = Vector3(1.45, 3.3, 0)
 		holder.add_child(l)
@@ -607,22 +600,20 @@ func hive(base: Vector3, r := 1.1, h := 2.2, col := Color(0.95, 0.75, 0.35)) -> 
 	var tiers := maxi(2, int(h / 0.75))
 	var th := h / tiers
 	var mat := ShaderMaterial.new(); mat.shader = _comb_shader(); mat.set_shader_parameter("base", col)
-	var drums := []; var slots := []
 	for i in tiers:
 		var rr := r * (1.0 if i % 2 == 0 else 0.94)
 		var c := cylm(Vector3(0, th * i + th / 2, 0), rr, rr, th - 0.05, mat, 6, holder)
-		c.rotation.y = i * 0.12; drums.append(c)
+		c.rotation.y = i * 0.12
 		# brass band and honey-glow slots
 		var tm := TorusMesh.new(); tm.inner_radius = rr - 0.03; tm.outer_radius = rr + 0.06; tm.rings = 6; tm.ring_segments = 4
 		mesh(tm, brass_mat, Vector3(0, th * i + 0.03, 0), holder).rotation.y = PI / 6
 		for k in 3:
 			var a := k * TAU / 3 + i * 0.7
 			var slot := mesh(box_mesh, honey_glow, Vector3(sin(a) * rr * 0.9, th * i + th * 0.5, cos(a) * rr * 0.9), holder)
-			slot.scale = Vector3(0.36, 0.1, 0.06); slot.rotation.y = a; slots.append(slot)
+			slot.scale = Vector3(0.36, 0.1, 0.06); slot.rotation.y = a
 	# a little peaked roof cap
 	var roof := cylm(Vector3(0, h + 0.2, 0), 0.05, r * 1.08, 0.4, M.paint(Color(0.85, 0.42, 0.25)), 6, holder)
 	roof.rotation.y = PI / 6
-	P532.hive(holder, drums, slots, r, h, brass_mat, roof.material_override)
 	cyl_collider(holder, r, h, Vector3(0, h / 2, 0))
 	return holder
 

@@ -18,7 +18,7 @@ extends Node
 const WARM := 2.0
 const DWELL := 12.0
 const RANGE := 28.0
-const WALKS := ["run", "run2", "carry", "sneak", "carrywalk"]
+const WALKS := ["run", "run2", "carry", "sneak"]
 const BONES := ["LeftFoot", "LeftToeBase", "RightFoot", "RightToeBase"]
 var AREAS := ["plaza", "terrace", "pier_a", "berth", "gardens"]
 var out := ""
@@ -51,7 +51,7 @@ func _ready() -> void:
 func set_process_priority_late() -> void: process_priority = 300
 
 func _new_agg() -> Dictionary:
-	return {walk_s = 0.0, slide_m = 0.0, slide_pt = 0.0, skate_m = 0.0, moon90 = 0.0, moon45 = 0.0, inplace = 0.0, n = 0, gap_n = 0, sink = 0, hover = 0,
+	return {walk_s = 0.0, slide_m = 0.0, skate_m = 0.0, moon90 = 0.0, moon45 = 0.0, inplace = 0.0, n = 0, gap_n = 0, sink = 0, hover = 0,
 		slope_n = 0, slope_bad = 0, flat_n = 0, flat_bad = 0, gap_sum = 0.0, pops = 0, flicker = 0, secs = 0.0, people_s = 0.0, turn_s = 0.0}
 
 func _skel(p: Dictionary) -> Dictionary:
@@ -175,12 +175,10 @@ func _sample(dt: float) -> void:
 		var gx := sk.global_transform
 		var fp := [Vector3.ZERO, Vector3.ZERO]
 		var fh := [0.0, 0.0]
-		var pts: Array = []; var low_i := [0, 0]
 		for f in 2:
 			var a: Vector3 = gx * sk.get_bone_global_pose(r.bi[f * 2]).origin
 			var b: Vector3 = gx * sk.get_bone_global_pose(r.bi[f * 2 + 1]).origin
 			fp[f] = a if a.y < b.y else b
-			pts.append(a); pts.append(b); low_i[f] = f * 2 + (0 if a.y < b.y else 1)
 			fh[f] = (fp[f] as Vector3).y - npos.y
 		var key := String(p.species) + ":" + clip
 		var rg: Array = ranges.get(key, [9.0, -9.0])
@@ -197,14 +195,11 @@ func _sample(dt: float) -> void:
 			if pop: cur.pops += 1
 			if walking:
 				cur.walk_s += dt
-				var sl := 0.0; var ns := 0; var sp := 0.0
+				var sl := 0.0; var ns := 0
 				for f in 2:
 					if fh[f] < rg[0] + 0.15 * maxf(rg[1] - rg[0], 0.02):
 						sl += Vector2(fp[f].x - r.last[f].x, fp[f].z - r.last[f].z).length(); ns += 1
-						# citlook496: the same bone as last frame (the line above also counts the lowest point passing from heel to toe)
-						var q0: Vector3 = r.pts[low_i[f]]; var q1: Vector3 = pts[low_i[f]]
-						sp += Vector2(q1.x - q0.x, q1.z - q0.z).length()
-				if ns > 0 and WALKS.has(clip): cur.slide_m += sl / ns; cur.slide_pt += sp / ns
+				if ns > 0 and WALKS.has(clip): cur.slide_m += sl / ns
 				if WALKS.has(clip) and v > 0.8 and p.ap != null and p.ap.speed_scale > 0.2:
 					# stride calibration: the planted foot moves back over the body at (ground speed - its own ground speed)
 					var hd := Vector2(sin(n.rotation.y), cos(n.rotation.y))
@@ -225,7 +220,7 @@ func _sample(dt: float) -> void:
 					if dotv < 0.707: cur.moon45 += dt
 			elif v < 0.25 and WALKS.has(clip) and (p.state == "walk" or p.state == "queue" or p.state == "board"):
 				cur.inplace += dt
-		r.last = fp; r.pts = pts; r.have = true
+		r.last = fp; r.have = true
 		# flicker: standing <-> walking clip changes that undo themselves
 		if clip != r.lclip:
 			var walk_now := WALKS.has(clip)
@@ -268,7 +263,6 @@ func _finish() -> void:
 		res[k] = {
 			walk_person_s = snappedf(A.walk_s, 0.1),
 			slide_m_per_min = snappedf(A.slide_m / wm, 0.1),
-			slide_foot_m_per_min = snappedf(A.slide_pt / wm, 0.1),
 			skate_m_per_min = snappedf(A.skate_m / wm, 0.1),
 			moonwalk90_s_per_min = snappedf(A.moon90 / wm, 0.1),
 			moonwalk45_s_per_min = snappedf(A.moon45 / wm, 0.1),

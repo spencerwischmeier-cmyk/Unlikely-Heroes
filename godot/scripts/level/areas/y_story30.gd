@@ -24,7 +24,6 @@ extends RefCounted
 const Props := preload("res://scripts/cutscene/props.gd")
 const Cutscenes := preload("res://scripts/systems/cutscenes.gd")
 const P32 := preload("res://scripts/polish32.gd")
-const S570 := preload("res://scripts/level/story570/story570.gd")   # story570: these props up close (PC)
 const A35 := preload("res://scripts/audio35.gd")   # audio35: the beats' sounds (`--no-audio35`: as before)
 
 ## the notice boards: [texture, position, yaw (the face looks along +Z turned by yaw)]
@@ -86,9 +85,6 @@ static func _board(L, tex: String, pos: Vector3, yaw: float) -> void:
 	n.position = pos; n.rotation.y = yaw
 	var cs := CollisionShape3D.new(); var sh := BoxShape3D.new(); sh.size = Vector3(1.4, 2.2, 0.3); cs.shape = sh
 	cs.position = Vector3(0, 1.1, -0.05); n.add_child(cs)
-	if S570.ON:
-		S570.board(n); Props.picture(n, tex, Vector2(1.06, 1.49), Vector3(0, 1.36, -0.02))
-		return
 	var post := Props._mat("s30post", Color(0.22, 0.22, 0.24), 0.5, 0.5)
 	var ply := Props._mat("s30ply", Color(0.62, 0.5, 0.34), 0.0, 0.85)
 	var yel := Props._mat("s30yel", Color(0.95, 0.72, 0.12), 0.1, 0.5)
@@ -114,10 +110,8 @@ static func _chatter(L) -> Dictionary:
 		b.rotation.y = atan2(-face.x, -face.z) if i == 0 else atan2(face.x, face.z)
 		bots.append(b)
 	var lunch := Node3D.new(); lunch.name = "S30Lunch"; L.add_child(lunch); lunch.position = CHAT_AT
-	if S570.ON: S570.lunch(lunch)
-	else:
-		Props.box(lunch, Vector3(0.36, 0.24, 0.22), Props._mat("s30tin", Color(0.75, 0.2, 0.15), 0.4, 0.4), Vector3(0, 0.12, 0))
-		Props.box(lunch, Vector3(0.2, 0.04, 0.04), Props._mat("s30post", Color(0.22, 0.22, 0.24), 0.5, 0.5), Vector3(0, 0.27, 0))
+	Props.box(lunch, Vector3(0.36, 0.24, 0.22), Props._mat("s30tin", Color(0.75, 0.2, 0.15), 0.4, 0.4), Vector3(0, 0.12, 0))
+	Props.box(lunch, Vector3(0.2, 0.04, 0.04), Props._mat("s30post", Color(0.22, 0.22, 0.24), 0.5, 0.5), Vector3(0, 0.27, 0))
 	var beep := func(i: int):
 		if is_instance_valid(bots[i]):
 			if not A35.crew_beep(i, bots[i].global_position + Vector3(0, 0.8, 0)):
@@ -176,28 +170,24 @@ static func _outbound(L) -> Dictionary:
 	n.position = pile; n.rotation.y = PILE_YAW
 	var cs := CollisionShape3D.new(); var sh := BoxShape3D.new(); sh.size = Vector3(5.2, 1.6, 2.4); cs.shape = sh
 	cs.position = Vector3(0, 0.8, 0); n.add_child(cs)
-	if S570.ON:
-		S570.pile(n)
-		Props.picture(n, "res://textures/story30/tea_sign.png", Vector2(1.5, 0.75), Vector3(1.4, 0.393, 1.04), Vector3(-0.18, 0, 0))
-	else:
-		var pallet := Props._mat("s30pallet", Color(0.6, 0.46, 0.28), 0.0, 0.9)
-		var wrap := Props._mat("s30wrap", Color(0.85, 0.88, 0.9), 0.0, 0.3)
-		var strap := Props._mat("s30strap", Color(0.9, 0.5, 0.12), 0.0, 0.6)
-		for i in 2:
-			var px := -1.3 + i * 2.6
-			Props.box(n, Vector3(2.4, 0.16, 2.2), pallet, Vector3(px, 0.08, 0))
-			for k in 2: Props.box(n, Vector3(0.06, 1.4, 2.24), strap, Vector3(px - 0.5 + k, 0.86, 0))
-		# left pallet: two benches stacked and strapped, a street clock lying on top
-		var b1 := Props.city_piece("bench"); b1.position = Vector3(-1.3, 0.16, 0.25); n.add_child(b1)
-		var b2 := Props.city_piece("bench"); b2.position = Vector3(-1.3, 0.62, -0.25); b2.rotation.y = PI; n.add_child(b2)
-		var ck := Props.city_piece("clock"); ck.position = Vector3(-0.3, 1.25, 0.0); ck.rotation = Vector3(0, 0, PI / 2); n.add_child(ck)
-		# right pallet: lamp posts in a bundle, the Rusty Kettle's sign leaning on them, a wrapped planter
-		for k in 3:
-			var lp := Props.city_piece("lamp"); lp.position = Vector3(0.0, 0.3 + k * 0.2, -0.5 + k * 0.25); lp.rotation = Vector3(0, 0, -PI / 2)
-			n.add_child(lp)
-		var sg := Props.city_piece("sign"); sg.position = Vector3(1.4, -0.05, 1.12); sg.rotation = Vector3(-0.18, 0, 0); n.add_child(sg)
-		var pl := Props.city_piece("planter"); pl.position = Vector3(1.9, 0.16, -0.45); n.add_child(pl)
-		Props.box(n, Vector3(1.0, 1.2, 1.0), wrap, Vector3(1.9, 0.76, -0.45))
+	var pallet := Props._mat("s30pallet", Color(0.6, 0.46, 0.28), 0.0, 0.9)
+	var wrap := Props._mat("s30wrap", Color(0.85, 0.88, 0.9), 0.0, 0.3)
+	var strap := Props._mat("s30strap", Color(0.9, 0.5, 0.12), 0.0, 0.6)
+	for i in 2:
+		var px := -1.3 + i * 2.6
+		Props.box(n, Vector3(2.4, 0.16, 2.2), pallet, Vector3(px, 0.08, 0))
+		for k in 2: Props.box(n, Vector3(0.06, 1.4, 2.24), strap, Vector3(px - 0.5 + k, 0.86, 0))
+	# left pallet: two benches stacked and strapped, a street clock lying on top
+	var b1 := Props.city_piece("bench"); b1.position = Vector3(-1.3, 0.16, 0.25); n.add_child(b1)
+	var b2 := Props.city_piece("bench"); b2.position = Vector3(-1.3, 0.62, -0.25); b2.rotation.y = PI; n.add_child(b2)
+	var ck := Props.city_piece("clock"); ck.position = Vector3(-0.3, 1.25, 0.0); ck.rotation = Vector3(0, 0, PI / 2); n.add_child(ck)
+	# right pallet: lamp posts in a bundle, the Rusty Kettle's sign leaning on them, a wrapped planter
+	for k in 3:
+		var lp := Props.city_piece("lamp"); lp.position = Vector3(0.0, 0.3 + k * 0.2, -0.5 + k * 0.25); lp.rotation = Vector3(0, 0, -PI / 2)
+		n.add_child(lp)
+	var sg := Props.city_piece("sign"); sg.position = Vector3(1.4, -0.05, 1.12); sg.rotation = Vector3(-0.18, 0, 0); n.add_child(sg)
+	var pl := Props.city_piece("planter"); pl.position = Vector3(1.9, 0.16, -0.45); n.add_child(pl)
+	Props.box(n, Vector3(1.0, 1.2, 1.0), wrap, Vector3(1.9, 0.76, -0.45))
 	# shipping tags
 	Props.picture(n, "res://textures/story30/outbound_tag.png", Vector2(0.8, 0.5), Vector3(-1.3, 0.95, 1.14))
 	Props.picture(n, "res://textures/story30/outbound_tag.png", Vector2(0.8, 0.5), Vector3(1.9, 1.0, 0.07))

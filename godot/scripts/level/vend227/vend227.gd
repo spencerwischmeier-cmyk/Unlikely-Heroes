@@ -137,7 +137,6 @@ func _step(v: Dictionary, dt: float, pp: Vector3, d: float, fight: bool, look_pa
 		return
 	v.work = true
 	v.st_t -= dt
-	if preload("res://scripts/level/life495/life495.gd").vend(self, v, dt): return      # life495: serving the browser at the counter
 	if look_pass and v.st != "wave" and v.st != "call" and v.wave_cd <= 0.0:
 		var who := _passer(at, float(v.yaw_w))
 		if who != Vector3.INF:

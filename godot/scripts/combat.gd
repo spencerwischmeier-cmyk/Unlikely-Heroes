@@ -179,10 +179,10 @@ var bomb_mat: StandardMaterial3D
 var bomb_glow: StandardMaterial3D
 var drone_mat: StandardMaterial3D
 var shot_mat: StandardMaterial3D
-var nut_mesh: Mesh
+var nut_mesh: TorusMesh
 var nut_mat: StandardMaterial3D
 var cell_mat: StandardMaterial3D
-var ammo_mesh: Mesh
+var ammo_mesh: BoxMesh
 var ammo_mat: StandardMaterial3D
 
 func _ready() -> void:
@@ -209,13 +209,11 @@ func _ready() -> void:
 	shot_mat = _glow(Color(1.0, 0.25, 0.15), 8.0)
 	lance_mat = _glow(Color(0.85, 1.0, 1.0), 12.0)
 	bomb_band = TorusMesh.new(); bomb_band.inner_radius = 0.17; bomb_band.outer_radius = 0.23   # one band for every bomb
-	var nm := TorusMesh.new(); nm.inner_radius = 0.07; nm.outer_radius = 0.17; nm.ring_segments = 6; nm.rings = 6
-	nut_mesh = P505.nut() if P505.ON else nm      # pick505: the drops up close (PC)
+	nut_mesh = TorusMesh.new(); nut_mesh.inner_radius = 0.07; nut_mesh.outer_radius = 0.17; nut_mesh.ring_segments = 6; nut_mesh.rings = 6
 	nut_mat = StandardMaterial3D.new(); nut_mat.albedo_color = Color(1.0, 0.76, 0.24); nut_mat.metallic = 1.0; nut_mat.roughness = 0.22
 	nut_mat.emission_enabled = true; nut_mat.emission = Color(0.4, 0.22, 0.0); nut_mat.emission_energy_multiplier = 0.6
 	cell_mat = _glow(Color(0.3, 1.0, 0.55), 3.0)
-	var am := BoxMesh.new(); am.size = Vector3(0.34, 0.22, 0.22)
-	ammo_mesh = P505.ammo() if P505.ON else am
+	ammo_mesh = BoxMesh.new(); ammo_mesh.size = Vector3(0.34, 0.22, 0.22)
 	ammo_mat = _glow(Color(1.0, 0.55, 0.2), 2.5)
 	_load_weapons()
 	if OS.get_cmdline_user_args().has("--all-weapons"):
@@ -1122,13 +1120,11 @@ func drop_nuts(pos: Vector3, n: int) -> void:
 		pickups.append({ node = mi, vel = Vector3(cos(a) * sp, randf_range(6, 9.5), sin(a) * sp), t = 0.0, kind = "nut",
 			spin = Vector3(randf_range(-10, 10), randf_range(-10, 10), 0), pull = 0.55 + float(i) * 0.06 + randf_range(0.0, 0.15)})
 
-const P505 := preload("res://scripts/level/pick505/pick505.gd")
-var _cell_mesh: Mesh
+var _cell_mesh: PrismMesh
 var _ammo_cap: CylinderMesh
 func drop_cell(pos: Vector3) -> void:
-	if _cell_mesh == null: var pm := PrismMesh.new(); pm.size = Vector3(0.35, 0.35, 0.35); _cell_mesh = P505.cell() if P505.ON else pm   # built once, shared
+	if _cell_mesh == null: _cell_mesh = PrismMesh.new(); _cell_mesh.size = Vector3(0.35, 0.35, 0.35)   # built once, shared
 	var mi := MeshInstance3D.new(); mi.mesh = _cell_mesh; mi.material_override = cell_mat
-	if P505.ON: P505.cell_frame(mi)
 	add_child(mi); mi.global_position = pos
 	pickups.append({ node = mi, vel = Vector3(randf_range(-1, 1), 5, randf_range(-1, 1)), t = 0.0, kind = "cell", spin = Vector3(0, 3, 0) })
 
@@ -1138,7 +1134,6 @@ func drop_ammo(pos: Vector3) -> void:
 	var mi := MeshInstance3D.new(); mi.mesh = ammo_mesh; mi.material_override = ammo_mat
 	if _ammo_cap == null: _ammo_cap = CylinderMesh.new(); _ammo_cap.top_radius = 0.08; _ammo_cap.bottom_radius = 0.08; _ammo_cap.height = 0.26
 	var cm := MeshInstance3D.new(); cm.mesh = _ammo_cap; cm.material_override = gold_mat; cm.rotation.z = PI / 2; mi.add_child(cm)
-	if P505.ON: cm.mesh = P505.ammo_caps(); cm.rotation.z = 0.0; cm.material_override = nut_mat
 	add_child(mi); mi.global_position = pos
 	pickups.append({ node = mi, vel = Vector3(randf_range(-1.5, 1.5), 5.5, randf_range(-1.5, 1.5)), t = 0.0, kind = "ammo", spin = Vector3(0, 4, 0) })
 

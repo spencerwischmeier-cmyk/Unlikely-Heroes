@@ -109,6 +109,7 @@ func flush() -> void:
 		if not big: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
 		preload("res://scripts/level/look_trim.gd").tune(mi, big)   # phones: shorter, no fade
+		preload("res://scripts/level/draw506/draw506.gd").add(mi)   # draw506
 	batches.clear()
 
 func _process(dt: float) -> void:
@@ -136,7 +137,6 @@ func flood(pos: Vector3, yaw: float) -> void:
 	m.albedo_color = Color(1.0, 0.6, 0.15); m.emission_enabled = true; m.emission = Color(1.0, 0.55, 0.1)
 	var mi := MeshInstance3D.new(); mi.mesh = s; mi.material_override = m; mi.position = mark("yd_flood_tower", x, "lamp_0")
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.visibility_range_end = 220.0
-	preload("res://scripts/level/lamp531/lamp531.gd").signal_light(mi, 0.16)   # lamp531
 	add_child(mi)
 	beacons.append([m, randf()])
 
@@ -145,10 +145,10 @@ func cone(from: Vector3, dir: Vector3, length: float, radius: float) -> void:
 	if not gantry: return
 	if Device.phone() and not OS.get_cmdline_user_args().has("--no-lite-extra"): return
 	if cone_mat == null:
-		var sh := Shader.new(); sh.code = preload("res://scripts/level/cone555/cone555.gd").code(CONE)   # soft on both sides (PC)
+		var sh := Shader.new(); sh.code = CONE
 		cone_mat = ShaderMaterial.new(); cone_mat.shader = sh
 	var cm := CylinderMesh.new(); cm.top_radius = 0.35; cm.bottom_radius = radius; cm.height = length
-	cm.radial_segments = preload("res://scripts/level/cone555/cone555.gd").segs(14); cm.rings = 1; cm.cap_top = false; cm.cap_bottom = false
+	cm.radial_segments = 14; cm.rings = 1; cm.cap_top = false; cm.cap_bottom = false
 	var mi := MeshInstance3D.new(); mi.mesh = cm; mi.material_override = cone_mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.visibility_range_end = 160.0
 	var d := dir.normalized()
@@ -177,7 +177,6 @@ func goliath(c: Vector3) -> void:
 		m.albedo_color = Color(1.0, 0.2, 0.12); m.emission_enabled = true; m.emission = Color(1.0, 0.15, 0.08)
 		var mi := MeshInstance3D.new(); mi.mesh = s; mi.material_override = m; mi.position = mark("yd_goliath", x, k)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.visibility_range_end = 300.0
-		preload("res://scripts/level/lamp531/lamp531.gd").signal_light(mi, 0.3)   # lamp531
 		add_child(mi); beacons.append([m, 0.5 if k == "lamp_l" else 0.0])
 	var mesh: Mesh = RL.kit(YK + "yd_goliath_load.glb").mesh
 	if mesh:

@@ -1,5 +1,4 @@
 extends Node
-const P505 := preload("res://scripts/level/pick505/pick505.gd")      # pickups up close (PC)
 ## Breakable sprocket crates at every Game.level.crate_spots position. A wrench hit or shots break
 ## them: a burst of splinters, Snd "crate_break", a shower of sprockets and sometimes an ammo canister.
 ## Crates are in the "targets" and "crate" groups (combat skips them for aim assist and homing).
@@ -54,8 +53,6 @@ class Crate extends StaticBody3D:
 		for sz in [-1.0, 1.0]:
 			var mi := MeshInstance3D.new(); mi.mesh = tm; mi.material_override = bm
 			mi.position = Vector3(0, size * 0.5, sz * (size * 0.5 + 0.02)); mi.rotation.x = PI / 2; mi.scale = Vector3(1, 0.25, 1)
-			if P505.ON: mi.mesh = P505.cog(snappedf(size * 0.21, 0.001), 0.03); mi.rotation.x = 0.0; mi.scale = Vector3.ONE
-			preload("res://scripts/level/cele533/cele533.gd").badge(mi, size)   # cele533
 			add_child(mi)
 
 	func center() -> Vector3:

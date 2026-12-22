@@ -129,7 +129,6 @@ func _tick(dt: float) -> void:
 		var s0 := Time.get_ticks_usec()
 		var keep: Array = []
 		for e in pending:
-			if preload("res://scripts/level/press561/press561.gd").ON and preload("res://scripts/level/press561/press561.gd").due(s0): keep.append(e); continue      # press561: the rest next frame
 			if not is_instance_valid(e[0]): continue     # (before the typed assign: a freed one stops the scan)
 			var ap: AnimationPlayer = e[0]
 			if not ap.is_inside_tree() or mods.has(ap.get_instance_id()): continue

@@ -28,7 +28,6 @@ const BELT_LIFT := 0.3
 const HAZARD_LIFT := 0.12
 const DECK_ISLANDS := ["yard_gate", "yard_row"]
 
-const S504 := preload("res://scripts/level/spike504/spike504.gd")   # spike504: the second sweep is spread over frames (--no-spike504)
 var log_on := false
 var swapped := 0
 var decks := 0
@@ -45,8 +44,7 @@ func _ready() -> void:
 	get_tree().create_timer(0.5).timeout.connect(_decks)
 	# the floors are reskinned while the level is entering the tree: look for them a moment later
 	# containers are skinned during the build and by a few late files: sweep after they have all run
-	get_tree().create_timer(1.0).timeout.connect(_containers)
-	get_tree().create_timer(6.0).timeout.connect(_containers.bind(true))
+	for t in [1.0, 6.0]: get_tree().create_timer(t).timeout.connect(_containers)
 
 ## ShaderMaterial for one tinted container material (cached per source material)
 static var _cache := {}
@@ -57,7 +55,7 @@ static func crisp(src: StandardMaterial3D) -> ShaderMaterial:
 	_cache[src] = m
 	return m
 
-func _containers(late := false) -> void:
+func _containers() -> void:
 	if Device.phone(): return
 	for k in DocksDressing._tinted:
 		if not String(k).begins_with("container|"): continue
@@ -65,12 +63,7 @@ func _containers(late := false) -> void:
 		if s is StandardMaterial3D and not _cmap.has(s): _cmap[s] = crisp(s)
 	if _cmap.is_empty(): return
 	var n0 := swapped
-	var all: Array
-	if S504.ON and (late or preload("res://scripts/level/first506/first506.gd").ON):       # spike504: find the skins over a few frames, swap them all in one
-		all = await _hits()
-		if not is_inside_tree(): return
-	else: all = get_parent().find_children("*", "GeometryInstance3D", true, false)
-	for node in all:
+	for node in get_parent().find_children("*", "GeometryInstance3D", true, false):
 		if node is MeshInstance3D:
 			var mi := node as MeshInstance3D
 			if mi.material_override and _cmap.has(mi.material_override):
@@ -86,29 +79,6 @@ func _containers(late := false) -> void:
 			if mmi.material_override and _cmap.has(mmi.material_override):
 				mmi.material_override = _cmap[mmi.material_override]; swapped += 1
 	if log_on: print("[sharp182] containers: %d tints, %d surfaces swapped this sweep (%d total)" % [_cmap.size(), swapped - n0, swapped])
-
-## spike504: the pieces the sweep below would swap
-func _hits() -> Array:
-	var got = await S504.search(self, get_parent(), ["GeometryInstance3D"])
-	if got == null: return []
-	var hits: Array = []
-	var t0 := Time.get_ticks_usec()
-	for node in got[0]:
-		if S504.due(t0):
-			if not await S504.F.frame(self): return []
-			t0 = Time.get_ticks_usec()
-		if is_instance_valid(node) and _hit(node): hits.append(node)
-	if S504.CHECK: S504.same(self, "hits", hits, get_parent().find_children("*", "GeometryInstance3D", true, false).filter(_hit))
-	return hits.filter(func(n): return is_instance_valid(n))
-
-func _hit(node: Node) -> bool:
-	if not (node is MeshInstance3D or node is MultiMeshInstance3D): return false
-	if node.material_override and _cmap.has(node.material_override): return true
-	if node is MeshInstance3D and node.mesh != null:
-		for i in node.get_surface_override_material_count():
-			var m: Material = node.get_surface_override_material(i)
-			if m and _cmap.has(m): return true
-	return false
 
 func _decks() -> void:
 	var L := get_parent()

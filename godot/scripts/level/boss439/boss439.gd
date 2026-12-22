@@ -41,7 +41,6 @@ func _process(_d: float) -> void:
 		ink = MeshInstance3D.new(); ink.name = "Boss439Ink"; ink.mesh = rm; ink.material_override = ink_mat
 		ink.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; ink.top_level = true
 		add_child(ink)
-		preload("res://scripts/level/aim519/aim519.gd").ink(ink, ink_mat, 1.72, 2.48)
 	var a := 0.7
 	var wm := w.material_override as StandardMaterial3D
 	if wm: a = wm.albedo_color.a

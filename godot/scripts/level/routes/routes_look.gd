@@ -79,14 +79,9 @@ static func kit(path: String) -> Dictionary:
 			var st: SurfaceTool = by_mat[m]
 			st.commit(am)
 			am.surface_set_material(am.get_surface_count() - 1, _mat(m))
-		am = preload("res://scripts/level/lamp601/lamp601.gd").shape(full, am)   # lamp601: the viaduct's twin lamps, the floodlight masts (PC)
-		am = preload("res://scripts/level/post602/post602.gd").shape(full, am)   # post602: the poster boards, the freight gantries' steel (PC)
+			preload("res://scripts/level/draw506/draw506.gd").keep(am, st, _mat(m))   # draw506
 		preload("res://scripts/level/front502/front503.gd").kit(full, am, order.map(func(m): return m.resource_name))   # rooms behind the windows (PC)
-		preload("res://scripts/level/barge548/barge548.gd").kit(full, am, order.map(func(m): return m.resource_name))   # the balloon barge's plated hull (PC)
-		preload("res://scripts/level/pad549/pad549.gd").kit(full, am, order.map(func(m): return m.resource_name))   # the landing pads' hoppers, right way up (PC)
-		preload("res://scripts/level/shed556/shed556.gd").kit(full, am, order.map(func(m): return m.resource_name))   # the docks warehouses: boards, sides and a back (PC)
-		am = preload("res://scripts/level/tower593/tower593.gd").dress(full, am)      # tower593: rolled steel (PC); before anything that makes far versions of `am`
-		out.mesh = am
+		out.mesh = preload("res://scripts/level/lod511/lod511.gd").far(am)   # lod511: far versions
 		scn.free()
 	else:
 		push_warning("[routes] missing " + full)
@@ -178,6 +173,7 @@ static func flush() -> void:
 				or path.contains("queue") or path.contains("poster") or path.contains("mk_"):
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(mi)
+		preload("res://scripts/level/draw506/draw506.gd").add(mi)   # draw506
 	batches.clear()
 
 # ------------------------------------------------------------------ build

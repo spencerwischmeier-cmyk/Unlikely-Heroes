@@ -10,7 +10,6 @@ static var ON: bool = not OS.get_cmdline_user_args().has("--no-load246") and not
 static var LOG: bool = OS.get_cmdline_user_args().has("--load246-log")
 const LIST := "user://load246/preload.txt"
 const EXT := ["glb", "gltf", "png", "jpg", "ttf", "otf", "gdshader", "tres", "res", "exr", "hdr"]
-const L506 := preload("res://scripts/level/load506/load506.gd")
 static var _req: PackedStringArray = []
 static var _t0 := 0
 
@@ -21,16 +20,13 @@ static func start() -> void:
 	_t0 = Time.get_ticks_msec()
 	for p in FileAccess.get_file_as_string(LIST).split("\n", false):
 		if not ResourceLoader.exists(p) or ResourceLoader.has_cached(p): continue
-		if L506.takes(p): continue     # load506: models, a few at a time
 		if ResourceLoader.load_threaded_request(p, "", false) == OK: _req.append(p)
-	L506.start()
 	if LOG: print("[load246] %d threaded loads requested in %d ms" % [_req.size(), Time.get_ticks_msec() - _t0])
 
 ## at the title: release the requests (the build holds what it uses) and write this launch's list
 static func at_title() -> void:
 	if OS.get_cmdline_user_args().has("--load246-signs-dump"): signs_dump()
 	if not ON: return
-	L506.release()
 	var waited := 0
 	for p in _req:
 		if ResourceLoader.load_threaded_get_status(p) != ResourceLoader.THREAD_LOAD_LOADED: waited += 1

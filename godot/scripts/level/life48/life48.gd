@@ -15,12 +15,9 @@ extends Node3D
 ## (Device.scale), phone people cast no shadows, far people animate every few frames.
 ## Flags: --no-life48 (all), --no-life48-people, --no-life48-bots, --no-life48-birds, --life48-log (prints what was placed).
 
-const G518 := preload("res://scripts/level/gate518/gate518.gd")
-const B513 := preload("res://scripts/level/bird513/bird513.gd")   # a bird in flight stays in sight however high it climbs (PC)
 const Device := preload("res://scripts/device.gd")
 const S83 := preload("res://scripts/level/snd83/snd83.gd")
 const Life77 := preload("res://scripts/level/life77/life77.gd")   # life77: the people stand in the "ambient_citizens" group
-const C498 := preload("res://scripts/level/crowd498/crowd498.gd")   # crowd498: cheaper while off screen
 const SPECIES := {frog = "res://models/citizens/cit_frog.glb", bird = "res://models/citizens/cit_bird.glb",
 	mole = "res://models/citizens/cit_mole.glb", goat = "res://models/citizens/cit_goat.glb"}
 const BOT := "res://models/gardens/garden_bot.glb"
@@ -187,7 +184,6 @@ func _person(species: String, pos: Vector3, yaw: float, clip: String, kind: Stri
 	var n := _model(SPECIES[species], TINTS[tint], "%s%d" % [species, tint])
 	_add(n, f, yaw); n.scale = Vector3.ONE * rng.randf_range(0.92, 1.05)
 	preload("res://scripts/level/citlook495/citlook495.gd").spot(n, species, f)   # citlook495
-	preload("res://scripts/level/citlook496/citlook496.gd").spot(n, species, f)   # citlook496
 	var ap: AnimationPlayer = n.find_child("AnimationPlayer", true, false)
 	var it := { k = "person", kind = kind, n = n, ap = ap, pos = f, yaw = yaw, base = clip, clip = "", greet = rng.randf() * 6.0, cd = 0.0,
 		off = -1.1 if kind == "peek" else 0.0, ph = items.size() % 3, adt = 0.0, near = true, cur_yaw = yaw, w = null, cheer = "" }
@@ -209,7 +205,6 @@ func _gardener(species: String, r: Rect2, y: float, tint: int) -> void:
 	can.add_child(body)
 	var spout := MeshInstance3D.new(); spout.mesh = _box(Vector3(0.05, 0.05, 0.3)); spout.material_override = _mat("can", Color(0.35, 0.6, 0.55))
 	spout.position = Vector3(0, 0.08, 0.26); spout.rotation.x = 0.4; can.add_child(spout)
-	preload("res://scripts/level/drop536/drop536.gd").watering_can(body, spout)   # drop536
 	var cp := CPUParticles3D.new(); cp.amount = 10; cp.lifetime = 0.7; cp.emitting = false
 	cp.mesh = _drop(); cp.direction = Vector3(0, -0.3, 1); cp.spread = 14.0; cp.initial_velocity_min = 1.0; cp.initial_velocity_max = 1.6
 	cp.gravity = Vector3(0, -7, 0); cp.position = Vector3(0, 0.12, 0.42); cp.local_coords = false
@@ -251,7 +246,7 @@ func _hauler(r: Rect2, y: float, len_: float, tint_i: int) -> void:
 		return
 	var n := _model(BOT, Color(1.0, 0.72, 0.5), "bot_rust")
 	var holder := Node3D.new(); holder.add_child(n); n.scale = Vector3.ONE * 0.9
-	var crate := MeshInstance3D.new(); crate.mesh = preload("res://scripts/level/drop536/drop536.gd").crate(_box(Vector3(0.5, 0.4, 0.5))); crate.material_override = _mat("crate", Color(0.52, 0.4, 0.26))
+	var crate := MeshInstance3D.new(); crate.mesh = _box(Vector3(0.5, 0.4, 0.5)); crate.material_override = _mat("crate", Color(0.52, 0.4, 0.26))
 	holder.add_child(crate)
 	_add(holder, a, 0.0)
 	items.append({ k = "bot", n = holder, body = n, crate = crate, a = a, b = b, u = rng.randf(), dir = 1, pause = 0.0, sp = rng.randf_range(0.9, 1.3),
@@ -324,8 +319,8 @@ func _process(dt: float) -> void:
 	for it in items:
 		var d: float = (it.pos as Vector3).distance_to(pp)
 		var n: Node3D = it.n
-		var far := d > ACT or (absf((it.pos as Vector3).y - pp.y) > 24.0 and not B513.aloft(it))
-		if far or G518.shut(it):     # gate518: not shown before their zone is won
+		var far := d > ACT or absf((it.pos as Vector3).y - pp.y) > 24.0
+		if far:
 			if n.visible: n.visible = false
 			continue
 		if not n.visible and not (it.k == "bird" and it.state == 2): n.visible = true
@@ -345,15 +340,13 @@ func _person_step(it: Dictionary, dt: float, pp: Vector3, d: float, frame: int) 
 	var ap: AnimationPlayer = it.ap
 	if ap:
 		var near := d < NEAR
-		var off := C498.off(it.pos)       # crowd498: off screen their bones move every 6th frame
-		if near != it.near or off != it.get("c498", false):
-			if off != it.get("c498", false) and it.adt > 0.0: ap.advance(it.adt)
-			it.near = near; it.c498 = off
-			ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE if near and not off else AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+		if near != it.near:
+			it.near = near
+			ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE if near else AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 			it.adt = 0.0
-		if off or not near:
+		if not near:
 			it.adt += dt
-			if frame % (6 if off else 3) == it.ph: ap.advance(it.adt); it.adt = 0.0
+			if frame % 3 == it.ph: ap.advance(it.adt); it.adt = 0.0
 	var scared := _near_bot(it.pos, 14.0)
 	var want_off := 0.0
 	var face := it.yaw as float

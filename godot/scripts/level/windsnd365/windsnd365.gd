@@ -99,10 +99,7 @@ func _exit_tree() -> void:
 # ---------------------------------------------------------------- swaying things
 func _scan() -> void:
 	# after the late passes have swapped their materials and wind225 has patched them (it does so at frame 90)
-	# (spike504: 12 s of this level, not of the launch: after a Continue it looked while the level was still being built
-	# and missed things; --no-spike504 = the old way)
-	var from := Engine.get_physics_frames() if preload("res://scripts/level/spike504/spike504.gd").ON else 0
-	while Engine.get_physics_frames() - from < 12 * Engine.physics_ticks_per_second:
+	while Engine.get_physics_frames() < 12 * Engine.physics_ticks_per_second:
 		if not await FL.frame(self, true): return
 	if L == null or not is_instance_valid(L): return
 	var au: Variant = await preload("res://scripts/level/load501/load501.gd").all(L, "AudioStreamPlayer3D", self)

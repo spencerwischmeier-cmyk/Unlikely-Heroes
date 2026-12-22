@@ -104,7 +104,7 @@ func _ready() -> void:
 	Game.boss_health.connect(_on_boss_health)
 	Game.boss_defeated.connect(func(n: String): if n == "CRANE BOT": calm = true)
 	get_tree().node_added.connect(_on_node_added)
-	for t in [0.5, 3.0]: get_tree().create_timer(t).timeout.connect(_route_all.bind(t > 1.0))
+	for t in [0.5, 3.0]: get_tree().create_timer(t).timeout.connect(_route_all)
 	if args.has("--audio-test"): _self_test.call_deferred()
 	for a in args: if a.begins_with("--audio-mix="): _mix_capture.call_deferred(a.substr(12))
 	if preload("res://scripts/systems/mix63_capture.gd").wanted(): _mix63_cap()   # mix63 debug capture
@@ -124,13 +124,7 @@ func _hornet_hum(n: Node) -> void:
 	var p: Node = n.get_node_or_null("SndLoop")
 	if p: p.pitch_scale = randf_range(1.5, 1.75)
 
-func _route_all(later := false) -> void:
-	if later and preload("res://scripts/level/first506/first506.gd").ON:      # first506: the second look a few ms a frame
-		for k in ["AudioStreamPlayer3D", "AudioStreamPlayer"]:
-			var got: Variant = await preload("res://scripts/level/load501/load501.gd").all(get_tree().root, k, self)
-			if got == null: return
-			for n in got: if is_instance_valid(n): _route(n)
-		return
+func _route_all() -> void:
 	for n in get_tree().root.find_children("*", "AudioStreamPlayer3D", true, false): _route(n)
 	for n in get_tree().root.find_children("*", "AudioStreamPlayer", true, false): _route(n)
 
@@ -227,7 +221,6 @@ const GroundPass := preload("res://scripts/level/ground/ground.gd")
 const Amb196 := preload("res://scripts/level/amb196/amb196.gd")
 const Step204 := preload("res://scripts/level/step204/step204.gd")   # step204 (`--no-step204`)
 const Surf221 := preload("res://scripts/level/surf221/surf221.gd")   # surf221 (`--no-surf221`)
-const M518 := preload("res://scripts/level/music518/music518.gd")   # music518 (`--no-music518`)
 const M239 := preload("res://scripts/level/music239/music239.gd")   # music239 handoffs (`--no-music239`)
 var floor_steps := not OS.get_cmdline_user_args().has("--no-floor-steps")
 var ground_mat := {}        # floor material -> footstep set
@@ -454,11 +447,10 @@ func _update_beds(dt: float) -> void:
 		bed_w[a] = move_toward(bed_w[a], w, dt * 0.6)
 		var lin: float = bed_w[a] * (1.0 - quiet)
 		if lin > 0.01:
-			if M518.parked(p): M518.go_on(p); randf()     # music518: goes on from its place (and the same random numbers are drawn)
-			elif not p.playing: p.play(randf() * maxf(p.stream.get_length() - 1.0, 0.0))
+			if not p.playing: p.play(randf() * maxf(p.stream.get_length() - 1.0, 0.0))
 			Snd.set_db(p, AREAS[a].amb_db + linear_to_db(lin) - (5.0 if _area_has_own_bed(a) else 0.0))   # only on a real change (snd.gd)
-		elif p.playing and not M518.parked(p):
-			if not M518.park(p): p.stop()
+		elif p.playing:
+			p.stop()
 
 ## area agents' own ambience loops (audio/sfx/<area>_*): ours sits under them
 const OWN_BEDS := {"gardens": ["gardens_ambience"], "docks": ["docks_harbor_amb"], "terrace": ["terrace_market"],
@@ -633,8 +625,6 @@ func _update_hero() -> void:
 
 # ------------------------------------------------------------------ main loop
 func _process(dt: float) -> void:
-	dt = preload("res://scripts/level/beat505/beat505.gd").step(4, dt)     # beat505: every other frame above ~100 fps
-	if dt < 0.0: return
 	if not _level_ok(): return
 	alert_cd -= dt
 	tick -= dt

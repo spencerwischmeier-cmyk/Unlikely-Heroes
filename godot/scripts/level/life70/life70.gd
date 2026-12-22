@@ -15,7 +15,6 @@ extends "res://scripts/level/life48/life48.gd"
 ## --life70-calm / --life70-panic force the sky traffic state, --life70-shots=<prefix> --life70-cam=... for stills.
 
 const Props := preload("res://scripts/level/life/life_props.gd")
-const F566 := preload("res://scripts/level/fork566/fork566.gd")
 const Extras := preload("res://scripts/level/life70/life70_extras.gd")
 
 static func on70() -> bool: return not OS.get_cmdline_user_args().has("--no-life70")
@@ -32,7 +31,6 @@ func _ready() -> void:
 	log_on = OS.get_cmdline_user_args().has("--life70-log")
 	super()
 	rng.seed = 7070
-	F566.warm()
 
 func _plan() -> void:
 	if _flag("--no-life70-bots"):
@@ -117,7 +115,6 @@ func _haul(r: Rect2, y: float, len_: float, kind: String, tint := Color(1, 1, 1)
 	else:
 		var f := _forklift(); f.scale = Vector3.ONE * 1.1; holder.add_child(f)
 		crate.mesh = _box(Vector3(0.9, 0.8, 0.9)); crate.material_override = _mat("crate70", Color(0.85, 0.62, 0.2))
-		F566.dress(f, crate)
 	holder.add_child(crate)
 	_add(holder, a, 0.0)
 	var it := { k = "bot", n = holder, body = body, crate = crate, a = a, b = b, u = rng.randf(), dir = 1, pause = 0.0, sp = rng.randf_range(0.9, 1.3) if kind == "bot" else rng.randf_range(1.4, 1.9),
@@ -196,7 +193,7 @@ func _bot_step(it: Dictionary, dt: float, pp: Vector3, d: float) -> void:
 		c.visible = it.dir < 0 or it.pause > 0.0
 
 func _process(dt: float) -> void:
-	if preload("res://scripts/level/cont505/cont505.gd").ticks(self) < 150: return   # the level's colliders must be in the physics space before spots are picked
+	if Engine.get_physics_frames() < 150: return   # the level's colliders must be in the physics space before spots are picked
 	super(dt)
 	if not shown: return
 	# workers step out of sight when a bot comes near and come back when it is quiet again (scenery: no bodies)

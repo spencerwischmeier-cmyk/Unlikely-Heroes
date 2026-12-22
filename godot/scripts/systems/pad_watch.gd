@@ -11,7 +11,6 @@ var _center_t := 0.0
 var _center_from := 0.0
 var _center_pitch := 0.0
 const P495 := preload("res://scripts/level/pad495/pad495.gd")
-const P498 := preload("res://scripts/level/pad498/pad498.gd")
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -29,7 +28,6 @@ func _ready() -> void:
 	if OS.get_cmdline_user_args().has("--pad-test"): get_tree().create_timer(1.0, true).timeout.connect(_pad_test)
 
 func _input(e: InputEvent) -> void:
-	if P498.ON: P498.feed(e); return   # pad498: one answer to what is in hand
 	if e is InputEventJoypadButton or (e is InputEventJoypadMotion and absf((e as InputEventJoypadMotion).axis_value) > 0.3):
 		Pad.using = true; Pad.last_device = e.device
 	elif e is InputEventKey or e is InputEventMouseButton or (e is InputEventMouseMotion and (e as InputEventMouseMotion).relative.length() > 4.0):
@@ -64,7 +62,6 @@ func _on_joy(device: int, connected: bool) -> void:
 	# the pad in use went away mid-play: stop the game until it's back (or the keyboard takes over)
 	var menus := get_parent().get_node_or_null("Menus")
 	if Pad.using and menus and menus.has_method("_can_pause") and menus._can_pause(): menus.open_pause()
-	if P498.ON: P498.unplugged()
 	Pad.using = false
 
 static func _short(n: String) -> String:

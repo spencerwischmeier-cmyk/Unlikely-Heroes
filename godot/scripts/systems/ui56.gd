@@ -12,7 +12,6 @@ extends Node
 ## after a moment, `--ui56-ko-hold` freezes it at full strength (for stills).
 
 const HD := preload("res://scripts/ui/hud_draw.gd")
-const T570 := preload("res://scripts/level/title570/title570.gd")       # softer light shafts, a shade that does not band
 const GOLD := Color(1.0, 0.82, 0.3)
 const CYAN := Color(0.45, 0.95, 1.0)
 static var on: bool = not OS.get_cmdline_user_args().has("--no-ui56")
@@ -113,7 +112,6 @@ func _title_in() -> void:
 	vig_tex = _radial(Color(0, 0.02, 0.06, 0.0), Color(0, 0.02, 0.06, 0.62), 0.72)
 	var v := TextureRect.new(); v.texture = vig_tex; v.set_anchors_preset(Control.PRESET_FULL_RECT)
 	v.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; v.stretch_mode = TextureRect.STRETCH_SCALE; v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	if T570.on(): T570.shade(v, Color(0, 0.02, 0.06, 0.62), 0.72)
 	root.add_child(v); root.move_child(v, 0)
 	fx = Control.new(); fx.set_anchors_preset(Control.PRESET_FULL_RECT); fx.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	fx.draw.connect(_draw_title); root.add_child(fx); root.move_child(fx, 1)
@@ -196,7 +194,6 @@ func _draw_title() -> void:
 		var x := sz.x * (0.55 + 0.13 * i) + sin(t * 0.15 + i * 1.7) * 60.0
 		var w := 80.0 + 34.0 * i
 		var al := (0.035 + 0.02 * sin(t * 0.4 + i * 2.1)) * clampf(t / 2.0, 0.0, 1.0)
-		if T570.on(): T570.shaft(fx, x, w, sz.y, sz.y * 0.55, Color(1, 0.95, 0.8, al)); continue
 		fx.draw_colored_polygon(PackedVector2Array([Vector2(x, -10), Vector2(x + w, -10), Vector2(x + w - sz.y * 0.55, sz.y), Vector2(x - sz.y * 0.55, sz.y)]), Color(1, 0.95, 0.8, al))
 	# warm glow behind the logo
 	var pulse := 0.16 + 0.05 * sin(t * 1.6)

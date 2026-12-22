@@ -84,7 +84,6 @@ func _busy() -> bool:
 	var d: Node = Snd.director if Snd.director != null and is_instance_valid(Snd.director) else null
 	if d and d.get("combat") == true: return true
 	if preload("res://scripts/level/story495/story495.gd").zone_close(): return true   # story495: the next area's own lines would cut the reply
-	if preload("res://scripts/level/jobs496/jobs496.gd").hush(): return true     # jobs496: not over a side job
 	return _now() < quiet_until
 
 func _done(sp: String) -> bool:

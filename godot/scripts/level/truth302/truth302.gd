@@ -147,7 +147,6 @@ static func note_line(id: String) -> void:
 
 # ---------------------------------------------------------------- keys as bound
 const PCS := preload("res://scripts/pc_settings.gd")
-const P497 := preload("res://scripts/level/pad497/pad497.gd")
 ## [text, action, default key word, replacement ("%s" = the key now)]
 const KB := [
 	["(WASD to run, Space to jump)", "", "", ""],      # handled by hud_words()
@@ -171,7 +170,6 @@ static func _moves_changed() -> bool:
 ## the words of a keyboard hint (HUD objective, hint cards, hint signs' wording) with the keys as bound
 static func kb(text: String) -> String:
 	if off or PCS.keys.is_empty(): return text
-	text = P497.kb(text)
 	if text == "F": return key("melee", text)
 	if text == "Shift": return key("dash", text)
 	if text == "Click": return "Press %s" % key("fire", "Click") if PCS.keys.has("fire") else text

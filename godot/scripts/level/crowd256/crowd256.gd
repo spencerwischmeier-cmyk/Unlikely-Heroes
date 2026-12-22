@@ -28,7 +28,6 @@ extends Node
 ## changes; the grid is only read (4 lookups), nothing is raycast, nothing is allocated per frame, no lights, no instance uniforms.
 
 const Device := preload("res://scripts/device.gd")
-const CL496 := preload("res://scripts/level/citlook496/citlook496.gd")   # citlook496: strides per person, standing
 
 static func a(f: String) -> bool: return OS.get_cmdline_user_args().has(f)
 static func on() -> bool: return not a("--no-crowd256")
@@ -89,8 +88,7 @@ func _process(dt: float) -> void:
 		if not p.near or not p.active or not n.visible:
 			if p.has("c256"): _release(p)
 			continue
-		var pdt: float = preload("res://scripts/level/crowd506/crowd506.gd").after(p, dt)     # crowd506
-		if pdt >= 0.0: _step(p, n, pdt)
+		_step(p, n, dt)
 
 func _rec(p: Dictionary, n: Node3D) -> Dictionary:
 	if p.has("c256"): return p.c256
@@ -119,7 +117,7 @@ func _step(p: Dictionary, n: Node3D, dt: float) -> void:
 	if r.fresh or raw > 14.0:
 		r.v = 0.0; r.fresh = false; r.plast = p.pos
 	else:
-		r.v = lerpf(r.v, raw, 1.0 - exp((-45.0 if p.has("g496") else -14.0) * dt))   # citlook496: the feet keep up when they speed up or slow down
+		r.v = lerpf(r.v, raw, 1.0 - exp(-14.0 * dt))
 	var v: float = r.v
 	# ---- TURN: cut this frame's step by how far the body is turned off the way it goes (walkers only)
 	if on_turn and p.state == "walk" and p.pi < p.path.size():
@@ -148,11 +146,7 @@ func _step(p: Dictionary, n: Node3D, dt: float) -> void:
 	r.hold = maxf(r.hold - dt, 0.0)
 	if r.mode != "" and cur != r.mc:
 		r.mode = ""                                  # the crowd (or someone) started another clip: theirs now
-	if p.has("g496") and r.mode == "":               # citlook496: own stride per person, stands instead of stepping on the spot
-		if walk_state and on_stride:
-			var wc := CL496.step(p, v, dt)
-			if wc != "": _match(ap, wc, CL496.strides(p, strides), v, sc)
-	elif r.mode == "":
+	if r.mode == "":
 		if walk_state and on_stride and (cn == "run" or cn == "run2" or cn == "sneak" or cn == "carry"):
 			if v < V_STAND:
 				r.still_t += dt
@@ -190,7 +184,7 @@ func _step(p: Dictionary, n: Node3D, dt: float) -> void:
 			ap.speed_scale = 1.0
 		else: _match(ap, "run2", strides, v, sc)
 	# ---- GROUND
-	if on_ground and not p.off:        # crowd498: not while off screen
+	if on_ground:
 		_ground(p, n, r, ap, sp, dt)
 
 ## nobody else within 0.9 m (the crowd's 0.75 m separation grid, already filled this frame)
@@ -216,7 +210,7 @@ func _ground(p: Dictionary, n: Node3D, r: Dictionary, ap: AnimationPlayer, sp: S
 	if m == null or not is_instance_valid(m): return
 	var clip := String(ap.current_animation)
 	var tgt := 0.0
-	var offs: Dictionary = CL496.offsets(p, OFFSET.get(sp, {}))
+	var offs: Dictionary = OFFSET.get(sp, {})
 	if offs.has(clip): tgt = float(offs[clip])
 	# the floor under them from the walk grid, between cell centres (their own height lags it by the ease and snaps at cell edges)
 	if p.state == "walk" or p.state == "react" or p.state == "queue" or p.state == "cower":

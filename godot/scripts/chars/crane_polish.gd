@@ -338,7 +338,6 @@ func _build_bands() -> void:
 		mi.global_position = Vector3(x0 + (i + 0.5) * band_w, boss.floor_y + 0.1, a.get_center().y)
 		mi.visible = false
 		bands.append(mi)
-	preload("res://scripts/level/deck518/deck518.gd").dress(self)     # deck518: arcs over the live plates
 
 ## During the Overtime roar the plates flicker faintly in turn, so the player sees the deck before it goes live.
 func _bands_tease(u: float) -> void:

@@ -41,7 +41,6 @@ extends RefCounted
 ## Named x_ so it runs after x_geo23.gd (which it builds on) and before the y_ look passes.
 ## `--no-geo26` leaves all of it out.
 
-const G553 := preload("res://scripts/level/guard553/guard553.gd")
 const MastBuild := preload("res://scripts/level/mast/mast_build.gd")
 const S := preload("res://scripts/level/layout/spread.gd")
 const Geo23 := preload("res://scripts/level/areas/x_geo23.gd")
@@ -89,11 +88,10 @@ static func fence_top(L, root: Node3D, a: Vector3, b: Vector3, h: float, post_a:
 	var ub: BoxMesh = MastBuild.unit_box()
 	for e in [[h - 0.05, 0.1, L.mat_white], [h - 0.17, 0.04, L.glow_cyan]]:
 		var mi := MeshInstance3D.new(); mi.mesh = ub; mi.material_override = e[2]
-		root.add_child(mi); mi.transform = Transform3D(bs.scaled_local(Vector3(e[1], e[1], len)), mid + Vector3(0, e[0], 0)); G553.sloped(mi, e[1] < 0.09, false)
+		root.add_child(mi); mi.transform = Transform3D(bs.scaled_local(Vector3(e[1], e[1], len)), mid + Vector3(0, e[0], 0))
 	if _post == null:
 		_post = CylinderMesh.new(); _post.top_radius = 0.05; _post.bottom_radius = 0.05; _post.height = 1.0
 		_post.radial_segments = 8; _post.rings = 1
-		if G553.ON: _post.radial_segments = 14; _post.top_radius = 0.036; _post.bottom_radius = 0.036
 	var n := maxi(1, roundi(len / 2.4))
 	var ph := h - 1.0
 	for i in n + 1:

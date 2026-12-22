@@ -14,7 +14,6 @@ signal closed
 const Tune := preload("res://scripts/systems/tuneup.gd")
 const U495 := preload("res://scripts/level/ui495/ui495.gd")   # ui495: PC spacing / alignment fixes (--no-ui495)
 const HD := preload("res://scripts/ui/hud_draw.gd")
-const P496 := preload("res://scripts/level/pad496/pad496.gd")
 const HintDev := preload("res://scripts/level/hint_devices.gd")
 const DW := 1600.0
 const DH := 900.0
@@ -102,28 +101,28 @@ func _process(dt: float) -> void:
 	queue_redraw()
 
 func _keys() -> void:
-	if P496.back(Input.is_action_just_pressed("pause") or Input.is_action_just_pressed("dash") or Input.is_action_just_pressed("interact")):
+	if Input.is_action_just_pressed("pause") or Input.is_action_just_pressed("dash") or Input.is_action_just_pressed("interact"):
 		_close(); return
 	var moved := false
-	if P496.nav("move_forward", "ui_up", P495.nav("move_forward", "ui_up")):
+	if P495.nav("move_forward", "ui_up"):
 		if row == 0: row = 1; col = 1 if Tune.path_of(weapon) == 0 else Tune.path_of(weapon) - 1
 		elif row < 4: row += 1
 		moved = true
-	elif P496.nav("move_back", "ui_down", P495.nav("move_back", "ui_down")):
+	elif P495.nav("move_back", "ui_down"):
 		if row == 4: row = 3
 		elif row == 1: row = 0
 		elif row > 0: row -= 1
 		moved = true
-	elif P496.nav("move_left", "ui_left", P495.nav("move_left", "ui_left")) or P496.nav("move_right", "ui_right", P495.nav("move_right", "ui_right")):
-		var step := -1 if P496.nav("move_left", "ui_left", P495.nav("move_left", "ui_left")) else 1
+	elif P495.nav("move_left", "ui_left") or P495.nav("move_right", "ui_right"):
+		var step := -1 if P495.nav("move_left", "ui_left") else 1
 		if row == 4: _switch_weapon(step)
 		elif row > 0: col = clampi(col + step, 0, 2)
 		moved = true
 	if moved: Snd.play("ui_move", -8); info = ""; retool_armed = 0.0
-	if P496.buy(Input.is_action_just_pressed("fire") or Input.is_action_just_pressed("jump")):
+	if Input.is_action_just_pressed("fire") or Input.is_action_just_pressed("jump"):
 		if row == 4: row = 3
 		else: _press(sel_id())
-	if P496.tool(Input.is_action_just_pressed("melee")): _retool_press()
+	if Input.is_action_just_pressed("melee"): _retool_press()
 
 func _switch_weapon(step: int) -> void:
 	var owned := _owned_weapons()
@@ -212,8 +211,7 @@ func _refund() -> int:
 
 func _key(action: String) -> String:
 	var dev := HintDev.device()
-	if dev == "pad": return HintDev.pick({ pad = "{%s}" % P496.key(action) }, dev)
-	if dev == "kb" and P496.P497.bench_key(action) != "": return P496.P497.bench_key(action)   # pad497: the key as bound
+	if dev == "pad": return HintDev.pick({ pad = "{%s}" % action }, dev)
 	return { "melee": "F" if dev == "kb" else "MELEE", "fire": "CLICK" if dev == "kb" else "FIRE" }.get(action, action.to_upper())
 
 func _wname() -> String:
@@ -572,7 +570,7 @@ func _right() -> void:
 		dy += 60
 	# info line (last action)
 	if info != "":
-		if not P496.draw(self, body, Vector2(x, dy + 4), info, 15, Color(1, 0.6, 0.5) if info_bad else Color(0.75, 0.95, 0.8), 0, INK, dw, 3): draw_multiline_string(body, Vector2(x, dy + 4), info, HORIZONTAL_ALIGNMENT_LEFT, dw, 15, 3, Color(1, 0.6, 0.5) if info_bad else Color(0.75, 0.95, 0.8))
+		draw_multiline_string(body, Vector2(x, dy + 4), info, HORIZONTAL_ALIGNMENT_LEFT, dw, 15, 3, Color(1, 0.6, 0.5) if info_bad else Color(0.75, 0.95, 0.8))
 	# buy / toggle button
 	var br := Rect2(x, r.end.y - 154, r.size.x - 40, 62)
 	var can := why == ""
@@ -603,7 +601,7 @@ func _footer() -> void:
 	draw_line(Vector2(x, 852), Vector2(x, 888), Color(0.2, 0.25, 0.4), 3.0)
 	x += 36
 	var dev := HintDev.device()
-	var hints: Array = [["%s · buy" % _key("fire"), ""], ["%s · re-tool" % _key("melee"), ""], [HintDev.pick({ kb = "ESC · back", pad = "{%s} · back" % P496.key("dash"), touch = "BACK" }, dev), "back"]]
+	var hints: Array = [["%s · buy" % _key("fire"), ""], ["%s · re-tool" % _key("melee"), ""], [HintDev.pick({ kb = "ESC · back", pad = "{dash} · back", touch = "BACK" }, dev), "back"]]
 	for h in hints:
 		var w := HD.text(self, body, Vector2(x, y), h[0], 15, Color(0.85, 0.9, 1.0), 0, 3)
 		if h[1] == "back": _hits.append([Rect2(x - 10, 846, w + 20, 46), "back", ""])

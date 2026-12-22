@@ -359,7 +359,6 @@ static func go(c: Node, p: Dictionary) -> Vector2i:
 	if not ON or inst == null or not inst.ready_: return Vector2i(-1, -1)
 	if not (c.calm or p.get("lib", false)) or p.role == "evac" or p.get("keeper", false) or p.get("tipper", false): return Vector2i(-1, -1)
 	if p.flee_from != Vector3.ZERO or p.get("creep", false): return Vector2i(-1, -1)
-	if p.has("l495c"): return Vector2i(-1, -1)      # life495: carrying a crate (life495_cargo.gd)
 	return inst._pick(p)
 
 func _pick(p: Dictionary) -> Vector2i:

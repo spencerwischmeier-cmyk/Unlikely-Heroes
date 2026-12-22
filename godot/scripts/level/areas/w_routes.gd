@@ -12,7 +12,6 @@ extends RefCounted
 ##   Skyline Cableway         Roof Gardens promenade -> two hooks -> cable car station -> cable grind -> mast
 ##   Balloon Line             Pier C -> two hooks -> the balloon barge -> tether grind -> mast landing
 
-const W557 := preload("res://scripts/level/works557/works557.gd")
 const M := preload("res://scripts/mats.gd")
 const Chaos := preload("res://scripts/level/layout/chaos.gd")
 const JK := preload("res://scripts/level/junkyard/junk_kit.gd")
@@ -285,23 +284,19 @@ static func _sorting_works(L, rng: RandomNumberGenerator) -> void:
 	_sign(L, "SORTING WORKS. KEEP HANDS OUT OF THE CRUSHER", Vector3(-20, 0, 98.5), -PI / 2)
 	# the sorting line: a long belt west to east, scrap riding on it, into the crusher
 	var belt_y := 1.1
-	var had557: int = L.get_child_count()
 	L.box(Vector3(-36, belt_y - 0.15, 91), Vector3(22, 0.3, 2.4), M.rubber(), true)
 	for x in range(-46, -25, 3):
 		for s in [-1, 1]: L.box(Vector3(x, belt_y / 2 - 0.15, 91 + s * 1.0), Vector3(0.25, belt_y - 0.3, 0.25), L.mat_dark, false)
 	for s in [-1, 1]: L.box(Vector3(-36, belt_y + 0.1, 91 + s * 1.25), Vector3(22, 0.35, 0.12), yellow, false)
-	W557.belt(L, had557)
 	for i in 16:
 		var p := Vector3(rng.randf_range(-46, -27), belt_y + 0.1, 91 + rng.randf_range(-0.7, 0.7))
 		B.add(["plate", "drum", "gear", "block"][i % 4], "scrap", JK.xform(p, Vector3(rng.randf_range(-0.3, 0.3), rng.randf() * TAU, 0), Vector3.ONE * rng.randf_range(0.5, 0.9)), JK.PALETTE[i % JK.PALETTE.size()])
 	# the crusher: a press frame over the belt's east end, its ram stuck half down, sparking
 	var cx := -23.5
-	had557 = L.get_child_count()
 	for s in [-1, 1]: L.box(Vector3(cx, 3.0, 91 + s * 1.8), Vector3(1.0, 6.0, 0.8), yellow, true)
 	L.box(Vector3(cx, 6.2, 91), Vector3(1.6, 0.8, 4.4), yellow)
 	L.box(Vector3(cx, 3.2, 91), Vector3(2.0, 1.6, 2.6), L.mat_dark)
 	L.box(Vector3(cx, 2.35, 91), Vector3(2.1, 0.1, 2.7), M.hazard(), false)
-	W557.crusher(L, had557)
 	YK.sparks(L, Vector3(cx, 2.3, 92.4), Color(1, 0.7, 0.25), 18, 4.0).emitting = true
 	C.broken_sign("SHIFT CANCELLED", Vector3(cx, 7.1, 91), PI / 2, Color(1, 0.6, 0.25), -0.18, 0.01)
 	# bales of crushed scrap: climbable stacks up to the sorting gantry
@@ -322,9 +317,7 @@ static func _sorting_works(L, rng: RandomNumberGenerator) -> void:
 	# the sorting gantry along the north wall (3.6): bale steps up, a sprocket stash at the far end
 	L.box(Vector3(-36, 3.4, 88.35), Vector3(22, 0.4, 4.5), M.deck(Color(0.75, 0.75, 0.78)))
 	L.islands["junk_works_gantry"] = Rect2(-47, 86.1, 22, 4.5); L.heights["junk_works_gantry"] = 3.6
-	had557 = L.get_child_count()
 	for x in range(-46, -25, 5): L.cyl(Vector3(x, 1.7, 87.4), 0.12, 0.14, 3.4, yellow, 8)
-	W557.J556.poles(L, had557)
 	L.railing(-47, 90.55, -45.0, 90.55, 3.6); L.railing(-42.2, 90.55, -25, 90.55, 3.6)
 	var life: Node = L.find_child("JunkLife", true, false)
 	# a magnet crane over the bale yard, still swinging a car it grabbed when the bots went haywire
@@ -367,13 +360,11 @@ static func _lantern_bridge(L, rng: RandomNumberGenerator) -> void:
 		L.box(Vector3(x, 5.65, 33), Vector3(1.0, 0.2, 9.4), L.mat_dark, false)
 	var lan := [M.glow(Color(1.0, 0.55, 0.25), 2.5), M.glow(Color(1.0, 0.8, 0.35), 2.5)]
 	for z in [29.6, 36.4]:
-		var balls: Array = []
 		for k in 15:
 			var x := -49.0 + k * 18.0 / 14.0
 			var sag := sin(k / 14.0 * PI) * 1.2
 			var s := SphereMesh.new(); s.radius = 0.22; s.height = 0.5
-			var mi := MeshInstance3D.new(); mi.mesh = s; mi.material_override = lan[k % 2]; mi.position = Vector3(x, 5.0 - sag, z); L.add_child(mi); balls.append(mi)
-		preload("res://scripts/level/string539/string539.gd").paper(L, balls, L.mat_dark)
+			var mi := MeshInstance3D.new(); mi.mesh = s; mi.material_override = lan[k % 2]; mi.position = Vector3(x, 5.0 - sag, z); L.add_child(mi)
 	for x in [-31.0, -49.0]:
 		var l := OmniLight3D.new(); l.light_color = Color(1, 0.65, 0.35); l.light_energy = 1.6; l.omni_range = 9.0; l.position = Vector3(x, 4.2, 33); L.add_child(l)
 	# chaos: a stall that was being wheeled to market, flattened; a sky car into the south rail; bags, a cart
@@ -442,9 +433,9 @@ static func _approach(L, rng: RandomNumberGenerator) -> void:
 	YK.bx(L, Vector3(-11.45, 1.7, -13), Vector3(0.06, 1.0, 2.2), "glass")
 	YK.poster(L, Vector3(-11.4, 0, -10.8), PI / 2, "CHECKPOINT 7", "res://textures/yard/poster_fist.png", Vector2(2.2, 1.6), "SHOW YOUR BADGE")
 	for z in [-8.5, -17.5]:
-		var post := YK.bx(L, Vector3(-10.6, 0.6, z), Vector3(0.5, 1.2, 0.5), "dark", true)
+		YK.bx(L, Vector3(-10.6, 0.6, z), Vector3(0.5, 1.2, 0.5), "dark", true)
 		var arm := YK.node(L, Vector3(-10.6, 1.1, z))
-		W557.gate(post, YK.bx(arm, Vector3(3.2, 0, 0), Vector3(6.4, 0.18, 0.18), "hazard"))
+		YK.bx(arm, Vector3(3.2, 0, 0), Vector3(6.4, 0.18, 0.18), "hazard")
 		if z < -10: arm.rotation.z = 1.25            # snapped up
 		else: arm.rotation = Vector3(0, -0.35, -0.12)  # knocked aside
 	YK.work_light(L, Vector3(3.5, 0, -7), -PI * 0.8)
@@ -483,7 +474,8 @@ static func _approach(L, rng: RandomNumberGenerator) -> void:
 		YK.lattice(L, Vector3(-6 + s * 5.6, 0, -78), 1.6, 12.0, "yellow", true)
 	YK.girder(L, Vector3(-11.6, 12, -78), Vector3(-0.4, 12, -78), 1.0, "yellow")
 	var leaf := YK.node(L, Vector3(6.0, 0, -88))
-	W557.leaf(YK.bx(leaf, Vector3(0, 4.0, 0), Vector3(0.6, 8.0, 7.0), "steel"), YK.bx(leaf, Vector3(-0.32, 4.0, 0), Vector3(0.05, 7.6, 6.6), "hazard"))
+	YK.bx(leaf, Vector3(0, 4.0, 0), Vector3(0.6, 8.0, 7.0), "steel")
+	YK.bx(leaf, Vector3(-0.32, 4.0, 0), Vector3(0.05, 7.6, 6.6), "hazard")
 	leaf.rotation.z = -0.35
 	C.prop("rubble", Vector3(-4.2, 0, -88), 0.6, 0.8)
 	C.prop("cone", Vector3(-8.4, 0, -83), 0.0); C.prop("sandbags", Vector3(-8.3, 0, -93), PI / 2, 1.0, Vector2.ZERO, true)
@@ -548,7 +540,7 @@ static func _balloon_line(L, rng: RandomNumberGenerator) -> void:
 	# the tether the barge was moored by: grind it down to the mast landing
 	var tether := [Vector3(54.6, 3.45, -34.5), Vector3(49, 2.9, -38.5), Vector3(44, 3.05, -42.5), Vector3(39.5, 3.6, -46.0), Vector3(36.4, 3.85, -48.2)]
 	L.set_meta("rail_balloon", _rail(L, tether, false, false))
-	W557.mooring(L.box(Vector3(54.6, 3.4, -34.5), Vector3(0.6, 0.8, 0.6), L.mat_brass, false))
+	L.box(Vector3(54.6, 3.4, -34.5), Vector3(0.6, 0.8, 0.6), L.mat_brass, false)
 	C.luggage(Vector3(59, 3.0, -36), 2.0, 6, rng)
 	C.prop("sandbags", Vector3(56, 3.0, -30), 0.0)
 	C.prop("kit/crate_large", Vector3(60.5, 3.0, -38.5), 0.3)

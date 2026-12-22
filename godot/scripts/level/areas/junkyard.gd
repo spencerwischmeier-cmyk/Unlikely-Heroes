@@ -13,7 +13,6 @@ extends RefCounted
 ## Cutscene anchors kept: porch chair (-2.5, 0.4, 93.5), workbench gear (3.6, 1.45, 94), Dodger's crash spot
 ## (-12.5, 2.4, 74.5). The intro's high shot from (1..3, 5.5..6.5, 98.5..99.5) stays clear of the shack roof.
 
-const J556 := preload("res://scripts/level/junk556/junk556.gd")
 const M := preload("res://scripts/mats.gd")
 const JK := preload("res://scripts/level/junkyard/junk_kit.gd")
 const P32 := preload("res://scripts/polish32.gd")
@@ -165,7 +164,7 @@ static func _home(L, B, rng: RandomNumberGenerator, life) -> void:
 	var radio: MeshInstance3D = L.box(Vector3(8.0, 1.2, 97.8), Vector3(0.6, 0.38, 0.26), JK.paint(JK.TEAL), false)
 	radio.rotation.y = 0.2
 	L.box(Vector3(0.12, 0.0, -0.14), Vector3(0.22, 0.16, 0.02), JK.mat("window"), false, radio)
-	J556.radio(radio, L.cyl(Vector3(7.85, 1.62, 97.8), 0.01, 0.01, 0.5, JK.mat("chain"), 4))
+	L.cyl(Vector3(7.85, 1.62, 97.8), 0.01, 0.01, 0.5, JK.mat("chain"), 4)
 	life.ambient("junkyard_radio", Vector3(8.0, 1.2, 97.8), -12.0, 2.5, 22.0)
 	# wind chimes on a crooked pole by the shack corner
 	_chimes(L, B, life, Vector3(-7.4, 0, 97.4), 3.0)
@@ -187,10 +186,8 @@ static func _home(L, B, rng: RandomNumberGenerator, life) -> void:
 	L.cyl(Vector3(-9.6, 0.25, 106.3), 0.2, 0.24, 0.5, JK.paint(JK.TEAL), 12)
 	_scarecrow(L, B, life, Vector3(-16.0, 0, 106.3))
 	L.hint_sign("BOLT GARDEN. DO NOT WATER.", Vector3(-9.0, 0, 110.4), PI * 0.9)
-	var had556: int = L.get_child_count()
 	# clothesline: Vesk's spare overalls and rags, swaying
 	for p in [Vector3(-7.2, 0, 102.6), Vector3(-7.2, 0, 110.6)]: L.cyl(p + Vector3(0, 1.3, 0), 0.06, 0.08, 2.6, JK.mat("wood"), 8)
-	J556.poles(L, had556)
 	JK.rope(L, Vector3(-7.2, 2.5, 102.6), Vector3(-7.2, 2.5, 110.6), 0.3, 0.012)
 	var cloths := [Color(0.85, 0.45, 0.18), Color(0.3, 0.36, 0.45), Color(0.9, 0.85, 0.7), Color(0.75, 0.25, 0.2), Color(0.25, 0.55, 0.55)]
 	for i in 5:
@@ -203,7 +200,6 @@ static func _home(L, B, rng: RandomNumberGenerator, life) -> void:
 		life.swing(hang, Vector3(0.0, 0.0, 0.22), 1.3 + i * 0.17, i * 1.3)
 	# the old oil tank: steps up the side, a stash on top
 	var tank_c := Vector3(11.6, 0, 107.2)
-	had556 = L.get_child_count()
 	L.cyl(tank_c + Vector3(0, 1.8, 0), 2.1, 2.1, 3.6, JK.mat("rust_obj"), 20, true)
 	for y in [0.5, 1.8, 3.1]: L.cyl(tank_c + Vector3(0, y, 0), 2.16, 2.16, 0.14, JK.mat("dark"), 20)
 	L.cyl(tank_c + Vector3(0, 3.62, 0), 2.0, 2.1, 0.08, JK.mat("dark"), 20)
@@ -211,7 +207,6 @@ static func _home(L, B, rng: RandomNumberGenerator, life) -> void:
 	for i in 10:  # ladder rungs on the west side (decor; the crates are the real way up)
 		L.box(tank_c + Vector3(-2.2, 0.35 + i * 0.33, 0), Vector3(0.06, 0.05, 0.7), JK.mat("dark"), false)
 	for s in [-0.35, 0.35]: L.box(tank_c + Vector3(-2.22, 1.7, s), Vector3(0.06, 3.4, 0.06), JK.mat("dark"), false)
-	J556.tank(L, had556)
 	L.block(15.3, 103.6, 2.0, 2.0, 1.2, 0, JK.mat("rust"), false)
 	L.block(15.5, 106.6, 2.0, 2.6, 2.4, 0, JK.mat("rust"), false)
 	L.prop("crate_small", Vector3(16.0, 1.2, 103.0), 0.3, 0.6, false)
@@ -233,7 +228,6 @@ static func _home(L, B, rng: RandomNumberGenerator, life) -> void:
 	life.creaks.append(tank_c + Vector3(0, 2, 0))
 	# lawn ornament: a welded scrap statue of Dodger, roughly
 	var st := Vector3(12.6, 0, 101.0)
-	had556 = L.get_child_count()
 	L.box(st + Vector3(0, 0.35, 0), Vector3(1.4, 0.7, 1.4), JK.mat("rust"))
 	var body := MeshInstance3D.new(); body.mesh = JK.mesh("ball"); body.material_override = JK.paint(JK.CREAM)
 	body.position = st + Vector3(0, 1.55, 0); body.scale = Vector3.ONE * 1.5; L.add_child(body)
@@ -247,7 +241,6 @@ static func _home(L, B, rng: RandomNumberGenerator, life) -> void:
 		L.box(Vector3.ZERO, Vector3(0.9, 0.03, 0.12), JK.paint(JK.TEAL), false, rot)
 		L.box(Vector3.ZERO, Vector3(0.12, 0.03, 0.9), JK.paint(JK.TEAL), false, rot)
 		life.spin(rot, Vector3.UP, 0.7 * sd)
-	J556.statue(L, had556)
 	JK.sign(L, "DODGER (APPROX.)", st + Vector3(0, 0, -0.95), PI, 1.3, 0.3, 0.25, Color(1, 0.9, 0.6), Color(0.35, 0.22, 0.12), 0.3)
 	# steam vents poking out of the yard floor
 	for v in [Vector3(-14.2, 0, 99.5), Vector3(16.4, 0, 100.4)]:
@@ -282,7 +275,6 @@ static func _scarecrow(L, B, life, pos: Vector3) -> void:
 	for s in [-1, 1]:
 		var g := MeshInstance3D.new(); var gm := BoxMesh.new(); gm.size = Vector3(0.18, 0.28, 0.12); g.mesh = gm
 		g.material_override = JK.mat("dark"); g.position = Vector3(s * 0.85, -0.12, 0); body.add_child(g)
-	J556.scarecrow(body)
 	life.swing(body, Vector3(0, 0.12, 0.05), 0.9)
 
 # ---------------------------------------------------------------- Scrap Heap (west)
@@ -336,7 +328,6 @@ static func _heap(L, B, rng: RandomNumberGenerator, life) -> void:
 		bl.position = Vector3(-sin(i * TAU / 4) * 0.95, cos(i * TAU / 4) * 0.95, 0); rotor.add_child(bl)
 	var hub := MeshInstance3D.new(); var hm := CylinderMesh.new(); hm.top_radius = 0.2; hm.bottom_radius = 0.2; hm.height = 0.3
 	hub.mesh = hm; hub.material_override = JK.mat("brass"); hub.rotation.x = PI / 2; rotor.add_child(hub)
-	J556.windmill(rotor)
 	rotor.rotation.y = 0.5
 	life.spin(rotor, Vector3.FORWARD, 1.4)
 	life.creaks.append(mound + Vector3(0, 4, 0))
@@ -371,7 +362,6 @@ static func _car(L, B, pos: Vector3, yaw: float, col: Color) -> void:
 		var w := MeshInstance3D.new(); w.mesh = JK.mesh("tire"); w.material_override = JK.mat("rubber"); w.position = p; w.rotation.z = PI / 2
 		w.scale = Vector3.ONE * 0.85; n.add_child(w)
 	L.box(Vector3(0.6, 0.1, -1.6), Vector3(0.5, 0.2, 0.5), JK.mat("dark"), false, n)  # sat on a block where a wheel was
-	J556.car(n)
 	JK.box_collider(L, pos + Vector3(0, 0.8, 0), Vector3(1.8, 1.6, 3.6), yaw)
 
 # ---------------------------------------------------------------- Hull Dock (east)
@@ -396,11 +386,9 @@ static func _hull_dock(L, B, rng: RandomNumberGenerator, life) -> void:
 	life.welder(hc + Vector3(-1.75, 1.4, 1.2))
 	life.welder(hc + Vector3(1.75, 1.7, -1.8))
 	JK.omni(L, hc + Vector3(-2.6, 1.4, 1.2), Color(0.5, 0.8, 1.0), 0.8, 5.0)
-	var had556: int = L.get_child_count()
 	# a patched tarp canopy over the skiff on four scaffold poles
 	for c in [Vector2(30.2, 82.6), Vector2(36.4, 82.6), Vector2(30.2, 93.4), Vector2(36.4, 93.4)]:
 		L.cyl(Vector3(c.x, 3.3, c.y), 0.12, 0.14, 6.6, JK.mat("dark"), 8)
-	J556.poles(L, had556)
 	for k in 3:
 		var pc: Color = [Color(0.25, 0.5, 0.5), Color(0.8, 0.42, 0.2), Color(0.86, 0.8, 0.66)][k]
 		var cv: MeshInstance3D = L.box(Vector3(33.3, 6.7 - k * 0.02, 84.6 + k * 3.6), Vector3(7.0, 0.05, 3.9), JK.cloth(pc), false)
@@ -411,13 +399,11 @@ static func _hull_dock(L, B, rng: RandomNumberGenerator, life) -> void:
 	# scaffold along the east side (top 2.4), with a crate step at its south end
 	var sc := Vector3(37.9, 2.4, 88.0)
 	L.box(sc + Vector3(0, -0.1, 0), Vector3(2.4, 0.2, 8.0), JK.mat("plank"))
-	had556 = L.get_child_count()
 	for z in [-3.8, 0.0, 3.8]:
 		for x in [-1.1, 1.1]:
 			L.cyl(Vector3(sc.x + x, 1.2, sc.z + z), 0.07, 0.07, 2.4, JK.mat("wood"), 6)
 			L.cyl(Vector3(sc.x + x, 2.95, sc.z + z), 0.05, 0.05, 1.1, JK.mat("wood"), 6)
 		B.add("beam", "scrap", JK.xform(Vector3(sc.x, 1.2, sc.z + z), Vector3(0.0, PI / 2, 0.9), Vector3(0.5, 0.5, 2.9)), Color(0.6, 0.45, 0.3))
-	J556.poles(L, had556)
 	L.railing(sc.x + 1.15, sc.z - 4, sc.x + 1.15, sc.z + 4, 2.4)
 	L.block(38.4, 93.6, 2.0, 2.4, 1.2, 0, JK.mat("rust"), false)
 	L.prop("crate_small", Vector3(37.3, 2.4, 85.0), 0.5, 1.0, true)
@@ -444,12 +430,10 @@ static func _hull_dock(L, B, rng: RandomNumberGenerator, life) -> void:
 	JK.pile(B, rng, Vector3(40.2, 0, 79.2), 1.6, 1.4, 26)
 	# engine on a stand, tarps, workbench, the floodlight and piles
 	var eng := Vector3(28.6, 0, 92.6)
-	had556 = L.get_child_count()
 	L.box(eng + Vector3(0, 0.45, 0), Vector3(1.4, 0.9, 1.0), JK.mat("dark"))
 	L.cyl(eng + Vector3(0, 1.35, 0), 0.5, 0.55, 0.9, JK.paint(JK.ORANGE), 14).rotation.z = PI / 2
 	for i in 4: L.cyl(eng + Vector3(-0.3 + i * 0.2, 1.35, 0), 0.6, 0.6, 0.05, JK.mat("dark"), 14).rotation.z = PI / 2
 	L.cyl(eng + Vector3(0.7, 1.35, 0), 0.2, 0.3, 0.4, JK.mat("brass"), 10).rotation.z = PI / 2
-	J556.engine(L, had556)
 	L.prop("workbench", Vector3(28.4, 0, 85.0), PI / 2)
 	JK.tarp(L, Vector3(27.4, 0, 72.6), Vector3(3.2, 1.8, 2.4), 0.3, Color(0.3, 0.42, 0.5))
 	JK.tarp(L, Vector3(44.0, 0, 97.0), Vector3(2.4, 1.4, 2.0), -0.4, Color(0.8, 0.42, 0.2))
@@ -493,7 +477,6 @@ static func _crane(L, B, life, base: Vector3) -> void:
 	L.box(Vector3(0, 1.32, -4.0), Vector3(0.1, 0.1, 9.0), L.glow_warm, false, jib)
 	var tip := MeshInstance3D.new(); var tm := SphereMesh.new(); tm.radius = 0.18; tm.height = 0.36; tip.mesh = tm
 	tip.material_override = M.glow(Color(1, 0.3, 0.2), 5.0); tip.position = Vector3(0, 1.4, -8.4); jib.add_child(tip)
-	preload("res://scripts/level/lamp531/lamp531.gd").signal_light(tip, 0.18)   # lamp531
 	# trolley, cable, magnet and its load
 	var trolley_z := -6.4
 	L.box(Vector3(0, 0.62, trolley_z), Vector3(0.7, 0.25, 0.8), JK.mat("dark"), false, jib)
@@ -510,8 +493,6 @@ static func _crane(L, B, life, base: Vector3) -> void:
 	for p in [Vector3(-0.78, -0.3, 0.8), Vector3(0.78, -0.3, -0.8), Vector3(0.78, -0.3, 0.8)]:
 		var w := MeshInstance3D.new(); w.mesh = JK.mesh("tire"); w.material_override = JK.mat("rubber"); w.position = p; w.rotation.z = PI / 2
 		w.scale = Vector3.ONE * 0.7; car.add_child(w)
-	tip.set_meta("keep535", true); jib.set_meta("warm535", L.glow_warm)
-	preload("res://scripts/level/jib535/jib535.gd").crane(jib, hook, car, JK.paint(yel), JK.paint(JK.RED), JK.paint(JK.RED.lightened(0.2)))   # jib535
 	jib.rotation.y = 0.0
 	life.crane(jib, 0.75, 0.16, hook)
 	life.bob(car, 0.05, 1.7)
@@ -533,7 +514,6 @@ static func _lookout(L, B, rng: RandomNumberGenerator, life) -> void:
 		leg.rotation = Vector3(sin(a) * 0.22, 0, -cos(a) * 0.22); tel.add_child(leg)
 	var tube := MeshInstance3D.new(); var tb := CylinderMesh.new(); tb.top_radius = 0.1; tb.bottom_radius = 0.15; tb.height = 1.3
 	tube.mesh = tb; tube.material_override = JK.mat("brass"); tube.position = Vector3(0, 1.6, -0.2); tube.rotation.x = -1.2; tel.add_child(tube)
-	J556.telescope(tel)
 	var names := ["TOASTER MK I", "TOASTER MK II", "TOASTER MK III"]
 	for i in 3:
 		var gp := Vector3(-5.6 + i * 1.3, 0, 140.6)
@@ -563,13 +543,12 @@ static func _vista(L, B, rng: RandomNumberGenerator, life) -> void:
 	for g in [[Vector3(-34, 15, 86), 9.0, 0.45], [Vector3(-30, 18, 90), 13.0, -0.32], [Vector3(36, 16, 82), 10.0, 0.4]]:
 		var piv := Node3D.new(); piv.position = g[0]; L.add_child(piv)
 		var bird := Node3D.new(); bird.position = Vector3(g[1], 0, 0); bird.rotation.y = 0.0 if g[2] > 0 else PI; piv.add_child(bird)
-		var gull := [L.box(Vector3.ZERO, Vector3(0.22, 0.2, 0.7), wing_m, false, bird)]
-		gull.append(L.box(Vector3(0, 0.02, -0.42), Vector3(0.1, 0.08, 0.16), JK.paint(JK.YELLOW), false, bird))
+		L.box(Vector3.ZERO, Vector3(0.22, 0.2, 0.7), wing_m, false, bird)
+		L.box(Vector3(0, 0.02, -0.42), Vector3(0.1, 0.08, 0.16), JK.paint(JK.YELLOW), false, bird)
 		for sd in [-1, 1]:
 			var w := Node3D.new(); w.position = Vector3(sd * 0.1, 0.05, 0); bird.add_child(w)
-			gull.append(L.box(Vector3(sd * 0.55, 0, 0.05), Vector3(1.1, 0.04, 0.38), wing_m, false, w))
+			L.box(Vector3(sd * 0.55, 0, 0.05), Vector3(1.1, 0.04, 0.38), wing_m, false, w)
 			life.swing(w, Vector3(0, 0, 0.5 * sd), 5.0 + rng.randf(), 0.0)
-		preload("res://scripts/level/jib535/jib535.gd").gull(gull[0], gull[1], [gull[2], gull[3]])   # jib535
 		life.spin(piv, Vector3.UP, g[2])
 		life.bob(bird, 0.6, 0.8, g[1])
 	for c in [Vector3(-36, -6, 118), Vector3(34, -9, 122), Vector3(-22, 4, 150), Vector3(26, 1, 146), Vector3(46, -4, 108), Vector3(-48, -3, 110)]:
@@ -581,7 +560,6 @@ static func _vista(L, B, rng: RandomNumberGenerator, life) -> void:
 		JK.pile(B, rng, c + Vector3(0, 0.4, 0), r * 0.8, r * 0.9, 26)
 		var glow := MeshInstance3D.new(); var gm := SphereMesh.new(); gm.radius = 0.3; gm.height = 0.6
 		glow.mesh = gm; glow.material_override = L.glow_cyan; glow.position = c + Vector3(0, -r * 1.65, 0); L.add_child(glow)
-		preload("res://scripts/level/jib535/jib535.gd").islet(rock, top, glow, r, int(c.x))   # jib535
 
 # ---------------------------------------------------------------- traversal cases
 static func traversal_cases(moves: Dictionary) -> Dictionary:
