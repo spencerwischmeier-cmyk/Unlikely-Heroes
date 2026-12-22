@@ -10,6 +10,7 @@ extends Node3D
 ##   districts and tower tops and climb away off-world, each leaving a contrail of puffs.
 ## Sounds: panic_skycar_zoom_* when a car passes close, panic_skycar_honk_*, panic_far_crash, panic_ship_takeoff.
 
+const X529 := preload("res://scripts/level/exo529/exo529.gd")
 const M := preload("res://scripts/mats.gd")
 const Device := preload("res://scripts/device.gd")
 const TOWER_SEED := 7
@@ -467,7 +468,8 @@ func _build_ships() -> void:
 		# thruster glow at the tail (+Z is the tail: ships fly toward -Z)
 		var gs := SphereMesh.new(); gs.radius = length * 0.07; gs.height = length * 0.14
 		var g := MeshInstance3D.new(); g.mesh = gs; g.material_override = glow; g.position = Vector3(0, -length * 0.05, length * 0.5)
-		holder.add_child(g)
+		if X529.ON: g.free(); g = X529.thruster(holder, Vector3(0, -length * 0.05, length * 0.5), length * 0.07)     # exo529: an engine bell and its flame
+		else: holder.add_child(g)
 		holder.visible = false
 		ships.append({ node = holder, glow = g, kind = kind, len = length, p0 = Vector3.ZERO, p1 = Vector3.ZERO, p2 = Vector3.ZERO,
 			dur = 1.0, u = 2.0, puff_t = 0.0, last = Vector3.ZERO, wait = rng.randf_range(0.0, 20.0) })
