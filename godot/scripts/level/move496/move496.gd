@@ -16,7 +16,9 @@ static var ON: bool = not OS.get_cmdline_user_args().has("--no-move496")
 const PALM := 0.10              # hand joint to the wall (m)
 const TOE := 0.07
 const GUN := 0.85               # hand to muzzle, and a little (m)
+const LOW := 0.3                # a lip lower than this over his feet is stepped onto, not grabbed (m)
 const REACH := 0.97             # share of the arm's length he can stretch to
+const SWING := 14.0             # fastest the elbow turns about the arm (rad/s)
 const SPIN := 0.4               # a body turn over this in one tick (rad) is a cut, not a move
 const UNWIND := 0.28            # s to unwind it
 const LOOP_FIX := 0.35          # share of the glide clip eased back to its start
@@ -27,6 +29,8 @@ class Arm:
 	var off := Vector3.ZERO      # where the hand is shown, from where the clip has it (world)
 	var goal := Vector3.ZERO     # `off` follows this (two eases in a row: the hand starts and stops softly)
 	var n := Vector3.ZERO        # pushes the elbow clear of a wall (eased)
+	var el := Vector3.ZERO       # where the elbow pointed last tick (skeleton space)
+	var swing := 0.0             # 1 while the elbow is still catching up
 	var bend := 0.0              # elbow turned about the shoulder-hand line from where the clip has it (rad, eased)
 	var slow := 0.0              # > 0 just after letting go: the hand trails instead of flying off
 	var grip := 0.0              # 0..1 how far the hand has turned palm down onto the lip
@@ -43,7 +47,8 @@ var into := Vector3.ZERO
 var lip := Vector3.ZERO          # the edge he goes over, in front of him
 var grab := Vector3.ZERO         # where the left hand goes
 var held := false                # hand still on it
-var tip := 0.0
+var tip := 0.0                   # 0..1 over the edge
+var bow := 0.45                  # how far that tips him (rad)
 var back := Vector3.ZERO         # leaning back off a wall (axis * angle, model space)
 var step_t := 9.0                # since the last step-up
 var steps := 0                   # step-ups so far (the logger)
@@ -109,8 +114,11 @@ func body(dt: float) -> void:
 	_holds(dt)
 	var b: Node3D = p.body
 	# tipped over the edge while he climbs
-	tip = lerpf(tip, 0.45 if hold == "ledge" and hold_t < 0.2 else 0.0, 1.0 - exp(-(18.0 if hold == "ledge" and hold_t < 0.2 else 9.0) * dt))
-	if tip > 0.005: _tilt(b, Vector3.RIGHT, tip, 0.75)
+	var over: bool = hold == "ledge" and hold_t < 0.2 and p.aim_hold <= 0.0      # (shooting: the barrel stays on the aim line)
+	tip = lerpf(tip, 1.0 if over else 0.0, 1.0 - exp(-(18.0 if over else 9.0) * dt))
+	if tip > 0.005:                                      # the lower the lip, the deeper he bows to it
+		_tilt(b, Vector3.RIGHT, tip * bow, 0.75)
+		b.position.y -= tip * 0.16
 	_clear_wall(b, dt)
 	# a flip that was cut short unwinds
 	# (the whole turn counts, facing and body: a wall kick also swings his facing half round)
@@ -141,7 +149,7 @@ func _tilt(b: Node3D, axis: Vector3, ang: float, h: float) -> void:
 ## in the air clips lean his head and shoulders forward: against a wall he leans back just enough to stay on his side of it
 func _clear_wall(b: Node3D, dt: float) -> void:
 	var want := Vector3.ZERO
-	if not p.grounded and p.wall_t > 0.0 and hold == "" and not p.riding and p.swing_hook == null and carry_t >= UNWIND:
+	if not p.grounded and p.wall_t > 0.0 and hold == "" and p.aim_hold <= 0.0 and not p.riding and p.swing_hook == null and carry_t >= UNWIND:
 		var n: Vector3 = p.wall_n
 		var sp := p.get_world_3d().direct_space_state
 		var xf := skel.global_transform
@@ -192,7 +200,10 @@ func _start(kind: String, dir: Vector3) -> void:
 		var t := _ray(sp, at + Vector3(0, 0.3, 0), at - Vector3(0, 0.15, 0))
 		if t and t.normal.y > 0.8 and absf(t.position.y - y) < 0.1: grab = t.position + Vector3(0, 0.05, 0); break
 	if grab == Vector3.INF: return
-	hold = kind; hold_t = 0.0; held = true
+	hold = kind; hold_t = 0.0
+	held = kind == "vault" or y - feet.y > LOW         # a lip at his knees is a step, not a grab
+	bow = clampf(remap(y - feet.y, 0.35, 0.85, 0.7, 0.35), 0.35, 0.7)
+	if kind == "ledge": p.m495.feet[1].kw = 1.0       # (his knee swings round to the step)
 
 func _ray(sp: PhysicsDirectSpaceState3D, a: Vector3, b: Vector3) -> Dictionary:
 	return sp.intersect_ray(PhysicsRayQueryParameters3D.create(a, b, 1, [p.get_rid()]))
@@ -216,7 +227,7 @@ func _feet(dt: float) -> void:
 			var h := _ray(sp, hip, toe + (toe - hip).normalized() * TOE)
 			if h and (absf(h.normal.y) < 0.6 or hold == "vault"): want = toe + h.normal * maxf(0.0, TOE - (toe - (h.position as Vector3)).dot(h.normal))
 		if want == toe: continue
-		f.err = (f.err as Vector3).lerp(want - toe, 1.0 - exp(-(40.0 if hold == "vault" else 22.0) * dt)) * keep
+		f.err = (f.err as Vector3).lerp(want - toe, 1.0 - exp(-(40.0 if hold == "vault" else 18.0) * dt)) * keep
 
 # ------------------------------------------------------------------ after move495's legs: the arms
 
@@ -225,7 +236,9 @@ func pose(dt: float) -> void:
 	var free: bool = not p.riding and p.swing_hook == null and p.melee_t <= 0.0
 	_blaster(dt, free)
 	var sp := p.get_world_3d().direct_space_state
-	for i in 2: _arm(i, dt, free, sp)
+	for i in 2:
+		_arm(i, dt, free, sp)
+		arms[i].el = skel.get_bone_global_pose(arms[i].fore).origin - skel.get_bone_global_pose(arms[i].up).origin
 
 func _arm(i: int, dt: float, free: bool, sp: PhysicsDirectSpaceState3D) -> void:
 	var a := arms[i]
@@ -237,18 +250,18 @@ func _arm(i: int, dt: float, free: bool, sp: PhysicsDirectSpaceState3D) -> void:
 	var n := Vector3.ZERO
 	if on: off = grab - hd
 	elif i == 0 and free and hold == "ledge": off = sh + into * 0.3 - Vector3(0, 0.45, 0) - hd      # pushed off: the arm stays down and out
-	elif free:
+	elif free and (i == 0 or p.aim_hold <= 0.0):        # (the gun arm is left alone while he shoots)
 		var ax := Vector3(p.global_position.x, sh.y, p.global_position.z)      # (the shoulder itself may lean over the wall)
 		var h := _ray(sp, ax, hd + (hd - ax).normalized() * PALM)
 		if h and absf(h.normal.y) < 0.6:
 			n = h.normal
 			off = n * maxf(0.0, PALM - (hd - (h.position as Vector3)).dot(n))
 	a.slow = 0.2 if on else maxf(0.0, a.slow - dt)
-	var k := 1.0 - exp(-(55.0 if on else (18.0 if a.slow > 0.0 else 45.0)) * dt)
+	var k := 1.0 - exp(-(18.0 if a.slow > 0.0 and not on else 45.0) * dt)
 	a.goal = a.goal.lerp(off, k); a.off = a.off.lerp(a.goal, k)
 	a.grip = lerpf(a.grip, 1.0 if on else 0.0, 1.0 - exp(-20.0 * dt))
 	a.n = a.n.lerp(n, 1.0 - exp(-14.0 * dt))
-	if a.off.length() < 0.004 and a.grip < 0.02 and a.n.length() < 0.02 and absf(a.bend) < 0.02: return
+	if a.off.length() < 0.004 and a.grip < 0.02 and a.n.length() < 0.02 and absf(a.bend) < 0.02 and a.swing < 0.5: return
 	_solve(a, xf, hd + a.off, a.n, dt)
 	if a.grip > 0.02:      # fingers over the edge, palm down
 		var rot := xf.basis.orthonormalized().get_rotation_quaternion()
@@ -294,6 +307,11 @@ func _solve(a: Arm, xf: Transform3D, to: Vector3, n: Vector3, dt: float) -> void
 	clear -= u * clear.dot(u)
 	a.bend = lerp_angle(a.bend, el.signed_angle_to(clear.normalized(), u) if clear.length() > 0.05 else a.bend, 1.0 - exp(-24.0 * dt))
 	el = el.rotated(u, a.bend)
+	var was := a.el - u * a.el.dot(u)
+	if was.length() > 1.0:       # the elbow swings round, it doesn't flip
+		var by := was.signed_angle_to(el, u)
+		if absf(by) > SWING * dt: el = el.rotated(u, (absf(by) - SWING * dt) * -signf(by)); a.swing = 1.0
+		else: a.swing = 0.0
 	var c := clampf((a.l1 * a.l1 + dist * dist - a.l2 * a.l2) / (2.0 * a.l1 * dist), -1.0, 1.0)
 	var mid := s + u * a.l1 * c + el * a.l1 * sqrt(1.0 - c * c)
 	p.m495._aim(a.up, (mid - s).normalized())

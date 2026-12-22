@@ -14,6 +14,8 @@ var out: FileAccess
 var ev := {}
 var tail := 0.0
 var last_pos := Vector3.INF
+var vel_was := Vector3.ZERO
+var body_was := Vector3.ZERO
 var over := [Vector3.ZERO, Vector3.ZERO]
 var rel: Array[Vector3] = []
 var drel: Array[Vector3] = []
@@ -42,8 +44,15 @@ func _physics_process(dt: float) -> void:
 	if p.is_on_floor() and p.grounded: hv.y = 0.0
 	var rise: float = pos.y - last_pos.y
 	var extra: Vector3 = pos - last_pos - hv * dt
+	var old: Vector3 = pos - last_pos - vel_was * dt          # (a catch changes his velocity after the tick's move)
+	if old.length() < extra.length(): extra = old
+	vel_was = hv
 	if p.is_on_floor() and p.grounded and absf(rise) < 0.7 * Vector2(hv.x, hv.z).length() * dt: extra.y = 0.0     # walking on a slope
 	last_pos = pos
+	if (p.global_position - body_was - (p.velocity as Vector3) * dt).length() > 0.7:      # put somewhere else (a probe, a respawn): not his move
+		ev = {}; rel.clear(); drel.clear(); over = [Vector3.ZERO, Vector3.ZERO]; body_was = p.global_position
+		return
+	body_was = p.global_position
 	over[1] = over[0]; over[0] = extra
 	# events
 	var kind := ""
