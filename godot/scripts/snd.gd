@@ -185,9 +185,8 @@ func _ready() -> void:
 	if snd_log: line_started.connect(func(id, sp, t): print("[line] %.1f %s%s %s: %s" % [Time.get_ticks_msec() / 1000.0, id,
 		" (over a voice)" if voice_player and voice_player.playing and voice_player.stream and not (voice_player.stream is AudioStreamWAV) and not voice_player.stream.resource_path.ends_with(id + ".ogg") else "", sp, t]))
 	_setup_buses()
-	for f in DirAccess.get_files_at(DIR):
-		var n := f.trim_suffix(".import").trim_suffix(".remap")
-		if (n.ends_with(".ogg") or n.ends_with(".mp3")) and not streams.has(n.get_basename()):
+	for n in preload("res://scripts/level/phone495/res_dir.gd").files(DIR, ["ogg", "mp3"]):
+		if not streams.has(n.get_basename()):
 			streams[n.get_basename()] = DIR + n
 	if not audio20:
 		for n in AUDIO20_FILES: streams.erase(n)

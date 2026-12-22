@@ -136,15 +136,9 @@ static func _check_pins() -> void:
 		check("play script cached", ResourceLoader.has_cached(_pin_paths[i]) and load(_pin_paths[i]) == s and s.can_instantiate(), _pin_paths[i])
 	check("no request left", _req.is_empty(), str(_req))
 
-static func _scan_all(dir: String) -> void:
-	for d in DirAccess.get_directories_at(dir): _scan_all(dir.path_join(d))
-	for f in DirAccess.get_files_at(dir):
-		f = f.trim_suffix(".remap")
-		if f.get_extension() == "gd": _all.append(dir.path_join(f))
-
 ## first frame (the title, or play with --no-title): note what is compiled, then look every frame for new ones
 static func _poll(tree: SceneTree) -> void:
-	_scan_all("res://scripts")
+	_all = preload("res://scripts/level/phone495/res_dir.gd").walk("res://scripts", ["gd"])
 	for p in _all: if ResourceLoader.has_cached(p): _was[p] = true
 	_t_title = Time.get_ticks_msec()
 	print("[compile459] %d of %d scripts compiled at the first frame" % [_was.size(), _all.size()])
