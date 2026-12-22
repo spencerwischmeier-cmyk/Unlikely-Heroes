@@ -1,6 +1,6 @@
 extends RefCounted
 ## beat505 (PC): the frame rate has no cap, so above about 100 frames a second every script was asked more often than anyone can
-## see. Scripts that only decide or fade things (camera cover checks, sound mix, lamp breath, drifting smoke) run every
+## see. Scripts that only decide or fade things (camera cover checks, sound mix, lamp breath) run every
 ## other frame there, with the time saved up: they get the same steps as at 50 fps or more, half of them on odd frames and half on even ones.
 ## At 95 fps and below nothing changes. Nothing that moves near the player, and no gameplay, belongs here.
 ## A script whose own work counts frames (get_process_frames() % n) can't use it: it would only see odd or even ones.
@@ -8,7 +8,7 @@ extends RefCounted
 const Device := preload("res://scripts/device.gd")
 static var ON: bool = Device.tier() == "pc" and not OS.get_cmdline_user_args().has("--no-beat505")
 static var LOG: bool = OS.get_cmdline_user_args().has("--beat505-log")
-## who is who (key): 0 cam187, 1 mix233, 2 lights226, 3 walla376, 4 audio_director, 5 traffic's smoke puffs
+## who is who (key): 0 cam187, 1 mix233, 2 lights226, 3 walla376, 4 audio_director
 
 static var _acc: PackedFloat64Array = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 static var _frame := -1
