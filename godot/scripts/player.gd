@@ -1164,6 +1164,7 @@ func _start_swing(h: Node3D) -> void:
 	var d := h.global_position - global_position
 	if S232.start(self, h): return   # swing232: a chained swing carries the release speed into the arc
 	if S380.chain(self, h): return   # swing380: a chained press under the hook / after losing speed keeps his speed
+	if preload("res://scripts/level/swing502/swing502.gd").start(self, h): return   # swing502: a first press under the hook keeps his speed too (--no-swing502)
 	s232 = {"last": h}
 	swing_hook = h; swing_t = 0.0; swing_t0 = 0.0; swing_L = d.length()
 	swing_dirv = Vector3(d.x, 0, d.z).normalized()
