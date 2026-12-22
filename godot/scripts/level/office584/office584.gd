@@ -14,7 +14,7 @@ static func kit(path: String, am: ArrayMesh, names: Array) -> void:
 	for w: String in WALLS:
 		var at := names.find(w)
 		if at < 0 or at >= am.get_surface_count(): continue
-		var c := Color(w.get_slice("_", 2))
+		var c: Color = preload("res://scripts/level/g638/g638.gd").wall(w, Color(w.get_slice("_", 2)))
 		var m := ShaderMaterial.new(); m.shader = preload("res://scripts/level/office584/office584.gdshader")
 		m.resource_name = w
 		m.set_shader_parameter("base", Vector3(c.r, c.g, c.b))
