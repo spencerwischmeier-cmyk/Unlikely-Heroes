@@ -9,6 +9,7 @@ extends "res://scripts/level/wedge350/wedge350_probe.gd"
 ## snag320's logger counts the snags. Here: STUCK = under 0.5 m made in 1.5 s with the stick held; then he hops, and `hop out` says
 ## whether that freed him. FELL = off the deck. UNREACHED = cells never passed.
 ## `--stuck496-map=x,y,z,r;...`: where Vesk's body fits round a point, every 0.2 m (`.` fits, `o` only 0.5 m up, `#` solid, ` ` no floor), and the solids there.
+const CR := preload("res://scripts/systems/crates.gd")
 const UP := 0.5             # m between two cells he can run up (stuck495's step) and down
 const STUCK_S := 1.5
 var style := "run"
@@ -33,6 +34,8 @@ func _go() -> void:
 	for i in 240: if not await _frame(): return
 	var ms := _arg("--stuck496-map")
 	if ms != "\u0000": _map(ms); get_tree().quit(); return
+	if _arg("--stuck498-drop") != "\u0000": await _drops(_arg("--stuck498-drop")); get_tree().quit(); return
+	if args.has("--stuck498-check"): await _crates(L); get_tree().quit(); return
 	var id := _arg("--stuck496-tour")
 	if id == "list":
 		for k in L.islands: print("[s496] island %s %s y %.1f" % [k, L.islands[k], float(L.heights.get(k, 0.0))])
@@ -40,6 +43,91 @@ func _go() -> void:
 	for one in id.split(","): await _island(L, one)
 	_release_all()
 	get_tree().quit()
+
+## `--stuck498-check` (with --stuck496-tour=list): every supply crate with a filler beside it is smashed; its fillers must be gone 0.25 s later, the rest up
+func _crates(L) -> void:
+	var s497 = L.get_node("Stuck497")
+	var mine: Array = []; var rest: Array = []; var cr := {}
+	for e in s497._kept:
+		var c := [e[1], e[3]].filter(func(o): return o is CR.Crate)
+		if c.is_empty(): rest.append(e[0])
+		else:
+			mine.append(e[0])
+			for o in c: cr[o.get_instance_id()] = o
+	var up := func(a: Array) -> int: return a.filter(func(cs): return not cs.disabled).size()
+	print("[s498] %d crates, fillers beside them %d up of %d, others %d up of %d" % [cr.size(), up.call(mine), mine.size(), up.call(rest), rest.size()])
+	# who meets the filler layer: every mask that holds it, and rays down through each filler as enemies, shots and cameras cast them
+	var S = load("res://scripts/level/snag320/snag320.gd"); var st: Array = [get_tree().root]; var who: Array = []; var other := 0
+	while not st.is_empty():
+		var n: Node = st.pop_back(); st.append_array(n.get_children())
+		if n is CollisionObject3D:
+			if n.collision_mask & S.SLOT_LAYER: who.append(n.name)
+			if (n.collision_layer & S.SLOT_LAYER) and not n.has_meta("snag320"): other += 1
+		elif (n is RayCast3D or n is ShapeCast3D or n is SpringArm3D) and n.collision_mask & S.SLOT_LAYER: who.append(n.name)
+	var hits := [0, 0, 0]
+	for e in s497._kept:
+		var c := Vector3.ZERO; var pts: PackedVector3Array = e[0].shape.points
+		for v in pts: c += v
+		c = e[0].global_transform * (c / pts.size())
+		var ms := [1, 0xFFFFF, S.SLOT_LAYER]
+		for i in 3:
+			var h := p.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(c + Vector3(0, 6, 0), c, ms[i]))
+			if not h.is_empty() and (h.collider as Node).has_meta("snag320"): hits[i] += 1
+	print("[s498] masks with the filler layer %s, others on it %d; rays that met a filler: world mask %d, all 20 game layers %d, filler layer %d of %d" % [who, other, hits[0], hits[1], hits[2], s497._kept.size()])
+	# floor the fillers take from him: spots 0.1 m apart where his body fitted without them (rounding off a corner costs a few)
+	var took: Array = []
+	for e in s497._kept:
+		var o: Vector3 = e[0].global_position; var bb := Rect2(0, 0, 0, 0); var n := 0
+		for v in e[0].shape.points: bb = bb.expand(Vector2(v.x, v.z))
+		bb = bb.grow(0.4)
+		for i in floori(bb.size.x / 0.1) + 1:
+			for j in floori(bb.size.y / 0.1) + 1:
+				var at := o + Vector3(bb.position.x + i * 0.1, 0.0, bb.position.y + j * 0.1)
+				mask = p.collision_mask
+				if _fits(at): continue
+				mask = p.collision_mask & ~S.SLOT_LAYER
+				if _fits(at) and not _ray(at + Vector3(0, 0.5, 0), at - Vector3(0, 0.3, 0)).is_empty(): n += 1
+		took.append([n * 0.01, _s(o)])
+	mask = p.collision_mask
+	took.sort_custom(func(a, b): return a[0] > b[0])
+	print("[s498] floor taken, m2: total %.1f, most %s" % [took.reduce(func(t, e): return t + e[0], 0.0), took.slice(0, 12)])
+	for o in cr.values(): o.smash()
+	for i in 30: if not await _frame(): return
+	var n: int = up.call(mine)
+	print("[s498] 0.25 s after smashing them: %d up of %d, others %d up of %d: %s" % [n, mine.size(), up.call(rest), rest.size(), "PASS" if n == 0 and mine.size() > 0 else "FAIL"])
+
+## `--stuck498-drop=<file>` (lines x,y,z,height, one a gap; with --stuck496-tour=list): he is let go over each gap and 0.4 m to four sides of it,
+## stick held toward the gap; where he comes to rest he hops with the stick to eight sides: TRAP = none of them gets him 0.8 m away
+func _drops(file: String) -> void:
+	var n := 0; var traps := 0
+	for ln in FileAccess.get_file_as_string(file).split("\n", false):
+		var v := ln.split_floats(","); var m := Vector3(v[0], v[1], v[2])
+		for d in [Vector3.ZERO, Vector3(0.4, 0, 0), Vector3(-0.4, 0, 0), Vector3(0, 0, 0.4), Vector3(0, 0, -0.4)]:
+			var at: Vector3 = m + d + Vector3(0, v[3] + 0.5, 0)
+			if not _fits(at): continue
+			n += 1; _place(at, 0.0)
+			for i in 70:
+				var dv := m - p.global_position; dv.y = 0.0
+				if i > 5 and dv.length() > 0.05: _steer(dv, 0.0, true)
+				if not await _frame(): return
+			_release_all()
+			for i in 10: if not await _frame(): return
+			var rest := p.global_position
+			if rest.distance_to(m) > 4.0: continue
+			var free := false
+			for k in 8:
+				var dir := Vector3(cos(k * TAU / 8.0), 0, sin(k * TAU / 8.0))
+				_hold("jump", true)
+				for i in 50:
+					_steer(dir, 0.0, true)
+					if i == 20: _hold("jump", false)
+					if not await _frame(): return
+				if p.global_position.distance_to(rest) > 0.8: free = true; break
+				_release_all(); for i in 25: if not await _frame(): return
+			_release_all()
+			if not free:
+				traps += 1; print("[s498] TRAP over gap %s, rests at %s |%s" % [_s(m), _s(rest), _touch()])
+	print("[s498] %d drops, traps %d" % [n, traps])
 
 func _island(L, id: String) -> void:
 	cells = {}; links = {}

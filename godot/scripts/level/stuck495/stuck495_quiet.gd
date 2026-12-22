@@ -6,7 +6,7 @@ func _process(_d):
 	if n % 60 != 0 or n > 3000: return
 	var bt = Game.main.get_node_or_null("ZzzBatcher") if Game.main else null
 	if bt != null and "done" in bt and not bt.done: return
-	var keep := ["snag320", "wedge3", "stuck495", "player", "camera", "ledge", "climbcam", "traversal", "late197", "rails31", "game.gd", "combat", "flake265", "zzz_batch"]
+	var keep := ["snag320", "wedge3", "stuck495", "stuck497", "player", "camera", "ledge", "climbcam", "traversal", "late197", "rails31", "game.gd", "combat", "flake265", "zzz_batch"]
 	var cnt := {}
 	var st: Array = [get_tree().root]
 	while not st.is_empty():

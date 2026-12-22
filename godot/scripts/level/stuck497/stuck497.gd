@@ -4,13 +4,17 @@ extends Node
 ##   corner to corner gaps (a fight cover's corner 0.6 m off the end of a beam: he ran into it and stood pinned),
 ##   a small prop beside a long wall, beam or container,
 ##   round things (barrels, bollards, planters) beside anything, and bodies of more than one box.
-## Here every upright solid box or cylinder is a footprint; two footprints 0.04-0.76 m apart at their nearest get that nearest
-## stretch filled (only what lies within about half a metre of it), as tall as the lower of the two, on snag320's layer (only
-## Vesk's own body meets it). He never fitted through any of them, so no way is closed. PC only. Left open, as in snag320: breakable crates and
+## Here every upright solid box or cylinder is a footprint; two footprints 0.04-0.76 m apart at their nearest get the
+## stretch where he doesn't fit filled, as tall as the lower of the two, on snag320's layer (only
+## Vesk's own body meets it). He never fitted through any of them, so no way is closed. PC only. Left open, as in snag320:
 ## scripted props, two fight covers, gates and anything else that moves, anything with a roof close over it. A filler goes when one of
-## the two it stands between goes, moves or stops being solid. Built a few ms a tick after snag320's own fill (snag320_live). `--no-stuck497` leaves it out; `--stuck497-log` lists the fillers.
+## the two it stands between goes, moves or stops being solid. Built a few ms a tick after snag320's own fill (snag320_live). 
+## stuck498: the breakable supply crates count too (`--no-stuck498` leaves them out); when one is smashed its fillers go within a tenth of a second.
+## `--no-stuck497` leaves it all out; `--stuck497-log` lists the fillers.
 const Device := preload("res://scripts/device.gd")
 const S := preload("res://scripts/level/snag320/snag320.gd")
+const CR := preload("res://scripts/systems/crates.gd")
+static var CRATES_ON := not OS.get_cmdline_user_args().has("--no-stuck498")
 const GAP0 := 0.04
 const GAP1 := 0.76           # his body's width
 const REACH := 0.45          # how far along the faces past the nearest points
@@ -40,8 +44,9 @@ func _prints(root: Node) -> Array:
 		if _gates.has(n.get_instance_id()): continue
 		stack.append_array(n.get_children())
 		if not (n is StaticBody3D) or n is AnimatableBody3D or ((n as StaticBody3D).collision_layer & 1) == 0: continue
-		if n.has_meta("snag320") or n.get_script() != null or n.is_in_group("targets") or n.is_in_group("crate"): continue
-		if ((n as StaticBody3D).collision_layer & 4) != 0 and not n.has_meta("owner"): continue
+		if CRATES_ON and n is CR.Crate: pass
+		elif n.has_meta("snag320") or n.get_script() != null or n.is_in_group("targets") or n.is_in_group("crate"): continue
+		elif ((n as StaticBody3D).collision_layer & 4) != 0 and not n.has_meta("owner"): continue
 		for cs in n.get_children():
 			if not (cs is CollisionShape3D) or cs.disabled: continue
 			var xf: Transform3D = cs.global_transform
@@ -82,6 +87,27 @@ static func _part(fp: PackedVector2Array, m: Vector2, r: float, out: PackedVecto
 		var t0 := Geometry2D.segment_intersects_circle(a, b, m, r); var t1 := Geometry2D.segment_intersects_circle(b, a, m, r)
 		if t0 >= 0.0: out.append(a.lerp(b, t0))
 		if t1 >= 0.0: out.append(b.lerp(a, t1))
+
+## the parts of a's outline he can't stand beside for b (under his width from it), as points 0.15 m apart: a long slot is filled
+## all along (filled only round its narrowest spot, he could drop into the rest from above and hang there, wedged: Lantern Loft)
+static func _beside(a: PackedVector2Array, b: PackedVector2Array, bb: Rect2, out: PackedVector2Array) -> void:
+	var g := bb.grow(GAP1)
+	for i in a.size():
+		var p := a[i]; var q := a[(i + 1) % a.size()]
+		var t0 := 0.0; var t1 := 1.0
+		for ax in 2:              # (only the stretch near b)
+			var d := q[ax] - p[ax]
+			if absf(d) < 1e-6:
+				if p[ax] < g.position[ax] or p[ax] > g.end[ax]: t1 = -1.0
+				continue
+			var u := (g.position[ax] - p[ax]) / d; var v := (g.end[ax] - p[ax]) / d
+			t0 = maxf(t0, minf(u, v)); t1 = minf(t1, maxf(u, v))
+		if t1 < t0: continue
+		var n := maxi(1, ceili((t1 - t0) * p.distance_to(q) / 0.15))
+		for k in n + 1:
+			var c := p.lerp(q, lerpf(t0, t1, float(k) / n))
+			for j in b.size():
+				if c.distance_to(Geometry2D.get_closest_point_to_segment(c, b[j], b[(j + 1) % b.size()])) < GAP1: out.append(c); break
 
 func _ready() -> void:
 	if off or Device.phone(): set_physics_process(false); return      # (the fillers take 2.3 MB, a third of the phone build's memory margin)
@@ -168,7 +194,12 @@ func _pair(L: Node3D, a: Array, b: Array, log_on: bool) -> bool:
 	if not space.intersect_ray(PhysicsRayQueryParameters3D.create(top, top + Vector3(0, 2.0, 0), 1)).is_empty(): return false
 	var pts := PackedVector2Array(); var rad := float(near[0]) * 0.5 + REACH
 	_part(a[1], m, rad, pts); _part(b[1], m, rad, pts)
+	var short := pts.duplicate()
+	_beside(a[1], b[1], b[4], pts); _beside(b[1], a[1], a[4], pts)
 	var hull := Geometry2D.convex_hull(pts)
+	for h in hull:              # (a roof over a far part of it: only the narrowest spot, as checked above)
+		var c := h.lerp(m, 0.3); var o := Vector3(c.x, y1 + 0.05, c.y)
+		if not space.intersect_ray(PhysicsRayQueryParameters3D.create(o, o + Vector3(0, 2.0, 0), 1)).is_empty(): hull = Geometry2D.convex_hull(short); break
 	if hull.size() < 4: return false
 	var v3 := PackedVector3Array()
 	for i in hull.size() - 1:
