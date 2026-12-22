@@ -9,6 +9,7 @@ const Device := preload("res://scripts/device.gd")
 const SHEET := "res://scripts/level/faint517/billow.png"
 
 static var ON := not OS.get_cmdline_user_args().has("--no-unseen528")
+static var SRGB := not OS.get_cmdline_user_args().has("--no-true528")
 
 static func wanted() -> bool:
 	return ON and Device.tier() == "pc"
@@ -22,6 +23,7 @@ static func dress(p: CPUParticles3D, look: Array) -> void:
 	(p.mesh as QuadMesh).size *= look[2]                  # a billow fills less of its card than the old disc: neighbours overlap into one plume
 	var m := p.material_override as StandardMaterial3D
 	m.albedo_texture = load(SHEET); m.billboard_keep_scale = true
+	m.vertex_color_is_srgb = SRGB       # true528: Forward+ read the tones above as linear light, so the dark smoke came out pale; no change on gl_compatibility
 	m.particles_anim_h_frames = 2; m.particles_anim_v_frames = 2; m.particles_anim_loop = false
 	p.anim_offset_min = 0.0; p.anim_offset_max = 1.0
 	p.angle_min = -20.0; p.angle_max = 20.0
