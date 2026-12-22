@@ -94,7 +94,7 @@ func _material(src: ShaderMaterial) -> ShaderMaterial:
 	if not code.contains(VERT_OLD) or not code.contains("float fbm(vec2 p)") or not code.contains("ALPHA =") or end < 0: return null
 	code = code.substr(0, end) + TAIL.replace("NORMAL_W", "t514_nw")
 	code = code.replace(VERT_OLD, VERT_NEW.replace("varying float t514_seed;", "varying float t514_seed;\nvarying vec3 t514_nw;").replace("t514 = UV;", "t514 = UV; t514_nw = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz;"))
-	var sh := Shader.new(); sh.code = code
+	var sh: Shader = preload("res://scripts/level/o618/once618.gd").of(code)   # o618: one object a text
 	var m := ShaderMaterial.new(); m.shader = sh
 	for u in src.shader.get_shader_uniform_list():
 		var v = src.get_shader_parameter(u.name)
