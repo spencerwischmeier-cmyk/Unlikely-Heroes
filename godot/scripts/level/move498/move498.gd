@@ -26,6 +26,7 @@ static func after_slide(p: CharacterBody3D, from: Vector3) -> void:
 	if logging and not _asked:
 		_asked = true
 		for a in OS.get_cmdline_user_args():
+			if a.begins_with("--move499-kick="): p.get_tree().root.add_child(load("res://scripts/level/move498/move499_kick.gd").new())
 			if a.begins_with("--move498-drop="): p.get_tree().root.add_child(load("res://scripts/level/move498/move498_probe.gd").new())
 	if off and not logging: return
 	if p.global_position.distance_squared_to(_spot) > 0.0001:
