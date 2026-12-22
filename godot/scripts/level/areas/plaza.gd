@@ -11,6 +11,7 @@ extends RefCounted
 
 const M := preload("res://scripts/mats.gd")
 const Look501 := preload("res://scripts/level/look501/look501.gd")
+const G503 := preload("res://scripts/level/goods503/goods503.gd")
 const C94 := preload("res://scripts/level/card94/card94.gd")
 const LIFE := preload("res://scripts/level/plaza/plaza_life.gd")
 const C325 := preload("res://scripts/level/cam325/cam325.gd")   # cam325: shop awnings stay hideable for the fight camera
@@ -624,8 +625,8 @@ static func stall(pos: Vector3, yaw: float, title: String, stripes: Array, goods
 		var g: String = goods[i % goods.size()]
 		var p := Vector3(-1.25 + (i % 5) * 0.62 + rng.randf_range(-0.1, 0.1), 1.17, 0.45 + (0.35 if i >= 5 else 0.0))
 		if i % 3 == 0: bx(p + Vector3(0, -0.02, 0), Vector3(0.45, 0.18, 0.3), "wood", false, f)
-		sphere(p + Vector3(0, 0.1, 0), rng.randf_range(0.1, 0.15), g, f)
-		sphere(p + Vector3(0.14, 0.08, 0.05), 0.09, goods[(i + 1) % goods.size()], f)
+		G503.dress(sphere(p + Vector3(0, 0.1, 0), rng.randf_range(0.1, 0.15), g, f), title)
+		G503.dress(sphere(p + Vector3(0.14, 0.08, 0.05), 0.09, goods[(i + 1) % goods.size()], f), title)
 	for i in 5:
 		bx(Vector3(-1.2 + i * 0.6, 1.5, -0.5), Vector3(0.4, 0.35, 0.25), goods[i % goods.size()], false, f)
 	var bot := model("res://models/docks/dock_bot.glb", Vector3(-0.6, 0, -0.15), PI, 1.25, 0.0, false, 0.85, f)
