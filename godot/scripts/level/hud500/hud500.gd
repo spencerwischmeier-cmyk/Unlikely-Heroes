@@ -62,7 +62,7 @@ static func key(h, name: String) -> Array:
 			return [st.get("index"), st.get("wave"), h.wave_pop, _left(st)]
 		"saved": return [h.save_t > 0.0]
 		"prompt": return [h.prompt_a, h.prompt_text]
-		"subs": return [h.sub_a, h.sub_text, h.sub_who, h.sub_col, h.sub_large, h.sub_solid] if h.sub_a > 0.0 else [0.0]
+		"subs": return [h.sub_a, h.sub_text, h.sub_who, h.sub_col, h.sub_large, h.sub_solid] + h.I675.key() if h.sub_a > 0.0 else [0.0] + h.I675.key()
 	return []
 
 static func _left(st) -> int:
