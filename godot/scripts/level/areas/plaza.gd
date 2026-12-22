@@ -505,6 +505,7 @@ static func _bridges() -> void:
 # ---------------------------------------------------------------- the clock tower
 static func _clock_tower() -> void:
 	var T := TOWER
+	var n546 := _made.size()
 	bx(T + Vector3(0, 0.3, 0), Vector3(5.6, 0.6, 5.6), "stone", true)
 	bx(T + Vector3(0, 2.5, 0), Vector3(5, 5.0, 5), "plaster", true)
 	bx(T + Vector3(-2.52, 1.15, 0), Vector3(0.1, 2.2, 1.3), "glass")
@@ -598,6 +599,7 @@ static func _clock_tower() -> void:
 	for y in range(1, 11):
 		bx(T + Vector3(2.56, y * 1.0, 1.2), Vector3(0.08, 0.06, 0.7), "dark")
 	cy(T + Vector3(2.4, 8, -1.6), 0.12, 0.12, 16, "brass", 8)
+	preload("res://scripts/level/clock546/clock546.gd").dress(_made.slice(n546), T)
 
 # ---------------------------------------------------------------- market stalls
 static func stall(pos: Vector3, yaw: float, title: String, stripes: Array, goods: Array, glow: Color) -> void:
