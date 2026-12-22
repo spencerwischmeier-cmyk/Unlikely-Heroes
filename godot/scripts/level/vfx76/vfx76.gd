@@ -14,6 +14,7 @@ extends Node3D
 const Device := preload("res://scripts/device.gd")
 const L64 := preload("res://scripts/level/look64/look64.gd")
 const L68 := preload("res://scripts/level/look68/look68.gd")
+const Stray := preload("res://scripts/level/stray510/stray510.gd")
 
 static func on() -> bool: return not OS.get_cmdline_user_args().has("--no-vfx76")
 
@@ -41,6 +42,8 @@ func _ready() -> void:
 	_leaves()
 	_mist()
 	_clouds()
+	const Faint := preload("res://scripts/level/faint517/faint517.gd")
+	if Faint.wanted(): Faint.apply(em)
 	Game.boss_started.connect(func(_n): _boss = true; _sweep(true))
 	Game.boss_defeated.connect(func(_n): _boss = false)
 	if OS.get_cmdline_user_args().has("--vfx76-stats"):
@@ -181,7 +184,7 @@ func _props() -> void:
 		if n >= cap: break
 		var top: Vector3 = (v as Node3D).global_position + Vector3(0, 3.0 * (v as Node3D).scale.y, 0)
 		if not _free_spot(top): continue
-		var p := _emit("steam", top, steam, _quad("steam", Vector2(0.7, 0.7)), 6 if _phone else 9, 2.4, 40.0)
+		var p := _emit("steam", top + Stray.shift(top), steam, _quad("steam", Vector2(0.7, 0.7)), 6 if _phone else 9, 2.4, 40.0)
 		p.explosiveness = 0.55; n += 1                 # pulses: a puff every second or so, not a constant jet
 	# a hissing joint at some pipe corners
 	n = 0
@@ -193,7 +196,7 @@ func _props() -> void:
 		if n >= (2 if _phone else 5): break
 		var at: Vector3 = (v as Node3D).global_position + Vector3(0, 0.45 * (v as Node3D).scale.y, 0)
 		if not _free_spot(at): continue
-		var p := _emit("pipe", at, leak, _quad("steam", Vector2(0.4, 0.4)), 6, 1.6, 32.0, AABB(Vector3(-2, -1, -2), Vector3(4, 4, 4)))
+		var p := _emit("pipe", at + Stray.shift(at), leak, _quad("steam", Vector2(0.4, 0.4)), 6, 1.6, 32.0, AABB(Vector3(-2, -1, -2), Vector3(4, 4, 4)))
 		p.explosiveness = 0.8; n += 1
 		stats.pipe += 0
 	# chimneys: thin, slow, warm-grey wisps leaning with the wind
@@ -210,7 +213,7 @@ func _props() -> void:
 		if n >= (3 if _phone else 8): break
 		var top: Vector3 = (v as Node3D).global_position + Vector3(0, 3.1 * (v as Node3D).scale.y, 0)
 		if not _free_spot(top): continue
-		_emit("smoke", top, wisp, _quad("smoke", Vector2(0.8, 0.8)), 5 if _phone else 8, 5.5, 45.0, AABB(Vector3(-4, -1, -4), Vector3(8, 12, 8)))
+		_emit("smoke", top + Stray.shift(top), wisp, _quad("smoke", Vector2(0.8, 0.8)), 5 if _phone else 8, 5.5, 45.0, AABB(Vector3(-4, -1, -4), Vector3(8, 12, 8)))
 		n += 1
 	# generators: a dark puff of exhaust, and (not on phones) shimmering warm air above them
 	var ex := ParticleProcessMaterial.new()
@@ -230,9 +233,9 @@ func _props() -> void:
 		var g := v as Node3D
 		var top: Vector3 = g.global_position + Vector3(0, 1.7 * g.scale.y, 0)
 		if not _free_spot(top): continue
-		_emit("exhaust", top + g.global_transform.basis * Vector3(0.6, 0, 0.3), ex, _quad("exhaust", Vector2(0.5, 0.5)), 4, 2.0, 32.0, AABB(Vector3(-2, -1, -2), Vector3(4, 6, 4)))
+		_emit("exhaust", top + Stray.shift(top) + g.global_transform.basis * Vector3(0.6, 0, 0.3), ex, _quad("exhaust", Vector2(0.5, 0.5)), 4, 2.0, 32.0, AABB(Vector3(-2, -1, -2), Vector3(4, 6, 4)))
 		if not _phone:
-			_emit("shimmer", g.global_position + Vector3(0, 1.8 * g.scale.y, 0), sh, _quad("shimmer", Vector2(1.1, 1.9)), 6, 2.2, 28.0, AABB(Vector3(-2, -1, -2), Vector3(4, 6, 4)))
+			_emit("shimmer", g.global_position + Stray.shift(top) + Vector3(0, 1.8 * g.scale.y, 0), sh, _quad("shimmer", Vector2(1.1, 1.9)), 6, 2.2, 28.0, AABB(Vector3(-2, -1, -2), Vector3(4, 6, 4)))
 		n += 1
 	# workbenches: a shower of welding sparks every few seconds
 	var sp := ParticleProcessMaterial.new()
@@ -245,7 +248,7 @@ func _props() -> void:
 		if n >= (2 if _phone else 6): break
 		var at: Vector3 = (v as Node3D).global_position + Vector3(0, 1.05 * (v as Node3D).scale.y, 0)
 		if not _free_spot(at): continue
-		var p := _emit("spark", at, sp, _quad("spark", Vector2(0.07, 0.07)), 9 if _phone else 14, 3.2 + _rng.randf() * 1.5, 26.0, AABB(Vector3(-2, -1, -2), Vector3(4, 3, 4)))
+		var p := _emit("spark", at + Stray.shift(at), sp, _quad("spark", Vector2(0.07, 0.07)), 9 if _phone else 14, 3.2 + _rng.randf() * 1.5, 26.0, AABB(Vector3(-2, -1, -2), Vector3(4, 3, 4)))
 		p.explosiveness = 0.98; n += 1
 
 # ------------------------------------------------------------------ dust motes in the sun shafts look64 / look68 laid
@@ -259,7 +262,7 @@ func _motes() -> void:
 	for nm in ["junkyard", "plaza", "pier_a", "yard_row"]:
 		if L.islands.has(nm):
 			var r: Rect2 = L.islands[nm]; var c := r.get_center()
-			spots.append(Vector3(c.x, L.heights.get(nm, 0.0), c.y))
+			var s0 := Vector3(c.x, L.heights.get(nm, 0.0), c.y); spots.append(s0 + Stray.shift(s0))
 	var pm := ParticleProcessMaterial.new()
 	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX; pm.emission_box_extents = Vector3(7.0, 2.5, 7.0)
 	pm.direction = Vector3(0.3, -0.2, 0.1); pm.spread = 180.0; pm.initial_velocity_min = 0.04; pm.initial_velocity_max = 0.2
@@ -283,12 +286,12 @@ func _leaves() -> void:
 		["G1", green, 14, 1.0, Vector3(-62, 8.8, -6), Vector2(26, 22)], ["G2", green, 12, 1.0, Vector3(-72, 8.8, -43), Vector2(24, 18)],
 		["G3", green, 12, 1.0, Vector3(-68, 8.8, -63), Vector2(26, 16)]]
 	for a in areas:
-		var r: Rect2; var y: float; var c: Vector2
+		var r: Rect2; var y: float; var c: Vector2; var o := Vector3.ZERO
 		if a.size() > 4:
 			c = Vector2(a[4].x, a[4].z); y = a[4].y; r = Rect2(c - a[5] * 0.5, a[5])
 		else:
 			if not L.islands.has(a[0]): continue
-			r = L.islands[a[0]]; y = L.heights.get(a[0], 0.0); c = r.get_center()
+			r = L.islands[a[0]]; y = L.heights.get(a[0], 0.0); c = r.get_center(); o = Stray.shift2(c, y)
 		var ext := Vector3(minf(r.size.x * 0.5 * float(a[3]), 11.0), 0.2, minf(r.size.y * 0.5 * float(a[3]), 11.0))
 		var big: bool = a[0] != "tier2" and a[0] != "tier3"
 		var pm := ParticleProcessMaterial.new()
@@ -302,7 +305,7 @@ func _leaves() -> void:
 		pm.color_initial_ramp = a[1]
 		pm.color_ramp = _ramp([Color(1, 1, 1, 0), Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 0)], [0.0, 0.08, 0.85, 1.0])
 		var cnt := Device.scale(int(a[2]), 3)
-		var p := _emit("leaf", Vector3(c.x, y + 6.0, c.y), pm, _quad("leaf", Vector2(0.3, 0.18)), cnt, 9.0, maxf(r.size.x, r.size.y) * 0.5 + 38.0,
+		var p := _emit("leaf", Vector3(c.x, y + 6.0, c.y) + o, pm, _quad("leaf", Vector2(0.3, 0.18)), cnt, 9.0, maxf(r.size.x, r.size.y) * 0.5 + 38.0,
 			AABB(-ext - Vector3(4, 12, 4), ext * 2.0 + Vector3(8, 14, 8)))
 		if not big and _phone: p.amount = 3
 
@@ -330,7 +333,7 @@ func _mist() -> void:
 			at = Vector3(c.x, y - 0.7, c.y + signf(out.y) * (r.size.y * 0.5 + 0.2)); ex = r.size.x * 0.42; ez = 0.2
 		var m := pm.duplicate() as ParticleProcessMaterial
 		m.emission_box_extents = Vector3(ex, 0.2, ez)
-		_emit("mist", at, m, _quad("mist", Vector2(1.5, 1.5)), 8 if _phone else 14, 3.4, maxf(r.size.x, r.size.y) * 0.5 + 40.0,
+		_emit("mist", at + Stray.shift2(c, y), m, _quad("mist", Vector2(1.5, 1.5)), 8 if _phone else 14, 3.4, maxf(r.size.x, r.size.y) * 0.5 + 40.0,
 			AABB(Vector3(-ex - 3, -3, -ez - 3), Vector3(ex * 2 + 6, 8, ez * 2 + 6)))
 		made += 1
 
@@ -352,7 +355,7 @@ func _clouds() -> void:
 		var c := (L.islands[s[0]] as Rect2).get_center()
 		var y: float = L.heights.get(s[0], 0.0)
 		var at := Vector3(c.x, y, c.y) + (s[1] as Vector3)
-		var p := _emit("cloud", at, pm, _quad("cloud", Vector2(9.0, 3.2)), 5 if _phone else 8, 16.0, 120.0,
+		var p := _emit("cloud", at + Stray.shift2(c, y), pm, _quad("cloud", Vector2(9.0, 3.2)), 5 if _phone else 8, 16.0, 120.0,
 			AABB(Vector3(-70, -14, -40), Vector3(140, 28, 80)))
 		p.preprocess = 16.0
 		made += 1

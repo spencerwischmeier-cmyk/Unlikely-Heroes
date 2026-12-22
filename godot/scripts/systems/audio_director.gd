@@ -698,17 +698,25 @@ func _self_test() -> void:
 		var good: bool = area == expect[k]
 		ok = ok and good
 		print("[audio-test] %s spot=%s area=%s island=%s surface=%s track=%s %s" % ["PASS" if good else "FAIL", k, area, cur_island, surface(), Snd.track, _beds_str()])
-	# combat: a bot next to the hero should bring in the combat track, and its death let it go
+	# combat: a real fight next to the hero should bring in the combat track, and its end let it go
 	Game.player.global_position = spots.plaza[0]
 	Game.input_locked = false   # a headless run can still be inside the opening cutscene's lock
 	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 1.0): return
-	var bot: Node = Game.main.spawn_bot("roller", spots.plaza[0] + Vector3(6, 0, 0), Game.level.islands.plaza)
+	var M496 := preload("res://scripts/level/music496/music496.gd")
+	var bots: Array = [Game.main.spawn_bot("roller", spots.plaza[0] + Vector3(6, 0, 0), Game.level.islands.plaza)]
+	if M496.usable():   # music496: one bot is a skirmish, the area theme stays
+		if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 1.5): return
+		var s_ok := combat and Snd.track.begins_with("area_")
+		print("[audio-test] %s skirmish keeps the area theme: combat=%s track=%s" % ["PASS" if s_ok else "FAIL", combat, Snd.track])
+		ok = ok and s_ok
+	for i in 3: bots.append(Game.main.spawn_bot("roller", spots.plaza[0] + Vector3(6, 0, 2.0 * (i + 1)), Game.level.islands.plaza))
 	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 1.5): return
 	var c_ok := combat and Snd.track.begins_with("combat_")
 	print("[audio-test] %s combat on: combat=%s track=%s" % ["PASS" if c_ok else "FAIL", combat, Snd.track])
 	ok = ok and c_ok
-	if is_instance_valid(bot) and bot.has_method("die"): bot.die(true)
-	elif is_instance_valid(bot): bot.queue_free()
+	for bot in bots:
+		if is_instance_valid(bot) and bot.has_method("die"): bot.die(true)
+		elif is_instance_valid(bot): bot.queue_free()
 	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 6.5): return
 	var e_ok := not combat and Snd.track == "area_plaza"
 	print("[audio-test] %s combat off: combat=%s track=%s" % ["PASS" if e_ok else "FAIL", combat, Snd.track])
