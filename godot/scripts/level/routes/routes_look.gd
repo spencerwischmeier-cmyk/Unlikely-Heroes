@@ -80,6 +80,8 @@ static func kit(path: String) -> Dictionary:
 			st.commit(am)
 			am.surface_set_material(am.get_surface_count() - 1, _mat(m))
 			preload("res://scripts/level/draw506/draw506.gd").keep(am, st, _mat(m))   # draw506
+		am = preload("res://scripts/level/lamp601/lamp601.gd").shape(full, am)   # lamp601: the viaduct's twin lamps, the floodlight masts (PC)
+		am = preload("res://scripts/level/post602/post602.gd").shape(full, am)   # post602: the poster boards, the freight gantries' steel (PC)
 		am = preload("res://scripts/level/posy596/posy596.gd").shape(full, am)   # posy596: leaves, petals, lamps (PC)
 		am = preload("res://scripts/level/booth597/booth597.gd").shape(full, am)   # booth597: the ticket booth (PC)
 		am = preload("res://scripts/level/gas598/gas598.gd").shape(full, am)   # gas598: the balloon barge's envelope (PC)
