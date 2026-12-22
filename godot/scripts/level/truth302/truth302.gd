@@ -106,7 +106,7 @@ static func _extra(id: String) -> bool:
 		"sky_junk_clear_1": return _done("dodger_launch")                                # "now whack my launch crank"
 		"sky_turbines_done_1": return _done("sp_lift")                                   # "that's our ride home"
 		"sky_turbines_done_3": return _done("terrace")                                   # "climb the Terrace"
-		"sky_terrace_clear_1": return _done("gardens")                                   # "big gap ahead: glide"
+		"sky_terrace_clear_1": return _done("gardens") or preload("res://scripts/level/story495/story495.gd").past(id)                                   # "big gap ahead: glide"
 		"swing_hint": return _done("mast_climb")                                         # "grab a ring and swing"
 		"yp_row_half": return _done("yard_row")                                          # "half of them down!"
 		"yp_perch_1", "yp_perch_2", "l61_idle_yard_1_1", "l61_idle_yard_1_2":
