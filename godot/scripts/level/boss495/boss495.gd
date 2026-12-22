@@ -156,6 +156,7 @@ func _twin() -> void:
 		twin = MeshInstance3D.new(); twin.name = "Boss495Twin"; twin.mesh = rm; twin.top_level = true
 		twin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(twin)
+		preload("res://scripts/level/aim519/aim519.gd").ring(twin, boss.warn_mat, 0.95, 1.25)
 	twin.material_override = boss.warn_mat
 	twin.global_transform = w.global_transform
 	twin.visible = true
