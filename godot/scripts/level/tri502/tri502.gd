@@ -30,16 +30,54 @@ const NEW := """	if (textureSize(p_sampler, 0).x <= 4) return textureLod(p_sampl
 	return samp;
 """
 
+## The same for the two shaders of our own that read all three sides (shade503, `--no-shade503`): worn_surface.gdshader, the dearest surface
+## left (100 ms on that scale, 68 pieces: the docks' weathered decks and walls), and life147's cloth. worn_surface also read its colour three
+## times over and worked out rust, moss, grime and wet noise (20 octaves) where their share is 0: on its sides, or with the amount set to 0.
+## Each line: [text that must be there, what it becomes]. A shader where any is missing is left alone.
+static var ON503 := not OS.get_cmdline_user_args().has("--no-shade503")
+const PICK := """{
+	vec3 dx = dFdx(p); vec3 dy = dFdy(p);
+	vec4 s = vec4(0.0);
+	if (w.x > SHARE) s += textureGrad(t, p.zy, dx.zy, dy.zy) * w.x;
+	if (w.y > SHARE) s += textureGrad(t, p.xz, dx.xz, dy.xz) * w.y;
+	if (w.z > SHARE) s += textureGrad(t, p.xy, dx.xy, dy.xy) * w.z;
+	return s;
+}"""
+const OURS := {
+	"worn": [
+		["vec4 tri(sampler2D t, vec3 p, vec3 w) {\n\treturn texture(t, p.zy) * w.x + texture(t, p.xz) * w.y + texture(t, p.xy) * w.z;\n}", "vec4 tri(sampler2D t, vec3 p, vec3 w) " + PICK],
+		["vec3 base = tri(albedo_tex, p, w).rgb * tint.rgb;", "vec3 tex502 = tri(albedo_tex, p, w).rgb;\n\tvec3 base = tex502 * tint.rgb;"],
+		["smoothstep(0.6, 0.3, dot(tri(albedo_tex, p, w).rgb, vec3(0.333)))", "smoothstep(0.6, 0.3, dot(tex502, vec3(0.333)))"],
+		["float lum = dot(tri(albedo_tex, p, w).rgb, vec3(0.333));", "float lum = dot(tex502, vec3(0.333));"],
+		["float g = smoothstep(0.32, 0.62, fbm(wpos * 0.22 + 3.1)) * grime;", "float g = grime > 0.0 ? smoothstep(0.32, 0.62, fbm(wpos * 0.22 + 3.1)) * grime : 0.0;"],
+		["float streak = smoothstep(0.55, 0.85, fbm(vec3(wpos.x * 1.6, wpos.y * 0.18, wpos.z * 1.6))) * side * grime;",
+			"float streak = side * grime > 0.0005 ? smoothstep(0.55, 0.85, fbm(vec3(wpos.x * 1.6, wpos.y * 0.18, wpos.z * 1.6))) * side * grime : 0.0;"],
+		["float rr = smoothstep(0.56, 0.76, fbm(wpos * 0.6 + 11.0)) * rust;", "float rr = rust > 0.0 ? smoothstep(0.56, 0.76, fbm(wpos * 0.6 + 11.0)) * rust : 0.0;"],
+		["float rspeck = smoothstep(0.7, 0.9, noise(wpos * 6.0)) * rr;", "if (rr > 0.0) {\n\tfloat rspeck = smoothstep(0.7, 0.9, noise(wpos * 6.0)) * rr;"],
+		["clamp(rr * 0.65 + rspeck * 0.5, 0.0, 1.0));", "clamp(rr * 0.65 + rspeck * 0.5, 0.0, 1.0));\n\t}"],
+		["float m = smoothstep(0.5, 0.72, fbm(wpos * 0.35 + 7.0)) * up * moss;", "float m = up * moss > 0.0005 ? smoothstep(0.5, 0.72, fbm(wpos * 0.35 + 7.0)) * up * moss : 0.0;"],
+		["base = mix(base, moss_col * (0.75 + 0.5 * noise(wpos * 4.0)), clamp(m, 0.0, 1.0));", "if (m > 0.0) base = mix(base, moss_col * (0.75 + 0.5 * noise(wpos * 4.0)), clamp(m, 0.0, 1.0));"],
+		["float wet = smoothstep(0.68, 0.74, fbm(wpos * 0.15 + 21.0)) * up;", "float wet = up > 0.0005 ? smoothstep(0.68, 0.74, fbm(wpos * 0.15 + 21.0)) * up : 0.0;"],
+	],
+	"cloth": [      # (two copies of the function: one can't take textures with different filters)
+		["vec4 tri_a() {\n\treturn texture(albedo_tex, tri_pos.zy) * tri_w.x + texture(albedo_tex, tri_pos.xz) * tri_w.y + texture(albedo_tex, tri_pos.xy) * tri_w.z;\n}",
+			"vec4 pick502(sampler2D t, vec3 p, vec3 w) " + PICK + "\nvec4 tri_a() { return pick502(albedo_tex, tri_pos, tri_w); }"],
+		["float tri_r() {\n\treturn texture(rough_tex, tri_pos.zy).r * tri_w.x + texture(rough_tex, tri_pos.xz).r * tri_w.y + texture(rough_tex, tri_pos.xy).r * tri_w.z;\n}",
+			"vec4 pick502r(sampler2D t, vec3 p, vec3 w) " + PICK + "\nfloat tri_r() { return pick502r(rough_tex, tri_pos, tri_w).r; }"],
+	],
+}
+
 static var _held := {}      # switches -> one material with them: it keeps the engine's shader (and the rewrite) alive for the session
 static var inst: Node
 var _seen := {}             # material ids looked at
 var n_set := 0
 var n_odd := 0
+var n_ours := 0
 var _us := 0
 var _log := OS.get_cmdline_user_args().has("--tri502-log")
 
 static func wanted() -> bool:
-	return ON and Device.tier() == "pc" and DisplayServer.get_name() != "headless" and RenderingServer.get_current_rendering_method() == "forward_plus"
+	return (ON or ON503) and Device.tier() == "pc" and DisplayServer.get_name() != "headless" and RenderingServer.get_current_rendering_method() == "forward_plus"
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -49,7 +87,7 @@ func _ready() -> void:
 	_walk(get_parent())            # (the calls are handed over at the end of this frame, before it is drawn)
 	_us = Time.get_ticks_usec() - t
 	if _log:
-		get_tree().create_timer(1.0).timeout.connect(func(): print("[tri502] %d sets of switches rewritten, %d with another text, %.0f ms to find them among %d materials" % [n_set, n_odd, _us / 1000.0, _seen.size()]))
+		get_tree().create_timer(1.0).timeout.connect(func(): print("[tri502] %d sets of switches rewritten, %d with another text, %d shaders of our own, %.0f ms to find them among %d materials" % [n_set, n_odd, n_ours, _us / 1000.0, _seen.size()]))
 		get_tree().create_timer(30.0).timeout.connect(_check)
 
 func _exit_tree() -> void:
@@ -66,7 +104,8 @@ func _walk(n: Node) -> void:
 
 ## have this material's shader rewritten, if it is a triplanar one with switches not seen before (warm500 hands over the looks to come)
 func take(m: Material) -> void:
-	if not (m is BaseMaterial3D): return
+	if m is ShaderMaterial and ON503: _ours((m as ShaderMaterial).shader); return
+	if not ON or not (m is BaseMaterial3D): return
 	var id := m.get_instance_id()
 	if _seen.has(id): return
 	_seen[id] = true
@@ -75,6 +114,22 @@ func take(m: Material) -> void:
 	if _held.has(k): return
 	_held[k] = m.duplicate()       # (a copy: the level's own may change its switches later)
 	(_held[k] as Material).inspect_native_shader_code()
+
+static func shorten(code: String) -> String:       # "" = not one of ours, or its text has changed
+	if code.contains("textureGrad("): return ""
+	for fam in OURS:
+		if not code.contains(OURS[fam][0][0]): continue
+		for r in OURS[fam]: if not code.contains(r[0]): return ""
+		for r in OURS[fam]: code = code.replace(r[0], (r[1] as String).replace("SHARE", MIN_SHARE))
+		return code
+	return ""
+
+func _ours(sh: Shader) -> void:
+	if sh == null or _seen.has(sh.get_instance_id()): return
+	_seen[sh.get_instance_id()] = true
+	var code := shorten(sh.code)
+	if code == "": return
+	sh.code = code; n_ours += 1
 
 func _inspect_shader(shader: RID) -> void:
 	var code := RenderingServer.shader_get_code(shader)
