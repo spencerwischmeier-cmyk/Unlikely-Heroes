@@ -16,11 +16,17 @@ extends Node
 const Device := preload("res://scripts/device.gd")
 const PATH := "res://models/citizens/gaits/g652_%s.res"
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-g652") and preload("res://scripts/level/citlook496/citlook496.gd").ON and ResourceLoader.exists(PATH % "cit_frog")
+## g703 (`--no-g703` = off): people who stop walking step out of their stride instead of skating into their stance; steps are
+## taken out to FAR; a sweeper's lane ends short of what stands at either end of it.
+static var G703: bool = ON and not OS.get_cmdline_user_args().has("--no-g703")
 const Mod := preload("res://scripts/level/g652/g652_mod.gd")
 const C498 := preload("res://scripts/level/crowd498/crowd498.gd")
 const STAND := ["idle", "look", "wave", "shout", "carry"]
 const NEAR := 15.0
 const CAP := 6
+const FAR := 26.0               # g703: past NEAR only while fewer than FAR_CAP are stepping
+const FAR_CAP := 4
+const CAP7 := 8
 const TURN := 0.35              # rad/s
 const V := Vector2(0.03, 0.8)   # m/s: slower is standing, faster is walking (their walk clips do that)
 
@@ -53,6 +59,23 @@ static func broom(p: Dictionary, piv: Node3D, br: Node3D) -> void:
 	var k := (head.distance_to(up) + 0.1) / 1.45                 # its length follows the person
 	br.scale = Vector3(1.0, k, 1.0)
 	_hold(p, [_mark(br, Vector3(0, head.distance_to(lo) / k, 0)), _mark(br, Vector3(0, head.distance_to(up) / k, 0))])
+
+## g703: how far a sweeper can go each way along his lane [lo, hi], with the broom ahead of him clear of what is there
+static func lane(root: Node3D, half: float) -> Vector2:
+	var out := Vector2(-half, half)
+	if not G703: return out
+	var sp := root.get_world_3d().direct_space_state
+	var q := PhysicsRayQueryParameters3D.new()
+	for s: float in [-1.0, 1.0]:
+		for y: float in [0.3, 0.9]:
+			for z: float in [-0.4, 0.0, 0.4]:
+				q.from = root.to_global(Vector3(0, y, z)); q.to = root.to_global(Vector3(s * (half + 1.2), y, z))
+				var h := sp.intersect_ray(q)
+				if h.is_empty(): continue
+				var far := maxf(q.from.distance_to(h.position) - 1.2, 0.3)
+				if s < 0.0: out.x = maxf(out.x, -far)
+				else: out.y = minf(out.y, far)
+	return out
 
 ## the angler (life.gd _b_fisher)
 static func rod(p: Dictionary, piv: Node3D) -> void:
@@ -118,7 +141,7 @@ func _run(dt: float) -> void:
 		scan_t = 0.5
 		var was := near; near = []
 		for r in l107.rigs:
-			if r.d < 400.0 and is_instance_valid(r.n): near.append(r); r.g652n = scan_n
+			if r.d < (700.0 if G703 else 400.0) and is_instance_valid(r.n): near.append(r); r.g652n = scan_n
 		for r in was:
 			if r.get("g652n", -1) != scan_n and is_instance_valid(r.n) and r.n.has_meta("g652m") and r.n.get_meta("g652m") != null: r.n.get_meta("g652m").stop()
 		scan_n += 1
@@ -134,8 +157,8 @@ func _run(dt: float) -> void:
 	for r in near:
 		if not is_instance_valid(r.n) or r.asleep: continue
 		r.g652t = float(r.get("g652t", 0.0)) + dt
-		var i: int = r.n.get_instance_id() >> 1        # someone standing quietly is looked at every other frame
-		if ((i + fr) & 1) == 1 and not r.get("g652on", false): continue
+		var i: int = r.n.get_instance_id() >> 1        # someone standing quietly is looked at every other frame (far off: every fourth)
+		if ((i + fr) & (3 if G703 and r.d > 170.0 else 1)) != 0 and not r.get("g652on", false): continue
 		_look(r, cp, r.g652t); r.g652t = 0.0
 	for r in extra:
 		if is_instance_valid(r.n): _look(r, cp, dt, 24.0)       # always on the move
@@ -152,21 +175,28 @@ func _look(r: Dictionary, cp: Vector3, dt: float, far := NEAR) -> void:
 	var om := angle_difference(s.yaw, yaw) / dt
 	s.pos = pos; s.yaw = yaw
 	if d.length() > 0.5: s.vel = Vector3.ZERO; s.om = 0.0; return
-	s.vel = (s.vel as Vector3).lerp(d / dt, 1.0 - exp(-12.0 * dt)); s.om = lerpf(s.om, om, 1.0 - exp(-12.0 * dt))
+	var still := G703 and d.length() < 0.04 * dt            # a stop is seen at once
+	s.vel = (s.vel as Vector3).lerp(d / dt, 1.0 - exp((-40.0 if still else -12.0) * dt)); s.om = lerpf(s.om, om, 1.0 - exp(-12.0 * dt))
 	var m = n.get_meta("g652m") if n.has_meta("g652m") else null
 	r.g652on = false
 	var v: float = (s.vel as Vector3).length()
-	var ok: bool = v < V.y and String(ap.current_animation) in STAND and n.is_visible_in_tree() and cp.distance_squared_to(pos) < far * far and not C498.off(pos)
+	var stand: bool = String(ap.current_animation) in STAND
+	var ok: bool = v < V.y and stand and n.is_visible_in_tree() and cp.distance_squared_to(pos) < (maxf(far, FAR) if G703 else far) ** 2 and not C498.off(pos)
 	var going := v > V.x or absf(s.om) > TURN
+	var cap := CAP
+	if G703:
+		if not stand: s.walk = 0.35
+		elif s.get("walk", 0.0) > 0.0: s.walk -= dt; going = true      # the clips are still blending out of the stride
+		cap = CAP7 if cp.distance_squared_to(pos) < NEAR * NEAR else FAR_CAP
 	if m == null:
-		if not ok or not going or busy >= CAP: return
+		if not ok or not going or busy >= cap: return
 		m = _mod(n, ap, String(r.sp) if r.has("sp") else _species(r))
 		if m == null: n.set_meta("g652m", null); return
 	if m.feet:
 		r.g652on = true
 		if not ok: m.stop()
 		else: busy += 1; m.vel = s.vel; m.om = s.om; m.going = going
-	elif ok and going and busy < CAP:
+	elif ok and going and busy < cap:
 		busy += 1; m.start(); m.vel = s.vel; m.om = s.om; m.going = true
 
 func _species(r: Dictionary) -> String:
