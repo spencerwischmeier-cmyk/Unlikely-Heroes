@@ -145,6 +145,11 @@ func _chars(root: Node) -> void:
 	for m in root.find_children("*", "MeshInstance3D", true, false): _char_mesh(m as MeshInstance3D)
 
 func _char_mesh(m: MeshInstance3D) -> void:
+	# hidden just now (lens_hide.gd, crowd123, fix142 take it off every layer): marked, so set_layers brings it back off the
+	# stains' layer; it was skipped before and wore every stain from then on
+	if m.layers == 0:
+		if _is_char(m): m.set_meta(&"d358", true)
+		return
 	if m.layers & 1 == 0 or m.layers & (1 << 19) != 0: return      # (hidden by a lens system, or already a cutscene actor: leave it)
 	if not _is_char(m): return
 	LH.set_layers(m, (m.layers & ~1) | CHAR_LAYER)    # cam146's safe path (Godot 4.7 light-pairing crash on a bare layers change)
