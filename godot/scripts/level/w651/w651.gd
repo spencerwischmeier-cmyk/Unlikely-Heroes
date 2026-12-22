@@ -99,7 +99,7 @@ func _ready() -> void:
 	var to_sun: Vector3 = (sun as DirectionalLight3D).global_basis.z if sun is DirectionalLight3D else Basis.from_euler(Vector3(deg_to_rad(-30), deg_to_rad(150), 0)).z
 	_slope = Vector2(to_sun.x, to_sun.z) / maxf(to_sun.y, 0.2)
 	_write()
-	_apply()
+	_apply.call_deferred()      # when the whole level is up (the cloud floor is built after this file)
 	_houses()
 	set_process(true)
 
@@ -119,7 +119,6 @@ const SHADERS := [
 	["uniform vec2 wind = vec2(0.004, 0.0015);", 0.6, "cloud layers"],
 	["uniform float far_fade = 2900.0;", 0.6, "cloud floor"],
 	["// camera-facing billboard that keeps the instance scale", 0.5, "cloud banks"],
-	["// INSTANCE_CUSTOM: x = the window lamps' power", 0.95, "trams and cars"],
 ]
 
 func _apply() -> void:

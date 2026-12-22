@@ -3,6 +3,8 @@ extends RefCounted
 ## Seen from 110-300 m, so the shapes are plain and the lamps a little oversized. Forward is -Z, up +Y.
 ## UV.x says what a face is (PAINT: vertex colour x instance colour), UV.y picks a lamp of the traffic lights.
 
+const W651 := preload("res://scripts/level/w651/w651.gd")
+
 enum { PAINT, TRIM, GLASS, WINDOW, HEAD, TAIL, SIGNAL }
 
 const CODE := """
@@ -49,7 +51,7 @@ static var _mat: ShaderMaterial
 
 static func material() -> ShaderMaterial:
 	if _mat == null:
-		var sh := Shader.new(); sh.code = CODE
+		var sh := Shader.new(); sh.code = W651.patch(CODE, 0.95) if W651.on() else CODE      # w651: the cloud shadows fall on them too
 		_mat = ShaderMaterial.new(); _mat.shader = sh
 	return _mat
 
