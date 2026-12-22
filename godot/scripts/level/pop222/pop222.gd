@@ -21,6 +21,7 @@ extends Node
 
 const Device := preload("res://scripts/device.gd")
 const S427 := preload("res://scripts/level/spike427/spike427.gd")
+const D507 := preload("res://scripts/level/draw507/draw507.gd")
 const MIN_END := 60.0
 const ALLOW := ["level_skyharbor.gd", "zzz_batcher.gd", "sign_dress.gd", "ground.gd", "terrace_polish.gd", "plaza_hub.gd",
 	"yard_look.gd", "docks_look.gd", "mast_look.gd", "market_look.gd", "gardens_look.gd", "arena_look.gd", "look52_kit.gd",
@@ -84,11 +85,13 @@ func _process(dt: float) -> void:
 		if s and n != L and not ALLOW.has(String(s.resource_path).get_file()): continue   # scripted owners keep their pieces
 		for c in n.get_children(): _stack.append(c.get_instance_id())
 		if n is GeometryInstance3D and s == null:
+			if D507.ON and n is MeshInstance3D: D507.share(n)   # draw507: equal shapes share one mesh
 			_fade(n)
 			if d498 != null and n is MeshInstance3D and n.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON: d498.casters.append(n.get_instance_id())   # draw498
 	if _stack.is_empty():
 		if _a.has("--pop222-log"):
 			print("[pop222] dither fade on %d pieces (%d shadow twins), %d material copies; skipped %s" % [n_geo, n_twins, _copies.size(), n_skip])
+		if D507.ON: D507.done()
 		set_process(false)
 
 func _skip(why: String) -> void:
