@@ -23,8 +23,9 @@ static func watch(L: Node3D) -> void:
 				var w := S498.Walk.new(L, cls)
 				while not w.step():
 					if not await preload("res://scripts/level/flake265/flake265.gd").frame(L): return
-				found.append_array(w.out.filter(func(n: Variant) -> bool: return is_instance_valid(n) and (n as Node).is_inside_tree()))
-			apply(L, found); continue
+				found.append_array(w.out)
+			# (last, with no wait after it: a burst found early can be gone by now)
+			apply(L, found.filter(func(n: Variant) -> bool: return is_instance_valid(n) and (n as Node).is_inside_tree())); continue
 		apply(L)
 
 const F615 := preload("res://scripts/level/first615/first615.gd")
