@@ -39,6 +39,8 @@ var _c92: RefCounted = null
 var _lift187 := 0.0               # cam187 (`--no-cam187`): the pivot rises as the view pitches up, so the lens never sits on the floor under a flyer
 var _c187 := not OS.get_cmdline_user_args().has("--no-cam187")
 const C220 := preload("res://scripts/level/cam220/cam220.gd")
+const W723 := preload("res://scripts/level/w723/w723.gd")
+var _lift723 := 0.0
 const O237 := preload("res://scripts/level/open237/open237.gd")   # open237: the pivot rises over the scrap pile's face behind Vesk
 var _c188 := not OS.get_cmdline_user_args().has("--no-cam188")      # cam188: the boom stops short of the plaza fountain's bowl (level/cam188/lens_guard.gd)
 ## cam136 (`--no-cam136`, scripts/level/cam136/cam136.gd): in a boss fight the view keeps the boss in frame (soft look target, leaning pivot, wider boom and lens)
@@ -391,7 +393,7 @@ func _scan_threats(pos: Vector3) -> void:
 	if _thr_w > 0.0: _thr_c = c / _thr_w
 
 func snap(p: Node3D) -> void:
-	cam_y = p.global_position.y
+	cam_y = p.global_position.y; _lift723 = 0.0
 	var right := Vector3(-cos(yaw), 0, sin(yaw))
 	global_position = p.global_position + Vector3(0, 1.55, 0) + right * -shoulder
 	rotation = Vector3(0, yaw + PI + extra_yaw, 0)
@@ -562,7 +564,7 @@ func update(dt: float, p) -> void:
 	var v498: Vector2 = preload("res://scripts/level/rail498/rail498.gd").frame(self, p, dt); tgt += right * v498.x   # rail498: past a railing at the rail's side, lean to its open end
 	if polish: tgt += C495.slide(self, pos, tgt, dt)   # cam495: off a wall the boom would graze
 	if polish: tgt += C496.side(self, pos, tgt, dt)   # cam496: a wall right behind him: over the shoulder that has room
-	var g := global_position + Vector3(0, d276, 0)   # ride276
+	var g := global_position + Vector3(0, d276 - _lift723, 0)   # ride276; w723: without last tick's lift
 	g.x = lerpf(g.x, tgt.x, 1.0 - exp(-13.0 * dt))
 	g.z = lerpf(g.z, tgt.z, 1.0 - exp(-13.0 * dt))
 	g.y = lerpf(g.y, tgt.y, 1.0 - exp(-16.0 * dt))
@@ -602,6 +604,9 @@ func update(dt: float, p) -> void:
 	if not _calm: arm.spring_length = preload("res://scripts/level/swing471/swing471.gd").boom_out(self, arm.spring_length, dt)   # swing471: past the lip the boom comes back out
 	if _c187: global_position.y = preload("res://scripts/level/cam285/cam285.gd").floor_y(self, cam_y, pitch_node.rotation.x, arm.spring_length, _ex)   # cam285: lens not under LENS_MIN while the eased lift catches up
 	arm.spring_length = preload("res://scripts/level/body414/body414.gd").drop_ease(self, arm.spring_length, dt)   # body414: after a deck drop the boom comes back out at once
+	if polish and W723.ON:       # w723: a squeezed lens goes up over his head, not into his chest
+		_lift723 = W723.lift(self, p, p.velocity.y, arm.spring_length, _lift723, dt, _ex)
+		global_position.y += _lift723
 	var speed_fov := clampf((hv.length() - 9.0) / 8.0, 0.0, 1.0) * 8.0
 	fov_kick = lerpf(fov_kick, speed_fov, 1.0 - exp(-4.0 * dt))
 	camera.fov = base_fov + fov_kick + extra_fov + _c136.fov
