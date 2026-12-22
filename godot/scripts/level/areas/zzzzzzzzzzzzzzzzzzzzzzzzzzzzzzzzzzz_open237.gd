@@ -11,3 +11,6 @@ static func build(L) -> void:
 	if OS.get_cmdline_user_args().has("--open237-scan"):
 		var sc: Node = load("res://scripts/level/open237/open237_scan.gd").new(); sc.name = "Open237Scan"
 		L.add_child(sc)
+	for a in OS.get_cmdline_user_args(): if a.begins_with("--open237-climb="):
+		var c: Node = load("res://scripts/level/open237/open237_climb.gd").new(); c.name = "Open237Climb"
+		L.add_child(c)
