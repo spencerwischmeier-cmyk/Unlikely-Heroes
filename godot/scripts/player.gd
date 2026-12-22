@@ -1105,6 +1105,7 @@ func _catch_rail(p: Vector3) -> bool:
 		var along := velocity.dot((r.path.global_transform.basis * (t1 - t0)).normalized())
 		# standing near an end with no clear direction: don't snap on and get carried back along it
 		if absf(along) <= 1.0 and grounded and (off < 2.0 or off > r.length - 2.0): continue
+		if preload("res://scripts/level/s694/s694.gd").tail(self, r, off, along): continue   # s694: nothing left to ride, he runs on
 		riding = true; rail = r; rail_off = off; rail_fresh = true
 		rail_dir = signf(along) if absf(along) > 1.0 else (1.0 if off < r.length * 0.5 else -1.0)
 		rail_speed = maxf(12.0, absf(along))
