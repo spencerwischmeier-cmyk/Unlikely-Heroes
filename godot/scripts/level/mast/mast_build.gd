@@ -10,6 +10,7 @@ extends RefCounted
 ## Runtime animation lives in mast_fx.gd.
 
 const M := preload("res://scripts/mats.gd")
+const B540 := preload("res://scripts/level/backs540/backs540.gd")     # backs540: cables wound the right way out
 const FXS := preload("res://scripts/level/mast/mast_fx.gd")
 const DIR := "res://models/mast/"
 
@@ -171,7 +172,8 @@ static func tube(parent: Node3D, pts: PackedVector3Array, r: float, mat: Materia
 	for i in pts.size() - 1:
 		for k in sides:
 			var k2 := (k + 1) % sides
-			for v in [rings[i][k], rings[i + 1][k], rings[i + 1][k2], rings[i][k], rings[i + 1][k2], rings[i][k2]]:
+			for v in ([rings[i][k], rings[i + 1][k2], rings[i + 1][k], rings[i][k], rings[i][k2], rings[i + 1][k2]] if B540.ON
+					else [rings[i][k], rings[i + 1][k], rings[i + 1][k2], rings[i][k], rings[i + 1][k2], rings[i][k2]]):
 				st.set_normal(v[1]); st.add_vertex(v[0])
 	var mi := MeshInstance3D.new(); mi.mesh = st.commit(); mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -411,6 +413,7 @@ static func _spire(L: Node3D, fx: Node3D) -> void:
 
 ## a box collider (and optional mesh) with an arbitrary basis (columns scaled by size)
 static func obox(parent: Node3D, basis: Basis, size: Vector3, pos: Vector3, mat: Material, collide := true) -> void:
+	if B540.ON and basis.determinant() < 0.0: basis.x = -basis.x     # (mirrored = drawn inside out; a box is the same either way)
 	if mat:
 		var mi := MeshInstance3D.new(); mi.mesh = unit_box(); mi.material_override = mat
 		parent.add_child(mi); mi.transform = Transform3D(basis.scaled_local(size), pos)
