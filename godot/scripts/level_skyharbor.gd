@@ -16,6 +16,7 @@ extends Node3D
 const A498 := preload("res://scripts/level/a11y498/a11y498.gd")
 const M := preload("res://scripts/mats.gd")
 const Spread := preload("res://scripts/level/layout/spread.gd")
+const Y501 := preload("res://scripts/level/yard501/yard501.gd")
 
 var start_pos := Vector3(0, 0.5, 91)
 var start_yaw := PI
@@ -69,6 +70,7 @@ var glow_cyan := M.glow(Color(0.25, 0.94, 1.0), 4.0)
 var glow_warm := M.glow(Color(1.0, 0.63, 0.19), 3.0)
 
 func _ready() -> void:
+	Y501.lips_reset()
 	_build()
 	_debug_start()
 
@@ -104,7 +106,7 @@ func box(pos: Vector3, size: Vector3, mat: Material, collide := true, parent: No
 ## a raised block standing on y0 with a glowing lip
 func block(x: float, z: float, sx: float, sz: float, h: float, y0 := 0.0, mat: Material = null, lip := true) -> MeshInstance3D:
 	var m := box(Vector3(x, y0 + h / 2, z), Vector3(sx, h, sz), mat if mat else M.deck(Color(0.75, 0.82, 0.88)))
-	if lip: box(Vector3(x, y0 + h - 0.03, z), Vector3(sx + 0.03, 0.05, sz + 0.03), glow_warm, false)
+	if lip: Y501.lip(m, box(Vector3(x, y0 + h - 0.03, z), Vector3(sx + 0.03, 0.05, sz + 0.03), glow_warm, false))   # yard501: a hidden block takes its lip along
 	return m
 
 func cyl(pos: Vector3, r_top: float, r_bot: float, h: float, mat: Material, sides := 24, collide := false) -> MeshInstance3D:
