@@ -60,7 +60,7 @@ func _pieces() -> Array:
 		for c in n.get_children(): st.append(c)
 		if not (n is GeometryInstance3D) or not (n as GeometryInstance3D).is_visible_in_tree(): continue
 		var g := n as GeometryInstance3D
-		if g.get_child_count() > 0 or g.get_script() != null: continue
+		if g.get_script() != null or (g.get_child_count() > 0 and not (F521.ON and F521.solid_box(g))): continue
 		if g.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY: continue
 		if g is MeshInstance3D:
 			var mi := g as MeshInstance3D
@@ -127,8 +127,28 @@ func _flush() -> void:
 		if j - i >= 2: _cluster(rows, i, j, ps, grow)
 		i = j
 	if log_on: print("[zfight240] %d faces, pairs done in %d ms (biggest cluster %d)" % [rows.size(), Time.get_ticks_msec() - t0, _bigw])
+	_ranks(grow, ps)
 	for pi in grow:
-		_grow(ps[pi], grow[pi])
+		_grow(ps[pi], grow[pi], _rank.get(pi, 1))
+
+## flush521 (PC only, `--no-flush521`): a small piece on a bigger one that itself had to grow ended up level with it again (crane
+## footing lids, quay doorposts). Biggest first, each piece now grows a little more than any bigger one it lies on. Boxes that carry their
+## own collision are looked at too: only the drawn box grows.
+const F521 := preload("res://scripts/level/flush521/flush521.gd")
+var _on := {}      # piece index -> the bigger pieces it lies on
+var _rank := {}
+func _ranks(grow: Dictionary, ps: Array) -> void:
+	if not F521.ON: return
+	var l := grow.keys(); l.sort_custom(func(a, b): return _bulk(ps[a][2]) > _bulk(ps[b][2]) or (_bulk(ps[a][2]) == _bulk(ps[b][2]) and a < b))
+	for pi: int in l:
+		var k := 0
+		for q: int in _on.get(pi, []): k = maxi(k, int(_rank.get(q, 0)))
+		k += 1
+		_rank[pi] = mini(k, F521.MAX)
+		if k > 1: stats.ranked = int(stats.get("ranked", 0)) + 1
+	_on.clear()
+
+static func _bulk(a: AABB) -> float: return a.get_volume() + a.get_longest_axis_size() * 1e-3
 
 var _bigw := 0
 const CELL := 4.0
@@ -166,19 +186,22 @@ func _cluster(rows: Array, i0: int, i1: int, ps: Array, grow: Dictionary) -> voi
 				stats.pairs += 1
 				var A: Array = ps[o[2]]; var B: Array = ps[r[2]]
 				var small: int = o[2] if (A[2] as AABB).get_volume() + (A[2] as AABB).get_longest_axis_size() * 1e-3 < (B[2] as AABB).get_volume() + (B[2] as AABB).get_longest_axis_size() * 1e-3 else r[2]
+				if F521.ON: (_on.get_or_add(small, []) as Array).append(r[2] if small == o[2] else o[2])
 				if not grow.has(small): grow[small] = [int(r[0]) / 2, int(r[0]) % 2]
 
-func _grow(p: Array, face: Array) -> void:
+func _grow(p: Array, face: Array, rank := 1) -> void:
+	var by := GROW + F521.STEP * (rank - 1)
 	var g: GeometryInstance3D = p[0]
 	var ab: AABB = p[2]
 	var xf: Transform3D = g.global_transform if int(p[1]) < 0 else g.global_transform * (g as MultiMeshInstance3D).multimesh.get_instance_transform(p[1])
+	if F521.ON and g.get_child_count() > 0: F521.grow_box(g, by, ab, face); stats.grown += 1; return
 	var c := ab.get_center()
 	var f := Vector3.ONE
 	var step := Vector3.ZERO
 	for ax in 3:
 		if ab.size[ax] < 0.02:
-			if ax == int(face[0]): step[ax] = GROW * (1.0 if int(face[1]) == 1 else -1.0)
-		else: f[ax] = (ab.size[ax] + GROW * 2.0) / ab.size[ax]
+			if ax == int(face[0]): step[ax] = by * (1.0 if int(face[1]) == 1 else -1.0)
+		else: f[ax] = (ab.size[ax] + by * 2.0) / ab.size[ax]
 	var s := Transform3D(Basis.from_scale(f), Vector3.ZERO)
 	var nx := Transform3D(Basis(), c + step) * s * Transform3D(Basis(), -c) * xf
 	if step != Vector3.ZERO: stats.stepped += 1
