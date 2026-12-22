@@ -34,6 +34,7 @@ const C325 := preload("res://scripts/level/cam325/cam325.gd")   # cam325: more u
 const F343 := preload("res://scripts/level/fix343/fix343.gd")   # fix343: far stacks (beta pass 47)
 const P500 := preload("res://scripts/level/phase500/phase500.gd")   # phase500: the list is made a slice a frame
 const C495U := preload("res://scripts/level/cam495/cam495_units.gd")   # cam495
+const O636 := preload("res://scripts/level/o636/o636.gd")   # o636: units out of reach rest, rays per piece
 const MAX_HID := 10
 const HOLD := 0.6
 const REACH := 4.6
@@ -174,15 +175,16 @@ func _refresh() -> void:
 	_units.assign(l.out)
 
 func add_static(to: Array, part: int) -> void:
+	if part == 2: add_static(to, 4)
 	match part:
 		0:
 			if C220.ON: to.append_array(C220.units(Game.level))
 			to.append_array(preload("res://scripts/level/cam293/cam293.gd").units(Game.level))     # cam293: hint signs (no collider) as units
 		1: to.append_array(C325.units(Game.level))     # cam325: plaza shop awnings, arena back stacks
-		2:
+		4:
 			to.append_array(preload("res://scripts/level/swing380/swing380.gd").units(Game.level))     # swing380: the docks cargo lift beside the hook 6 swing
 			to.append_array(preload("res://scripts/level/body414/body414.gd").units(Game.level))     # body414: gadget lock padlocks (beta 55 vault board)
-			to.append_array(C495U.units(Game.level))     # cam495: loose props outside the later fights
+		2: to.append_array(C495U.units(Game.level))     # cam495: loose props outside the later fights
 		3:
 			F343.tune(to)     # fix343: bale stacks are seen from further off
 			preload("res://scripts/level/fix371/fix371_lip.gd").tune(to, hid)     # fix371: a baled cover block's glowing lip hides with its stack
@@ -239,7 +241,7 @@ func _process(dt: float) -> void:
 	if cam == null: return
 	_rt -= dt
 	if _rt <= 0.0:
-		_rt = P500.EVERY187 if P500.ON else 2.0
+		_rt = (O636.EVERY187 if O636.ON else P500.EVERY187) if P500.ON else 2.0
 		if P500.ON and not _units.is_empty(): _job = P500.Units.new()
 		else: _refresh(); _near500 = S500.Near.new()
 	if _job != null and _job.step(self):
@@ -251,6 +253,8 @@ func _process(dt: float) -> void:
 	var lens := _lens(cam)
 	var vc := _pl.global_position + Vector3(0, 1.0, 0)
 	var dv := lens.distance_to(vc)
+	var o6: bool = O636.ON and P193.ON
+	if o6: O636.tick(lens, vc, dt)
 	_hit.clear()
 	var dirs_ready := false
 	var near: Array
@@ -260,12 +264,22 @@ func _process(dt: float) -> void:
 	else: near = P193.near_units(P238.coarse(_units, lens) if P238.ON else _units, lens, NEAR) if P193.ON else _units     # perf193: only the units near the lens
 	if S500.CHECK: S500.check_near(near, _units, lens, NEAR)
 	if S500.tris != null: S500.tris.step()
+	if _chk != null: _chk.before(self)
+	if o6: near = O636.awake(near)
 	for u in near:
-		if u.has("c495") and not (u.box as AABB).intersects_segment(lens, vc) and not (u.box as AABB).grow(0.6).has_point(lens): continue       # cam495: its props only matter between the lens and him, or right at the lens
+		if o6 and float(u.get("_o6", 0.0)) > O636.way: continue
+		if u.has("c495"):      # cam495: its props only matter between the lens and him, or right at the lens
+			if o6 and float(u.get("_o6p", 0.0)) > O636.path: continue
+			if not (u.box as AABB).intersects_segment(lens, vc) and not (u.box as AABB).grow(0.6).has_point(lens):
+				if o6: O636.rest495(u, u.box)
+				continue
 		var bx: AABB = P193.unit_box(u) if P193.ON else _box(u)
+		if o6: O636.moved(u, bx)
 		u.box = bx
 		if S500.tris != null and not u.has("_q500") and bx.size != Vector3.ZERO and bx.grow(float(u.get("near", NEAR)) + S500.Tris.AHEAD).has_point(lens): S500.tris.want(u)
-		if bx.size == Vector3.ZERO or not bx.grow(u.get("near", NEAR)).has_point(lens): continue
+		if bx.size == Vector3.ZERO or not bx.grow(u.get("near", NEAR)).has_point(lens):
+			if o6 and bx.size != Vector3.ZERO and (hid.is_empty() or not hid.has(_key(u))): O636.rest(u, bx, _far(u), lens)
+			continue
 		var key := _key(u)
 		var held: bool = hid.has(key)
 		if not held and _stands_on(bx): continue
@@ -281,13 +295,19 @@ func _process(dt: float) -> void:
 		if not inside:
 			var reach := maxf(minf(u.get("reach", REACH), maxf(dv - 0.3, 0.5)), u.get("rmin", 0.0))
 			if C227.ON: reach = C227.reach(u, lens, reach, REACH)
-			for di in _dirs.size():
-				if (not P238.ON or P238.seg(bx, lens, _dirs[di], reach)) and _ray_unit(u, lens, _dirs[di], reach):
-					hits += 1
-					if TOP_RAYS.has(di): top += 1
+			if o6:
+				var r6 := O636.rays(self, u, bx, lens, _dirs, reach)
+				hits = r6.x; top = r6.y
+			else:
+				for di in _dirs.size():
+					if (not P238.ON or P238.seg(bx, lens, _dirs[di], reach)) and _ray_unit(u, lens, _dirs[di], reach):
+						hits += 1
+						if TOP_RAYS.has(di): top += 1
 		var need: int = u.get("need", POST_N if u.has("thin") else COVER_N)
 		var canopy: bool = on188() and not u.has("blk") and not u.has("thin") and top >= TOP_N and bx.position.y > lens.y - 0.3
-		if inside or hits >= need or canopy or C495U.covers(self, u, key, bx, lens, held):     # cam495: or it hides Vesk altogether
+		var want: bool = inside or hits >= need or canopy or C495U.covers(self, u, key, bx, lens, held)
+		if _chk != null: _chk.look(self, u, bx, lens, dv, [key, inside, hits, top, want])
+		if want:     # cam495: or it hides Vesk altogether
 			_hit[key] = true
 			if held: hid[key].hold = HOLD
 			elif hid.size() < MAX_HID:
@@ -297,7 +317,10 @@ func _process(dt: float) -> void:
 				if inside: stats.inside_hides += 1
 				else: stats.cover_hides += 1
 				if log_on: print("[cam187] hides ", u.name, " rays %d inside %s box %s" % [hits, inside, bx.size.snapped(Vector3(.1, .1, .1))])
-	if hid.is_empty(): return
+	if _chk != null: _chk.frame(self, lens, vc, dv, dt)
+	if hid.is_empty():
+		if _chk != null: _chk.done(self)
+		return
 	var drop: Array = []
 	for key in hid:
 		if _hit.has(key): continue
@@ -310,6 +333,13 @@ func _process(dt: float) -> void:
 	for key in drop:
 		_show_unit(hid[key].u)
 		hid.erase(key)
+	if _chk != null: _chk.done(self)
+
+var _chk = preload("res://scripts/level/o636/o636_check.gd").new() if O636.CHECK else null
+
+## o636: how near the lens must come before anything is done with the unit (spike500 makes its triangles a little earlier)
+func _far(u: Dictionary) -> float:
+	return float(u.get("near", NEAR)) + (S500.Tris.AHEAD if S500.tris != null and not u.has("_q500") else 0.0)
 
 ## what Vesk stands on is never taken away
 func _stands_on(bx: AABB) -> bool:
