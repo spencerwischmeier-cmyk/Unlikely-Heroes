@@ -35,6 +35,7 @@ const DRUM_R := 1.9          # drum radius (m); it is as wide as the gangway
 const DRUM_W := 6.6
 const DRUM_VMAX := 12.0
 const RIDE_T := 15.0          # the cargo lift's trip (half its 30 s cycle)
+const R495 := preload("res://scripts/level/ride495/ride495.gd")   # `--no-ride495`
 const U_HOOK := 0.42          # how far out the barge grapples the lift
 const DRAG_MAX := 6.0         # how far the barge hauls the lift off its line before the clock runs out
 const BARGE_D := 11.0         # barge stand-off from the lift
@@ -448,7 +449,7 @@ func _lift_tick(dt: float) -> void:
 			bd.position = bd.position.move_toward(lift_m.a, 6.0 * dt)
 			if run.board <= 0.0: run.phase = "ride"; Snd.at("lift_move", bd.global_position, -2)
 		"ride":
-			run.u = minf(1.0, run.u + dt / RIDE_T * run.speed)
+			run.u = minf(1.0, run.u + dt / RIDE_T * R495.tow_speed(run, dt))   # ride495: eased back to speed after the snap
 			if not run.hooked and run.u >= 0.2 and not run.has("barge"): _barge_spawn()
 			if not run.hooked and run.u >= U_HOOK: _lift_hook()
 			if run.u >= 1.0: _lift_arrive(); return
@@ -456,6 +457,7 @@ func _lift_tick(dt: float) -> void:
 			run.tow -= dt
 			var drag: float = 1.0 - maxf(run.tow, 0.0) / run.tow_max
 			run.off = lerpf(run.off, DRAG_MAX * drag, 1.0 - exp(-3.0 * dt))
+			R495.tow_brake(run, dt, RIDE_T)   # ride495: the bite brakes the lift, not one dead stop
 			run.bot_t = run.get("bot_t", 0.0) + dt
 			if run.bot_t > 10.0 and not run.get("third", false):
 				run.third = true; _lift_hornets(1)
@@ -463,7 +465,7 @@ func _lift_tick(dt: float) -> void:
 			if run.tow <= 0.0: _lift_towed()
 		"snap":
 			run.snap_t -= dt
-			run.off = move_toward(run.off, 0.0, 4.0 * dt)
+			run.off = R495.tow_back(run, dt)   # ride495
 			if run.snap_t <= 0.0 and run.off < 0.05: run.phase = "ride"; run.speed = 1.0
 		"towed":
 			run.tow_back -= dt

@@ -125,7 +125,11 @@ func _plant(i: int) -> void:
 	_step_n += 1
 	# a walk is softer than a run (the old clock played every step at -12)
 	var db := lerpf(-16.0, -12.0, clampf((hs - 1.5) / 5.0, 0.0, 1.0))
+	_foot = i
+	var n0 := heard.size()
 	Snd.play("step_metal", db, 0.12)
+	_foot = -1
+	if LOG and heard.size() == n0 and _skid_just(t): covered.append([t, i])
 	stats.steps += 1
 
 var stats := { steps = 0, skids = 0 }
@@ -149,7 +153,16 @@ static func skid(p: Node) -> void:
 
 # ------------------------------------------------------------------ logger
 var rows: Array = []          # per tick
-var heard: Array = []         # [t, name, db, kind]
+var heard: Array = []         # [t, name, db, kind, foot (0 L, 1 R, -1 not a foot plant)]
+var _foot := -1               # the foot whose step is being played
+var covered: Array = []       # [t, foot]: steps Snd dropped because a turn skid had just played the same floor sound
+## flake498: Snd drops a sound repeated within 30 ms of real time, so a step 25 ms after the (louder) skid is dropped or not
+## depending on how fast the machine runs the test. Only a step the game asked for, right after a skid, counts as covered
+func _skid_just(t: float) -> bool:
+	for k in range(heard.size() - 1, -1, -1):
+		if t - float(heard[k][0]) > 0.05: return false
+		if heard[k][3] == "skid": return true
+	return false
 var _loops := {}
 static func hear(n: String, db: float, kind := "play") -> void:
 	if inst != null and is_instance_valid(inst) and LOG: inst._hear(n, db, kind)
@@ -162,7 +175,7 @@ func _hear(n: String, db: float, kind: String) -> void:
 		var on := db > -100.0
 		if bool(_loops.get(n, false)) == on: return
 		_loops[n] = on
-	heard.append([t_now(), n, db, kind])
+	heard.append([t_now(), n, db, kind, _foot])
 
 func _trace(_dt: float) -> void:
 	var anim: AnimationPlayer = pl.get("anim")
@@ -223,6 +236,7 @@ func _truth() -> Array:
 	out.sort_custom(func(a, b): return a[0] < b[0])
 	return out
 
+const EARLY := 0.1            # s; the same foot lands 0.48 s apart at a full run, so this never reaches its last step
 func _summary() -> void:
 	var lines: PackedStringArray = []
 	plants = _truth()
@@ -246,7 +260,7 @@ func _summary() -> void:
 			lines.append("LANDSTEP t %.3f %s db %.1f" % [e[0], e[1], e[2]])
 		else: steps.append(e)
 	var moving_plants: Array = plants.filter(func(p): return p[2] and float(p[3]) > 0.6 and String(p[4]) in LOCO)
-	var in_step := 0; var late := 0; var air := 0; var still := 0; var dbl := 0; var missed := 0
+	var in_step := 0; var late := 0; var air := 0; var still := 0; var dbl := 0; var missed := 0; var early := 0; var under := 0
 	var offs: Array = []
 	var prev := -9.0
 	for e in steps:
@@ -274,7 +288,17 @@ func _summary() -> void:
 		var nearland := false
 		for e in heard:
 			if e[1] == "land" and absf(float(e[0]) - t) < 0.2: nearland = true
-		if not hit and not nearland: missed += 1
+		# flake498: a foot that glides in is heard as it comes within 12 mm of its floor, up to 67 ms before the plant this
+		# scoring finds afterwards. How early depends on the idle pose he set off from (picked at random), so the 60 ms
+		# above called a step that was played "silent" in some runs. That foot's own step, at most EARLY before, is it
+		var own_step := false
+		for e in steps:
+			if int(e[4]) == int(p[1]) and float(e[0]) < t and t - float(e[0]) <= EARLY: own_step = true; break
+		if hit or nearland: continue
+		if covered.any(func(c): return int(c[1]) == int(p[1]) and absf(float(c[0]) - t) <= 0.06):
+			under += 1; lines.append("COVERED t %.3f %s: by the turn skid" % [t, "L" if p[1] == 0 else "R"]); continue
+		if own_step: early += 1; lines.append("EARLY t %.3f %s: its step came first" % [t, "L" if p[1] == 0 else "R"])
+		else: missed += 1; lines.append("SILENT t %.3f %s hs %.2f clip %s" % [t, "L" if p[1] == 0 else "R", p[3], p[4]])
 	for p in plants: lines.append("PLANT t %.3f %s grounded %s hs %.2f clip %s" % [p[0], "L" if p[1] == 0 else "R", p[2], p[3], p[4]])
 	# landings: fall height vs level
 	var lands: Array = heard.filter(func(e): return e[1] == "land")
@@ -294,8 +318,8 @@ func _summary() -> void:
 			lines.append("SND t %.3f %s db %.1f | grounded %s hs %.2f vy %.1f clip %s" % [e[0], e[1], e[2], r[1] if r else "?", r[2] if r else 0.0, r[3] if r else 0.0, r[4] if r else "?"])
 	offs.sort()
 	var med: float = offs[offs.size() / 2] if not offs.is_empty() else 0.0
-	var summ := "[foley353] SUMMARY %s | steps %d, within 30 ms of a plant %d, off %d, airborne %d, standing %d, doubles (<150 ms) %d | moving plants %d, silent %d | median offset %+.0f ms | landings %d (floor layer %d)" % [
-		"ON" if ON else "OFF", steps.size(), in_step, late, air, still, dbl, moving_plants.size(), missed, med * 1000.0, lands.size(), land_steps]
+	var summ := "[foley353] SUMMARY %s | steps %d, within 30 ms of a plant %d, off %d, airborne %d, standing %d, doubles (<150 ms) %d | moving plants %d, silent %d, early (60-100 ms) %d, under a skid %d | median offset %+.0f ms | landings %d (floor layer %d)" % [
+		"ON" if ON else "OFF", steps.size(), in_step, late, air, still, dbl, moving_plants.size(), missed, early, under, med * 1000.0, lands.size(), land_steps]
 	print(summ)
 	lines.insert(0, summ)
 	if a("--foley353-test"):
@@ -311,6 +335,7 @@ func _summary() -> void:
 			if e[3] == "skid" and String(e[1]).begins_with("step_gravel") and ON: bad.append("gravel skid")
 		var res := "[foley353] TEST %s %s" % ["PASS" if bad.is_empty() else "FAIL", ", ".join(bad)]
 		print(res); lines.insert(0, res)
+		if not bad.is_empty(): (Engine.get_main_loop() as SceneTree).quit(1)      # sets the exit code (this node has left the tree by now)
 	if out_path != "":
 		var f := FileAccess.open(out_path, FileAccess.WRITE)
 		if f: f.store_string("\n".join(lines) + "\n")
