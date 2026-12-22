@@ -19,8 +19,27 @@ const CACHES := [
 	["res://scripts/level/perf193/perf193.gd", ["_tick"]],
 	["res://scripts/level/yard/yard_kit.gd", ["_meshes"]],
 	["res://scripts/level/docks/depot.gd", ["_mats"]],
+	["res://scripts/level/keep494/keep494.gd", ["_meshes"]],   # soak495: keyed by the source mesh's id: the old level's resized copies can't be asked for again
 	["res://scripts/level/look183/look183.gd", ["_lan_cache"]],   # keyed by life147's material ids (new each load once life147's cache is dropped)
 ]
+
+## soak495: caches keyed by instance id alone (ids are never reused): when a level starts, the ids of what has been freed
+## since go; live ones stay known (shared materials that are already done are not done twice). `--no-soak495` keeps them.
+const PRUNE := [
+	["res://scripts/level/aniso366/aniso366.gd", "seen"],
+	["res://scripts/level/sort335/sort335.gd", "_free"],
+	["res://scripts/level/walla376/walla376_log.gd", "_mp3s"],
+]
+
+func _ready() -> void:
+	if not preload("res://scripts/level/soak495/soak495.gd").ON: return
+	for c in PRUNE:
+		var sc: Script = ResourceLoader.get_cached_ref(c[0]) if ResourceLoader.has_cached(c[0]) else null
+		var v = sc.get(c[1]) if sc else null
+		if not (v is Dictionary): continue
+		var n0: int = v.size()
+		for k in v.keys(): if k is int and not is_instance_id_valid(k): v.erase(k)
+		if OS.get_cmdline_user_args().has("--soak258-log") and v.size() < n0: print("[soak495] prune %s: %d -> %d" % [String(c[0]).get_file(), n0, v.size()])
 
 func _exit_tree() -> void:
 	var log_on := OS.get_cmdline_user_args().has("--soak258-log")

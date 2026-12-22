@@ -289,8 +289,11 @@ static func step_marks(dt: float) -> void:
 	_mt = 0.0
 	for i in range(_marks.size() - 1, -1, -1):
 		var e: Array = _marks[i]
+		# soak495: the test comes before the typed assign. After a Quit to Title the old scene's marks are freed, and assigning
+		# one to a Node3D stopped this loop there every time, so no mark was ever let go or hidden again in that session
+		if not is_instance_valid(e[0]): _marks.remove_at(i); continue
 		var mn: Node3D = e[0]
-		if not is_instance_valid(mn) or not mn.visible or not is_instance_valid(e[1]) or mn.global_position.distance_to(e[3]) > 0.2:
+		if not mn.visible or not is_instance_valid(e[1]) or mn.global_position.distance_to(e[3]) > 0.2:
 			_marks.remove_at(i); continue
 		var a: Transform3D = e[2]; var b: Transform3D = (e[1] as Node3D).global_transform
 		if a.origin.distance_to(b.origin) > 0.02 or (a.basis.x - b.basis.x).length() > 0.01 or (a.basis.z - b.basis.z).length() > 0.01:
