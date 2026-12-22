@@ -1,12 +1,12 @@
 extends RefCounted
-## find526 (`--no-find526` = off, PC only): the props the small finds hang on, seen up close. terrace_polish, plaza_polish and
-## junk_opening put them together from plain boxes, 8- to 20-sided cylinders and balls; Vesk stands on them or hits them, so they
+## find526 (`--no-find526` = off, PC only): the props the small finds hang on, seen up close. terrace_polish and plaza_polish
+## put them together from plain boxes, 8- to 20-sided cylinders and balls; Vesk stands on them or hits them, so they
 ## fill the screen. dress() swaps the drawn shapes once they are built:
 ##   Market     Auntie Cog's steamer (hooped bamboo baskets, a woven lid, dumplings once the lid is off), the pepper sack (gathered
 ##              folds, rolled neck, twine, a torn ribbon)
 ##   Gardens    the clipped hedge (leaves like the hedges round it, bot and duck), the koi feeder
 ##   Plaza      the tip tin, the barrel organ's case and hat; Pier A: the fish scale
-##   Junkyard   Lucky Clank's cabinet, globe collar and capsules
+## (Lucky Clank, the junkyard's capsule machine, is clank537's.)
 ## The same nodes keep moving, hiding and being hit as before: only `mesh` and `material_override` change, and sizes stay the same
 ## to a few centimetres. Shapes come from life513's builder; vertex colour carries the shading over the old textures.
 const Device := preload("res://scripts/device.gd")
@@ -21,7 +21,7 @@ static func on() -> bool:
 static func dress(L) -> void:
 	var t0 := Time.get_ticks_msec()
 	_mats.clear()
-	var t: Node = L.get_node_or_null("TerracePolish"); var p: Node = L.get_node_or_null("PlazaPolish"); var j: Node = L.get_node_or_null("JunkOpening")
+	var t: Node = L.get_node_or_null("TerracePolish"); var p: Node = L.get_node_or_null("PlazaPolish")
 	if t:
 		for n in t.get_children():
 			if n is StaticBody3D and "lid_flying" in n: _steamer(n)
@@ -33,9 +33,6 @@ static func dress(L) -> void:
 		if p._scale_post: _scale(p._scale_post)
 		for n in p.get_children():
 			if n is StaticBody3D and "crank" in n: _organ(n)
-	if j:
-		for n in j.get_children():
-			if n is StaticBody3D and "balls" in n: _clank(n)
 	print("[find526] %d materials, built in %d ms" % [_mats.size(), Time.get_ticks_msec() - t0])
 	_mats.clear()
 
@@ -447,36 +444,3 @@ static func _organ(s: Node) -> void:
 	B._lathe([[0.122, -0.1, 1.0, 0.0, _g(1.0)], [0.13, 0.08, 1.0, 0.0, _g(1.0)], [0.12, 0.098, 0.6, 0.8, _g(1.1)], [0.0, 0.094, 0.0, 1.0, _g(1.0)]], Transform3D.IDENTITY, 40)
 	_hoop(0.121, -0.065, 0.045, 0.006, Color(1.0, 0.45, 0.38))
 	_put(h[1], _end())
-
-# ---------------------------------------------------------------- Lucky Clank
-static func _clank(s: Node) -> void:
-	for m in _meshes(s.body):
-		if m == s.globe or (m as MeshInstance3D).mesh == null: continue
-		if (m as MeshInstance3D).mesh is BoxMesh and (m as MeshInstance3D).mesh.size.is_equal_approx(Vector3(0.84, 0.06, 0.74)):
-			_begin(); B._box(Vector3(0.84, 0.06, 0.74), Transform3D.IDENTITY, _g(1.0)); _hoop(0.33, 0.045, 0.05, 0.03, _g(1.05)); _hoop(0.33, 0.075, 0.02, 0.018, _g(1.2))      # the collar the globe sits in
-			_put(m, _end())
-		elif (m as MeshInstance3D).mesh is BoxMesh and (m as MeshInstance3D).mesh.size.is_equal_approx(Vector3(0.3, 0.22, 0.06)):
-			_begin()                                 # the chute: a dark mouth in a pressed steel surround, a lip to catch the prize
-			B._box(Vector3(0.24, 0.16, 0.05), Transform3D.IDENTITY, _g(0.35))
-			_put(m, _end())
-			_begin()
-			for y in [-0.095, 0.095]: B._box(Vector3(0.3, 0.03, 0.075), _at(Vector3(0, y, 0)), _g(1.0))
-			for x in [-0.135, 0.135]: B._box(Vector3(0.03, 0.22, 0.075), _at(Vector3(x, 0, 0)), _g(1.0))
-			B._box(Vector3(0.24, 0.02, 0.09), _at(Vector3(0, -0.075, 0.03), Basis(Vector3.RIGHT, 0.25)), _g(0.9))
-			var fr := MeshInstance3D.new(); fr.name = "Surround"; fr.mesh = _end(); fr.position = m.position
-			fr.material_override = _vc(preload("res://scripts/mats.gd").std(Color(0.42, 0.43, 0.45), 0.7, 0.4)); s.body.add_child(fr)
-		elif (m as MeshInstance3D).mesh is CylinderMesh and (m as MeshInstance3D).mesh.height > 0.1:      # the cap, with a knob
-			_begin(); _tube(0.2, 0.12, 0.12); _hoop(0.2, -0.045, 0.03, 0.012, _g(1.1)); B._ball(Vector3(0.045, 0.04, 0.045), _at(Vector3(0, 0.08, 0)), _g(1.1)); _put(m, _end())
-		else: _fine(m)
-	var g := SphereMesh.new(); g.radius = 0.4; g.height = 0.78; g.radial_segments = 40; g.rings = 20
-	if s.globe: s.globe.mesh = g
-	if s.balls:                                # capsules: a coloured half, a clear-white half and a seam
-		_begin(); var pr := []
-		for k in 13:
-			var a := -PI * 0.5 + PI * k / 12.0; pr.append([maxf(cos(a), 0.0) * 0.08 if k > 0 and k < 12 else 0.0, sin(a) * 0.08, cos(a), sin(a), _g(1.0)])
-		B._lathe(pr, Transform3D.IDENTITY, 20); _hoop(0.079, 0.0, 0.012, 0.004, _g(0.75), Transform3D.IDENTITY, 20)
-		var mm: MultiMesh = s.balls.multimesh; mm.mesh = _end()
-		s.balls.material_override = s.balls.material_override.duplicate(); s.balls.material_override.vertex_color_is_srgb = true       # bright capsules, not pastel, on Forward+
-		var rng := RandomNumberGenerator.new(); rng.seed = 7
-		for i in mm.instance_count:
-			var x := mm.get_instance_transform(i); x.basis = Basis.from_euler(Vector3(rng.randf() * TAU, rng.randf() * TAU, 0)); mm.set_instance_transform(i, x)

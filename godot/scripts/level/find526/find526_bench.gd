@@ -19,7 +19,6 @@ func _run() -> void:
 	var p: Node3D = load("res://scripts/level/plaza/plaza_polish.gd").new(); p.name = "PlazaPolish"; p.fight = false
 	p.busker_at = Vector3(-3.4, 0, 2.6); p.busker_yaw = 0.3; p.tin_at = Vector3(-1.4, 0, 2.6); p.scale_at = Vector3(0.6, 0, 2.9)
 	w.add_child(p); p.set_process(false)
-	var c: Node3D = load("res://scripts/level/junkyard/junk_opening.gd").Clank.new(); var j := Node3D.new(); j.name = "JunkOpening"; w.add_child(j); c.position = Vector3(2.8, 0, 2.6); j.add_child(c)
 	if X.on(): X.dress(w)
 	for n in t.get_children(): if "lid_flying" in n: n.lid.position += Vector3(0.75, -0.9, 0.7); n.lid.rotation.x = 0.0        # the lid beside it, to see inside
 	var cam := Camera3D.new(); cam.fov = 48; w.add_child(cam); cam.position = Vector3(0.1, 3.4, 8.2); cam.look_at(Vector3(0.1, 0.7, 1.0)); cam.make_current()
