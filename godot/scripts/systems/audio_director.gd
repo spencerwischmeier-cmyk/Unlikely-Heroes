@@ -228,6 +228,8 @@ const GroundPass := preload("res://scripts/level/ground/ground.gd")
 const Amb196 := preload("res://scripts/level/amb196/amb196.gd")
 const Step204 := preload("res://scripts/level/step204/step204.gd")   # step204 (`--no-step204`)
 const Surf221 := preload("res://scripts/level/surf221/surf221.gd")   # surf221 (`--no-surf221`)
+const A672 := preload("res://scripts/level/a672/a672.gd")   # a672: beds and hum follow the city's outages (`--no-a672`)
+const A673 := preload("res://scripts/level/a673/a673.gd")   # a673: Continue starts on the freed area's calm theme (`--no-a673`)
 const M518 := preload("res://scripts/level/music518/music518.gd")   # music518 (`--no-music518`)
 const M239 := preload("res://scripts/level/music239/music239.gd")   # music239 handoffs (`--no-music239`)
 var floor_steps := not OS.get_cmdline_user_args().has("--no-floor-steps")
@@ -321,7 +323,7 @@ func _music_for() -> String:
 	if chief_fight and chief_music and Snd.has_music("boss_chief"): return "boss_chief"
 	var a := area if AREAS.has(area) else "plaza"
 	if combat: return preload("res://scripts/level/music495/music495.gd").theme(a, AREAS[a].combat)   # music495: not the last fight's theme again
-	if (calm or calm_areas.has(a)) and Snd.has_music("area_%s_calm" % a): return "area_%s_calm" % a
+	if (calm or calm_areas.has(a) or A673.freed(a)) and Snd.has_music("area_%s_calm" % a): return "area_%s_calm" % a
 	return "area_" + a
 
 func pick_track(fade := 2.0) -> void:
@@ -465,7 +467,7 @@ func _update_beds(dt: float) -> void:
 		if lin > 0.01:
 			if M518.parked(p): M518.go_on(p); randf()     # music518: goes on from its place (and the same random numbers are drawn)
 			elif not p.playing: p.play(randf() * maxf(p.stream.get_length() - 1.0, 0.0))
-			Snd.set_db(p, AREAS[a].amb_db + linear_to_db(lin) - (5.0 if _area_has_own_bed(a) else 0.0))   # only on a real change (snd.gd)
+			Snd.set_db(p, AREAS[a].amb_db + linear_to_db(lin) - (5.0 if _area_has_own_bed(a) else 0.0) + A672.bed_db(a))   # only on a real change (snd.gd)
 		elif p.playing and not M518.parked(p):
 			if not M518.park(p): p.stop()
 
@@ -500,7 +502,7 @@ func _update_world(dt: float) -> void:
 	# more wind higher up (and less under a roof)
 	var y: float = Game.player.global_position.y
 	Snd.loop_extra["wind_loop"] = clampf((y - 5.0) / 14.0, 0.0, 1.0) * 6.0 - cover * 8.0
-	Snd.loop_extra["city_loop"] = -clampf((y - 8.0) / 12.0, 0.0, 1.0) * 6.0
+	Snd.loop_extra["city_loop"] = -clampf((y - 8.0) / 12.0, 0.0, 1.0) * 6.0 + A672.hum_db()
 
 func _in_pause_menu() -> bool:
 	var m: Node = Game.main.get_node_or_null("Menus") if Game.main else null
