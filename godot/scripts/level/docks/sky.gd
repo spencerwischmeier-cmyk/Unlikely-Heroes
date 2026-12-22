@@ -307,6 +307,7 @@ static func _birds(root: Node3D, A: Node3D) -> void:
 			items.append([Transform3D(Basis().scaled(Vector3.ONE * s), o), Color.WHITE, Color(rng.randf(), rng.randf(), 0, 0)])
 		var mm := _mm(n, bird, mat, items, true)
 		mm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		preload("res://scripts/level/g640/g640.gd").flock(mm)
 		A.flocks.append({ node = n, c = f[0], r = f[1], h = f[2], w = f[3], ph = rng.randf() * TAU })
 		A.horns.append({ node = n, every = 26.0, t = rng.randf_range(4.0, 20.0), sound = "docks_birds", db = -8.0, near = 45.0 })
 

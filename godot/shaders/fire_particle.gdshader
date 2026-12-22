@@ -9,6 +9,7 @@ uniform sampler2D depth_texture : hint_depth_texture, filter_linear_mipmap;
 
 varying vec4 pc;
 varying float seed;
+uniform bool g640 = false;           // no card edges in fog, a rounded foot, thinner at the lens (scripts/level/g640)
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p) {
@@ -35,11 +36,16 @@ void fragment() {
 	q.y *= 1.35;
 	float shape = 1.0 - length(q) - (n - 0.5) * 0.5;
 	float a = smoothstep(0.2, 0.55, shape);
+	if (g640) a *= smoothstep(0.0, 0.16, up) * smoothstep(0.0, 0.12, min(uv.x, 1.0 - uv.x));
 	float core = smoothstep(0.45, 0.8, shape);
 	vec3 col = mix(pc.rgb, vec3(1.0, 0.92, 0.7), core * whiten);
 	// soft where it meets geometry
 	float d = textureLod(depth_texture, SCREEN_UV, 0.0).r;
 	vec4 vp = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, d, 1.0); vp.xyz /= vp.w;
-	float soft = clamp((VERTEX.z - vp.z) / 0.4, 0.0, 1.0);
-	ALBEDO = col * intensity * a * pc.a * soft;
+	float soft = clamp((VERTEX.z - vp.z) / (g640 ? 0.4 + 2.4 * abs(uv.x - 0.5) : 0.4), 0.0, 1.0);   // g640: the foot curves up at its sides
+	if (g640) {
+		float near_fade = smoothstep(0.2, 1.0, -VERTEX.z);
+		ALBEDO = col * intensity;
+		ALPHA = clamp(a * pc.a * soft * near_fade, 0.0, 1.0);
+	} else ALBEDO = col * intensity * a * pc.a * soft;
 }

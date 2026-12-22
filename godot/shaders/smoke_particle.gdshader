@@ -12,6 +12,7 @@ varying vec4 pc;
 varying float age;
 varying float seed;
 varying float soft_m;
+uniform bool g640 = false;         // thinner at the lens (scripts/level/g640)
 uniform bool true583 = false;      // the dark smoke as dark as it is written, on PC too (scripts/level/true583)
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -50,6 +51,10 @@ void fragment() {
 	if (soft_k > 0.0) {
 		soft = soft * soft * (3.0 - 2.0 * soft);
 		a *= 1.0 - smoothstep(0.6, 1.0, length(q) * 2.0);   // haze577: round, and gone before the card's own border
+	}
+	if (g640) {
+		float near_fade = smoothstep(0.3, clamp(soft_m * 0.6, 1.2, 2.5), -VERTEX.z);
+		a *= near_fade;
 	}
 	ALBEDO = (true583 && !OUTPUT_IS_SRGB ? mix(pow((pc.rgb + vec3(0.055)) / 1.055, vec3(2.4)), pc.rgb / 12.92, lessThan(pc.rgb, vec3(0.04045))) : pc.rgb) * (0.75 + 0.5 * n);
 	ALPHA = clamp(a * pc.a * soft * (0.7 + 0.6 * n), 0.0, 1.0);
