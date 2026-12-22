@@ -43,6 +43,7 @@ const AREAS := {
 const SPECIES := {"frog": "cit_frog", "bird": "cit_bird", "mole": "cit_mole", "goat": "cit_goat"}
 const BARK := {"cit_frog": "frog", "cit_bird": "bird", "cit_mole": "mole", "cit_goat": "goat"}
 const WHO := {"frog": "dockhand", "bird": "traveler", "mole": "shopkeeper", "goat": "tourist"}
+const G710 := preload("res://scripts/level/g710/g710.gd")      # g710: people keep out of the stalls set back up
 const STALLS := ["res://models/market/mk_stall_fruit.glb", "res://models/market/mk_stall_pots.glb", "res://models/market/mk_stall_spice.glb"]
 const LUGGAGE := ["Chaos_suitcase_teal", "Chaos_suitcase_coral", "Chaos_suitcase_mustard", "Chaos_duffel"]
 const R234 := preload("res://scripts/level/return234/return234.gd")   # return234: a live return spread over a minute, out of view
@@ -318,6 +319,7 @@ func _reopen_stall(a: String, w: Array, live: bool) -> void:
 		(mi as GeometryInstance3D).visibility_range_end = 120.0
 		if lite: (mi as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	n.set_meta("stall_for", a)
+	G710.opened(n)
 	if live and R234.stall(self, n, xf.origin): pass
 	elif live:
 		var s := n.scale
@@ -426,6 +428,7 @@ func _layer_for(island: String) -> int:
 
 func _flush_pending() -> void:
 	var list := pending.duplicate(); pending.clear()
+	G710.settle(crowd)
 	for e in list:
 		if e[0] == "keeper":
 			if e[3] and R234.keeper(self, e[1], e[2]): continue
