@@ -90,11 +90,36 @@ static func _motion(a: Image, b: Image) -> float:
 func _shot(name_: String, from: Vector3, dir_: Vector3, tilt: float, fov := 70.0) -> bool:
 	if FileAccess.file_exists("%s/%s.png" % [dir, name_]) and (not pair or FileAccess.file_exists("%s/%s_off.png" % [dir, name_])):
 		return true                  # resume: a killed run (memory) picks up where it stopped
+	if pair and OS.get_cmdline_user_args().has("--atmos495-tight"):
+		return await _shot_tight(name_, from, dir_, tilt, fov)
 	if pair:
 		_atm(false)
 		if not await _shot1(name_ + "_off", from, dir_, tilt, fov): return false
 		_atm(true)
 	return await _shot1(name_, from, dir_, tilt, fov)
+
+## (atmos508) `--atmos495-tight`: the pair three frames apart (on, then off), so moving things barely move between them;
+## `--atmos495-fov=<deg>` narrows every view
+func _shot_tight(name_: String, from: Vector3, dir_: Vector3, tilt: float, fov: float) -> bool:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--atmos495-fov="): fov = float(a.get_slice("=", 1))
+	var cam := _cam(); cam.fov = fov; cam.current = true
+	cam.global_position = from
+	var o := Vector3(dir_.x, 0, dir_.z).normalized()
+	cam.look_at(from + o * 100.0 + Vector3(0, tan(deg_to_rad(tilt)) * 100.0, 0))
+	_atm(true)
+	if not await _wait(1.2): return false
+	var a: Image = await _grab()
+	if OS.get_cmdline_user_args().has("--atmos495-draws"):
+		print("[atmos495draws] %s draws %d objects %d prims %d" % [name_, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
+	_atm(false)
+	for i in 3: if not await F.frame(self): return false
+	var b: Image = await _grab()
+	_atm(true)
+	a.save_png("%s/%s.png" % [dir, name_]); b.save_png("%s/%s_off.png" % [dir, name_])
+	print("[atmos495shots] %s tight pair, change %.4f" % [name_, _motion(a, b)])
+	return true
 
 func _shot1(name_: String, from: Vector3, dir_: Vector3, tilt: float, fov := 70.0) -> bool:
 	var cam := _cam(); cam.fov = fov; cam.current = true
@@ -111,6 +136,9 @@ func _shot1(name_: String, from: Vector3, dir_: Vector3, tilt: float, fov := 70.
 				pe.emitting, pe.lifetime, pe.amount, pe.scale_amount_min, pe.scale_amount_max, pe.speed_scale, (pe.mesh as QuadMesh).size])
 	var a: Image = await _grab()
 	a.save_png("%s/%s.png" % [dir, name_])
+	if OS.get_cmdline_user_args().has("--atmos495-draws"):   # (atmos508) what the frame drew: a layer must add no draws
+		print("[atmos495draws] %s draws %d objects %d prims %d" % [name_, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
 	if not await _wait(4.0): return false
 	var b: Image = await _grab()
 	var m := _motion(a, b)
@@ -134,6 +162,28 @@ func _run() -> void:
 	var pl = Game.player
 	pl.set_physics_process(false); Game.input_locked = true
 	pl.global_position = Vector3(0, -400, 0)
+	# (atmos508) `--atmos495-ring=<bearing>,<bearing>..` (degrees) with `--atmos495-ring-y=<m>`: views from above the
+	# middle of the sky city's tower ring, out along each bearing, instead of the zone views
+	var ring := ""; var ring_y := 70.0
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--atmos495-ring="): ring = a.get_slice("=", 1)
+		if a.begins_with("--atmos495-ring-y="): ring_y = float(a.get_slice("=", 1))
+	if ring != "":
+		var sw := L.find_child("SkyWorld", false, false) as Node3D
+		var c: Vector3 = sw.to_global(Vector3(0, ring_y, -10)) if sw else Vector3(0, ring_y, 0)
+		var n508 := L.get_node_or_null("Atmos508")                  # (during the panic) until the ring's cut has spread
+		for i in 90:
+			if n508 == null: break
+			var st: Dictionary = n508.get("stats")
+			if int(st.towers) > 0 and (int(st.out) >= 100 or (int(st.out) == 0 and not n508.is_processing())): break   # cut spread, or lit again
+			if not await _wait(1.0): return
+		print("[atmos495shots] ring: atmos508 ", n508.get("stats") if n508 else "off")
+		for b in ring.split(","):
+			var r := deg_to_rad(float(b))
+			var o: Vector3 = (sw.global_transform.basis * Vector3(sin(r), 0, -cos(r))) if sw else Vector3(sin(r), 0, -cos(r))
+			if not await _shot("ring_%s" % b, c, o, -7.0): return
+		var dn := FileAccess.open(dir + "/done.txt", FileAccess.WRITE); dn.store_string("done\n"); dn.close()
+		get_tree().quit(0); return
 	var zs: Array = Game.level.zones if Game.level and "zones" in Game.level else []
 	var cs: Array = []; var ids: Array = []; var seen := {}
 	var mid := Vector3.ZERO
