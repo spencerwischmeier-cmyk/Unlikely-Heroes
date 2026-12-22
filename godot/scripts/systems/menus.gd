@@ -56,6 +56,7 @@ const P39 := preload("res://scripts/systems/progress39.gd")
 const PROGRESS_SIZE := Vector2(1180, 712)
 const MOVES_SIZE := Vector2(1180, 690)
 const SETTINGS_SIZE := Vector2(780, 650)
+const P497 := preload("res://scripts/level/pad497/pad497.gd")
 const PCS := preload("res://scripts/pc_settings.gd")   # tabbed PC settings (graphics, display, keys...)
 const O237 := preload("res://scripts/level/open237/open237.gd")
 const Teach := preload("res://scripts/systems/teach.gd")
@@ -817,6 +818,7 @@ func _slider_row(parent: Control, key: String, text: String, lo: float, hi: floa
 	var s := HSlider.new(); s.min_value = lo; s.max_value = hi; s.step = stp; s.custom_minimum_size = Vector2(300 if PCS.on() else 260, 34)
 	s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	s.focus_mode = Control.FOCUS_ALL
+	s.scrollable = not P497.ON      # pad497: the wheel scrolls the page, not the setting
 	var track := StyleBoxFlat.new(); track.bg_color = Color(0.1, 0.18, 0.26); track.set_corner_radius_all(5)
 	track.content_margin_top = 5; track.content_margin_bottom = 5
 	var fill := StyleBoxFlat.new(); fill.bg_color = Color(0.37, 0.95, 1.0); fill.set_corner_radius_all(5)
@@ -1191,6 +1193,7 @@ func _draw_move_row(row: Control, m: Array) -> void:
 		if s.begins_with("@"):
 			var k: String = KEYS[s.substr(1)][moves_dev]
 			if moves_dev == 0 and PCS.on() and KEY_ACTIONS.has(s.substr(1)): k = PCS.label(KEY_ACTIONS[s.substr(1)], k)
+			elif moves_dev == 0 and PCS.on(): k = P497.moves_key(s.substr(1), k)
 			elif moves_dev == 1 and not preload("res://scripts/pad.gd").old():   # pad48: the button the action is on now (rebindable)
 				var pa: String = { swap = "weapon_wheel", stick = "" }.get(s.substr(1), KEY_ACTIONS.get(s.substr(1), ""))
 				if pa != "": k = preload("res://scripts/pad.gd").btn(pa)
@@ -1510,6 +1513,7 @@ func _touch() -> bool:
 func _track_device(e: InputEvent) -> void:
 	var d := ui_dev
 	if e is InputEventScreenTouch or e is InputEventScreenDrag: d = 2
+	elif preload("res://scripts/level/pad498/pad498.gd").ON and ui_dev != 2: preload("res://scripts/level/pad498/pad498.gd").feed(e); return   # pad498: one answer to what is in hand
 	elif e is InputEventJoypadButton or (e is InputEventJoypadMotion and absf((e as InputEventJoypadMotion).axis_value) > 0.5): d = 1
 	elif e is InputEventKey or (e is InputEventMouseButton and e.device != InputEvent.DEVICE_ID_EMULATION): d = 0
 	if d != ui_dev:
@@ -1517,7 +1521,7 @@ func _track_device(e: InputEvent) -> void:
 		_refresh_hints()
 
 func _hint(kb: String, pad: String, touch: String) -> String:
-	return ([kb, Pad.fill(pad), touch][ui_dev]) if ux else kb
+	return preload("res://scripts/level/pad498/pad498.gd").keep(([kb, Pad.fill(pad), touch][ui_dev]) if ux else kb, _hint.bind(kb, pad, touch))   # pad498: a line on screen is worded again
 
 func _refresh_hints() -> void:
 	if title_hint: title_hint.text = _hint("Arrows / W S to choose    Enter to select", "D-pad / stick to choose    {ui_accept} to select    {ui_cancel} to go back", "Tap a button to pick it")
@@ -2035,6 +2039,7 @@ func _listen_input(e: InputEvent) -> void:
 	if code == "-": info_note = "Slot cleared."
 	elif from != "" and from != PCS._row(row)[1]: info_note = "%s was on %s: the two swapped." % [PCS.name_of(code), from]
 	else: info_note = "%s set to %s." % [PCS._row(row)[1], PCS.name_of(code)]
+	info_note = P497.note(row, "" if code == "-" else code, from, info_note)      # pad497: an action left without a key is named
 	_save_settings()
 
 ## pad48: waiting for a controller button for a row's CONTROLLER slot. Options / touchpad / Esc cancel,
