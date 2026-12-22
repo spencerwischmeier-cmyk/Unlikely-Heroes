@@ -620,8 +620,11 @@ func _burst(kind: String, pos: Vector3, dir: Vector3, col: Color) -> void:
 	var wp: WeakRef = weakref(p)     # fix165: weak, a lambda capturing a freed node errors when it is called
 	get_tree().create_timer(p.lifetime + 0.15).timeout.connect(func(): var q = wp.get_ref(); if q != null: q.emitting = false; q.visible = false)
 
+const G654 := preload("res://scripts/level/g654/g654.gd")
 func _ripple(pos: Vector3, size: float, water: bool) -> void:
 	stats.ripple += 1
+	if G654.ring(pos, size):      # the puddle draws it itself, inside its own edge
+		AE.play3("s50_splash", pos, -19.0, 1.2 if water else 0.9, 0.1, 0.15); return
 	var mi: MeshInstance3D = null
 	for q in _ring_pool: if not q.visible: mi = q; break
 	if mi == null:
