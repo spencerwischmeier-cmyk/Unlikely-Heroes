@@ -148,6 +148,7 @@ var t := 0.0
 ## Kept for callers that still poke at the old label (e.g. tests).
 var obj_label: Label = Label.new()
 const S430 = preload("res://scripts/level/shake430/shake430.gd")
+const H495 := preload("res://scripts/level/hurt495/hurt495.gd")   # hurt495: how a hit on Vesk reads (`--no-hurt495`)
 func _notification(what: int) -> void:   # soak258: obj_label never joins the tree, so it was orphaned on every scene reload
 	if what == NOTIFICATION_PREDELETE and is_instance_valid(obj_label): obj_label.free()
 
@@ -456,7 +457,7 @@ func _process(dt: float) -> void:
 	vig_a = maxf(0.0, vig_a - dt * 1.6)
 	var low := 0.0
 	if hull <= 2:
-		low_t += dt; low = 0.22 + 0.12 * sin(low_t * 5.0)
+		low_t += dt; low = H495.low_edge(0.22 + 0.12 * sin(low_t * 5.0), hull, low_t)   # hurt495: deeper on the last cell
 	vignette.modulate.a = maxf(vig_a, low)
 	banner_t -= dt
 	sub_t -= dt
@@ -1138,18 +1139,18 @@ func _draw_cross() -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam and player:
 		for dm in dmg_arrows:
-			var to: Vector3 = dm.pos - player.global_position
-			var loc: Vector3 = cam.global_transform.basis.inverse() * to
-			var ang := atan2(loc.x, -loc.z)          # 0 = straight ahead = up on screen
+			var ang := H495.angle(cam, player, dm.pos)          # 0 = straight ahead = up on screen (hurt495: from the flat bearing)
+			var hk: float = dm.get("k", 1.0)          # hurt495: sized by the hit
 			var al: float = clampf(1.0 - (dm.t - 0.6) / 0.8, 0.0, 1.0) * clampf(dm.t / 0.08, 0.0, 1.0)
 			var dir := Vector2(sin(ang), -cos(ang))
 			var side := Vector2(-dir.y, dir.x)
 			var r0 := 92.0 + 8.0 * sin(dm.t * 12.0)
-			var tip := c + dir * (r0 + 34)
-			var pts := PackedVector2Array([tip, c + dir * r0 + side * 26, c + dir * (r0 + 8), c + dir * r0 - side * 26])
-			cross.draw_colored_polygon(PackedVector2Array([tip + dir * 4, c + dir * (r0 - 3) + side * 31, c + dir * (r0 + 6), c + dir * (r0 - 3) - side * 31]), Color(HD.INK, 0.8 * al))
+			var tip := c + dir * (r0 + 34 * hk)
+			var pts := PackedVector2Array([tip, c + dir * r0 + side * 26 * hk, c + dir * (r0 + 8), c + dir * r0 - side * 26 * hk])
+			cross.draw_colored_polygon(PackedVector2Array([tip + dir * 4, c + dir * (r0 - 3) + side * (26 * hk + 5), c + dir * (r0 + 6), c + dir * (r0 - 3) - side * (26 * hk + 5)]), Color(HD.INK, 0.8 * al))
+			if H495.ON: cross.draw_polyline(PackedVector2Array([tip, pts[1], pts[2], pts[3], tip]), Color(1, 0.93, 0.82, 0.95 * al), 5.0, true)     # hurt495: a pale rim, or it is lost over Vesk's red flash
 			cross.draw_colored_polygon(pts, Color(1, 0.25, 0.18, 0.9 * al))
-			cross.draw_line(c + dir * (r0 + 6) + side * 16, tip - dir * 6, Color(1, 0.75, 0.65, 0.8 * al), 2.0, true)
+			cross.draw_line(c + dir * (r0 + 6) + side * 16 * hk, tip - dir * 6, Color(1, 0.75, 0.65, 0.8 * al), 2.0, true)
 
 
 ## melee202: the wrench cool-down, a short arc under the reticle that only shows while the wrench is
