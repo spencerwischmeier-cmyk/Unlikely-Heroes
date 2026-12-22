@@ -48,7 +48,11 @@ static var _pin_paths: PackedStringArray = []
 static func play_scripts() -> PackedStringArray:
 	var out := PackedStringArray()
 	var args := OS.get_cmdline_user_args()
-	for e in [["env361", "e361"], ["env396", "e396"], ["env402", "e402"]]:      # (load(): all three are compiled by the title)
+	var envs := [["env361", "e361"], ["env396", "e396"], ["env402", "e402"]]
+	if not args.has("--no-load496"):     # load496 (2026-12-22): the later dressing layers too, and the light survey lights226 runs ~40 s into play
+		envs.append_array([["env422", "e422"], ["env451", "e451"], ["env477", "e477"]])
+		if not args.has("--no-lights226"): out.append("res://scripts/level/lights226/lights226_probe.gd")
+	for e in envs:      # (load(): all of them are compiled by the title)
 		var E: Script = load("res://scripts/level/%s/%s.gd" % [e[0], e[0]])
 		if not E.on(): continue
 		for a in E.AREAS:
