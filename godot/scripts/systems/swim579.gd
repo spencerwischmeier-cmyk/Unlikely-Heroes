@@ -69,8 +69,10 @@ func _look(m: MeshInstance3D) -> void:
 		last.erase(id); due.append(id)
 	else: last[id] = m.global_transform
 
-static func moved(a: Transform3D, b: Transform3D) -> bool:
-	return a.origin.distance_to(b.origin) > MOVED or a.basis.x.distance_to(b.basis.x) > MOVED or a.basis.y.distance_to(b.basis.y) > MOVED
+## moved or turned. A change of size alone is not: aa280 and img497 thicken still rails with the distance to the camera.
+static func moved(a: Transform3D, b: Transform3D, by := MOVED) -> bool:
+	return a.origin.distance_to(b.origin) > by or a.basis.x.normalized().distance_to(b.basis.x.normalized()) > MOVED \
+		or a.basis.y.normalized().distance_to(b.basis.y.normalized()) > MOVED
 
 func _carried(n: Node) -> bool:
 	var p := n.get_parent()
