@@ -26,6 +26,7 @@ static func start(early := false) -> void:     # load495: shot.gd calls it first
 	if LOG: print("[load312] %d script compiles requested in %d ms" % [_req.size(), Time.get_ticks_msec() - _t0])
 
 static func at_title() -> void:
+	preload("res://scripts/level/load614/load614_mesh.gd").at_title()   # load614
 	if not ON: return
 	if not L495.at_title():     # load495: a part failed; find the scripts that no longer parse
 		for p in FileAccess.get_file_as_string(LIST).split("\n", false):
@@ -40,12 +41,16 @@ static func at_title() -> void:
 		if r is Script and not (r as Script).can_instantiate(): _bad.append(p)   # a stale entry that no longer parses: off the list
 	if LOG: print("[load312] %d script requests released at the title (%d still loading then, %d failed)" % [_req.size(), waited, failed])
 	_req.clear()
+	preload("res://scripts/level/load614/load614.gd").later(_write)     # load614: listing the folders and writing the file waits for no one
+
+static func _write() -> void:
 	var out := PackedStringArray()
 	for p in preload("res://scripts/level/phone495/res_dir.gd").walk("res://scripts", ["gd"]):
 		if ResourceLoader.has_cached(p): out.append(p)
 	for p in _bad:
 		if out.has(p): out.remove_at(out.find(p))
 	out = preload("res://scripts/level/compile459/compile459.gd").drop_off(out)   # compile459: not the scripts of bots this level never fields
+	out = preload("res://scripts/level/load614/load614.gd").drop_dev(out)   # load614: not the test scripts
 	DirAccess.make_dir_recursive_absolute(LIST.get_base_dir())
 	var f := FileAccess.open(LIST, FileAccess.WRITE)
 	if f: f.store_string("\n".join(out)); f.close()

@@ -47,7 +47,8 @@ var _wait := 0.0
 var surfaces := 0
 var bake_ms := 0
 
-# search scratch (reused)
+# search scratch. mem616: made for a search and let go after it (6 MB that lay idle between Pings)
+static var M616: bool = preload("res://scripts/level/mem616/mem616.gd").ON
 var _g := PackedFloat32Array()
 var _par := PackedInt32Array()
 var _seen := PackedByteArray()
@@ -108,7 +109,7 @@ func _bake(budget_us: int) -> void:
 		_build_links()
 		stage = 3; ready_ = true
 		if OS.get_cmdline_user_args().has("--ping273-dbg"): print("[ping273] graph ready: %d surfaces, %d links, %d ms of baking" % [surfaces, links.size(), bake_ms])
-		_g.resize(W * H * K); _par.resize(W * H * K); _seen.resize(W * H * K)
+		if not M616: _g.resize(W * H * K); _par.resize(W * H * K); _seen.resize(W * H * K)
 		_en.resize(1200); _ec.resize(1200)
 	bake_ms += (Time.get_ticks_usec() - t0) / 1000
 
@@ -449,8 +450,14 @@ func _corridor_blocked(cx: int, cz: int, dxx: int, dzz: int, r: int, lo: float, 
 
 ## the node path from a to b (including both), or an empty array
 func find_path(a: int, b: int, max_exp := 30000, want_partial := true) -> PackedInt32Array:
+	if not ready_ or a < 0 or b < 0: return PackedInt32Array()
+	if M616: _g.resize(W * H * K); _par.resize(W * H * K); _seen.resize(W * H * K)
+	var out := _find(a, b, max_exp, want_partial)
+	if M616: _g = PackedFloat32Array(); _par = PackedInt32Array(); _seen = PackedByteArray()
+	return out
+
+func _find(a: int, b: int, max_exp: int, want_partial: bool) -> PackedInt32Array:
 	var out := PackedInt32Array()
-	if not ready_ or a < 0 or b < 0: return out
 	_g.fill(INF); _seen.fill(0)
 	_hs = 0
 	_g[a] = 0.0; _par[a] = -1

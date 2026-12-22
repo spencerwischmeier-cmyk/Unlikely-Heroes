@@ -6,12 +6,12 @@ extends RefCounted
 ##   --no-light75               leave it all out (before shots)
 ##   --light75-shots=<prefix>[,only=a,b]   free-camera still tour (see light75_shots.gd), saves <prefix>_<spot>.png
 const Light := preload("res://scripts/level/light75/light75.gd")
-const Shots := preload("res://scripts/level/light75/light75_shots.gd")
+const Shots := "res://scripts/level/light75/light75_shots.gd"   # mem616: a dev script, loaded only when its flag is given
 
 static func build(L) -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--light75-shots="):
-			var sh: Node = Shots.new(); sh.name = "Light75Shots"; sh.prefix = a.substr(16)
+			var sh: Node = load(Shots).new(); sh.name = "Light75Shots"; sh.prefix = a.substr(16)
 			L.add_child(sh); break
 	if OS.get_cmdline_user_args().has("--no-light75"): return
 	var n: Node = Light.new(); n.name = "Light75"

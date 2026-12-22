@@ -14,7 +14,7 @@ static func build(L) -> void:
 	Look.build(L)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--look46-shots="):
-			var s: Node = Look.Shots.new(); s.prefix = a.substr(15); s.name = "Look46Shots"
+			var s: Node = load("res://scripts/level/terrace/market_shots.gd").new(); s.prefix = a.substr(15); s.name = "Look46Shots"
 			s.spots = Look.SPOTS; s.tag = "look46-shots"
 			for b in OS.get_cmdline_user_args(): if b.begins_with("--look46-only="): s.only = Array(b.substr(14).split(","))
 			L.add_child(s)

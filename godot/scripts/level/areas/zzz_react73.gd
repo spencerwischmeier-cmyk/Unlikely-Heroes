@@ -5,8 +5,7 @@ extends RefCounted
 ## `--no-react73` leaves it out, `--react73-test` runs the headless check, `--react73-log` prints counts.
 
 const React := preload("res://scripts/level/react/react73.gd")
-const Test := preload("res://scripts/level/react/react73_test.gd")
-const Shots := preload("res://scripts/level/react/react73_shots.gd")
+const Shots := "res://scripts/level/react/react73_shots.gd"   # mem616: a dev script, loaded only when its flag is given
 
 static func build(L) -> void:
 	if not React.on(): return
@@ -17,11 +16,11 @@ static func build(L) -> void:
 	R.dust_zones = [Vector3(0, 135, 50), L.islands.pier_a, L.islands.yard_row]
 	R.leaf_zones = [Vector3(-65, -24, 38)]
 	if OS.get_cmdline_user_args().has("--react73-test"):
-		var t: Node = Test.new(); t.name = "React73Test"; t.R = R
+		var t: Node = load("res://scripts/level/react/react73_test.gd").new(); t.name = "React73Test"; t.R = R
 		L.add_child(t)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--react73-shots="):
-			var sh: Node = Shots.new(); sh.name = "React73Shots"; sh.R = R; sh.prefix = a.substr(16)
+			var sh: Node = load(Shots).new(); sh.name = "React73Shots"; sh.R = R; sh.prefix = a.substr(16)
 			L.add_child(sh)
 
 static func plan(L) -> Array:

@@ -16,10 +16,12 @@ static func shape(path: String, old: ArrayMesh) -> ArrayMesh:
 	var key := path.get_file().get_basename()
 	if not ON or old == null or not SURFACES.has(key) or old.get_surface_count() != SURFACES[key]: return old
 	if not _made.has(key):
-		var s := T600.Parts.new(SURFACES[key])
-		if key == "rt_poster_board": _board(s)
-		else: _gantry(s)
-		_made[key] = s.mesh(old); T600._shadows(old, _made[key])
+		_made[key] = preload("res://scripts/level/load614/load614_mesh.gd").mesh("post602 " + key, func() -> Mesh:     # load614: kept on disk
+			var s := T600.Parts.new(SURFACES[key])
+			if key == "rt_poster_board": _board(s)
+			else: _gantry(s)
+			return s.mesh(old), preload("res://scripts/level/load614/load614_mesh.gd").mats(old))
+		T600._shadows(old, _made[key])
 	return _made[key]
 
 # ------------------------------------------------------------------ the poster board

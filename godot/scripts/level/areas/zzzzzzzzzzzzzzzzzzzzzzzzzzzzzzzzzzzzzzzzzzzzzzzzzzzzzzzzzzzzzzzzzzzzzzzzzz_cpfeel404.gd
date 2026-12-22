@@ -10,5 +10,5 @@ static func build(L) -> void:
 			var n: Node = C.new(); n.name = "Cpfeel404"; L.add_child(n)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--cpfeel404-log="):
-			var lg: Node = preload("res://scripts/level/cpfeel404/cpfeel404_log.gd").new(); lg.name = "Cpfeel404Log"; L.add_child(lg)
+			var lg: Node = load("res://scripts/level/cpfeel404/cpfeel404_log.gd").new(); lg.name = "Cpfeel404Log"; L.add_child(lg)
 			break

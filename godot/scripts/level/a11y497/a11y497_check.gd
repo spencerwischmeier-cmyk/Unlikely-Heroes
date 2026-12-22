@@ -7,7 +7,7 @@ extends Node
 ##   NORMAL a digest of every text and rect at NORMAL: the same with and without `--no-a11y497`
 ## With a prefix (xvfb) it saves a picture of each scene instead, in the window it was launched in, 3D off.
 const Texts := preload("res://scripts/level/a11y496/a11y496_texts.gd")
-const HudLog := preload("res://scripts/level/hud283/hud283_log.gd")
+const HudLog := "res://scripts/level/hud283/hud283_log.gd"   # mem616: a dev script, loaded only when its flag is given
 const A497 := preload("res://scripts/level/a11y497/a11y497.gd")
 const WINDOWS := [Vector2i(1280, 720), Vector2i(1920, 1080), Vector2i(2560, 1440)]
 const SCENES := ["fight", "boss", "quiet", "job", "piece", "stamp", "report", "low"]
@@ -62,7 +62,7 @@ func _run() -> void:
 	h = Game.hud
 	_find()
 	print("[a11y497] cards found: ", nodes.keys())
-	log_node = HudLog.new(); add_child(log_node); log_node.set_process(false)
+	log_node = load(HudLog).new(); add_child(log_node); log_node.set_process(false)
 	for n in nodes.values(): n.set_process(false); n.set_physics_process(false)
 	if Game.story: Game.story.set_process(false); Game.story.set_physics_process(false)
 	if Game.story:

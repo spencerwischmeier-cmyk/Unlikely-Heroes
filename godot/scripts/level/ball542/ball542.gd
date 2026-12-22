@@ -15,10 +15,10 @@ static var _kept := {}
 ## Builds a balloon's cloth and lines under `n` (its ring at the origin). `c` is the envelope's colour.
 static func build(n: Node3D, c: Color, cream: Color) -> void:
 	var key := c.to_html()
-	if not _kept.has(key): _kept[key] = _envelope(c, cream)
+	if not _kept.has(key): _kept[key] = preload("res://scripts/level/load614/load614_mesh.gd").mesh("b542 " + preload("res://scripts/level/load614/load614_mesh.gd").hex([c, cream]), _envelope.bind(c, cream))   # load614: kept on disk between launches
 	if not _kept.has("cloth"):
 		var m := M.cloth(Color.WHITE); m.vertex_color_use_as_albedo = true; m.vertex_color_is_srgb = true; m.cull_mode = BaseMaterial3D.CULL_BACK
-		_kept["cloth"] = m; _kept["lines"] = _lines(); _kept["line_mat"] = M.std(Color(0.2, 0.2, 0.22), 0.3, 0.7)
+		_kept["cloth"] = m; _kept["lines"] = preload("res://scripts/level/load614/load614_mesh.gd").mesh("b542 lines", _lines); _kept["line_mat"] = M.std(Color(0.2, 0.2, 0.22), 0.3, 0.7)
 	J535._mesh(n, _kept[key], _kept["cloth"])
 	J535._mesh(n, _kept["lines"], _kept["line_mat"]).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 

@@ -2,7 +2,7 @@ extends RefCounted
 ## below84: what lies below and around the floating islands (scripts/level/below84/below84.gd).
 ## Late file. `--no-below84` leaves it out; `--below84-shots=<prefix>` [--below84-only=a,b] saves stills and quits.
 const Below := preload("res://scripts/level/below84/below84.gd")
-const Shots := preload("res://scripts/level/terrace/market_shots.gd")
+const Shots := "res://scripts/level/terrace/market_shots.gd"   # mem616: a dev script, loaded only when its flag is given
 ## [name, player position, look-at, pitch, free camera position]
 const SPOTS := [
 	["plaza_s", Vector3(-22, 0.1, 14), Vector3(-22, -30, -40), 0.0, Vector3(-22, 2.2, 14)],
@@ -35,7 +35,7 @@ static func build(L) -> void:
 		b.build(L)
 	for a in args:
 		if a.begins_with("--below84-shots="):
-			var s: Node = Shots.new(); s.prefix = a.substr(16); s.name = "Below84Shots"
+			var s: Node = load(Shots).new(); s.prefix = a.substr(16); s.name = "Below84Shots"
 			s.spots = SPOTS; s.tag = "below84-shots"
 			for b in args: if b.begins_with("--below84-only="): s.only = Array(b.substr(15).split(","))
 			L.add_child(s)

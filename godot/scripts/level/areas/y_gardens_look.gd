@@ -8,7 +8,7 @@ extends RefCounted
 ##                         (--gardens-only=a,b to pick spots, --gardens-fast for slow renderers)
 
 const Look := preload("res://scripts/level/gardens/gardens_look.gd")
-const Shots := preload("res://scripts/level/gardens/gardens_shots.gd")
+const Shots := "res://scripts/level/gardens/gardens_shots.gd"   # mem616: a dev script, loaded only when its flag is given
 
 static func build(L) -> void:
 	if not L.has_meta("garden_kit"): return
@@ -17,5 +17,5 @@ static func build(L) -> void:
 		Look.build(L)
 	for a in args:
 		if a.begins_with("--gardens-shots="):
-			var s: Node = Shots.new(); s.prefix = a.substr(16); s.name = "GardensShots"
+			var s: Node = load(Shots).new(); s.prefix = a.substr(16); s.name = "GardensShots"
 			L.add_child(s)

@@ -4,14 +4,13 @@ extends RefCounted
 ## Late file: finds the people life43/48/70 and the panic crowd built. `--no-life107` leaves it out, `--life107-test` runs the
 ## headless check, `--life107-debug` prints counts.
 const Life := preload("res://scripts/level/life107/life107.gd")
-const Test := preload("res://scripts/level/life107/life107_test.gd")
 
 static func build(L) -> void:
 	if not Life.on(): return
 	var d: Node3D = Life.new(); d.name = "Life107"
 	L.add_child(d)
 	if OS.get_cmdline_user_args().has("--life107-test"):
-		var t: Node = Test.new(); t.name = "Life107Test"; t.D = d
+		var t: Node = load("res://scripts/level/life107/life107_test.gd").new(); t.name = "Life107Test"; t.D = d
 		L.add_child(t)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--life107-shots="):

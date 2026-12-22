@@ -187,7 +187,9 @@ func _process(dt: float) -> void:
 		get_viewport().get_texture().get_image().save_png("%s_%s.png" % [tour_prefix, TOUR[_ti][0]])
 
 # ------------------------------------------------------------------ textures and materials
-func _img(path: String, size: int) -> Image:
+const L614 := preload("res://scripts/level/load614/load614.gd")
+func _img(path: String, size: int) -> Image: return _unpack(_read(path, size), size)
+func _read(path: String, size: int) -> Image:
 	var img: Image = null
 	if ResourceLoader.exists(path):
 		var t = load(path)
@@ -195,6 +197,8 @@ func _img(path: String, size: int) -> Image:
 	if img == null: img = Image.load_from_file(path)
 	if img == null:
 		img = Image.create(size, size, false, Image.FORMAT_RGBA8); img.fill(Color(0.6, 0.6, 0.6, 0.7))
+	return img
+static func _unpack(img: Image, size: int) -> Image:
 	img = preload("res://scripts/level/mem500/mem500.gd").raw(img)
 	if img.has_mipmaps(): img.clear_mipmaps()
 	img.convert(Image.FORMAT_RGBA8)
@@ -223,12 +227,24 @@ func _make_arrays() -> void:
 	var probe = load(DIR + LAYERS[0] + "_albedo.png") if ResourceLoader.exists(DIR + LAYERS[0] + "_albedo.png") else null
 	if probe is Texture2D: size = clampi(nearest_po2((probe as Texture2D).get_width()), 256, 1024)
 	probe = null
-	for l in LAYERS:
-		a.append(_img(DIR + l + "_albedo.png", size))
-		n.append(_img(DIR + l + "_normal.png", size))
+	var mi: Image
+	if L614.ON and OS.get_name() != "Web":     # load614: read here as before, unpacked by the workers side by side
+		var raws: Array[Image] = []
+		for l in LAYERS: raws.append(_read(DIR + l + "_albedo.png", size)); raws.append(_read(DIR + l + "_normal.png", size))
+		raws.append(_read(DIR + "macro.png", 512))
+		var done: Array = []; done.resize(raws.size())
+		var last := raws.size() - 1
+		var g := WorkerThreadPool.add_group_task(func(i: int) -> void: done[i] = _unpack(raws[i], 512 if i == last else size), raws.size(), -1, true)
+		WorkerThreadPool.wait_for_group_task_completion(g)
+		for i in LAYERS.size(): a.append(done[i * 2]); n.append(done[i * 2 + 1])
+		mi = done[last]
+	else:
+		for l in LAYERS:
+			a.append(_img(DIR + l + "_albedo.png", size))
+			n.append(_img(DIR + l + "_normal.png", size))
+		mi = _img(DIR + "macro.png", 512)
 	alb_arr = Texture2DArray.new(); alb_arr.create_from_images(a)
 	nrm_arr = Texture2DArray.new(); nrm_arr.create_from_images(n)
-	var mi := _img(DIR + "macro.png", 512)
 	macro = ImageTexture.create_from_image(mi)
 
 var _m104: bool = load("res://scripts/device.gd").phone() and not OS.get_cmdline_user_args().has("--no-mem104")
