@@ -5,7 +5,7 @@ extends "res://scripts/level/g630/g630_bench.gd"
 ##     -s res://scripts/level/g661/g661_bench.gd -- --sky --quality=pc --out=<dir> [--only=birds,drone] [--aa=none] [--freeze] [--frames=16]
 ## --aa=none: 2x MSAA only, the floor any TAA fix can reach. --freeze: nothing moves, what TAA costs a still thing.
 ## --empty: only the wall, which the score needs to know where the thing is.
-## --fix[=drone,birds]: with g661's shader.
+## --fix[=drone,birds]: with g661's shader. --g706: with g706.gd's way (the bots: hover,dart,roll,launch,jib,drop).
 ## g661_score.py reads the frames.
 var clock := 0.0
 var movers := {}      # name -> func(clock)
@@ -54,7 +54,45 @@ func _sky() -> Array:
 		var th := -0.9 * cos(PI * fposmod(c + 0.2, 1.1) / 1.1); var hand := Vector3(sin(th) * 7.0, -cos(th) * 7.0, 0)
 		rope.position = hand * 0.5; rope.basis = load("res://scripts/level/scaled453/scaled453.gd").line(-hand.normalized(), Vector3(1, 7.0, 1))
 	o.append(["rope", h, Vector3(0, -5.0, 0), Vector3(0.1, 0.1, 1), [9.0, 18.0]])
+	_foes(o)
 	return o
+
+## the bots and the Crane Bot (g706), in their own paint, moving as their scripts move them
+func _foes(o: Array) -> void:
+	# a Tin Hornet hovering (only its wings beat, enemy_hornet.gd _flap) and one darting past at 8 m/s
+	for k in ["hover", "dart"]:
+		var h := Node3D.new(); var n := Node3D.new(); h.add_child(n); var m := _bot(n, "res://models/hornet.glb"); var w := [m.find_child("wing_L", true, false), m.find_child("wing_R", true, false)]
+		movers[k] = func(c: float) -> void:
+			for i in 2: w[i].rotation.z = (1.0 if i == 0 else -1.0) * (0.15 + sin(c * 57.0 + i * 0.6) * 0.42)
+			n.position = Vector3(0, sin(c * 1.3) * 0.5, 0) if k == "hover" else Vector3(8.0 * c - 3.6, 0, 0)
+			n.rotation.z = 0.0 if k == "hover" else -0.4
+		o.append([k, h, Vector3.ZERO, Vector3(0.2, 0.1, 1), [8.0, 18.0]])
+	# a Scrap Roller at a run, and lit and launched (enemy_roller.gd SPEED, LAUNCH_SPEED)
+	for k in ["roll", "launch"]:
+		var h := Node3D.new(); var n := Node3D.new(); h.add_child(n); var m := _bot(n, "res://models/roller.glb"); var ball := m.find_child("ball", true, false) as Node3D; var v := 4.4 if k == "roll" else 19.0; var b := ball.basis
+		movers[k] = func(c: float) -> void:
+			n.position.x = v * (c - (0.45 if k == "roll" else 0.2)); ball.basis = Basis(Vector3(0, 0, -1), v * c / 0.55) * b
+		o.append([k, h, Vector3(0, 0.6, 0), Vector3(0, 0.15, 1), [8.0, 18.0]])
+	# the Crane Bot's jib and magnet on a sweep (its tip does about 31 m/s), and the magnet dropping at 60 m/s
+	var h := Node3D.new(); var n := Node3D.new(); h.add_child(n); var bo := _bot(n, "res://models/chars/crane_boom.glb"); var mg := _bot(n, "res://models/chars/crane_magnet.glb"); mg.position = Vector3(0, -1.0, 10.0)
+	bo.position.y = 0.6
+	movers.jib = func(c: float) -> void: n.rotation.y = 3.1 * (c - 0.2)
+	o.append(["jib", h, Vector3(2, 0, 7), Vector3(0.1, 0.35, 1), [14.0, 26.0]])
+	var h2 := Node3D.new(); var g2 := Node3D.new(); h2.add_child(g2); _bot(g2, "res://models/chars/crane_magnet.glb")
+	movers.drop = func(c: float) -> void: g2.position.y = maxf(0.3, 6.3 - maxf(0.0, c - 0.02) * 60.0)
+	o.append(["drop", h2, Vector3(0, 1.8, 0), Vector3(0, 0.1, 1), [14.0, 26.0]])
+
+## enemy.gd _collect's paint, without a bot
+func _bot(p: Node3D, path: String) -> Node3D:
+	var m: Node3D = load(path).instantiate(); p.add_child(m); var had := {}
+	for g: MeshInstance3D in m.find_children("*", "MeshInstance3D", true, false):
+		for k in g.mesh.get_surface_count():
+			var src := g.get_active_material(k) as StandardMaterial3D
+			if not had.has(src):
+				var c := src.duplicate() as StandardMaterial3D; c.emission_enabled = true; c.emission = Color.WHITE; c.emission_energy_multiplier = 0.0
+				load("res://scripts/level/metal507/metal507.gd").wear(c, 2.6); load("res://scripts/level/rim124/rim124.gd").bot(c); had[src] = c
+			g.set_surface_override_material(k, had[src])
+	return m
 
 static func _part(prop: String, part: String) -> Node3D:
 	var at := Node3D.new(); var n: Node3D = load("res://scripts/kit.gd").place(at, prop, Vector3.ZERO, 0.0, 1.0, false)
@@ -92,11 +130,19 @@ func _fix() -> void:
 		if _a("--fix") == "1" or names.has(p[0]): for g in G._pieces(p[1]): G._dress(g, p[0])
 	print("[g661] ", G.stats, " left alone ", G.left)
 
+## --g706: the props are treated as g706.gd treats the bots, nothing else
+func _foes_fix() -> void:
+	F = load("res://scripts/level/g706/g706.gd").new(); var o := []; for p in props: o += F._pieces(p[1], [])
+	F._bots[0] = [0, o]; keep.append(F)
+	RenderingServer.frame_post_draw.connect(func() -> void: F._n += 1; F.refresh(F.pick(cams[0].global_position, 1.0 / 60.0), root.world_3d.scenario))
+var F = null
+
 func _process(dt: float) -> bool:
 	if ready_ and i < steps.size():
 		if walls.is_empty():
 			_wall(); views[0].size = Vector2i(1920, 1080); cams[0].fov = 70.0
 			if _a("--fix") != "": _fix()
+			if _a("--g706") != "": _foes_fix()
 		if t == 0: for k in walls: walls[k].visible = k == "%s %d" % [steps[i][0][0], int(steps[i][1])]
 		if _a("--empty") != "": steps[i][0][1].position.y = -500.0
 		if t == 0: clock = 0.0
