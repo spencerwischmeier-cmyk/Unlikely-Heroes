@@ -5,25 +5,28 @@ extends RefCounted
 ## Signal Mast's first climbing block (32, 4.9, -46) he came up over the ledge and sailed off its far end.
 ## In the air, off a filler, he keeps the speed he has along his stick; the part across it that the filler gave him is dropped.
 ## Speed he brought himself stays, and nothing changes on the ground, off real walls, or with the stick at rest. Only where
-## there is a ledge of ordinary height to climb the way he pushes.
+## there is a ledge to climb the way he pushes.
 const S := preload("res://scripts/level/snag320/snag320.gd")
-const CLIMB := 2.2             # m
+const CLIMB := 3.3             # m
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-s663")
 static var TAKEOFF: bool = not OS.get_cmdline_user_args().has("--no-s694")
 const SLID := 0.1              # s after a slide along a filler on the floor
 static var _slid := 0.0
 static var _y0 := 0.0          # the height he last stood at
 
-## a top he can get onto lies the way he pushes, at most CLIMB over the floor he jumped from. s694: held straight against a
-## filler beside the 3 m market stalls and yard stacks he got up there 7-11 times in 20 instead of 0-5, so those keep the slide.
+## a solid top he can get onto lies the way he pushes, at most CLIMB over the floor he jumped from, with room to stand on it.
+## s694: held straight against a filler beside a market stall he got onto its 3 m roof 4-8 times in 20 instead of 0-2, so a
+## thin roof, or a counter under one, doesn't count and he slides off there as before.
 static func _climb_ahead(p: CharacterBody3D, w: Vector3) -> bool:
 	var ss := p.get_world_3d().direct_space_state
 	for d in [0.5, 0.8, 1.1]:
 		var a: Vector3 = p.global_position + w * d
 		var h := ss.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(a.x, _y0 + CLIMB, a.z), Vector3(a.x, _y0 + 0.3, a.z), 1))
 		if h.is_empty() or (h.normal as Vector3).y <= 0.7: continue
-		var on: Vector3 = h.position + Vector3(0, 0.05, 0)      # (a stall's counter with its roof over it is no way up)
-		return ss.intersect_ray(PhysicsRayQueryParameters3D.create(on, on + Vector3(0, 3.0, 0), 1)).is_empty()
+		var at: Vector3 = h.position
+		var q := PhysicsPointQueryParameters3D.new(); q.position = at - Vector3(0, minf(0.4, (at.y - _y0) * 0.5), 0); q.collision_mask = 1
+		if ss.intersect_point(q, 1).is_empty(): continue
+		return ss.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3(0, 0.05, 0), at + Vector3(0, 1.9, 0), 1)).is_empty()
 	return false
 
 static func _filler(p: CharacterBody3D) -> bool:
