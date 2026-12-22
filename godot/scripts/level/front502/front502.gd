@@ -1,12 +1,13 @@
 extends Node
 ## front502 (`--no-front502` = off; PC only, nothing built on phones or the web): the plaza's shop fronts up close. Their windows were
-## one flat glowing colour and their doors a black slab. Each gets a face drawn 8 mm in front of it (front502.gdshader): a frame with
+## one flat glowing colour and their doors a black slab. Each gets a face drawn just in front of it (front502.gdshader): a frame with
 ## bars, glass that takes the sky's reflection, and a lit room behind it; doors get rails, a pane, a panel and a kick plate.
 ## The old pieces stay as they were (their light, their colliders, what lights226 does to them). One mesh, one draw call.
 ##   add()    plaza.gd bx(): notes a window or door box as it is made, before the plaza merges its boxes
 ##   build()  late area file: one mesh with all their faces
 const Device := preload("res://scripts/device.gd")
-const LIFT := 0.008
+## 26 mm: zfight240 grows pieces that lie flush by up to 24 mm, and one grown by 8 met its face exactly (flush590; `--no-flush590` = 8 mm)
+static var LIFT: float = 0.008 if OS.get_cmdline_user_args().has("--no-flush590") else 0.026
 const BASE := 1.5             # the "window" material's own energy (plaza.gd)
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-front502")
 static var _list: Array = []  # [transform, size, kind, light]
