@@ -392,7 +392,7 @@ func _lamps(dt: float) -> void:
 		if lm.sput > 0.6: continue
 		if lm.sput <= 0.0:
 			lm.sput = randf_range(3.0, 11.0); lm.k = BROWN; _apply_lamp(lm); continue
-		if (lm.l as Node3D).global_position.distance_squared_to(pp) > 45.0 * 45.0: continue
+		if (lm.l as Node3D).global_position.distance_squared_to(pp) > 45.0 * 45.0 or preload("res://scripts/level/a11y495/a11y495.gd").calm(): continue   # a11y495: reduced flashing, no sputter
 		lm.k = BROWN * (0.15 if randf() < 0.5 else 1.15)
 		_apply_lamp(lm)
 	if gone: lamps = lamps.filter(func(x): return is_instance_valid(x.l))

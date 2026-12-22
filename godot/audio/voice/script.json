@@ -525,5 +525,12 @@
  ["lk36_vault_1v","vesk","[dry, unbothered] Not our money anyway."],
  ["lk36_vault_2","dodger","[peering in, excited] Something pink in there. And shiny bits! [sighs] We'll come back with the right gizmo."],
  ["lk36_vault_3","dodger","[dry, deadpan] Still locked. Staring at it won't help. Trust me, I've tried."]
+],
+"story496": [
+ ["sky_walk_toaster_1","dodger","[puzzled] The toaster clocked in. The coffee maker clocked in. [lower, curious] Who gives a toaster a shift?"],
+ ["sky_walk_toaster_2","vesk","[gruff, thinking it over] Somebody with a big job. [low] And no crew."],
+ ["sky_walk_quiet_1","dodger","[gentle, careful] You went quiet when that Foreman came on."],
+ ["sky_walk_quiet_2","vesk","[gruff, too quick] I'm always quiet."],
+ ["sky_walk_quiet_3","dodger","[soft, fond, a little worried] You're never quiet. You grumble."]
 ]
 }

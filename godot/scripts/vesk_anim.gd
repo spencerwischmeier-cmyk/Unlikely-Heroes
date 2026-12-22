@@ -127,6 +127,7 @@ func pick(dt: float) -> void:
 	elif p.vault_dur > 0.0: p._play("jump", 0.06, 1.5)
 	elif p.swing_hook: p._play("swing", 0.12)
 	elif p.riding: p._play("grind", 0.15)
+	elif dashing and not grounded and preload("res://scripts/level/swing497/swing497.gd").preland(p, vy): pass   # swing497: swing-landing pose before touchdown
 	elif dashing and not grounded: p._play("dash", 0.08)
 	elif p.sliding and ok: p._play("m/slide", 0.1, 1.0)
 	elif p.dash_t > 0.0 or p.sliding: p._play("dash", 0.05)
