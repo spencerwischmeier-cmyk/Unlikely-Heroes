@@ -60,3 +60,13 @@ static func hidden(p: Vector3) -> bool:
 					if _cam.is_position_in_frustum(p + Vector3(x, y, z)): seen = true
 		note("hidden", not seen, str(p))
 	return true
+
+## (copied from the parked o621, which this batch doesn't carry) seconds since the owner's last drawn-frame step, 0 between
+const P193 := preload("res://scripts/level/perf193/perf193.gd")
+static var _dt := {}              # owner's instance id -> seconds since its last visual step
+static func step(o: Object, dt: float) -> float:
+	var id := o.get_instance_id()
+	var s: float = _dt.get(id, 0.0) + dt
+	var now := P193.first_step(-id)          # (its own key: docks/anim.gd asks under its plain id)
+	_dt[id] = 0.0 if now else s
+	return s if now else 0.0
