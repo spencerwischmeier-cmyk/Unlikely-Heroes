@@ -88,7 +88,7 @@ func _spikes() -> void:
 
 func _thin_mm(mmi: MultiMeshInstance3D, walks: Array, rng: RandomNumberGenerator, drop: float, kind: String) -> void:
 	var mm := mmi.multimesh
-	var ab := mm.mesh.get_aabb()
+	var ab: AABB = preload("res://scripts/level/dangle687/dangle687.gd").box(mm.mesh)      # dangle687: the box of the shape it stands in for, so the same ones are hidden
 	for i in mm.instance_count:
 		var t := mm.get_instance_transform(i)
 		var b: AABB = (mmi.global_transform * t) * ab
