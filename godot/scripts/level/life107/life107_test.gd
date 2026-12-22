@@ -141,6 +141,7 @@ func _run() -> void:
 	if sr != null:
 		pl.global_position = (sr.n as Node3D).global_position + Vector3(0, 0.1, 6.0)
 		for i in 10:
+			_view(sr)
 			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 		var m = sr.mod
 		var sk: Skeleton3D = m.get_skeleton()
@@ -168,7 +169,7 @@ func _run() -> void:
 			a1 = m.probe_az
 			if OS.get_cmdline_user_args().has("--life107-trace"): print("[life107-trace] f%d hy %.2f gy %.2f gn %s gv %s gt %.1f az %.2f clip %s pos %.2f active %s asleep %s state %s d %.1f mods %d" % [Engine.get_process_frames(), sr.hy, sr.gy, sr.gn, sr.gv, sr.gt, m.probe_az, sr.clip, sr.ap.current_animation_position if sr.ap else -1.0, m.active, sr.get("asleep"), sr.p.state, sqrt(sr.d), D.n_mod])
 			if wrapf(a1 - a0, -PI, PI) > 0.2: break
-		print("[life107-test] head azimuth %.2f -> %.2f" % [a0, a1])
+		print("[life107-test] head azimuth %.2f -> %.2f (in view: %s)" % [a0, a1, not preload("res://scripts/level/crowd498/crowd498.gd").off((sr.n as Node3D).global_position)])
 		_check("a head turn moves the head toward the side asked (%.2f -> %.2f)" % [a0, a1], wrapf(a1 - a0, -PI, PI) > 0.2)
 		_unpin(sr)
 		# glance at Vesk: put him to one side and close, wait for the gaze to pick him
@@ -180,6 +181,7 @@ func _run() -> void:
 		pl.global_position = tgt
 		var got := false
 		for i in 150:
+			_view(sr)
 			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 			if sr.p != null and sr.p.state != "react": break
 			if sr.gv and absf(sr.hy) > 0.25: got = true; break
@@ -192,8 +194,17 @@ func _run() -> void:
 func REFS_HAS(r: Dictionary) -> bool:
 	return r.p.state == "walk" and D.REFS.has(r.p.anim)
 
+## life607: keep the checked person in the picture. crowd498 gives people off screen no pose layer (life107.gd, "nobody sees
+## it"), and the camera is left where the run put it, so about 1 run in 6 had the person outside the view and the head turn
+## never moved. Test only: the camera's yaw is turned from Vesk toward them every frame of the check.
+func _view(r: Dictionary) -> void:
+	if Game.cam == null or not is_instance_valid(r.n) or Game.player == null: return
+	var d: Vector3 = (r.n as Node3D).global_position - Game.player.global_position
+	if Vector2(d.x, d.z).length() > 0.3: Game.cam.yaw = atan2(d.x, d.z)
+
 ## head314: hold a crowd person standing on a frozen "idle" pose (a pose-layer clip): no react timeout, no threat switch to "cower"
 func _pin(r: Dictionary) -> void:
+	_view(r)
 	var p = r.p
 	if p != null:
 		p.state = "react"; p.t = 999.0; p.threat_t = 999.0; p.flee_from = Vector3.ZERO; p.anim = "idle"
