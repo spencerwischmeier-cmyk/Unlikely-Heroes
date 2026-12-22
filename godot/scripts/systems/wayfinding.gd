@@ -101,6 +101,10 @@ func _via_or_goal(z: Dictionary) -> Vector3:
 	if off or vias.is_empty() or Game.player == null: return g
 	if z.id == "gardens" and via_i < 1 and _args.has("--no-way495"): via_i = 1
 	var p: Vector3 = Game.player.global_position
+	# rope606: off the scrap pile and back on the ground = the way up starts again at the block; over the pile's sheer face
+	# the beacon left him in front of a wall (a 2.4 m step, 1.2 m with the block)
+	if z.id == "junk_crash" and via_i > 0 and p.y < 0.6 and Game.player.get("grounded") == true and not _args.has("--no-rope606"): via_i = 0
+	if z.id == "junk_crash" and via_i == 0 and p.y < 0.6 and p.z < 118.2 and p.x < -9.6 and not off and not _args.has("--no-rope606") and not _args.has("--no-open237"): return Vector3(-9.0, 0.1, 118.9)      # behind the pile: round its corner first
 	while via_i < vias.size():
 		var v: Vector3 = vias[via_i]
 		var jc: bool = z.id == "junk_crash" and not _args.has("--no-open237")   # open237: the scrap block's corner counts once he stands there
