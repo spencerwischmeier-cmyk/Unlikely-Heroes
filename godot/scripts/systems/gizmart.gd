@@ -142,7 +142,8 @@ func _open(i: int, pause := true) -> void:
 	prompt.visible = false
 	if hud_prompt: Game.hud.hide_prompt(); hud_prompt = false
 	Game.input_locked = true
-	get_tree().paused = pause
+	if pause: preload("res://scripts/level/menu533/menu533.gd").pause(get_tree())     # menu533
+	else: get_tree().paused = false
 	prev_mouse = Input.mouse_mode
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	var stock: Array = kiosks[i].spot.get("stock", [])
