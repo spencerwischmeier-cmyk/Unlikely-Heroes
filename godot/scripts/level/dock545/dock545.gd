@@ -162,7 +162,8 @@ static func flange(ring: MeshInstance3D, saddle: MeshInstance3D) -> void:
 		for c in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]: _bolt(s, "a", Vector3(c.x * 0.118, -0.172, c.y * 0.118), Vector3.UP, 0.015))
 
 # ------------------------------------------------------------------ crane tower, hook cables
-static func tower(plinth: MeshInstance3D, cap: MeshInstance3D, posts: Array, h: float, brass: Material) -> void:
+## (the striped trim under the crane stays a plain box: a later pass paints it orange only while it is one)
+static func tower(plinth: MeshInstance3D, posts: Array, h: float, brass: Material) -> void:
 	if not ON: return
 	plinth.mesh = _once("tower%.1f" % h, func(s):
 		s.box("a", Vector3.ZERO, Vector3(2.94, h, 2.94), 0.03)
@@ -177,7 +178,6 @@ static func tower(plinth: MeshInstance3D, cap: MeshInstance3D, posts: Array, h: 
 				s.boxt("a", t * Transform3D(Basis.IDENTITY, Vector3(0, y, 1.545)), Vector3(0.36, 0.36, 0.05), 0.012)      # the gusset where they cross
 				for q in [Vector2(-0.12, 0), Vector2(0.12, 0), Vector2(0, 0.12), Vector2(0, -0.12)]:
 					_bolt(s, "a", t * Vector3(q.x, y + q.y, 1.57), t.basis * Vector3(0, 0, 1), 0.024))
-	cap.mesh = _once("tower_cap", func(s): s.box("a", Vector3.ZERO, Vector3(3.6, 0.3, 3.6), 0.05))
 	var post := _once("post%.1f" % h, func(s):
 		s.turn("a", [[0.2, -h / 2], [0.2, -h / 2 + 0.06], [0.176, -h / 2 + 0.08], [0.142, h / 2 - 0.35], [0.142, h / 2]], Transform3D.IDENTITY, 20)
 		var y := -h / 2 + 1.1
