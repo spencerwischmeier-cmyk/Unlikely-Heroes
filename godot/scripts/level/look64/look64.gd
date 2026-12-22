@@ -17,6 +17,7 @@ extends RefCounted
 ## shadows. No instance uniforms.
 ##   --no-look64   leave it out        --look64-stats   print counts and timing
 
+const Vault574 := preload("res://scripts/level/trim530/vault574.gd")
 const TK := preload("res://scripts/level/terrace/tkit.gd")
 const Trim := preload("res://scripts/level/look_trim.gd")
 const Device := preload("res://scripts/device.gd")
@@ -157,6 +158,7 @@ static func _torus(inner: float, outer: float) -> Mesh:
 
 static func _add(mesh: Mesh, mat: Material, xf: Transform3D, col := Color.WHITE, shadow := false) -> void:
 	if L272.drop: L272.stats.dropped += 1; return      # look272: a buried wall spot gets nothing
+	if Vault574.shut(xf.origin): return
 	var ball := Trim530.ball(mesh, mat, xf, _tint())
 	if ball: mesh = ball[0]; mat = ball[1]; xf = ball[2]
 	var key := "%d_%d" % [mesh.get_instance_id(), mat.get_instance_id()]
@@ -192,7 +194,7 @@ static func _tf(pos: Vector3, size := Vector3.ONE, rot := Vector3.ZERO) -> Trans
 	return Transform3D(Basis.from_euler(rot) * Basis.from_scale(size), pos)
 
 static func _solid(pos: Vector3, size: Vector3, basis := Basis()) -> void:
-	if L272.drop: return
+	if L272.drop or Vault574.shut(pos): return
 	var sb := StaticBody3D.new(); var cs := CollisionShape3D.new(); var sh := BoxShape3D.new()
 	sh.size = size; cs.shape = sh; sb.add_child(cs)
 	sb.transform = Transform3D(basis, pos)
