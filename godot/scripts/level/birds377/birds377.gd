@@ -52,6 +52,8 @@ var _prev_ground := true
 var _bots: Array = []
 var _bot_t := 0.0
 var _threats: Array = []    # [pos, radius, kind]
+const P499 := preload("res://scripts/level/perf499/perf499.gd")
+var _th_p := PackedVector3Array(); var _th_r := PackedFloat64Array(); var _th_y := PackedFloat64Array()   # the same, packed
 var _snd_gap := 0.0
 var _sw_t := 0.0
 var _sw_hits: Array = []   # switch positions thrown this frame
@@ -284,6 +286,9 @@ func _find_threats(pl: Node3D, pp: Vector3, dt: float) -> void:
 	for i in range(_recent.size() - 1, -1, -1):
 		if int(_recent[i][3]) < _frame: _recent.remove_at(i)
 		else: _threats.append(_recent[i])
+	if not P499.ON: return
+	_th_p.clear(); _th_r.clear(); _th_y.clear()
+	for th in _threats: _th_p.append(th[0]); _th_r.append(float(th[1])); _th_y.append(1.6 if th[2] == "vesk" else 1.0)
 
 ## a breaker or switch thrown: what sits on or by it goes (SkyPolish flushed its turbine gulls this way)
 func _watch_switches() -> void:
@@ -297,6 +302,18 @@ func _on_switch(_a, sw) -> void:
 	if is_instance_valid(sw) and sw is Node3D: _sw_hits.append((sw as Node3D).global_position)
 
 func _scared(p: Vector3) -> Array:
+	if P499.ON:      # perf499: the same test over packed arrays, filled once a frame
+		for i in _th_p.size():
+			var d := p - _th_p[i]
+			d.y *= _th_y[i]
+			if d.length() < _th_r[i]:
+				if P499.CHECK: P499.check("birds377 threats", _threats[i] == _scared_old(p))
+				return _threats[i]
+		if P499.CHECK: P499.check("birds377 threats", _scared_old(p).is_empty())
+		return []
+	return _scared_old(p)
+
+func _scared_old(p: Vector3) -> Array:
 	for th in _threats:
 		var q: Vector3 = th[0]
 		var dy := (p.y - q.y) * (1.6 if th[2] == "vesk" else 1.0)
