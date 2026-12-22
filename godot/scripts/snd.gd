@@ -558,6 +558,7 @@ func set_track(t: String, fade := 1.5, db := 0.0) -> void:
 		var s: AudioStream = (load(path) as AudioStream).duplicate()
 		if "loop" in s: s.loop = true
 		if "loop_offset" in s and loop_points.has(t): s.loop_offset = float(loop_points[t])
+		s = preload("res://scripts/level/music495/music495.gd").layer(t, s)   # music495: rhythm / melody layers locked to the theme
 		var p := AudioStreamPlayer.new(); p.stream = s; p.volume_db = -60; p.bus = "Music"; add_child(p)
 		music_players.append(p)
 		tr = {p = p, fade = 0.0, rate = 1.0, pos = 0.0, db = db}

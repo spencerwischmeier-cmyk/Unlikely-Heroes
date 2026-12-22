@@ -28,6 +28,7 @@ const R := 0.3                  # Dodger's body radius for wall checks (0.75 sca
 const FACE_MIN := 0.78          # closest he comes to Vesk's head
 const HEAD_Y := 1.55
 const LENS_MIN := 1.7           # closest he comes to the camera
+const Pass495 := preload("res://scripts/level/dodger495/dodger495.gd")
 const Fix354 := preload("res://scripts/level/fix354/fix354.gd")   # fix354: out of the scenery that has no collider (fly339's map)
 
 var d: Node                     # systems/dodger.gd
@@ -101,6 +102,9 @@ var duck_from := Vector3.ZERO
 var nudge := Vector3.ZERO       # dodger119: a soft offset added to the follow goal (level/dodger119)
 var fight_goal := Vector3.ZERO  # dodger235: an in-frame spot for fights (level/dodger235), blended in by fight_k
 var fight_k := 0.0
+var out_off := Vector3.ZERO     # dodger495: where a trip away from Vesk's side takes him, from Vesk's head (level/dodger495), blended in by out_k
+var out_k := 0.0
+var low := 0.0                  # dodger495: m his calm spot is lowered to stay in the picture
 var hold_t := 0.0               # dodger119: keeps a look on (seconds) even while Vesk moves
 var ext_poi := Vector3.INF      # dodger119: something near he'd like to look at (taken by the next look pick)
 var _pt_cd := 0.0
@@ -173,6 +177,7 @@ func follow(dt: float) -> void:
 		if _trail.is_empty(): _trail.resize(12); _trail.fill(head)
 		_trail_i = (_trail_i + 1) % 12; _trail[_trail_i] = head
 	_blocked_t -= dt
+	if _blocked_t > 0.0 and not zipping and Pass495.ON and p.distance_to(head) > 18.0: _blocked_t = 0.0; _trail.fill(head)   # dodger495: Vesk respawned while he was caught on a wall: pop back (below), don't chase the old path
 	if _blocked_t > 0.0 and not zipping: goal = _around(p, goal)
 	if p.distance_to(goal) > 16.0 and not zipping:
 		FX.puff(goal, Color(0.6, 0.9, 1.0)); drone.global_position = goal; d.vel = Vector3.ZERO; return
@@ -230,7 +235,7 @@ func _goal(dt: float, pl: Node3D, head: Vector3) -> Vector3:
 	if poi_k > 0.01:
 		var to := poi - head; to.y = 0.0
 		if to.length() > 0.5: g += to.normalized() * 0.35 * poi_k * reach
-	g = g.lerp(fight_goal, fight_k) + nudge
+	g = g.lerp(fight_goal, fight_k).lerp(head + out_off, smoothstep(0.0, 1.0, out_k)) + nudge * (1.0 - out_k) - Vector3(0, low * (1.0 - out_k), 0)   # dodger495: his trips in calm play
 	# hiding: tucked in low behind Vesk, away from the big bot
 	hide_t -= dt
 	hide_k = move_toward(hide_k, 1.0 if hide_t > 0.0 else 0.0, dt * (5.0 if hide_t > 0.0 else 1.5))

@@ -14,6 +14,7 @@ extends Node
 ## `--ping-full` (starts charged and unlocked, for screenshots).
 
 const R245 := preload("res://scripts/level/roam245/roam245.gd")   # roam245 (`--no-roam245`)
+const W495 := preload("res://scripts/level/way495/way495.gd")   # way495 (`--no-way495`): the LOST? card's Ping lays the trail
 const P273 := preload("res://scripts/level/ping273/ping273.gd")   # ping273 (`--no-ping273`): the dots follow the real route
 const HD := preload("res://scripts/ui/hud_draw.gd")
 const Device := preload("res://scripts/device.gd")
@@ -222,7 +223,7 @@ func _ping() -> void:
 	var finds := _reveal(o)
 	# lost? a trail to the objective
 	var trailed := false
-	if stall_t >= STALL_T or _args.has("--ping-trail") or R245.trail_ok(): trailed = _lay_trail(pl.global_position)   # roam245: free roam, to what's left
+	if stall_t >= STALL_T or W495.wants_trail(self) or _args.has("--ping-trail") or R245.trail_ok(): trailed = _lay_trail(pl.global_position)   # roam245: free roam, to what's left
 	# Dodger's line
 	if not (Snd.voice_player and Snd.voice_player.playing):
 		if trailed and not R245.level_done(): Snd.voice("dodger_pingTrail_1")   # (roam245: "going in circles" is for the story trail)

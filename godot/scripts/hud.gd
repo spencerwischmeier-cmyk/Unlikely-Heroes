@@ -135,6 +135,7 @@ var prompt_a := 0.0
 var prompt_text := ""
 var banner_title := ""
 var banner_sub := ""
+const P495 := preload("res://scripts/level/pad495/pad495.gd")
 var banner_col := GOLD
 var banner_t := 0.0
 var sub_who := ""
@@ -388,6 +389,7 @@ func toast_small(text: String, color := Color(1, 1, 1)) -> void:
 
 func show_banner(title: String, sub := "", color := GOLD) -> void:
 	if h93 != null and not h93.banner_ok(title, sub): return
+	if P495.ON: sub = _touch_words(sub)   # pad495: the buttons in hand, like the objective
 	banner_title = title; banner_sub = sub; banner_col = color; banner_t = 3.2
 
 func set_boss(name_: String, frac: float) -> void:
@@ -662,7 +664,7 @@ func _draw_objective() -> void:
 		# hud93: after a few seconds the card shrinks to a one-line chip (the full card returns when the objective changes)
 		var ca := obj_k * 0.8 * a
 		var line := obj_text
-		while line.length() > 8 and body.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x > 400.0: line = line.substr(0, line.length() - 4) + "..."
+		while line.length() > 8 and body.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x > P495.chip_w(obj_text): line = line.substr(0, line.length() - 4) + "..."
 		var cw := body.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 62.0
 		var cr := Rect2(30, 14, cw, 32)
 		HD.panel(ci, cr, OBJ_COL, 10, -0.12, ca)
