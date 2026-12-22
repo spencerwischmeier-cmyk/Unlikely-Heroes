@@ -25,7 +25,8 @@ const T302 := preload("res://scripts/level/truth302/truth302.gd")   # truth302: 
 const B388 := preload("res://scripts/level/bark388/bark388.gd")   # bark388: a line that no longer fits the moment is not said
 const V282 := preload("res://scripts/level/vo282/vo282.gd")   # vo282: per-line voice trims
 const S340 := preload("res://scripts/level/seams340/seams340.gd")   # seams340: no sound cut dead at a hand-over
-const H517 := preload("res://scripts/level/hold517/hold517.gd")
+const H517 := preload("res://scripts/level/hold517/hold517.gd")   # hold517: the voice hold's silence is one kept clip
+const M518 := preload("res://scripts/level/music518/music518.gd")   # music518: a faded-out theme waits paused at its place (PC)
 const S322 := preload("res://scripts/level/subs322/subs322.gd")   # subs322: reading time before the next queued line
 const V176 := preload("res://scripts/level/voice176/voice176.gd")   # voice176: one budget for all voice lines (pacing, mission hold, Vesk gain, ducking)
 const DIR := "res://audio/sfx/"
@@ -561,7 +562,8 @@ func set_track(t: String, fade := 1.5, db := 0.0) -> void:
 		tr = {p = p, fade = 0.0, rate = 1.0, pos = 0.0, db = db}
 		tracks[t] = tr
 	tr.rate = 1.0 / maxf(fade, 0.05); tr.db = db
-	if not tr.p.playing:
+	if M518.go_on(tr.p): pass
+	elif not tr.p.playing:
 		var resume: bool = t.begins_with("area_") or t.begins_with("combat_") or t == "shop"
 		tr.p.play(tr.pos if resume else 0.0)
 
@@ -577,8 +579,9 @@ func _music_process(dt: float) -> void:
 		set_db(p, music_db + tr.db + linear_to_db(maxf(tr.fade, 0.001)) - sting_depth * sting_duck - impact + Mix53.music_trim(k) \
 			+ (2.5 * music_lift if k == track else 0.0))
 		p.pitch_scale = 1.0 + (0.03 * music_lift if k == track else 0.0)
-		if tr.fade <= 0.0 and p.playing:
-			tr.pos = p.get_playback_position(); p.stop()
+		if tr.fade <= 0.0 and p.playing and not M518.parked(p):
+			tr.pos = p.get_playback_position()
+			if not M518.resumes(k) or not M518.park(p): p.stop()
 
 ## a short musical stinger over the music
 func sting(n: String, db := 0.0, duck_db := 9.0, duck_time := -1.0) -> void:
