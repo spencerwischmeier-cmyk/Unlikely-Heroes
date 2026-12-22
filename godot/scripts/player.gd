@@ -14,6 +14,7 @@ const Teach := preload("res://scripts/systems/teach.gd")
 const A297 := preload("res://scripts/level/aim297/aim297.gd")
 const C24 := preload("res://scripts/combat24.gd")
 const I292 := preload("res://scripts/level/input292/input292.gd")   # input292 (`--no-input292`): presses latched between ticks, landing jump kept
+const P498 := preload("res://scripts/level/phys498/phys498.gd")   # phys498: rails and checkpoints out of reach are skipped (`--no-phys498`)
 const H153 := preload("res://scripts/level/trav153/trav153_hook.gd")   # trav153 (`--no-trav153`): swing shot targeting, input buffer, no-hook feedback
 const S232 := preload("res://scripts/level/swing232/swing232.gd")   # swing232 (`--no-swing232`): next-hook grace after a release, hook 5 not offered from the station
 const S495 := preload("res://scripts/level/stuck495/stuck495.gd")   # stuck495 (`--no-stuck495`): knee-high edges
@@ -576,7 +577,7 @@ func _physics_process(dt: float) -> void:
 		Game.player_fell.emit()
 		if combat: combat.hurt_player(1, null, true)
 	if grounded and level:
-		for c in level.checkpoints:
+		for c in P498.checkpoints(level.checkpoints, global_position):     # phys498: the near ones
 			if Vector2(global_position.x - c.pos.x, global_position.z - c.pos.z).length() < c.r and absf(global_position.y - c.pos.y) < 0.7:
 				if respawn_pos.distance_to(c.pos) > 0.5: Snd.play("checkpoint", preload("res://scripts/level/cpfeel404/cpfeel404.gd").cue_db(c)); Game.checkpoint_reached.emit(c.pos)   # cpfeel404: quiet on a repeat, down under a voice line
 				respawn_pos = c.pos; Fix65.cp_yaw(self, c)
@@ -1087,8 +1088,7 @@ func _try_rail() -> void:
 		if _catch_rail(p): return
 
 func _catch_rail(p: Vector3) -> bool:
-	for i in level.rails.size():
-		var r: Dictionary = level.rails[i]
+	for r: Dictionary in P498.rails(level.rails, p):     # phys498: those in reach
 		if r.locked: continue
 		if r == last_rail and last_rail_t > 0.0: continue
 		var local: Vector3 = r.path.to_local(p)
