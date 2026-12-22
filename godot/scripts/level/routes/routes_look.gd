@@ -70,6 +70,7 @@ static func kit(path: String) -> Dictionary:
 	if _kits.has(path): return _kits[path]
 	var full := path if path.begins_with("res://") else DIR + path + ".glb"
 	var out := { mesh = null, marks = {} }
+	var kept506: Mesh = null
 	if ResourceLoader.exists(full):
 		var scn: Node3D = (load(full) as PackedScene).instantiate()
 		var by_mat := {}; var order: Array = []
@@ -80,6 +81,7 @@ static func kit(path: String) -> Dictionary:
 			st.commit(am)
 			am.surface_set_material(am.get_surface_count() - 1, _mat(m))
 			preload("res://scripts/level/draw506/draw506.gd").keep(am, st, _mat(m))   # draw506
+		kept506 = am   # draw607: the mesh draw506 kept (whatever reshapes it below, the placed one is swapped in at the end)
 		am = preload("res://scripts/level/lamp601/lamp601.gd").shape(full, am)   # lamp601: the viaduct's twin lamps, the floodlight masts (PC)
 		am = preload("res://scripts/level/post602/post602.gd").shape(full, am)   # post602: the poster boards, the freight gantries' steel (PC)
 		preload("res://scripts/level/front502/front503.gd").kit(full, am, order.map(func(m): return m.resource_name))   # rooms behind the windows (PC)
@@ -96,6 +98,7 @@ static func kit(path: String) -> Dictionary:
 	out.mesh = preload("res://scripts/level/span571/span571.gd").dress(full, out.mesh)   # span571: bridge railings, posts, lamps (PC)
 	out.mesh = preload("res://scripts/level/cart578/cart578.gd").dress(full, out.mesh)   # cart578: the market's loose things (PC)
 	out.mesh = preload("res://scripts/level/cabin583/cabin583.gd").dress(full, out.mesh)   # cabin583: cabins and hand props (PC)
+	preload("res://scripts/level/draw506/draw506.gd").swap(kept506, out.mesh)   # draw607: draw506 keeps the mesh that is placed
 	_kits[path] = out
 	return out
 
