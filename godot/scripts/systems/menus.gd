@@ -448,7 +448,7 @@ func open_pause() -> void:
 	if state != "": return
 	state = "pause"
 	preload("res://scripts/level/pause457/pause457.gd").opened()   # pause457: the time scale and the playing sounds, kept for the resume
-	get_tree().paused = true
+	preload("res://scripts/level/menu500/menu500.gd").pause(get_tree())   # menu500: no freeze
 	Game.input_locked = true
 	Engine.time_scale = 1.0
 	prev_mouse = Input.mouse_mode

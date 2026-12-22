@@ -116,6 +116,8 @@ func _census() -> void:
 		var mesh: Mesh = null
 		if gi is MeshInstance3D: mesh = (gi as MeshInstance3D).mesh
 		elif gi is MultiMeshInstance3D and (gi as MultiMeshInstance3D).multimesh: mesh = (gi as MultiMeshInstance3D).multimesh.mesh
+		if gi.has_meta(&"draw498"): continue   # its shadow is in a draw498 batch: draws nothing itself
+		if mesh == null and gi is MeshInstance3D: continue
 		if mesh: surf = maxi(1, mesh.get_surface_count())
 		var k := owner_key(gi)
 		var r: Array = by.get(k, [0, 0, 0, 0, 0, 0, {}])

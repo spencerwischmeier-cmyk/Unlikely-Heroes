@@ -11,6 +11,7 @@ extends Node3D
 const Cfg := preload("res://scripts/level/sky/skyline_cfg.gd")
 const Device := preload("res://scripts/device.gd")
 const SHADER := preload("res://shaders/skyline_far.gdshader")
+const F542 := preload("res://scripts/level/far542/far542.gd")      # islands with an island's shape (PC)
 
 var cfg: Dictionary
 var env: Environment
@@ -59,7 +60,7 @@ func _add_layer(ly: Dictionary, segs: int) -> void:
 	arr[Mesh.ARRAY_VERTEX] = st; arr[Mesh.ARRAY_TEX_UV] = uv; arr[Mesh.ARRAY_INDEX] = idx
 	var mesh := ArrayMesh.new(); mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	mesh.custom_aabb = AABB(Vector3(-r, bot * r, -r), Vector3(r * 2, (top - bot) * r, r * 2))
-	var mat := ShaderMaterial.new(); mat.shader = SHADER
+	var mat := ShaderMaterial.new(); mat.shader = F542.shader(SHADER)
 	mat.set_shader_parameter("sil", ly["tone"])
 	mat.set_shader_parameter("haze_mix", ly["haze"])
 	mat.set_shader_parameter("seed", ly["seed"])

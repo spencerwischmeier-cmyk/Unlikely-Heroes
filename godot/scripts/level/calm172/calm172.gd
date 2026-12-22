@@ -14,7 +14,9 @@ extends Node
 ##            others give way to them, only onto walkable cells. This replaces the 0.75 m push that let five workers pile up
 ##            round the queue and the hero on Pier A.
 ## `--no-calm172` leaves both out (flags `--no-calm172-litter`, `--no-calm172-spacing` one by one), `--calm172-log` prints counts.
+const P501 := preload("res://scripts/level/perf501/perf501.gd")
 const Spread := preload("res://scripts/level/layout/spread.gd")
+const S495 := preload("res://scripts/level/stuck495/stuck495.gd")   # stuck495
 
 const NEAR := 6.0            # m from the route
 const KEEP_STORY := 0.5      # at most this share of the luggage goes
@@ -149,6 +151,7 @@ func _gone(a: Dictionary) -> void:
 	if a.has("mmi"):
 		var mmi: MultiMeshInstance3D = a.mmi
 		var xfs: Array = mmi.get_meta("xfs", [])
+		S495.litter_gone(mmi, a.i)     # stuck495: its solid box goes with it
 		var o: Vector3 = (xfs[a.i] as Transform3D).origin
 		var t := Transform3D(Basis.from_scale(Vector3.ONE * 0.0001), o)
 		mmi.multimesh.set_instance_transform(a.i, t)
@@ -162,6 +165,7 @@ func _gone(a: Dictionary) -> void:
 	if is_instance_valid(it.node): (it.node as Node).queue_free()
 
 # ------------------------------------------------------------------ spacing
+var _pick: Array = []; var _pf := 0; var _pn := -1; var _pat := Vector3.ZERO      # perf501
 func _process(dt: float) -> void:
 	if _crowd == null:
 		_crowd = _L.get_node_or_null("Panic/Crowd")
@@ -172,11 +176,23 @@ func _process(dt: float) -> void:
 	if pl == null or not is_instance_valid(pl): return
 	var pp := pl.global_position
 	var near: Array = []
-	for p in cr.people:
+	var from: Array = cr.people
+	if P501.ON:       # perf501: only those who could be in reach before the next look round
+		if _pf <= 0 or _pn != from.size() or pp.distance_squared_to(_pat) > 25.0:
+			_pf = 6; _pn = from.size(); _pat = pp; _pick.clear()
+			for p in from: if Vector2(p.pos.x - pp.x, p.pos.z - pp.z).length_squared() < (SPACING_R + 8.0) * (SPACING_R + 8.0): _pick.append(p)
+		_pf -= 1
+		from = _pick
+	for p in from:
 		if p.state == "gone" or p.state == "board" or not p.active or not p.node.visible: continue
 		var d := Vector2(p.pos.x - pp.x, p.pos.z - pp.z)
 		if d.length_squared() < SPACING_R * SPACING_R and absf(p.pos.y - pp.y) < 6.0: near.append(p)
 	var n := near.size()
+	if P501.CHECK:
+		var old: Array = cr.people.filter(func(p): return p.state != "gone" and p.state != "board" and p.active and p.node.visible and Vector2(p.pos.x - pp.x, p.pos.z - pp.z).length_squared() < SPACING_R * SPACING_R and absf(p.pos.y - pp.y) < 6.0)
+		var same := old.size() == n
+		for i in (n if same else 0): if not is_same(old[i], near[i]): same = false
+		P501.count("crowd", same)
 	if n < 2: return
 	var step := 3.5 * dt
 	for i in n:

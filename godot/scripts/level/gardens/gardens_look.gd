@@ -264,7 +264,7 @@ static func _beds(K, root: Node3D) -> void:
 				var u := rng.randf()
 				var edge := Vector3((u - 0.5) * sz.x, 0, (0.5 if rng.randf() < 0.5 else -0.5) * sz.z) if rng.randf() < sz.x / (sz.x + sz.z) else Vector3((0.5 if rng.randf() < 0.5 else -0.5) * sz.x, 0, (u - 0.5) * sz.z)
 				var p := xf.origin + edge * 0.92
-				K.add_inst("leafy", K.leaf_mesh, K._petal_mat(Color(0.3, 0.6, 0.28)), K.xf_at(Vector3(p.x, top + 0.02, p.z), Vector3.ONE * rng.randf_range(0.8, 1.3), rng.randf() * TAU), K._vary(Color(0.3, 0.62, 0.28)), false)
+				K.add_inst("leafy", K.rosette_mesh(), K.rosette_mat(), K.xf_at(Vector3(p.x, top + 0.02, p.z), Vector3.ONE * rng.randf_range(0.8, 1.3), rng.randf() * TAU), K._vary(Color(0.3, 0.62, 0.28)), false)
 	K.flush()
 	print("[gardens-look] beds filled: %d (%.0f m2 of soil)" % [beds, soil_area])
 
@@ -597,6 +597,7 @@ static func _air(L: Node3D) -> void:
 	var ash := StandardMaterial3D.new()
 	ash.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; ash.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	ash.vertex_color_use_as_albedo = true; ash.albedo_texture = Chaos._soft_tex(); ash.roughness = 1.0
+	preload("res://scripts/level/true583/true583.gd").std(ash)
 	var pa := GPUParticles3D.new()
 	pa.amount = 220; pa.lifetime = 12.0; pa.preprocess = 12.0
 	var pam := ParticleProcessMaterial.new()

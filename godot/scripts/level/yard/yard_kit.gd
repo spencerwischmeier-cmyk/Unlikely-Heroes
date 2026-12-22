@@ -274,6 +274,7 @@ static func smoke(parent: Node3D, pos: Vector3, scale := 1.0, dark := false) -> 
 	var c := Curve.new(); c.add_point(Vector2(0, 0.5)); c.add_point(Vector2(1, 3.0)); p.scale_amount_curve = c
 	var ramp := Gradient.new()
 	if dark:
+		preload("res://scripts/level/true583/true583.gd").std(m)
 		ramp.set_color(0, Color(0.32, 0.29, 0.28, 0.75)); ramp.set_color(1, Color(0.6, 0.55, 0.52, 0))
 	else:
 		ramp.set_color(0, Color(1, 0.92, 0.82, 0.6)); ramp.set_color(1, Color(1, 1, 1, 0))

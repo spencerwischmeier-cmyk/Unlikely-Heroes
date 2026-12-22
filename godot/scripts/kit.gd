@@ -26,6 +26,9 @@ class_name Kit
 ##   turbine_switch "lever" (rotate about x) / "status_light", gantry "trolley".
 ## pipe_corner ends: (0.3, 0.3, -0.3) facing -Z and (-0.3, 0.3, 0.3) facing -X; pipe_straight runs along Z, 2 m.
 
+const Mach553 := preload("res://scripts/level/mach553/mach553.gd")
+const Tall532 := preload("res://scripts/level/tall532/tall532.gd")
+const Seat584 := preload("res://scripts/level/seat584/seat584.gd")
 const Heap518 := preload("res://scripts/level/heap518/heap518.gd")
 const M := preload("res://scripts/mats.gd")
 
@@ -94,6 +97,9 @@ static func place(parent: Node, prop: String, pos: Vector3, rot_y := 0.0, scale 
 		if prop == "barrel" and not OS.get_cmdline_user_args().has("--no-ground321"): model.position.y = -0.025   # ground321: the mesh starts 2.5 cm up
 		_decorate(root, model)
 		Heap518.dress(prop, model)   # heap518: junk piles made of scrap (PC)
+		Tall532.dress(prop, model)   # tall532: gantries, water towers and wind turbines up close (PC)
+		Mach553.dress(prop, model)   # mach553: vent stacks, generators and antennas up close (PC)
+		Seat584.dress(prop, model)   # seat584: benches, workbench, porch chair, nests, flag poles, lamp posts, dish stands up close (PC)
 	else:
 		var bm := BoxMesh.new(); bm.size = size
 		var mi := MeshInstance3D.new(); mi.mesh = bm; mi.position.y = size.y / 2

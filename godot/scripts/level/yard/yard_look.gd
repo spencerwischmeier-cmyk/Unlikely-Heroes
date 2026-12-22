@@ -109,6 +109,7 @@ func flush() -> void:
 		if not big: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
 		preload("res://scripts/level/look_trim.gd").tune(mi, big)   # phones: shorter, no fade
+		preload("res://scripts/level/draw506/draw506.gd").add(mi)   # draw506
 	batches.clear()
 
 func _process(dt: float) -> void:
@@ -145,7 +146,7 @@ func cone(from: Vector3, dir: Vector3, length: float, radius: float) -> void:
 	if not gantry: return
 	if Device.phone() and not OS.get_cmdline_user_args().has("--no-lite-extra"): return
 	if cone_mat == null:
-		var sh := Shader.new(); sh.code = preload("res://scripts/level/cone555/cone555.gd").code(CONE)   # soft on both sides (PC)
+		var sh := Shader.new(); sh.code = preload("res://scripts/level/beam535/beam535.gd").soft(preload("res://scripts/level/cone555/cone555.gd").code(CONE))   # cone555 soft sides, then beam535 (PC)
 		cone_mat = ShaderMaterial.new(); cone_mat.shader = sh
 	var cm := CylinderMesh.new(); cm.top_radius = 0.35; cm.bottom_radius = radius; cm.height = length
 	cm.radial_segments = preload("res://scripts/level/cone555/cone555.gd").segs(14); cm.rings = 1; cm.cap_top = false; cm.cap_bottom = false
