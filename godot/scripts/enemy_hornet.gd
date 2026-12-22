@@ -82,6 +82,7 @@ func _ready() -> void:
 	aim_line = MeshInstance3D.new(); aim_line.mesh = cm; aim_line.material_override = aim_mat; aim_line.top_level = true
 	aim_line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; aim_line.visible = false
 	add_child(aim_line)
+	preload("res://scripts/level/aim519/aim519.gd").line(aim_line)     # aim519: a smooth beam
 	buzz_t = randf_range(0.5, 3.0)
 
 func center() -> Vector3:
@@ -257,6 +258,7 @@ func _aim_line(charge: float, locked: bool) -> void:
 	aim_line.visible = true
 	preload("res://scripts/level/hornet456/hornet456.gd").aim(self, aim_line, aim_mat, from, d, l, charge)   # hornet456: the line reaches Vesk, with a dark edge on sky
 	aim_mat.albedo_color = Color(1, 0.9 if locked else 0.15, 0.1 if not locked else 0.6, (0.9 if locked else 0.25 + charge * 0.4))
+	preload("res://scripts/level/aim519/aim519.gd").tint(aim_line, aim_mat)
 
 func _death_fx(self_destruct: bool) -> void:
 	aim_line.visible = false; eye_light.light_energy = 0.0

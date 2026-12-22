@@ -260,6 +260,7 @@ func _ready() -> void:
 	warn_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; warn_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	warn_mat.albedo_color = Color(1, 0.19, 0.12, 0.7); warn_mat.no_depth_test = false
 	warn.mesh = rm; warn.material_override = warn_mat; warn.top_level = true; warn.scale = Vector3(1, 0.05, 1); add_child(warn)
+	preload("res://scripts/level/aim519/aim519.gd").ring(warn, warn_mat, 1.9, 2.3)     # aim519: flat and round
 	# collision: the body blocks Vesk; the cab is hittable
 	var cs := CollisionShape3D.new(); var sh := BoxShape3D.new(); sh.size = Vector3(4.2, 1.6, 4.4); cs.shape = sh; cs.position.y = 0.8
 	body.add_child(cs); add_child(body)
@@ -562,6 +563,7 @@ func _fan_build() -> void:
 		var mi := MeshInstance3D.new(); mi.mesh = cm; mi.material_override = fan_mat; mi.top_level = true
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.visible = false
 		add_child(mi); fan_lines.append(mi)
+		preload("res://scripts/level/aim519/aim519.gd").line(mi)     # aim519: a smooth beam
 
 func _fan_hide() -> void:
 	for l in fan_lines: (l as Node3D).visible = false
@@ -591,6 +593,7 @@ func _fan_tell(from: Vector3, charge: float, locked: bool) -> void:
 		var w := 1.0 + charge * 1.5
 		l.global_transform = preload("res://scripts/level/boss449/boss449.gd").fan_xf(d, ln, w, from)   # boss449: the line runs cab to target (was a mid-lane stub)
 	fan_mat.albedo_color = Color(1, 0.85, 0.5, 0.85) if locked else Color(1, 0.3, 0.1, 0.2 + charge * 0.4)
+	for l in fan_lines: preload("res://scripts/level/aim519/aim519.gd").tint(l, fan_mat)
 
 ## Quake rings: expanding shockwaves along the ground. Vesk has to be in the air as one passes him.
 ## The quake ring's torus and material are built once and shared (a fresh 64-ring torus per ring was a
