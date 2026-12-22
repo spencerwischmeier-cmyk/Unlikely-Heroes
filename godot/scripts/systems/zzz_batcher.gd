@@ -78,6 +78,7 @@ func _ready() -> void:
 	while c254 != null and is_instance_valid(c254) and not c254.done:
 		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	cands = cands.filter(func(c): return not is_instance_valid(c[0]) or not (c[0] as Object).has_meta("cam254"))
+	await preload("res://scripts/level/step560/step560.gd").run(Game.level, self)   # step560: bare climbing blocks get a body (PC)
 	await preload("res://scripts/level/round512/round512.gd").run(Game.level, self)   # round512: round things get enough sides (PC), a slice a frame
 	if not is_inside_tree() or not is_instance_valid(Game.level): return
 	await _merge()

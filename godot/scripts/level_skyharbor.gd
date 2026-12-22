@@ -77,6 +77,7 @@ func rect(cx: float, cz: float, w: float, d: float) -> Rect2:
 
 # ---------- building blocks ----------
 const P505 := preload("res://scripts/level/pick505/pick505.gd")   # gate posts up close (PC)
+const R507 := preload("res://scripts/level/rail507/rail507.gd")   # grind rails up close (PC)
 const R503 := preload("res://scripts/level/ride503/ride503.gd")   # hooks, pads, decks and keels up close (PC)
 const S109 := preload("res://scripts/level/seat109/seat109_scan.gd")
 var _seat109_trace := OS.get_cmdline_user_args().has("--seat109-scan")
@@ -326,7 +327,8 @@ func rail(points: Array, locked := false) -> int:
 	tube.mode = CSGPolygon3D.MODE_PATH
 	tube.path_node = NodePath("..")
 	var poly := PackedVector2Array()
-	for k in 10: poly.append(Vector2(cos(k * TAU / 10), sin(k * TAU / 10)) * 0.13)
+	var ns := R507.sides()      # rail507: up close (PC)
+	for k in ns: poly.append(Vector2(cos(k * TAU / ns), sin(k * TAU / ns)) * 0.13)
 	tube.polygon = poly
 	tube.path_interval_type = CSGPolygon3D.PATH_INTERVAL_DISTANCE
 	tube.path_interval = 0.5
@@ -350,8 +352,9 @@ func rail(points: Array, locked := false) -> int:
 	var u := 4.0
 	while u < L - 2.0:
 		var p := curve.sample_baked(u)
-		cyl(p + Vector3(0, -15.15, 0), 0.1, 0.16, 30, mat_dark, 8)
+		R507.saddle(cyl(p + Vector3(0, -15.15, 0), 0.1, 0.16, 30, mat_dark, 8), curve, u)
 		u += 10.0
+	R507.fit(path, curve)
 	rails.append({ curve = curve, path = path, locked = locked, glow = g, length = L })
 	return rails.size() - 1
 
