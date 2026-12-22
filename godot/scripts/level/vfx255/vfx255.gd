@@ -22,6 +22,7 @@ extends Node
 ## Reduce-flash (a11y217) is untouched: nothing here brightens or adds flashes.
 
 const Device := preload("res://scripts/device.gd")
+const V498 := preload("res://scripts/level/vfx498/vfx498.gd")
 const SMOKE_CAP := 24
 const SMOKE_LIFE := 1.05            # game seconds a smoke_trail / wisp puff lives (0.9 / 1.0 s)
 
@@ -141,6 +142,7 @@ func _soft(m: Material, fx_look: bool, size: float) -> void:
 	if not (m is BaseMaterial3D) or _done_mats.has(m.get_instance_id()): return
 	_done_mats[m.get_instance_id()] = true
 	var b := m as BaseMaterial3D
+	if V498.additive_only(b): b.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA   # vfx498: additive but not marked see-through
 	if b.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED: return
 	var add := b.blend_mode == BaseMaterial3D.BLEND_MODE_ADD
 	var was := "prox %s dist %d" % [b.proximity_fade_enabled, b.distance_fade_mode]
