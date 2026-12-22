@@ -34,7 +34,7 @@ var near: Array = []           # items within NEAR_R of Vesk (rebuilt a few time
 var active: Array = []         # items that are moving right now
 var resting: Array = []        # knocked props waiting to go home
 var plan: Array = []           # clusters not placed yet
-var stats := { placed = 0, skipped = 0, hits = 0, tumbles = 0, splashes = 0, ready = false }
+var stats := { placed = 0, skipped = 0, hits = 0, tumbles = 0, splashes = 0, ready = false, by = {} }   # by: placed, per sub
 var _log := OS.get_cmdline_user_args().has("--react-log")
 var rng := RandomNumberGenerator.new()
 var _near_t := 0.0
@@ -100,7 +100,7 @@ func _place(cl: Dictionary) -> void:
 				if item.is_empty(): continue
 				_register(item, p.y)
 				placed_here.append(p)
-				ok = true; stats.placed += 1
+				ok = true; stats.placed += 1; stats.by[item.sub] = stats.by.get(item.sub, 0) + 1
 				break
 			if not ok: stats.skipped += 1
 
