@@ -13,6 +13,7 @@ extends CanvasLayer
 ## `--no-fight-reward` turns both off. `--reward-log` prints each bonus and the stamp figures.
 
 const HD := preload("res://scripts/ui/hud_draw.gd")
+const A497 := preload("res://scripts/level/a11y497/a11y497.gd")   # a11y497: LARGE text grows this too
 const STAMP_T := 3.4
 const BONUS := {"plated_smash": 3, "close_call_kill": 3, "sender_kill": 2, "final_blow": 4, "vent_kill": 2, "env_kill": 2, "patch_cut": 2, "hoarder_bonk": 2, "hoarder_bare_kill": 2}   # extra nuts (x10 sprockets)
 const FINISH_CHAIN := 5      # the final blow pays only on a hit chain of at least this
@@ -137,7 +138,7 @@ func _process(dt: float) -> void:
 ## screen rect of the compact stamp (hud93); empty when it is not up
 func stamp_rect() -> Rect2:
 	if not h93_on or stamp_t <= 0.0 or stamp.is_empty(): return Rect2()
-	var w := 340.0; var h := 66.0
+	var w := 340.0 * A497.v(1.0, A497.STAMP); var h := 66.0 * A497.v(1.0, A497.STAMP)
 	return Rect2(card.get_viewport_rect().size.x * 0.5 - w * 0.5, 14.0, w, h)
 
 ## will a stamp follow this fight clear (hud93 drops the plain AREA CLEAR banner then)
@@ -152,8 +153,9 @@ func _draw_compact() -> void:
 	var gold := Color(1.0, 0.82, 0.3)
 	var c := r.get_center()
 	var s := lerpf(1.25, 1.0, k * k)
-	card.draw_set_transform(c, 0.0, Vector2(s, s))
-	r = Rect2(-r.size * 0.5, r.size)
+	var big := A497.v(1.0, A497.STAMP)     # a11y497
+	card.draw_set_transform(c, 0.0, Vector2(s, s) * big)
+	r = Rect2(-r.size * 0.5 / big, r.size / big)
 	HD.panel(card, r, gold, 12, 0.1, a * 0.95)
 	var ttl := String(stamp.get("title", "FIGHT CLEAR"))
 	if ttl == "FIGHT CLEAR": ttl = "AREA CLEAR"

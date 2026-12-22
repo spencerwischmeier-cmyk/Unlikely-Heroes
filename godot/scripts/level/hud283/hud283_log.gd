@@ -71,6 +71,7 @@ func _els() -> Dictionary:
 				if k == "vitals":
 					# the hull ring is open at the bottom: its two lower tips reach lowest, the rest stays higher
 					var parts := {ring = Rect2(7, 7, 154, 115), tipL = Rect2(28, 120, 20, 17), tipR = Rect2(120, 120, 20, 17), plates = Rect2(166, 32, 242, 92)}
+					if preload("res://scripts/level/a11y497/a11y497.gd").big(): parts.plates = Rect2(166, 32, 222, 44); parts["strip"] = Rect2(176, 92, 262, 32)      # a11y497: the chain chip sits in the corner between them
 					if h.hull <= 2: parts["repair"] = Rect2(110, 136, 92, 28)
 					for pk in parts: out["vitals_" + pk] = c.get_global_transform() * (parts[pk] as Rect2)
 					continue
@@ -85,7 +86,7 @@ func _els() -> Dictionary:
 	if _dp == null and Game.main:
 		for n in Game.main.get_children():
 			if n.get_script() and String(n.get_script().resource_path).ends_with("dodger_ping.gd"): _dp = n
-	if _dp and is_instance_valid(_dp) and float(_dp.pip_a) > 0.01 and _dp.get("ui"): out["ping_pip"] = (_dp.ui as Control).get_global_transform() * Rect2(232, 140, 188, 32)
+	if _dp and is_instance_valid(_dp) and float(_dp.pip_a) > 0.01 and _dp.get("ui"): out["ping_pip"] = (_dp.ui as Control).get_global_transform() * _dp.pip_rect()
 	var i := 0
 	for c in h.toast_box.get_children():
 		if c is Control and _alpha(c) > 0.05:
@@ -109,9 +110,9 @@ func _els() -> Dictionary:
 				var r: Rect2 = o.stamp_rect()
 				if r.has_area() and o.card.is_visible_in_tree(): out["clear_stamp"] = r
 			"side_jobs":
-				if not o.run.is_empty() and not o.job(o.run.id).is_empty(): out["job_card"] = Rect2(vs.x * 0.5 - 260, 22, 520, 84)
+				if not o.run.is_empty() and not o.job(o.run.id).is_empty(): out["job_card"] = preload("res://scripts/level/a11y497/a11y497.gd").card_rect(vs.x * 0.5, 22, 520, 84)
 			"setpieces":
-				if not o._card_info().is_empty(): out["setpiece_card"] = Rect2(vs.x * 0.5 - 270, 22, 540, 92)
+				if not o._card_info().is_empty(): out["setpiece_card"] = preload("res://scripts/level/a11y497/a11y497.gd").card_rect(vs.x * 0.5, 22, 540, 92)
 			_:
 				for c in layer.get_children():
 					if c is Control and _alpha(c) > 0.05 and _size_ok(c):
@@ -130,8 +131,9 @@ func content(h, k: String) -> Rect2:
 			var r := Rect2()
 			if h.obj_k > 0.0:
 				var line: String = h.obj_text
-				while line.length() > 8 and h.body.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x > 400.0: line = line.substr(0, line.length() - 4) + "..."
-				r = Rect2(30, 14, h.body.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 62.0, 32)
+				var cfs: int = preload("res://scripts/level/a11y497/a11y497.gd").fs(15)      # a11y497
+				while line.length() > 8 and h.body.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, cfs).x > 400.0 * cfs / 15.0: line = line.substr(0, line.length() - 4) + "..."
+				r = Rect2(30, 14, h.body.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, cfs).x + 62.0, 32)
 				a *= 1.0 - h.obj_k
 			if a > 0.01:
 				var tw: float = h.body.get_string_size(h.obj_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x
@@ -141,13 +143,15 @@ func content(h, k: String) -> Rect2:
 			return r
 		"subs":
 			var fs := 34 if h.sub_large else 25
-			var wrap := 760.0 if h.sub_large else 620.0
+			var wrap: float = preload("res://scripts/level/a11y497/a11y497.gd").sub_wrap() if h.sub_large else 620.0
 			var sz: Vector2 = h.body.get_multiline_string_size(h.sub_text, HORIZONTAL_ALIGNMENT_CENTER, wrap, fs)
 			var w := minf(wrap, sz.x) + 56.0
 			var hh := sz.y + 28.0
 			var r := Rect2(520 - w * 0.5, 160 - hh, w, hh)
 			if h.sub_who != "": r = r.merge(Rect2(r.position.x + 18, r.position.y - 16 - (fs - 18), 200, 28))
 			return r
+		"results":      # the card, not its box
+			return Rect2(24, 18, 370, 236 + preload("res://scripts/level/a11y497/a11y497.gd").v(0, 24))
 		"boss":
 			return Rect2(50, 12, 620, 62)
 	return Rect2()
