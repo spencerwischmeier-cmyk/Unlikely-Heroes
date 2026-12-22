@@ -22,6 +22,7 @@ extends Node
 ## `--no-react495-touch|goods|movers|voice` = off one by one; `--react495-log` prints counts; `--react495-test` checks it;
 ## `--react495-shots=<prefix>` takes stills; `--react495-cost` times it.
 const Device := preload("res://scripts/device.gd")
+const Fix499 := preload("res://scripts/level/fix499/fix499.gd")
 const AE := preload("res://scripts/systems/ambient_emitters.gd")
 const BLAST := preload("res://scripts/level/blast393/blast393.gd")
 
@@ -541,7 +542,10 @@ func _kick(e: Dictionary, dir: Vector3, power: float) -> void:
 	var d := Vector2(dir.x, dir.z)
 	if d.length() < 0.2: d = Vector2(dir.x + 0.2, dir.z + 0.1)
 	e.v = (e.v as Vector2) + d.normalized() * power * float(e.gain)
-	if not e.live: e.live = true; live.append(e)
+	if not e.live:
+		e.live = true; live.append(e)
+		if e.has("ps"):
+			for p in e.ps: Fix499.drawn_mm(p[0])      # swung every drawn frame
 	stats.kicks += 1
 	kicked_kinds[e.kind] = int(kicked_kinds.get(e.kind, 0)) + 1
 	if not _voice: return

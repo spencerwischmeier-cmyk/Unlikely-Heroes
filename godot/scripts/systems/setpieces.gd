@@ -35,6 +35,7 @@ const DRUM_R := 1.9          # drum radius (m); it is as wide as the gangway
 const DRUM_W := 6.6
 const DRUM_VMAX := 12.0
 const RIDE_T := 15.0          # the cargo lift's trip (half its 30 s cycle)
+const R496 := preload("res://scripts/level/ride496/ride496.gd")   # `--no-ride496`
 const R495 := preload("res://scripts/level/ride495/ride495.gd")   # `--no-ride495`
 const U_HOOK := 0.42          # how far out the barge grapples the lift
 const DRAG_MAX := 6.0         # how far the barge hauls the lift off its line before the clock runs out
@@ -195,7 +196,7 @@ func _physics_process(dt: float) -> void:
 	_tick_beat(dt)
 	if parked and run.get("id", "") != "lift" and not lift_m.is_empty():
 		var bd: AnimatableBody3D = lift_m.body
-		bd.position = preload("res://scripts/level/ridefeel391/ridefeel391.gd").park_step(lift_m, bd.position, lift_m.a, 14.0, dt)   # ridefeel391: eased in and out of the park
+		bd.position = preload("res://scripts/level/ridefeel391/ridefeel391.gd").park_step(lift_m, R496.at(lift_m), lift_m.a, 14.0, dt)   # ridefeel391: eased in and out of the park
 	if result.get("t", 0.0) > 0.0:
 		result.t -= dt; card.queue_redraw()
 	if run.is_empty() or Game.player == null: return
@@ -218,7 +219,7 @@ func _beat(from: Vector3, look: Vector3, to: Vector3, look2: Vector3, dur: float
 		beat_cam = Camera3D.new(); beat_cam.name = "SetpieceCam"; beat_cam.fov = 62.0; beat_cam.far = 2500.0
 		Game.main.add_child(beat_cam)
 	beat = { from = from, look = look, to = to, look2 = look2, dur = dur, t = 0.0, freeze = freeze }
-	beat_cam.global_position = from; beat_cam.look_at(look); beat_cam.make_current()
+	beat_cam.global_position = from; beat_cam.look_at(look); preload("res://scripts/level/fix498/fix498.gd").cut(beat_cam); beat_cam.make_current()
 	Game.input_locked = true
 	if freeze and Game.player:
 		Game.player.velocity = Vector3.ZERO
@@ -413,7 +414,7 @@ func _park_lift(on: bool) -> void:
 func _lift_home(snap: bool, at_b := false) -> void:
 	if lift_m.is_empty(): return
 	var bd: AnimatableBody3D = lift_m.body
-	if snap: bd.position = lift_m.a
+	if snap: bd.position = lift_m.a; R496.snapped(lift_m)   # ride496: the node reads its old place until the next physics step
 	if at_b:
 		lift_m.t = lift_m.period * 0.5; lift_m.powered = true; parked = false
 	elif not parked:
@@ -446,7 +447,7 @@ func _lift_tick(dt: float) -> void:
 	match run.phase:
 		"board":
 			run.board -= dt
-			bd.position = bd.position.move_toward(lift_m.a, 6.0 * dt)
+			bd.position = R496.at(lift_m).move_toward(lift_m.a, 6.0 * dt)
 			if run.board <= 0.0: run.phase = "ride"; Snd.at("lift_move", bd.global_position, -2)
 		"ride":
 			run.u = minf(1.0, run.u + dt / RIDE_T * R495.tow_speed(run, dt))   # ride495: eased back to speed after the snap

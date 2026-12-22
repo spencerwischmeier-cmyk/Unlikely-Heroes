@@ -7,17 +7,20 @@ extends RefCounted
 ##
 ## Area files named after an area (docks, gardens, junkyard, mast, plaza, terrace, yard) build at the area's
 ## original coordinates and are moved into place by the Spread pass (scripts/level/layout/spread.gd).
-## Files starting with w_, x_, y_ or zz_ run after that, in final world coordinates.
+## Files starting with w_, x_, y_, zz_ or zzz_ run after that, in final world coordinates.
+## Files with four or more z's do NOT match those prefixes: they build before the Spread pass, when L.islands and the
+## level's other world lists still hold the original places. One that reads them while it builds goes in AFTER_SPREAD.
 
 const DIR := "res://scripts/level/areas/"
 const Spread := preload("res://scripts/level/layout/spread.gd")
 const GROUP := { docks = "docks", gardens = "west", junkyard = "junk", mast = "mast", plaza = "plaza", terrace = "west", yard = "yard" }
 const LATE := ["w_", "x_", "y_", "zz_", "zzz_"]
+const AFTER_SPREAD := ["light75", "vfx76", "below84", "air150"]   # vfix495: built right after Spread.apply(), before the late files
+const V495 := preload("res://scripts/level/vfix495/vfix495.gd")
 
 static func files() -> Array:
 	var out := []
-	for f in DirAccess.get_files_at(DIR):
-		if f.ends_with(".gd"): out.append(DIR + f)
+	for f in preload("res://scripts/level/phone495/res_dir.gd").files(DIR, ["gd"]): out.append(DIR + f)   # phone496: also finds an export's compiled scripts
 	out.sort()
 	return out
 
@@ -27,9 +30,12 @@ static func is_late(f: String) -> bool:
 		if n.begins_with(p): return true
 	return false
 
+static func is_after_spread(f: String) -> bool:
+	return V495.on("order") and f.get_file().begins_with("zzzz") and AFTER_SPREAD.has(f.get_file().get_basename().get_slice("_", 1))
+
 static func build_all(L: Node3D) -> void:
 	for f in files():
-		if is_late(f): continue
+		if is_late(f) or is_after_spread(f): continue
 		var sc: Script = load(f)
 		if not sc.has_method("build"): continue
 		Spread.begin(L, GROUP.get(f.get_file().get_basename(), "plaza"))
@@ -38,6 +44,8 @@ static func build_all(L: Node3D) -> void:
 		Game.mem_mark("area " + f.get_file())
 		if Game._mem_last: Game.mem_mark.call_deferred("deferred work of " + f.get_file())
 	Spread.apply(L)
+	for f in files():
+		if is_after_spread(f): load(f).build(L); Game.mem_mark("area " + f.get_file())
 	for f in files():
 		if not is_late(f): continue
 		var sc: Script = load(f)

@@ -152,6 +152,8 @@ func _orbit(cam, pl, spots: Array, on_: bool, frames: int) -> Dictionary:
 	var si := 0; var pos: Vector3 = spots[0]; var tgt: Vector3 = spots[1]
 	pl.global_position = pos; pl.velocity = Vector3.ZERO; pl.grounded = true
 	cam.yaw = 0.3; cam.pitch = -0.08; cam.look_idle = 9.0
+	# (cam496: being put here from the last area is not a drop off a ledge; body414 would push the boom out for 1.5 s)
+	cam.set_meta(&"b414_gy", pos.y); cam.set_meta(&"b414_drop", -100.0)
 	cam.snap(pl)
 	Game.input_locked = true
 	for f in frames:
@@ -272,7 +274,7 @@ func _run() -> void:
 	var L = Game.level
 	var junk: Rect2 = Rect2()
 	for z in L.zones: if z.id == "junkyard": junk = z.rect
-	_park_movers([junk, L.islands.plaza])
+	_park_movers([junk, L.islands.plaza, L.islands.pier_a])
 	await _frames(2)
 	# the camera's own lazy scan may have walked a half-built level: forget it and scan the finished one in full
 	cam.C92._scan_i = 0; cam.C92._reg.clear(); cam.C92._stk.clear()

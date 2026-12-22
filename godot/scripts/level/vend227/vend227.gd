@@ -280,7 +280,7 @@ func _call(v: Dictionary, at: Vector3) -> void:
 	stats.voice += 1
 	var pl: Node3D = Game.player
 	var txt: String = Snd.subtitle(vid) if Snd.has_method("subtitle") else ""
-	if txt != "" and pl and pl.global_position.distance_to(_voice.global_position) < 12.0: Snd.line_started.emit(vid, "shopkeeper", txt)
+	if txt != "" and pl and preload("res://scripts/level/a11y500/a11y500.gd").heard(_voice, pl.global_position.distance_to(_voice.global_position), -5.0): Snd.line_started.emit(vid, "shopkeeper", txt)   # a11y500: was < 12 m
 
 ## the city has calmed down (the Crane Bot is down), as life43 / panic.gd see it
 func _calm() -> bool:

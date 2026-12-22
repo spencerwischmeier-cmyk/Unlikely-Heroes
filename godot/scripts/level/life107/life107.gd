@@ -70,7 +70,7 @@ func _scan() -> void:
 		for p in crowd.people:
 			if p.has("r107") or p.ap == null: continue
 			var r := _new_rig(p.node, p.ap, p, "crowd")
-			p.r107 = r
+			p.r107 = true if preload("res://scripts/level/soak496/soak496.gd").ON else r   # soak496: the record points at the person; both ways round is never freed
 			rigs.append(r)
 	for n in get_tree().get_nodes_in_group("ambient_citizens"):
 		if n.has_meta("l107") or not n is Node3D: continue

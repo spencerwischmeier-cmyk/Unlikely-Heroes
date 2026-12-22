@@ -60,6 +60,7 @@ func _is_chain_hook(n: Node) -> bool:
 	return false
 
 # ------------------------------------------------------------------ K: spikes
+const A498 := preload("res://scripts/level/arena498/arena498.gd")
 func _spikes() -> void:
 	var walks := _walkways()
 	var rng := RandomNumberGenerator.new(); rng.seed = 190190
@@ -67,6 +68,8 @@ func _spikes() -> void:
 	if B != null:
 		var mmi := B.get_node_or_null("UnderSpikes") as MultiMeshInstance3D
 		if mmi != null and mmi.multimesh != null: _thin_mm(mmi, walks, rng, 0.52, "spikes")
+	# vfix495: the spikes above moved, so the draws they use up changed. Carry on from where they used to end, so the same cones stay hidden
+	if preload("res://scripts/level/vfix495/vfix495.gd").on("order"): rng.state = 1170496324630416458
 	# sky171's rock cones are single meshes: hide those under a walkway, and thin the rest by jitter
 	for mi in L.find_children("*", "MeshInstance3D", true, false):
 		var m := mi as MeshInstance3D
@@ -77,7 +80,7 @@ func _spikes() -> void:
 		if _under_walk(ab, walks):
 			m.visible = false; stats.under += 1; continue
 		if ab.size.y > 8.0: continue                      # the big island keels stay; only the small ones thin out
-		if rng.randf() < 0.34: m.visible = false; stats.cones += 1
+		if rng.randf() < 0.34 and not A498.stands(L, ab): m.visible = false; stats.cones += 1      # arena498: not the dish's stand
 
 func _thin_mm(mmi: MultiMeshInstance3D, walks: Array, rng: RandomNumberGenerator, drop: float, kind: String) -> void:
 	var mm := mmi.multimesh

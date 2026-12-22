@@ -30,9 +30,9 @@ const WALLA := ["crowd_walla_panic", "crowd_walla_cheer"]   # crowd_audio's wall
 
 var crowd: Node = null
 var panic: Node = null
-var beds := {}                # player -> {home, base, last, off, kind}
-var follows := {}             # player -> person dict (while it plays that person's line)
-var was := {}                 # one-shot player -> stream
+var beds := {}                # player's instance id (soak495) -> {p, home, base, last, off, kind}
+var follows := {}             # player id -> person dict (while it plays that person's line)
+var was := {}                 # one-shot player id -> stream
 var tick := 0.0
 var scan := 2.0
 var scans := 0
@@ -100,11 +100,11 @@ func _find(walked = null) -> void:
 ## register crowd beds among these players (skips known ones)
 func _add(all: Array) -> void:
 	for p in all:
-		if beds.has(p) or not is_instance_valid(p): continue
+		if not is_instance_valid(p) or beds.has(p.get_instance_id()): continue
 		var n := L376.name_of(p.stream)
 		var kind := "panic" if n in PANIC_BEDS else ("calm" if n in CALM_BEDS else ("walla" if n in WALLA else ""))
 		if kind == "": continue
-		beds[p] = {home = (p as Node3D).global_position if p is Node3D else Vector3.INF, base = p.volume_db, last = p.volume_db, off = 0.0, want = 0.0, kind = kind, fresh = true, ready = false}
+		beds[p.get_instance_id()] = {p = p, home = (p as Node3D).global_position if p is Node3D else Vector3.INF, base = p.volume_db, last = p.volume_db, off = 0.0, want = 0.0, kind = kind, fresh = true, ready = false}
 		stats.beds += 1
 		if L376.wanted(): print("[walla376] %s bed %s found at %.1f s" % [kind, n, Time.get_ticks_msec() / 1000.0])
 
@@ -116,9 +116,11 @@ func _pooled() -> void:
 	if (_ae == null or not is_instance_valid(_ae)) and Game.level and is_instance_valid(Game.level): _ae = Game.level.get_node_or_null("AmbientEmitters")
 	if _ae == null or _ae.get("pool") == null: return
 	for p in _ae.pool:
-		if not is_instance_valid(p) or _ae_stream.get(p) == p.stream: continue
-		_ae_stream[p] = p.stream
-		beds.erase(p)
+		if not is_instance_valid(p): continue
+		var id: int = p.get_instance_id()
+		if _ae_stream.get(id) == p.stream: continue
+		_ae_stream[id] = p.stream
+		beds.erase(id)
 		_add([p])
 
 var _late: Array = []
@@ -221,9 +223,10 @@ func _step(dt: float) -> void:
 	_ticks += 1
 	var cam := get_viewport().get_camera_3d()
 	var lis: Vector3 = cam.global_position if cam else Vector3.ZERO
-	for b in beds.keys():
-		if not is_instance_valid(b): beds.erase(b); continue
-		var e: Dictionary = beds[b]
+	for id in beds.keys():
+		var e: Dictionary = beds[id]
+		var b = e.p
+		if not is_instance_valid(b): beds.erase(id); continue
 		# (cost) a bed out of earshot is looked at every 8th tick: 2 s at 4 Hz, still well before Vesk can get there
 		if b is AudioStreamPlayer3D and e.ready and _ticks % 8 != 0 and (b as Node3D).global_position.distance_to(lis) > (b as AudioStreamPlayer3D).max_distance + 20.0: continue
 		var home: Vector3 = e.home
@@ -284,9 +287,9 @@ func _step(dt: float) -> void:
 ## every frame: move each bed's offset toward its target (up 12 dB/s, down 6 dB/s) on top of its owner's level (an owner
 ## that wrote its own level since our last write sets the new base)
 func _apply(dt: float) -> void:
-	for b in beds:
+	for e: Dictionary in beds.values():
+		var b = e.p
 		if not is_instance_valid(b): continue
-		var e: Dictionary = beds[b]
 		if not is_equal_approx(b.volume_db, e.last): e.base = b.volume_db
 		if e.fresh and e.ready: e.off = e.want; e.fresh = false   # a bed found late starts at its level (no fade in from full)
 		var o: float = e.off
@@ -309,18 +312,19 @@ func _follow() -> void:
 	for p in ps:
 		var q := p as AudioStreamPlayer3D
 		if not is_instance_valid(q): continue
+		var id := q.get_instance_id()
 		if not q.playing or q.stream == null:
-			follows.erase(q); was.erase(q); continue
-		if was.get(q) != q.stream:
-			was[q] = q.stream
+			follows.erase(id); was.erase(id); continue
+		if was.get(id) != q.stream:
+			was[id] = q.stream
 			# the speaker: the person closest to where the line was started (it is started at their head)
 			var best = null; var bd := 2.5
 			for pp in crowd.people:
 				var d: float = ((pp.pos as Vector3) + Vector3(0, 1.5, 0)).distance_to(q.global_position)
 				if d < bd: bd = d; best = pp
-			if best != null: follows[q] = best; stats.follows += 1
-			else: follows.erase(q)
-		var who = follows.get(q)
+			if best != null: follows[id] = best; stats.follows += 1
+			else: follows.erase(id)
+		var who = follows.get(id)
 		if who != null and who.state != "gone": q.global_position = (who.pos as Vector3) + Vector3(0, 1.5, 0)
 var _ca: Node = null
 var _walla_seen := 0
@@ -337,13 +341,16 @@ var _slow := 0
 func _pool_cheers() -> void:
 	if crowd == null or not is_instance_valid(crowd): return
 	for q in Snd.pool3:
-		if not is_instance_valid(q) or not q.playing or q.stream == null:
-			_pool_was.erase(q); _pool_on.erase(q); continue
-		if _pool_was.get(q) == q.stream:
-			var who = _pool_on.get(q)    # it stays on that person while it plays
+		if not is_instance_valid(q): continue
+		var id: int = q.get_instance_id()
+		if not q.playing or q.stream == null:
+			_pool_was.erase(id); _pool_on.erase(id); continue
+		if _pool_was.get(id) == q.stream:
+			var who = _pool_on.get(id)    # it stays on that person while it plays
 			if who != null and who.state != "gone": q.global_position = (who.pos as Vector3) + Vector3(0, 1.5, 0)
 			continue
-		_pool_was[q] = q.stream
+		_pool_was[id] = q.stream
+		if preload("res://scripts/level/soak495/soak495.gd").ON: _pool_on.erase(id)     # soak495: a pooled player taken over mid-play by another sound left the old one's person
 		if L376.name_of(q.stream) != "crowd_walla_cheer": continue
 		var at: Vector3 = q.global_position
 		var best = null; var bd := 1e9; var n := 0
@@ -354,7 +361,7 @@ func _pool_cheers() -> void:
 				if d < bd: bd = d; best = p
 		if best == null: q.stop(); stats.pool_hush = int(stats.get("pool_hush", 0)) + 1; continue   # nobody there to cheer
 		q.global_position = (best.pos as Vector3) + Vector3(0, 1.5, 0)    # on the nearest one hopping
-		_pool_on[q] = best
+		_pool_on[id] = best
 		q.volume_db += [-12.0, -9.0, -6.0, -4.0][mini(n, 4) - 1]
 		stats.pool_cheers = int(stats.get("pool_cheers", 0)) + 1
 
@@ -370,10 +377,12 @@ func _yard() -> void:
 	var sp = _yl.get("sfx_players")
 	if sp == null: return
 	for q in sp:
-		if not is_instance_valid(q) or not q.playing or q.stream == null:
-			was.erase(q); continue
-		if was.get(q) == q.stream: continue
-		was[q] = q.stream
+		if not is_instance_valid(q): continue
+		var id: int = q.get_instance_id()
+		if not q.playing or q.stream == null:
+			was.erase(id); continue
+		if was.get(id) == q.stream: continue
+		was[id] = q.stream
 		if L376.name_of(q.stream) != "yard_cheer": continue
 		var c := Vector3.ZERO; var n := 0
 		var who: Array = _yl.fans.map(func(f): return f.get("node"))

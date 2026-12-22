@@ -524,8 +524,8 @@ func _say(p: Dictionary, id: String, db := 0.0) -> float:
 	voice.stream = load(path); voice.volume_db = db + preload("res://scripts/level/vo282/vo282.gd").db(id); voice.pitch_scale = rng.randf_range(0.97, 1.04)
 	voice.global_position = (p.pos as Vector3) + Vector3(0, 1.5, 0)
 	voice.play()
-	var txt: String = Snd.subtitle(id) if Snd.has_method("subtitle") else ""
-	if txt != "" and Game.player and (p.pos as Vector3).distance_to(Game.player.global_position) < 12.0:
+	var txt: String = preload("res://scripts/level/a11y500/a11y500.gd").words(id, Snd.subtitle(id) if Snd.has_method("subtitle") else "")   # a11y500: the cheers' words too
+	if txt != "" and Game.player and preload("res://scripts/level/a11y500/a11y500.gd").heard(voice, (p.pos as Vector3).distance_to(Game.player.global_position), db):   # a11y500: was < 12 m
 		Snd.line_started.emit(id, WHO.get(BARK.get(p.species, ""), "citizen"), txt)
 	return voice.stream.get_length()
 
@@ -587,7 +587,7 @@ func _tip_step(dt: float) -> void:
 		if d < 2.6 and not (Snd.voice_player and Snd.voice_player.playing and not OS.get_cmdline_user_args().has("--no-dodger199-voice")):   # dodger199: not over a cast line
 			tp.said = true; tp.t = 0.0
 			crowd._react(p, "wave", 4.0)
-			var len := _say(p, "lib_%s_tip_%s" % [AREAS[tp.area].who, tp.area], 1.0)
+			var len := _say(p, preload("res://scripts/level/roam496/roam496.gd").tip_line(AREAS[tp.area].who, tp.area), 1.0)   # roam496: a thank-you when the thing is already found
 			tp.pay_at = clampf(len * 0.35, 0.8, 2.0)
 			return
 		tp.path_t -= dt

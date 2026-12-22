@@ -839,7 +839,7 @@ func _say(p: Dictionary, id: String) -> void:
 	bark_player.global_position = p.pos + Vector3(0, 1.5, 0)
 	bark_player.play()
 	# subtitles for the full lines (not the screams), when they're close enough to hear the words
-	if not id.ends_with("_6") and p.pos.distance_to(Game.player.global_position if Game.player else p.pos) < 12.0:
+	if not id.ends_with("_6") and preload("res://scripts/level/a11y500/a11y500.gd").heard(bark_player, p.pos.distance_to(Game.player.global_position if Game.player else p.pos), -2.0):   # a11y500: was < 12 m
 		var who: String = id.split("_")[1]
 		Snd.line_started.emit(id, WHO.get(who, "citizen"), line_text(id))
 	if p.state == "react" or p.state == "queue": _play(p, "shout" if rng.randf() < 0.5 else "wave")
