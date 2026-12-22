@@ -9,10 +9,14 @@ extends Node
 ##   SHOWN    a CITY RUNS row on LEVEL PROGRESS, a flag pin on a Ping. With everything found (roam495) the objective names
 ##            the time to beat in the area Vesk is in, and a Ping's trail leads to the nearest thing to run again
 ## Also, two lines that were not true any more in free roam (heard on the probe's tour, or found by reading): grudd_off(), tip_line().
+## roam497 (`--no-roam497`): a fight calls a run off (and none starts in one), a fall says so, a pad Vesk appears on waits for him to
+## step off first, the clock keeps its digits still, and the cards grow with LARGE text once a11y497 is in the build.
 ## Hooks: roam495.gd (objective, ping_target, rows, _busy_job), yard_life.gd, liberation.gd. Looks, sounds and card style come from side_jobs.gd.
 ## `--roam496-log` prints runs. Probe: `--roam496-probe[=out]` (roam496_probe.gd).
 const HD := preload("res://scripts/ui/hud_draw.gd")
 const Jobs := preload("res://scripts/systems/side_jobs.gd")
+const J251 := preload("res://scripts/level/jobs251/jobs251.gd")
+const A497_PATH := "res://scripts/level/a11y497/a11y497.gd"
 const GOLD := Color(1.0, 0.82, 0.3)
 const GREEN := Color(0.55, 1.0, 0.55)
 const RED := Color(1.0, 0.45, 0.35)
@@ -38,7 +42,9 @@ const RUNS := [
 ]
 
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-roam496")
+static var ON497: bool = not OS.get_cmdline_user_args().has("--no-roam497")
 static var inst: Node = null
+var A497: Script = load(A497_PATH) if ON497 and ResourceLoader.exists(A497_PATH) else null     # LARGE text's sizes (null: this build hasn't got them)
 var log_on := Array(OS.get_cmdline_user_args()).any(func(a): return String(a).begins_with("--roam496-"))
 
 var J: Node = null             # side_jobs.gd: its materials, mesh helpers, sounds
@@ -57,10 +63,15 @@ var _look_t := 0.0
 
 func _ready() -> void:
 	inst = self
-	Game.player_fell.connect(func(): _off("FELL OFF THE COURSE"))
+	Game.player_fell.connect(_fell)
 	Game.player_downed.connect(func(): _off("KNOCKED OUT"))
 	Game.player_respawned.connect(func(_p): _off("BACK AT THE CHECKPOINT"))
 	Game.cutscene_started.connect(func(_id): _off(""))
+
+## player.gd puts him back at the checkpoint first, in the same tick, and that ends the run: say what really happened
+func _fell() -> void:
+	if ON497 and card.get("sub", "") == "BACK AT THE CHECKPOINT" and float(card.t) > CARD_T - 0.1: card.sub = "FELL OFF THE COURSE"
+	_off("FELL OFF THE COURSE")
 
 func _exit_tree() -> void:
 	if inst == self: inst = null
@@ -168,11 +179,14 @@ func _physics_process(dt: float) -> void:
 		var at: Vector3 = (pd.node as Node3D).global_position
 		var d := Vector2(pp.x - at.x, pp.z - at.z).length()
 		var level_ := absf(pp.y - at.y) < 1.2
-		if d > Jobs.PAD_R + 1.2: pd.armed = true
+		if d > Jobs.PAD_R + 1.2: pd.armed = true; pd.told = false
 		if d < 7.0 and absf(pp.y - at.y) < 4.0: _intro()
 		if d < Jobs.PAD_R and level_ and pd.armed and run.is_empty() and J.run.is_empty() and J._can_start() and Game.player.get("grounded"):
 			pd.armed = false
 			_start(id)
+		elif ON497 and d < Jobs.PAD_R and level_ and pd.armed and not pd.told and run.is_empty() and _fight():
+			pd.told = true
+			Game.hud.toast_small("CITY RUN: CLEAR THE FIGHT FIRST", GOLD)
 	if not run.is_empty(): _tick(dt, pp)
 
 func _build() -> void:
@@ -189,7 +203,7 @@ func _build() -> void:
 		J._mesh(J._boxm(Vector3(0.06, 0.3, 0.06)), J.mats.white, Vector3(0, 0.13, 0), tok)
 		J._mesh(J._boxm(Vector3(0.2, 0.06, 0.06)), J.mats.white, Vector3(0.08, 0, 0), tok)
 		n.add_to_group("ping_reveal"); n.set_meta("ping_icon", "flag")
-		pads[r.id] = { node = n, token = tok, armed = true }
+		pads[r.id] = { node = n, token = tok, armed = not ON497, told = false }
 	over = Control.new(); over.name = "Roam496"; over.set_anchors_preset(Control.PRESET_FULL_RECT); over.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	over.draw.connect(_draw_over); over.visible = false; J.ui.add_child(over)
 	_log("%d pads" % pads.size())
@@ -230,7 +244,14 @@ func _start(id: String) -> void:
 	_beep = 9; _split[2] = 0.0; _aim = null; _lost = 0.0
 	_log("%s countdown" % id)
 
+## a fight around Vesk: a story zone's, a route skirmish, or a live bot within 20 m (jobs251)
+func _fight() -> bool:
+	return (Game.story != null and Game.story.get("active")) or J251.hold()
+
 func _tick(dt: float, pp: Vector3) -> void:
+	if ON497:
+		if _fight(): _off("A FIGHT BROKE OUT"); return
+		if J251.inst and J251.inst.RS: J251.inst.RS.check_t = maxf(float(J251.inst.RS.check_t), 0.3)     # no new route skirmish under a run, as for the side jobs
 	if run.phase == "count":
 		var at: Vector3 = (pads[run.id].node as Node3D).global_position
 		if Vector2(pp.x - at.x, pp.z - at.z).length() > Jobs.PAD_R + 0.8: _off("" if run.t > 1.5 else "FALSE START! WAIT FOR GO"); return
@@ -272,6 +293,9 @@ func _off(why: String) -> void:
 	_log("%s off: %s" % [run.id, why])
 	_clear()
 	if why == "": return
+	if ON497 and why == "A FIGHT BROKE OUT":     # not the player's doing: no red card, no fail sound
+		card = { title = "RUN CALLED OFF", sub = "A FIGHT BROKE OUT  -  COME BACK AFTER IT", col = GOLD, t = CARD_T }
+		return
 	card = { title = "TRY AGAIN", sub = why, col = RED, t = CARD_T }
 	Snd.play(Snd.alt("job_fail", "shop_deny"), -3, 0.0, 0.0)
 
@@ -312,7 +336,22 @@ func _point(dt: float) -> void:
 func status() -> String:
 	if run.is_empty(): return ""
 	var b := float(record(run.id).get("best", 0.0))
-	return "RING %d/%d     %s" % [int(run.next), gates.size(), "BEST %s" % Jobs.fmt_time(b) if b > 0.0 else "FIRST RUN: SET A TIME"]
+	return "RING %d/%d     %s" % [int(run.next), gates.size(), "BEST %s" % Jobs.fmt_time(b) if b > 0.0 else ("SET A TIME" if ON497 else "FIRST RUN: SET A TIME")]
+
+## the time, right-aligned at `pos`, each digit in a slot as wide as the widest: the font's digits differ, so it shook sideways as it ran
+func _clock(f: Font, pos: Vector2, s: String, size: int) -> void:
+	if not ON497 or run.phase != "go": HD.text(over, f, pos, s, size, Color.WHITE, 2, 7); return
+	var slot := 0.0
+	for d in "0123456789": slot = maxf(slot, f.get_string_size(d, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x)
+	var ws: Array = []; var x := pos.x
+	for ch in s: ws.append(slot if ch.is_valid_int() else f.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x); x -= ws[-1]
+	if Engine.has_meta("t264"): Engine.get_meta("t264").txt(over, f, Vector2(x, pos.y), s, size)
+	for pass_ in 2:      # every outline first, so none lands on its neighbour
+		var at := x
+		for i in s.length():
+			var q := Vector2(at + (ws[i] - f.get_string_size(s[i], HORIZONTAL_ALIGNMENT_LEFT, -1, size).x) * 0.5, pos.y); at += ws[i]
+			if pass_ == 0: over.draw_string_outline(f, q, s[i], HORIZONTAL_ALIGNMENT_LEFT, -1, size, HD.capped_outline(size, 7), HD.INK)
+			else: over.draw_string(f, q, s[i], HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color.WHITE)
 
 func _draw_over() -> void:
 	if get_tree().paused: return
@@ -321,12 +360,14 @@ func _draw_over() -> void:
 	var head: Font = J.head; var body: Font = J.body
 	if not run.is_empty():
 		var r := Rect2(cx - 260.0, 22, 520.0, 84.0)
+		if A497: A497.card_xf(over, Vector2(cx, 22))
 		HD.panel(over, r, GOLD, 16, 0.0, 0.95)
 		var bc := Vector2(r.position.x + 44, r.get_center().y)
 		HD.badge(over, bc, 26, GOLD); HD.icon(over, "flag", bc, 15, GOLD)
 		HD.text(over, head, Vector2(r.position.x + 82, r.position.y + 36), def(run.id).name, 24, Color(1, 0.88, 0.5), 0, 6)
-		HD.text(over, head, Vector2(r.end.x - 22, r.position.y + 50), Jobs.fmt_time(run.t) if run.phase == "go" else "READY", 36, Color.WHITE, 2, 7)
+		_clock(head, Vector2(r.end.x - 22, r.position.y + 50), Jobs.fmt_time(run.t) if run.phase == "go" else "READY", 36)
 		HD.text(over, body, Vector2(r.position.x + 82, r.position.y + 64), status(), 16, Color(0.86, 0.93, 1.0), 0, 4)
+		over.draw_set_transform(Vector2.ZERO)
 		var big := ""
 		var k := 0.0
 		if run.phase == "count": big = str(int(ceil(run.t))); k = 1.0 - fmod(run.t, 1.0)
@@ -335,12 +376,12 @@ func _draw_over() -> void:
 			over.draw_set_transform(Vector2(cx, vp.y * 0.36), 0.0, Vector2.ONE * lerpf(1.6, 1.0, minf(k * 3.0, 1.0)))
 			HD.text(over, head, Vector2(0, 30), big, 96, GREEN if big == "GO!" else GOLD, 1, 10, clampf(1.4 - k, 0.0, 1.0) if big != "GO!" else clampf((0.8 - k) * 2.0, 0.0, 1.0))
 			over.draw_set_transform(Vector2.ZERO)
-		if _split[2] > 0.0: HD.text(over, head, Vector2(cx, 142), _split[0], 32, _split[1], 1, 7, clampf(_split[2] / 0.4, 0.0, 1.0))
+		if _split[2] > 0.0: HD.text(over, head, Vector2(cx, 142.0 if not A497 else A497.v(142.0, 152.0)), _split[0], 32, _split[1], 1, 7, clampf(_split[2] / 0.4, 0.0, 1.0))
 		if _aim != null: _chevron(vp, body)
 	if card.get("t", 0.0) > 0.0:
 		var a := clampf(float(card.t) / 0.5, 0.0, 1.0)
 		var s := lerpf(1.5, 1.0, clampf((CARD_T - float(card.t)) / 0.2, 0.0, 1.0))
-		over.draw_set_transform(Vector2(cx, vp.y * 0.26), -0.04, Vector2(s, s))
+		over.draw_set_transform(Vector2(cx, vp.y * (A497.result_y(0.26) if A497 else 0.26)), -0.04, Vector2(s, s) * (A497.card() if A497 else 1.0))
 		HD.panel(over, Rect2(-250, -45, 500, 90), card.col, 14, 0.1, a * 0.95)
 		HD.text(over, head, Vector2(0, -4), card.title, 32, (card.col as Color).lerp(Color.WHITE, 0.3), 1, 7, a)
 		HD.text(over, body, Vector2(0, 28), card.sub, 17, Color(0.92, 0.94, 1.0), 1, 4, a)
