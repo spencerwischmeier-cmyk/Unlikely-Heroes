@@ -50,7 +50,9 @@ func _run() -> void:
 		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	_check("placed %d props (%d skipped)" % [R.stats.placed, R.stats.skipped], R.stats.placed > 100 and R.stats.ready)
 	var kinds := {}
-	for it in R.items: kinds[it.sub] = kinds.get(it.sub, 0) + 1
+	# phone497: what was PLACED (react44 counts it). vis189 takes the blank cloth banners out again as soon as the placing is
+	# done, and whether that came before this line changed from build to build (the web copy "missed" the banners)
+	kinds = R.stats.by
 	print("[react-test] by kind: ", kinds)
 	var need := ["lamp", "bell", "banner", "drum", "sheet", "tuft", "shrub", "vend", "water", "oil", "scrap", "can_red"]
 	var missing := []
@@ -65,6 +67,11 @@ func _run() -> void:
 	for i in 4200:
 		if p211 == null or not is_instance_valid(p211) or bool(p211.get("_scanned")): break
 		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+	# (phone497) ... and vis189 did take them out: none left standing
+	var va := OS.get_cmdline_user_args()
+	if not va.has("--no-vis189") and not va.has("--no-vis189-banners"):
+		var left: int = R.items.filter(func(it): return it.sub == "banner").size()
+		_check("the blank banners are taken out again (%d left)" % left, left == 0)
 	var pl = Game.player
 	pl.set_physics_process(false)
 	Game.input_locked = true
