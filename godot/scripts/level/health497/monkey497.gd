@@ -9,6 +9,7 @@ extends Node
 ##                        never fired). fall_through: there was a collider just under the floor line where he dropped.
 ##   [monkey497] oob    - (health499) standing on something more than OOB_M from every story zone
 ##                        and every checkpoint (s664)
+##   [monkey497] pocket - (s664) 15 s of move keys and never 2.5 m away from one spot
 ##   [monkey497] event  - at the end, every stuck / fall / oob / spike over 250 ms, one line each
 ##   [monkey497] t= ... - a once-a-minute line: position, zone, hull, nodes, orphans, audio players
 ## and at the end a summary, then quits. Seeded (`--monkey497-seed=<n>`, default 497) so a run can be repeated.
@@ -92,6 +93,7 @@ func _physics_process(dt: float) -> void:
 			print("[monkey497] stuck t=%.1f at %s zone %s" % [t, p.global_position.snapped(Vector3.ONE * 0.1), _zone()])
 			_hop_now(); _mv_from = Vector3.INF
 	else: _mv_from = Vector3.INF
+	_pocket(p, moving, dt)
 	_trail.append([t, p.global_position, bool(p.get("grounded"))])
 	while not _trail.is_empty() and t - float(_trail[0][0]) > 3.0: _trail.pop_front()
 	if p.global_position.y < -20.0: _fell(p)
@@ -169,6 +171,20 @@ func _fell(p: Node3D) -> void:
 			print("[monkey497]   trail t=%.2f %s %s" % [float(e[0]), str((e[1] as Vector3).snapped(Vector3.ONE * 0.01)), "ground" if bool(e[2]) else "air"])
 	_trail.clear()
 	_hop_now()
+
+## s664: "stuck" needs one key held for STUCK s, which random presses hardly ever do. A pocket: POCKET_S of move keys in
+## all, and he never got POCKET_M away from where he was. Logged only (he isn't moved), so runs stay repeatable.
+const POCKET_S := 15.0
+const POCKET_M := 2.5
+var _pk_from := Vector3.INF
+var _pk_t := 0.0
+func _pocket(p: Node3D, moving: bool, dt: float) -> void:
+	if _pk_from == Vector3.INF or p.global_position.distance_to(_pk_from) > POCKET_M: _pk_from = p.global_position; _pk_t = 0.0; return
+	if moving and not Game.input_locked: _pk_t += dt
+	if _pk_t < POCKET_S: return
+	_pk_t = 0.0
+	events.append(["pocket", t, p.global_position.snapped(Vector3.ONE * 0.1), _zone(), "from %s" % str(_pk_from.snapped(Vector3.ONE * 0.1))])
+	print("[monkey497] pocket t=%.1f at %s zone %s" % [t, p.global_position.snapped(Vector3.ONE * 0.1), _zone()])
 
 ## s664: what he stands on (the collider's path and layers), for the events
 func _floor_name(at: Vector3) -> String:

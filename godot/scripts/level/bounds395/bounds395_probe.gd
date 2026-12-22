@@ -16,6 +16,7 @@ extends Node
 ##             (forward held, camera yaw on the line); "blocked" = he stops short, "fell" = he drops 1.5 m.
 ## Run it under xvfb GL (xvfb-run -a godot --rendering-driver opengl3): the headless dummy renderer keeps no
 ## multimesh data, every instance reads back as identity.
+## `--bounds395-no3d` (s664) doesn't draw while it works: 4 minutes instead of 16 for the walk, add `--draw309-pc` for PC.
 ## Writes <dir>/probe.log (SPOT / RUN / SUM lines) and quits.
 const STEP := 3.0
 const CONFIRM := 2000
@@ -63,6 +64,7 @@ func _ready() -> void:
 		if a.begins_with("--bounds395-probe="): dir = a.substr(18)
 		if a.begins_with("--bounds395-only="): only = a.substr(17)
 		if a.begins_with("--bounds395-from="): from = a.substr(17)
+	if OS.get_cmdline_user_args().has("--bounds395-no3d"): get_viewport().disable_3d = true   # s664: the walk needs GL for the multimesh data, not the picture
 	if dir == "": dir = "user://bounds395"
 	DirAccess.make_dir_recursive_absolute(dir)
 	f = FileAccess.open(dir.path_join("probe.log"), FileAccess.WRITE)
@@ -105,7 +107,9 @@ func _process(dt: float) -> void:
 			if st > 1.0:
 				phase = "survey"
 		"survey":
-			_survey(250)
+			var given := _given()
+			if given.is_empty(): _survey(250)
+			else: floors = given; ci = cols.size()
 			if ci >= cols.size(): _w("FLOORS %d" % floors.size()); phase = "walk"
 		"walk":
 			var n := 0
@@ -266,6 +270,14 @@ func _cray(a: Vector3, b: Vector3, m: int = -1) -> Dictionary:
 	return Game.player.get_world_3d().direct_space_state.intersect_ray(q)
 
 # ------------------------------------------------------------------ floors
+## s664: --bounds395-floors=<json [[x, y, z], ...]>: walk out from these points only (say, where monkey497 left the floor)
+## instead of the 3 m grid, which steps over narrow places
+func _given() -> Array:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--bounds395-floors="):
+			return (JSON.parse_string(FileAccess.get_file_as_string(a.substr(19))) as Array).map(_v)
+	return []
+
 func _grid() -> void:
 	var isl: Dictionary = Game.level.get("islands") if Game.level.get("islands") != null else {}
 	var bb := Rect2(); var first := true
@@ -363,7 +375,7 @@ func _walk(p: Vector3) -> void:
 				# how far the drawn floor goes on with nothing under it (an overhang of a few cm is not a hole)
 				var ext := _ext(p, d, s, true)
 				if ext >= 1.0:
-					_spot("HOLE", Vector3(q.x, p.y, q.z), p, d, "drawn floor %.2f %s goes on %.1f m, none to stand on (next %.1f m down)" % [vy, _vn(vf), ext, p.y - cy if cy > -900 else 99.0])
+					_spot("HOLE", Vector3(q.x, p.y, q.z), p, d, ("" if _wide(p, d, s) else "[strip] ") + "drawn floor %.2f %s goes on %.1f m, none to stand on (next %.1f m down)" % [vy, _vn(vf), ext, p.y - cy if cy > -900 else 99.0])
 				break
 			if c_on and vy < cy - 0.3:
 				var ext2 := _ext(p, d, s, false)
@@ -372,6 +384,19 @@ func _walk(p: Vector3) -> void:
 				break
 			if not c_on: break
 			s += 0.5
+
+## s664: false floor at least 1 m wide across the line too? The trim along a deck's edge isn't: walked along, it reads as metres of floor
+func _wide(p: Vector3, d: Vector3, s: float) -> bool:
+	var side := Vector3(d.z, 0, -d.x)
+	for t in [s + 0.25, s + 0.75]:
+		var n := 0
+		for k in [-1.0, -0.75, -0.5, -0.25, 0.0, 0.25, 0.5, 0.75, 1.0]:
+			var q: Vector3 = p + d * t + side * k
+			var cf := _cray(q + Vector3(0, 0.6, 0), q + Vector3(0, -4.0, 0))
+			var vf := _vray(q + Vector3(0, 0.6, 0), q + Vector3(0, -4.0, 0))
+			if not vf.is_empty() and absf((vf.position as Vector3).y - p.y) < 0.35 and (cf.is_empty() or (cf.position as Vector3).y < p.y - 1.0): n += 1
+		if n < 5: return false
+	return true
 
 func _v(a) -> Vector3: return Vector3(a[0], a[1], a[2])
 func _save(path: String) -> void:
@@ -467,7 +492,8 @@ func _run(dt: float) -> void:
 var shot_t := 0.0
 var scam: Camera3D
 func _shots(dt: float) -> void:
-	shot_t += dt
+	get_viewport().disable_3d = false   # s664: --bounds395-no3d is for the wait
+	shot_t += maxf(dt, 0.25)     # s664: software GL draws a frame in seconds: 4 frames a still are enough
 	if shot_i >= 0 and shot_t < 1.0:
 		var sp: Dictionary = spots[order[shot_i]]
 		(Game.player as CharacterBody3D).velocity = Vector3.ZERO

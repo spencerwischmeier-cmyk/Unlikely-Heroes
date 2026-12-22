@@ -204,6 +204,7 @@ static func jib_crane(L: Node3D, A: Node3D, pos: Vector3, plinth: float, height:
 	for c in [Vector3(-1.5, 0, -1.5), Vector3(1.5, 0, -1.5), Vector3(-1.5, 0, 1.5), Vector3(1.5, 0, 1.5)]:
 		posts.append(L.cyl(pos + c + Vector3(0, plinth / 2, 0), 0.14, 0.18, plinth, L.mat_brass, 8))
 	D545.tower(tb, posts, plinth, L.mat_brass)
+	preload("res://scripts/level/s664/s664.gd").drum(tb, plinth, height)   # s664: the drum is solid
 	var piv := Node3D.new(); piv.position = pos + Vector3(0, plinth, 0); piv.rotation.y = base_yaw; L.add_child(piv)
 	var s := height / 1.47
 	var cr := DocksDressing.place(piv, "jib_crane", Vector3(-0.33 * s, 0, 0), 0.0, height, false)
