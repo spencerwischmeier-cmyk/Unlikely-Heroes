@@ -284,4 +284,4 @@ func _draw_over() -> void:
 		var R := sz.length() * 0.55
 		var hole := R * (1.0 - iris)
 		over.draw_arc(c, hole + (R - hole) * 0.5 + 2, 0, TAU, 96, Color(0, 0, 0, 1) if t < 0.18 else Color(0, 0, 0, 0), R - hole + 4, true)
-	if fa > 0.0: over.draw_rect(Rect2(Vector2.ZERO, sz), Color(1, 1, 1, fa))
+	if fa > 0.0: over.draw_rect(Rect2(Vector2.ZERO, sz), Color(1, 1, 1, preload("res://scripts/level/a11y495/a11y495.gd").whiteout(fa)))

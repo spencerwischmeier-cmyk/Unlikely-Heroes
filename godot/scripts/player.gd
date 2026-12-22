@@ -591,6 +591,7 @@ func _wall_kick() -> void:
 	face_yaw = atan2(wall_n.x, wall_n.z)
 	if not A108.off: yaw_pop = clampf(yaw_pop + angle_difference(face_yaw, _was_yaw), -PI, PI)   # anim108: turn through, not a snap
 	jet_burst = 0.8; flip_t = 0.0
+	preload("res://scripts/level/pad495/pad495.gd").tick(0.35, 0.15, 0.1)   # pad495
 	FX.dust(global_position + Vector3(0, 0.9, 0) - wall_n * 0.35, 5, 0.6, wall_n + Vector3.UP * 0.3, 40.0)
 	Snd.play("double_jump", -4, 0.1); Snd.play("move_wall_kick" if Snd.has_sound("move_wall_kick") else "land", -6 if Snd.has_sound("move_wall_kick") else -10, 0.08)
 	if OS.get_cmdline_user_args().has("--trace"): print("   WALL KICK n=%s at %s" % [wall_n, global_position])
@@ -609,6 +610,7 @@ func _perfect_landing() -> void:
 	hv = hv.normalized() * keep
 	velocity.x = hv.x; velocity.z = hv.y
 	perfect_n += 1
+	preload("res://scripts/level/pad495/pad495.gd").tick(0.3, 0.0, 0.08)   # pad495
 	FX.dust(global_position, 4, 0.6)
 	if Snd.has_sound("move_perfect_land"): Snd.play("move_perfect_land", -8, 0.03, 0.0)
 	else: Snd.play("dash", -12, 0.05, 0.0, 1.3)
@@ -683,7 +685,7 @@ func _try_stand() -> void:
 ## A small one-time HUD hint for a move (remembered in the save).
 func _hint(key: String, title: String, sub: String) -> void:
 	if _no_move_hints or Game.hud == null or not Game.hud.has_method("toast"): return
-	if Teach.seen(key): return
+	if Teach.seen(key) or preload("res://scripts/level/open495/open495.gd").hint_early(key): return   # open495: no wall kick card before the plaza is won
 	# through the teaching director: shown in a calm moment soon after the move, or again next time
 	Teach.request(key, func(): Game.hud.toast(title, sub, Color(0.55, 0.9, 1.0), 3.2, "up"), { prio = 2, ttl = 8.0, dur = 3.9, talk_ok = true })
 
@@ -1452,7 +1454,7 @@ func _update_weapon(dt: float) -> void:
 		for c in lancer_fx.get_children():
 			var mat: StandardMaterial3D = c.material_override
 			mat.emission = combat.weapon_color("arc_lancer").lerp(Color(1, 0.35, 0.2), hot * hot)
-			mat.emission_energy_multiplier = 1.5 + llv * 1.0 + (randf() * 4.0 if llv >= 5 else 0.0)
+			mat.emission_energy_multiplier = 1.5 + llv * 1.0 + (preload("res://scripts/level/a11y495/a11y495.gd").flicker() * 4.0 if llv >= 5 else 0.0)
 
 # ---------- jetpack flames ----------
 const JF425 = preload("res://scripts/level/jetfx425/jetfx425.gd")
