@@ -301,7 +301,7 @@ func _shop_input() -> void:
 		var step := -1 if Input.is_action_just_pressed("move_forward") else 1
 		if rows.size() > 0:
 			idx = clampi(idx + step, 0, rows.size() - 1); rows[idx].button.grab_focus(); Snd.play("ui_move", -8)
-	if Input.is_action_just_pressed("jump"):
+	if Input.is_action_just_pressed("jump") and not P496.P501.step():     # pad501: JUMP on the d-pad bought on every step
 		for r in rows: if r.button == f: _press_buy(r.id)
 
 # ---------------------------------------------------------------- UI

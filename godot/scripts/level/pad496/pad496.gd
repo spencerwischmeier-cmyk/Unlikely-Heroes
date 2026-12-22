@@ -15,6 +15,7 @@ extends Node
 ##           shows the d-pad picture (it said "DPAD_LEFT   SWING").
 const Device := preload("res://scripts/device.gd")
 const Pad := preload("res://scripts/pad.gd")
+const P501 := preload("res://scripts/level/pad501/pad501.gd")     # actions on the d-pad
 const P497 := preload("res://scripts/level/pad497/pad497.gd")     # keyboard and mouse
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-pad496") and Device.tier() == "pc"
 
@@ -28,16 +29,17 @@ static func _hit(a: String) -> bool:
 ## leave the shop / bench (`old` = the rule for keys, mouse and touch)
 static func back(old: bool) -> bool:
 	if not _on_pad(): return P497.back(old) if ON else old
-	return _hit("pause") or _hit("ui_cancel") or (_hit("interact") and not _hit("ui_accept"))
+	return _hit("pause") or _hit("ui_cancel") or (_hit("interact") and not _hit("ui_accept") and not P501.step())
 
 ## buy the focused thing
 static func buy(old: bool) -> bool:
 	if not _on_pad(): return P497.buy(old) if ON else old
-	return (_hit("ui_accept") or (_hit("fire") and Pad.code("fire") != Pad.code(tool_row()))) and not _hit("ui_cancel")
+	return (_hit("ui_accept") or (_hit("fire") and Pad.code("fire") != Pad.code(tool_row()) and not P501.step())) and not _hit("ui_cancel")
 
 ## the row whose button re-tools: MELEE, or whatever sits on Square while MELEE is on Cross or Circle
 static func tool_row() -> String:
-	if not Pad.code("melee") in ["b:0", "b:1"]: return "melee"
+	if not Pad.code("melee") in ["b:0", "b:1"] + (P501.DPAD if P501.ON else []): return "melee"
+	if P501.tool_row() != "": return P501.tool_row()
 	for r in Pad.rows(): if Pad.code(r) == "b:2": return r
 	return "melee"
 
