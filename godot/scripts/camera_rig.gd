@@ -48,6 +48,7 @@ var _cele_k := 0.0                # its weight (0..1)
 var _thr_far := 0.0               # farthest weighted threat from Vesk (m), last scan
 var _ex_b: Array[RID] = []
 const C495 := preload("res://scripts/level/cam495/cam495.gd")   # cam495 (`--no-cam495`): tight places
+const C496 := preload("res://scripts/level/cam496/cam496.gd")
 
 var target: Node3D
 var yaw := PI
@@ -270,7 +271,7 @@ func _boom_polish(dt: float, want: float) -> float:
 	_boom_q.motion = dir * want
 	if r2.size() > 0 and r2[0] < 1.0:
 		want_len = minf(want_len, maxf(want * r2[0] + 0.1, minf(1.5, free)))
-	want_len = minf(want_len, C495.ahead(self, from, dir, want, dt))   # cam495: a wall the turn is about to bring behind the lens
+	want_len = minf(want_len, C496.ahead(self, from, dir, want, dt))   # cam495 / cam496: a wall the turn is about to bring behind the lens
 	if target:
 		var at := from + dir * free
 		_rq.exclude = _ex
@@ -300,7 +301,7 @@ func _boom_polish(dt: float, want: float) -> float:
 	if want_len < _boom_len:
 		# in: critically damped (even the first frame is gentle); a sudden hard hit is capped so the lens
 		# stops just short of what the probe touched (never inside), keeping the spring's speed continuous
-		var bs := _spring(Vector2(_boom_len, _boom_v), want_len, C495.in_rate(14.0 if turning else 9.0), dt)
+		var bs := C496.come_in(self, want_len, 14.0 if turning else 9.0, dt)   # cam496: at the speed the coming wall needs
 		_boom_len = bs.x; _boom_v = bs.y
 	elif _clear_t > o495.x:
 		# out: slower, after a short clear beat, and never past the target
