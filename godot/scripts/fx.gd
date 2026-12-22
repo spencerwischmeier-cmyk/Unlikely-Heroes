@@ -262,6 +262,7 @@ var _warn_meshes := {}
 func warn_ring(pos: Vector3, radius: float, time: float, color := Color(1, 0.2, 0.12)) -> Node3D:
 	var root := Node3D.new()
 	add_child(root); root.global_position = pos + Vector3(0, 0.06, 0)
+	if preload("res://scripts/level/tell508/tell508.gd").ON: preload("res://scripts/level/tell508/tell508.gd").build(root, radius, time, color); return root     # tell508: smooth danger circle
 	var rm := StandardMaterial3D.new(); rm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	rm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; rm.albedo_color = Color(color.r, color.g, color.b, 0.85)
 	rm.cull_mode = BaseMaterial3D.CULL_DISABLED
