@@ -15,6 +15,7 @@ const A297 := preload("res://scripts/level/aim297/aim297.gd")
 const C24 := preload("res://scripts/combat24.gd")
 const I292 := preload("res://scripts/level/input292/input292.gd")   # input292 (`--no-input292`): presses latched between ticks, landing jump kept
 const H153 := preload("res://scripts/level/trav153/trav153_hook.gd")   # trav153 (`--no-trav153`): swing shot targeting, input buffer, no-hook feedback
+const S661 := preload("res://scripts/level/s661/s661.gd")   # s661 (`--no-s661`): swings that start too low to reach the next platform
 const S232 := preload("res://scripts/level/swing232/swing232.gd")   # swing232 (`--no-swing232`): next-hook grace after a release, hook 5 not offered from the station
 const S495 := preload("res://scripts/level/stuck495/stuck495.gd")   # stuck495 (`--no-stuck495`): knee-high edges
 const D387 := preload("res://scripts/level/dash387/dash387.gd")   # dash387 (`--no-dash387`): same dash for the same input (landing carry, stairs)
@@ -1166,6 +1167,7 @@ func _find_hook() -> Node3D:
 
 func _start_swing(h: Node3D) -> void:
 	var d := h.global_position - global_position
+	S661.begin(self)
 	if S232.start(self, h): return   # swing232: a chained swing carries the release speed into the arc
 	if S380.chain(self, h): return   # swing380: a chained press under the hook / after losing speed keeps his speed
 	if preload("res://scripts/level/swing502/swing502.gd").start(self, h): return   # swing502: a first press under the hook keeps his speed too (--no-swing502)
@@ -1186,6 +1188,7 @@ func _start_swing(h: Node3D) -> void:
 			var at := h.global_position + swing_dirv * swing_L * sin(th) + Vector3(0, -swing_L * cos(th), 0)
 			if not _no_snap_smooth: vis_off = (vis_off + global_position - at).limit_length(1.6)
 	S463.tune(self, h)   # swing463: a short arc on a route's last hook is raised (up to his own speed) to reach the landing
+	S661.start(self, h)   # s661: a chained press beside a route's last hook swings along his travel, not sideways
 
 func _step_swing(dt: float, let_go: bool) -> bool:
 	swing_t += dt
@@ -1193,7 +1196,7 @@ func _step_swing(dt: float, let_go: bool) -> bool:
 	var k := minf(swing_t / SWING_T, rel_k)
 	var th := -swing_A * cos(PI * k)
 	var N := swing_hook.global_position
-	global_position = S380.ride(self, N + swing_dirv * swing_L * sin(th) + Vector3(0, -swing_L * cos(th), 0), k)   # swing380: the body rides the launch deck, not through it
+	global_position = S380.ride(self, S661.pivot(self, N) + swing_dirv * swing_L * sin(th) + Vector3(0, -swing_L * cos(th), 0), k)   # swing380: the body rides the launch deck, not through it
 	var w := swing_A * PI / SWING_T * sin(PI * k)
 	var sp := minf(16.0, swing_L * w)
 	velocity = swing_dirv * cos(th) * sp + Vector3(0, sin(th) * sp, 0)
