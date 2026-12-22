@@ -11,6 +11,7 @@ extends Node
 ## The kits hand over the arrays while they make a mesh (keep()) and the props they place (add()), so nothing is read back.
 ## Whoever moves or hides one instance while playing does it with put(). One prop batch a tick is also
 ## compared whole: a change nobody passed on is copied, and a batch whose mesh was swapped goes back to casting itself.
+const O610 := preload("res://scripts/level/o610/o610.gd")
 const D498 := preload("res://scripts/level/draw498/draw498.gd")
 const L572 := preload("res://scripts/level/lod572/lod572.gd")   # far versions
 const Device := preload("res://scripts/device.gd")
@@ -229,6 +230,9 @@ func _look() -> void:
 	var b := t.multimesh
 	if b.visible_instance_count != a.visible_instance_count: b.visible_instance_count = a.visible_instance_count
 	if t.visibility_range_end != g.visibility_range_end: t.visibility_range_end = g.visibility_range_end
+	if r.size() == 4 and O610.ON:      # o610: once per batch, so the engine keeps both in memory from here on
+		if a.instance_count > 0: a.get_instance_transform(0); b.get_instance_transform(0)
+		r.append(true)
 	if a.buffer != b.buffer:
 		_copy(a, b); n_synced += 1
 		if _log: print("[draw506] caught up with a change to %s" % g.name)
