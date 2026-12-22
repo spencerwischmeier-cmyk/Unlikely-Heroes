@@ -18,8 +18,10 @@ extends Node3D
 
 const Device := preload("res://scripts/device.gd")
 const Mod := preload("res://scripts/level/life107/life107_mod.gd")
+const C498 := preload("res://scripts/level/crowd498/crowd498.gd")   # crowd498: cheaper while off screen
 const P193 := preload("res://scripts/level/perf193/perf193.gd")
 ## ground speed (m/s, for a person of scale 1) at which each walking clip plays at speed_scale 1 with no foot slide
+const CL496 := preload("res://scripts/level/citlook496/citlook496.gd")   # citlook496: joins a walk on the right foot itself
 const REFS := {"run": 5.0, "run2": 4.8, "carry": 1.96, "sneak": 1.5}
 const LOOPS := ["idle", "look", "run", "run2", "carry", "sneak"]
 const MAXW_WALK := 6.5          # rad/s, fastest a walking person turns
@@ -111,6 +113,8 @@ func _process(dt: float) -> void:
 		var n: Node3D = r.n
 		if not n.is_inside_tree() or not n.visible:
 			continue
+		var rdt: float = preload("res://scripts/level/crowd506/crowd506.gd").after(r.p, dt) if r.p != null else dt     # crowd506: off screen every other frame
+		if rdt < 0.0: continue
 		var gp := n.global_position
 		var dx := gp.x - pp.x; var dz := gp.z - pp.z
 		var d2 := dx * dx + dz * dz
@@ -119,7 +123,7 @@ func _process(dt: float) -> void:
 			_sleep(r)
 			if P193.ON and d2 > (far_r + 12.0) * (far_r + 12.0): r.p193s = 4 + (Engine.get_process_frames() + int(n.get_instance_id())) % 4
 			continue
-		_step(r, dt, pp, bots)
+		_step(r, rdt, pp, bots)
 	# drop records of freed people now and then
 	if Engine.get_process_frames() % 300 == 0:
 		var alive: Array = []
@@ -158,7 +162,7 @@ func _step(r: Dictionary, dt: float, pp: Vector3, bot_list: Array) -> void:
 			r.vv = (r.vv - W * tmp) * exp(-W * dt)
 			r.vis = tgt + (x + tmp) * exp(-W * dt)
 			r.vis.y = tgt.y
-		n.position = r.vis
+		if not C498.ON or n.position != r.vis: n.position = r.vis
 		r.vw = n.position
 		# ground speed of what is shown: smoothed a little for the clip speed
 		var pv := Vector3(r.vis.x - r.pvx, 0, r.vis.z - r.pvz).length() / dt
@@ -178,14 +182,14 @@ func _step(r: Dictionary, dt: float, pp: Vector3, bot_list: Array) -> void:
 		var cn: String = String(p.anim) if crowd_p else String(ap.current_animation)
 		if cn != r.clip:
 			r.clip = cn
-			if LOOPS.has(cn) and ap.current_animation_length > 0.0: ap.seek(randf() * ap.current_animation_length, false)
+			if LOOPS.has(cn) and not (crowd_p and CL496.own_phase(p)) and ap.current_animation_length > 0.0: ap.seek(randf() * ap.current_animation_length, false)
 		if crowd_p and REFS.has(cn) and (p.state == "walk" or p.state == "board" or p.state == "queue"):
 			var ref: float = REFS[cn] * maxf(n.scale.x, 0.5) * r.stride
 			ap.speed_scale = clampf(r.v / ref, 0.12, 2.2)
 	if crowd_p: _pace(r, p, dt)
 	# ---- the pose layer (only for people near enough to be seen properly)
 	var m = r.mod
-	if not near:
+	if not near or (p.off if crowd_p else C498.off(n.global_position)):       # crowd498: nobody sees it
 		if m != null and m.active: m.active = false
 		return
 	if m == null:
@@ -212,7 +216,7 @@ func _yaw(r: Dictionary, dt: float) -> void:
 		if absf(step) >= absf(err): step = err; r.om = 0.0
 		r.sy = wrapf(r.sy + step, -PI, PI)
 		if absf(r.om) > stats.maxw: stats.maxw = absf(r.om)
-	n.rotation.y = r.sy
+	if not C498.ON or n.rotation.y != Vector3(0, r.sy, 0).y: n.rotation.y = r.sy
 	r.w = n.rotation.y
 
 ## walkers: pace drift, slow starts and stops, and slower in a sharp turn. Writes crowd's p.speed (the owner's own value is kept in r.base).

@@ -512,6 +512,8 @@ var _sig_log := OS.get_cmdline_user_args().has("--hud-sig-log")
 var _redraw_all := OS.get_cmdline_user_args().has("--hud-redraw-all")
 ## set by systems/phone_hud_cache.gd: the slow panels redraw together, on one frame in 15 unless their state
 ## changed (they are cached on phones)
+const H500 := preload("res://scripts/level/hud500/hud500.gd")
+var _h500 := H500.new()
 var sync_slow := false
 
 func _state_sig() -> int:
@@ -536,9 +538,13 @@ func _state_sig() -> int:
 
 func _redraw() -> void:
 	var fast: Array = [threats, cross, boss, banner, subs, waypoint, lvup, results, wstrip]
+	if H500.ON and not _redraw_all: fast.erase(subs)
 	for c in fast: c.queue_redraw()
 	for c in toast_box.get_children(): c.queue_redraw()
 	var slow: Array = [vitals, objective, wallet, collect, weapon, waves, saved, prompt]
+	if H500.ON and not _redraw_all:        # hud500: each panel when what it shows changes
+		_h500.run(self, {vitals = vitals, objective = objective, wallet = wallet, collect = collect, weapon = weapon, waves = waves, saved = saved, prompt = prompt, subs = subs}, sync_slow)
+		return
 	var sig := _state_sig()
 	if sig != _last_sig:
 		_last_sig = sig; _hot_t = 0.25
