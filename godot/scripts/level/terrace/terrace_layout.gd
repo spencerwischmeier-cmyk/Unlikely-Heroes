@@ -116,7 +116,13 @@ static func _rock_massif() -> void:
 # ------------------------------------------------------------------ the old terrace (x -50..-28, z 24..50)
 static func _market_terrace(L: Node3D) -> void:
 	# entrance arch from the plaza walkway
+	const GATE := preload("res://scripts/level/gate580/gate580.gd")
 	for z in [28.6, 37.4]:
+		if GATE.on():      # the same pier with stones, worn plaster and bent arms (PC)
+			TK.solid(Vector3(-28.6, 2.6, z), Vector3(1.2, 5.2, 1.2), Basis())
+			GATE.pier(TK, Vector3(-28.6, 0, z), signf(z - 33.0))
+			TK.lantern(Vector3(-27.7, 3.4, z), 1.2)
+			continue
 		TK.block(Vector3(-28.6, 2.6, z), Vector3(1.2, 5.2, 1.2), "plaster")
 		TK.add(TK.box_mesh(), TK.mat("terracotta"), TK.tf(Vector3(-28.6, 0.4, z), Vector3(1.5, 0.8, 1.5)))
 		TK.add(TK.box_mesh(), TK.mat("brass"), TK.tf(Vector3(-28.6, 5.3, z), Vector3(1.45, 0.2, 1.45)), false)
