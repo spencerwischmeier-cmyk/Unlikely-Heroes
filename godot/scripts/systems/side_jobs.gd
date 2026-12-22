@@ -33,6 +33,9 @@ extends Node
 const HD := preload("res://scripts/ui/hud_draw.gd")
 const A497 := preload("res://scripts/level/a11y497/a11y497.gd")   # a11y497: LARGE text grows this too
 const J251 := preload("res://scripts/level/jobs251/jobs251.gd")   # jobs251: no start while a fight is on around Vesk
+const J496 := preload("res://scripts/level/jobs496/jobs496.gd")   # jobs496: free roam (`--no-jobs496`)
+const J498 := preload("res://scripts/level/jobs498/jobs498.gd")   # jobs498: apart from the City Runs (`--no-jobs498`)
+const J497 := preload("res://scripts/level/jobs497/jobs497.gd")   # jobs497: the card at every text size, fair endings (`--no-jobs497`)
 const J495 := preload("res://scripts/level/jobs495/jobs495.gd")   # jobs495: clearer cards, pace, splits, courier rematch (`--no-jobs495`)
 const GOLD := Color(1.0, 0.82, 0.3)
 const CYAN := Color(0.45, 0.95, 1.0)
@@ -555,6 +558,7 @@ func _can_start() -> bool:
 	var st: Node = Game.story
 	if st and st.get("active"): return false
 	if J251.hold() and not test_on: return false
+	if J498.city(): return false
 	return true
 
 func _physics_process(dt: float) -> void:
@@ -604,7 +608,7 @@ func _near_lines(pp: Vector3) -> void:
 		var s: Vector3 = spots[id]
 		if Vector2(pp.x - s.x, pp.z - s.z).length() > (7.0 if id != "stamps" else 9.0) or absf(pp.y - s.y) > 4.0: continue
 		var k: String = "hint:job_" + id
-		if Game.data.collected.get(k, false) or quiet: continue
+		if Game.data.collected.get(k, false) or quiet or J498.city(): continue
 		# the job's intro line, in the next quiet moment while Vesk is still near it (teaching director)
 		var line: Array = LINES[id]
 		var vid: String = LINE_VOICE.get(id, "")
@@ -698,7 +702,7 @@ func _tick_run(dt: float, pp: Vector3) -> void:
 				Snd.at("os_horn", dp, -4, 0.0, 0.0)
 				_courier_say("courier_win_1")
 			if run.t > dur + 1.5: _abort("THE COURIER WON. TRY AGAIN!"); return
-			if pp.distance_to(dp) > 60.0: _abort("OFF THE COURSE"); return
+			if J496.off_course(pp, dp, lay.courier.path): _abort("OFF THE COURSE"); return
 		"gallery":
 			var total := int(job("gallery").total)
 			run.next_pop = float(run.next_pop) - dt
@@ -725,7 +729,7 @@ func _abort(why: String) -> void:
 	if run.is_empty(): return
 	_log("%s called off: %s" % [run.id, why])
 	_cleanup(run.id)
-	if why != "": _result("TRY AGAIN", why, RED); Snd.play(Snd.alt("job_fail", "shop_deny"), -6 if not Snd.has_sound("job_fail") else -3, 0.0, 0.0)
+	if why != "" and not J497.called_off(self, why): _result("TRY AGAIN", why, RED); Snd.play(Snd.alt("job_fail", "shop_deny"), -6 if not Snd.has_sound("job_fail") else -3, 0.0, 0.0)
 	run = {}
 
 func _cleanup(id: String) -> void:
@@ -736,6 +740,7 @@ func _cleanup(id: String) -> void:
 		"courier": _drone_snd(false)
 
 func _finish_time(id: String, secs: float) -> void:
+	secs = J497.judged(secs)
 	var j := job(id)
 	var r := record(id)
 	var prev_best := float(r.get("best", INF))
@@ -755,7 +760,7 @@ func _finish_time(id: String, secs: float) -> void:
 		if pads.has(id): (pads[id].face as MeshInstance3D).material_override = mats.pad_done
 	var sub := fmt_time(secs)
 	if ok and secs < prev_best and prev_best < INF: sub += "   NEW BEST!"
-	if id == "courier": sub = ("Beat the drone by %.1f s" % (par - secs)) if ok else sub
+	if id == "courier": sub = J497.beat_by("Beat the drone by %.1f s" % (par - secs), par - secs) if ok else sub
 	_result(j.name + (": GOLD!" if secs <= gold else (": DONE!" if ok else ": TOO SLOW")), sub, GOLD if secs <= gold else (GREEN if ok else RED))
 	_stinger(secs <= gold, ok)
 	if id == "courier" and ok: _courier_say("courier_lose_1")
@@ -846,7 +851,7 @@ func _draw_card() -> void:
 		HD.icon(card, j.icon, bc, 15, GOLD)
 		HD.text(card, head, Vector2(r.position.x + 82, r.position.y + 36), j.name, 24, Color(1, 0.88, 0.5), 0, 6)
 		var tm := fmt_time(float(run.t)) if run.phase == "go" else "READY"
-		HD.text(card, head, Vector2(r.end.x - 22, r.position.y + 50), tm, 36, J495.timer_col(run), 2, 7)
+		J497.clock(card, head, Vector2(r.end.x - 22, r.position.y + 50), tm, 36, J495.timer_col(run), 7)
 		HD.text(card, body, Vector2(r.position.x + 82, r.position.y + 64), J495.status(self, _status_line()), 16, Color(0.86, 0.93, 1.0), 0, 4)
 		card.draw_set_transform(Vector2.ZERO)
 		if run.phase == "count":

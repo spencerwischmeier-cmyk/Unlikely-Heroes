@@ -4,8 +4,9 @@ extends Node
 ## and Mabbet's first hellos knew the side jobs' runs but not the City Runs, so they started mid-course and queued behind each
 ## other (Pier Dash: four lines in a 12.6 s run, the last one 9.5 s behind its trigger and after the finish). The free roam PA
 ## and the citizens did not know about each other, and talked at the same time.
-##  - RUN     (jobs498 already holds landmark talk, job hellos and citizens' tips) while a City Run is on, all other talk that can wait does not start; what fires once per place stays due for the next visit.
-##            Warnings, first-move remarks and the reply to a line already said still play.
+##  - RUN     while a City Run is on, talk that can wait does not start: the pair's chatter, quiet-walk talk and first-visit lines, which
+##            stay due for the next visit (jobs498 holds landmark talk, job hellos and tips). Warnings, first-move remarks and the reply
+##            to a line already said still play.
 ##  - ONE     in free roam a citizen does not start over the PA or over another citizen who can be heard, and the PA waits for them
 ##  - FIGHT   the PA ("The emergency is over") does not start in a fight, and idle talk does not carry on into one
 ## Hooks (one line each): lines61 (2), story496, liberation, side_jobs, docks/anim, terrace_life, bark388, voice176, roam495.
@@ -15,8 +16,7 @@ const V176 := preload("res://scripts/level/voice176/voice176.gd")
 const R495P := "res://scripts/level/roam495/roam495.gd"
 const R496P := "res://scripts/level/roam496/roam496.gd"
 const CHIME := 1.6             # s from the PA's chime to its first word
-
-const AFTER := 2.0
+const AFTER := 2.0             # s
 static var _run_t := -99.0     # a City Run was last on
 static var _who := ""          # the citizen's or PA's line that can be heard now
 static var _end := -99.0       # and when it is over (V176.now())

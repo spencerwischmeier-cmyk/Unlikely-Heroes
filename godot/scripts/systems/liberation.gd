@@ -566,6 +566,7 @@ func _tips(dt: float) -> void:
 ## a story fight or set piece is on, or a side job is running (the Pop-Up Gallery is in the docks): no tip now
 func _busy() -> bool:
 	if Game.story and Game.story.get("active") == true: return true
+	if preload("res://scripts/level/jobs498/jobs498.gd").city(): return true
 	var jobs: Node = Game.main.get_node_or_null("SideJobs") if Game.main else null
 	var r = jobs.get("run") if jobs else null
 	return r is Dictionary and not r.is_empty()
