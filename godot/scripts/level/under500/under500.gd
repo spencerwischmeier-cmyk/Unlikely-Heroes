@@ -211,6 +211,7 @@ func _feet(got: Array) -> void:
 	if feet.is_empty(): return
 	var xs: Array = []
 	if not _a.has("--no-isle515"): feet = feet.filter(func(f) -> bool: return not _goes_on(f, feet) and not _engine_at(f, got[0]) and f[0].y < -18.0)      # an end higher up than that has no cloud near it to sink into
+	set_meta("feet", feet)      # g664 stands its cloud there
 	var lift := 0.0 if _a.has("--no-isle515") else 0.18          # isle515: a little up the pier, so the cut end itself is covered
 	for f in feet:
 		var c: Vector3 = f[0]; var h: Vector3 = f[1]
