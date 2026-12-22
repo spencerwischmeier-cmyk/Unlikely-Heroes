@@ -93,6 +93,8 @@ var _t := 0.0
 var n_lines := 0
 var n_nodes := 0
 var skipped := {}
+var other: Array = []    # thin batches the line shader can't draw (textured, or with a shader of their own): img497 holds those
+var taken := {}          # instance id -> the line material it is drawn with
 
 func _ready() -> void:
 	if not wanted("lines"): set_process(false)
@@ -113,6 +115,9 @@ func _process(dt: float) -> void:
 				if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 				ts = Time.get_ticks_usec()
 			if is_instance_valid(g): _line(g)
+	var i497 := get_parent().get_node_or_null("Img497")
+	if i497: i497.rails(self)
+	other.clear()
 	if log_on: print("[img495] lines: %d thin pieces in %d batches and cables, %d materials; left alone %s; shadows %s" % [n_lines, n_nodes, _keep.size(), skipped, stats])
 
 func _line(g: GeometryInstance3D) -> void:
@@ -138,8 +143,9 @@ func _line(g: GeometryInstance3D) -> void:
 	elif src is StandardMaterial3D: m = _shared_copy(src, mesh, tube)
 	if m == null:
 		var why := "own shader" if src is ShaderMaterial else "textured or see-through"
-		skipped[why] = int(skipped.get(why, 0)) + n; return
+		skipped[why] = int(skipped.get(why, 0)) + n; other.append(g); return
 	RenderingServer.instance_geometry_set_material_override(g.get_instance(), m.get_rid())
+	taken[g.get_instance_id()] = m      # (img496 draws these with its own shader, keeping them a pixel wide)
 	n_lines += n; n_nodes += 1
 
 static func _thin(g: MultiMeshInstance3D, ab: AABB) -> int:

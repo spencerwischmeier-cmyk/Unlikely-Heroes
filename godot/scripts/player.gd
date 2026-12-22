@@ -512,11 +512,13 @@ func _physics_process(dt: float) -> void:
 	var vy_before := velocity.y
 	var was_grounded := grounded
 	var hv_before := Vector3(velocity.x, 0, velocity.z)
+	var at498 := global_position
 	move_and_slide()
 	grounded = D387.step_down(self, is_on_floor(), was_grounded, vy_before)   # dash387: down a step on the ground, not over the stairs
 	preload("res://scripts/level/ride276/ride276.gd").after_move(self, was_grounded)   # ride276: the deck's speed at take-off / off again on landing
 	preload("res://scripts/level/snag320/snag320.gd").after_slide(self, hv_before, wish, was_grounded)   # snag320: glide along what he grazes
 	preload("res://scripts/level/swing496/swing496.gd").funnel(self, hv_before, was_grounded)   # swing496: just off a hook, a railing's end beside a gap is round: he slides into the gap
+	preload("res://scripts/level/move498/move498.gd").after_slide(self, at498)   # move498: out of a wedge-shaped gap, not hung in it
 	if is_on_wall() and hv_before.length() > 2.0:
 		if not _no_vault and (dash_t > 0.0 or sliding or since_dash < 0.2) and _try_vault(hv_before, wish):
 			_post(dt); return

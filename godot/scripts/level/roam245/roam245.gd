@@ -15,6 +15,7 @@ extends Node
 ##  - a Ping with no washer / page within its 30 m reveal lays Dodger's existing trail of dots toward the nearest one still out there
 ##    (dodger_ping.gd: two hooked lines, the trail target and when to lay it).
 const Device := preload("res://scripts/device.gd")
+const R495 := preload("res://scripts/level/roam495/roam495.gd")
 static var on := not OS.get_cmdline_user_args().has("--no-roam245")
 
 ## the level is over (the Crane Bot is down: live or from the save)
@@ -23,12 +24,14 @@ static func level_done() -> bool:
 
 ## dodger_ping: a Ping with nothing nearby lays the trail in free roam
 static func trail_ok() -> bool:
+	if preload("res://scripts/level/jobs496/jobs496.gd").busy(): return false     # jobs496: not away from a running side job
 	return level_done() and find_target(Game.player.global_position) != null
 
 ## the nearest washer / page still lying about (placed in the world, not picked up); null when one is within the Ping's own
 ## 30 m reveal (it is pinned already) or none is left
 static func find_target(from: Vector3) -> Variant:
 	if not level_done() or Game.main == null: return null
+	if R495.ON: return R495.ping_target(from)   # roam495: side jobs and finds too
 	var col: Node = Game.main.get_node_or_null("Collectibles")
 	if col == null or not "items" in col: return null
 	var best = null

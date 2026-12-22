@@ -9,6 +9,7 @@ extends RefCounted
 ##                       roof and the old fourth ledge under the deck
 ## Runtime animation lives in mast_fx.gd.
 
+const P505 := preload("res://scripts/level/pick505/pick505.gd")      # pickups up close (PC)
 const M := preload("res://scripts/mats.gd")
 const B540 := preload("res://scripts/level/backs540/backs540.gd")     # backs540: cables wound the right way out
 const FXS := preload("res://scripts/level/mast/mast_fx.gd")
@@ -226,7 +227,7 @@ static func gear_mesh() -> Mesh:
 static func sprocket(L: Node3D, fx: Node3D, id: String, pos: Vector3) -> void:
 	if Game.is_collected("mast_sprocket", id): return
 	var n := Node3D.new(); n.position = pos + Vector3(0, 0.75, 0); L.add_child(n)
-	var mi := MeshInstance3D.new(); mi.mesh = gear_mesh()
+	var mi := MeshInstance3D.new(); mi.mesh = P505.cog(0.36, 0.05) if P505.ON else gear_mesh()
 	var m := M.std(Color(0.95, 0.72, 0.3), 0.9, 0.25); m.emission_enabled = true; m.emission = Color(1, 0.65, 0.2); m.emission_energy_multiplier = 0.8
 	mi.material_override = m; n.add_child(mi)
 	fx.sprockets.append({ node = n, id = id, pos = n.position })
