@@ -15,6 +15,8 @@ extends RefCounted
 ##   --no-look46   leave it out
 
 const TK := preload("res://scripts/level/terrace/tkit.gd")
+const W516 := preload("res://scripts/level/wall516/wall516.gd")   # wall516: brick chimneys (PC)
+const Leaf := preload("res://scripts/level/leaf502/leaf502.gd")   # leaf502: real leaves in place of the green balls (PC)
 const Trim := preload("res://scripts/level/look_trim.gd")
 const Device := preload("res://scripts/device.gd")
 const React := preload("res://scripts/level/areas/x_react44.gd")
@@ -364,6 +366,8 @@ static func _pipe(T: Transform3D, hp: float, market: bool) -> void:
 	_add(_flat(), _stain("blot"), T * _tf(Vector3(0, 0.04, 0.5), Vector3(1.0, 1, 1.0)), Color(0.15, 0.12, 0.1, 0.4))
 
 static func _ivy(T: Transform3D, hi: float, market: bool) -> void:
+	Leaf.note("house_ivy", T * Vector3(0, 1.2, 0), T.basis.z)
+	var lf := Leaf.on()
 	var nlf := _rng.randi_range(8, 13)
 	var top := _rng.randf_range(1.4, minf(hi, 3.8))
 	var cx := _rng.randf_range(-0.4, 0.4)
@@ -373,11 +377,34 @@ static func _ivy(T: Transform3D, hi: float, market: bool) -> void:
 		var x := cx + _rng.randf_range(-0.55, 0.55) * (1.1 - u * 0.6)
 		var s := _rng.randf_range(0.28, 0.5) * (1.0 - u * 0.3)
 		var m := TK.mat(["leaf", "leaf_dark", "moss"][_rng.randi() % 3])
-		_add(TK.sphere_mesh(), m, T * _tf(Vector3(x, y, 0.1 + s * 0.2), Vector3(s * 1.3, s, s * 0.5), Vector3(0, 0, _rng.randf() * 3.0)))
-		if i % 5 == 0:
-			_add(TK.sphere_mesh(), _tint(), T * _tf(Vector3(x + 0.1, y + 0.05, 0.2 + s * 0.2), Vector3.ONE * 0.1), [Color(1, 0.8, 0.3), Color(1, 0.5, 0.6), Color(0.98, 0.95, 0.9)][_rng.randi() % 3])
+		var roll := _rng.randf() * 3.0
+		var bloom_col: Color = [Color(1, 0.8, 0.3), Color(1, 0.5, 0.6), Color(0.98, 0.95, 0.9)][_rng.randi() % 3] if i % 5 == 0 else Color.WHITE
+		if not lf:
+			_add(TK.sphere_mesh(), m, T * _tf(Vector3(x, y, 0.1 + s * 0.2), Vector3(s * 1.3, s, s * 0.5), Vector3(0, 0, roll)))
+			if i % 5 == 0: _add(TK.sphere_mesh(), _tint(), T * _tf(Vector3(x + 0.1, y + 0.05, 0.2 + s * 0.2), Vector3.ONE * 0.1), bloom_col)
+			continue
+		# leaf502: a clump past the wall's edge hung in the air: pull it in towards the stem until there is wall behind it
+		var z := _wall_z(T, x, y)
+		if is_nan(z): x = (x + cx) * 0.5; z = _wall_z(T, x, y)
+		if is_nan(z): x = cx; z = _wall_z(T, x, y)
+		if is_nan(z): x = 0.0; z = _wall_z(T, x, y)
+		if is_nan(z): continue
+		_add(Leaf.pad(i), Leaf.shaded(m), T * _tf(Vector3(x, y, z + 0.02 + s * 0.2), Vector3(s * 1.3, s, s * 0.5), Vector3(0, 0, roll * 0.3 - 0.45)))
+		if i % 5 == 0: _add(Leaf.bloom(), _tint(), T * _tf(Vector3(x + 0.1, y + 0.05, z + 0.12 + s * 0.2), Vector3.ONE * 0.13), bloom_col)
 	# a vine line up the wall under the leaves
-	_add(TK.cyl_mesh(5), TK.mat("wood_dark"), T * _tf(Vector3(cx, top * 0.5, 0.05), Vector3(0.03, top, 0.03), Vector3(0, 0, _rng.randf_range(-0.12, 0.12))))
+	var lean := _rng.randf_range(-0.12, 0.12)
+	var sz := 0.0
+	if lf:
+		sz = _wall_z(T, cx, top * 0.5)
+		if is_nan(sz): cx = 0.0; sz = _wall_z(T, cx, top * 0.5)
+		if is_nan(sz) or is_nan(_wall_z(T, cx, top * 0.95)): return
+	_add(TK.cyl_mesh(5), TK.mat("wood_dark"), T * _tf(Vector3(cx, top * 0.5, sz + (0.02 if lf else 0.05)), Vector3(0.03, top, 0.03), Vector3(0, 0, lean)))
+
+## leaf502: how far out the wall's face is at (x, y) of the frame T, NAN where there is no wall to grow on
+static func _wall_z(T: Transform3D, x: float, y: float) -> float:
+	var hit := _ray(T * Vector3(x, y, 0.5), T * Vector3(x, y, -0.45))
+	if hit.is_empty(): return NAN
+	return (T.affine_inverse() * (hit.position as Vector3)).z
 
 static func _poster(T: Transform3D) -> void:
 	var y := _rng.randf_range(1.35, 2.1); var x := _rng.randf_range(-0.7, 0.7)
@@ -393,6 +420,7 @@ static func _poster(T: Transform3D) -> void:
 		_add(TK.box_mesh(), _tint(), T * _tf(Vector3(x + s * w * 0.45, y + h * 0.5, 0.02), Vector3(0.1, 0.05, 0.01), Vector3(0, 0, rz + 0.7 * s)), Color(0.9, 0.85, 0.6))
 
 static func _hang_pot(T: Transform3D) -> void:
+	Leaf.note("pot", T * Vector3(0, 1.9, 0.46), T.basis.z)
 	var y := 2.35
 	_add(TK.box_mesh(), TK.mat("iron"), T * _tf(Vector3(0, y, 0.25), Vector3(0.05, 0.05, 0.5)))
 	_add(TK.box_mesh(), TK.mat("iron"), T * _tf(Vector3(0, y - 0.2, 0.08), Vector3(0.04, 0.4, 0.04), Vector3(0.0, 0, 0)))
@@ -401,10 +429,11 @@ static func _hang_pot(T: Transform3D) -> void:
 	_add(TK.cyl_mesh(10), TK.mat("terracotta"), T * _tf(Vector3(0, y - 0.32, 0.46), Vector3(0.4, 0.05, 0.4)))
 	for i in 5:
 		var a := i * TAU / 5.0
-		_add(TK.sphere_mesh(), TK.mat("leaf" if i % 2 else "leaf_dark"), T * _tf(Vector3(cos(a) * 0.12, y - 0.28, 0.46 + sin(a) * 0.12), Vector3.ONE * 0.22), Color.WHITE)
-		_add(TK.sphere_mesh(), _tint(), T * _tf(Vector3(cos(a + 0.5) * 0.14, y - 0.18, 0.46 + sin(a + 0.5) * 0.14), Vector3.ONE * 0.11), [Color(1, 0.45, 0.55), Color(1, 0.82, 0.25), Color(0.75, 0.45, 0.95)][i % 3])
+		var lm := TK.mat("leaf" if i % 2 else "leaf_dark")
+		_add(Leaf.dome(i) if Leaf.on() else TK.sphere_mesh(), Leaf.shaded(lm) if Leaf.on() else lm, T * _tf(Vector3(cos(a) * 0.12, y - 0.28, 0.46 + sin(a) * 0.12), Vector3.ONE * 0.22), Color.WHITE)
+		_add(Leaf.bloom() if Leaf.on() else TK.sphere_mesh(), _tint(), T * _tf(Vector3(cos(a + 0.5) * 0.14, y - 0.18, 0.46 + sin(a + 0.5) * 0.14), Vector3.ONE * 0.11), [Color(1, 0.45, 0.55), Color(1, 0.82, 0.25), Color(0.75, 0.45, 0.95)][i % 3])
 	for i in 3:   # trailing leaves
-		_add(TK.sphere_mesh(), TK.mat("leaf"), T * _tf(Vector3((i - 1) * 0.16, y - 0.62 - i % 2 * 0.12, 0.62), Vector3(0.1, 0.2, 0.08)))
+		_add(Leaf.pad(i) if Leaf.on() else TK.sphere_mesh(), Leaf.shaded(TK.mat("leaf")) if Leaf.on() else TK.mat("leaf"), T * _tf(Vector3((i - 1) * 0.16, y - 0.62 - i % 2 * 0.12, 0.62), Vector3(0.1, 0.2, 0.08)))
 
 static func _wall_lamp(T: Transform3D) -> void:
 	var y := 2.55
@@ -502,7 +531,7 @@ static func _roof_clutter(T: Transform3D, wp: Vector3, n: Vector3) -> bool:
 			_add(TK.cone_mesh(), TK.mat("iron"), T * _tf(Vector3(0, 1.9, 0.55), Vector3(1.3, 0.3, 1.3)))
 			_solid(wp + n * 0.55 + Vector3(0, 0.8, 0), Vector3(1.3, 1.6, 1.3), T.basis)
 		2:   # a chimney with clay pots
-			_add(TK.box_mesh(), TK.mat("rock_dark"), T * _tf(Vector3(0, 0.9, 0.45), Vector3(0.75, 1.8, 0.75)), Color.WHITE, true)
+			_add(TK.box_mesh(), W516.brick(Color(0.6, 0.38, 0.3)) if W516.on() else TK.mat("rock_dark"), T * _tf(Vector3(0, 0.9, 0.45), Vector3(0.75, 1.8, 0.75)), Color.WHITE, true)
 			_add(TK.box_mesh(), TK.mat("rock"), T * _tf(Vector3(0, 1.85, 0.45), Vector3(0.9, 0.12, 0.9)))
 			for s in [-1, 1]: _add(TK.cyl_mesh(8), TK.mat("pot"), T * _tf(Vector3(s * 0.18, 2.1, 0.45), Vector3(0.24, 0.42, 0.24)))
 			_solid(wp + n * 0.45 + Vector3(0, 0.9, 0), Vector3(0.8, 1.8, 0.8), T.basis)

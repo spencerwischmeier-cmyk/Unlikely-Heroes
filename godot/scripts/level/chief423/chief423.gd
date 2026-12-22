@@ -274,7 +274,8 @@ static func hint_y(base: float, c: Vector2) -> float:
 
 ## hud._winding_up: the Chief revving for a charge (its red lane is down) warns like any other wind-up
 static func winding(b: Node) -> bool:
-	if inst == null or not is_instance_valid(inst) or b == null: return false
+	if b == null or not ON: return false
+	if (inst == null or not is_instance_valid(inst)) and b.get("x495") == null: return false     # (chief496: phones have x495 but not this node)
 	return b.get("brain") == "rev" and b.get("lane") != null and b.get("dead") != true
 
 ## audio_director: keep the Chief's march playing while the fight it led is still going (the deck's last bots)
