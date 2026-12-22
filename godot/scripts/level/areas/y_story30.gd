@@ -89,7 +89,7 @@ static func _board(L, tex: String, pos: Vector3, yaw: float) -> void:
 	var ply := Props._mat("s30ply", Color(0.62, 0.5, 0.34), 0.0, 0.85)
 	var yel := Props._mat("s30yel", Color(0.95, 0.72, 0.12), 0.1, 0.5)
 	for sx in [-0.62, 0.62]: Props.box(n, Vector3(0.09, 2.3, 0.09), post, Vector3(sx, 1.15, -0.08))
-	Props.box(n, Vector3(1.36, 1.7, 0.05), ply, Vector3(0, 1.35, -0.06))
+	Props.box(n, Vector3(1.36, 1.7, 0.05), ply, Vector3(0, 1.35, -0.06 if OS.get_cmdline_user_args().has("--no-flush521") else -0.058))   # flush521: level with the posts, the two flickered
 	Props.box(n, Vector3(1.4, 0.16, 0.12), yel, Vector3(0, 0.3, -0.06))
 	Props.box(n, Vector3(1.4, 0.08, 0.14), yel, Vector3(0, 2.26, -0.06))
 	Props.picture(n, tex, Vector2(1.06, 1.49), Vector3(0, 1.36, -0.02))
