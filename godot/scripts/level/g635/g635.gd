@@ -169,7 +169,7 @@ static func rung(S, a: Vector3, b: Vector3) -> bool:
 ## a knee brace as a rolled section, with a bolted gusset where it meets the leg; false = add the square one
 static func knee(S, a: Vector3, b: Vector3, w: float) -> bool:
 	if not ON: return false
-	S.add("g_knee", T586._mesh("h"), AL.steel_mat("yellow", false), Transform3D(_along(b - a, w), (a + b) * 0.5))
+	S.add("g_knee", T586._mesh("h"), AL.steel_mat("yellow", true), Transform3D(_along(b - a, w), (a + b) * 0.5))
 	var flat := Vector3(b.x - a.x, 0, b.z - a.z).normalized()
 	S.add("g_gusset", _keep("gusset", _gusset), AL.steel_mat("dark", false), Transform3D(Basis(flat, Vector3.UP, flat.cross(Vector3.UP)), a + flat * 0.3 + Vector3(0, 0.35, 0)))
 	return true
@@ -208,13 +208,13 @@ static func _gol(k) -> void:
 		for z: float in [-1.0, 1.0]: _pl(k, c + Vector3(u, 0.16, z * (GOL.z / 2 + 0.03)), Vector3(0.05, GOL.y - 0.42, 0.1), 0.01)
 	for s: float in [-1.0, 1.0]:
 		_pl(k, c + Vector3(s * (GOL.x / 2 + 0.03), 0, 0), Vector3(0.06, GOL.y + 0.1, GOL.z + 0.3), 0.012)
-		_pl(k, Vector3(s * 10.25, 19.93, 0), Vector3(3.1, 0.12, 3.9), 0.03)      # the saddle the beam rests in, on the four legs' caps
-		for dx: float in [-1.04, 1.04]:
-			for dz: float in [-1.44, 1.44]:
-				k.turn("a", [[0.37, 0.0], [0.41, 0.05], [0.47, 0.3], [0.47, 0.36], [0.0, 0.36]], Transform3D(Basis.IDENTITY, Vector3(s * 10.25 + dx, 19.52, dz)), 20)
+		_pl(k, Vector3(s * 10.25, 19.93, 0), Vector3(2.2, 0.1, 2.95), 0.03)      # the saddle the beam rests in, on the four legs' caps
+		for dx: float in [-0.8, 0.8]:
+			for dz: float in [-1.2, 1.2]:
+				k.turn("a", [[0.12, 0.0], [0.15, 0.03], [0.21, 0.2], [0.21, 0.25], [0.0, 0.25]], Transform3D(Basis.IDENTITY, Vector3(s * 10.25 + dx, 19.64, dz)), 16)
 		# the knee brace ran up from thin air between the legs: a cross tube carries it, with a collar at either end
-		k.turn("a", [[0.13, -1.44], [0.13, 1.44]], Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(s * 9.21, 16.42, 0)), 16)
-		for dz: float in [-1.44, 1.44]: k.turn("a", [[0.36, -0.2], [0.42, -0.18], [0.42, 0.18], [0.36, 0.2]], Transform3D(Basis.IDENTITY, Vector3(s * 9.21, 16.42, dz)), 20)
+		k.turn("a", [[0.09, -1.24], [0.09, 1.24]], Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(s * 9.41, 16.2, 0)), 14)
+		for dz: float in [-1.24, 1.24]: k.turn("a", [[0.12, -0.15], [0.165, -0.13], [0.165, 0.13], [0.12, 0.15]], Transform3D(Basis.IDENTITY, Vector3(s * 9.41, 16.2, dz)), 16)
 
 static func _gol_bolts(k) -> void:
 	var c := Vector3(0, 21.2, 0); var I := Transform3D.IDENTITY
