@@ -13,6 +13,7 @@ extends Node
 ##  - GLYPHS with a PlayStation pad in hand, a button named in a card, banner, objective or menu hint is drawn as its
 ##           picture instead of the words CROSS / SQUARE / D-PAD UP / L1. A prompt whose button was rebound to the d-pad
 ##           shows the d-pad picture (it said "DPAD_LEFT   SWING").
+const O610 := preload("res://scripts/level/o610/o610.gd")
 const Device := preload("res://scripts/device.gd")
 const Pad := preload("res://scripts/pad.gd")
 const P501 := preload("res://scripts/level/pad501/pad501.gd")     # actions on the d-pad
@@ -122,6 +123,7 @@ const WORDS := { "CROSS": "A", "CIRCLE": "B", "SQUARE": "X", "TRIANGLE": "Y", "D
 const COL := { "A": Color(0.55, 0.7, 1.0), "B": Color(1.0, 0.42, 0.45), "X": Color(1.0, 0.55, 0.85), "Y": Color(0.35, 0.9, 0.75) }
 static var live := false                 # a PlayStation pad, or the keyboard, is in hand (set once a frame)
 static var keys := false                 # ... the keyboard
+static var _gen := 0                     # o610: how often the device or the bindings changed
 static var _re: RegEx = null
 static var _paras := {}                  # (emptied when the device or the bindings change) "size|width|font|text" -> TextParagraph or null (no button in it)
 
@@ -267,7 +269,7 @@ static func refresh() -> void:
 	var was := [live, keys]
 	keys = P497.ON and not Pad.using
 	live = keys or (Pad.using and Pad.ps())
-	if P497.changed() or was != [live, keys]: _paras.clear()
+	if P497.changed() or was != [live, keys]: _paras.clear(); _gen += 1
 
 func _process(_d: float) -> void:
 	var dt := minf(get_process_delta_time() / maxf(Engine.time_scale, 0.01), 0.05)
@@ -337,14 +339,22 @@ static func _first(n: Node) -> Control:
 	return null
 
 ## the hint lines under the menus are Labels: theirs is drawn here when it names a button
+var _seen := {}                        # hint label id -> [_gen, its text, its visible_ratio (-1: never had a button in it)]
 func _hints() -> void:
 	if M == null: return
 	for l in [M.title_hint, M.moves_hint, M.progress_hint, M.settings_keys]:
 		if l == null or not is_instance_valid(l): continue
+		var id: int = l.get_instance_id()
+		if O610.ON:      # o610: whether a button is named in it hangs on its words and the device alone
+			var was: Array = _seen.get(id, [])
+			if was and was[0] == _gen and was[1] == l.text and (was[2] < 0.0 or l.visible_ratio == was[2]):
+				if O610.CHECK: O610.count("hints", rich(l.get_theme_font("font"), l.text, l.get_theme_font_size("font_size")) == (was[2] == 0.0))
+				continue
 		var f: Font = l.get_theme_font("font")
 		var on := rich(f, l.text, l.get_theme_font_size("font_size"))
 		if on and not l.has_meta("pad496"):
 			l.set_meta("pad496", true); l.draw.connect(_draw_hint.bind(l))
+		_seen[id] = [_gen, l.text, -1.0 if not l.has_meta("pad496") else (0.0 if on else 1.0)]
 		if not l.has_meta("pad496"): continue
 		var vr := 0.0 if on else 1.0
 		if l.visible_ratio != vr: l.visible_ratio = vr; l.queue_redraw()
