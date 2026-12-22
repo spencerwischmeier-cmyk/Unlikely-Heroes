@@ -492,7 +492,7 @@ func _process(dt: float) -> void:
 	_redraw()
 	for f in flyers: f.t += dt
 	flyers = flyers.filter(func(f): return f.t < f.delay + 0.55)
-	flyer_layer.queue_redraw()
+	preload("res://scripts/level/hudrest510/hudrest510.gd").tick(flyer_layer, not flyers.is_empty())
 
 # ---------- redraw scheduling ----------
 ## Redrawing every HUD panel every frame cost about 5 ms a frame on the PC (52 -> 70 fps at the plaza
@@ -539,7 +539,7 @@ func _state_sig() -> int:
 func _redraw() -> void:
 	var fast: Array = [threats, cross, boss, banner, subs, waypoint, lvup, results, wstrip]
 	if H500.ON and not _redraw_all: fast.erase(subs)
-	for c in fast: c.queue_redraw()
+	preload("res://scripts/level/hudrest510/hudrest510.gd").hud(self, fast)      # hudrest510: the ones with something to show
 	for c in toast_box.get_children(): c.queue_redraw()
 	var slow: Array = [vitals, objective, wallet, collect, weapon, waves, saved, prompt]
 	if H500.ON and not _redraw_all:        # hud500: each panel when what it shows changes
@@ -1273,7 +1273,7 @@ func _waypoint_spot(w: Vector3, dt: float) -> void:
 var _wp_was_edge := false
 
 func _draw_waypoint() -> void:
-	if wp_a <= 0.01: return
+	if wp_a <= 0.01: preload("res://scripts/level/hudrest510/hudrest510.gd").hide_parts(waypoint); return
 	if M369.TRACK and _wp_show:
 		var w = _objective_world()
 		if w != null and get_viewport().get_camera_3d() != null: _waypoint_spot(w, _wp_dt)
@@ -1282,12 +1282,19 @@ func _draw_waypoint() -> void:
 	var a := wp_a
 	var bob := sin(t * 3.0) * 4.0
 	var p := wp_pos + Vector2(0, bob if not wp_edge else 0.0)
+	if preload("res://scripts/level/hudrest510/hudrest510.gd").ON:      # hudrest510: the still parts are kept and moved, only the ring, the arrow and the number are redrawn
+		preload("res://scripts/level/hudrest510/hudrest510.gd").pin(self, p, a); return
+	_wp_beam(ci, p, a); _wp_ring(ci, p, a); _wp_body(ci, p, a); _wp_arrow(ci, p, a); _wp_chip(ci, p, a); _wp_num(ci, p, a)
+
+func _wp_beam(ci: CanvasItem, p: Vector2, a: float) -> void:
 	# a diamond pin with the objective flag, a beam below it and the distance chip
 	if not wp_edge:
 		for k in 6:
 			ci.draw_circle(p + Vector2(0, 30 + k * 7), 2.2 - k * 0.25, Color(OBJ_COL, (0.7 - k * 0.11) * a), true, -1, true)
+func _wp_ring(ci: CanvasItem, p: Vector2, a: float) -> void:
 	var pulse := fposmod(t * 0.9, 1.0)
 	ci.draw_arc(p, 22 + pulse * 18, 0, TAU, 32, Color(OBJ_COL, 0.5 * (1.0 - pulse) * a), 2.5, true)
+func _wp_body(ci: CanvasItem, p: Vector2, a: float) -> void:
 	var dia := PackedVector2Array([p + Vector2(0, -26), p + Vector2(22, 0), p + Vector2(0, 26), p + Vector2(-22, 0)])
 	var dia_o := PackedVector2Array([p + Vector2(0, -32), p + Vector2(28, 0), p + Vector2(0, 32), p + Vector2(-28, 0)])
 	ci.draw_colored_polygon(PackedVector2Array([dia_o[0] + Vector2(1.5, 4), dia_o[1] + Vector2(1.5, 4), dia_o[2] + Vector2(1.5, 4), dia_o[3] + Vector2(1.5, 4)]), Color(0, 0, 0, 0.3 * a))
@@ -1298,6 +1305,7 @@ func _draw_waypoint() -> void:
 	var body := PackedVector2Array([p + Vector2(0, -23), p + Vector2(19, 0), p + Vector2(0, 23), p + Vector2(-19, 0)])
 	ci.draw_polygon(body, PackedColorArray([Color(0.55, 0.4, 0.08, a), Color(0.35, 0.24, 0.05, a), Color(0.2, 0.13, 0.03, a), Color(0.4, 0.28, 0.06, a)]))
 	HD.icon(ci, "flag", p, 11, OBJ_COL, a)
+func _wp_arrow(ci: CanvasItem, p: Vector2, a: float) -> void:
 	# arrow pointing off-screen when pinned to the edge
 	if wp_edge:
 		var d := wp_dir
@@ -1305,13 +1313,22 @@ func _draw_waypoint() -> void:
 		var tip := p + d * (44 + sin(t * 6.0) * 3.0)
 		ci.draw_colored_polygon(PackedVector2Array([tip + d * 4, p + d * 30 + sd * 15, p + d * 30 - sd * 15]), Color(HD.INK, a))
 		ci.draw_colored_polygon(PackedVector2Array([tip, p + d * 32 + sd * 11, p + d * 32 - sd * 11]), Color(OBJ_COL, a))
+func _wp_txt() -> String:
+	return "%d m" % int(round(wp_dist))
+
+func _wp_chip_at() -> Vector2:
+	return Vector2(0, -56) if wp_edge and wp_dir.y > 0.5 else Vector2(0, 52 if wp_edge else 78)
+
+func _wp_chip(ci: CanvasItem, p: Vector2, a: float) -> void:
 	# distance chip
-	var txt := "%d m" % int(round(wp_dist))
-	var tw := head.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, A497.fs(17)).x
-	var cp := p + (Vector2(0, -56) if wp_edge and wp_dir.y > 0.5 else Vector2(0, 52 if wp_edge else 78))
+	var tw := head.get_string_size(_wp_txt(), HORIZONTAL_ALIGNMENT_LEFT, -1, A497.fs(17)).x
+	var cp := p + _wp_chip_at()
 	var r := Rect2(cp - Vector2(tw * 0.5 + 12, 13), Vector2(tw + 24, 26))
 	HD.panel(ci, r, OBJ_COL, 9, 0.12, a)
-	HD.text(ci, head, Vector2(cp.x, cp.y + 7), txt, A497.fs(17), Color(1, 0.95, 0.75), 1, 4, a)
+
+func _wp_num(ci: CanvasItem, p: Vector2, a: float) -> void:
+	var cp := p + _wp_chip_at()
+	HD.text(ci, head, Vector2(cp.x, cp.y + 7), _wp_txt(), A497.fs(17), Color(1, 0.95, 0.75), 1, 4, a)
 
 # ---------------------------------------------------------------- level-up card
 ## A weapon level-up gets its own card just above the weapon panel: the emblem spins in over turning rays,
