@@ -17,6 +17,7 @@ const R245 := preload("res://scripts/level/roam245/roam245.gd")   # roam245 (`--
 const W495 := preload("res://scripts/level/way495/way495.gd")   # way495 (`--no-way495`): the LOST? card's Ping lays the trail
 const P273 := preload("res://scripts/level/ping273/ping273.gd")   # ping273 (`--no-ping273`): the dots follow the real route
 const HD := preload("res://scripts/ui/hud_draw.gd")
+const H498 := preload("res://scripts/level/health498/health498.gd")   # health498: phone ping meter
 const A497 := preload("res://scripts/level/a11y497/a11y497.gd")   # a11y497: LARGE text grows this too
 const Device := preload("res://scripts/device.gd")
 const Teach := preload("res://scripts/systems/teach.gd")
@@ -519,6 +520,7 @@ func _draw_reveal(cam: Camera3D, r: Dictionary, tucked := false) -> void:
 
 ## where the ping meter sits (screen)
 func pip_rect() -> Rect2:
+	if not A497.big() and H498.on(): return H498.pip_rect()   # health498: on phones, under the objective chip
 	if not A497.big(): return Rect2(232, 140, 188, 32)
 	var o: Control = Game.hud.objective
 	return Rect2(Vector2(232, o.offset_top + 46.0 * o.scale.y + 6.0), Vector2(188, 32) * A497.PIP)
@@ -533,6 +535,7 @@ func _draw_pip() -> void:
 	var xo := Vector2.ZERO
 	var xk := 1.0
 	if big: xo = pip_rect().position; xk = A497.PIP; r.position = shake; ui.draw_set_transform(xo, 0.0, Vector2(xk, xk))
+	elif H498.on(): big = true; xo = pip_rect().position; xk = H498.pip_k(); r.position = shake; ui.draw_set_transform(xo, 0.0, Vector2(xk, xk))   # health498
 	var acc := PING_COL if full else Color(0.55, 0.68, 0.5)
 	var glow := (0.5 + 0.5 * sin(t * 5.0)) if full else 0.0
 	HD.panel(ui, r, acc, 10, -0.2, a)
