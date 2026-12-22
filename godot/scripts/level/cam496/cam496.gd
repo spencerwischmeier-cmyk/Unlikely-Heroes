@@ -78,7 +78,7 @@ static func ahead(rig: Node3D, from: Vector3, dir: Vector3, want: float, dt: flo
 static func _at(rig: Node3D, t: Node3D, from: Vector3, axis: Vector3, dir: Vector3, right: Vector3, yr: float, pr: float, pt: float, s: float, want: float) -> float:
 	var a := clampf(yr * s, -1.6, 1.6)
 	# (the shoulder turns with the view; the slide off a wall does not)
-	var f := from if yr == 0.0 else C495.clear(rig, t.global_position, axis + (from - axis - C495._sl).rotated(Vector3.UP, a) + C495._sl)
+	var f := from if yr == 0.0 else C495.clear(rig, t.global_position, axis + (from - axis - C495._sl - _sd).rotated(Vector3.UP, a) + C495._sl + _sd)
 	var d := dir if pr == 0.0 else dir.rotated(right, minf(pr * minf(s, 0.18), maxf(0.55 - pt, 0.0)))
 	var r := C495._cast(rig, f, d.rotated(Vector3.UP, a) * want, 0.16)
 	return want if r.size() == 0 or r[0] >= 1.0 else maxf(want * r[0] - 0.1, 0.05)
@@ -95,3 +95,64 @@ static func come_in(rig: Node3D, want_len: float, w: float, dt: float) -> Vector
 	if sp.y < lim or sp.x < len + lim * dt: sp = Vector2(len + lim * dt, lim)
 	var pv := move_toward(v, -_need, ACC * dt)
 	return Vector2(maxf(minf(sp.x, len + pv * dt), 0.05), minf(sp.y, pv))
+
+## 3. A high wall right behind him, at an angle to the view: on the shoulder that leans into the wall the boom has 0.1-0.8 m and he is
+##    out of the picture. Out to the side that runs away from the wall it has 1 m or more, so once the view rests there the pivot
+##    moves over (the view direction, and so his aim, never changes). Square on to the wall there is no such place: any lens in front of
+##    the wall is beside him, and he would be 8-32 deg outside the picture (cam496_walls.gd); there the near fade stays the answer.
+const SIDE_MAX := 1.4        # m: only where the boom is shorter than this and his chest is out of the picture; let go once it is
+const SIDE_IN := 0.12        #    this far (m, at his distance) inside the picture from the plain shoulder
+const SIDE_X := [0.7, 0.8, 0.9, 1.0, 1.1]
+const SIDE_V := 4.5          # m/s
+const SIDE_YR := 1.2         # rad/s: not in a turn
+static var F_SIDE := ON and not OS.get_cmdline_user_args().has("--cam496-no-side")
+static var _sd := Vector3.ZERO
+static var _sd_to := Vector3.ZERO
+static var _sx := 0.0        # the side taken (local x, m; 0 = none)
+static var _st := 0
+static var _rig_id := 0
+
+## added to the pivot's target each tick, after cam495's slide
+static func side(rig: Node3D, pos: Vector3, tgt: Vector3, dt: float) -> Vector3:
+	if not F_SIDE or not C495.F_SLIDE or rig._ex_n < 0: return Vector3.ZERO
+	if rig.get_instance_id() != _rig_id: _rig_id = rig.get_instance_id(); _sd = Vector3.ZERO; _sd_to = Vector3.ZERO; _sx = 0.0; _yp = NAN; _yr = 0.0
+	_st += 1
+	if C495._swinging(rig) or absf(_yr) > SIDE_YR: _sx = 0.0; _sd_to = Vector3.ZERO
+	elif _st % 4 == 0: _sd_to = _side_for(rig, pos, tgt)
+	if _sd_to == Vector3.ZERO and _sd == Vector3.ZERO: return _sd
+	_sd = _sd.move_toward(_sd_to, minf(SIDE_V, 1.0 + 9.0 * _sd.distance_to(_sd_to)) * dt)
+	return _sd
+
+static func _side_for(rig: Node3D, pos: Vector3, tgt: Vector3) -> Vector3:
+	var axis := Vector3(pos.x, tgt.y, pos.z)
+	var dir: Vector3 = rig.pitch_node.global_basis.z
+	var chest := pos + Vector3(0, 1.0, 0)
+	var from := C495.clear(rig, pos, tgt)
+	var base := _free(rig, from, dir)
+	if base > SIDE_MAX or _inside(rig, from + dir * base, chest) > (0.0 if _sx == 0.0 else SIDE_IN): _sx = 0.0; return Vector3.ZERO
+	var bx := Vector3(dir.z, 0, -dir.x).normalized()
+	var best := 0.0; var bestx := 0.0
+	for sg in [1.0, -1.0]:
+		for x in SIDE_X:
+			var mv: Vector3 = bx * (x * sg)
+			var c := C495._cast(rig, axis, mv, 0.3)
+			if c.size() == 0 or c[0] < 1.0: break
+			var lens := axis + mv + dir * _free(rig, axis + mv, dir)
+			var score := _inside(rig, lens, chest)
+			if score <= 0.0: continue
+			var see := C495._cast(rig, chest, lens - chest, 0.05)
+			if see.size() == 0 or see[0] < 1.0: continue
+			if signf(_sx) == sg: score += 0.15
+			if score > best: best = score; bestx = x * sg
+	_sx = bestx
+	return Vector3.ZERO if bestx == 0.0 else axis + bx * bestx - tgt
+
+## how far (m, at its own distance) a point is inside the picture's edges; negative = outside
+static func _inside(rig: Node3D, lens: Vector3, p: Vector3) -> float:
+	var v: Vector3 = (rig.pitch_node as Node3D).global_basis.orthonormalized().inverse() * (p - lens)
+	var tv := tan(deg_to_rad(float(rig.camera.fov)) * 0.5)
+	return minf(-v.z * tv * 16.0 / 9.0 - absf(v.x), -v.z * tv - absf(v.y))
+
+static func _free(rig: Node3D, from: Vector3, dir: Vector3) -> float:
+	var r := C495._cast(rig, from, dir * C495.NEED, 0.16)
+	return C495.NEED * (r[0] if r.size() > 0 else 1.0) - 0.1

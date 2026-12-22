@@ -525,6 +525,7 @@ func update(dt: float, p) -> void:
 	var tgt := Vector3(pos.x, cam_y + 1.55 - dip - slide_drop + _lift187 + O237.lift + l473, pos.z) + right * -shoulder + lead
 	if polish: tgt += _fo + _c136.fo
 	if polish: tgt += C495.slide(self, pos, tgt, dt)   # cam495: off a wall the boom would graze
+	if polish: tgt += C496.side(self, pos, tgt, dt)   # cam496: a wall right behind him: over the shoulder that has room
 	var g := global_position + Vector3(0, d276, 0)   # ride276
 	g.x = lerpf(g.x, tgt.x, 1.0 - exp(-13.0 * dt))
 	g.z = lerpf(g.z, tgt.z, 1.0 - exp(-13.0 * dt))
