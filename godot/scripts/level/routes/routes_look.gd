@@ -79,6 +79,7 @@ static func kit(path: String) -> Dictionary:
 			var st: SurfaceTool = by_mat[m]
 			st.commit(am)
 			am.surface_set_material(am.get_surface_count() - 1, _mat(m))
+			preload("res://scripts/level/draw506/draw506.gd").keep(am, st, _mat(m))   # draw506
 		out.mesh = am
 		scn.free()
 	else:
@@ -171,6 +172,7 @@ static func flush() -> void:
 				or path.contains("queue") or path.contains("poster") or path.contains("mk_"):
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(mi)
+		preload("res://scripts/level/draw506/draw506.gd").add(mi)   # draw506
 	batches.clear()
 
 # ------------------------------------------------------------------ build

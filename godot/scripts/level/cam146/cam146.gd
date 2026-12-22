@@ -16,6 +16,7 @@ extends Node
 ## Meshes are hidden through lens_hide.gd (counted, so fix142 and this can hide the same piece). At most 8 at once; colliders are
 ## untouched. Cost: one ball query a frame, a handful of rays only when something is within ~1.3 m of the lens; nothing allocated per frame.
 
+const D506 := preload("res://scripts/level/draw506/draw506.gd")   # its put() moves an instance and its shadow
 const Device := preload("res://scripts/device.gd")
 const LH := preload("res://scripts/level/cam146/lens_hide.gd")
 const L272 := preload("res://scripts/level/look272/look272.gd")
@@ -311,4 +312,4 @@ func _mm_set(it: Array, off: bool) -> void:
 	var mm := it[0] as MultiMeshInstance3D
 	if mm.multimesh == null or int(it[1]) >= mm.multimesh.instance_count: return
 	var xf: Transform3D = it[2]
-	mm.multimesh.set_instance_transform(int(it[1]), Transform3D(Basis.from_scale(Vector3(0.0001, 0.0001, 0.0001)), xf.origin) if off else xf)
+	D506.put(mm.multimesh, int(it[1]), Transform3D(Basis.from_scale(Vector3(0.0001, 0.0001, 0.0001)), xf.origin) if off else xf)

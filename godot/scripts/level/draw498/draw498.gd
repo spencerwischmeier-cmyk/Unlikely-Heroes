@@ -345,12 +345,17 @@ var _weld_id := -1
 var _weld_jobs: Array = []
 func _weld(i: int) -> void:
 	var e: Array = _weld_jobs[i]
+	var o := weld(e[0], e[1])
+	e[0] = o[Mesh.ARRAY_VERTEX]; e[1] = o[Mesh.ARRAY_INDEX]
+
+## mesh arrays with these points and indices only, points at the same place made one
+static func weld(v: PackedVector3Array, ix: PackedInt32Array) -> Array:
 	var a := []; a.resize(Mesh.ARRAY_MAX)
-	a[Mesh.ARRAY_VERTEX] = e[0]; a[Mesh.ARRAY_INDEX] = e[1]
+	a[Mesh.ARRAY_VERTEX] = v; a[Mesh.ARRAY_INDEX] = ix
 	var st := SurfaceTool.new()
 	st.create_from_arrays(a); st.deindex(); st.index()
 	var o := st.commit_to_arrays()
-	if o[Mesh.ARRAY_INDEX] != null: e[0] = o[Mesh.ARRAY_VERTEX]; e[1] = o[Mesh.ARRAY_INDEX]
+	return o if o[Mesh.ARRAY_INDEX] != null else a
 
 func _exit_tree() -> void:
 	if _weld_id >= 0: WorkerThreadPool.wait_for_group_task_completion(_weld_id); _weld_id = -1

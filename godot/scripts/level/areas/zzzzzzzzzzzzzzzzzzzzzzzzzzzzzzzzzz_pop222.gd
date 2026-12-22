@@ -12,6 +12,8 @@ static func build(L) -> void:
 		var n: Node = load("res://scripts/level/pop222/pop222.gd").new(); n.name = "Pop222"; L.add_child(n)
 		var D := preload("res://scripts/level/draw498/draw498.gd")
 		if D.ON: n.d498 = D.new(); n.d498.name = "Draw498"; L.add_child(n.d498)   # draw498: the shadow stand-ins it makes are drawn in groups
+		var D506 := preload("res://scripts/level/draw506/draw506.gd")   # draw506: props of many materials cast from one surface
+		if D506.on(): var n6: Node = D506.new(); n6.name = "Draw506"; L.add_child(n6)
 	if Device.tier() == "pc" and fp and not a.has("--no-pop493"):   # pop493: the yard, its life scene and the chaos haze fade too
 		var n4: Node = load("res://scripts/level/pop493/pop493.gd").new(); n4.name = "Pop493"; L.add_child(n4)
 	for s in a:
