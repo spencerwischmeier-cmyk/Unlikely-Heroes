@@ -30,6 +30,7 @@ const C488 := preload("res://scripts/level/crowd488/crowd488.gd")   # crowd488: 
 const CL495 := preload("res://scripts/level/citlook495/citlook495.gd")   # citlook495: outfits, hats, sizes
 const CL496 := preload("res://scripts/level/citlook496/citlook496.gd")   # citlook496: how they walk
 const C498 := preload("res://scripts/level/crowd498/crowd498.gd")   # crowd498: cheaper while off screen
+const P500 := preload("res://scripts/level/perf500/perf500.gd")   # perf500: placed every drawn frame, so no smoothing
 const SF493 := preload("res://scripts/level/sitfight493/sitfight493.gd")   # sitfight493: sitters get up before the fight reactions take them
 var d105: Dictionary = {}
 var _d105_t := 0.0
@@ -351,6 +352,7 @@ func _spawn(zone: Dictionary, role: String, species_ := "") -> Dictionary:
 	var species: String = species_ if species_ != "" else SPECIES[people.size() % SPECIES.size()]
 	var tint := rng.randi() % TINTS.size()
 	var node := _make_body(species, tint)
+	P500.person(node)
 	add_child(node)
 	var s := rng.randf_range(0.9, 1.08)
 	node.scale = Vector3.ONE * s
