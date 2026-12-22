@@ -17,6 +17,7 @@ extends RefCounted
 ## shadows. No instance uniforms.
 ##   --no-look64   leave it out        --look64-stats   print counts and timing
 
+const H565 := preload("res://scripts/level/hover565/hover565.gd")
 const TK := preload("res://scripts/level/terrace/tkit.gd")
 const Trim := preload("res://scripts/level/look_trim.gd")
 const Device := preload("res://scripts/device.gd")
@@ -537,8 +538,8 @@ static func _shutters(T: Transform3D, h: float) -> void:
 	var y := clampf(1.9, 1.6, h - 1.1)
 	var c: Color = [Color(0.2, 0.55, 0.58), Color(0.75, 0.32, 0.25), Color(0.3, 0.4, 0.6), Color(0.85, 0.7, 0.3)][(int(absf(T.origin.x * 2.0 + T.origin.z)) + 1) % 4]
 	for s in [-1, 1]:
-		_add(TK.box_mesh(), _tint(), T * _tf(Vector3(s * 0.62, y, 0.05), Vector3(0.5, 1.3, 0.05), Vector3(0, s * 0.18, 0)), c)
-		for k in 5: _add(TK.box_mesh(), _tint(), T * _tf(Vector3(s * 0.62, y - 0.5 + k * 0.25, 0.085), Vector3(0.4, 0.03, 0.02), Vector3(0, s * 0.18, 0)), c.darkened(0.3))
+		_add(TK.box_mesh(), _tint(), T * _tf(Vector3(s * H565.half(), y, 0.05), Vector3(0.5, 1.3, 0.05), Vector3(0, s * H565.swing(), 0)), c)
+		for k in 5: _add(TK.box_mesh(), _tint(), T * _tf(Vector3(s * H565.half(), y - 0.5 + k * 0.25, 0.085), Vector3(0.4, 0.03, 0.02), Vector3(0, s * H565.swing(), 0)), c.darkened(0.3))
 	_add(TK.box_mesh(), TK.mat("iron"), T * _tf(Vector3(0, y + 0.72, 0.05), Vector3(1.7, 0.05, 0.06)))
 
 static func _wall_lamp(T: Transform3D) -> void:
@@ -600,8 +601,8 @@ static func _planter(T: Transform3D, wp: Vector3, n: Vector3) -> bool:
 	for i in 7:
 		var u := _rng.randf_range(-0.75, 0.75); var v := _rng.randf_range(0.3, 0.7)
 		var sz := _rng.randf_range(0.28, 0.5)
-		_add(TK.sphere_mesh(), TK.mat("leaf" if i % 2 else "leaf_dark"), T * _tf(Vector3(u, 0.85 + sz * 0.15, v), Vector3(sz, sz * 0.9, sz)))
-		if i % 2 == 0: _add(TK.sphere_mesh(), _tint(), T * _tf(Vector3(u + 0.05, 1.05 + sz * 0.1, v + 0.05), Vector3.ONE * 0.13), [Color(1, 0.5, 0.6), Color(1, 0.82, 0.25), Color(0.85, 0.5, 0.95)][i % 3])
+		_add(TK.sphere_mesh(), TK.mat("leaf" if i % 2 else "leaf_dark"), T * _tf(Vector3(u, 0.85 + sz * 0.15 + H565.drop(sz), v), Vector3(sz, sz * 0.9, sz)))
+		if i % 2 == 0: _add(TK.sphere_mesh(), _tint(), T * _tf(Vector3(u + 0.05, 1.05 + sz * 0.1 + H565.drop(sz), v + 0.05), Vector3.ONE * 0.13), [Color(1, 0.5, 0.6), Color(1, 0.82, 0.25), Color(0.85, 0.5, 0.95)][i % 3])
 	_solid(wp + n * 0.5 + Vector3(0, 0.35, 0), Vector3(1.8, 0.7, 0.8), T.basis)
 	return true
 
