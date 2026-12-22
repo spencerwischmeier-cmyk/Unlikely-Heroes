@@ -22,6 +22,7 @@ var _on := false
 var _dump := ""           # `--warm500-dump=<dir>`: every shader's code to a file, <seconds in>_<n>.gdshader, for a bench without the level
 var _ids := {}            # shader instance id -> first seen
 var _digest := ""         # `--warm500-digest=<file>`: 28 s in, how many pieces draw with each look and each shader text (compare two runs)
+var _mats := ""
 var _codes := {}          # md5 of the code -> every shader object with that very code
 
 func _ready() -> void:
@@ -29,6 +30,7 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--warm500-log="): _lead = float(a.get_slice("=", 1))
 		if a.begins_with("--warm500-digest="): _digest = a.get_slice("=", 1)
+		if a.begins_with("--warm500-mats="): _mats = a.get_slice("=", 1)
 		if a.begins_with("--warm500-dump="): _dump = a.get_slice("=", 1); DirAccess.make_dir_recursive_absolute(_dump)
 	get_tree().node_added.connect(_added)
 
@@ -40,7 +42,9 @@ func _process(dt: float) -> void:
 	if _t < _next: return
 	_next = _t + 1.0
 	_walk(get_tree().root)
-	if _t > 28.0 and _digest != "": _write_digest(_digest); _digest = ""
+	if _t > 28.0 and _digest != "":
+		_write_digest(_digest); _digest = ""
+		if _mats != "": _write_mats(_mats)
 
 func _write_digest(path: String) -> void:
 	print("[warm500] %d shaders with %d texts at %.0f s" % [_ids.size(), _codes.size(), _t])
@@ -50,9 +54,42 @@ func _write_digest(path: String) -> void:
 			var m: Material = e[0]
 			var k: String = ("sh " + (m as ShaderMaterial).shader.code.md5_text() if m is ShaderMaterial and (m as ShaderMaterial).shader else key(m)) + " @" + str(e[1])
 			c[k] = int(c.get(k, 0)) + 1
+	var tiny := {}        # tri502 reads a texture of 4 px or less as one flat colour: is there one with a picture on it?
+	var tri := 0
+	for n in get_parent().find_children("*", "GeometryInstance3D", true, false):
+		for e in looks(n):
+			var b := e[0] as BaseMaterial3D
+			if b == null or tiny.has(b) or not (b.uv1_triplanar or b.uv2_triplanar): continue
+			tiny[b] = ""; tri += 1
+			for i in BaseMaterial3D.TEXTURE_MAX:
+				var tx := b.get_texture(i)
+				if tx != null and tx.get_width() <= 4: tiny[b] = "%s %d: %s %dx%d" % [n.name, i, tx.resource_path, tx.get_width(), tx.get_height()]; print("[warm500] tiny triplanar texture: ", tiny[b])
+	print("[warm500] %d triplanar materials looked at for tiny textures" % tri)
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	var ks := c.keys(); ks.sort()
 	for k in ks: f.store_line("%d %s" % [c[k], k])
+
+## `--warm500-mats=<dir>` (with `--warm500-digest=`): the most used material of each look, saved whole, with how many pieces draw it (index.txt)
+func _write_mats(dir: String) -> void:
+	DirAccess.make_dir_recursive_absolute(dir)
+	var by := {}
+	for n in get_parent().find_children("*", "GeometryInstance3D", true, false):
+		for e in looks(n):
+			var m: Material = e[0]
+			var k: String = "sh " + (m as ShaderMaterial).shader.code.md5_text() if m is ShaderMaterial and (m as ShaderMaterial).shader else key(m)
+			var d: Dictionary = by.get_or_add(k, {})
+			d[m.get_instance_id()] = int(d.get(m.get_instance_id(), 0)) + 1
+	var f := FileAccess.open(dir.path_join("index.txt"), FileAccess.WRITE)
+	var i := 0
+	for k in by:
+		var best := 0; var tot := 0
+		for id in by[k]:
+			tot += by[k][id]
+			if best == 0 or by[k][id] > by[k][best]: best = id
+		var m := instance_from_id(best) as Material
+		var err := ResourceSaver.save(m, dir.path_join("%03d.tres" % i))
+		var src: String = (m as ShaderMaterial).shader.resource_path if m is ShaderMaterial else ""
+		f.store_line("%03d|%d|%d|%d|%s|%s" % [i, tot, by[k].size(), err, src, (k + " " + (m as ShaderMaterial).shader.code.left(300).replace("\n", " ").left(160)) if m is ShaderMaterial else k]); i += 1
 
 func _added(n: Node) -> void:
 	if n is GeometryInstance3D: _fresh.append(n)

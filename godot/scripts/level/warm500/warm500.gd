@@ -22,6 +22,7 @@ const BLAST := preload("res://scripts/level/blast393/blast393.gd")
 const CRISP := preload("res://scripts/level/sharp182/sharp182.gd")
 const CONT := preload("res://scripts/level/sharp182/container_mesh.gd")
 const SWAY := preload("res://scripts/level/sway300/sway300.gd")
+const TRI := preload("res://scripts/level/tri502/tri502.gd")
 const PER_FRAME := 1       # looks added to the view a frame (each may take a while on a PC's very first launch)
 const KEEP := 4            # frames each one is drawn
 const SLICE_US := 100000   # of looking through the level, a frame: 2-4 of the first frames after the build, behind the title or the loading screen
@@ -245,6 +246,7 @@ func _want(m: Material, me: Mesh, lay: String, fade := false, batch := false) ->
 		c = d
 	_seen[k] = true
 	_held[k] = c
+	if TRI.inst != null: TRI.inst.take(c)      # tri502: the looks to come are read the short way too, from their first draw
 	_todo.append([c, _box if lay == PRIM else (_kit_box() if lay == KIT else me), lay])
 
 var _box := BoxMesh.new()
