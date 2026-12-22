@@ -64,6 +64,15 @@ func _ready() -> void:
 	if not on(): set_process(false); return
 	process_priority = 135            # after cam146 / cam149 / cam160
 	_register.call_deferred()
+	if S500.ON:
+		_tris500 = S500.Tris.new(); S500.tris = _tris500
+		Snd._load_script()
+
+var _tris500: S500.Tris
+func _exit_tree() -> void:
+	if _tris500 == null: return
+	if S500.tris == _tris500: S500.tris = null
+	_tris500.close(); _tris500 = null
 
 ## the thin cloth pieces overhead (stall roofs, shop canopies, their valances): one unit per parent
 func _register() -> void:
@@ -168,17 +177,54 @@ func _refresh() -> void:
 	if d != null and d.get("blocks") != null:
 		var bl: Dictionary = d.blocks
 		for rid in bl:
-			var e: Dictionary = bl[rid]
-			var ms: Array = e.ms
-			if ms.is_empty() or not is_instance_valid(e.n): continue
-			if P420.ON:      # perf420: one unit per block, kept between refreshes (and its cached box with it)
-				var c: Dictionary = _blk.get(rid, {})
-				if c.is_empty() or not is_same(c.ms, ms):
-					c = { ms = ms, box = AABB(), name = String((e.n as Node).name), blk = true }
-					_blk[rid] = c
-				_units.append(c)
-				continue
-			_units.append({ ms = ms, box = AABB(), name = String((e.n as Node).name), blk = true })
+			var u := _block_unit(rid, bl[rid])
+			if not u.is_empty(): _units.append(u)
+
+## the unit of a cam146 block ({} = its body is gone)
+func _block_unit(rid, e: Dictionary) -> Dictionary:
+	var ms: Array = e.ms
+	if ms.is_empty() or not is_instance_valid(e.n): return {}
+	if P420.ON:      # perf420: one unit per block, kept between refreshes (and its cached box with it)
+		var c: Dictionary = _blk.get(rid, {})
+		if c.is_empty() or not is_same(c.ms, ms):
+			c = { ms = ms, box = AABB(), name = String((e.n as Node).name), blk = true }
+			_blk[rid] = c
+		return c
+	return { ms = ms, box = AABB(), name = String((e.n as Node).name), blk = true }
+
+## spike500: _refresh's list in the same order, over several frames
+const S500 := preload("res://scripts/level/spike500/spike500.gd")
+var _job: S500.Refresh
+var _near500 := S500.Near.new()
+var _near2: S500.Near           # the new list's, until it is swapped in
+var _lens500 := Vector3.ZERO
+func _refresh_begin() -> void:
+	var L: Node = Game.level
+	var j := S500.Refresh.new()
+	var out := j.out
+	j.add(func(_e): out.append_array(awnings); return true)
+	if C220.ON: j.add(func(_e): out.append_array(C220.units(L)); return true)
+	j.add(func(_e): out.append_array(preload("res://scripts/level/cam293/cam293.gd").units(L)); return true)
+	j.add(j.keepers.bind(L))
+	j.add(j.crates.bind(L))
+	j.add(func(_e): out.append_array(C325.units(L)); return true)
+	j.add(func(_e): out.append_array(preload("res://scripts/level/swing380/swing380.gd").units(L)); return true)
+	j.add(func(_e): out.append_array(preload("res://scripts/level/body414/body414.gd").units(L)); return true)
+	j.add(func(_e): F343.tune(out); return true)
+	j.add(func(_e): preload("res://scripts/level/fix371/fix371_lip.gd").tune(out, hid); return true)
+	var d := get_parent().get_node_or_null("Cam146") if get_parent() else null
+	if d != null and d.get("blocks") != null: j.add(j.blocks.bind(d.blocks, _block_unit))
+	_near2 = S500.Near.new()
+	j.add(j.boxes.bind(_near2, func(): return _lens500, NEAR))
+	_job = j
+
+func _refresh_end() -> void:
+	var out := _job.out
+	_job = null
+	if S500.CHECK: _refresh(); S500.check_list(out, _units)
+	_units.clear()
+	_units.append_array(out)
+	_near500 = _near2
 
 func _lens(cam: Camera3D) -> Vector3:
 	if cam.get_parent() is SpringArm3D:
@@ -207,16 +253,25 @@ func _process(dt: float) -> void:
 	_rt -= dt
 	if _rt <= 0.0:
 		_rt = 2.0
-		_refresh()
+		if S500.ON and not _units.is_empty(): _refresh_begin()     # spike500: the same list, a slice a frame
+		else: _refresh()
+	if _job != null and _job.step(): _refresh_end()
 	preload("res://scripts/level/fix371/fix371_lip.gd").more()     # spike498: its search a slice a frame
 	var lens := _lens(cam)
 	var vc := _pl.global_position + Vector3(0, 1.0, 0)
 	var dv := lens.distance_to(vc)
 	_hit.clear()
 	var dirs_ready := false
-	for u in (P193.near_units(P238.coarse(_units, lens) if P238.ON else _units, lens, NEAR) if P193.ON else _units):   # perf193: only the units near the lens
+	var near: Array
+	_lens500 = lens
+	if S500.ON and P193.ON: near = _near500.pick(_units, lens, NEAR)     # spike500: picked a slice a frame
+	else: near = P193.near_units(P238.coarse(_units, lens) if P238.ON else _units, lens, NEAR) if P193.ON else _units     # perf193: only the units near the lens
+	if S500.CHECK: S500.check_near(near, _units, lens, NEAR)
+	if S500.tris != null: S500.tris.step()
+	for u in near:
 		var bx: AABB = P193.unit_box(u) if P193.ON else _box(u)
 		u.box = bx
+		if S500.tris != null and not u.has("_q500") and bx.size != Vector3.ZERO and bx.grow(float(u.get("near", NEAR)) + S500.Tris.AHEAD).has_point(lens): S500.tris.want(u)
 		if bx.size == Vector3.ZERO or not bx.grow(u.get("near", NEAR)).has_point(lens): continue
 		var key := _key(u)
 		var held: bool = hid.has(key)
@@ -271,7 +326,7 @@ func _stands_on(bx: AABB) -> bool:
 
 func _tri(mesh: Mesh) -> TriangleMesh:
 	if _tris.has(mesh): return _tris[mesh]
-	var tm: TriangleMesh = mesh.generate_triangle_mesh()
+	var tm: TriangleMesh = S500.tri(mesh)     # spike500: made ahead by a worker thread
 	_tris[mesh] = tm
 	return tm
 
