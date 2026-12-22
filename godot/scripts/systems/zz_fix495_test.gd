@@ -81,9 +81,14 @@ func _boss() -> void:
 		_ok("beside the line it is drawn", _drawn(n), "covers %s" % _aabb_covers(n))
 		await _hold(n, 1.6, 0.0, 1.0)
 		_ok("behind Vesk it is drawn", _drawn(n))
+	var boss: Node = get_tree().get_first_node_in_group("boss")
 	for calm in [false, true]:
 		Game.reduce_flash = calm
 		var c: Node = get_tree().get_nodes_in_group("magnet_crate").filter(func(x): return not x.dead)[0]
+		# flake499: the boss writes every crate's charge as his magnet works (0.6 at a slam), which dimmed this one for a tick
+		# in 2 of 3 runs. This checks the crate's own glow at a held charge, so the test keeps it off his list while it looks
+		var his: bool = boss != null and boss.crates.has(c)
+		if his: boss.crates.erase(c)
 		c.charge = 0.0; await _secs(1.0)
 		var g: StandardMaterial3D = c.glow_mats[0]
 		var turns := 0; var last := 0.0; var dir := 0.0; var peak := 0.0; var at_half := -1.0; var k := 0.0
@@ -99,6 +104,7 @@ func _boss() -> void:
 				dir = s
 			last = v
 		print("[fix495] reduce_flash %s: peak %.2f, end %.2f, direction changes in 1 s %d, over 1.0 after %.2f s" % [calm, peak, last, turns, at_half])
+		if his and is_instance_valid(boss): boss.crates.append(c)
 		if calm: _ok("with reduced flashing the crate glow is steady and still there", turns == 0 and last > 1.5)
 		else: _ok("without it the pulse is as before", turns >= 6 and peak > 3.0)
 	Game.reduce_flash = false
