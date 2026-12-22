@@ -81,7 +81,7 @@ class Near extends RefCounted:
 				if O636.ON and not u.has("_o6m"): u._o6n = _way + minf(O636.gap(kept, reach + MARGIN, _at2), O636.FAR)
 				continue
 			var bx := P193.unit_box(u)
-			if O636.ON: O636.moved(u, bx, true)
+			if O636.ON: O636.moved(u, bx)
 			u.box = bx
 			if bx.size != Vector3.ZERO and bx.grow(reach + MARGIN).has_point(_at2): _next.append(u)
 			elif O636.ON and bx.size != Vector3.ZERO and not u.has("_o6m"): u._o6n = _way + minf(O636.gap(bx, reach + MARGIN, _at2), O636.FAR)

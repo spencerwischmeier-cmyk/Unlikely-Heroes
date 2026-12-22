@@ -1,6 +1,7 @@
 extends RefCounted
 ## `--o636-check`: cam187 the old way beside the new one, every frame it runs: all units, every box fresh, every ray on its own,
 ## and a hidden set of its own that follows cam187's rules (cap, hold, 1.2 m). Counts the frames where anything differs.
+const O636 = preload("res://scripts/level/o636/o636.gd")
 const P238 := preload("res://scripts/level/perf238/perf238.gd")
 const C227 := preload("res://scripts/level/canopy227/canopy227.gd")
 const C495U := preload("res://scripts/level/cam495/cam495_units.gd")
@@ -64,7 +65,7 @@ func frame(c: Node, lens: Vector3, vc: Vector3, dv: float, dt: float) -> void:
 		mine[key] = true; n.units += 1
 		if not seen.has(key):
 			n.reach_diff += 1
-			if n.reach_diff < 20: print("[o636-check] DIFFERENT: %s is in reach, not looked at (rests %.2f, box %s, was %s)" % [u.name, float(u.get("_o6", 0.0)) - preload("res://scripts/level/o636/o636.gd").way, bx, u.box])
+			if n.reach_diff < 20: print("[o636-check] DIFFERENT: %s is in reach, not looked at (rests %.2f, box %s, was %s)" % [u.name, float(u.get("_o6", 0.0)) - O636.way, bx, u.box])
 			continue
 		if seen[key]:
 			hit[key] = true
@@ -88,4 +89,4 @@ func done(c: Node) -> void:
 		n.hid_diff += 1
 		if n.hid_diff < 20: print("[o636-check] DIFFERENT hidden set: %s, was %s" % [c.hid.values().map(func(e): return e.u.name), hid.values().map(func(e): return e.u.name)])
 	var now := Time.get_ticks_msec()
-	if now - _said > 10000: _said = now; print("[o636-check] ", n)
+	if now - _said > 10000: _said = now; n.single = [O636.one_n, O636.one_diff]; print("[o636-check] ", n)

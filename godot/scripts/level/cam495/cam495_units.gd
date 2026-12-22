@@ -7,6 +7,7 @@ extends RefCounted
 ##             (also the small multimeshes, one unit per piece: the sign-in kiosk by the mast hid him altogether)
 ##   units()   cam220 listed such props around the later fights only; this lists them everywhere else he can walk (one scan,
 ##             spread over frames, kept in 16 m cells; only the cells round him are handed over). Pieces with lettering are left alone.
+const O636 := preload("res://scripts/level/o636/o636.gd")
 const C495 := preload("res://scripts/level/cam495/cam495.gd")
 const C220 := preload("res://scripts/level/cam220/cam220.gd")
 const STALLS := preload("res://scripts/level/cam495/cam495_stalls.gd")
@@ -32,7 +33,7 @@ static func covers(c187: Node, u: Dictionary, key: int, bx: AABB, lens: Vector3,
 		var d := to.length() - 0.35
 		if d < 0.3: return false
 		to = to.normalized()
-		if bx.intersects_segment(lens, lens + to * d) == null or not c187._ray_unit(u, lens, to, d): return false
+		if bx.intersects_segment(lens, lens + to * d) == null or not (O636.ray(c187, u, bx, lens, to, d) if O636.ON else c187._ray_unit(u, lens, to, d)): return false
 	if held: return true
 	var now := Time.get_ticks_msec()
 	if now - int(_last.get(key, -10000)) > 100: _since[key] = now
