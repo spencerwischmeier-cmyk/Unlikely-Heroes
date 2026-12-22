@@ -94,6 +94,7 @@ static func kit(path: String) -> Dictionary:
 		preload("res://scripts/level/shed556/shed556.gd").kit(full, am, order.map(func(m): return m.resource_name))   # the docks warehouses: boards, sides and a back (PC)
 		preload("res://scripts/level/office584/office584.gd").kit(full, am, order.map(func(m): return m.resource_name))   # the mast's station office: plates, boards, hatch and vent (PC)
 		am = preload("res://scripts/level/tower593/tower593.gd").dress(full, am)      # tower593: rolled steel (PC); before anything that makes far versions of `am`
+		am = preload("res://scripts/level/g635/g635.gd").dress(full, am)      # g635: the goliath gantry's legs (PC)
 		out.mesh = preload("res://scripts/level/lod511/lod511.gd").far(am)   # lod511: far versions
 		scn.free()
 	else:
