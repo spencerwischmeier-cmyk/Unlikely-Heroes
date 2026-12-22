@@ -136,6 +136,7 @@ var prompt_text := ""
 var banner_title := ""
 var banner_sub := ""
 const P495 := preload("res://scripts/level/pad495/pad495.gd")
+const A496 := preload("res://scripts/level/a11y496/a11y496.gd")   # a11y496: wrapped cards read evenly (`--no-a11y496`)
 var banner_col := GOLD
 var banner_t := 0.0
 var sub_who := ""
@@ -679,7 +680,7 @@ func _draw_objective() -> void:
 	if U495.one_line(body, obj_text, 18, 540.0) and tw > 540.0: fs = 18; tw = body.get_string_size(obj_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	var two := tw > 540.0          # long objectives wrap onto a second line instead of being cut off
 	if two: fs = 18
-	var wrap := 540.0
+	var wrap := A496.even(body, obj_text, 540.0, 18) if two else 540.0   # a11y496
 	var w := clampf((wrap if two else tw) + 92.0, 260.0, 640.0)
 	var h := 82.0 if two else 54.0
 	var r := Rect2(30 + slide, 14, w, h)
@@ -1503,7 +1504,7 @@ func _draw_toast(card: Control) -> void:
 	HD.icon(card, d.icon, bc, 15, col)
 	HD.text(card, head, Vector2(66 + ox, U495.v(card.size.y * 0.5 + 8.0, 32) if d.sub == "" else 32.0), d.title, T264.toast_fs(head, d.title, card.size.x - 80.0), col.lightened(0.1), 0, 5)
 	if d.sub != "":
-		card.draw_multiline_string(body, Vector2(66 + ox, 42 + body.get_ascent(17)), d.sub, HORIZONTAL_ALIGNMENT_LEFT, card.size.x - 96, 17, -1, Color(0.9, 0.94, 1.0))
+		card.draw_multiline_string(body, Vector2(66 + ox, 42 + body.get_ascent(17)), d.sub, HORIZONTAL_ALIGNMENT_LEFT, A496.even(body, d.sub, card.size.x - 96, 17), 17, -1, Color(0.9, 0.94, 1.0))
 
 # ---------------------------------------------------------------- draw: owned-weapon strip
 ## Small emblems for every owned weapon above the weapon card, the current one raised and ringed.

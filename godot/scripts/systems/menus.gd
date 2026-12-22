@@ -1237,6 +1237,7 @@ func _draw_job_row(row: Control, j: Dictionary) -> void:
 	HD.text(row, body, Vector2(r.end.x - 20, r.position.y + (U495.v(68, 82) if j.best == "" else 82.0)), j.target, 13, Color(0.8, 0.88, 1.0), 2, 4)
 
 func _wrap(ci: CanvasItem, s: String, pos: Vector2, width: float, size: int) -> void:
+	width = preload("res://scripts/level/a11y496/a11y496.gd").tidy(body, s, width, size)   # a11y496
 	ci.draw_multiline_string_outline(body, pos, s, HORIZONTAL_ALIGNMENT_LEFT, width, size, 2, HD.capped_outline(size, 4), HD.INK)
 	ci.draw_multiline_string(body, pos, s, HORIZONTAL_ALIGNMENT_LEFT, width, size, 2, Color(0.9, 0.96, 1.0))
 
@@ -1909,9 +1910,10 @@ func _draw_info() -> void:
 	ci.draw_line(Vector2(x0, 66), Vector2(r.end.x - 26, 66), Color(CYAN, 0.35), 2.0)
 	var y := 98.0
 	if desc != "":
-		ci.draw_multiline_string_outline(body, Vector2(x0, y), desc, HORIZONTAL_ALIGNMENT_LEFT, w, 19, -1, 4, HD.INK)
-		ci.draw_multiline_string(body, Vector2(x0, y), desc, HORIZONTAL_ALIGNMENT_LEFT, w, 19, -1, Color(0.9, 0.96, 1.0))
-		var lines := body.get_multiline_string_size(desc, HORIZONTAL_ALIGNMENT_LEFT, w, 19).y
+		var dw: float = preload("res://scripts/level/a11y496/a11y496.gd").tidy(body, desc, w, 19)   # a11y496
+		ci.draw_multiline_string_outline(body, Vector2(x0, y), desc, HORIZONTAL_ALIGNMENT_LEFT, dw, 19, -1, 4, HD.INK)
+		ci.draw_multiline_string(body, Vector2(x0, y), desc, HORIZONTAL_ALIGNMENT_LEFT, dw, 19, -1, Color(0.9, 0.96, 1.0))
+		var lines := body.get_multiline_string_size(desc, HORIZONTAL_ALIGNMENT_LEFT, dw, 19).y
 		y += lines + 16
 	if cost != "":
 		var cc := { "LOW": Color(0.55, 1.0, 0.55), "MEDIUM": GOLD, "HIGH": Color(1.0, 0.5, 0.35), "VARIES": CYAN }.get(cost, CYAN) as Color
