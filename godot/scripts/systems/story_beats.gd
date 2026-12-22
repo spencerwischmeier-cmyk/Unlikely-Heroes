@@ -29,6 +29,7 @@ extends Node
 ## saves <dir>/<id>_<n>.png after a moment and quits (`--beat-tour-only=<id>`: one beat; `--beat-tour-map`: plans too).
 
 const P32 := preload("res://scripts/polish32.gd")
+const S495 := preload("res://scripts/level/story495/story495.gd")
 var beats: Array = []
 var busy := false          # a beat's talk is playing
 var _tick := 0.0
@@ -113,6 +114,7 @@ func _gate_open(b: Dictionary) -> bool:
 
 func _quiet(b: Dictionary = {}) -> bool:
 	if Game.input_locked or Snd.talking(): return false
+	if S495.beat_waits(b): return false   # story495: not on top of a clear, a fight or someone's line
 	if _sp_quiet and b.get("wait_setpiece", false):
 		var sp: Node = Game.main.get_node_or_null("Setpieces") if Game.main else null
 		if sp and sp.has_method("running") and sp.running(): return false
@@ -201,7 +203,7 @@ func talk(rows: Array, gap := 0.35, b: Dictionary = {}) -> void:
 	var queued := ""          # the id put at the front of the voice queue for the next row
 	for ri in rows.size():
 		var row = rows[ri]
-		if not b.is_empty() and not _gate_open(b): break
+		if not b.is_empty() and (not _gate_open(b) or S495.beat_broken(b)): break   # story495: a set piece began under it
 		if row is Callable:
 			var w = row.call()
 			if (w is float and w > 0.0) and not await preload("res://scripts/level/flake265/flake265.gd").wait(self, w): return
@@ -213,7 +215,7 @@ func talk(rows: Array, gap := 0.35, b: Dictionary = {}) -> void:
 			# voice waits for the PA's hold too, and longer
 			var guard := 0.0
 			var cap := 12.0 if voiced or not quiet_subs else 30.0
-			while Game.input_locked or (guard < cap and (Snd.talking() or (not voiced and quiet_subs and _voice_busy()))):
+			while Game.input_locked or (guard < cap and (Snd.talking() or (not voiced and quiet_subs and _voice_busy() and not S495.floor_held()))):
 				await get_tree().create_timer(0.2).timeout; guard += 0.2
 			if not b.is_empty() and not _gate_open(b): break
 		var len := 0.0
@@ -224,6 +226,7 @@ func talk(rows: Array, gap := 0.35, b: Dictionary = {}) -> void:
 			else:
 				started.erase(id)
 				len = Snd.voice(id)
+				S495.to_front(id)   # story495: the beat keeps its order over lines asked for meanwhile
 			queued = ""
 			var w := 0.0
 			while not started.has(id) and w < 30.0:
@@ -246,12 +249,13 @@ func talk(rows: Array, gap := 0.35, b: Dictionary = {}) -> void:
 					else: Snd.voice_queue.push_front(queued)
 		else:
 			len = 1.0 + text.length() * 0.055
-			if quiet_subs: Snd.hold_voice(len + gap - 0.1)   # (ends just before the next row looks)
+			if quiet_subs: Snd.hold_voice(S495.hold_for(len + gap - 0.1))   # (ends just before the next row looks)
 			Snd.line_started.emit(id if id != "" else "beat", who, text)
 			if row.size() > 3 and row[3] is Callable: row[3].call()
 		if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, len + gap): return
 	if queued != "" and not started.has(queued): Snd.voice_queue.erase(queued)   # the beat went stale meanwhile
 	if Snd.line_started.is_connected(on_line): Snd.line_started.disconnect(on_line)
+	S495.beat_over()
 
 ## the voice channel is busy: a line, or a hold's silence (a PA on the yard loudspeaker)
 func _voice_busy() -> bool:
