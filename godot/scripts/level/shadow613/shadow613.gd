@@ -56,19 +56,30 @@ func _take(g: MultiMeshInstance3D) -> void:
 	if src == null or src.multimesh == null or src.multimesh.mesh == null: return
 	var mm := src.multimesh; var m := mm.mesh as ArrayMesh
 	if m == null or mm.visible_instance_count >= 0 or mm.buffer.is_empty() or mm.instance_count < 4: return      # (headless keeps no buffer)
-	var tris := 0
-	for i in m.get_surface_count(): tris += maxi(m.surface_get_array_index_len(i), 0) / 3
+	var tris := _tris(m)
+	# draw506's shadow copy is joined in code and mostly has no far versions; the prop it was made from has them
+	var from := m; var gm := g.multimesh.mesh as ArrayMesh
+	if src != g and gm != null and gm != m and _tris(gm) == tris and _has_far(gm) and not _has_far(m): from = gm
 	if tris * mm.instance_count < MIN_TRIS or (src.global_transform * src.get_aabb()).size.length() * 0.5 < MIN_R: return
 	stats.tris += tris * mm.instance_count
 	_job = { g = g, src = src, mesh = m, buf = mm.buffer, parts = [] }
 	if _mesh.has(m.get_instance_id()): return
 	# a mesh whose surfaces are all plain shapes to a shadow is joined, points only; any other is used as it is
-	for i in m.get_surface_count():
-		var c := D506._cull(src.material_override if src.material_override else m.surface_get_material(i))
+	for i in from.get_surface_count():
+		var c := D506._cull(src.material_override if src.material_override else from.surface_get_material(i))
 		if c < 0: _job.parts.clear(); break
-		var a := m.surface_get_arrays(i)
-		_job.parts.append([c, a[Mesh.ARRAY_VERTEX], a[Mesh.ARRAY_INDEX], _far(m, i)])
+		var a := from.surface_get_arrays(i)
+		_job.parts.append([c, a[Mesh.ARRAY_VERTEX], a[Mesh.ARRAY_INDEX], _far(from, i)])
 	if not _job.parts.is_empty(): _task = WorkerThreadPool.add_task(_join.bind(_job), false, "shadow613")
+
+static func _tris(m: ArrayMesh) -> int:
+	var n := 0
+	for i in m.get_surface_count(): n += maxi(m.surface_get_array_index_len(i), 0) / 3
+	return n
+
+static func _has_far(m: ArrayMesh) -> bool:
+	for i in m.get_surface_count(): if not (RenderingServer.mesh_get_surface(m.get_rid(), i).get("lods", []) as Array).is_empty(): return true
+	return false
 
 ## the far versions a surface already has: [[edge length, indices], ...], finest first
 static func _far(m: ArrayMesh, i: int) -> Array:

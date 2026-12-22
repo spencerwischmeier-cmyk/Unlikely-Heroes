@@ -7,16 +7,24 @@ var cam: Camera3D
 static func arg() -> String:
 	for a in OS.get_cmdline_user_args(): if a.begins_with("--shadow613-shots="): return a.get_slice("=", 1)
 	return ""
+var who := "Shadow613"           # the piece to compare (o634_shots.gd reuses all this)
+var prefix := arg()
+func _views() -> Array: return preload("res://scripts/level/shadow498/shadow498_shots.gd").VIEWS + EXTRA
+func _new(r: Array) -> Array: return r[3].get_children()          # what casts instead of the batch
 func _ready() -> void: process_mode = Node.PROCESS_MODE_ALWAYS; _go.call_deferred()
 func _go() -> void:
 	var P := get_parent(); var png := OS.get_cmdline_user_args().has("--shadow613-png")
 	RenderingServer.render_loop_enabled = false
-	while P.get_node_or_null("Shadow613") == null or not P.get_node("Shadow613").done: await get_tree().process_frame
-	var N: Node = P.get_node("Shadow613"); var S: Node = P.get_node("Shadow498")
+	while P.get_node_or_null(who) == null or not P.get_node(who).done: await get_tree().process_frame
+	var N: Node = P.get_node(who)
 	await get_tree().create_timer(2.0).timeout
 	get_tree().paused = true
 	cam = Camera3D.new(); add_child(cam); cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; cam.fov = 60.0; cam.far = 600.0; Game.player.visible = false
-	var vp := get_viewport(); var views: Array = preload("res://scripts/level/shadow498/shadow498_shots.gd").VIEWS + EXTRA
+	var vp := get_viewport()
+	var px := 0.5                          # the PC's detail setting (pc126); `--shot-px=1` for another
+	for a in OS.get_cmdline_user_args(): if a.begins_with("--shot-px="): px = a.get_slice("=", 1).to_float()
+	vp.mesh_lod_threshold = px * DisplayServer.window_get_size().x / 1920.0      # far versions are picked by the picture's width: judge as at 1080p
+	var views: Array = _views()
 	for r in N.rows:                                   # and one close to the middle piece of each batch
 		var g: MultiMeshInstance3D = r[0]; var o: Vector3 = (g.global_transform * g.multimesh.get_instance_transform(g.multimesh.instance_count / 2)).origin
 		views.append(["at_" + String(g.name).right(14), o + Vector3(2.2, 1.9, 2.6), o + Vector3(0, 0.3, 0)])
@@ -26,7 +34,7 @@ func _go() -> void:
 	var ours := {}
 	for r in N.rows:
 		ours[r[1].get_instance_id()] = true
-		for c in r[3].get_children(): ours[c.get_instance_id()] = true
+		for c in _new(r): ours[c.get_instance_id()] = true
 	if not png: _count(N, all, views); return
 	print("[cost]\tview\ttris off\ttris before\ttris patches\tdraws off\tbefore\tpatches")
 	for v in views:
@@ -43,7 +51,7 @@ func _go() -> void:
 			for ty in [Viewport.RENDER_INFO_TYPE_VISIBLE, Viewport.RENDER_INFO_TYPE_SHADOW]:
 				t += vp.get_render_info(ty, Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME); d += vp.get_render_info(ty, Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME)
 			tr.append(t); dr.append(d)
-			if png: vp.get_texture().get_image().save_png("%s%s_%s.png" % [arg(), v[0], ["none", "before", "after"][k]])
+			if png: vp.get_texture().get_image().save_png("%s%s_%s.png" % [prefix, v[0], ["none", "before", "after"][k]])
 		print("[cost]\t%d ms\t%s\t%d\t%d\t%d\t%d\t%d\t%d" % ([Time.get_ticks_msec(), v[0]] + tr + dr))
 	get_tree().quit()
 
@@ -56,7 +64,7 @@ func _count(N: Node, all: Array, views: Array) -> void:
 	var set_: Array = []             # [instance, pieces to multiply by, row, patch?]
 	for i in N.rows.size():
 		var r: Array = N.rows[i]
-		for n in [r[1]] + r[3].get_children():
+		for n in [r[1]] + _new(r):
 			if n.name == &"Past": continue
 			var m: ArrayMesh = n.multimesh.mesh; var far := false
 			for q in m.get_surface_count(): far = far or not (RenderingServer.mesh_get_surface(m.get_rid(), q).get("lods", []) as Array).is_empty()
@@ -64,6 +72,7 @@ func _count(N: Node, all: Array, views: Array) -> void:
 			RenderingServer.instance_set_visible(n.get_instance(), false)
 			RenderingServer.instance_geometry_set_cast_shadows_setting(n.get_instance(), RenderingServer.SHADOW_CASTING_SETTING_SHADOWS_ONLY)
 	var closeups := OS.get_cmdline_user_args().has("--shadow613-close")
+	print("[lod] window %d wide, detail setting %.3f" % [DisplayServer.window_get_size().x, get_viewport().mesh_lod_threshold])
 	print("[cost]\tview\ttris before\tpatches\tdraws before\tpatches")
 	cam.make_current()
 	views = views.filter(func(v): return v[0] != "hedge" and (not String(v[0]).begins_with("at_") or closeups))
