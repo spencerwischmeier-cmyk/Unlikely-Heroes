@@ -37,6 +37,8 @@ class Foot:
 	var plant := Vector3.ZERO
 	var plant_q := Quaternion.IDENTITY
 	var down := false                  # held to the floor
+	var lifted := false                # has been off the floor since it last came down
+	var landed := false                # came down this tick (foley353 plays the footstep and clears it)
 	var step := -1.0                   # standing: 0..1 through a step
 	var from := Vector3.ZERO
 	var from_q := Quaternion.IDENTITY
@@ -256,12 +258,15 @@ func _stride(dt: float, speed: float, hv: Vector3, changed: bool, k_err: float) 
 		if changed:
 			f.err = f.shown - pos; f.err_q = (f.shown_q * q.inverse()).normalized(); f.down = false; f.step = -1.0
 		if stance:
-			if not f.down: f.down = true; f.plant = pos + f.err
+			if not f.down:
+				f.down = true; f.plant = pos + f.err
+				f.landed = f.lifted; f.lifted = false
 			f.err.x = f.plant.x - pos.x; f.err.z = f.plant.z - pos.z      # held to its spot
 			f.err.y *= exp(-45.0 * dt)
 		else:
 			f.down = false
 			f.err *= k_err
+			if pos.y + f.err.y > _ground(pos) + f.rest_y * sc + 0.07: f.lifted = true
 		f.err_q = Quaternion.IDENTITY.slerp(f.err_q, k_err)
 		f.shown = pos + f.err; f.shown_q = (f.err_q * q).normalized()
 		_solve(f, xf, rot, org, turn * knee)
@@ -270,6 +275,8 @@ func _stand(dt: float, changed: bool, clip_pos: Array[Vector3], clip_q: Array[Qu
 	var xf := skel.global_transform
 	var rot := xf.basis.orthonormalized().get_rotation_quaternion()
 	var sc: float = xf.basis.y.length() / maxf(p.body.scale.y, 0.5)
+	if changed and p.cur_anim == "m/stop":      # the skid is over: the foot he slid on comes down flat
+		(feet[0] if feet[0].shown.y < feet[1].shown.y else feet[1]).landed = true
 	for i in 2:
 		var f := feet[i]
 		var o := feet[1 - i]
