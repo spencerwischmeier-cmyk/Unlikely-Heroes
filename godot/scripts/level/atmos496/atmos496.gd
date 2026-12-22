@@ -18,6 +18,7 @@ extends Node
 ## fog / Vesk's rim untouched; signs untouched. PC only: phones build nothing.
 ## `--no-atmos496` = off; `--no-atmos496-<windows|fans|laundry|figures>`; `--atmos496-log` = census.
 const Device := preload("res://scripts/device.gd")
+const Fix499 := preload("res://scripts/level/fix499/fix499.gd")
 const Kit := preload("res://scripts/level/env361/env361_kit.gd")
 const W225 := preload("res://scripts/level/wind225/wind225.gd")
 const F := preload("res://scripts/level/flake265/flake265.gd")
@@ -133,6 +134,7 @@ static func _lit_mat() -> StandardMaterial3D:
 
 func _mmi(mm: MultiMesh, mat: Material, nm: String) -> MultiMeshInstance3D:
 	var mi := MultiMeshInstance3D.new(); mi.name = nm; mi.multimesh = mm; mi.material_override = mat
+	Fix499.drawn(mi)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_host.add_child(mi)
 	return mi

@@ -104,7 +104,9 @@ func _scan_sliced() -> bool:
 			if not users.has(sm): users[sm] = []
 			users[sm].append(g)
 	_skip_memo.clear()
+	if not await _yield(): return false      # load498: each search in a frame of its own
 	var lights := L.find_children("*", "Light3D", true, false)
+	if not await _yield(): return false
 	var labels := L.find_children("*", "Label3D", true, false)
 	if not await _yield(): return false
 	for m in users: users[m] = users[m].filter(func(g): return is_instance_valid(g))
