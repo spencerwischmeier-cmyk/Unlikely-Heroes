@@ -566,6 +566,7 @@ func _tips(dt: float) -> void:
 ## a story fight or set piece is on, or a side job is running (the Pop-Up Gallery is in the docks): no tip now
 func _busy() -> bool:
 	if Game.story and Game.story.get("active") == true: return true
+	if preload("res://scripts/level/jobs498/jobs498.gd").city(): return true
 	var jobs: Node = Game.main.get_node_or_null("SideJobs") if Game.main else null
 	var r = jobs.get("run") if jobs else null
 	return r is Dictionary and not r.is_empty()
@@ -584,7 +585,7 @@ func _tip_step(dt: float) -> void:
 	if not tp.said:
 		if d > 34.0 or tp.t > 25.0 or _bots_near(pp, 18.0) or _busy():
 			p.tipper = false; tipping = {}; tip_check = 6.0; return   # Vesk moved on: another time
-		if d < 2.6 and not (Snd.voice_player and Snd.voice_player.playing and not OS.get_cmdline_user_args().has("--no-dodger199-voice")):   # dodger199: not over a cast line
+		if d < 2.6 and preload("res://scripts/level/voice498/voice498.gd").citizen_ok() and not (Snd.voice_player and Snd.voice_player.playing and not OS.get_cmdline_user_args().has("--no-dodger199-voice")):   # dodger199: not over a cast line
 			tp.said = true; tp.t = 0.0
 			crowd._react(p, "wave", 4.0)
 			var len := _say(p, preload("res://scripts/level/roam496/roam496.gd").tip_line(AREAS[tp.area].who, tp.area), 1.0)   # roam496: a thank-you when the thing is already found

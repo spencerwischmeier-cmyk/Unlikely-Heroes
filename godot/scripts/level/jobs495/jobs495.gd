@@ -97,7 +97,7 @@ static func timer_col(run: Dictionary) -> Color:
 	return GOLD if tt <= _gold(run.id) else (Color.WHITE if tt <= _par(run) else RED)
 
 static func status(j: Node, old: String) -> String:
-	return old if inst == null else inst._status(j, old)
+	return old if inst == null else j.J497.line(j, j.run, inst._status(j, old))      # jobs497
 
 static func cam_toast(old: String, hit: Array, total: int) -> String:
 	if inst == null or hit.size() != total - 1: return old
@@ -121,6 +121,8 @@ func _status(j: Node, old: String) -> String:
 		if left <= 0.0: return "THE DRONE LANDED FIRST"
 		var gap := int(round(_lead(j, run)))
 		return "%s   LANDS IN %.1f S" % ["NECK AND NECK" if gap == 0 else ("YOU LEAD BY %d M" % gap if gap > 0 else "DRONE LEADS BY %d M" % -gap), left]
+	var gate: int = j.J496.missed(run)      # jobs496
+	if gate > 0: return "GATE %d MISSED! GO BACK FOR IT" % gate
 	if run.id == "stamps": return "STAMPS %d/%d   HORN 0:%02d   GOLD 0:%02d" % [int(run.get("lit", 0)), j.plates.size(), int(_par(run)), int(_gold("stamps"))]   # (the long form ran under the clock)
 	return old
 

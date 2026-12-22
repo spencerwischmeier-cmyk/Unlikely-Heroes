@@ -109,7 +109,7 @@ static func _fighting() -> bool:
 	return not String(st.zones[st.index].get("kind", "")) in ["activate", "reach"]
 
 static func _free(p: Vector3) -> bool:
-	if Game.input_locked or _fighting() or V176.fight_on() or S495._due_left > 0.0 or S495.zone_close(): return false
+	if Game.input_locked or preload("res://scripts/level/voice498/voice498.gd").hush() or _fighting() or V176.fight_on() or S495._due_left > 0.0 or S495.zone_close(): return false
 	if Snd.voice_player != null and Snd.voice_player.playing: return false     # (a PA's hold too)
 	if Game.hud and "sub_t" in Game.hud and float(Game.hud.sub_t) > 0.0: return false
 	var main: Node = Game.main
