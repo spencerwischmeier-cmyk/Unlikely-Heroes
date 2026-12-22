@@ -69,6 +69,7 @@ var glow_cyan := M.glow(Color(0.25, 0.94, 1.0), 4.0)
 var glow_warm := M.glow(Color(1.0, 0.63, 0.19), 3.0)
 
 func _ready() -> void:
+	preload("res://scripts/level/seam501/seam501.gd").warm()   # seam501: whole roller and work crew bodies before anyone spawns
 	_build()
 	_debug_start()
 
