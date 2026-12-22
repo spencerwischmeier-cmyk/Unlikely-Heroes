@@ -208,6 +208,9 @@ func _walk(dt: float, pl: Node3D, _cam: Camera3D, tg, bots: Array) -> void:
 	if _hop_t > 0.0: _stuck_t = 0.0; _last_p = pl.global_position; return     # (over a gap: _gap_hop has the jump button)
 	# blocked: hop; still stuck after 8 s: nudged along (logged)
 	var moved := Vector2(pl.global_position.x - _last_p.x, pl.global_position.z - _last_p.z).length()
+	if _trace and pl.global_position.y < 3.5 and goal.x < -8.0:
+		_trace_t -= dt
+		if _trace_t <= 0.0: _trace_t = 0.25; _ev("trace", "%s to %s stuck %.1f floor %s" % [pl.global_position.snapped(Vector3.ONE * 0.05), goal.snapped(Vector3.ONE * 0.1), _stuck_t, pl.get("grounded")])
 	if moved < 0.6 * dt * 4.0 and (flat > 1.5 or up):
 		_stuck_t += dt
 		_hold("jump", fmod(_stuck_t, 0.9) < 0.15)
@@ -224,6 +227,8 @@ func _walk(dt: float, pl: Node3D, _cam: Camera3D, tg, bots: Array) -> void:
 
 ## --o237-on: no floor just ahead = jump, jump again near the top and hold to glide, as anyone does at a gap they can see
 var _hop_t := 0.0
+var _trace := OS.get_cmdline_user_args().has("--o237-trace")     # rope606: his way up to Dodger, four times a second
+var _trace_t := 0.0
 var _hop_goal := Vector3.INF
 func _gap_hop(dt: float, pl: Node3D, goal: Vector3) -> Vector3:
 	var p := pl.global_position
