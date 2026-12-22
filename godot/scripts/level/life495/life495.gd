@@ -424,7 +424,7 @@ func _group(g: Dictionary, dt: float, vp: Vector3) -> bool:
 	# pulled apart (a sidestep out of Vesk's way, a shove): they break off with a wave rather than talk across a gap
 	for i in n:
 		for j in range(i + 1, n):
-			if Vector2(mem[i].pos.x - mem[j].pos.x, mem[i].pos.z - mem[j].pos.z).length() > 1.95:
+			if Vector2(mem[i].pos.x - mem[j].pos.x, mem[i].pos.z - mem[j].pos.z).length() > 1.8:
 				stats.apart += 1
 				_end(g, true); return true
 	# ---- turns
@@ -484,9 +484,12 @@ func _waves(g: Dictionary, dt: float) -> void:
 
 ## ease a person's facing toward dir (crowd's p.yaw, which life107 then shows eased)
 ## a new facing aim (the per-frame easing starts again if it moved)
+## (against the facing itself, not the last aim: a slow drift of the pair, or someone else turning them, eases back too)
 func _aim(m: Dictionary, y: float) -> void:
-	if absf(angle_difference(float(m.get("l495_to", 1e3)), y)) > 0.01: m.l495_ok = false
+	if absf(angle_difference(float(m.get("l495_to", 1e3)), y)) > 0.01 or absf(angle_difference(float(m.yaw), y)) > 0.05: m.l495_ok = false
 	m.l495_to = y
+	var ir = m.get("i223")          # idle223 eases a standing person to a look of its own (after us, priority 90): not while we aim
+	if ir is Dictionary: ir.on = false
 
 ## ease a person's facing to a yaw (see _turn)
 func _turn_y(p: Dictionary, want: float, dt: float, rate: float) -> void:

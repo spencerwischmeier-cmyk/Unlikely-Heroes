@@ -69,7 +69,7 @@ func _run() -> void:
 	# a blast by a group ends it
 	var g: Dictionary = {}
 	var wt := 0.0
-	while g.is_empty() and wt < 60.0:
+	while g.is_empty() and wt < 150.0:      # (a chat starts every 20-40 s here: a minute with none happens)
 		for og in l5.groups:
 			if og.phase == "chat" and og.mem.size() >= 2: g = og; break
 		if g.is_empty():
@@ -132,4 +132,12 @@ func _check(l5: Node) -> void:
 			var to: Vector3 = e[1].pos - e[0].pos
 			var off := absf(angle_difference(float((e[0].node as Node3D).rotation.y), atan2(to.x, to.z)))
 			face_n += 1
-			if off > deg_to_rad(40.0): face_bad += 1
+			if off > deg_to_rad(40.0):
+				face_bad += 1
+				var pe: Dictionary = e[0]
+				var kk := []
+				for k in pe.keys():
+					if String(k).begins_with("u371") or String(k) == "sl" or String(k).begins_with("l495_") or String(k).begins_with("d364") or String(k) == "react": kk.append("%s=%s" % [k, str(pe[k]) if not (pe[k] is Dictionary or pe[k] is Object) else "{}"])
+				if face_bad <= 16:
+					var po: Dictionary = e[1]
+					print("[life495-test] facing off %.0f deg: state %s anim %s yaw-off %.0f t %.1f phase-age %.1f vnear %s spk %d at %s other at %s (other yaw %.2f to %.2f state %s) mine same group %s other same %s keys %s" % [rad_to_deg(off), pe.state, pe.anim, rad_to_deg(absf(angle_difference(float(pe.yaw), atan2(to.x, to.z)))), float(pe.t), float(g.get("age", 0.0)), g.get("vnear"), int(g.spk), (pe.pos as Vector3).snapped(Vector3.ONE * 0.01), (po.pos as Vector3).snapped(Vector3.ONE * 0.01), float(po.yaw), float(po.get("l495_to", -9)), po.state, is_same(pe.get("l495"), g), is_same(po.get("l495"), g), kk])
