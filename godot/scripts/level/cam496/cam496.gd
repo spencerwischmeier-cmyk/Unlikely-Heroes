@@ -38,8 +38,17 @@ static var _yp := NAN
 static var _ls: Array = []
 static var _v_dbg := OS.get_cmdline_user_args().has("--cam495-trace")
 
+## on a rail (and for a moment after it) the view is turned by grind495 / rail498, which bring the boom in for what the rail passes:
+## the plan above took that turn for a wall about to hit and pulled the lens 1 m in one frame (plaza rail 4). There cam495's way stays.
+const RAIL_HOLD := 0.5       # s
+static var _rail := 0.0
+
 static func ahead(rig: Node3D, from: Vector3, dir: Vector3, want: float, dt: float) -> float:
-	if not ON or not C495.F_AHEAD: return C495.ahead(rig, from, dir, want, dt)
+	if ON:
+		var p = rig.get("target")
+		_rail = RAIL_HOLD if p != null and p.get("riding") == true else maxf(_rail - dt, 0.0)
+		if _rail > 0.0: _need = 0.0; _plan = false; _yp = NAN; _yr = 0.0
+	if not ON or not C495.F_AHEAD or _rail > 0.0: return C495.ahead(rig, from, dir, want, dt)
 	_need = 0.0
 	var pt: float = rig.pitch_node.rotation.x
 	if not is_nan(C495._pp) and dt > 0.0: C495._pr = lerpf(C495._pr, clampf((pt - C495._pp) / dt, -6.0, 6.0), 1.0 - exp(-12.0 * dt))
@@ -86,7 +95,7 @@ static func _at(rig: Node3D, t: Node3D, from: Vector3, axis: Vector3, dir: Vecto
 ## the boom's way in: Vector2(length, speed)
 static func come_in(rig: Node3D, want_len: float, w: float, dt: float) -> Vector2:
 	var len: float = rig._boom_len; var v: float = rig._boom_v
-	if not ON or not C495.F_AHEAD or C495._swinging(rig): return rig._spring(Vector2(len, v), want_len, C495.in_rate(w), dt)
+	if not ON or not C495.F_AHEAD or _rail > 0.0 or C495._swinging(rig): return rig._spring(Vector2(len, v), want_len, C495.in_rate(w), dt)
 	var by_plan := _need > 0.0 or (_plan and v < -1.5)
 	var sp: Vector2 = rig._spring(Vector2(len, v), want_len, w, dt) if not by_plan or want_len < len - 0.061 else Vector2(len, 0.0)
 	_plan = by_plan
