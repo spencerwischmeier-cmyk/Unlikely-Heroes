@@ -904,7 +904,7 @@ func _draw_boss() -> void:
 	var br := Rect2(98, 45, 552, 18)
 	ci.draw_colored_polygon(HD.rrect(br.grow(2.5), 9), Color(HD.INK, a))
 	ci.draw_colored_polygon(HD.rrect(br, 8), Color(0.12, 0.04, 0.06, a))
-	if boss_trail > f and fill_in >= 1.0:
+	if boss_trail > f and fill_in >= 1.0 and br.size.x * boss_trail > 0.5:     # boss518: under 0.01 px wide it is no polygon (an error as he dies)
 		ci.draw_colored_polygon(HD.rrect(Rect2(br.position, Vector2(br.size.x * boss_trail, br.size.y)), 8), Color(1, 0.92, 0.75, 0.85 * a))
 	if f > 0.005:
 		var fr := Rect2(br.position, Vector2(maxf(16.0, br.size.x * f), br.size.y))
