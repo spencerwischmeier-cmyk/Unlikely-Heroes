@@ -609,7 +609,7 @@ func _lift_towed() -> void:
 	run.phase = "towed"; run.tow_back = 4.5; run.barge_mode = "tow"; towed_count += 1
 	run.tow_from = (lift_m.body as Node3D).position
 	_say("sp_lift_fail", true)
-	_result("TOWED BACK", "Break all three clamps before the clock runs out.", RED)
+	_result("TOWED BACK", preload("res://scripts/level/text495/text495.gd").v("Smash all three clamps before the clock runs out.", "Break all three clamps before the clock runs out."), RED)
 	for b in run.bots: if is_instance_valid(b) and not b.dead: b.die(true)
 	Snd.at("os_winch", (lift_m.body as Node3D).global_position, 2)
 	_log("tow clock out: dragged back to Pier C")
@@ -837,7 +837,7 @@ func _card_info() -> Dictionary:
 					for c in run.clamps: if is_instance_valid(c) and not c.dead: left += 1
 					var tw: float = maxf(float(run.tow), 0.0)
 					return { title = "TOW LINE", icon = "bolt", col = RED if tw < 8.0 else GOLD,
-						line = "Smash the claws and the winch lock: %d LEFT" % left, bar = tw / run.tow_max,
+						line = preload("res://scripts/level/text495/text495.gd").v("Smash the clamps: %d left", "Smash the claws and the winch lock: %d LEFT") % left, bar = tw / run.tow_max,
 						bar_col = RED if tw < 8.0 else GOLD, big = "%d S" % ceili(tw) }
 				"towed": return { title = "TOW LINE", icon = "bolt", col = RED, line = "Dragged back to Pier C..." }
 			return {}
@@ -845,7 +845,7 @@ func _card_info() -> Dictionary:
 			if run.get("intro", 0.0) > 0.0: return {}
 			var stall: bool = run.stall
 			return { title = "HOLD THE GATE", icon = "hull", col = RED if stall else CYAN,
-				line = "BOT OVER THE LINE! Dodger can't cut." if stall else "Keep the bots east of the glowing line.",
+				line = "BOT OVER THE LINE! Dodger can't cut." if stall else preload("res://scripts/level/text495/text495.gd").v("Keep the bots behind the glowing line.", "Keep the bots east of the glowing line."),
 				bar = run.p, bar_col = RED if stall else CYAN, big = "%d%%" % int(run.p * 100.0) }
 	return {}
 

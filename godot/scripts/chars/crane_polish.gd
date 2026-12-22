@@ -188,7 +188,7 @@ func start_overtime() -> void:
 		if Snd.audio20: get_tree().create_timer(0.9, false).timeout.connect(func(): Game.say("bp_grudd_overtime", true))
 		else: Game.say("bp_grudd_overtime", true)
 	if Game.hud and Game.hud.has_method("show_banner"):
-		Game.hud.show_banner("OVERTIME!", "The deck goes live: dark plates or high ground!", DECK_COL)
+		Game.hud.show_banner("OVERTIME!", preload("res://scripts/level/text495/text495.gd").v("The deck's going live: stand on a dark plate or get up high!", "The deck goes live: dark plates or high ground!"), DECK_COL)
 	Game.combat_event.emit("boss_overtime", boss.position)
 	if Engine.has_meta("et_log"): print("[boss] overtime at hp %.0f" % boss.hp)
 

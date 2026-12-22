@@ -311,7 +311,7 @@ func _music_for() -> String:
 	if _shop_open() and Snd.has_music("shop"): return "shop"
 	if chief_fight and chief_music and Snd.has_music("boss_chief"): return "boss_chief"
 	var a := area if AREAS.has(area) else "plaza"
-	if combat: return AREAS[a].combat
+	if combat: return preload("res://scripts/level/music495/music495.gd").theme(a, AREAS[a].combat)   # music495: not the last fight's theme again
 	if (calm or calm_areas.has(a)) and Snd.has_music("area_%s_calm" % a): return "area_%s_calm" % a
 	return "area_" + a
 
