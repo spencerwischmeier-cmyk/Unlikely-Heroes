@@ -79,6 +79,7 @@ static func kit(path: String) -> Dictionary:
 			var st: SurfaceTool = by_mat[m]
 			st.commit(am)
 			am.surface_set_material(am.get_surface_count() - 1, _mat(m))
+		am = preload("res://scripts/level/lamp601/lamp601.gd").shape(full, am)   # lamp601: the viaduct's twin lamps, the floodlight masts (PC)
 		preload("res://scripts/level/front502/front503.gd").kit(full, am, order.map(func(m): return m.resource_name))   # rooms behind the windows (PC)
 		preload("res://scripts/level/barge548/barge548.gd").kit(full, am, order.map(func(m): return m.resource_name))   # the balloon barge's plated hull (PC)
 		preload("res://scripts/level/pad549/pad549.gd").kit(full, am, order.map(func(m): return m.resource_name))   # the landing pads' hoppers, right way up (PC)
