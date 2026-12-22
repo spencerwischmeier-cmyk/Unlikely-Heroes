@@ -18,4 +18,5 @@ func _init() -> void:
 		ok = ok and F.made.has(am.get_instance_id()) == expect and am.surface_get_material(1) == late and am.surface_get_name(0) == "s0" and am.get_aabb().is_equal_approx(box)
 		ok = ok and am.get_surface_count() == (3 if r == 32 else 2) and am.surface_get_arrays(0)[Mesh.ARRAY_INDEX].size() == src[0][Mesh.ARRAY_INDEX].size() and am.surface_get_arrays(1)[Mesh.ARRAY_VERTEX] == src[1][Mesh.ARRAY_VERTEX]
 		n += 1; if not ok: bad += 1; print("[lod511] FAIL %d" % r)
+	load("res://scripts/level/g630/g630.gd").clear()      # far() hands its meshes on to g630
 	print("[lod511] %s" % ("ALL PASS" if bad == 0 else "%d of %d FAILED" % [bad, n])); quit(bad)
