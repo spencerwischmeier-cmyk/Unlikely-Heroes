@@ -62,7 +62,7 @@ func _is_chain_hook(n: Node) -> bool:
 # ------------------------------------------------------------------ K: spikes
 const A498 := preload("res://scripts/level/arena498/arena498.gd")
 func _spikes() -> void:
-	var keels: bool = preload("res://scripts/device.gd").tier() == "pc" and not OS.get_cmdline_user_args().has("--no-under500") and not OS.get_cmdline_user_args().has("--no-under500-keels")
+	var keels: bool = preload("res://scripts/device.gd").tier() == "pc" and not OS.get_cmdline_user_args().has("--no-under500") and OS.get_cmdline_user_args().has("--under500-keels")  # held for Spencer's look: off unless --under500-keels
 	var walks := _walkways()
 	var rng := RandomNumberGenerator.new(); rng.seed = 190190
 	var B: Node = L.get_node_or_null("Below84")
