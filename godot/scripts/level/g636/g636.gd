@@ -18,7 +18,7 @@ static func _h(a: float, b: float) -> float: return fposmod(sin(a * 127.1 + b * 
 
 static func mat() -> ShaderMaterial:
 	if not _made.has("mat"):
-		var m := ShaderMaterial.new(); m.shader = load("res://shaders/g636_leaf.gdshader"); _made.mat = m
+		var m := ShaderMaterial.new(); m.shader = preload("res://scripts/level/i659/i659.gd").garden(load("res://shaders/g636_leaf.gdshader")); _made.mat = m
 	return _made.mat
 
 ## Many small leaves in one mesh, with lighter versions for further off
@@ -140,7 +140,7 @@ static func _mm(mesh: Mesh, n: int) -> MultiMesh:
 	return mm
 
 static func _put(root: Node3D, mm: MultiMesh, name: String) -> MultiMeshInstance3D:
-	var mi := MultiMeshInstance3D.new(); mi.name = name; mi.multimesh = mm; mi.material_override = mat()
+	var mi := MultiMeshInstance3D.new(); mi.name = name; mi.multimesh = mm; mi.material_override = preload("res://scripts/level/i659/i659.gd").stiff(mat()) if name == "G636_leaf_hedge" else mat()
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(mi)
 	return mi

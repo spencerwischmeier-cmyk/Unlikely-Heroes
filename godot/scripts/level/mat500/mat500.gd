@@ -226,6 +226,12 @@ static func ball(mesh: Mesh, sphere: Mesh, m: Material, mats: Dictionary, size: 
 static func shrub(v: int, main: Material, side: Material, xf: Array) -> ArrayMesh:
 	var key := "shrub%d" % (v % 3)
 	if _made.has(key): return _made[key]
+	if L603.ON and L603.L611.ON:      # leaf611: with the balls' far versions
+		var j := ArrayMesh.new(); var parts := []
+		for i in xf.size(): parts.append([puff(i == 0), xf[i]])
+		L603.L611.join(j, parts.slice(0, 2), leafy(main, "shrub_%d" % main.get_instance_id()))
+		if parts.size() > 2: L603.L611.join(j, parts.slice(2), leafy(side, "shrub_%d" % side.get_instance_id()))
+		_made[key] = j; return j
 	var a := SurfaceTool.new(); var b := SurfaceTool.new()
 	for i in xf.size(): (a if i < 2 else b).append_from(puff(i == 0), 0, xf[i])
 	a.set_material(leafy(main, "shrub_%d" % main.get_instance_id()))
