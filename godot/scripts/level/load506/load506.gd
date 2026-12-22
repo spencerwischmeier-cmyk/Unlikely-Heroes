@@ -18,6 +18,7 @@ const FEW := 8     # threads
 static var _list: PackedStringArray = []
 static var _kept: Array = []       # what the runner loaded, held until the title like load246's own requests
 static var _tasks: PackedInt64Array = []
+static var _stop := false          # the title is up: finish the model in hand and end
 
 ## load246.start: true = not for load246, the runner loads this one
 static func takes(p: String) -> bool:
@@ -35,13 +36,21 @@ static func threads() -> int:
 	return n if n > 0 else OS.get_processor_count()
 
 static func _run() -> void:
-	for p in _list: _kept.append(load(p))     # (one the build is loading already: waits for it, and the other way round)
+	for p in _list:
+		if _stop: return
+		_kept.append(load(p))     # (one the build is loading already: waits for it, and the other way round)
 
-## load246.at_title: the build holds what it uses by now
+## load246.at_title: the build holds what it uses by now. Never waits for a runner that is still loading: a load can need the
+## main thread, and the two would wait for each other for good. It tells it to stop and looks again next frame.
 static func release() -> void:
 	if _tasks.is_empty(): return
+	_stop = true
+	if not WorkerThreadPool.is_task_completed(_tasks[0]):
+		(Engine.get_main_loop() as SceneTree).process_frame.connect(release, CONNECT_ONE_SHOT)
+		return
 	for t in _tasks: WorkerThreadPool.wait_for_task_completion(t)
 	if preload("res://scripts/level/load246/load246.gd").LOG: print("[load506] %d models loaded by the runner" % _kept.size())
 	_tasks.clear()
 	_kept.clear()
 	_list.clear()
+	_stop = false
