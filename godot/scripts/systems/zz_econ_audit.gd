@@ -2,6 +2,7 @@ extends Node
 ## Sprocket economy audit (headless, `--econ-audit`): tallies every sprocket source on the level against the
 ## story order and prints when each Gizmart item becomes affordable, then quits. Nothing changes in the game.
 ## Use: godot --headless --path . -- --no-title --no-cutscenes --no-capture --save=<name> --econ-audit [--set-difficulty=relaxed|normal|spicy]
+## (not with --no-bots: that turns the story off, and its zones are what the audit counts by)
 ## What it counts (one sprocket pickup = 10 sprockets):
 ##   fights     every bot in a story zone's waves / guards / squads / steps (the final zone list in Game.story,
 ##              after the area files rewrote it), at the per-kind pickups in KIND_NUTS (mirrors the enemy scripts)
@@ -66,6 +67,7 @@ func _run() -> void:
 	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 4.0): return   # the level, crates and area files are built by then
 	if Game.story == null: print("[econ] FAIL: no story"); get_tree().quit(1); return
 	zones = Game.story.get("zones")
+	if zones.is_empty(): print("[econ] FAIL: the story has no zones (--no-bots turns it off): run the audit without --no-bots"); get_tree().quit(1); return
 	for i in zones.size(): rows[i] = { fights = 0.0, skirmish = 0.0, setpiece = 0.0, tips = 0.0, crates = 0.0, loose = 0.0, caches = 0.0, finds = 0.0, jobs = 0.0 }
 	_fights(); _skirmish(); _setpieces(); _tips(); _scan(Game.main); _finds(); _jobs()
 	_report()
