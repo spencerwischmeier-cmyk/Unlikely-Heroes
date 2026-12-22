@@ -100,6 +100,7 @@ static func kit(path: String) -> Dictionary:
 	out.mesh = preload("res://scripts/level/span571/span571.gd").dress(full, out.mesh)   # span571: bridge railings, posts, lamps (PC)
 	out.mesh = preload("res://scripts/level/cart578/cart578.gd").dress(full, out.mesh)   # cart578: the market's loose things (PC)
 	out.mesh = preload("res://scripts/level/cabin583/cabin583.gd").dress(full, out.mesh)   # cabin583: cabins and hand props (PC)
+	if out.mesh != null and not preload("res://scripts/level/lod511/lod511.gd").pending.any(func(j: Dictionary) -> bool: return j.mesh == out.mesh): preload("res://scripts/level/g630/g630.gd").offer(out.mesh)   # g630: thin rods stay a pixel wide (lod511 hands over its own)
 	_kits[path] = out
 	return out
 
