@@ -111,6 +111,9 @@ func _shot1(name_: String, from: Vector3, dir_: Vector3, tilt: float, fov := 70.
 				pe.emitting, pe.lifetime, pe.amount, pe.scale_amount_min, pe.scale_amount_max, pe.speed_scale, (pe.mesh as QuadMesh).size])
 	var a: Image = await _grab()
 	a.save_png("%s/%s.png" % [dir, name_])
+	if OS.get_cmdline_user_args().has("--atmos495-draws"):   # (atmos508) what the frame drew: a layer must add no draws
+		print("[atmos495draws] %s draws %d objects %d prims %d" % [name_, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
 	if not await _wait(4.0): return false
 	var b: Image = await _grab()
 	var m := _motion(a, b)

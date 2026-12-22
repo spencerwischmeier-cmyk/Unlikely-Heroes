@@ -10,6 +10,7 @@ extends RefCounted
 ##   - the lower shafts fade into the cloud haze
 ## Phones get windows, bands and lights but no billboards.
 ##   --no-skyline-look   the old flat white towers
+## atmos508 sets `per_tower` and each tower's custom data to put some of its windows out (off by default: as before).
 
 const Device := preload("res://scripts/device.gd")
 
@@ -21,6 +22,7 @@ uniform int kind = 0;               // 0 shafts and setbacks, 1 spires
 uniform float dusk : hint_range(0.0, 1.0) = 0.35;
 uniform bool billboards = true;
 uniform vec4 haze : source_color = vec4(0.86, 0.9, 0.96, 1.0);
+uniform bool per_tower = false;    // atmos508: INSTANCE_CUSTOM.r is this tower's share of windows out (a power cut)
 
 const vec3 PAL[5] = { vec3(0.18, 0.62, 0.61), vec3(0.95, 0.70, 0.24), vec3(0.72, 0.27, 0.18), vec3(0.14, 0.25, 0.37), vec3(0.49, 0.31, 0.56) };
 
@@ -28,6 +30,7 @@ varying vec3 lp;
 varying vec3 wp;
 varying vec4 inst;   // radius, height, seed, top of this piece (world y)
 varying vec2 ctr;
+varying flat float out508;
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 
@@ -38,6 +41,7 @@ void vertex() {
 	float h = length(MODEL_MATRIX[1].xyz);
 	inst = vec4(length(MODEL_MATRIX[0].xyz), h, fract(sin(dot(floor(c.xz), vec2(12.9898, 78.233))) * 43758.5453), c.y + h * 0.5);
 	ctr = c.xz;
+	out508 = per_tower ? INSTANCE_CUSTOM.r : 0.0;
 }
 
 void fragment() {
@@ -66,6 +70,7 @@ void fragment() {
 		alb = mix(alb, glass, win);
 		vec3 warm = mix(vec3(1.0, 0.86, 0.62), vec3(1.0, 0.62, 0.32), dusk);
 		em = warm * (win * lit * (1.3 + 2.2 * dusk) * (0.7 + 0.6 * hash(vec2(fl, cl + 3.0))));
+		em *= 1.0 - step(0.0001, out508) * step(hash(vec2(cl + 11.0, fl * 1.37) + seed * 5.0), out508);   // atmos508
 		rough = mix(0.6, 0.12, win);
 		// aircraft lights round the roof cap of the tall towers
 		if (inst.w > 40.0 && below_top < 0.9) {
