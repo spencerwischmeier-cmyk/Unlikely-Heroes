@@ -15,6 +15,7 @@ const Device := preload("res://scripts/device.gd")
 const M := preload("res://scripts/mats.gd")
 const SEA := preload("res://shaders/below84_sea.gdshader")
 const ROCK := preload("res://shaders/below84_rock.gdshader")
+const A496 := preload("res://scripts/level/arena496/arena496.gd")      # arena496: the undersides hang under the islands' final places
 const SEA_Y := -135.0
 
 var L
@@ -77,7 +78,7 @@ static func _cone(top_r: float, bot_r: float, sides: int) -> CylinderMesh:
 func _covered(p: Vector3, self_name: String) -> bool:
 	for n in L.islands:
 		if n == self_name: continue
-		var r: Rect2 = L.islands[n]
+		var r: Rect2 = A496.under(L, n)
 		if r.grow(0.6).has_point(Vector2(p.x, p.z)) and float(L.heights[n]) - float(L.thicks.get(n, 1.2)) - 0.1 <= p.y + 0.4:
 			return true
 	return false
@@ -88,7 +89,7 @@ func _under() -> void:
 	var step := 5.5 if ph else 2.6
 	var spikes := []; var roots := []; var pipes := []; var lamps := []
 	for n in L.islands:
-		var r: Rect2 = L.islands[n]
+		var r: Rect2 = A496.under(L, n)
 		if r.size.x * r.size.y < 20.0: continue
 		var y: float = L.heights[n]
 		if OS.get_cmdline_user_args().has("--below84-dump"): print("[b84island] ", n, " ", r, " y=", y, " th=", L.thicks.get(n, 1.2))
