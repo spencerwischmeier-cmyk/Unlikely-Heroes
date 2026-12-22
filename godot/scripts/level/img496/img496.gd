@@ -165,6 +165,7 @@ func plain(s: StandardMaterial3D, line: ShaderMaterial) -> ShaderMaterial:
 	if s.cull_mode == BaseMaterial3D.CULL_DISABLED: d.append("TWO")
 	if s.detail_enabled: d.append("DET")
 	if line: d.append("THIN")
+	if s.clearcoat_enabled: d.append("COAT")
 	var m := ShaderMaterial.new(); m.shader = _shader(" ".join(d)); m.render_priority = s.render_priority
 	for u: String in ["d_shade", "d_bump", "d_gloss", "d_sharp"]: m.set_shader_parameter(u, 0.0)
 	m.set_shader_parameter("albedo", s.albedo_color); m.set_shader_parameter("vcol_srgb", 1.0 if s.vertex_color_is_srgb else 0.0)
@@ -177,6 +178,7 @@ func plain(s: StandardMaterial3D, line: ShaderMaterial) -> ShaderMaterial:
 		m.set_shader_parameter("tex_d", s.detail_albedo)
 		if s.detail_normal: m.set_shader_parameter("tex_n", s.detail_normal)
 	m.set_shader_parameter("uv_scale", s.uv1_scale); m.set_shader_parameter("uv_off", s.uv1_offset); m.set_shader_parameter("tri_sharp", s.uv1_triplanar_sharpness)
+	if s.clearcoat_enabled: m.set_shader_parameter("coat", Vector2(s.clearcoat, s.clearcoat_roughness))
 	if fade: m.set_shader_parameter("p222_fade", Vector2(s.distance_fade_max_distance, s.distance_fade_min_distance))
 	if line: for u: String in ["size", "mid"]: m.set_shader_parameter(u, line.get_shader_parameter(u))
 	return m

@@ -3,6 +3,8 @@ extends RefCounted
 ## bird that flapped stiffly at one beat without a stop. Same flocks, paths, sizes, counts and colour; now a rounded body with
 ## head and tail fan, wings with a shoulder and a wrist (the outer half follows the inner one), and each bird glides for a
 ## while between bursts of beats. Far birds never get thinner than about a pixel, so they stop blinking.
+## g631: a wing seen edge-on had no thickness at all, so past 80 m or so a flock faded to a few specks. Its front and back edge now
+## stay most of a pixel apart on screen (`--no-g631`).
 ## About 90 triangles a bird, one draw a flock as before, all motion in the shader. `--no-flock588` = the triangles.
 
 const Device := preload("res://scripts/device.gd")
@@ -12,6 +14,7 @@ shader_type spatial;
 render_mode cull_disabled;
 uniform vec3 col : source_color = vec3(0.16, 0.15, 0.17);
 varying float shade;
+uniform float g631 = 1.0;
 
 void vertex() {
 	// UV.x: how far out on the wing (0 body, 0.45 wrist, 1 tip); UV.y: 1 on a wing
@@ -35,6 +38,12 @@ void vertex() {
 	float d = length((MODELVIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz);
 	float px = 2.0 * d / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
 	VERTEX.yz *= vec2(1.0, clamp(px * 1.3 / 0.2, 1.0, 1.7));
+	// g631. UV2.y: half the chord here, + on the front edge, - on the back edge; high: how much of the chord shows on screen, upwards
+	vec3 to = normalize((MODELVIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz);
+	vec3 along = (MODELVIEW_MATRIX * vec4(0.0, 0.0, 1.0, 0.0)).xyz;
+	float size = length(along);
+	float high = (along - to * dot(along, to)).y;
+	VERTEX.y += g631 * sign(UV2.y) * (high < 0.0 ? -1.0 : 1.0) * max(px * 0.35 - abs(UV2.y * high), 0.0) / size;
 	VERTEX.y -= sin(beat) * 0.05 * amp;                                         // the body rides against the beat
 	VERTEX.y += sin(TIME * 0.7 + ph) * 0.6;
 	shade = UV2.x;
@@ -52,10 +61,11 @@ static func on() -> bool:
 static func material() -> ShaderMaterial:
 	var sh := Shader.new(); sh.code = CODE
 	var m := ShaderMaterial.new(); m.shader = sh
+	m.set_shader_parameter("g631", 0.0 if OS.get_cmdline_user_args().has("--no-g631") else 1.0)
 	return m
 
-static func _v(st: SurfaceTool, p: Vector3, n: Vector3, uv: Vector2, shade: float) -> void:
-	st.set_normal(n); st.set_uv(uv); st.set_uv2(Vector2(shade, 0)); st.add_vertex(p)
+static func _v(st: SurfaceTool, p: Vector3, n: Vector3, uv: Vector2, shade: float, edge := 0.0) -> void:
+	st.set_normal(n); st.set_uv(uv); st.set_uv2(Vector2(shade, edge)); st.add_vertex(p)
 
 ## Nose along +z like the old one, 1.5 m from tip to tip.
 static func mesh() -> ArrayMesh:
@@ -82,5 +92,5 @@ static func mesh() -> ArrayMesh:
 			var sa := lerpf(1.1, 0.75, a[0]); var sb := lerpf(1.1, 0.75, b[0])
 			var p := [[a[0], a[1], sa], [b[0], b[1], sb], [b[0], b[2], sb], [a[0], a[2], sa]]
 			for t in ([0, 2, 1, 0, 3, 2] if s > 0.0 else [0, 1, 2, 0, 2, 3]):      # both wings face up
-				_v(st, Vector3(s * (0.04 + p[t][0] * 0.75), 0.02, p[t][1]), Vector3.UP, Vector2(p[t][0], 1.0), p[t][2])
+				_v(st, Vector3(s * (0.04 + p[t][0] * 0.75), 0.02, p[t][1]), Vector3.UP, Vector2(p[t][0], 1.0), p[t][2], ((a[1] - a[2]) if t == 0 or t == 3 else (b[1] - b[2])) * (0.5 if t < 2 else -0.5))
 	return st.commit()
