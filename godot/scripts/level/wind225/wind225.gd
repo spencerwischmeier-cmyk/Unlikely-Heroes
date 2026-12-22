@@ -147,6 +147,16 @@ func _physics_process(_dt: float) -> void:
 
 func _patch_all() -> void:
 	if L == null: return
+	if preload("res://scripts/level/first506/first506.gd").ON:      # first506: found and patched a few ms a frame
+		var mats: Variant = await preload("res://scripts/level/first506/first506.gd").sway_mats(self, L)
+		if mats == null: return
+		var t0 := Time.get_ticks_usec()
+		for m in mats:
+			if preload("res://scripts/level/first506/first506.gd").S504.due(t0):
+				if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+				t0 = Time.get_ticks_usec()
+			_try(m)
+		return
 	for gi in L.find_children("*", "GeometryInstance3D", true, false):
 		if (preload("res://scripts/level/hitch241/hitch241.gd").busy()) and not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return   # hitch241: spread over frames
 		if not is_instance_valid(gi): continue

@@ -181,13 +181,18 @@ func _pigeon_wings(b: Dictionary) -> void:
 	b.d.wl = ws[0]; b.d.wr = ws[1]
 
 ## new gulls where the level had none (docks, mast, yard): the life48 bird, gull-coloured and a size up
+var _adding := false
 func _add_new() -> void:
 	var s := SphereMesh.new(); s.radius = 0.5; s.height = 1.0; s.radial_segments = 8; s.rings = 4
 	var wm := BoxMesh.new(); wm.size = Vector3(0.34, 0.02, 0.2)
 	var white := StandardMaterial3D.new(); white.albedo_color = Color(0.93, 0.93, 0.9); white.roughness = 0.9
 	var grey := StandardMaterial3D.new(); grey.albedo_color = Color(0.55, 0.6, 0.66); grey.roughness = 0.9
 	var beak := StandardMaterial3D.new(); beak.albedo_color = Color(0.95, 0.6, 0.2); beak.roughness = 0.8
+	var t0 := Time.get_ticks_usec()
 	for e in SPOTS.NEW:
+		if _adding and Time.get_ticks_usec() - t0 > 2000:
+			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+			t0 = Time.get_ticks_usec()
 		var p: Vector3 = e[0]
 		var n := Node3D.new(); n.name = "Gull377"; add_child(n)
 		n.global_position = p; n.rotation.y = float(e[1])
@@ -208,6 +213,7 @@ func _add_new() -> void:
 		stats.added += 1
 	for e in SPOTS.SPARE:
 		spots.append({ p = e as Vector3, area = _area(e as Vector3), by = null, home = false })
+	_built = true
 
 func _area(p: Vector3) -> String:
 	var lib = Game.main.get_node_or_null("Liberation") if Game.main else null
@@ -222,6 +228,9 @@ func _process(dt: float) -> void:
 	t += dt
 	if not _built:
 		if t < 3.0: return
+		if preload("res://scripts/level/first506/first506.gd").ON:      # first506: a few gulls a frame; nothing else here starts until they are in
+			if not _adding: _adding = true; _add_new()
+			return
 		_built = true; _add_new()
 	_adopt_t -= dt
 	if _adopt_t <= 0.0 and t < 150.0: _adopt_t = 3.0; _adopt()

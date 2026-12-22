@@ -66,7 +66,7 @@ func _containers(late := false) -> void:
 	if _cmap.is_empty(): return
 	var n0 := swapped
 	var all: Array
-	if late and S504.ON:       # spike504: find the skins over a few frames, swap them all in one
+	if S504.ON and (late or preload("res://scripts/level/first506/first506.gd").ON):       # spike504: find the skins over a few frames, swap them all in one
 		all = await _hits()
 		if not is_inside_tree(): return
 	else: all = get_parent().find_children("*", "GeometryInstance3D", true, false)
