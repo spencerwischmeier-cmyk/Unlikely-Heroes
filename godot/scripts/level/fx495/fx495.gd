@@ -60,6 +60,7 @@ static func style(p: CPUParticles3D, mesh: Mesh, mat: Material) -> void:
 		PUFF, FIRE:
 			p.material_override = _look(mat, st)
 			p.angle_min = 0.0; p.angle_max = 360.0
+			preload("res://scripts/level/puff510/puff510.gd").burst(p, st == FIRE)     # puff510: one of four shaded billows
 			p.sorting_offset = SHOW if st == FIRE else 0.0
 		SHARD:
 			p.mesh = _shard_mesh()
@@ -92,6 +93,7 @@ static func _reset(p: CPUParticles3D) -> void:
 	p.remove_meta(&"fx495")
 	p.particle_flag_align_y = false
 	p.angle_min = 0.0; p.angle_max = 0.0
+	preload("res://scripts/level/puff510/puff510.gd").reset(p)     # puff510
 	p.sorting_offset = 0.0
 	p.color_ramp = null
 
@@ -107,6 +109,7 @@ static func _look(mat: Material, st: int) -> Material:
 		m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	else:
 		m.albedo_texture = load(PUFF_TEX)
+		preload("res://scripts/level/puff510/puff510.gd").look(m)     # puff510
 	_looks[key] = m
 	FX._bills["fx495|" + key] = m   # (vfx255 looks there for its soft fades)
 	return m
