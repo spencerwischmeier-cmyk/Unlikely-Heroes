@@ -636,7 +636,7 @@ func _build_mast() -> void:
 		Kit.place(dish_pivot, "dish_small", Vector3(0, -1.7, 0), 0.0, 3.0, false)
 	dish_glow = M.glow(Color(1, 0.45, 0.1), 6.0)
 	var e := SphereMesh.new(); e.radius = 0.32; e.height = 0.64
-	mesh_at(e, dish_glow, Vector3(0, 0, 1.05), dish_pivot)
+	preload("res://scripts/level/ball542/ball542.gd").dish_eye(mesh_at(e, dish_glow, Vector3(0, 0, 1.05), dish_pivot))
 	dish_light = OmniLight3D.new(); dish_light.light_color = Color(1, 0.5, 0.15); dish_light.light_energy = 6.0; dish_light.omni_range = 12
 	dish_light.position = Vector3(0, 0, 1.6); dish_pivot.add_child(dish_light)
 	dish_pivot.rotation = Vector3(0.5, 2.2, 0)
