@@ -34,6 +34,7 @@ signal weapon_level_up(id: String, level: int)
 const W455 := preload("res://scripts/level/wrench455/wrench455.gd")
 const C24 := preload("res://scripts/combat24.gd")
 const A35 := preload("res://scripts/audio35.gd")   # audio35 (`--no-audio35`)
+const I674 := preload("res://scripts/level/i674/i674.gd")   # i674: words and numbers never fill the middle (`--no-i674`)
 const W25 := preload("res://scripts/weapons25.gd")
 const G38Curve := preload("res://scripts/level/difficulty_curve.gd")   # gentle38: per-level / per-zone curve (`--no-gentle38`)
 const M330 := preload("res://scripts/level/melee330/melee330.gd")   # melee330: the wrench hits what it passes (`--no-melee330`)
@@ -1155,6 +1156,7 @@ func float_text(pos: Vector3, text: String, color: Color, size := 44) -> void:
 	l.text = text; l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; l.no_depth_test = true
 	l.font_size = size; l.outline_size = 12; l.modulate = color; l.pixel_size = 0.006
 	add_child(l); l.global_position = pos
+	I674.popped(l, true)
 	var tw := create_tween().set_parallel().set_ignore_time_scale(true)
 	tw.tween_property(l, "global_position", pos + Vector3(0, 0.8, 0), 0.8).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 	tw.tween_property(l, "modulate:a", 0.0, 0.6).set_delay(0.35)
@@ -1171,6 +1173,7 @@ func damage_number(pos: Vector3, amount: float, kill: bool, hot := false) -> voi
 	l.modulate = Color(1, 0.85, 0.3) if kill else (Color(1.0, 0.62, 0.22) if hot else Color(1, 1, 1))
 	l.pixel_size = 0.006
 	add_child(l); l.global_position = pos + Vector3(randf_range(-0.3, 0.3), 0.4, randf_range(-0.3, 0.3))
+	I674.popped(l, false)
 	var tw := create_tween().set_parallel()
 	tw.tween_property(l, "global_position", l.global_position + Vector3(0, 1.2, 0), 0.7).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 	tw.tween_property(l, "modulate:a", 0.0, 0.7).set_delay(0.25)
