@@ -880,10 +880,11 @@ static func _merge_static() -> void:
 		var gk: Variant = C325.merge_key(mi, m)   # cam325: each shop's awning cloth merges on its own (a camera unit)
 		if not groups.has(gk):
 			var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
-			groups[gk] = [st, false, m]
+			groups[gk] = [st, false, m, []]
 		groups[gk][0].append_from(mi.mesh, 0, root_inv * mi.global_transform)
 		if mi.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF: groups[gk][1] = true
 		mi.mesh = null
+		groups[gk][3].append(mi)
 	for gk in groups:
 		var m: Material = groups[gk][2]
 		var out := MeshInstance3D.new(); out.name = "PlazaMerged"
@@ -891,4 +892,5 @@ static func _merge_static() -> void:
 		C325.merged(out, gk)
 		out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if groups[gk][1] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		L.add_child(out)
+		for mi: MeshInstance3D in groups[gk][3]: mi.set_meta(&"drawn_in", out.get_instance_id())     # i695: its collider still tells what is drawn
 	_made = []

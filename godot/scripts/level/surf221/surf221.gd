@@ -21,6 +21,7 @@ const GP := preload("res://scripts/level/ground/ground.gd")
 const GROUND_COPIES := ["deck_fill", "arenafloor_ground"]
 
 const A671 := preload("res://scripts/level/a671/a671.gd")
+const I695 := preload("res://scripts/level/i695/i695.gd")
 static var enabled := not OS.get_cmdline_user_args().has("--no-surf221")
 static var last_why := ""
 static var _level: Object = null
@@ -41,7 +42,8 @@ static func surface_at(pl: Node3D) -> String:
 		last_why = "cover " + c.kind
 		return c.set
 	S.styles()
-	if slab_at(hit.position) == "":           # a671: up on a prop, not on a floor slab: the prop's own sound
+	var up := slab_at(hit.position) == ""
+	if up:           # a671: up on a prop, not on a floor slab: the prop's own sound
 		var prop := A671.prop_at(hit.position)
 		if prop != "":
 			last_why = "prop"
@@ -50,6 +52,10 @@ static func surface_at(pl: Node3D) -> String:
 		if A671.ON and Game.level.heights.get(Snd.director.cur_island, INF) + 2.5 < hit.position.y and _under(hit.collider, "RoofGardens"):
 			last_why = "garden roof"
 			return "metal"
+	var drawn := I695.set_at(hit.position, hit.collider) if up else ""     # i695: what is drawn there, where a671 names nothing (`--no-i695`)
+	if drawn != "":
+		last_why = "drawn"
+		return _playable(drawn)
 	var look := S.look_of(hit.collider)
 	if S.EXPECT.has(look): return ""          # step204 knows this one
 	var set := _ground_copy(hit.collider)
