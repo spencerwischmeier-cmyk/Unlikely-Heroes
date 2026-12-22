@@ -498,6 +498,7 @@ func _build_gulls() -> void:
 		_gulls.append({ node = n, c = c, r = rad * rng.randf_range(0.7, 1.0), h = 2.0, w = f[3], ph = rng.randf() * TAU, thr = f[4],
 			arrive = 0.0, from = c + away * 240.0 + Vector3(0, 35, 0) })
 		stats.gulls += mm.instance_count
+		if log_on: print("[atmos497] gulls over the docks at ", c.snapped(Vector3.ONE * 0.1), " radius ", rad)
 
 func _gull_at(f: Dictionary, t: float) -> Vector3:
 	var a: float = t * float(f.w) + float(f.ph)

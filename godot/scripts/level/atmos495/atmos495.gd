@@ -63,6 +63,7 @@ func snap_thin(v: float) -> void:
 	for i in _plumes.size():
 		var e: CPUParticles3D = _plumes[i]
 		if not plume_live(i): _gone[i] = true; e.emitting = false; e.visible = false
+		elif not e.emitting: e.emitting = true; e.restart()   # (dev pair) back on at once: its 24 s preprocess fills the column
 		_plume_alpha(e)
 	_thin_set = thin
 
