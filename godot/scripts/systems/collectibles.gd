@@ -129,6 +129,7 @@ func refresh() -> void:
 		if Game.is_collected(it.kind, it.id):
 			if is_instance_valid(it.node): it.node.queue_free()
 			items.remove_at(i)
+	preload("res://scripts/level/finds496/finds496.gd").save_read()   # finds498: the secret spots' lamps
 
 func _count(kind: String) -> Vector2i:
 	var total := 0

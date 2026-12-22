@@ -17,6 +17,8 @@ const C94 := preload("res://scripts/level/card94/card94.gd")
 const F290 := preload("res://scripts/level/find290/find290.gd")
 const F497 := preload("res://scripts/level/finds497/finds497.gd")
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-finds496")
+static var ON498: bool = not OS.get_cmdline_user_args().has("--no-finds498")      # finds498: lamps right after Continue; nearer cut-off on phones
+const PHONE_FAR := 40.0         # m; past this a lamp is under two pixels on a phone
 
 # washer id -> [the lamp's foot, radius Vesk counts as there (m, across), what to look out at when no find is in sight]
 const SPOTS := {
@@ -83,6 +85,7 @@ func setup(L) -> void:
 		var m := StandardMaterial3D.new(); m.albedo_color = Color(0.3, 0.2, 0.12); m.roughness = 0.25
 		m.emission_enabled = true; m.emission = WARM; m.emission_energy_multiplier = 0.0
 		g.material_override = m; lamp.add_child(g)
+		if phone and ON498: a.visibility_range_end = PHONE_FAR; g.visibility_range_end = PHONE_FAR
 		spots.append({ id = s.id, pos = s.pos, floor = (d[0] as Vector3).y, r = d[1], view = d[2], lamp = d[0], mat = m, lit = false })
 	if not phone:
 		light = OmniLight3D.new(); light.name = "LampLight"; light.omni_range = 4.5; light.light_color = WARM; light.shadow_enabled = false
@@ -112,6 +115,12 @@ static func _metal_mesh() -> ArrayMesh:
 
 func _ready() -> void:
 	for s in spots: if Game.is_collected("washer", s.id): _set_lit(s)
+
+## collectibles.refresh: the save was read after the level was built (Continue), so _ready still saw a blank game (finds498)
+static func save_read() -> void:
+	if not ON498 or Game.level == null: return
+	var me: Node = Game.level.get_node_or_null("Finds496")
+	if me: for s in me.spots: if not s.lit and Game.is_collected("washer", s.id): me._set_lit(s)
 
 func _set_lit(s: Dictionary) -> void:
 	s.lit = true; (s.mat as StandardMaterial3D).emission_energy_multiplier = GLOW
