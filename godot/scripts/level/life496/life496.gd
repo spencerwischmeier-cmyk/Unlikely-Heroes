@@ -44,6 +44,8 @@ var _box := PhysicsShapeQueryParameters3D.new()
 var _ray := PhysicsRayQueryParameters3D.new()
 var _spot_n := 0
 var _spot_t := 0.0
+var _mem0 := 0
+var mem_peak := 0               # (--life496-log) static memory over the pass, above where it started
 
 func _ready() -> void:
 	var b := BoxShape3D.new(); b.size = Vector3(HALF * 2.0, HI - LO, HALF * 2.0)
@@ -59,6 +61,7 @@ func _process(dt: float) -> void:
 	if stage == 0:
 		if not _grid_final(): return
 		stage = 1
+		_mem0 = OS.get_static_memory_usage()
 		blocked.resize(crowd.layers.size())
 		for k in blocked.size(): blocked[k] = PackedInt32Array()
 		_begin_layer()
@@ -83,9 +86,11 @@ func _process(dt: float) -> void:
 			stage = 4
 			cand = PackedInt32Array(); mark = PackedByteArray()
 			if log_on:
+				print("[life496] memory: peak +%.0f KB during the pass, +%.0f KB kept after it" % [mem_peak / 1024.0, (OS.get_static_memory_usage() - _mem0) / 1024.0])
 				var per := []
 				for k in blocked.size(): per.append((blocked[k] as PackedInt32Array).size())
 				print("[life496] walk grid: %s (blocked per layer %s), %.0f ms of work over %d frames, longest slice %.1f ms, at %.1f s" % [str(stats), str(per), us / 1000.0, frames + 1, long_us / 1000.0, t])
+	if log_on: mem_peak = maxi(mem_peak, OS.get_static_memory_usage() - _mem0)
 	var d := Time.get_ticks_usec() - t0
 	us += d; long_us = maxi(long_us, d); frames += 1
 
