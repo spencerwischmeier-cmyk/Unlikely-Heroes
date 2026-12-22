@@ -182,6 +182,7 @@ func _build_beacons() -> void:
 		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; root.add_child(g)
 		var r := MeshInstance3D.new(); r.mesh = ring; r.material_override = gm; r.position.y = 0.12
 		r.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; root.add_child(r)
+		preload("res://scripts/level/way521/way521.gd").beacon(s, g, r)     # way521: a cut stone, a round rail
 		beacons.append({ root = root, shaft = s, gem = g, ring = r, mat = mat, gem_mat = gm, a = 0.0, grow = 0.0, pos = Vector3.INF, on = false })
 
 func _process(dt: float) -> void:

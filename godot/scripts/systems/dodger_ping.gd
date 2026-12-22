@@ -363,6 +363,7 @@ func _poll_route(dt: float) -> void:
 # ---------------------------------------------------------------- visuals
 func _build_visuals() -> void:
 	var rm := TorusMesh.new(); rm.inner_radius = 0.96; rm.outer_radius = 1.0; rm.rings = 48; rm.ring_segments = 4
+	preload("res://scripts/level/way521/way521.gd").round_ring(rm)     # way521
 	var mat := StandardMaterial3D.new(); mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	mat.albedo_color = Color(PING_COL.r, PING_COL.g, PING_COL.b, 0.9); mat.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -372,6 +373,7 @@ func _build_visuals() -> void:
 		preload("res://scripts/level/marker369/marker369.gd").per_frame(mi)   # marker369: tweened per drawn frame
 		add_child(mi); rings.append(mi)
 	var dm := SphereMesh.new(); dm.radius = 0.2; dm.height = 0.4; dm.radial_segments = 10; dm.rings = 5
+	preload("res://scripts/level/way521/way521.gd").round_ball(dm)
 	var dmat := StandardMaterial3D.new(); dmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	dmat.albedo_color = PING_COL * 1.6
 	for i in TRAIL_DOTS:
