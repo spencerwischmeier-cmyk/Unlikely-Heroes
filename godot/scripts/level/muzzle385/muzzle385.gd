@@ -89,8 +89,8 @@ func _step() -> void:
 	var bt := body.get_global_transform_interpolated()
 	for k in _fl.keys():
 		var e: Dictionary = _fl[k]
-		var r: Node3D = e.root
-		if not is_instance_valid(r) or not r.visible: _fl.erase(k); continue
+		var r: Node3D = e.root if is_instance_valid(e.root) else null
+		if r == null or not r.visible: _fl.erase(k); continue
 		var p: Vector3 = bt * (e.local as Vector3)
 		if not e.wall and pl.held_weapon == e.id: p = drawn_muzzle(pl, bt)     # on the barrel as it is drawn this frame
 		r.global_position = p

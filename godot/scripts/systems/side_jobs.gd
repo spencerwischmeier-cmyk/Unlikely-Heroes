@@ -800,6 +800,7 @@ func _pay(id: String, first: bool, gold_now: bool) -> void:
 	var j := job(id)
 	var at: Vector3 = Game.player.global_position + Vector3(0, 1.5, 0)
 	if first:
+		preload("res://scripts/level/dodger496/dodger496.gd").job_done()     # dodger496: Dodger cheers the first one
 		if Game.combat: Game.combat.drop_nuts(at, int(j.nuts))
 		if not Snd.has_sound("job_finish"):   # (the finish stinger already played)
 			Snd.play("victory_sting" if Snd.has_sound("victory_sting") else "checkpoint", -4, 0.0, 0.0)

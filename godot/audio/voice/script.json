@@ -525,5 +525,23 @@
  ["lk36_vault_1v","vesk","[dry, unbothered] Not our money anyway."],
  ["lk36_vault_2","dodger","[peering in, excited] Something pink in there. And shiny bits! [sighs] We'll come back with the right gizmo."],
  ["lk36_vault_3","dodger","[dry, deadpan] Still locked. Staring at it won't help. Trust me, I've tried."]
+],
+"story496": [
+ ["sky_walk_toaster_1","dodger","[puzzled] The toaster clocked in. The coffee maker clocked in. [lower, curious] Who gives a toaster a shift?"],
+ ["sky_walk_toaster_2","vesk","[gruff, thinking it over] Somebody with a big job. [low] And no crew."],
+ ["sky_walk_quiet_1","dodger","[gentle, careful] You went quiet when that Foreman came on."],
+ ["sky_walk_quiet_2","vesk","[gruff, too quick] I'm always quiet."],
+ ["sky_walk_quiet_3","dodger","[soft, fond, a little worried] You're never quiet. You grumble."]
+],
+"dodger496": [
+ ["l61_first_find_1_1","dodger","[delighted, giddy] Our very first find! I'm starting a collection!"],
+ ["l61_first_job_1_1","dodger","[proud, excited] First job done! We're professionals now!"],
+ ["l61_first_buy_1_1","dodger","[tickled, playful] Our first purchase! I'm framing the receipt!"],
+ ["l61_escape_1_1","dodger","[huge relieved breath] That was way too close! Same time never?"],
+ ["l61_escape_2_1","dodger","[amazed] You're still in one piece? You're still in one piece!"],
+ ["l61_escape_3_1","dodger","[shaken, then thrilled] Never do that again! But also... wow!"],
+ ["l61_chain_1_1","dodger","[breathless, thrilled] All that, and you never touched the ground!"],
+ ["l61_chain_2_1","dodger","[laughing] You just kept going! Again, again!"],
+ ["l61_chain_3_1","dodger","[cheeky] Who needs floors? Not us!"]
 ]
 }

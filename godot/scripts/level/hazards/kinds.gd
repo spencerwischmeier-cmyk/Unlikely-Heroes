@@ -17,6 +17,7 @@ extends RefCounted
 ##   Sprinkler     the Roof Gardens' irrigation heads. Hit the valve (or wait for the timer in a fight):
 ##                 a spinning spray shorts out the bots around it (stunned, sparking, chipped).
 
+const V499 := preload("res://scripts/level/vfix499/vfix499.gd")
 const Look := preload("res://scripts/level/hazards/look.gd")
 const U501 := preload("res://scripts/level/use501/use501.gd")   # use501: rounded edges and fittings (PC, `--no-use501`)
 const Device := preload("res://scripts/device.gd")
@@ -233,7 +234,7 @@ class SteamVent extends Hazard:
 		# hazard-striped rim so it reads as "something comes out of here"
 		for s in [[Vector3(0, 0.05, 1.02), Vector3(2.1, 0.06, 0.16)], [Vector3(0, 0.05, -1.02), Vector3(2.1, 0.06, 0.16)],
 				[Vector3(1.02, 0.05, 0), Vector3(0.16, 0.06, 1.9)], [Vector3(-1.02, 0.05, 0), Vector3(0.16, 0.06, 1.9)]]:
-			Look.piece(self, U501.box(s[1]), Look.mat("hazard"), s[0], false)
+			Look.piece(self, U501.box(s[1]), Look.mat("hazard"), s[0] + Vector3(0, 0.004 if V499.ON else 0.0, 0), false)   # vfix499: its top was level with the frame's
 		body(Vector3(1.6, 0.3, 1.6), Vector3(0, 0.15, 0), false)
 		column = CPUParticles3D.new()
 		column.mesh = Look.quad(); column.material_override = Look.mat("puff:#bfe6ff" if water else "puff:#f2f2f2")

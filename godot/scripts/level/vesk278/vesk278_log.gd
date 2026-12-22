@@ -68,7 +68,8 @@ func _bind() -> bool:
 	for n in ["foot.L", "foot.R", "hand.L", "hand.R", "head", "pelvis", "mixamorig_LeftFoot", "mixamorig_RightFoot", "mixamorig_LeftHand", "mixamorig_RightHand", "mixamorig_Head", "mixamorig_Hips"]:
 		var i := sk.find_bone(n)
 		if i >= 0: keys.append(i); key_names.append(n)
-	for n in ["foot.L", "foot.R", "mixamorig_LeftFoot", "mixamorig_RightFoot"]:
+	# (`--vesk278-toe`, move495: follow the ball of the foot, which stays put while the heel lifts, instead of the ankle)
+	for n in (["mixamorig_LeftToeBase", "mixamorig_RightToeBase"] if OS.get_cmdline_user_args().has("--vesk278-toe") else ["foot.L", "foot.R", "mixamorig_LeftFoot", "mixamorig_RightFoot"]):
 		var i := sk.find_bone(n)
 		if i >= 0 and feet.size() < 2: feet.append(i)
 	prev_ms.clear(); prev_d.clear()

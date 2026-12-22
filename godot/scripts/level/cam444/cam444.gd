@@ -244,7 +244,7 @@ static func boom_ex(rig, ex: Array[RID], want: float) -> Array[RID]:
 ## lens to clear the deck by LENS_UP, and no higher than keeps his chest MARGIN deg inside the bottom of the picture.
 ## cam220's boom cap and cam285's pivot floor use LENS_UP instead of 0.9 m meanwhile (lens_min), so the two agree.
 static func _up() -> bool:
-	return ON and inst != null and inst._fight
+	return ON and inst != null and (inst._fight or preload("res://scripts/level/cam495/cam495_stalls.gd").up())       # cam495: the Market Terrace fight too (the lift; not the pieces, those are cam495's own)
 
 static func lens_min(d: float) -> float:
 	return LENS_UP if _up() else d

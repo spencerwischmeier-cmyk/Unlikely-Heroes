@@ -15,6 +15,7 @@ extends Node
 
 const Device := preload("res://scripts/device.gd")
 const M319 := preload("res://scripts/level/mem319/mem319.gd")
+const L497 := preload("res://scripts/level/load497/load497.gd")
 const DEPOT := Rect2(56.0, 8.0, 86.0, 50.0)     # Freight Depot (bays 1-3): clutter151's, only listed
 const MIN_AREA := 0.3
 
@@ -26,6 +27,7 @@ var fixed := 0
 var skipped_depot: Array = []
 var _made: Array = []
 var done := false
+const Soak495 := preload("res://scripts/level/soak495/soak495.gd")
 var _old: Array = []
 
 func _ready() -> void:
@@ -50,6 +52,7 @@ func _apply() -> void:
 		if DEPOT.has_point(Vector2(gp.x, gp.z)):
 			skipped_depot.append(gp); continue
 		_stack(root, holder)
+	_tri.clear()
 	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 3.0): return   # a pile that rides a crane hook or a belt moves: its body goes
 	for e in _made.duplicate():
 		if is_instance_valid(e.holder) and (e.holder as Node3D).global_position.distance_to(e.at) > 0.05:
@@ -60,6 +63,12 @@ func _apply() -> void:
 	if a("--walk154-log"): print("[walk154] %d crate piles got bodies (%d tops), %d left in the Depot, %.1f ms" % [fixed, tops.size(), skipped_depot.size(), (Time.get_ticks_usec() - t0) / 1000.0])
 	for o in _old: if is_instance_valid(o.body) and o.body.get_parent() == null: o.body.queue_free()
 	done = true
+
+## soak495: the plain boxes taken off the piles wait out of the tree until the last check (3 s); a Quit to Title before
+## that left them behind for the rest of the session (about 25 bodies a quit)
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and Soak495.ON:
+		for o in _old: if is_instance_valid(o.body) and (o.body as Node).get_parent() == null: (o.body as Node).free()
 
 func _skip(root: Node3D, holder: Node3D, L: Node) -> bool:
 	var p: Node = root
@@ -77,7 +86,7 @@ func _stack(root: Node3D, holder: Node3D) -> void:
 	for mi in root.find_children("*", "MeshInstance3D", true, false):
 		var m := mi as MeshInstance3D
 		if m.mesh == null: continue
-		var f: PackedVector3Array = M319.faces(m.mesh) if M319.ON else m.mesh.get_faces()   # mem319: get_faces() kept a TriangleMesh in the mesh
+		var f: PackedVector3Array = _faces_of(m.mesh)
 		if f.size() < 3 or f.size() > 60000: continue
 		var xf := inv * m.global_transform
 		for i in range(0, f.size(), 3):
@@ -117,6 +126,14 @@ func _stack(root: Node3D, holder: Node3D) -> void:
 	_made.append({holder = holder, at = holder.global_position, body = sb})
 	fixed += 1
 	if a("--walk154-log"): print("[walk154] pile ", root.global_position.snapped(Vector3(.1, .1, .1)), " ", n, " levels, old box ", _old.size())
+
+## load497: the piles share a few crate meshes; each one's triangles are read once a pass (cleared when the pass ends)
+var _tri := {}
+func _faces_of(mesh: Mesh) -> PackedVector3Array:
+	if _tri.has(mesh): return _tri[mesh]
+	var f: PackedVector3Array = M319.faces(mesh) if M319.ON else mesh.get_faces()   # mem319: get_faces() kept a TriangleMesh in the mesh
+	if L497.ON: _tri[mesh] = f
+	return f
 
 func _chain(n: Node) -> String:
 	var s := ""

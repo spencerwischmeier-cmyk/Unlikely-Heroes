@@ -172,8 +172,8 @@ func seen(cam: Camera3D, pos: Vector3) -> bool:
 func _stalls(cam: Camera3D) -> void:
 	for s in stalls:
 		if s.done or t < float(s.from): continue
-		var n: Node3D = s.n
-		if not is_instance_valid(n): s.done = true; continue
+		var n: Node3D = s.n if is_instance_valid(s.n) else null
+		if n == null: s.done = true; continue
 		var vis := seen(cam, s.at)
 		if vis and t < float(s.from) + STALL_MAX: continue
 		s.done = true

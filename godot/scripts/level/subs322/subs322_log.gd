@@ -105,6 +105,7 @@ func _write() -> void:
 	for i in ev.size():
 		var e: Dictionary = ev[i]
 		if now - e.t < 8.0: continue       # still playing out
+		if e.win.is_empty() and (hud_cur.get("e", -1) == i or cut_cur.get("e", -1) == i): continue       # a11y500: on screen right now (an 11 s PA at the end of a run read as MISS)
 		c.lines += 1
 		var need := S.need(e.text)
 		var flags := []

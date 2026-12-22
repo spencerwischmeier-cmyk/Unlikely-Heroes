@@ -7,10 +7,13 @@ extends Node
 ##           the way to him it heads (deg), bearing from
 ##           the last rush's (deg), how it ended (fuse, drop = turn given up, dead)
 ##   HSHOT   each hornet bolt: metres it travelled while aiming, metres from where it fired its last one, height over Vesk
+##   HFLY    its flight since the bolt before: bearing covered (deg), turn-rounds, nearest and farthest (m), height span (m)
 ##   RIVET   each crew rivet: a clear line to Vesk's chest (its own barricades don't count) or what is in the way,
 ##           metres the shooter moved while winding up
 ##   CREW    seconds per crew state, and per state: seconds each member stood still, seconds the three were abreast
 ##           or in single file (within 0.6 m of one straight line, evenly headed)
+##   BUMP    each crew roller's touch on Vesk: what it was doing, whether it cost him a cell; near_<doing> = seconds a crew
+##           roller was within 2 m of him
 ##   SAME    seconds with 3+ aware ground bots within 15 m, and how much of it all of them moved alike (all at Vesk, all
 ##           away, all round him, all still; from their speeds, not from what the code calls it)
 ## SUM lines at the end; tools/foes495_sum.py pools logs.
@@ -54,6 +57,10 @@ func _tag(b: Node) -> String:
 		if c and is_instance_valid(c): return "crew_" + String(c.state) + (("_" + String(b.get_meta("job495", ""))) if String(b.get_meta("job495", "")) != "" else "")
 	return "other"
 
+func _mates(b: Node) -> int:
+	var c = instance_from_id(int(b.get_meta("crew495", 0))) if b.has_meta("crew495") else null
+	return c.members.size() if c and is_instance_valid(c) else 0
+
 func _physics_process(dt: float) -> void:
 	t += dt
 	var pl: Node3D = Game.player
@@ -78,8 +85,27 @@ func _physics_process(dt: float) -> void:
 				_add("hshot"); if mv < 1.0: _add("hshot_still")
 				if from_last >= 0.0: _add("hshot_re"); if from_last < 2.5: _add("hshot_samespot")
 				r.last = b.global_position
+				if r.has("fl") and int(r.fl.n) > 60:
+					var q: Dictionary = r.fl
+					f.store_line("HFLY %.1f secs %.1f arc %.0f turns %d near %.1f far %.1f span %.1f %s" % [t, t - float(q.t0), rad_to_deg(q.arc), int(q.turns), q.near, q.far, float(q.hi) - float(q.lo), q.mv])
+				var o0 := _flat(b.global_position - pp)
+				r.fl = { "t0": t, "n": 0, "arc": 0.0, "turns": 0, "run": 0.0, "a": o0.angle(), "near": INF, "far": 0.0, "hi": -INF, "lo": INF, "mv": "-" }
+			if r.has("fl"):
+				var q2: Dictionary = r.fl; var o1 := _flat(b.global_position - pp); var da := angle_difference(float(q2.a), o1.angle())
+				q2.mv = str(b.get_meta("move498", "-")); q2.a = o1.angle(); q2.n = int(q2.n) + 1; q2.arc = float(q2.arc) + absf(da)
+				if da * float(q2.run) < 0.0 and absf(float(q2.run)) > 0.2: q2.turns = int(q2.turns) + 1; q2.run = da
+				elif da * float(q2.run) < 0.0: q2.run = da
+				else: q2.run = float(q2.run) + da
+				q2.near = minf(q2.near, o1.length()); q2.far = maxf(q2.far, o1.length())
+				var hy: float = b.global_position.y - pp.y; q2.hi = maxf(q2.hi, hy); q2.lo = minf(q2.lo, hy)
 			r.aim = b.aiming
 		elif b.get("shoot_t") != null and b.kind() != "chief":
+			if b.bump_cd > float(r.get("bcd", 0.0)) + 0.5:
+				var hurt: bool = Game.combat.invuln > 0.85
+				f.store_line("BUMP %.1f %s %s crew of %d" % [t, _tag(b), "hurt" if hurt else "no", _mates(b)])
+				_add("bump"); _add("bump_" + _tag(b)); if hurt: _add("bump_hurt")
+			r.bcd = b.bump_cd
+			if _flat(b.global_position - pp).length() < 2.0: _add("near_" + _tag(b), dt)
 			if b.shoot_t >= 0.0 and r.sh < 0.0: r.at = b.global_position
 			if r.sh >= 0.0 and b.shoot_t < 0.0:
 				var from: Vector3 = b._rivet_from()
