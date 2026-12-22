@@ -9,6 +9,8 @@ static var ON: bool = not OS.get_cmdline_user_args().has("--no-true583")
 
 ## The same fault in look64's solid dressing (plaza and docks: shutters, planters, drums, bollards, rope, life rings). `--no-true601` = off.
 static var DRESS: bool = not OS.get_cmdline_user_args().has("--no-true601")
+## And in look68's solid dressing (the junkyard: drums, crushed cars, striped masts, boxes, bolts and scrap). `--no-true602` = off.
+static var YARD: bool = not OS.get_cmdline_user_args().has("--no-true602")
 
 const LINE := "ALBEDO = COLOR.rgb;"
 const REAL := """vec3 true583 = COLOR.rgb;
@@ -24,3 +26,6 @@ static func std(m: StandardMaterial3D) -> void:
 
 static func dress(m: StandardMaterial3D) -> void:
 	if DRESS: m.vertex_color_is_srgb = true
+
+static func yard(m: StandardMaterial3D) -> void:
+	if YARD: m.vertex_color_is_srgb = true
