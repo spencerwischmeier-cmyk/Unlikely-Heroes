@@ -15,6 +15,7 @@ extends Node3D
 ## in private dictionaries (no group or signal to hook), so it needs an edit to their files.
 ## `--no-react73` leaves it all out, `--react73-test` runs the headless check (react73_test.gd), `--react73-log`.
 
+const Look501 := preload("res://scripts/level/look501/look501.gd")
 const AE := preload("res://scripts/systems/ambient_emitters.gd")
 const Device := preload("res://scripts/device.gd")
 
@@ -263,6 +264,7 @@ func _make_pot(p: Vector3, sub: String) -> void:
 		_:
 			_mi(n, _cyl("bot", 0.035, 0.07, 0.32), _mt("glassg", Color(0.3, 0.7, 0.45), 0.2, 0.15), Vector3(0, 0.16, 0), 60.0)
 			col = Color(0.4, 0.8, 0.55)
+	Look501.dress_pot(n, sub)
 	_reg({ kind = "pot", sub = sub, node = n, home = p + Vector3(0, 0.2, 0), col = col, state = 0, t = 0.0, cd = 0.0, floor_y = p.y })
 	stats.pot += 1
 
