@@ -7,6 +7,7 @@ extends RefCounted
 const M := preload("res://scripts/mats.gd")
 const Anim := preload("res://scripts/level/docks/anim.gd")
 const B535 := preload("res://scripts/level/beam535/beam535.gd")      # beams fade out at their far end (PC)
+const B588 := preload("res://scripts/level/flock588/flock588.gd")
 const F586 := preload("res://scripts/level/far586/far586.gd")
 const D541 := preload("res://scripts/level/dome541/dome541.gd")
 const N552 := preload("res://scripts/level/nav552/nav552.gd")
@@ -290,8 +291,8 @@ static func _birds(root: Node3D, A: Node3D) -> void:
 		Vector3(0, 0.02, 0.1), Vector3(-0.75, 0.05, -0.15), Vector3(0, 0.02, -0.12),
 		Vector3(0, 0.02, 0.1), Vector3(0, 0.02, -0.12), Vector3(0.75, 0.05, -0.15)]
 	for p in v: st.set_normal(Vector3.UP); st.add_vertex(p)
-	var bird := st.commit()
-	var mat := _shader(BIRD)
+	var bird: Mesh = B588.mesh() if B588.on() else st.commit()
+	var mat := B588.material() if B588.on() else _shader(BIRD)
 	var rng := RandomNumberGenerator.new(); rng.seed = 31
 	# [centre, radii, height wobble, angular speed, count]
 	var fl := [[Vector3(40, 26, 10), Vector2(45, 30), 3.0, 0.07, 12], [Vector3(-10, 34, -40), Vector2(60, 40), 4.0, -0.05, 9],
