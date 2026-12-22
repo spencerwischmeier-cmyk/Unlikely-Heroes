@@ -134,6 +134,8 @@ static func steam(parent: Node3D, pos: Vector3, scale := 1.0) -> void:
 	var c := Curve.new(); c.add_point(Vector2(0, 0.4)); c.add_point(Vector2(1, 2.4)); p.scale_amount_curve = c
 	var ramp := Gradient.new(); ramp.set_color(0, Color(1, 0.97, 0.92, 0.7)); ramp.set_color(1, Color(1, 1, 1, 0)); p.color_ramp = ramp
 	if f129: ramp.set_color(0, Color(0.96, 0.94, 0.9, 0.3)); p.amount = 14     # fix129: thinner, so overlapping puffs stay translucent (not a white pillar)
+	const U528 := preload("res://scripts/level/unseen528/unseen528.gd")
+	if U528.wanted(): U528.dress(p, U528.STEAM)
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(p); p.position = pos
 

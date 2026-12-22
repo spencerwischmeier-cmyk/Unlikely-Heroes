@@ -13,6 +13,7 @@ extends Node
 ## No new nodes except those baked meshes (they replace the originals), no lights, no instance uniforms, no colliders move.
 ## PC only: phones are left exactly as they were. `--no-life147` leaves it all out, `--life147-log` prints counts,
 ## `--life147-shots=<prefix>` takes stills (two frames a third of a second apart per spot; `--life147-only=<name>`).
+const Y501 := preload("res://scripts/level/yard501/yard501.gd")
 const Device := preload("res://scripts/device.gd")
 const TK := preload("res://scripts/level/terrace/tkit.gd")
 const JK := preload("res://scripts/level/junkyard/junk_kit.gd")
@@ -292,6 +293,18 @@ func _strings_and_tarps_and_cables() -> void:
 		n_tarps += 1
 		var base_y: float = (node as Node3D).global_position.y
 		var hh: float = top_y * 1.02
+		if Y501.pc():   # yard501: one draped cloth in place of the dome, drum and lumps
+			var sk: Vector3 = Vector3.ONE
+			for pc in pieces:
+				if pc.mesh is SphereMesh: sk = (pc as Node3D).scale / Vector3(1.08, 0.5, 1.08)
+			var dc: Color = (pieces[0].material_override as BaseMaterial3D).albedo_color
+			cloth_ref = pieces[0].material_override
+			tb.add(Y501.drape(sk), (node as Node3D).global_transform, func(p, _n):
+				var q := Y501.drape_col(dc, p.y - base_y)
+				q.a = pow(clampf(1.0 - (p.y - base_y) / hh, 0.0, 1.0), 1.6)
+				return q)
+			for pc in pieces: pc.queue_free()
+			continue
 		for pc in pieces:
 			var m := pc as MeshInstance3D
 			var cl: Color = (m.material_override as BaseMaterial3D).albedo_color
