@@ -21,7 +21,6 @@ static func build(L: Node3D, host: Node3D) -> int:
 	_rigging(c, br, S)
 	_scars(c, D)
 	_markings(c, S, D)
-	if F668.ON: F668.feet(L, c)
 	var n := D.flush(host, false, 150.0) + S.flush(host, false, 160.0)
 	for l in [[Vector3(0, 5.0, -22.0), Color(1, 0.5, 0.18), 2.6, 22.0], [Vector3(-17, 6.5, 2.0), Color(0.45, 0.8, 1.0), 1.1, 20.0]]:
 		var o := OmniLight3D.new(); o.light_color = l[1]; o.light_energy = l[2]; o.omni_range = l[3]; o.omni_attenuation = 1.2
