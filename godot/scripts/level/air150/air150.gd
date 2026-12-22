@@ -16,6 +16,7 @@ extends Node3D
 ## `--air150-stats` (counts), `--air150-burst` (stills: gust bursts every 5 s regardless of wind), `--air150-birds=<s>` (first flyover).
 
 const Device := preload("res://scripts/device.gd")
+const Stray := preload("res://scripts/level/stray510/stray510.gd")
 const Fix499 := preload("res://scripts/level/fix499/fix499.gd")
 const Vfx := preload("res://scripts/level/vfx76/vfx76.gd")
 const Wind := preload("res://scripts/level/snd148/snd148.gd")
@@ -132,7 +133,7 @@ func _leaves() -> void:
 		[Vector3(-60.8, 24.0, -43.0), Vector3(5.5, 1.5, 5.5), 10, 6],      # Sky Tree canopy
 		[Vector3(-62.0, 9.6, -6.0), Vector3(9.0, 0.3, 8.0), 5, 10],        # Gardens beds
 		[Vector3(-72.0, 9.6, -43.0), Vector3(8.0, 0.3, 7.0), 5, 10],
-		[Vector3(-39.0, 8.0, 37.0), Vector3(9.0, 1.5, 7.0), 8, 0]]         # Terrace
+		[Vector3(-39.0, 8.0, 37.0), Vector3(9.0, 1.5, 7.0), 8, 0, true]]   # Terrace (an original position, stray510)
 	for s in spots:
 		for k in 2:
 			var petal: bool = k == 1
@@ -151,7 +152,7 @@ func _leaves() -> void:
 			pm.color_ramp = fade
 			var mesh: Mesh = _near_fade("steam", Vector2(0.11, 0.11)) if petal else _near_fade("leaf", Vector2(0.3, 0.18))
 			var half: Vector3 = s[1]
-			_emit("petal" if petal else "leaf", s[0], pm, mesh, cnt, 6.5, 55.0,
+			_emit("petal" if petal else "leaf", s[0] + (Stray.typed(s[0]) if s.size() > 4 else Vector3.ZERO), pm, mesh, cnt, 6.5, 55.0,
 				AABB(-half - Vector3(6, 16, 6), half * 2.0 + Vector3(26, 20, 14)), true)
 
 # ------------------------------------------------------------------ more dust in the sunny open air
@@ -169,7 +170,7 @@ func _motes() -> void:
 		if not L.islands.has(nm): continue
 		var r: Rect2 = L.islands[nm]; var c := r.get_center()
 		var y: float = L.heights.get(nm, 0.0)
-		_emit("mote", Vector3(c.x, y + 2.6, c.y), pm, _near_fade("mote", Vector2(0.05, 0.05)), 28, 7.0, 42.0, AABB(Vector3(-9, -5, -9), Vector3(18, 10, 18)))
+		_emit("mote", Vector3(c.x, y + 2.6, c.y) + Stray.shift2(c, y), pm, _near_fade("mote", Vector2(0.05, 0.05)), 28, 7.0, 42.0, AABB(Vector3(-9, -5, -9), Vector3(18, 10, 18)))
 		n += 1
 
 # ------------------------------------------------------------------ spray where the swell meets the piers
@@ -189,7 +190,7 @@ func _spray() -> void:
 		pm.direction = dir; pm.spread = 22.0; pm.initial_velocity_min = 2.6; pm.initial_velocity_max = 4.4
 		pm.gravity = Vector3(0.2, -8.0, 0.1); pm.scale_min = 0.5; pm.scale_max = 1.0
 		pm.color_ramp = _ramp([Color(1, 1, 1, 0), Color(1, 1, 1, 0.8), Color(1, 1, 1, 0.5), Color(1, 1, 1, 0)], [0.0, 0.08, 0.7, 1.0])
-		var p := _emit("spray", at, pm, _near_fade("steam", Vector2(0.09, 0.09)), 9, 1.7, maxf(r.size.x, r.size.y) * 0.5 + 34.0,
+		var p := _emit("spray", at + Stray.shift2(c, y), pm, _near_fade("steam", Vector2(0.09, 0.09)), 9, 1.7, maxf(r.size.x, r.size.y) * 0.5 + 34.0,
 			AABB(Vector3(-ex - 3, -2, -ez - 3), Vector3(ex * 2 + 6, 6, ez * 2 + 6)))
 		p.explosiveness = 0.9; p.randomness = 0.5
 		made += 1
