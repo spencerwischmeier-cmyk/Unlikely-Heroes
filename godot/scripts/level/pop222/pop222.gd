@@ -52,6 +52,7 @@ var n_twins := 0
 var _std := false
 var n_skip := {}
 var L: Node
+var d498: Node       # draw498.gd, or null
 
 func _ready() -> void:
 	L = get_parent()
@@ -82,7 +83,9 @@ func _process(dt: float) -> void:
 		var s: Script = n.get_script()
 		if s and n != L and not ALLOW.has(String(s.resource_path).get_file()): continue   # scripted owners keep their pieces
 		for c in n.get_children(): _stack.append(c.get_instance_id())
-		if n is GeometryInstance3D and s == null: _fade(n)
+		if n is GeometryInstance3D and s == null:
+			_fade(n)
+			if d498 != null and n is MeshInstance3D and n.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON: d498.casters.append(n.get_instance_id())   # draw498
 	if _stack.is_empty():
 		if _a.has("--pop222-log"):
 			print("[pop222] dither fade on %d pieces (%d shadow twins), %d material copies; skipped %s" % [n_geo, n_twins, _copies.size(), n_skip])
@@ -163,6 +166,7 @@ func _shadow_twin(g: GeometryInstance3D, over: Material, surf: Array) -> void:
 	g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	g.add_child(t)
 	n_twins += 1
+	if d498 != null and t is MeshInstance3D: d498.twins.append(t.get_instance_id())   # draw498: drawn in groups
 
 ## an opaque StandardMaterial3D copy that dithers out between near and far (null: leave this piece alone)
 func _copy(src: Material, near: float, far: float, end: float, step: float) -> Material:

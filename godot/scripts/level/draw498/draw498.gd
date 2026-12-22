@@ -1,0 +1,300 @@
+extends Node
+## draw498: the sun shadows of the PC tier's small still pieces drawn in groups. `--no-draw498` turns it off,
+## `--draw498-log` prints what it did. Forward+ before/after test scene: manager/draw498/scene/.
+##
+## The shadow pass drew more than the picture itself in most areas (4,300-8,100 draws a view), most of it little
+## boxes and cylinders one by one: pop222's shadows-only stand-ins (a piece that dithers away with distance has
+## a child with its old material that casts for it), and pieces that cast for themselves. A shadow has no colour,
+## so their materials don't matter (all are opaque, unfaded StandardMaterial3Ds; only the cull mode counts): the primitive
+## meshes among them cast from one mesh per cell, cull mode and layers instead, positions only.
+##
+## Nothing has to promise that a piece stays still. Each piece has a stand-in child without a mesh (pop222's own, or a new
+## one for a piece that cast for itself) that reports (draw498_twin.gd):
+##   - moved: its triangles are folded away in the batch and the piece casts as before, for good;
+##   - hidden or removed: its triangles are folded away until it shows again.
+## The batch's vertex shader keeps two per-piece rules exact, from the player's camera (also in the shadow pass):
+##   - a piece's shadow ends at the piece's own draw distance, measured to its own centre;
+##   - aa280 holds thin lines at least a pixel wide by scaling them with distance; their shadows widen with them.
+## Left alone: meshes that live only on the renderer's side (ArrayMesh: reading them back would stall it mid-play).
+const T := preload("res://scripts/level/draw498/draw498_twin.gd")
+static var ON := not OS.get_cmdline_user_args().has("--no-draw498")
+const SLICE_US := 1500
+const MIN_GROUP := 3
+const WATCH := 3.0               # seconds between listing the pieces and merging them: one that moved meanwhile is a mover, left alone
+const MAX_VERTS := 60000
+const CELL := 32.0
+const FAR := 1.0e6               # "no draw distance"
+const SHADER := """shader_type spatial;
+render_mode cull_back;
+uniform float px_k = 0.0;        // aa280: metres per pixel per metre of distance
+void vertex() {
+	// CUSTOM0: the piece's middle, a thin line's thickness (0: not a line). CUSTOM1: a line's half length along its axis, the draw distance
+	vec3 o = (MODEL_MATRIX * vec4(CUSTOM0.xyz, 1.0)).xyz;      // (the batch itself is never turned or scaled)
+	vec3 cam = MAIN_CAM_INV_VIEW_MATRIX[3].xyz;
+	if (distance(cam, o) > CUSTOM1.w) {
+		VERTEX = CUSTOM0.xyz;                                  // past its draw distance: folded to a point
+	} else if (CUSTOM0.w > 0.0) {
+		vec3 h = CUSTOM1.xyz;
+		vec3 q = o + h * clamp(dot(cam - o, h) / dot(h, h), -1.0, 1.0);
+		float f = clamp(px_k * distance(cam, q) / CUSTOM0.w, 1.0, 8.0);
+		vec3 v = VERTEX - CUSTOM0.xyz;
+		vec3 along = h * (dot(v, h) / dot(h, h));
+		VERTEX = CUSTOM0.xyz + along + (v - along) * f;
+	}
+}
+"""
+
+var twins: Array[int] = []       # instance ids, filled by pop222 as it makes them
+var casters: Array[int] = []     # pieces pop222 left casting for themselves
+var _log := OS.get_cmdline_user_args().has("--draw498-log")
+var _t := 0.0
+var _state := 0                  # 0 wait for pop222 and aa280, 1 sort into cells, 2 build, 3 on duty
+var _i := 0
+var _lines := {}                 # aa280's pieces: instance id -> its entry [node, base scale, thin axes, thickness, half length, long axis]
+var _mats := {}                  # cull mode -> ShaderMaterial
+var _aa: Node
+var _k := -1.0
+var _cells := {}                 # key -> Array of pieces (or their stand-ins)
+var _jobs: Array = []
+var rows: Array = []             # see R_*
+enum { R_TWIN, R_MESH, R_BATCH, R_FIRST, R_POS, R_XF, R_SHOWN, R_FREE, R_LINE, R_SELF }
+var _dirty: Array[int] = []
+var skipped := {}
+var n_batches := 0
+var n_moved := 0
+var _worst := 0                  # longest building frame, us
+
+func _ready() -> void:
+	process_priority = 1000      # after everything that hides or moves pieces this frame
+
+func _process(dt: float) -> void:
+	match _state:
+		0:
+			_t += dt
+			if _t < 5.0: return
+			var p := get_parent().get_node_or_null("Pop222")
+			if p == null: set_process(false); return
+			var a := get_parent().get_node_or_null("Aa280")
+			if p.is_processing() or (a != null and not a._stack.is_empty()): return
+			if a != null:
+				for e in a._lines:
+					if is_instance_valid(e[0]): _lines[(e[0] as Node).get_instance_id()] = e
+			_aa = a
+			twins.append_array(casters); casters.clear()
+			_state = 1
+		1: _sort()
+		2:
+			_t += dt
+			if _t < WATCH: return
+			var t0 := Time.get_ticks_usec()
+			while _state == 2 and Time.get_ticks_usec() - t0 < SLICE_US: _build()
+			_worst = maxi(_worst, Time.get_ticks_usec() - t0)
+			_follow(); _flush()
+		3: _follow(); _flush()
+
+func _skip(why: String, n := 1) -> void:
+	skipped[why] = int(skipped.get(why, 0)) + n
+
+func _sort() -> void:
+	var t0 := Time.get_ticks_usec()
+	while _i < twins.size():
+		if Time.get_ticks_usec() - t0 > SLICE_US: return
+		var t := instance_from_id(twins[_i]) as MeshInstance3D
+		_i += 1
+		if t == null or not t.is_inside_tree(): _skip("gone"); continue
+		if not (t.mesh is PrimitiveMesh): _skip("array mesh"); continue
+		if t.get_script() != null or t.skin != null: _skip("scripted"); continue
+		if t.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY and (t.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_ON \
+			or t.visibility_range_begin > 0.0 or not t.visibility_parent.is_empty() or t.visibility_range_fade_mode != GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED):
+			_skip("casts another way"); continue
+		var m := t.get_active_material(0)
+		var cull := BaseMaterial3D.CULL_BACK
+		if m != null:
+			if not (m is StandardMaterial3D): _skip("material"); continue
+			var s := m as StandardMaterial3D
+			if s.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED or s.distance_fade_mode != BaseMaterial3D.DISTANCE_FADE_DISABLED \
+				or s.grow or s.billboard_mode != BaseMaterial3D.BILLBOARD_DISABLED or s.no_depth_test: _skip("material"); continue
+			cull = s.cull_mode
+		var c := (t.global_transform * t.mesh.get_aabb().get_center() / CELL).floor()
+		var k := [c, cull, t.layers]
+		if not _cells.has(k): _cells[k] = []
+		_cells[k].append([t, t.global_transform])
+	for k in _cells:
+		if _cells[k].size() >= MIN_GROUP: _jobs.append(k)
+		else: _skip("few in cell", _cells[k].size())
+	_t = 0.0
+	_state = 2
+
+## one small step: a piece read into the batch being made, that batch put up, or one of its pieces told to stop casting
+## (until then it casts twice, which looks the same)
+func _build() -> void:
+	if not _made.is_empty():
+		_hand_over(_made.pop_back())
+		return
+	if _todo.is_empty() and _verts.is_empty():
+		if _jobs.is_empty():
+			_state = 3
+			_cells.clear(); _lines.clear(); twins.clear()
+			if _log: print("[draw498] %d pieces cast from %d batches, longest building frame %.1f ms; left alone %s" % [rows.size(), n_batches, _worst / 1000.0, skipped])
+			return
+		_key = _jobs.pop_back()
+		_todo = _cells[_key]
+		_org = (_key[0] as Vector3 + Vector3.ONE * 0.5) * CELL
+		_mesh = ArrayMesh.new()
+		_end = 0.0
+	if _todo.is_empty() or _verts.size() > MAX_VERTS:
+		_todo = []
+		_put_up()
+	else:
+		_read(_todo.pop_back())
+
+var _made: Array[int] = []       # rows of the batch just put up, not handed over yet
+var _new: Array[int] = []        # rows of the batch being made
+var _todo: Array = []
+var _key: Array = []
+var _org := Vector3.ZERO
+var _mesh: ArrayMesh
+var _end := 0.0
+var _verts := PackedVector3Array()
+var _ix := PackedInt32Array()
+var _c0 := PackedFloat32Array()
+var _c1 := PackedFloat32Array()
+
+func _read(c: Array) -> void:
+	var t = c[0]
+	if not is_instance_valid(t) or not (t as Node).is_inside_tree(): return
+	var own_shadow: bool = t.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	var piece: Node3D = t if own_shadow else t.get_parent()
+	var line: bool = _lines.has(piece.get_instance_id())
+	if not still(t.global_transform, c[1], line): _skip("moves"); return
+	var arr := (t.mesh as PrimitiveMesh).get_mesh_arrays()
+	var src: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var si: PackedInt32Array = arr[Mesh.ARRAY_INDEX] if arr[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+	if si.is_empty(): _skip("no index"); return
+	var xf: Transform3D = t.global_transform
+	var d: float = t.visibility_range_end if t.visibility_range_end > 0.0 else FAR
+	_end = maxf(_end, d)
+	var mid: Vector3 = xf * t.mesh.get_aabb().get_center() - _org
+	var thin := 0.0
+	var h := Vector3.UP
+	if line:                                                  # as aa280 found it, before any widening
+		var e: Array = _lines[piece.get_instance_id()]
+		xf.basis = xf.basis * Basis.from_scale((e[1] as Vector3) / piece.scale)
+		h = (xf.basis * (e[5] as Vector3)).normalized() * float(e[4])
+		thin = e[3]
+		mid = xf.origin - _org
+	var pos := Transform3D(xf.basis, xf.origin - _org) * src
+	_c0.append_array(_times([mid.x, mid.y, mid.z, thin], src.size()))
+	_c1.append_array(_times([h.x, h.y, h.z, d], src.size()))
+	var base := _verts.size()
+	if xf.basis.determinant() < 0.0: si.reverse()             # mirrored: keep the same side facing out
+	for j in si.size(): si[j] += base
+	_ix.append_array(si)
+	_verts.append_array(pos)
+	_new.append(rows.size())
+	rows.append([t, t.mesh, _mesh, base, pos, xf, true, false, line, own_shadow])
+
+## the four values, n times over
+static func _times(v: Array, n: int) -> PackedFloat32Array:
+	var out := PackedFloat32Array(v)
+	while out.size() < n * 4: out.append_array(out.duplicate())
+	out.resize(n * 4)
+	return out
+
+func _put_up() -> void:
+	if _new.is_empty(): return
+	var out := []
+	out.resize(Mesh.ARRAY_MAX)
+	out[Mesh.ARRAY_VERTEX] = _verts
+	out[Mesh.ARRAY_INDEX] = _ix
+	out[Mesh.ARRAY_CUSTOM0] = _c0
+	out[Mesh.ARRAY_CUSTOM1] = _c1
+	_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out, [], {},
+		(Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT))
+	_mesh.surface_set_material(0, _material(_key[1]))
+	var mi := MeshInstance3D.new()
+	mi.name = "Shadow498_%d" % n_batches
+	mi.mesh = _mesh
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	mi.layers = _key[2]                                       # set before it enters the tree (pc-crash rule)
+	mi.extra_cull_margin = 0.5                                # widened lines
+	if _end < FAR: mi.visibility_range_end = _end + CELL * 1.75   # past every piece's own distance, wherever the batch's middle is
+	mi.position = _org
+	add_child(mi)
+	n_batches += 1
+	_made = _new
+	_new = []
+	_verts = PackedVector3Array(); _ix = PackedInt32Array(); _c0 = PackedFloat32Array(); _c1 = PackedFloat32Array()
+
+func _hand_over(r: int) -> void:
+	_dirty.append(r)                                          # one look at it, in case it changed state unseen
+	if not is_instance_valid(rows[r][R_TWIN]): return
+	var t: MeshInstance3D = rows[r][R_TWIN]
+	if rows[r][R_SELF]:                                       # a piece that cast for itself: gets a stand-in like pop222's
+		var g := t
+		t = MeshInstance3D.new()
+		t.name = "P222Shadow"
+		t.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		t.layers = g.layers
+		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		g.add_child(t)
+		rows[r][R_TWIN] = t
+	t.mesh = null
+	t.set_script(T)
+	t.set("own", self); t.set("idx", r)
+	t.set_notify_transform(true)
+
+func _material(cull: int) -> ShaderMaterial:
+	if not _mats.has(cull):
+		var sh := Shader.new()
+		sh.code = SHADER.replace("cull_back", ["cull_back", "cull_front", "cull_disabled"][cull])
+		var m := ShaderMaterial.new(); m.shader = sh
+		m.set_shader_parameter("px_k", maxf(_k, 0.0))
+		_mats[cull] = m
+	return _mats[cull]
+
+## the widening follows the lens and the window like aa280's
+func _follow() -> void:
+	if not is_instance_valid(_aa) or is_equal_approx(_k, _aa.px_k): return
+	_k = _aa.px_k
+	for m: ShaderMaterial in _mats.values(): m.set_shader_parameter("px_k", _k)
+
+## same place and facing (a line's thickness is aa280's business)
+static func still(a: Transform3D, b: Transform3D, line: bool) -> bool:
+	if not line: return a.is_equal_approx(b)
+	return a.origin.is_equal_approx(b.origin) and a.basis.orthonormalized().is_equal_approx(b.basis.orthonormalized())
+
+## a stand-in's piece moved, was hidden, shown or removed
+func stir(r: int) -> void:
+	_dirty.append(r)
+
+func _flush() -> void:
+	if _dirty.is_empty(): return
+	var d := _dirty
+	_dirty = []
+	for r in d:
+		var e: Array = rows[r]
+		if e[R_FREE]: continue
+		var gone: bool = not is_instance_valid(e[R_TWIN]) or not (e[R_TWIN] as Node).is_inside_tree()
+		if not gone and not still((e[R_TWIN] as Node3D).global_transform, e[R_XF], e[R_LINE]):
+			var t: MeshInstance3D = e[R_TWIN]
+			t.set_notify_transform(false)
+			t.set("idx", -1)
+			if e[R_SELF]: (t.get_parent() as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			else: t.mesh = e[R_MESH]
+			_fold(e, false)
+			e[R_FREE] = true; e[R_POS] = PackedVector3Array(); e[R_MESH] = null
+			n_moved += 1
+			if _log: print("[draw498] moved, casts for itself again: %s" % get_parent().get_path_to(t))
+			continue
+		_fold(e, not gone and (e[R_TWIN] as Node3D).is_visible_in_tree())
+
+## show = its real triangles, else all its corners on one point (nothing to draw)
+func _fold(e: Array, show: bool) -> void:
+	if e[R_SHOWN] == show: return
+	e[R_SHOWN] = show
+	var p: PackedVector3Array = e[R_POS]
+	if not show:
+		p = p.duplicate(); p.fill((e[R_POS] as PackedVector3Array)[0])
+	(e[R_BATCH] as ArrayMesh).surface_update_vertex_region(0, int(e[R_FIRST]) * 12, p.to_byte_array())

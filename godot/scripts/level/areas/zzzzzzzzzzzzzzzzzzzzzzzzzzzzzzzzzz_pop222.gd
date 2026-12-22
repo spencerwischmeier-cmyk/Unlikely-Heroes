@@ -10,6 +10,8 @@ static func build(L) -> void:
 	var fp := RenderingServer.get_current_rendering_method() == "forward_plus" or a.has("--pop222-force")
 	if Device.tier() == "pc" and fp and not a.has("--no-pop222"):
 		var n: Node = load("res://scripts/level/pop222/pop222.gd").new(); n.name = "Pop222"; L.add_child(n)
+		var D := preload("res://scripts/level/draw498/draw498.gd")
+		if D.ON: n.d498 = D.new(); n.d498.name = "Draw498"; L.add_child(n.d498)   # draw498: the shadow stand-ins it makes are drawn in groups
 	if Device.tier() == "pc" and fp and not a.has("--no-pop493"):   # pop493: the yard, its life scene and the chaos haze fade too
 		var n4: Node = load("res://scripts/level/pop493/pop493.gd").new(); n4.name = "Pop493"; L.add_child(n4)
 	for s in a:
