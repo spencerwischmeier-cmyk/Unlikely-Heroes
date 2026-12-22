@@ -59,6 +59,13 @@ var still_ks: Array[float] = []
 var still_sw := 1            # (swing496) `--swing496-still-swing=N`: the k stills on swing N
 var still_after: Array[float] = []   # (swing496) `--swing496-after=t1;t2`: stills t s after the last release (the landing blend)
 var shot := {}
+## `--swing501-more` (swing501): apex (jump held, the press only at the top of the jump), fastfall (dropped 6 m above the launch
+## edge moving out at 8 m/s, the press only once falling faster than 10 m/s), airdash (jump, an air dash at the top, the press as
+## soon as the dash ends), early2nd (one press for the second hook 0.12 s into the first swing, then the normal press after the
+## release). `--swing501-audit`: an [s501] line per attach (swing501_audit.gd: start height under the hook, reachable or not)
+var cur_chain := ""
+var letgo501 := OS.get_cmdline_user_args().has("--swing501-let-go")
+var audit501 := OS.get_cmdline_user_args().has("--swing501-audit")
 var VARIANTS := ["foot", "run", "jump", "dash", "late", "cam70", "camlag", "chain", "single"]
 ## `--swing495-more` (swing495): also the slow and dropped ways in: drop1 / drop2 (ran off the launch edge without pressing, the
 ## press only once he has fallen 1 / 2.5 m under the deck: the "swing begins far too low" press), late4 (the first press only within
@@ -84,6 +91,7 @@ func _ready() -> void:
 		elif a.begins_with("--swing497-after="): after497 = float(a.substr(17))
 	only_case = _arg("--swing380-only", "")
 	if OS.get_cmdline_user_args().has("--swing495-more"): VARIANTS = VARIANTS + ["drop1", "drop2", "late4", "late2nd", "jdrop", "walk"]
+	if OS.get_cmdline_user_args().has("--swing501-more"): VARIANTS = VARIANTS + ["apex", "fastfall", "airdash", "early2nd"]
 	reps = int(_arg("--swing380-reps", "3"))
 	var st := _arg("--swing380-still", "")
 	if st != "":
@@ -134,6 +142,11 @@ func _cases() -> Dictionary:
 		out[k] = c
 	return out
 
+## (swing501) the floor ends within 1.2 m ahead (apex / airdash jump there, not only 3.5 m out: on the grove he ran off first)
+func _edge(pos: Vector3, dir: Vector3) -> bool:
+	var f := _floor(pos.x + dir.x * 1.2, pos.z + dir.z * 1.2, pos.y + 1.0)
+	return f == Vector3.INF or f.y < pos.y - 1.0
+
 var _shape: Shape3D = null
 func _body_clip(pl) -> bool:
 	if _shape == null:
@@ -155,6 +168,11 @@ func _attempt(pl, c: Array, variant: String, jp: float, jy: float) -> Dictionary
 	var fl := _floor(sp.x, sp.z, start.y + 1.0)
 	if fl != Vector3.INF and absf(fl.y - start.y) < 0.6: sp = fl + Vector3(0, 0.05, 0)
 	else: sp = start
+	if variant == "apex" or variant == "airdash":   # (swing501) they need ground to jump from: back off an edge start onto the floor
+		for i in 16:
+			var fb := _floor(sp.x, sp.z, start.y + 1.0)
+			if fb != Vector3.INF and absf(fb.y - start.y) < 0.6 and not _edge(fb, dir): sp = fb + Vector3(0, 0.05, 0); break
+			sp -= dir * 0.5
 	pl.riding = false; pl.swing_hook = null; pl.rope.visible = false; pl.h81 = {}
 	pl.vault_dur = 0.0; pl.dash_cd = 0.0; pl.dash_t = 0.0; pl.slam = 0; pl.jumps = 0
 	pl.global_position = sp; pl.velocity = Vector3.ZERO; pl.respawn_pos = start
@@ -165,9 +183,17 @@ func _attempt(pl, c: Array, variant: String, jp: float, jy: float) -> Dictionary
 	for i in 40:
 		pl.global_position = sp; pl.velocity = Vector3.ZERO; Game.cam.yaw = yaw + cam_off
 		await get_tree().physics_frame
+	if variant == "fastfall":
+		var edge := sp
+		for i in 50:
+			var e2 := sp + dir * (0.5 * i)
+			var fe := _floor(e2.x, e2.z, start.y + 1.0)
+			if fe == Vector3.INF or fe.y < start.y - 1.0: break
+			edge = e2
+		pl.global_position = edge - dir * 1.0 + Vector3(0, 6.0, 0); pl.velocity = dir * 8.0; pl.grounded = false
 	var r := {variant = variant, ok = false, swings = 0, flips = 0, rope_clip = 0, rope_gap = 0.0, body_clip = 0, swing_frames = 0,
 		lens_jump = 0, lens_snap = 0, unseen = 0, dv = [], gain = [], prompt_bad = 0, end = Vector3.ZERO, why = "", clip_at = "", rope_at = "", jump_at = ""}
-	var t := 0.0; var last_press := -1.0; var swings := 0; var jumped := false; var dashed := false
+	var t := 0.0; var last_press := -1.0; var swings := 0; var jumped := false; var dashed := false; var early_done := false; var dash_seen := false
 	var fall_y: float = start.y - 25.0
 	var ever_target := false; var rel_t := -1.0; var in_swing := false
 	var pressed := false       # (swing496) a press was made before the first swing
@@ -198,9 +224,13 @@ func _attempt(pl, c: Array, variant: String, jp: float, jy: float) -> Dictionary
 			pl.velocity.x = dir.x * 8.0; pl.velocity.z = dir.z * 8.0
 		if variant == "walk" and swings == 0 and pl.swing_hook == null and pl.grounded:
 			pl.velocity.x = dir.x * 4.5; pl.velocity.z = dir.z * 4.5
-		if (variant == "jump" or variant == "jdrop") and not jumped and pl.grounded and flat.length() > 3.5:
+		if (variant == "jump" or variant == "jdrop" or variant == "apex" or variant == "airdash") and not jumped and pl.grounded and (flat.length() > 3.5 or ((variant == "apex" or variant == "airdash") and _edge(pl.global_position, dir))):
 			Input.action_press("jump"); jumped = true
-		if Input.is_action_pressed("jump") and pl.swing_hook == null and jumped and not pl.grounded: Input.action_release("jump")
+		if Input.is_action_pressed("jump") and pl.swing_hook == null and jumped and not pl.grounded and (not (variant == "apex" or variant == "airdash") or pl.velocity.y < 0.5): Input.action_release("jump")
+		if variant == "airdash" and jumped and not dashed and not pl.grounded and pl.velocity.y < 0.5 and swings == 0:
+			Input.action_press("dash"); dashed = true
+		if variant == "airdash" and pl.dash_t > 0.0: dash_seen = true
+		if variant == "airdash" and dashed and Input.is_action_pressed("dash") and dash_seen: Input.action_release("dash")
 		if variant == "dash" and not dashed and flat.length() > 1.0:
 			Input.action_press("dash"); dashed = true
 		elif dashed and Input.is_action_pressed("dash"): Input.action_release("dash")
@@ -217,9 +247,14 @@ func _attempt(pl, c: Array, variant: String, jp: float, jy: float) -> Dictionary
 		if variant == "late4" and swings == 0: near_ok = Vector2(pl.global_position.x - h0.global_position.x, pl.global_position.z - h0.global_position.z).length() < 4.0
 		if variant == "late2nd" and swings == 1: near_ok = t > rel_t + 0.35
 		if variant == "jdrop" and swings == 0: near_ok = jumped and pl.global_position.y < start.y - 1.0
+		if variant == "apex" and swings == 0: near_ok = jumped and not pl.grounded and pl.velocity.y < 0.5 and pl.velocity.y > -2.5
+		if variant == "fastfall" and swings == 0: near_ok = pl.velocity.y < -10.0
+		if variant == "airdash" and swings == 0: near_ok = dash_seen and pl.dash_t <= 0.0
 		if variant.begins_with("drop") and swings == 0: near_ok = pl.global_position.y < start.y - (1.0 if variant == "drop1" else 2.5)
 		var want := swings < (1 if variant == "single" else 2)
-		if variant == "chain" and swings == 1 and pl.swing_hook != null and pl.swing_t - pl.swing_t0 > 0.5 and not Input.is_action_pressed("hook") and last_press < t - 0.3:
+		if variant == "early2nd" and swings == 1 and pl.swing_hook != null and not early_done and pl.swing_t - pl.swing_t0 > 0.12:
+			Input.action_press("hook"); last_press = t; early_done = true
+		elif variant == "chain" and swings == 1 and pl.swing_hook != null and pl.swing_t - pl.swing_t0 > 0.5 and not Input.is_action_pressed("hook") and last_press < t - 0.3:
 			Input.action_press("hook"); last_press = t; pressed = true
 		elif variant == "chain" and swings == 1 and pl.swing_hook != null: pass
 		elif want and pl.swing_hook == null and pl.hook_target != null and near_ok and t > last_press + 0.12 and (swings == 0 or t > rel_t + 0.1) and t >= seen_t + jp:
@@ -230,6 +265,7 @@ func _attempt(pl, c: Array, variant: String, jp: float, jy: float) -> Dictionary
 		if tgt_since > 0.0 and pl.swing_hook == null and t > tgt_since + 0.25 and t < tgt_since + 0.25 + dt * 1.5 and not in_swing and want: r.prompt_bad += 1
 		if pl.swing_hook != null and not in_swing:
 			swings += 1; in_swing = true; tgt_since = -1.0
+			if audit501: preload("res://scripts/level/swing501/swing501_audit.gd").attach(pl, cur_chain, variant, swings, L.hooks, start, rect, float(c[3]), Vector2(v_before.x, v_before.z).length())
 			Input.action_release("hook")
 			if trace: print("   [att] %s swing %d hook %d A=%.0f L=%.1f t=%.2f at=%s hook=%s dirv=%s k0=%.2f v=%s" % [variant, swings, L.hooks.find(pl.swing_hook), rad_to_deg(pl.swing_A), pl.swing_L, t, pl.global_position, pl.swing_hook.global_position, pl.swing_dirv, pl.swing_t / 1.05, pl.velocity])
 		# in the swing: rope + body + camera
@@ -283,6 +319,7 @@ func _attempt(pl, c: Array, variant: String, jp: float, jy: float) -> Dictionary
 				if r.clip_at == "": r.clip_at = _what_body(pl) + " k=%.2f" % (pl.swing_t / 1.05)
 		if in_swing and pl.swing_hook == null:
 			in_swing = false; rel_t = t
+			if letgo501 and swings >= (1 if variant == "single" else 2): Input.action_release("move_forward")   # (swing501) stick at rest after the last release
 			if trace: print("   [rel] %s swing %d at=%s v=%s t=%.2f" % [variant, swings, pl.global_position, pl.velocity, t])
 			var dvv: Vector3 = pl.velocity - v_before
 			r.dv.append(snappedf(dvv.length(), 0.1))
@@ -414,6 +451,7 @@ func _run() -> void:
 	for k in cases.keys():
 		if only_case != "" and not (only_case.split(",") as Array).has(k): continue   # (swing495: a comma list)
 		var c: Array = cases[k]
+		cur_chain = k
 		var C := {n = 0, ok = 0, flips = 0, rope_clip = 0, swing_frames = 0, body_clip = 0, lens_jump = 0, lens_snap = 0, unseen = 0, prompt_bad = 0}
 		var lands := {}
 		for v in VARIANTS:
