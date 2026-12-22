@@ -38,14 +38,14 @@ void fragment() {
 """
 
 static func beam_code(old: String) -> String:
-	return BEAM if ON else old
+	return preload("res://scripts/level/g640/g640.gd").add(BEAM) if ON else old
 
 static func cone(cm: CylinderMesh) -> void:
 	if ON: cm.radial_segments = 48; cm.rings = 6
 
 static func ring_mat(old: Material) -> Material:
 	if not ON: return old
-	var sh := Shader.new(); sh.code = RING
+	var sh := Shader.new(); sh.code = preload("res://scripts/level/g640/g640.gd").add(RING)
 	var m := ShaderMaterial.new(); m.shader = sh; return m
 
 static func ring(tor: TorusMesh) -> void:

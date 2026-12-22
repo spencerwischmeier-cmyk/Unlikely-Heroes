@@ -122,6 +122,7 @@ func flush() -> void:
 	var cm := StandardMaterial3D.new(); cm.albedo_color = Color(0.13, 0.15, 0.17); cm.roughness = 0.7
 	cables.set_material(cm)
 	var cmi := MeshInstance3D.new(); cmi.mesh = cables.commit(); cmi.name = "MastCables"
+	if preload("res://scripts/level/mem616/mem616.gd").ON: cables.clear()      # mem616: the mesh has it all now
 	cmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; cmi.visibility_range_end = 200.0
 	add_child(cmi)
 	# the signal lamps: two MultiMeshes of glowing beads, blinking in turn

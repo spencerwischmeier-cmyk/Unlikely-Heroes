@@ -22,6 +22,7 @@ extends Node
 ## out, saves; 2 reloads that save and checks everything is restored and no tip repeats: run =2 with the same
 ## --save=<name> as =1, or it loads a different save, finds nothing liberated and fails), --liberation-debug,
 ## --liberation-shot (hides the HUD for screenshots; use with --panic-cam=x,y,z,tx,ty,tz and --shot).
+const S498 := preload("res://scripts/level/spike498/spike498.gd")
 
 const D506 := preload("res://scripts/level/draw506/draw506.gd")   # its put() moves an instance and its shadow
 const AD := preload("res://scripts/systems/audio_director.gd")
@@ -105,25 +106,32 @@ func _on_done(id: String) -> void:
 # ------------------------------------------------------------------ the world, scanned once
 const H241 := preload("res://scripts/level/hitch241/hitch241.gd")
 var _h241 := false
-const F615 := preload("res://scripts/level/first615/first615.gd")
 func _scan() -> void:
 	scanned = true
 	L = Game.level
 	if L == null: return
 	_map_islands()
 	_h241 = true   # hitch241: the scan is spread over frames; nothing else runs until it is done
-	var got: Array = []
-	for cls in ["Node3D", "Light3D"]:
-		if not F615.ON: got.append([]); continue
-		var s := F615.Search.new(L, cls, ChaosS if cls == "Node3D" else null)     # first615: a slice a frame
-		while not s.step():
-			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self) or not is_instance_valid(L): return
-		got.append(s.nodes())
-	for c in (got[0] if F615.ON else L.find_children("*", "Node3D", true, false)):
+	var n3: Array = []; var li3: Array = []
+	if S498.ON:      # spike498: the two searches a slice a frame
+		var w := S498.Walk.new(L, "Node3D")
+		while not w.step():
+			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+			if not is_instance_valid(L): return
+		n3 = w.out
+	else: n3 = L.find_children("*", "Node3D", true, false)
+	for c in n3:
 		if (H241.busy()) and not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 		if is_instance_valid(c) and c.get_script() == ChaosS: _scan_chaos(c)
 	# lamps: every light that isn't a fire's, the sky city's or animated by its own system (checked on a second look)
-	for l in (got[1] if F615.ON else L.find_children("*", "Light3D", true, false)):
+	if S498.ON:
+		var w := S498.Walk.new(L, "Light3D")
+		while not w.step():
+			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+			if not is_instance_valid(L): return
+		li3 = w.out
+	else: li3 = L.find_children("*", "Light3D", true, false)
+	for l in li3:
 		if (H241.busy()) and not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 		if not is_instance_valid(l): continue
 		var li := l as Light3D

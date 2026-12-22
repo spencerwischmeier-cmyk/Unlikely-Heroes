@@ -5,7 +5,7 @@ extends RefCounted
 ## `--no-react73` leaves it out, `--react73-test` runs the headless check, `--react73-log` prints counts.
 
 const React := preload("res://scripts/level/react/react73.gd")
-const Shots := preload("res://scripts/level/react/react73_shots.gd")
+const Shots := "res://scripts/level/react/react73_shots.gd"   # mem616: a dev script, loaded only when its flag is given
 
 static func build(L) -> void:
 	if not React.on(): return
@@ -20,7 +20,7 @@ static func build(L) -> void:
 		L.add_child(t)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--react73-shots="):
-			var sh: Node = Shots.new(); sh.name = "React73Shots"; sh.R = R; sh.prefix = a.substr(16)
+			var sh: Node = load(Shots).new(); sh.name = "React73Shots"; sh.R = R; sh.prefix = a.substr(16)
 			L.add_child(sh)
 
 static func plan(L) -> Array:

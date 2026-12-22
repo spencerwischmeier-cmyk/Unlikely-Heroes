@@ -311,6 +311,7 @@ func _make_mats() -> void:
 			edge_grime = 0.75, grime_col = Color(0.34, 0.24, 0.17), nrm_depth = 1.5, tint = Color(0.78, 0.68, 0.58) })
 	mats[COBBLE] = _mat({ layer = 2.0, side_layer = 8.0, tile_m = 3.5, side_m = 3.2, organic = 0.7, puddles = 0.3, moss = 0.45,
 		edge_grime = 0.45, nrm_depth = 1.3, side_tint = Color(1.0, 0.96, 0.9) })
+	preload("res://scripts/level/g632/g632.gd").apply(mats[COBBLE])
 	mats[TERRA] = _mat({ layer = 3.0, side_layer = 8.0, tile_m = 5.4, side_m = 3.2, puddles = 0.0, moss = 0.15, edge_grime = 0.4,
 		grime_col = Color(0.5, 0.36, 0.28), side_tint = Color(1.0, 0.9, 0.78), nrm_depth = 1.1 })
 	mats[FLAG] = _mat({ layer = 4.0, side_layer = 8.0, tile_m = 6.0, side_m = 3.2, organic = 0.8, puddles = 0.12, moss = 0.65,

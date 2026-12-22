@@ -18,13 +18,17 @@ static func watch(L: Node3D) -> void:
 		await L.get_tree().create_timer(secs, false).timeout
 		if not is_instance_valid(L) or not L.is_inside_tree(): return
 		if F615.ON:                                # first615: the search a slice a frame
-			var s := F615.Search.new(L, "CPUParticles3D,GPUParticles3D")
-			while not s.step():
-				if not await preload("res://scripts/level/flake265/flake265.gd").frame(L): return
-			apply(L, s.nodes()); continue
+			var found: Array = []
+			for cls in ["CPUParticles3D", "GPUParticles3D"]:
+				var w := S498.Walk.new(L, cls)
+				while not w.step():
+					if not await preload("res://scripts/level/flake265/flake265.gd").frame(L): return
+				found.append_array(w.out.filter(func(n: Variant) -> bool: return is_instance_valid(n) and (n as Node).is_inside_tree()))
+			apply(L, found); continue
 		apply(L)
 
 const F615 := preload("res://scripts/level/first615/first615.gd")
+const S498 := preload("res://scripts/level/spike498/spike498.gd")
 static func apply(L: Node3D, found: Variant = null) -> int:
 	var log_on := OS.get_cmdline_user_args().has("--haze577-log")
 	var bills = null                                # FX's own pooled looks (fight effects): never touched

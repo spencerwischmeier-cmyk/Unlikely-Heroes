@@ -4,7 +4,7 @@ extends RefCounted
 ## Live parts in scripts/level/event78/event78.gd. Late file (final coordinates, island rects from L.islands).
 ## `--no-event78` leaves it out, `--event78-test` runs the headless check, `--event78-log` prints placement.
 const Event := preload("res://scripts/level/event78/event78.gd")
-const Shots := preload("res://scripts/level/event78/event78_shots.gd")
+const Shots := "res://scripts/level/event78/event78_shots.gd"   # mem616: a dev script, loaded only when its flag is given
 
 static func build(L) -> void:
 	if not Event.on(): return
@@ -15,5 +15,5 @@ static func build(L) -> void:
 		L.add_child(t)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--event78-shots="):
-			var sh: Node = Shots.new(); sh.name = "Event78Shots"; sh.E = E; sh.prefix = a.substr(16)
+			var sh: Node = load(Shots).new(); sh.name = "Event78Shots"; sh.E = E; sh.prefix = a.substr(16)
 			L.add_child(sh)

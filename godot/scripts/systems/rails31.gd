@@ -27,6 +27,7 @@ extends Node
 ## (clipping into him); prints the total and quits. Run it with and without --no-rails31-crowd.
 ## `--rails31-fight` keeps the guards up all the time (for the geo probe, which runs with --no-bots:
 ## `--geo-probe --gp-move=jump,airdash --rails31-fight` measures falls over fight-edge railings).
+const S498 := preload("res://scripts/level/spike498/spike498.gd")
 
 const P32 := preload("res://scripts/polish32.gd")
 const A35 := preload("res://scripts/audio35.gd")
@@ -54,8 +55,6 @@ var edges := {}          # body instance id -> local inward vector (in the body'
 var guards: Array = []   # StaticBody3D guards
 var bar_guards: Array = []   # [rail_bar node, guard CollisionShape3D]: the guard is off while the bar is up
 var _todo: Array = []    # bodies still to look at
-const F615 := preload("res://scripts/level/first615/first615.gd")
-var _look: F615.Search
 var _wait := 0.0
 var _fight_t := 0.0
 var fight := false
@@ -78,19 +77,22 @@ func _ready() -> void:
 	process_physics_priority = 10      # after Vesk has moved this step
 	set_process(false)
 
+var _walk: S498.Walk = null
 func _physics_process(dt: float) -> void:
 	if Game.level != level:
-		level = Game.level; edges.clear(); guards.clear(); bar_guards.clear(); _todo.clear(); _wait = 1.2; _look = null
+		_walk = null
+		level = Game.level; edges.clear(); guards.clear(); bar_guards.clear(); _todo.clear(); _wait = 1.2
 		if Game.player and guard_on: Game.player.collision_mask &= ~(GUARD_LAYER | ZONE_LAYER)
 	if level == null or not level.is_inside_tree(): return
+	if _walk != null:      # spike498: the search a slice a frame
+		if not _walk.step(): return
+		_todo = _walk.out; _walk = null
+		if log_on: print("[rails31] looking at %d static bodies" % _todo.size())
+		return
 	if _wait > 0.0:
 		_wait -= dt
-		if _wait <= 0.0 and F615.ON:
-			if _look == null: _look = F615.Search.new(level, "StaticBody3D")     # first615: a slice a tick
-			if not _look.step(): _wait = 0.0001; return
-			_todo = _look.nodes(); _look = null
-			if log_on: print("[rails31] looking at %d static bodies" % _todo.size())
-		elif _wait <= 0.0:
+		if _wait <= 0.0:
+			if S498.ON: _walk = S498.Walk.new(level, "StaticBody3D"); return
 			_todo = level.find_children("*", "StaticBody3D", true, false)
 			if log_on: print("[rails31] looking at %d static bodies" % _todo.size())
 		return
