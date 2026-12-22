@@ -197,6 +197,7 @@ func _process(dt: float) -> void:
 				p.global_position = h[5]
 				if p.playing: p.seek(h[4])
 				else: p.play(h[4])
+				preload("res://scripts/level/ears326/ears326.gd").again(p)      # o696: its real start: the follower looks at it again
 		held = keep
 	if not wrapped.is_empty():
 		var keep2: Array = []
