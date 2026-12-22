@@ -44,6 +44,7 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	if _task >= 0: WorkerThreadPool.wait_for_task_completion(_task); _task = -1
+	_makers.clear()      # (the static list still held piece506's callables at engine shutdown: heap corruption on quit, Tester S)
 
 func _run() -> void:
 	if not await F.wait(self, WAIT): return
