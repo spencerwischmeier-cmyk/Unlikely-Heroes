@@ -12,6 +12,7 @@ extends RefCounted
 ##   a tuck flip on perfect landings, and the hips turn toward where he runs while strafing (the chest keeps
 ##   facing the aim, so the gun arm still points at the crosshair)
 
+const O637 := preload("res://scripts/level/o637/o637.gd")
 const A108 := preload("res://scripts/player/anim108.gd")
 const V278 := preload("res://scripts/level/vesk278/vesk278.gd")
 const VI441 := preload("res://scripts/level/vidle441/vidle441.gd")
@@ -256,6 +257,11 @@ func bones_post(dt: float) -> void:
 func _turn(b: String, axis: Vector3, ang: float) -> void:
 	var i: int = bones.get(b, -1)
 	if i < 0: return
+	if O637.ON:      # o637: (vector * basis = the inverse of a pure turn)
+		var ax2 := (axis * skel.get_bone_global_pose(i).basis).normalized()
+		if O637.CHECK: O637.note("turn", 0.0, rad_to_deg(ax2.angle_to((skel.get_bone_global_pose(i).basis.orthonormalized().inverse() * axis).normalized())) * absf(ang))
+		skel.set_bone_pose_rotation(i, skel.get_bone_pose_rotation(i) * Quaternion(ax2, ang))
+		return
 	var gb := skel.get_bone_global_pose(i).basis.orthonormalized()
 	var ax := (gb.inverse() * axis).normalized()
 	skel.set_bone_pose_rotation(i, skel.get_bone_pose_rotation(i) * Quaternion(ax, ang))
