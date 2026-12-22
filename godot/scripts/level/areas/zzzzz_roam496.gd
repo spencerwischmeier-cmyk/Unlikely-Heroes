@@ -8,6 +8,9 @@ static func build(L) -> void:
 		if a.begins_with("--roam496-probe") or a.begins_with("--roam496-talk") or a.begins_with("--roam496-shots="):
 			var p := Node.new(); p.set_script(load("res://scripts/level/roam496/roam496_probe.gd")); p.name = "Roam496Probe"; L.add_child(p); break
 	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--roam498-probe"):
+			var p8 := Node.new(); p8.set_script(load("res://scripts/level/roam496/roam498_probe.gd")); p8.name = "Roam498Probe"; L.add_child(p8); break
+	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--roam497-probe="):     # it lives through Quit to Title, so it hangs on the root, once
 			var root: Window = Game.get_tree().root
 			if root.has_node("Roam497Probe"): break

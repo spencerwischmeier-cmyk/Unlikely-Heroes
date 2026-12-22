@@ -229,12 +229,12 @@ func _fit() -> void:
 	Engine.set_meta("t264", self)
 	var els: Node = load("res://scripts/level/hud283/hud283_log.gd").new(); add_child(els); els.set_process(false)
 	var keep = Game.data.get(R.KEY, {}).duplicate(true)
-	for big in ([false, true] if I.A497 else [false]):
+	for big in ([false, true] if I.A497 and not preload("res://scripts/device.gd").touch() else [false]):
 		Game.hud.sub_large = big
 		if Game.hud.h93: Game.hud.h93._layout()
 		await _wait(0.5)
 		var tag := "LARGE" if big else "NORMAL"
-		var gs: float = I.A497.card() if I.A497 else 1.0
+		var gs: float = I.grow()
 		var least := INF; var bad := 0; var wide := 0.0; var wander := 0.0
 		for r in R.RUNS:
 			var n := R.course(r).size()
@@ -254,7 +254,7 @@ func _fit() -> void:
 			wander = maxf(wander, hi - lo)
 			for s in [[r.name + ": NEW BEST!", "0:88.88   88.88 S FASTER"], [r.name + ": DONE!", "0:88.88   TIME TO BEAT"], ["RUN CALLED OFF", "A FIGHT BROKE OUT  -  COME BACK AFTER IT"], ["TRY AGAIN", "FALSE START! WAIT FOR GO"]]:
 				for x in await _show({}, { title = s[0], sub = s[1], col = R.GOLD, t = 2.0 }): if x.kind == "text": wide = maxf(wide, x.r.size.x)
-		_check(bad == 0 and least >= 14.0 and wide <= 470.0 and wander < 0.6, "FIT %s: %d crossings, second line ends %.0f units clear of the clock, widest result text %.0f of 500, clock wanders %.1f, smallest text %.1f px" % [tag, bad, least, wide, wander, 16.0 * gs * px])
+		_check(bad == 0 and least >= 14.0 and wide <= 470.0 and wander < 0.6, "FIT %s: %d crossings, second line ends %.0f units clear of the clock, widest result text %.0f of 500, clock wanders %.1f, smallest text %.1f px (%.1f points)" % [tag, bad, least, wide, wander, 16.0 * gs * px, 16.0 * gs * px / I._dpr])
 		# the rest of the HUD: with an open objective (roam496's longest) and a toast up
 		Game.data[R.KEY] = { "terrace": { best = 88.88 if big else 88.86, splits = [] } }     # (a new text, so the objective card opens)
 		Game.objective_set.emit("free_roam", R.objective(3, preload("res://scripts/level/roam495/roam495.gd").area_name(3)))
@@ -263,9 +263,12 @@ func _fit() -> void:
 		var seen := {}
 		for part in ["run", "count", "card"]:
 			await _show({ id = "terrace", phase = "count" if part == "count" else "go", t = 2.4, next = 1, splits = [] } if part != "card" else {}, { title = "LANTERN CLIMB: NEW BEST!", sub = "0:14.22   1.12 S FASTER", col = R.GOLD, t = 2.0 } if part == "card" else {}, ["-0.42", R.GREEN, 1.0])
-			var mine: Array = [Rect2(vp.x * 0.5 - 260.0 * gs, 22, 520.0 * gs, 84.0 * gs), Rect2(vp.x * 0.5 - 60, 118, 120, 36)] if part != "card" else [Rect2(vp.x * 0.5 - 254.0 * gs, vp.y * (I.A497.result_y(0.26) if I.A497 else 0.26) - 56.0 * gs, 508.0 * gs, 112.0 * gs)]
+			var mine: Array = [Rect2(vp.x * 0.5 - 260.0 * gs, 22, 520.0 * gs, 84.0 * gs), Rect2(vp.x * 0.5 - 60, 34 + 84.0 * gs, 120, 36)] if part != "card" else [Rect2(vp.x * 0.5 - 254.0 * gs, vp.y * (I.A497.result_y(0.26) if I.A497 else 0.26) - 56.0 * gs, 508.0 * gs, 112.0 * gs)]
 			if part == "count": mine.append(Rect2(vp.x * 0.5 - 60, vp.y * 0.36 - 50, 120, 90))
 			var hud: Dictionary = els._els()
+			for n in get_tree().root.find_children("*", "Node", true, false):     # a phone's buttons
+				if n.get_script() and String(n.get_script().resource_path).ends_with("systems/touch_controls.gd") and n.enabled:
+					for b in n._visible_buttons(): hud["touch " + b] = Rect2(n._btn_pos(n.buttons[b]) - Vector2.ONE * n.buttons[b].r, Vector2.ONE * 2.0 * n.buttons[b].r)
 			if part == "run": _row("  %s on the HUD beside it: %s" % [tag, hud.keys()])
 			for e in hud:
 				if e.contains("roam496") or e.contains("side_jobs") or e == "job_card": continue
