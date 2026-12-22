@@ -6,6 +6,10 @@ Phones can't spare that. Normal maps get the normal-map flag so they compress co
 """
 import os, re, sys
 root = sys.argv[1]
+# floor510: the floor shader takes the slope from the ground normal maps' blue channel and the height from their alpha, and
+# the normal-map format keeps only red and green: on phones the floors' normals point down, so the sun never lights them.
+# FLOOR510=1 ships those ten maps with all four channels (same size). Off until the look is approved.
+FLOOR510 = os.environ.get("FLOOR510") == "1"
 n = 0
 for d, _, fs in os.walk(root):
     if "/.godot" in d:
@@ -18,8 +22,10 @@ for d, _, fs in os.walk(root):
         if 'importer="texture"' not in s or ("/textures/" not in p and "/models/" not in p):
             continue
         t = re.sub(r"^compress/mode=\d+", "compress/mode=2", s, flags=re.M)
-        if "normal" in f.lower():
+        if "normal" in f.lower() and not ("/textures/ground/" in p and FLOOR510):
             t = re.sub(r"^compress/normal_map=\d+", "compress/normal_map=1", t, flags=re.M)
+        elif "normal" in f.lower():
+            t = re.sub(r"^compress/normal_map=\d+", "compress/normal_map=2", t, flags=re.M)
         t = re.sub(r"^mipmaps/generate=\w+", "mipmaps/generate=true", t, flags=re.M)
         if t != s:
             open(p, "w").write(t); n += 1
