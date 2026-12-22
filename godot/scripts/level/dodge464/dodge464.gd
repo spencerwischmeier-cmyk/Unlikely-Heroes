@@ -53,6 +53,7 @@ static func threats(tree: SceneTree, strict := false) -> Array:
 		out.append([boss.call("center"), 1.6])
 		var m: Node3D = boss.get("magnet")
 		if m: out.append([m.global_position, 1.2])
+	if not strict: out.append_array(preload("res://scripts/level/dodger497/dodger497.gd").extra())   # dodger497: and off the next hook, the landing spot and the rail ahead
 	return out
 
 ## the follow goal, off every lens-to-threat line (called from dodger_life._goal, before its Vesk sight-line clear)
