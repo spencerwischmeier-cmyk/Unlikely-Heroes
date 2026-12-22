@@ -85,6 +85,7 @@ static func kit(path: String) -> Dictionary:
 		kept506 = am   # draw607: the mesh draw506 kept (whatever reshapes it below, the placed one is swapped in at the end)
 		am = preload("res://scripts/level/lamp601/lamp601.gd").shape(full, am)   # lamp601: the viaduct's twin lamps, the floodlight masts (PC)
 		am = preload("res://scripts/level/post602/post602.gd").shape(full, am)   # post602: the poster boards, the freight gantries' steel (PC)
+		am = preload("res://scripts/level/g643/g643.gd").shape(full, am)   # g643: the gantry sign board clear of its edge strip (PC)
 		am = preload("res://scripts/level/posy596/posy596.gd").shape(full, am)   # posy596: leaves, petals, lamps (PC)
 		am = preload("res://scripts/level/booth597/booth597.gd").shape(full, am)   # booth597: the ticket booth (PC)
 		am = preload("res://scripts/level/gas598/gas598.gd").shape(full, am)   # gas598: the balloon barge's envelope (PC)

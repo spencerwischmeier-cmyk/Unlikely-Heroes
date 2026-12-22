@@ -309,6 +309,7 @@ func _b_sweep(g: Dictionary, d: Dictionary) -> void:
 	g.p.who = w; g.p.piv = piv; g.p.x = 0.0; g.p.dir = 1.0
 
 func _t_sweep(p: Dictionary, dt: float) -> void:
+	if p.get("w652", false): return      # w652: resting on the broom
 	var w: Dictionary = p.who
 	p.x += p.dir * 0.28 * dt
 	if absf(p.x) > 1.8: p.dir = -signf(p.x); p.x = signf(p.x) * 1.8
