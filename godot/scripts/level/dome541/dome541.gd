@@ -67,6 +67,6 @@ static func mesh(d: SphereMesh) -> void:
 	d.radial_segments = 32; d.rings = 9
 
 static func material() -> ShaderMaterial:
-	var sh := Shader.new(); sh.code = CODE
+	var sh := Shader.new(); sh.code = preload("res://scripts/level/g707/g707.gd").real(CODE)      # --g707: colours as written on PC
 	var m := ShaderMaterial.new(); m.shader = sh
 	return m
