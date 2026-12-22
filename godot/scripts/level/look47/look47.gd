@@ -15,6 +15,7 @@ extends Node3D
 ##   --no-look47   leave all of it out
 
 const RL := preload("res://scripts/level/routes/routes_look.gd")
+const N558 := preload("res://scripts/level/norm558/norm558.gd")
 const MT := preload("res://scripts/level/look47/look47_mats.gd")
 const Device := preload("res://scripts/device.gd")
 
@@ -112,7 +113,8 @@ func cable(a: Vector3, b: Vector3, sag: float, r := 0.04, phase := -1.0) -> void
 		for k in sides:
 			var a0 := TAU * k / sides; var a1 := TAU * (k + 1) / sides
 			var o0 := (s * cos(a0) + uu * sin(a0)) * r; var o1 := (s * cos(a1) + uu * sin(a1)) * r
-			for v in [[p0 + o0, o0, u0], [p1 + o0, o0, u1], [p1 + o1, o1, u1], [p0 + o0, o0, u0], [p1 + o1, o1, u1], [p0 + o1, o1, u0]]:
+			for v in ([[p0 + o0, o0, u0], [p1 + o1, o1, u1], [p1 + o0, o0, u1], [p0 + o0, o0, u0], [p0 + o1, o1, u0], [p1 + o1, o1, u1]] if N558.ON
+					else [[p0 + o0, o0, u0], [p1 + o0, o0, u1], [p1 + o1, o1, u1], [p0 + o0, o0, u0], [p1 + o1, o1, u1], [p0 + o1, o1, u0]]):
 				cables.set_normal((v[1] as Vector3).normalized()); cables.set_uv(Vector2(v[2], ph)); cables.add_vertex(v[0])
 
 ## hazard / steel fascia just outside a deck's edges (top y_top, h tall) with rivet rows; sides = "nsew"
