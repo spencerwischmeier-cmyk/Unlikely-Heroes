@@ -20,6 +20,7 @@ extends Node
 ## (hidden and not updated past its range) and seeded. PC only: phones build nothing.
 ## `--no-atmos495` = off; `--no-atmos495-<high|smoke|birds>`; `--atmos495-log` = census.
 const Device := preload("res://scripts/device.gd")
+const Fix499 := preload("res://scripts/level/fix499/fix499.gd")
 const A4 := preload("res://scripts/level/env402/env402_air.gd")
 const W225 := preload("res://scripts/level/wind225/wind225.gd")
 const F := preload("res://scripts/level/flake265/flake265.gd")
@@ -133,6 +134,7 @@ func _build_high(sw: Node3D) -> void:
 	var mi := MultiMeshInstance3D.new(); mi.name = "Atmos495High"; mi.multimesh = _hmm; mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.extra_cull_margin = 120.0
+	Fix499.drawn(mi)
 	sw.add_child(mi)
 	_high_mi = mi
 	stats.high = puffs.size()
@@ -255,7 +257,7 @@ func _build_birds(sw: Node3D) -> void:
 	var mesh := _bird_mesh()
 	var rng := RandomNumberGenerator.new(); rng.seed = 495003
 	for f in FLOCKS:
-		var n := Node3D.new(); n.name = "Atmos495Flock"; sw.add_child(n)
+		var n := Node3D.new(); n.name = "Atmos495Flock"; Fix499.drawn(n); sw.add_child(n)
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = mesh
 		mm.instance_count = int(f[4])
 		for k in mm.instance_count:

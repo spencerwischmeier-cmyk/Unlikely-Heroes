@@ -35,20 +35,12 @@ static func at_title() -> void:
 	_req.clear()
 	preload("res://scripts/level/load246/load246_fonts.gd").save_made()
 	var out := PackedStringArray()
-	_walk("res://", out)
+	for p in preload("res://scripts/level/phone495/res_dir.gd").walk("res://", EXT, ["res://.godot", "res://addons"]):
+		if ResourceLoader.has_cached(p): out.append(p)
 	DirAccess.make_dir_recursive_absolute(LIST.get_base_dir())
 	var f := FileAccess.open(LIST, FileAccess.WRITE)
 	if f: f.store_string("\n".join(out)); f.close()
 	if LOG: print("[load246] %d resources cached at the title written for next launch" % out.size())
-
-static func _walk(dir: String, out: PackedStringArray) -> void:
-	if dir.begins_with("res://.godot") or dir.begins_with("res://addons"): return
-	for d in DirAccess.get_directories_at(dir): _walk(dir.path_join(d), out)
-	for f0 in DirAccess.get_files_at(dir):
-		var f := f0.trim_suffix(".import").trim_suffix(".remap")
-		if not EXT.has(f.get_extension().to_lower()): continue
-		var p := dir.path_join(f)
-		if ResourceLoader.has_cached(p) and not out.has(p): out.append(p)
 
 ## `--load246-signs-dump`: one hash over every sign label's text, size, place and wrap, and every sign board / backing
 ## mesh's place and size (compare a run with `--no-load246`: the same hash means the same signs)

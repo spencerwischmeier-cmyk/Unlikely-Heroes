@@ -17,6 +17,7 @@ extends Node
 const A := preload("res://scripts/level/decal358/decal358_audit.gd")
 ## render layer map (grep of layers / cull_mask / light_cull_mask): layer 1 everything; layer 20 (1<<19) = cutscene rig lights
 ## (movie_set.gd CHAR_LAYER, cutscenes.gd _tag) AND perf40's vault lamp (VAULT_LAYER); nothing else sets layers. Layer 19 is free.
+const L498 := preload("res://scripts/level/load498/load498.gd")
 const CHAR_LAYER := 1 << 18
 const LH := preload("res://scripts/level/cam146/lens_hide.gd")
 const NORMAL_FADE := 0.55
@@ -29,21 +30,44 @@ var log_on := _a.has("--decal358-log")
 var stats := { decals = 0, slabbed = 0, scorch = 0, nofloor = 0, chars = 0, ms = 0 }
 var _done := {}
 var _up := false
+var started := false       # (read by load498_stains.gd)
 ## compat draws no Decal nodes: the boxes (and layers) don't matter there; headless uses the dummy renderer and is treated like PC so the probe can measure
 static func active() -> bool:
 	return RenderingServer.get_current_rendering_method() != "gl_compatibility" or OS.get_cmdline_user_args().has("--decal358-force")
 
 func _ready() -> void:
 	if not active(): return
+	if _a.has("--load498-stains"): add_child(preload("res://scripts/level/load498/load498_stains.gd").new())
 	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 2.0): return
 	if not is_inside_tree(): return
 	var t0 := Time.get_ticks_msec()
-	for d in Game.level.find_children("*", "Decal", true, false): _fix(d as Decal)
-	_chars(Game.level)
-	_chars(Game.main if Game.main else Game.level)
+	started = true
+	if L498.ON:       # load498: characters leave the stains' layer in one frame, as before; only the boxes go on a few ms a frame
+		get_tree().node_added.connect(_added)
+		var ds := Game.level.find_children("*", "Decal", true, false)
+		for d in ds: (d as Decal).cull_mask = 1
+		_chars(Game.main if Game.main else Game.level)       # (the level is under it)
+		if log_on: print("[decal358] characters %d ms, %d meshes; %d stains" % [Time.get_ticks_msec() - t0, stats.chars, ds.size()])
+		var cam := get_viewport().get_camera_3d()
+		if cam:                                              # nearest boxes first
+			var c := cam.global_position
+			var far := {}
+			for d in ds: far[d.get_instance_id()] = (d as Decal).global_position.distance_squared_to(c)
+			ds.sort_custom(func(x, y): return far[x.get_instance_id()] < far[y.get_instance_id()])
+		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+		var t := Time.get_ticks_usec()
+		for d in ds:
+			if L498.due(t):
+				if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+				t = Time.get_ticks_usec()
+			if is_instance_valid(d) and (d as Node).is_inside_tree(): _fix(d as Decal)
+	else:
+		for d in Game.level.find_children("*", "Decal", true, false): _fix(d as Decal)
+		_chars(Game.level)
+		_chars(Game.main if Game.main else Game.level)
+		get_tree().node_added.connect(_added)
 	_up = true
 	if _a.has("--decal358-layerlog"): _layerlog()
-	get_tree().node_added.connect(_added)
 	stats.ms = Time.get_ticks_msec() - t0
 	if log_on: print("[decal358] ", stats)
 

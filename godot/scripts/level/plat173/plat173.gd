@@ -172,8 +172,8 @@ func _ready() -> void:
 
 func _scan() -> void:
 	for t in find_targets(L):
-		if not is_instance_valid(t.mi) or _done.has(t.mi): continue
-		_done[t.mi] = true
+		if not is_instance_valid(t.mi) or _done.has((t.mi as Object).get_instance_id()): continue
+		_done[(t.mi as Object).get_instance_id()] = true
 		apply(t.mi, t.kind)
 
 ## movers that appear later (the story's cargo lift) are caught here
