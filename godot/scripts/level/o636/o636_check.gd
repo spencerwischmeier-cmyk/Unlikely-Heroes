@@ -6,9 +6,9 @@ const C227 := preload("res://scripts/level/canopy227/canopy227.gd")
 const C495U := preload("res://scripts/level/cam495/cam495_units.gd")
 const P193 := preload("res://scripts/level/perf193/perf193.gd")
 
-var seen := {}                     # this frame, from cam187: key -> [key, inside, hits, top, wanted]
+var seen := {}                     # this frame, from cam187: key -> covers the picture the old way (two units can share a first piece, and so a key)
 var hid := {}                      # key -> { u, hold }
-var n := {frames = 0, units = 0, rays = 0, reach_diff = 0, ray_diff = 0, hid_diff = 0, hides = 0, held_frames = 0}
+var n := {frames = 0, units = 0, rays = 0, reach_diff = 0, ray_diff = 0, hid_diff = 0, hides = 0, held_frames = 0, shared = 0}
 var _said := 0
 
 ## the unit's box as cam187 kept it, looked at every frame, in records of its own (perf193 measures a unit anew only when its
@@ -23,8 +23,7 @@ func _box(u: Dictionary, key: int) -> AABB:
 
 ## from cam187, before it hides anything (a hidden piece answers no rays): the same unit with every ray on its own
 func look(c: Node, u: Dictionary, bx: AABB, lens: Vector3, dv: float, e: Array) -> void:
-	seen[e[0]] = e
-	if e[1]: return      # (the lens is inside it: no rays)
+	if e[1]: _saw(e[0], true); return      # (the lens is inside it: no rays)
 	var hits := 0; var top := 0
 	var reach := maxf(minf(u.get("reach", c.REACH), maxf(dv - 0.3, 0.5)), u.get("rmin", 0.0))
 	if C227.ON: reach = C227.reach(u, lens, reach, c.REACH)
@@ -36,6 +35,14 @@ func look(c: Node, u: Dictionary, bx: AABB, lens: Vector3, dv: float, e: Array) 
 	if hits != e[2] or top != e[3]:
 		n.ray_diff += 1
 		if n.ray_diff < 20: print("[o636-check] DIFFERENT rays at %s: %d %d, was %d %d" % [u.name, e[2], e[3], hits, top])
+	var need: int = u.get("need", c.POST_N if u.has("thin") else c.COVER_N)
+	var canopy: bool = c.on188() and not u.has("blk") and not u.has("thin") and top >= c.TOP_N and bx.position.y > lens.y - 0.3
+	# (cam495's covers() keeps a clock of its own, so cam187's answer is taken as it is)
+	_saw(e[0], hits >= need or canopy or e[4])
+
+func _saw(key: int, covers: bool) -> void:
+	if seen.has(key) and seen[key] != covers: n.shared += 1
+	seen[key] = covers or seen.get(key, false)
 
 ## before cam187 looks at anything
 func before(c: Node) -> void:
@@ -55,15 +62,11 @@ func frame(c: Node, lens: Vector3, vc: Vector3, dv: float, dt: float) -> void:
 		if not hid.has(key) and c._stands_on(bx): continue
 		if mine.has(key): continue      # (a few units are listed twice)
 		mine[key] = true; n.units += 1
-		var e = seen.get(key)
-		if e == null:
+		if not seen.has(key):
 			n.reach_diff += 1
 			if n.reach_diff < 20: print("[o636-check] DIFFERENT: %s is in reach, not looked at (rests %.2f, box %s, was %s)" % [u.name, float(u.get("_o6", 0.0)) - preload("res://scripts/level/o636/o636.gd").way, bx, u.box])
 			continue
-		var need: int = u.get("need", c.POST_N if u.has("thin") else c.COVER_N)
-		var canopy: bool = c.on188() and not u.has("blk") and not u.has("thin") and e[3] >= c.TOP_N and bx.position.y > lens.y - 0.3
-		# (cam495's covers() keeps a clock of its own, so cam187's answer is taken as it is)
-		if e[1] or e[2] >= need or canopy or e[4]:
+		if seen[key]:
 			hit[key] = true
 			if hid.has(key): hid[key].hold = c.HOLD
 			elif hid.size() < c.MAX_HID: hid[key] = { u = u, hold = c.HOLD }; n.hides += 1
