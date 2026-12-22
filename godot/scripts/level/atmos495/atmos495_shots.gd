@@ -28,14 +28,17 @@ var kinds := ["out", "up", "down", "side", "boss", "look"]
 var zones_only: Array = []
 var pair := OS.get_cmdline_user_args().has("--atmos495-pair")   # each view twice: <name>_off.png (atmos495 hidden) then <name>.png
 
+var node_name := "Atmos495"                                      # `--atmos495-node=<name>`: whose pieces the pair hides (Atmos496)
+
 func _atm(v: bool) -> void:
-	var a := L.get_node_or_null("Atmos495")
+	var a := L.get_node_or_null(node_name)
 	if a and a.has_method("set_shown"): a.set_shown(v)
 
 func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--atmos495-only="): kinds = Array(a.get_slice("=", 1).split(","))
 		if a.begins_with("--atmos495-zones="): zones_only = Array(a.get_slice("=", 1).split(","))
+		if a.begins_with("--atmos495-node="): node_name = a.get_slice("=", 1)
 	DirAccess.make_dir_recursive_absolute(dir)
 	_run.call_deferred()
 
