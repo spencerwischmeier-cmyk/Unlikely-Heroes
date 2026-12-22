@@ -36,7 +36,11 @@ func _run() -> void:
 	var cam := Camera3D.new(); cam.fov = 60; w.add_child(cam); cam.make_current()
 	for on in 2:
 		if on == 1: for p in pieces: g.add(p[1].mesh, p[1].global_transform, p[1].material_override)
-		for v in [["eye", Vector3(0.4, 2.2, 5.6)], ["low", Vector3(0.2, 0.9, 5.0)], ["far", Vector3(0.4, 2.6, 13.5)]]:
+		if on == 1 and OS.get_cmdline_user_args().has("--rings"):      # g654: rings part-way out, one starting near the rim
+			var r: Array[Vector4] = [Vector4(0.1, 1.3, 0.25, 1.1), Vector4(-0.9, 1.0, 0.5, 1.1), Vector4(1.5, -0.4, 0.3, 1.0), Vector4(3.7, -0.7, 0.3, 1.0), Vector4(-3.4, -1.3, 0.35, 1.2), Vector4.ZERO]
+			for m: ShaderMaterial in g.mats.values(): m.set_shader_parameter("rings", r)
+			for m: ShaderMaterial in x._mats.values(): m.set_shader_parameter("rings", r)
+		for v in [["eye", Vector3(0.4, 2.2, 5.6)], ["low", Vector3(0.2, 0.9, 5.0)], ["far", Vector3(0.4, 2.6, 13.5)], ["near", Vector3(0.9, 1.9, 3.2)]]:
 			cam.position = v[1]; cam.look_at(Vector3(0, 0.3, -1.2))
 			for i in 14: await get_tree().process_frame
 			await RenderingServer.frame_post_draw
