@@ -83,6 +83,7 @@ static func build(L: Node3D) -> void:
 	life.add_quip(ZIP[2], 3.5, ["gardens_zip_1"], true)
 	life.add_quip(Vector3(-41, GROVE_Y, -58.5), 3.0, ["gardens_hive_1"])
 	life.add_quip(Vector3(-41, Y, -37.3), 2.0, ["gardens_bot_1"])
+	preload("res://scripts/level/tree549/tree549.gd").run(K, load("res://scripts/level/areas/gardens.gd"))   # trees, bridge, dome and arch up close (PC)
 	K.flush()
 	_debug_spots(L)
 

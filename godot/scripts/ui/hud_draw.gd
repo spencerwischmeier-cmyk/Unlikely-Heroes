@@ -5,6 +5,7 @@ extends RefCounted
 ##
 ## Use from any Control's draw callback:  HD.panel(ctrl, rect, accent)  /  HD.icon(ctrl, "sprocket", centre, 20, colour)
 
+const P496 := preload("res://scripts/level/pad496/pad496.gd")
 const U495 := preload("res://scripts/level/ui495/ui495.gd")   # ui495: PC spacing / alignment fixes (--no-ui495)
 const INK := Color(0.02, 0.035, 0.08, 0.96)          # outlines
 const PANEL_TOP := Color(0.16, 0.23, 0.38, 0.92)
@@ -136,6 +137,10 @@ static func text(ci: CanvasItem, f: Font, pos: Vector2, s: String, size: int, co
 	var x := pos.x - (w * 0.5 if align == 1 else (w if align == 2 else 0.0))
 	if Engine.has_meta("t264"): Engine.get_meta("t264").txt(ci, f, Vector2(x, pos.y), s, size)   # text264 logger (off unless --text264-log)
 	outline = capped_outline(size, outline)
+	if P496.live and P496.rich(f, s, size):     # pad496: a button named in it shows as its picture
+		var pw := P496.width(f, s, size)
+		P496.draw(ci, f, Vector2(pos.x - (pw * 0.5 if align == 1 else (pw if align == 2 else 0.0)), pos.y), s, size, _fade(col, alpha), outline, _fade(INK, U495.outline_a(col, alpha)))
+		return pw
 	if outline > 0: ci.draw_string_outline(f, Vector2(x, pos.y), s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, outline, _fade(INK, U495.outline_a(col, alpha)))
 	ci.draw_string(f, Vector2(x, pos.y), s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, _fade(col, alpha))
 	return w

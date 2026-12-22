@@ -144,10 +144,10 @@ func cone(from: Vector3, dir: Vector3, length: float, radius: float) -> void:
 	if not gantry: return
 	if Device.phone() and not OS.get_cmdline_user_args().has("--no-lite-extra"): return
 	if cone_mat == null:
-		var sh := Shader.new(); sh.code = CONE
+		var sh := Shader.new(); sh.code = preload("res://scripts/level/cone555/cone555.gd").code(CONE)   # soft on both sides (PC)
 		cone_mat = ShaderMaterial.new(); cone_mat.shader = sh
 	var cm := CylinderMesh.new(); cm.top_radius = 0.35; cm.bottom_radius = radius; cm.height = length
-	cm.radial_segments = 14; cm.rings = 1; cm.cap_top = false; cm.cap_bottom = false
+	cm.radial_segments = preload("res://scripts/level/cone555/cone555.gd").segs(14); cm.rings = 1; cm.cap_top = false; cm.cap_bottom = false
 	var mi := MeshInstance3D.new(); mi.mesh = cm; mi.material_override = cone_mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.visibility_range_end = 160.0
 	var d := dir.normalized()

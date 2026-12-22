@@ -12,6 +12,9 @@ const Device := preload("res://scripts/device.gd")
 const MIN_PX := 1.0
 const P498 := preload("res://scripts/level/phys498/phys498.gd")
 const PER_TICK := 64
+const CUT := 6.0             # (img497) the camera moved this far in one tick: a cut, a respawn or a load
+const CUT_TICK := 1024       # then every piece is sized again within a few ticks, not over half a second
+static var CUTS := not OS.get_cmdline_user_args().has("--no-img497")
 
 static func on() -> bool:
 	if OS.get_cmdline_user_args().has("--no-aa280") or Device.phone(): return false
@@ -27,6 +30,8 @@ var _stack: Array = []
 var _lines: Array = []     # [node, base scale, thin-axis mask (Vector3 of 0/1), thickness m, half length m, long axis]
 var _i := 0
 var patched := 0
+var _was := Vector3.INF
+var _due := 0                # pieces still sized for where the camera was before a cut
 
 func _ready() -> void:
 	patched = patch_cutouts()
@@ -66,9 +71,13 @@ func _physics_process(_dt: float) -> void:
 	var h := vp.get_visible_rect().size.y * (vp.scaling_3d_scale if vp.scaling_3d_mode != Viewport.SCALING_3D_MODE_BILINEAR or vp.scaling_3d_scale < 1.0 else 1.0)
 	var k := 2.0 * tan(deg_to_rad(cam.fov) * 0.5) / maxf(h, 1.0)   # metres per pixel per metre of distance
 	var cp := cam.global_position
+	if CUTS and cp.distance_squared_to(_was) > CUT * CUT: _due = _lines.size()
+	_was = cp
+	var many := CUT_TICK if _due > 0 else PER_TICK
+	_due = maxi(_due - many, 0)
 	var odo := P498.lens(cp, k)
 	var now := Engine.get_physics_frames()
-	for j in mini(PER_TICK, _lines.size()):
+	for j in mini(many, _lines.size()):
 		_i = (_i + 1) % _lines.size()
 		var e: Array = _lines[_i]
 		if e.size() > 8 and odo < e[7] and now < e[8] and P498.ON:     # phys498: the lens has not moved enough to matter

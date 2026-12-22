@@ -29,6 +29,7 @@ const MAX_ROWS := 4
 const GizmartActor := preload("res://scripts/chars/gizmart_actor.gd")
 const Device := preload("res://scripts/device.gd")
 const HintDev := preload("res://scripts/level/hint_devices.gd")
+const P498 := preload("res://scripts/level/pad498/pad498.gd")
 const T27 := preload("res://scripts/systems/teach27.gd")   # weapon jobs in the shop line (`--no-teach27`)
 ## Tune-Up Bench (2026-12-09): weapon mods under their own header after the stock, opened by weapon level and paid in
 ## Chrome Nibs (systems/tuneup.gd). A fitted mod's row switches it off and on. `--no-tuneup` hides them.
@@ -233,12 +234,13 @@ func _buy(id: String) -> void:
 	if Tune.MODS.has(id): _buy_mod(id, it); return
 	if Game.has(id):
 		if ux:
-			info_text = _status(id)
+			info_text = P498.keep(_status(id), _status.bind(id))
 			Snd.play("ui_move", -6)
 			_refresh()
 		return
 	if Game.spend_nuts(int(it.price)):
 		Game.unlock(id)
+		preload("res://scripts/level/dodger496/dodger496.gd").bought(_owned_n())     # dodger496: Dodger on the first buy
 		Snd.play("shop_buy", -2)
 		Snd.voice_queue.clear()
 		if Snd.voice_player: Snd.voice_player.stop()
@@ -270,6 +272,7 @@ func _buy_mod(id: String, it: Dictionary) -> void:
 		info_text = "This slot opens when the %s reaches V%d. Keep using it!" % [wname, int(it.lv)]
 		_fx_deny(id)
 	elif Tune.buy(id):
+		preload("res://scripts/level/dodger496/dodger496.gd").bought(_owned_n())
 		Snd.play("shop_buy", -2)
 		Snd.voice_queue.clear()
 		if Snd.voice_player: Snd.voice_player.stop()
@@ -286,6 +289,11 @@ func _buy_mod(id: String, it: Dictionary) -> void:
 		_fx_deny(id)
 	_refresh()
 
+## how many of the shop's things Vesk has
+func _owned_n() -> int:
+	var all: Array = ITEMS.keys() + Upg.ITEMS.keys() + Fund.ITEMS.keys()
+	return all.filter(func(k): return Game.has(k)).size() + Tune.MODS.keys().filter(func(k): return Tune.owned(k)).size()
+
 func _vesk_buy_line() -> void:
 	# Vesk grumbles once Gizmart's pitch is done (queued behind it)
 	if randf() < 0.6:
@@ -294,16 +302,16 @@ func _vesk_buy_line() -> void:
 
 func _shop_input() -> void:
 	if bench and bench.visible: return   # the bench screen reads its own keys
-	if Input.is_action_just_pressed("pause") or Input.is_action_just_pressed("dash") or Input.is_action_just_pressed("interact"):
+	if P496.back(Input.is_action_just_pressed("pause") or Input.is_action_just_pressed("dash") or Input.is_action_just_pressed("interact")):   # pad496: Circle leaves, Cross buys, however they are bound
 		_close(); return
 	var f := panel.get_viewport().gui_get_focus_owner()
-	if (Input.is_action_just_pressed("move_forward") or Input.is_action_just_pressed("move_back")) and not (Input.is_action_just_pressed("ui_up") or Input.is_action_just_pressed("ui_down")):   # menus206: the stick is both, and the focus already moved
+	if P496.steps(Input.is_action_just_pressed("move_forward") or Input.is_action_just_pressed("move_back")) and not (Input.is_action_just_pressed("ui_up") or Input.is_action_just_pressed("ui_down")):   # menus206: the stick is both, and the focus already moved
 		var idx := -1
 		for i in rows.size(): if rows[i].button == f: idx = i
 		var step := -1 if Input.is_action_just_pressed("move_forward") else 1
 		if rows.size() > 0:
 			idx = clampi(idx + step, 0, rows.size() - 1); rows[idx].button.grab_focus(); Snd.play("ui_move", -8)
-	if Input.is_action_just_pressed("jump"):
+	if Input.is_action_just_pressed("jump") and not P496.P501.step():     # pad501: JUMP on the d-pad bought on every step
 		for r in rows: if r.button == f: _press_buy(r.id)
 
 # ---------------------------------------------------------------- UI
@@ -311,6 +319,7 @@ func _shop_input() -> void:
 ## Gizmart screen face, a scrolling LED ticker, a wallet chip, item rows with emblem medallions,
 ## a light sweep on the selected row, coin confetti on a purchase and a shake when you're short.
 const HD := preload("res://scripts/ui/hud_draw.gd")
+const P496 := preload("res://scripts/level/pad496/pad496.gd")
 const GREEN := Color(0.55, 1.0, 0.45)
 const GOLD := Color(1.0, 0.82, 0.3)
 const TICKER := "SKYHARBOR SKY-HIGH EDITION   +++   PRICES SO LOW THEY FLOAT! (PRICES DO NOT FLOAT.)   +++   NO REFUNDS, NO RETURNS, NO QUESTIONS   +++   NOW WITH 12% MORE BLAST   +++   "
@@ -413,7 +422,7 @@ func _fill(stock: Array) -> void:
 		b.gui_input.connect(_row_input)
 		b.pressed.connect(_row_pressed.bind(id))
 		b.mouse_entered.connect(func(): if not Device.touch() and not b.has_focus(): b.grab_focus(); Snd.play("ui_move", -10))
-		b.focus_entered.connect(func(): info_text = _status(id))
+		b.focus_entered.connect(func(): info_text = P498.keep(_status(id), _status.bind(id)))
 		list.add_child(b)
 		rows.append({ id = id, button = b })
 	bench_header = null
@@ -427,7 +436,7 @@ func _fill(stock: Array) -> void:
 		b.gui_input.connect(_row_input)
 		b.pressed.connect(_row_pressed.bind("bench"))
 		b.mouse_entered.connect(func(): if not Device.touch() and not b.has_focus(): b.grab_focus(); Snd.play("ui_move", -10))
-		b.focus_entered.connect(func(): info_text = _status("bench"))
+		b.focus_entered.connect(func(): info_text = P498.keep(_status("bench"), _status.bind("bench")))
 		list.add_child(b)
 		rows.append({ id = "bench", button = b })
 	if U495.on() and rows.size() <= MAX_ROWS:   # ui495: no scroll bar, so the rows take its room
@@ -597,7 +606,7 @@ func _draw_panel() -> void:
 	var pad: bool = Game.player != null and Game.player.get("using_pad") == true
 	var hx := 34.0
 	var hy := r.size.y - 26.0
-	var hints := [["L", "CHOOSE"], ["A", "BUY"], ["B", "LEAVE"]] if pad else [[preload("res://scripts/level/a11y495/a11y495.gd").keys(["move_forward", "move_back"], "W/S"), "CHOOSE"], [preload("res://scripts/level/a11y495/a11y495.gd").keys(["jump"], "SPACE"), "BUY"], [preload("res://scripts/pc_settings.gd").label("interact", "E"), "LEAVE"]]   # menus206, a11y495: the keys as bound
+	var hints := [["L", "CHOOSE"], ["A", "BUY"], ["B", "LEAVE"]] if pad else [[P496.P497.choose_key("W/S"), "CHOOSE"], [P496.P497.buy_key(), "BUY"], [P496.P497.leave_key(preload("res://scripts/pc_settings.gd").label("interact", "E")), "LEAVE"]]   # menus206, a11y495: the keys as bound
 	if Device.touch() and not pad: hints = [["TAP", "CHOOSE"], ["TAP AGAIN", "BUY"]] + ([["DRAG", "SCROLL"]] if rows.size() > MAX_ROWS else []) + [["BACK", "LEAVE"]]
 	for h in hints:
 		var key: String = h[0]
@@ -823,7 +832,7 @@ func _bench_closed() -> void:
 	panel.visible = true
 	_refresh()
 	for r in rows: if r.id == "bench": r.button.grab_focus()
-	info_text = _status("bench")
+	info_text = P498.keep(_status("bench"), _status.bind("bench"))
 
 ## The shop's row for the bench: a nib medallion, what it is, how many nibs you hold, and an OPEN tag.
 func _draw_bench_row(b: Button) -> void:

@@ -149,6 +149,7 @@ static func _towers(root: Node3D) -> void:
 	var spire_mat: Material = body_mat
 	if Skyline.on():   # window grids, palette bands, billboards and aircraft lights in one shader (skyline_look.gd)
 		body_mat = Skyline.material(0); spire_mat = Skyline.material(1)
+	root.set_meta("towers", [bodies, tapers])      # tower514 wraps cloud round them where they go through the cloud layers
 	_mm(root, cyl, body_mat, bodies)
 	_mm(root, taper, body_mat, tapers)
 	_mm(root, dome, dome_mat, domes)
