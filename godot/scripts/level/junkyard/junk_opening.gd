@@ -106,9 +106,9 @@ func _fight_checks(st) -> void:
 			if is_instance_valid(b) and not b.dead and ((b.get("state") == "fuse" and b.get("plated") != true) or preload("res://scripts/level/teach415/teach415.gd").roller_close(b)):   # teach415: up as it rolls in, before the ring
 				_fuse_done = true
 				var show := func():
-					var how := HintDev.pick({ kb = "Step out of the ring, or swing first (F): the wrench sends it back at its friends.",
-						pad = "Step out of the ring, or swing first ({melee}): the wrench sends it back at its friends.",
-						touch = "Step out of the ring, or HIT it first: the wrench sends it back at its friends." })
+					var how := HintDev.pick({ kb = "Step out of the ring, or swing first (F): the wrench bats the Roller back at its friends.",
+						pad = "Step out of the ring, or swing first ({melee}): the wrench bats the Roller back at its friends.",
+						touch = "Step out of the ring, or HIT it first: the wrench bats the Roller back at its friends." })
 					Game.hud.toast("RED RING = BOOM", how, Color(1.0, 0.45, 0.3), 4.5)
 					return 4.5
 				Teach.request("junk_fuse", show, { prio = 0, fight_ok = true, talk_ok = true, ttl = 14.0, dur = 4.5 })

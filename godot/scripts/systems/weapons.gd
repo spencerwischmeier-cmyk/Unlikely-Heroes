@@ -366,7 +366,7 @@ func _draw_wheel() -> void:
 		if owned:
 			var lv: int = c.level(id)
 			var maxed := lv >= 5
-			var lr := Rect2(bc + side * (bs + 24) - Vector2(23, 13), Vector2(46, 26))
+			var lr := Rect2(bc + side * (bs + (34 if preload("res://scripts/level/ui495/ui495.gd").on() else 24)) - Vector2(23, 13), Vector2(46, 26))   # ui495: V chip clear of the next medallion
 			HD.panel(ci, lr, Color(1.0, 0.82, 0.3) if maxed else Color.WHITE, 8, 0.0, appear,
 				Color(0.55, 0.4, 0.08, 0.97) if maxed else HD.PANEL_TOP, Color(0.3, 0.2, 0.04, 0.97) if maxed else HD.PANEL_BOT)
 			HD.text(ci, font, lr.get_center() + Vector2(0, 7), "V%d" % lv, 18, Color(1.0, 0.82, 0.3) if maxed else Color.WHITE, 1, 4, appear)
@@ -396,7 +396,7 @@ func _draw_wheel() -> void:
 		var col: Color = c.weapon_color(id) if owned else Color(0.65, 0.7, 0.78)
 		var nm: String = c.weapon_name(id) if owned else "LOCKED"
 		var ns := 24
-		while ns > 16 and font.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, ns).x > 176: ns -= 1
+		while ns > 16 and font.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, ns).x > (150 if preload("res://scripts/level/ui495/ui495.gd").on() else 176): ns -= 1   # ui495: long names clear the hub rim
 		HD.text(ci, font, O + Vector2(0, -38), nm, ns, col.lightened(0.15), 1, 6)
 		ci.draw_line(O + Vector2(-60, -28), O + Vector2(60, -28), Color(col, 0.6), 2.0, true)
 		var info := ""

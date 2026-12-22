@@ -19,6 +19,7 @@ extends Node3D
 ## Last stand (below 25%, phase 2)
 ##   Quake stomp  it rears up on its tracks (a ring at its feet, the lamps strobe), then crashes down and
 ##                sends two shockwave rings rolling out across the yard: jump each ring as it reaches you
+##                (boss495: one ring from the rip on, two in the last stand; a rivet fan follows each stomp)
 ## Feel (`--no-boss-feel` turns all of this off): the rivet fan shows its aim lines and locks them a
 ## beat before it fires; big hits (3+) rock the turret, knock bolts off and freeze the frame a moment,
 ## and a 6+ hit during the fan wind-up jams the volley; the phase change opens with a slow-motion
@@ -66,6 +67,7 @@ const Spec := preload("res://scripts/chars/crane_spec.gd")
 const K318 := preload("res://scripts/level/knock318/knock318.gd")   # knock318 (`--no-knock318`)
 const A35 := preload("res://scripts/audio35.gd")   # audio35: the boss33 beats' sounds (`--no-audio35`: as before)
 const B198 := preload("res://scripts/level/boss198/boss198.gd")   # boss198: slam lock cue, no rivet fan from off-screen (`--no-boss198`)
+const B495 := preload("res://scripts/level/boss495/boss495.gd")   # boss495: attack variety, double slam, Overtime surge (`--no-boss495`)
 const P39 := preload("res://scripts/systems/progress39.gd")   # ux39: JUMP! / GRIND! as big HUD words on touch screens
 var NAME := "CRANE BOT"          # (from spec: these were consts before boss33)
 var BOSS_HP := 200.0
@@ -424,6 +426,7 @@ func spawn(pos: Vector3, area_: Rect2) -> void:
 	if spec == null: spec = Spec.default_spec()
 	NAME = spec.name; BOSS_HP = spec.hp
 	sweeps_done = 0; sweep_teach = false; stuck_n = 0
+	for k in ["b495_hist", "b495_pair", "b495_last"]: if has_meta(k): remove_meta(k)   # boss495: a fresh fight
 	area = area_; floor_y = pos.y
 	position = Vector3(pos.x, 24, pos.z)
 	state = "intro"; st_t = 4.2; t = 0; flash = 0; yaw = PI; turn_yaw = PI; pitch = 0.2; sprays = 0; last_attack = ""
@@ -474,6 +477,7 @@ func damage(amount: float, _point: Vector3, _dir: Vector3) -> bool:
 	Game.bot_hit.emit(self, amount)
 	var a := amount
 	if fin: a = fin.on_damage(amount, _point)
+	a = B495.guard(self, a, _point)   # boss495
 	var mult := 1.5 if stun_t > 0.0 else 1.0
 	var k := _hurt(a * mult)
 	if pol and not k: pol.on_hit(a * mult, _point, mult)
@@ -748,7 +752,7 @@ func _physics_process(dt: float) -> void:
 	if strain_snd != null and state != "jib_stuck": _strain_off()
 	if pol:
 		pol.tick(dt)
-		if spec.live_deck and pol.want_overtime() and state not in ["intro", "rip", "dying", "stunned", "deck", "overtime"] and not Game.input_locked: pol.start_overtime()
+		if spec.live_deck and pol.want_overtime() and B495.roar_ok(self) and state not in ["intro", "rip", "dying", "stunned", "deck", "overtime"] and not Game.input_locked: pol.start_overtime()
 	if not Game.input_locked: _tick_quakes(dt)
 	if fin and state not in ["intro", "dying"] and not Game.input_locked: fin.tick(dt)
 	match state:
@@ -887,10 +891,10 @@ func _fight(dt: float, hero: Vector3, hero_flat: Vector3, to_hero: Vector3, hd: 
 			if st_t <= 0.0:
 				rotation.x = 0.0
 				FX.explosion(position + Vector3(0, 0.3, 0), 0.9); FX.shake(1.4); FX.stop(0.06)
-				_quake_ring(); quake_next = 0.85
-				state = "quake"; st_t = 1.9
+				_quake_ring(); quake_next = B495.second_ring(self)
+				state = "quake"; st_t = B495.quake_len(self)
 		"quake":
-			if st_t <= 0.0: state = "idle"; st_t = spec.idle_gap * randf_range(1.0, 1.4) / speed
+			if st_t <= 0.0 and not B495.follow(self): state = "idle"; st_t = spec.idle_gap * randf_range(1.0, 1.4) / speed
 		"stunned":
 			if phase == 1: pitch += (0.25 - pitch) * (1.0 - exp(-4.0 * dt))
 			jib_h += (0.45 - jib_h) * (1.0 - exp(-8.0 * dt))
@@ -923,6 +927,7 @@ func _pick_attack(speed: float, angry: bool) -> void:
 	else:
 		opts = ["sweep", "sweep", "spray"]
 		if _bots_in_arena() < 3: opts.append("crew")
+		if not no_feel: B495.options(self, opts, angry)   # boss495
 		if angry and not no_feel: opts.append("quake"); opts.append("quake")
 		if angry and pol and pol.can_deck() and spec.live_deck: opts.erase("quake"); opts.append("deck"); opts.append("deck")
 		if fin and fin.can_shutter(): opts.append("shutter")
@@ -931,6 +936,7 @@ func _pick_attack(speed: float, angry: bool) -> void:
 	if nxt == last_attack and randf() < 0.7:
 		var others := opts.filter(func(o): return o != nxt)
 		if not others.is_empty(): nxt = others.pick_random()
+	nxt = B495.pick(self, nxt, opts, angry)   # boss495
 	if phase == 2 and sweeps_done == 0 and spec.teach_sweeps > 0: nxt = "sweep"     # boss33: phase 2 opens on its new move
 	if force_next == "shutter" and not (fin and fin.can_shutter()): nxt = "sweep" if phase == 2 else nxt
 	elif force_next == "deck" and not (pol and pol.can_deck()): pass     # (no Live Deck before Overtime)
@@ -938,7 +944,7 @@ func _pick_attack(speed: float, angry: bool) -> void:
 	last_attack = nxt; state = nxt
 	match nxt:
 		"slam":
-			st_t = spec.slam_tell / speed; warn.visible = true; Snd.at("crane_warn", position, 0, 0.0)
+			st_t = spec.slam_tell / speed; warn.visible = true; Snd.at("crane_warn", position, 0, 0.0); B495.slam_start(self)
 			if not said_slam: said_slam = true; Game.say("boss_slam")
 		"spray": st_t = 0.8; sprays = 2 if (phase == 2 or angry) else 1
 		"crew": st_t = 1.2
@@ -971,10 +977,10 @@ func _magnet_slam(dt: float, hero: Vector3, speed: float) -> void:
 			var hp_ := Vector3(mag.x, position.y, mag.z)
 			FX.explosion(hp_ + Vector3(0, 0.3, 0), 1.2); FX.ring(hp_ + Vector3(0, 0.06, 0), Color(1, 0.3, 0.2), 1.3); FX.shake(1.3); Snd.at("crane_slam", hp_, 4)
 			if Vector2(hero.x - hp_.x, hero.z - hp_.z).length() < 2.2 and hero.y < position.y + 1.4: combat.hurt_player(2, hp_)
-			state = "hold"; st_t = (1.35 if fin and fin.proxy else 1.0) / speed; warn.visible = false
+			state = "hold"; st_t = B495.hold_time(self, (1.35 if fin and fin.proxy else 1.0) / speed); warn.visible = false
 			_pull_crates(hp_)
 	elif state == "hold":
-		if st_t <= 0.0:
+		if st_t <= 0.0 and not B495.again(self):   # boss495: the second drop of a pair
 			state = "idle"; st_t = spec.idle_gap * randf_range(1.3, 1.9) / speed
 			for c in crates: c.charge = 0.0
 

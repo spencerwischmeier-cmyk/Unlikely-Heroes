@@ -8,6 +8,7 @@ const X129 := preload("res://scripts/level/fix129/fix129.gd")
 const X482 := preload("res://scripts/level/fx482/fx482.gd")   # fx482: dead/unborn burst particles drawn at the burst point
 const F399 := preload("res://scripts/level/fix399/fix399.gd")   # fix399: chunks / flashes at the lens (`--no-fix399`)
 const X135 := preload("res://scripts/level/fix135/fix135.gd")
+const X495 := preload("res://scripts/level/fx495/fx495.gd")   # fx495: streak sparks, swelling smoke, blasts sized to their scale (PC, `--no-fx495`)
 const I267 := preload("res://scripts/level/impact267/impact267.gd")
 var shake_request := 0.0
 var hitstop := 0.0
@@ -95,6 +96,7 @@ func _emit(pos: Vector3, mesh: Mesh, mat: Material, amount: int, life: float, sp
 	p.gravity = gravity
 	p.scale_amount_min = scale.x; p.scale_amount_max = scale.y
 	p.damping_min = 1.0; p.damping_max = 3.0
+	X495.style(p, mesh, mat)   # fx495
 	F399.emit(p, pos, mesh == _chunk_mesh)   # fix399: chunks dither out at the lens and fly away from it; glows fade out near it
 	if not fresh:
 		p.angular_velocity_min = 0.0; p.angular_velocity_max = 0.0
@@ -106,6 +108,7 @@ func _emit(pos: Vector3, mesh: Mesh, mat: Material, amount: int, life: float, sp
 	else:
 		p.scale_amount_curve = null
 	preload("res://scripts/level/keep494/keep494.gd").fx(p)   # keep494: keep-scale on, never-meant sizes retuned (`--no-keep494`)
+	X495.shape(p, mesh)   # fx495
 	p.local_coords = false
 	if fresh: add_child(p)
 	p.global_position = pos
@@ -128,6 +131,7 @@ func _done(p: CPUParticles3D) -> void:
 func sparks(pos: Vector3, color := Color(0.7, 0.98, 1.0), n := 12, speed := 6.0) -> void:
 	S430.at(pos)   # shake430: where a shake in the same moment came from
 	_emit(pos, _spark_mesh, _bill(color, 3.0), n, 0.35, Vector2(speed * 0.3, speed), Vector3(0, -12, 0), Vector2(0.6, 1.4))
+	X495.real()   # fx495: the glow at its own 0.6 m
 	_emit(pos, _fire_mesh, _bill(color, 2.0), 1, 0.12, Vector2.ZERO, Vector3.ZERO, Vector2(0.6, 0.6))
 
 func puff(pos: Vector3, color := Color(0.85, 0.9, 1.0)) -> void:
@@ -143,12 +147,14 @@ func dust(pos: Vector3, n := 7, size := 1.0, dir := Vector3.UP, spread := 88.0) 
 	var p := _emit(pos + Vector3(0, 0.08, 0), _smoke_mesh, m, n, 0.55, Vector2(1.2, 3.2) * size, Vector3(0, 0.6, 0), Vector2(0.35, 0.8) * size, spread, dir)
 	p.damping_min = 5.0; p.damping_max = 8.0
 
+var _x495_bot := false   # fx495: the blast is a bot's death
 func explosion(pos: Vector3, scale := 1.0, chunk_mats: Array = []) -> void:
 	preload("res://scripts/level/rumble424/rumble424.gd").at(pos)   # rumble424
 	S430.at(pos)   # shake430: where a shake in the same moment came from
 	X59.boom(pos, scale)   # fx59: ground shockwave, scorch, embers, smoke by size
 	preload("res://scripts/level/danger364/danger364.gd").boom(pos, scale)   # danger364: people react to blasts
 	preload("res://scripts/level/blast393/blast393.gd").boom(pos, scale)   # blast393: the air round a blast is pushed
+	if X495.ON: X495.explosion(pos, scale, chunk_mats, _x495_bot); return   # fx495
 	var hk := X129.heat(); var sk := X129.size(); var k399 := F399.core(pos, scale, sk); sk *= k399; hk *= k399    # fix399: cores smaller and dimmer near the lens; fix129: dimmer, smaller cores (the old ones stacked into a solid white cloud)
 	_emit(pos, _fire_mesh, _bill(Color(1.0, 0.55, 0.16), 3.0 * hk), 14, 0.55, Vector2(1, 4) * scale, Vector3(0, 1.5, 0), Vector2(1.2, 2.6) * scale * sk)
 	_emit(pos, _fire_mesh, _bill(Color(1.0, 0.85, 0.55), 4.0 * hk), 3, 0.18, Vector2(0, 1), Vector3.ZERO, Vector2(2.5, 3.5) * scale * sk)
@@ -225,10 +231,11 @@ func hit_sparks(pos: Vector3, dir: Vector3, color := Color(1, 0.85, 0.5), n := 1
 func death_burst(pos: Vector3, scale := 1.0, chunk_mats: Array = [], color := Color(1, 0.55, 0.2)) -> void:
 	preload("res://scripts/level/rumble424/rumble424.gd").at(pos)   # rumble424
 	S430.at(pos)   # shake430: where a shake in the same moment came from
-	explosion(pos, scale, chunk_mats)
-	if not Game.calm(): _emit(pos, _fire_mesh, _bill(Color(1, 0.9, 0.7) if X135.off else Color(1, 0.68, 0.36), 5.0 * X129.heat()), 1, 0.1, Vector2.ZERO, Vector3.ZERO, Vector2.ONE * maxf(0.002, minf(4.0 * scale * X129.size(), F399.cap(pos))))   # (the white pop: not with reduced flashing)
-	_emit(pos, _spark_mesh, _bill(color, 4.0), 30, 0.5, Vector2(6, 14) * scale, Vector3(0, -6, 0), Vector2(0.8, 1.8), 100, Vector3.UP)
-	ring(pos + Vector3(0, -0.3, 0), color, scale * (1.4 if X135.off else 0.55))
+	_x495_bot = true; explosion(pos, scale, chunk_mats); _x495_bot = false
+	if X495.ON: X495.death_sparks(pos, scale, color)   # fx495
+	elif not Game.calm(): _emit(pos, _fire_mesh, _bill(Color(1, 0.9, 0.7) if X135.off else Color(1, 0.68, 0.36), 5.0 * X129.heat()), 1, 0.1, Vector2.ZERO, Vector3.ZERO, Vector2.ONE * maxf(0.002, minf(4.0 * scale * X129.size(), F399.cap(pos))))   # (the white pop: not with reduced flashing)
+	if not X495.ON: _emit(pos, _spark_mesh, _bill(color, 4.0), 30, 0.5, Vector2(6, 14) * scale, Vector3(0, -6, 0), Vector2(0.8, 1.8), 100, Vector3.UP)
+	if not X495.ON: ring(pos + Vector3(0, -0.3, 0), color, scale * (1.4 if X135.off else 0.55))
 	for i in 2:
 		var off := Vector3(randf_range(-0.6, 0.6), randf_range(0.1, 0.7), randf_range(-0.6, 0.6)) * scale
 		get_tree().create_timer(0.12 + i * 0.13).timeout.connect(func(): sparks(pos + off, Color(1, 0.7, 0.3), 10, 5.0 * scale))
@@ -237,13 +244,16 @@ func death_burst(pos: Vector3, scale := 1.0, chunk_mats: Array = [], color := Co
 func smoke_trail(pos: Vector3, scale := 1.0) -> void:
 	if preload("res://scripts/level/vfx255/vfx255.gd").smoke_full(): return   # vfx255: fight smoke cap (PC)
 	var m := _bill(Color(0.3, 0.3, 0.34), 1.0, false, true, 0.6)
+	X495.real()   # fx495: puffs at their own size
 	_emit(pos, _smoke_mesh, m, 2, 0.9, Vector2(0.2, 0.8), Vector3(0, 1.0, 0), Vector2(0.5, 1.1) * scale, 60)
+	X495.real()
 	_emit(pos, _fire_mesh, _bill(Color(1, 0.5, 0.15), 2.5), 1, 0.2, Vector2.ZERO, Vector3.ZERO, Vector2(0.5, 0.8) * scale)
 
 ## A thin rising smoke wisp (a damaged bot smouldering). Smoke only, no flame.
 func wisp(pos: Vector3, scale := 1.0) -> void:
 	if preload("res://scripts/level/vfx255/vfx255.gd").smoke_full(): return   # vfx255: fight smoke cap (PC)
 	var m := _bill(Color(0.32, 0.32, 0.36), 1.0, false, true, 0.5)
+	X495.real(1.5)   # fx495: a thin wisp (it drew 1 m puffs over the bot)
 	_emit(pos, _smoke_mesh, m, 2, 1.0, Vector2(0.3, 0.9), Vector3(0, 1.6, 0), Vector2(0.35, 0.8) * scale, 25)
 
 ## Telegraph: a flat ring on the ground with a disc that fills it over `time` seconds, then vanishes.

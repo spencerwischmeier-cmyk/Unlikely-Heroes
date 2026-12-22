@@ -268,7 +268,7 @@ func _menu_sound(k: String) -> bool:
 ## plays on under the pause menu by design: the music (muffled) and the ambience beds of the always-running
 ## directors (they dip); Snd.menu_duck / audio_director handle those
 func _plays_under_menu(k: String) -> bool:
-	for a in ["audio.Windsnd365|", "audio.Beds|"]: if k.begins_with(a): return true
+	for a in ["audio.Windsnd365|", "audio.Beds|", "audio.Menu495|"]: if k.begins_with(a): return true
 	return k.begins_with("audio.MUSIC|") or k.begins_with("audio.LOOP|") or k.begins_with("audio.AudioDirector|") or k.begins_with("audio.AudioSpace|")
 
 func _check(st: String, name: String, ok: bool, extra := "") -> void:

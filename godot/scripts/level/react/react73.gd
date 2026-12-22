@@ -449,6 +449,7 @@ func _step(dt: float, pp: Vector3) -> void:
 	while i >= 0:
 		var it: Dictionary = active[i]
 		var done := false
+		if it.has("piv") and not is_instance_valid(it.piv): active.remove_at(i); i -= 1; continue     # way495: an awning another layer freed mid-swing (an error every frame)
 		match it.kind:
 			"awning":
 				it.v += (-70.0 * it.a - 5.0 * it.v) * dt

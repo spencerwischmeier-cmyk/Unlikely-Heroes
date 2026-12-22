@@ -9,6 +9,8 @@ const Pad := preload("res://scripts/pad.gd")
 var _shake_last := 0.0
 var _center_t := 0.0
 var _center_from := 0.0
+var _center_pitch := 0.0
+const P495 := preload("res://scripts/level/pad495/pad495.gd")
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -41,11 +43,13 @@ func _process(dt: float) -> void:
 	_shake_last = s
 	# R3: swing the camera back behind the hero
 	if not Game.input_locked and InputMap.has_action("cam_center") and Input.is_action_just_pressed("cam_center") and "face_yaw" in p and "yaw" in cam:
-		_center_t = 0.22; _center_from = cam.yaw
+		_center_t = 0.22; _center_from = cam.yaw; _center_pitch = cam.pitch
+	if _center_t > 0.0 and P495.pushing(): _center_t = 0.0   # pad495: the look stick takes over
 	if _center_t > 0.0:
 		_center_t = maxf(0.0, _center_t - dt)
 		var k := 1.0 - _center_t / 0.22
 		cam.yaw = lerp_angle(_center_from, float(p.face_yaw), k * k * (3.0 - 2.0 * k))
+		if P495.ON: cam.pitch = lerpf(_center_pitch, P495.LEVEL, k * k * (3.0 - 2.0 * k))
 
 func _on_joy(device: int, connected: bool) -> void:
 	var hud = Game.hud

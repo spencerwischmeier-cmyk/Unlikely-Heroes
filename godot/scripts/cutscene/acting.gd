@@ -36,6 +36,9 @@ class Voice:
 			var dp = JSON.parse_string(FileAccess.get_file_as_string(pp))
 			if dp is Dictionary:
 				for k in dp: _env["pilot/" + k] = dp[k]
+		var d495 = JSON.parse_string(FileAccess.get_file_as_string("res://audio/voice_env_v495.json"))   # voice495 takes, "v495/<id>"
+		if d495 is Dictionary:
+			for k in d495: _env["v495/" + k] = d495[k]
 
 	## Loudness (0..~1.3) of the voice line playing right now (0 when none is playing).
 	static func loudness() -> float:
@@ -49,6 +52,7 @@ class Voice:
 		if not _env_ok: _load_env()
 		var id := vp.stream.resource_path.get_file().get_basename()
 		if vp.stream.resource_path.contains("/voice_pilot/"): id = "pilot/" + id
+		elif vp.stream.resource_path.contains("/voice/v495/"): id = "v495/" + id
 		var e = _env.get(id)
 		if e is String:
 			e = Marshalls.base64_to_raw(e)
