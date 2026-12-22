@@ -97,4 +97,6 @@ static func miss(p: CharacterBody3D) -> void:
 	var now := Time.get_ticks_msec() / 1000.0
 	if _toasts < 4 and now - _toast_t > 6.0 and Game.hud != null and Game.hud.has_method("toast"):
 		_toast_t = now; _toasts += 1
+		var hi: Array = preload("res://scripts/level/i676/i676.gd").too_high(p, p.level, RANGE)   # i676: a ring right over him, but too high to swing on (s661)
+		if not hi.is_empty(): Game.hud.toast(hi[0], preload("res://scripts/level/pad498/pad498.gd").words(hi[1] % preload("res://scripts/level/prompt291/prompt291.gd").miss_key(p.using_pad), [preload("res://scripts/level/pad498/pad498.gd").hook_key]), Color(1.0, 0.8, 0.35), 3.0, "up"); return
 		Game.hud.toast("NO HOOK IN REACH", preload("res://scripts/level/pad498/pad498.gd").words("Face a glowing hook ring above you, up to %d m away, and press %s." % [int(RANGE) - 2, preload("res://scripts/level/prompt291/prompt291.gd").miss_key(p.using_pad)], [preload("res://scripts/level/pad498/pad498.gd").hook_key]), Color(1.0, 0.8, 0.35), 3.0, "up")
