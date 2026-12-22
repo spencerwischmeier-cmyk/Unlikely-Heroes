@@ -26,6 +26,7 @@ const V176 := preload("res://scripts/level/voice176/voice176.gd")
 const Jobs := preload("res://scripts/systems/side_jobs.gd")
 const GL := preload("res://scripts/level/gadget_locks.gd")
 const Menus := preload("res://scripts/systems/menus.gd")
+const R496 := preload("res://scripts/level/roam496/roam496.gd")   # roam496 (`--no-roam496`): what can be run again
 const GREEN := Color(0.55, 1.0, 0.55)
 const GOLD := Color(1.0, 0.82, 0.3)
 const DONE_KEY := "roam495:all"
@@ -184,7 +185,7 @@ static func objective(items: Array, i: int, from: Vector3) -> String:
 ## roam245.find_target: where a Ping's trail goes (null: something is within its 30 m pins already, or nothing is left)
 static func ping_target(from: Vector3) -> Variant:
 	var near := nearest(left(), from)
-	if near.is_empty(): return null
+	if near.is_empty(): return R496.ping_target(from)
 	var p := _spot(near, from)
 	return p if p.distance_to(from) > 30.0 else null
 
@@ -220,7 +221,7 @@ static func rows() -> Array:
 			count = "%d/%d" % [total - here.size(), total], have = total - here.size(), total = total, state = "todo", locked_n = 0, kind = "area",
 			_d = (nearest(here, from).pos as Vector3).distance_to(from) })
 	out.sort_custom(func(a, b): return a._d < b._d)
-	return out
+	return out + R496.rows()
 
 # ---------------------------------------------------------------- the free-roam loop
 func _process(dt: float) -> void:
@@ -253,7 +254,7 @@ func _ping_words() -> String:
 
 func _busy_job() -> bool:
 	var sj: Node = Game.main.get_node_or_null("SideJobs")
-	return sj != null and not (sj.get("run") as Dictionary).is_empty()
+	return R496.running() or (sj != null and not (sj.get("run") as Dictionary).is_empty())
 
 func _look() -> void:
 	var items := left()
@@ -266,11 +267,14 @@ func _look() -> void:
 	# the area Vesk has been in for 2.5 s (a rail or a jump across a corner of another one doesn't count)
 	var a := _area_of(Game.player.global_position)
 	if a != _cand: _cand = a; _cand_t = _t
-	if a >= 0 and a != _area and _t - _cand_t >= 2.5 and _t - _obj_t >= 8.0 and not _busy_job() and _n > 0: _say_objective(items, a)
+	if a >= 0 and a != _area and _t - _cand_t >= 2.5 and _t - _obj_t >= 8.0 and not _busy_job() and (_n > 0 or R496.on()): _say_objective(items, a)
 
 func _say_objective(items: Array, i: int) -> void:
 	_area = i; _obj_t = _t
 	var tx := objective(items, i, Game.player.global_position)
+	if items.is_empty() and Game.data.collected.get(DONE_KEY, false):
+		var again := R496.objective(i, area_name(i))
+		if again != "": tx = again
 	stats.objective += 1
 	_log("objective: " + tx)
 	Game.objective_set.emit("free_roam", tx)

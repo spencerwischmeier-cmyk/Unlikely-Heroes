@@ -587,7 +587,7 @@ func _tip_step(dt: float) -> void:
 		if d < 2.6 and not (Snd.voice_player and Snd.voice_player.playing and not OS.get_cmdline_user_args().has("--no-dodger199-voice")):   # dodger199: not over a cast line
 			tp.said = true; tp.t = 0.0
 			crowd._react(p, "wave", 4.0)
-			var len := _say(p, "lib_%s_tip_%s" % [AREAS[tp.area].who, tp.area], 1.0)
+			var len := _say(p, preload("res://scripts/level/roam496/roam496.gd").tip_line(AREAS[tp.area].who, tp.area), 1.0)   # roam496: a thank-you when the thing is already found
 			tp.pay_at = clampf(len * 0.35, 0.8, 2.0)
 			return
 		tp.path_t -= dt

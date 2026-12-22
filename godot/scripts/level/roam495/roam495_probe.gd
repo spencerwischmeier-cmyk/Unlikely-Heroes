@@ -116,7 +116,7 @@ func _run() -> void:
 	var fund: Node = Game.main.get_node("FixitFund"); var fw: int = fund.rockets_fired
 	var fin0 := _lines.size()
 	_tick_off(R.left()); await _secs(6.0)
-	_check(Game.data.collected.get(R.DONE_KEY, false) and R.rows().is_empty(), "DONE all: '%s', banner '%s'" % [Game.hud.obj_text, Game.hud.banner_title])
+	_check(Game.data.collected.get(R.DONE_KEY, false) and not R.rows().any(func(r): return r.kind == "area"), "DONE all: '%s', banner '%s'" % [Game.hud.obj_text, Game.hud.banner_title])
 	await _secs(14.0)
 	_check(fund.rockets_fired - fw >= 8, "fireworks %d" % (fund.rockets_fired - fw))
 	for k in 45:
