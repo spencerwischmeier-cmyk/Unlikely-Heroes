@@ -105,7 +105,7 @@ func _people() -> void:
 func _row(r: Dictionary) -> Dictionary:
 	var c := String(r.ap.current_animation) if r.ap else ""
 	var key := "%s\t%s\t%s\t%s" % [r.area, r.kind, r.sp, c]
-	if not acc_.has(key): acc_[key] = {t = 0.0, down = 0.0, slide = 0.0, sunk = 0.0, n = 0, hand = 0, grip = 0.0, gn = 0, turn = 0.0}
+	if not acc_.has(key): acc_[key] = {t = 0.0, down = 0.0, slide = 0.0, sunk = 0.0, n = 0, hand = 0, grip = 0.0, gn = 0, turn = 0.0, why = {}}
 	return acc_[key]
 
 func _upd(r: Dictionary) -> void:
@@ -127,6 +127,10 @@ func _upd(r: Dictionary) -> void:
 		var a := _row(r)
 		a.t += dt
 		var ref: float = hp.y + TOE.get(r.sp, 0.05) * s
+		var cl := String(r.ap.current_animation) if r.ap else ""
+		if r.get("cl", "") != cl: r.cl = cl; r.cl_t = 0.0
+		r.cl_t = float(r.get("cl_t", 0.0)) + dt
+		var since: float = r.cl_t
 		var turning := absf(angle_difference(r.get("yaw", r.h.global_rotation.y), r.h.global_rotation.y)) > 0.25 * dt
 		for i in 2:
 			if now[i].y < ref - 0.03 * s: a.sunk += dt * 0.5
@@ -136,6 +140,10 @@ func _upd(r: Dictionary) -> void:
 				if d > 0.5: continue
 				a.slide += d
 				if turning: a.turn += d
+				if r.kind == "crowd":
+					var y := "blend" if since < 0.6 else "turn" if turning else "move" if r.v > 0.05 else "still"
+					if r.h.global_position.distance_to(get_viewport().get_camera_3d().global_position) > 15.0: y += "+far"
+					var q: Array = a.why.get(y, [0.0, 0.0]); q[0] += d; q[1] += dt; a.why[y] = q
 	r.yaw = r.h.global_rotation.y
 	r.last = now
 	r.arm = []
@@ -235,6 +243,9 @@ func _save() -> void:
 	for k in ks:
 		var a: Dictionary = acc_[k]
 		o += "%s\t%.1f\t%.1f\t%.2f\t%.0f\t%.1f\t%s\n" % [k, a.t, 100.0 * a.slide / maxf(a.down, 0.05), a.turn / maxf(a.slide, 0.001), 100.0 * a.sunk / maxf(a.t, 0.01), 100.0 * a.hand / maxi(a.n, 1), "%.2f" % (a.grip / a.gn) if a.gn > 0 else "-"]
+	o += "\n# crowd: cm slid and cm/s by cause (blend = 0.6 s after a clip change, turn, move = the body is carried along, still), +far = over 15 m from the camera\n"
+	for k in ks:
+		for y in acc_[k].why: o += "%s\t%s\t%.0f cm\t%.1f cm/s\t%.1f s\n" % [k, y, 100.0 * acc_[k].why[y][0], 100.0 * acc_[k].why[y][0] / maxf(acc_[k].why[y][1], 0.01), acc_[k].why[y][1]]
 	o += "\n# hands in\n"
 	ks = what_.keys(); ks.sort_custom(func(x, y): return what_[x] > what_[y])
 	for k in ks: o += "%d\t%s\n" % [what_[k], k]

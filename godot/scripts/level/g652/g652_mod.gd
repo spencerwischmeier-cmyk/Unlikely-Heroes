@@ -88,7 +88,7 @@ func _feet(sk: Skeleton3D) -> void:
 			continue
 		var off := Vector2(n.x - f.p.x, n.z - f.p.z).length() / (STEP_D * sc) + absf(angle_difference(float(f.yaw), yaw)) / STEP_A
 		f.p.y = n.y
-		if off > 3.5: f.p = n; f.yaw = yaw; off = 0.0          # moved at a jump
+		if off > 6.0: f.p = n; f.yaw = yaw; off = 0.0          # moved at a jump
 		if off > 0.12: home = false
 		if off > wv: wv = off; worst = s
 	if new and not up and worst >= 0 and wv > (0.12 if rest else 1.0):
