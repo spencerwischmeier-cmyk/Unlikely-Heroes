@@ -61,6 +61,7 @@ std cull_mode=2 shading_mode=1 emission_enabled normal_enabled rim_enabled uv1_t
 std shading_mode=1 texture_filter=3 texture_repeat @34359767111/3
 """
 
+var _rs = preload("res://scripts/level/o631/o631_rs.gd").new()      # what img495 to img497 set on the RenderingServer
 var _seen := {}
 var _rods = preload("res://scripts/level/o631/o631_rods.gd").new()      # g630's looks
 
@@ -91,6 +92,7 @@ func piece(w, g: GeometryInstance3D, pop: Node) -> void:
 		if g.visibility_range_end * w.WIDEN < w.POP.MIN_END or pop == null or not w.POP.SHADERS.has(String(sm.shader.resource_path).get_file()): continue
 		var c := pop._copy_shader(sm, 0.0, -1.0, -1.0, 0.0) as ShaderMaterial
 		if c != null: w._want(_with(sm, SWIM.shader(c.shader.code)), me, lay)
+	_rs.piece(w, g, me)
 
 ## a part of a moving body or of something with a script of its own: it may move (a wrong guess costs four frames behind the title)
 func _moves(n: Node) -> bool:
@@ -104,6 +106,7 @@ func last(w) -> void:
 	await _rods.last(w)
 	for cull in [0, 2, D498.DITHERS]: w._want(_with(null, ONCE.of(D498.text(cull))), null, "34360258769/3" if cull >= D498.DITHERS else "34360258753/3")
 	w._want(preload("res://scripts/level/air496/air496.gd")._gull_mesh().surface_get_material(0), null, "34359738383/3")
+	_rs.last(w)
 	for l in LIST.split("\n", false):
 		var look := l.get_slice(" @", 0); var lay := l.get_slice(" @", 1)
 		w._want(_with(null, load(look.trim_prefix("shader "))) if look.begins_with("shader ") else w._from_key(look), null, lay)

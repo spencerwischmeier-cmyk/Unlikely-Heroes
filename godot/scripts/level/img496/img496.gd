@@ -111,6 +111,7 @@ func _piece(g: GeometryInstance3D) -> void:
 		if k == "": continue
 		var m := _copy(b, k, _taken.get(g.get_instance_id()))
 		if m == null: continue
+		preload("res://scripts/level/o631/o631_rs.gd").tell(g, m, -1 if g.material_override else s)
 		if g.material_override: RenderingServer.instance_geometry_set_material_override(g.get_instance(), m.get_rid())
 		elif g is MeshInstance3D: RenderingServer.instance_set_surface_override_material(g.get_instance(), s, m.get_rid())
 		elif mesh.get_surface_count() == 1: RenderingServer.instance_geometry_set_material_override(g.get_instance(), m.get_rid())
