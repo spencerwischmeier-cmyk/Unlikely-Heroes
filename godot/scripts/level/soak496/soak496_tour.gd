@@ -30,6 +30,13 @@ func next() -> void:
 	Game.player.global_position = want + Vector3(0, 0.1, 0); Game.player.velocity = Vector3.ZERO
 	print("[soak496] checkpoint %d of %d, lap %d, %s" % [at + 1, cps.size(), laps + 1, want.snapped(Vector3(0.1, 0.1, 0.1))])
 
+## what each piece with a `stats` table has found in this level: a later load should read like the first
+func pieces(tag: String) -> void:
+	var out: Array = []
+	for n in Game.level.get_children():
+		if n.get_script() != null and n.get("stats") is Dictionary and String(n.name).ends_with("495"): out.append("%s %s" % [n.name, n.stats])
+	print("[soak496] pieces %s: %s" % [tag, "; ".join(out)])
+
 ## did Continue put him back on it? (a fight can have moved the last checkpoint on: the save's own spot counts)
 func check() -> void:
 	if at < 0: return

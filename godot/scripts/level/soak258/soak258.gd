@@ -139,6 +139,7 @@ func _continue() -> void:
 	if m == null or not m.has_method("_quit_to_title"): return
 	_reloads += 1
 	_snaps.append(_containers())
+	tour.pieces("before reload %d" % _reloads)
 	print("[soak258] %.0f s: quit to title + Continue (%d)  static %.1f MB  objects %d  resources %d  tex %.1f MB  buf %.1f MB" % [t, _reloads, Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, Performance.get_monitor(Performance.OBJECT_COUNT), Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT), Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0, Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED) / 1048576.0])
 	_fight.clear(); _fight_t = -1.0
 	if _reloads % 4 == 1: Census.run(get_tree(), _statics, self, "before reload %d" % _reloads)
