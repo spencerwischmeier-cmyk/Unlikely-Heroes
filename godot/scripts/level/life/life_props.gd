@@ -5,6 +5,7 @@ extends RefCounted
 ## vertex-wave shader (plain material uniforms, one material per colour).
 
 const X513 := preload("res://scripts/level/life513/life513.gd")
+const F690 := preload("res://scripts/level/flag690/flag690.gd")      # flags and their poles on PC
 static var _mat: StandardMaterial3D
 static var _meshes := {}
 static var _flag_shader: Shader
@@ -151,6 +152,7 @@ static func rope(h: float) -> MeshInstance3D:
 	return inst("rope", [["box", Vector3(0.04, 1.0, 0.04), T(Vector3(0, -0.5, 0)), Color(0.25, 0.2, 0.15)]], false)
 
 static func pole() -> MeshInstance3D:
+	if F690.ON: return F690.pole()
 	return inst("flagpole", [["cyl", Vector3(0.05, 3.6, 0), T(Vector3(0, 1.8, 0)), Color(0.85, 0.85, 0.88)],
 		["ball", Vector3(0.1, 0, 0), T(Vector3(0, 3.65, 0)), Color(0.95, 0.8, 0.3)]], false)
 
@@ -181,7 +183,9 @@ static func flag_mat(c: Color) -> ShaderMaterial:
 	_flag_mats[k] = m
 	return m
 
-static func flag(c: Color) -> MeshInstance3D:
+## `hang`: the cloth hangs from a line by its top edge
+static func flag(c: Color, hang := false) -> MeshInstance3D:
+	if F690.ON: return F690.flag(c, hang)
 	if not _meshes.has("flag"):
 		var pm := PlaneMesh.new(); pm.size = Vector2(1.3, 0.8); pm.subdivide_width = 8; pm.subdivide_depth = 1
 		pm.orientation = PlaneMesh.FACE_Z
