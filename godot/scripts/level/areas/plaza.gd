@@ -56,6 +56,7 @@ static func build(level: Node3D) -> void:
 	_park()
 	_sky_life()
 	preload("res://scripts/level/cafe547/cafe547.gd").dress(_made)     # cafe547
+	preload("res://scripts/level/stall549/stall549.gd").dress(_made)     # stall549
 	_merge_static()
 	# hidden sprocket crates up on the ring
 	L.crate_spots.append_array([
@@ -459,10 +460,12 @@ static func _arch() -> void:
 	# a big brass gear emblem standing on the deck's south edge
 	var g := frame(Vector3(0, H + 1.2, 46.2), 0.0)
 	var d := cy(Vector3.ZERO, 0.95, 0.95, 0.2, "gold", 20, g); d.rotation.x = PI / 2
+	var teeth: Array = []
 	for i in 10:
 		var t := bx(Vector3(cos(i * TAU / 10) * 1.05, sin(i * TAU / 10) * 1.05, 0), Vector3(0.3, 0.3, 0.2), "gold", false, g)
-		t.rotation.z = i * TAU / 10
-	cy(Vector3(0, 0, 0.12), 0.45, 0.45, 0.06, "teal", 16, g).rotation.x = PI / 2
+		t.rotation.z = i * TAU / 10; teeth.append(t)
+	var hub := cy(Vector3(0, 0, 0.12), 0.45, 0.45, 0.06, "teal", 16, g); hub.rotation.x = PI / 2
+	preload("res://scripts/level/stall549/stall549.gd").gear(d, teeth, hub)
 	bx(Vector3(0, -1.0, 0), Vector3(0.3, 0.6, 0.3), "dark", false, g)
 	life.spin(g, 0.25); g.set_meta("plaza_anim", true)
 	for x in [-9.25, 9.25]: L.prop("flag_pole", Vector3(x, H, 45.5), 0.0, 0.7, false)
