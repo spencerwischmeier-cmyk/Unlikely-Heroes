@@ -1,5 +1,5 @@
 extends Node
-## g650 (PC only, OFF unless asked for): the big smoke columns (chaos.gd column()) without the hard line at the skyline. The fog
+## g650 (PC only, D by default since Spencer picked it 12-22): the big smoke columns (chaos.gd column()) without the hard line at the skyline. The fog
 ## they are made of darkens buildings and clouds but never the sky (volumetric_fog_sky_affect 0), so each stopped dead there.
 ##   --g650     D: the same plume drawn as a see-through volume over sky and scenery alike (smoke_plume.gdshader)
 ##   --g650=b   B: the fog version, gone 9 m above its fire (smoke_column.gdshader fade_m)
@@ -7,7 +7,7 @@ extends Node
 ## D keeps the FogVolume in the tree and only takes it off the camera's layers, so smoke383 (wind and gusts), liberation (thins
 ## a freed area's column) and the movie sets go on steering it; this node copies what they set. The plume itself is a bare
 ## RenderingServer instance: no scan of the level's meshes can merge, hide or collide with it.
-const DEFAULT := ""                    # "" = off, "d" or "b": what plays without a flag
+const DEFAULT := "d"                   # Spencer 12-22 5:25 PM ET picked D. "" = off, "d" or "b": what plays without a flag
 const FADE_M := 9.0
 const FAR := 126.0                     # not drawn beyond (the shader has faded it out by 125 m)
 const DENS := 0.2625                   # fog density to the volume's density per metre (1.6 -> 0.42)
