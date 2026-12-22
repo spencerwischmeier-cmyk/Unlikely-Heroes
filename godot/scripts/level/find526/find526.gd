@@ -143,9 +143,9 @@ static func _steamer(s: Node) -> void:
 	for i in 3:
 		_begin(); _basket(i == 2); _put(st[i * 2], _end())
 		_begin()
-		for y in [0.0, 0.158]: _hoop(0.375, y, 0.036, 0.016, _g(1.0))
+		for y in [0.0, 0.162]: _hoop(0.375, y, 0.042, 0.016, _g(1.0))        # the hoops of two baskets meet, so no sky shows between them
 		for k in 2:                              # where each hoop's ends overlap, stitched down
-			for q in 3: B._box(Vector3(0.012, 0.05, 0.012), _at(Vector3(sin(0.5 + i * 1.9 + q * 0.07) * 0.392, k * 0.158, cos(0.5 + i * 1.9 + q * 0.07) * 0.392), Basis(Vector3.UP, 0.5 + i * 1.9 + q * 0.07)), _g(0.7))
+			for q in 3: B._box(Vector3(0.012, 0.05, 0.012), _at(Vector3(sin(0.5 + i * 1.9 + q * 0.07) * 0.392, k * 0.162, cos(0.5 + i * 1.9 + q * 0.07) * 0.392), Basis(Vector3.UP, 0.5 + i * 1.9 + q * 0.07)), _g(0.7))
 		_put(st[i * 2 + 1], _end())
 	var dm := MeshInstance3D.new(); dm.name = "Dumplings"; dm.mesh = _dumplings(); dm.position = st[4].position      # under the lid until it flies
 	dm.material_override = _vc(preload("res://scripts/mats.gd").std(Color(0.96, 0.9, 0.78), 0.0, 0.6)); s.stack.add_child(dm)
@@ -191,7 +191,7 @@ static func _woven_lid() -> void:
 	var c := func(u: float, v: float) -> Color:
 		return _g(0.94 + 0.16 * signf(sin(u * TAU * 24.0)) * signf(sin(v * PI * 14.0))).lerp(_g(1.0), smoothstep(0.75, 1.0, v))
 	_skin(f, c, 96, 28)
-	_hoop(0.375, -0.04, 0.045, 0.018, _g(0.75))
+	_hoop(0.375, -0.05, 0.07, 0.018, _g(0.75))
 
 # ---------------------------------------------------------------- the pepper sack
 static func _pepper_sack(body: Node) -> void:
