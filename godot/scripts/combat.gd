@@ -37,6 +37,7 @@ const A35 := preload("res://scripts/audio35.gd")   # audio35 (`--no-audio35`)
 const W25 := preload("res://scripts/weapons25.gd")
 const G38Curve := preload("res://scripts/level/difficulty_curve.gd")   # gentle38: per-level / per-zone curve (`--no-gentle38`)
 const M330 := preload("res://scripts/level/melee330/melee330.gd")   # melee330: the wrench hits what it passes (`--no-melee330`)
+const H495 := preload("res://scripts/level/hurt495/hurt495.gd")   # hurt495: how a hit on Vesk reads (`--no-hurt495`)
 const K318 := preload("res://scripts/level/knock318/knock318.gd")   # knock318: no knock-offs from small hits (`--no-knock318`)
 const Crew194 := preload("res://scripts/level/crew194/crew194.gd")   # crew194: no off-screen shots in the first fights (`--no-crew194`)
 const X59 := preload("res://scripts/systems/fx59.gd")   # fx59: combat visual effects (`--no-fx59`)
@@ -1070,7 +1071,7 @@ func hurt_player(n: int, from = null, force := false) -> void:
 	if Engine.has_meta("et_log"): print("[dmg] %d (%s) hull %d -> %d" % [n, d.name, hull, hull - n])
 	dmg_taken += n
 	hull -= n; invuln = 0.9; Snd.play("hurt", -2); Game.player_hurt.emit(hull)
-	if from is Vector3: Game.player_hit_from.emit(from)
+	if from is Vector3: Game.player_hit_from.emit(H495.where(from))   # hurt495
 	if hull <= 2: Snd.bark("dodger", "low", 0.6)
 	else: Snd.bark("vesk", "hurt", 0.35)
 	FX.shake(1.0)
@@ -1215,7 +1216,7 @@ func _physics_process(dt: float) -> void:
 				s.dodged = true
 				_close_call()
 		if hit_hero or hw or s.life <= 0.0:
-			if hit_hero: hurt_player(1, from)
+			if hit_hero: H495.launch = from - s.vel * (3.0 - s.life); hurt_player(1, from); H495.launch = Vector3.INF   # hurt495: the arrow points at who fired
 			FX.sparks(to, Color(1, 0.4, 0.25), 8, 4)
 			s.node.queue_free(); shots.remove_at(i); continue
 		s.node.global_position = to

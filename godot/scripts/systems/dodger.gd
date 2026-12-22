@@ -10,6 +10,7 @@ extends Node
 ## look-around. `--dodger-test` (systems/zz_dodger_test.gd) measures it against the old follow.
 
 const DroneActor := preload("res://scripts/cutscene/drone_actor.gd")
+const A497 := preload("res://scripts/level/a11y497/a11y497.gd")   # a11y497: LARGE text grows this too
 const DodgerLife := preload("res://scripts/dodger_life.gd")
 const COMBO_TIME := 3.0
 const RATE_SCORES := [3, 5, 6, 7, 8, 9, 10]   # dodger_rate_1..7
@@ -444,8 +445,8 @@ func _draw_meter() -> void:
 	var w := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	meter.draw_string_outline(font, c + Vector2(-w / 2, 14), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 8, Color(0, 0.05, 0.1, 0.9))
 	meter.draw_string(font, c + Vector2(-w / 2, 14), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 0.92, 0.6))
-	var lw := font.get_string_size("COMBO", HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
-	meter.draw_string(font, c + Vector2(-lw / 2, 38), "COMBO", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.6, 0.95, 1))
+	var lw := font.get_string_size("COMBO", HORIZONTAL_ALIGNMENT_LEFT, -1, A497.fs(16)).x
+	meter.draw_string(font, c + Vector2(-lw / 2, 38), "COMBO", HORIZONTAL_ALIGNMENT_LEFT, -1, A497.fs(16), Color(0.6, 0.95, 1))
 
 # ---------------------------------------------------------------- debug
 func _combo_demo() -> void:
