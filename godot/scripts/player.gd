@@ -15,6 +15,7 @@ const C24 := preload("res://scripts/combat24.gd")
 const I292 := preload("res://scripts/level/input292/input292.gd")   # input292 (`--no-input292`): presses latched between ticks, landing jump kept
 const H153 := preload("res://scripts/level/trav153/trav153_hook.gd")   # trav153 (`--no-trav153`): swing shot targeting, input buffer, no-hook feedback
 const S232 := preload("res://scripts/level/swing232/swing232.gd")   # swing232 (`--no-swing232`): next-hook grace after a release, hook 5 not offered from the station
+const S495 := preload("res://scripts/level/stuck495/stuck495.gd")   # stuck495 (`--no-stuck495`): knee-high edges
 const D387 := preload("res://scripts/level/dash387/dash387.gd")   # dash387 (`--no-dash387`): same dash for the same input (landing carry, stairs)
 const S380 := preload("res://scripts/level/swing380/swing380.gd")   # swing380 (`--no-swing380`): body rides the launch deck early in the arc; rope from the drawn hand
 const S463 := preload("res://scripts/level/swing463/swing463.gd")   # swing463 (`--no-swing463`): a route's last hook swings high enough to reach its landing
@@ -520,7 +521,7 @@ func _physics_process(dt: float) -> void:
 	if is_on_wall() and hv_before.length() > 2.0:
 		if not _no_vault and (dash_t > 0.0 or sliding or since_dash < 0.2) and _try_vault(hv_before, wish):
 			_post(dt); return
-		if not _no_step and was_grounded and wish.length() > 2.0: _step_up(hv_before)
+		if not _no_step and was_grounded and wish.length() > 2.0: _step_up(hv_before); S495.knee(self, hv_before)   # stuck495: knee-high edges the step-up is a hair short for
 		elif not _no_vault and grounded and hv_before.length() > 6.0 and _vault_nag <= 0.0 and not Teach.seen("vault"):
 			_vault_nag = 1.0
 			if _vault_spot(hv_before, wish) != Vector3.INF: _vault_hint()

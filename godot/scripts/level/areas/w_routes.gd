@@ -13,6 +13,7 @@ extends RefCounted
 ##   Balloon Line             Pier C -> two hooks -> the balloon barge -> tether grind -> mast landing
 
 const M := preload("res://scripts/mats.gd")
+const S495 := preload("res://scripts/level/stuck495/stuck495.gd")   # stuck495
 const Chaos := preload("res://scripts/level/layout/chaos.gd")
 const JK := preload("res://scripts/level/junkyard/junk_kit.gd")
 const Junk := preload("res://scripts/level/areas/junkyard.gd")
@@ -400,7 +401,8 @@ static func _gangway(L, rng: RandomNumberGenerator) -> void:
 	L.label("FREIGHT GANGWAY", Vector3(40, 0, 30), 4.0, Color(0.75, 0.98, 1))
 	C.broken_sign("ALL FLIGHTS BOARDING AT PIER A", Vector3(40, 4.6, 34.0), 0.0, Color(0.5, 0.95, 1.0), -0.08, 0.009)
 	# a cargo pod torn loose and spilled across the walk, crates everywhere
-	C.prop("docks/container", Vector3(46, 0, 32.4), 1.35, 1.0, Vector2(0, 0.12))
+	if not S495.pod(C, Vector3(46, 1.2, 32.4), Vector3(3.0, 2.4, 6.2), 1.35):     # stuck495: drawn as big as its solid box (it was a 1 m model, sunk in the deck)
+		C.prop("docks/container", Vector3(46, 0, 32.4), 1.35, 1.0, Vector2(0, 0.12))
 	C.box_collider(Vector3(46, 1.2, 32.4), Vector3(3.0, 2.4, 6.2), 1.35)
 	for i in 7:
 		C.prop("kit/crate_small", Vector3(rng.randf_range(42, 50), 0, rng.randf_range(27, 33)), rng.randf() * TAU, 1.0, Vector2(rng.randf_range(-0.3, 0.3), 0))

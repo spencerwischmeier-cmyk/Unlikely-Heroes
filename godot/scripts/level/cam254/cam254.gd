@@ -18,6 +18,7 @@ extends Node
 ## Flags: --no-cam254, --cam254-log (what it did), --cam254-scan (prints every candidate and why, then quits).
 const Device := preload("res://scripts/device.gd")
 const C92 := preload("res://scripts/level/cam92/cam92.gd")
+const S495 := preload("res://scripts/level/stuck495/stuck495.gd")   # stuck495: split-out triangles were lost
 const MAX_SPLIT_TRIS := 4000        # a body whose box takes more than this from one merged mesh is left alone (not a prop)
 
 static var _dummy := DisplayServer.get_name() == "headless"
@@ -161,6 +162,7 @@ func prepare(L: Node3D) -> void:
 		if _over() and not await _next(): return
 		var e: Dictionary = cands[k]
 		e.ms = []
+		e.b = S495.body_of(e.b)     # stuck495: walk154 swaps a crate pile's box for a stepped body meanwhile (its drawing went with the box)
 		if not is_instance_valid(e.b): e.pieces = []; e.big = []; continue
 		if not (e.pieces as Array).is_empty():
 			stats.piece += 1
@@ -197,6 +199,7 @@ func prepare(L: Node3D) -> void:
 	for k in left:
 		if _over() and not await _next(): return
 		var e: Dictionary = cands[k]
+		e.b = S495.body_of(e.b)
 		if not is_instance_valid(e.b): continue
 		var inst := _mm_in(grid, e.g)
 		if inst.is_empty(): stats.none += 1; continue
@@ -292,46 +295,29 @@ func _split_many(mi: MeshInstance3D, ks: Array, cands: Array, dry: bool) -> void
 			for kk in 3:
 				var vi := idx[t * 3 + kk] if idx.size() > 0 else t * 3 + kk
 				if o < 0: ib.append(vi)
-				else: ia[o].append(vi)      # cam533: `(x as PackedInt32Array).append()` fills a copy, so the piece came out empty and the prop vanished
+				elif S495.ON: ia[o].append(vi)   # stuck495: `(ia[o] as PackedInt32Array).append()` fills a copy, so every split-out triangle was lost (solid props nobody could see)
 		if not ib.is_empty():
 			var a_out := arr0.duplicate(); a_out[Mesh.ARRAY_INDEX] = ib
 			rest.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a_out, [], {}, fl); rest.surface_set_material(rest.get_surface_count() - 1, mat)
 			if ov: mi.set_surface_override_material(rest.get_surface_count() - 1, ov)
 		for n in ks.size():
 			if (ia[n] as PackedInt32Array).is_empty(): continue
-			var a_in := _only(arr0, ia[n])
+			var a_in := arr0.duplicate(); a_in[Mesh.ARRAY_INDEX] = ia[n]
 			var om: ArrayMesh = outs[n]
 			om.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a_in, [], {}, fl); om.surface_set_material(om.get_surface_count() - 1, ov if ov else mat)
 	if not is_instance_valid(mi): return
 	mi.mesh = rest
 	for n in ks.size():
-		if outs[n] == null or not is_instance_valid(cands[ks[n]].b): continue
 		var e: Dictionary = cands[ks[n]]
+		e.b = S495.body_of(e.b)
+		if outs[n] == null or (not S495.ON and not is_instance_valid(e.b)): continue
 		var nm := MeshInstance3D.new(); nm.name = "Cam254Piece"; nm.mesh = outs[n]
 		nm.material_override = mi.material_override; nm.cast_shadow = mi.cast_shadow; nm.layers = mi.layers
 		nm.visibility_range_end = mi.visibility_range_end; nm.visibility_range_end_margin = mi.visibility_range_end_margin
 		nm.visibility_range_fade_mode = mi.visibility_range_fade_mode; nm.gi_mode = mi.gi_mode
 		nm.set_meta("cam254", true)
-		(e.b as Node).add_child(nm); nm.global_transform = xf
+		(e.b as Node if is_instance_valid(e.b) else mi.get_parent()).add_child(nm); nm.global_transform = xf     # (stuck495: its body is gone: it stays drawn)
 		(e.ms as Array).append(nm)
-
-## cam533: a surface's arrays cut down to the vertices these indices use (a piece of a merged mesh carried all of it)
-static func _only(arr: Array, idx: PackedInt32Array) -> Array:
-	var nv := (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
-	var at := {}; var used := PackedInt32Array(); var ix := PackedInt32Array()
-	for i in idx:
-		if not at.has(i): at[i] = used.size(); used.append(i)
-		ix.append(at[i])
-	var out := arr.duplicate()
-	for k in arr.size():
-		if arr[k] == null or k == Mesh.ARRAY_INDEX: continue
-		var from = arr[k]; var each: int = from.size() / nv
-		var to = from.slice(0, used.size() * each)
-		for j in used.size():
-			for c in each: to[j * each + c] = from[used[j] * each + c]
-		out[k] = to
-	out[Mesh.ARRAY_INDEX] = ix
-	return out
 
 ## the custom channel formats of a surface (add_surface_from_arrays reads CUSTOM0-3 as RGBA8 bytes without them)
 static func _fmt_flags(f: int) -> int:
