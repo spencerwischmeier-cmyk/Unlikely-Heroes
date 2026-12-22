@@ -84,6 +84,7 @@ static func kit(path: String) -> Dictionary:
 	else:
 		push_warning("[routes] missing " + full)
 	out.mesh = preload("res://scripts/level/volt558/volt558.gd").dress(full, out.mesh)   # volt558: close-up shapes (PC)
+	out.mesh = preload("res://scripts/level/span571/span571.gd").dress(full, out.mesh)   # span571: bridge railings, posts, lamps (PC)
 	_kits[path] = out
 	return out
 
