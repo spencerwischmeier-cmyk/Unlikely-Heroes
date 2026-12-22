@@ -8,6 +8,7 @@ extends Node
 ##   [monkey497] fall_edge / fall_through - Vesk below y -20 (player.gd respawns at -25; health499: the old -40 check
 ##                        never fired). fall_through: there was a collider just under the floor line where he dropped.
 ##   [monkey497] oob    - (health499) standing on something more than OOB_M from every story zone
+##                        and every checkpoint (s664)
 ##   [monkey497] event  - at the end, every stuck / fall / oob / spike over 250 ms, one line each
 ##   [monkey497] t= ... - a once-a-minute line: position, zone, hull, nodes, orphans, audio players
 ## and at the end a summary, then quits. Seeded (`--monkey497-seed=<n>`, default 497) so a run can be repeated.
@@ -155,6 +156,7 @@ func _fell(p: Node3D) -> void:
 		var h := (Game.level as Node3D).get_world_3d().direct_space_state.intersect_ray(q)
 		if not h.is_empty(): kind = "fall_through"; note = "floor %s under the drop at %s" % [str((h.position as Vector3).snapped(Vector3.ONE * 0.1)), str(drop.snapped(Vector3.ONE * 0.1))]
 		else: note = "left the floor at %s" % str(g.snapped(Vector3.ONE * 0.1))
+		note += " on " + _floor_name(g)
 	stats.falls += 1
 	if kind == "fall_through": stats.fall_through += 1
 	events.append([kind, t, (g if g != Vector3.INF else p.global_position).snapped(Vector3.ONE * 0.1), _zone(), note])
@@ -168,6 +170,14 @@ func _fell(p: Node3D) -> void:
 	_trail.clear()
 	_hop_now()
 
+## s664: what he stands on (the collider's path and layers), for the events
+func _floor_name(at: Vector3) -> String:
+	var q := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.6, at + Vector3.DOWN * 1.2, 0xFFFFFFFF)
+	q.exclude = [(Game.player as CollisionObject3D).get_rid()]
+	var h := (Game.level as Node3D).get_world_3d().direct_space_state.intersect_ray(q)
+	if h.is_empty() or not (h.collider is Node): return "nothing"
+	return "%s layer %d" % [str((Game.level as Node).get_path_to(h.collider)), int(h.collider.get("collision_layer"))]
+
 ## out of bounds: standing on something more than OOB_M from every story zone (roofs, the far side of a wall)
 const OOB_M := 30.0
 func _oob(p: Node3D) -> void:
@@ -179,7 +189,11 @@ func _oob(p: Node3D) -> void:
 	for z in s.get("zones"):
 		var r: Rect2 = z.get("rect", Rect2())
 		if r.size != Vector2.ZERO and r.grow(OOB_M).has_point(xz): return
+	# s664: a checkpoint near by is part of the level too (the zone rects leave out the routes between the fights)
+	for c in Game.level.checkpoints:
+		if (c.pos as Vector3).distance_to(p.global_position) < OOB_M: return
 	stats.oob += 1
-	events.append(["oob", t, p.global_position.snapped(Vector3.ONE * 0.1), _zone(), ""])
-	print("[monkey497] oob t=%.1f at %s" % [t, p.global_position.snapped(Vector3.ONE * 0.1)])
+	var on := "on " + _floor_name(p.global_position)
+	events.append(["oob", t, p.global_position.snapped(Vector3.ONE * 0.1), _zone(), on])
+	print("[monkey497] oob t=%.1f at %s %s" % [t, p.global_position.snapped(Vector3.ONE * 0.1), on])
 	_hop_now()
