@@ -117,6 +117,7 @@ static func _others(boxes: Array, idx: int) -> Array:
 	return o
 
 # ------------------------------------------------------------------ the gantry over the Row
+const G635 := preload("res://scripts/level/g635/g635.gd")      # rolled braces, round rungs (PC)
 static func _gantry(off: Vector3, boxes: Array, S) -> void:
 	var hz := AL.steel_mat("hazard", true)
 	var yl := AL.steel_mat("yellow", true)
@@ -130,13 +131,13 @@ static func _gantry(off: Vector3, boxes: Array, S) -> void:
 			S.add("g_haz", Kit.ubox(), hz, Kit.tf(p + Vector3(0, 3.0, 0), Vector3(0.7, 0.4, 0.7)))
 			for s in [-1.0, 1.0]:
 				# knee braces to the girder (along the girder's z), and a pair across it
-				S.add("g_yel", Kit.ubox(), yl, Kit.beam_tf(p + Vector3(0, 7.6, 0), p + Vector3(0, 10.1, dirz * 2.6), 0.2))
+				if not G635.knee(S, p + Vector3(0, 7.6, 0), p + Vector3(0, 10.1, dirz * 2.6), 0.2): S.add("g_yel", Kit.ubox(), yl, Kit.beam_tf(p + Vector3(0, 7.6, 0), p + Vector3(0, 10.1, dirz * 2.6), 0.2))
 				if s > 0: continue
-				S.add("g_yel", Kit.ubox(), yl, Kit.beam_tf(p + Vector3(0, 8.4, 0), p + Vector3(inward * 1.5, 10.1, 0), 0.18))
+				if not G635.knee(S, p + Vector3(0, 8.4, 0), p + Vector3(inward * 1.5, 10.1, 0), 0.18): S.add("g_yel", Kit.ubox(), yl, Kit.beam_tf(p + Vector3(0, 8.4, 0), p + Vector3(inward * 1.5, 10.1, 0), 0.18))
 			# ladder on the inward face
 			var lf := p + Vector3(inward * 0.38, 0, 0)
 			for r in [-0.2, 0.2]: S.add("g_dark", Kit.ubox(), dk, Kit.tf(lf + Vector3(0, 5.2, r), Vector3(0.05, 9.4, 0.05)))
-			for k in 22: S.add("g_dark", Kit.ubox(), dk, Kit.tf(lf + Vector3(0, 1.0 + k * 0.4, 0), Vector3(0.05, 0.05, 0.4)))
+			for k in 22: if not G635.rung(S, lf + Vector3(0, 1.0 + k * 0.4, -0.2), lf + Vector3(0, 1.0 + k * 0.4, 0.2)): S.add("g_dark", Kit.ubox(), dk, Kit.tf(lf + Vector3(0, 1.0 + k * 0.4, 0), Vector3(0.05, 0.05, 0.4)))
 			# lamp cage near the top and a cable run down the post
 			S.add("g_dark", Kit.ubox(), dk, Kit.tf(p + Vector3(inward * 0.5, 8.9, 0.0), Vector3(0.45, 0.4, 0.5)))
 			S.add("glow_white", Kit.ubox(), K.mat("glow_white"), Kit.tf(p + Vector3(inward * 0.76, 8.9, 0.0), Vector3(0.06, 0.28, 0.36)))
