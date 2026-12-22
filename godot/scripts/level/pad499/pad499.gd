@@ -1,7 +1,7 @@
 extends RefCounted
 ## pad499 (2026-12-22): aim assist and the pad camera after pad498's "what is in hand" rule. `--no-pad499` = off, PC only.
 ## Strengths, cones and ranges are untouched; this is only about when they are on.
-##   - aim(): aim assist is on with the pad in hand AND the mouse at rest. After a pad was nudged the prompts may keep
+##   - aim(): aim assist is on with the pad in hand AND the mouse at rest, no button held. After a pad was nudged the prompts may keep
 ##     showing it for up to 0.4 s; a player aiming with the mouse in that time got the stick's pull.
 ##   - A small, slow mouse aim counts as mouse use: it is the travel over a moment that counts, not one big move.
 ##   - What is held keeps the hand: a nudged mouse doesn't take it from a pad whose stick, trigger or button is held,
@@ -52,4 +52,4 @@ static func stick() -> bool:
 
 ## the pad's aim help is on (camera_rig.gd)
 static func aim(p) -> bool:
-	return p.using_pad and not (ON and Time.get_ticks_msec() - _mouse_t < REST)
+	return p.using_pad and not (ON and (Time.get_ticks_msec() - _mouse_t < REST or Input.get_mouse_button_mask() & 7))

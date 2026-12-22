@@ -28,6 +28,10 @@ static func buy(old: bool) -> bool:
 	return _hit("ui_accept") or (_hit("jump") and tool_row() != "jump") or (_hit("fire") and not mouse and tool_row() != "fire")
 
 const ACCEPT := ["k:32", "k:4194309", "k:4194310"]      # Space, Enter, keypad Enter
+## what the shop's BUY hint names: JUMP's key as bound, or Space while JUMP's key re-tools
+static func buy_key() -> String:
+	return "SPACE" if tool_row() == "jump" else preload("res://scripts/level/a11y495/a11y495.gd").keys(["jump"], "SPACE")
+
 ## the row whose key re-tools: MELEE, or JUMP's while MELEE sits on a buy key
 static func tool_row() -> String:
 	return "jump" if ON and PCS.slots("melee").any(func(c): return c in ACCEPT) else "melee"

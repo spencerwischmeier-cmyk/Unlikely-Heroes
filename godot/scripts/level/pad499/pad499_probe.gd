@@ -37,11 +37,13 @@ func _pull(n: int, each := Callable()) -> float:
 		await tick()
 	return rad_to_deg(angle_difference(y, Game.cam.yaw))
 
-## [ms, frames] until using_pad is `want` (3000 ms = never)
+## [ms, frames, longest frame in ms] until using_pad is `want` (3000 ms = never)
 func _until(want: bool) -> Array:
-	var t0 := Time.get_ticks_msec(); var n := 0
-	while Game.player.using_pad != want and Time.get_ticks_msec() - t0 < 3000: await get_tree().process_frame; n += 1
-	return [Time.get_ticks_msec() - t0, n]
+	var t0 := Time.get_ticks_msec(); var n := 0; var last := t0; var worst := 0
+	while Game.player.using_pad != want and Time.get_ticks_msec() - t0 < 3000:
+		await get_tree().process_frame; n += 1
+		worst = maxi(worst, Time.get_ticks_msec() - last); last = Time.get_ticks_msec()
+	return [Time.get_ticks_msec() - t0, n, worst]
 
 ## a slow mouse move as a big window sees it: 3 counts, 1 px of the game's own picture
 func _fine(_i: int) -> void:
@@ -87,13 +89,13 @@ func _aim() -> void:
 	# the swap to the pad
 	await _start(0); move(Vector2(9, 0)); await real(80); axis(2, 0.8)
 	var ms: Array = await _until(true); axis(2, 0.0)
-	check("look stick pushed 0.08 s after a mouse move and held", ms[0] <= 450, "takes over after %s" % ["%d ms" % ms[0] if ms[0] < 3000 else "never"])
+	check("look stick pushed 0.08 s after a mouse move and held", ms[0] <= 400 + 2 * ms[2], "takes over after %s" % ["%d ms (longest frame %d ms)" % [ms[0], ms[2]] if ms[0] < 3000 else "never"])
 	await _start(0); await real(500); axis(2, 0.8); ms = await _until(true); axis(2, 0.0)
-	check("look stick pushed with the mouse at rest", ms[1] <= 2, "%d ms, %d frames" % ms)
+	check("look stick pushed with the mouse at rest", ms[1] <= 2, "%d ms, %d frames" % ms.slice(0, 2))
 	await _start(0); move(Vector2(9, 0)); await real(80); button(JOY_BUTTON_DPAD_DOWN, true); ms = await _until(true); button(JOY_BUTTON_DPAD_DOWN, false)
-	check("pad button pressed 0.08 s after a mouse move", ms[1] <= 2, "%d ms, %d frames" % ms)
+	check("pad button pressed 0.08 s after a mouse move", ms[1] <= 2, "%d ms, %d frames" % ms.slice(0, 2))
 	await _start(1); move(Vector2(9, 0)); ms = await _until(false)
-	check("mouse moved with the pad at rest", ms[1] <= 2, "%d ms, %d frames" % ms)
+	check("mouse moved with the pad at rest", ms[1] <= 2, "%d ms, %d frames" % ms.slice(0, 2))
 	await _start(0); axis(2, 0.31); await tick(3); fire(true); await tick(3); fire(false); await real(600); move(Vector2(9, 0)); await real(600)
 	check("a worn stick resting at 0.31 doesn't hold the hand", not Game.player.using_pad, "using_pad %s" % Game.player.using_pad); axis(2, 0.0)
 	bot.remove_from_group("bots")

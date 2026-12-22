@@ -827,13 +827,13 @@ func _fight(dt: float, hero: Vector3, hero_flat: Vector3, to_hero: Vector3, hd: 
 			var reach := clampf(Vector2(lock.x - position.x, lock.z - position.z).length(), 4.0, 10.5)
 			pitch += (minf(1.1, acos(clampf((reach - 0.8) / BOOM, -1, 1))) - pitch) * (1.0 - exp(-6.0 * dt))
 			warn.global_position = Vector3(lock.x, position.y + 0.05, lock.z)
-			warn_mat.albedo_color.a = (0.5 + sin(t * 20.0) * 0.2) if st_t > 0.4 else 0.95
+			warn_mat.albedo_color.a = (0.5 + preload("res://scripts/level/a11y495/a11y495.gd").wave(t, 20.0) * 0.2) if st_t > 0.4 else 0.95
 			for c in crates: c.charge = 1.0 if _in_pull(c, lock) else 0.0
 			if st_t <= 0.0: state = "drop"; st_t = 0.18
 		"spray":
 			st_t = B198.spray_tick(self, st_t, dt)
 			pitch += (0.9 - pitch) * (1.0 - exp(-3.0 * dt))
-			Game.glow(cab_glow, 0.5 + clampf(1.0 - st_t / 0.8, 0, 1) * 10.0 * (0.7 + 0.3 * sin(t * 40.0)))
+			Game.glow(cab_glow, 0.5 + clampf(1.0 - st_t / 0.8, 0, 1) * 10.0 * (0.7 + 0.3 * preload("res://scripts/level/a11y495/a11y495.gd").wave(t, 40.0)))
 			var from := center() + Vector3(sin(turn_yaw) * 1.4, -0.1, cos(turn_yaw) * 1.4)
 			# tell: an aim line for every rivet; they freeze (and brighten) for the last beat, so a sidestep works
 			if st_t > 0.28 or no_feel: fan_aim = hero + Vector3(0, 0.9, 0)
@@ -1324,8 +1324,9 @@ func _pose(dt: float, _hero: Vector3) -> void:
 	cable.scale = Vector3(1, maxf(0.05, top.distance_to(bot)), 1)
 	if state != "dying":
 		var hot := phase == 2
-		var ev := (10.0 if hot else 6.0) + sin(t * (14.0 if hot else 5.0)) * 3.0
-		if stun_t > 0.0: ev = 2.0 if sin(t * 18.0) > 0.0 else 0.0
+		var A495 := preload("res://scripts/level/a11y495/a11y495.gd")   # a11y495: reduced flashing pulses the visor slowly
+		var ev := (10.0 if hot else 6.0) + A495.wave(t, 14.0 if hot else 5.0) * 3.0
+		if stun_t > 0.0: ev = 2.0 if A495.wave(t, 18.0) > 0.0 else 0.0
 		Game.glow(eye_mat, ev)
 	if phase == 2 and state != "dying" and randf() < dt * 4.0: FX.smoke_trail(stub.global_position + Vector3(0, 0.3, 0), 1.0)
 	if intro_warn and not is_instance_valid(intro_warn): intro_warn = null

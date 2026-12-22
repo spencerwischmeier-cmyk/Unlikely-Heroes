@@ -172,6 +172,8 @@ func _words() -> void:
 		for c in Game.hud.toast_box.get_children():
 			var d: Dictionary = c.get_meta("d")
 			if absf(c.custom_minimum_size.y - Game.hud.toast_h(d.sub)) > 0.5: res.append("card %.0f px high, needs %.0f" % [c.custom_minimum_size.y, Game.hud.toast_h(d.sub)])
+			var P6 := preload("res://scripts/level/pad496/pad496.gd"); var f: Font = Game.hud.body
+			if P6.height(f, d.sub, 17, P6.even(f, d.sub, 326.0, 17)) > P6.height(f, d.sub, 17, 326.0) + 0.5: res.append("the text runs past the card")
 		await to(0); cmp.call("and back", kb)
 		rebind.call(true); await real(60); cmp.call("rebind", re); rebind.call(false); await real(60)
 		if a[1] in ["card", "hint", "t27"]:

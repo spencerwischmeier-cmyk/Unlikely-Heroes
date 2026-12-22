@@ -168,6 +168,14 @@ static func height(f: Font, s: String, size: int, wrap: float) -> float:
 	var p := _para(f, s, size, wrap)
 	return p.get_line_count() * f.get_height(size) if p else f.get_multiline_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, wrap, size).y
 
+## a11y496's even wrap, wide enough that the button pictures don't push a word onto one more line
+static func even(f: Font, s: String, wrap: float, size: int) -> float:
+	var w: float = preload("res://scripts/level/a11y496/a11y496.gd").even(f, s, wrap, size)
+	var p := _para(f, s, size, wrap)
+	if p == null: return w
+	while w < wrap and _para(f, s, size, w).get_line_count() > p.get_line_count(): w += 12.0
+	return minf(w, wrap)
+
 ## text from `pos` (first baseline), wrapped to `wrap` px (-1 = one line); false = nothing drawn, there is no button in it
 static func draw(ci: CanvasItem, f: Font, pos: Vector2, s: String, size: int, col: Color, outline := 0, ink := Color.BLACK, wrap := -1.0, max_lines := -1, align := 0, line_h := 0.0) -> bool:
 	var p := _para(f, s, size, wrap)
@@ -226,8 +234,8 @@ static func _glyph(ci: CanvasItem, c: Vector2, g: String, h: float, a: float) ->
 		ci.draw_rect(Rect2(c + arms[d] * b * 1.9 - Vector2(b, b), Vector2(b, b) * 2.0), Color(1.0, 0.85, 0.35, a) if d == g else grey, true)
 
 ## a small keycap for a corner (hud.gd weapon strip)
-static func small_cap(ci: CanvasItem, c: Vector2, g: String, a: float) -> void:
-	_glyph(ci, c, "K:" + g, 16.0, a)
+static func small_cap(ci: CanvasItem, c: Vector2, g: String, a: float, h := 16.0) -> void:
+	_glyph(ci, c, "K:" + g, h, a)
 
 ## hud.gd's prompt: how long its button name may be, and how wide its keycap is
 static func prompt_len(pad: bool) -> int:

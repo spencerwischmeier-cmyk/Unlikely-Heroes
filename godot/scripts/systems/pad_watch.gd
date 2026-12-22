@@ -19,7 +19,7 @@ func _ready() -> void:
 	Pad.apply.call_deferred()
 	get_tree().create_timer(1.6, true).timeout.connect(Pad.apply)   # actions some systems add a little later
 	Input.joy_connection_changed.connect(_on_joy)
-	Game.player_hurt.connect(func(_h): Pad.rumble(0.55, 0.8, 0.28))
+	Game.player_hurt.connect(func(_h): if preload("res://scripts/level/hurt495/hurt495.gd").live == null: Pad.rumble(0.55, 0.8, 0.28))   # hurt495 rumbles by the size of the hit
 	Game.slam_landed.connect(func(hit): Pad.rumble(0.4, 0.75 if hit else 0.5, 0.2))
 	Game.shot_parried.connect(func(): Pad.rumble(0.6, 0.2, 0.1))
 	Game.close_call.connect(func(): Pad.rumble(0.35, 0.0, 0.12))

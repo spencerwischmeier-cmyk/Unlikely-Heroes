@@ -590,11 +590,11 @@ func _draw_panel() -> void:
 	var info_col := Color(0.88, 1, 0.88)
 	if info_text.begins_with("You need") or info_text.begins_with("Not enough"): info_col = Color(1, 0.6, 0.5)
 	elif info_text.ends_with("arsenal.") or info_text.ends_with("snug.") or info_text.ends_with("gratitude."): info_col = GOLD
-	ci.draw_multiline_string(HD.body_font(), Vector2(34, iy + 20), info_text, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 68, 17, 2, info_col)
+	ci.draw_multiline_string(HD.body_font(), Vector2(34, iy + 20), info_text, HORIZONTAL_ALIGNMENT_LEFT, preload("res://scripts/level/a11y496/a11y496.gd").tidy(HD.body_font(), info_text, r.size.x - 68, 17), 17, 2, info_col)   # a11y496
 	var pad: bool = Game.player != null and Game.player.get("using_pad") == true
 	var hx := 34.0
 	var hy := r.size.y - 26.0
-	var hints := [["L", "CHOOSE"], ["A", "BUY"], ["B", "LEAVE"]] if pad else [[P496.P497.choose_key("W/S"), "CHOOSE"], ["SPACE", "BUY"], [P496.P497.leave_key(preload("res://scripts/pc_settings.gd").label("interact", "E")), "LEAVE"]]   # menus206: the USE key as bound
+	var hints := [["L", "CHOOSE"], ["A", "BUY"], ["B", "LEAVE"]] if pad else [[P496.P497.choose_key("W/S"), "CHOOSE"], [P496.P497.buy_key(), "BUY"], [P496.P497.leave_key(preload("res://scripts/pc_settings.gd").label("interact", "E")), "LEAVE"]]   # menus206, a11y495: the keys as bound
 	if Device.touch() and not pad: hints = [["TAP", "CHOOSE"], ["TAP AGAIN", "BUY"]] + ([["DRAG", "SCROLL"]] if rows.size() > MAX_ROWS else []) + [["BACK", "LEAVE"]]
 	for h in hints:
 		var key: String = h[0]
@@ -696,7 +696,7 @@ func _draw_row(b: Button, id: String) -> void:
 	var tr := Rect2(nx + nw + 12, r.position.y + 20, tw, 22)
 	b.draw_colored_polygon(HD.rrect(tr, 8), Color(wc.darkened(0.55), 0.9 * a))
 	HD.text(b, font, Vector2(tr.get_center().x, tr.position.y + 16), tag, 13, wc.lightened(0.3), 1, 0, a)
-	b.draw_multiline_string(bf, Vector2(nx, r.position.y + 62), _desc(T27.shop_desc(id, String(it.desc))), HORIZONTAL_ALIGNMENT_LEFT, 470, 16, 2, Color(0.78, 0.92, 0.82, a))
+	b.draw_multiline_string(bf, Vector2(nx, r.position.y + 62), _desc(T27.shop_desc(id, String(it.desc))), HORIZONTAL_ALIGNMENT_LEFT, preload("res://scripts/level/a11y496/a11y496.gd").tidy(bf, _desc(T27.shop_desc(id, String(it.desc))), 470, 16), 16, 2, Color(0.78, 0.92, 0.82, a))
 	# price tag / owned stamp
 	var pc := Vector2(r.end.x - 92, r.get_center().y)
 	if mod and owned:
@@ -843,7 +843,7 @@ func _draw_bench_row(b: Button) -> void:
 	var tr := Rect2(nx + nw + 12, r.position.y + 20, tw, 22)
 	b.draw_colored_polygon(HD.rrect(tr, 8), Color(0.15, 0.22, 0.35, 0.9 * a))
 	HD.text(b, font, Vector2(tr.get_center().x, tr.position.y + 16), tag, 13, NIB, 1, 0, a)
-	b.draw_multiline_string(HD.body_font(), Vector2(nx, r.position.y + 62), it.desc, HORIZONTAL_ALIGNMENT_LEFT, 470, 16, 2, Color(0.8, 0.88, 1.0, a))
+	b.draw_multiline_string(HD.body_font(), Vector2(nx, r.position.y + 62), it.desc, HORIZONTAL_ALIGNMENT_LEFT, preload("res://scripts/level/a11y496/a11y496.gd").tidy(HD.body_font(), it.desc, 470, 16), 16, 2, Color(0.8, 0.88, 1.0, a))
 	var pc := Vector2(r.end.x - 92, r.get_center().y)
 	var pr := Rect2(pc.x - 74, pc.y - 26 + (sin(t * 3.0) * 2.0 if sel else 0.0), 148, 52)
 	HD.panel(b, pr, NIB, 14, 0.0, a, Color(0.22, 0.3, 0.45, 0.96), Color(0.08, 0.12, 0.2, 0.96))

@@ -38,6 +38,7 @@ extends Node
 ##   back. On touch screens the pause card and the settings, moves and progress pages scale up to fill the phone
 ##   (fit_scale), so their text stays readable at 844x390.
 
+const A497 := preload("res://scripts/level/a11y497/a11y497.gd")
 const F290 := preload("res://scripts/level/find290/find290.gd")
 const P32 := preload("res://scripts/polish32.gd")
 const SETTINGS_PATH := "user://settings.cfg"
@@ -771,7 +772,7 @@ func _build_ui() -> void:
 	_slider_row(sv, "voice", "VOICE VOLUME", 0, 100)
 	_section(sv, "ACCESSIBILITY")
 	_check_row(sv, "subtitles", "SUBTITLES")
-	_choice_row(sv, "sub_size", "SUBTITLE SIZE")
+	_choice_row(sv, "sub_size", "TEXT SIZE" if A497.ON and not preload("res://scripts/device.gd").touch() else "SUBTITLE SIZE")
 	_choice_row(sv, "sub_bg", "SUBTITLE BACKING")
 	_choice_row(sv, "shake", "SCREEN SHAKE")
 	_choice_row(sv, "hitstop", "HIT-STOP / SLOW-MO")
@@ -1240,6 +1241,7 @@ func _draw_job_row(row: Control, j: Dictionary) -> void:
 	HD.text(row, body, Vector2(r.end.x - 20, r.position.y + (U495.v(68, 82) if j.best == "" else 82.0)), j.target, 13, Color(0.8, 0.88, 1.0), 2, 4)
 
 func _wrap(ci: CanvasItem, s: String, pos: Vector2, width: float, size: int) -> void:
+	width = preload("res://scripts/level/a11y496/a11y496.gd").tidy(body, s, width, size)   # a11y496
 	ci.draw_multiline_string_outline(body, pos, s, HORIZONTAL_ALIGNMENT_LEFT, width, size, 2, HD.capped_outline(size, 4), HD.INK)
 	ci.draw_multiline_string(body, pos, s, HORIZONTAL_ALIGNMENT_LEFT, width, size, 2, Color(0.9, 0.96, 1.0))
 
@@ -1776,10 +1778,16 @@ func _fill_tab(id: String, p: VBoxContainer) -> void:
 			_choice_row(p, "difficulty", "DIFFICULTY")
 			_section(p, "ACCESSIBILITY")
 			_toggle_row(p, "subtitles", "SUBTITLES")
-			_choice_row(p, "sub_size", "SUBTITLE SIZE")
+			_choice_row(p, "sub_size", "TEXT SIZE" if A497.ON and not preload("res://scripts/device.gd").touch() else "SUBTITLE SIZE")
 			_choice_row(p, "sub_bg", "SUBTITLE BACKING")
 			_choice_row(p, "hitstop", "HIT-STOP / SLOW-MO")
 			_choice_row(p, "flashing", "FLASHING LIGHTS")
+			if preload("res://scripts/level/a11y495/a11y495_hold.gd").rows():   # a11y495
+				_section(p, "HOLD OR TOGGLE")
+				_choice_row(p, "hold_fire", "FIRE")
+				_choice_row(p, "hold_aim", "AIM / STRAFE")
+				_choice_row(p, "hold_wheel", "WEAPON WHEEL")
+				_choice_row(p, "hold_jump", "JUMP / GLIDE")
 	for k in setting_rows:
 		if row_tab.has(k): continue
 		row_tab[k] = id
@@ -1901,15 +1909,17 @@ func _draw_info() -> void:
 	elif k != "":
 		title = row_label.get(k, k)
 		var inf: Array = PCS.INFO.get(k, ["", ""])
+		if k == "sub_size" and A497.ON: inf = ["The size of subtitles, messages, the objective and the rest of the on-screen display.", ""]   # a11y497
 		desc = inf[0]; cost = inf[1]
 		if CHOICE_HINTS.has(k): desc = (desc + "\n\n" if desc != "" else "") + _opts(k)[int(settings[k])] + ": " + CHOICE_HINTS[k][int(settings[k])]
 	HD.text(ci, font, Vector2(x0, 50), title, 26, GOLD, 0, 6)
 	ci.draw_line(Vector2(x0, 66), Vector2(r.end.x - 26, 66), Color(CYAN, 0.35), 2.0)
 	var y := 98.0
 	if desc != "":
-		ci.draw_multiline_string_outline(body, Vector2(x0, y), desc, HORIZONTAL_ALIGNMENT_LEFT, w, 19, -1, 4, HD.INK)
-		ci.draw_multiline_string(body, Vector2(x0, y), desc, HORIZONTAL_ALIGNMENT_LEFT, w, 19, -1, Color(0.9, 0.96, 1.0))
-		var lines := body.get_multiline_string_size(desc, HORIZONTAL_ALIGNMENT_LEFT, w, 19).y
+		var dw: float = preload("res://scripts/level/a11y496/a11y496.gd").tidy(body, desc, w, 19)   # a11y496
+		ci.draw_multiline_string_outline(body, Vector2(x0, y), desc, HORIZONTAL_ALIGNMENT_LEFT, dw, 19, -1, 4, HD.INK)
+		ci.draw_multiline_string(body, Vector2(x0, y), desc, HORIZONTAL_ALIGNMENT_LEFT, dw, 19, -1, Color(0.9, 0.96, 1.0))
+		var lines := body.get_multiline_string_size(desc, HORIZONTAL_ALIGNMENT_LEFT, dw, 19).y
 		y += lines + 16
 	if cost != "":
 		var cc := { "LOW": Color(0.55, 1.0, 0.55), "MEDIUM": GOLD, "HIGH": Color(1.0, 0.5, 0.35), "VARIES": CYAN }.get(cost, CYAN) as Color
