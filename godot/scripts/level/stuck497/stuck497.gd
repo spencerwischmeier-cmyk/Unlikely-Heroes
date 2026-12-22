@@ -17,6 +17,7 @@ const Device := preload("res://scripts/device.gd")
 const S := preload("res://scripts/level/snag320/snag320.gd")
 const CR := preload("res://scripts/systems/crates.gd")
 static var CRATES_ON := not OS.get_cmdline_user_args().has("--no-stuck498")
+const O610 := preload("res://scripts/level/o610/o610.gd")
 static var arena_on := OS.get_cmdline_user_args().has("--stuck498-arena")
 const ARENA := Rect2(-20, -156, 40, 44)      # the Crane Bot's arena (world xz)
 const GAP0 := 0.04
@@ -118,14 +119,46 @@ func _ready() -> void:
 	_build()
 
 func _physics_process(_dt: float) -> void:
+	if O610.ON and Game.player != null and is_instance_valid(Game.player): _near_look(); return
 	for k in mini(24, _kept.size()):
 		_at = (_at + 1) % _kept.size()
-		var e: Array = _kept[_at]
-		var ok := true
-		for i in [1, 3]:
-			var o = e[i]
-			if not is_instance_valid(o) or not o.is_inside_tree() or (o.collision_layer & 1) == 0 or o.global_position.distance_squared_to(e[i + 1]) > 0.0025: ok = false
-		if ok != not e[0].disabled: e[0].disabled = not ok
+		_look(_kept[_at])
+
+func _look(e: Array) -> void:
+	var ok := _stands(e)
+	if ok != not e[0].disabled: e[0].disabled = not ok
+
+func _stands(e: Array) -> bool:
+	for i in [1, 3]:
+		var o = e[i]
+		if not is_instance_valid(o) or not o.is_inside_tree() or (o.collision_layer & 1) == 0 or o.global_position.distance_squared_to(e[i + 1]) > 0.0025: return false
+	return true
+
+## o610: the ones near him come round as often as they did, the rest two a tick
+var _nears := O610.Near.new()
+var _na := 0
+func _near_look() -> void:
+	var n := _kept.size()
+	if n == 0: return
+	if _nears.stale(Game.player.global_position, n):
+		for i in n: _nears.add(i, (_kept[i][0] as Node3D).global_position)
+	var m := _nears.ids.size()
+	for k in mini(m, ceili(m * 24.0 / n)):
+		_na = (_na + 1) % m
+		_look(_kept[_nears.ids[_na]])
+	for k in 2:
+		_at = (_at + 1) % n
+		_look(_kept[_at])
+	if O610.CHECK: _check(n)
+
+var _wrong := {}      # filler -> ticks it has been behind
+func _check(n: int) -> void:
+	var pp: Vector3 = Game.player.global_position
+	for i in n:
+		if (_kept[i][0] as Node3D).global_position.distance_squared_to(pp) > 100.0: continue
+		if _stands(_kept[i]) != _kept[i][0].disabled: _wrong.erase(i); O610.count("stuck", true); continue
+		_wrong[i] = int(_wrong.get(i, 0)) + 1
+		O610.count("stuck", _wrong[i] <= ceili(n / 24.0) + 1)      # (the old round took this long too)
 
 func _build() -> void:
 	var L: Node3D = get_parent()
