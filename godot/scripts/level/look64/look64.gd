@@ -17,6 +17,7 @@ extends RefCounted
 ## shadows. No instance uniforms.
 ##   --no-look64   leave it out        --look64-stats   print counts and timing
 
+const Air582 := preload("res://scripts/level/air582/air582.gd")      # hang things on what is drawn
 const H565 := preload("res://scripts/level/hover565/hover565.gd")
 const Vault574 := preload("res://scripts/level/trim530/vault574.gd")
 const TK := preload("res://scripts/level/terrace/tkit.gd")
@@ -298,7 +299,7 @@ static func build(L: Node3D) -> void:
 	L272.dump(_root); L272.still(_root)
 	if OS.get_cmdline_user_args().has("--look64-stats"):
 		print("[look64] floors/walls/edges/rails ", counts, " | ", n, " pieces in ", batches, " batches, ",
-			_root.find_children("*", "StaticBody3D", true, false).size(), " bodies, ", Time.get_ticks_msec() - t0, " ms")
+			_root.find_children("*", "StaticBody3D", true, false).size(), " bodies, air582 ", Air582.stats, ", ", Time.get_ticks_msec() - t0, " ms")
 
 # ------------------------------------------------------------------ scan the finished level
 ## floors: [{p}] level ground on a grid; walls: [{p, n, fy, h}] tall vertical faces; edges: [{p, n}] open pier edges (n
@@ -347,11 +348,11 @@ static func _scan(r: Rect2) -> Dictionary:
 					if hh.is_empty(): break
 					hgt += 1.0
 				if hgt >= 2.0:
-					walls.append({ p = w.position, n = wn, fy = p.y, h = hgt })
+					walls.append({ p = w.position, n = wn, fy = p.y, h = hgt, air = Air582.no_wall(w.collider) })
 				else:
 					var beyond: Vector3 = w.position - wn * 1.6
 					if _ray(beyond + Vector3(0, 0.5, 0), beyond + Vector3(0, -1.5, 0)).is_empty():
-						rails.append({ p = w.position, n = wn, fy = p.y })
+						rails.append({ p = w.position, n = wn, fy = p.y, thin = Air582.thin(w.collider) })
 				continue
 			# nothing in the way: is the floor still there 1.1 m on?
 			var q := p + d * 1.1
@@ -416,7 +417,7 @@ static func _dress(sc: Dictionary) -> void:
 		bur = L272.buried_walls(_space, walls, ex)
 	for i in order:
 		var w: Dictionary = walls[i]
-		L272.drop = not bur.is_empty() and bool(bur[i])
+		L272.drop = (not bur.is_empty() and bool(bur[i])) or bool(w.air)
 		if L272.drop: L272.stats.buried += 1
 		var p: Vector3 = w.p; var n: Vector3 = w.n; var fy: float = w.fy; var h: float = w.h
 		if _by_label(p, 2.4) or _kept(p): continue
@@ -508,14 +509,18 @@ static func _dress(sc: Dictionary) -> void:
 		var p: Vector3 = rl.p; var n: Vector3 = rl.n; var fy: float = rl.fy
 		if _kept(p) or _by_label(p, 2.0): continue
 		var T := Transform3D(Basis.looking_at(-n, Vector3.UP), Vector3(p.x, fy, p.z))
+		var thin: bool = rl.thin      # air582: a railing, open under its bar
+		if thin: T.origin -= n * Air582.IN; Air582.stats.rails += 1
 		if rcaps.ring > 0 and _rng.randf() < 0.3 and not _near("ring", p, 8.0):
 			_life_ring(T); rcaps.ring -= 1; _note("ring", p)
 		elif rcaps.rust > 0 and not _near("rust", p, 1.6):
+			L272.drop = thin
 			_add(_hang(), _decal("streak"), T * _tf(Vector3(_rng.randf_range(-0.3, 0.3), 0.95, 0.03), Vector3(_rng.randf_range(0.3, 0.6), _rng.randf_range(0.6, 0.95), 1)), Color(0.5, 0.24, 0.1, 0.55))
 			_add(_hang(), _decal("tide"), T * _tf(Vector3(0, 0.42, 0.03), Vector3(_rng.randf_range(1.2, 2.0), 0.4, 1)), Color(0.85, 0.88, 0.85, 0.28))
+			L272.drop = false
 			rcaps.rust -= 1; _note("rust", p)
 		elif rcaps.post > 0 and not _near("rpost", p, 3.2):
-			_rail_dressing(T); rcaps.post -= 1; _note("rpost", p)
+			_rail_dressing(T, thin); rcaps.post -= 1; _note("rpost", p)
 
 # ---- wall pieces (T: origin on the wall at floor level, +z out of the wall, +y up)
 static func _pipe(T: Transform3D, hp: float) -> void:
@@ -786,13 +791,16 @@ static func _life_ring_batched(T: Transform3D) -> void:
 	_add(TK.cyl_mesh(5), TK.mat("rope"), T * _tf(Vector3(0, 0.55, 0.1), Vector3(0.015, 0.4, 0.015)))
 
 ## salt-white caps on the rail posts and a coil of rope hung over the rail
-static func _rail_dressing(T: Transform3D) -> void:
-	var hung := T * _tf(Vector3(_rng.randf_range(-0.3, 0.3), 0.85, 0.07), Vector3(1.0, 1.0, 1.0), Vector3(PI / 2, 0, 0))
+static func _rail_dressing(T: Transform3D, thin := false) -> void:
+	var hung := T * _tf(Vector3(_rng.randf_range(-0.3, 0.3), 0.85 + (Air582.HANK_Y if thin else 0.0), 0.07), Vector3(1.0, 1.0, 1.0), Vector3(PI / 2, 0, 0))
 	if Trim530.on(): Trim530.hank(_k(), hung)
 	else: _add(_torus(0.04, 0.1), TK.mat("rope"), hung)
-	_add(_hang(), _decal("tide"), T * _tf(Vector3(0, 0.55, 0.03), Vector3(1.6, 0.5, 1)), Color(0.9, 0.92, 0.9, 0.3))
+	if not thin: _add(_hang(), _decal("tide"), T * _tf(Vector3(0, 0.55, 0.03), Vector3(1.6, 0.5, 1)), Color(0.9, 0.92, 0.9, 0.3))
+	if thin: T.origin += T.basis * Vector3(0, Air582.PLATE_Y, -0.03)
 	_add(TK.box_mesh(), _tint(), T * _tf(Vector3(0, 0.46, 0.03), Vector3(0.6, 0.18, 0.01)), Color(0.95, 0.78, 0.2))
 	for k in 3: _add(TK.box_mesh(), _tint(), T * _tf(Vector3(-0.18 + k * 0.18, 0.46, 0.04), Vector3(0.08, 0.2, 0.01), Vector3(0, 0, 0.5)), Color(0.1, 0.1, 0.1))
+	if thin:      # open rail: its back shows too
+		for k in 3: _add(TK.box_mesh(), _tint(), T * _tf(Vector3(-0.18 + k * 0.18, 0.46, 0.02), Vector3(0.08, 0.2, 0.01), Vector3(0, 0, 0.5)), Color(0.1, 0.1, 0.1))
 
 # ------------------------------------------------------------------ light
 ## a few slanting sun shafts where light slips between the buildings (soft additive quads, no lights)
