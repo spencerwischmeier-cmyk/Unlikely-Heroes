@@ -194,6 +194,19 @@ class Build:
 				if p.x > 0.0: tri(s, c, c + 2, c + 3 if q.x > 0.0 else c + 1)
 				if q.x > 0.0: tri(s, c, c + 3, c + 1)
 
+	## a wire ring lying flat, `r` across and `t` thick (radii)
+	func hoop(s: int, at: Vector3, r: float, t: float, seg: int) -> void:
+		var base := v[s].size()
+		for k in seg + 1:
+			var o := Vector3(sin(k * TAU / seg), 0, cos(k * TAU / seg))
+			for q in 6:
+				var nr := o * cos(q * TAU / 6.0) + Vector3.UP * sin(q * TAU / 6.0)
+				vert(s, at + o * r + nr * t, nr)
+		for k in seg:
+			for q in 6:
+				var a := base + k * 6 + q; var c := base + k * 6 + (q + 1) % 6
+				tri(s, a, a + 6, c + 6); tri(s, a, c + 6, c)
+
 	## part of a turbine blade, from radius r0 to r1 along local y: an aerofoil that narrows and untwists towards the tip
 	func blade(s: int, turn: Basis, r0: float, r1: float, steps: int, cap: bool) -> void:
 		const N := 20
