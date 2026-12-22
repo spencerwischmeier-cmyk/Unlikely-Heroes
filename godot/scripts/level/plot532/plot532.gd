@@ -72,22 +72,22 @@ static func lamp(holder: Node3D, frame: Material, brass: Material, glow: MeshIns
 		s.tube("brass", [Vector3(0.06, 3.35, 0), Vector3(0.24, 3.44, 0), Vector3(0.39, 3.62, 0), Vector3(0.4, 3.83, 0), Vector3(0.27, 3.93, 0), Vector3(0.14, 3.84, 0), Vector3(0.15, 3.7, 0), Vector3(0.25, 3.68, 0), Vector3(0.28, 3.76, 0)], 0.022, 8)
 		s.turn("brass", [[0.0, 3.71], [0.034, 3.735], [0.034, 3.765], [0.0, 3.79]], Transform3D(Basis.IDENTITY, Vector3(0.27, 0.0, 0)), 12)
 		var c := Vector3(1.45, 0, 0)
-		# the lantern: a six-sided roof with a lip, corner bars, a floor with a drop
-		s.prism("frame", 6, 0.24, [[0, 3.665], [0.98, 3.665], [1.0, 3.68], [0.98, 3.7], [0.66, 3.75], [0.42, 3.81], [0.26, 3.86], [0.0, 3.87]], c)
-		s.prism("frame", 6, 0.2, [[0, 3.16], [0.62, 3.17], [0.95, 3.215], [1.0, 3.225], [1.0, 3.25], [0.93, 3.262], [0, 3.262]], c)
+		# the lantern (a mesh of its own, so the camera's see-through rule for the post leaves it alone): a six-sided roof with a lip, corner bars, a floor with a drop
+		s.prism("lantern", 6, 0.24, [[0, 3.665], [0.98, 3.665], [1.0, 3.68], [0.98, 3.7], [0.66, 3.75], [0.42, 3.81], [0.26, 3.86], [0.0, 3.87]], c)
+		s.prism("lantern", 6, 0.2, [[0, 3.16], [0.62, 3.17], [0.95, 3.215], [1.0, 3.225], [1.0, 3.25], [0.93, 3.262], [0, 3.262]], c)
 		s.turn("brass", [[0.0, 3.08], [0.022, 3.095], [0.028, 3.12], [0.014, 3.145], [0.04, 3.17]], Transform3D(Basis.IDENTITY, c), 12)
 		s.turn("brass", [[0.045, 3.85], [0.05, 3.875], [0.028, 3.9], [0.028, 3.95]], Transform3D(Basis.IDENTITY, c), 12)
 		for i in 6:
 			var a := TAU * i / 6; var o := Vector3(sin(a), 0, cos(a)) * 0.178
-			s.boxt("frame", Transform3D(Basis(Vector3.UP, a), c + o + Vector3(0, 3.46, 0)), Vector3(0.026, 0.43, 0.026), 0.007)
+			s.boxt("lantern", Transform3D(Basis(Vector3.UP, a), c + o + Vector3(0, 3.46, 0)), Vector3(0.026, 0.43, 0.026), 0.007)
 			var b := a + PI / 6; var o2 := Vector3(sin(b), 0, cos(b)) * 0.156      # a glazing bar across each pane
-			s.boxt("frame", Transform3D(Basis(Vector3.UP, b), c + o2 + Vector3(0, 3.55, 0)), Vector3(0.17, 0.014, 0.014), 0.005)
+			s.boxt("lantern", Transform3D(Basis(Vector3.UP, b), c + o2 + Vector3(0, 3.55, 0)), Vector3(0.17, 0.014, 0.014), 0.005)
 		_cache.lamp = s.meshes()
 		var g := Kit532.new()
 		g.prism("g", 6, 0.17, [[0, -0.2], [1, -0.2], [1, 0.21], [0, 0.21]], Vector3.ZERO, 0.0, 0.06)
 		_cache.glow = g.meshes().g
 	_hide(holder, [glow]); glow.mesh = _cache.glow
-	_put(holder, _cache.lamp, {frame = frame, brass = brass})
+	_put(holder, _cache.lamp, {frame = frame, lantern = frame, brass = brass})
 
 # ------------------------------------------------------------------ hive
 ## tiers: the comb drums (they keep their nodes and shader); slots: the glowing doors, moved onto the nearest flat side
