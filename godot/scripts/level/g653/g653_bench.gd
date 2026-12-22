@@ -3,7 +3,8 @@ extends SceneTree
 ## the sun from every pixel. The game's own sun; every piece turned as it stands in the level, on a bare floor, seen from two sides.
 ##   xvfb-run -a godot --path godot --rendering-method forward_plus -s res://scripts/level/g653/g653_bench.gd -- --quality=pc --in=<dir> --out=<dir> [--ids=a,b,..] [--part=0/3] [--far=<m>] [--bias=] [--normal=]
 ## Writes <id>_<view>.png (red = light that gets there, green = how far the face turns to the sun, blue = 1 on the piece) and
-## <id>_<view>.ray (a byte per pixel: 0 sky, 1 floor lit, 2 floor in shadow, 3 piece lit, 4 piece in shadow, 5 seen from behind). g653_judge.py reads them.
+## <id>_<view>.ray (a byte per pixel: 0 sky, 1 floor lit, 2 floor in shadow, 3 piece lit, 4 piece in shadow). The rays also hit the back of one-sided faces, which the picture leaves out:
+## an open shape shows up as a leak or gap even if a lid of another piece covers it in the level (g653_sun.gd tells). g653_judge.py reads them.
 var SZ := Vector2i(800, 450)
 const ST := 2
 var src := ""; var out := ""
