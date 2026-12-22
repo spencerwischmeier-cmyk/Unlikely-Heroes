@@ -150,6 +150,7 @@ func _rocket(i: int) -> void:
 		_rocket_mesh = SphereMesh.new(); _rocket_mesh.radius = 0.18; _rocket_mesh.height = 0.36; _rocket_mesh.radial_segments = 8; _rocket_mesh.rings = 4
 	var mi := MeshInstance3D.new(); mi.mesh = _rocket_mesh; mi.material_override = _mat(col)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	preload("res://scripts/level/cele533/cele533.gd").rocket(mi, col)   # cele533
 	add_child(mi); mi.global_position = from
 	rockets_fired += 1
 	# (audio20: a firework's own launch whistle and burst crackle, art/sfx_audio20.py; else the factory whistle)
