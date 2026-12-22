@@ -5,7 +5,13 @@ extends RefCounted
 ##   - the ring where the Crane Bot's magnet will land, the inner ring when it slams twice, and the dark ring under
 ##     them were squashed hoops with 40 and 48 corners; now flat, round, with a crisp line on both edges.
 ## Same places, sizes, colours and timing: the owners still set colour and opacity on their own materials.
-static var ON: bool = not OS.get_cmdline_user_args().has("--no-aim519") and preload("res://scripts/device.gd").tier() == "pc"
+static var ON: bool = not OS.get_cmdline_user_args().has("--no-aim519") and preload("res://scripts/device.gd").tier() == "pc" and _room()
+
+## f666 (`--no-f666`): each beam keeps its colour in a per-instance shader value. The OpenGL renderer (a PC with no Vulkan falls back to it)
+## has room for about 250 pieces with such values, the level's steel and ground use them all up, and a beam that gets none isn't drawn at all:
+## the rivet fan showed only the dark lines behind it. There the plain rods stay. Forward+ has room for 4096 (the level uses about 930).
+static func _room() -> bool:
+	return RenderingServer.get_current_rendering_method() != "gl_compatibility" or OS.get_cmdline_user_args().has("--no-f666")
 const SEG := 128
 static var _beam: ShaderMaterial
 
