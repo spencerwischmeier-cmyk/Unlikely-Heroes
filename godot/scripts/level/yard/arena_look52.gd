@@ -9,6 +9,7 @@ extends RefCounted
 const Kit := preload("res://scripts/level/yard/look52_kit.gd")
 const AL := preload("res://scripts/level/yard/arena_look.gd")
 const K := preload("res://scripts/level/yard/yard_kit.gd")
+const S554 := preload("res://scripts/level/stage554/stage554.gd")
 
 static func build(L: Node3D, host: Node3D) -> int:
 	var br: Node3D = L.find_child("ArenaBridge", true, false)
@@ -78,6 +79,7 @@ static func _backdrop(c: Vector3, host: Node3D, S, D) -> void:
 		S.add("chain", Kit.ubox(), K.mat("cable"), Kit.tf(top - Vector3(0, len_ * 0.5, 0), Vector3(0.1, len_, 0.1)))
 		S.add("hook", Kit.ubox(), yl, Kit.tf(top - Vector3(0, len_ + 0.3, 0), Vector3(0.55, 0.6, 0.45)))
 		S.add("hook_t", Kit.ubox(), dk, Kit.tf(top - Vector3(0, len_ + 0.75, 0), Vector3(0.22, 0.4, 0.22)))
+	S554.backdrop(c, host, S, AL.steel_mat)
 
 # ------------------------------------------------------------------ crane rigging
 static func _rigging(c: Vector3, bridge: Node3D, S) -> void:
@@ -93,6 +95,7 @@ static func _rigging(c: Vector3, bridge: Node3D, S) -> void:
 			S.add("junction_hz", Kit.ubox(), hz, Kit.tf(tp + Vector3(-sx * 0.0, 2.55, 0), Vector3(0.54, 0.16, 0.84)))
 			S.add("glow_green", Kit.ubox(), K.mat("glow_green"), Kit.tf(tp - Vector3(sx * 0.27, -2.0, 0), Vector3(0.05, 0.14, 0.14)))
 			S.add("cable", Kit.ubox(), K.mat("cable"), Kit.tf(tp + Vector3(0, 7.4, 0.15), Vector3(0.07, 9.6, 0.07)))
+	var had := bridge.get_child_count()
 	# on the moving bridge: cable reels, an operator cab with a lit window, pulley wheels on the trolley
 	for sx in [-8.0, 8.0]:
 		var reel := K.cy(bridge, Vector3(sx, 0.4, 1.5), 0.9, 0.5, "dark", Vector3(0, 0, PI / 2), 16)
@@ -103,9 +106,11 @@ static func _rigging(c: Vector3, bridge: Node3D, S) -> void:
 	K.bx(bridge, Vector3(13.65, -1.45, 0.0), Vector3(0.06, 0.9, 1.5), "glow_amber")
 	K.cy(bridge, Vector3(15.0, -2.8, 0.0), 0.05, 0.5, "cable")
 	var tr: Node3D = bridge.get_node_or_null("Trolley")
+	var wheels := []
 	if tr:
 		for sx in [-0.5, 0.5]:
-			K.cy(tr, Vector3(sx, -0.5, 1.55), 0.42, 0.14, "dark", Vector3(0, 0, PI / 2), 14)
+			wheels.append(K.cy(tr, Vector3(sx, -0.5, 1.55), 0.42, 0.14, "dark", Vector3(0, 0, PI / 2), 14))
+	S554.rigging(c, bridge.get_children().slice(had), wheels, S, AL.steel_mat)
 
 # ------------------------------------------------------------------ scorch scars with glowing cracks
 static func _scars(c: Vector3, D) -> void:

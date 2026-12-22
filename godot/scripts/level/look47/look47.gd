@@ -14,7 +14,9 @@ extends Node3D
 ## on the GPU. Phone: fewer rivets and no mist.
 ##   --no-look47   leave all of it out
 
+const T563 := preload("res://scripts/level/turb563/turb563.gd")
 const RL := preload("res://scripts/level/routes/routes_look.gd")
+const N558 := preload("res://scripts/level/norm558/norm558.gd")
 const MT := preload("res://scripts/level/look47/look47_mats.gd")
 const Device := preload("res://scripts/device.gd")
 
@@ -54,7 +56,7 @@ func _process(dt: float) -> void:
 func _meshes() -> void:
 	_box = BoxMesh.new(); _box.size = Vector3.ONE
 	_cyl = CylinderMesh.new(); _cyl.top_radius = 0.5; _cyl.bottom_radius = 0.5; _cyl.height = 1.0
-	_cyl.radial_segments = 8; _cyl.rings = 1
+	_cyl.radial_segments = 8; _cyl.rings = 1; T563.units(_cyl)
 	_sph = SphereMesh.new(); _sph.radius = 0.5; _sph.height = 1.0; _sph.radial_segments = 8; _sph.rings = 4
 
 func _add(kind: String, mat: String, x: Transform3D) -> void:
@@ -77,7 +79,7 @@ func beam(a: Vector3, b: Vector3, t: float, mat := "steel") -> void:
 	var y := d / l
 	var x := y.cross(Vector3.UP if absf(y.y) < 0.95 else Vector3.RIGHT).normalized()
 	var z := x.cross(y)
-	_add("box", mat, Transform3D(Basis(x * t, y * l, z * t), (a + b) * 0.5))
+	_add(T563.leg(t, mat), mat, Transform3D(Basis(x * t, y * l, z * t), (a + b) * 0.5))
 
 func slab(c: Vector3, size: Vector3, mat := "steel") -> void:
 	_add("box", mat, Transform3D(Basis().scaled(size), c))
@@ -86,12 +88,12 @@ func pole(base: Vector3, h: float, r: float, mat := "steel") -> void:
 	_add("cyl", mat, Transform3D(Basis().scaled(Vector3(r * 2, h, r * 2)), base + Vector3(0, h * 0.5, 0)))
 
 func bead(p: Vector3, r: float, mat: String) -> void:
-	_add("sph", mat, Transform3D(Basis().scaled(Vector3.ONE * r * 2.0), p))
+	_add(T563.lamp(r), mat, Transform3D(Basis().scaled(Vector3.ONE * r * 2.0), p))
 
 ## red/white aviation post with a blinking lamp on top
 func avi_post(base: Vector3, h := 2.4, white := false) -> void:
 	pole(base, h, 0.07, "avi")
-	slab(base + Vector3(0, 0.12, 0), Vector3(0.34, 0.1, 0.34), "dark")
+	_add(T563.foot(), "dark", Transform3D(Basis().scaled(Vector3(0.34, 0.1, 0.34)), base + Vector3(0, 0.12, 0)))
 	bead(base + Vector3(0, h + 0.1, 0), 0.15, "blink_w" if white else "blink")
 
 ## a sagging cable that sways in the wind (all cables share one mesh and one shader)
@@ -112,7 +114,8 @@ func cable(a: Vector3, b: Vector3, sag: float, r := 0.04, phase := -1.0) -> void
 		for k in sides:
 			var a0 := TAU * k / sides; var a1 := TAU * (k + 1) / sides
 			var o0 := (s * cos(a0) + uu * sin(a0)) * r; var o1 := (s * cos(a1) + uu * sin(a1)) * r
-			for v in [[p0 + o0, o0, u0], [p1 + o0, o0, u1], [p1 + o1, o1, u1], [p0 + o0, o0, u0], [p1 + o1, o1, u1], [p0 + o1, o1, u0]]:
+			for v in ([[p0 + o0, o0, u0], [p1 + o1, o1, u1], [p1 + o0, o0, u1], [p0 + o0, o0, u0], [p0 + o1, o1, u0], [p1 + o1, o1, u1]] if N558.ON
+					else [[p0 + o0, o0, u0], [p1 + o0, o0, u1], [p1 + o1, o1, u1], [p0 + o0, o0, u0], [p1 + o1, o1, u1], [p0 + o1, o1, u0]]):
 				cables.set_normal((v[1] as Vector3).normalized()); cables.set_uv(Vector2(v[2], ph)); cables.add_vertex(v[0])
 
 ## hazard / steel fascia just outside a deck's edges (top y_top, h tall) with rivet rows; sides = "nsew"
@@ -162,7 +165,7 @@ func x_truss(x0: float, x1: float, z: float, y_lo: float, y_hi: float, bays: int
 func flush() -> void:
 	for k in batches:
 		var parts: PackedStringArray = k.split("|")
-		var mesh: Mesh = {"box": _box, "cyl": _cyl, "sph": _sph}[parts[0]]
+		var mesh: Mesh = {"box": _box, "cyl": _cyl, "sph": _sph}.get(parts[0], T563.mesh(parts[0]))   # turb563
 		var xfs: Array = batches[k]
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.mesh = mesh; mm.instance_count = xfs.size()
@@ -245,7 +248,7 @@ func _anemometer(at: Vector3, w: float) -> void:
 		arm.position = Vector3(cos(a) * 0.18, 0, sin(a) * 0.18); arm.rotation.y = -a
 		arm.material_override = MT.steel("dark"); rot.add_child(arm)
 		var cup := MeshInstance3D.new(); cup.mesh = _sph; cup.scale = Vector3(0.14, 0.12, 0.14)
-		cup.position = Vector3(cos(a) * 0.36, 0, sin(a) * 0.36); cup.material_override = mat; rot.add_child(cup)
+		cup.position = Vector3(cos(a) * 0.36, 0, sin(a) * 0.36); cup.material_override = mat; rot.add_child(cup); T563.cup(cup, a)
 	spinners.append([rot, w])
 
 # ---- the turbine piers
@@ -261,14 +264,14 @@ func _turbines(L: Node3D) -> void:
 		cm.top_radius = 0.95; cm.bottom_radius = 1.05; cm.height = 0.7; cm.radial_segments = 12; cm.rings = 1
 		col.mesh = cm; col.material_override = MT.steel("haz"); col.position = Vector3(0, 0.35, 0)
 		col.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		n.add_child(col)
+		n.add_child(col); T563.collar(col)
 		# red/white tips on the three blades, turning with the rotor
 		for i in 3:
 			var tip := MeshInstance3D.new(); tip.mesh = _box; tip.scale = Vector3(0.44, 0.9, 0.1)
 			var a := i * TAU / 3.0
 			tip.position = Vector3(sin(a) * -2.9, cos(a) * 2.9, 0.0); tip.rotation.z = a
 			tip.material_override = MT.aviation(); tip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			rotor.add_child(tip)
+			rotor.add_child(tip); T563.blade(rotor, tip, a)
 		# a blinking lamp on the nacelle
 		var lamp := MeshInstance3D.new(); lamp.mesh = _sph; lamp.scale = Vector3.ONE * 0.3
 		lamp.material_override = MT.blink(); lamp.position = Vector3(0, 0.5, -0.4) + rotor.position * Vector3(0, 1, 0) + Vector3(0, 0, 0)

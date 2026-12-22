@@ -7,6 +7,7 @@ const P532 := preload("res://scripts/level/plot532/plot532.gd")   # lamps, hives
 const M := preload("res://scripts/mats.gd")
 const P32 := preload("res://scripts/polish32.gd")
 const I91 := preload("res://scripts/level/inter91/inter91.gd")   # inter91: wading and tree-shake registries
+const B506 := preload("res://scripts/level/bloom506/bloom506.gd")   # bloom506: flower heads and leaf rosettes with a shape (PC)
 const DIR := "res://models/gardens/"
 
 var L: Node3D
@@ -84,6 +85,7 @@ func flush() -> void:
 		mmi.multimesh = mm; mmi.material_override = b.mat
 		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if b.shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(mmi)
+		if B506.on(): B506.far(mmi, k, self, b)
 	_batches.clear()
 
 static func xf_at(pos: Vector3, scale: Vector3, yaw := 0.0, tilt := Vector3.ZERO) -> Transform3D:
@@ -178,14 +180,21 @@ func bush(c: Vector3, r: float, col := Color(0.36, 0.72, 0.36), n := 5, squash :
 		var p := c + Vector3(cos(a) * d, rng.randf_range(-0.15, 0.35) * r, sin(a) * d)
 		add_inst("leaf", blob_mesh, foliage_mat, xf_at(p, Vector3(rr, rr * squash, rr), rng.randf() * TAU), _vary(col))
 
+## bloom506: the leaf rosette's mesh and material (arched leaves on PC, the flat cards elsewhere)
+func rosette_mesh() -> Mesh:
+	return B506.leaves() if B506.on() else leaf_mesh
+func rosette_mat() -> StandardMaterial3D:
+	var m := _petal_mat(Color(0.3, 0.6, 0.28))
+	return B506.shaded(m, true) if B506.on() else m
+
 func _vary(c: Color, amt := 0.08) -> Color:
 	return Color(clampf(c.r + rng.randf_range(-amt, amt), 0, 1), clampf(c.g + rng.randf_range(-amt, amt), 0, 1), clampf(c.b + rng.randf_range(-amt, amt) * 0.5, 0, 1))
 
 ## one flower head (5 cupped petals and a dot in the middle)
 func flower(p: Vector3, col: Color, size := 0.22) -> void:
 	var key := col.to_html(false)
-	add_inst("petal_" + key, petal_mesh, _petal_mat(col), xf_at(p, Vector3.ONE * size, rng.randf() * TAU, Vector3(rng.randf_range(-0.3, 0.3), 0, rng.randf_range(-0.3, 0.3))), Color.WHITE, false)
-	add_inst("dot", dot_mesh, _petal_mat(Color(1.0, 0.82, 0.2)), xf_at(p + Vector3(0, 0.03, 0), Vector3.ONE * size * 0.28), Color.WHITE, false)
+	add_inst("petal_" + key, B506.head() if B506.on() else petal_mesh, B506.shaded(_petal_mat(col)) if B506.on() else _petal_mat(col), xf_at(p, Vector3.ONE * size, rng.randf() * TAU, Vector3(rng.randf_range(-0.3, 0.3), 0, rng.randf_range(-0.3, 0.3))), Color.WHITE, false)
+	add_inst("dot", B506.centre() if B506.on() else dot_mesh, B506.shaded(_petal_mat(Color(1.0, 0.82, 0.2))) if B506.on() else _petal_mat(Color(1.0, 0.82, 0.2)), xf_at(p + Vector3(0, 0.03, 0), Vector3.ONE * size * 0.28), Color.WHITE, false)
 
 var _petal_mats := {}
 ## one material per flower colour (instance colours are not reliable for every renderer)
@@ -211,7 +220,7 @@ func flower_patch(x0: float, z0: float, x1: float, z1: float, y: float, density 
 		add_inst("leaf", blob_mesh, foliage_mat, xf_at(p, Vector3(r, r * 0.6, r), rng.randf() * TAU), _vary(Color(0.3, 0.62, 0.3)))
 	for i in mini(n, 30):
 		var p := Vector3(rng.randf_range(x0, x1), y + 0.1, rng.randf_range(z0, z1))
-		add_inst("leafy", leaf_mesh, _petal_mat(Color(0.3, 0.6, 0.28)), xf_at(p, Vector3.ONE * rng.randf_range(0.6, 1.0), rng.randf() * TAU), _vary(Color(0.32, 0.66, 0.3)), false)
+		add_inst("leafy", rosette_mesh(), rosette_mat(), xf_at(p, Vector3.ONE * rng.randf_range(0.6, 1.0), rng.randf() * TAU), _vary(Color(0.32, 0.66, 0.3)), false)
 	var col: Color = pal[rng.randi() % pal.size()]
 	for i in n:
 		if rng.randf() < 0.3: col = pal[rng.randi() % pal.size()]
@@ -410,7 +419,7 @@ func pots(c: Vector3, n := 3, spread := 0.6) -> void:
 			add_inst("leaf", blob_mesh, foliage_mat, xf_at(p + Vector3(0, r * 1.5, 0), Vector3(r, r * 0.9, r)), _vary(Color(0.3, 0.62, 0.3)))
 			flower(p + Vector3(0, r * 2.0, 0), FLOWER_COLS[rng.randi() % FLOWER_COLS.size()], 0.18)
 		else:
-			add_inst("leafy", leaf_mesh, _petal_mat(Color(0.3, 0.6, 0.28)), xf_at(p + Vector3(0, r * 1.2, 0), Vector3.ONE * r * 3.0, rng.randf() * TAU), _vary(Color(0.32, 0.66, 0.3)), false)
+			add_inst("leafy", rosette_mesh(), rosette_mat(), xf_at(p + Vector3(0, r * 1.2, 0), Vector3.ONE * r * 3.0, rng.randf() * TAU), _vary(Color(0.32, 0.66, 0.3)), false)
 
 var pot_mat: StandardMaterial3D
 var _pot: CylinderMesh
@@ -445,6 +454,8 @@ func garden_tools(base: Vector3, yaw := 0.0) -> void:
 	var tub := mesh(box_mesh, M.paint(Color(0.9, 0.45, 0.2)), Vector3(0, 0.5, 0), wb); tub.scale = Vector3(0.7, 0.35, 1.0)
 	var dirt := mesh(box_mesh, soil_mat, Vector3(0, 0.66, 0), wb); dirt.scale = Vector3(0.6, 0.05, 0.9)
 	var wheel := cylm(Vector3(0, 0.2, 0.6), 0.2, 0.2, 0.08, M.rubber(), 12, wb); wheel.rotation.z = PI / 2
+	var X513 := preload("res://scripts/level/life513/life513.gd")
+	if X513.on(): X513.dress(wheel, X513.wheel(0.2, 0.08))      # life513
 	for sx in [-1, 1]:
 		var leg := mesh(box_mesh, frame_mat, Vector3(sx * 0.28, 0.2, -0.35), wb); leg.scale = Vector3(0.05, 0.4, 0.05)
 		var arm := mesh(box_mesh, frame_mat, Vector3(sx * 0.3, 0.55, -0.75), wb); arm.scale = Vector3(0.05, 0.05, 0.7)

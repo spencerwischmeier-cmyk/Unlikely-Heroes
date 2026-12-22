@@ -14,6 +14,7 @@ extends Node3D
 ##   --no-mast-look   leave the mast as it was
 
 const RL := preload("res://scripts/level/routes/routes_look.gd")
+const B540 := preload("res://scripts/level/backs540/backs540.gd")     # backs540: cables wound the right way out
 const MK := "res://models/mastkit/"
 
 var batches := {}        # path -> Array[Transform3D]
@@ -94,7 +95,8 @@ func cable(a: Vector3, b: Vector3, sag: float, r := 0.05) -> void:
 		for k in sides:
 			var a0 := TAU * k / sides; var a1 := TAU * (k + 1) / sides
 			var o0 := (s * cos(a0) + u * sin(a0)) * r; var o1 := (s * cos(a1) + u * sin(a1)) * r
-			for v in [[p0 + o0, o0], [p1 + o0, o0], [p1 + o1, o1], [p0 + o0, o0], [p1 + o1, o1], [p0 + o1, o1]]:
+			for v in ([[p0 + o0, o0], [p1 + o1, o1], [p1 + o0, o0], [p0 + o0, o0], [p0 + o1, o1], [p1 + o1, o1]] if B540.ON
+					else [[p0 + o0, o0], [p1 + o0, o0], [p1 + o1, o1], [p0 + o0, o0], [p1 + o1, o1], [p0 + o1, o1]]):
 				cables.set_normal((v[1] as Vector3).normalized()); cables.add_vertex(v[0])
 
 func flush() -> void:
@@ -114,6 +116,7 @@ func flush() -> void:
 		if not big: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
 		preload("res://scripts/level/look_trim.gd").tune(mi, big)   # phones: shorter, no fade
+		preload("res://scripts/level/draw506/draw506.gd").add(mi)   # draw506
 	batches.clear()
 	# the cables
 	var cm := StandardMaterial3D.new(); cm.albedo_color = Color(0.13, 0.15, 0.17); cm.roughness = 0.7
@@ -135,6 +138,7 @@ func flush() -> void:
 		for i in pts.size(): mm.set_instance_transform(i, Transform3D(Basis(), pts[i]))
 		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = m; mi.name = "MastSignalLamps%d" % ph
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.visibility_range_end = 260.0
+		preload("res://scripts/level/lamp531/lamp531.gd").signal_lights(mi, 0.17)   # lamp531
 		add_child(mi)
 
 func _process(dt: float) -> void:

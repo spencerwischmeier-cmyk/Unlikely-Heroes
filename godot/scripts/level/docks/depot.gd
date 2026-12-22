@@ -17,6 +17,8 @@ const CH := 2.4        # container height (a double jump clears one)
 const Tone := preload("res://scripts/level/docks105/crate_tone.gd")   # docks105: warm containers muted so the bots read
 const CL := 6.0        # container length
 const CW := 2.5        # container width
+const B574 := preload("res://scripts/level/berth574/berth574.gd")   # the Sky Berth's cradle and ramps up close (PC)
+const P583 := preload("res://scripts/level/pole583/pole583.gd")   # power poles, pier lamp posts, fuel line ends up close (PC)
 
 static var _mats := {}
 
@@ -78,7 +80,7 @@ static func beacon(L: Node3D, A: Node3D, pos: Vector3, c: Color, period := 1.6, 
 	var mi: MeshInstance3D = L.mesh_at(s, mat, pos, parent)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var cage := CylinderMesh.new(); cage.top_radius = r * 0.9; cage.bottom_radius = r * 1.2; cage.height = r * 0.8
-	L.mesh_at(cage, L.mat_dark, pos - Vector3(0, r * 0.9, 0), parent)
+	preload("res://scripts/level/lamp531/lamp531.gd").signal_light(mi, r, L.mesh_at(cage, L.mat_dark, pos - Vector3(0, r * 0.9, 0), parent))   # lamp531
 	if light:
 		var l := OmniLight3D.new(); l.light_color = c; l.light_energy = 1.2; l.omni_range = 5.0; l.shadow_enabled = false
 		l.position = pos; parent.add_child(l)
@@ -333,8 +335,10 @@ static func _canyon(L: Node3D, A: Node3D) -> void:
 	Anim.Snd3.loop(A, "docks_harbor_amb", Vector3(70, 3, 30), -8.0, 20.0, 80.0)
 
 ## lift: the line runs 0.15 lower over its deck than the others, so its brackets are raised to stand on it (seat109)
-static func _fuel_line(L: Node3D, pts: Array, lift := 0.0) -> void:
+static func _fuel_line(L: Node3D, pts: Array, lift := 0.0, open := true) -> void:
 	var pm := _m("fuel", func(): return M.paint(Color(0.85, 0.3, 0.18)))
+	if open:
+		for e in [[pts[0], pts[1]], [pts[-1], pts[-2]]]: P583.fuel_end(L, e[0], (e[0] - e[1]).normalized(), floorf(e[0].y), pm, L.mat_brass)
 	for i in pts.size() - 1:
 		var a: Vector3 = pts[i]; var b: Vector3 = pts[i + 1]
 		var mid := (a + b) / 2; var len := a.distance_to(b)
@@ -361,7 +365,7 @@ static func _moored_blimp(L: Node3D, A: Node3D) -> void:
 	L.fence(g, deck_y, [["n", 67, 71]])
 	# ramp from the pier edge (z 50, y 0) up to the gondola (z 52.5, y 1.2)
 	var ramp: MeshInstance3D = L.box(Vector3(69, 0.6, 51.25), Vector3(3.6, 0.25, 2.9), M.wood(Color(0.85, 0.7, 0.55)))
-	ramp.rotation.x = -atan2(deck_y, 2.5)
+	ramp.rotation.x = -atan2(deck_y, 2.5); B574.ramp(ramp, 2.9, 0.25, 3.6, L.mat_dark, -PI / 2)
 	L.railing(67.2, 50, 67.2, 52.5, 0.6); L.railing(70.8, 50, 70.8, 52.5, 0.6)
 	var ship := Node3D.new(); ship.position = Vector3(69, deck_y + 9.0, 56); L.add_child(ship)
 	DocksDressing.place(ship, "airship", Vector3.ZERO, PI / 2, 9.0, false)
@@ -403,7 +407,7 @@ static func _warehouse(L: Node3D, A: Node3D) -> void:
 		var w := 5.0 if z != 44.75 else 2.5
 		L.box(Vector3(98, H + 0.1, z), Vector3(28, 0.3, w), _m("roof", func(): return M.surface("paint", Color(0.55, 0.6, 0.62), 0.6, 0.5, 0.4, true)), false)
 	for x in range(86, 112, 6):
-		L.box(Vector3(x, H - 0.4, 30), Vector3(0.35, 0.6, 31.4), L.mat_dark, false)
+		B574.girder(L.box(Vector3(x, H - 0.4, 30), Vector3(0.35, 0.6, 31.4), L.mat_dark, false), 31.4, 0.6, 0.35, true)
 	for z in [20.5, 28.5, 36.5]:
 		var glass: MeshInstance3D = L.box(Vector3(98, H + 0.05, z), Vector3(28, 0.08, 3.0), M.glass(Color(0.75, 0.9, 1.0)), false)
 		glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -415,7 +419,7 @@ static func _warehouse(L: Node3D, A: Node3D) -> void:
 	L.prop("antenna", Vector3(88.5, H + 0.25, 42), 0.0, 1.6, false)
 	beacon(L, A, Vector3(88.5, H + 8.6, 42), Color(1, 0.25, 0.2), 1.6, 0.0, 0.3, 0.3, false)
 	var bb := Node3D.new(); bb.position = Vector3(98, H + 0.25, 15.2); L.add_child(bb)
-	for sx in [-5.5, 5.5]: L.box(Vector3(sx, 2.0, 0), Vector3(0.3, 4.0, 0.3), L.mat_dark, false, bb)
+	for sx in [-5.5, 5.5]: B574.column(L.box(Vector3(sx, 2.0, 0), Vector3(0.3, 4.0, 0.3), L.mat_dark, false, bb), 0.3, 4.0)
 	L.box(Vector3(0, 4.6, 0), Vector3(13, 3.2, 0.3), M.paint(Color(0.16, 0.2, 0.28)), false, bb)
 	L.box(Vector3(0, 3.0, 0), Vector3(13.2, 0.12, 0.4), L.glow_warm, false, bb)
 	L.box(Vector3(0, 6.2, 0), Vector3(13.2, 0.12, 0.4), L.glow_warm, false, bb)
@@ -437,16 +441,16 @@ static func _warehouse(L: Node3D, A: Node3D) -> void:
 		l.position = p; L.add_child(l)
 		L.cyl(p + Vector3(0, 0.6, 0), 0.02, 0.02, 1.2, L.mat_dark, 4)
 		var shade := CylinderMesh.new(); shade.top_radius = 0.15; shade.bottom_radius = 0.55; shade.height = 0.35
-		L.mesh_at(shade, L.mat_dark, p + Vector3(0, 0.1, 0))
+		var smi: MeshInstance3D = L.mesh_at(shade, L.mat_dark, p + Vector3(0, 0.1, 0))
 		var bulb := SphereMesh.new(); bulb.radius = 0.18; bulb.height = 0.36
-		L.mesh_at(bulb, M.glow(Color(1, 0.85, 0.6), 6.0), p - Vector3(0, 0.05, 0))
+		preload("res://scripts/level/lamp531/lamp531.gd").hanging(smi, L.mesh_at(bulb, M.glow(Color(1, 0.85, 0.6), 6.0), p - Vector3(0, 0.05, 0)))   # lamp531
 
 	# ---- LINE 1: the raised belt running west with crates riding it; the red button at its far end
 	var y1 := 3.0
 	var l1 := belt(L, A, "line1", Vector3(106, y1, 30.5), Vector3(88, y1, 30.5), 3.0, 4.0)
 	belt_crates(L, A, l1, 2, 1.2)
 	for x in range(89, 106, 3):
-		for s in [-1, 1]: L.box(Vector3(x, (y1 - 0.4) / 2, 30.5 + s * 1.2), Vector3(0.3, y1 - 0.4, 0.3), L.mat_dark, false)
+		for s in [-1, 1]: B574.column(L.box(Vector3(x, (y1 - 0.4) / 2, 30.5 + s * 1.2), Vector3(0.3, y1 - 0.4, 0.3), L.mat_dark, false), 0.3, y1 - 0.4)
 	# steps up to its west end
 	L.block(86.5, 30.5, 1.4, 3.0, 1.0, 0.0, M.deck(Color(0.75, 0.75, 0.72)))
 	L.block(87.6, 32.6, 1.6, 1.4, 2.0, 0.0, M.deck(Color(0.75, 0.75, 0.72)))
@@ -470,13 +474,13 @@ static func _warehouse(L: Node3D, A: Node3D) -> void:
 	for i in ramp_supports:
 		var u := (i + 0.5) / ramp_supports
 		var p: Vector3 = Vector3(89.5, 0.05, 19.5).lerp(Vector3(104, y2, 19.5), u)
-		for s in [-1, 1]: L.box(Vector3(p.x, (p.y - 0.4) / 2, 19.5 + s * 1.2), Vector3(0.3, maxf(p.y - 0.4, 0.1), 0.3), L.mat_dark, false)
+		for s in [-1, 1]: B574.column(L.box(Vector3(p.x, (p.y - 0.4) / 2, 19.5 + s * 1.2), Vector3(0.3, maxf(p.y - 0.4, 0.1), 0.3), L.mat_dark, false), 0.3, maxf(p.y - 0.4, 0.1))
 	L.hint_sign("LINE 2: TO THE MEZZANINE", Vector3(86.0, 0, 16.2), -PI / 2)
 	# the mezzanine (x 104..111.4, z 14.6..26)
 	var mz: Rect2 = Rect2(104, 14.6, 7.4, 11.4)
 	L.block(mz.get_center().x, mz.get_center().y, mz.size.x, mz.size.y, 0.5, y2 - 0.5, M.deck(Color(0.8, 0.78, 0.72)))
 	for c in [Vector2(104.4, 15), Vector2(104.4, 25.6)]:
-		L.box(Vector3(c.x, (y2 - 0.5) / 2, c.y), Vector3(0.4, y2 - 0.5, 0.4), L.mat_dark, false)
+		B574.column(L.box(Vector3(c.x, (y2 - 0.5) / 2, c.y), Vector3(0.4, y2 - 0.5, 0.4), L.mat_dark, false), 0.4, y2 - 0.5)
 	L.fence(mz, y2, [["w", 17.8, 21.2]], "nw")
 	L.railing(104, 26, 111.4, 26, y2)
 	DocksDressing.place(L, "crates", Vector3(110.4, y2, 15.8), 0.0, 1.5, true)
@@ -515,9 +519,9 @@ static func _warehouse(L: Node3D, A: Node3D) -> void:
 		tl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; tl.modulate = Color(1, 0.95, 0.85); tl.outline_size = 8
 		tl.position = Vector3(0, 0, -0.05); tl.rotation.y = PI; ban.add_child(tl)
 	# overhead gantry trolley on a beam (purely visual)
-	L.box(Vector3(98, 7.6, 34.5), Vector3(27, 0.4, 0.5), M.paint(Color(0.95, 0.72, 0.15)), false)
+	B574.girder(L.box(Vector3(98, 7.6, 34.5), Vector3(27, 0.4, 0.5), M.paint(Color(0.95, 0.72, 0.15)), false), 27.0, 0.4, 0.5)
 	var trolley := Node3D.new(); L.add_child(trolley)
-	L.box(Vector3(0, 7.2, 0), Vector3(1.2, 0.6, 1.0), L.mat_dark, false, trolley)
+	B574.trolley(L.box(Vector3(0, 7.2, 0), Vector3(1.2, 0.6, 1.0), L.mat_dark, false, trolley))
 	L.cyl(Vector3(0, 6.0, 0), 0.03, 0.03, 2.2, L.mat_dark, 4).reparent(trolley, false)
 	var tc: MeshInstance3D = L.box(Vector3(0, 4.3, 0), Vector3(2.4, 1.2, 1.6), cont_mat(2), false, trolley)
 	DocksDressing.skin_box(tc, "container", cont_mat(2).albedo_color)
@@ -565,23 +569,23 @@ static func _berth(L: Node3D, A: Node3D) -> void:
 	# cradle arms reaching up to the hull, a gangway stair up to the hatch platform
 	for z in [22.0, 38.0]:
 		for x in [123.0, 135.0]:
-			L.box(Vector3(x, 1.6, z), Vector3(0.7, 3.2, 0.7), L.mat_dark, false)
-		L.box(Vector3(129, 3.1, z), Vector3(13, 0.4, 0.8), M.hazard(), false)
+			B574.column(L.box(Vector3(x, 1.6, z), Vector3(0.7, 3.2, 0.7), L.mat_dark, false), 0.7, 3.2 if not B574.ON else 2.9)
+		B574.beam(L.box(Vector3(129, 3.1, z), Vector3(13, 0.4, 0.8), M.hazard(), false), 13.0, L.mat_dark)
 	# hatch platform (y 4) on the hull's west flank, reached by a stair from the berth deck
 	var hp: Rect2 = Rect2(119.5, 27, 3.5, 6)
 	L.block(hp.get_center().x, hp.get_center().y, hp.size.x, hp.size.y, 0.4, 3.6, M.deck(Color(0.8, 0.78, 0.72)))
 	# a gangway ramp up to it (walkable slope) with posts under the platform
 	var r0 := Vector3(113.2, 0.0, 30); var r1 := Vector3(119.6, 4.0, 30)
 	var ramp: MeshInstance3D = L.box((r0 + r1) / 2 - Vector3(0, 0.15, 0), Vector3(r0.distance_to(r1), 0.3, 2.6), M.deck(Color(0.78, 0.74, 0.7)))
-	ramp.rotation.z = atan2(r1.y - r0.y, r1.x - r0.x)
-	for pz in [27.4, 32.6]: L.box(Vector3(120, 1.8, pz), Vector3(0.4, 3.6, 0.4), L.mat_dark, false)
+	ramp.rotation.z = atan2(r1.y - r0.y, r1.x - r0.x); B574.ramp(ramp, r0.distance_to(r1), 0.3, 2.6, L.mat_dark)
+	for pz in [27.4, 32.6]: B574.column(L.box(Vector3(120, 1.8, pz), Vector3(0.4, 3.6, 0.4), L.mat_dark, false), 0.4, 3.6)
 	L.railing(119.5, 27, 123, 27, 4.0); L.railing(119.5, 33, 123, 33, 4.0)
 	sprocket_line(A, Vector3(120.5, 4.9, 28), Vector3(120.5, 4.9, 32), 3, 10)
 	DocksDressing.place(L, "crates", Vector3(127, 0, 21), 0.3, 1.6, true)
 	DocksDressing.place(L, "crates", Vector3(133, 0, 39.5), 1.4, 1.4, true)
 	DocksDressing.place(L, "barrels", Vector3(136, 0, 20), 0.0, 1.3, true)
 	DocksDressing.place(L, "fuel_tanks", Vector3(124, 0, 39.6), 0.0, 2.6, true)
-	_fuel_line(L, [Vector3(126.5, 0.5, 39.6), Vector3(129, 0.5, 39.6), Vector3(129, 3.2, 37.0)])
+	_fuel_line(L, [Vector3(126.5, 0.5, 39.6), Vector3(129, 0.5, 39.6), Vector3(129, 3.2, 37.0)], 0.0, false)      # from the tanks up into the ship
 	L.crate_spots.append(Vector3(117, 0, 21)); L.crate_spots.append(Vector3(117, 0, 39))
 	sprocket_line(A, Vector3(126, 1.0, 30), Vector3(134, 1.0, 30), 5)
 	jib_crane(L, A, Vector3(115.5, 0, 40.0), 3.0, 11.0, -PI * 0.6, 0.5, 24.0, 6)
@@ -595,7 +599,7 @@ static func _piers_abc(L: Node3D, A: Node3D) -> void:
 	for c in [[28.3, 16.3, 0.0], [49.7, 16.3, 0.0], [28.3, 43.7, 0.0], [49.7, 43.7, 0.0], [50.3, -15.7, 4.0], [65.7, -15.7, 4.0],
 			[65.7, -0.3, 4.0], [60.3, -45.7, 6.0], [75.7, -45.7, 6.0], [75.7, -30.3, 6.0], [60.3, -30.3, 6.0]]:
 		beacon(L, A, Vector3(c[0], c[2] + 1.35, c[1]), Color(1, 0.25, 0.2) if c[1] < 0 else Color(0.25, 1, 0.45), 2.0, randf(), 0.25, 0.14)
-		L.cyl(Vector3(c[0], c[2] + 0.6, c[1]), 0.06, 0.08, 1.2, L.mat_dark, 6)
+		P583.post(L.cyl(Vector3(c[0], c[2] + 0.6, c[1]), 0.06, 0.08, 1.2, L.mat_dark, 6))
 	# fuel lines along Pier A's south rail and Pier B's east edge
 	_fuel_line(L, [Vector3(30, 0.35, 43.4), Vector3(48, 0.35, 43.4)], 0.15)
 	_fuel_line(L, [Vector3(65.4, 4.35, -12), Vector3(65.4, 4.35, -3.5)], 0.15)
@@ -607,9 +611,8 @@ static func _piers_abc(L: Node3D, A: Node3D) -> void:
 	var tops: Array = []
 	for p in poles:
 		var h := 14.0 if p != poles[3] else 9.0
-		L.cyl(p + Vector3(0, h / 2, 0), 0.12, 0.2, h, L.mat_dark, 8)
-		L.box(p + Vector3(0, h - 0.3, 0), Vector3(1.6, 0.18, 0.18), L.mat_brass, false)
-		for sx in [-0.7, 0.7]: L.cyl(p + Vector3(sx, h - 0.1, 0), 0.08, 0.08, 0.3, M.glass(Color(0.6, 0.9, 1.0)), 8)
+		P583.pole(L.cyl(p + Vector3(0, h / 2, 0), 0.12, 0.2, h, L.mat_dark, 8), h, L.box(p + Vector3(0, h - 0.3, 0), Vector3(1.6, 0.18, 0.18), L.mat_brass, false), L.mat_dark)
+		for sx in [-0.7, 0.7]: P583.glass(L.cyl(p + Vector3(sx, h - 0.1, 0), 0.08, 0.08, 0.3, M.glass(Color(0.6, 0.9, 1.0)), 8))
 		tops.append(p + Vector3(0, h - 0.05, 0))
 	for i in 3:
 		var mat := M.glow(Color(1.0, 0.3, 0.2), 0.6)

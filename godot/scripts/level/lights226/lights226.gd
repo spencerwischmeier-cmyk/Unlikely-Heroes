@@ -19,9 +19,11 @@ extends Node
 ## (red, cyan), the mast's aviation beacons (they blink together on purpose, like real ones).
 ## `--lights226-log` prints what was picked; `--lights226-fast` (stills) shortens every wait to a few seconds.
 
+const P501 := preload("res://scripts/level/perf501/perf501.gd")
 const P289 := preload("res://scripts/level/perf289/perf289.gd")
 const P495 := preload("res://scripts/level/perf495/perf495.gd")
 const B299 := preload("res://scripts/level/boot299/boot299.gd")   # boot299: the scan runs in slices of a few ms (it was one ~270 ms frame at 24 s), the same picks in the same order
+const S504 := preload("res://scripts/level/spike504/spike504.gd")   # spike504: its three searches are one, spread over frames (--no-spike504)
 const START := 24.0
 const NEAR := 70.0
 const SKIP := ["Player", "Dodger", "Body", "Enemy", "Bot", "Crane", "Pickup", "Crate", "crate", "wpn_", "grin", "eyes",
@@ -92,7 +94,12 @@ func _scan_sliced() -> bool:
 	var P = load("res://scripts/level/lights226/lights226_probe.gd")
 	_slice_us = Time.get_ticks_usec()
 	var users := {}
-	var geo := L.find_children("*", "GeometryInstance3D", true, false)
+	var got = null
+	if S504.ON:
+		got = await S504.search(self, L, ["GeometryInstance3D", "Light3D", "Label3D"])
+		if got == null: return false
+		_slice_us = Time.get_ticks_usec()
+	var geo: Array = got[0] if S504.ON else L.find_children("*", "GeometryInstance3D", true, false)
 	if not await _yield(): return false
 	for g in geo:
 		if not await _yield(): return false
@@ -105,13 +112,13 @@ func _scan_sliced() -> bool:
 			users[sm].append(g)
 	_skip_memo.clear()
 	if not await _yield(): return false      # load498: each search in a frame of its own
-	var lights := L.find_children("*", "Light3D", true, false)
+	var lights: Array = got[1] if S504.ON else L.find_children("*", "Light3D", true, false)
 	if not await _yield(): return false
-	var labels := L.find_children("*", "Label3D", true, false)
+	var labels: Array = got[2] if S504.ON else L.find_children("*", "Label3D", true, false)
 	if not await _yield(): return false
 	for m in users: users[m] = users[m].filter(func(g): return is_instance_valid(g))
 	for m in users.keys(): if (users[m] as Array).is_empty(): users.erase(m)
-	_scan(users, lights.filter(func(l): return is_instance_valid(l)), labels.filter(func(l): return is_instance_valid(l)))
+	_scan(users, lights.filter(func(l): return is_instance_valid(l) and l.is_inside_tree()), labels.filter(func(l): return is_instance_valid(l) and l.is_inside_tree()))
 	_skip_memo.clear()
 	return true
 
@@ -169,7 +176,10 @@ func _scan(pre_users = null, pre_lights = null, pre_labels = null) -> void:
 
 var _busy: Array = []       # perf495
 var _busy_on := false
+var _near_lamps: Array = []; var _near_n := -1      # perf501
 func _process(dt: float) -> void:
+	dt = preload("res://scripts/level/beat505/beat505.gd").step(2, dt)     # beat505: every other frame above ~100 fps
+	if dt < 0.0: return
 	if not on: return
 	t += dt
 	var calm: bool = Game.calm()
@@ -183,7 +193,9 @@ func _process(dt: float) -> void:
 	var check := _near_t <= 0.0
 	if check: _near_t = 0.5
 	var fast_skip: bool = P289.ON and not check
-	for e in lamps:
+	var again: Array = _near_lamps if P501.ON and fast_skip and _near_n == lamps.size() else lamps     # perf501: only those in range between the passes
+	if P501.CHECK and fast_skip and _near_n == lamps.size(): P501.count("lamps", lamps.filter(func(e): return e.near) == _near_lamps)
+	for e in again:
 		if fast_skip and not e.near: continue   # perf289: a far lamp is left alone; it is looked at on the 0.5 s pass
 		if e.released or not is_instance_valid(e.l): continue   # (freed: a typed var would error)
 		var l: Light3D = e.l
@@ -203,6 +215,7 @@ func _process(dt: float) -> void:
 					if dark: k *= 0.55
 			if e.bulb: P495.bulb(e, float(e.bulb_base) * (0.6 if k < 0.8 else 1.0))     # perf495
 		l.light_energy = float(e.base) * k; e.last = l.light_energy
+	if P501.ON and check: _near_lamps = lamps.filter(func(e): return e.get("near", false)); _near_n = lamps.size()
 	if check or not P495.ON: _busy_on = false      # perf495: every window on the 0.5 s pass, the busy ones between
 	for e in (_busy if _busy_on else mats):
 		# perf289: far and settled until its next change: the old pass would only have found nothing to do

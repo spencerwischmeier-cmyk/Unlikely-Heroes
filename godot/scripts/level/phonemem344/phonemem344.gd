@@ -14,6 +14,7 @@ static var ON := not OS.get_cmdline_user_args().has("--no-phonemem344")
 
 const M319 := preload("res://scripts/level/mem319/mem319.gd")
 const P289 := preload("res://scripts/level/perf289/perf289.gd")
+const P499 := preload("res://scripts/level/perf499/perf499.gd")
 const P495 := preload("res://scripts/level/phone495/phone495.gd")
 const S438 := preload("res://scripts/level/spike438/spike438.gd")
 static var _stub := PackedVector3Array([Vector3.ZERO, Vector3.ZERO, Vector3.ZERO])
@@ -68,7 +69,7 @@ static func grid_step(c: Node) -> bool:
 			if int(st.wi) < c._work.size(): break
 			if c._cur.is_valid(): PhysicsServer3D.body_set_space(c._cur, c._space); c._cur = RID()
 			st.faces.clear()
-			if S438.CHECK: _old438(st, null, Transform3D(), PackedVector3Array(), true)
+			if S438.CHECK or P499.CHECK: _old438(st, null, Transform3D(), PackedVector3Array(), true)
 			st.phase = "settle"; st.wait = 0
 		if st.phase == "settle":
 			# let a physics step settle the new bodies before asking (as clip231 does)
@@ -92,7 +93,7 @@ static func grid_step(c: Node) -> bool:
 				if ly.walk[ci] == 0: continue
 				var cx := ci % w2; var cz := ci / w2
 				c._q.transform = Transform3D(Basis(), Vector3(r.position.x + cx + 0.5, float(ly.hgt[ci]) + _mid, r.position.y + cz + 0.5))
-				if S438.CHECK and st.has("osp"):   # spike438: the same cell asked of the old build too
+				if (S438.CHECK or P499.CHECK) and st.has("osp"):   # spike438: the same cell asked of the old build too
 					var o := PhysicsServer3D.space_get_direct_state(st.osp).intersect_shape(c._q, 1).is_empty()
 					if o != ds.intersect_shape(c._q, 1).is_empty(): st.odiff = int(st.get("odiff", 0)) + 1
 				if ds.intersect_shape(c._q, 1).is_empty(): continue
@@ -110,8 +111,9 @@ static func grid_step(c: Node) -> bool:
 			for b in c._bodies: PhysicsServer3D.free_rid(b)
 			c._bodies.clear(); st.shapes.clear()
 			PhysicsServer3D.free_rid(c._space); c._space = RID()
-			if S438.CHECK and st.has("osp"):
-				S438.check("pm344 cells", int(st.get("odiff", 0)) == 0, "layer %d: %d cells differ" % [li, int(st.get("odiff", 0))])
+			if (S438.CHECK or P499.CHECK) and st.has("osp"):
+				if P499.CHECK: P499.check("clip231 layer cells", int(st.get("odiff", 0)) == 0)
+				if S438.CHECK: S438.check("pm344 cells", int(st.get("odiff", 0)) == 0, "layer %d: %d cells differ" % [li, int(st.get("odiff", 0))])
 				for b in st.obodies: PhysicsServer3D.free_rid(b)
 				PhysicsServer3D.free_rid(st.osp)
 				for k in ["osp", "obodies", "ocur", "oshapes", "odiff"]: st.erase(k)
@@ -143,13 +145,27 @@ static func _asked(c: Node) -> bool:
 ## the same order, each mesh's same triangles). st.fr is the mesh whose faces are being read; st.k the next of a
 ## piece's shapes; st.fresh the triangles in the open body whose shapes are new (built when the body goes in).
 static func _build438(c: Node, st: Dictionary, li: int, until: int) -> bool:
-	while int(st.wi) < c._work.size():
+	var mine := PackedInt32Array(); var tiles: P499.Tiles = null      # perf499: this layer's own pieces, and where people can walk
+	if P499.ON:
+		if not c._reach.is_empty(): mine = c._reach[li]
+		if st.get("tl") != li:
+			st.tiles = P499.Tiles.new(c.crowd.layers[li], c.get_script().BAND_LO, c.get_script().BAND_HI); st.tl = li
+		tiles = st.tiles
+		if not tiles.step(until): return false
+	var total: int = mine.size() if P499.ON else c._work.size()
+	while int(st.wi) < total:
 		if Time.get_ticks_usec() >= until: return false
-		var w: Array = c._work[st.wi]
+		var w: Array = c._work[mine[st.wi] if P499.ON else st.wi]
 		var mesh: Mesh = w[0]
 		if mesh == null: st.wi = int(st.wi) + 1; continue
 		var xf: Transform3D = w[1]
-		if int(st.get("k", 0)) == 0 and not c._layers_near(xf * mesh.get_aabb()).has(li): st.wi = int(st.wi) + 1; continue
+		if int(st.get("k", 0)) == 0:
+			if tiles != null:
+				if not tiles.touches(xf * mesh.get_aabb()):
+					st.wi = int(st.wi) + 1
+					if P499.CHECK: _old438(st, mesh, xf, M319.faces(mesh), false)     # (the old build has it: the cells must still agree)
+					continue
+			elif not c._layers_near(xf * mesh.get_aabb()).has(li): st.wi = int(st.wi) + 1; continue
 		var shs = st.shapes.get(mesh)
 		if shs == null:
 			var f: PackedVector3Array = st.faces.get(mesh, PackedVector3Array())
@@ -182,7 +198,8 @@ static func _build438(c: Node, st: Dictionary, li: int, until: int) -> bool:
 			c._cur_n += 1; e[2] = false; st.fresh = int(st.get("fresh", 0)) + nw
 			k += 1
 		st.k = 0; st.wi = int(st.wi) + 1
-		if S438.CHECK: _old438(st, mesh, xf, st.faces.get(mesh, PackedVector3Array()), false)
+		if S438.CHECK or P499.CHECK: _old438(st, mesh, xf, st.faces.get(mesh, PackedVector3Array()), false)
+	if P499.ON: st.wi = c._work.size()      # (grid_step reads this as "all pieces in")
 	return true
 
 ## --spike438-check: the layer also built the old way (a whole-mesh shape, 16 to a body) in a space of its own, and

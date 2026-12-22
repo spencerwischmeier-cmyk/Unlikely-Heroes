@@ -108,7 +108,28 @@ func _bots_near(p: Vector3) -> bool:
 	return false
 
 ## every drawn piece in the fight areas that is no unit yet becomes one
+## scan588 (`--no-scan588` = the old way): this took 0.09 s in one frame on the cloud box, every 3 s of both fights. Now the
+## search and the tests run a few ms a frame (the fight's first look 6 ms, later ones 2 ms) and the result goes in at once at the end.
+const S504 := preload("res://scripts/level/spike504/spike504.gd")
+static var S588: bool = not OS.get_cmdline_user_args().has("--no-scan588")
+var _busy := false
+var _s_t0 := 0
+var _s_us := 0
+func _due() -> bool:
+	return S588 and Time.get_ticks_usec() - _s_t0 > _s_us
+func _next() -> bool:
+	if not await S504.F.frame(self): return false
+	_s_t0 = Time.get_ticks_usec()
+	return true
+
 func _scan() -> void:
+	if _busy: return
+	_busy = true
+	_s_us = 6000 if _ft <= 1.0 else 2000
+	await _look()
+	_busy = false
+
+func _look() -> void:
 	var L: Node = get_parent()
 	var c187: Node = L.get_node_or_null("Cam187")
 	if c187 == null: return
@@ -118,13 +139,16 @@ func _scan() -> void:
 	var roots: Array = [L]
 	for h in get_tree().get_nodes_in_group(&"hazard"): if h is Node3D and _in((h as Node3D).global_position): roots.append(h)
 	for h in get_tree().get_nodes_in_group(&"barricade"): if h is Node3D and _in((h as Node3D).global_position): roots.append(h)     # the Work Crew's barricades: the boom already passes them (targets), so the lens sat inside them
-	units = units.filter(func(u): return (u.ms as Array).any(func(m): return is_instance_valid(m)))      # (broken barricades are freed)
-	_signs = _signs.filter(func(u): return units.has(u))
-	var aw0: Array = c187.get("awnings")
-	for i in range(aw0.size() - 1, -1, -1):
-		if String(aw0[i].get("name", "")).begins_with("c444:") and not units.has(aw0[i]): aw0.remove_at(i)
+	var got: Variant = null
+	if S588:
+		got = await S504.search(self, L, ["MeshInstance3D", "StaticBody3D"], false, _s_us)
+		if got == null: return
+		_s_t0 = Time.get_ticks_usec()
 	for root in roots:
-		for m in (root as Node).find_children("*", "MeshInstance3D", true, false):
+		if not is_instance_valid(root): continue
+		for m in (got[0] if S588 and root == L else (root as Node).find_children("*", "MeshInstance3D", true, false)):
+			if _due() and not await _next(): return
+			if not is_instance_valid(m) or not m.is_inside_tree(): continue
 			var mi := m as MeshInstance3D
 			if _known.has(mi.get_instance_id()) or mi.mesh == null or mi.skin != null or not (mi.layers & 1) or not mi.is_visible_in_tree(): continue
 			if mi.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY or mi.has_meta(&"cam187"): continue
@@ -141,17 +165,32 @@ func _scan() -> void:
 				for c in par.get_children(): if c is Label3D: groups[key]["c444_lb"].append(c)        # a board's lettering goes with it
 			groups[key].ms.append(mi)
 			groups[key].box = (groups[key].box as AABB).merge(bx)
-	_low.clear()
+	var low: Array = []
 	for root in roots:
-		for b in (root as Node).find_children("*", "StaticBody3D", true, false):
+		if not is_instance_valid(root): continue
+		for b in (got[1] if S588 and root == L else (root as Node).find_children("*", "StaticBody3D", true, false)):
+			if _due() and not await _next(): return
+			if not is_instance_valid(b): continue
 			var sb := b as StaticBody3D
 			if not (sb.collision_layer & 1) or not sb.is_inside_tree(): continue
 			for ab in _shape_boxes(sb):
 				if not _in(ab.get_center()) or (ab.size.y < 0.3 and maxf(ab.size.x, ab.size.z) > 3.0): continue     # (floors stay)
-				_low.append([sb.get_rid(), ab])
+				low.append([sb.get_rid(), ab])
+	if S588:
+		if not await _next() or not is_instance_valid(c187): return
+	# from here on in one frame
+	units = units.filter(func(u): return (u.ms as Array).any(func(m): return is_instance_valid(m)))      # (broken barricades are freed)
+	_signs = _signs.filter(func(u): return units.has(u))
+	var aw0: Array = c187.get("awnings")
+	for i in range(aw0.size() - 1, -1, -1):
+		if String(aw0[i].get("name", "")).begins_with("c444:") and not units.has(aw0[i]): aw0.remove_at(i)
 	var added := 0
 	for k in groups:
 		var g: Dictionary = groups[k]
+		if S588:
+			g.ms = (g.ms as Array).filter(func(m): return is_instance_valid(m) and m.is_inside_tree())
+			g.c444_lb = (g.c444_lb as Array).filter(func(l): return is_instance_valid(l))
+			if g.ms.is_empty(): continue
 		var gb: AABB = g.box
 		var parts: Array = [g]
 		if maxf(gb.size.x, gb.size.z) > 6.0:                                           # a group that spans the gate: one unit per piece
@@ -173,13 +212,22 @@ func _scan() -> void:
 	for u in c187.get("_units"): ub.append(preload("res://scripts/level/perf193/perf193.gd").unit_box(u))
 	for u in units: ub.append(preload("res://scripts/level/perf193/perf193.gd").unit_box(u))
 	var keep: Array = []
-	for e in _low:
+	if S588: ub = ub.filter(_near)      # (every piece's centre is inside an area)
+	for e in low:
 		var c: Vector3 = (e[1] as AABB).get_center()
 		for b in ub:
 			if (b as AABB).size != Vector3.ZERO and (b as AABB).grow(0.3).has_point(c): keep.append(e); break
 	_low = keep
 	stats.units = units.size()
 	if log_on and added > 0: print("[cam444] +%d units (total %d)" % [added, units.size()])
+
+## does this unit box (0.3 m grown) reach into a fight area?
+func _near(b: AABB) -> bool:
+	if b.size == Vector3.ZERO: return false
+	var g := b.grow(0.3)
+	var q := Rect2(g.position.x, g.position.z, g.size.x, g.size.z)
+	for r in _rects: if (r as Rect2).intersects(q, true): return true
+	return false
 
 ## world boxes of a body's shapes (any shape type)
 static func _shape_boxes(sb: StaticBody3D) -> Array:

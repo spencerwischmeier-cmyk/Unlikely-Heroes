@@ -78,6 +78,7 @@ func _ready() -> void:
 	while c254 != null and is_instance_valid(c254) and not c254.done:
 		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	cands = cands.filter(func(c): return not is_instance_valid(c[0]) or not (c[0] as Object).has_meta("cam254"))
+	await preload("res://scripts/level/step560/step560.gd").run(Game.level, self)   # step560: bare climbing blocks get a body (PC)
 	await preload("res://scripts/level/round512/round512.gd").run(Game.level, self)   # round512: round things get enough sides (PC), a slice a frame
 	if not is_inside_tree() or not is_instance_valid(Game.level): return
 	await _merge()
@@ -515,6 +516,7 @@ func _build_job(i: int) -> void:
 	if want_k: arr[Mesh.ARRAY_TEX_UV2] = U2; arr[Mesh.ARRAY_CUSTOM0] = K0; arr[Mesh.ARRAY_CUSTOM1] = K1
 	arr[Mesh.ARRAY_INDEX] = I
 	job.out = arr
+	job.lods = preload("res://scripts/level/lod556/lod556.gd").lods(arr)   # lod556: far versions (PC)
 
 ## pieces with a draw distance batch in smaller cells, so a batch stops drawing about where its pieces would;
 ## phones use cells twice that size (fewer batches near Vesk, the cut-off moves by a quarter of the range)
@@ -717,8 +719,9 @@ func _upload(job: Dictionary, root: Node3D, need: Dictionary, gone: Dictionary, 
 	# attributes store positions as 16 bit within the batch's own box (~1 mm over a 64 m cell) and UVs as 16 bit: 20 instead of
 	# 28 bytes a vertex. (Kitbash batches carry CUSTOM data and stay as they are.)
 	if unroll and not no_mem104 and not job.want_k: fl |= Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES
-	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, job.out, [], {}, fl)
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, job.out, [], job.get("lods", {}), fl)
 	am.surface_set_material(0, _batch_mat(g.mk, g.mat))
+	preload("res://scripts/level/draw498/draw498.gd").keep(am, job.out)   # draw505
 	job.out = null; job.parts = []
 	var out := MeshInstance3D.new(); out.mesh = am; out.name = "Batch%d" % st.made
 	out.cast_shadow = src.cast_shadow; out.layers = src.layers; out.gi_mode = src.gi_mode

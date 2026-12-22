@@ -15,6 +15,7 @@ const C24 := preload("res://scripts/combat24.gd")
 const I292 := preload("res://scripts/level/input292/input292.gd")   # input292 (`--no-input292`): presses latched between ticks, landing jump kept
 const H153 := preload("res://scripts/level/trav153/trav153_hook.gd")   # trav153 (`--no-trav153`): swing shot targeting, input buffer, no-hook feedback
 const S232 := preload("res://scripts/level/swing232/swing232.gd")   # swing232 (`--no-swing232`): next-hook grace after a release, hook 5 not offered from the station
+const S495 := preload("res://scripts/level/stuck495/stuck495.gd")   # stuck495 (`--no-stuck495`): knee-high edges
 const D387 := preload("res://scripts/level/dash387/dash387.gd")   # dash387 (`--no-dash387`): same dash for the same input (landing carry, stairs)
 const S380 := preload("res://scripts/level/swing380/swing380.gd")   # swing380 (`--no-swing380`): body rides the launch deck early in the arc; rope from the drawn hand
 const S463 := preload("res://scripts/level/swing463/swing463.gd")   # swing463 (`--no-swing463`): a route's last hook swings high enough to reach its landing
@@ -292,7 +293,7 @@ func _fur(n: Node) -> void:
 				f.roughness = maxf(f.roughness, 0.55)
 				# the hurt flash (_animate) drives these; fur_mats was never filled, so hits showed no flash
 				if not f.emission_enabled:
-					f.emission_enabled = true; f.emission = Color(1.0, 0.18, 0.12); f.emission_energy_multiplier = 0.0
+					f.emission_enabled = true; f.emission = preload("res://scripts/level/flash503/flash503.gd").vesk_color(Color(1.0, 0.18, 0.12)); f.emission_energy_multiplier = 0.0
 					fur_mats.append(f)
 				mi.set_surface_override_material(i, f)
 
@@ -336,7 +337,7 @@ func _hurt_flash(n: Node) -> void:
 			var m := mi.get_active_material(i)
 			if m is StandardMaterial3D and not (m as StandardMaterial3D).emission_enabled:
 				var f := (m as StandardMaterial3D).duplicate() as StandardMaterial3D
-				f.emission_enabled = true; f.emission = Color(1.0, 0.18, 0.12); f.emission_energy_multiplier = 0.0
+				f.emission_enabled = true; f.emission = preload("res://scripts/level/flash503/flash503.gd").vesk_color(Color(1.0, 0.18, 0.12)); f.emission_energy_multiplier = 0.0
 				fur_mats.append(f)
 				mi.set_surface_override_material(i, f)
 
@@ -523,7 +524,7 @@ func _physics_process(dt: float) -> void:
 	if is_on_wall() and hv_before.length() > 2.0:
 		if not _no_vault and (dash_t > 0.0 or sliding or since_dash < 0.2) and _try_vault(hv_before, wish):
 			_post(dt); return
-		if not _no_step and was_grounded and wish.length() > 2.0: _step_up(hv_before)
+		if not _no_step and was_grounded and wish.length() > 2.0: _step_up(hv_before); S495.knee(self, hv_before)   # stuck495: knee-high edges the step-up is a hair short for
 		elif not _no_vault and grounded and hv_before.length() > 6.0 and _vault_nag <= 0.0 and not Teach.seen("vault"):
 			_vault_nag = 1.0
 			if _vault_spot(hv_before, wish) != Vector3.INF: _vault_hint()
@@ -1164,6 +1165,7 @@ func _start_swing(h: Node3D) -> void:
 	var d := h.global_position - global_position
 	if S232.start(self, h): return   # swing232: a chained swing carries the release speed into the arc
 	if S380.chain(self, h): return   # swing380: a chained press under the hook / after losing speed keeps his speed
+	if preload("res://scripts/level/swing502/swing502.gd").start(self, h): return   # swing502: a first press under the hook keeps his speed too (--no-swing502)
 	s232 = {"last": h}
 	swing_hook = h; swing_t = 0.0; swing_t0 = 0.0; swing_L = d.length()
 	swing_dirv = Vector3(d.x, 0, d.z).normalized()
@@ -1312,7 +1314,7 @@ func _animate(dt: float) -> void:
 	hurt_t = maxf(0.0, hurt_t - dt)
 	var fl := sin(clampf(hurt_t / 0.35, 0.0, 1.0) * PI) * 0.35
 	if VH448.ON: fl = VH448.pitch(self, dt)   # vhit448: tips away from the hit, sized by tier; none while aiming / locked
-	for m in fur_mats: (m as StandardMaterial3D).emission_energy_multiplier = (hurt_t / 0.35) * 1.6
+	for m in fur_mats: (m as StandardMaterial3D).emission_energy_multiplier = (hurt_t / 0.35) * preload("res://scripts/level/flash503/flash503.gd").vesk_peak(1.6)   # flash503
 	flip_t = maxf(0.0, flip_t - dt)
 	if grounded or riding or swing_hook: flip_t = 0.0
 	var flip := TAU * smoothstep(0.42, 0.0, flip_t) if flip_t > 0.0 else 0.0
@@ -1396,6 +1398,7 @@ func _build_weapons() -> void:
 		body.add_child(holder)
 		var m: Node3D = load(WEAPON_MODELS[id]).instantiate()
 		holder.add_child(m)
+		preload("res://scripts/level/gun506/gun506.gd").finish(m)     # gun506: worn paint and metal instead of flat plastic
 		_shadows(m)
 		holder.set_meta("muzzle", m.find_child("muzzle_*", true, false))
 		holder.set_meta("lv", 0)

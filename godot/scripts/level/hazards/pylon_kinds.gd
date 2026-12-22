@@ -63,7 +63,7 @@ class CableJunction extends Kinds.Hazard:
 		ring.scale = Vector3(1, 0.05, 1)
 		body(Vector3(0.95, 1.2, 0.75), Vector3(0, 0.6, 0), true)
 		for i in 4:
-			var a := Look.piece(self, Look.cyl(0.035, 0.035, 1.0, 4), Look.mat("glow:#d8fbff:10"), Vector3.ZERO, false)
+			var a := Look.piece(self, Look.H523.arc(i) if Look.H523.ON else Look.cyl(0.035, 0.035, 1.0, 4), Look.mat("glow:#d8fbff:10"), Vector3.ZERO, false)
 			a.top_level = true; a.visible = false
 			arcs.append(a)
 

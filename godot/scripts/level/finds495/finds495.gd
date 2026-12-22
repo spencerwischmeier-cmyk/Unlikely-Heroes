@@ -36,6 +36,7 @@ var _near := ""
 var _stay := 0.0
 var _rest := 0.0
 var _tick := 0.0
+var _hold := 0.0               # s left of the look that is on
 var _rq := PhysicsRayQueryParameters3D.new()
 
 static func apply(L) -> int:
@@ -53,6 +54,7 @@ func _ready() -> void:
 
 func _process(dt: float) -> void:
 	_rest -= dt; _tick += dt
+	if _hold > 0.0: _keep(dt)
 	if _tick < 0.25: return
 	var step := _tick
 	_tick = 0.0
@@ -77,10 +79,20 @@ func _process(dt: float) -> void:
 	if life == null or not life._ok(): return
 	life.poi = p; life.poi_on = true; life.hold_t = 2.4
 	life.react("curious")
+	_hold = 2.4; life.keep_poi = p; life.keep_t = 2.4
 	_rest = REST
 	looked[best.id] = int(looked.get(best.id, 0)) + 1
 	last = best.id; stats.looks += 1
 	if log_on: print("[finds495] look %s from %.1f m" % [best.id, bd])
+
+## his other idle glances (dodger_life's own picks, flow432, dodger119, dodger495) come due on their own clocks and took his head in the
+## middle of the hint, which was then spent without the player having seen it: he keeps it for its 2.4 s. A fight or a cutscene ends it.
+func _keep(dt: float) -> void:
+	_hold -= dt
+	var dodger: Node = Game.main.get_node_or_null("Dodger") if Game.main else null
+	var life = dodger.get("life") if dodger else null
+	if life == null: _hold = 0.0; return
+	if Game.input_locked or not life._ok() or preload("res://scripts/level/find290/find290.gd").fight(): _hold = 0.0; life.keep_t = 0.0
 
 ## no fight, no bot about, nobody talking, no cutscene
 func _calm() -> bool:

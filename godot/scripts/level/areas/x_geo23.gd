@@ -26,6 +26,7 @@ extends RefCounted
 ## Named x_ so the gardens look pass (y_gardens_look.gd) leafs the new hedges like the old ones.
 ## `--no-geo23` leaves all of it out.
 
+const G553 := preload("res://scripts/level/guard553/guard553.gd")
 const MastBuild := preload("res://scripts/level/mast/mast_build.gd")
 const S := preload("res://scripts/level/layout/spread.gd")
 const RailBar := preload("res://scripts/level/rail_bar.gd")
@@ -58,12 +59,13 @@ static func rail(L, a: Vector3, b: Vector3, post_a := true, post_b := true, root
 	var ub: BoxMesh = MastBuild.unit_box()
 	for e in [[1.0, 0.1, L.mat_white], [0.88, 0.04, L.glow_cyan]]:
 		var mi := MeshInstance3D.new(); mi.mesh = ub; mi.material_override = e[2]
-		par.add_child(mi); mi.transform = Transform3D(bs.scaled_local(Vector3(e[1], e[1], len)), mid + Vector3(0, e[0], 0))
+		par.add_child(mi); mi.transform = Transform3D(bs.scaled_local(Vector3(e[1], e[1], len)), mid + Vector3(0, e[0], 0)); G553.sloped(mi, e[0] < 0.9)
 	var n := maxi(1, roundi(len / 2.4))
 	for i in n + 1:
 		if (i == 0 and not post_a) or (i == n and not post_b): continue
 		var p := a.lerp(b, float(i) / n)
 		var c: MeshInstance3D = L.cyl(p + Vector3(0, 0.5, 0), 0.05, 0.06, 1.0, L.mat_white, 8)
+		G553.post(c)
 		if root: c.reparent(root)
 	var sb := StaticBody3D.new(); var cs := CollisionShape3D.new(); var sh := BoxShape3D.new()
 	sh.size = Vector3(0.25, hc, len); cs.shape = sh; sb.add_child(cs); par.add_child(sb)

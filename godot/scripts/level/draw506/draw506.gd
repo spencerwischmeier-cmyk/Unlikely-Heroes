@@ -1,0 +1,234 @@
+extends Node
+## draw506: props drawn as MultiMeshes cast their sun shadow in one go. PC tier only (made next to pop222/draw498).
+## `--no-draw506` turns it off, `--draw506-log` prints what it did.
+##
+## The look passes' kits (market, routes, docks, mast, yard, chaos clutter) join a prop into one mesh with a surface per
+## material, 2 to 27 of them, and the shadow pass draws each surface on its own: about 900 draws in reach at the plaza.
+## A shadow has no colour, so here a shadows-only MultiMesh beside each of those (a child, same draw distance and fade)
+## draws the prop's surfaces joined by cull mode, positions only, and the visible one stops casting. A surface that is not
+## plain (cut-outs, glass, cloth moved by its shader) stays a surface of its own with its own material.
+##
+## The kits hand over the arrays while they make a mesh (keep()) and the props they place (add()), so nothing is read back.
+## Whoever moves or hides one instance while playing does it with put(). One prop batch a tick is also
+## compared whole: a change nobody passed on is copied, and a batch whose mesh was swapped goes back to casting itself.
+const D498 := preload("res://scripts/level/draw498/draw498.gd")
+const L572 := preload("res://scripts/level/lod572/lod572.gd")   # far versions
+const Device := preload("res://scripts/device.gd")
+static var _on := -1
+static var _kept := {}               # Mesh -> per surface [points, indices, all arrays (null: a plain material)]
+static var _made := {}               # Mesh -> its shadow mesh, or null: not worth one (the kits keep their meshes over a reload too)
+static var _adds: Array[int] = []    # MultiMeshInstance3Ds the kits placed
+static var _twin := {}               # MultiMesh instance id -> its shadow MultiMesh
+
+var _log := OS.get_cmdline_user_args().has("--draw506-log")
+var _t := 0.0
+var _state := 0                      # 0 wait for the level to settle, 1 join, 2 put up, 3 on duty
+var _jobs: Array = []                # [source Mesh, surfaces to join, [cull or -1 per surface], out: arrays to add]
+var _todo: Array = []                # those of them with a mesh still to join (worker threads)
+var _tid := -1
+var _rows: Array = []                # [source id, MultiMesh, Mesh, twin node]
+var _at := 0
+var n_before := 0
+var n_after := 0
+var n_synced := 0
+var n_back := 0
+
+## PC tier only, like pop222 (on phones and the web keep() and add() do nothing)
+static func on() -> bool:
+	if _on < 0:
+		var a := OS.get_cmdline_user_args()
+		_on = 1 if Device.tier() == "pc" and not a.has("--no-draw506") and not a.has("--no-pop222") \
+			and (RenderingServer.get_current_rendering_method() == "forward_plus" or a.has("--pop222-force")) else 0
+	return _on == 1
+
+## called by a kit for each surface it commits to `m`, in order
+static func keep(m: ArrayMesh, st: SurfaceTool, mat: Material) -> void:
+	if not on(): return
+	if not _kept.has(m): _kept[m] = []
+	keep_more(m, st.commit_to_arrays(), mat)
+
+## a surface added to a kit's mesh afterwards (front503's window panes)
+static func keep_more(m: ArrayMesh, a: Array, mat: Material) -> void:
+	if not _kept.has(m): return
+	var plain: bool = mat is StandardMaterial3D and mat.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED
+	_kept[m].append([a[Mesh.ARRAY_VERTEX], a[Mesh.ARRAY_INDEX], null if plain else a])
+
+static func add(g: MultiMeshInstance3D) -> void:
+	if on(): _adds.append(g.get_instance_id())
+
+## mm.set_instance_transform(), for the prop and its shadow
+static func put(mm: MultiMesh, i: int, xf: Transform3D) -> void:
+	mm.set_instance_transform(i, xf)
+	var t = _twin.get(mm.get_instance_id())
+	if t != null: (t as MultiMesh).set_instance_transform(i, xf)
+
+func _exit_tree() -> void:
+	if _tid >= 0: WorkerThreadPool.wait_for_group_task_completion(_tid); _tid = -1
+	for r in _rows: _twin.erase((r[1] as MultiMesh).get_instance_id())
+
+func _physics_process(dt: float) -> void:     # (instances are written in physics ticks: warn419)
+	match _state:
+		0:
+			_t += dt
+			var d := get_parent().get_node_or_null("Draw498")
+			if _t < 20.0 or (d != null and d._state != 3 and _t < 200.0): return
+			_plan()
+			_state = 1
+		1:
+			if _tid >= 0:
+				if not WorkerThreadPool.is_group_task_completed(_tid): return
+				WorkerThreadPool.wait_for_group_task_completion(_tid); _tid = -1
+			_state = 2
+		2:
+			var t0 := Time.get_ticks_usec()
+			while Time.get_ticks_usec() - t0 < 1500:
+				if _jobs.is_empty():
+					_state = 3
+					if _log: print("[draw506] %d prop batches: %d shadow surfaces -> %d" % [_rows.size(), n_before, n_after])
+					return
+				_put_up()
+		3: _look()
+
+## which meshes are worth it: at least two surfaces fewer
+func _plan() -> void:
+	var by := {}                     # Mesh -> its placed batches
+	for id in _adds:
+		var g := instance_from_id(id) as MultiMeshInstance3D
+		if g == null or not g.is_inside_tree() or g.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_ON or g.material_override != null \
+			or g.material_overlay != null or g.multimesh == null or g.multimesh.use_colors or g.multimesh.use_custom_data: continue
+		var m := g.multimesh.mesh
+		if _made.has(m):
+			if _made[m] == null: continue
+		elif not _kept.has(m) or (_kept[m] as Array).size() != m.get_surface_count(): continue
+		if not by.has(m): by[m] = []
+		by[m].append(id)
+	_adds.clear()
+	var todo := []
+	for m: Mesh in by:
+		if _made.has(m): _jobs.append([m, _made[m], null, null, by[m]]); continue
+		var how := PackedInt32Array()
+		var own := 0
+		var seen := {}
+		for s in m.get_surface_count():
+			var c := _cull(m.surface_get_material(s))
+			if c < 0 and _kept[m][s][2] == null: own = 999
+			if c < 0: own += 1
+			else: seen[c] = true
+			how.append(c)
+		if m.get_surface_count() - own - seen.size() < 2: _made[m] = null; continue
+		todo.append([m, _kept[m], how, [], by[m]])
+	_kept.clear()
+	_todo = todo
+	_jobs.append_array(todo)
+	if not todo.is_empty(): _tid = WorkerThreadPool.add_group_task(_join, todo.size(), -1, false, "draw506")
+
+## a material whose shadow is just the mesh's shape: its cull mode, else -1
+static func _cull(m: Material) -> int:
+	if m == null: return 0
+	if m.next_pass != null: return -1
+	if m is StandardMaterial3D:
+		var s := m as StandardMaterial3D
+		if s.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED or s.distance_fade_mode != BaseMaterial3D.DISTANCE_FADE_DISABLED \
+			or s.grow or s.billboard_mode != BaseMaterial3D.BILLBOARD_DISABLED or s.no_depth_test: return -1
+		return s.cull_mode
+	if m is ShaderMaterial and m.shader != null:
+		var c := D498.plain_code(m.shader.code)
+		return c if c < D498.DITHERS else -1
+	return -1
+
+## on a worker thread: the plain surfaces joined by cull mode, points at the same place made one
+func _join(i: int) -> void:
+	var j: Array = _todo[i]
+	for c in 3:
+		var v := PackedVector3Array()
+		var ix := PackedInt32Array()
+		for s in (j[2] as PackedInt32Array).size():
+			if j[2][s] != c: continue
+			var base := v.size()
+			v.append_array(j[1][s][0])
+			var si = j[1][s][1]
+			if si == null or (si as PackedInt32Array).is_empty():
+				for k in v.size() - base: ix.append(base + k)
+			else:
+				for k: int in si: ix.append(base + k)
+		if not ix.is_empty():
+			var w := D498.weld(v, ix)
+			j[3].append([c, w, L572.lods(w)])
+
+func _put_up() -> void:
+	var j: Array = _jobs.back()
+	if j[3] != null:                 # first its shadow mesh, then its batches one by one
+		var am := ArrayMesh.new()
+		for e in j[3]:
+			am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, e[1], [], e[2])
+			if e[0] != 0: am.surface_set_material(am.get_surface_count() - 1, _plain_mat(e[0]))
+		for s in (j[2] as PackedInt32Array).size():
+			if j[2][s] >= 0: continue
+			am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, j[1][s][2])
+			am.surface_set_material(am.get_surface_count() - 1, (j[0] as Mesh).surface_get_material(s))
+		j[1] = am; j[3] = null
+		_made[j[0]] = am
+		return
+	if (j[4] as Array).is_empty(): _jobs.pop_back(); return
+	var g := instance_from_id(j[4].pop_back()) as MultiMeshInstance3D
+	if g == null or not g.is_inside_tree() or g.multimesh == null or g.multimesh.mesh != j[0]: return
+	var a := g.multimesh
+	var b := MultiMesh.new()
+	b.transform_format = MultiMesh.TRANSFORM_3D
+	b.mesh = j[1]
+	b.instance_count = a.instance_count
+	b.visible_instance_count = a.visible_instance_count
+	b.custom_aabb = a.custom_aabb
+	_copy(a, b)
+	var t := MultiMeshInstance3D.new()
+	t.name = "P222Shadow"            # (shadow253 leaves pieces with one alone)
+	t.multimesh = b
+	t.set_meta(&"draw506", true)
+	t.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	t.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	t.layers = g.layers              # set before it enters the tree (pc-crash rule)
+	t.custom_aabb = g.custom_aabb
+	t.extra_cull_margin = g.extra_cull_margin
+	t.visibility_range_begin = g.visibility_range_begin; t.visibility_range_begin_margin = g.visibility_range_begin_margin
+	t.visibility_range_end = g.visibility_range_end; t.visibility_range_end_margin = g.visibility_range_end_margin
+	t.visibility_range_fade_mode = g.visibility_range_fade_mode
+	g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	g.add_child(t)
+	_twin[a.get_instance_id()] = b
+	_rows.append([g.get_instance_id(), a, j[0], t])
+	n_before += (j[0] as Mesh).get_surface_count(); n_after += (j[1] as Mesh).get_surface_count()
+
+static func _copy(a: MultiMesh, b: MultiMesh) -> void:
+	var buf := a.buffer
+	if buf.size() == a.instance_count * 12: b.buffer = buf      # (empty on the headless renderer)
+
+var _mats := {}
+func _plain_mat(cull: int) -> StandardMaterial3D:
+	if not _mats.has(cull):
+		var m := StandardMaterial3D.new(); m.cull_mode = cull
+		_mats[cull] = m
+	return _mats[cull]
+
+## one batch a tick
+func _look() -> void:
+	if _rows.is_empty(): set_physics_process(false); return
+	_at = (_at + 1) % _rows.size()
+	var r: Array = _rows[_at]
+	var g := instance_from_id(r[0]) as MultiMeshInstance3D
+	var a: MultiMesh = r[1]
+	if g == null or not is_instance_valid(r[3]) or g.multimesh != a or a.mesh != r[2] or a.instance_count != ((r[3] as MultiMeshInstance3D).multimesh).instance_count:
+		_twin.erase(a.get_instance_id())
+		_rows.remove_at(_at)
+		if g != null:
+			if is_instance_valid(r[3]): r[3].queue_free()
+			g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			n_back += 1
+			if _log: print("[draw506] changed, casts for itself again: %s" % g.name)
+		return
+	var t: MultiMeshInstance3D = r[3]
+	var b := t.multimesh
+	if b.visible_instance_count != a.visible_instance_count: b.visible_instance_count = a.visible_instance_count
+	if t.visibility_range_end != g.visibility_range_end: t.visibility_range_end = g.visibility_range_end
+	if a.buffer != b.buffer:
+		_copy(a, b); n_synced += 1
+		if _log: print("[draw506] caught up with a change to %s" % g.name)

@@ -69,8 +69,9 @@ func _ready() -> void:
 	horn = Node3D.new(); holder.add_child(horn)
 	add_prop(horn, cyl(0.035, 0.16), Color(0.2, 0.2, 0.22), Vector3(0, -0.08, 0), Vector3.ZERO, 0.6)
 	add_prop(horn, cyl(0.05, 0.12), Color(0.85, 0.2, 0.12), Vector3(0, 0.02, 0.02), Vector3(PI / 2, 0, 0), 0.3)
-	add_prop(horn, cyl(0.17, 0.32, 0.05), Color(0.95, 0.95, 0.92), Vector3(0, 0.02, 0.24), Vector3(PI / 2, 0, 0), 0.3)
-	add_prop(horn, cyl(0.175, 0.035), Color(0.85, 0.2, 0.12), Vector3(0, 0.02, 0.4), Vector3(PI / 2, 0, 0), 0.3)
+	var k511 := preload("res://scripts/level/kit511/kit511.gd")     # kit511: a hollow bell with a rolled rim
+	add_prop(horn, k511.horn(0.17, 0.05, 0.32) if k511.ON else cyl(0.17, 0.32, 0.05), Color(0.95, 0.95, 0.92), Vector3(0, 0.02, 0.24), Vector3(PI / 2, 0, 0), 0.3)
+	add_prop(horn, k511.rim(0.17, 0.016) if k511.ON else cyl(0.175, 0.035), Color(0.85, 0.2, 0.12), Vector3(0, 0.02, 0.4), Vector3(PI / 2, 0, 0), 0.3)
 	var lbl := Label3D.new(); lbl.text = "CHIEF"; lbl.font_size = 40; lbl.outline_size = 8
 	lbl.modulate = Color(0.1, 0.1, 0.1); lbl.outline_modulate = Color(1, 0.85, 0.3)
 	lbl.position = Vector3(0, 0.95, 0.43); lbl.rotation.x = -0.45; lbl.pixel_size = 0.004
@@ -218,6 +219,7 @@ func _brain(dt: float) -> void:
 			# lane telegraph, pulsing brighter as it is about to go
 			var k := 1.0 - clampf(brain_t / REV_T, 0.0, 1.0)
 			lane_mat.albedo_color.a = 0.15 + 0.35 * k * (0.7 + 0.3 * preload("res://scripts/level/a11y495/a11y495.gd").wave(t, 25.0))
+			preload("res://scripts/level/lane517/lane517.gd").paint(lane, lane_mat.albedo_color.a, k)     # lane517: crisp lane with a running fill
 			dust_t -= dt
 			if dust_t <= 0.0:
 				dust_t = 0.12
@@ -304,6 +306,7 @@ func _start_rev() -> void:
 	var c := global_position + charge_dir * len * 0.5
 	lane.global_transform = Transform3D(preload("res://scripts/level/scaled453/scaled453.gd").local(Basis.looking_at(charge_dir, Vector3.UP), Vector3(1, 1, len)), Vector3(c.x, global_position.y + 0.05, c.z))   # scaled453: lane along the charge, not across it
 	lane.visible = true; lane_mat.albedo_color.a = 0.15
+	preload("res://scripts/level/lane517/lane517.gd").paint(lane, 0.15, 0.0)     # lane517
 	if x495: x495.lane_set()
 	Snd.at("crane_warn", center(), -4, 0.1, 0.1)
 

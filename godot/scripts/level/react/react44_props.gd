@@ -7,8 +7,11 @@ extends RefCounted
 ##   kinds: knock (cans, buckets, crates, cones, scrap: tumble and settle), swing (hanging things and metal that
 ##   wobbles: lantern, bell, banner, drum, sheet), bend (foliage), puddle (splashes), vend (vending machine)
 
+const K524 := preload("res://scripts/level/kick524/kick524.gd")
 const Mats := preload("res://scripts/mats.gd")
 const X129 := preload("res://scripts/level/fix129/fix129.gd")
+const Mat500 := preload("res://scripts/level/mat500/mat500.gd")
+const Look501 := preload("res://scripts/level/look501/look501.gd")
 
 static var _mesh_cache := {}
 static var _mat_cache := {}
@@ -70,6 +73,7 @@ static func _puddle_mat(c: Color) -> StandardMaterial3D:
 ## parts: [[Mesh, Transform3D, material key], ...] -> one ArrayMesh with a surface per material (cached by name)
 static func merged(key: String, parts: Array) -> ArrayMesh:
 	if _mesh_cache.has(key): return _mesh_cache[key]
+	parts = Look501.parts(key, parts)
 	var groups := {}
 	for p in parts:
 		if not groups.has(p[2]): groups[p[2]] = []
@@ -85,25 +89,32 @@ static func merged(key: String, parts: Array) -> ArrayMesh:
 	_mesh_cache[key] = am
 	return am
 
-static func _cyl(rt: float, rb: float, h: float, seg := 10) -> CylinderMesh:
+static func _cyl(rt: float, rb: float, h: float, seg := 10) -> Mesh:
+	var k: Mesh = K524.cyl(rt, rb, h, seg)     # kick524: round, with a rolled edge
+	if k: return k
 	var c := CylinderMesh.new(); c.top_radius = rt; c.bottom_radius = rb; c.height = h
 	c.radial_segments = seg; c.rings = 1
 	return c
 
-static func _box(x: float, y: float, z: float) -> BoxMesh:
+static func _box(x: float, y: float, z: float) -> Mesh:
+	if K524.ON: return K524.D505.box(Vector3(x, y, z))
 	var b := BoxMesh.new(); b.size = Vector3(x, y, z)
 	return b
 
 static func _sph(r: float, h := 0.0, seg := 8, rings := 4) -> SphereMesh:
 	var s := SphereMesh.new(); s.radius = r; s.height = h if h > 0.0 else r * 2.0
 	s.radial_segments = seg; s.rings = rings
-	return s
+	return K524.ball(s)
 
 static func _xf(p := Vector3.ZERO, rot := Vector3.ZERO) -> Transform3D:
 	return Transform3D(Basis.from_euler(rot), p)
 
 ## The body mesh of one knockable kind, origin at its centre; returns [mesh, half_height, radius]
 static func knock_mesh(sub: String) -> Array:
+	var own: Array = K524.knock(sub)     # kick524: hollow buckets, toothed gears...; the sizes below stay
+	if not own.is_empty():
+		var sz: Array = { can_red = [0.15, 0.14], can_blue = [0.17, 0.13], bucket = [0.18, 0.24], bucket_o = [0.18, 0.24], cone = [0.26, 0.22], gear = [0.04, 0.28], bottle = [0.12, 0.07] }[sub]
+		return [merged("k_" + sub, own), sz[0], sz[1]]
 	match sub:
 		"can_red": return [merged("k_can_red", [[_cyl(0.13, 0.13, 0.3), _xf(), "can_red"], [_cyl(0.135, 0.135, 0.03), _xf(Vector3(0, 0.15, 0)), "can_steel"]]), 0.15, 0.14]
 		"can_blue": return [merged("k_can_blue", [[_cyl(0.12, 0.12, 0.34), _xf(), "can_blue"], [_cyl(0.125, 0.125, 0.03), _xf(Vector3(0, 0.17, 0)), "can_steel"]]), 0.17, 0.13]
@@ -119,6 +130,7 @@ static func knock_mesh(sub: String) -> Array:
 	return knock_mesh("can_red")
 
 static func tuft_mesh(v: int) -> ArrayMesh:
+	if Mat500.on(): return Mat500.tuft(v)
 	var m := ["leaf_a", "leaf_b", "leaf_c"][v % 3] as String
 	var parts := []
 	var n := 5
@@ -131,6 +143,9 @@ static func tuft_mesh(v: int) -> ArrayMesh:
 
 static func shrub_mesh(v: int) -> ArrayMesh:
 	var m := ["leaf_a", "leaf_c", "leaf_b"][v % 3] as String
+	if Mat500.on() and Mat500.PUFF:
+		return Mat500.shrub(v, mat(m), mat("leaf_b" if m != "leaf_b" else "leaf_a"), [Transform3D(Basis.from_scale(Vector3(1.0, 0.75, 1.0)), Vector3(0, 0.34, 0)),
+			Transform3D(Basis.from_scale(Vector3(0.68, 0.5, 0.68)), Vector3(0.28, 0.22, 0.12)), Transform3D(Basis.from_scale(Vector3(0.6, 0.45, 0.6)), Vector3(-0.26, 0.2, -0.1))])
 	return merged("shrub_%d" % v, [[_sph(0.5, 0.75, 8, 4), _xf(Vector3(0, 0.34, 0)), m], [_sph(0.34, 0.5, 8, 4), _xf(Vector3(0.28, 0.22, 0.12)), m], [_sph(0.3, 0.45, 8, 4), _xf(Vector3(-0.26, 0.2, -0.1)), "leaf_b" if m != "leaf_b" else "leaf_a"]])
 
 # ---------------------------------------------------------------- builders

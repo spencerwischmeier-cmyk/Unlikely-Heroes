@@ -21,6 +21,7 @@ extends Node
 ## above his feet instead of sitting on the floor under the flyer). Cost: a box test per unit per frame, rays only for the few units near
 ## the lens; nothing allocated per frame after a mesh's first use. Dev tools: scripts/level/cam187/cam187_probe.gd.
 
+const D506 := preload("res://scripts/level/draw506/draw506.gd")   # its put() moves an instance and its shadow
 const Device := preload("res://scripts/device.gd")
 const LH := preload("res://scripts/level/cam146/lens_hide.gd")
 const Guard := preload("res://scripts/level/cam188/lens_guard.gd")
@@ -137,14 +138,14 @@ func _hide_unit(u: Dictionary) -> void:
 	for m in u.ms: if is_instance_valid(m): LH.hide(m)
 	if u.has("mm"):
 		for e in u.mm:
-			if is_instance_valid(e.n): (e.n.multimesh as MultiMesh).set_instance_transform(e.i, Transform3D(Basis.from_scale(ZERO), e.xf.origin))
+			if is_instance_valid(e.n): D506.put(e.n.multimesh, e.i, Transform3D(Basis.from_scale(ZERO), e.xf.origin))
 		for l in u.lb: if is_instance_valid(l): LH.hide(l)
 
 func _show_unit(u: Dictionary) -> void:
 	for m in u.ms: if is_instance_valid(m): LH.show(m)
 	if u.has("mm"):
 		for e in u.mm:
-			if is_instance_valid(e.n): (e.n.multimesh as MultiMesh).set_instance_transform(e.i, e.xf)
+			if is_instance_valid(e.n): D506.put(e.n.multimesh, e.i, e.xf)
 		for l in u.lb: if is_instance_valid(l): LH.show(l)
 
 ## the box and hash key of a unit (the hub posts have no MeshInstance3D to hash)
@@ -201,6 +202,8 @@ func _box(u: Dictionary) -> AABB:
 	return box
 
 func _process(dt: float) -> void:
+	dt = preload("res://scripts/level/beat505/beat505.gd").step(0, dt)     # beat505: every other frame above ~100 fps
+	if dt < 0.0: return
 	if _pl == null:
 		_pl = Game.player
 		if _pl == null: return

@@ -90,6 +90,9 @@ static func _scan(L: Node, id: int) -> void:
 		groups[key].ms.append(m)
 		groups[key].box = (groups[key].box as AABB).merge(bx)
 	for e in flats:
+		if preload("res://scripts/level/first506/first506.gd").ON and H241.busy():      # first506: every sheet against every group was 0.12 s in one frame
+			await H241.wait()
+			if not is_instance_valid(L) or _level != id: return
 		for k in groups:
 			if not (groups[k].box as AABB).grow(0.1).encloses(e[1]): continue
 			groups[k].ms.append(e[0])

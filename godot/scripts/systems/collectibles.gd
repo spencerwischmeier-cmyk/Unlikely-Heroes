@@ -6,6 +6,7 @@ extends Node
 ## A toast on the HUD shows each find. Debug: --collect-test drops a washer in front of Vesk (a screenshot helper:
 ## it never quits, so pair it with --shot=<png> --frames=<n>, or the run goes on until killed).
 
+const F497 := preload("res://scripts/level/finds497/finds497.gd")
 const C94 := preload("res://scripts/level/card94/card94.gd")
 const F290 := preload("res://scripts/level/find290/find290.gd")
 const F442 := preload("res://scripts/level/find442/find442.gd")
@@ -108,6 +109,7 @@ func _process(dt: float) -> void:
 			items.remove_at(i)
 
 func _pickup(it: Dictionary) -> void:
+	if F497.ON and F497.take(it, _toast_for.bind(it.kind)): return   # finds497: it hops up and flies to Vesk; card and counter as it lands
 	var pos: Vector3 = it.node.global_position
 	it.node.queue_free()
 	FX.sparks(pos, Color(1, 0.85, 0.4) if it.kind == "washer" else Color(1, 0.5, 0.75), 24, 5.0)
@@ -131,6 +133,7 @@ func refresh() -> void:
 		if Game.is_collected(it.kind, it.id):
 			if is_instance_valid(it.node): it.node.queue_free()
 			items.remove_at(i)
+	preload("res://scripts/level/finds496/finds496.gd").save_read()   # finds498: the secret spots' lamps
 
 func _count(kind: String) -> Vector2i:
 	var total := 0

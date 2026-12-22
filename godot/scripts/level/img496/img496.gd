@@ -11,6 +11,7 @@ const Device := preload("res://scripts/device.gd")
 const L244 := preload("res://scripts/level/load244/load244.gd")
 const CODE := "res://scripts/level/img496/img496_crisp.gdshaderinc"
 const ME := "res://scripts/level/img496/img496.gd"
+const U567 := preload("res://scripts/level/uv567/uv567.gd")   # the big machines (--no-uv567)
 const PX := 512
 
 ## name -> how to find it (tex: albedo file starts with; under: a node on its path starts with; flat: has no texture;
@@ -61,7 +62,7 @@ static func wanted() -> bool:
 
 func _ready() -> void:
 	for d: String in ["", "TWO", "TRI", "FADE", "FADE TWO", "VCOL", "VCOL THIN", "VCOL FADE", "VCOL FADE THIN"]: _shader(d)     # compiled while the level loads
-	for k: String in ["grit", "paint"]: _imgs[k] = L244.image("img496_" + k, ME)
+	for k: String in ["grit", "paint"] + U567.kinds(): _imgs[k] = L244.image("img496_" + k, U567.src(k, ME))
 	if _imgs.values().has(null): _task = WorkerThreadPool.add_task(_draw_all, false, "img496")
 
 func _exit_tree() -> void:
@@ -78,7 +79,7 @@ func _process(dt: float) -> void:
 		if _task >= 0:
 			if not WorkerThreadPool.is_task_completed(_task): return
 			WorkerThreadPool.wait_for_task_completion(_task); _task = -1
-			for k in _imgs: L244.store("img496_" + k, ME, _imgs[k])
+			for k in _imgs: L244.store("img496_" + k, U567.src(k, ME), _imgs[k])
 		for k in _imgs: _tex[k] = ImageTexture.create_from_image(_imgs[k])
 		_imgs.clear()
 		if l != null: _taken = l.taken
@@ -87,7 +88,8 @@ func _process(dt: float) -> void:
 	var t0 := Time.get_ticks_usec()
 	while not _stack.is_empty() and Time.get_ticks_usec() - t0 < 1500:
 		var n := instance_from_id(_stack.pop_back()) as Node
-		if n == null or n is CharacterBody3D or SKIP.has(String(n.name)): continue
+		if n == null or n is CharacterBody3D: continue
+		if SKIP.has(String(n.name)): U567.near(n, _stack); continue
 		for c in n.get_children(): _stack.append(c.get_instance_id())
 		if n is MeshInstance3D or n is MultiMeshInstance3D: _piece(n as GeometryInstance3D)
 	if _stack.is_empty():
@@ -135,7 +137,7 @@ static func pick(b: StandardMaterial3D, path: String) -> String:
 			for u: String in (e.under as String).split("|"): if path.contains("/" + u): hit = true
 			if not hit: continue
 		return k
-	return ""
+	return U567.pick(file)
 
 func _copy(s: StandardMaterial3D, set_: String, line: ShaderMaterial) -> ShaderMaterial:
 	var key := "%d|%s|%d" % [s.get_instance_id(), set_, line.get_instance_id() if line else 0]
@@ -143,10 +145,11 @@ func _copy(s: StandardMaterial3D, set_: String, line: ShaderMaterial) -> ShaderM
 	var why := odd(s)
 	if why != "": skipped[set_ + ": " + why] = int(skipped.get(set_ + ": " + why, 0)) + 1; _mats[key] = null; return null
 	var m := plain(s, line)
-	var l: Array = SETS[set_].look
+	var l: Array = (SETS[set_] if SETS.has(set_) else U567.SETS[set_]).look
 	m.set_shader_parameter("detail", _tex[l[0]])
 	var i := 1
 	for u: String in ["d_shade", "d_bump", "d_gloss", "d_tile", "d_sharp", "d_drift"]: m.set_shader_parameter(u, l[i]); i += 1
+	U567.tune(m, set_)
 	_mats[key] = m
 	return m
 
@@ -220,7 +223,8 @@ static func draw(kind: String) -> Image:
 	var a := _noise(5 if grit else 41, 0.012, 5)
 	var b := _noise(17 if grit else 53, 0.11, 2)
 	var c := _noise(29 if grit else 67, 0.06 if grit else 0.03, 1, FastNoiseLite.TYPE_CELLULAR)
-	for i in PX * PX:
+	if kind == "plate": U567.plate(h, sh, a, b)
+	else: for i in PX * PX:
 		var x := a[i] / 255.0 - 0.5; var y := b[i] / 255.0 - 0.5; var z := c[i] / 255.0
 		if grit:
 			h[i] = x * 1.4 + y * 0.55 - maxf(0.0, 0.3 - z) * 1.2      # grain with pits
@@ -228,7 +232,7 @@ static func draw(kind: String) -> Image:
 		else:
 			h[i] = x * 0.35 + y * 0.35 - maxf(0.0, 0.12 - z) * 2.5    # orange peel, a few chips
 			sh[i] = x * 0.55 + y * 0.22 - maxf(0.0, 0.12 - z) * 2.0
-	if not grit:                                                       # hairline scratches, mostly along one way
+	if kind == "paint":                                                # hairline scratches, mostly along one way
 		var rng := RandomNumberGenerator.new(); rng.seed = 496
 		for k in 90:
 			var p := Vector2(rng.randf(), rng.randf()) * PX; var an := rng.randf_range(-0.35, 0.35) + (PI * 0.5 if k % 4 == 0 else 0.0)

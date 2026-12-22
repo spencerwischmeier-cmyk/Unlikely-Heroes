@@ -14,6 +14,7 @@ const A297 := preload("res://scripts/level/aim297/aim297.gd")
 ## Prompt text starts with the key: "E   OPEN THE VAULT" (pad letters A/B/X/Y draw as face buttons).
 
 const HD := preload("res://scripts/ui/hud_draw.gd")
+const F497 := preload("res://scripts/level/finds497/finds497.gd")   # finds497: the counter ticks as a find lands
 const T27 := preload("res://scripts/systems/teach27.gd")   # weapon job chip after a swap (`--no-teach27`)
 const U495 := preload("res://scripts/level/ui495/ui495.gd")   # ui495: PC spacing / alignment fixes (--no-ui495)
 const T264 := preload("res://scripts/level/text264/text264.gd")   # text264: toast titles fit their card (`--no-text264`)
@@ -199,7 +200,10 @@ func _ready() -> void:
 	Game.boss_defeated.connect(func(n): boss_dead_name = n if boss_name == "" else boss_name; boss_dead_t = 2.2; set_boss("", 0.0))
 	Game.checkpoint_reached.connect(func(_p): save_t = 2.6)
 	Game.objective_set.connect(func(_id, text): _set_objective(text))
-	Game.collectible_found.connect(func(_k, _id): _refresh_collect(); collect_pop = 1.0; wallet_idle = 0.0)
+	Game.collectible_found.connect(func(_k, id):
+		wallet_idle = 0.0
+		if F497.in_flight(id): return      # finds497: the counter ticks when the find lands
+		_refresh_collect(); collect_pop = 1.0)
 	Game.player_hurt.connect(func(_h): vig_a = 0.75)
 	if Game.has_signal("player_hit_from"): Game.player_hit_from.connect(func(p): dmg_arrows.append({ pos = p, t = 0.0 }))
 	Game.zone_entered.connect(_zone_started)
@@ -344,7 +348,7 @@ func _refresh_collect() -> void:
 		for s in spots:
 			if s.kind != k[0]: continue
 			total += 1
-			if Game.is_collected(k[0], s.id): found += 1
+			if Game.is_collected(k[0], s.id) and not F497.in_flight(s.id): found += 1      # (a nib from the cache under it refreshes this too)
 		if total > 0: collect_counts.append([k[0], k[1], found, total])
 	# Chrome Nibs (systems/tuneup.gd): a running count, no total, once the first one is found
 	var nib_n := int(Game.data.get("nibs", 0))
@@ -500,7 +504,7 @@ func _process(dt: float) -> void:
 	_redraw()
 	for f in flyers: f.t += dt
 	flyers = flyers.filter(func(f): return f.t < f.delay + 0.55)
-	flyer_layer.queue_redraw()
+	preload("res://scripts/level/hudrest510/hudrest510.gd").tick(flyer_layer, not flyers.is_empty())
 
 # ---------- redraw scheduling ----------
 ## Redrawing every HUD panel every frame cost about 5 ms a frame on the PC (52 -> 70 fps at the plaza
@@ -520,6 +524,8 @@ var _sig_log := OS.get_cmdline_user_args().has("--hud-sig-log")
 var _redraw_all := OS.get_cmdline_user_args().has("--hud-redraw-all")
 ## set by systems/phone_hud_cache.gd: the slow panels redraw together, on one frame in 15 unless their state
 ## changed (they are cached on phones)
+const H500 := preload("res://scripts/level/hud500/hud500.gd")
+var _h500 := H500.new()
 var sync_slow := false
 
 func _state_sig() -> int:
@@ -544,9 +550,13 @@ func _state_sig() -> int:
 
 func _redraw() -> void:
 	var fast: Array = [threats, cross, boss, banner, subs, waypoint, lvup, results, wstrip]
-	for c in fast: c.queue_redraw()
+	if H500.ON and not _redraw_all: fast.erase(subs)
+	preload("res://scripts/level/hudrest510/hudrest510.gd").hud(self, fast)      # hudrest510: the ones with something to show
 	for c in toast_box.get_children(): c.queue_redraw()
 	var slow: Array = [vitals, objective, wallet, collect, weapon, waves, saved, prompt]
+	if H500.ON and not _redraw_all:        # hud500: each panel when what it shows changes
+		_h500.run(self, {vitals = vitals, objective = objective, wallet = wallet, collect = collect, weapon = weapon, waves = waves, saved = saved, prompt = prompt, subs = subs}, sync_slow)
+		return
 	var sig := _state_sig()
 	if sig != _last_sig:
 		_last_sig = sig; _hot_t = 0.25
@@ -758,7 +768,8 @@ func _draw_collect() -> void:
 	for c in collect_counts:
 		var done: bool = c[2] >= c[3]
 		HD.icon(ci, c[0], Vector2(x, 23), 11, c[1])
-		HD.text(ci, head, Vector2(x + 18, 31), str(c[2]) if c[3] < 0 else "%d/%d" % [c[2], c[3]], 19, GOLD if done and c[3] >= 0 else Color(1, 1, 1), 0, 5)
+		var pk := F497.count_pop(c[0], collect_pop)      # finds497: the number that went up jumps
+		HD.text(ci, head, Vector2(x + 18, 31 + roundf(pk * 2.0)), str(c[2]) if c[3] < 0 else "%d/%d" % [c[2], c[3]], 19 + roundi(pk * 7.0), (GOLD if done and c[3] >= 0 else Color(1, 1, 1)).lerp(GOLD, pk), 0, 5)
 		x += item_w
 
 # ---------------------------------------------------------------- draw: weapon
@@ -835,7 +846,7 @@ func _draw_weapon() -> void:
 	var ls := 1.0 + 0.3 * sin(lvl_pop * PI)
 	var lr := Rect2(mc.x - 30 * ls, mc.y + 36, 60 * ls, 28 * ls)
 	HD.panel(ci, lr, GOLD if maxed else Color.WHITE, 9, 0.0, 1.0, Color(0.55, 0.4, 0.08, 0.97) if maxed else HD.PANEL_TOP, Color(0.3, 0.2, 0.04, 0.97) if maxed else HD.PANEL_BOT)
-	HD.text(ci, head, Vector2(mc.x, lr.position.y + 22 * ls), "V%d" % lv, int(20 * ls), GOLD if maxed else Color.WHITE, 1, 5)
+	HD.text_pop(ci, head, Vector2(mc.x, lr.position.y + 22 * ls), "V%d" % lv, 20, ls, GOLD if maxed else Color.WHITE, 1, 5, 1.0, Transform2D(0.0, Vector2(s, s), 0.0, Vector2(400, 80) * (1.0 - s)))
 	_draw_secondary_tag(ci, id, wc)
 	ci.draw_set_transform(Vector2.ZERO)
 
@@ -898,7 +909,7 @@ func _draw_boss() -> void:
 	var br := Rect2(98, 45, 552, 18)
 	ci.draw_colored_polygon(HD.rrect(br.grow(2.5), 9), Color(HD.INK, a))
 	ci.draw_colored_polygon(HD.rrect(br, 8), Color(0.12, 0.04, 0.06, a))
-	if boss_trail > f and fill_in >= 1.0:
+	if boss_trail > f and fill_in >= 1.0 and br.size.x * boss_trail > 0.5:     # boss518: under 0.01 px wide it is no polygon (an error as he dies)
 		ci.draw_colored_polygon(HD.rrect(Rect2(br.position, Vector2(br.size.x * boss_trail, br.size.y)), 8), Color(1, 0.92, 0.75, 0.85 * a))
 	if f > 0.005:
 		var fr := Rect2(br.position, Vector2(maxf(16.0, br.size.x * f), br.size.y))
@@ -1276,7 +1287,7 @@ func _waypoint_spot(w: Vector3, dt: float) -> void:
 var _wp_was_edge := false
 
 func _draw_waypoint() -> void:
-	if wp_a <= 0.01: return
+	if wp_a <= 0.01: preload("res://scripts/level/hudrest510/hudrest510.gd").hide_parts(waypoint); return
 	if M369.TRACK and _wp_show:
 		var w = _objective_world()
 		if w != null and get_viewport().get_camera_3d() != null: _waypoint_spot(w, _wp_dt)
@@ -1285,12 +1296,19 @@ func _draw_waypoint() -> void:
 	var a := wp_a
 	var bob := sin(t * 3.0) * 4.0
 	var p := wp_pos + Vector2(0, bob if not wp_edge else 0.0)
+	if preload("res://scripts/level/hudrest510/hudrest510.gd").ON:      # hudrest510: the still parts are kept and moved, only the ring, the arrow and the number are redrawn
+		preload("res://scripts/level/hudrest510/hudrest510.gd").pin(self, p, a); return
+	_wp_beam(ci, p, a); _wp_ring(ci, p, a); _wp_body(ci, p, a); _wp_arrow(ci, p, a); _wp_chip(ci, p, a); _wp_num(ci, p, a)
+
+func _wp_beam(ci: CanvasItem, p: Vector2, a: float) -> void:
 	# a diamond pin with the objective flag, a beam below it and the distance chip
 	if not wp_edge:
 		for k in 6:
 			ci.draw_circle(p + Vector2(0, 30 + k * 7), 2.2 - k * 0.25, Color(OBJ_COL, (0.7 - k * 0.11) * a), true, -1, true)
+func _wp_ring(ci: CanvasItem, p: Vector2, a: float) -> void:
 	var pulse := fposmod(t * 0.9, 1.0)
 	ci.draw_arc(p, 22 + pulse * 18, 0, TAU, 32, Color(OBJ_COL, 0.5 * (1.0 - pulse) * a), 2.5, true)
+func _wp_body(ci: CanvasItem, p: Vector2, a: float) -> void:
 	var dia := PackedVector2Array([p + Vector2(0, -26), p + Vector2(22, 0), p + Vector2(0, 26), p + Vector2(-22, 0)])
 	var dia_o := PackedVector2Array([p + Vector2(0, -32), p + Vector2(28, 0), p + Vector2(0, 32), p + Vector2(-28, 0)])
 	ci.draw_colored_polygon(PackedVector2Array([dia_o[0] + Vector2(1.5, 4), dia_o[1] + Vector2(1.5, 4), dia_o[2] + Vector2(1.5, 4), dia_o[3] + Vector2(1.5, 4)]), Color(0, 0, 0, 0.3 * a))
@@ -1301,6 +1319,7 @@ func _draw_waypoint() -> void:
 	var body := PackedVector2Array([p + Vector2(0, -23), p + Vector2(19, 0), p + Vector2(0, 23), p + Vector2(-19, 0)])
 	ci.draw_polygon(body, PackedColorArray([Color(0.55, 0.4, 0.08, a), Color(0.35, 0.24, 0.05, a), Color(0.2, 0.13, 0.03, a), Color(0.4, 0.28, 0.06, a)]))
 	HD.icon(ci, "flag", p, 11, OBJ_COL, a)
+func _wp_arrow(ci: CanvasItem, p: Vector2, a: float) -> void:
 	# arrow pointing off-screen when pinned to the edge
 	if wp_edge:
 		var d := wp_dir
@@ -1308,13 +1327,22 @@ func _draw_waypoint() -> void:
 		var tip := p + d * (44 + sin(t * 6.0) * 3.0)
 		ci.draw_colored_polygon(PackedVector2Array([tip + d * 4, p + d * 30 + sd * 15, p + d * 30 - sd * 15]), Color(HD.INK, a))
 		ci.draw_colored_polygon(PackedVector2Array([tip, p + d * 32 + sd * 11, p + d * 32 - sd * 11]), Color(OBJ_COL, a))
+func _wp_txt() -> String:
+	return "%d m" % int(round(wp_dist))
+
+func _wp_chip_at() -> Vector2:
+	return Vector2(0, -56) if wp_edge and wp_dir.y > 0.5 else Vector2(0, 52 if wp_edge else 78)
+
+func _wp_chip(ci: CanvasItem, p: Vector2, a: float) -> void:
 	# distance chip
-	var txt := "%d m" % int(round(wp_dist))
-	var tw := head.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, A497.fs(17)).x
-	var cp := p + (Vector2(0, -56) if wp_edge and wp_dir.y > 0.5 else Vector2(0, 52 if wp_edge else 78))
+	var tw := head.get_string_size(_wp_txt(), HORIZONTAL_ALIGNMENT_LEFT, -1, A497.fs(17)).x
+	var cp := p + _wp_chip_at()
 	var r := Rect2(cp - Vector2(tw * 0.5 + 12, 13), Vector2(tw + 24, 26))
 	HD.panel(ci, r, OBJ_COL, 9, 0.12, a)
-	HD.text(ci, head, Vector2(cp.x, cp.y + 7), txt, A497.fs(17), Color(1, 0.95, 0.75), 1, 4, a)
+
+func _wp_num(ci: CanvasItem, p: Vector2, a: float) -> void:
+	var cp := p + _wp_chip_at()
+	HD.text(ci, head, Vector2(cp.x, cp.y + 7), _wp_txt(), A497.fs(17), Color(1, 0.95, 0.75), 1, 4, a)
 
 # ---------------------------------------------------------------- level-up card
 ## A weapon level-up gets its own card just above the weapon panel: the emblem spins in over turning rays,
@@ -1364,7 +1392,7 @@ func _draw_lvup() -> void:
 		var pop := 1.0 + (0.25 * sin(clampf((el - 0.5) / 0.3, 0, 1) * PI) if on else 0.0)
 		var crs := Rect2(cr.get_center() - cr.size * 0.5 * pop, cr.size * pop)
 		HD.panel(ci, crs, GOLD if on else Color(0.7, 0.75, 0.85), 8, 0.0, a * (1.0 if on else 0.7), Color(0.55, 0.4, 0.08, 0.97) if on else HD.PANEL_TOP, Color(0.3, 0.2, 0.04, 0.97) if on else HD.PANEL_BOT)
-		HD.text(ci, head, Vector2(crs.get_center().x, crs.position.y + 21 * pop), "V%d" % lvn, int(20 * pop), GOLD if on else Color(0.8, 0.85, 0.95), 1, 4, a)
+		HD.text_pop(ci, head, Vector2(crs.get_center().x, crs.position.y + 21 * pop), "V%d" % lvn, 20, pop, GOLD if on else Color(0.8, 0.85, 0.95), 1, 4, a)
 	HD.icon(ci, "dash", Vector2(x + 70, r.position.y + U495.v(60, 66)), 9, GOLD, a)
 	for k in 5:
 		var pc := Vector2(x + 210 + k * 32, r.position.y + U495.v(60, 66))

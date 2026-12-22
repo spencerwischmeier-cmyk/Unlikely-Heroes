@@ -21,6 +21,7 @@ extends Node
 ## No colliders, lights, nodes per prop or instance uniforms. Cosmetic: no route, cover or damage changes.
 ## `--no-react495-touch|goods|movers|voice` = off one by one; `--react495-log` prints counts; `--react495-test` checks it;
 ## `--react495-shots=<prefix>` takes stills; `--react495-cost` times it.
+const D506 := preload("res://scripts/level/draw506/draw506.gd")   # its put() moves an instance and its shadow
 const Device := preload("res://scripts/device.gd")
 const Fix499 := preload("res://scripts/level/fix499/fix499.gd")
 const AE := preload("res://scripts/systems/ambient_emitters.gd")
@@ -619,7 +620,7 @@ func _pose_goods(e: Dictionary) -> void:
 	var rot := Basis() if l < 0.0005 else Basis(Vector3(-a.y, 0, a.x) / l, l)
 	for p in e.ps:
 		var x: Transform3D = p[2]
-		(p[0] as MultiMesh).set_instance_transform(p[1], x if l < 0.0005 else Transform3D(rot * x.basis, top + rot * (x.origin - top)))
+		D506.put(p[0], p[1], x if l < 0.0005 else Transform3D(rot * x.basis, top + rot * (x.origin - top)))
 
 # ------------------------------------------------------------------ 4 VOICE
 func _soft_voice(i: int, at: Vector3, power: float, leaves: bool) -> void:
