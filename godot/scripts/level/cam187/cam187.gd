@@ -275,6 +275,7 @@ func _stands_on(bx: AABB) -> bool:
 	return p.y >= bx.end.y - 0.35 and bx.grow(0.3).has_point(Vector3(p.x, bx.position.y + 0.1, p.z))
 
 func _tri(mesh: Mesh) -> TriangleMesh:
+	if mesh == null: return null          # (f667: the batcher took this piece's drawing after the list was made; the callers skip it)
 	if _tris.has(mesh): return _tris[mesh]
 	var tm: TriangleMesh = mesh.generate_triangle_mesh()
 	_tris[mesh] = tm
