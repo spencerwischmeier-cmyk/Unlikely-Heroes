@@ -77,11 +77,12 @@ class Piece:
 const PX := [-0.5, -0.43, -0.37, -0.2, 0.0, 0.2, 0.37, 0.43, 0.5]
 const PZ := [-0.5, -0.43, -0.31, -0.26, -0.17, -0.12, 0.12, 0.17, 0.26, 0.31, 0.43, 0.5]
 
-## the pressed sheet's height: two raised beads, edges folded down, one corner bent up, a slight buckle
+## the pressed sheet's height: two raised beads, edges folded down, one corner bent up, a slight buckle. Its face stays near the old plate's
+## (3.5 cm up): the ones lying in the yard are tilted, and lower down the ground came through them
 static func _sheet(x: float, z: float) -> float:
 	var bead := (1.0 - smoothstep(0.045, 0.095, absf(absf(z) - 0.215))) * (1.0 - smoothstep(0.36, 0.44, absf(x)))
 	var lift := pow(maxf(0.0, x + z - 0.45), 2.0) * 0.28
-	return 0.012 + bead * 0.032 - 0.02 * smoothstep(0.42, 0.5, absf(x)) + lift + 0.012 * sin(x * 7.0 + z * 4.0) + 0.02 * (x * z)
+	return 0.034 + bead * 0.032 - 0.02 * smoothstep(0.42, 0.5, absf(x)) + lift + 0.012 * sin(x * 7.0 + z * 4.0) + 0.02 * (x * z)
 
 static func _plate(p: Piece) -> void:
 	var at := func(i: int, j: int) -> Vector2:
@@ -90,7 +91,7 @@ static func _plate(p: Piece) -> void:
 		if i <= 2 and j <= 2: q += Vector2([0.17, 0.12, 0.05][i] * [1.0, 0.75, 0.2][j], [0.2, 0.09, 0.02][j] * [1.0, 0.7, 0.35][i])
 		elif i == 0: q.x += [0.0, 0.0, 0.0, 0.035, 0.0, 0.02, 0.0, 0.0, 0.03, 0.0, 0.0, 0.0][j]
 		return q
-	const T := 0.03
+	const T := 0.04
 	var nx := PX.size(); var nz := PZ.size()
 	for side: float in [1.0, -1.0]:
 		var first := p.v.size()
