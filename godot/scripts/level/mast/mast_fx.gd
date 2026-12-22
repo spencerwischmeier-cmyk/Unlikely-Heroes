@@ -134,17 +134,18 @@ func _wind(dt: float) -> void:
 	if flag_gust != _p193_gust or not P193.ON:   # perf193: the flags' shader parameter only when it changes
 		_p193_gust = flag_gust
 		for m: ShaderMaterial in flag_mats: m.set_shader_parameter("gust", flag_gust)
-	for s in socks:
+	var sdt := _vdt     # o621: once a drawn frame
+	for s in (socks if sdt > 0.0 else []):
 		var a: float = 0.35
 		var g := gust_named(s.gust)
 		if not g.is_empty(): a = maxf(a, g.amount)
 		else: a = maxf(a, flag_gust * 0.7)
 		var piv: Node3D = s.pivot
 		var want := atan2(s.dir.x, s.dir.z)
-		piv.rotation.y = lerp_angle(piv.rotation.y, want + sin(t * 1.7 + s.phase) * 0.25 * (1.2 - a), 1.0 - exp(-3.0 * dt))
+		piv.rotation.y = lerp_angle(piv.rotation.y, want + sin(t * 1.7 + s.phase) * 0.25 * (1.2 - a), 1.0 - exp(-3.0 * sdt))
 		var sock: Node3D = s.sock
 		var droop := lerpf(1.1, 0.08, a) + sin(t * (5.0 + a * 9.0) + s.phase) * (0.05 + 0.1 * a)
-		sock.rotation.x = lerpf(sock.rotation.x, droop, 1.0 - exp(-6.0 * dt))
+		sock.rotation.x = lerpf(sock.rotation.x, droop, 1.0 - exp(-6.0 * sdt))
 
 # ---------------------------------------------------------------- sprockets
 func _sprockets(dt: float) -> void:
@@ -153,8 +154,9 @@ func _sprockets(dt: float) -> void:
 	for i in range(sprockets.size() - 1, -1, -1):
 		var s: Dictionary = sprockets[i]
 		var n: Node3D = s.node
-		n.rotation.y += dt * 2.6
-		n.position.y = s.pos.y + sin(t * 2.4 + s.pos.x) * 0.12
+		if _vdt > 0.0:
+			n.rotation.y += _vdt * 2.6
+			n.position.y = s.pos.y + sin(t * 2.4 + s.pos.x) * 0.12
 		if p == null: continue
 		if p.global_position.distance_to(n.global_position - Vector3(0, 0.6, 0)) < 1.25:
 			Game.collect("mast_sprocket", s.id)
@@ -312,10 +314,12 @@ func _gust_test(dt: float) -> void:
 	if fmod(gust_test_t, 0.5) < dt: print("[gust] t=%.1f amount=%.2f pos=%s" % [gust_test_t, gust_named("c1").get("amount", 0.0), p.global_position])
 	if gust_test_t > 9.0: get_tree().quit()
 
+var _vdt := 0.0      # o621: seconds of visual motion this tick has to step (0: not a drawn frame's first tick)
 func _physics_process(dt: float) -> void:
 	t += dt
 	if gust_testing: _gust_test(dt)
 	if helix_testing: _helix_test(dt)
+	_vdt = preload("res://scripts/level/o621/o621.gd").step(self, dt)
 	_wind(dt)
 	_sprockets(dt)
 

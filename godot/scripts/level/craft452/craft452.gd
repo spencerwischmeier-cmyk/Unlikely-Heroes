@@ -486,6 +486,7 @@ static func _docks_anim(L: Node) -> Node:
 var _far_boxes: Array = []
 var _far_done := false
 var _far_k := 0.0
+const O621 := preload("res://scripts/level/o621/o621.gd")
 const FAR_R := 10.0           # half the biggest freighter (22 m)
 
 func _physics_process(dt: float) -> void:
@@ -493,7 +494,9 @@ func _physics_process(dt: float) -> void:
 	var t0 := Time.get_ticks_usec(); _far(dt); P496.spent("craft452 far", t0)
 
 
-func _far(dt: float) -> void:
+func _far(tick: float) -> void:
+	var dt := O621.step(self, tick)      # o621: once a drawn frame
+	if dt <= 0.0 and _far_done: return
 	if not _far_done:
 		var boxes := _boxes()
 		if boxes.is_empty(): return

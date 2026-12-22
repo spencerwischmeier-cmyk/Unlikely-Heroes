@@ -819,13 +819,15 @@ func _physics_process(dt: float) -> void:
 	for b in bouncers:
 		b.squash = maxf(0.0, b.squash - dt * 5)
 		b.node.scale = Vector3(1 + b.squash * 0.15, 1 - b.squash * 0.3, 1 + b.squash * 0.15)
+	var vdt := preload("res://scripts/level/o621/o621.gd").step(self, dt)      # o621: what is only looked at, once a drawn frame
+	if vdt <= 0.0: return
 	for h in hooks:
 		var ring: Node3D = h.get_meta("ring")
-		ring.rotate_y(dt)
+		ring.rotate_y(vdt)
 	for tb in turbines:
-		tb.rotor.rotate_object_local(Vector3.FORWARD, tb.spin * dt)
+		tb.rotor.rotate_object_local(Vector3.FORWARD, tb.spin * vdt)
 	if dish_pivot:
-		dish_pivot.rotation.y = lerp_angle(dish_pivot.rotation.y, dish_target.x, 1.0 - exp(-2.0 * dt))
-		dish_pivot.rotation.x = lerpf(dish_pivot.rotation.x, dish_target.y, 1.0 - exp(-2.0 * dt))
+		dish_pivot.rotation.y = lerp_angle(dish_pivot.rotation.y, dish_target.x, 1.0 - exp(-2.0 * vdt))
+		dish_pivot.rotation.x = lerpf(dish_pivot.rotation.x, dish_target.y, 1.0 - exp(-2.0 * vdt))
 		# the dish pulses orange with the broadcast until it is aligned
 		if dish_glow.emission.r > 0.5: dish_glow.emission_energy_multiplier = 4.0 + 3.0 * maxf(0.0, sin(t * 2.2))

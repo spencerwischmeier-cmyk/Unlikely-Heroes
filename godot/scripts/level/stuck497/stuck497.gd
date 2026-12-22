@@ -117,7 +117,51 @@ func _ready() -> void:
 	if off or Device.phone(): set_physics_process(false); return      # (the fillers take 2.3 MB, a third of the phone build's memory margin)
 	_build()
 
+const O621 := preload("res://scripts/level/o621/o621.gd")
+var _solids := [[], []]      # o621: [crates, the rest], each [body, where it was, [its fillers' numbers in _kept]]
+var _turn := [0, 0]
+var _down := PackedByteArray()      # filler -> how many of its two solids are gone, moved or not solid
+var _by := {}                # a solid's instance id -> its entry
+var _listed := 0
+
+static func _stands(o, at: Vector3) -> bool:
+	return is_instance_valid(o) and o.is_inside_tree() and (o.collision_layer & 1) != 0 and o.global_position.distance_squared_to(at) <= 0.0025
+
+## o621: each solid looked at once, not once for every filler it holds: every crate within a tenth of a second (smashed),
+## everything else within half a second
+func _by_solid() -> void:
+	while _listed < _kept.size():      # (they come in a few a tick while it builds)
+		var e: Array = _kept[_listed]
+		_down.append(0)
+		for i in [1, 3]:
+			if not is_instance_valid(e[i]): _down[_listed] += 1; e[0].disabled = true; continue
+			var id: int = e[i].get_instance_id()
+			if not _by.has(id):
+				_by[id] = [e[i], e[i + 1], [], true]
+				_solids[0 if e[i] is CR.Crate else 1].append(_by[id])
+			elif not _by[id][3]: _down[_listed] += 1; e[0].disabled = true
+			_by[id][2].append(_listed)
+		_listed += 1
+	for k in 2:
+		var L: Array = _solids[k]
+		if L.is_empty(): continue
+		for q in ceili(L.size() / (12.0 if k == 0 else 60.0)):
+			_turn[k] = (_turn[k] + 1) % L.size()
+			var s: Array = L[_turn[k]]
+			var ok := _stands(s[0], s[1])
+			if ok == s[3]: continue
+			s[3] = ok
+			for n in s[2]:
+				_down[n] += -1 if ok else 1
+				var cs = _kept[n][0]
+				if is_instance_valid(cs) and (_down[n] == 0) == cs.disabled: cs.disabled = _down[n] != 0
+
 func _physics_process(_dt: float) -> void:
+	if O621.ON:
+		_by_solid()
+		if O621.CHECK and Engine.get_physics_frames() % 120 == 0:
+			for e in _kept: if is_instance_valid(e[0]): O621.count("filler", (_stands(e[1], e[2]) and _stands(e[3], e[4])) != e[0].disabled)
+		return
 	for k in mini(24, _kept.size()):
 		_at = (_at + 1) % _kept.size()
 		var e: Array = _kept[_at]
