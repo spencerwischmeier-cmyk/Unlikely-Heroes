@@ -14,6 +14,7 @@ extends Node
 ## At most 4 pieces at once; colliders and physics untouched. Cost: a box test per piece per frame (a few hundred), 15 ray tests only
 ## for the pieces within 1.7 m; nothing allocated per frame after a piece's first use.
 
+const P501 := preload("res://scripts/level/perf501/perf501.gd")
 const Device := preload("res://scripts/device.gd")
 const LH := preload("res://scripts/level/cam146/lens_hide.gd")
 const MAX_HID := 4
@@ -101,6 +102,7 @@ func _lens(cam: Camera3D) -> Vector3:
 		return arm.global_transform * Vector3(0, 0, arm.spring_length)
 	return cam.global_position
 
+var _close: Array = []; var _cf := 0; var _cn := -1; var _cat := Vector3.ZERO      # perf501
 func _process(dt: float) -> void:
 	if pieces.is_empty() and hid.is_empty(): return
 	var cam := get_viewport().get_camera_3d()
@@ -113,11 +115,24 @@ func _process(dt: float) -> void:
 		_rr = (_rr + 1) % np
 		var pe: Dictionary = pieces[_rr]
 		var pm = pe.m
-		if is_instance_valid(pm): pe.box = (pm as MeshInstance3D).global_transform * (pm as MeshInstance3D).get_aabb()
+		if is_instance_valid(pm): 
+			pe.box = (pm as MeshInstance3D).global_transform * (pm as MeshInstance3D).get_aabb()
+			if P501.ON and not pe.get("near", false) and (pe.box as AABB).grow(NEAR + 7.0).has_point(lens): pe.near = true; _close.append(pe)      # perf501: it came to the lens
 	var vs := get_viewport().get_visible_rect().size
 	var dirs_ready := false
 	var dirs: Array[Vector3] = []
-	for e in pieces:
+	var from: Array = pieces
+	if P501.ON:       # perf501: the pieces the lens could reach before the next look round
+		_cf -= 1
+		if _cf <= 0 or _cn != np or lens.distance_squared_to(_cat) > 9.0:
+			_cf = 20; _cn = np; _cat = lens; _close.clear()
+			for e in pieces:
+				e.near = (e.box as AABB).grow(NEAR + 7.0).has_point(lens)
+				if e.near: _close.append(e)
+		from = _close
+		if P501.CHECK:
+			for e in pieces: if is_instance_valid(e.m) and (e.box as AABB).grow(NEAR + 3.0).has_point(lens): P501.count("frames", e.near)
+	for e in from:
 		var mo = e.m
 		if not is_instance_valid(mo): continue
 		var m: MeshInstance3D = mo

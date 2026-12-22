@@ -8,6 +8,7 @@ extends Node
 ## No instance uniforms, no per-frame allocation; the phone tier gets the cheap value blends only (no lights).
 
 const Device := preload("res://scripts/device.gd")
+const P506 := preload("res://scripts/level/perf506/perf506.gd")
 const SKY_KEYS := ["horizon", "haze_band"]
 const SKY_DEFAULT := { "horizon": Color(0.98, 0.84, 0.62), "haze_band": Color(1.0, 0.9, 0.74) }
 
@@ -23,6 +24,7 @@ var base_share := 0.85
 var base_amb_e := 1.0
 var base_sky := {}
 var weight := {}
+var _sky_set := {}           # perf506: the sky colours as last set
 var mult := 1.0              # key-light multiplier currently applied to sun.light_energy
 var last_p := Vector3.INF
 var lights: Array = []
@@ -132,11 +134,15 @@ func _process(dt: float) -> void:
 			sun.light_color = sun.light_color.lerp(a.sun, w)
 	env.ambient_light_color = amb
 	env.ambient_light_sky_contribution = share
+	var set_now := false
 	if sky_mat:
-		for s in SKY_KEYS: sky_mat.set_shader_parameter(s, sky[s])
+		for s in SKY_KEYS:
+			if P506.ON and _sky_set.get(s) == sky[s]: continue      # perf506: any set redraws the sky's reflection map
+			sky_mat.set_shader_parameter(s, sky[s]); _sky_set[s] = sky[s]; set_now = true
 	# key light: undo last frame's multiplier, apply this one (cutscenes and other scripts set the raw value)
-	sun.light_energy = sun.light_energy / mult * key
+	if not P506.ON or key != mult: sun.light_energy = sun.light_energy / mult * key
 	mult = key
+	if P506.LOG: P506.log_frame(set_now, Game.main.find_children("*", "DirectionalLight3D", true, false))
 
 # ---------------------------------------------------------------- warm accent lights (PC tier)
 ## [position, colour, energy, range, name]: few, shadowless, faded out with distance

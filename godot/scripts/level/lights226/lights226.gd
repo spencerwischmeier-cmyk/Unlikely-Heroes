@@ -19,6 +19,7 @@ extends Node
 ## (red, cyan), the mast's aviation beacons (they blink together on purpose, like real ones).
 ## `--lights226-log` prints what was picked; `--lights226-fast` (stills) shortens every wait to a few seconds.
 
+const P501 := preload("res://scripts/level/perf501/perf501.gd")
 const P289 := preload("res://scripts/level/perf289/perf289.gd")
 const P495 := preload("res://scripts/level/perf495/perf495.gd")
 const B299 := preload("res://scripts/level/boot299/boot299.gd")   # boot299: the scan runs in slices of a few ms (it was one ~270 ms frame at 24 s), the same picks in the same order
@@ -169,6 +170,7 @@ func _scan(pre_users = null, pre_lights = null, pre_labels = null) -> void:
 
 var _busy: Array = []       # perf495
 var _busy_on := false
+var _near_lamps: Array = []; var _near_n := -1      # perf501
 func _process(dt: float) -> void:
 	if not on: return
 	t += dt
@@ -183,7 +185,9 @@ func _process(dt: float) -> void:
 	var check := _near_t <= 0.0
 	if check: _near_t = 0.5
 	var fast_skip: bool = P289.ON and not check
-	for e in lamps:
+	var again: Array = _near_lamps if P501.ON and fast_skip and _near_n == lamps.size() else lamps     # perf501: only those in range between the passes
+	if P501.CHECK and fast_skip and _near_n == lamps.size(): P501.count("lamps", lamps.filter(func(e): return e.near) == _near_lamps)
+	for e in again:
 		if fast_skip and not e.near: continue   # perf289: a far lamp is left alone; it is looked at on the 0.5 s pass
 		if e.released or not is_instance_valid(e.l): continue   # (freed: a typed var would error)
 		var l: Light3D = e.l
@@ -203,6 +207,7 @@ func _process(dt: float) -> void:
 					if dark: k *= 0.55
 			if e.bulb: P495.bulb(e, float(e.bulb_base) * (0.6 if k < 0.8 else 1.0))     # perf495
 		l.light_energy = float(e.base) * k; e.last = l.light_energy
+	if P501.ON and check: _near_lamps = lamps.filter(func(e): return e.get("near", false)); _near_n = lamps.size()
 	if check or not P495.ON: _busy_on = false      # perf495: every window on the 0.5 s pass, the busy ones between
 	for e in (_busy if _busy_on else mats):
 		# perf289: far and settled until its next change: the old pass would only have found nothing to do
