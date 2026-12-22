@@ -543,6 +543,26 @@ func _adaptive_start(fade: float) -> void:
 	if _dir(): director.pick_track(fade)
 	else: set_track("skyharbor", fade)   # no director (another scene): the plain theme
 
+## a track's player, silent and not started
+func _make_track(t: String, db: float) -> Dictionary:
+	var path := MUSIC_DIR + t + (".ogg" if ResourceLoader.exists(MUSIC_DIR + t + ".ogg") else ".mp3")
+	if not ResourceLoader.exists(path): return {}
+	var s: AudioStream = (load(path) as AudioStream).duplicate()
+	if "loop" in s: s.loop = true
+	if "loop_offset" in s and loop_points.has(t): s.loop_offset = float(loop_points[t])
+	s = preload("res://scripts/level/music495/music495.gd").layer(t, s)   # music495: rhythm / melody layers locked to the theme
+	var p := AudioStreamPlayer.new(); p.stream = s; p.volume_db = -60; p.bus = "Music"; add_child(p)
+	music_players.append(p)
+	var tr := {p = p, fade = 0.0, rate = 1.0, pos = 0.0, db = db}
+	tracks[t] = tr
+	return tr
+
+## music519: set theme t up ahead of its first play: it starts unheard and _music_process parks it (music518)
+func ready_track(t: String) -> void:
+	if tracks.has(t): return
+	var tr := _make_track(t, 0.0)
+	if not tr.is_empty(): tr.p.play(0.0)
+
 ## crossfade to a track (fade seconds); area and combat themes resume where they left off
 func set_track(t: String, fade := 1.5, db := 0.0) -> void:
 	if t == track: return
@@ -550,17 +570,8 @@ func set_track(t: String, fade := 1.5, db := 0.0) -> void:
 	for k in tracks: tracks[k].rate = 1.0 / maxf(fade, 0.05)
 	if t == "": return
 	var tr: Dictionary = tracks.get(t, {})
-	if tr.is_empty():
-		var path := MUSIC_DIR + t + (".ogg" if ResourceLoader.exists(MUSIC_DIR + t + ".ogg") else ".mp3")
-		if not ResourceLoader.exists(path): return
-		var s: AudioStream = (load(path) as AudioStream).duplicate()
-		if "loop" in s: s.loop = true
-		if "loop_offset" in s and loop_points.has(t): s.loop_offset = float(loop_points[t])
-		s = preload("res://scripts/level/music495/music495.gd").layer(t, s)   # music495: rhythm / melody layers locked to the theme
-		var p := AudioStreamPlayer.new(); p.stream = s; p.volume_db = -60; p.bus = "Music"; add_child(p)
-		music_players.append(p)
-		tr = {p = p, fade = 0.0, rate = 1.0, pos = 0.0, db = db}
-		tracks[t] = tr
+	if tr.is_empty(): tr = _make_track(t, db)
+	if tr.is_empty(): return
 	tr.rate = 1.0 / maxf(fade, 0.05); tr.db = db
 	if M518.go_on(tr.p): pass
 	elif not tr.p.playing:

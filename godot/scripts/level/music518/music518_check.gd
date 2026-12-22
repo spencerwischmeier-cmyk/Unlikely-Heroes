@@ -8,14 +8,17 @@ func _ready() -> void:
 	await get_tree().create_timer(16.0).timeout
 	var dir: Node = Game.main.get_node_or_null("AudioDirector")
 	if dir: dir.set_process(false)
+	var first := []     # the themes' first plays (music519: run it with the title up)
 	var us := []; var bad := 0; var n := 0; var worst_off := 0.0
 	var left := {}
 	for round_ in 7:
 		for t in TR:
 			var prev: String = Snd.track
+			var had: bool = Snd.tracks.has(t)
+			if had and round_ == 0: left[t] = [float(Snd.tracks[t].pos)]
 			var t0 := Time.get_ticks_usec()
 			Snd.set_track(t, 0.15)
-			if round_ > 0: us.append(Time.get_ticks_usec() - t0)
+			(us if round_ > 0 else first).append(Time.get_ticks_usec() - t0)
 			var p: AudioStreamPlayer = Snd.tracks[t].p
 			await get_tree().create_timer(0.25).timeout
 			var at := p.get_playback_position()
@@ -31,6 +34,7 @@ func _ready() -> void:
 			for k in Snd.tracks:
 				if k != t and Snd.tracks[k].p.playing and not Snd.tracks[k].p.stream_paused: bad += 1; print("[music518-check] FAIL %s still runs under %s" % [k, t])
 			if prev != "" and Snd.tracks.has(prev): left[prev] = [float(Snd.tracks[prev].pos)]
+	print("[music518-check] first plays: %s ms" % [first.map(func(v): return snappedf(v / 1000.0, 0.1))])
 	us.sort()
 	var s := 0
 	for v in us: s += v
