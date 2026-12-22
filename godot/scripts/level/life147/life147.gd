@@ -130,6 +130,7 @@ static func _sh(cull_off: bool) -> Shader:
 	var k := "sh_%s" % cull_off
 	if not _cache.has(k):
 		var s := Shader.new(); s.code = SHADER.replace("//CULL", "render_mode cull_disabled;" if cull_off else "")
+		preload("res://scripts/level/o618/once618.gd").ready(s)      # o618: the shared wind from the start
 		_cache[k] = s
 	return _cache[k]
 

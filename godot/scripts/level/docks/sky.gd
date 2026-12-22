@@ -100,7 +100,7 @@ void fragment() { ALBEDO = col; ROUGHNESS = 0.9; }
 """
 
 static func _shader(code: String) -> ShaderMaterial:
-	var sh := Shader.new(); sh.code = code
+	var sh: Shader = preload("res://scripts/level/o618/once618.gd").of(code)   # o618: one object a text
 	var m := ShaderMaterial.new(); m.shader = sh
 	return m
 
