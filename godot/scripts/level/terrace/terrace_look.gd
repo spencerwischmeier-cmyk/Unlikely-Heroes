@@ -31,6 +31,7 @@ static func glaze() -> Material:
 	if not _mats.has("glaze"):
 		var m := StandardMaterial3D.new(); m.vertex_color_use_as_albedo = true
 		m.roughness = 0.28; m.metallic = 0.0; m.albedo_color = Color(1, 1, 1)
+		preload("res://scripts/level/g704/g704.gd").std(m)      # g704: its colours as written, on PC too
 		_mats["glaze"] = m
 	return _mats["glaze"]
 
@@ -39,6 +40,7 @@ static func petals() -> Material:
 	if not _mats.has("petals"):
 		var m := StandardMaterial3D.new(); m.vertex_color_use_as_albedo = true
 		m.roughness = 0.85; m.albedo_color = Color(1, 1, 1)
+		preload("res://scripts/level/g704/g704.gd").std(m)      # g704: its colours as written, on PC too
 		_mats["petals"] = m
 	return _mats["petals"]
 
@@ -177,6 +179,7 @@ static func canopy_mat() -> Material:
 	if not _mats.has("canopy"):
 		var m := M.cloth(Color.WHITE).duplicate() as StandardMaterial3D
 		m.vertex_color_use_as_albedo = true
+		preload("res://scripts/level/g704/g704.gd").std(m)      # g704: its colours as written, on PC too
 		_mats["canopy"] = m
 	return _mats["canopy"]
 
