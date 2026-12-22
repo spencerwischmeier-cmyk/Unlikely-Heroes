@@ -19,6 +19,7 @@ extends Node
 ## moves near you (no start/stop one-shots there), so the phone plays no more voices than before. Everything else is PC
 ## only (phone unchanged).
 ## No new sounds.
+const P501 := preload("res://scripts/level/perf501/perf501.gd")
 const Device := preload("res://scripts/device.gd")
 static var ON := not OS.get_cmdline_user_args().has("--no-machsnd357")
 static var LOG := OS.get_cmdline_user_args().has("--machsnd357-log")
@@ -70,7 +71,8 @@ func _process(dt: float) -> void:
 	var pl: Node3D = Game.player
 	if pl == null or not is_instance_valid(pl): return
 	var cp := pl.global_position
-	for e in M: e.acc += dt
+	if not P501.ON:
+		for e in M: e.acc += dt
 	for j in mini(PER_FRAME, M.size()):
 		_i = (_i + 1) % M.size()
 		_tick(M[_i], cp)
@@ -82,8 +84,8 @@ func _tick(e: Dictionary, cp: Vector3) -> void:
 		e.p = null; return
 	var k: Array = KINDS[e.kind]
 	if e.kind == "lift": _mute_old(n)
-	var dt: float = e.acc
-	e.acc = 0.0
+	var dt: float = _t - float(e.at) if P501.ON else float(e.acc)      # perf501
+	e.acc = 0.0; e.at = _t
 	if dt <= 0.0: return
 	var cur := _pts(e)
 	var v := 0.0
@@ -291,7 +293,7 @@ func _add(n: Node3D, kind: String, seen: Dictionary, off: Vector3) -> void:
 		if c is AudioStreamPlayer3D or c is CollisionShape3D: continue
 		pts.append(c)
 		if pts.size() >= 16: break
-	var e := { n = n, kind = kind, pts = pts, prev = [], acc = 0.0, v = 0.0, on = false, still_t = 9.0, mov_t = 0.0,
+	var e := { n = n, kind = kind, pts = pts, prev = [], acc = 0.0, at = _t, v = 0.0, on = false, still_t = 9.0, mov_t = 0.0,
 		p = null, off = off, pj = randf_range(0.96, 1.04) }
 	e.prev = _pts(e)
 	M.append(e)
