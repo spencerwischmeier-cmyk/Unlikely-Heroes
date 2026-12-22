@@ -120,6 +120,8 @@ func _status(j: Node, old: String) -> String:
 		if left <= 0.0: return "THE DRONE LANDED FIRST"
 		var gap := int(round(_lead(j, run)))
 		return "%s   LANDS IN %.1f S" % ["NECK AND NECK" if gap == 0 else ("YOU LEAD BY %d M" % gap if gap > 0 else "DRONE LEADS BY %d M" % -gap), left]
+	var gate: int = j.J496.missed(run)      # jobs496
+	if gate > 0: return "GATE %d MISSED! GO BACK FOR IT" % gate
 	if run.id == "stamps": return "STAMPS %d/%d   HORN 0:%02d   GOLD 0:%02d" % [int(run.get("lit", 0)), j.plates.size(), int(_par(run)), int(_gold("stamps"))]   # (the long form ran under the clock)
 	return old
 

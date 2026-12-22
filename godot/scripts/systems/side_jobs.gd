@@ -32,6 +32,7 @@ extends Node
 
 const HD := preload("res://scripts/ui/hud_draw.gd")
 const J251 := preload("res://scripts/level/jobs251/jobs251.gd")   # jobs251: no start while a fight is on around Vesk
+const J496 := preload("res://scripts/level/jobs496/jobs496.gd")   # jobs496: free roam (`--no-jobs496`)
 const J495 := preload("res://scripts/level/jobs495/jobs495.gd")   # jobs495: clearer cards, pace, splits, courier rematch (`--no-jobs495`)
 const GOLD := Color(1.0, 0.82, 0.3)
 const CYAN := Color(0.45, 0.95, 1.0)
@@ -697,7 +698,7 @@ func _tick_run(dt: float, pp: Vector3) -> void:
 				Snd.at("os_horn", dp, -4, 0.0, 0.0)
 				_courier_say("courier_win_1")
 			if run.t > dur + 1.5: _abort("THE COURIER WON. TRY AGAIN!"); return
-			if pp.distance_to(dp) > 60.0: _abort("OFF THE COURSE"); return
+			if J496.off_course(pp, dp, lay.courier.path): _abort("OFF THE COURSE"); return
 		"gallery":
 			var total := int(job("gallery").total)
 			run.next_pop = float(run.next_pop) - dt
