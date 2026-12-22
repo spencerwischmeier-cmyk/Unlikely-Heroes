@@ -7,7 +7,8 @@ extends RefCounted
 ##            (2-5 ms). Now a slice a frame, begun early enough that the margins hold; a camera cut still picks at once.
 ##   Tris     the first ray at a big mesh sorted all its triangles in that frame (11-22 ms): a worker thread does it as
 ##            Vesk walks up. cam149 and cam269 take theirs from the same place
-##   words    Snd read its table of spoken lines (20 ms) when the first line was said: read as the level loads
+##   words    Snd reads its table of spoken lines as the level loads, not at the first line said (small; the first line's 20 ms was
+##            lines210's search, see spike531)
 ## What cam187 does with a unit is untouched. `--spike500-check` looks every frame for a unit in reach of the lens that the near list doesn't have.
 const S498 := preload("res://scripts/level/spike498/spike498.gd")
 const P193 := preload("res://scripts/level/perf193/perf193.gd")
