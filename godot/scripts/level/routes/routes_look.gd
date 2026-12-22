@@ -83,6 +83,7 @@ static func kit(path: String) -> Dictionary:
 		preload("res://scripts/level/barge548/barge548.gd").kit(full, am, order.map(func(m): return m.resource_name))   # the balloon barge's plated hull (PC)
 		preload("res://scripts/level/pad549/pad549.gd").kit(full, am, order.map(func(m): return m.resource_name))   # the landing pads' hoppers, right way up (PC)
 		preload("res://scripts/level/shed556/shed556.gd").kit(full, am, order.map(func(m): return m.resource_name))   # the docks warehouses: boards, sides and a back (PC)
+		preload("res://scripts/level/office584/office584.gd").kit(full, am, order.map(func(m): return m.resource_name))   # the mast's station office: plates, boards, hatch and vent (PC)
 		out.mesh = am
 		scn.free()
 	else:
