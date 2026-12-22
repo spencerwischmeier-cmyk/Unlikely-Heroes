@@ -8,7 +8,6 @@ extends RefCounted
 
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-rope583") and preload("res://scripts/device.gd").tier() == "pc"
 const J535 := preload("res://scripts/level/jib535/jib535.gd")
-const K511 := preload("res://scripts/level/kit511/kit511.gd")
 const BOARDS := 6
 
 static var _kept := {}
@@ -19,8 +18,8 @@ static func mesh(kind: String) -> Mesh:
 	if not _kept.has(kind):
 		match kind:
 			"link": _kept[kind] = _link()
-			"bulb583": _kept[kind] = K511._lathe([Vector2(0.17, 0.62), Vector2(0.2, 0.46), Vector2(0.34, 0.26), Vector2(0.44, 0.1), Vector2(0.48, -0.06), Vector2(0.45, -0.24), Vector2(0.34, -0.4), Vector2(0.18, -0.48), Vector2(0, -0.5)] as Array[Vector2])
-			"cap583": _kept[kind] = K511._lathe([Vector2(0, 0.95), Vector2(0.1, 0.94), Vector2(0.13, 0.86), Vector2(0.23, 0.82), Vector2(0.25, 0.76), Vector2(0.22, 0.72), Vector2(0.25, 0.68), Vector2(0.22, 0.64), Vector2(0.25, 0.6), Vector2(0.24, 0.52), Vector2(0.19, 0.5)] as Array[Vector2])
+			"bulb583": _kept[kind] = _turned([Vector2(0.17, 0.62), Vector2(0.2, 0.46), Vector2(0.34, 0.26), Vector2(0.44, 0.1), Vector2(0.48, -0.06), Vector2(0.45, -0.24), Vector2(0.34, -0.4), Vector2(0.18, -0.48), Vector2(0, -0.5)] as Array[Vector2])
+			"cap583": _kept[kind] = _turned([Vector2(0, 0.95), Vector2(0.1, 0.94), Vector2(0.13, 0.86), Vector2(0.23, 0.82), Vector2(0.25, 0.76), Vector2(0.22, 0.72), Vector2(0.25, 0.68), Vector2(0.22, 0.64), Vector2(0.25, 0.6), Vector2(0.24, 0.52), Vector2(0.19, 0.5)] as Array[Vector2])
 	return _kept[kind]
 
 ## A string bulb: the glowing ball as a pear in a socket.
@@ -149,12 +148,21 @@ static func _even(line: Array[Vector3], step: float) -> Array[Vector3]:
 	for i in n + 1: out.append(cv.sample_baked(cv.get_baked_length() * i / n))
 	return out
 
+## `line` (radius, height; top to bottom) spun about y in 14 smooth sides.
+static func _turned(line: Array[Vector2]) -> Mesh:
+	const S := 14; var st := J535._tool(); st.set_smooth_group(0)
+	for i in line.size() - 1:
+		for s in S:
+			for c in [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]:
+				var p := line[i + c[0]]; var a: float = TAU * ((s + c[1]) % S) / S; st.set_uv(Vector2(float(s) / S, p.y)); st.add_vertex(Vector3(cos(a) * p.x, p.y, sin(a) * p.x))
+	st.generate_normals(); st.index(); return st.commit()
+
 ## One oval link lying in the xz plane, 0.22 long: the next one hangs 0.17 further on.
 static func _link() -> Mesh:
-	var line: Array[Vector3] = []; const N := 24
+	var line: Array[Vector3] = []; const N := 16
 	for i in N:
 		var a := TAU * i / N; line.append(Vector3(cos(a) * 0.045, 0, sin(a) * 0.045 + signf(sin(a)) * 0.04 * minf(1.0, absf(sin(a)) * 4.0)))
-	var st := J535._tool(); st.set_smooth_group(0); const S := 8
+	var st := J535._tool(); st.set_smooth_group(0); const S := 6
 	for i in N:
 		for s in S:
 			for v in [[0, 0], [1, 1], [0, 1], [0, 0], [1, 0], [1, 1]]:
