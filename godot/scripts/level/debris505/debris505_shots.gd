@@ -1,7 +1,7 @@
 extends SceneTree
 ## debris505 stills (dev only), on a bare floor under the game's own sky, sun and grade:
 ##   xvfb-run -a godot --path godot --rendering-method forward_plus --fixed-fps 60 -s res://scripts/level/debris505/debris505_shots.gd -- --shots=<prefix> [--no-debris505]
-## Writes <prefix>.png: the night shift's toolbox, the Plated Roller's brow and cheek, the hanging panel, the hook block, chunks.
+## Writes <prefix>.png: the night shift's toolbox, the Plated Roller's brow and cheek, the hanging panel, the hook block.
 class Dummy extends CharacterBody3D:
 	var since_dash := 9.0
 	var hull := 5
@@ -23,7 +23,7 @@ func _run() -> void:
 	var pre := "/tmp/d505"
 	for a in OS.get_cmdline_user_args(): if a.begins_with("--shots="): pre = a.get_slice("=", 1)
 	root.size = Vector2i(W, H)
-	out = Image.create(W * 5, H, false, Image.FORMAT_RGB8)
+	out = Image.create(W * 4, H, false, Image.FORMAT_RGB8)
 	var w := Node3D.new(); root.add_child(w); current_scene = w
 	var mn: Node = load("res://scripts/main.gd").new()
 	mn._build_environment()
@@ -50,11 +50,6 @@ func _run() -> void:
 	b = _bot("enemy_roller", false); await _hold(b); b._cable_attach()
 	await _shot(b.cable.global_position + Vector3(0, 0.35, 0), Vector3(0.6, 0.15, 0.8), 1.2)
 	b.free()
-	var fx: Node = root.get_node("FX")
-	for i in 3:
-		var c := MeshInstance3D.new(); c.mesh = fx._chunk_mesh; c.material_override = fx.load_chunk_mat(); w.add_child(c)
-		c.position = Vector3(i * 0.32 - 0.32, 0.25, 0); c.rotation = Vector3(0.4 + i, i * 1.7, 0.3 * i)
-	await _shot(Vector3(0, 0.25, 0), Vector3(0.2, 0.5, 1), 1.2)
 	out.save_png(pre + ".png"); print("[debris505] saved ", pre, ".png")
 	quit()
 

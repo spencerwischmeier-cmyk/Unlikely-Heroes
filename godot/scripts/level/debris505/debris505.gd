@@ -1,10 +1,10 @@
 extends RefCounted
-## debris505 (`--no-debris505` leaves it out; PC only): the small hard parts fights are made of were bare engine boxes:
-## the kit bolted to the bots (the night shift's toolbox, the Plated Roller's brow and cheeks, antennas' brackets), the
-## panel that hangs off a battered bot, the hook block they are lowered on and the chunks an explosion throws. Up close
-## their edges were razor sharp and never caught the light. Same sizes, places, materials, counts and motion; the boxes
-## get a small rounded edge, the hanging panel is a bent sheet with rivets, the hook block has cheek plates and bolts, and a
-## chunk is a bent offcut. Meshes are built once and shared. Nothing here can be hit or stood on.
+## debris505 (`--no-debris505` leaves it out; PC only): the small hard parts of the bots were bare engine boxes: the kit
+## bolted to them (the night shift's toolbox, the Plated Roller's brow and cheeks, antenna brackets), the panel that
+## hangs off a battered bot and the hook block they are lowered on. Up close their edges were razor sharp and never
+## caught the light. The boxes get a small rounded edge, the hanging panel is a bent sheet with bolts, the hook block has
+## cheek plates and bolts. Same sizes, places, materials, counts and motion. Meshes are built once and shared; nothing
+## here can be hit or stood on.
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-debris505") and preload("res://scripts/device.gd").tier() == "pc"
 
 static var _kept := {}      # size or name -> mesh
@@ -84,14 +84,6 @@ static func panel(sz: Vector3) -> Mesh:
 	_add_box(st, Vector3(sz.x * 0.05, sz.y * 0.84, t * 2.0), Transform3D(Basis.IDENTITY, Vector3(-sz.x * 0.02, 0, 0)), -1.0, 0.09)       # stiffening rib
 	for y in [-0.34, 0.0, 0.34]: _add_bolt(st, Vector3(-sz.x * 0.41, sz.y * y, t * 0.5), 0.013, 0.008)
 	return _done("panel", st)
-
-## An explosion chunk (0.18 x 0.12 x 0.22): a bent offcut of plate with a lip instead of a brick.
-static func chunk(sz: Vector3) -> Mesh:
-	if _kept.has("chunk"): return _kept["chunk"]
-	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_add_box(st, Vector3(sz.x, sz.y * 0.3, sz.z * 0.72), Transform3D(Basis(Vector3.RIGHT, 0.22), Vector3(0, -sz.y * 0.22, -sz.z * 0.12)))
-	_add_box(st, Vector3(sz.x * 0.86, sz.y * 0.3, sz.z * 0.5), Transform3D(Basis(Vector3.RIGHT, -0.95), Vector3(sz.x * 0.05, sz.y * 0.08, sz.z * 0.3)))
-	return _done("chunk", st)
 
 ## The hook block bots are lowered on (0.36 x 0.3 x 0.2): a body between two cheek plates, with an axle bolt.
 static func block(sz: Vector3) -> Mesh:

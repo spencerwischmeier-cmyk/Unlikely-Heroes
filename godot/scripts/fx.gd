@@ -34,7 +34,7 @@ func _ready() -> void:
 	_fire_mesh = f
 	_smoke_mesh = f
 	var c := BoxMesh.new(); c.size = Vector3(0.18, 0.12, 0.22)
-	_chunk_mesh = preload("res://scripts/level/debris505/debris505.gd").chunk(c.size) if preload("res://scripts/level/debris505/debris505.gd").ON else c     # debris505: a bent offcut, not a brick
+	_chunk_mesh = c
 
 ## Particle materials are shared per look (colour, strength, blend, alpha): a fresh material per burst
 ## costs a material setup each time and hitches on busy frames.
