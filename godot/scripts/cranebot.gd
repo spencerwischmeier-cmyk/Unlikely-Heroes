@@ -254,6 +254,7 @@ func _ready() -> void:
 	mag_mat = StandardMaterial3D.new(); mag_mat.albedo_color = Color.BLACK; mag_mat.emission_enabled = true; mag_mat.emission = Color(1, 0.25, 0.19); mag_mat.emission_energy_multiplier = 3
 	var tr := TorusMesh.new(); tr.inner_radius = 0.92; tr.outer_radius = 1.08
 	var tri := MeshInstance3D.new(); tri.mesh = tr; tri.material_override = mag_mat; tri.position.y = -0.27; magnet.add_child(tri)
+	preload("res://scripts/level/boss543/boss543.gd").hoop(tri)
 	var cm2 := CylinderMesh.new(); cm2.top_radius = 0.035; cm2.bottom_radius = 0.035; cm2.height = 1.0
 	cable.mesh = cm2; cable.material_override = dark; cable.top_level = true; add_child(cable)
 	var rm := TorusMesh.new(); rm.inner_radius = 1.9; rm.outer_radius = 2.3; rm.rings = 48
@@ -296,8 +297,10 @@ func _skin() -> void:
 	preload("res://scripts/level/eye509/eye509.gd").visor(eye_mat)     # eye509: rows of lamps, not one blown-out bar
 	for sx in [-1.0, 1.0]:
 		var e := _box(turn, Vector3(0.62, 0.2, 0.08), eye_mat, Vector3(0.31 * sx, 1.93, 1.4), Vector3(0, 0, 0.2 * sx))
+		preload("res://scripts/level/boss543/boss543.gd").frame(e)
 		e.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var port := _box(turn, Vector3(1.0, 0.22, 0.06), cab_glow, Vector3(0, 1.28, 1.44))
+	preload("res://scripts/level/boss543/boss543.gd").frame(port, 6)
 	port.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# roof warning lamps: they flash on every attack wind-up and never stop in phase 2
 	lamp_mat = StandardMaterial3D.new(); lamp_mat.albedo_color = Color(1, 0.2, 0.1); lamp_mat.emission_enabled = true
@@ -306,6 +309,7 @@ func _skin() -> void:
 		var lm := SphereMesh.new(); lm.radius = 0.1; lm.height = 0.2
 		var l := MeshInstance3D.new(); l.mesh = lm; l.material_override = lamp_mat; l.position = Vector3(0.66 * sx, 2.66, 0.81)
 		l.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; turn.add_child(l)
+		preload("res://scripts/level/boss543/boss543.gd").lamp(l)
 	for sx in [-1.0, 1.0]:
 		var st := Node3D.new(); st.position = Vector3(0.41 * sx, 3.15, -1.1); turn.add_child(st); stacks.append(st)
 
