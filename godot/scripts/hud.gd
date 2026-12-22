@@ -137,6 +137,7 @@ var banner_title := ""
 var banner_sub := ""
 const P496 := preload("res://scripts/level/pad496/pad496.gd")
 const P495 := preload("res://scripts/level/pad495/pad495.gd")
+const P498 := preload("res://scripts/level/pad498/pad498.gd")
 var banner_col := GOLD
 var banner_t := 0.0
 var sub_who := ""
@@ -363,14 +364,15 @@ func toast(title: String, sub := "", color := GOLD, seconds := 3.6, icon := "") 
 
 ## the card itself (hud93 calls this when its queue lets a card through)
 func toast_now(title: String, sub := "", color := GOLD, seconds := 3.6, icon := "") -> Control:
+	title = P498.now(title); sub = P498.now(sub)   # pad498: a card that waited names the buttons in hand now
+	var raw := [title, sub]
 	if icon == "": icon = _guess_icon(title)
 	var tp: Array = T264.toast_parts(head, title, sub, 342.0); title = tp[0]; sub = tp[1]   # text264: long titles fit the card
 	var card := Control.new()
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var w := 422.0
-	var sub_h := 0.0
-	if sub != "": sub_h = P496.height(body, sub, 17, w - 96)
-	card.custom_minimum_size = Vector2(w, maxf(62.0, 44.0 + sub_h + 10.0))
+	card.custom_minimum_size = Vector2(w, toast_h(sub))
+	card.set_meta("raw", raw)
 	card.set_meta("d", {title = title, sub = sub, color = color, icon = icon, born = t})
 	card.draw.connect(_draw_toast.bind(card))
 	toast_box.add_child(card)
@@ -384,12 +386,17 @@ func toast_now(title: String, sub := "", color := GOLD, seconds := 3.6, icon := 
 	tw.tween_callback(card.queue_free)
 	return card
 
+## a card's height for the line under its title
+func toast_h(sub: String) -> float:
+	return maxf(62.0, 54.0 + (P496.height(body, sub, 17, 422.0 - 96) if sub != "" else 0.0))
+
 ## A one-line toast (ammo pickups, progress ticks).
 func toast_small(text: String, color := Color(1, 1, 1)) -> void:
 	toast(text, "", color, 1.4)
 
 func show_banner(title: String, sub := "", color := GOLD) -> void:
 	if h93 != null and not h93.banner_ok(title, sub): return
+	P498.banner = sub
 	if P495.ON: sub = _touch_words(sub)   # pad495: the buttons in hand, like the objective
 	banner_title = title; banner_sub = sub; banner_col = color; banner_t = 3.2
 

@@ -30,7 +30,7 @@ static func device() -> String:
 	return "kb"
 
 static func pick(v: Dictionary, dev := "") -> String:
-	if dev == "": dev = device()
+	if dev == "": return preload("res://scripts/level/pad498/pad498.gd").keep(pick(v, device()), v)   # pad498: the line can be worded again
 	var s: String = v.get(dev, v.get("kb", ""))
 	if dev == "kb": return preload("res://scripts/level/truth302/truth302.gd").kb(s)   # truth302: the keys as the player bound them
 	return preload("res://scripts/pad.gd").fill(s) if dev == "pad" else s   # pad48: "{jump}" -> the button it is on now

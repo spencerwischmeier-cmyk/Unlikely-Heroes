@@ -252,12 +252,16 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	process_priority = 100
 
-func _process(_d: float) -> void:
-	var dt := minf(get_process_delta_time() / maxf(Engine.time_scale, 0.01), 0.05)
+## which button pictures to draw (each frame, and by pad498 in the frame of a swap)
+static func refresh() -> void:
 	var was := [live, keys]
 	keys = P497.ON and not Pad.using
 	live = keys or (Pad.using and Pad.ps())
 	if P497.changed() or was != [live, keys]: _paras.clear()
+
+func _process(_d: float) -> void:
+	var dt := minf(get_process_delta_time() / maxf(Engine.time_scale, 0.01), 0.05)
+	refresh()
 	if M == null or not is_instance_valid(M): M = get_tree().root.find_child("Menus", true, false)
 	if G == null or not is_instance_valid(G): G = get_tree().root.find_child("Gizmart", true, false)
 	var c = Game.combat

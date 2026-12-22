@@ -43,5 +43,5 @@ static func air(p: Node) -> void:
 ## Rail Hop wording: "Hold A or D sideways" read badly. Keyboard: steer with A or D; pad and touch: the stick.
 static func rail_hop(p: Node, old: String) -> String:
 	if off: return old
-	var steer := "Steer left or right (A / D)" if HintDev.device() == "kb" else "Push the stick left or right"
+	var steer := (preload("res://scripts/level/pad498/pad498.gd").steer() if preload("res://scripts/level/pad498/pad498.gd").ON else "Steer left or right (A / D)") if HintDev.device() == "kb" else "Push the stick left or right"
 	return "%s, then press %s on a rail to hop onto the next one." % [steer, p._btn("jump")]

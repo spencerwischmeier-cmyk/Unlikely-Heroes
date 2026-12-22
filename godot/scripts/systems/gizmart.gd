@@ -28,6 +28,7 @@ const MAX_ROWS := 4
 const GizmartActor := preload("res://scripts/chars/gizmart_actor.gd")
 const Device := preload("res://scripts/device.gd")
 const HintDev := preload("res://scripts/level/hint_devices.gd")
+const P498 := preload("res://scripts/level/pad498/pad498.gd")
 const T27 := preload("res://scripts/systems/teach27.gd")   # weapon jobs in the shop line (`--no-teach27`)
 ## Tune-Up Bench (2026-12-09): weapon mods under their own header after the stock, opened by weapon level and paid in
 ## Chrome Nibs (systems/tuneup.gd). A fitted mod's row switches it off and on. `--no-tuneup` hides them.
@@ -230,7 +231,7 @@ func _buy(id: String) -> void:
 	if Tune.MODS.has(id): _buy_mod(id, it); return
 	if Game.has(id):
 		if ux:
-			info_text = _status(id)
+			info_text = P498.keep(_status(id), _status.bind(id))
 			Snd.play("ui_move", -6)
 			_refresh()
 		return
@@ -410,7 +411,7 @@ func _fill(stock: Array) -> void:
 		b.gui_input.connect(_row_input)
 		b.pressed.connect(_row_pressed.bind(id))
 		b.mouse_entered.connect(func(): if not Device.touch() and not b.has_focus(): b.grab_focus(); Snd.play("ui_move", -10))
-		b.focus_entered.connect(func(): info_text = _status(id))
+		b.focus_entered.connect(func(): info_text = P498.keep(_status(id), _status.bind(id)))
 		list.add_child(b)
 		rows.append({ id = id, button = b })
 	bench_header = null
@@ -424,7 +425,7 @@ func _fill(stock: Array) -> void:
 		b.gui_input.connect(_row_input)
 		b.pressed.connect(_row_pressed.bind("bench"))
 		b.mouse_entered.connect(func(): if not Device.touch() and not b.has_focus(): b.grab_focus(); Snd.play("ui_move", -10))
-		b.focus_entered.connect(func(): info_text = _status("bench"))
+		b.focus_entered.connect(func(): info_text = P498.keep(_status("bench"), _status.bind("bench")))
 		list.add_child(b)
 		rows.append({ id = "bench", button = b })
 	if U495.on() and rows.size() <= MAX_ROWS:   # ui495: no scroll bar, so the rows take its room
@@ -816,7 +817,7 @@ func _bench_closed() -> void:
 	panel.visible = true
 	_refresh()
 	for r in rows: if r.id == "bench": r.button.grab_focus()
-	info_text = _status("bench")
+	info_text = P498.keep(_status("bench"), _status.bind("bench"))
 
 ## The shop's row for the bench: a nib medallion, what it is, how many nibs you hold, and an OPEN tag.
 func _draw_bench_row(b: Button) -> void:

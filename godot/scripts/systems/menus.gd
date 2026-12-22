@@ -1510,6 +1510,7 @@ func _touch() -> bool:
 func _track_device(e: InputEvent) -> void:
 	var d := ui_dev
 	if e is InputEventScreenTouch or e is InputEventScreenDrag: d = 2
+	elif preload("res://scripts/level/pad498/pad498.gd").ON and ui_dev != 2: preload("res://scripts/level/pad498/pad498.gd").feed(e); return   # pad498: one answer to what is in hand
 	elif e is InputEventJoypadButton or (e is InputEventJoypadMotion and absf((e as InputEventJoypadMotion).axis_value) > 0.5): d = 1
 	elif e is InputEventKey or (e is InputEventMouseButton and e.device != InputEvent.DEVICE_ID_EMULATION): d = 0
 	if d != ui_dev:
@@ -1517,7 +1518,7 @@ func _track_device(e: InputEvent) -> void:
 		_refresh_hints()
 
 func _hint(kb: String, pad: String, touch: String) -> String:
-	return ([kb, Pad.fill(pad), touch][ui_dev]) if ux else kb
+	return preload("res://scripts/level/pad498/pad498.gd").keep(([kb, Pad.fill(pad), touch][ui_dev]) if ux else kb, _hint.bind(kb, pad, touch))   # pad498: a line on screen is worded again
 
 func _refresh_hints() -> void:
 	if title_hint: title_hint.text = _hint("Arrows / W S to choose    Enter to select", "D-pad / stick to choose    {ui_accept} to select    {ui_cancel} to go back", "Tap a button to pick it")
