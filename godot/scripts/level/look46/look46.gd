@@ -22,7 +22,6 @@ const Device := preload("res://scripts/device.gd")
 const React := preload("res://scripts/level/areas/x_react44.gd")
 const Market547 := preload("res://scripts/level/trim530/market547.gd")
 const Fix161 := preload("res://scripts/level/look46/fix161.gd")
-const Shots := preload("res://scripts/level/terrace/market_shots.gd")
 
 ## [name, player position, look-at point, camera pitch]; a 5th element = a free camera at that position
 const SPOTS := [

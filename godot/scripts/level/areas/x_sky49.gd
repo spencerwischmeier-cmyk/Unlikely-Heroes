@@ -5,7 +5,7 @@ extends RefCounted
 ##   --sky49-shots=<p>   visit viewpoints, save <p>_<spot>.png then quit   (--sky49-only=a,b)
 
 const World := preload("res://scripts/level/sky/world_beyond.gd")
-const Shots := preload("res://scripts/level/terrace/market_shots.gd")
+const Shots := "res://scripts/level/terrace/market_shots.gd"   # mem616: a dev script, loaded only when its flag is given
 const SPOTS := [
 	["plaza", Vector3(-22, 0.1, 14), Vector3(60, 25, -60), 0.08],
 	["plaza_w", Vector3(-22, 0.1, 14), Vector3(-120, 10, -10), 0.12],
@@ -26,7 +26,7 @@ static func build(L) -> void:
 		w.build(str(L.get("skyline_id")) if L.get("skyline_id") != null else "skyharbor")
 	for a in args:
 		if a.begins_with("--sky49-shots="):
-			var s: Node = Shots.new(); s.prefix = a.substr(14); s.name = "Sky49Shots"
+			var s: Node = load(Shots).new(); s.prefix = a.substr(14); s.name = "Sky49Shots"
 			s.spots = SPOTS; s.tag = "sky49-shots"
 			for b in args: if b.begins_with("--sky49-only="): s.only = Array(b.substr(13).split(","))
 			L.add_child(s)

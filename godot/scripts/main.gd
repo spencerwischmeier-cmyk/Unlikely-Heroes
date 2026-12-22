@@ -156,8 +156,9 @@ func _grade() -> GradientTexture1D:
 	var t := GradientTexture1D.new(); t.gradient = g; t.width = 256
 	return t
 
+static var S304L = preload("res://scripts/level/load614/load614.gd").dev("res://scripts/level/spawn304/spawn304_log.gd")   # mem616: not in a plain launch
 func spawn_bot(kind: String, pos: Vector3, zone := Rect2()) -> Node3D:
-	if preload("res://scripts/level/spawn304/spawn304_log.gd").LOG: return preload("res://scripts/level/spawn304/spawn304_log.gd").timed(self, kind, pos, zone)   # spawn304 logger (test-only)
+	if S304L and S304L.LOG: return S304L.timed(self, kind, pos, zone)   # spawn304 logger (test-only)
 	return _spawn_bot(kind, pos, zone)
 
 func _spawn_bot(kind: String, pos: Vector3, zone := Rect2()) -> Node3D:

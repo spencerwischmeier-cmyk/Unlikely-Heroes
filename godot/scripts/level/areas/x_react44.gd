@@ -5,7 +5,7 @@ extends RefCounted
 ## `--react-test` runs the headless check, `--react-log` prints counts.
 
 const React := preload("res://scripts/level/react/react44.gd")
-const ReactShots := preload("res://scripts/level/react/react44_shots.gd")
+const ReactShots := "res://scripts/level/react/react44_shots.gd"   # mem616: a dev script, loaded only when its flag is given
 
 static func build(L) -> void:
 	if not React.on(): return
@@ -17,7 +17,7 @@ static func build(L) -> void:
 		L.add_child(t)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--react-shots="):
-			var sh: Node = ReactShots.new(); sh.name = "ReactShots"; sh.R = R; sh.prefix = a.substr(14)
+			var sh: Node = load(ReactShots).new(); sh.name = "ReactShots"; sh.R = R; sh.prefix = a.substr(14)
 			L.add_child(sh)
 
 ## [centre (final coords, y = floor), radius, [[kind, sub, count], ...]]
