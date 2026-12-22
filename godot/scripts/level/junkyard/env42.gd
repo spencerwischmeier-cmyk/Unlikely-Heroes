@@ -19,6 +19,7 @@ const Edges := preload("res://scripts/level/areas/x_geo_edges28.gd")
 const Chaos := preload("res://scripts/level/layout/chaos.gd")
 const Device := preload("res://scripts/device.gd")
 const M := preload("res://scripts/mats.gd")
+const C561 := preload("res://scripts/level/crow561/crow561.gd")
 
 static func on() -> bool:
 	return not OS.get_cmdline_user_args().has("--no-env42")
@@ -73,8 +74,9 @@ static func _dirt(L, rng: RandomNumberGenerator, lite: bool) -> void:
 	var spots := [Vector3(-9, 0, 83), Vector3(9.5, 0, 80), Vector3(-2, 0, 74), Vector3(12, 0, 94), Vector3(-12.5, 0, 90),
 		Vector3(0, 0, 103), Vector3(-9, 0, 106), Vector3(10, 0, 108), Vector3(6, 0, 88), Vector3(-6, 0, 78), Vector3(14, 0, 72), Vector3(-14.5, 0, 100)]
 	if lite: spots = spots.slice(0, 6)
+	var dirt: Mesh = C561.mark_mesh(_dirt_mesh, Vector2.ONE); var dmat: Material = C561.mark_mat(_dirt_mat, false)   # crow561
 	for p: Vector3 in spots:
-		var mi := MeshInstance3D.new(); mi.mesh = _dirt_mesh; mi.material_override = _dirt_mat
+		var mi := MeshInstance3D.new(); mi.mesh = dirt; mi.material_override = dmat
 		mi.position = p + Vector3(0, 0.018, 0); mi.scale = Vector3(rng.randf_range(4.0, 7.5), 1, rng.randf_range(3.0, 5.5)); mi.rotation.y = rng.randf() * TAU
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; L.add_child(mi)
 
@@ -86,11 +88,12 @@ static func _chevrons(L, rng: RandomNumberGenerator) -> void:
 	if _paint_mat == null:
 		_paint_mat = M.std(Color(0.82, 0.6, 0.12), 0.0, 1.0)
 		_paint_mesh = BoxMesh.new(); _paint_mesh.size = Vector3(2.0, 0.03, 0.42)
+	var paint: Mesh = C561.mark_mesh(_paint_mesh, Vector2(2.0, 0.42)); var pmat: Material = C561.mark_mat(_paint_mat, true)   # crow561
 	var root := Node3D.new(); root.name = "Env42Chevrons"; L.add_child(root)
 	var z := 80.0
 	while z > 71.0:
 		for s in [-1.0, 1.0]:
-			var mi := MeshInstance3D.new(); mi.mesh = _paint_mesh; mi.material_override = _paint_mat
+			var mi := MeshInstance3D.new(); mi.mesh = paint; mi.material_override = pmat
 			mi.position = Vector3(s * 0.8, 0.02, z + 0.35); mi.rotation.y = s * 0.62 + rng.randf_range(-0.03, 0.03)
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; root.add_child(mi)
 		z -= 3.0
@@ -178,7 +181,7 @@ static func _make_crow(L, scale_: float) -> Dictionary:
 	var a := MeshInstance3D.new(); a.mesh = _cm.wing; a.material_override = _cm.dark; a.position.x = 0.17; wl.add_child(a)
 	var c := MeshInstance3D.new(); c.mesh = _cm.wing; c.material_override = _cm.dark; c.position.x = -0.17; wr.add_child(c)
 	for mi in [b, h, k, a, c]: (mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return { node = n, wl = wl, wr = wr }
+	return { node = n, wl = wl, wr = wr, fold = C561.crow(b, h, k, [a, c]) }   # crow561
 
 static func _crows(L, e) -> void:
 	# perches: gate arch beam, the porch beam, the Scrap Heap's first tower, the hull trestle, the tank
@@ -189,6 +192,7 @@ static func _crows(L, e) -> void:
 		var c := _make_crow(L, 1.0)
 		c.perch = s[0]; c.yaw = s[1]; c.state = 0; c.t = 0.0; c.vel = Vector3.ZERO; c.ph = i * 1.37
 		c.node.position = c.perch; c.node.rotation.y = c.yaw
+		C561.sit(c, true)
 		e.crows.append(c); i += 1
 	# two far crows circling over the yard
 	for j in 2:
