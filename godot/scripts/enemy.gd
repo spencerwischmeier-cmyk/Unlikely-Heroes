@@ -419,6 +419,7 @@ func _cable_attach() -> void:
 	var top := center().y - global_position.y + 0.75
 	cable = Node3D.new(); cable.name = "DropCable"; cable.top_level = true
 	add_child(cable); cable.global_position = global_position + Vector3(0, top, 0)
+	if preload("res://scripts/level/drop536/drop536.gd").ON: preload("res://scripts/level/drop536/drop536.gd").cable(cable); return     # drop536
 	var steel := StandardMaterial3D.new(); steel.albedo_color = Color(0.22, 0.23, 0.25); steel.metallic = 0.8; steel.roughness = 0.4
 	var yellow := StandardMaterial3D.new(); yellow.albedo_color = Color(0.85, 0.6, 0.13); yellow.metallic = 0.3; yellow.roughness = 0.5
 	var black := StandardMaterial3D.new(); black.albedo_color = Color(0.08, 0.08, 0.09); black.roughness = 0.6
