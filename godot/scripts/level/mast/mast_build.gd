@@ -258,6 +258,7 @@ void fragment() {
 }
 """
 	sh.code = preload("res://scripts/level/true583/true583.gd").cloth(sh.code)      # the colours as written, on PC too
+	sh = preload("res://scripts/level/o618/once618.gd").of(sh.code, true)      # o618: one object, the shared wind from the start
 	var m := ShaderMaterial.new(); m.shader = sh
 	fx.flag_mats.append(m)
 	return m
@@ -845,6 +846,7 @@ void fragment() {
 }
 """
 	sh.code = preload("res://scripts/level/beam562/beam562.gd").beam_code(sh.code)   # beam562
+	sh = preload("res://scripts/level/o618/once618.gd").of(sh.code)      # o618: one object a text
 	for spec in [[0.5, 2.6, 0.55], [0.18, 0.9, 1.6]]:
 		var m := ShaderMaterial.new(); m.shader = sh; m.set_shader_parameter("core", spec[2])
 		fx.beam_mats.append(m)

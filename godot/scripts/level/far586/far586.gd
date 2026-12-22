@@ -82,7 +82,7 @@ static func on() -> bool:
 
 static func _mat(tower: bool) -> ShaderMaterial:
 	if not _mats.has(tower):
-		var sh := Shader.new(); sh.code = CODE
+		var sh: Shader = preload("res://scripts/level/o618/once618.gd").of(CODE)   # o618: one object a text
 		var m := ShaderMaterial.new(); m.shader = sh; m.set_shader_parameter("tower", tower)
 		_mats[tower] = m
 	return _mats[tower]
