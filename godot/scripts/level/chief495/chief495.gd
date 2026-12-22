@@ -1,5 +1,8 @@
 extends Node
-## chief495: the Crew Chief at the Relay Pylon plays and reads like a mid-boss with two halves (`--no-chief495`; PC only).
+## chief495: the Crew Chief at the Relay Pylon plays and reads like a mid-boss with two halves (`--no-chief495`).
+## chief496 (`--no-chief496` = PC only, as before): phones get it too. There the lane was drawn across the charge instead of
+## along it (the Basis.scaled world-axis bug scaled453 fixed on PC only), a charge that caught Vesk still dazed the Chief,
+## and a rev off screen had no "!" arrow. Same fight on both; phones get half the steam.
 ## A child of the Chief (enemy_chief.gd makes it, a handful of one-line hooks there). His health, damage, speeds, wind-up
 ## times and wave are unchanged. Measured first with chief423's logger (8 bot runs, manager/chief495/report.md): the second
 ## half used the same moves as the first, most charges ended in a railing and a free double-damage daze, and the order (his
@@ -21,7 +24,6 @@ extends Node
 
 const Device := preload("res://scripts/device.gd")
 const Look := preload("res://scripts/level/hazards/look.gd")
-const Scaled := preload("res://scripts/level/scaled453/scaled453.gd")
 const CHARGE_V := 11.6         # enemy_chief: SPEED * 2.9
 const BODY := 0.9              # how far his front reaches past his centre
 const LANE_W := 2.3            # hurts within 1.5 m of his line, less Vesk's own half-width
@@ -34,6 +36,7 @@ const RING_ON := "glow:#a8f6ff:5"
 const RING_IDLE := "glow:#2aa6c8:1.4"
 
 static var ON := not OS.get_cmdline_user_args().has("--no-chief495")
+static var PHONE_ON := not OS.get_cmdline_user_args().has("--no-chief496")
 static var LOG := OS.get_cmdline_user_args().has("--chief495-log")
 
 var chief: Node3D
@@ -55,7 +58,7 @@ var told_overtime := false
 var stats := {"pairs_charge": 0, "pairs_fan": 0, "hornet_orders": 0, "bowled": 0}
 
 static func attach(c: Node3D) -> Node:
-	if not ON or Device.phone(): return null
+	if not ON or (Device.phone() and not PHONE_ON): return null
 	var n: Node = (load("res://scripts/level/chief495/chief495.gd") as Script).new()
 	n.name = "Chief495"; n.set("chief", c)
 	c.add_child(n)
@@ -135,7 +138,7 @@ func lane_set() -> void:
 			run_len = minf(run_len, stop); wall = false
 	var n := run_len + BODY
 	var at: Vector3 = chief.global_position
-	chief.lane.global_transform = Transform3D(Scaled.local(Basis.looking_at(dir, Vector3.UP), Vector3(1, 1, n)), Vector3(at.x, at.y + 0.05, at.z) + dir * n * 0.5)
+	chief.lane.global_transform = Transform3D(Basis.looking_at(dir, Vector3.UP).scaled_local(Vector3(1, 1, n)), Vector3(at.x, at.y + 0.05, at.z) + dir * n * 0.5)
 	bar.global_transform = Transform3D(Basis.looking_at(dir, Vector3.UP), Vector3(at.x, at.y + 0.075, at.z) + dir * (n - 0.14))
 	bar_mat.albedo_color = Color(1.0, 0.72, 0.15, 0.85) if wall else Color(1.0, 0.25, 0.15, 0.6)
 	bar.visible = true
@@ -227,7 +230,7 @@ func _physics_process(dt: float) -> void:
 			Snd.at("chars_grudd_steam", chief.center(), -11, 0.05, 0.5)
 		steam_t -= dt
 		if steam_t <= 0.0:
-			steam_t = 0.55
+			steam_t = 1.1 if Device.phone() else 0.55
 			FX.puff(chief.center() + Vector3(0, 1.0, 0), Color(0.95, 0.93, 0.9))
 	look_t -= dt
 	if look_t <= 0.0: look_t = 0.15; _junctions()

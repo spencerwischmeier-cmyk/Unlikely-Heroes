@@ -58,6 +58,8 @@ static func kit(name_: String) -> Dictionary:
 		preload("res://scripts/level/front502/front503.gd").kit(path, am, order.map(func(m): return m.resource_name))   # rooms behind the windows (PC)
 		out.mesh = am
 		scn.free()
+	out.mesh = preload("res://scripts/level/cart578/cart578.gd").dress(path, out.mesh)   # cart578: shapes that hold up close (PC)
+	out.mesh = preload("res://scripts/level/rugs585/rugs585.gd").dress(path, out.mesh)   # rugs585: rugs, tarp, lamps, barrels, handcart (PC)
 	_kits[name_] = out
 	return out
 

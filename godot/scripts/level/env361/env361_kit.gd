@@ -10,6 +10,8 @@ const Y := preload("res://scripts/level/yard/yard_kit.gd")
 const R496 := preload("res://scripts/level/react496/react496_rec.gd")   # react496: which batch instances make up a pipe, a vent, a shutter
 const K565 := preload("res://scripts/level/kit565/kit565.gd")
 const W564 := preload("res://scripts/level/wall564/wall564.gd")
+const C509 := preload("res://scripts/level/cloth509/cloth509.gd")   # cloth509: garments on the washing lines (PC)
+const Leaf := preload("res://scripts/level/leaf502/leaf502.gd")   # leaf502: real leaves in place of the green balls (PC)
 const Img := preload("res://scripts/level/img495/img495.gd")   # img495: shadows for the bigger pieces, finer code-made textures (PC)
 
 ## Colour-sharing batch: plain painted pieces (a flat colour, no texture, no emission) of one mesh and one rough/metal pair share
@@ -253,14 +255,15 @@ static func window(B, W: Wall, a: float, b: float, ww: float, wh: float, lit := 
 			for k in 3:
 				slab(B, W, "shutslat", paint("shutd", Color(0.14, 0.3, 0.3), 0.8), a + sgn * (ww * 0.5 + 0.2), b - wh * 0.3 + k * wh * 0.3, 0.3, 0.04, 0.03, 0.1)
 	if flowers:
+		Leaf.note("box", W.p(a, b - wh * 0.5), W.n)
 		var bm := paint("box", Color(0.45, 0.28, 0.16), 0.85)
 		slab(B, W, "fbox", bm, a, b - wh * 0.5 - 0.22, ww * 0.95, 0.2, 0.28, 0.06)
 		var rr := W.rng
 		for i in 5:
 			var fa := a + (i - 2) * ww * 0.2 + rr.randf_range(-0.05, 0.05)
-			B.add("fleaf", usph(), paint("leaf", Color(0.3, 0.55, 0.24), 0.8), _t(W, fa, b - wh * 0.5 - 0.06, 0.2, 0.26, 0.22, 0.22))
+			B.add("fleaf", Leaf.dome(i) if Leaf.on() else usph(), paint("leaf", Color(0.3, 0.55, 0.24), 0.8), _t(W, fa, b - wh * 0.5 - 0.06, 0.2, 0.26, 0.22, 0.22))
 			var fc: Color = [Color(0.95, 0.4, 0.45), Color(1.0, 0.8, 0.3), Color(0.95, 0.95, 0.9), Color(0.7, 0.45, 0.9)][rr.randi() % 4]
-			B.add("fbloom_%s" % fc.to_html(false), ulow(), paint("bloom_" + fc.to_html(false), fc, 0.6), _t(W, fa + rr.randf_range(-0.04, 0.04), b - wh * 0.5 + 0.03, 0.25, 0.1, 0.1, 0.1))
+			B.add("fbloom_%s" % fc.to_html(false), Leaf.bloom() if Leaf.on() else ulow(), paint("bloom_" + fc.to_html(false), fc, 0.6), _t(W, fa + rr.randf_range(-0.04, 0.04), b - wh * 0.5 + 0.03, 0.25, 0.1, 0.1, 0.1))
 	if awning.a > 0.0:
 		awning_at(B, W, a, b + wh * 0.5 + 0.2, ww + 0.5, 0.75, awning)
 
@@ -313,6 +316,7 @@ static func ladder(B, W: Wall, a: float, b0: float, b1: float) -> void:
 static func laundry(B, W: Wall, a0: float, a1: float, b: float, seed_ := 0) -> void:
 	var rr := RandomNumberGenerator.new(); rr.seed = seed_ + 91
 	cable(B, W, a0, b, a1, b, 0.12, 8, 0.3, 0.02)
+	if C509.LOG: print("[cloth509] wall ", W.p((a0 + a1) * 0.5, b), " normal ", W.n)
 	var cols := [Color(0.95, 0.9, 0.82), Color(0.3, 0.55, 0.75), Color(0.9, 0.4, 0.35), Color(0.95, 0.8, 0.3), Color(0.55, 0.75, 0.55), Color(0.85, 0.55, 0.7)]
 	var x := a0 + 0.35
 	while x < a1 - 0.3:
@@ -320,7 +324,11 @@ static func laundry(B, W: Wall, a0: float, a1: float, b: float, seed_ := 0) -> v
 		var t := (x - a0) / (a1 - a0)
 		var sag := 0.12 * 4.0 * t * (1.0 - t)
 		var c: Color = cols[rr.randi() % cols.size()]
-		B.add("laundry_" + c.to_html(false), K.uquad(), cloth("l_" + c.to_html(false), c), _t(W, x, b - sag - sh * 0.5 - 0.02, 0.3, sw, sh, 1.0))
+		var cm: Material = cloth("l_" + c.to_html(false), c)
+		if C509.on():      # its own batch for each kind of garment
+			var g: Mesh = C509.garment(sw / sh, int(sw * 997.0), true)
+			B.add("laundry_%s_%s" % [c.to_html(false), g.resource_name], g, Leaf.shaded(cm), _t(W, x, b - sag - sh * 0.5 - 0.02, 0.3, sw, sh, 1.0))
+		else: B.add("laundry_" + c.to_html(false), K.uquad(), cm, _t(W, x, b - sag - sh * 0.5 - 0.02, 0.3, sw, sh, 1.0))
 		x += sw + rr.randf_range(0.12, 0.35)
 
 ## ivy: clusters of leaf blobs climbing from b0 to b1 around a
@@ -328,13 +336,14 @@ static func ivy(B, W: Wall, a: float, b0: float, b1: float, spread := 0.5, seed_
 	var rr := RandomNumberGenerator.new(); rr.seed = seed_ + 17
 	var greens := [Color(0.2, 0.46, 0.2), Color(0.28, 0.56, 0.24), Color(0.36, 0.62, 0.28)]
 	var n := int((b1 - b0) * 7.0)
+	Leaf.note("ivy", W.p(a, (b0 + b1) * 0.5), W.n)
 	for i in n:
 		var t := float(i) / maxf(n - 1, 1)
 		var aa := a + rr.randf_range(-spread, spread) * (1.0 - t * 0.4)
 		var bb := lerpf(b0, b1, t) + rr.randf_range(-0.1, 0.1)
 		var g: Color = greens[rr.randi() % 3]
 		var s := rr.randf_range(0.2, 0.38)
-		B.add("ivy_" + g.to_html(false), ulow(), paint("ivy_" + g.to_html(false), g, 0.85), _t(W, aa, bb, 0.08 + s * 0.2, s * 1.2, s * 0.9, s * 0.5))
+		B.add("ivy_" + g.to_html(false), Leaf.pad(i) if Leaf.on() else ulow(), paint("ivy_" + g.to_html(false), g, 0.85), _t(W, aa, bb, 0.08 + s * 0.2, s * 1.2, s * 0.9, s * 0.5))
 
 ## horizontal band of trim along the face (breaks up a blank slab)
 static func band(B, W: Wall, key: String, col: Color, b: float, hgt := 0.28, a0 := 0.0, a1 := -1.0, d := 0.08) -> void:
@@ -376,11 +385,12 @@ static func planter(B, W: Wall, a: float, b: float, w := 1.0, seed_ := 0) -> voi
 		slab(B, W, "pl_brk", br, a + sgn * w * 0.38, b - 0.2, 0.05, 0.3, 0.22, 0.02)
 	slab(B, W, "pl_box", tm, a, b, w, 0.28, 0.32, 0.02)
 	var n := int(w / 0.26) + 1
+	Leaf.note("planter", W.p(a, b), W.n)
 	for i in n:
 		var fa := a + (i - (n - 1) * 0.5) * (w / maxf(n - 1, 1)) * 0.92
-		B.add("pl_leaf", ulow(), paint("leaf", Color(0.3, 0.55, 0.24), 0.8), _t(W, fa, b + 0.22, 0.2, 0.36, 0.32, 0.3))
+		B.add("pl_leaf", Leaf.dome(i) if Leaf.on() else ulow(), paint("leaf", Color(0.3, 0.55, 0.24), 0.8), _t(W, fa, b + 0.22, 0.2, 0.36, 0.32, 0.3))
 		var fc: Color = [Color(0.95, 0.4, 0.45), Color(1.0, 0.8, 0.3), Color(0.95, 0.95, 0.9), Color(0.7, 0.45, 0.9)][rr.randi() % 4]
-		B.add("fbloom_%s" % fc.to_html(false), ulow(), paint("bloom_" + fc.to_html(false), fc, 0.6), _t(W, fa + rr.randf_range(-0.05, 0.05), b + 0.36, 0.26, 0.16, 0.16, 0.16))
+		B.add("fbloom_%s" % fc.to_html(false), Leaf.bloom() if Leaf.on() else ulow(), paint("bloom_" + fc.to_html(false), fc, 0.6), _t(W, fa + rr.randf_range(-0.05, 0.05), b + 0.36, 0.26, 0.16, 0.16, 0.16))
 
 ## a ladder-type cable tray along the face with a few cables laid in it and a bracket every 1.5 m
 static func cable_tray(B, W: Wall, b: float, a0: float, a1: float) -> void:
@@ -471,11 +481,12 @@ static func vine_drip(B, W: Wall, a: float, b0: float, b1: float, seed_ := 0) ->
 	var st := paint("vine_stem", Color(0.2, 0.34, 0.16), 0.9)
 	slab(B, W, "vine_stem", st, a, (b0 + b1) * 0.5, 0.035, b1 - b0, 0.035, 0.05)
 	var greens := [Color(0.2, 0.46, 0.2), Color(0.28, 0.56, 0.24), Color(0.36, 0.62, 0.28)]
+	Leaf.note("vine", W.p(a, (b0 + b1) * 0.5), W.n)
 	var y := b1 - 0.08
 	var side := 1.0
 	while y > b0:
 		var g: Color = greens[rr.randi() % 3]
 		var sz := rr.randf_range(0.13, 0.2)
-		B.add("vine_leaf_" + g.to_html(false), ulow(), paint("ivy_" + g.to_html(false), g, 0.85), _t(W, a + side * 0.08, y, 0.09, sz * 1.3, sz, 0.05))
+		B.add("vine_leaf_" + g.to_html(false), Leaf.leaf(0 if side < 0.0 else 1) if Leaf.on() else ulow(), paint("ivy_" + g.to_html(false), g, 0.85), _t(W, a + side * 0.08, y, 0.09, sz * 1.3, sz, 0.05))
 		side = -side
 		y -= rr.randf_range(0.15, 0.24)
