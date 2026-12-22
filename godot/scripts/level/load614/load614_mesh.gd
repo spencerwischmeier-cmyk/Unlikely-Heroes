@@ -37,21 +37,32 @@ static func _switches() -> String:
 	var D := preload("res://scripts/device.gd")
 	return "%s|%s|%s|%s" % [" ".join(PackedStringArray(a)), Engine.get_version_info().string, D.tier(), D.lite()]
 
-## every script's and model's size and date; in a pack (they have no dates there) the pack's own
+## every script's and model's size and date; in a pack, where files have no dates, their contents (~0.3 s on the worker)
 static func _make_stamp() -> String:
-	var args := OS.get_cmdline_args()
-	var k := args.find("--main-pack")
-	if k >= 0 and k + 1 < args.size(): return "%s %d %d" % [args[k + 1], FileAccess.get_modified_time(args[k + 1]), FileAccess.get_size(args[k + 1])]
 	var c := HashingContext.new(); c.start(HashingContext.HASH_MD5)
-	for d in [["res://scripts", ["gd"]], ["res://models", ["glb", "gltf", "res", "tres"]]]:
-		for p in ResDir.walk(d[0], d[1]):
-			var t := FileAccess.get_modified_time(p)
-			if t == 0: return ""                       # an export of another kind: no way to tell a change
-			c.update(("%s %d %d;" % [p, t, FileAccess.get_size(p)]).to_utf8_buffer())
+	var dates := FileAccess.get_modified_time("res://scripts/shot.gd") > 0
+	for p in ResDir.walk("res://scripts", ["gd"]):
+		if not _add(c, p, dates): return ""
+	for p in ResDir.walk("res://models", ["glb", "gltf", "res", "tres"]):
+		if (dates or FileAccess.file_exists(p)) and not _add(c, p, dates): return ""
+	if not dates:                                  # what the .glb files were turned into
+		for n in DirAccess.get_files_at("res://.godot/imported"):
+			if n.get_extension() in ["scn", "res", "mesh"] and not _add(c, "res://.godot/imported/" + n, false): return ""
 	return c.finish().hex_encode()
 
+static func _add(c: HashingContext, p: String, dates: bool) -> bool:
+	if dates:
+		c.update(("%s %d %d;" % [p, FileAccess.get_modified_time(p), FileAccess.get_size(p)]).to_utf8_buffer())
+		return true
+	var b := FileAccess.get_file_as_bytes(p if FileAccess.file_exists(p) else p + "c")      # an exported script is x.gdc
+	if b.is_empty(): return false                  # an export of another kind: no way to tell a change
+	c.update((p + ";").to_utf8_buffer()); c.update(b)
+	return true
+
 static func _read() -> void:
+	var t0 := Time.get_ticks_msec()
 	_stamp = _make_stamp()
+	if L614.LOG: print("[load614] sources read in %d ms%s" % [Time.get_ticks_msec() - t0, "" if _stamp != "" else ": no stamp, nothing is kept"])
 	var f := FileAccess.open(_path, FileAccess.READ)
 	if f == null or _stamp == "": return
 	if f.get_length() < 8 or f.get_pascal_string() != _stamp: return
