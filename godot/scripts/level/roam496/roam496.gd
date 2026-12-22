@@ -22,6 +22,7 @@ const Jobs := preload("res://scripts/systems/side_jobs.gd")
 const J251 := preload("res://scripts/level/jobs251/jobs251.gd")
 const Device := preload("res://scripts/device.gd")
 const A499 := preload("res://scripts/level/a11y499/a11y499.gd")   # a11y499: LARGE text at the off-screen pointer
+const P500 := preload("res://scripts/level/pad500/pad500.gd")     # pad500: pad rumble
 const A497_PATH := "res://scripts/level/a11y497/a11y497.gd"
 const W496 := preload("res://scripts/level/way496/way496.gd")   # way496 (`--no-way496`)
 const GOLD := Color(1.0, 0.82, 0.3)
@@ -319,10 +320,11 @@ func _tick(dt: float, pp: Vector3) -> void:
 		if Vector2(pp.x - at.x, pp.z - at.z).length() > Jobs.PAD_R + 0.8: _off("" if run.t > 1.5 else "FALSE START! WAIT FOR GO"); return
 		run.t -= dt
 		var b := int(ceil(run.t))
-		if b < _beep and b > 0: _beep = b; Snd.play(Snd.alt("job_beep", "ui_move"), -2, 0.0, 0.0, 0.9)
+		if b < _beep and b > 0: _beep = b; P500.feel("beep"); Snd.play(Snd.alt("job_beep", "ui_move"), -2, 0.0, 0.0, 0.9)
 		if run.t <= 0.0:
 			run.phase = "go"; run.t = 0.0
 			Snd.play(Snd.alt("job_go", "checkpoint"), -4, 0.0, 0.0)
+			P500.feel("go")
 			_log("%s GO" % run.id)
 		return
 	run.t += dt
@@ -338,6 +340,7 @@ func _tick(dt: float, pp: Vector3) -> void:
 			_split = ["%s%.2f" % ["+" if d >= 0.0 else "-", absf(d)], RED if d > 0.0 else GREEN, 1.4]
 		run.next += 1
 		if run.next >= gates.size(): _finish(); return
+		P500.feel("ring")
 		(gates[run.next].node.get_child(0) as MeshInstance3D).material_override = J.mats.ring
 		_lost = 0.0; _aim = null
 		return
@@ -355,6 +358,7 @@ func _off(why: String) -> void:
 	_log("%s off: %s" % [run.id, why])
 	_clear()
 	if why == "": return
+	P500.feel("fail")
 	if ON497 and why == "A FIGHT BROKE OUT":     # not the player's doing: no red card, no fail sound
 		card = { title = "RUN CALLED OFF", sub = "A FIGHT BROKE OUT  -  COME BACK AFTER IT", col = GOLD, t = CARD_T }
 		return
@@ -395,7 +399,7 @@ func _finish() -> void:
 		Game.data[KEY] = d
 	var sub: String = Jobs.fmt_time(secs) + ("   TIME TO BEAT" if was <= 0.0 else ("   %.2f S FASTER" % (was - secs) if better else "   BEST %s" % Jobs.fmt_time(was)))
 	card = { title = "%s: %s" % [def(id).name, "DONE!" if was <= 0.0 or not better else "NEW BEST!"], sub = sub, col = GOLD if better and was > 0.0 else GREEN, t = CARD_T }
-	J._stinger(better and was > 0.0, true)
+	J._stinger(better and was > 0.0, true)     # (pad500 rumbles there)
 	_log("%s finished in %.2f (was %.2f)" % [id, secs, was])
 	_clear()
 	if better: Game.save()

@@ -104,6 +104,10 @@ func key_name() -> String:
 	if Game.player and Game.player.get("using_pad") == true: return preload("res://scripts/pad.gd").btn(ACTION)
 	return preload("res://scripts/pc_settings.gd").label(ACTION, "R")   # settings: rebound ping key
 
+## the same in a sentence
+func key_word() -> String:
+	return preload("res://scripts/level/pad500/pad500.gd").ping_word(key_name(), Game.player != null and Game.player.get("using_pad") == true)
+
 # ---------------------------------------------------------------- per frame
 func _process(dt: float) -> void:
 	if off or Game.player == null: return
@@ -153,7 +157,7 @@ func _tutorial_show() -> float:
 	var dr := _dodger()
 	if dr and dr.has_method("_emote"): dr._emote("happy", 2.0)
 	if Game.hud and Game.hud.has_method("toast"):
-		Game.hud.toast("DODGER PING", "%s: Dodger marks bots, stuns flyers and sniffs out secrets. Charges as you fight and explore." % key_name(), PING_COL, 7.0, "dodger")
+		Game.hud.toast("DODGER PING", preload("res://scripts/level/pad498/pad498.gd").words("%s: Dodger marks bots, stuns flyers and sniffs out secrets. Charges as you fight and explore." % key_word(), [key_word]), PING_COL, 7.0, "dodger")
 	return 7.5
 
 ## how long Vesk has gone without getting any closer to the objective (fights and arrival reset it)
@@ -173,7 +177,7 @@ func _track_stall(dt: float, p: Vector3) -> void:
 	if stall_t > STALL_T and charge >= MAX and not nudged:
 		nudged = true
 		if Game.hud and Game.hud.has_method("toast"):
-			Teach.request("lost", func(): Game.hud.toast("LOST?", "%s: Dodger Ping shows the way." % key_name(), PING_COL, 4.0, "dodger"), { prio = 2, ttl = 15.0, dur = 4.5, persist = false })
+			Teach.request("lost", func(): Game.hud.toast("LOST?", preload("res://scripts/level/pad498/pad498.gd").words("%s: Dodger Ping shows the way." % key_word(), [key_word]), PING_COL, 4.0, "dodger"), { prio = 2, ttl = 15.0, dur = 4.5, persist = false })
 
 func _objective() -> Variant:
 	if Game.hud and Game.hud.has_method("_objective_world"): return Game.hud._objective_world()

@@ -33,6 +33,7 @@ const SIG := {
 	"0.35/0.00/0.12": ["close_call", 1], "0.70/1.00/0.30": ["final_blow", 3], "0.70/1.00/0.45": ["boss_quake", 3], "0.80/1.00/0.80": ["boss_down", 4],
 	"0.25/0.30/0.12": ["graze", 1], "0.35/0.20/0.18": ["cache", 1], "0.25/0.00/0.10": ["find", 1],
 }
+const P496 := preload("res://scripts/level/pad496/pad496.gd")
 const NEAR := 6.0       # shakes full strength within this of Vesk
 const FAR := 32.0       # ... down to FAR_K at this distance
 const FAR_K := 0.25
@@ -99,9 +100,15 @@ static func shake(n: float) -> void:
 		d = (p as Node3D).global_position.distance_to(_at_pos)
 	if _log: _w("shake", _src(3), n, n * Game.shake_scale, 0.0, d)
 	if not ON: return
-	var f := 1.0 if d < 0.0 else lerpf(1.0, FAR_K, clampf((d - NEAR) / (FAR - NEAR), 0.0, 1.0))
-	var s := n * f
+	if P496.ON: P496.shake(n, d); return     # pad496: at the end of the frame, once it is known where it happened
+	var s := n * falloff(d)
 	if s < 0.2: return
+	shake_out(s)
+
+static func falloff(d: float) -> float:
+	return 1.0 if d < 0.0 else lerpf(1.0, FAR_K, clampf((d - NEAR) / (FAR - NEAR), 0.0, 1.0))
+
+static func shake_out(s: float) -> void:
 	_out(clampf(s * 0.5, 0.1, 0.8), clampf((s - 0.3) * 0.6, 0.0, 0.9), 0.08 + minf(s, 1.0) * 0.18, "shake", 2 if s >= 0.8 else 1)
 
 static func _out(weak: float, strong: float, dur: float, key: String, prio: int) -> void:
@@ -173,7 +180,7 @@ func _test() -> void:
 	Pad.vibration = true
 	var ss: float = Game.shake_scale
 	Game.shake_scale = 0.0; _end = 0.0; _cur = 0.0; _last_small = -9.0; _on_since = -1.0
-	shake(1.0)
+	shake(1.0); P496.flush([])
 	if _end == 0.0: fails.append("screen shake off took the rumble away")
 	Game.shake_scale = ss
 	Pad.vibration = was_v
