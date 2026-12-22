@@ -11,6 +11,7 @@ extends RefCounted
 ##   Tier 3 (4.8), glide gap with two updraft fans, Tier 4 (4.0)                                (level file)
 ##   Wash Nook (-3.2)       x -61..-51, z 55..60   laundry pocket under the bazaar edge; bounce pad back up
 
+const V496 := preload("res://scripts/level/vfix496/vfix496_props.gd")
 const TK := preload("res://scripts/level/terrace/tkit.gd")
 const Life := preload("res://scripts/level/terrace/terrace_life.gd")
 const MODELS := "res://models/terrace/"
@@ -330,7 +331,7 @@ static func _loft(L: Node3D) -> void:
 	for z in [11.3, 14.7]: TK.add(TK.box_mesh(), TK.mat("wood_dark"), TK.tf(Vector3(-96.6, y + 0.45, z), Vector3(0.9, 0.9, 0.12)))
 	TK.solid(Vector3(-96.6, y + 0.5, 13), Vector3(1.0, 1.0, 4.0))
 	for i in 7:
-		TK.lantern(Vector3(-96.6 + (i % 2) * 0.1, y + 1.15, 11.4 + i * 0.5), 0.65, ["lantern", "lantern_red", "lantern_teal"][i % 3])
+		TK.lantern(Vector3(-96.6 + (i % 2) * 0.1, y + (1.1 if V496.on() else 1.15), 11.4 + i * 0.5), 0.65, ["lantern", "lantern_red", "lantern_teal"][i % 3])
 	TK.goods_heap(Vector3(-96.4, y, 17.0), 0.0, 0.8)
 	TK.model("res://models/docks/crates.glb", Vector3(-97.0, y, 7.2), 0.2, 1.4, true)
 	TK.sign_board("SKY LANTERNS: HAND-FOLDED, WIND-TESTED. DO NOT LICK.", Vector3(-90.85, y + 4.65, 15.1), 0.0, 4.4)

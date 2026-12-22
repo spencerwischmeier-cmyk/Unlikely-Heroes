@@ -110,7 +110,10 @@ func _scan_level(sliced := false) -> bool:
 		if sliced:
 			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return false
 			ts = Time.get_ticks_usec()
-		for n in L.find_children("*", k, true, false):
+		var nodes: Variant = await preload("res://scripts/level/load501/load501.gd").all(L, k, self) if sliced else L.find_children("*", k, true, false)
+		if nodes == null: return false
+		if sliced: ts = Time.get_ticks_usec()
+		for n in nodes:
 			if sliced and L498.due(ts):
 				if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return false
 				ts = Time.get_ticks_usec()
