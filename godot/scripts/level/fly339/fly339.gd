@@ -523,7 +523,30 @@ func _tri(a: Vector3, b: Vector3, c: Vector3, lo: float) -> void:
 			if p.y >= lo: _put(_key(p))
 
 # ---------------------------------------------------------------- queries
+const O696 := preload("res://scripts/level/o696/o696.gd")
 func blocked_at(p: Vector3, r: float) -> bool:
+	if not O696.ON: return _blocked_old(p, r)
+	var b := _blocked_new(p, r)
+	if O696.CHECK: O696.note("map", b == _blocked_old(p, r), str(p))
+	return b
+
+## o696: the same seven points; the body is thinner than a cell, so most of them share the middle one's column
+func _blocked_new(p: Vector3, r: float) -> bool:
+	var y := floori(p.y / VOX) + YOFF
+	var x := floori(p.x / VOX); var z := floori(p.z / VOX)
+	var col: int = cols.get(Vector2i(x, z), 0)
+	if col != 0:
+		var y1 := floori((p.y - r) / VOX) + YOFF; var y2 := floori((p.y + r) / VOX) + YOFF
+		if (y >= 0 and y <= 62 and (col >> y) & 1 == 1) or (y1 >= 0 and y1 <= 62 and (col >> y1) & 1 == 1) or (y2 >= 0 and y2 <= 62 and (col >> y2) & 1 == 1): return true
+	if y < 0 or y > 62: return false
+	var x1 := floori((p.x - r) / VOX); var x2 := floori((p.x + r) / VOX)
+	if x1 != x and (int(cols.get(Vector2i(x1, z), 0)) >> y) & 1 == 1: return true
+	if x2 != x and (int(cols.get(Vector2i(x2, z), 0)) >> y) & 1 == 1: return true
+	var z1 := floori((p.z - r) / VOX); var z2 := floori((p.z + r) / VOX)
+	if z1 != z and (int(cols.get(Vector2i(x, z1), 0)) >> y) & 1 == 1: return true
+	return z2 != z and (int(cols.get(Vector2i(x, z2), 0)) >> y) & 1 == 1
+
+func _blocked_old(p: Vector3, r: float) -> bool:
 	if has(_key(p)): return true
 	for o: Vector3 in [Vector3(r, 0, 0), Vector3(-r, 0, 0), Vector3(0, r, 0), Vector3(0, -r, 0), Vector3(0, 0, r), Vector3(0, 0, -r)]:
 		if has(_key(p + o)): return true

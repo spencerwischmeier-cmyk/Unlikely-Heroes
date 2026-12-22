@@ -139,7 +139,7 @@ func _physics_process(dt: float) -> void:
 		velocity.z = lerpf(velocity.z, want.z, 1.0 - exp(-4.0 * dt))
 	velocity.y -= 25.0 * dt
 	move_and_slide()
-	clamp_to_zone()
+	if not O696.ON or not in_zone(): clamp_to_zone()
 	# rolling + facing
 	var sp := flat.length()
 	if sp > 0.05 and ball:

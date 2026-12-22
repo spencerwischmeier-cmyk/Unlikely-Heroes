@@ -43,6 +43,7 @@ func _physics_process(_dt: float) -> void:
 	var cb = Game.combat
 	var pl = Game.player
 	flying.clear()
+	if owner_of.is_empty() and cb != null and is_instance_valid(cb) and cb.shots.is_empty() and preload("res://scripts/level/o696/o696.gd").ON: frames += 1; return      # o696: no shot in the air
 	if cb == null or not is_instance_valid(cb) or pl == null or not is_instance_valid(pl): return
 	var hero: Vector3 = (pl as Node3D).global_position + Vector3(0, 0.9, 0)
 	var live := {}

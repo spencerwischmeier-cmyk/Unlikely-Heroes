@@ -65,6 +65,9 @@ var detour_dir := Vector3.ZERO
 var detour_n := 0         # detours in a row (flips side each time)
 const RUSH_R := 3.8
 var tac_init := false
+var noticed := false      # o696: foes228 has let it loose on Vesk (that never goes back)
+var pin_on := false       # o696: close431 is watching it
+var high_on := false      # o696: ai212 is timing it up there
 static var _last_commit := -10000
 
 func _ready() -> void:
@@ -281,7 +284,9 @@ func _physics_process(dt: float) -> void:
 					if eye_mat: Game.glow(eye_mat, 9.0)
 			backoff = maxf(0.0, backoff - dt)
 			var packed := _pack_on()
-			if is_on_floor() and stun <= 0.0 and not F228.roller(self, dt):     # foes228: patrols until it notices Vesk
+			if O696.CHECK and noticed: O696.note("noticed", not F228.roller(self, dt))
+			if is_on_floor() and stun <= 0.0 and ((O696.ON and noticed) or not F228.roller(self, dt)):     # foes228: patrols until it notices Vesk
+				if not noticed: noticed = has_meta(&"f228")
 				sep_t -= dt
 				if sep_t <= 0.0 or (packed and not tac_init):
 					sep_t = 0.2; sep = _separation()
@@ -293,7 +298,11 @@ func _physics_process(dt: float) -> void:
 				if packed and dist < 12.0: want = F495.roller(self, _pack_steer(dirn, dist, dt), dirn, dist, dt)     # foes495: varied rushes and waiting
 				want = preload("res://scripts/level/ai212/ai212.gd").route(self, want, player.global_position)     # ai212: a way round a long obstacle
 				if not no_detour: want = _detour(want, dirn, dist, dt)
-				want = preload("res://scripts/level/close431/close431.gd").pinned(self, want, dirn, dist, dt)     # close431: eases off a counter it's pinned on in front of Vesk
+				if O696.ON and not pin_on and (dist > 3.4 or dist < 1.9):
+					if O696.CHECK: O696.note("pinned", preload("res://scripts/level/close431/close431.gd").pinned(self, want, dirn, dist, dt) == want)
+				else:
+					pin_on = dist <= 3.4 and dist >= 1.9
+					want = preload("res://scripts/level/close431/close431.gd").pinned(self, want, dirn, dist, dt)     # close431: eases off a counter it's pinned on in front of Vesk
 				velocity.x = lerpf(velocity.x, want.x, 1.0 - exp(-2.5 * dt))
 				velocity.z = lerpf(velocity.z, want.z, 1.0 - exp(-2.5 * dt))
 			roll_snd -= dt
@@ -321,9 +330,20 @@ func _physics_process(dt: float) -> void:
 	velocity.y -= 25.0 * dt
 	var was := is_on_floor()
 	move_and_slide()
-	preload("res://scripts/level/ai212/ai212.gd").stranded(self, dt)     # ai212: carried off the fight deck (the pylon lift)
+	var up := global_position.y - player.global_position.y >= 2.5
+	if O696.CHECK and not up and not high_on:
+		var was_at := global_position
+		preload("res://scripts/level/ai212/ai212.gd").stranded(self, dt)
+		O696.note("stranded", global_position == was_at and float(get_meta(&"a212_up", 0.0)) == 0.0)
+	if not O696.ON or up or high_on:
+		preload("res://scripts/level/ai212/ai212.gd").stranded(self, dt)
+		high_on = float(get_meta(&"a212_up", 0.0)) != 0.0     # ai212: carried off the fight deck (the pylon lift)
 	if is_on_floor() and not was and state == "chase": FX.puff(global_position + Vector3(0, 0.1, 0), Color(1, 0.75, 0.7))
-	clamp_to_zone()
+	if O696.CHECK:
+		var zp := global_position; var inside := in_zone()
+		clamp_to_zone()
+		if inside: O696.note("zone", global_position.distance_to(zp) < 1e-5)
+	elif not O696.ON or not in_zone(): clamp_to_zone()
 	_spin(dt)
 	if bulb_mat: Game.glow(bulb_mat, (8.0 if fmod(t, 1.1) < 0.12 else 0.6) if state != "fuse" else preload("res://scripts/level/a11y495/a11y495.gd").fuse(sin(t * 50.0) > 0.0, 1.0 - fuse / FUSE, 0.5, 12.0))
 	if global_position.y < -40.0: die(true)
@@ -400,7 +420,8 @@ func _spin(dt: float) -> void:
 	tilt = lerpf(tilt, clampf(sp * 0.05, 0.0, 0.25), 1.0 - exp(-6.0 * dt))
 	if cap and state != "fuse":
 		cap.rotation.x = tilt
-		cap.position.y = 0.55 + absf(sin(E495.bob(self, sp * 2.2, dt))) * 0.035 * minf(1.0, sp / 3.0)
+		bob_a = fmod(bob_a + sp * 2.2 * dt, PI) if E495.ON and react_mass < 2.0 else t * sp * 2.2
+		cap.position.y = 0.55 + absf(sin(bob_a)) * 0.035 * minf(1.0, sp / 3.0)
 
 ## Return to Sender aims itself a little: if a bot or the boss is roughly where it was knocked, it flies at that.
 func _sender_aim(d: Vector3) -> Vector3:
