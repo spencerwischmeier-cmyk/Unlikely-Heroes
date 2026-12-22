@@ -9,7 +9,8 @@ extends Node
 ##   clutter   drawn props within 1.5 m (busy dressing swallows the glint)
 ##   reach     the autopilot from the floor near it (run at it, double jump when close; then from straight under it): got it or not;
 ##             finds the traversal test collects on its own routes count as "route" (c[7] keys of traversal cases)
-##   ping      with only this find left, a Ping 30-40 m away in the open: trail dots laid, dots over a void, last dot to the find
+##   ping      with only this find left (finds499: also of roam495's side jobs and one-off finds, which a Ping leads to as well), a Ping
+##             30-40 m away in the open: trail dots laid, dots over a void, last dot to the find
 ## Prints "[finds247]" rows and a summary, writes them to out, quits. Collecting during the probe goes into the scratch save.
 const VIEW_N := 8
 
@@ -248,7 +249,24 @@ func _after_reach() -> void:
 		res.ping = "no open spot 32-40 m away" if s == null else "-"; _next(); return
 	Game.player.global_position = s; Game.player.velocity = Vector3.ZERO
 	ping_from = s
+	_others(true)
 	phase = "ping"; pt = 0.0
+
+## finds499: everything else a free-roam Ping would lead to counts as done while this find is pinged, and is put back after
+var _held := {}
+func _others(on: bool) -> void:
+	if not on:
+		Game.data.collected = _held.collected; Game.data.side_jobs = _held.jobs; _held = {}
+		return
+	_held = { collected = Game.data.collected, jobs = Game.data.get("side_jobs", {}) }
+	var c: Dictionary = (Game.data.collected as Dictionary).duplicate()
+	for s in spots: if s.id != cur.id: c["%s:%s:%s" % [Game.data.level, s.kind, s.id]] = true
+	for a in preload("res://scripts/systems/menus.gd").FIND_AREAS: for k in (a.keys as Array) + (a.get("more", []) as Array): c[k] = true
+	c.erase("%s:%s:%s" % [Game.data.level, cur.kind, cur.id])
+	Game.data.collected = c
+	var j: Dictionary = (_held.jobs as Dictionary).duplicate(true)
+	for r in preload("res://scripts/systems/side_jobs.gd").active(): j[r.id] = { done = true, gold = true }
+	Game.data.side_jobs = j
 
 var ping_from := Vector3.ZERO
 var ping_wait := 0
@@ -272,6 +290,7 @@ func _ping_read() -> void:
 		last = Vector2(lp.x - cur.pos.x, lp.z - cur.pos.z).length()
 	res.ping = "trail %s, %d dots, %d over a void, last dot %.0f m short, %.0f m up" % ["yes" if ok else "NO", dots.size(), void_n, last, cur.pos.y - from.y] if ok else "NO trail (from %.0f m)" % from.distance_to(cur.pos)
 	for o in col.items: if is_instance_valid(o.node): (o.node as Node3D).visible = true
+	_others(false)
 	_next()
 
 func _next() -> void:
