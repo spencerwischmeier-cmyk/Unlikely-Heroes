@@ -31,7 +31,7 @@ func add(mesh: Mesh, xf: Transform3D, far: ShaderMaterial) -> void:
 	var key := far.get_instance_id()
 	if not mats.has(key):
 		var m := ShaderMaterial.new(); m.shader = SHADER; m.render_priority = far.render_priority
-		for p in ["half_size", "edge", "tint", "body", "film"]:
+		for p in ["half_size", "edge", "tint", "body", "film", "damp654"]:
 			var v = far.get_shader_parameter(p)
 			if v != null: m.set_shader_parameter(p, v)
 		m.set_shader_parameter("near_out", NEAR); m.set_shader_parameter("lip_k", LIP)

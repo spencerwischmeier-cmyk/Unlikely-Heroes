@@ -606,7 +606,7 @@ func _ring(s: Dictionary, pos: Vector3, size: float, loud: bool) -> void:
 		return
 	if _r73 != null and (loud or _snd_cd <= 0.0):
 		if not loud: _snd_cd = 0.25
-		_r73._ripple(pos, size, not oil)
+		_r73._ripple(pos, preload("res://scripts/level/g654/g654.gd").fit(s, pos, size), not oil)
 		return
 	if I91.inst != null and is_instance_valid(I91.inst): I91.inst._ripple(pos, size)
 
