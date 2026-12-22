@@ -9,6 +9,8 @@ extends RefCounted
 const Device := preload("res://scripts/device.gd")
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-life513")
 static var _meshes := {}
+static var _own: StandardMaterial3D
+static var _lin := false        # this mesh is drawn with life_props' own material
 
 static func on() -> bool:
 	return ON and not Device.lite()
@@ -20,6 +22,7 @@ static var _c: PackedColorArray
 static func mesh(key: String, parts: Array) -> ArrayMesh:
 	if _meshes.has(key): return _meshes[key]
 	_v = PackedVector3Array(); _n = PackedVector3Array(); _c = PackedColorArray()
+	_lin = not (key.begins_with("wheel_") or key.begins_with("pipe_"))
 	for k in parts.size():
 		var p: Array = parts[k]
 		var sz: Vector3 = p[1]; var xf: Transform3D = p[2]; var col: Color = p[3]
@@ -59,7 +62,9 @@ static func organ_pipe(r: float, h: float) -> ArrayMesh:
 	return mesh("pipe_%.3f_%.2f" % [r, h], [["pipe", Vector3(r, h, 0), Transform3D.IDENTITY, Color(0.86, 0.66, 0.28)]])
 
 static func dress(mi: MeshInstance3D, m: ArrayMesh) -> void:
-	mi.mesh = m; mi.material_override = load("res://scripts/level/life/life_props.gd").mat()
+	# these stand among textured props, so their colours must come out as written on Forward+ too (life_props' own material reads them as linear light, paler)
+	if _own == null: _own = load("res://scripts/level/life/life_props.gd").mat().duplicate(); _own.vertex_color_is_srgb = true
+	mi.mesh = m; mi.material_override = _own
 
 static func _tri(xf: Transform3D, p: Array, n: Array, c: Array) -> void:
 	for i in 3:
@@ -140,6 +145,7 @@ static func _ball(r: Vector3, xf: Transform3D, col: Color) -> void:
 ## a wheel about local y: tyre with rounded shoulders, a rim, six spokes and a hub cap (cart), or a dished steel disc (forklift)
 static func _wheel(r: float, w: float, xf: Transform3D, col: Color, solid: bool) -> void:
 	var tyre := Color(0.13, 0.12, 0.13); var y := w * 0.5; var ri := r * (0.62 if solid else 0.8)
+	if _lin and RenderingServer.get_current_rendering_method() == "forward_plus": tyre = tyre.srgb_to_linear()       # black rubber, not grey
 	var prof := []
 	for k in 9:                                    # round the outside of the tyre, from its lower inner edge to its upper one
 		var a := -PI * 0.5 + PI * k / 8.0
