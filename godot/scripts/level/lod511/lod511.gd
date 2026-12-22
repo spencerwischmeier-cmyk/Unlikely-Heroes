@@ -19,6 +19,7 @@ static func _keep() -> float:
 
 static func on() -> bool: return ON and Device.tier() == "pc" and not Device.lite()
 
+## gives `m` far versions and returns it: the same object, filled again
 static func far(m: ArrayMesh) -> ArrayMesh:
 	if not on() or m == null or m.get_blend_shape_count() > 0: return m
 	var t0 := Time.get_ticks_usec()
@@ -35,7 +36,7 @@ static func far(m: ArrayMesh) -> ArrayMesh:
 		arrs.append(a); im.add_surface(Mesh.PRIMITIVE_TRIANGLES, a)
 	if tris < MIN_TRIS: return m
 	im.generate_lods(60.0, 25.0, [])
-	var out := ImporterMesh.new(); var any := false
+	var put: Array = []; var any := false          # per surface: arrays, far versions, material, name, flags
 	for i in arrs.size():
 		var a: Array = im.get_surface_arrays(i)
 		var full := area(a[Mesh.ARRAY_VERTEX], a[Mesh.ARRAY_INDEX])
@@ -44,11 +45,17 @@ static func far(m: ArrayMesh) -> ArrayMesh:
 			var ix := im.get_surface_lod_indices(i, l)
 			if area(a[Mesh.ARRAY_VERTEX], ix) < full * KEEP: break
 			lods[im.get_surface_lod_size(i, l)] = ix; any = true
-		out.add_surface(Mesh.PRIMITIVE_TRIANGLES, a, [], lods, m.surface_get_material(i), m.surface_get_name(i), m.surface_get_format(i) & Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES)
+		put.append([a, lods, m.surface_get_material(i), m.surface_get_name(i), m.surface_get_format(i) & Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES])
+	if any:           # into the same mesh: draw506 knows a kit by the mesh it made
+		m.clear_surfaces()
+		for p in put:
+			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, p[0], [], p[1], p[4])
+			var k := m.get_surface_count() - 1
+			m.surface_set_material(k, p[2])
+			if p[3] != "": m.surface_set_name(k, p[3])
+		made[m.get_instance_id()] = true
 	stats.meshes += 1; stats.ms += (Time.get_ticks_usec() - t0) / 1000.0
-	if not any: return m
-	var n := out.get_mesh(); made[n.get_instance_id()] = true
-	return n
+	return m
 
 static func area(v: PackedVector3Array, ix: PackedInt32Array) -> float:
 	var s := 0.0
