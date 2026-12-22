@@ -236,13 +236,17 @@ static func crate(size: Vector3) -> ArrayMesh:
 	for f in 4:
 		var bs := Basis(Vector3.UP, f * PI / 2.0); var c := P532.Kit532.new(); var w := size.x
 		for i in 5: c.box("w", Vector3(0, lerpf(-h.y + 0.09, h.y - 0.09, i / 4.0), -0.035), Vector3(w - 0.06, (size.y - 0.04) / 5.0 - 0.012, 0.03), 0.006)
-		for x in [-1.0, 1.0]: c.box("w", Vector3(x * (w / 2.0 - 0.055), 0, -0.012), Vector3(0.09, size.y, 0.024), 0.006)
-		for y in [-1.0, 1.0]: c.box("w", Vector3(0, y * (h.y - 0.05), -0.012), Vector3(w - 0.2, 0.09, 0.024), 0.006)
-		c.boxt("w", Transform3D(Basis(Vector3.BACK, atan2(size.y - 0.2, w - 0.2)), Vector3(0, 0, -0.014)), Vector3(Vector2(w - 0.22, size.y - 0.2).length() - 0.04, 0.08, 0.02), 0.005)
-		for i in c.n["w"].size():      # joints a few mm wide are thinner than a shadow texel: lit from above they shine through the shade
-			if c.n["w"][i].y > 0.05: c.n["w"][i] = Vector3.BACK
+		for x in [-1.0, 1.0]: c.box("batten", Vector3(x * (w / 2.0 - 0.055), 0, -0.012), Vector3(0.09, size.y, 0.024), 0.006)
+		for y in [-1.0, 1.0]: c.box("batten", Vector3(0, y * (h.y - 0.05), -0.012), Vector3(w - 0.2, 0.09, 0.024), 0.006)
+		c.boxt("batten", Transform3D(Basis(Vector3.BACK, atan2(size.y - 0.2, w - 0.2)), Vector3(0, 0, -0.014)), Vector3(Vector2(w - 0.22, size.y - 0.2).length() - 0.04, 0.08, 0.02), 0.005)
+		for m in c.n: for i in c.n[m].size():      # joints a few mm wide are thinner than a shadow texel: lit from above they shine through the shade
+			if c.n[m][i].y > 0.05: c.n[m][i] = Vector3.BACK
 		k.add(c, Transform3D(bs, bs * Vector3(0, 0, h.z)))
 	for i in 6: k.box("w", Vector3(lerpf(-h.x + 0.08, h.x - 0.08, i / 5.0), h.y - 0.02, 0), Vector3((size.x - 0.02) / 6.0 - 0.012, 0.03, size.z - 0.03), 0.006)
-	k.box("w", Vector3.ZERO, size - Vector3.ONE * 0.054, 0.004)      # shallow joints: deep ones let the sun leak in as bright slits
+	k.box("joint", Vector3.ZERO, size - Vector3.ONE * 0.054, 0.004)      # shallow joints: deep ones let the sun leak in as bright slits
 	k.box("w", Vector3(0, -h.y + 0.02, 0), Vector3(size.x - 0.04, 0.03, size.z - 0.04), 0.006)
-	return k.meshes()["w"]
+	var ms := k.meshes(); var out := ArrayMesh.new()
+	var col := {w = Color(0.85, 0.62, 0.2), batten = Color(0.93, 0.7, 0.27), joint = Color(0.34, 0.22, 0.09)}
+	for m in ms:
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, (ms[m] as ArrayMesh).surface_get_arrays(0)); out.surface_set_material(out.get_surface_count() - 1, M.std(col[m], 0.0, 0.85))
+	return out
