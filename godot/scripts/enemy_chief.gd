@@ -44,6 +44,8 @@ var dust_t := 0.0
 var announced := false
 var squad_spawned := false
 var kit: Node = null           # chars/chief_kit.gd (null with --no-chief-kit)
+var x495: Node = null          # chief495: entrance, honest charge lane, overtime pairs (null with --no-chief495 / phones)
+var charge_len := CHARGE_T     # this charge's run time
 
 func _ready() -> void:
 	super._ready()
@@ -84,6 +86,7 @@ func _ready() -> void:
 	if not Kit.off():
 		kit = Kit.new(); kit.name = "ChiefKit"; kit.chief = self
 		add_child(kit)
+	x495 = preload("res://scripts/level/chief495/chief495.gd").attach(self)
 
 func center() -> Vector3:
 	return global_position + Vector3(0, 0.55 * SCALE, 0)
@@ -191,7 +194,7 @@ func _brain(dt: float) -> void:
 		"intro":
 			has_goal = false
 			if is_on_floor() and not squad_spawned: _spawn_squad()
-			if brain_t <= 0.0 and is_on_floor(): _roam(1.0)
+			if brain_t <= 0.0 and is_on_floor(): _roam(x495.first_roam() if x495 else 1.0)
 		"roam":
 			# stomp about at mid range, facing Vesk
 			var want := 6.5
@@ -206,20 +209,23 @@ func _brain(dt: float) -> void:
 				Snd.at("crane_warn", center(), -8, 0.1, 0.1)
 		"fan":
 			has_goal = false
-			if brain_t <= 0.0: _roam(randf_range(1.2, 2.0))
+			if brain_t <= 0.0:
+				if x495 and x495.fan_again(): return
+				_roam(randf_range(1.2, 2.0))
 		"rev":
 			has_goal = false; velocity.x *= 0.8; velocity.z *= 0.8
 			face_dir = charge_dir
 			# lane telegraph, pulsing brighter as it is about to go
 			var k := 1.0 - clampf(brain_t / REV_T, 0.0, 1.0)
-			lane_mat.albedo_color.a = 0.15 + 0.35 * k * (0.7 + 0.3 * sin(t * 25.0))
+			lane_mat.albedo_color.a = 0.15 + 0.35 * k * (0.7 + 0.3 * preload("res://scripts/level/a11y495/a11y495.gd").wave(t, 25.0))
 			dust_t -= dt
 			if dust_t <= 0.0:
 				dust_t = 0.12
 				FX.dust(global_position - charge_dir * 0.8 + Vector3(0, 0.1, 0), 3, 0.8, -charge_dir + Vector3.UP * 0.4, 40.0)
 			if ball: ball.rotate(Vector3(charge_dir.z, 0, -charge_dir.x).normalized(), dt * 25.0)
 			if brain_t <= 0.0:
-				brain = "charge"; brain_t = CHARGE_T; charge_hit = false
+				charge_len = x495.charge_time() if x495 else CHARGE_T
+				brain = "charge"; brain_t = charge_len; charge_hit = false
 				lane.visible = false
 				Snd.at("crane_move", center(), -2, 0.1, 0.1)
 				Snd.at("chars_crew_grumble", center(), -2, 0.1, 0.1)
@@ -232,11 +238,14 @@ func _brain(dt: float) -> void:
 				combat.hurt_player(1, global_position - charge_dir * 0.5)
 				player.velocity.y = maxf(player.velocity.y, 3.0)     # a bump, not a launch: the pylon deck is small
 				FX.shake(0.8)
-			if is_on_wall() and brain_t < CHARGE_T - 0.1:
+			if x495 and x495.bowled_over(): brain_t = 0.0     # that was Vesk, not a wall
+			elif is_on_wall() and brain_t < charge_len - 0.1:
 				if kit: kit.crash(global_position + charge_dir * 1.0)
 				_daze(); return
 			if brain_t <= 0.0:
-				has_goal = false; _roam(randf_range(1.0, 1.6))
+				has_goal = false
+				if x495 and x495.charge_again(): return
+				_roam(randf_range(1.0, 1.6))
 		"dazed":
 			has_goal = false
 			if randf() < 0.3: FX.sparks(center() + Vector3(0, 0.9, 0), Color(1, 0.95, 0.5), 2, 1.5)
@@ -258,9 +267,13 @@ func _roam(secs: float) -> void:
 ## Next move: never the same twice running; orders come up when it has a squad to order about.
 func _pick() -> void:
 	var opts := ["fan", "charge"]
-	if not squad.is_empty() or orders % 2 == 0: opts.append("order")
+	if not squad.is_empty() or orders % 2 == 0:
+		if x495 == null or x495.order_ok(): opts.append("order")
 	if kit and kit.can_shield() and last_pick != "": opts.append("shield")
 	opts.erase(last_pick)
+	if x495 and opts.has("charge") and x495.no_room():
+		opts.erase("charge")
+		if opts.is_empty(): brain_t = 0.4; return
 	var p: String = opts.pick_random()
 	if kit and kit.force == "shield" and opts.has("shield"): p = "shield"
 	last_pick = p
@@ -291,6 +304,7 @@ func _start_rev() -> void:
 	var c := global_position + charge_dir * len * 0.5
 	lane.global_transform = Transform3D(preload("res://scripts/level/scaled453/scaled453.gd").local(Basis.looking_at(charge_dir, Vector3.UP), Vector3(1, 1, len)), Vector3(c.x, global_position.y + 0.05, c.z))   # scaled453: lane along the charge, not across it
 	lane.visible = true; lane_mat.albedo_color.a = 0.15
+	if x495: x495.lane_set()
 	Snd.at("crane_warn", center(), -4, 0.1, 0.1)
 
 func _daze() -> void:
@@ -334,6 +348,7 @@ func _give_order() -> void:
 
 func _spawn_squad() -> void:
 	squad_spawned = true
+	if x495: x495.land()
 	if not announced:
 		announced = true
 		Game.boss_started.emit(NAME)

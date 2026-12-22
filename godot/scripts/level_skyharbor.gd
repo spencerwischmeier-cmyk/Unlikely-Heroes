@@ -13,6 +13,7 @@ extends Node3D
 ##                                   is aligned
 ## Debug: `-- --at=<spot>` starts at a named spot (see debug_spots).
 
+const A498 := preload("res://scripts/level/a11y498/a11y498.gd")
 const M := preload("res://scripts/mats.gd")
 const Spread := preload("res://scripts/level/layout/spread.gd")
 
@@ -327,7 +328,7 @@ func rail(points: Array, locked := false) -> int:
 	tube.smooth_faces = true
 	tube.material = M.std(Color(0.85, 0.89, 0.92), 0.95, 0.18)
 	path.add_child(tube)
-	var g := M.glow(Color(1.0, 0.19, 0.19) if locked else Color(1.0, 0.7, 0.23), 3.0)
+	var g := M.glow(Color(1.0, 0.19, 0.19) if locked else Color(1.0, 0.7, 0.23), A498.line_e(locked))
 	var glow_tube := CSGPolygon3D.new()
 	glow_tube.mode = CSGPolygon3D.MODE_PATH
 	glow_tube.path_node = NodePath("..")
@@ -353,6 +354,7 @@ func set_rail_locked(i: int, v: bool) -> void:
 	var r: Dictionary = rails[i]
 	r.locked = v
 	r.glow.emission = Color(1.0, 0.19, 0.19) if v else Color(1.0, 0.7, 0.23)
+	r.glow.emission_energy_multiplier = A498.line_e(v)   # a11y498: a locked line glows low
 
 ## a red force-field gate; open_gate(id) drops it
 func gate(id: String, center: Vector3, width: float, height := 4.0, along_x := true) -> void:
