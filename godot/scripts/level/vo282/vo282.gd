@@ -17,7 +17,7 @@ static var _g := {}
 static var _loaded := false
 
 static func db(id: String) -> float:
-	if not ON: return 0.0
+	if not ON or preload("res://scripts/level/voice495/voice495.gd").path(id) != "": return 0.0   # voice495 takes are already level
 	if not _loaded:
 		_loaded = true
 		var f := FileAccess.open("res://scripts/level/vo282/vo282_gains.json", FileAccess.READ)

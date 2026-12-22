@@ -27,6 +27,7 @@ const U371 := preload("res://scripts/level/use371/use371.gd")   # use371: calm p
 const F360 := preload("res://scripts/level/farlife360/farlife360.gd")   # farlife360: walkers step round standers
 const S490 := preload("res://scripts/level/small490/small490.gd")
 const C488 := preload("res://scripts/level/crowd488/crowd488.gd")   # crowd488: shoves keep off the props by edge cells
+const CL495 := preload("res://scripts/level/citlook495/citlook495.gd")   # citlook495: outfits, hats, sizes
 const SF493 := preload("res://scripts/level/sitfight493/sitfight493.gd")   # sitfight493: sitters get up before the fight reactions take them
 var d105: Dictionary = {}
 var _d105_t := 0.0
@@ -100,6 +101,7 @@ func setup(level: Node3D) -> void:
 	for s in SPECIES:
 		var p := Model54.path("res://models/citizens/%s.glb" % s)
 		if ResourceLoader.exists(p): scenes[s] = load(p)
+	CL495.warm(scenes)
 
 ## a walk layer: everything at floor height y inside r
 func add_layer(name_: String, y: float, r: Rect2) -> int:
@@ -352,6 +354,7 @@ func _spawn(zone: Dictionary, role: String, species_ := "") -> Dictionary:
 	node.scale = Vector3.ONE * s
 	var pos := _world(ly, c)
 	node.position = pos
+	CL495.crowd(node, species, pos, people.size())
 	var ap: AnimationPlayer = node.find_child("AnimationPlayer", true, false)
 	var p := { node = node, ap = ap, species = species, layer = zone.layer, home = zone.rect, pos = pos,
 		yaw = rng.randf() * TAU, state = "react", t = rng.randf_range(0.2, 2.0), path = PackedVector3Array(), pi = 0,

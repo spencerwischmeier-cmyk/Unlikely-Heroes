@@ -118,7 +118,7 @@ func _process(dt: float) -> void:
 		n.scale = Vector3.ONE * (1.0 - u * 0.4) * (1.0 if u < 0.9 else (1.0 - u) * 10.0)
 	var p: Node3D = Game.player
 	var hp := p.global_position + Vector3(0, 0.9, 0) if p else Vector3(0, -999, 0)
-	for i in range(sprockets.size() - 1, -1, -1):
+	for i in range(-1 if preload("res://scripts/level/perf495/perf495.gd").idle(self, sprockets, "node") else sprockets.size() - 1, -1, -1):     # perf495: none in reach or on screen
 		var s: Dictionary = sprockets[i]
 		var n: Node3D = s.node
 		n.rotation.y = _t * 2.6 + s.phase
