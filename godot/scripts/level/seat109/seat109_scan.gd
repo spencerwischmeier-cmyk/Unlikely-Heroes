@@ -88,6 +88,7 @@ func _process(_dt: float) -> void:
 				var r := _test(_cand[_i]); _i += 1
 				if not r.is_empty(): _found.append(r)
 			if _i >= _cand.size():
+				if S532.CHECK: print("[spike532-check] seat109: %d asked, %d boxes, %d wide, %d props to settle" % [_asked, _all.size(), _wide.size(), _found.size()])
 				_report("before")
 				set_process(false)
 				if on(): _settle()
@@ -117,7 +118,7 @@ func _visit(n: Node) -> void:
 		if mi.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY: return
 		_total += 1
 		var wa: AABB = mi.global_transform * mi.mesh.get_aabb()
-		_all.append(wa)
+		_box(wa)
 		_consider(mi, -1, wa, mi.mesh)
 	elif n is MultiMeshInstance3D:
 		var mmi := n as MultiMeshInstance3D
@@ -131,7 +132,7 @@ func _visit(n: Node) -> void:
 		for k in mm.visible_instance_count if mm.visible_instance_count >= 0 else mm.instance_count:
 			var wa: AABB = (mmi.global_transform * mm.get_instance_transform(k)) * ab
 			_total += 1
-			_all.append(wa)
+			_box(wa)
 			_consider(mmi, k, wa, mm.mesh)
 
 ## spike435: a MultiMesh's instances judged a few at a time (they were all judged in the frame the node was met: up to
@@ -150,7 +151,7 @@ func _mm_more() -> void:
 	while k < e:
 		var wa: AABB = (mmi.global_transform * mm.get_instance_transform(k)) * ab
 		_total += 1
-		_all.append(wa)
+		_box(wa)
 		_consider(mmi, k, wa, mm.mesh)
 		k += 1
 	if k >= int(_mmp[2]): _mmp = []
@@ -174,7 +175,12 @@ func _sort_more() -> bool:
 				if _si % 256 == 0 and Time.get_ticks_usec() >= until: return false
 			_ss += 1
 		1:
-			_sk.sort(); _sout = []; _sout.resize(src.size()); _si = 0
+			if S532.ON and _sk.size() > 2000:     # spike532: on a worker thread (14 ms for the 45,000 boxes)
+				if _task < 0: _task = WorkerThreadPool.add_task(_sort_keys.bind(_sk)); return false
+				if not WorkerThreadPool.is_task_completed(_task): return false
+				_join()
+			else: _sk.sort()
+			_sout = []; _sout.resize(src.size()); _si = 0
 			_ss += 1
 		2:
 			while _si < _sk.size():
@@ -189,6 +195,12 @@ func _sort_more() -> bool:
 			_sk = []; _sout = []; _si = 0
 			_ss += 1
 	return _ss >= 6
+
+var _task := -1
+static func _sort_keys(a: Array) -> void: a.sort()
+func _join() -> void:
+	if _task >= 0: WorkerThreadPool.wait_for_task_completion(_task); _task = -1
+func _exit_tree() -> void: _join()
 
 func _consider(n: Node3D, k: int, wa: AABB, m: Mesh) -> void:
 	if m is PlaneMesh or m is QuadMesh or m is RibbonTrailMesh or m is PointMesh: return
@@ -251,11 +263,28 @@ func _floor_y(x: float, z: float, y0: float, y1: float) -> float:
 		ex.append(h.rid)
 	return INF
 
-func _supported(wa: AABB, k: int) -> bool:
+const S532 := preload("res://scripts/level/spike532/spike532.gd")
+var _wide: Array = []        # spike532: the boxes of _all too wide to be found by where they start
+func _box(wa: AABB) -> void:
+	_all.append(wa)
+	if wa.size.x > S532.WIDE: _wide.append(wa)
+
+func _supported(wa: AABB) -> bool:
+	if not S532.ON: return _held_by(_all, 0, true, wa)
+	var r := _held_by(_all, S532.from(_all, wa.position.x - S532.WIDE - 0.01), true, wa) or _held_by(_wide, 0, false, wa)
+	if S532.CHECK:
+		_asked += 1
+		if r != _held_by(_all, 0, true, wa): print("[spike532-check] seat109 DIFFERENT at ", wa)
+	return r
+var _asked := 0
+
+## (`by_x`: the boxes are sorted by where they start)
+func _held_by(boxes: Array, start: int, by_x: bool, wa: AABB) -> bool:
 	# anything visible whose top is at this prop's base (and under most of its footprint) holds it up
 	var base := wa.position.y
-	for b in _all:
-		if b.position.x > wa.end.x: break
+	for i in range(start, boxes.size()):
+		var b: AABB = boxes[i]
+		if by_x and b.position.x > wa.end.x: break
 		if b.end.x < wa.position.x: continue
 		# a visible mesh whose body holds the base (rests on it, or the prop is set into it)
 		if b.position.y > base + 0.02 or b.end.y < base - 0.05 or b.size.y < 0.02: continue
@@ -285,7 +314,7 @@ func _test(c: Dictionary) -> Dictionary:
 	if fl.size() >= 4 and sk.is_empty():
 		var mn := 99.0; var mx := 0.0
 		for g in fl: mn = minf(mn, g); mx = maxf(mx, g)
-		if mx - mn < 0.03 and not _supported(wa, c.k): kind = "FLOAT"; amt = mn
+		if mx - mn < 0.03 and not _supported(wa): kind = "FLOAT"; amt = mn
 	elif sk.size() >= 3:
 		var mn := 99.0
 		for g in sk: mn = minf(mn, g)
@@ -376,7 +405,7 @@ func _bodies_under(n: Node) -> Array:
 func _rescan() -> void:
 	if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
-	_found.clear(); _cand.clear(); _all.clear(); _floor_cache.clear(); _skipped = 0; _total = 0
+	_found.clear(); _cand.clear(); _all.clear(); _wide.clear(); _floor_cache.clear(); _skipped = 0; _total = 0
 	_stack.append(get_tree().root)
 	while not _stack.is_empty(): _visit(_stack.pop_back())
 	_cand.sort_custom(func(a, b): return a.wa.position.x < b.wa.position.x)
