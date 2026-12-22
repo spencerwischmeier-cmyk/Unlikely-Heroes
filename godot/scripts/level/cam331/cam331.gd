@@ -110,7 +110,7 @@ static func limit(rig: Node3D, arm: SpringArm3D, length: float, dt: float) -> fl
 	var piv := arm.global_position
 	var lens: Vector3 = arm.global_transform * Vector3(0, 0, length)
 	var best := INF
-	for e in rig.get_tree().get_nodes_in_group("targets"):
+	for e in preload("res://scripts/level/phys498/phys498.gd").bots(rig.get_tree()):     # phys498: characters only, kept
 		if not (e is CharacterBody3D) or e.get("dead") == true or e.is_in_group("boss") or e.is_in_group("crate"): continue
 		var en := e as Node3D
 		if en.global_position.distance_squared_to(lens) > 49.0: continue
