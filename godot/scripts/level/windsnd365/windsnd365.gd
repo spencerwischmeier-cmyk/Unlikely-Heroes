@@ -102,12 +102,17 @@ func _scan() -> void:
 	while Engine.get_physics_frames() < 12 * Engine.physics_ticks_per_second:
 		if not await FL.frame(self, true): return
 	if L == null or not is_instance_valid(L): return
-	for a in L.find_children("*", "AudioStreamPlayer3D", true, false): _fixed_check(a)
+	const S504 := preload("res://scripts/level/spike504/spike504.gd")      # spike504: both searches a few ms a frame (--no-spike504)
+	var got = null
+	if S504.ON:
+		got = await S504.search(self, L, ["AudioStreamPlayer3D", "GeometryInstance3D"])
+		if got == null: return
+	for a in (got[0] if S504.ON else L.find_children("*", "AudioStreamPlayer3D", true, false)): _fixed_check(a)
 	if preload("res://scripts/level/load498/load498.gd").ON and not await FL.frame(self): return
 	var cells := {}
 	var n := 0
 	var ts := Time.get_ticks_usec()
-	for gi in L.find_children("*", "GeometryInstance3D", true, false):
+	for gi in (got[1] if S504.ON else L.find_children("*", "GeometryInstance3D", true, false)):
 		n += 1
 		if preload("res://scripts/level/load498/load498.gd").due(ts, n % 400 == 0):
 			if not await FL.frame(self): return

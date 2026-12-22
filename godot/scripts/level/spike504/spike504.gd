@@ -8,6 +8,7 @@ extends RefCounted
 ##   mat362       the search of its late look (45 ms), then steps of time instead of 1,500 nodes
 ##   lights226    its three searches (30-38 ms each)
 ##   lightsrc356  its searches, then its lights a few at a time
+##   snd148 (6 s, 37 ms), vfx255 (4 and 16 s, 2 x 29 ms), windsnd365 (12 s, 2 x 29 ms): the searches load498 left whole
 ## The search is spread out; what a pass changes in the picture still changes in one frame, a few frames later.
 ## `--spike504-check` does the old search too, in the frame the new one ends, and prints any difference; `--spike504-log`
 ## prints how long each took.

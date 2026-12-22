@@ -106,11 +106,18 @@ func _scan_level(sliced := false) -> bool:
 	_bills()
 	var fx: Node = get_tree().root.get_node_or_null("FX")
 	if fx: for c in fx.get_children(): _node(c, true)
-	for k in ["CPUParticles3D", "GPUParticles3D"]:
-		if sliced:
+	const S504 := preload("res://scripts/level/spike504/spike504.gd")      # spike504: both searches a few ms a frame (--no-spike504)
+	const KINDS := ["CPUParticles3D", "GPUParticles3D"]
+	var got = null
+	if sliced and S504.ON:
+		got = await S504.search(self, L, KINDS)
+		if got == null: return false
+		ts = Time.get_ticks_usec()
+	for k in KINDS:
+		if sliced and got == null:
 			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return false
 			ts = Time.get_ticks_usec()
-		for n in L.find_children("*", k, true, false):
+		for n in (got[KINDS.find(k)] if got != null else L.find_children("*", k, true, false)):
 			if sliced and L498.due(ts):
 				if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return false
 				ts = Time.get_ticks_usec()
