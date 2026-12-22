@@ -4,7 +4,7 @@ extends Node
 ## spikes under the decks, the junkyard's scrap, the flowers) is therefore always drawn in full, detail that is
 ## under a pixel and pieces behind the camera included.
 ##   Patch     its instances go to one MultiMesh per square, so the renderer skips squares out of view and picks detail for each.
-##             A square is as large as it must be to keep at least MIN_TRIS triangles a draw.
+##             A square is as large as it must be to keep at least min_tris triangles a draw.
 ##   Versions  a mesh built in code gets the simpler far versions that the import gives every model file (the engine's own
 ##             simplifier, picked by the same rule: an error under the pixel limit of the player's detail setting).
 ## Left alone: groups with a draw distance (it is measured to the group's middle, so patches would come and go elsewhere), moving
@@ -13,9 +13,9 @@ extends Node
 ## the patches are its children, so its owner can still hide or remove it.
 const Device := preload("res://scripts/device.gd")
 static var ON := not OS.get_cmdline_user_args().has("--no-lod500")
-const MIN_TRIS := 4000
+var min_tris := 4000          # (min_tris, wait_s, _range_ok, _far and _added are zone585's hooks)
 const MAX_CELL := 200.0       # m
-const WAIT := 26.0            # s: after the level's look passes (mat362 waits for 24)
+var wait_s := 26.0            # s: after the level's look passes (mat362 waits for 24)
 const STILL := 6.0            # s its transforms must stay the same before it is taken
 
 var t := 0.0
@@ -34,7 +34,7 @@ static func wanted() -> bool: return ON and not Device.phone()
 
 func _process(dt: float) -> void:
 	t += dt
-	if t < WAIT or Game.level == null: return
+	if t < wait_s or Game.level == null: return
 	if not _begun: _begun = true; stack = [Game.level]
 	if not stack.is_empty():
 		for k in 500:
@@ -85,10 +85,10 @@ static func _tris(m: Mesh) -> int:
 func _fits(g: MultiMeshInstance3D) -> bool:
 	var mm := g.multimesh
 	if g.get_script() != null or mm == null or mm.mesh == null or not g.is_visible_in_tree(): return false
-	if g.visibility_range_end > 0.0 or g.visibility_range_begin > 0.0 or g.custom_aabb.has_volume(): return false
+	if not _range_ok(g) or g.custom_aabb.has_volume(): return false
 	if mm.transform_format != MultiMesh.TRANSFORM_3D or mm.visible_instance_count >= 0 or mm.instance_count < 8 or mm.custom_aabb.has_volume(): return false
 	if DisplayServer.get_name() == "headless": return false       # (the dummy renderer keeps no instances)
-	if _tris(mm.mesh) * mm.instance_count < MIN_TRIS * 4: return false
+	if _tris(mm.mesh) * mm.instance_count < min_tris * 4: return false
 	for i in mm.mesh.get_surface_count():
 		if mm.mesh is ArrayMesh and mm.mesh.surface_get_primitive_type(i) != Mesh.PRIMITIVE_TRIANGLES: return false
 		for m: Material in [g.material_override, g.material_overlay, mm.mesh.surface_get_material(i)]:
@@ -96,6 +96,9 @@ func _fits(g: MultiMeshInstance3D) -> bool:
 				if m is ShaderMaterial and m.shader and m.shader.code.contains("INSTANCE_ID"): return false
 				m = m.next_pass
 	return true
+
+func _range_ok(g: MultiMeshInstance3D) -> bool: return g.visibility_range_end <= 0.0 and g.visibility_range_begin <= 0.0
+func _added(_g: MultiMeshInstance3D, _made: Array[MultiMeshInstance3D]) -> void: pass
 
 ## its handles in cam254 (each holds the MultiMesh once), or [] when somebody else holds it too
 func _holders(mm: MultiMesh) -> Array:
@@ -129,7 +132,7 @@ func _split(g: MultiMeshInstance3D) -> void:
 			var k := Vector2i((pos[i] / size).floor())
 			if not cells.has(k): cells[k] = PackedInt32Array()
 			cells[k].append(i)
-		if cells.size() < 2 or tr * mm.instance_count / cells.size() >= MIN_TRIS: break
+		if cells.size() < 2 or tr * mm.instance_count / cells.size() >= min_tris: break
 		size *= 1.4
 	if size > MAX_CELL: return                  # (the sky's domes and glowing rings: far versions broke the thin rings up)
 	await _next()
@@ -167,6 +170,7 @@ func _split(g: MultiMeshInstance3D) -> void:
 		for n in made: n.free()
 		stats.held += 1; return
 	for n in made: g.add_child(n)
+	_added(g, made)
 	for h in hs:
 		var s: Array = spot[h[1][1]]
 		stats.cam += 1

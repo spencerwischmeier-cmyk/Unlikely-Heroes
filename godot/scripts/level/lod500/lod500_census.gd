@@ -11,6 +11,7 @@ var _args_pc := OS.get_cmdline_user_args().has("--draw309-pc")
 func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--lod500-census="): top = int(a.get_slice("=", 1))
+		if a.begins_with("--lod500-wait="): wait = float(a.get_slice("=", 1))
 
 func _process(dt: float) -> void:
 	t += dt; get_viewport().disable_3d = t < 1000.0 and _args_pc
@@ -95,6 +96,8 @@ func _view(cam: Camera3D, yaw: float) -> void:
 		if out: continue
 		var near := xf.origin.clamp(bb.position, bb.end).distance_to(xf.origin)
 		if g.visibility_range_end > 0.0 and xf.origin.distance_to(c) > g.visibility_range_end + g.visibility_range_end_margin: continue
+		var past := g.get_node_or_null(g.visibility_parent) as GeometryInstance3D if not g.visibility_parent.is_empty() else null      # zone585: drawn while its stand-in isn't in range
+		if past and xf.origin.distance_to((past.global_transform * past.custom_aabb).get_center()) > past.visibility_range_begin: continue
 		if g.visibility_range_begin > 0.0 and xf.origin.distance_to(c) < g.visibility_range_begin - g.visibility_range_begin_margin: continue
 		var cnt := 1
 		if g is MultiMeshInstance3D: cnt = g.multimesh.visible_instance_count if g.multimesh.visible_instance_count >= 0 else g.multimesh.instance_count
