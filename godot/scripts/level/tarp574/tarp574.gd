@@ -8,8 +8,8 @@ extends RefCounted
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-tarp574") and preload("res://scripts/device.gd").tier() == "pc"
 const J535 := preload("res://scripts/level/jib535/jib535.gd")
 const K511 := preload("res://scripts/level/kit511/kit511.gd")
-const SUB := 6          # sheet columns per fold
-const ROWS := 12
+const SUB := 5          # sheet columns per fold
+const ROWS := 9
 
 static var _kept := {}
 
@@ -124,11 +124,11 @@ static func _lashing(cols: int, v: int) -> Mesh:
 	var key := "lash%d_%d" % [cols, v]
 	if _kept.has(key): return _kept[key]
 	var st := J535._tool(); st.set_smooth_group(0)
-	var wide := cols * 0.47; var n := cols * 9; const R := 7
+	var wide := cols * 0.47; var n := cols * 7; const R := 5
 	var ring := func(i: int, k: int) -> Array:
 		var s := float(i) / n * cols; var tie := fmod(s, 2.0) / 2.0
 		var c := Vector3(s / cols - 0.5, 0.005 - 0.018 * sin(tie * PI), 0.075)
-		var w := TAU * k / R; var lay := cos(3.0 * w - i * 1.6)                    # three strands laid round each other
+		var w := TAU * k / R; var lay := cos(3.0 * w - i * 2.05)                    # three strands laid round each other
 		var r := 0.0155 + 0.0035 * lay
 		return [c + Vector3(0, sin(w) * r, cos(w) * r), 0.86 + 0.18 * lay]
 	for i in n:
@@ -141,8 +141,8 @@ static func _lashing(cols: int, v: int) -> Mesh:
 	for c in range(0, cols + 1, 2):
 		var s := clampf(float(c), 0.14, cols - 0.14)
 		var p := _at(s, 0.065, cols, v)
-		var loop := TorusMesh.new(); loop.inner_radius = 0.026; loop.outer_radius = 0.04; loop.rings = 10; loop.ring_segments = 5
-		var eye := TorusMesh.new(); eye.inner_radius = 0.013; eye.outer_radius = 0.027; eye.rings = 10; eye.ring_segments = 4
+		var loop := TorusMesh.new(); loop.inner_radius = 0.026; loop.outer_radius = 0.04; loop.rings = 9; loop.ring_segments = 4
+		var eye := TorusMesh.new(); eye.inner_radius = 0.013; eye.outer_radius = 0.027; eye.rings = 9; eye.ring_segments = 3
 		var sq := Basis.from_scale(Vector3(1.0 / wide, 1, 1))                         # the sheet is stretched along X only
 		var mid := Vector3(p.x, (p.y + 0.01) * 0.5, 0.082)
 		_tinted(out, loop, Color(0.92, 0.92, 0.92), Transform3D(sq * Basis.from_scale(Vector3(1, absf(p.y) * 0.5 / 0.033 + 0.45, 1)) * Basis(Vector3.UP, 0.35) * Basis(Vector3.BACK, PI / 2), mid))
@@ -159,8 +159,8 @@ static func _tinted(st: SurfaceTool, m: Mesh, c: Color, x: Transform3D) -> void:
 
 # ---------------------------------------------------------------- planters
 static func _trough(st: SurfaceTool) -> void:
-	for z: float in [-0.142, 0.142]:
-		for k in 3: _plank(st, Vector3(1.16, 0.082, 0.022), Vector3(0, -0.088 + k * 0.088, z), 0.92 + 0.08 * ((k * 2) % 3))
+	for k in 3: _plank(st, Vector3(1.16, 0.082, 0.022), Vector3(0, -0.088 + k * 0.088, 0.142), 0.92 + 0.08 * ((k * 2) % 3))
+	_plank(st, Vector3(1.16, 0.258, 0.022), Vector3(0, 0, -0.142), 0.9)                                                     # wall side
 	for x: float in [-0.585, 0.585]:
 		for k in 3: _plank(st, Vector3(0.022, 0.082, 0.27), Vector3(x, -0.088 + k * 0.088, 0), 0.95 + 0.05 * (k % 2))
 	for x: float in [-0.575, 0.575]: for z: float in [-0.14, 0.14]: _plank(st, Vector3(0.045, 0.27, 0.036), Vector3(x, -0.005, z), 0.85)
