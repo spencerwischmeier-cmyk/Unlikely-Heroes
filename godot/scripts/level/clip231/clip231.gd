@@ -288,8 +288,9 @@ func _grid_start() -> void:
 ## perf289: the scene walk that lists every mesh near a crowd layer, a slice a frame (about 1.5 ms; it took up to 2.8 s
 ## in one frame at load). Same walk order, so the same list; a node freed meanwhile is skipped.
 var _scan: Array = []
+var _f0 := 0
 func _scan_begin() -> void:
-	_t0 = Time.get_ticks_msec()
+	_t0 = Time.get_ticks_msec(); _f0 = Engine.get_process_frames()
 	_scan = [Game.main]
 
 func _scan_step(until: int) -> bool:
@@ -378,6 +379,23 @@ func _add_work(mesh: Mesh, xf: Transform3D, lys: PackedInt32Array) -> void:
 
 ## crowd layers whose rect and height band an AABB reaches
 func _layers_near(ab: AABB) -> PackedInt32Array:
+	if not P499.ON: return _layers_near_old(ab)
+	if _lb.size() != crowd.layers.size() * 6:      # perf499: the layers' bounds in one packed array (they never move)
+		_lb.clear()
+		for ly in crowd.layers:
+			var r: Rect2 = ly.rect
+			_lb.append_array(PackedFloat64Array([r.position.x, r.end.x, r.position.y, r.end.y, float(ly.y) + BAND_LO - 1.0, float(ly.y) + BAND_HI + 1.5]))
+	var out := PackedInt32Array()
+	var x0 := ab.position.x; var x1 := ab.end.x; var z0 := ab.position.z; var z1 := ab.end.z
+	var k := 0
+	for i in range(0, _lb.size(), 6):
+		if not (x0 > _lb[i + 1] or x1 < _lb[i] or z0 > _lb[i + 3] or z1 < _lb[i + 2] or ab.end.y < _lb[i + 4] or ab.position.y > _lb[i + 5]): out.append(k)
+		k += 1
+	if P499.CHECK: P499.check("clip231 layers near", out == _layers_near_old(ab))
+	return out
+
+var _lb := PackedFloat64Array()
+func _layers_near_old(ab: AABB) -> PackedInt32Array:
 	var out := PackedInt32Array()
 	for li in crowd.layers.size():
 		var ly: Dictionary = crowd.layers[li]
@@ -493,6 +511,7 @@ func _grid_tail() -> bool:
 	if log_on: print("[clip231] crowd: %d people stepped out of blocked cells" % moved)
 	if log_on: print("[clip231] grid hash %s" % _grid_hash(lys))
 	if log_on: print("[clip231] crowd grid at %.1f s: %d meshes sampled, cells blocked per layer %s, %d ms (%d ms of work, longest frame %.1f ms in %s; longest step %.1f ms, %s)" % [Time.get_ticks_msec() / 1000.0, _work.size(), _blocked, Time.get_ticks_msec() - _t0, _cpu_us / 1000, _max_us / 1000.0, _max_ph, _max_op / 1000.0, _max_what])
+	if log_on: print("[clip231] crowd grid took %d frames" % (Engine.get_process_frames() - _f0))
 	_work.clear(); _hit_cells.clear(); _reach.clear()
 	return true
 
