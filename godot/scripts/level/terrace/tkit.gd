@@ -16,6 +16,7 @@ const T541 := preload("res://scripts/level/tkit541/tkit541.gd")     # tkit541: s
 const G656 := preload("res://scripts/level/g656/g656.gd")     # g656: worn stone treads (PC)
 const R608 := preload("res://scripts/level/rock608/rock608.gd")     # rock608: laid sandstone on PC
 static var _meshes := {}
+const H691 := preload("res://scripts/level/heap691/heap691.gd")     # heap691: slatted crates, framed stalls, turned tables, woven rugs (PC)
 const L611 := preload("res://scripts/level/leaf611/leaf611.gd")
 static var _batches := {}
 
@@ -50,7 +51,7 @@ static func flush() -> void:
 static func add(mesh: Mesh, mat: Material, xf: Transform3D, shadow := true, color = null) -> void:
 	var ball := Mat500.ball(mesh, _meshes.get("sphere"), mat, _mats, xf.basis.x.length())
 	if ball.size(): mesh = ball[0]; mat = ball[1]
-	var key := "%d_%d" % [mesh.get_instance_id(), mat.get_instance_id()] + L611.square(mesh, xf.origin)      # leaf611: leaf balls in squares
+	var key := "%d_%d" % [mesh.get_instance_id(), mat.get_instance_id()] + L611.square(mesh, xf.origin) + H691.square(mesh, xf.origin)      # leaf611: leaf balls in squares
 	if not _batches.has(key): _batches[key] = { mesh = mesh, mat = mat, xf = [], colors = [], shadow = shadow }
 	var b: Dictionary = _batches[key]
 	b.xf.append(xf)
@@ -560,12 +561,14 @@ static func spice_bowls(xf: Transform3D, w: float) -> void:
 static func stall(pos: Vector3, yaw: float, c1: String, c2: String, text: String, goods := "spice") -> void:
 	var T := Transform3D(Basis(Vector3.UP, yaw), pos)
 	# counter, back shelf and side posts
-	add(box_mesh(), mat("wood_dark"), T * tf(Vector3(0, 0.5, 0.35), Vector3(2.8, 1.0, 0.8)))
-	add(box_mesh(), mat("wood"), T * tf(Vector3(0, 1.04, 0.4), Vector3(3.0, 0.08, 1.0)))
-	add(box_mesh(), mat("terracotta"), T * tf(Vector3(0, 0.5, 0.76), Vector3(2.6, 0.7, 0.04)), false)
-	add(box_mesh(), mat("wood"), T * tf(Vector3(0, 1.1, -0.9), Vector3(2.8, 2.2, 0.35)))
+	var ours := H691.stand(load("res://scripts/level/terrace/tkit.gd"), T)
+	if not ours:
+		add(box_mesh(), mat("wood_dark"), T * tf(Vector3(0, 0.5, 0.35), Vector3(2.8, 1.0, 0.8)))
+		add(box_mesh(), mat("wood"), T * tf(Vector3(0, 1.04, 0.4), Vector3(3.0, 0.08, 1.0)))
+		add(box_mesh(), mat("terracotta"), T * tf(Vector3(0, 0.5, 0.76), Vector3(2.6, 0.7, 0.04)), false)
+		add(box_mesh(), mat("wood"), T * tf(Vector3(0, 1.1, -0.9), Vector3(2.8, 2.2, 0.35)))
 	for sh_y in [1.0, 1.6]:
-		add(box_mesh(), mat("wood_dark"), T * tf(Vector3(0, sh_y, -0.68), Vector3(2.7, 0.06, 0.4)), false)
+		if not ours: add(box_mesh(), mat("wood_dark"), T * tf(Vector3(0, sh_y, -0.68), Vector3(2.7, 0.06, 0.4)), false)
 		for i in 5:
 			var jar := Vector3(-1.1 + i * 0.55, sh_y + 0.16, -0.68)
 			add(G503.pick("jar%d" % (i % 2), cyl_mesh(8)), mat(["pot", "brass", "teal", "pot", "terracotta"][(i + int(sh_y * 3)) % 5]), T * tf(jar, Vector3(0.24, 0.28 + 0.06 * (i % 2), 0.24)), false)
@@ -574,7 +577,7 @@ static func stall(pos: Vector3, yaw: float, c1: String, c2: String, text: String
 	# striped awning sloping down to the front, with a scalloped valance
 	for i in 6:
 		var x := -1.5 + 0.25 + i * 0.5
-		add(box_mesh(), mat("cloth_" + (c1 if i % 2 == 0 else c2)), T * tf(Vector3(x, 2.95, -0.1), Vector3(0.5, 0.05, 2.5), Vector3(-0.2, 0, 0)))
+		add(H691.strip(box_mesh()), mat("cloth_" + (c1 if i % 2 == 0 else c2)), T * tf(Vector3(x, 2.95, -0.1), Vector3(0.5, 0.05, 2.5), Vector3(-0.2, 0, 0)))
 	for i in 8:
 		add(pennant_mesh(), mat("flutter"), T * tf(Vector3(-1.5 + 0.19 + i * 0.375, 2.72, 1.15), Vector3(0.38, 0.32, 1)), false, CLOTH[c1 if i % 2 == 0 else c2])
 	# goods on the counter
@@ -603,23 +606,26 @@ static func stall(pos: Vector3, yaw: float, c1: String, c2: String, text: String
 ## a small round tea table with two stools
 static func tea_table(pos: Vector3, yaw := 0.0) -> void:
 	var T := Transform3D(Basis(Vector3.UP, yaw), pos)
-	add(cyl_mesh(14), mat("wood"), T * tf(Vector3(0, 0.78, 0), Vector3(1.2, 0.08, 1.2)))
-	add(cyl_mesh(8), mat("brass"), T * tf(Vector3(0, 0.4, 0), Vector3(0.12, 0.76, 0.12)))
-	add(cyl_mesh(10), mat("brass"), T * tf(Vector3(0, 0.03, 0), Vector3(0.6, 0.06, 0.6)))
-	add(G503.pick("teapot", sphere_mesh()), mat("teal"), T * tf(Vector3(0.1, 0.95, 0), Vector3(0.28, 0.24, 0.28)), false)   # teapot
-	add(cyl_mesh(8), mat("teal"), T * tf(Vector3(0.28, 0.98, 0), Vector3(0.05, 0.18, 0.05), Vector3(0, 0, -0.9)), false)
+	var ours := H691.table(load("res://scripts/level/terrace/tkit.gd"), T)
+	if not ours:
+		add(cyl_mesh(14), mat("wood"), T * tf(Vector3(0, 0.78, 0), Vector3(1.2, 0.08, 1.2)))
+		add(cyl_mesh(8), mat("brass"), T * tf(Vector3(0, 0.4, 0), Vector3(0.12, 0.76, 0.12)))
+		add(cyl_mesh(10), mat("brass"), T * tf(Vector3(0, 0.03, 0), Vector3(0.6, 0.06, 0.6)))
+		add(G503.pick("teapot", sphere_mesh()), mat("teal"), T * tf(Vector3(0.1, 0.95, 0), Vector3(0.28, 0.24, 0.28)), false)   # teapot
+		add(cyl_mesh(8), mat("teal"), T * tf(Vector3(0.28, 0.98, 0), Vector3(0.05, 0.18, 0.05), Vector3(0, 0, -0.9)), false)
 	for s in [-1, 1]:
-		add(cyl_mesh(8), mat("plaster"), T * tf(Vector3(-0.25 * s, 0.86, 0.3 * s), Vector3(0.12, 0.1, 0.12)), false)
-		add(cyl_mesh(8), mat("wood_dark"), T * tf(Vector3(1.0 * s, 0.2, 0), Vector3(0.36, 0.4, 0.36)))
+		if not ours: add(cyl_mesh(8), mat("plaster"), T * tf(Vector3(-0.25 * s, 0.86, 0.3 * s), Vector3(0.12, 0.1, 0.12)), false)
+		if not ours: add(cyl_mesh(8), mat("wood_dark"), T * tf(Vector3(1.0 * s, 0.2, 0), Vector3(0.36, 0.4, 0.36)))
 		add(G503.pick("cushion", sphere_mesh()), mat("cloth_crimson" if s > 0 else "cloth_saffron"), T * tf(Vector3(1.0 * s, 0.45, 0), Vector3(0.55, 0.2, 0.55)), false)
 	solid(T * Vector3(0, 0.45, 0), Vector3(1.1, 0.9, 1.1))
 
 ## crates, sacks and pots in a little heap (decor with one collider)
 static func goods_heap(pos: Vector3, yaw := 0.0, s := 1.0) -> void:
 	var T := Transform3D(Basis(Vector3.UP, yaw), pos)
-	add(box_mesh(), mat("wood"), T * tf(Vector3(0, 0.35, 0) * s, Vector3(0.8, 0.7, 0.8) * s))
-	add(box_mesh(), mat("wood_dark"), T * tf(Vector3(0.75, 0.3, 0.1) * s, Vector3(0.6, 0.6, 0.7) * s, Vector3(0, 0.3, 0)))
-	add(box_mesh(), mat("wood"), T * tf(Vector3(0.1, 0.95, 0.05) * s, Vector3(0.55, 0.5, 0.55) * s, Vector3(0, 0.5, 0)))
+	if not H691.heap(load("res://scripts/level/terrace/tkit.gd"), T, s):
+		add(box_mesh(), mat("wood"), T * tf(Vector3(0, 0.35, 0) * s, Vector3(0.8, 0.7, 0.8) * s))
+		add(box_mesh(), mat("wood_dark"), T * tf(Vector3(0.75, 0.3, 0.1) * s, Vector3(0.6, 0.6, 0.7) * s, Vector3(0, 0.3, 0)))
+		add(box_mesh(), mat("wood"), T * tf(Vector3(0.1, 0.95, 0.05) * s, Vector3(0.55, 0.5, 0.55) * s, Vector3(0, 0.5, 0)))
 	add(G503.pick("sack", sphere_mesh()), mat("cloth_cream"), T * tf(Vector3(-0.7, 0.4, 0.2) * s, Vector3(0.7, 0.85, 0.6) * s))
 	add(G503.pick("spice", sphere_mesh()), mat(["spice_red", "spice_yellow", "spice_orange"][int(absf(pos.x)) % 3]), T * tf(Vector3(-0.7, 0.82, 0.2) * s, Vector3(0.5, 0.2, 0.45) * s), false)
 	add(G503.pick("pot", cyl_mesh(10)), mat("pot"), T * tf(Vector3(0.2, 0.3, 0.75) * s, Vector3(0.45, 0.6, 0.45) * s))
@@ -665,6 +671,7 @@ static func vines(a: Vector3, b: Vector3, side: Vector3, density := 1.2) -> void
 ## a patterned rug on the floor (decor only, flush with the floor)
 static func rug(pos: Vector3, w: float, d: float, c1: String, c2: String, yaw := 0.0) -> void:
 	var T := Transform3D(Basis(Vector3.UP, yaw), pos)
+	if H691.rug(load("res://scripts/level/terrace/tkit.gd"), T, w, d, c1, c2): return
 	add(box_mesh(), mat("cloth_" + c1), T * tf(Vector3(0, 0.012, 0), Vector3(w, 0.024, d)), false)
 	add(box_mesh(), mat("cloth_" + c2), T * tf(Vector3(0, 0.016, 0), Vector3(w * 0.78, 0.024, d * 0.72)), false)
 	add(box_mesh(), mat("cloth_" + c1), T * tf(Vector3(0, 0.02, 0), Vector3(w * 0.5, 0.024, d * 0.35)), false)
