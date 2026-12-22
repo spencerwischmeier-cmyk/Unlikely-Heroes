@@ -269,6 +269,7 @@ func _boom_polish(dt: float, want: float) -> float:
 	_boom_q.motion = dir * want
 	if r2.size() > 0 and r2[0] < 1.0:
 		want_len = minf(want_len, maxf(want * r2[0] + 0.1, minf(1.5, free)))
+	want_len = preload("res://scripts/level/grind495/grind495.gd").boom_in(from, dir, want, want_len)       # grind495: on a rail, in ahead of a railing it crosses, no snap
 	if target:
 		var at := from + dir * free
 		_rq.exclude = _ex
