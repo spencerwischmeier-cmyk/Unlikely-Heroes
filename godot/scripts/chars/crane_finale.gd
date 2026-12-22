@@ -34,7 +34,6 @@ extends Node3D
 
 const Look := preload("res://scripts/level/hazards/look.gd")
 const Device := preload("res://scripts/device.gd")
-const P515 := preload("res://scripts/level/plate515/plate515.gd")
 const Roster := preload("res://scripts/level/enemy_roster.gd")   # foes41
 const PING_COL := Color(0.62, 1.0, 0.35)
 const MAG_COL := Color(0.45, 0.75, 1.0)
@@ -303,8 +302,6 @@ func _tick_ping(dt: float) -> void:
 func _build_shutter() -> void:
 	shutter = Node3D.new(); shutter.position = Vector3(0, 3.4, 1.56); shutter.visible = false
 	boss.turn.add_child(shutter)
-	P515.warm()
-	if P515.ON: P515.shutter(shutter); return
 	Look.piece(shutter, Look.box(Vector3(2.3, 1.5, 0.16)), Look.mat("metal:#5b6068"))
 	for y in [-0.55, 0.55]: Look.piece(shutter, Look.box(Vector3(2.34, 0.16, 0.2)), Look.mat("hazard"), Vector3(0, y, 0))
 	for x in [-0.9, -0.3, 0.3, 0.9]:
@@ -802,19 +799,15 @@ class Buzzer extends Node3D:
 	func _ready() -> void:
 		hp = kit.BUZZ_HP
 		add_to_group("targets"); add_to_group("boss_parts")
-		rotor = Node3D.new(); rotor.position = Vector3(0, 0.3, 0); add_child(rotor)
-		if P515.ON: eye = P515.buzzer(self, rotor)
-		else: _plain()
-		var sb := StaticBody3D.new(); sb.collision_layer = 4; sb.collision_mask = 0
-		var cs := CollisionShape3D.new(); var sh := SphereShape3D.new(); sh.radius = 0.5; cs.shape = sh
-		sb.add_child(cs); sb.set_meta("owner", self); add_child(sb)
-
-	func _plain() -> void:
 		Look.piece(self, Look.cyl(0.36, 0.3, 0.2, 14), Look.mat("paint:#e2b12c"))
 		Look.piece(self, Look.ball(0.2), Look.mat("metal:#3a3f48"), Vector3(0, 0.12, 0))
 		eye = Look.piece(self, Look.box(Vector3(0.26, 0.08, 0.06)), Look.mat("glow:#ff3a2a:4"), Vector3(0, 0.0, 0.32), false)
 		Look.piece(self, Look.cyl(0.05, 0.02, 0.22, 6), Look.mat("metal:#20242a"), Vector3(0, -0.2, 0), false)
+		rotor = Node3D.new(); rotor.position = Vector3(0, 0.3, 0); add_child(rotor)
 		Look.piece(rotor, Look.box(Vector3(0.95, 0.02, 0.09)), Look.mat("metal:#20242a"), Vector3.ZERO, false)
+		var sb := StaticBody3D.new(); sb.collision_layer = 4; sb.collision_mask = 0
+		var cs := CollisionShape3D.new(); var sh := SphereShape3D.new(); sh.radius = 0.5; cs.shape = sh
+		sb.add_child(cs); sb.set_meta("owner", self); add_child(sb)
 
 	func center() -> Vector3: return global_position
 	func can_fire() -> bool: return not dead and born > 1.2 and stun <= 0.0 and tell_t < 0.0
