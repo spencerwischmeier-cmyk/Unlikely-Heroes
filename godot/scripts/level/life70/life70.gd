@@ -15,7 +15,6 @@ extends "res://scripts/level/life48/life48.gd"
 ## --life70-calm / --life70-panic force the sky traffic state, --life70-shots=<prefix> --life70-cam=... for stills.
 
 const Props := preload("res://scripts/level/life/life_props.gd")
-const S560 := preload("res://scripts/level/step560/step560.gd")   # the lift truck and its crate up close (PC)
 const Extras := preload("res://scripts/level/life70/life70_extras.gd")
 
 static func on70() -> bool: return not OS.get_cmdline_user_args().has("--no-life70")
@@ -114,8 +113,8 @@ func _haul(r: Rect2, y: float, len_: float, kind: String, tint := Color(1, 1, 1)
 		body = _model(BOT, tint, "bot70_%s" % tint.to_html()); body.scale = Vector3.ONE * 0.9; holder.add_child(body)
 		crate.mesh = _box(Vector3(0.5, 0.4, 0.5)); crate.material_override = _mat("crate", Color(0.52, 0.4, 0.26))
 	else:
-		var f: MeshInstance3D = S560.forklift() if S560.ON else _forklift(); f.scale = Vector3.ONE * 1.1; holder.add_child(f)
-		crate.mesh = S560.crate(Vector3(0.9, 0.8, 0.9)) if S560.ON else _box(Vector3(0.9, 0.8, 0.9)); crate.material_override = null if S560.ON else _mat("crate70", Color(0.85, 0.62, 0.2))
+		var f := _forklift(); f.scale = Vector3.ONE * 1.1; holder.add_child(f)
+		crate.mesh = _box(Vector3(0.9, 0.8, 0.9)); crate.material_override = _mat("crate70", Color(0.85, 0.62, 0.2))
 	holder.add_child(crate)
 	_add(holder, a, 0.0)
 	var it := { k = "bot", n = holder, body = body, crate = crate, a = a, b = b, u = rng.randf(), dir = 1, pause = 0.0, sp = rng.randf_range(0.9, 1.3) if kind == "bot" else rng.randf_range(1.4, 1.9),
