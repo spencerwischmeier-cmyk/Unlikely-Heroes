@@ -9,6 +9,7 @@ extends Node3D
 
 const DIR := "res://models/chaos/"
 const M := preload("res://scripts/mats.gd")
+const B514 := preload("res://scripts/level/bags514/bags514.gd")
 
 static var _meshes := {}         # glb name -> ArrayMesh (all parts merged, one surface per material)
 static var _fire_mat: Material
@@ -51,6 +52,7 @@ static func mesh_of(name_: String) -> ArrayMesh:
 		st.commit(am)
 		am.surface_set_material(am.get_surface_count() - 1, m)
 	root.free()
+	am = B514.dress(name_, am)   # bags514: luggage shapes on PC
 	_meshes[name_] = am
 	return am
 
