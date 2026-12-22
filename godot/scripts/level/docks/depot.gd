@@ -80,7 +80,7 @@ static func beacon(L: Node3D, A: Node3D, pos: Vector3, c: Color, period := 1.6, 
 	var mi: MeshInstance3D = L.mesh_at(s, mat, pos, parent)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var cage := CylinderMesh.new(); cage.top_radius = r * 0.9; cage.bottom_radius = r * 1.2; cage.height = r * 0.8
-	L.mesh_at(cage, L.mat_dark, pos - Vector3(0, r * 0.9, 0), parent)
+	preload("res://scripts/level/lamp531/lamp531.gd").signal_light(mi, r, L.mesh_at(cage, L.mat_dark, pos - Vector3(0, r * 0.9, 0), parent))   # lamp531
 	if light:
 		var l := OmniLight3D.new(); l.light_color = c; l.light_energy = 1.2; l.omni_range = 5.0; l.shadow_enabled = false
 		l.position = pos; parent.add_child(l)
@@ -441,9 +441,9 @@ static func _warehouse(L: Node3D, A: Node3D) -> void:
 		l.position = p; L.add_child(l)
 		L.cyl(p + Vector3(0, 0.6, 0), 0.02, 0.02, 1.2, L.mat_dark, 4)
 		var shade := CylinderMesh.new(); shade.top_radius = 0.15; shade.bottom_radius = 0.55; shade.height = 0.35
-		L.mesh_at(shade, L.mat_dark, p + Vector3(0, 0.1, 0))
+		var smi: MeshInstance3D = L.mesh_at(shade, L.mat_dark, p + Vector3(0, 0.1, 0))
 		var bulb := SphereMesh.new(); bulb.radius = 0.18; bulb.height = 0.36
-		L.mesh_at(bulb, M.glow(Color(1, 0.85, 0.6), 6.0), p - Vector3(0, 0.05, 0))
+		preload("res://scripts/level/lamp531/lamp531.gd").hanging(smi, L.mesh_at(bulb, M.glow(Color(1, 0.85, 0.6), 6.0), p - Vector3(0, 0.05, 0)))   # lamp531
 
 	# ---- LINE 1: the raised belt running west with crates riding it; the red button at its far end
 	var y1 := 3.0

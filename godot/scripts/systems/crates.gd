@@ -55,6 +55,7 @@ class Crate extends StaticBody3D:
 			var mi := MeshInstance3D.new(); mi.mesh = tm; mi.material_override = bm
 			mi.position = Vector3(0, size * 0.5, sz * (size * 0.5 + 0.02)); mi.rotation.x = PI / 2; mi.scale = Vector3(1, 0.25, 1)
 			if P505.ON: mi.mesh = P505.cog(snappedf(size * 0.21, 0.001), 0.03); mi.rotation.x = 0.0; mi.scale = Vector3.ONE
+			preload("res://scripts/level/cele533/cele533.gd").badge(mi, size)   # cele533
 			add_child(mi)
 
 	func center() -> Vector3:

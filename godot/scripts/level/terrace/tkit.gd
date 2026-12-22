@@ -8,6 +8,7 @@ const M := preload("res://scripts/mats.gd")
 
 static var root: Node3D
 static var _mats := {}
+const T541 := preload("res://scripts/level/tkit541/tkit541.gd")     # tkit541: smooth outlines on PC
 static var _meshes := {}
 static var _batches := {}
 
@@ -57,19 +58,19 @@ static func box_mesh() -> Mesh:
 static func cyl_mesh(sides := 12) -> Mesh:
 	var k := "cyl%d" % sides
 	if not _meshes.has(k):
-		var c := CylinderMesh.new(); c.top_radius = 0.5; c.bottom_radius = 0.5; c.height = 1.0; c.radial_segments = sides; c.rings = 1
+		var c := CylinderMesh.new(); c.top_radius = 0.5; c.bottom_radius = 0.5; c.height = 1.0; c.radial_segments = sides; c.rings = 1; T541.smooth(c)
 		_meshes[k] = c
 	return _meshes[k]
 
 static func sphere_mesh() -> Mesh:
 	if not _meshes.has("sphere"):
-		var s := SphereMesh.new(); s.radius = 0.5; s.height = 1.0; s.radial_segments = 12; s.rings = 6
+		var s := SphereMesh.new(); s.radius = 0.5; s.height = 1.0; s.radial_segments = 12; s.rings = 6; T541.ball(s)
 		_meshes["sphere"] = s
 	return _meshes["sphere"]
 
 static func cone_mesh() -> Mesh:
 	if not _meshes.has("cone"):
-		var c := CylinderMesh.new(); c.top_radius = 0.0; c.bottom_radius = 0.5; c.height = 1.0; c.radial_segments = 8; c.rings = 1
+		var c := CylinderMesh.new(); c.top_radius = 0.0; c.bottom_radius = 0.5; c.height = 1.0; c.radial_segments = 8; c.rings = 1; T541.smooth(c)
 		_meshes["cone"] = c
 	return _meshes["cone"]
 
@@ -116,7 +117,7 @@ static func rock_mesh(kind: int) -> Mesh:
 	var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
 	for i in idx.size(): st.add_vertex(v[idx[i]])
 	st.generate_normals()
-	var m := st.commit()
+	var m := T541.rock(st.commit(), kind == 3)
 	_meshes[key] = m
 	return m
 
@@ -130,7 +131,7 @@ static func sprocket_mesh() -> Mesh:
 	for i in 8:
 		var a := i * TAU / 8
 		st.append_from(tooth, 0, Transform3D(Basis(Vector3.FORWARD, a), Vector3(sin(a), cos(a), 0) * 0.28))
-	var m := st.commit()
+	var m := T541.gear(st.commit())
 	_meshes["sprocket"] = m
 	return m
 

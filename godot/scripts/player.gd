@@ -292,7 +292,7 @@ func _fur(n: Node) -> void:
 				f.roughness = maxf(f.roughness, 0.55)
 				# the hurt flash (_animate) drives these; fur_mats was never filled, so hits showed no flash
 				if not f.emission_enabled:
-					f.emission_enabled = true; f.emission = Color(1.0, 0.18, 0.12); f.emission_energy_multiplier = 0.0
+					f.emission_enabled = true; f.emission = preload("res://scripts/level/flash503/flash503.gd").vesk_color(Color(1.0, 0.18, 0.12)); f.emission_energy_multiplier = 0.0
 					fur_mats.append(f)
 				mi.set_surface_override_material(i, f)
 
@@ -336,7 +336,7 @@ func _hurt_flash(n: Node) -> void:
 			var m := mi.get_active_material(i)
 			if m is StandardMaterial3D and not (m as StandardMaterial3D).emission_enabled:
 				var f := (m as StandardMaterial3D).duplicate() as StandardMaterial3D
-				f.emission_enabled = true; f.emission = Color(1.0, 0.18, 0.12); f.emission_energy_multiplier = 0.0
+				f.emission_enabled = true; f.emission = preload("res://scripts/level/flash503/flash503.gd").vesk_color(Color(1.0, 0.18, 0.12)); f.emission_energy_multiplier = 0.0
 				fur_mats.append(f)
 				mi.set_surface_override_material(i, f)
 
@@ -1312,7 +1312,7 @@ func _animate(dt: float) -> void:
 	hurt_t = maxf(0.0, hurt_t - dt)
 	var fl := sin(clampf(hurt_t / 0.35, 0.0, 1.0) * PI) * 0.35
 	if VH448.ON: fl = VH448.pitch(self, dt)   # vhit448: tips away from the hit, sized by tier; none while aiming / locked
-	for m in fur_mats: (m as StandardMaterial3D).emission_energy_multiplier = (hurt_t / 0.35) * 1.6
+	for m in fur_mats: (m as StandardMaterial3D).emission_energy_multiplier = (hurt_t / 0.35) * preload("res://scripts/level/flash503/flash503.gd").vesk_peak(1.6)   # flash503
 	flip_t = maxf(0.0, flip_t - dt)
 	if grounded or riding or swing_hook: flip_t = 0.0
 	var flip := TAU * smoothstep(0.42, 0.0, flip_t) if flip_t > 0.0 else 0.0
@@ -1396,6 +1396,7 @@ func _build_weapons() -> void:
 		body.add_child(holder)
 		var m: Node3D = load(WEAPON_MODELS[id]).instantiate()
 		holder.add_child(m)
+		preload("res://scripts/level/gun506/gun506.gd").finish(m)     # gun506: worn paint and metal instead of flat plastic
 		_shadows(m)
 		holder.set_meta("muzzle", m.find_child("muzzle_*", true, false))
 		holder.set_meta("lv", 0)

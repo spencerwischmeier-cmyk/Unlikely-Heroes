@@ -235,9 +235,11 @@ func _airships() -> void:
 		var cm := StandardMaterial3D.new(); cm.albedo_color = Color(0.3, 0.24, 0.2); cm.emission_enabled = true
 		cm.emission = Color(1.0, 0.7, 0.4); cm.emission_energy_multiplier = 0.4
 		c.material_override = cm; s.add_child(c)
+		var fins: Array = []
 		for k in 2:
-			var f := MeshInstance3D.new(); f.mesh = fin; f.position = Vector3(0, 0, -5.2); f.rotation.z = k * PI / 2
+			var f := MeshInstance3D.new(); fins.append(f); f.mesh = fin; f.position = Vector3(0, 0, -5.2); f.rotation.z = k * PI / 2
 			f.material_override = cm; s.add_child(f)
+		preload("res://scripts/level/ship545/ship545.gd").airship(b, c, fins)     # ship545
 		for m in s.get_children():
 			(m as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var centre := Vector3(rng.randf_range(-60, 60), 0, rng.randf_range(-80, 60))
