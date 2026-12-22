@@ -86,15 +86,16 @@ static func _board(L, tex: String, pos: Vector3, yaw: float) -> void:
 	n.position = pos; n.rotation.y = yaw
 	var cs := CollisionShape3D.new(); var sh := BoxShape3D.new(); sh.size = Vector3(1.4, 2.2, 0.3); cs.shape = sh
 	cs.position = Vector3(0, 1.1, -0.05); n.add_child(cs)
-	if S570.ON: S570.board(n)
-	else:
-		var post := Props._mat("s30post", Color(0.22, 0.22, 0.24), 0.5, 0.5)
-		var ply := Props._mat("s30ply", Color(0.62, 0.5, 0.34), 0.0, 0.85)
-		var yel := Props._mat("s30yel", Color(0.95, 0.72, 0.12), 0.1, 0.5)
-		for sx in [-0.62, 0.62]: Props.box(n, Vector3(0.09, 2.3, 0.09), post, Vector3(sx, 1.15, -0.08))
-		Props.box(n, Vector3(1.36, 1.7, 0.05), ply, Vector3(0, 1.35, -0.06))
-		Props.box(n, Vector3(1.4, 0.16, 0.12), yel, Vector3(0, 0.3, -0.06))
-		Props.box(n, Vector3(1.4, 0.08, 0.14), yel, Vector3(0, 2.26, -0.06))
+	if S570.ON:
+		S570.board(n); Props.picture(n, tex, Vector2(1.06, 1.49), Vector3(0, 1.36, -0.02))
+		return
+	var post := Props._mat("s30post", Color(0.22, 0.22, 0.24), 0.5, 0.5)
+	var ply := Props._mat("s30ply", Color(0.62, 0.5, 0.34), 0.0, 0.85)
+	var yel := Props._mat("s30yel", Color(0.95, 0.72, 0.12), 0.1, 0.5)
+	for sx in [-0.62, 0.62]: Props.box(n, Vector3(0.09, 2.3, 0.09), post, Vector3(sx, 1.15, -0.08))
+	Props.box(n, Vector3(1.36, 1.7, 0.05), ply, Vector3(0, 1.35, -0.06))
+	Props.box(n, Vector3(1.4, 0.16, 0.12), yel, Vector3(0, 0.3, -0.06))
+	Props.box(n, Vector3(1.4, 0.08, 0.14), yel, Vector3(0, 2.26, -0.06))
 	Props.picture(n, tex, Vector2(1.06, 1.49), Vector3(0, 1.36, -0.02))
 
 # ---------------------------------------------------------------- chatter
