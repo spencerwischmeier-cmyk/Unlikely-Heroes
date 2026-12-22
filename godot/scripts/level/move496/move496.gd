@@ -9,7 +9,10 @@ extends RefCounted
 ##   STEP    a step-up hides exactly the move the game made (it used to hide 0.2 m of a 0.07 m move, so he jerked back).
 ##   SPIN    a flip cut short (a wall kick or a landing half way round) unwinds instead of snapping upright.
 ##   GLIDE   the glide clip's end meets its start (its arms jumped 0.9 m every loop).
-## Hooks in player.gd: _step_up (stepped), _animate (body before move495's legs, arms after them).
+## SHOTS never change: _muzzle() keeps giving the spot the gun would have without this piece (gun_at), and from the tick
+## fire is pressed the gun arm and the body are drawn that way too (aim_hold > 0: nothing here moves them).
+## Hooks in player.gd: _step_up (stepped, the only place it touches vis_off), _muzzle (gun_at), _animate (plain first, body before
+## move495's legs, arms after them).
 
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-move496")
 
@@ -53,6 +56,10 @@ var back := Vector3.ZERO         # leaning back off a wall (axis * angle, model 
 var step_t := 9.0                # since the last step-up
 var steps := 0                   # step-ups so far (the logger)
 var raise := 0.0                 # blaster tipped up (rad)
+var gun_moved := false           # the drawn gun is not where it would be without this piece ...
+var gun_at := Vector3.ZERO       # ... its muzzle would be here (world)
+var body_moved := false
+var body0 := Transform3D.IDENTITY   # the drawn body before this piece turned it
 var last_q := Quaternion.IDENTITY
 var last_b := Quaternion.IDENTITY
 var kick_was := Vector3.ZERO
@@ -74,12 +81,17 @@ func setup(player: CharacterBody3D) -> void:
 	if p.anim.has_animation("glide"): _close_loop(p.anim.get_animation("glide"))
 	ok = p.m495.ok
 
-## eases the last part of a looping clip back to its first frame
+## eases the last part of a looping clip back to its first frame. The hips-to-blaster chain keeps its own keys (it barely
+## jumps, and the shots leave from there).
 func _close_loop(a: Animation) -> void:
 	if a.has_meta("move496"): return
 	a.set_meta("move496", true)
 	var t0 := a.length * (1.0 - LOOP_FIX)
+	var chain := {}
+	var up := arms[1].hand
+	while up >= 0: chain[String(skel.get_bone_name(up))] = true; up = skel.get_bone_parent(up)
 	for i in a.get_track_count():
+		if chain.has(String(a.track_get_path(i).get_concatenated_subnames())): continue
 		var ty := a.track_get_type(i)
 		if (ty != Animation.TYPE_ROTATION_3D and ty != Animation.TYPE_POSITION_3D) or a.track_get_key_count(i) < 2: continue
 		var first: Variant = a.track_get_key_value(i, 0)
@@ -113,8 +125,11 @@ func body(dt: float) -> void:
 	step_t += dt
 	_holds(dt)
 	var b: Node3D = p.body
+	body0 = b.transform
+	var shooting: bool = p.aim_hold > 0.0
+	if shooting: tip = 0.0; back = Vector3.ZERO; carry_t = UNWIND      # level on this very tick
 	# tipped over the edge while he climbs
-	var over: bool = hold == "ledge" and hold_t < 0.2 and p.aim_hold <= 0.0      # (shooting: the barrel stays on the aim line)
+	var over: bool = hold == "ledge" and hold_t < 0.2 and not shooting
 	tip = lerpf(tip, 1.0 if over else 0.0, 1.0 - exp(-(18.0 if over else 9.0) * dt))
 	if tip > 0.005:                                      # the lower the lip, the deeper he bows to it
 		_tilt(b, Vector3.RIGHT, tip * bow, 0.75)
@@ -126,7 +141,7 @@ func body(dt: float) -> void:
 	var q := (face * b.quaternion).normalized()
 	var kicked: bool = p.kick_n != kick_was and p.kick_n != Vector3.ZERO
 	kick_was = p.kick_n
-	if (kicked or last_b.angle_to(b.quaternion) > SPIN) and not p.riding and p.swing_hook == null:
+	if (kicked or last_b.angle_to(b.quaternion) > SPIN) and not p.riding and p.swing_hook == null and not shooting:
 		carry0 = (last_q * q.inverse()).normalized(); carry_t = 0.0
 	last_b = b.quaternion
 	carry_t += dt
@@ -234,11 +249,37 @@ func _feet(dt: float) -> void:
 func pose(dt: float) -> void:
 	if not ok: return
 	var free: bool = not p.riding and p.swing_hook == null and p.melee_t <= 0.0
-	_blaster(dt, free)
+	var g := arms[1]
+	var was := [skel.get_bone_pose_rotation(g.up), skel.get_bone_pose_rotation(g.fore), skel.get_bone_pose_rotation(g.hand)]
+	if p.aim_hold > 0.0: raise = 0.0; g.off = Vector3.ZERO; g.goal = Vector3.ZERO; g.n = Vector3.ZERO; g.bend = 0.0; g.swing = 0.0
+	else: _blaster(dt, free)
 	var sp := p.get_world_3d().direct_space_state
 	for i in 2:
-		_arm(i, dt, free, sp)
+		if i == 0 or p.aim_hold <= 0.0: _arm(i, dt, free, sp)
 		arms[i].el = skel.get_bone_global_pose(arms[i].fore).origin - skel.get_bone_global_pose(arms[i].up).origin
+	_shot_spot(was)
+
+## start of the tick: the layers that aim the gun read the body as it stands, so they get it without this piece's lean
+func plain() -> void:
+	if body_moved: p.body.transform = body0; body_moved = false
+
+## where the muzzle would be without this piece: that is where a shot leaves from, so no wall contact can move one
+func _shot_spot(was: Array) -> void:
+	var g := arms[1]
+	var ids := [g.up, g.fore, g.hand]
+	var now := [skel.get_bone_pose_rotation(g.up), skel.get_bone_pose_rotation(g.fore), skel.get_bone_pose_rotation(g.hand)]
+	gun_moved = false
+	body_moved = p.body.transform != body0
+	if now == was and not body_moved: return
+	if p.gun_bone < 0 or p.combat == null: return
+	var b: Transform3D = p.body.transform
+	for i in 3: skel.set_bone_pose_rotation(ids[i], was[i])
+	p.body.transform = body0
+	p._update_weapon(0.0)
+	gun_at = p._muzzle()
+	for i in 3: skel.set_bone_pose_rotation(ids[i], now[i])
+	p.body.transform = b
+	gun_moved = true
 
 func _arm(i: int, dt: float, free: bool, sp: PhysicsDirectSpaceState3D) -> void:
 	var a := arms[i]
@@ -250,7 +291,7 @@ func _arm(i: int, dt: float, free: bool, sp: PhysicsDirectSpaceState3D) -> void:
 	var n := Vector3.ZERO
 	if on: off = grab - hd
 	elif i == 0 and free and hold == "ledge": off = sh + into * 0.3 - Vector3(0, 0.45, 0) - hd      # pushed off: the arm stays down and out
-	elif free and (i == 0 or p.aim_hold <= 0.0):        # (the gun arm is left alone while he shoots)
+	elif free:
 		var ax := Vector3(p.global_position.x, sh.y, p.global_position.z)      # (the shoulder itself may lean over the wall)
 		var h := _ray(sp, ax, hd + (hd - ax).normalized() * PALM)
 		if h and absf(h.normal.y) < 0.6:
@@ -274,7 +315,7 @@ func _blaster(dt: float, free: bool) -> void:
 	var a := arms[1]
 	var xf := skel.global_transform
 	var want := 0.0
-	if free and p.aim_hold <= 0.0 and p.arm_hold > 0.5:
+	if free and p.arm_hold > 0.5:
 		if hold != "": want = 1.25
 		else:
 			var sh: Vector3 = xf * skel.get_bone_global_pose(a.up).origin
@@ -285,7 +326,7 @@ func _blaster(dt: float, free: bool) -> void:
 			var h := _ray(p.get_world_3d().direct_space_state, from, from + f * (ln + (el - from).dot(f)))
 			if h and absf(h.normal.y) < 0.6:
 				want = acos(clampf(((h.position as Vector3).distance_to(from) - (el - from).dot(f)) / ln, 0.15, 1.0))
-	raise = lerpf(raise, want, 1.0 - exp(-(40.0 if p.aim_hold > 0.0 else 14.0) * dt))
+	raise = lerpf(raise, want, 1.0 - exp(-14.0 * dt))
 	if raise < 0.01: return
 	var turn := Quaternion(Vector3.LEFT, raise)              # skeleton space: he faces +Z
 	var g := skel.get_bone_global_pose(a.fore).basis.get_rotation_quaternion()

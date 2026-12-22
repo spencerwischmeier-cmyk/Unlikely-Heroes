@@ -967,6 +967,7 @@ func respawn() -> void:
 	Game.player_respawned.emit(respawn_pos)
 
 func _muzzle() -> Vector3:
+	if m496.gun_moved: return m496.gun_at   # move496: a gun tipped up at a wall does not move the shot
 	var wm: Node3D = weapon_models.get(held_weapon)
 	if wm and wm.visible:
 		var mz: Node3D = wm.get_meta("muzzle")
@@ -1249,6 +1250,7 @@ func _play(n: String, blend := 0.15, spd := 1.0) -> void:
 		anim.play(n, blend)
 
 func _animate(dt: float) -> void:
+	m496.plain()   # move496: every layer below starts from the body without its lean
 	anim_t += dt
 	var aiming := aim_hold > 0.0
 	if face: _pilot_face(aiming)
