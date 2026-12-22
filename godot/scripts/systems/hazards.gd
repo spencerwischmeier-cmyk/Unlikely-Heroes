@@ -145,6 +145,7 @@ func _place_set(id: String, r: Rect2, y: float, spec: Dictionary, marks: Array) 
 ## spike447: _place's work as a list of sets, done a few pieces a frame: the same sets and pieces in the same order,
 ## each fitted against the level (and the pieces already in) just before it goes in, as in one go
 const S447 := preload("res://scripts/level/spike447/spike447.gd")
+const A497 := preload("res://scripts/level/arena497/arena497.gd")     # arena497: a fixed number of pieces a frame, not a time limit
 var _jobs447: Array = []     # [id, rect, y, spec] still to place
 var _ji447 := 0              # the next piece of the first set
 var _marks447: Array = []
@@ -166,6 +167,7 @@ func _place_begin() -> void:
 	if _jobs447.is_empty(): _placed447()
 
 func _place_more(until: int) -> void:
+	var n := 0
 	while not _jobs447.is_empty():
 		var j: Array = _jobs447[0]
 		var id: String = j[0]; var r: Rect2 = j[1]; var y: float = j[2]; var spec: Dictionary = j[3]
@@ -173,10 +175,10 @@ func _place_more(until: int) -> void:
 		var items: Array = spec.items
 		while _ji447 < items.size():
 			_place_item(id, zones[id], r.get_center(), y, items[_ji447], spec, _marks447)
-			_ji447 += 1
-			if Time.get_ticks_usec() >= until and _ji447 < items.size(): return
+			_ji447 += 1; n += 1
+			if not A497.more(n, until) and _ji447 < items.size(): return
 		_jobs447.pop_front(); _ji447 = 0
-		if Time.get_ticks_usec() >= until and not _jobs447.is_empty(): return
+		if not A497.more(n, until) and not _jobs447.is_empty(): return
 	_placed447()
 
 func _placed447() -> void:
