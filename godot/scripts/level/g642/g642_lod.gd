@@ -1,6 +1,6 @@
 extends SceneTree
 ## g642 step check (dev only): how much of a prop changes in the one frame when it swaps to a lighter version, on real Forward+:
-##   xvfb-run -a godot --path godot --rendering-method forward_plus -s res://scripts/level/g642/g642_lod.gd -- --quality=pc [--g642-shots=<dir>] [--g642-only=<name>]
+##   xvfb-run -a godot --path godot --rendering-method forward_plus -s res://scripts/level/g642/g642_lod.gd -- --quality=pc [--g642-shots=<dir>] [--g642-only=<name>] [--g642-from=<m>]
 ## Every new close-up shape stands on a bare floor under the game's own sky. For each lighter version the camera goes to where the
 ## engine takes it, and three pictures are compared: just before, just after, and one frame of running (15 cm) later with no swap.
 ## `step` over `move` = the swap shows more than the player's own movement does. Pixels are those of a 1080p screen at 70 degrees.
@@ -9,6 +9,7 @@ const SZ := Vector2i(640, 360)
 var cam: Camera3D
 var props := {}      # name -> [mesh, scale, multimesh]
 var dir := ""
+var from := 2.0     # `--g642-from=<m>`: start walking out here (to split a long check)
 
 func _initialize() -> void: _run.call_deferred()
 
@@ -16,6 +17,7 @@ func _run() -> void:
 	var only := ""
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--g642-shots="): dir = a.get_slice("=", 1)
+		if a.begins_with("--g642-from="): from = float(a.get_slice("=", 1))
 		if a.begins_with("--g642-only="): only = a.get_slice("=", 1)
 	root.size = SZ
 	var w := Node3D.new(); root.add_child(w); current_scene = w
@@ -58,13 +60,13 @@ func _one(k: String, w: Node3D) -> void:
 	if edges.is_empty(): print("[g642] %-16s one version, %d triangles" % [k, full]); mi.queue_free(); return
 	var es := edges.keys(); es.sort()
 	# walk out and look at the picture where the engine's own pick changes: count of triangles drawn tells when
-	var last := -1; var d := 2.0; var n := 0
+	var last := -1; var d := from; var n := 0
 	while d < 160.0 and n < 8:
 		_cam(ctr, d); await _draw()
 		var t := _tris()
 		if last >= 0 and t < last:
-			var lo := d / 1.03; var hi := d
-			for j in 6:      # the exact spot, to a few mm
+			var lo := d / 1.06; var hi := d
+			for j in 7:      # the exact spot, to a few mm
 				var mid := (lo + hi) * 0.5; _cam(ctr, mid); await _draw()
 				if _tris() < last: hi = mid
 				else: lo = mid
@@ -76,7 +78,7 @@ func _one(k: String, w: Node3D) -> void:
 			print("[g642] %-16s %5d %5.1f m %6d | %7.1f%% %7.1f%% | %7.1f%% %7.1f%% | %.2f" % [k, n, hi, t, 100.0 * s[0] / area, 100.0 * s[1] / area, 100.0 * mv[0] / area, 100.0 * mv[1] / area, s[2] / maxf(1.0, mv[2])])
 			if dir != "":
 				var o := Image.create(SZ.x * 2, SZ.y, false, Image.FORMAT_RGB8); o.blit_rect(a, Rect2i(Vector2i.ZERO, SZ), Vector2i.ZERO); o.blit_rect(b, Rect2i(Vector2i.ZERO, SZ), Vector2i(SZ.x, 0)); o.save_png("%s/%s_%d.png" % [dir, k, n])
-		last = t; d *= 1.03
+		last = t; d *= 1.06
 	mi.queue_free(); await process_frame
 
 func _cam(at: Vector3, d: float) -> void:
