@@ -643,7 +643,7 @@ static func _gust(parent: Node3D, fx: Node3D, gname: String, r: Rect2, y0: float
 	var bm := BoxMesh.new(); bm.size = Vector3(0.025, 1.6, 0.025); p.mesh = bm
 	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.albedo_color = Color(1, 1, 1, 0.35)
-	p.material_override = m
+	p.material_override = m; preload("res://scripts/level/beam562/beam562.gd").streaks(p, m)   # beam562
 	p.emitting = false; p.amount = 40; p.lifetime = 0.8
 	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
 	p.emission_box_extents = Vector3(r.size.x * 0.5 + 1.0, (y1 - y0) * 0.4, 1.0)
@@ -834,11 +834,12 @@ void fragment() {
 	ALBEDO = col.rgb * power * pow(facing, 2.0) * bands * fade * core;
 }
 """
+	sh.code = preload("res://scripts/level/beam562/beam562.gd").beam_code(sh.code)   # beam562
 	for spec in [[0.5, 2.6, 0.55], [0.18, 0.9, 1.6]]:
 		var m := ShaderMaterial.new(); m.shader = sh; m.set_shader_parameter("core", spec[2])
 		fx.beam_mats.append(m)
 		var cm := CylinderMesh.new(); cm.bottom_radius = spec[0]; cm.top_radius = spec[1]; cm.height = 50.0; cm.radial_segments = 16; cm.rings = 1
-		cm.cap_top = false; cm.cap_bottom = false
+		cm.cap_top = false; cm.cap_bottom = false; preload("res://scripts/level/beam562/beam562.gd").cone(cm)
 		var mi := MeshInstance3D.new(); mi.mesh = cm; mi.material_override = m
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.rotation.x = PI / 2; mi.position.z = 1.2 + 25.0
@@ -846,9 +847,10 @@ void fragment() {
 	var rm := StandardMaterial3D.new(); rm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	rm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; rm.albedo_color = Color(0.3, 0.9, 1.0)
 	rm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var ring_mat: Material = preload("res://scripts/level/beam562/beam562.gd").ring_mat(rm)
 	for i in 5:
-		var tor := TorusMesh.new(); tor.inner_radius = 0.92; tor.outer_radius = 1.0; tor.rings = 24; tor.ring_segments = 6
-		var mi := MeshInstance3D.new(); mi.mesh = tor; mi.material_override = rm; mi.rotation.x = PI / 2
+		var tor := TorusMesh.new(); tor.inner_radius = 0.92; tor.outer_radius = 1.0; tor.rings = 24; tor.ring_segments = 6; preload("res://scripts/level/beam562/beam562.gd").ring(tor)
+		var mi := MeshInstance3D.new(); mi.mesh = tor; mi.material_override = ring_mat; mi.rotation.x = PI / 2
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		beam.add_child(mi); fx.beam_rings.append(mi)
 	fx.beam = beam
