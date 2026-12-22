@@ -396,6 +396,10 @@ func _set_spot(s: Dictionary, pos, k: float, row_marks: Array) -> void:
 		sx[sh[1]] = sxf; smi.multimesh.set_instance_transform(sh[1], sxf); Ground316.sync_batcher(smi)
 
 # ------------------------------------------------------------------ Roof Gardens water drifts with the shared wind (PC)
+static func _windy(code: String) -> String:
+	code = code.replace("varying vec3 wpos;", "varying vec3 wpos;\nglobal uniform vec4 wind225;   // water351: ripples drift downwind")
+	return code.replace("TIME * vec2(0.13, 0.07)", "- TIME * wind225.xy * 0.15").replace("TIME * vec2(0.09, 0.17)", "TIME * wind225.xy * 0.22")
+
 func _wind_water() -> void:
 	var W225 := preload("res://scripts/level/wind225/wind225.gd")
 	if not W225.on(): return
@@ -408,10 +412,8 @@ func _wind_water() -> void:
 		if m == null or m.shader == null or done.has(m.shader): continue
 		done[m.shader] = true
 		var code := m.shader.code
-		if not code.contains("float ripple(vec2 p)") or code.contains("water351"): continue
-		code = code.replace("varying vec3 wpos;", "varying vec3 wpos;\nglobal uniform vec4 wind225;   // water351: ripples drift downwind")
-		code = code.replace("TIME * vec2(0.13, 0.07)", "- TIME * wind225.xy * 0.15").replace("TIME * vec2(0.09, 0.17)", "TIME * wind225.xy * 0.22")
-		m.shader.code = code
+		if not code.contains("float ripple(vec2 p)") or code.contains("water351") and not m.shader.has_meta("o618_wind"): continue
+		if not m.shader.has_meta("o618_wind"): m.shader.code = _windy(code)      # (o618: gardens_look made it with the wind in)
 		stats["wind"] = int(stats.get("wind", 0)) + 1
 
 # ------------------------------------------------------------------ is Vesk standing in water (kick216 asks)
@@ -594,13 +596,16 @@ func _actor(n: Object, p: Vector3, pp: Vector3, seen: Dictionary, bot: bool) -> 
 	w[1] = h
 
 func _find_crowd() -> Node:
+	if L != null and is_instance_valid(L):     # spike532
+		var c: Node = preload("res://scripts/level/spike532/spike532.gd").named(L, "Crowd")
+		if c != null and c.get_script() != null and String(c.get_script().resource_path).ends_with("panic/crowd.gd"): return c
 	for n in get_tree().root.find_children("Crowd", "Node", true, false):
 		if n.get_script() != null and String(n.get_script().resource_path).ends_with("panic/crowd.gd"): return n
 	return null
 
 ## a ring on the water (react73's ring + splash sound for Vesk; inter91's ring and a quieter splash for the rest)
 func _ring(s: Dictionary, pos: Vector3, size: float, loud: bool) -> void:
-	if _r73 == null or not is_instance_valid(_r73): _r73 = L.find_child("React73", true, false)
+	if _r73 == null or not is_instance_valid(_r73): _r73 = preload("res://scripts/level/spike532/spike532.gd").named(L, "React73")     # spike532
 	var oil: bool = s.kind == "oil"
 	if s.kind == "pool" and I91.inst != null and is_instance_valid(I91.inst) and I91.inst.stats.ready:
 		if loud: I91.inst._splash(pos, size, size > 1.1)

@@ -20,6 +20,7 @@ extends RefCounted
 ##            and at the normal 4.3 m boom, nothing changes (that is where the old numbers already kept the lens up).
 ## Cost: the unit list is built once (a single find_children over the level 3 s in); every 2 s the ones within 40 m of Vesk are
 ## handed to cam187, whose per-frame tests only look at units near the lens (perf193). The lift is two lines of arithmetic.
+const S498 := preload("res://scripts/level/spike498/spike498.gd")
 
 const Device := preload("res://scripts/device.gd")
 const AREAS := ["terrace", "gardens", "gallery", "dish_deck", "mast_pylon", "yard_gate", "yard_row", "arena"]
@@ -103,7 +104,15 @@ static func _build(L: Node) -> void:
 	var rects := _rects(L)
 	if rects.is_empty(): _done = true; return
 	# small MultiMesh instances (the arena's scrap bales): one unit each
-	for n in L.find_children("*", "MultiMeshInstance3D", true, false):
+	var mms: Array = []
+	if S498.ON:      # spike498: the searches a slice a frame
+		var w := S498.Walk.new(L, "MultiMeshInstance3D")
+		while not w.step():
+			await H241.wait()
+			if S397.gone(L, _level_id): return
+		mms = w.out
+	else: mms = L.find_children("*", "MultiMeshInstance3D", true, false)
+	for n in mms:
 		if H241.busy():
 			await H241.wait()
 			if S397.ON and S397.gone(L, _level_id): return   # save397: the level was freed (Quit to Title) while this waited
@@ -123,7 +132,15 @@ static func _build(L: Node) -> void:
 			stats.mm += 1
 	preload("res://scripts/level/cam293/cam293.gd").stack_mm(_units, MAX_D * 0.5)     # cam293: touching bales of one multimesh are one unit (a stack)
 	var groups := {}
-	for n in L.find_children("*", "MeshInstance3D", true, false):
+	var mis: Array = []
+	if S498.ON:
+		var w := S498.Walk.new(L, "MeshInstance3D")
+		while not w.step():
+			await H241.wait()
+			if S397.gone(L, _level_id): return
+		mis = w.out
+	else: mis = L.find_children("*", "MeshInstance3D", true, false)
+	for n in mis:
 		if _units.size() + groups.size() >= MAX_UNITS: break
 		if H241.busy():
 			await H241.wait()
