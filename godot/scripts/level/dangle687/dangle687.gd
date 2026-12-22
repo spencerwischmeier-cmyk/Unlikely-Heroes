@@ -5,8 +5,10 @@ extends Node
 ## roots twined together with rootlets, a pipe with sleeves, and a round bulb in a socket behind a wire guard. Same places,
 ## counts, sizes, colours and light; every mesh keeps the old one's box, because chunka and vis190 hide pieces by it.
 ## Each kind was one batch over the whole level, which Godot always draws in full: once those two are done, a batch is cut
-## into 32 m squares, so what is far off or out of view is drawn simply or not at all.
-static var ON: bool = OS.get_cmdline_user_args().has("--dangle687") and preload("res://scripts/device.gd").tier() == "pc"   # manager: OFF by default until the rim lamp halo + docks frame cost fix (`--dangle687` turns it on)
+## into 32 m squares, so what is far off or out of view is drawn simply or not at all. The lamps keep their own material
+## where below84 put it, and their wire guards are batches of their own: with both in one mesh glow170 found the lamp's
+## material and turned it down to under half.
+static var ON: bool = not OS.get_cmdline_user_args().has("--no-dangle687") and preload("res://scripts/device.gd").tier() == "pc"
 const J535 := preload("res://scripts/level/jib535/jib535.gd")
 const K511 := preload("res://scripts/level/kit511/kit511.gd")
 const P596 := preload("res://scripts/level/posy596/posy596.gd")
@@ -21,20 +23,15 @@ static var _spike: ArrayMesh      # kept over a reload
 static func dress(at: Node) -> void:
 	if not ON: return
 	var roots := at.get_node_or_null("UnderRoots") as MultiMeshInstance3D
-	if roots: roots.multimesh.mesh = _done(_roots(), roots.multimesh.mesh, null, [[_roots(true), 0.004]])
+	if roots: roots.multimesh.mesh = _done(_roots(), roots.multimesh.mesh, null, [[_roots(true), 0.004], [roots.multimesh.mesh, 0.02]])
 	var pipes := at.get_node_or_null("UnderPipes") as MultiMeshInstance3D
 	if pipes:
-		pipes.multimesh.mesh = _done(_pipe(), pipes.multimesh.mesh)
+		pipes.multimesh.mesh = _done(_pipe(), pipes.multimesh.mesh, null, [[pipes.multimesh.mesh, 0.04]], true)
 		var m := pipes.material_override as StandardMaterial3D; m.metallic = 0.25; m.roughness = 0.7
 		M507.wear(m, 1.6)
 		if m.albedo_texture: m.albedo_color = Color(0.7, 0.7, 0.7)      # the worn paint is paler than the bare pipe was
 	var lamps := at.get_node_or_null("UnderLamps") as MultiMeshInstance3D
-	if lamps:
-		var m := _done(_bulb(), lamps.multimesh.mesh, _guard())
-		m.surface_set_material(0, lamps.material_override)
-		var iron := StandardMaterial3D.new(); iron.albedo_color = Color(0.2, 0.22, 0.26); iron.metallic = 0.6; iron.roughness = 0.5
-		m.surface_set_material(1, iron)
-		lamps.multimesh.mesh = m; lamps.material_override = null
+	if lamps: lamps.multimesh.mesh = _done(_bulb(), lamps.multimesh.mesh)
 	if at.is_inside_tree(): var n := new(); n.name = "Dangle687"; at.add_child(n)
 
 func _ready() -> void:
@@ -59,32 +56,66 @@ func _cut(mmi: MultiMeshInstance3D) -> void:
 		var part := MultiMeshInstance3D.new(); part.multimesh = m; part.material_override = mmi.material_override
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; part.name = "%s_%d_%d" % [mmi.name, c.x, c.y]
 		mmi.add_sibling(part)
+		if mmi.name == "UnderLamps":      # their wire guards, too thin to see from further off
+			var g := MultiMeshInstance3D.new(); var gm := m.duplicate() as MultiMesh; g.multimesh = gm; gm.mesh = _caged(mm.mesh)
+			g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; g.name = "UnderGuards_%d_%d" % [c.x, c.y]
+			g.visibility_range_end = 70.0; mmi.add_sibling(g)
 	mmi.visible = false
 	if _log: print("[dangle687] ", mmi.name, " ", n, " of ", mm.instance_count, " in ", cells.size(), " squares")
 
+## the old mesh's box, which chunka and vis190 pick by (a mesh's own get_aabb() does not answer with a custom one)
+static func box(m: Mesh) -> AABB:
+	return m.custom_aabb if m is ArrayMesh and m.custom_aabb.has_volume() else m.get_aabb()
+
+static var _cage: ArrayMesh
+static func _caged(old: Mesh) -> ArrayMesh:
+	if _cage == null:
+		_cage = _done(_guard(), old, null, [[_guard(false), 0.012]])
+		var iron := StandardMaterial3D.new(); iron.albedo_color = Color(0.2, 0.22, 0.26); iron.metallic = 0.6; iron.roughness = 0.5
+		_cage.surface_set_material(0, iron)
+	return _cage
+
 static func spike(old: Mesh) -> Mesh:
 	if not ON: return old
-	if _spike == null: _spike = _done(_rock(), old, null, [[_rock(1), 0.006], [_rock(2), 0.02]])
+	if _spike == null: _spike = _done(_rock(), old, null, [[_rock(1), 0.006], [_rock(2), 0.02], [old, 0.05]])
 	return _spike
 
-## `st` (and `more`) as one mesh with far versions, answering with the old mesh's box. `plain` holds far versions made by
-## hand, each used once so many metres are under a pixel (Godot finds none for the rock and the roots).
-static func _done(st: SurfaceTool, old: Mesh, more: SurfaceTool = null, plain := []) -> ArrayMesh:
+## `st` as a mesh with far versions, answering with the old mesh's box. `plain` holds far versions made by hand, or the
+## old mesh itself, each used once so many metres are under a pixel (Godot finds none for the rock and the roots); with
+## `both` they come on top of the ones Godot finds.
+static func _done(st: SurfaceTool, old: Mesh, more: SurfaceTool = null, plain := [], both := false) -> ArrayMesh:
 	var out := ArrayMesh.new()
 	for s: SurfaceTool in ([st, more] if more else [st]):
 		s.index(); s.generate_tangents(); var a := s.commit_to_arrays()
 		var far := {}
+		if plain.is_empty() or both: far = L572.lods(a)
 		for p in plain:
-			p[0].index(); p[0].generate_tangents(); var b: Array = p[0].commit_to_arrays(); var ids := PackedInt32Array(); var at: int = a[Mesh.ARRAY_VERTEX].size()
+			var b: Array
+			if p[0] is Mesh: b = _filled(p[0])
+			else: p[0].index(); p[0].generate_tangents(); b = p[0].commit_to_arrays()
+			var ids := PackedInt32Array(); var at: int = a[Mesh.ARRAY_VERTEX].size()
 			for i: int in b[Mesh.ARRAY_INDEX]: ids.append(i + at)
 			for k in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_TANGENT, Mesh.ARRAY_TEX_UV]: a[k] += b[k]
+			for e in far.keys(): if e >= p[1]: far.erase(e)
 			far[p[1]] = ids
-		if plain.is_empty(): far = L572.lods(a)
 		# corners painted white: without them the places' own colours came out paler in Forward+
 		var white := PackedColorArray(); white.resize(a[Mesh.ARRAY_VERTEX].size()); white.fill(Color.WHITE); a[Mesh.ARRAY_COLOR] = white
 		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], far)
 	out.custom_aabb = old.get_aabb()
 	return out
+
+## the old mesh's corners, with whatever it had none of filled in
+static func _filled(m: Mesh) -> Array:
+	var b := m.surface_get_arrays(0); var n: int = b[Mesh.ARRAY_VERTEX].size()
+	if b[Mesh.ARRAY_INDEX] == null: b[Mesh.ARRAY_INDEX] = PackedInt32Array(range(n))
+	if b[Mesh.ARRAY_TEX_UV] == null: var uv := PackedVector2Array(); uv.resize(n); b[Mesh.ARRAY_TEX_UV] = uv
+	if b[Mesh.ARRAY_TANGENT] == null:
+		var t := PackedFloat32Array(); t.resize(n * 4)
+		for i in n:
+			var x: Vector3 = Vector3.UP.cross(b[Mesh.ARRAY_NORMAL][i]); x = x.normalized() if x.length() > 0.01 else Vector3.RIGHT
+			t[i * 4] = x.x; t[i * 4 + 1] = x.y; t[i * 4 + 2] = x.z; t[i * 4 + 3] = 1.0
+		b[Mesh.ARRAY_TANGENT] = t
+	return b
 
 ## One tooth of rock, 1 high and 0.5 wide at the top: beds that stand out in turn, broken along flat faces.
 static func _tooth(st: SurfaceTool, xf: Transform3D, seed_: int, sides: int, rows: int) -> void:
@@ -158,19 +189,21 @@ static func _pipe() -> SurfaceTool:
 ## The bulb: as big and as bright as the bead was.
 static func _bulb() -> SurfaceTool:
 	var st := J535._tool()
-	J535._put(st, P596._lathe([Vector2(0, 0.1), Vector2(0.085, 0.1), Vector2(0.1, 0.07), Vector2(0.15, 0.035), Vector2(0.178, -0.015), Vector2(0.182, -0.06), Vector2(0.165, -0.11), Vector2(0.125, -0.155), Vector2(0.07, -0.183), Vector2(0, -0.193)]))
+	J535._put(st, P596._lathe([Vector2(0, 0.1), Vector2(0.09, 0.1), Vector2(0.11, 0.07), Vector2(0.165, 0.035), Vector2(0.196, -0.015), Vector2(0.2, -0.06), Vector2(0.182, -0.115), Vector2(0.138, -0.165), Vector2(0.077, -0.197), Vector2(0, -0.208)]))
 	return st
 
-## The socket it sits in, and a guard of six wires and two rings.
-static func _guard() -> SurfaceTool:
+## The socket it sits in, and a guard of six wires and two rings (thin, or they would eat the lamp's glow; not there at
+## all once a wire is under a pixel).
+static func _guard(wires := true) -> SurfaceTool:
 	var s := P596.Parts.new(1, 1); var st: SurfaceTool = s.solid[0]
+	if not wires: s.stem(0, [Vector3(0, 0.2, 0), Vector3(0, 0.12, 0), Vector3(0, 0.085, 0), Vector3(0, 0.068, 0)], [0.145, 0.145, 0.212, 0.212], 10); return st
 	J535._put(st, P596._lathe([Vector2(0, 0.2), Vector2(0.14, 0.2), Vector2(0.15, 0.19), Vector2(0.15, 0.13), Vector2(0.135, 0.12), Vector2(0.135, 0.1), Vector2(0.215, 0.085), Vector2(0.22, 0.075), Vector2(0.215, 0.065), Vector2(0.1, 0.075), Vector2(0, 0.075)]))
 	for i in 6:
 		var a := TAU * i / 6.0; var o := Vector3(cos(a), 0, sin(a)); var pts := []
 		for q: Vector2 in [Vector2(0.205, 0.075), Vector2(0.215, 0.0), Vector2(0.215, -0.08), Vector2(0.19, -0.16), Vector2(0.12, -0.215), Vector2(0.0, -0.235)]: pts.append(o * q.x + Vector3(0, q.y, 0))
-		s.stem(0, pts, [0.009, 0.009, 0.009, 0.009, 0.009, 0.009], 6)
+		s.stem(0, pts, [0.006, 0.006, 0.006, 0.006, 0.006, 0.006], 5)
 	for q: Vector2 in [Vector2(0.216, -0.04), Vector2(0.168, -0.182)]:
 		var pts := []; var rad := []
-		for i in 21: var a := TAU * i / 20.0; pts.append(Vector3(cos(a) * q.x, q.y, sin(a) * q.x)); rad.append(0.008)
-		s.stem(0, pts, rad, 5)
+		for i in 17: var a := TAU * i / 16.0; pts.append(Vector3(cos(a) * q.x, q.y, sin(a) * q.x)); rad.append(0.006)
+		s.stem(0, pts, rad, 4)
 	return st
