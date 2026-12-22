@@ -4,7 +4,8 @@ extends RefCounted
 ## places, sizes and colours: their brown rock now has uneven layers with ledges, upright cracks and grain, in shape as
 ## well as in colour. Grass, trees, stones and the little waterfall are drawn from the model's own textures as before.
 ## Worked out in the shader in world metres, and each detail fades out as it nears a pixel, so nothing sparkles.
-## `--no-islet543` = the plain rock.
+## `--no-islet543` = the plain rock. fall562: the little waterfalls have falling streaks and fray out at the bottom instead of
+## ending in a point (`--no-fall562`).
 
 const Device := preload("res://scripts/device.gd")
 
@@ -20,6 +21,8 @@ uniform float rough = 1.0;
 uniform float metal = 1.0;
 varying vec3 wp;
 varying vec3 wn;
+varying float my;      // height in the model, -0.95 to 0.95
+uniform bool falls = true;
 
 float h3(vec3 p) { p = fract(p * vec3(0.1031, 0.103, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
 float n3(vec3 p) {
@@ -46,6 +49,7 @@ float rock(vec3 p, float px, out float tone, out float crack) {
 void vertex() {
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wn = normalize(MODEL_NORMAL_MATRIX * NORMAL);
+	my = VERTEX.y;
 }
 
 void fragment() {
@@ -74,6 +78,20 @@ void fragment() {
 		c = mix(c, r, isrock);
 		ROUGHNESS = mix(ROUGHNESS, 0.95, isrock); METALLIC = mix(METALLIC, 0.0, isrock);
 	}
+	// fall562: the waterfalls were smooth blue icicles
+	float water = falls ? smoothstep(0.12, 0.26, c.b - c.r) * step(c.g - 0.02, c.b) : 0.0;
+	if (water > 0.01) {
+		float px = length(fwidth(wp));
+		float y = wp.y * 0.28 + TIME * 1.7;
+		float a = n3(vec3(wp.x * 2.6, y, wp.z * 2.6));
+		float b = n3(vec3(wp.x * 6.5, y * 1.6 + 7.0, wp.z * 6.5));
+		float st = mix(0.5, a * 0.6 + b * 0.4, clamp(1.7 - px * 2.4, 0.0, 1.0));      // streaks, plain once they are under a pixel
+		float low = smoothstep(-0.12, -0.68, my);      // it frays and whitens on the way down
+		if (st < low * 0.62 - 0.02) discard;
+		vec3 w = mix(c * 0.75, vec3(0.5, 0.68, 0.78), smoothstep(0.4, 0.72, st + low * 0.22) * 0.85);
+		c = mix(c, w, water);
+		ROUGHNESS = mix(ROUGHNESS, 0.35, water); METALLIC *= 1.0 - water; NORMAL_MAP_DEPTH = mix(1.0, 0.3, water);
+	}
 	ALBEDO = c;
 }
 """
@@ -100,6 +118,7 @@ static func dress(model: Node) -> void:
 				m.set_shader_parameter("albedo_tex", src.albedo_texture); m.set_shader_parameter("tint", src.albedo_color)
 				m.set_shader_parameter("orm_tex", src.roughness_texture); m.set_shader_parameter("normal_tex", src.normal_texture)
 				m.set_shader_parameter("rough", src.roughness); m.set_shader_parameter("metal", src.metallic if src.metallic_texture else 0.0)
+				m.set_shader_parameter("falls", not OS.get_cmdline_user_args().has("--no-fall562"))
 				m.set_meta("src", src)      # keeps the source alive, so its id stays its own
 				_mats[id] = m
 			mi.set_surface_override_material(s, _mats[id])
