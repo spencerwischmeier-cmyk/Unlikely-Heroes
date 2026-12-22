@@ -3,10 +3,11 @@ extends RefCounted
 ## arena495_log.gd's census of the nine level 1 fight floors found nothing added to them by the dressing layers of
 ## 12-15..12-21, and these older pieces that read as solid but that Vesk, bots and shots all passed through (too tall or
 ## too low in the deck for arena406's filter):
-##   SOLID  the dish's pedestal in the middle of the mast deck (1.8 m wide, 1.2 m tall), the plaza's signposts and the
-##          docks' lantern posts. A collider inside what is drawn, layer 1 like every other solid prop.
+##   SOLID  the plaza's signposts and the docks' lantern posts. A collider inside what is drawn, layer 1 like every other
+##          solid prop.
 ##   TIDY   the sawhorse barrier standing in the open in the middle of the Yard Gate floor is taken off it (hidden, as
 ##          arena406 does with the luggage carts).
+## Left as it was: the dish's pedestal on the mast deck. Solid, it may have made that fight a little easier.
 ## Enemy counts, health, damage and timing are untouched.
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-arena495")
 const A406 := preload("res://scripts/level/arena406/arena406.gd")
@@ -26,9 +27,6 @@ static func solid(L: Node) -> void:
 	for i in 3:           # (the Spread pass moves the areas after the build, chaos.gd flushes its MultiMeshes a few frames in)
 		await L.get_tree().process_frame
 		if not is_instance_valid(L): return
-	var pv = L.get("dish_pivot")
-	if pv is Node3D:      # level_skyharbor's cylinder: 0.55 m wide at the top, 0.9 at the deck, 20.0 to 21.2
-		_post(L, (pv as Node3D).global_position - Vector3(0, 3.2, 0), 0.72, 1.2)      # (the pivot is 3.2 m over the deck)
 	for e in POSTS:
 		if L.find_child(e[0], true, false) == null: continue      # (its look is switched off)
 		for p in e[3]: _post(L, p, e[1], e[2])
