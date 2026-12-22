@@ -87,7 +87,9 @@ func _nearest(it: Dictionary) -> void:
 	c.sort_custom(func(a, b): return a[0] < b[0])
 	print("[clutter151]   nearest: ", c.slice(0, 4))
 
+var _boxes := {}      # load614: instance id -> box, for the length of one pass (each of the 8 items measured the whole level again)
 func _run(kind: String) -> void:
+	_boxes.clear()
 	for it: Dictionary in List.ITEMS:
 		if it.what != kind or it.get("on", true) == false: continue
 		if kind != "chaos" and kind != "prop" and _hits.get(it.id, 0) > 0: continue   # moves / removals happen once
@@ -108,7 +110,9 @@ func _prop(it: Dictionary) -> int:
 		else: roots.append(c)
 	for c in roots:
 		if not (c is Node3D) or c == self: continue
-		var box := _box(c)
+		var id: int = c.get_instance_id()
+		if not L614.ON or not _boxes.has(id): _boxes[id] = _box(c)
+		var box: AABB = _boxes[id]
 		if box.size == Vector3.ZERO: continue
 		if maxf(box.size.x, maxf(box.size.y, box.size.z)) > it.get("maxd", 8.0): continue
 		var d: float = (box.get_center() - (it.at as Vector3)).length()
@@ -117,8 +121,10 @@ func _prop(it: Dictionary) -> int:
 		best = c; bd = d
 	if best == null: return 0
 	_act(best, it)
+	_boxes.erase(best.get_instance_id())
 	return 1
 
+const L614 := preload("res://scripts/level/load614/load614.gd")
 func _box(n: Node3D) -> AABB:
 	var out := AABB(); var have := false
 	var st: Array = [n]

@@ -43,7 +43,10 @@ static func _bx(x: float, y: float, z: float) -> Mesh:
 # ------------------------------------------------------------------ shape makers
 ## a turned shape: `prof` is r, y, r, y, ... from the bottom outside round to wherever it ends; corners sharper than
 ## 40 degrees stay crisp, the rest is smooth
-static func _lathe(key: String, prof: Array, seg: int) -> Mesh:
+static func _lathe(key: String, prof: Array, seg: int) -> Mesh:     # load614: kept on disk between launches
+	if not _made.has(key): _made[key] = preload("res://scripts/level/load614/load614_mesh.gd").mesh("l501 lathe " + key, func() -> Mesh: return _lathe614(key, prof, seg))
+	return _made[key]
+static func _lathe614(key: String, prof: Array, seg: int) -> Mesh:
 	if _made.has(key): return _made[key]
 	var p: Array[Vector2] = []
 	for i in range(0, prof.size(), 2): p.append(Vector2(prof[i], prof[i + 1]))
@@ -71,7 +74,10 @@ static func _lathe(key: String, prof: Array, seg: int) -> Mesh:
 	return _made[key]
 
 ## a bent wire through `pts`
-static func _wire(key: String, pts: Array, r: float) -> Mesh:
+static func _wire(key: String, pts: Array, r: float) -> Mesh:     # load614: kept on disk between launches
+	if not _made.has(key): _made[key] = preload("res://scripts/level/load614/load614_mesh.gd").mesh("l501 wire " + key, func() -> Mesh: return _wire614(key, pts, r))
+	return _made[key]
+static func _wire614(key: String, pts: Array, r: float) -> Mesh:
 	if _made.has(key): return _made[key]
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var rings := []
@@ -174,7 +180,10 @@ static func _gear() -> Array:
 		[_lathe("cog_hub", [0.05, -0.034, 0.075, -0.034, 0.078, -0.03, 0.078, 0.03, 0.075, 0.034, 0.05, 0.034, 0.05, -0.034], 16), _at(), "iron"]]
 
 ## a flat toothed ring (open middle, hidden by the hub), thickness 2 * t
-static func _cog(key: String, teeth: int, r0: float, r1: float, t: float) -> Mesh:
+static func _cog(key: String, teeth: int, r0: float, r1: float, t: float) -> Mesh:     # load614: kept on disk between launches
+	if not _made.has(key): _made[key] = preload("res://scripts/level/load614/load614_mesh.gd").mesh("l501 cog " + key, func() -> Mesh: return _cog614(key, teeth, r0, r1, t))
+	return _made[key]
+static func _cog614(key: String, teeth: int, r0: float, r1: float, t: float) -> Mesh:
 	if _made.has(key): return _made[key]
 	var o: Array[Vector2] = []
 	for i in teeth:

@@ -13,7 +13,10 @@ static func on() -> bool:
 	return ON and Device.tier() == "pc" and not Device.lite()
 
 ## chaos.gd mesh_of(): the finished mesh for a prop, made with the materials it had, or the mesh it had
-static func dress(name_: String, had: ArrayMesh) -> ArrayMesh:
+static func dress(name_: String, had: ArrayMesh) -> ArrayMesh:     # load614: kept on disk between launches
+	if had == null or not on() or not (name_.begins_with("suitcase_") or name_ == "duffel"): return had
+	return preload("res://scripts/level/load614/load614_mesh.gd").mesh("b514 " + name_, func() -> Mesh: return _dress614(name_, had), preload("res://scripts/level/load614/load614_mesh.gd").mats(had))
+static func _dress614(name_: String, had: ArrayMesh) -> ArrayMesh:
 	if had == null or not on(): return had
 	var parts: Array
 	if name_.begins_with("suitcase_"): parts = _suitcase(name_)

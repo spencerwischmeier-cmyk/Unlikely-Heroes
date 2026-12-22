@@ -38,6 +38,9 @@ static func at_title() -> void:
 	if LOG: print("[load246] %d preloads released at the title (%d still loading then)" % [_req.size(), waited])
 	_req.clear()
 	preload("res://scripts/level/load246/load246_fonts.gd").save_made()
+	preload("res://scripts/level/load614/load614.gd").later(_write)     # load614: on a worker
+
+static func _write() -> void:
 	var out := PackedStringArray()
 	for p in preload("res://scripts/level/phone495/res_dir.gd").walk("res://", EXT, ["res://.godot", "res://addons"]):
 		if ResourceLoader.has_cached(p): out.append(p)
