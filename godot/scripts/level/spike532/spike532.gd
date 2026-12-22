@@ -1,8 +1,8 @@
 extends RefCounted
 ## spike532 (2026-12-22): two stalls that came back at the same moment in every run. PC, `--no-spike532`.
 ##   named    a node of the level looked for by name through the whole tree in play (16-28 ms on the cloud box; water351 the first time
-##            Vesk nears water, also afk301, dodger_life, end242, roam495, walla376). They sit right under the level, or under
-##            Panic, so those two places are asked first.
+##            Vesk nears water, also afk301, dodger_life, end242, roam495, tell259, walla376). They sit right under the level, under
+##            Panic or under Spread_yard, so those places are asked first.
 ##   seat109  its "does anything visible hold this prop up" went through every box in the level from the left edge to the prop, up to
 ##            13 ms for one prop, about 25 s after a load. The boxes are sorted by x, so it now starts where one could still reach
 ##            the prop; the few wide ones are kept aside and asked as well.
@@ -17,8 +17,9 @@ const WIDE := 4.0      # m: a box this wide along x is kept aside
 static func named(L: Node, name: String) -> Node:
 	var n: Node = null
 	if ON:
-		n = L.get_node_or_null(name)
-		if n == null: n = L.get_node_or_null("Panic/" + name)
+		for at in ["", "Panic/", "Spread_yard/"]:
+			n = L.get_node_or_null(at + name)
+			if n != null: break
 		if n != null and not CHECK: return n
 	var f := L.find_child(name, true, false)
 	if n != null: print("[spike532-check] %s: %s" % [name, "same" if n == f else "DIFFERENT"])
