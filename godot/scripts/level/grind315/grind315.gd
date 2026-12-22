@@ -119,7 +119,7 @@ func _physics_process(dt: float) -> void:
 	_last_v = P.velocity
 	_was_riding = P.riding
 	# --- guards: the outside of a guard doesn't block him on and just off a rail
-	_off_t = 0.0 if P.riding else _off_t + dt
+	_off_t = 0.0 if P.riding or (P.swing_hook != null and preload("res://scripts/level/s692/s692.gd").ON) else _off_t + dt   # s692: just off a swing hook too
 	if _off_t >= EXIT_T:
 		if not _ex.is_empty(): _clear(P)
 		return
