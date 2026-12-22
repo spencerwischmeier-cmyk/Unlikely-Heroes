@@ -217,6 +217,7 @@ func fire(pos: Vector3, size := 1.0, light := true) -> void:
 		if not _smoke_mats.has("fire_hd"):
 			var fm := ShaderMaterial.new(); fm.shader = load("res://shaders/fire_particle.gdshader"); _smoke_mats["fire_hd"] = fm
 			if ON529: fm.set_shader_parameter("compat_depth", true)
+			preload("res://scripts/level/g640/g640.gd").look(fm)
 			if not preload("res://scripts/level/fix129/fix129.gd").off: fm.set_shader_parameter("intensity", 1.35); fm.set_shader_parameter("whiten", 0.2)   # fix129: warm see-through flame, not a white pillar
 		q.material = _smoke_mats["fire_hd"]
 		pm.color_ramp = _fire_ramp_hd()
@@ -271,7 +272,7 @@ func smoke(pos: Vector3, size := 1.0, dark := true) -> void:
 			sm.set_shader_parameter("ember", 1.2 if dark else 0.0)
 			sm.set_shader_parameter("true583", dark and preload("res://scripts/level/true583/true583.gd").ON)
 			if ON529: sm.set_shader_parameter("compat_depth", true)
-			_smoke_mats[hk] = sm
+			_smoke_mats[hk] = sm; preload("res://scripts/level/g640/g640.gd").look(sm)
 		q.material = _smoke_mats[hk]
 		p.amount = 28
 		if dark: gr.colors = PackedColorArray([Color(0.16, 0.14, 0.13, 0), Color(0.2, 0.18, 0.17, 0.85), Color(0.42, 0.4, 0.38, 0)])
@@ -348,7 +349,7 @@ func haze(pos: Vector3, size := 1.0) -> void:
 	mi.mesh = q; mi.material_override = _smoke_mats["haze"]
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.position = pos + Vector3(0, 0.8 * size, 0)
-	mi.visibility_range_end = 40.0
+	mi.visibility_range_end = 40.0; preload("res://scripts/level/g640/g640.gd").shimmer(mi, size)
 	add_child(mi)
 
 static func _noise_tex3d() -> Texture3D:
