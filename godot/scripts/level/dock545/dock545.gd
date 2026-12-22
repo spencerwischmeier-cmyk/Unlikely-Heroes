@@ -166,12 +166,12 @@ static func flange(ring: MeshInstance3D, saddle: MeshInstance3D) -> void:
 static func tower(plinth: MeshInstance3D, posts: Array, h: float, brass: Material) -> void:
 	if not ON: return
 	plinth.mesh = _once("tower%.1f" % h, func(s):
-		s.box("a", Vector3.ZERO, Vector3(2.94, h, 2.94), 0.03)
+		s.box("a", Vector3(0, -0.02, 0), Vector3(2.94, h - 0.04, 2.94), 0.03)
 		var bays := maxi(1, roundi(h / 2.2)); var bh := h / bays
 		for f in 4:
 			var t := Transform3D(Basis(Vector3.UP, f * PI / 2), Vector3.ZERO)
 			for i in bays + 1:
-				s.boxt("a", t * Transform3D(Basis.IDENTITY, Vector3(0, clampf(-h / 2 + i * bh, -h / 2 + 0.11, h / 2 - 0.11), 1.53)), Vector3(3.0, 0.22, 0.14), 0.02)
+				s.boxt("a", t * Transform3D(Basis.IDENTITY, Vector3(0, clampf(-h / 2 + i * bh, -h / 2 + 0.11, h / 2 - 0.15), 1.53)), Vector3(3.0, 0.22, 0.14), 0.02)
 			for i in bays:
 				var y := -h / 2 + (i + 0.5) * bh; var an := atan2(bh - 0.3, 2.7); var ln := Vector2(2.7, bh - 0.3).length()
 				for e in [-1, 1]: s.boxt("a", t * Transform3D(Basis(Vector3.BACK, an * e), Vector3(0, y, 1.5 + 0.02 * e)), Vector3(ln, 0.13, 0.05), 0.012)
