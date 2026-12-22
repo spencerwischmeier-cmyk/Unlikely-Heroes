@@ -13,6 +13,7 @@ extends Node
 ##               voice used to stay where it started), and no panic barks once the Crane Bot is down (crowd.gd hook)
 ## Writes volume_db on top of whatever the owner last set (an owner's own change becomes the new base). Existing
 ## sounds only. Cost: one pass over the crowd's people at 4 Hz (2 Hz on phones/web) and a few players moved a frame.
+const O633 := preload("res://scripts/level/o633/o633.gd")
 const L376 := preload("res://scripts/level/walla376/walla376_log.gd")
 const Device := preload("res://scripts/device.gd")
 static var ON := not OS.get_cmdline_user_args().has("--no-walla376")
@@ -228,6 +229,12 @@ func _step(dt: float) -> void:
 	_ticks += 1
 	var cam := get_viewport().get_camera_3d()
 	var lis: Vector3 = cam.global_position if cam else Vector3.ZERO
+	# o633: where the crowd's people are, read once for all beds
+	var at_p := PackedVector3Array(); var panics := PackedByteArray()
+	if O633.ON:
+		for p in crowd.people:
+			if not p.get("active", true) or p.state == "gone": continue
+			at_p.append(p.pos); panics.append(1 if not calm and not p.get("lib", false) else 0)
 	for id in beds.keys():
 		var e: Dictionary = beds[id]
 		var b = e.p
@@ -240,16 +247,18 @@ func _step(dt: float) -> void:
 		if e.kind != "calm": home = (b as Node3D).global_position
 		var w := 0.0; var wp := 0.0; var c := Vector3.ZERO
 		var n12 := 0; var p12 := 0
-		for p in crowd.people:
-			if not p.get("active", true) or p.state == "gone": continue
-			var d: float = (p.pos as Vector3).distance_to(home)
-			if d < 12.0:
-				n12 += 1
-				if not calm and not p.get("lib", false): p12 += 1
-			if d > R: continue
-			var k := 1.0 - d / R
-			w += k
-			if not calm and not p.get("lib", false): wp += k; c += (p.pos as Vector3) * k
+		if O633.ON:
+			for i in at_p.size():
+				var d := at_p[i].distance_to(home)
+				if d > R: continue
+				if d < 12.0: n12 += 1; p12 += panics[i]
+				var k := 1.0 - d / R
+				w += k
+				if panics[i] != 0: wp += k; c += at_p[i] * k
+			if O633.CHECK: O633.check("walla376 bed", _count_old(home, calm) == [n12, p12, w, wp, c])
+		else:
+			var o := _count_old(home, calm)
+			n12 = o[0]; p12 = o[1]; w = o[2]; wp = o[3]; c = o[4]
 		var wcr := w     # crowd people only (townsfolk stand calm through a panic: the place's state is the crowd's)
 		var t12 := 0
 		for q in town:
@@ -288,6 +297,22 @@ func _step(dt: float) -> void:
 			want = EMPTY_DIP if kc < 0.05 else maxf(EMPTY_DIP, 1.5 * linear_to_db(kc))
 		e.want = want; e.ready = true
 		if DBG and e.kind == "walla": print("[w376dbg] %.1f %s n12 %d p12 %d t12 %d want %.0f off %.1f vol %.1f calm %s" % [Time.get_ticks_msec() / 1000.0, L376.name_of(b.stream), n12, p12, t12, want, e.off, b.volume_db, calm])
+
+## the people round a bed: [within 12 m, of those panicking, weight within R, panicking weight, their middle x weight]
+func _count_old(home: Vector3, calm: bool) -> Array:
+	var w := 0.0; var wp := 0.0; var c := Vector3.ZERO
+	var n12 := 0; var p12 := 0
+	for p in crowd.people:
+		if not p.get("active", true) or p.state == "gone": continue
+		var d: float = (p.pos as Vector3).distance_to(home)
+		if d < 12.0:
+			n12 += 1
+			if not calm and not p.get("lib", false): p12 += 1
+		if d > R: continue
+		var k := 1.0 - d / R
+		w += k
+		if not calm and not p.get("lib", false): wp += k; c += (p.pos as Vector3) * k
+	return [n12, p12, w, wp, c]
 
 ## every frame: move each bed's offset toward its target (up 12 dB/s, down 6 dB/s) on top of its owner's level (an owner
 ## that wrote its own level since our last write sets the new base)
