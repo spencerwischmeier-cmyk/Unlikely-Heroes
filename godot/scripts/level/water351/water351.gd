@@ -592,13 +592,16 @@ func _actor(n: Object, p: Vector3, pp: Vector3, seen: Dictionary, bot: bool) -> 
 	w[1] = h
 
 func _find_crowd() -> Node:
+	if L != null and is_instance_valid(L):     # spike532
+		var c: Node = preload("res://scripts/level/spike532/spike532.gd").named(L, "Crowd")
+		if c != null and c.get_script() != null and String(c.get_script().resource_path).ends_with("panic/crowd.gd"): return c
 	for n in get_tree().root.find_children("Crowd", "Node", true, false):
 		if n.get_script() != null and String(n.get_script().resource_path).ends_with("panic/crowd.gd"): return n
 	return null
 
 ## a ring on the water (react73's ring + splash sound for Vesk; inter91's ring and a quieter splash for the rest)
 func _ring(s: Dictionary, pos: Vector3, size: float, loud: bool) -> void:
-	if _r73 == null or not is_instance_valid(_r73): _r73 = L.find_child("React73", true, false)
+	if _r73 == null or not is_instance_valid(_r73): _r73 = preload("res://scripts/level/spike532/spike532.gd").named(L, "React73")     # spike532
 	var oil: bool = s.kind == "oil"
 	if s.kind == "pool" and I91.inst != null and is_instance_valid(I91.inst) and I91.inst.stats.ready:
 		if loud: I91.inst._splash(pos, size, size > 1.1)
