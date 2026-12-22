@@ -345,6 +345,7 @@ func _shadows(n: Node) -> void:
 	for c in n.get_children(): _shadows(c)
 
 func _input(e: InputEvent) -> void:
+	if preload("res://scripts/level/pad498/pad498.gd").ON: preload("res://scripts/level/pad498/pad498.gd").feed(e); return   # pad498: one answer to what is in hand
 	if e is InputEventJoypadButton or (e is InputEventJoypadMotion and absf(e.axis_value) > 0.3): using_pad = true
 	elif e is InputEventKey or e is InputEventMouseButton or preload("res://scripts/level/mouse266/mouse266.gd").mouse_moved(e): using_pad = false   # mouse266: a mouse move too
 
@@ -688,6 +689,7 @@ func _hint(key: String, title: String, sub: String) -> void:
 	if _no_move_hints or Game.hud == null or not Game.hud.has_method("toast"): return
 	if Teach.seen(key) or preload("res://scripts/level/open495/open495.gd").hint_early(key): return   # open495: no wall kick card before the plaza is won
 	# through the teaching director: shown in a calm moment soon after the move, or again next time
+	sub = preload("res://scripts/level/pad498/pad498.gd").move_words(self, sub)   # pad498: follows a swap of device while it waits or shows
 	Teach.request(key, func(): Game.hud.toast(title, sub, Color(0.55, 0.9, 1.0), 3.2, "up"), { prio = 2, ttl = 8.0, dur = 3.9, talk_ok = true })
 
 ## The button for an action as the player sees it right now: the on-screen button on touch, the pad

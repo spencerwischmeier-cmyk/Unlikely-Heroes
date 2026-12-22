@@ -252,11 +252,16 @@ func _start() -> void:
 	# all found before the Crane Bot fell, or a quit just after the last find: the ending is still owed
 	if R496.ON499 and items.is_empty() and not Game.data.collected.get(DONE_KEY, false): _finish_t = _t + 4.0
 	_log("free roam: %d of %d left" % [_n, all().size()])
-	if _n > 0 and Game.hud: Game.hud.toast("THE CITY IS YOURS", "%d thing%s left. %sPause > Level Progress shows where." % [_n, "" if _n == 1 else "s", _ping_words()], GREEN, 6.0, "flag")
+	if _n > 0 and Game.hud: Game.hud.toast("THE CITY IS YOURS", _live("%d thing%s left. %sPause > Level Progress shows where." % [_n, "" if _n == 1 else "s", _ping_words()]), GREEN, 6.0, "flag")
 
 func _ping_words() -> String:
 	var dp: Node = Game.main.get_node_or_null("DodgerPing")
-	return "%s: Ping finds the nearest. " % dp.key_name() if dp and dp.is_unlocked() else ""
+	return "%s: Ping finds the nearest. " % dp.key_word() if dp and dp.is_unlocked() else ""
+
+## pad498: the Ping button is named again after a swap or rebind
+func _live(s: String) -> String:
+	var dp: Node = Game.main.get_node_or_null("DodgerPing")
+	return preload("res://scripts/level/pad498/pad498.gd").words(s, [dp.key_word]) if dp and preload("res://scripts/level/pad500/pad500.gd").ON else s
 
 func _busy_job() -> bool:
 	var sj: Node = Game.main.get_node_or_null("SideJobs")
