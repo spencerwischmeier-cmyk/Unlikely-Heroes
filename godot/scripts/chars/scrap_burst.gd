@@ -23,7 +23,7 @@ static func _load_bits() -> void:
 	var root: Node = load(BITS).instantiate()
 	for mi in root.find_children("*", "MeshInstance3D", true, false):
 		var m := mi as MeshInstance3D
-		_meshes[String(m.name)] = [m.mesh, m.get_active_material(0)]
+		_meshes[String(m.name)] = [m.mesh, preload("res://scripts/level/metal507/metal507.gd").bit(m.get_active_material(0))]     # metal507: worn, not clean plastic
 	root.free()
 
 ## Throw scrap from `pos`. `livery_mats` paint the panel shards (the bot's own materials look best);

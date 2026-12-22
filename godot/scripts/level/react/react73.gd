@@ -15,6 +15,7 @@ extends Node3D
 ## in private dictionaries (no group or signal to hook), so it needs an edit to their files.
 ## `--no-react73` leaves it all out, `--react73-test` runs the headless check (react73_test.gd), `--react73-log`.
 
+const K524 := preload("res://scripts/level/kick524/kick524.gd")
 const AE := preload("res://scripts/systems/ambient_emitters.gd")
 const Device := preload("res://scripts/device.gd")
 
@@ -106,10 +107,13 @@ func _mi(parent: Node3D, mesh: Mesh, mat: Material, pos := Vector3.ZERO, vis_end
 	parent.add_child(mi)
 	return mi
 
-func _box(sz: Vector3) -> BoxMesh:
+func _box(sz: Vector3) -> Mesh:
+	if K524.ON and sz.x != 1.0: return K524.D505.box(sz)     # kick524 (the bunting's string is stretched: left alone)
 	return _m("box%s" % sz, func(): var b := BoxMesh.new(); b.size = sz; return b)
 
-func _cyl(key: String, rt: float, rb: float, h: float, seg := 8) -> CylinderMesh:
+func _cyl(key: String, rt: float, rb: float, h: float, seg := 8) -> Mesh:
+	var k: Mesh = K524.cyl(rt, rb, h, seg)
+	if k: return k
 	return _m(key, func(): var c := CylinderMesh.new(); c.top_radius = rt; c.bottom_radius = rb; c.height = h; c.radial_segments = seg; c.rings = 1; return c)
 
 # ---------------------------------------------------------------- placement (one cluster per physics frame)
@@ -215,7 +219,7 @@ func _make_chime(w: Vector3, n: Vector3, sub: String) -> void:
 	var piv := Node3D.new(); piv.position = Vector3(0, -0.02, 0.6); h.add_child(piv)
 	if sub == "bell":
 		_mi(piv, _cyl("bellm", 0.05, 0.17, 0.24, 10), _mt("brass", Color(0.9, 0.7, 0.25), 0.35, 0.25), Vector3(0, -0.2, 0), 45.0)
-		_mi(piv, _m("clap", func(): var s := SphereMesh.new(); s.radius = 0.04; s.height = 0.08; s.radial_segments = 6; s.rings = 3; return s),
+		_mi(piv, _m("clap", func(): var s := SphereMesh.new(); s.radius = 0.04; s.height = 0.08; s.radial_segments = 6; s.rings = 3; return K524.ball(s)),
 			_mt("brass", Color(0.9, 0.7, 0.25)), Vector3(0, -0.34, 0), 45.0)
 	else:
 		_mi(piv, _cyl("chdisc", 0.16, 0.16, 0.03, 10), _mt("wood", Color(0.55, 0.36, 0.2)), Vector3(0, -0.1, 0), 45.0)
@@ -253,18 +257,18 @@ func _make_pot(p: Vector3, sub: String) -> void:
 	var col := Color(0.5, 0.3, 0.2)
 	match sub:
 		"pot":
-			_mi(n, _cyl("pot", 0.2, 0.13, 0.3), _mt("terra", Color(0.78, 0.4, 0.26)), Vector3(0, 0.15, 0), 60.0)
-			_mi(n, _m("bush", func(): var s := SphereMesh.new(); s.radius = 0.2; s.height = 0.3; s.radial_segments = 8; s.rings = 4; return s),
+			_mi(n, K524.pot() if K524.ON else _cyl("pot", 0.2, 0.13, 0.3), _mt("terra", Color(0.78, 0.4, 0.26)), Vector3(0, 0.15, 0), 60.0)
+			_mi(n, _m("bush", func(): var s := SphereMesh.new(); s.radius = 0.2; s.height = 0.3; s.radial_segments = 8; s.rings = 4; return K524.ball(s)),
 				_mt("leafg", Color(0.35, 0.7, 0.3)), Vector3(0, 0.38, 0), 60.0)
 			col = Color(0.78, 0.4, 0.26)
 		"pumpkin":
-			var pm := _mi(n, _m("pump", func(): var s := SphereMesh.new(); s.radius = 0.24; s.height = 0.38; s.radial_segments = 10; s.rings = 5; return s),
+			var pm := _mi(n, K524.pumpkin() if K524.ON else _m("pump", func(): var s := SphereMesh.new(); s.radius = 0.24; s.height = 0.38; s.radial_segments = 10; s.rings = 5; return s),
 				_mt("pump", Color(0.95, 0.52, 0.12)), Vector3(0, 0.19, 0), 60.0)
 			pm.scale = Vector3(1, 0.9, 1)
 			_mi(n, _box(Vector3(0.05, 0.1, 0.05)), _mt("stem", Color(0.3, 0.5, 0.2)), Vector3(0, 0.4, 0), 60.0)
 			col = Color(0.95, 0.52, 0.12)
 		_:
-			_mi(n, _cyl("bot", 0.035, 0.07, 0.32), _mt("glassg", Color(0.3, 0.7, 0.45), 0.2, 0.15), Vector3(0, 0.16, 0), 60.0)
+			_mi(n, K524.bottle73() if K524.ON else _cyl("bot", 0.035, 0.07, 0.32), _mt("glassg", Color(0.3, 0.7, 0.45), 0.2, 0.15), Vector3(0, 0.16, 0), 60.0)
 			col = Color(0.4, 0.8, 0.55)
 	_reg({ kind = "pot", sub = sub, node = n, home = p + Vector3(0, 0.2, 0), col = col, state = 0, t = 0.0, cd = 0.0, floor_y = p.y })
 	stats.pot += 1

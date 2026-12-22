@@ -99,8 +99,7 @@ func belt_material() -> StandardMaterial3D:
 
 func add_trolley(pos: Vector3, body: Node3D, w: float, drop: float) -> void:
 	var n := K.node(self, pos, 0.0, "Trolley")
-	K.bx(n, Vector3(0, -0.1, 0), Vector3(2.0, 0.8, 1.6), "dark")
-	K.bx(n, Vector3(0, 0.36, 0), Vector3(2.1, 0.14, 1.7), "hazard")
+	preload("res://scripts/level/pen551/pen551.gd").trolley(K.bx(n, Vector3(0, -0.1, 0), Vector3(2.0, 0.8, 1.6), "dark"), K.bx(n, Vector3(0, 0.36, 0), Vector3(2.1, 0.14, 1.7), "hazard"))
 	K.cy(n, Vector3(0, -0.2, 0.82), 0.22, 0.12, "glow_amber", Vector3(PI / 2, 0, 0))
 	var cables := []
 	for c in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:

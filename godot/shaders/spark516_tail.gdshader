@@ -1,0 +1,21 @@
+shader_type spatial;
+// spark516: the tail of an enemy's shot. A cone lit from inside: full where you look through its middle, gone at its
+// edges, thinning towards its point, with sparks running back along it.
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;
+uniform vec3 color : source_color = vec3(1.0, 0.38, 0.12);
+uniform float energy = 3.0;
+
+varying flat vec3 axis;
+
+void vertex() { axis = normalize((MODELVIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz); }
+
+void fragment() {
+	float v = clamp(UV.y * 2.0, 0.0, 1.0);                                        // 0 at the bolt, 1 at the point (a cylinder's side uses half the texture)
+	float mid = pow(clamp(abs(dot(normalize(NORMAL), VIEW)), 0.0, 1.0), 0.9);
+	mid = mix(mid, 0.9, smoothstep(0.55, 0.9, abs(dot(axis, VIEW))));             // coming at the lens it stays as bright as it was: that shot matters most
+	float body = smoothstep(0.0, 0.10, v) * (1.0 - v * v);
+	float run = 0.75 + 0.25 * sin(UV.x * 50.0 + sin(v * 9.0) * 2.0) * sin(v * 26.0 - TIME * 60.0);
+	float hot = mid * mid * (1.0 - smoothstep(0.0, 0.45, v));
+	ALBEDO = mix(color, vec3(1.0, 0.8, 0.5), hot) * energy;
+	ALPHA = clamp(mid * body * run * 1.4, 0.0, 1.0) * smoothstep(0.15, 0.7, length(VERTEX));   // clear of the lens, as cam269 does
+}

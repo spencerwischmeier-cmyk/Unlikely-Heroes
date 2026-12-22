@@ -244,6 +244,7 @@ class Clank extends StaticBody3D:
 		globe.mesh = sm; globe.material_override = gl; globe.position = Vector3(0, 1.36, 0); body.add_child(globe)
 		var cap := MeshInstance3D.new(); var capm := CylinderMesh.new(); capm.top_radius = 0.12; capm.bottom_radius = 0.2; capm.height = 0.12; capm.radial_segments = 10
 		cap.mesh = capm; cap.material_override = red; cap.position = Vector3(0, 1.78, 0); body.add_child(cap)
+		preload("res://scripts/level/clank537/clank537.gd").machine(globe, cap, brass)   # clank537
 		if spent:
 			dead = true; globe.visible = false
 			return
@@ -258,6 +259,7 @@ class Clank extends StaticBody3D:
 			mm.set_instance_transform(i, Transform3D(Basis(), Vector3(cos(a) * r, 1.06 + rng.randf_range(0.0, 0.3) + (0.26 - r) * 0.2, sin(a) * r)))
 			mm.set_instance_color(i, cols[i % cols.size()])
 		var bm := StandardMaterial3D.new(); bm.vertex_color_use_as_albedo = true; bm.roughness = 0.3
+		preload("res://scripts/level/clank537/clank537.gd").balls(mm, bm)   # clank537
 		balls = MultiMeshInstance3D.new(); balls.multimesh = mm; balls.material_override = bm; body.add_child(balls)
 		set_process(false)
 		# `--clank-test`: three hits a second apart, then prints the wallet (headless check)
@@ -270,7 +272,7 @@ class Clank extends StaticBody3D:
 
 	func _box(p: Vector3, s: Vector3, m: Material) -> void:
 		var mi := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = s
-		mi.mesh = bm; mi.material_override = m; mi.position = p; body.add_child(mi)
+		mi.mesh = preload("res://scripts/level/clank537/clank537.gd").panel(s) if preload("res://scripts/level/clank537/clank537.gd").ON else bm; mi.material_override = m; mi.position = p; body.add_child(mi)   # clank537
 
 	func center() -> Vector3:
 		return global_position + Vector3(0, 0.9, 0)

@@ -37,9 +37,11 @@ func _ready() -> void:
 	sm.emission_enabled = true; sm.emission = Color(0.1, 0.35, 0.25); sm.emission_energy_multiplier = 0.25
 	scr.material_override = sm; scr.position = SCREEN; scr.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	model.add_child(scr)
+	preload("res://scripts/level/face538/face538.gd").screen(scr)   # face538
 	eyes = Node3D.new(); eyes.name = "eyes"; eyes.position = SCREEN + Vector3(0, 0.11, 0.02); model.add_child(eyes)
 	for sx in [-1.0, 1.0]:
 		var e := MeshInstance3D.new(); var cm := CapsuleMesh.new(); cm.radius = 0.042; cm.height = 0.12; cm.radial_segments = 12; cm.rings = 3
+		preload("res://scripts/level/face538/face538.gd").pill(cm)   # face538
 		e.mesh = cm; e.material_override = green; e.position = Vector3(0.17 * sx, 0, 0); e.scale = Vector3(1, 1, 0.3)
 		e.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		eyes.add_child(e)
@@ -48,6 +50,7 @@ func _ready() -> void:
 	grin = Node3D.new(); grin.name = "grin"; grin.position = SCREEN + Vector3(0, -0.12, 0.02); model.add_child(grin)
 	for i in SEG:
 		var g := MeshInstance3D.new(); var cm := CapsuleMesh.new(); cm.radius = 0.022; cm.height = 0.085; cm.radial_segments = 8; cm.rings = 2
+		preload("res://scripts/level/face538/face538.gd").pill(cm)
 		g.mesh = cm; g.material_override = green; g.scale = Vector3(1, 1, 0.3)
 		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		grin.add_child(g); segs.append(g)

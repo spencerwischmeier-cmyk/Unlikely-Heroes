@@ -148,19 +148,20 @@ func _crack(point: Vector3, dir: Vector3, heavy := false) -> void:
 	push = push.normalized() if push.length() > 0.01 else Vector3.FORWARD
 	velocity += push * 7.0 + Vector3(0, 3.5, 0)
 	lean = Vector3(push.z, 0, -push.x) * 0.6; lean_v = lean * 7.0
-	flash = 1.0; pop = 1.0
+	flash = 1.0; pop = 1.0; preload("res://scripts/level/flash503/flash503.gd").hit(self)     # flash503
 	daze = 1.0; stun = maxf(stun, 1.0)
 	angry = true; pace *= 1.4
 	if warn: warn.queue_free(); warn = null
 	if state == "fuse":
 		state = "chase"; fuse = -1.0
 		for m in flash_mats: m.emission = Color.WHITE
+		preload("res://scripts/level/flash503/flash503.gd").clear(self); preload("res://scripts/level/flash503/flash503.gd").hit(self)     # flash503
 
 ## A light hit on the plates: a white ping, a little shove, the plates wear down.
 func _glance(amount: float, point: Vector3, dir: Vector3) -> void:
 	armor -= amount * 0.3
 	no_number_frame = Engine.get_physics_frames()
-	flash = maxf(flash, 0.5); pop = maxf(pop, 0.25)
+	flash = maxf(flash, 0.5); pop = maxf(pop, 0.25); preload("res://scripts/level/flash503/flash503.gd").hit(self)     # flash503
 	var push := dir; push.y = 0
 	if push.length() > 0.01: velocity += push.normalized() * 1.2
 	FX.hit_sparks(point, dir if dir.length() > 0.01 else Vector3.UP, Color(0.85, 0.92, 1.0), 5)
@@ -305,6 +306,7 @@ func _physics_process(dt: float) -> void:
 			velocity.x *= exp(-8.0 * dt); velocity.z *= exp(-8.0 * dt)
 			fuse -= dt
 			var blink := sin(t * lerpf(25.0, 60.0, 1.0 - fuse / FUSE)) > 0.0
+			preload("res://scripts/level/flash503/flash503.gd").clear(self)     # flash503: the fuse glow stays pure red
 			for m in flash_mats: m.emission = Color(1, 0.2, 0.1); Game.glow(m, preload("res://scripts/level/a11y495/a11y495.gd").fuse(blink, 1.0 - fuse / FUSE, 0.3, 3.0))
 			if eye_mat: Game.glow(eye_mat, preload("res://scripts/level/a11y495/a11y495.gd").fuse(blink, 1.0 - fuse / FUSE, 4.0, 14.0))
 			if cap: cap.position.y = 0.55 + absf(sin(t * 30.0)) * 0.05
@@ -429,6 +431,7 @@ func _separation() -> Vector3:
 func _fly(dt: float) -> void:
 	t += dt; st_t -= dt
 	flash = maxf(0.0, flash - dt * 4.0); pop = maxf(0.0, pop - dt * 5.0)
+	preload("res://scripts/level/flash503/flash503.gd").clear(self)     # flash503
 	for m in flash_mats: m.emission = Color(1, 0.9, 0.6); Game.glow(m, 1.5 + preload("res://scripts/level/a11y495/a11y495.gd").wave(t, 40.0))
 	velocity.y -= 9.0 * dt
 	var was_wall := false

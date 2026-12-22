@@ -13,6 +13,7 @@ extends Node3D
 ##                                   is aligned
 ## Debug: `-- --at=<spot>` starts at a named spot (see debug_spots).
 
+const G553 := preload("res://scripts/level/guard553/guard553.gd")
 const A498 := preload("res://scripts/level/a11y498/a11y498.gd")
 const M := preload("res://scripts/mats.gd")
 const Spread := preload("res://scripts/level/layout/spread.gd")
@@ -163,12 +164,12 @@ func railing(x1: float, z1: float, x2: float, z2: float, y := 0.0) -> void:
 	if len < 0.5: return
 	var mid := Vector3((x1 + x2) / 2, y, (z1 + z2) / 2)
 	var along_x := absf(x2 - x1) > absf(z2 - z1)
-	box(mid + Vector3(0, 1.0, 0), Vector3(len if along_x else 0.1, 0.1, 0.1 if along_x else len), mat_white, false)
-	box(mid + Vector3(0, 0.88, 0), Vector3(len if along_x else 0.04, 0.04, 0.04 if along_x else len), glow_cyan, false)
+	G553.bar(box(mid + Vector3(0, 1.0, 0), Vector3(len if along_x else 0.1, 0.1, 0.1 if along_x else len), mat_white, false), along_x)
+	G553.bar(box(mid + Vector3(0, 0.88, 0), Vector3(len if along_x else 0.04, 0.04, 0.04 if along_x else len), glow_cyan, false), along_x, true)
 	var n := maxi(1, roundi(len / 2.4))
 	for i in n + 1:
 		var u := float(i) / n
-		cyl(Vector3(lerpf(x1, x2, u), y + 0.5, lerpf(z1, z2, u)), 0.05, 0.06, 1.0, mat_white, 8)
+		G553.post(cyl(Vector3(lerpf(x1, x2, u), y + 0.5, lerpf(z1, z2, u)), 0.05, 0.06, 1.0, mat_white, 8))
 	var sb := StaticBody3D.new()
 	var cs := CollisionShape3D.new()
 	var sh := BoxShape3D.new()
@@ -199,9 +200,9 @@ func fence(r: Rect2, y: float, gaps: Array, sides := "nsew") -> void:
 			else: railing(fixed, cur, fixed, b, y)
 
 func lamp(x: float, z: float, c := Color(1.0, 0.75, 0.45), y := 0.0) -> void:
-	cyl(Vector3(x, y + 1.6, z), 0.07, 0.1, 3.2, mat_dark, 8)
+	var pole := cyl(Vector3(x, y + 1.6, z), 0.07, 0.1, 3.2, mat_dark, 8)
 	var s := SphereMesh.new(); s.radius = 0.2; s.height = 0.4
-	mesh_at(s, M.glow(c, 6.0), Vector3(x, y + 3.25, z))
+	preload("res://scripts/level/post534/post534.gd").lamp(pole, mesh_at(s, M.glow(c, 6.0), Vector3(x, y + 3.25, z)))   # post534
 	var l := OmniLight3D.new()
 	l.light_color = c; l.light_energy = 2.5; l.omni_range = 9.0
 	l.position = Vector3(x, y + 3.1, z)
@@ -462,6 +463,7 @@ func _build_junkyard() -> void:
 		var tooth := mesh_at(tm, mat_brass, Vector3(cos(i * TAU / 10) * 0.27, 0, sin(i * TAU / 10) * 0.27), gear)
 		tooth.rotation.y = -i * TAU / 10
 	g0.set_meta("heart_cog", true)
+	preload("res://scripts/level/post534/post534.gd").gear(g0, gear.get_children().filter(func(c): return c != g0))   # post534
 	lamp(-6.5, 91, Color(1, 0.7, 0.4)); lamp(6.5, 91, Color(1, 0.7, 0.4))
 	prop("water_tower", Vector3(14, 0, 92))
 	prop("generator", Vector3(10, 0, 94.5), 0.3)
@@ -645,7 +647,7 @@ func _build_mast() -> void:
 		Kit.place(dish_pivot, "dish_small", Vector3(0, -1.7, 0), 0.0, 3.0, false)
 	dish_glow = M.glow(Color(1, 0.45, 0.1), 6.0)
 	var e := SphereMesh.new(); e.radius = 0.32; e.height = 0.64
-	mesh_at(e, dish_glow, Vector3(0, 0, 1.05), dish_pivot)
+	preload("res://scripts/level/ball542/ball542.gd").dish_eye(mesh_at(e, dish_glow, Vector3(0, 0, 1.05), dish_pivot))
 	dish_light = OmniLight3D.new(); dish_light.light_color = Color(1, 0.5, 0.15); dish_light.light_energy = 6.0; dish_light.omni_range = 12
 	dish_light.position = Vector3(0, 0, 1.6); dish_pivot.add_child(dish_light)
 	dish_pivot.rotation = Vector3(0.5, 2.2, 0)
