@@ -445,6 +445,8 @@ func garden_tools(base: Vector3, yaw := 0.0) -> void:
 	var tub := mesh(box_mesh, M.paint(Color(0.9, 0.45, 0.2)), Vector3(0, 0.5, 0), wb); tub.scale = Vector3(0.7, 0.35, 1.0)
 	var dirt := mesh(box_mesh, soil_mat, Vector3(0, 0.66, 0), wb); dirt.scale = Vector3(0.6, 0.05, 0.9)
 	var wheel := cylm(Vector3(0, 0.2, 0.6), 0.2, 0.2, 0.08, M.rubber(), 12, wb); wheel.rotation.z = PI / 2
+	var X513 := preload("res://scripts/level/life513/life513.gd")
+	if X513.on(): X513.dress(wheel, X513.wheel(0.2, 0.08))      # life513
 	for sx in [-1, 1]:
 		var leg := mesh(box_mesh, frame_mat, Vector3(sx * 0.28, 0.2, -0.35), wb); leg.scale = Vector3(0.05, 0.4, 0.05)
 		var arm := mesh(box_mesh, frame_mat, Vector3(sx * 0.3, 0.55, -0.75), wb); arm.scale = Vector3(0.05, 0.05, 0.7)

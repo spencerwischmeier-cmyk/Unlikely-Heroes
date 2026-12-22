@@ -69,6 +69,8 @@ static func _glow(c: Color, e := 3.0) -> Material:
 static func _tex(kind: String) -> Texture2D:
 	var k := "tex_" + kind
 	if _mats.has(k): return _mats[k]
+	var hd = preload("res://scripts/level/stain504/stain504.gd").tex("look64", kind)     # stain504: the same mask, sharp
+	if hd != null: _mats[k] = hd; return hd
 	var s := 64
 	var img := Image.create(s, s, false, Image.FORMAT_RGBA8)
 	var nz := FastNoiseLite.new(); nz.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH; nz.seed = 64
