@@ -53,7 +53,7 @@ static func search(owner: Node, L: Node, classes: Array, physics := false, slice
 	var ids := {}
 	for n in late: ids[n.get_instance_id()] = n     # (once each; the walk may have met it too)
 	for i in out.size():
-		if O638.ON and not left[0]:
+		if O638.ON and not left[0] and ids.size() <= 32:
 			for id in ids:      # (few, and find() is the engine's own loop)
 				var at: int = out[i].find(ids[id])
 				if at >= 0: out[i].remove_at(at)
