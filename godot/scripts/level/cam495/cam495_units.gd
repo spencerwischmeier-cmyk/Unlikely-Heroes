@@ -7,6 +7,7 @@ extends RefCounted
 ##             (also the small multimeshes, one unit per piece: the sign-in kiosk by the mast hid him altogether)
 ##   units()   cam220 listed such props around the later fights only; this lists them everywhere else he can walk (one scan,
 ##             spread over frames, kept in 16 m cells; only the cells round him are handed over). Pieces with lettering are left alone.
+const O636 := preload("res://scripts/level/o636/o636.gd")
 const C495 := preload("res://scripts/level/cam495/cam495.gd")
 const C220 := preload("res://scripts/level/cam220/cam220.gd")
 const STALLS := preload("res://scripts/level/cam495/cam495_stalls.gd")
@@ -32,7 +33,7 @@ static func covers(c187: Node, u: Dictionary, key: int, bx: AABB, lens: Vector3,
 		var d := to.length() - 0.35
 		if d < 0.3: return false
 		to = to.normalized()
-		if bx.intersects_segment(lens, lens + to * d) == null or not c187._ray_unit(u, lens, to, d): return false
+		if bx.intersects_segment(lens, lens + to * d) == null or not (O636.ray(c187, u, bx, lens, to, d) if O636.ON else c187._ray_unit(u, lens, to, d)): return false
 	if held: return true
 	var now := Time.get_ticks_msec()
 	if now - int(_last.get(key, -10000)) > 100: _since[key] = now
@@ -41,6 +42,12 @@ static func covers(c187: Node, u: Dictionary, key: int, bx: AABB, lens: Vector3,
 	return now - int(_since.get(key, now)) >= int(DWELL * 1000.0)
 
 static func units(L: Node) -> Array:
+	var out := around(L).filter(whole)
+	out.append_array(stalls())
+	return out
+
+## the listed props in the cells round Vesk
+static func around(L: Node) -> Array:
 	var out: Array = []
 	if not ON or L == null or Game.player == null: return out
 	if L.get_instance_id() != _level:
@@ -49,12 +56,18 @@ static func units(L: Node) -> Array:
 	if _state == 0 and Time.get_ticks_msec() - _t0 > 4000: _state = 1; _scan(L, _level)
 	if _state != 2: return out
 	var c := ((Game.player as Node3D).global_position / CELL).floor()
-	for x in range(-2, 3): for z in range(-2, 3):
-		for u in _cells.get(Vector2i(int(c.x) + x, int(c.z) + z), []):
-			var ok := true
-			for m in u.ms: if not is_instance_valid(m) or not (m as Node).is_inside_tree(): ok = false; break
-			for e in u.get("mm", []): if not is_instance_valid(e.n) or not (e.n as Node).is_inside_tree(): ok = false; break
-			if ok: out.append(u)
+	for x in range(-2, 3): for z in range(-2, 3): out.append_array(_cells.get(Vector2i(int(c.x) + x, int(c.z) + z), []))
+	return out
+
+## all its pieces are still there
+static func whole(u: Dictionary) -> bool:
+	for m in u.ms: if not is_instance_valid(m) or not (m as Node).is_inside_tree(): return false
+	for e in u.get("mm", []): if not is_instance_valid(e.n) or not (e.n as Node).is_inside_tree(): return false
+	return true
+
+static func stalls() -> Array:
+	var out: Array = []
+	if not ON or _state != 2 or Game.player == null: return out
 	for u in STALLS.units:
 		if is_instance_valid(u.mm[0].n) and (u.c as Vector3).distance_to((Game.player as Node3D).global_position) < 40.0: out.append(u)
 	return out

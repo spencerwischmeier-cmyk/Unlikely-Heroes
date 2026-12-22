@@ -12,6 +12,7 @@ extends RefCounted
 ## What cam187 does with a unit is untouched. `--spike500-check` looks every frame for a unit in reach of the lens that the near list doesn't have.
 const S498 := preload("res://scripts/level/spike498/spike498.gd")
 const P193 := preload("res://scripts/level/perf193/perf193.gd")
+const O636 := preload("res://scripts/level/o636/o636.gd")
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-spike500") and S498.Device.tier() == "pc" and not OS.has_feature("web")
 static var CHECK := OS.get_cmdline_user_args().has("--spike500-check")
 
@@ -32,6 +33,7 @@ class Near extends RefCounted:
 	var _b := 0                  # ahead(): boxes done
 	var _i := -1                 # -1: no pick going on
 	var _t := -100000
+	var _way := 0.0              # o636: its `way` when the pick began
 	var _at := Vector3.INF       # where the lens was when `list` was begun
 	var _at2 := Vector3.INF
 
@@ -59,6 +61,7 @@ class Near extends RefCounted:
 		return list
 
 	func _begin(units: Array, lens: Vector3) -> void:
+		_way = O636.way
 		_i = 0; _t = Time.get_ticks_msec(); _at2 = lens; _next = []; _src = units.duplicate()
 
 	## its kept box is from where it is now (a thrown crate crosses the arena between two looks)
@@ -72,11 +75,16 @@ class Near extends RefCounted:
 		while _i < _src.size():
 			var u: Dictionary = _src[_i]
 			_i += 1
+			if O636.ON and float(u.get("_o6n", 0.0)) > _way: continue      # o636: it can't be near yet
 			var kept = u.get("_p193bx", u.get("box"))
-			if kept is AABB and (kept as AABB).size != Vector3.ZERO and not (kept as AABB).grow(WIDE).has_point(_at2) and _still(u): continue
+			if kept is AABB and (kept as AABB).size != Vector3.ZERO and not (kept as AABB).grow(WIDE).has_point(_at2) and _still(u):
+				if O636.ON and not u.has("_o6m"): u._o6n = _way + minf(O636.gap(kept, reach + MARGIN, _at2), O636.FAR)
+				continue
 			var bx := P193.unit_box(u)
+			if O636.ON: O636.moved(u, bx)
 			u.box = bx
 			if bx.size != Vector3.ZERO and bx.grow(reach + MARGIN).has_point(_at2): _next.append(u)
+			elif O636.ON and bx.size != Vector3.ZERO and not u.has("_o6m"): u._o6n = _way + minf(O636.gap(bx, reach + MARGIN, _at2), O636.FAR)
 			if end >= 0 and Time.get_ticks_usec() >= end: return false
 		_i = -1; list = _next; _next = []; _src = []; _at = _at2
 		return true
