@@ -18,6 +18,12 @@ static func calm() -> bool:
 static func wave(t: float, w: float) -> float:
 	return sin(t * (minf(w, SLOW) if calm() else w))
 
+## i678 (`--no-i678` leaves it out): three quick flickers that still ran with flashing reduced: the cable junction's coils
+## (10 a second), the mast's neon letters (23) and the ripple in a shot's or rocket's tail (9.5)
+static var _i678: bool = not OS.get_cmdline_user_args().has("--no-i678")
+static func still678() -> bool:
+	return _i678 and calm()
+
 ## an on / off blink; reduced, it stays on
 static func blink(on: bool) -> bool:
 	return on or calm()

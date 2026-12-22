@@ -105,7 +105,7 @@ class CableJunction extends Kinds.Hazard:
 					FX.sparks(global_position + Vector3(randf_range(-0.28, 0.28), 1.36, 0), CYAN, 2, 1.5)
 			"over":
 				t -= dt; spark_t -= dt
-				var on := int(t * 20.0) % 2 == 0
+				var on := int(t * 20.0) % 2 == 0 or preload("res://scripts/level/a11y495/a11y495.gd").still678()     # i678
 				var hot := Look.mat("glow:#f4fbff:10") if on else Look.mat("glow:#3fe6ff:5")
 				for c in coils: (c as MeshInstance3D).material_override = hot
 				if spark_t <= 0.0:
