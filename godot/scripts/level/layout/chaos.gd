@@ -51,6 +51,7 @@ static func mesh_of(name_: String) -> ArrayMesh:
 		st.commit(am)
 		am.surface_set_material(am.get_surface_count() - 1, m)
 	root.free()
+	am = preload("res://scripts/level/tram600/tram600.gd").dress(name_, am)   # tram600: the tram cars' panels, bogies and pantograph (PC); before cab514 adds its panes
 	preload("res://scripts/level/cab514/cab514.gd").mesh(am)   # cab514: a cabin behind the tram car's windows (PC)
 	_meshes[name_] = am
 	return am
