@@ -1,9 +1,9 @@
 @echo off
 rem load599: pull, then play from a pack with compiled scripts (about 2.5 s sooner to the title than the project folder).
-rem  - When HEAD changed since the last pack (or there is no pack yet), the pack is rebuilt first:
+rem  - When the godot folder changed since the last pack (or there is no pack yet), the pack is rebuilt first:
 rem      godot --headless --path godot --export-pack "PC Pack" build\game.pck
 rem    The first build after an update also imports any new assets, so it can take a few minutes.
-rem  - When HEAD is the same, the last pack starts right away.
+rem  - When it is the same, the last pack starts right away (o626: also after an update that leaves the game alone).
 rem  - When the pack cannot be built, the game starts from the project folder as before.
 rem Which Godot: the GODOT variable if it is set, else the first line of build\godot_path.txt, else "godot" on PATH.
 rem Anything after play_packed.bat is passed on to the game.
@@ -20,7 +20,7 @@ rem removes only those and pulls again.
 if not defined NO_PULL git pull --ff-only || (git clean -fq -- "*.uid" & git pull --ff-only)
 
 set "HEAD="
-for /f "delims=" %%h in ('git rev-parse HEAD 2^>nul') do set "HEAD=%%h"
+for /f "delims=" %%h in ('git rev-parse --verify -q HEAD:godot 2^>nul') do set "HEAD=%%h"
 set "LAST="
 if exist "build\game.pck.head" set /p LAST=<"build\game.pck.head"
 if exist "%PCK%" if defined HEAD if "%HEAD%"=="%LAST%" goto play

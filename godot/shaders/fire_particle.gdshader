@@ -5,10 +5,13 @@ render_mode blend_add, unshaded, cull_disabled, depth_draw_never, shadows_disabl
 
 uniform float intensity = 2.6;
 uniform float whiten = 0.6;          // how far the core goes toward white-hot (fix129 lowers it)
+uniform bool compat_depth = false;    // unseen529: `--unseen529` turns it on (chaos.gd)
 uniform sampler2D depth_texture : hint_depth_texture, filter_linear_mipmap;
 
 varying vec4 pc;
 varying float seed;
+uniform bool g641 = false;           // the flame colours as written on PC too (scripts/level/g641)
+uniform bool g640 = false;           // no card edges in fog, a rounded foot, thinner at the lens (scripts/level/g640)
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p) {
@@ -35,11 +38,20 @@ void fragment() {
 	q.y *= 1.35;
 	float shape = 1.0 - length(q) - (n - 0.5) * 0.5;
 	float a = smoothstep(0.2, 0.55, shape);
+	if (g640) a *= smoothstep(0.0, 0.16, up) * smoothstep(0.0, 0.12, min(uv.x, 1.0 - uv.x));
 	float core = smoothstep(0.45, 0.8, shape);
-	vec3 col = mix(pc.rgb, vec3(1.0, 0.92, 0.7), core * whiten);
+	vec3 warm = g641 && !OUTPUT_IS_SRGB ? mix(pow((pc.rgb + vec3(0.055)) / 1.055, vec3(2.4)), pc.rgb / 12.92, lessThan(pc.rgb, vec3(0.04045))) : pc.rgb;
+	vec3 col = mix(warm, vec3(1.0, 0.92, 0.7), core * whiten);
 	// soft where it meets geometry
 	float d = textureLod(depth_texture, SCREEN_UV, 0.0).r;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	if (compat_depth) { d = d * 2.0 - 1.0; }     // the website and phones: depth runs -1..1 there; read as 0..1 the fade below hides every puff
+#endif
 	vec4 vp = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, d, 1.0); vp.xyz /= vp.w;
-	float soft = clamp((VERTEX.z - vp.z) / 0.4, 0.0, 1.0);
-	ALBEDO = col * intensity * a * pc.a * soft;
+	float soft = clamp((VERTEX.z - vp.z) / (g640 ? 0.4 + 2.4 * abs(uv.x - 0.5) : 0.4), 0.0, 1.0);   // g640: the foot curves up at its sides
+	if (g640) {
+		float near_fade = smoothstep(0.2, 1.0, -VERTEX.z);
+		ALBEDO = col * intensity;
+		ALPHA = clamp(a * pc.a * soft * near_fade, 0.0, 1.0);
+	} else ALBEDO = col * intensity * a * pc.a * soft;
 }

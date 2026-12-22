@@ -22,6 +22,7 @@ var horns: Array = []      # { player: AudioStreamPlayer3D, every: float, t: flo
 var t := 0.0
 const P193 := preload("res://scripts/level/perf193/perf193.gd")
 const P495 := preload("res://scripts/level/perf495/perf495.gd")
+const P498 := preload("res://scripts/level/phys498/phys498.gd")
 const P303 := preload("res://scripts/level/phys303/phys303.gd")
 var _spr_box := AABB()
 var _spr_n := -1
@@ -98,7 +99,7 @@ func _physics_process(dt: float) -> void:
 				pl.on = true; pl.mat.emission = Color(0.3, 0.95, 1.0)
 			pl.mat.emission_energy_multiplier = (3.0 + 2.0 * sin(t * 4.0 + pl.turbine)) if pl.on else 0.6
 	for tg in triggers:
-		if not tg.done and (tg.box as AABB).has_point(lp):
+		if not tg.done and (tg.box as AABB).has_point(lp) and not preload("res://scripts/level/voice498/voice498.gd").hush():   # voice498: a City Run is on: next time
 			tg.done = true; tg.fn.call()
 	for d in doors:
 		if d.trigger != null and not d.open and (d.trigger as AABB).has_point(lp): open_door(d)
@@ -117,12 +118,16 @@ func _physics_process(dt: float) -> void:
 				var tw2 := create_tween(); tw2.tween_property(bt.cap, "position:y", 0.0, 0.2)
 	var p303 := P303.ON and _p303_spr(lp)     # phys303: Vesk nowhere near any sprocket, none can be taken this tick
 	var cl := Vector3.INF
-	if P303.ON and vis and get_viewport().get_camera_3d(): cl = to_local(get_viewport().get_camera_3d().global_position)
-	for s in ([] if p303 and (not vis or P495.idle(self, sprockets, "node")) else sprockets):     # perf495: none in reach or on screen
+	var fr: Array = []      # phys498: the picture's edges
+	if P303.ON and vis and get_viewport().get_camera_3d():
+		var cam := get_viewport().get_camera_3d()
+		cl = to_local(cam.global_position)
+		if P498.ON: fr = P498.edges(self, cam)
+	for s in ([] if p303 and (not vis or P495.idle(self, sprockets, "node")) else P498.nuts(self, sprockets, lp, cl)):     # perf495: none in reach or on screen
 		if s.taken: continue
 		var n: Node3D = s.node
 		# (phys303: the spin is a function of time, so one past its draw distance needs no writes)
-		if vis and (cl == Vector3.INF or cl.distance_squared_to(s.pos) < P303.draw_r2(n, s)): n.rotation.y = t * 2.4 + s.pos.x; n.position.y = s.pos.y + sin(t * 2.0 + s.pos.z) * 0.12
+		if vis and (cl == Vector3.INF or (cl.distance_squared_to(s.pos) < P303.draw_r2(n, s) and P498.seen(fr, s.pos))): n.rotation.y = t * 2.4 + s.pos.x; n.position.y = s.pos.y + sin(t * 2.0 + s.pos.z) * 0.12
 		if p303:
 			if P303.CHECK:
 				P303.checks += 1

@@ -42,12 +42,16 @@ static func _now() -> float:
 static func pick(d: Node, t: String, fade: float) -> Array:
 	if not on: return [t, fade]
 	var cur: String = Snd.track
+	if preload("res://scripts/level/music496/music496.gd").hold(d, cur, t): return [cur, fade]   # music496: a short skirmish or a story beat keeps the theme
+	var m497: String = preload("res://scripts/level/music497/music497.gd").swap(cur, t)   # music497: a City Run or side job
 	# a fight keeps its combat track
 	if cur.begins_with("combat_") and t.begins_with("combat_") and bool(d.get("combat")): return [cur, fade]
 	# a new area theme has to stay wanted for a moment (both ends plain area themes)
 	if cur.begins_with("area_") and t.begins_with("area_") and t.trim_suffix("_calm") != cur.trim_suffix("_calm"):
 		if t != _want or _now() - _want_last > 0.6: _want = t; _want_t = _now()
 		_want_last = _now()
+		if m497 == "hold": return [cur, fade]
+		if m497 == "now" and _now() - _want_t >= 0.9: return [t, fade]
 		if _now() - _want_t < AREA_HOLD or preload("res://scripts/level/music495/music495.gd").stay(): return [cur, fade]   # music495: not a theme that only just came in
 	else: _want = ""
 	if cur.begins_with("boss"): fade = maxf(fade, BOSS_OUT)
