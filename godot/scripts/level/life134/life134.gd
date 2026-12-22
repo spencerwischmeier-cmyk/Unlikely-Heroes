@@ -320,6 +320,7 @@ func _drive(dt: float, pp: Vector3) -> void:
 			var p: Dictionary = w.p
 			if not is_instance_valid(p.node) or p.state != "react": continue
 			p.t = maxf(p.t, 0.4)
+			p.watch134 = Engine.get_process_frames()   # flake499: idle223 lets go of his facing meanwhile
 			var want := _face_to(p.pos, pp)
 			p.yaw += clampf(angle_difference(p.yaw, want), -4.0 * dt, 4.0 * dt)
 			(p.node as Node3D).rotation.y = p.yaw

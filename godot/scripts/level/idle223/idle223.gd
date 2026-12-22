@@ -13,6 +13,7 @@ extends Node3D
 ## Cheap: the people list is read 4 times a second, at most 3 ray sets of 12 rays per read (1 on phones), one cached ray query.
 ## Flags: --no-idle223 (off), --idle223-debug (prints what it did).
 const Device := preload("res://scripts/device.gd")
+static var F499 := not OS.get_cmdline_user_args().has("--no-flake499")
 static func on() -> bool: return not OS.get_cmdline_user_args().has("--no-idle223")
 
 var debug := OS.get_cmdline_user_args().has("--idle223-debug")
@@ -44,7 +45,7 @@ func _process(dt: float) -> void:
 			r.on = false; continue
 		keep.append(p)
 		var dx: float = p.pos.x - pp.x; var dz: float = p.pos.z - pp.z
-		if dx * dx + dz * dz > 11.0 * 11.0:
+		if dx * dx + dz * dz > 11.0 * 11.0 and not (F499 and Engine.get_process_frames() - int(p.get("watch134", -9)) <= 2):   # flake499: not while he watches a rail ride (life134): the two pulls left him stuck half way round
 			p.yaw = lerp_angle(p.yaw, r.yaw, 1.0 - exp(-2.5 * dt))
 	act = keep
 
