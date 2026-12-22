@@ -279,6 +279,8 @@ static func smoke(parent: Node3D, pos: Vector3, scale := 1.0, dark := false) -> 
 	else:
 		ramp.set_color(0, Color(1, 0.92, 0.82, 0.6)); ramp.set_color(1, Color(1, 1, 1, 0))
 	p.color_ramp = ramp
+	const U528 := preload("res://scripts/level/unseen528/unseen528.gd")
+	if U528.wanted() and scale < 2.0: U528.dress(p, U528.DARK if dark else U528.SMOKE)     # not the arena's big stacks
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(p); p.position = pos
 	return p

@@ -130,6 +130,7 @@ static func mend(d: Dictionary) -> Dictionary:
 			if id == "cams_hit":
 				if not (sj[id] is Array): sj.erase(id)
 			elif not (sj[id] is Dictionary): sj.erase(id)
+	preload("res://scripts/level/save497/save497.gd").mend(d)     # save497: the keys added since 12-21
 	preload("res://scripts/level/prog288/prog288.gd").mend(d)     # prog288: old vault nibs join the spendable ones
 	return d
 
