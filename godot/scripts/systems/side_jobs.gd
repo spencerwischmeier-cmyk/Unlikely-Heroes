@@ -94,6 +94,7 @@ var popups: Array = []  # Popup nodes
 var plates: Array = []  # { node, pos, lit, top: MeshInstance3D }
 var drone: Node3D
 var drone_rotors: Array = []
+const J500 := preload("res://scripts/level/jobs500/jobs500.gd")   # jobs500: Mabbet, the snoop cams and the drone up close (`--no-jobs500`)
 var npc: Node3D
 var npc_ap: AnimationPlayer
 var npc_anim := ""
@@ -306,14 +307,8 @@ func _build_cams() -> void:
 		elif h > 0.0: base.y = _floor_at(c.pos, 3.0)
 		var cam := SpyCam.new(); cam.index = i; cam.owner_sys = self; cam.phase = i * 1.7
 		root.add_child(cam); cam.global_position = base + Vector3(0, h, 0)
-		if h > 0.0: _mesh(_cylm(0.06, 0.08, h, 8), mats.dark, Vector3(0, -h / 2, 0), cam)
-		_mesh(_boxm(Vector3(0.4, 0.12, 0.4)), mats.dark, Vector3(0, 0.06, 0), cam)
 		var hd := Node3D.new(); hd.position = Vector3(0, 0.38, 0); cam.add_child(hd); cam.head_n = hd
-		_mesh(_cylm(0.05, 0.05, 0.26, 6), mats.grey, Vector3(0, -0.16, 0), hd)
-		_mesh(_boxm(Vector3(0.36, 0.32, 0.6)), mats.orange, Vector3.ZERO, hd)
-		_mesh(_boxm(Vector3(0.4, 0.06, 0.66)), mats.dark, Vector3(0, 0.19, -0.02), hd)
-		var lens := _mesh(_cylm(0.12, 0.14, 0.14, 12), mats.lens, Vector3(0, 0, 0.36), hd); lens.rotation.x = PI / 2
-		var led := _mesh(SphereMesh.new(), mats.red, Vector3(0.12, 0.12, 0.31), hd); led.scale = Vector3.ONE * 0.08
+		if not J500.cam(self, cam, hd, h): _plain_cam(cam, hd, h)   # jobs500
 		var sb := StaticBody3D.new(); sb.collision_layer = 4; sb.collision_mask = 0; sb.set_meta("owner", cam)
 		var cs := CollisionShape3D.new(); var sh := BoxShape3D.new(); sh.size = Vector3(0.9, 0.9, 0.9); cs.shape = sh; cs.position.y = 0.35
 		sb.add_child(cs); cam.add_child(sb)
@@ -323,6 +318,15 @@ func _build_cams() -> void:
 			cam.add_to_group("targets"); cam.add_to_group("switches"); cam.add_to_group("ping_reveal"); cam.set_meta("ping_icon", "boss")
 		cams.append(cam)
 		i += 1
+
+func _plain_cam(cam: Node3D, hd: Node3D, h: float) -> void:
+	if h > 0.0: _mesh(_cylm(0.06, 0.08, h, 8), mats.dark, Vector3(0, -h / 2, 0), cam)
+	_mesh(_boxm(Vector3(0.4, 0.12, 0.4)), mats.dark, Vector3(0, 0.06, 0), cam)
+	_mesh(_cylm(0.05, 0.05, 0.26, 6), mats.grey, Vector3(0, -0.16, 0), hd)
+	_mesh(_boxm(Vector3(0.36, 0.32, 0.6)), mats.orange, Vector3.ZERO, hd)
+	_mesh(_boxm(Vector3(0.4, 0.06, 0.66)), mats.dark, Vector3(0, 0.19, -0.02), hd)
+	var lens := _mesh(_cylm(0.12, 0.14, 0.14, 12), mats.lens, Vector3(0, 0, 0.36), hd); lens.rotation.x = PI / 2
+	var led := _mesh(SphereMesh.new(), mats.red, Vector3(0.12, 0.12, 0.31), hd); led.scale = Vector3.ONE * 0.08
 
 ## Continue / New Game (menus.gd): the cams were built before the save was read; match them to it now.
 func reload_from_save() -> void:
@@ -383,8 +387,8 @@ func _build_npc() -> void:
 		npc_ap = m.find_child("AnimationPlayer", true, false)
 		if npc_ap:
 			for a in npc_ap.get_animation_list(): npc_ap.get_animation(a).loop_mode = Animation.LOOP_LINEAR
-		# her shop apron, so she reads as someone in particular
-		_mesh(_boxm(Vector3(0.5, 0.5, 0.05)), mats.yellow, Vector3(0, 0.75, 0.26), npc)
+		# her shop apron, so she reads as someone in particular (jobs500: the one on her own model, not this box)
+		if J500.apron(): _mesh(_boxm(Vector3(0.5, 0.5, 0.05)), mats.yellow, Vector3(0, 0.75, 0.26), npc)
 	else:
 		_mesh(CapsuleMesh.new(), mats.overall, Vector3(0, 0.9, 0), npc)
 	_npc_play("idle")
@@ -399,6 +403,13 @@ func _npc_play(clip: String) -> void:
 func _build_drone() -> void:
 	drone = Node3D.new(); drone.name = "CourierDrone"; root.add_child(drone)
 	drone.global_position = lay.courier.path[0]
+	drone_rotors = J500.drone(self, drone)   # jobs500
+	if drone_rotors.is_empty(): _plain_drone()
+	drone.add_to_group("ping_reveal")
+	drone.set_meta("ping_icon", "flag")
+	_drone_snd(false)
+
+func _plain_drone() -> void:
 	_mesh(_boxm(Vector3(0.9, 0.34, 0.7)), mats.orange, Vector3.ZERO, drone)
 	_mesh(_boxm(Vector3(0.94, 0.1, 0.74)), mats.dark, Vector3(0, 0.2, 0), drone)
 	_mesh(_boxm(Vector3(0.6, 0.5, 0.5)), mats.parcel, Vector3(0, -0.5, 0), drone)
@@ -412,9 +423,6 @@ func _build_drone() -> void:
 		_mesh(_boxm(Vector3(0.62, 0.02, 0.08)), mats.grey, Vector3(0, 0.06, 0), rot)
 		drone_rotors.append(rot)
 	var lamp := _mesh(SphereMesh.new(), mats.red, Vector3(0, 0.05, 0.37), drone); lamp.scale = Vector3.ONE * 0.12
-	drone.add_to_group("ping_reveal")
-	drone.set_meta("ping_icon", "flag")
-	_drone_snd(false)
 
 func _drone_at(dist: float) -> Vector3:
 	var pts: Array = lay.courier.path
