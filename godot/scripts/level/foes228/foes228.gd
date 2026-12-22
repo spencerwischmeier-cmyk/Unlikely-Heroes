@@ -59,6 +59,9 @@ func alert_near(p: Vector3, except: Node = null) -> void:
 
 # ---- shared awareness ---------------------------------------------------------------------------------------------
 
+## heap512 (phones): letters over 64 px go on glyph pages four times as big: this one "!" cost ~4 MB of heap for good, 64 px costs 1
+static var SMALL512: bool = preload("res://scripts/device.gd").phone() and not OS.get_cmdline_user_args().has("--no-heap512")
+
 static func _st(bot: Node3D) -> Dictionary:
 	if bot.has_meta("f228"): return bot.get_meta("f228")
 	var d := {"ph": 0, "age": 0.0, "t": 0.0, "home": bot.global_position, "alerted": false, "wp": Vector3.INF,
@@ -106,6 +109,7 @@ static func _cue(bot: Node3D, kind: String, shout: bool) -> void:
 		var l := Label3D.new()
 		l.text = "!"; l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; l.no_depth_test = true
 		l.font_size = 96; l.outline_size = 16; l.pixel_size = 0.007; l.modulate = Color(1.0, 0.82, 0.3)
+		if SMALL512: l.font_size = 64; l.outline_size = 11; l.pixel_size = 0.0105   # same size on screen
 		host.add_child(l)
 		var top := 1.9 if kind != "hornet" else 1.1
 		l.position = Vector3(0, top, 0)

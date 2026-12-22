@@ -444,7 +444,7 @@ func _draw_meter() -> void:
 	meter.draw_circle(c + Vector2(0, -r - 4), 6.5, Color(0.35, 0.95, 1), true, -1, true)
 	var txt := "x%d" % combo
 	# heap512: a font keeps its own glyph pictures for every size it was ever drawn at. The pop ran through eleven sizes, plain and
-	# outlined: ~13 MB for good at the first combo, and a hitch while they were made. Now one size, stretched while it pops.
+	# outlined: megabytes for good at the first combo, and a hitch while they were made. Now one size, stretched while it pops.
 	var fs := 46 if H512 else 46 + int(pop * 10)
 	if H512: meter.draw_set_transform(c, 0.0, Vector2.ONE * (1.0 + pop * 10.0 / 46.0)); c = Vector2.ZERO
 	var w := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
