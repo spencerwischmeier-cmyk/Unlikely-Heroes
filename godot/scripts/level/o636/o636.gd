@@ -14,6 +14,7 @@ extends RefCounted
 ## `--o636-check`: beside it, every frame, the old way over all units: units in reach, ray counts and the hidden set (o636_check.gd).
 static var ON := not OS.get_cmdline_user_args().has("--no-o636") and preload("res://scripts/level/perf238/perf238.gd").ON
 static var CHECK := ON and OS.get_cmdline_user_args().has("--o636-check")
+const F713 := preload("res://scripts/level/f713/f713.gd")
 const SPEED := 30.0                # m/s: nothing cam187 lists moves faster
 const JUMP := 2.0                  # m
 const FAR := 30.0                  # m: the longest the near list leaves a unit alone (1 s with the lens still)
@@ -123,6 +124,7 @@ static func rays(c: Node, u: Dictionary, bx: AABB, lens: Vector3, dirs: Array[Ve
 	var ms: Array = u.ms
 	var many := ms.size() > 1
 	var held: bool = c.hid.has(hash(ms[0]))
+	var keyed: bool = F713.keyed(c, u)
 	var kept = u.get("_o6c")
 	if kept == null or (kept as Array).size() != ms.size(): kept = []; (kept as Array).resize(ms.size()); u._o6c = kept
 	for at in ms.size():
@@ -132,7 +134,7 @@ static func rays(c: Node, u: Dictionary, bx: AABB, lens: Vector3, dirs: Array[Ve
 		var xf := m.global_transform
 		if k == null or k.xf != xf or k.mesh != m.mesh: k = Piece.new(c, m.mesh, xf); kept[at] = k
 		if many and not fan.intersects(k.round): continue
-		if m.layers == 0 and not held: continue
+		if m.layers == 0 and not F713.answers(m, held, keyed): continue
 		n += _piece(k, lens, dirs, reach, todo, many)
 		if todo.is_empty(): break
 	return n
