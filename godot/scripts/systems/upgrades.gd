@@ -71,6 +71,7 @@ static func available(id: String) -> bool:
 	if is_off() or not ITEMS.has(id): return false
 	var it: Dictionary = ITEMS[id]
 	if Game.has(id): return true
+	if not preload("res://scripts/level/econ495/econ495.gd").useful(id): return false   # econ495: nothing that does nothing
 	if it.get("after", "") != "" and not Game.is_complete(it.after): return false
 	if it.get("needs", "") != "" and not Game.has(it.needs): return false
 	return true

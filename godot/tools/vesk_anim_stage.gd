@@ -4,8 +4,10 @@ extends Node
 ## loading Skyharbor. The real player.gd runs; the camera, level and combat are small stand-ins.
 ##   xvfb-run -a godot --path . --rendering-method gl_compatibility --resolution 480x400 --fixed-fps 60 \
 ##       res://tools/vesk_anim_stage.tscn -- --scene=startstop --out=/abs/dir [--every=4] [--no-anim-polish]
+## `--log` adds vesk278's logger (foot slide, pops); with `--headless` it only logs and saves no frames.
 ## Scenes: startstop (walk tilt, run, sudden stop), turn (skid reversal), jump (jump + double jump + land),
-##         combo (three wrench swings), strafe (aim and run sideways), wallkick, hit, idle.
+##         runjump (one jump, lands running), runwrench, slope, aimturn (aims and turns on the spot), walk, back (aims, backs away),
+##         curve (runs a circle), combo (three wrench swings), strafe (aim and run sideways), wallkick, hit, idle.
 
 const CAM_SRC := """
 extends Node3D
@@ -37,6 +39,7 @@ const COMBAT_SRC := """
 extends Node3D
 var current := "arc_lancer"
 var heat := 0.0
+var fire_kick := 0.3
 var invuln := 0.0
 var dummy: Node3D
 func try_fire(_dt, held, _m, _a, _d) -> bool: return held and Engine.get_process_frames() % 9 == 0
@@ -72,6 +75,9 @@ func _ready() -> void:
 		elif a.begins_with("--out="): out_dir = a.substr(6)
 		elif a.begins_with("--every="): every = int(a.substr(8))
 	DirAccess.make_dir_recursive_absolute(out_dir)
+	RenderingServer.directional_shadow_atlas_set_size(1024, true)     # software GL: a small shadow map ...
+	get_viewport().msaa_3d = Viewport.MSAA_DISABLED
+	RenderingServer.render_loop_enabled = false                       # ... and only the saved frames are drawn
 	var stage := _mk(STAGE_SRC); stage.name = "Stage"; add_child(stage)
 	var lvl := _mk(LEVEL_SRC); lvl.name = "Level"; stage.add_child(lvl); stage.set("level", lvl)
 	var env := Environment.new()
@@ -102,6 +108,28 @@ func _ready() -> void:
 		"jump":
 			timeline = [[10, "move_forward", true], [40, "jump", true], [52, "jump", false], [70, "jump", true], [80, "jump", false], [150, "move_forward", false]]
 			end_frame = 150; shot_from = 34
+		"runjump":
+			timeline = [[10, "move_forward", true], [70, "jump", true], [82, "jump", false], [170, "move_forward", false]]
+			end_frame = 230; shot_from = 66
+		"runwrench":
+			timeline = [[10, "move_forward", true], [60, "melee", true], [62, "melee", false], [130, "move_forward", false]]
+			end_frame = 170; shot_from = 58
+		"slope":     # up a 20 degree ramp, stops on it, turns round and runs down
+			var ramp := _box(stage, Vector3(9.0, 0.0, 0), Vector3(14, 0.4, 3), Color(0.5, 0.55, 0.6)); ramp.rotation.z = deg_to_rad(20); ramp.position.y = 2.2
+			timeline = [[10, "move_forward", true], [100, "move_forward", false], [150, "move_back", true], [220, "move_back", false]]
+			end_frame = 240; shot_from = 40
+		"walk":
+			timeline = [[10, "move_forward", true, 0.3], [130, "move_forward", false]]
+			end_frame = 200
+		"aimturn":
+			timeline = [[5, "fire", true], [170, "fire", false]]
+			end_frame = 180
+		"back":
+			timeline = [[5, "fire", true], [10, "move_back", true], [130, "move_back", false], [150, "fire", false]]
+			end_frame = 170; shot_from = 30
+		"curve":
+			timeline = [[10, "move_forward", true], [230, "move_forward", false]]
+			end_frame = 260; shot_from = 30
 		"combo":
 			var d := _box(stage, Vector3(2.2, 0.8, 0), Vector3(0.6, 1.6, 0.6), Color(0.85, 0.7, 0.2)); d.add_to_group("dummy")
 			combat.set("dummy", d)
@@ -123,6 +151,9 @@ func _ready() -> void:
 			end_frame = 70; follow_x = false
 		"idle":
 			end_frame = 60 * 12; every = 60
+	if OS.get_cmdline_user_args().has("--log"):
+		var lg: Node = load("res://scripts/level/vesk278/vesk278_log.gd").new(); lg.name = "Vesk278Log"; stage.add_child(lg); lg.set("case", scene)
+	Game.player = pl; Game.cam = cam_node; Game.combat = combat
 	print("stage ", scene)
 
 func _box(parent: Node, pos: Vector3, size: Vector3, c: Color) -> StaticBody3D:
@@ -138,13 +169,17 @@ func _process(_d: float) -> void:
 	n += 1
 	for ev in timeline:
 		if ev[0] == n:
-			if ev[2]: Input.action_press(ev[1])
+			if ev[2]: Input.action_press(ev[1], ev[3] if ev.size() > 3 else 1.0)
 			else: Input.action_release(ev[1])
 	if scene == "hit" and n == 20: pl.set("hurt_t", 0.35); Game.player_hurt.emit(1)
+	if scene == "aimturn" and n > 30 and n < 150: cam_node.set("yaw", PI * 0.5 + (n - 30) * 0.025)
+	if scene == "curve" and n > 60 and n < 220: cam_node.set("yaw", PI * 0.5 + (n - 60) * 0.03)
 	var p := pl.global_position
 	side.global_position = Vector3(p.x if follow_x else 0.6, 1.05, 4.6)
 	side.look_at(Vector3(side.global_position.x, 0.85 + (p.y * 0.6), 0))
-	if n >= shot_from and (n - shot_from) % every == 0:
+	if scene == "slope": side.global_position = p + Vector3(0, 1.4, 4.6); side.look_at(p + Vector3(0, 0.75, 0))
+	if DisplayServer.get_name() != "headless" and n >= shot_from and (n - shot_from) % every == 0:
+		RenderingServer.force_draw()
 		get_viewport().get_texture().get_image().save_png("%s/f_%04d.png" % [out_dir, n])
 	if n >= end_frame:
 		print("done ", n)
