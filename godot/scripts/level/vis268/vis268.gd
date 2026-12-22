@@ -117,18 +117,19 @@ func _process(dt: float) -> void:
 		for n in lst:
 			var nd := n as Node3D
 			if nd == null or not is_instance_valid(nd) or not nd.visible: continue
+			var id := nd.get_instance_id()     # (soak495: keyed by id, not the ship)
 			var gp := nd.global_position
 			var need := 42.0 * (1.0 - smoothstep(40.0, 70.0, _dist_h(gp)))
 			# the lift eases (at most 4 m/s) toward what is needed, so entering or leaving a walkway's 40 m never snaps
-			var lift: float = _lift.get(nd, 0.0)
+			var lift: float = _lift.get(id, 0.0)
 			var want := maxf(0.0, need - gp.y)
 			lift += clampf(want - lift, -4.0 * dt, 4.0 * dt)
-			_lift[nd] = lift
+			_lift[id] = lift
 			if lift > 0.0:
 				nd.global_position = Vector3(gp.x, gp.y + lift, gp.z); _raised += 1
-			var ly = _last_y.get(nd, null)
+			var ly = _last_y.get(id, null)
 			if ly != null: _max_step = maxf(_max_step, absf(nd.global_position.y - ly) / maxf(dt, 0.0001))
-			_last_y[nd] = nd.global_position.y
+			_last_y[id] = nd.global_position.y
 			if cam != null: _near_min = minf(_near_min, nd.global_position.distance_to(cam.global_position))
 	if _log and _t <= 0.0:
 		_t = 5.0

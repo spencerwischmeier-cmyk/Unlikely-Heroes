@@ -266,6 +266,7 @@ static func wrench(origin: Vector3, facing: Vector3, fin: bool) -> void:
 		if s == "": s = feel._surface(h.collider)
 		s = preload("res://scripts/level/hitsurf381/hitsurf381.gd").surf(h.collider, p, s, n)   # hitsurf381: glass, plain boxes by look
 		stats.wrench += 1
+		if preload("res://scripts/level/fx496/fx496.gd").wrench(p, n, s, fin, h.collider): return   # fx496
 		if preload("res://scripts/level/hitsurf381/hitsurf381.gd").play(p, n, s, "bolt") or play(p, n, s, "bolt"): return
 		match s:
 			"wood":
