@@ -176,7 +176,7 @@ func _physics_process(dt: float) -> void:
 			var nid: int = n.get_instance_id()
 			if shot_src.has(nid): continue
 			var best := _shooter((n as Node3D).global_position, dt)
-			var info := { t = t, bot = best.get_instance_id() if best else 0, kind = kind_of(best) if best else "?", wind = 0.0, node = n, seen = [] }
+			var info := { t = t, bot = best.get_instance_id() if best else 0, kind = kind_of(best) if best else "?", wind = 0.0, node = n, p0 = (n as Node3D).global_position, seen = [] }
 			if best:
 				var a := _attack_of(best)
 				info.wind = float(a[1]); info.phase = a[0]; info.t0 = float(a[2])
@@ -210,7 +210,10 @@ func _on_hit(from: Vector3) -> void:
 	for nid in shot_src:
 		var info: Dictionary = shot_src[nid]
 		if not is_instance_valid(info.node): continue
-		var d := (info.node as Node3D).global_position.distance_to(from)
+		var np := (info.node as Node3D).global_position
+		var d := np.distance_to(from)
+		# f666: since hurt495 `from` is where the shot was fired, not where it hit: then it is the shot at Vesk that started there
+		if (info.p0 as Vector3).distance_to(from) < 1.5: d = minf(d, np.distance_to(p + Vector3(0, 0.9, 0)))
 		if d < sd: sd = d; shot = info
 	var bot: Node3D = null
 	var drop: Dictionary = {}
@@ -253,6 +256,9 @@ func _on_hit(from: Vector3) -> void:
 			if bot.is_in_group("boss"):
 				var h: Array = hist.get(bot.get_instance_id(), [])
 				var k := h.size() - 1
+				# f666: the rivet fan's shots fly up to 1.5 s after the cab has gone back to idle; without this they read as 0 ms
+				while k >= 0 and String(h[k][1]) == "" and t - float(h[k][0]) < 1.6: k -= 1
+				if k < 0 or String(h[k][1]) == "": k = h.size() - 1
 				while k >= 0 and String(h[k][1]) != "": k -= 1
 				rec.windup = t - float(h[k + 1][0]) if k + 1 < h.size() else 0.0
 				rec.t0 = t - float(rec.windup)
@@ -274,8 +280,15 @@ func _on_hit(from: Vector3) -> void:
 	hits.append(rec)
 	var line := "t %6.1f  %-8s %-26s windup %4d ms  seen %3d%%%s  cue %s%s" % [t, rec.kind, String(rec.attack).left(26), int(float(rec.windup) * 1000.0),
 		int(float(rec.seen) * 100.0), (" (shot %d%%)" % int(float(rec.shot_seen) * 100.0)) if rec.has("shot_seen") else "",
-		",".join(Array(rec.cue).slice(0, 4)) if not (rec.cue as Array).is_empty() else "-", "   UNTOLD" if rec.untold else ""]
+		",".join(Array(rec.cue).slice(0, 4)) if not (rec.cue as Array).is_empty() else "-", "   UNTOLD" if rec.untold else ""] + _by()
 	rows.append(line); print("[tell259] ", line)
+
+## f666: the script line that dealt the hit (a hit with no attack phase of its own is otherwise credited to whoever stands nearest)
+func _by() -> String:
+	for f in get_stack():
+		var s := String(f.source).get_file()
+		if s not in ["tell259_log.gd", "combat.gd", "game.gd"]: return "   by %s:%d" % [s, f.line]
+	return "   by combat.gd (a shot)"
 
 func _exit_tree() -> void:
 	_done(false)

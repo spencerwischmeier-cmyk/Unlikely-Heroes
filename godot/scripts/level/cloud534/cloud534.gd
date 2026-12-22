@@ -6,6 +6,7 @@ extends Node
 ## `--no-cloud534` leaves them as they were, `--cloud534-log` says what was done.
 
 const Flake := preload("res://scripts/level/flake265/flake265.gd")
+const O629 := preload("res://scripts/level/o629/o629.gd")
 const FROM := ["	float n = fbm(UV * 3.0 + seed * 17.0 + TIME * 0.01);",
 	"	float blob = 1.0 - smoothstep(0.35, 1.0, length(uv * vec2(1.0, 1.4)) + (n - 0.5) * 0.7);",
 	"	float top = clamp(0.5 - uv.y * 0.6 + (n - 0.5) * 0.4, 0.0, 1.0);"]
@@ -37,9 +38,10 @@ func _go() -> void:
 
 static func apply(m: ShaderMaterial) -> bool:
 	if m == null or m.shader == null: return false
-	var code := m.shader.code
+	var code := O629.plain(m.shader.code)
 	for t: String in FROM: if not code.contains(t): return false
 	for i in FROM.size(): code = code.replace(FROM[i], TO[i])
+	code = O629.high(code)
 	code = code.replace("varying float seed;", "varying float seed;\nuniform vec3 c534_dir = vec3(0.0, 1.0, 0.0);\nvarying flat vec2 c534_sun;")
 	code = code.replace("	seed = INSTANCE_CUSTOM.x;", "	seed = INSTANCE_CUSTOM.x;\n	vec2 c534_s = (VIEW_MATRIX * vec4(c534_dir, 0.0)).xy;\n	c534_sun = vec2(c534_s.x, -c534_s.y) / max(length(c534_s), 0.35);")
 	var keep := {}
