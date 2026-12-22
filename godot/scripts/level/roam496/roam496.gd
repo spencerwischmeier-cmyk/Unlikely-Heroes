@@ -11,11 +11,14 @@ extends Node
 ## Also, two lines that were not true any more in free roam (heard on the probe's tour, or found by reading): grudd_off(), tip_line().
 ## roam497 (`--no-roam497`): a fight calls a run off (and none starts in one), a fall says so, a pad Vesk appears on waits for him to
 ## step off first, the clock keeps its digits still, and the cards grow with LARGE text once a11y497 is in the build.
+## roam498 (`--no-roam498`): on a phone the cards are drawn up to 1.4 times bigger (their small print was 7 points high), and every pad
+## and ring shares its few meshes (each run built its own).
 ## Hooks: roam495.gd (objective, ping_target, rows, _busy_job), yard_life.gd, liberation.gd. Looks, sounds and card style come from side_jobs.gd.
 ## `--roam496-log` prints runs. Probe: `--roam496-probe[=out]` (roam496_probe.gd).
 const HD := preload("res://scripts/ui/hud_draw.gd")
 const Jobs := preload("res://scripts/systems/side_jobs.gd")
 const J251 := preload("res://scripts/level/jobs251/jobs251.gd")
+const Device := preload("res://scripts/device.gd")
 const A497_PATH := "res://scripts/level/a11y497/a11y497.gd"
 const GOLD := Color(1.0, 0.82, 0.3)
 const GREEN := Color(0.55, 1.0, 0.55)
@@ -43,7 +46,10 @@ const RUNS := [
 
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-roam496")
 static var ON497: bool = not OS.get_cmdline_user_args().has("--no-roam497")
+static var ON498: bool = not OS.get_cmdline_user_args().has("--no-roam498")
 static var inst: Node = null
+var _dpr := 1.0                # phone: canvas pixels per screen point
+var _shapes := {}              # roam498: mesh by name, shared
 var A497: Script = load(A497_PATH) if ON497 and ResourceLoader.exists(A497_PATH) else null     # LARGE text's sizes (null: this build hasn't got them)
 var log_on := Array(OS.get_cmdline_user_args()).any(func(a): return String(a).begins_with("--roam496-"))
 
@@ -189,24 +195,39 @@ func _physics_process(dt: float) -> void:
 			Game.hud.toast_small("CITY RUN: CLEAR THE FIGHT FIRST", GOLD)
 	if not run.is_empty(): _tick(dt, pp)
 
+var built_bytes := 0           # what the pads took (roam498's probe)
 func _build() -> void:
+	var was := OS.get_static_memory_usage()
 	J = Game.main.get_node_or_null("SideJobs")
 	if J == null or J.get("off") or J.get("quiet") or J.get("root") == null: set_physics_process(false); return     # `--no-challenges`, drive tests
 	for r in RUNS:
 		var n := Node3D.new(); n.name = "CityRun_" + String(r.id); J.root.add_child(n)
 		n.global_position = Vector3(r.pad.x, J._floor_at(r.pad, 1.5), r.pad.z)
-		J._mesh(J._cylm(1.35, 1.45, 0.1, 24), J.mats.dark, Vector3(0, 0.05, 0), n)
-		J._mesh(J._cylm(1.2, 1.2, 0.04, 32), J.mats.pad, Vector3(0, 0.12, 0), n)
+		J._mesh(_shape("base", func(): return J._cylm(1.35, 1.45, 0.1, 24)), J.mats.dark, Vector3(0, 0.05, 0), n)
+		J._mesh(_shape("top", func(): return J._cylm(1.2, 1.2, 0.04, 32)), J.mats.pad, Vector3(0, 0.12, 0), n)
 		var tok := Node3D.new(); tok.position = Vector3(0, 2.3, 0); n.add_child(tok)
-		var tm := TorusMesh.new(); tm.inner_radius = 0.34; tm.outer_radius = 0.46; tm.rings = 24; tm.ring_segments = 8
-		J._mesh(tm, J.mats.ring, Vector3.ZERO, tok).rotation.x = PI / 2
-		J._mesh(J._boxm(Vector3(0.06, 0.3, 0.06)), J.mats.white, Vector3(0, 0.13, 0), tok)
-		J._mesh(J._boxm(Vector3(0.2, 0.06, 0.06)), J.mats.white, Vector3(0.08, 0, 0), tok)
+		J._mesh(_shape("token", _torus.bind(0.34, 0.46, 24)), J.mats.ring, Vector3.ZERO, tok).rotation.x = PI / 2
+		J._mesh(_shape("hand", func(): return J._boxm(Vector3(0.06, 0.3, 0.06))), J.mats.white, Vector3(0, 0.13, 0), tok)
+		J._mesh(_shape("hand2", func(): return J._boxm(Vector3(0.2, 0.06, 0.06))), J.mats.white, Vector3(0.08, 0, 0), tok)
 		n.add_to_group("ping_reveal"); n.set_meta("ping_icon", "flag")
 		pads[r.id] = { node = n, token = tok, armed = not ON497, told = false }
+	if OS.has_feature("web"):
+		var v = JavaScriptBridge.eval("window.devicePixelRatio || 1", true)
+		if v != null: _dpr = maxf(float(v), 1.0)
+	for a in OS.get_cmdline_user_args(): if a.begins_with("--dpr="): _dpr = maxf(float(a.substr(6)), 1.0)
 	over = Control.new(); over.name = "Roam496"; over.set_anchors_preset(Control.PRESET_FULL_RECT); over.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	over.draw.connect(_draw_over); over.visible = false; J.ui.add_child(over)
+	built_bytes = OS.get_static_memory_usage() - was
 	_log("%d pads" % pads.size())
+
+func _torus(inner: float, outer: float, rings: int) -> TorusMesh:
+	var tm := TorusMesh.new(); tm.inner_radius = inner; tm.outer_radius = outer; tm.rings = rings; tm.ring_segments = 8
+	return tm
+
+func _shape(id: String, make: Callable) -> Mesh:
+	if not ON498: return make.call()
+	if not _shapes.has(id): _shapes[id] = make.call()
+	return _shapes[id]
 
 func _intro() -> void:
 	if Game.data.collected.get("hint:city_run", false) or Game.input_locked or not run.is_empty() or J._can_start() == false: return
@@ -235,8 +256,7 @@ func _start(id: String) -> void:
 		if dir.length() < 0.1: dir = Vector3.FORWARD
 		var n := Node3D.new(); J.root.add_child(n); n.global_position = g.pos
 		n.look_at(g.pos + dir.normalized(), Vector3.UP)
-		var tm := TorusMesh.new(); tm.inner_radius = float(g.r) * 0.86; tm.outer_radius = float(g.r); tm.rings = 32; tm.ring_segments = 8
-		var mi: MeshInstance3D = J._mesh(tm, J.mats.ring if i == 0 else J.mats.ring_dim, Vector3.ZERO, n)
+		var mi: MeshInstance3D = J._mesh(_shape("ring%.1f" % float(g.r), _torus.bind(float(g.r) * 0.86, float(g.r), 32)), J.mats.ring if i == 0 else J.mats.ring_dim, Vector3.ZERO, n)
 		mi.rotation.x = PI / 2; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		g.node = n
 		prev = g.pos
@@ -353,14 +373,23 @@ func _clock(f: Font, pos: Vector2, s: String, size: int) -> void:
 			if pass_ == 0: over.draw_string_outline(f, q, s[i], HORIZONTAL_ALIGNMENT_LEFT, -1, size, HD.capped_outline(size, 7), HD.INK)
 			else: over.draw_string(f, q, s[i], HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color.WHITE)
 
+## how much bigger the cards are drawn: LARGE text's share on a PC (a11y497), up to 1.4 on a small touch screen. The screen is judged in
+## points: a phone's canvas is 2-3 pixels to the point, so its pixel size alone looks like a desktop's
+func grow() -> float:
+	if ON498 and Device.touch():
+		var win := Vector2(get_window().size) / _dpr
+		return clampf(0.62 / maxf(minf(win.x / 1600.0, win.y / 900.0), 0.01), 1.0, 1.4)
+	return A497.card() if A497 else 1.0
+
 func _draw_over() -> void:
 	if get_tree().paused: return
 	var vp := over.get_viewport_rect().size
 	var cx := vp.x * 0.5
 	var head: Font = J.head; var body: Font = J.body
+	var gr := grow()
 	if not run.is_empty():
 		var r := Rect2(cx - 260.0, 22, 520.0, 84.0)
-		if A497: A497.card_xf(over, Vector2(cx, 22))
+		if gr != 1.0: over.draw_set_transform(Vector2(cx, 22) * (1.0 - gr), 0.0, Vector2(gr, gr))
 		HD.panel(over, r, GOLD, 16, 0.0, 0.95)
 		var bc := Vector2(r.position.x + 44, r.get_center().y)
 		HD.badge(over, bc, 26, GOLD); HD.icon(over, "flag", bc, 15, GOLD)
@@ -376,12 +405,12 @@ func _draw_over() -> void:
 			over.draw_set_transform(Vector2(cx, vp.y * 0.36), 0.0, Vector2.ONE * lerpf(1.6, 1.0, minf(k * 3.0, 1.0)))
 			HD.text(over, head, Vector2(0, 30), big, 96, GREEN if big == "GO!" else GOLD, 1, 10, clampf(1.4 - k, 0.0, 1.0) if big != "GO!" else clampf((0.8 - k) * 2.0, 0.0, 1.0))
 			over.draw_set_transform(Vector2.ZERO)
-		if _split[2] > 0.0: HD.text(over, head, Vector2(cx, 142.0 if not A497 else A497.v(142.0, 152.0)), _split[0], 32, _split[1], 1, 7, clampf(_split[2] / 0.4, 0.0, 1.0))
+		if _split[2] > 0.0: HD.text(over, head, Vector2(cx, 58.0 + 84.0 * gr), _split[0], 32, _split[1], 1, 7, clampf(_split[2] / 0.4, 0.0, 1.0))
 		if _aim != null: _chevron(vp, body)
 	if card.get("t", 0.0) > 0.0:
 		var a := clampf(float(card.t) / 0.5, 0.0, 1.0)
 		var s := lerpf(1.5, 1.0, clampf((CARD_T - float(card.t)) / 0.2, 0.0, 1.0))
-		over.draw_set_transform(Vector2(cx, vp.y * (A497.result_y(0.26) if A497 else 0.26)), -0.04, Vector2(s, s) * (A497.card() if A497 else 1.0))
+		over.draw_set_transform(Vector2(cx, vp.y * (A497.result_y(0.26) if A497 else 0.26)), -0.04, Vector2(s, s) * gr)
 		HD.panel(over, Rect2(-250, -45, 500, 90), card.col, 14, 0.1, a * 0.95)
 		HD.text(over, head, Vector2(0, -4), card.title, 32, (card.col as Color).lerp(Color.WHITE, 0.3), 1, 7, a)
 		HD.text(over, body, Vector2(0, 28), card.sub, 17, Color(0.92, 0.94, 1.0), 1, 4, a)

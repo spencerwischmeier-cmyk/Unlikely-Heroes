@@ -46,6 +46,17 @@ func _pp() -> Vector3: return Game.player.global_position
 func _go(p: Vector3) -> void:
 	Game.player.global_position = p + Vector3(0, 0.1, 0); Game.player.velocity = Vector3.ZERO
 
+## the driver's hands, apart so roam498's probe can put them on the touch screen
+func _steer(to: Vector3) -> void:
+	Game.cam.yaw = atan2(to.x - _pp().x, to.z - _pp().z)
+	Input.action_press("move_forward")
+
+func _jump(down: bool) -> void:
+	if down: Input.action_press("jump")
+	else: Input.action_release("jump")
+
+func _board(at: Vector3) -> void: _go(at)
+
 func _rel() -> void:
 	for a in ["move_forward", "jump", "dash"]: Input.action_release(a)
 
@@ -159,7 +170,7 @@ func _drive(r: Dictionary, c: Array, k: int) -> void:
 	var at: Vector3 = (R.inst.pads[r.id].node as Node3D).global_position
 	_go(at + Vector3(4, 1, 0)); R.inst.pads[r.id].armed = true
 	await get_tree().physics_frame
-	_go(at)
+	await _board(at)
 	var e := t + 8.0
 	while R.inst.run.get("phase", "") != "go" and t < e: await get_tree().physics_frame
 	if R.inst.run.is_empty(): _row("  %s never started" % r.id); return
@@ -170,9 +181,7 @@ func _drive(r: Dictionary, c: Array, k: int) -> void:
 		var nx: int = R.inst.run.next
 		if r.has("rail") and nx < r.rail[1].size():
 			# onto the cable: run at its start, then ride
-			if not Game.player.get("riding"):
-				var s: Vector3 = r.rail[0]
-				Game.cam.yaw = atan2(s.x - _pp().x, s.z - _pp().z); Input.action_press("move_forward")
+			if not Game.player.get("riding"): _steer(r.rail[0])
 			await get_tree().physics_frame; continue
 		if nx != g:
 			g = nx; i = 0
@@ -181,8 +190,7 @@ func _drive(r: Dictionary, c: Array, k: int) -> void:
 		while i < way.size() - 1 and Vector2(way[i].p.x - _pp().x, way[i].p.z - _pp().z).length() < (1.4 if not way[i + 1].hop else 0.8): i += 1
 		var to: Vector3 = way[i].p if i < way.size() else c[nx].pos
 		if i >= way.size() - 1 and Vector2(to.x - _pp().x, to.z - _pp().z).length() < 0.6: to = c[nx].pos
-		Game.cam.yaw = atan2(to.x - _pp().x, to.z - _pp().z)
-		Input.action_press("move_forward")
+		_steer(to)
 		# a hop: jump, press again at the top, hold to glide
 		if jt < 0.0 and i < way.size() and way[i].hop and Game.player.get("grounded"): jt = 0.0
 		if _pp().distance_to(lastp) < 0.02: stuck += 1.0 / 60.0
@@ -191,9 +199,8 @@ func _drive(r: Dictionary, c: Array, k: int) -> void:
 		if stuck > 0.3 and jt < 0.0: jt = 0.0; stuck = 0.0
 		if jt >= 0.0:
 			jt += 1.0 / Engine.physics_ticks_per_second
-			if (jt < 0.25) or (jt > 0.42): Input.action_press("jump")
-			else: Input.action_release("jump")
-			if jt > 0.6 and Game.player.get("grounded"): jt = -1.0; Input.action_release("jump")
+			_jump(jt < 0.25 or jt > 0.42)
+			if jt > 0.6 and Game.player.get("grounded"): jt = -1.0; _jump(false)
 		if t > trace: trace = t + 1.0; _row("    t %.1f gate %d at %s to %s" % [R.inst.run.t, nx, _pp().snapped(Vector3.ONE * 0.1), to.snapped(Vector3.ONE * 0.1)]) if OS.get_cmdline_user_args().has("--roam496-trace") else null
 		if R.inst.run.get("t", 0.0) > 60.0 and R.inst.run.phase == "go": _row("  gave up at %s, gate %d" % [_pp().snapped(Vector3.ONE * 0.1), nx]); R.inst._off("PROBE GAVE UP"); break
 		await get_tree().physics_frame
