@@ -393,6 +393,7 @@ static func _warehouse(L: Node3D, A: Node3D) -> void:
 	var wall := _m("wall", func(): return M.surface("paint", Color(0.83, 0.79, 0.7), 0.35, 0.55, 0.35, true)) as Material
 	var trim := _m("trim", func(): return M.paint(Color(0.2, 0.42, 0.5), true)) as Material
 	# west wall with two loading bays (z 37..42 from the canyon, z 18..23 from the north yard)
+	var from := L.get_child_count()
 	_wall_x(L, 84.3, 14, 46, H, [[37, 42], [18, 23]], wall)
 	_wall_x(L, 111.7, 14, 46, H, [[27, 33]], wall)
 	L.box(Vector3(98, H / 2, 14.3), Vector3(28, H, 0.6), wall)
@@ -404,6 +405,7 @@ static func _warehouse(L: Node3D, A: Node3D) -> void:
 		for x in [83.9, 112.1]:
 			var foot := G655.over_bay(z, [[37, 42], [18, 23]] if x < 100 else [[27, 33]])      # not down through a doorway (PC)
 			L.box(Vector3(x, (H + foot) / 2, z), Vector3(0.3, H - foot, 0.5), trim, false)
+	preload("res://scripts/level/g663/g663.gd").wall(L, from, 84.3)      # g663: a wall piece the camera hides takes its trim posts along
 	L.box(Vector3(98, H + 0.25, 30), Vector3(28.6, 0.5, 32.6), trim, false)
 	_sign(L, "DEPOT 7", Vector3(83.7, 7.3, 30), -PI / 2, 2.2, Color(1, 0.85, 0.4))
 	_sign(L, "GRUDDCO FREIGHT\nNO LOITERING. NO WHISTLING. NO JOY.", Vector3(98, 7.2, 46.2), 0.0, 0.9, Color(1, 0.55, 0.35))

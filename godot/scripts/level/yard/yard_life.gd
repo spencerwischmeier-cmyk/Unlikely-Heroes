@@ -144,6 +144,7 @@ func add_doors(g: Node3D, id: String) -> void:
 	var dl: Node3D = Kit.find_part(g, "door_L"); var dr: Node3D = Kit.find_part(g, "door_R")
 	if dl == null or dr == null: return
 	H352.fit_slide(dl); H352.fit_slide(dr)     # hinge352: each door's collider under its own door, not mid-gate
+	preload("res://scripts/level/g663/g663.gd").gate(dl, dr)     # g663: shut, the camera hides both leaves or none
 	doors.append({ gate = g, id = id, l = dl, r = dr, l0 = dl.position, r0 = dr.position, open = 0.0 })
 	var lock_ := Kit.find_part(g, "lock_light")
 	if lock_: doors[-1].lock = lock_
