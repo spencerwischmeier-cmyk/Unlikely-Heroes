@@ -129,11 +129,7 @@ func _open(ss: PhysicsDirectSpaceState3D, L, p: Vector3, nrm: Vector3, y: float)
 		_sq.transform = Transform3D(Basis(), Vector3(p.x, st, p.z) + nrm * off + Vector3(0, 0.95, 0))
 		if not ss.intersect_shape(_sq, 1).is_empty(): return "wall"
 	var p2 := Vector2(p.x, p.z)
-	for h in L.hooks:
-		if not is_instance_valid(h): continue
-		var hp: Vector3 = h.global_position
-		# a hook out past this edge (or over it) is a swing that leaves from here; one behind the deck is not
-		if Vector2(hp.x, hp.z).distance_to(p2) < HOOK_R and (hp - p).dot(nrm) > -0.5: return "curb"
+	if hook_edge(L, p, nrm): return "curb"
 	for rl in L.rails:
 		var c: Curve3D = rl.get("curve")
 		var path: Node3D = rl.get("path")
@@ -155,6 +151,19 @@ func _open(ss: PhysicsDirectSpaceState3D, L, p: Vector3, nrm: Vector3, y: float)
 		var v = bo.get("pos")
 		if v is Vector3 and Vector2(v.x, v.z).distance_to(p2) < PAD_R: return "pad"
 	return ""
+
+## a hook out past this edge (or over it) is a swing that leaves from here; one behind the deck is not. Such an edge gets a
+## CURB, not a full guard (a run off is stopped, a jump to the hook goes over). Also used by falls192's guards (swing503), which
+## pass `reach` (only a hook Vesk can take from the edge counts) and `out` (how far out past the edge line the hook must hang);
+## late197's own walk passes neither, so its curbs are as they were.
+static func hook_edge(L, p: Vector3, nrm: Vector3, reach := INF, out := -0.5) -> bool:
+	var p2 := Vector2(p.x, p.z)
+	for h in L.hooks:
+		if not is_instance_valid(h): continue
+		var hp: Vector3 = h.global_position
+		if hp.distance_to(p + Vector3(0, 1.2, 0)) > reach: continue
+		if Vector2(hp.x, hp.z).distance_to(p2) < HOOK_R and (hp - p).dot(nrm) > out: return true
+	return false
 
 static func _half(bd: Node3D) -> Vector3:
 	for c in bd.get_children():
