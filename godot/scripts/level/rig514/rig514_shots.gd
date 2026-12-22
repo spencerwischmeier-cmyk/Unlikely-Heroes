@@ -1,7 +1,7 @@
 extends SceneTree
 ## rig514 stills (dev only), on a bare floor under the game's own sky, sun and grade:
 ##   xvfb-run -a godot --path godot --rendering-method forward_plus --fixed-fps 60 -s res://scripts/level/rig514/rig514_shots.gd -- --shots=<prefix> [--no-rig514]
-## Writes <prefix>.png: the Crane Bot on its outriggers, one from the front and the side, both on one flank.
+## Writes <prefix>.png: the Crane Bot on its outriggers, one from the front and the side, the jib's mount on the cab roof.
 class Dummy extends CharacterBody3D:
 	var since_dash := 9.0
 	var hull := 5
@@ -52,7 +52,8 @@ func _run() -> void:
 	await _shot(Vector3(0, 1.6, 0), f + r * 0.6 + Vector3(0, 0.2, 0), 11.0)
 	await _shot(Vector3(2.4, 0.7, 1.9), Vector3(0.5, 0.25, 1), 2.6)
 	await _shot(Vector3(2.4, 0.7, 1.9), Vector3(1, 0.45, 0.1), 2.6)
-	await _shot(Vector3(0, 0.7, 0), Vector3(1, 0.25, 0.7), 6.5)
+	b.boom.position = Vector3(0, b.JIB_UP - 1.6, b.JIB_Z)
+	await _shot(b.stub.global_position, f + r * 0.7 + Vector3(0, 0.45, 0), 3.0)
 	out.save_png(pre + ".png"); print("[rig514] saved ", pre, ".png")
 	quit()
 

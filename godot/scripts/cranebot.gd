@@ -236,7 +236,8 @@ func _ready() -> void:
 	_box(turn, Vector3(2.62, 0.2, 1.22), yellow, Vector3(0, 1.2, -1.7))
 	# jib mount and the stub left when the jib is ripped off
 	stub.position = Vector3(0, 2.5, 0.8); turn.add_child(stub)
-	_box(stub, Vector3(1.0, 0.5, 0.5), dark, Vector3.ZERO)
+	if preload("res://scripts/level/rig514/rig514.gd").ON: preload("res://scripts/level/rig514/rig514.gd").mount(stub)     # rig514: a hinge bracket
+	else: _box(stub, Vector3(1.0, 0.5, 0.5), dark, Vector3.ZERO)
 	boom.position = Vector3(0, 2.5, 0.8); turn.add_child(boom)
 	for p in [Vector2(-0.35, -0.3), Vector2(0.35, -0.3), Vector2(-0.35, 0.3), Vector2(0.35, 0.3)]:
 		_box(boom, Vector3(0.12, 0.12, BOOM), yellow, Vector3(p.x, p.y, BOOM / 2))
