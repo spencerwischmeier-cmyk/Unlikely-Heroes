@@ -882,6 +882,7 @@ func _test_god() -> void:
 
 func _test() -> void:
 	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 1.5): return
+	if preload("res://scripts/level/fix500/fix500.gd").no_story(self): return
 	while Game.story == null or Game.story.index < 0:
 		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	var results := []
@@ -966,6 +967,7 @@ func _shot(spec: String) -> void:
 	var id := spec.get_slice(":", 0)
 	var out := spec.substr(id.length() + 1)
 	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 1.5): return
+	if preload("res://scripts/level/fix500/fix500.gd").no_story(self): return
 	while Game.story == null or Game.story.index < 0:
 		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	var zid: String = { drum = "sp_drum", lift = "sp_lift", gate = "yard_gate" }.get(id, "")
