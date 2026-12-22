@@ -60,6 +60,9 @@ var _bead_box := AABB()
 var _bead_cd := 0.0
 const O633 := preload("res://scripts/level/o633/o633.gd")
 const STAMP_NO := ["bell", "pipe", "conduit", "valve", "gauge"]
+const O714 := preload("res://scripts/level/o714/o714.gd")
+var _mid := PackedVector3Array()      # o714: per thing: the middle of it, and how far from there a blow can still reach it (squared)
+var _far2 := PackedFloat64Array()
 var _soft: Array = []          # o633: the things a stamp or a dash can shake, sorted out once (asked every frame of a dash)
 var us := 0
 
@@ -157,6 +160,10 @@ func _collect() -> void:
 		var c: Vector3 = (_bell_host.bell as Node3D).global_position - Vector3(0, 0.3, 0)
 		_thing("bell", c, c, 2.9, Vector3.ZERO)      # the bell hangs between four stone piers: a hit on those counts
 	_soft = things.filter(func(e: Dictionary) -> bool: return not e.kind in STAMP_NO)
+	_mid.clear(); _far2.clear()
+	for e in things:      # o714: a ball round each: outside it a blow can't reach the thing (the bay doors move: always looked at)
+		_mid.append((e.a + e.b) * 0.5)
+		_far2.append(INF if e.has("box") else pow((e.a as Vector3).distance_to(e.b) * 0.5 + float(e.r) + 0.01, 2.0))
 	stats.ready = true
 	if log_on: print("[react496] ready at frame ", _frames, ": ", counts())
 
@@ -190,10 +197,19 @@ func shot(p: Vector3, n: Vector3) -> void:
 ## the thing nearest to a blow at p answers it (one blow, one thing)
 func _strike(p: Vector3, power: float, n: Vector3) -> void:
 	var best = null; var bd := INF; var bq := p
-	for e in things:
+	var kept: bool = O714.ON and _mid.size() == things.size()
+	for i in things.size():
+		if kept and _mid[i].distance_squared_to(p) > _far2[i]: continue
+		var e: Dictionary = things[i]
 		var q := _nearest(e, p)
 		var d := q.distance_to(p) / float(e.r)
 		if d < 1.0 and d < bd: bd = d; best = e; bq = q
+	if O714.CHECK:
+		var was = null; var wd := INF
+		for e in things:
+			var d := _nearest(e, p).distance_to(p) / float(e.r)
+			if d < 1.0 and d < wd: wd = d; was = e
+		O714.note("struck", is_same(was, best), str(p))
 	if best != null: _answer(best, bq, power, n)
 
 func _near(p: Vector3, r: float, power: float) -> void:
