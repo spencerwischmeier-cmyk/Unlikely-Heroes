@@ -478,7 +478,7 @@ func _b_flag(g: Dictionary, d: Dictionary) -> void:
 	var pole := Props.pole(); g.root.add_child(pole)
 	var fl := Props.flag(d.get("col", Color(0.9, 0.3, 0.25))); g.root.add_child(fl)
 	fl.position = Vector3(0.68, 3.2, 0)
-	g.root.rotation.y = 0.3 + g.at.x * 0.05
+	g.root.rotation.y = 0.3 + g.at.x * 0.05 if not Props.F690.ON else Props.F690.yaw()
 	g.tick = false
 
 # --- the sky ferry: arrives, moors beside the pier, a gangplank drops, people swap, it leaves again

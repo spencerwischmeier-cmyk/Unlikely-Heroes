@@ -181,7 +181,7 @@ func _washing(r: Rect2, y: float) -> void:
 	var line := MeshInstance3D.new(); line.mesh = _box(Vector3(0.02, 0.02, len_)); line.material_override = _mat("line70", Color(0.25, 0.22, 0.2))
 	line.position = Vector3(0, 2.1, -len_ / 2.0); root.add_child(line)
 	for i in 4:
-		var cl := Props.flag(cols[(i + int(a.x)) % 4]); root.add_child(cl)
+		var cl := Props.flag(cols[(i + int(a.x)) % 4], true); root.add_child(cl)
 		cl.scale = Vector3(0.65, 0.9, 1.0); cl.rotation.y = PI / 2
 		cl.position = Vector3(0, 1.7, -len_ * (i + 0.7) / 4.4)
 	var it := { k = "static", n = root, pos = a }
