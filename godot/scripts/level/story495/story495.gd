@@ -91,6 +91,8 @@ static func hold_gate(z: Dictionary) -> bool:
 	var sb: Node = Game.main.get_node_or_null("StoryBeats") if Game.main else null
 	if sb == null: return false
 	var t := now()
+	var at: Vector3 = Game.level.start_pos
+	if (z.rect as Rect2).has_point(Vector2(at.x, at.z)): _gate_done = true; return false     # Continue inside the yard: back in the fight at once
 	if Game.input_locked: _gate_seen = -99.0; return true     # (never under a cutscene)
 	if t - _gate_seen > 1.0: _gate_t = t     # (he left and came back: the wait starts over)
 	_gate_seen = t
