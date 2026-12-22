@@ -28,9 +28,7 @@ static func dress(path: String, mesh: Mesh) -> Mesh:
 		"rt_pylon_head": make = _pylon_head
 		"rt_pylon_arm": make = _pylon_arm
 		_: return mesh
-	var b := T.Build.new(mesh)
-	make.call(b)
-	return b.done()
+	return preload("res://scripts/level/load614/load614_mesh.gd").mesh("span571 " + path, func() -> Mesh: var b := T.Build.new(mesh); make.call(b); return b.done(), preload("res://scripts/level/load614/load614_mesh.gd").mats(mesh))   # load614: kept on disk
 
 static func _at(x: float, y: float, z: float, turn := Basis.IDENTITY) -> Transform3D: return Transform3D(turn, Vector3(x, y, z))
 

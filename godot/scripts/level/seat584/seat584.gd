@@ -18,16 +18,17 @@ static func dress(prop: String, model: Node) -> void:
 	var mi := model.find_child(prop + "_body", true, false) as MeshInstance3D
 	if mi == null or mi.mesh == null: return
 	if not _made.has(prop):
-		var b := T.Build.new(mi.mesh)
-		match prop:
-			"bench": _bench(b)
-			"workbench": _workbench(b)
-			"porch_chair": _chair(b)
-			"gull_nest": _nest(b)
-			"flag_pole": _pole(b)
-			"lamp_post": _lamp(b)
-			"dish_small": _stand(b)
-		_made[prop] = b.done()
+		_made[prop] = preload("res://scripts/level/load614/load614_mesh.gd").mesh("seat584 " + prop, func() -> Mesh:     # load614: kept on disk
+			var b := T.Build.new(mi.mesh)
+			match prop:
+				"bench": _bench(b)
+				"workbench": _workbench(b)
+				"porch_chair": _chair(b)
+				"gull_nest": _nest(b)
+				"flag_pole": _pole(b)
+				"lamp_post": _lamp(b)
+				"dish_small": _stand(b)
+			return b.done(), preload("res://scripts/level/load614/load614_mesh.gd").mats(mi.mesh))
 	mi.mesh = _made[prop]
 
 static func _at(x: float, y: float, z: float, turn := Basis.IDENTITY) -> Transform3D: return Transform3D(turn, Vector3(x, y, z))

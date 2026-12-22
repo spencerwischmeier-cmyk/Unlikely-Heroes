@@ -80,6 +80,7 @@ func _apply() -> void:
 		seen[gi.get_instance_id()] = true
 		if kind == "row": RenderingServer.multimesh_set_mesh((gi as MultiMeshInstance3D).multimesh.get_rid(), _plane().get_rid())
 		var old := gi.material_override
+		preload("res://scripts/level/o631/o631_rs.gd").tell(gi, _mat(kind, old.render_priority if old else 0))
 		RenderingServer.instance_geometry_set_material_override(gi.get_instance(), _mat(kind, old.render_priority if old else 0).get_rid())
 	if G654.ON:
 		var g := G654.new(); g.name = "G654"; add_child(g)

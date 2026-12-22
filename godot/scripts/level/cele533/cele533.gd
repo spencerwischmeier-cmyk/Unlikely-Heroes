@@ -55,6 +55,7 @@ static func rocket(ball: MeshInstance3D, col: Color) -> void:
 	if not ON: return
 	var c := CylinderMesh.new(); c.top_radius = 0.17; c.bottom_radius = 0.0; c.height = 2.6; c.radial_segments = 20; c.rings = 1; c.cap_top = false; c.cap_bottom = false
 	var m := ShaderMaterial.new(); m.shader = preload("res://shaders/spark516_tail.gdshader"); m.set_shader_parameter("color", col); m.set_shader_parameter("energy", 2.5)
+	m.set_shader_parameter("still", 1.0 if preload("res://scripts/level/a11y495/a11y495.gd").still678() else 0.0)     # i678
 	var t := MeshInstance3D.new(); t.mesh = c; t.material_override = m; t.position.y = -1.3; t.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	ball.add_child(t)
 

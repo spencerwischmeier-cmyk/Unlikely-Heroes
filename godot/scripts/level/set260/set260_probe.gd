@@ -26,6 +26,7 @@ const DRIVES := {
 	hitstop = ["hitstop"], flashing = ["flash"], difficulty = ["difficulty"], fov = ["cam_fov", "cam_camfov"], cam_dist = ["cam_boom"],
 	invert_x = ["cam_invx"], recenter = ["cam_recenter"], pad_look = ["cam_psens"], pad_icons = ["pad_style"], vibration = ["pad_vib"],
 	pad_deadzone = ["dz_move", "dz_look"], bg_audio = [],
+	hold_fire = ["hold"], hold_aim = ["hold"], hold_wheel = ["hold"], hold_jump = ["hold"],
 }
 
 func _ready() -> void:
@@ -65,6 +66,7 @@ func _snap() -> Dictionary:
 	d.pad_style = Pad.style; d.pad_vib = Pad.vibration
 	d.dz_move = snappedf(InputMap.action_get_deadzone("move_forward"), 0.001) if InputMap.has_action("move_forward") else 0.0
 	d.dz_look = snappedf(InputMap.action_get_deadzone("look_left"), 0.001) if InputMap.has_action("look_left") else 0.0
+	d.hold = str((load("res://scripts/level/a11y495/a11y495_hold.gd") as Script).get("mode"))
 	d.fps_label = M.fps_label.visible if M.fps_label else false
 	return d
 
@@ -121,6 +123,24 @@ func _vals(k: String) -> Array:
 	for i in o.size(): if i != int(M.settings[k]): out.append(i)
 	return out
 
+## `--set260-launch` (i679): the game was started with settings already saved. Did anything built during the launch put its own
+## value over one of them? Then 40 s of play: does anything drift while nobody touches the menu?
+func _launch() -> void:
+	var was := _snap()
+	M._apply_settings()
+	await _frames(3)
+	var over := _diff(_snap(), was)
+	over = over.filter(func(x: String) -> bool: return not x.begins_with("env_ssr "))      # area_mood's own switch, held off by ssr_allowed
+	print("[set260] started with preset %s: %s" % [M._opts("gfx_preset")[int(M.settings.gfx_preset)], "every saved setting held" if over.is_empty() else "OVERWRITTEN (saved -> found) " + ", ".join(over)])
+	var base := _snap(); var drift := {}
+	for i in 80:
+		await get_tree().create_timer(0.5, true, false, true).timeout
+		if not PCS.ssr_allowed and base.has("env_ssr") and _snap().env_ssr: drift["env_ssr on though REFLECTIONS is OFF"] = 1
+		for x: String in _diff(base, _snap()): if not x.begins_with("env_ssr "): drift[x] = 1
+	print("[set260] 40 s of play: ", "nothing drifted" if drift.is_empty() else "DRIFT " + ", ".join(drift.keys()))
+	print("[set260] launch ", "PASS" if over.is_empty() and drift.is_empty() else "FAIL")
+	get_tree().quit(0 if over.is_empty() and drift.is_empty() else 1)
+
 func _run() -> void:
 	while Game.main == null or Game.cam == null or Game.player == null: await get_tree().process_frame
 	for n in get_tree().root.find_children("*", "Node", true, false):
@@ -144,6 +164,7 @@ func _run() -> void:
 	print("[set260] ctx=%s start (pc path %s)  launch state: vsync=%d (menu %s) max_fps=%d (menu %s) lod=%.2f msaa=%d taa=%s patlas=%d mip=%.2f" % [ctx, PCS.pc(),
 		DisplayServer.window_get_vsync_mode(), M._opts("vsync")[int(M.settings.vsync)], Engine.max_fps, M._opts("fps_cap")[int(M.settings.fps_cap)],
 		get_viewport().mesh_lod_threshold, get_viewport().msaa_3d, get_viewport().use_taa, get_viewport().positional_shadow_atlas_size, get_viewport().texture_mipmap_bias])
+	if OS.get_cmdline_user_args().has("--set260-launch"): await _launch(); return
 	var s0 := _snap()
 	var keys: Array = M.settings.keys()
 	var bad := 0; var dead := 0; var worst := 0.0

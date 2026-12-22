@@ -179,6 +179,7 @@ func flush() -> void:
 	batches.clear()
 	if n_cable > 0:
 		var mi := MeshInstance3D.new(); mi.mesh = cables.commit(); mi.name = "L47_cables"
+		if preload("res://scripts/level/mem616/mem616.gd").ON: cables.clear()      # mem616: the mesh has it all now
 		mi.material_override = MT.cable(0.14)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.visibility_range_end = 200.0
 		mi.extra_cull_margin = 2.0

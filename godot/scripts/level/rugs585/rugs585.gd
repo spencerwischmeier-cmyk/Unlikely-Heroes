@@ -14,6 +14,9 @@ static var ON := not OS.get_cmdline_user_args().has("--no-rugs585")
 
 static func dress(path: String, mesh: Mesh) -> Mesh:
 	if not ON or mesh == null or Device.tier() != "pc" or Device.lite(): return mesh
+	if not path.get_file().get_basename() in ["mk_rug_rolls", "mk_tarp_pile", "mk_lamp_post", "mk_barrels", "mk_handcart"]: return mesh
+	return preload("res://scripts/level/load614/load614_mesh.gd").mesh("rugs585 " + path, func() -> Mesh: return _dress614(path, mesh), preload("res://scripts/level/load614/load614_mesh.gd").mats(mesh))   # load614: kept on disk
+static func _dress614(path: String, mesh: Mesh) -> Mesh:
 	var make: Callable
 	match path.get_file().get_basename():
 		"mk_rug_rolls": make = _rugs

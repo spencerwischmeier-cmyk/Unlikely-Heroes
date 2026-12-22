@@ -65,7 +65,11 @@ static func rock_mat(m: StandardMaterial3D, hi: Color, lo: Color) -> void:
 # ------------------------------------------------------------------ hanging vines
 ## a strand in the cloth card's unit space (x -0.5..0.5, y 0..-1): a stem and leaves in pairs. `len_m` and `wid_m`
 ## are the metres it will be scaled to, so the leaves come out leaf-shaped at any length
-static func strand(len_m: float, wid_m: float) -> Mesh:
+static func strand(len_m: float, wid_m: float) -> Mesh:     # load614: kept on disk between launches
+	var key := "strand%d_%d" % [clampi(int(round(len_m / 0.13)), 4, 22), clampi(int(round(wid_m * 10.0)), 2, 7)]
+	if not _made.has(key): _made[key] = preload("res://scripts/level/load614/load614_mesh.gd").mesh("m500 " + key, func() -> Mesh: return _strand614(len_m, wid_m))
+	return _made[key]
+static func _strand614(len_m: float, wid_m: float) -> Mesh:
 	var pairs := clampi(int(round(len_m / 0.13)), 4, 22)
 	var wq := clampi(int(round(wid_m * 10.0)), 2, 7)
 	var key := "strand%d_%d" % [pairs, wq]
@@ -222,6 +226,12 @@ static func ball(mesh: Mesh, sphere: Mesh, m: Material, mats: Dictionary, size: 
 static func shrub(v: int, main: Material, side: Material, xf: Array) -> ArrayMesh:
 	var key := "shrub%d" % (v % 3)
 	if _made.has(key): return _made[key]
+	if L603.ON and L603.L611.ON:      # leaf611: with the balls' far versions
+		var j := ArrayMesh.new(); var parts := []
+		for i in xf.size(): parts.append([puff(i == 0), xf[i]])
+		L603.L611.join(j, parts.slice(0, 2), leafy(main, "shrub_%d" % main.get_instance_id()))
+		if parts.size() > 2: L603.L611.join(j, parts.slice(2), leafy(side, "shrub_%d" % side.get_instance_id()))
+		_made[key] = j; return j
 	var a := SurfaceTool.new(); var b := SurfaceTool.new()
 	for i in xf.size(): (a if i < 2 else b).append_from(puff(i == 0), 0, xf[i])
 	a.set_material(leafy(main, "shrub_%d" % main.get_instance_id()))

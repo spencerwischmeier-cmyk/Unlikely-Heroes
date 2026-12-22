@@ -14,6 +14,7 @@ extends Node3D
 ##   --no-mast-look   leave the mast as it was
 
 const RL := preload("res://scripts/level/routes/routes_look.gd")
+const I656 := preload("res://scripts/level/i656/i656_rec.gd")
 const B540 := preload("res://scripts/level/backs540/backs540.gd")     # backs540: cables wound the right way out
 const MK := "res://models/mastkit/"
 
@@ -98,6 +99,11 @@ func cable(a: Vector3, b: Vector3, sag: float, r := 0.05) -> void:
 			for v in ([[p0 + o0, o0], [p1 + o1, o1], [p1 + o0, o0], [p0 + o0, o0], [p0 + o1, o1], [p1 + o1, o1]] if B540.ON
 					else [[p0 + o0, o0], [p1 + o0, o0], [p1 + o1, o1], [p0 + o0, o0], [p1 + o1, o1], [p0 + o1, o1]]):
 				cables.set_normal((v[1] as Vector3).normalized()); cables.add_vertex(v[0])
+	if I656.on():      # i656: a mesh each, so a hit one can twang
+		var mi := MeshInstance3D.new(); mi.mesh = cables.commit(); mi.name = "MastCable%d" % get_child_count()
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.visibility_range_end = 200.0
+		add_child(mi); I656.line(mi, a, b, sag, "cable")
+		cables = SurfaceTool.new(); cables.begin(Mesh.PRIMITIVE_TRIANGLES)
 
 func flush() -> void:
 	for path in batches:
@@ -120,10 +126,14 @@ func flush() -> void:
 	batches.clear()
 	# the cables
 	var cm := StandardMaterial3D.new(); cm.albedo_color = Color(0.13, 0.15, 0.17); cm.roughness = 0.7
-	cables.set_material(cm)
-	var cmi := MeshInstance3D.new(); cmi.mesh = cables.commit(); cmi.name = "MastCables"
-	cmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; cmi.visibility_range_end = 200.0
-	add_child(cmi)
+	if I656.on():
+		for c in get_children(): if c.has_meta(&"i656"): (c as MeshInstance3D).material_override = cm
+	else:
+		cables.set_material(cm)
+		var cmi := MeshInstance3D.new(); cmi.mesh = cables.commit(); cmi.name = "MastCables"
+		if preload("res://scripts/level/mem616/mem616.gd").ON: cables.clear()      # mem616: the mesh has it all now
+		cmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; cmi.visibility_range_end = 200.0
+		add_child(cmi)
 	# the signal lamps: two MultiMeshes of glowing beads, blinking in turn
 	var sm := SphereMesh.new(); sm.radius = 0.17; sm.height = 0.34; sm.radial_segments = 10; sm.rings = 5
 	for ph in 2:
@@ -160,7 +170,7 @@ func _process(dt: float) -> void:
 			nl[2] = t + randf_range(2.0, 9.0)
 			nl.append(t + randf_range(0.08, 0.35))   # dark until
 		if nl.size() > 3:
-			var dark := t < float(nl[3]) and fmod(t * 23.0, 1.0) < 0.6
+			var dark := t < float(nl[3]) and fmod(t * 23.0, 1.0) < 0.6 and not preload("res://scripts/level/a11y495/a11y495.gd").still678()     # i678
 			lb.modulate = (nl[1] as Color).darkened(0.75) if dark else nl[1]
 			lb.outline_modulate = Color((nl[1] as Color), 0.15 if dark else 0.55)
 			if t >= float(nl[3]): nl.resize(3)

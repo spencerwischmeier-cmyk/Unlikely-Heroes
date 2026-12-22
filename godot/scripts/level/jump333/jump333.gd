@@ -27,7 +27,9 @@ func _ready() -> void:
 
 func _input(e: InputEvent) -> void:
 	if off or e.is_echo() or not e.is_action("jump"): return
-	if e.is_pressed(): _down_us = Time.get_ticks_usec(); _up_us = 0
+	var ed: int = preload("res://scripts/level/i676/i676.gd").edge(e, "jump")   # i676: a trigger's travel is one press
+	if ed == 0: return
+	if ed > 0: _down_us = Time.get_ticks_usec(); _up_us = 0
 	elif _down_us != 0 and _up_us == 0: _up_us = Time.get_ticks_usec()
 
 ## how old (s, game time) a ground jump must be before letting go cuts its rise: 0.09 as before, or as long as the
