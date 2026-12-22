@@ -5,7 +5,7 @@ const T := preload("res://scripts/level/true583/true583.gd")
 const LP := preload("res://scripts/level/life/life_props.gd")
 func _ready() -> void:
 	for i in 300: await get_tree().process_frame
-	var n := {"cloth": 0, "prop": 0, "smoke": 0, "light smoke": 0, "ash": 0}; var fixed := n.duplicate()
+	var n := {"cloth": 0, "prop": 0, "smoke": 0, "light smoke": 0, "ash": 0, "dressing": 0, "stains": 0, "yard": 0, "yard stains": 0}; var fixed := n.duplicate()
 	for g: GeometryInstance3D in get_tree().root.find_children("*", "GeometryInstance3D", true, false):
 		var m: Material = g.material_override
 		var mesh: Mesh = null
@@ -23,11 +23,17 @@ func _ready() -> void:
 			elif code.contains(T.LINE) and (code.contains("BACKLIGHT = COLOR.rgb") or code.contains("uniform float gust")): kind = "cloth"
 		elif m is StandardMaterial3D:
 			if m == LP.mat(): kind = "prop"
+			elif m.vertex_color_use_as_albedo and not m.resource_name.begins_with("mat500_") and (str(g.name).begins_with("L64_") or str(g.get_parent().name).begins_with("lifering")):      # (other passes hand out copies of the material; mat500's leaves have their own fix)
+				kind = "dressing" if m.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED else "stains"
+			elif m.vertex_color_use_as_albedo and not m.resource_name.begins_with("mat500_") and str(g.name).begins_with("L68_"):
+				kind = "yard" if m.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED else "yard stains"
 			elif g is CPUParticles3D and str(g.name).begins_with("Drift_yard"): kind = "ash"
 			ok = m.vertex_color_is_srgb
 		if kind == "": continue
 		n[kind] += 1; fixed[kind] += int(ok)
 	var good: bool = n.cloth > 5 and n.prop > 5 and n.ash > 0 and fixed["light smoke"] == 0
+	good = good and n.dressing > 20 and n.stains > 0 and fixed.stains == 0 and fixed.dressing == (n.dressing if T.DRESS else 0)      # true601
+	good = good and n.yard > 5 and fixed["yard stains"] == 0 and fixed.yard == (n.yard if T.YARD else 0)      # true602
 	for k in ["cloth", "prop", "smoke", "ash"]: good = good and fixed[k] == (n[k] if T.ON else 0)
-	print("[true583-test] %s: found %s, colours as written on %s (on=%s)" % ["ALL PASS" if good else "FAILED", n, fixed, T.ON])
+	print("[true583-test] %s: found %s, colours as written on %s (on=%s, dressing on=%s, yard on=%s)" % ["ALL PASS" if good else "FAILED", n, fixed, T.ON, T.DRESS, T.YARD])
 	get_tree().quit(0 if good else 1)
