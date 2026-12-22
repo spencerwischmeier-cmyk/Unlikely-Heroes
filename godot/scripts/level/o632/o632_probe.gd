@@ -4,6 +4,7 @@ extends Node
 ## still close: a draw distance is measured to the middle of the group's box. For each piece or group with a draw distance and more than
 ## MIN_R m across its half: over all places Vesk can be (the story zones in 8 m squares and the ways between them), the nearest and the
 ## largest (px high at 1080p) of its copies while the group is out. Then the draws and triangles at every checkpoint, four ways.
+const O632 := preload("res://scripts/level/o632/o632.gd")
 const WAIT := 75.0          # s: after lod500, sph557, zone585, draw506
 const MIN_R := 12.0
 const PX := 704.0           # px a thing 1 m high gets at 1 m, 1080p and 75 degrees
@@ -13,8 +14,10 @@ var spots: Array[Vector3] = []
 
 func _process(dt: float) -> void:
 	t += dt; get_viewport().disable_3d = true
-	if t < WAIT: return
+	var only := OS.get_cmdline_user_args().has("--o632-lanes")
+	if t < (15.0 if only else WAIT): return
 	set_process(false)
+	if only: _places(); _lanes(); get_tree().quit(); return
 	_places(); _groups(); _cost(); get_tree().quit()
 
 func _places() -> void:
@@ -27,6 +30,18 @@ func _places() -> void:
 		last = c
 	for c in Game.level.checkpoints: spots.append(c.pos + up)
 	print("[o632] %d places" % spots.size())
+
+## `--o632-lanes`: how near each lane of the flying cars comes to a place Vesk can be, by the lane's line (a car flies up to 3.9 m beside it),
+## and as drawn (o632.gd aside)
+func _lanes() -> void:
+	var tr: Node = Game.level.find_child("Traffic", true, false)
+	for i in tr.lanes.size():
+		var best := INF; var at := Vector3.ZERO; var by := Vector3.ZERO; var seen := INF
+		for p: Vector3 in (tr.lanes[i].curve as Curve3D).get_baked_points():
+			for o in spots:
+				if o.distance_to(p) < best: best = o.distance_to(p); at = p; by = o
+				if o.distance_to(p) < 56.0: for k: Vector3 in [Vector3.ZERO, Vector3(3, 2.4, 0), Vector3(-3, -2.4, 0), Vector3(0, -2.4, 3), Vector3(0, -2.4, -3)]: seen = minf(seen, O632.Cars.aside(p + k, o).distance_to(o))
+		print("[o632] lane %d: %.1f m at %s from %s; cars drawn no nearer than %.1f m" % [i, best, at.round(), by.round(), seen])
 
 ## its pieces: [middle and radius]
 func _parts(g: GeometryInstance3D) -> PackedVector4Array:
