@@ -21,6 +21,7 @@ extends Node
 ##             a banner and the Fix-It Fund's fireworks, once per save
 ## `--roam495-log` prints what it does. Probe: `--roam495-probe[=out]`.
 
+const A499 := preload("res://scripts/level/a11y499/a11y499.gd")   # a11y499: captions for the far speakers
 const Device := preload("res://scripts/device.gd")
 const V176 := preload("res://scripts/level/voice176/voice176.gd")
 const Jobs := preload("res://scripts/systems/side_jobs.gd")
@@ -387,7 +388,7 @@ func _pa_started() -> void:
 	if not p.playing: return
 	stats.pa += 1
 	_log("PA line %d" % _pa_line)
-	if p.global_position.distance_to(Game.player.global_position) < 60.0: Snd.line_started.emit("free_pa_%d" % _pa_line, "skyharbor authority", LINES[_pa_line])
+	if p.global_position.distance_to(Game.player.global_position) < A499.pa_far(): Snd.line_started.emit("free_pa_%d" % _pa_line, "skyharbor authority", LINES[_pa_line])
 	if _pa_next > 0: _pa_next = 0
 	else: Game.data[PA_KEY] = int(Game.data.get(PA_KEY, 0)) + 1
 	# the first round comes about every two minutes, repeats about every five
