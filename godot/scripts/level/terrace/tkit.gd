@@ -5,6 +5,8 @@ extends RefCounted
 
 const V496 := preload("res://scripts/level/vfix496/vfix496_props.gd")
 const M := preload("res://scripts/mats.gd")
+const Mat500 := preload("res://scripts/level/mat500/mat500.gd")
+const G503 := preload("res://scripts/level/goods503/goods503.gd")
 
 static var root: Node3D
 static var _mats := {}
@@ -40,6 +42,8 @@ static func flush() -> void:
 	_batches.clear()
 
 static func add(mesh: Mesh, mat: Material, xf: Transform3D, shadow := true, color = null) -> void:
+	var ball := Mat500.ball(mesh, _meshes.get("sphere"), mat, _mats, xf.basis.x.length())
+	if ball.size(): mesh = ball[0]; mat = ball[1]
 	var key := "%d_%d" % [mesh.get_instance_id(), mat.get_instance_id()]
 	if not _batches.has(key): _batches[key] = { mesh = mesh, mat = mat, xf = [], colors = [], shadow = shadow }
 	var b: Dictionary = _batches[key]
@@ -116,7 +120,7 @@ static func rock_mesh(kind: int) -> Mesh:
 	var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
 	for i in idx.size(): st.add_vertex(v[idx[i]])
 	st.generate_normals()
-	var m := st.commit()
+	var m := st.commit() if not Mat500.on() else Mat500.chip(v, idx)
 	_meshes[key] = m
 	return m
 
@@ -189,6 +193,7 @@ static func _rock_mat(hi: Color, lo: Color, scale: float) -> StandardMaterial3D:
 	m.roughness = 0.92
 	m.uv1_triplanar = true; m.uv1_world_triplanar = true; m.uv1_scale = Vector3.ONE * scale; m.uv1_triplanar_sharpness = 3.0
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	if Mat500.on(): Mat500.rock_mat(m, hi, lo)
 	return m
 
 ## Cloth that ripples in the breeze (vertex shader); colour comes from the instance / vertex colour.
@@ -532,8 +537,8 @@ static func spice_bowls(xf: Transform3D, w: float) -> void:
 	var n := maxi(2, int(w / 0.6))
 	for i in n:
 		var x := -w / 2 + (i + 0.5) * w / n
-		add(cyl_mesh(10), mat("pot"), xf * tf(Vector3(x, 0.08, 0), Vector3(0.5, 0.16, 0.5)), false)
-		add(sphere_mesh(), mat(kinds[(i + int(xf.origin.x)) % 4]), xf * tf(Vector3(x, 0.18, 0), Vector3(0.44, 0.3, 0.44)), false)
+		add(G503.pick("bowl", cyl_mesh(10)), mat("pot"), xf * tf(Vector3(x, 0.08, 0), Vector3(0.5, 0.16, 0.5)), false)
+		add(G503.pick("spice", sphere_mesh()), mat(kinds[(i + int(xf.origin.x)) % 4]), xf * tf(Vector3(x, 0.18, 0), Vector3(0.44, 0.3, 0.44)), false)
 
 ## a market stall facing +z (local) at pos with a striped awning, goods, a lantern and a sign
 static func stall(pos: Vector3, yaw: float, c1: String, c2: String, text: String, goods := "spice") -> void:
@@ -547,7 +552,7 @@ static func stall(pos: Vector3, yaw: float, c1: String, c2: String, text: String
 		add(box_mesh(), mat("wood_dark"), T * tf(Vector3(0, sh_y, -0.68), Vector3(2.7, 0.06, 0.4)), false)
 		for i in 5:
 			var jar := Vector3(-1.1 + i * 0.55, sh_y + 0.16, -0.68)
-			add(cyl_mesh(8), mat(["pot", "brass", "teal", "pot", "terracotta"][(i + int(sh_y * 3)) % 5]), T * tf(jar, Vector3(0.24, 0.28 + 0.06 * (i % 2), 0.24)), false)
+			add(G503.pick("jar%d" % (i % 2), cyl_mesh(8)), mat(["pot", "brass", "teal", "pot", "terracotta"][(i + int(sh_y * 3)) % 5]), T * tf(jar, Vector3(0.24, 0.28 + 0.06 * (i % 2), 0.24)), false)
 	for p in [Vector3(-1.45, 0, 0.85), Vector3(1.45, 0, 0.85), Vector3(-1.45, 0, -1.05), Vector3(1.45, 0, -1.05)]:
 		add(cyl_mesh(8), mat("brass"), T * tf(p + Vector3(0, 1.4 if p.z > 0 else 1.55, 0), Vector3(0.1, 2.8 if p.z > 0 else 3.1, 0.1)))
 	# striped awning sloping down to the front, with a scalloped valance
@@ -561,10 +566,10 @@ static func stall(pos: Vector3, yaw: float, c1: String, c2: String, text: String
 	elif goods == "fruit":
 		for i in 14:
 			var gp := Vector3(-1.2 + (i % 7) * 0.4, 1.17 + (0.0 if V496.on() else 0.16) * (i / 7), 0.25 + 0.3 * (i / 7))
-			add(sphere_mesh(), mat("spice_orange" if i % 3 else "spice_green"), T * tf(gp, Vector3.ONE * 0.28), false)
+			add(G503.pick("fruit", sphere_mesh()), mat("spice_orange" if i % 3 else "spice_green"), T * tf(gp, Vector3.ONE * 0.28), false)
 	elif goods == "cloth":
 		for i in 5:
-			add(cyl_mesh(10), mat("cloth_" + CLOTH.keys()[i % CLOTH.size()]), T * tf(Vector3(-1.0 + i * 0.5, 1.22, 0.4), Vector3(0.3, 1.0, 0.3), Vector3(0, 0, PI / 2)), false)
+			add(G503.pick("bolt", cyl_mesh(10)), mat("cloth_" + CLOTH.keys()[i % CLOTH.size()]), T * tf(Vector3(-1.0 + i * 0.5, 1.22, 0.4), Vector3(0.3, 1.0, 0.3), Vector3(0, 0, PI / 2)), false)
 	elif goods == "gears":
 		for i in 6:
 			add(sprocket_mesh(), mat("brass"), T * tf(Vector3(-1.1 + i * 0.44, 1.35, 0.45), Vector3.ONE * (1.0 + (i % 3) * 0.3), Vector3(0, 0, i)), false)
@@ -585,12 +590,12 @@ static func tea_table(pos: Vector3, yaw := 0.0) -> void:
 	add(cyl_mesh(14), mat("wood"), T * tf(Vector3(0, 0.78, 0), Vector3(1.2, 0.08, 1.2)))
 	add(cyl_mesh(8), mat("brass"), T * tf(Vector3(0, 0.4, 0), Vector3(0.12, 0.76, 0.12)))
 	add(cyl_mesh(10), mat("brass"), T * tf(Vector3(0, 0.03, 0), Vector3(0.6, 0.06, 0.6)))
-	add(sphere_mesh(), mat("teal"), T * tf(Vector3(0.1, 0.95, 0), Vector3(0.28, 0.24, 0.28)), false)   # teapot
+	add(G503.pick("teapot", sphere_mesh()), mat("teal"), T * tf(Vector3(0.1, 0.95, 0), Vector3(0.28, 0.24, 0.28)), false)   # teapot
 	add(cyl_mesh(8), mat("teal"), T * tf(Vector3(0.28, 0.98, 0), Vector3(0.05, 0.18, 0.05), Vector3(0, 0, -0.9)), false)
 	for s in [-1, 1]:
 		add(cyl_mesh(8), mat("plaster"), T * tf(Vector3(-0.25 * s, 0.86, 0.3 * s), Vector3(0.12, 0.1, 0.12)), false)
 		add(cyl_mesh(8), mat("wood_dark"), T * tf(Vector3(1.0 * s, 0.2, 0), Vector3(0.36, 0.4, 0.36)))
-		add(sphere_mesh(), mat("cloth_crimson" if s > 0 else "cloth_saffron"), T * tf(Vector3(1.0 * s, 0.45, 0), Vector3(0.55, 0.2, 0.55)), false)
+		add(G503.pick("cushion", sphere_mesh()), mat("cloth_crimson" if s > 0 else "cloth_saffron"), T * tf(Vector3(1.0 * s, 0.45, 0), Vector3(0.55, 0.2, 0.55)), false)
 	solid(T * Vector3(0, 0.45, 0), Vector3(1.1, 0.9, 1.1))
 
 ## crates, sacks and pots in a little heap (decor with one collider)
@@ -599,9 +604,9 @@ static func goods_heap(pos: Vector3, yaw := 0.0, s := 1.0) -> void:
 	add(box_mesh(), mat("wood"), T * tf(Vector3(0, 0.35, 0) * s, Vector3(0.8, 0.7, 0.8) * s))
 	add(box_mesh(), mat("wood_dark"), T * tf(Vector3(0.75, 0.3, 0.1) * s, Vector3(0.6, 0.6, 0.7) * s, Vector3(0, 0.3, 0)))
 	add(box_mesh(), mat("wood"), T * tf(Vector3(0.1, 0.95, 0.05) * s, Vector3(0.55, 0.5, 0.55) * s, Vector3(0, 0.5, 0)))
-	add(sphere_mesh(), mat("cloth_cream"), T * tf(Vector3(-0.7, 0.4, 0.2) * s, Vector3(0.7, 0.85, 0.6) * s))
-	add(sphere_mesh(), mat(["spice_red", "spice_yellow", "spice_orange"][int(absf(pos.x)) % 3]), T * tf(Vector3(-0.7, 0.82, 0.2) * s, Vector3(0.5, 0.2, 0.45) * s), false)
-	add(cyl_mesh(10), mat("pot"), T * tf(Vector3(0.2, 0.3, 0.75) * s, Vector3(0.45, 0.6, 0.45) * s))
+	add(G503.pick("sack", sphere_mesh()), mat("cloth_cream"), T * tf(Vector3(-0.7, 0.4, 0.2) * s, Vector3(0.7, 0.85, 0.6) * s))
+	add(G503.pick("spice", sphere_mesh()), mat(["spice_red", "spice_yellow", "spice_orange"][int(absf(pos.x)) % 3]), T * tf(Vector3(-0.7, 0.82, 0.2) * s, Vector3(0.5, 0.2, 0.45) * s), false)
+	add(G503.pick("pot", cyl_mesh(10)), mat("pot"), T * tf(Vector3(0.2, 0.3, 0.75) * s, Vector3(0.45, 0.6, 0.45) * s))
 	solid(T * (Vector3(0, 0.5, 0.1) * s), Vector3(1.9, 1.0, 1.3) * s, Basis(Vector3.UP, yaw))
 
 ## a potted tree with a puffy canopy (blossom or green)
@@ -634,7 +639,8 @@ static func vines(a: Vector3, b: Vector3, side: Vector3, density := 1.2) -> void
 		var h := 0.8 + _hash3(Vector3(a.z, i, 4)) * 2.2
 		var p := a.lerp(b, u) + side * 0.35
 		var g := Color(0.3, 0.58, 0.24).lerp(Color(0.5, 0.75, 0.3), _hash3(Vector3(i, 7, a.x)))
-		add(cloth_mesh(), mat("flutter_soft"), tf(p, Vector3(0.35 + _hash3(Vector3(i, 1, 1)) * 0.3, h, 1), Vector3(0, yaw, 0)), false, g)
+		var w := 0.35 + _hash3(Vector3(i, 1, 1)) * 0.3
+		add(Mat500.strand(h, w) if Mat500.on() else cloth_mesh(), mat("flutter_soft"), tf(p, Vector3(w, h, 1), Vector3(0, yaw, 0)), false, g)
 		if i % 3 == 0: add(sphere_mesh(), mat("moss"), tf(p + Vector3(0, -0.05, 0), Vector3(0.7, 0.35, 0.6)), false)
 
 ## a patterned rug on the floor (decor only, flush with the floor)
@@ -652,4 +658,5 @@ static func flower_basket(pos: Vector3) -> void:
 	for i in 5:
 		var a := i * TAU / 5 + pos.x
 		add(sphere_mesh(), mat("blossom" if i % 2 == 0 else "leaf"), tf(pos + Vector3(cos(a) * 0.22, 0.2, sin(a) * 0.22), Vector3.ONE * 0.32), false)
-		add(cloth_mesh(), mat("flutter_soft"), tf(pos + Vector3(cos(a) * 0.3, 0.0, sin(a) * 0.3), Vector3(0.2, 0.6 + (i % 2) * 0.3, 1), Vector3(0, a, 0)), false, Color(0.35, 0.62, 0.28))
+		var h := 0.6 + (i % 2) * 0.3
+		add(Mat500.strand(h, 0.2) if Mat500.on() else cloth_mesh(), mat("flutter_soft"), tf(pos + Vector3(cos(a) * 0.3, 0.0, sin(a) * 0.3), Vector3(0.2, h, 1), Vector3(0, a, 0)), false, Color(0.35, 0.62, 0.28))

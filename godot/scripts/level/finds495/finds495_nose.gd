@@ -24,10 +24,17 @@ func _run() -> void:
 			await get_tree().physics_frame; g += 1.0 / 60.0
 			if f._calm(): t += 1.0 / 60.0      # (a line being said holds his look back, as it should)
 		var d = Game.main.get_node("Dodger").life
-		var hit: bool = f.last == e[0] and d.poi.distance_to(e[1]) < 0.6
+		# what counts is where his nose ends up: 1.6 s later it must be on the find
+		var off := 180.0
+		if f.last == e[0]:
+			for i in 96: await get_tree().physics_frame
+			var dr: Node3D = d.d.drone
+			var to: Vector3 = e[1] - dr.global_position
+			off = absf(rad_to_deg(angle_difference(dr.rotation.y, atan2(to.x, to.z))))
+		var hit := off < 25.0
 		if hit: ok += 1
 		else: bad += 1
-		print("[finds495-nose] %s\t%.1f m\t%s after %.1f s" % [e[0], at.distance_to(e[1]), "LOOKED" if hit else "missed (%s, calm %s)" % [f.last, f._calm()], t])
+		print("[finds495-nose] %s\t%.1f m\t%s after %.1f s" % [e[0], at.distance_to(e[1]), "LOOKED" if hit else "missed (%s, calm %s, %.0f deg off, looks at %s, act %s, finds496 %s, dodger495 %s)" % [f.last, f._calm(), off, d.poi, d.act, _beat496(), _trip495()], t])
 	f._rest = 0.0; f.last = ""
 	_place(Vector3(0, 0.2, 30), Vector3(0, 0, 0))
 	for i in 480: await get_tree().physics_frame
@@ -39,7 +46,17 @@ func _run() -> void:
 	_place(Vector3(-6, 0, -26), Vector3(3, 0, -25))
 	for i in 60: await get_tree().physics_frame
 	print("[finds495-nose] %s  flue line on the approach" % ("PASS" if line.get("done", false) else "FAIL"))
+	print("[finds495-nose] stats ", f.stats)
 	get_tree().quit()
+
+## what else may have turned his head
+func _beat496() -> String:
+	var n: Node = Game.level.get_node_or_null("Finds496")
+	return "off" if n == null else str(n.cur.get("id", "-"))
+
+func _trip495() -> String:
+	var n: Node = Game.main.find_child("Dodger495", true, false)
+	return "off" if n == null else "%s %s" % [n.trip, n.look]
 
 func _place(at: Vector3, tgt: Vector3) -> void:
 	var pl: Node3D = Game.player
