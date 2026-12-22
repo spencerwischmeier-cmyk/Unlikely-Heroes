@@ -7,6 +7,7 @@ extends Node3D
 ## The boarding steps are solid, with an invisible wall at the top so Vesk can't step out onto the bridge.
 
 const M := preload("res://scripts/mats.gd")
+const E525 := preload("res://scripts/level/evac525/evac525.gd")
 
 const S := preload("res://scripts/level/layout/spread.gd")
 # original Pier A positions, moved with the docks by the Spread pass
@@ -117,12 +118,15 @@ func _ship() -> void:
 		set_meta("height", ab.size.y * s)
 	var glow := M.glow(Color(1.0, 0.6, 0.25), 9.0)
 	for sx in [-1.0, 1.0]:
+		if E525.ON: glows.append(E525.engine(ship, Vector3(sx * LENGTH * 0.25, -0.3, 0), glow)); continue     # evac525: a bell and a flame
 		var gs := SphereMesh.new(); gs.radius = 0.9; gs.height = 1.8
 		var g := MeshInstance3D.new(); g.mesh = gs; g.material_override = glow; g.position = Vector3(sx * LENGTH * 0.25, -0.3, 0)
 		ship.add_child(g); glows.append(g)
 	# the bridge: a deck with rails, slid out from the ship toward the pier
 	bridge = Node3D.new(); add_child(bridge)
 	var span := HATCH.z - TOP.z + 0.6
+	bridge.position = HATCH + Vector3(0, 0, 0.6)
+	if E525.ON: E525.ramp(bridge, span, M.deck(Color(0.78, 0.74, 0.7)), L.mat_brass); return     # evac525
 	var deck := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(1.8, 0.18, span)
 	deck.mesh = bm; deck.material_override = M.deck(Color(0.78, 0.74, 0.7)); deck.position = Vector3(0, -0.09, -span / 2)
 	bridge.add_child(deck)
@@ -132,7 +136,6 @@ func _ship() -> void:
 		for k in 4:
 			var post := MeshInstance3D.new(); var pm := BoxMesh.new(); pm.size = Vector3(0.05, 0.9, 0.05)
 			post.mesh = pm; post.material_override = L.mat_brass; post.position = Vector3(sx, 0.45, -span * (k + 0.5) / 4); bridge.add_child(post)
-	bridge.position = HATCH + Vector3(0, 0, 0.6)
 
 func _aabb(n: Node) -> AABB:
 	var out := AABB(); var first := true
