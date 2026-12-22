@@ -287,7 +287,7 @@ static func _gull_mesh() -> ArrayMesh:
 				st.set_color(dark if i == 2 else grey); st.add_vertex(Vector3(v.x * sd, v.y, v.z))
 	st.generate_normals()
 	var m := st.commit()
-	var sh := Shader.new(); sh.code = GULL
+	var sh: Shader = preload("res://scripts/level/o618/once618.gd").of(GULL)      # (air499's birds too; o631 has drawn it behind the title)
 	var mat := ShaderMaterial.new(); mat.shader = sh
 	mat.set_shader_parameter("srgb", T555)
 	m.surface_set_material(0, mat)
