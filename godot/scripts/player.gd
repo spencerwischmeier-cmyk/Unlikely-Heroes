@@ -520,6 +520,7 @@ func _physics_process(dt: float) -> void:
 			jump_buf = 0.0; velocity.y = BOOST; jumps = 2; jet_t = 0.35; jump_cut = true; long_jump = false
 			if Vector2(velocity.x, velocity.z).length() > 3.0 and aim_hold <= 0.0: flip_t = 0.42
 			Snd.play("double_jump", -3)
+		elif preload("res://scripts/level/s709/s709.gd").keep(self): pass   # s709: pressed during a ledge pull: kept for the landing on top, not a kick off it
 		elif not _no_wall_kick and wall_t > 0.0 and slam == 0:
 			_wall_kick()
 	jump_age += dt
