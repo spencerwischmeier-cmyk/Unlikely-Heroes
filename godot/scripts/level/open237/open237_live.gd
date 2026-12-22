@@ -36,7 +36,10 @@ extends Node
 ##            within 0.9 m whose top is at most LIFT_MAX over the pivot, the pivot eases up (cam220's rate) to clear that top,
 ##            so the boom passes over the pile and the sight-line rule holds the lens at 0.7 m or more, looking down over his
 ##            head. On the pile area only (PILE), PC / web only; open237.lift is read by camera_rig (one line).
-## Flags: --no-open237 (all of open237), --open237-log (prints what it does).
+##            w680: that still left the lens in his chest mid-jump (43 of 80 climbs) and when he looked up beside the block.
+##            The face is now looked for 1.3 m out and also where the view is turning to, the pivot goes over his own head
+##            too (CLEAR) and faster (LIFT_FAST), and is held HOLD s so the way up doesn't end its own reason.
+## Flags: --no-w680 (the camera as before w680, and Dodger's race offer before he is found, side_jobs.gd), --no-open237 (all of open237), --open237-log (prints what it does).
 const O237 := preload("res://scripts/level/open237/open237.gd")
 const NUDGE_T := 10.0
 const NUDGE2_T := 24.0
@@ -49,6 +52,14 @@ const GRAV := 28.0                                # = player.GRAV
 const Device := preload("res://scripts/device.gd")
 const LIFT_MAX := 1.3
 const LIFT_RATE := 5.0          # = cam220.LIFT_RATE
+const LIFT_FAST := 14.0
+const HOLD := 0.35
+var _held := 0.0
+var _held_t := 0.0
+var _yaw_was := 0.0
+var _yaw_v := 0.0               # rad/s, eased
+const CLEAR := 1.9              # m over Vesk's feet: the lens 0.7 m from his chest even with no boom left
+static var W680: bool = not OS.get_cmdline_user_args().has("--no-w680")      # w680: the lift is early and high enough mid-jump
 var _lq := PhysicsShapeQueryParameters3D.new()
 var _lball := SphereShape3D.new()
 var lift_n := 0
@@ -256,6 +267,7 @@ func _mirror() -> void:
 # ---------------------------------------------------------------- pivot lift over the pile's face
 func _lift(dt: float, pl: CharacterBody3D) -> void:
 	var want := 0.0
+	var rate := LIFT_RATE
 	var rig = Game.cam
 	if pl and rig and not Device.phone() and not Game.input_locked and rig.get("pitch_node") != null:
 		var p := pl.global_position
@@ -263,26 +275,50 @@ func _lift(dt: float, pl: CharacterBody3D) -> void:
 			var pv: Node3D = rig.pitch_node
 			var base := pv.global_position - Vector3(0, O237.lift, 0)
 			var dir := pv.global_basis.z
+			var far := 1.7 if W680 else 1.2
+			var ahead := dir
+			if W680:                                             # where the view will be in a moment, as it turns onto the face
+				var yw := atan2(dir.x, dir.z)
+				_yaw_v = lerpf(_yaw_v, angle_difference(_yaw_was, yw) / maxf(dt, 0.001), 1.0 - exp(-20.0 * dt)); _yaw_was = yw
+				ahead = dir.rotated(Vector3.UP, clampf(_yaw_v * 0.22, -0.9, 0.9))
 			_lball.radius = 0.16
 			_lq.shape = _lball; _lq.collision_mask = 1
-			_lq.transform = Transform3D(Basis(), base); _lq.motion = dir * 1.2
+			_lq.transform = Transform3D(Basis(), base); _lq.motion = dir * far
 			var ex = rig.get("_ex")
 			if ex is Array: _lq.exclude = ex
 			else: _lq.exclude = [pl.get_rid()]
 			var space := pl.get_world_3d().direct_space_state
 			var r := space.cast_motion(_lq)
-			if r.size() > 0 and r[0] < 0.75:
+			if W680 and not (r.size() > 0 and r[0] * far < 1.3):
+				dir = ahead; _lq.motion = dir * far; r = space.cast_motion(_lq)
+			if r.size() > 0 and r[0] * far < (1.3 if W680 else 0.9):
 				# where it touches, a little into the face (the boom often runs along a face, so not straight ahead)
-				_lq.transform = Transform3D(Basis(), base + dir * 1.2 * r[1]); _lq.motion = Vector3.ZERO
+				_lq.transform = Transform3D(Basis(), base + dir * far * r[1]); _lq.motion = Vector3.ZERO
 				var ri := space.get_rest_info(_lq)
 				var nrm: Vector3 = ri.get("normal", -dir)
 				nrm.y = 0.0
-				var at: Vector3 = ri.get("point", base + dir * 1.2 * r[1]) - (nrm.normalized() * 0.3 if nrm.length() > 0.1 else -Vector3(dir.x, 0, dir.z).normalized() * 0.3)
+				var at: Vector3 = ri.get("point", base + dir * far * r[1]) - (nrm.normalized() * 0.3 if nrm.length() > 0.1 else -Vector3(dir.x, 0, dir.z).normalized() * 0.3)
 				var q := PhysicsRayQueryParameters3D.create(at + Vector3(0, LIFT_MAX + 0.6, 0), at - Vector3(0, 0.5, 0)); q.collision_mask = 1; q.exclude = _lq.exclude
 				var h := space.intersect_ray(q)
 				if h and (h.normal as Vector3).y > 0.7:
 					var over: float = (h.position as Vector3).y - base.y
 					if over > 0.0 and over <= LIFT_MAX: want = over + 0.4
+					# w680: looking up (at the hornet), the boom runs down into the block's top: up until 0.9 m of it is clear
+					if W680 and dir.y < 0.0: want = maxf(want, clampf(over + 0.25 - dir.y * 0.9, 0.0, LIFT_MAX))
+					# w680: mid-jump the pivot stays at the floor he left while his chest comes up to it, so the short boom sat in
+					# his chest (0.15-0.3 m, 0.25 s, in 19 of 20 climbs). While the pile holds the boom: over his head, and at once
+					if W680 and over > 0.0 and want > 0.0: want = maxf(want, minf(p.y + CLEAR - base.y, LIFT_MAX + 0.4))
+					if W680: rate = LIFT_FAST
+			if W680 and r.size() > 0 and r[0] * far < 0.9:
+				# w680: the pivot leans ahead of him in a fight, and a boom held this short ends on Vesk: then over his head too
+				var lens := base + dir * r[0] * far
+				if Vector2(lens.x - p.x, lens.z - p.z).length() < 0.55: want = maxf(want, clampf(p.y + CLEAR - lens.y, 0.0, LIFT_MAX)); rate = LIFT_FAST
+			if W680 and want <= 0.0 and O237.lift > 0.05:        # lifted over the pile already: stay up as long as it is under the pivot
+				var q2 := PhysicsRayQueryParameters3D.create(pv.global_position, base - Vector3(0, 0.1, 0)); q2.collision_mask = 1; q2.exclude = _lq.exclude
+				if space.intersect_ray(q2): _held_t = HOLD
+			if W680 and want > 0.0: _held = want; _held_t = HOLD
+	if want <= 0.0 and _held_t > 0.0:                    # and a moment longer: the way up moves the pivot, which must not end it
+		_held_t -= dt; want = _held
 	if want > 0.0 and O237.lift < 0.05: lift_n += 1; _log("lift %.2f m at %s" % [want, pl.global_position.snapped(Vector3.ONE * 0.1)])
-	O237.lift = lerpf(O237.lift, want, 1.0 - exp(-(LIFT_RATE if want > O237.lift else LIFT_RATE * 0.5) * dt))
+	O237.lift = lerpf(O237.lift, want, 1.0 - exp(-(rate if want > O237.lift else LIFT_RATE * 0.5) * dt))
 	if O237.lift < 0.005: O237.lift = 0.0
