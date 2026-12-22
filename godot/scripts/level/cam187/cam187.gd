@@ -65,7 +65,9 @@ const SAMPLES: Array[Vector2] = [Vector2(0.5, 0.5), Vector2(0.1, 0.12), Vector2(
 	Vector2(0.15, 0.5), Vector2(0.85, 0.5), Vector2(0.3, 0.5), Vector2(0.7, 0.5)]
 const AXES := [Vector3.UP, Vector3.DOWN, Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK]
 
+const F713 := preload("res://scripts/level/f713/f713.gd")     # f713: a hidden crate or shop still answers the rays
 func _ready() -> void:
+	if a("--f713-probe"): add_child(load("res://scripts/level/f713/f713_probe.gd").new())
 	if not on(): set_process(false); return
 	process_priority = 135            # after cam146 / cam149 / cam160
 	_register.call_deferred()
@@ -365,10 +367,11 @@ func _ray_unit(u: Dictionary, lens: Vector3, d: Vector3, reach: float) -> bool:
 			if h.is_empty(): continue
 			if ((e.g as Transform3D) * (h.position as Vector3)).distance_to(lens) <= reach: return true
 		return false
+	var keyed: bool = F713.keyed(self, u)
 	for mo in u.ms:
 		if not is_instance_valid(mo): continue
 		var m := mo as MeshInstance3D
-		if m.layers == 0 and not hid.has(hash(u.ms[0])): continue
+		if m.layers == 0 and not F713.answers(m, hid.has(hash(u.ms[0])), keyed): continue
 		var tm := _tri(m.mesh)
 		if tm == null: continue
 		var inv := m.global_transform.affine_inverse()
