@@ -186,9 +186,8 @@ static func _districts(root: Node3D, A: Node3D) -> void:
 	for d in ds:
 		var c: Vector3 = d[0]; var r: float = d[1]
 		var top := CylinderMesh.new(); top.top_radius = r; top.bottom_radius = r * 0.92; top.height = 3.0; top.radial_segments = 20
-		if F586.on(): F586.deck(root, c, r)
-		else:
-			var mi := MeshInstance3D.new(); mi.mesh = top; mi.material_override = deck; mi.position = c - Vector3(0, 1.5, 0); root.add_child(mi)
+		var mi := MeshInstance3D.new(); mi.mesh = top; mi.material_override = deck; mi.position = c - Vector3(0, 1.5, 0); root.add_child(mi)
+		if F586.on(): mi.visible = false; F586.deck(root, c, r)      # the old disc stays, hidden: env402 and atmos496 find the decks by it
 		var under := CylinderMesh.new(); under.top_radius = r * 0.92; under.bottom_radius = r * 0.12; under.height = r * 1.6; under.radial_segments = 9
 		var um := MeshInstance3D.new(); um.mesh = under; um.material_override = rock; um.position = c - Vector3(0, 3.0 + r * 0.8, 0); root.add_child(um)
 		var gl := SphereMesh.new(); gl.radius = r * 0.15; gl.height = r * 0.3
