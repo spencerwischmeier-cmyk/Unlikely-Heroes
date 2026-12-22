@@ -31,7 +31,7 @@ const S430 = preload("res://scripts/level/shake430/shake430.gd")
 func _ready() -> void:
 	if not preload("res://scripts/level/compile459/compile459.gd").ON: _welder()   # (--no-compile459: compiled at the start, as the old preload was)
 	Game.mem_mark("start")
-	_build_environment()
+	_build_environment(); preload("res://scripts/level/g660/g660.gd").view(get_viewport()); preload("res://scripts/level/g660/g660.gd").probe.call_deferred(self)
 	var b262 := preload("res://scripts/level/blob262/blob262.gd").begin()   # blob262: same dressing every launch
 	level = Level.new()
 	level.name = "Level"
@@ -123,7 +123,7 @@ func _build_environment() -> void:
 	env.adjustment_enabled = true
 	env.adjustment_saturation = 1.18
 	env.adjustment_contrast = 1.14
-	env.adjustment_color_correction = _grade()
+	env.adjustment_color_correction = preload("res://scripts/level/g660/g660.gd").grade(_grade())   # g660: the same curve without 8-bit steps
 	we.environment = env
 	add_child(we)
 
