@@ -171,7 +171,7 @@ static func _add(mesh: Mesh, mat: Material, xf: Transform3D, col := Color.WHITE,
 	if Vault574.shut(xf.origin): return
 	var ball := Trim530.ball(mesh, mat, xf, _tint())
 	if ball: mesh = ball[0]; mat = ball[1]; xf = ball[2]
-	var key := "%d_%d" % [mesh.get_instance_id(), mat.get_instance_id()]
+	var key := "%d_%d" % [mesh.get_instance_id(), mat.get_instance_id()] + preload("res://scripts/level/leaf611/leaf611.gd").square(mesh, xf.origin)
 	if not _b.has(key): _b[key] = { mesh = mesh, mat = mat, xf = [], col = [], shadow = shadow }
 	var d: Dictionary = _b[key]
 	d.xf.append(xf); d.col.append(col)

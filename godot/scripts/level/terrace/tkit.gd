@@ -16,6 +16,7 @@ const T541 := preload("res://scripts/level/tkit541/tkit541.gd")     # tkit541: s
 const G656 := preload("res://scripts/level/g656/g656.gd")     # g656: worn stone treads (PC)
 const R608 := preload("res://scripts/level/rock608/rock608.gd")     # rock608: laid sandstone on PC
 static var _meshes := {}
+const L611 := preload("res://scripts/level/leaf611/leaf611.gd")
 static var _batches := {}
 
 const CLOTH := {
@@ -49,7 +50,7 @@ static func flush() -> void:
 static func add(mesh: Mesh, mat: Material, xf: Transform3D, shadow := true, color = null) -> void:
 	var ball := Mat500.ball(mesh, _meshes.get("sphere"), mat, _mats, xf.basis.x.length())
 	if ball.size(): mesh = ball[0]; mat = ball[1]
-	var key := "%d_%d" % [mesh.get_instance_id(), mat.get_instance_id()]
+	var key := "%d_%d" % [mesh.get_instance_id(), mat.get_instance_id()] + L611.square(mesh, xf.origin)      # leaf611: leaf balls in squares
 	if not _batches.has(key): _batches[key] = { mesh = mesh, mat = mat, xf = [], colors = [], shadow = shadow }
 	var b: Dictionary = _batches[key]
 	b.xf.append(xf)
