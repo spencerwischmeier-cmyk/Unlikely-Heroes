@@ -230,18 +230,28 @@ static func check(what: String, same: bool) -> void:
 		_hooked = true
 		(Engine.get_main_loop() as SceneTree).root.tree_exiting.connect(func(): print("[spike500-check] %d checks, %d differences" % [checks, diffs]))
 
-## the new list against one built at once now, by name and order (a crate that broke or came since is allowed)
+## the new list against one built at once now, unit by unit. cam220 lists what is within its NEAR_R of Vesk, and he has moved
+## a little since the new list was begun: units on that far edge may differ, nothing within EDGE of him may.
+const EDGE := 20.0
 static func check_list(new: Array, old: Array) -> void:
-	var a := new.map(func(u): return String(u.name) + str((u.ms as Array).size() if u.has("ms") else 0))
-	var b := old.map(func(u): return String(u.name) + str((u.ms as Array).size() if u.has("ms") else 0))
-	if a == b: check("list", true); return
-	var ina := {}
-	var inb := {}
-	for x in a: ina[x] = ina.get(x, 0) + 1
-	for x in b: inb[x] = inb.get(x, 0) + 1
-	var less := b.filter(func(x): return ina.get(x, 0) < inb[x])
-	var more := a.filter(func(x): return inb.get(x, 0) < ina[x])
-	check("list %d/%d, not in the new %s, only in the new %s" % [a.size(), b.size(), less.slice(0, 5), more.slice(0, 5)], false)
+	var at: Vector3 = Game.player.global_position if Game.player != null else Vector3.INF
+	var bad := ""
+	for pair in [[old, new, "missing"], [new, old, "extra"]]:
+		var have := {}
+		for u in pair[1]: have[_id(u)] = true
+		for u in pair[0]:
+			if have.has(_id(u)): continue
+			if String(u.name).begins_with("c220") and not _box_now(u).grow(EDGE).has_point(at): continue
+			bad += " %s %s" % [pair[2], u.name]
+	check("list %d/%d:%s" % [new.size(), old.size(), bad.left(300)], bad == "")
+
+static func _id(u: Dictionary) -> String:
+	var ms: Array = u.get("ms", [])
+	var mm: Array = u.get("mm", [])
+	var first := 0
+	if not ms.is_empty() and is_instance_valid(ms[0]): first = (ms[0] as Object).get_instance_id()
+	elif not mm.is_empty() and is_instance_valid(mm[0].n): first = (mm[0].n as Object).get_instance_id() * 1000 + int(mm[0].i)
+	return "%s %d" % [u.name, first]
 
 static func check_near(list: Array, units: Array, lens: Vector3, near: float) -> void:
 	var miss := ""
