@@ -81,6 +81,21 @@ func _list() -> Array:
 func _now() -> float:
 	return Time.get_ticks_msec() / 1000.0
 
+const P499 := preload("res://scripts/level/perf499/perf499.gd")
+## (--perf499-check) the old rule for "this sound has just started", over every sound
+var _old := {}
+func _fresh_old(id: int, s: AudioStream, pos: float) -> bool:
+	var st: Array = _old.get(id, [null, 0.0])
+	var fresh: bool = st[0] != s or pos + 0.02 < float(st[1])
+	st[0] = s; st[1] = pos; _old[id] = st
+	return fresh
+
+var _none := {}          # stream -> true when it has no rule (perf499)
+func _quiet_kind(s: AudioStream) -> bool:
+	var q = _none.get(s)
+	if q == null: q = _rule_key(s) == ""; _none[s] = q
+	return q
+
 func _rule_key(s: AudioStream) -> String:
 	if _rule_of.has(s): return _rule_of[s]
 	var nm := s.resource_path.get_file().get_basename()
@@ -121,10 +136,17 @@ func _process(dt: float) -> void:
 		if not is_instance_valid(p) or not p.playing or p.stream == null: continue
 		var s: AudioStream = p.stream
 		var id: int = p.get_instance_id()
+		var was := P499.CHECK and _fresh_old(id, s, p.get_playback_position())
+		if P499.ON and _quiet_kind(s):           # perf499: no rule for this sound, so its place in the file is not needed
+			if _state.has(id): _state.erase(id)      # (a start after it counts as fresh, as it did)
+			continue
 		var pos: float = p.get_playback_position()
 		var st: Array = _state.get(id, [null, 0.0])
 		var fresh: bool = st[0] != s or pos + 0.02 < float(st[1])
 		st[0] = s; st[1] = pos; _state[id] = st
+		if P499.CHECK:
+			P499.check("mix233 follows", fresh == was)
+			if was: P499.check("mix233 starts", fresh)
 		if not fresh: continue
 		var k := _rule_key(s)
 		if k == "": continue
