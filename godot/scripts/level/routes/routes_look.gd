@@ -81,6 +81,7 @@ static func kit(path: String) -> Dictionary:
 			am.surface_set_material(am.get_surface_count() - 1, _mat(m))
 		am = preload("res://scripts/level/posy596/posy596.gd").shape(full, am)   # posy596: leaves, petals, lamps (PC)
 		am = preload("res://scripts/level/booth597/booth597.gd").shape(full, am)   # booth597: the ticket booth (PC)
+		am = preload("res://scripts/level/gas598/gas598.gd").shape(full, am)   # gas598: the balloon barge's envelope (PC)
 		out.mesh = am
 		scn.free()
 	else:
