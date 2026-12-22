@@ -390,6 +390,7 @@ static func _arena(L, life) -> void:
 	# floodlight towers in the far corners
 	for p in [Vector3(17.0, 0, -113.2), Vector3(-17.0, 0, -113.2)]:
 		var f := K.model(L, "docks/floodlight", p, atan2(-p.x, -p.z - 97), 9.0, true, 0.3)
+		preload("res://scripts/level/f668/f668.gd").post(f)      # its solid post stands on the drawn pole
 		if f: K.omni(L, p + Vector3(0, 8.0, 0) + (Vector3(0, 0, -97) - p).normalized() * 2.0, Color(1, 0.85, 0.65), 2.5, 12.0)
 	life.add_speaker(K.loudspeaker(L, Vector3(-17.0, 0, -80.8), PI * 0.75, 6.0))
 	life.add_speaker(K.loudspeaker(L, Vector3(17.0, 0, -80.8), -PI * 0.75, 6.0))
