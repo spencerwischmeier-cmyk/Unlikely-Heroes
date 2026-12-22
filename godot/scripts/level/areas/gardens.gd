@@ -17,6 +17,7 @@ const Life := preload("res://scripts/level/gardens/garden_life.gd")
 const M := preload("res://scripts/mats.gd")
 
 const Y := 8.8
+const L582 := preload("res://scripts/level/lily582/lily582.gd")   # lily pads, pond and stump up close (PC)
 const CONS := Rect2(-50, -50, 19, 14)          # Conservatory Isle
 const DOME := Vector3(-41.5, 8.8, -43)
 const DOME_R := 4.6
@@ -199,10 +200,12 @@ static func _conservatory(L: Node3D, K, life) -> void:
 	var pc := DOME
 	var rim: Node3D = K.cylm(pc + Vector3(0, 0.17, 0), 2.0, 2.05, 0.34, K.stone_mat, 24)
 	K.cyl_collider(rim, 2.05, 0.34)
+	L582.pond(rim)
 	K.water(pc.x, pc.z, 3.5, 3.5, Y + 0.3).mesh = _disc(1.8)
-	K.cylm(pc + Vector3(0, 0.6, 0), 0.25, 0.4, 0.6, K.stone_mat, 10)
-	K.cylm(pc + Vector3(0, 1.0, 0), 0.6, 0.1, 0.18, K.stone_mat, 14)
+	var foot: Node3D = K.cylm(pc + Vector3(0, 0.6, 0), 0.25, 0.4, 0.6, K.stone_mat, 10)
+	var bowl: Node3D = K.cylm(pc + Vector3(0, 1.0, 0), 0.6, 0.1, 0.18, K.stone_mat, 14)
 	var spout: Node3D = K.cylm(pc + Vector3(0, 1.25, 0), 0.06, 0.12, 0.4, K.fall_mat, 8)
+	L582.fountain(K, foot, bowl, spout)
 	spout.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for i in 6: life.add_koi(pc + Vector3(0, Y + 0.26 - pc.y, 0), randf_range(0.9, 1.5))
 	for i in 5:
@@ -210,6 +213,7 @@ static func _conservatory(L: Node3D, K, life) -> void:
 		var lp := MeshInstance3D.new(); var cm := CylinderMesh.new(); cm.top_radius = 0.28; cm.bottom_radius = 0.28; cm.height = 0.02
 		lp.mesh = cm; lp.material_override = M.leaf(Color(0.3, 0.65, 0.3)); lp.position = pc + Vector3(cos(a) * 1.2, 0.32, sin(a) * 1.2)
 		K.root.add_child(lp)
+		L582.small_pad(lp, i)
 		if i % 2 == 0: K.flower(lp.position + Vector3(0, 0.06, 0), Color(1.0, 0.6, 0.85), 0.16)
 	# planting round the inside of the dome (leaving the east-west walk clear)
 	for k in 14:
@@ -413,9 +417,10 @@ static func _hive_grove(L: Node3D, K, life) -> void:
 	for p in LILY:
 		var pad: Node3D = K.cylm(p - Vector3(0, 0.2, 0), 1.55, 1.2, 0.4, M.leaf(Color(0.35, 0.68, 0.32)), 18)
 		K.cyl_collider(pad, 1.5, 0.4)
+		L582.pad(pad)
 		var bloom := MeshInstance3D.new(); bloom.position = p + Vector3(0.7, 0.05, 0.4); K.root.add_child(bloom)
 		K.flower(bloom.position, Color(1.0, 0.65, 0.85), 0.4)
-		K.cylm(p - Vector3(0, 1.4, 0), 0.06, 0.08, 2.4, M.leaf(Color(0.3, 0.55, 0.28)), 6)
+		L582.stalk(K.cylm(p - Vector3(0, 1.4, 0), 0.06, 0.08, 2.4, M.leaf(Color(0.3, 0.55, 0.28)), 6))
 		life.add_sprocket(p + Vector3(0, 1.0, 0))
 	life.add_sprocket(Vector3(-41, Y + 1.0, -49.0))
 	# meadow carpet with paths left clear between the hives
@@ -450,6 +455,7 @@ static func _hive_grove(L: Node3D, K, life) -> void:
 	L.crate_spots.append(Vector3(-35.0, GROVE_Y, -62.0))
 	var stump: Node3D = K.cylm(Vector3(-47.0, GROVE_Y + 0.6, -60.6), 0.55, 0.7, 1.2, K.bark_mat, 10)
 	K.cyl_collider(stump, 0.6, 1.2)
+	L582.stump(stump)
 	L.prop("gull_nest", Vector3(-47.0, GROVE_Y + 1.2, -60.6), 1.2, 0.8, false)
 	# a stream across the north edge pouring off as a waterfall
 	K.channel(Vector2(-43.5, -69.45), Vector2(-39.5, -69.45), GROVE_Y, 0.7, 0.3)
