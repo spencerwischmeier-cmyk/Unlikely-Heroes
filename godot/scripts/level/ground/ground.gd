@@ -440,6 +440,7 @@ func _consider(g: GeometryInstance3D) -> void:
 				g.material_override = _curb_rust
 			_: return
 		g.set_instance_shader_parameter("seed", fposmod(c.x * 0.37 + c.z * 0.11, 7.0))
+		preload("res://scripts/level/g656/g656.gd").kerb(g as MeshInstance3D, island_at(Vector3(c.x, top, c.z))[0])      # g656: kerb stones, lapped steel (PC)
 		counts["curb"] = counts.get("curb", 0) + 1
 		return
 	g.material_override = mats[style]

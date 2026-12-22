@@ -13,6 +13,7 @@ const B592 := preload("res://scripts/level/blossom592/blossom592.gd")
 static var root: Node3D
 static var _mats := {}
 const T541 := preload("res://scripts/level/tkit541/tkit541.gd")     # tkit541: smooth outlines on PC
+const G656 := preload("res://scripts/level/g656/g656.gd")     # g656: worn stone treads (PC)
 static var _meshes := {}
 static var _batches := {}
 
@@ -434,8 +435,10 @@ static func stairs(a: Vector3, b: Vector3, width: float, step_mat := "pave", sid
 		var top := a.y + d.y * (i + 0.5) / n
 		var h := top - (a.y - 0.4)
 		var c := a + fwd * run * u
-		add(box_mesh(), mat(step_mat), tf(Vector3(c.x, a.y - 0.4 + h / 2, c.z), Vector3(width, h, run / n + 0.02), Vector3(0, yaw, 0)))
+		var cut := G656.SLAB - 0.01 if G656.ON else 0.0      # g656 lays a worn tread on top
+		add(box_mesh(), mat(step_mat), tf(Vector3(c.x, a.y - 0.4 + (h - cut) / 2, c.z), Vector3(width, h - cut, run / n + 0.02), Vector3(0, yaw, 0)))
 		if h > 0.6: solid(Vector3(c.x, a.y - 0.4 + (h - 0.35) / 2, c.z), Vector3(width, h - 0.35, run / n + 0.02), Basis(Vector3.UP, yaw))
+		if G656.ON: G656.step(load("res://scripts/level/terrace/tkit.gd"), i, Vector3(c.x, top, c.z), width, run / n + 0.02, yaw, step_mat); continue
 		# brass nosing on each step
 		add(box_mesh(), mat("brass"), tf(Vector3(c.x, top + 0.01, c.z) - fwd * (run / n * 0.5 - 0.04), Vector3(width, 0.04, 0.08), Vector3(0, yaw, 0)), false)
 	ramp(a, b, width)
