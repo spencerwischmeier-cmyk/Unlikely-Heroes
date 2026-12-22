@@ -28,6 +28,7 @@ extends Node
 ## changes; the grid is only read (4 lookups), nothing is raycast, nothing is allocated per frame, no lights, no instance uniforms.
 
 const Device := preload("res://scripts/device.gd")
+const O620 := preload("res://scripts/level/o620/o620.gd")   # o620: nobody at rest
 const CL496 := preload("res://scripts/level/citlook496/citlook496.gd")   # citlook496: strides per person, standing
 
 static func a(f: String) -> bool: return OS.get_cmdline_user_args().has(f)
@@ -83,7 +84,10 @@ func _process(dt: float) -> void:
 		crowd = lv.get_node_or_null("Panic/Crowd") if lv != null else null
 		return
 	if crowd.get("ready_") != true or crowd.get("paused") == true: return
-	for p in crowd.people:
+	for p in O620.awake(crowd):
+		if O620.ON and not (p.near and p.active):      # o620: out of range is the usual answer, asked first
+			if p.has("c256") and p.ap != null and p.state != "gone" and not _released(p.c256): _release(p)
+			continue
 		if p.ap == null or p.state == "gone": continue
 		var n: Node3D = p.node
 		if not p.near or not p.active or not n.visible:
@@ -105,6 +109,10 @@ func _release(p: Dictionary) -> void:
 	if is_instance_valid(r.m): (r.m as Node3D).position.y = 0.0
 	r.off = 0.0; r.fresh = true
 	if r.mode != "": r.mode = ""
+
+## o620: _release has already done all it does
+func _released(r: Dictionary) -> bool:
+	return r.fresh and r.off == 0.0 and r.mode == "" and is_instance_valid(r.m) and (r.m as Node3D).position.y == 0.0
 
 func _step(p: Dictionary, n: Node3D, dt: float) -> void:
 	var r := _rec(p, n)
@@ -195,7 +203,7 @@ func _step(p: Dictionary, n: Node3D, dt: float) -> void:
 
 ## nobody else within 0.9 m (the crowd's 0.75 m separation grid, already filled this frame)
 func _alone(p: Dictionary) -> bool:
-	var g: Dictionary = crowd._grid
+	var g: Dictionary = crowd._grid      # (o620: holds everybody with somebody else within about 2 m)
 	var cx := floori(p.pos.x / 0.75); var cz := floori(p.pos.z / 0.75)
 	for gx in range(cx - 1, cx + 2):
 		for gz in range(cz - 1, cz + 2):
@@ -230,6 +238,10 @@ func _ground(p: Dictionary, n: Node3D, r: Dictionary, ap: AnimationPlayer, sp: S
 ## the floor height under pos from the four nearest walkable cells (NAN when the cell it is in is not walkable)
 func _floor_at(ly: Dictionary, pos: Vector3) -> float:
 	const CELL := 1.0
+	if O620.ON:
+		var q := _floor_fast(ly, pos)
+		if O620.CHECK: O620.CHECK = false; O620.ON = false; var old := _floor_at(ly, pos); O620.CHECK = true; O620.ON = true; O620.count("floor height", old == q or (old != old and q != q))
+		return q
 	var fx: float = (pos.x - ly.rect.position.x) / CELL - 0.5
 	var fz: float = (pos.z - ly.rect.position.y) / CELL - 0.5
 	var x0 := floori(fx); var z0 := floori(fz)
@@ -246,5 +258,31 @@ func _floor_at(ly: Dictionary, pos: Vector3) -> float:
 		if absf(h - h0) > 0.6: continue
 		var wt: float = (tx if (k & 1) else 1.0 - tx) * (tz if (k >> 1) else 1.0 - tz)
 		sum += h * wt; wsum += wt
+	if wsum < 0.001: return h0
+	return sum / wsum
+
+## o620: the same as _floor_at, on the arrays themselves
+func _floor_fast(ly: Dictionary, pos: Vector3) -> float:
+	var o: Vector2 = (ly.rect as Rect2).position
+	var w: int = ly.w; var h: int = ly.h
+	var ax: float = pos.x - o.x; var az: float = pos.z - o.y
+	var hx := floori(ax); var hz := floori(az)
+	if hx < 0 or hz < 0 or hx >= w or hz >= h: return NAN
+	var walk: PackedByteArray = ly.walk
+	var here := hz * w + hx
+	if walk[here] == 0: return NAN
+	var hgt: PackedFloat32Array = ly.hgt
+	var fx := ax - 0.5; var fz := az - 0.5
+	var x0 := floori(fx); var z0 := floori(fz)
+	var tx := fx - x0; var tz := fz - z0
+	var h0: float = hgt[here]
+	var sum := 0.0; var wsum := 0.0
+	for k in 4:
+		var cx: int = x0 + (k & 1); var cz: int = z0 + (k >> 1)
+		if cx < 0 or cz < 0 or cx >= w or cz >= h: continue
+		var i := cz * w + cx
+		if walk[i] == 0 or absf(hgt[i] - h0) > 0.6: continue
+		var wt: float = (tx if (k & 1) else 1.0 - tx) * (tz if (k >> 1) else 1.0 - tz)
+		sum += hgt[i] * wt; wsum += wt
 	if wsum < 0.001: return h0
 	return sum / wsum

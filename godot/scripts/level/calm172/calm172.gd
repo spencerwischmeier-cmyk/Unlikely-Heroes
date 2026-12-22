@@ -21,6 +21,7 @@ const S495 := preload("res://scripts/level/stuck495/stuck495.gd")   # stuck495
 const NEAR := 6.0            # m from the route
 const KEEP_STORY := 0.5      # at most this share of the luggage goes
 const WRECK_LINE := 3.5      # a toppled stall this close to the walking line goes
+const O620 := preload("res://scripts/level/o620/o620.gd")   # o620: positions side by side
 const F360 := preload("res://scripts/level/farlife360/farlife360.gd")
 const MIN_GAP := 1.15
 const HERO_GAP := 0.95
@@ -195,12 +196,18 @@ func _process(dt: float) -> void:
 		P501.count("crowd", same)
 	if n < 2: return
 	var step := 3.5 * dt
+	var at := PackedVector3Array()      # o620: their places as they stand now
+	for p in near: at.append(p.pos)
 	for i in n:
 		var a: Dictionary = near[i]
 		var hv := Vector2(a.pos.x - pp.x, a.pos.z - pp.z)    # Vesk is a body too: nobody stands inside him
 		if hv.length() < HERO_GAP and absf(a.pos.y - pp.y) < 2.0 and a.state != "queue":
 			_nudge(cr, a, (hv / maxf(hv.length(), 0.01) if hv.length() > 0.01 else Vector2(1, 0)) * minf(HERO_GAP - hv.length(), step * 2.0))
+			at[i] = a.pos
 		for j in range(i + 1, n):
+			if O620.ON and (absf(at[i].x - at[j].x) > MIN_GAP + 0.01 or absf(at[i].z - at[j].z) > MIN_GAP + 0.01):
+				if O620.CHECK: O620.count("too close", Vector2(a.pos.x - near[j].pos.x, a.pos.z - near[j].pos.z).length() >= MIN_GAP)
+				continue
 			var b: Dictionary = near[j]
 			if a.layer != b.layer: continue
 			var dv := Vector2(a.pos.x - b.pos.x, a.pos.z - b.pos.z)
@@ -215,6 +222,7 @@ func _process(dt: float) -> void:
 			else:
 				_nudge(cr, a, F360.give2(a, b, dir * move * 0.5))     # farlife360: a walker steps round a stander, not shoves it along
 				_nudge(cr, b, F360.give2(b, a, -dir * move * 0.5))
+			at[i] = a.pos; at[j] = b.pos
 
 ## move a person by v (xz) when the cell there is walkable; else try each side of it
 func _nudge(cr: Node, p: Dictionary, v: Vector2) -> void:

@@ -10,6 +10,7 @@ extends RefCounted
 ## - aiming on the move: the chest sways against the hips with the stride and the shoulders ease into strafe changes
 ## Hooks: player.gd (setup, pose after anim55.pose, body_fx after anim55.body_fx), vesk_anim.gd (stride rate).
 
+const O637 := preload("res://scripts/level/o637/o637.gd")
 static var off := OS.get_cmdline_user_args().has("--no-vesk130")
 
 var p: CharacterBody3D
@@ -41,6 +42,11 @@ func setup(player: CharacterBody3D) -> void:
 func _turn(b: String, axis: Vector3, ang: float) -> void:
 	var i: int = bones.get(b, -1)
 	if i < 0 or absf(ang) < 0.0005: return
+	if O637.ON:      # o637: (vector * basis = the inverse of a pure turn)
+		var ax2 := (axis * skel.get_bone_global_pose(i).basis).normalized()
+		if O637.CHECK: O637.note("turn", 0.0, rad_to_deg(ax2.angle_to((skel.get_bone_global_pose(i).basis.orthonormalized().inverse() * axis).normalized())) * absf(ang))
+		skel.set_bone_pose_rotation(i, skel.get_bone_pose_rotation(i) * Quaternion(ax2, ang))
+		return
 	var gb := skel.get_bone_global_pose(i).basis.orthonormalized()
 	var ax := (gb.inverse() * axis).normalized()
 	skel.set_bone_pose_rotation(i, skel.get_bone_pose_rotation(i) * Quaternion(ax, ang))

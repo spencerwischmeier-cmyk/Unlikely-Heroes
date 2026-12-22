@@ -16,6 +16,7 @@ extends RefCounted
 
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-move496")
 
+const O637 := preload("res://scripts/level/o637/o637.gd")   # o637: one query for the rays, the shot spot only when the gun arm moved
 const PALM := 0.10              # hand joint to the wall (m)
 const TOE := 0.07
 const GUN := 0.85               # hand to muzzle, and a little (m)
@@ -221,7 +222,11 @@ func _start(kind: String, dir: Vector3) -> void:
 	if kind == "ledge": p.m495.feet[1].kw = 1.0       # (his knee swings round to the step)
 
 func _ray(sp: PhysicsDirectSpaceState3D, a: Vector3, b: Vector3) -> Dictionary:
-	return sp.intersect_ray(PhysicsRayQueryParameters3D.create(a, b, 1, [p.get_rid()]))
+	if not O637.ON: return sp.intersect_ray(PhysicsRayQueryParameters3D.create(a, b, 1, [p.get_rid()]))
+	if _rq == null: _rq = PhysicsRayQueryParameters3D.create(a, b, 1, [p.get_rid()])
+	else: _rq.from = a; _rq.to = b
+	return sp.intersect_ray(_rq)
+var _rq: PhysicsRayQueryParameters3D = null
 
 ## in the air: the leading foot steps onto the lip, and toes stay out of walls (move495 eases them on and off)
 func _feet(dt: float) -> void:
@@ -249,6 +254,7 @@ func _feet(dt: float) -> void:
 func pose(dt: float) -> void:
 	if not ok: return
 	var free: bool = not p.riding and p.swing_hook == null and p.melee_t <= 0.0
+	if O637.ON: _pose_new(dt); return
 	var g := arms[1]
 	var was := [skel.get_bone_pose_rotation(g.up), skel.get_bone_pose_rotation(g.fore), skel.get_bone_pose_rotation(g.hand)]
 	if p.aim_hold > 0.0: raise = 0.0; g.off = Vector3.ZERO; g.goal = Vector3.ZERO; g.n = Vector3.ZERO; g.bend = 0.0; g.swing = 0.0
@@ -258,6 +264,25 @@ func pose(dt: float) -> void:
 		if i == 0 or p.aim_hold <= 0.0: _arm(i, dt, free, sp)
 		arms[i].el = skel.get_bone_global_pose(arms[i].fore).origin - skel.get_bone_global_pose(arms[i].up).origin
 	_shot_spot(was)
+
+## o637: the same, but the gun arm is compared bone by bone and only if a layer here wrote to it
+var _gun_set := false             # this tick turned a bone of the gun arm
+func _pose_new(dt: float) -> void:
+	var free: bool = not p.riding and p.swing_hook == null and p.melee_t <= 0.0
+	var g := arms[1]
+	var w0 := skel.get_bone_pose_rotation(g.up); var w1 := skel.get_bone_pose_rotation(g.fore); var w2 := skel.get_bone_pose_rotation(g.hand)
+	_gun_set = false
+	if p.aim_hold > 0.0: raise = 0.0; g.off = Vector3.ZERO; g.goal = Vector3.ZERO; g.n = Vector3.ZERO; g.bend = 0.0; g.swing = 0.0
+	else: _blaster(dt, free)
+	var sp := p.get_world_3d().direct_space_state
+	for i in 2:
+		var a := arms[i]
+		if i == 0 or p.aim_hold <= 0.0: _arm(i, dt, free, sp)
+		a.el = skel.get_bone_global_pose(a.fore).origin - skel.get_bone_global_pose(a.up).origin
+	if O637.CHECK and not _gun_set:      # nobody wrote to it: it must be as it was
+		O637.note("gun arm", 0.0, rad_to_deg(w0.angle_to(skel.get_bone_pose_rotation(g.up)) + w1.angle_to(skel.get_bone_pose_rotation(g.fore)) + w2.angle_to(skel.get_bone_pose_rotation(g.hand))))
+	if _gun_set or p.body.transform != body0: _shot_spot([w0, w1, w2])
+	else: gun_moved = false; body_moved = false
 
 ## start of the tick: the layers that aim the gun read the body as it stands, so they get it without this piece's lean
 func plain() -> void:
@@ -303,6 +328,7 @@ func _arm(i: int, dt: float, free: bool, sp: PhysicsDirectSpaceState3D) -> void:
 	a.grip = lerpf(a.grip, 1.0 if on else 0.0, 1.0 - exp(-20.0 * dt))
 	a.n = a.n.lerp(n, 1.0 - exp(-14.0 * dt))
 	if a.off.length() < 0.004 and a.grip < 0.02 and a.n.length() < 0.02 and absf(a.bend) < 0.02 and a.swing < 0.5: return
+	if i == 1: _gun_set = true
 	_solve(a, xf, hd + a.off, a.n, dt)
 	if a.grip > 0.02:      # fingers over the edge, palm down
 		var rot := xf.basis.orthonormalized().get_rotation_quaternion()
@@ -328,6 +354,7 @@ func _blaster(dt: float, free: bool) -> void:
 				want = acos(clampf(((h.position as Vector3).distance_to(from) - (el - from).dot(f)) / ln, 0.15, 1.0))
 	raise = lerpf(raise, want, 1.0 - exp(-14.0 * dt))
 	if raise < 0.01: return
+	_gun_set = true
 	var turn := Quaternion(Vector3.LEFT, raise)              # skeleton space: he faces +Z
 	var g := skel.get_bone_global_pose(a.fore).basis.get_rotation_quaternion()
 	p.m495._set_q(a.fore, turn * g)
