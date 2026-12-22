@@ -7,7 +7,6 @@ extends RefCounted
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-works557") and preload("res://scripts/device.gd").tier() == "pc"
 const J535 := preload("res://scripts/level/jib535/jib535.gd")
 const K511 := preload("res://scripts/level/kit511/kit511.gd")
-const D505 := preload("res://scripts/level/debris505/debris505.gd")
 const T550 := preload("res://scripts/level/truss550/truss550.gd")
 const J556 := preload("res://scripts/level/junk556/junk556.gd")
 
@@ -53,7 +52,7 @@ static func _leg(st: SurfaceTool) -> void:      # 0.25 x 0.8 x 0.25
 	J535._box(st, Vector3(0.05, 0.76, 0.2), Vector3.ZERO, 0.012)
 	for x: float in [-0.09, 0.09]: J535._box(st, Vector3(0.035, 0.76, 0.22), Vector3(x, 0, 0), 0.01)
 	J535._box(st, Vector3(0.36, 0.04, 0.36), Vector3(0, -0.38, 0), 0.012); J535._box(st, Vector3(0.3, 0.04, 0.26), Vector3(0, 0.38, 0), 0.01)
-	for x: float in [-0.14, 0.14]: for z: float in [-0.14, 0.14]: D505._add_bolt(st, Vector3(x, -0.36, z), 0.02, 0.02, Vector3.UP)
+	for x: float in [-0.14, 0.14]: for z: float in [-0.14, 0.14]: J535._bolt(st, Vector3(x, -0.36, z), 0.02, 0.02, Vector3.UP)
 
 ## A crusher post, 1 x 6 x 0.8; `inner` is the side (on Z) the ram slides on.
 static func _post(st: SurfaceTool, inner: float) -> void:
@@ -61,7 +60,7 @@ static func _post(st: SurfaceTool, inner: float) -> void:
 	for x: float in [-0.44, 0.44]: J535._box(st, Vector3(0.12, 6.0, 0.8), Vector3(x, 0, 0), 0.03)
 	J535._box(st, Vector3(0.24, 5.0, 0.1), Vector3(0, 0.2, inner * 0.35), 0.02); J535._box(st, Vector3(1.14, 0.3, 0.94), Vector3(0, -2.85, 0), 0.04)
 	for i in 5: J535._box(st, Vector3(0.84, 0.08, 0.76), Vector3(0, -1.9 + i * 1.05, 0), 0.02)
-	for x: float in [-0.5, 0.5]: for i in 9: for z: float in [-0.28, 0.28]: D505._add_bolt(st, Vector3(x, -2.3 + i * 0.55, z), 0.035, 0.03, Vector3(signf(x), 0, 0))
+	for x: float in [-0.5, 0.5]: for i in 9: for z: float in [-0.28, 0.28]: J535._bolt(st, Vector3(x, -2.3 + i * 0.55, z), 0.035, 0.03, Vector3(signf(x), 0, 0))
 
 static func _head(st: SurfaceTool) -> void:      # 1.6 x 0.8 x 4.4
 	J535._box(st, Vector3(1.3, 0.7, 4.2), Vector3.ZERO, 0.05)
@@ -77,7 +76,7 @@ static func _ram(st: SurfaceTool) -> void:
 		for i in 4: J535._box(st, Vector3(0.1, 1.25, 0.1), Vector3(s * 0.93, 0, -0.9 + i * 0.6), 0.025)
 		for i in 3: J535._box(st, Vector3(0.1, 1.25, 0.1), Vector3(-0.6 + i * 0.6, 0, s * 1.23), 0.025)
 		J535._put(st, K511.tube(0.15, 0.15, 2.0), Vector3(0, 1.7, s * 0.75)); J535._put(st, K511.tube(0.24, 0.28, 0.2), Vector3(0, 0.88, s * 0.75))
-		for i in 6: D505._add_bolt(st, Vector3(s * 1.0, 0.7, -1.1 + i * 0.44), 0.035, 0.03, Vector3(s, 0, 0))
+		for i in 6: J535._bolt(st, Vector3(s * 1.0, 0.7, -1.1 + i * 0.44), 0.035, 0.03, Vector3(s, 0, 0))
 
 static func _teeth(st: SurfaceTool) -> void:
 	J535._box(st, Vector3(2.1, 0.1, 2.7), Vector3.ZERO, 0.02)
@@ -89,7 +88,7 @@ static func _gate(st: SurfaceTool) -> void:      # 0.5 x 1.2 x 0.5
 		J535._box(st, Vector3(0.34, 0.74, 0.02), Vector3(0, -0.1, s * 0.225), 0.008); J535._box(st, Vector3(0.03, 0.12, 0.03), Vector3(0.12, -0.05, s * 0.24), 0.008)
 		for i in 3: J535._box(st, Vector3(0.22, 0.015, 0.02), Vector3(0, -0.36 + i * 0.045, s * 0.236), 0.004)
 		st.append_from(K511.tube(0.13, 0.13, 0.08), 0, Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(0, 0.5, s * 0.26)))
-		for x: float in [-0.25, 0.25]: D505._add_bolt(st, Vector3(x, -0.55, s * 0.25), 0.028, 0.025, Vector3.UP)
+		for x: float in [-0.25, 0.25]: J535._bolt(st, Vector3(x, -0.55, s * 0.25), 0.028, 0.025, Vector3.UP)
 
 ## The barrier arm, 6.4 long round its middle, thinner to the tip; the counterweight hangs behind the post.
 static func _arm(st: SurfaceTool) -> void:
@@ -109,10 +108,10 @@ static func _leaf(st: SurfaceTool) -> void:
 
 static func _plate(st: SurfaceTool) -> void:
 	for i in 4: J535._box(st, Vector3(0.05, 1.86, 6.6), Vector3(0, -2.85 + i * 1.9, 0), 0.015)
-	for i in 4: for z: float in [-3.15, -1.05, 1.05, 3.15]: for s: float in [-0.82, 0.82]: D505._add_bolt(st, Vector3(-0.025, -2.85 + i * 1.9 + s, z), 0.04, 0.02, Vector3.LEFT)
+	for i in 4: for z: float in [-3.15, -1.05, 1.05, 3.15]: for s: float in [-0.82, 0.82]: J535._bolt(st, Vector3(-0.025, -2.85 + i * 1.9 + s, z), 0.04, 0.02, Vector3.LEFT)
 
 static func _moor(st: SurfaceTool) -> void:      # 0.6 x 0.8 x 0.6
 	J535._box(st, Vector3(0.6, 0.08, 0.6), Vector3(0, -0.36, 0), 0.02)
 	J535._put(st, K511._lathe([Vector2(0, 0.4), Vector2(0.16, 0.39), Vector2(0.24, 0.35), Vector2(0.26, 0.29), Vector2(0.23, 0.24), Vector2(0.17, 0.2), Vector2(0.15, 0.1), Vector2(0.15, -0.16), Vector2(0.19, -0.27), Vector2(0.24, -0.32), Vector2(0, -0.33)]))
 	st.append_from(K511.tube(0.055, 0.055, 0.6), 0, Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(0, 0.05, 0)))
-	for x: float in [-0.23, 0.23]: for z: float in [-0.23, 0.23]: D505._add_bolt(st, Vector3(x, -0.32, z), 0.03, 0.025, Vector3.UP)
+	for x: float in [-0.23, 0.23]: for z: float in [-0.23, 0.23]: J535._bolt(st, Vector3(x, -0.32, z), 0.03, 0.025, Vector3.UP)

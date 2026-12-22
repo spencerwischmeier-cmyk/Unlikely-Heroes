@@ -8,7 +8,6 @@ extends RefCounted
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-stall549") and preload("res://scripts/device.gd").tier() == "pc"
 const J535 := preload("res://scripts/level/jib535/jib535.gd")
 const K511 := preload("res://scripts/level/kit511/kit511.gd")
-const D505 := preload("res://scripts/level/debris505/debris505.gd")
 const C533 := preload("res://scripts/level/cele533/cele533.gd")
 ## what plaza.gd built, by box size
 const BOXES := {
@@ -95,7 +94,7 @@ static func _shape(key: String) -> Mesh:
 		"bracket":      # an I-beam: two flanges, a web, stiffeners and rivets
 			for s: float in [-1.0, 1.0]:
 				J535._box(st, Vector3(2.4, 0.05, 0.5), Vector3(0, s * 0.125, 0), 0.012)
-				for i in 9: D505._add_bolt(st, Vector3((i - 4) * 0.27, s * 0.15, 0.17), 0.024, 0.016, Vector3(0, s, 0)); D505._add_bolt(st, Vector3((i - 4) * 0.27, s * 0.15, -0.17), 0.024, 0.016, Vector3(0, s, 0))
+				for i in 9: J535._bolt(st, Vector3((i - 4) * 0.27, s * 0.15, 0.17), 0.024, 0.016, Vector3(0, s, 0)); J535._bolt(st, Vector3((i - 4) * 0.27, s * 0.15, -0.17), 0.024, 0.016, Vector3(0, s, 0))
 			J535._box(st, Vector3(2.38, 0.24, 0.08), Vector3.ZERO, 0.01)
 			for i in 5: J535._box(st, Vector3(0.04, 0.22, 0.42), Vector3((i - 2) * 0.55, 0, 0), 0.01)
 		_:      # a stall post, "post_" + side + front/back; the front left one brings the roof's frame along

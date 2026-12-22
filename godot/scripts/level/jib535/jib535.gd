@@ -175,6 +175,10 @@ static func _box(st: SurfaceTool, sz: Vector3, at: Vector3, bev := 0.02) -> void
 	var one := _tool(); D505._add_box(one, sz, Transform3D.IDENTITY, bev); one.index()
 	st.append_from(one.commit(), 0, Transform3D(Basis.IDENTITY, at))
 
+## A bolt head for a tool that holds joined parts: corners added loose there would belong to no triangle and never show.
+static func _bolt(st: SurfaceTool, at: Vector3, r: float, hi: float, toward := Vector3.BACK) -> void:
+	var one := _tool(); D505._add_bolt(one, at, r, hi, toward); one.index(); st.append_from(one.commit(), 0, Transform3D.IDENTITY)
+
 static func _wheel(st: SurfaceTool, at: Vector3, r: float, w: float) -> void:
 	st.append_from(K511.tube(r, r, w), 0, Transform3D(Basis(Vector3.BACK, PI / 2), at))
 

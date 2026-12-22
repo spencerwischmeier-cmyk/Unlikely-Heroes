@@ -10,7 +10,6 @@ extends RefCounted
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-kit565") and preload("res://scripts/device.gd").tier() == "pc"
 const J535 := preload("res://scripts/level/jib535/jib535.gd")
 const K511 := preload("res://scripts/level/kit511/kit511.gd")
-const D505 := preload("res://scripts/level/debris505/debris505.gd")
 
 static var _kept := {}
 
@@ -157,7 +156,7 @@ static func _cbox() -> Array:
 	var body := _part(func(st: SurfaceTool):
 		J535._box(st, Vector3(0.45, 0.6, 0.15), Vector3(0, 0, -0.015), 0.012)
 		J535._box(st, Vector3(0.4, 0.54, 0.02), Vector3(0, -0.005, 0.066), 0.008)
-		for x: float in [-0.18, 0.18]: for y: float in [-0.25, 0.24]: D505._add_bolt(st, Vector3(x, y, 0.076), 0.012, 0.01)
+		for x: float in [-0.18, 0.18]: for y: float in [-0.25, 0.24]: J535._bolt(st, Vector3(x, y, 0.076), 0.012, 0.01)
 		J535._rod(st, Vector3(-0.1, -0.3, 0), Vector3(-0.1, -0.36, 0), 0.03); J535._rod(st, Vector3(0.1, -0.3, 0), Vector3(0.1, -0.36, 0), 0.03))
 	var dark := _part(func(st: SurfaceTool):
 		for y: float in [-0.18, 0.18]: J535._box(st, Vector3(0.02, 0.07, 0.03), Vector3(-0.21, y, 0.065), 0.004)

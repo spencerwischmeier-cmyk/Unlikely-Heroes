@@ -6,7 +6,6 @@ extends RefCounted
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-junk556") and preload("res://scripts/device.gd").tier() == "pc"
 const J535 := preload("res://scripts/level/jib535/jib535.gd")
 const K511 := preload("res://scripts/level/kit511/kit511.gd")
-const D505 := preload("res://scripts/level/debris505/debris505.gd")
 const T550 := preload("res://scripts/level/truss550/truss550.gd")
 
 static func _keep(key: String, make: Callable) -> Mesh: return T550._keep("556" + key, make)
@@ -128,13 +127,13 @@ static func _sc_shirt(st: SurfaceTool) -> void:
 				for t: int in [0, 1, 2, 0, 2, 3]: one.set_uv(Vector2(q[t].x, q[t].y)); one.set_smooth_group(1); one.add_vertex(q[t] - Vector3(sin(am), 0, cos(am)) * 0.01)
 	one.index(); one.generate_normals(); st.append_from(one.commit(), 0, Transform3D.IDENTITY)
 	J535._box(st, Vector3(0.3, 0.24, 0.02), Vector3(0, 0.12, -0.19), 0.008); J535._box(st, Vector3(0.16, 0.12, 0.02), Vector3(0, 0.1, -0.205), 0.006)
-	for s: float in [-0.12, 0.12]: J535._rod(st, Vector3(s, 0.22, -0.19), Vector3(s * 1.15, 0.41, -0.08), 0.018); D505._add_bolt(st, Vector3(s, 0.21, -0.2), 0.022, 0.014, Vector3.FORWARD)
+	for s: float in [-0.12, 0.12]: J535._rod(st, Vector3(s, 0.22, -0.19), Vector3(s * 1.15, 0.41, -0.08), 0.018); J535._bolt(st, Vector3(s, 0.21, -0.2), 0.022, 0.014, Vector3.FORWARD)
 
 static func _sc_head(st: SurfaceTool) -> void:
 	J535._box(st, Vector3(0.45, 0.36, 0.43), Vector3(0, -0.01, 0), 0.06); J535._box(st, Vector3(0.41, 0.03, 0.39), Vector3(0, 0.185, 0), 0.012); J535._box(st, Vector3(0.47, 0.025, 0.45), Vector3(0, -0.12, 0), 0.01)
 	st.append_from(K511._lathe([Vector2(0.085, 0.0), Vector2(0.09, 0.02), Vector2(0.115, 0.02), Vector2(0.125, 0.0), Vector2(0.125, -0.03), Vector2(0.085, -0.03)]), 0, Transform3D(Basis(Vector3.RIGHT, -PI / 2), Vector3(0, 0, -0.225)))
 	for x: float in [-0.225, 0.225]: J535._wheel(st, Vector3(x, 0, 0), 0.07, 0.06)
-	for x: float in [-0.17, 0.17]: for y: float in [-0.07, 0.12]: D505._add_bolt(st, Vector3(x, y, -0.215), 0.016, 0.012, Vector3.FORWARD)
+	for x: float in [-0.17, 0.17]: for y: float in [-0.07, 0.12]: J535._bolt(st, Vector3(x, y, -0.215), 0.016, 0.012, Vector3.FORWARD)
 
 static func _sc_eye(st: SurfaceTool) -> void: st.append_from(K511._lathe([Vector2(0, 0.012), Vector2(0.05, 0.008), Vector2(0.088, -0.004), Vector2(0, -0.01)]), 0, Transform3D(Basis(Vector3.RIGHT, -PI / 2), Vector3.ZERO))
 
@@ -170,7 +169,7 @@ static func _cap(r: float, h: float) -> Mesh:
 
 static func _st_ring(st: SurfaceTool) -> void:
 	st.append_from(K511._lathe([Vector2(0.29, 0.0), Vector2(0.3, 0.06), Vector2(0.35, 0.07), Vector2(0.38, 0.04), Vector2(0.38, -0.08), Vector2(0.29, -0.08)]), 0, Transform3D(Basis(Vector3.RIGHT, -PI / 2), Vector3.ZERO))
-	for i in 8: D505._add_bolt(st, Vector3(cos(i * TAU / 8) * 0.34, sin(i * TAU / 8) * 0.34, -0.06), 0.018, 0.018, Vector3.FORWARD)
+	for i in 8: J535._bolt(st, Vector3(cos(i * TAU / 8) * 0.34, sin(i * TAU / 8) * 0.34, -0.06), 0.018, 0.018, Vector3.FORWARD)
 
 static func _st_arm(st: SurfaceTool) -> void: J535._rod(st, Vector3(-0.25, 0, 0), Vector3(0.25, 0, 0), 0.04); J535._put(st, K511.tube(0.06, 0.075, 0.1), Vector3(0.25, 0.02, 0)); J535._put(st, K511.tube(0.06, 0.075, 0.1), Vector3(-0.25, 0.02, 0))
 
@@ -200,7 +199,7 @@ static func _blade(st: SurfaceTool) -> void:
 			for t: int in ([0, 2, 1, 0, 3, 2] if side > 0.0 else [0, 1, 2, 0, 2, 3]): one.set_normal(nn); one.set_uv(Vector2(q[t].x, q[t].y)); one.add_vertex(q[t] + nn * 0.012)
 	one.index(); st.append_from(one.commit(), 0, Transform3D.IDENTITY)
 	J535._rod(st, Vector3(0, -0.95, 0.0), Vector3(0, 0.35, 0.0), 0.028)
-	for y: float in [-0.45, -0.1, 0.25]: D505._add_bolt(st, Vector3(0, y, -0.03), 0.026, 0.016, Vector3.FORWARD)
+	for y: float in [-0.45, -0.1, 0.25]: J535._bolt(st, Vector3(0, y, -0.03), 0.026, 0.016, Vector3.FORWARD)
 
 static func _mill_hub(st: SurfaceTool) -> void:
 	J535._put(st, K511._lathe([Vector2(0, 0.2), Vector2(0.07, 0.19), Vector2(0.12, 0.14), Vector2(0.14, 0.07), Vector2(0.2, 0.06), Vector2(0.2, -0.06), Vector2(0.12, -0.08), Vector2(0.12, -0.15), Vector2(0, -0.15)]))
@@ -241,7 +240,7 @@ static func _en_stand(st: SurfaceTool) -> void:      # 1.4 x 0.9 x 1.0, still fi
 	for x: float in [-0.42, 0.42]: J535._box(st, Vector3(0.1, 0.16, 0.7), Vector3(x, 0.48, 0), 0.03)      # cradle
 static func _en_drum(st: SurfaceTool) -> void:
 	J535._put(st, K511._lathe([Vector2(0, 0.45), Vector2(0.3, 0.45), Vector2(0.42, 0.42), Vector2(0.5, 0.36), Vector2(0.5, 0.3), Vector2(0.53, 0.3), Vector2(0.53, 0.26), Vector2(0.51, 0.25), Vector2(0.54, -0.28), Vector2(0.58, -0.29), Vector2(0.58, -0.36), Vector2(0.53, -0.38), Vector2(0.47, -0.45), Vector2(0.36, -0.45), Vector2(0.32, -0.36), Vector2(0, -0.34)]))
-	for i in 12: D505._add_bolt(st, Vector3(sin(i * TAU / 12) * 0.555, -0.28, cos(i * TAU / 12) * 0.555), 0.02, 0.02, Vector3.UP)
+	for i in 12: J535._bolt(st, Vector3(sin(i * TAU / 12) * 0.555, -0.28, cos(i * TAU / 12) * 0.555), 0.02, 0.02, Vector3.UP)
 	for a: float in [0.6, 1.5, 2.6, 3.7]: J535._rod(st, Vector3(sin(a) * 0.55, -0.3, cos(a) * 0.55), Vector3(sin(a) * 0.55, 0.26, cos(a) * 0.55), 0.028)
 static func _en_fin(st: SurfaceTool) -> void: J535._put(st, K511._lathe([Vector2(0, 0.012), Vector2(0.55, 0.012), Vector2(0.59, 0.012), Vector2(0.6, 0.0), Vector2(0.59, -0.012), Vector2(0.55, -0.012), Vector2(0, -0.012)]))
 static func _en_nose(st: SurfaceTool) -> void:
@@ -269,10 +268,10 @@ static func _fine(line: Array[Vector2]) -> Mesh:      # like _lathe, with 64 sid
 static func _tk_drum(st: SurfaceTool) -> void: st.append_from(_fine([Vector2(2.02, 1.8), Vector2(2.1, 1.74), Vector2(2.1, -1.8), Vector2(0, -1.8)]), 0, Transform3D.IDENTITY)
 static func _tk_hoop(st: SurfaceTool) -> void:
 	st.append_from(_fine([Vector2(2.09, 0.07), Vector2(2.15, 0.07), Vector2(2.165, 0.05), Vector2(2.165, -0.05), Vector2(2.15, -0.07), Vector2(2.09, -0.07)]), 0, Transform3D.IDENTITY)
-	for i in 24: var d := Vector3(sin(i * TAU / 24), 0, cos(i * TAU / 24)); D505._add_bolt(st, d * 2.16, 0.026, 0.022, d)
+	for i in 24: var d := Vector3(sin(i * TAU / 24), 0, cos(i * TAU / 24)); J535._bolt(st, d * 2.16, 0.026, 0.022, d)
 static func _tk_lid(st: SurfaceTool) -> void:
 	st.append_from(_fine([Vector2(0, 0.04), Vector2(1.98, 0.04), Vector2(2.02, 0.03), Vector2(2.1, 0.0), Vector2(2.12, -0.03), Vector2(2.1, -0.04)]), 0, Transform3D.IDENTITY)
-	for i in 16: var d := Vector3(sin(i * TAU / 16), 0, cos(i * TAU / 16)); D505._add_bolt(st, d * 1.9 + Vector3(0, 0.038, 0), 0.024, 0.008, Vector3.UP)
+	for i in 16: var d := Vector3(sin(i * TAU / 16), 0, cos(i * TAU / 16)); J535._bolt(st, d * 1.9 + Vector3(0, 0.038, 0), 0.024, 0.008, Vector3.UP)
 static func _tk_rung(st: SurfaceTool) -> void: J535._rod(st, Vector3(0, 0, -0.35), Vector3(0, 0, 0.35), 0.022)
 static func _tk_rail(st: SurfaceTool) -> void:
 	J535._put(st, K511.tube(0.028, 0.028, 3.4)); for y: float in [-1.2, 0.0, 1.25]: J535._rod(st, Vector3(0, y, 0), Vector3(0.12, y, 0), 0.018)

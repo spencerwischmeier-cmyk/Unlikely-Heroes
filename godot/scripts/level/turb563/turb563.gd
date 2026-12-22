@@ -11,7 +11,6 @@ static var FIX: bool = not OS.get_cmdline_user_args().has("--no-turb563")
 static var ON: bool = FIX and preload("res://scripts/device.gd").tier() == "pc"
 const J535 := preload("res://scripts/level/jib535/jib535.gd")
 const K511 := preload("res://scripts/level/kit511/kit511.gd")
-const D505 := preload("res://scripts/level/debris505/debris505.gd")
 
 static var _kept := {}
 
@@ -76,7 +75,7 @@ static func collar(mi: MeshInstance3D) -> void:
 static func _collar(st: SurfaceTool) -> void:
 	J535._put(st, K511._lathe([Vector2(0, 0.35), Vector2(0.86, 0.35), Vector2(0.9, 0.33), Vector2(0.92, 0.29), Vector2(0.94, -0.18), Vector2(0.98, -0.2), Vector2(1.1, -0.2), Vector2(1.13, -0.22), Vector2(1.14, -0.25), Vector2(1.14, -0.35), Vector2(0.7, -0.35)]))
 	for i in 12:
-		var a := TAU * (i + 0.5) / 12; D505._add_bolt(st, Vector3(cos(a) * 1.05, -0.2, sin(a) * 1.05), 0.04, 0.035, Vector3.UP)
+		var a := TAU * (i + 0.5) / 12; J535._bolt(st, Vector3(cos(a) * 1.05, -0.2, sin(a) * 1.05), 0.04, 0.035, Vector3.UP)
 
 # ---------------------------------------------------------------- look47's kit
 ## The unit shapes the batches are made of: rounder rods and balls.

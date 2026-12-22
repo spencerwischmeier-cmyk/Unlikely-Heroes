@@ -69,7 +69,7 @@ static func _crate(st: SurfaceTool) -> void:
 	for i in 3: J535._box(st, Vector3(0.6, 0.008, 0.2), Vector3(0, -0.18 + i * 0.18, 0), 0.003)
 	for s: float in [-1.0, 1.0]:
 		var one := J535._tool(); J535._box(one, Vector3(0.07, 0.86, 0.02), Vector3.ZERO, 0.005); st.append_from(one.commit(), 0, Transform3D(Basis(Vector3.BACK, 0.75), Vector3(0, 0, s * 0.103)))
-	for x: float in [-0.335, 0.335]: for y: float in [-0.36, 0.36]: D505._add_bolt(st, Vector3(x, y, 0.12), 0.014, 0.01, Vector3.BACK)
+	for x: float in [-0.335, 0.335]: for y: float in [-0.36, 0.36]: J535._bolt(st, Vector3(x, y, 0.12), 0.014, 0.01, Vector3.BACK)
 
 ## A gantry leg's band, bolted on all four sides.
 static func _foot(st: SurfaceTool) -> void:
@@ -77,6 +77,7 @@ static func _foot(st: SurfaceTool) -> void:
 	for i in 4:
 		var one := J535._tool()
 		for x: float in [-0.27, 0.27]: for y: float in [-0.29, 0.29]: D505._add_bolt(one, Vector3(x, y, 0.37), 0.035, 0.025, Vector3.BACK)
+		one.index()
 		st.append_from(one.commit(), 0, Transform3D(Basis(Vector3.UP, i * PI / 2), Vector3.ZERO))
 
 ## The lamp housing on a gantry post, 0.45 x 0.4 x 0.5; its light plate sits on +X or -X, so both ends carry a hood.
@@ -88,7 +89,7 @@ static func _lamp(st: SurfaceTool) -> void:
 
 static func _lamp_foot(st: SurfaceTool) -> void:
 	J535._box(st, Vector3(0.5, 0.06, 0.5), Vector3(0, -0.03, 0), 0.02); J535._put(st, K511.tube(0.07, 0.11, 0.12), Vector3(0, 0.03, 0))
-	for x: float in [-0.19, 0.19]: for z: float in [-0.19, 0.19]: D505._add_bolt(st, Vector3(x, 0.0, z), 0.025, 0.02, Vector3.UP)
+	for x: float in [-0.19, 0.19]: for z: float in [-0.19, 0.19]: J535._bolt(st, Vector3(x, 0.0, z), 0.025, 0.02, Vector3.UP)
 
 ## The roof lamp's head, its light plate 0.17 in front (+Z).
 static func _lamp_head(st: SurfaceTool) -> void:
