@@ -45,7 +45,7 @@ static func find(p: CharacterBody3D, level) -> Node3D:
 		if not is_instance_valid(h): continue
 		var d: Vector3 = (h as Node3D).global_position - here
 		var dist := d.length()
-		if dist > RANGE or dist < MIN_D or d.y < MIN_UP: continue
+		if dist > RANGE or dist < MIN_D or d.y < MIN_UP or preload("res://scripts/level/s661/s661.gd").too_low(d.y): continue   # s661
 		var flat := Vector3(d.x, 0, d.z)
 		var facing := -1.0
 		if flat.length() < 0.5: facing = 1.0
