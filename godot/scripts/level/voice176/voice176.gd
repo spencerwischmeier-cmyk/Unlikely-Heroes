@@ -199,6 +199,7 @@ static func world_ok(kind: String, dur: float) -> bool:
 		if shout: cd = 0.0     # fix186: a plaza fight has its own, shorter shout clock (below)
 		if t - float(_world_t.get(kind, -999.0)) < cd: ok = false; why = "cooldown"
 		elif Game.input_locked: ok = false; why = "cutscene"
+		elif kind == "citizen" and not load("res://scripts/level/voice498/voice498.gd").citizen_ok(): ok = false; why = "other"   # voice498
 		elif t < _until + 1.2: ok = false; why = "cast"
 		elif Snd.voice_player != null and Snd.voice_player.playing: ok = false; why = "cast"
 		elif kind == "citizen" and plaza and fight_on():

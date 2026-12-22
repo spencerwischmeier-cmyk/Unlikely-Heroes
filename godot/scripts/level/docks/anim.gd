@@ -98,7 +98,7 @@ func _physics_process(dt: float) -> void:
 				pl.on = true; pl.mat.emission = Color(0.3, 0.95, 1.0)
 			pl.mat.emission_energy_multiplier = (3.0 + 2.0 * sin(t * 4.0 + pl.turbine)) if pl.on else 0.6
 	for tg in triggers:
-		if not tg.done and (tg.box as AABB).has_point(lp):
+		if not tg.done and (tg.box as AABB).has_point(lp) and not preload("res://scripts/level/voice498/voice498.gd").hush():   # voice498: a City Run is on: next time
 			tg.done = true; tg.fn.call()
 	for d in doors:
 		if d.trigger != null and not d.open and (d.trigger as AABB).has_point(lp): open_door(d)

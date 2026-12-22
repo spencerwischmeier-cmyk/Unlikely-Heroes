@@ -133,7 +133,7 @@ func _process(dt: float) -> void:
 		for i in range(triggers.size() - 1, -1, -1):
 			var tr: Dictionary = triggers[i]
 			var pp := to_local(p.global_position)
-			if (tr.rect as Rect2).has_point(Vector2(pp.x, pp.z)) and absf(pp.y - tr.y) < 1.5:
+			if (tr.rect as Rect2).has_point(Vector2(pp.x, pp.z)) and absf(pp.y - tr.y) < 1.5 and not preload("res://scripts/level/voice498/voice498.gd").hush():   # voice498: a City Run is on: next time
 				triggers.remove_at(i)
 				if Game.input_locked: continue
 				for id in tr.ids: Snd.voice(id)

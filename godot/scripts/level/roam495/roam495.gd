@@ -384,7 +384,7 @@ func _pa(dt: float) -> void:
 		var pp: Vector3 = Game.player.global_position
 		if bd > 40.0: at = pp + ((pn.pa_spots[0] as Vector3) - pp).normalized() * Vector3(25, 0, 25) + Vector3(0, 10, 0)
 		V176._world_t.erase("pa")
-	if at == Vector3.INF or _busy_job(): return
+	if at == Vector3.INF or _busy_job() or not preload("res://scripts/level/voice498/voice498.gd").pa_ok(): return   # voice498: not over a citizen, not in a fight
 	_pa_line = _line_due()
 	var path := "res://audio/voice/free_pa_%d.ogg" % _pa_line
 	if not ResourceLoader.exists(path) or not V176.world_ok("pa", _pa_secs(path)): return
