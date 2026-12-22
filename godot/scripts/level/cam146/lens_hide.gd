@@ -6,7 +6,10 @@ const G659 := preload("res://scripts/level/g659/g659.gd")   # g659: a door's rib
 static func hide(m: VisualInstance3D) -> void:
 	var lip := Y501.lip_of(m)
 	if lip: hide(lip)
-	for p in G659.take(m): hide(p)
+	for p in G659.take(m): _off(p)
+	_off(m)
+
+static func _off(m: VisualInstance3D) -> void:
 	var n := int(m.get_meta(&"c146_n", 0))
 	if n == 0:
 		m.set_meta(&"c146_lay", m.layers)
@@ -16,7 +19,10 @@ static func hide(m: VisualInstance3D) -> void:
 static func show(m: VisualInstance3D) -> void:
 	var lip := Y501.lip_of(m)
 	if lip: show(lip)
-	for p in G659.give(m): show(p)
+	for p in G659.give(m): _back(p)
+	_back(m)
+
+static func _back(m: VisualInstance3D) -> void:
 	var n := int(m.get_meta(&"c146_n", 0)) - 1
 	if n > 0:
 		m.set_meta(&"c146_n", n)
