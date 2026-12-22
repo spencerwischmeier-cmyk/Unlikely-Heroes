@@ -301,7 +301,7 @@ static func windsock(parent: Node3D, fx: Node3D, base: Vector3, h: float, dir: V
 	# the sock hangs from its ring: four striped hoops tapering away along +z
 	for k in 4:
 		var cm := CylinderMesh.new(); cm.top_radius = 0.26 - k * 0.045; cm.bottom_radius = 0.26 - (k + 1) * 0.045; cm.height = 0.42; cm.radial_segments = 10; cm.rings = 1
-		var mi := MeshInstance3D.new(); mi.mesh = cm
+		var mi := MeshInstance3D.new(); mi.mesh = preload("res://scripts/level/clank537/clank537.gd").sock(k, cm)   # clank537
 		mi.material_override = M.cloth(Color(0.95, 0.4, 0.15) if k % 2 == 0 else Color(0.95, 0.93, 0.88))
 		mi.rotation.x = PI / 2; mi.position.z = 0.21 + k * 0.42
 		sock.add_child(mi)
@@ -782,6 +782,7 @@ static func _sky(L: Node3D, fx: Node3D) -> void:
 			var piv := Node3D.new(); piv.position.x = sx * 0.05; b.add_child(piv)
 			var w := MeshInstance3D.new(); w.mesh = wing; w.material_override = wm; w.position.x = sx * 0.25; piv.add_child(w)
 			wings.append(piv)
+		preload("res://scripts/level/clank537/clank537.gd").gull(bm, [wings[0].get_child(0), wings[1].get_child(0)])   # clank537
 		fx.birds.append({ node = b, wings = wings, r = randf_range(5.0, 9.0), y = randf_range(33.0, 43.0), speed = randf_range(0.25, 0.4) * (1 if i % 2 == 0 else -1),
 			phase = randf() * TAU, flap = randf() * TAU })
 
