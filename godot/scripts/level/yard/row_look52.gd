@@ -11,8 +11,6 @@ const K := preload("res://scripts/level/yard/yard_kit.gd")
 const BANDS := [Color(0.93, 0.9, 0.82), Color(0.9, 0.62, 0.15), Color(0.17, 0.22, 0.34), Color(0.78, 0.3, 0.2), Color(0.25, 0.5, 0.5)]
 const CARGO := [Color(0.52, 0.36, 0.2), Color(0.62, 0.52, 0.36), Color(0.28, 0.4, 0.5), Color(0.7, 0.28, 0.2), Color(0.45, 0.46, 0.4)]
 
-static var BAND594 := not OS.get_cmdline_user_args().has("--no-band594")
-
 static func build(L: Node3D, host: Node3D) -> int:
 	var R: Rect2 = L.islands.yard_row
 	var off := Vector3(R.position.x + 58.0, 0, R.position.y + 100.0)
@@ -59,21 +57,21 @@ static func _container(boxes: Array, idx: int, D, S) -> void:
 		band.a = 0.62
 		var shift := -open_sg * 0.7
 		var bk := "band|%s" % band.to_html()
-		D.add(bk, Kit.uquad(), Kit.decal_mat(bk, null, band), Kit.face_tf(fc + ldir * _keep(shift, 4.6 - absf(open_sg) * 0.6) + Vector3(0, H * 0.5 - 0.55, 0), n, 4.6 - absf(open_sg) * 0.6, 0.26))
+		D.add(bk, Kit.uquad(), Kit.decal_mat(bk, null, band), Kit.face_tf(fc + ldir * shift + Vector3(0, H * 0.5 - 0.55, 0), n, 4.6 - absf(open_sg) * 0.6, 0.26))
 		# faded logo
 		var kind := rng.randi() % 5
 		var u := rng.randf_range(-1.1, 1.1) + shift
 		var lw := rng.randf_range(1.6, 2.2)
 		var lkey := "logo%d|%s" % [kind, logo_col.to_html()]
-		D.add(lkey, Kit.uquad(), Kit.decal_mat(lkey, Kit.logo_tex(kind), logo_col), Kit.face_tf(fc + ldir * _keep(u, lw) + Vector3(0, 0.1, 0), n, lw, lw * 0.5, rng.randf_range(-0.012, 0.012)))
+		D.add(lkey, Kit.uquad(), Kit.decal_mat(lkey, Kit.logo_tex(kind), logo_col), Kit.face_tf(fc + ldir * u + Vector3(0, 0.1, 0), n, lw, lw * 0.5, rng.randf_range(-0.012, 0.012)))
 		# rust streaks from the top edge and corrosion up from the foot
 		for k in rng.randi_range(1, 3):
 			var v := rng.randi() % 3
 			var w := rng.randf_range(0.5, 1.3); var h := rng.randf_range(0.9, 1.7)
 			var su := rng.randf_range(-2.1, 2.1) + shift * 0.5
-			D.add("streak%d" % v, Kit.uquad(), Kit.decal_mat("streak%d" % v, Kit.streak_tex(v), Color.WHITE), Kit.face_tf(c + n * 1.218 + ldir * _keep(su, w) + Vector3(0, H * 0.5 - h * 0.5, 0), n, w, h))
+			D.add("streak%d" % v, Kit.uquad(), Kit.decal_mat("streak%d" % v, Kit.streak_tex(v), Color.WHITE), Kit.face_tf(c + n * 1.218 + ldir * su + Vector3(0, H * 0.5 - h * 0.5, 0), n, w, h))
 		var fw := rng.randf_range(1.6, 2.6)
-		D.add("streak1", Kit.uquad(), Kit.decal_mat("streak1", Kit.streak_tex(1), Color.WHITE), Kit.face_tf(c + n * 1.219 + ldir * _keep(rng.randf_range(-1.6, 1.6), fw) + Vector3(0, -H * 0.5 + 0.3, 0), n, fw, 0.6, PI))
+		D.add("streak1", Kit.uquad(), Kit.decal_mat("streak1", Kit.streak_tex(1), Color.WHITE), Kit.face_tf(c + n * 1.219 + ldir * rng.randf_range(-1.6, 1.6) + Vector3(0, -H * 0.5 + 0.3, 0), n, fw, 0.6, PI))
 	# end faces
 	for sg in ends:
 		var n: Vector3 = ldir * sg
@@ -102,13 +100,6 @@ static func _container(boxes: Array, idx: int, D, S) -> void:
 			for bx in [-0.8, -0.45, 0.45, 0.8]:
 				S.add("lockbar", Kit.ubox(), K.mat("steel"), Kit.tf(fc + sdir * bx + n * 0.03, (Vector3(0, H - 0.3, 0) + ldir.abs() * 0.06 + sdir.abs() * 0.05)))
 			D.add("seam", Kit.uquad(), Kit.flat_mat("seam", Color(0.02, 0.02, 0.02, 0.7), 1.0, 0.0, true), Kit.face_tf(fc + n * 0.014, n, 0.05, H - 0.1))
-
-## band594 (`--no-band594`): where along a 5 m side a mark `wide` metres wide may sit without its end hanging in the air
-## (on a container with an open door the colour band, some logos and rust streaks stuck out up to 0.6 m past the corner).
-static func _keep(at: float, wide: float) -> float:
-	if not BAND594: return at
-	var room := maxf(0.0, 2.48 - wide * 0.5)
-	return clampf(at, -room, room)
 
 static func _others(boxes: Array, idx: int) -> Array:
 	var o := boxes.duplicate()

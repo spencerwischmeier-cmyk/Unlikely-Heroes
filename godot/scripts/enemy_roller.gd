@@ -109,19 +109,20 @@ func _build_plates() -> void:
 	var rivet := StandardMaterial3D.new(); rivet.albedo_color = Color(0.85, 0.68, 0.3); rivet.metallic = 0.9; rivet.roughness = 0.3
 	var dirs := [Vector3.RIGHT, Vector3.LEFT, Vector3.FORWARD, Vector3.BACK, Vector3.DOWN, Vector3.UP]
 	var host: Node3D = ball if ball else model
+	const S521 = preload("res://scripts/level/spawn521/spawn521.gd")     # spawn521: every plated roller's plates and rivets are one set of shapes
 	for d in dirs:
-		var pl := MeshInstance3D.new(); pl.mesh = cyl(0.3, 0.07, 0.34); pl.material_override = plate_mat
+		var pl := MeshInstance3D.new(); pl.mesh = S521.shape("plate", cyl.bind(0.3, 0.07, 0.34)); pl.material_override = plate_mat
 		pl.basis = Basis(Vector3.RIGHT, PI) if d == Vector3.DOWN else Basis(Quaternion(Vector3.UP, d)); pl.position = d * 0.56
 		for k in 4:
-			var r := MeshInstance3D.new(); r.mesh = ball_mesh(0.035); r.material_override = rivet
+			var r := MeshInstance3D.new(); r.mesh = S521.shape("rivet", ball_mesh.bind(0.035)); r.material_override = rivet
 			var a := TAU * k / 4.0 + 0.4
 			r.position = Vector3(cos(a) * 0.22, 0.04, sin(a) * 0.22); pl.add_child(r)
 		host.add_child(pl); plates.append(pl)
 	if cap:
-		var brow := MeshInstance3D.new(); brow.mesh = box(Vector3(0.5, 0.09, 0.07)); brow.material_override = plate_mat
+		var brow := MeshInstance3D.new(); brow.mesh = S521.shape("brow", box.bind(Vector3(0.5, 0.09, 0.07))); brow.material_override = plate_mat
 		brow.position = Vector3(0, 0.92, 0.44); brow.rotation.x = -0.5; cap.add_child(brow); plates.append(brow)
 		for x in [-0.5, 0.5]:
-			var ch := MeshInstance3D.new(); ch.mesh = box(Vector3(0.05, 0.2, 0.3)); ch.material_override = plate_mat
+			var ch := MeshInstance3D.new(); ch.mesh = S521.shape("cheek", box.bind(Vector3(0.05, 0.2, 0.3))); ch.material_override = plate_mat
 			ch.position = Vector3(x * 0.94, 0.74, 0.12); cap.add_child(ch); plates.append(ch)
 	break_parts = break_parts + plates
 

@@ -14,7 +14,9 @@ extends Node
 ## `--ping-full` (starts charged and unlocked, for screenshots).
 
 const R245 := preload("res://scripts/level/roam245/roam245.gd")   # roam245 (`--no-roam245`)
+const R495 := preload("res://scripts/level/roam495/roam495.gd")   # roam495 (`--no-roam495`)
 const W495 := preload("res://scripts/level/way495/way495.gd")   # way495 (`--no-way495`): the LOST? card's Ping lays the trail
+const W496 := preload("res://scripts/level/way496/way496.gd")   # way496 (`--no-way496`)
 const P273 := preload("res://scripts/level/ping273/ping273.gd")   # ping273 (`--no-ping273`): the dots follow the real route
 const HD := preload("res://scripts/ui/hud_draw.gd")
 const A497 := preload("res://scripts/level/a11y497/a11y497.gd")   # a11y497: LARGE text grows this too
@@ -102,6 +104,10 @@ func key_name() -> String:
 	if Game.player and Game.player.get("using_pad") == true: return preload("res://scripts/pad.gd").btn(ACTION)
 	return preload("res://scripts/pc_settings.gd").label(ACTION, "R")   # settings: rebound ping key
 
+## the same in a sentence
+func key_word() -> String:
+	return preload("res://scripts/level/pad500/pad500.gd").ping_word(key_name(), Game.player != null and Game.player.get("using_pad") == true)
+
 # ---------------------------------------------------------------- per frame
 func _process(dt: float) -> void:
 	if off or Game.player == null: return
@@ -151,7 +157,7 @@ func _tutorial_show() -> float:
 	var dr := _dodger()
 	if dr and dr.has_method("_emote"): dr._emote("happy", 2.0)
 	if Game.hud and Game.hud.has_method("toast"):
-		Game.hud.toast("DODGER PING", "%s: Dodger marks bots, stuns flyers and sniffs out secrets. Charges as you fight and explore." % key_name(), PING_COL, 7.0, "dodger")
+		Game.hud.toast("DODGER PING", preload("res://scripts/level/pad498/pad498.gd").words("%s: Dodger marks bots, stuns flyers and sniffs out secrets. Charges as you fight and explore." % key_word(), [key_word]), PING_COL, 7.0, "dodger")
 	return 7.5
 
 ## how long Vesk has gone without getting any closer to the objective (fights and arrival reset it)
@@ -171,7 +177,7 @@ func _track_stall(dt: float, p: Vector3) -> void:
 	if stall_t > STALL_T and charge >= MAX and not nudged:
 		nudged = true
 		if Game.hud and Game.hud.has_method("toast"):
-			Teach.request("lost", func(): Game.hud.toast("LOST?", "%s: Dodger Ping shows the way." % key_name(), PING_COL, 4.0, "dodger"), { prio = 2, ttl = 15.0, dur = 4.5, persist = false })
+			Teach.request("lost", func(): Game.hud.toast("LOST?", preload("res://scripts/level/pad498/pad498.gd").words("%s: Dodger Ping shows the way." % key_word(), [key_word]), PING_COL, 4.0, "dodger"), { prio = 2, ttl = 15.0, dur = 4.5, persist = false })
 
 func _objective() -> Variant:
 	if Game.hud and Game.hud.has_method("_objective_world"): return Game.hud._objective_world()
@@ -284,7 +290,7 @@ func _reveal(o: Vector3) -> int:
 		if x is Node3D and x.is_visible_in_tree() and x.get("dead") != true: n += _add_reveal(x.global_position, String(x.get_meta("ping_icon", "star")), PING_COL, o)
 	# keep the nearest pins only, so a crowded spot can't push close finds off the list
 	if reveals.size() > MAX_PINS:
-		reveals.sort_custom(func(a, b): return (a.pos as Vector3).distance_squared_to(o) < (b.pos as Vector3).distance_squared_to(o))
+		reveals.sort_custom(func(a, b): return R495.pin_order(a, o) < R495.pin_order(b, o))   # roam495: by distance; in free roam crates come last
 		reveals.resize(MAX_PINS)
 	return n
 
@@ -304,8 +310,8 @@ func _lay_trail(from: Vector3, to_in := Vector3.INF, route_in: Variant = null) -
 		to = w
 	var flat := Vector3(to.x - from.x, 0, to.z - from.z)
 	var dist := flat.length()
-	if dist < 6.0: return false
-	var dir := flat / dist
+	if dist < 6.0 and not W496.hard(from, to): return false      # way496: not when it is high over his head
+	var dir := flat / maxf(dist, 0.01)
 	var space := Game.player.get_world_3d().direct_space_state
 	var y := from.y
 	trail_n = 0
@@ -363,7 +369,6 @@ func _poll_route(dt: float) -> void:
 # ---------------------------------------------------------------- visuals
 func _build_visuals() -> void:
 	var rm := TorusMesh.new(); rm.inner_radius = 0.96; rm.outer_radius = 1.0; rm.rings = 48; rm.ring_segments = 4
-	preload("res://scripts/level/way521/way521.gd").round_ring(rm)     # way521
 	var mat := StandardMaterial3D.new(); mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	mat.albedo_color = Color(PING_COL.r, PING_COL.g, PING_COL.b, 0.9); mat.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -373,7 +378,6 @@ func _build_visuals() -> void:
 		preload("res://scripts/level/marker369/marker369.gd").per_frame(mi)   # marker369: tweened per drawn frame
 		add_child(mi); rings.append(mi)
 	var dm := SphereMesh.new(); dm.radius = 0.2; dm.height = 0.4; dm.radial_segments = 10; dm.rings = 5
-	preload("res://scripts/level/way521/way521.gd").round_ball(dm)
 	var dmat := StandardMaterial3D.new(); dmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	dmat.albedo_color = PING_COL * 1.6
 	for i in TRAIL_DOTS:
@@ -430,7 +434,7 @@ func _tick_fx(dt: float) -> void:
 			for m in trail: m.visible = false
 	var target := 1.0 if unlocked and not Game.input_locked else 0.0
 	pip_a = move_toward(pip_a, target, dt * 3.0)
-	if ui: ui.queue_redraw()
+	if ui: preload("res://scripts/level/hudrest510/hudrest510.gd").ping(self)
 
 func _draw_ui() -> void:
 	var cam := get_viewport().get_camera_3d()
@@ -443,7 +447,7 @@ func _draw_ui() -> void:
 			for e in lay: _draw_reveal(cam, e[0], e[2])
 		else:
 			for r in reveals: _draw_reveal(cam, r)
-	if pip_a > 0.01: _draw_pip()
+	if pip_a > 0.01 and not preload("res://scripts/level/hudrest510/hudrest510.gd").ON: _draw_pip()      # (else in parts: hudrest510)
 
 ## lime corner brackets round a marked bot (stars circle a stunned one)
 func _draw_mark(cam: Camera3D, m: Dictionary) -> void:
@@ -526,7 +530,8 @@ func pip_rect() -> Rect2:
 	return Rect2(Vector2(232, o.offset_top + 46.0 * o.scale.y + 6.0), Vector2(188, 32) * A497.PIP)
 
 ## the charge pip: under the jet / dash strip, clear of the REPAIR chip and the objective panel
-func _draw_pip() -> void:
+## `part` (hudrest510): 0 = all of it, 1 = the panel, 2 = the glow over it, 3 = the rest
+func _draw_pip(ci: CanvasItem = ui, part := 0) -> void:
 	var a := pip_a
 	var full := charge >= MAX
 	var shake := Vector2(sin(t * 70.0) * 4.0 * deny_t / 0.4, 0)
@@ -534,35 +539,36 @@ func _draw_pip() -> void:
 	var big := A497.big()         # a11y497: the meter hangs under the (lower) objective chip and grows
 	var xo := Vector2.ZERO
 	var xk := 1.0
-	if big: xo = pip_rect().position; xk = A497.PIP; r.position = shake; ui.draw_set_transform(xo, 0.0, Vector2(xk, xk))
+	if big: xo = pip_rect().position; xk = A497.PIP; r.position = shake; ci.draw_set_transform(xo, 0.0, Vector2(xk, xk))
 	var acc := PING_COL if full else Color(0.55, 0.68, 0.5)
 	var glow := (0.5 + 0.5 * sin(t * 5.0)) if full else 0.0
-	HD.panel(ui, r, acc, 10, -0.2, a)
-	if full: ui.draw_colored_polygon(HD.rrect(r.grow(3.0 + glow * 2.0), 12, -0.2), Color(PING_COL, 0.12 * glow * a))
+	if part < 2: HD.panel(ci, r, acc, 10, -0.2, a)
+	if full and (part == 0 or part == 2): ci.draw_colored_polygon(HD.rrect(r.grow(3.0 + glow * 2.0), 12, -0.2), Color(PING_COL, 0.12 * glow * a))
+	if part == 1 or part == 2: return
 	var bs := 1.0 + ready_pop * 0.5 + use_pop * 0.3
 	var ic := r.position + Vector2(22, 16)
-	HD.badge(ui, ic, 15 * bs, acc, a)
-	HD.icon(ui, "dodger", ic + Vector2(0, 1), 10 * bs, acc, a)
+	HD.badge(ci, ic, 15 * bs, acc, a)
+	HD.icon(ci, "dodger", ic + Vector2(0, 1), 10 * bs, acc, a)
 	if full:
-		HD.text(ui, font, r.position + Vector2(44, 23), "PING READY", 15, PING_COL.lightened(0.3), 0, 4, a)
+		HD.text(ci, font, r.position + Vector2(44, 23), "PING READY", 15, PING_COL.lightened(0.3), 0, 4, a)
 		if not Device.touch():
-			ui.draw_set_transform(xo + (r.position + Vector2(r.size.x - 20, 16)) * xk, 0.0, Vector2(0.72, 0.72) * xk * A497.v(1.0, 1.06))
-			HD.keycap(ui, Vector2.ZERO, key_name(), Game.player != null and Game.player.get("using_pad") == true, a)
-			ui.draw_set_transform(Vector2.ZERO)
-		if big: ui.draw_set_transform(Vector2.ZERO)
+			ci.draw_set_transform(xo + (r.position + Vector2(r.size.x - 20, 16)) * xk, 0.0, Vector2(0.72, 0.72) * xk * A497.v(1.0, 1.06))
+			HD.keycap(ci, Vector2.ZERO, key_name(), Game.player != null and Game.player.get("using_pad") == true, a)
+			ci.draw_set_transform(Vector2.ZERO)
+		if big: ci.draw_set_transform(Vector2.ZERO)
 		return
-	HD.text(ui, font, r.position + Vector2(44, 23), "PING", 15, acc, 0, 4, a)
+	HD.text(ci, font, r.position + Vector2(44, 23), "PING", 15, acc, 0, 4, a)
 	# five charge cells
 	var x0 := r.position.x + 92.0
 	var n := 5
 	var w := 16.0
 	for i in n:
 		var cr := Rect2(x0 + i * (w + 3.0), r.position.y + 11, w, 10)
-		ui.draw_colored_polygon(HD.rrect(cr, 3, -0.3), Color(HD.SLOT, a))
+		ci.draw_colored_polygon(HD.rrect(cr, 3, -0.3), Color(HD.SLOT, a))
 		var f := clampf(frac() * n - i, 0.0, 1.0)
 		if f > 0.01:
-			ui.draw_colored_polygon(HD.rrect(Rect2(cr.position, Vector2(w * f, 10)), 3, -0.3), Color(acc.lightened(0.15 if f >= 1.0 else -0.1), a))
-	if big: ui.draw_set_transform(Vector2.ZERO)
+			ci.draw_colored_polygon(HD.rrect(Rect2(cr.position, Vector2(w * f, 10)), 3, -0.3), Color(acc.lightened(0.15 if f >= 1.0 else -0.1), a))
+	if big: ci.draw_set_transform(Vector2.ZERO)
 
 # ---------------------------------------------------------------- headless test
 ## `--ping-test`: unlocks, checks the tutorial, input binding, marking, hornet stun, a reveal and the trail.

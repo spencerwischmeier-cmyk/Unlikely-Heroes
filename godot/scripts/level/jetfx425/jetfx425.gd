@@ -102,7 +102,6 @@ static func dim(p) -> void:
 	for i in _mats.size():
 		var sm := _mats[i] as StandardMaterial3D
 		sm.albedo_color.a = float(_base_a[i]) * _ret_k
-	preload("res://scripts/level/jet532/jet532.gd").dim(_ret_k)   # jet532: the PC flame has its own material
 
 class Late extends Node:
 	var p: Node

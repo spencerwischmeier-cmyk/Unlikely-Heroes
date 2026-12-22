@@ -18,6 +18,7 @@ extends Node
 ##            second (the way sky208 ends the far lanes).
 ## `--no-craft452` turns it all off.
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-craft452")
+const P496 := preload("res://scripts/level/perf496/perf496.gd")
 const GAP := 9.0          # m kept behind the car ahead in the same slot
 const LOOK := 26.0        # m ahead a car looks for one in its slot
 const SLOT_SIDE := 2.4
@@ -29,7 +30,7 @@ var traffic: Node = null
 var evac: Node = null
 var sky208: Node = null
 var _pre: Node = null
-var _base := {}           # car index -> its own speed (abs)
+var _base := {}           # car index -> its own speed (abs); atmos497 writes it after the boss (jam easing: atmos497.gd _traffic_apply)
 var _u := {}              # ship index -> last u
 var _ev_state := ""
 var _ev_t0 := 0.0
@@ -40,7 +41,9 @@ var _lanes_done := false
 
 class Pre extends Node:
 	var c452
-	func _process(dt: float) -> void: c452._cars_pre(dt)
+	func _process(dt: float) -> void:
+		var t0 := Time.get_ticks_usec(); c452._cars_pre(dt)
+		if P496.LOG: P496.spent("craft452 cars", t0)
 
 func _ready() -> void:
 	process_priority = 20
@@ -70,6 +73,10 @@ func _cars_pre(dt: float) -> void:
 	if traffic == null or not traffic.is_visible_in_tree(): return
 	var cars: Array = traffic.cars
 	var lanes: Array = traffic.lanes
+	if P496.ON: _cars496(cars, lanes, dt); return
+	_cars_old(cars, lanes, dt)
+
+func _cars_old(cars: Array, lanes: Array, dt: float) -> void:
 	# per lane, the cars in lane mode in order along it
 	var by := {}
 	for i in cars.size():
@@ -105,8 +112,88 @@ func _cars_pre(dt: float) -> void:
 			cur = move_toward(cur, want, EASE * dt)
 			c.speed = dir * cur
 
+## perf496: the same rule on the same order, without a script comparator: each car's place on its lane is worked out once
+## a frame, and last frame's order is kept while it still holds (from whichever car leads now). Two cars at the very
+## same place: that lane is sorted the old way (sort_custom's own order among equals).
+var _ord := {}               # lane -> its cars, in order along it
+var _mode := PackedByteArray()   # 1: the car was in lane mode
+func _cars496(cars: Array, lanes: Array, dt: float) -> void:
+	var olds: Array = []
+	if P496.CHECK:
+		var keep := []
+		for c in cars: keep.append(c.speed)
+		_cars_old(cars, lanes, dt)
+		for i in cars.size(): olds.append(cars[i].speed); cars[i].speed = keep[i]
+	var same := _mode.size() == cars.size()
+	if not same: _mode.resize(cars.size())
+	for i in cars.size():
+		var c: Dictionary = cars[i]
+		if not _base.has(i): _base[i] = absf(c.speed)
+		var m := 1 if c.mode == "lane" else 0
+		if m != _mode[i]: _mode[i] = m; same = false
+	if not same:
+		_ord.clear()
+		for i in cars.size():
+			if _mode[i] == 0: continue
+			var li = cars[i].lane
+			if not _ord.has(li): _ord[li] = PackedInt32Array()
+			var l: PackedInt32Array = _ord[li]; l.append(i); _ord[li] = l
+	for li in _ord:
+		var idx: PackedInt32Array = _ord[li]
+		var ln: float = lanes[li].len
+		var n := idx.size()
+		var dir := signf(cars[idx[0]].speed)
+		var at := PackedFloat64Array(); at.resize(n)
+		for k in n: at[k] = fposmod(cars[idx[k]].d * dir, ln)
+		if not _in_order(at):
+			idx = _sorted496(idx, at, cars, dir, ln)
+			for k in n: at[k] = fposmod(cars[idx[k]].d * dir, ln)
+			_ord[li] = idx
+		for k in n:
+			var c: Dictionary = cars[idx[k]]
+			var me := at[k]
+			var own: float = _base[idx[k]]
+			var want := own
+			for j in range(1, n):
+				var q := (k + j) % n
+				var gap := fposmod(at[q] - me, ln)
+				if gap > LOOK: break
+				var o: Dictionary = cars[idx[q]]
+				if absf(float(o.side) - float(c.side)) > SLOT_SIDE or absf(float(o.up) - float(c.up)) > SLOT_UP: continue
+				if gap < GAP + 5.0:
+					want = minf(want, absf(float(o.speed)) + (gap - GAP) * 1.2)
+					stats.follow += 1
+				break
+			c.speed = dir * move_toward(absf(float(c.speed)), clampf(want, 4.0, own), EASE * dt)
+	if P496.CHECK:
+		for i in cars.size(): P496.check("craft452 cars", olds[i] == cars[i].speed)
+
+static func _in_order(at: PackedFloat64Array) -> bool:
+	for k in range(1, at.size()): if at[k] <= at[k - 1]: return false
+	return true
+
+func _sorted496(idx: PackedInt32Array, at: PackedFloat64Array, cars: Array, dir: float, ln: float) -> PackedInt32Array:
+	# nearly in order (one passed another, or the leader came round): each car is put in from the back
+	var n := idx.size()
+	var r := idx.duplicate(); var a := at.duplicate()
+	var s := 0
+	for k in range(1, n): if a[k] < a[k - 1]: s = k; break
+	r = r.slice(s) + r.slice(0, s); a = a.slice(s) + a.slice(0, s)
+	for k in range(1, n):
+		var v := a[k]; var q := r[k]; var j := k - 1
+		while j >= 0 and a[j] > v: a[j + 1] = a[j]; r[j + 1] = r[j]; j -= 1
+		a[j + 1] = v; r[j + 1] = q
+	if _in_order(a): return r
+	var l: Array = Array(idx); l.sort()
+	l.sort_custom(func(x, y): return fposmod(cars[x].d * dir, ln) < fposmod(cars[y].d * dir, ln))
+	return PackedInt32Array(l)
+
 # ------------------------------------------------------------------ after the movers
 func _process(dt: float) -> void:
+	if not P496.LOG: _post(dt); return
+	var t0 := Time.get_ticks_usec(); _post(dt); P496.spent("craft452 ships", t0)
+
+func _post(dt: float) -> void:
 	if traffic == null or not is_instance_valid(traffic): _find()
 	if traffic and traffic.is_visible_in_tree(): _ships()
 	if evac and is_instance_valid(evac) and evac.is_visible_in_tree(): _evac(dt)
@@ -147,7 +234,9 @@ func _ships() -> void:
 		# between ticks, a long streak on every relaunch)
 		for sh in ships: (sh.node as Node3D).physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		_interp_done = true
-	if not _lanes_done and not boxes.is_empty(): _lift_lanes(boxes)
+	if not _lanes_done and not boxes.is_empty():
+		if P496.THREAD: _lift496(boxes)
+		else: _lift_lanes(boxes)
 	_lift_step(get_process_delta_time())
 	for i in ships.size():
 		var s: Dictionary = ships[i]
@@ -181,12 +270,33 @@ func _ships() -> void:
 ## slots), the lift eased in and out at no more than 1 in 3. Cars keep their place (d is kept as a share of the lane).
 func _lift_lanes(boxes: Array) -> void:
 	_lanes_done = true
+	_lift_out(_lift_calc(_lift_in(boxes)))
+
+## perf496: the lanes against the 900+ boxes took ~300 ms in one frame. The lanes are sampled here as before, the
+## comparing is done on a worker thread, and the lift starts rising a few frames later.
+var _lift_task := -1
+var _lift_got: Array = []
+func _lift496(boxes: Array) -> void:
+	if _lift_task == -1:
+		var job := _lift_in(boxes); var got := _lift_got
+		_lift_task = WorkerThreadPool.add_task(func(): got.append(_lift_calc(job)), false, "craft452 lanes")
+		return
+	if not WorkerThreadPool.is_task_completed(_lift_task): return
+	WorkerThreadPool.wait_for_task_completion(_lift_task); _lift_task = -1
+	_lanes_done = true
+	_lift_out(_lift_got[0]); _lift_got = []
+
+func _exit_tree() -> void:
+	if _lift_task != -1: WorkerThreadPool.wait_for_task_completion(_lift_task); _lift_task = -1
+
+## [[lane, its bake interval, points every 4 m] ..., boxes], plain values only
+func _lift_in(boxes: Array) -> Array:
 	var lanes: Array = traffic.lanes
 	var hi: Array = []
 	for b in boxes:
 		var bb := (b as AABB).abs()
 		if bb.size.x > 1.0 and bb.size.z > 1.0 and bb.size.y > 1.0: hi.append(bb)
-	var lifted := 0
+	var ls: Array = []
 	for li in lanes.size():
 		var ln: Dictionary = lanes[li]
 		var cv: Curve3D = ln.curve
@@ -194,11 +304,21 @@ func _lift_lanes(boxes: Array) -> void:
 		var n := int(L0 / 4.0)
 		if n < 8: continue
 		var pts: Array = []
+		for i in n: pts.append(cv.sample_baked(L0 * i / n, true))
+		ls.append([li, cv.bake_interval, pts])
+	return [ls, hi, lanes.size()]
+
+static func _lift_calc(job: Array) -> Array:
+	var hi: Array = job[1]
+	var out: Array = []
+	for l in job[0]:
+		var li: int = l[0]
+		var pts: Array = l[2]
+		var n := pts.size()
 		var need := PackedFloat32Array(); need.resize(n)
 		var any := false
 		for i in n:
-			var p := cv.sample_baked(L0 * i / n, true)
-			pts.append(p)
+			var p: Vector3 = pts[i]
 			var want := 0.0
 			for bb in hi:
 				var b := bb as AABB
@@ -223,9 +343,13 @@ func _lift_lanes(boxes: Array) -> void:
 			for i in n:
 				sm[i] = (need[(i - 2 + n) % n] + need[(i - 1 + n) % n] + need[i] + need[(i + 1) % n] + need[(i + 2) % n]) / 5.0
 			for i in n: need[i] = maxf(sm[i], raw[i])
-		_lifts.append({ li = li, pts = pts, need = need, bi = cv.bake_interval })
-		lifted += 1
-	if _log: print("[craft452] lanes lifted over buildings: %d of %d (%d far-airship ghost boxes left out)" % [lifted, lanes.size(), int(stats.get("ghost_boxes", 0))])
+		out.append({ li = li, pts = pts, need = need, bi = l[1] })
+	return [out, job[2]]
+
+func _lift_out(got: Array) -> void:
+	_lifts = got[0]
+	var lifted := _lifts.size()
+	if _log: print("[craft452] lanes lifted over buildings: %d of %d (%d far-airship ghost boxes left out)" % [lifted, int(got[1]), int(stats.get("ghost_boxes", 0))])
 	stats["lanes"] = lifted
 
 var _lifts: Array = []
@@ -242,9 +366,23 @@ func _lift_step(dt: float) -> void:
 	for l in _lifts:
 		var ln: Dictionary = lanes[int(l.li)]
 		var pts: Array = l.pts; var need: PackedFloat32Array = l.need
-		var c2 := Curve3D.new(); c2.bake_interval = float(l.bi)
-		for i in pts.size(): c2.add_point((pts[i] as Vector3) + Vector3(0, need[i] * k, 0))
-		c2.add_point((pts[0] as Vector3) + Vector3(0, need[0] * k, 0))
+		var c2: Curve3D = l.get("cv") if P496.ON else null      # perf496: one curve per lane, only its lifted points moved
+		if c2 == null:
+			c2 = Curve3D.new(); c2.bake_interval = float(l.bi)
+			for i in pts.size(): c2.add_point((pts[i] as Vector3) + Vector3(0, need[i] * k, 0))
+			c2.add_point((pts[0] as Vector3) + Vector3(0, need[0] * k, 0))
+			l.cv = c2
+			var up := PackedInt32Array()
+			for i in pts.size(): if need[i] != 0.0: up.append(i)
+			l.up = up
+		else:
+			for i in l.up: c2.set_point_position(i, (pts[i] as Vector3) + Vector3(0, need[i] * k, 0))
+			c2.set_point_position(pts.size(), (pts[0] as Vector3) + Vector3(0, need[0] * k, 0))
+		if P496.CHECK:
+			var c3 := Curve3D.new(); c3.bake_interval = float(l.bi)
+			for i in pts.size(): c3.add_point((pts[i] as Vector3) + Vector3(0, need[i] * k, 0))
+			c3.add_point((pts[0] as Vector3) + Vector3(0, need[0] * k, 0))
+			P496.check("craft452 lane curve", c3.get_baked_points() == c2.get_baked_points() and c3.get_baked_up_vectors() == c2.get_baked_up_vectors())
 		var L0: float = ln.len
 		var L1 := c2.get_baked_length()
 		for c in traffic.cars:
@@ -321,7 +459,9 @@ var _far_k := 0.0
 const FAR_R := 10.0           # half the biggest freighter (22 m)
 
 func _physics_process(dt: float) -> void:
-	_far(dt)
+	if not P496.LOG: _far(dt); return
+	var t0 := Time.get_ticks_usec(); _far(dt); P496.spent("craft452 far", t0)
+
 
 func _far(dt: float) -> void:
 	if not _far_done:
@@ -356,6 +496,88 @@ func _far(dt: float) -> void:
 		if sl.is_empty(): return
 		_far_lanes = sl.duplicate(); sl.clear()
 		_far_smooth(_far_lanes)
+	if P496.ON:
+		if not P496.CHECK: _far_step(tt, k, dt); return
+		_far_old(tt, k, dt)
+		var was := []
+		for e in _far_lanes: was.append([e.ln.node.transform, e.ln.node.visible] if is_instance_valid(e.ln.node) else [])
+		_far_step(tt, k, dt)
+		for i in was.size():
+			var n = _far_lanes[i].ln.node
+			if is_instance_valid(n): P496.check("craft452 far", was[i][1] == n.visible and (not n.visible or was[i][0] == n.transform))
+		return
+	_far_old(tt, k, dt)
+
+## perf496: _far_old's sums for each far airship, with its numbers held in a typed record, and only the boxes that can
+## lift it on the 10 m of lane it is on (cpu469's rule for the whole lane, asked per leg, once)
+class Far extends RefCounted:
+	var ln: Dictionary
+	var node: Node3D
+	var pts: PackedVector3Array
+	var cum: PackedFloat32Array
+	var length := 0.0
+	var d0 := 0.0
+	var bob := 0.0
+	var boxes: Array = []
+	var legs: Array = []        # leg -> its boxes, or null while not asked
+	var i := 1
+	var turned := -1            # the leg yaw_to / up_to are for
+	var v := 0.0
+	var yaw_to := 0.0
+	var up_to := Vector3.UP
+	var yaw := 0.0
+	var up := Vector3.UP
+	var based := false
+	var basis := Basis()
+	var u := 0.0
+var _fars: Array[Far] = []
+
+func _far_step(tt: float, k: float, dt: float) -> void:
+	if _fars.is_empty():
+		for li in _far_lanes.size():
+			var e: Dictionary = _far_lanes[li]; var fp: Dictionary = _far_paths[li]
+			var r := Far.new()
+			r.ln = e.ln; r.node = r.ln.node if is_instance_valid(r.ln.node) else null
+			r.pts = fp.pts; r.cum = fp.cum; r.length = float(fp.len); r.d0 = float(e.d0); r.bob = float(r.ln.bob)
+			r.yaw = float(fp.get("yaw0", fp.yaw)); r.boxes = C469.lane_boxes(r.pts, _far_boxes, FAR_R + 0.02, 1.5); r.legs.resize(r.cum.size())
+			_fars.append(r)
+	var wy := FPS338.w(0.1, dt); var wu := FPS338.w(0.15, dt)
+	for r in _fars:
+		var node := r.node
+		if not is_instance_valid(node): continue
+		var u := float(r.ln.u)
+		var sd := clampf(u, 0.0, 1.0) * r.length
+		var i := C469.seg(r.cum, sd, r.i); r.i = i
+		var seg := maxf(r.cum[i] - r.cum[i - 1], 0.001)
+		var p := r.pts[i - 1].lerp(r.pts[i], clampf((sd - r.cum[i - 1]) / seg, 0.0, 1.0))
+		p.y += sin(tt * 0.4 + r.bob) * 1.5
+		if r.legs[i] == null: r.legs[i] = C469.lane_boxes(PackedVector3Array([r.pts[i - 1], r.pts[i]]), r.boxes, FAR_R + 0.02, 1.51)
+		var lift := 0.0
+		for bb: AABB in r.legs[i]:
+			if p.y < bb.position.y - FAR_R or p.y > bb.end.y + FAR_R: continue
+			var dx := maxf(maxf(bb.position.x - FAR_R - p.x, p.x - bb.end.x - FAR_R), 0.0)
+			var dz := maxf(maxf(bb.position.z - FAR_R - p.z, p.z - bb.end.z - FAR_R), 0.0)
+			lift = maxf(lift, bb.end.y + 3.0 + FAR_R * 0.5 - p.y - Vector2(dx, dz).length() / 3.0)
+		p.y += lift * k
+		var v := float(r.ln.speed)
+		if i != r.turned or v != r.v:
+			var turn := _far_turn(r.pts, r.cum, i, r.d0, v)
+			r.turned = i; r.v = v; r.yaw_to = float(turn[0]); r.up_to = turn[1]
+		var yaw := lerp_angle(r.yaw, r.yaw_to, wy)
+		var up := r.up.lerp(r.up_to, wu).normalized()
+		if not r.based or yaw != r.yaw or up != r.up: r.based = true; r.basis = _far_basis(up, yaw)
+		r.yaw = yaw; r.up = up
+		var f := smoothstep(0.0, 45.0, sd) * smoothstep(0.0, 45.0, r.length - sd)
+		if f < 0.02:
+			node.position = p
+			if node.visible: node.visible = false
+		else:
+			if not node.visible: node.position = p; node.visible = true; node.reset_physics_interpolation()
+			node.transform = Transform3D(r.basis.scaled_local(Vector3.ONE * f), p)
+		if u < r.u - 0.5: node.reset_physics_interpolation()
+		r.u = u
+
+func _far_old(tt: float, k: float, dt: float) -> void:
 	var lanes := _far_lanes
 	for li in lanes.size():
 		var e: Dictionary = lanes[li]
@@ -483,4 +705,4 @@ func _far_smooth(lanes: Array) -> void:
 			var q: Vector3 = a.lerp(b, float(i) / n) + nrm * off[i]
 			if i > 0: acc += q.distance_to(pts[i - 1])
 			pts.append(q); cum.append(acc)
-		_far_paths.append({ pts = pts, cum = cum, len = acc, u = 0.0, yaw = (ln.node as Node3D).rotation.y, up = Vector3.UP })
+		_far_paths.append({ pts = pts, cum = cum, len = acc, u = 0.0, yaw = (ln.node as Node3D).rotation.y, yaw0 = (ln.node as Node3D).rotation.y, up = Vector3.UP })

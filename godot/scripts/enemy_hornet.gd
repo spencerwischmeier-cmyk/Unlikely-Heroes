@@ -21,6 +21,7 @@ static var no_reach: bool = OS.get_cmdline_user_args().has("--no-hornet-reach")
 
 const A108 := preload("res://scripts/player/anim108.gd")
 const F495 := preload("res://scripts/level/foes495/foes495.gd")
+const F498 := preload("res://scripts/level/foes498/foes498.gd")
 const F228 := preload("res://scripts/level/foes228/foes228.gd")
 const X129 := preload("res://scripts/level/fix129/fix129.gd")
 var inner: Node3D
@@ -157,8 +158,9 @@ func _physics_process(dt: float) -> void:
 		rr = maxf(6.5, rr - cl * 3.5)
 		up = clampf(height + cl * 0.6 + fly.y, 1.7, MAX_ABOVE) + rk * 1.5
 	var want := Vector3(hp_.x + cos(orbit_a) * rr, hp_.y + up + sin(t * 1.3) * 0.5, hp_.z + sin(orbit_a) * rr)
+	want = F498.fly(self, want, hp_, dt)     # foes498: cross, weave or stoop between bolts (Roof Gardens)
 	want = preload("res://scripts/level/fly339/fly339.gd").spot(self, want, hp_, hero_c)     # fly339: a point of its circle that is open, with a clear line
-	var steer := (want - global_position) * (3.0 if spawn_t > 0.0 else 1.4) * F228.hk(self)
+	var steer := (want - global_position) * (3.0 if spawn_t > 0.0 else 1.4) * F228.hk(self) + F498.push(self)
 	var away := global_position - hero_c
 	if away.length() < 6.0: steer += away.normalized() * (6.0 - away.length()) * 4.0
 	steer += preload("res://scripts/level/pos390/pos390.gd").apart(self)     # pos390: not on top of another hornet
@@ -228,7 +230,7 @@ func _physics_process(dt: float) -> void:
 		combat.enemy_shot(from, aim_at)
 		FX.sparks(from, Color(1, 0.35, 0.2), 6, 3.0)
 		velocity -= (aim_at - global_position).normalized() * 2.0   # recoil
-		F495.hornet_next(self)
+		F495.hornet_next(self); F498.next(self)
 		dart_t = 0.5; if randf() < 0.35: orbit_dir = -orbit_dir
 
 ## Arrival: it dives in tucked up in a spin, snaps its wings open, brakes and boots its eyes on.

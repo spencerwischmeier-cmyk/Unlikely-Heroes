@@ -15,11 +15,13 @@ extends Node3D
 ## in private dictionaries (no group or signal to hook), so it needs an edit to their files.
 ## `--no-react73` leaves it all out, `--react73-test` runs the headless check (react73_test.gd), `--react73-log`.
 
+const P499 := preload("res://scripts/level/perf499/perf499.gd")
 const K524 := preload("res://scripts/level/kick524/kick524.gd")
 const AE := preload("res://scripts/systems/ambient_emitters.gd")
 const Device := preload("res://scripts/device.gd")
 
 const R274 := preload("res://scripts/level/rest274/rest274.gd")
+const V495 := preload("res://scripts/level/vfix495/vfix495.gd")
 const NEAR_R := 30.0
 const RESPAWN := 30.0
 
@@ -159,7 +161,7 @@ func _wall_spot(p: Vector3, fy: float, front: float) -> Dictionary:
 		if absf(_floor(w + n * front, fy) - fy) > 0.25: continue     # a floor in front
 		var ctr := w + n * (front * 0.5 + 0.1) + Vector3(0, 2.4, 0)  # and open air where the cloth hangs
 		if not _free_box(ctr, Vector3(2.6, 0.9, front - 0.1), Basis(Vector3.UP, atan2(n.x, n.z))): continue
-		return { pos = w, n = n }
+		return { pos = w, n = n, gate = V495.on_gate(get_parent(), h.collider) }
 	return {}
 
 func _place(cl: Dictionary) -> void:
@@ -189,6 +191,8 @@ func _place(cl: Dictionary) -> void:
 						"awning": _make_awning(p, ws.n)
 						"chime": _make_chime(p, ws.n, it[1])
 						"bunting": _make_bunting(p, ws.n)
+					if ws.gate:   # vfix495: a gate's field sinks when it opens. Built first and then dropped, so the random draws (and every other piece) stay the same
+						(items.pop_back().h as Node).queue_free(); stats[kind] -= 1; stats.placed -= 1
 				here.append(p); ok = true; stats.placed += 1; break
 			if not ok: stats.skipped += 1
 
@@ -408,6 +412,7 @@ func _pop(it: Dictionary, dir: Vector3) -> void:
 func _bolts(dt: float) -> void:
 	var cb = Game.combat
 	if cb == null or not is_instance_valid(cb): return
+	_pts_ok = false
 	var seen := {}
 	for b in cb.bolts:
 		var nd = b.node
@@ -429,23 +434,55 @@ func _bolt_seg(a: Vector3, b: Vector3, vel: Vector3) -> void:
 	var l2 := ab.length_squared()
 	if l2 < 0.0001: return
 	var dir := Vector3(vel.x, 0, vel.z).normalized()
-	for it in near:
-		var c: Vector3 = it.home
-		var r := 0.8
-		match it.kind:
-			"awning":
-				if not is_instance_valid(it.h): continue   # snag320 review: the docks awning handle can be freed under a bolt
-				c = (it.h as Node3D).global_transform * Vector3(0, -0.3, 0.9); r = 1.3
-			"pot":
-				if it.state != 0: continue
-				c = (it.node as Node3D).global_position + Vector3(0, 0.25, 0); r = 0.5
-			"bunting": r = 1.5
-		var k := clampf((c - a).dot(ab) / l2, 0.0, 1.0)
-		if (a + ab * k).distance_squared_to(c) > r * r: continue
-		match it.kind:
-			"awning": _awning_kick(it, 0.9, 1.0 if rng.randf() < 0.5 else -1.0)
-			"pot": _pop(it, dir)
-			_: _ring(it, dir, 0.9)
+	if P499.ON:       # perf499: only what lies by this bolt's path
+		if not _pts_ok or _pts.size() != near.size(): _read_pts()
+		var box := AABB(a, Vector3.ZERO).expand(b).grow(1.6)      # (the widest reach is 1.5 m)
+		if P499.CHECK: _check_seg(a, ab, l2, box)
+		for i in _pts.size():
+			if i < near.size() and box.has_point(_pts[i]) and _bolt_one(near[i], a, ab, l2, dir): _read_pts()
+		return
+	for it in near: _bolt_one(it, a, ab, l2, dir)
+
+var _pts := PackedVector3Array()       # where a bolt would hit near[i] this frame (perf499)
+var _pts_ok := false
+func _read_pts() -> void:
+	_pts.resize(near.size()); _pts_ok = true
+	for i in near.size(): _pts[i] = _bolt_at(near[i])
+
+func _bolt_at(it: Dictionary) -> Vector3:
+	match it.kind:
+		"awning": return (it.h as Node3D).global_transform * Vector3(0, -0.3, 0.9) if is_instance_valid(it.h) else it.home
+		"pot": return (it.node as Node3D).global_position + Vector3(0, 0.25, 0) if it.state == 0 else it.home
+	return it.home
+
+## (--perf499-check) everything the old loop would hit lies in the box
+func _check_seg(a: Vector3, ab: Vector3, l2: float, box: AABB) -> void:
+	for i in near.size():
+		var it: Dictionary = near[i]
+		if (it.kind == "awning" and not is_instance_valid(it.h)) or (it.kind == "pot" and it.state != 0): continue
+		var c := _bolt_at(it); var r: float = { "awning": 1.3, "pot": 0.5, "bunting": 1.5 }.get(it.kind, 0.8)
+		var was := (a + ab * clampf((c - a).dot(ab) / l2, 0.0, 1.0)).distance_squared_to(c) <= r * r
+		P499.check("react73 bolts", c == _pts[i] and (not was or box.has_point(_pts[i])))
+		if was: P499.check("react73 bolt hits", box.has_point(_pts[i]))
+
+func _bolt_one(it: Dictionary, a: Vector3, ab: Vector3, l2: float, dir: Vector3) -> bool:
+	var c: Vector3 = it.home
+	var r := 0.8
+	match it.kind:
+		"awning":
+			if not is_instance_valid(it.h): return false   # snag320 review: the docks awning handle can be freed under a bolt
+			c = (it.h as Node3D).global_transform * Vector3(0, -0.3, 0.9); r = 1.3
+		"pot":
+			if it.state != 0: return false
+			c = (it.node as Node3D).global_position + Vector3(0, 0.25, 0); r = 0.5
+		"bunting": r = 1.5
+	var k := clampf((c - a).dot(ab) / l2, 0.0, 1.0)
+	if (a + ab * k).distance_squared_to(c) > r * r: return false
+	match it.kind:
+		"awning": _awning_kick(it, 0.9, 1.0 if rng.randf() < 0.5 else -1.0)
+		"pot": _pop(it, dir)
+		_: _ring(it, dir, 0.9)
+	return true
 
 # ---------------------------------------------------------------- springs and respawns
 func _step(dt: float, pp: Vector3) -> void:

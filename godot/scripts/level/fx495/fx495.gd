@@ -18,6 +18,7 @@ extends RefCounted
 ## see-through looks go in FX._bills, so vfx255 gives them its soft fades like any other FX look.
 const Device := preload("res://scripts/device.gd")
 const F399 := preload("res://scripts/level/fix399/fix399.gd")
+const F498 := "res://scripts/level/fx498/fx498.gd"
 const PUFF_TEX := "res://textures/fx/fx495_puff.png"
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-fx495") and Device.tier() == "pc"
 
@@ -26,6 +27,7 @@ const STREAK := 1
 const PUFF := 2
 const FIRE := 3
 const SHARD := 4
+const CHIP := 5           # fx496: small bits in a mesh of their own
 const EMBER_G := -2.5       # gravity above this: embers that hang in the air
 const STREAK_MAX := 2.0     # a spark burst sized past this is a firework (fixit_fund), left alone
 const SHOW := 1.0           # draw order nudge (m): fire in front of the smoke of the same blast
@@ -64,13 +66,15 @@ static func style(p: CPUParticles3D, mesh: Mesh, mat: Material) -> void:
 			p.sorting_offset = SHOW if st == FIRE else 0.0
 		SHARD:
 			p.mesh = _shard_mesh()
+		CHIP:
+			p.explosiveness = 1.0   # (all at once, so fx482 starts them where the burst is)
 
 ## after keep494: the curves, the colour over life, and the asked size when it is meant
 static func shape(p: CPUParticles3D, mesh: Mesh) -> void:
 	if not ON: return
 	var real := _real; _real = 0.0
 	var st := int(p.get_meta(&"fx495", NONE))
-	if real > 0.0 and st != STREAK and st != SHARD:
+	if real > 0.0 and st != STREAK and st != SHARD and st != CHIP:
 		p.mesh = mesh
 		p.scale_amount_min *= real; p.scale_amount_max *= real
 	if st == NONE or st == STREAK: return
@@ -78,7 +82,7 @@ static func shape(p: CPUParticles3D, mesh: Mesh) -> void:
 	match st:
 		PUFF: p.scale_amount_curve = _grow; p.color_ramp = _thin
 		FIRE: p.scale_amount_curve = _swell; p.color_ramp = _cool
-		SHARD: p.scale_amount_curve = _hold
+		SHARD, CHIP: p.scale_amount_curve = _hold
 
 static func _guess(p: CPUParticles3D, mesh: Mesh, mat: Material) -> int:
 	var b := mat as BaseMaterial3D
@@ -175,9 +179,9 @@ static func _shard(rng: RandomNumberGenerator, i: int) -> ArrayMesh:
 	return st.commit()
 
 # ---------------------------------------------------------------- bursts
-static func _burst(st: int, pos: Vector3, mesh: Mesh, mat: Material, n: int, life: float, speed: Vector2, g: float, size: Vector2, spread := 180.0, fade := true) -> CPUParticles3D:
+static func _burst(st: int, pos: Vector3, mesh: Mesh, mat: Material, n: int, life: float, speed: Vector2, g: float, size: Vector2, spread := 180.0, fade := true, dir := Vector3.UP) -> CPUParticles3D:
 	_next = st; _real = 1.0
-	return FX._emit(pos, mesh, mat, n, life, speed, Vector3(0, g, 0), size, spread, Vector3.UP, fade)
+	return FX._emit(pos, mesh, mat, n, life, speed, Vector3(0, g, 0), size, spread, dir, fade)
 
 ## the next FX._emit draws at `k` x the size it asks for
 static func real(k := 1.0) -> void:
@@ -215,7 +219,7 @@ static func explosion(pos: Vector3, scale: float, mats: Array, bot := false) -> 
 	fire(pos, 9, 0.5, Vector2(1.0, 3.6) * v, 1.6, Vector2(0.75, 1.5) * s * near)
 	smoke(pos + Vector3(0, 0.15 * s, 0), Color(0.36, 0.36, 0.4), 0.5, 7, 1.5, Vector2(0.6, 2.2) * v, 1.3, Vector2(0.8, 1.6) * s)
 	FX._emit(pos, FX._spark_mesh, FX._bill(Color(1, 0.7, 0.25), 3.0), 20, 0.55, Vector2(4, 12) * v, Vector3(0, -9, 0), Vector2(0.6, 1.6))
-	shards(pos, mats[0] if mats.size() > 0 else scrap_mat(), 5 if bot else 10, 1.3, Vector2(4, 9) * v, Vector2(0.6, 1.6) * v)
+	if load(F498).plates: shards(pos, mats[0] if mats.size() > 0 else scrap_mat(), 5 if bot else 10, 1.3, Vector2(4, 9) * v, Vector2(0.6, 1.6) * v)
 	if scale < 0.35 or preload("res://scripts/systems/fx59.gd").off: FX.ring(pos, Color(1, 0.7, 0.3), scale * 0.45)   # (from 0.35 up fx59 draws the ground ring)
 	if Game.calm(): return
 	var light := OmniLight3D.new(); light.light_color = Color(1, 0.6, 0.25); light.light_energy = 8.0 * scale * near; light.omni_range = 9.0 * scale
@@ -230,7 +234,7 @@ static func death_sparks(pos: Vector3, scale: float, color: Color) -> void:
 static func boom(pos: Vector3, scale: float, big: bool) -> void:
 	var s := size_of(scale); var v := sqrt(s)
 	FX._emit(pos, FX._spark_mesh, FX._bill(Color(1.0, 0.55, 0.18), 3.0), 10 if scale < 1.2 else 18, 1.3, Vector2(1.5, 4.5) * v, Vector3(0, -1.6, 0), Vector2(0.5, 1.1), 180, Vector3.UP)
-	smoke(pos + Vector3(0, 0.4 * s, 0), Color(0.24, 0.24, 0.28), 0.5, 5 if scale < 1.2 else 8, 2.2, Vector2(0.4, 1.6), 1.8, Vector2(0.7, 1.4) * s, 40.0)
+	if big or not load(F498).stacked: smoke(pos + Vector3(0, 0.4 * s, 0), Color(0.24, 0.24, 0.28), 0.5, 5 if scale < 1.2 else 8, 2.2, Vector2(0.4, 1.6), 1.8, Vector2(0.7, 1.4) * s, 40.0)
 	if scale >= 0.9: shards(pos, scrap_mat(), 4 if scale < 1.5 else 7, 1.5, Vector2(5, 10) * v, Vector2(1.0, 1.8) * v, 55.0)
 	if big: fire(pos, 6, 0.8, Vector2(1.0, 3.0), 5.0, Vector2(0.8, 1.5) * s * F399.core(pos, s, 0.45), 25.0)
 

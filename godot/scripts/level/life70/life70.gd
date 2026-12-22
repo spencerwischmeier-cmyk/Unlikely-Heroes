@@ -113,7 +113,7 @@ func _haul(r: Rect2, y: float, len_: float, kind: String, tint := Color(1, 1, 1)
 	var body: Node3D = null
 	if kind == "bot":
 		body = _model(BOT, tint, "bot70_%s" % tint.to_html()); body.scale = Vector3.ONE * 0.9; holder.add_child(body)
-		crate.mesh = preload("res://scripts/level/drop536/drop536.gd").crate(_box(Vector3(0.5, 0.4, 0.5))); crate.material_override = _mat("crate", Color(0.52, 0.4, 0.26))
+		crate.mesh = _box(Vector3(0.5, 0.4, 0.5)); crate.material_override = _mat("crate", Color(0.52, 0.4, 0.26))
 	else:
 		var f := _forklift(); f.scale = Vector3.ONE * 1.1; holder.add_child(f)
 		crate.mesh = _box(Vector3(0.9, 0.8, 0.9)); crate.material_override = _mat("crate70", Color(0.85, 0.62, 0.2))
@@ -196,7 +196,7 @@ func _bot_step(it: Dictionary, dt: float, pp: Vector3, d: float) -> void:
 		c.visible = it.dir < 0 or it.pause > 0.0
 
 func _process(dt: float) -> void:
-	if Engine.get_physics_frames() < 150: return   # the level's colliders must be in the physics space before spots are picked
+	if preload("res://scripts/level/cont505/cont505.gd").ticks(self) < 150: return   # the level's colliders must be in the physics space before spots are picked
 	super(dt)
 	if not shown: return
 	# workers step out of sight when a bot comes near and come back when it is quiet again (scenery: no bodies)

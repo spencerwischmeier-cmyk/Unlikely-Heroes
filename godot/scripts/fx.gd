@@ -10,6 +10,7 @@ const F399 := preload("res://scripts/level/fix399/fix399.gd")   # fix399: chunks
 const X135 := preload("res://scripts/level/fix135/fix135.gd")
 const X495 := preload("res://scripts/level/fx495/fx495.gd")   # fx495: streak sparks, swelling smoke, blasts sized to their scale (PC, `--no-fx495`)
 const I267 := preload("res://scripts/level/impact267/impact267.gd")
+const X498 := preload("res://scripts/level/fx498/fx498.gd")   # fx498: bursts of one look asked for together leave as one (PC, `--no-fx498`)
 var shake_request := 0.0
 var hitstop := 0.0
 ## brief slow motion (scale, real seconds left), e.g. a close-call dodge
@@ -109,6 +110,9 @@ func _emit(pos: Vector3, mesh: Mesh, mat: Material, amount: int, life: float, sp
 		p.scale_amount_curve = null
 	preload("res://scripts/level/keep494/keep494.gd").fx(p)   # keep494: keep-scale on, never-meant sizes retuned (`--no-keep494`)
 	X495.shape(p, mesh)   # fx495
+	X498.shape(p, pos)   # fx498
+	pos = preload("res://scripts/level/fx497/fx497.gd").far(p, pos, mesh)   # fx497: thin bits hold their width far off (`--no-fx497`)
+	preload("res://scripts/level/fx498/fx498_probe.gd").note(p)   # fx498 probe: whose burst this is
 	p.local_coords = false
 	if fresh: add_child(p)
 	p.global_position = pos
@@ -130,12 +134,14 @@ func _done(p: CPUParticles3D) -> void:
 
 func sparks(pos: Vector3, color := Color(0.7, 0.98, 1.0), n := 12, speed := 6.0) -> void:
 	S430.at(pos)   # shake430: where a shake in the same moment came from
+	if X498.join("sparks", pos, [color, n, speed]): return   # fx498
 	_emit(pos, _spark_mesh, _bill(color, 3.0), n, 0.35, Vector2(speed * 0.3, speed), Vector3(0, -12, 0), Vector2(0.6, 1.4))
 	X495.real()   # fx495: the glow at its own 0.6 m
 	_emit(pos, _fire_mesh, _bill(color, 2.0), 1, 0.12, Vector2.ZERO, Vector3.ZERO, Vector2(0.6, 0.6))
 
 func puff(pos: Vector3, color := Color(0.85, 0.9, 1.0)) -> void:
 	S430.at(pos)   # shake430: where a shake in the same moment came from
+	if X498.join("puff", pos, [color]): return   # fx498
 	var m := _bill(color, 0.6, false, true)
 	_emit(pos, _smoke_mesh, m, 8, 0.6, Vector2(0.5, 2.0), Vector3(0, 0.5, 0), Vector2(0.3, 0.7), 80, Vector3.UP)
 
@@ -151,6 +157,7 @@ var _x495_bot := false   # fx495: the blast is a bot's death
 func explosion(pos: Vector3, scale := 1.0, chunk_mats: Array = []) -> void:
 	preload("res://scripts/level/rumble424/rumble424.gd").at(pos)   # rumble424
 	S430.at(pos)   # shake430: where a shake in the same moment came from
+	X498.blast(pos, scale)   # fx498
 	X59.boom(pos, scale)   # fx59: ground shockwave, scorch, embers, smoke by size
 	preload("res://scripts/level/danger364/danger364.gd").boom(pos, scale)   # danger364: people react to blasts
 	preload("res://scripts/level/blast393/blast393.gd").boom(pos, scale)   # blast393: the air round a blast is pushed
@@ -244,7 +251,8 @@ func death_burst(pos: Vector3, scale := 1.0, chunk_mats: Array = [], color := Co
 
 ## A trail puff for something falling in flames.
 func smoke_trail(pos: Vector3, scale := 1.0) -> void:
-	if preload("res://scripts/level/vfx255/vfx255.gd").smoke_full(): return   # vfx255: fight smoke cap (PC)
+	if not X498.sending() and preload("res://scripts/level/vfx255/vfx255.gd").smoke_full(): return   # vfx255: fight smoke cap (PC)
+	if X498.join("smoke_trail", pos, [scale]): return   # fx498
 	var m := _bill(Color(0.3, 0.3, 0.34), 1.0, false, true, 0.6)
 	X495.real()   # fx495: puffs at their own size
 	_emit(pos, _smoke_mesh, m, 2, 0.9, Vector2(0.2, 0.8), Vector3(0, 1.0, 0), Vector2(0.5, 1.1) * scale, 60)
@@ -253,7 +261,8 @@ func smoke_trail(pos: Vector3, scale := 1.0) -> void:
 
 ## A thin rising smoke wisp (a damaged bot smouldering). Smoke only, no flame.
 func wisp(pos: Vector3, scale := 1.0) -> void:
-	if preload("res://scripts/level/vfx255/vfx255.gd").smoke_full(): return   # vfx255: fight smoke cap (PC)
+	if not X498.sending() and preload("res://scripts/level/vfx255/vfx255.gd").smoke_full(): return   # vfx255: fight smoke cap (PC)
+	if X498.join("wisp", pos, [scale]): return   # fx498
 	var m := _bill(Color(0.32, 0.32, 0.36), 1.0, false, true, 0.5)
 	X495.real(1.5)   # fx495: a thin wisp (it drew 1 m puffs over the bot)
 	_emit(pos, _smoke_mesh, m, 2, 1.0, Vector2(0.3, 0.9), Vector3(0, 1.6, 0), Vector2(0.35, 0.8) * scale, 25)

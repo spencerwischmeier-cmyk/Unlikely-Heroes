@@ -14,6 +14,7 @@ static var _steel: StandardMaterial3D
 ## Turns the glowing ball `ball` (radius `r`) into a signal light. `foot` is the tub under it, if it had one.
 static func signal_light(ball: MeshInstance3D, r: float, foot: MeshInstance3D = null) -> void:
 	if not ON: return
+	ball.set_meta("bulb531", r)   # walk162 still finds the off-world sign's bulb after its sphere became a lens
 	ball.mesh = lens(r)
 	_ribs(ball.material_override as StandardMaterial3D)
 	if foot == null:

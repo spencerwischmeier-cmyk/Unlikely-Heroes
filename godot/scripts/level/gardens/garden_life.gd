@@ -3,8 +3,9 @@ extends Node3D
 ## flower beds, koi in the conservatory pond, garden bots on their rounds, floating sprocket trails you can
 ## collect, and the garden ambience (birdsong and water, waterfall loops). One node, one _process.
 
+const W527 := preload("res://scripts/level/wing527/wing527.gd")   # butterflies, koi and pollinator drones up close (PC)
+const P505 := preload("res://scripts/level/pick505/pick505.gd")      # pickups up close (PC)
 const M := preload("res://scripts/mats.gd")
-const G587 := preload("res://scripts/level/gull587/gull587.gd")
 const SFX := "res://audio/sfx/"
 
 var butterflies: Array = []    # { n, wings: [MeshInstance3D, MeshInstance3D], c: Vector3, r: float, ph: float, sp: float }
@@ -79,6 +80,7 @@ func add_butterfly(c: Vector3, r := 3.0) -> void:
 	var body := MeshInstance3D.new(); var bm := CapsuleMesh.new(); bm.radius = 0.025; bm.height = 0.16; body.mesh = bm
 	body.rotation.x = PI / 2; body.material_override = M.std(Color(0.15, 0.12, 0.1)); n.add_child(body)
 	butterflies.append({ n = n, wings = wings, c = c, r = r, ph = rng.randf() * TAU, sp = rng.randf_range(0.35, 0.6) })
+	W527.butterfly(butterflies[-1], mat)
 
 func add_bird(c: Vector3, r: float, h := 0.0) -> void:
 	var n := Node3D.new(); add_child(n)
@@ -95,9 +97,7 @@ func add_bird(c: Vector3, r: float, h := 0.0) -> void:
 		var w := MeshInstance3D.new(); w.mesh = bm; w.material_override = mat; w.position = Vector3(s * 0.38, 0, 0); pivot.add_child(w)
 		var tip := MeshInstance3D.new(); var tb := BoxMesh.new(); tb.size = Vector3(0.3, 0.045, 0.22); tip.mesh = tb
 		tip.material_override = dark; tip.position = Vector3(s * 0.85, 0, 0.03); pivot.add_child(tip)
-		G587.wing(w, tip, s)   # gull587
 		wings.append(pivot)
-	G587.body(body, beak)
 	birds.append({ n = n, wings = wings, c = c, r = r, ph = rng.randf() * TAU, sp = rng.randf_range(0.18, 0.3) * (1 if rng.randf() < 0.5 else -1), h = h })
 
 ## a pollinator drone shuttling along route (a loop of points)
@@ -129,6 +129,7 @@ func add_drone(route: Array, buzz := false) -> void:
 			var p := AudioStreamPlayer3D.new(); p.stream = s; p.volume_db = -8; p.unit_size = 2.5; p.max_distance = 18
 			n.add_child(p); p.autoplay = true; p.play(rng.randf())
 	drones.append({ n = n, wings = wings, route = route, i = 0, u = 1.0, sp = rng.randf_range(0.25, 0.4), from = route[0], to = route[0], hold = rng.randf() * 2.0 })
+	W527.drone(drones[-1], n.get_children().filter(func(x): return x is MeshInstance3D and x.mesh is TorusMesh))
 
 func add_koi(c: Vector3, r: float) -> void:
 	var n := Node3D.new(); add_child(n)
@@ -145,6 +146,7 @@ func add_koi(c: Vector3, r: float) -> void:
 	var fm := M.std(col, 0.0, 0.5); fm.cull_mode = BaseMaterial3D.CULL_DISABLED; tm.material_override = fm
 	tail.add_child(tm)
 	koi.append({ n = n, tail = tail, c = c, r = r, ph = rng.randf() * TAU, sp = rng.randf_range(0.3, 0.55) * (1 if rng.randf() < 0.6 else -1) })
+	W527.koi(koi[-1], col, Color(1.0, 0.3, 0.1) if col == Color(1, 1, 1) else Color(1, 1, 1), koi.size())
 
 func add_bot(node: Node3D, a: Vector3, b: Vector3) -> void:
 	if node == null: return
@@ -159,12 +161,15 @@ func add_sprocket(pos: Vector3) -> void:
 		gear_mat.emission = Color(1.0, 0.6, 0.15); gear_mat.emission_energy_multiplier = 1.2
 	var n := Node3D.new(); add_child(n); n.position = pos
 	var g := MeshInstance3D.new(); g.mesh = gear_mesh; g.material_override = gear_mat; g.rotation.x = PI / 2; n.add_child(g)
-	for k in 8:
+	if P505.ON: g.mesh = P505.cog(0.35, 0.045); g.rotation.x = 0.0
+	for k in 0 if P505.ON else 8:
 		var tooth := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(0.1, 0.1, 0.08); tooth.mesh = bm
 		tooth.material_override = gear_mat; var a := k * TAU / 8
 		tooth.position = Vector3(cos(a) * 0.3, sin(a) * 0.3, 0); tooth.rotation.z = a; n.add_child(tooth)
 	var hole := MeshInstance3D.new(); var hm := CylinderMesh.new(); hm.top_radius = 0.09; hm.bottom_radius = 0.09; hm.height = 0.1
-	hole.mesh = hm; hole.material_override = M.std(Color(0.25, 0.2, 0.15)); hole.rotation.x = PI / 2; n.add_child(hole)
+	hole.mesh = hm; hole.material_override = M.std(Color(0.25, 0.2, 0.15)); hole.rotation.x = PI / 2
+	if P505.ON: hole.free()
+	else: n.add_child(hole)
 	sprockets.append({ n = n, pos = pos, ph = rng.randf() * TAU })
 
 ## a sprocket trail along a straight line (count gears from a to b)

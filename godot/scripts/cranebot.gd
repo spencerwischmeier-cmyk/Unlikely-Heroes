@@ -60,6 +60,7 @@ extends Node3D
 signal dead_at(pos: Vector3)
 signal half
 
+const R507 := preload("res://scripts/level/rail507/rail507.gd")      # the wrecked jib's rail up close (PC)
 const MagnetCrate := preload("res://scripts/magnet_crate.gd")
 const Finale := preload("res://scripts/chars/crane_finale.gd")
 const Polish := preload("res://scripts/chars/crane_polish.gd")
@@ -387,7 +388,8 @@ func _build_rail(steel: Material) -> void:
 	rail_path.curve = curve
 	var tube := CSGPolygon3D.new(); tube.mode = CSGPolygon3D.MODE_PATH; tube.path_node = NodePath("..")
 	var poly := PackedVector2Array()
-	for k in 10: poly.append(Vector2(cos(k * TAU / 10), sin(k * TAU / 10)) * 0.13)
+	var ns := R507.sides()
+	for k in ns: poly.append(Vector2(cos(k * TAU / ns), sin(k * TAU / ns)) * 0.13)
 	tube.polygon = poly; tube.path_interval_type = CSGPolygon3D.PATH_INTERVAL_DISTANCE; tube.path_interval = 0.4
 	tube.path_rotation = CSGPolygon3D.PATH_ROTATION_PATH_FOLLOW; tube.smooth_faces = true; tube.material = steel; tube.path_local = true
 	rail_path.add_child(tube)
@@ -399,6 +401,7 @@ func _build_rail(steel: Material) -> void:
 	gt.polygon = gp; gt.path_interval_type = CSGPolygon3D.PATH_INTERVAL_DISTANCE; gt.path_interval = 0.4
 	gt.path_rotation = CSGPolygon3D.PATH_ROTATION_PATH_FOLLOW; gt.material = rail_glow; gt.path_local = true
 	rail_path.add_child(gt)
+	R507.fit(rail_path, curve)
 	# struts holding the rail onto the track
 	for u in [0.2, 0.42, 0.62]:
 		var p := curve.sample_baked(curve.get_baked_length() * u)

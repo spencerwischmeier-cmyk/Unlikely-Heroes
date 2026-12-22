@@ -20,6 +20,7 @@ extends Node
 ## (hidden and not updated past its range) and seeded. PC only: phones build nothing.
 ## `--no-atmos495` = off; `--no-atmos495-<high|smoke|birds>`; `--atmos495-log` = census.
 const Device := preload("res://scripts/device.gd")
+const Fix499 := preload("res://scripts/level/fix499/fix499.gd")
 const A4 := preload("res://scripts/level/env402/env402_air.gd")
 const W225 := preload("res://scripts/level/wind225/wind225.gd")
 const F := preload("res://scripts/level/flake265/flake265.gd")
@@ -37,6 +38,36 @@ var _wind := Vector3(0, 0, 1)   # SkyWorld frame
 var _wind_w := Vector3(0, 0, 1) # world (the plumes simulate in world space)
 var _ht := 0.0
 # far flocks
+# atmos497 (the city after the Crane Bot): `thin` 0..1 thins the far smoke; plumes go out one by one (seeded order) and the
+# rest fade to a lighter column. 0 = as before (atmos495 alone never changes it).
+var thin := 0.0
+var _thin_set := 0.0
+var _gone := {}              # plume index -> true: put out at once (a Continue on a finished save), hidden
+const THIN_OUT := [4, 7, 1, 8, 2, 5]   # the order plumes go out in (the rest keep smoking, lighter)
+
+## plume i still smokes at the current thinning
+func plume_live(i: int) -> bool:
+	var n_out := roundi(thin * minf(THIN_OUT.size(), _plumes.size() * 2.0 / 3.0))
+	var r := THIN_OUT.find(i)
+	return r < 0 or r >= n_out
+
+func _plume_alpha(e: CPUParticles3D) -> void:
+	var a := lerpf(1.0, 0.5, thin)
+	var g := e.color_ramp
+	var c := g.get_color(1)
+	g.colors = PackedColorArray([Color(c, 0.0), Color(c, 0.5 * a), Color(c, 0.3 * a), Color(c, 0.0)])
+
+## atmos497: thinned to v at once (Continue on a finished save): the plumes already out show no column at all
+func snap_thin(v: float) -> void:
+	thin = v
+	_gone.clear()
+	for i in _plumes.size():
+		var e: CPUParticles3D = _plumes[i]
+		if not plume_live(i): _gone[i] = true; e.emitting = false; e.visible = false
+		elif not e.emitting: e.emitting = true; e.restart()   # (dev pair) back on at once: its 24 s preprocess fills the column
+		_plume_alpha(e)
+	_thin_set = thin
+
 var _flocks: Array = []      # { node, c, r: Vector2, h, w, ph }
 var _plumes: Array = []      # CPUParticles3D
 var _gate := 0.0
@@ -133,6 +164,7 @@ func _build_high(sw: Node3D) -> void:
 	var mi := MultiMeshInstance3D.new(); mi.name = "Atmos495High"; mi.multimesh = _hmm; mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.extra_cull_margin = 120.0
+	Fix499.drawn(mi)
 	sw.add_child(mi)
 	_high_mi = mi
 	stats.high = puffs.size()
@@ -255,7 +287,7 @@ func _build_birds(sw: Node3D) -> void:
 	var mesh := _bird_mesh()
 	var rng := RandomNumberGenerator.new(); rng.seed = 495003
 	for f in FLOCKS:
-		var n := Node3D.new(); n.name = "Atmos495Flock"; sw.add_child(n)
+		var n := Node3D.new(); n.name = "Atmos495Flock"; Fix499.drawn(n); sw.add_child(n)
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = mesh
 		mm.instance_count = int(f[4])
 		for k in mm.instance_count:
@@ -301,8 +333,14 @@ func _process(dt: float) -> void:
 	_gate -= dt
 	if _gate <= 0.0:
 		_gate = 0.5
-		for e in _plumes:
-			var on_ := cp.distance_to((e as Node3D).global_position) < GATE
-			if (e as CPUParticles3D).emitting != on_:
-				(e as CPUParticles3D).emitting = on_
-			(e as Node3D).visible = on_ and shown
+		for i in _plumes.size():
+			var e: CPUParticles3D = _plumes[i]
+			var near_ := cp.distance_to(e.global_position) < GATE
+			var live := plume_live(i)
+			if live: _gone.erase(i)
+			var on_ := near_ and live
+			if e.emitting != on_:
+				e.emitting = on_
+			e.visible = near_ and shown and not _gone.has(i)
+			if thin != _thin_set: _plume_alpha(e)
+		_thin_set = thin

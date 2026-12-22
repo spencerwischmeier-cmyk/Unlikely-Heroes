@@ -18,6 +18,7 @@ extends Node
 ## fog / Vesk's rim untouched; signs untouched. PC only: phones build nothing.
 ## `--no-atmos496` = off; `--no-atmos496-<windows|fans|laundry|figures>`; `--atmos496-log` = census.
 const Device := preload("res://scripts/device.gd")
+const Fix499 := preload("res://scripts/level/fix499/fix499.gd")
 const Kit := preload("res://scripts/level/env361/env361_kit.gd")
 const W225 := preload("res://scripts/level/wind225/wind225.gd")
 const F := preload("res://scripts/level/flake265/flake265.gd")
@@ -50,6 +51,10 @@ var _lt := 0.0
 var _bmm: MultiMesh
 var _hmm: MultiMesh
 var _figs: Array = []                      # { o: Vector3 (inside), n: Vector3, out: float 0..1, state: int, t: float, h: float }
+# atmos497 (the city after the Crane Bot): `rec` 0..1 = how far the city has recovered. More windows lit (rooms lit longer,
+# dark for less), figures out on the balconies more often and for longer. 0 = as before (atmos496 alone never changes it).
+var rec := 0.0
+var roofs: Array = []                      # the flat roofs: { hs (house), fan: bool, line: float (+-1 the edge its line is on, 0 none) }
 
 static func on() -> bool:
 	return not OS.get_cmdline_user_args().has("--no-atmos496") and not Device.phone()
@@ -133,6 +138,7 @@ static func _lit_mat() -> StandardMaterial3D:
 
 func _mmi(mm: MultiMesh, mat: Material, nm: String) -> MultiMeshInstance3D:
 	var mi := MultiMeshInstance3D.new(); mi.name = nm; mi.multimesh = mm; mi.material_override = mat
+	Fix499.drawn(mi)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_host.add_child(mi)
 	return mi
@@ -221,6 +227,26 @@ func _balcony(B, p: Vector3, n: Vector3, t: Vector3, slab: Material, rail: Mater
 	B.add("rail496", Kit.K.ubox(), rail, Transform3D(Basis(t * 1.9, Vector3.UP * 0.05, n * 0.05), base + Vector3.UP * 1.0 + n * 0.92))
 	out.append({ o = base, n = n, t = t, out = 0.0, state = 0, h = rng.randf_range(0.92, 1.06), stay = 0.0 })
 
+## atmos497: the city as recovered to v at once (a Continue on a finished save): windows lit at the share they settle to
+## (seeded), and some figures already out at their rails. Their own clocks carry on from there.
+func snap_rec(v: float) -> void:
+	rec = v
+	var rng := RandomNumberGenerator.new(); rng.seed = 497100
+	var share := lerpf(0.36, 0.78, v)
+	for i in _win.size():
+		var w: Dictionary = _win[i]
+		w.on = rng.randf() < share
+		w.k = 1.0 if w.on else 0.0
+		w.next = rng.randf_range(5.0, 140.0)
+		if _wmm: _wmm.set_instance_color(i, WIN_DARK.lerp(w.lit, float(w.k)))
+	for i in _figs.size():
+		var f: Dictionary = _figs[i]
+		var out_ := rng.randf() < 0.4 * v
+		f.state = 2 if out_ else 0
+		f.out = 1.0 if out_ else 0.0
+		f.t = rng.randf_range(4.0, 30.0) if out_ else rng.randf_range(5.0, 60.0) * (1.0 - 0.65 * v)
+		if _bmm: _place_fig(i)
+
 ## figure i: inside the wall (out 0) .. on the balcony (out 1), standing at the rail
 func _place_fig(i: int) -> void:
 	var f: Dictionary = _figs[i]
@@ -245,6 +271,8 @@ func _build_roofs(B, houses: Array) -> void:
 		var top: float = hs.top + 0.4
 		var bx := x.basis.x; var bz := x.basis.z
 		var roll := rng.randf()
+		var info := { hs = hs, fan = part("fans") and roll < 0.6, line = 0.0 }
+		roofs.append(info)
 		if part("fans") and roll < 0.6:
 			var p := Vector3(x.origin.x, top, x.origin.z) + bx * rng.randf_range(-0.22, 0.22) + bz * rng.randf_range(-0.22, 0.22)
 			B.add("fanbox496", Kit.ucyl(), housing, Transform3D(Basis().scaled(Vector3(1.9, 0.7, 1.9)), p + Vector3.UP * 0.35))
@@ -254,7 +282,9 @@ func _build_roofs(B, houses: Array) -> void:
 			var along := bx if bx.length() >= bz.length() else bz
 			var across := bz if along == bx else bx
 			var half := along.length() * 0.5 - 0.5
-			var c := Vector3(x.origin.x, top, x.origin.z) + across * (0.3 if rng.randf() < 0.5 else -0.3)
+			var side := 1.0 if rng.randf() < 0.5 else -1.0
+			info.line = side
+			var c := Vector3(x.origin.x, top, x.origin.z) + across * 0.3 * side
 			var u := along.normalized()
 			var a0 := c - u * half; var a1 := c + u * half
 			for q in [a0, a1]:
@@ -300,20 +330,24 @@ func _place_fans() -> void:
 
 func _place_sheets(t: float) -> void:
 	var calm := Game.calm()
+	var wdir := (_sw.global_transform.basis.inverse() * Vector3(W225.dir().x, 0, W225.dir().y)) if _sw else Vector3.FORWARD
 	for i in _sheets.size():
-		var sh: Dictionary = _sheets[i]
-		var top: Vector3 = sh.top
-		var g := W225.strength_at(_sw.to_global(top) if _sw else top, t) / W225.STRENGTH     # ~0.7 .. 1.3
-		var sway := (0.18 + 0.22 * (g - 0.7)) + 0.09 * sin(t * (1.4 + 0.3 * g) + float(sh.ph))
-		if calm: sway *= 0.5
-		var n: Vector3 = sh.n
-		var wdir := (_sw.global_transform.basis.inverse() * Vector3(W225.dir().x, 0, W225.dir().y)) if _sw else Vector3.FORWARD
-		var sgn := 1.0 if wdir.dot(n) >= 0.0 else -1.0
-		var axis: Vector3 = sh.axis
-		var R := Basis(axis, -sway * sgn)
-		var s: Vector2 = sh.s
-		var b := Basis(axis * s.x, Vector3.UP * s.y, n)
-		_lmm.set_instance_transform(i, Transform3D(R * b, top + R * (Vector3.DOWN * s.y * 0.5)))
+		_lmm.set_instance_transform(i, sheet_xf(_sheets[i], t, calm, wdir, _sw))
+
+## a sheet on its line, swung downwind by the shared wind (wind225's gust band at that spot); wdir = the wind in sw's frame.
+## `grow` 0..1 scales it from its peg (atmos497 hangs new ones)
+static func sheet_xf(sh: Dictionary, t: float, calm: bool, wdir: Vector3, sw: Node3D, grow := 1.0) -> Transform3D:
+	var top: Vector3 = sh.top
+	var g := W225.strength_at(sw.to_global(top) if sw else top, t) / W225.STRENGTH     # ~0.7 .. 1.3
+	var sway := (0.18 + 0.22 * (g - 0.7)) + 0.09 * sin(t * (1.4 + 0.3 * g) + float(sh.ph))
+	if calm: sway *= 0.5
+	var n: Vector3 = sh.n
+	var sgn := 1.0 if wdir.dot(n) >= 0.0 else -1.0
+	var axis: Vector3 = sh.axis
+	var R := Basis(axis, -sway * sgn)
+	var s: Vector2 = sh.s * maxf(grow, 0.001)
+	var b := Basis(axis * s.x, Vector3.UP * s.y, n)
+	return Transform3D(R * b, top + R * (Vector3.DOWN * s.y * 0.5))
 
 # ------------------------------------------------------------------ per frame
 func _process(dt: float) -> void:
@@ -339,7 +373,7 @@ func _process(dt: float) -> void:
 					w.next = float(w.next) - _wt
 					if float(w.next) <= 0.0:
 						w.on = not bool(w.on)
-						w.next = _rng.randf_range(25.0, 140.0) * (1.0 if w.on else 0.6)
+						w.next = _rng.randf_range(25.0, 140.0) * ((1.0 + rec) if w.on else 0.6 * (1.0 - 0.5 * rec))
 				var goal := 1.0 if w.on else 0.0
 				if not is_equal_approx(float(w.k), goal):
 					w.k = move_toward(float(w.k), goal, _wt / 2.5)
@@ -366,10 +400,10 @@ func _process(dt: float) -> void:
 				1:      # stepping out
 					f.out = minf(1.0, float(f.out) + dt / 1.6)
 					_place_fig(i)
-					if float(f.out) >= 1.0: f.state = 2; f.t = _rng.randf_range(8.0, 30.0)
+					if float(f.out) >= 1.0: f.state = 2; f.t = _rng.randf_range(8.0, 30.0) * (1.0 + 0.6 * rec)
 				2:      # at the rail
 					if float(f.t) <= 0.0: f.state = 3
 				3:      # going back in
 					f.out = maxf(0.0, float(f.out) - dt / 1.6)
 					_place_fig(i)
-					if float(f.out) <= 0.0: f.state = 0; f.t = _rng.randf_range(40.0, 160.0)
+					if float(f.out) <= 0.0: f.state = 0; f.t = _rng.randf_range(40.0, 160.0) * (1.0 - 0.65 * rec)

@@ -18,7 +18,7 @@ static func airship(env: MeshInstance3D, cab: MeshInstance3D, fins: Array) -> vo
 		_kept["env"] = _envelope(); _kept["fin"] = _tail(); _kept["win"] = _windows(); _kept["hull"] = _cabin()
 		var m := StandardMaterial3D.new(); m.albedo_color = Color(0.3, 0.24, 0.2); m.roughness = 0.6; _kept["dark"] = m
 	env.mesh = _kept["env"]
-	(env.material_override as StandardMaterial3D).vertex_color_use_as_albedo = true
+	(env.material_override as StandardMaterial3D).vertex_color_use_as_albedo = true; (env.material_override as StandardMaterial3D).vertex_color_is_srgb = true   # true558: dark bands and seams read as linear on Forward+
 	for f: MeshInstance3D in fins: f.mesh = _kept["fin"]
 	cab.mesh = _kept["win"]
 	J535._mesh(cab, _kept["hull"], _kept["dark"]).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

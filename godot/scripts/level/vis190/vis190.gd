@@ -60,13 +60,17 @@ func _is_chain_hook(n: Node) -> bool:
 	return false
 
 # ------------------------------------------------------------------ K: spikes
+const A498 := preload("res://scripts/level/arena498/arena498.gd")
 func _spikes() -> void:
+	var keels: bool = preload("res://scripts/device.gd").tier() == "pc" and not OS.get_cmdline_user_args().has("--no-under500") and OS.get_cmdline_user_args().has("--under500-keels")  # held for Spencer's look: off unless --under500-keels
 	var walks := _walkways()
 	var rng := RandomNumberGenerator.new(); rng.seed = 190190
 	var B: Node = L.get_node_or_null("Below84")
 	if B != null:
 		var mmi := B.get_node_or_null("UnderSpikes") as MultiMeshInstance3D
 		if mmi != null and mmi.multimesh != null: _thin_mm(mmi, walks, rng, 0.52, "spikes")
+	# vfix495: the spikes above moved, so the draws they use up changed. Carry on from where they used to end, so the same cones stay hidden
+	if preload("res://scripts/level/vfix495/vfix495.gd").on("order"): rng.state = 1170496324630416458
 	# sky171's rock cones are single meshes: hide those under a walkway, and thin the rest by jitter
 	for mi in L.find_children("*", "MeshInstance3D", true, false):
 		var m := mi as MeshInstance3D
@@ -74,10 +78,13 @@ func _spikes() -> void:
 		if (m.material_override as ShaderMaterial).shader == null or not String((m.material_override as ShaderMaterial).shader.resource_path).ends_with("sky171_rock.gdshader"): continue
 		var p := m.global_position
 		var ab: AABB = m.global_transform * m.get_aabb()
+		# under500: this also hid the whole rock keel of nearly every main island (a walkway joins each of them), which left
+		# bare slabs with their engine floating alone below. Only the small cones were meant to go
+		if ab.size.y > 8.0 and keels: continue
 		if _under_walk(ab, walks):
 			m.visible = false; stats.under += 1; continue
 		if ab.size.y > 8.0: continue                      # the big island keels stay; only the small ones thin out
-		if rng.randf() < 0.34: m.visible = false; stats.cones += 1
+		if rng.randf() < 0.34 and not A498.stands(L, ab): m.visible = false; stats.cones += 1      # arena498: not the dish's stand
 
 func _thin_mm(mmi: MultiMeshInstance3D, walks: Array, rng: RandomNumberGenerator, drop: float, kind: String) -> void:
 	var mm := mmi.multimesh

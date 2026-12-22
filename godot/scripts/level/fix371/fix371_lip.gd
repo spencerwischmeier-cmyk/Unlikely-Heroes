@@ -14,6 +14,7 @@ static var ON: bool = not OS.get_cmdline_user_args().has("--no-fix371")
 static var _lips: Array = []        # [MeshInstance3D, AABB]
 static var _found := false
 static var _t := 0
+static var early := false           # press561 made the list while the title was up
 static var _lvl := 0                # the level the lips were found in (a reload builds a new level)
 
 ## the lips of the current level (found once per level)
@@ -21,13 +22,21 @@ static func ensure() -> bool:
 	var L: Node = Game.level
 	if L == null or not is_instance_valid(L): return false
 	if L.get_instance_id() != _lvl:
-		_lvl = L.get_instance_id(); _lips.clear(); _found = false
+		_lvl = L.get_instance_id(); _lips.clear(); _found = false; early = false
 	if _found and Time.get_ticks_msec() - _t > 5000:
 		_t = Time.get_ticks_msec()
 		for e in _lips:
-			if not is_instance_valid(e[0]): _lips.clear(); _found = false; break     # (freed by a rebuild: look again, at most every 5 s)
+			if not is_instance_valid(e[0]):
+				if early: _lips = _lips.filter(func(x): return is_instance_valid(x[0])); break
+				_lips.clear(); _found = false; break     # (freed by a rebuild: look again, at most every 5 s)
+		early = false     # (press561's list: pieces merged away since the title are dropped once, no second search in play)
 	if not _found: _find(L); _t = Time.get_ticks_msec()
 	return true
+
+## press561: the search while the title is up
+static func title() -> void:
+	if _found and _lvl == Game.level.get_instance_id(): return
+	ensure(); early = true
 
 static func _find(L: Node) -> void:
 	_found = true

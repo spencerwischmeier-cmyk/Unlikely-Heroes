@@ -58,12 +58,20 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--repeat271-log="): out = a.substr(16)
 		if a.begins_with("--repeat271-roam="): roam_s = float(a.substr(17))
+	if OS.get_cmdline_user_args().has("--repeat271-make"): _make.call_deferred(); return
 	Snd.line_started.connect(_on_line)
 	if roam_s > 0.0:
 		Game.cutscene_finished.connect(func(id): if id == "outro": _roam0 = t + 3.0)
 		Game.progress_restored.connect(func(_z): if Game.is_complete("yard"): _roam0 = t + 3.0)
 		Game.level_complete.connect(func(_id): if OS.get_cmdline_user_args().has("--no-cutscenes"): _roam0 = t + 8.0)
 	rows.append("t\tkind\tkey\tvariant\tx\tz\tzone\textra")
+
+## `--repeat271-make` (with --save=X): writes a finished save for `--auto-continue --save=X --repeat271-roam=<s>`, and quits
+func _make() -> void:
+	await get_tree().create_timer(3.0).timeout
+	for z in Game.level.zones: Game.complete(z.id)
+	for k in ["hint:dodger_ping", "seen:roller"]: Game.data.collected[k] = true
+	Game.save(); print("[repeat271] finished save written"); get_tree().quit()
 
 func _zone() -> String:
 	var st = Game.story
@@ -92,6 +100,7 @@ func _process(dt: float) -> void:
 	_hook_dodger()
 	_anim(dt)
 	_roam(dt)
+	_looks(dt)
 	_flush_t += dt
 	if _flush_t > 30.0: _flush_t = 0.0; _write()
 
@@ -248,10 +257,57 @@ func _roam(dt: float) -> void:
 		_row("roam", area, "", _vesk())
 		return
 
+## citlook497: `look` rows, once a second while people are in view: how many are on screen (45 m, nothing solid between), how
+## many have an exact double on screen (kind, outfit, what they wear) and how many have one within SIDE_M. extra = on
+## screen|with a double|side by side|pairs, key = the look standing side by side. `_print_looks` sums them up on exit.
+const LOOK_R := 45.0
+const SIDE_M := 6.0
+var _look_t := 0.0
+var _look_sum := {}     # area -> [views, people, with a double, side by side, pairs side by side]
+func _looks(dt: float) -> void:
+	_look_t += dt
+	if _look_t < 1.0 or (roam_s > 0.0 and (_roam0 < 0.0 or t < _roam0 + 2.0)): return
+	_look_t = 0.0
+	var cam := get_viewport().get_camera_3d()
+	if cam == null: return
+	var sp := cam.get_world_3d().direct_space_state
+	var seen: Array = []
+	for ap in _anims:
+		if not is_instance_valid(ap) or not ap.is_inside_tree(): continue
+		var m := ap.get_parent() as Node3D
+		if m == null or not m.is_visible_in_tree() or not m.scene_file_path.get_file().begins_with("cit_"): continue
+		var p := m.global_position + Vector3(0, 1.1, 0)
+		if p.distance_to(cam.global_position) > LOOK_R or not cam.is_position_in_frustum(p): continue
+		if not sp.intersect_ray(PhysicsRayQueryParameters3D.create(cam.global_position, p, 1)).is_empty(): continue
+		var w: Array = m.get_parent().get_meta("citlook495", [m.scene_file_path.get_file().get_basename(), 0, 0])
+		seen.append(["%s:%d:%d" % w, p])
+	if seen.size() < 2: return
+	var tw := 0; var side := 0; var pairs := 0; var who := ""
+	for i in seen.size():
+		var a := false; var b := false
+		for j in seen.size():
+			if i == j or seen[i][0] != seen[j][0]: continue
+			a = true
+			if (seen[i][1] as Vector3).distance_to(seen[j][1]) < SIDE_M:
+				b = true; who = seen[i][0]
+				if j > i: pairs += 1
+		tw += int(a); side += int(b)
+	_row("look", who, "", _vesk(), "%d|%d|%d|%d" % [seen.size(), tw, side, pairs])
+	var area: String = AREAS[int((t - _roam0) / AREA_S) % AREAS.size()] if roam_s > 0.0 else _zone()
+	for k in [area, "ALL"]:
+		var q: Array = _look_sum.get_or_add(k, [0, 0, 0, 0, 0])
+		q[0] += 1; q[1] += seen.size(); q[2] += tw; q[3] += side; q[4] += pairs
+
+func _print_looks() -> void:
+	for k in _look_sum:
+		var q: Array = _look_sum[k]
+		print("[repeat271] looks %-9s views %4d, people %5.1f a view, with a double in view %4.1f%%, double within %d m %4.1f%%, pairs side by side %d" % [k, q[0], q[1] / float(q[0]), 100.0 * q[2] / q[1], int(SIDE_M), 100.0 * q[3] / q[1], q[4]])
+
 func _write() -> void:
 	var f := FileAccess.open(out, FileAccess.WRITE)
 	if f: f.store_string("\n".join(rows) + "\n")
 
 func _exit_tree() -> void:
 	_write()
+	_print_looks()
 	print("[repeat271] %d rows -> %s" % [rows.size() - 1, out])

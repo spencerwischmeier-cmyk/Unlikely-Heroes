@@ -199,6 +199,7 @@ func _in_yard(p: Vector3) -> bool:
 
 ## Grudd over the loudspeakers: chime, then the line from the speaker nearest Vesk, with a subtitle.
 func announce(id: String, force := false) -> bool:
+	if load("res://scripts/level/roam496/roam496.gd").grudd_off(): return false   # roam496: no Grudd on the PA once the city is free (the pen's lever)
 	var path := "res://audio/voice/%s.mp3" % id
 	if not ResourceLoader.exists(path): return false
 	if pa_player.playing and not force: return false

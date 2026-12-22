@@ -61,7 +61,7 @@ class Aim extends Node:
 	func _physics_process(_dt: float) -> void:
 		var cam = Game.cam
 		var p = Game.player
-		if not have or cam == null or p == null or p.using_pad or not cam.camera.current: return
+		if not have or cam == null or p == null or preload("res://scripts/level/pad499/pad499.gd").aim(p) or not cam.camera.current: return
 		var dy: float = angle_difference(cam.rotation.y, cam.yaw + PI + cam.extra_yaw)
 		var dp: float = clampf(cam.pitch, -0.7, 0.55) + pitch_off - cam.pitch_node.rotation.x
 		if absf(dy) > 1.0 or absf(dp) > 1.0: return      # something else posed the rig (cutscene, snap): leave it

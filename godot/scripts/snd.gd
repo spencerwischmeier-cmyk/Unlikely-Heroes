@@ -25,6 +25,8 @@ const T302 := preload("res://scripts/level/truth302/truth302.gd")   # truth302: 
 const B388 := preload("res://scripts/level/bark388/bark388.gd")   # bark388: a line that no longer fits the moment is not said
 const V282 := preload("res://scripts/level/vo282/vo282.gd")   # vo282: per-line voice trims
 const S340 := preload("res://scripts/level/seams340/seams340.gd")   # seams340: no sound cut dead at a hand-over
+const H517 := preload("res://scripts/level/hold517/hold517.gd")   # hold517: the voice hold's silence is one kept clip
+const M518 := preload("res://scripts/level/music518/music518.gd")   # music518: a faded-out theme waits paused at its place (PC)
 const S322 := preload("res://scripts/level/subs322/subs322.gd")   # subs322: reading time before the next queued line
 const V176 := preload("res://scripts/level/voice176/voice176.gd")   # voice176: one budget for all voice lines (pacing, mission hold, Vesk gain, ducking)
 const DIR := "res://audio/sfx/"
@@ -183,9 +185,8 @@ func _ready() -> void:
 	if snd_log: line_started.connect(func(id, sp, t): print("[line] %.1f %s%s %s: %s" % [Time.get_ticks_msec() / 1000.0, id,
 		" (over a voice)" if voice_player and voice_player.playing and voice_player.stream and not (voice_player.stream is AudioStreamWAV) and not voice_player.stream.resource_path.ends_with(id + ".ogg") else "", sp, t]))
 	_setup_buses()
-	for f in DirAccess.get_files_at(DIR):
-		var n := f.trim_suffix(".import").trim_suffix(".remap")
-		if (n.ends_with(".ogg") or n.ends_with(".mp3")) and not streams.has(n.get_basename()):
+	for n in preload("res://scripts/level/phone495/res_dir.gd").files(DIR, ["ogg", "mp3"]):
+		if not streams.has(n.get_basename()):
 			streams[n.get_basename()] = DIR + n
 	if not audio20:
 		for n in AUDIO20_FILES: streams.erase(n)
@@ -282,6 +283,7 @@ const F353 := preload("res://scripts/level/foley353/foley353.gd")
 const O363 := preload("res://scripts/level/occl363/occl363.gd")
 const W365 := preload("res://scripts/level/windsnd365/windsnd365.gd")   # windsnd365: the shaders' wind clock
 const B368 := preload("res://scripts/level/boom368/boom368.gd")
+const W498 := preload("res://scripts/systems/web_audio_stream.gd")   # phone498: long sounds stream on the web
 const SI433P := preload("res://scripts/level/shotid433/shotid433_probe.gd")   # shotid433 probe hook
 const W455P := preload("res://scripts/level/wrench455/wrench455_probe.gd")   # wrench455 probe hook
 const V401 := preload("res://scripts/level/vesksnd401/vesksnd401.gd")   # vesksnd401: Vesk's own sounds in the mix
@@ -305,7 +307,9 @@ func _play2(c: String, db: float, pitch: float, key: String) -> void:
 	if c == "" or not streams.has(c): return
 	var p: AudioStreamPlayer = _free_player(pool, key)
 	if audio20: db += FILE_TRIM.get(c, 0.0)
-	p.stream = stream(c); p.volume_db = db + U374.file_db(c) + V401.file_db(key, c); p.pitch_scale = pitch; p.set_meta("n", key); p.bus = V401.bus(key, U374.bus_for(key, c)); p.play()   # vesksnd401: level inside the group, Vesk's panned bus
+	p.stream = stream(c); p.volume_db = db + U374.file_db(c) + V401.file_db(key, c); p.pitch_scale = pitch; p.set_meta("n", key); p.bus = V401.bus(key, U374.bus_for(key, c))   # vesksnd401: level inside the group, Vesk's panned bus
+	if W498.POOLS: W498.pool_play(p)   # phone498: long sounds stream on the web
+	p.play()
 	if V401.LOG: V401.heard(p, key, c)   # vesksnd401 logger
 	if SI433P.LOG: SI433P.heard(p, key)   # shotid433 probe
 
@@ -325,7 +329,9 @@ func _play3(c: String, pos: Vector3, db: float, pitch: float, key: String) -> vo
 	var p: AudioStreamPlayer3D = _free_player(pool3, key)
 	if audio20: db += FILE_TRIM.get(c, 0.0)
 	p.stream = stream(c); p.volume_db = db; p.pitch_scale = pitch; p.set_meta("n", key)
-	p.global_position = pos; E326.shape(p, key); O363.at_play(p); if not B368.at_play(p): p.play()   # ears326: off-screen enemy warnings roll off gentler; occl363: behind a wall
+	p.global_position = pos; E326.shape(p, key); O363.at_play(p)
+	if W498.POOLS: W498.pool_play(p)   # phone498: long sounds stream on the web
+	if not B368.at_play(p): p.play()   # ears326: off-screen enemy warnings roll off gentler; occl363: behind a wall
 	P457.started3(p)   # pause457: under the pause menu it waits for the resume
 	if V401.LOG: V401.heard(p, key, c)   # vesksnd401 logger
 	if SI433P.LOG: SI433P.heard(p, key)   # shotid433 probe
@@ -541,6 +547,26 @@ func _adaptive_start(fade: float) -> void:
 	if _dir(): director.pick_track(fade)
 	else: set_track("skyharbor", fade)   # no director (another scene): the plain theme
 
+## a track's player, silent and not started
+func _make_track(t: String, db: float) -> Dictionary:
+	var path := MUSIC_DIR + t + (".ogg" if ResourceLoader.exists(MUSIC_DIR + t + ".ogg") else ".mp3")
+	if not ResourceLoader.exists(path): return {}
+	var s: AudioStream = (load(path) as AudioStream).duplicate()
+	if "loop" in s: s.loop = true
+	if "loop_offset" in s and loop_points.has(t): s.loop_offset = float(loop_points[t])
+	s = preload("res://scripts/level/music495/music495.gd").layer(t, s)   # music495: rhythm / melody layers locked to the theme
+	var p := AudioStreamPlayer.new(); p.stream = s; p.volume_db = -60; p.bus = "Music"; add_child(p)
+	music_players.append(p)
+	var tr := {p = p, fade = 0.0, rate = 1.0, pos = 0.0, db = db}
+	tracks[t] = tr
+	return tr
+
+## music519: set theme t up ahead of its first play: it starts unheard and _music_process parks it (music518)
+func ready_track(t: String) -> void:
+	if tracks.has(t): return
+	var tr := _make_track(t, 0.0)
+	if not tr.is_empty(): tr.p.play(0.0)
+
 ## crossfade to a track (fade seconds); area and combat themes resume where they left off
 func set_track(t: String, fade := 1.5, db := 0.0) -> void:
 	if t == track: return
@@ -548,19 +574,11 @@ func set_track(t: String, fade := 1.5, db := 0.0) -> void:
 	for k in tracks: tracks[k].rate = 1.0 / maxf(fade, 0.05)
 	if t == "": return
 	var tr: Dictionary = tracks.get(t, {})
-	if tr.is_empty():
-		var path := MUSIC_DIR + t + (".ogg" if ResourceLoader.exists(MUSIC_DIR + t + ".ogg") else ".mp3")
-		if not ResourceLoader.exists(path): return
-		var s: AudioStream = (load(path) as AudioStream).duplicate()
-		if "loop" in s: s.loop = true
-		if "loop_offset" in s and loop_points.has(t): s.loop_offset = float(loop_points[t])
-		s = preload("res://scripts/level/music495/music495.gd").layer(t, s)   # music495: rhythm / melody layers locked to the theme
-		var p := AudioStreamPlayer.new(); p.stream = s; p.volume_db = -60; p.bus = "Music"; add_child(p)
-		music_players.append(p)
-		tr = {p = p, fade = 0.0, rate = 1.0, pos = 0.0, db = db}
-		tracks[t] = tr
+	if tr.is_empty(): tr = _make_track(t, db)
+	if tr.is_empty(): return
 	tr.rate = 1.0 / maxf(fade, 0.05); tr.db = db
-	if not tr.p.playing:
+	if M518.go_on(tr.p): pass
+	elif not tr.p.playing:
 		var resume: bool = t.begins_with("area_") or t.begins_with("combat_") or t == "shop"
 		tr.p.play(tr.pos if resume else 0.0)
 
@@ -576,8 +594,9 @@ func _music_process(dt: float) -> void:
 		set_db(p, music_db + tr.db + linear_to_db(maxf(tr.fade, 0.001)) - sting_depth * sting_duck - impact + Mix53.music_trim(k) \
 			+ (2.5 * music_lift if k == track else 0.0))
 		p.pitch_scale = 1.0 + (0.03 * music_lift if k == track else 0.0)
-		if tr.fade <= 0.0 and p.playing:
-			tr.pos = p.get_playback_position(); p.stop()
+		if tr.fade <= 0.0 and p.playing and not M518.parked(p):
+			tr.pos = p.get_playback_position()
+			if not M518.resumes(k) or not M518.park(p): p.stop()
 
 ## a short musical stinger over the music
 func sting(n: String, db := 0.0, duck_db := 9.0, duck_time := -1.0) -> void:
@@ -696,6 +715,7 @@ func talking() -> bool:
 func _play_hold() -> bool:
 	var rem := _hold_until - Time.get_ticks_msec() / 1000.0
 	if rem <= 0.05: return false
+	if H517.ON: H517.play(voice_player, rem); return true   # hold517: one kept clip, a new one waits for the mixer
 	var w := AudioStreamWAV.new()
 	w.format = AudioStreamWAV.FORMAT_8_BITS; w.mix_rate = 4000
 	var d := PackedByteArray(); d.resize(int(rem * 4000.0)); d.fill(0)

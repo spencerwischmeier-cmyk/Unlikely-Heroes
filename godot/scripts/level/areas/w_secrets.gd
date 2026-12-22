@@ -83,9 +83,10 @@ static func _twin_lines(L, live, dark: Material, deck: Material) -> void:
 	L.label("HOP >>", Vector3(9.2, 0.0, 44.0), 1.0, Color(1, 1, 0.92), 0.0)
 	L.hint_sign("TWIN LINES - jump and steer to hop across. The near line is cut!", Vector3(9.5, 0, 43.2), 0.0)
 	# the roost
-	L.box(Vector3(13.3, 3.75, 80), Vector3(6, 0.5, 7.5), deck)
+	var top: MeshInstance3D = L.box(Vector3(13.3, 3.75, 80), Vector3(6, 0.5, 7.5), deck)
 	L.cyl(Vector3(13.3, 1.6, 80), 2.6, 0.15, 3.8, dark, 8)
-	L.box(Vector3(13.3, 4.02, 80), Vector3(6.05, 0.05, 7.55), L.glow_warm, false)
+	var rim: MeshInstance3D = L.box(Vector3(13.3, 4.02, 80), Vector3(6.05, 0.05, 7.55), L.glow_warm, false)
+	preload("res://scripts/level/roost559/roost559.gd").dress(top, rim)      # the glow is an edge, not the floor (PC)
 	S558.parapet(L.box(Vector3(13.3, 4.5, 83.65), Vector3(6, 1.0, 0.2), dark), Vector3(6, 1.0, 0.2))             # a low parapet at the far end
 	_cache(L, live, "twin", Vector3(12.8, 4.0, 82.9), 0.0)          # against the far parapet, in line with the rail
 	L.pickup_spots.append({ kind = "washer", id = "sec_twin", pos = Vector3(12.8, 4.8, 81.0) })
@@ -99,9 +100,10 @@ static func _pop_line(L, live, dark: Material, deck: Material) -> void:
 	L.box(end + Vector3(-0.1, 0, 0.12), Vector3(0.3, 0.3, 0.3), M.glow(Color(1, 0.7, 0.23), 3.0), false)
 	_chalk(L, "POP!", end + Vector3(0.6, 1.6, -0.5), 2.47, 1.1)
 	var c := Vector3(-41.65, 4.55, 53.35)
-	L.box(c, Vector3(6, 0.5, 6), deck)
+	var top: MeshInstance3D = L.box(c, Vector3(6, 0.5, 6), deck)
 	L.cyl(c + Vector3(0, -2.15, 0), 2.5, 0.15, 3.8, dark, 8)
-	L.box(c + Vector3(0, 0.27, 0), Vector3(6.05, 0.05, 6.05), L.glow_warm, false)
+	var rim: MeshInstance3D = L.box(c + Vector3(0, 0.27, 0), Vector3(6.05, 0.05, 6.05), L.glow_warm, false)
+	preload("res://scripts/level/roost559/roost559.gd").dress(top, rim)      # the glow is an edge, not the floor (PC)
 	S558.parapet(L.box(c + Vector3(0, 0.75, 2.9), Vector3(6, 1.0, 0.2), dark), Vector3(6, 1.0, 0.2))          # a low parapet on the far sides
 	S558.parapet(L.box(c + Vector3(-2.9, 0.75, 0), Vector3(0.2, 1.0, 5.6), dark), Vector3(0.2, 1.0, 5.6))
 	L.hint_sign("POP LINE - jump right at the end of the rail", Vector3(-27.5, 0, 35.9), 0.0)

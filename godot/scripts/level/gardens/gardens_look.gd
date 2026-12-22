@@ -417,7 +417,9 @@ static func _surfaces(K, root: Node3D) -> int:
 	# clear water with depth, refraction and foam; glassy falls breaking into white. The kit's flowing
 	# channels duplicate water_mat but share its Shader, so swapping the code reaches all of them.
 	(K.water_mat as ShaderMaterial).shader.code = (load("res://shaders/water_hd.gdshader") as Shader).code
-	(K.fall_mat as ShaderMaterial).shader.code = (load("res://shaders/fall_hd.gdshader") as Shader).code
+	# fall511: the streaks no longer squeeze into grain as the game runs (`--no-fall511` = the old sheet)
+	var fall := "fall_hd" if OS.get_cmdline_user_args().has("--no-fall511") else "fall511"
+	(K.fall_mat as ShaderMaterial).shader.code = (load("res://shaders/%s.gdshader" % fall) as Shader).code
 	# richer, darker soil in the beds
 	if K.soil_mat is StandardMaterial3D:
 		var s := K.soil_mat as StandardMaterial3D
@@ -462,6 +464,17 @@ class GrassSeeder extends Node3D:
 		var mat := ShaderMaterial.new(); mat.shader = load("res://shaders/grass_tuft.gdshader")
 		var mesh := _tuft_mesh()
 		var total := 0
+		# press561: the paving in 2 m squares, so a tuft only looks at the slabs near it (they were all looked at for each of ~10,000)
+		var P561 := preload("res://scripts/level/press561/press561.gd")
+		var near := {}
+		if P561.ON:
+			for pv in pave:
+				var r: float = pv[1]; var o: Vector2 = pv[0]
+				for gx in range(floori((o.x - r) * 0.5), floori((o.x + r) * 0.5) + 1):
+					for gz in range(floori((o.y - r) * 0.5), floori((o.y + r) * 0.5) + 1):
+						var k := Vector2i(gx, gz)
+						if near.has(k): near[k].append(pv)
+						else: near[k] = [pv]
 		for lw in lawns:
 			var c: Vector3 = lw.pos; var sz: Vector2 = lw.size
 			var deck := c.y - 0.025
@@ -471,8 +484,12 @@ class GrassSeeder extends Node3D:
 				var p := Vector3(c.x + rng.randf_range(-0.485, 0.485) * sz.x, deck, c.z + rng.randf_range(-0.485, 0.485) * sz.y)
 				var q := Vector2(p.x, p.z)
 				var blocked := false
-				for pv in pave:
+				for pv in (near.get(Vector2i(floori(q.x * 0.5), floori(q.y * 0.5)), []) if P561.ON else pave):
 					if q.distance_squared_to(pv[0]) < pv[1] * pv[1]: blocked = true; break
+				if P561.CHECK and P561.ON:
+					var old := false
+					for pv in pave: if q.distance_squared_to(pv[0]) < pv[1] * pv[1]: old = true; break
+					if old != blocked: print("[press561] grass differs at ", q)
 				if blocked: continue
 				var ray := PhysicsRayQueryParameters3D.create(p + Vector3(0, 3.0, 0), p - Vector3(0, 0.5, 0))
 				var hit := space.intersect_ray(ray)

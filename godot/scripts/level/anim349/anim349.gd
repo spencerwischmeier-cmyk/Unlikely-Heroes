@@ -22,10 +22,10 @@ const CAP := 16
 var near_r := NEAR
 var on_n := 0
 const FADE := 0.3
-var layers := {}             # a pose layer (life107 / crowd123 modifier) -> its influence
+var layers := {}             # a pose layer (life107 / crowd123 modifier)'s instance id -> its influence (soak495: ids, a freed node's key can match a new node)
 static var off: bool = OS.get_cmdline_user_args().has("--no-anim349")
 
-var mods := {}               # AnimationPlayer -> { mod, sk, root }
+var mods := {}               # AnimationPlayer's instance id -> { mod, sk, root }
 static var _info := {}       # Animation instance id -> fastest bone turn rad/s
 var scan_t := 0.0
 var stats := { people = 0, snaps = 0 }
@@ -129,8 +129,10 @@ func _tick(dt: float) -> void:
 		var s0 := Time.get_ticks_usec()
 		var keep: Array = []
 		for e in pending:
+			if preload("res://scripts/level/press561/press561.gd").ON and preload("res://scripts/level/press561/press561.gd").due(s0): keep.append(e); continue      # press561: the rest next frame
+			if not is_instance_valid(e[0]): continue     # (before the typed assign: a freed one stops the scan)
 			var ap: AnimationPlayer = e[0]
-			if not is_instance_valid(ap) or not ap.is_inside_tree() or mods.has(ap): continue
+			if not ap.is_inside_tree() or mods.has(ap.get_instance_id()): continue
 			if not _add(ap) and int(e[1]) < 30: e[1] = int(e[1]) + 1; keep.append(e)   # its rig may join a frame later
 		pending = keep
 		var su := Time.get_ticks_usec() - s0
@@ -141,8 +143,8 @@ func _tick(dt: float) -> void:
 		var r: Dictionary = rlist[rr_i]
 		if is_instance_valid(r.mod): _order(r)
 		else:
-			for m in r.lay: layers.erase(m)
-			mods.erase(r.ap)
+			for id in r.ids: layers.erase(id)
+			mods.erase(r.key)
 			rlist.remove_at(rr_i)
 	var cam := get_viewport().get_camera_3d()
 	if cam == null: return
@@ -180,13 +182,15 @@ func _tick(dt: float) -> void:
 			var want := mm.active          # what the owner left it at this frame (they write it only when it differs)
 			# fade in only: an owner writes `active` when it differs, and flipping it back every frame resets the pose the
 			# skeleton keeps, so a layer switched off goes at once and the smoother (last on the skeleton) eases that drop
-			var inf: float = move_toward(float(layers.get(m, 1.0)), 1.0, k) if want else 0.0
-			if inf != float(layers.get(m, 1.0)) or mm.influence != inf and want: mm.influence = inf
-			layers[m] = inf
+			var id := mm.get_instance_id()
+			var was: float = layers.get(id, 1.0)
+			var inf: float = move_toward(was, 1.0, k) if want else 0.0
+			if inf != was or mm.influence != inf and want: mm.influence = inf
+			layers[id] = inf
 
 func _scan() -> void:
 	for ap in get_tree().root.find_children("*", "AnimationPlayer", true, false):
-		if not mods.has(ap): _add(ap)
+		if not mods.has(ap.get_instance_id()): _add(ap)
 
 ## gives a person's skeleton its smoother; false when it has no rig (yet)
 func _add(ap: AnimationPlayer) -> bool:
@@ -201,27 +205,30 @@ func _add(ap: AnimationPlayer) -> bool:
 		var m := Mod.new(); m.name = "Anim349"; m.ap = ap; m.active = false;
 		for c in ap.get_animation_list(): m.info[c] = bone_vmax(ap.get_animation(c), sk)
 		sk.add_child(m)
-		mods[ap] = { mod = m, sk = sk, root = root, lay = [], ap = ap }
+		var rec := { mod = m, sk = sk, root = root, lay = [], ids = [], ap = ap, key = ap.get_instance_id() }
+		mods[rec.key] = rec
 		sk.child_entered_tree.connect(_layer_added)      # a layer added later starts at no influence and fades in
-		_order(mods[ap])
-		rlist.append(mods[ap])
+		_order(rec)
+		rlist.append(rec)
 		stats.people += 1
 		return true
 
 func _layer_added(c: Node) -> void:
-	if c is SkeletonModifier3D and not (c.get_script() == Mod) and not layers.has(c):
-		layers[c] = 0.0; (c as SkeletonModifier3D).influence = 0.0
+	if c is SkeletonModifier3D and not (c.get_script() == Mod) and not layers.has(c.get_instance_id()):
+		layers[c.get_instance_id()] = 0.0; (c as SkeletonModifier3D).influence = 0.0
 		var sk := c.get_parent()
 		for r in mods.values(): if r.sk == sk: _order.call_deferred(r)
 
 ## ours last on the skeleton (it sees the clips and every pose layer); the others are pose layers to fade
 func _order(r: Dictionary) -> void:
+	if not is_instance_valid(r.sk) or not is_instance_valid(r.mod): return     # (called deferred: the person may be gone)
 	var sk: Skeleton3D = r.sk
-	if not is_instance_valid(sk) or not is_instance_valid(r.mod): return
-	var lay: Array = []
+	var lay: Array = []; var ids: Array = []
 	for c in sk.get_children():
 		if c is SkeletonModifier3D and c != r.mod:
-			lay.append(c)
-			if not layers.has(c): layers[c] = 1.0 if (c as SkeletonModifier3D).active else 0.0
-	r.lay = lay
+			var id := c.get_instance_id()
+			lay.append(c); ids.append(id)
+			if not layers.has(id): layers[id] = 1.0 if (c as SkeletonModifier3D).active else 0.0
+	for id in r.ids: if not is_instance_id_valid(id): layers.erase(id)     # soak495: a layer freed while its person stays
+	r.lay = lay; r.ids = ids
 	if (r.mod as Node).get_index() != sk.get_child_count() - 1: sk.move_child(r.mod, -1)

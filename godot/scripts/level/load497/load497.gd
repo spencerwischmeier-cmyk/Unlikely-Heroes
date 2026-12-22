@@ -7,7 +7,6 @@ extends RefCounted
 ## every merge; it now goes back only to the pairs the merge changed (same pairs, same order, same result).
 static var ON := not OS.get_cmdline_user_args().has("--no-load497")
 static var DUMP := OS.get_cmdline_user_args().has("--load497-dump")
-const SLICE_US := 6000      # main-thread budget a frame for walk156's crate piles
 
 var jobs: Array = []        # [mesh index, transform]; results in `out`, by the same index
 var out: Array = []

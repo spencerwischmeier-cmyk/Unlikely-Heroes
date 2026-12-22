@@ -315,6 +315,7 @@ func fade(dt: float, rig: Node3D, target: Node3D) -> void:
 			_act[i] = _act[_act.size() - 1]; _act.pop_back()
 		i -= 1
 	stats.faded = _act.size()
+	preload("res://scripts/level/cam497/cam497.gd").held(_act)       # cam497: the dressing on a hidden prop goes with it
 
 func _force(e: Dictionary) -> void:
 	e.hold = maxf(e.hold, 0.7)
