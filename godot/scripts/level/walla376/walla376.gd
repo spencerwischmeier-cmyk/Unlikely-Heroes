@@ -59,6 +59,10 @@ func _exit_tree() -> void:
 
 func _find(walked = null) -> void:
 	if Game.level == null or not is_instance_valid(Game.level): return
+	if S498.ON:      # spike498: where they are, before a search of the whole level (16 ms)
+		if panic == null or not is_instance_valid(panic): panic = Game.level.get_node_or_null("Panic")
+		if crowd == null or not is_instance_valid(crowd): crowd = Game.level.get_node_or_null("Panic/Crowd")
+		if S498.CHECK: S498.check("walla376 crowd", crowd == Game.level.find_child("Crowd", true, false) and panic == Game.level.find_child("Panic", true, false))
 	if crowd == null or not is_instance_valid(crowd): crowd = Game.level.find_child("Crowd", true, false)
 	if panic == null or not is_instance_valid(panic): panic = Game.level.find_child("Panic", true, false)
 	if S427.ON and _searched:      # spike427: the players found by the first search and those added since
@@ -130,6 +134,7 @@ func _on_added(n: Node) -> void:
 		_late.append(n)
 		if S427.ON and scans < 8: _kept.append(n.get_instance_id())
 
+const S498 := preload("res://scripts/level/spike498/spike498.gd")
 const S427 := preload("res://scripts/level/spike427/spike427.gd")
 var _kept: Array = []        # spike427: instance ids of every player the scans would see (the first search's and the added ones)
 var _searched := false
@@ -198,7 +203,7 @@ func _step(dt: float) -> void:
 		scans += 1; scan = [2.0, 3.0, 5.0, 10.0, 10.0, 15.0, 15.0, 1e9][scans - 1]
 		if not S427.ON or _searched: _find()
 		elif _fw_state == 0: _fw_begin()       # spike427: the first search a slice a frame
-	if _fw_state == 1 and _fw_more(): _find(_fw_found())
+	if _fw_state == 1 and (not S498.ON or L376.ids_ready()) and _fw_more(): _find(_fw_found())
 	if not _late.is_empty() and crowd != null:   # looked at a frame later (their stream is set by then)
 		var l := _late; _late = []; _add(l)
 	_follow()

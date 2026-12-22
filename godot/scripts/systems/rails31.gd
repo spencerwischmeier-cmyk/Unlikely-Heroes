@@ -27,6 +27,7 @@ extends Node
 ## (clipping into him); prints the total and quits. Run it with and without --no-rails31-crowd.
 ## `--rails31-fight` keeps the guards up all the time (for the geo probe, which runs with --no-bots:
 ## `--geo-probe --gp-move=jump,airdash --rails31-fight` measures falls over fight-edge railings).
+const S498 := preload("res://scripts/level/spike498/spike498.gd")
 
 const P32 := preload("res://scripts/polish32.gd")
 const A35 := preload("res://scripts/audio35.gd")
@@ -76,14 +77,22 @@ func _ready() -> void:
 	process_physics_priority = 10      # after Vesk has moved this step
 	set_process(false)
 
+var _walk: S498.Walk = null
 func _physics_process(dt: float) -> void:
 	if Game.level != level:
+		_walk = null
 		level = Game.level; edges.clear(); guards.clear(); bar_guards.clear(); _todo.clear(); _wait = 1.2
 		if Game.player and guard_on: Game.player.collision_mask &= ~(GUARD_LAYER | ZONE_LAYER)
 	if level == null or not level.is_inside_tree(): return
+	if _walk != null:      # spike498: the search a slice a frame
+		if not _walk.step(): return
+		_todo = _walk.out; _walk = null
+		if log_on: print("[rails31] looking at %d static bodies" % _todo.size())
+		return
 	if _wait > 0.0:
 		_wait -= dt
 		if _wait <= 0.0:
+			if S498.ON: _walk = S498.Walk.new(level, "StaticBody3D"); return
 			_todo = level.find_children("*", "StaticBody3D", true, false)
 			if log_on: print("[rails31] looking at %d static bodies" % _todo.size())
 		return
