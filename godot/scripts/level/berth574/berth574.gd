@@ -1,10 +1,11 @@
 extends RefCounted
-## berth574: the Sky Berth holds up close (docks/depot.gd _berth and _moored_blimp). PC only; `--no-berth574` = off.
+## berth574: the Sky Berth and Depot 7's frame hold up close (docks/depot.gd _berth, _moored_blimp, _warehouse). PC only; `--no-berth574` = off.
 ## The freighter's cradle stood on plain square pillars with one plain beam across, and the boarding ramp was a bare slab.
 ##   column   a rolled steel H column: flanges and web, a bolted foot with gussets, a cap plate
 ##   beam     two squared timbers side by side, chamfered, with iron straps, tie bolts and end plates
 ##   ramp     the walkway slab stays (the floor pass and the footsteps know it); round it go channel sides, cleats to climb
 ##            by, ribs underneath, a hinge at the head and a rubber-edged toe plate
+##   girder   Depot 7's roof beams and the crane beam: rolled I beams with stiffeners; trolley: the hoist that runs on it
 ## Same places, sizes, colours and colliders; the cleats are 2.5 cm high and have no collider.
 const P532 := preload("res://scripts/level/plot532/plot532.gd")
 const M := preload("res://scripts/mats.gd")
@@ -18,7 +19,7 @@ static func _bolt(k, m: String, at: Vector3, out: Vector3, r := 0.03) -> void:
 
 ## the pillar `mi` (a box w x h x w, standing) gets its shape in place; web across x, flanges facing x
 static func column(mi: MeshInstance3D, w: float, h: float) -> void:
-	if not ON: return
+	if not ON or h < w * 2.0: return
 	var key := "c%.2f_%.2f" % [w, h]
 	if not _cache.has(key):
 		var k := P532.Kit532.new(); var t := w * 0.09; var s := w * 0.82; var y0 := -h / 2.0
@@ -86,3 +87,32 @@ static func ramp(mi: MeshInstance3D, len: float, thick: float, width: float, dar
 	k.tube("a", [Vector3(len / 2 - 0.03, top - 0.05, -width / 2 - 0.07), Vector3(len / 2 - 0.03, top - 0.05, 0), Vector3(len / 2 - 0.03, top - 0.05, width / 2 + 0.07)], 0.05, 14)
 	k.boxt("a", _t(Vector3(-len / 2 + 0.24, top + 0.006, 0)), Vector3(0.36, 0.014, width - 0.12), 0.005)
 	var f := MeshInstance3D.new(); f.name = "B574"; f.mesh = k.meshes().a; f.material_override = dark; f.rotation.y = turn; mi.add_child(f)
+
+## a rolled I beam in place of the box `mi` (len x h x w along x; along z with `along_z`): flanges, web, stiffeners
+static func girder(mi: MeshInstance3D, len: float, h: float, w: float, along_z := false) -> void:
+	if not ON: return
+	var k := P532.Kit532.new(); var t := h * 0.12
+	for y in [-1.0, 1.0]: k.box("a", Vector3(0, y * (h - t) / 2, 0), Vector3(len, t, w), 0.008)
+	k.box("a", Vector3.ZERO, Vector3(len, h - t * 2, w * 0.16), 0.004)
+	var n := maxi(2, roundi(len / 2.6))
+	for i in n + 1:
+		var x := lerpf(-len / 2 + 0.06, len / 2 - 0.06, float(i) / n)
+		for z in [-1.0, 1.0]: k.box("a", Vector3(x, 0, z * w * 0.28), Vector3(0.02, h - t * 2, w * 0.4), 0.004)
+	var xf := _t(Vector3.ZERO, Vector3(0, PI / 2 if along_z else 0.0, 0)); var o := P532.Kit532.new(); o.add(k, xf)
+	mi.mesh = o.meshes().a
+
+## the bridge trolley under the crane beam (1.2 x 0.6 x 1.0): side plates, four flanged wheels, a drum with its cable
+static func trolley(mi: MeshInstance3D) -> void:
+	if not ON: return
+	var k := P532.Kit532.new()
+	for z in [-1.0, 1.0]:
+		k.box("a", Vector3(0, 0.02, z * 0.44), Vector3(1.2, 0.36, 0.05), 0.02)
+		for x in [-0.38, 0.38]:
+			k.turn("a", [[0.0, -0.05], [0.15, -0.05], [0.15, -0.03], [0.12, -0.02], [0.12, 0.04], [0.05, 0.05], [0.0, 0.05]], _t(Vector3(x, 0.16, z * 0.36), Vector3(PI / 2 * -z, 0, 0)), 20)
+			_bolt(k, "a", Vector3(x, 0.1, z * 0.465), Vector3(0, 0, z), 0.04)
+	for x in [-0.54, 0.54]: k.box("a", Vector3(x, 0.0, 0), Vector3(0.06, 0.2, 0.88), 0.015)
+	var prof := [[0.0, -0.4], [0.2, -0.4], [0.2, -0.36], [0.14, -0.35]]
+	for i in 18: prof.append([0.14 + (0.016 if i % 2 else 0.0), lerpf(-0.33, 0.33, i / 17.0)])
+	prof.append_array([[0.14, 0.35], [0.2, 0.36], [0.2, 0.4], [0.0, 0.4]])
+	k.turn("a", prof, _t(Vector3(0, -0.12, 0), Vector3(PI / 2, 0, 0)), 24)
+	mi.mesh = k.meshes().a
