@@ -140,6 +140,17 @@ static func text(ci: CanvasItem, f: Font, pos: Vector2, s: String, size: int, co
 	ci.draw_string(f, Vector2(x, pos.y), s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, _fade(col, alpha))
 	return w
 
+## heap512 (`--no-heap512`): text that grows and shrinks (a pop). A font keeps its own glyph pictures for every size it was ever
+## drawn at, plain and outlined, 0.13-0.5 MB each on the phone's heap for good, so a pop through eight sizes cost megabytes and
+## a hitch. This draws the resting size and stretches it by k. `base` is the transform the caller has set on `ci`, if any.
+static var _pop512 := not OS.get_cmdline_user_args().has("--no-heap512")
+static func text_pop(ci: CanvasItem, f: Font, pos: Vector2, s: String, size: int, k: float, col: Color, align := 0, outline := 6, alpha := 1.0, base := Transform2D.IDENTITY) -> void:
+	if not _pop512 or is_equal_approx(k, 1.0):
+		text(ci, f, pos, s, int(size * k), col, align, outline, alpha); return
+	ci.draw_set_transform_matrix(base * Transform2D(0.0, Vector2(k, k), 0.0, pos))
+	text(ci, f, Vector2.ZERO, s, size, col, align, outline, alpha)
+	ci.draw_set_transform_matrix(base)
+
 ## A button glyph: a coloured face button for pad letters A/B/X/Y when `pad`, else a keyboard key cap.
 static func keycap(ci: CanvasItem, c: Vector2, key: String, pad: bool, alpha := 1.0) -> float:
 	var f := head_font()

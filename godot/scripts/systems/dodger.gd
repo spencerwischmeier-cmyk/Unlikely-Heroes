@@ -427,6 +427,8 @@ func _tick_ui(dt: float) -> void:
 	bonus_t -= dt
 	bonus_label.modulate.a = clampf(bonus_t / 0.5, 0.0, 1.0)
 
+static var H512: bool = not OS.get_cmdline_user_args().has("--no-heap512")
+
 func _draw_meter() -> void:
 	var c := meter.size * 0.5
 	var pop := float(meter.get_meta("pop"))
@@ -441,10 +443,14 @@ func _draw_meter() -> void:
 	meter.draw_circle(c + Vector2(0, -r - 4), 9, Color(0.02, 0.04, 0.08), true, -1, true)
 	meter.draw_circle(c + Vector2(0, -r - 4), 6.5, Color(0.35, 0.95, 1), true, -1, true)
 	var txt := "x%d" % combo
-	var fs := 46 + int(pop * 10)
+	# heap512: a font keeps its own glyph pictures for every size it was ever drawn at. The pop ran through eleven sizes, plain and
+	# outlined: ~13 MB for good at the first combo, and a hitch while they were made. Now one size, stretched while it pops.
+	var fs := 46 if H512 else 46 + int(pop * 10)
+	if H512: meter.draw_set_transform(c, 0.0, Vector2.ONE * (1.0 + pop * 10.0 / 46.0)); c = Vector2.ZERO
 	var w := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	meter.draw_string_outline(font, c + Vector2(-w / 2, 14), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 8, Color(0, 0.05, 0.1, 0.9))
 	meter.draw_string(font, c + Vector2(-w / 2, 14), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 0.92, 0.6))
+	if H512: meter.draw_set_transform(Vector2.ZERO); c = meter.size * 0.5
 	var lw := font.get_string_size("COMBO", HORIZONTAL_ALIGNMENT_LEFT, -1, A497.fs(16)).x
 	meter.draw_string(font, c + Vector2(-lw / 2, 38), "COMBO", HORIZONTAL_ALIGNMENT_LEFT, -1, A497.fs(16), Color(0.6, 0.95, 1))
 
