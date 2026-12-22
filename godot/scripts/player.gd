@@ -587,6 +587,7 @@ func _wall_kick() -> void:
 	face_yaw = atan2(wall_n.x, wall_n.z)
 	if not A108.off: yaw_pop = clampf(yaw_pop + angle_difference(face_yaw, _was_yaw), -PI, PI)   # anim108: turn through, not a snap
 	jet_burst = 0.8; flip_t = 0.0
+	preload("res://scripts/level/pad495/pad495.gd").tick(0.35, 0.15, 0.1)   # pad495
 	FX.dust(global_position + Vector3(0, 0.9, 0) - wall_n * 0.35, 5, 0.6, wall_n + Vector3.UP * 0.3, 40.0)
 	Snd.play("double_jump", -4, 0.1); Snd.play("move_wall_kick" if Snd.has_sound("move_wall_kick") else "land", -6 if Snd.has_sound("move_wall_kick") else -10, 0.08)
 	if OS.get_cmdline_user_args().has("--trace"): print("   WALL KICK n=%s at %s" % [wall_n, global_position])
@@ -605,6 +606,7 @@ func _perfect_landing() -> void:
 	hv = hv.normalized() * keep
 	velocity.x = hv.x; velocity.z = hv.y
 	perfect_n += 1
+	preload("res://scripts/level/pad495/pad495.gd").tick(0.3, 0.0, 0.08)   # pad495
 	FX.dust(global_position, 4, 0.6)
 	if Snd.has_sound("move_perfect_land"): Snd.play("move_perfect_land", -8, 0.03, 0.0)
 	else: Snd.play("dash", -12, 0.05, 0.0, 1.3)
@@ -1168,7 +1170,8 @@ func _start_swing(h: Node3D) -> void:
 
 func _step_swing(dt: float, let_go: bool) -> bool:
 	swing_t += dt
-	var k := minf(swing_t / SWING_T, RELEASE)
+	var rel_k: float = preload("res://scripts/level/swing495/swing495.gd").rel_k(self, RELEASE)   # swing495: a last swing that would overshoot its landing lets go later in the arc
+	var k := minf(swing_t / SWING_T, rel_k)
 	var th := -swing_A * cos(PI * k)
 	var N := swing_hook.global_position
 	global_position = S380.ride(self, N + swing_dirv * swing_L * sin(th) + Vector3(0, -swing_L * cos(th), 0), k)   # swing380: the body rides the launch deck, not through it
@@ -1180,7 +1183,7 @@ func _step_swing(dt: float, let_go: bool) -> bool:
 	# the line shoots out to the hook over the first moment instead of appearing whole
 	var tip := N if _no_snap_smooth else hand.lerp(N, smoothstep(0.0, 0.09, swing_t - swing_t0))
 	preload("res://scripts/level/fix399/fix399.gd").rope(self, hand, tip, N)   # fix399: the drawn rope wraps an edge it would cut
-	if k >= RELEASE or (let_go and swing_t - swing_t0 > 0.25):
+	if k >= rel_k or (let_go and swing_t - swing_t0 > 0.25):
 		swing_hook = null; rope.visible = false
 		velocity.y += 4.0
 		velocity += Vector3(velocity.x, 0, velocity.z).normalized() * 2.0

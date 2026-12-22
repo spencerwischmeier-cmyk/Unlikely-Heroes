@@ -148,6 +148,7 @@ func _wind(dt: float) -> void:
 
 # ---------------------------------------------------------------- sprockets
 func _sprockets(dt: float) -> void:
+	if preload("res://scripts/level/perf495/perf495.gd").idle(self, sprockets, "node"): return     # perf495: none in reach or on screen
 	var p: Node3D = Game.player
 	for i in range(sprockets.size() - 1, -1, -1):
 		var s: Dictionary = sprockets[i]

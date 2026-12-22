@@ -122,6 +122,8 @@ func alt(n: String, fallback: String) -> String:
 ## Vesk's lines of the same id while that hero is active (scripts/hero_pick.gd; --hero-vesk keeps Vesk's voice).
 var _pilot := preload("res://scripts/hero_pick.gd").dome()
 func vpath(id: String) -> String:
+	var v495 := preload("res://scripts/level/voice495/voice495.gd").path(id)   # voice495: re-recorded takes
+	if v495 != "": return v495
 	if _pilot:
 		var p := "res://audio/voice_pilot/%s.ogg" % id
 		if ResourceLoader.exists(p): return p
@@ -193,6 +195,8 @@ func _ready() -> void:
 	if OS.get_cmdline_user_args().has("--no-audio35"):
 		for n in streams.keys():
 			if (n as String).begins_with("a35_"): streams.erase(n)
+	if not preload("res://scripts/level/sound495/sound495.gd").ON:
+		for n in preload("res://scripts/level/sound495/sound495.gd").FILES: streams.erase(n)
 	if OS.get_cmdline_user_args().has("--no-lazy-sfx"):
 		for n in streams.keys(): stream(n)
 	_build_groups()

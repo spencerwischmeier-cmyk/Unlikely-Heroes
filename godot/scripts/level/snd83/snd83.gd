@@ -40,7 +40,7 @@ static func bot(it: Dictionary, pos: Vector3, d: float, moving: bool, dt: float)
 		it.s83 = randf_range(1.3, 1.7)
 		at("s83_forklift_putt", pos + Vector3(0, 0.6, 0), -8.0, 24.0, 0.7)
 	else:
-		it.s83 = randf_range(0.75, 1.2)
+		it.s83 = preload("res://scripts/level/sound495/sound495.gd").servo_wait(randf_range(0.75, 1.2))   # sound495: 45-75 ticks a minute per bot was too many
 		at("s83_bot_servo", pos + Vector3(0, 0.5, 0), -8.0, 18.0, 0.35)
 
 ## life48 welder: a crackle with each spark burst

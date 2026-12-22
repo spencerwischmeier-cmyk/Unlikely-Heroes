@@ -12,6 +12,7 @@ extends Control
 signal closed
 
 const Tune := preload("res://scripts/systems/tuneup.gd")
+const U495 := preload("res://scripts/level/ui495/ui495.gd")   # ui495: PC spacing / alignment fixes (--no-ui495)
 const HD := preload("res://scripts/ui/hud_draw.gd")
 const HintDev := preload("res://scripts/level/hint_devices.gd")
 const DW := 1600.0
@@ -28,6 +29,7 @@ const ROW_H := [92.0, 92.0, 92.0, 128.0]
 const XP_PER_KILL := 10       # weapon XP is shown as points: 10 a bot, 100 a boss (combat.gd counts 1 and 10)
 const WEAPONS := ["arc_lancer", "scatter_bloom", "thump_lobber", "seeker_hive"]
 
+const P495 := preload("res://scripts/level/pad495/pad495.gd")   # pad495: the d-pad moves here too
 var font: Font
 var body: Font
 var weapon := "arc_lancer"
@@ -102,17 +104,17 @@ func _keys() -> void:
 	if Input.is_action_just_pressed("pause") or Input.is_action_just_pressed("dash") or Input.is_action_just_pressed("interact"):
 		_close(); return
 	var moved := false
-	if Input.is_action_just_pressed("move_forward"):
+	if P495.nav("move_forward", "ui_up"):
 		if row == 0: row = 1; col = 1 if Tune.path_of(weapon) == 0 else Tune.path_of(weapon) - 1
 		elif row < 4: row += 1
 		moved = true
-	elif Input.is_action_just_pressed("move_back"):
+	elif P495.nav("move_back", "ui_down"):
 		if row == 4: row = 3
 		elif row == 1: row = 0
 		elif row > 0: row -= 1
 		moved = true
-	elif Input.is_action_just_pressed("move_left") or Input.is_action_just_pressed("move_right"):
-		var step := -1 if Input.is_action_just_pressed("move_left") else 1
+	elif P495.nav("move_left", "ui_left") or P495.nav("move_right", "ui_right"):
+		var step := -1 if P495.nav("move_left", "ui_left") else 1
 		if row == 4: _switch_weapon(step)
 		elif row > 0: col = clampi(col + step, 0, 2)
 		moved = true
@@ -277,8 +279,9 @@ func _header() -> void:
 		x += tw + 18
 	var nr := Rect2(1330, 28, 206, 50)
 	HD.panel(self, nr, NIB, 24, 0.0, 1.0, Color(0.2, 0.28, 0.45, 0.96), Color(0.08, 0.11, 0.2, 0.96))
-	HD.icon(self, "nib", Vector2(nr.position.x + 40, nr.get_center().y), 15, NIB)
-	HD.text(self, font, Vector2(nr.position.x + 66, nr.get_center().y + 9), "%d NIBS" % Tune.nibs(), 25, Color(0.92, 0.97, 1.0), 0, 6)
+	var nx := U495.v(nr.get_center().x - (44.0 + font.get_string_size("%d NIBS" % Tune.nibs(), HORIZONTAL_ALIGNMENT_LEFT, -1, 25).x) * 0.5, nr.position.x + 22)   # ui495: centred in its pill
+	HD.icon(self, "nib", Vector2(nx + 18, nr.get_center().y), 15, NIB)
+	HD.text(self, font, Vector2(nx + 44, nr.get_center().y + 9), "%d NIBS" % Tune.nibs(), 25, Color(0.92, 0.97, 1.0), 0, 6)
 
 func _left() -> void:
 	var r := Rect2(56, 140, 316, 676)

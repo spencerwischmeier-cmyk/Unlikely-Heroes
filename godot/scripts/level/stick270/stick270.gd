@@ -23,7 +23,8 @@ static func look(dt: float) -> Vector3:
 	var v := Vector2(Input.get_action_raw_strength("look_right") - Input.get_action_raw_strength("look_left"),
 		Input.get_action_raw_strength("look_down") - Input.get_action_raw_strength("look_up"))
 	var m := v.length()
-	var q := clampf((m - INNER) / (OUTER - INNER), 0.0, 1.0)
+	var inner: float = preload("res://scripts/level/pad495/pad495.gd").inner(INNER)   # pad495: the STICK DEAD ZONE setting
+	var q := clampf((m - inner) / (OUTER - inner), 0.0, 1.0)
 	_full = _full + dt if q > 0.92 else maxf(0.0, _full - dt * 3.0)
 	if q <= 0.0: return Vector3(0, 0, 1.0 + 0.2 * smoothstep(0.25, 0.8, _full))
 	var w := v / m * pow(q, CURVE)
