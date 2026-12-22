@@ -316,6 +316,7 @@ func _skin_model(path: String, parent: Node3D, pos: Vector3, scl: Vector3) -> No
 				if skin_mats.size() < 4: skin_mats.append(src)
 				var c := (src as StandardMaterial3D).duplicate() as StandardMaterial3D
 				c.emission_enabled = true; c.emission = Color(1, 0.9, 0.8); c.emission_energy_multiplier = 0.0
+				preload("res://scripts/level/metal507/metal507.gd").wear(c, 0.8)     # metal507: the jib
 				g.set_surface_override_material(i, c); flash_mats.append(c)
 	return m
 

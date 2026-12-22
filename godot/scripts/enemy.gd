@@ -190,6 +190,7 @@ func _collect(n: Node) -> void:
 			if m is StandardMaterial3D and not (m as StandardMaterial3D).emission_enabled:
 				var c := (m as StandardMaterial3D).duplicate() as StandardMaterial3D
 				c.emission_enabled = true; c.emission = Color.WHITE; c.emission_energy_multiplier = 0.0
+				preload("res://scripts/level/metal507/metal507.gd").wear(c, 2.6)     # metal507: untextured parts (the riveter arm) get worn paint
 				Rim124.bot(c)
 				preload("res://scripts/level/sil286/sil286.gd").tune(self, c)     # sil286: deeper paint so the bot reads against the scenery (`--no-sil286`)
 				mi.set_surface_override_material(s, c)
