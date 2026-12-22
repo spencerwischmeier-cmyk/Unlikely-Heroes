@@ -2,10 +2,13 @@ extends Node
 ## `--true583-test`: in the built level every flag and pennant of the mast and market, every life_props piece, dark smoke column
 ## and ash drift has its colours read as written; with the flag off none has. Nothing else in the level may have been switched.
 const T := preload("res://scripts/level/true583/true583.gd")
+const G704 := preload("res://scripts/level/g704/g704.gd")
+const L46 := preload("res://scripts/level/look46/look46.gd")
+const TL := preload("res://scripts/level/terrace/terrace_look.gd")
 const LP := preload("res://scripts/level/life/life_props.gd")
 func _ready() -> void:
 	for i in 300: await get_tree().process_frame
-	var n := {"cloth": 0, "prop": 0, "smoke": 0, "light smoke": 0, "ash": 0, "dressing": 0, "stains": 0, "yard": 0, "yard stains": 0}; var fixed := n.duplicate()
+	var n := {"cloth": 0, "prop": 0, "smoke": 0, "light smoke": 0, "ash": 0, "dressing": 0, "stains": 0, "yard": 0, "yard stains": 0, "market": 0, "tiles": 0, "flowers": 0, "parasols": 0}; var fixed := n.duplicate()
 	for g: GeometryInstance3D in get_tree().root.find_children("*", "GeometryInstance3D", true, false):
 		var m: Material = g.material_override
 		var mesh: Mesh = null
@@ -23,6 +26,10 @@ func _ready() -> void:
 			elif code.contains(T.LINE) and (code.contains("BACKLIGHT = COLOR.rgb") or code.contains("uniform float gust")): kind = "cloth"
 		elif m is StandardMaterial3D:
 			if m == LP.mat(): kind = "prop"
+			elif m == L46._mats.get("tint") or m == L46._mats.get("gloss"): kind = "market"
+			elif m == TL._mats.get("glaze"): kind = "tiles"
+			elif m == TL._mats.get("petals"): kind = "flowers"
+			elif m == TL._mats.get("canopy"): kind = "parasols"
 			elif m.vertex_color_use_as_albedo and not m.resource_name.begins_with("mat500_") and (str(g.name).begins_with("L64_") or str(g.get_parent().name).begins_with("lifering")):      # (other passes hand out copies of the material; mat500's leaves have their own fix)
 				kind = "dressing" if m.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED else "stains"
 			elif m.vertex_color_use_as_albedo and not m.resource_name.begins_with("mat500_") and str(g.name).begins_with("L68_"):
@@ -34,6 +41,7 @@ func _ready() -> void:
 	var good: bool = n.cloth > 5 and n.prop > 5 and n.ash > 0 and fixed["light smoke"] == 0
 	good = good and n.dressing > 20 and n.stains > 0 and fixed.stains == 0 and fixed.dressing == (n.dressing if T.DRESS else 0)      # true601
 	good = good and n.yard > 5 and fixed["yard stains"] == 0 and fixed.yard == (n.yard if T.YARD else 0)      # true602
+	for k in ["market", "tiles", "flowers", "parasols"]: good = good and n[k] > 0 and fixed[k] == (n[k] if G704.ON else 0)      # g704
 	for k in ["cloth", "prop", "smoke", "ash"]: good = good and fixed[k] == (n[k] if T.ON else 0)
-	print("[true583-test] %s: found %s, colours as written on %s (on=%s, dressing on=%s, yard on=%s)" % ["ALL PASS" if good else "FAILED", n, fixed, T.ON, T.DRESS, T.YARD])
+	print("[true583-test] %s: found %s, colours as written on %s (on=%s, dressing on=%s, yard on=%s, g704 on=%s)" % ["ALL PASS" if good else "FAILED", n, fixed, T.ON, T.DRESS, T.YARD, G704.ON])
 	get_tree().quit(0 if good else 1)
