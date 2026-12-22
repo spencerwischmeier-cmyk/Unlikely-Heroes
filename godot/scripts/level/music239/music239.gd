@@ -48,7 +48,7 @@ static func pick(d: Node, t: String, fade: float) -> Array:
 	if cur.begins_with("area_") and t.begins_with("area_") and t.trim_suffix("_calm") != cur.trim_suffix("_calm"):
 		if t != _want or _now() - _want_last > 0.6: _want = t; _want_t = _now()
 		_want_last = _now()
-		if _now() - _want_t < AREA_HOLD: return [cur, fade]
+		if _now() - _want_t < AREA_HOLD or preload("res://scripts/level/music495/music495.gd").stay(): return [cur, fade]   # music495: not a theme that only just came in
 	else: _want = ""
 	if cur.begins_with("boss"): fade = maxf(fade, BOSS_OUT)
 	elif t.begins_with("combat_") and not cur.begins_with("combat_"): fade = maxf(fade, FIGHT_IN)
