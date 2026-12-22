@@ -1194,10 +1194,11 @@ func _step_swing(dt: float, let_go: bool) -> bool:
 	var th := -swing_A * cos(PI * k)
 	var N := swing_hook.global_position
 	global_position = S380.ride(self, N + swing_dirv * swing_L * sin(th) + Vector3(0, -swing_L * cos(th), 0), k)   # swing380: the body rides the launch deck, not through it
+	preload("res://scripts/level/swing613/swing613.gd").fix(self, k)   # swing613: the drawn body clears what the arc passes through (look only, --no-swing613)
 	var w := swing_A * PI / SWING_T * sin(PI * k)
 	var sp := minf(16.0, swing_L * w)
 	velocity = swing_dirv * cos(th) * sp + Vector3(0, sin(th) * sp, 0)
-	var hand := S380.hand(self)   # swing380: the rope leaves from the drawn body's hand
+	var hand := S380.hand(self) + preload("res://scripts/level/swing613/swing613.gd").drawn(self)   # swing380: the rope leaves from the drawn body's hand (swing613: as drawn)
 	rope.visible = true
 	# the line shoots out to the hook over the first moment instead of appearing whole
 	var tip := N if _no_snap_smooth else hand.lerp(N, smoothstep(0.0, 0.09, swing_t - swing_t0))
@@ -1345,7 +1346,7 @@ func _animate(dt: float) -> void:
 	var vk := sin(PI * clampf(vault_t / vault_dur, 0.0, 1.0)) if vault_dur > 0.0 else 0.0
 	body.rotation = Vector3(-fl + flip + acc_lean - slide_vis * slide_tip + vk * 0.35, 0, lean + vk * 0.5 + (VH448.roll(self) if VH448.ON else 0.0))
 	vis_off *= exp(-12.0 * dt)
-	model.position = vis_off + Vector3(0, -0.1 * slide_vis, 0)
+	model.position = vis_off + Vector3(0, -0.1 * slide_vis, 0) + preload("res://scripts/level/swing613/swing613.gd").drawn(self, dt)   # swing613
 	# the flip turns about Vesk's middle, not his feet
 	var piv := Vector3(0, 0.85, 0)
 	body.position = piv - Basis.from_euler(body.rotation) * piv if flip != 0.0 else Vector3.ZERO
