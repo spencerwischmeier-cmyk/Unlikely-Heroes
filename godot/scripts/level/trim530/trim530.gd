@@ -43,8 +43,8 @@ static func _rod() -> Mesh:
 	for x in [-0.72, 0.72]: p.append([_bx(0.03, 0.05, 0.05), _at(Vector3(x, 0, -0.026)), 1.0])
 	return _join(p)
 
-static func vent(K: Dictionary, T: Transform3D, y: float) -> void:
-	K.add.call(_once("vent", _vent), TK.mat("iron"), T * _at(Vector3(0, y, 0.14)), Color.WHITE, true)
+static func vent(K: Dictionary, T: Transform3D, y: float, m: Material = null, c := Color.WHITE) -> void:
+	K.add.call(_once("vent", _vent), m if m else TK.mat("iron"), T * _at(Vector3(0, y, 0.14)), c, true)
 	K.add.call(_once("vent_in", func() -> Mesh: return _bx(0.6, 0.4, 0.004)), K.tint, T * _at(Vector3(0, y, 0.281)), Color(0.03, 0.03, 0.035))
 
 static func _vent() -> Mesh:
@@ -426,9 +426,10 @@ static func _bolt() -> Mesh:
 static func _knot() -> Mesh:
 	return Look501._lathe("t_knot", [0.0, -0.02, 0.019, -0.011, 0.023, 0.0, 0.019, 0.011, 0.0, 0.02], 7)
 
-## parts [mesh, place, shade] as one surface; shade: a number, a colour, or shade(point), painted on the points
+## parts [mesh, place, shade, wear] as one surface; shade: a number, a colour, or shade(point), painted on the points;
+## wear (for the junkyard's scrap paint, may be left out): x worn edges, y hollows
 static func _join(parts: Array) -> ArrayMesh:
-	var V := PackedVector3Array(); var N := PackedVector3Array(); var U := PackedVector2Array(); var C := PackedColorArray(); var X := PackedInt32Array()
+	var V := PackedVector3Array(); var N := PackedVector3Array(); var U := PackedVector2Array(); var C := PackedColorArray(); var X := PackedInt32Array(); var W := PackedVector2Array()
 	for p in parts:
 		var ar: Array = (p[0] as Mesh).surface_get_arrays(0)
 		var v: PackedVector3Array = ar[Mesh.ARRAY_VERTEX]; var n: PackedVector3Array = ar[Mesh.ARRAY_NORMAL]
@@ -439,13 +440,13 @@ static func _join(parts: Array) -> ArrayMesh:
 			var c := Color.WHITE
 			if p[2] is Color: c = p[2]
 			else: var g: float = p[2].call(q) if p[2] is Callable else p[2]; c = Color(g, g, g)
-			V.append(q); N.append((nb * n[i]).normalized()); C.append(c * own[i] if own.size() else c)
+			V.append(q); N.append((nb * n[i]).normalized()); C.append(c * own[i] if own.size() else c); W.append(p[3] if p.size() > 3 else Vector2.ZERO)
 		if ar[Mesh.ARRAY_TEX_UV] == null: U.resize(V.size())
 		else: U.append_array(ar[Mesh.ARRAY_TEX_UV])
 		if ar[Mesh.ARRAY_INDEX] == null: for i in v.size(): X.append(from + i)
 		else: for i in (ar[Mesh.ARRAY_INDEX] as PackedInt32Array): X.append(from + i)
 	var out := []; out.resize(Mesh.ARRAY_MAX)
-	out[Mesh.ARRAY_VERTEX] = V; out[Mesh.ARRAY_NORMAL] = N; out[Mesh.ARRAY_TEX_UV] = U; out[Mesh.ARRAY_COLOR] = C; out[Mesh.ARRAY_INDEX] = X
+	out[Mesh.ARRAY_VERTEX] = V; out[Mesh.ARRAY_NORMAL] = N; out[Mesh.ARRAY_TEX_UV] = U; out[Mesh.ARRAY_TEX_UV2] = W; out[Mesh.ARRAY_COLOR] = C; out[Mesh.ARRAY_INDEX] = X
 	var am := ArrayMesh.new(); am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out)
 	return am
 

@@ -19,6 +19,7 @@ extends RefCounted
 
 const TK := preload("res://scripts/level/terrace/tkit.gd")
 const JK := preload("res://scripts/level/junkyard/junk_kit.gd")
+const Yard546 := preload("res://scripts/level/trim530/yard546.gd")
 const Trim := preload("res://scripts/level/look_trim.gd")
 const Device := preload("res://scripts/device.gd")
 const React := preload("res://scripts/level/areas/x_react44.gd")
@@ -164,6 +165,10 @@ static func _add(mesh: Mesh, mat: Material, xf: Transform3D, col := Color.WHITE,
 	var d: Dictionary = _b[key]
 	d.xf.append(xf); d.col.append(col)
 	_n += 1
+
+## yard546: what its finished pieces are drawn with
+static func _k() -> Dictionary:
+	return { add = _add, tint = _tint(), metal = _metal_tint() }
 
 static func _flush(parent: Node3D) -> int:
 	var batches := 0
@@ -543,13 +548,15 @@ static func _edges(edges: Array) -> void:
 # ---- wall pieces (T: origin on the wall at floor level, +z out of the wall, +y up)
 static func _vent(T: Transform3D) -> void:
 	var y := 0.9 + _rng.randf() * 0.9
-	_add(TK.box_mesh(), _metal_tint(), T * _tf(Vector3(0, y, 0.14), Vector3(0.75, 0.5, 0.28)), Color(0.34, 0.34, 0.36), true)
-	for k in 4: _add(TK.box_mesh(), _tint(), T * _tf(Vector3(0, y - 0.15 + k * 0.1, 0.285), Vector3(0.64, 0.03, 0.02)), Color(0.05, 0.05, 0.06))
+	if Yard546.on(): Yard546.vent(_k(), T, y)
+	else: _add(TK.box_mesh(), _metal_tint(), T * _tf(Vector3(0, y, 0.14), Vector3(0.75, 0.5, 0.28)), Color(0.34, 0.34, 0.36), true)
+	for k in (0 if Yard546.on() else 4): _add(TK.box_mesh(), _tint(), T * _tf(Vector3(0, y - 0.15 + k * 0.1, 0.285), Vector3(0.64, 0.03, 0.02)), Color(0.05, 0.05, 0.06))
 	_add(_hang(), _decal("streak"), T * _tf(Vector3(0.1, y - 0.25, 0.012), Vector3(0.6, 1.0, 1)), Color(0.3, 0.18, 0.1, 0.5))
 
 static func _conduit(T: Transform3D, hp: float) -> void:
 	var x := _rng.randf_range(-0.5, 0.5)
-	_add(TK.box_mesh(), _tint(), T * _tf(Vector3(x, 1.1, 0.12), Vector3(0.45, 0.55, 0.2)), Color(0.4, 0.42, 0.36), true)
+	if Yard546.on(): Yard546.fuse_box(_k(), T, x)
+	else: _add(TK.box_mesh(), _tint(), T * _tf(Vector3(x, 1.1, 0.12), Vector3(0.45, 0.55, 0.2)), Color(0.4, 0.42, 0.36), true)
 	_add(TK.sphere_mesh(), _glow(Color(1.0, 0.7, 0.2), 2.0), T * _tf(Vector3(x + 0.12, 1.28, 0.23), Vector3.ONE * 0.06))
 	_add(TK.cyl_mesh(6), _tint(), T * _tf(Vector3(x - 0.12, 2.2, 0.06), Vector3(0.05, 2.2, 0.05)), Color(0.12, 0.12, 0.13))
 	_add(TK.cyl_mesh(6), _tint(), T * _tf(Vector3(x + 0.7, hp - 0.2, 0.06), Vector3(0.05, 1.3, 0.05), Vector3(0, 0, PI / 2)), Color(0.12, 0.12, 0.13))
@@ -574,16 +581,20 @@ static func _clear(wp: Vector3, n: Vector3, depth: float, half_w: float, hgt: fl
 static func _car_wreck(T: Transform3D, wp: Vector3, n: Vector3) -> bool:
 	if not _clear(wp, n, 1.7, 1.3, 1.5): return false
 	var c := _paint(); var c2 := _paint()
-	_scrap("block", T, Vector3(0, 0.38, 1.0), Vector3(0, 0.04, 0), Vector3(2.3, 0.6, 1.25), c, true)
-	_scrap("block", T, Vector3(-0.15, 0.82, 1.0), Vector3(0, 0.04, 0.02), Vector3(1.15, 0.4, 1.05), c.darkened(0.1), true)
-	_scrap("plate", T, Vector3(-0.15, 1.04, 1.0), Vector3(0.05, 0.04, 0.1), Vector3(1.0, 1, 0.95), c2, true)   # caved roof
-	_add(TK.box_mesh(), _tint(), T * _tf(Vector3(0.45, 0.84, 1.0), Vector3(0.04, 0.3, 0.9)), Color(0.06, 0.08, 0.1))   # windscreen
-	_scrap("plate", T, Vector3(0.95, 0.74, 1.0), Vector3(0, 0.1, 0.5), Vector3(0.9, 1, 1.0), c2, false)    # bonnet, sprung open
+	if Yard546.on(): Yard546.car(_k(), T, c, c2)
+	else:
+		_scrap("block", T, Vector3(0, 0.38, 1.0), Vector3(0, 0.04, 0), Vector3(2.3, 0.6, 1.25), c, true)
+		_scrap("block", T, Vector3(-0.15, 0.82, 1.0), Vector3(0, 0.04, 0.02), Vector3(1.15, 0.4, 1.05), c.darkened(0.1), true)
+		_scrap("plate", T, Vector3(-0.15, 1.04, 1.0), Vector3(0.05, 0.04, 0.1), Vector3(1.0, 1, 0.95), c2, true)   # caved roof
+		_add(TK.box_mesh(), _tint(), T * _tf(Vector3(0.45, 0.84, 1.0), Vector3(0.04, 0.3, 0.9)), Color(0.06, 0.08, 0.1))   # windscreen
+		_scrap("plate", T, Vector3(0.95, 0.74, 1.0), Vector3(0, 0.1, 0.5), Vector3(0.9, 1, 1.0), c2, false)    # bonnet, sprung open
 	for s in [-1, 1]:
 		for e in [-1, 1]:
 			if _rng.randf() < 0.75: _scrap("tire", T, Vector3(e * 0.78, 0.26, 1.0 + s * 0.66), Vector3(PI / 2, 0, 0), Vector3.ONE * 0.95, Color.WHITE)
 	if _rng.randf() < 0.6:   # a second, crushed wreck tipped on top
-		_scrap("block", T, Vector3(0.1, 1.42, 1.05), Vector3(0, 0.3, _rng.randf_range(0.05, 0.16)), Vector3(1.9, 0.42, 1.0), c2.darkened(0.15), true)
+		var tip := Vector3(0, 0.3, _rng.randf_range(0.05, 0.16))
+		if Yard546.on(): Yard546.flat_car(_k(), T * _tf(Vector3(0.1, 1.42, 1.05), Vector3.ONE, tip), c2.darkened(0.15), c)
+		else: _scrap("block", T, Vector3(0.1, 1.42, 1.05), tip, Vector3(1.9, 0.42, 1.0), c2.darkened(0.15), true)
 		_scrap("beam", T, Vector3(-0.5, 1.75, 0.6), Vector3(0.2, 0.5, 0.35), Vector3(1, 1, 2.4), Color(0.35, 0.34, 0.36), false)
 	_add(_flat(), _decal("blot"), T * _tf(Vector3(0, 0.05, 1.0), Vector3(3.2, 1, 2.2)), Color(0.07, 0.06, 0.07, 0.4))
 	_solid(wp + n * 1.0 + Vector3(0, 0.6, 0), Vector3(2.4, 1.2, 1.3), T.basis)
@@ -702,18 +713,21 @@ static func _mast(p: Vector3, hgt: float) -> void:
 	_scrap("drum", T, Vector3(0, 1.43, 0), Vector3(0, 0.3, 0), Vector3.ONE * 0.95, _paint(), true)
 	_scrap("tire", T, Vector3(0.62, 0.2, 0.7), Vector3(0, 0.4, 0), Vector3.ONE * 1.2, Color.WHITE)
 	var iron := _metal_tint()
-	_add(TK.box_mesh(), iron, T * _tf(Vector3(0, 1.9 + (hgt - 1.9) * 0.5, 0), Vector3(0.26, hgt - 1.9, 0.26)), Color(0.34, 0.34, 0.37), true)
-	var y := 2.0
-	var k := 0
-	while y < hgt - 0.5:   # hazard bands
-		_add(TK.box_mesh(), _tint(), T * _tf(Vector3(0, y + 0.2, 0), Vector3(0.3, 0.36, 0.3)), Color(0.95, 0.74, 0.16) if k % 2 == 0 else Color(0.12, 0.12, 0.13))
-		y += 0.4; k += 1
-	for s in [-0.5, 0.5]: _add(TK.box_mesh(), iron, T * _tf(Vector3(s, hgt * 0.6, 0.1), Vector3(0.1, hgt * 0.5, 0.1), Vector3(0, 0, -s * 0.22)), Color(0.3, 0.3, 0.33))   # splayed braces
-	_add(TK.box_mesh(), iron, T * _tf(Vector3(0.7, hgt - 0.5, 0), Vector3(1.6, 0.14, 0.14)), Color(0.34, 0.34, 0.37), true)
-	_add(TK.cyl_mesh(5), _tint(), T * _tf(Vector3(1.35, hgt - 1.0, 0), Vector3(0.025, 1.0, 0.025)), Color(0.2, 0.2, 0.2))
+	if Yard546.on(): Yard546.mast(_k(), T, hgt)
+	else:
+		_add(TK.box_mesh(), iron, T * _tf(Vector3(0, 1.9 + (hgt - 1.9) * 0.5, 0), Vector3(0.26, hgt - 1.9, 0.26)), Color(0.34, 0.34, 0.37), true)
+		var y := 2.0
+		var k := 0
+		while y < hgt - 0.5:   # hazard bands
+			_add(TK.box_mesh(), _tint(), T * _tf(Vector3(0, y + 0.2, 0), Vector3(0.3, 0.36, 0.3)), Color(0.95, 0.74, 0.16) if k % 2 == 0 else Color(0.12, 0.12, 0.13))
+			y += 0.4; k += 1
+		for s in [-0.5, 0.5]: _add(TK.box_mesh(), iron, T * _tf(Vector3(s, hgt * 0.6, 0.1), Vector3(0.1, hgt * 0.5, 0.1), Vector3(0, 0, -s * 0.22)), Color(0.3, 0.3, 0.33))   # splayed braces
+		_add(TK.box_mesh(), iron, T * _tf(Vector3(0.7, hgt - 0.5, 0), Vector3(1.6, 0.14, 0.14)), Color(0.34, 0.34, 0.37), true)
+		_add(TK.cyl_mesh(5), _tint(), T * _tf(Vector3(1.35, hgt - 1.0, 0), Vector3(0.025, 1.0, 0.025)), Color(0.2, 0.2, 0.2))
 	_scrap("tire", T, Vector3(1.35, hgt - 1.35, 0), Vector3(PI / 2, 0, 0.2), Vector3.ONE * 0.9, Color.WHITE)
-	_add(TK.box_mesh(), _tint(), T * _tf(Vector3(-0.55, hgt - 0.9, 0), Vector3(1.0, 0.5, 0.02), Vector3(0, 0, 0.1)), Color(0.82, 0.3, 0.2))   # pennant
-	_add(TK.box_mesh(), _tint(), T * _tf(Vector3(-0.55, hgt - 0.55, 0.01), Vector3(1.0, 0.12, 0.02), Vector3(0, 0, 0.1)), Color(0.95, 0.8, 0.3))
+	if not Yard546.on():
+		_add(TK.box_mesh(), _tint(), T * _tf(Vector3(-0.55, hgt - 0.9, 0), Vector3(1.0, 0.5, 0.02), Vector3(0, 0, 0.1)), Color(0.82, 0.3, 0.2))   # pennant
+		_add(TK.box_mesh(), _tint(), T * _tf(Vector3(-0.55, hgt - 0.55, 0.01), Vector3(1.0, 0.12, 0.02), Vector3(0, 0, 0.1)), Color(0.95, 0.8, 0.3))
 	var gm := StandardMaterial3D.new(); gm.albedo_color = Color(1.0, 0.62, 0.15); gm.emission_enabled = true; gm.emission = Color(1.0, 0.55, 0.1)
 	gm.emission_energy_multiplier = 3.0; gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_blink.append(gm); _blink_pos.append(p + Vector3(0, hgt + 0.15, 0))
