@@ -51,6 +51,9 @@ var hums: Array = []      # [player, base dB, hornet]
 static func shape(p: AudioStreamPlayer3D, key: String) -> void:
 	p.unit_size = POOL_UNIT
 	if not on(): return
+	var id := p.get_instance_id()      # o696: started: the follower looks at it
+	if _live.has(id): _live[id][1] = true; _live[id][3] = Engine.get_physics_frames()
+	else: _live[id] = [p, true, false, Engine.get_physics_frames(), 0.0]
 	var warn := false
 	for k in WARN: if key.begins_with(k): warn = true; break
 	if not warn: return
@@ -62,6 +65,11 @@ static func shape(p: AudioStreamPlayer3D, key: String) -> void:
 	var lift := WARN_UNKNOWN
 	if RMS.has(base): lift = clampf(WARN_CAP - (float(RMS[base]) + p.volume_db), 0.0, WARN_DB)
 	p.volume_db += lift
+
+## o696: a pool player begun outside Snd._play3 (boom368 starts far and stacked hits late)
+static func again(p: AudioStreamPlayer3D) -> void:
+	var l = _live.get(p.get_instance_id())
+	if l != null: l[1] = true; l[3] = Engine.get_physics_frames()
 
 ## on screen = in front and inside the middle of the frame (an enemy hugging the frame edge is easy to miss: it counts as off)
 const EDGE := 0.08
@@ -86,20 +94,85 @@ func _physics_process(dt: float) -> void:
 				b.set_meta("e326", true)
 				(p as AudioStreamPlayer3D).unit_size = HUM_UNIT; (p as AudioStreamPlayer3D).max_distance = HUM_MAX
 				hums.append([p, (p as AudioStreamPlayer3D).volume_db, b])
-	var cam := get_viewport().get_camera_3d()
-	for i in range(hums.size() - 1, -1, -1):
+	var hdt := O696.step(self, dt) if O696.ON else dt      # o696: the hum's level eases once a drawn frame
+	var cam := get_viewport().get_camera_3d() if hdt > 0.0 and not hums.is_empty() else null
+	for i in range(hums.size() - 1 if hdt > 0.0 else -1, -1, -1):
 		var h: Array = hums[i]
 		if not is_instance_valid(h[0]) or not is_instance_valid(h[2]): hums.remove_at(i); continue
 		var hp: AudioStreamPlayer3D = h[0]
 		var want: float = h[1]
 		if cam and not h[2].get("dead") and not seen(cam, hp.global_position) and cam.global_position.distance_to(hp.global_position) < HUM_NEAR:
 			want += HUM_OFF_DB
-		hp.volume_db = move_toward(hp.volume_db, want, dt * 12.0)
+		hp.volume_db = move_toward(hp.volume_db, want, hdt * 12.0)
+	if O696.ON:
+		_follow_new()
+		if O696.CHECK: _shadow()
+		return
+	_follow(Snd.pool3, _pos, _stream, ride, true)
+
+const O696 := preload("res://scripts/level/o696/o696.gd")
+## o696: the pool's 32 players were all looked at every tick. A sound can only be new on a player that was handed to shape()
+## since: `_live` keeps those, from their start until they have been still for 2 s (a far blast starts late, a sound under the
+## pause menu waits), as [player, started and not yet seen playing, was playing last tick, still since (physics frame), how far
+## it had played].
+static var _live := {}
+func _follow_new() -> void:
+	var f := Engine.get_physics_frames()
+	for id: int in _live.keys():
+		var l: Array = _live[id]
+		if not is_instance_valid(l[0]): _live.erase(id); ride.erase(id); continue
+		var p: AudioStreamPlayer3D = l[0]
+		if not p.playing:
+			if l[2]: l[2] = false; l[3] = f; l[4] = 0.0; ride.erase(id)
+			elif f - int(l[3]) > 240: _live.erase(id)
+			continue
+		if l[1]:
+			l[1] = false
+			# (the rule there always was: another sound than its last one, or the same one begun again without a gap)
+			if (l[2] and p.get_playback_position() + 0.01 < float(l[4])) or _stream.get(id) != p.stream: _attach(p, id)
+			_stream[id] = p.stream; l[4] = 0.0
+		if l[4] < 0.25: l[4] = p.get_playback_position()      # (past that any restart is one)
+		l[2] = true
+	for id: int in ride.keys():
+		var r: Array = ride[id]
+		var b = r[1]
+		if not is_instance_valid(b) or b.dead: ride.erase(id); continue
+		(r[0] as Node3D).global_position = (b as Node3D).global_position + r[2]
+
+func _attach(p: AudioStreamPlayer3D, id: int) -> void:
+	ride.erase(id)
+	var nm := str(p.get_meta("n", ""))
+	for k in STAY: if nm.begins_with(k): return
+	var best: Node3D = null; var bd := RIDE
+	for b in get_tree().get_nodes_in_group("bots"):
+		if not is_instance_valid(b) or b.get("dead"): continue
+		var d: float = (b as Node3D).global_position.distance_to(p.global_position)
+		if d < bd: bd = d; best = b
+	if best: ride[id] = [p, best, p.global_position - best.global_position]
+
+var _c_pos := {}
+var _c_stream := {}
+var _c_ride := {}
+## `--o696-check`: the old way beside it, in lists of its own, moving nothing
+func _shadow() -> void:
+	_follow(Snd.pool3, _c_pos, _c_stream, _c_ride, false)
+	var same: bool = ride.size() == _c_ride.size()
+	for id in ride: if same: same = _c_ride.has(id) and _c_ride[id][1] == ride[id][1]
+	var odd := ""
+	if not same:
+		for id in Snd.pool3.map(func(p): return p.get_instance_id()):
+			if ride.has(id) != _c_ride.has(id) or (ride.has(id) and ride[id][1] != _c_ride[id][1]):
+				var p := instance_from_id(id) as AudioStreamPlayer3D
+				odd += " | %s now %s old %s at %.3f s, %s" % [p.get_meta("n", ""), ride.has(id), _c_ride.has(id), p.get_playback_position(), _live.get(id)]
+	O696.note("sound", same, "%d riding, %d the old way%s" % [ride.size(), _c_ride.size(), odd])
+
+func _follow(pool: Array, _pos: Dictionary, _stream: Dictionary, ride: Dictionary, own: bool) -> void:
 	var bots: Array = []
-	for p: AudioStreamPlayer3D in Snd.pool3:
+	for p: AudioStreamPlayer3D in pool:
 		var id := p.get_instance_id()
 		if not p.playing:
-			_pos.erase(id); ride.erase(id); continue
+			_pos.erase(id); ride.erase(id)
+			continue
 		var at := p.get_playback_position()
 		var fresh: bool = _stream.get(id) != p.stream or at + 0.01 < float(_pos.get(id, 0.0))
 		_pos[id] = at; _stream[id] = p.stream
@@ -120,4 +193,4 @@ func _physics_process(dt: float) -> void:
 			var r: Array = ride[id]
 			var b = r[1]
 			if not is_instance_valid(b) or b.get("dead"): ride.erase(id); continue
-			p.global_position = (b as Node3D).global_position + r[2]
+			if own: p.global_position = (b as Node3D).global_position + r[2]

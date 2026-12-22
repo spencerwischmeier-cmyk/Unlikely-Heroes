@@ -62,6 +62,7 @@ signal half
 
 const R507 := preload("res://scripts/level/rail507/rail507.gd")      # the wrecked jib's rail up close (PC)
 const MagnetCrate := preload("res://scripts/magnet_crate.gd")
+const O696 := preload("res://scripts/level/o696/o696.gd")   # o696: glows written on a change, idle parts not called
 const Finale := preload("res://scripts/chars/crane_finale.gd")
 const Polish := preload("res://scripts/chars/crane_polish.gd")
 const Spec := preload("res://scripts/chars/crane_spec.gd")
@@ -760,8 +761,13 @@ func _physics_process(dt: float) -> void:
 	stun_immune = maxf(0.0, stun_immune - dt)
 	var hg: float = preload("res://scripts/level/a11y217/a11y217.gd").hit_glow(self, flash * preload("res://scripts/level/flash503/flash503.gd").peak(1.5), dt)   # a11y217: soft under reduced flashing
 	if hg <= 0.0: preload("res://scripts/level/flash503/flash503.gd").clear(self, Color(1, 0.9, 0.8))     # flash503
-	for m in flash_mats: m.emission_energy_multiplier = hg + (0.12 + sin(t * (4.0 if preload("res://scripts/level/a11y217/a11y217.gd").on() else 25.0)) * 0.1 if stun_t > 0.0 else 0.0)
-	crates = crates.filter(func(c): return is_instance_valid(c) and not c.dead)
+	var fe := hg + (0.12 + sin(t * (4.0 if preload("res://scripts/level/a11y217/a11y217.gd").on() else 25.0)) * 0.1 if stun_t > 0.0 else 0.0)
+	for m in flash_mats:
+		if not O696.ON or m.emission_energy_multiplier != fe: m.emission_energy_multiplier = fe
+	var gone := not O696.ON
+	for c in crates:
+		if not is_instance_valid(c) or c.dead: gone = true; break
+	if gone: crates = crates.filter(func(c): return is_instance_valid(c) and not c.dead)
 	var hero := player.global_position
 	var hero_flat := Vector3(hero.x, 0, hero.z)
 	var to_hero := hero_flat - Vector3(position.x, 0, position.z)

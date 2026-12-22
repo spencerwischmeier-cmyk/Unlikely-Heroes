@@ -56,6 +56,8 @@ static func off() -> bool:
 static func part_on(p: String) -> bool:
 	return not off() and not _args.has("--no-boss-" + p)
 ## part_on() and the level's spec (crane_spec.gd, boss33) both want it
+const O696 := preload("res://scripts/level/o696/o696.gd")   # o696
+var _pn: Node = null
 func kit_has(p: String) -> bool:
 	return part_on(p) and (boss == null or boss.get("spec") == null or boss.spec.has_part(p))
 
@@ -181,7 +183,9 @@ func keep_clear(p: Vector3) -> Vector3:
 	return p
 
 func _ping_node() -> Node:
-	return Game.main.get_node_or_null("DodgerPing") if Game.main else null
+	if O696.ON and is_instance_valid(_pn) and _pn.is_inside_tree(): return _pn      # o696: looked up once
+	_pn = Game.main.get_node_or_null("DodgerPing") if Game.main else null
+	return _pn
 
 # ------------------------------------------------------------------ per frame (from cranebot._physics_process)
 func tick(dt: float) -> void:
@@ -202,8 +206,8 @@ func tick(dt: float) -> void:
 	if proxy: proxy.tick(dt)
 	_tick_ping(dt)
 	_tick_shutter(dt)
-	_tick_buzzers(dt)
-	_tick_patch(dt)
+	if not O696.ON or boss.phase == 2 or not buzzers.is_empty(): _tick_buzzers(dt)      # o696: both are phase 2 parts
+	if not O696.ON or boss.phase == 2 or not drones.is_empty(): _tick_patch(dt)
 
 ## the overhead crane: a figure of eight over the arena that crosses the middle every ~12 s
 func _drive_crane(dt: float) -> void:
@@ -590,7 +594,8 @@ class MagnetPost extends Piece:
 		match state:
 			"ready":
 				var hot := _steel_in()
-				ring.material_override = Look.mat("glow:#7fd8ff:5") if hot and preload("res://scripts/level/a11y495/a11y495.gd").blink(fmod(kit.t, 0.4) < 0.25) else Look.mat("glow:#2e6fd0:1.2")
+				var rm: Material = Look.mat("glow:#7fd8ff:5") if hot and preload("res://scripts/level/a11y495/a11y495.gd").blink(fmod(kit.t, 0.4) < 0.25) else Look.mat("glow:#2e6fd0:1.2")
+				if not kit.O696.ON or ring.material_override != rm: ring.material_override = rm
 				if hot: kit._hint("mag", center() + Vector3(0, 1.6, 0), "HIT THE MAGNET BOX!", kit.MAG_COL, 2)
 			"charge":
 				spark_t -= dt
@@ -699,7 +704,8 @@ class Counterweight extends Piece:
 					block.scale = Vector3.ONE * maxf(0.05, k)
 					if st <= 0.0: state = "hang"; block.scale = Vector3.ONE; _target(true)
 				over = state == "hang" and kit._fighting() and _crane_d() < kit.CW_HIT - 0.3
-				ring.material_override = Look.mat("glow:#ffb43a:5") if over and preload("res://scripts/level/a11y495/a11y495.gd").blink(fmod(kit.t, 0.3) < 0.2) else Look.mat("hazard")
+				var rm: Material = Look.mat("glow:#ffb43a:5") if over and preload("res://scripts/level/a11y495/a11y495.gd").blink(fmod(kit.t, 0.3) < 0.2) else Look.mat("hazard")
+				if not kit.O696.ON or ring.material_override != rm: ring.material_override = rm
 				if over: kit._hint("cw", center() + Vector3(0, 1.2, 0), "SHOOT THE LATCH!", Color(1, 0.75, 0.35), 2)
 			"fall":
 				vy -= 34.0 * dt
