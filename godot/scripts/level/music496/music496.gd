@@ -2,7 +2,8 @@ extends Node
 ## music496: the music around the 12-21 story and fight moments (`--no-music496`; PC only). Existing tracks only.
 ##   skirmish  a couple of bots on the way somewhere (route skirmishes, leftovers, a guard) used to swap the area theme for a
 ##             fight theme that was gone again in seconds. The alert sting still plays and the area theme comes up to its full
-##             mix and level; the fight theme only comes in once it has lasted SKIRMISH_S s, or 4+ bots are near. Story fights
+##             mix and level; the fight theme only comes in once it has lasted SKIRMISH_S s with 2+ bots still up (LAST_S s with one:
+##             it's nearly over), or 4+ bots are near. Story fights
 ##             and set pieces start their theme at once, as before.
 ##   beat      while a story beat is being talked through (the plaza notice, the OUTBOUND crates before the gate fight...) the
 ##             area theme isn't swapped for the next area's (BEAT_CAP s at most), and it plays without its drums. Both last BEAT_TAIL s
@@ -14,6 +15,7 @@ extends Node
 const Device := preload("res://scripts/device.gd")
 const M495 := preload("res://scripts/level/music495/music495.gd")
 const SKIRMISH_S := 8.0
+const LAST_S := 20.0
 const BIG := 4
 const BEAT_CAP := 40.0
 const BEAT_TAIL := 10.0
@@ -65,6 +67,9 @@ func _small(d: Node) -> bool:
 	if pieces != null and pieces.has_method("running") and pieces.running(): return false
 	return int(d._bots_near(Game.player.global_position)) < BIG
 
+func _long(d: Node) -> bool:
+	return fight_t > SKIRMISH_S and (fight_t > LAST_S or int(d._bots_near(Game.player.global_position)) >= 2)
+
 func _process(dt: float) -> void:
 	var d = Snd.director
 	if d == null or not is_instance_valid(d) or Game.player == null or not is_instance_valid(Game.player): return
@@ -73,7 +78,7 @@ func _process(dt: float) -> void:
 		fight_t = 0.0; held = true; last = M495.last
 	else:
 		fight_t += dt
-		if held and (fight_t > SKIRMISH_S or not Snd.track.begins_with("area_") or not _small(d)): held = false
+		if held and (_long(d) or not Snd.track.begins_with("area_") or not _small(d)): held = false
 	if beats == null or not is_instance_valid(beats): beats = Game.main.get_node_or_null("StoryBeats") if Game.main else null
 	tail = BEAT_TAIL if beats != null and beats.get("busy") == true else tail - dt
 	beat_t = beat_t + dt if tail > 0.0 and not d.combat else 0.0
