@@ -3,6 +3,7 @@ extends Node3D
 ## flower beds, koi in the conservatory pond, garden bots on their rounds, floating sprocket trails you can
 ## collect, and the garden ambience (birdsong and water, waterfall loops). One node, one _process.
 
+const P501 := preload("res://scripts/level/perf501/perf501.gd")
 const M := preload("res://scripts/mats.gd")
 const SFX := "res://audio/sfx/"
 
@@ -180,6 +181,7 @@ func add_spinner(n: Node3D, axis := Vector3.UP, sp := 1.0) -> void:
 	if n: spinners.append({ n = n, axis = axis, sp = sp })
 
 # ------------------------------------------------------------------ update
+var _far_dt := 0.0      # perf501
 func _process(dt: float) -> void:
 	t += dt
 	var cam := get_viewport().get_camera_3d()
@@ -194,7 +196,13 @@ func _process(dt: float) -> void:
 		if d.length() > 0.001: b.n.rotation.y = atan2(-d.x, -d.z)
 		var f := sin(t * 18.0 + b.ph) * 0.9
 		b.wings[0].rotation.z = f; b.wings[1].rotation.z = -f
+	# perf501: from outside the gardens the circling birds and the drones move every 3rd frame (by the time passed)
+	var full := dt
+	_far_dt += dt
+	var rest: bool = P501.ON and not near and Engine.get_process_frames() % 3 != 0
+	if not rest: dt = _far_dt; _far_dt = 0.0
 	for b in birds:
+		if rest: break
 		var ph: float = b.ph + t * b.sp
 		var p: Vector3 = b.c + Vector3(cos(ph) * b.r, sin(ph * 2.0) * 1.2 + b.h, sin(ph) * b.r)
 		var d: Vector3 = p - b.n.position
@@ -207,6 +215,7 @@ func _process(dt: float) -> void:
 		var w := flap * 0.6 * (1.0 - glide * 0.8)
 		b.wings[0].rotation.z = w; b.wings[1].rotation.z = -w
 	for dr in drones:
+		if rest: break
 		if dr.u >= 1.0:
 			dr.hold -= dt
 			dr.n.position = dr.to + Vector3(0, sin(t * 3.0) * 0.08, 0)
@@ -225,6 +234,7 @@ func _process(dt: float) -> void:
 		if near:
 			var f := sin(t * 40.0) * 0.5
 			dr.wings[0].rotation.z = f; dr.wings[1].rotation.z = -f
+	dt = full
 	if near:
 		for k in koi:
 			var ph: float = k.ph + t * k.sp

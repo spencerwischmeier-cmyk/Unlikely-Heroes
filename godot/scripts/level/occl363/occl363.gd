@@ -14,6 +14,7 @@ extends Node
 ## Enemy warnings and enemy hums (ears326's list, anything riding a bot) never go past "lite": they stay readable.
 ## Players are found once and then through SceneTree.node_added (no tree scans); about 8 players are checked a
 ## frame, nearest first, and a check is one ray unless that ray is blocked.
+const P501 := preload("res://scripts/level/perf501/perf501.gd")
 const Device := preload("res://scripts/device.gd")
 const E326 := preload("res://scripts/level/ears326/ears326.gd")
 static var ON := not OS.get_cmdline_user_args().has("--no-occl363")
@@ -75,6 +76,7 @@ func _bus(name_: String, send: String, fx: Array) -> void:
 func _added(n: Node) -> void:
 	if n is AudioStreamPlayer3D: players.append(n)
 
+var _heard := {}      # perf501: players (instance ids) whose record may need clearing once they stop
 func _process(dt: float) -> void:
 	var t0 := Time.get_ticks_usec()
 	_t += dt
@@ -93,12 +95,15 @@ func _process(dt: float) -> void:
 				if players.is_empty(): break
 				_i = _i % players.size(); continue
 			var a := p as AudioStreamPlayer3D
+			if P501.ON and not a.playing and not _heard.has(a.get_instance_id()): continue      # perf501: silent since its record was cleared
 			var s: Array = st.get(a.get_instance_id(), [0, 0, 0, 0.0, false, Vector3.INF])
 			if not a.playing:
 				if int(s[0]) != 0: _bus_to(a, 0); s[0] = 0; s[1] = 0; s[2] = 0
 				s[4] = false
 				st[a.get_instance_id()] = s
+				_heard.erase(a.get_instance_id())
 				continue
+			_heard[a.get_instance_id()] = true
 			if _t < float(s[3]): continue
 			s[3] = _t + EVERY
 			# a sound that has just started (a flyby, another system's one-shot pool) is judged at once
@@ -122,6 +127,7 @@ static func at_play(p: AudioStreamPlayer3D) -> void:
 	s[3] = inst._t + EVERY
 	s[4] = true
 	inst.st[p.get_instance_id()] = s
+	inst._heard[p.get_instance_id()] = true
 	inst._judge(p, s, cam.global_position, cam.get_world_3d().direct_space_state, true)
 
 func _judge(a: AudioStreamPlayer3D, s: Array, ear: Vector3, space: PhysicsDirectSpaceState3D, now: bool) -> void:

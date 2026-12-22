@@ -16,6 +16,7 @@ extends Node
 ## wide and 14 m high); low ones (under 1.3 m: kerbs, rims, steps Vesk stands on) are left alone, and cam92's hide never
 ## takes a piece Vesk is standing on (`_process` here puts it back). PC and web only (phones batch harder).
 ## Flags: --no-cam254, --cam254-log (what it did), --cam254-scan (prints every candidate and why, then quits).
+const P501 := preload("res://scripts/level/perf501/perf501.gd")
 const Device := preload("res://scripts/device.gd")
 const C92 := preload("res://scripts/level/cam92/cam92.gd")
 const MAX_SPLIT_TRIS := 4000        # a body whose box takes more than this from one merged mesh is left alone (not a prop)
@@ -372,8 +373,38 @@ func _mm_in(grid: Dictionary, g: AABB) -> Array:
 				if g.has_point(wb.get_center()) and gg.encloses(wb): out.append([e[0], e[1], e[2]]); cell.remove_at(j)     # (one body each)
 	return out
 
+## perf501: the handles whose copies may have to change: shown or hidden since the last frame, hidden near Vesk (he may step
+## on or off them), and a few of the rest in turn
+var _dirty := {}               # index in handles
+var _hn := 0
+var _hr := 0
+var _under: Array = []; var _bn := -1; var _bat := Vector3.ZERO
+func _look_at(pl: Node3D) -> Array:
+	while _hn < handles.size():
+		var h = handles[_hn].h
+		if is_instance_valid(h): (h as Node3D).visibility_changed.connect(_touched.bind(_hn))
+		_dirty[_hn] = true; _hn += 1
+	var n := handles.size()
+	for k in mini(8, n): _hr = (_hr + 1) % n; _dirty[_hr] = true
+	var out: Array = []
+	for i in _dirty.keys():
+		var e: Dictionary = handles[i]
+		out.append(e)
+		# one that is hidden stays on the list: standing on it or not decides it each frame
+		if not is_instance_valid(e.h) or (e.h as Node3D).visible: _dirty.erase(i)
+	if P501.CHECK:
+		for i in n:
+			var e: Dictionary = handles[i]
+			if is_instance_valid(e.h):
+				var want: bool = not (e.h as Node3D).visible
+				if want and pl and _stood_on(e.box, pl.global_position): want = false
+				if want != e.hid: P501.count("handles", out.any(func(o): return is_same(o, e)))
+	return out
+
+func _touched(i: int) -> void: _dirty[i] = true
+
 func _mirror(pl: Node3D) -> void:
-	for e in handles:
+	for e in (_look_at(pl) if P501.ON else handles):
 		if not is_instance_valid(e.h): continue      # (use371: liberation's tidy-up frees some handles; was ~60 errors a second at the freed docks)
 		var want: bool = not (e.h as Node3D).visible
 		if want and pl and _stood_on(e.box, pl.global_position): want = false
@@ -399,7 +430,12 @@ func _process(dt: float) -> void:
 	if not handles.is_empty(): _mirror(pl)
 	if pl == null or bodies.is_empty(): return
 	var f: Vector3 = pl.global_position
-	for e in bodies:
+	if P501.ON and (_bn != bodies.size() or f.distance_squared_to(_bat) > 4.0):       # perf501: the ones he could step onto before the next look round
+		_bn = bodies.size(); _bat = f
+		_under = bodies.filter(func(e): return (e.box as AABB).grow(3.5).has_point(f))
+	if P501.CHECK:
+		for e in bodies: if _stood_on(e.box, f): P501.count("stood", _under.any(func(o): return is_same(o, e)))
+	for e in (_under if P501.ON else bodies):
 		if not _stood_on(e.box, f): continue
 		for m in e.ms: if is_instance_valid(m) and not (m as Node3D).visible: (m as Node3D).visible = true
 
