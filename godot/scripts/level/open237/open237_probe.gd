@@ -10,6 +10,8 @@ extends Node
 ## Logged with t (s since control): every voice line (speaker, id, text, length), objective, zone enter/clear, waypoint
 ## target moves, HUD toasts/banners/prompts (via the HUD's own calls), Teach notes, wave/bot counts, hull, falls, stuck
 ## nudges, Dodger's state, frame hitches (> 50 ms, only meaningful with a renderer) and the camera's closest approach.
+## `--o237-on` plays on past the junkyard (open495): whacks the launch crank, crosses the Scrapline gap and ends
+## `--o237-tail=` (default 45) s after the Dock Plaza starts. `--o237-linger=<s>`: stands that long after the launch.
 ## Ends at `--o237-secs=` (default 300) or 20 s after the first fight (the junkyard) clears; prints [o237] lines and quits.
 var mode := "direct"
 var secs := 300.0
@@ -36,6 +38,10 @@ var _cam_close_t := 0.0     # seconds with the lens within 0.6 m of Vesk's chest
 var _toast_seen := {}
 var strip := ""          # --o237-strip=<prefix>: one frame every 10 s of the first 60 s after control (needs a renderer)
 var _shots: Array = []
+var on := OS.get_cmdline_user_args().has("--o237-on")
+var tail := 45.0
+var linger := 0.0
+var _linger_to := -1.0
 var stats := {lines = 0, stuck = 0, hitches = 0, falls = 0, downs = 0}
 
 func _ready() -> void:
@@ -46,6 +52,8 @@ func _ready() -> void:
 		if a.begins_with("--o237-secs="): secs = float(a.substr(12))
 		if a.begins_with("--o237-seed="): _rng.seed = int(a.substr(12))
 		if a.begins_with("--o237-strip="): strip = a.substr(13)
+		if a.begins_with("--o237-tail="): tail = float(a.substr(12))
+		if a.begins_with("--o237-linger="): linger = float(a.substr(14))
 	Snd.line_started.connect(func(id, sp, tx):
 		if not _ctl: return
 		stats.lines += 1
@@ -53,10 +61,16 @@ func _ready() -> void:
 		if Snd.has_method("vpath") and ResourceLoader.exists(Snd.vpath(id)): l = (load(Snd.vpath(id)) as AudioStream).get_length()
 		_ev("voice", "%s %s (%.1fs) \"%s\"" % [sp, id, l, String(tx).left(70)]))
 	Game.objective_set.connect(func(id, tx): _ev("objective", "%s: %s" % [id, tx]))
-	Game.zone_entered.connect(func(id): _ev("zone+", id))
+	Game.zone_entered.connect(func(id):
+		_ev("zone+", id)
+		if on and id == "plaza": _done_t = t + tail)
 	Game.zone_cleared.connect(func(id):
-		_ev("zone-", id)
-		if id == "junkyard": _done_t = t + 20.0)
+		var sws := ""
+		if on and Game.story.get("switches") is Array:
+			for sw in Game.story.switches: if is_instance_valid(sw) and Game.player: sws += " switch %.1f m from Vesk" % (sw as Node3D).global_position.distance_to(Game.player.global_position)
+		_ev("zone-", id + sws + (" Vesk at %s" % Game.player.global_position.snapped(Vector3.ONE * 0.1) if Game.player else ""))
+		if id == "dodger_launch": _linger_to = t + linger
+		if id == "junkyard" and not on: _done_t = t + 20.0)
 	Game.cutscene_started.connect(func(id): _cut = true; _ev("cutscene", "start " + id))
 	Game.cutscene_finished.connect(func(id): _cut = false; _ev("cutscene", "end " + id))
 	Game.player_fell.connect(func(): stats.falls += 1; _ev("fall", ""))
@@ -144,6 +158,7 @@ func _face(to: Vector3, pl: Node3D, k: float) -> void:
 
 func _walk(dt: float, pl: Node3D, _cam: Camera3D, tg, bots: Array) -> void:
 	_swing_cd -= dt
+	if t < _linger_to: _release_all(); return
 	if mode == "idle" and t < 25.0: _release_all(); return
 	# fight: the nearest bot
 	if not bots.is_empty():
@@ -177,10 +192,20 @@ func _walk(dt: float, pl: Node3D, _cam: Camera3D, tg, bots: Array) -> void:
 		if _detour_t <= -12.0 and _rng.randf() < dt * 0.2:
 			_detour = pl.global_position + Vector3(_rng.randf_range(-8, 8), 0, _rng.randf_range(-8, 8)); _detour_t = 4.0
 		if _detour_t > 0.0: goal = _detour
+	# an unthrown switch within reach: swing at it (the launch crank)
+	if on and Game.story.get("switches") is Array:
+		for sw in Game.story.switches:
+			if is_instance_valid(sw) and not sw.dead and (sw as Node3D).global_position.distance_to(pl.global_position) < 2.2:
+				_face((sw as Node3D).global_position, pl, 0.3); _release_all()
+				if _swing_cd <= 0.0: _hold("melee", true); _swing_cd = 0.7
+				_stuck_t = 0.0; _last_p = pl.global_position
+				return
+	if on: goal = _gap_hop(dt, pl, goal)
 	_face(goal, pl, 0.15)
 	var flat := Vector2(goal.x - pl.global_position.x, goal.z - pl.global_position.z).length()
 	var up: bool = goal.y - 2.0 - pl.global_position.y > 0.6 and goal == tg     # the beacon stands on something above him: get up there
 	_hold("move_forward", flat > 1.2 or up)
+	if _hop_t > 0.0: _stuck_t = 0.0; _last_p = pl.global_position; return     # (over a gap: _gap_hop has the jump button)
 	# blocked: hop; still stuck after 8 s: nudged along (logged)
 	var moved := Vector2(pl.global_position.x - _last_p.x, pl.global_position.z - _last_p.z).length()
 	if moved < 0.6 * dt * 4.0 and (flat > 1.5 or up):
@@ -196,6 +221,28 @@ func _walk(dt: float, pl: Node3D, _cam: Camera3D, tg, bots: Array) -> void:
 	else:
 		_stuck_t = maxf(_stuck_t - dt, 0.0); _hold("jump", false)
 	_last_p = pl.global_position
+
+## --o237-on: no floor just ahead = jump, jump again near the top and hold to glide, as anyone does at a gap they can see
+var _hop_t := 0.0
+var _hop_goal := Vector3.INF
+func _gap_hop(dt: float, pl: Node3D, goal: Vector3) -> Vector3:
+	var p := pl.global_position
+	if _hop_t > 0.0:
+		_hop_t -= dt
+		var air := 2.6 - _hop_t
+		_hold("jump", air < 0.3 or (air > 0.42 and air < 2.4))
+		if pl.get("grounded") and air > 0.5: _hop_t = 0.0; _hold("jump", false)
+		return _hop_goal
+	if not pl.get("grounded"): return goal
+	var d := goal - p; d.y = 0.0
+	if d.length() < 1.5: return goal
+	d = d.normalized()
+	var q := PhysicsRayQueryParameters3D.create(p + d * 1.3 + Vector3(0, 0.6, 0), p + d * 1.3 - Vector3(0, 4.0, 0)); q.collision_mask = 1
+	if pl.get_world_3d().direct_space_state.intersect_ray(q).is_empty():
+		_hop_t = 2.6; _hop_goal = p + d * 30.0
+		_ev("hop", "at %s" % p.snapped(Vector3.ONE * 0.1))
+		return _hop_goal
+	return goal
 
 func _shot() -> void:
 	await RenderingServer.frame_post_draw
