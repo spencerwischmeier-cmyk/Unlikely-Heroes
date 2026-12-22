@@ -107,6 +107,7 @@ static func _filled(par: Node, to_box: Transform3D, size: Vector3) -> bool:
 ## half the walkway. Drawn at the size of its box now (as docks_dressing.skin_box does); the box, and so the way past it, is as it was.
 static func pod(C: Node3D, at: Vector3, size: Vector3, yaw: float) -> bool:
 	if not ON: return false
+	preload("res://scripts/level/pod722/pod722.gd").skin(C)     # pod722: the clean container (PC)
 	var am: ArrayMesh = C.mesh_of("docks/container")
 	if am == null: return false
 	var ab := am.get_aabb()          # long along x; the box is long along z
