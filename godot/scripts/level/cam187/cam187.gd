@@ -208,6 +208,7 @@ func _process(dt: float) -> void:
 	if _rt <= 0.0:
 		_rt = 2.0
 		_refresh()
+	preload("res://scripts/level/fix371/fix371_lip.gd").more()     # spike498: its search a slice a frame
 	var lens := _lens(cam)
 	var vc := _pl.global_position + Vector3(0, 1.0, 0)
 	var dv := lens.distance_to(vc)
