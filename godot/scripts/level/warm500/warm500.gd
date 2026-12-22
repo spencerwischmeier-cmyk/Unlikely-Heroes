@@ -21,6 +21,7 @@ const WIND := preload("res://scripts/level/wind225/wind225.gd")
 const BLAST := preload("res://scripts/level/blast393/blast393.gd")
 const CRISP := preload("res://scripts/level/sharp182/sharp182.gd")
 const CONT := preload("res://scripts/level/sharp182/container_mesh.gd")
+const O698 := preload("res://scripts/level/o631/o698.gd")
 const O631 := preload("res://scripts/level/o631/o631.gd")
 const SWAY := preload("res://scripts/level/sway300/sway300.gd")
 const PER_FRAME := 1       # looks added to the view a frame (each may take a while on a PC's very first launch)
@@ -65,6 +66,7 @@ var L: Node3D
 var _args := OS.get_cmdline_user_args()
 var _bat: Node              # zzz_batcher
 var _todo: Array = []       # [material, mesh]
+var _found := 0
 var _seen := {}
 var _tins := {}             # the containers' plain paints
 var _keys := {}             # material id -> its look
@@ -80,7 +82,7 @@ var _t0 := 0
 
 static func wanted() -> bool:
 	if not ON or Device.tier() != "pc": return false
-	if OS.get_cmdline_user_args().has("--warm500-dry") or OS.get_cmdline_user_args().has("--warm500-force"): return true   # tests: headless, GL
+	if OS.get_cmdline_user_args().has("--warm500-dry") or _sim >= 0 or OS.get_cmdline_user_args().has("--warm500-force"): return true   # tests: headless, GL
 	return DisplayServer.get_name() != "headless" and RenderingServer.get_current_rendering_method() == "forward_plus"
 
 func _ready() -> void:
@@ -112,7 +114,7 @@ func _run() -> void:
 		var ok: bool = e[1] and (s == null or n == L or POP.ALLOW.has(String(s.resource_path).get_file()))
 		if n is GeometryInstance3D:
 			_sway(n)
-			if _o631 != null: _o631.piece(self, n, pop)
+			if _o631 != null and not O698.ON: _o631.piece(self, n, pop)      # (o698: in a walk of its own, below)
 			if _s300 != null: _damp(n)
 			if ok and s == null: _predict(n, pop)
 		for c in n.get_children(): stack.append([c.get_instance_id(), ok])
@@ -120,16 +122,21 @@ func _run() -> void:
 	if CRISP.on() and pop != null:        # containers that are painted later than this
 		var cm := ShaderMaterial.new(); cm.shader = load(CRISP.SHADER)
 		_shader_looks(cm, _plain_box(), layout(_plain_box(), 0), true, false, pop)
-	if _o631 != null: _o631.last(self)
+	if _o631 != null and not O698.ON: await _o631.last(self)
 	for x in EXTRA: _want(_from_key(x[0]), ClassDB.instantiate(x[1]), PRIM)
 	_want(load("res://scripts/level/air150/air150.gd").bird_mat(), load("res://scripts/level/air150/air150.gd").bird_mesh(), layout(load("res://scripts/level/air150/air150.gd").bird_mesh(), 0))
 	for m in preload("res://scripts/level/g646/g646.gd").looks(): _want(m, PlaneMesh.new(), PRIM)        # the puddles, far and near
 	if preload("res://scripts/level/i658/i658.gd").on(): var q658: QuadMesh = preload("res://scripts/level/i658/i658.gd")._dot(); _want(q658.material, q658, PRIM)        # i658's drops
+	var turn = O698.new(self) if _o631 != null and O698.ON else null
+	if turn != null:
+		if DisplayServer.get_name() == "headless" and _sim < 0: await turn.look(pop)
+		else: turn.look(pop)      # (goes on while the first looks are drawn)
 	if _args.has("--warm500-dry"):
 		for x in _todo: print("[warm500] WARM %s @%s" % [LOG.key(x[0]), x[2]])
 	var n_looks := _todo.size()
 	var frames := 0
-	if DisplayServer.get_name() != "headless": frames = await _draw()
+	if DisplayServer.get_name() != "headless" or _sim >= 0: frames = await _draw(turn)
+	if turn != null: n_looks = _found
 	if _args.has("--warm500-times") or _args.has("--warm500-dry"):
 		print("[warm500] %d looks prepared, %.0f ms of work to find them, %d frames, from %d to %d ms after the build" % [n_looks, _us / 1000.0, frames, t1 - _t0, Time.get_ticks_msec() - _t0])
 	if is_inside_tree(): queue_free()
@@ -254,6 +261,7 @@ func _want(m: Material, me: Mesh, lay: String, fade := false, batch := false) ->
 		c = d
 	_seen[k] = true
 	_held[k] = c
+	_found += 1
 	_todo.append([c, _box if lay == PRIM else (_kit_box() if lay == KIT else (O631.box(lay) if me == null or lay == O631.TINTED else me)), lay])
 
 var _box := BoxMesh.new()
@@ -285,7 +293,12 @@ static func _from_key(k: String) -> StandardMaterial3D:
 		else: m.set(w, true)
 	return m
 
-func _draw() -> int:
+## tests: `--warm500-sim=<ms>` goes through the drawing headless too, each look taking that long
+static var _sim := -1
+static func _static_init() -> void:
+	for a in OS.get_cmdline_user_args(): if a.begins_with("--warm500-sim="): _sim = int(a.get_slice("=", 1))
+
+func _draw(turn = null) -> int:
 	var vp := SubViewport.new(); vp.size = Vector2i(96, 96); vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	vp.own_world_3d = false                  # the level's sun, sky and environment: the same variants as in play
 	add_child(vp)
@@ -294,8 +307,8 @@ func _draw() -> int:
 	var cam := Camera3D.new(); cam.position = Vector3(0, 0, 4.0); cam.far = 30.0; root.add_child(cam); cam.current = true
 	var frames := 0
 	var live: Array = []
-	while not _todo.is_empty() or not live.is_empty():
-		for i in PER_FRAME:
+	while not _todo.is_empty() or not live.is_empty() or turn != null and turn.busy:
+		for i in (PER_FRAME if turn == null else turn.count()):
 			if _todo.is_empty(): break
 			var x: Array = _todo.pop_front()
 			var mi := MeshInstance3D.new(); mi.mesh = x[1]; mi.material_override = x[0]
@@ -304,6 +317,7 @@ func _draw() -> int:
 			mi.scale = Vector3.ONE * k
 			mi.position = Vector3(-0.6 + 0.4 * (live.size() % 4), 0.0, 0.0) - ab.get_center() * k
 			root.add_child(mi); live.append([mi, frames + KEEP])
+			if _sim > 0: OS.delay_msec(_sim)
 		if not await FR.frame(self): return frames
 		frames += 1
 		while not live.is_empty() and live[0][1] <= frames: (live.pop_front()[0] as Node).queue_free()
