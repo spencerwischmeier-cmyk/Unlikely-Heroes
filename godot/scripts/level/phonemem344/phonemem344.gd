@@ -15,6 +15,7 @@ static var ON := not OS.get_cmdline_user_args().has("--no-phonemem344")
 const M319 := preload("res://scripts/level/mem319/mem319.gd")
 const P289 := preload("res://scripts/level/perf289/perf289.gd")
 const P499 := preload("res://scripts/level/perf499/perf499.gd")
+const P495 := preload("res://scripts/level/phone495/phone495.gd")
 const S438 := preload("res://scripts/level/spike438/spike438.gd")
 static var _stub := PackedVector3Array([Vector3.ZERO, Vector3.ZERO, Vector3.ZERO])
 
@@ -27,6 +28,10 @@ static func keep(f: PackedVector3Array) -> PackedVector3Array:
 ## cells, then the per-layer rebuild in clip231's own _grid_tail). State lives on clip231's node (c).
 static func grid_step(c: Node) -> bool:
 	if c._cells_done: return c._grid_tail()
+	if P495.TILES and not c.has_meta("pm344"):      # phone495: phones: a tile of a layer at a time
+		if not P495.grid_step(c): return false
+		if not P495.CHECK: return _asked(c)
+		c.set_meta("p495_hits", c._hit_cells.duplicate()); c._hit_cells.clear()      # (the old way next, then compared)
 	var lys: Array = c.crowd.layers
 	var t_in := Time.get_ticks_usec()
 	var until := t_in + (600000000 if c._a.has("--clip231-now") else 1500)
@@ -119,8 +124,13 @@ static func grid_step(c: Node) -> bool:
 	if S438.CHECK:   # the blocked cells, to compare between a --no-spike438 run and a spike438 run
 		print("[spike438-check] clip231 grid %d blocked cells, hash %d" % [c._hit_cells.size(), hash(c._hit_cells)])
 	c.remove_meta("pm344")
+	if c.has_meta("p495_hits"): P495.compare(c, c.get_meta("p495_hits")); c.remove_meta("p495_hits")
+	return _asked(c)
+
+## every cell asked: the hit cells per layer, then clip231's tail rebuilds the layers
+static func _asked(c: Node) -> bool:
 	c._faces.clear()
-	c._li = lys.size()
+	c._li = c.crowd.layers.size()
 	c._cells_done = true
 	for h: Vector2i in c._hit_cells:
 		if not c._by_layer.has(h.x): c._by_layer[h.x] = PackedInt32Array()

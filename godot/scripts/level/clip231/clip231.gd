@@ -72,6 +72,7 @@ func _cit_walk() -> bool:
 ## spike435: a citizen made while the walk went on was not in the one search _citizens() made (the walk spans frames)
 const S435 := preload("res://scripts/level/spike435/spike435.gd")
 const S438 := preload("res://scripts/level/spike438/spike438.gd")
+const P495 := preload("res://scripts/level/phone495/phone495.gd")      # phone495: phones: not in fights, sliced rebuild
 const PM344 := preload("res://scripts/level/phonemem344/phonemem344.gd")
 var _cw_new := {}            # instance ids of nodes added since the walk began
 var _cw_snap: Array = []     # (--spike427-check: _citizens() when the walk began)
@@ -109,7 +110,7 @@ func _process(dt: float) -> void:
 		_react_props(still)
 		stage = 2
 		if _a.has("--no-clip231-grid"): set_process(false)
-	elif stage >= 2 and stage != 4 and preload("res://scripts/level/spike294/spike294.gd").hold_build() and not preload("res://scripts/level/crowd488/crowd488.gd").ON: return   # spike294: not during a fight (crowd488: the one-off grid goes on in slices, or the plaza fight is over before it is in)
+	elif stage >= 2 and stage != 4 and preload("res://scripts/level/spike294/spike294.gd").hold_build() and (not preload("res://scripts/level/crowd488/crowd488.gd").ON or P495.HOLD): return   # spike294: not during a fight (crowd488: the one-off grid goes on in slices, or the plaza fight is over before it is in)
 	elif stage == 2:
 		if not _grid_ready(): return
 		if P289.ON and not _a.has("--clip231-now"): _scan_begin(); stage = 5      # perf289: the scan in slices too
@@ -371,7 +372,7 @@ func _mm_more(until: int) -> bool:
 ## perf499: each layer's own pieces are noted as they are found (grid_step looked through every piece once a layer)
 var _reach: Array = []       # layer index -> PackedInt32Array of indices into _work
 func _add_work(mesh: Mesh, xf: Transform3D, lys: PackedInt32Array) -> void:
-	if P499.ON:
+	if P499.ON and (not P495.TILES or P495.CHECK):      # (phone495's tiles keep their own lists)
 		if _reach.is_empty():
 			for i in crowd.layers.size(): _reach.append(PackedInt32Array())
 		for li in lys: _reach[li].append(_work.size())
@@ -532,17 +533,17 @@ func _fin_layers(k: int) -> int:
 	var t_in := Time.get_ticks_usec()
 	var lys: Array = crowd.layers
 	var until := t_in + (600000000 if _a.has("--clip231-now") else S447.SLICE_US)
-	while k > 0 and not _fin.is_empty() and S447.ON and not crowd._m89:    # spike447: a layer's rebuild a slice a frame
+	while k > 0 and not _fin.is_empty() and P495.sliced(crowd):    # spike447: a layer's rebuild a slice a frame
 		if _rb447 == null:
-			_rb447 = S447.Rebuild.new(lys[int(_fin[0])], _by_layer[int(_fin[0])])
+			_rb447 = P495.rebuild(crowd, lys[int(_fin[0])], _by_layer[int(_fin[0])])
 			if S447.CHECK: _rb447_before = (lys[int(_fin[0])].walk as PackedByteArray).duplicate()
 		if not (_rb447 as S447.Rebuild).step(until): break
 		(_rb447 as S447.Rebuild).apply(); _rb447 = null
 		k -= 1
 		var li: int = _fin.pop_front()
-		if S447.CHECK: S447.check("clip231 layer rebuild", S447.same_layer(crowd, _rb447_before, _by_layer[li], lys[li]), "layer %d" % li)
+		if S447.CHECK and not crowd._m89: S447.check("clip231 layer rebuild", S447.same_layer(crowd, _rb447_before, _by_layer[li], lys[li]), "layer %d" % li)
 		if P289.ON and not _fin.is_empty(): _repath_layer(li)
-	while k > 0 and not _fin.is_empty() and not (S447.ON and not crowd._m89):
+	while k > 0 and not _fin.is_empty() and not (P495.sliced(crowd)):
 		k -= 1
 		var li: int = _fin.pop_front()
 		var ly: Dictionary = lys[li]

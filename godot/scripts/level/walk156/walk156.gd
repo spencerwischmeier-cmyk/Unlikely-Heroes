@@ -15,6 +15,7 @@ extends Node
 
 const Walk154 := preload("res://scripts/level/walk154/walk154.gd")
 const M319 := preload("res://scripts/level/mem319/mem319.gd")
+const L497 := preload("res://scripts/level/load497/load497.gd")   # load497: the triangle reading runs on worker threads
 const DEPOT := Rect2(56.0, 8.0, 86.0, 50.0)
 const KEYS := ["D_freighter", "D_jib_crane", "jib_crane", "dock_crane", "fuel_tanks", "spice_stall", "tea_house", "container"]
 const BERTH := Rect2(120.0, 20.0, 60.0, 30.0)
@@ -27,13 +28,18 @@ var depot_fixed := 0
 var boxes := 0
 var done := false
 var _old: Array = []
+var _w: Node               # walk154's stacking code while the Depot piles are done
+var _work: L497
 var _made: Array = []      # [{node, at, body}]
 
 func _ready() -> void:
 	if not on(): return
 	_apply.call_deferred()
 
-func _exit_tree() -> void: preload("res://scripts/level/fix496/fix496.gd").free_held(_old)   # fix496: a reload inside the 3 s hold
+func _exit_tree() -> void:
+	if _work != null: _work.finish()
+	if is_instance_valid(_w): _w.free()
+	preload("res://scripts/level/fix496/fix496.gd").free_held(_old)   # fix496: a reload inside the 3 s hold
 
 func _apply() -> void:
 	var L = Game.level
@@ -42,6 +48,8 @@ func _apply() -> void:
 		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	var t0 := Time.get_ticks_usec()
 	var w: Node = Walk154.new()
+	_w = w
+	var piles: Array = []      # load497: the Depot piles, stacked a few a frame below
 	for n in L.find_children("crates*", "Node3D", true, false):
 		var root := n as Node3D
 		if root is CollisionObject3D or root is MeshInstance3D: continue
@@ -50,16 +58,12 @@ func _apply() -> void:
 		var gp := root.global_position
 		if not DEPOT.has_point(Vector2(gp.x, gp.z)): continue
 		if w._skip(root, holder, L): continue
-		var before: int = w._made.size()
-		w._stack(root, holder)
-		if w._made.size() > before: _made.append({node = holder, at = holder.global_position, body = w._made.back().body, holder = holder})
-	depot_fixed = w.fixed
-	tops.append_array(w.tops)
-	w.tops.clear()
-	_old = w._old.duplicate()
-	w._old.clear()   # fix496: soak495 frees a walk154's held boxes as it goes; these are ours now
-	w.free()
+		if L497.ON: piles.append([root, holder])
+		else: _pile(w, root, holder)
+	if not L497.ON: _piles_done(w)
 	var sp := L.get_world_3d().direct_space_state
+	var todo: Array = []       # load497: the props whose triangles the workers read
+	if L497.ON: _work = L497.new()
 	for node in L.find_children("*", "MeshInstance3D", true, false):
 		var m := node as MeshInstance3D
 		if m.mesh == null or m.skin != null or not m.is_visible_in_tree(): continue
@@ -73,7 +77,23 @@ func _apply() -> void:
 		if key == "container":
 			var ok := BERTH.has_point(Vector2(c.x, c.z)) or (c.z < -150.0 and tn == "Spread_yard")
 			if not ok: continue
-		_tops(L, sp, m, key == "container", key.contains("crane") or key == "D_freighter")
+		if L497.ON:
+			_work.add(m.mesh, m.global_transform)
+			todo.append([m, m.global_position, pth, key == "container"]); continue
+		_tops(L, sp, m, key == "container")
+	if L497.ON:
+		# (everything above was read in one frame, so nothing that moves is caught half way)
+		var ts := Time.get_ticks_usec()
+		for e in piles:
+			if Time.get_ticks_usec() - ts > L497.SLICE_US:
+				if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+				ts = Time.get_ticks_usec()
+			if is_instance_valid(e[0]) and is_instance_valid(e[1]): _pile(w, e[0], e[1])
+		_piles_done(w)
+		if not await _work.run(self): return
+		for i in todo.size(): _place(L, sp, _work.out[i], todo[i][0], todo[i][1], todo[i][2], todo[i][3])
+		_work = null
+	if L497.DUMP: _dump()
 	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 3.0): return
 	for e in _made.duplicate():
 		if is_instance_valid(e.node) and preload("res://scripts/level/reload410/reload410.gd").walk_moved((e.node as Node3D).global_position, e.at, e.has("holder")) and is_instance_valid(e.body):   # reload410: a bob is not a move
@@ -86,34 +106,28 @@ func _apply() -> void:
 			tops = tops.filter(func(t): return t.holder != e.node)
 	for o in _old: if o.body != null and is_instance_valid(o.body) and o.body.get_parent() == null: o.body.queue_free()
 	if a("--walk156-log"): print("[walk156] depot piles %d, %d top boxes, %.1f ms" % [depot_fixed, boxes, (Time.get_ticks_usec() - t0) / 1000.0])
+	if L497.DUMP: print("[walk156-dump] FINAL"); _made = _made.filter(func(e): return is_instance_valid(e.body) and not (e.body as Node).is_queued_for_deletion()); _dump()
 	done = true
 
-func _tops(L: Node, sp: PhysicsDirectSpaceState3D, m: MeshInstance3D, block: bool, _high_ok: bool) -> void:
+func _pile(w: Node, root: Node3D, holder: Node3D) -> void:
+	var before: int = w._made.size()
+	w._stack(root, holder)
+	if w._made.size() > before: _made.append({node = holder, at = holder.global_position, body = w._made.back().body, holder = holder})
+
+func _piles_done(w: Node) -> void:
+	depot_fixed = w.fixed
+	tops.append_array(w.tops)
+	w.tops.clear()
+	_old = w._old.duplicate()
+	w._old.clear()   # fix496: soak495 frees a walk154's held boxes as it goes; these are ours now
+	w.free()
+
+func _tops(L: Node, sp: PhysicsDirectSpaceState3D, m: MeshInstance3D, block: bool) -> void:
 	var f: PackedVector3Array = M319.faces(m.mesh) if M319.ON else m.mesh.get_faces()   # mem319: get_faces() kept a TriangleMesh in the mesh
 	if f.size() < 3 or f.size() > 60000: return
-	var xf := m.global_transform
-	var lv := {}      # key -> Array of {lo, hi, a, ya}
-	for i in range(0, f.size(), 3):
-		var p0 := xf * f[i]; var p1 := xf * f[i + 1]; var p2 := xf * f[i + 2]
-		var nr := (p1 - p0).cross(p2 - p0)
-		var ar := nr.length() * 0.5
-		if ar < 0.0001 or nr.normalized().y < 0.95: continue
-		var cy := (p0.y + p1.y + p2.y) / 3.0
-		var k := int(round(cy * 10.0))
-		var lo := p0.min(p1).min(p2); var hi := p0.max(p1).max(p2)
-		var rl: Array = lv.get_or_add(k, [])
-		var hit := -1
-		for j in rl.size():
-			var r: Dictionary = rl[j]
-			if lo.x <= r.hi.x + 0.05 and hi.x >= r.lo.x - 0.05 and lo.z <= r.hi.z + 0.05 and hi.z >= r.lo.z - 0.05:
-				hit = j; break
-		if hit < 0: rl.append({lo = lo, hi = hi, a = ar, ya = cy * ar})
-		else:
-			var r2: Dictionary = rl[hit]; r2.lo = r2.lo.min(lo); r2.hi = r2.hi.max(hi); r2.a += ar; r2.ya += cy * ar
-	var rs: Array = []
-	for k in lv:
-		for r in lv[k]:
-			r.y = r.ya / r.a; rs.append(r)
+	_place(L, sp, _merge(L497.patches(f, m.global_transform)), m, m.global_position, String(L.get_path_to(m)), block)
+
+func _merge(rs: Array) -> Array:
 	# merge patches at one spot within 0.45 m of each other in height (ribbed roofs)
 	var merged := true
 	while merged:
@@ -126,6 +140,10 @@ func _tops(L: Node, sp: PhysicsDirectSpaceState3D, m: MeshInstance3D, block: boo
 					p.lo = p.lo.min(q.lo); p.hi = p.hi.max(q.hi)
 					rs.remove_at(j); merged = true; break
 			if merged: break
+	return rs
+
+## the ray checks and the bodies (`m` may be gone by now; its place and path are from when its triangles were read)
+func _place(L: Node, sp: PhysicsDirectSpaceState3D, rs: Array, m, at: Vector3, path: String, block: bool) -> void:
 	for r in rs:
 		var sx: float = r.hi.x - r.lo.x - 0.1
 		var sz: float = r.hi.z - r.lo.z - 0.1
@@ -152,6 +170,12 @@ func _tops(L: Node, sp: PhysicsDirectSpaceState3D, m: MeshInstance3D, block: boo
 		sh.size = Vector3(sx, h, sz); cs.shape = sh; sb.add_child(cs)
 		L.add_child(sb); sb.global_position = Vector3(ctr.x, top - h * 0.5, ctr.z)
 		boxes += 1
-		_made.append({node = m, at = m.global_position, body = sb})
-		tops.append({p = ctr, name = String(L.get_path_to(m)), holder = m})
-		if a("--walk156-log"): print("[walk156] ", String(L.get_path_to(m)).right(40), " top ", snappedf(top, 0.01), " ", Vector2(sx, sz).snapped(Vector2(.1, .1)), " h ", snappedf(h, 0.1), " elev ", snappedf(elev, 0.1))
+		_made.append({node = m, at = at, body = sb})
+		tops.append({p = ctr, name = path, holder = m})
+		if a("--walk156-log"): print("[walk156] ", path.right(40), " top ", snappedf(top, 0.01), " ", Vector2(sx, sz).snapped(Vector2(.1, .1)), " h ", snappedf(h, 0.1), " elev ", snappedf(elev, 0.1))
+
+## load497: every body, exact, for the on/off comparison
+func _dump() -> void:
+	for e in _made:
+		for cs in (e.body as Node).get_children(): print("[walk156-dump] ", var_to_str((cs as Node3D).global_transform.origin), " ", var_to_str(((cs as CollisionShape3D).shape as BoxShape3D).size))
+	for t in tops: print("[walk156-dump] top ", var_to_str(t.p))
