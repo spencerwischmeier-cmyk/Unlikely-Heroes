@@ -1,6 +1,6 @@
 shader_type spatial;
 render_mode cull_back;
-// front502: the face of a shop window (COLOR.r 0), an upstairs window (0.5) or a shop door (1) on the plaza's building fronts.
+// front502: the face of a shop window (COLOR.r 0), an upstairs window (0.5) or a shop door (1) on the plaza's building fronts, or a vehicle's window (0.33, cab514).
 // UV 0..1 over the face, UV2 its size in metres, COLOR.g a seed, COLOR.b how brightly the room is lit.
 // The room behind the glass is worked out per pixel from where the ray through the glass meets its walls, so it shifts as you
 // walk past; there is no geometry behind it. Fine parts fade to their mean before they get smaller than a pixel.
@@ -77,6 +77,43 @@ vec3 room(vec2 p, vec2 sz, vec3 d, float seed, bool shop) {
 	return c;
 }
 
+// the inside of a tram car or a gondola (COLOR.r 0.33): daylight from the far side's windows, benches, a grab pole
+vec3 cabin(vec2 p, vec2 sz, vec3 d, float fw) {
+	const float FAR_Z = 2.3;
+	d.z = max(d.z, 0.05);
+	float pitch = max(1.4, sz.x + 0.3);
+	float ty = ((d.y > 0.0 ? sz.y + 0.12 : -1.1) - p.y) / (abs(d.y) < 1e-4 ? 1e-4 : d.y);
+	float tz = FAR_Z / d.z;
+	vec3 q = vec3(p, 0.0) + d * min(tz, ty);
+	vec3 c;
+	if (tz < ty) {
+		vec2 w = abs(vec2(mod(q.x - sz.x * 0.5 + pitch * 0.5, pitch) - pitch * 0.5, q.y - sz.y * 0.5)) - vec2(pitch * 0.5 - 0.17, sz.y * 0.5) + 0.08;
+		float e = length(max(w, 0.0)) + min(max(w.x, w.y), 0.0) - 0.08;
+		vec3 sky = mix(vec3(0.95, 0.9, 0.8), vec3(0.45, 0.66, 0.85), smoothstep(-0.1, sz.y * 1.1, q.y));
+		c = mix(sky, mix(vec3(0.42, 0.36, 0.27), vec3(0.16, 0.24, 0.23), step(q.y, -0.05)), smoothstep(-fw, fw, e));
+		c = mix(c, vec3(0.1), bar(e, 0.018, fw) * 0.8);
+	} else if (d.y > 0.0) {
+		c = vec3(0.4, 0.37, 0.3) * (0.7 + 0.5 * bar(q.z - FAR_Z * 0.5, 0.35, 0.3));
+	} else c = vec3(0.13, 0.1, 0.08);
+	// bench backs in front of the far wall and just inside this one
+	for (int i = 0; i < 2; i++) {
+		float z = i == 0 ? FAR_Z - 0.45 : 0.4;
+		if (z / d.z > min(tz, ty)) continue;
+		vec2 b = (vec3(p, 0.0) + d * (z / d.z)).xy;
+		float x = abs(mod(b.x - sz.x * 0.5 + pitch * 0.5, pitch) - pitch * 0.5);
+		float top = 0.06 - 0.05 * smoothstep(pitch * 0.5 - 0.2, pitch * 0.5 - 0.06, x);
+		float on = (1.0 - smoothstep(top - fw, top + fw, b.y)) * (1.0 - smoothstep(pitch * 0.5 - 0.07 - fw, pitch * 0.5 - 0.07 + fw, x));
+		vec3 seat = vec3(0.4, 0.13, 0.08) * (i == 0 ? 1.1 : 0.6) * (0.75 + 0.25 * smoothstep(-0.5, top, b.y));
+		c = mix(c, mix(seat, vec3(0.55, 0.42, 0.2) * 0.8, bar(b.y - top, 0.014, fw)), on);
+	}
+	float pz = FAR_Z * 0.5 / d.z;                             // the grab poles
+	if (pz < min(tz, ty)) {
+		float px = mod((p + d.xy * pz).x + pitch * 0.12, pitch) - pitch * 0.5;
+		c = mix(c, vec3(0.62, 0.5, 0.26) * (0.7 + 0.5 * smoothstep(-0.02, 0.02, px)), bar(px, 0.02, fw));
+	}
+	return c;
+}
+
 void fragment() {
 	vec2 sz = UV2; vec2 p = UV * sz;
 	float seed = id.y;
@@ -108,8 +145,9 @@ void fragment() {
 		relief = own > 0.75 ? bar(edge - 0.055, 0.008, aa) * 0.8 : 0.0;
 		paint = shop ? vec3(0.2, 0.11, 0.06) : vec3(0.78, 0.72, 0.6);
 	}
-	vec3 c = room(p, sz, d, seed, shop || door);
-	if (!shop && !door) {
+	bool cab = id.x > 0.25 && id.x < 0.45;
+	vec3 c = cab ? cabin(p, sz, d, aa * 2.0) : room(p, sz, d, seed, shop || door);
+	if (!shop && !door && !cab) {
 		// curtains, a hand's width behind the glass
 		vec2 q = p + d.xy / max(d.z, 0.15) * 0.07;
 		float side = min(q.x, sz.x - q.x);
@@ -121,5 +159,5 @@ void fragment() {
 	ALBEDO = mix(vec3(0.02), paint * (1.0 - 0.45 * clamp(relief, 0.0, 1.0)), wood);
 	ROUGHNESS = mix(0.08, door ? 0.45 : 0.6, wood);
 	SPECULAR = 0.5;
-	EMISSION = c * mix(vec3(1.0), warm, 0.55) * gain * boost * id.z * shade * (1.0 - wood);
+	EMISSION = c * mix(vec3(1.0), warm, cab ? 0.0 : 0.55) * gain * boost * id.z * shade * (1.0 - wood);
 }
