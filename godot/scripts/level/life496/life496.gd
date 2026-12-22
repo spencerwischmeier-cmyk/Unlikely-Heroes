@@ -17,7 +17,7 @@ extends Node
 ## collider (no stepping out through the wall), walkers whose path crosses a new block plan again, and use371 spots
 ## (rails, stalls, benches ...) on a blocked cell are retired. One-off: a few hundred ms of slices at load; after it, only a
 ## check twice a second whether a layer's path grid was swapped.
-## `--life496-log` prints the counts.
+## `--life496-log` prints the counts, the colliders behind the blocks and crowd145-test's path check every 30 s.
 
 const U371 := preload("res://scripts/level/use371/use371.gd")
 static var ON := not OS.get_cmdline_user_args().has("--no-life496")
@@ -49,6 +49,8 @@ var _mem0 := 0
 var mem_peak := 0               # (--life496-log) static memory over the pass, above where it started
 
 func _ready() -> void:
+	if log_on:
+		var wn := Watch.new(); wn.l6 = self; wn.name = "Watch"; add_child(wn)
 	var b := BoxShape3D.new(); b.size = Vector3(HALF * 2.0, HI - LO, HALF * 2.0)
 	_box.shape = b; _box.collision_mask = 1; _box.collide_with_areas = false
 	_ray.collision_mask = 1; _ray.collide_with_areas = false
@@ -58,7 +60,6 @@ func _process(dt: float) -> void:
 	if stage == 4:
 		_keep_t -= dt
 		if _keep_t <= 0.0: _keep_t = 0.5; _keep()
-		if log_on and t < _done_t + 120.0: _watch(dt)
 		_spot_t -= dt
 		if _spot_t <= 0.0: _spot_t = 2.0; _retire_spots()      # (sitlean373 adds bench spots after use371)
 		return
@@ -83,7 +84,10 @@ func _process(dt: float) -> void:
 				_test(space, ly, i); i += 1
 			if i >= n: stage = 2; i = 0
 		elif stage == 2:
-			if not _apply(crowd.layers[li], until): continue
+			var b0: int = stats.blocked
+			var done_l := _apply(crowd.layers[li], until)
+			if stats.blocked > b0: _replan(li)          # (walkers through a cell blocked just now plan again at once)
+			if not done_l: continue
 			ai = 0
 			li += 1
 			if li < crowd.layers.size(): stage = 1; _begin_layer()
@@ -280,6 +284,17 @@ func _people(space: PhysicsDirectSpaceState3D) -> void:
 				if _crosses(ly, from, pts[k]): p.want_path = true; stats.replanned += 1; break
 				from = pts[k]
 
+## walkers on a layer whose path ahead crosses a closed cell plan again
+func _replan(layer: int) -> void:
+	var ly: Dictionary = crowd.layers[layer]
+	for p in crowd.people:
+		if p.state != "walk" or p.want_path or int(p.layer) != layer: continue
+		var pts: PackedVector3Array = p.get("path", PackedVector3Array())
+		var from: Vector3 = p.pos
+		for k in range(int(p.pi), pts.size()):
+			if _crosses(ly, from, pts[k]): p.want_path = true; stats.replanned += 1; break
+			from = pts[k]
+
 func _was_blocked(layer: int, c: Vector2i) -> bool:
 	var ly: Dictionary = crowd.layers[layer]
 	return (blocked[layer] as PackedInt32Array).has(c.y * int(ly.w) + c.x)
@@ -328,25 +343,40 @@ func _retire_spots() -> void:
 	if log_on and stage == 4: print("[life496] use371 spots on blocked cells retired: %d of %d" % [stats.spots, _spot_n])
 
 var _done_t := 0.0
-var _w_t := 0.0
 var _w_seen := 0
-## (--life496-log, 2 min after the pass) walkers with a path point on a blocked cell
-func _watch(dt: float) -> void:
-	_w_t -= dt
-	if _w_t > 0.0: return
-	_w_t = 1.0
-	for p in crowd.people:
-		if p.state != "walk" or p.want_path: continue
-		var ly: Dictionary = crowd.layers[p.layer]
-		var pts: PackedVector3Array = p.get("path", PackedVector3Array())
-		for k in range(int(p.pi), pts.size()):
-			var c: Vector2i = crowd._cell(ly, pts[k])
-			if crowd._walk_at(ly, c) != 0: continue
-			if _w_seen < 40:
-				_w_seen += 1
+## (--life496-log) crowd145-test's own check, every frame after everyone (a child at priority 205): a walker's path
+## point on a closed cell, with what made it, and a count every 30 s
+
+class Watch extends Node:
+	var l6: Node
+	func _ready() -> void: process_priority = 205
+	var n_chk := 0
+	var n_bad := 0
+	var hb := 0.0
+	func _process(dt: float) -> void:
+		if l6.stage == 0: return
+		hb += dt
+		if hb > 30.0: hb = 0.0; print("[life496] watch: %d path points checked, %d on closed cells" % [n_chk, n_bad])
+		var crowd: Node = l6.crowd
+		for p in crowd.people:
+			if not (p.has("c145") and p.state == "walk" and p.c145 == p.path and not p.want_path and not p.get("u371_last", false)): continue
+			var ly: Dictionary = crowd.layers[p.layer]
+			var pts: PackedVector3Array = p.path
+			for k in range(p.pi, pts.size()):
+				n_chk += 1
+				var c: Vector2i = crowd._cell(ly, pts[k])
+				if crowd._walk_at(ly, c) != 0: continue
+				n_bad += 1
+				if l6._w_seen >= 40: continue
+				l6._w_seen += 1
+				var gs: Array = ly.astar if ly.astar is Array else [ly.astar]
+				var sol := []
+				for g in gs: if g is AStarGrid2D and (g as AStarGrid2D).is_in_boundsv(c): sol.append((g as AStarGrid2D).is_point_solid(c))
 				var keys := []
 				for kk in p.keys():
 					var ks := String(kk)
-					if ks.begins_with("u371") or ks.begins_with("l495") or ks.begins_with("c145") or ks == "sl" or ks.begins_with("d364"): keys.append(ks)
-				print("[life496] t=%.1f walker path point %d/%d on a closed cell %s (ours %s) pos %s role %s dest %s keys %s" % [t, k, pts.size(), c, _was_blocked(p.layer, c), (p.pos as Vector3).snapped(Vector3.ONE * 0.1), p.role, p.get("dest"), keys])
-			break
+					if ks.begins_with("u371") or ks.begins_with("l495") or ks == "sl" or ks.begins_with("d364") or ks == "creep" or ks == "slot": keys.append(ks)
+				var pstr := []
+				for q in pts: pstr.append(str((q as Vector3).snapped(Vector3.ONE * 0.1)))
+				print("[life496] frame %d point %d/%d on closed cell %s (ours %s, solid %s) pos %s cell %s walk %d role %s flee %s dest %s keys %s path %s" % [Engine.get_process_frames(), k, pts.size(), c, l6._was_blocked(p.layer, c), sol, (p.pos as Vector3).snapped(Vector3.ONE * 0.1), crowd._cell(ly, p.pos), crowd._walk_at(ly, crowd._cell(ly, p.pos)), p.role, p.flee_from != Vector3.ZERO, p.get("dest"), keys, pstr])
+				break
