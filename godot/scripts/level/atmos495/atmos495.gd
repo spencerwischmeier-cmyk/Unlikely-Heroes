@@ -172,10 +172,19 @@ static func chimneys(sw: Node3D) -> Array:
 			out.append(to_sw * (x.origin + x.basis.y * 0.5))
 	return out
 
+static var _pm: StandardMaterial3D
+## env402's wisp, with the plume's grey read as written on Forward+ too (true555; it came out pale there). `--no-true555` = env402's own
+static func _plume_mat() -> StandardMaterial3D:
+	if OS.get_cmdline_user_args().has("--no-true555"): return A4.wisp_mat()
+	if _pm == null:
+		_pm = A4.wisp_mat().duplicate() as StandardMaterial3D
+		_pm.vertex_color_is_srgb = true
+	return _pm
+
 static func far_plume(pos: Vector3, i: int, wind: Vector3) -> CPUParticles3D:
 	var p := CPUParticles3D.new(); p.name = "Atmos495Smoke%d" % i
 	var q := QuadMesh.new(); q.size = Vector2(9.0, 11.0); p.mesh = q   # soft puffs swelling up the column
-	p.material_override = A4.wisp_mat()
+	p.material_override = _plume_mat()
 	p.local_coords = false; p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	p.position = pos; p.seed = 4950 + i
 	p.amount = 22; p.lifetime = 24.0; p.preprocess = 24.0   # a 70-80 m column: it has to clear the near islands' skyline to be seen
