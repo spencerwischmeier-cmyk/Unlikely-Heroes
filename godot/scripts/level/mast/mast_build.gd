@@ -9,6 +9,7 @@ extends RefCounted
 ##                       roof and the old fourth ledge under the deck
 ## Runtime animation lives in mast_fx.gd.
 
+const B548 := preload("res://scripts/level/bank548/bank548.gd")
 const M := preload("res://scripts/mats.gd")
 const FXS := preload("res://scripts/level/mast/mast_fx.gd")
 const DIR := "res://models/mast/"
@@ -538,6 +539,7 @@ static func _gallery(L: Node3D, fx: Node3D) -> void:
 			bank.add_child(l); fx.screen_labels.append(l)
 		for k in 5:
 			sphere(bank, Vector3(x - 0.3 + k * 0.15, 1.2, 0.4), 0.035, [mats.cyan, mats.warm, M.glow(Color(1, 0.2, 0.2), 3.0)][(i + k) % 3])
+	B548.console(bank, mats.teal, mats.steel)
 	# windsocks and flags on the gallery corners
 	windsock(root, fx, Vector3(22.4, 8.0, -25.6), 3.6, Vector3(0, 0, 1), "c1")
 	windsock(root, fx, Vector3(5.6, 8.0, -42.4), 3.6, Vector3(0.4, 0, 1).normalized())
@@ -590,6 +592,7 @@ static func _east_route(L: Node3D, fx: Node3D) -> void:
 		boxm(b, Vector3(0, 1.2, 0), Vector3(1.5, 2.4, 0.12), mats.teal, true)
 		for k in 5: boxm(b, Vector3(0, 0.4 + k * 0.42, 0.08), Vector3(1.4, 0.06, 0.06), mats.steel)
 		boxm(b, Vector3(0, 2.45, 0), Vector3(1.6, 0.1, 0.2), mats.hazard)
+		B548.baffle(b, mats.teal, mats.steel)
 		shelters.append(Rect2(bx + 0.05, C1.position.y, 1.3, C1.size.y))
 	# gusts from the north sweep the catwalk (and the little perch south of it)
 	var gr := Rect2(C1.position.x, C1.position.y - 0.5, C1.size.x, C1.size.y + 4.0)
@@ -717,7 +720,8 @@ static func _pylon(L: Node3D, fx: Node3D) -> void:
 				3: a = Vector2(-1, 1); b = Vector2(-1, -1)
 			strut(root, Vector3(LIFT.x + a.x * 2.05, y, LIFT.z + a.y * 2.05), Vector3(LIFT.x + b.x * 2.05, y, LIFT.z + b.y * 2.05), 0.16, mats.steel)
 	# pulley head and cables
-	cylm(root, Vector3(LIFT.x, P2_Y + 3.3, LIFT.z), 0.6, 0.6, 0.4, mats.brass, 16).rotation.x = PI / 2
+	var pulley := cylm(root, Vector3(LIFT.x, P2_Y + 3.3, LIFT.z), 0.6, 0.6, 0.4, mats.brass, 16); pulley.rotation.x = PI / 2
+	B548.pulley(pulley, mats.steel)
 	for s in [-1, 1]: cylm(root, Vector3(LIFT.x + s * 0.5, (P2_Y + 3.0 + P1_Y) * 0.5, LIFT.z), 0.025, 0.025, P2_Y + 3.0 - P1_Y, mats.rubber, 6)
 	beacon(fx, root, Vector3(LIFT.x + 2.05, P2_Y + 3.3, LIFT.z + 2.05), 0.16, false, 1.4, 0.0, Color(1, 0.75, 0.15))
 	beacon(fx, root, Vector3(LIFT.x - 2.05, P2_Y + 3.3, LIFT.z - 2.05), 0.16, false, 1.4, 0.5, Color(1, 0.75, 0.15))
