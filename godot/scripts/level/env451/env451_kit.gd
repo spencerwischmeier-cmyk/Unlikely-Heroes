@@ -39,7 +39,7 @@ static func pennant(B, host: Node3D, p: Vector3, h: float, col: Color) -> Node3D
 	var pivot := Node3D.new(); pivot.name = "E451_flag"; host.add_child(pivot)
 	pivot.global_position = p + Vector3(0, h - 0.32, 0)
 	var mi := MeshInstance3D.new(); mi.mesh = _flag_mesh; mi.material_override = _flag_mat(col)
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.visibility_range_end = 110.0
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if Kit.Img.wanted("shadows") else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.visibility_range_end = 110.0
 	mi.position = Vector3(0.77, 0, 0)     # the hoist edge at the pole, flying out along the pivot's +x
 	pivot.add_child(mi)
 	return pivot

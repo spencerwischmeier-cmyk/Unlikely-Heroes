@@ -144,7 +144,7 @@ func _toast_for(kind: String) -> void:
 	if Game.hud == null or not Game.hud.has_method("toast"): return
 	var c := _count(kind)
 	match kind:
-		"washer": Game.hud.toast("LUCKY WASHER  %d/%d" % [c.x, c.y], F442.card_sub(kind, "Lucky! Trade washers for cosmetics and cheats."), Color(1, 0.82, 0.3))   # find442: area count after the first
+		"washer": Game.hud.toast("LUCKY WASHER  %d/%d" % [c.x, c.y], F442.card_sub(kind, preload("res://scripts/level/text495/text495.gd").v("Lucky! More are tucked into nooks all over town.", "Lucky! Trade washers for cosmetics and cheats.")), Color(1, 0.82, 0.3))   # find442: area count after the first
 		"page": Game.hud.toast("PINK SLIP PAGE", F442.card_sub(kind, "A page of something big. Collect them all."), Color(1, 0.5, 0.75))
 		_: Game.hud.toast(kind.to_upper(), "", Color.WHITE)
 

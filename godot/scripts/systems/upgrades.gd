@@ -32,9 +32,9 @@ const ITEMS := {
 	"torque_grip": { name = "TORQUE GRIP", price = 700, kind = "Wrench", icon = "wrench_fast", color = Color(1.0, 0.75, 0.3),
 		desc = "A rubber grip with a spring in it. Your wrench is ready to swing again sooner." },
 	"heavy_head": { name = "HEAVY HEAD", price = 1000, kind = "Wrench", icon = "wrench_heavy", color = Color(1.0, 0.55, 0.3), after = "turbines",
-		desc = "A solid lump of foundry iron on the end. Wrench hits and slams land a quarter harder." },
+		desc = "A solid lump of foundry iron on the end. Wrench hits and slams land 25% harder." },
 	"ratchet_handle": { name = "RATCHET HANDLE", price = 1300, kind = "Wrench", icon = "wrench_ratchet", color = Color(1.0, 0.9, 0.45), after = "mast", needs = "torque_grip",
-		desc = "Click-click-WHACK. A ratchet handle cuts the wrench's cool-down again. Fits over the grip." },
+		desc = "Click-click-WHACK. A ratchet handle cuts the wrench's cooldown again. Fits over the grip." },
 	"hull_plate_2": { name = "HULL PLATE MK II", price = 1500, kind = "Upgrade", icon = "hull", color = Color(0.3, 1.0, 0.85), after = "mast", needs = "hull_plate",
 		desc = "A second plate over the first. One more hull cell. Now 40% more Vesk per Vesk." },
 }
@@ -130,7 +130,8 @@ func _restock_toast(zone: String) -> void:
 	if names.is_empty() or Game.hud == null or not Game.hud.has_method("toast_small"): return
 	# a note, not a lesson: the teaching director slots it into a quiet moment (and drops it if none comes)
 	var show := func():
-		Game.hud.toast_small("GIZMART RESTOCKED: " + ", ".join(names), Color(0.55, 1.0, 0.45))
+		if preload("res://scripts/level/text495/text495.gd").on: Game.hud.toast("GIZMART RESTOCKED", ", ".join(names), Color(0.55, 1.0, 0.45), 2.6)   # text495: four names ran 244 px off the screen as a title
+		else: Game.hud.toast_small("GIZMART RESTOCKED: " + ", ".join(names), Color(0.55, 1.0, 0.45))
 		return 1.9
 	get_tree().create_timer(4.0).timeout.connect(func(): preload("res://scripts/systems/teach.gd").request("restock_" + zone, show, { prio = 3, ttl = 40.0, persist = false }))
 
