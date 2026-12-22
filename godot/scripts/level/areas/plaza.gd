@@ -544,6 +544,7 @@ static func _clock_tower() -> void:
 	for p in [Vector2(13.2, 18.7), Vector2(20.8, 18.7), Vector2(13.2, 26.3), Vector2(20.8, 26.3)]:
 		var st := bx(Vector3(p.x, g - 1.6, p.y), Vector3(0.25, 2.4, 0.25), "dark")
 		st.rotation = Vector3((p.y - T.z) * 0.12, 0, -(p.x - T.x) * 0.12)
+		preload("res://scripts/level/strut560/strut560.gd").knee(st, T, g)      # it reaches the tower (PC)
 	L.railing(21.0, 18.5, 21.0, 26.5, g)
 	L.railing(13.0, 26.5, 21.0, 26.5, g)
 	L.railing(13.0, 18.5, 21.0, 18.5, g)
@@ -593,6 +594,7 @@ static func _clock_tower() -> void:
 		var top: Vector3 = p[0]
 		L.block(top.x, top.z, 2.6, 2.6, 0.5, top.y - 0.5, mat("roof"))
 		var arm := bx(Vector3(12.9, top.y - 0.95, minf(top.z, 24.6)), Vector3(4.4, 0.22, 0.3), "dark"); arm.rotation.z = -0.3
+		preload("res://scripts/level/strut560/strut560.gd").arm(arm, top, T)      # it reaches the ledge (PC)
 		bx(Vector3(top.x, top.y - 0.62, top.z), Vector3(2.7, 0.1, 2.7), "brass")
 	# zip rail from the gallery's north-west corner down over the market to the north gate
 	L.rail([Vector3(19.4, GALLERY + 0.4, 19.4), Vector3(16.5, GALLERY + 0.35, 19.4), Vector3(13.0, GALLERY + 0.1, 19.0), Vector3(9.5, 10.6, 18.4),

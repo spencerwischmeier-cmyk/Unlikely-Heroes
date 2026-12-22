@@ -370,6 +370,8 @@ static func laundry(a: Vector3, b: Vector3, sag := 0.4) -> void:
 
 ## a sailcloth shade over four corners (a, b, c, d in order), sagging in the middle, with ropes to its poles
 static func sail(a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: Color, sag := 0.5, stripe := Color(0, 0, 0, 0)) -> void:
+	const SAIL := preload("res://scripts/level/sail581/sail581.gd")
+	if SAIL.on(): SAIL.make(root, a, b, c, d, col, sag, stripe); return      # sewn panels, hem and folds (PC)
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var n := 6
 	var P := func(u: float, v: float) -> Vector3:
