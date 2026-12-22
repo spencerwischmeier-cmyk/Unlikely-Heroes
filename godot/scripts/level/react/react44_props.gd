@@ -10,6 +10,8 @@ extends RefCounted
 const K524 := preload("res://scripts/level/kick524/kick524.gd")
 const Mats := preload("res://scripts/mats.gd")
 const X129 := preload("res://scripts/level/fix129/fix129.gd")
+const Mat500 := preload("res://scripts/level/mat500/mat500.gd")
+const Look501 := preload("res://scripts/level/look501/look501.gd")
 
 static var _mesh_cache := {}
 static var _mat_cache := {}
@@ -71,6 +73,7 @@ static func _puddle_mat(c: Color) -> StandardMaterial3D:
 ## parts: [[Mesh, Transform3D, material key], ...] -> one ArrayMesh with a surface per material (cached by name)
 static func merged(key: String, parts: Array) -> ArrayMesh:
 	if _mesh_cache.has(key): return _mesh_cache[key]
+	parts = Look501.parts(key, parts)
 	var groups := {}
 	for p in parts:
 		if not groups.has(p[2]): groups[p[2]] = []
@@ -127,6 +130,7 @@ static func knock_mesh(sub: String) -> Array:
 	return knock_mesh("can_red")
 
 static func tuft_mesh(v: int) -> ArrayMesh:
+	if Mat500.on(): return Mat500.tuft(v)
 	var m := ["leaf_a", "leaf_b", "leaf_c"][v % 3] as String
 	var parts := []
 	var n := 5
@@ -139,6 +143,9 @@ static func tuft_mesh(v: int) -> ArrayMesh:
 
 static func shrub_mesh(v: int) -> ArrayMesh:
 	var m := ["leaf_a", "leaf_c", "leaf_b"][v % 3] as String
+	if Mat500.on() and Mat500.PUFF:
+		return Mat500.shrub(v, mat(m), mat("leaf_b" if m != "leaf_b" else "leaf_a"), [Transform3D(Basis.from_scale(Vector3(1.0, 0.75, 1.0)), Vector3(0, 0.34, 0)),
+			Transform3D(Basis.from_scale(Vector3(0.68, 0.5, 0.68)), Vector3(0.28, 0.22, 0.12)), Transform3D(Basis.from_scale(Vector3(0.6, 0.45, 0.6)), Vector3(-0.26, 0.2, -0.1))])
 	return merged("shrub_%d" % v, [[_sph(0.5, 0.75, 8, 4), _xf(Vector3(0, 0.34, 0)), m], [_sph(0.34, 0.5, 8, 4), _xf(Vector3(0.28, 0.22, 0.12)), m], [_sph(0.3, 0.45, 8, 4), _xf(Vector3(-0.26, 0.2, -0.1)), "leaf_b" if m != "leaf_b" else "leaf_a"]])
 
 # ---------------------------------------------------------------- builders

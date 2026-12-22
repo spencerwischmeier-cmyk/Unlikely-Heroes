@@ -78,6 +78,7 @@ func flush() -> void:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
 		preload("res://scripts/level/look_trim.gd").tune(mi, big)   # phones: shorter, no fade
+		preload("res://scripts/level/draw506/draw506.gd").add(mi)   # draw506
 	batches.clear()
 
 ## a crane on a lattice footing dropping into the clouds; the crane itself turns slowly (its own node)

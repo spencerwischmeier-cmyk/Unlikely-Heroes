@@ -2,6 +2,7 @@ extends Node
 ## clutter151 apply (--clutter151): walks clutter151_list.gd and removes or moves the listed things. Props are handled while the
 ## level is still being built (before the static batcher collects), scatter leftovers, fx and life spots a few frames later.
 ## --clutter151-log prints what each entry matched (and warns about entries that matched nothing).
+const D506 := preload("res://scripts/level/draw506/draw506.gd")   # its put() moves an instance and its shadow
 const List := preload("res://scripts/level/clutter151/clutter151_list.gd")
 const S495 := preload("res://scripts/level/stuck495/stuck495.gd")   # stuck495
 const P303 := preload("res://scripts/level/phys303/phys303.gd")
@@ -192,7 +193,7 @@ func _chaos(it: Dictionary) -> int:
 				if _gone.has(key): continue
 				var o: Vector3 = (xfs[i] as Transform3D).origin if not xfs.is_empty() else mm.get_instance_transform(i).origin
 				if (mmi.global_transform * o - at).length() > it.r: continue
-				mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * 0.0001), o))
+				D506.put(mm, i, Transform3D(Basis.from_scale(Vector3.ONE * 0.0001), o))
 				_gone[key] = true
 				S495.litter_gone(mmi, i)     # stuck495: its solid box goes with it
 				n += 1

@@ -116,6 +116,7 @@ func flush() -> void:
 		if not big: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
 		preload("res://scripts/level/look_trim.gd").tune(mi, big)   # phones: shorter, no fade
+		preload("res://scripts/level/draw506/draw506.gd").add(mi)   # draw506
 	batches.clear()
 	# the cables
 	var cm := StandardMaterial3D.new(); cm.albedo_color = Color(0.13, 0.15, 0.17); cm.roughness = 0.7
