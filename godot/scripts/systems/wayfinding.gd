@@ -27,7 +27,7 @@ const VIA := {
 	"junk_crash": [Vector3(-10.75, 1.2, 122.4), Vector3(-11.0, 2.4, 119.8)], # open237: the scrap block's corner, then the pile's corner over it (elsewhere the pile is a sheer 2.4 m); --no-open237
 	"plaza": [Vector3(0.0, 0.1, 76.0)],                                     # intro85: out of the junkyard, the viaduct's broken edge (jump or ride the cable); --no-intro85
 	"terrace": [Vector3(90.5, 6.0, -38.0), Vector3(-23.5, 0.0, 32.6)],     # Pier C cargo lift, then the lantern bridge
-	"gardens": [Vector3(-85.0, 4.8, 3.0), Vector3(-77.0, 4.0, -20.0)],      # tier 3 (double jumps), tier 4 (over the glide gap)
+	"gardens": [Vector3(-80.5, 2.4, 22.5), Vector3(-85.0, 4.8, 3.0), Vector3(-77.0, 4.0, -20.0)],      # way495: up on tier 2 (tier 3 is behind the shop-houses from the terrace; --no-way495); tier 3 (double jumps), tier 4 (over the glide gap)
 	"mast_climb": [Vector3(-51.0, 8.8, -38.0), Vector3(-25.0, 6.6, -40.3)], # the promenade end (hooks), the cable car station
 	"mast_pylon": [Vector3(33.0, 12.8, -43.7)],                             # the east catwalk's end, where the cable starts
 	"mast": [Vector3(56.2, 13.0, -66.4), Vector3(51.0, 23.0, -63.5)],       # the pylon lift, then its top by the hooks
@@ -99,6 +99,7 @@ func _via_or_goal(z: Dictionary) -> Vector3:
 	if z.id == "yard_gate" and _args.has("--no-obj203"): return g
 	if z.id == "junk_crash" and _args.has("--no-open237"): return g
 	if off or vias.is_empty() or Game.player == null: return g
+	if z.id == "gardens" and via_i < 1 and _args.has("--no-way495"): via_i = 1
 	var p: Vector3 = Game.player.global_position
 	while via_i < vias.size():
 		var v: Vector3 = vias[via_i]
@@ -127,6 +128,7 @@ func target() -> Variant:
 	var p: Vector3 = Game.player.global_position if Game.player else Vector3.ZERO
 	var best: Vector3 = gs[0]
 	for g in gs: if (g as Vector3).distance_to(p) < best.distance_to(p): best = g
+	best = preload("res://scripts/level/way495/way495.gd").pick(gs, p, best)   # way495: no hopping between two switches about as near
 	return best + Vector3(0, 2.0, 0)
 
 ## hud.gd asks this before drawing its objective marker.
@@ -204,7 +206,7 @@ func _process(dt: float) -> void:
 			var g: Vector3 = gs[i]
 			if b.pos.distance_to(g) > 0.5:
 				b.pos = g; b.grow = 0.0
-				b.root.global_position = preload("res://scripts/level/marker369/marker369.gd").beacon_spot(g, _on_switch(g))   # marker369: not inside a prop
+				b.root.global_position = preload("res://scripts/level/way495/way495.gd").stand(preload("res://scripts/level/marker369/marker369.gd").beacon_spot(g, _on_switch(g)))   # marker369: not inside a prop
 		var d: float = p.distance_to(b.pos) if want else 0.0
 		var target_a := 0.0
 		if want: target_a = clampf((d - NEAR * 0.5) / NEAR, 0.0, 1.0)
