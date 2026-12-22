@@ -32,6 +32,8 @@ func _ready() -> void:
 	if not on(): return
 	_apply.call_deferred()
 
+func _exit_tree() -> void: preload("res://scripts/level/fix496/fix496.gd").free_held(_old)   # fix496: a reload inside the 3 s hold
+
 func _apply() -> void:
 	var L = Game.level
 	if L == null: return
