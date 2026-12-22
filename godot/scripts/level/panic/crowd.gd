@@ -31,6 +31,7 @@ const CL495 := preload("res://scripts/level/citlook495/citlook495.gd")   # citlo
 const CL496 := preload("res://scripts/level/citlook496/citlook496.gd")   # citlook496: how they walk
 const C498 := preload("res://scripts/level/crowd498/crowd498.gd")   # crowd498: cheaper while off screen
 const P500 := preload("res://scripts/level/perf500/perf500.gd")   # perf500: placed every drawn frame, so no smoothing
+const O620 := preload("res://scripts/level/o620/o620.gd")   # o620: people at rest cost next to nothing
 const SF493 := preload("res://scripts/level/sitfight493/sitfight493.gd")   # sitfight493: sitters get up before the fight reactions take them
 var d105: Dictionary = {}
 var _d105_t := 0.0
@@ -366,7 +367,7 @@ func _spawn(zone: Dictionary, role: String, species_ := "") -> Dictionary:
 	var ap: AnimationPlayer = node.find_child("AnimationPlayer", true, false)
 	var p := { node = node, ap = ap, species = species, layer = zone.layer, home = zone.rect, pos = pos,
 		yaw = rng.randf() * TAU, state = "react", t = rng.randf_range(0.2, 2.0), path = PackedVector3Array(), pi = 0,
-		speed = 5.0, anim = "", role = role, active = true, luggage = null, slot = -1, flee_from = Vector3.ZERO,
+		speed = 5.0, anim = "", role = role, active = true, d620 = 1e6, own620 = 0, rest506 = false, t506 = 0.0, luggage = null, slot = -1, flee_from = Vector3.ZERO,
 		run_clip = "run" if rng.randf() < 0.6 else "run2", rate = rng.randf_range(0.9, 1.12), threat_t = rng.randf(), want_path = false,
 		dest = Vector2i(-1, -1), react = "look",
 		meshes = node.find_children("*", "MeshInstance3D", true, false), near = true, off = false, shad = true, adt = 0.0, phase = people.size() % 3, skip = 0 }
@@ -488,7 +489,11 @@ func _process(dt: float) -> void:
 	if _d105_t <= 0.0:
 		_d105_t = 0.25
 		D105.refresh(self)
+	_awake.clear(); _rest.clear()
 	for p in people:
+		if p.skip > 0 and O620.ON and p.state != "gone" and not p.has("s490"):      # o620: far off and standing still
+			p.skip -= 1; _rest.append(p); continue
+		_awake.append(p)
 		var pdt := C506.turn(p, dt)      # crowd506: off screen every other frame
 		if pdt >= 0.0: _step(p, pdt, pp)
 	var _t0 := Time.get_ticks_usec() if _time_it else 0
@@ -526,6 +531,8 @@ func _lod(p: Dictionary, d: float, dt: float) -> void:
 			p.ap.advance(p.adt); p.adt = 0.0
 
 const C506 := preload("res://scripts/level/crowd506/crowd506.gd")
+var _awake: Array = []        # o620: the people stepped this frame ...
+var _rest: Array = []         # ... and those left alone
 func _step(p: Dictionary, dt: float, pp: Vector3) -> void:
 	if p.has("s490"): S490.tick(p, dt)
 	if p.state == "gone":
@@ -539,6 +546,7 @@ func _step(p: Dictionary, dt: float, pp: Vector3) -> void:
 		p.active = act
 		if p.ap: p.ap.active = act
 	p.node.visible = d < SHOW_D
+	p.d620 = d
 	_lod(p, d, dt)
 	# far away people stand still, except those on their way somewhere (evacuees must still reach the queue)
 	if not act and p.state != "walk":
@@ -633,11 +641,19 @@ func _follow(p: Dictionary, dt: float) -> void:
 	var ly: Dictionary = layers[p.layer]
 	if not d105.is_empty() and D105.hold(self, p, np):
 		_react(p, "look", 1.2); return   # docks105: a fight is on ahead, wait at the edge
-	if _walk_at(ly, _cell(ly, np)) == 0 and not (P209.ON and _walk_at(ly, _cell(ly, p.pos)) == 0):   # (panic209: a step off a blocked spot is fine)
+	var fi := -1                      # o620: the grid cell under them, looked up once
+	if O620.ON:
+		var o: Vector2 = (ly.rect as Rect2).position
+		var fx := floori((np.x - o.x) / CELL); var fz := floori((np.z - o.y) / CELL)
+		if fx >= 0 and fz >= 0 and fx < ly.w and fz < ly.h:
+			fi = fz * int(ly.w) + fx
+			if ly.walk[fi] == 0: fi = -1
+		if O620.CHECK: O620.count("cell under a walker", (fi >= 0) == (_walk_at(ly, _cell(ly, np)) != 0) and (fi < 0 or ly.hgt[fi] == _floor_y(ly, np)))
+	if fi < 0 and _walk_at(ly, _cell(ly, np)) == 0 and not (P209.ON and _walk_at(ly, _cell(ly, p.pos)) == 0):   # (panic209: a step off a blocked spot is fine)
 		# something moved in the way (or the path cut a corner): ask for a new one
 		p.want_path = true; return
 	p.pos = np
-	p.pos.y = lerpf(p.pos.y, _floor_y(ly, np), 1.0 - exp(-12.0 * dt))
+	p.pos.y = lerpf(p.pos.y, ly.hgt[fi] if fi >= 0 else _floor_y(ly, np), 1.0 - exp(-12.0 * dt))
 	_face(p, v, dt, 10.0)
 
 ## rails31: a walking direction bent round Vesk when he stands in the way ahead (side away from him)
@@ -705,17 +721,21 @@ func _separate(pp: Vector3) -> void:
 
 func _separate_grid(pp: Vector3) -> void:
 	const G := 0.75
-	_grid.clear()
+	if not _grid.is_empty(): _grid.clear()
 	var n := people.size()
-	for i in n:
-		var a: Dictionary = people[i]
-		if not a.active or a.state == "gone" or a.state == "board": continue
-		var key := Vector3i(a.layer, floori(a.pos.x / G), floori(a.pos.z / G))
-		if _grid.has(key): (_grid[key] as Array).append(i)
-		else: _grid[key] = [i]
+	var live := PackedInt32Array()      # o620: only those go through the second pass
+	var close := PackedByteArray()      # o620: 1 = somebody else within about 2 m
+	if O620.ON: close = O620.close(people)
 	for i in n:
 		var a: Dictionary = people[i]
 		if not a.active or a.state == "gone": continue
+		live.append(i)
+		if a.state == "board" or (O620.ON and close[i] == 0): continue
+		var key := Vector3i(a.layer, floori(a.pos.x / G), floori(a.pos.z / G))
+		if _grid.has(key): (_grid[key] as Array).append(i)
+		else: _grid[key] = [i]
+	for i in live:
+		var a: Dictionary = people[i]
 		if a.state == "board":
 			if _r31: _keep_off(a, pp)
 			continue
@@ -738,7 +758,8 @@ func _separate_grid(pp: Vector3) -> void:
 						if _walk_at(ly, _cell(ly, alt)) != 0: out_p = alt; break
 				if _walk_at(ly, _cell(ly, out_p)) != 0: a.pos = out_p; push = Vector3.ZERO
 		var cx := floori(a.pos.x / G); var cz := floori(a.pos.z / G)
-		for gx in range(cx - 1, cx + 2):
+		if O620.CHECK: O620.check_alone(people, i, close[i] == 0)
+		for gx in (range(cx - 1, cx + 2) if not O620.ON or close[i] == 1 else []):
 			for gz in range(cz - 1, cz + 2):
 				var cell = _grid.get(Vector3i(a.layer, gx, gz))
 				if cell == null: continue
