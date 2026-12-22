@@ -26,6 +26,7 @@ const STREAK := 1
 const PUFF := 2
 const FIRE := 3
 const SHARD := 4
+const CHIP := 5           # fx496: small bits in a mesh of their own
 const EMBER_G := -2.5       # gravity above this: embers that hang in the air
 const STREAK_MAX := 2.0     # a spark burst sized past this is a firework (fixit_fund), left alone
 const SHOW := 1.0           # draw order nudge (m): fire in front of the smoke of the same blast
@@ -63,13 +64,15 @@ static func style(p: CPUParticles3D, mesh: Mesh, mat: Material) -> void:
 			p.sorting_offset = SHOW if st == FIRE else 0.0
 		SHARD:
 			p.mesh = _shard_mesh()
+		CHIP:
+			p.explosiveness = 1.0   # (all at once, so fx482 starts them where the burst is)
 
 ## after keep494: the curves, the colour over life, and the asked size when it is meant
 static func shape(p: CPUParticles3D, mesh: Mesh) -> void:
 	if not ON: return
 	var real := _real; _real = 0.0
 	var st := int(p.get_meta(&"fx495", NONE))
-	if real > 0.0 and st != STREAK and st != SHARD:
+	if real > 0.0 and st != STREAK and st != SHARD and st != CHIP:
 		p.mesh = mesh
 		p.scale_amount_min *= real; p.scale_amount_max *= real
 	if st == NONE or st == STREAK: return
@@ -77,7 +80,7 @@ static func shape(p: CPUParticles3D, mesh: Mesh) -> void:
 	match st:
 		PUFF: p.scale_amount_curve = _grow; p.color_ramp = _thin
 		FIRE: p.scale_amount_curve = _swell; p.color_ramp = _cool
-		SHARD: p.scale_amount_curve = _hold
+		SHARD, CHIP: p.scale_amount_curve = _hold
 
 static func _guess(p: CPUParticles3D, mesh: Mesh, mat: Material) -> int:
 	var b := mat as BaseMaterial3D
@@ -172,9 +175,9 @@ static func _shard(rng: RandomNumberGenerator, i: int) -> ArrayMesh:
 	return st.commit()
 
 # ---------------------------------------------------------------- bursts
-static func _burst(st: int, pos: Vector3, mesh: Mesh, mat: Material, n: int, life: float, speed: Vector2, g: float, size: Vector2, spread := 180.0, fade := true) -> CPUParticles3D:
+static func _burst(st: int, pos: Vector3, mesh: Mesh, mat: Material, n: int, life: float, speed: Vector2, g: float, size: Vector2, spread := 180.0, fade := true, dir := Vector3.UP) -> CPUParticles3D:
 	_next = st; _real = 1.0
-	return FX._emit(pos, mesh, mat, n, life, speed, Vector3(0, g, 0), size, spread, Vector3.UP, fade)
+	return FX._emit(pos, mesh, mat, n, life, speed, Vector3(0, g, 0), size, spread, dir, fade)
 
 ## the next FX._emit draws at `k` x the size it asks for
 static func real(k := 1.0) -> void:
