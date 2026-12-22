@@ -279,7 +279,7 @@ func _touch(rid: RID, at_once: bool, node: Object = null, low := false) -> void:
 	for m in e.ms:
 		if is_instance_valid(m): LH.hide(m)
 	for it in e.inst: _mm_set(it, true)
-	var l64: Array = L272.pieces_for(box)      # look272: the look64 dressing on it goes with it
+	var l64: Array = preload("res://scripts/level/cam497/cam497.gd").with(box, L272.pieces_for(box))      # cam497: the other kits' too; look272: the look64 dressing on it goes with it
 	L272.set_hidden(l64, true)
 	hid[rid] = { ms = e.ms, inst = e.inst, hold = HOLD, box = box, l64 = l64 }
 	stats.hides += 1

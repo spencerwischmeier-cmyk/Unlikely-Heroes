@@ -149,6 +149,7 @@ static func _water() -> StandardMaterial3D:
 static func bx(pos: Vector3, size: Vector3, m: String, collide := false, parent: Node = null) -> MeshInstance3D:
 	var mi: MeshInstance3D = L.box(pos, size, mat(m), collide, parent if parent else L)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if size.length() > 2.0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	preload("res://scripts/level/front502/front502.gd").add(mi, size, m)   # front502: shop windows and doors
 	_made.append(mi)
 	return mi
 
