@@ -399,7 +399,7 @@ static func _mast(pos: Vector3, yaw: float, c: Color) -> void:
 # ------------------------------------------------------------------ clouds under the bridges
 static func _clouds() -> void:
 	var q := QuadMesh.new(); q.size = Vector2(1, 1)
-	var pm: ShaderMaterial = SkyW._shader(SkyW.PUFF)
+	var pm: ShaderMaterial = SkyW._shader(SkyW.O629.puff(SkyW.PUFF))
 	var rng := RandomNumberGenerator.new(); rng.seed = 4242
 	var items := []
 	# [start, end, spread] along each route, well below the decks

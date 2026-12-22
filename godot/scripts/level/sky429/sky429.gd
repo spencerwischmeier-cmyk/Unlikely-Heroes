@@ -26,6 +26,7 @@ extends Node
 var L: Node3D
 const W225 := preload("res://scripts/level/wind225/wind225.gd")
 const Device := preload("res://scripts/device.gd")
+const O629 := preload("res://scripts/level/o629/o629.gd")
 const PARAM := &"sky429_t"
 var log_on := OS.get_cmdline_user_args().has("--sky429-log")
 var patched := {}          # what -> "ok" | "changed" | "missing"
@@ -90,6 +91,7 @@ func _sky() -> void:
 			patched["sky"] = "changed: " + (e[0] as String).strip_edges().left(40)
 			return
 	for e in SKY_EDITS: code = code.replace(e[0], e[1])
+	code = O629.sky(code)
 	var sh := Shader.new(); sh.code = code
 	var keep := {}
 	for p in sm.shader.get_shader_uniform_list(): keep[p.name] = sm.get_shader_parameter(p.name)
