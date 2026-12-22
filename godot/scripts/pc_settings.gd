@@ -110,7 +110,7 @@ const BINDS := [
 	["move_forward", "MOVE FORWARD", ["move_forward"]], ["move_back", "MOVE BACK", ["move_back"]],
 	["move_left", "MOVE LEFT", ["move_left"]], ["move_right", "MOVE RIGHT", ["move_right"]],
 	["jump", "JUMP / JET", ["jump"]], ["dash", "DASH", ["dash"]], ["fire", "FIRE", ["fire"]], ["melee", "WRENCH HIT", ["melee"]],
-	["hook", "USE / GRAPPLE", ["hook", "interact"]], ["dodger_ping", "DODGER PING", ["dodger_ping"]],
+	["hook", "USE / HOOK", ["hook", "interact"]], ["dodger_ping", "DODGER PING", ["dodger_ping"]],
 	["weapon_wheel", "WEAPON WHEEL", ["weapon_wheel"]], ["weapon_next", "NEXT WEAPON", ["weapon_next"]], ["weapon_prev", "PREVIOUS WEAPON", ["weapon_prev"]],
 	["weapon_1", "WEAPON 1", ["weapon_1"]], ["weapon_2", "WEAPON 2", ["weapon_2"]], ["weapon_3", "WEAPON 3", ["weapon_3"]], ["weapon_4", "WEAPON 4", ["weapon_4"]],
 	["aim", "AIM / STRAFE", ["aim"]], ["cam_center", "CAMERA BEHIND", ["cam_center"]],

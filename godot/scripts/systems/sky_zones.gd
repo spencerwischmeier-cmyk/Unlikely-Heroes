@@ -351,9 +351,11 @@ func _mast_step(done: int, total: int) -> void:
 			if i == lit - 1 and L and L.get("mast_top") != null: FX.ring(Vector3(L.mast_top.x, 8.0 + i * 3.0, L.mast_top.z), C_ON, 1.4)
 		if fx.hum: create_tween().tween_property(fx.hum, "pitch_scale", lerpf(0.72, 0.95, float(done) / total), 0.8)
 	Snd.play("mast_relay_click", -4, 0.0)
-	if polish and done == total - 1 and total > 1: Snd.voice("sky_mast_spire_1")
+	const T495 := preload("res://scripts/level/text495/text495.gd")
+	var spire: bool = not T495.on or T495.last_switch() == 2      # text495: the spire crank can be turned first
+	if polish and done == total - 1 and total > 1 and spire: Snd.voice("sky_mast_spire_1")
 	if Game.hud and done < total:
-		Game.hud.toast_small(("DISH %d/%d - SIGNAL CRACKLING" if done == 1 else "DISH %d/%d - LAST CRANK IS UP THE SPIRE") % [done, total], C_ON)
+		Game.hud.toast_small(("DISH %d/%d - SIGNAL CRACKLING" if done == 1 else "DISH %d/%d - LAST CRANK IS UP THE SPIRE" if spire else "DISH %d/%d - LAST CRANK IS ON THE DECK") % [done, total], C_ON)
 
 # ---------------------------------------------------------------- pay-off: the surge scraps the leftovers
 func _on_cleared(id: String) -> void:

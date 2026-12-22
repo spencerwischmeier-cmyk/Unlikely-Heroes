@@ -40,7 +40,7 @@ const AREAS := {
 }
 const SPECIES := {"frog": "cit_frog", "bird": "cit_bird", "mole": "cit_mole", "goat": "cit_goat"}
 const BARK := {"cit_frog": "frog", "cit_bird": "bird", "cit_mole": "mole", "cit_goat": "goat"}
-const WHO := {"frog": "dockhand", "bird": "traveller", "mole": "shopkeeper", "goat": "tourist"}
+const WHO := {"frog": "dockhand", "bird": "traveler", "mole": "shopkeeper", "goat": "tourist"}
 const STALLS := ["res://models/market/mk_stall_fruit.glb", "res://models/market/mk_stall_pots.glb", "res://models/market/mk_stall_spice.glb"]
 const LUGGAGE := ["Chaos_suitcase_teal", "Chaos_suitcase_coral", "Chaos_suitcase_mustard", "Chaos_duffel"]
 const R234 := preload("res://scripts/level/return234/return234.gd")   # return234: a live return spread over a minute, out of view
@@ -272,7 +272,7 @@ func _liberate(a: String, live: bool) -> void:
 				Snd.at("mast_relay_click", (lm.l as Node3D).global_position, -6.0))
 	pending.append([a, live])
 	if live and Game.hud and Game.hud.has_method("toast_small") and AREAS[a].title != "":
-		get_tree().create_timer(3.6).timeout.connect(func(): if Game.hud: Game.hud.toast_small("%s IS BREATHING AGAIN" % AREAS[a].title, Color(0.6, 1.0, 0.7)))
+		get_tree().create_timer(3.6).timeout.connect(func(): if Game.hud: Game.hud.toast_small("%s %s BREATHING AGAIN" % [AREAS[a].title, preload("res://scripts/level/text495/text495.gd").area_verb(AREAS[a].title)], Color(0.6, 1.0, 0.7)))
 
 ## smoke over a dead fire: fewer puffs, paler, a wisp
 func _thin(s: GPUParticles3D) -> void:
