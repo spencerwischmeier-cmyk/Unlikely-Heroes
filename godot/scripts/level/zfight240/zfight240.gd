@@ -36,14 +36,14 @@ func _ready() -> void:
 	var t0 := Time.get_ticks_msec()
 	_flush()
 	_mm_apply()
-	_decals()
+	await _decals()      # (not sliced: no wait)
 	stats.ms = Time.get_ticks_msec() - t0
 	if log_on: print("[zfight240] %s" % stats)
 	# decals made a little later (look passes that wait a frame or two) get theirs too
 	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 3.0): return
 	if is_inside_tree():
 		var before: int = stats.decals
-		_decals()
+		if not await _decals(preload("res://scripts/level/load498/load498.gd").ON): return
 		if log_on and stats.decals > before: print("[zfight240] %d late decals" % (stats.decals - before))
 
 # ---------------------------------------------------------------- pieces
@@ -205,11 +205,19 @@ func _mm_apply() -> void:
 	_mm_late.clear()
 
 # ---------------------------------------------------------------- decals
-func _decals() -> void:
+## sliced (load498, the late look only): the walk goes on over several frames; the priorities are given in one go at its end
+func _decals(sliced := false) -> bool:
+	const L498 := preload("res://scripts/level/load498/load498.gd")
+	var ts := Time.get_ticks_usec()
 	var found: Array = []   # [y, name, node]
 	var st: Array = [Game.level]
 	while not st.is_empty():
-		var n: Node = st.pop_back()
+		if sliced and L498.due(ts):
+			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return false
+			ts = Time.get_ticks_usec()
+		var sn = st.pop_back()
+		if not is_instance_valid(sn): continue
+		var n: Node = sn
 		for c in n.get_children(): st.append(c)
 		if not (n is GeometryInstance3D) or _decaled.has(n.get_instance_id()): continue
 		if n is GPUParticles3D or n is CPUParticles3D or n is Label3D or n is Sprite3D: continue
@@ -226,6 +234,7 @@ func _decals() -> void:
 		if not see: continue
 		if not S335.decal(g, mats): continue      # sort335: free-standing glow cards, billboards: not decals, keep their priority
 		found.append([old_pr, (g.global_transform * g.get_aabb()).get_center().y, String(g.name), g])
+	if sliced: found = found.filter(func(e): return is_instance_valid(e[3]) and (e[3] as Node).is_inside_tree())
 	# order: the priority they were given (look64/68 lift their wet patches with 2-4), then height, then name;
 	# all below 0, so smoke, glass and other see-through things still draw over floor decals
 	found.sort_custom(func(a, b): return a[0] < b[0] or (a[0] == b[0] and (a[1] < b[1] or (a[1] == b[1] and a[2] < b[2]))))
@@ -246,6 +255,7 @@ func _decals() -> void:
 			var m := mesh.surface_get_material(0).duplicate() as BaseMaterial3D; m.render_priority = pr; g.material_override = m
 		_decaled[g.get_instance_id()] = true
 		stats.decals += 1
+	return true
 
 func _mats(g: GeometryInstance3D, mesh: Mesh) -> Array:
 	if g.material_override: return [g.material_override]

@@ -378,8 +378,8 @@ func _kid_clear(lp: Vector3) -> bool:
 	return not h.is_empty() and absf(h.position.y - gy) < 0.35
 
 func _kid_drive(dt: float, pp: Vector3) -> void:
-	var n: Node3D = kid.n
-	var root: Node3D = kid.g.root
+	var n: Node3D = kid.n if is_instance_valid(kid.n) else null
+	var root: Node3D = kid.g.root if is_instance_valid(kid.g.root) else null
 	if not is_instance_valid(n) or not is_instance_valid(root) or not n.is_inside_tree():
 		kid = {}; return
 	var w: Dictionary = kid.w

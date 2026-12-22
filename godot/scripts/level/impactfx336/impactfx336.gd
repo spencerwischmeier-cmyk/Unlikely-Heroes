@@ -50,6 +50,7 @@ static var _cache := {}
 ## A collider often has no link to its mesh (kit pieces sit side by side in an area node; merged bodies cover many meshes),
 ## so the hit point decides: the smallest mesh box around it. Its class may be "" (unknown look): then the collider decides.
 const CELL := 4.0
+const M500 := preload("res://scripts/level/mem500/mem500.gd")
 static var _grid := {}          # Vector2i -> Array of [AABB, class, volume]
 static var ready := false
 ## phone496 (`--no-phone496-index` = off): a mesh's record is shared by every cell it covers (it was a new copy in each, up to
@@ -61,7 +62,9 @@ static func index_slices(n: Node) -> void:
 	_grid.clear(); ready = false; _level = Game.level
 	var all: Array = []
 	_gather(Game.level, all)
+	if preload("res://scripts/level/load498/load498.gd").ON and not await preload("res://scripts/level/flake265/flake265.gd").frame(n): return
 	var k := 0
+	var ts := Time.get_ticks_usec()
 	for gi in all:
 		k += 1
 		if not is_instance_valid(gi): continue
@@ -80,8 +83,9 @@ static func index_slices(n: Node) -> void:
 				var key := Vector2i(x, z)
 				if not _grid.has(key): _grid[key] = []
 				(_grid[key] as Array).append(rec if SHARE else [bb.grow(0.15), cl, v])
-		if k % 800 == 0:
+		if preload("res://scripts/level/load498/load498.gd").due(ts, k % 800 == 0):
 			if not await preload("res://scripts/level/flake265/flake265.gd").frame(n): return
+			ts = Time.get_ticks_usec()
 	ready = true
 	print("[impactfx336] index %d meshes, %d cells" % [all.size(), _grid.size()])
 
@@ -271,6 +275,7 @@ static func wrench(origin: Vector3, facing: Vector3, fin: bool) -> void:
 		if s == "": s = feel._surface(h.collider)
 		s = preload("res://scripts/level/hitsurf381/hitsurf381.gd").surf(h.collider, p, s, n)   # hitsurf381: glass, plain boxes by look
 		stats.wrench += 1
+		if preload("res://scripts/level/fx496/fx496.gd").wrench(p, n, s, fin, h.collider): return   # fx496
 		if preload("res://scripts/level/hitsurf381/hitsurf381.gd").play(p, n, s, "bolt") or play(p, n, s, "bolt"): return
 		match s:
 			"wood":
