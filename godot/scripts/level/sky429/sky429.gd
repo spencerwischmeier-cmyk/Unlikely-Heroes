@@ -90,7 +90,7 @@ func _sky() -> void:
 			patched["sky"] = "changed: " + (e[0] as String).strip_edges().left(40)
 			return
 	for e in SKY_EDITS: code = code.replace(e[0], e[1])
-	var sh := Shader.new(); sh.code = code
+	var sh: Shader = preload("res://scripts/level/share501/share501.gd").of(code)   # share501: one object a text
 	var keep := {}
 	for p in sm.shader.get_shader_uniform_list(): keep[p.name] = sm.get_shader_parameter(p.name)
 	sm.shader = sh
@@ -140,6 +140,6 @@ func _sky_gd() -> void:
 func _reshade(sm: ShaderMaterial, code: String) -> void:
 	var keep := {}
 	for p in sm.shader.get_shader_uniform_list(): keep[p.name] = sm.get_shader_parameter(p.name)
-	var sh := Shader.new(); sh.code = code
+	var sh: Shader = preload("res://scripts/level/share501/share501.gd").of(code)   # share501: one object a text
 	sm.shader = sh
 	for k in keep: if keep[k] != null: sm.set_shader_parameter(k, keep[k])
