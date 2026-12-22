@@ -22,6 +22,7 @@ var keep := []
 var fixer = null
 var last := 0
 var perfect := {}
+var pan := 1.0          # 0 = the camera stands still (g661_bench.gd, which also draws the whole 1080p view: TAA's limits go by the width of the screen)
 
 func _a(k: String, d := "") -> String:
 	for a in args:
@@ -132,7 +133,8 @@ func _process(_dt: float) -> bool:
 	if _a("--times") != "": print("[g630] %s %d: %d ms" % [p[0], t, Time.get_ticks_msec() - last]); last = Time.get_ticks_msec()
 	var n: int = t - 14
 	if n >= 0:
-		var a: Image = views[0].get_texture().get_image(); var b: Image; var bk := "%s %d %d" % [p[0], int(d), n]
+		var a: Image = views[0].get_texture().get_image(); var b: Image; if a.get_width() > W: a = a.get_region(Rect2i((a.get_size() - Vector2i(W, H)) / 2, Vector2i(W, H)))
+		var bk := "%s %d %d" % [p[0], int(d), n]
 		if perfect.has(bk): b = perfect[bk]
 		else: b = views[1].get_texture().get_image(); b.shrink_x2(); b.shrink_x2(); perfect[bk] = b      # (the first setting's: list min:0 first)
 		if v != "as is": DirAccess.make_dir_recursive_absolute(out + "_" + v.replace(":", "").replace(",", "_"))
@@ -142,7 +144,7 @@ func _process(_dt: float) -> bool:
 	views[1].render_target_update_mode = SubViewport.UPDATE_ALWAYS if n >= -1 and not perfect.has("%s %d %d" % [p[0], int(d), n + 1]) else SubViewport.UPDATE_DISABLED     # the big one only when it is kept
 	for c in cams:
 		c.global_position = p[2] + (p[3] as Vector3).normalized() * d; c.look_at(p[2])
-		c.rotate_object_local(Vector3.UP, (t - 24) * 0.25 * deg_to_rad(cams[0].fov) / H); c.rotate_object_local(Vector3.RIGHT, (t - 24) * 0.07 * deg_to_rad(cams[0].fov) / H)
+		c.rotate_object_local(Vector3.UP, pan * (t - 24) * 0.25 * deg_to_rad(cams[0].fov) / H); c.rotate_object_local(Vector3.RIGHT, pan * (t - 24) * 0.07 * deg_to_rad(cams[0].fov) / H)
 		c.reset_physics_interpolation()
 	t += 1
 	return false
