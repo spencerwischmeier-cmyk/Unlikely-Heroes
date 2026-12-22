@@ -104,7 +104,7 @@ static var _cache := {}
 
 static func _sm(code: String, key: String) -> ShaderMaterial:
 	if _cache.has(key): return _cache[key]
-	var sh := Shader.new(); sh.code = code
+	var sh: Shader = preload("res://scripts/level/share501/share501.gd").of(code)   # share501: one object a text
 	var m := ShaderMaterial.new(); m.shader = sh
 	_cache[key] = m
 	return m

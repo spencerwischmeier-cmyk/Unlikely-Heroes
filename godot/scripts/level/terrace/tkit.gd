@@ -192,8 +192,7 @@ static func _rock_mat(hi: Color, lo: Color, scale: float) -> StandardMaterial3D:
 
 ## Cloth that ripples in the breeze (vertex shader); colour comes from the instance / vertex colour.
 static func _flutter_mat(amp: float) -> ShaderMaterial:
-	var sh := Shader.new()
-	sh.code = """
+	var sh: Shader = preload("res://scripts/level/share501/share501.gd").of("""
 shader_type spatial;
 render_mode cull_disabled;
 uniform float amp = 0.07;
@@ -210,14 +209,13 @@ void fragment() {
 	BACKLIGHT = COLOR.rgb * 0.45;
 	RIM = 0.2;
 }
-"""
+""")   # share501: one object a text
 	var m := ShaderMaterial.new(); m.shader = sh; m.set_shader_parameter("amp", amp)
 	return m
 
 ## a see-through column of rising air: bright streaks scrolling up, fading out at the top and bottom
 static func _column_mat() -> ShaderMaterial:
-	var sh := Shader.new()
-	sh.code = """
+	var sh: Shader = preload("res://scripts/level/share501/share501.gd").of("""
 shader_type spatial;
 render_mode unshaded, blend_add, cull_disabled, depth_draw_never;
 void fragment() {
@@ -226,7 +224,7 @@ void fragment() {
 	float fade = smoothstep(0.0, 0.25, UV.y) * smoothstep(1.0, 0.7, UV.y);
 	ALBEDO = vec3(0.55, 0.95, 1.0) * (s * 0.9 + 0.12) * fade;
 }
-"""
+""")   # share501: one object a text
 	var m := ShaderMaterial.new(); m.shader = sh
 	return m
 

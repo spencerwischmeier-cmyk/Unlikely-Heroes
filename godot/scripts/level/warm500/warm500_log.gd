@@ -43,6 +43,7 @@ func _process(dt: float) -> void:
 	if _t > 28.0 and _digest != "": _write_digest(_digest); _digest = ""
 
 func _write_digest(path: String) -> void:
+	print("[warm500] %d shaders with %d texts at %.0f s" % [_ids.size(), _codes.size(), _t])
 	var c := {}
 	for n in get_parent().find_children("*", "GeometryInstance3D", true, false):
 		for e in looks(n):
