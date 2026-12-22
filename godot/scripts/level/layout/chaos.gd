@@ -9,6 +9,8 @@ extends Node3D
 
 const DIR := "res://models/chaos/"
 const M := preload("res://scripts/mats.gd")
+const W515 := preload("res://scripts/level/bags514/wreck515.gd")
+const B514 := preload("res://scripts/level/bags514/bags514.gd")
 
 static var _meshes := {}         # glb name -> ArrayMesh (all parts merged, one surface per material)
 static var _fire_mat: Material
@@ -47,6 +49,7 @@ static func mesh_of(name_: String) -> ArrayMesh:
 	var root: Node3D = (load(path) as PackedScene).instantiate()
 	var by_mat := {}   # Material -> SurfaceTool
 	var order: Array = []
+	W515.dress(root, name_)   # wreck515: finished parts on PC
 	_collect(root, Transform3D.IDENTITY, by_mat, order)
 	var am := ArrayMesh.new()
 	for m in order:
@@ -54,6 +57,9 @@ static func mesh_of(name_: String) -> ArrayMesh:
 		st.commit(am)
 		am.surface_set_material(am.get_surface_count() - 1, m)
 	root.free()
+	preload("res://scripts/level/cab514/cab514.gd").mesh(am)   # cab514: a cabin behind the tram car's windows (PC)
+	am = B514.dress(name_, am)   # bags514: luggage shapes on PC
+	am = preload("res://scripts/level/lod511/lod511.gd").far(am)   # lod511: far versions
 	_meshes[name_] = am
 	return am
 
@@ -79,7 +85,7 @@ func prop(name_: String, pos: Vector3, yaw := 0.0, scale_ := 1.0, tilt := Vector
 	if not batch.has(name_): batch[name_] = []
 	batch[name_].append(xf)
 	if collide:
-		var ab := am.get_aabb()
+		var ab: AABB = W515.box.get(name_, am.get_aabb())   # wreck515: the collider stays as it was
 		var sb := StaticBody3D.new(); var cs := CollisionShape3D.new(); var sh := BoxShape3D.new()
 		sh.size = ab.size * 0.9; cs.shape = sh; cs.position = ab.get_center()
 		sb.add_child(cs); sb.transform = xf; add_child(sb)
@@ -90,6 +96,7 @@ func model(path: String, pos: Vector3, yaw := 0.0, scale_ := 1.0, tilt := Vector
 	var n: Node3D = (load(path) as PackedScene).instantiate()
 	n.position = pos; n.rotation = Vector3(tilt.x, yaw, tilt.y); n.scale = Vector3.ONE * scale_
 	add_child(n)
+	if path.ends_with("gondola.glb"): preload("res://scripts/level/cab514/cab514.gd").node(n)   # cab514: and behind the gondola's
 	return n
 
 func box_collider(pos: Vector3, size: Vector3, yaw := 0.0) -> void:

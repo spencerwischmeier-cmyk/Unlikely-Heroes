@@ -61,6 +61,8 @@ var poi := Vector3.ZERO
 var poi_k := 0.0
 var poi_on := false
 var _poi_t := 0.0
+var keep_poi := Vector3.ZERO      # finds495: while keep_t runs his look stays here, whatever other idle glance comes due
+var keep_t := 0.0
 var _chirp_cd := 6.0
 var _crowd: Node = null
 var _crowd_t := 0.0
@@ -84,7 +86,7 @@ func _init(owner_: Node) -> void:
 	_sq.shape = _ball; _sq.collision_mask = 1
 	_rq.collision_mask = 1
 	Game.player_hurt.connect(func(_h): react("flinch"))
-	Game.collectible_found.connect(func(_k, _id): react("spin" if t - _find_t > 4.0 or OS.get_cmdline_user_args().has("--no-dodger199-cp") else "hop"); _find_t = t)   # dodger199: a quick second find gets a hop
+	Game.collectible_found.connect(func(_k, id): react(preload("res://scripts/level/finds497/finds497.gd").body(id, "spin" if t - _find_t > 4.0 or OS.get_cmdline_user_args().has("--no-dodger199-cp") else "hop")); _find_t = t)   # dodger199: a quick second find gets a hop
 	Game.boss_defeated.connect(func(_n): react("cheer"))
 	Game.boss_started.connect(func(_n): _hide_from_big())
 	Game.combat_event.connect(_on_event)
@@ -414,6 +416,11 @@ func _orient(dt: float, pl: Node3D) -> void:
 func _tick_look(dt: float, pl: Node3D) -> void:
 	_chirp_cd -= dt
 	hold_t -= dt
+	if keep_t > 0.0:
+		keep_t -= dt
+		poi = keep_poi; poi_on = true; hold_t = maxf(hold_t, 0.05); _poi_t = maxf(_poi_t, 0.5)
+		poi_k = move_toward(poi_k, 1.0, dt * 1.5)
+		return
 	if idle_t < 3.0:
 		if hold_t <= 0.0: poi_on = false
 	else:

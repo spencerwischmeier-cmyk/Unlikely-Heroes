@@ -144,7 +144,7 @@ func _avg(t: Texture2D) -> Color:
 	var c := Color(1, 1, 1)
 	var img := t.get_image()
 	if img:
-		if img.is_compressed(): img.decompress()
+		img = preload("res://scripts/level/mem500/mem500.gd").raw(img)
 		img = img.duplicate(); img.resize(16, 16, Image.INTERPOLATE_BILINEAR)
 		var acc := Vector3.ZERO
 		for y in 16:

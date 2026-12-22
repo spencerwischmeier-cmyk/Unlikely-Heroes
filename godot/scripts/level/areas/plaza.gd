@@ -10,6 +10,8 @@ extends RefCounted
 ## the vault approach (x 2..11, z 39..43), Gizmart (-15, 42) and the bot spawn ring (r 9.6 round (0, 30)).
 
 const M := preload("res://scripts/mats.gd")
+const Look501 := preload("res://scripts/level/look501/look501.gd")
+const G503 := preload("res://scripts/level/goods503/goods503.gd")
 const C94 := preload("res://scripts/level/card94/card94.gd")
 const LIFE := preload("res://scripts/level/plaza/plaza_life.gd")
 const C325 := preload("res://scripts/level/cam325/cam325.gd")   # cam325: shop awnings stay hideable for the fight camera
@@ -149,6 +151,7 @@ static func _water() -> StandardMaterial3D:
 static func bx(pos: Vector3, size: Vector3, m: String, collide := false, parent: Node = null) -> MeshInstance3D:
 	var mi: MeshInstance3D = L.box(pos, size, mat(m), collide, parent if parent else L)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if size.length() > 2.0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	preload("res://scripts/level/front502/front502.gd").add(mi, size, m)   # front502: shop windows and doors
 	_made.append(mi)
 	return mi
 
@@ -326,7 +329,8 @@ static func _floor_art() -> void:
 	for p in [Vector3(1.9, 0, 16.6), Vector3(7.1, 0, 16.2), Vector3(12.6, 0, 17.4)]:
 		for j in 2:
 			var sk := sphere(p + Vector3(j * 0.5, 0.32, j * 0.2), 0.36, "c9a46a"); sk.scale = Vector3(1, 0.9, 0.85)
-			sphere(p + Vector3(j * 0.5, 0.62, j * 0.2), 0.2, ["e8543c", "f2a33a", "a5d04a"][j], null, true)
+			var heap := sphere(p + Vector3(j * 0.5, 0.62, j * 0.2), 0.2, ["e8543c", "f2a33a", "a5d04a"][j], null, true)
+			Look501.sack(sk, heap)
 	# a compass rose of tiles under the arch
 	for i in 8:
 		var a := i * TAU / 8.0
@@ -371,7 +375,7 @@ static func shop(r: Rect2, face: String, wall: String, title: String, sub: Strin
 		bx(Vector3(x0, 3.95, 0.04), Vector3(0.8, 0.8, 0.08), "window" if k % 3 != 1 else "window_dim", false, f)
 		for s in [-1, 1]: bx(Vector3(x0 + s * 0.52, 3.95, 0.1), Vector3(0.2, 0.86, 0.06), stripes[1], false, f)
 		bx(Vector3(x0, 3.47, 0.2), Vector3(0.9, 0.16, 0.3), "wood", false, f)
-		for j in 3: sphere(Vector3(x0 - 0.28 + j * 0.28, 3.62, 0.2), 0.13, "leaf" if j != 1 else "e25b8a", f)
+		for j in 3: Look501.posy(sphere(Vector3(x0 - 0.28 + j * 0.28, 3.62, 0.2), 0.13, "leaf" if j != 1 else "e25b8a", f), "leaf" if j != 1 else "posy")
 		x0 += 1.6; k += 1
 	# the sign board between the floors
 	if title != "":
@@ -622,8 +626,8 @@ static func stall(pos: Vector3, yaw: float, title: String, stripes: Array, goods
 		var g: String = goods[i % goods.size()]
 		var p := Vector3(-1.25 + (i % 5) * 0.62 + rng.randf_range(-0.1, 0.1), 1.17, 0.45 + (0.35 if i >= 5 else 0.0))
 		if i % 3 == 0: bx(p + Vector3(0, -0.02, 0), Vector3(0.45, 0.18, 0.3), "wood", false, f)
-		sphere(p + Vector3(0, 0.1, 0), rng.randf_range(0.1, 0.15), g, f)
-		sphere(p + Vector3(0.14, 0.08, 0.05), 0.09, goods[(i + 1) % goods.size()], f)
+		G503.dress(sphere(p + Vector3(0, 0.1, 0), rng.randf_range(0.1, 0.15), g, f), title)
+		G503.dress(sphere(p + Vector3(0.14, 0.08, 0.05), 0.09, goods[(i + 1) % goods.size()], f), title)
 	for i in 5:
 		bx(Vector3(-1.2 + i * 0.6, 1.5, -0.5), Vector3(0.4, 0.35, 0.25), goods[i % goods.size()], false, f)
 	var bot := model("res://models/docks/dock_bot.glb", Vector3(-0.6, 0, -0.15), PI, 1.25, 0.0, false, 0.85, f)
@@ -819,6 +823,7 @@ static func _pigeon(p: Vector3, yaw: float) -> void:
 	sphere(Vector3(0, 0.26, 0.11), 0.07, "6f7a86", f)
 	bx(Vector3(0, 0.25, 0.19), Vector3(0.03, 0.03, 0.06), "e8a83a", false, f)
 	bx(Vector3(0, 0.15, -0.16), Vector3(0.1, 0.03, 0.12), "6f7a86", false, f)
+	preload("res://scripts/level/vfix496/vfix496_props.gd").pigeon_legs(f)
 
 # ---------------------------------------------------------------- hanging banners
 static func banner(pos: Vector3, yaw: float, c: String, h := 2.6) -> void:

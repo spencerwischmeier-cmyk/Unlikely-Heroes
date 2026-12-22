@@ -333,6 +333,7 @@ func _luggage(holder: Node3D, h: float) -> Node3D:
 		_bag.strap = StandardMaterial3D.new(); (_bag.strap as StandardMaterial3D).albedo_color = Color(0.25, 0.18, 0.12)
 		_bag.box = BoxMesh.new(); (_bag.box as BoxMesh).size = Vector3(0.62, 0.42, 0.26)
 		_bag.band = BoxMesh.new(); (_bag.band as BoxMesh).size = Vector3(0.64, 0.06, 0.28)
+		var b514: Array = preload("res://scripts/level/bags514/bags514.gd").carried(_bag.box, _bag.band); _bag.box = b514[0]; _bag.band = b514[1]   # bags514: a belted case on PC
 	var b := Node3D.new(); holder.add_child(b)
 	var mats: Array = _bag.mats
 	var mi := MeshInstance3D.new(); mi.mesh = _bag.box; mi.material_override = mats[rng.randi() % mats.size()]; b.add_child(mi)
@@ -825,7 +826,7 @@ func _say(p: Dictionary, id: String) -> void:
 	bark_player.global_position = p.pos + Vector3(0, 1.5, 0)
 	bark_player.play()
 	# subtitles for the full lines (not the screams), when they're close enough to hear the words
-	if not id.ends_with("_6") and p.pos.distance_to(Game.player.global_position if Game.player else p.pos) < 12.0:
+	if not id.ends_with("_6") and preload("res://scripts/level/a11y500/a11y500.gd").heard(bark_player, p.pos.distance_to(Game.player.global_position if Game.player else p.pos), -2.0):   # a11y500: was < 12 m
 		var who: String = id.split("_")[1]
 		Snd.line_started.emit(id, WHO.get(who, "citizen"), line_text(id))
 	if p.state == "react" or p.state == "queue": _play(p, "shout" if rng.randf() < 0.5 else "wave")

@@ -23,6 +23,7 @@ extends Node
 
 static var ON := not OS.get_cmdline_user_args().has("--no-body414")
 const Device := preload("res://scripts/device.gd")
+const C496 := preload("res://scripts/level/cam496/cam496.gd")
 
 const FADE_FROM := 2.1           # lens to chest (m) where the fade starts to reach out
 const FADE_FULL := 1.4           # ... and where it reaches furthest (min d - 1.0, max d + 0.5)
@@ -101,7 +102,7 @@ static func drop_ease(rig: Node3D, len: float, dt: float) -> float:
 	var t = rig.get("target")
 	if t == null or not (t is CharacterBody3D) or t.get("swing_hook") != null: return len
 	var tb := t as CharacterBody3D
-	var now := Time.get_ticks_msec() * 0.001
+	var now: float = C496.now(rig, dt)      # cam496: the rig's clock, not the wall's
 	var gnd: bool = tb.get("grounded") == true
 	var gy: float = rig.get_meta(&"b414_gy", tb.global_position.y)
 	if gnd:
@@ -112,6 +113,7 @@ static func drop_ease(rig: Node3D, len: float, dt: float) -> float:
 	if not (falling or recent) or len >= REL_SHORT: return len
 	# only camera_rig's own wall/sight hold: a later limit (cam331's big bots, cam188, cam220, swing380) stands
 	if absf(len - float(rig.get("_boom_len"))) > 0.05: return len
+	if C496.blind(rig): return len      # cam496: against a solid the clear check below sees nothing
 	var pn: Node3D = rig.get("pitch_node")
 	var ex = rig.get("_ex")
 	var probe = rig.get("_probe")

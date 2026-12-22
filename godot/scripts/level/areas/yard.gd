@@ -272,6 +272,9 @@ static func _pen(L, life) -> void:
 	for c in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
 		K.bx(L, tp + Vector3(c.x * 1.3, 6.0, c.y * 1.3), Vector3(0.14, 1.7, 0.14), "dark")
 	var sl := K.node(L, tp + Vector3(0, 5.9, 0))
+	if preload("res://scripts/level/vfix496/vfix496_props.gd").on():      # vfix496: the lamp's stand (it does not turn with the lamp)
+		K.cy(L, tp + Vector3(0, 5.325, 0), 0.28, 0.05, "dark")
+		K.cy(L, tp + Vector3(0, 5.48, 0), 0.07, 0.36, "dark")
 	K.cy(sl, Vector3(0, 0, 0.3), 0.35, 0.6, "yellow_obj", Vector3(PI / 2, 0, 0))
 	K.cy(sl, Vector3(0, 0, 0.62), 0.3, 0.04, "glow_white", Vector3(PI / 2, 0, 0))
 	var spot := SpotLight3D.new(); spot.light_color = Color(1, 0.92, 0.7); spot.light_energy = 6.0; spot.spot_range = 22.0

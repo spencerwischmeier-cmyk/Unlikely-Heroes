@@ -15,10 +15,12 @@ extends Node3D
 ## in private dictionaries (no group or signal to hook), so it needs an edit to their files.
 ## `--no-react73` leaves it all out, `--react73-test` runs the headless check (react73_test.gd), `--react73-log`.
 
+const Look501 := preload("res://scripts/level/look501/look501.gd")
 const AE := preload("res://scripts/systems/ambient_emitters.gd")
 const Device := preload("res://scripts/device.gd")
 
 const R274 := preload("res://scripts/level/rest274/rest274.gd")
+const V495 := preload("res://scripts/level/vfix495/vfix495.gd")
 const NEAR_R := 30.0
 const RESPAWN := 30.0
 
@@ -155,7 +157,7 @@ func _wall_spot(p: Vector3, fy: float, front: float) -> Dictionary:
 		if absf(_floor(w + n * front, fy) - fy) > 0.25: continue     # a floor in front
 		var ctr := w + n * (front * 0.5 + 0.1) + Vector3(0, 2.4, 0)  # and open air where the cloth hangs
 		if not _free_box(ctr, Vector3(2.6, 0.9, front - 0.1), Basis(Vector3.UP, atan2(n.x, n.z))): continue
-		return { pos = w, n = n }
+		return { pos = w, n = n, gate = V495.on_gate(get_parent(), h.collider) }
 	return {}
 
 func _place(cl: Dictionary) -> void:
@@ -185,6 +187,8 @@ func _place(cl: Dictionary) -> void:
 						"awning": _make_awning(p, ws.n)
 						"chime": _make_chime(p, ws.n, it[1])
 						"bunting": _make_bunting(p, ws.n)
+					if ws.gate:   # vfix495: a gate's field sinks when it opens. Built first and then dropped, so the random draws (and every other piece) stay the same
+						(items.pop_back().h as Node).queue_free(); stats[kind] -= 1; stats.placed -= 1
 				here.append(p); ok = true; stats.placed += 1; break
 			if not ok: stats.skipped += 1
 
@@ -263,6 +267,7 @@ func _make_pot(p: Vector3, sub: String) -> void:
 		_:
 			_mi(n, _cyl("bot", 0.035, 0.07, 0.32), _mt("glassg", Color(0.3, 0.7, 0.45), 0.2, 0.15), Vector3(0, 0.16, 0), 60.0)
 			col = Color(0.4, 0.8, 0.55)
+	Look501.dress_pot(n, sub)
 	_reg({ kind = "pot", sub = sub, node = n, home = p + Vector3(0, 0.2, 0), col = col, state = 0, t = 0.0, cd = 0.0, floor_y = p.y })
 	stats.pot += 1
 

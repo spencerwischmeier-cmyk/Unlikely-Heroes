@@ -29,6 +29,7 @@ static func show(m: VisualInstance3D) -> void:
 ## hard crash once that mesh is freed (Spencer's PC, mid-fight in the plaza). Hiding the instance first unpairs it cleanly
 ## with the old mask; showing it again re-pairs with the new one. Use this for every runtime `layers` change.
 static func set_layers(m: VisualInstance3D, v: int) -> void:
+	if v & 1 != 0 and m.has_meta(&"d358"): v = (v & ~1) | (1 << 18)     # decal358: a character hidden while it moved everyone off the stains' layer
 	if m.layers == v: return
 	var rid := m.get_instance()
 	var shown := m.is_visible_in_tree() and rid.is_valid()
