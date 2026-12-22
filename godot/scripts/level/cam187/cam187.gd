@@ -67,6 +67,16 @@ func _ready() -> void:
 	if not on(): set_process(false); return
 	process_priority = 135            # after cam146 / cam149 / cam160
 	_register.call_deferred()
+	if S500.ON:
+		_tris500 = S500.Tris.new(); S500.tris = _tris500
+		Snd._load_script()
+
+var _tris500: S500.Tris
+func _exit_tree() -> void:
+	if _tris500 == null: return
+	if S500.tris == _tris500: S500.tris = null
+	if S500.CHECK: print("[spike500-check] triangles made ahead: ", _tris500.stats)
+	_tris500.close(); _tris500 = null
 
 ## the thin cloth pieces overhead (stall roofs, shop canopies, their valances): one unit per parent
 func _register() -> void:
@@ -195,6 +205,11 @@ func add_block(rid, to: Array) -> void:
 		return
 	to.append({ ms = ms, box = AABB(), name = String((e.n as Node).name), blk = true })
 
+const S500 := preload("res://scripts/level/spike500/spike500.gd")
+var _next500: Array = []        # spike500: a list that is whole, not in use yet
+var _near500 := S500.Near.new()
+var _near2: S500.Near           # and what is near the lens in it
+
 func _lens(cam: Camera3D) -> Vector3:
 	if cam.get_parent() is SpringArm3D:
 		var arm := cam.get_parent() as SpringArm3D
@@ -223,19 +238,30 @@ func _process(dt: float) -> void:
 	if _rt <= 0.0:
 		_rt = P500.EVERY187 if P500.ON else 2.0
 		if P500.ON and not _units.is_empty(): _job = P500.Units.new()
-		else: _refresh()
+		else: _refresh(); _near500 = S500.Near.new()
 	if _job != null and _job.step(self):
 		if P500.CHECK: P500.check_units(self, _job)
-		_units.assign(_job.out); _job = null
+		if S500.ON: _next500 = _job.out; _near2 = S500.Near.new()     # spike500: its boxes and near list first
+		else: _units.assign(_job.out)
+		_job = null
+	preload("res://scripts/level/fix371/fix371_lip.gd").more()     # spike498: its search a slice a frame
 	var lens := _lens(cam)
 	var vc := _pl.global_position + Vector3(0, 1.0, 0)
 	var dv := lens.distance_to(vc)
 	_hit.clear()
 	var dirs_ready := false
-	for u in (P193.near_units(P238.coarse(_units, lens) if P238.ON else _units, lens, NEAR) if P193.ON else _units):   # perf193: only the units near the lens
+	var near: Array
+	if _near2 != null and _near2.ahead(_next500, lens, NEAR):
+		_units.assign(_next500); _near500 = _near2; _near2 = null; _next500 = []
+	if S500.ON and P193.ON: near = _near500.pick(_units, lens, NEAR)     # spike500: picked a slice a frame
+	else: near = P193.near_units(P238.coarse(_units, lens) if P238.ON else _units, lens, NEAR) if P193.ON else _units     # perf193: only the units near the lens
+	if S500.CHECK: S500.check_near(near, _units, lens, NEAR)
+	if S500.tris != null: S500.tris.step()
+	for u in near:
 		if u.has("c495") and not (u.box as AABB).intersects_segment(lens, vc) and not (u.box as AABB).grow(0.6).has_point(lens): continue       # cam495: its props only matter between the lens and him, or right at the lens
 		var bx: AABB = P193.unit_box(u) if P193.ON else _box(u)
 		u.box = bx
+		if S500.tris != null and not u.has("_q500") and bx.size != Vector3.ZERO and bx.grow(float(u.get("near", NEAR)) + S500.Tris.AHEAD).has_point(lens): S500.tris.want(u)
 		if bx.size == Vector3.ZERO or not bx.grow(u.get("near", NEAR)).has_point(lens): continue
 		var key := _key(u)
 		var held: bool = hid.has(key)
@@ -290,7 +316,7 @@ func _stands_on(bx: AABB) -> bool:
 
 func _tri(mesh: Mesh) -> TriangleMesh:
 	if _tris.has(mesh): return _tris[mesh]
-	var tm: TriangleMesh = mesh.generate_triangle_mesh()
+	var tm: TriangleMesh = S500.tri(mesh)     # spike500: made ahead by a worker thread
 	_tris[mesh] = tm
 	return tm
 

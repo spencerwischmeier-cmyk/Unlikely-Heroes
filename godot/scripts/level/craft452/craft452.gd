@@ -209,10 +209,23 @@ func _seen(p: Vector3, far: float) -> bool:
 	return get_viewport().get_visible_rect().grow(80).has_point(cam.unproject_position(p))
 
 var _real: Array = []
+## spike498: starts the worker thread's lists once, takes them over when they are done
+var _setup: S498.Setup = null
+var _step: S498.Step = null
+func _setup_done() -> bool:
+	if _setup == null:
+		_setup = S498.Setup.new()
+		_setup.start(sky208.get("boxes"), _docks_anim(L))
+	if not _setup.done(): return false
+	_real = _setup.real; stats["ghost_boxes"] = _setup.boxes.size() - _real.size()
+	if S498.CHECK: S498.check("boxes", _real == real_boxes(L, sky208.get("boxes")))
+	return true
+
 func _boxes() -> Array:
 	if sky208 == null or not is_instance_valid(sky208): return []
 	var st = sky208.get("stats")
 	if not (st is Dictionary) or not st.get("ready", false): return []
+	if S498.ON and _real.is_empty() and not _setup_done(): return []      # spike498: the one-off lists on a worker thread
 	if _real.is_empty(): _real = real_boxes(L, sky208.get("boxes")); stats["ghost_boxes"] = (sky208.get("boxes") as Array).size() - _real.size()
 	return _real
 
@@ -287,6 +300,8 @@ func _lift496(boxes: Array) -> void:
 	_lift_out(_lift_got[0]); _lift_got = []
 
 func _exit_tree() -> void:
+	if _setup: _setup.cancel()
+	if _step: _step.cancel()
 	if _lift_task != -1: WorkerThreadPool.wait_for_task_completion(_lift_task); _lift_task = -1
 
 ## [[lane, its bake interval, points every 4 m] ..., boxes], plain values only
@@ -359,6 +374,7 @@ var _lift_k := 0.0
 ## the new lane instead of jumping up to it
 const LIFT_S := 4.0
 func _lift_step(dt: float) -> void:
+	if S498.ON: _lift_worker(dt); return
 	if _lifts.is_empty() or _lift_k >= 1.0: return
 	_lift_k = minf(_lift_k + dt / LIFT_S, 1.0)
 	var k := smoothstep(0.0, 1.0, _lift_k)
@@ -388,6 +404,20 @@ func _lift_step(dt: float) -> void:
 		for c in traffic.cars:
 			if int(c.lane) == int(l.li): c.d = fposmod(float(c.d), L0) / L0 * L1
 		ln.curve = c2; ln.len = L1
+
+## spike498: the same steps, the curves built and baked on a worker thread and put in a frame later
+func _lift_worker(dt: float) -> void:
+	if _lifts.is_empty() or (_lift_k >= 1.0 and _step == null): return
+	_lift_k = minf(_lift_k + dt / LIFT_S, 1.0)
+	if _step == null: _step = S498.Step.new()
+	elif _step.busy(): return
+	else:
+		if S498.CHECK and _step.k > 0.98:
+			for i in _lifts.size():
+				S498.check("lane %d" % int(_lifts[i].li), S498.Step.curve(_lifts[i], _step.k).get_baked_points() == (_step.out[i][1] as Curve3D).get_baked_points())
+		_step.put(traffic.lanes, traffic.cars)
+		if _step.k >= 1.0: _step = null; return
+	_step.start(_lifts, smoothstep(0.0, 1.0, _lift_k))
 
 # ------------------------------------------------------------------ the evacuation shuttle
 func _evac(dt: float) -> void:
@@ -469,9 +499,10 @@ func _far(dt: float) -> void:
 		if boxes.is_empty(): return
 		_far_done = true
 		process_physics_priority = 20      # after DocksAnim (0)
-		var docks := _docks_anim(L)
+		var docks := _docks_anim(L) if not S498.ON else instance_from_id(_setup.docks_id) as Node      # spike498: found once
 		if docks == null: return
 		for ln in docks.get("lanes"):
+			if S498.ON and not S498.CHECK: _far_boxes = _setup.far; break
 			var a: Vector3 = ln.a; var b: Vector3 = ln.b
 			for bx in boxes:
 				var bb := (bx as AABB).abs()
@@ -483,6 +514,7 @@ func _far(dt: float) -> void:
 				if Vector2(c.x - on.x, c.z - on.z).length() - bb.size.length() * 0.5 > 90.0: continue
 				if on.y > bb.end.y + 30.0 or on.y < bb.position.y - 30.0: continue
 				_far_boxes.append(bb)
+		if S498.CHECK and S498.ON: S498.check("far boxes", _far_boxes == _setup.far)
 		stats["far_boxes"] = _far_boxes.size()
 		if _log: print("[craft452] far airships: %d boxes near their lanes" % _far_boxes.size())
 	if sky208 == null or not is_instance_valid(sky208): return
@@ -675,6 +707,7 @@ static func _far_basis(up: Vector3, yaw: float) -> Basis:
 var _far_paths: Array = []
 var _far_lanes: Array = []
 const FPS338 := preload("res://scripts/level/fps338/fps338.gd")
+const S498 := preload("res://scripts/level/spike498/spike498.gd")
 const C495 := preload("res://scripts/level/perf495/perf495.gd")
 const C469 := preload("res://scripts/level/cpu469/cpu469.gd")
 func _far_smooth(lanes: Array) -> void:
