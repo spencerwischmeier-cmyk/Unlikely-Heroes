@@ -5,6 +5,7 @@ extends RefCounted
 
 const V496 := preload("res://scripts/level/vfix496/vfix496_props.gd")
 const M := preload("res://scripts/mats.gd")
+const C509 := preload("res://scripts/level/cloth509/cloth509.gd")   # cloth509: garments on the washing lines, stitched pennants (PC)
 
 static var root: Node3D
 static var _mats := {}
@@ -83,6 +84,7 @@ static func cloth_mesh() -> Mesh:
 
 ## a bunting pennant: a downward triangle hanging from its top edge
 static func pennant_mesh() -> Mesh:
+	if C509.on(): return C509.pennant()
 	if not _meshes.has("pennant"):
 		var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		for v in [Vector3(-0.5, 0, 0), Vector3(0.5, 0, 0), Vector3(0, -1, 0)]:
@@ -352,6 +354,7 @@ static func bunting(a: Vector3, b: Vector3, sag := 0.5, cols: Array = ["saffron"
 
 ## a laundry line: shirts, sheets and socks pegged on a rope
 static func laundry(a: Vector3, b: Vector3, sag := 0.4) -> void:
+	if C509.LOG: print("[cloth509] line ", (a + b) * 0.5, " along ", (b - a).normalized())
 	var len := a.distance_to(b)
 	rope(a, b, sag, maxi(4, int(len / 1.2)), 0.018)
 	var yaw := atan2(b.x - a.x, b.z - a.z) + PI / 2
@@ -363,7 +366,7 @@ static func laundry(a: Vector3, b: Vector3, sag := 0.4) -> void:
 		var w := 0.35 + h * 0.8
 		var hh := 0.5 + _hash3(Vector3(i, a.z, 2)) * 0.7
 		var p := a.lerp(b, u) + Vector3(0, -sag * 4.0 * u * (1.0 - u), 0)
-		add(cloth_mesh(), mat("flutter"), tf(p, Vector3(w, hh, 1), Vector3(0, yaw, 0)), true, (cols[int(h * 97.0) % cols.size()] as Color).lightened(0.1))
+		add(C509.garment(w / hh, int(h * 991.0)) if C509.on() else cloth_mesh(), mat("flutter"), tf(p, Vector3(w, hh, 1), Vector3(0, yaw, 0)), true, (cols[int(h * 97.0) % cols.size()] as Color).lightened(0.1))
 		u += (w + 0.25) / len
 		i += 1
 

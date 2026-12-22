@@ -18,6 +18,7 @@ extends Node
 ## Flags: --no-cam254, --cam254-log (what it did), --cam254-scan (prints every candidate and why, then quits).
 const Device := preload("res://scripts/device.gd")
 const C92 := preload("res://scripts/level/cam92/cam92.gd")
+const S495 := preload("res://scripts/level/stuck495/stuck495.gd")   # stuck495: split-out triangles were lost
 const MAX_SPLIT_TRIS := 4000        # a body whose box takes more than this from one merged mesh is left alone (not a prop)
 
 static var _dummy := DisplayServer.get_name() == "headless"
@@ -161,6 +162,7 @@ func prepare(L: Node3D) -> void:
 		if _over() and not await _next(): return
 		var e: Dictionary = cands[k]
 		e.ms = []
+		e.b = S495.body_of(e.b)     # stuck495: walk154 swaps a crate pile's box for a stepped body meanwhile (its drawing went with the box)
 		if not is_instance_valid(e.b): e.pieces = []; e.big = []; continue
 		if not (e.pieces as Array).is_empty():
 			stats.piece += 1
@@ -197,6 +199,7 @@ func prepare(L: Node3D) -> void:
 	for k in left:
 		if _over() and not await _next(): return
 		var e: Dictionary = cands[k]
+		e.b = S495.body_of(e.b)
 		if not is_instance_valid(e.b): continue
 		var inst := _mm_in(grid, e.g)
 		if inst.is_empty(): stats.none += 1; continue
@@ -263,7 +266,7 @@ func _split_many(mi: MeshInstance3D, ks: Array, cands: Array, dry: bool) -> void
 		plans.append([arr, own] if any else null)
 	# a box that takes too much (it is not a prop's drawing) or the whole surface keeps nothing
 	for n in ks.size():
-		if tot[n] > MAX_SPLIT_TRIS: tot[n] = -1
+		if tot[n] > (MAX_SPLIT_TRIS * 4 if mi.has_meta(&"tall532") else MAX_SPLIT_TRIS): tot[n] = -1     # tall532: a riveted water tower is still a prop
 	var take := false
 	for n in ks.size(): if tot[n] > 0: take = true; cands[ks[n]].tris = int(cands[ks[n]].get("tris", 0)) + tot[n]
 	if not take or dry: return
@@ -292,7 +295,7 @@ func _split_many(mi: MeshInstance3D, ks: Array, cands: Array, dry: bool) -> void
 			for kk in 3:
 				var vi := idx[t * 3 + kk] if idx.size() > 0 else t * 3 + kk
 				if o < 0: ib.append(vi)
-				else: (ia[o] as PackedInt32Array).append(vi)
+				elif S495.ON: ia[o].append(vi)   # stuck495: `(ia[o] as PackedInt32Array).append()` fills a copy, so every split-out triangle was lost (solid props nobody could see)
 		if not ib.is_empty():
 			var a_out := arr0.duplicate(); a_out[Mesh.ARRAY_INDEX] = ib
 			rest.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a_out, [], {}, fl); rest.surface_set_material(rest.get_surface_count() - 1, mat)
@@ -305,14 +308,15 @@ func _split_many(mi: MeshInstance3D, ks: Array, cands: Array, dry: bool) -> void
 	if not is_instance_valid(mi): return
 	mi.mesh = rest
 	for n in ks.size():
-		if outs[n] == null or not is_instance_valid(cands[ks[n]].b): continue
 		var e: Dictionary = cands[ks[n]]
+		e.b = S495.body_of(e.b)
+		if outs[n] == null or (not S495.ON and not is_instance_valid(e.b)): continue
 		var nm := MeshInstance3D.new(); nm.name = "Cam254Piece"; nm.mesh = outs[n]
 		nm.material_override = mi.material_override; nm.cast_shadow = mi.cast_shadow; nm.layers = mi.layers
 		nm.visibility_range_end = mi.visibility_range_end; nm.visibility_range_end_margin = mi.visibility_range_end_margin
 		nm.visibility_range_fade_mode = mi.visibility_range_fade_mode; nm.gi_mode = mi.gi_mode
 		nm.set_meta("cam254", true)
-		(e.b as Node).add_child(nm); nm.global_transform = xf
+		(e.b as Node if is_instance_valid(e.b) else mi.get_parent()).add_child(nm); nm.global_transform = xf     # (stuck495: its body is gone: it stays drawn)
 		(e.ms as Array).append(nm)
 
 ## the custom channel formats of a surface (add_surface_from_arrays reads CUSTOM0-3 as RGBA8 bytes without them)
