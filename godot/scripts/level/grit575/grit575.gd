@@ -39,12 +39,12 @@ static func _turn(st: SurfaceTool, line: Array, n: int, tone := 1.0) -> void:
 			var q: Array[Vector3] = []
 			for e: Vector2 in [line[i], line[i + 1]]:
 				for a in [TAU * k / n, TAU * (k + 1) / n]: q.append(Vector3(cos(a) * e.x, e.y, sin(a) * e.x))
-			if line[i].x > 0.0: _tri(st, q[0], q[1], q[2], tone)
-			if line[i + 1].x > 0.0: _tri(st, q[1], q[3], q[2], tone)
+			if line[i].x > 0.0: _tri(st, q[0], q[2], q[1], tone)
+			if line[i + 1].x > 0.0: _tri(st, q[1], q[2], q[3], tone)
 
 ## A stone: a ball split fine, cut by a few flat breaks, a little rough, resting on a flat side.
 static func _pebble() -> Mesh:
-	var s := SphereMesh.new(); s.radius = 0.5; s.height = 1.0; s.radial_segments = 16; s.rings = 8
+	var s := SphereMesh.new(); s.radius = 0.5; s.height = 1.0; s.radial_segments = 10; s.rings = 5
 	var a := s.surface_get_arrays(0); var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 	var n := FastNoiseLite.new(); n.seed = 575; n.frequency = 1.3
 	var cuts := [Plane(Vector3(0.7, 0.6, 0.2).normalized(), 0.39), Plane(Vector3(-0.5, 0.55, 0.6).normalized(), 0.4), Plane(Vector3(-0.3, 0.5, -0.8).normalized(), 0.37),
@@ -72,16 +72,16 @@ static func _nut() -> Mesh:
 			var y0 := 0.25 - (0.05 if k % 2 == 0 else 0.0); var y1 := 0.25 - (0.0 if k % 2 == 0 else 0.05)  # the chamfer dips at the corners
 			var rows := [[d0 * 0.23 + Vector3.UP * 0.2 * s, d1 * 0.23 + Vector3.UP * 0.2 * s, 0.6], [d0 * 0.29 + Vector3.UP * 0.25 * s, d1 * 0.29 + Vector3.UP * 0.25 * s, 1.05],
 				[d0 * 0.42 + Vector3.UP * 0.25 * s, d1 * 0.42 + Vector3.UP * 0.25 * s, 1.1], [d0 * r0 + Vector3.UP * y0 * s, d1 * r1 + Vector3.UP * y1 * s, 1.0], [d0 * r0, d1 * r1, 0.95]]
-			for i in rows.size() - 1:
+			for i in range(0 if s > 0.0 else 3, rows.size() - 1):                                      # the side it lies on is never seen
 				var q := [rows[i][0], rows[i][1], rows[i + 1][0], rows[i + 1][1]]; var t: float = rows[i][2]
-				if s > 0.0: _tri(st, q[0], q[1], q[2], t); _tri(st, q[1], q[3], q[2], t)
+				if s < 0.0: _tri(st, q[0], q[1], q[2], t); _tri(st, q[1], q[3], q[2], t)
 				else: _tri(st, q[0], q[2], q[1], t); _tri(st, q[1], q[2], q[3], t)
-	for i in 4:                                                                                         # the thread, seen from inside
+	for i in 2:                                                                                         # the thread, seen from inside
 		for k in 12:
-			var y0 := 0.2 - 0.1 * i; var y1 := y0 - 0.1; var r0 := 0.23 if i % 2 == 0 else 0.2; var r1 := 0.2 if i % 2 == 0 else 0.23
+			var y0 := 0.2 - 0.2 * i; var y1 := y0 - 0.2; var r0 := 0.23 if i == 0 else 0.19; var r1 := 0.19 if i == 0 else 0.23
 			var d0 := Vector3(cos(TAU * k / 12), 0, sin(TAU * k / 12)); var d1 := Vector3(cos(TAU * (k + 1) / 12), 0, sin(TAU * (k + 1) / 12))
 			var u := Vector3.UP
-			_tri(st, d0 * r0 + u * y0, d0 * r1 + u * y1, d1 * r0 + u * y0, 0.45); _tri(st, d1 * r0 + u * y0, d0 * r1 + u * y1, d1 * r1 + u * y1, 0.45)
+			_tri(st, d0 * r0 + u * y0, d1 * r0 + u * y0, d0 * r1 + u * y1, 0.45); _tri(st, d1 * r0 + u * y0, d1 * r1 + u * y1, d0 * r1 + u * y1, 0.45)
 	return _done(st)
 
 ## The bolts along the steel plates between two floors: a washer and a hex head. In the 1 x 1 x 1 box they were.
@@ -94,7 +94,7 @@ static func _bolt_head() -> Mesh:
 
 ## An offcut of sheet metal: torn outline, a bent end, two drilled holes' dark spots, a bright cut edge. 1 x 1 x 1.
 static func _offcut() -> Mesh:
-	const NX := 10; const NZ := 4
+	const NX := 8; const NZ := 3
 	var at := func(i: int, j: int) -> Vector3:
 		var u := float(i) / NX - 0.5; var w := float(j) / NZ - 0.5
 		var x := u; var z := w * (0.95 + 0.05 * sin(i * 1.1 + 0.6))
@@ -108,7 +108,7 @@ static func _offcut() -> Mesh:
 			var a: Vector3 = at.call(i, j); var b: Vector3 = at.call(i + 1, j); var c: Vector3 = at.call(i, j + 1); var e: Vector3 = at.call(i + 1, j + 1)
 			var t := 0.92 + 0.16 * float((i * 7 + j * 5) % 4) / 3.0
 			_tri(st, a, b, c, t); _tri(st, b, e, c, t)
-			_tri(st, a + d, c + d, b + d, 0.6); _tri(st, b + d, c + d, e + d, 0.6)
+			if i >= NX - 3: _tri(st, a + d, c + d, b + d, 0.6); _tri(st, b + d, c + d, e + d, 0.6)      # only the lifted end shows its back
 	var plate := _done(st)
 	st = _tool(false)
 	var side := func(tool: SurfaceTool, a: Vector3, b: Vector3) -> void: _tri(tool, a, a + d, b, 1.35); _tri(tool, b, a + d, b + d, 1.35)
@@ -193,7 +193,7 @@ static func _tuft() -> Mesh:
 
 ## A coil of laid rope: two and a half turns, the last one riding up on the others, ends cut.
 static func _coil() -> Mesh:
-	const N := 84; const R := 7
+	const N := 60; const R := 5
 	var st := _tool(true)
 	var ring := func(i: int, k: int) -> Array:
 		var t := float(i) / N; var a := t * TAU * 2.6
@@ -201,7 +201,7 @@ static func _coil() -> Mesh:
 		var r := 0.225 - 0.028 * minf(turn, 1.9) + 0.004 * sin(a * 3.0)
 		var y := -0.02 + 0.045 * smoothstep(1.7, 2.1, turn) + 0.004 * sin(a * 2.0 + 1.0)
 		var c := Vector3(cos(a) * r, y, sin(a) * r); var out := Vector3(cos(a), 0, sin(a))
-		var w := TAU * k / R; var lay := cos(3.0 * w - i * 1.5); var rr := 0.019 + 0.0035 * lay
+		var w := TAU * k / R; var lay := cos(3.0 * w - i * 2.05); var rr := 0.019 + 0.0035 * lay
 		return [c + out * cos(w) * rr + Vector3.UP * sin(w) * rr * 1.5, 0.85 + 0.25 * lay]
 	for i in N:
 		for k in R:

@@ -33,6 +33,10 @@ func _run() -> void:
 			var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.mesh = g._mesh(kinds[k]); mm.instance_count = 1
 			mm.set_instance_transform(0, xc[0]); mm.set_instance_color(0, xc[1])
 			var mmi := MultiMeshInstance3D.new(); mmi.multimesh = mm; mmi.material_override = g._cmat(kinds[k]); w.add_child(mmi)
+	for i in 4:                # the bolts along the steel plates, as _thresholds sets them
+		var b := MeshInstance3D.new(); var ub := BoxMesh.new(); ub.size = Vector3.ONE
+		b.mesh = load("res://scripts/level/grit575/grit575.gd").mesh("bolt", ub); b.material_override = load("res://scripts/mats.gd").metal(Color(0.3, 0.32, 0.35))
+		b.scale = Vector3(0.07, 0.025, 0.07); b.position = Vector3(0.62, 0.0125, 0.62 + 0.09 * i); w.add_child(b)
 	await _skip(9)
 	await _shot(Vector3(2.2, 0, 1.0), Vector3(0.1, 1.0, -1), 3.6)
 	await _shot(Vector3(0, 0.02, 0.4), Vector3(0.3, 0.8, -1), 0.8)
