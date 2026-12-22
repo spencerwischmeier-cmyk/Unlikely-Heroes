@@ -31,7 +31,7 @@ func _process(dt: float) -> void:
 	if _age < TITLE_AGE: return
 	_i += 1
 	match _i:
-		1: preload("res://scripts/level/fix371/fix371_lip.gd").ensure()
+		1: preload("res://scripts/level/fix371/fix371_lip.gd").title()
 		2: _call(L, "cam187/cam187.gd", func(n): n._refresh())
 		3: _call(L, "cam467/cam467.gd", func(n): if n._tries == 0: n._tries = 1; n._t = 2.0; n._find())      # (looks up cam187's units)
 		4: _call(L, "pa428/pa428.gd", func(n): if n.pas.size() < 2: n._find_t = 1.0; n._find())

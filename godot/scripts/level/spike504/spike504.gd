@@ -23,11 +23,37 @@ static func due(t0: int) -> bool:
 	return Time.get_ticks_usec() - t0 > SLICE_US
 
 ## L.find_children("*", cls, true, false) for each of `classes`, a few ms a frame: one array per class, in the same
-## order, without what was freed meanwhile. Null when `owner` left the tree (stop, like a false from flake265's waits).
+## order, without what was freed meanwhile; what was added while it ran (pop222's shadow twins, streamed props: many on a
+## busy box) comes last. Null when `owner` left the tree (stop, like a false from flake265's waits).
 ## `physics`: go on in physics frames (for passes that ask the physics space).
 static func search(owner: Node, L: Node, classes: Array, physics := false) -> Variant:
 	var out: Array = []
 	for c in classes: out.append([])
+	var was: Array = classes.map(func(c): return L.find_children("*", c, true, false)) if CHECK else []     # (what --no-spike504 would have got)
+	var late: Array = []     # [node, ..] that entered the tree while this ran
+	var tree := owner.get_tree()
+	var seen := func(n: Node) -> void:
+		for c in classes: if n.is_class(c): late.append(n); break
+	tree.node_added.connect(seen)
+	var done := await _walk(owner, L, classes, out, physics)
+	tree.node_added.disconnect(seen)
+	if not done: return null
+	late = late.filter(func(n): return is_instance_valid(n) and n.is_inside_tree() and L.is_ancestor_of(n))
+	var ids := {}
+	for n in late: ids[n.get_instance_id()] = n     # (once each; the walk may have met it too)
+	for i in out.size():
+		out[i] = out[i].filter(func(n): return is_instance_valid(n) and n.is_inside_tree() and not ids.has(n.get_instance_id()))
+		for id in ids: if ids[id].is_class(classes[i]): out[i].append(ids[id])
+	if CHECK:
+		for i in classes.size():
+			same(owner, String(classes[i]), out[i], L.find_children("*", classes[i], true, false), ids.size())
+			var a := {}
+			for n in out[i]: a[n.get_instance_id()] = 1
+			var gone: int = was[i].filter(func(n): return is_instance_valid(n) and n.is_inside_tree() and not a.has(n.get_instance_id())).size()
+			print("[spike504] check %s %s: the old way had %d, %d of them missing here" % [_name(owner), classes[i], was[i].size(), gone])
+	return out
+
+static func _walk(owner: Node, L: Node, classes: Array, out: Array, physics: bool) -> bool:
 	var t0 := Time.get_ticks_usec()
 	var frames := 1; var worst := 0
 	for a in L.get_children():
@@ -39,16 +65,13 @@ static func search(owner: Node, L: Node, classes: Array, physics := false) -> Va
 			for i in classes.size(): out[i].append_array(b.find_children("*", classes[i], true, false))
 			if due(t0):
 				worst = maxi(worst, Time.get_ticks_usec() - t0)
-				if not await F.frame(owner, physics): return null
-				if not is_instance_valid(L): return null
+				if not await F.frame(owner, physics): return false
+				if not is_instance_valid(L): return false
 				frames += 1; t0 = Time.get_ticks_usec()
 				if not is_instance_valid(a): break
-	for i in out.size(): out[i] = out[i].filter(func(n): return is_instance_valid(n) and n.is_inside_tree())
 	worst = maxi(worst, Time.get_ticks_usec() - t0)
 	if LOG: print("[spike504] %s searched %s in %d frames, worst %.1f ms" % [_name(owner), classes, frames, worst / 1000.0])
-	if CHECK:
-		for i in classes.size(): same(owner, String(classes[i]), out[i], L.find_children("*", classes[i], true, false))
-	return out
+	return true
 
 static func _match(n: Node, classes: Array, out: Array) -> void:
 	for i in classes.size(): if n.is_class(classes[i]): out[i].append(n)
@@ -56,12 +79,13 @@ static func _match(n: Node, classes: Array, out: Array) -> void:
 static func _name(n: Node) -> String:
 	return (n.get_script() as Script).resource_path.get_file().get_basename()
 
-static func same(owner: Node, what: String, new: Array, old: Array) -> void:
+static func same(owner: Node, what: String, new: Array, old: Array, late := 0) -> void:
 	if new == old: print("[spike504] check %s %s: same %d" % [_name(owner), what, new.size()]); return
 	var a := {}; var b := {}
 	for n in new: a[n.get_instance_id()] = n
 	for n in old: b[n.get_instance_id()] = n
 	var more: Array = new.filter(func(n): return not b.has(n.get_instance_id()))
 	var less: Array = old.filter(func(n): return not a.has(n.get_instance_id()))
+	if more.is_empty() and less.is_empty() and late > 0: print("[spike504] check %s %s: same %d, %d added meanwhile come last" % [_name(owner), what, new.size(), late]); return
 	print("[spike504] check %s %s: DIFFERS %d / %d, extra %s, missing %s%s" % [_name(owner), what, new.size(), old.size(),
 		more.slice(0, 4), less.slice(0, 4), ", order only" if more.is_empty() and less.is_empty() else ""])
