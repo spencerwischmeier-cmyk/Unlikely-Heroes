@@ -136,6 +136,7 @@ func flood(pos: Vector3, yaw: float) -> void:
 	m.albedo_color = Color(1.0, 0.6, 0.15); m.emission_enabled = true; m.emission = Color(1.0, 0.55, 0.1)
 	var mi := MeshInstance3D.new(); mi.mesh = s; mi.material_override = m; mi.position = mark("yd_flood_tower", x, "lamp_0")
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.visibility_range_end = 220.0
+	preload("res://scripts/level/lamp531/lamp531.gd").signal_light(mi, 0.16)   # lamp531
 	add_child(mi)
 	beacons.append([m, randf()])
 
@@ -176,6 +177,7 @@ func goliath(c: Vector3) -> void:
 		m.albedo_color = Color(1.0, 0.2, 0.12); m.emission_enabled = true; m.emission = Color(1.0, 0.15, 0.08)
 		var mi := MeshInstance3D.new(); mi.mesh = s; mi.material_override = m; mi.position = mark("yd_goliath", x, k)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.visibility_range_end = 300.0
+		preload("res://scripts/level/lamp531/lamp531.gd").signal_light(mi, 0.3)   # lamp531
 		add_child(mi); beacons.append([m, 0.5 if k == "lamp_l" else 0.0])
 	var mesh: Mesh = RL.kit(YK + "yd_goliath_load.glb").mesh
 	if mesh:

@@ -477,6 +477,7 @@ static func _crane(L, B, life, base: Vector3) -> void:
 	L.box(Vector3(0, 1.32, -4.0), Vector3(0.1, 0.1, 9.0), L.glow_warm, false, jib)
 	var tip := MeshInstance3D.new(); var tm := SphereMesh.new(); tm.radius = 0.18; tm.height = 0.36; tip.mesh = tm
 	tip.material_override = M.glow(Color(1, 0.3, 0.2), 5.0); tip.position = Vector3(0, 1.4, -8.4); jib.add_child(tip)
+	preload("res://scripts/level/lamp531/lamp531.gd").signal_light(tip, 0.18)   # lamp531
 	# trolley, cable, magnet and its load
 	var trolley_z := -6.4
 	L.box(Vector3(0, 0.62, trolley_z), Vector3(0.7, 0.25, 0.8), JK.mat("dark"), false, jib)

@@ -100,6 +100,7 @@ func _steps() -> void:
 	var lamp := M.glow(Color(1.0, 0.4, 0.2), 5.0)
 	var sm := SphereMesh.new(); sm.radius = 0.16; sm.height = 0.32
 	var mi := MeshInstance3D.new(); mi.mesh = sm; mi.material_override = lamp; mi.position = Vector3(FOOT.x - 2.6, 4.05, 43.7); L.add_child(mi)
+	preload("res://scripts/level/lamp531/lamp531.gd").signal_light(mi, 0.16)   # lamp531
 	set_meta("lamp", lamp)
 
 func _ship() -> void:
