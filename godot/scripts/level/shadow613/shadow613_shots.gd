@@ -76,17 +76,18 @@ func _count(N: Node, all: Array, views: Array) -> void:
 	print("[cost]\tview\ttris before\tpatches\tdraws before\tpatches")
 	cam.make_current()
 	views = views.filter(func(v): return v[0] != "hedge" and (not String(v[0]).begins_with("at_") or closeups))
-	var sum := []; for r in N.rows: sum.append([0, 0])
+	var sum := []; for r in N.rows: sum.append([0, 0, 0, 0])
 	for v in views:
 		cam.global_position = v[1]; cam.look_at(v[2])
 		await get_tree().process_frame; await get_tree().process_frame
-		var none := _frame(); var t := [0, 0]; var d := [0, 0]
+		var none := _frame(); var t := [0, 0]; var d := [0, 0]; var per: Array = N.rows.map(func(_r): return [0, 0, 0, 0])
 		for c: Array in set_:
 			RenderingServer.instance_set_visible(c[0], true); var f := _frame(); RenderingServer.instance_set_visible(c[0], false)
 			var k := int(c[3]); var x: int = (f.x - none.x) * c[1]
-			t[k] += x; d[k] += f.y - none.y; sum[c[2]][k] += x
+			t[k] += x; d[k] += f.y - none.y; per[c[2]][k] += x; per[c[2]][k + 2] += f.y - none.y; sum[c[2]][k] += x; sum[c[2]][k + 2] += f.y - none.y
+		if OS.get_cmdline_user_args().has("--shot-rows"): for i in per.size(): print("[at]\t%s\t%s\t%d\t%d\t%d\t%d" % ([v[0], N.rows[i][0].name] + per[i]))
 		print("[cost]\t%s\t%d\t%d\t%d\t%d\t(%d ms)" % [v[0], t[0], t[1], d[0], d[1], Time.get_ticks_msec()])
-	for i in N.rows.size(): print("[row]\t%s\t%d\t%d" % [N.rows[i][0].name, sum[i][0] / views.size(), sum[i][1] / views.size()])
+	for i in N.rows.size(): print("[row]\t%s\t%d\t%d\t%.1f\t%.1f" % [N.rows[i][0].name, sum[i][0] / views.size(), sum[i][1] / views.size(), float(sum[i][2]) / views.size(), float(sum[i][3]) / views.size()])
 	get_tree().quit()
 
 func _frame() -> Vector2i:
