@@ -25,7 +25,7 @@ func _ready() -> void:
 	name = "Jumpcue275Dot"
 	var q := QuadMesh.new(); q.size = Vector2.ONE; q.orientation = PlaneMesh.FACE_Y
 	mesh = q
-	var s := Shader.new(); s.code = SH
+	var s: Shader = preload("res://scripts/level/share501/share501.gd").of(SH)   # share501
 	mat = ShaderMaterial.new(); mat.shader = s; mat.render_priority = -1
 	material_override = mat
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

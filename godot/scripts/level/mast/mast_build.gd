@@ -231,8 +231,7 @@ static func sprocket(L: Node3D, fx: Node3D, id: String, pos: Vector3) -> void:
 
 ## a pennant / bunting material that flaps with the wind (fx sets "gust")
 static func flag_mat(fx: Node3D) -> ShaderMaterial:
-	var sh := Shader.new()
-	sh.code = """
+	var sh: Shader = preload("res://scripts/level/share501/share501.gd").of("""
 shader_type spatial;
 render_mode cull_disabled;
 uniform float gust = 0.0;
@@ -247,7 +246,7 @@ void fragment() {
 	ALBEDO = COLOR.rgb;
 	ROUGHNESS = 0.8;
 }
-"""
+""")   # share501: one object a text
 	var m := ShaderMaterial.new(); m.shader = sh
 	fx.flag_mats.append(m)
 	return m
@@ -814,8 +813,7 @@ static func _dish_beam(L: Node3D, fx: Node3D) -> void:
 	if L.dish_pivot == null: return
 	var beam := Node3D.new(); beam.name = "DishBeam"; beam.visible = false
 	L.dish_pivot.add_child(beam)
-	var sh := Shader.new()
-	sh.code = """
+	var sh: Shader = preload("res://scripts/level/share501/share501.gd").of("""
 shader_type spatial;
 render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;
 uniform vec4 col : source_color = vec4(0.3, 0.95, 1.0, 1.0);
@@ -828,7 +826,7 @@ void fragment() {
 	float fade = smoothstep(0.0, 0.05, along) * (1.0 - smoothstep(0.55, 1.0, along));
 	ALBEDO = col.rgb * power * pow(facing, 2.0) * bands * fade * core;
 }
-"""
+""")   # share501: one object a text
 	for spec in [[0.5, 2.6, 0.55], [0.18, 0.9, 1.6]]:
 		var m := ShaderMaterial.new(); m.shader = sh; m.set_shader_parameter("core", spec[2])
 		fx.beam_mats.append(m)
