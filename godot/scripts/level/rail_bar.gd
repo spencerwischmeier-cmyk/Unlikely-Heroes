@@ -11,7 +11,6 @@ var level: Node
 var rail := -1
 var arm: Node3D
 var body: CollisionShape3D
-const O621 := preload("res://scripts/level/o621/o621.gd")
 var up_t := -1.0
 var mover: Node3D = null
 var dock := Vector3.ZERO
@@ -60,14 +59,12 @@ func _physics_process(dt: float) -> void:
 				if age > 1.0: A35.bar(arm.global_position, false, mover != null)     # audio35: the clack, as it lands
 			if down_t > DOWN_S + 0.16: down_t = -1.0; arm.rotation.z = 0.0
 			return
-		if O621.ON and arm.rotation.z == 0.0: return     # o621: lying down already
 		arm.rotation.z = minf(0.0, arm.rotation.z + get_physics_process_delta_time() * 4.0)
 		return
 	down_t = -1.0; landed = false
 	if up_t < 0.0:
 		up_t = 0.0; body.disabled = true
 		if age > 1.0: A35.bar(arm.global_position, true, mover != null)     # audio35: a whirr and clunk going up
-	if O621.ON and up_t >= 0.7: return     # o621: up and settled
 	up_t = minf(up_t + dt, 0.7)
 	# swings up past vertical and settles back (a little cartoon bounce)
 	var k := up_t / 0.7

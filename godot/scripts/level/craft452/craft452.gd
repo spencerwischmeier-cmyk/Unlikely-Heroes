@@ -68,7 +68,10 @@ func _find() -> void:
 				stats["ships_unboxed"] = (docks.get("lanes") as Array).size()
 
 # ------------------------------------------------------------------ cars: follow the car ahead in your slot
-func _cars_pre(dt: float) -> void:
+const O702 := preload("res://scripts/level/o702/o702.gd")
+func _cars_pre(frame: float) -> void:
+	var dt := O702.follow(frame)      # o702: a few times less often
+	if dt <= 0.0: return
 	if traffic == null or not is_instance_valid(traffic): _find()
 	if traffic == null or not traffic.is_visible_in_tree(): return
 	var cars: Array = traffic.cars
@@ -486,7 +489,6 @@ static func _docks_anim(L: Node) -> Node:
 var _far_boxes: Array = []
 var _far_done := false
 var _far_k := 0.0
-const O621 := preload("res://scripts/level/o621/o621.gd")
 const FAR_R := 10.0           # half the biggest freighter (22 m)
 
 func _physics_process(dt: float) -> void:
@@ -494,9 +496,7 @@ func _physics_process(dt: float) -> void:
 	var t0 := Time.get_ticks_usec(); _far(dt); P496.spent("craft452 far", t0)
 
 
-func _far(tick: float) -> void:
-	var dt := O621.step(self, tick)      # o621: once a drawn frame
-	if dt <= 0.0 and _far_done: return
+func _far(dt: float) -> void:
 	if not _far_done:
 		var boxes := _boxes()
 		if boxes.is_empty(): return
@@ -530,6 +530,7 @@ func _far(tick: float) -> void:
 		var sl: Array = sky208.get("_lanes")
 		if sl.is_empty(): return
 		_far_lanes = sl.duplicate(); sl.clear()
+		O702.took(_far_lanes)
 		_far_smooth(_far_lanes)
 	if P496.ON:
 		if not P496.CHECK: _far_step(tt, k, dt); return

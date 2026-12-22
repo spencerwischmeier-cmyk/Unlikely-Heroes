@@ -381,9 +381,10 @@ func gate(id: String, center: Vector3, width: float, height := 4.0, along_x := t
 	box(Vector3(0, height / 2, 0), size, field_mat, true, n)
 	for s in [-1, 1]:
 		var off: Vector3 = Vector3(s * width / 2, 0, 0) if along_x else Vector3(0, 0, s * width / 2)
-		box(off + Vector3(0, height / 2 + 0.2, 0), Vector3(0.5, height + 0.4, 0.5), mat_dark, true, n)
+		var post := box(off + Vector3(0, height / 2 + 0.2, 0), Vector3(0.5, height + 0.4, 0.5), mat_dark, true, n)
 		mesh_at(SphereMesh.new(), M.glow(Color(1, 0.3, 0.2), 5.0), off + Vector3(0, height + 0.6, 0), n).scale = Vector3.ONE * 0.5
 		P505.post(self, n, off, height + 0.4)
+		preload("res://scripts/level/g659/g659.gd").with(post, n.get_children().slice(post.get_index() + 1))   # g659: its trim and lamp go when the camera hides it
 	gates[id] = n
 
 func open_gate(id: String) -> void:
@@ -819,15 +820,13 @@ func _physics_process(dt: float) -> void:
 	for b in bouncers:
 		b.squash = maxf(0.0, b.squash - dt * 5)
 		b.node.scale = Vector3(1 + b.squash * 0.15, 1 - b.squash * 0.3, 1 + b.squash * 0.15)
-	var vdt := preload("res://scripts/level/o621/o621.gd").step(self, dt)      # o621: what is only looked at, once a drawn frame
-	if vdt <= 0.0: return
 	for h in hooks:
 		var ring: Node3D = h.get_meta("ring")
-		ring.rotate_y(vdt)
+		ring.rotate_y(dt)
 	for tb in turbines:
-		tb.rotor.rotate_object_local(Vector3.FORWARD, tb.spin * vdt)
+		tb.rotor.rotate_object_local(Vector3.FORWARD, tb.spin * dt)
 	if dish_pivot:
-		dish_pivot.rotation.y = lerp_angle(dish_pivot.rotation.y, dish_target.x, 1.0 - exp(-2.0 * vdt))
-		dish_pivot.rotation.x = lerpf(dish_pivot.rotation.x, dish_target.y, 1.0 - exp(-2.0 * vdt))
+		dish_pivot.rotation.y = lerp_angle(dish_pivot.rotation.y, dish_target.x, 1.0 - exp(-2.0 * dt))
+		dish_pivot.rotation.x = lerpf(dish_pivot.rotation.x, dish_target.y, 1.0 - exp(-2.0 * dt))
 		# the dish pulses orange with the broadcast until it is aligned
 		if dish_glow.emission.r > 0.5: dish_glow.emission_energy_multiplier = 4.0 + 3.0 * maxf(0.0, sin(t * 2.2))

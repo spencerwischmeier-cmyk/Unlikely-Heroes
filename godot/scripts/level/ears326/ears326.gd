@@ -94,7 +94,7 @@ func _physics_process(dt: float) -> void:
 				b.set_meta("e326", true)
 				(p as AudioStreamPlayer3D).unit_size = HUM_UNIT; (p as AudioStreamPlayer3D).max_distance = HUM_MAX
 				hums.append([p, (p as AudioStreamPlayer3D).volume_db, b])
-	var hdt := O621.step(self, dt) if O696.ON else dt      # o696: the hum's level eases once a drawn frame
+	var hdt := O696.step(self, dt) if O696.ON else dt      # o696: the hum's level eases once a drawn frame
 	var cam := get_viewport().get_camera_3d() if hdt > 0.0 and not hums.is_empty() else null
 	for i in range(hums.size() - 1 if hdt > 0.0 else -1, -1, -1):
 		var h: Array = hums[i]
@@ -110,7 +110,6 @@ func _physics_process(dt: float) -> void:
 		return
 	_follow(Snd.pool3, _pos, _stream, ride, true)
 
-const O621 := preload("res://scripts/level/o621/o621.gd")
 const O696 := preload("res://scripts/level/o696/o696.gd")
 ## o696: the pool's 32 players were all looked at every tick. A sound can only be new on a player that was handed to shape()
 ## since: `_live` keeps those, from their start until they have been still for 2 s (a far blast starts late, a sound under the

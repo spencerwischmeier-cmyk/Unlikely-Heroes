@@ -114,10 +114,14 @@ static func _plaza_water_mat():
 	if P == null: return null
 	return (P._mats as Dictionary).get("water")
 
+const G662 := preload("res://scripts/level/g662/g662.gd")
 ## is p inside the spot (grow: metres added to both half extents)
 static func inside(s: Dictionary, p: Vector3, grow := 0.0) -> bool:
 	var d := p - (s.c as Vector3)
-	var cs := cos(-float(s.yaw)); var sn := sin(-float(s.yaw))
+	# g662: the turn was the wrong way round, so a long puddle answered steps beside its ends and not on them. (`at` below has the
+	# same slip, but it only samples the floor when the puddles are placed: turning it would move them all)
+	var yw := float(s.yaw) if G662.ON else -float(s.yaw)
+	var cs := cos(yw); var sn := sin(yw)
 	var lx := d.x * cs - d.z * sn; var lz := d.x * sn + d.z * cs
 	var hx: float = s.hx + grow; var hz: float = s.hz + grow
 	if s.has("r_in") and Vector2(d.x, d.z).length() < float(s.r_in): return false
@@ -392,6 +396,10 @@ func _set_spot(s: Dictionary, pos, k: float, row_marks: Array) -> void:
 		sx[sh[1]] = sxf; smi.multimesh.set_instance_transform(sh[1], sxf); Ground316.sync_batcher(smi)
 
 # ------------------------------------------------------------------ Roof Gardens water drifts with the shared wind (PC)
+static func _windy(code: String) -> String:
+	code = code.replace("varying vec3 wpos;", "varying vec3 wpos;\nglobal uniform vec4 wind225;   // water351: ripples drift downwind")
+	return code.replace("TIME * vec2(0.13, 0.07)", "- TIME * wind225.xy * 0.15").replace("TIME * vec2(0.09, 0.17)", "TIME * wind225.xy * 0.22")
+
 func _wind_water() -> void:
 	var W225 := preload("res://scripts/level/wind225/wind225.gd")
 	if not W225.on(): return
@@ -404,10 +412,8 @@ func _wind_water() -> void:
 		if m == null or m.shader == null or done.has(m.shader): continue
 		done[m.shader] = true
 		var code := m.shader.code
-		if not code.contains("float ripple(vec2 p)") or code.contains("water351"): continue
-		code = code.replace("varying vec3 wpos;", "varying vec3 wpos;\nglobal uniform vec4 wind225;   // water351: ripples drift downwind")
-		code = code.replace("TIME * vec2(0.13, 0.07)", "- TIME * wind225.xy * 0.15").replace("TIME * vec2(0.09, 0.17)", "TIME * wind225.xy * 0.22")
-		m.shader.code = code
+		if not code.contains("float ripple(vec2 p)") or code.contains("water351") and not m.shader.has_meta("o618_wind"): continue
+		if not m.shader.has_meta("o618_wind"): m.shader.code = _windy(code)      # (o618: gardens_look made it with the wind in)
 		stats["wind"] = int(stats.get("wind", 0)) + 1
 
 # ------------------------------------------------------------------ is Vesk standing in water (kick216 asks)
@@ -609,7 +615,7 @@ func _ring(s: Dictionary, pos: Vector3, size: float, loud: bool) -> void:
 		return
 	if _r73 != null and (loud or _snd_cd <= 0.0):
 		if not loud: _snd_cd = 0.25
-		_r73._ripple(pos, size, not oil)
+		_r73._ripple(pos, preload("res://scripts/level/g654/g654.gd").fit(s, pos, size), not oil)
 		return
 	if I91.inst != null and is_instance_valid(I91.inst): I91.inst._ripple(pos, size)
 

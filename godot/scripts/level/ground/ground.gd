@@ -208,13 +208,16 @@ func _make_arrays() -> void:
 	# mem104 (phone heap): the shipped layers are VRAM-compressed (Basis -> ETC2/ASTC); decompressing all twenty to RGBA8 and
 	# re-mipping them peaked ~45 MB of the phone's heap (wasm memory never shrinks). When every layer comes back in one
 	# compressed format, one size and with its mips, the array is made from them as they are (same pixels on the GPU).
-	if _m104:
+	# o640 (PC, `--no-o640`): the same here. The files are BC7, and unpacking them made two arrays of 4 bytes a pixel, 107 MB on
+	# the card for 27 MB of picture. (Their .import files need mipmaps on.)
+	if _m104 or _o640:
 		var ca := _compressed_layers("_albedo")
 		var cn := _compressed_layers("_normal")
 		if not ca.is_empty() and not cn.is_empty():
 			alb_arr = Texture2DArray.new(); alb_arr.create_from_images(ca)
 			nrm_arr = Texture2DArray.new(); nrm_arr.create_from_images(cn)
-			macro = ImageTexture.create_from_image(_img(DIR + "macro.png", 512))
+			var mc := _stored(load(DIR + "macro.png")) if _o640 else null
+			macro = ImageTexture.create_from_image(mc if mc != null else _img(DIR + "macro.png", 512))
 			print("[mem104] ground layers kept compressed (%s)" % ca[0].get_format())
 			return
 		print("[mem104] ground layers mixed or uncompressed: old path")
@@ -233,6 +236,7 @@ func _make_arrays() -> void:
 
 var _m104: bool = load("res://scripts/device.gd").phone() and not OS.get_cmdline_user_args().has("--no-mem104")
 
+var _o640: bool = not load("res://scripts/device.gd").phone() and not OS.get_cmdline_user_args().has("--no-o640")
 static var _g509: bool = not OS.get_cmdline_user_args().has("--no-ground509")
 
 ## ground509: in a browser Texture2D.get_image() reads the picture back from the graphics chip as RGBA8, so the layers never
@@ -295,6 +299,7 @@ func _make_mats() -> void:
 			edge_grime = 0.75, grime_col = Color(0.34, 0.24, 0.17), nrm_depth = 1.5, tint = Color(0.78, 0.68, 0.58) })
 	mats[COBBLE] = _mat({ layer = 2.0, side_layer = 8.0, tile_m = 3.5, side_m = 3.2, organic = 0.7, puddles = 0.3, moss = 0.45,
 		edge_grime = 0.45, nrm_depth = 1.3, side_tint = Color(1.0, 0.96, 0.9) })
+	preload("res://scripts/level/g632/g632.gd").apply(mats[COBBLE])
 	mats[TERRA] = _mat({ layer = 3.0, side_layer = 8.0, tile_m = 5.4, side_m = 3.2, puddles = 0.0, moss = 0.15, edge_grime = 0.4,
 		grime_col = Color(0.5, 0.36, 0.28), side_tint = Color(1.0, 0.9, 0.78), nrm_depth = 1.1 })
 	mats[FLAG] = _mat({ layer = 4.0, side_layer = 8.0, tile_m = 6.0, side_m = 3.2, organic = 0.8, puddles = 0.12, moss = 0.65,
@@ -435,6 +440,7 @@ func _consider(g: GeometryInstance3D) -> void:
 				g.material_override = _curb_rust
 			_: return
 		g.set_instance_shader_parameter("seed", fposmod(c.x * 0.37 + c.z * 0.11, 7.0))
+		preload("res://scripts/level/g656/g656.gd").kerb(g as MeshInstance3D, island_at(Vector3(c.x, top, c.z))[0])      # g656: kerb stones, lapped steel (PC)
 		counts["curb"] = counts.get("curb", 0) + 1
 		return
 	g.material_override = mats[style]

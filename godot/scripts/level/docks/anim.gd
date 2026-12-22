@@ -26,6 +26,7 @@ const P498 := preload("res://scripts/level/phys498/phys498.gd")
 const P303 := preload("res://scripts/level/phys303/phys303.gd")
 var _spr_box := AABB()
 var _spr_n := -1
+const O702 := preload("res://scripts/level/o702/o702.gd")
 
 ## phys303: true when Vesk (lp, this node's space) is outside the box round every untaken sprocket's pick-up sphere
 func _p303_spr(lp: Vector3) -> bool:
@@ -39,7 +40,6 @@ func _p303_spr(lp: Vector3) -> bool:
 			else: _spr_box = _spr_box.expand(c)
 		_spr_box = AABB(Vector3(1e9, 1e9, 1e9), Vector3.ZERO) if first else _spr_box.grow(1.4)
 	return not _spr_box.has_point(lp)
-const O621 := preload("res://scripts/level/o621/o621.gd")
 var _sdt := 0.0   # perf193: spinner time saved up between drawn frames
 
 func _physics_process(dt: float) -> void:
@@ -63,9 +63,7 @@ func _physics_process(dt: float) -> void:
 			r.body.sync_to_physics = true
 		else:
 			r.body.position = r.a.lerp(r.b, r.u)
-	var vis := P193.first_step(get_instance_id())   # perf193: visual-only parts once per drawn frame
 	for c in cranes:
-		if O621.ON and not vis and c.node.global_position.distance_squared_to(pp) > O621.FAR2: continue     # o621
 		var s := sin(t * c.w + c.ph)
 		c.node.rotation.y = c.base + c.amp * s
 		if c.hang:
@@ -76,13 +74,7 @@ func _physics_process(dt: float) -> void:
 			c.last_dir = dirn
 			if c.node.global_position.distance_to(pp) < 45.0: Snd3.at(self, "docks_crane_whir", c.node.global_position + Vector3(0, 10, 0), -6.0)
 	for l in loopers:
-		var ldt := dt
-		if O621.ON:     # o621: far from Vesk once a drawn frame, by the time of both ticks
-			ldt += float(l.get("o621", 0.0))
-			var skip: bool = not vis and l.node.global_position.distance_squared_to(pp) > O621.FAR2
-			l.o621 = ldt if skip else 0.0
-			if skip: continue
-		l.d = fposmod(l.d + l.speed * ldt, l.len)
+		l.d = fposmod(l.d + l.speed * dt, l.len)
 		var q := P495.along(l, l.d) if P495.ON else _along(l.pts, l.d)     # perf495: with the leg lengths kept
 		var q2 := P495.along(l, fposmod(l.d + 0.6, l.len)) if P495.ON else _along(l.pts, fposmod(l.d + 0.6, l.len))
 		if P495.CHECK: P495.count("loop", q == _along(l.pts, l.d) and q2 == _along(l.pts, fposmod(l.d + 0.6, l.len)))
@@ -90,9 +82,10 @@ func _physics_process(dt: float) -> void:
 		n.position = q
 		var fw := q2 - q
 		if fw.length_squared() > 1e-4:
-			n.rotation.y = lerp_angle(n.rotation.y, atan2(fw.x, fw.z) + l.get("yaw_off", 0.0), 1.0 - exp(-6.0 * ldt))
+			n.rotation.y = lerp_angle(n.rotation.y, atan2(fw.x, fw.z) + l.get("yaw_off", 0.0), 1.0 - exp(-6.0 * dt))
+	var vis := P193.first_step(get_instance_id())   # perf193: visual-only parts once per drawn frame
 	for bk in blinkers:
-		if not vis: break
+		if not vis or O702.blink(self, blinkers, t): break     # o702: all of them, in one go
 		if P495.ON and t < float(bk.get("p495_t", 0.0)):     # perf495: not before its next flip
 			if P495.CHECK: P495.count("blink", is_equal_approx(bk.mat.emission_energy_multiplier, bk.peak if fposmod(t / bk.period + bk.ph, 1.0) < bk.on else bk.low))
 			continue
@@ -100,12 +93,12 @@ func _physics_process(dt: float) -> void:
 		var e: float = bk.peak if ph < bk.on else bk.low
 		if P495.ON: bk.p495_t = P495.blink_until(t, bk, ph)
 		if not P193.ON or bk.mat.emission_energy_multiplier != e: bk.mat.emission_energy_multiplier = e   # perf193: write only on a change
-	if not powerlines.is_empty() and Game.level:
+	if not powerlines.is_empty() and Game.level and (vis or not O702.ON):
 		var tbs: Array = Game.level.get("turbines")
 		for pl in powerlines:
 			if not pl.on and pl.turbine < tbs.size() and tbs[pl.turbine].spin > 1.0:
 				pl.on = true; pl.mat.emission = Color(0.3, 0.95, 1.0)
-			pl.mat.emission_energy_multiplier = (3.0 + 2.0 * sin(t * 4.0 + pl.turbine)) if pl.on else 0.6
+			O702.glow(pl, (3.0 + 2.0 * sin(t * 4.0 + pl.turbine)) if pl.on else 0.6)
 	for tg in triggers:
 		if not tg.done and (tg.box as AABB).has_point(lp) and not preload("res://scripts/level/voice498/voice498.gd").hush():   # voice498: a City Run is on: next time
 			tg.done = true; tg.fn.call()
@@ -130,8 +123,8 @@ func _physics_process(dt: float) -> void:
 	if P303.ON and vis and get_viewport().get_camera_3d():
 		var cam := get_viewport().get_camera_3d()
 		cl = to_local(cam.global_position)
-		if P498.ON: fr = P498.edges(self, cam)
-	for s in ([] if p303 and (not vis or P495.idle(self, sprockets, "node")) else P498.nuts(self, sprockets, lp, cl)):     # perf495: none in reach or on screen
+		if P498.ON and not (p303 and O702.ON): fr = P498.edges(self, cam)
+	for s in ([] if p303 and (not vis or P495.idle(self, sprockets, "node") or O702.spin(self, P498.nuts(self, sprockets, lp, cl), cl, t)) else P498.nuts(self, sprockets, lp, cl)):     # perf495: none in reach or on screen
 		if s.taken: continue
 		var n: Node3D = s.node
 		# (phys303: the spin is a function of time, so one past its draw distance needs no writes)
@@ -153,6 +146,7 @@ func _physics_process(dt: float) -> void:
 	for ln in lanes:
 		if not vis: ln.u = fposmod(ln.u + ln.speed * dt / ln.len, 1.0); continue
 		ln.u = fposmod(ln.u + ln.speed * dt / ln.len, 1.0)
+		if O702.ON and ln.has("o702"): continue     # o702: craft452 places it
 		var pos: Vector3 = ln.a.lerp(ln.b, ln.u)
 		pos.y += sin(t * 0.4 + ln.bob) * 1.5
 		ln.node.position = pos
