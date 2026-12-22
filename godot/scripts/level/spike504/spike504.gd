@@ -26,7 +26,7 @@ static func due(t0: int) -> bool:
 ## order, without what was freed meanwhile; what was added while it ran (pop222's shadow twins, streamed props: many on a
 ## busy box) comes last. Null when `owner` left the tree (stop, like a false from flake265's waits).
 ## `physics`: go on in physics frames (for passes that ask the physics space).
-static func search(owner: Node, L: Node, classes: Array, physics := false) -> Variant:
+static func search(owner: Node, L: Node, classes: Array, physics := false, slice := SLICE_US) -> Variant:
 	var out: Array = []
 	for c in classes: out.append([])
 	var was: Array = classes.map(func(c): return L.find_children("*", c, true, false)) if CHECK else []     # (what --no-spike504 would have got)
@@ -35,7 +35,7 @@ static func search(owner: Node, L: Node, classes: Array, physics := false) -> Va
 	var seen := func(n: Node) -> void:
 		for c in classes: if n.is_class(c): late.append(n); break
 	tree.node_added.connect(seen)
-	var done := await _walk(owner, L, classes, out, physics)
+	var done := await _walk(owner, L, classes, out, physics, slice)
 	tree.node_added.disconnect(seen)
 	if not done: return null
 	late = late.filter(func(n): return is_instance_valid(n) and n.is_inside_tree() and L.is_ancestor_of(n))
@@ -53,7 +53,7 @@ static func search(owner: Node, L: Node, classes: Array, physics := false) -> Va
 			print("[spike504] check %s %s: the old way had %d, %d of them missing here" % [_name(owner), classes[i], was[i].size(), gone])
 	return out
 
-static func _walk(owner: Node, L: Node, classes: Array, out: Array, physics: bool) -> bool:
+static func _walk(owner: Node, L: Node, classes: Array, out: Array, physics: bool, slice: int) -> bool:
 	var t0 := Time.get_ticks_usec()
 	var frames := 1; var worst := 0
 	for a in L.get_children():
@@ -63,7 +63,7 @@ static func _walk(owner: Node, L: Node, classes: Array, out: Array, physics: boo
 			if not is_instance_valid(b): continue
 			_match(b, classes, out)
 			for i in classes.size(): out[i].append_array(b.find_children("*", classes[i], true, false))
-			if due(t0):
+			if Time.get_ticks_usec() - t0 > slice:
 				worst = maxi(worst, Time.get_ticks_usec() - t0)
 				if not await F.frame(owner, physics): return false
 				if not is_instance_valid(L): return false
