@@ -266,7 +266,7 @@ func smoke(pos: Vector3, size := 1.0, dark := true) -> void:
 			var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/smoke_particle.gdshader")
 			sm.set_shader_parameter("ember", 1.2 if dark else 0.0)
 			sm.set_shader_parameter("true583", dark and preload("res://scripts/level/true583/true583.gd").ON)
-			_smoke_mats[hk] = sm; preload("res://scripts/level/g640/g640.gd").look(sm); preload("res://scripts/level/g641/g641.gd").smoke(sm)
+			_smoke_mats[hk] = sm; preload("res://scripts/level/g640/g640.gd").look(sm)
 		q.material = _smoke_mats[hk]
 		p.amount = 28
 		if dark: gr.colors = PackedColorArray([Color(0.16, 0.14, 0.13, 0), Color(0.2, 0.18, 0.17, 0.85), Color(0.42, 0.4, 0.38, 0)])
