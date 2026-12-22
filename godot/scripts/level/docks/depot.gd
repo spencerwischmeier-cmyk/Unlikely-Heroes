@@ -11,6 +11,7 @@ extends RefCounted
 
 const P505 := preload("res://scripts/level/pick505/pick505.gd")      # pickups up close (PC)
 const M := preload("res://scripts/mats.gd")
+const D545 := preload("res://scripts/level/dock545/dock545.gd")   # conveyors, doors, racks, pipes, towers and drones up close (PC)
 const Anim := preload("res://scripts/level/docks/anim.gd")
 const CH := 2.4        # container height (a double jump clears one)
 const Tone := preload("res://scripts/level/docks105/crate_tone.gd")   # docks105: warm containers muted so the bots read
@@ -109,19 +110,21 @@ static func belt(L: Node3D, A: Node3D, id: String, a: Vector3, b: Vector3, width
 	var top := MeshInstance3D.new(); top.mesh = pm; top.material_override = mat; top.position.y = 0.01; frame.add_child(top)
 	var body := BoxMesh.new(); body.size = Vector3(len, 0.36, width - 0.3)
 	var bmi := MeshInstance3D.new(); bmi.mesh = body; bmi.material_override = L.mat_dark; bmi.position.y = -0.19; frame.add_child(bmi)
+	var rails := []; var stripes := []; var caps := []
 	# side rails in hazard paint with chevrons and roller caps
 	for s in [-1, 1]:
 		var rb := BoxMesh.new(); rb.size = Vector3(len, 0.5 + side_h, 0.15)
 		var rm := MeshInstance3D.new(); rm.mesh = rb; rm.material_override = _m("belt_side", func(): return M.paint(Color(0.95, 0.72, 0.15)))
-		rm.position = Vector3(0, -0.25 + side_h * 0.5, s * (width / 2 - 0.075)); frame.add_child(rm)
+		rm.position = Vector3(0, -0.25 + side_h * 0.5, s * (width / 2 - 0.075)); frame.add_child(rm); rails.append(rm)
 		var stripe := BoxMesh.new(); stripe.size = Vector3(len, 0.06, 0.16)
 		var st := MeshInstance3D.new(); st.mesh = stripe; st.material_override = L.glow_cyan if speed >= 0 else L.glow_warm
-		st.position = Vector3(0, side_h - 0.02, s * (width / 2 - 0.075)); frame.add_child(st)
+		st.position = Vector3(0, side_h - 0.02, s * (width / 2 - 0.075)); frame.add_child(st); stripes.append(st)
 		var nrol := int(len / 1.2)
 		for i in nrol:
 			var c := CylinderMesh.new(); c.top_radius = 0.12; c.bottom_radius = 0.12; c.height = 0.05; c.radial_segments = 8
 			var cm := MeshInstance3D.new(); cm.mesh = c; cm.material_override = L.mat_brass
-			cm.rotation.x = PI / 2; cm.position = Vector3(-len / 2 + 0.6 + i * 1.2, -0.2, s * (width / 2 + 0.01)); frame.add_child(cm)
+			cm.rotation.x = PI / 2; cm.position = Vector3(-len / 2 + 0.6 + i * 1.2, -0.2, s * (width / 2 + 0.01)); frame.add_child(cm); caps.append(cm)
+	D545.belt(frame, len, width, side_h, top, bmi, rails, stripes, caps, L.mat_dark)
 	var rec := { body = sb, dir = dir, speed = speed, mat = mat, scroll = 0.0, id = id, a = a, b = b, frame = frame, len = len }
 	A.belts.append(rec)
 	return rec
@@ -164,12 +167,14 @@ static func shutter(L: Node3D, A: Node3D, id: String, center_bottom: Vector3, wi
 	var mat := _m("shutter", func():
 		var m := M.surface("paint", Color(0.78, 0.74, 0.66), 0.6, 0.45, 1.6)
 		return m)
-	L.box(Vector3(0, height / 2, 0), size, mat, true, n)
+	var slab: MeshInstance3D = L.box(Vector3(0, height / 2, 0), size, mat, true, n)
+	var ribs := []
 	# horizontal slat ribs and a hazard kick plate
 	for i in int(height / 0.5):
 		var rib := Vector3(width, 0.06, 0.32) if along_x else Vector3(0.32, 0.06, width)
-		L.box(Vector3(0, 0.25 + i * 0.5, 0), rib, L.mat_dark, false, n)
-	L.box(Vector3(0, 0.3, 0), Vector3(width, 0.6, 0.3) if along_x else Vector3(0.3, 0.6, width), M.hazard(), false, n)
+		ribs.append(L.box(Vector3(0, 0.25 + i * 0.5, 0), rib, L.mat_dark, false, n))
+	var kick: MeshInstance3D = L.box(Vector3(0, 0.3, 0), Vector3(width, 0.6, 0.3) if along_x else Vector3(0.3, 0.6, width), M.hazard(), false, n)
+	D545.shutter(n, slab, ribs, kick, width, height, along_x, L.mat_dark)
 	var rec := { node = n, open_y = center_bottom.y + height - 0.4, closed_y = center_bottom.y, trigger = trigger, id = id, open = false }
 	A.doors.append(rec)
 	return rec
@@ -190,10 +195,12 @@ static func looper(L: Node3D, A: Node3D, model: String, height: float, pts: Arra
 ## A slewing jib crane on a steel plinth: swings its boom back and forth with a container hanging off the hook.
 static func jib_crane(L: Node3D, A: Node3D, pos: Vector3, plinth: float, height: float, base_yaw: float, amp: float, period: float, ci: int) -> void:
 	# plinth: a stout lattice tower with a ladder stripe and a light on each corner
-	L.box(pos + Vector3(0, plinth / 2, 0), Vector3(3.2, plinth, 3.2), L.mat_dark)
+	var tb: MeshInstance3D = L.box(pos + Vector3(0, plinth / 2, 0), Vector3(3.2, plinth, 3.2), L.mat_dark)
 	L.box(pos + Vector3(0, plinth - 0.15, 0), Vector3(3.6, 0.3, 3.6), M.hazard(), false)
+	var posts := []
 	for c in [Vector3(-1.5, 0, -1.5), Vector3(1.5, 0, -1.5), Vector3(-1.5, 0, 1.5), Vector3(1.5, 0, 1.5)]:
-		L.cyl(pos + c + Vector3(0, plinth / 2, 0), 0.14, 0.18, plinth, L.mat_brass, 8)
+		posts.append(L.cyl(pos + c + Vector3(0, plinth / 2, 0), 0.14, 0.18, plinth, L.mat_brass, 8))
+	D545.tower(tb, posts, plinth, L.mat_brass)
 	var piv := Node3D.new(); piv.position = pos + Vector3(0, plinth, 0); piv.rotation.y = base_yaw; L.add_child(piv)
 	var s := height / 1.47
 	var cr := DocksDressing.place(piv, "jib_crane", Vector3(-0.33 * s, 0, 0), 0.0, height, false)
@@ -205,7 +212,7 @@ static func jib_crane(L: Node3D, A: Node3D, pos: Vector3, plinth: float, height:
 	var cable := CylinderMesh.new(); cable.top_radius = 0.04; cable.bottom_radius = 0.04; cable.height = 1.6; cable.radial_segments = 6
 	for sx in [-1.6, 1.6]:
 		var cmi := MeshInstance3D.new(); cmi.mesh = cable; cmi.material_override = L.mat_dark
-		cmi.position = Vector3(sx * 0.6, -0.8, 0); cmi.rotation.z = sx * 0.35; hang.add_child(cmi)
+		cmi.position = Vector3(sx * 0.6, -0.8, 0); cmi.rotation.z = sx * 0.35; hang.add_child(cmi); D545.sling(cmi)
 	var bm := BoxMesh.new(); bm.size = Vector3(CL, CH, CW)
 	var cmesh := MeshInstance3D.new(); cmesh.mesh = bm; cmesh.material_override = cont_mat(ci); cmesh.position.y = -1.6 - CH / 2
 	cmesh.rotation.y = PI / 2
@@ -335,13 +342,14 @@ static func _fuel_line(L: Node3D, pts: Array, lift := 0.0) -> void:
 		var mi: MeshInstance3D = L.mesh_at(c, pm, mid)
 		mi.look_at_from_position(mid, b, Vector3.UP if absf((b - a).normalized().y) < 0.9 else Vector3.FORWARD)
 		mi.rotate_object_local(Vector3.RIGHT, PI / 2)
+		D545.pipe(mi, len)
 		var k := 0.0
 		while k < len:
 			var p := a.lerp(b, k / len)
 			var ring := CylinderMesh.new(); ring.top_radius = 0.22; ring.bottom_radius = 0.22; ring.height = 0.12; ring.radial_segments = 10
 			var rm: MeshInstance3D = L.mesh_at(ring, L.mat_brass, p)
 			rm.transform.basis = mi.transform.basis
-			L.box(p - Vector3(0, 0.3 - lift, 0), Vector3(0.3, 0.4, 0.3), L.mat_dark, false)
+			D545.flange(rm, L.box(p - Vector3(0, 0.3 - lift, 0), Vector3(0.3, 0.4, 0.3), L.mat_dark, false))
 			k += 2.5
 
 static func _moored_blimp(L: Node3D, A: Node3D) -> void:
@@ -517,11 +525,13 @@ static func _warehouse(L: Node3D, A: Node3D) -> void:
 
 static func _rack(L: Node3D, p: Vector3) -> void:
 	var steel := _m("rack", func(): return M.paint(Color(0.2, 0.42, 0.62)))
-	for sx in [-2.7, 2.7]:
+	var shelf := _m("rack_shelf", func(): return M.paint(Color(0.95, 0.55, 0.15)))
+	var fine: bool = D545.rack(L, p, steel, shelf)
+	for sx in [] if fine else [-2.7, 2.7]:
 		for sz in [-0.8, 0.8]:
 			L.box(p + Vector3(sx, 2.0, sz), Vector3(0.15, 4.0, 0.15), steel, false)
 	for y in [0.15, 1.5, 2.9]:
-		L.box(p + Vector3(0, y, 0), Vector3(5.6, 0.12, 1.8), _m("rack_shelf", func(): return M.paint(Color(0.95, 0.55, 0.15))), false)
+		if not fine: L.box(p + Vector3(0, y, 0), Vector3(5.6, 0.12, 1.8), shelf, false)
 		if randf() < 0.85: DocksDressing.place(L, "crates", p + Vector3(randf_range(-1.6, 1.6), y + 0.06, 0), randf() * TAU, 1.1, false)
 	var sb := StaticBody3D.new(); var cs := CollisionShape3D.new(); var sh := BoxShape3D.new()
 	sh.size = Vector3(5.6, 4.0, 1.8); cs.shape = sh; sb.add_child(cs); sb.position = p + Vector3(0, 2.0, 0); L.add_child(sb)
@@ -624,17 +634,19 @@ static func _piers_abc(L: Node3D, A: Node3D) -> void:
 static func _drone(L: Node3D, A: Node3D, pts: Array, speed: float) -> void:
 	var n := Node3D.new(); L.add_child(n)
 	var body := _m("drone_body", func(): return M.paint(Color(0.95, 0.72, 0.15))) as Material
-	L.box(Vector3(0, 0, 0), Vector3(1.1, 0.4, 1.1), body, false, n)
-	L.box(Vector3(0, 0.25, 0), Vector3(0.6, 0.2, 0.6), L.mat_dark, false, n)
+	var hull: MeshInstance3D = L.box(Vector3(0, 0, 0), Vector3(1.1, 0.4, 1.1), body, false, n)
+	var lid: MeshInstance3D = L.box(Vector3(0, 0.25, 0), Vector3(0.6, 0.2, 0.6), L.mat_dark, false, n)
+	var arms := []; var bars := []
 	for c in [Vector3(-0.9, 0.1, -0.9), Vector3(0.9, 0.1, -0.9), Vector3(-0.9, 0.1, 0.9), Vector3(0.9, 0.1, 0.9)]:
 		var arm: MeshInstance3D = L.box(c * 0.55, Vector3(0.9, 0.08, 0.1), L.mat_dark, false, n)
-		arm.rotation.y = atan2(-c.z, c.x)
+		arm.rotation.y = atan2(-c.z, c.x); arms.append(arm)
 		var rotor := Node3D.new(); rotor.position = c + Vector3(0, 0.12, 0); n.add_child(rotor)
 		var disc := CylinderMesh.new(); disc.top_radius = 0.55; disc.bottom_radius = 0.55; disc.height = 0.02; disc.radial_segments = 16
 		var dm := M.std(Color(0.2, 0.22, 0.25, 0.35), 0.2, 0.5); dm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		L.mesh_at(disc, _m("rotor_disc", func(): return dm), Vector3.ZERO, rotor)
-		L.box(Vector3.ZERO, Vector3(1.0, 0.03, 0.1), L.mat_dark, false, rotor)
+		bars.append(L.box(Vector3.ZERO, Vector3(1.0, 0.03, 0.1), L.mat_dark, false, rotor))
 		A.spinners.append({ node = rotor, axis = Vector3.UP, speed = 30.0 })
+	D545.drone(n, hull, lid, arms, bars, L.mat_dark)
 	L.cyl(Vector3(0, -0.8, 0), 0.02, 0.02, 1.2, L.mat_dark, 4).reparent(n, false)
 	DocksDressing.place(n, "crates", Vector3(0, -2.4, 0), randf() * TAU, 1.0, false)
 	beacon(L, A, Vector3(0, -0.25, 0.58), Color(1, 0.3, 0.2), 0.8, randf(), 0.3, 0.07, false, n)
