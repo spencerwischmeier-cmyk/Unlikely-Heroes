@@ -26,6 +26,7 @@ extends Node
 const C256 := preload("res://scripts/level/crowd256/crowd256.gd")
 const CL496 := preload("res://scripts/level/citlook496/citlook496.gd")   # citlook496: strides per person, standing
 const D364 := preload("res://scripts/level/danger364/danger364.gd")
+const O620 := preload("res://scripts/level/o620/o620.gd")   # o620: people at rest
 const C498 := preload("res://scripts/level/crowd498/crowd498.gd")   # crowd498: cheaper while off screen
 static func a(f: String) -> bool: return OS.get_cmdline_user_args().has(f)
 static var ON := not a("--no-farlife360")
@@ -36,9 +37,11 @@ static var on_push := ON and not a("--no-farlife360-push")
 const WALKS := ["walk", "board", "queue"]
 const FAR_EVERY := 4            # frames between hand advances past ACTIVE_D
 const STILL_SHARE := 0.125      # of a pair's separation, the stander's part when a walker is in it (each normally takes half)
+const C256_OWN := 20.0         # o620: m from Vesk; crowd256 takes over at 24 (crowd.gd NEAR_D)
 const SIDE_K := 1.5             # the walker's sideways step round a stander, per metre of overlap push
 
 var crowd: Node
+var clock := 0.0                # o620: the sum of the frame times, so resting people need no adding up
 var stats := {stride = 0, far = 0, far_on = 0}
 
 ## x's separation push from y in crowd.gd (kx: crowd.gd's own half, away from y). A stander (react / cower) takes an eighth of
@@ -79,7 +82,12 @@ func _process(dt: float) -> void:
 	if crowd.get("ready_") != true or crowd.get("paused") == true: return
 	var fr := Engine.get_process_frames()
 	var n_far := 0
-	for p in crowd.people:
+	clock += dt
+	if O620.ON: n_far = _resting(fr, dt)
+	for p in O620.awake(crowd):
+		if O620.ON and p.active:
+			if p.near and p.d620 < C256_OWN and p.has("c256") and p.has("f360"): p.own620 = 1; continue      # o620: crowd256 has the feet, nothing here is used
+			if p.own620 == 2 and not p.state in WALKS: continue      # ... and people standing need no ground speed until they walk
 		var ap: AnimationPlayer = p.ap
 		if ap == null or p.state == "gone": continue
 		var n: Node3D = p.node
@@ -88,8 +96,12 @@ func _process(dt: float) -> void:
 			continue
 		var r: Dictionary = p.get("f360", {})
 		if r.is_empty():
-			r = {last = n.position, v = 0.0, fresh = true, adt = 0.0, far = false, ph = int(n.get_instance_id() % FAR_EVERY)}
-			p.f360 = r
+			r = {last = n.position, v = 0.0, fresh = true, adt = 0.0, far = false, t = clock, ph = int(n.get_instance_id() % FAR_EVERY)}
+			p.f360 = r; p.ph620 = int(r.ph)
+		if O620.ON and p.own620 != 0:      # o620: back from the two below
+			if p.own620 == 1: r.v = p.c256.v; r.last = n.position; r.far = false; r.adt = 0.0
+			elif (n.position - r.last).length_squared() > 0.0625: r.last = n.position
+			p.own620 = 0
 		var pdt: float = preload("res://scripts/level/crowd506/crowd506.gd").after(p, dt)     # crowd506
 		if pdt < 0.0: continue
 		# ground speed of the shown body (life107 eases it; crowd.gd moves it)
@@ -101,12 +113,15 @@ func _process(dt: float) -> void:
 		# FAR: shown past ACTIVE_D, the player is off: keep it moving at a quarter rate
 		if on_far and not p.active:
 			if not r.far:
-				r.far = true; r.adt = 0.0
+				r.far = true; r.adt = 0.0; r.t = clock - pdt; p.old620 = 0.0
 				ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 				ap.active = true
-			r.adt += pdt
+			if O620.ON: r.adt += clock - r.t; r.t = clock
+			else: r.adt += pdt
+			if O620.CHECK: p.old620 = p.get("old620", 0.0) + pdt
 			if (fr + int(r.ph)) % FAR_EVERY == 0 and ((fr + int(r.ph)) % (FAR_EVERY * 4) == 0 or not C498.off(n.position)):      # crowd498: hardly ever off screen
-				ap.advance(r.adt); r.adt = 0.0; n_far += 1
+				ap.advance(r.adt); r.adt = 0.0; n_far += 1; p.old620 = 0.0
+		elif O620.ON and not r.far and r.v < 0.01 and p.active and not p.state in WALKS: p.own620 = 2; continue
 		elif r.far:
 			r.far = false; r.adt = 0.0                 # crowd.gd has it again (it set active and the callback mode itself)
 		# STRIDE past crowd256's range: the species' own stride, the same rule crowd256 uses near
@@ -119,6 +134,21 @@ func _process(dt: float) -> void:
 				if absf(ap.speed_scale - want) > 0.004: ap.speed_scale = want
 				stats.stride += 1
 	stats.far = n_far
+
+## o620: people crowd.gd left alone this frame (well past ACTIVE_D, standing still): only the quarter-rate step of their clip
+func _resting(fr: int, dt: float) -> int:
+	var done := 0
+	for p in crowd._rest:
+		if O620.CHECK and p.has("f360") and p.f360.far and p.node.visible: p.old620 = p.get("old620", 0.0) + dt
+		if not p.has("ph620") or (fr + p.ph620) % FAR_EVERY != 0: continue
+		var r: Dictionary = p.f360
+		if not on_far or not r.far or p.active or p.ap == null or not p.node.visible: continue
+		if (fr + p.ph620) % (FAR_EVERY * 4) == 0 or not C498.off(p.node.position):
+			r.adt += clock - r.t; r.t = clock
+			p.ap.advance(r.adt); done += 1
+			if O620.CHECK: O620.count("resting clip time", absf(r.adt - p.old620) < 0.0001)
+			r.adt = 0.0; p.old620 = 0.0
+	return done
 
 ## no longer shown: hand the player back to crowd.gd's own settings
 func _release(p: Dictionary, ap: AnimationPlayer) -> void:
