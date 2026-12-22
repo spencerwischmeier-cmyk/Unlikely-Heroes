@@ -58,7 +58,7 @@ static func _takes(pos: Vector3, v: Vector3, h2: Vector3, floor_y: float) -> boo
 static func attach(p, chain: String, variant: String, swing_n: int, hooks: Array, start: Vector3, rect: Rect2, y: float, vin: float) -> void:
 	if S495 == null: S495 = load("res://scripts/level/swing495/swing495.gd")
 	var h: Node3D = p.swing_hook
-	var N: Vector3 = h.global_position
+	var N: Vector3 = load("res://scripts/level/s661/s661.gd").pivot(p, h.global_position)
 	# the route's last hook: of the hooks within 30 m of the route start, the one nearest the landing (as swing463)
 	var last: Node3D = null; var first: Node3D = null; var bd := 1e9
 	var near := []
