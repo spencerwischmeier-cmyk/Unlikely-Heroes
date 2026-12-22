@@ -3,10 +3,10 @@ extends RefCounted
 ## Small repeated things (flower heads, leaf blobs, petals, ribs) are batched into MultiMeshes: call add_*()
 ## while building, then flush() once at the end. Everything here is visual unless a function says it collides.
 
+const P532 := preload("res://scripts/level/plot532/plot532.gd")   # lamps, hives, beds, pots and gear up close (PC)
 const M := preload("res://scripts/mats.gd")
 const P32 := preload("res://scripts/polish32.gd")
 const I91 := preload("res://scripts/level/inter91/inter91.gd")   # inter91: wading and tree-shake registries
-const P532 := preload("res://scripts/level/plot532/plot532.gd")   # lamps, hives, beds, pots and gear up close (PC)
 const DIR := "res://models/gardens/"
 
 var L: Node3D
