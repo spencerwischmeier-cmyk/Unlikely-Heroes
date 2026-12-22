@@ -27,6 +27,7 @@ const LifeData := preload("res://scripts/level/life/life_data.gd")
 
 const ISLANDS := ["junkyard", "junk_heap", "junk_hull", "junk_halt", "junk_works", "junk_lookout"]
 ## hero landmark targets (final coordinates, just off the main route): [x, z, height]
+const NOOK606 := Rect2(-11.2, 119.2, 1.6, 2.8)     # x, z
 const MASTS := [[-9.5, 131.0, 7.2], [10.5, 121.5, 8.4], [-10.5, 103.0, 7.8], [9.5, 141.5, 6.4]]
 
 static var _mats := {}
@@ -610,6 +611,13 @@ static func _car_wreck(T: Transform3D, wp: Vector3, n: Vector3) -> bool:
 
 static func _tyre_tower(T: Transform3D, wp: Vector3, n: Vector3) -> bool:
 	if not _clear(wp, n, 1.2, 0.7, 1.9): return false
+	# rope606: one stood in the corner of the pile under Dodger, right where a missed hop onto it lands, and shut Vesk in
+	# between the stack and the sheer face (as it would against any side of the pile): it stands at the yard wall behind the pile
+	if NOOK606.has_point(Vector2(wp.x, wp.z)) and not OS.get_cmdline_user_args().has("--no-rope606"):
+		for z in [118.4, 117.6, 116.8, 116.0]:
+			var to := Vector3(-17.98, wp.y, z)
+			if not _clear(to, Vector3.RIGHT, 1.2, 0.7, 1.9): continue
+			wp = to; n = Vector3.RIGHT; T = Transform3D(Basis.looking_at(-n, Vector3.UP), wp); break
 	var cnt := _rng.randi_range(4, 7)
 	for i in cnt:
 		_scrap("tire", T, Vector3(_rng.randf_range(-0.07, 0.07) * (1 + i * 0.3), 0.14 + i * 0.27, 0.75 + _rng.randf_range(-0.05, 0.05) * (1 + i * 0.3)), Vector3(0, _rng.randf() * TAU, 0), Vector3.ONE * 1.1, Color.WHITE)

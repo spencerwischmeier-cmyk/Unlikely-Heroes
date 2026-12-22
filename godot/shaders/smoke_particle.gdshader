@@ -6,6 +6,7 @@ render_mode blend_mix, cull_disabled, depth_draw_never, diffuse_lambert_wrap, sp
 uniform float ember = 0.0;
 uniform vec3 ember_col : source_color = vec3(1.0, 0.42, 0.12);
 uniform float soft_k = 0.0;   // haze577: soft edge as a share of the puff's width (0 = 1.2 m for every puff)
+uniform bool compat_depth = false;    // unseen529: `--unseen529` turns it on (chaos.gd)
 uniform sampler2D depth_texture : hint_depth_texture, filter_linear_mipmap;
 
 varying vec4 pc;
@@ -43,7 +44,7 @@ void fragment() {
 	NORMAL = nrm;
 	float d = textureLod(depth_texture, SCREEN_UV, 0.0).r;
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
-	if (soft_k > 0.0) d = d * 2.0 - 1.0;   // haze577: this renderer's depth runs -1..1
+	if (soft_k > 0.0 || compat_depth) d = d * 2.0 - 1.0;   // haze577, unseen529: this renderer's depth runs -1..1
 #endif
 	vec4 vp = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, d, 1.0); vp.xyz /= vp.w;
 	float soft = clamp((VERTEX.z - vp.z) / soft_m, 0.0, 1.0);
