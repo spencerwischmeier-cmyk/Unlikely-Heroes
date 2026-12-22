@@ -3,6 +3,7 @@ extends Node
 ## piece that moves while its pattern is still placed by world position. Exit 0 = none (pieces in view may still wait).
 const S := preload("res://scripts/systems/swim579.gd")
 const SCANS := 5
+const SEEN := 0.05            # m between two scans: a slide smaller than this is not seen
 var t := 0.0; var n := 0
 var at := {}; var seen := {}; var name_of := {}
 
@@ -13,7 +14,7 @@ func _process(dt: float) -> void:
 	n += 1
 	for m: MeshInstance3D in get_tree().root.find_children("*", "MeshInstance3D", true, false):
 		var id := m.get_instance_id()
-		if at.has(id) and S.moved(at[id], m.global_transform) and (S.needs(m) or _other(m) != ""):
+		if at.has(id) and S.moved(at[id], m.global_transform, SEEN) and (S.needs(m) or _other(m) != ""):
 			seen[id] = seen.get(id, 0) + 1
 			name_of[id] = "%s%s size %s" % [_other(m), str(m.get_path()).replace("/root/", ""), m.get_aabb().size.snappedf(0.1)]
 		at[id] = m.global_transform
