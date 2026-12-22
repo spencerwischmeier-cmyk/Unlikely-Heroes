@@ -8,6 +8,7 @@ extends Node
 ##   --no-clean106        leave it out
 ##   --clean106-scan      also print every pair found (and what was nudged), then quit (headless audit tool)
 const H241 := preload("res://scripts/level/hitch241/hitch241.gd")   # hitch241: pairing spread over frames
+const P496 := preload("res://scripts/level/perf496/perf496.gd")
 const TOL := 0.002
 const MIN_OV := 0.01
 const NUDGE := 0.006
@@ -28,12 +29,20 @@ static func install(L: Node) -> void:
 	L.add_child(n)
 
 func _process(_dt: float) -> void:
+	if not P496.LOG: _work(); return
+	var what := "clean106 pairs" if _pairing or _sort_task != -1 else "clean106 walk"
+	var t0 := Time.get_ticks_usec(); _work(); P496.spent(what, t0)
+
+func _work() -> void:
 	if _sort_task != -1:      # spike438: the sort on a worker thread; pairing starts once it is done
 		if not WorkerThreadPool.is_task_completed(_sort_task): return
 		WorkerThreadPool.wait_for_task_completion(_sort_task); _sort_task = -1
 		if S438.CHECK: S438.check("clean106 order", _items == _chk_items, "%d pieces" % _items.size()); _chk_items = []
 		_pairing = true
-	if _pairing: _step(); return
+	if _pairing:
+		if P496.THREAD: _step496()
+		else: _step()
+		return
 	_f += 1
 	if _f < WAIT: return
 	if _stack.is_empty() and _f == WAIT: _stack.append(get_tree().root)
@@ -61,7 +70,10 @@ func _process(_dt: float) -> void:
 		if S438.CHECK:
 			_chk_items = _items.duplicate(); _chk_items.sort_custom(func(a, b): return a.x < b.x)
 		var items := _items
-		_sort_task = WorkerThreadPool.add_task(func(): items.sort_custom(func(a, b): return a.x < b.x), false, "clean106 sort")
+		var near := _near
+		_sort_task = WorkerThreadPool.add_task(func():
+			items.sort_custom(func(a, b): return a.x < b.x)
+			if P496.THREAD: near.append(_near496(items)), false, "clean106 sort")
 		set_process(true)
 		return
 	if W419.ON:   # warn419: the pairing as steps of this node's _process, not a chain of static coroutines
@@ -150,6 +162,89 @@ var _chk_items: Array = []
 func _exit_tree() -> void:
 	if _sort_task != -1: WorkerThreadPool.wait_for_task_completion(_sort_task); _sort_task = -1   # (pure script: never waits on the main thread)
 
+## perf496: most of the pass was finding out that two pieces are nowhere near each other. After the sort the worker lists
+## the pairs that touch or could touch once nudged (SLACK: at most 4 rounds x 6 mm for each of the two), in the old order,
+## and only those are looked at here, by the same test at the same moment. A pair left out can't pass it, and the old
+## loop's `break` never came before one that does (its 5 cm margin covers the nudges).
+const SLACK := 0.05
+var _near: Array = []        # [PackedInt32Array of i, j, i, j ...] once the worker is done
+var _pc := 0
+static func _near496(items: Array) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	var n := items.size()
+	var xs := PackedFloat64Array(); xs.resize(n)
+	for i in n: xs[i] = items[i].x
+	for i in n:
+		var fas: Array = items[i].f
+		var lo: Vector3 = fas[0].lo; var hi: Vector3 = fas[0].hi      # (every face of a piece carries the piece's box)
+		var end: float = hi.x + 0.05 + SLACK
+		for j in range(i + 1, n):
+			if xs[j] > end: break
+			var fbs: Array = items[j].f
+			var bl: Vector3 = fbs[0].lo; var bh: Vector3 = fbs[0].hi
+			if bl.y > hi.y + SLACK or bh.y < lo.y - SLACK or bl.z > hi.z + SLACK or bh.z < lo.z - SLACK: continue
+			var hit := false
+			for fa in fas:
+				for fb in fbs:
+					if fa.axis == fb.axis and absf(fa.pos - fb.pos) <= TOL + SLACK and (fa.dir == 0 or fb.dir == 0 or fa.dir == fb.dir): hit = true; break
+				if hit: break
+			if hit: out.append(i); out.append(j)
+	return out
+
+func _step496() -> void:
+	var until := Time.get_ticks_usec() + S438.SLICE_US
+	var near: PackedInt32Array = _near[0]
+	while true:
+		while _pc < near.size():
+			if _pc % 16 == 0 and (H241.busy() or Time.get_ticks_usec() >= until): return
+			var i := near[_pc]
+			if P496.CHECK and (_pc == 0 or near[_pc - 2] != i): _check496(near, i)
+			if is_instance_valid(_items[i].mi): _ppairs += _pair_ij(_items, i, near[_pc + 1], _prd, scan_only)
+			_pc += 2
+		if _next_round(): break
+		_pc = 0
+	_done()
+
+## `--perf496-check`: none of the pairs left out for piece i passes the old test now
+func _check496(near: PackedInt32Array, i: int) -> void:
+	var k := {}
+	for c in range(_pc, near.size(), 2):
+		if near[c] != i: break
+		k[near[c + 1]] = true
+	var end := -1
+	for j in range(i + 1, _items.size()):
+		if end < 0 and _items[j].x > _items[i].f[0].hi.x + 0.05: end = j
+		if _items[j].x > _items[i].f[0].hi.x + 1.0: break
+		if k.has(j) and end < 0: continue
+		var hit := false
+		for fa in _items[i].f:
+			for fb in _items[j].f:
+				if fa.axis != fb.axis or absf(fa.pos - fb.pos) > TOL or (fa.dir != 0 and fb.dir != 0 and fa.dir != fb.dir): continue
+				var o1: int = (fa.axis + 1) % 3; var o2: int = (fa.axis + 2) % 3
+				if minf(fa.hi[o1], fb.hi[o1]) - maxf(fa.lo[o1], fb.lo[o1]) >= MIN_OV and minf(fa.hi[o2], fb.hi[o2]) - maxf(fa.lo[o2], fb.lo[o2]) >= MIN_OV: hit = true
+		P496.check("clean106 left out", not hit)
+
+## the end of a round: true when the pass is over
+func _next_round() -> bool:
+	_last_pairs = _ppairs
+	_pnudged.merge(_prd)
+	if scan_only: print("[clean106] round %d: pairs=%d" % [_pr, _ppairs])
+	if _ppairs == 0 or _pr == 3: return true
+	_pr += 1; _pi = 0; _prd = {}; _ppairs = 0
+	return false
+
+func _done() -> void:
+	_pairing = false; set_process(false)
+	print("[clean106] meshes=%d candidates=%d nudged=%d left=%d" % [_total, _items.size(), _pnudged.size(), _ppairs])
+	if P496.LOG:     # where every nudged piece ended up, to compare two runs
+		var rows: Array = []
+		for k in _pnudged:
+			var m := instance_from_id(int(String(k).get_slice("_", 0))) as Node3D
+			if m: rows.append("%s %s" % [String(k).get_slice("_", 1), m.global_position.snappedf(0.0001)])
+		rows.sort(); print("[perf496] clean106 nudged %d hash %d" % [rows.size(), hash(rows)])
+	if scan_only: get_tree().quit()
+	else: queue_free()
+
 func _step() -> void:
 	var until := Time.get_ticks_usec() + S438.SLICE_US
 	while true:
@@ -167,15 +262,8 @@ func _step() -> void:
 				_pj = -1
 			elif is_instance_valid(A.mi): _ppairs += _pairs_of(_items, _pi, _prd, scan_only)
 			_pi += 1
-		_last_pairs = _ppairs
-		_pnudged.merge(_prd)
-		if scan_only: print("[clean106] round %d: pairs=%d" % [_pr, _ppairs])
-		if _ppairs == 0 or _pr == 3: break
-		_pr += 1; _pi = 0; _prd = {}; _ppairs = 0
-	_pairing = false; set_process(false)
-	print("[clean106] meshes=%d candidates=%d nudged=%d left=%d" % [_total, _items.size(), _pnudged.size(), _ppairs])
-	if scan_only: get_tree().quit()
-	else: queue_free()
+		if _next_round(): break
+	_done()
 
 static func _round(items: Array, nudged: Dictionary, verbose: bool) -> void:
 	var pairs := 0
