@@ -7,6 +7,7 @@ extends RefCounted
 const M := preload("res://scripts/mats.gd")
 const Anim := preload("res://scripts/level/docks/anim.gd")
 const B535 := preload("res://scripts/level/beam535/beam535.gd")      # beams fade out at their far end (PC)
+const F586 := preload("res://scripts/level/far586/far586.gd")
 const D541 := preload("res://scripts/level/dome541/dome541.gd")
 const N552 := preload("res://scripts/level/nav552/nav552.gd")
 const Skyline := preload("res://scripts/level/docks/skyline_look.gd")
@@ -184,7 +185,9 @@ static func _districts(root: Node3D, A: Node3D) -> void:
 	for d in ds:
 		var c: Vector3 = d[0]; var r: float = d[1]
 		var top := CylinderMesh.new(); top.top_radius = r; top.bottom_radius = r * 0.92; top.height = 3.0; top.radial_segments = 20
-		var mi := MeshInstance3D.new(); mi.mesh = top; mi.material_override = deck; mi.position = c - Vector3(0, 1.5, 0); root.add_child(mi)
+		if F586.on(): F586.deck(root, c, r)
+		else:
+			var mi := MeshInstance3D.new(); mi.mesh = top; mi.material_override = deck; mi.position = c - Vector3(0, 1.5, 0); root.add_child(mi)
 		var under := CylinderMesh.new(); under.top_radius = r * 0.92; under.bottom_radius = r * 0.12; under.height = r * 1.6; under.radial_segments = 9
 		var um := MeshInstance3D.new(); um.mesh = under; um.material_override = rock; um.position = c - Vector3(0, 3.0 + r * 0.8, 0); root.add_child(um)
 		var gl := SphereMesh.new(); gl.radius = r * 0.15; gl.height = r * 0.3
@@ -312,7 +315,9 @@ static func _lighthouse(root: Node3D, A: Node3D, base: Vector3) -> void:
 	var white := M.std(Color(0.92, 0.9, 0.86), 0.3, 0.5)
 	var red := M.std(Color(0.8, 0.28, 0.2), 0.3, 0.5)
 	var h := 0.0
-	for k in 6:
+	if F586.on():
+		F586.lighthouse(root, base); h = 96.0
+	for k in (0 if F586.on() else 6):
 		var c := CylinderMesh.new(); c.top_radius = 7.0 - k * 0.6; c.bottom_radius = 7.6 - k * 0.6; c.height = 16.0; c.radial_segments = 16
 		var mi := MeshInstance3D.new(); mi.mesh = c; mi.material_override = white if k % 2 == 0 else red
 		mi.position = base + Vector3(0, h + 8.0, 0); root.add_child(mi)
@@ -321,7 +326,9 @@ static func _lighthouse(root: Node3D, A: Node3D, base: Vector3) -> void:
 	var lm := MeshInstance3D.new(); lm.mesh = lamp; lm.material_override = M.glow(Color(1, 0.9, 0.6), 10.0)
 	lm.position = base + Vector3(0, h + 3.0, 0); root.add_child(lm)
 	var cap := CylinderMesh.new(); cap.top_radius = 0.5; cap.bottom_radius = 5.0; cap.height = 5.0
-	var cm := MeshInstance3D.new(); cm.mesh = cap; cm.material_override = red; cm.position = base + Vector3(0, h + 8.5, 0); root.add_child(cm)
+	var cm := MeshInstance3D.new(); cm.mesh = cap; cm.material_override = red; cm.position = base + Vector3(0, h + 8.5, 0)
+	if F586.on(): cm.free()
+	else: root.add_child(cm)
 	var spin := Node3D.new(); spin.position = base + Vector3(0, h + 3.0, 0); root.add_child(spin)
 	var beam := CylinderMesh.new(); beam.top_radius = 1.5; beam.bottom_radius = 22.0; beam.height = 220.0; beam.radial_segments = 16; beam.rings = 1
 	beam.cap_top = false; beam.cap_bottom = false
