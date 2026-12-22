@@ -25,6 +25,7 @@ extends "res://scripts/enemy.gd"
 ## instead of grinding against it for the rest of the fight (`--no-roller-detour` off).
 
 const SPEED := 4.4
+const F495 := preload("res://scripts/level/foes495/foes495.gd")
 const F228 := preload("res://scripts/level/foes228/foes228.gd")
 const FUSE := 0.8
 const BLAST_R := 2.3
@@ -218,7 +219,8 @@ func _tactics() -> void:
 	var cap := 1 if combat and int(combat.get("hull")) <= 2 else MAX_RUSH
 	# (the waiting ring is RUSH_R + 0.8 out: a slot opening must be able to pick up a roller prowling on it)
 	if committed: committed = me.length() < RUSH_R + 2.4
-	elif (me.length() < RUSH_R + 1.6 or (me.length() < 10.0 and preload("res://scripts/level/ai212/ai212.gd").stalled(self))) and rushing < cap and backoff <= 0.0 and Time.get_ticks_msec() - _last_commit > 650:
+	elif (me.length() < RUSH_R + 1.6 or (me.length() < 10.0 and preload("res://scripts/level/ai212/ai212.gd").stalled(self))) and rushing < cap and backoff <= 0.0 and Time.get_ticks_msec() - _last_commit > 650 and not F495.yields(self, my_a):     # foes495: one from another side first
+		F495.rush(self, my_a)     # foes495: its own way in
 		committed = true; _last_commit = Time.get_ticks_msec()     # (a beat between rushes: never two fuses at once)
 		A35.roller_turn(center())     # audio35: a little motor rev as it takes its turn
 
@@ -285,7 +287,7 @@ func _physics_process(dt: float) -> void:
 				var dirn := to.normalized()
 				var side := Vector3(-dirn.z, 0, dirn.x) * flank * clampf((dist - 3.0) / 6.0, 0.0, 0.8)
 				var want := (dirn + side + sep).normalized() * SPEED * pace * (1.15 if dist < 5.0 else 1.0)
-				if packed and dist < 12.0: want = _pack_steer(dirn, dist, dt)
+				if packed and dist < 12.0: want = F495.roller(self, _pack_steer(dirn, dist, dt), dirn, dist, dt)     # foes495: varied rushes and waiting
 				want = preload("res://scripts/level/ai212/ai212.gd").route(self, want, player.global_position)     # ai212: a way round a long obstacle
 				if not no_detour: want = _detour(want, dirn, dist, dt)
 				want = preload("res://scripts/level/close431/close431.gd").pinned(self, want, dirn, dist, dt)     # close431: eases off a counter it's pinned on in front of Vesk
