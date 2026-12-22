@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cw4efdaon3mk4"
-path.bptc="res://.godot/imported/mark512_soot.png-a2a9b078f319f67461827e9bd6c21f8f.bptc.ctex"
+uid="uid://cuyw4gd4c7xgw"
+path.bptc="res://.godot/imported/mark512_soot0.png-d74f8945347757f8c2fa817262c6cc27.bptc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -11,8 +11,8 @@ metadata={
 
 [deps]
 
-source_file="res://textures/fx/mark512_soot.png"
-dest_files=["res://.godot/imported/mark512_soot.png-a2a9b078f319f67461827e9bd6c21f8f.bptc.ctex"]
+source_file="res://textures/fx/mark512_soot0.png"
+dest_files=["res://.godot/imported/mark512_soot0.png-d74f8945347757f8c2fa817262c6cc27.bptc.ctex"]
 
 [params]
 

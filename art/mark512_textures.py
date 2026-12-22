@@ -1,5 +1,5 @@
 """mark512: what a blast leaves on the floor.
-Run: python3 art/mark512_textures.py  ->  godot/textures/fx/mark512_soot.png (2 x 2 sheet of burn marks, white, shape in
+Run: python3 art/mark512_textures.py  ->  godot/textures/fx/mark512_soot0.png to soot3.png (burn marks, white, shape in
 alpha) and mark512_ring.png (shock ring: crisp front, streaky dust behind it; white, shape in alpha)"""
 import os
 import numpy as np
@@ -62,6 +62,6 @@ def save(al, name):
     print(name, "mean alpha", round(float(al.mean()) / 255, 3))
 
 
-c = [soot() for _ in range(4)]
-save(np.vstack([np.hstack(c[:2]), np.hstack(c[2:])]), "mark512_soot.png")
+for i in range(4):
+    save(soot(), "mark512_soot%d.png" % i)
 save(ring(), "mark512_ring.png")
