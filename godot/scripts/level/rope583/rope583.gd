@@ -45,7 +45,7 @@ static func post(mi: MeshInstance3D) -> void:
 ## A bridge's hand rope from a to b, looped round the post at each end. False: draw it the old way.
 static func rope(host: Node3D, a: Vector3, b: Vector3, sag: float, thick: float, m: Material) -> bool:
 	if not ON or thick < 0.025: return false
-	var mid := (a + b) * 0.5; var len := a.distance_to(b); var n := clampi(int(len / 0.045), 24, 160)
+	var mid := (a + b) * 0.5; var len := a.distance_to(b); var n := clampi(int(len / 0.07), 20, 110)
 	var st := J535._tool(); var line: Array[Vector3] = []
 	for i in n + 1:
 		var u := float(i) / n; line.append(a.lerp(b, u) - mid + Vector3(0, -sag * 4.0 * u * (1.0 - u), 0))
@@ -89,7 +89,7 @@ static func tarp(n: Node3D, size: Vector3, cloth: Material, cord: Material) -> b
 		var line: Array[Vector3] = []
 		for i in range(R, 0, -1): line.append(at.call(i, s) + Vector3(0, 0.02, 0))
 		for i in R + 1: line.append(at.call(i, s + S * 0.5) + Vector3(0, 0.02, 0))
-		_laid(ties, _even(line, 0.05), 0.02)
+		_laid(ties, _even(line, 0.09), 0.02)
 	var ti := MeshInstance3D.new(); ti.mesh = ties.commit(); ti.material_override = cord; n.add_child(ti)
 	return true
 
