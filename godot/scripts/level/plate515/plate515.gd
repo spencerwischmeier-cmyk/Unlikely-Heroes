@@ -45,11 +45,8 @@ static func _frame(st: SurfaceTool) -> void:
 	J535._box(st, Vector3(1.36, 0.035, 0.09), Vector3(0, 0.312, 0.085), 0.008); J535._box(st, Vector3(1.36, 0.03, 0.06), Vector3(0, 0.19, 0.075), 0.008)
 	J535._box(st, Vector3(1.3, 0.1, 0.02), Vector3(0, 0.25, 0.055), 0.004)
 	for x: float in [-0.93, -0.31, 0.31, 0.93]:
-		for y: float in [-0.35, -0.05]: _bolt(st, Vector3(x, y, 0.088), 0.045, 0.035)
-	for x: float in [-0.99, -0.76, 0.76, 0.99]: _bolt(st, Vector3(x, 0.25, 0.079), 0.032, 0.03)
-
-static func _bolt(st: SurfaceTool, at: Vector3, r: float, hi: float, toward := Vector3.BACK) -> void:
-	var one := J535._tool(); D505._add_bolt(one, at, r, hi, toward); one.index(); J535._put(st, one.commit())
+		for y: float in [-0.35, -0.05]: J535._bolt(st, Vector3(x, y, 0.088), 0.045, 0.035)
+	for x: float in [-0.99, -0.76, 0.76, 0.99]: J535._bolt(st, Vector3(x, 0.25, 0.079), 0.032, 0.03)
 
 static func _slit(st: SurfaceTool) -> void: J535._box(st, Vector3(1.2, 0.08, 0.04), Vector3.ZERO, 0.016)
 
@@ -78,7 +75,7 @@ static func _works(st: SurfaceTool) -> void:
 	for s: float in [-1.0, 1.0]:
 		J535._rod(st, Vector3(0.35 * s, -0.04, 0.08), Vector3(0.33 * s, -0.24, 0.12), 0.014); J535._rod(st, Vector3(0.35 * s, -0.04, -0.12), Vector3(0.33 * s, -0.24, -0.14), 0.014)
 		J535._rod(st, Vector3(0.33 * s, -0.24, -0.22), Vector3(0.33 * s, -0.24, 0.18), 0.018); J535._rod(st, Vector3(0.33 * s, -0.24, 0.18), Vector3(0.33 * s, -0.2, 0.24), 0.018)
-		for i in 3: _bolt(st, Vector3(0.39 * s, -0.01, -0.09 + i * 0.07), 0.014, 0.012, Vector3.RIGHT * s)
+		for i in 3: J535._bolt(st, Vector3(0.39 * s, -0.01, -0.09 + i * 0.07), 0.014, 0.012, Vector3.RIGHT * s)
 	for i in 4: J535._box(st, Vector3(0.12, 0.012, 0.03), Vector3(0, -0.05 + i * 0.026, -0.335), 0.003)      # vents at the back
 
 static func _slab(sz: Vector3) -> Mesh:

@@ -6,7 +6,6 @@ extends RefCounted
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-gag552") and preload("res://scripts/device.gd").tier() == "pc"
 const J535 := preload("res://scripts/level/jib535/jib535.gd")
 const K511 := preload("res://scripts/level/kit511/kit511.gd")
-const D505 := preload("res://scripts/level/debris505/debris505.gd")
 const T550 := preload("res://scripts/level/truss550/truss550.gd")
 
 ## `n`'s own meshes, in the order they were built, take the shapes named in `keys` ("" leaves one alone).
@@ -35,7 +34,7 @@ static func _shape(st: SurfaceTool, key: String) -> void:
 		"ph_post", "ck_stand", "bx_stand":
 			var h: float = { ph_post = 1.2, ck_stand = 1.1, bx_stand = 1.0 }[key]
 			J535._put(st, K511.tube(0.045, 0.055, h)); J535._put(st, K511.tube(0.075, 0.13, 0.05), Vector3(0, -h * 0.5 + 0.04, 0)); J535._box(st, Vector3(0.34, 0.025, 0.3), Vector3(0, -h * 0.5 + 0.012, 0), 0.008)
-			for x: float in [-0.13, 0.13]: for z: float in [-0.11, 0.11]: D505._add_bolt(st, Vector3(x, -h * 0.5 + 0.025, z), 0.016, 0.012, Vector3.UP)
+			for x: float in [-0.13, 0.13]: for z: float in [-0.11, 0.11]: J535._bolt(st, Vector3(x, -h * 0.5 + 0.025, z), 0.016, 0.012, Vector3.UP)
 			J535._box(st, Vector3(0.2, 0.04, 0.16), Vector3(0, h * 0.5 - 0.09, 0), 0.01)
 		"ph_case":
 			J535._box(st, Vector3(0.42, 0.55, 0.22), Vector3(0, 0, -0.02), 0.045); J535._box(st, Vector3(0.36, 0.49, 0.03), Vector3(0, 0, 0.1), 0.014)
@@ -105,7 +104,7 @@ static func _shape(st: SurfaceTool, key: String) -> void:
 		"bd_head":      # the frame in one piece round the slate, 0.5 under this board
 			J535._box(st, Vector3(1.5, 0.08, 0.1), Vector3.ZERO, 0.018)
 			for s: float in [-1.0, 1.0]: J535._box(st, Vector3(0.07, 1.0, 0.09), Vector3(s * 0.715, -0.5, 0), 0.016)
-			for s: float in [-1.0, 1.0]: for y: float in [0.0, -0.95]: D505._add_bolt(st, Vector3(s * 0.715, y, 0.05), 0.016, 0.01)
+			for s: float in [-1.0, 1.0]: for y: float in [0.0, -0.95]: J535._bolt(st, Vector3(s * 0.715, y, 0.05), 0.016, 0.01)
 		"bd_ledge": J535._box(st, Vector3(1.5, 0.03, 0.15), Vector3(0, -0.01, 0), 0.01); J535._box(st, Vector3(1.5, 0.05, 0.02), Vector3(0, 0.01, 0.07), 0.007); J535._box(st, Vector3(1.5, 0.07, 0.03), Vector3(0, 0.01, -0.06), 0.01)
 		"bd_chalk": st.append_from(K511.tube(0.012, 0.014, 0.11), 0, Transform3D(Basis(Vector3.BACK, 1.45), Vector3(0, -0.005, 0)))
 		"ra_crate": _crate(st, Vector3(0.7, 0.6, 0.45))
@@ -138,7 +137,7 @@ static func _shape(st: SurfaceTool, key: String) -> void:
 
 ## Four screw heads at (+-x, +-y, z).
 static func _screws(st: SurfaceTool, x: float, y: float, z: float, r: float) -> void:
-	for s: float in [-1.0, 1.0]: for t: float in [-1.0, 1.0]: D505._add_bolt(st, Vector3(s * x, t * y, z), r, r * 0.6)
+	for s: float in [-1.0, 1.0]: for t: float in [-1.0, 1.0]: J535._bolt(st, Vector3(s * x, t * y, z), r, r * 0.6)
 
 ## A boarded crate, `s` big: planks between corner posts, a lid of planks.
 static func _crate(st: SurfaceTool, s: Vector3) -> void:

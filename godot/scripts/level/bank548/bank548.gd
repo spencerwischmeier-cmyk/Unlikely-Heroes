@@ -7,7 +7,6 @@ extends RefCounted
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-bank548") and preload("res://scripts/device.gd").tier() == "pc"
 const J535 := preload("res://scripts/level/jib535/jib535.gd")
 const K511 := preload("res://scripts/level/kit511/kit511.gd")
-const D505 := preload("res://scripts/level/debris505/debris505.gd")
 
 ## The gallery's screen bank as mast_build.gd made it: cabinet, top, then a frame and a glass per screen, and ball buttons.
 static func console(bank: Node3D, teal: Material, steel: Material) -> void:
@@ -56,7 +55,7 @@ static func pulley(wheel: MeshInstance3D, steel: Material) -> void:
 		for e: float in [-1.0, 1.0]: J535._rod(fr, Vector3(e * 0.42, s * 0.33, 0.42), Vector3(e * 0.08, s * 0.33, 0.02), 0.04)
 		J535._box(fr, Vector3(0.26, 0.12, 0.24), Vector3(0, s * 0.33, 0), 0.03)
 		J535._box(fr, Vector3(1.0, 0.13, 0.05), Vector3(0, s * 0.33, 0.39), 0.012)
-		for x: float in [-0.4, -0.2, 0.2, 0.4]: D505._add_bolt(fr, Vector3(x, s * 0.395, 0.5), 0.022, 0.014, Vector3(0, s, 0))
+		for x: float in [-0.4, -0.2, 0.2, 0.4]: J535._bolt(fr, Vector3(x, s * 0.395, 0.5), 0.022, 0.014, Vector3(0, s, 0))
 	J535._mesh(wheel, fr.commit(), steel)
 
 static func _swap(mi: MeshInstance3D, m: Mesh) -> void:
@@ -124,9 +123,9 @@ static func _frame(at: Vector3) -> Mesh:
 	for s: float in [-1.0, 1.0]:
 		J535._box(st, Vector3(0.08, 2.36, 0.12), mid + Vector3(s * 0.71, 0, 0), 0.015)
 		J535._box(st, Vector3(0.2, 0.025, 0.24), mid + Vector3(s * 0.71, -1.185, 0), 0.008)
-		for z: float in [-0.09, 0.09]: D505._add_bolt(st, mid + Vector3(s * 0.71, -1.172, z), 0.018, 0.014, Vector3.UP)
+		for z: float in [-0.09, 0.09]: J535._bolt(st, mid + Vector3(s * 0.71, -1.172, z), 0.018, 0.014, Vector3.UP)
 	for y: float in [-1.1, -0.36, 0.38, 1.12]:
 		for s: float in [-1.0, 1.0]:
 			J535._box(st, Vector3(1.38, 0.07, 0.022), mid + Vector3(0, y, s * 0.046), 0.008)
-			for x: float in [-0.56, -0.28, 0.0, 0.28, 0.56]: D505._add_bolt(st, mid + Vector3(x, y, s * 0.057), 0.016, 0.01, Vector3(0, 0, s))
+			for x: float in [-0.56, -0.28, 0.0, 0.28, 0.56]: J535._bolt(st, mid + Vector3(x, y, s * 0.057), 0.016, 0.01, Vector3(0, 0, s))
 	return st.commit()

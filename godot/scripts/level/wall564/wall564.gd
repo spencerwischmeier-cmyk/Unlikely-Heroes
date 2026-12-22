@@ -58,14 +58,14 @@ static func _vent(st: SurfaceTool) -> void:
 	J535._box(st, Vector3(0.8, 0.6, 0.02), Vector3(0, 0, -0.14), 0.006)                    # wall flange
 	J535._box(st, Vector3(0.76, 0.56, 0.03), Vector3(0, 0, 0.12), 0.01)                    # front rim
 	J535._box(st, Vector3(0.79, 0.02, 0.33), Vector3(0, 0.285, 0.015), 0.008)              # rain lip
-	for x: float in [-0.375, 0.375]: for y: float in [-0.27, 0.0, 0.25]: D505._add_bolt(st, Vector3(x, y, -0.13), 0.014, 0.01)
+	for x: float in [-0.375, 0.375]: for y: float in [-0.27, 0.0, 0.25]: J535._bolt(st, Vector3(x, y, -0.13), 0.014, 0.01)
 	for s in [-1.0, 1.0]: for i in 5: J535._box(st, Vector3(0.02, 0.02, 0.16), Vector3(0.363 * s, (i - 2) * 0.075, -0.005), 0.004)
 
 static func _junction(st: SurfaceTool) -> void:
 	J535._box(st, Vector3(0.18, 0.18, 0.09), Vector3(0, 0, -0.015), 0.012)
 	J535._box(st, Vector3(0.2, 0.2, 0.034), Vector3(0, 0, 0.046), 0.006)
 	for x: float in [-0.078, 0.078]:
-		for y: float in [-0.078, 0.078]: D505._add_bolt(st, Vector3(x, y, 0.063), 0.011, 0.009)
+		for y: float in [-0.078, 0.078]: J535._bolt(st, Vector3(x, y, 0.063), 0.011, 0.009)
 		J535._rod(st, Vector3(signf(x) * 0.08, 0, -0.015), Vector3(signf(x) * 0.125, 0, -0.015), 0.034)
 
 static func _flood(st: SurfaceTool) -> void:

@@ -7,7 +7,6 @@ extends RefCounted
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-truss550") and preload("res://scripts/device.gd").tier() == "pc"
 const J535 := preload("res://scripts/level/jib535/jib535.gd")
 const K511 := preload("res://scripts/level/kit511/kit511.gd")
-const D505 := preload("res://scripts/level/debris505/debris505.gd")
 const L531 := preload("res://scripts/level/lamp531/lamp531.gd")
 static var _kept := {}
 
@@ -84,7 +83,7 @@ static func _keep(key: String, make: Callable) -> Mesh:
 static func _foot(st: SurfaceTool, w: float, t: float) -> void:
 	J535._box(st, Vector3(w, t * 0.45, w), Vector3(0, -t * 0.275, 0), 0.02); J535._box(st, Vector3(w * 0.7, t * 0.5, w * 0.7), Vector3(0, t * 0.1, 0), 0.05)
 	J535._put(st, K511.tube(w * 0.2, w * 0.26, t * 0.7), Vector3(0, t * 0.45, 0))
-	for x: float in [-0.41, 0.41]: for z: float in [-0.41, 0.41]: D505._add_bolt(st, Vector3(x * w, -t * 0.05, z * w), 0.03, 0.03, Vector3.UP)
+	for x: float in [-0.41, 0.41]: for z: float in [-0.41, 0.41]: J535._bolt(st, Vector3(x * w, -t * 0.05, z * w), 0.03, 0.03, Vector3.UP)
 
 static func _speaker_pole(st: SurfaceTool, h: float) -> void:
 	J535._put(st, K511.tube(0.1, 0.13, h)); J535._put(st, K511.tube(0.15, 0.15, 0.08), Vector3(0, h * 0.1, 0)); J535._put(st, K511.tube(0.13, 0.16, 0.12), Vector3(0, h * 0.5 - 0.9, 0))
@@ -145,7 +144,7 @@ static func _glass(st: SurfaceTool) -> void:
 static func _leg(st: SurfaceTool, top: float) -> void:
 	J535._box(st, Vector3(0.12, top, 0.05), Vector3(0, 0, 0.04), 0.012); J535._box(st, Vector3(0.05, top, 0.14), Vector3(0, 0, -0.02), 0.012); J535._box(st, Vector3(0.34, 0.04, 0.46), Vector3(0, -top * 0.5 + 0.02, 0), 0.01)
 	J535._rod(st, Vector3(0, -top * 0.5 + 0.04, -0.2), Vector3(0, -top * 0.5 + 0.7, -0.04), 0.028)
-	for x: float in [-0.12, 0.12]: for z: float in [-0.17, 0.17]: D505._add_bolt(st, Vector3(x, -top * 0.5 + 0.04, z), 0.022, 0.02, Vector3.UP)
+	for x: float in [-0.12, 0.12]: for z: float in [-0.17, 0.17]: J535._bolt(st, Vector3(x, -top * 0.5 + 0.04, z), 0.022, 0.02, Vector3.UP)
 
 ## The board behind the picture: its face stays 0.01 behind the paper, the rim stands 0.03 in front.
 static func _board(st: SurfaceTool, size: Vector2) -> void:
@@ -153,7 +152,7 @@ static func _board(st: SurfaceTool, size: Vector2) -> void:
 	for s: float in [-1.0, 1.0]:
 		J535._box(st, Vector3(0.1, size.y + 0.24, 0.15), Vector3(s * (size.x * 0.5 + 0.07), 0, 0.02), 0.02); J535._box(st, Vector3(size.x + 0.24, 0.1, 0.15), Vector3(0, s * (size.y * 0.5 + 0.07), 0.02), 0.02)
 		J535._box(st, Vector3(size.x, 0.1, 0.05), Vector3(0, s * size.y * 0.28, -0.05), 0.012)
-		for t: float in [-1.0, 1.0]: D505._add_bolt(st, Vector3(s * (size.x * 0.5 + 0.07), t * (size.y * 0.5 + 0.07), 0.095), 0.026, 0.016)
+		for t: float in [-1.0, 1.0]: J535._bolt(st, Vector3(s * (size.x * 0.5 + 0.07), t * (size.y * 0.5 + 0.07), 0.095), 0.026, 0.016)
 
 ## The lamp over it, round its bar's middle (0.3 over the board's legs, 0.4 out).
 static func _bar(st: SurfaceTool, w: float) -> void:

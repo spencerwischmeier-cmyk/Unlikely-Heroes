@@ -20,7 +20,7 @@ static func _body(st: SurfaceTool, h: float) -> void:
 	J535._box(st, Vector3(0.94, h - 0.08, 0.64), Vector3(0, 0.02, 0), 0.03); J535._box(st, Vector3(0.98, 0.06, 0.68), Vector3(0, h * 0.5 - 0.03, 0), 0.015)
 	for x: float in [-0.46, 0.46]: for z: float in [-0.31, 0.31]:      # corner guards on feet
 		J535._box(st, Vector3(0.09, h * 0.98, 0.09), Vector3(x, 0, z), 0.02)
-		for y: float in [-0.36, 0.3]: D505._add_bolt(st, Vector3(x, y * h, z + signf(z) * 0.045), 0.016, 0.012, Vector3(0, 0, signf(z)))
+		for y: float in [-0.36, 0.3]: J535._bolt(st, Vector3(x, y * h, z + signf(z) * 0.045), 0.016, 0.012, Vector3(0, 0, signf(z)))
 	for s: float in [-1.0, 1.0]:
 		J535._box(st, Vector3(0.78, 0.035, 0.03), Vector3(0, -0.12 * h, s * 0.325), 0.01); J535._box(st, Vector3(0.78, 0.035, 0.03), Vector3(0, -0.34 * h, s * 0.325), 0.01)
 		J535._box(st, Vector3(0.03, 0.03, 0.3), Vector3(s * 0.53, 0.14 * h, 0), 0.012); for z: float in [-0.14, 0.14]: J535._box(st, Vector3(0.07, 0.05, 0.04), Vector3(s * 0.495, 0.14 * h, z), 0.012)      # handles
@@ -84,7 +84,7 @@ static func _leg(st: SurfaceTool) -> void:
 	var line := [Vector3(0, -0.58, 0), Vector3(0.03, -0.2, 0.01), Vector3(-0.05, 0.02, -0.02), Vector3(0.02, 0.3, 0.0), Vector3(0, 0.6, 0)]
 	for i in line.size() - 1: for x: float in [-0.07, 0.07]: J535._rod(st, line[i] + Vector3(x, 0, 0), line[i + 1] + Vector3(x, 0, 0), 0.03)
 	for i in line.size(): J535._rod(st, line[i] + Vector3(-0.07, 0, 0), line[i] + Vector3(0.07, 0, 0), 0.026)
-	J535._box(st, Vector3(0.28, 0.04, 0.24), Vector3(0, -0.58, 0), 0.012); for x: float in [-0.1, 0.1]: for z: float in [-0.08, 0.08]: D505._add_bolt(st, Vector3(x, -0.56, z), 0.02, 0.018, Vector3.UP)
+	J535._box(st, Vector3(0.28, 0.04, 0.24), Vector3(0, -0.58, 0), 0.012); for x: float in [-0.1, 0.1]: for z: float in [-0.08, 0.08]: J535._bolt(st, Vector3(x, -0.56, z), 0.02, 0.018, Vector3.UP)
 
 ## A low parapet, `size` big, long along X or Z: panels between posts under a coping.
 static func parapet(mi: MeshInstance3D, size: Vector3) -> void:
@@ -96,5 +96,5 @@ static func _parapet(out: SurfaceTool, size: Vector3) -> void:
 	var n := roundi(len / 1.2)
 	for i in n + 1:
 		var x := lerpf(-len * 0.5 + 0.08, len * 0.5 - 0.08, float(i) / n); J535._box(st, Vector3(0.16, h - 0.04, 0.2), Vector3(x, -0.02, 0), 0.025)
-		for s: float in [-1.0, 1.0]: for y: float in [-0.25, 0.25]: D505._add_bolt(st, Vector3(x, y * h, s * 0.1), 0.025, 0.02, Vector3(0, 0, s))
+		for s: float in [-1.0, 1.0]: for y: float in [-0.25, 0.25]: J535._bolt(st, Vector3(x, y * h, s * 0.1), 0.025, 0.02, Vector3(0, 0, s))
 	out.append_from(st.commit(), 0, Transform3D(Basis(Vector3.UP, PI / 2 if size.z > size.x else 0.0), Vector3.ZERO))

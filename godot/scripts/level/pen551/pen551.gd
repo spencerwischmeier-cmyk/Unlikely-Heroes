@@ -8,7 +8,6 @@ extends RefCounted
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-pen551") and preload("res://scripts/device.gd").tier() == "pc"
 const J535 := preload("res://scripts/level/jib535/jib535.gd")
 const K511 := preload("res://scripts/level/kit511/kit511.gd")
-const D505 := preload("res://scripts/level/debris505/debris505.gd")
 const T550 := preload("res://scripts/level/truss550/truss550.gd")
 
 ## `n`: floor, roof, stripe, four posts, then bars; `door`: nine bars, a cross rail, the lock.
@@ -58,7 +57,7 @@ static func rope(line: MeshInstance3D) -> void:
 	line.mesh = K511.tube(0.06, 0.06, 2.65); line.position.y += 0.475
 
 static func _bolts(st: SurfaceTool, at: Array, r: float, toward: Vector3) -> void:
-	for p: Vector3 in at: D505._add_bolt(st, p, r, r * 0.6, toward)
+	for p: Vector3 in at: J535._bolt(st, p, r, r * 0.6, toward)
 
 static func _cage_floor(st: SurfaceTool, w: float, d: float) -> void:
 	J535._box(st, Vector3(w, 0.14, d), Vector3(0, -0.03, 0), 0.02)

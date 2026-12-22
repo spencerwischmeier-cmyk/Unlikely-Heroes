@@ -90,7 +90,7 @@ static func _gear(st: SurfaceTool) -> void:
 	_ring(st, line, -0.4, 0.28, 0.05); _ring(st, _round(11.0, 11.2), 0.2, 0.45, 0.04); _ring(st, _round(11.74, 11.98), 0.2, 0.45, 0.04)
 	for i in TEETH:
 		var turn := Transform3D(Basis(Vector3.BACK, TAU * i / TEETH), Vector3.ZERO); var one := J535._tool()
-		D505._add_bolt(one, Vector3(11.47, 0, 0.28), 0.1, 0.09, Vector3.BACK); D505._add_bolt(one, Vector3(12.35, 0, 0.28), 0.07, 0.06, Vector3.BACK)
+		D505._add_bolt(one, Vector3(11.47, 0, 0.28), 0.1, 0.09, Vector3.BACK); D505._add_bolt(one, Vector3(12.35, 0, 0.28), 0.07, 0.06, Vector3.BACK); one.index()
 		st.append_from(one.commit(), 0, turn)
 		var rib := J535._tool(); J535._box(rib, Vector3(0.6, 0.12, 0.2), Vector3(11.47, 0, 0.3), 0.03); st.append_from(rib.commit(), 0, Transform3D(Basis(Vector3.BACK, TAU * (i + 0.5) / TEETH), Vector3.ZERO))
 
@@ -111,12 +111,12 @@ static func _pylon(st: SurfaceTool) -> void:
 			for s: float in [-1.0, 1.0]:
 				var bar := J535._tool(); J535._box(bar, Vector3(0.15, 1.75, 0.08), Vector3.ZERO, 0.02)
 				st.append_from(bar.commit(), 0, Transform3D(Basis(Vector3.BACK, s * 0.72), Vector3(0, y + s * 0.62, z)))
-		for x: float in [-0.74, 0.74]: for i in 5: D505._add_bolt(st, Vector3(x, y - 1.0 + i * 0.5, 0.9), 0.05, 0.04, Vector3.BACK)
+		for x: float in [-0.74, 0.74]: for i in 5: J535._bolt(st, Vector3(x, y - 1.0 + i * 0.5, 0.9), 0.05, 0.04, Vector3.BACK)
 
 static func _bands(st: SurfaceTool) -> void:
 	for k in 7:
 		var y := 0.3 + k * 3.2; J535._box(st, Vector3(1.92, 0.7, 1.92), Vector3(0, y, 0), 0.05)
-		for i in 4: for v: float in [-0.24, 0.24]: D505._add_bolt(st, Vector3(-0.72 + i * 0.48, y + v, 0.96), 0.05, 0.04, Vector3.BACK)
+		for i in 4: for v: float in [-0.24, 0.24]: J535._bolt(st, Vector3(-0.72 + i * 0.48, y + v, 0.96), 0.05, 0.04, Vector3.BACK)
 
 static func _cap(st: SurfaceTool) -> void:
 	J535._box(st, Vector3(2.3, 0.22, 2.3), Vector3(0, 21.39, 0), 0.05); J535._box(st, Vector3(2.0, 0.3, 2.0), Vector3(0, 21.15, 0), 0.05); J535._box(st, Vector3(2.3, 0.14, 2.3), Vector3(0, 20.97, 0), 0.04)
@@ -128,7 +128,7 @@ static func _arch(st: SurfaceTool) -> void:
 	for i in 17:
 		var x := -14.4 + i * 1.8; J535._box(st, Vector3(0.12, 1.2, 1.46), Vector3(x, 0, 0), 0.03)
 		if i % 4 == 0: J535._box(st, Vector3(1.3, 0.9, 1.02), Vector3(x + 0.9, 0, 0), 0.03)      # a splice plate
-		if i % 4 == 0: for k in 8: D505._add_bolt(st, Vector3(x + 0.42 + 0.32 * (k % 4), 0.28 if k < 4 else -0.28, 0.51), 0.05, 0.04, Vector3.BACK)
+		if i % 4 == 0: for k in 8: J535._bolt(st, Vector3(x + 0.42 + 0.32 * (k % 4), 0.28 if k < 4 else -0.28, 0.51), 0.05, 0.04, Vector3.BACK)
 
 ## A chain inside a unit box that is then stretched by `size`: links 0.3 long, every other one turned.
 static func _chain(size: Vector3) -> Mesh:
@@ -166,7 +166,7 @@ static func _hub(st: SurfaceTool) -> void:
 		var one := J535._tool(); for y: float in [-0.265, 0.265]: J535._box(one, Vector3(0.6, 0.05, 0.09), Vector3(0.52, y, 0), 0.015)
 		st.append_from(one.commit(), 0, Transform3D(Basis(Vector3.UP, i * TAU / 6), Vector3.ZERO))
 		var d := Vector3(cos((i + 0.5) * TAU / 6), 0, sin((i + 0.5) * TAU / 6)) * 0.21
-		for s: float in [-1.0, 1.0]: D505._add_bolt(st, d + Vector3(0, s * 0.3, 0), 0.03, 0.025, Vector3(0, s, 0))
+		for s: float in [-1.0, 1.0]: J535._bolt(st, d + Vector3(0, s * 0.3, 0), 0.03, 0.025, Vector3(0, s, 0))
 
 static func _sheave(st: SurfaceTool) -> void:
 	J535._put(st, K511._lathe([Vector2(0, 0.1), Vector2(0.1, 0.1), Vector2(0.11, 0.045), Vector2(0.3, 0.04), Vector2(0.33, 0.07), Vector2(0.4, 0.07), Vector2(0.42, 0.055), Vector2(0.36, 0.0),
@@ -197,7 +197,7 @@ static func _junction(st: SurfaceTool) -> void:
 	J535._box(st, Vector3(0.44, 1.06, 0.76), Vector3(0.02, 0, 0), 0.03); J535._box(st, Vector3(0.04, 0.96, 0.68), Vector3(-0.22, -0.02, 0), 0.015); J535._box(st, Vector3(0.5, 0.05, 0.84), Vector3(0, 0.54, 0), 0.015)
 	for y: float in [-0.3, 0.25]: J535._rod(st, Vector3(-0.235, y - 0.07, 0.35), Vector3(-0.235, y + 0.07, 0.35), 0.022)
 	J535._box(st, Vector3(0.05, 0.16, 0.05), Vector3(-0.255, -0.05, -0.27), 0.012); J535._put(st, K511.tube(0.06, 0.08, 0.14), Vector3(0, 0.62, 0.15)); J535._put(st, K511.tube(0.05, 0.05, 0.12), Vector3(0, 0.62, -0.15))
-	for y: float in [-0.46, 0.44]: for z: float in [-0.29, 0.29]: D505._add_bolt(st, Vector3(-0.24, y - 0.01, z), 0.022, 0.02, Vector3.LEFT)
+	for y: float in [-0.46, 0.44]: for z: float in [-0.29, 0.29]: J535._bolt(st, Vector3(-0.24, y - 0.01, z), 0.022, 0.02, Vector3.LEFT)
 
 static func _bulb(st: SurfaceTool) -> void:
 	J535._put(st, K511._lathe([Vector2(0, 0.5), Vector2(0.2, 0.5), Vector2(0.24, 0.3), Vector2(0.36, 0.15), Vector2(0.47, -0.02), Vector2(0.47, -0.18), Vector2(0.38, -0.34), Vector2(0.22, -0.45), Vector2(0, -0.5)]))
