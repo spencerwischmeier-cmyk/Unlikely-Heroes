@@ -89,7 +89,7 @@ static func boom_ex(ex: Array[RID]) -> Array[RID]:
 					var l: Vector3 = c.global_transform.affine_inverse() * p.global_position
 					if (l - l.clamp(-h, h)).length() >= RAILING_R: continue
 					if _alongside(p, c, h): _near.append(b.get_rid())
-					else: _cross.append([c.global_transform.affine_inverse(), AABB(-h, h * 2.0).grow(RAILING_LENS)])
+					elif not preload("res://scripts/level/rail498/rail498.gd").passes(b.get_rid()): _cross.append([c.global_transform.affine_inverse(), AABB(-h, h * 2.0).grow(RAILING_LENS)])
 	if _near.is_empty(): return ex
 	var out: Array[RID] = ex.duplicate()
 	out.append_array(_near)
