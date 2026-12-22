@@ -113,7 +113,7 @@ func _bolt_head(proj: Node3D, c: Color, lv: int) -> void:
 
 func _impact(pos: Vector3, n: Vector3, surf: String, kind: String, c: Color) -> void:
 	if not Game.calm() or kind == "bomb": _pop(pos + n * 0.08, c.lightened(0.5), 0.75 if kind == "bolt" else (1.4 if kind in ["lance", "bomb"] else 0.4), 0.09)
-	if kind == "bolt" and surf in ["metal", "stone"] and not lite:
+	if kind == "bolt" and surf in ["metal", "stone"] and not lite and not preload("res://scripts/level/fx496/fx496.gd").ON:   # fx496 throws its own dust
 		FX.puff(pos + n * 0.12, Color(0.55, 0.57, 0.6) if surf == "metal" else Color(0.7, 0.68, 0.64))
 
 func _pop(pos: Vector3, c: Color, size: float, life: float) -> void:
