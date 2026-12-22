@@ -108,6 +108,8 @@ func _rule_key(s: AudioStream) -> String:
 	return k
 
 func _process(dt: float) -> void:
+	dt = preload("res://scripts/level/beat505/beat505.gd").step(1, dt)     # beat505: every other frame above ~100 fps
+	if dt < 0.0: return
 	_refresh -= dt
 	if _refresh <= 0.0:
 		_refresh = REFRESH
