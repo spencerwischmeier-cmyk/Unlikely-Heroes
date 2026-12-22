@@ -246,9 +246,9 @@ func _cheer_voice(e: Dictionary) -> void:
 	voice.play()
 	voice_gap = now() + randf_range(7.0, 12.0)
 	stats.cheers += 1
-	var txt: String = Snd.subtitle(id) if Snd.has_method("subtitle") else ""
+	var txt: String = preload("res://scripts/level/a11y500/a11y500.gd").words(id, Snd.subtitle(id) if Snd.has_method("subtitle") else "")   # a11y500: the cheers' words too
 	var pl := _player()
-	if txt != "" and pl and pl.global_position.distance_to(voice.global_position) < 12.0:
+	if txt != "" and pl and preload("res://scripts/level/a11y500/a11y500.gd").heard(voice, pl.global_position.distance_to(voice.global_position), -3.0):   # a11y500: was < 12 m
 		Snd.line_started.emit(id, {frog = "dockhand", bird = "traveller", mole = "shopkeeper", goat = "tourist"}.get(e.sp, "citizen"), txt)
 
 # ------------------------------------------------------------------ the liberation celebration

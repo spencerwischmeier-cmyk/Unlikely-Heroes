@@ -162,6 +162,7 @@ func _pace(st) -> void:
 			_p_path = []
 			_p_hold = float(PIECE.get(z.id, 25.0)) if kind == "setpiece" else 0.0
 		if kind == "activate" and not z.get("switches", []).is_empty(): _p_from = (z.switches[-1] as Dictionary).pos
+	preload("res://scripts/level/misc493/park493.gd").step(st, z, goal(z), t)   # park493: the bot doesn't stand in one spot all zone
 	if st.active and kind == "":
 		var w: int = maxi(1, (z.get("waves", []) as Array).size())
 		if st.wave_age < float(FIGHT.get(z.id, 20.0 * w)) / w: st.debug_t = maxf(st.debug_t, 0.6)
@@ -255,6 +256,7 @@ func _report() -> void:
 		var fired := []; var missed := []
 		for b in sb.beats: (fired if sb.seen(b.id) else missed).append(b.id)
 		lines.append("[flow] story beats fired %s, missed %s" % [fired, missed])
+	if pace: lines.append("[flow] park493 %s" % str(preload("res://scripts/level/misc493/park493.gd").stats))
 	for l in lags: lines.append("[flow] late line %7.1f %-12s %-28s %.1f s" % [l[0], l[1], l[2], l[3]])
 	for l in lines: print(l)
 	var f := FileAccess.open("user://flow_%s.txt" % Game.SAVE_PATH.get_file().get_basename(), FileAccess.WRITE)

@@ -18,6 +18,8 @@ echo "== copy the project"
 rm -rf "$SRC"; mkdir -p "$SRC"
 tar -C "$REPO/godot" --exclude=.godot --exclude=export --exclude=./audio/music/stems --exclude='*.import' --exclude=./models/citizens/looks -cf - . | tar -C "$SRC" -xf -
 rm -f "$SRC/models/vesk_old.glb"
+# developer tools: phones would only carry them in memory (NO_STRIP_DEV=1 keeps them, to run a --*-test on a web build)
+[ -n "${NO_STRIP_DEV:-}" ] || python3 "$HERE/strip_dev.py" "$SRC"
 
 echo "== shrink textures inside the models"
 (cd "$HERE" && [ -d node_modules ] || npm ci --silent)
@@ -36,6 +38,8 @@ echo "== import"
 python3 "$HERE/optimize_assets.py" "$SRC" --textures-only   # images the import just extracted from models
 python3 "$HERE/fix_imports.py" "$SRC"
 "$GODOT" --headless --path "$SRC" --import >> "$REPO/build/import.log" 2>&1 || true
+# (export_presets.cfg: script_export_mode=2, compiled scripts. As text the engine keeps every loaded script's source in
+# memory at 4 bytes a character, comments included, so the wasm heap grew with every script added)
 echo "== export"
 rm -rf "$OUT"; mkdir -p "$OUT"
 "$GODOT" --headless --path "$SRC" --export-release Web "$OUT/index.html" > "$REPO/build/export.log" 2>&1

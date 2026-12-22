@@ -106,7 +106,7 @@ static func _extra(id: String) -> bool:
 		"sky_junk_clear_1": return _done("dodger_launch")                                # "now whack my launch crank"
 		"sky_turbines_done_1": return _done("sp_lift")                                   # "that's our ride home"
 		"sky_turbines_done_3": return _done("terrace")                                   # "climb the Terrace"
-		"sky_terrace_clear_1": return _done("gardens")                                   # "big gap ahead: glide"
+		"sky_terrace_clear_1": return _done("gardens") or preload("res://scripts/level/story495/story495.gd").past(id)                                   # "big gap ahead: glide"
 		"swing_hint": return _done("mast_climb")                                         # "grab a ring and swing"
 		"yp_row_half": return _done("yard_row")                                          # "half of them down!"
 		"yp_perch_1", "yp_perch_2", "l61_idle_yard_1_1", "l61_idle_yard_1_2":
@@ -147,6 +147,7 @@ static func note_line(id: String) -> void:
 
 # ---------------------------------------------------------------- keys as bound
 const PCS := preload("res://scripts/pc_settings.gd")
+const P497 := preload("res://scripts/level/pad497/pad497.gd")
 ## [text, action, default key word, replacement ("%s" = the key now)]
 const KB := [
 	["(WASD to run, Space to jump)", "", "", ""],      # handled by hud_words()
@@ -170,6 +171,7 @@ static func _moves_changed() -> bool:
 ## the words of a keyboard hint (HUD objective, hint cards, hint signs' wording) with the keys as bound
 static func kb(text: String) -> String:
 	if off or PCS.keys.is_empty(): return text
+	text = P497.kb(text)
 	if text == "F": return key("melee", text)
 	if text == "Shift": return key("dash", text)
 	if text == "Click": return "Press %s" % key("fire", "Click") if PCS.keys.has("fire") else text

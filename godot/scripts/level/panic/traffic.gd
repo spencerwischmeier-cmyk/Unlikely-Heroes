@@ -12,6 +12,7 @@ extends Node3D
 
 const M := preload("res://scripts/mats.gd")
 const Device := preload("res://scripts/device.gd")
+const R495 := preload("res://scripts/level/roam495/roam495.gd")   # roam495: once the city is free most ships come home
 const TOWER_SEED := 7
 const DISTRICTS := [[Vector3(205, -6, 10), 26.0], [Vector3(170, 4, -120), 20.0], [Vector3(60, -12, 175), 22.0],
 	[Vector3(-150, 0, -150), 24.0], [Vector3(-190, -10, 60), 20.0], [Vector3(110, 14, -210), 28.0],
@@ -88,6 +89,7 @@ var pf_col := PackedColorArray()
 var puff_live := 0
 var puff_next := 0
 var haywire_t := 9.0
+const T517 := preload("res://scripts/level/trail517/trail517.gd")      # trails without gaps (PC)
 static var T489_ON: bool = not OS.get_cmdline_user_args().has("--no-traffic489")      # traffic489 (H289, health487 #2)
 var ship_t := 1.0
 var zoom_t := 0.0
@@ -322,7 +324,9 @@ func _cars(dt: float, pp: Vector3) -> void:
 				var fw: Vector3 = c.vel.normalized()
 				var b := Basis.looking_at(fw, Vector3.UP, true) * Basis(Vector3.FORWARD, c.spin) * Basis(Vector3.RIGHT, sin(c.t * 7.0) * 0.4)
 				xf = Transform3D(b, c.pos)
-				if rng.randf() < dt * 22.0: _puff(c.pos, Vector3(0, 1.5, 0), Color(0.22, 0.2, 0.2, 0.75), 2.2, 3.5)
+				var t517 := rng.randf() < dt * 22.0
+				if T517.ON: T517.lay(self, c, c.pos, Vector3(0, 1.5, 0), Color(0.22, 0.2, 0.2, 0.75), 2.2, 3.5, 0.12)
+				elif t517: _puff(c.pos, Vector3(0, 1.5, 0), Color(0.22, 0.2, 0.2, 0.75), 2.2, 3.5)
 				if rng.randf() < dt * 6.0: _puff(c.pos, Vector3(0, 2, 0), Color(1.0, 0.55, 0.15, 0.9), 1.2, 0.5)
 				if c.pos.y < -150.0:
 					c.mode = "down"; c.t = rng.randf_range(12.0, 25.0)
@@ -509,6 +513,7 @@ func _launch(s: Dictionary, u0 := 0.0) -> void:
 	s.node.visible = true
 
 func _bez(s: Dictionary, u: float) -> Vector3:
+	if s.get("home", false): return R495.home_pos(s)
 	var e := u * u * (1.6 - 0.6 * u)          # slow lift-off, then speeding up
 	var a: Vector3 = (s.p0 as Vector3).lerp(s.p1, e); var b: Vector3 = (s.p1 as Vector3).lerp(s.p2, e)
 	return a.lerp(b, e)
@@ -523,7 +528,7 @@ func _ships(dt: float, pp: Vector3) -> void:
 				ship_t = rng.randf_range(1.5, 3.5)
 				s.wait = rng.randf_range(2.0, 8.0)
 				_launch(s)
-				if s.p0.distance_to(pp) < 420.0: _sound(far_sfx, "panic_ship_takeoff", s.p0, (2.0 if s.kind == "freighter" else -2.0) + preload("res://scripts/level/sound495/sound495.gd").takeoff_db())   # sound495
+				if s.p0.distance_to(pp) < 420.0 and not R495.coming_home(): _sound(far_sfx, "panic_ship_takeoff", s.p0, (2.0 if s.kind == "freighter" else -2.0) + preload("res://scripts/level/sound495/sound495.gd").takeoff_db())   # sound495
 			continue
 		s.u += dt / s.dur
 		var p := _bez(s, minf(s.u, 1.0))
@@ -541,12 +546,14 @@ func _ships(dt: float, pp: Vector3) -> void:
 		var g: MeshInstance3D = s.glow
 		g.scale = Vector3.ONE * (1.0 + 0.25 * sin(t * 40.0 + s.len))
 		# contrail
+		if T517.ON: T517.lay(self, s, n.global_transform * Vector3(0, 0, s.len * 0.55), Vector3(0, 0.6, 0), Color(1, 1, 1, 0.7), s.len * 0.6, 10.0, 0.2)
 		s.puff_t -= dt
 		if s.puff_t <= 0.0:
 			s.puff_t = (0.12 if s.kind != "freighter" else 0.09) * _trail_gap   # phones: a sparser contrail (fewer live puffs)
 			var tail: Vector3 = n.global_transform * Vector3(0, 0, s.len * 0.55)
 			var size: float = s.len * 0.6
-			_puff(tail, Vector3(rng.randf_range(-0.5, 0.5), 0.6, rng.randf_range(-0.5, 0.5)), Color(1, 1, 1, 0.7), size, 10.0)
+			var push := Vector3(rng.randf_range(-0.5, 0.5), 0.6, rng.randf_range(-0.5, 0.5))
+			if not T517.ON: _puff(tail, push, Color(1, 1, 1, 0.7), size, 10.0)
 			if rng.randf() < 0.35: _puff(tail, Vector3.ZERO, Color(1.0, 0.7, 0.35, 0.8), size * 0.5, 0.4)
 
 func _process(dt: float) -> void:

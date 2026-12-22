@@ -137,6 +137,7 @@ func _step(v: Dictionary, dt: float, pp: Vector3, d: float, fight: bool, look_pa
 		return
 	v.work = true
 	v.st_t -= dt
+	if preload("res://scripts/level/life495/life495.gd").vend(self, v, dt): return      # life495: serving the browser at the counter
 	if look_pass and v.st != "wave" and v.st != "call" and v.wave_cd <= 0.0:
 		var who := _passer(at, float(v.yaw_w))
 		if who != Vector3.INF:
@@ -280,7 +281,7 @@ func _call(v: Dictionary, at: Vector3) -> void:
 	stats.voice += 1
 	var pl: Node3D = Game.player
 	var txt: String = Snd.subtitle(vid) if Snd.has_method("subtitle") else ""
-	if txt != "" and pl and pl.global_position.distance_to(_voice.global_position) < 12.0: Snd.line_started.emit(vid, "shopkeeper", txt)
+	if txt != "" and pl and preload("res://scripts/level/a11y500/a11y500.gd").heard(_voice, pl.global_position.distance_to(_voice.global_position), -5.0): Snd.line_started.emit(vid, "shopkeeper", txt)   # a11y500: was < 12 m
 
 ## the city has calmed down (the Crane Bot is down), as life43 / panic.gd see it
 func _calm() -> bool:

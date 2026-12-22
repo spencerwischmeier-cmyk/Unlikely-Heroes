@@ -195,7 +195,7 @@ func _img(path: String, size: int) -> Image:
 	if img == null: img = Image.load_from_file(path)
 	if img == null:
 		img = Image.create(size, size, false, Image.FORMAT_RGBA8); img.fill(Color(0.6, 0.6, 0.6, 0.7))
-	if img.is_compressed(): img.decompress()
+	img = preload("res://scripts/level/mem500/mem500.gd").raw(img)
 	if img.has_mipmaps(): img.clear_mipmaps()
 	img.convert(Image.FORMAT_RGBA8)
 	if img.get_width() != size or img.get_height() != size: img.resize(size, size, Image.INTERPOLATE_LANCZOS)
@@ -233,6 +233,24 @@ func _make_arrays() -> void:
 
 var _m104: bool = load("res://scripts/device.gd").phone() and not OS.get_cmdline_user_args().has("--no-mem104")
 
+static var _g509: bool = not OS.get_cmdline_user_args().has("--no-ground509")
+
+## ground509: in a browser Texture2D.get_image() reads the picture back from the graphics chip as RGBA8, so the layers never
+## came back compressed there and the old path ran on every phone (a ~45 MB peak, and arrays of 4 bytes a pixel for good).
+## This reads the shipped file instead: Godot's .ctex, "GST2", 8 header words, then the image as it is stored.
+static func _stored(t: Texture2D) -> Image:
+	if not (t is CompressedTexture2D): return null
+	var f := FileAccess.open((t as CompressedTexture2D).load_path, FileAccess.READ)
+	if f == null or f.get_length() < 52 or f.get_buffer(4).get_string_from_ascii() != "GST2": return null
+	f.seek(36)
+	if f.get_32() != 0: return null   # 0 = plain image data (not PNG / WebP / Basis)
+	var w := f.get_16()
+	var h := f.get_16()
+	var mips := f.get_32()
+	var fmt := f.get_32()
+	if fmt >= Image.FORMAT_MAX or mips == 0: return null
+	return Image.create_from_data(w, h, true, fmt as Image.Format, f.get_buffer(f.get_length() - 52))
+
 ## every layer's stored (compressed) image, or [] when they differ in format, size or mip count (then the old path runs)
 func _compressed_layers(suffix: String) -> Array[Image]:
 	var out: Array[Image] = []
@@ -241,7 +259,9 @@ func _compressed_layers(suffix: String) -> Array[Image]:
 		if not ResourceLoader.exists(path): return [] as Array[Image]
 		var t = load(path)
 		if not (t is Texture2D): return [] as Array[Image]
-		var img: Image = (t as Texture2D).get_image()
+		var img: Image = null
+		if _g509: img = _stored(t)
+		if img == null: img = (t as Texture2D).get_image()
 		t = null
 		if img == null or not img.is_compressed() or not img.has_mipmaps():
 			print("[mem104] ground layer %s: %s" % [path, "none" if img == null else "fmt %d compressed %s mips %s" % [img.get_format(), img.is_compressed(), img.has_mipmaps()]])

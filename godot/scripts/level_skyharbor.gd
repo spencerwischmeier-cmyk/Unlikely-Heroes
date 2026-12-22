@@ -76,6 +76,9 @@ func rect(cx: float, cz: float, w: float, d: float) -> Rect2:
 	return Rect2(cx - w / 2, cz - d / 2, w, d)
 
 # ---------- building blocks ----------
+const P505 := preload("res://scripts/level/pick505/pick505.gd")   # gate posts up close (PC)
+const R507 := preload("res://scripts/level/rail507/rail507.gd")   # grind rails up close (PC)
+const R503 := preload("res://scripts/level/ride503/ride503.gd")   # hooks, pads, decks and keels up close (PC)
 const S109 := preload("res://scripts/level/seat109/seat109_scan.gd")
 var _seat109_trace := OS.get_cmdline_user_args().has("--seat109-scan")
 func mesh_at(m: Mesh, mat: Material, pos: Vector3, parent: Node = self) -> MeshInstance3D:
@@ -238,14 +241,14 @@ func hint_sign_dev(v: Dictionary, pos: Vector3, yaw := 0.0, color := Color(1, 0.
 
 func sky_pad(x: float, z: float, w: float, d: float, y := 0.0) -> void:
 	block(x, z, w, d, 0.6, y - 0.6, M.deck(Color(0.78, 0.86, 0.92)))
-	cyl(Vector3(x, y - 1.7, z), 0.0, min(w, d) * 0.45, 2.2, mat_dark, 6)
+	R503.keel(self, cyl(Vector3(x, y - 1.7, z), 0.0, min(w, d) * 0.45, 2.2, mat_dark, 6), Vector3(x, y - 0.6, z), min(w, d) * 0.45, 2.2)
 	var s := SphereMesh.new(); s.radius = 0.3; s.height = 0.6
 	mesh_at(s, glow_cyan, Vector3(x, y - 2.9, z))
 
 ## a floating ledge (top at y) for climbing
 func ledge(x: float, z: float, w: float, d: float, y: float, mat: Material = null) -> void:
 	block(x, z, w, d, 0.5, y - 0.5, mat if mat else M.deck(Color(0.82, 0.78, 0.7)))
-	cyl(Vector3(x, y - 1.1, z), 0.05, min(w, d) * 0.4, 1.2, mat_dark, 6)
+	R503.keel(self, cyl(Vector3(x, y - 1.1, z), 0.05, min(w, d) * 0.4, 1.2, mat_dark, 6), Vector3(x, y - 0.5, z), min(w, d) * 0.4, 1.2)
 
 func prop(name_: String, pos: Vector3, rot_y := 0.0, scale_ := 1.0, collide := true) -> Node3D:
 	return Kit.place(self, name_, pos, rot_y, scale_, collide)
@@ -264,13 +267,15 @@ func moving_platform(a: Vector3, b: Vector3, period: float, size := Vector3(4.5,
 	var lm := MeshInstance3D.new(); lm.mesh = lip; lm.material_override = glow_cyan if powered else M.glow(Color(1, 0.2, 0.2), 3.0)
 	lm.position.y = size.y / 2 - 0.03
 	body.add_child(lm)
+	var pods := []
 	for sx in [-1, 1]:
 		var j := CylinderMesh.new(); j.top_radius = 0.35; j.bottom_radius = 0.5; j.height = 0.6
 		var jm := MeshInstance3D.new(); jm.mesh = j; jm.material_override = mat_dark; jm.position = Vector3(sx * size.x * 0.3, -0.55, 0)
-		body.add_child(jm)
+		body.add_child(jm); pods.append(jm)
 		var f := SphereMesh.new(); f.radius = 0.28; f.height = 0.56
 		var fm := MeshInstance3D.new(); fm.mesh = f; fm.material_override = glow_cyan; fm.position = Vector3(sx * size.x * 0.3, -0.9, 0)
 		body.add_child(fm)
+	R503.deck(self, body, size, pods)
 	body.position = a
 	add_child(body)
 	movers.append({ id = id, body = body, a = a, b = b, period = period, powered = powered, t = 0.0, lip = lm })
@@ -278,11 +283,12 @@ func moving_platform(a: Vector3, b: Vector3, period: float, size := Vector3(4.5,
 func bounce_pad(pos: Vector3, power_: float) -> void:
 	var n := Node3D.new(); n.position = pos; add_child(n)
 	var base := CylinderMesh.new(); base.top_radius = 1.1; base.bottom_radius = 1.25; base.height = 0.25
-	mesh_at(base, mat_dark, Vector3(0, 0.12, 0), n)
+	var bi := mesh_at(base, mat_dark, Vector3(0, 0.12, 0), n)
 	var top := CylinderMesh.new(); top.top_radius = 0.95; top.bottom_radius = 0.95; top.height = 0.1
-	mesh_at(top, M.glow(Color(0.5, 1.0, 0.6), 3.0), Vector3(0, 0.27, 0), n)
+	var ti := mesh_at(top, M.glow(Color(0.5, 1.0, 0.6), 3.0), Vector3(0, 0.27, 0), n)
 	var l := OmniLight3D.new(); l.light_color = Color(0.5, 1, 0.6); l.light_energy = 2.0; l.omni_range = 5; l.position.y = 0.8
 	n.add_child(l)
+	R503.pad(self, n, bi, ti)
 	bouncers.append({ pos = pos, power = power_, node = n, squash = 0.0 })
 
 func hook(pos: Vector3) -> void:
@@ -292,7 +298,7 @@ func hook(pos: Vector3) -> void:
 	var s := SphereMesh.new(); s.radius = 0.22; s.height = 0.44
 	mesh_at(s, M.glow(Color(1.0, 0.8, 0.35), 5.0), Vector3.ZERO, n)
 	var body := BoxMesh.new(); body.size = Vector3(1.2, 0.45, 1.2)
-	mesh_at(body, mat_dark, Vector3(0, 0.9, 0), n)
+	var hull := mesh_at(body, mat_dark, Vector3(0, 0.9, 0), n)
 	for sx in [-1, 1]:
 		var p := CylinderMesh.new(); p.top_radius = 0.5; p.bottom_radius = 0.5; p.height = 0.04
 		var pm := M.std(Color(1, 1, 1, 0.4), 0.3, 0.4); pm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -300,6 +306,7 @@ func hook(pos: Vector3) -> void:
 	var l := OmniLight3D.new(); l.light_color = Color(1, 0.8, 0.35); l.light_energy = 2.0; l.omni_range = 6
 	n.add_child(l)
 	n.set_meta("ring", ring)
+	R503.hook(self, n, ring, hull)
 	hooks.append(n)
 
 ## returns the rail's index
@@ -320,7 +327,8 @@ func rail(points: Array, locked := false) -> int:
 	tube.mode = CSGPolygon3D.MODE_PATH
 	tube.path_node = NodePath("..")
 	var poly := PackedVector2Array()
-	for k in 10: poly.append(Vector2(cos(k * TAU / 10), sin(k * TAU / 10)) * 0.13)
+	var ns := R507.sides()      # rail507: up close (PC)
+	for k in ns: poly.append(Vector2(cos(k * TAU / ns), sin(k * TAU / ns)) * 0.13)
 	tube.polygon = poly
 	tube.path_interval_type = CSGPolygon3D.PATH_INTERVAL_DISTANCE
 	tube.path_interval = 0.5
@@ -344,8 +352,9 @@ func rail(points: Array, locked := false) -> int:
 	var u := 4.0
 	while u < L - 2.0:
 		var p := curve.sample_baked(u)
-		cyl(p + Vector3(0, -15.15, 0), 0.1, 0.16, 30, mat_dark, 8)
+		R507.saddle(cyl(p + Vector3(0, -15.15, 0), 0.1, 0.16, 30, mat_dark, 8), curve, u)
 		u += 10.0
+	R507.fit(path, curve)
 	rails.append({ curve = curve, path = path, locked = locked, glow = g, length = L })
 	return rails.size() - 1
 
@@ -370,6 +379,7 @@ func gate(id: String, center: Vector3, width: float, height := 4.0, along_x := t
 		var off: Vector3 = Vector3(s * width / 2, 0, 0) if along_x else Vector3(0, 0, s * width / 2)
 		box(off + Vector3(0, height / 2 + 0.2, 0), Vector3(0.5, height + 0.4, 0.5), mat_dark, true, n)
 		mesh_at(SphereMesh.new(), M.glow(Color(1, 0.3, 0.2), 5.0), off + Vector3(0, height + 0.6, 0), n).scale = Vector3.ONE * 0.5
+		P505.post(self, n, off, height + 0.4)
 	gates[id] = n
 
 func open_gate(id: String) -> void:

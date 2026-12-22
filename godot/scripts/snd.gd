@@ -183,9 +183,8 @@ func _ready() -> void:
 	if snd_log: line_started.connect(func(id, sp, t): print("[line] %.1f %s%s %s: %s" % [Time.get_ticks_msec() / 1000.0, id,
 		" (over a voice)" if voice_player and voice_player.playing and voice_player.stream and not (voice_player.stream is AudioStreamWAV) and not voice_player.stream.resource_path.ends_with(id + ".ogg") else "", sp, t]))
 	_setup_buses()
-	for f in DirAccess.get_files_at(DIR):
-		var n := f.trim_suffix(".import").trim_suffix(".remap")
-		if (n.ends_with(".ogg") or n.ends_with(".mp3")) and not streams.has(n.get_basename()):
+	for n in preload("res://scripts/level/phone495/res_dir.gd").files(DIR, ["ogg", "mp3"]):
+		if not streams.has(n.get_basename()):
 			streams[n.get_basename()] = DIR + n
 	if not audio20:
 		for n in AUDIO20_FILES: streams.erase(n)
@@ -282,6 +281,7 @@ const F353 := preload("res://scripts/level/foley353/foley353.gd")
 const O363 := preload("res://scripts/level/occl363/occl363.gd")
 const W365 := preload("res://scripts/level/windsnd365/windsnd365.gd")   # windsnd365: the shaders' wind clock
 const B368 := preload("res://scripts/level/boom368/boom368.gd")
+const W498 := preload("res://scripts/systems/web_audio_stream.gd")   # phone498: long sounds stream on the web
 const SI433P := preload("res://scripts/level/shotid433/shotid433_probe.gd")   # shotid433 probe hook
 const W455P := preload("res://scripts/level/wrench455/wrench455_probe.gd")   # wrench455 probe hook
 const V401 := preload("res://scripts/level/vesksnd401/vesksnd401.gd")   # vesksnd401: Vesk's own sounds in the mix
@@ -305,7 +305,9 @@ func _play2(c: String, db: float, pitch: float, key: String) -> void:
 	if c == "" or not streams.has(c): return
 	var p: AudioStreamPlayer = _free_player(pool, key)
 	if audio20: db += FILE_TRIM.get(c, 0.0)
-	p.stream = stream(c); p.volume_db = db + U374.file_db(c) + V401.file_db(key, c); p.pitch_scale = pitch; p.set_meta("n", key); p.bus = V401.bus(key, U374.bus_for(key, c)); p.play()   # vesksnd401: level inside the group, Vesk's panned bus
+	p.stream = stream(c); p.volume_db = db + U374.file_db(c) + V401.file_db(key, c); p.pitch_scale = pitch; p.set_meta("n", key); p.bus = V401.bus(key, U374.bus_for(key, c))   # vesksnd401: level inside the group, Vesk's panned bus
+	if W498.POOLS: W498.pool_play(p)   # phone498: long sounds stream on the web
+	p.play()
 	if V401.LOG: V401.heard(p, key, c)   # vesksnd401 logger
 	if SI433P.LOG: SI433P.heard(p, key)   # shotid433 probe
 
@@ -325,7 +327,9 @@ func _play3(c: String, pos: Vector3, db: float, pitch: float, key: String) -> vo
 	var p: AudioStreamPlayer3D = _free_player(pool3, key)
 	if audio20: db += FILE_TRIM.get(c, 0.0)
 	p.stream = stream(c); p.volume_db = db; p.pitch_scale = pitch; p.set_meta("n", key)
-	p.global_position = pos; E326.shape(p, key); O363.at_play(p); if not B368.at_play(p): p.play()   # ears326: off-screen enemy warnings roll off gentler; occl363: behind a wall
+	p.global_position = pos; E326.shape(p, key); O363.at_play(p)
+	if W498.POOLS: W498.pool_play(p)   # phone498: long sounds stream on the web
+	if not B368.at_play(p): p.play()   # ears326: off-screen enemy warnings roll off gentler; occl363: behind a wall
 	P457.started3(p)   # pause457: under the pause menu it waits for the resume
 	if V401.LOG: V401.heard(p, key, c)   # vesksnd401 logger
 	if SI433P.LOG: SI433P.heard(p, key)   # shotid433 probe

@@ -29,6 +29,7 @@ const PRUNE := [
 	["res://scripts/level/aniso366/aniso366.gd", "seen"],
 	["res://scripts/level/sort335/sort335.gd", "_free"],
 	["res://scripts/level/walla376/walla376_log.gd", "_mp3s"],
+	["res://scripts/level/perf495/perf495.gd", "_spin"],   # soak496
 ]
 
 func _ready() -> void:

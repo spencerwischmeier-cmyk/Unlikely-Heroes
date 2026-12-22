@@ -17,6 +17,8 @@ extends Node
 ## Hooks are one line each in enemy_roller.gd, enemy_hornet.gd and enemy_crew.gd. Off with `--no-foes228`.
 static var off: bool = OS.get_cmdline_user_args().has("--no-foes228")
 const I367 := preload("res://scripts/level/idle367/idle367.gd")
+const E496 := preload("res://scripts/level/eanim496/eanim496.gd")     # eanim496: one head turn in the notice beat
+const Foes21 := preload("res://scripts/chars/foes21.gd")
 static var inst: Node = null
 static var sight_mul := 1.0     # dev stills only (foes228_shots.gd)
 static var log_on: bool = OS.get_cmdline_user_args().has("--foes228-log")
@@ -58,6 +60,9 @@ func alert_near(p: Vector3, except: Node = null) -> void:
 		if n.has_meta("f228"): (n.get_meta("f228") as Dictionary)["alerted"] = true
 
 # ---- shared awareness ---------------------------------------------------------------------------------------------
+
+## heap512 (phones): letters over 64 px go on glyph pages four times as big: this one "!" cost ~4 MB of heap for good, 64 px costs 1
+static var SMALL512: bool = preload("res://scripts/device.gd").phone() and not OS.get_cmdline_user_args().has("--no-heap512")
 
 static func _st(bot: Node3D) -> Dictionary:
 	if bot.has_meta("f228"): return bot.get_meta("f228")
@@ -106,6 +111,7 @@ static func _cue(bot: Node3D, kind: String, shout: bool) -> void:
 		var l := Label3D.new()
 		l.text = "!"; l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; l.no_depth_test = true
 		l.font_size = 96; l.outline_size = 16; l.pixel_size = 0.007; l.modulate = Color(1.0, 0.82, 0.3)
+		if SMALL512: l.font_size = 64; l.outline_size = 11; l.pixel_size = 0.0105   # same size on screen
 		host.add_child(l)
 		var top := 1.9 if kind != "hornet" else 1.1
 		l.position = Vector3(0, top, 0)
@@ -227,7 +233,7 @@ static func crew(c: Node3D, lead: CharacterBody3D, dt: float) -> bool:
 			m.goal = m.global_position
 			var to := pp - m.global_position; to.y = 0
 			m.face_dir = to.normalized() if to.length() > 0.1 else c.heading
-			if m.cap and to.length() > 0.1: m.cap.rotation.y = lerp_angle(m.cap.rotation.y, atan2(to.x, to.z), 1.0 - exp(-12.0 * dt))
+			if m.cap and to.length() > 0.1 and not (E496.ON and Foes21.turn): m.cap.rotation.y = lerp_angle(m.cap.rotation.y, atan2(to.x, to.z), 1.0 - exp(-12.0 * dt))
 		elif not I367.crew_member(c, m, (d.home as Vector3) + side * (float(i) - float(n - 1) * 0.5) * 1.7, dt):   # idle367: own busy work
 			var tt: float = m.t
 			m.goal = (d.home as Vector3) + side * (float(i) - float(n - 1) * 0.5) * 1.7 + c.heading * sin(tt * 0.5 + i * 2.0) * 0.5 + side * sin(tt * 0.37 + i) * 0.35

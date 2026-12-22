@@ -14,7 +14,9 @@ extends Node
 ## `--ping-full` (starts charged and unlocked, for screenshots).
 
 const R245 := preload("res://scripts/level/roam245/roam245.gd")   # roam245 (`--no-roam245`)
+const R495 := preload("res://scripts/level/roam495/roam495.gd")   # roam495 (`--no-roam495`)
 const W495 := preload("res://scripts/level/way495/way495.gd")   # way495 (`--no-way495`): the LOST? card's Ping lays the trail
+const W496 := preload("res://scripts/level/way496/way496.gd")   # way496 (`--no-way496`)
 const P273 := preload("res://scripts/level/ping273/ping273.gd")   # ping273 (`--no-ping273`): the dots follow the real route
 const HD := preload("res://scripts/ui/hud_draw.gd")
 const A497 := preload("res://scripts/level/a11y497/a11y497.gd")   # a11y497: LARGE text grows this too
@@ -102,6 +104,10 @@ func key_name() -> String:
 	if Game.player and Game.player.get("using_pad") == true: return preload("res://scripts/pad.gd").btn(ACTION)
 	return preload("res://scripts/pc_settings.gd").label(ACTION, "R")   # settings: rebound ping key
 
+## the same in a sentence
+func key_word() -> String:
+	return preload("res://scripts/level/pad500/pad500.gd").ping_word(key_name(), Game.player != null and Game.player.get("using_pad") == true)
+
 # ---------------------------------------------------------------- per frame
 func _process(dt: float) -> void:
 	if off or Game.player == null: return
@@ -151,7 +157,7 @@ func _tutorial_show() -> float:
 	var dr := _dodger()
 	if dr and dr.has_method("_emote"): dr._emote("happy", 2.0)
 	if Game.hud and Game.hud.has_method("toast"):
-		Game.hud.toast("DODGER PING", "%s: Dodger marks bots, stuns flyers and sniffs out secrets. Charges as you fight and explore." % key_name(), PING_COL, 7.0, "dodger")
+		Game.hud.toast("DODGER PING", preload("res://scripts/level/pad498/pad498.gd").words("%s: Dodger marks bots, stuns flyers and sniffs out secrets. Charges as you fight and explore." % key_word(), [key_word]), PING_COL, 7.0, "dodger")
 	return 7.5
 
 ## how long Vesk has gone without getting any closer to the objective (fights and arrival reset it)
@@ -171,7 +177,7 @@ func _track_stall(dt: float, p: Vector3) -> void:
 	if stall_t > STALL_T and charge >= MAX and not nudged:
 		nudged = true
 		if Game.hud and Game.hud.has_method("toast"):
-			Teach.request("lost", func(): Game.hud.toast("LOST?", "%s: Dodger Ping shows the way." % key_name(), PING_COL, 4.0, "dodger"), { prio = 2, ttl = 15.0, dur = 4.5, persist = false })
+			Teach.request("lost", func(): Game.hud.toast("LOST?", preload("res://scripts/level/pad498/pad498.gd").words("%s: Dodger Ping shows the way." % key_word(), [key_word]), PING_COL, 4.0, "dodger"), { prio = 2, ttl = 15.0, dur = 4.5, persist = false })
 
 func _objective() -> Variant:
 	if Game.hud and Game.hud.has_method("_objective_world"): return Game.hud._objective_world()
@@ -284,7 +290,7 @@ func _reveal(o: Vector3) -> int:
 		if x is Node3D and x.is_visible_in_tree() and x.get("dead") != true: n += _add_reveal(x.global_position, String(x.get_meta("ping_icon", "star")), PING_COL, o)
 	# keep the nearest pins only, so a crowded spot can't push close finds off the list
 	if reveals.size() > MAX_PINS:
-		reveals.sort_custom(func(a, b): return (a.pos as Vector3).distance_squared_to(o) < (b.pos as Vector3).distance_squared_to(o))
+		reveals.sort_custom(func(a, b): return R495.pin_order(a, o) < R495.pin_order(b, o))   # roam495: by distance; in free roam crates come last
 		reveals.resize(MAX_PINS)
 	return n
 
@@ -304,8 +310,8 @@ func _lay_trail(from: Vector3, to_in := Vector3.INF, route_in: Variant = null) -
 		to = w
 	var flat := Vector3(to.x - from.x, 0, to.z - from.z)
 	var dist := flat.length()
-	if dist < 6.0: return false
-	var dir := flat / dist
+	if dist < 6.0 and not W496.hard(from, to): return false      # way496: not when it is high over his head
+	var dir := flat / maxf(dist, 0.01)
 	var space := Game.player.get_world_3d().direct_space_state
 	var y := from.y
 	trail_n = 0

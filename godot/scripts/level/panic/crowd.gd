@@ -395,6 +395,7 @@ func _go(p: Dictionary, run := true) -> void:
 		else:
 			to = _random_cell(ly, crowd_spot)
 	if to.x < 0: to = U371.go(self, p)      # use371: sometimes a free spot by a prop (and any old spot is given back)
+	if to.x < 0: to = preload("res://scripts/level/life495/life495.gd").go(self, p)      # life495: sometimes over to someone for a chat
 	if to.x < 0:
 		var area: Rect2 = p.home
 		if p.flee_from != Vector3.ZERO:
@@ -580,6 +581,7 @@ func _step(p: Dictionary, dt: float, pp: Vector3) -> void:
 func _follow(p: Dictionary, dt: float) -> void:
 	if p.pi >= p.path.size():
 		if U371.arrive(self, p): return       # use371: onto the spot, then use the prop
+		if preload("res://scripts/level/life495/life495.gd").arrive(self, p): return       # life495: onto the spot, then chat
 		if p.role == "evac" and p.slot >= 0 and p.flee_from == Vector3.ZERO:
 			p.state = "queue"; p.t = rng.randf_range(0.5, 2.0)
 			if p.luggage: p.luggage.visible = false
@@ -825,7 +827,7 @@ func _say(p: Dictionary, id: String) -> void:
 	bark_player.global_position = p.pos + Vector3(0, 1.5, 0)
 	bark_player.play()
 	# subtitles for the full lines (not the screams), when they're close enough to hear the words
-	if not id.ends_with("_6") and p.pos.distance_to(Game.player.global_position if Game.player else p.pos) < 12.0:
+	if not id.ends_with("_6") and preload("res://scripts/level/a11y500/a11y500.gd").heard(bark_player, p.pos.distance_to(Game.player.global_position if Game.player else p.pos), -2.0):   # a11y500: was < 12 m
 		var who: String = id.split("_")[1]
 		Snd.line_started.emit(id, WHO.get(who, "citizen"), line_text(id))
 	if p.state == "react" or p.state == "queue": _play(p, "shout" if rng.randf() < 0.5 else "wave")

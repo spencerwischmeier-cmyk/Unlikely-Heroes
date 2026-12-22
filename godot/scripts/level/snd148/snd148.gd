@@ -80,7 +80,16 @@ func _exit_tree() -> void:
 func _collect() -> void:
 	if not is_instance_valid(L): return
 	var cell := {}
-	for n in L.find_children("*", "Node3D", true, false):
+	const L498 := preload("res://scripts/level/load498/load498.gd")
+	var found: Array = []
+	var nodes: Variant = await preload("res://scripts/level/load501/load501.gd").all(L, "Node3D", self)
+	if nodes == null: return
+	var ts := Time.get_ticks_usec()
+	for n in nodes:
+		if L498.due(ts):
+			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+			ts = Time.get_ticks_usec()
+		if not is_instance_valid(n) or not (n as Node).is_inside_tree(): continue
 		var hit := false
 		if n.has_meta("life144_banner"): hit = true
 		elif n is MeshInstance3D:
@@ -97,7 +106,8 @@ func _collect() -> void:
 		var key := Vector3i(int(floor(p.x / 4.0)), int(floor(p.y / 4.0)), int(floor(p.z / 4.0)))
 		if cell.has(key): continue
 		cell[key] = true
-		cloth.append(p)
+		found.append(p)
+	cloth.append_array(found)
 	ae = L.get_node_or_null("AmbientEmitters")
 	if ae != null:
 		for b in ae.bursts:

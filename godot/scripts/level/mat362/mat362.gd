@@ -12,6 +12,7 @@ extends Node
 ##  - STRETCH: listed UV-mapped pieces whose texture was smeared along one axis get a matching uv1_scale.
 ## Glass, water, puddles, screens, lenses and anything that glows are left alone.
 const Device := preload("res://scripts/device.gd")
+const Tex143 := preload("res://scripts/level/tex143/tex143.gd")
 const SKIP_NODE := ["SkyWorld", "Traffic", "Player", "Vesk", "Dodger", "Enemy", "Bot", "Crowd", "Citizen", "Cutscene", "MovieSet", "Sign", "sign", "Hud", "Pickup", "Collect"]
 const SKIP_MAT := ["glass", "water", "puddle", "wet", "chrome", "window", "screen", "lens", "glow", "lamp_bulb", "neon"]
 const BRIGHT_MAX := 0.62
@@ -68,7 +69,7 @@ func _pass(list: Array) -> void:
 				var m: Material = (n as MeshInstance3D).get_active_material(s) if n is MeshInstance3D else mesh.surface_get_material(s)
 				if m: mats.append(m)
 		for m in mats:
-			if done.has(m): continue
+			if done.has(m) or gtime < 24.0 and Tex143.waiting(m): continue      # (tex500: tex143 gives it its texture first)
 			done[m] = true
 			if m is StandardMaterial3D: _fix(m, n)
 			elif m is ShaderMaterial: _fix_sh(m, n)
@@ -144,7 +145,7 @@ func _avg(t: Texture2D) -> Color:
 	var c := Color(1, 1, 1)
 	var img := t.get_image()
 	if img:
-		if img.is_compressed(): img.decompress()
+		img = preload("res://scripts/level/mem500/mem500.gd").raw(img)
 		img = img.duplicate(); img.resize(16, 16, Image.INTERPOLATE_BILINEAR)
 		var acc := Vector3.ZERO
 		for y in 16:
