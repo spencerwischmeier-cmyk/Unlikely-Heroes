@@ -25,6 +25,7 @@ const Device := preload("res://scripts/device.gd")
 const V176 := preload("res://scripts/level/voice176/voice176.gd")
 const Jobs := preload("res://scripts/systems/side_jobs.gd")
 const GL := preload("res://scripts/level/gadget_locks.gd")
+const T496 := preload("res://scripts/level/text496/text496.gd")   # text496: wording (`--no-text496`)
 const Menus := preload("res://scripts/systems/menus.gd")
 const GREEN := Color(0.55, 1.0, 0.55)
 const GOLD := Color(1.0, 0.82, 0.3)
@@ -172,13 +173,13 @@ static func nearest(items: Array, from: Vector3) -> Dictionary:
 
 ## the objective in free roam while Vesk is in area i (-1: between areas, or as free roam starts)
 static func objective(items: Array, i: int, from: Vector3) -> String:
-	if items.is_empty(): return "Skyharbor is free, and you found it all"
-	if i < 0: return "Skyharbor is free. %d thing%s left to find" % [items.size(), "" if items.size() == 1 else "s"]
+	if items.is_empty(): return T496.v("Skyharbor is free, and you found it all!", "Skyharbor is free, and you found it all")
+	if i < 0: return T496.v("Skyharbor is free: %d thing%s left to find", "Skyharbor is free. %d thing%s left to find") % [items.size(), "" if items.size() == 1 else "s"]
 	var here := in_area(items, i)
 	if not here.is_empty(): return "%s: %s left" % [area_name(i), words(here)]
 	var near := nearest(items, from)
-	if near.area < 0: return "%s is done. %d left elsewhere" % [area_name(i), items.size()]
-	return "%s is done. Next: %s, %d left" % [area_name(i), area_name(near.area), in_area(items, near.area).size()]
+	if near.area < 0: return "%s %s done. %d left elsewhere" % [area_name(i), T496.is_are(area_name(i)), items.size()]
+	return "%s %s done. Next: %s, %d left" % [area_name(i), T496.is_are(area_name(i)), area_name(near.area), in_area(items, near.area).size()]
 
 # ---------------------------------------------------------------- hooks
 ## roam245.find_target: where a Ping's trail goes (null: something is within its 30 m pins already, or nothing is left)
@@ -245,11 +246,11 @@ func _start() -> void:
 	_sync_pins(items)
 	_pa_t = 12.0
 	_log("free roam: %d of %d left" % [_n, all().size()])
-	if _n > 0 and Game.hud: Game.hud.toast("THE CITY IS YOURS", "%d thing%s left. %sPause > Level Progress shows where." % [_n, "" if _n == 1 else "s", _ping_words()], GREEN, 6.0, "flag")
+	if _n > 0 and Game.hud: Game.hud.toast("THE CITY IS YOURS", T496.v("%d thing%s left to find. %sLevel Progress in the pause menu shows where.", "%d thing%s left. %sPause > Level Progress shows where.") % [_n, "" if _n == 1 else "s", _ping_words()], GREEN, 6.0, "flag")
 
 func _ping_words() -> String:
 	var dp: Node = Game.main.get_node_or_null("DodgerPing")
-	return "%s: Ping finds the nearest. " % dp.key_name() if dp and dp.is_unlocked() else ""
+	return T496.v("Press %s to ping the nearest. ", "%s: Ping finds the nearest. ") % dp.key_name() if dp and dp.is_unlocked() else ""
 
 func _busy_job() -> bool:
 	var sj: Node = Game.main.get_node_or_null("SideJobs")
@@ -280,7 +281,7 @@ func _found(items: Array) -> void:
 		var n := in_area(items, i).size()
 		if n == 0 and int(_area_left[i]) > 0 and not items.is_empty():
 			_log("area done: " + area_name(i))
-			Game.hud.toast("%s: ALL FOUND" % Menus.FIND_AREAS[i].name, "Nothing left to turn up here.", GREEN, 4.0, "star")
+			Game.hud.toast("%s: ALL FOUND" % Menus.FIND_AREAS[i].name, T496.v("You checked every last nook.", "Nothing left to turn up here."), GREEN, 4.0, "star")
 			if i == _area_of(Game.player.global_position): _cheer(AREA_IDS[i])
 		_area_left[i] = n
 	if items.is_empty() and not Game.data.collected.get(DONE_KEY, false): _finish_t = _t + 4.0     # after the last find's own card and chime

@@ -8,9 +8,17 @@ static var on := not OS.get_cmdline_user_args().has("--no-text496")
 static func v(new: String, old: String) -> String:
 	return new if on else old
 
-## "1 washer", "3 washers"
-static func count(n: int, one: String) -> String:
-	return "%d %s%s" % [n, one, "" if n == 1 else "s"]
+## "1 sprocket", "680 sprockets"
+static func nuts(n: int) -> String:
+	return "%d sprocket%s" % [n, "" if n == 1 and on else "s"]
+
+## "1 more sprocket", "680 more sprockets"
+static func more(n: int) -> String:
+	return "%d more sprocket%s" % [n, "" if n == 1 and on else "s"]
+
+## "Dock Plaza is", "Cargo Docks are"
+static func is_are(place: String) -> String:
+	return "are" if on and place in ["Cargo Docks", "Roof Gardens"] else "is"
 
 # ---------------------------------------------------------------- jobs495
 ## where the last snoop cam hangs, by landmark (jobs495.gd CAM_WHERE has compass words; same order)

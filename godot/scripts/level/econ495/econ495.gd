@@ -17,6 +17,7 @@ extends RefCounted
 ## Measured with econ495_log.gd / tools/econ495_sum.py; test: `--econ495-test` (econ495_test.gd).
 static var ON := not OS.get_cmdline_user_args().has("--no-econ495")
 
+const T496 := preload("res://scripts/level/text496/text496.gd")   # text496: wording (`--no-text496`)
 const GIFT_PRICE := { fund_fireworks = 250, fund_statue = 600 }
 const AHEAD := 32.0            # m from a kiosk's counter that the note is asked for
 
@@ -82,8 +83,8 @@ static func fact(id: String) -> String:
 		"hull_plate", "hull_plate_2":
 			return "Hull: %d cells instead of %d." % [Game.combat.max_hull + 1, Game.combat.max_hull] if Game.combat and "max_hull" in Game.combat else ""
 		"spring_coil": return "Dash ready in 0.42 s instead of 0.6 s."
-		"glide_fins": return "Gliding sinks 2.1 m a second instead of 3."
-		"ammo_pouch": return "30% more rounds in every blaster that uses ammo." if _ammo_gun() else "No use yet: the Arc Lancer needs no ammo. Get a second blaster first."
+		"glide_fins": return T496.v("Glides drop 2.1 m a second instead of 3 m.", "Gliding sinks 2.1 m a second instead of 3.")
+		"ammo_pouch": return "30% more rounds in every blaster that uses ammo." if _ammo_gun() else T496.v("Only helps blasters that use ammo, and you don't own one yet.", "No use yet: the Arc Lancer needs no ammo. Get a second blaster first.")
 		"spark_wrench": return "A wrench hit readies your dash at once."
 		"scrap_magnet": return "Pickups fly in from twice as far."
 	return ""
@@ -95,7 +96,7 @@ static func status(giz: Node, id: String, key: String) -> String:
 	var it: Dictionary = giz._item(id)
 	var short := int(it.price) - Game.nuts()
 	if short <= 0: return "%s %s and it's yours." % [f, key]
-	return "You need %d more sprockets. %s" % [short, f]
+	return "You need %s. %s" % [T496.more(short), f]
 
 ## the shop has just opened (gizmart.gd _open): the line under the shelf. The ammo top-up (weapons.gd) runs on the next frame.
 static func opened(giz: Node, fresh: bool) -> void:
@@ -112,7 +113,7 @@ static func opened(giz: Node, fresh: bool) -> void:
 		if not Game.has(r.id) and not _gift(r.id) and r.id != "bench" and int(giz._item(r.id).price) <= Game.nuts():
 			r.button.grab_focus(); break
 	var line := opening(giz, fresh)
-	if spent > 0: line = "Ammo topped up for %d sprockets. %s" % [spent, line]
+	if spent > 0: line = "Ammo topped up for %s. %s" % [T496.nuts(spent), line]
 	giz.info_text = line
 	giz._refresh()
 
@@ -122,9 +123,9 @@ static func opening(giz: Node, fresh := false) -> String:
 	var new := "NEW STOCK! " if fresh else ""
 	if w.is_empty(): return new + "You own every part on this shelf. Gizmart is speechless."
 	var can := w.filter(func(id): return int(giz._item(id).price) <= Game.nuts())
-	if not can.is_empty(): return new + ("You can afford the %s right now." % giz._item(can[0]).name if can.size() == 1 else "You can afford any one of %d things right now." % can.size())
+	if not can.is_empty(): return new + ("You can afford the %s right now." % giz._item(can[0]).name if can.size() == 1 else T496.v("You can afford any of %d things here. Take your pick!", "You can afford any one of %d things right now.") % can.size())
 	var g: Dictionary = giz._item(w[0])
-	return new + "Next up: %s, %d sprockets to go." % [g.name, int(g.price) - Game.nuts()]
+	return new + "Next up: %s, %s to go." % [g.name, T496.nuts(int(g.price) - Game.nuts())]
 
 ## after a buy (gizmart.gd _buy): a part this one opens goes on the shelf at once, picked and pointed out
 static func bought(giz: Node, id: String) -> void:

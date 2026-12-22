@@ -63,7 +63,7 @@ func _run() -> void:
 	_reset(["turbines"])
 	g._open(0, false)
 	var up: Array = names.call()
-	_check(up.find("ammo_pouch") > up.find("heavy_head") and E495.fact("ammo_pouch").begins_with("No use yet"), "ammo pouch last without an ammo blaster")
+	_check(up.find("ammo_pouch") > up.find("heavy_head") and (E495.fact("ammo_pouch").begins_with("No use yet") or E495.fact("ammo_pouch").begins_with("Only helps")), "ammo pouch last without an ammo blaster")
 	g._close()
 	Game.unlock("scatter_bloom")
 	if not await F.wait(self, 0.2): return

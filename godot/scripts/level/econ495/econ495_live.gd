@@ -1,6 +1,7 @@
 extends Node
 ## econ495 AHEAD: one small note when Vesk walks up to a kiosk with enough for something he hasn't been told about. It goes
 ## through the teaching queue (systems/teach.gd), so it waits for a quiet moment and is dropped if none comes.
+const T496 := preload("res://scripts/level/text496/text496.gd")   # text496: wording (`--no-text496`)
 const E495 := preload("res://scripts/level/econ495/econ495.gd")
 const Teach := preload("res://scripts/systems/teach.gd")
 const KEY := "econ495:"            # Game.data.collected: told once per item, kept in the save
@@ -38,5 +39,6 @@ func _show(i: int) -> float:
 	if ids.is_empty() or near() != i or Game.hud == null: return 0.1
 	for id in ids: Game.data.collected[KEY + id] = true
 	_quiet = GAP
+	if T496.on: Game.hud.toast(_giz._item(ids[-1]).name, "You can afford it at Gizmart now.", Color(0.55, 1.0, 0.45), 2.4); return 2.9   # (the longer names ran off the card)
 	Game.hud.toast_small("GIZMART: %s IN REACH" % _giz._item(ids[-1]).name, Color(0.55, 1.0, 0.45))
 	return 1.9

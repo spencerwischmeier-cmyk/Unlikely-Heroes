@@ -127,8 +127,10 @@ func _status(j: Node, old: String) -> String:
 		var left := float(run.drone_t) - float(run.t)
 		if left <= 0.0: return "THE DRONE LANDED FIRST"
 		var gap := int(round(_lead(j, run)))
+		if T496.on: return "%s   LANDS IN %.1f S" % ["NECK AND NECK" if gap == 0 else ("%d M AHEAD" % gap if gap > 0 else "%d M BEHIND" % -gap), left]   # (the long form ran under the clock)
 		return "%s   LANDS IN %.1f S" % ["NECK AND NECK" if gap == 0 else ("YOU LEAD BY %d M" % gap if gap > 0 else "DRONE LEADS BY %d M" % -gap), left]
 	if run.id == "stamps": return "STAMPS %d/%d   HORN 0:%02d   GOLD 0:%02d" % [int(run.get("lit", 0)), j.plates.size(), int(_par(run)), int(_gold("stamps"))]   # (the long form ran under the clock)
+	if T496.on and run.id == "sprint": return "GATES %d/%d   PAR %.1f S   GOLD %.1f S" % [int(run.get("next", 0)), j.rings.size(), _par(run), _gold("sprint")]
 	return old
 
 func _prize(j: Node, run: Dictionary) -> String:
