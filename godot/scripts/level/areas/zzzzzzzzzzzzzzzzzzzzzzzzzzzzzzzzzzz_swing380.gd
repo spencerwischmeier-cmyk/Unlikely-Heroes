@@ -3,3 +3,5 @@ extends RefCounted
 static func build(L) -> void:
 	if OS.get_cmdline_user_args().has("--swing380-probe"):
 		var p: Node = load("res://scripts/level/swing380/swing380_probe.gd").new(); p.name = "Swing380Probe"; L.add_child(p)
+	if OS.get_cmdline_user_args().has("--swing503-edge"):   # swing503: the Gardens walkway edge fall probe
+		var e: Node = load("res://scripts/level/swing503/swing503_edge.gd").new(); e.name = "Swing503Edge"; L.add_child(e)
