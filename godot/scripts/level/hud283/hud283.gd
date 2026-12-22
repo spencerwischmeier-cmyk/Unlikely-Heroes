@@ -38,7 +38,7 @@ func _process(dt: float) -> void:
 			elif p.ends_with("dodger_ping.gd"): _dp = n
 	# 2. objective clear of the hull ring
 	var S: float = h.h93.S
-	var want: float = 8.0 + 128.0 * S - 14.0 * S + OBJ_DROP
+	var want: float = 8.0 + 128.0 * S - 14.0 * S + OBJ_DROP * preload("res://scripts/level/a11y497/a11y497.gd").v(1.0, 1.4)
 	if absf(h.objective.offset_top - want) > 0.01:
 		var hgt: float = h.objective.offset_bottom - h.objective.offset_top
 		# display317: hud93's layout pass (every 0.5 s) moves only the top edge back, so measuring the height each time

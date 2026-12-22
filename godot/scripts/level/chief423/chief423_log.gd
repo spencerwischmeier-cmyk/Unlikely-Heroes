@@ -46,6 +46,7 @@ static func wanted() -> bool:
 var stills_dir := ""
 var snaps := {}
 var pending: Array = []        # [t, name]
+var lazy := OS.get_cmdline_user_args().has("--chief423-lazy")     # draw only the stills (software rendering: minutes instead of half an hour)
 func _snap(name: String, after: float) -> void:
 	if stills_dir == "" or snaps.has(name): return
 	snaps[name] = true
@@ -53,6 +54,7 @@ func _snap(name: String, after: float) -> void:
 func _shoot_pending() -> void:
 	for i in range(pending.size() - 1, -1, -1):
 		if t >= float(pending[i][0]):
+			if lazy: RenderingServer.force_draw(false, 0.03); RenderingServer.force_draw(false, 0.03)
 			var img := get_viewport().get_texture().get_image()
 			if img: img.save_png("%s/%s.png" % [stills_dir, pending[i][1]]); _w("STILL %.2f %s" % [t, pending[i][1]])
 			pending.remove_at(i)
@@ -65,6 +67,7 @@ func _ready() -> void:
 	f = FileAccess.open(out, FileAccess.WRITE)
 	for a in OS.get_cmdline_user_args(): if a.begins_with("--chief423-stills="): stills_dir = a.substr(18); DirAccess.make_dir_recursive_absolute(stills_dir)
 	var on := not OS.get_cmdline_user_args().has("--no-chief423") and not Device.phone()
+	if lazy: RenderingServer.render_loop_enabled = false
 	_w("RUN chief423=%s" % ["on" if on else "off"])
 	Game.player_hit_from.connect(_on_hit_from)
 	Game.bot_hit.connect(_on_bot_hit)
@@ -276,6 +279,8 @@ func _physics_process(dt: float) -> void:
 			_close_tell()
 			tell = {"kind": "fan" if br == "fan_wind" else "charge", "t0": t, "seen": seen}
 			if br == "rev": _snap("rev" if seen else "rev_off", 0.5)
+			var x = chief.get("x495")
+			if x != null and x.second: _snap("again_" + tell.kind, 0.6)     # chief495: the second half's second attack
 		elif br == "charge" and not tell.is_empty() and tell.kind == "charge": tell["fired"] = t
 		elif br == "shield": phases.append([t, "panel_up", seen]); _snap("panel", 0.6)
 		last_brain = br
