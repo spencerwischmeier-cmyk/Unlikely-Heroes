@@ -60,6 +60,7 @@ func _is_chain_hook(n: Node) -> bool:
 	return false
 
 # ------------------------------------------------------------------ K: spikes
+const A498 := preload("res://scripts/level/arena498/arena498.gd")
 func _spikes() -> void:
 	var walks := _walkways()
 	var rng := RandomNumberGenerator.new(); rng.seed = 190190
@@ -77,7 +78,7 @@ func _spikes() -> void:
 		if _under_walk(ab, walks):
 			m.visible = false; stats.under += 1; continue
 		if ab.size.y > 8.0: continue                      # the big island keels stay; only the small ones thin out
-		if rng.randf() < 0.34: m.visible = false; stats.cones += 1
+		if rng.randf() < 0.34 and not A498.stands(L, ab): m.visible = false; stats.cones += 1      # arena498: not the dish's stand
 
 func _thin_mm(mmi: MultiMeshInstance3D, walks: Array, rng: RandomNumberGenerator, drop: float, kind: String) -> void:
 	var mm := mmi.multimesh
