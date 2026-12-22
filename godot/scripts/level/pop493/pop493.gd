@@ -17,6 +17,7 @@ extends Node
 ## Signs (SignBoard / SignDress / anything under a Label3D) and particles are not touched.
 ## `--pop222-log` prints what it changed.
 const P222 := preload("res://scripts/level/pop222/pop222.gd")
+const P589 := preload("res://scripts/level/pop589/pop589.gd")
 const MIN_END := 60.0
 const ROOTS := ["Spread_yard"]          # the yard and everything in it (YardLife included)
 
@@ -41,6 +42,7 @@ func _process(dt: float) -> void:
 			if r: _stack.append(r.get_instance_id())
 		for c in L.get_children():
 			if String(c.name).begins_with("Chaos_"): _stack.append(c.get_instance_id())
+			elif String(c.name).begins_with("Geo2") and P589.on(): _stack.append(c.get_instance_id())      # the glow lines on the added railings
 		if _stack.is_empty(): set_process(false); return
 	var budget := 400
 	while budget > 0 and not _stack.is_empty():
