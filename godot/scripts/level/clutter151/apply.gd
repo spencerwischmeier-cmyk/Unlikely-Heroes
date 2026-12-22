@@ -4,6 +4,7 @@ extends Node
 ## --clutter151-log prints what each entry matched (and warns about entries that matched nothing).
 const D506 := preload("res://scripts/level/draw506/draw506.gd")   # its put() moves an instance and its shadow
 const List := preload("res://scripts/level/clutter151/clutter151_list.gd")
+const S495 := preload("res://scripts/level/stuck495/stuck495.gd")   # stuck495
 const P303 := preload("res://scripts/level/phys303/phys303.gd")
 ## phys303: the sweeps (every 12 physics ticks for the level's first ~12 s) walked the whole tree up to six times each
 ## (~75 ms, one tick in twelve). Chaos groups and decals use boot299's kept lists (--no-boot299); the fx entry's
@@ -194,6 +195,7 @@ func _chaos(it: Dictionary) -> int:
 				if (mmi.global_transform * o - at).length() > it.r: continue
 				D506.put(mm, i, Transform3D(Basis.from_scale(Vector3.ONE * 0.0001), o))
 				_gone[key] = true
+				S495.litter_gone(mmi, i)     # stuck495: its solid box goes with it
 				n += 1
 		elif k.get_parent() == _L:
 			for c in k.get_children():

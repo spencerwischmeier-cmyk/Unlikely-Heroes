@@ -60,6 +60,7 @@ extends Node3D
 signal dead_at(pos: Vector3)
 signal half
 
+const R507 := preload("res://scripts/level/rail507/rail507.gd")      # the wrecked jib's rail up close (PC)
 const MagnetCrate := preload("res://scripts/magnet_crate.gd")
 const Finale := preload("res://scripts/chars/crane_finale.gd")
 const Polish := preload("res://scripts/chars/crane_polish.gd")
@@ -214,9 +215,11 @@ func _ready() -> void:
 	# outriggers (dropped in phase 2)
 	for c in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
 		var o := Node3D.new(); o.position = Vector3(c.x * 2.5, 0, c.y * 1.9); add_child(o)
-		_box(o, Vector3(0.35, 1.0, 0.35), yellow, Vector3(0, 0.7, 0))
-		_box(o, Vector3(1.0, 0.18, 1.0), dark, Vector3(0, 0.1, 0))
-		_box(o, Vector3(1.2, 0.25, 0.3), dark, Vector3(-c.x * 0.6, 1.1, 0))
+		if preload("res://scripts/level/rig514/rig514.gd").ON: preload("res://scripts/level/rig514/rig514.gd").build(o, c.x)     # rig514: jacks instead of boxes
+		else:
+			_box(o, Vector3(0.35, 1.0, 0.35), yellow, Vector3(0, 0.7, 0))
+			_box(o, Vector3(1.0, 0.18, 1.0), dark, Vector3(0, 0.1, 0))
+			_box(o, Vector3(1.2, 0.25, 0.3), dark, Vector3(-c.x * 0.6, 1.1, 0))
 		o.visible = false; outriggers.append(o)
 	turn.position.y = 1.6; add_child(turn)
 	if not no_feel: preload("res://scripts/chars/enemy122.gd").attach_boss(self, turn)     # enemy122: the turret rocks with the tracks
@@ -234,7 +237,8 @@ func _ready() -> void:
 	_box(turn, Vector3(2.62, 0.2, 1.22), yellow, Vector3(0, 1.2, -1.7))
 	# jib mount and the stub left when the jib is ripped off
 	stub.position = Vector3(0, 2.5, 0.8); turn.add_child(stub)
-	_box(stub, Vector3(1.0, 0.5, 0.5), dark, Vector3.ZERO)
+	if preload("res://scripts/level/rig514/rig514.gd").ON: preload("res://scripts/level/rig514/rig514.gd").mount(stub)     # rig514: a hinge bracket
+	else: _box(stub, Vector3(1.0, 0.5, 0.5), dark, Vector3.ZERO)
 	boom.position = Vector3(0, 2.5, 0.8); turn.add_child(boom)
 	for p in [Vector2(-0.35, -0.3), Vector2(0.35, -0.3), Vector2(-0.35, 0.3), Vector2(0.35, 0.3)]:
 		_box(boom, Vector3(0.12, 0.12, BOOM), yellow, Vector3(p.x, p.y, BOOM / 2))
@@ -251,12 +255,14 @@ func _ready() -> void:
 	mag_mat = StandardMaterial3D.new(); mag_mat.albedo_color = Color.BLACK; mag_mat.emission_enabled = true; mag_mat.emission = Color(1, 0.25, 0.19); mag_mat.emission_energy_multiplier = 3
 	var tr := TorusMesh.new(); tr.inner_radius = 0.92; tr.outer_radius = 1.08
 	var tri := MeshInstance3D.new(); tri.mesh = tr; tri.material_override = mag_mat; tri.position.y = -0.27; magnet.add_child(tri)
+	preload("res://scripts/level/boss543/boss543.gd").hoop(tri)
 	var cm2 := CylinderMesh.new(); cm2.top_radius = 0.035; cm2.bottom_radius = 0.035; cm2.height = 1.0
 	cable.mesh = cm2; cable.material_override = dark; cable.top_level = true; add_child(cable)
 	var rm := TorusMesh.new(); rm.inner_radius = 1.9; rm.outer_radius = 2.3; rm.rings = 48
 	warn_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; warn_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	warn_mat.albedo_color = Color(1, 0.19, 0.12, 0.7); warn_mat.no_depth_test = false
 	warn.mesh = rm; warn.material_override = warn_mat; warn.top_level = true; warn.scale = Vector3(1, 0.05, 1); add_child(warn)
+	preload("res://scripts/level/aim519/aim519.gd").ring(warn, warn_mat, 1.9, 2.3)     # aim519: flat and round
 	# collision: the body blocks Vesk; the cab is hittable
 	var cs := CollisionShape3D.new(); var sh := BoxShape3D.new(); sh.size = Vector3(4.2, 1.6, 4.4); cs.shape = sh; cs.position.y = 0.8
 	body.add_child(cs); add_child(body)
@@ -289,10 +295,13 @@ func _skin() -> void:
 			if n is MeshInstance3D: (n as MeshInstance3D).visible = false
 		_skin_model("res://models/chars/crane_boom.glb", boom, Vector3.ZERO, Vector3.ONE)
 	# the angry visor (eye_mat) and the rivet port (cab_glow) as overlays on the new cab
+	preload("res://scripts/level/eye509/eye509.gd").visor(eye_mat)     # eye509: rows of lamps, not one blown-out bar
 	for sx in [-1.0, 1.0]:
 		var e := _box(turn, Vector3(0.62, 0.2, 0.08), eye_mat, Vector3(0.31 * sx, 1.93, 1.4), Vector3(0, 0, 0.2 * sx))
+		preload("res://scripts/level/boss543/boss543.gd").frame(e)
 		e.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var port := _box(turn, Vector3(1.0, 0.22, 0.06), cab_glow, Vector3(0, 1.28, 1.44))
+	preload("res://scripts/level/boss543/boss543.gd").frame(port, 6)
 	port.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# roof warning lamps: they flash on every attack wind-up and never stop in phase 2
 	lamp_mat = StandardMaterial3D.new(); lamp_mat.albedo_color = Color(1, 0.2, 0.1); lamp_mat.emission_enabled = true
@@ -301,6 +310,7 @@ func _skin() -> void:
 		var lm := SphereMesh.new(); lm.radius = 0.1; lm.height = 0.2
 		var l := MeshInstance3D.new(); l.mesh = lm; l.material_override = lamp_mat; l.position = Vector3(0.66 * sx, 2.66, 0.81)
 		l.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; turn.add_child(l)
+		preload("res://scripts/level/boss543/boss543.gd").lamp(l)
 	for sx in [-1.0, 1.0]:
 		var st := Node3D.new(); st.position = Vector3(0.41 * sx, 3.15, -1.1); turn.add_child(st); stacks.append(st)
 
@@ -316,6 +326,7 @@ func _skin_model(path: String, parent: Node3D, pos: Vector3, scl: Vector3) -> No
 				if skin_mats.size() < 4: skin_mats.append(src)
 				var c := (src as StandardMaterial3D).duplicate() as StandardMaterial3D
 				c.emission_enabled = true; c.emission = Color(1, 0.9, 0.8); c.emission_energy_multiplier = 0.0
+				preload("res://scripts/level/metal507/metal507.gd").wear(c, 0.8)     # metal507: the jib
 				g.set_surface_override_material(i, c); flash_mats.append(c)
 	return m
 
@@ -377,7 +388,8 @@ func _build_rail(steel: Material) -> void:
 	rail_path.curve = curve
 	var tube := CSGPolygon3D.new(); tube.mode = CSGPolygon3D.MODE_PATH; tube.path_node = NodePath("..")
 	var poly := PackedVector2Array()
-	for k in 10: poly.append(Vector2(cos(k * TAU / 10), sin(k * TAU / 10)) * 0.13)
+	var ns := R507.sides()
+	for k in ns: poly.append(Vector2(cos(k * TAU / ns), sin(k * TAU / ns)) * 0.13)
 	tube.polygon = poly; tube.path_interval_type = CSGPolygon3D.PATH_INTERVAL_DISTANCE; tube.path_interval = 0.4
 	tube.path_rotation = CSGPolygon3D.PATH_ROTATION_PATH_FOLLOW; tube.smooth_faces = true; tube.material = steel; tube.path_local = true
 	rail_path.add_child(tube)
@@ -389,6 +401,7 @@ func _build_rail(steel: Material) -> void:
 	gt.polygon = gp; gt.path_interval_type = CSGPolygon3D.PATH_INTERVAL_DISTANCE; gt.path_interval = 0.4
 	gt.path_rotation = CSGPolygon3D.PATH_ROTATION_PATH_FOLLOW; gt.material = rail_glow; gt.path_local = true
 	rail_path.add_child(gt)
+	R507.fit(rail_path, curve)
 	# struts holding the rail onto the track
 	for u in [0.2, 0.42, 0.62]:
 		var p := curve.sample_baked(curve.get_baked_length() * u)
@@ -515,7 +528,7 @@ func kit_stun(secs: float, text: String, col: Color) -> bool:
 	return true
 
 func _hurt(amount: float) -> bool:
-	hp -= amount; flash = 1.0
+	hp -= amount; flash = 1.0; preload("res://scripts/level/flash503/flash503.gd").hit(self)     # flash503
 	jolt_v -= minf(2.2, 0.6 + amount * 0.25) * preload("res://scripts/level/flinch403/flinch403.gd").boss_k()   # flinch403: a recoil you can see (visual only)
 	if amount >= 3.0: Snd.at("chars_crane_hurt", center(), 0, 0.1, 0.8)
 	if amount >= 3.0 and not no_feel and state not in ["dying", "rip"]: _big_hit(amount)
@@ -557,6 +570,7 @@ func _fan_build() -> void:
 		var mi := MeshInstance3D.new(); mi.mesh = cm; mi.material_override = fan_mat; mi.top_level = true
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.visible = false
 		add_child(mi); fan_lines.append(mi)
+		preload("res://scripts/level/aim519/aim519.gd").line(mi)     # aim519: a smooth beam
 
 func _fan_hide() -> void:
 	for l in fan_lines: (l as Node3D).visible = false
@@ -586,6 +600,7 @@ func _fan_tell(from: Vector3, charge: float, locked: bool) -> void:
 		var w := 1.0 + charge * 1.5
 		l.global_transform = preload("res://scripts/level/boss449/boss449.gd").fan_xf(d, ln, w, from)   # boss449: the line runs cab to target (was a mid-lane stub)
 	fan_mat.albedo_color = Color(1, 0.85, 0.5, 0.85) if locked else Color(1, 0.3, 0.1, 0.2 + charge * 0.4)
+	for l in fan_lines: preload("res://scripts/level/aim519/aim519.gd").tint(l, fan_mat)
 
 ## Quake rings: expanding shockwaves along the ground. Vesk has to be in the air as one passes him.
 ## The quake ring's torus and material are built once and shared (a fresh 64-ring torus per ring was a
@@ -597,7 +612,8 @@ static func quake_ring_res() -> Array:
 		var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 		m.albedo_color = Color(1, 0.55, 0.2, 0.9)
-		_quake_res = [tm, m]
+		if preload("res://scripts/level/wave513/wave513.gd").ON: preload("res://scripts/level/wave513/wave513.gd").dress(m)     # wave513: a low wave, same radius
+		_quake_res = [preload("res://scripts/level/wave513/wave513.gd").mesh(0.3, 0.5) if preload("res://scripts/level/wave513/wave513.gd").ON else tm, m]
 	return _quake_res
 
 func _quake_ring() -> void:
@@ -678,6 +694,7 @@ func _build_lip() -> void:
 		lip = MultiMeshInstance3D.new(); lip.multimesh = mm; lip.material_override = lip_mat
 		lip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; lip.top_level = true
 		add_child(lip)
+		preload("res://scripts/level/lip520/lip520.gd").lamps(lip, lip_mat)     # lip520: trays with a glass strip
 	var xfs: Array = []
 	var r := area
 	var sides := [[Vector2(r.position.x, r.position.y), Vector2(r.end.x, r.position.y), Vector2(0, -1)],
@@ -738,7 +755,8 @@ func _physics_process(dt: float) -> void:
 	flash = maxf(0.0, flash - dt * 7.0)
 	stun_t = maxf(0.0, stun_t - dt)
 	stun_immune = maxf(0.0, stun_immune - dt)
-	var hg: float = preload("res://scripts/level/a11y217/a11y217.gd").hit_glow(self, flash * 1.5, dt)   # a11y217: soft under reduced flashing
+	var hg: float = preload("res://scripts/level/a11y217/a11y217.gd").hit_glow(self, flash * preload("res://scripts/level/flash503/flash503.gd").peak(1.5), dt)   # a11y217: soft under reduced flashing
+	if hg <= 0.0: preload("res://scripts/level/flash503/flash503.gd").clear(self, Color(1, 0.9, 0.8))     # flash503
 	for m in flash_mats: m.emission_energy_multiplier = hg + (0.12 + sin(t * (4.0 if preload("res://scripts/level/a11y217/a11y217.gd").on() else 25.0)) * 0.1 if stun_t > 0.0 else 0.0)
 	crates = crates.filter(func(c): return is_instance_valid(c) and not c.dead)
 	var hero := player.global_position

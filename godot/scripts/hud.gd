@@ -136,7 +136,9 @@ var prompt_a := 0.0
 var prompt_text := ""
 var banner_title := ""
 var banner_sub := ""
+const P496 := preload("res://scripts/level/pad496/pad496.gd")
 const P495 := preload("res://scripts/level/pad495/pad495.gd")
+const P498 := preload("res://scripts/level/pad498/pad498.gd")
 const A497 := preload("res://scripts/level/a11y497/a11y497.gd")   # a11y497: LARGE text grows the whole HUD (`--no-a11y497`)
 const A496 := preload("res://scripts/level/a11y496/a11y496.gd")   # a11y496: wrapped cards read evenly (`--no-a11y496`)
 var banner_col := GOLD
@@ -369,14 +371,15 @@ func toast(title: String, sub := "", color := GOLD, seconds := 3.6, icon := "") 
 
 ## the card itself (hud93 calls this when its queue lets a card through)
 func toast_now(title: String, sub := "", color := GOLD, seconds := 3.6, icon := "") -> Control:
+	title = P498.now(title); sub = P498.now(sub)   # pad498: a card that waited names the buttons in hand now
+	var raw := [title, sub]
 	if icon == "": icon = _guess_icon(title)
 	var tp: Array = T264.toast_parts(head, title, sub, 342.0); title = tp[0]; sub = tp[1]   # text264: long titles fit the card
 	var card := Control.new()
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var w := 422.0
-	var sub_h := 0.0
-	if sub != "": sub_h = body.get_multiline_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, w - 96, 17).y
-	card.custom_minimum_size = Vector2(w, maxf(62.0, 44.0 + sub_h + 10.0))
+	card.custom_minimum_size = Vector2(w, toast_h(sub))
+	card.set_meta("raw", raw)
 	card.set_meta("d", {title = title, sub = sub, color = color, icon = icon, born = t})
 	card.draw.connect(_draw_toast.bind(card))
 	toast_box.add_child(card)
@@ -390,12 +393,17 @@ func toast_now(title: String, sub := "", color := GOLD, seconds := 3.6, icon := 
 	tw.tween_callback(card.queue_free)
 	return card
 
+## a card's height for the line under its title
+func toast_h(sub: String) -> float:
+	return maxf(62.0, 54.0 + (P496.height(body, sub, 17, 422.0 - 96) if sub != "" else 0.0))
+
 ## A one-line toast (ammo pickups, progress ticks).
 func toast_small(text: String, color := Color(1, 1, 1)) -> void:
 	toast(text, "", color, 1.4)
 
 func show_banner(title: String, sub := "", color := GOLD) -> void:
 	if h93 != null and not h93.banner_ok(title, sub): return
+	P498.banner = sub
 	if P495.ON: sub = _touch_words(sub)   # pad495: the buttons in hand, like the objective
 	banner_title = title; banner_sub = sub; banner_col = color; banner_t = 3.2
 
@@ -496,7 +504,7 @@ func _process(dt: float) -> void:
 	_redraw()
 	for f in flyers: f.t += dt
 	flyers = flyers.filter(func(f): return f.t < f.delay + 0.55)
-	flyer_layer.queue_redraw()
+	preload("res://scripts/level/hudrest510/hudrest510.gd").tick(flyer_layer, not flyers.is_empty())
 
 # ---------- redraw scheduling ----------
 ## Redrawing every HUD panel every frame cost about 5 ms a frame on the PC (52 -> 70 fps at the plaza
@@ -516,6 +524,8 @@ var _sig_log := OS.get_cmdline_user_args().has("--hud-sig-log")
 var _redraw_all := OS.get_cmdline_user_args().has("--hud-redraw-all")
 ## set by systems/phone_hud_cache.gd: the slow panels redraw together, on one frame in 15 unless their state
 ## changed (they are cached on phones)
+const H500 := preload("res://scripts/level/hud500/hud500.gd")
+var _h500 := H500.new()
 var sync_slow := false
 
 func _state_sig() -> int:
@@ -540,9 +550,13 @@ func _state_sig() -> int:
 
 func _redraw() -> void:
 	var fast: Array = [threats, cross, boss, banner, subs, waypoint, lvup, results, wstrip]
-	for c in fast: c.queue_redraw()
+	if H500.ON and not _redraw_all: fast.erase(subs)
+	preload("res://scripts/level/hudrest510/hudrest510.gd").hud(self, fast)      # hudrest510: the ones with something to show
 	for c in toast_box.get_children(): c.queue_redraw()
 	var slow: Array = [vitals, objective, wallet, collect, weapon, waves, saved, prompt]
+	if H500.ON and not _redraw_all:        # hud500: each panel when what it shows changes
+		_h500.run(self, {vitals = vitals, objective = objective, wallet = wallet, collect = collect, weapon = weapon, waves = waves, saved = saved, prompt = prompt, subs = subs}, sync_slow)
+		return
 	var sig := _state_sig()
 	if sig != _last_sig:
 		_last_sig = sig; _hot_t = 0.25
@@ -672,8 +686,8 @@ func _draw_objective() -> void:
 		var ca := obj_k * 0.8 * a
 		var line := obj_text
 		var cfs := A497.fs(15)
-		while line.length() > 8 and body.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, cfs).x > P495.chip_w(obj_text) * cfs / 15.0: line = line.substr(0, line.length() - 4) + "..."
-		var cw := body.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, cfs).x + 62.0
+		while line.length() > 8 and P496.width(body, line, cfs) > P495.chip_w(obj_text) * cfs / 15.0: line = line.substr(0, line.length() - 4) + "..."
+		var cw := P496.width(body, line, cfs) + 62.0
 		var cr := Rect2(30, 14, cw, 32)
 		HD.panel(ci, cr, OBJ_COL, 10, -0.12, ca)
 		HD.icon(ci, "flag", Vector2(46, 30), 9, OBJ_COL, ca)
@@ -683,11 +697,11 @@ func _draw_objective() -> void:
 	var slide := (1.0 - a) * (1.0 - a) * -50.0
 	var fresh := clampf(1.0 - (obj_t - 0.35) / 2.5, 0.0, 1.0)     # glow while the objective is new
 	var fs := 21
-	var tw := body.get_string_size(obj_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-	if U495.one_line(body, obj_text, 18, 540.0) and tw > 540.0: fs = 18; tw = body.get_string_size(obj_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var tw := P496.width(body, obj_text, fs)
+	if U495.one_line(body, obj_text, 18, 540.0) and tw > 540.0: fs = 18; tw = P496.width(body, obj_text, fs)
 	var two := tw > 540.0          # long objectives wrap onto a second line instead of being cut off
 	if two: fs = 18
-	var wrap := A496.even(body, obj_text, 540.0, 18) if two else 540.0   # a11y496
+	var wrap := P496.even(body, obj_text, 540.0, 18) if two else 540.0   # a11y496
 	var w := clampf((wrap if two else tw) + 92.0, 260.0, 640.0)
 	var h := 82.0 if two else 54.0
 	var r := Rect2(30 + slide, 14, w, h)
@@ -699,6 +713,7 @@ func _draw_objective() -> void:
 		HD.text(ci, head, Vector2(A497.v(150, 172) + slide, 34), "NEW", A497.fs(15), Color(1, 1, 1, fresh), 0, 4, a)
 	if two:
 		var pos := Vector2(66 + slide, 56)
+		if P496.draw(ci, body, pos, obj_text, fs, Color(1, 1, 1, a), HD.capped_outline(fs, 5), Color(HD.INK, a), wrap, 2): return
 		ci.draw_multiline_string_outline(body, pos, obj_text, HORIZONTAL_ALIGNMENT_LEFT, wrap, fs, 2, HD.capped_outline(fs, 5), Color(HD.INK, a))
 		ci.draw_multiline_string(body, pos, obj_text, HORIZONTAL_ALIGNMENT_LEFT, wrap, fs, 2, Color(1, 1, 1, a))
 	else:
@@ -831,7 +846,7 @@ func _draw_weapon() -> void:
 	var ls := 1.0 + 0.3 * sin(lvl_pop * PI)
 	var lr := Rect2(mc.x - 30 * ls, mc.y + 36, 60 * ls, 28 * ls)
 	HD.panel(ci, lr, GOLD if maxed else Color.WHITE, 9, 0.0, 1.0, Color(0.55, 0.4, 0.08, 0.97) if maxed else HD.PANEL_TOP, Color(0.3, 0.2, 0.04, 0.97) if maxed else HD.PANEL_BOT)
-	HD.text(ci, head, Vector2(mc.x, lr.position.y + 22 * ls), "V%d" % lv, int(20 * ls), GOLD if maxed else Color.WHITE, 1, 5)
+	HD.text_pop(ci, head, Vector2(mc.x, lr.position.y + 22 * ls), "V%d" % lv, 20, ls, GOLD if maxed else Color.WHITE, 1, 5, 1.0, Transform2D(0.0, Vector2(s, s), 0.0, Vector2(400, 80) * (1.0 - s)))
 	_draw_secondary_tag(ci, id, wc)
 	ci.draw_set_transform(Vector2.ZERO)
 
@@ -894,7 +909,7 @@ func _draw_boss() -> void:
 	var br := Rect2(98, 45, 552, 18)
 	ci.draw_colored_polygon(HD.rrect(br.grow(2.5), 9), Color(HD.INK, a))
 	ci.draw_colored_polygon(HD.rrect(br, 8), Color(0.12, 0.04, 0.06, a))
-	if boss_trail > f and fill_in >= 1.0:
+	if boss_trail > f and fill_in >= 1.0 and br.size.x * boss_trail > 0.5:     # boss518: under 0.01 px wide it is no polygon (an error as he dies)
 		ci.draw_colored_polygon(HD.rrect(Rect2(br.position, Vector2(br.size.x * boss_trail, br.size.y)), 8), Color(1, 0.92, 0.75, 0.85 * a))
 	if f > 0.005:
 		var fr := Rect2(br.position, Vector2(maxf(16.0, br.size.x * f), br.size.y))
@@ -1272,7 +1287,7 @@ func _waypoint_spot(w: Vector3, dt: float) -> void:
 var _wp_was_edge := false
 
 func _draw_waypoint() -> void:
-	if wp_a <= 0.01: return
+	if wp_a <= 0.01: preload("res://scripts/level/hudrest510/hudrest510.gd").hide_parts(waypoint); return
 	if M369.TRACK and _wp_show:
 		var w = _objective_world()
 		if w != null and get_viewport().get_camera_3d() != null: _waypoint_spot(w, _wp_dt)
@@ -1281,12 +1296,19 @@ func _draw_waypoint() -> void:
 	var a := wp_a
 	var bob := sin(t * 3.0) * 4.0
 	var p := wp_pos + Vector2(0, bob if not wp_edge else 0.0)
+	if preload("res://scripts/level/hudrest510/hudrest510.gd").ON:      # hudrest510: the still parts are kept and moved, only the ring, the arrow and the number are redrawn
+		preload("res://scripts/level/hudrest510/hudrest510.gd").pin(self, p, a); return
+	_wp_beam(ci, p, a); _wp_ring(ci, p, a); _wp_body(ci, p, a); _wp_arrow(ci, p, a); _wp_chip(ci, p, a); _wp_num(ci, p, a)
+
+func _wp_beam(ci: CanvasItem, p: Vector2, a: float) -> void:
 	# a diamond pin with the objective flag, a beam below it and the distance chip
 	if not wp_edge:
 		for k in 6:
 			ci.draw_circle(p + Vector2(0, 30 + k * 7), 2.2 - k * 0.25, Color(OBJ_COL, (0.7 - k * 0.11) * a), true, -1, true)
+func _wp_ring(ci: CanvasItem, p: Vector2, a: float) -> void:
 	var pulse := fposmod(t * 0.9, 1.0)
 	ci.draw_arc(p, 22 + pulse * 18, 0, TAU, 32, Color(OBJ_COL, 0.5 * (1.0 - pulse) * a), 2.5, true)
+func _wp_body(ci: CanvasItem, p: Vector2, a: float) -> void:
 	var dia := PackedVector2Array([p + Vector2(0, -26), p + Vector2(22, 0), p + Vector2(0, 26), p + Vector2(-22, 0)])
 	var dia_o := PackedVector2Array([p + Vector2(0, -32), p + Vector2(28, 0), p + Vector2(0, 32), p + Vector2(-28, 0)])
 	ci.draw_colored_polygon(PackedVector2Array([dia_o[0] + Vector2(1.5, 4), dia_o[1] + Vector2(1.5, 4), dia_o[2] + Vector2(1.5, 4), dia_o[3] + Vector2(1.5, 4)]), Color(0, 0, 0, 0.3 * a))
@@ -1297,6 +1319,7 @@ func _draw_waypoint() -> void:
 	var body := PackedVector2Array([p + Vector2(0, -23), p + Vector2(19, 0), p + Vector2(0, 23), p + Vector2(-19, 0)])
 	ci.draw_polygon(body, PackedColorArray([Color(0.55, 0.4, 0.08, a), Color(0.35, 0.24, 0.05, a), Color(0.2, 0.13, 0.03, a), Color(0.4, 0.28, 0.06, a)]))
 	HD.icon(ci, "flag", p, 11, OBJ_COL, a)
+func _wp_arrow(ci: CanvasItem, p: Vector2, a: float) -> void:
 	# arrow pointing off-screen when pinned to the edge
 	if wp_edge:
 		var d := wp_dir
@@ -1304,13 +1327,22 @@ func _draw_waypoint() -> void:
 		var tip := p + d * (44 + sin(t * 6.0) * 3.0)
 		ci.draw_colored_polygon(PackedVector2Array([tip + d * 4, p + d * 30 + sd * 15, p + d * 30 - sd * 15]), Color(HD.INK, a))
 		ci.draw_colored_polygon(PackedVector2Array([tip, p + d * 32 + sd * 11, p + d * 32 - sd * 11]), Color(OBJ_COL, a))
+func _wp_txt() -> String:
+	return "%d m" % int(round(wp_dist))
+
+func _wp_chip_at() -> Vector2:
+	return Vector2(0, -56) if wp_edge and wp_dir.y > 0.5 else Vector2(0, 52 if wp_edge else 78)
+
+func _wp_chip(ci: CanvasItem, p: Vector2, a: float) -> void:
 	# distance chip
-	var txt := "%d m" % int(round(wp_dist))
-	var tw := head.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, A497.fs(17)).x
-	var cp := p + (Vector2(0, -56) if wp_edge and wp_dir.y > 0.5 else Vector2(0, 52 if wp_edge else 78))
+	var tw := head.get_string_size(_wp_txt(), HORIZONTAL_ALIGNMENT_LEFT, -1, A497.fs(17)).x
+	var cp := p + _wp_chip_at()
 	var r := Rect2(cp - Vector2(tw * 0.5 + 12, 13), Vector2(tw + 24, 26))
 	HD.panel(ci, r, OBJ_COL, 9, 0.12, a)
-	HD.text(ci, head, Vector2(cp.x, cp.y + 7), txt, A497.fs(17), Color(1, 0.95, 0.75), 1, 4, a)
+
+func _wp_num(ci: CanvasItem, p: Vector2, a: float) -> void:
+	var cp := p + _wp_chip_at()
+	HD.text(ci, head, Vector2(cp.x, cp.y + 7), _wp_txt(), A497.fs(17), Color(1, 0.95, 0.75), 1, 4, a)
 
 # ---------------------------------------------------------------- level-up card
 ## A weapon level-up gets its own card just above the weapon panel: the emblem spins in over turning rays,
@@ -1360,7 +1392,7 @@ func _draw_lvup() -> void:
 		var pop := 1.0 + (0.25 * sin(clampf((el - 0.5) / 0.3, 0, 1) * PI) if on else 0.0)
 		var crs := Rect2(cr.get_center() - cr.size * 0.5 * pop, cr.size * pop)
 		HD.panel(ci, crs, GOLD if on else Color(0.7, 0.75, 0.85), 8, 0.0, a * (1.0 if on else 0.7), Color(0.55, 0.4, 0.08, 0.97) if on else HD.PANEL_TOP, Color(0.3, 0.2, 0.04, 0.97) if on else HD.PANEL_BOT)
-		HD.text(ci, head, Vector2(crs.get_center().x, crs.position.y + 21 * pop), "V%d" % lvn, int(20 * pop), GOLD if on else Color(0.8, 0.85, 0.95), 1, 4, a)
+		HD.text_pop(ci, head, Vector2(crs.get_center().x, crs.position.y + 21 * pop), "V%d" % lvn, 20, pop, GOLD if on else Color(0.8, 0.85, 0.95), 1, 4, a)
 	HD.icon(ci, "dash", Vector2(x + 70, r.position.y + U495.v(60, 66)), 9, GOLD, a)
 	for k in 5:
 		var pc := Vector2(x + 210 + k * 32, r.position.y + U495.v(60, 66))
@@ -1439,14 +1471,14 @@ func _draw_prompt() -> void:
 	var key := ""
 	var label := prompt_text.strip_edges()
 	var sp := label.find("  ")
-	if sp > 0 and sp <= 6:
+	if sp > 0 and sp <= P496.prompt_len(_pad()):
 		key = label.substr(0, sp); label = label.substr(sp).strip_edges()
 	# touch: the interact / hook keys are the on-screen USE button
 	if key in ["E", "Y"] and preload("res://scripts/device.gd").touch(): key = "USE"
 	elif key == "E" and not _pad(): key = preload("res://scripts/pc_settings.gd").label("interact", "E")   # settings: rebound USE key
 	var fs := 22
 	var lw := head.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-	var kw := (maxf(34.0, head.get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 18.0) + 12.0) if key != "" else 0.0
+	var kw := (P496.cap_w(key, _pad(), maxf(34.0, head.get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 18.0)) + 12.0) if key != "" else 0.0
 	var w := lw + kw + 44.0
 	var bob := sin(t * 4.0) * 2.0
 	var r := Rect2(320 - w * 0.5, 8 + bob, w, 44)
@@ -1466,7 +1498,7 @@ func _draw_banner() -> void:
 	var grow := 0.85 + 0.15 * clampf((3.2 - banner_t) / 0.25, 0.0, 1.0)
 	var cx := 640.0
 	var tw := head.get_string_size(banner_title, HORIZONTAL_ALIGNMENT_LEFT, -1, 56).x
-	var sw := body.get_string_size(banner_sub, HORIZONTAL_ALIGNMENT_LEFT, -1, A497.fs(22, 28)).x if banner_sub != "" else 0.0
+	var sw := P496.width(body, banner_sub, A497.fs(22, 28)) if banner_sub != "" else 0.0
 	var w := (maxf(tw, sw) + 120.0) * grow
 	var h := 116.0 if banner_sub != "" else 84.0
 	var r := Rect2(cx - w * 0.5, 10, w, h)
@@ -1516,7 +1548,8 @@ func _draw_toast(card: Control) -> void:
 	HD.icon(card, d.icon, bc, 15, col)
 	HD.text(card, head, Vector2(66 + ox, U495.v(card.size.y * 0.5 + 8.0, 32) if d.sub == "" else 32.0), d.title, T264.toast_fs(head, d.title, card.size.x - 80.0), col.lightened(0.1), 0, 5)
 	if d.sub != "":
-		card.draw_multiline_string(body, Vector2(66 + ox, 42 + body.get_ascent(17)), d.sub, HORIZONTAL_ALIGNMENT_LEFT, A496.even(body, d.sub, card.size.x - 96, 17), 17, -1, Color(0.9, 0.94, 1.0))
+		var ew := P496.even(body, d.sub, card.size.x - 96, 17)
+		if not P496.draw(card, body, Vector2(66 + ox, 42 + body.get_ascent(17)), d.sub, 17, Color(0.9, 0.94, 1.0), 0, HD.INK, ew): card.draw_multiline_string(body, Vector2(66 + ox, 42 + body.get_ascent(17)), d.sub, HORIZONTAL_ALIGNMENT_LEFT, ew, 17, -1, Color(0.9, 0.94, 1.0))
 
 # ---------------------------------------------------------------- draw: owned-weapon strip
 ## Small emblems for every owned weapon above the weapon card, the current one raised and ringed.
@@ -1542,7 +1575,9 @@ func _draw_wstrip() -> void:
 			var k := c + Vector2(-16, 13)
 			ci.draw_circle(k, A497.v(9, 11), Color(HD.INK, a), true, -1, true)
 			ci.draw_circle(k, A497.v(7, 9.5), Color(0.9, 0.93, 1.0, a) if cur else Color(0.55, 0.6, 0.7, a), true, -1, true)
-			HD.text(ci, head, k + Vector2(0, A497.v(5, 6.5)), str(i + 1), A497.fs(13), Color(0.08, 0.1, 0.18), 1, 0, a)
+			var gk := P496.P497.gun_key(i)        # pad497: the key as bound
+			if gk.length() > 1: P496.small_cap(ci, k, gk, a, A497.v(16, 20))
+			else: HD.text(ci, head, k + Vector2(0, A497.v(5, 6.5)), gk, A497.fs(13), Color(0.08, 0.1, 0.18), 1, 0, a)
 	if pad:
 		if preload("res://scripts/pad.gd").old(): HD.text(ci, head, Vector2(x - 40, 30), "LB", A497.fs(16), Color(0.85, 0.9, 1), 1, 5, a)
 		else: HD.keycap(ci, Vector2(x - 40, 24), preload("res://scripts/pad.gd").btn("weapon_wheel"), true, a)   # pad48: wheel button glyph

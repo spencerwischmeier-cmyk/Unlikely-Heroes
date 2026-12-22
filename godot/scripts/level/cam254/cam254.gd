@@ -16,9 +16,11 @@ extends Node
 ## wide and 14 m high); low ones (under 1.3 m: kerbs, rims, steps Vesk stands on) are left alone, and cam92's hide never
 ## takes a piece Vesk is standing on (`_process` here puts it back). PC and web only (phones batch harder).
 ## Flags: --no-cam254, --cam254-log (what it did), --cam254-scan (prints every candidate and why, then quits).
+const P501 := preload("res://scripts/level/perf501/perf501.gd")
 const D506 := preload("res://scripts/level/draw506/draw506.gd")   # its put() moves an instance and its shadow
 const Device := preload("res://scripts/device.gd")
 const C92 := preload("res://scripts/level/cam92/cam92.gd")
+const S495 := preload("res://scripts/level/stuck495/stuck495.gd")   # stuck495: split-out triangles were lost
 const MAX_SPLIT_TRIS := 4000        # a body whose box takes more than this from one merged mesh is left alone (not a prop)
 
 static var _dummy := DisplayServer.get_name() == "headless"
@@ -162,6 +164,7 @@ func prepare(L: Node3D) -> void:
 		if _over() and not await _next(): return
 		var e: Dictionary = cands[k]
 		e.ms = []
+		e.b = S495.body_of(e.b)     # stuck495: walk154 swaps a crate pile's box for a stepped body meanwhile (its drawing went with the box)
 		if not is_instance_valid(e.b): e.pieces = []; e.big = []; continue
 		if not (e.pieces as Array).is_empty():
 			stats.piece += 1
@@ -198,6 +201,7 @@ func prepare(L: Node3D) -> void:
 	for k in left:
 		if _over() and not await _next(): return
 		var e: Dictionary = cands[k]
+		e.b = S495.body_of(e.b)
 		if not is_instance_valid(e.b): continue
 		var inst := _mm_in(grid, e.g)
 		if inst.is_empty(): stats.none += 1; continue
@@ -264,7 +268,7 @@ func _split_many(mi: MeshInstance3D, ks: Array, cands: Array, dry: bool) -> void
 		plans.append([arr, own] if any else null)
 	# a box that takes too much (it is not a prop's drawing) or the whole surface keeps nothing
 	for n in ks.size():
-		if tot[n] > MAX_SPLIT_TRIS: tot[n] = -1
+		if tot[n] > (MAX_SPLIT_TRIS * 4 if mi.has_meta(&"tall532") else MAX_SPLIT_TRIS): tot[n] = -1     # tall532: a riveted water tower is still a prop
 	var take := false
 	for n in ks.size(): if tot[n] > 0: take = true; cands[ks[n]].tris = int(cands[ks[n]].get("tris", 0)) + tot[n]
 	if not take or dry: return
@@ -293,7 +297,7 @@ func _split_many(mi: MeshInstance3D, ks: Array, cands: Array, dry: bool) -> void
 			for kk in 3:
 				var vi := idx[t * 3 + kk] if idx.size() > 0 else t * 3 + kk
 				if o < 0: ib.append(vi)
-				else: (ia[o] as PackedInt32Array).append(vi)
+				elif S495.ON: ia[o].append(vi)   # stuck495: `(ia[o] as PackedInt32Array).append()` fills a copy, so every split-out triangle was lost (solid props nobody could see)
 		if not ib.is_empty():
 			var a_out := arr0.duplicate(); a_out[Mesh.ARRAY_INDEX] = ib
 			rest.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a_out, [], {}, fl); rest.surface_set_material(rest.get_surface_count() - 1, mat)
@@ -306,14 +310,15 @@ func _split_many(mi: MeshInstance3D, ks: Array, cands: Array, dry: bool) -> void
 	if not is_instance_valid(mi): return
 	mi.mesh = rest
 	for n in ks.size():
-		if outs[n] == null or not is_instance_valid(cands[ks[n]].b): continue
 		var e: Dictionary = cands[ks[n]]
+		e.b = S495.body_of(e.b)
+		if outs[n] == null or (not S495.ON and not is_instance_valid(e.b)): continue
 		var nm := MeshInstance3D.new(); nm.name = "Cam254Piece"; nm.mesh = outs[n]
 		nm.material_override = mi.material_override; nm.cast_shadow = mi.cast_shadow; nm.layers = mi.layers
 		nm.visibility_range_end = mi.visibility_range_end; nm.visibility_range_end_margin = mi.visibility_range_end_margin
 		nm.visibility_range_fade_mode = mi.visibility_range_fade_mode; nm.gi_mode = mi.gi_mode
 		nm.set_meta("cam254", true)
-		(e.b as Node).add_child(nm); nm.global_transform = xf
+		(e.b as Node if is_instance_valid(e.b) else mi.get_parent()).add_child(nm); nm.global_transform = xf     # (stuck495: its body is gone: it stays drawn)
 		(e.ms as Array).append(nm)
 
 ## the custom channel formats of a surface (add_surface_from_arrays reads CUSTOM0-3 as RGBA8 bytes without them)
@@ -374,8 +379,38 @@ func _mm_in(grid: Dictionary, g: AABB) -> Array:
 				if g.has_point(wb.get_center()) and gg.encloses(wb): out.append([e[0], e[1], e[2]]); cell.remove_at(j)     # (one body each)
 	return out
 
+## perf501: the handles whose copies may have to change: shown or hidden since the last frame, hidden near Vesk (he may step
+## on or off them), and a few of the rest in turn
+var _dirty := {}               # index in handles
+var _hn := 0
+var _hr := 0
+var _under: Array = []; var _bn := -1; var _bat := Vector3.ZERO
+func _look_at(pl: Node3D) -> Array:
+	while _hn < handles.size():
+		var h = handles[_hn].h
+		if is_instance_valid(h): (h as Node3D).visibility_changed.connect(_touched.bind(_hn))
+		_dirty[_hn] = true; _hn += 1
+	var n := handles.size()
+	for k in mini(8, n): _hr = (_hr + 1) % n; _dirty[_hr] = true
+	var out: Array = []
+	for i in _dirty.keys():
+		var e: Dictionary = handles[i]
+		out.append(e)
+		# one that is hidden stays on the list: standing on it or not decides it each frame
+		if not is_instance_valid(e.h) or (e.h as Node3D).visible: _dirty.erase(i)
+	if P501.CHECK:
+		for i in n:
+			var e: Dictionary = handles[i]
+			if is_instance_valid(e.h):
+				var want: bool = not (e.h as Node3D).visible
+				if want and pl and _stood_on(e.box, pl.global_position): want = false
+				if want != e.hid: P501.count("handles", out.any(func(o): return is_same(o, e)))
+	return out
+
+func _touched(i: int) -> void: _dirty[i] = true
+
 func _mirror(pl: Node3D) -> void:
-	for e in handles:
+	for e in (_look_at(pl) if P501.ON else handles):
 		if not is_instance_valid(e.h): continue      # (use371: liberation's tidy-up frees some handles; was ~60 errors a second at the freed docks)
 		var want: bool = not (e.h as Node3D).visible
 		if want and pl and _stood_on(e.box, pl.global_position): want = false
@@ -401,7 +436,12 @@ func _process(dt: float) -> void:
 	if not handles.is_empty(): _mirror(pl)
 	if pl == null or bodies.is_empty(): return
 	var f: Vector3 = pl.global_position
-	for e in bodies:
+	if P501.ON and (_bn != bodies.size() or f.distance_squared_to(_bat) > 4.0):       # perf501: the ones he could step onto before the next look round
+		_bn = bodies.size(); _bat = f
+		_under = bodies.filter(func(e): return (e.box as AABB).grow(3.5).has_point(f))
+	if P501.CHECK:
+		for e in bodies: if _stood_on(e.box, f): P501.count("stood", _under.any(func(o): return is_same(o, e)))
+	for e in (_under if P501.ON else bodies):
 		if not _stood_on(e.box, f): continue
 		for m in e.ms: if is_instance_valid(m) and not (m as Node3D).visible: (m as Node3D).visible = true
 

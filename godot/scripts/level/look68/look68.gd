@@ -52,12 +52,14 @@ static func on() -> bool:
 static func _tint() -> Material:
 	if not _mats.has("tint"):
 		var m := StandardMaterial3D.new(); m.vertex_color_use_as_albedo = true; m.roughness = 0.9
+		preload("res://scripts/level/true583/true583.gd").yard(m)      # true602: its colours as written, on PC too
 		_mats["tint"] = m
 	return _mats["tint"]
 
 static func _metal_tint() -> Material:
 	if not _mats.has("mtint"):
 		var m := StandardMaterial3D.new(); m.vertex_color_use_as_albedo = true; m.roughness = 0.55; m.metallic = 0.45
+		preload("res://scripts/level/true583/true583.gd").yard(m)      # true602: its colours as written, on PC too
 		_mats["mtint"] = m
 	return _mats["mtint"]
 
@@ -72,6 +74,8 @@ static func _glow(c: Color, e := 3.0) -> Material:
 static func _tex(kind: String) -> Texture2D:
 	var k := "tex_" + kind
 	if _mats.has(k): return _mats[k]
+	var hd = preload("res://scripts/level/stain504/stain504.gd").tex("look68", kind)     # stain504: the same mask, sharp
+	if hd != null: _mats[k] = hd; return hd
 	var s := 64
 	var img := Image.create(s, s, false, Image.FORMAT_RGBA8)
 	var nz := FastNoiseLite.new(); nz.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH; nz.seed = 68

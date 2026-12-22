@@ -16,6 +16,7 @@ extends Node
 const X135 := preload("res://scripts/level/fix135/fix135.gd")
 const Device := preload("res://scripts/device.gd")
 const X495 := preload("res://scripts/level/fx495/fx495.gd")
+const V498 := preload("res://scripts/level/vfx498/vfx498.gd")   # vfx498: marks and rings lie on the real floor, soft glows (PC, `--no-vfx498`)
 static var I: Node = null
 static var off := OS.get_cmdline_user_args().has("--no-fx59")
 
@@ -25,7 +26,7 @@ var _quad: QuadMesh
 var _cap: CapsuleMesh
 var _cone: CylinderMesh
 var _soft: GradientTexture2D
-var _ringtex: GradientTexture2D
+var _ringtex: Texture2D
 var _tailtex: GradientTexture2D
 var _mats := {}
 var _shell_mat: StandardMaterial3D
@@ -49,6 +50,7 @@ func _ready() -> void:
 	_cap = CapsuleMesh.new(); _cap.radius = 0.05; _cap.height = 1.0; _cap.radial_segments = 6; _cap.rings = 2
 	_cone = CylinderMesh.new(); _cone.top_radius = 1.0; _cone.bottom_radius = 0.0; _cone.height = 1.0
 	_cone.radial_segments = 5; _cone.rings = 1; _cone.cap_top = false; _cone.cap_bottom = false
+	preload("res://scripts/level/spark516/spark516.gd").smooth(_cap, _cone)     # spark516
 	_soft = _grad(Vector2(0.5, 0.5), Vector2(1.0, 0.5), true, [[0.0, Color(1, 1, 1, 1)], [0.4, Color(1, 1, 1, 0.7)], [1.0, Color(1, 1, 1, 0)]])
 	_ringtex = _grad(Vector2(0.5, 0.5), Vector2(1.0, 0.5), true, [[0.0, Color(1, 1, 1, 0)], [0.62, Color(1, 1, 1, 0.0)], [0.86, Color(1, 1, 1, 1)], [1.0, Color(1, 1, 1, 0)]])
 	_tailtex = _grad(Vector2(0.5, 0.0), Vector2(0.5, 1.0), false, [[0.0, Color(1, 1, 1, 0.95)], [1.0, Color(1, 1, 1, 0)]], 4, 32)
@@ -58,8 +60,13 @@ func _ready() -> void:
 	_scorch_mat = _unshaded(Color(0.04, 0.03, 0.03, 0.62), false)
 	_scorch_mat.albedo_texture = _soft
 	var holder := Node3D.new(); holder.name = "Fx59Pool"; add_child(holder)
-	for i in (4 if phone else 8): rings.append(_slot(holder, _quad, null))
-	for i in (4 if phone else 10): decals.append(_slot(holder, _quad, _scorch_mat))
+	_ringtex = preload("res://scripts/level/mark512/mark512.gd").ring(_ringtex)     # mark512: crisp front, dusty tail
+	for i in (4 if phone else 8):
+		rings.append(_slot(holder, _quad, null))
+		if V498.ON: V498.ground(rings[-1].node, _glow(Color(1.0, 0.72, 0.35), 1.3, _ringtex), true)   # vfx498: its shader is built with the level, not at the first blast
+	for i in (4 if phone else 10):
+		decals.append(_slot(holder, _quad, preload("res://scripts/level/mark512/mark512.gd").soot(_scorch_mat, i)))     # mark512: ragged soot
+		V498.ground(decals[-1].node, decals[-1].node.material_override, false)   # vfx498
 	for i in (6 if phone else 12): pops.append(_slot(holder, _quad, null))
 
 func _grad(from: Vector2, to: Vector2, radial: bool, stops: Array, w := 64, h := 64) -> GradientTexture2D:
@@ -97,7 +104,7 @@ func _slot(parent: Node3D, mesh: Mesh, mat: Material) -> Dictionary:
 	if mat: mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
-	return { node = mi, t = 0.0, life = 1.0, size = 1.0, r0 = 0.3, r1 = 3.0, delay = 0.0 }
+	return { node = mi, t = 0.0, life = 0.0, size = 1.0, r0 = 0.3, r1 = 3.0, delay = 0.0 }
 
 # ---------------------------------------------------------------- hooks (static: safe when the system is off)
 ## FX.explosion calls this for every blast.
@@ -133,7 +140,7 @@ func _dress(mi: MeshInstance3D) -> void:
 	shell.scale = Vector3(2.3, 1.5, 2.3)
 	var core := MeshInstance3D.new(); core.mesh = _cap; core.material_override = _core_mat
 	core.scale = Vector3(0.55, 1.05, 0.55)
-	var tail := MeshInstance3D.new(); tail.mesh = _cone; tail.material_override = _glow(Color(1.0, 0.38, 0.12), 2.6, _tailtex)
+	var tail := MeshInstance3D.new(); tail.mesh = _cone; tail.material_override = preload("res://scripts/level/spark516/spark516.gd").tail(_glow(Color(1.0, 0.38, 0.12), 2.6, _tailtex))     # spark516: a soft tail
 	var wl := 2.4; var wr := 0.15            # world length and radius of the tail
 	tail.scale = Vector3(wr / maxf(ps.x, 0.01), wl / maxf(ps.y, 0.01), wr / maxf(ps.z, 0.01))
 	tail.position = Vector3(0, -0.5 * wl / maxf(ps.y, 0.01), 0)
@@ -146,7 +153,7 @@ func _dress(mi: MeshInstance3D) -> void:
 func _bomb_trail(mi: Node3D) -> void:
 	# the bomb spins, so its tail is a soft glow ball that follows it (one cached material, one quad)
 	var glow := MeshInstance3D.new(); glow.mesh = _quad
-	glow.material_override = _glow(S433.tint("thump_lobber", Color(0.5, 1.0, 0.4)), 1.6, _soft, true)   # shotid433: gold with the V5 gun
+	glow.material_override = V498.glow(_glow(S433.tint("thump_lobber", Color(0.5, 1.0, 0.4)), 1.6, _soft, true))   # shotid433: gold with the V5 gun
 	glow.scale = Vector3.ONE * (1.1 / maxf(mi.scale.x, 0.1))
 	glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.add_child(glow)
@@ -163,8 +170,8 @@ func _pop(pos: Vector3, c: Color, size: float, life: float) -> void:
 	var p: Dictionary = pops[pop_i]; pop_i = (pop_i + 1) % pops.size()
 	var mi: MeshInstance3D = p.node
 	size = X495.pop_size(size)   # fx495
-	mi.material_override = X495.pop_mat(_glow(c, preload("res://scripts/level/a11y495/a11y495.gd").pop_e(3.0), _soft, true))
-	mi.global_position = pos; mi.scale = Vector3.ONE * size
+	mi.material_override = V498.glow(X495.pop_mat(_glow(c, preload("res://scripts/level/a11y495/a11y495.gd").pop_e(3.0), preload("res://scripts/level/spark516/spark516.gd").burst(_soft), true)))
+	mi.global_position = V498.lift(mi, pos); mi.scale = Vector3.ONE * size
 	mi.visible = true
 	p.t = 0.0; p.life = life; p.size = size
 
@@ -177,15 +184,16 @@ func _floor_at(pos: Vector3) -> Variant:
 	var h := ss.intersect_ray(q)
 	return h if not h.is_empty() else null
 
-func _ring(pos: Vector3, c: Color, r0: float, r1: float, life: float, delay := 0.0) -> void:
+func _ring(pos: Vector3, c: Color, r0: float, r1: float, life: float, delay := 0.0, air := false) -> void:
 	r1 = preload("res://scripts/level/fix399/fix399.gd").ring_r(pos, r1); r0 = minf(r0, r1)   # fix399b: the shockwave stops short of a low lens
 	var r: Dictionary = rings[ring_i]; ring_i = (ring_i + 1) % rings.size()
 	var mi: MeshInstance3D = r.node
-	mi.material_override = _glow(c, 1.3 * preload("res://scripts/level/fix399/fix399.gd").ring_k, _ringtex)   # fix399b: capped = dimmer
+	V498.ground(mi, _glow(c, 1.3 * preload("res://scripts/level/fix399/fix399.gd").ring_k, _ringtex), true, _quad if air else null)   # fix399b: capped = dimmer
 	mi.global_transform = Transform3D(Basis(Vector3.RIGHT, -PI / 2), pos)
 	mi.scale = Vector3.ONE * r0 * 2.0
-	mi.transparency = 0.0
+	V498.fade(mi, 0.0)   # vfx498
 	mi.visible = delay <= 0.0
+	if V498.LOG: load("res://scripts/level/vfx498/vfx498_probe.gd").mark("ring in the air" if air else "ring", mi, pos, Vector3.UP, r1)
 	r.t = 0.0; r.life = life; r.r0 = r0; r.r1 = r1; r.delay = delay
 
 func _scorch(pos: Vector3, n: Vector3, size: float) -> void:
@@ -194,9 +202,10 @@ func _scorch(pos: Vector3, n: Vector3, size: float) -> void:
 	var up := Vector3.UP if absf(n.y) < 0.95 else Vector3.FORWARD
 	mi.global_transform = Transform3D(Basis.looking_at(-n, up) * Basis(Vector3.BACK, randf() * TAU), pos + n * 0.03)
 	mi.scale = Vector3.ONE * size
-	mi.transparency = 0.0
+	V498.fade(mi, 0.0)   # vfx498
 	mi.visible = true
 	d.t = 0.0; d.life = 5.0 if phone else 10.0; d.size = size
+	if V498.LOG: load("res://scripts/level/vfx498/vfx498_probe.gd").mark("scorch", mi, pos, n, size * 0.5)
 
 func _boom(pos: Vector3, scale: float, forced_big: bool) -> void:
 	if scale < 0.35 or pos.y < -1000.0: return
@@ -206,11 +215,11 @@ func _boom(pos: Vector3, scale: float, forced_big: bool) -> void:
 	var fn: Vector3 = (fl.normal as Vector3) if fl else Vector3.UP
 	var warm := Color(1.0, 0.72, 0.35)
 	# shockwave on the ground, then a scorch mark that outlasts the fire
-	_ring(fp + fn * 0.06, warm, 0.3, (1.8 + 2.2 * scale) * (1.0 if X135.off else 0.45), 0.4 + 0.1 * scale)     # fix135: a smaller shock ring
+	_ring(fp + fn * 0.06, warm, 0.3, (1.8 + 2.2 * scale) * (1.0 if X135.off else 0.45), 0.4 + 0.1 * scale, 0.0, fl == null)     # fix135: a smaller shock ring
 	if fl and scale >= 0.5: _scorch(fp, fn, 1.3 * scale + 0.6)
 	if scale < 0.6: return
 	if X495.ON:   # fx495: the same pieces, sized to the blast
-		if scale >= 1.4 or forced_big: _ring(fp + fn * 0.08, Color(1.0, 0.85, 0.6), 0.4, (3.0 + 1.5 * scale) * 0.4, 0.7, 0.1)
+		if scale >= 1.4 or forced_big: _ring(fp + fn * 0.08, Color(1.0, 0.85, 0.6), 0.4, (3.0 + 1.5 * scale) * 0.4, 0.7, 0.1, fl == null)
 		X495.boom(pos, scale, scale >= 1.4 or forced_big); return
 	# embers that hang in the air and a rolling column of smoke
 	FX._emit(pos, FX._spark_mesh, FX._bill(Color(1.0, 0.55, 0.18), 3.0), 10 if scale < 1.2 else 18, 1.3, Vector2(1.5, 4.5) * scale, Vector3(0, -1.6, 0), Vector2(0.5, 1.1), 180, Vector3.UP)
@@ -221,7 +230,7 @@ func _boom(pos: Vector3, scale: float, forced_big: bool) -> void:
 		c.angular_velocity_min = -540; c.angular_velocity_max = 540
 		c.particle_flag_rotate_y = true
 	if scale >= 1.4 or forced_big:
-		_ring(fp + fn * 0.08, Color(1.0, 0.85, 0.6), 0.4, (3.0 + 1.5 * scale) * (1.0 if X135.off else 0.4), 0.7, 0.1)
+		_ring(fp + fn * 0.08, Color(1.0, 0.85, 0.6), 0.4, (3.0 + 1.5 * scale) * (1.0 if X135.off else 0.4), 0.7, 0.1, fl == null)
 		var k399 := preload("res://scripts/level/fix399/fix399.gd").core(pos, scale, 0.8)   # fix399: the rising fire is smaller and dimmer near the lens
 		FX._emit(pos, FX._fire_mesh, FX._bill(Color(1.0, 0.5, 0.15), 3.0 * k399), 6, 0.8, Vector2(1.0, 3.0), Vector3(0, 5, 0), Vector2(1.6, 2.8) * scale * k399, 25, Vector3.UP)
 
@@ -231,9 +240,9 @@ func _big(pos: Vector3, scale: float, final: bool) -> void:
 	var fp: Vector3 = (fl.position as Vector3) if fl else pos
 	var gold := Color(1.0, 0.85, 0.45)
 	var rk := 1.0 if (X135.off or final) else 0.4      # fix135: a bot's clearing kill ring fills the lower screen; the boss end keeps its size
-	_ring(fp + Vector3(0, 0.1, 0), gold, 0.5, (3.0 * scale + 2.0) * rk, 0.8, 0.0)
-	_ring(fp + Vector3(0, 0.12, 0), Color(1.0, 0.55, 0.2), 0.5, (4.5 * scale + 3.0) * rk, 1.1, 0.15)
-	if final: _ring(fp + Vector3(0, 0.14, 0), Color(1.0, 0.95, 0.85), 0.5, 6.0 * scale + 3.0, 1.5, 0.35)
+	_ring(fp + Vector3(0, 0.1, 0), gold, 0.5, (3.0 * scale + 2.0) * rk, 0.8, 0.0, fl == null)
+	_ring(fp + Vector3(0, 0.12, 0), Color(1.0, 0.55, 0.2), 0.5, (4.5 * scale + 3.0) * rk, 1.1, 0.15, fl == null)
+	if final: _ring(fp + Vector3(0, 0.14, 0), Color(1.0, 0.95, 0.85), 0.5, 6.0 * scale + 3.0, 1.5, 0.35, fl == null)
 	if not Game.calm():
 		_pop(pos + Vector3(0, 0.5, 0), Color(1.0, 0.95, 0.8), 1.5 * scale + 1.5, 0.14)
 	FX._emit(pos, FX._spark_mesh, FX._bill(gold, 4.0), 30 if final else 18, 1.8, Vector2(4, 14) * scale, Vector3(0, -3.0, 0), Vector2(0.8, 1.6), 180, Vector3.UP)
@@ -269,12 +278,12 @@ func _process(dt: float) -> void:
 		if k >= 1.0: mi.visible = false; r.life = 0.0; continue
 		var e := 1.0 - (1.0 - k) * (1.0 - k)
 		mi.scale = Vector3.ONE * lerpf(r.r0, r.r1, e) * 2.0
-		mi.transparency = k * k
+		V498.fade(mi, k * k)   # vfx498
 	for d in decals:
 		if not d.node.visible: continue
 		d.t += dt
 		if d.t >= d.life: d.node.visible = false
-		elif d.t > d.life - 1.5: d.node.transparency = 1.0 - (d.life - d.t) / 1.5
+		elif d.t > d.life - 1.5: V498.fade(d.node, 1.0 - (d.life - d.t) / 1.5)   # vfx498
 		elif d.t < 0.2: d.node.scale = Vector3.ONE * d.size * lerpf(0.5, 1.0, d.t / 0.2)
 	for p in pops:
 		if not p.node.visible: continue

@@ -21,6 +21,7 @@ extends Node3D
 ## beat-and-glide by climb instead of flapping nonstop, and face and bank along their real path.
 ## PC tier only (Device.lite(): off). `--no-birds377` off. Shared files: one line each in life48.gd (skip the item it
 ## flies), life163.gd (no own flush for a gull it flies) and weapon_feel.gd (shot_at).
+const B513 := preload("res://scripts/level/bird513/bird513.gd")   # bird shapes (PC)
 const SRC := preload("res://scripts/level/birds377/birds377_src.gd")
 const D364 := preload("res://scripts/level/danger364/danger364.gd")
 const I101 := preload("res://scripts/level/inter101/inter101.gd")
@@ -52,6 +53,8 @@ var _prev_ground := true
 var _bots: Array = []
 var _bot_t := 0.0
 var _threats: Array = []    # [pos, radius, kind]
+const P499 := preload("res://scripts/level/perf499/perf499.gd")
+var _th_p := PackedVector3Array(); var _th_r := PackedFloat64Array(); var _th_y := PackedFloat64Array()   # the same, packed
 var _snd_gap := 0.0
 var _sw_t := 0.0
 var _sw_hits: Array = []   # switch positions thrown this frame
@@ -114,6 +117,7 @@ func _adopt() -> void:
 				ph = Vector3(rng.randf() * TAU, rng.randf() * TAU, rng.randf() * TAU), amp = (2.6 if v.sys == "Life70Sky" else 0.0),
 				flap = rng.randf() * TAU, cyc = rng.randf() * 3.0, w = 0.0, roll = 0.0, off = Vector3.ZERO })
 			stats.circ += 1
+			B513.circling(circ[-1])
 			continue
 		if v.sys == "Birds377": continue
 		var d: Dictionary = v.d
@@ -134,6 +138,7 @@ func _adopt() -> void:
 				if d.away: continue
 				var pz := SRC.node(L, "PlazaLife")
 				if pz: (pz.pigeons as Array).erase(d)
+				B513.stand(n, SOLID)      # (they hung 10 cm over the paving)
 				b.home = n.global_position; b.fwd = 1.0; b.hide_w = true
 				_pigeon_wings(b)
 			"SkyPolish":
@@ -160,6 +165,7 @@ func _init_bird(b: Dictionary) -> void:
 	b.idx = birds.size()
 	var s := { p = b.home, area = _area(b.home), by = b, home = true }
 	spots.append(s); b.spot = s; b.home_spot = s
+	B513.perched(b)
 	if b.sweep: _wings(b, 0.0, 1.0)
 	birds.append(b)
 
@@ -179,13 +185,18 @@ func _pigeon_wings(b: Dictionary) -> void:
 	b.d.wl = ws[0]; b.d.wr = ws[1]
 
 ## new gulls where the level had none (docks, mast, yard): the life48 bird, gull-coloured and a size up
+var _adding := false
 func _add_new() -> void:
 	var s := SphereMesh.new(); s.radius = 0.5; s.height = 1.0; s.radial_segments = 8; s.rings = 4
 	var wm := BoxMesh.new(); wm.size = Vector3(0.34, 0.02, 0.2)
 	var white := StandardMaterial3D.new(); white.albedo_color = Color(0.93, 0.93, 0.9); white.roughness = 0.9
 	var grey := StandardMaterial3D.new(); grey.albedo_color = Color(0.55, 0.6, 0.66); grey.roughness = 0.9
 	var beak := StandardMaterial3D.new(); beak.albedo_color = Color(0.95, 0.6, 0.2); beak.roughness = 0.8
+	var t0 := Time.get_ticks_usec()
 	for e in SPOTS.NEW:
+		if _adding and Time.get_ticks_usec() - t0 > 2000:
+			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+			t0 = Time.get_ticks_usec()
 		var p: Vector3 = e[0]
 		var n := Node3D.new(); n.name = "Gull377"; add_child(n)
 		n.global_position = p; n.rotation.y = float(e[1])
@@ -206,6 +217,7 @@ func _add_new() -> void:
 		stats.added += 1
 	for e in SPOTS.SPARE:
 		spots.append({ p = e as Vector3, area = _area(e as Vector3), by = null, home = false })
+	_built = true
 
 func _area(p: Vector3) -> String:
 	var lib = Game.main.get_node_or_null("Liberation") if Game.main else null
@@ -220,6 +232,9 @@ func _process(dt: float) -> void:
 	t += dt
 	if not _built:
 		if t < 3.0: return
+		if preload("res://scripts/level/first506/first506.gd").ON:      # first506: a few gulls a frame; nothing else here starts until they are in
+			if not _adding: _adding = true; _add_new()
+			return
 		_built = true; _add_new()
 	_adopt_t -= dt
 	if _adopt_t <= 0.0 and t < 150.0: _adopt_t = 3.0; _adopt()
@@ -284,6 +299,9 @@ func _find_threats(pl: Node3D, pp: Vector3, dt: float) -> void:
 	for i in range(_recent.size() - 1, -1, -1):
 		if int(_recent[i][3]) < _frame: _recent.remove_at(i)
 		else: _threats.append(_recent[i])
+	if not P499.ON: return
+	_th_p.clear(); _th_r.clear(); _th_y.clear()
+	for th in _threats: _th_p.append(th[0]); _th_r.append(float(th[1])); _th_y.append(1.6 if th[2] == "vesk" else 1.0)
 
 ## a breaker or switch thrown: what sits on or by it goes (SkyPolish flushed its turbine gulls this way)
 func _watch_switches() -> void:
@@ -297,6 +315,18 @@ func _on_switch(_a, sw) -> void:
 	if is_instance_valid(sw) and sw is Node3D: _sw_hits.append((sw as Node3D).global_position)
 
 func _scared(p: Vector3) -> Array:
+	if P499.ON:      # perf499: the same test over packed arrays, filled once a frame
+		for i in _th_p.size():
+			var d := p - _th_p[i]
+			d.y *= _th_y[i]
+			if d.length() < _th_r[i]:
+				if P499.CHECK: P499.check("birds377 threats", _threats[i] == _scared_old(p))
+				return _threats[i]
+		if P499.CHECK: P499.check("birds377 threats", _scared_old(p).is_empty())
+		return []
+	return _scared_old(p)
+
+func _scared_old(p: Vector3) -> Array:
 	for th in _threats:
 		var q: Vector3 = th[0]
 		var dy := (p.y - q.y) * (1.6 if th[2] == "vesk" else 1.0)
@@ -536,7 +566,7 @@ func _idle(b: Dictionary, dt: float) -> void:
 	if b.fold < 1.0:
 		b.fold = minf(1.0, b.fold + dt * 4.0)
 		_wings(b, b.w * (1.0 - b.fold), b.fold)
-	if b.sys == "Life163": return            # life163's own idle (look about, preen, stretch) runs on its gull
+	if b.sys == "Life163": B513.show(b, absf((b.wl as Node3D).rotation.z) > 0.95); return            # life163's own idle (look about, preen, stretch) runs on its gull
 	b.idle_t -= dt
 	if b.idle_t <= 0.0:
 		b.idle_t = rng.randf_range(2.5, 7.0)
@@ -556,6 +586,7 @@ func _wings(b: Dictionary, w: float, fold: float) -> void:
 	var rz: float = b.rest_z
 	wl.rotation.z = lerpf(w, rz, fold); wr.rotation.z = -lerpf(w, rz, fold)
 	if b.sweep: wl.rotation.y = SWEEP * fold; wr.rotation.y = -SWEEP * fold
+	B513.show(b, fold > 0.85)
 
 ## flaps by what the flight needs: climbing, slow or landing = beat; going down = glide; level = beat a little, glide a little
 func _flap_w(c: Dictionary, vel: Vector3, dt: float, burst: bool, amp: float, slow := 4.0) -> float:

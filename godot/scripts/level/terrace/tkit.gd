@@ -5,11 +5,13 @@ extends RefCounted
 
 const V496 := preload("res://scripts/level/vfix496/vfix496_props.gd")
 const M := preload("res://scripts/mats.gd")
+const C509 := preload("res://scripts/level/cloth509/cloth509.gd")   # cloth509: garments on the washing lines, stitched pennants (PC)
 const Mat500 := preload("res://scripts/level/mat500/mat500.gd")
 const G503 := preload("res://scripts/level/goods503/goods503.gd")
 
 static var root: Node3D
 static var _mats := {}
+const T541 := preload("res://scripts/level/tkit541/tkit541.gd")     # tkit541: smooth outlines on PC
 static var _meshes := {}
 static var _batches := {}
 
@@ -61,19 +63,19 @@ static func box_mesh() -> Mesh:
 static func cyl_mesh(sides := 12) -> Mesh:
 	var k := "cyl%d" % sides
 	if not _meshes.has(k):
-		var c := CylinderMesh.new(); c.top_radius = 0.5; c.bottom_radius = 0.5; c.height = 1.0; c.radial_segments = sides; c.rings = 1
+		var c := CylinderMesh.new(); c.top_radius = 0.5; c.bottom_radius = 0.5; c.height = 1.0; c.radial_segments = sides; c.rings = 1; T541.smooth(c)
 		_meshes[k] = c
 	return _meshes[k]
 
 static func sphere_mesh() -> Mesh:
 	if not _meshes.has("sphere"):
-		var s := SphereMesh.new(); s.radius = 0.5; s.height = 1.0; s.radial_segments = 12; s.rings = 6
+		var s := SphereMesh.new(); s.radius = 0.5; s.height = 1.0; s.radial_segments = 12; s.rings = 6; T541.ball(s)
 		_meshes["sphere"] = s
 	return _meshes["sphere"]
 
 static func cone_mesh() -> Mesh:
 	if not _meshes.has("cone"):
-		var c := CylinderMesh.new(); c.top_radius = 0.0; c.bottom_radius = 0.5; c.height = 1.0; c.radial_segments = 8; c.rings = 1
+		var c := CylinderMesh.new(); c.top_radius = 0.0; c.bottom_radius = 0.5; c.height = 1.0; c.radial_segments = 8; c.rings = 1; T541.smooth(c)
 		_meshes["cone"] = c
 	return _meshes["cone"]
 
@@ -87,6 +89,7 @@ static func cloth_mesh() -> Mesh:
 
 ## a bunting pennant: a downward triangle hanging from its top edge
 static func pennant_mesh() -> Mesh:
+	if C509.on(): return C509.pennant()
 	if not _meshes.has("pennant"):
 		var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		for v in [Vector3(-0.5, 0, 0), Vector3(0.5, 0, 0), Vector3(0, -1, 0)]:
@@ -120,7 +123,7 @@ static func rock_mesh(kind: int) -> Mesh:
 	var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
 	for i in idx.size(): st.add_vertex(v[idx[i]])
 	st.generate_normals()
-	var m := st.commit() if not Mat500.on() else Mat500.chip(v, idx)
+	var m := T541.rock(st.commit(), kind == 3)
 	_meshes[key] = m
 	return m
 
@@ -134,7 +137,7 @@ static func sprocket_mesh() -> Mesh:
 	for i in 8:
 		var a := i * TAU / 8
 		st.append_from(tooth, 0, Transform3D(Basis(Vector3.FORWARD, a), Vector3(sin(a), cos(a), 0) * 0.28))
-	var m := st.commit()
+	var m := T541.gear(st.commit())
 	_meshes["sprocket"] = m
 	return m
 
@@ -218,6 +221,7 @@ void fragment() {
 }
 """
 	var m := ShaderMaterial.new(); m.shader = sh; m.set_shader_parameter("amp", amp)
+	sh.code = preload("res://scripts/level/true583/true583.gd").cloth(sh.code)      # the colours as written, on PC too
 	return m
 
 ## a see-through column of rising air: bright streaks scrolling up, fading out at the top and bottom
@@ -233,6 +237,7 @@ void fragment() {
 	ALBEDO = vec3(0.55, 0.95, 1.0) * (s * 0.9 + 0.12) * fade;
 }
 """
+	sh.code = preload("res://scripts/level/beam535/beam535.gd").soft(sh.code, 0.85)
 	var m := ShaderMaterial.new(); m.shader = sh
 	return m
 
@@ -357,6 +362,7 @@ static func bunting(a: Vector3, b: Vector3, sag := 0.5, cols: Array = ["saffron"
 
 ## a laundry line: shirts, sheets and socks pegged on a rope
 static func laundry(a: Vector3, b: Vector3, sag := 0.4) -> void:
+	if C509.LOG: print("[cloth509] line ", (a + b) * 0.5, " along ", (b - a).normalized())
 	var len := a.distance_to(b)
 	rope(a, b, sag, maxi(4, int(len / 1.2)), 0.018)
 	var yaw := atan2(b.x - a.x, b.z - a.z) + PI / 2
@@ -368,12 +374,14 @@ static func laundry(a: Vector3, b: Vector3, sag := 0.4) -> void:
 		var w := 0.35 + h * 0.8
 		var hh := 0.5 + _hash3(Vector3(i, a.z, 2)) * 0.7
 		var p := a.lerp(b, u) + Vector3(0, -sag * 4.0 * u * (1.0 - u), 0)
-		add(cloth_mesh(), mat("flutter"), tf(p, Vector3(w, hh, 1), Vector3(0, yaw, 0)), true, (cols[int(h * 97.0) % cols.size()] as Color).lightened(0.1))
+		add(C509.garment(w / hh, int(h * 991.0)) if C509.on() else cloth_mesh(), mat("flutter"), tf(p, Vector3(w, hh, 1), Vector3(0, yaw, 0)), true, (cols[int(h * 97.0) % cols.size()] as Color).lightened(0.1))
 		u += (w + 0.25) / len
 		i += 1
 
 ## a sailcloth shade over four corners (a, b, c, d in order), sagging in the middle, with ropes to its poles
 static func sail(a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: Color, sag := 0.5, stripe := Color(0, 0, 0, 0)) -> void:
+	const SAIL := preload("res://scripts/level/sail581/sail581.gd")
+	if SAIL.on(): SAIL.make(root, a, b, c, d, col, sag, stripe); return      # sewn panels, hem and folds (PC)
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var n := 6
 	var P := func(u: float, v: float) -> Vector3:

@@ -267,7 +267,7 @@ func port_pos() -> Vector3:
 
 # ------------------------------------------------------------------ Dodger Ping: the weak point
 func _build_weak_plate() -> void:
-	weak_plate = MeshInstance3D.new(); weak_plate.mesh = Look.box(Vector3(1.15, 0.34, 0.08))
+	weak_plate = MeshInstance3D.new(); weak_plate.mesh = Look.box(Vector3(1.15, 0.34, 0.08)) if not preload("res://scripts/level/lip520/lip520.gd").ON else preload("res://scripts/level/debris505/debris505.gd").box(Vector3(1.15, 0.34, 0.08))
 	weak_plate.material_override = Look.mat("glow:#9eff59:6")
 	weak_plate.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	weak_plate.position = Vector3(0, 1.28, 1.47); weak_plate.visible = false
@@ -282,7 +282,7 @@ func _tick_ping(dt: float) -> void:
 	if pn == null: return
 	if not ping_told and t > 9.0 and pn.is_unlocked() and pn.charge >= pn.MAX and _fighting() and Game.hud and Game.hud.has_method("toast_small"):
 		ping_told = true
-		Game.hud.toast_small("%s: PING IT! DODGER FINDS THE WEAK POINT" % pn.key_name(), PING_COL)
+		Game.hud.toast_small(preload("res://scripts/level/pad498/pad498.gd").words("%s: PING IT! DODGER FINDS THE WEAK POINT" % pn.key_word(), [pn.key_word]), PING_COL)
 	var u := int(pn.uses)
 	if ping_uses < 0: ping_uses = u
 	if u == ping_uses: return
@@ -524,32 +524,36 @@ class MagnetPost extends Piece:
 
 	func _ready() -> void:
 		post = Vector3(3.2 * side, 0, 0)
-		var paint: Material = Look.mat("paint:#e2b12c")
-		Look.piece(self, Look.box(Vector3(0.5, 8.2, 0.5)), paint, post + Vector3(0, 4.1, 0))
-		for k in 3: Look.piece(self, Look.box(Vector3(0.52, 0.3, 0.52)), Look.mat("hazard"), post + Vector3(0, 1.2 + k * 2.2, 0), false)
-		var arm := Look.piece(self, Look.box(Vector3(3.9, 0.36, 0.36)), paint, Vector3(1.55 * side, 8.0, 0))
-		arm.rotation.y = 0.0
-		Look.piece(self, Look.box(Vector3(0.9, 0.25, 0.9)), Look.mat("metal:#3a3f48"), post + Vector3(0, 0.12, 0))
-		# brace so the arm reads as load-bearing
-		var brace := Look.piece(self, Look.box(Vector3(0.18, 2.4, 0.18)), paint, post + Vector3(-0.8 * side, 7.1, 0))
-		brace.rotation.z = 0.62 * side
-		hit_body(Vector3(0.55, 8.2, 0.55), post + Vector3(0, 4.1, 0), true)
-		# control box at the foot, facing the middle
+		# the control box at the foot, facing the middle
 		var cb := post - Vector3(0.65 * side, 0, 0)
-		Look.piece(self, Look.box(Vector3(0.6, 1.15, 0.85)), Look.mat("metal:#3a3f48"), cb + Vector3(0, 0.58, 0))
-		var plate := Look.piece(self, Look.box(Vector3(0.05, 0.32, 0.55)), Look.mat("glow:#3fa8ff:3"), cb + Vector3(-0.31 * side, 0.75, 0), false)
-		plate.rotation.y = 0.0
-		lamp = Look.piece(self, Look.ball(0.13), Look.mat("glow:#4cff6a:5"), cb + Vector3(0, 1.28, 0), false)
+		const M515 := preload("res://scripts/level/mag515/mag515.gd")
+		if M515.ON: M515.build(self, post, cb, side)     # mag515: built like machines
+		else:
+			var paint: Material = Look.mat("paint:#e2b12c")
+			Look.piece(self, Look.box(Vector3(0.5, 8.2, 0.5)), paint, post + Vector3(0, 4.1, 0))
+			for k in 3: Look.piece(self, Look.box(Vector3(0.52, 0.3, 0.52)), Look.mat("hazard"), post + Vector3(0, 1.2 + k * 2.2, 0), false)
+			var arm := Look.piece(self, Look.box(Vector3(3.9, 0.36, 0.36)), paint, Vector3(1.55 * side, 8.0, 0))
+			arm.rotation.y = 0.0
+			Look.piece(self, Look.box(Vector3(0.9, 0.25, 0.9)), Look.mat("metal:#3a3f48"), post + Vector3(0, 0.12, 0))
+			# brace so the arm reads as load-bearing
+			var brace := Look.piece(self, Look.box(Vector3(0.18, 2.4, 0.18)), paint, post + Vector3(-0.8 * side, 7.1, 0))
+			brace.rotation.z = 0.62 * side
+			# control box at the foot, facing the middle
+			Look.piece(self, Look.box(Vector3(0.6, 1.15, 0.85)), Look.mat("metal:#3a3f48"), cb + Vector3(0, 0.58, 0))
+			var plate := Look.piece(self, Look.box(Vector3(0.05, 0.32, 0.55)), Look.mat("glow:#3fa8ff:3"), cb + Vector3(-0.31 * side, 0.75, 0), false)
+			plate.rotation.y = 0.0
+			lamp = Look.piece(self, Look.ball(0.13), Look.mat("glow:#4cff6a:5"), cb + Vector3(0, 1.28, 0), false)
+			# the magnet head on a short cable over the ring
+			Look.piece(self, Look.cyl(0.04, 0.04, 1.3, 6), Look.mat("metal:#20242a"), Vector3(0, 7.2, 0), false)
+			head = Node3D.new(); head.position = Vector3(0, 6.4, 0); add_child(head)
+			Look.piece(head, Look.cyl(1.15, 1.2, 0.42, 20), Look.mat("paint:#c8463c"))
+			face = Look.piece(head, Look.cyl(0.95, 0.95, 0.05, 20), Look.mat("glow:#3a6fb0:1.2"), Vector3(0, -0.23, 0), false)
+			Look.piece(head, Look.box(Vector3(0.34, 0.34, 0.34)), Look.mat("metal:#3a3f48"), Vector3(0, 0.36, 0))
+		hit_body(Vector3(0.55, 8.2, 0.55), post + Vector3(0, 4.1, 0), true)
 		hit_body(Vector3(0.7, 1.25, 0.95), cb + Vector3(0, 0.62, 0), true)
-		# the magnet head on a short cable over the ring
-		Look.piece(self, Look.cyl(0.04, 0.04, 1.3, 6), Look.mat("metal:#20242a"), Vector3(0, 7.2, 0), false)
-		head = Node3D.new(); head.position = Vector3(0, 6.4, 0); add_child(head)
-		Look.piece(head, Look.cyl(1.15, 1.2, 0.42, 20), Look.mat("paint:#c8463c"))
-		face = Look.piece(head, Look.cyl(0.95, 0.95, 0.05, 20), Look.mat("glow:#3a6fb0:1.2"), Vector3(0, -0.23, 0), false)
-		Look.piece(head, Look.box(Vector3(0.34, 0.34, 0.34)), Look.mat("metal:#3a3f48"), Vector3(0, 0.36, 0))
 		hit_body(Vector3(2.2, 0.5, 2.2), Vector3.ZERO, false, head)
 		# the reach painted on the floor
-		ring = Look.piece(self, Look.torus(kit.MAG_R - 0.22, kit.MAG_R, 40), Look.mat("glow:#2e6fd0:1.2"), Vector3(0, 0.035, 0), false)
+		ring = Look.piece(self, Look.torus(kit.MAG_R - 0.22, kit.MAG_R, 96 if M515.ON else 40), Look.mat("glow:#2e6fd0:1.2"), Vector3(0, 0.035, 0), false)
 		ring.scale = Vector3(1, 0.05, 1)
 		beam = Look.piece(self, Look.cyl(0.07, 0.07, 1.0, 6), Look.mat("glow:#8fd0ff:6"), Vector3.ZERO, false)
 		beam.top_level = true; beam.visible = false
@@ -654,7 +658,7 @@ class Counterweight extends Piece:
 		hit_body(Vector3(1.8, 2.0, 1.8), Vector3(0, -0.5, 0), false, block)
 		cable = Look.piece(self, Look.cyl(0.05, 0.05, 1.0, 6), Look.mat("metal:#20242a"), Vector3.ZERO, false)
 		cable.top_level = true
-		ring = Look.piece(self, Look.torus(kit.CW_R - 0.25, kit.CW_R, 40), Look.mat("hazard"), Vector3.ZERO, false)
+		ring = Look.piece(self, Look.torus(kit.CW_R - 0.25, kit.CW_R, 96 if preload("res://scripts/level/lip520/lip520.gd").ON else 40), Look.mat("hazard"), Vector3.ZERO, false)
 		ring.top_level = true; ring.scale = Vector3(1, 0.06, 1)
 		_target(true)
 

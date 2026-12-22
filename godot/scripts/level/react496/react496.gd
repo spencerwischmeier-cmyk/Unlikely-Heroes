@@ -451,6 +451,7 @@ func _make_beads() -> void:
 	beads = MeshInstance3D.new(); beads.name = "R496_beads"
 	beads.mesh = st.commit(); beads.material_override = bead_material()
 	beads.visibility_range_end = 90.0; beads.visibility_range_end_margin = 8.0
+	preload("res://scripts/level/pop589/pop589.gd").soft(beads)
 	beads.extra_cull_margin = 0.6
 	beads.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	beads.position = at

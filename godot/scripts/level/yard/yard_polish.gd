@@ -18,6 +18,7 @@ extends Node3D
 ## as a subtitle with a chirp (junk_opening.gd say()). Props are built once; wobbles animate only while they move.
 
 const Teach := preload("res://scripts/systems/teach.gd")
+const G552 := preload("res://scripts/level/gag552/gag552.gd")
 const Junk := preload("res://scripts/level/junkyard/junk_opening.gd")
 const K := preload("res://scripts/level/yard/yard_kit.gd")
 
@@ -277,6 +278,7 @@ func _make_phone() -> void:
 	K.bx(b, Vector3(0.1, 1.38, 0.135), Vector3(0.1, 0.1, 0.02), "cream")           # dial plate
 	K.cy(b, Vector3(0.13, 1.12, 0.14), 0.035, 0.03, "glow_amber", Vector3(PI / 2, 0, 0), 8)   # call lamp
 	K.cy(b, Vector3(0.0, 0.95, 0.0), 0.02, 0.5, "cable", Vector3(0, 0, 0.5), 6)   # the line down to the deck
+	G552.phone(b)
 	w.need = 1
 
 func _phone_hit(w: Whack, _n: int) -> void:
@@ -343,6 +345,7 @@ func _make_clock() -> void:
 	K.bx(b, Vector3(0, 1.12, 0.17), Vector3(0.3, 0.05, 0.04), "dark")               # card slot
 	K.bx(b, Vector3(-0.42, 1.25, 0.05), Vector3(0.22, 0.5, 0.06), "steel")          # card rack
 	for i in 3: K.bx(b, Vector3(-0.42 + (i - 1) * 0.05, 1.42, 0.09), Vector3(0.04, 0.18, 0.005), "cream")
+	G552.clock(b)
 	w.need = 1
 
 func _clock_hit(w: Whack, _n: int) -> void:
@@ -367,6 +370,7 @@ func _make_unit() -> void:
 		K.bx(root, e[0], e[1], "dark")                                              # rim
 	K.bx(root, Vector3(0, 0.66, 0), Vector3(1.8, 0.04, 1.2), "glow_amber")
 	K.bx(root, Vector3(0.95, 0.72, 0.3), Vector3(0.12, 0.08, 0.6), "cream")
+	G552.tank(root)
 	K.add_collider(root, Vector3(2.0, 0.7, 1.4), Vector3(0, 0.35, 0))
 	K.smoke(root, Vector3(0, 0.9, 0), 0.35)
 	_unit = K.node(root, Vector3(-0.2, 0.15, -0.1), 0.0, "Bot")
@@ -406,6 +410,7 @@ func _make_box() -> void:
 	K.bx(b, Vector3(0, 1.32, 0.255), Vector3(0.36, 0.05, 0.02), "dark")             # the slot
 	K.bx(b, Vector3(0.12, 1.33, 0.27), Vector3(0.16, 0.12, 0.01), "cream")          # a note sticking out
 	K.bx(b, Vector3(0, 1.1, 0.255), Vector3(0.4, 0.14, 0.01), "yellow_obj")         # label plate
+	G552.box(b)
 	w.need = 2
 
 func _box_hit(w: Whack, n: int) -> void:

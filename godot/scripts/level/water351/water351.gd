@@ -14,6 +14,7 @@ const Device := preload("res://scripts/device.gd")
 const Look64 := preload("res://scripts/level/look64/look64.gd")
 const Look68 := preload("res://scripts/level/look68/look68.gd")
 const I91 := preload("res://scripts/level/inter91/inter91.gd")
+const F506 := preload("res://scripts/level/first506/first506.gd")
 const S218 := preload("res://scripts/level/splash218/splash218.gd")
 
 static var ON := not OS.get_cmdline_user_args().has("--no-water351")
@@ -33,14 +34,15 @@ static func _yaw_of(b: Basis) -> float:
 	var x := b.x; return atan2(-x.z, x.x)
 
 ## the level's water pieces, read back from where they were built (multimesh puddles from their "xforms" meta)
-static func collect(L: Node3D) -> Array:
+## `found` (first506): the level's candidates, already searched for: { disc, l64, l68, l52 }
+static func collect(L: Node3D, found := {}) -> Array:
 	var out: Array = []
 	if L == null: return out
 	# fountain pool (splash218's wading ring) and the bird bath
 	out.append(_spot("fountain", "pool", Vector3(S218.C.x, S218.WATER, S218.C.z), 0.0, S218.R_OUT, S218.R_OUT, { r_in = S218.R_IN }))
 	var plaza_water = _plaza_water_mat()
 	if plaza_water != null:
-		for mi in L.find_children("*", "MeshInstance3D", true, false):
+		for mi in found.disc if not found.is_empty() else L.find_children("*", "MeshInstance3D", true, false):
 			var mo := (mi as MeshInstance3D).material_override as StandardMaterial3D
 			if mo != null and (mo == plaza_water or (mo.albedo_color.is_equal_approx(plaza_water.albedo_color) and mo.emission_enabled)) and (mi as MeshInstance3D).mesh is CylinderMesh:
 				var cm: CylinderMesh = (mi as MeshInstance3D).mesh
@@ -69,7 +71,7 @@ static func collect(L: Node3D) -> Array:
 	# look64 puddle decals
 	var t64 = Look64._mats.get("tex_puddle")     # (zfight240 / sort335 hand the decals copies of the material: match the texture)
 	if t64 != null:
-		for mi in L.find_children("L64_*", "MultiMeshInstance3D", true, false):
+		for mi in found.l64 if not found.is_empty() else L.find_children("L64_*", "MultiMeshInstance3D", true, false):
 			var m64 := (mi as MultiMeshInstance3D).material_override as StandardMaterial3D
 			if m64 == null or m64.albedo_texture != t64: continue
 			var g: Transform3D = (mi as Node3D).global_transform
@@ -81,7 +83,7 @@ static func collect(L: Node3D) -> Array:
 	var p68: Array = Look68._placed.get("puddle", [])
 	if not p68.is_empty():
 		var cand: Array = []
-		for mi in L.find_children("L68_*", "MultiMeshInstance3D", true, false):
+		for mi in found.l68 if not found.is_empty() else L.find_children("L68_*", "MultiMeshInstance3D", true, false):
 			var mm: MultiMesh = (mi as MultiMeshInstance3D).multimesh
 			if mm == null or not (mm.mesh is PlaneMesh): continue
 			var g: Transform3D = (mi as Node3D).global_transform
@@ -99,7 +101,7 @@ static func collect(L: Node3D) -> Array:
 			out.append(_spot("look68", "oil", w2.origin, _yaw_of(w2.basis), 0.42 * w2.basis.x.length(), 0.42 * w2.basis.z.length(),
 				{ mi = best[0], idx = best[1], sheen = sheen }))
 	# Container Row puddles (look52 kit)
-	for mi in L.find_children("L52_puddle*", "MultiMeshInstance3D", true, false):
+	for mi in found.l52 if not found.is_empty() else L.find_children("L52_puddle*", "MultiMeshInstance3D", true, false):
 		var g: Transform3D = (mi as Node3D).global_transform
 		var xfs: Array = mi.get_meta("xforms", [])
 		for i in xfs.size():
@@ -211,14 +213,20 @@ func _setup() -> void:
 	while Time.get_ticks_msec() - t0 < 60000:
 		for i in 15:
 			if not await F.frame(self, true): return
-		var n := collect(L).size()
+		var now: Variant = await F506.water(self, L)
+		if now == null: return
+		var n: int = now.size()
 		same = same + 1 if n == last else 0
 		last = n
 		if same >= 3 and Time.get_ticks_msec() - t0 > 3000: break
-	spots = collect(L)
+	var all: Variant = await F506.water(self, L)
+	if all == null: return
+	spots = all
 	await _place()
 	stats.place_ms += int((Time.get_ticks_usec() - _slice) / 1000.0)
-	spots = collect(L).filter(func(s): return not bool(s.get("gone", false)) and not _hidden(s))
+	all = await F506.water(self, L)
+	if all == null: return
+	spots = all.filter(func(s): return not bool(s.get("gone", false)) and not _hidden(s))
 	if not phone and not a("--no-water351-wind"): _wind_water()
 	ready_done = true
 	if log_on: print("[water351] ready: %d spots %s" % [spots.size(), stats])

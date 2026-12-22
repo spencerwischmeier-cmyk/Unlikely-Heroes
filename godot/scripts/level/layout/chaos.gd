@@ -58,6 +58,7 @@ static func mesh_of(name_: String) -> ArrayMesh:
 	preload("res://scripts/level/cab514/cab514.gd").mesh(am)   # cab514: a cabin behind the tram car's windows (PC)
 	am = B514.dress(name_, am)   # bags514: luggage shapes on PC
 	preload("res://scripts/level/grit605/grit605.gd").dress(name_, am)   # grit605: broken concrete (PC)
+	preload("res://scripts/level/sack607/sack607.gd").dress(name_, am)   # sack607: sandbags in sackcloth (PC)
 	am = preload("res://scripts/level/lod511/lod511.gd").far(am)   # lod511: far versions
 	_meshes[name_] = am
 	return am
@@ -265,6 +266,7 @@ func smoke(pos: Vector3, size := 1.0, dark := true) -> void:
 		if not _smoke_mats.has(hk):
 			var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/smoke_particle.gdshader")
 			sm.set_shader_parameter("ember", 1.2 if dark else 0.0)
+			sm.set_shader_parameter("true583", dark and preload("res://scripts/level/true583/true583.gd").ON)
 			_smoke_mats[hk] = sm
 		q.material = _smoke_mats[hk]
 		p.amount = 28

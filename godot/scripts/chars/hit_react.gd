@@ -27,7 +27,7 @@ const HEAVY := 1.8                 # at or above this a hit counts as heavy (wre
 static var off: bool = OS.get_cmdline_user_args().has("--no-hit-react")
 static var _phone: bool = Device.tier() == "phone"
 static var _last := {}             # kind -> last death variant (no identical repeats back to back)
-static var _panel_mesh: BoxMesh
+static var _panel_mesh: Mesh
 
 ## 0.2 (a scatter pellet) .. 1.2 (a big charged shot), divided by how heavy the bot is.
 static func power(bot: Node, amount: float) -> float:
@@ -82,7 +82,8 @@ static func _wear_stage(bot: Node, push: Vector3) -> void:
 static func _hang_panel(bot: Node, push: Vector3) -> void:
 	if bot.model == null or bot.loose or bot.chunk_mats.is_empty(): return
 	if _panel_mesh == null:
-		_panel_mesh = BoxMesh.new(); _panel_mesh.size = Vector3(0.24, 0.2, 0.035)
+		var pb := BoxMesh.new(); pb.size = Vector3(0.24, 0.2, 0.035)
+		_panel_mesh = preload("res://scripts/level/debris505/debris505.gd").panel(pb.size) if preload("res://scripts/level/debris505/debris505.gd").ON else pb     # debris505: a bent sheet with bolts
 	var hinge := Node3D.new()
 	var model: Node3D = bot.model
 	# on the side the hit came from, near the top of the body

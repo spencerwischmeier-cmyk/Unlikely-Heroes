@@ -81,10 +81,19 @@ static func kit(path: String) -> Dictionary:
 			am.surface_set_material(am.get_surface_count() - 1, _mat(m))
 			preload("res://scripts/level/draw506/draw506.gd").keep(am, st, _mat(m))   # draw506
 		preload("res://scripts/level/front502/front503.gd").kit(full, am, order.map(func(m): return m.resource_name))   # rooms behind the windows (PC)
+		preload("res://scripts/level/barge548/barge548.gd").kit(full, am, order.map(func(m): return m.resource_name))   # the balloon barge's plated hull (PC)
+		preload("res://scripts/level/pad549/pad549.gd").kit(full, am, order.map(func(m): return m.resource_name))   # the landing pads' hoppers, right way up (PC)
+		preload("res://scripts/level/shed556/shed556.gd").kit(full, am, order.map(func(m): return m.resource_name))   # the docks warehouses: boards, sides and a back (PC)
+		preload("res://scripts/level/office584/office584.gd").kit(full, am, order.map(func(m): return m.resource_name))   # the mast's station office: plates, boards, hatch and vent (PC)
+		am = preload("res://scripts/level/tower593/tower593.gd").dress(full, am)      # tower593: rolled steel (PC); before anything that makes far versions of `am`
 		out.mesh = preload("res://scripts/level/lod511/lod511.gd").far(am)   # lod511: far versions
 		scn.free()
 	else:
 		push_warning("[routes] missing " + full)
+	out.mesh = preload("res://scripts/level/volt558/volt558.gd").dress(full, out.mesh)   # volt558: close-up shapes (PC)
+	out.mesh = preload("res://scripts/level/span571/span571.gd").dress(full, out.mesh)   # span571: bridge railings, posts, lamps (PC)
+	out.mesh = preload("res://scripts/level/cart578/cart578.gd").dress(full, out.mesh)   # cart578: the market's loose things (PC)
+	out.mesh = preload("res://scripts/level/cabin583/cabin583.gd").dress(full, out.mesh)   # cabin583: cabins and hand props (PC)
 	_kits[path] = out
 	return out
 

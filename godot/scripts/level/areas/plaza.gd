@@ -57,6 +57,8 @@ static func build(level: Node3D) -> void:
 	_banners()
 	_park()
 	_sky_life()
+	preload("res://scripts/level/cafe547/cafe547.gd").dress(_made)     # cafe547
+	preload("res://scripts/level/stall549/stall549.gd").dress(_made)     # stall549
 	_merge_static()
 	# hidden sprocket crates up on the ring
 	L.crate_spots.append_array([
@@ -448,8 +450,7 @@ static func _arch() -> void:
 		for s in [-1, 1]: bx(Vector3(x + s * 0.72, 2.4, 45.5), Vector3(0.12, 3.6, 1.0), "teal")
 		bx(Vector3(x, 4.25, 45.5), Vector3(1.7, 0.3, 1.7), "brass")
 		var lt := frame(Vector3(x - signf(x) * 0.76, 3.1, 44.9), 0.0)
-		cy(Vector3.ZERO, 0.18, 0.14, 0.45, "lantern", 8, lt)
-		cy(Vector3(0, 0.3, 0), 0.0, 0.22, 0.2, "dark", 8, lt)
+		preload("res://scripts/level/string539/string539.gd").arch(cy(Vector3.ZERO, 0.18, 0.14, 0.45, "lantern", 8, lt), cy(Vector3(0, 0.3, 0), 0.0, 0.22, 0.2, "dark", 8, lt))
 	# the deck across the top (part of the ring), joining the Lug Nut roof and the bank roof
 	bx(Vector3(0.35, H - 0.3, 45.5), Vector3(20.7, 0.6, 1.8), "roof", true)
 	bx(Vector3(0.35, H - 0.62, 45.5), Vector3(20.7, 0.1, 1.9), "brass")
@@ -463,10 +464,12 @@ static func _arch() -> void:
 	# a big brass gear emblem standing on the deck's south edge
 	var g := frame(Vector3(0, H + 1.2, 46.2), 0.0)
 	var d := cy(Vector3.ZERO, 0.95, 0.95, 0.2, "gold", 20, g); d.rotation.x = PI / 2
+	var teeth: Array = []
 	for i in 10:
 		var t := bx(Vector3(cos(i * TAU / 10) * 1.05, sin(i * TAU / 10) * 1.05, 0), Vector3(0.3, 0.3, 0.2), "gold", false, g)
-		t.rotation.z = i * TAU / 10
-	cy(Vector3(0, 0, 0.12), 0.45, 0.45, 0.06, "teal", 16, g).rotation.x = PI / 2
+		t.rotation.z = i * TAU / 10; teeth.append(t)
+	var hub := cy(Vector3(0, 0, 0.12), 0.45, 0.45, 0.06, "teal", 16, g); hub.rotation.x = PI / 2
+	preload("res://scripts/level/stall549/stall549.gd").gear(d, teeth, hub)
 	bx(Vector3(0, -1.0, 0), Vector3(0.3, 0.6, 0.3), "dark", false, g)
 	life.spin(g, 0.25); g.set_meta("plaza_anim", true)
 	for x in [-9.25, 9.25]: L.prop("flag_pole", Vector3(x, H, 45.5), 0.0, 0.7, false)
@@ -510,6 +513,7 @@ static func _bridges() -> void:
 # ---------------------------------------------------------------- the clock tower
 static func _clock_tower() -> void:
 	var T := TOWER
+	var n546 := _made.size()
 	bx(T + Vector3(0, 0.3, 0), Vector3(5.6, 0.6, 5.6), "stone", true)
 	bx(T + Vector3(0, 2.5, 0), Vector3(5, 5.0, 5), "plaster", true)
 	bx(T + Vector3(-2.52, 1.15, 0), Vector3(0.1, 2.2, 1.3), "glass")
@@ -543,6 +547,7 @@ static func _clock_tower() -> void:
 	for p in [Vector2(13.2, 18.7), Vector2(20.8, 18.7), Vector2(13.2, 26.3), Vector2(20.8, 26.3)]:
 		var st := bx(Vector3(p.x, g - 1.6, p.y), Vector3(0.25, 2.4, 0.25), "dark")
 		st.rotation = Vector3((p.y - T.z) * 0.12, 0, -(p.x - T.x) * 0.12)
+		preload("res://scripts/level/strut560/strut560.gd").knee(st, T, g)      # it reaches the tower (PC)
 	L.railing(21.0, 18.5, 21.0, 26.5, g)
 	L.railing(13.0, 26.5, 21.0, 26.5, g)
 	L.railing(13.0, 18.5, 21.0, 18.5, g)
@@ -592,6 +597,7 @@ static func _clock_tower() -> void:
 		var top: Vector3 = p[0]
 		L.block(top.x, top.z, 2.6, 2.6, 0.5, top.y - 0.5, mat("roof"))
 		var arm := bx(Vector3(12.9, top.y - 0.95, minf(top.z, 24.6)), Vector3(4.4, 0.22, 0.3), "dark"); arm.rotation.z = -0.3
+		preload("res://scripts/level/strut560/strut560.gd").arm(arm, top, T)      # it reaches the ledge (PC)
 		bx(Vector3(top.x, top.y - 0.62, top.z), Vector3(2.7, 0.1, 2.7), "brass")
 	# zip rail from the gallery's north-west corner down over the market to the north gate
 	L.rail([Vector3(19.4, GALLERY + 0.4, 19.4), Vector3(16.5, GALLERY + 0.35, 19.4), Vector3(13.0, GALLERY + 0.1, 19.0), Vector3(9.5, 10.6, 18.4),
@@ -603,6 +609,7 @@ static func _clock_tower() -> void:
 	for y in range(1, 11):
 		bx(T + Vector3(2.56, y * 1.0, 1.2), Vector3(0.08, 0.06, 0.7), "dark")
 	cy(T + Vector3(2.4, 8, -1.6), 0.12, 0.12, 16, "brass", 8)
+	preload("res://scripts/level/clock546/clock546.gd").dress(_made.slice(n546), T)
 
 # ---------------------------------------------------------------- market stalls
 static func stall(pos: Vector3, yaw: float, title: String, stripes: Array, goods: Array, glow: Color) -> void:
@@ -763,6 +770,7 @@ static func _cables() -> void:
 			elif cdef[3] == "bunting":
 				var yaw := atan2(-d.z, d.x)
 				flags.append([Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, PI), mid + Vector3(0, -0.3, 0)), cols[flags.size() % cols.size()]])
+	preload("res://scripts/level/string539/string539.gd").plaza(L, seg_mm, lan_mm, flag_mm, segs, lans, flags, mat("dark"))
 	seg_mm.instance_count = segs.size()
 	for i in segs.size(): seg_mm.set_instance_transform(i, segs[i])
 	lan_mm.instance_count = lans.size()

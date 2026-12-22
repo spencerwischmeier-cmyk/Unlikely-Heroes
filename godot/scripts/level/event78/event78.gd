@@ -18,6 +18,7 @@ extends Node3D
 ## `--event78-log` prints placement.
 
 const Device := preload("res://scripts/device.gd")
+const E509 := preload("res://scripts/level/event509/event509.gd")
 const S83 := preload("res://scripts/level/snd83/snd83.gd")
 const NEAR_R := 30.0
 
@@ -183,6 +184,7 @@ func _place(sp: Dictionary) -> void:
 		var m := { id = sp.id, pos = p, root = root, yaw = yaw, fired = false, cd = 0.0, island = sp.island }
 		M[sp.id] = m
 		call("_build_" + sp.id, m)
+		E509.refit(m)      # event509: proper shapes on those nodes (PC)
 		spots_used.append(p); stats.placed += 1
 		if _log: print("[event78] %s at %s" % [sp.id, p])
 		return
@@ -371,6 +373,7 @@ func _fruit_burst(m: Dictionary) -> void:
 	var n := 6 if _phone else 11
 	for i in n:
 		var f := part(self, "sph", [0.17], cg + Vector3(0, 0.3, 0), mat(cols[i % 3]))
+		if E509.ON: f.mesh = E509.fruit_mesh()
 		var a := TAU * float(i) / n + rng.randf_range(-0.3, 0.3)
 		var dist := rng.randf_range(1.3, 3.3)
 		var end := Vector3(cg.x + cos(a) * dist, m.pos.y + 0.17, cg.z + sin(a) * dist)

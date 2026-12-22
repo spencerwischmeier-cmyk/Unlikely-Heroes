@@ -88,6 +88,7 @@ func _build() -> void:
 	# the procedural pieces' materials (enemy.gd add_eye / add_prop, the plated roller's plates and rivets, the drop cable)
 	var mats: Array = []
 	var eye := StandardMaterial3D.new(); eye.albedo_color = Color(0.3, 0.05, 0.02); eye.emission_enabled = true; eye.emission = Color(1, 0.16, 0.08); eye.emission_energy_multiplier = 5.0; eye.roughness = 0.2
+	preload("res://scripts/level/eye509/eye509.gd").lens(eye, SphereMesh.new())     # eye509: the lens picture is part of the material enemies really use
 	mats.append(eye)
 	var prop := StandardMaterial3D.new(); prop.albedo_color = Color(0.6, 0.62, 0.66); prop.metallic = 0.85; prop.roughness = 0.45
 	prop.emission_enabled = true; prop.emission = Color.WHITE; prop.emission_energy_multiplier = 0.0

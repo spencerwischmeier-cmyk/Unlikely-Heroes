@@ -13,6 +13,7 @@ extends RefCounted
 ## room for only 256 pieces with instance uniforms in the whole scene, and the web build strips them.
 
 const JK := preload("res://scripts/level/junkyard/junk_kit.gd")
+const J556 := preload("res://scripts/level/junk556/junk556.gd")
 
 ## The Junkyard in final coordinates (area_mood.gd's region plus the Sorting Works side).
 const REGION := Rect2(-58, 80, 116, 132)
@@ -24,8 +25,11 @@ const TEX_MEAN := { "wood": Color(0.55, 0.38, 0.23), "deck": Color(0.73, 0.74, 0
 static var _mats := {}
 static var _boxes := {}
 static var _cyls := {}
+static var _smooth := {}    # source StandardMaterial3D -> the same finish without panel seams
+static var _made := {}      # shaped mesh -> its baked copy
 
 static func build(L) -> void:
+	load("res://scripts/level/yard526/yard526.gd").build(L)   # `--no-yard526`: the four yard walls (the long two are over MAX_DIM), PC
 	if OS.get_cmdline_user_args().has("--no-junk-retrofit"): return
 	var n := 0
 	for g in L.find_children("*", "MeshInstance3D", true, false):
@@ -35,7 +39,8 @@ static func build(L) -> void:
 		if not REGION.has_point(Vector2(p.x, p.z)): continue
 		var is_box := mi.mesh is BoxMesh
 		var is_cyl := mi.mesh is CylinderMesh
-		if not (is_box or is_cyl): continue
+		var is_made: bool = J556.ON and mi.mesh is ArrayMesh and mi.mesh.has_meta("made556")   # junk556: shaped pieces that took a box's or cylinder's place
+		if not (is_box or is_cyl or is_made): continue
 		var src := mi.material_override if mi.material_override else mi.mesh.surface_get_material(0)
 		var sm := src as StandardMaterial3D
 		if sm == null or not _plain(sm): continue
@@ -44,12 +49,14 @@ static func build(L) -> void:
 			var s: Vector3 = (mi.mesh as BoxMesh).size
 			if maxf(s.x * sc.x, s.z * sc.z) > MAX_DIM or minf(s.x, minf(s.y, s.z)) < 0.03: continue
 			mi.mesh = _chamfer_box(s)
+		elif is_made:
+			mi.mesh = _baked_made(mi.mesh as ArrayMesh)
 		else:
 			var cm := mi.mesh as CylinderMesh
 			var r := maxf(cm.top_radius, cm.bottom_radius)
 			if r * 2.0 * maxf(sc.x, sc.z) > MAX_DIM or cm.height < 0.03: continue
 			mi.mesh = _baked_cyl(cm)
-		mi.material_override = _mat(sm, sm == L.get("mat_wood"))
+		mi.material_override = _seamless(sm, sm == L.get("mat_wood")) if is_made else _mat(sm, sm == L.get("mat_wood"))
 		n += 1
 	if OS.get_cmdline_user_args().has("--scatter-log"): print("[junk-retrofit] %d pieces" % n)
 
@@ -88,6 +95,14 @@ static func _mat(src: StandardMaterial3D, wood_hint := false) -> ShaderMaterial:
 	_mats[src] = m
 	return m
 
+## The finish for shaped pieces: no panel seams or rivet rows drawn across them, since they have their own.
+static func _seamless(src: StandardMaterial3D, wood_hint: bool) -> ShaderMaterial:
+	if not _smooth.has(src):
+		var from := _mat(src, wood_hint); var m := ShaderMaterial.new(); m.shader = from.shader
+		for p: String in ["base_col", "metal", "wood", "rust", "pit_nrm"]: m.set_shader_parameter(p, from.get_shader_parameter(p))      # (duplicate() drops the colour)
+		m.set_shader_parameter("panel", 1000.0); _smooth[src] = m
+	return _smooth[src]
+
 ## The cylinder as an ArrayMesh carrying its shape for the shader (UV = radius, half height; UV2 = radius, 1).
 static func _baked_cyl(cm: CylinderMesh) -> ArrayMesh:
 	var key := "%.3f_%.3f_%.3f_%d_%d_%s_%s" % [cm.top_radius, cm.bottom_radius, cm.height, cm.radial_segments, cm.rings, cm.cap_top, cm.cap_bottom]
@@ -102,15 +117,27 @@ static func _baked_cyl(cm: CylinderMesh) -> ArrayMesh:
 	_cyls[key] = m
 	return m
 
+## A shaped piece with its outer size as the shape (junk556): the finish reads its height, foot and far ends like a box's.
+static func _baked_made(src: ArrayMesh) -> ArrayMesh:
+	if _made.has(src): return _made[src]
+	var box := src.get_aabb(); var h := box.size * 0.5
+	var arr := src.surface_get_arrays(0)
+	var nv: int = (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+	var uv := PackedVector2Array(); uv.resize(nv); uv.fill(Vector2(h.x, h.y))
+	var uv2 := PackedVector2Array(); uv2.resize(nv); uv2.fill(Vector2(h.z, 0.0))
+	arr[Mesh.ARRAY_TEX_UV] = uv; arr[Mesh.ARRAY_TEX_UV2] = uv2
+	_made[src] = _bake(arr, 0.0, box.get_center())
+	return _made[src]
+
 ## perf67: the shader's object-space position and normal as per-vertex data too (CUSTOM0 = position, cylinder flag;
 ## CUSTOM1 = normal), so the phone batcher can merge pieces of this shader and still draw each exactly as before.
-static func _bake(arr: Array, cyl: float) -> ArrayMesh:
+static func _bake(arr: Array, cyl: float, mid := Vector3.ZERO) -> ArrayMesh:
 	var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 	var ns: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
 	var c0 := PackedFloat32Array(); c0.resize(vs.size() * 4)
 	var c1 := PackedFloat32Array(); c1.resize(vs.size() * 4)
 	for i in vs.size():
-		c0[i * 4] = vs[i].x; c0[i * 4 + 1] = vs[i].y; c0[i * 4 + 2] = vs[i].z; c0[i * 4 + 3] = cyl
+		c0[i * 4] = vs[i].x - mid.x; c0[i * 4 + 1] = vs[i].y - mid.y; c0[i * 4 + 2] = vs[i].z - mid.z; c0[i * 4 + 3] = cyl
 		c1[i * 4] = ns[i].x; c1[i * 4 + 1] = ns[i].y; c1[i * 4 + 2] = ns[i].z
 	arr[Mesh.ARRAY_CUSTOM0] = c0; arr[Mesh.ARRAY_CUSTOM1] = c1
 	var fl := (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)

@@ -15,6 +15,7 @@ extends RefCounted
 
 const Kinds := preload("res://scripts/level/hazards/kinds.gd")
 const Look := preload("res://scripts/level/hazards/look.gd")
+const U501 := preload("res://scripts/level/use501/use501.gd")   # use501
 const CYAN := Color(0.35, 0.92, 1.0)
 
 ## ------------------------------------------------------------------ cable junction
@@ -39,13 +40,14 @@ class CableJunction extends Kinds.Hazard:
 		return b != null and b.get_script() != null and b.get_script().resource_path.ends_with("enemy_chief.gd")
 
 	func _build() -> void:
-		Look.piece(self, Look.box(Vector3(1.15, 0.12, 0.95)), Look.mat("hazard"), Vector3(0, 0.06, 0))
-		Look.piece(self, Look.box(Vector3(0.9, 0.95, 0.7)), Look.mat("metal:#3a3f48"), Vector3(0, 0.6, 0))
-		Look.piece(self, Look.box(Vector3(0.96, 0.08, 0.76)), Look.mat("paint:#c8463c"), Vector3(0, 1.1, 0))
+		Look.piece(self, U501.box(Vector3(1.15, 0.12, 0.95)), Look.mat("hazard"), Vector3(0, 0.06, 0))
+		Look.piece(self, U501.box(Vector3(0.9, 0.95, 0.7)), Look.mat("metal:#3a3f48"), Vector3(0, 0.6, 0))
+		U501.junction(self)   # use501
+		Look.piece(self, U501.box(Vector3(0.96, 0.08, 0.76)), Look.mat("paint:#c8463c"), Vector3(0, 1.1, 0))
 		# a yellow warning plate with a glowing bolt slot, facing out of the box on both long sides
 		for s in [-1.0, 1.0]:
-			Look.piece(self, Look.box(Vector3(0.5, 0.36, 0.03)), Look.mat("paint:#e2b12c"), Vector3(0, 0.66, 0.36 * s), false)
-			Look.piece(self, Look.box(Vector3(0.08, 0.24, 0.035)), Look.mat("glow:#3fe6ff:3"), Vector3(0, 0.66, 0.365 * s), false)
+			Look.piece(self, U501.box(Vector3(0.5, 0.36, 0.03)), Look.mat("paint:#e2b12c"), Vector3(0, 0.66, 0.36 * s), false)
+			Look.piece(self, U501.box(Vector3(0.08, 0.24, 0.035)), Look.mat("glow:#3fe6ff:3"), Vector3(0, 0.66, 0.365 * s), false)
 		# three insulator coils on the lid: they strobe white on an overload
 		for x in [-0.28, 0.0, 0.28]:
 			Look.piece(self, Look.cyl(0.05, 0.05, 0.22, 8), Look.mat("metal:#20242a"), Vector3(x, 1.25, 0), false)
@@ -54,14 +56,14 @@ class CableJunction extends Kinds.Hazard:
 		lamp = Look.piece(self, Look.ball(0.08), Look.mat("glow:#4cff6a:5"), Vector3(0.38, 1.22, 0.26), false)
 		# two fat cables off the side to the deck edge
 		for k in [-0.18, 0.18]:
-			var cab := Look.piece(self, Look.box(Vector3(2.0, 0.12, 0.12)), Look.mat("rubber:#1c1e22"), side * 1.4 + Vector3(0, 0.07, k), false)
+			var cab := Look.piece(self, U501.box(Vector3(2.0, 0.12, 0.12)), Look.mat("rubber:#1c1e22"), side * 1.4 + Vector3(0, 0.07, k), false)
 			cab.rotation.y = atan2(-side.z, side.x)
 		# the ring that says how far it reaches
 		ring = Look.piece(self, Look.torus(R - 0.14, R, 40, 4), Look.mat("glow:#2aa6c8:1.4"), Vector3(0, 0.03, 0), false)
 		ring.scale = Vector3(1, 0.05, 1)
 		body(Vector3(0.95, 1.2, 0.75), Vector3(0, 0.6, 0), true)
 		for i in 4:
-			var a := Look.piece(self, Look.cyl(0.035, 0.035, 1.0, 4), Look.mat("glow:#d8fbff:10"), Vector3.ZERO, false)
+			var a := Look.piece(self, Look.H523.arc(i) if Look.H523.ON else Look.cyl(0.035, 0.035, 1.0, 4), Look.mat("glow:#d8fbff:10"), Vector3.ZERO, false)
 			a.top_level = true; a.visible = false
 			arcs.append(a)
 
