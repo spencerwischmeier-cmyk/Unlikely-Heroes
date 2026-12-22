@@ -1378,6 +1378,7 @@ func _build_weapons() -> void:
 		body.add_child(holder)
 		var m: Node3D = load(WEAPON_MODELS[id]).instantiate()
 		holder.add_child(m)
+		preload("res://scripts/level/gun506/gun506.gd").finish(m)     # gun506: worn paint and metal instead of flat plastic
 		_shadows(m)
 		holder.set_meta("muzzle", m.find_child("muzzle_*", true, false))
 		holder.set_meta("lv", 0)

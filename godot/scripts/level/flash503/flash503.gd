@@ -32,7 +32,7 @@ static func hit(b: Object) -> void:
 	b.set_meta(&"f503", true)
 	for m: StandardMaterial3D in b.flash_mats:
 		var c := m.albedo_color
-		if m.albedo_texture: m.emission = BOT_LIFT; m.emission_texture = m.albedo_texture
+		if m.albedo_texture and not m.uv1_triplanar: m.emission = BOT_LIFT; m.emission_texture = m.albedo_texture
 		else: m.emission = Color(BOT_LIFT.r + c.r * 0.8, BOT_LIFT.g + c.g * 0.8, BOT_LIFT.b + c.b * 0.8)
 
 ## The flash is over, or a warning or death glow takes the emission colour from here (it sets its own after this).

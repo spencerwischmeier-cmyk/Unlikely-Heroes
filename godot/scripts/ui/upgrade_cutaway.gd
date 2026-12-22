@@ -100,6 +100,7 @@ func _build_world() -> void:
 	var path: String = WEAPON_MODELS.get(id, "")
 	if path != "" and ResourceLoader.exists(path):
 		gun = load(path).instantiate()
+		preload("res://scripts/level/gun506/gun506.gd").finish(gun)     # gun506: the same finish as in Vesk's hands
 		pivot.add_child(gun)
 		var ab := _aabb(gun)
 		_fit = 1.9 / maxf(0.01, maxf(ab.size.x, maxf(ab.size.y, ab.size.z)))

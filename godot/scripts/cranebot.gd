@@ -289,6 +289,7 @@ func _skin() -> void:
 			if n is MeshInstance3D: (n as MeshInstance3D).visible = false
 		_skin_model("res://models/chars/crane_boom.glb", boom, Vector3.ZERO, Vector3.ONE)
 	# the angry visor (eye_mat) and the rivet port (cab_glow) as overlays on the new cab
+	preload("res://scripts/level/eye509/eye509.gd").visor(eye_mat)     # eye509: rows of lamps, not one blown-out bar
 	for sx in [-1.0, 1.0]:
 		var e := _box(turn, Vector3(0.62, 0.2, 0.08), eye_mat, Vector3(0.31 * sx, 1.93, 1.4), Vector3(0, 0, 0.2 * sx))
 		e.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -316,6 +317,7 @@ func _skin_model(path: String, parent: Node3D, pos: Vector3, scl: Vector3) -> No
 				if skin_mats.size() < 4: skin_mats.append(src)
 				var c := (src as StandardMaterial3D).duplicate() as StandardMaterial3D
 				c.emission_enabled = true; c.emission = Color(1, 0.9, 0.8); c.emission_energy_multiplier = 0.0
+				preload("res://scripts/level/metal507/metal507.gd").wear(c, 0.8)     # metal507: the jib
 				g.set_surface_override_material(i, c); flash_mats.append(c)
 	return m
 
