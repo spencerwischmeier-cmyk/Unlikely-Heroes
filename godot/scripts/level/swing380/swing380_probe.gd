@@ -66,6 +66,10 @@ var shot := {}
 var cur_chain := ""
 var letgo501 := OS.get_cmdline_user_args().has("--swing501-let-go")
 var audit501 := OS.get_cmdline_user_args().has("--swing501-audit")
+## `--no-swing502-probe`: the swing495 / swing501 press rules and start spots as they were (swing502: drop / late4 / jdrop press from a
+## ledge they came down on, jdrop jumps at the edge, apex / airdash start from a floor with 1.2 m ahead of it)
+var s502 := not OS.get_cmdline_user_args().has("--no-swing502-probe")
+var pre502 := OS.get_cmdline_user_args().has("--swing502-pre")   # (swing502) his state every 3 ticks before each swing
 var VARIANTS := ["foot", "run", "jump", "dash", "late", "cam70", "camlag", "chain", "single"]
 ## `--swing495-more` (swing495): also the slow and dropped ways in: drop1 / drop2 (ran off the launch edge without pressing, the
 ## press only once he has fallen 1 / 2.5 m under the deck: the "swing begins far too low" press), late4 (the first press only within
@@ -142,6 +146,26 @@ func _cases() -> Dictionary:
 		out[k] = c
 	return out
 
+## (swing502) what stops him: the nearest body within 0.8 m of his chest, any layer
+func _what_body502(pl) -> String:
+	var q := PhysicsShapeQueryParameters3D.new(); var sp := SphereShape3D.new(); sp.radius = 0.8; q.shape = sp
+	q.transform = Transform3D(Basis(), pl.global_position + Vector3(0, 1.0, 0)); q.collision_mask = 0xFFFFFFFF; q.exclude = [pl.get_rid()]
+	var out := ""
+	for h in L.get_world_3d().direct_space_state.intersect_shape(q, 4):
+		var o: Node = h.collider
+		out += "%s/%s layer=%d " % [o.get_parent().name, o.name, (o as CollisionObject3D).collision_layer]
+	return out
+
+## (swing502) each hook seen from where the press rule was met: distance, height over him, facing (as `_find_hook`: 4..15 m, 1.5 m up, 0.2)
+func _why502(pl) -> String:
+	var look: Vector3 = pl.cam.aim_dir(); look.y = 0; look = look.normalized()
+	var out := ""
+	for hi in L.hooks.size():
+		var d: Vector3 = (L.hooks[hi] as Node3D).global_position - pl.global_position
+		if d.length() > 25.0: continue
+		out += " h%d d=%.1f up=%.1f f=%.2f" % [hi, d.length(), d.y, Vector3(d.x, 0, d.z).normalized().dot(look)]
+	return out
+
 ## (swing501) the floor ends within 1.2 m ahead (apex / airdash jump there, not only 3.5 m out: on the grove he ran off first)
 func _edge(pos: Vector3, dir: Vector3) -> bool:
 	var f := _floor(pos.x + dir.x * 1.2, pos.z + dir.z * 1.2, pos.y + 1.0)
@@ -168,11 +192,23 @@ func _attempt(pl, c: Array, variant: String, jp: float, jy: float) -> Dictionary
 	var fl := _floor(sp.x, sp.z, start.y + 1.0)
 	if fl != Vector3.INF and absf(fl.y - start.y) < 0.6: sp = fl + Vector3(0, 0.05, 0)
 	else: sp = start
-	if variant == "apex" or variant == "airdash":   # (swing501) they need ground to jump from: back off an edge start onto the floor
+	if s502 and (variant == "apex" or variant == "airdash" or variant == "jdrop"):
+		# (swing502) they need ground to jump from: the rearmost floor point on the line from 5 m back to 6 m ahead of the start that
+		# has floor 1.2 m ahead too (swing501 only backed off, and on gardens at 0 / -12 deg it backed into the clouds behind the deck)
+		# (and on gardens the case's start is off the deck's corner: no floor on that line at all, so then lines beside it, nearest first)
+		var side := Vector3(dir.z, 0, -dir.x); var got := false
+		for so in [0.0, 0.5, -0.5, 1.0, -1.0, 1.5, -1.5, 2.0, -2.0, 2.5, -2.5, 3.0, -3.0]:
+			for i in 23:
+				var q: Vector3 = start + side * so + dir * (-5.0 + 0.5 * i)
+				var fq := _floor(q.x, q.z, start.y + 1.0)
+				if fq != Vector3.INF and absf(fq.y - start.y) < 0.6 and not _edge(fq, dir): sp = fq + Vector3(0, 0.05, 0); got = true; break
+			if got: break
+	elif variant == "apex" or variant == "airdash":   # (swing501) they need ground to jump from: back off an edge start onto the floor
 		for i in 16:
 			var fb := _floor(sp.x, sp.z, start.y + 1.0)
 			if fb != Vector3.INF and absf(fb.y - start.y) < 0.6 and not _edge(fb, dir): sp = fb + Vector3(0, 0.05, 0); break
 			sp -= dir * 0.5
+	if trace and (variant == "apex" or variant == "airdash" or variant == "jdrop"): print("   [s502] %s start %s floor=%s edge=%s" % [variant, sp.snapped(Vector3.ONE * 0.1), _floor(sp.x, sp.z, start.y + 1.0), _edge(sp, dir)])
 	pl.riding = false; pl.swing_hook = null; pl.rope.visible = false; pl.h81 = {}
 	pl.vault_dur = 0.0; pl.dash_cd = 0.0; pl.dash_t = 0.0; pl.slam = 0; pl.jumps = 0
 	pl.global_position = sp; pl.velocity = Vector3.ZERO; pl.respawn_pos = start
@@ -209,6 +245,7 @@ func _attempt(pl, c: Array, variant: String, jp: float, jy: float) -> Dictionary
 	var tgt_since := -1.0      # prompt shown since (for prompt_bad: a target that is held 0.25 s without the press attaching)
 	var h0: Node3D = L.hooks[int(c[7])]
 	var min_flat := 1e9        # (swing495) closest he came to under the first hook before his first swing
+	var np502 := {air = false, ledge = false, ledge_at = Vector3.ZERO, met = false, met_at = Vector3.ZERO, hooks = "", tgt = false, stall = 0.0, blocked = false, blocked_at = Vector3.ZERO}
 	Input.action_release("hook")
 	Input.action_press("move_forward")
 	while t < 9.0:
@@ -224,9 +261,9 @@ func _attempt(pl, c: Array, variant: String, jp: float, jy: float) -> Dictionary
 			pl.velocity.x = dir.x * 8.0; pl.velocity.z = dir.z * 8.0
 		if variant == "walk" and swings == 0 and pl.swing_hook == null and pl.grounded:
 			pl.velocity.x = dir.x * 4.5; pl.velocity.z = dir.z * 4.5
-		if (variant == "jump" or variant == "jdrop" or variant == "apex" or variant == "airdash") and not jumped and pl.grounded and (flat.length() > 3.5 or ((variant == "apex" or variant == "airdash") and _edge(pl.global_position, dir))):
+		if (variant == "jump" or variant == "jdrop" or variant == "apex" or variant == "airdash") and not jumped and pl.grounded and (flat.length() > 3.5 or ((variant == "apex" or variant == "airdash" or (s502 and variant == "jdrop")) and _edge(pl.global_position, dir))):
 			Input.action_press("jump"); jumped = true
-		if Input.is_action_pressed("jump") and pl.swing_hook == null and jumped and not pl.grounded and (not (variant == "apex" or variant == "airdash") or pl.velocity.y < 0.5): Input.action_release("jump")
+		if Input.is_action_pressed("jump") and pl.swing_hook == null and jumped and not pl.grounded and (not (variant == "apex" or variant == "airdash" or (s502 and variant == "jdrop")) or pl.velocity.y < 0.5): Input.action_release("jump")
 		if variant == "airdash" and jumped and not dashed and not pl.grounded and pl.velocity.y < 0.5 and swings == 0:
 			Input.action_press("dash"); dashed = true
 		if variant == "airdash" and pl.dash_t > 0.0: dash_seen = true
@@ -251,6 +288,25 @@ func _attempt(pl, c: Array, variant: String, jp: float, jy: float) -> Dictionary
 		if variant == "fastfall" and swings == 0: near_ok = pl.velocity.y < -10.0
 		if variant == "airdash" and swings == 0: near_ok = dash_seen and pl.dash_t <= 0.0
 		if variant.begins_with("drop") and swings == 0: near_ok = pl.global_position.y < start.y - (1.0 if variant == "drop1" else 2.5)
+		# (swing502) drop / late4 / jdrop that came down on a lower ledge before their press rule was met press once a target
+		# shows from there (they ran on: the move_forward is still held);  `--no-swing502-probe`: the strict rule only (swing495)
+		if s502 and swings == 0 and (variant.begins_with("drop") or variant == "late4" or variant == "jdrop"):
+			if not near_ok and not pl.grounded: np502.air = true
+			if np502.air and pl.grounded and pl.global_position.y < start.y - 0.5 and not np502.ledge:
+				np502.ledge = true; np502.ledge_at = pl.global_position
+				if trace: print("   [s502] %s landed on a ledge at %s before its press" % [variant, pl.global_position.snapped(Vector3.ONE * 0.1)])
+			if np502.ledge: near_ok = true
+			# stopped by a Vesk-only guard / curb / lift wall at the launch edge (late197 and co.: there is no running off there): the
+			# strict rule can never be met, so once he has stood 0.3 s at it he presses like a player would (`blocked` in the log)
+			if not near_ok and Vector2(pl.velocity.x, pl.velocity.z).length() < 1.0 and flat.length() > 1.0: np502.stall += dt
+			else: np502.stall = 0.0
+			if np502.stall > 0.3 and not np502.blocked:
+				np502.blocked = true; np502.blocked_at = pl.global_position
+				if trace: print("   [s502] %s blocked at %s (%s) before its press" % [variant, pl.global_position.snapped(Vector3.ONE * 0.1), _what_body502(pl)])
+			if np502.blocked: near_ok = true
+		if s502 and swings == 0 and near_ok and not np502.met: np502.met = true; np502.met_at = pl.global_position; np502.hooks = _why502(pl)
+		if s502 and swings == 0 and np502.met and pl.hook_target != null: np502.tgt = true
+		if pre502 and swings < 2 and pl.swing_hook == null and int(t / dt) % 3 == 0: print("   [pre502] t=%.2f pos=%s v=%s gr=%s h81=%s tgt=%d near=%s jump=%s hook=%s" % [t, pl.global_position.snapped(Vector3.ONE * 0.01), pl.velocity.snapped(Vector3.ONE * 0.01), pl.grounded, str(pl.h81.keys()) if pl.h81 is Dictionary else "-", L.hooks.find(pl.hook_target), near_ok, Input.is_action_pressed("jump"), Input.is_action_pressed("hook")])
 		var want := swings < (1 if variant == "single" else 2)
 		if variant == "early2nd" and swings == 1 and pl.swing_hook != null and not early_done and pl.swing_t - pl.swing_t0 > 0.12:
 			Input.action_press("hook"); last_press = t; early_done = true
@@ -389,6 +445,8 @@ func _attempt(pl, c: Array, variant: String, jp: float, jy: float) -> Dictionary
 	r.ok = rect.grow(0.3).has_point(Vector2(pos.x, pos.z)) and pos.y > float(c[3]) - 0.5 and pos.y < float(c[3]) + 2.0
 	if not r.ok:
 		if swings == 0: r.why = "never_acquired" if not ever_target else ("pressed_no_attach" if pressed else "no_press_made")   # swing496: a press never made is not an attach fail
+		if swings == 0 and s502:   # (swing502) why no press: was the press rule ever met, and what the hooks were from there
+			r.why += " [s502 rule_met=%s at=%s ledge=%s blocked=%s tgt_after=%s hooks:%s]" % [np502.met, (np502.met_at as Vector3).snapped(Vector3.ONE * 0.1), (np502.ledge_at as Vector3).snapped(Vector3.ONE * 0.1) if np502.ledge else "-", (np502.blocked_at as Vector3).snapped(Vector3.ONE * 0.1) if np502.blocked else "-", np502.tgt, np502.hooks]
 		elif swings == 1 and variant != "single": r.why = "second_hook_missed"
 		else: r.why = "landed_off"
 	pl.swing_hook = null; pl.rope.visible = false
