@@ -208,13 +208,16 @@ func _make_arrays() -> void:
 	# mem104 (phone heap): the shipped layers are VRAM-compressed (Basis -> ETC2/ASTC); decompressing all twenty to RGBA8 and
 	# re-mipping them peaked ~45 MB of the phone's heap (wasm memory never shrinks). When every layer comes back in one
 	# compressed format, one size and with its mips, the array is made from them as they are (same pixels on the GPU).
-	if _m104:
+	# o640 (PC, `--no-o640`): the same here. The files are BC7, and unpacking them made two arrays of 4 bytes a pixel, 107 MB on
+	# the card for 27 MB of picture. (Their .import files need mipmaps on.)
+	if _m104 or _o640:
 		var ca := _compressed_layers("_albedo")
 		var cn := _compressed_layers("_normal")
 		if not ca.is_empty() and not cn.is_empty():
 			alb_arr = Texture2DArray.new(); alb_arr.create_from_images(ca)
 			nrm_arr = Texture2DArray.new(); nrm_arr.create_from_images(cn)
-			macro = ImageTexture.create_from_image(_img(DIR + "macro.png", 512))
+			var mc := _stored(load(DIR + "macro.png")) if _o640 else null
+			macro = ImageTexture.create_from_image(mc if mc != null else _img(DIR + "macro.png", 512))
 			print("[mem104] ground layers kept compressed (%s)" % ca[0].get_format())
 			return
 		print("[mem104] ground layers mixed or uncompressed: old path")
@@ -233,6 +236,7 @@ func _make_arrays() -> void:
 
 var _m104: bool = load("res://scripts/device.gd").phone() and not OS.get_cmdline_user_args().has("--no-mem104")
 
+var _o640: bool = not load("res://scripts/device.gd").phone() and not OS.get_cmdline_user_args().has("--no-o640")
 static var _g509: bool = not OS.get_cmdline_user_args().has("--no-ground509")
 
 ## ground509: in a browser Texture2D.get_image() reads the picture back from the graphics chip as RGBA8, so the layers never
@@ -436,6 +440,7 @@ func _consider(g: GeometryInstance3D) -> void:
 				g.material_override = _curb_rust
 			_: return
 		g.set_instance_shader_parameter("seed", fposmod(c.x * 0.37 + c.z * 0.11, 7.0))
+		preload("res://scripts/level/g656/g656.gd").kerb(g as MeshInstance3D, island_at(Vector3(c.x, top, c.z))[0])      # g656: kerb stones, lapped steel (PC)
 		counts["curb"] = counts.get("curb", 0) + 1
 		return
 	g.material_override = mats[style]

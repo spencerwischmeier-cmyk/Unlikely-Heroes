@@ -44,11 +44,13 @@ static func place(parent: Node3D, name: String, pos: Vector3, rot_y := 0.0, heig
 	holder.add_child(n)
 	n.scale = Vector3.ONE * s
 	if name == "island": preload("res://scripts/level/islet543/islet543.gd").dress(n)      # layered rock (PC)
+	preload("res://scripts/level/spool610/spool610.gd").dress(n, name)      # round spools and bollards (PC)
 	n.position = -Vector3(ab.get_center().x, ab.position.y, ab.get_center().z) * s
 	if collide:
 		var sb := StaticBody3D.new(); var cs := CollisionShape3D.new(); var sh := BoxShape3D.new()
 		sh.size = Vector3(ab.size.x * s * shrink, ab.size.y * s, ab.size.z * s * shrink)
 		cs.shape = sh; cs.position = Vector3(0, ab.size.y * s / 2, 0)
+		preload("res://scripts/level/f705/f705.gd").fit(name, cs, height)      # a floodlight's post stands on its pole
 		sb.add_child(cs); holder.add_child(sb)
 	return holder
 

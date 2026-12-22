@@ -131,7 +131,7 @@ class Build:
 		for s in old.get_surface_count():
 			var a := old.surface_get_arrays(s)
 			if a[Mesh.ARRAY_TEX_UV] != null or a[Mesh.ARRAY_COLOR] != null: raw[s] = a
-			v.append(a[Mesh.ARRAY_VERTEX])
+			v.append((a[Mesh.ARRAY_VERTEX] as PackedVector3Array).duplicate())      # not the one in `raw`: corners added here would grow that one too
 			n.append(a[Mesh.ARRAY_NORMAL] if a[Mesh.ARRAY_NORMAL] != null else PackedVector3Array())
 			x.append(a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else PackedInt32Array(range(v[s].size())))
 			mats.append(old.surface_get_material(s))

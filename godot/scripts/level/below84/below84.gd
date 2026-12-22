@@ -139,6 +139,7 @@ func _under() -> void:
 	_mm(root_mesh, root, roots, "UnderRoots")
 	_mm(pipe_mesh, pipe, pipes, "UnderPipes")
 	_mm(lamp_mesh, M.glow(Color(1.0, 0.72, 0.38), 3.0), lamps, "UnderLamps")
+	preload("res://scripts/level/dangle687/dangle687.gd").dress(self)   # roots, pipes and lamps up close (PC)
 
 # ---------------------------------------------------------------- floating rocks in the middle distance
 

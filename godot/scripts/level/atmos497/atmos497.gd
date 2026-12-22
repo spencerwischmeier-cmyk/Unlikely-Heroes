@@ -89,7 +89,7 @@ func set_shown(v: bool) -> void:
 # ------------------------------------------------------------------ the recovery clock
 func _process(dt: float) -> void:
 	if _mode == "ramp":
-		_since += dt
+		_since += dt * preload("res://scripts/level/a672/a672.gd").recovery_rate()     # a672: waits out the outro
 		k = smoothstep(0.0, _ramp, _since)
 	_tick -= dt
 	if _tick <= 0.0:

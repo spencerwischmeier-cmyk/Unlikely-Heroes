@@ -623,6 +623,7 @@ func _burst(kind: String, pos: Vector3, dir: Vector3, col: Color) -> void:
 const G654 := preload("res://scripts/level/g654/g654.gd")
 func _ripple(pos: Vector3, size: float, water: bool) -> void:
 	stats.ripple += 1
+	if water: preload("res://scripts/level/i658/i658.gd").puddle(pos, size)      # (oil doesn't splash)
 	if G654.ring(pos, size):      # the puddle draws it itself, inside its own edge
 		AE.play3("s50_splash", pos, -19.0, 1.2 if water else 0.9, 0.1, 0.15); return
 	var mi: MeshInstance3D = null

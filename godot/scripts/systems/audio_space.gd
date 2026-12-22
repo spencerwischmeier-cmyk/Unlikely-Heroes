@@ -92,6 +92,7 @@ func _level_ok() -> bool:
 var _route_acc := 0.0
 var _every_frame := OS.get_cmdline_user_args().has("--audio-space-every-frame")
 var _lite: bool = preload("res://scripts/device.gd").lite()
+const A674 := preload("res://scripts/level/a674/a674.gd")   # a674: exposure on the route wind, walls on the muffle
 const A308 := preload("res://scripts/level/audio308/audio308.gd")
 
 func _process(dt: float) -> void:
@@ -159,7 +160,7 @@ func _update_routes(dt: float) -> void:
 				p = AudioStreamPlayer.new(); p.stream = s; p.bus = "Amb"; p.volume_db = -60.0; p.name = b
 				add_child(p); beds[b] = p
 			if not p.playing: p.play(randf() * maxf(p.stream.get_length() - 1.0, 0.0))
-			Snd.set_db(p, float(ROUTE_BEDS[b][1]) + linear_to_db(bed_w[b]) + (preload("res://scripts/level/windsnd365/windsnd365.gd").route_db() if b == "amb_route_wind" else 0.0))   # only on a real change (snd.gd); windsnd365: exposure + gust
+			Snd.set_db(p, float(ROUTE_BEDS[b][1]) + linear_to_db(bed_w[b]) + (preload("res://scripts/level/windsnd365/windsnd365.gd").route_db() if b == "amb_route_wind" else 0.0) + A674.route_db(b))   # only on a real change (snd.gd); windsnd365: exposure + gust
 		elif p and p.playing:
 			p.stop()
 
@@ -184,7 +185,7 @@ func _update_cover(dt: float) -> void:
 	cover = move_toward(cover, cover_want, dt * (2.5 if cover_want > cover else 1.5))
 	var lp := Snd.bus_fx("Amb", "AudioEffectLowPassFilter")
 	# muffled beds under a roof (log-spaced from open air to about 1.6 kHz); the pause menu's own dip still applies
-	if lp: lp.cutoff_hz = 20500.0 * pow(1600.0 / 20500.0, cover)
+	if lp: lp.cutoff_hz = 20500.0 * pow(1600.0 / 20500.0, A674.muffle(cover))   # a674: partly between walls too
 	if d:
 		d.cover = cover
 		d.verb_extra = 0.12 * cover
