@@ -8,6 +8,7 @@ extends RefCounted
 const K := preload("res://scripts/level/yard/look52_kit.gd")
 const Y := preload("res://scripts/level/yard/yard_kit.gd")
 const R496 := preload("res://scripts/level/react496/react496_rec.gd")   # react496: which batch instances make up a pipe, a vent, a shutter
+const C509 := preload("res://scripts/level/cloth509/cloth509.gd")   # cloth509: garments on the washing lines (PC)
 const Leaf := preload("res://scripts/level/leaf502/leaf502.gd")   # leaf502: real leaves in place of the green balls (PC)
 const Img := preload("res://scripts/level/img495/img495.gd")   # img495: shadows for the bigger pieces, finer code-made textures (PC)
 
@@ -312,6 +313,7 @@ static func ladder(B, W: Wall, a: float, b0: float, b1: float) -> void:
 static func laundry(B, W: Wall, a0: float, a1: float, b: float, seed_ := 0) -> void:
 	var rr := RandomNumberGenerator.new(); rr.seed = seed_ + 91
 	cable(B, W, a0, b, a1, b, 0.12, 8, 0.3, 0.02)
+	if C509.LOG: print("[cloth509] wall ", W.p((a0 + a1) * 0.5, b), " normal ", W.n)
 	var cols := [Color(0.95, 0.9, 0.82), Color(0.3, 0.55, 0.75), Color(0.9, 0.4, 0.35), Color(0.95, 0.8, 0.3), Color(0.55, 0.75, 0.55), Color(0.85, 0.55, 0.7)]
 	var x := a0 + 0.35
 	while x < a1 - 0.3:
@@ -319,7 +321,11 @@ static func laundry(B, W: Wall, a0: float, a1: float, b: float, seed_ := 0) -> v
 		var t := (x - a0) / (a1 - a0)
 		var sag := 0.12 * 4.0 * t * (1.0 - t)
 		var c: Color = cols[rr.randi() % cols.size()]
-		B.add("laundry_" + c.to_html(false), K.uquad(), cloth("l_" + c.to_html(false), c), _t(W, x, b - sag - sh * 0.5 - 0.02, 0.3, sw, sh, 1.0))
+		var cm: Material = cloth("l_" + c.to_html(false), c)
+		if C509.on():      # its own batch for each kind of garment
+			var g: Mesh = C509.garment(sw / sh, int(sw * 997.0), true)
+			B.add("laundry_%s_%s" % [c.to_html(false), g.resource_name], g, Leaf.shaded(cm), _t(W, x, b - sag - sh * 0.5 - 0.02, 0.3, sw, sh, 1.0))
+		else: B.add("laundry_" + c.to_html(false), K.uquad(), cm, _t(W, x, b - sag - sh * 0.5 - 0.02, 0.3, sw, sh, 1.0))
 		x += sw + rr.randf_range(0.12, 0.35)
 
 ## ivy: clusters of leaf blobs climbing from b0 to b1 around a
