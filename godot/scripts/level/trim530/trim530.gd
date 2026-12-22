@@ -9,6 +9,7 @@ const Bags := preload("res://scripts/level/bags514/bags514.gd")
 const Wreck := preload("res://scripts/level/bags514/wreck515.gd")
 const Look501 := preload("res://scripts/level/look501/look501.gd")
 const Mat500 := preload("res://scripts/level/mat500/mat500.gd")
+const H565 := preload("res://scripts/level/hover565/hover565.gd")
 const TK := preload("res://scripts/level/terrace/tkit.gd")
 const Device := preload("res://scripts/device.gd")
 
@@ -24,7 +25,7 @@ static func on() -> bool:
 # ------------------------------------------------------------------ on the walls
 static func shutters(K: Dictionary, T: Transform3D, y: float, c: Color) -> void:
 	for s in [-1, 1]:
-		K.add.call(_once("shutter%d" % s, _shutter.bind(float(s))), K.tint, T * _at(Vector3(s * 0.62, y, 0.05), Vector3(0, s * 0.18, 0)), c)
+		K.add.call(_once("shutter%d" % s, _shutter.bind(float(s))), K.tint, T * _at(Vector3(s * H565.half(), y, 0.05), Vector3(0, s * H565.swing(), 0)), c)     # hover565: closed
 	K.add.call(_once("rod", _rod), TK.mat("iron"), T * _at(Vector3(0, y + 0.72, 0.05)))
 
 static func _shutter(s: float) -> Mesh:
