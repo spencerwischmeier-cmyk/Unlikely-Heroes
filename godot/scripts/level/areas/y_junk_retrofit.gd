@@ -26,6 +26,7 @@ static var _boxes := {}
 static var _cyls := {}
 
 static func build(L) -> void:
+	load("res://scripts/level/yard526/yard526.gd").build(L)   # `--no-yard526`: the four yard walls (the long two are over MAX_DIM), PC
 	if OS.get_cmdline_user_args().has("--no-junk-retrofit"): return
 	var n := 0
 	for g in L.find_children("*", "MeshInstance3D", true, false):
