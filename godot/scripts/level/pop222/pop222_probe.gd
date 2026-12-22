@@ -34,6 +34,16 @@ var leg_t := 0.0
 var rcam: Camera3D
 # --pop222-strip=<prefix>,<zone>,<from 0..1>,<frames>,<every>: start the route at that zone's leg, save a
 # frame every <every> frames (<prefix>NN.png), quit after the last (use --fixed-fps 30 so frames are even)
+# --pop222-yaw=<deg>: (vfix498) the route camera looks that far off the way it flies (180 = back), for what a look ahead
+# never sees; --pop222-sky counts the pieces in SkyWorld too (atmos495/496 build theirs there)
+var yaw := 0.0
+var sky := OS.get_cmdline_user_args().has("--pop222-sky")
+# --pop222-walk: (vfix498) Vesk is carried along under the route camera, so the people and props scripts make and free by
+# his distance come and go as in play; pieces made or freed in view (25 m off or more) are counted as born / gone
+var walk := OS.get_cmdline_user_args().has("--pop222-walk")
+var born: Array = []          # ids of pieces added since the last look
+var born_n := {}
+var gone_n := {}
 var strip := []
 var strip_f := 0
 var last_cp := Vector3.INF
@@ -47,6 +57,7 @@ func _ready() -> void:
 		if a.begins_with("--pop222-probe="): secs = float(a.substr(15))
 		if a == "--pop222-route": route = true
 		if a.begins_with("--pop222-route="): route = true; speed = float(a.substr(15))
+		if a.begins_with("--pop222-yaw="): yaw = deg_to_rad(float(a.substr(13)))
 		if a.begins_with("--pop222-strip="): strip = a.substr(15).split(","); route = true
 
 func _build_route() -> void:
@@ -81,8 +92,9 @@ func _fly(dt: float) -> void:
 		a = path[leg]; b = path[leg + 1]
 	var p := a.lerp(b, leg_t)
 	rcam.global_position = p
+	if walk and Game.player: Game.player.global_position = p - Vector3(0, 2.2, 0); Game.player.velocity = Vector3.ZERO
 	var fwd := (b - a); fwd.y = 0.0
-	if fwd.length() > 0.1: rcam.look_at(p + fwd.normalized() * 10.0 + Vector3(0, -1.2, 0), Vector3.UP)
+	if fwd.length() > 0.1: rcam.look_at(p + fwd.normalized().rotated(Vector3.UP, yaw) * 10.0 + Vector3(0, -1.2, 0), Vector3.UP)
 
 func _src(n: Node) -> String:
 	var p := n
@@ -106,7 +118,7 @@ func _gather() -> void:
 	for id in vis.keys(): seen[id] = true
 	while not st.is_empty():
 		var n: Node = st.pop_back()
-		if n == null or n.name == "SkyWorld": continue
+		if n == null or (n.name == "SkyWorld" and not sky): continue
 		for c in n.get_children(): st.append(c)
 		if not (n is GeometryInstance3D) or n is Label3D or n is GPUParticles3D or n is CPUParticles3D: continue
 		var g := n as GeometryInstance3D
@@ -163,13 +175,16 @@ func _process(dt: float) -> void:
 	if jump: jumped_r = true; jumped_v = true
 	refresh -= dt
 	if refresh <= 0.0: _gather(); refresh = 30.0
+	if walk:
+		if not get_tree().node_added.is_connected(_added): get_tree().node_added.connect(_added); get_tree().node_removed.connect(_removed)
+		_look_born(cam)
 	spot = _area()
 	if frame % 3 == 0:
 		var jr := jumped_r; jumped_r = false
 		var cp := cam.global_position
 		for e in ranged:
+			if not is_instance_valid(e[0]): continue
 			var g: GeometryInstance3D = e[0]
-			if not is_instance_valid(g): continue
 			var c := g.global_transform * g.get_aabb().get_center()
 			var d := cp.distance_to(c)
 			var inside := d <= g.visibility_range_end
@@ -188,8 +203,8 @@ func _process(dt: float) -> void:
 		var cp2 := cam.global_position
 		for id in vis.keys():
 			var e: Array = vis[id]
+			if not is_instance_valid(e[0]): vis.erase(id); continue
 			var g: GeometryInstance3D = e[0]
-			if not is_instance_valid(g): vis.erase(id); continue
 			var v := g.is_visible_in_tree()
 			if v == bool(e[1]): continue
 			e[1] = v
@@ -197,9 +212,34 @@ func _process(dt: float) -> void:
 			var d := cp2.distance_to(c)
 			if jv or d < 25.0 or not cam.is_position_in_frustum(c) or _px(cam, c, float(e[3])) < MIN_PX: continue
 			if e[2] == "": e[2] = _src(g)
+			if _eased(g): faded[e[2]] = int(faded.get(e[2], 0)) + 1; continue      # vfix498 fades these in and out
 			flips[e[2]] = int(flips.get(e[2], 0)) + 1
 			if log_each: print("[pop222] flip %s at %.0f m (%s) %s" % [e[2], d, "shown" if v else "hidden", spot])
+	_watch_eased()
 	if t >= secs: _report()
+
+## vfix498: every node it eases, each frame: must start see-through (faded in) and, at the ends of a run, leave see-through
+var eased := {}              # instance id -> [node, was visible, last transparency]
+var eased_n := {"in faded": 0, "in whole": 0, "out faded": 0, "out whole": 0}
+func _watch_eased() -> void:
+	if frame % 60 == 1:
+		for id in vis.keys():
+			var g = vis[id][0]
+			if not is_instance_valid(g) or eased.has(id) or not _eased(g): continue
+			eased[id] = [g, g.is_visible_in_tree(), g.transparency]
+	var cam := get_viewport().get_camera_3d()
+	for id in eased.keys():
+		var e: Array = eased[id]
+		if not is_instance_valid(e[0]): eased.erase(id); continue
+		var g: GeometryInstance3D = e[0]
+		var v := g.is_visible_in_tree()
+		if v != e[1] and not jumped_v and cam:
+			var c := g.global_transform * g.get_aabb().get_center()
+			if cam.global_position.distance_to(c) >= 25.0 and cam.is_position_in_frustum(c) and _px(cam, c, float(vis[id][3]) if vis.has(id) else 0.5) >= MIN_PX:
+				var k: String = ("in " if v else "out ") + ("faded" if (g.transparency if v else float(e[2])) > 0.6 else "whole")
+				eased_n[k] += 1
+				if log_each and k.ends_with("whole"): print("[pop222] eased %s %s at %.0f m" % [k, _src(g), cam.global_position.distance_to(c)])
+		e[1] = v; e[2] = g.transparency
 
 func _area() -> String:
 	if rcam and leg < names.size(): return names[leg]
@@ -209,6 +249,41 @@ func _area() -> String:
 	if tr and "cur" in tr: return str(tr.cur)
 	var p: Vector3 = Game.player.global_position if Game.player else Vector3.ZERO
 	return "%d,%d" % [int(round(p.x / 60.0)) * 60, int(round(p.z / 60.0)) * 60]
+
+func _eased(n: Node) -> bool:
+	while n != null and n != Game.main:
+		if n.has_meta(&"vfix498"): return true
+		n = n.get_parent()
+	return false
+
+func _added(n: Node) -> void:
+	if n is MeshInstance3D or n is MultiMeshInstance3D or n is CSGShape3D: born.append(n.get_instance_id())
+
+func _look_born(cam: Camera3D) -> void:
+	for id in born:
+		var g := instance_from_id(id) as GeometryInstance3D
+		if g == null or not g.is_inside_tree() or not g.is_visible_in_tree() or g.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY: continue
+		_count_born(g, cam, born_n, "born")
+	born.clear()
+
+func _removed(n: Node) -> void:
+	if not (n is MeshInstance3D or n is MultiMeshInstance3D or n is CSGShape3D): return
+	var g := n as GeometryInstance3D
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if done or cam == null or not g.is_visible_in_tree() or g.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY: return
+	_count_born(g, cam, gone_n, "gone")
+
+func _count_born(g: GeometryInstance3D, cam: Camera3D, into: Dictionary, what: String) -> void:
+	var ab := g.get_aabb()
+	var c := g.global_transform * ab.get_center()
+	var d := cam.global_position.distance_to(c)
+	var r := ab.size.length() * 0.5 * g.global_transform.basis.get_scale().x
+	if g.visibility_range_end > 0.0 and d > g.visibility_range_end: return
+	if d < 25.0 or not cam.is_position_in_frustum(c) or _px(cam, c, r) < MIN_PX: return
+	var src := _src(g)
+	if _eased(g): faded[src] = int(faded.get(src, 0)) + 1; return
+	into[src] = int(into.get(src, 0)) + 1
+	if log_each: print("[pop222] %s %s at %.0f m %s px %.0f %s" % [what, src, d, spot, _px(cam, c, r), g.get_path()])
 
 func _exit_tree() -> void:
 	_report()
@@ -229,7 +304,9 @@ func _report() -> void:
 		return x
 	print("[pop222] %.0f s, ranged pieces %d, tracked %d: hard pops %d, dither fades %d, script hides/shows %d" % [t, ranged.size(), vis.size(), s.call(pops), s.call(faded), s.call(flips)])
 	print("[pop222] top pops: ", _top(pops))
+	if walk: print("[pop222] made in view %d: %s\n[pop222] freed in view %d: %s" % [s.call(born_n), _top(born_n), s.call(gone_n), _top(gone_n)])
 	print("[pop222] top flips: ", _top(flips))
+	print("[pop222] eased pieces %d: %s" % [eased.size(), eased_n])
 	print("[pop222] top fades: ", _top(faded, 6))
 	print("[pop222] spot pops: ", _top(spot_pops, 20))
 
