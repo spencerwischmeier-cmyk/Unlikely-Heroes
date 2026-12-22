@@ -455,12 +455,14 @@ func islet(c: Vector3, r: float) -> Node3D:
 	var rock := M.std(Color(0.5, 0.42, 0.36), 0.0, 0.95)
 	var cone := cylm(Vector3(0, -r * 0.9, 0), r, r * 0.12, r * 1.8, rock, 9, n)
 	cone.rotation.y = rng.randf() * TAU
+	var chunks := []
 	for k in 4:
 		var a := k * TAU / 4 + rng.randf()
 		var chunk := cylm(Vector3(cos(a) * r * 0.55, -r * 0.5, sin(a) * r * 0.55), r * 0.35, r * 0.05, r * 1.0, rock, 6, n)
-		chunk.rotation.y = rng.randf() * TAU
+		chunk.rotation.y = rng.randf() * TAU; chunks.append(chunk)
 	var cap := cylm(Vector3(0, 0.15, 0), r * 1.02, r, 0.4, M.leaf(Color(0.36, 0.66, 0.3)), 18, n)
 	cap.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	preload("res://scripts/level/isle595/isle595.gd").dress(cone, chunks, cap, r)
 	for k in int(r * 1.5):
 		var a := rng.randf() * TAU; var d := rng.randf_range(0.0, r * 0.75)
 		tree(c + Vector3(cos(a) * d, 0.3, sin(a) * d), rng.randf_range(3.0, 5.0) * r / 4.0, rng.randf_range(1.2, 1.8) * r / 4.0, _vary(Color(0.38, 0.7, 0.34)), false)
