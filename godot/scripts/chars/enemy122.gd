@@ -176,6 +176,7 @@ static func pop_tell(b: Node3D) -> bool:
 		elif X135.off: sm.emission = Color(1.0, 0.62, 0.28); sm.emission_energy_multiplier = 1.5
 		else: sm.emission = Color(0.95, 0.34, 0.1); sm.emission_energy_multiplier = 0.7     # fix135: deep warm, not a cream silhouette     # fix129: a hot orange swell, the bot stays readable
 	var tw: Tween = b.create_tween()
+	preload("res://scripts/level/eanim495/eanim495.gd").fall(b, null, 0.13)     # eanim495: shot down in mid-air
 	tw.tween_property(m, "scale", s0 * Vector3(1.22, 0.74, 1.22), 0.06).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tw.tween_property(m, "scale", s0 * Vector3(0.82, 1.3, 0.82), 0.07).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tw.tween_callback(func(): b._burst(true); b.queue_free())

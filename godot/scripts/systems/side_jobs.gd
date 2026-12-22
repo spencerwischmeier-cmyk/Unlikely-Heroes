@@ -31,6 +31,7 @@ extends Node
 ## smashed camera, nags while some are left and waves you off once they're all gone.
 
 const HD := preload("res://scripts/ui/hud_draw.gd")
+const A497 := preload("res://scripts/level/a11y497/a11y497.gd")   # a11y497: LARGE text grows this too
 const J251 := preload("res://scripts/level/jobs251/jobs251.gd")   # jobs251: no start while a fight is on around Vesk
 const J496 := preload("res://scripts/level/jobs496/jobs496.gd")   # jobs496: free roam (`--no-jobs496`)
 const J497 := preload("res://scripts/level/jobs497/jobs497.gd")   # jobs497: the card at every text size, fair endings (`--no-jobs497`)
@@ -841,6 +842,7 @@ func _draw_card() -> void:
 		var j := job(run.id)
 		var w := 520.0; var h := 84.0
 		var r := Rect2(cx - w * 0.5, 22, w, h)
+		A497.card_xf(card, Vector2(cx, 22))
 		HD.panel(card, r, GOLD, 16, 0.0, 0.95)
 		var bc := Vector2(r.position.x + 44, r.get_center().y)
 		HD.badge(card, bc, 26, GOLD)
@@ -849,6 +851,7 @@ func _draw_card() -> void:
 		var tm := fmt_time(float(run.t)) if run.phase == "go" else "READY"
 		J497.clock(card, head, Vector2(r.end.x - 22, r.position.y + 50), tm, 36, J495.timer_col(run), 7)
 		HD.text(card, body, Vector2(r.position.x + 82, r.position.y + 64), J495.status(self, _status_line()), 16, Color(0.86, 0.93, 1.0), 0, 4)
+		card.draw_set_transform(Vector2.ZERO)
 		if run.phase == "count":
 			var n := int(ceil(run.count))
 			var k := 1.0 - fmod(run.count, 1.0)
@@ -863,7 +866,7 @@ func _draw_card() -> void:
 		var a := clampf(float(result.t) / 0.5, 0.0, 1.0)
 		var age := 3.6 - float(result.t)
 		var s := lerpf(1.5, 1.0, clampf(age / 0.2, 0.0, 1.0))
-		card.draw_set_transform(Vector2(cx, vp.y * 0.26), -0.04, Vector2(s, s))
+		card.draw_set_transform(Vector2(cx, vp.y * A497.result_y(0.26)), -0.04, Vector2(s, s) * A497.card())
 		var w := 460.0; var h := 90.0
 		HD.panel(card, Rect2(-w * 0.5, -h * 0.5, w, h), result.col, 14, 0.1, a * 0.95)
 		HD.text(card, head, Vector2(0, -4), result.title, 32, (result.col as Color).lerp(Color.WHITE, 0.3), 1, 7, a)

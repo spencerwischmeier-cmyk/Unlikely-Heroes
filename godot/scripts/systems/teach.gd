@@ -363,7 +363,7 @@ func _pace_do(what: String) -> void:
 	match what:
 		"slide": pl._hint("slide", "SLIDE", "Keep holding %s at the end of a dash to slide under gaps." % pl._btn("dash"))
 		"double_jump": pl._hint("double_jump", "DOUBLE JUMP", "Press %s again in the air for a jetpack boost up to high ledges." % pl._btn("jump"))
-		"glide": pl._hint("glide", "GLIDE", "Hold %s after the boost to glide and sink slowly across gaps." % pl._btn("jump"))
+		"glide": pl._hint("glide", "GLIDE", preload("res://scripts/level/a11y495/a11y495_hold.gd").glide_words(pl._btn("jump")))   # a11y495: JUMP on TOGGLE glides by itself
 		"wall_kick": pl._hint("wall_kick", "WALL KICK", "Out of jumps against a wall? Press %s again to kick off it." % pl._btn("jump"))
 		"perfect": pl._hint("perfect", "PERFECT LANDING", "Press %s right as you land to keep your speed." % pl._btn("jump"))
 		"rail_switch": pl._hint("rail_switch", "RAIL HOP", preload("res://scripts/level/hints215/hints215.gd").rail_hop(pl, "%s sideways and press %s on a rail to hop onto the next one." % [pl._btn("stick"), pl._btn("jump")]))

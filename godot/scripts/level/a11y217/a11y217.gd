@@ -27,4 +27,4 @@ static func hit_glow(b: Object, full: float, dt: float) -> float:
 
 ## How far the eyes flash toward white.
 static func eye_k(flash: float) -> float:
-	return flash * EYE_K if on() else flash
+	return flash * preload("res://scripts/level/a11y495/a11y495.gd").eye_k(EYE_K) if on() else flash
