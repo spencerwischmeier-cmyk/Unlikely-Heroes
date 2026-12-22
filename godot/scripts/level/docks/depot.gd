@@ -18,6 +18,7 @@ const Tone := preload("res://scripts/level/docks105/crate_tone.gd")   # docks105
 const CL := 6.0        # container length
 const CW := 2.5        # container width
 const B574 := preload("res://scripts/level/berth574/berth574.gd")   # the Sky Berth's cradle and ramps up close (PC)
+const P583 := preload("res://scripts/level/pole583/pole583.gd")   # power poles, pier lamp posts, fuel line ends up close (PC)
 
 static var _mats := {}
 
@@ -334,8 +335,10 @@ static func _canyon(L: Node3D, A: Node3D) -> void:
 	Anim.Snd3.loop(A, "docks_harbor_amb", Vector3(70, 3, 30), -8.0, 20.0, 80.0)
 
 ## lift: the line runs 0.15 lower over its deck than the others, so its brackets are raised to stand on it (seat109)
-static func _fuel_line(L: Node3D, pts: Array, lift := 0.0) -> void:
+static func _fuel_line(L: Node3D, pts: Array, lift := 0.0, open := true) -> void:
 	var pm := _m("fuel", func(): return M.paint(Color(0.85, 0.3, 0.18)))
+	if open:
+		for e in [[pts[0], pts[1]], [pts[-1], pts[-2]]]: P583.fuel_end(L, e[0], (e[0] - e[1]).normalized(), floorf(e[0].y), pm, L.mat_brass)
 	for i in pts.size() - 1:
 		var a: Vector3 = pts[i]; var b: Vector3 = pts[i + 1]
 		var mid := (a + b) / 2; var len := a.distance_to(b)
@@ -582,7 +585,7 @@ static func _berth(L: Node3D, A: Node3D) -> void:
 	DocksDressing.place(L, "crates", Vector3(133, 0, 39.5), 1.4, 1.4, true)
 	DocksDressing.place(L, "barrels", Vector3(136, 0, 20), 0.0, 1.3, true)
 	DocksDressing.place(L, "fuel_tanks", Vector3(124, 0, 39.6), 0.0, 2.6, true)
-	_fuel_line(L, [Vector3(126.5, 0.5, 39.6), Vector3(129, 0.5, 39.6), Vector3(129, 3.2, 37.0)])
+	_fuel_line(L, [Vector3(126.5, 0.5, 39.6), Vector3(129, 0.5, 39.6), Vector3(129, 3.2, 37.0)], 0.0, false)      # from the tanks up into the ship
 	L.crate_spots.append(Vector3(117, 0, 21)); L.crate_spots.append(Vector3(117, 0, 39))
 	sprocket_line(A, Vector3(126, 1.0, 30), Vector3(134, 1.0, 30), 5)
 	jib_crane(L, A, Vector3(115.5, 0, 40.0), 3.0, 11.0, -PI * 0.6, 0.5, 24.0, 6)
@@ -596,7 +599,7 @@ static func _piers_abc(L: Node3D, A: Node3D) -> void:
 	for c in [[28.3, 16.3, 0.0], [49.7, 16.3, 0.0], [28.3, 43.7, 0.0], [49.7, 43.7, 0.0], [50.3, -15.7, 4.0], [65.7, -15.7, 4.0],
 			[65.7, -0.3, 4.0], [60.3, -45.7, 6.0], [75.7, -45.7, 6.0], [75.7, -30.3, 6.0], [60.3, -30.3, 6.0]]:
 		beacon(L, A, Vector3(c[0], c[2] + 1.35, c[1]), Color(1, 0.25, 0.2) if c[1] < 0 else Color(0.25, 1, 0.45), 2.0, randf(), 0.25, 0.14)
-		L.cyl(Vector3(c[0], c[2] + 0.6, c[1]), 0.06, 0.08, 1.2, L.mat_dark, 6)
+		P583.post(L.cyl(Vector3(c[0], c[2] + 0.6, c[1]), 0.06, 0.08, 1.2, L.mat_dark, 6))
 	# fuel lines along Pier A's south rail and Pier B's east edge
 	_fuel_line(L, [Vector3(30, 0.35, 43.4), Vector3(48, 0.35, 43.4)], 0.15)
 	_fuel_line(L, [Vector3(65.4, 4.35, -12), Vector3(65.4, 4.35, -3.5)], 0.15)
@@ -608,9 +611,8 @@ static func _piers_abc(L: Node3D, A: Node3D) -> void:
 	var tops: Array = []
 	for p in poles:
 		var h := 14.0 if p != poles[3] else 9.0
-		L.cyl(p + Vector3(0, h / 2, 0), 0.12, 0.2, h, L.mat_dark, 8)
-		L.box(p + Vector3(0, h - 0.3, 0), Vector3(1.6, 0.18, 0.18), L.mat_brass, false)
-		for sx in [-0.7, 0.7]: L.cyl(p + Vector3(sx, h - 0.1, 0), 0.08, 0.08, 0.3, M.glass(Color(0.6, 0.9, 1.0)), 8)
+		P583.pole(L.cyl(p + Vector3(0, h / 2, 0), 0.12, 0.2, h, L.mat_dark, 8), h, L.box(p + Vector3(0, h - 0.3, 0), Vector3(1.6, 0.18, 0.18), L.mat_brass, false), L.mat_dark)
+		for sx in [-0.7, 0.7]: P583.glass(L.cyl(p + Vector3(sx, h - 0.1, 0), 0.08, 0.08, 0.3, M.glass(Color(0.6, 0.9, 1.0)), 8))
 		tops.append(p + Vector3(0, h - 0.05, 0))
 	for i in 3:
 		var mat := M.glow(Color(1.0, 0.3, 0.2), 0.6)
