@@ -109,6 +109,7 @@ func _emit(pos: Vector3, mesh: Mesh, mat: Material, amount: int, life: float, sp
 		p.scale_amount_curve = null
 	preload("res://scripts/level/keep494/keep494.gd").fx(p)   # keep494: keep-scale on, never-meant sizes retuned (`--no-keep494`)
 	X495.shape(p, mesh)   # fx495
+	pos = preload("res://scripts/level/fx497/fx497.gd").far(p, pos, mesh)   # fx497: thin bits hold their width far off (`--no-fx497`)
 	p.local_coords = false
 	if fresh: add_child(p)
 	p.global_position = pos
