@@ -12,6 +12,9 @@ extends Node3D
 ##   align     falling leaves and petals, motes and the additive wall-vent wisps drifted to their own hand-typed side
 ##             (smoke383 leaves them alone): now downwind, and harder in a gust.
 ## `--no-air496-<part>` = one part off; `--air496-log`. Tests: air496_test.gd.
+## air497 (`--no-air497` = off): the same picture for about half the script time. What the lens can't see is stepped a few
+## times a second, what is over 9 m (gulls 45 m) from it every other frame, always by the time that has passed. Lying bits
+## are looked at less often unless Vesk is within 5 m, and nothing is done for litter where there is none.
 ## No colliders, no lights, nothing additive, no signs; grade, tonemap, glow and fog untouched.
 const Device := preload("res://scripts/device.gd")
 const W225 := preload("res://scripts/level/wind225/wind225.gd")
@@ -22,6 +25,8 @@ const F339 := preload("res://scripts/level/fly339/fly339.gd")     # what is real
 const S435 := preload("res://scripts/level/spike435/spike435.gd")
 const REC := preload("res://scripts/level/react496/react496_rec.gd")
 const SOLID := 1
+const NEVER := 1 << 30
+static var LEAN := not OS.get_cmdline_user_args().has("--no-air497")
 
 ## open floor -> share of its litter that is paper (the rest is leaves)
 const HUBS := {"plaza": 0.45, "plaza_park": 0.2, "pier_a": 0.8, "pier_b": 0.8, "pier_c": 0.8, "pier_d": 0.85, "berth": 0.7,
@@ -93,8 +98,14 @@ class Bit:
 	var gone := false             # shrinking away
 	var wall := Vector2.ZERO      # the way out of the wall it is against
 	var was := Vector3.ZERO       # where it was last looked at
+	var at := 0.0                 # when it was last stepped
+	var every := 1                # stepped every so many frames (air497)
 
 class Gull:
+	var at := 0.0
+	var every := 1
+	var gs := 0.0
+	var gt := 0
 	var pos := Vector3.ZERO
 	var vel := Vector3.ZERO
 	var to := 0
@@ -141,6 +152,13 @@ var _fight := false
 var _hub := -1
 var _next := 0
 var _turn := 0
+var _live := 0                    # bits in use
+var _due := PackedInt32Array()    # (air497) the frame each bit is stepped next; NEVER = not in use
+var _gdue := PackedInt32Array()   # the same for the gulls
+var _lens := Vector3.ZERO
+var _look := Vector3.FORWARD
+var _fov := 0.0
+var _cone := 0.0                   # cos² of the picture's half angle
 var timed := false                 # (dev) air496_test sums the script time into us
 var us := 0
 var us_tick := 0
@@ -162,7 +180,7 @@ func _ready() -> void:
 	if part("litter") and not _hubs.is_empty():
 		_mm[0] = _multi("Leaves", _sheet(0.2, 0.11, true), N_LITTER)
 		_mm[1] = _multi("Paper", _sheet(0.3, 0.21, false), N_LITTER)
-		for i in N_LITTER: bits.append(Bit.new())
+		for i in N_LITTER: bits.append(Bit.new()); _due.append(NEVER)
 
 ## the parts that read what other layers built, once those are done
 func _late() -> void:
@@ -287,7 +305,7 @@ func _build_gulls() -> bool:
 		_gm = _multi("Gulls", _gull_mesh(), N_GULLS, true)
 		for i in N_GULLS:
 			var g := Gull.new(); g.to = (i * stations.size()) / N_GULLS; g.pos = stations[g.to]; g.t = _rng.randf_range(3.0, 12.0); g.ph = i * 2.1
-			gulls.append(g)
+			gulls.append(g); _gdue.append(0)
 	if log_on: print("[air496] gulls %d on %d stations" % [gulls.size(), stations.size()])
 	return true
 
@@ -394,44 +412,58 @@ func _tick() -> void:
 			_walk = null; _seen.clear()
 			if log_on: print("[air496] aligned %d drifters, %d big hulls round the docks" % [aligned.size(), _hulls.size()])
 	if _f % 12 == 0: _fight = B394.in_fight()
-	if not shafts.is_empty():
+	if not shafts.is_empty() and (not LEAN or _f % 4 == 0):
 		_scan = (_scan + 1) % shafts.size()
 		var s := shafts[_scan] as CPUParticles3D
 		var near := s.global_position.distance_to(pp) < 42.0
 		if near and not s.emitting: preload("res://scripts/level/fx482/fx482.gd").warm_restart(s)
 		elif not near and s.emitting: s.emitting = false
-	if not aligned.is_empty() and _f % 2 == 0:       # one at a time: each comes round every half second or so
+	if not aligned.is_empty() and _f % (4 if LEAN else 2) == 0:       # one at a time: each comes round every half second or so (air497: every second)
 		_next = (_next + 1) % aligned.size()
 		var a: Array = aligned[_next]
 		if is_instance_valid(a[0]) and (a[3] as Vector3).distance_squared_to(pp) < 4900.0:
 			var m: float = a[1] * (0.5 + 1.5 * gust(a[3]))
 			a[0].gravity = Vector3(_wd.x * m, a[2], _wd.y * m)
-	if not bits.is_empty(): _litter_rays(pp)
+	if not bits.is_empty() and (not LEAN or _f % 2 == 0): _litter_rays(pp)
 
 func _step(dt: float) -> void:
 	if _f <= 130: return
 	var pl = Game.player
 	if pl == null or not is_instance_valid(pl) or not pl.is_inside_tree(): return
-	dt = minf(dt, 0.05); _t += dt
-	if not bits.is_empty(): _litter(dt, pl.global_position, pl.velocity)
-	if not gulls.is_empty(): _gulls(dt, pl.global_position)
+	dt = minf(dt, 0.05); _t += dt; _turn += 1
+	if LEAN and _turn % 2 == 0 and (_live > 0 or _gn != null and _gn.visible):
+		var c := get_viewport().get_camera_3d()
+		if c != null:
+			var x := c.global_transform
+			_lens = x.origin; _look = -x.basis.z
+			if absf(c.fov - _fov) > 1.0:       # the cone round the whole picture (corners), and a few degrees more
+				_fov = c.fov
+				var v := get_viewport().get_visible_rect().size
+				var h := tan(deg_to_rad(_fov * 0.5)) * Vector2(1.0, v.x / maxf(v.y, 1.0)).length()
+				_cone = pow(cos(minf(atan(h) + 0.12, 1.5)), 2.0)
+	if not bits.is_empty(): _litter(pl.global_position, pl.velocity)
+	if not gulls.is_empty(): _gulls(pl.global_position)
 
 # ------------------------------------------------------------------ litter
 ## one bit a tick: is its floor still there, or put a spare one down somewhere near
 func _litter_rays(pp: Vector3) -> void:
-	for i in range(_f % 5, bits.size(), 5):       # the ones on the move are looked at 12 times a second
-		if (bits[i] as Bit).st == GO: _feel(bits[i])
+	if LEAN and _live == 0 and _hub < 0 and _f % 30 != 0: return
+	var k := _f / 2 if LEAN else _f       # (120 ticks a second; air497 comes here every other one)
+	for i in range(k % 5, bits.size(), 5):       # the ones on the move are looked at 24 times a second (air497: 12)
+		var m: Bit = bits[i]
+		if m.st == GO and (m.every < 8 or (k / 5) % 3 == 0): _feel(m)      # (out of sight: 4 times)
 	if _f % 30 == 0:
 		_hub = -1
 		for i in _hubs.size():
 			if (_hubs[i][0] as Rect2).grow(4.0).has_point(Vector2(pp.x, pp.z)) and absf(pp.y - float(_hubs[i][1])) < 4.0: _hub = i; break
-	var b: Bit = bits[_f % bits.size()]
+	var j := k % bits.size()
+	var b: Bit = bits[j]
 	if b.st == OFF:
 		if _hub >= 0 and not _fight: _spawn(b, pp)
 		return
-	if b.st == LIE:
+	if b.st == LIE and (not LEAN or (k / bits.size()) % 3 == 0):       # (air497: each one every 0.8 s)
 		_feel(b)
-		if b.st == LIE: _draw(_f % bits.size(), b)
+		if b.st == LIE: _draw(j, b)
 
 ## its floor, the edge, and what stands in its way (from where it was last looked at, so it can't slip through)
 func _feel(b: Bit) -> void:
@@ -462,7 +494,7 @@ func _feel(b: Bit) -> void:
 	if y - b.pos.y <= 0.3 or b.pos.y + b.h >= y - 0.1: b.h = maxf(0.0, b.h + b.pos.y - y); b.pos.y = y
 	else: b.pos.x = b.was.x; b.pos.z = b.was.z; b.vel = Vector2.ZERO      # came down into a low wall: back to this side of it
 	b.was = b.pos
-	if (b.st == LIE or b.wall != Vector2.ZERO) and not clear_at(b.pos + Vector3(0, b.h + 0.09, 0), 0.05): b.gone = true      # caught in something after all
+	if (b.wall != Vector2.ZERO or (b.st == LIE and (not LEAN or b.t < 2.0))) and not clear_at(b.pos + Vector3(0, b.h + 0.09, 0), 0.05): b.gone = true      # caught in something after all
 
 func _spawn(b: Bit, pp: Vector3) -> void:
 	var a := _rng.randf() * TAU
@@ -475,22 +507,33 @@ func _spawn(b: Bit, pp: Vector3) -> void:
 	if hit.is_empty() or hit.normal.y < 0.97 or absf(hit.position.y - float(hb[1])) > 1.2: return
 	if not _ray(hit.position + Vector3(0, 0.05, 0), hit.position + Vector3(0, 7.0, 0)).is_empty(): return      # open sky only
 	if not clear_at(hit.position + Vector3(0, 0.45, 0), 0.35): return
+	b.at = _t; b.every = 1; _live += 1
 	b.st = LIE; b.gone = false; b.k = 0.0; b.t = 0.0; b.pos = hit.position; b.was = b.pos; b.h = 0.0; b.vh = 0.0; b.vel = Vector2.ZERO
 	b.wall = Vector2.ZERO; b.paper = _rng.randf() < float(hb[2]); b.yaw = _rng.randf() * TAU; b.roll = 0.0; b.need = _rng.randf_range(0.3, 0.8)
 	var i := bits.find(b)
+	_due[i] = 0
 	var set_: Array = PAPER if b.paper else LEAF
 	(_mm[int(b.paper)] as MultiMesh).set_instance_color(i, (set_[_rng.randi() % set_.size()] as Color) * _rng.randf_range(0.85, 1.05))
 	stats.spawned += 1
 
-func _litter(dt: float, pp: Vector3, pv: Vector3) -> void:
+## how often something at p needs stepping: every frame up close, every other frame past `far`, every 8th out of sight
+func _pace(p: Vector3, far: float) -> int:
+	var o := p - _lens
+	var d := o.length_squared()
+	if d < 9.0: return 1
+	var a := o.dot(_look)
+	if a <= 0.0 or a * a < d * _cone: return 8
+	return 2 if d > far * far else 1
+
+func _litter(pp: Vector3, pv: Vector3) -> void:
 	var fast := Vector2(pv.x, pv.z).length()
-	_turn += 1
-	for i in bits.size():
+	if _live == 0: return
+	for i in _due.size():
+		if LEAN and _due[i] > _turn: continue
 		var b: Bit = bits[i]
-		if b.st == OFF: continue
-		if b.st == LIE and b.k >= 1.0 and not b.gone:      # lying still: looked at every fourth frame
-			if (i + _turn) % 4 != 0: continue
-			b.t += dt * 3.0
+		if b.st == OFF or (not LEAN and (i + _turn) % b.every != 0): continue
+		var dt := _t - b.at
+		b.at = _t
 		b.t += dt
 		var dx := b.pos.x - pp.x; var dz := b.pos.z - pp.z
 		var d2 := dx * dx + dz * dz
@@ -499,6 +542,7 @@ func _litter(dt: float, pp: Vector3, pv: Vector3) -> void:
 		b.k = move_toward(b.k, 0.0 if b.gone else 1.0, dt * 2.5)
 		if b.gone and b.k <= 0.0:
 			b.st = OFF; _draw(i, b)
+			_due[i] = NEVER; _live -= 1
 			continue
 		if d2 < 1.7 and fast > 4.0 and absf(pp.y - b.pos.y) < 1.2 and b.st != FALL and b.h < 0.3:       # Vesk runs through it
 			b.st = GO; b.t = 0.0; b.vh = _rng.randf_range(1.6, 2.8); b.h = maxf(b.h, 0.02); b.spin = _rng.randf_range(6.0, 11.0)
@@ -511,7 +555,10 @@ func _litter(dt: float, pp: Vector3, pv: Vector3) -> void:
 						b.st = GO; b.t = 0.0; b.gs = g; b.vh = _rng.randf_range(0.6, 1.6); b.h = 0.02
 						b.spin = _rng.randf_range(4.0, 9.0) * (0.6 if b.paper else 1.0); stats.launched += 1
 				if b.k != was: _draw(i, b)
-				if b.st == LIE: continue
+				if b.st == LIE:       # lying still: every fourth frame, or less with Vesk well away
+					b.every = 1 if b.k < 1.0 or b.gone else (4 if d2 < 25.0 or not LEAN else 12)
+					_due[i] = _turn + b.every
+					continue
 			GO:
 				var g := b.gs
 				var want := _wd * (0.5 + 4.2 * g) * (1.25 if b.paper else 1.0)
@@ -539,6 +586,8 @@ func _litter(dt: float, pp: Vector3, pv: Vector3) -> void:
 				b.vel = b.vel.lerp(_wd * 2.2, dt); b.roll += 4.0 * dt; b.yaw += sin(_t * 2.0 + i) * dt * 2.0
 				b.pos.x += b.vel.x * dt; b.pos.z += b.vel.y * dt
 				if b.t > 4.0: b.gone = true
+		b.every = _pace(b.pos, 9.0) if LEAN and d2 > 9.0 else 1
+		_due[i] = _turn + b.every
 		_draw(i, b)
 
 func _draw(i: int, b: Bit) -> void:
@@ -549,17 +598,23 @@ func _draw(i: int, b: Bit) -> void:
 	m.set_instance_transform(i, Transform3D(bs * b.k, b.pos + Vector3(0, b.h + 0.015 + 0.07 * absf(sin(b.roll)), 0)))
 
 # ------------------------------------------------------------------ gulls
-func _gulls(dt: float, pp: Vector3) -> void:
+func _gulls(pp: Vector3) -> void:
 	var near := Vector2(pp.x, pp.z).distance_to(_dock_c) < _dock_r
 	if _gn.visible != near: _gn.visible = near
 	if not near: return
 	var wind := Vector3(_wd.x, 0, _wd.y)
-	for i in gulls.size():
+	for i in _gdue.size():
+		if LEAN and _gdue[i] > _turn: continue
 		var g: Gull = gulls[i]
+		var dt := minf(_t - g.at, 0.2)
+		g.at = _t
+		if LEAN: g.every = _pace(g.pos, 45.0); _gdue[i] = _turn + g.every
 		var at: Vector3 = stations[g.to]
 		g.t -= dt
 		if g.t <= 0.0 or (g.pos.distance_squared_to(pp) < 36.0 and g.t < 100.0 and _t > g.beat): _peel(g, i)
-		var k := gust(g.pos)
+		g.gt += 1
+		if not LEAN or g.gt % 4 == 1 or g.every == 8: g.gs = gust(g.pos)      # the band rolls by over seconds
+		var k := g.gs
 		# it hangs on the wind: lifted and pushed back a little in a gust, sliding across it in between
 		var goal := at + Vector3(-_wd.y, 0, _wd.x) * sin(_t * 0.31 + g.ph) * 1.9 + wind * (sin(_t * 0.23 + g.ph * 1.7) * 0.8 + k * 0.9)
 		goal.y += sin(_t * 0.47 + g.ph) * 0.7 + k * 0.9 + (7.0 if _fight else 0.0)
