@@ -469,8 +469,8 @@ func _build_junkyard() -> void:
 	prop("generator", Vector3(10, 0, 94.5), 0.3)
 	prop("antenna", Vector3(-15, 0, 94))
 	# tutorial run: low junk walls to hop
-	block(0, 86, 9, 0.8, 0.8, 0, mat_rust)
-	block(-3, 80.5, 0.8, 7, 1.0, 0, mat_rust)
+	preload("res://scripts/level/hop591/hop591.gd").wall(block(0, 86, 9, 0.8, 0.8, 0, mat_rust), 0)   # hop591
+	preload("res://scripts/level/hop591/hop591.gd").wall(block(-3, 80.5, 0.8, 7, 1.0, 0, mat_rust), 1)   # hop591
 	hint_sign_dev({ kb = "SPACE: JUMP. HOLD IT TO GO HIGHER", pad = "{jump}: JUMP. HOLD IT TO GO HIGHER", touch = "TAP JUMP TO HOP. HOLD IT TO GO HIGHER" }, Vector3(4.8, 0, 87), PI)
 	# the scrap pile where Dodger crashed (two jumps up), and a hidden shelf above it
 	block(-9, 78.5, 4, 4, 1.2, 0, mat_rust)

@@ -50,6 +50,7 @@ func _make_cars() -> void:
 		cars.append({n = node, a = ln[0], b = ln[1], sp = ln[2], u = float(i) * 0.37 + 0.1, hover = float(i), yo = -PI / 2.0})
 	var bl := _load("res://models/dockskit/dk_blimp.glb", 15.0)
 	if bl != null:
+		preload("res://scripts/level/stall584/stall584.gd").fit(bl, "dk_blimp")
 		add_child(bl)
 		cars.append({n = bl, a = Vector3(-175, 26, -62), b = Vector3(175, 26, -62), sp = 2.6, u = 0.62, hover = 3.0, yo = 0.0})
 

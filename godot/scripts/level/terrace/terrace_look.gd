@@ -17,6 +17,7 @@ extends RefCounted
 
 const TK := preload("res://scripts/level/terrace/tkit.gd")
 const M := preload("res://scripts/mats.gd")
+const C577 := preload("res://scripts/level/crown577/crown577.gd")   # crown577: shapes of their own on PC
 
 static var _mats := {}
 static var _meshes := {}
@@ -84,7 +85,7 @@ static func build(L: Node3D) -> void:
 
 # ------------------------------------------------------------------ glazed tile mosaics
 static func _tile(pos: Vector3, size: Vector3, yaw: float, c: Color) -> void:
-	TK.add(TK.box_mesh(), glaze(), TK.tf(pos, size, Vector3(0, yaw, 0)), false, c)
+	TK.add(C577.mesh("tile_long" if maxf(size.x, size.z) > 1.6 * minf(size.x, size.z) and size.z > size.x and size.z < 1.0 else "tile", TK.box_mesh()), glaze(), TK.tf(pos, size, Vector3(0, yaw, 0)), false, c)
 
 ## a star rosette: a sun disc, eight diamond points, a dotted ring and a segmented band
 static func _rosette(c: Vector3, r: float) -> void:
@@ -169,7 +170,7 @@ static func _hoop() -> Mesh:
 	if not _meshes.has("hoop"):
 		var t := TorusMesh.new(); t.inner_radius = 1.05; t.outer_radius = 1.15; t.rings = 24; t.ring_segments = 6
 		_meshes["hoop"] = t
-	return _meshes["hoop"]
+	return C577.mesh("hoop", _meshes["hoop"])
 
 # ------------------------------------------------------------------ Parasol Lane
 static func canopy_mat() -> Material:
@@ -195,7 +196,7 @@ static func _parasols() -> void:
 			var tilt := Vector3(0.12 * sin(k * 1.7), k * 0.9, 0.12 * cos(k * 2.3))
 			var c: Color = cols[k % cols.size()]
 			TK.add(TK.cyl_mesh(5), TK.mat("rope"), TK.tf(p + Vector3(0, -0.2, 0), Vector3(0.025, 0.4, 0.025)), false)
-			TK.add(TK.cone_mesh(), canopy_mat(), TK.tf(p + Vector3(0, -0.62, 0), Vector3(2.1, 0.5, 2.1), tilt), true, c)
+			TK.add(C577.mesh("parasol", TK.cone_mesh()), canopy_mat(), TK.tf(p + Vector3(0, -0.62, 0), Vector3(2.1, 0.5, 2.1), tilt), true, c)
 			TK.add(TK.cyl_mesh(5), TK.mat("wood_dark"), TK.tf(p + Vector3(0, -1.15, 0), Vector3(0.05, 0.9, 0.05), tilt), false)
 			TK.add(TK.sphere_mesh(), TK.mat("brass"), TK.tf(p + Vector3(0, -1.62, 0), Vector3.ONE * 0.12), false)
 			k += 1
@@ -208,24 +209,26 @@ static func _pots(pos: Vector3, n := 3, seed_ := 0, col := true) -> void:
 		var off := Vector3(cos(a), 0, sin(a)) * (0.0 if n == 1 else 0.42)
 		var s := 0.8 + 0.25 * ((i + seed_) % 3)
 		var p := pos + off
-		TK.add(TK.cyl_mesh(10), TK.mat("pot"), TK.tf(p + Vector3(0, 0.22 * s, 0), Vector3(0.5, 0.44, 0.5) * s))
-		TK.add(TK.cyl_mesh(10), TK.mat("terracotta"), TK.tf(p + Vector3(0, 0.45 * s, 0), Vector3(0.56, 0.06, 0.56) * s), false)
+		TK.add(C577.mesh("pot", TK.cyl_mesh(10)), TK.mat("pot"), TK.tf(p + Vector3(0, 0.22 * s, 0), Vector3(0.5, 0.44, 0.5) * s))
+		TK.add(C577.mesh("rim", TK.cyl_mesh(10)), TK.mat("terracotta"), TK.tf(p + Vector3(0, 0.45 * s, 0), Vector3(0.56, 0.06, 0.56) * s), false)
+		C577.soil(TK, TK.tf(p + Vector3(0, 0.442 * s, 0), Vector3(0.46, 0.02, 0.46) * s), true)
 		for j in 4:
 			var b := j * TAU / 4 + i
-			TK.add(TK.sphere_mesh(), TK.mat("leaf"), TK.tf(p + Vector3(cos(b) * 0.13 * s, 0.56 * s, sin(b) * 0.13 * s), Vector3.ONE * 0.24 * s), false)
-			TK.add(TK.sphere_mesh(), petals(), TK.tf(p + Vector3(cos(b + 0.6) * 0.15 * s, 0.68 * s, sin(b + 0.6) * 0.15 * s), Vector3.ONE * 0.13 * s), false, FLOWERS[(i + j + seed_) % FLOWERS.size()])
+			TK.add(C577.mesh("leaf", TK.sphere_mesh()), TK.mat("leaf"), TK.tf(p + Vector3(cos(b) * 0.13 * s, 0.56 * s, sin(b) * 0.13 * s), Vector3.ONE * 0.24 * s), false)
+			TK.add(C577.mesh("bloom", TK.sphere_mesh()), petals(), TK.tf(p + Vector3(cos(b + 0.6) * 0.15 * s, 0.68 * s, sin(b + 0.6) * 0.15 * s), Vector3.ONE * 0.13 * s), false, FLOWERS[(i + j + seed_) % FLOWERS.size()])
 	if col: TK.solid(pos + Vector3(0, 0.3, 0), Vector3(0.9, 0.6, 0.9) if n > 1 else Vector3(0.45, 0.6, 0.45))
 
 ## a long wooden trough of flowers against a wall
 static func _trough(pos: Vector3, len: float, yaw: float, seed_ := 0) -> void:
 	var T := Transform3D(Basis(Vector3.UP, yaw), pos)
-	TK.add(TK.box_mesh(), TK.mat("wood_dark"), T * TK.tf(Vector3(0, 0.28, 0), Vector3(len, 0.56, 0.5)))
-	TK.add(TK.box_mesh(), TK.mat("wood"), T * TK.tf(Vector3(0, 0.57, 0), Vector3(len + 0.08, 0.05, 0.56)), false)
+	TK.add(C577.mesh("trough", TK.box_mesh()), TK.mat("wood_dark"), T * TK.tf(Vector3(0, 0.28, 0), Vector3(len, 0.56, 0.5)))
+	TK.add(C577.mesh("trough_rim", TK.box_mesh()), TK.mat("wood"), T * TK.tf(Vector3(0, 0.57, 0), Vector3(len + 0.08, 0.05, 0.56)), false)
+	C577.soil(TK, T * TK.tf(Vector3(0, 0.555, 0), Vector3(len - 0.02, 0.02, 0.44)), false)
 	var n := int(len / 0.22)
 	for i in n:
 		var x := -len / 2 + 0.11 + i * (len - 0.22) / maxf(1, n - 1)
-		TK.add(TK.sphere_mesh(), TK.mat("leaf" if i % 2 else "leaf_dark"), T * TK.tf(Vector3(x, 0.66, ((i * 7) % 3 - 1) * 0.1), Vector3.ONE * 0.26), false)
-		if i % 2 == 0: TK.add(TK.sphere_mesh(), petals(), T * TK.tf(Vector3(x + 0.05, 0.8, ((i * 5) % 3 - 1) * 0.1), Vector3.ONE * 0.15), false, FLOWERS[(i / 2 + seed_) % FLOWERS.size()])
+		TK.add(C577.mesh("leaf", TK.sphere_mesh()), TK.mat("leaf" if i % 2 else "leaf_dark"), T * TK.tf(Vector3(x, 0.66, ((i * 7) % 3 - 1) * 0.1), Vector3.ONE * 0.26), false)
+		if i % 2 == 0: TK.add(C577.mesh("bloom", TK.sphere_mesh()), petals(), T * TK.tf(Vector3(x + 0.05, 0.8, ((i * 5) % 3 - 1) * 0.1), Vector3.ONE * 0.15), false, FLOWERS[(i / 2 + seed_) % FLOWERS.size()])
 	TK.solid(T * Vector3(0, 0.3, 0), Vector3(len, 0.6, 0.5), Basis(Vector3.UP, yaw))
 
 static func _planters() -> void:
@@ -254,26 +257,26 @@ static func _planters() -> void:
 # ------------------------------------------------------------------ a flower cart
 static func _flower_cart(pos: Vector3, yaw: float) -> void:
 	var T := Transform3D(Basis(Vector3.UP, yaw), pos)
-	TK.add(TK.box_mesh(), TK.mat("teal"), T * TK.tf(Vector3(0, 0.72, 0), Vector3(1.9, 0.42, 1.0)))
-	TK.add(TK.box_mesh(), TK.mat("wood"), T * TK.tf(Vector3(0, 0.95, 0), Vector3(2.0, 0.06, 1.1)), false)
+	TK.add(C577.mesh("cart", TK.box_mesh()), TK.mat("teal"), T * TK.tf(Vector3(0, 0.72, 0), Vector3(1.9, 0.42, 1.0)))
+	TK.add(C577.mesh("cart_bed", TK.box_mesh()), TK.mat("wood"), T * TK.tf(Vector3(0, 0.95, 0), Vector3(2.0, 0.06, 1.1)), false)
 	for s in [-1, 1]:
-		TK.add(TK.cyl_mesh(14), TK.mat("wood_dark"), T * TK.tf(Vector3(0.35, 0.42, s * 0.58), Vector3(0.84, 0.1, 0.84), Vector3(PI / 2, 0, 0)))
+		TK.add(C577.mesh("wheel", TK.cyl_mesh(14)), TK.mat("wood_dark"), T * TK.tf(Vector3(0.35, 0.42, s * 0.58), Vector3(0.84, 0.1, 0.84), Vector3(PI / 2, 0, 0)))
 		TK.add(TK.cyl_mesh(8), TK.mat("brass"), T * TK.tf(Vector3(0.35, 0.42, s * 0.64), Vector3(0.18, 0.06, 0.18), Vector3(PI / 2, 0, 0)), false)
-		TK.add(TK.box_mesh(), TK.mat("wood_dark"), T * TK.tf(Vector3(-1.35, 0.85, s * 0.36), Vector3(0.9, 0.06, 0.06), Vector3(0, 0, 0.25)), false)
+		TK.add(C577.mesh("bar", TK.box_mesh()), TK.mat("wood_dark"), T * TK.tf(Vector3(-1.35, 0.85, s * 0.36), Vector3(0.9, 0.06, 0.06), Vector3(0, 0, 0.25)), false)
 		TK.add(TK.cyl_mesh(8), TK.mat("wood_dark"), T * TK.tf(Vector3(-0.85, 0.3, s * 0.4), Vector3(0.07, 0.6, 0.07)), false)
 	# a striped canopy on four poles
 	for p in [Vector3(-0.9, 0, -0.48), Vector3(0.9, 0, -0.48), Vector3(-0.9, 0, 0.48), Vector3(0.9, 0, 0.48)]:
 		TK.add(TK.cyl_mesh(8), TK.mat("brass"), T * TK.tf(p + Vector3(0, 1.55, 0), Vector3(0.06, 1.2, 0.06)), false)
 	for i in 5:
-		TK.add(TK.box_mesh(), TK.mat("cloth_" + ("saffron" if i % 2 == 0 else "cream")), T * TK.tf(Vector3(-0.9 + 0.2 + i * 0.35, 2.17, 0), Vector3(0.36, 0.04, 1.25), Vector3(0, 0, 0)))
+		TK.add(C577.mesh("canopy", TK.box_mesh()), TK.mat("cloth_" + ("saffron" if i % 2 == 0 else "cream")), T * TK.tf(Vector3(-0.9 + 0.2 + i * 0.35, 2.17, 0), Vector3(0.36, 0.04, 1.25), Vector3(0, 0, 0)))
 	for i in 6:
 		TK.add(TK.pennant_mesh(), TK.mat("flutter"), T * TK.tf(Vector3(-0.9 + 0.15 + i * 0.32, 2.03, 0.64), Vector3(0.3, 0.26, 1)), false, TK.CLOTH["saffron" if i % 2 == 0 else "teal"])
 	# buckets of flowers on the bed
 	for i in 4:
 		var bp := Vector3(-0.65 + i * 0.44, 0.98, -0.18 + (i % 2) * 0.36)
-		TK.add(TK.cyl_mesh(10), TK.mat("iron"), T * TK.tf(bp + Vector3(0, 0.17, 0), Vector3(0.34, 0.34, 0.34)), false)
+		TK.add(C577.mesh("bucket", TK.cyl_mesh(10)), TK.mat("iron"), T * TK.tf(bp + Vector3(0, 0.17, 0), Vector3(0.34, 0.34, 0.34)), false)
 		for j in 5:
 			var a := j * TAU / 5 + i
-			TK.add(TK.sphere_mesh(), petals(), T * TK.tf(bp + Vector3(cos(a) * 0.11, 0.44 + (j % 2) * 0.06, sin(a) * 0.11), Vector3.ONE * 0.16), false, FLOWERS[(i * 2 + j) % FLOWERS.size()])
-		TK.add(TK.sphere_mesh(), TK.mat("leaf"), T * TK.tf(bp + Vector3(0, 0.38, 0), Vector3.ONE * 0.26), false)
+			TK.add(C577.mesh("bloom", TK.sphere_mesh()), petals(), T * TK.tf(bp + Vector3(cos(a) * 0.11, 0.44 + (j % 2) * 0.06, sin(a) * 0.11), Vector3.ONE * 0.16), false, FLOWERS[(i * 2 + j) % FLOWERS.size()])
+		TK.add(C577.mesh("leaf", TK.sphere_mesh()), TK.mat("leaf"), T * TK.tf(bp + Vector3(0, 0.38, 0), Vector3.ONE * 0.26), false)
 	TK.solid(T * Vector3(-0.2, 0.6, 0), Vector3(2.6, 1.2, 1.2), Basis(Vector3.UP, yaw))
