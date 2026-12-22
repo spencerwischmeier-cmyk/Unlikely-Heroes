@@ -63,7 +63,7 @@ func label(text: String, pos: Vector3, yaw: float, size := 64, px := 0.006, c :=
 func flush() -> void:
 	for path in batches:
 		var xfs: Array = batches[path]
-		var mesh: Mesh = RL.kit(path).mesh
+		var mesh: Mesh = preload("res://scripts/level/stall584/stall584.gd").kit(RL, path)   # stall584
 		if mesh == null: continue
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.mesh = mesh; mm.instance_count = xfs.size()
@@ -99,7 +99,7 @@ func crane(pos: Vector3, yaw: float, amp: float, period: float, plate: String) -
 	cranes.append([mi, yaw, amp, period, randf() * TAU])
 
 func blimp(home: Vector3, post: Vector3) -> void:
-	var mesh: Mesh = RL.kit(DK + "dk_blimp.glb").mesh
+	var mesh: Mesh = preload("res://scripts/level/stall584/stall584.gd").kit(RL, DK + "dk_blimp.glb")   # stall584
 	if mesh == null: return
 	var mi := MeshInstance3D.new(); mi.mesh = mesh; mi.name = "MooredBlimp"; mi.position = home
 	var d := post - home

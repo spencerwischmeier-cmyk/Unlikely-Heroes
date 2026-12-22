@@ -12,6 +12,7 @@ const K565 := preload("res://scripts/level/kit565/kit565.gd")
 const W564 := preload("res://scripts/level/wall564/wall564.gd")
 const C509 := preload("res://scripts/level/cloth509/cloth509.gd")   # cloth509: garments on the washing lines (PC)
 const Leaf := preload("res://scripts/level/leaf502/leaf502.gd")   # leaf502: real leaves in place of the green balls (PC)
+const T574 := preload("res://scripts/level/tarp574/tarp574.gd")
 const Img := preload("res://scripts/level/img495/img495.gd")   # img495: shadows for the bigger pieces, finer code-made textures (PC)
 
 ## Colour-sharing batch: plain painted pieces (a flat colour, no texture, no emission) of one mesh and one rough/metal pair share
@@ -33,7 +34,7 @@ class CBatch extends K.Batch:
 		_shared[k] = m
 		return m
 	func add(key: String, mesh: Mesh, mat: Material, xf: Transform3D) -> void:
-		mesh = K565.shape(key, W564.shape(key, mesh))   # wall564, kit565
+		mesh = T574.shape(key, K565.shape(key, W564.shape(key, mesh)))   # wall564, kit565, tarp574
 		if _plain(mat):
 			var sm := mat as StandardMaterial3D
 			var mt := 0.4 if sm.metallic > 0.2 else 0.0      # two surface classes: painted metal, matt paint
@@ -446,6 +447,7 @@ static func tarp(B, W: Wall, a: float, b0: float, b1: float, ww: float, col: Col
 	var cols := maxi(int(ww / 0.45), 4)
 	var cw: float = ww / cols
 	var worn := col.darkened(0.4).lerp(Color(0.3, 0.27, 0.22), 0.2)
+	if T574.tarp(B, W, a, b0, b1, ww, paint("tarp_" + worn.to_html(false), worn, 0.97), paint("tarp_rope", Color(0.58, 0.5, 0.34), 0.9), seed_): return
 	var grime := worn.darkened(0.35)
 	var crease := paint("tarp_crease", Color(0.1, 0.09, 0.08), 0.95)
 	for i in cols:
