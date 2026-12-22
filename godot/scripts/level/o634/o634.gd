@@ -8,7 +8,7 @@ const CARD := 6                                  # corners of a leaf card in the
 ## [every n-th card, first one, card size, edge length the engine compares with its detail setting (on the PC's 0.5 px at 1080p these start about 16, 32 and 64 m off)]
 const STEPS := [[2, 1, 1.4, 0.007], [4, 1, 1.85, 0.015], [8, 1, 2.4, 0.03]]
 static var ON := not OS.get_cmdline_user_args().has("--no-o634")
-var log_on := OS.get_cmdline_user_args().has("--o634-log")
+var log_on := OS.get_cmdline_user_args().has("--o634-log") or OS.get_cmdline_user_args().has("--o635-log")
 var rows: Array = []             # [batch, its own shadow caster, that one's cast flag, the light caster]
 var done := false
 var stats := { batches = 0, pieces = 0, tris = 0, worst_ms = 0.0 }
@@ -21,19 +21,24 @@ func _physics_process(dt: float) -> void:
 	_t += dt
 	if _t < 24.0: return
 	if not _listed:
-		for k in ["Pop222", "Pop493"]:           # they make the shadow twins this takes over
+		for k in ["Pop222", "Pop493", "Draw506"]:           # they make the shadow twins this takes over
 			var n := get_parent().get_node_or_null(k)
-			if n != null and n.is_processing() and _t < 240.0: return
+			if n != null and _t < 240.0 and (n._state != 3 if k == "Draw506" else n.is_processing()): return
 		_listed = true
-		var h := get_parent().get_node_or_null("Spread_west/RoofGardens/LeafClumps")
-		if h != null: for g in h.get_children(): if g is MultiMeshInstance3D: _todo.append(g.get_instance_id())
+		_list()
 		return
 	var t0 := Time.get_ticks_usec()
 	if not _todo.is_empty(): _take(instance_from_id(_todo.pop_back()) as MultiMeshInstance3D)
 	else:
 		done = true; set_physics_process(false)
-		if log_on: print("[o634] %s" % stats)
+		if log_on: print("[%s] %s" % [String(name).to_lower(), stats])
 	stats.worst_ms = maxf(stats.worst_ms, (Time.get_ticks_usec() - t0) / 1000.0)
+
+func _list() -> void:
+	var h := get_parent().get_node_or_null("Spread_west/RoofGardens/LeafClumps")
+	if h != null: for g in h.get_children(): if g is MultiMeshInstance3D: _todo.append(g.get_instance_id())
+
+func _light(m: ArrayMesh) -> ArrayMesh: return light(m)
 
 func _take(g: MultiMeshInstance3D) -> void:
 	if g == null or not g.is_inside_tree() or g.multimesh == null: return
@@ -41,14 +46,14 @@ func _take(g: MultiMeshInstance3D) -> void:
 	for k in ["P222Shadow", "P493Shadow"]: if src == null: src = g.get_node_or_null(k) as MultiMeshInstance3D
 	if src == null and g.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON: src = g
 	if src == null or src.multimesh == null: return
-	var mm := src.multimesh; var m := mm.mesh as ArrayMesh
-	if m == null or mm.visible_instance_count >= 0 or mm.buffer.is_empty(): return                   # (headless keeps no buffer)
-	if not _mesh.has(m.get_instance_id()): _mesh[m.get_instance_id()] = light(m)
+	var mm := src.multimesh; var m := g.multimesh.mesh as ArrayMesh      # (draw506's own copy may hold a joined mesh)
+	if m == null or mm.visible_instance_count >= 0 or mm.buffer.is_empty() or mm.instance_count != g.multimesh.instance_count: return                   # (headless keeps no buffer)
+	if not _mesh.has(m.get_instance_id()): _mesh[m.get_instance_id()] = _light(m)
 	var far: ArrayMesh = _mesh[m.get_instance_id()]
 	if far == null: return
 	var m2 := MultiMesh.new(); m2.transform_format = mm.transform_format; m2.use_colors = mm.use_colors; m2.use_custom_data = mm.use_custom_data
 	m2.mesh = far; m2.instance_count = mm.instance_count; m2.buffer = mm.buffer
-	var n := MultiMeshInstance3D.new(); n.name = "O634Shadow"; n.multimesh = m2; n.material_override = src.material_override
+	var n := MultiMeshInstance3D.new(); n.name = String(name) + "Shadow"; n.multimesh = m2; n.material_override = src.material_override
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; n.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	n.layers = src.layers; n.extra_cull_margin = src.extra_cull_margin                               # set before it enters the tree (pc-crash rule)
 	n.visibility_range_end = src.visibility_range_end; n.visibility_range_end_margin = src.visibility_range_end_margin
@@ -56,8 +61,8 @@ func _take(g: MultiMeshInstance3D) -> void:
 	g.add_child(n)
 	rows.append([g, src, src.cast_shadow, n])
 	_cast(rows.back(), true)
-	stats.batches += 1; stats.pieces += mm.instance_count; stats.tris += mm.instance_count * m.surface_get_array_len(0) / 3
-	if log_on: print("[o634] %s x%d, %d corners" % [g.name, mm.instance_count, m.surface_get_array_len(0)])
+	stats.batches += 1; stats.pieces += mm.instance_count; stats.tris += mm.instance_count * (m.surface_get_array_index_len(0) if m.surface_get_array_index_len(0) > 0 else m.surface_get_array_len(0)) / 3
+	if log_on: print("[%s] %s x%d, %d corners" % [String(name).to_lower(), g.name, mm.instance_count, m.surface_get_array_len(0)])
 
 ## the clump mesh with far versions for its shadow, or null if it isn't one of the card clumps
 static func light(m: ArrayMesh) -> ArrayMesh:
