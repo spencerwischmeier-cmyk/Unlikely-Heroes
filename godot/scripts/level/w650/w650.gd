@@ -21,6 +21,7 @@ const TRAM_V := 7.5
 const TRAM_ACC := 1.3
 const CAR_GAP := 6.6                 # nose to nose at a standstill
 const STEP := 1.0                    # metres between the lane's points
+const TICK := 0.1                    # how often a district's traffic decides on its speeds (s)
 const LANE_Y := 0.5                  # the cars' underside over the deck's top
 const LINE_COLS := [Color(0.16, 0.52, 0.55), Color(0.86, 0.4, 0.26), Color(0.9, 0.68, 0.24), Color(0.3, 0.42, 0.66)]
 const CAR_COLS := [Color(0.86, 0.3, 0.24), Color(0.95, 0.78, 0.3), Color(0.3, 0.58, 0.72), Color(0.92, 0.9, 0.84), Color(0.4, 0.62, 0.46), Color(0.88, 0.52, 0.28)]
@@ -77,7 +78,7 @@ func _build() -> void:
 	_host = Node3D.new(); _host.name = "W650"
 	for i in decks.size():
 		var c: Vector3 = decks[i][0]; var r: float = decks[i][1]
-		var d := { c = c, r = r, trams = [], cars = [], path = PackedVector3Array(), len = 0.0, lights = [], power = 1.0, out = false, a501 = null }
+		var d := { c = c, r = r, trams = [], cars = [], path = PackedVector3Array(), poses = [] as Array[Transform3D], len = 0.0, lights = [], run = TICK * i / decks.size(), power = 1.0, out = false, a501 = null }
 		if part("trams"): _add_trams(d, i)
 		if part("cars"):
 			var near: Array = []
@@ -168,6 +169,7 @@ func _add_trams(d: Dictionary, i: int) -> void:
 
 func _add_cars(d: Dictionary, near: Array) -> void:
 	var path: PackedVector3Array = d.path; var c: Vector3 = d.c; var n := path.size()
+	for i in n: (d.poses as Array[Transform3D]).append(Transform3D(Basis.looking_at(path[(i + 2) % n] - path[i - 1]), path[i]))
 	# the traffic lights: on the rim, clear of the houses, as near as can be to 40 degrees either side of the islands' bearing
 	var face := atan2(MID.z - c.z, MID.x - c.x)
 	for side in [-0.7, 0.7]:
@@ -229,7 +231,8 @@ func _process(dt: float) -> void:
 		half = atan(tv * sqrt(1.0 + pow(vs.x / maxf(vs.y, 1.0), 2.0))) + 0.05      # to the picture's corner
 	var seen := 0
 	for d in _d:
-		_drive(d, dt)
+		d.run = float(d.run) + dt        # since its last decision; until the next one everything keeps its speed
+		if float(d.run) >= TICK: _drive(d, float(d.run)); d.run = 0.0
 		var to: Vector3 = (d.c as Vector3) - at
 		var dist := to.length()
 		if dist > float(d.r) + 6.0 and ahead.angle_to(to) > half + asin((float(d.r) + 6.0) / dist): continue
@@ -277,49 +280,49 @@ func _slow() -> void:
 		for d in _d: v.append("%s%s" % [",".join(d.trams.map(func(t): return "%.0f" % t.v)), "|" + ",".join(d.cars.map(func(c): return "%.0f" % c.v)) + "|" + ",".join(d.lights.map(func(l): return str(l.lamp))) if d.len > 0.0 else ""])
 		print("[w650] in view %d, without power %d, speeds %s" % [stats.in_view, stats.still, " / ".join(v)])
 
+## everything moves on at the speed it had for the `dt` since the last call (as _pose has shown it), then picks a new speed
 func _drive(d: Dictionary, dt: float) -> void:
 	for t in d.trams:
 		var lap: float = PI * float(t.rad)                          # two stops, half a lap apart
+		t.s = fposmod(float(t.s) + float(t.v) * dt, lap * 2.0)
 		if d.out:
 			t.v = move_toward(float(t.v), 0.0, TRAM_ACC * 0.6 * dt)
 		elif float(t.wait) > 0.0:
 			t.wait = float(t.wait) - dt; t.v = 0.0
 		else:
 			var left := lap - fposmod(float(t.s), lap)
-			if left < 0.05: left += lap                                # just pulling away from this one
-			var goal := minf(TRAM_V, sqrt(2.0 * TRAM_ACC * left) + 0.05)
-			t.v = minf(goal, float(t.v) + TRAM_ACC * dt)
-			if left < float(t.v) * dt + 0.02:
-				t.s = roundf((float(t.s) + left) / lap) * lap; t.v = 0.0; t.wait = 7.0
-		t.s = fposmod(float(t.s) + float(t.v) * dt, lap * 2.0)
-	var n: int = d.cars.size()
+			if left > lap - 0.05: left = lap                           # just pulling away from this one
+			if left < 0.05 and float(t.v) < 0.6: t.v = 0.0; t.wait = 7.0; t.s = roundf(float(t.s) / lap) * lap
+			else: t.v = minf(float(t.v) + TRAM_ACC * dt, minf(minf(TRAM_V, sqrt(2.0 * TRAM_ACC * left)), left / TICK))
+	var n: int = d.cars.size(); var round: float = d.len
+	for c in d.cars: c.s = fposmod(float(c.s) + float(c.v) * dt, round)
 	for k in n:
 		var c: Dictionary = d.cars[k]
-		var room: float = fposmod(float(d.cars[(k + 1) % n].s) - float(c.s), float(d.len)) - CAR_GAP
+		var room: float = fposmod(float(d.cars[(k + 1) % n].s) - float(c.s), round) - CAR_GAP
 		for l in d.lights:
-			var to := fposmod(float(l.at) - float(c.s), float(d.len)) - 3.2      # its nose stops short of the post
-			if int(l.lamp) == 2 or d.out or to < 0.0 or to > 40.0: continue
+			if int(l.lamp) == 2 or d.out: continue
+			var to := fposmod(float(l.at) - float(c.s), round) - 3.2      # its nose stops short of the post
+			if to < 0.0 or to > 40.0: continue
 			if int(l.lamp) == 1 and to < float(c.v) * float(c.v) / 8.0: continue      # too late to stop on amber
 			room = minf(room, to)
-		var goal: float = minf(float(c.top) * (0.5 if d.out else 1.0), sqrt(8.0 * maxf(room, 0.0)))
 		var was: float = c.v
+		var goal: float = minf(float(c.top) * (0.5 if d.out else 1.0), sqrt(8.0 * maxf(room, 0.0)))
 		c.v = minf(goal, was + 2.5 * dt) if goal > was else maxf(goal, was - 6.0 * dt)
-		c.s = fposmod(float(c.s) + float(c.v) * dt, float(d.len))
 		c.brake = 1.0 if float(c.v) < 0.1 or was - float(c.v) > 1.0 * dt else 0.0
 
 func _pose(d: Dictionary) -> void:
+	var run: float = d.run
 	for t in d.trams:
 		for k in 3:
-			var a: float = float(t.stop) + float(t.way) * (float(t.s) - (k - 1) * (Kit.TRAM_LEN + 0.45)) / float(t.rad)
+			var a: float = float(t.stop) + float(t.way) * (float(t.s) + float(t.v) * run - (k - 1) * (Kit.TRAM_LEN + 0.45)) / float(t.rad)
 			var o := Vector3(cos(a), 0, sin(a))      # the arm points in, whichever way it rides
 			_tmm.set_instance_transform(int(t.i0) + k, Transform3D(Basis(o, Vector3.UP, o.cross(Vector3.UP)), (d.c as Vector3) + o * float(t.rad) + Vector3(0, -1.45, 0)))
-	var path: PackedVector3Array = d.path; var n := path.size()
+	var path: Array[Transform3D] = d.poses; var n := path.size()
 	for c in d.cars:
-		var a := _along(path, n, float(c.s) - 1.3); var b := _along(path, n, float(c.s) + 1.3)
-		_cmm.set_instance_transform(c.i, Transform3D(Basis.looking_at(b - a), (a + b) * 0.5))
+		var x := fposmod(float(c.s) + float(c.v) * run, float(d.len)) / STEP
+		var i := int(x) % n
+		var at := path[i]
+		at.origin = at.origin.lerp(path[(i + 1) % n].origin, x - floorf(x))
+		_cmm.set_instance_transform(c.i, at)
 		if float(c.brake) != float(c.get("shows", -1.0)):
 			c.shows = c.brake; _cmm.set_instance_custom_data(c.i, Color(0, 3, float(c.brake), 0))
-
-func _along(path: PackedVector3Array, n: int, s: float) -> Vector3:
-	var x := fposmod(s / STEP, float(n)); var i := int(x) % n
-	return path[i].lerp(path[(i + 1) % n], x - floorf(x))
