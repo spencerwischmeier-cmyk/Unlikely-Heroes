@@ -53,7 +53,7 @@ func _ready() -> void:
 	for sp in SPOTS.keys() + ["secret_flue", "secret_sign", "secret_twin", "secret_pop"]:
 		var ids := []
 		for i in range(1, 6):
-			if ResourceLoader.exists("res://audio/voice/banter_%s_%d.ogg" % [sp, i]): ids.append("banter_%s_%d" % [sp, i])
+			if ResourceLoader.exists(Snd.vpath("banter_%s_%d" % [sp, i])): ids.append("banter_%s_%d" % [sp, i])
 		if not ids.is_empty(): lines[sp] = ids
 	if not args.has("--no-intro37"):
 		for sp in I37:
