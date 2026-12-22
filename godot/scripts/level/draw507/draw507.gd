@@ -26,12 +26,13 @@ static func share(g: MeshInstance3D) -> void:
 		if to == null: to = m; _by[k] = m
 		else: n_meshes += 1
 		_known[m] = to
-		if CHECK:
-			m.changed.connect(func(): print("[draw507] RESIZED after sharing: %s first at %s" % [k, g.get_path() if is_instance_valid(g) else "?"]))
-			_watched.append(m)
+		if CHECK: _watched.append([m, k, String(g.get_path())])
 	if to != m: g.mesh = to; n += 1
 
-static func done() -> void:
+static func done(L: Node) -> void:
+	if CHECK:
+		var w := Watch.new(); w.name = "Draw507Check"; w.list = _watched; _watched = []
+		L.add_child(w)
 	if OS.get_cmdline_user_args().has("--draw507-log"): print("[draw507] %d pieces took another's mesh; %d equal meshes dropped, %d kept" % [n, n_meshes, _by.size()])
 	_by.clear(); _known.clear(); n = 0; n_meshes = 0
 
@@ -49,3 +50,14 @@ static func _key(m: PrimitiveMesh) -> Array:
 		"PlaneMesh", "QuadMesh": k.append_array([m.size, m.subdivide_width, m.subdivide_depth, m.center_offset, m.orientation])
 		_: return []
 	return k
+
+## --draw507-check: every mesh, shared or given up, still what it was when it was looked at? 60 a frame
+class Watch extends Node:
+	var list: Array = []
+	var i := 0
+	func _process(_dt: float) -> void:
+		for q in mini(60, list.size()):
+			i = (i + 1) % list.size()
+			var e: Array = list[i]
+			var k: Array = load("res://scripts/level/draw507/draw507.gd")._key(e[0])
+			if k != e[1]: print("[draw507] RESIZED after sharing: %s -> %s, seen at %s" % [e[1], k, e[2]]); e[1] = k

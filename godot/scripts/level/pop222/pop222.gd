@@ -91,7 +91,7 @@ func _process(dt: float) -> void:
 	if _stack.is_empty():
 		if _a.has("--pop222-log"):
 			print("[pop222] dither fade on %d pieces (%d shadow twins), %d material copies; skipped %s" % [n_geo, n_twins, _copies.size(), n_skip])
-		if D507.ON: D507.done()
+		if D507.ON: D507.done(L)
 		set_process(false)
 
 func _skip(why: String) -> void:
