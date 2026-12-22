@@ -13,6 +13,7 @@ extends Node3D
 ##                                   is aligned
 ## Debug: `-- --at=<spot>` starts at a named spot (see debug_spots).
 
+const G553 := preload("res://scripts/level/guard553/guard553.gd")
 const A498 := preload("res://scripts/level/a11y498/a11y498.gd")
 const M := preload("res://scripts/mats.gd")
 const Spread := preload("res://scripts/level/layout/spread.gd")
@@ -160,12 +161,12 @@ func railing(x1: float, z1: float, x2: float, z2: float, y := 0.0) -> void:
 	if len < 0.5: return
 	var mid := Vector3((x1 + x2) / 2, y, (z1 + z2) / 2)
 	var along_x := absf(x2 - x1) > absf(z2 - z1)
-	box(mid + Vector3(0, 1.0, 0), Vector3(len if along_x else 0.1, 0.1, 0.1 if along_x else len), mat_white, false)
-	box(mid + Vector3(0, 0.88, 0), Vector3(len if along_x else 0.04, 0.04, 0.04 if along_x else len), glow_cyan, false)
+	G553.bar(box(mid + Vector3(0, 1.0, 0), Vector3(len if along_x else 0.1, 0.1, 0.1 if along_x else len), mat_white, false), along_x)
+	G553.bar(box(mid + Vector3(0, 0.88, 0), Vector3(len if along_x else 0.04, 0.04, 0.04 if along_x else len), glow_cyan, false), along_x, true)
 	var n := maxi(1, roundi(len / 2.4))
 	for i in n + 1:
 		var u := float(i) / n
-		cyl(Vector3(lerpf(x1, x2, u), y + 0.5, lerpf(z1, z2, u)), 0.05, 0.06, 1.0, mat_white, 8)
+		G553.post(cyl(Vector3(lerpf(x1, x2, u), y + 0.5, lerpf(z1, z2, u)), 0.05, 0.06, 1.0, mat_white, 8))
 	var sb := StaticBody3D.new()
 	var cs := CollisionShape3D.new()
 	var sh := BoxShape3D.new()
