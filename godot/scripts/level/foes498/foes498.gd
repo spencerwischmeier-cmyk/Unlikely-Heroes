@@ -3,7 +3,7 @@ extends RefCounted
 ## hornet kept to its circle round Vesk (foes495 only changes that circle's height, speed and width).
 ## After a bolt it picks one of these, never the one it just did; the bolt, its tell and its timing stay as they are:
 ##   circle   round him as before
-##   cross    dives low and close past his front to the other side
+##   cross    dives low past his front to the other side
 ##   weave    swings out one way and up, then back across and down
 ##   stoop    climbs, hangs a beat, then plunges to eye height on the other side
 ## A pass ends where he can see the hornet, so its next aim line starts in view. Badly hurt, stunned or without a clear
@@ -14,7 +14,7 @@ static var rng := RandomNumberGenerator.new()     # its own numbers, so nothing 
 const PASSES := ["circle", "cross", "weave", "stoop"]
 const SECS := 1.9          # a pass, done before the next aim line (bolts are 2.4-3.6 s apart, the last 0.95 s aiming)
 const LOW := 1.7           # never lower over Vesk's feet than the hornet's own floor
-const NEAR := 6.6          # nor closer than where its own push-off starts
+const NEAR := 8.0          # nor closer to him than this: passes at 6.6 m that ended mid-view got it scrapped sooner by a good shot
 
 static func here() -> bool:
 	var st = Game.story
@@ -32,14 +32,14 @@ static func next(h: Node3D) -> void:
 	var pp: Vector3 = h.player.global_position
 	var o := h.global_position - pp
 	d.a = atan2(o.z, o.x)
-	d.r = clampf(Vector2(o.x, o.z).length(), 8.0, 13.0)
-	# to the other side of what the camera looks at
+	d.r = clampf(Vector2(o.x, o.z).length() + 1.5, 9.0, 13.0)
+	# to the other side of what the camera looks at, out by the edge of the view
 	var end: float = float(d.a) + (1.0 if rng.randf() < 0.5 else -1.0) * 1.4
 	var cam := h.get_viewport().get_camera_3d()
 	if cam:
 		var f := -cam.global_basis.z
 		var fa := atan2(f.z, f.x)
-		end = fa - signf(angle_difference(fa, float(d.a))) * rng.randf_range(0.3, 0.75)
+		end = fa - signf(angle_difference(fa, float(d.a))) * rng.randf_range(0.7, 1.0)
 	d.turn = angle_difference(float(d.a), end)
 
 ## where it wants to be this tick: its circle's point, or the pass's
