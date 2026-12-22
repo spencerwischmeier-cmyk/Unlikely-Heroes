@@ -1,0 +1,260 @@
+extends Node
+## life496 (2026-12-22, `--no-life496` = off): the crowd's walk grid no longer walks through thin props.
+## crowd.gd marks a 1 m cell blocked only when one ray down its middle hits something above the floor; clip231's grid
+## pass adds cells under visible meshes. A collider thinner than a cell that misses both (a rail, a post, a bollard, a
+## fence, an invisible partition) leaves its cells walkable and the step between them open, so people walked through it
+## and stood in it (life495 found the freight rail at (-2, 0, -30): a 0.25 m box between two cell middles).
+## Once the grid is final (after clip231's pass, which rebuilds layers from a copy and would undo blocks made earlier),
+## one pass over every walkable cell, a slice a frame:
+##   BOX   a 0.5 x 0.5 m box round the cell's middle, from 0.35 to 1.5 m above its floor, against static bodies on
+##         layer 1 (what the crowd's own scan uses): something within ~0.25 m of where a body stands.
+##   STEP  a ray at knee and chest height from the cell's middle to each walkable neighbour's (straight and diagonal):
+##         something between them. The cell nearer the hit is the one to block (on a tie, the more shut-in one).
+## Only blocks are added, and only where a block keeps the grid in one piece: a cell is blocked only when its open
+## neighbours stay joined round it (a "simple" cell: its open sides form one run round the ring), applied one at a time
+## so a line of blocks can never cut a lane, a doorway or a stair across. Nothing is moved or reopened.
+## Then: people standing in a newly blocked cell step to the nearest open cell they can reach without crossing a
+## collider (no stepping out through the wall), walkers whose path crosses a new block plan again, and use371 spots
+## (rails, stalls, benches ...) on a blocked cell are retired. One-off: a few hundred ms of slices at load, then idle.
+## `--life496-log` prints the counts.
+
+const U371 := preload("res://scripts/level/use371/use371.gd")
+static var ON := not OS.get_cmdline_user_args().has("--no-life496")
+const BUDGET_US := 1500
+const LO := 0.35
+const HI := 1.5
+const HALF := 0.25
+const HS := [0.5, 1.05]
+const DIRS := [Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(1, -1)]
+
+var crowd: Node = null
+var stage := 0                  # 0 wait, 1 test, 2 block, 3 people + spots, 4 done
+var li := 0
+var i := 0
+var cand := PackedInt32Array()  # this layer's cells to block, in order
+var mark := PackedByteArray()
+var stats := {box = 0, step = 0, blocked = 0, kept = 0, moved = 0, stuck = 0, replanned = 0, spots = 0}
+var blocked: Array = []         # per layer: PackedInt32Array of the cells blocked here
+var us := 0
+var long_us := 0
+var frames := 0
+var t := 0.0
+var log_on := OS.get_cmdline_user_args().has("--life496-log")
+var _box := PhysicsShapeQueryParameters3D.new()
+var _ray := PhysicsRayQueryParameters3D.new()
+var _spot_n := 0
+var _spot_t := 0.0
+
+func _ready() -> void:
+	var b := BoxShape3D.new(); b.size = Vector3(HALF * 2.0, HI - LO, HALF * 2.0)
+	_box.shape = b; _box.collision_mask = 1; _box.collide_with_areas = false
+	_ray.collision_mask = 1; _ray.collide_with_areas = false
+
+func _process(dt: float) -> void:
+	t += dt
+	if stage == 4:
+		_spot_t -= dt
+		if _spot_t <= 0.0: _spot_t = 2.0; _retire_spots()      # (sitlean373 adds bench spots after use371)
+		return
+	if stage == 0:
+		if not _grid_final(): return
+		stage = 1
+		blocked.resize(crowd.layers.size())
+		for k in blocked.size(): blocked[k] = PackedInt32Array()
+		_begin_layer()
+	var t0 := Time.get_ticks_usec()
+	var until := t0 + BUDGET_US
+	var space := (crowd as Node3D).get_world_3d().direct_space_state
+	while Time.get_ticks_usec() < until and stage < 4:
+		if stage == 1:
+			var ly: Dictionary = crowd.layers[li]
+			var n: int = ly.w * ly.h
+			while i < n and Time.get_ticks_usec() < until:
+				_test(space, ly, i); i += 1
+			if i >= n: stage = 2; i = 0
+		elif stage == 2:
+			_apply(crowd.layers[li])
+			li += 1
+			if li < crowd.layers.size(): stage = 1; _begin_layer()
+			else: stage = 3
+		elif stage == 3:
+			_people(space)
+			_retire_spots()
+			stage = 4
+			cand = PackedInt32Array(); mark = PackedByteArray()
+			if log_on:
+				var per := []
+				for k in blocked.size(): per.append((blocked[k] as PackedInt32Array).size())
+				print("[life496] walk grid: %s (blocked per layer %s), %.0f ms of work over %d frames, longest slice %.1f ms, at %.1f s" % [str(stats), str(per), us / 1000.0, frames + 1, long_us / 1000.0, t])
+	var d := Time.get_ticks_usec() - t0
+	us += d; long_us = maxi(long_us, d); frames += 1
+
+## the crowd's grid is in and clip231's pass (if any) has finished rebuilding it
+func _grid_final() -> bool:
+	if crowd == null:
+		crowd = U371.find_crowd(get_tree())
+		if crowd == null: return false
+	if not crowd.ready_: return false
+	for ly in crowd.layers:
+		if ly.astar == null: return false
+	var c: Node = Game.level.get_node_or_null("Clip231") if Game.level else null
+	if c != null and not OS.get_cmdline_user_args().has("--no-clip231-grid") and int(c.get("stage")) < 4: return false
+	return true
+
+func _begin_layer() -> void:
+	var ly: Dictionary = crowd.layers[li]
+	cand = PackedInt32Array()
+	mark = PackedByteArray(); mark.resize(int(ly.w) * int(ly.h))
+	i = 0
+
+func _add(idx: int) -> void:
+	if mark[idx] != 0: return
+	mark[idx] = 1; cand.append(idx)
+
+func _test(space: PhysicsDirectSpaceState3D, ly: Dictionary, idx: int) -> void:
+	var wk: PackedByteArray = ly.walk
+	if wk[idx] == 0: return
+	var w: int = ly.w
+	var c := Vector2i(idx % w, idx / w)
+	var a: Vector3 = crowd._world(ly, c)
+	var ya: float = ly.hgt[idx]
+	# BOX: something solid right where a body stands
+	_box.transform = Transform3D(Basis(), Vector3(a.x, ya + (LO + HI) * 0.5, a.z))
+	for r in space.intersect_shape(_box, 4):
+		if _solid(r.collider):
+			stats.box += 1; _add(idx); return
+	# STEP: something between this cell's middle and a neighbour's
+	for d in DIRS:
+		var nb: Vector2i = c + d
+		if nb.x < 0 or nb.y < 0 or nb.x >= w or nb.y >= ly.h: continue
+		var j: int = nb.y * w + nb.x
+		if wk[j] == 0: continue
+		var yb: float = ly.hgt[j]
+		if absf(ya - yb) > 0.3: continue
+		var b: Vector3 = crowd._world(ly, nb)
+		for h in HS:
+			_ray.from = Vector3(a.x, ya + h, a.z); _ray.to = Vector3(b.x, yb + h, b.z)
+			var r := space.intersect_ray(_ray)
+			if r.is_empty() or not _solid(r.collider): continue
+			stats.step += 1
+			var da := Vector2(r.position.x - a.x, r.position.z - a.z).length()
+			var db := Vector2(r.position.x - b.x, r.position.z - b.z).length()
+			if absf(da - db) < 0.08: _add(idx if _open_round(ly, c) <= _open_round(ly, nb) else j)
+			elif da < db: _add(idx)
+			else: _add(j)
+			break
+
+static func _solid(col: Object) -> bool:
+	return col != null and col is StaticBody3D and col != Game.player
+
+func _open_round(ly: Dictionary, c: Vector2i) -> int:
+	var n := 0
+	for dx in [-1, 0, 1]:
+		for dz in [-1, 0, 1]:
+			if (dx != 0 or dz != 0) and crowd._walk_at(ly, c + Vector2i(dx, dz)) != 0: n += 1
+	return n
+
+## a cell whose open sides form one run round its ring of 8: blocking it splits nothing (4-way moves; a diagonal
+## corner only joins two sides when it is open itself)
+func _simple(ly: Dictionary, c: Vector2i) -> bool:
+	var ring := [Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1), Vector2i(-1, 1), Vector2i(-1, 0), Vector2i(-1, -1), Vector2i(0, -1), Vector2i(1, -1)]
+	var o := []
+	for k in 8: o.append(crowd._walk_at(ly, c + ring[k]) != 0)
+	# runs of joined open sides: a side (even k) is joined to the next side through the corner between them
+	var sides := 0
+	var runs := 0
+	for k in [0, 2, 4, 6]:
+		if not o[k]: continue
+		sides += 1
+		var prev: int = (k + 6) % 8
+		if not (o[prev] and o[(k + 7) % 8]): runs += 1       # (the side before it is not joined to it)
+	if sides == 0: return false                               # (a cell on its own: leave it be)
+	if runs == 0: runs = 1                                    # (all four sides joined round)
+	return runs == 1
+
+func _apply(ly: Dictionary) -> void:
+	var gs: Array = ly.astar if ly.astar is Array else [ly.astar]
+	var w: int = ly.w
+	var out: PackedInt32Array = blocked[li]
+	for idx in cand:
+		if ly.walk[idx] == 0: continue
+		var c := Vector2i(idx % w, idx / w)
+		if not _simple(ly, c): stats.kept += 1; continue
+		ly.walk[idx] = 0
+		for g in gs:
+			if g is AStarGrid2D and (g as AStarGrid2D).is_in_boundsv(c): (g as AStarGrid2D).set_point_solid(c, true)
+		out.append(idx)
+		stats.blocked += 1
+	blocked[li] = out
+
+## people in a newly blocked cell step out on their own side; walkers through one plan again
+func _people(space: PhysicsDirectSpaceState3D) -> void:
+	for p in crowd.people:
+		if p.state == "gone" or p.state == "board": continue
+		var ly: Dictionary = crowd.layers[p.layer]
+		if (blocked[p.layer] as PackedInt32Array).is_empty(): continue
+		var c: Vector2i = crowd._cell(ly, p.pos)
+		if crowd._walk_at(ly, c) == 0 and _was_blocked(p.layer, c):
+			var to := _step_out(space, ly, p.pos, c)
+			if to.x >= 0:
+				var wp: Vector3 = crowd._world(ly, to)
+				p.pos = Vector3(wp.x, p.pos.y, wp.z)
+				if is_instance_valid(p.node): (p.node as Node3D).position = p.pos
+				stats.moved += 1
+			else:
+				stats.stuck += 1
+			if p.state == "walk": p.want_path = true
+			continue
+		if p.state == "walk" and not p.want_path:
+			var pts: PackedVector3Array = p.get("path", PackedVector3Array())
+			var from: Vector3 = p.pos
+			for k in range(int(p.pi), pts.size()):
+				if _crosses(ly, from, pts[k]): p.want_path = true; stats.replanned += 1; break
+				from = pts[k]
+
+func _was_blocked(layer: int, c: Vector2i) -> bool:
+	var ly: Dictionary = crowd.layers[layer]
+	return (blocked[layer] as PackedInt32Array).has(c.y * int(ly.w) + c.x)
+
+## the nearest open cell (within 3) reached from p without a collider in between
+func _step_out(space: PhysicsDirectSpaceState3D, ly: Dictionary, p: Vector3, c: Vector2i) -> Vector2i:
+	for r in range(1, 4):
+		var best := Vector2i(-1, -1); var bd := 1e9
+		for dx in range(-r, r + 1):
+			for dz in range(-r, r + 1):
+				if maxi(absi(dx), absi(dz)) != r: continue
+				var nc := c + Vector2i(dx, dz)
+				if crowd._walk_at(ly, nc) == 0: continue
+				var wp: Vector3 = crowd._world(ly, nc)
+				var d := Vector2(wp.x - p.x, wp.z - p.z).length()
+				if d >= bd: continue
+				var ok := true
+				for h in HS:
+					_ray.from = p + Vector3(0, h, 0); _ray.to = Vector3(wp.x, p.y + h, wp.z)
+					var hit := space.intersect_ray(_ray)
+					if not hit.is_empty() and _solid(hit.collider): ok = false; break
+				if ok: best = nc; bd = d
+		if best.x >= 0: return best
+	return Vector2i(-1, -1)
+
+func _crosses(ly: Dictionary, a: Vector3, b: Vector3) -> bool:
+	var v := b - a; v.y = 0
+	var n := int(ceil(v.length() / 0.5))
+	for k in range(1, n + 1):
+		var q := a + v * (float(k) / float(n))
+		if crowd._walk_at(ly, crowd._cell(ly, q)) == 0: return true
+	return false
+
+## use371 spots (and sitlean373's benches) standing on a blocked cell: nobody is sent there again
+func _retire_spots() -> void:
+	var u = U371.inst
+	if u == null or not u.ready_: return
+	var sp: Array = u.spots
+	if sp.size() <= _spot_n or blocked.is_empty(): return
+	for k in range(_spot_n, sp.size()):
+		var s: Dictionary = sp[k]
+		var ly: Dictionary = crowd.layers[int(s.layer)]
+		if crowd._walk_at(ly, s.cell) == 0 and s.rest_until != INF and _was_blocked(int(s.layer), s.cell):
+			s.rest_until = INF; stats.spots += 1
+	_spot_n = sp.size()
+	if log_on and stage == 4: print("[life496] use371 spots on blocked cells retired: %d of %d" % [stats.spots, _spot_n])
