@@ -21,6 +21,7 @@ extends Node3D
 ## beat-and-glide by climb instead of flapping nonstop, and face and bank along their real path.
 ## PC tier only (Device.lite(): off). `--no-birds377` off. Shared files: one line each in life48.gd (skip the item it
 ## flies), life163.gd (no own flush for a gull it flies) and weapon_feel.gd (shot_at).
+const B513 := preload("res://scripts/level/bird513/bird513.gd")   # bird shapes (PC)
 const SRC := preload("res://scripts/level/birds377/birds377_src.gd")
 const D364 := preload("res://scripts/level/danger364/danger364.gd")
 const I101 := preload("res://scripts/level/inter101/inter101.gd")
@@ -114,6 +115,7 @@ func _adopt() -> void:
 				ph = Vector3(rng.randf() * TAU, rng.randf() * TAU, rng.randf() * TAU), amp = (2.6 if v.sys == "Life70Sky" else 0.0),
 				flap = rng.randf() * TAU, cyc = rng.randf() * 3.0, w = 0.0, roll = 0.0, off = Vector3.ZERO })
 			stats.circ += 1
+			B513.circling(circ[-1])
 			continue
 		if v.sys == "Birds377": continue
 		var d: Dictionary = v.d
@@ -134,6 +136,7 @@ func _adopt() -> void:
 				if d.away: continue
 				var pz := SRC.node(L, "PlazaLife")
 				if pz: (pz.pigeons as Array).erase(d)
+				B513.stand(n, SOLID)      # (they hung 10 cm over the paving)
 				b.home = n.global_position; b.fwd = 1.0; b.hide_w = true
 				_pigeon_wings(b)
 			"SkyPolish":
@@ -160,6 +163,7 @@ func _init_bird(b: Dictionary) -> void:
 	b.idx = birds.size()
 	var s := { p = b.home, area = _area(b.home), by = b, home = true }
 	spots.append(s); b.spot = s; b.home_spot = s
+	B513.perched(b)
 	if b.sweep: _wings(b, 0.0, 1.0)
 	birds.append(b)
 
@@ -536,7 +540,7 @@ func _idle(b: Dictionary, dt: float) -> void:
 	if b.fold < 1.0:
 		b.fold = minf(1.0, b.fold + dt * 4.0)
 		_wings(b, b.w * (1.0 - b.fold), b.fold)
-	if b.sys == "Life163": return            # life163's own idle (look about, preen, stretch) runs on its gull
+	if b.sys == "Life163": B513.show(b, absf((b.wl as Node3D).rotation.z) > 0.95); return            # life163's own idle (look about, preen, stretch) runs on its gull
 	b.idle_t -= dt
 	if b.idle_t <= 0.0:
 		b.idle_t = rng.randf_range(2.5, 7.0)
@@ -556,6 +560,7 @@ func _wings(b: Dictionary, w: float, fold: float) -> void:
 	var rz: float = b.rest_z
 	wl.rotation.z = lerpf(w, rz, fold); wr.rotation.z = -lerpf(w, rz, fold)
 	if b.sweep: wl.rotation.y = SWEEP * fold; wr.rotation.y = -SWEEP * fold
+	B513.show(b, fold > 0.85)
 
 ## flaps by what the flight needs: climbing, slow or landing = beat; going down = glide; level = beat a little, glide a little
 func _flap_w(c: Dictionary, vel: Vector3, dt: float, burst: bool, amp: float, slow := 4.0) -> float:
