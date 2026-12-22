@@ -109,6 +109,7 @@ func _physics_process(dt: float) -> void:
 				if fight: p.collision_mask |= GUARD_LAYER
 				else: p.collision_mask &= ~GUARD_LAYER
 				if log_on: print("[rails31] fight guards %s at %s" % ["up" if fight else "down", p.global_position.snapped(Vector3.ONE * 0.1)])
+	preload("res://scripts/level/rail500/rail500.gd").watch(p, edges, dt)   # rail500: a guard with a wall close behind it never traps him
 	for i in p.get_slide_collision_count():
 		var c := p.get_slide_collision(i)
 		var o := c.get_collider() as Node
