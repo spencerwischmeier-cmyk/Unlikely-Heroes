@@ -6,6 +6,9 @@ extends RefCounted
 
 const M := preload("res://scripts/mats.gd")
 const Anim := preload("res://scripts/level/docks/anim.gd")
+const B535 := preload("res://scripts/level/beam535/beam535.gd")      # beams fade out at their far end (PC)
+const D541 := preload("res://scripts/level/dome541/dome541.gd")
+const N552 := preload("res://scripts/level/nav552/nav552.gd")
 const Skyline := preload("res://scripts/level/docks/skyline_look.gd")
 
 const CLOUD_SEA := """
@@ -149,10 +152,11 @@ static func _towers(root: Node3D) -> void:
 	var spire_mat: Material = body_mat
 	if Skyline.on():   # window grids, palette bands, billboards and aircraft lights in one shader (skyline_look.gd)
 		body_mat = Skyline.material(0); spire_mat = Skyline.material(1)
+	if D541.on(): D541.mesh(dome)
 	root.set_meta("towers", [bodies, tapers])      # tower514 wraps cloud round them where they go through the cloud layers
 	_mm(root, cyl, body_mat, bodies)
 	_mm(root, taper, body_mat, tapers)
-	_mm(root, dome, dome_mat, domes)
+	_mm(root, dome, D541.material() if D541.on() else dome_mat, domes)   # dome541: ribs, collar and cap on PC
 	_mm(root, band, win, bands)
 	_mm(root, spire, spire_mat, spires)
 
@@ -232,7 +236,7 @@ static func _shafts(root: Node3D) -> void:
 	var sun_dir := Basis.from_euler(Vector3(deg_to_rad(-30), deg_to_rad(150), 0)) * Vector3(0, 0, -1)
 	var cm := CylinderMesh.new(); cm.top_radius = 1.0; cm.bottom_radius = 1.0; cm.height = 1.0; cm.radial_segments = 16; cm.rings = 1
 	cm.cap_top = false; cm.cap_bottom = false
-	var m := _shader(SHAFT)
+	var m := _shader(B535.soft(SHAFT))
 	var rng := RandomNumberGenerator.new(); rng.seed = 5
 	var spots := [Vector3(150, -30, -60), Vector3(-120, -35, 40), Vector3(90, -40, 140), Vector3(-60, -40, -160),
 		Vector3(200, -45, 60), Vector3(-170, -30, -60), Vector3(40, -50, -230), Vector3(110, -38, 30)]
@@ -267,10 +271,12 @@ static func _lanes(root: Node3D, A: Node3D) -> void:
 			if ship:
 				ship.look_at_from_position(Vector3.ZERO, b - a, Vector3.UP)
 				ship.rotate_object_local(Vector3.UP, PI / 2 if big else PI)
+			var lamps := []
 			for s in [-1, 1]:
 				var lm := SphereMesh.new(); lm.radius = h * 0.04; lm.height = h * 0.08
 				var mi := MeshInstance3D.new(); mi.mesh = lm; mi.material_override = lamp if s < 0 else red
-				mi.position = Vector3(0, -h * 0.35, 0) + (b - a).normalized().cross(Vector3.UP) * s * h * 0.3; n.add_child(mi)
+				mi.position = Vector3(0, -h * 0.35, 0) + (b - a).normalized().cross(Vector3.UP) * s * h * 0.3; n.add_child(mi); lamps.append(mi)
+			if N552.on(): N552.seat(model, ship, lamps, b - a, h)      # on the hull, not below it
 			A.lanes.append({ node = n, a = a, b = b, len = a.distance_to(b), speed = ln[3] * rng.randf_range(0.8, 1.2),
 				u = (k + rng.randf() * 0.6) / float(ln[2]), bob = rng.randf() * TAU })
 
@@ -319,7 +325,7 @@ static func _lighthouse(root: Node3D, A: Node3D, base: Vector3) -> void:
 	var spin := Node3D.new(); spin.position = base + Vector3(0, h + 3.0, 0); root.add_child(spin)
 	var beam := CylinderMesh.new(); beam.top_radius = 1.5; beam.bottom_radius = 22.0; beam.height = 220.0; beam.radial_segments = 16; beam.rings = 1
 	beam.cap_top = false; beam.cap_bottom = false
-	var m := _shader(SHAFT); m.set_shader_parameter("strength", 0.2); m.set_shader_parameter("tint", Color(1.0, 0.9, 0.6))
+	var m := _shader(B535.soft(SHAFT)); m.set_shader_parameter("strength", 0.2); m.set_shader_parameter("tint", Color(1.0, 0.9, 0.6))
 	for s in [-1, 1]:
 		var bm := MeshInstance3D.new(); bm.mesh = beam; bm.material_override = m
 		bm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
