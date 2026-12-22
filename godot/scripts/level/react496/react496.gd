@@ -399,6 +399,7 @@ const TOP := 5.36                               # just under the beam
 const BEAD_SH := """
 shader_type spatial;
 render_mode diffuse_burley;
+uniform bool srgb = true;
 //HELPER
 void vertex() {
 	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -411,7 +412,10 @@ void fragment() {
 	// close to the lens the beads thin out (a fixed dither), so the camera can pass through the curtain
 	float near = smoothstep(0.5, 1.6, length(VERTEX));
 	if (fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715)))) > near) discard;
-	ALBEDO = COLOR.rgb; ROUGHNESS = 0.45; SPECULAR = 0.4;
+	ALBEDO = COLOR.rgb;
+	// true557: the bead colours are written as they should look; Forward+ read them as linear light (pastel beads)
+	if (srgb && !OUTPUT_IS_SRGB) { ALBEDO = mix(pow((ALBEDO + 0.055) / 1.055, vec3(2.4)), ALBEDO / 12.92, lessThan(ALBEDO, vec3(0.04045))); }
+	ROUGHNESS = 0.45; SPECULAR = 0.4;
 }
 """
 static var _bead_mat: ShaderMaterial
@@ -424,6 +428,7 @@ static func bead_material() -> ShaderMaterial:
 		code = code.replace("//HELPER", R495.HELPER).replace("//PUSH", "o += r495_at(wp) * smoothstep(0.0, 1.8, low) * 1.1;")
 	var sh := Shader.new(); sh.code = code
 	_bead_mat = ShaderMaterial.new(); _bead_mat.shader = sh
+	if OS.get_cmdline_user_args().has("--no-true557"): _bead_mat.set_shader_parameter("srgb", false)
 	return _bead_mat
 
 ## how high a strand ends: near the floor by the posts, up over everyone's head in the middle
