@@ -24,9 +24,7 @@ static func dress(path: String, mesh: Mesh) -> Mesh:
 		"mk_sacks": make = _sacks
 		"mk_spice_sacks": make = _spice
 		_: return mesh
-	var b := T.Build.new(mesh)
-	make.call(b)
-	return b.done()
+	return preload("res://scripts/level/load614/load614_mesh.gd").mesh("cart578 " + path, func() -> Mesh: var b := T.Build.new(mesh); make.call(b); return b.done(), preload("res://scripts/level/load614/load614_mesh.gd").mats(mesh))   # load614: kept on disk
 
 static func _at(x: float, y: float, z: float, turn := Basis.IDENTITY) -> Transform3D: return Transform3D(turn, Vector3(x, y, z))
 

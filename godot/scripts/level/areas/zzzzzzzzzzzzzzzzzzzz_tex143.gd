@@ -7,8 +7,8 @@ static func build(L) -> void:
 	Tex.install(L)
 	for x in OS.get_cmdline_user_args():
 		if x.begins_with("--tex143-shots="):
-			var sh: Node = preload("res://scripts/level/tex143/tex143_shots.gd").new(); sh.name = "Tex143Shots"
+			var sh: Node = load("res://scripts/level/tex143/tex143_shots.gd").new(); sh.name = "Tex143Shots"
 			L.add_child(sh)
 	if OS.get_cmdline_user_args().has("--tex143-audit"):
-		var a: Node = preload("res://scripts/level/tex143/tex143_audit.gd").new(); a.name = "Tex143Audit"
+		var a: Node = load("res://scripts/level/tex143/tex143_audit.gd").new(); a.name = "Tex143Audit"
 		L.add_child(a)

@@ -22,13 +22,14 @@ static func dress(prop: String, model: Node) -> void:
 		var mi := model.find_child(part, true, false) as MeshInstance3D
 		if mi == null or mi.mesh == null: continue
 		if not _made.has(part):
-			var b := Build.new(mi.mesh)
-			match part:
-				"gantry_body": _gantry(b)
-				"water_tower_body": _tower(b)
-				"rotor": _rotor(b)
-				"wind_turbine_body": _mill(b)
-			_made[part] = b.done()
+			_made[part] = preload("res://scripts/level/load614/load614_mesh.gd").mesh("tall532 " + part, func() -> Mesh:     # load614: kept on disk
+				var b := Build.new(mi.mesh)
+				match part:
+					"gantry_body": _gantry(b)
+					"water_tower_body": _tower(b)
+					"rotor": _rotor(b)
+					"wind_turbine_body": _mill(b)
+				return b.done(), preload("res://scripts/level/load614/load614_mesh.gd").mats(mi.mesh))
 		mi.mesh = _made[part]
 		mi.set_meta(&"tall532", true)      # cam254 still takes the finer tower for a prop the camera may see past
 

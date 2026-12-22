@@ -76,7 +76,9 @@ static func _meshes(n: Node) -> Array[MeshInstance3D]:
 
 static func _keep(key: String, make: Callable) -> Mesh:
 	if not _kept.has(key):
-		var st := J535._tool(); make.call(st); st.index(); _kept[key] = st.commit(); _kept[key].set_meta("made556", true)      # junk556: the Junkyard's worn finish takes it
+		_kept[key] = preload("res://scripts/level/load614/load614_mesh.gd").mesh("t550 " + key, func() -> Mesh:     # load614: kept on disk between launches
+			var st := J535._tool(); make.call(st); st.index(); return st.commit())
+		_kept[key].set_meta("made556", true)      # junk556: the Junkyard's worn finish takes it
 	return _kept[key]
 
 ## A cast foot `w` wide and `t` thick round its middle, with a collar and four bolts.

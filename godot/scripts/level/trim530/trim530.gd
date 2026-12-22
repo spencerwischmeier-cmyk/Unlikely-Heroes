@@ -408,7 +408,7 @@ static func life_ring() -> Mesh:
 
 # ------------------------------------------------------------------ shape makers
 static func _once(key: String, make: Callable) -> Mesh:
-	if not _made.has(key): _made[key] = make.call()
+	if not _made.has(key): _made[key] = preload("res://scripts/level/load614/load614_mesh.gd").mesh("t530 " + key, make)   # load614: kept on disk between launches
 	return _made[key]
 
 static func _at(p := Vector3.ZERO, rot := Vector3.ZERO) -> Transform3D:

@@ -37,7 +37,7 @@ static func active() -> bool:
 
 func _ready() -> void:
 	if not active(): return
-	if _a.has("--load498-stains"): add_child(preload("res://scripts/level/load498/load498_stains.gd").new())
+	if _a.has("--load498-stains"): add_child(load("res://scripts/level/load498/load498_stains.gd").new())
 	const L501 := preload("res://scripts/level/load501/load501.gd")
 	var early := 0.3 if L498.ON and L501.ON else 0.0       # load501: look for the characters a little earlier, over a few frames
 	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 2.0 - early): return

@@ -17,29 +17,7 @@ static func apron() -> bool: return not ON
 ## A snoop cam's look: the base and pole (pole height `h`) on `cam`, the head on `hd`. False = build the plain one.
 static func cam(J: Node, c: Node3D, hd: Node3D, h: float) -> bool:
 	if not PC: return false
-	if not _cache.has("head"):
-		var k := Shapes500.new()
-		k.box("orange", Vector3.ZERO, Vector3(0.36, 0.32, 0.6), 0.035)
-		k.box("dark", Vector3(0, 0.19, -0.02), Vector3(0.4, 0.06, 0.66), 0.02)
-		for z in [-0.2, -0.14, -0.08, -0.02]: k.box("dark", Vector3(0, 0.225, z), Vector3(0.24, 0.02, 0.03), 0.008)      # cooling ribs on the lid
-		for sx in [-1.0, 1.0]:
-			k.box("dark", Vector3(sx * 0.18, -0.01, -0.06), Vector3(0.016, 0.18, 0.3), 0.007)                          # side covers
-			for dy in [-0.065, 0.065]:
-				for dz in [-0.12, 0.12]: k.turn("grey", [[0.0, 0.014], [0.014, 0.014], [0.018, 0.008], [0.018, 0.0]], Transform3D(Basis(Vector3.BACK, -sx * PI / 2), Vector3(sx * 0.186, -0.01 + dy, -0.06 + dz)), 8)
-		var fwd := Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(0, 0, 0.29))      # turned shapes grow along +Z from here
-		k.turn("dark", [[0.155, 0.0], [0.155, 0.025], [0.142, 0.035], [0.14, 0.12], [0.132, 0.14], [0.118, 0.14], [0.112, 0.13], [0.108, 0.06]], fwd, 28)
-		k.turn("grey", [[0.109, 0.085], [0.1, 0.092], [0.09, 0.085], [0.088, 0.06]], fwd, 28)
-		k.turn("lens", [[0.092, 0.062], [0.075, 0.08], [0.05, 0.094], [0.025, 0.101], [0.0, 0.103]], fwd, 28)
-		k.turn("dark", [[0.052, 0.0], [0.052, 0.016], [0.044, 0.022], [0.036, 0.018]], Transform3D(fwd.basis, Vector3(0.12, 0.12, 0.295)), 14)
-		k.turn("grey", [[0.05, -0.29], [0.05, -0.2], [0.075, -0.185], [0.085, -0.16], [0.075, -0.135], [0.0, -0.13]], Transform3D.IDENTITY, 16)      # neck and ball joint
-		k.tube("dark", [Vector3(0.05, -0.06, -0.29), Vector3(0.06, -0.09, -0.36), Vector3(0.05, -0.19, -0.35), Vector3(0.03, -0.27, -0.22), Vector3(0.02, -0.31, -0.08)], 0.014)
-		_cache.head = k.meshes()
-		k = Shapes500.new()
-		k.box("dark", Vector3(0, 0.06, 0), Vector3(0.4, 0.12, 0.4), 0.02)
-		k.turn("grey", [[0.1, 0.115], [0.1, 0.13], [0.085, 0.145], [0.055, 0.15]], Transform3D.IDENTITY, 18)
-		for sx in [-0.15, 0.15]:
-			for sz in [-0.15, 0.15]: k.turn("grey", [[0.026, 0.118], [0.026, 0.132], [0.02, 0.138], [0.0, 0.138]], Transform3D(Basis.IDENTITY, Vector3(sx, 0, sz)), 6)
-		_cache.foot = k.meshes()
+	_draw_cam()
 	_put(J, _cache.head, hd); _put(J, _cache.foot, c)
 	if h > 0.0:
 		var k := Shapes500.new()
@@ -52,6 +30,49 @@ static func cam(J: Node, c: Node3D, hd: Node3D, h: float) -> bool:
 ## The courier drone's look on `d`. Returns its four rotors (they spin as before), [] = build the plain one.
 static func drone(J: Node, d: Node3D) -> Array:
 	if not PC: return []
+	_draw_drone()
+	_put(J, _cache.hull, d)
+	_ball(J, 0.06, Vector3(0, 0.05, 0.37), d)
+	var out: Array = []
+	for s in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
+		var r := Node3D.new(); r.position = Vector3(s.x * 0.6, 0.2, s.y * 0.5); d.add_child(r)
+		_put(J, _cache.rotor, r)
+		var b := MeshInstance3D.new(); b.mesh = _cache.disc; b.position.y = 0.062      # the blur of the blades: 38 degrees a frame reads as flicker alone
+		b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; r.add_child(b)
+		out.append(r)
+	return out
+
+## The shapes both share between jobs. first615 has them drawn with the level, so the first job to start does not wait for them.
+static func draw_all() -> void:
+	if PC: _draw_cam(); _draw_drone()
+
+static func _draw_cam() -> void:
+	if _cache.has("head"): return
+	var k := Shapes500.new()
+	k.box("orange", Vector3.ZERO, Vector3(0.36, 0.32, 0.6), 0.035)
+	k.box("dark", Vector3(0, 0.19, -0.02), Vector3(0.4, 0.06, 0.66), 0.02)
+	for z in [-0.2, -0.14, -0.08, -0.02]: k.box("dark", Vector3(0, 0.225, z), Vector3(0.24, 0.02, 0.03), 0.008)      # cooling ribs on the lid
+	for sx in [-1.0, 1.0]:
+		k.box("dark", Vector3(sx * 0.18, -0.01, -0.06), Vector3(0.016, 0.18, 0.3), 0.007)                          # side covers
+		for dy in [-0.065, 0.065]:
+			for dz in [-0.12, 0.12]: k.turn("grey", [[0.0, 0.014], [0.014, 0.014], [0.018, 0.008], [0.018, 0.0]], Transform3D(Basis(Vector3.BACK, -sx * PI / 2), Vector3(sx * 0.186, -0.01 + dy, -0.06 + dz)), 8)
+	var fwd := Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(0, 0, 0.29))      # turned shapes grow along +Z from here
+	k.turn("dark", [[0.155, 0.0], [0.155, 0.025], [0.142, 0.035], [0.14, 0.12], [0.132, 0.14], [0.118, 0.14], [0.112, 0.13], [0.108, 0.06]], fwd, 28)
+	k.turn("grey", [[0.109, 0.085], [0.1, 0.092], [0.09, 0.085], [0.088, 0.06]], fwd, 28)
+	k.turn("lens", [[0.092, 0.062], [0.075, 0.08], [0.05, 0.094], [0.025, 0.101], [0.0, 0.103]], fwd, 28)
+	k.turn("dark", [[0.052, 0.0], [0.052, 0.016], [0.044, 0.022], [0.036, 0.018]], Transform3D(fwd.basis, Vector3(0.12, 0.12, 0.295)), 14)
+	k.turn("grey", [[0.05, -0.29], [0.05, -0.2], [0.075, -0.185], [0.085, -0.16], [0.075, -0.135], [0.0, -0.13]], Transform3D.IDENTITY, 16)      # neck and ball joint
+	k.tube("dark", [Vector3(0.05, -0.06, -0.29), Vector3(0.06, -0.09, -0.36), Vector3(0.05, -0.19, -0.35), Vector3(0.03, -0.27, -0.22), Vector3(0.02, -0.31, -0.08)], 0.014)
+	_cache.head = k.meshes()
+	k = Shapes500.new()
+	k.box("dark", Vector3(0, 0.06, 0), Vector3(0.4, 0.12, 0.4), 0.02)
+	k.turn("grey", [[0.1, 0.115], [0.1, 0.13], [0.085, 0.145], [0.055, 0.15]], Transform3D.IDENTITY, 18)
+	for sx in [-0.15, 0.15]:
+		for sz in [-0.15, 0.15]: k.turn("grey", [[0.026, 0.118], [0.026, 0.132], [0.02, 0.138], [0.0, 0.138]], Transform3D(Basis.IDENTITY, Vector3(sx, 0, sz)), 6)
+	_cache.foot = k.meshes()
+
+static func _draw_drone() -> void:
+	if _cache.has("hull"): return
 	var k := Shapes500.new()
 	k.box("orange", Vector3.ZERO, Vector3(0.9, 0.34, 0.7), 0.09, 4)
 	k.box("dark", Vector3(0, 0.2, 0), Vector3(0.94, 0.1, 0.74), 0.045, 3)
@@ -70,24 +91,14 @@ static func drone(J: Node, d: Node3D) -> Array:
 		var hub := Vector3(s.x * 0.6, 0.2, s.y * 0.5)
 		k.tube("dark", [Vector3(s.x * 0.36, 0.1, s.y * 0.24), Vector3(s.x * 0.48, 0.12, s.y * 0.37), hub + Vector3(0, -0.05, 0)], 0.036, 8)
 		k.turn("grey", [[0.0, -0.09], [0.045, -0.085], [0.07, -0.06], [0.072, 0.02], [0.06, 0.035], [0.0, 0.035]], Transform3D(Basis.IDENTITY, hub), 16)
-	_put(J, k.meshes(), d)
-	_ball(J, 0.06, Vector3(0, 0.05, 0.37), d)
-	if not _cache.has("rotor"):
-		k = Shapes500.new()
-		k.turn("dark", [[0.05, 0.035], [0.05, 0.065], [0.035, 0.085], [0.0, 0.09]], Transform3D.IDENTITY, 12)
-		k.blade("grey", 1.0); k.blade("grey", -1.0)
-		_cache.rotor = k.meshes()
-		var disc := CylinderMesh.new(); disc.top_radius = 0.31; disc.bottom_radius = 0.31; disc.height = 0.004; disc.radial_segments = 28; disc.rings = 1
-		var dm := StandardMaterial3D.new(); dm.albedo_color = Color(0.2, 0.22, 0.26, 0.16); dm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; dm.roughness = 0.8
-		disc.material = dm; _cache.disc = disc
-	var out: Array = []
-	for s in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
-		var r := Node3D.new(); r.position = Vector3(s.x * 0.6, 0.2, s.y * 0.5); d.add_child(r)
-		_put(J, _cache.rotor, r)
-		var b := MeshInstance3D.new(); b.mesh = _cache.disc; b.position.y = 0.062      # the blur of the blades: 38 degrees a frame reads as flicker alone
-		b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; r.add_child(b)
-		out.append(r)
-	return out
+	_cache.hull = k.meshes()
+	k = Shapes500.new()
+	k.turn("dark", [[0.05, 0.035], [0.05, 0.065], [0.035, 0.085], [0.0, 0.09]], Transform3D.IDENTITY, 12)
+	k.blade("grey", 1.0); k.blade("grey", -1.0)
+	_cache.rotor = k.meshes()
+	var disc := CylinderMesh.new(); disc.top_radius = 0.31; disc.bottom_radius = 0.31; disc.height = 0.004; disc.radial_segments = 28; disc.rings = 1
+	var dm := StandardMaterial3D.new(); dm.albedo_color = Color(0.2, 0.22, 0.26, 0.16); dm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; dm.roughness = 0.8
+	disc.material = dm; _cache.disc = disc
 
 static func _put(J: Node, meshes: Dictionary, to: Node3D) -> void:
 	for key in meshes:

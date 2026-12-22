@@ -6,4 +6,4 @@ static func build(L) -> void:
 	if U.ON and not U.Device.phone() and (U.live == null or not is_instance_valid(U.live)):
 		var n := Node.new(); n.set_script(preload("res://scripts/level/uisnd374/uisnd374_live.gd")); n.name = "Uisnd374Live"
 		L.get_tree().root.add_child.call_deferred(n)
-	preload("res://scripts/level/uisnd374/uisnd374_log.gd").ensure()
+	if U.LOG: load("res://scripts/level/uisnd374/uisnd374_log.gd").ensure()

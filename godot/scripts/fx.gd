@@ -27,7 +27,9 @@ var _fade_curve: Curve
 ## `--no-lite-extra` turns that off
 var _lite_fx: bool = preload("res://scripts/device.gd").tier() != "pc" and not OS.get_cmdline_user_args().has("--no-lite-extra")
 
-const SI433P = preload("res://scripts/level/shotid433/shotid433_probe.gd")
+const L614 := preload("res://scripts/level/load614/load614.gd")   # mem616: probes are not loaded in a plain launch
+static var SI433P = L614.dev("res://scripts/level/shotid433/shotid433_probe.gd")
+static var FX498P = L614.dev("res://scripts/level/fx498/fx498_probe.gd")
 func _ready() -> void:
 	var q := QuadMesh.new(); q.size = Vector2(0.12, 0.12)
 	_spark_mesh = q
@@ -84,7 +86,7 @@ func _emit(pos: Vector3, mesh: Mesh, mat: Material, amount: int, life: float, sp
 		if not is_instance_valid(p): p = null
 	var fresh := p == null
 	if fresh: p = CPUParticles3D.new()
-	if SI433P.LOG and not fresh: SI433P.emitted(p, mat)   # shotid433 probe: pooled emitters aren't added again
+	if SI433P and SI433P.LOG and not fresh: SI433P.emitted(p, mat)   # shotid433 probe: pooled emitters aren't added again
 	p.mesh = mesh
 	p.material_override = mat
 	p.amount = preload("res://scripts/device.gd").scale(amount, 1) if _lite_fx else amount
@@ -112,7 +114,7 @@ func _emit(pos: Vector3, mesh: Mesh, mat: Material, amount: int, life: float, sp
 	X495.shape(p, mesh)   # fx495
 	X498.shape(p, pos)   # fx498
 	pos = preload("res://scripts/level/fx497/fx497.gd").far(p, pos, mesh)   # fx497: thin bits hold their width far off (`--no-fx497`)
-	preload("res://scripts/level/fx498/fx498_probe.gd").note(p)   # fx498 probe: whose burst this is
+	if FX498P: FX498P.note(p)   # fx498 probe: whose burst this is
 	p.local_coords = false
 	if fresh: add_child(p)
 	p.global_position = pos
