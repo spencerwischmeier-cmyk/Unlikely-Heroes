@@ -10,6 +10,7 @@ extends Node
 const Device := preload("res://scripts/device.gd")
 const W := preload("res://scripts/level/water351/water351.gd")
 const SHADER := preload("res://shaders/puddle502.gdshader")
+const G646 := preload("res://scripts/level/g646/g646.gd")
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-wet502")
 static var inst: Node = null
 var done := false
@@ -55,6 +56,8 @@ func _plane() -> PlaneMesh:
 func _apply() -> void:
 	var spots: Array = W.spots if not W.spots.is_empty() else W.collect(Game.level)
 	var seen := {}
+	var near: Node = null
+	if G646.ON: near = G646.new(); near.name = "G646"; add_child(near)      # the mirror up close
 	for s in spots:
 		var gi: GeometryInstance3D = null
 		var kind := ""
@@ -66,9 +69,23 @@ func _apply() -> void:
 			"row52": gi = s.mi; kind = "row"
 		if gi == null: continue
 		n[kind] = int(n.get(kind, 0)) + 1
+		if near: _twin(near, gi, s, kind)
 		if seen.has(gi.get_instance_id()): continue
 		seen[gi.get_instance_id()] = true
 		if kind == "row": RenderingServer.multimesh_set_mesh((gi as MultiMeshInstance3D).multimesh.get_rid(), _plane().get_rid())
 		var old := gi.material_override
 		RenderingServer.instance_geometry_set_material_override(gi.get_instance(), _mat(kind, old.render_priority if old else 0).get_rid())
+	if near and near.rids.size() > 0 and Array(OS.get_cmdline_user_args()).has("--g646-log"): print("[g646] mirrors: ", near.rids.size())
 	if Array(OS.get_cmdline_user_args()).any(func(a): return String(a).begins_with("--wet502")): print("[wet502] ", n, " in ", seen.size(), " pieces")
+
+## g646: the same piece once more for close by, where it is drawn (a multimesh piece from its own place in it)
+func _twin(near: Node, gi: GeometryInstance3D, s: Dictionary, kind: String) -> void:
+	var old := gi.material_override
+	var far := _mat(kind, old.render_priority if old else 0)
+	if gi is MeshInstance3D: near.add((gi as MeshInstance3D).mesh, gi.global_transform, far); return
+	var mi := gi as MultiMeshInstance3D
+	var xfs: Array = mi.get_meta("xforms", [])
+	if mi.multimesh == null or s.idx < 0 or s.idx >= xfs.size(): return
+	var xf: Transform3D = xfs[s.idx]
+	if xf.basis.x.length() < 0.05: return            # water351 shrank this one away
+	near.add(_plane() if kind == "row" else mi.multimesh.mesh, mi.global_transform * xf, far)

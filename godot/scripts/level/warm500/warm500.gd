@@ -119,6 +119,7 @@ func _run() -> void:
 		_shader_looks(cm, _plain_box(), layout(_plain_box(), 0), true, false, pop)
 	for x in EXTRA: _want(_from_key(x[0]), ClassDB.instantiate(x[1]), PRIM)
 	_want(load("res://scripts/level/air150/air150.gd").bird_mat(), load("res://scripts/level/air150/air150.gd").bird_mesh(), layout(load("res://scripts/level/air150/air150.gd").bird_mesh(), 0))
+	for m in preload("res://scripts/level/g646/g646.gd").looks(): _want(m, PlaneMesh.new(), PRIM)        # the puddles, far and near
 	if _args.has("--warm500-dry"):
 		for x in _todo: print("[warm500] WARM %s @%s" % [LOG.key(x[0]), x[2]])
 	var n_looks := _todo.size()
