@@ -375,7 +375,7 @@ func _yard() -> void:
 		_yl_look -= get_process_delta_time()
 		if _yl_look > 0.0 or Game.level == null or not is_instance_valid(Game.level): return
 		_yl_look = 1.0
-		_yl = Game.level.find_child("YardLife", true, false)
+		_yl = preload("res://scripts/level/spike532/spike532.gd").named(Game.level, "YardLife")     # spike532
 		if _yl == null: return
 	var sp = _yl.get("sfx_players")
 	if sp == null: return
