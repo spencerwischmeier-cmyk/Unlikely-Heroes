@@ -741,5 +741,5 @@ func _upload(job: Dictionary, root: Node3D, need: Dictionary, gone: Dictionary, 
 			st.dropped += 1
 			if mi is MultiMeshInstance3D: mi.queue_free(); continue
 			# a piece that holds other nodes (its collision, child pieces) stays as an empty holder
-			if mi.get_child_count() > 0: (mi as MeshInstance3D).mesh = null
+			if mi.get_child_count() > 0: mi.set_meta(&"drawn_in", out.get_instance_id()); (mi as MeshInstance3D).mesh = null     # i695: its collider still tells what is drawn
 			else: mi.queue_free()
