@@ -8,6 +8,8 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args(): if a.begins_with("--o632-shots="): dir = a.get_slice("=", 1)
 	var vp := get_viewport(); vp.disable_3d = true
 	await get_tree().create_timer(50.0).timeout
+	var o641: Node = Game.level.get_node_or_null("O641")
+	while o641 != null and not o641.done: await get_tree().create_timer(1.0).timeout
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var tr: Node3D = Game.level.find_child("Traffic", true, false); var b: Node = Game.level.find_child("Bounds395", true, false)
 	var set := {}
@@ -28,10 +30,12 @@ func _ready() -> void:
 			for g in set: if set[g].distance_to(cp.pos) < g.visibility_range_end and (g.get_meta("xforms") as Array).any(func(x): return x.origin.distance_to(m) < 3.0): ok = true
 			gone += int(not ok)
 		print("[o632] at %s: %d cars drawn within 300 m (nearest car %.0f m); edge strips within 60 m not drawn: %d" % [(cp.pos as Vector3).round(), n, near, gone])
+	var a641 := OS.get_cmdline_user_args().has("--o641-look")      # the arena gate from the far side of the level instead
 	get_tree().paused = true
 	for g in get_tree().root.find_children("*", "VisualInstance3D", true, false):
 		if g is DirectionalLight3D or tr.is_ancestor_of(g) or set.has(g): continue
 		if g is Light3D: g.visible = false
+		elif a641 and g is GeometryInstance3D and g.get_parent().name == "Look52": continue
 		elif g is GeometryInstance3D and ((g is MultiMeshInstance3D) or g.get_aabb().size.length() * g.global_transform.basis.get_scale().x < 12.0) and not String(g.get_path()).contains("SkyWorld"): g.layers = 0
 	for c in get_tree().root.find_children("*", "CanvasLayer", true, false): c.visible = false
 	var cam := Camera3D.new(); add_child(cam); cam.fov = 75.0; cam.far = 4000.0; cam.make_current(); vp.disable_3d = false
@@ -51,6 +55,11 @@ func _ready() -> void:
 	if OS.get_cmdline_user_args().has("--o632-sheet"):      # as a player sees them: plaza and Roof Gardens, eye height, a little up
 		views = [[Vector3(0, 2.6, 40), Vector3(0.18, deg_to_rad(-60), 0)], [Vector3(-66, 11.6, -43), Vector3(0.18, deg_to_rad(-60), 0)]]
 		for v in views: var n := tr.cars.map(func(c): return O632.Cars.aside(c.pos, v[0]).distance_to(v[0])).min() as float; print("[o632] nearest car drawn from %s: %.0f m" % [v[0], n])
+	if a641:
+		var arch: Node3D = Game.level.get_node("Look52/L52_st_arch"); var mid: Vector3 = (arch.global_transform * arch.get_aabb()).get_center(); views.clear()
+		for cp in Game.level.checkpoints:
+			var from: Vector3 = cp.pos + Vector3(0, 2.6, 0); var d := from.distance_to(mid); print("[o632] arena gate from %s: %.0f m, draw distance %.0f" % [from.round(), d, arch.visibility_range_end])
+			if d > 256.0: views.append([from, Basis.looking_at(mid - from).get_euler(), 25.0])
 	for i in views.size():
 		cam.position = views[i][0]; cam.rotation = views[i][1]; cam.fov = views[i][2] if views[i].size() > 2 else 75.0
 		if "_split632" in tr and tr._split632 != null and tr._split632.far != null: tr._split632.put(tr.car_buf, cam.position, cam.position)
