@@ -55,6 +55,7 @@ static func mesh_of(name_: String) -> ArrayMesh:
 		am.surface_set_material(am.get_surface_count() - 1, m)
 		preload("res://scripts/level/draw506/draw506.gd").keep(am, st, m)   # draw506
 	root.free()
+	am = preload("res://scripts/level/tram600/tram600.gd").dress(name_, am)   # tram600: the tram cars' panels, bogies and pantograph (PC); before cab514 adds its panes
 	preload("res://scripts/level/cab514/cab514.gd").mesh(am)   # cab514: a cabin behind the tram car's windows (PC)
 	am = B514.dress(name_, am)   # bags514: luggage shapes on PC
 	am = preload("res://scripts/level/lod511/lod511.gd").far(am)   # lod511: far versions
