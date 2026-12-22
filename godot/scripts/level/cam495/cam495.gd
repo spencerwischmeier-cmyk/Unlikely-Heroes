@@ -15,6 +15,8 @@ extends RefCounted
 ##  5. LOOKING UP. cam220's boom cap (the lens off the floor) switched on at a fixed pitch: 4 m -> 2.3 m in a frame or two, and the
 ##     same jump back out. cap_ease() slides between the two; cam285's floor holds the lens up meanwhile, from the pitch where it starts to matter.
 const Device := preload("res://scripts/device.gd")
+const O637 := preload("res://scripts/level/o637/o637.gd")   # o637: each ball size keeps its query, the skip list is handed over only when it changed
+const P498 := preload("res://scripts/level/phys498/phys498.gd")
 const CLEAR := 0.34          # under his capsule's 0.38: a pivot on his own axis always has it
 const NEED := 2.6            # a boom this long needs no help
 const GLANCE := 0.55         # sine of the steepest angle into a wall a slide can help with (about 33 deg)
@@ -37,13 +39,47 @@ static var _cap := INF
 static var _rig_id := 0
 
 static func _swinging(rig: Node3D) -> bool:
+	if rig._calm: return false      # o637: asked once a tick
 	var t = rig.get("target")
 	if t == null or not ("swing_hook" in t): return false
 	if t.swing_hook != null: return true
 	return float(Engine.get_physics_frames() - int(rig.get_meta(&"s471_sw", -100000))) / Engine.physics_ticks_per_second < 0.35
 
+## o637: a ball size's own query, with the list it was last given
+class Ball:
+	var q := PhysicsShapeQueryParameters3D.new()
+	var ex: Array[RID] = []      # the list itself ...
+	var had: Array[RID] = []     # ... and what was in it
+	var refills := -1
+	func _init(r: float) -> void:
+		var s := SphereShape3D.new(); s.radius = r
+		q.shape = s; q.collision_mask = 1; q.margin = 0.0
+	func skip(to: Array[RID]) -> void:
+		if is_same(to, ex) and refills == P498.refills: return
+		ex = to; refills = P498.refills
+		if to != had: q.exclude = to; had = to.duplicate()
+static var _balls := {}            # radius -> Ball, for _cast
+static var _rests := {}            # radius -> Ball, for _touch
+
+static func _ball(of: Dictionary, r: float, rig: Node3D) -> PhysicsShapeQueryParameters3D:
+	var b: Ball = of.get(r)
+	if b == null: b = Ball.new(r); of[r] = b
+	b.skip(rig._ex)
+	return b.q
+
 ## how far a ball of radius r gets from `from` along `mv` (0..1)
 static func _cast(rig: Node3D, from: Vector3, mv: Vector3, r: float) -> PackedFloat32Array:
+	if O637.ON:
+		var q := _ball(_balls, r, rig)
+		q.transform = Transform3D(Basis(), from); q.motion = mv
+		var got := rig.get_world_3d().direct_space_state.cast_motion(q)
+		if O637.CHECK:
+			var was := _cast_old(rig, from, mv, r)
+			O637.note("cast", INF if was.size() != got.size() else (0.0 if was.size() == 0 else absf(was[0] - got[0]) * mv.length()))
+		return got
+	return _cast_old(rig, from, mv, r)
+
+static func _cast_old(rig: Node3D, from: Vector3, mv: Vector3, r: float) -> PackedFloat32Array:
 	_s.radius = r
 	_q.shape = _s; _q.collision_mask = 1; _q.exclude = rig._ex; _q.margin = 0.0
 	_q.transform = Transform3D(Basis(), from); _q.motion = mv
@@ -51,6 +87,18 @@ static func _cast(rig: Node3D, from: Vector3, mv: Vector3, r: float) -> PackedFl
 
 ## the wall a ball at `at` touches: { point, normal } or {}
 static func _touch(rig: Node3D, at: Vector3, r: float) -> Dictionary:
+	if O637.ON:
+		var q := _ball(_rests, r, rig)
+		q.transform = Transform3D(Basis(), at)
+		var got := rig.get_world_3d().direct_space_state.get_rest_info(q)
+		if O637.CHECK:
+			var was := _touch_old(rig, at, r)
+			O637.note("touch", INF if was.is_empty() != got.is_empty() else (0.0 if was.is_empty() else (was.point as Vector3).distance_to(got.point)),
+				0.0 if was.is_empty() or got.is_empty() else rad_to_deg((was.normal as Vector3).angle_to(got.normal)))
+		return got
+	return _touch_old(rig, at, r)
+
+static func _touch_old(rig: Node3D, at: Vector3, r: float) -> Dictionary:
 	_s.radius = r
 	_q.shape = _s; _q.collision_mask = 1; _q.exclude = rig._ex; _q.margin = 0.0
 	_q.transform = Transform3D(Basis(), at); _q.motion = Vector3.ZERO
@@ -58,7 +106,11 @@ static func _touch(rig: Node3D, at: Vector3, r: float) -> Dictionary:
 
 ## 1a. the pivot (after the rig's own limiters), pushed level off a wall it is closer to than CLEAR
 static func clear(rig: Node3D, pos: Vector3, g: Vector3) -> Vector3:
-	if not F_SLIDE or rig._ex_n < 0 or _swinging(rig): return g
+	return g if _swinging(rig) else clear_on(rig, pos, g)
+
+## clear() for a caller that has just asked whether he swings
+static func clear_on(rig: Node3D, pos: Vector3, g: Vector3) -> Vector3:
+	if not F_SLIDE or rig._ex_n < 0: return g
 	var out := g
 	for i in 2:
 		var h := _touch(rig, out, CLEAR)
@@ -86,7 +138,7 @@ static func slide(rig: Node3D, pos: Vector3, tgt: Vector3, dt: float) -> Vector3
 		for t in ([0.0, 0.12, 0.25] if absf(yr) > 0.6 else [0.0]):
 			var a := clampf(yr * t, -0.9, 0.9)
 			var d := dir.rotated(Vector3.UP, a)
-			var from := clear(rig, pos, axis + (tgt - axis).rotated(Vector3.UP, a))
+			var from := clear_on(rig, pos, axis + (tgt - axis).rotated(Vector3.UP, a))
 			var s := _slide_for(rig, axis, from, d)
 			if s.length() > to.length(): to = s
 	_sl = _sl.lerp(to, 1.0 - exp(-SLIDE_RATE * dt))
@@ -134,7 +186,7 @@ static func ahead(rig: Node3D, from: Vector3, dir: Vector3, want: float, dt: flo
 	var best := want
 	for s in [0.1, 0.2, 0.3, 0.42]:
 		var a := clampf(yr * s, -1.6, 1.6)
-		var f := from if yr == 0.0 else clear(rig, t.global_position, axis + (from - axis).rotated(Vector3.UP, a))
+		var f := from if yr == 0.0 else clear_on(rig, t.global_position, axis + (from - axis).rotated(Vector3.UP, a))
 		var d := dir if pr == 0.0 else dir.rotated(right, minf(pr * minf(s, 0.18), maxf(0.55 - pt, 0.0)))
 		var r := _cast(rig, f, d.rotated(Vector3.UP, a) * want, 0.16)
 		if r.size() > 0: best = minf(best, want * r[0] - 0.1 + (s - 0.1) * AHEAD_V)      # (further off in time: it may still be that much longer now)

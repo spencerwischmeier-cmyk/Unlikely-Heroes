@@ -21,12 +21,23 @@ static var ON: bool = not OS.get_cmdline_user_args().has("--no-aim297")
 static var close := false
 static var gun := Vector3.ZERO   # the real muzzle (the flash stays here; only the bolt's start moves)
 static var shifted := 0.0      # metres the origin moved off the muzzle on the last resolve (probe / tracer checks)
+const O637 := preload("res://scripts/level/o637/o637.gd")   # o637: the rays keep their query objects
+static var _rays := {}         # layers -> PhysicsRayQueryParameters3D
+static var _pr := RID()
+
+static func _query(mask: int, pr: RID, a: Vector3, b: Vector3) -> PhysicsRayQueryParameters3D:
+	if pr != _pr: _rays.clear(); _pr = pr
+	var q: PhysicsRayQueryParameters3D = _rays.get(mask) if O637.ON else null
+	if q == null:
+		q = PhysicsRayQueryParameters3D.new(); q.collision_mask = mask; q.exclude = [pr]
+		_rays[mask] = q
+	q.from = a; q.to = b
+	return q
 const FAR := 150.0
 const TOL := 0.3
 
 static func _clear(space: PhysicsDirectSpaceState3D, pr: RID, o: Vector3, pt: Vector3) -> bool:
-	var q := PhysicsRayQueryParameters3D.create(o, pt)
-	q.collision_mask = 1 | 4; q.exclude = [pr]
+	var q := _query(1 | 4, pr, o, pt)
 	var h := space.intersect_ray(q)
 	return h.is_empty() or (h.position as Vector3).distance_to(pt) <= TOL
 
@@ -36,15 +47,13 @@ static func _ok(space: PhysicsDirectSpaceState3D, pr: RID, o: Vector3, pt: Vecto
 
 ## the straight line from the gun to the bolt's start crosses no wall, floor, thin wall or door (layer 1, like the bolts)
 static func _solid_free(space: PhysicsDirectSpaceState3D, pr: RID, a: Vector3, b: Vector3) -> bool:
-	var q := PhysicsRayQueryParameters3D.create(a, b)
-	q.collision_mask = 1; q.exclude = [pr]
+	var q := _query(1, pr, a, b)
 	return space.intersect_ray(q).is_empty()
 
 ## -> { point = reticle world point, origin = where the bolt leaves from }
 static func resolve(space: PhysicsDirectSpaceState3D, pr: RID, from: Vector3, dir: Vector3, mz: Vector3) -> Dictionary:
 	var tm := (mz - from).dot(dir)
-	var q := PhysicsRayQueryParameters3D.create(from + dir * 1.0, from + dir * FAR)
-	q.collision_mask = 1 | 4; q.exclude = [pr]
+	var q := _query(1 | 4, pr, from + dir * 1.0, from + dir * FAR)
 	var hit := space.intersect_ray(q)
 	# scenery between the lens and the gun (behind the muzzle) is never the aim point; a bot beside Vesk still is
 	if hit and (hit.position as Vector3).distance_to(from) < tm - 0.2 and not (hit.collider as Node).is_in_group("targets"):
