@@ -201,6 +201,8 @@ func _box(u: Dictionary) -> AABB:
 	return box
 
 func _process(dt: float) -> void:
+	dt = preload("res://scripts/level/beat505/beat505.gd").step(0, dt)     # beat505: every other frame above ~100 fps
+	if dt < 0.0: return
 	if _pl == null:
 		_pl = Game.player
 		if _pl == null: return

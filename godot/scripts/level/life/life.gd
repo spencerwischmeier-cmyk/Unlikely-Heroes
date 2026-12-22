@@ -92,7 +92,7 @@ func _process(dt: float) -> void:
 func _refresh() -> void:
 	var pp := _player_pos()
 	_calm_cache.clear()
-	var ready := Engine.get_physics_frames() > 30
+	var ready := preload("res://scripts/level/cont505/cont505.gd").ticks(self) > 30
 	for g in groups:
 		var d: Dictionary = g.d
 		var r: float = d.get("r", 45.0) * _reach
@@ -168,6 +168,7 @@ func _person(parent: Node3D, sp: String, s := 1.0) -> Dictionary:
 	for mi in m.find_children("*", "MeshInstance3D", true, false):
 		(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if _reach >= 1.0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	preload("res://scripts/level/citlook495/citlook495.gd").spot(holder, sp, parent.global_position + Vector3(parent.get_child_count(), 0, 0))   # citlook495
+	preload("res://scripts/level/citlook496/citlook496.gd").spot(holder, sp, parent.global_position + Vector3(parent.get_child_count(), 0, 0))   # citlook496
 	return p
 
 func _clip(p: Dictionary, c: String, speed := 1.0) -> void:
@@ -349,6 +350,7 @@ func _b_kids(g: Dictionary, d: Dictionary) -> bool:
 	if not good: return false
 	g.root.global_position = c; g.root.rotation = Vector3.ZERO
 	var kid := _person(g.root, d.get("sp", "mole"), 0.62)
+	preload("res://scripts/level/citlook496/citlook496.gd").kid(kid.node, d.get("sp", "mole"))   # citlook496
 	_clip(kid, "run", 0.95)
 	var pet := Props.pet(); g.root.add_child(pet)
 	var tl := Props.tail(); pet.add_child(tl); tl.position = Vector3(0, 0.3, -0.3)

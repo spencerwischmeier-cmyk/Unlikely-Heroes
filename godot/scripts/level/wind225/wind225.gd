@@ -147,6 +147,16 @@ func _physics_process(_dt: float) -> void:
 
 func _patch_all() -> void:
 	if L == null: return
+	if preload("res://scripts/level/first506/first506.gd").ON:      # first506: found and patched a few ms a frame
+		var mats: Variant = await preload("res://scripts/level/first506/first506.gd").sway_mats(self, L)
+		if mats == null: return
+		var t0 := Time.get_ticks_usec()
+		for m in mats:
+			if preload("res://scripts/level/first506/first506.gd").S504.due(t0):
+				if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+				t0 = Time.get_ticks_usec()
+			_try(m)
+		return
 	for gi in L.find_children("*", "GeometryInstance3D", true, false):
 		if (preload("res://scripts/level/hitch241/hitch241.gd").busy()) and not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return   # hitch241: spread over frames
 		if not is_instance_valid(gi): continue
@@ -172,7 +182,11 @@ func _try(m: Material) -> void:
 ## rewrites one shader's sway to read the shared wind; returns its family, or "" (not a sway we know / text changed)
 static func patch(sh: Shader) -> String:
 	var code := sh.code
-	if code.contains("wind225"): return ""
+	if code.contains("wind225"):
+		# spike504: patched before a Continue. This list is emptied by the reload, the shader is not: put it back
+		# (windsnd365 found no cloth or flag to make a sound after a Continue)
+		if sh.has_meta("w225_fam") and preload("res://scripts/level/spike504/spike504.gd").ON: patched[sh] = sh.get_meta("w225_fam")
+		return ""
 	for fam in FAMILIES:
 		if _skip().has(fam): continue
 		var sig: Array = FAMILIES[fam][0]
@@ -189,7 +203,7 @@ static func patch(sh: Shader) -> String:
 		if out == "": failed[fam] = int(failed.get(fam, 0)) + 1; return ""
 		out = load("res://scripts/level/react495/react495.gd").extend(out, fam)   # react495: Vesk's body, landings and shots push it too
 		sh.code = out
-		patched[sh] = fam
+		patched[sh] = fam; sh.set_meta("w225_fam", fam)
 		return fam
 	return ""
 

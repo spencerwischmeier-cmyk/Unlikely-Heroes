@@ -14,6 +14,7 @@ extends Node
 ##    only when the piece has no collider below/around it and nothing visible touches it (same test as the probe), small ones only.
 ## `--no-float177` leaves all of it out; `--float177-log` prints what was removed; `--float177-probe=<file>` writes the census.
 const B299 := preload("res://scripts/level/boot299/boot299.gd")   # boot299: the first pass's mesh boxes are listed once (--no-boot299)
+const S504 := preload("res://scripts/level/spike504/spike504.gd")   # spike504: the first look's box list is made over a few frames (--no-spike504)
 const KEEP_LABEL := "DUCK BEHIND"
 const DECALS := ["pier_text", "yard_text", "mast_text", "bay_text", "arrow"]
 var L: Node3D
@@ -30,7 +31,7 @@ func _pass() -> void:
 	_wayfind()
 	_labels()
 	_decals()
-	if _passes == 1: _batches()   # only the first look: later floating pieces are things that move
+	if _passes == 1: await _batches()   # only the first look: later floating pieces are things that move
 	if log_on: print("[float177] pass %d removed %s" % [_passes, str(stat)])
 
 # ------------------------------------------------------------------ wayfinding chevrons and bunting
@@ -213,12 +214,25 @@ func _batches() -> void:
 	_boxes = []
 	if B299.ON:   # boot299: every candidate searched all ~8k meshes in the level (~450 ms in one frame): list their boxes once.
 		# Same result: candidates are all StaticBatches children (skipped by the parent test), so hiding one changes no other's answer.
-		for n in L.find_children("*", "MeshInstance3D", true, false):
+		var all: Array
+		if S504.ON:
+			var got = await S504.search(self, L, ["MeshInstance3D"], true)
+			if got == null: return
+			all = got[0]
+		else: all = L.find_children("*", "MeshInstance3D", true, false)
+		var t0 := Time.get_ticks_usec()
+		for n in all:
+			if S504.ON:
+				if S504.due(t0):
+					if not await S504.F.frame(self, true): return
+					t0 = Time.get_ticks_usec()
+				if not is_instance_valid(n) or not n.is_inside_tree(): continue
 			var o := n as MeshInstance3D
 			if o.mesh == null or not o.visible or o.get_parent() == sb: continue
 			var ob: AABB = o.global_transform * o.mesh.get_aabb()
 			if ob.size.length() > 30.0: continue
 			_boxes.append(ob)
+		if not is_instance_valid(sb): return
 	for n in sb.get_children():
 		var m := n as MeshInstance3D
 		if m == null or m.mesh == null or not m.visible: continue

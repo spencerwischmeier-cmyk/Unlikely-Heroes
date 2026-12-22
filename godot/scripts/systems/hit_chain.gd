@@ -54,14 +54,14 @@ func _break() -> void:
 
 func _process(dt: float) -> void:
 	if get_tree().paused or Game.get("input_locked"):
-		chip.queue_redraw(); return
+		preload("res://scripts/level/hudrest510/hudrest510.gd").tick(chip, false); return
 	if chain > 0:
 		left -= dt
 		if left <= 0.0: _break()
 	pop = maxf(0.0, pop - dt * 5.0)
 	fade = maxf(0.0, fade - dt)
 	bonus_t = maxf(0.0, bonus_t - dt)
-	chip.queue_redraw()
+	preload("res://scripts/level/hudrest510/hudrest510.gd").tick(chip, chain >= MIN_SHOW or fade > 0.0)
 
 func _draw_chip() -> void:
 	if get_tree().paused or Game.get("input_locked"): return

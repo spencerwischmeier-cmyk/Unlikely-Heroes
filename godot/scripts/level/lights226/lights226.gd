@@ -22,6 +22,7 @@ extends Node
 const P289 := preload("res://scripts/level/perf289/perf289.gd")
 const P495 := preload("res://scripts/level/perf495/perf495.gd")
 const B299 := preload("res://scripts/level/boot299/boot299.gd")   # boot299: the scan runs in slices of a few ms (it was one ~270 ms frame at 24 s), the same picks in the same order
+const S504 := preload("res://scripts/level/spike504/spike504.gd")   # spike504: its three searches are one, spread over frames (--no-spike504)
 const START := 24.0
 const NEAR := 70.0
 const SKIP := ["Player", "Dodger", "Body", "Enemy", "Bot", "Crane", "Pickup", "Crate", "crate", "wpn_", "grin", "eyes",
@@ -92,7 +93,12 @@ func _scan_sliced() -> bool:
 	var P = load("res://scripts/level/lights226/lights226_probe.gd")
 	_slice_us = Time.get_ticks_usec()
 	var users := {}
-	var geo := L.find_children("*", "GeometryInstance3D", true, false)
+	var got = null
+	if S504.ON:
+		got = await S504.search(self, L, ["GeometryInstance3D", "Light3D", "Label3D"])
+		if got == null: return false
+		_slice_us = Time.get_ticks_usec()
+	var geo: Array = got[0] if S504.ON else L.find_children("*", "GeometryInstance3D", true, false)
 	if not await _yield(): return false
 	for g in geo:
 		if not await _yield(): return false
@@ -105,13 +111,13 @@ func _scan_sliced() -> bool:
 			users[sm].append(g)
 	_skip_memo.clear()
 	if not await _yield(): return false      # load498: each search in a frame of its own
-	var lights := L.find_children("*", "Light3D", true, false)
+	var lights: Array = got[1] if S504.ON else L.find_children("*", "Light3D", true, false)
 	if not await _yield(): return false
-	var labels := L.find_children("*", "Label3D", true, false)
+	var labels: Array = got[2] if S504.ON else L.find_children("*", "Label3D", true, false)
 	if not await _yield(): return false
 	for m in users: users[m] = users[m].filter(func(g): return is_instance_valid(g))
 	for m in users.keys(): if (users[m] as Array).is_empty(): users.erase(m)
-	_scan(users, lights.filter(func(l): return is_instance_valid(l)), labels.filter(func(l): return is_instance_valid(l)))
+	_scan(users, lights.filter(func(l): return is_instance_valid(l) and l.is_inside_tree()), labels.filter(func(l): return is_instance_valid(l) and l.is_inside_tree()))
 	_skip_memo.clear()
 	return true
 
@@ -170,6 +176,8 @@ func _scan(pre_users = null, pre_lights = null, pre_labels = null) -> void:
 var _busy: Array = []       # perf495
 var _busy_on := false
 func _process(dt: float) -> void:
+	dt = preload("res://scripts/level/beat505/beat505.gd").step(2, dt)     # beat505: every other frame above ~100 fps
+	if dt < 0.0: return
 	if not on: return
 	t += dt
 	var calm: bool = Game.calm()

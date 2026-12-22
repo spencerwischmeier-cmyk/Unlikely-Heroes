@@ -13,6 +13,7 @@ extends Node3D
 
 const Device := preload("res://scripts/device.gd")
 const Life77 := preload("res://scripts/level/life77/life77.gd")
+const CL496 := preload("res://scripts/level/citlook496/citlook496.gd")   # citlook496: how they walk
 
 static func a(f: String) -> bool: return OS.get_cmdline_user_args().has(f)
 static func on() -> bool: return not a("--no-crowd145")
@@ -164,7 +165,7 @@ func _feet(dt: float) -> void:
 				ap.play("sneak", 0.3); ap.seek(r.ph * ap.current_animation_length, false)
 				cn = "sneak"
 			if REFS.has(cn):
-				var ref: float = REFS[cn] * sc
+				var ref: float = CL496.ref(n, cn, REFS[cn]) * sc
 				ap.speed_scale = clampf(r.v / ref, 0.2, 2.0)
 				stats.matched += 1
 		elif r.forced and r.v < 0.04:
