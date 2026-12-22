@@ -19,6 +19,7 @@ extends Node
 ##              toast names the place.
 ## Hooks: side_jobs.gd (static calls below), story.gd (hold()).
 const HD := preload("res://scripts/ui/hud_draw.gd")
+const T496 := preload("res://scripts/level/text496/text496.gd")   # text496: wording (`--no-text496`)
 const BEAT := 3.6         # as long as the result card is up
 const HOLD_CAP := 20.0
 const PASS_T := 1.5
@@ -89,6 +90,13 @@ static func par_for(run: Dictionary, par: float) -> float:
 ## side_jobs.gd _finish_time, before the save: a new best keeps its splits
 static func keep(id: String, rec: Dictionary, run: Dictionary, better: bool) -> void:
 	if inst != null and better and run.has("splits") and id in ["sprint", "stamps"]: rec.splits = run.splits
+
+## the last camera's own card: the place in its second line (text496; false = cam_toast's one line)
+static func cam_card(hit: Array, total: int, col: Color) -> bool:
+	if inst == null or not T496.on or hit.size() != total - 1: return false
+	for i in mini(total, T496.CAMS.size()):
+		if not i in hit: Game.hud.toast("SNOOP CAM  %d/%d" % [hit.size(), total], "Last one: %s." % T496.CAMS[i], col, 3.0); return true
+	return false
 
 static func timer_col(run: Dictionary) -> Color:
 	if inst == null or run.get("phase", "") != "go": return Color.WHITE
@@ -227,12 +235,12 @@ func _card() -> void:
 	if last.get("express", false):
 		if title.ends_with(": TOO SLOW") or String(res.sub).begins_with("THE COURIER WON"):
 			res.title = "THE COURIER WON"
-			res.sub = "IT FLIES AT GOLD PACE  -  BACK ON THE PAD"
+			res.sub = T496.v("It flies at gold pace. Hop back on the pad!", "IT FLIES AT GOLD PACE  -  BACK ON THE PAD")
 		return
 	if not title.ends_with(": DONE!") or not id in ["sprint", "courier", "stamps"] or J.record(id).get("gold", false): return
 	var off := snappedf(float(last.t) - _gold(id), 0.1)
 	var more := "%.1f S OFF GOLD" % maxf(off, 0.1)
-	for s in ["%s  -  %s AND ITS WASHER" % [res.sub, more], "%s  -  %s" % [res.sub, more]]:
+	for s in T496.off_gold(res.sub, maxf(off, 0.1)) if T496.on else ["%s  -  %s AND ITS WASHER" % [res.sub, more], "%s  -  %s" % [res.sub, more]]:
 		if (J.body as Font).get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x <= SUB_W: res.sub = s; break
 
 # ---------------------------------------------------------------- the chevron

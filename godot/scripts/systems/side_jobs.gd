@@ -362,7 +362,7 @@ func _cam_smashed(cam: SpyCam) -> void:
 		_result("SNOOP CAMS: DONE!", "All six cameras smashed", GREEN)
 		_npc_play("hop")
 	else:
-		if Game.hud and Game.hud.has_method("toast_small"): Game.hud.toast_small(J495.cam_toast("SNOOP CAM  %d/%d" % [hit.size(), total], hit, total), GOLD)
+		if Game.hud and Game.hud.has_method("toast_small") and not J495.cam_card(hit, total, GOLD): Game.hud.toast_small(J495.cam_toast("SNOOP CAM  %d/%d" % [hit.size(), total], hit, total), GOLD)
 		Snd.play("combo_up", -6, 0.0, 0.0)
 		# Mabbet cheers from her stall when she can see it (Vesk not too far from her)
 		if npc and not quiet and Game.player and Game.player.global_position.distance_to(npc.global_position) < 40.0:
