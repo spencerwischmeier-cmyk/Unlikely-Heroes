@@ -19,7 +19,7 @@ static func floor_y(rig: Node3D, base_y: float, pitch_x: float, boom: float, ex:
 	var y := rig.global_position.y
 	if not ON or not C220.ON: return y
 	var s := sin(maxf(pitch_x, 0.0))
-	if s < 0.2: return y
+	if s < preload("res://scripts/level/cam495/cam495.gd").floor_from(rig): return y   # cam495
 	var need := base_y + preload("res://scripts/level/cam444/cam444.gd").lens_min(C220.LENS_MIN) + s * boom   # cam444
 	if y >= need: return y
 	_s.radius = 0.25

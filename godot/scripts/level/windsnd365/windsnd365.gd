@@ -102,12 +102,16 @@ func _scan() -> void:
 	while Engine.get_physics_frames() < 12 * Engine.physics_ticks_per_second:
 		if not await FL.frame(self, true): return
 	if L == null or not is_instance_valid(L): return
-	for a in L.find_children("*", "AudioStreamPlayer3D", true, false): _fixed_check(a)
+	var au: Variant = await preload("res://scripts/level/load501/load501.gd").all(L, "AudioStreamPlayer3D", self)
+	if au == null: return
+	for a in au: if is_instance_valid(a): _fixed_check(a)
 	if preload("res://scripts/level/load498/load498.gd").ON and not await FL.frame(self): return
 	var cells := {}
 	var n := 0
+	var gis: Variant = await preload("res://scripts/level/load501/load501.gd").all(L, "GeometryInstance3D", self)
+	if gis == null: return
 	var ts := Time.get_ticks_usec()
-	for gi in L.find_children("*", "GeometryInstance3D", true, false):
+	for gi in gis:
 		n += 1
 		if preload("res://scripts/level/load498/load498.gd").due(ts, n % 400 == 0):
 			if not await FL.frame(self): return

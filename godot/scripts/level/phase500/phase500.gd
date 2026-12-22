@@ -89,9 +89,9 @@ static func check_units(c: Node, got: Units) -> void:
 	var l := Units.new()
 	while not l.step(c): pass
 	var a := got.out; var b := l.out
-	# cam220 and cam325 list what is near Vesk: that part is only the same if he stood still (it is at most as old as it used to get)
+	# cam220, cam325 and cam495 list what is near Vesk: that part is only the same if he stood still (it is at most as old as it used to get)
 	if got.from.distance_to(l.from) > 0.01:
-		var near := func(u): return not (String(u.name).begins_with("c220") or String(u.name).begins_with("back325"))
+		var near := func(u): return not (String(u.name).begins_with("c220") or String(u.name).begins_with("back325") or u.has("c495"))
 		a = a.filter(near); b = b.filter(near)
 	_compare(a.map(_id), b.map(_id), "cam187")
 

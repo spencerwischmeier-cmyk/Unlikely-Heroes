@@ -169,7 +169,8 @@ func _record(a: String) -> void:
 				left += 1; near = minf(near, (nd as Node3D).global_position.distance_to(pp))
 	if ping and ping.has_method("try_ping"):
 		dots = (ping.get("trail") as Array).filter(func(m): return is_instance_valid(m) and m.visible).size()
-	if left > 0 and near > 30.0 and dots <= 0: issues.append("ping: nothing pinned, no trail (nearest find %.0f m)" % near)
+	var pinned: int = (ping.get("reveals") as Array).filter(func(r): return r.icon != "sprocket").size() if ping else 0     # roam495: finds and job pads are pinned too
+	if left > 0 and near > 30.0 and dots <= 0 and pinned == 0: issues.append("ping: nothing pinned, no trail (nearest find %.0f m)" % near)
 	# lines heard
 	var stale: Array = _lines.filter(func(x): return String(x).begins_with("panic_") or String(x).begins_with("yard_pa") or String(x).contains("arrive"))
 	if stale.size() > 0: issues.append("lines " + ", ".join(stale))
