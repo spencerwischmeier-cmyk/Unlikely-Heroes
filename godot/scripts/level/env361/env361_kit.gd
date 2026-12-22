@@ -7,6 +7,7 @@ extends RefCounted
 
 const K := preload("res://scripts/level/yard/look52_kit.gd")
 const Y := preload("res://scripts/level/yard/yard_kit.gd")
+const Img := preload("res://scripts/level/img495/img495.gd")   # img495: shadows for the bigger pieces, finer code-made textures (PC)
 
 ## Colour-sharing batch: plain painted pieces (a flat colour, no texture, no emission) of one mesh and one rough/metal pair share
 ## ONE MultiMesh and ONE white vertex-colour material, each instance carrying its own colour. Textured, glowing or two-sided
@@ -38,6 +39,7 @@ class CBatch extends K.Batch:
 		super.add(key, mesh, mat, xf)
 	func flush(host: Node3D, shadows := false, vis_end := 120.0) -> int:
 		var n := 0
+		if not shadows: Img.cast(host, self, vis_end)
 		for k in xfs:
 			var a: Array = xfs[k]
 			var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -121,10 +123,11 @@ static func cloth(key: String, col: Color) -> StandardMaterial3D:
 static func stripe_mat(col: Color, cream := Color(0.95, 0.9, 0.78)) -> StandardMaterial3D:
 	var k := "e361s_%s" % col.to_html(false)
 	if _cache.has(k): return _cache[k]
-	var img := Image.create(64, 8, false, Image.FORMAT_RGB8)
-	for x in 64:
-		var c := col if (x / 8) % 2 == 0 else cream
-		var edge := 0.88 if x % 8 == 0 else 1.0
+	var q := Img.tex_k()
+	var img := Image.create(64 * q, 8, false, Image.FORMAT_RGB8)
+	for x in 64 * q:
+		var c := col if (x / (8 * q)) % 2 == 0 else cream
+		var edge := 0.88 if x % (8 * q) < q else 1.0
 		for y in 8: img.set_pixel(x, y, Color(c.r * edge, c.g * edge, c.b * edge))
 	img.generate_mipmaps()
 	var m := StandardMaterial3D.new()
@@ -138,21 +141,24 @@ static func window_mat(lit: bool, tint := Color(0.2, 0.4, 0.5)) -> StandardMater
 	var k := "e361w_%s_%s" % [lit, tint.to_html(false)]
 	if _cache.has(k): return _cache[k]
 	var W := 48; var H := 72
-	var img := Image.create(W, H, false, Image.FORMAT_RGB8)
-	for y in H:
-		for x in W:
-			var fx := minf(x, W - 1 - x); var fy := minf(y, H - 1 - y)
+	var q := Img.tex_k()
+	var img := Image.create(W * q, H * q, false, Image.FORMAT_RGB8)
+	for py in H * q:
+		var y: float = float(py) / q
+		for px in W * q:
+			var x: float = float(px) / q
+			var fx := minf(x, W - 1.0 / q - x); var fy := minf(y, H - 1.0 / q - y)
 			var c: Color
 			if fx < 3 or fy < 3: c = Color(0.93, 0.9, 0.82)                         # frame
-			elif absi(x - W / 2) < 2 or absi(y - int(H * 0.38)) < 2: c = Color(0.9, 0.87, 0.78)   # mullions
+			elif absf(x - W / 2) < (2 if q == 1 else 1.75) or absf(y - int(H * 0.38)) < (2 if q == 1 else 1.75): c = Color(0.9, 0.87, 0.78)   # mullions
 			else:
 				var t := float(y) / H
 				if lit: c = Color(0.92, 0.66, 0.36).lerp(Color(0.8, 0.42, 0.22), t)
-				else: c = tint.lerp(tint * 0.45, t) + Color(0.08, 0.1, 0.12) * (1.0 - t) * (1.0 if (x + y) % 17 < 6 else 0.4)
+				else: c = tint.lerp(tint * 0.45, t) + Color(0.08, 0.1, 0.12) * (1.0 - t) * (1.0 if fmod(x + y, 17.0) < 6 else 0.4)
 				if x < 14 and not lit and y < H * 0.4: c = c.lerp(Color(0.8, 0.9, 0.95), 0.25)   # a soft sky glint
 				if lit and (x < W * 0.28 or x > W * 0.72) and y < H * 0.8: c = c.lerp(Color(0.55, 0.28, 0.2), 0.55)  # curtains
 				if lit and y > H * 0.82: c = c.lerp(Color(0.35, 0.2, 0.15), 0.5)   # sill-side shade
-			img.set_pixel(x, y, c)
+			img.set_pixel(px, py, c)
 	img.generate_mipmaps()
 	var m := StandardMaterial3D.new()
 	m.albedo_texture = ImageTexture.create_from_image(img); m.roughness = 0.35 if not lit else 0.7
@@ -166,9 +172,10 @@ static func window_mat(lit: bool, tint := Color(0.2, 0.4, 0.5)) -> StandardMater
 static func tin_mat(col: Color) -> StandardMaterial3D:
 	var k := "e361t_%s" % col.to_html(false)
 	if _cache.has(k): return _cache[k]
-	var img := Image.create(32, 8, false, Image.FORMAT_RGB8)
-	for x in 32:
-		var s := 0.82 + 0.18 * (0.5 + 0.5 * sin(x / 32.0 * TAU * 4.0))
+	var q := Img.tex_k()
+	var img := Image.create(32 * q, 8, false, Image.FORMAT_RGB8)
+	for x in 32 * q:
+		var s := 0.82 + 0.18 * (0.5 + 0.5 * sin(x / (32.0 * q) * TAU * 4.0))
 		for y in 8: img.set_pixel(x, y, Color(col.r * s, col.g * s, col.b * s))
 	img.generate_mipmaps()
 	var m := StandardMaterial3D.new()

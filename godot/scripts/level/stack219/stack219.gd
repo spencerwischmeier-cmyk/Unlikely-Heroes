@@ -66,6 +66,7 @@ static func hold(z: Dictionary) -> bool:
 	var kind: String = z.get("kind", "")
 	if kind != "" and kind != "activate": return false   # (fights and crank / switch fights only: set pieces are rides)
 	if Game.input_locked: return false
+	if preload("res://scripts/level/open495/open495.gd").on_cue(z, _cur) and Snd.talking(): return false   # open495: the first roller lands on its cue line
 	var id := String(z.get("id", ""))
 	if _hold_z != id: _hold_z = id; _hold_t = now(); _hold_said = false
 	var waited := now() - _hold_t

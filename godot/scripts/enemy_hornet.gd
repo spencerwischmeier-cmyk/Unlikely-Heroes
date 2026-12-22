@@ -20,6 +20,7 @@ const MAX_ABOVE := 4.6    # Reach: highest point of its circle over Vesk's feet 
 static var no_reach: bool = OS.get_cmdline_user_args().has("--no-hornet-reach")
 
 const A108 := preload("res://scripts/player/anim108.gd")
+const F495 := preload("res://scripts/level/foes495/foes495.gd")
 const F228 := preload("res://scripts/level/foes228/foes228.gd")
 const X129 := preload("res://scripts/level/fix129/fix129.gd")
 var inner: Node3D
@@ -144,15 +145,16 @@ func _physics_process(dt: float) -> void:
 	var rk := minf(1.0, retreat_t / 0.6)    # eases back in over the last moment
 	if not no_tactics and spawn_t <= 0.0: _check_los(hero_c)
 	climb = lerpf(climb, 2.5 if blocked else 0.0, 1.0 - exp(-1.5 * dt))
-	orbit_a += dt * orbit_spd * orbit_dir * (1.0 + dart_t * 5.0 + rk * 1.6 + (2.2 if blocked else 0.0))
-	var rr := orbit_r + rk * 6.0
-	var up := height + climb + rk * 2.5
+	var fly := F495.hornet(self, dt)     # foes495: low and fast, high, wide
+	orbit_a += dt * orbit_spd * orbit_dir * (fly.x + dart_t * 5.0 + rk * 1.6 + (2.2 if blocked else 0.0))
+	var rr := orbit_r + rk * 6.0 + fly.z
+	var up := height + climb + rk * 2.5 + fly.y
 	if not no_reach:
 		# no clear line: it swings in closer round the cover (and only lifts a little) instead of climbing
 		# away over it; each hornet keeps its own height in the band, so the circle still wanders
 		var cl := climb / 2.5
 		rr = maxf(6.5, rr - cl * 3.5)
-		up = minf(height + cl * 0.6, MAX_ABOVE) + rk * 1.5
+		up = clampf(height + cl * 0.6 + fly.y, 1.7, MAX_ABOVE) + rk * 1.5
 	var want := Vector3(hp_.x + cos(orbit_a) * rr, hp_.y + up + sin(t * 1.3) * 0.5, hp_.z + sin(orbit_a) * rr)
 	want = preload("res://scripts/level/fly339/fly339.gd").spot(self, want, hp_, hero_c)     # fly339: a point of its circle that is open, with a clear line
 	var steer := (want - global_position) * (3.0 if spawn_t > 0.0 else 1.4) * F228.hk(self)
@@ -225,6 +227,7 @@ func _physics_process(dt: float) -> void:
 		combat.enemy_shot(from, aim_at)
 		FX.sparks(from, Color(1, 0.35, 0.2), 6, 3.0)
 		velocity -= (aim_at - global_position).normalized() * 2.0   # recoil
+		F495.hornet_next(self)
 		dart_t = 0.5; if randf() < 0.35: orbit_dir = -orbit_dir
 
 ## Arrival: it dives in tucked up in a spin, snaps its wings open, brakes and boots its eyes on.
@@ -285,7 +288,7 @@ func _fall(dt: float) -> void:
 		if fall_kind == "drop": model.rotation.x = lerpf(model.rotation.x, 1.2, 1.0 - exp(-preload("res://scripts/level/death407/death407.gd").drop_k() * dt)); model.rotation.z += dt * 1.2   # death407: noses over sooner
 		else: model.rotation.z += dt * 4.0
 	_flap(0.5)
-	for m in flash_mats: m.emission = Color(1, 0.4, 0.1); Game.glow(m, 0.8 + sin(t * 30.0) * 0.6)
+	for m in flash_mats: m.emission = Color(1, 0.4, 0.1); Game.glow(m, 0.8 + preload("res://scripts/level/a11y495/a11y495.gd").wave(t, 30.0) * 0.6)
 	if randf() < 0.7: FX.smoke_trail(global_position, 0.8)
 	var q := PhysicsRayQueryParameters3D.create(global_position, global_position + Vector3(0, -0.9, 0) + velocity * dt); q.collision_mask = 1
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)

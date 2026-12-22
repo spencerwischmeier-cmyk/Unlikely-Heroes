@@ -26,7 +26,7 @@ static func toast_fs(f: Font, title: String, avail: float) -> int:
 static func toast_parts(f: Font, title: String, sub: String, avail: float) -> Array:
 	if off or f == null or f.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, TOAST_MIN_FS).x <= avail: return [title, sub]
 	var i := title.find(" - ")
-	if i < 0: return [title, sub]
+	if i < 0: return preload("res://scripts/level/a11y496/a11y496.gd").split(title, sub)   # a11y496
 	var rest := title.substr(i + 3).strip_edges().to_lower()
 	rest = rest.left(1).to_upper() + rest.substr(1)
 	return [title.left(i).strip_edges(), rest + ("" if sub == "" else ". " + sub)]
