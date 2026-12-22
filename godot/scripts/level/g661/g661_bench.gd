@@ -5,7 +5,7 @@ extends "res://scripts/level/g630/g630_bench.gd"
 ##     -s res://scripts/level/g661/g661_bench.gd -- --sky --quality=pc --out=<dir> [--only=birds,drone] [--aa=none] [--freeze] [--frames=16]
 ## --aa=none: 2x MSAA only, the floor any TAA fix can reach. --freeze: nothing moves, what TAA costs a still thing.
 ## --empty: only the wall, which the score needs to know where the thing is.
-## --fix[=drone,birds]: with g661's shader. --g706: with g706.gd's way (the bots: hover,dart,roll,launch,jib,drop).
+## --fix[=drone,birds]: treated as in the game (g661.gd, and for the bots, hover,dart,roll,launch,jib,drop, g706.gd).
 ## g661_score.py reads the frames.
 var clock := 0.0
 var movers := {}      # name -> func(clock)
@@ -121,20 +121,15 @@ void fragment() { vec2 q = UV * 60.0; q.x += 0.5 * mod(floor(q.y), 2.0); vec2 f 
 			var g := MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2.ONE * d * 1.2; g.mesh = q; g.material_override = m; g.set_meta("at", d); root.add_child(g)
 			var n: Vector3 = (p[3] as Vector3).normalized(); g.look_at_from_position(p[2] - n * maxf(d * 0.35, 6.0), p[2] - n * d); g.visible = false; walls["%s %d" % [p[0], int(d)]] = g
 var walls := {}
-var G = null
 
-## --fix: the named things (all without a list) get g661's shader
+## --fix: the named things (all without a list) are treated as g661.gd and g706.gd treat them in the level
 func _fix() -> void:
-	G = load("res://scripts/level/g661/g661.gd").new(); G.ready_param(); var names := _a("--fix").split(",")
+	var G = load("res://scripts/level/g661/g661.gd"); F = G.new(); keep.append(F); var names := _a("--fix").split(","); var o := []
 	for p in props:
-		if _a("--fix") == "1" or names.has(p[0]): for g in G._pieces(p[1]): G._dress(g, p[0])
-	print("[g661] ", G.stats, " left alone ", G.left)
-
-## --g706: the props are treated as g706.gd treats the bots, nothing else
-func _foes_fix() -> void:
-	F = load("res://scripts/level/g706/g706.gd").new(); var o := []; for p in props: o += F._pieces(p[1], [])
-	F._bots[0] = [0, o]; keep.append(F)
-	RenderingServer.frame_post_draw.connect(func() -> void: F._n += 1; F.refresh(F.pick(cams[0].global_position, 1.0 / 60.0), root.world_3d.scenario))
+		if _a("--fix") != "1" and not names.has(p[0]): continue
+		for x in F.pieces(p[1], p[0]): x.fast = G.SLOW.get(p[0], x.fast); o.append(x)
+	RenderingServer.frame_post_draw.connect(func() -> void: F._n += 1; F.refresh(F.pick(o, cams[0].global_position, 1.0 / 60.0), root.world_3d.scenario))
+	print("[fix] ", o.size(), " pieces")
 var F = null
 
 func _process(dt: float) -> bool:
@@ -142,7 +137,6 @@ func _process(dt: float) -> bool:
 		if walls.is_empty():
 			_wall(); views[0].size = Vector2i(1920, 1080); cams[0].fov = 70.0
 			if _a("--fix") != "": _fix()
-			if _a("--g706") != "": _foes_fix()
 		if t == 0: for k in walls: walls[k].visible = k == "%s %d" % [steps[i][0][0], int(steps[i][1])]
 		if _a("--empty") != "": steps[i][0][1].position.y = -500.0
 		if t == 0: clock = 0.0
@@ -151,5 +145,4 @@ func _process(dt: float) -> bool:
 		elif t == 0: clock = 0.45
 	var end := super(dt)
 	for c in cams: c.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	if G: G.beat(cams[0], true)
 	return end
