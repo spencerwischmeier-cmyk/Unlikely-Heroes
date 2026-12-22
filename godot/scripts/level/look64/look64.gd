@@ -23,6 +23,7 @@ const Vault574 := preload("res://scripts/level/trim530/vault574.gd")
 const TK := preload("res://scripts/level/terrace/tkit.gd")
 const Trim := preload("res://scripts/level/look_trim.gd")
 const Device := preload("res://scripts/device.gd")
+const G657 := preload("res://scripts/level/g657/g657.gd")   # g657: soft contact shade on the wall behind flat pieces (PC)
 const React := preload("res://scripts/level/areas/x_react44.gd")
 const LifeData := preload("res://scripts/level/life/life_data.gd")
 const L272 := preload("res://scripts/level/look272/look272.gd")
@@ -530,6 +531,7 @@ static func _dress(sc: Dictionary) -> void:
 static func _pipe(T: Transform3D, hp: float) -> void:
 	var m := TK.mat("iron")
 	_add(TK.cyl_mesh(8), m, T * _tf(Vector3(0, hp / 2, 0.14), Vector3(0.13, hp, 0.13)))
+	if G657.on() and G657.wall_behind(_ray, T, Vector3(0, hp / 2, 0), 0.13, hp): _add(G657.quad(), G657.mat("panel"), G657.behind(T, Vector3(0, hp / 2, 0), 0.13, hp))
 	var y := 0.4
 	while y < hp:
 		_add(TK.box_mesh(), m, T * _tf(Vector3(0, y, 0.07), Vector3(0.07, 0.07, 0.14)))
