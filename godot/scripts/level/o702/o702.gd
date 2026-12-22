@@ -4,7 +4,8 @@ extends RefCounted
 ## arena (table: /mnt/project-files/manager/o702/report.md). What they do is unchanged:
 ##   cam269       hides a Crane Bot part, arena drop or yard crate that fills the picture. It merged the boxes of all ~290
 ##                pieces every frame. Now the pieces that can come within its reach of the lens are listed every 0.1 s (0.5 s
-##                for things far away) and only those are looked at. When they fill the picture the old sums run as before.
+##                for things far away; sooner when the lens moves fast; the boss's cable pieces always: o717) and only
+##                those are looked at. When they fill the picture the old sums run as before.
 ##   sky cars     craft452's rule that a car keeps its distance from the car ahead ran for all ~100 cars every frame; now
 ##                every EVERY seconds with the time saved up (a car's speed eases at most 7 m/s a second).
 ##   docks/anim   loose sprockets off screen and lamps between two flips are passed over in tight loops; the far airships
@@ -20,21 +21,27 @@ const LATE := 0.5          # s: one far away
 const SPEED := 40.0        # m/s a piece and the lens may close on each other in between
 
 ## cam269's unit `u` with only the pieces that can be within `reach` of the lens before they are next listed; null when it
-## has none
+## has none. `left`: how long the list still holds
 static func near(u: Dictionary, lens: Vector3, reach: float, dt: float) -> Variant:
 	var left: float = u.get("o702_t", 0.0) - dt
-	if left <= 0.0:
+	# o717: the lens's own way since the list was made comes off the time too (it whips round at 40 m/s and more by itself)
+	if left <= 0.0 or lens.distance_to(u.o702_at) > left * SPEED + u.o702_spare:
 		var ms: Array = []
 		var gap := 1e6
+		var out := 1e6          # the nearest piece left off the list
 		for m in u.ms:
 			if not is_instance_valid(m): continue
 			var bx: AABB = (m as MeshInstance3D).global_transform * (m as MeshInstance3D).get_aabb()
 			var off := (lens - lens.clamp(bx.position, bx.end)).abs()
 			var g := maxf(off.x, maxf(off.y, off.z)) - reach - 0.1
+			if (m as Node3D).top_level: ms.append(m); continue      # o717: the boss's cable pieces, stretched anew each time: 5-23 m in a frame
 			gap = minf(gap, g)
 			if g < SOON * SPEED: ms.append(m)
+			else: out = minf(out, g)
 		u.o702 = { ms = ms, hid = false } if not ms.is_empty() else null
 		left = clampf(gap / SPEED, SOON, LATE)
+		u.o702_at = lens
+		u.o702_spare = out - left * SPEED
 	u.o702_t = left
 	if CHECK: _check(u, lens, reach)
 	return u.o702
