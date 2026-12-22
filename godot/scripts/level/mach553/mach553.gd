@@ -32,7 +32,7 @@ static func _vent(b: T.Build) -> void:
 	var dark := 0; var drum := 1; var brass := 2
 	b.keep(dark, func(p: Vector3) -> bool: return p.y < 1.0)       # the lid goes, the foot stays
 	b.lathe(dark, [Vector2(0.41, 2.62), Vector2(0.5, 2.68), Vector2(0.52, 2.72), Vector2(0.52, 3.0), Vector2(0.5, 3.03),
-		Vector2(0.46, 3.03), Vector2(0.45, 3.0), Vector2(0.45, 2.7), Vector2(0.0, 2.7)], 40)
+		Vector2(0.46, 3.03), Vector2(0.45, 3.0), Vector2(0.45, 2.715), Vector2(0.0, 2.715)], 40)
 	# the wire guard over the fan
 	for r: float in [0.15, 0.3]: b.hoop(dark, Vector3(0, 3.06, 0), r, 0.009, 28)
 	for k in 4: b.box(dark, Vector3(0, 3.045, 0), Vector3(0.95, 0.016, 0.016), Basis(Vector3.UP, k * PI / 4.0))
