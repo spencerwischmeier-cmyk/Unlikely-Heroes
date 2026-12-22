@@ -65,7 +65,7 @@ func _cones() -> void:
 	# below84's rim spikes (one multimesh of 5-sided cones, tinted purple by the under-island ambient): same rock, softer mesh
 	for n in L.find_children("UnderSpikes", "MultiMeshInstance3D", true, false):
 		var mmi := n as MultiMeshInstance3D
-		mmi.multimesh.mesh = _rock_mesh(0.5, 0.03, 1.0, 5)
+		mmi.multimesh.mesh = preload("res://scripts/level/dangle687/dangle687.gd").spike(_rock_mesh(0.5, 0.03, 1.0, 5))   # dangle687: chipped, layered (PC)
 		mmi.material_override = _mat
 		stats.cones += 1
 

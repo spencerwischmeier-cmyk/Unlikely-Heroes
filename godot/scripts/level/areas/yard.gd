@@ -10,6 +10,7 @@ extends RefCounted
 ## Geometry lives in _build_crane_yard() in level_skyharbor.gd; this file dresses it and adds the life.
 
 const K := preload("res://scripts/level/yard/yard_kit.gd")
+const G609 := preload("res://scripts/level/guard609/guard609.gd")     # guard609: the guard booth up close (PC)
 const P551 := preload("res://scripts/level/pen551/pen551.gd")
 const Life := preload("res://scripts/level/yard/yard_life.gd")
 const POSTER := "res://textures/yard/poster_grudd.png"
@@ -112,10 +113,9 @@ static func _gate_island(L, life) -> void:
 	life.add_speaker(K.loudspeaker(L, Vector3(16.4, 0, -58.6), -PI * 0.25))
 	# guard booth by the east exit, with a raised boom barrier
 	var booth := K.node(L, Vector3(15.6, 0, -69.0))
-	K.bx(booth, Vector3(0, 1.3, 0), Vector3(2.4, 2.6, 2.2), "cream", true)
-	K.bx(booth, Vector3(0, 2.75, 0), Vector3(2.8, 0.3, 2.6), "red")
-	K.bx(booth, Vector3(-1.22, 1.6, 0), Vector3(0.05, 0.9, 1.6), "glass")
-	K.bx(booth, Vector3(0, 1.6, -1.12), Vector3(1.8, 0.9, 0.05), "glass")
+	var gb := K.bx(booth, Vector3(0, 1.3, 0), Vector3(2.4, 2.6, 2.2), "cream", true)
+	var gr := K.bx(booth, Vector3(0, 2.75, 0), Vector3(2.8, 0.3, 2.6), "red")
+	G609.dress(gb, gr, [K.bx(booth, Vector3(-1.22, 1.6, 0), Vector3(0.05, 0.9, 1.6), "glass"), K.bx(booth, Vector3(0, 1.6, -1.12), Vector3(1.8, 0.9, 0.05), "glass")], Vector3.RIGHT, true)
 	K.omni(booth, Vector3(0, 2.0, 0), Color(1, 0.8, 0.5), 1.2, 5.0)
 	var boom := K.node(L, Vector3(16.6, 1.0, -63.2))
 	K.bx(boom, Vector3(0, -0.5, 0), Vector3(0.5, 1.0, 0.5), "yellow")

@@ -11,6 +11,7 @@ extends RefCounted
 ##    turns off just this part.
 ##  - Reactive grass tufts: five flat-lime cones up to 1.6 m. Now 16 thin curved blades, lower, darker at the root.
 const Device := preload("res://scripts/device.gd")
+const L603 := preload("res://scripts/level/leaf603/leaf603.gd")
 
 static var ON := not OS.get_cmdline_user_args().has("--no-mat500")
 static var LOG := OS.get_cmdline_user_args().has("--mat500-log")     # prints each leaf ball as it is swapped in
@@ -164,6 +165,7 @@ const PUFF_MATS := ["leaf", "leaf_dark", "blossom", "moss"]
 static func puff(big: bool) -> Mesh:
 	var key := "puff%d" % int(big)
 	if _made.has(key): return _made[key]
+	if L603.ON: _made[key] = L603.puff(big); return _made[key]      # leaf603: leaves shaped like leaves, closer together
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var n := 210 if big else 70
 	var ln := 0.155 if big else 0.24
@@ -220,10 +222,17 @@ static func ball(mesh: Mesh, sphere: Mesh, m: Material, mats: Dictionary, size: 
 static func shrub(v: int, main: Material, side: Material, xf: Array) -> ArrayMesh:
 	var key := "shrub%d" % (v % 3)
 	if _made.has(key): return _made[key]
+	if L603.ON and L603.L611.ON:      # leaf611: with the balls' far versions
+		var j := ArrayMesh.new(); var parts := []
+		for i in xf.size(): parts.append([puff(i == 0), xf[i]])
+		L603.L611.join(j, parts.slice(0, 2), leafy(main, "shrub_%d" % main.get_instance_id()))
+		if parts.size() > 2: L603.L611.join(j, parts.slice(2), leafy(side, "shrub_%d" % side.get_instance_id()))
+		_made[key] = j; return j
 	var a := SurfaceTool.new(); var b := SurfaceTool.new()
 	for i in xf.size(): (a if i < 2 else b).append_from(puff(i == 0), 0, xf[i])
 	a.set_material(leafy(main, "shrub_%d" % main.get_instance_id()))
 	b.set_material(leafy(side, "shrub_%d" % side.get_instance_id()))
 	var m := a.commit(); b.commit(m)
+	if L603.ON: m = L603.shrub_far(m, [[true, false], [false]])      # o612: from where a leaf is a few pixels
 	_made[key] = m
 	return m

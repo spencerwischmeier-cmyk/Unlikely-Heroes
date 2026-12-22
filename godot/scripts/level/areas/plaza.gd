@@ -234,6 +234,7 @@ static func model(path: String, pos: Vector3, yaw := 0.0, height := 1.0, width :
 	holder.add_child(n)
 	n.scale = Vector3.ONE * s
 	n.position = -Vector3(ab.get_center().x, ab.position.y, ab.get_center().z) * s
+	preload("res://scripts/level/spool610/spool610.gd").dress(n, path.get_file().get_basename())      # round spools (PC)
 	if collide:
 		var sb := StaticBody3D.new(); var cs := CollisionShape3D.new(); var sh := BoxShape3D.new()
 		sh.size = Vector3(ab.size.x * s * shrink, ab.size.y * s, ab.size.z * s * shrink)

@@ -27,6 +27,7 @@ const React := preload("res://scripts/level/areas/x_react44.gd")
 const LifeData := preload("res://scripts/level/life/life_data.gd")
 const L272 := preload("res://scripts/level/look272/look272.gd")
 const Trim530 := preload("res://scripts/level/trim530/trim530.gd")
+const Wire606 := preload("res://scripts/level/wire606/wire606.gd")
 
 const PLAZA := Rect2(-22, 14, 44, 32)
 const DOCK_ISLANDS := ["pier_a", "pier_b", "pier_c", "pier_d", "depot", "berth"]
@@ -167,7 +168,7 @@ static func _add(mesh: Mesh, mat: Material, xf: Transform3D, col := Color.WHITE,
 	if Vault574.shut(xf.origin): return
 	var ball := Trim530.ball(mesh, mat, xf, _tint())
 	if ball: mesh = ball[0]; mat = ball[1]; xf = ball[2]
-	var key := "%d_%d" % [mesh.get_instance_id(), mat.get_instance_id()]
+	var key := "%d_%d" % [mesh.get_instance_id(), mat.get_instance_id()] + preload("res://scripts/level/leaf611/leaf611.gd").square(mesh, xf.origin)
 	if not _b.has(key): _b[key] = { mesh = mesh, mat = mat, xf = [], col = [], shadow = shadow }
 	var d: Dictionary = _b[key]
 	d.xf.append(xf); d.col.append(col)
@@ -529,13 +530,14 @@ static func _dress(sc: Dictionary) -> void:
 # ---- wall pieces (T: origin on the wall at floor level, +z out of the wall, +y up)
 static func _pipe(T: Transform3D, hp: float) -> void:
 	var m := TK.mat("iron")
-	_add(TK.cyl_mesh(8), m, T * _tf(Vector3(0, hp / 2, 0.14), Vector3(0.13, hp, 0.13)))
+	if Wire606.on(): Wire606.drain(_k(), T, hp)
+	else: _add(TK.cyl_mesh(8), m, T * _tf(Vector3(0, hp / 2, 0.14), Vector3(0.13, hp, 0.13)))
 	var y := 0.4
-	while y < hp:
+	while y < hp and not Wire606.on():
 		_add(TK.box_mesh(), m, T * _tf(Vector3(0, y, 0.07), Vector3(0.07, 0.07, 0.14)))
 		_add(TK.cyl_mesh(8), m, T * _tf(Vector3(0, y, 0.14), Vector3(0.17, 0.05, 0.17)))
 		y += 1.3
-	_add(TK.cyl_mesh(8), TK.mat("brass"), T * _tf(Vector3(0, 0.18, 0.3), Vector3(0.12, 0.34, 0.12), Vector3(PI / 2, 0, 0)))
+	if not Wire606.on(): _add(TK.cyl_mesh(8), TK.mat("brass"), T * _tf(Vector3(0, 0.18, 0.3), Vector3(0.12, 0.34, 0.12), Vector3(PI / 2, 0, 0)))
 	_add(_hang(), _decal("streak"), T * _tf(Vector3(0.0, hp * 0.8, 0.026), Vector3(0.5, hp * 0.8, 1)), Color(0.45, 0.22, 0.08, 0.5))
 	_add(_flat(), _decal("blot"), T * _tf(Vector3(0, 0.04, 0.5), Vector3(1.0, 1, 1.0)), Color(0.15, 0.12, 0.1, 0.4))
 
@@ -567,10 +569,12 @@ static func _shutters(T: Transform3D, h: float) -> void:
 
 static func _wall_lamp(T: Transform3D) -> void:
 	var y := 2.5
-	_add(TK.box_mesh(), TK.mat("iron"), T * _tf(Vector3(0, y + 0.1, 0.15), Vector3(0.06, 0.06, 0.3)))
-	_add(TK.cyl_mesh(5), TK.mat("rope"), T * _tf(Vector3(0, y, 0.3), Vector3(0.015, 0.2, 0.015)))
-	_add(TK.sphere_mesh(), TK.mat("lantern"), T * _tf(Vector3(0, y - 0.22, 0.3), Vector3(0.28, 0.36, 0.28)))
-	_add(TK.cyl_mesh(8), TK.mat("brass"), T * _tf(Vector3(0, y - 0.02, 0.3), Vector3(0.18, 0.05, 0.18)))
+	if Wire606.on(): Wire606.wall_lamp(_k(), T, y)
+	else:
+		_add(TK.box_mesh(), TK.mat("iron"), T * _tf(Vector3(0, y + 0.1, 0.15), Vector3(0.06, 0.06, 0.3)))
+		_add(TK.cyl_mesh(5), TK.mat("rope"), T * _tf(Vector3(0, y, 0.3), Vector3(0.015, 0.2, 0.015)))
+		_add(TK.sphere_mesh(), TK.mat("lantern"), T * _tf(Vector3(0, y - 0.22, 0.3), Vector3(0.28, 0.36, 0.28)))
+		_add(TK.cyl_mesh(8), TK.mat("brass"), T * _tf(Vector3(0, y - 0.02, 0.3), Vector3(0.18, 0.05, 0.18)))
 	_add(_flat(), _decal("blot"), T * _tf(Vector3(0, 0.03, 0.5), Vector3(2.2, 1, 2.2)), Color(1.0, 0.8, 0.45, 0.14))
 
 static func _vent(T: Transform3D) -> void:
@@ -587,6 +591,7 @@ static func _conduit(T: Transform3D, hp: float) -> void:
 	else:
 		_add(TK.box_mesh(), _tint(), T * _tf(Vector3(x, 1.1, 0.12), Vector3(0.45, 0.55, 0.2)), Color(0.34, 0.4, 0.42), true)
 	_add(TK.sphere_mesh(), _glow(Color(1.0, 0.7, 0.2), 2.0), T * _tf(Vector3(x + 0.12, 1.28, 0.23), Vector3.ONE * 0.06))
+	if Wire606.on(): Wire606.conduit(_k(), T, x, hp - 0.2); return
 	_add(TK.cyl_mesh(6), _tint(), T * _tf(Vector3(x - 0.12, 2.2, 0.06), Vector3(0.05, 2.2, 0.05)), Color(0.12, 0.12, 0.13))
 	_add(TK.cyl_mesh(6), _tint(), T * _tf(Vector3(x + 0.7, hp - 0.2, 0.06), Vector3(0.05, 1.3, 0.05), Vector3(0, 0, PI / 2)), Color(0.12, 0.12, 0.13))
 
@@ -605,6 +610,7 @@ static func _notice(T: Transform3D) -> void:
 static func _kerb(T: Transform3D) -> void:
 	var c := Color(0.95, 0.78, 0.2) if _rng.randf() < 0.35 else Color(0.62, 0.6, 0.58)
 	if _cat == "plaza" and _rng.randf() < 0.4: c = Color(0.78, 0.55, 0.42)
+	if Wire606.on(): Wire606.kerb(_k(), T, c, c.r > 0.9); return
 	_add(TK.box_mesh(), _tint(), T * _tf(Vector3(0, 0.05, 0.14), Vector3(1.4, 0.1, 0.28)), c)
 	_add(TK.box_mesh(), _tint(), T * _tf(Vector3(0, 0.103, 0.14), Vector3(1.4, 0.012, 0.28)), c.lightened(0.25))
 	if c.r > 0.9:
@@ -713,7 +719,8 @@ static func _lamp_post(p: Vector3) -> bool:
 		_add(TK.cyl_mesh(8), TK.mat("iron"), T * _tf(Vector3(0, 1.7, 0), Vector3(0.1, 3.0, 0.1)), Color.WHITE, true)
 	_add(TK.cyl_mesh(8), TK.mat("brass"), T * _tf(Vector3(0, 0.4, 0), Vector3(0.18, 0.1, 0.18)))
 	if not Trim530.on(): _add(TK.box_mesh(), TK.mat("iron"), T * _tf(Vector3(0.2, 3.05, 0), Vector3(0.4, 0.05, 0.05)))
-	_add(TK.sphere_mesh(), TK.mat("lantern"), T * _tf(Vector3(0.38, 2.88, 0), Vector3(0.3, 0.36, 0.3)))
+	if Wire606.on(): Wire606.lantern(_k(), T * _tf(Vector3(0.38, 2.88, 0)))
+	else: _add(TK.sphere_mesh(), TK.mat("lantern"), T * _tf(Vector3(0.38, 2.88, 0), Vector3(0.3, 0.36, 0.3)))
 	if not Trim530.on(): _add(TK.cone_mesh(), TK.mat("iron"), T * _tf(Vector3(0.38, 3.12, 0), Vector3(0.38, 0.16, 0.38)))
 	_add(_flat(), _decal("blot"), T * _tf(Vector3(0.3, 0.035, 0), Vector3(3.4, 1, 3.4)), Color(1.0, 0.8, 0.45, 0.16))
 	_solid(p + Vector3(0, 1.0, 0), Vector3(0.3, 2.0, 0.3))
@@ -801,6 +808,7 @@ static func _rail_dressing(T: Transform3D, thin := false) -> void:
 	else: _add(_torus(0.04, 0.1), TK.mat("rope"), hung)
 	if not thin: _add(_hang(), _decal("tide"), T * _tf(Vector3(0, 0.55, 0.03), Vector3(1.6, 0.5, 1)), Color(0.9, 0.92, 0.9, 0.3))
 	if thin: T.origin += T.basis * Vector3(0, Air582.PLATE_Y, -0.03)
+	if Wire606.on(): Wire606.plate(_k(), T * _tf(Vector3(0, 0.46, 0.03))); return
 	_add(TK.box_mesh(), _tint(), T * _tf(Vector3(0, 0.46, 0.03), Vector3(0.6, 0.18, 0.01)), Color(0.95, 0.78, 0.2))
 	for k in 3: _add(TK.box_mesh(), _tint(), T * _tf(Vector3(-0.18 + k * 0.18, 0.46, 0.04), Vector3(0.08, 0.2, 0.01), Vector3(0, 0, 0.5)), Color(0.1, 0.1, 0.1))
 	if thin:      # open rail: its back shows too
