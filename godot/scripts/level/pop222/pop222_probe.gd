@@ -135,7 +135,7 @@ func _process(dt: float) -> void:
 	if t >= 12.0 and not ready_go:
 		# start once the batcher, pc126 and pop222 have finished with the level (else pieces change under the count)
 		var busy := false
-		for nm in ["Pc126", "Pop222", "Pop493"]:
+		for nm in ["Pc126", "Pop222", "Pop493", "Vfix496"]:
 			var nd: Node = get_parent().get_node_or_null(nm)
 			if nd and nd.is_processing(): busy = true
 		var b = Game.main.get_node_or_null("ZzzBatcher") if Game.main else null
