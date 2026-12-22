@@ -237,3 +237,8 @@ static func circling(c: Dictionary) -> void:
 	var bd := _put(n, body(look, "fly"), Vector3.ONE * s, turn, false)
 	bd.position.y = -0.12 * s
 	_wing(c.wl, look, -1.0, span, turn); _wing(c.wr, look, 1.0, span, turn)
+
+## one of life48's and life70's birds that birds377 is flying: their rule that hides anything 24 m above or below Vesk
+## would make it vanish out of the air on a high climb
+static func aloft(it: Dictionary) -> bool:
+	return ON and it.k == "bird" and it.get("b377", false) and int(it.state) == 1
