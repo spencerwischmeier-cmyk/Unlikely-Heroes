@@ -22,6 +22,7 @@ extends Node
 ##    checkpoint_pos) are mended on load instead of breaking the title and the pause pages. A file cut short (the
 ##    game closed while writing it) falls back to the last good copy: on desktop the save is written to a side file
 ##    first and then swapped in (the web build writes as before, its storage sync works per file).
+const S495 := preload("res://scripts/level/save495/save495.gd")   # save495: gaps found later (its own file, `--no-save495`)
 const CUTS := ["shift", "broadcast", "outro"]
 
 static var _earned := 0          # sprockets the running story fight has paid so far
@@ -43,6 +44,7 @@ func _physics_process(_dt: float) -> void:
 	var now: bool = st != null and st.active and st.index >= 0 and st.index < st.zones.size() and not Game.is_complete(st.zones[st.index].id)
 	if now != _fight:
 		_fight = now; _earned = 0; _last = Game.nuts()
+		if now: S495.fight_began()
 
 func _on_nuts(v: int) -> void:
 	if _fight and _last >= 0 and v > _last: _earned += v - _last
@@ -62,7 +64,8 @@ func _on_cut_finished(id: String) -> void:
 static func payload(data: Dictionary) -> Dictionary:
 	if not on(): return data
 	var n := int(data.get("nuts", 0))
-	if _fight: n -= mini(_earned, n)
+	if S495.ON: n = S495.wallet(n, _earned, _fight)     # save495: a zone cleared this tick has paid; one-time finds stay paid
+	elif _fight: n -= mini(_earned, n)
 	elif Game.combat and "pickups" in Game.combat:
 		for p in Game.combat.pickups: if p.get("kind", "") == "nut": n += 10
 	if n == int(data.get("nuts", 0)): return data
@@ -144,6 +147,7 @@ static func safe_spot(menus: Node, p: Vector3) -> Variant:
 ## Continue plays one that didn't finish, then a cutscene that was cut off, and steps past a Crane Bot that is down
 static func started(menus: Node, continue_game: bool) -> void:
 	if continue_game: preload("res://scripts/level/prog288/prog288.gd").after_continue()     # prog288: the HUD strip counts the loaded save
+	S495.started()
 	if not on(): return
 	if not continue_game:
 		if menus.held_intro: Game.data["s207_intro"] = true; Game.save()

@@ -45,9 +45,9 @@ static func urgent(what: String) -> bool:
 
 ## the RED RING card, worded as junk_opening words it
 static func fuse_card() -> float:
-	var how := HintDev.pick({ kb = "Step out of the ring, or swing first (F): the wrench sends it back at its friends.",
-		pad = "Step out of the ring, or swing first ({melee}): the wrench sends it back at its friends.",
-		touch = "Step out of the ring, or HIT it first: the wrench sends it back at its friends." })
+	var how := HintDev.pick({ kb = "Step out of the ring, or swing first (F): the wrench bats the Roller back at its friends.",
+		pad = "Step out of the ring, or swing first ({melee}): the wrench bats the Roller back at its friends.",
+		touch = "Step out of the ring, or HIT it first: the wrench bats the Roller back at its friends." })
 	Game.hud.toast("RED RING = BOOM", how, Color(1.0, 0.45, 0.3), 4.5)
 	return 4.5
 

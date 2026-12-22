@@ -146,8 +146,8 @@ static func rows(ctx := {}) -> Array:
 					for lk in GL.list(Game.level):
 						if GL.is_open(lk.id): continue
 						for rw in lk.get("rewards", []): if rw.kind == "nibs": r.locked_n += int(rw.n)
-				if r.locked_n > 0: r.desc += "  %d glint in the bank vault..." % r.locked_n
-				elif r.have > 0: r.desc += "  Hang on to them."
+				if r.locked_n > 0: r.desc += preload("res://scripts/level/text495/text495.gd").v("  %d more in the bank vault.", "  %d glint in the bank vault...") % r.locked_n
+				elif r.have > 0: r.desc += preload("res://scripts/level/text495/text495.gd").v("  Ready to spend.", "  Hang on to them.")
 			_: continue
 		out.append(r)
 	return out
