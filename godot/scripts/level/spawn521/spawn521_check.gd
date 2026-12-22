@@ -9,6 +9,8 @@ func _ready() -> void:
 	await get_tree().create_timer(15.0).timeout
 	Game.input_locked = false
 	var bad := 0; var was := S521.ON
+	# Snd skips a sound repeated within its gap by the wall clock, and a skipped sound draws no random numbers: silence them all
+	for n in Snd.streams.keys() + Snd.groups.keys(): Snd.muted[n] = true
 	for kind in ["roller", "plated", "hornet", "crew"]:
 		var ms := {false: [], true: []}; var differ := ""; var copies := {}
 		for i in PAIRS:
