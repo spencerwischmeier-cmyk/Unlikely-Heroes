@@ -20,6 +20,7 @@ const B513 := preload("res://scripts/level/bird513/bird513.gd")   # a bird in fl
 const Device := preload("res://scripts/device.gd")
 const S83 := preload("res://scripts/level/snd83/snd83.gd")
 const Life77 := preload("res://scripts/level/life77/life77.gd")   # life77: the people stand in the "ambient_citizens" group
+const O620 := preload("res://scripts/level/o620/o620.gd")   # o620: far things
 const C498 := preload("res://scripts/level/crowd498/crowd498.gd")   # crowd498: cheaper while off screen
 const SPECIES := {frog = "res://models/citizens/cit_frog.glb", bird = "res://models/citizens/cit_bird.glb",
 	mole = "res://models/citizens/cit_mole.glb", goat = "res://models/citizens/cit_goat.glb"}
@@ -322,11 +323,16 @@ func _process(dt: float) -> void:
 	if cheer_t > 0.0: cheer_t -= dt
 	var frame := Engine.get_process_frames()
 	for it in items:
+		if O620.ON and it.get("z620", 0) > 0:      # o620: far off and hidden: looked at again in a few frames
+			it.z620 -= 1
+			if O620.CHECK: O620.count("life48 far", (it.pos as Vector3).distance_to(pp) > ACT and not it.n.visible)
+			continue
 		var d: float = (it.pos as Vector3).distance_to(pp)
 		var n: Node3D = it.n
 		var far := d > ACT or (absf((it.pos as Vector3).y - pp.y) > 24.0 and not B513.aloft(it))
 		if far or G518.shut(it):     # gate518: not shown before their zone is won
 			if n.visible: n.visible = false
+			if d > ACT + 12.0: it.z620 = 4 + (frame + int(n.get_instance_id())) % 4
 			continue
 		if not n.visible and not (it.k == "bird" and it.state == 2): n.visible = true
 		match it.k:
