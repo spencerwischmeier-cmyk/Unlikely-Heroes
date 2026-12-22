@@ -501,6 +501,7 @@ func _build_plaza() -> void:
 	hint_sign("CRANE YARD: CLOSED FOR SIGNAL MAINTENANCE", Vector3(-1, 0, 15.6), 0.0)
 
 func _build_terrace() -> void:
+	preload("res://scripts/level/hoop502/hoop502.gd").warm()   # hoop502: market barrels, baskets, sacks and carts with their round parts the right way round
 	# Market Terrace (west of the plaza), then tiers that need the double jump, a glide gap, pillars,
 	# and the Roof Gardens on top
 	var t1 := rect(-39, 37, 22, 26)
