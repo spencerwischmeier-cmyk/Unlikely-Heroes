@@ -1,93 +1,21 @@
 extends RefCounted
 ## spike500 (2026-12-22): hitches as Vesk moves from area to area. Seventeen checkpoints in turn, two runs: cam187 (the pass
 ## that hides what blocks the camera) was over 11 ms in one frame at 15 of them, on the cloud box. PC only, `--no-spike500`.
-##   Refresh  cam187 rebuilt its list of ~600 units every 2 s in one frame (6-19 ms; over half of it cam331 asking every
-##            child of the level for its name). The same list, in the same order, is now put together over ~15 frames and
-##            swapped in when it is whole. New units have their boxes worked out before the swap. The first one after a
-##            load is still built at once.
+##   List     cam187's list of ~600 units, made in one frame every 2 s (6-19 ms): phase500 makes it a slice a frame. Here a
+##            new list's boxes and its near units are worked out before it is swapped in, also a slice a frame.
 ##   Near     the units near the lens (perf193's and perf238's lists) were picked again 2-4 times a second in one frame
 ##            (2-5 ms). Now a slice a frame, begun early enough that the margins hold; a camera cut still picks at once.
 ##   Tris     the first ray at a big mesh sorted all its triangles in that frame (11-22 ms): a worker thread does it as
 ##            Vesk walks up. cam149 and cam269 take theirs from the same place
 ##   words    Snd read its table of spoken lines (20 ms) when the first line was said: read as the level loads
-## What cam187 does with a unit is untouched. `--spike500-check` compares each new list with one built the old way, and
-## every frame looks for a unit in reach of the lens that the near list doesn't have.
+## What cam187 does with a unit is untouched. `--spike500-check` looks every frame for a unit in reach of the lens that the near list doesn't have.
 const S498 := preload("res://scripts/level/spike498/spike498.gd")
 const P193 := preload("res://scripts/level/perf193/perf193.gd")
-const C331 := preload("res://scripts/level/cam331/cam331.gd")
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-spike500") and S498.Device.tier() == "pc" and not OS.has_feature("web")
 static var CHECK := OS.get_cmdline_user_args().has("--spike500-check")
 
-const BUDGET := 700      # us a frame for the list
 const PICK := 350        # us a frame for the near list
-
-
-## cam187._refresh's list, a slice a frame
-class Refresh extends RefCounted:
-	var out: Array = []
-	var steps: Array = []        # Callables; each gives true when it is finished
-	var i := 0
-	var _at := 0
-	var _src: Array = []
-
-	func add(f: Callable) -> void: steps.append(f)
-
-	## true once `out` is whole
-	func step() -> bool:
-		var end := Time.get_ticks_usec() + BUDGET
-		while steps.size() > 0:
-			if steps[0].call(end): steps.pop_front(); _at = 0; _src = []
-			if Time.get_ticks_usec() >= end: break
-		return steps.is_empty()
-
-	## cam331.units: the Gizmart keepers among the level's children, then the crates
-	func keepers(end: int, L: Node) -> bool:
-		if not C331.ON or L == null: return true
-		if _at == 0: _src = L.get_children()
-		while _at < _src.size():
-			var k = _src[_at]
-			_at += 1
-			if is_instance_valid(k):
-				var u := C331.keeper(k)
-				if not u.is_empty(): out.append(u)
-			if _at % 32 == 0 and Time.get_ticks_usec() >= end: return _at >= _src.size()
-		return true
-
-	var _keep := {}
-	func crates(end: int, L: Node) -> bool:
-		if not C331.ON or L == null: return true
-		if _at == 0: _src = L.get_tree().get_nodes_in_group("crate"); _keep = {}
-		while _at < _src.size():
-			var c = _src[_at]
-			_at += 1
-			if is_instance_valid(c):
-				var u := C331.crate(c, _keep)
-				if not u.is_empty(): out.append(u)
-			if Time.get_ticks_usec() >= end: return false
-		if C331.P420.ON: C331._crates = _keep
-		return true
-
-	## cam146's blocks; `f` gives the unit of one
-	func blocks(end: int, bl: Dictionary, f: Callable) -> bool:
-		if _at == 0: _src = bl.keys()
-		while _at < _src.size():
-			var rid = _src[_at]
-			_at += 1
-			if bl.has(rid):
-				var u: Dictionary = f.call(rid, bl[rid])
-				if not u.is_empty(): out.append(u)
-			if _at % 16 == 0 and Time.get_ticks_usec() >= end: return _at >= _src.size()
-		return true
-
-	## a unit's box is worked out the first time it is asked for: before the list is used, not all in one frame after
-	func boxes(end: int, near: Near, lens: Callable, reach: float) -> bool:
-		while _at < out.size():
-			var u: Dictionary = out[_at]
-			_at += 1
-			if not u.has("_p193bx") and not u.has("mm"):
-				P193.unit_box(u)
-				if Time.get_ticks_usec() >= end: return false
-		return near.ahead(end, out, lens.call(), reach)
+const AHEAD := 700       # us a frame for the boxes and near list of a list that is about to come in
 
 
 ## the units whose box, grown by what cam187 looks at plus MARGIN, holds the lens
@@ -100,16 +28,23 @@ class Near extends RefCounted:
 	var list: Array = []
 	var _next: Array = []
 	var _src: Array = []         # the units being gone through
-	var _from: Array = []        # and the list they are from
+	var _b := 0                  # ahead(): boxes done
 	var _i := -1                 # -1: no pick going on
 	var _t := -100000
 	var _at := Vector3.INF       # where the lens was when `list` was begun
 	var _at2 := Vector3.INF
 
-	## picks from a list that is about to come in, a slice a frame; true once `take` can swap to it. (Picked after the
-	## swap, its new units would be missing for the frames that takes.)
-	func ahead(end: int, units: Array, lens: Vector3, reach: float) -> bool:
-		if _i < 0 or not is_same(_from, units) or _at2.distance_to(lens) > EARLY: _begin(units, lens)
+	## works through a list that is about to come in, a slice a frame: first the boxes nobody asked for yet, then which units
+	## are near. True once cam187 can swap to it. (Done after the swap, its new units would be missing for those frames.)
+	func ahead(units: Array, lens: Vector3, reach: float) -> bool:
+		var end := Time.get_ticks_usec() + AHEAD
+		while _b < units.size():
+			var u: Dictionary = units[_b]
+			_b += 1
+			if u.has("_p193bx") or u.has("mm"): continue
+			P193.unit_box(u)
+			if Time.get_ticks_usec() >= end: return false
+		if _i < 0 or _at2.distance_to(lens) > EARLY: _begin(units, lens)
 		return _go(end, reach)
 
 	func pick(units: Array, lens: Vector3, reach: float) -> Array:
@@ -123,7 +58,7 @@ class Near extends RefCounted:
 		return list
 
 	func _begin(units: Array, lens: Vector3) -> void:
-		_i = 0; _t = Time.get_ticks_msec(); _at2 = lens; _next = []; _from = units; _src = units.duplicate()
+		_i = 0; _t = Time.get_ticks_msec(); _at2 = lens; _next = []; _src = units.duplicate()
 
 	## its kept box is from where it is now (a thrown crate crosses the arena between two looks)
 	static func _still(u: Dictionary) -> bool:
@@ -142,7 +77,7 @@ class Near extends RefCounted:
 			u.box = bx
 			if bx.size != Vector3.ZERO and bx.grow(reach + MARGIN).has_point(_at2): _next.append(u)
 			if end >= 0 and Time.get_ticks_usec() >= end: return false
-		_i = -1; list = _next; _next = []; _src = []; _from = []; _at = _at2
+		_i = -1; list = _next; _next = []; _src = []; _at = _at2
 		return true
 
 
@@ -235,31 +170,6 @@ static func check(what: String, same: bool) -> void:
 	if not _hooked:
 		_hooked = true
 		(Engine.get_main_loop() as SceneTree).root.tree_exiting.connect(func(): print("[spike500-check] %d checks, %d differences" % [checks, diffs]))
-
-## the new list against one built at once now, unit by unit. cam220 lists what is within its NEAR_R of Vesk, and he has moved
-## a little since the new list was begun: units on that far edge may differ, nothing within EDGE of him may.
-const EDGE := 20.0
-static func check_list(new: Array, old: Array) -> void:
-	var at: Vector3 = Game.player.global_position if Game.player != null else Vector3.INF
-	var bad := ""
-	var crates := 0      # broken or dropped in those few frames
-	for pair in [[old, new, "missing"], [new, old, "extra"]]:
-		var have := {}
-		for u in pair[1]: have[_id(u)] = true
-		for u in pair[0]:
-			if have.has(_id(u)): continue
-			if String(u.name).begins_with("c220") and not _box_now(u).grow(EDGE).has_point(at): continue
-			if String(u.name).begins_with("crate331") and crates < 4: crates += 1; continue
-			bad += " %s %s" % [pair[2], u.name]
-	check("list %d/%d:%s" % [new.size(), old.size(), bad.left(300)], bad == "")
-
-static func _id(u: Dictionary) -> String:
-	var ms: Array = u.get("ms", [])
-	var mm: Array = u.get("mm", [])
-	var first := 0
-	if not ms.is_empty() and is_instance_valid(ms[0]): first = (ms[0] as Object).get_instance_id()
-	elif not mm.is_empty() and is_instance_valid(mm[0].n): first = (mm[0].n as Object).get_instance_id() * 1000 + int(mm[0].i)
-	return "%s %d" % [u.name, first]
 
 static func check_near(list: Array, units: Array, lens: Vector3, near: float) -> void:
 	var miss := ""

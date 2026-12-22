@@ -52,13 +52,18 @@ static var _cache := {}
 const CELL := 4.0
 static var _grid := {}          # Vector2i -> Array of [AABB, class, volume]
 static var ready := false
+## phone496 (`--no-phone496-index` = off): a mesh's record is shared by every cell it covers (it was a new copy in each, up to
+## 400), and meshes of unknown look are left out (at() never answers with them). Same answers, less memory.
+static var SHARE: bool = not OS.get_cmdline_user_args().has("--no-phone496-index")
 static var _level: Object = null
 
 static func index_slices(n: Node) -> void:
 	_grid.clear(); ready = false; _level = Game.level
 	var all: Array = []
 	_gather(Game.level, all)
+	if preload("res://scripts/level/load498/load498.gd").ON and not await preload("res://scripts/level/flake265/flake265.gd").frame(n): return
 	var k := 0
+	var ts := Time.get_ticks_usec()
 	for gi in all:
 		k += 1
 		if not is_instance_valid(gi): continue
@@ -70,13 +75,16 @@ static func index_slices(n: Node) -> void:
 		var a := Vector2i(floori(bb.position.x / CELL), floori(bb.position.z / CELL))
 		var b := Vector2i(floori(bb.end.x / CELL), floori(bb.end.z / CELL))
 		if (b.x - a.x + 1) * (b.y - a.y + 1) > 400: continue
+		if SHARE and cl == "": continue
+		var rec := [bb.grow(0.15), cl, v]
 		for x in range(a.x, b.x + 1):
 			for z in range(a.y, b.y + 1):
 				var key := Vector2i(x, z)
 				if not _grid.has(key): _grid[key] = []
-				(_grid[key] as Array).append([bb.grow(0.15), cl, v])
-		if k % 800 == 0:
+				(_grid[key] as Array).append(rec if SHARE else [bb.grow(0.15), cl, v])
+		if preload("res://scripts/level/load498/load498.gd").due(ts, k % 800 == 0):
 			if not await preload("res://scripts/level/flake265/flake265.gd").frame(n): return
+			ts = Time.get_ticks_usec()
 	ready = true
 	print("[impactfx336] index %d meshes, %d cells" % [all.size(), _grid.size()])
 
