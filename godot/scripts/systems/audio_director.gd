@@ -228,6 +228,7 @@ const Amb196 := preload("res://scripts/level/amb196/amb196.gd")
 const Step204 := preload("res://scripts/level/step204/step204.gd")   # step204 (`--no-step204`)
 const Surf221 := preload("res://scripts/level/surf221/surf221.gd")   # surf221 (`--no-surf221`)
 const A672 := preload("res://scripts/level/a672/a672.gd")   # a672: beds and hum follow the city's outages (`--no-a672`)
+const A673 := preload("res://scripts/level/a673/a673.gd")   # a673: Continue starts on the freed area's calm theme (`--no-a673`)
 const M518 := preload("res://scripts/level/music518/music518.gd")   # music518 (`--no-music518`)
 const M239 := preload("res://scripts/level/music239/music239.gd")   # music239 handoffs (`--no-music239`)
 var floor_steps := not OS.get_cmdline_user_args().has("--no-floor-steps")
@@ -321,7 +322,7 @@ func _music_for() -> String:
 	if chief_fight and chief_music and Snd.has_music("boss_chief"): return "boss_chief"
 	var a := area if AREAS.has(area) else "plaza"
 	if combat: return preload("res://scripts/level/music495/music495.gd").theme(a, AREAS[a].combat)   # music495: not the last fight's theme again
-	if (calm or calm_areas.has(a)) and Snd.has_music("area_%s_calm" % a): return "area_%s_calm" % a
+	if (calm or calm_areas.has(a) or A673.freed(a)) and Snd.has_music("area_%s_calm" % a): return "area_%s_calm" % a
 	return "area_" + a
 
 func pick_track(fade := 2.0) -> void:
