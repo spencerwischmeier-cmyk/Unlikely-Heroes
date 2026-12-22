@@ -18,6 +18,7 @@ func _process(dt: float) -> void:
 	set_process(false)
 	var cam := get_viewport().get_camera_3d()
 	for yaw in [0.0, 90.0, 180.0, 270.0]: _view(cam, yaw)
+	_shadow(cam)
 	get_tree().quit()
 
 func _surf(m: Mesh) -> Array:
@@ -148,3 +149,28 @@ func _view(cam: Camera3D, yaw: float) -> void:
 	for i in mini(top, ks.size()):
 		var e: Array = by[ks[i]]
 		print("[lod500]   %7d of %7d -> %7d / %7d  %5.0f m r %5.0f x%-5d %s end %.0f %s" % [e[0], e[1], e[7], e[8], e[2], e[5], e[3], "lods" if e[4] else "NONE", e[6], ks[i]])
+
+## lod572: triangles of everything that casts the sun's shadow within its reach, by who made it: in full, at the detail picked
+## now, and with far versions
+func _shadow(cam: Camera3D) -> void:
+	var o := cam.global_position; var mult := 2.0 * tan(deg_to_rad(cam.fov) * 0.5) * 1920.0 / 1080.0; var thr := 1.0 / 1920.0
+	var sum := {}; var rows := []
+	for g: GeometryInstance3D in Game.level.find_children("*", "GeometryInstance3D", true, false):
+		if not g.is_visible_in_tree() or not (g is MeshInstance3D or g is MultiMeshInstance3D) or g.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF: continue
+		var m: Mesh = g.mesh if g is MeshInstance3D else (g.multimesh.mesh if g.multimesh else null)
+		if m == null: continue
+		var bb: AABB = g.global_transform * g.get_aabb(); var near := o.clamp(bb.position, bb.end).distance_to(o)
+		if near > 160.0 or (g.visibility_range_end > 0.0 and o.distance_to(bb.get_center()) > g.visibility_range_end): continue
+		var cnt := 1
+		if g is MultiMeshInstance3D: cnt = g.multimesh.visible_instance_count if g.multimesh.visible_instance_count >= 0 else g.multimesh.instance_count
+		var sc := g.global_transform.basis.get_scale(); var s := maxf(sc.x, maxf(sc.y, sc.z)) / g.lod_bias
+		var f := 0
+		for e in _surf(m): f += e[0]
+		var k := _pick(_surf(m), near, s, mult, thr); var w := _pick(_made(m), near, s, mult, thr) if f > 200 else k
+		var kind := "draw506 copies" if g.has_meta(&"draw506") else ("draw498 groups" if g.has_meta(&"draw498") or String(g.name).begins_with("D498") else ("other shadow-only" if g.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY else "casts itself"))
+		if not sum.has(kind): sum[kind] = [0, 0, 0, 0]
+		sum[kind][0] += 1; sum[kind][1] += f * cnt; sum[kind][2] += k * cnt; sum[kind][3] += mini(k, w) * cnt
+		rows.append([(k - w) * cnt, f, cnt, near, kind, String(Game.level.get_path_to(g)).right(60)])
+	for q in sum: print("[lod572] %s: %d casters, full %d k tris, drawn %d k, with far versions %d k" % [q, sum[q][0], sum[q][1] / 1000, sum[q][2] / 1000, sum[q][3] / 1000])
+	rows.sort(); rows.reverse()
+	for r in rows.slice(0, 25): print("[lod572]   saves %d (%d x%d) at %.0f m, %s %s" % r)
