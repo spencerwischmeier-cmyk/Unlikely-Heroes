@@ -137,6 +137,7 @@ static func _drop() -> Mesh:
 
 # ------------------------------------------------------------------ batching
 static func _add(mesh: Mesh, mat: Material, xf: Transform3D, col := Color.WHITE, shadow := false) -> void:
+	if Market547.take(mesh, mat, xf, col, shadow): return      # market547: put up once its wall is found
 	var key := "%d_%d" % [mesh.get_instance_id(), mat.get_instance_id()]
 	if not _b.has(key): _b[key] = { mesh = mesh, mat = mat, xf = [], col = [], shadow = shadow }
 	var d: Dictionary = _b[key]
@@ -228,15 +229,15 @@ static func build(L: Node3D) -> void:
 			stalls.append(l)
 	var terrace := _scan(TERRACE, -1.0, 16.0)
 	var gardens := _scan(GARDENS, 6.0, 26.0)
-	Market547.begin(L, [TERRACE, GARDENS])
+	Market547.begin()
 	_dress(terrace, true)
 	_dress(gardens, false)
-	Market547.end()
 	for l: Label3D in stalls: _stall_goods(l)
 	_sun_shafts(L)
 	var n := _n
 	if OS.get_cmdline_user_args().has("--look46-dump"): Fix161.dump(_root, _placed)
 	var batches := _flush(_root)
+	Market547.end(L, _root, [TERRACE, GARDENS])
 	if OS.get_cmdline_user_args().has("--look46-stats"):
 		print("[look46] terrace %d floor pts %d walls, gardens %d floor pts %d walls, %d stalls, %d pieces in %d batches, %d bodies, %d ms" % [
 			terrace.floors.size(), terrace.walls.size(), gardens.floors.size(), gardens.walls.size(), stalls.size(), n, batches,
@@ -319,15 +320,15 @@ static func _dress(sc: Dictionary, market: bool) -> void:
 		if roof and caps.roof > 0 and roll < 0.35 and not _near("roof", wp, 3.4):
 			if _roof_clutter(T, wp, n): caps.roof -= 1; _note("roof", wp); continue
 		if caps.pipe > 0 and h >= 3.0 and roll < 0.12 and not _near("pipe", wp, 7.0):
-			_pipe(T, minf(h - 0.3, 4.6), market); caps.pipe -= 1; _note("pipe", wp); continue
+			_pipe(T, minf(h - 0.3, 4.6), market); Market547.let_go(); caps.pipe -= 1; _note("pipe", wp); continue
 		if caps.ivy > 0 and roll < (0.3 if market else 0.4) and not _near("ivy", wp, 3.5):
 			_ivy(T, minf(h, 4.5), market); caps.ivy -= 1; _note("ivy", wp)
 		elif caps.planter > 0 and h >= 2.6 and roll > 0.88 and not _near("planter", wp, 4.5):
-			_hang_pot(T); caps.planter -= 1; _note("planter", wp)
+			_hang_pot(T); Market547.let_go(); caps.planter -= 1; _note("planter", wp)
 		elif caps.lamp > 0 and h >= 2.6 and roll > 0.8 and roll <= 0.88 and not _near("lamp", wp, 5.5):
-			_wall_lamp(T); caps.lamp -= 1; _note("lamp", wp)
+			_wall_lamp(T); Market547.let_go(); caps.lamp -= 1; _note("lamp", wp)
 		elif caps.poster > 0 and roll > 0.5 and roll <= 0.6 and not _near("poster", wp, 3.0):
-			_poster(T); caps.poster -= 1; _note("poster", wp)
+			_poster(T); Market547.let_go(); caps.poster -= 1; _note("poster", wp)
 		elif roll > 0.62 and roll <= 0.8 and not _near("clutter", wp, 3.2) and not _by_label(wp, 3.5):
 			var done := false
 			if market:
@@ -343,15 +344,15 @@ static func _dress(sc: Dictionary, market: bool) -> void:
 			var len := _rng.randf_range(1.4, minf(h, 3.6))
 			var col := Color(0.2, 0.14, 0.1, 0.5) if market else Color(0.18, 0.26, 0.14, 0.5)
 			if _rng.randf() < 0.3: col = Color(0.42, 0.22, 0.1, 0.45)
-			var sx := _rng.randf_range(-0.5, 0.5); var sw := _rng.randf_range(0.5, 1.1); var top := minf(h, 4.0) - 0.15
-			var on := Market547.seat(T, [Vector2(sx - sw * 0.35, top - 0.1), Vector2(sx + sw * 0.35, top - 0.1), Vector2(sx - sw * 0.35, top - len * 0.8), Vector2(sx + sw * 0.35, top - len * 0.8)])
-			if on: _add(_hang(), _stain("streak"), on[0] * _tf(Vector3(sx, top, 0.016), Vector3(sw, len, 1)), col)
+			Market547.hold(T, [])
+			_add(_hang(), _stain("streak"), T * _tf(Vector3(_rng.randf_range(-0.5, 0.5), minf(h, 4.0) - 0.15, 0.016), Vector3(_rng.randf_range(0.5, 1.1), len, 1)), col)
+			Market547.let_go()
 			caps.streak -= 1; _note("streak", wp)
 		if caps.foot > 0 and not _near("foot", wp, 1.5):
 			var sw := _rng.randf_range(1.4, 2.6)
-			var sh := _rng.randf_range(0.6, 1.0)
-			var on := Market547.seat(T, [Vector2(-sw * 0.35, 0.3), Vector2(0, 0.3), Vector2(sw * 0.35, 0.3)])
-			if on: _add(_hang(), _stain("streak"), on[0] * Transform3D(Basis(Vector3(0, 0, 1), PI) * Basis.from_scale(Vector3(sw, sh, 1)), Vector3(0, 0.0, 0.018)), Color(0.08, 0.07, 0.06, 0.5))
+			Market547.hold(T, [])
+			_add(_hang(), _stain("streak"), T * Transform3D(Basis(Vector3(0, 0, 1), PI) * Basis.from_scale(Vector3(sw, _rng.randf_range(0.6, 1.0), 1)), Vector3(0, 0.0, 0.018)), Color(0.08, 0.07, 0.06, 0.5))
+			Market547.let_go()
 			caps.foot -= 1; _note("foot", wp)
 
 ## true when the floor round p is level (so a blot lies flat and doesn't hang over an edge)
@@ -363,9 +364,7 @@ static func _flat_ok(p: Vector3) -> bool:
 
 # ---- wall pieces (T: origin on the wall at floor level, +z out of the wall, +y up)
 static func _pipe(T: Transform3D, hp: float, market: bool) -> void:
-	var on := Market547.seat(T, [Vector2(0, 0.4), Vector2(0, hp * 0.5), Vector2(0, hp - 0.2)])      # market547: only on a wall you can see
-	if on.is_empty(): return
-	T = on[0]
+	Market547.hold(T, [Vector2(0, 0.4), Vector2(0, hp * 0.5), Vector2(0, hp - 0.2)])      # market547: laid onto the wall you can see
 	var m := TK.mat("iron") if market else TK.mat("brass")
 	_add(TK.cyl_mesh(8), m, T * _tf(Vector3(0, hp / 2, 0.14), Vector3(0.13, hp, 0.13)))
 	var y := 0.4
@@ -400,9 +399,7 @@ static func _poster(T: Transform3D) -> void:
 	var cols := [Color(0.96, 0.9, 0.7), Color(0.95, 0.55, 0.4), Color(0.5, 0.78, 0.8), Color(0.98, 0.84, 0.4)]
 	var c: Color = cols[_rng.randi() % cols.size()]
 	var c2: Color = cols[(_rng.randi() + 1) % cols.size()]
-	var on := Market547.seat(T, [Vector2(x, y), Vector2(x - w * 0.45, y + h * 0.45), Vector2(x + w * 0.45, y + h * 0.45), Vector2(x - w * 0.45, y - h * 0.45), Vector2(x + w * 0.45, y - h * 0.45)])
-	if on.is_empty(): return
-	T = on[0]
+	Market547.hold(T, [Vector2(x, y), Vector2(x - w * 0.45, y + h * 0.45), Vector2(x + w * 0.45, y + h * 0.45), Vector2(x - w * 0.45, y - h * 0.45), Vector2(x + w * 0.45, y - h * 0.45)], true)
 	var paper := Market547.on()
 	_add(Market547.bill() if paper else TK.box_mesh(), _tint(), T * _tf(Vector3(x, y, 0.012), Vector3(w, h, 1.0 if paper else 0.012), Vector3(0, 0, rz)), c)
 	# a printed band, a torn patch and tape
@@ -413,9 +410,7 @@ static func _poster(T: Transform3D) -> void:
 
 static func _hang_pot(T: Transform3D) -> void:
 	var y := 2.35
-	var on := Market547.seat(T, [Vector2(0, y), Vector2(0, y - 0.3)])
-	if on.is_empty(): return
-	T = on[0]
+	Market547.hold(T, [Vector2(0, y), Vector2(0, y - 0.3)])
 	_add(TK.box_mesh(), TK.mat("iron"), T * _tf(Vector3(0, y, 0.25), Vector3(0.05, 0.05, 0.5)))
 	_add(TK.box_mesh(), TK.mat("iron"), T * _tf(Vector3(0, y - 0.2, 0.08), Vector3(0.04, 0.4, 0.04), Vector3(0.0, 0, 0)))
 	_add(TK.cyl_mesh(5), TK.mat("rope"), T * _tf(Vector3(0, y - 0.18, 0.46), Vector3(0.02, 0.36, 0.02)))
@@ -430,9 +425,7 @@ static func _hang_pot(T: Transform3D) -> void:
 
 static func _wall_lamp(T: Transform3D) -> void:
 	var y := 2.55
-	var on := Market547.seat(T, [Vector2(0, y + 0.12)])
-	if on.is_empty(): return
-	T = on[0]
+	Market547.hold(T, [Vector2(0, y + 0.12)])
 	_add(TK.box_mesh(), TK.mat("iron"), T * _tf(Vector3(0, y + 0.12, 0.15), Vector3(0.06, 0.06, 0.3)))
 	_add(TK.cyl_mesh(5), TK.mat("rope"), T * _tf(Vector3(0, y, 0.3), Vector3(0.015, 0.2, 0.015)))
 	_add(TK.sphere_mesh(), TK.mat("lantern"), T * _tf(Vector3(0, y - 0.22, 0.3), Vector3(0.3, 0.38, 0.3)))
@@ -454,7 +447,7 @@ static func _barrel(T: Transform3D, wp: Vector3, n: Vector3) -> bool:
 	if not _free(wp + n * 0.5 + Vector3(0, 0.5, 0), Vector3(0.5, 0.45, 0.5), 0.0) or not _open_out(wp, n): return false
 	for i in 2:
 		var o := Vector3(i * 0.85 - 0.2, 0, 0.45 + 0.1 * i)
-		if Market547.on(): Market547.barrel(_k(), T * _tf(o)); continue
+		if Market547.on(): Market547.later(Market547.barrel.bind(_k(), T * _tf(o))); continue
 		_add(TK.cyl_mesh(12), TK.mat("wood_dark"), T * _tf(o + Vector3(0, 0.45, 0), Vector3(0.78, 0.9, 0.78)), Color.WHITE, true)
 		for y in [0.2, 0.7]: _add(TK.cyl_mesh(12), TK.mat("iron"), T * _tf(o + Vector3(0, y, 0), Vector3(0.82, 0.07, 0.82)))
 		_add(TK.cyl_mesh(12), TK.mat("wood"), T * _tf(o + Vector3(0, 0.91, 0), Vector3(0.7, 0.04, 0.7)))
@@ -466,7 +459,7 @@ static func _sacks(T: Transform3D, wp: Vector3, n: Vector3) -> bool:
 	var cols := [Color(0.9, 0.82, 0.62), Color(0.75, 0.62, 0.42), Color(0.88, 0.8, 0.7)]
 	for i in 3:
 		var o := Vector3(i * 0.62 - 0.55 + (0.2 if i == 2 else 0.0), 0.0, 0.4 + (0.3 if i == 2 else 0.0))
-		if Market547.on(): Market547.sack(_k(), T * _tf(o + Vector3(0, 0.3 if i < 2 else 0.78, 0 if i < 2 else -0.15), Vector3.ONE, Vector3(0, i * 0.7, 0.1 * i)), cols[i % 3]); continue
+		if Market547.on(): Market547.later(Market547.sack.bind(_k(), T * _tf(o + Vector3(0, 0.3 if i < 2 else 0.78, 0 if i < 2 else -0.15), Vector3.ONE, Vector3(0, i * 0.7, 0.1 * i)), cols[i % 3])); continue
 		_add(TK.sphere_mesh(), _tint(), T * _tf(o + Vector3(0, 0.3 if i < 2 else 0.78, 0 if i < 2 else -0.15), Vector3(0.62, 0.62, 0.5), Vector3(0, i * 0.7, 0.1 * i)), cols[i % 3])
 		_add(TK.sphere_mesh(), _tint(), T * _tf(o + Vector3(0, 0.62 if i < 2 else 1.08, 0), Vector3(0.2, 0.18, 0.2)), cols[i % 3].darkened(0.2))
 	_solid(wp + n * 0.55 + Vector3(0, 0.4, 0), Vector3(1.8, 0.8, 0.9), T.basis)
@@ -552,7 +545,7 @@ static func _stall_goods(l: Label3D) -> void:
 	# a sagging rope along the awning front
 	var segs := 8
 	var prev := Vector3(-1.35, y, 1.12)
-	if Market547.on(): Market547.strings(_k(), T, k, y)
+	if Market547.on(): Market547.later(Market547.strings.bind(_k(), T, k, y))
 	for i in (0 if Market547.on() else segs + 1):
 		var u := i / float(segs)
 		var cur := Vector3(-1.35 + 2.7 * u, y - 0.16 * 4.0 * u * (1.0 - u), 1.12)
@@ -579,7 +572,7 @@ static func _stall_goods(l: Label3D) -> void:
 		prev = cur
 	# a chalk slate leaning on the counter, scribbled prices
 	var sp := Vector3(1.15 if k % 2 == 0 else -1.15, 1.32, 0.78)
-	if Market547.on(): Market547.slate(_k(), T * _tf(sp, Vector3.ONE, Vector3(-0.3, 0, 0)))
+	if Market547.on(): Market547.later(Market547.slate.bind(_k(), T * _tf(sp, Vector3.ONE, Vector3(-0.3, 0, 0))))
 	else: _add(TK.box_mesh(), TK.mat("wood_dark"), T * _tf(sp, Vector3(0.5, 0.36, 0.03), Vector3(-0.3, 0, 0)))
 	_add(TK.box_mesh(), _tint(), T * _tf(sp + Vector3(0, 0, 0.018), Vector3(0.44, 0.3, 0.012), Vector3(-0.3, 0, 0)), Color(0.14, 0.17, 0.16))
 	for i in 3:
