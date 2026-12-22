@@ -225,7 +225,7 @@ func _again() -> void:
 	_check(dp.trail.filter(func(m): return m.visible).size() > 0, "AGAIN a Ping on Pier C lays a trail (%d dots) to %s" % [dp.trail.filter(func(m): return m.visible).size(), R495.ping_target(_pp())])
 	for r in R.rows():
 		var w := f.get_string_size(r.desc, HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x
-		_check(w <= (1180.0 - 160.0 - 108.0 - 230.0 - 20.0) * 2.0, "PAGE %s %s | %s (%d px)" % [r.title, r.count, r.desc, w])
+		_check(w <= 1180.0 - 160.0 - 108.0 - 230.0 - 20.0, "PAGE %s %s | %s (%d px)" % [r.title, r.count, r.desc, w])
 	Game.save()
 	var disk = preload("res://scripts/level/save207/save207.gd").read(Game.SAVE_PATH)
 	_check(disk is Dictionary and (disk.get(R.KEY, {}) as Dictionary).size() == (Game.data.get(R.KEY, {}) as Dictionary).size(), "SAVE %s" % [disk.get(R.KEY, {})])
@@ -287,6 +287,7 @@ func _shot(n: String) -> void:
 
 func _shots() -> void:
 	for id in ["docks", "yard", "plaza", "mast", "terrace"]:
+		if not only.is_empty() and not id in only: continue   # `--roam496-only=page`: just the card and the page
 		var r := R.def(id)
 		var g: Vector3 = R.course(r)[0].pos
 		var back := (r.pad as Vector3) - g; back.y = 0.0
@@ -301,3 +302,10 @@ func _shots() -> void:
 	for it in R495.left(): if it.area != 1: Game.data.collected["find" if false else it.key] = true
 	menus.open_pause(); await get_tree().create_timer(0.6, true).timeout
 	menus._open_progress(); await get_tree().create_timer(0.4, true).timeout; await _shot("page")
+	# the CITY RUNS row is the last of the area rows: part run, then with all five times (its longest text)
+	for n in ["page_runs", "page_runs_all"]:
+		if n == "page_runs_all":
+			for r in R.RUNS: Game.data[R.KEY][r.id] = { best = 21.4, splits = [] }
+			menus._open_progress(); await get_tree().create_timer(0.4, true).timeout
+		menus.progress_scroll.scroll_vertical = 640
+		await get_tree().create_timer(0.4, true).timeout; await _shot(n)

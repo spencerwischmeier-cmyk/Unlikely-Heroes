@@ -118,18 +118,19 @@ static func ping_target(from: Vector3) -> Variant:
 		if d < bd: bd = d; best = r.pos
 	return best if bd > 30.0 else null
 
+## LEVEL PROGRESS' row. One line only: a second line lands on the row's border, so it names the nearest run, not all five
 static func rows() -> Array:
 	if not on(): return []
-	var done: Array = []; var todo: Array = []
+	var from: Vector3 = Game.player.global_position if is_instance_valid(Game.player) else Vector3.ZERO
+	var done := 0; var bd := INF; var near: Dictionary = RUNS[0]
 	for r in RUNS:
-		var b := float(record(r.id).get("best", 0.0))
-		if b > 0.0: done.append("%s %s" % [_nice(r.name), Jobs.fmt_time(b)])
-		else: todo.append(_nice(r.name))
-	var s := ""
-	if not done.is_empty(): s = "Best: %s." % ", ".join(done)
-	if not todo.is_empty(): s += "%sNot run yet: %s." % ["  " if s != "" else "", ", ".join(todo)]
-	return [{ title = "CITY RUNS", icon = "flag", color = GOLD, desc = s, count = "%d/%d" % [done.size(), RUNS.size()], have = done.size(),
-		total = RUNS.size(), state = "done" if todo.is_empty() else "todo", locked_n = 0, kind = "runs" }]
+		if float(record(r.id).get("best", 0.0)) > 0.0: done += 1
+		var d: float = (r.pad as Vector3).distance_to(from)
+		if d < bd: bd = d; near = r
+	var b := float(record(near.id).get("best", 0.0))
+	return [{ title = "CITY RUNS", icon = "flag", color = GOLD, count = "%d/%d" % [done, RUNS.size()], have = done, total = RUNS.size(),
+		desc = "Beat your own time. Nearest: %s, %s." % [_nice(near.name), "best " + Jobs.fmt_time(b) if b > 0.0 else "not run yet"],
+		state = "done" if done == RUNS.size() else "todo", locked_n = 0, kind = "runs" }]
 
 # ---------------------------------------------------------------- lines that are no longer true
 ## yard_life.announce: the holding pen's lever still set off "Who opened the holding pen?!" after Grudd was beaten
