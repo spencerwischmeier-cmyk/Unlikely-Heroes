@@ -175,7 +175,7 @@ func _run() -> void:
 		for i in 90:
 			if n508 == null: break
 			var st: Dictionary = n508.get("stats")
-			if int(st.towers) > 0 and (int(st.out) >= 100 or (int(st.back) == int(st.towers) and int(st.out) == 0)): break
+			if int(st.towers) > 0 and (int(st.out) >= 100 or (int(st.out) == 0 and not n508.is_processing())): break   # cut spread, or lit again
 			if not await _wait(1.0): return
 		print("[atmos495shots] ring: atmos508 ", n508.get("stats") if n508 else "off")
 		for b in ring.split(","):
