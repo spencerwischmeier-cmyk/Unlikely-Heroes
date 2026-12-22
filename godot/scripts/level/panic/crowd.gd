@@ -224,6 +224,7 @@ func _random_cell(ly: Dictionary, r: Rect2, tries := 24) -> Vector2i:
 	for k in tries:
 		var p := Vector3(rng.randf_range(r.position.x, r.end.x), 0, rng.randf_range(r.position.y, r.end.y))
 		var c := _cell(ly, p)
+		if _walk_at(ly, c) == 1 and preload("res://scripts/level/trim530/vault574.gd").sealed(_world(ly, c)): continue      # vault574: nobody stands in the locked bank vault
 		if _walk_at(ly, c) == 1 and not (not d105.is_empty() and D105.blocked(self, _world(ly, c))): return c
 	return Vector2i(-1, -1)
 

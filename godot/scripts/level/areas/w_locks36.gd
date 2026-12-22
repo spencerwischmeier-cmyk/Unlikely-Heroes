@@ -12,6 +12,7 @@ extends RefCounted
 
 const GL := preload("res://scripts/level/gadget_locks.gd")
 const M := preload("res://scripts/mats.gd")
+const Vault574 := preload("res://scripts/level/trim530/vault574.gd")
 const P40 := preload("res://scripts/perf40.gd")
 
 const WIN_X := Vector2(17.6, 20.4)     # the window in the bank's north wall (z 37), x range
@@ -35,6 +36,7 @@ static func build(L) -> void:
 		for sb in door.find_children("*", "StaticBody3D", true, false):
 			for cs in sb.get_children(): if cs is CollisionShape3D: blockers.append(cs)
 	var display := _window_and_display(L)
+	Vault574.sweep(L)
 	# the page waits in the vault: it drops on the plinth once the door is open (systems/collectibles.gd)
 	for s in L.pickup_spots:
 		if s.kind == "page" and s.id == "p1": s["lock"] = "sky_vault"; s.pos = DISPLAY_PAGE
@@ -77,40 +79,42 @@ static func _window_and_display(L) -> Array:
 	var cx := (WIN_X.x + WIN_X.y) / 2; var cy := (WIN_Y.x + WIN_Y.y) / 2
 	var brass := M.brass(); var steel: Material = GL.material("steel"); var dark: Material = GL.material("dark")
 	# a brass frame, a sill and heavy bars
-	_piece(root, Vector3(cx, WIN_Y.x - 0.06, 36.68), Vector3(WIN_X.y - WIN_X.x + 0.4, 0.14, 0.32), brass)
-	_piece(root, Vector3(cx, WIN_Y.y + 0.06, 36.7), Vector3(WIN_X.y - WIN_X.x + 0.3, 0.14, 0.2), brass)
-	for x in [WIN_X.x - 0.07, WIN_X.y + 0.07]: _piece(root, Vector3(x, cy, 36.7), Vector3(0.14, WIN_Y.y - WIN_Y.x + 0.26, 0.2), brass)
+	_piece(root, Vector3(cx, WIN_Y.x - 0.06, 36.68), Vector3(WIN_X.y - WIN_X.x + 0.4, 0.14, 0.32), brass, "sill")
+	_piece(root, Vector3(cx, WIN_Y.y + 0.06, 36.7), Vector3(WIN_X.y - WIN_X.x + 0.3, 0.14, 0.2), brass, "frame")
+	for x in [WIN_X.x - 0.07, WIN_X.y + 0.07]: _piece(root, Vector3(x, cy, 36.7), Vector3(0.14, WIN_Y.y - WIN_Y.x + 0.26, 0.2), brass, "frame")
 	for i in 6:
 		var x := lerpf(WIN_X.x, WIN_X.y, (i + 1) / 7.0)
 		var bar := MeshInstance3D.new(); var cm := CylinderMesh.new()
 		cm.top_radius = 0.04; cm.bottom_radius = 0.04; cm.height = WIN_Y.y - WIN_Y.x; cm.radial_segments = 8; cm.rings = 1
-		bar.mesh = cm; bar.material_override = steel; bar.position = Vector3(x, cy, 36.9); root.add_child(bar)
-	_piece(root, Vector3(cx, cy, 36.9), Vector3(WIN_X.y - WIN_X.x, 0.07, 0.07), steel)
+		var shaped := Vault574.shape("bar", Vector3(0.08, cm.height, 0.08))
+		bar.mesh = shaped if shaped else cm; bar.material_override = steel; bar.position = Vector3(x, cy, 36.9); root.add_child(bar)
+	_piece(root, Vector3(cx, cy, 36.9), Vector3(WIN_X.y - WIN_X.x, 0.07, 0.07), steel, "strap")
 	# inside: a velvet plinth with the page on a little brass easel, a tray of Chrome Nibs beside it
 	var velvet := M.cloth(Color(0.55, 0.08, 0.14))
-	_piece(root, PLINTH + Vector3(0, 0.5, 0), Vector3(1.4, 1.0, 0.8), dark)
-	_piece(root, PLINTH + Vector3(0, 1.02, 0), Vector3(1.46, 0.05, 0.86), velvet)
-	_piece(root, DISPLAY_PAGE + Vector3(0, -0.28, 0.1), Vector3(0.06, 0.12, 0.06), brass)
+	_piece(root, PLINTH + Vector3(0, 0.5, 0), Vector3(1.4, 1.0, 0.8), dark, "plinth")
+	_piece(root, PLINTH + Vector3(0, 1.02, 0), Vector3(1.46, 0.05, 0.86), velvet, "velvet")
+	_piece(root, DISPLAY_PAGE + Vector3(0, -0.28, 0.1), Vector3(0.06, 0.12, 0.06), brass, "easel")
 	var page := Node3D.new(); page.name = "VaultPage"; page.position = DISPLAY_PAGE; page.rotation = Vector3(-0.2, PI, 0.12); root.add_child(page)
 	var q := QuadMesh.new(); q.size = Vector2(0.45, 0.6)
 	var pm := StandardMaterial3D.new(); pm.albedo_color = Color(1.0, 0.62, 0.78); pm.roughness = 0.7
 	pm.emission_enabled = true; pm.emission = Color(1.0, 0.4, 0.65); pm.emission_energy_multiplier = 0.9; pm.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var pq := MeshInstance3D.new(); pq.mesh = q; pq.material_override = pm; page.add_child(pq)
+	var pq := MeshInstance3D.new(); pq.mesh = q; pq.material_override = pm; page.add_child(pq); Vault574.page(pq)
 	var lines := M.std(Color(0.5, 0.15, 0.3), 0.0, 0.9)
 	for k in 4:
 		_piece(page, Vector3(-0.025 if k == 3 else 0.0, 0.17 - k * 0.1, 0.004), Vector3(0.3 - (0.1 if k == 3 else 0.0), 0.025, 0.004), lines)
 	var nibs := Node3D.new(); nibs.name = "VaultNibs"; nibs.position = PLINTH + Vector3(0.38, 1.06, 0.05); root.add_child(nibs)
-	_piece(nibs, Vector3(0, 0.02, 0), Vector3(0.42, 0.04, 0.3), brass)
+	_piece(nibs, Vector3(0, 0.02, 0), Vector3(0.42, 0.04, 0.3), brass, "tray")
 	var nib_mesh := PrismMesh.new(); nib_mesh.size = Vector3(0.07, 0.2, 0.03)
+	var nib_shape := Vault574.shape("nib", nib_mesh.size)
 	var chrome := M.chrome(Color(0.9, 0.93, 0.98))
 	for k in 3:
-		var n := MeshInstance3D.new(); n.mesh = nib_mesh; n.material_override = chrome
+		var n := MeshInstance3D.new(); n.mesh = nib_shape if nib_shape else nib_mesh; n.material_override = chrome
 		n.position = Vector3(-0.12 + k * 0.12, 0.07, 0.0); n.rotation = Vector3(PI / 2, 0.3 * (k - 1), 0); nibs.add_child(n)
 	# the back wall: rows of brass deposit boxes catching the lamp
 	_piece(root, Vector3(16, 1.9, 44.62), Vector3(9.4, 3.4, 0.25), dark)
 	for r in 3:
 		for k in 7:
-			_piece(root, Vector3(12.4 + k * 1.2, 0.85 + r * 1.05, 44.46), Vector3(1.05, 0.9, 0.06), brass)
+			_piece(root, Vector3(12.4 + k * 1.2, 0.85 + r * 1.05, 44.46), Vector3(1.05, 0.9, 0.06), brass, "box")
 	var lamp := OmniLight3D.new(); lamp.light_color = Color(1.0, 0.82, 0.55); lamp.light_energy = 1.4
 	lamp.omni_range = 7.0; lamp.position = Vector3(18.5, 3.6, 40.0); lamp.shadow_enabled = false
 	root.add_child(lamp)
@@ -121,8 +125,9 @@ static func _window_and_display(L) -> Array:
 			if is_instance_valid(root): P40.merge_meshes(page); P40.merge_meshes(nibs); P40.light_only(lamp, root)).call_deferred()
 	return [page, nibs]
 
-static func _piece(parent: Node3D, pos: Vector3, size: Vector3, m: Material) -> MeshInstance3D:
+static func _piece(parent: Node3D, pos: Vector3, size: Vector3, m: Material, shape := "") -> MeshInstance3D:
 	var mi := MeshInstance3D.new(); var b := BoxMesh.new(); b.size = size
-	mi.mesh = b; mi.material_override = m; mi.position = pos
+	var shaped := Vault574.shape(shape, size)      # vault574: PC
+	mi.mesh = shaped if shaped else b; mi.material_override = m; mi.position = pos
 	parent.add_child(mi)
 	return mi

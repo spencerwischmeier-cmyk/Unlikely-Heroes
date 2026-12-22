@@ -127,6 +127,7 @@ func floor_at(p: Vector3, want_y: float) -> float:
 	return h.position.y
 
 func spot_ok(p: Vector3, fp: float, want_y: float, relaxed := false) -> bool:
+	if preload("res://scripts/level/trim530/vault574.gd").sealed(p): return false      # inside the locked bank vault nobody can play it
 	if relaxed:
 		# last-resort pass (a moving platform or a late prop may sit on every clean spot at this instant): flat floor
 		# under the footprint is enough, the moment itself has no solid collision
