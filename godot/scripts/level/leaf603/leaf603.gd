@@ -3,20 +3,21 @@ extends RefCounted
 ## terrace trees' crowns, moss, the reactive bush) with leaves that look like leaves. They were large kites far apart on a
 ## smooth green ball. Now each leaf is a small pointed oval folded along its middle, about twice as many, over a second layer of
 ## shaded leaves and a dark lumpy core. Same unit ball (nothing reaches past radius 0.5), same material.
-## off by default since 2026-12-22 (manager): the leaf balls switch to their far version per whole group, so the terrace view gains ~355k triangles; leaf611 splits the groups and turns it back on. `--leaf603` turns it on.
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-leaf603") and preload("res://scripts/device.gd").tier() == "pc"
+
+const G642 := preload("res://scripts/level/g642/g642.gd")
 
 static func _h(a: float, b: float) -> float: return fposmod(sin(a * 127.1 + b * 311.7) * 43758.5453, 1.0)
 
 ## From where a leaf is a few pixels (about 25 m) only the core and two flat triangles per lit leaf are drawn.
 const FAR := 0.03
-const L611 := preload("res://scripts/level/leaf611/leaf611.gd")      # a middle version, smaller groups
+const L611 := preload("res://scripts/level/leaf611/leaf611.gd")      # smaller groups, the joined bush
 
 static func puff(big: bool) -> ArrayMesh:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_core(st, 0.445 if big else 0.42, 16 if big else 12, 9 if big else 7)
 	var body: int = (st.commit_to_arrays()[Mesh.ARRAY_VERTEX] as PackedVector3Array).size(); var at := body
-	var far := PackedInt32Array(range(body)); var lit := PackedInt32Array(); var shaded := PackedInt32Array()
+	var far := PackedInt32Array(range(body))
 	for inner in 2:      # the lit layer, then a shaded one close to the core
 		var n := [300 if big else 130, 260 if big else 110][inner] as int
 		for i in n:
@@ -24,13 +25,28 @@ static func puff(big: bool) -> ArrayMesh:
 			_leaf(st, Vector3(rr * cos(ph), y, rr * sin(ph)), i + inner * 1000, 0.13 if big else 0.19, (0.452 if big else 0.428) + inner * 0.014, inner == 1)
 			if inner == 0:
 				for k: int in [0, 3, 2, 0, 4, 3]: far.append(at + k * 3 + 2)      # rim corner k is the last corner of its triangle
-				lit.append(at); at += LIT
-			else: shaded.append(at); at += 6
+				at += LIT
 	var arr := st.commit_to_arrays(); arr[Mesh.ARRAY_INDEX] = PackedInt32Array(range((arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()))
-	var m := ArrayMesh.new(); var lods := { FAR: far }
-	if L611.ON: lods = L611.lods(m, body, lit, shaded, far); m.set_meta("lods611", lods)
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], lods)
+	var lods := G642.steps(body, 300 if big else 130, 260 if big else 110) if G642.ON else { FAR: far }      # g642: four small steps
+	var m := ArrayMesh.new(); _far[big] = [far, arr[Mesh.ARRAY_INDEX].size()]
+	L611.ball(m, lods); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], lods)
 	return m
+
+static var _far := {}      # big -> [the light version's corners, corners of the ball]
+
+## o612: a bush joined from balls loses their light versions; it gets them back (only with --no-leaf611: leaf611's join() carries them over). `balls`: the kinds in each surface, in order.
+static func shrub_far(m: ArrayMesh, balls: Array) -> ArrayMesh:
+	if not load("res://scripts/level/o612/o612.gd").on(): return m
+	var out := ArrayMesh.new()
+	for s in m.get_surface_count():
+		var a := m.surface_get_arrays(s); var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else PackedInt32Array(range(a[Mesh.ARRAY_VERTEX].size()))
+		var far := PackedInt32Array(); var at := 0
+		for big: bool in balls[s]:
+			for k: int in _far[big][0]: far.append(ix[at + k])
+			at += int(_far[big][1])
+		a[Mesh.ARRAY_INDEX] = ix
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], { FAR * 0.7: far }); out.surface_set_material(s, m.surface_get_material(s))
+	return out
 
 static func _core(st: SurfaceTool, r: float, seg: int, rings: int) -> void:
 	var at := func(i: int, j: int) -> Vector3:
