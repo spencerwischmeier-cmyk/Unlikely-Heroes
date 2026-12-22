@@ -76,6 +76,7 @@ func rect(cx: float, cz: float, w: float, d: float) -> Rect2:
 	return Rect2(cx - w / 2, cz - d / 2, w, d)
 
 # ---------- building blocks ----------
+const P505 := preload("res://scripts/level/pick505/pick505.gd")   # gate posts up close (PC)
 const R503 := preload("res://scripts/level/ride503/ride503.gd")   # hooks, pads, decks and keels up close (PC)
 const S109 := preload("res://scripts/level/seat109/seat109_scan.gd")
 var _seat109_trace := OS.get_cmdline_user_args().has("--seat109-scan")
@@ -375,6 +376,7 @@ func gate(id: String, center: Vector3, width: float, height := 4.0, along_x := t
 		var off: Vector3 = Vector3(s * width / 2, 0, 0) if along_x else Vector3(0, 0, s * width / 2)
 		box(off + Vector3(0, height / 2 + 0.2, 0), Vector3(0.5, height + 0.4, 0.5), mat_dark, true, n)
 		mesh_at(SphereMesh.new(), M.glow(Color(1, 0.3, 0.2), 5.0), off + Vector3(0, height + 0.6, 0), n).scale = Vector3.ONE * 0.5
+		P505.post(self, n, off, height + 0.4)
 	gates[id] = n
 
 func open_gate(id: String) -> void:
