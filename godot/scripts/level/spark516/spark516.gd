@@ -18,6 +18,7 @@ static func tail(old: Material) -> Material:
 	if not ON: return old
 	if _tail == null:
 		_tail = ShaderMaterial.new(); _tail.shader = load("res://shaders/spark516_tail.gdshader")
+	_tail.set_shader_parameter("still", 1.0 if preload("res://scripts/level/a11y495/a11y495.gd").still678() else 0.0)     # i678
 	return _tail
 
 ## The next burst shape, or fx59's soft dot when off.
