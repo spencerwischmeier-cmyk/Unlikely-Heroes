@@ -60,12 +60,13 @@ static func ahead(rig: Node3D, from: Vector3, dir: Vector3, want: float, dt: flo
 	var t = rig.get("target")
 	if t == null or C495._swinging(rig): return want
 	var len: float = rig._boom_len
-	if yr != 0.0 or pr != 0.0:
+	var mv := _going(t, dir) if yr == 0.0 and pr == 0.0 else Vector3.ZERO
+	if yr != 0.0 or pr != 0.0 or mv != Vector3.ZERO:
 		var axis := Vector3(t.global_position.x, from.y, t.global_position.z)
 		var right: Vector3 = rig.pitch_node.global_basis.x
 		var free_t := 0.0; var first := true
 		for s in TIMES:
-			var l := _at(rig, t, from, axis, dir, right, yr, pr, pt, s, want) + SLACK
+			var l := _at(rig, t, from, axis, dir, right, yr, pr, pt, s, want, mv) + SLACK
 			if _v_dbg: _ls.append(snappedf(l, 0.1))
 			if l >= len: free_t = s; continue
 			var tt: float = s
@@ -74,7 +75,7 @@ static func ahead(rig: Node3D, from: Vector3, dir: Vector3, want: float, dt: flo
 				first = false
 				for i in 2:
 					var m := (free_t + tt) * 0.5
-					var lm := _at(rig, t, from, axis, dir, right, yr, pr, pt, m, want) + SLACK
+					var lm := _at(rig, t, from, axis, dir, right, yr, pr, pt, m, want, mv) + SLACK
 					if lm < (len + l) * 0.5: tt = m; l = minf(l, lm)
 					else: free_t = m
 			var v := (len - l) / maxf(tt - EARLY, 0.03)
@@ -83,11 +84,26 @@ static func ahead(rig: Node3D, from: Vector3, dir: Vector3, want: float, dt: flo
 	if _need < LAZY: _need = 0.0
 	return minf(want, len - 0.06) if _need > 0.0 or (_plan and rig._boom_v < -1.5) else want
 
+## t712 (`--no-t712` = off): the same plan for a post or a corner he walks past. camera_rig's wide probe (1.1 m) used to see it 0.3 s early;
+##    since cam98 a thinner one (0.55 m) decides close up, so a solid post 2 m behind him was seen 0.1 s before the boom touched it and
+##    the lens jumped 1.6 m in one frame. While the wide probe touches something and he moves across the view, look along his way.
+const MOVING := 1.0          # m/s across the view
+static var F_PASS := ON and not OS.get_cmdline_user_args().has("--no-t712")
+static var near := false     # the wide probe touches something this tick (camera_rig.gd)
+
+static func _going(t: Node3D, dir: Vector3) -> Vector3:
+	if not F_PASS or not near: return Vector3.ZERO
+	var v: Vector3 = t.velocity; v.y = 0.0
+	var back := Vector3(dir.x, 0.0, dir.z).normalized()
+	v -= back * v.dot(back)
+	return v if v.length() > MOVING else Vector3.ZERO
+
 ## how long the boom can be `s` seconds from now at this turn
-static func _at(rig: Node3D, t: Node3D, from: Vector3, axis: Vector3, dir: Vector3, right: Vector3, yr: float, pr: float, pt: float, s: float, want: float) -> float:
+static func _at(rig: Node3D, t: Node3D, from: Vector3, axis: Vector3, dir: Vector3, right: Vector3, yr: float, pr: float, pt: float, s: float, want: float, mv := Vector3.ZERO) -> float:
 	var a := clampf(yr * s, -1.6, 1.6)
 	# (the shoulder turns with the view; the slide off a wall does not)
 	var f := from if yr == 0.0 else C495.clear_on(rig, t.global_position, axis + (from - axis - C495._sl - _sd).rotated(Vector3.UP, a) + C495._sl + _sd)
+	if mv != Vector3.ZERO: f = from + mv * s
 	var d := dir if pr == 0.0 else dir.rotated(right, minf(pr * minf(s, 0.18), maxf(0.55 - pt, 0.0)))
 	var r := C495._cast(rig, f, d.rotated(Vector3.UP, a) * want, 0.16)
 	return want if r.size() == 0 or r[0] >= 1.0 else maxf(want * r[0] - 0.1, 0.05)

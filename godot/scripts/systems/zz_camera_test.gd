@@ -9,7 +9,7 @@ extends Node
 ##   occl     frames Vesk's chest is hidden from the lens, frames the lens is inside a wall, max boom pop
 ##   fight    share of frames with every bot on screen, and how far the view moved per frame
 ##   recentre yaw error left after 3 s of jumping along a run started 0.7 rad off
-## Ends with a few PASS/FAIL checks on the polished numbers, then quits.
+## Ends with a few PASS/FAIL checks on the polished numbers, then quits (exit code 1 if any check fails).
 ##   godot --headless --path . -- --no-title --no-bots --no-capture --no-cutscenes --camera-test
 
 class FakeBot extends Node3D:
@@ -72,9 +72,9 @@ func _physics_process(delta: float) -> void:
 			cam.polish = m
 			mode = "on" if m else "off"
 			_run_all()
-		_report()
+		var fails := _report()
 		stage = 3
-		get_tree().quit()
+		get_tree().quit(mini(fails, 1))
 
 func _box(at: Vector3, size: Vector3) -> void:
 	var b := StaticBody3D.new(); b.collision_layer = 1
@@ -252,7 +252,7 @@ func _run_all() -> void:
 		_step(x, Vector3(0, vy, 8), not air)
 	_put("recentre", "yaw error %.2f rad (start 0.70)" % absf(angle_difference(cam.yaw, 0.0)))
 
-func _report() -> void:
+func _report() -> int:
 	for k in res:
 		if k == "_num": continue
 		print("[cam-test] %-8s off: %s" % [k, res[k].get("off", "-")])
@@ -273,3 +273,4 @@ func _report() -> void:
 		print("[cam-test] %s %s" % ["PASS" if c[1] else "FAIL", c[0]])
 		if not c[1]: fails += 1
 	print("[cam-test] summary: %d/%d checks pass" % [checks.size() - fails, checks.size()])
+	return fails
