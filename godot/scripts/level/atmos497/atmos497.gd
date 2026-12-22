@@ -306,7 +306,10 @@ func _traffic_apply(snap: bool) -> void:
 		var c: Dictionary = cars[i]
 		var li: int = c.lane
 		var want := lerpf(float(_orig[i]), float(sum[li]) / float(cnt[li]), 0.85 * k)
-		if base is Dictionary and (base as Dictionary).has(i): base[i] = want       # craft452 eases each car back to this
+		# NOTE for craft452 (scripts/level/craft452/craft452.gd): atmos497 writes craft452's per-car `_base` (the cruising
+		# speed craft452 eases each car back to) here, after the boss only (`--no-atmos497-traffic` = off). If craft452
+		# renames or rebuilds `_base`, keep this in step.
+		if base is Dictionary and (base as Dictionary).has(i): base[i] = want
 		elif c.mode == "lane": c.speed = signf(float(c.speed)) * want
 	stats.cars = cars.size()
 	if snap and not _snapped.has("traffic"):
