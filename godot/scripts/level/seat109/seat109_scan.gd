@@ -266,6 +266,7 @@ func _supported(wa: AABB, k: int) -> bool:
 	return false
 
 func _test(c: Dictionary) -> Dictionary:
+	if not is_instance_valid(c.n): return {}   # merged away or cleaned up since the walk
 	var wa: AABB = c.wa
 	var cx := wa.position.x + wa.size.x * 0.5; var cz := wa.position.z + wa.size.z * 0.5
 	var hx := wa.size.x * 0.35; var hz := wa.size.z * 0.35
