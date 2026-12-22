@@ -105,9 +105,12 @@ func _scan() -> void:
 	for a in L.find_children("*", "AudioStreamPlayer3D", true, false): _fixed_check(a)
 	var cells := {}
 	var n := 0
+	var ts := Time.get_ticks_usec()
 	for gi in L.find_children("*", "GeometryInstance3D", true, false):
 		n += 1
-		if n % 400 == 0 and not await FL.frame(self): return
+		if preload("res://scripts/level/load498/load498.gd").due(ts, n % 400 == 0):
+			if not await FL.frame(self): return
+			ts = Time.get_ticks_usec()
 		if not is_instance_valid(gi) or not (gi as GeometryInstance3D).is_visible_in_tree(): continue
 		var kind := _kind(gi)
 		if kind == "": continue

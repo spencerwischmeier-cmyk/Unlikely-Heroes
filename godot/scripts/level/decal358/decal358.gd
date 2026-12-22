@@ -17,6 +17,7 @@ extends Node
 const A := preload("res://scripts/level/decal358/decal358_audit.gd")
 ## render layer map (grep of layers / cull_mask / light_cull_mask): layer 1 everything; layer 20 (1<<19) = cutscene rig lights
 ## (movie_set.gd CHAR_LAYER, cutscenes.gd _tag) AND perf40's vault lamp (VAULT_LAYER); nothing else sets layers. Layer 19 is free.
+const L498 := preload("res://scripts/level/load498/load498.gd")
 const CHAR_LAYER := 1 << 18
 const LH := preload("res://scripts/level/cam146/lens_hide.gd")
 const NORMAL_FADE := 0.55
@@ -38,12 +39,26 @@ func _ready() -> void:
 	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 2.0): return
 	if not is_inside_tree(): return
 	var t0 := Time.get_ticks_msec()
-	for d in Game.level.find_children("*", "Decal", true, false): _fix(d as Decal)
-	_chars(Game.level)
-	_chars(Game.main if Game.main else Game.level)
+	if L498.ON:       # load498: a few ms a frame (what is added meanwhile goes through _added; _fix does each decal once)
+		get_tree().node_added.connect(_added)
+		var t := Time.get_ticks_usec()
+		var root: Node = Game.main if Game.main else Game.level       # (the level is under it)
+		var lists := [Game.level.find_children("*", "Decal", true, false), root.find_children("*", "MeshInstance3D", true, false)]
+		for k in 2:
+			for n in lists[k]:
+				if L498.due(t):
+					if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+					t = Time.get_ticks_usec()
+				if not is_instance_valid(n) or not (n as Node).is_inside_tree(): continue
+				if k == 0: _fix(n as Decal)
+				else: _char_mesh(n as MeshInstance3D)
+	else:
+		for d in Game.level.find_children("*", "Decal", true, false): _fix(d as Decal)
+		_chars(Game.level)
+		_chars(Game.main if Game.main else Game.level)
+		get_tree().node_added.connect(_added)
 	_up = true
 	if _a.has("--decal358-layerlog"): _layerlog()
-	get_tree().node_added.connect(_added)
 	stats.ms = Time.get_ticks_msec() - t0
 	if log_on: print("[decal358] ", stats)
 
