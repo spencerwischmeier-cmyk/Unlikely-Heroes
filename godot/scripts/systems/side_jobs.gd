@@ -616,7 +616,7 @@ func _near_lines(pp: Vector3) -> void:
 		var dn := pp.distance_to(npc.global_position)
 		# Mabbet chats: a nag when Vesk comes back with cameras still up, a goodbye as he leaves once they're gone
 		var close := dn < 6.0
-		if close != npc_near and not quiet and Game.data.collected.get("hint:job_cams", false) and t > npc_cd:
+		if close != npc_near and not quiet and not preload("res://scripts/level/voice498/voice498.gd").hush() and Game.data.collected.get("hint:job_cams", false) and t > npc_cd:
 			var done: bool = record("cams").get("done", false)
 			if close and not done: Snd.bark("mabbet", "nag", 0.8); npc_cd = t + 30.0
 			elif not close and done and dn < 9.0: Snd.bark("mabbet", "bye", 0.8); npc_cd = t + 45.0
