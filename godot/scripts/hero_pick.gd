@@ -5,7 +5,8 @@ extends RefCounted
 ## and cutscene/vesk_actor.gd drive either one; only the files and a few body measurements differ.
 
 static func dome() -> bool:
-	return not OS.get_cmdline_user_args().has("--hero-vesk")
+	# pack515: the website's build leaves Vesk's old files out (web/drop_unused.py), so the switch does nothing there
+	return not OS.get_cmdline_user_args().has("--hero-vesk") or not ResourceLoader.exists("res://models/vesk.glb")
 
 static func model() -> String:
 	return "res://models/hero_dome.glb" if dome() else "res://models/vesk.glb"

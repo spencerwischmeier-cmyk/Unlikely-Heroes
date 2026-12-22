@@ -179,7 +179,7 @@ func _mat(col: Color) -> StandardMaterial3D:
 # ---------------------------------------------------------------- the statue
 func _build_statue() -> void:
 	if statue != null and is_instance_valid(statue): return
-	if Game.level == null or not ResourceLoader.exists("res://models/vesk.glb"): return
+	if Game.level == null or not ResourceLoader.exists(preload("res://scripts/hero_pick.gd").model()): return
 	statue_spot = _statue_spot()
 	statue = Node3D.new(); statue.name = "FundStatue"
 	Game.level.add_child(statue)
