@@ -304,8 +304,9 @@ func _on_hurt(hull: int) -> void:
 		low_hull = true
 		_say("worry", {"delay": 1.7})
 
-func _on_found(kind: String, _id: String) -> void:
+func _on_found(kind: String, id: String) -> void:
 	last_activity = t
+	if preload("res://scripts/level/finds497/finds497.gd").in_flight(id) or preload("res://scripts/level/finds497/finds497.gd").l61_spent(kind): return   # finds497: it picks the line (one an area, never the same one twice)
 	if F290.skip_collect_line(): return   # find290: Dodger's bark already has the channel
 	if kind == "washer" or kind == "page": _say("collect", {"kind": kind, "delay": 0.8})
 

@@ -260,7 +260,7 @@ func gripe_done(id: String) -> void:
 	hud.root.add_child(card)
 	cards.append(card)
 	Snd.play("job_popup" if Snd.has_sound("job_popup") else "checkpoint", -4, 0.0, 0.0)
-	Snd.bark("dodger", "washer", 1.0)
+	if not preload("res://scripts/level/finds497/finds497.gd").ON: Snd.bark("dodger", "washer", 1.0)   # finds497: "A Lucky Washer!" is not what a Gripe is
 
 const CARD_LIFE := 4.6
 const STAMP_AT := 0.45

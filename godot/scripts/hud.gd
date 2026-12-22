@@ -14,6 +14,7 @@ const A297 := preload("res://scripts/level/aim297/aim297.gd")
 ## Prompt text starts with the key: "E   OPEN THE VAULT" (pad letters A/B/X/Y draw as face buttons).
 
 const HD := preload("res://scripts/ui/hud_draw.gd")
+const F497 := preload("res://scripts/level/finds497/finds497.gd")   # finds497: the counter ticks as a find lands
 const T27 := preload("res://scripts/systems/teach27.gd")   # weapon job chip after a swap (`--no-teach27`)
 const U495 := preload("res://scripts/level/ui495/ui495.gd")   # ui495: PC spacing / alignment fixes (--no-ui495)
 const T264 := preload("res://scripts/level/text264/text264.gd")   # text264: toast titles fit their card (`--no-text264`)
@@ -194,7 +195,10 @@ func _ready() -> void:
 	Game.boss_defeated.connect(func(n): boss_dead_name = n if boss_name == "" else boss_name; boss_dead_t = 2.2; set_boss("", 0.0))
 	Game.checkpoint_reached.connect(func(_p): save_t = 2.6)
 	Game.objective_set.connect(func(_id, text): _set_objective(text))
-	Game.collectible_found.connect(func(_k, _id): _refresh_collect(); collect_pop = 1.0; wallet_idle = 0.0)
+	Game.collectible_found.connect(func(_k, id):
+		wallet_idle = 0.0
+		if F497.in_flight(id): return      # finds497: the counter ticks when the find lands
+		_refresh_collect(); collect_pop = 1.0)
 	Game.player_hurt.connect(func(_h): vig_a = 0.75)
 	if Game.has_signal("player_hit_from"): Game.player_hit_from.connect(func(p): dmg_arrows.append({ pos = p, t = 0.0 }))
 	Game.zone_entered.connect(_zone_started)
@@ -339,7 +343,7 @@ func _refresh_collect() -> void:
 		for s in spots:
 			if s.kind != k[0]: continue
 			total += 1
-			if Game.is_collected(k[0], s.id): found += 1
+			if Game.is_collected(k[0], s.id) and not F497.in_flight(s.id): found += 1      # (a nib from the cache under it refreshes this too)
 		if total > 0: collect_counts.append([k[0], k[1], found, total])
 	# Chrome Nibs (systems/tuneup.gd): a running count, no total, once the first one is found
 	var nib_n := int(Game.data.get("nibs", 0))
@@ -745,7 +749,8 @@ func _draw_collect() -> void:
 	for c in collect_counts:
 		var done: bool = c[2] >= c[3]
 		HD.icon(ci, c[0], Vector2(x, 23), 11, c[1])
-		HD.text(ci, head, Vector2(x + 18, 31), str(c[2]) if c[3] < 0 else "%d/%d" % [c[2], c[3]], 19, GOLD if done and c[3] >= 0 else Color(1, 1, 1), 0, 5)
+		var pk := F497.count_pop(c[0], collect_pop)      # finds497: the number that went up jumps
+		HD.text(ci, head, Vector2(x + 18, 31 + roundf(pk * 2.0)), str(c[2]) if c[3] < 0 else "%d/%d" % [c[2], c[3]], 19 + roundi(pk * 7.0), (GOLD if done and c[3] >= 0 else Color(1, 1, 1)).lerp(GOLD, pk), 0, 5)
 		x += item_w
 
 # ---------------------------------------------------------------- draw: weapon

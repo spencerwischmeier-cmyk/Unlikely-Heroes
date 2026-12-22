@@ -15,6 +15,7 @@ const M := preload("res://scripts/mats.gd")
 const Device := preload("res://scripts/device.gd")
 const C94 := preload("res://scripts/level/card94/card94.gd")
 const F290 := preload("res://scripts/level/find290/find290.gd")
+const F497 := preload("res://scripts/level/finds497/finds497.gd")
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-finds496")
 
 # washer id -> [the lamp's foot, radius Vesk counts as there (m, across), what to look out at when no find is in sight]
@@ -168,7 +169,7 @@ func _start(s: Dictionary) -> void:
 	cur = s; t = 0.0; _looked = false; _target = Vector3.INF; _glints = 0; _next = 0.0
 	_breathe = Game.shake_scale > 0.0 and Game.cam != null and Game.cam.extra_fov == 0.0 and Game.cam.extra_boom == 0.0   # (an area's own reveal has it)
 	stats.beat += 1
-	Snd.play("os_chime", -8.0, 0.0, 0.5, 0.72)
+	if not F497.just_took(): Snd.play("os_chime", -8.0, 0.0, 0.5, 0.72)      # (he stepped in right onto the washer: its own chime is enough)
 	_look(s.lamp + Vector3(0, 0.3, 0), LOOK_AT)
 	if log_on: print("[finds496] beat %s" % s.id)
 

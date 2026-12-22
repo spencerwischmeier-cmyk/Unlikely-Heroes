@@ -86,7 +86,7 @@ func _init(owner_: Node) -> void:
 	_sq.shape = _ball; _sq.collision_mask = 1
 	_rq.collision_mask = 1
 	Game.player_hurt.connect(func(_h): react("flinch"))
-	Game.collectible_found.connect(func(_k, _id): react("spin" if t - _find_t > 4.0 or OS.get_cmdline_user_args().has("--no-dodger199-cp") else "hop"); _find_t = t)   # dodger199: a quick second find gets a hop
+	Game.collectible_found.connect(func(_k, id): react(preload("res://scripts/level/finds497/finds497.gd").body(id, "spin" if t - _find_t > 4.0 or OS.get_cmdline_user_args().has("--no-dodger199-cp") else "hop")); _find_t = t)   # dodger199: a quick second find gets a hop
 	Game.boss_defeated.connect(func(_n): react("cheer"))
 	Game.boss_started.connect(func(_n): _hide_from_big())
 	Game.combat_event.connect(_on_event)
