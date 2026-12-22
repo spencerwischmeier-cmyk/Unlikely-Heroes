@@ -10,6 +10,8 @@ extends RefCounted
 const M := preload("res://scripts/mats.gd")
 const S := preload("res://scripts/level/layout/spread.gd")
 
+const W516 := preload("res://scripts/level/wall516/wall516.gd")   # wall516: real brick on the Signal Flue (PC)
+
 const CHALK := Color(0.96, 0.95, 0.88, 0.75)
 
 static func on() -> bool:
@@ -22,7 +24,9 @@ static func build(L) -> void:
 	var dark: Material = L.mat_dark
 	var deck := M.deck(Color(0.84, 0.84, 0.86))
 	var paint := M.paint(Color(0.93, 0.7, 0.18))
+	if W516.on(): brick = W516.brick(Color(0.62, 0.42, 0.36), 0.85)
 	_flue(L, live, brick, dark, deck)
+	if W516.on(): W516.flue(L, Color(0.62, 0.42, 0.36))
 	_tram_sign(L, live, dark, paint)
 	_twin_lines(L, live, dark, deck)
 	_pop_line(L, live, dark, deck)

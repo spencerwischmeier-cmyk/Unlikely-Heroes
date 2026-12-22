@@ -15,6 +15,7 @@ extends RefCounted
 ##   --no-look46   leave it out
 
 const TK := preload("res://scripts/level/terrace/tkit.gd")
+const W516 := preload("res://scripts/level/wall516/wall516.gd")   # wall516: brick chimneys (PC)
 const Leaf := preload("res://scripts/level/leaf502/leaf502.gd")   # leaf502: real leaves in place of the green balls (PC)
 const Trim := preload("res://scripts/level/look_trim.gd")
 const Device := preload("res://scripts/device.gd")
@@ -530,7 +531,7 @@ static func _roof_clutter(T: Transform3D, wp: Vector3, n: Vector3) -> bool:
 			_add(TK.cone_mesh(), TK.mat("iron"), T * _tf(Vector3(0, 1.9, 0.55), Vector3(1.3, 0.3, 1.3)))
 			_solid(wp + n * 0.55 + Vector3(0, 0.8, 0), Vector3(1.3, 1.6, 1.3), T.basis)
 		2:   # a chimney with clay pots
-			_add(TK.box_mesh(), TK.mat("rock_dark"), T * _tf(Vector3(0, 0.9, 0.45), Vector3(0.75, 1.8, 0.75)), Color.WHITE, true)
+			_add(TK.box_mesh(), W516.brick(Color(0.6, 0.38, 0.3)) if W516.on() else TK.mat("rock_dark"), T * _tf(Vector3(0, 0.9, 0.45), Vector3(0.75, 1.8, 0.75)), Color.WHITE, true)
 			_add(TK.box_mesh(), TK.mat("rock"), T * _tf(Vector3(0, 1.85, 0.45), Vector3(0.9, 0.12, 0.9)))
 			for s in [-1, 1]: _add(TK.cyl_mesh(8), TK.mat("pot"), T * _tf(Vector3(s * 0.18, 2.1, 0.45), Vector3(0.24, 0.42, 0.24)))
 			_solid(wp + n * 0.45 + Vector3(0, 0.9, 0), Vector3(0.8, 1.8, 0.8), T.basis)
