@@ -13,6 +13,7 @@ extends RefCounted
 
 static var ON := not OS.get_cmdline_user_args().has("--no-vhit448")
 
+const H495 := preload("res://scripts/level/hurt495/hurt495.gd")
 const LEAN := [6.0, 11.0, 17.0]
 const TWIST := [5.0, 9.0, 14.0]
 const JOLT := [4.0, 7.0, 10.0]
@@ -49,6 +50,7 @@ static func pitch(p, dt: float) -> float:
 	_t += dt
 	_aim = p.aim_hold > 0.0 or Input.is_action_pressed("fire")
 	_locked = Game.input_locked
+	if H495.ko(): return deg_to_rad(H495.BUCKLE) * H495.ko_k() * _side.y   # hurt495: he buckles away from the hit that knocked him out
 	var k := _k()
 	if k <= 0.0 or _aim or _locked: applied = Vector3.ZERO; return 0.0
 	var a := deg_to_rad(LEAN[_tier]) * k
@@ -57,6 +59,7 @@ static func pitch(p, dt: float) -> float:
 
 ## player._animate: the body's roll (+ = toward his right) this tick
 static func roll(_p) -> float:
+	if H495.ko(): return deg_to_rad(H495.BUCKLE) * H495.ko_k() * _side.x
 	var k := _k()
 	if k <= 0.0 or _aim or _locked: return 0.0
 	return deg_to_rad(LEAN[_tier]) * k * _side.x

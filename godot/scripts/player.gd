@@ -682,7 +682,7 @@ func _try_stand() -> void:
 ## A small one-time HUD hint for a move (remembered in the save).
 func _hint(key: String, title: String, sub: String) -> void:
 	if _no_move_hints or Game.hud == null or not Game.hud.has_method("toast"): return
-	if Teach.seen(key): return
+	if Teach.seen(key) or preload("res://scripts/level/open495/open495.gd").hint_early(key): return   # open495: no wall kick card before the plaza is won
 	# through the teaching director: shown in a calm moment soon after the move, or again next time
 	Teach.request(key, func(): Game.hud.toast(title, sub, Color(0.55, 0.9, 1.0), 3.2, "up"), { prio = 2, ttl = 8.0, dur = 3.9, talk_ok = true })
 
@@ -1446,7 +1446,7 @@ func _update_weapon(dt: float) -> void:
 		for c in lancer_fx.get_children():
 			var mat: StandardMaterial3D = c.material_override
 			mat.emission = combat.weapon_color("arc_lancer").lerp(Color(1, 0.35, 0.2), hot * hot)
-			mat.emission_energy_multiplier = 1.5 + llv * 1.0 + (randf() * 4.0 if llv >= 5 else 0.0)
+			mat.emission_energy_multiplier = 1.5 + llv * 1.0 + (preload("res://scripts/level/a11y495/a11y495.gd").flicker() * 4.0 if llv >= 5 else 0.0)
 
 # ---------- jetpack flames ----------
 const JF425 = preload("res://scripts/level/jetfx425/jetfx425.gd")

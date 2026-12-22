@@ -67,6 +67,7 @@ var prev_hook = null
 var emit_t := 1.0
 var turbines_done := false
 var chat_t := 2.0
+const H495 := preload("res://scripts/level/hurt495/hurt495.gd")
 var lowpass := 20500.0
 var fountain_done := false
 var boss_phase2 := false
@@ -608,9 +609,9 @@ func _update_hero() -> void:
 	# low hull: a heartbeat and the music goes muffled
 	var hull: int = Game.combat.get("hull") if Game.combat and Game.combat.get("hull") != null else 8
 	var low := hull > 0 and hull <= 2 and not paused
-	Snd.loop("lowhp_beat", low, -12.0)
+	Snd.loop("lowhp_beat", low, H495.beat_db(hull))   # hurt495: louder and faster on the last cell
 	var menu := _in_pause_menu()
-	var want_lp := 700.0 if menu else (1400.0 if low else 20500.0)
+	var want_lp := 700.0 if menu else (1400.0 if low else H495.music_open(20500.0))   # hurt495: goes under with a knockout
 	lowpass = move_toward(lowpass, want_lp, get_process_delta_time() * (40000.0 if want_lp < lowpass else 9000.0))
 	Snd.menu_duck = menu
 	var lp := Snd.bus_fx("Music", "AudioEffectLowPassFilter")
