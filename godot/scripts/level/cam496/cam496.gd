@@ -70,7 +70,7 @@ static func ahead(rig: Node3D, from: Vector3, dir: Vector3, want: float, dt: flo
 					else: free_t = m
 			var v := (len - l) / maxf(tt - EARLY, 0.03)
 			_need = maxf(_need, v if tt < SOON else minf(v, CALM))
-	if _v_dbg: rig.set_meta(&"d495", "yr %.2f need %.1f v %.1f sl %s l %s" % [yr, _need, rig._boom_v, C495._sl.snapped(Vector3.ONE * 0.01), _ls]); _ls.clear()
+	if _v_dbg: rig.set_meta(&"d495", "yr %.2f need %.1f v %.1f sl %s side %.1f %s l %s" % [yr, _need, rig._boom_v, C495._sl.snapped(Vector3.ONE * 0.01), _sx, _sd.snapped(Vector3.ONE * 0.01), _ls]); _ls.clear()
 	if _need < LAZY: _need = 0.0
 	return minf(want, len - 0.06) if _need > 0.0 or (_plan and rig._boom_v < -1.5) else want
 
@@ -110,6 +110,8 @@ static var _sd := Vector3.ZERO
 static var _sd_to := Vector3.ZERO
 static var _sx := 0.0        # the side taken (local x, m; 0 = none)
 static var _st := 0
+static var _slate := 0.0
+static var _sno := 0.0
 static var _rig_id := 0
 
 ## added to the pivot's target each tick, after cam495's slide
@@ -118,7 +120,11 @@ static func side(rig: Node3D, pos: Vector3, tgt: Vector3, dt: float) -> Vector3:
 	if rig.get_instance_id() != _rig_id: _rig_id = rig.get_instance_id(); _sd = Vector3.ZERO; _sd_to = Vector3.ZERO; _sx = 0.0; _yp = NAN; _yr = 0.0
 	_st += 1
 	if C495._swinging(rig) or absf(_yr) > SIDE_YR: _sx = 0.0; _sd_to = Vector3.ZERO
-	elif _st % 4 == 0: _sd_to = _side_for(rig, pos, tgt)
+	elif _st % 4 == 0: _sd_to = Vector3.ZERO if _sno > 0.0 else _side_for(rig, pos, tgt)
+	# it can't get there (something in between): leave it for a while
+	_sno = maxf(_sno - dt, 0.0)
+	_slate = _slate + dt if _sx != 0.0 and _sd_to.distance_to(_sd) < 0.05 and (rig.global_position - tgt - _sd).length() > 0.3 else 0.0
+	if _slate > 0.25: _slate = 0.0; _sno = 1.5; _sx = 0.0; _sd_to = Vector3.ZERO
 	if _sd_to == Vector3.ZERO and _sd == Vector3.ZERO: return _sd
 	_sd = _sd.move_toward(_sd_to, minf(SIDE_V, 1.0 + 9.0 * _sd.distance_to(_sd_to)) * dt)
 	return _sd
@@ -135,7 +141,7 @@ static func _side_for(rig: Node3D, pos: Vector3, tgt: Vector3) -> Vector3:
 	for sg in [1.0, -1.0]:
 		for x in SIDE_X:
 			var mv: Vector3 = bx * (x * sg)
-			var c := C495._cast(rig, axis, mv, 0.3)
+			var c := C495._cast(rig, axis, mv, C495.CLEAR + 0.01)       # (narrower: clear() would push it back, and it would shiver there)
 			if c.size() == 0 or c[0] < 1.0: break
 			var lens := axis + mv + dir * _free(rig, axis + mv, dir)
 			var score := _inside(rig, lens, chest)
