@@ -25,6 +25,7 @@ const T302 := preload("res://scripts/level/truth302/truth302.gd")   # truth302: 
 const B388 := preload("res://scripts/level/bark388/bark388.gd")   # bark388: a line that no longer fits the moment is not said
 const V282 := preload("res://scripts/level/vo282/vo282.gd")   # vo282: per-line voice trims
 const S340 := preload("res://scripts/level/seams340/seams340.gd")   # seams340: no sound cut dead at a hand-over
+const H517 := preload("res://scripts/level/hold517/hold517.gd")
 const S322 := preload("res://scripts/level/subs322/subs322.gd")   # subs322: reading time before the next queued line
 const V176 := preload("res://scripts/level/voice176/voice176.gd")   # voice176: one budget for all voice lines (pacing, mission hold, Vesk gain, ducking)
 const DIR := "res://audio/sfx/"
@@ -696,6 +697,7 @@ func talking() -> bool:
 func _play_hold() -> bool:
 	var rem := _hold_until - Time.get_ticks_msec() / 1000.0
 	if rem <= 0.05: return false
+	if H517.ON: H517.play(voice_player, rem); return true   # hold517: one kept clip, a new one waits for the mixer
 	var w := AudioStreamWAV.new()
 	w.format = AudioStreamWAV.FORMAT_8_BITS; w.mix_rate = 4000
 	var d := PackedByteArray(); d.resize(int(rem * 4000.0)); d.fill(0)
