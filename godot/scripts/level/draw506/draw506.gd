@@ -13,6 +13,7 @@ extends Node
 ## compared whole: a change nobody passed on is copied, and a batch whose mesh was swapped goes back to casting itself.
 const D498 := preload("res://scripts/level/draw498/draw498.gd")
 const L572 := preload("res://scripts/level/lod572/lod572.gd")   # far versions
+const O612 := preload("res://scripts/level/o612/o612.gd")
 const Device := preload("res://scripts/device.gd")
 static var _on := -1
 static var _kept := {}               # Mesh -> per surface [points, indices, all arrays (null: a plain material)]
@@ -116,8 +117,8 @@ func _plan() -> void:
 			else: seen[c] = true
 			how.append(c)
 		if m.get_surface_count() - own - seen.size() < 2: _made[m] = null; continue
-		todo.append([m, _kept[m], how, [], by[m]])
-	_kept.clear()
+		todo.append([m, _kept[m], how, [], by[m], O612.old_of(m)])
+	_kept.clear(); O612.forget()
 	_todo = todo
 	_jobs.append_array(todo)
 	if not todo.is_empty(): _tid = WorkerThreadPool.add_group_task(_join, todo.size(), -1, false, "draw506")
@@ -153,7 +154,9 @@ func _join(i: int) -> void:
 				for k: int in si: ix.append(base + k)
 		if not ix.is_empty():
 			var w := D498.weld(v, ix)
-			j[3].append([c, w, L572.lods(w)])
+			var far := L572.lods(w)
+			O612.add_old_shadow(j[5], j[2], c, w, far, j[1])   # o612
+			j[3].append([c, w, far])
 
 func _put_up() -> void:
 	var j: Array = _jobs.back()
