@@ -134,6 +134,20 @@ func _start(u0 := 0.0, extra := 0.0) -> void:
 		tr.d = flown
 		if u0 >= 1.0: tr.done = true
 
+var _cleared := false
+func _clear() -> void:
+	_cleared = true
+	for tr in _trails:
+		for sg in tr.segs:
+			var i: int = sg.i
+			if i < 0: continue
+			_mm.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ONE * 0.001), Vector3(0, -5000, 0)))
+			_mm.set_instance_color(i, Color(1, 1, 1, 0))
+			_free.append(i); sg.i = -1
+		_cm.set_instance_transform(int(tr.k), Transform3D(Basis().scaled(Vector3.ONE * 0.001), Vector3(0, -5000, 0)))
+	_trails.clear()
+	if log_on: print("[atmos499] the level is done (a Continue): no contrails")
+
 func _lay(tr: Dictionary, t0: float) -> void:
 	if _free.is_empty(): return
 	var i: int = _free.pop_back()
@@ -144,6 +158,8 @@ func _lay(tr: Dictionary, t0: float) -> void:
 func _process(dt: float) -> void:
 	_t += dt
 	var over := R245.level_done()
+	# a Continue on a finished save: the city is already free, so the crossings laid at the start are cleared at once
+	if over and not _cleared and _t < 20.0: _clear()
 	# craft fly every frame (they are specks, but they move fast)
 	for tr in _trails:
 		if tr.done: continue
