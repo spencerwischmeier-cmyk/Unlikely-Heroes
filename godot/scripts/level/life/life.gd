@@ -92,7 +92,7 @@ func _process(dt: float) -> void:
 func _refresh() -> void:
 	var pp := _player_pos()
 	_calm_cache.clear()
-	var ready := Engine.get_physics_frames() > 30
+	var ready := preload("res://scripts/level/cont505/cont505.gd").ticks(self) > 30
 	for g in groups:
 		var d: Dictionary = g.d
 		var r: float = d.get("r", 45.0) * _reach

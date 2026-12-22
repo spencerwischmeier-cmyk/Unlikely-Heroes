@@ -104,7 +104,7 @@ func _ready() -> void:
 	Game.boss_health.connect(_on_boss_health)
 	Game.boss_defeated.connect(func(n: String): if n == "CRANE BOT": calm = true)
 	get_tree().node_added.connect(_on_node_added)
-	for t in [0.5, 3.0]: get_tree().create_timer(t).timeout.connect(_route_all)
+	for t in [0.5, 3.0]: get_tree().create_timer(t).timeout.connect(_route_all.bind(t > 1.0))
 	if args.has("--audio-test"): _self_test.call_deferred()
 	for a in args: if a.begins_with("--audio-mix="): _mix_capture.call_deferred(a.substr(12))
 	if preload("res://scripts/systems/mix63_capture.gd").wanted(): _mix63_cap()   # mix63 debug capture
@@ -124,7 +124,13 @@ func _hornet_hum(n: Node) -> void:
 	var p: Node = n.get_node_or_null("SndLoop")
 	if p: p.pitch_scale = randf_range(1.5, 1.75)
 
-func _route_all() -> void:
+func _route_all(later := false) -> void:
+	if later and preload("res://scripts/level/first506/first506.gd").ON:      # first506: the second look a few ms a frame
+		for k in ["AudioStreamPlayer3D", "AudioStreamPlayer"]:
+			var got: Variant = await preload("res://scripts/level/load501/load501.gd").all(get_tree().root, k, self)
+			if got == null: return
+			for n in got: if is_instance_valid(n): _route(n)
+		return
 	for n in get_tree().root.find_children("*", "AudioStreamPlayer3D", true, false): _route(n)
 	for n in get_tree().root.find_children("*", "AudioStreamPlayer", true, false): _route(n)
 

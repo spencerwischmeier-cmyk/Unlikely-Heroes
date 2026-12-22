@@ -20,6 +20,7 @@ const Props := preload("res://scripts/level/react/react44_props.gd")
 const PropSnd := preload("res://scripts/level/react/prop_sounds.gd")   # snd50: a sound per prop kind
 const Device := preload("res://scripts/device.gd")
 
+const P499 := preload("res://scripts/level/perf499/perf499.gd")
 const G := 18.0
 const R274 := preload("res://scripts/level/rest274/rest274.gd")
 const NEAR_R := 30.0
@@ -164,6 +165,7 @@ func _process(dt: float) -> void:
 			var h: Vector3 = it.home
 			var dx := h.x - pp.x; var dz := h.z - pp.z
 			if dx * dx + dz * dz < r2 and absf(h.y - pp.y) < 14.0: near.append(it)
+		if P499.ON: _near499()
 	if not near.is_empty() or not active.is_empty():
 		_track(pl, pp, dt)
 		_bolts(pp, dt)
@@ -191,11 +193,21 @@ func _track(pl, pp: Vector3, dt: float) -> void:
 	_prev_grounded = grounded
 	for it in near:
 		if it.cd > 0.0: it.cd -= dt
-		if it.has("vend_cd") and it.vend_cd > 0.0: it.vend_cd -= dt
+		if not P499.ON and it.has("vend_cd") and it.vend_cd > 0.0: it.vend_cd -= dt
+	if P499.ON:
+		for it in _vends: if it.vend_cd > 0.0: it.vend_cd -= dt
 	var brush := dashing and hs > 5.0
 	var run := hs > 6.0
 	if not (brush or run): return
-	for it in near:
+	if P499.ON and _home.size() != near.size(): _near499()      # (break394 takes a broken prop out between refreshes)
+	for i in near.size():
+		if i >= near.size(): break
+		if P499.ON and _reach2[i] >= 0.0:      # perf499: out of its own reach (nothing below would happen)
+			var q := _home[i]; var qx := q.x - pp.x; var qz := q.z - pp.z
+			if qx * qx + qz * qz >= _reach2[i]:
+				if P499.CHECK: _check_reach(near[i], pp)
+				continue
+		var it: Dictionary = near[i]
 		var h: Vector3 = it.home
 		if absf(pp.y - it.floor_y) > 2.6 and it.sub != "vend": continue
 		var dx := h.x - pp.x; var dz := h.z - pp.z
@@ -336,6 +348,7 @@ func _bolts(pp: Vector3, dt: float) -> void:
 	var cb = Game.combat
 	if cb == null or not is_instance_valid(cb):
 		return
+	_pts_ok = false
 	var seen := {}
 	for b in cb.bolts:
 		var nd = b.node
@@ -358,6 +371,23 @@ func _bolt_seg(a: Vector3, b: Vector3, vel: Vector3) -> void:
 	var ab := b - a
 	var l2 := ab.length_squared()
 	var dir := Vector3(vel.x, 0, vel.z).normalized()
+	if P499.ON:
+		if not _pts_ok or _pts.size() != near.size(): _read_pts()
+		var box := AABB(a, Vector3.ZERO).expand(b).grow(1.1)      # (the widest reach below is 1 m)
+		if P499.CHECK: _check_seg(a, ab, l2, box)
+		for i in _pts.size():
+			if i >= near.size(): break
+			if not box.has_point(_pts[i]): continue
+			var it: Dictionary = near[i]
+			if it.cd > 0.0 or it.kind == "puddle": continue
+			var c := _pts[i]
+			var k := clampf((c - a).dot(ab) / l2, 0.0, 1.0)
+			var r := _bolt_r(it)
+			if (a + ab * k).distance_squared_to(c) < r * r:
+				if it.kind == "knock": kick(it, dir, 0.6)
+				else: hit(it, dir, 0.9, c)
+				_read_pts()         # (a hit can put a can somewhere new)
+		return
 	for it in near:
 		if it.cd > 0.0 or it.kind == "puddle": continue
 		var c: Vector3 = it.home
@@ -373,6 +403,70 @@ func _bolt_seg(a: Vector3, b: Vector3, vel: Vector3) -> void:
 		if (a + ab * k).distance_squared_to(c) < r * r:
 			if it.kind == "knock": kick(it, dir, 0.6)
 			else: hit(it, dir, 0.9, c)
+
+# ---------------------------------------------------------------- perf499: what is near, in packed arrays
+var _home := PackedVector3Array()       # near[i].home
+var _reach2 := PackedFloat32Array()     # the widest reach of near[i] for a running or dashing Vesk, squared (-1: look at it)
+var _vends: Array = []                  # the ones with a vend_cd
+var _pts := PackedVector3Array()        # where a bolt would hit near[i] this frame
+var _pts_ok := false
+
+func _near499() -> void:
+	_home.clear(); _reach2.clear(); _vends.clear(); _pts_ok = false
+	for it in near:
+		_home.append(it.home)
+		var r := -1.0                     # (knock props move: read where they are)
+		match it.kind:
+			"swing": r = maxf(float(it.reach), float(it.brush)) + 0.01
+			"puddle": r = float(it.rad) + 0.21
+		_reach2.append(r * r if r >= 0.0 else -1.0)
+		if it.has("vend_cd"): _vends.append(it)
+
+func _read_pts() -> void:
+	_pts.resize(near.size()); _pts_ok = true
+	for i in near.size(): _pts[i] = _bolt_at(near[i])
+
+func _bolt_at(it: Dictionary) -> Vector3:
+	if it.kind == "knock": return (it.node as Node3D).global_position
+	if it.kind == "puddle": return it.home
+	match it.sub:
+		"lamp", "bell", "banner": return it.home + Vector3(0, -0.4, 0)
+		"drum": return it.home + Vector3(0, 0.5, 0)
+		"sheet": return it.home + Vector3(0, 0.55, 0)
+		"vend": return it.home + Vector3(0, 1.0, 0)
+		"tuft", "shrub": return it.home + Vector3(0, 0.4, 0)
+	return it.home
+
+func _bolt_r(it: Dictionary) -> float:
+	match it.sub:
+		"banner": return 1.0
+		"lamp", "bell", "drum", "sheet", "vend": return 0.7
+	return 0.55
+
+## (--perf499-check) the old bolt loop's hits against the new one's, before either acts
+func _check_seg(a: Vector3, ab: Vector3, l2: float, box: AABB) -> void:
+	for i in near.size():
+		var it: Dictionary = near[i]
+		if it.cd > 0.0 or it.kind == "puddle": continue
+		var c: Vector3 = it.home
+		if it.kind == "knock": c = (it.node as Node3D).global_position
+		elif it.sub == "lamp" or it.sub == "bell" or it.sub == "banner": c = it.home + Vector3(0, -0.4, 0)
+		elif it.sub == "drum": c = it.home + Vector3(0, 0.5, 0)
+		elif it.sub == "sheet": c = it.home + Vector3(0, 0.55, 0)
+		elif it.sub == "vend": c = it.home + Vector3(0, 1.0, 0)
+		elif it.sub == "tuft" or it.sub == "shrub": c = it.home + Vector3(0, 0.4, 0)
+		var r: float = 0.7 if it.sub in ["lamp", "bell", "banner", "drum", "sheet", "vend"] else 0.55
+		if it.sub == "banner": r = 1.0
+		var was := (a + ab * clampf((c - a).dot(ab) / l2, 0.0, 1.0)).distance_squared_to(c) < r * r
+		var p := _pts[i]; var r2 := _bolt_r(it)
+		var now := box.has_point(p) and (a + ab * clampf((p - a).dot(ab) / l2, 0.0, 1.0)).distance_squared_to(p) < r2 * r2
+		P499.check("react44 bolts", was == now)
+		if was: P499.check("react44 bolt hits", now)
+
+func _check_reach(it: Dictionary, pp: Vector3) -> void:
+	var h: Vector3 = it.home; var d2 := (h.x - pp.x) * (h.x - pp.x) + (h.z - pp.z) * (h.z - pp.z)
+	var r: float = maxf(it.reach, it.brush) if it.kind == "swing" else float(it.rad) + 0.2
+	P499.check("react44 reach", it.kind != "knock" and d2 >= r * r)
 
 # ---------------------------------------------------------------- stepping the moving ones
 func _step_active(dt: float, pp: Vector3) -> void:

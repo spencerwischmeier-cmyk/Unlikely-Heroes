@@ -193,7 +193,7 @@ func _bot_step(it: Dictionary, dt: float, pp: Vector3, d: float) -> void:
 		c.visible = it.dir < 0 or it.pause > 0.0
 
 func _process(dt: float) -> void:
-	if Engine.get_physics_frames() < 150: return   # the level's colliders must be in the physics space before spots are picked
+	if preload("res://scripts/level/cont505/cont505.gd").ticks(self) < 150: return   # the level's colliders must be in the physics space before spots are picked
 	super(dt)
 	if not shown: return
 	# workers step out of sight when a bot comes near and come back when it is quiet again (scenery: no bodies)
