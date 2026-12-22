@@ -333,7 +333,6 @@ func _luggage(holder: Node3D, h: float) -> Node3D:
 		_bag.strap = StandardMaterial3D.new(); (_bag.strap as StandardMaterial3D).albedo_color = Color(0.25, 0.18, 0.12)
 		_bag.box = BoxMesh.new(); (_bag.box as BoxMesh).size = Vector3(0.62, 0.42, 0.26)
 		_bag.band = BoxMesh.new(); (_bag.band as BoxMesh).size = Vector3(0.64, 0.06, 0.28)
-		preload("res://scripts/level/case544/case544.gd").dress(_bag)
 	var b := Node3D.new(); holder.add_child(b)
 	var mats: Array = _bag.mats
 	var mi := MeshInstance3D.new(); mi.mesh = _bag.box; mi.material_override = mats[rng.randi() % mats.size()]; b.add_child(mi)
