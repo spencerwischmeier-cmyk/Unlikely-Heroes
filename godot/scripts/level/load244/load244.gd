@@ -15,6 +15,9 @@ static func _src_hash(script_path: String) -> String:
 	if _hashes.has(script_path): return _hashes[script_path]
 	var src := FileAccess.get_file_as_string(script_path)
 	var h := "%08x" % (hash(src) & 0xffffffff) if src != "" else "nosrc"
+	if src == "":   # load599: a pack has no script text, so key by the compiled script
+		var c599: String = preload("res://scripts/level/load599/load599.gd").compiled_hash(script_path)
+		if c599 != "": h = c599
 	_hashes[script_path] = h
 	return h
 

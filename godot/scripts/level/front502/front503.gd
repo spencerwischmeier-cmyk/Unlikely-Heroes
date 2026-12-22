@@ -150,6 +150,7 @@ static func _commit(am: ArrayMesh, out: Array, m: Material) -> void:
 	a[Mesh.ARRAY_TEX_UV] = out[3]; a[Mesh.ARRAY_TEX_UV2] = out[4]; a[Mesh.ARRAY_COLOR] = out[5]
 	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
 	am.surface_set_material(am.get_surface_count() - 1, m)
+	preload("res://scripts/level/draw506/draw506.gd").keep_more(am, a, m)   # draw506
 
 func _process(dt: float) -> void:
 	_t -= dt

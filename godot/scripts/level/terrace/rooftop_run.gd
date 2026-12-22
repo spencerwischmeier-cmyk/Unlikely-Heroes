@@ -14,6 +14,7 @@ extends RefCounted
 
 const TK := preload("res://scripts/level/terrace/tkit.gd")
 const M := preload("res://scripts/mats.gd")
+const C577 := preload("res://scripts/level/crown577/crown577.gd")   # crown577: shapes of their own on PC
 const Sec := preload("res://scripts/level/areas/w_secrets.gd")
 const Market := preload("res://scripts/level/terrace/market_look.gd")
 const Device := preload("res://scripts/device.gd")
@@ -65,9 +66,9 @@ static func _spring_awning(L: Node3D) -> void:
 	for s in [-1, 1]:
 		TK.add(TK.box_mesh(), TK.mat("wood_dark"), TK.tf(Vector3(x + s * 1.5, AWNING_Y / 2, front - 0.1), Vector3(0.14, AWNING_Y, 0.14)))
 	# crates to climb on
-	TK.block(Vector3(x + 0.9, 0.45, 26.25), Vector3(0.9, 0.9, 0.9), "wood")
+	if not C577.crate(TK, Vector3(x + 0.9, 0.45, 26.25), Vector3(0.9, 0.9, 0.9)): TK.block(Vector3(x + 0.9, 0.45, 26.25), Vector3(0.9, 0.9, 0.9), "wood")
 	TK.add(TK.box_mesh(), TK.mat("wood_dark"), TK.tf(Vector3(x + 0.9, 0.9, 26.25), Vector3(0.96, 0.06, 0.96)), false)
-	TK.block(Vector3(x + 1.85, 0.3, 26.5), Vector3(0.7, 0.6, 0.7), "wood", true, Vector3(0, 0.3, 0))
+	if not C577.crate(TK, Vector3(x + 1.85, 0.3, 26.5), Vector3(0.7, 0.6, 0.7), Vector3(0, 0.3, 0)): TK.block(Vector3(x + 1.85, 0.3, 26.5), Vector3(0.7, 0.6, 0.7), "wood", true, Vector3(0, 0.3, 0))
 	# the taut canvas: its own node so the bounce squashes it like a pad; one mesh (a surface per material)
 	var n := Node3D.new(); n.name = "SpringAwning"; n.position = Vector3(x, AWNING_Y, mid_z); L.add_child(n)
 	var mi := MeshInstance3D.new(); mi.mesh = _awning_mesh(front - ROOF_Z.y); n.add_child(mi)
@@ -82,7 +83,7 @@ static func _spring_awning(L: Node3D) -> void:
 static func _awning_mesh(d: float) -> Mesh:
 	if _mats.has("awning"): return _mats["awning"]
 	var parts := { "cloth_teal": [], "cloth_cream": [], "brass": [], "g": [] }
-	var box := TK.box_mesh(); var coil := TorusMesh.new(); coil.inner_radius = 0.12; coil.outer_radius = 0.17; coil.rings = 12; coil.ring_segments = 6
+	var box := TK.box_mesh(); var coil := TorusMesh.new(); coil.inner_radius = 0.12; coil.outer_radius = 0.17; coil.rings = 12 if not C577.ON else 28; coil.ring_segments = 6 if not C577.ON else 8
 	for i in 6:
 		parts["cloth_teal" if i % 2 == 0 else "cloth_cream"].append([box, TK.tf(Vector3(-1.29 + i * 0.517, -0.03, 0.05), Vector3(0.517, 0.06, d + 0.1))])
 	parts.g.append([box, TK.tf(Vector3(0, 0.0, d / 2 + 0.06), Vector3(3.2, 0.08, 0.08))])
@@ -132,12 +133,12 @@ static func _ladder() -> void:
 	var z := 22.9
 	var y0 := KETTLE.y
 	for s in [-1, 1]:
-		TK.add(TK.box_mesh(), TK.mat("wood_dark"), TK.tf(Vector3(wx, y0 + 1.05, z + s * 0.28), Vector3(0.08, 2.1, 0.08)), false)
+		TK.add(C577.mesh("stile", TK.box_mesh()), TK.mat("wood_dark"), TK.tf(Vector3(wx, y0 + 1.05, z + s * 0.28), Vector3(0.08, 2.1, 0.08)), false)
 	for i in 5:
-		TK.add(TK.box_mesh(), TK.mat("wood"), TK.tf(Vector3(wx, y0 + 0.3 + i * 0.42, z), Vector3(0.06, 0.06, 0.62)), false)
+		TK.add(C577.mesh("rung", TK.box_mesh()), TK.mat("wood"), TK.tf(Vector3(wx, y0 + 0.3 + i * 0.42, z), Vector3(0.06, 0.06, 0.62)), false)
 	# the snapped top dangling off one rail
-	TK.add(TK.box_mesh(), TK.mat("wood_dark"), TK.tf(Vector3(wx - 0.1, y0 + 2.35, z - 0.42), Vector3(0.08, 0.7, 0.08), Vector3(0.7, 0, 0)), false)
-	TK.add(TK.box_mesh(), TK.mat("wood"), TK.tf(Vector3(wx - 0.1, y0 + 2.45, z - 0.5), Vector3(0.06, 0.06, 0.5), Vector3(0.7, 0, 0)), false)
+	TK.add(C577.mesh("stile", TK.box_mesh()), TK.mat("wood_dark"), TK.tf(Vector3(wx - 0.1, y0 + 2.35, z - 0.42), Vector3(0.08, 0.7, 0.08), Vector3(0.7, 0, 0)), false)
+	TK.add(C577.mesh("rung", TK.box_mesh()), TK.mat("wood"), TK.tf(Vector3(wx - 0.1, y0 + 2.45, z - 0.5), Vector3(0.06, 0.06, 0.5), Vector3(0.7, 0, 0)), false)
 	# the lip: a brass rail with a warm glow strip along the roof edge
 	var cz := (ROOF_Z.x + ROOF_Z.y) / 2
 	TK.add(TK.box_mesh(), TK.mat("brass"), TK.tf(Vector3(wx + 0.02, BOLT.y - 0.06, cz), Vector3(0.12, 0.12, ROOF_Z.y - ROOF_Z.x)), false)

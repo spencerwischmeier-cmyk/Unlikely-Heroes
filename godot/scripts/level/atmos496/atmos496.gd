@@ -54,6 +54,11 @@ var _figs: Array = []                      # { o: Vector3 (inside), n: Vector3, 
 # atmos497 (the city after the Crane Bot): `rec` 0..1 = how far the city has recovered. More windows lit (rooms lit longer,
 # dark for less), figures out on the balconies more often and for longer. 0 = as before (atmos496 alone never changes it).
 var rec := 0.0
+# atmos501 (the panic's outages and the ease-back): per window 0 (as atmos496) .. 1 (out: held dark), written by atmos501;
+# `outage_dirty` makes the next 4 Hz pass rewrite every window. Empty = no outages (atmos496 alone never fills it).
+var outage := PackedFloat32Array()
+var outage_dirty := false
+var win_at := PackedVector3Array()         # each window's spot (SkyWorld frame), for atmos501's districts
 var roofs: Array = []                      # the flat roofs: { hs (house), fan: bool, line: float (+-1 the edge its line is on, 0 none) }
 
 static func on() -> bool:
@@ -192,6 +197,7 @@ func _build_facades(B, houses: Array) -> void:
 			var on_ := float(e[3]) < 0.34
 			var lit: Color = WIN_LIT[rng.randi() % WIN_LIT.size()]
 			_win.append({ on = on_, lit = lit, k = 1.0 if on_ else 0.0, next = rng.randf_range(10.0, 140.0) })
+			win_at.append(e[0])
 			_wmm.set_instance_color(i, WIN_DARK.lerp(lit, 1.0 if on_ else 0.0))
 			if on_: stats.lit += 1
 		_mmi(_wmm, _unshaded(), "Atmos496Windows")
@@ -238,7 +244,7 @@ func snap_rec(v: float) -> void:
 		w.on = rng.randf() < share
 		w.k = 1.0 if w.on else 0.0
 		w.next = rng.randf_range(5.0, 140.0)
-		if _wmm: _wmm.set_instance_color(i, WIN_DARK.lerp(w.lit, float(w.k)))
+		if _wmm: _wmm.set_instance_color(i, win_col(i, w))
 	for i in _figs.size():
 		var f: Dictionary = _figs[i]
 		var out_ := rng.randf() < 0.4 * v
@@ -246,6 +252,11 @@ func snap_rec(v: float) -> void:
 		f.out = 1.0 if out_ else 0.0
 		f.t = rng.randf_range(4.0, 30.0) if out_ else rng.randf_range(5.0, 60.0) * (1.0 - 0.65 * v)
 		if _bmm: _place_fig(i)
+
+## window i's colour: dark .. its lit colour by its own ease, held down by atmos501's outage
+func win_col(i: int, w: Dictionary) -> Color:
+	var o := outage[i] if i < outage.size() else 0.0
+	return WIN_DARK.lerp(w.lit, smoothstep(0.0, 1.0, float(w.k)) * (1.0 - o))
 
 ## figure i: inside the wall (out 0) .. on the balcony (out 1), standing at the rail
 func _place_fig(i: int) -> void:
@@ -375,9 +386,10 @@ func _process(dt: float) -> void:
 						w.on = not bool(w.on)
 						w.next = _rng.randf_range(25.0, 140.0) * ((1.0 + rec) if w.on else 0.6 * (1.0 - 0.5 * rec))
 				var goal := 1.0 if w.on else 0.0
-				if not is_equal_approx(float(w.k), goal):
+				if not is_equal_approx(float(w.k), goal) or outage_dirty:
 					w.k = move_toward(float(w.k), goal, _wt / 2.5)
-					_wmm.set_instance_color(i, WIN_DARK.lerp(w.lit, smoothstep(0.0, 1.0, float(w.k))))
+					_wmm.set_instance_color(i, win_col(i, w))
+			outage_dirty = false
 			_wt = 0.0
 	if _fmm:
 		_ft += dt

@@ -15,9 +15,12 @@ extends RefCounted
 ##   --no-look46   leave it out
 
 const TK := preload("res://scripts/level/terrace/tkit.gd")
+const W516 := preload("res://scripts/level/wall516/wall516.gd")   # wall516: brick chimneys (PC)
+const Leaf := preload("res://scripts/level/leaf502/leaf502.gd")   # leaf502: real leaves in place of the green balls (PC)
 const Trim := preload("res://scripts/level/look_trim.gd")
 const Device := preload("res://scripts/device.gd")
 const React := preload("res://scripts/level/areas/x_react44.gd")
+const Market547 := preload("res://scripts/level/trim530/market547.gd")
 const Fix161 := preload("res://scripts/level/look46/fix161.gd")
 const Shots := preload("res://scripts/level/terrace/market_shots.gd")
 
@@ -137,11 +140,16 @@ static func _drop() -> Mesh:
 
 # ------------------------------------------------------------------ batching
 static func _add(mesh: Mesh, mat: Material, xf: Transform3D, col := Color.WHITE, shadow := false) -> void:
+	if Market547.take(mesh, mat, xf, col, shadow): return      # market547: put up once its wall is found
 	var key := "%d_%d" % [mesh.get_instance_id(), mat.get_instance_id()]
 	if not _b.has(key): _b[key] = { mesh = mesh, mat = mat, xf = [], col = [], shadow = shadow }
 	var d: Dictionary = _b[key]
 	d.xf.append(xf); d.col.append(col)
 	_n += 1
+
+## market547: what its finished pieces are drawn with
+static func _k() -> Dictionary:
+	return { add = _add, tint = _tint() }
 
 static func _flush(parent: Node3D) -> int:
 	var batches := 0
@@ -224,6 +232,7 @@ static func build(L: Node3D) -> void:
 			stalls.append(l)
 	var terrace := _scan(TERRACE, -1.0, 16.0)
 	var gardens := _scan(GARDENS, 6.0, 26.0)
+	Market547.begin()
 	_dress(terrace, true)
 	_dress(gardens, false)
 	for l: Label3D in stalls: _stall_goods(l)
@@ -231,6 +240,7 @@ static func build(L: Node3D) -> void:
 	var n := _n
 	if OS.get_cmdline_user_args().has("--look46-dump"): Fix161.dump(_root, _placed)
 	var batches := _flush(_root)
+	Market547.end(L, _root, [TERRACE, GARDENS])
 	if OS.get_cmdline_user_args().has("--look46-stats"):
 		print("[look46] terrace %d floor pts %d walls, gardens %d floor pts %d walls, %d stalls, %d pieces in %d batches, %d bodies, %d ms" % [
 			terrace.floors.size(), terrace.walls.size(), gardens.floors.size(), gardens.walls.size(), stalls.size(), n, batches,
@@ -313,15 +323,15 @@ static func _dress(sc: Dictionary, market: bool) -> void:
 		if roof and caps.roof > 0 and roll < 0.35 and not _near("roof", wp, 3.4):
 			if _roof_clutter(T, wp, n): caps.roof -= 1; _note("roof", wp); continue
 		if caps.pipe > 0 and h >= 3.0 and roll < 0.12 and not _near("pipe", wp, 7.0):
-			_pipe(T, minf(h - 0.3, 4.6), market); caps.pipe -= 1; _note("pipe", wp); continue
+			_pipe(T, minf(h - 0.3, 4.6), market); Market547.let_go(); caps.pipe -= 1; _note("pipe", wp); continue
 		if caps.ivy > 0 and roll < (0.3 if market else 0.4) and not _near("ivy", wp, 3.5):
 			_ivy(T, minf(h, 4.5), market); caps.ivy -= 1; _note("ivy", wp)
 		elif caps.planter > 0 and h >= 2.6 and roll > 0.88 and not _near("planter", wp, 4.5):
-			_hang_pot(T); caps.planter -= 1; _note("planter", wp)
+			_hang_pot(T); Market547.let_go(); caps.planter -= 1; _note("planter", wp)
 		elif caps.lamp > 0 and h >= 2.6 and roll > 0.8 and roll <= 0.88 and not _near("lamp", wp, 5.5):
-			_wall_lamp(T); caps.lamp -= 1; _note("lamp", wp)
+			_wall_lamp(T); Market547.let_go(); caps.lamp -= 1; _note("lamp", wp)
 		elif caps.poster > 0 and roll > 0.5 and roll <= 0.6 and not _near("poster", wp, 3.0):
-			_poster(T); caps.poster -= 1; _note("poster", wp)
+			_poster(T); Market547.let_go(); caps.poster -= 1; _note("poster", wp)
 		elif roll > 0.62 and roll <= 0.8 and not _near("clutter", wp, 3.2) and not _by_label(wp, 3.5):
 			var done := false
 			if market:
@@ -337,11 +347,15 @@ static func _dress(sc: Dictionary, market: bool) -> void:
 			var len := _rng.randf_range(1.4, minf(h, 3.6))
 			var col := Color(0.2, 0.14, 0.1, 0.5) if market else Color(0.18, 0.26, 0.14, 0.5)
 			if _rng.randf() < 0.3: col = Color(0.42, 0.22, 0.1, 0.45)
+			Market547.hold(T, [])
 			_add(_hang(), _stain("streak"), T * _tf(Vector3(_rng.randf_range(-0.5, 0.5), minf(h, 4.0) - 0.15, 0.016), Vector3(_rng.randf_range(0.5, 1.1), len, 1)), col)
+			Market547.let_go()
 			caps.streak -= 1; _note("streak", wp)
 		if caps.foot > 0 and not _near("foot", wp, 1.5):
 			var sw := _rng.randf_range(1.4, 2.6)
+			Market547.hold(T, [])
 			_add(_hang(), _stain("streak"), T * Transform3D(Basis(Vector3(0, 0, 1), PI) * Basis.from_scale(Vector3(sw, _rng.randf_range(0.6, 1.0), 1)), Vector3(0, 0.0, 0.018)), Color(0.08, 0.07, 0.06, 0.5))
+			Market547.let_go()
 			caps.foot -= 1; _note("foot", wp)
 
 ## true when the floor round p is level (so a blot lies flat and doesn't hang over an edge)
@@ -353,6 +367,7 @@ static func _flat_ok(p: Vector3) -> bool:
 
 # ---- wall pieces (T: origin on the wall at floor level, +z out of the wall, +y up)
 static func _pipe(T: Transform3D, hp: float, market: bool) -> void:
+	Market547.hold(T, [Vector2(0, 0.4), Vector2(0, hp * 0.5), Vector2(0, hp - 0.2)])      # market547: laid onto the wall you can see
 	var m := TK.mat("iron") if market else TK.mat("brass")
 	_add(TK.cyl_mesh(8), m, T * _tf(Vector3(0, hp / 2, 0.14), Vector3(0.13, hp, 0.13)))
 	var y := 0.4
@@ -365,6 +380,8 @@ static func _pipe(T: Transform3D, hp: float, market: bool) -> void:
 	_add(_flat(), _stain("blot"), T * _tf(Vector3(0, 0.04, 0.5), Vector3(1.0, 1, 1.0)), Color(0.15, 0.12, 0.1, 0.4))
 
 static func _ivy(T: Transform3D, hi: float, market: bool) -> void:
+	Leaf.note("house_ivy", T * Vector3(0, 1.2, 0), T.basis.z)
+	var lf := Leaf.on()
 	var nlf := _rng.randi_range(8, 13)
 	var top := _rng.randf_range(1.4, minf(hi, 3.8))
 	var cx := _rng.randf_range(-0.4, 0.4)
@@ -374,11 +391,34 @@ static func _ivy(T: Transform3D, hi: float, market: bool) -> void:
 		var x := cx + _rng.randf_range(-0.55, 0.55) * (1.1 - u * 0.6)
 		var s := _rng.randf_range(0.28, 0.5) * (1.0 - u * 0.3)
 		var m := TK.mat(["leaf", "leaf_dark", "moss"][_rng.randi() % 3])
-		_add(TK.sphere_mesh(), m, T * _tf(Vector3(x, y, 0.1 + s * 0.2), Vector3(s * 1.3, s, s * 0.5), Vector3(0, 0, _rng.randf() * 3.0)))
-		if i % 5 == 0:
-			_add(TK.sphere_mesh(), _tint(), T * _tf(Vector3(x + 0.1, y + 0.05, 0.2 + s * 0.2), Vector3.ONE * 0.1), [Color(1, 0.8, 0.3), Color(1, 0.5, 0.6), Color(0.98, 0.95, 0.9)][_rng.randi() % 3])
+		var roll := _rng.randf() * 3.0
+		var bloom_col: Color = [Color(1, 0.8, 0.3), Color(1, 0.5, 0.6), Color(0.98, 0.95, 0.9)][_rng.randi() % 3] if i % 5 == 0 else Color.WHITE
+		if not lf:
+			_add(TK.sphere_mesh(), m, T * _tf(Vector3(x, y, 0.1 + s * 0.2), Vector3(s * 1.3, s, s * 0.5), Vector3(0, 0, roll)))
+			if i % 5 == 0: _add(TK.sphere_mesh(), _tint(), T * _tf(Vector3(x + 0.1, y + 0.05, 0.2 + s * 0.2), Vector3.ONE * 0.1), bloom_col)
+			continue
+		# leaf502: a clump past the wall's edge hung in the air: pull it in towards the stem until there is wall behind it
+		var z := _wall_z(T, x, y)
+		if is_nan(z): x = (x + cx) * 0.5; z = _wall_z(T, x, y)
+		if is_nan(z): x = cx; z = _wall_z(T, x, y)
+		if is_nan(z): x = 0.0; z = _wall_z(T, x, y)
+		if is_nan(z): continue
+		_add(Leaf.pad(i), Leaf.shaded(m), T * _tf(Vector3(x, y, z + 0.02 + s * 0.2), Vector3(s * 1.3, s, s * 0.5), Vector3(0, 0, roll * 0.3 - 0.45)))
+		if i % 5 == 0: _add(Leaf.bloom(), _tint(), T * _tf(Vector3(x + 0.1, y + 0.05, z + 0.12 + s * 0.2), Vector3.ONE * 0.13), bloom_col)
 	# a vine line up the wall under the leaves
-	_add(TK.cyl_mesh(5), TK.mat("wood_dark"), T * _tf(Vector3(cx, top * 0.5, 0.05), Vector3(0.03, top, 0.03), Vector3(0, 0, _rng.randf_range(-0.12, 0.12))))
+	var lean := _rng.randf_range(-0.12, 0.12)
+	var sz := 0.0
+	if lf:
+		sz = _wall_z(T, cx, top * 0.5)
+		if is_nan(sz): cx = 0.0; sz = _wall_z(T, cx, top * 0.5)
+		if is_nan(sz) or is_nan(_wall_z(T, cx, top * 0.95)): return
+	_add(TK.cyl_mesh(5), TK.mat("wood_dark"), T * _tf(Vector3(cx, top * 0.5, sz + (0.02 if lf else 0.05)), Vector3(0.03, top, 0.03), Vector3(0, 0, lean)))
+
+## leaf502: how far out the wall's face is at (x, y) of the frame T, NAN where there is no wall to grow on
+static func _wall_z(T: Transform3D, x: float, y: float) -> float:
+	var hit := _ray(T * Vector3(x, y, 0.5), T * Vector3(x, y, -0.45))
+	if hit.is_empty(): return NAN
+	return (T.affine_inverse() * (hit.position as Vector3)).z
 
 static func _poster(T: Transform3D) -> void:
 	var y := _rng.randf_range(1.35, 2.1); var x := _rng.randf_range(-0.7, 0.7)
@@ -386,15 +426,20 @@ static func _poster(T: Transform3D) -> void:
 	var rz := _rng.randf_range(-0.12, 0.12)
 	var cols := [Color(0.96, 0.9, 0.7), Color(0.95, 0.55, 0.4), Color(0.5, 0.78, 0.8), Color(0.98, 0.84, 0.4)]
 	var c: Color = cols[_rng.randi() % cols.size()]
-	_add(TK.box_mesh(), _tint(), T * _tf(Vector3(x, y, 0.012), Vector3(w, h, 0.012), Vector3(0, 0, rz)), c)
+	var c2: Color = cols[(_rng.randi() + 1) % cols.size()]
+	Market547.hold(T, [Vector2(x, y), Vector2(x - w * 0.45, y + h * 0.45), Vector2(x + w * 0.45, y + h * 0.45), Vector2(x - w * 0.45, y - h * 0.45), Vector2(x + w * 0.45, y - h * 0.45)], true)
+	var paper := Market547.on()
+	_add(Market547.bill() if paper else TK.box_mesh(), _tint(), T * _tf(Vector3(x, y, 0.012), Vector3(w, h, 1.0 if paper else 0.012), Vector3(0, 0, rz)), c)
 	# a printed band, a torn patch and tape
 	_add(TK.box_mesh(), _tint(), T * _tf(Vector3(x, y + h * 0.28, 0.02), Vector3(w * 0.8, h * 0.18, 0.01), Vector3(0, 0, rz)), c.darkened(0.45))
-	_add(TK.box_mesh(), _tint(), T * _tf(Vector3(x + w * 0.2, y - h * 0.28, 0.022), Vector3(w * 0.4, h * 0.3, 0.01), Vector3(0, 0, rz + 0.3)), cols[(_rng.randi() + 1) % cols.size()])
+	_add(Market547.scrap() if paper else TK.box_mesh(), _tint(), T * _tf(Vector3(x + w * (0.05 if paper else 0.2), y - h * (0.1 if paper else 0.28), 0.022), Vector3(w * 0.4, h * 0.3, 1.0 if paper else 0.01), Vector3(0, 0, rz + 0.3)), c2)
 	for s in [-1, 1]:
 		_add(TK.box_mesh(), _tint(), T * _tf(Vector3(x + s * w * 0.45, y + h * 0.5, 0.02), Vector3(0.1, 0.05, 0.01), Vector3(0, 0, rz + 0.7 * s)), Color(0.9, 0.85, 0.6))
 
 static func _hang_pot(T: Transform3D) -> void:
+	Leaf.note("pot", T * Vector3(0, 1.9, 0.46), T.basis.z)
 	var y := 2.35
+	Market547.hold(T, [Vector2(0, y), Vector2(0, y - 0.3)])
 	_add(TK.box_mesh(), TK.mat("iron"), T * _tf(Vector3(0, y, 0.25), Vector3(0.05, 0.05, 0.5)))
 	_add(TK.box_mesh(), TK.mat("iron"), T * _tf(Vector3(0, y - 0.2, 0.08), Vector3(0.04, 0.4, 0.04), Vector3(0.0, 0, 0)))
 	_add(TK.cyl_mesh(5), TK.mat("rope"), T * _tf(Vector3(0, y - 0.18, 0.46), Vector3(0.02, 0.36, 0.02)))
@@ -402,13 +447,15 @@ static func _hang_pot(T: Transform3D) -> void:
 	_add(TK.cyl_mesh(10), TK.mat("terracotta"), T * _tf(Vector3(0, y - 0.32, 0.46), Vector3(0.4, 0.05, 0.4)))
 	for i in 5:
 		var a := i * TAU / 5.0
-		_add(TK.sphere_mesh(), TK.mat("leaf" if i % 2 else "leaf_dark"), T * _tf(Vector3(cos(a) * 0.12, y - 0.28, 0.46 + sin(a) * 0.12), Vector3.ONE * 0.22), Color.WHITE)
-		_add(TK.sphere_mesh(), _tint(), T * _tf(Vector3(cos(a + 0.5) * 0.14, y - 0.18, 0.46 + sin(a + 0.5) * 0.14), Vector3.ONE * 0.11), [Color(1, 0.45, 0.55), Color(1, 0.82, 0.25), Color(0.75, 0.45, 0.95)][i % 3])
+		var lm := TK.mat("leaf" if i % 2 else "leaf_dark")
+		_add(Leaf.dome(i) if Leaf.on() else TK.sphere_mesh(), Leaf.shaded(lm) if Leaf.on() else lm, T * _tf(Vector3(cos(a) * 0.12, y - 0.28, 0.46 + sin(a) * 0.12), Vector3.ONE * 0.22), Color.WHITE)
+		_add(Leaf.bloom() if Leaf.on() else TK.sphere_mesh(), _tint(), T * _tf(Vector3(cos(a + 0.5) * 0.14, y - 0.18, 0.46 + sin(a + 0.5) * 0.14), Vector3.ONE * 0.11), [Color(1, 0.45, 0.55), Color(1, 0.82, 0.25), Color(0.75, 0.45, 0.95)][i % 3])
 	for i in 3:   # trailing leaves
-		_add(TK.sphere_mesh(), TK.mat("leaf"), T * _tf(Vector3((i - 1) * 0.16, y - 0.62 - i % 2 * 0.12, 0.62), Vector3(0.1, 0.2, 0.08)))
+		_add(Leaf.pad(i) if Leaf.on() else TK.sphere_mesh(), Leaf.shaded(TK.mat("leaf")) if Leaf.on() else TK.mat("leaf"), T * _tf(Vector3((i - 1) * 0.16, y - 0.62 - i % 2 * 0.12, 0.62), Vector3(0.1, 0.2, 0.08)))
 
 static func _wall_lamp(T: Transform3D) -> void:
 	var y := 2.55
+	Market547.hold(T, [Vector2(0, y + 0.12)])
 	_add(TK.box_mesh(), TK.mat("iron"), T * _tf(Vector3(0, y + 0.12, 0.15), Vector3(0.06, 0.06, 0.3)))
 	_add(TK.cyl_mesh(5), TK.mat("rope"), T * _tf(Vector3(0, y, 0.3), Vector3(0.015, 0.2, 0.015)))
 	_add(TK.sphere_mesh(), TK.mat("lantern"), T * _tf(Vector3(0, y - 0.22, 0.3), Vector3(0.3, 0.38, 0.3)))
@@ -430,6 +477,7 @@ static func _barrel(T: Transform3D, wp: Vector3, n: Vector3) -> bool:
 	if not _free(wp + n * 0.5 + Vector3(0, 0.5, 0), Vector3(0.5, 0.45, 0.5), 0.0) or not _open_out(wp, n): return false
 	for i in 2:
 		var o := Vector3(i * 0.85 - 0.2, 0, 0.45 + 0.1 * i)
+		if Market547.on(): Market547.later(Market547.barrel.bind(_k(), T * _tf(o))); continue
 		_add(TK.cyl_mesh(12), TK.mat("wood_dark"), T * _tf(o + Vector3(0, 0.45, 0), Vector3(0.78, 0.9, 0.78)), Color.WHITE, true)
 		for y in [0.2, 0.7]: _add(TK.cyl_mesh(12), TK.mat("iron"), T * _tf(o + Vector3(0, y, 0), Vector3(0.82, 0.07, 0.82)))
 		_add(TK.cyl_mesh(12), TK.mat("wood"), T * _tf(o + Vector3(0, 0.91, 0), Vector3(0.7, 0.04, 0.7)))
@@ -441,6 +489,7 @@ static func _sacks(T: Transform3D, wp: Vector3, n: Vector3) -> bool:
 	var cols := [Color(0.9, 0.82, 0.62), Color(0.75, 0.62, 0.42), Color(0.88, 0.8, 0.7)]
 	for i in 3:
 		var o := Vector3(i * 0.62 - 0.55 + (0.2 if i == 2 else 0.0), 0.0, 0.4 + (0.3 if i == 2 else 0.0))
+		if Market547.on(): Market547.later(Market547.sack.bind(_k(), T * _tf(o + Vector3(0, 0.3 if i < 2 else 0.78, 0 if i < 2 else -0.15), Vector3.ONE, Vector3(0, i * 0.7, 0.1 * i)), cols[i % 3])); continue
 		_add(TK.sphere_mesh(), _tint(), T * _tf(o + Vector3(0, 0.3 if i < 2 else 0.78, 0 if i < 2 else -0.15), Vector3(0.62, 0.62, 0.5), Vector3(0, i * 0.7, 0.1 * i)), cols[i % 3])
 		_add(TK.sphere_mesh(), _tint(), T * _tf(o + Vector3(0, 0.62 if i < 2 else 1.08, 0), Vector3(0.2, 0.18, 0.2)), cols[i % 3].darkened(0.2))
 	_solid(wp + n * 0.55 + Vector3(0, 0.4, 0), Vector3(1.8, 0.8, 0.9), T.basis)
@@ -503,7 +552,7 @@ static func _roof_clutter(T: Transform3D, wp: Vector3, n: Vector3) -> bool:
 			_add(TK.cone_mesh(), TK.mat("iron"), T * _tf(Vector3(0, 1.9, 0.55), Vector3(1.3, 0.3, 1.3)))
 			_solid(wp + n * 0.55 + Vector3(0, 0.8, 0), Vector3(1.3, 1.6, 1.3), T.basis)
 		2:   # a chimney with clay pots
-			_add(TK.box_mesh(), TK.mat("rock_dark"), T * _tf(Vector3(0, 0.9, 0.45), Vector3(0.75, 1.8, 0.75)), Color.WHITE, true)
+			_add(TK.box_mesh(), W516.brick(Color(0.6, 0.38, 0.3)) if W516.on() else TK.mat("rock_dark"), T * _tf(Vector3(0, 0.9, 0.45), Vector3(0.75, 1.8, 0.75)), Color.WHITE, true)
 			_add(TK.box_mesh(), TK.mat("rock"), T * _tf(Vector3(0, 1.85, 0.45), Vector3(0.9, 0.12, 0.9)))
 			for s in [-1, 1]: _add(TK.cyl_mesh(8), TK.mat("pot"), T * _tf(Vector3(s * 0.18, 2.1, 0.45), Vector3(0.24, 0.42, 0.24)))
 			_solid(wp + n * 0.45 + Vector3(0, 0.9, 0), Vector3(0.8, 1.8, 0.8), T.basis)
@@ -526,7 +575,8 @@ static func _stall_goods(l: Label3D) -> void:
 	# a sagging rope along the awning front
 	var segs := 8
 	var prev := Vector3(-1.35, y, 1.12)
-	for i in segs + 1:
+	if Market547.on(): Market547.later(Market547.strings.bind(_k(), T, k, y))
+	for i in (0 if Market547.on() else segs + 1):
 		var u := i / float(segs)
 		var cur := Vector3(-1.35 + 2.7 * u, y - 0.16 * 4.0 * u * (1.0 - u), 1.12)
 		if i > 0:
@@ -552,7 +602,8 @@ static func _stall_goods(l: Label3D) -> void:
 		prev = cur
 	# a chalk slate leaning on the counter, scribbled prices
 	var sp := Vector3(1.15 if k % 2 == 0 else -1.15, 1.32, 0.78)
-	_add(TK.box_mesh(), TK.mat("wood_dark"), T * _tf(sp, Vector3(0.5, 0.36, 0.03), Vector3(-0.3, 0, 0)))
+	if Market547.on(): Market547.later(Market547.slate.bind(_k(), T * _tf(sp, Vector3.ONE, Vector3(-0.3, 0, 0))))
+	else: _add(TK.box_mesh(), TK.mat("wood_dark"), T * _tf(sp, Vector3(0.5, 0.36, 0.03), Vector3(-0.3, 0, 0)))
 	_add(TK.box_mesh(), _tint(), T * _tf(sp + Vector3(0, 0, 0.018), Vector3(0.44, 0.3, 0.012), Vector3(-0.3, 0, 0)), Color(0.14, 0.17, 0.16))
 	for i in 3:
 		_add(TK.box_mesh(), _tint(), T * _tf(sp + Vector3(-0.06 + (i % 2) * 0.05, 0.08 - i * 0.08, 0.03 - i * 0.02), Vector3(0.24 - i * 0.04, 0.018, 0.008), Vector3(-0.3, 0, 0.04 * i)), Color(0.92, 0.92, 0.85))

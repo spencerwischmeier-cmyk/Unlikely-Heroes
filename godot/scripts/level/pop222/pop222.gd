@@ -21,6 +21,7 @@ extends Node
 
 const Device := preload("res://scripts/device.gd")
 const S427 := preload("res://scripts/level/spike427/spike427.gd")
+const D507 := preload("res://scripts/level/draw507/draw507.gd")
 const MIN_END := 60.0
 const ALLOW := ["level_skyharbor.gd", "zzz_batcher.gd", "sign_dress.gd", "ground.gd", "terrace_polish.gd", "plaza_hub.gd",
 	"yard_look.gd", "docks_look.gd", "mast_look.gd", "market_look.gd", "gardens_look.gd", "arena_look.gd", "look52_kit.gd",
@@ -31,7 +32,7 @@ var _stack: Array = []
 var _t := 0.0
 var _waiting := true
 var _copies := {}       # key -> Material
-var _shaders := {}      # source Shader -> copy with the dither fade at the top of fragment()
+static var _shaders := {}      # source shader id -> [source, copy with the dither fade at the top of fragment()] (kept over a level reload: warm500)
 ## the level's own opaque surface shaders (kit-bash pieces, painted steel, crisp containers, scrap): a copy of the
 ## shader gets the same dither fade as the standard materials, driven by the uniform p222_fade (near, far)
 const SHADERS := ["kitbash.gdshader", "painted_steel.gdshader", "container_crisp.gdshader", "scrap.gdshader"]
@@ -52,6 +53,7 @@ var n_twins := 0
 var _std := false
 var n_skip := {}
 var L: Node
+var d498: Node       # draw498.gd, or null
 
 func _ready() -> void:
 	L = get_parent()
@@ -82,10 +84,14 @@ func _process(dt: float) -> void:
 		var s: Script = n.get_script()
 		if s and n != L and not ALLOW.has(String(s.resource_path).get_file()): continue   # scripted owners keep their pieces
 		for c in n.get_children(): _stack.append(c.get_instance_id())
-		if n is GeometryInstance3D and s == null: _fade(n)
+		if n is GeometryInstance3D and s == null:
+			if D507.ON and n is MeshInstance3D: D507.share(n)   # draw507: equal shapes share one mesh
+			_fade(n)
+			if d498 != null and n is MeshInstance3D and n.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON: d498.casters.append(n.get_instance_id())   # draw498
 	if _stack.is_empty():
 		if _a.has("--pop222-log"):
 			print("[pop222] dither fade on %d pieces (%d shadow twins), %d material copies; skipped %s" % [n_geo, n_twins, _copies.size(), n_skip])
+		if D507.ON: D507.done(L)
 		set_process(false)
 
 func _skip(why: String) -> void:
@@ -163,6 +169,7 @@ func _shadow_twin(g: GeometryInstance3D, over: Material, surf: Array) -> void:
 	g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	g.add_child(t)
 	n_twins += 1
+	if d498 != null and t is MeshInstance3D: d498.twins.append(t.get_instance_id())   # draw498: drawn in groups
 
 ## an opaque StandardMaterial3D copy that dithers out between near and far (null: leave this piece alone)
 func _copy(src: Material, near: float, far: float, end: float, step: float) -> Material:
@@ -191,7 +198,8 @@ func _copy_shader(src: ShaderMaterial, near: float, far: float, end: float, step
 	var key := "%d|%d|%d" % [src.get_instance_id(), int(end), int(step)]
 	var c: ShaderMaterial = _copies.get(key)
 	if c: return c
-	var sh: Shader = _shaders.get(src.shader)
+	var had: Array = _shaders.get(src.shader.get_instance_id(), [])
+	var sh: Shader = had[1] if not had.is_empty() else null
 	if sh == null:
 		var code := src.shader.code
 		var at := code.find("void fragment() {")
@@ -204,7 +212,7 @@ func _copy_shader(src: ShaderMaterial, near: float, far: float, end: float, step
 		var u := code.find("\nvoid ")
 		code = code.substr(0, u) + "\nuniform vec2 p222_fade = vec2(0.0, -1.0);\nvarying float p222_cam_d;" + code.substr(u)
 		sh = Shader.new(); sh.code = code
-		_shaders[src.shader] = sh
+		_shaders[src.shader.get_instance_id()] = [src.shader, sh]
 	c = src.duplicate() as ShaderMaterial
 	c.shader = sh
 	for u in src.shader.get_shader_uniform_list():   # the copy's values, under the new shader

@@ -4,6 +4,7 @@ extends RefCounted
 ## ball stuck on the point, and the gulls over the heap plain boxes. The arm is now an open lattice, the cab has a frame,
 ## glass and rails, the magnet a ribbed drum, the car a crushed hatchback, the rocks are craggy with a small engine under
 ## them, and the gulls have bodies, tails and bent wings. Same places, sizes, colours, motion and colliders.
+const WING := [[-0.55, -0.15, 0.17, 0.0, 0.03], [-0.25, -0.2, 0.15, 0.05, 0.028], [0.0, -0.19, 0.12, 0.08, 0.022], [0.3, -0.1, 0.13, 0.05, 0.014], [0.55, 0.1, 0.16, -0.01, 0.004]]      # x, leading edge, trailing edge, height, half thickness
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-jib535") and preload("res://scripts/device.gd").tier() == "pc"
 const D505 := preload("res://scripts/level/debris505/debris505.gd")
 const K511 := preload("res://scripts/level/kit511/kit511.gd")
@@ -120,8 +121,7 @@ static func gull(body: MeshInstance3D, beak: MeshInstance3D, wings: Array) -> vo
 
 # ---------------------------------------------------------------- parts
 ## One wing, 1.1 long about its middle, swept and thin at the tip.
-static func _wing(st: SurfaceTool, s: float) -> void:
-	var line := [[-0.55, -0.15, 0.17, 0.0, 0.03], [-0.25, -0.2, 0.15, 0.05, 0.028], [0.0, -0.19, 0.12, 0.08, 0.022], [0.3, -0.1, 0.13, 0.05, 0.014], [0.55, 0.1, 0.16, -0.01, 0.004]]
+static func _wing(st: SurfaceTool, s: float, line := WING) -> void:
 	for i in line.size() - 1:
 		var a: Array = line[i]; var b: Array = line[i + 1]
 		for up in [1.0, -1.0]:

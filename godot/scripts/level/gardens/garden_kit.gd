@@ -7,6 +7,8 @@ const P532 := preload("res://scripts/level/plot532/plot532.gd")   # lamps, hives
 const M := preload("res://scripts/mats.gd")
 const P32 := preload("res://scripts/polish32.gd")
 const I91 := preload("res://scripts/level/inter91/inter91.gd")   # inter91: wading and tree-shake registries
+const B506 := preload("res://scripts/level/bloom506/bloom506.gd")   # bloom506: flower heads and leaf rosettes with a shape (PC)
+const L582 := preload("res://scripts/level/lily582/lily582.gd")   # coping stones along the streams (PC)
 const DIR := "res://models/gardens/"
 
 var L: Node3D
@@ -84,6 +86,7 @@ func flush() -> void:
 		mmi.multimesh = mm; mmi.material_override = b.mat
 		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if b.shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(mmi)
+		if B506.on(): B506.far(mmi, k, self, b)
 	_batches.clear()
 
 static func xf_at(pos: Vector3, scale: Vector3, yaw := 0.0, tilt := Vector3.ZERO) -> Transform3D:
@@ -178,14 +181,21 @@ func bush(c: Vector3, r: float, col := Color(0.36, 0.72, 0.36), n := 5, squash :
 		var p := c + Vector3(cos(a) * d, rng.randf_range(-0.15, 0.35) * r, sin(a) * d)
 		add_inst("leaf", blob_mesh, foliage_mat, xf_at(p, Vector3(rr, rr * squash, rr), rng.randf() * TAU), _vary(col))
 
+## bloom506: the leaf rosette's mesh and material (arched leaves on PC, the flat cards elsewhere)
+func rosette_mesh() -> Mesh:
+	return B506.leaves() if B506.on() else leaf_mesh
+func rosette_mat() -> StandardMaterial3D:
+	var m := _petal_mat(Color(0.3, 0.6, 0.28))
+	return B506.shaded(m, true) if B506.on() else m
+
 func _vary(c: Color, amt := 0.08) -> Color:
 	return Color(clampf(c.r + rng.randf_range(-amt, amt), 0, 1), clampf(c.g + rng.randf_range(-amt, amt), 0, 1), clampf(c.b + rng.randf_range(-amt, amt) * 0.5, 0, 1))
 
 ## one flower head (5 cupped petals and a dot in the middle)
 func flower(p: Vector3, col: Color, size := 0.22) -> void:
 	var key := col.to_html(false)
-	add_inst("petal_" + key, petal_mesh, _petal_mat(col), xf_at(p, Vector3.ONE * size, rng.randf() * TAU, Vector3(rng.randf_range(-0.3, 0.3), 0, rng.randf_range(-0.3, 0.3))), Color.WHITE, false)
-	add_inst("dot", dot_mesh, _petal_mat(Color(1.0, 0.82, 0.2)), xf_at(p + Vector3(0, 0.03, 0), Vector3.ONE * size * 0.28), Color.WHITE, false)
+	add_inst("petal_" + key, B506.head() if B506.on() else petal_mesh, B506.shaded(_petal_mat(col)) if B506.on() else _petal_mat(col), xf_at(p, Vector3.ONE * size, rng.randf() * TAU, Vector3(rng.randf_range(-0.3, 0.3), 0, rng.randf_range(-0.3, 0.3))), Color.WHITE, false)
+	add_inst("dot", B506.centre() if B506.on() else dot_mesh, B506.shaded(_petal_mat(Color(1.0, 0.82, 0.2))) if B506.on() else _petal_mat(Color(1.0, 0.82, 0.2)), xf_at(p + Vector3(0, 0.03, 0), Vector3.ONE * size * 0.28), Color.WHITE, false)
 
 var _petal_mats := {}
 ## one material per flower colour (instance colours are not reliable for every renderer)
@@ -211,7 +221,7 @@ func flower_patch(x0: float, z0: float, x1: float, z1: float, y: float, density 
 		add_inst("leaf", blob_mesh, foliage_mat, xf_at(p, Vector3(r, r * 0.6, r), rng.randf() * TAU), _vary(Color(0.3, 0.62, 0.3)))
 	for i in mini(n, 30):
 		var p := Vector3(rng.randf_range(x0, x1), y + 0.1, rng.randf_range(z0, z1))
-		add_inst("leafy", leaf_mesh, _petal_mat(Color(0.3, 0.6, 0.28)), xf_at(p, Vector3.ONE * rng.randf_range(0.6, 1.0), rng.randf() * TAU), _vary(Color(0.32, 0.66, 0.3)), false)
+		add_inst("leafy", rosette_mesh(), rosette_mat(), xf_at(p, Vector3.ONE * rng.randf_range(0.6, 1.0), rng.randf() * TAU), _vary(Color(0.32, 0.66, 0.3)), false)
 	var col: Color = pal[rng.randi() % pal.size()]
 	for i in n:
 		if rng.randf() < 0.3: col = pal[rng.randi() % pal.size()]
@@ -344,6 +354,7 @@ func channel(a: Vector2, b: Vector2, y: float, wide := 1.0, h := 0.35) -> void:
 	var dir := (b - a).normalized()
 	for sd in [-1, 1]:
 		var off := Vector2(0, sd * (wide / 2 + 0.1)) if along_x else Vector2(sd * (wide / 2 + 0.1), 0)
+		if L582.curb(self, along_x, len, h, Vector3(mid.x + off.x, y + h / 2, mid.y + off.y)): continue
 		var size := Vector3(len, h, 0.2) if along_x else Vector3(0.2, h, len)
 		add_inst("stone", box_mesh, stone_mat, Transform3D(Basis().scaled_local(size), Vector3(mid.x + off.x, y + h / 2, mid.y + off.y)))
 	add_inst("stone", box_mesh, stone_mat, Transform3D(Basis().scaled_local(Vector3(len if along_x else wide, 0.1, wide if along_x else len)), Vector3(mid.x, y + 0.05, mid.y)))
@@ -410,7 +421,7 @@ func pots(c: Vector3, n := 3, spread := 0.6) -> void:
 			add_inst("leaf", blob_mesh, foliage_mat, xf_at(p + Vector3(0, r * 1.5, 0), Vector3(r, r * 0.9, r)), _vary(Color(0.3, 0.62, 0.3)))
 			flower(p + Vector3(0, r * 2.0, 0), FLOWER_COLS[rng.randi() % FLOWER_COLS.size()], 0.18)
 		else:
-			add_inst("leafy", leaf_mesh, _petal_mat(Color(0.3, 0.6, 0.28)), xf_at(p + Vector3(0, r * 1.2, 0), Vector3.ONE * r * 3.0, rng.randf() * TAU), _vary(Color(0.32, 0.66, 0.3)), false)
+			add_inst("leafy", rosette_mesh(), rosette_mat(), xf_at(p + Vector3(0, r * 1.2, 0), Vector3.ONE * r * 3.0, rng.randf() * TAU), _vary(Color(0.32, 0.66, 0.3)), false)
 
 var pot_mat: StandardMaterial3D
 var _pot: CylinderMesh
@@ -459,12 +470,14 @@ func islet(c: Vector3, r: float) -> Node3D:
 	var rock := M.std(Color(0.5, 0.42, 0.36), 0.0, 0.95)
 	var cone := cylm(Vector3(0, -r * 0.9, 0), r, r * 0.12, r * 1.8, rock, 9, n)
 	cone.rotation.y = rng.randf() * TAU
+	var chunks := []
 	for k in 4:
 		var a := k * TAU / 4 + rng.randf()
 		var chunk := cylm(Vector3(cos(a) * r * 0.55, -r * 0.5, sin(a) * r * 0.55), r * 0.35, r * 0.05, r * 1.0, rock, 6, n)
-		chunk.rotation.y = rng.randf() * TAU
+		chunk.rotation.y = rng.randf() * TAU; chunks.append(chunk)
 	var cap := cylm(Vector3(0, 0.15, 0), r * 1.02, r, 0.4, M.leaf(Color(0.36, 0.66, 0.3)), 18, n)
 	cap.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	preload("res://scripts/level/isle595/isle595.gd").dress(cone, chunks, cap, r)
 	for k in int(r * 1.5):
 		var a := rng.randf() * TAU; var d := rng.randf_range(0.0, r * 0.75)
 		tree(c + Vector3(cos(a) * d, 0.3, sin(a) * d), rng.randf_range(3.0, 5.0) * r / 4.0, rng.randf_range(1.2, 1.8) * r / 4.0, _vary(Color(0.38, 0.7, 0.34)), false)

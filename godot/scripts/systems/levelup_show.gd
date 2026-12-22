@@ -102,7 +102,7 @@ func _cutaway(id: String, lv: int) -> void:
 	cut.setup(id, lv, col)
 	cut.hold = cut_hold
 	var was_paused := get_tree().paused
-	get_tree().paused = true
+	preload("res://scripts/level/menu500/menu500.gd").pause(get_tree())   # menu500: no freeze
 	add_child(cut)
 	await cut.done
 	if is_instance_valid(cut): cut.queue_free()

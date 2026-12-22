@@ -17,6 +17,7 @@ extends Node3D
 
 const P499 := preload("res://scripts/level/perf499/perf499.gd")
 const K524 := preload("res://scripts/level/kick524/kick524.gd")
+const Look501 := preload("res://scripts/level/look501/look501.gd")
 const AE := preload("res://scripts/systems/ambient_emitters.gd")
 const Device := preload("res://scripts/device.gd")
 
@@ -271,6 +272,7 @@ func _make_pot(p: Vector3, sub: String) -> void:
 		_:
 			_mi(n, K524.bottle73() if K524.ON else _cyl("bot", 0.035, 0.07, 0.32), _mt("glassg", Color(0.3, 0.7, 0.45), 0.2, 0.15), Vector3(0, 0.16, 0), 60.0)
 			col = Color(0.4, 0.8, 0.55)
+	Look501.dress_pot(n, sub)
 	_reg({ kind = "pot", sub = sub, node = n, home = p + Vector3(0, 0.2, 0), col = col, state = 0, t = 0.0, cd = 0.0, floor_y = p.y })
 	stats.pot += 1
 

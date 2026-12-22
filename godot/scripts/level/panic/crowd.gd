@@ -229,6 +229,7 @@ func _random_cell(ly: Dictionary, r: Rect2, tries := 24) -> Vector2i:
 	for k in tries:
 		var p := Vector3(rng.randf_range(r.position.x, r.end.x), 0, rng.randf_range(r.position.y, r.end.y))
 		var c := _cell(ly, p)
+		if _walk_at(ly, c) == 1 and preload("res://scripts/level/trim530/vault574.gd").sealed(_world(ly, c)): continue      # vault574: nobody stands in the locked bank vault
 		if _walk_at(ly, c) == 1 and not (not d105.is_empty() and D105.blocked(self, _world(ly, c))): return c
 	return Vector2i(-1, -1)
 
@@ -338,6 +339,7 @@ func _luggage(holder: Node3D, h: float) -> Node3D:
 		_bag.strap = StandardMaterial3D.new(); (_bag.strap as StandardMaterial3D).albedo_color = Color(0.25, 0.18, 0.12)
 		_bag.box = BoxMesh.new(); (_bag.box as BoxMesh).size = Vector3(0.62, 0.42, 0.26)
 		_bag.band = BoxMesh.new(); (_bag.band as BoxMesh).size = Vector3(0.64, 0.06, 0.28)
+		var b514: Array = preload("res://scripts/level/bags514/bags514.gd").carried(_bag.box, _bag.band); _bag.box = b514[0]; _bag.band = b514[1]   # bags514: a belted case on PC
 	var b := Node3D.new(); holder.add_child(b)
 	var mats: Array = _bag.mats
 	var mi := MeshInstance3D.new(); mi.mesh = _bag.box; mi.material_override = mats[rng.randi() % mats.size()]; b.add_child(mi)

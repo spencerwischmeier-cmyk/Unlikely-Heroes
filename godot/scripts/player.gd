@@ -1,5 +1,6 @@
 extends CharacterBody3D
 const VI441 := preload("res://scripts/level/vidle441/vidle441.gd")
+const S497 := preload("res://scripts/level/sound497/sound497.gd")   # sound497 (`--no-sound497`)
 const VH448 := preload("res://scripts/level/vhit448/vhit448.gd")
 const WrenchKit := preload("res://scripts/player/wrench_kit.gd")
 const M330 := preload("res://scripts/level/melee330/melee330.gd")   # melee330 (`--no-melee330`)
@@ -15,6 +16,7 @@ const C24 := preload("res://scripts/combat24.gd")
 const I292 := preload("res://scripts/level/input292/input292.gd")   # input292 (`--no-input292`): presses latched between ticks, landing jump kept
 const H153 := preload("res://scripts/level/trav153/trav153_hook.gd")   # trav153 (`--no-trav153`): swing shot targeting, input buffer, no-hook feedback
 const S232 := preload("res://scripts/level/swing232/swing232.gd")   # swing232 (`--no-swing232`): next-hook grace after a release, hook 5 not offered from the station
+const S495 := preload("res://scripts/level/stuck495/stuck495.gd")   # stuck495 (`--no-stuck495`): knee-high edges
 const D387 := preload("res://scripts/level/dash387/dash387.gd")   # dash387 (`--no-dash387`): same dash for the same input (landing carry, stairs)
 const S380 := preload("res://scripts/level/swing380/swing380.gd")   # swing380 (`--no-swing380`): body rides the launch deck early in the arc; rope from the drawn hand
 const S463 := preload("res://scripts/level/swing463/swing463.gd")   # swing463 (`--no-swing463`): a route's last hook swings high enough to reach its landing
@@ -382,7 +384,7 @@ func _physics_process(dt: float) -> void:
 		var released := _step_swing(dt, jp)
 		jumps = 1; jump_cut = true; grounded = false
 		if released:
-			long_jump = true; Snd.play("double_jump", -3); H81.begin(self); S232.released(self)
+			long_jump = true; Snd.play("double_jump", -3); S497.unhook(); H81.begin(self); S232.released(self)
 		else:
 			_post(dt); return
 
@@ -398,7 +400,7 @@ func _physics_process(dt: float) -> void:
 			velocity.y = maxf(velocity.y, 0.0) + JUMP; jumps = 1; jump_cut = true; long_jump = false
 			J436.rail_jump(self)   # jet436: this jump puffs the jets even off a climbing rail
 			carry_t = 0.0 if _no_flow else 0.7
-			Snd.play("jump", -4)
+			Snd.play("jump", -4); S497.rail_off(true)
 			if not _no_rail_tricks: _rail_trick(wish)
 		else:
 			# dash on a rail: a burst of speed (it eases back to the rail's normal top speed)
@@ -422,7 +424,7 @@ func _physics_process(dt: float) -> void:
 		dash_buf = 0.0
 		var dir := wish.normalized() if wish.length() > 0.8 else Vector3(sin(face_yaw), 0, cos(face_yaw))
 		velocity.x = dir.x * 18.0; velocity.z = dir.z * 18.0
-		dash_t = 0.16; dash_cd = dash_cool; since_dash = 0.0; Snd.play("dash", -3)
+		dash_t = 0.16; dash_cd = dash_cool; since_dash = 0.0; Snd.play("dash", -3); S497.dash(self)
 		_swing_cancel()
 		if combat: combat.invuln = maxf(combat.invuln, 0.25)   # a dash slips through shots and blasts
 
@@ -523,7 +525,7 @@ func _physics_process(dt: float) -> void:
 	if is_on_wall() and hv_before.length() > 2.0:
 		if not _no_vault and (dash_t > 0.0 or sliding or since_dash < 0.2) and _try_vault(hv_before, wish):
 			_post(dt); return
-		if not _no_step and was_grounded and wish.length() > 2.0: _step_up(hv_before)
+		if not _no_step and was_grounded and wish.length() > 2.0: _step_up(hv_before); S495.knee(self, hv_before)   # stuck495: knee-high edges the step-up is a hair short for
 		elif not _no_vault and grounded and hv_before.length() > 6.0 and _vault_nag <= 0.0 and not Teach.seen("vault"):
 			_vault_nag = 1.0
 			if _vault_spot(hv_before, wish) != Vector3.INF: _vault_hint()
@@ -554,6 +556,7 @@ func _physics_process(dt: float) -> void:
 				var imp := clampf(-vy_before / 20.0, 0.4, 1.0)
 				FX.dust(global_position, int(5 + imp * 7), 0.7 + imp * 0.6)
 			if vy_before < -3.0: Snd.play("land", lerpf(-10.0, 0.0, clampf(-vy_before / 20.0, 0, 1)))
+			elif coyote < -0.3: S497.touch()   # sound497: down out of a glide
 			long_jump = false
 		jumps = 0; coyote = 0.12 if _no_flow else 0.15
 		carry_t = 0.0
@@ -648,7 +651,7 @@ func _rail_trick(wish: Vector3) -> void:
 
 func _slide_start() -> void:
 	sliding = true; _set_low(true); slide_rel = 0.0
-	Snd.play("land", -8, 0.1)
+	if not S497.slide(): Snd.play("land", -8, 0.1)
 	_hint("slide", "SLIDE", "Hold %s after a dash to slide: under gaps, faster down ramps. Press %s mid-slide to jump out with the speed." % [_btn("dash"), _btn("jump")])
 
 ## Sliding: little friction, gravity pulls him faster down a slope, the stick steers gently. Lets go when
@@ -739,7 +742,7 @@ func _ledge_assist(wish: Vector3) -> void:
 	if OS.get_cmdline_user_args().has("--trace"): print("   LEDGE h=%.2f at %s vy=%.2f jumps=%d" % [h, global_position, velocity.y, jumps])
 	velocity.y = sqrt(2.0 * GRAV * (h + 0.3 + x252)); jump_cut = true; long_jump = false
 	land_t = 0.25
-	Snd.play("land", -10)
+	if not S497.ledge(hit.position): Snd.play("land", -10)
 
 var _no_slam := OS.get_cmdline_user_args().has("--no-slam")
 
@@ -932,7 +935,8 @@ func _try_vault(hv: Vector3, wish: Vector3) -> bool:
 	if apol: apol.stretch = 1.0
 	var plant := global_position + dir * 0.5 + Vector3(0, _vs_top + 0.02, 0)
 	if not _no_move_fx: FX.sparks(plant, Color(1, 0.8, 0.4), 6, 3.0)
-	Snd.play("melee_swing", -7, 0.1, 0.0); Snd.play("step_metal", -6, 0.1)
+	Snd.play("melee_swing", -7, 0.1, 0.0)
+	if not S497.vault(plant): Snd.play("step_metal", -6, 0.1)
 	_vault_hint()
 	if OS.get_cmdline_user_args().has("--trace"): print("   VAULT top=%.2f over %.1f m at %s" % [_vs_top, dist, global_position])
 	return true
@@ -1138,7 +1142,7 @@ func _step_rail(dt: float) -> void:
 		preload("res://scripts/level/grind495/grind495.gd").view(self, dt)   # grind495: and quicker toward the line ahead on a bend
 	if done:
 		last_rail = rail; last_rail_t = 1.2
-		riding = false; rail_cool = 0.45; velocity.y += 3.0; grounded = false; jumps = 1
+		riding = false; rail_cool = 0.45; velocity.y += 3.0; grounded = false; jumps = 1; S497.rail_off()
 		carry_t = 0.0 if _no_flow else 0.7
 		preload("res://scripts/level/rail496/rail496.gd").ends(self)   # rail496: stick at rest, he lands clear of a wall past the end
 		H81.begin(self)
