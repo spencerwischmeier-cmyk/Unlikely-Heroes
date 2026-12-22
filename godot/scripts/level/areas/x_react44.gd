@@ -5,7 +5,6 @@ extends RefCounted
 ## `--react-test` runs the headless check, `--react-log` prints counts.
 
 const React := preload("res://scripts/level/react/react44.gd")
-const ReactTest := preload("res://scripts/level/react/react44_test.gd")
 const ReactShots := preload("res://scripts/level/react/react44_shots.gd")
 
 static func build(L) -> void:
@@ -14,7 +13,7 @@ static func build(L) -> void:
 	L.add_child(R)
 	for cl in plan(): R.add_cluster(cl[0], cl[1], cl[2])
 	if OS.get_cmdline_user_args().has("--react-test"):
-		var t: Node = ReactTest.new(); t.name = "ReactTest"; t.R = R
+		var t: Node = load("res://scripts/level/react/react44_test.gd").new(); t.name = "ReactTest"; t.R = R
 		L.add_child(t)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--react-shots="):

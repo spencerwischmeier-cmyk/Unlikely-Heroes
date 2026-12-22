@@ -9,6 +9,7 @@ const Device := preload("res://scripts/device.gd")
 
 static var ON := not OS.get_cmdline_user_args().has("--no-wreck515")
 
+static var _key := ""                          # load614: the part being shaped
 static var box := {}                              # prop -> its old outside box: chaos.gd sizes some colliders from the mesh
 
 static func on() -> bool:
@@ -27,6 +28,7 @@ static func dress(root: Node, name_: String) -> void:
 	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
 		n += 1
 		var k := String(mi.name)
+		_key = "w515 %s %d " % [name_, n]
 		match name_:
 			"stall_wreck":
 				if k.begins_with("aw"): _swap(mi, func(h): return _cloth(h, n))
@@ -37,7 +39,7 @@ static func dress(root: Node, name_: String) -> void:
 				else: _swap(mi, func(h): return Bags._shell(h, 0.012, [], [], [], Callable(), Callable(), 0.0, true))
 			"sandbags":
 				var low := mi.position.y < 0.2
-				_use(mi, _bag(n, 0.12 if low else 0.0975))
+				_use(mi, preload("res://scripts/level/load614/load614_mesh.gd").mesh(_key + str(low), _bag.bind(n, 0.12 if low else 0.0975)))
 				if low: mi.position.y += 0.0225         # the lower row fills the gap the two rows had between them
 			"rubble":
 				if k.begins_with("chunk"): _swap(mi, func(h): return _broken(h, n))
@@ -84,7 +86,7 @@ static func _swap(mi: MeshInstance3D, make: Callable) -> void:
 	for i in 3: mid += ax[i] * (lo[i] + hi[i]) * 0.5
 	var h := Vector3(hi[o[0]] - lo[o[0]], hi[o[2]] - lo[o[2]], hi[o[1]] - lo[o[1]]) * 0.5
 	mi.material_override = mi.get_active_material(0)
-	mi.transform = mi.transform * Transform3D(b, mid); mi.mesh = make.call(h)
+	mi.transform = mi.transform * Transform3D(b, mid); mi.mesh = preload("res://scripts/level/load614/load614_mesh.gd").mesh(_key + preload("res://scripts/level/load614/load614_mesh.gd").hex([h]), make.bind(h))   # load614: kept on disk
 
 # ------------------------------------------------------------------ shapes
 static func _r(a: float, b := 0.0) -> float:

@@ -27,7 +27,7 @@ static func dress(prop: String, model: Node) -> void:
 	if not KINDS.has(prop) or not on(): return
 	var body := model.find_child(prop + "_body", true, false) as MeshInstance3D
 	if body == null or body.mesh == null: return
-	if not _made.has(prop): _made[prop] = _bake(KINDS[prop], body.mesh)
+	if not _made.has(prop): _made[prop] = preload("res://scripts/level/load614/load614_mesh.gd").mesh("h518 " + prop, _bake.bind(KINDS[prop], body.mesh), [JK.mat("dark"), _paint(), JK.mat("rubber")] + preload("res://scripts/level/load614/load614_mesh.gd").mats(body.mesh))   # load614: kept on disk
 	if _made[prop] != null: body.mesh = _made[prop]
 
 static func _bake(k: Dictionary, old: Mesh) -> Mesh:
