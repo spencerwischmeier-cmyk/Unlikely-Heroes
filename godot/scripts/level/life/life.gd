@@ -307,11 +307,14 @@ func _b_sweep(g: Dictionary, d: Dictionary) -> void:
 	preload("res://scripts/level/g652/g652.gd").broom(w, piv, br)      # g652: on the floor, in both hands
 	_clip(w, "carry" if w.node.has_meta("g652") else "idle")
 	g.p.who = w; g.p.piv = piv; g.p.x = 0.0; g.p.dir = 1.0
+	g.p.lane = preload("res://scripts/level/g652/g652.gd").lane(g.root, 1.8)      # g703
 
 func _t_sweep(p: Dictionary, dt: float) -> void:
 	var w: Dictionary = p.who
 	p.x += p.dir * 0.28 * dt
-	if absf(p.x) > 1.8: p.dir = -signf(p.x); p.x = signf(p.x) * 1.8
+	var ln: Vector2 = p.lane
+	if p.x < ln.x: p.dir = 1.0; p.x = ln.x
+	elif p.x > ln.y: p.dir = -1.0; p.x = ln.y
 	w.node.position.x = p.x
 	w.node.rotation.y = lerp_angle(w.node.rotation.y, PI / 2 * p.dir, 1.0 - exp(-4.0 * dt))
 	(p.piv as Node3D).rotation.y = sin(t * 3.3) * 0.5
