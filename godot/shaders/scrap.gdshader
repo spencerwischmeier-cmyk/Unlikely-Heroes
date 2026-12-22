@@ -11,8 +11,6 @@ uniform float grime = 0.75;
 uniform float pit_depth = 0.5;
 uniform sampler2D pit_nrm : hint_normal, filter_linear_mipmap, repeat_enable;
 uniform float pit_scale = 2.5;
-// drum592: a little of the piece's own colour where no sun reaches it (0 = off, the default)
-uniform float shade_fill = 0.0;
 
 varying vec3 wpos;
 varying vec3 wnrm;
@@ -59,7 +57,6 @@ void fragment() {
 	c *= 1.0 - grime * clamp(cav * 0.75 + down * 0.3, 0.0, 0.85);
 	c = mix(c, vec3(0.42, 0.36, 0.3), up * 0.18 * grime * n1);
 	ALBEDO = c;
-	EMISSION = c * shade_fill;
 	METALLIC = mix(0.12, 0.92, chipm) * (1.0 - rr);
 	ROUGHNESS = clamp(mix(0.38 + 0.2 * n1, 0.26, chipm) + rr * 0.5 + up * 0.1, 0.05, 1.0);
 	CLEARCOAT = (1.0 - chipm) * (1.0 - rr) * 0.35;

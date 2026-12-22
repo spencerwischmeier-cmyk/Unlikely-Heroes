@@ -22,7 +22,6 @@ static var _meshes := {}
 static var _hd := {}            # mesh kind -> Mesh from models/junkyard/scrap_hd.glb (art/scrap_hd.py)
 static var _hd_loaded := false
 ## Pieces with a bevelled high-detail version (falls back to primitives with --no-hd-scrap or if missing).
-const D592 := preload("res://scripts/device.gd")
 const HD_KINDS := ["plate", "beam", "block", "pipe", "drum", "tire", "gear", "nut", "bale"]
 
 static func hd_on() -> bool:
@@ -50,10 +49,6 @@ static func _pit_tex() -> Texture2D:
 static func scrap_shader_mat(rust := 0.7, chip := 0.85) -> ShaderMaterial:
 	var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/scrap.gdshader")
 	sm.set_shader_parameter("pit_nrm", _pit_tex()); sm.set_shader_parameter("rust", rust); sm.set_shader_parameter("chip", chip)
-	# drum592: off until Spencer says yes, `--drum592` (full) or `--drum592=0.5` shows it. PC only
-	for arg in OS.get_cmdline_user_args():
-		if arg.begins_with("--drum592") and D592.tier() == "pc" and not D592.lite():
-			sm.set_shader_parameter("shade_fill", float(arg.get_slice("=", 1)) if arg.contains("=") else 1.0)
 	return sm
 static var _aabbs := {}
 
