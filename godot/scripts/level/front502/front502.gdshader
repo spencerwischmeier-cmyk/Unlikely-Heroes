@@ -5,10 +5,16 @@ render_mode cull_back;
 // The room behind the glass is worked out per pixel from where the ray through the glass meets its walls, so it shifts as you
 // walk past; there is no geometry behind it. Fine parts fade to their mean before they get smaller than a pixel.
 uniform float gain = 1.0;                       // front502.gd: the old window material's brightness now (lights226 breathes it)
+uniform float boost = 1.0;                      // front503.gd: COLOR.b holds its rooms' light divided by this
 uniform vec3 warm : source_color = vec3(1.0, 0.72, 0.4);
 
 varying flat vec3 id;         // kind, seed, light: flat, so the seed is the same number at every pixel
-void vertex() { id = vec3(COLOR.r, floor(COLOR.g * 63.0 + 0.5) / 63.0, COLOR.b); }
+varying flat float own;       // COLOR.a: 1 = draw the frame and its bars; front503's panes sit in a model's own frame: 0.5 = bars only, 0 = glass only
+void vertex() {
+	float at = dot(floor(MODEL_MATRIX[3].xyz + 0.5), vec3(0.37, 0.73, 0.19));      // copies of one model get rooms of their own
+	id = vec3(COLOR.r, floor(fract(COLOR.g + at) * 63.0 + 0.5) / 63.0, COLOR.b);
+	own = COLOR.a;
+}
 
 float h1(float n) { return fract(sin(n * 91.345) * 47453.545); }
 float h2(vec2 p) { return fract(sin(dot(p, vec2(12.99, 78.23))) * 43758.545); }
@@ -97,8 +103,9 @@ void fragment() {
 		float n = max(1.0, floor(sz.x / 0.55 + 0.5));
 		float cx = sz.x / n; float near = (floor(p.x / cx + 0.5)) * cx;
 		float ty = sz.y * (shop ? 0.76 : 0.5);
-		wood = max(1.0 - smoothstep(0.055 - aa, 0.055 + aa, edge), max(bar(p.x - near, 0.017, aa), bar(p.y - ty, 0.017, aa)));
-		relief = bar(edge - 0.055, 0.008, aa) * 0.8;
+		float rim = own > 0.75 ? 1.0 - smoothstep(0.055 - aa, 0.055 + aa, edge) : 0.0;
+		wood = max(rim, own < 0.25 ? 0.0 : max(bar(p.x - near, 0.017, aa), bar(p.y - ty, 0.017, aa)));
+		relief = own > 0.75 ? bar(edge - 0.055, 0.008, aa) * 0.8 : 0.0;
 		paint = shop ? vec3(0.2, 0.11, 0.06) : vec3(0.78, 0.72, 0.6);
 	}
 	vec3 c = room(p, sz, d, seed, shop || door);
@@ -110,9 +117,9 @@ void fragment() {
 		float fold = 0.8 + 0.2 * sin(side * 90.0) * (1.0 - smoothstep(0.01, 0.035, aa));
 		c = mix(c, mix(pal(fract(seed * 3.1)), vec3(0.95, 0.78, 0.58), 0.45) * fold * 0.75, 1.0 - smoothstep(w - aa, w + aa, side));
 	}
-	float shade = 0.55 + 0.45 * smoothstep(0.0, 0.09, edge - 0.05);       // the frame's shadow on the glass
+	float shade = 0.55 + 0.45 * smoothstep(0.0, 0.09, edge - (own > 0.75 ? 0.05 : 0.0));       // the frame's shadow on the glass
 	ALBEDO = mix(vec3(0.02), paint * (1.0 - 0.45 * clamp(relief, 0.0, 1.0)), wood);
 	ROUGHNESS = mix(0.08, door ? 0.45 : 0.6, wood);
 	SPECULAR = 0.5;
-	EMISSION = c * mix(vec3(1.0), warm, 0.55) * gain * id.z * shade * (1.0 - wood);
+	EMISSION = c * mix(vec3(1.0), warm, 0.55) * gain * boost * id.z * shade * (1.0 - wood);
 }

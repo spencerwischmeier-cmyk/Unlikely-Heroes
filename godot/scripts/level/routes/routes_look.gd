@@ -79,6 +79,7 @@ static func kit(path: String) -> Dictionary:
 			var st: SurfaceTool = by_mat[m]
 			st.commit(am)
 			am.surface_set_material(am.get_surface_count() - 1, _mat(m))
+		preload("res://scripts/level/front502/front503.gd").kit(full, am, order.map(func(m): return m.resource_name))   # rooms behind the windows (PC)
 		out.mesh = am
 		scn.free()
 	else:
