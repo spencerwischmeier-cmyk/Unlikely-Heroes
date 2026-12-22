@@ -105,17 +105,25 @@ func _on_done(id: String) -> void:
 # ------------------------------------------------------------------ the world, scanned once
 const H241 := preload("res://scripts/level/hitch241/hitch241.gd")
 var _h241 := false
+const F615 := preload("res://scripts/level/first615/first615.gd")
 func _scan() -> void:
 	scanned = true
 	L = Game.level
 	if L == null: return
 	_map_islands()
 	_h241 = true   # hitch241: the scan is spread over frames; nothing else runs until it is done
-	for c in L.find_children("*", "Node3D", true, false):
+	var got: Array = []
+	for cls in ["Node3D", "Light3D"]:
+		if not F615.ON: got.append([]); continue
+		var s := F615.Search.new(L, cls, ChaosS if cls == "Node3D" else null)     # first615: a slice a frame
+		while not s.step():
+			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self) or not is_instance_valid(L): return
+		got.append(s.nodes())
+	for c in (got[0] if F615.ON else L.find_children("*", "Node3D", true, false)):
 		if (H241.busy()) and not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 		if is_instance_valid(c) and c.get_script() == ChaosS: _scan_chaos(c)
 	# lamps: every light that isn't a fire's, the sky city's or animated by its own system (checked on a second look)
-	for l in L.find_children("*", "Light3D", true, false):
+	for l in (got[1] if F615.ON else L.find_children("*", "Light3D", true, false)):
 		if (H241.busy()) and not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 		if not is_instance_valid(l): continue
 		var li := l as Light3D

@@ -54,6 +54,8 @@ var edges := {}          # body instance id -> local inward vector (in the body'
 var guards: Array = []   # StaticBody3D guards
 var bar_guards: Array = []   # [rail_bar node, guard CollisionShape3D]: the guard is off while the bar is up
 var _todo: Array = []    # bodies still to look at
+const F615 := preload("res://scripts/level/first615/first615.gd")
+var _look: F615.Search
 var _wait := 0.0
 var _fight_t := 0.0
 var fight := false
@@ -78,12 +80,17 @@ func _ready() -> void:
 
 func _physics_process(dt: float) -> void:
 	if Game.level != level:
-		level = Game.level; edges.clear(); guards.clear(); bar_guards.clear(); _todo.clear(); _wait = 1.2
+		level = Game.level; edges.clear(); guards.clear(); bar_guards.clear(); _todo.clear(); _wait = 1.2; _look = null
 		if Game.player and guard_on: Game.player.collision_mask &= ~(GUARD_LAYER | ZONE_LAYER)
 	if level == null or not level.is_inside_tree(): return
 	if _wait > 0.0:
 		_wait -= dt
-		if _wait <= 0.0:
+		if _wait <= 0.0 and F615.ON:
+			if _look == null: _look = F615.Search.new(level, "StaticBody3D")     # first615: a slice a tick
+			if not _look.step(): _wait = 0.0001; return
+			_todo = _look.nodes(); _look = null
+			if log_on: print("[rails31] looking at %d static bodies" % _todo.size())
+		elif _wait <= 0.0:
 			_todo = level.find_children("*", "StaticBody3D", true, false)
 			if log_on: print("[rails31] looking at %d static bodies" % _todo.size())
 		return

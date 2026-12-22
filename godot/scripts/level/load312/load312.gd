@@ -26,6 +26,7 @@ static func start(early := false) -> void:     # load495: shot.gd calls it first
 	if LOG: print("[load312] %d script compiles requested in %d ms" % [_req.size(), Time.get_ticks_msec() - _t0])
 
 static func at_title() -> void:
+	preload("res://scripts/level/first615/first615.gd").shapes()   # first615: before load614 closes its book
 	preload("res://scripts/level/load614/load614_mesh.gd").at_title()   # load614
 	if not ON: return
 	if not L495.at_title():     # load495: a part failed; find the scripts that no longer parse

@@ -19,6 +19,7 @@ extends Node
 ## `--no-craft452` turns it all off.
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-craft452")
 const P496 := preload("res://scripts/level/perf496/perf496.gd")
+const F615 := preload("res://scripts/level/first615/first615.gd")
 const GAP := 9.0          # m kept behind the car ahead in the same slot
 const LOOK := 26.0        # m ahead a car looks for one in its slot
 const SLOT_SIDE := 2.4
@@ -485,6 +486,7 @@ func _far(dt: float) -> void:
 				_far_boxes.append(bb)
 		stats["far_boxes"] = _far_boxes.size()
 		if _log: print("[craft452] far airships: %d boxes near their lanes" % _far_boxes.size())
+		if F615.ON: return               # first615: the lanes a tick later
 	if sky208 == null or not is_instance_valid(sky208): return
 	var A = sky208.get("_A")
 	var tt: float = A.t if A else 0.0
@@ -494,8 +496,9 @@ func _far(dt: float) -> void:
 		# take the far lanes over from sky208 (it wrote them between ticks, half the time over this tick's spot)
 		var sl: Array = sky208.get("_lanes")
 		if sl.is_empty(): return
+		if F615.ON and _far_paths.is_empty(): _far_smooth(sl); return      # first615: worked out this tick, taken over in the next
 		_far_lanes = sl.duplicate(); sl.clear()
-		_far_smooth(_far_lanes)
+		if _far_paths.size() != _far_lanes.size(): _far_smooth(_far_lanes)
 	if P496.ON:
 		if not P496.CHECK: _far_step(tt, k, dt); return
 		_far_old(tt, k, dt)

@@ -17,16 +17,22 @@ static func watch(L: Node3D) -> void:
 	for secs in [3.0, 15.0]:                       # again for what late builders add
 		await L.get_tree().create_timer(secs, false).timeout
 		if not is_instance_valid(L) or not L.is_inside_tree(): return
+		if F615.ON:                                # first615: the search a slice a frame
+			var s := F615.Search.new(L, "CPUParticles3D,GPUParticles3D")
+			while not s.step():
+				if not await preload("res://scripts/level/flake265/flake265.gd").frame(L): return
+			apply(L, s.nodes()); continue
 		apply(L)
 
-static func apply(L: Node3D) -> int:
+const F615 := preload("res://scripts/level/first615/first615.gd")
+static func apply(L: Node3D, found: Variant = null) -> int:
 	var log_on := OS.get_cmdline_user_args().has("--haze577-log")
 	var bills = null                                # FX's own pooled looks (fight effects): never touched
 	var fx := L.get_tree().root.get_node_or_null("FX")
 	if fx: bills = fx.get("_bills")
 	var keep: Array = (bills as Dictionary).values() if bills is Dictionary else []
 	var users := {}                                 # material id -> [material, {edge it should have: [systems]}]
-	for g in L.find_children("*", "GeometryInstance3D", true, false):
+	for g in (found if found != null else L.find_children("*", "GeometryInstance3D", true, false)):
 		if not (g is CPUParticles3D or g is GPUParticles3D): continue
 		var quad := _quad(g)
 		if quad == null: continue

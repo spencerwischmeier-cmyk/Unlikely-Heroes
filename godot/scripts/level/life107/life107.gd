@@ -104,7 +104,7 @@ func _process(dt: float) -> void:
 		for b in get_tree().get_nodes_in_group("bots"):
 			if b is Node3D and b.is_inside_tree() and not b.is_in_group("dead") and b.get("dead") != true:
 				bots.append((b as Node3D).global_position)
-	n_mod = 0
+	n_mod = 0; _made615 = 0
 	for r in rigs:
 		if not is_instance_valid(r.n):
 			continue
@@ -194,6 +194,8 @@ func _step(r: Dictionary, dt: float, pp: Vector3, bot_list: Array) -> void:
 		return
 	if m == null:
 		if r.mod_fail: return
+		if F615.ON and _made615 >= 2: return          # first615: the crowd came to life in one frame; the rest follow in the next few
+		_made615 += 1
 		m = _make_mod(r)
 		if m == null: return
 	if not m.active: m.active = true
@@ -243,6 +245,8 @@ func _pace(r: Dictionary, p: Dictionary, dt: float) -> void:
 	r.sw = p.speed
 
 # ------------------------------------------------------------------ the pose layer
+const F615 := preload("res://scripts/level/first615/first615.gd")
+var _made615 := 0
 func _make_mod(r: Dictionary):
 	var n: Node3D = r.n
 	var sks := n.find_children("*", "Skeleton3D", true, false)
