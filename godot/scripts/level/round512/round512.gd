@@ -5,7 +5,7 @@ extends RefCounted
 ## gathers the level, each one near a place Vesk can stand gets as many sides as its size needs to look round from about
 ## 3 m (its flats fall less than SAG short of the true circle). Sizes, places, materials and collision stay the same.
 ## Left alone: thin poles that already pass, shapes under 8 sides (nuts, spikes, roofs), wide 8-siders (octagons on
-## purpose), the islands' rock undersides, anything far from the islands, and imported models (smooth500's).
+## purpose), puddles (wet502 draws those), the islands' rock undersides, anything far from the islands, and imported models (smooth500's).
 const Device := preload("res://scripts/device.gd")
 const F265 := preload("res://scripts/level/flake265/flake265.gd")
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-round512") and Device.tier() == "pc"
@@ -16,7 +16,7 @@ const MAX_R := 3.0
 const OCT_R := 0.4          # an 8-sided shape wider than this is an octagon
 const REACH := 14.0
 const MM_TRIS := 60000      # one multimesh may gain this many triangles, all its copies together
-const SLICE_US := 3000
+const SLICE_US := 30000      # three or four slices, while the level is still behind the title or the loading screen
 
 static func sides_for(r: float) -> int:
 	if r <= SAG: return 0
@@ -77,6 +77,7 @@ static func _one(n: GeometryInstance3D, rects: Array, seen: Dictionary) -> Vecto
 	var want := sides_for(r)
 	if want <= was + 1: return Vector3i.ZERO
 	if not _near(n, rects): return Vector3i.ZERO
+	if _puddle(n, mesh, sc): return Vector3i.ZERO
 	var tris := 0
 	if mesh is CylinderMesh: tris = (want - was) * (2 * (mesh.rings + 1) + 2)
 	else: tris = 2 * (want * (want / 2) - was * mesh.rings)
@@ -85,6 +86,12 @@ static func _one(n: GeometryInstance3D, rects: Array, seen: Dictionary) -> Vecto
 	mesh.radial_segments = want
 	if mesh is SphereMesh: mesh.rings = maxi(mesh.rings, want / 4 if mesh.is_hemisphere else want / 2)
 	return Vector3i(1, tris * copies, roundi(r * 1000.0))
+
+## a flat see-through disc
+static func _puddle(n: GeometryInstance3D, mesh: Mesh, sc: Vector3) -> bool:
+	if not mesh is CylinderMesh or mesh.height * sc.y > 0.03: return false
+	var m: Material = n.material_override if n.material_override else mesh.material
+	return m is BaseMaterial3D and m.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED
 
 static func _near(n: GeometryInstance3D, rects: Array) -> bool:
 	var box: AABB = n.global_transform * n.get_aabb()
