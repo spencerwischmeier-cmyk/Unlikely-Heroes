@@ -18,6 +18,7 @@ extends Node
 ##  - CAMS      a snoop cam turns to watch Vesk when it sees him within 16 m, lamp solid, with a chirp; when one is left the
 ##              toast names the place.
 ## Hooks: side_jobs.gd (static calls below), story.gd (hold()).
+const O610 := preload("res://scripts/level/o610/o610.gd")
 const S496 := preload("res://scripts/level/sound496/sound496.gd")   # sound496: sounds for these moments (`--no-sound496`)
 const HD := preload("res://scripts/ui/hud_draw.gd")
 const A497 := preload("res://scripts/level/a11y497/a11y497.gd")   # a11y497: LARGE text grows this too
@@ -298,13 +299,23 @@ func _draw() -> void:
 		HD.text(over, J.body, c - dir * 34 + Vector2(0, 6), "%d M" % int(round(aim_dist)), A497.fs(16), Color.WHITE, 1, 5)
 
 # ---------------------------------------------------------------- snoop cams watch Vesk
+var _cam_owed := 0.0
+var _cam_rest := 0.0
+var _cam_n := -1
 func _cams(dt: float) -> void:
 	var cams: Array = J.cams
 	if cams.is_empty() or J.get("quiet"): return
 	while cam_st.size() < cams.size(): cam_st.append({ yaw = 0.0, pitch = 0.0, see = false, cd = 0.0, chk = 0.05 * cam_st.size(), on = false, led = null })
+	var woke := false
+	if O610.ON:      # o610: none sees him and none is turning back: nothing to do until the next look is due
+		_cam_owed += dt
+		if _cam_rest > _cam_owed and cams.size() == _cam_n: return
+		woke = _cam_owed > dt; dt = _cam_owed
+	_cam_owed = 0.0; _cam_rest = 0.25; _cam_n = cams.size()
 	var eye: Vector3 = Game.player.global_position + Vector3(0, 1.1, 0)
 	for i in cams.size():
 		var c: Node3D = cams[i]; var s: Dictionary = cam_st[i]
+		if woke and not c.dead: s.yaw = c.head_n.rotation.y; s.pitch = 0.0
 		if c.dead: s.on = false; s.see = false; continue
 		s.cd -= dt; s.chk -= dt
 		if s.chk <= 0.0:
@@ -320,7 +331,8 @@ func _cams(dt: float) -> void:
 				s.cd = 12.0
 				if not (Game.story and Game.story.get("active")) and not S496.cue("cam_spot", at): Snd.at("job_beep", at, -5, 0.0, 0.0)
 		var sway: float = c.head_n.rotation.y      # side_jobs.gd's idle swing for this tick
-		if not s.see and not s.on: s.yaw = sway; s.pitch = 0.0; continue
+		if not s.see and not s.on: s.yaw = sway; s.pitch = 0.0; _cam_rest = minf(_cam_rest, s.chk); continue
+		_cam_rest = 0.0
 		var want_y := sway; var want_p := 0.0
 		if s.see:
 			var to: Vector3 = eye - c.head_n.global_position

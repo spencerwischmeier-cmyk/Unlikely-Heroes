@@ -70,6 +70,7 @@ func _ready() -> void:
 	var t0 := Time.get_ticks_msec()
 	var referenced := _referenced_nodes()
 	refs = referenced
+	if log_on: preload("res://scripts/level/o628/o628_census.gd").holders(referenced)   # o628: whose variables keep the most pieces out
 	_collect(Game.level, referenced, false)
 	if unroll: _collect_mm()
 	if log_on: print("[batch] %d candidates (%d referenced nodes excluded) in %d ms" % [cands.size(), referenced.size(), Time.get_ticks_msec() - t0])
@@ -125,6 +126,7 @@ func _why() -> void:
 	for k in ks.slice(0, 40): print("[why] %5d  %s" % [out[k], k])
 
 ## Every node held in some script's variables (directly, or inside arrays and dictionaries).
+var _no628 := OS.get_cmdline_user_args().has("--no-o628")
 func _referenced_nodes() -> Dictionary:
 	var out := {}
 	var R410 := preload("res://scripts/level/reload410/reload410.gd"); R410.scan_begin()   # reload410: counted, root test / log nodes left out, capped
@@ -135,6 +137,7 @@ func _referenced_nodes() -> Dictionary:
 		stack.append_array(n.get_children())
 		var sc: Script = n.get_script()
 		if sc == null or n == self: continue
+		if n.is_in_group(&"only_reads") and not _no628: continue      # o628: it looks at other nodes' meshes and never moves, hides or restyles them
 		for prop in n.get_property_list():
 			if not (prop.usage & PROPERTY_USAGE_SCRIPT_VARIABLE): continue
 			_scan_value(n.get(prop.name), out, 0, String(sc.resource_path).get_file() + "." + String(prop.name))
