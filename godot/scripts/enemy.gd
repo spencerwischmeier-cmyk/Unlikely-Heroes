@@ -205,6 +205,7 @@ func add_eye(parent: Node3D, pos: Vector3, r: float, color: Color, energy := 4.0
 	m.albedo_color = color * 0.3; m.emission_enabled = true; m.emission = color; m.emission_energy_multiplier = energy
 	m.roughness = 0.2
 	var sm := SphereMesh.new(); sm.radius = r; sm.height = r * 2.0; sm.radial_segments = 16; sm.rings = 8
+	preload("res://scripts/level/eye509/eye509.gd").lens(m, sm)     # eye509: a lamp behind a lens, not a flat ball
 	var mi := MeshInstance3D.new(); mi.mesh = sm; mi.material_override = m; mi.position = pos
 	mi.scale = Vector3(1, 1, flat); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
