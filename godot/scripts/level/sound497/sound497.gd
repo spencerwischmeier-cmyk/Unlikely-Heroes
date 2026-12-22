@@ -15,6 +15,7 @@ extends RefCounted
 ## Hooks: player.gd, audio_director.gd (landed, rope), snd.gd (_ready, _play2). Logger and drive: sound497_log.gd, sound497_drive.gd.
 const Device := preload("res://scripts/device.gd")
 static var ON := not OS.get_cmdline_user_args().has("--no-sound497")
+const S499 := preload("res://scripts/level/sound499/sound499.gd")
 static func usable() -> bool: return ON and not Device.lite()
 
 ## every new take (dropped when off, snd.gd _ready)
@@ -44,7 +45,7 @@ static func files(streams: Dictionary, dir: String) -> void:
 		for n in FILES: streams.erase(n)
 
 static func file_db(c: String) -> float:
-	return float(TRIM.get(c, 0.0)) if usable() else 0.0
+	return float(TRIM.get(c, 0.0)) + S499.file_db(c) if usable() else 0.0
 
 ## one step of a floor's set, whatever Vesk stands on (Snd.play("step_metal") always asks for his own floor)
 static func _step(set: String, db: float, pitch: float, gap := 0.03) -> void:
