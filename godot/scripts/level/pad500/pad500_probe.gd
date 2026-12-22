@@ -31,7 +31,7 @@ func felt() -> Dictionary:
 	var ls := FileAccess.get_file_as_string(R424._log_path).split("\n", false)
 	for i in range(_read, ls.size()):
 		var c := ls[i].split("\t")
-		if not c[1] in ["out", "drop_under"]: continue      # (under a harder thump, a landing: that is meant)
+		if not c[1] in ["out", "drop_under", "drop_gap"]: continue      # (dropped under or right after a landing thump: that is meant)
 		for n in F500.FEEL:
 			var f: Array = F500.FEEL[n]
 			if "%.2f/%.2f/%.2f" % f == "%s/%s/%s" % [c[3], c[4], c[5]]: out[n] = int(out.get(n, 0)) + 1
