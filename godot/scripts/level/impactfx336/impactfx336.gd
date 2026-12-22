@@ -50,7 +50,6 @@ static var _cache := {}
 ## A collider often has no link to its mesh (kit pieces sit side by side in an area node; merged bodies cover many meshes),
 ## so the hit point decides: the smallest mesh box around it. Its class may be "" (unknown look): then the collider decides.
 const CELL := 4.0
-const M500 := preload("res://scripts/level/mem500/mem500.gd")
 static var _grid := {}          # Vector2i -> Array of [AABB, class, volume]
 static var ready := false
 ## phone496 (`--no-phone496-index` = off): a mesh's record is shared by every cell it covers (it was a new copy in each, up to
