@@ -12,6 +12,7 @@ const G503 := preload("res://scripts/level/goods503/goods503.gd")
 static var root: Node3D
 static var _mats := {}
 const T541 := preload("res://scripts/level/tkit541/tkit541.gd")     # tkit541: smooth outlines on PC
+const R608 := preload("res://scripts/level/rock608/rock608.gd")     # rock608: laid sandstone on PC
 static var _meshes := {}
 static var _batches := {}
 
@@ -146,8 +147,8 @@ static func mat(n: String) -> Material:
 	if _mats.has(n): return _mats[n]
 	var m: Material = null
 	match n:
-		"rock": m = _rock_mat(Color(0.93, 0.7, 0.5), Color(0.62, 0.4, 0.3), 0.16)
-		"rock_dark": m = _rock_mat(Color(0.7, 0.5, 0.4), Color(0.38, 0.27, 0.25), 0.12)
+		"rock": m = R608.mat(Color(0.93, 0.7, 0.5), Color(0.62, 0.4, 0.3), "rock") if R608.ON else _rock_mat(Color(0.93, 0.7, 0.5), Color(0.62, 0.4, 0.3), 0.16)
+		"rock_dark": m = R608.mat(Color(0.7, 0.5, 0.4), Color(0.38, 0.27, 0.25), "rock_dark") if R608.ON else _rock_mat(Color(0.7, 0.5, 0.4), Color(0.38, 0.27, 0.25), 0.12)
 		"plaster": m = M.std(Color(0.96, 0.88, 0.74), 0.0, 0.85)
 		"wood": m = M.wood(Color(1.0, 0.95, 0.9))
 		"wood_dark": m = M.wood(Color(0.6, 0.48, 0.4))
@@ -271,9 +272,9 @@ static func block(pos: Vector3, size: Vector3, m: String, collide := true, rot :
 static func post(pos: Vector3, h: float, r := 0.08, m := "brass") -> void:
 	add(cyl_mesh(8), mat(m), tf(pos + Vector3(0, h / 2, 0), Vector3(r * 2, h, r * 2)))
 
-static func rock(pos: Vector3, size: Vector3, yaw := 0.0, kind := -1, m := "rock") -> void:
+static func rock(pos: Vector3, size: Vector3, yaw := 0.0, kind := -1, m := "rock", in_face := false) -> void:
 	if kind < 0: kind = int(_hash3(pos) * 3.0) % 3
-	add(rock_mesh(kind), mat(m), tf(pos, size, Vector3(0, yaw, 0)))
+	add(R608.slab(rock_mesh(kind), kind) if in_face and R608.ON else rock_mesh(kind), mat(m), tf(pos, size, Vector3(0, yaw, 0)))
 
 ## a sandstone cliff face along a line: stacked, staggered slabs (strata) from y0 up to y1, `out` metres thick,
 ## pushed out from the line by `push` toward `side` (a unit vector on the ground plane)
@@ -291,7 +292,7 @@ static func cliff(a: Vector2, b: Vector2, y0: float, y1: float, side: Vector2, o
 			var u := (i + 0.5 + (_hash3(Vector3(i, y, li)) - 0.5) * 0.3) / n
 			var p := a.lerp(b, u) + side * (push + out * 0.5 * (0.6 + _hash3(Vector3(y, i, a.x)) * 0.5))
 			var w := len / n * (1.25 + _hash3(Vector3(i, li, 3)) * 0.3)
-			rock(Vector3(p.x, y + h / 2, p.y), Vector3(w, h * 1.15, out * (0.8 + _hash3(Vector3(li, i, 9)) * 0.5)), yaw + (_hash3(Vector3(i, li, y)) - 0.5) * 0.2)
+			rock(Vector3(p.x, y + h / 2, p.y), Vector3(w, h * 1.15, out * (0.8 + _hash3(Vector3(li, i, 9)) * 0.5)), yaw + (_hash3(Vector3(i, li, y)) - 0.5) * 0.2, -1, "rock", true)
 		y += h; li += 1
 
 ## an upside-down rocky mountain under a floating shelf: centre, radii on x/z, top height and depth
