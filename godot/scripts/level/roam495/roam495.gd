@@ -28,6 +28,7 @@ const Jobs := preload("res://scripts/systems/side_jobs.gd")
 const GL := preload("res://scripts/level/gadget_locks.gd")
 const Menus := preload("res://scripts/systems/menus.gd")
 const R496 := preload("res://scripts/level/roam496/roam496.gd")   # roam496 (`--no-roam496`): what can be run again
+const W496 := preload("res://scripts/level/way496/way496.gd")   # way496 (`--no-way496`)
 const GREEN := Color(0.55, 1.0, 0.55)
 const GOLD := Color(1.0, 0.82, 0.3)
 const DONE_KEY := "roam495:all"
@@ -186,10 +187,11 @@ static func objective(items: Array, i: int, from: Vector3) -> String:
 # ---------------------------------------------------------------- hooks
 ## roam245.find_target: where a Ping's trail goes (null: something is within its 30 m pins already, or nothing is left)
 static func ping_target(from: Vector3) -> Variant:
+	if W496.busy(): return null       # way496: a run or a job is going
 	var near := nearest(left(), from)
 	if near.is_empty(): return R496.ping_target(from)
 	var p := _spot(near, from)
-	return p if p.distance_to(from) > 30.0 else null
+	return p if p.distance_to(from) > 30.0 or W496.hard(from, p) else null
 
 ## dodger_ping._reveal: which pins stay when there are more than it can show. By distance; in free roam a supply crate never
 ## pushes out something on the list
