@@ -11,6 +11,7 @@ extends RefCounted
 ##    turns off just this part.
 ##  - Reactive grass tufts: five flat-lime cones up to 1.6 m. Now 16 thin curved blades, lower, darker at the root.
 const Device := preload("res://scripts/device.gd")
+const L603 := preload("res://scripts/level/leaf603/leaf603.gd")
 
 static var ON := not OS.get_cmdline_user_args().has("--no-mat500")
 static var LOG := OS.get_cmdline_user_args().has("--mat500-log")     # prints each leaf ball as it is swapped in
@@ -164,6 +165,7 @@ const PUFF_MATS := ["leaf", "leaf_dark", "blossom", "moss"]
 static func puff(big: bool) -> Mesh:
 	var key := "puff%d" % int(big)
 	if _made.has(key): return _made[key]
+	if L603.ON: _made[key] = L603.puff(big); return _made[key]      # leaf603: leaves shaped like leaves, closer together
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var n := 210 if big else 70
 	var ln := 0.155 if big else 0.24
