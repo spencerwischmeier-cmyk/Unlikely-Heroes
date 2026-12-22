@@ -6,6 +6,7 @@ extends RefCounted
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-eye509") and preload("res://scripts/device.gd").tier() == "pc"
 const N := 256
 static var _tex: ImageTexture
+static var _bar: ImageTexture
 
 ## `m` and `sm` are the new eye's own material and ball (facing +Z).
 static func lens(m: StandardMaterial3D, sm: SphereMesh) -> void:
@@ -33,5 +34,29 @@ static func _make() -> ImageTexture:
 			k = maxf(k, smoothstep(0.80, 0.85, r) * 0.26)                                         # the rim
 			data[y * N * 2 + x] = int(clampf(maxf(k, 0.035), 0.0, 1.0) * 255.0)
 	var im := Image.create_from_data(N * 2, N, false, Image.FORMAT_L8, data)
+	im.generate_mipmaps()
+	return ImageTexture.create_from_image(im)
+
+## The Crane Bot's visor (two slanted bars, energy 6 to 20): three rows of square lamps, the middle row brightest.
+static func visor(m: StandardMaterial3D) -> void:
+	if not ON: return
+	if _bar == null: _bar = _make_bar()
+	m.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+	m.emission_texture = _bar
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+
+## One BoxMesh face is a third of the picture wide and half of it high, so the pattern repeats 3 x 2.
+static func _make_bar() -> ImageTexture:
+	const FW := 192; const FH := 64
+	var data := PackedByteArray(); data.resize(FW * 3 * FH * 2)
+	for y in FH * 2:
+		var fy := fposmod((y % FH + 0.5) / FH * 3.0, 1.0); var row := int((y % FH) * 3.0 / FH)
+		for x in FW * 3:
+			var fx := fposmod((x % FW + 0.5) / FW * 9.0, 1.0)
+			var d := maxf(absf(fx - 0.5), absf(fy - 0.5))
+			var on := 1.0 - smoothstep(0.34, 0.42, d)
+			var k := on * ((0.62 if row == 1 else 0.2) + (0.38 if row == 1 else 0.12) * (1.0 - smoothstep(0.0, 0.3, d)))
+			data[y * FW * 3 + x] = int(maxf(k, 0.02) * 255.0)
+	var im := Image.create_from_data(FW * 3, FH * 2, false, Image.FORMAT_L8, data)
 	im.generate_mipmaps()
 	return ImageTexture.create_from_image(im)

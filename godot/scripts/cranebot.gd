@@ -289,6 +289,7 @@ func _skin() -> void:
 			if n is MeshInstance3D: (n as MeshInstance3D).visible = false
 		_skin_model("res://models/chars/crane_boom.glb", boom, Vector3.ZERO, Vector3.ONE)
 	# the angry visor (eye_mat) and the rivet port (cab_glow) as overlays on the new cab
+	preload("res://scripts/level/eye509/eye509.gd").visor(eye_mat)     # eye509: rows of lamps, not one blown-out bar
 	for sx in [-1.0, 1.0]:
 		var e := _box(turn, Vector3(0.62, 0.2, 0.08), eye_mat, Vector3(0.31 * sx, 1.93, 1.4), Vector3(0, 0, 0.2 * sx))
 		e.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
