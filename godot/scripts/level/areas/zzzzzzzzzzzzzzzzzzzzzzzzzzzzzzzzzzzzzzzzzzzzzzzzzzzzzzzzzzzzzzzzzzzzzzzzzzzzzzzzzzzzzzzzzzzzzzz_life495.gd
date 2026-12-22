@@ -9,5 +9,8 @@ static func build(L) -> void:
 	for a in args:
 		if a.begins_with("--life495-log="):
 			var g := Node.new(); g.set_script(load("res://scripts/level/life495/life495_log.gd")); g.name = "Life495Log"; L.add_child.call_deferred(g)
+	for a in args:
+		if a.begins_with("--life495-cell="):
+			var c := Node.new(); c.set_script(load("res://scripts/level/life495/tools/life495_cell.gd")); c.name = "Life495Cell"; L.add_child.call_deferred(c)
 	if args.has("--life495-test"):
 		var t := Node.new(); t.set_script(load("res://scripts/level/life495/life495_test.gd")); t.name = "Life495Test"; L.add_child.call_deferred(t)

@@ -55,6 +55,7 @@ var _us := 0; var _fr := 0; var _ct := 0.0
 var _sec := [0, 0, 0, 0, 0, 0]          # (--life495-cost: groups, greets+serves, scan, crowd._go hook)
 var _ball := SphereShape3D.new()
 var _post: Node = null
+var spots: Node = null          # life495_spots.gd: use371 spots reached through a thin prop (clip231's collider:Level hits)
 var cargo: Node = null          # life495_cargo.gd: dock workers moving crates hand to hand
 var extra: Array = []           # {p, nod}: a nod of thanks (cargo hand-over)
 var _meet_p: float = MEET_P * (0.6 if Device.phone() else 1.0)
@@ -69,6 +70,9 @@ func _ready() -> void:
 	if not OS.get_cmdline_user_args().has("--no-life495-cargo"):
 		cargo = Node.new(); cargo.name = "Cargo"; cargo.set_script(load("res://scripts/level/life495/life495_cargo.gd")); cargo.l5 = self
 		add_child(cargo)
+	if not OS.get_cmdline_user_args().has("--no-life495-spots"):
+		spots = Node.new(); spots.name = "Spots"; spots.set_script(load("res://scripts/level/life495/life495_spots.gd"))
+		add_child(spots)
 
 func _exit_tree() -> void:
 	if inst == self: inst = null

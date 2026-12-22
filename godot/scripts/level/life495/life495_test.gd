@@ -54,6 +54,18 @@ func _run() -> void:
 		if p.state == "react" and float(p.t) > 100.0 and not p.has("l495") and not p.has("l495c") and not p.has("u371"): stuck += 1
 	print("[life495-test] stuck (chat timer, no group): %d" % stuck)
 	if stuck > 0: fails.append("stuck %d" % stuck)
+	# life495_spots.gd: clip231's freight-rail spot at (-1.46, 0, -29.63) (reached through the rail) is retired, and nobody uses it
+	var sv: Node = l5.get_node_or_null("Spots")
+	if sv != null:
+		var bad := 0; var users := 0
+		if U371.inst != null:
+			for k in U371.inst.spots.size():
+				var us: Dictionary = U371.inst.spots[k]
+				if (us.pos as Vector3).distance_to(Vector3(-1.46, 0, -29.63)) < 0.3 and us.rest_until != INF: bad += 1
+		for p in crowd.people:
+			if p.has("u371") and p.get("u371_on", false) and U371.inst != null and U371.inst.spots[int(p.u371)].rest_until == INF: users += 1
+		print("[life495-test] spots: %d retired %s; freight-rail spot still open %d; users at retired spots %d" % [sv.retired, str(sv.names), bad, users])
+		if sv.retired < 1 or bad > 0: fails.append("freight-rail spot not retired")
 	# a blast by a group ends it
 	var g: Dictionary = {}
 	var wt := 0.0
