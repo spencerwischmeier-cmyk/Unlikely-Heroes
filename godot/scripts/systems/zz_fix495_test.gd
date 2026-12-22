@@ -81,15 +81,19 @@ func _boss() -> void:
 		_ok("beside the line it is drawn", _drawn(n), "covers %s" % _aabb_covers(n))
 		await _hold(n, 1.6, 0.0, 1.0)
 		_ok("behind Vesk it is drawn", _drawn(n))
+	# the boss writes every crate's charge as it slams (1.0, 0.6, 0.0): it stands still while the test drives one crate
+	var boss: Node = get_tree().get_first_node_in_group("boss")
+	boss.set_physics_process(false)
 	for calm in [false, true]:
 		Game.reduce_flash = calm
 		var c: Node = get_tree().get_nodes_in_group("magnet_crate").filter(func(x): return not x.dead)[0]
 		c.charge = 0.0; await _secs(1.0)
 		var g: StandardMaterial3D = c.glow_mats[0]
-		var turns := 0; var last := 0.0; var dir := 0.0; var peak := 0.0; var at_half := -1.0; var k := 0.0
+		var turns := 0; var last := 0.0; var dir := 0.0; var peak := 0.0; var at_half := -1.0; var k := 0.0; var wrote := 0
 		while k < 1.0:
 			c.charge = 1.0
 			await get_tree().physics_frame
+			if not is_equal_approx(c.charge, 1.0): wrote += 1
 			k += get_physics_process_delta_time()
 			var v := g.emission_energy_multiplier; peak = maxf(peak, v)
 			if at_half < 0.0 and v >= 1.0: at_half = k
@@ -99,9 +103,11 @@ func _boss() -> void:
 				dir = s
 			last = v
 		print("[fix495] reduce_flash %s: peak %.2f, end %.2f, direction changes in 1 s %d, over 1.0 after %.2f s" % [calm, peak, last, turns, at_half])
+		_ok("nothing else drove the crate meanwhile", wrote == 0, "%d ticks" % wrote)
 		if calm: _ok("with reduced flashing the crate glow is steady and still there", turns == 0 and last > 1.5)
 		else: _ok("without it the pulse is as before", turns >= 6 and peak > 3.0)
 	Game.reduce_flash = false
+	boss.set_physics_process(true)
 	_done()
 
 ## keeps the drop `f` of the way from the lens to Vesk's chest, `side` m off the line, for `secs`

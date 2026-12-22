@@ -28,7 +28,6 @@ var depot_fixed := 0
 var boxes := 0
 var done := false
 var _old: Array = []
-var _w: Node               # walk154's stacking code while the Depot piles are done
 var _work: L497
 var _made: Array = []      # [{node, at, body}]
 
@@ -38,7 +37,7 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	if _work != null: _work.finish()
-	if is_instance_valid(_w): _w.free()
+	preload("res://scripts/level/fix496/fix496.gd").free_held(_old)   # fix496: a reload inside the 3 s hold
 
 func _apply() -> void:
 	var L = Game.level
@@ -47,8 +46,6 @@ func _apply() -> void:
 		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	var t0 := Time.get_ticks_usec()
 	var w: Node = Walk154.new()
-	_w = w
-	var piles: Array = []      # load497: the Depot piles, stacked a few a frame below
 	for n in L.find_children("crates*", "Node3D", true, false):
 		var root := n as Node3D
 		if root is CollisionObject3D or root is MeshInstance3D: continue
@@ -57,10 +54,17 @@ func _apply() -> void:
 		var gp := root.global_position
 		if not DEPOT.has_point(Vector2(gp.x, gp.z)): continue
 		if w._skip(root, holder, L): continue
-		if L497.ON: piles.append([root, holder])
-		else: _pile(w, root, holder)
-	if not L497.ON: _piles_done(w)
+		var before: int = w._made.size()
+		w._stack(root, holder)
+		if w._made.size() > before: _made.append({node = holder, at = holder.global_position, body = w._made.back().body, holder = holder})
+	depot_fixed = w.fixed
+	tops.append_array(w.tops)
+	w.tops.clear()
+	_old = w._old.duplicate()
+	w._old.clear()   # fix496: soak495 frees a walk154's held boxes as it goes; these are ours now
+	w.free()
 	var sp := L.get_world_3d().direct_space_state
+	var t3 := get_tree().create_timer(3.0)
 	var todo: Array = []       # load497: the props whose triangles the workers read
 	if L497.ON: _work = L497.new()
 	for node in L.find_children("*", "MeshInstance3D", true, false):
@@ -81,19 +85,12 @@ func _apply() -> void:
 			todo.append([m, m.global_position, pth, key == "container"]); continue
 		_tops(L, sp, m, key == "container")
 	if L497.ON:
-		# (everything above was read in one frame, so nothing that moves is caught half way)
-		var ts := Time.get_ticks_usec()
-		for e in piles:
-			if Time.get_ticks_usec() - ts > L497.SLICE_US:
-				if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
-				ts = Time.get_ticks_usec()
-			if is_instance_valid(e[0]) and is_instance_valid(e[1]): _pile(w, e[0], e[1])
-		_piles_done(w)
 		if not await _work.run(self): return
 		for i in todo.size(): _place(L, sp, _work.out[i], todo[i][0], todo[i][1], todo[i][2], todo[i][3])
 		_work = null
 	if L497.DUMP: _dump()
-	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 3.0): return
+	# (the 3 s count from the frame everything was read in, workers or not: water351 looks for clear floor at about that time)
+	if t3.time_left > 0.0 and not await preload("res://scripts/level/flake265/flake265.gd").wait(self, t3.time_left): return
 	for e in _made.duplicate():
 		if is_instance_valid(e.node) and preload("res://scripts/level/reload410/reload410.gd").walk_moved((e.node as Node3D).global_position, e.at, e.has("holder")) and is_instance_valid(e.body):   # reload410: a bob is not a move
 			(e.body as Node).queue_free()
@@ -107,18 +104,6 @@ func _apply() -> void:
 	if a("--walk156-log"): print("[walk156] depot piles %d, %d top boxes, %.1f ms" % [depot_fixed, boxes, (Time.get_ticks_usec() - t0) / 1000.0])
 	if L497.DUMP: print("[walk156-dump] FINAL"); _made = _made.filter(func(e): return is_instance_valid(e.body) and not (e.body as Node).is_queued_for_deletion()); _dump()
 	done = true
-
-func _pile(w: Node, root: Node3D, holder: Node3D) -> void:
-	var before: int = w._made.size()
-	w._stack(root, holder)
-	if w._made.size() > before: _made.append({node = holder, at = holder.global_position, body = w._made.back().body, holder = holder})
-
-func _piles_done(w: Node) -> void:
-	depot_fixed = w.fixed
-	tops.append_array(w.tops)
-	w.tops.clear()
-	_old = w._old.duplicate()
-	w.free()
 
 func _tops(L: Node, sp: PhysicsDirectSpaceState3D, m: MeshInstance3D, block: bool) -> void:
 	var f: PackedVector3Array = M319.faces(m.mesh) if M319.ON else m.mesh.get_faces()   # mem319: get_faces() kept a TriangleMesh in the mesh
