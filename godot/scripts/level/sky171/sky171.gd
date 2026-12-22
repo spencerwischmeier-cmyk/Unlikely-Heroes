@@ -12,6 +12,9 @@ extends Node
 
 const Device := preload("res://scripts/device.gd")
 const ROCK := preload("res://shaders/sky171_rock.gdshader")
+## solid559 (PC): these rocks were wound inside out, so from outside only the far inner wall was drawn, with whatever stands in
+## the rock in front of it. `--no-solid559` = as it was
+static var SOLID: bool = Device.tier() == "pc" and not OS.get_cmdline_user_args().has("--no-solid559")
 
 var L
 var env: Environment
@@ -100,9 +103,12 @@ func _rock_mesh(r_top: float, r_bot: float, h: float, seed_: int) -> Mesh:
 		for i in sides:
 			var a := j * sides + i; var b := j * sides + (i + 1) % sides
 			var c := (j + 1) * sides + i; var d := (j + 1) * sides + (i + 1) % sides
-			# clockwise seen from outside (Godot front face)
-			st.add_index(a); st.add_index(b); st.add_index(c)
-			st.add_index(b); st.add_index(d); st.add_index(c)
+			if SOLID:      # clockwise seen from outside (Godot front face)
+				st.add_index(a); st.add_index(c); st.add_index(b)
+				st.add_index(b); st.add_index(c); st.add_index(d)
+			else:
+				st.add_index(a); st.add_index(b); st.add_index(c)
+				st.add_index(b); st.add_index(d); st.add_index(c)
 	st.generate_normals()
 	var mesh := st.commit()
 	# end caps (only when the end is wide enough to be seen): flat fans
@@ -114,10 +120,13 @@ func _rock_mesh(r_top: float, r_bot: float, h: float, seed_: int) -> Mesh:
 		var nrm := Vector3.UP if end == 0 else Vector3.DOWN
 		var base := (0 if end == 0 else rings) * sides
 		var c0 := Vector3(0, yc, 0)
+		if SOLID:      # the narrow end is off the axis: a cap round the axis stuck out as a flat spike
+			c0 = Vector3.ZERO
+			for i in sides: c0 += arrv[base + i] / sides
 		for i in sides:
 			var p1: Vector3 = arrv[base + i]; var p2: Vector3 = arrv[base + (i + 1) % sides]
 			cs.set_normal(nrm); cs.set_uv(Vector2(0.5, 0.0 if end == 0 else 1.0))
-			var tri := [c0 + Vector3(0, 0, 0), p1, p2] if end == 1 else [c0, p2, p1]
+			var tri := [c0 + Vector3(0, 0, 0), p1, p2] if (end == 1) != SOLID else [c0, p2, p1]
 			for v in tri: cs.set_normal(nrm); cs.add_vertex(v)
 		cs.commit(mesh)
 	_cache[key] = mesh

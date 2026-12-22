@@ -47,7 +47,7 @@ func _collect(L: Node3D) -> Array:
 			var ab: AABB = mi.global_transform * mi.mesh.get_aabb()
 			if ab.position.y > -6.0: continue
 			if _is_disc(mi, L): discs.append(mi); continue
-			_sort_in(ab, mi.mesh, rocks, feet, mi.global_transform)
+			_sort_in(ab, mi.mesh, rocks, feet, mi.global_transform, mi)
 		elif n is MultiMeshInstance3D and (n as MultiMeshInstance3D).multimesh and (n as MultiMeshInstance3D).multimesh.mesh:
 			var g := n as MultiMeshInstance3D
 			if g.multimesh.instance_count > 200: continue
@@ -63,10 +63,10 @@ func _is_disc(mi: MeshInstance3D, L) -> bool:
 
 var _deep: Array = []       # [world AABB, mesh, transform] of the same rocks
 
-func _sort_in(ab: AABB, mesh: Mesh, rocks: Array, feet: Array, xf: Transform3D) -> void:
+func _sort_in(ab: AABB, mesh: Mesh, rocks: Array, feet: Array, xf: Transform3D, node: Node3D = null) -> void:
 	if mesh is QuadMesh or mesh is PlaneMesh: return
 	var w := minf(ab.size.x, ab.size.z)
-	if ab.size.y > 4.0 and w > 3.0: rocks.append(ab); _deep.append([ab, mesh, xf])
+	if ab.size.y > 4.0 and w > 3.0: rocks.append(ab); _deep.append([ab, mesh, xf, node])
 	if ab.position.y < -13.0 and ab.size.y > 13.0 and w > 1.2 and maxf(ab.size.x, ab.size.z) < 18.0 and ab.size.y > w * 1.7:
 		feet.append([Vector3(ab.get_center().x, ab.position.y, ab.get_center().z), ab.size * 0.5])
 
@@ -105,23 +105,47 @@ func _nozzles(discs: Array, rocks: Array) -> void:
 ## tip within reach. `--no-tip553` = where the old disc was
 func _tip(p: Vector3, r: float) -> Vector3:
 	if _a.has("--no-tip553"): return p
-	var at := p; var deepest := INF
+	var at := p; var deepest := INF; var on: Array = []; var old: Array = []
 	for d: Array in _deep:
 		var ab: AABB = d[0]
+		if _is_sky(d[3]) and absf(ab.position.y - p.y) < 1.6 and ab.grow(0.5).has_point(Vector3(p.x, ab.position.y + 0.3, p.z)): old = d
 		if ab.position.y > p.y + 1.6 or ab.position.y < p.y - 9.0 or ab.position.y > deepest or not ab.grow(0.5).has_point(Vector3(p.x, ab.position.y + 0.3, p.z)): continue
 		var vs := PackedVector3Array()
 		for s in (d[1] as Mesh).get_surface_count(): vs.append_array((d[2] as Transform3D) * ((d[1] as Mesh).surface_get_arrays(s)[Mesh.ARRAY_VERTEX] as PackedVector3Array))
 		var low := INF
 		for v in vs: low = minf(low, v.y)
-		var box := AABB(); var first := true
-		for v in vs:
-			if v.y > low + 0.4: continue
-			box = AABB(v, Vector3.ZERO) if first else box.expand(v); first = false
-		var m := box.get_center()
+		var m := _slice(d, vs, low + 0.05).lerp(_slice(d, vs, low + r * 0.95), 0.75)      # these rocks lean: centred nearer the collar's height than the very end, or the rock leaves the collar on one side
 		if Vector2(m.x - p.x, m.z - p.z).length() > r * 2.6: continue
-		deepest = low; at = Vector3(m.x, p.y if absf(low - p.y) < 1.6 else low, m.z)
+		deepest = low; on = d; at = Vector3(m.x, p.y if absf(low - p.y) < 1.6 else low, m.z)
+		if _wide > r * 0.85: at.y -= r * 0.45      # a rock as wide as the collar would hide the engine: a little lower
+	# solid559: at the Market Terrace the island's first grey rock still stood inside the brown one that came later, and its front poked through
+	if S171.SOLID and not old.is_empty() and not on.is_empty() and not _is_sky(on[3]):
+		(old[3] as Node3D).visible = false
+		if _log: print("[under500] grey rock at %s hidden: inside another rock" % (old[0] as AABB).get_center().snapped(Vector3.ONE * 0.1))
 	if _log: print("[under500] engine at %s goes to %s" % [p.snapped(Vector3.ONE * 0.1), at.snapped(Vector3.ONE * 0.1)])
 	return at
+
+const S171 := preload("res://scripts/level/sky171/sky171.gd")
+func _is_sky(n) -> bool:
+	return n is MeshInstance3D and n.material_override is ShaderMaterial and str(n.material_override.shader.resource_path).ends_with("sky171_rock.gdshader")
+
+var _wide := 0.0      # and half its width there
+## the middle of the rock where a level plane at height y cuts it
+func _slice(d: Array, vs: PackedVector3Array, y: float) -> Vector3:
+	var box := AABB(); var first := true
+	var at := 0
+	for s in (d[1] as Mesh).get_surface_count():
+		var arr := (d[1] as Mesh).surface_get_arrays(s)
+		var n: int = (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+		var ix: PackedInt32Array = arr[Mesh.ARRAY_INDEX] if arr[Mesh.ARRAY_INDEX] != null else PackedInt32Array(range(n))
+		for k in ix.size():
+			var a := vs[at + ix[k]]; var b := vs[at + ix[k - k % 3 + (k + 1) % 3]]
+			if (a.y < y) == (b.y < y): continue
+			var c := a.lerp(b, (y - a.y) / (b.y - a.y))
+			box = AABB(c, Vector3.ZERO) if first else box.expand(c); first = false
+		at += n
+	_wide = minf(box.size.x, box.size.z) * 0.5
+	return box.get_center()
 
 var L_glow: Material
 
@@ -155,7 +179,7 @@ func _far() -> Array:
 	var sw := Game.level.get_node_or_null("SkyWorld") if Game.level else null
 	if sw == null: return out
 	for c in sw.get_children():
-		if c is MeshInstance3D and c.mesh and c.visible and c.mesh.get_aabb().size.y > 20.0: _deep.append([c.global_transform * c.mesh.get_aabb(), c.mesh, c.global_transform])
+		if c is MeshInstance3D and c.mesh and c.visible and c.mesh.get_aabb().size.y > 20.0: _deep.append([c.global_transform * c.mesh.get_aabb(), c.mesh, c.global_transform, c])
 	for c in sw.get_children():
 		if not (c is MeshInstance3D and c.mesh is SphereMesh and c.mesh.radius > 2.5 and c.mesh.radius < 5.0): continue
 		var mt := c.material_override as StandardMaterial3D
