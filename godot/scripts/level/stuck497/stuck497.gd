@@ -10,11 +10,15 @@ extends Node
 ## scripted props, two fight covers, gates and anything else that moves, anything with a roof close over it. A filler goes when one of
 ## the two it stands between goes, moves or stops being solid. Built a few ms a tick after snag320's own fill (snag320_live). 
 ## stuck498: the breakable supply crates count too (`--no-stuck498` leaves them out); when one is smashed its fillers go within a tenth of a second.
+## The Crane Bot's arena stays as it was: with its two gaps (back wall, 0.3 m) filled a weak bot took 20% less damage there over 29
+## paired fights, more than the "not easier" rule allows. `--stuck498-arena` fills them.
 ## `--no-stuck497` leaves it all out; `--stuck497-log` lists the fillers.
 const Device := preload("res://scripts/device.gd")
 const S := preload("res://scripts/level/snag320/snag320.gd")
 const CR := preload("res://scripts/systems/crates.gd")
 static var CRATES_ON := not OS.get_cmdline_user_args().has("--no-stuck498")
+static var arena_on := OS.get_cmdline_user_args().has("--stuck498-arena")
+const ARENA := Rect2(-20, -156, 40, 44)      # the Crane Bot's arena (world xz)
 const GAP0 := 0.04
 const GAP1 := 0.76           # his body's width
 const REACH := 0.45          # how far along the faces past the nearest points
@@ -185,6 +189,7 @@ func _pair(L: Node3D, a: Array, b: Array, log_on: bool) -> bool:
 	var y0 := maxf(a[2], b[2]); var y1 := minf(ta, tb)
 	if y1 - y0 < 0.55: return false
 	var m: Vector2 = (near[1] + near[2]) * 0.5
+	if not arena_on and ARENA.has_point(m): return false
 	var at := Vector3(m.x, y0 + 0.4, m.y)
 	# already closed (another solid or one of snag320's fillers stands in it), no floor under it, or a roof close over it
 	var q := PhysicsPointQueryParameters3D.new(); q.position = at; q.collision_mask = 1 | S.SLOT_LAYER
