@@ -125,6 +125,7 @@ func _build_plates() -> void:
 			var ch := MeshInstance3D.new(); ch.mesh = S521.shape("cheek", box.bind(Vector3(0.05, 0.2, 0.3))); ch.material_override = plate_mat
 			ch.position = Vector3(x * 0.94, 0.74, 0.12); cap.add_child(ch); plates.append(ch)
 	break_parts = break_parts + plates
+	preload("res://scripts/level/g645/g645.gd").plates(plates, plate_mat)     # g645: beaten steel, rolled rims, rivet heads
 
 ## The plates crack and burst off; it reels, then comes on angrier and quicker.
 func _crack(point: Vector3, dir: Vector3, heavy := false) -> void:
