@@ -608,7 +608,7 @@ func _near_lines(pp: Vector3) -> void:
 		var s: Vector3 = spots[id]
 		if Vector2(pp.x - s.x, pp.z - s.z).length() > (7.0 if id != "stamps" else 9.0) or absf(pp.y - s.y) > 4.0: continue
 		var k: String = "hint:job_" + id
-		if Game.data.collected.get(k, false) or quiet or J498.city(): continue
+		if Game.data.collected.get(k, false) or quiet or J498.city() or preload("res://scripts/level/voice498/voice498.gd").hush(): continue   # voice498: nor over its result card
 		# the job's intro line, in the next quiet moment while Vesk is still near it (teaching director)
 		var line: Array = LINES[id]
 		var vid: String = LINE_VOICE.get(id, "")
