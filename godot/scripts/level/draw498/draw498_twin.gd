@@ -1,6 +1,6 @@
-extends MeshInstance3D
-## draw498: put on a pop222 shadow stand-in once its triangles are in a merged shadow batch. It draws nothing itself
-## (mesh taken off) but stays under its piece, so it hears the piece move, hide, show or leave, and tells draw498.
+extends Node3D
+## draw498: under a piece whose shadow is in a merged batch: hears the piece move, hide, show or leave, and tells draw498.
+## Put on pop222's shadow stand-in (a MeshInstance3D), or on a plain Node3D for a piece that cast for itself.
 var own: Node               # draw498.gd
 var idx := -1               # its row there
 

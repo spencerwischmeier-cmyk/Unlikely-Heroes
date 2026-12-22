@@ -8,13 +8,15 @@ extends Node
 ## so their materials don't matter (all are opaque, unfaded StandardMaterial3Ds; only the cull mode counts): the primitive
 ## meshes among them cast from one mesh per cell, cull mode and layers instead, positions only.
 ##
-## Nothing has to promise that a piece stays still. Each piece has a stand-in child without a mesh (pop222's own, or a new
-## one for a piece that cast for itself) that reports (draw498_twin.gd):
+## Nothing has to promise that a piece stays still. Each piece has a stand-in child (pop222's own, or an empty Node3D
+## under a piece that cast for itself) that reports (draw498_twin.gd):
 ##   - moved: its triangles are folded away in the batch and the piece casts as before, for good;
 ##   - hidden or removed: its triangles are folded away until it shows again.
 ## The batch's vertex shader keeps two per-piece rules exact, from the player's camera (also in the shadow pass):
 ##   - a piece's shadow ends at the piece's own draw distance, measured to its own centre;
 ##   - aa280 holds thin lines at least a pixel wide by scaling them with distance; their shadows widen with them.
+## pop222's stand-ins keep their `mesh`: only the renderer's instance is emptied, because other scripts read the meshes they
+## find under a piece (cam187 traces rays through them). They carry the meta `draw498`.
 ## Left alone: meshes that live only on the renderer's side (ArrayMesh: reading them back would stall it mid-play).
 const T := preload("res://scripts/level/draw498/draw498_twin.gd")
 static var ON := not OS.get_cmdline_user_args().has("--no-draw498")
@@ -57,7 +59,7 @@ var _k := -1.0
 var _cells := {}                 # key -> Array of pieces (or their stand-ins)
 var _jobs: Array = []
 var rows: Array = []             # see R_*
-enum { R_TWIN, R_MESH, R_BATCH, R_FIRST, R_POS, R_XF, R_SHOWN, R_FREE, R_LINE, R_SELF }
+enum { R_TWIN, R_BATCH, R_FIRST, R_POS, R_XF, R_SHOWN, R_FREE, R_LINE, R_SELF }
 var _dirty: Array[int] = []
 var skipped := {}
 var n_batches := 0
@@ -192,7 +194,7 @@ func _read(c: Array) -> void:
 	_ix.append_array(si)
 	_verts.append_array(pos)
 	_new.append(rows.size())
-	rows.append([t, t.mesh, _mesh, base, pos, xf, true, false, line, own_shadow])
+	rows.append([t, _mesh, base, pos, xf, true, false, line, own_shadow])
 
 ## the four values, n times over
 static func _times(v: Array, n: int) -> PackedFloat32Array:
@@ -230,17 +232,17 @@ func _put_up() -> void:
 func _hand_over(r: int) -> void:
 	_dirty.append(r)                                          # one look at it, in case it changed state unseen
 	if not is_instance_valid(rows[r][R_TWIN]): return
-	var t: MeshInstance3D = rows[r][R_TWIN]
-	if rows[r][R_SELF]:                                       # a piece that cast for itself: gets a stand-in like pop222's
-		var g := t
-		t = MeshInstance3D.new()
-		t.name = "P222Shadow"
-		t.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
-		t.layers = g.layers
+	var t: Node3D = rows[r][R_TWIN]
+	if rows[r][R_SELF]:                                       # a piece that cast for itself: gets a stand-in of its own
+		var g: MeshInstance3D = t
+		t = Node3D.new()
+		t.name = "P222Shadow"                                 # (shadow253 leaves pieces with one alone)
 		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		g.add_child(t)
 		rows[r][R_TWIN] = t
-	t.mesh = null
+	else:
+		RenderingServer.instance_set_base((t as MeshInstance3D).get_instance(), RID())
+		t.set_meta(&"draw498", true)
 	t.set_script(T)
 	t.set("own", self); t.set("idx", r)
 	t.set_notify_transform(true)
@@ -278,17 +280,26 @@ func _flush() -> void:
 		if e[R_FREE]: continue
 		var gone: bool = not is_instance_valid(e[R_TWIN]) or not (e[R_TWIN] as Node).is_inside_tree()
 		if not gone and not still((e[R_TWIN] as Node3D).global_transform, e[R_XF], e[R_LINE]):
-			var t: MeshInstance3D = e[R_TWIN]
+			var t: Node3D = e[R_TWIN]
 			t.set_notify_transform(false)
 			t.set("idx", -1)
 			if e[R_SELF]: (t.get_parent() as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-			else: t.mesh = e[R_MESH]
+			else: _draw_again(t as MeshInstance3D)
 			_fold(e, false)
-			e[R_FREE] = true; e[R_POS] = PackedVector3Array(); e[R_MESH] = null
+			e[R_FREE] = true; e[R_POS] = PackedVector3Array()
 			n_moved += 1
 			if _log: print("[draw498] moved, casts for itself again: %s" % get_parent().get_path_to(t))
 			continue
 		_fold(e, not gone and (e[R_TWIN] as Node3D).is_visible_in_tree())
+
+## the renderer's instance gets its mesh back, with the materials set on it
+static func _draw_again(t: MeshInstance3D) -> void:
+	t.remove_meta(&"draw498")
+	var m := t.mesh
+	var over: Array = []
+	for i in t.get_surface_override_material_count(): over.append(t.get_surface_override_material(i))
+	t.mesh = null; t.mesh = m
+	for i in over.size(): t.set_surface_override_material(i, over[i])
 
 ## show = its real triangles, else all its corners on one point (nothing to draw)
 func _fold(e: Array, show: bool) -> void:
