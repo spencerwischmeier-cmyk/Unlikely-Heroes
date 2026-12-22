@@ -67,6 +67,8 @@ func _spikes() -> void:
 	if B != null:
 		var mmi := B.get_node_or_null("UnderSpikes") as MultiMeshInstance3D
 		if mmi != null and mmi.multimesh != null: _thin_mm(mmi, walks, rng, 0.52, "spikes")
+	# vfix495: the spikes above moved, so the draws they use up changed. Carry on from where they used to end, so the same cones stay hidden
+	if preload("res://scripts/level/vfix495/vfix495.gd").on("order"): rng.state = 1170496324630416458
 	# sky171's rock cones are single meshes: hide those under a walkway, and thin the rest by jitter
 	for mi in L.find_children("*", "MeshInstance3D", true, false):
 		var m := mi as MeshInstance3D
