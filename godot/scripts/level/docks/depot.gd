@@ -196,11 +196,11 @@ static func looper(L: Node3D, A: Node3D, model: String, height: float, pts: Arra
 static func jib_crane(L: Node3D, A: Node3D, pos: Vector3, plinth: float, height: float, base_yaw: float, amp: float, period: float, ci: int) -> void:
 	# plinth: a stout lattice tower with a ladder stripe and a light on each corner
 	var tb: MeshInstance3D = L.box(pos + Vector3(0, plinth / 2, 0), Vector3(3.2, plinth, 3.2), L.mat_dark)
-	var tc: MeshInstance3D = L.box(pos + Vector3(0, plinth - 0.15, 0), Vector3(3.6, 0.3, 3.6), M.hazard(), false)
+	L.box(pos + Vector3(0, plinth - 0.15, 0), Vector3(3.6, 0.3, 3.6), M.hazard(), false)
 	var posts := []
 	for c in [Vector3(-1.5, 0, -1.5), Vector3(1.5, 0, -1.5), Vector3(-1.5, 0, 1.5), Vector3(1.5, 0, 1.5)]:
 		posts.append(L.cyl(pos + c + Vector3(0, plinth / 2, 0), 0.14, 0.18, plinth, L.mat_brass, 8))
-	D545.tower(tb, tc, posts, plinth, L.mat_brass)
+	D545.tower(tb, posts, plinth, L.mat_brass)
 	var piv := Node3D.new(); piv.position = pos + Vector3(0, plinth, 0); piv.rotation.y = base_yaw; L.add_child(piv)
 	var s := height / 1.47
 	var cr := DocksDressing.place(piv, "jib_crane", Vector3(-0.33 * s, 0, 0), 0.0, height, false)
