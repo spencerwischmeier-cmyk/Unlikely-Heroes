@@ -24,7 +24,8 @@ static func warm() -> void:
 		_keep.append(sc)
 		var n := sc.instantiate()
 		for mi: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
-			if mi.skin != null and mi.mesh is ArrayMesh and _swap(mi.mesh, load(b)): done += 1
+			if mi.skin != null and mi.mesh is ArrayMesh and _swap(mi.mesh, load(b)):
+				done += 1; preload("res://scripts/level/g644/g644.gd").finish(k, mi.mesh.surface_get_material(0))   # g644: cloth, fur, eyes
 		n.free()
 	if _keep.is_empty(): _keep.append(null)
 	if OS.get_cmdline_user_args().has("--close499-log"): print("[close499] %d of 4 bodies smoothed in %.1f ms" % [done, (Time.get_ticks_usec() - t0) / 1000.0])

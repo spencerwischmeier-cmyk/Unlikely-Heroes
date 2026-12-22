@@ -8,6 +8,8 @@ extends RefCounted
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-phase500")
 static var CHECK: bool = ON and OS.get_cmdline_user_args().has("--phase500-check")
 const C331 := preload("res://scripts/level/cam331/cam331.gd")
+const O636 := preload("res://scripts/level/o636/o636.gd")
+const C495U := preload("res://scripts/level/cam495/cam495_units.gd")
 const EVERY187 := 1.7              # s between starts (a list takes ~15 frames; it was 2.0 s in one go)
 const EVERY160 := 2.2              # (it was 2.5 s)
 const SLICE := 64                  # crates or blocks a frame
@@ -31,6 +33,7 @@ class Units:
 	var at := 0
 	var src: Array = []
 	var keep := {}
+	var loose = null                 # o636: cam495's props round Vesk, still to be looked at
 	var from := Vector3.INF          # where Vesk was when it began (check only)
 
 	## one frame's work; true when `out` is whole
@@ -52,8 +55,24 @@ class Units:
 				if at < src.size(): return false
 				C331.crates_done(keep); at = 0
 			3: c.add_static(out, 1)
-			4: c.add_static(out, 2)
-			5: c.add_static(out, 3)
+			4:
+				if not O636.ON: c.add_static(out, 2)
+				elif loose == null:      # o636: cam495's props and the tuning a slice a frame
+					c.add_static(out, 4); loose = C495U.around(L)
+					return false
+				else:
+					var to := mini(at + SLICE, loose.size())
+					while at < to:
+						if C495U.whole(loose[at]): out.append(loose[at])
+						at += 1
+					if at < loose.size(): return false
+					out.append_array(C495U.stalls()); at = 0
+			5:
+				if not O636.ON: c.add_static(out, 3)
+				else:
+					c.add_static(out.slice(at, at + O636.TUNE), 3); at += O636.TUNE
+					if at < out.size(): return false
+					at = 0
 			6: src = c.block_ids()
 			7:
 				var to := mini(at + SLICE, src.size())

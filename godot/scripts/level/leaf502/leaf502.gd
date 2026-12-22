@@ -10,6 +10,7 @@ extends RefCounted
 ##   leaf  one leaf, for the trailing vines
 ##   bloom a flower head: two rings of petals
 const Device := preload("res://scripts/device.gd")
+const I688 := preload("res://scripts/level/ivy688/ivy688.gd")      # curved leaves (--no-ivy688)
 const VARIANTS := 3
 
 static var ON := not OS.get_cmdline_user_args().has("--no-leaf502")
@@ -27,6 +28,7 @@ static func _h(a: float, b: float) -> float:
 
 ## one leaf: four triangles around a raised midrib, so its two halves catch the light apart. `t` points to the tip, `o` out.
 static func _leaf(st: SurfaceTool, root: Vector3, t: Vector3, o: Vector3, ln: float, hw: float, shade: float, vol: Vector3) -> void:
+	if I688.ON: I688.leaf(root, t, o, ln, hw, shade, vol); return
 	var b := o.cross(t).normalized()
 	var up := t.cross(b).normalized()
 	var mid := root + t * ln * 0.4 + up * ln * 0.13
@@ -75,18 +77,20 @@ static func _cover(key: String, n: int, ln: float, hang: float, v: int, core: Ve
 		var shade := (0.98 + 0.42 * _h(i, v + 5.0)) * (0.86 + 0.14 * o.y)
 		_leaf(st, root, t, o, l, l * 0.36, shade, o)
 	st.index()
-	var m := st.commit()
+	var m := I688.mesh(st) if I688.ON else st.commit()
 	m.resource_name = "leaf502_" + key
 	_made[key] = m
 	return m
 
 static func pad(v: int) -> ArrayMesh:
 	v = absi(v) % VARIANTS
-	return _cover("pad%d" % v, 54, 0.36, 1.0, v, Vector3(0.36, 0.36, 0.3), func(o: Vector3) -> bool: return o.z > -0.3)
+	I688.kind = I688.IVY
+	return _cover("pad%d" % v, I688.IVY_LEAVES if I688.ON else 54, I688.IVY_LONG if I688.ON else 0.36, 1.0, v, Vector3(0.36, 0.36, 0.3), func(o: Vector3) -> bool: return o.z > -0.3)
 
 static func dome(v: int) -> ArrayMesh:
 	v = absi(v) % VARIANTS
-	return _cover("dome%d" % v, 48, 0.38, -0.8, v, Vector3(0.33, 0.33, 0.33), func(o: Vector3) -> bool: return o.y > -0.45)
+	I688.kind = I688.POT
+	return _cover("dome%d" % v, I688.POT_LEAVES if I688.ON else 48, I688.POT_LONG if I688.ON else 0.38, -0.8, v, Vector3(0.33, 0.33, 0.33), func(o: Vector3) -> bool: return o.y > -0.45)
 
 ## a single leaf hanging down and out, filling the unit ball's front (the vines squash it nearly flat)
 static func leaf(v: int) -> ArrayMesh:
@@ -94,15 +98,17 @@ static func leaf(v: int) -> ArrayMesh:
 	var key := "leaf%d" % v
 	if _made.has(key): return _made[key]
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	I688.kind = I688.IVY
 	var sd := -1.0 if v == 0 else 1.0       # which side of the stem it hangs on
 	_leaf(st, Vector3(-0.42 * sd, 0.36, 0.0), Vector3(0.75 * sd, -0.62, 0.12).normalized(), Vector3(0, 0, 1), 1.05, 0.34, 1.05, Vector3(0, 0.25, 0.6))
-	var m := st.commit()
+	var m := I688.mesh(st) if I688.ON else st.commit()
 	_made[key] = m
 	return m
 
 static func bloom() -> ArrayMesh:
 	if _made.has("bloom"): return _made.bloom
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	I688.kind = I688.BLOOM
 	var ax := Vector3(0, 0.55, 0.83).normalized()      # it faces out and a little up
 	var u := Vector3.RIGHT; var w := ax.cross(u)
 	for ring in 2:
@@ -118,7 +124,7 @@ static func bloom() -> ArrayMesh:
 		var p := (u * cos(a) + w * sin(a)) * 0.24; var q := (u * cos(b) + w * sin(b)) * 0.24
 		for v: Vector3 in [back, p, q] if (q - back).cross(p - back).dot(-ax) > 0.0 else [back, q, p]:
 			st.set_color(Color(0.55, 0.55, 0.55)); st.set_normal(-ax); st.add_vertex(v)
-	var m := st.commit()
+	var m := I688.mesh(st) if I688.ON else st.commit()
 	_made["bloom"] = m
 	return m
 

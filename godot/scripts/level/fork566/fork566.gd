@@ -27,7 +27,10 @@ static func dress(lift: MeshInstance3D, crate: MeshInstance3D) -> void:
 	lift.mesh = _join("lift", _lift)
 	crate.mesh = _join("crate", _crate); crate.material_override = lift.material_override
 
-static func _join(key: String, make: Callable) -> Mesh:
+static func _join(key: String, make: Callable) -> Mesh:     # load614: kept on disk between launches
+	if not _kept.has(key): _kept[key] = preload("res://scripts/level/load614/load614_mesh.gd").mesh("f566 " + key, func() -> Mesh: return _join614(key, make))
+	return _kept[key]
+static func _join614(key: String, make: Callable) -> Mesh:
 	if not _kept.has(key):
 		var st := J535._tool()
 		for p: Array in make.call(): K565._tint(st, K565._part(p[0]), p[1], Transform3D.IDENTITY)

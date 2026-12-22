@@ -8,6 +8,7 @@ extends RefCounted
 const Device := preload("res://scripts/device.gd")
 const M := preload("res://scripts/mats.gd")
 const J500 := preload("res://scripts/level/jobs500/jobs500.gd")
+const O625 := preload("res://scripts/level/o625/o625.gd")
 const LINK := 0.21        # m between links
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-piece506") and Device.tier() == "pc"
 static var _kits := {}
@@ -20,6 +21,7 @@ static func _mat(sp, key: String) -> Material:
 
 static func _kit(id: String, make: Callable) -> Dictionary:
 	if not _kits.has(id):
+		if O625.ON and O625.note(id, make): return {m = null}      # o625: made ahead, on a worker
 		var s := J500.Shapes500.new(); make.call(s); _kits[id] = s.meshes()
 	return _kits[id]
 

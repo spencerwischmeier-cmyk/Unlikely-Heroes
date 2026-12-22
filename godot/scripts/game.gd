@@ -62,14 +62,18 @@ var flash37 := not OS.get_cmdline_user_args().has("--no-flash37")
 
 func glow(m: StandardMaterial3D, v: float) -> void:
 	if m == null: return
-	if not reduce_flash or not flash37: m.emission_energy_multiplier = v; return
+	if not reduce_flash or not flash37:
+		if m.emission_energy_multiplier != v: m.emission_energy_multiplier = v      # o696: each write uploads the material again
+		return
 	var cur := m.emission_energy_multiplier
 	var step := GLOW_RATE * maxf(get_process_delta_time(), 1.0 / 240.0)
 	m.emission_energy_multiplier = clampf(minf(v, GLOW_CAP), cur - step, cur + step)
 
 func light(l: Light3D, v: float) -> void:
 	if l == null: return
-	if not reduce_flash or not flash37: l.light_energy = v; return
+	if not reduce_flash or not flash37:
+		if l.light_energy != v: l.light_energy = v
+		return
 	var cur := l.light_energy
 	var step := LIGHT_RATE * maxf(get_process_delta_time(), 1.0 / 240.0)
 	l.light_energy = clampf(minf(v, LIGHT_CAP), cur - step, cur + step)

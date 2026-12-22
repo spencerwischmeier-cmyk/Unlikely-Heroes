@@ -17,7 +17,7 @@ extends RefCounted
 
 static var ON := not OS.get_cmdline_user_args().has("--no-shake430")
 static var log_on := false
-const LOG := preload("res://scripts/level/shake430/shake430_log.gd")
+static var LOG = preload("res://scripts/level/load614/load614.gd").dev("res://scripts/level/shake430/shake430_log.gd")   # mem616: only with its flag
 
 const P496 := preload("res://scripts/level/pad496/pad496.gd")
 const BIG := 1.2            # asked size (before the setting) from which a shake is a big moment: no distance fade

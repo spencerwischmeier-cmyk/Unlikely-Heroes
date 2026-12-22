@@ -34,7 +34,10 @@ static func shape(key: String, mesh: Mesh) -> Mesh:
 	return mesh
 
 ## Built at real size, then shrunk to the unit the kit stretches.
-static func _unit(key: String, make: Callable, size: Vector3) -> Mesh:
+static func _unit(key: String, make: Callable, size: Vector3) -> Mesh:     # load614: kept on disk between launches
+	if not _kept.has(key): _kept[key] = preload("res://scripts/level/load614/load614_mesh.gd").mesh("k565 %s " % key + preload("res://scripts/level/load614/load614_mesh.gd").hex([size]), func() -> Mesh: return _unit614(key, make, size))
+	return _kept[key]
+static func _unit614(key: String, make: Callable, size: Vector3) -> Mesh:
 	if not _kept.has(key):
 		var parts: Array = make.call()               # [[mesh, colour], ...]
 		var st := J535._tool()

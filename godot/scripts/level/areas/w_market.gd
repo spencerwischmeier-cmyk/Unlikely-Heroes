@@ -7,7 +7,7 @@ extends RefCounted
 ##                        (--market-only=a,b to pick spots, --market-fast for slow software renders)
 
 const Look := preload("res://scripts/level/terrace/market_look.gd")
-const Shots := preload("res://scripts/level/terrace/market_shots.gd")
+const Shots := "res://scripts/level/terrace/market_shots.gd"   # mem616: a dev script, loaded only when its flag is given
 
 static func build(L) -> void:
 	if not L.islands.has("bazaar"): return
@@ -15,5 +15,5 @@ static func build(L) -> void:
 	if Look.on(): Look.build(L)
 	for a in args:
 		if a.begins_with("--market-shots="):
-			var s: Node = Shots.new(); s.prefix = a.substr(15); s.name = "MarketShots"
+			var s: Node = load(Shots).new(); s.prefix = a.substr(15); s.name = "MarketShots"
 			L.add_child(s)

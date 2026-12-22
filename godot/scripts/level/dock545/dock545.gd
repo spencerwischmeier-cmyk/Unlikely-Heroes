@@ -14,7 +14,7 @@ static var _cache := {}
 ## a mesh made once: fill(builder) draws into the single material "a"
 static func _once(key: String, fill: Callable) -> Mesh:
 	if not _cache.has(key):
-		var s := P532.Kit532.new(); fill.call(s); _cache[key] = s.meshes().a
+		_cache[key] = preload("res://scripts/level/load614/load614_mesh.gd").mesh("d545 " + key, func() -> Mesh: var s := P532.Kit532.new(); fill.call(s); return s.meshes().a)   # load614: kept on disk
 	return _cache[key]
 
 static func _add(to: Node3D, m: Mesh, mat: Material, at := Vector3.ZERO, shadow := true) -> MeshInstance3D:

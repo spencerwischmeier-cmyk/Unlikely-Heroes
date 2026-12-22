@@ -71,7 +71,9 @@ static func _ridge(a: float, y: float, R: float, f: float, stretch: float, off: 
 
 ## a great trunk: broad flutes that wander as they climb, ridged bark over them, and a flare up into the crown.
 ## Fine rows where Vesk can see it (above `near`), coarse ones down in the clouds.
-static func trunk(rb: float, rt: float, h: float, near: float, off: float) -> ArrayMesh:
+static func trunk(rb: float, rt: float, h: float, near: float, off: float) -> ArrayMesh:     # load614: kept on disk between launches
+	return preload("res://scripts/level/load614/load614_mesh.gd").mesh("t549 trunk " + preload("res://scripts/level/load614/load614_mesh.gd").hex([rb, rt, h, near, off]), func() -> Mesh: return _trunk614(rb, rt, h, near, off))
+static func _trunk614(rb: float, rt: float, h: float, near: float, off: float) -> ArrayMesh:
 	var ys := []; var y := -h / 2.0
 	while y < near - 10.0: ys.append(y); y += 2.0
 	while y < h / 2.0 - 0.1: ys.append(y); y += 0.26
@@ -98,14 +100,18 @@ static func trunk(rb: float, rt: float, h: float, near: float, off: float) -> Ar
 	sh._grid("b", vs, ns, 113)
 	return sh.meshes()["b"]
 
-static func root_mesh(rb: float, rt: float, h: float, off: float) -> ArrayMesh:
+static func root_mesh(rb: float, rt: float, h: float, off: float) -> ArrayMesh:     # load614: kept on disk between launches
+	return preload("res://scripts/level/load614/load614_mesh.gd").mesh("t549 root " + preload("res://scripts/level/load614/load614_mesh.gd").hex([rb, rt, h, off]), func() -> Mesh: return _root_mesh614(rb, rt, h, off))
+static func _root_mesh614(rb: float, rt: float, h: float, off: float) -> ArrayMesh:
 	var ys := []
 	for i in 21: ys.append(-h / 2.0 + h * i / 20.0)
 	return skin(ys, 28, func(a: float, yy: float) -> float:
 		return lerpf(rb, rt, (yy + h / 2.0) / h) * (1.0 + 0.09 * sin(a * 3.0 + yy * 0.35 + off) + 0.04 * sin(a * 7.0 - yy * 0.5)))
 
 ## a round of the tree to stand on: rolled rim, bark round the side, tucked in underneath
-static func slab(rt: float, rb: float, h: float, off: float) -> ArrayMesh:
+static func slab(rt: float, rb: float, h: float, off: float) -> ArrayMesh:     # load614: kept on disk between launches
+	return preload("res://scripts/level/load614/load614_mesh.gd").mesh("t549 slab " + preload("res://scripts/level/load614/load614_mesh.gd").hex([rt, rb, h, off]), func() -> Mesh: return _slab614(rt, rb, h, off))
+static func _slab614(rt: float, rb: float, h: float, off: float) -> ArrayMesh:
 	var ys := []; var prof := {}
 	var under := rb * 0.62
 	for e in [[-0.5, under], [-0.47, rb * 0.86], [-0.38, rb * 0.97], [-0.2, lerpf(rb, rt, 0.35)], [0.0, lerpf(rb, rt, 0.6)], [0.2, lerpf(rb, rt, 0.85)], [0.36, rt * 1.005], [0.44, rt * 0.995], [0.485, rt * 0.975], [0.5, rt * 0.945]]:
@@ -115,7 +121,9 @@ static func slab(rt: float, rb: float, h: float, off: float) -> ArrayMesh:
 		var k := 1.0 - smoothstep(0.3, 0.5, absf(yy) / h)
 		return R + k * (0.03 * sin(a * 5.0 + off) + 0.05 * (_ridge(a, yy, R, 3.0, 0.4, off) - 0.6)))
 
-static func stump(rb: float, rt: float, h: float) -> ArrayMesh:
+static func stump(rb: float, rt: float, h: float) -> ArrayMesh:     # load614: kept on disk between launches
+	return preload("res://scripts/level/load614/load614_mesh.gd").mesh("t549 stump " + preload("res://scripts/level/load614/load614_mesh.gd").hex([rb, rt, h]), func() -> Mesh: return _stump614(rb, rt, h))
+static func _stump614(rb: float, rt: float, h: float) -> ArrayMesh:
 	var ys := []
 	for i in 13: ys.append(-h / 2.0 + (h - 0.03) * i / 12.0)
 	ys.append(h / 2.0)

@@ -18,7 +18,7 @@ static func build(L) -> void:
 	var args := OS.get_cmdline_user_args()
 	for a in args:
 		if a.begins_with("--fix69-map="):
-			var n := Node.new(); n.set_script(preload("res://scripts/level/areas/fix69_map.gd")); n.set_meta("c", a.substr(12)); L.add_child(n)
+			var n := Node.new(); n.set_script(load("res://scripts/level/areas/fix69_map.gd")); n.set_meta("c", a.substr(12)); L.add_child(n)
 	if not on(): return
 	var dbg := args.has("--fix69-log")
 	for c in L.checkpoints:

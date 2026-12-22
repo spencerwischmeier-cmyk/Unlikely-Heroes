@@ -60,7 +60,9 @@ static func dress(parts: Array, T: Vector3) -> void:
 		var one := J535._tool(); J535._rod(one, Vector3(0.03, 0, -0.35), Vector3(0.03, 0, 0.35), 0.03); var rung := one.commit()
 		for i in range(1, rungs.size()): rungs[i].mesh = rung
 
-static func _shape(key: String) -> Mesh:
+static func _shape(key: String) -> Mesh:     # load614: kept on disk between launches
+	return preload("res://scripts/level/load614/load614_mesh.gd").mesh("clock546 " + key, func() -> Mesh: return _shape614(key))
+static func _shape614(key: String) -> Mesh:
 	var st := J535._tool(); var k := key.split(" ")
 	match k[0]:
 		"mark":
