@@ -88,7 +88,11 @@ void fragment() {
 		float st = mix(0.5, a * 0.6 + b * 0.4, clamp(1.7 - px * 2.4, 0.0, 1.0));      // streaks, plain once they are under a pixel
 		float low = smoothstep(-0.12, -0.68, my);      // it frays and whitens on the way down
 		if (st < low * 0.62 - 0.02) discard;
-		vec3 w = mix(c * 0.75, vec3(0.5, 0.68, 0.78), smoothstep(0.4, 0.72, st + low * 0.22) * 0.85);
+		vec3 foam = vec3(0.5, 0.68, 0.78);
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+		foam = pow(foam, vec3(2.2));      // a screen colour: only Compatibility takes it as it is
+#endif
+		vec3 w = mix(c * 0.75, foam, smoothstep(0.4, 0.72, st + low * 0.22) * 0.85);
 		c = mix(c, w, water);
 		ROUGHNESS = mix(ROUGHNESS, 0.35, water); METALLIC *= 1.0 - water; NORMAL_MAP_DEPTH = mix(1.0, 0.3, water);
 	}
