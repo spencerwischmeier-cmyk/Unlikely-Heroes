@@ -36,6 +36,10 @@ func _exit_tree() -> void:
 	_undo.clear()
 	if _own and is_instance_valid(_crisp): _crisp.free()
 	clear()
+	# lod511_settle's _exit_tree runs after this one and hands over its last meshes (offer); on a quit nobody would wait for
+	# those tasks, and the game then hung at exit. The root leaves the tree only on a quit: settle them there.
+	var root := get_tree().root
+	if not root.tree_exited.is_connected(Callable(get_script(), "clear")): root.tree_exited.connect(Callable(get_script(), "clear"))
 
 # ------------------------------------------------------------------ one mesh
 static var _jobs := {}           # mesh id -> {mesh, arrs, lods, found, task}: handed over while the level is built, until used
