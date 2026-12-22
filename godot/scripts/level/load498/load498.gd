@@ -6,6 +6,8 @@ extends RefCounted
 ##   snd148    where cloth hangs (0.1 s, at 6 s)
 ##   zfight240 its second look for late decals (0.05 s, at 3 s)
 ##   img495    thin lines (0.05 s, at ~18 s)
+##   zzz_batcher  reading the pieces it merges starts a frame after they are grouped and goes on a few ms a frame
+##   vfx255    its two late looks (4 s, 16 s); lights226 (24 s): each search in a frame of its own
 ##   windsnd365, impactfx336, hitsurf381  steps of 400 / 800 meshes (0.04-0.05 s each) are now steps of time
 static var ON := not OS.get_cmdline_user_args().has("--no-load498")
 const SLICE_US := 4000

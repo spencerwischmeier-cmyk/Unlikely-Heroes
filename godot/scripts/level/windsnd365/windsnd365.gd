@@ -103,6 +103,7 @@ func _scan() -> void:
 		if not await FL.frame(self, true): return
 	if L == null or not is_instance_valid(L): return
 	for a in L.find_children("*", "AudioStreamPlayer3D", true, false): _fixed_check(a)
+	if preload("res://scripts/level/load498/load498.gd").ON and not await FL.frame(self): return
 	var cells := {}
 	var n := 0
 	var ts := Time.get_ticks_usec()

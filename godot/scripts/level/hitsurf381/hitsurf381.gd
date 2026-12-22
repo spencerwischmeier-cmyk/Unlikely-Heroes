@@ -22,6 +22,7 @@ static func index_slices(n: Node) -> void:
 	_grid.clear(); ready = false; _level = Game.level
 	var all: Array = []
 	_gather(Game.level, all)
+	if preload("res://scripts/level/load498/load498.gd").ON and not await preload("res://scripts/level/flake265/flake265.gd").frame(n): return
 	var k := 0
 	var ts := Time.get_ticks_usec()
 	for gi in all:
