@@ -13,6 +13,7 @@ extends Node3D
 ## Turning goes through life107's eased yaw (never over its 6.5 rad/s limit) and life77's hold on ambient people.
 ## Flags: --no-life134 (off), --life134-test (headless check), --life134-debug.
 
+const F887 := preload("res://scripts/level/f887/f887.gd")   # f887: people keep the right time on a slow PC
 const Device := preload("res://scripts/device.gd")
 const Life77 := preload("res://scripts/level/life77/life77.gd")
 const LibS := preload("res://scripts/systems/liberation.gd")
@@ -56,7 +57,7 @@ func _ready() -> void:
 		Game.boss_started.connect(func(_n): boss = true)
 		Game.boss_defeated.connect(func(_n): boss = false)
 
-static func now() -> float: return Time.get_ticks_msec() * 0.001
+static func now() -> float: return preload("res://scripts/level/f939/f939.gd").sec()
 
 func _on_done(id: String) -> void:
 	for a in LibS.AREAS:
@@ -76,7 +77,7 @@ func _calm(pl: Node3D) -> bool:
 
 # ------------------------------------------------------------------ frame
 func _process(dt: float) -> void:
-	dt = minf(dt, 0.05)
+	dt = F887.cap(dt)
 	if dt <= 0.0: return
 	t += dt
 	var pl: Node3D = Game.player

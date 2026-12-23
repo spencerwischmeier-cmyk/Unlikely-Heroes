@@ -68,8 +68,7 @@ func _slewer(holder: Node3D, cut: float, amp: float, min_tris: int) -> void:
 	if hi.size() / 3 < min_tris or lo.is_empty(): return
 	var mat := mi.get_active_material(0)
 	var mk := func(ix: PackedInt32Array) -> ArrayMesh:
-		var a2 := arr.duplicate()
-		a2[Mesh.ARRAY_INDEX] = ix
+		var a2: Array = preload("res://scripts/level/o735/o735.gd").part(arr, ix)     # o735: only the corners it uses
 		var am := ArrayMesh.new()
 		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a2)
 		am.surface_set_material(0, mesh.surface_get_material(0))

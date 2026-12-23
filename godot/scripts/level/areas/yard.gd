@@ -9,9 +9,11 @@ extends RefCounted
 ##   Arena (x -22..22, z -114..-80)     boss stage: overhead crane, crowd stands, the foundry behind it
 ## Geometry lives in _build_crane_yard() in level_skyharbor.gd; this file dresses it and adds the life.
 
+const G783 := preload("res://scripts/level/g783/g783.gd")
 const K := preload("res://scripts/level/yard/yard_kit.gd")
 const G609 := preload("res://scripts/level/guard609/guard609.gd")     # guard609: the guard booth up close (PC)
 const G635 := preload("res://scripts/level/g635/g635.gd")      # crane and gantry steel up close (PC)
+const G872 := preload("res://scripts/level/g872/g872.gd")      # barrier arm, chain posts (PC)
 const P551 := preload("res://scripts/level/pen551/pen551.gd")
 const Life := preload("res://scripts/level/yard/yard_life.gd")
 const POSTER := "res://textures/yard/poster_grudd.png"
@@ -121,7 +123,7 @@ static func _gate_island(L, life) -> void:
 	var boom := K.node(L, Vector3(16.6, 1.0, -63.2))
 	K.bx(boom, Vector3(0, -0.5, 0), Vector3(0.5, 1.0, 0.5), "yellow")
 	var arm := K.bx(boom, Vector3(0, 2.4, 0), Vector3(0.18, 4.6, 0.18), "hazard")
-	arm.rotation.z = 0.15
+	arm.rotation.z = 0.15; G872.barrier(boom, arm)
 	K.bx(L, Vector3(15.6, 3.4, -67.85), Vector3(1.6, 0.6, 0.1), "dark").add_child(_text("CHECKPOINT", 0.006, Color(1, 0.8, 0.3)))
 	# cargo stacks and clutter (keeps the middle clear for the rail landing and the fight)
 	K.container(L, Vector3(12.2, 0, -59.6), true, Color(0.85, 0.36, 0.2))
@@ -161,7 +163,7 @@ static func _conveyor(L, life) -> void:
 	# the overhead chain conveyor: crates on hooks travelling from the yard into the Row
 	K.girder(L, Vector3(-16, 6.4, -67.2), Vector3(-34, 6.4, -67.2), 0.7, "steel")
 	for x in [-17.0, -33.0]:
-		K.bx(L, Vector3(x, 3.2, -67.4), Vector3(0.35, 6.4, 0.35), "yellow", true)
+		G872.post(L, K.bx(L, Vector3(x, 3.2, -67.4), Vector3(0.35, 6.4, 0.35), "yellow", true), Vector3(0.35, 6.4, 0.35))
 	life.add_chain(Vector3(-16, 6.2, -67.2), Vector3(-34, 6.2, -67.2), 5)
 	life.add_loop("yard_conveyor", c + Vector3(0, 0.5, 0), -4.0)
 	var arrow := _text("<<<  CONTAINER ROW  <<<", 0.012, Color(1, 0.85, 0.3))
@@ -328,10 +330,12 @@ static func _arena(L, life) -> void:
 		preload("res://scripts/level/i830/i830.gd").grate(L, g)
 		K.bx(L, g + Vector3(0, 0.015, 0), Vector3(3.0, 0.03, 2.0), "dark")
 		for i in 6: K.bx(L, g + Vector3(-1.25 + i * 0.5, 0.035, 0), Vector3(0.12, 0.03, 1.8), "steel")
-		K.bx(L, g + Vector3(0, 0.02, 0), Vector3(2.8, 0.02, 1.8), "glow_molten")
+		var glow := K.bx(L, g + Vector3(0, 0.02, 0), Vector3(2.8, 0.02, 1.8), "glow_molten")
+		if G783.on(): glow.material_override = G783.slag()
 	for o in [Vector3(-6, 0, -90), Vector3(7, 0, -108), Vector3(4, 0, -88), Vector3(-9, 0, -104)]:
 		var st := K.cy(L, o + Vector3(0, 0.012, 0), randf_range(0.8, 1.5), 0.01, "cable", Vector3.ZERO, 16)
 		st.scale = Vector3(1.0, 1.0, randf_range(0.6, 1.0))
+		if G783.on(): G783.oil(st, (st.mesh as CylinderMesh).top_radius)
 	for x in [-20.8, 20.8]: K.stripe(L, Vector3(x, 0, -97), Vector2(0.8, 30))
 	# overhead crane: runway girders on lattice towers, a travelling bridge with a trolley and a hanging load
 	for x in [-24.5, 24.5]:

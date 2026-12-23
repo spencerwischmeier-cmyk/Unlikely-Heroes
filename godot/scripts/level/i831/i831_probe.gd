@@ -7,7 +7,6 @@ const I336 := preload("res://scripts/level/impactfx336/impactfx336.gd")
 const I831 := preload("res://scripts/level/i831/i831.gd")
 const I657 := preload("res://scripts/level/i657/i657.gd")
 const I879 := preload("res://scripts/level/i879/i879.gd")
-const I1000 := preload("res://scripts/level/i1000/i1000.gd")
 const I830 := preload("res://scripts/level/i830/i830.gd")
 const F265 := preload("res://scripts/level/flake265/flake265.gd")
 
@@ -29,8 +28,6 @@ class Pieces extends "res://scripts/level/i657/i657_drawn.gd":
 			for z in range(z0, z1 + 1): (grid.get_or_add(Vector2i(x, z), []) as Array).append(k)
 		return true
 
-	const FLUSH := 0.03
-
 	## the drawn face nearest to `p` along `dir`, at most `r` away: { node, mat, mesh, kind, off } or {}
 	func along(p: Vector3, dir: Vector3, r := 0.35) -> Dictionary:
 		var a := p - dir * r; var b := p + dir * r; var bx := AABB(a, Vector3.ZERO).expand(b).grow(0.01); var hits := []
@@ -49,19 +46,12 @@ class Pieces extends "res://scripts/level/i657/i657_drawn.gd":
 					var tm := tris(mesh)
 					if tm == null: continue
 					var inv := x.affine_inverse(); var h: Dictionary = tm.intersect_segment(inv * a, inv * b)
-					if not h.is_empty():
-						var q2 := x * (h.position as Vector3)
-						hits.append([(q2 - p).length(), k, mesh, int(h.get("face_index", 0)), (q2 - p).dot(dir)])
+					if not h.is_empty(): hits.append([(x * (h.position as Vector3) - p).length(), k, mesh, int(h.get("face_index", 0))])
 		hits.sort_custom(func(m, n): return m[0] < n[0])
-		# i1000: layers lying on each other (a sheet on a beam, a plate on a wall): the one in front is what he sees
-		if not hits.is_empty():
-			var near: float = hits[0][0] + FLUSH
-			var top := hits.filter(func(m): return m[0] <= near); top.sort_custom(func(m, n): return m[4] < n[4])
-			hits = top + hits.filter(func(m): return m[0] > near)
 		for h in hits:
 			var gi := instance_from_id(ids[h[1]]) as GeometryInstance3D
 			var mat := material(gi, h[2], h[3]); var kd := KIND.of(gi, h[2], mat, boxes[h[1]].size.y)
-			if kd != "-" and not I1000.skin(gi, h[2], boxes[h[1]], kd): return { node = gi, mat = mat, mesh = h[2], kind = kd, off = h[0], k = h[1] }
+			if kd != "-": return { node = gi, mat = mat, mesh = h[2], kind = kd, off = h[0], k = h[1] }
 		return {}
 
 var rows := {}
@@ -81,7 +71,6 @@ static func want(u: Dictionary) -> String:
 	const K := { concrete = "stone", tile = "stone", stone = "stone", sand = "stone", metal = "metal", wood = "wood", grass = "foliage", cloth = "cloth", sack = "cloth",
 		rubber = "rubber", scrap = "scrap", gravel = "gravel", glass = "glass" }
 	if u.is_empty(): return ""
-	if u.node is MeshInstance3D and I1000.steel(u.node, u.kind, (u.node as MeshInstance3D).global_transform * (u.mesh as Mesh).get_aabb()): return "metal"
 	if u.node is MeshInstance3D and HS.flags_of(u.node, (u.node as MeshInstance3D).global_transform * (u.mesh as Mesh).get_aabb()) & HS.GLASS: return "glass"
 	if K.has(u.kind): return K[u.kind]
 	return HS.class_of(u.node) if u.node is MeshInstance3D else ""
@@ -133,10 +122,10 @@ func _run() -> void:
 						if seen.has(c): continue
 						seen[c] = true; hits += 1
 						var u := d.along(p, dir); var w := want(u)
-						I1000.on = false; I657.inst.drawn.names.clear()
+						I879.on = false
 						var t := Time.get_ticks_usec(); var old := _shot(h.collider, p, h.normal); t = Time.get_ticks_usec() - t
 						us[0] += t; top_us[0] = maxi(top_us[0], t)
-						I1000.on = true; I657.inst.drawn.names.clear()
+						I879.on = true
 						t = Time.get_ticks_usec(); var now := _shot(h.collider, p, h.normal); t = Time.get_ticks_usec() - t
 						us[1] += t; top_us[1] = maxi(top_us[1], t)
 						_row(w, old, now, u, k, p, h.normal, h.collider)
@@ -160,28 +149,7 @@ func _row(w: String, old: String, now: String, u: Dictionary, isle: String, p: V
 	var key := "%s\t%s\tdrawn %s\t%s -> %s\t%s\t%s\t%s" % ["-" if w == "" else ("ok" if b else "WRONG"), "was ok" if a else "was wrong", w, old, now, via,
 		"-" if u.is_empty() else _nm(u.node) + " " + (I336.S204._key(u.mat) if u.mat else "none") + " '" + String((u.mesh as Mesh).resource_name) + "'", _mine(p, n)]
 	if not rows.has(key): rows[key] = [0, "%s %s n%s %s" % [isle, p.snappedf(0.01), n.snappedf(0.1), _nm(col)]]
-	if rows[key][0] == 0 and w != "" and not b and OS.get_cmdline_user_args().has("--i831-dump"): _dump(p, n, w, now, u, col)
 	rows[key][0] += 1
-
-## (`--i831-dump`) every drawn piece round a wrong answer, with its distance and kind
-func _dump(p: Vector3, n: Vector3, w: String, now: String, u: Dictionary, col: Node) -> void:
-	print("[i831-dump] ", w, " / ", now, " ", p.snappedf(0.01), " n", n.snappedf(0.01), " col ", _nm(col), " surface(col)='", I336.surface(col), "' drawn off %.3f kind '%s'" % [u.off, u.kind], " class_of ", HS.class_of(u.node) if u.node is MeshInstance3D else "-", " drawn ", _nm(u.node), " id ", u.node.get_instance_id(), " box ", d_box(u))
-	var d: RefCounted = I657.inst.drawn; var c := Vector2i(floori(p.x / 4.0), floori(p.z / 4.0)); var li := 0
-	for lst in [d.grid.get(c, []), d.slim.get(c, []), d.big]:
-		li += 1
-		for k: int in lst:
-			if not (d.boxes[k] as AABB).grow(0.35).has_point(p): continue
-			var gi := instance_from_id(d.ids[k]) as GeometryInstance3D
-			if gi == null or not gi.is_visible_in_tree(): continue
-			var m: Mesh = gi.mesh if gi is MeshInstance3D else gi.multimesh.mesh
-			if m == null: continue
-			var cube: Transform3D = d.turn[k] if d.copy[k] == -2 else I831.part(m, gi.global_transform * (d.turn[k] if d.copy[k] >= 0 else Transform3D.IDENTITY))
-			var mt: Material = d.material(gi, m, 0)
-			print("[i831-dump]    list%d off %.3f plain %.3f kind '%s' copy %d parts %s surfs %d %s id %d %s '%s' %s box %s y %.2f" % [li, I831.off(cube, p, n), I831.off(cube, p), d.KIND.of(gi, m, mt, d.boxes[k].size.y), d.copy[k], gi.has_meta(I831.PARTS), m.get_surface_count(), _nm(gi), gi.get_instance_id(), I336.S204._key(mt) if mt else "none", m.resource_name, m.get_class(), (d.boxes[k] as AABB).size.snappedf(0.01), (d.boxes[k] as AABB).position.y])
-
-func d_box(u: Dictionary) -> String:
-	var gi: GeometryInstance3D = u.node
-	return str((gi.global_transform * (u.mesh as Mesh).get_aabb()).size.snappedf(0.01)) + " parts " + str(gi.has_meta(I831.PARTS)) + " surfs " + str((u.mesh as Mesh).get_surface_count())
 
 ## the meshes whose surfaces would answer differently
 func _many() -> void:

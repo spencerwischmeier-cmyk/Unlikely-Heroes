@@ -24,7 +24,7 @@ const GREET_R := 8.0
 const AWAY_CLIPS := ["wave", "wave", "hop", "look"]
 
 static func on() -> bool: return not OS.get_cmdline_user_args().has("--no-life77")
-static func now() -> float: return Time.get_ticks_msec() * 0.001
+static func now() -> float: return preload("res://scripts/level/f939/f939.gd").sec()
 
 ## owners ask this about their own record: is a reaction holding this person?
 static func held(it: Dictionary) -> bool: return float(it.get("h77", 0.0)) > now()
@@ -233,6 +233,7 @@ func _cheer_voice(e: Dictionary) -> void:
 			var id: String = pre % [e.sp, i]
 			if not voice_cache.has(id): voice_cache[id] = ResourceLoader.exists(Snd.vpath(id))
 			if voice_cache[id]: ids.append(id)
+	ids = preload("res://scripts/level/l858/l858.gd").fresh(ids)     # l858
 	if ids.is_empty(): return
 	if voice == null:
 		voice = AudioStreamPlayer3D.new(); voice.bus = "World"; voice.unit_size = 7.0; voice.max_distance = 40.0
@@ -279,7 +280,9 @@ func _cele(dt: float) -> void:
 			e.cele = c.t + randf() * 3.0
 			n += 1
 			if n >= Device.scale(14, 6): break
+		n += preload("res://scripts/level/l949/l949.gd").cheer(self, c.area, pp, Device.scale(14, 6) - n)      # l949: the panic crowd's people too
 		c.n = n
+		if preload("res://scripts/level/l949/l949.gd").quiet(n): cele = {}; return      # l949: nobody here, no confetti
 		var pops: int = Device.scale(5, 2)
 		for i in pops: c.bursts.append([0.4 + i * 1.3 + randf() * 0.4, "confetti" if i % 3 != 2 else "streamer"])
 		Snd.at("crowd_walla_cheer", pp + Vector3(0, 2, 0), -6.0, 0.02)
@@ -309,6 +312,7 @@ func _burst(c: Dictionary, kind: String) -> void:
 		if not is_instance_valid(node) or not node.has_meta("c77"): continue
 		var e: Dictionary = node.get_meta("c77")
 		if e.kind == "cheer" and e.hold > now(): spots.append((node as Node3D).global_position)
+	spots.append_array(preload("res://scripts/level/l949/l949.gd").spots())      # l949
 	var at: Vector3
 	if spots.is_empty():
 		var fw := -pl.global_transform.basis.z; fw.y = 0

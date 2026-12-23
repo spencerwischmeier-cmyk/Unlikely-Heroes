@@ -8,15 +8,18 @@ extends RefCounted
 ## The file is read on a worker thread while the scripts compile. A run on other switches (--no-...) has a file of its own.
 const L614 := preload("res://scripts/level/load614/load614.gd")
 const ResDir := preload("res://scripts/level/phone495/res_dir.gd")
+const O739 := preload("res://scripts/level/o739/o739.gd")
+const O772 := preload("res://scripts/level/o772/o772.gd")
 const DIR := "user://load614/"
 static var HEADLESS: bool = OS.get_cmdline_user_args().has("--load614-headless")     # tests: use it without a screen too
 static var CHECK: bool = OS.get_cmdline_user_args().has("--load614-check")           # draw every kept mesh again and compare
-static var _state := 0           # 0 not started, 1 being read, 2 in use, 3 over (mesh() only draws)
+static var _state := 0           # 0 not started, 1 being read, 2 in use, 3 over (mesh() only draws), 4 the first seconds of play (o772)
 static var _task := -1
 static var _path := ""
 static var _stamp := ""
 static var _have := {}           # key -> [[surface data, index into mats or -1], ...]
 static var _new := 0
+static var _play := {}           # o772: the same for the shapes first asked for in play
 static var stats := { hit = 0, drawn = 0, refused = 0, us = 0, bad = 0 }
 
 static func on() -> bool:
@@ -64,16 +67,21 @@ static func _read() -> void:
 	_stamp = _make_stamp()
 	if L614.LOG: print("[load614] sources read in %d ms%s" % [Time.get_ticks_msec() - t0, "" if _stamp != "" else ": no stamp, nothing is kept"])
 	var f := FileAccess.open(_path, FileAccess.READ)
-	if f == null or _stamp == "": return
-	if f.get_length() < 8 or f.get_pascal_string() != _stamp: return
+	if _stamp == "": return
+	_have = _load(f)
+	if O772.ON: _play = _load(FileAccess.open(_play_path(), FileAccess.READ))
+
+static func _load(f: FileAccess) -> Dictionary:
+	if f == null or f.get_length() < 8 or f.get_pascal_string() != _stamp: return {}
 	var v = f.get_var()
-	if v is Dictionary and f.get_error() == OK: _have = v
+	return v if v is Dictionary and f.get_error() == OK else {}
+
+static func _play_path() -> String: return _path.replace("shapes_", "play_")
 
 static func mesh(key: String, make: Callable, mats: Array = []) -> Mesh:
 	if _state == 0 or _state == 3 or OS.get_thread_caller_id() != OS.get_main_thread_id(): return make.call()
 	if _state == 1:
-		WorkerThreadPool.wait_for_task_completion(_task); _task = -1
-		_state = 2 if _stamp != "" else 3
+		_join()
 		if _state == 3: return make.call()
 	var t0 := Time.get_ticks_usec()
 	var got: ArrayMesh = _build(_have[key], mats) if _have.has(key) else null
@@ -91,6 +99,50 @@ static func mesh(key: String, make: Callable, mats: Array = []) -> Mesh:
 		stats.refused += 1
 		if L614.LOG: print("[load614] not kept: ", key.left(60))
 	return m
+
+## o739: true while calls may be written down instead of drawn (jobs500's Shapes500)
+static func noting() -> bool:
+	return O739.ON and _state in [1, 2, 4] and OS.get_thread_caller_id() == OS.get_main_thread_id()
+
+## o739: mesh() for the shapes that piece added
+static func kept(key: String, make: Callable) -> Mesh: return mesh(key, make) if O739.ON else make.call()
+
+## o739: several meshes by name. `said`: the calls that draw them, as bytes: they are the key. `make`: draws them -> { name: mesh }
+static func meshes(kind: String, said: Array, make: Callable) -> Dictionary:
+	if not noting(): return make.call()
+	if _state == 1: _join()
+	if _state == 3: return make.call()
+	var t0 := Time.get_ticks_usec()
+	var c := HashingContext.new(); c.start(HashingContext.HASH_MD5)
+	for b: PackedByteArray in said: c.update(b)
+	var key := "%s %d %s" % [kind, said.size(), c.finish().hex_encode()]
+	var got := {}
+	if _have.has(key):
+		for e: Array in _have[key]:
+			var g := _build(e[1], [])
+			if g == null: got = {}; break
+			got[e[0]] = g
+	stats.us += Time.get_ticks_usec() - t0
+	if not got.is_empty():
+		stats.hit += got.size()
+		if CHECK:
+			var b: Dictionary = make.call()
+			if b.keys() != got.keys(): stats.bad += 1; print("[load614-check] DIFFERENT names ", key)
+			for k in got: _check(key + " " + k, got[k], b.get(k))
+		return got
+	got = make.call()
+	stats.drawn += got.size()
+	var all: Array = []
+	for k in got:
+		var rows: Variant = _take(got[k], [])
+		if rows == null: stats.refused += 1; return got
+		all.append([k, rows])
+	if not all.is_empty(): _have[key] = all; _new += all.size()
+	return got
+
+static func _join() -> void:
+	WorkerThreadPool.wait_for_task_completion(_task); _task = -1
+	_state = 2 if _stamp != "" else 3
 
 static func _build(rows: Array, mats: Array) -> ArrayMesh:
 	var s: Array = []
@@ -132,7 +184,17 @@ static func at_title() -> void:
 	if _state != 2: return
 	_state = 3
 	if L614.LOG or CHECK: print("[load614] shapes: %d from disk in %d ms, %d drawn, %d of them not kept%s" % [stats.hit, stats.us / 1000, stats.drawn, stats.refused, ", check: %d different" % stats.bad if CHECK else ""])
-	if _new > 0: WorkerThreadPool.add_task(_write.bind(_have, _path, _stamp), false, "load614")
+	if _new > 0: preload("res://scripts/level/f756/f756.gd").track(WorkerThreadPool.add_task(_write.bind(_have, _path, _stamp), false, "load614"))   # f756: a quit waits for it
+	_have = {}
+	if not O772.ON: return
+	_state = 4; _have = _play; _play = {}; _new = 0; stats = { hit = 0, drawn = 0, refused = 0, us = 0, bad = 0 }
+	(Engine.get_main_loop() as SceneTree).create_timer(O772.PLAY, false).timeout.connect(_end_play)     # (the title pauses it)
+
+## o772: the level has settled: from here on a shape is drawn when it is needed, as before
+static func _end_play() -> void:
+	_state = 3
+	if L614.LOG or CHECK: print("[load614] in play: %d from disk in %d ms, %d drawn, %d of them not kept%s" % [stats.hit, stats.us / 1000, stats.drawn, stats.refused, ", check: %d different" % stats.bad if CHECK else ""])
+	if _new > 0: WorkerThreadPool.add_task(_write.bind(_have, _play_path(), _stamp), false, "load614")
 	_have = {}
 
 static func _write(have: Dictionary, path: String, stamp: String) -> void:
@@ -145,7 +207,7 @@ static func _write(have: Dictionary, path: String, stamp: String) -> void:
 	if not ok or DirAccess.rename_absolute(ProjectSettings.globalize_path(tmp), ProjectSettings.globalize_path(path)) != OK:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(tmp)); return
 	if L614.LOG: print("[load614] %d shapes written, %.1f MB" % [have.size(), size / 1048576.0])
-	var old: Array = Array(DirAccess.get_files_at(DIR)).filter(func(n: String) -> bool: return DIR + n != path)      # runs on other switches: the two newest stay
+	var old: Array = Array(DirAccess.get_files_at(DIR)).filter(func(n: String) -> bool: return DIR + n != path and n.get_slice("_", 0) == path.get_file().get_slice("_", 0))      # runs on other switches: the two newest stay
 	old.sort_custom(func(a: String, b: String) -> bool: return FileAccess.get_modified_time(DIR + a) > FileAccess.get_modified_time(DIR + b))
 	for n in old.slice(2): DirAccess.remove_absolute(ProjectSettings.globalize_path(DIR + n))
 

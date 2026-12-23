@@ -5,7 +5,6 @@ extends RefCounted
 const KIND := preload("res://scripts/level/i657/i657_kind.gd")
 const I879 := preload("res://scripts/level/i879/i879.gd")
 const I831 := preload("res://scripts/level/i831/i831.gd")
-const I1000 := preload("res://scripts/level/i1000/i1000.gd")
 const CELL := 4.0
 const BIG := 260                 # cells: a piece that covers more is kept in a list of its own
 const MAX_FACES := 40000
@@ -114,19 +113,11 @@ func struck(p: Vector3, n := Vector3.ZERO) -> Dictionary:
 				cube = I831.part(mesh, gi.global_transform * turn[k])
 			if mesh == null: continue
 			var d := I831.off(cube, p, n); var v := bx.get_volume()
-			if I879.on and best < 0 and d > I831.REACH and v < iv and I1000.roomy(bx) and I831.within(cube, p) and not (I1000.usable() and KIND.of(gi, mesh, material(gi, mesh, 0), bx.size.y) == "-"):
+			if I879.on and best < 0 and d > I831.REACH and v < iv and bx.size.length() < I879.ROOM and I831.within(cube, p):
 				within = k; iv = v; im = mesh
-			var ring := I1000.usable() and I1000.band(gi, mesh, bx, p, n)
-			if ring: d = 0.0
-			elif copy[k] == -1 and I1000.usable():
-				var r := I1000.round_off(gi, mesh, p)
-				if r >= 0.0: d = r
 			if d > I831.REACH or d > bd + I831.NEAR: continue
 			if not kinds.has(k): kinds[k] = KIND.of(gi, mesh, material(gi, mesh, 0), bx.size.y)
 			var kd: String = kinds[k]
-			if I1000.usable():
-				if I1000.skin(gi, mesh, bx, kd): continue
-				if ring: kd = "metal"
 			if kd == "-" or d > bd - I831.NEAR and (v >= bv if (kd == "") == (bk == "") else kd == ""): continue
 			best = k; bd = minf(bd, d); bv = v; bm = mesh; bk = kd
 	if best < 0 and within >= 0:
@@ -138,7 +129,6 @@ func struck(p: Vector3, n := Vector3.ZERO) -> Dictionary:
 	if I879.on and copy[best] != JOINED and bm.get_surface_count() > 1 and not own.material_override:
 		if not tables.has(best): tables[best] = I879.table(bm)
 		surf = I879.surface(bm, tables[best], own.global_transform * turn[best] if copy[best] >= 0 else own.global_transform, p, n)
-		if surf < 0 and tables[best].is_empty() and I1000.usable(): surf = I1000.main(bm)
 	if bd == INF and surf < 0 and bm.get_surface_count() > 1: return {}
 	return { node = own, mesh = bm, kind = bk, box = boxes[best], k = best, off = bd, surf = surf }
 

@@ -23,17 +23,21 @@ extends Node
 ##    game closed while writing it) falls back to the last good copy: on desktop the save is written to a side file
 ##    first and then swapped in (the web build writes as before, its storage sync works per file).
 const S495 := preload("res://scripts/level/save495/save495.gd")   # save495: gaps found later (its own file, `--no-save495`)
+const O771 := preload("res://scripts/level/o771/o771.gd")   # o771: the disk part on a worker
+const O771L := preload("res://scripts/level/o771/o771_log.gd")   # (dev timer, `--o771-log=`)
 const CUTS := ["shift", "broadcast", "outro"]
 
 static var _earned := 0          # sprockets the running story fight has paid so far
 static var _last := -1
 static var _fight := false
+static var _zone := -1           # the running fight's zone
+const F888 := preload("res://scripts/level/f888/f888.gd")   # f888: a fight's pay that was spent before a quit isn't paid again
 
 static func on() -> bool:
 	return not OS.get_cmdline_user_args().has("--no-save207")
 
 func _ready() -> void:
-	_earned = 0; _last = -1; _fight = false
+	_earned = 0; _last = -1; _fight = false; F888.reset()
 	if not on(): set_physics_process(false); return
 	Game.nuts_changed.connect(_on_nuts)
 	Game.cutscene_started.connect(_on_cut_started)
@@ -44,7 +48,9 @@ func _physics_process(_dt: float) -> void:
 	var now: bool = st != null and st.active and st.index >= 0 and st.index < st.zones.size() and not Game.is_complete(st.zones[st.index].id)
 	if now != _fight:
 		_fight = now; _earned = 0; _last = Game.nuts()
-		if now: S495.fight_began()
+		if now: S495.fight_began(); F888.fight_began()
+		else: F888.fight_over(st != null and _zone >= 0 and _zone < st.zones.size() and Game.is_complete(st.zones[_zone].id))
+		_zone = st.index if now else -1
 
 func _on_nuts(v: int) -> void:
 	if _fight and _last >= 0 and v > _last: _earned += v - _last
@@ -68,31 +74,29 @@ static func payload(data: Dictionary) -> Dictionary:
 	elif _fight: n -= mini(_earned, n)
 	elif Game.combat and "pickups" in Game.combat:
 		for p in Game.combat.pickups: if p.get("kind", "") == "nut": n += 10
-	if n == int(data.get("nuts", 0)): return data
+	var owed := F888.to_save(_fight)
+	if n == int(data.get("nuts", 0)) and owed == int(data.get(F888.KEY, 0)): return data
 	var d := data.duplicate(); d["nuts"] = n
+	if owed > 0: d[F888.KEY] = owed
+	else: d.erase(F888.KEY)
 	return d
 
 static func write(path: String, data: Dictionary) -> void:
-	var text := JSON.stringify(payload(data), "\t")
+	O771L.mark("begin")
+	var d := payload(data)
+	O771L.mark("payload")
+	var text := JSON.stringify(d, "\t")
+	O771L.mark("text")
 	if not on() or OS.has_feature("web"):
 		var f := FileAccess.open(path, FileAccess.WRITE)
 		if f: f.store_string(text)
 		return
-	var tmp := path + ".tmp"
-	var f := FileAccess.open(tmp, FileAccess.WRITE)
-	if f == null:
-		f = FileAccess.open(path, FileAccess.WRITE)
-		if f: f.store_string(text)
-		return
-	f.store_string(text); f.close()
-	var err := DirAccess.rename_absolute(ProjectSettings.globalize_path(tmp), ProjectSettings.globalize_path(path))
-	if err != OK:     # (some systems won't rename over a file)
-		var g := FileAccess.open(path, FileAccess.WRITE)
-		if g: g.store_string(text)
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(tmp))
+	O771.put(path, text)
+	O771L.mark("disk"); O771L.done(text.length())
 
 ## the save as a dictionary, or null: the file, else the side file a cut-short write left
 static func read(path: String) -> Variant:
+	O771.flush()     # o771: a save still on its way to the disk
 	for p in [path, path + ".tmp"]:
 		if not FileAccess.file_exists(p): continue
 		var d = JSON.parse_string(FileAccess.get_file_as_string(p))
@@ -114,6 +118,7 @@ static func mend(d: Dictionary) -> Dictionary:
 	if not (d["unlocked"] as Dictionary).has("arc_lancer"): d["unlocked"]["arc_lancer"] = true
 	var n = d.get("nuts", 0)
 	d["nuts"] = maxi(0, int(n) if (n is int or n is float) else (int(n) if n is String and n.is_valid_float() else 0))
+	F888.mend(d)
 	if not (d.get("level") is String) or d.level == "": d["level"] = "skyharbor"
 	var cp = d.get("checkpoint_pos")
 	if cp != null:
@@ -130,6 +135,8 @@ static func mend(d: Dictionary) -> Dictionary:
 			if id == "cams_hit":
 				if not (sj[id] is Array): sj.erase(id)
 			elif not (sj[id] is Dictionary): sj.erase(id)
+	preload("res://scripts/level/f850/f850.gd").mend(d)     # f850: a beat whose cutscene was cut off is due again
+	preload("res://scripts/level/f911/f911.gd").mend(d)     # f911: the zone line that waited for a cutscene to end
 	preload("res://scripts/level/save497/save497.gd").mend(d)     # save497: the keys added since 12-21
 	preload("res://scripts/level/prog288/prog288.gd").mend(d)     # prog288: old vault nibs join the spendable ones
 	return d

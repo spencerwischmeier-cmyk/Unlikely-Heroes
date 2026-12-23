@@ -590,7 +590,7 @@ func _physics_process(dt: float) -> void:
 			if vy_before < -3.0: Snd.play("land", lerpf(-10.0, 0.0, clampf(-vy_before / 20.0, 0, 1)))
 			elif coyote < -0.3: S497.touch()   # sound497: down out of a glide
 			long_jump = false
-		jumps = 0; coyote = 0.12 if _no_flow else 0.15
+		jumps = 0; coyote = (0.12 if _no_flow else 0.15) + preload("res://scripts/level/f887/f887.gd").late(self)
 		carry_t = 0.0
 	elif was_grounded and velocity.y <= 0.0:
 		jumps = 1   # walked off a ledge (coyote time still allows a jump)
@@ -1180,7 +1180,7 @@ func _step_rail(dt: float) -> void:
 			off += preload("res://scripts/level/grind495/grind495.gd").snap(self, before - global_position, tan, dt)   # grind495: caught short of the start, ease the skip forward too
 			vis_off = (vis_off + off).limit_length(1.6)
 	velocity = tan * rail_dir * rail_speed
-	grounded = true; jumps = 0; coyote = preload("res://scripts/level/jump333/jump333.gd").rail_coyote()   # jump333: 0.15 like the ground
+	grounded = true; jumps = 0; coyote = preload("res://scripts/level/jump333/jump333.gd").rail_coyote() + preload("res://scripts/level/f887/f887.gd").late(self)   # jump333: 0.15 like the ground (f887: a frame more on a slow PC)
 	if Vector2(velocity.x, velocity.z).length() > 2.0:
 		# camera polish: you can look around on a rail; it swings back behind the ride after a short idle
 		var idle_k: float = clampf((cam.look_idle - 0.5) / 0.8, 0.0, 1.0) if cam.get("polish") else 1.0
@@ -1459,6 +1459,7 @@ func _keep_feet_up() -> void:
 	if sink > 0.0: skel.set_bone_pose_position(pv, skel.get_bone_pose_position(pv) + Vector3(0, sink, 0))
 
 # ---------- weapons in hand ----------
+const G784 := preload("res://scripts/level/g784/g784.gd")
 const WEAPON_MODELS := { arc_lancer = "res://models/wpn_lancer.glb", scatter_bloom = "res://models/wpn_scatter.glb", thump_lobber = "res://models/wpn_lobber.glb",
 	seeker_hive = "res://models/wpn_seeker.glb" }
 
@@ -1479,7 +1480,8 @@ func _build_weapons() -> void:
 		var m: Node3D = load(WEAPON_MODELS[id]).instantiate()
 		holder.add_child(m)
 		preload("res://scripts/level/gun506/gun506.gd").finish(m)     # gun506: worn paint and metal instead of flat plastic
-		_shadows(m)
+		if _dome: G784.finish(holder, m, id)     # g784: a handle where his hand is, parts that touch
+		_shadows(holder)
 		holder.set_meta("muzzle", m.find_child("muzzle_*", true, false))
 		holder.set_meta("lv", 0)
 		if _dome: m.scale = Vector3.ONE * 1.35   # the suit's big gauntlets dwarf Vesk-sized guns
@@ -1498,13 +1500,18 @@ func _build_weapons() -> void:
 func _weapon_look(holder: Node3D, id: String, lv: int) -> void:
 	holder.set_meta("lv", lv)
 	var c: Color = combat.weapon_color(id)
-	var m := StandardMaterial3D.new(); m.albedo_color = Color.BLACK; m.emission_enabled = true
-	m.emission = c; m.emission_energy_multiplier = 2.0 + lv * 1.2
+	var m: Material
+	if G784.ON: m = G784.glow(c, 2.0 + lv * 1.2)
+	else:
+		var sm := StandardMaterial3D.new(); sm.albedo_color = Color.BLACK; sm.emission_enabled = true
+		sm.emission = c; sm.emission_energy_multiplier = 2.0 + lv * 1.2
+		m = sm
 	for mi in holder.find_children("*", "MeshInstance3D", true, false):
 		var n := String(mi.name)
 		if n.contains("glow") or n.begins_with("petal") or n.begins_with("tip_") or n.begins_with("bomb_") or (lv >= 5 and (n.begins_with("shell") or n == "drum_band" or n == "pod_ring")):
 			mi.material_override = m
 	holder.set_meta("scale", 1.0 + 0.03 * (lv - 1) + (0.08 if lv >= 5 else 0.0))
+	G784.fit(holder)
 
 ## The gun bone's world transform, built from the animated hand and the gun bone's REST offset: some clip
 ## libraries carry stale sampled tracks on the non-deforming gun bone (the dome hero's put it ~22 m away).
@@ -1601,7 +1608,7 @@ func _weapon_old() -> void:
 	if lancer_fx.visible: _lancer_glow(Transform3D(b, t.origin), llv)
 
 func _lancer_glow(at: Transform3D, llv: int) -> void:
-	lancer_fx.global_transform = at
+	lancer_fx.global_transform = at if not (G784.ON and _dome) else G784.coils(weapon_models["arc_lancer"])      # g784: round the barrel, not beside it
 	var hot: float = combat.heat
 	for c in lancer_fx.get_children():
 		var mat: StandardMaterial3D = c.material_override
@@ -1636,6 +1643,7 @@ func _build_flames() -> void:
 		var outer := MeshInstance3D.new(); var om := CylinderMesh.new()
 		om.top_radius = 0.08; om.bottom_radius = 0.012; om.height = 0.75; om.radial_segments = 12; om.rings = 1
 		outer.mesh = om; outer.position.y = -0.37; outer.material_override = flame_mat_outer
+		preload("res://scripts/level/g964/g964.gd").flame(core, flame_mat_core); preload("res://scripts/level/g964/g964.gd").flame(outer, flame_mat_outer)      # g964: soft sides (PC)
 		for mi in [core, outer]:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			pivot.add_child(mi)

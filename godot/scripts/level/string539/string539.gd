@@ -7,6 +7,7 @@ extends RefCounted
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-string539") and preload("res://scripts/device.gd").tier() == "pc"
 const K511 := preload("res://scripts/level/kit511/kit511.gd")
 const J535 := preload("res://scripts/level/jib535/jib535.gd")
+const O895 := preload("res://scripts/level/o895/o895.gd")
 static var _kept := {}
 
 ## Plaza strings, before the MultiMeshes are filled: `segs` and `lans` hold transforms, `flags` [transform, colour].
@@ -36,10 +37,21 @@ static func arch(body: MeshInstance3D, hat: MeshInstance3D) -> void:
 ## One string of the lantern bridge: hoops and caps for every paper lantern, and the cord they hang from.
 static func paper(L: Node3D, balls: Array, dark: Material) -> void:
 	if not ON or balls.is_empty(): return
-	var st := J535._tool(); var last := Vector3.INF; var far := J535._tool()      # far (o612): cords and caps, few-sided
+	var cut: int = O895.STRETCH if O895.on() else balls.size()      # o895: a few lanterns a piece
+	var last := Vector3.INF
+	for i in range(0, balls.size(), cut): last = _stretch(L, balls.slice(i, i + cut), last, dark)
+
+static func _stretch(L: Node3D, balls: Array, last: Vector3, dark: Material) -> Vector3:
+	var st := J535._tool(); var far := J535._tool()      # far (o612): cords and caps, few-sided
+	var mids: Array = []      # o895: [tool, hoops, metres]
+	if O895.on():
+		for q: Array in [["mid", 24, 4, 4.0], ["mid2", 14, 3, 12.0]]:
+			if not _kept.has(q[0]): _kept[q[0]] = O895.hoops(q[1], q[2])
+			mids.append([J535._tool(), _kept[q[0]], q[3]])
 	for b: MeshInstance3D in balls:
 		var s := b.mesh as SphereMesh; s.radial_segments = 32; s.rings = 16
 		J535._put(st, _hoops(), b.position)
+		for q: Array in mids: J535._put(q[0], q[1], b.position)
 		var top := b.position + Vector3(0, 0.34, 0)
 		for q: Array in [[0.085, 0.07, 0.245], [0.06, 0.085, -0.245]]:      # and the caps
 			var cap := CylinderMesh.new(); cap.top_radius = q[1]; cap.bottom_radius = q[0]; cap.height = 0.045; cap.radial_segments = 8; cap.rings = 0
@@ -48,11 +60,17 @@ static func paper(L: Node3D, balls: Array, dark: Material) -> void:
 			J535._rod(st, last, top, 0.012)
 			var way := top - last; var y := way.normalized(); var x := y.cross(Vector3.RIGHT if absf(y.x) < 0.8 else Vector3.FORWARD).normalized()
 			var c := CylinderMesh.new(); c.top_radius = 0.012; c.bottom_radius = 0.012; c.height = way.length(); c.radial_segments = 4; c.rings = 0; c.cap_top = false; c.cap_bottom = false
-			far.append_from(c, 0, Transform3D(Basis(x, y, x.cross(y)), (last + top) * 0.5))
+			var at := Transform3D(Basis(x, y, x.cross(y)), (last + top) * 0.5)
+			far.append_from(c, 0, at)
+			for q: Array in mids: (q[0] as SurfaceTool).append_from(c, 0, at)
 		last = top
 		if b.material_override is StandardMaterial3D: _paper(b.material_override)
-	var mi := J535._mesh(L, preload("res://scripts/level/o612/o612.gd").with_far(st.commit(), far.commit(), 30.0), dark); mi.name = "String539Cord"
+	var made: ArrayMesh
+	if O895.on(): made = O895.cord(st.commit(), mids.map(func(q: Array) -> Array: return [q[0].commit(), q[2]]), far.commit())
+	else: made = preload("res://scripts/level/o612/o612.gd").with_far(st.commit(), far.commit(), 30.0)
+	var mi := J535._mesh(L, made, dark); mi.name = "String539Cord"; O895.own(mi)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return last
 
 ## A Roof Gardens glow pod gets its stem and leaves (they bob with it).
 static func pod(ball: MeshInstance3D, green: Material) -> void:

@@ -196,7 +196,7 @@ func _big(m: Mesh) -> bool:
 
 func _mergeable(mi: MeshInstance3D) -> bool:
 	if mi.mesh == null or not mi.visible or mi.skin != null: return false
-	if _big(mi.mesh): return false
+	if _big(mi.mesh) or mi.has_meta(&"o834"): return false      # o834: joined already, with lighter versions a merge would lose
 	if not (mi.mesh is ArrayMesh or mi.mesh is PrimitiveMesh): return false
 	if mi.mesh is ArrayMesh and (mi.mesh as ArrayMesh).get_blend_shape_count() > 0: return false
 	if mi.material_overlay != null or mi.visibility_range_begin > 0.0: return false
@@ -662,7 +662,10 @@ func _merge() -> void:
 				fetch_t = Time.get_ticks_usec()
 			_fetch(job)
 		t_fetch = Time.get_ticks_msec() - t0 - t_group
-		_tid = WorkerThreadPool.add_group_task(_build_job, jobs.size(), -1, true, "batcher")
+		# o924: one core stays free for the game while these run (0.7 s with every core taken gave a row of frames twice as long); `--no-o924` = all of them
+		var cores := OS.get_processor_count()
+		var share := cores - 1 if cores > 2 and Device.tier() == "pc" and not OS.get_cmdline_user_args().has("--no-o924") else -1
+		_tid = WorkerThreadPool.add_group_task(_build_job, jobs.size(), share, true, "batcher")
 		while not WorkerThreadPool.is_group_task_completed(_tid):
 			if not is_inside_tree(): break     # fix165: a reload took the scene out while the job ran
 			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return

@@ -16,10 +16,12 @@ extends Node
 ## It also waits for seat109, which sets floating and sunk props on their floor some 900 frames after the build: at 30 frames a second
 ## that fell between the two looks (six market groups left whole every time, 500,000 triangles), at 20 after the cut, and was lost.
 const Device := preload("res://scripts/device.gd")
+const O732 := preload("res://scripts/level/o732/o732.gd")
 static var AGAIN := not OS.get_cmdline_user_args().has("--no-o896")
 static var ON := not OS.get_cmdline_user_args().has("--no-lod500")
 var min_tris := 4000          # (min_tris, wait_s, _range_ok, _far and _added are zone585's hooks)
 const MAX_CELL := 200.0       # m
+var max_cell := MAX_CELL       # (o740 counts the copies' own scale and may go wider)
 var wait_s := 26.0            # s: after the level's look passes (mat362 waits for 24)
 const STILL := 6.0            # s its transforms must stay the same before it is taken
 
@@ -31,6 +33,7 @@ var _at := 0.0
 var _busy := false
 var done := false
 var _t0 := 0
+var _bufs: Array[PackedFloat32Array] = []      # what the new patches hold (reading it back would wait for the graphics card)
 var far := {}                 # mesh id -> [mesh, the mesh with far versions]
 var stats := { groups = 0, patches = 0, cam = 0, tris = 0, held = 0, moved = 0, versions = 0, worst_ms = 0.0 }
 var later: Array = []         # o896: groups to come back to: [node id, mark or null (to be taken anew), when, tries left]; done waits for them
@@ -65,7 +68,9 @@ func _process(dt: float) -> void:
 	_tries = int(c[2]) if c.size() > 2 else TRIES
 	var g := instance_from_id(int(c[0])) as MultiMeshInstance3D
 	if g and g.is_inside_tree() and _fits(g):
-		if _mark(g) != int(c[1]): stats.moved += 1; _again(g, "moved")
+		if _mark(g) != int(c[1]):
+				stats.moved += 1; _again(g, "moved")
+				if log_on: print("[lod500] left, it moves: %s" % Game.level.get_path_to(g))
 		else:
 			_busy = true
 			await _split(g)
@@ -136,8 +141,8 @@ func _fits(g: MultiMeshInstance3D) -> bool:
 				m = m.next_pass
 	return true
 
-func _range_ok(g: MultiMeshInstance3D) -> bool: return g.visibility_range_end <= 0.0 and g.visibility_range_begin <= 0.0
-func _added(_g: MultiMeshInstance3D, _made: Array[MultiMeshInstance3D]) -> void: pass
+func _range_ok(g: MultiMeshInstance3D) -> bool: return g.visibility_range_end <= 0.0 and g.visibility_range_begin <= 0.0 and g.visibility_parent.is_empty()
+func _added(_g: MultiMeshInstance3D, made: Array[MultiMeshInstance3D]) -> void: O732.join(made, _bufs)      # far patches are drawn together
 
 ## its handles in cam254 (each holds the MultiMesh once), or [] when somebody else holds it too
 func _holders(mm: MultiMesh) -> Array:
@@ -153,7 +158,10 @@ func _split(g: MultiMeshInstance3D) -> void:
 	var mm := g.multimesh
 	var hs := _holders(mm)
 	for h in hs: if h[0].hid: stats.held += 1; _again(g, "a piece is hidden"); return           # (by the camera, this moment)
-	if mm.get_reference_count() > 2 + hs.size(): stats.held += 1; _again(g, "held by somebody", false); return      # the node, `mm`, and cam254's
+	if mm.get_reference_count() > 2 + hs.size():      # the node, `mm`, and cam254's
+		stats.held += 1; _again(g, "held by somebody", false)
+		if log_on: print("[lod500] left, %d others hold it: %s" % [mm.get_reference_count() - 2 - hs.size(), Game.level.get_path_to(g)])
+		return
 	await _next()
 	if not is_instance_valid(g) or not g.is_inside_tree(): return
 	var place := g.global_transform
@@ -174,7 +182,7 @@ func _split(g: MultiMeshInstance3D) -> void:
 			cells[k].append(i)
 		if cells.size() < 2 or tr * mm.instance_count / cells.size() >= min_tris: break
 		size *= 1.4
-	if size > MAX_CELL: return                  # (the sky's domes and glowing rings: far versions broke the thin rings up)
+	if size > max_cell: return                  # (the sky's domes and glowing rings: far versions broke the thin rings up)
 	await _next()
 	var mesh := _far(mm.mesh)
 	await _next()
@@ -182,6 +190,7 @@ func _split(g: MultiMeshInstance3D) -> void:
 	var inst: Array = g.get_property_list().map(func(p): return String(p.name)).filter(func(p): return p.begins_with("instance_shader_parameters/"))
 	await _next()
 	var made: Array[MultiMeshInstance3D] = []
+	var bufs: Array[PackedFloat32Array] = []
 	var spot := {}            # instance -> [MultiMesh, its number there]
 	for k in cells:
 		if _over(): await _next()
@@ -195,7 +204,7 @@ func _split(g: MultiMeshInstance3D) -> void:
 		for j in ids.size():
 			b.append_array(buf.slice(ids[j] * st, (ids[j] + 1) * st))
 			spot[ids[j]] = [m2, j]
-		m2.buffer = b
+		m2.buffer = b; bufs.append(b)
 		var n := MultiMeshInstance3D.new(); n.name = "Patch%d_%d" % [k.x, k.y]
 		for p in ["layers", "cast_shadow", "material_override", "material_overlay", "transparency", "extra_cull_margin", "lod_bias", "gi_mode", "ignore_occlusion_culling", "sorting_offset", "sorting_use_aabb_center", "physics_interpolation_mode"]: n.set(p, g.get(p))
 		for p in inst: n.set(p, g.get(p))
@@ -207,12 +216,13 @@ func _split(g: MultiMeshInstance3D) -> void:
 	hs = _holders(mm)
 	ok = ok and not hs.any(func(h): return h[0].hid) and mm.get_reference_count() <= 2 + hs.size() and hs.all(func(h): return spot.has(h[1][1])) and mm.buffer == buf
 	if not ok:
+		if log_on: print("[lod500] left, it changed meanwhile: %s" % Game.level.get_path_to(g))
 		for n in made: n.free()
 		stats.held += 1
 		if is_instance_valid(g) and g.is_inside_tree() and g.multimesh == mm: _again(g, "changed while it was cut")
 		return
 	for n in made: g.add_child(n)
-	_added(g, made)
+	_bufs = bufs; _added(g, made); _bufs = []
 	for h in hs:
 		var s: Array = spot[h[1][1]]
 		stats.cam += 1

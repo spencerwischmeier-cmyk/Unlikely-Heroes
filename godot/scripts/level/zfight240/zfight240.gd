@@ -18,6 +18,7 @@ const S335 := preload("res://scripts/level/sort335/sort335.gd")
 ##          all below 0 so smoke, glass and other see-through things still draw over floor decals.
 ## No new geometry. `--no-zfight240` leaves it all out; `--zfight240-log` prints what it did.
 
+const O739 := preload("res://scripts/level/o739/o739.gd")   # o739: the engine's own sort
 const V499 := preload("res://scripts/level/vfix499/vfix499.gd")   # vfix499: growth levels, decals against solid tops
 var _edges := {}             # vfix499: piece index -> {flush neighbour: true}
 var _tops: Array = []        # vfix499: solid tops after the growth
@@ -94,7 +95,13 @@ func _opaque(g: GeometryInstance3D, mesh: Mesh) -> bool:
 		if g.material_override == null and not _mat_opaque(m): return false
 	return true
 
+var _clear := {}             # o739: material instance id -> opaque, for one pass
 func _mat_opaque(m: Material) -> bool:
+	if not O739.ON or m == null: return _mat_opaque0(m)
+	var id := m.get_instance_id()
+	if not _clear.has(id): _clear[id] = _mat_opaque0(m)
+	return _clear[id]
+func _mat_opaque0(m: Material) -> bool:
 	if m is BaseMaterial3D: return (m as BaseMaterial3D).transparency == BaseMaterial3D.TRANSPARENCY_DISABLED
 	if m is ShaderMaterial and (m as ShaderMaterial).shader:
 		var code := (m as ShaderMaterial).shader.code
@@ -112,8 +119,21 @@ static func _aligned(b: Basis) -> bool:
 func _flush() -> void:
 	var t0 := Time.get_ticks_msec()
 	var ps := _pieces()
+	_clear.clear()
 	stats.pieces = ps.size()
 	if log_on: print("[zfight240] %d pieces in %d ms" % [ps.size(), Time.get_ticks_msec() - t0])
+	var grow := {}     # piece index -> [face axis, side] of the first fight (flat pieces step out that way)
+	if O739.ON: _faces739(ps, grow)
+	else: _faces(ps, grow)
+	if log_on: print("[zfight240] %d faces, pairs done in %d ms (biggest cluster %d)" % [stats.faces, Time.get_ticks_msec() - t0, _bigw])
+	var lv := V499.levels(grow, _edges, ps) if V499.ON else {}
+	for pi in grow:
+		_grow(ps[pi], grow[pi], GROW * int(lv.get(pi, 1)))
+	if V499.ON:
+		for pi in grow: ps[pi].append(GROW * int(lv[pi]))
+		_tops = V499.tops(ps); _edges.clear()
+
+func _faces(ps: Array, grow: Dictionary) -> void:
 	# faces: one row per box face: [axis*2+side, plane, piece, u0, u1, v0, v1]
 	var rows: Array = []
 	for pi in ps.size():
@@ -127,7 +147,6 @@ func _flush() -> void:
 				rows.append([ax * 2 + side, pl, pi, ab.position[u], ab.end[u], ab.position[v], ab.end[v]])
 	stats.faces = rows.size()
 	rows.sort_custom(func(a, b): return a[0] < b[0] or (a[0] == b[0] and a[1] < b[1]))
-	var grow := {}     # piece index -> [face axis, side] of the first fight (flat pieces step out that way)
 	# clusters: runs of rows on one facing whose planes chain within PLANE_TOL
 	var i := 0
 	while i < rows.size():
@@ -135,13 +154,32 @@ func _flush() -> void:
 		while j < rows.size() and rows[j][0] == rows[i][0] and rows[j][1] - rows[j - 1][1] <= PLANE_TOL: j += 1
 		if j - i >= 2: _cluster(rows, i, j, ps, grow)
 		i = j
-	if log_on: print("[zfight240] %d faces, pairs done in %d ms (biggest cluster %d)" % [rows.size(), Time.get_ticks_msec() - t0, _bigw])
-	var lv := V499.levels(grow, _edges, ps) if V499.ON else {}
-	for pi in grow:
-		_grow(ps[pi], grow[pi], GROW * int(lv.get(pi, 1)))
-	if V499.ON:
-		for pi in grow: ps[pi].append(GROW * int(lv[pi]))
-		_tops = V499.tops(ps); _edges.clear()
+
+## o739: the same clusters in the same order; a full row is only written for a face that has company in its plane
+func _faces739(ps: Array, grow: Dictionary) -> void:
+	var keys: Array = []
+	for pi in ps.size():
+		var ab: AABB = ps[pi][2]
+		var at := ab.position; var sz := ab.size; var me := Rect2i(pi, 0, 0, 0)
+		if sz.y * sz.z >= MIN_FACE: keys.append([0, at.x + 0.0, me]); keys.append([1, at.x + sz.x, me])
+		if sz.z * sz.x >= MIN_FACE: keys.append([2, at.y + 0.0, me]); keys.append([3, at.y + sz.y, me])
+		if sz.x * sz.y >= MIN_FACE: keys.append([4, at.z + 0.0, me]); keys.append([5, at.z + sz.z, me])
+	stats.faces = keys.size()
+	O739.faces(keys)
+	var i := 0; var n := keys.size()
+	while i < n:
+		var j := i + 1; var f: int = keys[i][0]; var last: float = keys[i][1]
+		while j < n and keys[j][0] == f:
+			var pl: float = keys[j][1]
+			if pl - last > PLANE_TOL: break
+			last = pl; j += 1
+		if j - i >= 2:
+			var u := (f / 2 + 1) % 3; var v := (f / 2 + 2) % 3; var rows: Array = []
+			for k in range(i, j):
+				var pi := (keys[k][2] as Rect2i).position.x; var ab: AABB = ps[pi][2]
+				rows.append([f, keys[k][1], pi, ab.position[u], ab.end[u], ab.position[v], ab.end[v]])
+			_cluster(rows, 0, rows.size(), ps, grow)
+		i = j
 
 var _bigw := 0
 const CELL := 4.0

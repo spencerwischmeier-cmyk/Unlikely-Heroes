@@ -72,6 +72,8 @@ void fragment() {
 """
 static var _ring_mat: ShaderMaterial
 static var _bulb_mat: ShaderMaterial
+static func ring_mats() -> void:       # (o727 draws them behind the title)
+	if _ring_mat == null: _ring_mat = _sm(RING_CODE); _bulb_mat = _sm(BULB_CODE)
 static func _sm(code: String) -> ShaderMaterial:
 	var sh := Shader.new(); sh.code = code
 	var m := ShaderMaterial.new(); m.shader = sh
@@ -82,6 +84,7 @@ const Plaza := preload("res://scripts/level/areas/plaza.gd")
 const Chaos := preload("res://scripts/level/layout/chaos.gd")
 const Spread := preload("res://scripts/level/layout/spread.gd")
 const FLOOR_PAINT := ["e8b84a", "3fa6a8"]
+const G873 := preload("res://scripts/level/g873/g873.gd")
 const CHAOS_TEX := ["luggage_cart", "sign_bent"]
 const PAINT_CODE := """
 shader_type spatial;
@@ -164,6 +167,7 @@ func _chaos_textures() -> void:
 			if not done.has(m):
 				# grey / metal sheets get the deck-plate set (rivets and plate seams read at prop size), the rest painted metal
 				var greyish := m.albedo_color.s < 0.18
+				if kind == "luggage_cart" and G873.wanted(): greyish = false     # g873: a whole hatch grid of building plates on a cart's back panel
 				done[m] = M.surface("deck" if greyish else "paint", m.albedo_color * (1.15 if greyish else 1.0), m.metallic, maxf(m.roughness, 0.45), 1.6 if greyish else 1.1)
 			am.surface_set_material(i, done[m]); n += 1
 	if OS.get_cmdline_user_args().has("--look183-log"): print("[look183] chaos surfaces textured: ", n)
@@ -183,7 +187,7 @@ func _breaker_ring() -> void:
 	var ring := L.get_node_or_null("SkyBreakerRings") as MultiMeshInstance3D
 	if ring == null: return
 	_ring_done = true
-	if _ring_mat == null: _ring_mat = _sm(RING_CODE); _bulb_mat = _sm(BULB_CODE)
+	ring_mats()
 	var old: Material = ring.material_override
 	ring.material_override = _ring_mat
 	# thinner stripe: same outer edge (the jam radius) but a 0.16 m band instead of 0.3 m
@@ -198,7 +202,7 @@ func _breaker_ring() -> void:
 			if k is MultiMeshInstance3D and (k as MultiMeshInstance3D).material_override == old: (k as MultiMeshInstance3D).material_override = _bulb_mat
 
 ## the life147 wind shader with a paper fragment: same vertex code, ALBEDO / EMISSION swapped for the paper versions
-func _paper_shader(src: Shader) -> Shader:
+static func paper_shader(src: Shader) -> Shader:
 	var k := "sh%d" % src.get_instance_id()
 	if _lan_cache.has(k): return _lan_cache[k]
 	var code := src.code
@@ -224,7 +228,7 @@ func _lanterns() -> void:
 	var ts := Time.get_ticks_usec()
 	for node in nodes:
 		if L501.ON and Time.get_ticks_usec() - ts > L501.SLICE_US:
-			if not await FL.frame(self): return
+			if not await preload("res://scripts/level/o870/o870.gd").frame(self): return
 			ts = Time.get_ticks_usec()
 		if not is_instance_valid(node): continue
 		var gi := node as GeometryInstance3D
@@ -246,7 +250,7 @@ func _lanterns() -> void:
 		var key := "m%d" % sm.get_instance_id()
 		if not _lan_cache.has(key):
 			var nm := sm.duplicate() as ShaderMaterial
-			nm.shader = _paper_shader(sm.shader)
+			nm.shader = paper_shader(sm.shader)
 			nm.set_shader_parameter("emit_energy", float(sm.get_shader_parameter("emit_energy")) * f)
 			_lan_cache[key] = nm
 		gi.material_override = _lan_cache[key]; swapped += 1
