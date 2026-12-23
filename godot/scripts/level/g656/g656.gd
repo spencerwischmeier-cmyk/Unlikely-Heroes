@@ -12,6 +12,7 @@ const Device := preload("res://scripts/device.gd")
 const J535 := preload("res://scripts/level/jib535/jib535.gd")
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-g656") and Device.tier() == "pc" and not Device.lite()
 static var LOG: bool = OS.get_cmdline_user_args().has("--g656-log")
+const Kept := preload("res://scripts/level/load614/load614_mesh.gd")   # o739
 static var _made := {}
 
 static func _h(a: float, b: float) -> float: return fposmod(sin(a * 127.1 + b * 311.7) * 43758.5453, 1.0)
@@ -70,7 +71,9 @@ static func _wear(x: float, z: float, w: float, k: int) -> float:
 ## one tread w wide, d deep, its top at y 0, its nose at -z
 static func tread(w: float, d: float, k: int) -> Mesh:
 	var key := "tread%.2f_%.2f_%d" % [w, d, k]
-	if _made.has(key): return _made[key]
+	if not _made.has(key): _made[key] = Kept.kept("g656 tread " + var_to_str([w, d, k]), _tread.bind(w, d, k))
+	return _made[key]
+static func _tread(w: float, d: float, k: int) -> Mesh:
 	var hw := w * 0.5 + 0.015; var nose := -d * 0.5 - OUT
 	var joints := [-hw / 3.0 + (k - 1) * 0.11, hw / 3.0 + (k - 1) * 0.08]
 	var xs := [-hw, -hw + 0.015]; var m := 34
@@ -102,13 +105,14 @@ static func tread(w: float, d: float, k: int) -> Mesh:
 			if dn < 0.05: p.z += 0.01
 		return p
 	var st := J535._tool(); sweep(st, xs, prof, mod)
-	_made[key] = _done(st)
-	return _made[key]
+	return _done(st)
 
 ## the brass strip let into it: a flat bed with four ribs, lying in the same hollow
 static func strip(w: float, d: float, k: int) -> Mesh:
 	var key := "strip%.2f_%.2f_%d" % [w, d, k]
-	if _made.has(key): return _made[key]
+	if not _made.has(key): _made[key] = Kept.kept("g656 strip " + var_to_str([w, d, k]), _strip.bind(w, d, k))
+	return _made[key]
+static func _strip(w: float, d: float, k: int) -> Mesh:
 	var nose := -d * 0.5 - OUT; var hw := w * 0.5 - 0.07
 	var prof := [Vector2(nose + 0.142, -0.02), Vector2(nose + 0.14, 0.004)]
 	for r in 4:
@@ -125,8 +129,7 @@ static func strip(w: float, d: float, k: int) -> Mesh:
 	var st := J535._tool(); sweep(st, xs, prof, mod)
 	for s in [-1.0, 1.0]:
 		var x: float = s * (hw - 0.03); J535._bolt(st, Vector3(x, 0.004 - _wear(x, 0.1, w, k), nose + 0.095), 0.011, 0.006, Vector3.UP)
-	_made[key] = _done(st)
-	return _made[key]
+	return _done(st)
 
 ## TK.stairs(): one step's tread and strip, `top` = the middle of its walking face
 static func step(TK, i: int, top: Vector3, w: float, d: float, yaw: float, mat: String) -> void:

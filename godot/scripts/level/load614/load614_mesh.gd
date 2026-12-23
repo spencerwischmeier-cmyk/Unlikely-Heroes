@@ -8,6 +8,7 @@ extends RefCounted
 ## The file is read on a worker thread while the scripts compile. A run on other switches (--no-...) has a file of its own.
 const L614 := preload("res://scripts/level/load614/load614.gd")
 const ResDir := preload("res://scripts/level/phone495/res_dir.gd")
+const O739 := preload("res://scripts/level/o739/o739.gd")
 const DIR := "user://load614/"
 static var HEADLESS: bool = OS.get_cmdline_user_args().has("--load614-headless")     # tests: use it without a screen too
 static var CHECK: bool = OS.get_cmdline_user_args().has("--load614-check")           # draw every kept mesh again and compare
@@ -72,8 +73,7 @@ static func _read() -> void:
 static func mesh(key: String, make: Callable, mats: Array = []) -> Mesh:
 	if _state == 0 or _state == 3 or OS.get_thread_caller_id() != OS.get_main_thread_id(): return make.call()
 	if _state == 1:
-		WorkerThreadPool.wait_for_task_completion(_task); _task = -1
-		_state = 2 if _stamp != "" else 3
+		_join()
 		if _state == 3: return make.call()
 	var t0 := Time.get_ticks_usec()
 	var got: ArrayMesh = _build(_have[key], mats) if _have.has(key) else null
@@ -91,6 +91,50 @@ static func mesh(key: String, make: Callable, mats: Array = []) -> Mesh:
 		stats.refused += 1
 		if L614.LOG: print("[load614] not kept: ", key.left(60))
 	return m
+
+## o739: true while calls may be written down instead of drawn (jobs500's Shapes500)
+static func noting() -> bool:
+	return O739.ON and (_state == 1 or _state == 2) and OS.get_thread_caller_id() == OS.get_main_thread_id()
+
+## o739: mesh() for the shapes that piece added
+static func kept(key: String, make: Callable) -> Mesh: return mesh(key, make) if O739.ON else make.call()
+
+## o739: several meshes by name. `said`: the calls that draw them, as bytes: they are the key. `make`: draws them -> { name: mesh }
+static func meshes(kind: String, said: Array, make: Callable) -> Dictionary:
+	if not noting(): return make.call()
+	if _state == 1: _join()
+	if _state == 3: return make.call()
+	var t0 := Time.get_ticks_usec()
+	var c := HashingContext.new(); c.start(HashingContext.HASH_MD5)
+	for b: PackedByteArray in said: c.update(b)
+	var key := "%s %d %s" % [kind, said.size(), c.finish().hex_encode()]
+	var got := {}
+	if _have.has(key):
+		for e: Array in _have[key]:
+			var g := _build(e[1], [])
+			if g == null: got = {}; break
+			got[e[0]] = g
+	stats.us += Time.get_ticks_usec() - t0
+	if not got.is_empty():
+		stats.hit += got.size()
+		if CHECK:
+			var b: Dictionary = make.call()
+			if b.keys() != got.keys(): stats.bad += 1; print("[load614-check] DIFFERENT names ", key)
+			for k in got: _check(key + " " + k, got[k], b.get(k))
+		return got
+	got = make.call()
+	stats.drawn += got.size()
+	var all: Array = []
+	for k in got:
+		var rows: Variant = _take(got[k], [])
+		if rows == null: stats.refused += 1; return got
+		all.append([k, rows])
+	if not all.is_empty(): _have[key] = all; _new += all.size()
+	return got
+
+static func _join() -> void:
+	WorkerThreadPool.wait_for_task_completion(_task); _task = -1
+	_state = 2 if _stamp != "" else 3
 
 static func _build(rows: Array, mats: Array) -> ArrayMesh:
 	var s: Array = []

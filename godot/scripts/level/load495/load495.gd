@@ -37,8 +37,14 @@ static func start(list: PackedStringArray) -> bool:
 	if not ON or list.is_empty(): return false
 	_t0 = Time.get_ticks_msec()
 	var src := ["extends RefCounted\n", "extends RefCounted\n"]
-	for i in list.size():
-		if ResourceLoader.exists(list[i]): src[_part(list[i])] += "const S%d = preload(\"%s\")\n" % [i, list[i]]     # (a renamed or deleted script is left out)
+	if preload("res://scripts/level/o739/o739.gd").ON:     # o739: lines first, glued once
+		var lines := [PackedStringArray(["extends RefCounted"]), PackedStringArray(["extends RefCounted"])]
+		for i in list.size():
+			if ResourceLoader.exists(list[i]): lines[_part(list[i])].append("const S%d = preload(\"%s\")" % [i, list[i]])
+		for k in 2: src[k] = "\n".join(lines[k]) + "\n"
+	else:
+		for i in list.size():
+			if ResourceLoader.exists(list[i]): src[_part(list[i])] += "const S%d = preload(\"%s\")\n" % [i, list[i]]     # (a renamed or deleted script is left out)
 	DirAccess.make_dir_recursive_absolute(DIR)
 	_files.clear()
 	for k in src.size():
