@@ -32,6 +32,7 @@ const CL496 := preload("res://scripts/level/citlook496/citlook496.gd")   # citlo
 const C498 := preload("res://scripts/level/crowd498/crowd498.gd")   # crowd498: cheaper while off screen
 const P500 := preload("res://scripts/level/perf500/perf500.gd")   # perf500: placed every drawn frame, so no smoothing
 const O620 := preload("res://scripts/level/o620/o620.gd")   # o620: people at rest cost next to nothing
+const L763 := preload("res://scripts/level/l763/l763.gd")   # l763: nobody walks on the spot or hops for ever
 const SF493 := preload("res://scripts/level/sitfight493/sitfight493.gd")   # sitfight493: sitters get up before the fight reactions take them
 var d105: Dictionary = {}
 var _d105_t := 0.0
@@ -648,13 +649,15 @@ func _follow(p: Dictionary, dt: float) -> void:
 		if p.role == "evac": acts = ["wave", "wave", "shout", "hop", "look"]
 		if calm: acts = ["hop", "wave", "hop", "idle"]
 		elif p.get("lib", false): acts = ["idle", "look", "wave", "idle", "hop", "look"]   # their area is liberated (liberation.gd)
+		acts = L763.acts(self, p, acts)
 		var act := D364.pick(self, p, acts)        # danger364: no waving by a bot; cower by cover
-		if not (act == "cower" and D364.to_cover(self, p)): _react(p, act, rng.randf_range(1.2, 3.5))
+		if not (act == "cower" and D364.to_cover(self, p)): _react(p, act, L763.stay(p, rng.randf_range(1.2, 3.5)))
 		return
 	var tgt: Vector3 = p.path[p.pi]
 	var v: Vector3 = tgt - p.pos; v.y = 0
 	if v.length() < 0.45:
 		p.pi += 1; return
+	if L763.stalled(self, p, tgt, dt): return
 	var step: Vector3 = v.normalized() * p.speed * dt
 	if _r31: step = _steer(p, v.normalized()) * p.speed * dt * _slow(p, v)
 	if P209.ON: step = P209.steer(self, p, step, dt)
@@ -724,7 +727,7 @@ func _separate(pp: Vector3) -> void:
 		if pd < 1.1 and absf(a.pos.y - pp.y) < 2.0:
 			push += (dp / maxf(pd, 0.05)) * (1.1 - pd) * 0.6
 			if a.state == "react" or a.state == "queue":
-				if a.anim != "cower" and a.anim != "hop": _play(a, "hop")
+				if a.anim != "cower" and a.anim != "hop" and L763.may_hop(self, a): _play(a, "hop")
 		for j in range(i + 1, n):
 			var b: Dictionary = people[j]
 			if not b.active or b.layer != a.layer or b.state == "gone" or b.state == "board": continue
@@ -767,7 +770,7 @@ func _separate_grid(pp: Vector3) -> void:
 		if pd < 1.1 and absf(a.pos.y - pp.y) < 2.0:
 			push += (dp / maxf(pd, 0.05)) * (1.1 - pd) * 0.6
 			if a.state == "react" or a.state == "queue":
-				if a.anim != "cower" and a.anim != "hop": _play(a, "hop")
+				if a.anim != "cower" and a.anim != "hop" and L763.may_hop(self, a): _play(a, "hop")
 			if _r31 and pd < 0.8:
 				# right inside him: out to 0.8 m at once, round him if straight back is not walkable
 				var away := (dp / pd) if pd > 0.05 else Vector3(cos(i), 0, sin(i))
