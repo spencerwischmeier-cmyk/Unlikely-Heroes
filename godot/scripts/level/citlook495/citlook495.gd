@@ -118,6 +118,8 @@ static func _mat(base: Material, species: String, outfit: int) -> Material:
 	var key := "%d:%d" % [base.get_instance_id(), outfit]
 	if not _mats.has(key):
 		var path := "res://models/citizens/looks/%s_%d.webp" % [species, outfit]
+		var g754: String = preload("res://scripts/level/g754/g754.gd").paint(species, outfit)      # g754: the cleaned paint
+		if g754 != "": path = g754
 		if not ResourceLoader.exists(path): return null
 		var m := base.duplicate() as StandardMaterial3D
 		m.albedo_texture = load(path)
@@ -212,7 +214,8 @@ class Geo:
 	var uv := PackedVector2Array()
 	var idx := PackedInt32Array()
 	var px := {}
-	const SEG := 16
+	static var FINE: bool = preload("res://scripts/level/g754/g754.gd").ON      # g754: rounder
+	static var SEG := 28 if FINE else 16
 
 	func _uv(c: String) -> Vector2: return ((px[c] as Vector2) + Vector2(0.5, 0.5)) / 512.0
 
@@ -272,8 +275,9 @@ class Geo:
 
 	func _hoop(at: Vector3, rx: float, ry: float, xf: Basis, r: float, c: String) -> void:
 		var pts := PackedVector3Array()
-		for i in 14: pts.append(at + xf * Vector3(cos(TAU * i / 14) * rx, sin(TAU * i / 14) * ry, 0))
-		_tube(pts, r, c, true, 5)
+		var m := 26 if FINE else 14
+		for i in m: pts.append(at + xf * Vector3(cos(TAU * i / m) * rx, sin(TAU * i / m) * ry, 0))
+		_tube(pts, r, c, true, 8 if FINE else 5)
 
 	func _hat(at: Vector3, tilt: float) -> Transform3D: return Transform3D(Basis(Vector3.RIGHT, tilt), at)
 
@@ -282,8 +286,9 @@ class Geo:
 		_turn([Vector2(0.001, h), Vector2(0.35, h * 0.95), Vector2(0.65, h * 0.78), Vector2(0.88, h * 0.48), Vector2(0.98, h * 0.12), Vector2(1.0, 0.0)], r, xf, "main")
 		_turn([Vector2(0.99, 0.022), Vector2(1.13, 0.008), Vector2(1.15, -0.006), Vector2(1.12, -0.014), Vector2(0.96, -0.004)], r, xf, "main")
 		var ridge := PackedVector3Array()
-		for i in 9:
-			var a := lerpf(0.12, PI - 0.12, i / 8.0)
+		var m := 18 if FINE else 8
+		for i in m + 1:
+			var a := lerpf(0.12, PI - 0.12, float(i) / m)
 			ridge.append(xf * Vector3(0, sin(a) * h * 1.0 + 0.004, cos(a) * r.y * 0.97))
 		_tube(ridge, 0.022, "main")
 		var rings: Array = []
@@ -349,4 +354,4 @@ class Geo:
 		for i in 18:
 			var a := TAU * i / 18
 			var p := Vector3(sin(a) * 0.165, 1.235 - 0.07 * cos(a), 0.0 + cos(a) * 0.155)
-			_ball(p, Vector3(0.036, 0.03, 0.036) * (1.0 if i % 2 == 0 else 0.86), "main" if i % 3 != 2 else "alt", Basis.IDENTITY, 7, 4)
+			_ball(p, Vector3(0.036, 0.03, 0.036) * (1.0 if i % 2 == 0 else 0.86), "main" if i % 3 != 2 else "alt", Basis.IDENTITY, 11 if FINE else 7, 6 if FINE else 4)
