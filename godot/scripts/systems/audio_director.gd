@@ -701,8 +701,9 @@ func _process(dt: float) -> void:
 	_update_chatter(dt)
 	_update_flyby(dt)
 	emit_t -= dt
-	if emit_t <= 0.0: emit_t = 2.0; _update_emitters()
-	if _turb != null: _turbines_more()
+	if not Snd.P457.under_menu():     # t787: a machine's hum doesn't start while the pause menu is up (`--no-t787`)
+		if emit_t <= 0.0: emit_t = 2.0; _update_emitters()
+		if _turb != null: _turbines_more()
 	_update_world(dt)
 	_update_hero()
 
