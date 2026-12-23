@@ -17,6 +17,12 @@ static var stats := { asked = 0, unknown = 0, us = 0, worst = 0, lands = 0 }
 static var _kept := {}             # Vector3i (half metres) -> [until ms, look]
 const KEEP_MS := 1000
 const STEP_DB := -11.0
+## a1009 (`--no-a1009` = off): footstep set -> dB. Snd.at() plays the bare takes, without the levelling Snd.play() gives Vesk's own steps, and
+## they lie up to 11 dB apart: a bot on gravel was heard, on tile, concrete and stone hardly ever (9 to 11 dB under its own thud). This puts every
+## set's middle take at the same level to the ear (-16 dB, A-weighted, loudest 50 ms), about 3 dB under the thud.
+const LEVEL := {"step_concrete": 6.5, "step_tile": 8.0, "step_stone": 5.5, "step_cloth": 3.5, "step_metal": 2.5, "step_grass": 1.0,
+	"step_gravel": -2.0, "step_wood": -1.5}
+static var level_on := not OS.get_cmdline_user_args().has("--no-a1009")
 ## a footstep set -> a name in kick216.LOOK
 const LOOKS := { dirt = "gravel", junk = "gravel", cobble = "stone", brick = "stone", leaf = "grass", plank = "wood", planks = "wood" }
 
@@ -79,7 +85,11 @@ static func land(b: Node3D, k := 1.0) -> void:
 	var set := step_of(b)
 	if set == "" or not Snd.has_sound("step_" + set): return
 	stats.lands += 1
-	Snd.at("step_" + set, b.global_position, STEP_DB + 8.0 * (k - 1.0), 0.1, 0.08)
+	Snd.at("step_" + set, b.global_position, step_db(set, k), 0.1, 0.08)
+
+## the level of a landing's footstep on a floor set; `k` 0..1 = how hard
+static func step_db(set: String, k := 1.0) -> float:
+	return STEP_DB + 8.0 * (k - 1.0) + (float(LEVEL.get("step_" + set, 0.0)) if level_on else 0.0)
 
 ## the footstep set of the floor under a bot, or ""
 static func step_of(b: Node3D) -> String:
