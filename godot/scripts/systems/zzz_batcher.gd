@@ -731,6 +731,7 @@ func _upload(job: Dictionary, root: Node3D, need: Dictionary, gone: Dictionary, 
 	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, job.out, [], job.get("lods", {}), fl)
 	am.surface_set_material(0, _batch_mat(g.mk, g.mat))
 	preload("res://scripts/level/draw498/draw498.gd").keep(am, job.out)   # draw505
+	preload("res://scripts/level/g1034/g1034.gd").offer(am, job.out, job.get("lods", {}), am.surface_get_material(0))   # g1034: thin rods stay a pixel wide
 	const I831 := preload("res://scripts/level/i831/i831.gd")      # i831: shots ask for the pieces, not for the joined mesh's box
 	var cubes: Array[Transform3D] = []
 	if I831.usable() and (job.parts as Array).size() == (g.nodes as Array).size():
