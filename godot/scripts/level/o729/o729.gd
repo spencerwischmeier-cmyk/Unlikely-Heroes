@@ -3,7 +3,7 @@ extends Node
 ## The game's default is mailbox vsync with no frame cap (systems/frame_pacing.gd, pc127): no tearing and little lag, but
 ## mailbox doesn't hold the frame rate, so on the title and the pause menu the graphics card drew the whole city as often as
 ## it could for as long as they were up. Spencer's PC lost its graphics driver after a long stay on the title (2026-12-23).
-##  - a menu up: no more frames than the screen shows, and at most MENU_MAX;
+##  - a menu up (title, pause, settings, the shop, the level-up card): no more frames than the screen shows, and at most MENU_MAX;
 ##  - nothing pressed for LEFT s, or the window isn't the active one: LEFT_FPS. The first key, click, stick or mouse move
 ##    brings the menu rate back on the next frame;
 ##  - while warm500 still draws the level's looks behind the title (one more a frame), no limit: they are done sooner, and
@@ -67,7 +67,7 @@ func _input(e: InputEvent) -> void:
 
 func _menu_up() -> bool:
 	if M == null or not is_instance_valid(M): M = Game.main.get_node_or_null("Menus") if Game.main else null
-	return M != null and str(M.state) != ""
+	return M != null and str(M.state) != "" or get_tree().paused and not OS.get_cmdline_user_args().has("--no-f820")   # f820: Gizmart and the level-up card too
 
 ## the rate for a menu: the screen's own, at most MENU_MAX (60 where the system doesn't tell)
 static func menu_rate(hz: float) -> int:
