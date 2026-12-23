@@ -42,6 +42,9 @@ var on := OS.get_cmdline_user_args().has("--o237-on")
 var tail := 45.0
 var linger := 0.0
 var _linger_to := -1.0
+var _floor_p := Vector3.ZERO      # f818: the last floor he stood on, and when
+var _floor_t := 0.0
+var _seen_p := Vector3.ZERO
 var stats := {lines = 0, stuck = 0, hitches = 0, falls = 0, downs = 0}
 
 func _ready() -> void:
@@ -73,7 +76,7 @@ func _ready() -> void:
 		if id == "junkyard" and not on: _done_t = t + 20.0)
 	Game.cutscene_started.connect(func(id): _cut = true; _ev("cutscene", "start " + id))
 	Game.cutscene_finished.connect(func(id): _cut = false; _ev("cutscene", "end " + id))
-	Game.player_fell.connect(func(): stats.falls += 1; _ev("fall", ""))
+	Game.player_fell.connect(func(): stats.falls += 1; _ev("fall", "off %s at %.1f s, last seen %s, beacon %s" % [_floor_p.snapped(Vector3.ONE * 0.1), _floor_t, _seen_p.snapped(Vector3.ONE * 0.1), _wp.snapped(Vector3.ONE)]))      # f818: from where
 	Game.player_downed.connect(func(): stats.downs += 1; _ev("downed", ""))
 	Game.checkpoint_reached.connect(func(p): _ev("checkpoint", str(p.snapped(Vector3.ONE))))
 	Game.item_unlocked.connect(func(id): _ev("item", id))
@@ -115,6 +118,8 @@ func _process(dt: float) -> void:
 		return
 	var prev := t
 	t += dt
+	if pl.grounded and not pl.riding: _floor_p = pl.global_position; _floor_t = t
+	if pl.global_position.distance_to(_floor_p) < 60.0: _seen_p = pl.global_position
 	if strip != "" and _shots.size() < 6 and floori(t / 10.0) > floori(prev / 10.0): _shot()
 	if dt > 0.05 and DisplayServer.get_name() != "headless": stats.hitches += 1; if stats.hitches <= 30: _ev("hitch", "%.0f ms" % (dt * 1000.0))
 	var cam := get_viewport().get_camera_3d()
@@ -184,13 +189,14 @@ func _walk(dt: float, pl: Node3D, _cam: Camera3D, tg, bots: Array) -> void:
 	var goal: Vector3 = tg
 	# a new player stops now and then to look around
 	_pause_t -= dt; _look_t -= dt
-	if _look_t <= 0.0: _look_t = _rng.randf_range(9.0, 18.0); _pause_t = _rng.randf_range(0.8, 2.2)
+	if _look_t <= 0.0 and (_reach_only == false or (_hop_t <= 0.0 and pl.get("grounded"))): _look_t = _rng.randf_range(9.0, 18.0); _pause_t = _rng.randf_range(0.8, 2.2)
 	if _pause_t > 0.0:
 		_release_all(); Game.cam.yaw += dt * 0.9; return
 	if mode == "wander":
 		_detour_t -= dt
 		if _detour_t <= -12.0 and _rng.randf() < dt * 0.2:
 			_detour = pl.global_position + Vector3(_rng.randf_range(-8, 8), 0, _rng.randf_range(-8, 8)); _detour_t = 4.0
+			if _reach_only and not _floor_at(pl, _detour): _detour_t = 0.0     # nobody wanders off to a spot in mid-air
 		if _detour_t > 0.0: goal = _detour
 	# an unthrown switch within reach: swing at it (the launch crank)
 	if on and Game.story.get("switches") is Array:
@@ -213,16 +219,20 @@ func _walk(dt: float, pl: Node3D, _cam: Camera3D, tg, bots: Array) -> void:
 		if _trace_t <= 0.0: _trace_t = 0.25; _ev("trace", "%s to %s stuck %.1f floor %s" % [pl.global_position.snapped(Vector3.ONE * 0.05), goal.snapped(Vector3.ONE * 0.1), _stuck_t, pl.get("grounded")])
 	if moved < 0.6 * dt * 4.0 and (flat > 1.5 or up):
 		_stuck_t += dt
-		_hold("jump", fmod(_stuck_t, 0.9) < 0.15)
+		var at_edge := _reach_only and _edge_now() - _side_t < 0.5     # wedged at an edge: he tries the other way, he doesn't jump over
+		_hold("jump", fmod(_stuck_t, 0.9) < 0.15 and not at_edge)
+		if at_edge and _stuck_t - _flip_t > 1.5: _flip_t = _stuck_t; _side = -_side
 		if _stuck_t > 8.0:
 			stats.stuck += 1
 			var dir := (goal - pl.global_position); dir.y = 0.0
 			var at: Vector3 = pl.global_position
-			pl.global_position += dir.normalized() * minf(3.0, flat) + Vector3(0, 1.5, 0)
+			if not _reach_only or _floor_at(pl, pl.global_position + dir.normalized() * minf(3.0, flat)):     # (never pushed off an edge)
+				pl.global_position += dir.normalized() * minf(3.0, flat) + Vector3(0, 1.5, 0)
 			_ev("stuck", "at %s nudged toward %s" % [at.snapped(Vector3.ONE * 0.1), goal.snapped(Vector3.ONE)])
 			_stuck_t = 0.0
 	else:
 		_stuck_t = maxf(_stuck_t - dt, 0.0); _hold("jump", false)
+	if _stuck_t <= 0.0: _flip_t = 0.0
 	_last_p = pl.global_position
 
 ## --o237-on: no floor just ahead = jump, jump again near the top and hold to glide, as anyone does at a gap they can see
@@ -236,6 +246,7 @@ func _gap_hop(dt: float, pl: Node3D, goal: Vector3) -> Vector3:
 		_hop_t -= dt
 		var air := 2.6 - _hop_t
 		_hold("jump", air < 0.3 or (air > 0.42 and air < 2.4))
+		if _trace: _ev("air", "%.2f s %s speed %s jumps %s" % [air, p.snapped(Vector3.ONE * 0.1), (pl.velocity as Vector3).snapped(Vector3.ONE * 0.1), pl.get("jumps")])      # f818
 		if pl.get("grounded") and air > 0.5: _hop_t = 0.0; _hold("jump", false)
 		return _hop_goal
 	if not pl.get("grounded"): return goal
@@ -244,9 +255,52 @@ func _gap_hop(dt: float, pl: Node3D, goal: Vector3) -> Vector3:
 	d = d.normalized()
 	var q := PhysicsRayQueryParameters3D.create(p + d * 1.3 + Vector3(0, 0.6, 0), p + d * 1.3 - Vector3(0, 4.0, 0)); q.collision_mask = 1
 	if pl.get_world_3d().direct_space_state.intersect_ray(q).is_empty():
+		if _reach_only and (_rail(pl, d) or not _lands(pl, d)): return _along_edge(pl, d, goal)
 		_hop_t = 2.6; _hop_goal = p + d * 30.0
 		_ev("hop", "at %s" % p.snapped(Vector3.ONE * 0.1))
 		return _hop_goal
+	if _reach_only and _rail(pl, d) and not _floor_at(pl, p + d * 2.9): return _along_edge(pl, d, goal)     # a rail with nothing behind it
+	return goal
+
+## f818: all 8 falls in 22 longer walks were the walker's own doing: it let go of the controls in mid-jump to look around, wandered
+## to a spot in mid-air, or jumped a rail straight at a beacon. It now jumps only at a gap with a far side within REACH m and no
+## rail in front, and otherwise follows the edge round. --o237-leap = as it was
+var _reach_only := not OS.get_cmdline_user_args().has("--o237-leap")
+var _side := 0.0     # the way round it chose, kept while it is at that edge
+var _side_t := 0.0
+var _flip_t := 0.0
+func _edge_now() -> float: return float(Engine.get_physics_frames()) / Engine.physics_ticks_per_second
+const REACH := 6.0
+func _floor_at(pl: Node3D, at: Vector3) -> bool:
+	var q := PhysicsRayQueryParameters3D.create(Vector3(at.x, pl.global_position.y + 1.6, at.z), Vector3(at.x, pl.global_position.y - 4.0, at.z)); q.collision_mask = 1
+	return not pl.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+func _open(pl: Node3D, e: Vector3) -> bool:     # nothing he'd walk into there
+	var p := pl.global_position + Vector3(0, 0.6, 0); var side := e.cross(Vector3.UP) * 0.35
+	for o: Vector3 in [side, -side]:
+		var q := PhysicsRayQueryParameters3D.create(p + o, p + o + e * 2.0); q.collision_mask = 1
+		if pl is CollisionObject3D: q.exclude = [(pl as CollisionObject3D).get_rid()]
+		if not pl.get_world_3d().direct_space_state.intersect_ray(q).is_empty(): return false
+	return true
+func _rail(pl: Node3D, d: Vector3) -> bool:
+	var p := pl.global_position + Vector3(0, 0.6, 0)
+	var q := PhysicsRayQueryParameters3D.create(p, p + d * 2.9); q.collision_mask = 1
+	if pl is CollisionObject3D: q.exclude = [(pl as CollisionObject3D).get_rid()]
+	return not pl.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+func _lands(pl: Node3D, d: Vector3) -> bool:
+	for i in range(4, int(REACH) + 1):
+		if _floor_at(pl, pl.global_position + d * float(i)): return true
+	return false
+func _along_edge(pl: Node3D, d: Vector3, goal: Vector3) -> Vector3:
+	var now := _edge_now()
+	if now - _side_t > 1.0: _side = 0.0
+	_side_t = now
+	for a in range(20, 180, 20):
+		for s: float in ([_side] if _side != 0.0 else [1.0, -1.0]):
+			var e := d.rotated(Vector3.UP, deg_to_rad(a) * s)
+			if _floor_at(pl, pl.global_position + e * 1.3) and _floor_at(pl, pl.global_position + e * 3.0) and _open(pl, e):
+				if _side == 0.0: _ev("edge", "at %s nothing in reach, along it" % pl.global_position.snapped(Vector3.ONE * 0.1))
+				_side = s
+				return pl.global_position + e * 6.0
 	return goal
 
 func _shot() -> void:
