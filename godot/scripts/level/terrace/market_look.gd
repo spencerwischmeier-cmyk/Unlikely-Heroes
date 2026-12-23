@@ -16,6 +16,7 @@ extends RefCounted
 ##   --no-market      skip all of it (and the market grade), for before/after shots
 
 const G1032 := preload("res://scripts/level/g1032/g1032.gd")
+const G1026 := preload("res://scripts/level/g1026/g1026.gd")   # g1026: signs that need no posts
 const G901 := preload("res://scripts/level/g901/g901.gd")
 const M := preload("res://scripts/mats.gd")
 const TK := preload("res://scripts/level/terrace/tkit.gd")
@@ -134,6 +135,7 @@ static func label(text: String, pos: Vector3, yaw: float, size := 64, px := 0.00
 		l.position = pos + (face * 0.05 if two_sided else Vector3.ZERO); l.rotation.y = yaw + (0.0 if s > 0 else PI); l.double_sided = false
 		l.visibility_range_end = 70.0
 		root.add_child(l)
+		if two_sided: G1026.held(l)      # its board hangs from a mast's arm
 
 static func flush() -> void:
 	for key in batches:

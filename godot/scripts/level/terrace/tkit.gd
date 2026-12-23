@@ -21,6 +21,7 @@ const G904 := preload("res://scripts/level/g904/g904.gd")      # g904: stairs up
 const H691 := preload("res://scripts/level/heap691/heap691.gd")     # heap691: slatted crates, framed stalls, turned tables, woven rugs (PC)
 const L611 := preload("res://scripts/level/leaf611/leaf611.gd")
 const G902 := preload("res://scripts/level/g902/g902.gd")
+const G1026 := preload("res://scripts/level/g1026/g1026.gd")   # g1026: signs that need no posts
 static var _batches := {}
 
 const CLOTH := {
@@ -541,7 +542,7 @@ static func model(path: String, pos: Vector3, yaw := 0.0, height := 1.0, collide
 	return holder
 
 ## a sign: a wooden board with a painted label, facing +z of yaw
-static func sign_board(text: String, pos: Vector3, yaw := 0.0, w := 3.0, col := Color(1, 0.9, 0.62), board := "wood_dark") -> void:
+static func sign_board(text: String, pos: Vector3, yaw := 0.0, w := 3.0, col := Color(1, 0.9, 0.62), board := "wood_dark", own := false) -> void:      # own: its maker gives it posts of its own (g1026)
 	var bas := Basis(Vector3.UP, yaw)
 	var px := 0.0042
 	var lines := ceili(text.length() * 64.0 * px * 0.62 / (w * 0.92))
@@ -556,6 +557,7 @@ static func sign_board(text: String, pos: Vector3, yaw := 0.0, w := 3.0, col := 
 		l.position = pos + bas * Vector3(0, 0, 0.07 * s); l.rotation.y = yaw + (0.0 if s == 1 else PI)
 		l.double_sided = false
 		root.add_child(l)
+		if own: G1026.held(l)
 
 ## spice mounds in bowls on a counter (local frame xf)
 static func spice_bowls(xf: Transform3D, w: float) -> void:
@@ -607,6 +609,7 @@ static func stall(pos: Vector3, yaw: float, c1: String, c2: String, text: String
 	var l := Label3D.new(); l.text = text; l.font_size = 56; l.pixel_size = 0.005
 	l.modulate = Color(1, 0.93, 0.7); l.outline_size = 10; l.outline_modulate = Color(0.25, 0.1, 0.05)
 	l.position = T * Vector3(0, 3.35, 1.05); l.rotation.y = yaw; l.double_sided = true
+	G1026.held(l)
 	root.add_child(l)
 	solid(T * Vector3(0, 0.6, -0.2), Vector3(3.0, 1.2, 1.9), Basis(Vector3.UP, yaw))
 	# plaza178: the striped awning (the shop roof) is a solid slab on the same slope, so it can be landed on

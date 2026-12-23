@@ -396,6 +396,7 @@ static func _lantern_bridge(L, rng: RandomNumberGenerator) -> void:
 	C.prop("luggage_cart", Vector3(-39, 0.1, 35.0), 1.2, 1.0, Vector2(0, PI / 2 - 0.15))
 	C.prop("kit/crate_small", Vector3(-33, 0, 35.8), 0.4); C.prop("kit/crate_small", Vector3(-32.4, 0, 30.5), 1.1, 1.0, Vector2(0.4, 0))
 	C.broken_sign("MARKET TERRACE  >>>", Vector3(-49, 4.5, 29.4), 0.0, Color(1.0, 0.78, 0.35), 0.35, 0.009)
+	preload("res://scripts/level/g1026/g1026.gd").prop_up(YK, L, Vector3(-49, 4.5, 29.4), 0.0, 0.35, 10.86, 0.0, [-0.3, 0.3], -1.0)
 	C.barricade(Vector3(-55.5, 0, 29.6), Vector3(-55.5, 0, 36.4), rng, 0.55, 2.8)
 	# the Gardens Express: from the gardens' east edge, over the bridge and down into the plaza
 	L.R_CHUTE = _rail(L, [Vector3(-51.2, 9.25, -1.0), Vector3(-48.5, 9.0, 2.5), Vector3(-44, 8.2, 6.5), Vector3(-38, 6.8, 10.5),
@@ -420,6 +421,7 @@ static func _gangway(L, rng: RandomNumberGenerator) -> void:
 		T721.dress(posts, top, braces, signf(s - 30.0))
 	L.label("FREIGHT GANGWAY", Vector3(40, 0, 30), 4.0, Color(0.75, 0.98, 1))
 	C.broken_sign("ALL FLIGHTS BOARDING AT PIER A", Vector3(40, 4.6, 34.0), 0.0, Color(0.5, 0.95, 1.0), -0.08, 0.009)
+	preload("res://scripts/level/g1026/g1026.gd").prop_up(YK, L, Vector3(40, 4.6, 34.0), 0.0, -0.08, 16.8, 3.85, [-0.42, -0.2, 0.02], 1.0)
 	# a cargo pod torn loose and spilled across the walk, crates everywhere
 	if not S495.pod(C, Vector3(46, 1.2, 32.4), Vector3(3.0, 2.4, 6.2), 1.35):     # stuck495: drawn as big as its solid box (it was a 1 m model, sunk in the deck)
 		C.prop("docks/container", Vector3(46, 0, 32.4), 1.35, 1.0, Vector2(0, 0.12))
@@ -494,6 +496,7 @@ static func _approach(L, rng: RandomNumberGenerator) -> void:
 	_railing(L, "freight", 4, -80, 4, -96.5, 0.0); _railing(L, "freight", -2, -80, 4, -80, 0.0)
 	for s in [-1, 1]:
 		YK.lattice(L, Vector3(-6 + s * 5.6, 0, -78), 1.6, 12.0, "yellow", true)
+		preload("res://scripts/level/g1026/g1026.gd").carry(YK, L, -6 + s * 5.6, -6 + s * 4.0, -79.2, -76.8, [-78.8, -77.2], 0.8)
 	YK.girder(L, Vector3(-11.6, 12, -78), Vector3(-0.4, 12, -78), 1.0, "yellow")
 	var leaf := YK.node(L, Vector3(6.0, 0, -88))
 	W557.leaf(YK.bx(leaf, Vector3(0, 4.0, 0), Vector3(0.6, 8.0, 7.0), "steel"), YK.bx(leaf, Vector3(-0.32, 4.0, 0), Vector3(0.05, 7.6, 6.6), "hazard"))
@@ -566,6 +569,7 @@ static func _balloon_line(L, rng: RandomNumberGenerator) -> void:
 	C.prop("sandbags", Vector3(56, 3.0, -30), 0.0)
 	C.prop("kit/crate_large", Vector3(60.5, 3.0, -38.5), 0.3)
 	C.broken_sign("LAST BARGE: GONE", Vector3(61.8, 5.0, -34), -PI / 2, Color(1.0, 0.5, 0.3), 0.2, 0.01)
+	preload("res://scripts/level/g1026/g1026.gd").prop_up(YK, L, Vector3(61.8, 5.0, -34), -PI / 2, 0.2, 10.2, 3.0, [-0.3, 0.3], -1.0)
 	C.flush()
 
 # ------------------------------------------------------------------ the dish rail down to the Crane Yard
