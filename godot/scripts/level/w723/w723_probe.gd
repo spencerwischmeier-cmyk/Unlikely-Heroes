@@ -2,7 +2,7 @@ extends Node
 ## w723 probe (dev, `--w723-probe`, headless, --fixed-fps 60): the plaza roof's east half (13..21, 18.5..26.5, floor 12.2). Vesk stands 0.4 to
 ## 2 m from its walls and corners, the view goes to 16 directions at three pitches, 0.7 s each.
 ## `--w723-play=<seconds>`: instead he runs, turns and jumps about up there at random (`--w723-part=i/n` picks the seed), and every spell of the
-## lens within 0.6 m of his chest is printed.
+## lens within 0.6 m of his chest is printed. `--w723-area=x0,z0,x1,z1,x,y,z`: somewhere else, starting (and put back) at x,y,z.
 ## `--w723-still=<prefix>` (with a real renderer): his back to the wall, he jumps; four pictures of the jump without w723, then four with it.
 ## Prints each place where the lens ends nearer than 0.6 m to his chest, what holds it, and the counts.
 var spots: Array = []
@@ -20,7 +20,11 @@ func _ready() -> void:
 	for p in [Vector2(20.5, 18.9), Vector2(20.1, 19.3), Vector2(19.4, 19.8), Vector2(20.4, 21.5), Vector2(20.4, 24.0), Vector2(17.0, 19.0), Vector2(14.0, 19.0), Vector2(19.9, 20.8)]:
 		for y in 16: for pt in [-0.35, 0.0, 0.3]: spots.append([Vector3(p.x, 12.25, p.y), y * TAU / 16.0, pt])
 	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--w723-yaw="): _yaw = float(a.get_slice("=", 1))
 		if a.begins_with("--w723-still="): _still = a.get_slice("=", 1)
+		if a.begins_with("--w723-area="):
+			var q := a.get_slice("=", 1).split_floats(",")
+			_area = Rect2(q[0], q[1], q[2] - q[0], q[3] - q[1]); _start = Vector3(q[4], q[5], q[6])
 		if a.begins_with("--w723-play="): _play = true; _len = float(a.get_slice("=", 1))
 		if a.begins_with("--w723-part="):      # `i/n`, i from 0: every n-th view
 			var v := a.get_slice("=", 1).split("/"); _part = int(v[0]); var all := spots; spots = []
@@ -30,6 +34,7 @@ func _process(dt: float) -> void:
 	var pl = Game.player
 	if pl == null or Game.cam == null: return
 	wait -= dt
+	if _still != "": get_viewport().disable_3d = wait > 0.0 or _sf % 70 < 38 or _sf % 70 > 50      # (seconds a frame here)
 	if Game.story: (Game.story as Node).process_mode = Node.PROCESS_MODE_DISABLED
 	if wait > 0.0: return
 	if _still != "": _shoot(dt, pl); return
@@ -61,6 +66,8 @@ func _process(dt: float) -> void:
 	Game.cam.yaw = spots[i][1]; Game.cam.pitch = spots[i][2]; Game.cam.snap(pl)
 
 var _play := false
+var _area := Rect2(12.6, 18.0, 8.9, 9.0)
+var _start := Vector3(20.1, 12.3, 22.5)
 var _len := 40.0
 var _rng := RandomNumberGenerator.new()
 var _run := 0.0
@@ -72,17 +79,17 @@ var _spell := {}
 var _keys := ["move_forward", "move_back", "move_left", "move_right"]
 
 func _roam(dt: float, pl) -> void:
-	if _run == 0.0: _rng.seed = 723 + int(_part); pl.global_position = Vector3(20.1, 12.3, 22.5); Game.cam.snap(pl)
+	if _run == 0.0: _rng.seed = 723 + int(_part); pl.global_position = _start; Game.cam.snap(pl)
 	_run += dt; _leg -= dt
 	var p: Vector3 = pl.global_position
-	if not Rect2(12.6, 18.0, 8.9, 9.0).has_point(Vector2(p.x, p.z)) or p.y < 11.5: pl.global_position = Vector3(20.1, 12.3, 22.5); pl.velocity = Vector3.ZERO; Game.cam.snap(pl); _spell = {}
+	if not _area.has_point(Vector2(p.x, p.z)) or p.y < _start.y - 0.8: pl.global_position = _start; pl.velocity = Vector3.ZERO; Game.cam.snap(pl); _spell = {}
 	Input.action_release("jump")
 	if _leg <= 0.0:
 		_leg = _rng.randf_range(0.25, 0.9)
 		for k in _keys: Input.action_release(k)
 		if _rng.randf() < 0.85: Input.action_press(_keys[[0, 0, 0, 1, 2, 3][_rng.randi() % 6]])
 		_turn = _rng.randf_range(-4.0, 4.0) if _rng.randf() < 0.6 else 0.0
-		Game.cam.pitch = _rng.randf_range(-0.4, 0.3)
+		Game.cam.pitch = _rng.randf_range(-0.4, 0.45)
 		if _rng.randf() < 0.45: Input.action_press("jump")
 	Game.cam.yaw += _turn * dt; Game.cam.look_idle = 0.0
 	var cam := get_viewport().get_camera_3d()
@@ -119,18 +126,21 @@ func _behind(pl, g: Vector3) -> float:
 
 var _still := ""
 var _sf := 0
+var _yaw := 2.9
 func _shoot(_dt: float, pl) -> void:
 	const W := preload("res://scripts/level/w723/w723.gd")
 	const LONG := 70
+	const SHOTS := [42, 44, 46, 49]
 	var run := _sf / LONG; var f := _sf % LONG
 	_sf += 1
 	if run > 1: get_tree().quit(); set_process(false); return
-	Game.cam.yaw = PI / 2; Game.cam.pitch = -0.05; Game.cam.look_idle = 0.0
-	if f == 0: W.ON = run == 1; pl.global_position = Vector3(19.6, 12.25, 22.3); pl.velocity = Vector3.ZERO; Game.cam.snap(pl)
+	Game.cam.yaw = _yaw; Game.cam.pitch = 0.09; Game.cam.look_idle = 0.0
+	if f == 0: W.ON = run == 1; pl.global_position = Vector3(19.6, 12.25, 22.5); pl.velocity = Vector3.ZERO; Game.cam.snap(pl)
 	Input.action_release("jump")
 	if f == 40: Input.action_press("jump")
-	if f in [39, 46, 52, 60]:
+	if f < 40: return
+	var d := get_viewport().get_camera_3d().global_position.distance_to(pl.global_position + Vector3(0, 1.2, 0))
+	if d < 0.6 or f in SHOTS: print("[w723] still yaw %.1f %s f %d lens %.2f m" % [_yaw, "on" if run else "off", f, d])
+	if f in SHOTS and DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
-		var d := get_viewport().get_camera_3d().global_position.distance_to(pl.global_position + Vector3(0, 1.2, 0))
-		print("[w723] still %s f %d lens %.2f m" % ["on" if run else "off", f, d])
 		get_viewport().get_texture().get_image().save_png("%s_%s_%d.png" % [_still, "on" if run else "off", f])
