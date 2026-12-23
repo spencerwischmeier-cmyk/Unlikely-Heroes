@@ -9,14 +9,24 @@ const F := preload("res://scripts/level/flake265/flake265.gd")
 class Wait extends RefCounted:
 	signal go(on: bool)
 	func tick() -> void: go.emit(true)
-	func leave() -> void: go.emit(false)
+	## t1098: who left the tree in this frame. A node that is leaving still counts as inside the tree, so a job that did one more
+	## step after its wait ended with false (step560, a search asked again) began a new wait on it that nothing woke any more
+	static var left := {}
+	static var left_f := -1
+	var id := 0
+	func leave() -> void:
+		if left_f != Engine.get_process_frames(): left_f = Engine.get_process_frames(); left.clear()
+		left[id] = true
+		go.emit(false)
 
 ## flake265.frame() for static functions: false when `n` left the tree meanwhile, said at once
 static func frame(n: Node, physics := false) -> bool:
 	if not ON or F.PROF: return await F.frame(n, physics)
 	if not is_instance_valid(n) or not n.is_inside_tree(): return false
+	if Wait.left_f == Engine.get_process_frames() and Wait.left.has(n.get_instance_id()): return false
 	var t := n.get_tree()
 	var w := Wait.new()
+	w.id = n.get_instance_id()
 	var next: Signal = t.physics_frame if physics else t.process_frame
 	next.connect(w.tick, CONNECT_ONE_SHOT)
 	n.tree_exiting.connect(w.leave, CONNECT_ONE_SHOT)
