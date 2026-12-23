@@ -37,6 +37,9 @@ float noise(vec3 x) {
 		mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x), mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y), f.z);
 }
 float fbm3(vec3 p) { return 0.5 * noise(p) + 0.3 * noise(p * 2.03 + 1.7) + 0.2 * noise(p * 4.11 + 3.1); }
+// g752 (`--no-g752`; PC only, aaa_g752.gd makes it 1.0): within a few metres rust ends in flakes instead of a soft blur
+const float g752 = 0.0;
+float g752_flake(vec3 p) { return noise(p * 31.0) * 0.55 + noise(p * 83.0 + 4.0) * 0.45 - 0.5; }
 
 void vertex() {
 	lpos = CUSTOM0.xyz;
@@ -83,6 +86,8 @@ void fragment() {
 	if (is_cyl > 0.5 && an.y < 0.5) fc = vec2(atan(lpos.z, lpos.x) * h.x, lpos.y);
 	vec3 c; float met; float rough; float cc = 0.0; float nd = 0.4;
 	float edge = 1.0 - smoothstep(0.0, 0.09 + 0.05 * n1, ed.x);
+	float near752 = g752 > 0.0 ? 1.0 - smoothstep(3.0, 8.0, distance(CAMERA_POSITION_WORLD, wpos)) : 0.0;
+	float flake = near752 > 0.0 ? g752_flake(wpos) * near752 : 0.0;
 	if (wood > 0.5) {
 		// planks: grain along the long axis, dark seams every ~0.22 m, pale worn edges
 		float across = (h.x > h.z) ? fc.y : fc.x;
@@ -111,9 +116,9 @@ void fragment() {
 		// rust: blooms, in seams, and streaks running down the sides from the top edge
 		float streak = side * (1.0 - smoothstep(0.0, 0.9 + 1.2 * noise(vec3(wpos.x * 3.0, 0.0, wpos.z * 3.0)), ed.y))
 			* smoothstep(0.45, 0.8, noise(vec3(wpos.x * 5.0 + wpos.z * 5.0, wpos.y * 0.4, 0.0)));
-		float rr = smoothstep(0.46, 0.7, fbm3(wpos * 0.7 + 5.0)) + seam * 0.6 + streak * 0.9 + chipm * 0.3 + foot_r(lpos.y + half_ext.y, n1);
+		float rr = smoothstep(0.46 + 0.07 * near752, 0.7 - 0.07 * near752, fbm3(wpos * 0.7 + 5.0) + flake * 0.3) + seam * 0.6 + streak * 0.9 + chipm * 0.3 + foot_r(lpos.y + half_ext.y, n1);
 		rr = clamp(rr * rust, 0.0, 1.0);
-		vec3 rust_c = mix(vec3(0.17, 0.065, 0.03), vec3(0.55, 0.24, 0.09), noise(wpos * 4.0));
+		vec3 rust_c = mix(vec3(0.17, 0.065, 0.03), vec3(0.55, 0.24, 0.09), clamp(noise(wpos * 4.0) + flake * 0.9, 0.0, 1.0));
 		c = mix(paint, steel, chipm);
 		c = mix(c, rust_c, rr);
 		c *= 1.0 - seam * 0.55;
@@ -121,7 +126,7 @@ void fragment() {
 		met = mix(0.15 + metal * 0.3, 0.9, max(chipm, rivet)) * (1.0 - rr);
 		rough = clamp(mix(0.4 + 0.18 * n1, 0.28, chipm) + rr * 0.45, 0.08, 1.0);
 		cc = (1.0 - chipm) * (1.0 - rr) * 0.3;
-		nd = 0.35 + rr * 1.2 + seam;
+		nd = 0.35 + rr * 1.2 + seam * (1.0 - near752);
 	}
 	// grime pools at the foot, darkens undersides; dust and oil film on top faces
 	float foot = 1.0 - smoothstep(0.0, 0.5 + 0.5 * n1, lpos.y + h.y);
