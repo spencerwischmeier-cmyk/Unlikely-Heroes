@@ -343,6 +343,7 @@ static func _arena(L, life) -> void:
 			K.lattice(L, Vector3(x, 0, z), 1.4, 13.0)
 		K.girder(L, Vector3(x, 13.2, -116.5), Vector3(x, 13.2, -77.5), 1.2, "yellow")
 		K.bx(L, Vector3(x, 13.0, -97), Vector3(0.6, 0.3, 39), "hazard"); G635.rail(L, Vector3(x, 14.52, -116.5), Vector3(x, 14.52, -77.5), K.mat("steel"), K.mat("dark"))
+	for s in [-1.0, 1.0]: preload("res://scripts/level/g1026/g1026.gd").carry(K, L, s * 24.5, s * 22.0, -116.6, -77.4, [-112.5, -106.0, -101.0, -91.0, -85.5, -81.5])
 	var bridge := K.node(L, Vector3(0, 14.4, -97), 0.0, "ArenaBridge")
 	K.girder(bridge, Vector3(-25.5, 0, 0), Vector3(25.5, 0, 0), 1.4, "yellow")
 	for s in [-1, 1]:

@@ -29,6 +29,7 @@ const M := preload("res://scripts/mats.gd")
 const SkyW := preload("res://scripts/level/docks/sky.gd")
 const T721 := preload("res://scripts/level/truss721/truss721.gd")
 const G637 := preload("res://scripts/level/g637/g637.gd")   # g637: dressed stone (PC)
+const G1026 := preload("res://scripts/level/g1026/g1026.gd")   # g1026: signs that need no posts
 const DIR := "res://models/routes/"
 
 static var segs: Array = []      # [style, Vector2 a, Vector2 b, y] from w_routes._railing
@@ -171,12 +172,13 @@ static func _thin(l: Light3D) -> void:
 	if n_lights % 2 == 0 and preload("res://scripts/device.gd").phone() and not OS.get_cmdline_user_args().has("--no-lite-extra"):
 		l.visible = false
 
-static func label(text: String, pos: Vector3, yaw: float, size := 64, px := 0.006, c := Color(1, 0.9, 0.62), outline := Color(0.18, 0.08, 0.03)) -> void:
+static func label(text: String, pos: Vector3, yaw: float, size := 64, px := 0.006, c := Color(1, 0.9, 0.62), outline := Color(0.18, 0.08, 0.03)) -> Label3D:
 	var l := Label3D.new(); l.text = text; l.font_size = size; l.pixel_size = px
 	l.modulate = c; l.outline_size = 10; l.outline_modulate = outline
 	l.position = pos; l.rotation.y = yaw; l.double_sided = false
 	l.visibility_range_end = 90.0
 	root.add_child(l)
+	return l
 
 static func flush() -> void:
 	for key in batches:
@@ -509,8 +511,8 @@ static func _cableway() -> void:
 		var tx := xf(pos, yaw)
 		put("cableway", "rt_cable_tower", tx)
 		var ax := tx.basis.x
-		label(t[2], tx * Vector3(0.1, 4.35, 0) + ax * 0.03, yaw + PI / 2, 64, 0.0062, Color(1, 0.9, 0.62))
-		label(t[3], tx * Vector3(-0.1, 4.35, 0) - ax * 0.03, yaw - PI / 2, 64, 0.0062, Color(1, 0.9, 0.62))
+		G1026.held(label(t[2], tx * Vector3(0.1, 4.35, 0) + ax * 0.03, yaw + PI / 2, 64, 0.0062, Color(1, 0.9, 0.62)))
+		G1026.held(label(t[3], tx * Vector3(-0.1, 4.35, 0) - ax * 0.03, yaw - PI / 2, 64, 0.0062, Color(1, 0.9, 0.62)))
 		for s in [-1, 1]: light(tx * Vector3(0, 4.4, s * 3.6), warm, 1.1, 7.0)
 		# a tall support tower under the deck, down into the clouds
 		_pylon("cableway", Vector3(pos.x - (2.0 if yaw == 0.0 else -0.5), -26.0, pos.z), y - 0.85, 4.2, false)

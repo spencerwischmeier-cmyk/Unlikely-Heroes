@@ -85,6 +85,7 @@ func rect(cx: float, cz: float, w: float, d: float) -> Rect2:
 # ---------- building blocks ----------
 const P505 := preload("res://scripts/level/pick505/pick505.gd")   # gate posts up close (PC)
 const R507 := preload("res://scripts/level/rail507/rail507.gd")   # grind rails up close (PC)
+const G1026 := preload("res://scripts/level/g1026/g1026.gd")   # g1026: pillars, sign posts, towers (PC)
 const R503 := preload("res://scripts/level/ride503/ride503.gd")   # hooks, pads, decks and keels up close (PC)
 const S109 := preload("res://scripts/level/seat109/seat109_scan.gd")
 var _seat109_trace := OS.get_cmdline_user_args().has("--seat109-scan")
@@ -546,9 +547,9 @@ func _build_terrace() -> void:
 	checkpoints.append({ pos = Vector3(-46, 4.1, -18), r = 3.0 })
 	# chimney pillars up to the gardens
 	block(-37, -17, 3, 3, 0.8, 5.6, M.deck(Color(0.85, 0.6, 0.45)))
-	cyl(Vector3(-37, 2.6, -17), 1.0, 1.2, 6, mat_rust, 10)
+	G1026.pillar(self, cyl(Vector3(-37, 2.6, -17), 1.0, 1.2, 6, mat_rust, 10), Vector3(-37, 2.6, -17), 1.0, 1.2, 6)
 	block(-33, -17.5, 3, 3, 0.8, 6.8, M.deck(Color(0.85, 0.6, 0.45)))
-	cyl(Vector3(-33, 3.2, -17.5), 1.0, 1.2, 7.2, mat_rust, 10)
+	G1026.pillar(self, cyl(Vector3(-33, 3.2, -17.5), 1.0, 1.2, 7.2, mat_rust, 10), Vector3(-33, 3.2, -17.5), 1.0, 1.2, 7.2)
 	# Roof Gardens (8.8) with a long promenade north to the hook chain
 	var gd := rect(-30, -5, 20, 18)
 	island("gardens", gd, 8.8, Color(0.88, 0.96, 0.9))

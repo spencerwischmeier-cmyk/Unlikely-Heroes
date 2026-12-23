@@ -15,6 +15,7 @@ const V496 := preload("res://scripts/level/vfix496/vfix496_props.gd")
 const TK := preload("res://scripts/level/terrace/tkit.gd")
 const G656 := preload("res://scripts/level/g656/g656.gd")   # g656: ribbed brass edge trim (PC)
 const G902 := preload("res://scripts/level/g902/g902.gd")   # g902: updraft fans whose blades read (PC)
+const G1026 := preload("res://scripts/level/g1026/g1026.gd")   # g1026: signs that need no posts
 const Life := preload("res://scripts/level/terrace/terrace_life.gd")
 const MODELS := "res://models/terrace/"
 
@@ -137,6 +138,7 @@ static func _market_terrace(L: Node3D) -> void:
 		var l := Label3D.new(); l.text = "MARKET TERRACE"; l.font_size = 96; l.pixel_size = 0.009
 		l.modulate = Color(1, 0.86, 0.5); l.outline_size = 14; l.outline_modulate = Color(0.15, 0.08, 0.03)
 		l.position = Vector3(-28.6 + 0.52 * s, 5.75, 33); l.rotation.y = PI / 2 * s; l.double_sided = false
+		G1026.held(l)
 		TK.root.add_child(l)
 	TK.bunting(Vector3(-28.6, 5.3, 28.6), Vector3(-28.6, 5.3, 37.4), 0.9)
 	for z in [30.5, 33.0, 35.5]: TK.lantern(Vector3(-28.6, 4.9 - (0.3 if z == 33.0 else 0.0), z), 1.0, "lantern_red" if z == 33.0 else "lantern")
@@ -162,7 +164,7 @@ static func _market_terrace(L: Node3D) -> void:
 	TK.model(MODELS + "spice_goods.glb", Vector3(-48.8, 0, 43.0), 0.6, 1.5, true)
 	TK.model(MODELS + "spice_goods.glb", Vector3(-29.6, 0, 42.4), -1.9, 1.3, true)
 	TK.goods_heap(Vector3(-48.4, 0, 37.0), 1.2)
-	TK.sign_board("TERRACE RULES: NO HAGGLING WITH GIZMART. HE ALWAYS WINS.", Vector3(-29.4, 2.4, 40.8), -PI / 2, 3.2)
+	TK.sign_board("TERRACE RULES: NO HAGGLING WITH GIZMART. HE ALWAYS WINS.", Vector3(-29.4, 2.4, 40.8), -PI / 2, 3.2, Color(1, 0.9, 0.62), "wood_dark", true)
 	TK.post(Vector3(-29.4, 0, 40.8), 2.1, 0.07, "wood_dark")
 	TK.light(Vector3(-37.5, 3.6, 46.0), Color(1, 0.72, 0.42), 2.2, 11.0)
 	TK.light(Vector3(-30.0, 4.2, 33.0), Color(1, 0.75, 0.45), 1.8, 9.0)
@@ -196,7 +198,7 @@ static func _bazaar(L: Node3D) -> void:
 	TK.model(MODELS + "spice_stall.glb", Vector3(-64.5, 0, 52.2), PI, 3.6, true, 0.7)
 	TK.goods_heap(Vector3(-60.0, 0, 52.8), 2.9)
 	TK.goods_heap(Vector3(-52.0, 0, 52.6), 0.4, 0.9)
-	TK.sign_board("WASH LINE BELOW. PLEASE DO NOT GLIDE THROUGH THE SOCKS.", Vector3(-56, 2.0, 54.2), PI, 3.6)
+	TK.sign_board("WASH LINE BELOW. PLEASE DO NOT GLIDE THROUGH THE SOCKS.", Vector3(-56, 2.0, 54.2), PI, 3.6, Color(1, 0.9, 0.62), "wood_dark", true)
 	for x in [-58.0, -54.0]: TK.post(Vector3(x, 0, 54.2), 2.3, 0.07, "wood_dark")
 	# masts, sails, lanterns and bunting over the square
 	var a := TK.mast(Vector3(-74, 0, 37.0), 7.2, "crimson")
@@ -270,7 +272,7 @@ static func _tea_terrace(L: Node3D) -> void:
 	TK.tree(Vector3(-63.6, y, 13.6), 2.6, "blossom")
 	TK.tree(Vector3(-63.4, y, 28.6), 2.2, "blossom")
 	TK.tree(Vector3(-78.6, y, 12.9), 2.0)
-	TK.sign_board("THE RUSTY KETTLE: TEA, CAKES & GOSSIP. NO BOTS (YES, DODGER, THAT MEANS YOU)", Vector3(-73.2, y + 2.3, 29.6), 0.0, 4.0)
+	TK.sign_board("THE RUSTY KETTLE: TEA, CAKES & GOSSIP. NO BOTS (YES, DODGER, THAT MEANS YOU)", Vector3(-73.2, y + 2.3, 29.6), 0.0, 4.0, Color(1, 0.9, 0.62), "wood_dark", true)
 	for x in [-75.2, -71.2]: TK.post(Vector3(x, y, 29.6), 2.0, 0.07, "wood_dark")
 	# lantern strings from the tea house to the corners
 	for p in [Vector3(-63, y + 3.4, 12.6), Vector3(-63, y + 3.4, 29.4), Vector3(-79.4, y + 3.4, 29.4)]:
@@ -343,10 +345,10 @@ static func _loft(L: Node3D) -> void:
 		TK.lantern(Vector3(-96.6 + (i % 2) * 0.1, y + (1.1 if V496.on() else 1.15), 11.4 + i * 0.5), 0.65, ["lantern", "lantern_red", "lantern_teal"][i % 3])
 	TK.goods_heap(Vector3(-96.4, y, 17.0), 0.0, 0.8)
 	TK.model("res://models/docks/crates.glb", Vector3(-97.0, y, 7.2), 0.2, 1.4, true)
-	TK.sign_board("SKY LANTERNS: HAND-FOLDED, WIND-TESTED. DO NOT LICK.", Vector3(-90.85, y + 4.65, 15.1), 0.0, 4.4)
+	TK.sign_board("SKY LANTERNS: HAND-FOLDED, WIND-TESTED. DO NOT LICK.", Vector3(-90.85, y + 4.65, 15.1), 0.0, 4.4, Color(1, 0.9, 0.62), "wood_dark", true)
 	# the updraft fan up to the Chime Perch
 	_fan(Vector3(-93, y, 17.4), 1.7, y + 7.4, 8.5, 45.0, true)
-	TK.sign_board("UPDRAFT: JUMP, THEN HOLD JUMP", Vector3(-89.0, y + 1.6, 19.6), 0.0, 2.6)
+	TK.sign_board("UPDRAFT: JUMP, THEN HOLD JUMP", Vector3(-89.0, y + 1.6, 19.6), 0.0, 2.6, Color(1, 0.9, 0.62), "wood_dark", true)
 	TK.post(Vector3(-89.0, y, 19.6), 1.3, 0.06, "wood_dark")
 	# the perch: chimes, a windsock, sprockets
 	var py := 12.6
@@ -433,7 +435,7 @@ static func _tiers(L: Node3D) -> void:
 		sm.scale = Vector3(0.56 - i * 0.08, 0.42, 0.56 - i * 0.08); sm.rotation.x = PI / 2; sm.position = Vector3(0, 0, -0.25 - i * 0.42)
 		sn.add_child(sm)
 	life.add_swinger(sn, 0.18, 0.9)
-	TK.sign_board("UPDRAFT FANS AHEAD: GLIDE OVER THEM AND RIDE THE WIND", Vector3(-58.5, 6.5, -2.6), PI, 3.6)
+	TK.sign_board("UPDRAFT FANS AHEAD: GLIDE OVER THEM AND RIDE THE WIND", Vector3(-58.5, 6.5, -2.6), PI, 3.6, Color(1, 0.9, 0.62), "wood_dark", true)
 	for x in [-60.2, -56.8]: TK.post(Vector3(x, 4.8, -2.6), 1.7, 0.07, "wood_dark")
 	TK.goods_heap(Vector3(-60.6, 4.8, 3.0), 1.4, 0.9)
 	TK.tree(Vector3(-49.4, 4.8, 6.6), 2.0, "blossom")
@@ -468,7 +470,7 @@ static func _wash_nook(L: Node3D) -> void:
 	TK.rail_fence(Vector3(-61, y, 55), Vector3(-61, y, 60))
 	TK.rail_fence(Vector3(-51, y, 55), Vector3(-51, y, 60))
 	L.bounce_pad(Vector3(-56, y, 57.6), 16.0)
-	TK.sign_board("BOING HOME", Vector3(-56, y + 1.6, 59.7), PI, 1.8)
+	TK.sign_board("BOING HOME", Vector3(-56, y + 1.6, 59.7), PI, 1.8, Color(1, 0.9, 0.62), "wood_dark", true)
 	TK.post(Vector3(-56, y, 59.75), 1.3, 0.06, "wood_dark")
 	TK.light(Vector3(-56, y + 2.0, 57.0), Color(1, 0.7, 0.4), 1.5, 7.0)
 
