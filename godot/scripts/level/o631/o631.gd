@@ -66,6 +66,7 @@ std shading_mode=1 texture_filter=3 texture_repeat @34359767111/3
 var _rs = preload("res://scripts/level/o631/o631_rs.gd").new()      # what img495 to img497 set on the RenderingServer
 var _seen := {}
 var _rods = preload("res://scripts/level/o631/o631_rods.gd").new()      # g630's looks
+var _o727 = preload("res://scripts/level/o727/o727.gd").new() if preload("res://scripts/level/o727/o727.gd").ON else null      # what New Game and the cutscenes bring
 
 func sharp(sh: Shader) -> void:
 	if ANISO.wanted(): ANISO._patch(sh)
@@ -74,6 +75,7 @@ func piece(w, g: GeometryInstance3D, pop: Node) -> void:
 	var me: Mesh = (g as MeshInstance3D).mesh if g is MeshInstance3D else ((g as MultiMeshInstance3D).multimesh.mesh if g is MultiMeshInstance3D and (g as MultiMeshInstance3D).multimesh else null)
 	if me == null: return
 	_rods.piece(w, g, me)
+	if _o727 != null: _o727.piece(w, g, me)
 	for s in me.get_surface_count():
 		var m: Material = g.material_override
 		if m == null: m = (g as MeshInstance3D).get_active_material(s) if g is MeshInstance3D else me.surface_get_material(s)
@@ -110,8 +112,11 @@ func last(w) -> void:
 	for cull in [0, 2, D498.DITHERS]: w._want(_with(null, ONCE.of(D498.text(cull))), null, "34360258769/3" if cull >= D498.DITHERS else "34360258753/3")
 	w._want(preload("res://scripts/level/air496/air496.gd")._gull_mesh().surface_get_material(0), null, "34359738383/3")
 	_rs.last(w)
-	for l in LIST.split("\n", false):
+	if _o727 != null: _o727.last(w)
+	var rows: String = LIST + (_o727.LIST if _o727 != null else "")
+	for l: String in rows.split("\n", false):
 		var look := l.get_slice(" @", 0); var lay := l.get_slice(" @", 1)
+		if _o727 != null: _o727.moved_on(w, look, lay)
 		w._want(_with(null, load(look.trim_prefix("shader "))) if look.begins_with("shader ") else w._from_key(look), null, lay)
 
 static func _with(m: ShaderMaterial, sh: Shader) -> ShaderMaterial:

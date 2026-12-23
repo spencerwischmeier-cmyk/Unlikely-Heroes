@@ -5,6 +5,7 @@ extends CanvasLayer
 ## Look: "porch lights" — a blurred view of the level, SKYHARBOR, a junk tip, and a string of bulbs that light
 ## up with progress. `progress` 0..1 is set by the caller; `done()` fades it out and frees it.
 
+const FRAME := "shader_type canvas_item; void fragment(){ vec2 d = UV - 0.5; COLOR = vec4(0.0, 0.0, 0.0, smoothstep(0.25, 0.75, length(d * vec2(1.0, 1.2))) * 0.8); }"
 var progress := 0.0
 var _shown := 0.0
 var _root: Control
@@ -36,8 +37,7 @@ func _ready() -> void:
 		pic.modulate = Color(0.55, 0.55, 0.55)
 		_root.add_child(pic)
 	var vig := ColorRect.new(); vig.set_anchors_preset(Control.PRESET_FULL_RECT)
-	var sh := Shader.new()
-	sh.code = "shader_type canvas_item; void fragment(){ vec2 d = UV - 0.5; COLOR = vec4(0.0, 0.0, 0.0, smoothstep(0.25, 0.75, length(d * vec2(1.0, 1.2))) * 0.8); }"
+	var sh: Shader = preload("res://scripts/level/o618/once618.gd").of(FRAME)      # (o727 has drawn it behind the title)
 	var sm := ShaderMaterial.new(); sm.shader = sh; vig.material = sm
 	_root.add_child(vig)
 	var title_f: Font = load("res://fonts/LilitaOne-Regular.ttf")
