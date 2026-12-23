@@ -19,6 +19,7 @@ extends RefCounted
 ## Everything is batched into MultiMeshes (one draw per material); no instance uniforms; four omni lights.
 
 const K := preload("res://scripts/level/yard/yard_kit.gd")
+const G745 := preload("res://scripts/level/g745/g745.gd")   # the marks below, sharp (PC)
 
 # ------------------------------------------------------------------ batching
 class Batch:
@@ -137,6 +138,8 @@ static func logo_tex(kind: int) -> Texture2D:
 static func streak_tex(variant: int) -> Texture2D:
 	var key := "streak%d" % variant
 	if _cache.has(key): return _cache[key]
+	var hd := G745.tex(key)
+	if hd: _cache[key] = hd; return hd
 	var W := 48; var H := 96
 	var img := Image.create(W, H, false, Image.FORMAT_RGBA8)
 	for x in W:
@@ -158,6 +161,8 @@ static func streak_tex(variant: int) -> Texture2D:
 static func ring_tex(n: int, thick: float, dashed := true) -> Texture2D:
 	var key := "ring%d_%d_%s" % [n, int(thick * 100), dashed]
 	if _cache.has(key): return _cache[key]
+	var hd := G745.tex(key)
+	if hd: _cache[key] = hd; return hd
 	var S := 192
 	var img := Image.create(S, S, false, Image.FORMAT_RGBA8)
 	for y in S:
@@ -202,6 +207,8 @@ static func chevron_tex() -> Texture2D:
 ## soot blotch with an irregular edge
 static func soot_tex() -> Texture2D:
 	if _cache.has("soot"): return _cache["soot"]
+	var hd := G745.tex("soot")
+	if hd: _cache["soot"] = hd; return hd
 	var S := 128
 	var img := Image.create(S, S, false, Image.FORMAT_RGBA8)
 	for y in S:
@@ -220,6 +227,8 @@ static func soot_tex() -> Texture2D:
 static func crack_tex(seed_: int) -> Texture2D:
 	var key := "crack%d" % seed_
 	if _cache.has(key): return _cache[key]
+	var hd := G745.tex(key)
+	if hd: _cache[key] = hd; return hd
 	var S := 128
 	var img := Image.create(S, S, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0, 0, 0, 1))

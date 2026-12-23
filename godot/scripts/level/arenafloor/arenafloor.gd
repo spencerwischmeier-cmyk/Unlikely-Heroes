@@ -80,8 +80,10 @@ static func _cracks(host: Node3D, c: Vector3, spot: Vector3) -> int:
 	var B := Kit.Batch.new()
 	var rng := RandomNumberGenerator.new(); rng.seed = 18413
 	# the impact star
-	B.add("afc_star", Kit.uquad(), _mat_crack("afc_star", Tex.crack(0, true)), Kit.floor_tf(spot + Vector3(0, 0.021, 0), 11.0, 11.0, 0.4))
-	B.add("afc_star", Kit.uquad(), _mat_crack("afc_star", Tex.crack(0, true)), Kit.floor_tf(spot + Vector3(1.6, 0.022, -1.2), 7.0, 7.0, 2.1))
+	var star: Texture2D = preload("res://scripts/level/g745/g745.gd").tex("afc_star")   # g745: the same star, sharp
+	if star == null: star = Tex.crack(0, true)
+	B.add("afc_star", Kit.uquad(), _mat_crack("afc_star", star), Kit.floor_tf(spot + Vector3(0, 0.021, 0), 11.0, 11.0, 0.4))
+	B.add("afc_star", Kit.uquad(), _mat_crack("afc_star", star), Kit.floor_tf(spot + Vector3(1.6, 0.022, -1.2), 7.0, 7.0, 2.1))
 	# runs out from the star across the stage (kept off the cover blocks at (+-10, +-9))
 	var n := 2
 	for i in 12:
