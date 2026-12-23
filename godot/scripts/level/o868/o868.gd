@@ -14,7 +14,7 @@ const Device := preload("res://scripts/device.gd")
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-o868") and not Device.phone()
 static var LOG: bool = OS.get_cmdline_user_args().has("--o868-log")
 const F := preload("res://scripts/level/flake265/flake265.gd")
-const O838 := preload("res://scripts/level/o838/o838.gd")      # o838: the wait ends when the game closes
+const O870 := preload("res://scripts/level/o870/o870.gd")      # o870, o897: with the other searches, out of one purse; o838: the wait ends when the game closes
 const SLICE_US := 1300      # a step stops at the first piece past this
 const FIRST_US := 1700      # cam444's look at a fight's start
 const PEOPLE_US := 900
@@ -96,7 +96,7 @@ static func _step(st: Dictionary, what: String) -> void:
 
 static func _wait(st: Dictionary, what: String) -> bool:
 	_step(st, what)
-	if not await O838.frame(st.owner, st.physics) or not is_instance_valid(st.L): return false
+	if not await O870.frame(st.owner, st.physics) or not is_instance_valid(st.L): return false
 	st.t0 = Time.get_ticks_usec(); st.frames += 1
 	return true
 
@@ -193,7 +193,7 @@ static func node(owner: Node, L: Node, nm: String) -> Node:
 			if f != null: return f
 			if Time.get_ticks_usec() - t0 > SLICE_US:
 				if LOG: lap("birds", t0)
-				if not await O838.frame(owner) or not is_instance_valid(L): return null
+				if not await O870.frame(owner) or not is_instance_valid(L): return null
 				t0 = Time.get_ticks_usec()
 				if not is_instance_valid(a): break
 	if LOG: lap("birds", t0)
