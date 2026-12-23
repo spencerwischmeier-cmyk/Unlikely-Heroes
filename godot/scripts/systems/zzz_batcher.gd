@@ -196,7 +196,7 @@ func _big(m: Mesh) -> bool:
 
 func _mergeable(mi: MeshInstance3D) -> bool:
 	if mi.mesh == null or not mi.visible or mi.skin != null: return false
-	if _big(mi.mesh): return false
+	if _big(mi.mesh) or mi.has_meta(&"o834"): return false      # o834: joined already, with lighter versions a merge would lose
 	if not (mi.mesh is ArrayMesh or mi.mesh is PrimitiveMesh): return false
 	if mi.mesh is ArrayMesh and (mi.mesh as ArrayMesh).get_blend_shape_count() > 0: return false
 	if mi.material_overlay != null or mi.visibility_range_begin > 0.0: return false

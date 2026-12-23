@@ -83,7 +83,7 @@ static func _dress(b: MeshInstance3D, k) -> void:
 	for m in k.p:
 		var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = k.p[m]; a[Mesh.ARRAY_NORMAL] = k.n[m]; a[Mesh.ARRAY_INDEX] = k.ix[m]
 		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); am.surface_set_material(am.get_surface_count() - 1, mats[m])
-	b.mesh = am; b.material_override = null
+	b.mesh = preload("res://scripts/level/o834/o834.gd").far(am); b.material_override = null
 
 static var _mats := {}
 static func _dark() -> Material:
