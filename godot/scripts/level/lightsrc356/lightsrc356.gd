@@ -43,17 +43,20 @@ func _ready() -> void:
 	lights = lights.filter(func(l): return l.is_inside_tree() and l.is_visible_in_tree() and not _sign(l))
 	_t0 = Time.get_ticks_usec()
 	await _unbury(space, lights)
+	if _gone: return
 	_recolour(lights)
 	await _shadows(space, lights)
+	if _gone: return
 	if log_on:
 		for r in report: print("[lightsrc356] ", r)
 		print("[lightsrc356] done: %d changes" % report.size())
 
 var _t0 := 0
+var _gone := false      # the level went during a wait
 ## spike504: once a slice is used up, wait a physics frame (false: `l` is gone, or this node left the tree)
 func _go_on(l) -> bool:
 	if S504.ON and S504.due(_t0):
-		if not await preload("res://scripts/level/o870/o870.gd").frame(self, true): return false
+		if not await preload("res://scripts/level/o870/o870.gd").frame(self, true): _gone = true; return false
 		_t0 = Time.get_ticks_usec()
 	return is_instance_valid(l) and l.is_inside_tree()
 
@@ -94,7 +97,9 @@ func _drop(space: PhysicsDirectSpaceState3D, p: Vector3) -> float:
 
 func _unbury(space: PhysicsDirectSpaceState3D, lights: Array) -> void:
 	for l in lights:
-		if not await _go_on(l): continue
+		if not await _go_on(l):
+			if _gone: return
+			continue
 		if not _owned_by(l, FILL_OWNERS): continue
 		var p: Vector3 = l.global_position
 		var why := ""
@@ -136,7 +141,9 @@ func _recolour(lights: Array) -> void:
 func _shadows(space: PhysicsDirectSpaceState3D, lights: Array) -> void:
 	var ranked: Array = []
 	for l in lights:
-		if not await _go_on(l): continue
+		if not await _go_on(l):
+			if _gone: return
+			continue
 		if l.shadow_enabled or l.light_energy < 0.3: continue
 		var rng: float = (l as OmniLight3D).omni_range if l is OmniLight3D else (l as SpotLight3D).spot_range
 		if rng < 3.0: continue
