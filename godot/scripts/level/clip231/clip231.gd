@@ -506,7 +506,7 @@ func _grid_tail() -> bool:
 		var ly: Dictionary = lys[p.layer]
 		if crowd._walk_at(ly, crowd._cell(ly, p.pos)) == 0:
 			var c: Vector2i = crowd._nearest_walk(ly, p.pos)
-			if c.x >= 0:
+			if c.x >= 0 and not preload("res://scripts/level/l998/l998.gd").walks_out(crowd, p):   # l998
 				var w: Vector3 = crowd._world(ly, c)
 				p.pos = Vector3(w.x, p.pos.y, w.z); p.node.position = p.pos; moved += 1
 		if p.state == "walk": p.want_path = true
@@ -567,7 +567,7 @@ func _repath_layer(li: int) -> void:
 		if int(p.layer) != li or p.state == "gone" or p.state == "queue": continue
 		if crowd._walk_at(ly, crowd._cell(ly, p.pos)) == 0:
 			var c: Vector2i = crowd._nearest_walk(ly, p.pos)
-			if c.x >= 0:
+			if c.x >= 0 and not preload("res://scripts/level/l998/l998.gd").walks_out(crowd, p):   # l998
 				var w: Vector3 = crowd._world(ly, c)
 				p.pos = Vector3(w.x, p.pos.y, w.z); p.node.position = p.pos
 		if p.state == "walk": p.want_path = true
