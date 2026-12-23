@@ -3,6 +3,7 @@ extends RefCounted
 ## on a 4 m grid. The colliders say little (a kit body has no link to its mesh, and the look passes hide the old mesh and draw
 ## another), so the picture is asked. The game uses boxed(); under() goes through the real triangles, for the probe only.
 const KIND := preload("res://scripts/level/i657/i657_kind.gd")
+const I831 := preload("res://scripts/level/i831/i831.gd")
 const CELL := 4.0
 const BIG := 260                 # cells: a piece that covers more is kept in a list of its own
 const MAX_FACES := 40000
@@ -16,7 +17,11 @@ var big: Array[int] = []
 var ids := PackedInt64Array()    # the GeometryInstance3D
 var copy := PackedInt32Array()   # the copy in its batch, -1 = a single mesh
 var boxes: Array[AABB] = []
-var turn := {}                   # copy of a batch -> its place in it
+var turn := {}                   # copy of a batch -> its place in it (i831: joined piece -> its box)
+var kinds := {}                  # i831: piece -> its kind, once a shot asked
+var names := {}                  # i831: piece -> what weapon_feel calls it
+var slim := {}                   # i831, for shots only: like grid, pieces too thin to stand on and the pieces of the joined meshes
+const JOINED := -2               # i831: `copy` of a piece that went into a joined mesh
 var done := false
 
 ## step through a list of nodes; true once all are in
@@ -57,18 +62,60 @@ static func places(g: MultiMeshInstance3D) -> Array:
 	return []
 
 func _put(gi: Node, i: int, b: AABB) -> bool:
-	if b.size.x < 0.3 or b.size.z < 0.3 or b.size.length() > 400.0: return false      # too thin to stand on
+	var to := grid
+	if b.size.x < 0.3 or b.size.z < 0.3 or b.size.length() > 400.0:      # too thin to stand on
+		if not I831.usable() or b.size.length() > 400.0 or b.size.length() < 0.4: return false
+		to = slim
+	return _index(to, gi, i, b)
+
+## i831: a piece that went into the joined mesh `gi`: `cube` = its box there (i831.part)
+func joined(gi: MeshInstance3D, cube: Transform3D) -> void:
+	var c := gi.global_transform * cube; var b := c * AABB(Vector3.ONE * -0.5, Vector3.ONE)
+	if b.size.length() >= 0.4 and b.size.length() <= 400.0 and _index(slim, gi, JOINED, b): turn[ids.size() - 1] = c
+
+func _index(to: Dictionary, gi: Node, i: int, b: AABB) -> bool:
 	var k := ids.size()
 	ids.append(gi.get_instance_id()); copy.append(i); boxes.append(b)
 	var x0 := floori(b.position.x / CELL); var x1 := floori(b.end.x / CELL)
 	var z0 := floori(b.position.z / CELL); var z1 := floori(b.end.z / CELL)
-	if (x1 - x0 + 1) * (z1 - z0 + 1) > BIG: big.append(k); return true
+	if (x1 - x0 + 1) * (z1 - z0 + 1) > BIG:
+		if to == slim: return false      # (i831: ids keeps it, no list does)
+		big.append(k); return true
 	for x in range(x0, x1 + 1):
 		for z in range(z0, z1 + 1):
 			var c := Vector2i(x, z)
-			if not grid.has(c): grid[c] = []
-			(grid[c] as Array).append(k)
+			if not to.has(c): to[c] = []
+			(to[c] as Array).append(k)
 	return true
+
+## i831: the piece whose side is nearest a shot's hit: { node, mesh, kind, box, k, off } or {}
+func struck(p: Vector3, n := Vector3.ZERO) -> Dictionary:
+	var best := -1; var bd := INF; var bv := INF; var bm: Mesh = null; var bk := ""
+	var c := Vector2i(floori(p.x / CELL), floori(p.z / CELL))
+	for lst in [grid.get(c, []), slim.get(c, []), big]:
+		for k: int in lst:
+			var bx := boxes[k]
+			if not bx.grow(I831.REACH).has_point(p): continue
+			var gi := instance_from_id(ids[k]) as GeometryInstance3D
+			if gi == null or not gi.is_inside_tree() or not gi.is_visible_in_tree(): continue
+			var mesh: Mesh; var cube: Transform3D
+			if copy[k] == JOINED: mesh = (gi as MeshInstance3D).mesh; cube = turn[k]
+			elif copy[k] < 0:
+				if gi.has_meta(I831.PARTS): continue      # its pieces answer
+				mesh = (gi as MeshInstance3D).mesh
+				if mesh != null: cube = I831.part(mesh, gi.global_transform)
+			else:
+				var mm := (gi as MultiMeshInstance3D).multimesh; mesh = mm.mesh
+				if copy[k] >= mm.instance_count: continue
+				cube = I831.part(mesh, gi.global_transform * turn[k])
+			if mesh == null: continue
+			var d := I831.off(cube, p, n); var v := bx.get_volume()
+			if d > I831.REACH or d > bd + I831.NEAR: continue
+			if not kinds.has(k): kinds[k] = KIND.of(gi, mesh, material(gi, mesh, 0), bx.size.y)
+			var kd: String = kinds[k]
+			if kd == "-" or d > bd - I831.NEAR and (v >= bv if (kd == "") == (bk == "") else kd == ""): continue
+			best = k; bd = minf(bd, d); bv = v; bm = mesh; bk = kd
+	return {} if best < 0 else { node = instance_from_id(ids[best]), mesh = bm, kind = bk, box = boxes[best], k = best, off = bd }
 
 ## (probe) what he stands on, by triangles: close to his soles, else further round them (some colliders stand off their picture)
 func feet(p: Vector3) -> Dictionary:

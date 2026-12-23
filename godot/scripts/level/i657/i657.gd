@@ -9,6 +9,7 @@ extends Node
 ## Hooks: kick216._surface() and _pre_step(). Dev: `--i657-log`, `--i657-probe`, `--i657-test`, `--i657-shots=<prefix>`.
 const Device := preload("res://scripts/device.gd")
 const I830 := preload("res://scripts/level/i830/i830.gd")
+const I831 := preload("res://scripts/level/i831/i831.gd")
 const D := preload("res://scripts/level/i657/i657_drawn.gd")
 const S435 := preload("res://scripts/level/spike435/spike435.gd")
 const READY_F := 460             # after the areas, the batcher and the look passes
@@ -27,6 +28,7 @@ var _todo: Array = []
 var _g: MultiMeshInstance3D = null      # the batch being listed
 var _xs: Array = []
 var _i := 0
+var _joined: MeshInstance3D = null      # i831: the joined mesh being listed
 var _at := Vector3.INF
 var _kind := ""
 var _t := -1
@@ -46,12 +48,19 @@ func _process(_dt: float) -> void:
 		return
 	while Time.get_ticks_usec() < end:
 		if _i < _xs.size():
+			if _joined != null:
+				if is_instance_valid(_joined) and _joined.is_inside_tree(): drawn.joined(_joined, _xs[_i]); _i += 1
+				else: _xs = []
+				continue
 			if not is_instance_valid(_g) or not _g.is_inside_tree(): _xs = []; continue
 			drawn.copy_in(_g, _i, _xs[_i]); _i += 1; continue
 		if _todo.is_empty(): ready_ = true; _xs = []; set_process(false); return
 		var n := instance_from_id(_todo.pop_back()) as Node
 		if n == null or not n.is_inside_tree(): continue
-		if n is MeshInstance3D: drawn.add(n)
+		_joined = null
+		if n is MeshInstance3D:
+			drawn.add(n)
+			if n.has_meta(I831.PARTS): _joined = n; _xs = n.get_meta(I831.PARTS); _i = 0; n.set_meta(I831.PARTS, [])      # (taken: only the mark stays)
 		else:
 			var t0 := Time.get_ticks_usec()
 			_g = n; _xs = D.standable(_g); _i = 0
