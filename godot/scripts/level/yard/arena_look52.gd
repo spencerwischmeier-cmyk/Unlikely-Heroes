@@ -10,6 +10,7 @@ const Kit := preload("res://scripts/level/yard/look52_kit.gd")
 const AL := preload("res://scripts/level/yard/arena_look.gd")
 const K := preload("res://scripts/level/yard/yard_kit.gd")
 const S554 := preload("res://scripts/level/stage554/stage554.gd")
+const G783 := preload("res://scripts/level/g783/g783.gd")
 const F668 := preload("res://scripts/level/f668/f668.gd")      # the back corners
 
 static func build(L: Node3D, host: Node3D) -> int:
@@ -140,6 +141,7 @@ static func _markings(c: Vector3, S, D) -> void:
 	# corner brackets round the four cover blocks
 	var br_m := Kit.flat_mat("bracket", Color(0.95, 0.78, 0.25, 0.7), 0.9, 0.0, true)
 	for q in [Vector2(-10, -9), Vector2(10, -9), Vector2(-10, 9), Vector2(10, 9)]:
+		if G783.on(): G783.cover(D, c + Vector3(q.x, 0, q.y)); continue
 		for sx in [-1.0, 1.0]:
 			for sz in [-1.0, 1.0]:
 				var cp := c + Vector3(q.x + sx * 2.1, 0.034, q.y + sz * 2.1)

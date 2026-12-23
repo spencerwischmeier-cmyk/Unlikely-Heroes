@@ -4,7 +4,7 @@ extends SceneTree
 ## Each is the old formula with the old noise and seed, sampled finer, so a mark keeps its shape, size and strength; a fine noise
 ## chips the paint's edges. Prints the mean strength (alpha, or red for the additive cracks) of the old and the new.
 const Tex := preload("res://scripts/level/arenafloor/arenafloor_tex.gd")
-const DIR := "res://textures/g745/"
+var DIR := "res://textures/g745/"
 var Kit: GDScript      # loaded late: it needs the autoloads
 var fine: FastNoiseLite
 
@@ -133,7 +133,6 @@ func _stroke(img: Image, a: Vector2, b: Vector2, r: float, col: Color) -> void:
 func _star() -> Image:
 	var T: int = Tex.TS
 	const Q := 3
-	var S := T * Q
 	var rng := RandomNumberGenerator.new(); rng.seed = 9100 + 7
 	var paths := []
 	var C := Vector2(T, T) * 0.5
@@ -145,6 +144,12 @@ func _star() -> Image:
 		var a := TAU * k / 159.0
 		ring.append([C + Vector2.from_angle(a) * (T * 0.1 + 2.5 * sin(a * 7.0) + rng.randf_range(-0.6, 0.6)), 2.8])
 	paths.append(ring)
+	return _afc(paths, Q)
+
+## arenafloor's crack paths in its colours, `Q` times finer than Tex.TS
+func _afc(paths: Array, Q: int) -> Image:
+	var S: int = Tex.TS * Q
+	var k := 0.165 / Q
 	var masks := []
 	for m in 3:
 		var l := PackedFloat32Array(); l.resize(S * S); masks.append(l)
@@ -162,7 +167,7 @@ func _star() -> Image:
 		for x in S:
 			var i := y * S + x
 			# the crack's edge is ragged: look the hard masks up a few pixels aside
-			var j := clampi(y + roundi(fine.get_noise_2d(x * 0.055, y * 0.055) * 7.0), 0, S - 1) * S + clampi(x + roundi(fine.get_noise_2d(x * 0.055 + 500.0, y * 0.055) * 7.0), 0, S - 1)
+			var j := clampi(y + roundi(fine.get_noise_2d(x * k, y * k) * Q * 7.0 / 3.0), 0, S - 1) * S + clampi(x + roundi(fine.get_noise_2d(x * k + 500.0, y * k) * Q * 7.0 / 3.0), 0, S - 1)
 			var a: float = masks[0][i] * 0.5; var ar: float = masks[1][j] * 0.45; var ac: float = masks[2][j] * 0.96
 			var col := hc
 			var na := ar + a * (1.0 - ar)
