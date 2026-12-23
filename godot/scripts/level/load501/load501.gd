@@ -13,7 +13,7 @@ static func all(root: Node, cls: String, node: Node, clock: Array = []) -> Varia
 	var out: Array[Node] = []
 	for c in root.get_children():
 		if Time.get_ticks_usec() - int(clock[0]) > SLICE_US:
-			if not await preload("res://scripts/level/flake265/flake265.gd").frame(node) or not is_instance_valid(root): return null
+			if not await preload("res://scripts/level/o870/o870.gd").frame(node) or not is_instance_valid(root): return null
 			clock[0] = Time.get_ticks_usec()
 		if not is_instance_valid(c) or c.get_parent() != root: continue
 		if c.is_class(cls): out.append(c)
@@ -32,7 +32,7 @@ static func walk(root: Node, look: Callable, node: Node) -> Variant:
 	var t := Time.get_ticks_usec()
 	while not todo.is_empty():
 		if ON and Time.get_ticks_usec() - t > SLICE_US:
-			if not await preload("res://scripts/level/flake265/flake265.gd").frame(node) or not is_instance_valid(root): return null
+			if not await preload("res://scripts/level/o870/o870.gd").frame(node) or not is_instance_valid(root): return null
 			t = Time.get_ticks_usec()
 		var n: Variant = todo.pop_back()
 		if not is_instance_valid(n) or not ((n as Node).is_inside_tree()): continue

@@ -16,12 +16,25 @@ extends Node
 const Walk154 := preload("res://scripts/level/walk154/walk154.gd")
 const M319 := preload("res://scripts/level/mem319/mem319.gd")
 const L497 := preload("res://scripts/level/load497/load497.gd")   # load497: the triangle reading runs on worker threads
+const Device := preload("res://scripts/device.gd")
 const DEPOT := Rect2(56.0, 8.0, 86.0, 50.0)
 const KEYS := ["D_freighter", "D_jib_crane", "jib_crane", "dock_crane", "fuel_tanks", "spice_stall", "tea_house", "container"]
 const BERTH := Rect2(120.0, 20.0, 60.0, 30.0)
 
 static func a(f: String) -> bool: return OS.get_cmdline_user_args().has(f)
 static func on() -> bool: return not a("--no-walk156")
+
+## i976 (`--no-i976`, PC): the dock crane stands at 45 degrees, but its blocks were lined up with the world: their corners hung up to 0.7 m
+## out in the air at head height and stopped Vesk short of what stands behind it. Its patches are now read, and its blocks placed, along
+## its own sides. (The other turned props are left: the jib cranes' decks are round, the tea house is 14 degrees off and on a jump route.)
+static var i976 := not Device.phone() and not a("--no-i976")
+const TURNED := ["dock_crane"]
+const FRAME_GAP := 0.35      # m between the beams of one frame: read along its sides they no longer touch at the corners
+
+static func turn(m: Node3D, path: String) -> Basis:
+	if not i976 or not TURNED.any(func(k): return path.contains(k)): return Basis()
+	var x := m.global_transform.basis.x
+	return Basis(Vector3.UP, fposmod(atan2(-x.z, x.x), PI * 0.5))       # (a quarter turn looks the same)
 
 var tops: Array = []       # [{p, name}] a world point on every body top (for the test)
 var depot_fixed := 0
@@ -81,12 +94,13 @@ func _apply() -> void:
 			var ok := BERTH.has_point(Vector2(c.x, c.z)) or (c.z < -150.0 and tn == "Spread_yard")
 			if not ok: continue
 		if L497.ON:
-			_work.add(m.mesh, m.global_transform)
-			todo.append([m, m.global_position, pth, key == "container"]); continue
+			var tb := turn(m, pth)
+			_work.add(m.mesh, Transform3D(tb.inverse()) * m.global_transform)
+			todo.append([m, m.global_position, pth, key == "container", tb]); continue
 		_tops(L, sp, m, key == "container")
 	if L497.ON:
 		if not await _work.run(self): return
-		for i in todo.size(): _place(L, sp, _work.out[i], todo[i][0], todo[i][1], todo[i][2], todo[i][3])
+		for i in todo.size(): _place(L, sp, _work.out[i], todo[i][0], todo[i][1], todo[i][2], todo[i][3], todo[i][4])
 		_work = null
 	if L497.DUMP: _dump()
 	# (the 3 s count from the frame everything was read in, workers or not: water351 looks for clear floor at about that time)
@@ -108,9 +122,10 @@ func _apply() -> void:
 func _tops(L: Node, sp: PhysicsDirectSpaceState3D, m: MeshInstance3D, block: bool) -> void:
 	var f: PackedVector3Array = M319.faces(m.mesh) if M319.ON else m.mesh.get_faces()   # mem319: get_faces() kept a TriangleMesh in the mesh
 	if f.size() < 3 or f.size() > 60000: return
-	_place(L, sp, _merge(L497.patches(f, m.global_transform)), m, m.global_position, String(L.get_path_to(m)), block)
+	var pth := String(L.get_path_to(m)); var b := turn(m, pth)
+	_place(L, sp, _merge(L497.patches(f, Transform3D(b.inverse()) * m.global_transform)), m, m.global_position, pth, block, b)
 
-func _merge(rs: Array) -> Array:
+func _merge(rs: Array, gap := 0.0) -> Array:
 	# merge patches at one spot within 0.45 m of each other in height (ribbed roofs)
 	var merged := true
 	while merged:
@@ -118,7 +133,7 @@ func _merge(rs: Array) -> Array:
 		for i in rs.size():
 			for j in range(i + 1, rs.size()):
 				var p: Dictionary = rs[i]; var q: Dictionary = rs[j]
-				if absf(p.y - q.y) < 0.45 and p.lo.x <= q.hi.x and p.hi.x >= q.lo.x and p.lo.z <= q.hi.z and p.hi.z >= q.lo.z:
+				if absf(p.y - q.y) < 0.45 and p.lo.x <= q.hi.x + gap and p.hi.x + gap >= q.lo.x and p.lo.z <= q.hi.z + gap and p.hi.z + gap >= q.lo.z:
 					p.y = (p.y * p.a + q.y * q.a) / (p.a + q.a); p.a += q.a
 					p.lo = p.lo.min(q.lo); p.hi = p.hi.max(q.hi)
 					rs.remove_at(j); merged = true; break
@@ -126,18 +141,19 @@ func _merge(rs: Array) -> Array:
 	return rs
 
 ## the ray checks and the bodies (`m` may be gone by now; its place and path are from when its triangles were read)
-func _place(L: Node, sp: PhysicsDirectSpaceState3D, rs: Array, m, at: Vector3, path: String, block: bool) -> void:
+func _place(L: Node, sp: PhysicsDirectSpaceState3D, rs: Array, m, at: Vector3, path: String, block: bool, b := Basis()) -> void:
+	if b != Basis(): rs = _merge(rs, FRAME_GAP)
 	for r in rs:
 		var sx: float = r.hi.x - r.lo.x - 0.1
 		var sz: float = r.hi.z - r.lo.z - 0.1
 		if r.a < 0.6 or sx < 0.6 or sz < 0.6: continue
 		var top: float = r.y
 		if top > 8.0 and not block: continue
-		var ctr := Vector3((r.lo.x + r.hi.x) * 0.5, top, (r.lo.z + r.hi.z) * 0.5)
+		var ctr := b * Vector3((r.lo.x + r.hi.x) * 0.5, top, (r.lo.z + r.hi.z) * 0.5)
 		var solid := 0; var tot := 0
 		for dx in [-0.3, 0.0, 0.3]:
 			for dz in [-0.3, 0.0, 0.3]:
-				var pt := ctr + Vector3(dx * sx, 0.0, dz * sz)
+				var pt := ctr + b * Vector3(dx * sx, 0.0, dz * sz)
 				var q := PhysicsRayQueryParameters3D.create(pt + Vector3.UP * 0.6, pt + Vector3.DOWN * 0.3); q.collision_mask = 1
 				tot += 1
 				if not sp.intersect_ray(q).is_empty(): solid += 1
@@ -151,11 +167,11 @@ func _place(L: Node, sp: PhysicsDirectSpaceState3D, rs: Array, m, at: Vector3, p
 		var sb := StaticBody3D.new(); sb.name = "Walk156Body"
 		var cs := CollisionShape3D.new(); var sh := BoxShape3D.new()
 		sh.size = Vector3(sx, h, sz); cs.shape = sh; sb.add_child(cs)
-		L.add_child(sb); sb.global_position = Vector3(ctr.x, top - h * 0.5, ctr.z)
+		L.add_child(sb); sb.global_transform = Transform3D(b, Vector3(ctr.x, top - h * 0.5, ctr.z))
 		boxes += 1
 		_made.append({node = m, at = at, body = sb})
 		tops.append({p = ctr, name = path, holder = m})
-		if a("--walk156-log"): print("[walk156] ", path.right(40), " top ", snappedf(top, 0.01), " ", Vector2(sx, sz).snapped(Vector2(.1, .1)), " h ", snappedf(h, 0.1), " elev ", snappedf(elev, 0.1))
+		if a("--walk156-log"): print("[walk156] ", path.right(40), " top ", snappedf(top, 0.01), " ", Vector2(sx, sz).snapped(Vector2(.1, .1)), " h ", snappedf(h, 0.1), " elev ", snappedf(elev, 0.1), " at ", ctr.snapped(Vector3.ONE * 0.1), " turned ", snappedf(rad_to_deg(b.get_euler().y), 1.0))
 
 ## load497: every body, exact, for the on/off comparison
 func _dump() -> void:

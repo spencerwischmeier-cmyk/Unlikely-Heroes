@@ -62,8 +62,8 @@ func _soften() -> void:
 	Pad.rumble(0.25, 0.3, 0.12)
 
 func _low_check() -> void:
-	await get_tree().create_timer(0.15).timeout
-	var now := Time.get_ticks_msec() / 1000.0
+	await get_tree().create_timer(0.15, not preload("res://scripts/level/f973/f973.gd").ON).timeout
+	var now: float = preload("res://scripts/level/f973/f973.gd").sec()      # f973: the same clock as Snd.bark's rests
 	var said: float = float(Snd._bark_t.get("dodger_low", -99.0))
 	if now - said < LOW_GAP or now - _low_said < LOW_GAP: return     # (the bark played, or a warning did not long ago)
 	Snd._load_script()

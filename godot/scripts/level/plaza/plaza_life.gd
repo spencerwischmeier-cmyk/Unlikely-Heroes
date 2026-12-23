@@ -6,6 +6,7 @@ extends Node3D
 
 const PLAZA := Rect2(-24, 12, 48, 36)
 
+const P457 := preload("res://scripts/level/pause457/pause457.gd")
 var clock_hands: Array = []     # [hour_pivot, minute_pivot]
 var bell: Node3D
 var chime_pos := Vector3.ZERO
@@ -147,8 +148,8 @@ func _process(dt: float) -> void:
 			var ding: AudioStream = load_ogg("res://audio/sfx/plaza_pa.ogg")
 			if ding:
 				_chime.stream = ding; _chime.global_position = pa_pos; _chime.play()
-				_voice.stop(); get_tree().create_timer(1.6).timeout.connect(_ad_play.bind(ad_id))
-				get_tree().create_timer(4.0).timeout.connect(func(): if is_instance_valid(_chime): _chime.stream = load_ogg("res://audio/sfx/plaza_chime.ogg"))
+				_voice.stop(); get_tree().create_timer(1.6, not P457.game_time()).timeout.connect(_ad_play.bind(ad_id))     # t787: the advert waits out the pause menu
+				get_tree().create_timer(4.0, not P457.game_time()).timeout.connect(func(): if is_instance_valid(_chime): _chime.stream = load_ogg("res://audio/sfx/plaza_chime.ogg"))
 			else: _ad_said(ad_id)
 
 ## Pigeons peck (a little bob), take off when Vesk comes within 3 m, and wander back later.

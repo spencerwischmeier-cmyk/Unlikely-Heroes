@@ -111,6 +111,13 @@ const P193 := preload("res://scripts/level/perf193/perf193.gd")
 var _p193_gust := -1.0
 static var W728 := not OS.get_cmdline_user_args().has("--no-w728")
 
+const O775 := preload("res://scripts/level/o775/o775.gd")     # o775: idle work left out
+const MID := Vector3(20, 14, -40)      # the pylon
+var _st := 0                # physics ticks
+var _sock_dt := 0.0
+var _sock_wait := 0
+var _third := 0
+
 func _wind(dt: float) -> void:
 	var p: CharacterBody3D = Game.player
 	flag_gust = 0.0
@@ -136,6 +143,13 @@ func _wind(dt: float) -> void:
 	if flag_gust != _p193_gust or not P193.ON:   # perf193: the flags' shader parameter only when it changes
 		_p193_gust = flag_gust
 		for m: ShaderMaterial in flag_mats: m.set_shader_parameter("gust", flag_gust)
+	_sock_dt += dt
+	if O775.ON:
+		_sock_wait -= 1
+		if _sock_wait > 0: return
+		var away := O775.far(to_global(MID))
+		_sock_wait = 1 if away < 50.0 else (4 if away < 130.0 else 8)
+	dt = _sock_dt; _sock_dt = 0.0
 	for s in socks:
 		var a: float = 0.35
 		var g := gust_named(s.gust)
@@ -154,11 +168,15 @@ func _sprockets(dt: float) -> void:
 	var p: Node3D = Game.player
 	for i in range(sprockets.size() - 1, -1, -1):
 		var s: Dictionary = sprockets[i]
+		var slow: bool = O775.ON and s.get("far", false)      # 45 m or more from Vesk: every fourth tick
+		if slow and (_st + i) % 4 != 0: continue
 		var n: Node3D = s.node
-		n.rotation.y += dt * 2.6
+		n.rotation.y += dt * (10.4 if slow else 2.6)
 		n.position.y = s.pos.y + sin(t * 2.4 + s.pos.x) * 0.12
 		if p == null: continue
-		if p.global_position.distance_to(n.global_position - Vector3(0, 0.6, 0)) < 1.25:
+		var off := p.global_position.distance_to(n.global_position - Vector3(0, 0.6, 0))
+		s.far = off > 45.0
+		if off < 1.25:
 			Game.collect("mast_sprocket", s.id)
 			Game.add_nuts(10)
 			Snd.play("nut_pickup", -6, 0.15, 0.04)
@@ -176,7 +194,7 @@ func _dish(dt: float) -> void:
 		play_at("mast_crank", to_local(dp.global_position), 2.0)
 		var wdp: WeakRef = weakref(dp)     # fix165: weak (a lambda capturing a freed node errors when called)
 		for k in 3:
-			get_tree().create_timer(0.15 * k).timeout.connect(func():
+			get_tree().create_timer(0.15 * k, not preload("res://scripts/level/f939/f939.gd").ON).timeout.connect(func():
 				var d: Node3D = wdp.get_ref()
 				if d == null: return     # story152: the scene was rebuilt (Quit to Title) under the timer
 				FX.sparks(d.global_position + Vector3(randf_range(-1.5, 1.5), randf_range(-2.0, -0.5), randf_range(-1.5, 1.5)), Color(1, 0.7, 0.3), 14, 5.0))
@@ -202,7 +220,7 @@ func _dish(dt: float) -> void:
 			FX.shake(0.8)
 			var wdp2: WeakRef = weakref(dp)
 			for k in 3:
-				get_tree().create_timer(0.18 * k).timeout.connect(func(): var d: Node3D = wdp2.get_ref(); if d != null: FX.ring(d.global_position, Color(0.3, 0.95, 1.0), 2.5 + k * 1.5))
+				get_tree().create_timer(0.18 * k, not preload("res://scripts/level/f939/f939.gd").ON).timeout.connect(func(): var d: Node3D = wdp2.get_ref(); if d != null: FX.ring(d.global_position, Color(0.3, 0.95, 1.0), 2.5 + k * 1.5))
 			FX.sparks(dp.global_position, Color(0.5, 1.0, 1.0), 30, 9.0)
 			if hum:
 				var tw := create_tween().set_parallel()
@@ -222,7 +240,9 @@ func _dish(dt: float) -> void:
 
 # ---------------------------------------------------------------- sparks, beacons, screens
 func _ambient(dt: float) -> void:
-	for b in beacons:
+	_third = (_third + 1) % 3
+	for i in range(_third if O775.ON else 0, beacons.size(), 3 if O775.ON else 1):      # (a third of them a frame)
+		var b: Dictionary = beacons[i]
 		var ph := fmod(t * b.rate + b.phase, 1.0)
 		var on := ph < 0.18
 		var e: float = b.base * (1.0 if on else 0.06) * (1.0 if not b.has("soft") else (0.5 + 0.5 * sin(t * 3.0 + b.phase * 6.0)))
@@ -236,7 +256,7 @@ func _ambient(dt: float) -> void:
 			var sp: Vector3 = spark_spots.pick_random()
 			FX.sparks(to_global(sp), Color(0.45, 0.95, 1.0) if powered else Color(1, 0.65, 0.25), 8, 3.5)
 			play_at("mast_spark", sp, -10.0, 0.15)
-	for b in birds:
+	for b in ([] if O775.ON and O775.behind(to_global(Vector3(20.6, 38, -40.6)), 16.0) else birds):
 		var a: float = t * b.speed + b.phase
 		var n: Node3D = b.node
 		n.position = Vector3(20.6 + cos(a) * b.r, b.y + sin(t * 0.7 + b.phase) * 0.8, -40.6 + sin(a) * b.r)
@@ -257,12 +277,14 @@ func _ambient(dt: float) -> void:
 			ping_t = 1.0 / 0.75
 			play_at("mast_beacon", Vector3(20.6, 49.1, -40.6), -16.0, 0.02)
 	screen_t -= dt
-	for i in bars.size():
+	for i in (0 if O775.ON and not bars.is_empty() and O775.far((bars[0] as Node3D).global_position) > 70.0 else bars.size()):      # (hand-sized)
 		var b: MeshInstance3D = bars[i]
 		var h := 0.25 + 0.75 * absf(sin(t * (1.3 + i * 0.37) + i * 1.7)) * (1.0 if powered else 0.55 + 0.45 * float(int(t * 4.0 + i) % 3 == 0))
 		var full: float = b.get_meta("h")
+		preload("res://scripts/level/g809/g809.gd").moved(b)      # g809: the camera's props pass can put it under another parent
 		b.scale.y = lerpf(b.scale.y, h * full, 1.0 - exp(-8.0 * dt))
 		b.position.y = b.get_meta("y0") - full * 0.5 + b.scale.y * 0.5
+		b.set_meta("at", b.position.y)
 	if screen_t <= 0.0:
 		screen_t = 0.45
 		for l: Label3D in screen_labels:
@@ -312,10 +334,14 @@ func _gust_test(dt: float) -> void:
 		gust_test_t = 0.0; p.global_position = to_global(Vector3(26.0, 12.9, -29.9)); p.respawn_pos = p.global_position
 	gust_test_t += dt
 	if fmod(gust_test_t, 0.5) < dt: print("[gust] t=%.1f amount=%.2f pos=%s" % [gust_test_t, gust_named("c1").get("amount", 0.0), p.global_position])
-	if gust_test_t > 9.0: get_tree().quit()
+	if gust_test_t > 9.0 and gust_testing:      # t859: a verdict: the gust shoves him along, but not off the catwalk
+		gust_testing = false
+		var d := p.global_position - to_global(Vector3(26.0, 12.9, -29.9)); var push := Vector2(d.x, d.z).length()
+		var ok := push > 0.3 and push < 4.0 and absf(d.y) < 1.0
+		print("[gust] %s: shoved %.1f m, %.1f m lower" % ["ALL PASS" if ok else "FAILED", push, -d.y]); get_tree().quit(0 if ok else 1)
 
 func _physics_process(dt: float) -> void:
-	t += dt
+	t += dt; _st += 1
 	if gust_testing: _gust_test(dt)
 	if helix_testing: _helix_test(dt)
 	_wind(dt)

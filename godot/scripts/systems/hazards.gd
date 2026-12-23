@@ -317,14 +317,14 @@ func _tick(dt: float) -> void:
 ## Damage from a hazard: tags the bot so a kill in the next moment counts as an environmental kill.
 func hurt_bot(b: Node3D, amount: float, dir: Vector3, from: Node) -> void:
 	if b == null or not is_instance_valid(b) or b.get("dead"): return
-	b.set_meta("env_ms", Time.get_ticks_msec())
+	b.set_meta("env_ms", preload("res://scripts/level/f939/f939.gd").ms())
 	b.damage(amount, b.center(), dir)
 	if log_on: print("[hazards] %s hit %s for %.1f%s" % [from.name if from else "?", b.name, amount, " (down)" if b.get("dead") else ""])
 
 func _on_killed(bot: Node, pos: Vector3, _kind: String) -> void:
 	_bot_burst_near(pos)
 	if bot == null or not is_instance_valid(bot) or not bot.has_meta("env_ms"): return
-	if Time.get_ticks_msec() - int(bot.get_meta("env_ms")) > 1200: return
+	if preload("res://scripts/level/f939/f939.gd").ms() - int(bot.get_meta("env_ms")) > 1200: return
 	bot.remove_meta("env_ms")
 	env_kills += 1
 	Game.combat_event.emit("env_kill", pos)   # systems/fight_reward.gd pays the ENVIRONMENTAL bonus

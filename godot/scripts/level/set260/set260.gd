@@ -26,7 +26,7 @@ static func display(s: Dictionary) -> void:
 		elif a.begins_with("--max-fps="): has_f = true
 	if not has_v and DisplayServer.get_name() != "headless":
 		DisplayServer.window_set_vsync_mode(Pc127.VSYNC_MODES[clampi(int(s.vsync), 0, Pc127.VSYNC_MODES.size() - 1)])
-	if not has_f: Engine.max_fps = Pc127.FPS_CAPS[clampi(int(s.fps_cap), 0, Pc127.FPS_CAPS.size() - 1)]
+	if not has_f: Engine.max_fps = Pc127.FPS_CAPS[clampi(int(s.fps_cap), 0, Pc127.FPS_CAPS.size() - 1)]; preload("res://scripts/level/o729/o729.gd").player(Engine.max_fps)   # o729: the cap to go back to when the menu closes
 
 static func lifts(s: Dictionary, vp: Viewport) -> void:
 	if not ON: return

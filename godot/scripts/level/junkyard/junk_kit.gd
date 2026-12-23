@@ -41,6 +41,8 @@ static func _load_hd() -> void:
 
 static func _pit_tex() -> Texture2D:
 	if _mats.has("_pit"): return _mats["_pit"]
+	var fine: Texture2D = preload("res://scripts/level/g752/g752.gd").pit()
+	if fine != null: _mats["_pit"] = fine; return fine
 	var nt := NoiseTexture2D.new(); nt.width = 256; nt.height = 256; nt.seamless = true; nt.as_normal_map = true; nt.bump_strength = 6.0
 	var fn := FastNoiseLite.new(); fn.noise_type = FastNoiseLite.TYPE_CELLULAR; fn.frequency = 0.05; fn.fractal_octaves = 3
 	nt.noise = fn
@@ -51,6 +53,7 @@ static func _pit_tex() -> Texture2D:
 static func scrap_shader_mat(rust := 0.7, chip := 0.85) -> ShaderMaterial:
 	var sm := ShaderMaterial.new(); sm.shader = load(G647.shader())
 	sm.set_shader_parameter("pit_nrm", _pit_tex()); sm.set_shader_parameter("rust", rust); sm.set_shader_parameter("chip", chip)
+	if G647.on() and not OS.get_cmdline_user_args().has("--no-g841"): sm.set_shader_parameter("g841", 1.0)      # long beams, pipes and plates keep round dents
 	return sm
 static var _aabbs := {}
 
@@ -70,9 +73,9 @@ static func mat(kind: String) -> Material:
 		"wood": m = M.surface("wood", Color(0.78, 0.6, 0.42), 0.0, 0.7, 0.8)
 		"plank": m = M.surface("wood", Color(0.66, 0.5, 0.36), 0.0, 0.75, 0.8, true)
 		"brass": m = M.brass()
-		"dark": m = M.surface("paint", Color(0.2, 0.22, 0.25), 0.8, 0.45, 0.6)
+		"dark": m = M.G750.add(M.surface("paint", Color(0.2, 0.22, 0.25), 0.8, 0.45, 0.6))
 		"rust": m = M.surface("paint", Color(0.55, 0.32, 0.18), 0.5, 0.75, 0.4, true) if X129.off else M.surface("deck", Color(0.5, 0.3, 0.18), 0.5, 0.75, 0.2, true)   # fix129: plated deck texture, not a flat salmon block
-		"rust_obj": m = M.surface("paint", Color(0.6, 0.36, 0.2), 0.5, 0.72, 0.6)
+		"rust_obj": m = M.G750.add(M.surface("paint", Color(0.6, 0.36, 0.2), 0.5, 0.72, 0.6))
 		"chain": m = M.std(Color(0.3, 0.3, 0.32), 0.9, 0.45)
 		"rope": m = M.std(Color(0.55, 0.45, 0.3), 0.0, 0.9)
 		"bulb": m = M.glow(Color(1.0, 0.72, 0.38), 4.0)
@@ -303,6 +306,7 @@ static func tarp(L: Node3D, pos: Vector3, size: Vector3, yaw: float, c: Color) -
 			n.add_child(lump)
 	var sb := StaticBody3D.new(); var cs := CollisionShape3D.new(); var sh := BoxShape3D.new(); sh.size = size * Vector3(0.95, 1.0, 0.95)
 	cs.shape = sh; cs.position.y = size.y / 2; sb.add_child(cs); n.add_child(sb)
+	sb.set_meta(&"step_set", "cloth")     # i786: his steps sound like the cloth, not the junk under it
 
 ## A rusty sign board on two posts with chunky lettering (both sides readable).
 static func sign(L: Node3D, text: String, pos: Vector3, yaw: float, w: float, h: float, lift: float, c := Color(1.0, 0.86, 0.5), board := Color(0.5, 0.3, 0.18), text_scale := 0.32) -> Node3D:

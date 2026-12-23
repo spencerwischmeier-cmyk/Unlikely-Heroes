@@ -23,8 +23,8 @@ const CRISP := preload("res://scripts/level/sharp182/sharp182.gd")
 const CONT := preload("res://scripts/level/sharp182/container_mesh.gd")
 const O698 := preload("res://scripts/level/o631/o698.gd")
 const O631 := preload("res://scripts/level/o631/o631.gd")
-const G661 := preload("res://scripts/level/g661/g661.gd")
 const SWAY := preload("res://scripts/level/sway300/sway300.gd")
+const MOTION := preload("res://scripts/level/o731/motion731.gd")   # o731b: the programs that move the particles
 const PER_FRAME := 1       # looks added to the view a frame (each may take a while on a PC's very first launch)
 const KEEP := 4            # frames each one is drawn
 const SLICE_US := 100000   # of looking through the level, a frame: 2-4 of the first frames after the build, behind the title or the loading screen
@@ -67,7 +67,9 @@ var L: Node3D
 var _args := OS.get_cmdline_user_args()
 var _bat: Node              # zzz_batcher
 var _todo: Array = []       # [material, mesh]
+var _motion: Array = []     # motion731's
 var _found := 0
+var _turn                   # o698's walk (f821: o730's loading screen asks if it is still looking)
 var _seen := {}
 var _tins := {}             # the containers' plain paints
 var _keys := {}             # material id -> its look
@@ -90,6 +92,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	L = get_parent()
 	_t0 = Time.get_ticks_msec()
+	preload("res://scripts/level/o729/o729.gd").warming(self)      # o729: no frame limit on the title until this is done
 	_run()
 
 func _run() -> void:
@@ -101,24 +104,21 @@ func _run() -> void:
 	_s300 = L.get_node_or_null("Sway300")
 	_wind = WIND.on(); _blast = L.get_node_or_null("Blast393") != null
 	var stack: Array = [[L.get_instance_id(), true]]   # [node, may pop222 / the batcher touch what is in it]
-	var g661 := G661.scout()      # the fast movers' looks (null with --no-g661)
 	var t := Time.get_ticks_usec()
 	var t1 := Time.get_ticks_msec()
 	while not stack.is_empty():
 		if Time.get_ticks_usec() - t > SLICE_US:
 			_us += Time.get_ticks_usec() - t
-			if not await FR.frame(self):
-				if g661: g661.free()
-				return
+			if not await FR.frame(self): return
 			t = Time.get_ticks_usec()
 		var e: Array = stack.pop_back()
 		var n := instance_from_id(e[0]) as Node
 		if n == null or n.name == "SkyWorld": continue
-		if g661: g661._look_at(n)
 		var s: Script = n.get_script()
 		var ok: bool = e[1] and (s == null or n == L or POP.ALLOW.has(String(s.resource_path).get_file()))
 		if n is GeometryInstance3D:
 			_sway(n)
+			MOTION.look(n, _motion)
 			if _o631 != null and not O698.ON: _o631.piece(self, n, pop)      # (o698: in a walk of its own, below)
 			if _s300 != null: _damp(n)
 			if ok and s == null: _predict(n, pop)
@@ -132,10 +132,9 @@ func _run() -> void:
 	_want(load("res://scripts/level/air150/air150.gd").bird_mat(), load("res://scripts/level/air150/air150.gd").bird_mesh(), layout(load("res://scripts/level/air150/air150.gd").bird_mesh(), 0))
 	for m in preload("res://scripts/level/g646/g646.gd").looks(): _want(m, PlaneMesh.new(), PRIM)        # the puddles, far and near
 	if preload("res://scripts/level/i658/i658.gd").on(): var q658: QuadMesh = preload("res://scripts/level/i658/i658.gd")._dot(); _want(q658.material, q658, PRIM)        # i658's drops
-	if g661:
-		for x in g661.looks(L, pop != null): _want(x[0], x[1], layout(x[1], 0))
-		g661.free()
+	if L.has_node(^"G877"): preload("res://scripts/level/g877/g877.gd").warm(self)        # props that fade out in the distance
 	var turn = O698.new(self) if _o631 != null and O698.ON else null
+	_turn = turn
 	if turn != null:
 		if DisplayServer.get_name() == "headless" and _sim < 0: await turn.look(pop)
 		else: turn.look(pop)      # (goes on while the first looks are drawn)
@@ -313,12 +312,18 @@ func _draw(turn = null) -> int:
 	preload("res://scripts/level/warm307/warm307.gd").match_view(vp)
 	var root := Node3D.new(); root.position = Vector3(40, -3000, 0); vp.add_child(root)   # (spawn304's view is at x = 0)
 	var cam := Camera3D.new(); cam.position = Vector3(0, 0, 4.0); cam.far = 30.0; root.add_child(cam); cam.current = true
+	await MOTION.draw(self, root, _motion)
+	if not is_inside_tree(): return 0
 	var frames := 0
 	var live: Array = []
 	while not _todo.is_empty() or not live.is_empty() or turn != null and turn.busy:
 		for i in (PER_FRAME if turn == null else turn.count()):
 			if _todo.is_empty(): break
 			var x: Array = _todo.pop_front()
+			if x[1] == null:          # o727: a 2D look, on a card
+				var card := ColorRect.new(); card.size = Vector2(16, 16); card.material = x[0]; vp.add_child(card); live.append([card, frames + KEEP])
+				if _sim > 0: OS.delay_msec(_sim)
+				continue
 			var mi := MeshInstance3D.new(); mi.mesh = x[1]; mi.material_override = x[0]
 			var ab := (x[1] as Mesh).get_aabb()
 			var k := 1.0 / maxf(0.01, ab.get_longest_axis_size())

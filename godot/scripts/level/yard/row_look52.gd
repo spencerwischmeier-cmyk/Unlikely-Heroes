@@ -5,6 +5,7 @@ extends RefCounted
 ##   - glossy puddles, a dashed fight ring and exit chevrons on the floor, roof work lamps, two cool/warm lights
 
 const G633 := preload("res://scripts/level/g633/g633.gd")
+const G812 := preload("res://scripts/level/g812/g812.gd")
 const Kit := preload("res://scripts/level/yard/look52_kit.gd")
 const AL := preload("res://scripts/level/yard/arena_look.gd")
 const K := preload("res://scripts/level/yard/yard_kit.gd")
@@ -21,6 +22,7 @@ static func build(L: Node3D, host: Node3D) -> int:
 	print("[look52] row containers found: %d (offset %s)" % [boxes.size(), off])
 	var D := Kit.Batch.new()      # alpha decals
 	var S := Kit.Batch.new()      # solid bits
+	G812.clear()
 	for i in boxes.size(): _container(boxes, i, D, S)
 	_gantry(off, boxes, S)
 	_floor(L, off, boxes, D)
@@ -60,7 +62,10 @@ static func _container(boxes: Array, idx: int, D, S) -> void:
 		band.a = 0.62
 		var shift := -open_sg * 0.7
 		var bk := "band|%s" % band.to_html()
-		D.add(bk, Kit.uquad(), Kit.decal_mat(bk, null, band), Kit.face_tf(fc + ldir * _keep(shift, 4.6 - absf(open_sg) * 0.6) + Vector3(0, H * 0.5 - 0.55, 0), n, 4.6 - absf(open_sg) * 0.6, 0.26))
+		var bw := 4.6 - absf(open_sg) * 0.6
+		var bp := fc + ldir * _keep(shift, bw) + Vector3(0, H * 0.5 - 0.55, 0)
+		if G812.bands(): G812.band(c, n, band, bp, bw, 0.26)
+		else: D.add(bk, Kit.uquad(), Kit.decal_mat(bk, null, band), Kit.face_tf(bp, n, bw, 0.26))
 		# faded logo
 		var kind := rng.randi() % 5
 		var u := rng.randf_range(-1.1, 1.1) + shift

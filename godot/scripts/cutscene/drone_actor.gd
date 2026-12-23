@@ -34,6 +34,7 @@ var glow_gain := 1.0       # overall lens brightness
 var t := randf() * 10.0
 var _flick := 0.0
 var _flick_on := false
+const A768 := preload("res://scripts/level/a768/a768.gd")      # the jets under reduced flashing
 var jet_mats: Array = []
 var jets: Array = []          # flame nodes (scaled for length)
 
@@ -69,6 +70,8 @@ var aperture := 1.0
 var squint := 0.0
 var jet_lean := Vector2.ZERO
 var jet_kick := 0.0
+var jet_pw := 0.0             # jet power this frame, before jet_max
+var jet_max := 99.0           # the longest his flames may get (jet power); l765 sets it in fights
 var _jet_holders: Array = []
 
 func _ready() -> void:
@@ -199,11 +202,14 @@ func _process(dt: float) -> void:
 	var pw: float = (cur[9] + _burst * 1.4 + jet_kick) * hover
 	for h in _jet_holders: (h as Node3D).rotation = Vector3(jet_lean.x, 0, jet_lean.y)
 	if face == "sad" and fmod(t, 1.7) < 0.12: pw *= 0.15        # sad: the jets sputter
-	if face == "angry": pw *= 0.8 + 0.5 * absf(sin(t * 23.0))    # angry: the jets roar in hard pulses
+	if face == "angry": pw *= A768.roar(t)    # angry: the jets roar in hard pulses
+	jet_pw = pw
 	for f in jets:
-		(f as Node3D).scale = Vector3(1.0, maxf(0.001, pw * randf_range(0.8, 1.15)), 1.0)
+		(f as Node3D).scale = Vector3(1.0, maxf(0.001, minf(pw, jet_max) * A768.flicker(0.8, 1.15)), 1.0)
 		(f as Node3D).visible = pw > 0.02
 	for jm in jet_mats:
-		var ja := clampf(pw, 0.0, 1.0) * randf_range(0.45, 0.85)
-		if jm is ShaderMaterial: (jm as ShaderMaterial).set_shader_parameter("power", ja)   # g649's plumes
+		var ja := clampf(pw, 0.0, 1.0) * A768.flicker(0.45, 0.85)
+		if jm is ShaderMaterial:   # g649's plumes
+			(jm as ShaderMaterial).set_shader_parameter("power", ja)
+			(jm as ShaderMaterial).set_shader_parameter("still", 1.0 if A768.still() else 0.0)
 		else: (jm as StandardMaterial3D).albedo_color.a = ja

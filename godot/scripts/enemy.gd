@@ -49,6 +49,11 @@ var pop_drawn := 0.0              # eanim495: the pop this tick's model scale wa
 var stun := 0.0
 var t := 0.0
 var zone: Rect2 = Rect2()
+var hang_t := 0.0         # f914: how long, where and how often it has hung on something narrow
+var stood := 0.0          # f943: s it has stood without a break; the way it hops, while it is in the air
+var hop_go := Vector3.ZERO
+var hang_at := Vector3.ZERO
+var hang_n := 0
 var model: Node3D
 var flash_mats: Array = []
 var coats := {}      # spawn521: the model's material -> this bot's copy of it
@@ -293,7 +298,7 @@ func die(self_destruct := false) -> void:
 	D407.on_die(self)     # death407: fuse ring/glow off, the eyes go out
 	var c := center()
 	if not self_destruct and combat:
-		combat.drop_nuts(c, nuts)
+		combat.drop_nuts(c, preload("res://scripts/level/f888/f888.gd").pay(nuts))
 		if randf() < 0.15 * _G38Curve.cells(): combat.drop_cell(c + Vector3(0, 0.3, 0))   # gentle38: per-zone repair cells
 	died.emit(self)
 	if self_destruct: set_meta(&"self_destruct", true)     # rate305: Dodger doesn't count a self-destruct / clean-up as Vesk's kill

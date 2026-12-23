@@ -12,6 +12,7 @@ extends Node
 ## Rules: own RNG; the crowd's records are only asked for a pose through crowd._react, as liberation and notice195 do.
 ## `--w653-log` prints; `--w653-test` is the check (w653_test.gd).
 
+const F887 := preload("res://scripts/level/f887/f887.gd")   # f887: people keep the right time on a slow PC
 const Device := preload("res://scripts/device.gd")
 const Mod := preload("res://scripts/level/w652/pose_mod.gd")
 const Poses := preload("res://scripts/level/w652/poses.gd")
@@ -57,7 +58,7 @@ func _exit_tree() -> void:
 	if inst == self: inst = null
 
 func _process(dt: float) -> void:
-	dt = minf(dt, 0.05)
+	dt = F887.cap(dt)
 	t += dt
 	for i in range(acts.size() - 1, -1, -1):
 		if not _act(acts[i], dt): acts.remove_at(i)
@@ -190,6 +191,7 @@ func _say(p: Dictionary) -> void:
 	for i in range(1, 4):
 		for pre in ["lib_%s_thanks_%d", "panic_%s_cheer_%d"]:
 			if ResourceLoader.exists(Snd.vpath(pre % [who, i])): ids.append(pre % [who, i])
+	ids = preload("res://scripts/level/l858/l858.gd").fresh(ids)     # l858
 	if ids.is_empty(): return
 	if lib._say(p, R271.pick_line(ids, ids[rng.randi() % ids.size()]), -2.0) > 0.0:
 		lib.voice_cd = rng.randf_range(8.0, 13.0); stats.said += 1
