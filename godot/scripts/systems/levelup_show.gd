@@ -37,6 +37,7 @@ static func is_off() -> bool:
 func _ready() -> void:
 	if off: set_process(false); return
 	_connect.call_deferred()
+	preload("res://scripts/level/a799/a799.gd").attach_card(self)   # f1062: subtitles over the level-up card
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--lvup-demo="): _demo.call_deferred(a.substr(12))
 		elif a.begins_with("--lvup-hold="): hold = float(a.substr(12))
