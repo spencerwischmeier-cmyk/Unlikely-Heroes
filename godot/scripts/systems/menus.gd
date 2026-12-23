@@ -401,6 +401,7 @@ func _start(continue_game: bool) -> void:
 	else:
 		Game.reset_save()
 		Game.reset_data()
+	preload("res://scripts/level/f757/f757.gd").pressed(continue_game)     # f757: the panic is already on, or still to begin?
 	if Game.combat and Game.combat.has_method("reload_from_save"): Game.combat.reload_from_save()
 	# systems that built their pieces before the save was read (spy cams ...) catch up
 	for c in get_parent().get_children():

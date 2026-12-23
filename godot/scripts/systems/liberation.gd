@@ -388,14 +388,22 @@ func _find_crowd() -> void:
 
 ## lamps that kept their energy since the first look are ours to dim; anything that changed is someone else's
 func _settle_lamps() -> void:
+	var dim: Array = []
 	for c in lamp_probe:
 		if not is_instance_valid(c.l) or absf((c.l as Light3D).light_energy - c.base) > 0.001: continue
 		c.k = 1.0 if (lib.has(c.area) or not panic_on) else BROWN
 		c.ph = randf() * 10.0; c.sput = randf_range(2.0, 9.0)
 		lamps.append(c)
-		_apply_lamp(c)
+		if c.k < 1.0 and F757.resumed(): c.sput = maxf(c.sput, F757.EASE + 1.0); dim.append(c)      # f757: eased down
+		else: _apply_lamp(c)
+	if not dim.is_empty(): create_tween().tween_method(_dim.bind(dim), 1.0, BROWN, F757.EASE)
 	lamp_probe.clear()
 	if debug: print("[liberation] %d lamps" % lamps.size())
+
+## f757: after a Continue the browned-out lamps ease down (an area freed meanwhile has its own way back up)
+const F757 := preload("res://scripts/level/f757/f757.gd")
+func _dim(v: float, dim: Array) -> void:
+	for lm in dim: if not lib.has(lm.area): lm.k = v; _apply_lamp(lm)
 
 ## lamps near Vesk in areas the bots still hold sputter now and then (15 times a second, only the close ones)
 func _lamps(dt: float) -> void:
