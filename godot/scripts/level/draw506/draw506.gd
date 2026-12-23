@@ -11,6 +11,7 @@ extends Node
 ## The kits hand over the arrays while they make a mesh (keep()) and the props they place (add()), so nothing is read back.
 ## Whoever moves or hides one instance while playing does it with put(). One prop batch a tick is also
 ## compared whole: a change nobody passed on is copied, and a batch whose mesh was swapped goes back to casting itself.
+const G901 := preload("res://scripts/level/g901/g901.gd")
 const O610 := preload("res://scripts/level/o610/o610.gd")
 const D498 := preload("res://scripts/level/draw498/draw498.gd")
 const L572 := preload("res://scripts/level/lod572/lod572.gd")   # far versions
@@ -216,6 +217,7 @@ func _put_up() -> void:
 	t.visibility_range_begin = g.visibility_range_begin; t.visibility_range_begin_margin = g.visibility_range_begin_margin
 	t.visibility_range_end = g.visibility_range_end; t.visibility_range_end_margin = g.visibility_range_end_margin
 	t.visibility_range_fade_mode = g.visibility_range_fade_mode
+	if g.has_meta(&"g901"): G901.cheap(g, t)      # g901: small goods, close by and in simple shapes only
 	g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	g.add_child(t)
 	_twin[a.get_instance_id()] = b
@@ -284,7 +286,8 @@ func _look() -> void:
 	var t: MultiMeshInstance3D = r[3]
 	var b := t.multimesh
 	if b.visible_instance_count != a.visible_instance_count: b.visible_instance_count = a.visible_instance_count
-	if t.visibility_range_end != g.visibility_range_end: t.visibility_range_end = g.visibility_range_end
+	var end: float = G901.reach(g) if g.has_meta(&"g901") else g.visibility_range_end      # g901
+	if t.visibility_range_end != end: t.visibility_range_end = end
 	if r.size() == 4 and O610.ON:      # o610: once per batch, so the engine keeps both in memory from here on
 		if a.instance_count > 0: a.get_instance_transform(0); b.get_instance_transform(0)
 		r.append(true)
