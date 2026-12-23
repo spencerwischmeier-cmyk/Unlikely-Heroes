@@ -6,6 +6,7 @@ const HS := preload("res://scripts/level/hitsurf381/hitsurf381.gd")
 const I336 := preload("res://scripts/level/impactfx336/impactfx336.gd")
 const I831 := preload("res://scripts/level/i831/i831.gd")
 const I657 := preload("res://scripts/level/i657/i657.gd")
+const I879 := preload("res://scripts/level/i879/i879.gd")
 const I830 := preload("res://scripts/level/i830/i830.gd")
 const F265 := preload("res://scripts/level/flake265/flake265.gd")
 
@@ -88,6 +89,7 @@ func _run() -> void:
 	var L: Node = Game.level
 	while not HS.ready or not I336.ready or not I657.inst.ready_: if not await F265.frame(self): return
 	print("[i831-probe] pieces ", I657.inst.drawn.ids.size(), " cells ", I657.inst.drawn.grid.size(), " thin and joined cells ", I657.inst.drawn.slim.size(), "; ready at frame ", Engine.get_process_frames(), ", memory %.1f MB" % (OS.get_static_memory_usage() / 1e6))
+	_many()
 	var d := Pieces.new()
 	for gi in L.find_children("*", "GeometryInstance3D", true, false): d.add(gi)
 	var pl = Game.player; pl.set_physics_process(false); Game.input_locked = true
@@ -120,10 +122,10 @@ func _run() -> void:
 						if seen.has(c): continue
 						seen[c] = true; hits += 1
 						var u := d.along(p, dir); var w := want(u)
-						I831.on = false
+						I879.on = false
 						var t := Time.get_ticks_usec(); var old := _shot(h.collider, p, h.normal); t = Time.get_ticks_usec() - t
 						us[0] += t; top_us[0] = maxi(top_us[0], t)
-						I831.on = true
+						I879.on = true
 						t = Time.get_ticks_usec(); var now := _shot(h.collider, p, h.normal); t = Time.get_ticks_usec() - t
 						us[1] += t; top_us[1] = maxi(top_us[1], t)
 						_row(w, old, now, u, k, p, h.normal, h.collider)
@@ -148,6 +150,26 @@ func _row(w: String, old: String, now: String, u: Dictionary, isle: String, p: V
 		"-" if u.is_empty() else _nm(u.node) + " " + (I336.S204._key(u.mat) if u.mat else "none") + " '" + String((u.mesh as Mesh).resource_name) + "'", _mine(p, n)]
 	if not rows.has(key): rows[key] = [0, "%s %s n%s %s" % [isle, p.snappedf(0.01), n.snappedf(0.1), _nm(col)]]
 	rows[key][0] += 1
+
+## the meshes whose surfaces would answer differently
+func _many() -> void:
+	var seen := {}; var tot := 0; var d: RefCounted = I657.inst.drawn; var n := 0
+	for k in d.ids.size():
+		var gi := instance_from_id(d.ids[k]) as GeometryInstance3D
+		if gi == null: continue
+		var m: Mesh = gi.mesh if gi is MeshInstance3D else gi.multimesh.mesh
+		if m == null or m.get_surface_count() < 2 or gi.material_override: continue
+		if seen.has(m): seen[m][0] += 1; continue
+		var w := {}
+		for s in m.get_surface_count(): w[I831.SHOT.get(d.KIND.of(gi, m, gi.get_active_material(s) if gi is MeshInstance3D else m.surface_get_material(s), d.boxes[k].size.y), "")] = true
+		if w.size() < 2: seen[m] = [-1000000]; continue
+		var f := 0
+		if m is ArrayMesh: for s in m.get_surface_count(): f += maxi(m.surface_get_array_index_len(s), 0) / 3
+		var t := Time.get_ticks_usec(); m.get_faces(); t = Time.get_ticks_usec() - t
+		seen[m] = [1, _nm(gi), f, m.get_surface_count(), w.keys(), m.resource_path.get_file(), t]; tot += f; n += 1
+	print("[i831-many] %d meshes, %d triangles" % [n, tot])
+	var v := seen.values().filter(func(a: Array) -> bool: return a[0] > 0); v.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+	for a: Array in v: print("[i831-many] ", a)
 
 ## which piece i831 answered from
 func _mine(p: Vector3, n: Vector3) -> String:

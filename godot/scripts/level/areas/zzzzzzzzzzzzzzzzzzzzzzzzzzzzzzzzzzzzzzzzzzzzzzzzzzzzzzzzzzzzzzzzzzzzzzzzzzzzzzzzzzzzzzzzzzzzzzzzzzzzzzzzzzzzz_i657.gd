@@ -12,3 +12,5 @@ static func build(L) -> void:
 			var t: Node = load("res://scripts/level/i695/i695_probe.gd").new(); t.name = "I695Probe"; L.add_child(t); break
 		if a == "--i831-probe":
 			var t: Node = load("res://scripts/level/i831/i831_probe.gd").new(); t.name = "I831Probe"; L.add_child(t); break
+		if a in ["--i879-bake", "--i879-check"]:
+			var t: Node = load("res://scripts/level/i879/i879_bake.gd").new(); t.name = "I879Bake"; L.add_child(t); break

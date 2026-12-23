@@ -3,6 +3,7 @@ extends RefCounted
 ## on a 4 m grid. The colliders say little (a kit body has no link to its mesh, and the look passes hide the old mesh and draw
 ## another), so the picture is asked. The game uses boxed(); under() goes through the real triangles, for the probe only.
 const KIND := preload("res://scripts/level/i657/i657_kind.gd")
+const I879 := preload("res://scripts/level/i879/i879.gd")
 const I831 := preload("res://scripts/level/i831/i831.gd")
 const CELL := 4.0
 const BIG := 260                 # cells: a piece that covers more is kept in a list of its own
@@ -19,6 +20,7 @@ var copy := PackedInt32Array()   # the copy in its batch, -1 = a single mesh
 var boxes: Array[AABB] = []
 var turn := {}                   # copy of a batch -> its place in it (i831: joined piece -> its box)
 var kinds := {}                  # i831: piece -> its kind, once a shot asked
+var tables := {}                 # i879: piece -> its mesh's table
 var names := {}                  # i831: piece -> what weapon_feel calls it
 var slim := {}                   # i831, for shots only: like grid, pieces too thin to stand on and the pieces of the joined meshes
 const JOINED := -2               # i831: `copy` of a piece that went into a joined mesh
@@ -88,9 +90,10 @@ func _index(to: Dictionary, gi: Node, i: int, b: AABB) -> bool:
 			(to[c] as Array).append(k)
 	return true
 
-## i831: the piece whose side is nearest a shot's hit: { node, mesh, kind, box, k, off } or {}
+## i831: the piece whose side is nearest a shot's hit: { node, mesh, kind, box, k, off, surf (i879: -1 = not known) } or {}
 func struck(p: Vector3, n := Vector3.ZERO) -> Dictionary:
 	var best := -1; var bd := INF; var bv := INF; var bm: Mesh = null; var bk := ""
+	var within := -1; var iv := INF; var im: Mesh = null      # i879: deep in the box of a hollow model (a house front, a lorry's bed)
 	var c := Vector2i(floori(p.x / CELL), floori(p.z / CELL))
 	for lst in [grid.get(c, []), slim.get(c, []), big]:
 		for k: int in lst:
@@ -110,12 +113,24 @@ func struck(p: Vector3, n := Vector3.ZERO) -> Dictionary:
 				cube = I831.part(mesh, gi.global_transform * turn[k])
 			if mesh == null: continue
 			var d := I831.off(cube, p, n); var v := bx.get_volume()
+			if I879.on and best < 0 and d > I831.REACH and v < iv and bx.size.length() < I879.ROOM and I831.within(cube, p):
+				within = k; iv = v; im = mesh
 			if d > I831.REACH or d > bd + I831.NEAR: continue
 			if not kinds.has(k): kinds[k] = KIND.of(gi, mesh, material(gi, mesh, 0), bx.size.y)
 			var kd: String = kinds[k]
 			if kd == "-" or d > bd - I831.NEAR and (v >= bv if (kd == "") == (bk == "") else kd == ""): continue
 			best = k; bd = minf(bd, d); bv = v; bm = mesh; bk = kd
-	return {} if best < 0 else { node = instance_from_id(ids[best]), mesh = bm, kind = bk, box = boxes[best], k = best, off = bd }
+	if best < 0 and within >= 0:
+		var host := instance_from_id(ids[within]) as GeometryInstance3D
+		bk = KIND.of(host, im, material(host, im, 0), boxes[within].size.y)
+		if bk != "-": best = within; bm = im; bd = INF
+	if best < 0: return {}
+	var own := instance_from_id(ids[best]) as GeometryInstance3D; var surf := -1
+	if I879.on and copy[best] != JOINED and bm.get_surface_count() > 1 and not own.material_override:
+		if not tables.has(best): tables[best] = I879.table(bm)
+		surf = I879.surface(bm, tables[best], own.global_transform * turn[best] if copy[best] >= 0 else own.global_transform, p, n)
+	if bd == INF and surf < 0 and bm.get_surface_count() > 1: return {}
+	return { node = own, mesh = bm, kind = bk, box = boxes[best], k = best, off = bd, surf = surf }
 
 ## (probe) what he stands on, by triangles: close to his soles, else further round them (some colliders stand off their picture)
 func feet(p: Vector3) -> Dictionary:

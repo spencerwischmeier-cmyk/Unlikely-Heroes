@@ -9,6 +9,7 @@ extends Node
 ## Hooks: kick216._surface() and _pre_step(). Dev: `--i657-log`, `--i657-probe`, `--i657-test`, `--i657-shots=<prefix>`.
 const Device := preload("res://scripts/device.gd")
 const I830 := preload("res://scripts/level/i830/i830.gd")
+const I879 := preload("res://scripts/level/i879/i879.gd")
 const I831 := preload("res://scripts/level/i831/i831.gd")
 const D := preload("res://scripts/level/i657/i657_drawn.gd")
 const S435 := preload("res://scripts/level/spike435/spike435.gd")
@@ -33,7 +34,7 @@ var _at := Vector3.INF
 var _kind := ""
 var _t := -1
 
-func _ready() -> void: inst = self
+func _ready() -> void: inst = self; I879.ask()
 func _exit_tree() -> void:
 	if inst == self: inst = null
 	if OS.get_cmdline_user_args().has("--i657-log"): print("[i657] ", stats, " pieces ", drawn.ids.size())
@@ -54,7 +55,7 @@ func _process(_dt: float) -> void:
 				continue
 			if not is_instance_valid(_g) or not _g.is_inside_tree(): _xs = []; continue
 			drawn.copy_in(_g, _i, _xs[_i]); _i += 1; continue
-		if _todo.is_empty(): ready_ = true; _xs = []; set_process(false); return
+		if _todo.is_empty(): I879.warm(); ready_ = true; _xs = []; set_process(false); return
 		var n := instance_from_id(_todo.pop_back()) as Node
 		if n == null or not n.is_inside_tree(): continue
 		_joined = null
