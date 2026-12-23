@@ -16,12 +16,16 @@ static func dish(dm: Node3D) -> void:
 	var l := dm.find_children("*", "MeshInstance3D", true, false)
 	if l.size() == 1: (l[0] as MeshInstance3D).mesh = load(DISH)
 
-## right after the deck was built: its rock is the last keel among L's children
+## right after the deck was built: its rock is the last keel among L's children. It is hidden, not freed: vis190 thins the small rock
+## cones by drawing a number for each in turn, and one cone less made it hide two others (t921: the cableway stand, the tipping deck)
 static func no_rock(L: Node3D) -> void:
 	if not ON: return
 	for i in range(L.get_child_count() - 1, -1, -1):
 		var k := L.get_child(i)
-		if k.is_in_group("g743_keel"): L.remove_child(k); k.free(); return
+		if k.is_in_group("g743_keel"):
+			k.remove_from_group("g743_keel"); (k as Node3D).visible = false
+			for c in k.get_children(): c.free()
+			return
 
 ## under the four legs of a lattice w wide (at its bottom) round c
 static func feet(parent: Node3D, c: Vector3, w: float, leg_t: float, mat: Material) -> void:
