@@ -19,6 +19,8 @@ extends RefCounted
 
 const TK := preload("res://scripts/level/terrace/tkit.gd")
 const JK := preload("res://scripts/level/junkyard/junk_kit.gd")
+const G961 := preload("res://scripts/level/g961/g961.gd")      # wall pieces lie on the walls you see (PC)
+const Market547 := preload("res://scripts/level/trim530/market547.gd")
 const Yard546 := preload("res://scripts/level/trim530/yard546.gd")
 const Trim := preload("res://scripts/level/look_trim.gd")
 const Device := preload("res://scripts/device.gd")
@@ -167,6 +169,7 @@ static func _torus(inner: float, outer: float) -> Mesh:
 
 ## add one instance to its batch; mat == null keeps the mesh's own materials (the junk kit's tyre and bale)
 static func _add(mesh: Mesh, mat: Material, xf: Transform3D, col := Color.WHITE, shadow := false) -> void:
+	if G961.ON and Market547.take(mesh, mat, xf, col, shadow): return      # g961: put up once its wall is found
 	var key := "%d_%d" % [mesh.get_instance_id(), mat.get_instance_id() if mat != null else 0]
 	if not _b.has(key): _b[key] = { mesh = mesh, mat = mat, xf = [], col = [], shadow = shadow }
 	var d: Dictionary = _b[key]
@@ -312,6 +315,7 @@ static func build(L: Node3D) -> void:
 	_keep.append([Vector2(0, 127), 4.0]); _keep.append([Vector2(0, 139), 4.5]); _keep.append([Vector2(0, 116), 3.5])
 	var stats := OS.get_cmdline_user_args().has("--look68-stats")
 	var counts := []
+	G961.begin()
 	for a in areas:
 		var sc := _scan(a[1])
 		counts.append("%s %d/%d/%d" % [a[0], sc.floors.size(), sc.walls.size(), sc.edges.size()])
@@ -325,6 +329,7 @@ static func build(L: Node3D) -> void:
 	if stats:
 		for k in _placed: print("[look68] ", k, " ", _placed[k].size(), " ", _placed[k] if k.begins_with("f_") or k == "interior" else "")
 	var batches := _flush(_root)
+	G961.end(L, _root, areas.map(func(a: Array) -> Rect2: return a[1]))
 	if not _blink.is_empty() and not Device.phone():
 		var bl := Node3D.new(); bl.set_script(preload("res://scripts/level/look68/look68_blink.gd")); bl.name = "Look68Blink"
 		bl.set("mats", _blink.duplicate()); bl.set("pos", _blink_pos.duplicate()); _root.add_child(bl)
@@ -459,14 +464,16 @@ static func _dress(sc: Dictionary, area: String) -> void:
 			if done: _note("form", wp); continue
 		# wear
 		if wcaps.vent > 0 and h >= 2.4 and roll > 0.9 and not _near("vent", wp, 7.0) and not _by_label(wp, 3.0) and not kept:
-			_vent(T); wcaps.vent -= 1; _note("vent", wp)
+			_vent(T); G961.let_go(); wcaps.vent -= 1; _note("vent", wp)
 		elif wcaps.conduit > 0 and h >= 2.6 and roll > 0.82 and not _near("conduit", wp, 8.0) and not _by_label(wp, 3.0) and not kept:
-			_conduit(T, minf(h, 3.4)); wcaps.conduit -= 1; _note("conduit", wp)
+			_conduit(T, minf(h, 3.4)); G961.let_go(); wcaps.conduit -= 1; _note("conduit", wp)
 		elif wcaps.patch > 0 and h >= 2.0 and roll > 0.62 and not _near("patch", wp, 3.2) and not _by_label(wp, 3.0):
-			_patch_panel(T, h); wcaps.patch -= 1; _note("patch", wp)
+			_patch_panel(T, h); G961.let_go(); wcaps.patch -= 1; _note("patch", wp)
 		if wcaps.seam > 0 and h >= 2.0 and _rng.randf() < 0.5 and not _near("seam", wp, 2.2) and not _by_label(wp, 2.6):
 			var sy := _rng.randf_range(1.2, minf(h - 0.3, 3.4))
-			_add(_quad(), _decal("seam"), T * _tf(Vector3(0, sy, 0.014), Vector3(_rng.randf_range(1.4, 2.4), 0.2, 1)), Color(0.08, 0.06, 0.05, 0.6))
+			G961.hold("seam", T, [])
+			_add(_hang() if G961.ON else _quad(), _decal("seam"), T * _tf(Vector3(0, sy + (0.1 if G961.ON else 0.0), 0.014), Vector3(_rng.randf_range(1.4, 2.4), 0.2, 1)), Color(0.08, 0.06, 0.05, 0.6))
+			G961.let_go()
 			wcaps.seam -= 1; _note("seam", wp)
 		if wcaps.streak > 0 and _rng.randf() < 0.55 and not _near("streak", wp, 1.8):
 			var len := _rng.randf_range(1.4, minf(h, 3.8))
@@ -474,11 +481,15 @@ static func _dress(sc: Dictionary, area: String) -> void:
 			var cr := _rng.randf()
 			if cr < 0.45: col = Color(0.5, 0.25, 0.1, 0.5)
 			elif cr < 0.6: col = Color(0.78, 0.74, 0.66, 0.22)   # salt-bleached run
+			G961.hold("streak", T, [])
 			_add(_hang(), _decal("streak"), T * _tf(Vector3(_rng.randf_range(-0.5, 0.5), minf(h, 4.2) - 0.15, 0.017), Vector3(_rng.randf_range(0.4, 1.1), len, 1)), col)
+			G961.let_go()
 			wcaps.streak -= 1; _note("streak", wp)
 		if wcaps.foot > 0 and not _near("foot", wp, 1.5):
 			var sw := _rng.randf_range(1.4, 2.8)
+			G961.hold("foot", T, [])
 			_add(_hang(), _decal("streak"), T * Transform3D(Basis(Vector3(0, 0, 1), PI) * Basis.from_scale(Vector3(sw, _rng.randf_range(0.5, 1.0), 1)), Vector3(0, 0.0, 0.019)), Color(0.08, 0.07, 0.06, 0.55))
+			G961.let_go()
 			wcaps.foot -= 1; _note("foot", wp)
 	if area == "junkyard": _interior(floors, fcaps, true)
 	_edges(edges)
@@ -556,6 +567,7 @@ static func _edges(edges: Array) -> void:
 # ---- wall pieces (T: origin on the wall at floor level, +z out of the wall, +y up)
 static func _vent(T: Transform3D) -> void:
 	var y := 0.9 + _rng.randf() * 0.9
+	G961.hold("vent", T, G961.box(0, y, 0.7, 0.45))
 	if Yard546.on(): Yard546.vent(_k(), T, y)
 	else: _add(TK.box_mesh(), _metal_tint(), T * _tf(Vector3(0, y, 0.14), Vector3(0.75, 0.5, 0.28)), Color(0.34, 0.34, 0.36), true)
 	for k in (0 if Yard546.on() else 4): _add(TK.box_mesh(), _tint(), T * _tf(Vector3(0, y - 0.15 + k * 0.1, 0.285), Vector3(0.64, 0.03, 0.02)), Color(0.05, 0.05, 0.06))
@@ -563,6 +575,7 @@ static func _vent(T: Transform3D) -> void:
 
 static func _conduit(T: Transform3D, hp: float) -> void:
 	var x := _rng.randf_range(-0.5, 0.5)
+	G961.hold("conduit", T, [Vector2(x, 1.1), Vector2(x - 0.2, 0.9), Vector2(x + 0.2, 0.9), Vector2(x - 0.12, hp - 0.2), Vector2(x + 1.3, hp - 0.2)])
 	if Yard546.on(): Yard546.fuse_box(_k(), T, x)
 	else: _add(TK.box_mesh(), _tint(), T * _tf(Vector3(x, 1.1, 0.12), Vector3(0.45, 0.55, 0.2)), Color(0.4, 0.42, 0.36), true)
 	_add(TK.sphere_mesh(), _glow(Color(1.0, 0.7, 0.2), 2.0), T * _tf(Vector3(x + 0.12, 1.28, 0.23), Vector3.ONE * 0.06))
@@ -575,6 +588,7 @@ static func _patch_panel(T: Transform3D, h: float) -> void:
 	var y := _rng.randf_range(0.8, maxf(1.0, minf(h - ph, 2.8)))
 	var x := _rng.randf_range(-0.5, 0.5)
 	var c := _paint()
+	G961.hold("patch", T, G961.box(x, y + ph / 2, w * 0.9, ph * 0.9))
 	_scrap("plate", T, Vector3(x, y + ph / 2, 0.05), Vector3(PI / 2, 0, _rng.randf_range(-0.05, 0.05)), Vector3(w, 1, ph), c, true)
 	for cx in [-1, 1]:
 		for cy in [-1, 1]:
