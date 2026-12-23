@@ -261,8 +261,10 @@ func _ambient(dt: float) -> void:
 		var b: MeshInstance3D = bars[i]
 		var h := 0.25 + 0.75 * absf(sin(t * (1.3 + i * 0.37) + i * 1.7)) * (1.0 if powered else 0.55 + 0.45 * float(int(t * 4.0 + i) % 3 == 0))
 		var full: float = b.get_meta("h")
+		preload("res://scripts/level/g809/g809.gd").moved(b)      # g809: the camera's props pass can put it under another parent
 		b.scale.y = lerpf(b.scale.y, h * full, 1.0 - exp(-8.0 * dt))
 		b.position.y = b.get_meta("y0") - full * 0.5 + b.scale.y * 0.5
+		b.set_meta("at", b.position.y)
 	if screen_t <= 0.0:
 		screen_t = 0.45
 		for l: Label3D in screen_labels:

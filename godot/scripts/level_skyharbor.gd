@@ -647,12 +647,14 @@ func _build_mast() -> void:
 		else: ledge(p.x, p.y, 2.5, 2.5, tops[i])
 	# dish deck on top with the relay dish (aligned by three cranks)
 	island("dish_deck", rect(C.x, C.z, 8, 8), 20.0, Color(0.8, 0.82, 0.86), 0.8)
+	preload("res://scripts/level/g809/g809.gd").no_rock(self)      # g809: no rock inside the tower
 	checkpoints.append({ pos = Vector3(16.5, 20.1, -36), r = 1.4 })
 	dish_pivot = Node3D.new(); dish_pivot.position = Vector3(C.x, 23.2, C.z - 0.5); add_child(dish_pivot)
 	F585.foot(self, cyl(Vector3(C.x, 20.6, C.z - 0.5), 0.55, 0.9, 1.2, mat_dark, 16), mat_dark, mat_white, mat_brass)
 	if ResourceLoader.exists("res://models/mast/relay_dish.glb"):
 		var dm: Node3D = load("res://models/mast/relay_dish.glb").instantiate()
 		dm.scale = Vector3.ONE * 2.65; dish_pivot.add_child(dm)
+		preload("res://scripts/level/g809/g809.gd").dish(dm)      # g809: no coil of cable in the air behind it
 	elif ResourceLoader.exists("res://models/kit/dish_small.glb"):
 		Kit.place(dish_pivot, "dish_small", Vector3(0, -1.7, 0), 0.0, 3.0, false)
 	dish_glow = M.glow(Color(1, 0.45, 0.1), 6.0)
