@@ -6,6 +6,8 @@ extends RefCounted
 ##           short (frog, mole) or thin (bird) the lowest part of the lap or the feet lay on the board and the seat of the pants
 ##           hung up to 19 cm over it. Now each person sits as far forward as it takes to get their weight on the seat and their shins
 ##           over its edge, no further.
+##   ASTRAY  on the last stretch to a prop, somebody whose path was cut or planned again counted as arrived wherever it ended. They
+##           then "leant" on a wall 12 m away: the body flew there and back in half a second each. Now they give the prop up.
 ##   STAY    whoever is seated or leaning back keeps their place in the crowd at that spot (see stay()).
 const Device := preload("res://scripts/device.gd")
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-l1083") and not Device.phone()
@@ -31,11 +33,19 @@ static func seat(was: Vector2, species: String, clip: String, k: float, sl: Dict
 	var zb := maxf((FRONT - back_z) * bk - k * f.y, float(sl.back_d) - was.y)      # the shins just over the edge, and never into the backrest
 	return Vector2(float(sl.seat_h) - k * f.x, float(sl.back_d) - zb)
 
+## use371.arrive, on their last stretch and out of path: are they too far from the spot to use it?
+static func astray(p: Dictionary, off: float) -> bool:
+	if not ON or off < DRIFT: return false
+	lost += 1
+	if LOG: print("[l1083] %s gave up a prop %.1f m away" % [p.species, off])
+	return true
+
+static var lost := 0
 const DRIFT := 0.6      # metres somebody's place in the crowd may be off the spot they sat down or leant back at
 static var put_back := 0
 
-## Somebody seated or leaning is drawn there from their place in the crowd, wherever that is. A few scripts move people out of
-## a cell that just got blocked, by up to 10 m; the body stayed, and slid all that way back in half a second on getting up.
+## Somebody seated or leaning is drawn there from their place in the crowd, wherever that is. If something moves that place
+## (a cell that just got blocked), the body would slide all the way back to it on getting up.
 static func stay(p: Dictionary) -> void:
 	if not ON or not p.has("sl") or not p.sl.has("stand") or (p.sl.ph != "in" and p.sl.ph != "on") or p.sl.on_layer != p.layer: return
 	var at: Vector3 = p.sl.stand
