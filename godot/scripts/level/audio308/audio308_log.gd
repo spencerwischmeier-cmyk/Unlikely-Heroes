@@ -140,7 +140,8 @@ func _report() -> void:
 	if park and park.CHECK: print("[audio308] CHECK wind-up lists: %d frames, %d enemy entries, %d differences" % [park.w_checks, park.w_seen, park.w_misses])
 	if park and park.CHECK: print("[audio308] CHECK parked sounds' own bus peak: max %.1f dB over %d frames with something parked (-200 = silent)" % [park.probe_max, park.probe_frames])
 	if park: print("[audio308]   parked now %.1f (avg), parks %d, resumes %d, handed back to owners %d" % [tot.get("parked", 0) / n, park.parks, park.resumes, park.handed])
-	else: print("[audio308]   parked now %.1f (avg), park off" % [tot.get("parked", 0) / n])
+	if park and park.quiet.ON: print("[o737]   faint loops parked in range %d times, out-of-range one-shots stopped %d%s" % [park.quiet.faint_parks, park.quiet.stopped, " (CHECK: closest any would have come before its end: %.1f m past its range, heard on %d frames)" % [park.quiet.late_min, park.quiet.late_in] if park.CHECK else ""])
+	if not park: print("[audio308]   parked now %.1f (avg), park off" % [tot.get("parked", 0) / n])
 	for b in AudioServer.bus_count:
 		var nm := AudioServer.get_bus_name(b)
 		var pk: Array = bus_pk.get(b, [0.0, 0.0, 1])
