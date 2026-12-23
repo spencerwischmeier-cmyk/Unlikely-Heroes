@@ -20,6 +20,7 @@ func _initialize() -> void:
 		_save("crack%d" % v, _crack(v), Kit.crack_tex(v), true)
 		_save("streak%d" % v, _streak(v), Kit.streak_tex(v))
 	_save("afc_star", _star(), Tex.crack(0, true))
+	_save("chev", _chev(), Kit.chevron_tex())
 	quit()
 
 func _save(key: String, img: Image, old: Texture2D, red := false) -> void:
@@ -54,6 +55,26 @@ func _ring(n: int, thick: float, dashed: bool, size: float, S: int) -> Image:
 				a *= clampf((arc * TAU / n + f * 0.03 / size) / px + 0.5, 0.0, 1.0)
 			a *= 0.7 + 0.3 * Kit._noise(x * k * 0.3, y * k * 0.3, 4)
 			a *= 1.0 - 0.7 * smoothstep(0.26, 0.36, fine.get_noise_2d(m.x * 11.0 + 90.0, m.y * 11.0))      # worn flecks
+			img.set_pixel(x, y, Color(1, 1, 1, a))
+	return img
+
+## the painted double arrow: two bent bars, 1.5 to 1.7 m across on the floor
+func _chev() -> Image:
+	const S := 384
+	const M := 1.6                                                   # metres across
+	var img := Image.create(S, S, false, Image.FORMAT_RGBA8)
+	for y in S:
+		for x in S:
+			var px := (x + 0.5) / S - 0.5; var py := (y + 0.5) / S - 0.5
+			var f := fine.get_noise_2d(px * M * 16.0, py * M * 16.0)
+			var d := -1.0                                            # how far inside the paint, in picture widths
+			for k in 2:
+				var v := py - absf(px) * 0.9 - (k * 0.38 - 0.28)
+				d = maxf(d, minf(minf(v, 0.17 - v) / 1.345, 0.48 - absf(px)))      # 1.345: the bar's slope
+			var a := clampf((d + f * 0.015 / M) * S + 0.5, 0.0, 1.0)
+			if a > 0.0:
+				a *= 0.85 * (0.7 + 0.3 * Kit._noise(x * 0.0625, y * 0.0625, 6))
+				a *= 1.0 - 0.7 * smoothstep(0.26, 0.36, fine.get_noise_2d(px * M * 11.0 + 90.0, py * M * 11.0))      # worn flecks
 			img.set_pixel(x, y, Color(1, 1, 1, a))
 	return img
 
