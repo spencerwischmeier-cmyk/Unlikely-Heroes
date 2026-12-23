@@ -71,20 +71,25 @@ func _make_room(at: Vector3) -> void:
 		var away := d.normalized() if d.length() > 0.05 else Vector3.FORWARD
 		b._startle(away, 1.0)
 
-func _face_fight(pl: CharacterBody3D, at: Vector3) -> void:
+## the facing toward the running story fight from `at` (NAN: no fight, or none to turn to)
+static func fight_yaw(at: Vector3) -> float:
 	var st = Game.story
-	if st == null or not st.active or st.index < 0 or st.index >= st.zones.size(): return
+	if st == null or not st.active or st.index < 0 or st.index >= st.zones.size(): return NAN
 	var z: Dictionary = st.zones[st.index]
-	if z.get("kind", "") == "setpiece": return     # (set pieces put Vesk back at their own start, facing their own way)
+	if z.get("kind", "") == "setpiece": return NAN     # (set pieces put Vesk back at their own start, facing their own way)
 	var goal := Vector3.INF
-	var boss: Node = get_tree().get_first_node_in_group("boss")
+	var boss: Node = Game.get_tree().get_first_node_in_group("boss")
 	if z.get("kind", "") == "boss" and boss is Node3D and not boss.get("dead"): goal = (boss as Node3D).global_position
 	elif z.has("rect"): var c: Vector2 = (z.rect as Rect2).get_center(); goal = Vector3(c.x, at.y, c.y)
-	if goal == Vector3.INF: return
+	if goal == Vector3.INF: return NAN
 	var to := goal - at; to.y = 0
-	if to.length() < 2.5: return
+	if to.length() < 2.5: return NAN
+	return atan2(to.x, to.z)
+
+func _face_fight(pl: CharacterBody3D, at: Vector3) -> void:
+	var yaw := fight_yaw(at)
+	if is_nan(yaw): return
 	var cam = Game.cam if "cam" in Game else null
-	var yaw := atan2(to.x, to.z)
 	var cur: float = float(cam.yaw) if cam and "yaw" in cam else pl.face_yaw
 	if absf(rad_to_deg(angle_difference(cur, yaw))) <= TURN: return
 	pl.face_yaw = yaw
