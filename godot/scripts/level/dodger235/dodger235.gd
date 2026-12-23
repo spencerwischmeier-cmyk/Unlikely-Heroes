@@ -75,6 +75,7 @@ func _fight(pl: Node3D) -> bool:
 	if is_instance_valid(life.get("_bot")): return true
 	if preload("res://scripts/level/dodger498/dodger498.gd").running(): return true   # dodger498: a City Run's clock is going
 	var bs = Game.story.get("boss") if Game.story else null
+	if bs == null: bs = get_tree().get_first_node_in_group("boss")   # f855: --enemy-test=boss drops a crane the story doesn't know; he flew his calm spots through those fights
 	return is_instance_valid(bs) and bs is Node3D and not bs.get("dead") and (bs as Node3D).global_position.distance_to(pl.global_position) < 60.0
 
 func _process(dt: float) -> void:
