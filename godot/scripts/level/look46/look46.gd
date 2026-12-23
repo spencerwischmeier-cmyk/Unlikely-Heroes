@@ -115,7 +115,7 @@ static func _shaft_mat() -> Material:
 	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	m.albedo_texture = t; m.vertex_color_use_as_albedo = true
+	m.albedo_texture = preload("res://scripts/level/g964/g964.gd").ray(t); m.vertex_color_use_as_albedo = true      # g964: soft ends too (PC)
 	_mats["shaft"] = m
 	return m
 

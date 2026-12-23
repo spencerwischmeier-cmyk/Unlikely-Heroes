@@ -1634,6 +1634,7 @@ func _build_flames() -> void:
 		var outer := MeshInstance3D.new(); var om := CylinderMesh.new()
 		om.top_radius = 0.08; om.bottom_radius = 0.012; om.height = 0.75; om.radial_segments = 12; om.rings = 1
 		outer.mesh = om; outer.position.y = -0.37; outer.material_override = flame_mat_outer
+		preload("res://scripts/level/g964/g964.gd").flame(core, flame_mat_core); preload("res://scripts/level/g964/g964.gd").flame(outer, flame_mat_outer)      # g964: soft sides (PC)
 		for mi in [core, outer]:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			pivot.add_child(mi)
