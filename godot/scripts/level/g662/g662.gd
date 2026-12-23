@@ -8,6 +8,7 @@ extends Node
 ## decal358 (which cuts floor stains down to a flat slab) doesn't see them. Characters are not on layer 1 (decal358), so stay dry.
 const Device := preload("res://scripts/device.gd")
 const S := preload("res://scripts/level/g662/g662_spots.gd")
+const G845 := preload("res://scripts/level/g845/g845.gd")
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-g662")
 const WET := Color(0.02, 0.022, 0.028)   # what the stain is mixed towards
 const FAR := 26.0                        # gone at this distance, in metres
@@ -22,16 +23,20 @@ func _ready() -> void:
 	_tex.wet = ImageTexture.create_from_image(img)
 	for k in ["base", "line", "streak0", "streak1", "streak2"]: _tex[k] = load("res://textures/g662/%s.png" % k)
 	for i in range(0, S.LEDGE.size(), 6):
+		if G845.ON and G845.NO_LEDGE.has(i / 6): continue
 		var n := Vector3(sin(S.LEDGE[i + 3]), 0, cos(S.LEDGE[i + 3])); var l := S.LEDGE[i + 4]
 		# across the wall, out of it, down it
-		_add("streak%d" % (i / 6 % 3), Transform3D(Basis(n.cross(Vector3.DOWN), n, Vector3.DOWN), _at(S.LEDGE, i) - Vector3(0, l * 0.5, 0)), Vector3(S.LEDGE[i + 5], 0.16, l), 0.52, 0.6)
+		_add("streak%d" % (i / 6 % 3), Transform3D(Basis(n.cross(Vector3.DOWN), n, Vector3.DOWN), _at(S.LEDGE, i, G845.LEDGE) - Vector3(0, l * 0.5, 0)), Vector3(S.LEDGE[i + 5], 0.16, l), 0.52, 0.6)
 	for i in range(0, S.LINE.size(), 6):
-		_add("line", Transform3D(Basis(Vector3.UP, S.LINE[i + 3]), _at(S.LINE, i)), Vector3(S.LINE[i + 4], 0.16, S.LINE[i + 5]), 0.8, 0.6)
+		if G845.ON and G845.NO_LINE.has(i / 6): continue
+		_add("line", Transform3D(Basis(Vector3.UP, S.LINE[i + 3]), _at(S.LINE, i, G845.LINE)), Vector3(S.LINE[i + 4], 0.16, S.LINE[i + 5]), 0.8, 0.6)
 	for i in range(0, S.BASE.size(), 6):
 		# from just over the floor up: the floor round a puddle has its own damp edge (g654). No normal fade: it is there for the sides
-		_add("base", Transform3D(Basis(Vector3.UP, S.BASE[i + 3]), _at(S.BASE, i) + Vector3(0, 0.03 + TALL * 0.5, 0)), Vector3(S.BASE[i + 4] * 3.6, TALL, S.BASE[i + 5] * 3.6), 0.8, 0.0)
+		_add("base", Transform3D(Basis(Vector3.UP, S.BASE[i + 3]), _at(S.BASE, i) + Vector3(0, 0.03 + TALL * 0.5, 0)), Vector3(S.BASE[i + 4] * 3.6, TALL, S.BASE[i + 5] * 3.6), G845.DAMP if G845.ON else 0.8, 0.0)
 
-func _at(a: Array[float], i: int) -> Vector3: return Vector3(a[i], a[i + 1], a[i + 2])
+func _at(a: Array[float], i: int, moved := {}) -> Vector3:
+	if G845.ON and moved.has(i / 6): return moved[i / 6]
+	return Vector3(a[i], a[i + 1], a[i + 2])
 
 func _add(tex: String, xf: Transform3D, size: Vector3, strength: float, normal_fade: float) -> void:
 	var RS := RenderingServer
