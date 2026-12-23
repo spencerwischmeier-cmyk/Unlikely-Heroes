@@ -10,3 +10,6 @@ static func build(L) -> void:
 	var V = preload("res://scripts/level/load614/load614.gd").dev("res://scripts/level/shadow498/shadow498_shots.gd")
 	if V and V.arg() != "":
 		var v: Node = V.new(); v.name = "Shadow498Shots"; L.add_child(v)
+	var W = preload("res://scripts/level/load614/load614.gd").dev("res://scripts/level/g901/g901_shots.gd")
+	if W and W.arg() != "":
+		var w: Node = W.new(); w.name = "G901Shots"; L.add_child(w)
