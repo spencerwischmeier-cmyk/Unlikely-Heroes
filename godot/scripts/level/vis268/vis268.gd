@@ -101,6 +101,25 @@ func _ships_setup() -> void:
 	_lists = lists
 	if _log: print("[vis268] ship lists ", _lists.map(func(a): return a.size()))
 
+const O775 := preload("res://scripts/level/o775/o775.gd")     # o775: idle work left out
+var _far775 := {}          # id of a ship nothing lifts -> where it was measured (x, z) and the metres it may fly before it can come within 70 m of an island
+var _no_ships := OS.get_cmdline_user_args().has("--no-vis268-ships")
+
+## still too far out for the islands to matter
+func _clear(id: int, gp: Vector3) -> bool:
+	if not _far775.has(id): return false
+	var m: Vector3 = _far775[id]
+	var out := Vector2(gp.x - m.x, gp.z - m.y).length_squared() < m.z * m.z
+	if O775.CHECK and out: O775.note("vis268", _dist_h(gp) >= 70.0)
+	return out
+
+## how high it has to be held here (0 from 70 m off the islands)
+func _need(id: int, gp: Vector3, lift: float) -> float:
+	var d := _dist_h(gp)
+	if d > 72.0 and lift <= 0.0: _far775[id] = Vector3(gp.x, gp.z, d - 71.0)
+	else: _far775.erase(id)
+	return 42.0 * (1.0 - smoothstep(40.0, 70.0, d))
+
 func _dist_h(p: Vector3) -> float:
 	var d := 1e9
 	for r in _rects:
@@ -110,7 +129,7 @@ func _dist_h(p: Vector3) -> float:
 	return d
 
 func _process(dt: float) -> void:
-	if _a.has("--no-vis268-ships"): return
+	if _no_ships: return
 	_t -= dt
 	var cam := get_viewport().get_camera_3d()
 	for lst in _lists:
@@ -119,9 +138,10 @@ func _process(dt: float) -> void:
 			if nd == null or not is_instance_valid(nd) or not nd.visible: continue
 			var id := nd.get_instance_id()     # (soak495: keyed by id, not the ship)
 			var gp := nd.global_position
-			var need := 42.0 * (1.0 - smoothstep(40.0, 70.0, _dist_h(gp)))
-			# the lift eases (at most 4 m/s) toward what is needed, so entering or leaving a walkway's 40 m never snaps
+			if O775.ON and not _log and _clear(id, gp): continue
 			var lift: float = _lift.get(id, 0.0)
+			var need := _need(id, gp, lift)
+			# the lift eases (at most 4 m/s) toward what is needed, so entering or leaving a walkway's 40 m never snaps
 			var want := maxf(0.0, need - gp.y)
 			lift += clampf(want - lift, -4.0 * dt, 4.0 * dt)
 			_lift[id] = lift

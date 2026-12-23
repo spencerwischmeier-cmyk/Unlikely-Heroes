@@ -49,10 +49,30 @@ static func units(_L: Node) -> Array:
 		if _signs[i].has("root") and not is_instance_valid(_signs[i].root): _signs.remove_at(i)
 	return _signs
 
+const O775 := preload("res://scripts/level/o775/o775.gd")     # o775: idle work left out
+static var _close_l: Array = []
+static var _close_t := 0
+static var _close_n := -1
+static var _close_at := Vector3.INF
+
+## a board is only ever hidden for standing between the lens and Vesk: the signs near the lens, and any still hidden
+static func _close(all: Array) -> Array:
+	var cam := (Engine.get_main_loop() as SceneTree).root.get_camera_3d()
+	if cam == null: return all
+	var at := cam.global_position
+	_close_t -= 1
+	if _close_t <= 0 or _close_n != all.size() or at.distance_squared_to(_close_at) > 25.0:
+		_close_t = 12; _close_n = all.size(); _close_at = at
+		_close_l = all.filter(func(u): return u.off or not is_instance_valid(u.root) or not u.root.is_inside_tree() or at.distance_squared_to((u.root as Node3D).global_position) < 40.0 * 40.0)
+	if O775.CHECK:
+		for u in all:
+			if not _close_l.has(u) and not u.ms.is_empty() and is_instance_valid(u.ms[0]): O775.note("cam293", (u.ms[0].layers == 0) == u.off)
+	return _close_l
+
 ## the lettering follows its board (Cam293Signs node, every frame; a flag change only)
 static func sync_labels() -> void:
 	const LH := preload("res://scripts/level/cam146/lens_hide.gd")
-	for u in _signs:
+	for u in (_close(_signs) if O775.ON else _signs):
 		if u.ms.is_empty(): continue
 		var m = u.ms[0]
 		if not is_instance_valid(m): continue

@@ -811,6 +811,10 @@ func _debug_start() -> void:
 func _build_city() -> void:
 	pass
 
+const O775 := preload("res://scripts/level/o775/o775.gd")     # o775: idle work left out
+var _spin_near: Array = []      # the swing hooks near enough the lens to see their rings turn
+var _spin_t := 0
+
 func _physics_process(dt: float) -> void:
 	t += dt
 	for m in movers:
@@ -819,9 +823,17 @@ func _physics_process(dt: float) -> void:
 		var u: float = preload("res://scripts/level/ridefeel391/ridefeel391.gd").u(m)   # ridefeel391: smootherstep legs for rides that hold at stops (else the cosine)
 		m.body.position = m.a.lerp(m.b, u)
 	for b in bouncers:
+		if O775.ON and b.squash == 0.0 and b.get("flat", false): continue
+		b.flat = b.squash == 0.0
 		b.squash = maxf(0.0, b.squash - dt * 5)
 		b.node.scale = Vector3(1 + b.squash * 0.15, 1 - b.squash * 0.3, 1 + b.squash * 0.15)
-	for h in hooks:
+	if O775.ON:
+		_spin_t -= 1
+		if _spin_t <= 0:
+			_spin_t = 30
+			var cam := get_viewport().get_camera_3d()
+			_spin_near = hooks.filter(func(h): return cam == null or (h as Node3D).global_position.distance_squared_to(cam.global_position) < 110.0 * 110.0)
+	for h in (_spin_near if O775.ON else hooks):
 		var ring: Node3D = h.get_meta("ring")
 		ring.rotate_y(dt)
 	for tb in turbines:

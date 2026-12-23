@@ -1,6 +1,7 @@
 extends Node
 ## o736: puts groups to sleep and wakes them, once the camera has its place for the frame.
 const O736 := preload("res://scripts/level/o736/o736.gd")
+const O775 := preload("res://scripts/level/o775/o775.gd")
 const NEAR := 12.0        # m from Vesk to the box
 const FAR := 90.0         # m: from here a group that is in view moves every other call (terrace_life has done so from 75 m)
 const SETTLE := 15.0      # s before a group is measured (the level's pieces come in and are dressed up to then)
@@ -41,6 +42,7 @@ func _process(dt: float) -> void:
 				if r.never: continue
 			if not seen(r, pp): r.asleep = true
 			r.far = pp.distance_squared_to(pp.clamp(r.box.position, r.box.end)) > FAR * FAR
+	if O775.CHECK: O775.look(cam)
 	if gone: groups = groups.filter(func(r): return is_instance_valid(r.o))
 
 func seen(r: RefCounted, pp: Vector3) -> bool:
