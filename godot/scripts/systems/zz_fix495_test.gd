@@ -83,6 +83,7 @@ func _boss() -> void:
 		_ok("behind Vesk it is drawn", _drawn(n))
 	# the boss writes every crate's charge as it slams (1.0, 0.6, 0.0): it stands still while the test drives one crate
 	var boss: Node = get_tree().get_first_node_in_group("boss")
+	if boss == null: _ok("the Crane Bot is there (run with --enemy-test=boss)", false); _done(); return      # t685: hung until the time limit
 	boss.set_physics_process(false)
 	for calm in [false, true]:
 		Game.reduce_flash = calm

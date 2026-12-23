@@ -84,7 +84,11 @@ func _test() -> void:
 		for p in a.spots: box = box.expand(p)
 		var meshes := _drawn(box.grow(8.0))
 		var hits := {}; var trips := 0; var to: Array = a.birds.map(func(b): return b.to); var into := 0.0; var n := 0; var top := 0.0
-		for i in 1500:
+		# t685: the yard's birds find a clear way only about every 10 s, so 1500 frames (about 50 s) had 2 trips now and then. Up to
+		# 120 s of their own clock for the same three trips; every look at the birds counts for the other checks too.
+		var from: float = A._t
+		for i in 12000:
+			if i >= 1500 and (trips >= 3 or A._t - from > 120.0): break
 			await _frames(1)
 			for k in a.birds.size():
 				var b = a.birds[k]
@@ -100,7 +104,7 @@ func _test() -> void:
 					for m in meshes:
 						if is_instance_valid(m) and m.is_visible_in_tree() and (m.global_transform * m.mesh.get_aabb()).has_point(b.pos) and _touch(m, b.pos): hits["drawn " + str(m.get_path()).right(70)] = b.pos.snapped(Vector3.ONE * 0.1)
 		_check("%s: birds keep clear (%d meshes looked at) %s" % [a.nm, meshes.size(), hits], hits.is_empty())
-		_check("%s: %d trips, top speed %.1f, nose to the wind %.2f while hanging" % [a.nm, trips, top, into / maxf(n, 1)], trips >= 3 and n > 0 and into / maxf(n, 1) > 0.75)
+		_check("%s: %d trips in %.0f s, top speed %.1f, nose to the wind %.2f while hanging" % [a.nm, trips, A._t - from, top, into / maxf(n, 1)], trips >= 3 and n > 0 and into / maxf(n, 1) > 0.75)
 		var near: Array = a.birds.filter(func(b): return b.k >= 1.0); var y0 := 0.0; var y1 := 0.0
 		for b in near: y0 += (b.pos.y - b.spots[b.to].y) / near.size()
 		for i in 420: A.A._fight = true; await _frames(1)

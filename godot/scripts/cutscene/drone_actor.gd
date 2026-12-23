@@ -95,6 +95,7 @@ func _ready() -> void:
 	_build_jets()
 	_shadows(model)
 	_build_lids()
+	preload("res://scripts/level/g649/g649.gd").dress(self)   # g649: his finish up close (PC)
 
 ## A glowing flame cone under each jet pod (points down; length follows the jet power).
 func _build_jets() -> void:
@@ -202,4 +203,7 @@ func _process(dt: float) -> void:
 	for f in jets:
 		(f as Node3D).scale = Vector3(1.0, maxf(0.001, pw * randf_range(0.8, 1.15)), 1.0)
 		(f as Node3D).visible = pw > 0.02
-	for jm in jet_mats: (jm as StandardMaterial3D).albedo_color.a = clampf(pw, 0.0, 1.0) * randf_range(0.45, 0.85)
+	for jm in jet_mats:
+		var ja := clampf(pw, 0.0, 1.0) * randf_range(0.45, 0.85)
+		if jm is ShaderMaterial: (jm as ShaderMaterial).set_shader_parameter("power", ja)   # g649's plumes
+		else: (jm as StandardMaterial3D).albedo_color.a = ja
