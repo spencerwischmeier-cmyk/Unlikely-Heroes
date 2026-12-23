@@ -8,6 +8,7 @@ const M := preload("res://scripts/mats.gd")
 const P32 := preload("res://scripts/polish32.gd")
 const I91 := preload("res://scripts/level/inter91/inter91.gd")   # inter91: wading and tree-shake registries
 const B506 := preload("res://scripts/level/bloom506/bloom506.gd")   # bloom506: flower heads and leaf rosettes with a shape (PC)
+const G749 := preload("res://scripts/level/g749/g749.gd")   # wet edge and froth along the stone, calm far water (PC)
 const L582 := preload("res://scripts/level/lily582/lily582.gd")   # coping stones along the streams (PC)
 const G636 := preload("res://scripts/level/g636/g636.gd")   # g636: clipped hedges, stems, turf edges (PC)
 const DIR := "res://models/gardens/"
@@ -361,7 +362,8 @@ func channel(a: Vector2, b: Vector2, y: float, wide := 1.0, h := 0.35) -> void:
 		var size := Vector3(len, h, 0.2) if along_x else Vector3(0.2, h, len)
 		add_inst("stone", box_mesh, stone_mat, Transform3D(Basis().scaled_local(size), Vector3(mid.x + off.x, y + h / 2, mid.y + off.y)))
 	add_inst("stone", box_mesh, stone_mat, Transform3D(Basis().scaled_local(Vector3(len if along_x else wide, 0.1, wide if along_x else len)), Vector3(mid.x, y + 0.05, mid.y)))
-	water(mid.x, mid.y, len if along_x else wide, wide if along_x else len, y + h * 0.7, dir * 0.6)
+	var sheet := water(mid.x, mid.y, len if along_x else wide, wide if along_x else len, y + h * 0.7, dir * 0.6)
+	if G749.ON: sheet.mesh = G749.stream(len if along_x else wide, wide if along_x else len)
 
 ## a waterfall sheet pouring from top (centre of its lip) down `drop` metres, facing out along `out` (xz)
 func waterfall(top: Vector3, out: Vector2, width := 2.0, drop := 26.0) -> void:
