@@ -23,6 +23,7 @@ extends Node
 ## Global RNG rule (idle367): its own RandomNumberGenerator only.
 ## Off: `--no-sitlean373`. Logger: sitlean373_log.gd (`--sitlean373-log=<dir>/<tag>`).
 
+const L1083 := preload("res://scripts/level/l1083/l1083.gd")
 const U := preload("res://scripts/level/use371/use371.gd")
 const Device := preload("res://scripts/device.gd")
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-sitlean373")
@@ -268,7 +269,7 @@ func _start(c: Node, p: Dictionary, s: Dictionary, mode: String, clip: String, t
 func _in(p: Dictionary) -> void:
 	var sl: Dictionary = p.sl
 	var ap: AnimationPlayer = p.ap
-	sl.ph = "in"; sl.pt = 0.0
+	sl.ph = "in"; sl.pt = 0.0; sl.stand = p.pos; sl.on_layer = p.layer
 	if sl.mode == "sit":
 		ap.play("sl/sit_down", 0.3); p.anim = "sl/sit_down"
 	else:
@@ -291,6 +292,7 @@ static func stand(p: Dictionary, quick: bool) -> bool:
 
 func _out(p: Dictionary, quick: bool) -> void:
 	var sl: Dictionary = p.sl
+	L1083.stay(p)
 	sl.ph = "out"; sl.sp = QUICK if quick else 1.0
 	sl.from = sl.cur
 	p.u371_on = false if quick else p.get("u371_on", false)
@@ -323,6 +325,7 @@ func _step(p: Dictionary, dt: float) -> void:
 	var sl: Dictionary = p.sl
 	var m: Node3D = sl.m
 	if not is_instance_valid(m) or p.state == "gone": clear(p); return
+	L1083.stay(p)
 	# someone else took them over (a scare, a wave, a hop out of Vesk's way): back on the floor quickly
 	if sl.ph != "pop" and (p.state != "react" or not (String(p.anim).begins_with("sl/") or (sl.ph == "out" and p.anim == "idle"))):
 		if sl.ph == "turn":         # still on their feet: just let go
