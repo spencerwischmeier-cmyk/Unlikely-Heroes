@@ -301,7 +301,7 @@ func _edges_at(f: Vector3, cells: Dictionary) -> void:
 
 ## s694: `--ledge359-scan=<out> --ledge359-fillers[=n]` keeps only the edges with one of the invisible gap fillers (snag320,
 ## stuck497) within 1.5 m of the lip (measured flat; =n: the n nearest grabbable ones of each filler), and prints every filler
-## with how many edges it has. The probe then says how many tries met a filler in the air ("fillair"), and "each" gives every try: L/R start (stand point / run-up), + stood on top,
+## with how many edges it has. The probe then says how many tries met a filler in the air ("fillair"), and "each" gives every try: L/R start (stand point / run-up), + stood on top (# on a filler's top),
 ## o got over the top but came down past it, - never got up there; f met a filler in the air.
 func _near_fillers(lines: PackedStringArray) -> PackedStringArray:
 	var F := preload("res://scripts/level/snag320/snag320.gd")
@@ -429,6 +429,14 @@ func _plan(mode: String, h: float) -> Array:
 		"dashin": return [3.0, [[0.0, "move_forward", true], [0.08, "dash", true], [0.5, "dash", false]]]
 	return [1.0, []]
 
+## `--ledge359-ends` prints where each try ended.
+## s722: what he stands on is a gap filler's flat top beside the ledge, not the ledge
+func _on_filler() -> bool:
+	for i in p.get_slide_collision_count():
+		var c := p.get_slide_collision(i); var o := c.get_collider() as CollisionObject3D
+		if o != null and c.get_normal().y > 0.7: return o.collision_layer == 1 << 23
+	return false
+
 func _cam() -> Camera3D:
 	return get_viewport().get_camera_3d()
 
@@ -492,7 +500,7 @@ func _probe(edges: Array) -> void:
 			var cam_prev := _cam().global_position if _cam() else Vector3.ZERO
 			var since_catch := 9.0; var ins_t := 0.0
 			var since_crest := 9.0; var cam_try := 0.0
-			var reach_t := false; var caught := false; var fill_t := false; var over_t := false
+			var reach_t := false; var caught := false; var fill_t := false; var over_t := false; var on_fill := false
 			var fwd_off := false
 			var jp_prev := false; var last_press := -9.0
 			while t < 2.6:
@@ -598,16 +606,17 @@ func _probe(edges: Array) -> void:
 				if on_top and not fwd_off and t > 0.2:
 					fwd_off = true; Input.action_release("move_forward"); Input.action_release("dash")
 				if p.grounded and absf(gp.y - lip.y) < 0.3 and (gp - lip).dot(into) > -0.1 and Vector2(gp.x - lip.x, gp.z - lip.z).length() < 2.5:
-					res.ok += 1; break
+					res.ok += 1; on_fill = _on_filler(); break
 				prev = gp; vy_prev = p.velocity.y
 				if gp.y < low.y - 5.0: break
+			if args.has("--ledge359-ends"): print("   end %d %s %s at %.2v (from the lip: in %.2f, along %.2f, up %.2f)%s%s" % [tr, mode, "UP" if res.ok > ok0 else "over" if over_t else "no", p.global_position, (p.global_position - lip).dot(into), (p.global_position - lip).dot(Vector3(-into.z, 0, into.x)), p.global_position.y - lip.y, " filler met" if fill_t else "", " stands on filler" if on_fill else ""])
 			_release_all()
 			if since_crest < 8.0 or caught:
 				var ck := "camc" if caught else "camn"
 				res[ck + "_n"] = int(res.get(ck + "_n", 0)) + 1
 				if cam_try > 1.0: res[ck + "_big"] = int(res.get(ck + "_big", 0)) + 1
 			if reach_t: res.reach += 1
-			each += ("+" if res.ok > ok0 else "o" if over_t else "-") + ("f" if fill_t else ".")
+			each += ("#" if on_fill else "+" if res.ok > ok0 else "o" if over_t else "-") + ("f" if fill_t else ".")
 			if fill_t: res["fill"] = int(res.get("fill", 0)) + 1
 			if reach_t and not caught and res.ok == 0: res.reach_miss += 1
 		for k in ["ok", "ledge", "step", "vault", "pop", "bad_catch", "inside", "reach_miss"]: tot[k] += res[k]

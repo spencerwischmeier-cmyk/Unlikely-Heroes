@@ -244,7 +244,7 @@ func _pair(L: Node3D, a: Array, b: Array, log_on: bool) -> bool:
 		v3.append(Vector3(hull[i].x - m.x, 0, hull[i].y - m.y)); v3.append(Vector3(hull[i].x - m.x, y1 - y0, hull[i].y - m.y))
 	var on := _host
 	if on == null or ha or hb:
-		on = StaticBody3D.new(); on.name = "Stuck497Fill"; on.set_meta("snag320", true)
+		on = StaticBody3D.new(); on.name = "Stuck497Fill"; on.set_meta("snag320", true); on.set_meta("stuck497", true)
 		on.collision_layer = S.SLOT_LAYER; on.collision_mask = 0
 		L.add_child(on); S.bodies.append(on)
 		if ha or hb: follow.append([on, a[0] if ha else b[0]])
