@@ -177,8 +177,10 @@ func _ready() -> void:
 		get_tree().create_timer(0.05).timeout.connect(func(): Game.cutscene_started.emit(id))
 
 func _on_started(id: String) -> void:
+	var off: bool = start_args.has("no-cutscenes") or start_args.has("no-cut-" + id) or scene_path(id) == ""
+	if not off and preload("res://scripts/level/f886/f886.gd").hold(self, id): return   # f886: the pause menu, the shop, a knockout or another scene has the screen
 	if playing != "": return
-	if start_args.has("no-cutscenes") or start_args.has("no-cut-" + id) or scene_path(id) == "":
+	if off:
 		_emit_finished.call_deferred(id); return
 	_run(id)
 	if S322.on: S322.carry(self)   # subs322: a line still being said as the cutscene starts keeps its subtitle (in this box)

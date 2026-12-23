@@ -20,6 +20,7 @@ func _ready() -> void:
 
 func _downed() -> void:
 	if busy: return
+	if preload("res://scripts/level/f886/f886.gd").scene(): preload("res://scripts/level/f886/f886.gd").patch_up(self); return   # f886
 	busy = true
 	Snd.bark("dodger", "fall", 0.0)
 	Engine.time_scale = 0.3

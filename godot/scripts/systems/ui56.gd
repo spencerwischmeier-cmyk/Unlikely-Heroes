@@ -226,6 +226,7 @@ func _draw_title() -> void:
 
 # ---------------------------------------------------------------- knockout
 func _ko_start() -> void:
+	if preload("res://scripts/level/f886/f886.gd").scene(): return   # f886
 	ko_t0 = _rt(); ko.visible = true
 
 func _draw_ko() -> void:
