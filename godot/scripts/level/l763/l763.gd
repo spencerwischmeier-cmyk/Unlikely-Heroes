@@ -33,13 +33,14 @@ static func _calm(c, p: Dictionary) -> bool:
 static func stalled(c, p: Dictionary, tgt: Vector3, dt: float) -> bool:
 	if not ON or not _calm(c, p) or p.get("tipper", false): return false
 	var d := Vector2(tgt.x - p.pos.x, tgt.z - p.pos.z).length()
-	var w: Dictionary = p.get_or_add("l763", {pi = -1, tgt = tgt, best = d, t = 0.0, skip = false})
+	var w: Dictionary = p.get_or_add("l763", {pi = -1, tgt = tgt, best = d, t = 0.0, skip = false, at = p.pos})
 	if w.pi != p.pi or w.tgt != tgt:
-		# (a skipped point does not start the count again: only getting nearer to the next one does)
+		# a new point starts the count again only for someone who has moved: a skipped point does not, nor does the new path
+		# asked for every frame by a walker whose way round Vesk is blocked
 		w.pi = p.pi; w.tgt = tgt; w.best = d
-		if not w.skip: w.t = 0.0
+		if p.pos.distance_to(w.at) > 0.6: w.at = p.pos; w.t = 0.0; w.skip = false
 	elif d < float(w.best) - 0.25:
-		w.best = d; w.t = 0.0; w.skip = false
+		w.best = d; w.t = 0.0; w.skip = false; w.at = p.pos
 	w.t = float(w.t) + dt
 	if w.t > STALL_S and not w.skip:
 		w.skip = true
