@@ -110,6 +110,7 @@ func fill(job: Dictionary) -> void:
 # ------------------------------------------------------------------ materials
 func dress(g: GeometryInstance3D, m: ArrayMesh) -> void:
 	if g.has_meta(&"draw498"): return                              # g1034: a batch's old shadow copy, emptied once draw498 joined the shadows: nothing to draw
+	if g is MeshInstance3D and (g as MeshInstance3D).mesh != m: return      # it draws another mesh since it was listed (o1053's joined shadow copy)
 	for i in m.get_surface_count():
 		if m.surface_get_format(i) & Mesh.ARRAY_FORMAT_CUSTOM0 == 0: continue
 		var src: Material = g.material_override

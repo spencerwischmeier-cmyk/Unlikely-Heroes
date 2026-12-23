@@ -30,6 +30,7 @@ const HOOK1 := Vector3(37.8, 29.4, -47.0)
 const HOOK2 := Vector3(29.2, 29.4, -41.9)
 const RING_Y := 16.2                           # maintenance ring round the tower
 const G872 := preload("res://scripts/level/g872/g872.gd")      # two loot crates clear of the generator and the sign (PC)
+const G1058 := preload("res://scripts/level/g1058/g1058.gd")         # windsocks, lamp seats, pole feet, lift ropes (PC)
 const G809 := preload("res://scripts/level/g809/g809.gd")            # feet under the bare lattices (PC)
 const T586 := preload("res://scripts/level/truss586/truss586.gd")   # rolled steel sections, joints and feet (PC)
 const G634 := preload("res://scripts/level/g634/g634.gd")            # joists, bolts and grating on the decks (PC)
@@ -301,12 +302,12 @@ static func pennant(parent: Node3D, top: Vector3, dir: Vector3, length: float, c
 	parent.add_child(mi)
 
 static func flag_pole(parent: Node3D, fx: Node3D, base: Vector3, h: float, dir: Vector3, col: Color, mat: ShaderMaterial) -> void:
-	cylm(parent, base + Vector3(0, h * 0.5, 0), 0.05, 0.08, h, mats.steel, 8)
+	cylm(parent, base + Vector3(0, h * 0.5, 0), 0.05, 0.08, h, mats.steel, 8); G1058.foot(parent, base, mats.steel)
 	sphere(parent, base + Vector3(0, h + 0.05, 0), 0.09, mats.brass)
 	pennant(parent, base + Vector3(0, h - 0.1, 0), dir, 2.2, col, mat)
 
 static func windsock(parent: Node3D, fx: Node3D, base: Vector3, h: float, dir: Vector3, gust := "") -> void:
-	cylm(parent, base + Vector3(0, h * 0.5, 0), 0.05, 0.08, h, mats.white, 8)
+	cylm(parent, base + Vector3(0, h * 0.5, 0), 0.05, 0.08, h, mats.white, 8); G1058.foot(parent, base, mats.steel)
 	var piv := Node3D.new(); piv.position = base + Vector3(0, h, 0); parent.add_child(piv)
 	var ring := TorusMesh.new(); ring.inner_radius = 0.22; ring.outer_radius = 0.28
 	var rm := MeshInstance3D.new(); rm.mesh = ring; rm.material_override = mats.steel; rm.rotation.x = PI / 2; rm.position.z = 0.1
@@ -317,7 +318,7 @@ static func windsock(parent: Node3D, fx: Node3D, base: Vector3, h: float, dir: V
 		var cm := CylinderMesh.new(); cm.top_radius = 0.26 - k * 0.045; cm.bottom_radius = 0.26 - (k + 1) * 0.045; cm.height = 0.42; cm.radial_segments = 10; cm.rings = 1
 		var mi := MeshInstance3D.new(); mi.mesh = preload("res://scripts/level/clank537/clank537.gd").sock(k, cm)   # clank537
 		mi.material_override = M.cloth(Color(0.95, 0.4, 0.15) if k % 2 == 0 else Color(0.95, 0.93, 0.88))
-		mi.rotation.x = PI / 2; mi.position.z = 0.21 + k * 0.42
+		mi.rotation.x = G1058.sock_turn(); mi.position.z = 0.21 + k * 0.42
 		sock.add_child(mi)
 	fx.socks.append({ pivot = piv, sock = sock, dir = dir, gust = gust, phase = randf() * TAU })
 
@@ -460,14 +461,16 @@ static func _helix(L: Node3D, fx: Node3D, root: Node3D) -> void:
 		obox(root, b, Vector3(1.15, 0.16, len), mid - up * 0.08, mats.grate)
 		obox(root, b, Vector3(1.2, 0.05, len), mid - up * 0.2, mats.steel, false)
 		G634.step(b, mid, 1.15, len, 0.225)
+		var ra := G1058.corner(aa, rad); var rb := G1058.corner(ab, rad)      # g1058: rails that meet at the corners
 		# outer rail (solid) and inner guard (solid, a thin pipe to look at)
 		obox(root, b, Vector3(0.08, 0.9, len), mid - rad * 0.62 + up * 0.45, null)
 		if i > 0:   # the first step is open on the outside: that's where the bridge from the deck joins
 			obox(root, b, Vector3(0.08, 1.05, len), mid + rad * 0.62 + up * 0.5, null)
-			strut(root, pa + rad * 0.62 + Vector3(0, 1.0, 0), pb + rad * 0.62 + Vector3(0, 1.0, 0), 0.07, mats.white)
-			strut(root, pa + rad * 0.62 + Vector3(0, 0.88, 0), pb + rad * 0.62 + Vector3(0, 0.88, 0), 0.03, mats.cyan)
-		strut(root, pa - rad * 0.62 + Vector3(0, 0.85, 0), pb - rad * 0.62 + Vector3(0, 0.85, 0), 0.05, mats.steel)
-		strut(root, pa + rad * 0.62, pa + rad * 0.62 + Vector3(0, 1.0, 0), 0.06, mats.white)
+			strut(root, pa + ra * 0.62 + Vector3(0, 1.0, 0), pb + rb * 0.62 + Vector3(0, 1.0, 0), 0.07, mats.white)
+			strut(root, pa + ra * 0.62 + Vector3(0, 0.88, 0), pb + rb * 0.62 + Vector3(0, 0.88, 0), 0.03, mats.cyan)
+		strut(root, pa - ra * 0.62 + Vector3(0, 0.85, 0), pb - rb * 0.62 + Vector3(0, 0.85, 0), 0.05, mats.steel)
+		if i > 0 or not G1058.ON: strut(root, pa + ra * 0.62, pa + ra * 0.62 + Vector3(0, 1.0, 0), 0.06, mats.white)      # (the first one stood alone at the way in)
+		if i == n - 1 and G1058.ON: strut(root, pb + rb * 0.62, pb + rb * 0.62 + Vector3(0, 1.0, 0), 0.06, mats.white)
 		# a bracket back to the spire
 		strut(root, pa - rad * 0.55 - Vector3(0, 0.15, 0), Vector3(s.x, pa.y - 1.2, s.z) + rad * 0.45, 0.07, mats.steel)
 	# bridge from the deck corner onto the first step
@@ -753,14 +756,16 @@ static func _pylon(L: Node3D, fx: Node3D) -> void:
 	# pulley head and cables
 	var pulley := cylm(root, Vector3(LIFT.x, P2_Y + 3.3, LIFT.z), 0.6, 0.6, 0.4, mats.brass, 16); pulley.rotation.x = PI / 2
 	B548.pulley(pulley, mats.steel)
-	for s in [-1, 1]: cylm(root, Vector3(LIFT.x + s * 0.5, (P2_Y + 3.0 + P1_Y) * 0.5, LIFT.z), 0.025, 0.025, P2_Y + 3.0 - P1_Y, mats.rubber, 6)
-	beacon(fx, root, Vector3(LIFT.x + 2.05, P2_Y + 3.3, LIFT.z + 2.05), 0.16, false, 1.4, 0.0, Color(1, 0.75, 0.15))
-	beacon(fx, root, Vector3(LIFT.x - 2.05, P2_Y + 3.3, LIFT.z - 2.05), 0.16, false, 1.4, 0.5, Color(1, 0.75, 0.15))
+	var more := G1058.rope_more()
+	for s in [-1, 1]: cylm(root, Vector3(LIFT.x + s * 0.5, (P2_Y + 3.0 + P1_Y - more) * 0.5, LIFT.z), 0.025, 0.025, P2_Y + 3.0 - P1_Y + more, mats.rubber, 6)
+	G1058.ropes(root, L.movers[-1].body, LIFT, [-0.5, 0.5], P1_Y, mats.steel, mats.brass)
+	beacon(fx, root, Vector3(LIFT.x + 2.05, G1058.seat(P2_Y + 3.3, P2_Y + 3.0, 0.16), LIFT.z + 2.05), 0.16, false, 1.4, 0.0, Color(1, 0.75, 0.15))
+	beacon(fx, root, Vector3(LIFT.x - 2.05, G1058.seat(P2_Y + 3.3, P2_Y + 3.0, 0.16), LIFT.z - 2.05), 0.16, false, 1.4, 0.5, Color(1, 0.75, 0.15))
 	# a mini lattice crown on P2 with a beacon and a small dish, windsock and flags
 	var cr := Vector3(P2.position.x + 0.7, 0, P2.position.y + 0.7)
 	lattice(root, cr, P2_Y, P2_Y + 6.0, 1.0, 0.4, 3, 0.12, 0.05, [mats.red, mats.white], mats.steel); G809.feet(root, cr + Vector3(0, P2_Y - 0.005, 0), 1.0, 0.12, mats.steel)
 	collider(root, cr + Vector3(0, P2_Y + 1.5, 0), Vector3(1.0, 3.0, 1.0))
-	beacon(fx, root, cr + Vector3(0, P2_Y + 6.4, 0), 0.25, true, 0.75, 0.1)
+	beacon(fx, root, cr + Vector3(0, G1058.seat(P2_Y + 6.4, P2_Y + 6.0, 0.25), 0), 0.25, true, 0.75, 0.1)
 	var sd := Kit.place(root, "dish_small", cr + Vector3(0, P2_Y + 4.0, 0.3), 0.6, 1.0, false)
 	if sd: sd.rotation.x = -0.4
 	var fm := flag_mat(fx)
@@ -789,7 +794,7 @@ static func _cables(L: Node3D, fx: Node3D) -> void:
 	for p in tops:
 		boxm(root, p + Vector3(0, 0.6, 0), Vector3(1.6, 1.2, 1.6), mats.steel)
 		cylm(root, p + Vector3(0, 1.4, 0), 0.4, 0.5, 0.5, mats.brass, 12)
-		beacon(fx, root, p + Vector3(0, 1.9, 0), 0.14, false, 0.75, 0.7)
+		beacon(fx, root, p + Vector3(0, G1058.seat(1.9, 1.65, 0.14), 0), 0.14, false, 0.75, 0.7)
 	var rub: Material = mats.rubber
 	cable(root, Vector3(C.x + 1.75, 18.6, C.z - 1.75), tops[0] + Vector3(0, 1.4, 0), 4.0, 0.14, rub, 24)
 	cable(root, Vector3(C.x - 1.75, 18.2, C.z - 1.75), tops[2] + Vector3(-0.3, 1.4, 0), 3.0, 0.12, rub, 24)
@@ -836,7 +841,7 @@ static func _perches(L: Node3D, fx: Node3D) -> void:
 	_edges(root, PERCH_P2, PERCH_P2_Y)
 	strut(root, Vector3(pp.x, PERCH_P2_Y - 0.4, pp.y), Vector3(P2.end.x - 0.3, P1_Y + 2.0, P2.position.y + 0.3), 0.16, mats.steel)
 	for i in 4: sprocket(L, fx, "p2_%d" % i, Vector3(pp.x - 0.6 + (i % 2) * 1.2, PERCH_P2_Y, pp.y - 0.6 + (i / 2) * 1.2))
-	beacon(fx, root, Vector3(PERCH_P2.end.x - 0.1, PERCH_P2_Y + 0.25, PERCH_P2.position.y + 0.1), 0.12, false, 0.75, 0.3)
+	beacon(fx, root, Vector3(PERCH_P2.end.x - 0.1, G1058.seat(PERCH_P2_Y + 0.25, PERCH_P2_Y + 0.03, 0.12), PERCH_P2.position.y + 0.1), 0.12, false, 0.75, 0.3)
 	_gust(root, fx, "p2", PERCH_P2.grow(1.2), PERCH_P2_Y - 1.0, PERCH_P2_Y + 4.0, Vector3(1, 0, 0), 4.5, 6.0, 2.5, [], Vector3(pp.x, PERCH_P2_Y + 1.0, pp.y))
 	# the maintenance ring under the deck: drop down from the deck, grab them, climb out by the fourth ledge
 	for p in [Vector3(C.x - 1.6, RING_Y, C.z - 2.6), Vector3(C.x, RING_Y, C.z - 2.6), Vector3(C.x + 1.6, RING_Y, C.z - 2.6), Vector3(C.x + 2.6, RING_Y, C.z)]:

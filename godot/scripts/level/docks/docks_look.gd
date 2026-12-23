@@ -11,6 +11,7 @@ extends Node3D
 ## Everything stays off the walk lines (the gangway corridor, the rail ends, the hook run) and has no collider.
 ##   --no-docks-look   leave the docks as they were
 
+const G1026 := preload("res://scripts/level/g1026/g1026.gd")   # g1026: signs that need no posts
 const RL := preload("res://scripts/level/routes/routes_look.gd")
 const Device := preload("res://scripts/device.gd")
 const DK := "res://models/dockskit/"
@@ -53,12 +54,13 @@ func light(pos: Vector3, c: Color, energy := 1.2, rng := 7.0) -> void:
 	RL.lamps.append(l)   # route_life.gd flickers these too
 	n_lights += 1
 
-func label(text: String, pos: Vector3, yaw: float, size := 64, px := 0.006, c := Color(1, 0.9, 0.62), outline := Color(0.12, 0.08, 0.04)) -> void:
+func label(text: String, pos: Vector3, yaw: float, size := 64, px := 0.006, c := Color(1, 0.9, 0.62), outline := Color(0.12, 0.08, 0.04)) -> Label3D:
 	var l := Label3D.new(); l.text = text; l.font_size = size; l.pixel_size = px
 	l.modulate = c; l.outline_size = 10; l.outline_modulate = outline
 	l.position = pos; l.rotation.y = yaw; l.double_sided = false
 	l.visibility_range_end = 90.0
 	add_child(l)
+	return l
 
 func flush() -> void:
 	for path in batches:
@@ -166,7 +168,7 @@ func _build(L: Node3D) -> void:
 		light(x * Vector3(-2.2, 6.0, 1.0), warm, 1.0, 7.0)
 	# the sky-fish market in the south-east corner, facing the corridor
 	var fs := put("dk_fish_stall", Vector3(69.6, 0, 41.6), PI)
-	label("SKY FISH  FRESH", fs * Vector3(-0.6, 1.75, 0.52), PI, 40, 0.0045, Color(1, 0.95, 0.8))
+	G1026.held(label("SKY FISH  FRESH", fs * Vector3(-0.6, 1.75, 0.52), PI, 40, 0.0045, Color(1, 0.95, 0.8)))
 	light(fs * Vector3(0, 2.0, 0.4), warm, 0.8, 5.0)
 	if not d180:   # dock180: the boarding corner was very cluttered: the spare crates, barrels (beside the steps) and baskets are gone
 		put("dk_crates_a", Vector3(66.4, 0, 42.4), 0.3)
@@ -194,7 +196,7 @@ func _build(L: Node3D) -> void:
 	# ---------------- Pier C (x 90..106, z -46..-30, deck at 6; rail in at (95, -32), the hook run leaves west
 	# along z -36, the generator at (100, -31), the turbine at (103, -43))
 	var fc := put("dk_fish_stall", Vector3(104.4, 6, -36.6), -PI / 2)
-	label("SKY FISH", fc * Vector3(-0.6, 1.75, 0.52), -PI / 2, 40, 0.0045, Color(1, 0.95, 0.8))
+	G1026.held(label("SKY FISH", fc * Vector3(-0.6, 1.75, 0.52), -PI / 2, 40, 0.0045, Color(1, 0.95, 0.8)))
 	light(fc * Vector3(0, 2.0, 0.4), warm, 0.8, 5.0)
 	put("dk_crates_a", Vector3(104.6, 6, -33.4), -PI / 2)
 	put("dk_net_rack", Vector3(96.6, 6, -45.4), 0.0)

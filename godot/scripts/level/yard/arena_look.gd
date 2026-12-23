@@ -13,6 +13,7 @@ extends RefCounted
 ## smoke, embers, scorch, heat haze, FogVolume columns).
 
 const G1030 := preload("res://scripts/level/g1030/g1030.gd")
+const G1026 := preload("res://scripts/level/g1026/g1026.gd")
 const C94 := preload("res://scripts/level/card94/card94.gd")
 const K := preload("res://scripts/level/yard/yard_kit.gd")
 const JK := preload("res://scripts/level/junkyard/junk_kit.gd")
@@ -208,8 +209,9 @@ static func _dress(L: Node3D, c: Vector3) -> void:
 					JK.PALETTE[rng.randi() % JK.PALETTE.size()])
 	# drums by the stage edges (outside the fighting floor)
 	for d in [Vector3(-23.6, 0, -12.6), Vector3(-23.2, 0, -11.2), Vector3(-24.0, 0, 13.2), Vector3(23.8, 0, -15.0), Vector3(23.4, 0, -16.2)]:
-		B.add("drum", "scrap", JK.xform(c + d + Vector3(0, 0.45, 0), Vector3(0, rng.randf() * TAU, 0), Vector3.ONE * 0.9),
-			JK.PALETTE[rng.randi() % JK.PALETTE.size()])
+		var turn := rng.randf() * TAU; var paint = JK.PALETTE[rng.randi() % JK.PALETTE.size()]
+		if G1026.ON: continue      # g1026: the deck ends at 22.0, they hung in the air
+		B.add("drum", "scrap", JK.xform(c + d + Vector3(0, 0.45, 0), Vector3(0, turn, 0), Vector3.ONE * 0.9), paint)
 	# chains and hooks hanging from the crane runways (they sway nothing; visual only)
 	for x in [-24.5, 24.5]:
 		for z in [-12.0, -4.0, 6.0, 12.5]:

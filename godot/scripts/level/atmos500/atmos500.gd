@@ -15,6 +15,7 @@ extends Node
 const O623 := preload("res://scripts/level/o623/o623.gd")
 const Device := preload("res://scripts/device.gd")
 const R245 := preload("res://scripts/level/roam245/roam245.gd")
+const G1059 := preload("res://scripts/level/g1059/g1059.gd")
 const F := preload("res://scripts/level/flake265/flake265.gd")
 const MID := Vector3(25, 0, -5)            # the middle of the islands (docks/sky.gd frame)
 const SHIPS := 7
@@ -96,6 +97,7 @@ func _build() -> void:
 	_mm.instance_count = SHIPS
 	_mi = MultiMeshInstance3D.new(); _mi.name = "Atmos500Ships"; _mi.multimesh = _mm
 	if FLAT: _mi.material_override = m          # (the first pass: a flat dark hull, which the haze turned into a pale blob)
+	elif G1059.ON: _mi.material_override = G1059.far_paint(_mm.mesh)      # g1059: their own paint, no haze (g747 puts them behind nearer smoke)
 	_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF    # posed in _process
 	_mi.custom_aabb = AABB(MID + Vector3(-1600, 150, -1600), Vector3(3200, 1150, 3200))

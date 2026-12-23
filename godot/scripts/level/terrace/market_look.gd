@@ -15,6 +15,8 @@ extends RefCounted
 ## The area grade is the "market" entry in systems/area_mood.gd.
 ##   --no-market      skip all of it (and the market grade), for before/after shots
 
+const G1032 := preload("res://scripts/level/g1032/g1032.gd")
+const G1026 := preload("res://scripts/level/g1026/g1026.gd")   # g1026: signs that need no posts
 const G901 := preload("res://scripts/level/g901/g901.gd")
 const M := preload("res://scripts/mats.gd")
 const TK := preload("res://scripts/level/terrace/tkit.gd")
@@ -133,6 +135,7 @@ static func label(text: String, pos: Vector3, yaw: float, size := 64, px := 0.00
 		l.position = pos + (face * 0.05 if two_sided else Vector3.ZERO); l.rotation.y = yaw + (0.0 if s > 0 else PI); l.double_sided = false
 		l.visibility_range_end = 70.0
 		root.add_child(l)
+		if two_sided: G1026.held(l)      # its board hangs from a mast's arm
 
 static func flush() -> void:
 	for key in batches:
@@ -204,7 +207,7 @@ static func _shophouses(L: Node3D) -> void:
 	TK.vines(Vector3(-80, -1.1, 19.1), Vector3(-58, -1.1, 19.1), Vector3(0, 0, -1), 0.8)
 	for h in HOUSES:
 		var x: float = h[1]
-		put("houses", h[0], Vector3(x, 0, 24.0), 0.0, { lit = true, energy = 1.1, range = 5.0 })
+		put("houses", h[0], Vector3(x, 0, 24.0) + preload("res://scripts/level/g1027/g1027.gd").house(h[0]), 0.0, { lit = true, energy = 1.1, range = 5.0 })   # g1027
 		var H: float = 3.1 * h[3]
 		var sb := StaticBody3D.new(); var cs := CollisionShape3D.new(); var sh := BoxShape3D.new()
 		sh.size = Vector3(h[2], H + 1.0, 4.4); cs.shape = sh; sb.add_child(cs)
@@ -260,7 +263,9 @@ static func _terrace() -> void:
 static func _bazaar() -> void:
 	# west side: a spice row along the rail and a stall facing the square
 	put("bazaar", "mk_spice_sacks", Vector3(-108.6, 0, 43.4), PI / 2)
-	put("bazaar", "mk_stall_spice", Vector3(-104.6, 0, 52.5), PI, { col = true, shrink = 0.9, lit = true })
+	if G1032.on():      # g1032: it stood 1.1 m inside the Lost & Found stall; now it fills the gap between the two
+		put("bazaar", "mk_stall_spice", Vector3(-103.76, 0, 52.5), PI, { col = true, shrink = 0.9, lit = true, scale = 0.84 })
+	else: put("bazaar", "mk_stall_spice", Vector3(-104.6, 0, 52.5), PI, { col = true, shrink = 0.9, lit = true })
 	put("bazaar", "mk_barrels", Vector3(-109.0, 0, 37.6), 0.3, { col = true })
 	put("bazaar", "mk_handcart", Vector3(-104.0, 0, 44.6), 0.15, { col = true, shrink = 0.8 })
 	# round the spice pyramid: everything dropped where it stood

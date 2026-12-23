@@ -582,7 +582,7 @@ static func _clock_tower() -> void:
 	for i in 4:
 		var a := i * PI / 2
 		var cf := frame(T + Vector3(sin(a) * 2.25, 14.0, cos(a) * 2.25), a)
-		var disc := cy(Vector3.ZERO, 1.6, 1.6, 0.12, "clockface", 32, cf); disc.rotation.x = PI / 2
+		var disc := cy(Vector3.ZERO, 1.6, 1.6, 0.128 if i == 2 and preload("res://scripts/level/g1027/g1027.gd").ON else 0.12, "clockface", 32, cf); disc.rotation.x = PI / 2
 		var rim := TorusMesh.new(); rim.inner_radius = 1.55; rim.outer_radius = 1.78; rim.rings = 32
 		var rm: MeshInstance3D = L.mesh_at(rim, mat("brass"), Vector3(0, 0, 0.05), cf); rm.rotation.x = PI / 2; rm.scale = Vector3(1, 0.5, 1)
 		for h in 12:
