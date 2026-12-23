@@ -17,7 +17,7 @@ extends RefCounted
 ##            spot at its edge. They speak from there now (up to 4.5 m), and go back to their own patch afterwards: they
 ##            kept a 4 x 4 m home where Vesk had stood and paced in it for good.
 ## HOPS and SHOUT are for calm or freed people only. Phones keep the old behaviour.
-## l795 (`--no-l795` = off): the same during the panic (`--l763-panic`, `--l763-fight`).
+## l795 (`--no-l795` = off): the same during the panic (`--l763-panic`, `--l763-fight`). STALL and ELBOW leave freed areas alone.
 ##   STALL    a runner boxed in by Vesk in a narrow place jogged at him for up to 16 s. They give up sooner than calm people
 ##            (P_SKIP_S, P_GIVE_UP_S), take a scared look and run somewhere else.
 ##   ELBOW    whoever stops where someone already stands takes a few more steps to the nearest free floor; two standing people too
@@ -33,6 +33,7 @@ const STALL_S := 1.6
 const GIVE_UP_S := 3.2
 const P_SKIP_S := 0.7
 const P_GIVE_UP_S := 1.5
+const HELD_S := 0.35
 const ELBOW := 1.15          # m, calm172's MIN_GAP
 const ELBOW_R := 3           # cells
 const PARTY_S := 75.0
@@ -74,7 +75,7 @@ static func stalled(c, p: Dictionary, tgt: Vector3, dt: float) -> bool:
 
 ## crowd._follow, at the end of a walk with nothing special there: true when they walk on to free floor close by
 static func elbow(c, p: Dictionary) -> bool:
-	if not ON795 or p.role == "evac" or p.get("d364_cv", false): return false
+	if not ON795 or c.calm or p.get("lib", false) or p.role == "evac" or p.get("d364_cv", false): return false
 	var n: int = p.get("l795_n", 0)
 	p.l795_n = 0
 	if n >= 2 or not _taken(c, p, p.pos): return false
@@ -110,14 +111,15 @@ static func _taken(c, p: Dictionary, at: Vector3) -> bool:
 
 ## calm172: two people standing a little too close ease apart (m this frame, for the pair)
 static func ease(a: Dictionary, b: Dictionary, dd: float, move: float, dt: float) -> float:
-	if not ON795 or dd < 0.6 or a.state == "walk" or b.state == "walk": return move
+	if not ON795 or a.get("lib", false) or b.get("lib", false) or dd < 0.6 or a.state == "walk" or b.state == "walk": return move
 	return minf(move, 0.5 * dt)
 
 ## farlife360.give: what a stander gives way to a walker. Every passer-by slid them along a little, up to 1.5 s at a time; now only
-## one who walks right into them does
+## one who walks right into them does, or one held up by them (between two people 1.1 m apart nobody else got through)
 static func share(x: Dictionary, y: Dictionary, was: float) -> float:
-	if not ON795: return was
-	return was if Vector2(x.pos.x - y.pos.x, x.pos.z - y.pos.z).length() < 0.55 else 0.0
+	if not ON795 or x.get("lib", false) or y.get("lib", false): return was
+	if Vector2(x.pos.x - y.pos.x, x.pos.z - y.pos.z).length() < 0.55: return was
+	return was if y.has("l763") and float(y.l763.t) > HELD_S else 0.0
 
 ## life43: what someone who hides does at time t (each at their own moments)
 static func hiding(life: Node, who: Dictionary, t: float) -> String:
