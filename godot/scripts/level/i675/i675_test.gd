@@ -38,6 +38,8 @@ func _run() -> void:
 	while Game.hud == null or Game.player == null: await wait(0.5)
 	await wait(12.0)
 	var h = Game.hud
+	var menus: Node = Game.main.get_node("Menus")
+	menus.open_pause(); await wait(4.0); menus.close_pause(); await wait(0.5)      # a1085: subs322's clock stands still under the pause menu
 	for large in [false, true]:
 		h.sub_large = large
 		var tag := "large" if large else "normal"
@@ -58,6 +60,15 @@ func _run() -> void:
 		A.chief_sub("chief_line_1", Game.player.global_position)
 		await wait(0.2)
 		check("%s: the next one takes the box from it" % tag, h.sub_text == ("Hold the line!" if I.on() else "RALLY! RALLY!") and I.key().is_empty())
+		quiet(); await wait(0.6)
+		A.chief_sub("chief_rally_1", Game.player.global_position)
+		await wait(0.4)
+		_dodger("dodger_rallyFirst_1")
+		await wait(0.2)
+		check("%s: a1085: Dodger takes the box, the shout moves up" % tag, String(h.sub_text).begins_with("He's rallying") and (I.text == "RALLY! RALLY!" and I.key().size() == 2) == (I.on() and I.A1085))
+		await still("cut_" + tag)
+		await wait(1.6)
+		check("%s: a1085: and goes" % tag, I.key().is_empty())
 	h.sub_large = false
 	print("[i675-test] %s" % ("ALL PASS" if bad == 0 else "%d FAILED" % bad))
 	get_tree().quit(0 if bad == 0 else 1)
