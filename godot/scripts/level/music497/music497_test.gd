@@ -7,6 +7,9 @@ class Job extends Node:      # stands in for side_jobs.gd
 	var run := {}
 
 var fails := 0
+var play_s := 0.0        # seconds of play so far
+
+func _process(dt: float) -> void: play_s += dt
 
 func _ready() -> void: _run.call_deferred()
 
@@ -19,9 +22,11 @@ func _wait(s: float) -> void: await get_tree().create_timer(s).timeout
 func _at(spot: String) -> void:
 	Game.player.global_position = Game.level.debug_spots[spot][0]; Game.player.velocity = Vector3.ZERO
 
+## t946: `s` is over once that much play AND that much real time has passed. music497's holds count play, music239's count real time,
+## and on a busy box 6 real seconds can be 3 of play: the theme was on its way and the check had given up
 func _until(area: String, s: float) -> bool:
-	var end := Time.get_ticks_msec() + int(s * 1000.0)
-	while Time.get_ticks_msec() < end:
+	var end := Time.get_ticks_msec() + int(s * 1000.0); var end_play := play_s + s
+	while Time.get_ticks_msec() < end or play_s < end_play:
 		if Snd.track.begins_with("area_" + area): return true
 		await _wait(0.1)
 	return false
