@@ -46,6 +46,10 @@ func _seen(what: String) -> bool:
 	var ps: Array = [boss.center(), boss.center() + Vector3(0, 1.5, 0), boss.magnet.global_position, boss.tip.global_position]
 	if what == "slam":
 		for k in 4: ps.append(boss.warn.global_position + Vector3(2.1, 0, 0).rotated(Vector3.UP, k * PI * 0.5) + Vector3(0, 0.1, 0))
+	if what == "spray":        # the aim lines run from the cab to Vesk for the last 0.6 s
+		for l in boss.fan_lines: if l.visible:
+			for u in [0.35, 0.6, 0.85]: ps.append((boss.center() as Vector3).lerp(boss.fan_aim, u))
+			break
 	if what == "deck": return true
 	for p in ps: if _reads(p): return true
 	why_not[blocker if _on_screen(boss) else "off screen"] = true
