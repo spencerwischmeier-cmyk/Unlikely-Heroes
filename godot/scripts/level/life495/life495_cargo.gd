@@ -9,6 +9,7 @@ extends Node
 ## One shared box mesh and material (code-built, like life43's props), no lights, no bodies.
 
 const F887 := preload("res://scripts/level/f887/f887.gd")   # f887: people keep the right time on a slow PC
+const L916 := preload("res://scripts/level/l916/l916.gd")   # l916: only places that can be walked to
 const U371 := preload("res://scripts/level/use371/use371.gd")
 const Device := preload("res://scripts/device.gd")
 const WAKE := 60.0
@@ -199,7 +200,7 @@ func go(p: Dictionary) -> Vector2i:
 	if best == null: return Vector2i(-1, -1)
 	var cb: Dictionary = best
 	var s := _stand_by(cb, p.pos)
-	if s == Vector3.INF: return Vector2i(-1, -1)
+	if s == Vector3.INF or not L916.ok(crowd.layers[p.layer], L916.of(crowd, p), crowd._cell(crowd.layers[p.layer], s)): return Vector2i(-1, -1)
 	cb.by = p; cb.spot = s; cb.st = "fetch"
 	p.l495c = cb
 	l5.stats.picks += 1
@@ -273,6 +274,7 @@ func _drop_for(c: Dictionary, p: Dictionary) -> Vector2i:
 		if cell.x < 0: continue
 		var at: Vector3 = crowd._world(ly, cell)
 		if Vector2(at.x - p.pos.x, at.z - p.pos.z).length() < 5.0: continue
+		if not L916.ok(ly, L916.of(crowd, p), cell): continue
 		if not _drop_ok(p.layer, cell, at): continue
 		c.drop = at; c.drop_cell = cell; c.to = null
 		var s := _stand_by(c, p.pos)
