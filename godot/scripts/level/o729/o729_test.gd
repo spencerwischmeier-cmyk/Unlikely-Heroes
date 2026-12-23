@@ -31,6 +31,7 @@ func _run() -> void:
 	while not N._menu_up() : await get_tree().process_frame
 	var m: Node = N.M
 	await get_tree().create_timer(4.0, true).timeout
+	while N._busy(): await get_tree().process_frame       # (warm500's own run comes first)
 	var own: int = N.player_cap
 	var menu: int = N.menu_rate(DisplayServer.screen_get_refresh_rate())
 	print("[o729-test] menu '%s', screen %.1f Hz, vsync %d, player's cap %d" % [m.state, DisplayServer.screen_get_refresh_rate(), DisplayServer.window_get_vsync_mode(), own])
@@ -42,6 +43,12 @@ func _run() -> void:
 	print("[o729-test] title left alone: %d frames a second" % await rate())
 	key(); await frames(3)
 	ok("a key brings it back", Engine.max_fps, menu)
+	var w := Node.new(); add_child(w); N.warming(w); await frames(2)
+	ok("the warm-up is running", Engine.max_fps, own)
+	w.free(); await frames(2)
+	ok("the warm-up is done", Engine.max_fps, menu)
+	w = Node.new(); add_child(w); N.warming(w); N._warm_t -= int(N.WARM_MAX * 1000.0) + 1; await frames(2)
+	ok("a warm-up that never ends", Engine.max_fps, menu)
 	N.notification(NOTIFICATION_APPLICATION_FOCUS_OUT); await frames(2)
 	ok("another window in front", Engine.max_fps, N.LEFT_FPS)
 	N.notification(NOTIFICATION_APPLICATION_FOCUS_IN); await frames(2)

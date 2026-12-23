@@ -90,6 +90,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	L = get_parent()
 	_t0 = Time.get_ticks_msec()
+	preload("res://scripts/level/o729/o729.gd").warming(self)      # o729: no frame limit on the title until this is done
 	_run()
 
 func _run() -> void:
