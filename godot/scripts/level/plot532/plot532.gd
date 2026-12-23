@@ -7,6 +7,7 @@ extends RefCounted
 const Device := preload("res://scripts/device.gd")
 const J500 := preload("res://scripts/level/jobs500/jobs500.gd")
 const M := preload("res://scripts/mats.gd")
+const I1067 := preload("res://scripts/level/i1067/i1067.gd")
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-plot532") and Device.tier() == "pc"
 static var _cache := {}
 ## boards are drawn lying down: the gardens' wood shader runs its grain up each mesh's own Y
@@ -210,8 +211,9 @@ static func tools(n: Node3D, mats: Dictionary) -> void:
 	if not ON: return
 	_hide(n)
 	for c in n.get_children(): _hide(c)
+	var one := I1067.ON      # i1067: each a piece of its own, so it can answer Vesk
 	if not _cache.has("tools"):
-		var s := Kit532.new(); var I := Transform3D.IDENTITY
+		var sets := []; var s := Kit532.new(); var I := Transform3D.IDENTITY
 		# watering can: rolled foot and rim, a spout with a brass rose, two handles
 		s.turn("green", [[0.0, 0.0], [0.2, 0.0], [0.212, 0.012], [0.2, 0.03], [0.195, 0.1], [0.202, 0.11], [0.195, 0.12], [0.183, 0.36], [0.192, 0.375], [0.185, 0.395], [0.17, 0.4], [0.165, 0.37], [0.0, 0.37]], I, 28)
 		s.tube("green", [Vector3(0.17, 0.1, 0), Vector3(0.27, 0.2, 0), Vector3(0.36, 0.36, 0), Vector3(0.42, 0.44, 0)], 0.028, 12)
@@ -224,9 +226,14 @@ static func tools(n: Node3D, mats: Dictionary) -> void:
 		k.turn("frame", [[0.026, 1.36], [0.032, 1.37], [0.03, 1.46], [0.018, 1.5]], I, 14)
 		k.box("frame", Vector3(0, 1.5, 0), Vector3(0.035, 0.04, 0.44), 0.012)
 		for i in 7: k.tube("frame", [Vector3(0, 1.5, -0.195 + i * 0.065), Vector3(0.012, 1.57, -0.195 + i * 0.065), Vector3(0.05, 1.63, -0.195 + i * 0.065)], 0.008, 6)
-		s.add(k, Transform3D(Basis(Vector3.BACK, 0.35), Vector3(-0.6, 0, 0.1)))
+		var kx := Transform3D(Basis(Vector3.BACK, 0.35), Vector3(-0.6, 0, 0.1))
+		if one: sets.append(["garden_can", s.meshes(), I]); sets.append(["garden_rake", k.meshes(), kx])
+		else: s.add(k, kx)
 		# seed sacks: slumped, tied at the neck with a frill above the cord
-		for i in 2: _sack(s, Transform3D(Basis(Vector3.UP, i * 0.6), Vector3(-0.95 + i * 0.05, 0.0, -0.3 + i * 0.5)), i)
+		for i in 2:
+			var sx := Transform3D(Basis(Vector3.UP, i * 0.6), Vector3(-0.95 + i * 0.05, 0.0, -0.3 + i * 0.5))
+			if one: var c := Kit532.new(); _sack(c, I, i); sets.append(["garden_sack", c.meshes(), sx])
+			else: _sack(s, sx, i)
 		# wheelbarrow: a flared tray with a rolled lip, bent-tube frame and grips, a spoked wheel
 		var b := Kit532.new()
 		_tray(b)
@@ -242,9 +249,11 @@ static func tools(n: Node3D, mats: Dictionary) -> void:
 		for i in 6:
 			var a := TAU * i / 6
 			b.tube("frame", [wx.origin + Vector3(0, cos(a), sin(a)) * 0.02, wx.origin + Vector3(0, cos(a), sin(a)) * 0.13], 0.008, 6)
-		s.add(b, Transform3D(Basis(Vector3.UP, 0.5), Vector3(0.6, 0, -0.9)))
-		_cache.tools = s.meshes()
-	_put(n, _cache.tools, mats)
+		var bx := Transform3D(Basis(Vector3.UP, 0.5), Vector3(0.6, 0, -0.9))
+		if one: sets.append(["garden_barrow", b.meshes(), bx]); _cache.tools = sets
+		else: s.add(b, bx); _cache.tools = s.meshes()
+	if one: I1067.put(n, _cache.tools, mats)
+	else: _put(n, _cache.tools, mats)
 
 static func _sack(s: Kit532, xf: Transform3D, seed_: int) -> void:
 	var prof := [[0.0, 0.0], [0.7, 0.0], [0.93, 0.03], [1.0, 0.1], [1.0, 0.2], [0.93, 0.32], [0.76, 0.42], [0.5, 0.48], [0.24, 0.51], [0.2, 0.53], [0.26, 0.56], [0.36, 0.6], [0.3, 0.605], [0.0, 0.57]]

@@ -49,6 +49,8 @@ func _hold(p: Vector3) -> void:
 func _names() -> Array:
 	var o: Array = R.ALL.keys() + R.LINE.keys()
 	if R.I761.on(): for m: String in R.I761.MODELS: if not o.has(m.get_file().get_basename()): o.append(m.get_file().get_basename())
+	var I1067 := preload("res://scripts/level/i1067/i1067.gd")
+	if I1067.ON: o += I1067.ROW.keys()
 	return o
 
 ## hold him there until the near list has him
@@ -209,6 +211,7 @@ func _shots() -> void:
 	print("[i656-shots] ", R.counts())
 	var list := [["rt_garden_lamp", 5], ["mk_lamp_post", 5], ["sandbags", 3], ["duffel", 6], ["cone", 4], ["rope", 2], ["cable", 2]]      # name, frames to the peak at 30 fps
 	if OS.get_cmdline_user_args().has("--i761-shots"): list = [["crates", 3], ["barrels", 3], ["luggage_cart", 3], ["mk_jars", 3], ["mk_handcart", 4], ["dk_crates_b", 3], ["hazard_barrier", 3], ["ms_junction", 2]]
+	if OS.get_cmdline_user_args().has("--i1067-shots"): list = [["garden_can", 3], ["garden_barrow", 3], ["garden_rake", 3], ["garden_sack", 3]]
 	for w in list:
 		var e = _first(w[0])
 		if e == null: continue

@@ -21,6 +21,7 @@ const MADE := {
 	"mk_jars": "stone", "cone": "rubber",
 	"mk_rug_rolls": "cloth", "mk_tarp_pile": "cloth", "mk_sacks": "cloth", "mk_spice_sacks": "cloth", "sandbags": "cloth",
 	"duffel": "cloth", "mk_parasol_teal": "cloth", "mk_parasol_red": "cloth",
+	"garden_can": "metal", "garden_barrow": "metal", "garden_rake": "wood", "garden_sack": "cloth",      # i1067
 }
 ## i656's row for a thing, with the tipping sound that fits
 const DRUM := ["rock", "props", 0.055, 14.0, 3.6, "s50_bucket_clang", -14.0, 0.6]
