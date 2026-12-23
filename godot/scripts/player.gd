@@ -1457,6 +1457,7 @@ func _keep_feet_up() -> void:
 	if sink > 0.0: skel.set_bone_pose_position(pv, skel.get_bone_pose_position(pv) + Vector3(0, sink, 0))
 
 # ---------- weapons in hand ----------
+const G784 := preload("res://scripts/level/g784/g784.gd")
 const WEAPON_MODELS := { arc_lancer = "res://models/wpn_lancer.glb", scatter_bloom = "res://models/wpn_scatter.glb", thump_lobber = "res://models/wpn_lobber.glb",
 	seeker_hive = "res://models/wpn_seeker.glb" }
 
@@ -1477,7 +1478,8 @@ func _build_weapons() -> void:
 		var m: Node3D = load(WEAPON_MODELS[id]).instantiate()
 		holder.add_child(m)
 		preload("res://scripts/level/gun506/gun506.gd").finish(m)     # gun506: worn paint and metal instead of flat plastic
-		_shadows(m)
+		if _dome: G784.finish(holder, m, id)     # g784: a handle where his hand is, parts that touch
+		_shadows(holder)
 		holder.set_meta("muzzle", m.find_child("muzzle_*", true, false))
 		holder.set_meta("lv", 0)
 		if _dome: m.scale = Vector3.ONE * 1.35   # the suit's big gauntlets dwarf Vesk-sized guns
@@ -1496,13 +1498,18 @@ func _build_weapons() -> void:
 func _weapon_look(holder: Node3D, id: String, lv: int) -> void:
 	holder.set_meta("lv", lv)
 	var c: Color = combat.weapon_color(id)
-	var m := StandardMaterial3D.new(); m.albedo_color = Color.BLACK; m.emission_enabled = true
-	m.emission = c; m.emission_energy_multiplier = 2.0 + lv * 1.2
+	var m: Material
+	if G784.ON: m = G784.glow(c, 2.0 + lv * 1.2)
+	else:
+		var sm := StandardMaterial3D.new(); sm.albedo_color = Color.BLACK; sm.emission_enabled = true
+		sm.emission = c; sm.emission_energy_multiplier = 2.0 + lv * 1.2
+		m = sm
 	for mi in holder.find_children("*", "MeshInstance3D", true, false):
 		var n := String(mi.name)
 		if n.contains("glow") or n.begins_with("petal") or n.begins_with("tip_") or n.begins_with("bomb_") or (lv >= 5 and (n.begins_with("shell") or n == "drum_band" or n == "pod_ring")):
 			mi.material_override = m
 	holder.set_meta("scale", 1.0 + 0.03 * (lv - 1) + (0.08 if lv >= 5 else 0.0))
+	G784.fit(holder)
 
 ## The gun bone's world transform, built from the animated hand and the gun bone's REST offset: some clip
 ## libraries carry stale sampled tracks on the non-deforming gun bone (the dome hero's put it ~22 m away).
@@ -1599,7 +1606,7 @@ func _weapon_old() -> void:
 	if lancer_fx.visible: _lancer_glow(Transform3D(b, t.origin), llv)
 
 func _lancer_glow(at: Transform3D, llv: int) -> void:
-	lancer_fx.global_transform = at
+	lancer_fx.global_transform = at if not (G784.ON and _dome) else G784.coils(weapon_models["arc_lancer"])      # g784: round the barrel, not beside it
 	var hot: float = combat.heat
 	for c in lancer_fx.get_children():
 		var mat: StandardMaterial3D = c.material_override
