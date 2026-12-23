@@ -33,6 +33,7 @@ const F403 := preload("res://scripts/level/flinch403/flinch403.gd")   # flinch40
 const D407 := preload("res://scripts/level/death407/death407.gd")   # death407: deaths read as deaths
 const Foes21 := preload("res://scripts/chars/foes21.gd")
 const E122 := preload("res://scripts/chars/enemy122.gd")
+const G1035 := preload("res://scripts/level/g1035/g1035.gd")   # g1035: no brown lumps in shade (`--no-g1035`)
 const Rim124 := preload("res://scripts/level/rim124/rim124.gd")   # rim124: soft rim on the bots (`--no-rim124`)
 const A35 := preload("res://scripts/audio35.gd")   # audio35: sound for the recent features
 const _G38Curve := preload("res://scripts/level/difficulty_curve.gd")   # gentle38: per-level difficulty curve
@@ -77,6 +78,8 @@ var idle_look := 0.0              # while bots are held still (cutscenes) they g
 var look_phase := randf() * TAU
 var wear_t := 0.0                 # damaged bots smoke and crackle (a "one more hit" cue without health bars)
 var startle_cd := 0.0
+var shade_lift := false           # g1035: the paint's small glow in shade is on (flash503 and warnings take it off first)
+var shade_k := -1.0               # g1035: how strong; 0 = this kind has none, -1 = not asked yet
 var glow_rest := false            # o696: the hit glow is all the way down
 var bob_a := 0.0                  # o696: eanim495's head bob angle (was a meta)
 var no_number_frame := -1         # combat skips the damage number on this physics frame (glances, armour cracks)
@@ -360,9 +363,11 @@ func tick_common(dt: float) -> void:
 	if not O696.ON or flash > 0.0 or not glow_rest: fe = preload("res://scripts/level/a11y217/a11y217.gd").hit_glow(self, flash * (preload("res://scripts/level/flash503/flash503.gd").peak(2.0) if hp > 0.0 else 2.0), dt)   # a11y217: soft under reduced flashing
 	elif O696.CHECK: O696.note("glow", preload("res://scripts/level/a11y217/a11y217.gd").hit_glow(self, 0.0, dt) == 0.0)
 	glow_rest = flash <= 0.0 and fe <= 0.0 and float(get_meta(&"a217_g", 0.0)) == 0.0 if not glow_rest else flash <= 0.0
-	for m: StandardMaterial3D in flash_mats:
+	if shade_lift and fe > 0.0: G1035.drop(self)
+	if not shade_lift: for m: StandardMaterial3D in flash_mats:
 		if m.emission_energy_multiplier != fe: m.emission_energy_multiplier = fe
 	if fe <= 0.0 and has_meta(&"f503"): preload("res://scripts/level/flash503/flash503.gd").clear(self)     # flash503
+	if fe <= 0.0 and not shade_lift and shade_k != 0.0 and not dead and G1035.ON: G1035.rest(self)     # g1035: the paint keeps its colour in shade
 	if model:
 		model.scale = Vector3(1.0 + pop * 0.28, 1.0 - pop * 0.18, 1.0 + pop * 0.28) * model_scale; pop_drawn = pop
 		var held := paused() and not dead

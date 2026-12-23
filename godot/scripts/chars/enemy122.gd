@@ -170,6 +170,7 @@ static func pop_tell(b: Node3D) -> bool:
 	if off or b.model == null or b.has_meta("hr_fell") or not b.is_inside_tree(): return false
 	var m: Node3D = b.model
 	var s0: Vector3 = m.scale
+	if b.get(&"shade_lift"): preload("res://scripts/level/g1035/g1035.gd").drop(b)     # g1035
 	for mat in b.flash_mats:
 		var sm := mat as StandardMaterial3D
 		if X129.off: sm.emission_energy_multiplier = 2.5
