@@ -38,6 +38,11 @@ static func carry(sp: String, line: String, end: float, now: float) -> void:
 	if not A1085 or not on() or line.length() > MAX_CHARS or end - now < 0.2: return
 	text = line; who = sp; _y = -1.0; until = end
 
+## t1095: cut off in its first moments it still had over a second of voice left, so it was sent to wait for the box instead, and was
+## over long before the box was free: heard, never written again. true = its voice ends too soon for that, it moves up as well
+static func moves_up(sp: String, line: String, end: float, free_at: float) -> bool:
+	return A1085 and on() and sp == "crew chief" and line.length() <= MAX_CHARS and end - free_at < 1.0
+
 static func alpha(now: float) -> float: return clampf((until - now) / 0.25, 0.0, 1.0) if text != "" else 0.0
 
 ## what hud500 watches to know the subtitles need drawing again
