@@ -5,6 +5,7 @@ const Tex := preload("res://scripts/level/tex143/tex143.gd")
 
 static func build(L) -> void:
 	Tex.install(L)
+	preload("res://scripts/level/g750/g750.gd").install(L)      # once tex143 is through
 	for x in OS.get_cmdline_user_args():
 		if x.begins_with("--tex143-shots="):
 			var sh: Node = load("res://scripts/level/tex143/tex143_shots.gd").new(); sh.name = "Tex143Shots"

@@ -135,3 +135,4 @@ static func _apply(s: StandardMaterial3D, set: String, scale: float, depth: floa
 			"uv1_triplanar", "uv1_world_triplanar", "uv1_triplanar_sharpness", "uv1_scale", "texture_filter",
 			"detail_enabled", "detail_blend_mode", "detail_uv_layer", "detail_albedo", "detail_normal"]:
 		s.set(p, t.get(p))
+	if set == "paint" and s.metallic >= 0.5: Mats.G750.add(s)      # steel: the containers' wear

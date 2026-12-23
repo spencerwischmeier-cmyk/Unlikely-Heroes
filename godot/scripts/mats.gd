@@ -11,6 +11,7 @@ extends RefCounted
 ## New: paint, metal, chrome, brass, rubber, cloth, wood, glass, leaf, surface, kit.
 
 const TEX := "res://textures/"
+const G750 := preload("res://scripts/level/g750/g750.gd")   # steel wears like the containers (--no-g750)
 static var _cache := {}
 
 # ---------------------------------------------------------------- textures
@@ -131,7 +132,7 @@ static func paint(color: Color, world := false) -> StandardMaterial3D:
 	return m
 
 static func metal(color := Color(0.23, 0.26, 0.31), world := false) -> StandardMaterial3D:
-	return surface("paint", color, 0.85, 0.4, 0.5, world, 0.7)
+	return G750.add(surface("paint", color, 0.85, 0.4, 0.5, world, 0.7))
 
 static func chrome(color := Color(0.84, 0.86, 0.89)) -> StandardMaterial3D:
 	return surface("paint", color, 1.0, 0.15, 0.5, false, 0.3)
@@ -195,7 +196,7 @@ static func kit(mat_name: String) -> Material:
 			"leaf": m = leaf(c)
 			"soil": m = std(c, 0.0, 1.0)
 			"deck": m = surface("deck", Color(0.92, 0.94, 0.97), 0.45, 0.55, 0.25)
-			"rust": m = surface("paint", c, 0.45, 0.8, 0.7, false, 1.5)
+			"rust": m = G750.add(surface("paint", c, 0.45, 0.8, 0.7, false, 1.5))
 			"hazard": m = surface("hazard", Color.WHITE, 0.25, 0.5, 1.0)
 			"sign": m = null
 	_cache[key] = m
