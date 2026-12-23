@@ -11,8 +11,15 @@ extends Node
 ## ones, thin wires and rings (TorusMesh), ones a script writes to or whose MultiMesh somebody else holds (cam254's camera pieces are pointed at the patches
 ## instead), and shaders that use the instance number. The first node stays where it is with no instances shown, and
 ## the patches are its children, so its owner can still hide or remove it.
+## o982 (`--no-o982`): a group that changed once between the walk and its turn (the terrace's rocks do, in some launches) is looked at again AGAIN s later, twice at most; it used to stay whole for good, and so did one
+## of which the camera was hiding a piece just then. And open237's camera
+## pieces (Look68's scrap) are pointed at the squares like cam254's.
 const Device := preload("res://scripts/device.gd")
 static var ON := not OS.get_cmdline_user_args().has("--no-lod500")
+static var O982 := not OS.get_cmdline_user_args().has("--no-o982")
+const AGAIN := 4.0           # s
+var take_hidden := O982       # a piece the camera is hiding is taken along as it is, tiny; its handle puts it back in the square (o740 reads the copies' size: not there)
+var _later: Array = []        # [when, node id, looks so far]
 var min_tris := 4000          # (min_tris, wait_s, _range_ok, _far and _added are zone585's hooks)
 const MAX_CELL := 200.0       # m
 var max_cell := MAX_CELL       # (o740 counts the copies' own scale and may go wider)
@@ -48,6 +55,13 @@ func _process(dt: float) -> void:
 		return
 	if t < _at or _busy: return
 	if cand.is_empty():
+		if not _later.is_empty():
+			if t < _later[-1][0]: return
+			for w: Array in _later:
+				var h := instance_from_id(w[1]) as MultiMeshInstance3D
+				if h and h.is_inside_tree() and h.multimesh: cand.append([w[1], _mark(h), w[2]])
+			_later.clear(); _at = t + AGAIN * 0.5
+			return
 		if log_on: print("[lod500] %s" % str(stats))
 		set_process(false); far.clear(); done = true; return
 	_t0 = Time.get_ticks_usec()
@@ -55,11 +69,14 @@ func _process(dt: float) -> void:
 	var g := instance_from_id(int(c[0])) as MultiMeshInstance3D
 	if g and g.is_inside_tree() and _fits(g):
 		if _mark(g) != int(c[1]):
+				if _again(c): return
 				stats.moved += 1
 				if log_on: print("[lod500] left, it moves: %s" % Game.level.get_path_to(g))
 		else:
 			_busy = true
+			_shut = false
 			await _split(g)
+			if _shut and _again(c): stats.held -= 1
 			_busy = false
 	stats.worst_ms = maxf(stats.worst_ms, (Time.get_ticks_usec() - _t0) / 1000.0)
 
@@ -71,6 +88,14 @@ func _next() -> void:
 	stats.worst_ms = maxf(stats.worst_ms, ms)
 	await get_tree().process_frame
 	_t0 = Time.get_ticks_usec()
+
+## put off a group that can't be taken now; false when it has had its looks
+var _shut := false
+func _again(c: Array) -> bool:
+	var k: int = c[2] if c.size() > 2 else 0
+	if not O982 or k >= 2: return false
+	_later.append([t + AGAIN, c[0], k + 1])
+	return true
 
 func _mark(g: MultiMeshInstance3D) -> int: return hash([g.global_transform, g.multimesh.buffer])
 
@@ -110,12 +135,16 @@ func _holders(mm: MultiMesh) -> Array:
 	if c and c.get("handles") != null:
 		for e in c.handles:
 			for it in e.inst: if it[0] == mm: out.append([e, it])
+	if O982:
+		if _live == null: _live = Game.level.find_child("Open237Live", true, false)
+		if _live: for e in _live._hs: for it in e.inst: if it[0] == mm: out.append([e, it])
 	return out
+var _live: Node = null
 
 func _split(g: MultiMeshInstance3D) -> void:
 	var mm := g.multimesh
 	var hs := _holders(mm)
-	for h in hs: if h[0].hid: stats.held += 1; return           # (the camera is hiding a piece this moment: leave the group)
+	for h in hs: if h[0].hid and not take_hidden: stats.held += 1; _shut = true; return           # (the camera is hiding a piece this moment: leave the group)
 	if mm.get_reference_count() > 2 + hs.size():      # the node, `mm`, and cam254's
 		stats.held += 1
 		if log_on: print("[lod500] left, %d others hold it: %s" % [mm.get_reference_count() - 2 - hs.size(), Game.level.get_path_to(g)])
@@ -171,11 +200,11 @@ func _split(g: MultiMeshInstance3D) -> void:
 	# (it may have been moved, hidden piece by piece or taken by somebody meanwhile)
 	var ok := is_instance_valid(g) and g.is_inside_tree() and g.multimesh == mm and g.global_transform == place and mm.visible_instance_count < 0
 	hs = _holders(mm)
-	ok = ok and not hs.any(func(h): return h[0].hid) and mm.get_reference_count() <= 2 + hs.size() and hs.all(func(h): return spot.has(h[1][1])) and mm.buffer == buf
+	ok = ok and (take_hidden or not hs.any(func(h): return h[0].hid)) and mm.get_reference_count() <= 2 + hs.size() and hs.all(func(h): return spot.has(h[1][1])) and mm.buffer == buf
 	if not ok:
 		if log_on: print("[lod500] left, it changed meanwhile: %s" % Game.level.get_path_to(g))
 		for n in made: n.free()
-		stats.held += 1; return
+		stats.held += 1; _shut = true; return
 	for n in made: g.add_child(n)
 	_added(g, made)
 	for h in hs:

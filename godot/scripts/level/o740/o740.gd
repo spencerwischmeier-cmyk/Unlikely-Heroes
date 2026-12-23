@@ -8,12 +8,15 @@ extends "res://scripts/level/lod500/lod500.gd"
 ##                 as large as they need to be. Rings are cut into squares but still get no far versions.
 ##   faded groups  the ones pop222 dithers out. Their fade is worked out per pixel, so the squares fade as the group did, and they
 ##                 go with zone585's stand-in where the group went.
+## o982 (`--no-o982`)  the dithered groups from NEAR_SPAN up as well: Look68's bolts, bales, tires and nuts, Env361's hedges and lamps. Small copies
+##                 over 30 to 100 m, always drawn in full because Vesk stands among them.
 ## Not taken: groups with the engine's own fade (it runs by the group's middle), ones a script moves, ones that share their copies with a
 ## shadow twin. atmos500's far ships use far_ship(). `--o740-log` prints what it did, `--o740-census` lists what is left.
 const Z585 := preload("res://scripts/level/zone585/zone585.gd")
 const L511 := preload("res://scripts/level/lod511/lod511.gd")
 static var ON740 := not OS.get_cmdline_user_args().has("--no-o740")
 const SPAN := 100.0            # m, the longest side of a group's box
+const NEAR_SPAN := 40.0       # m, for those
 const MAX_WAIT := 240.0        # s
 const SHIP := "res://scripts/level/o740/o740_ship.res"
 var taken: Array[int] = []     # the groups cut up, for the checks
@@ -27,6 +30,7 @@ static func far_ship() -> Mesh: return load(SHIP) if on() and ResourceLoader.exi
 
 func _init() -> void:
 	log_on = OS.get_cmdline_user_args().has("--o740-log")
+	take_hidden = false
 	max_cell = 1000.0; min_tris = 3400
 	wait_s = 44.0
 
@@ -42,8 +46,12 @@ func _process(dt: float) -> void:
 	super(dt)
 
 func _range_ok(g: MultiMeshInstance3D) -> bool:
-	if (g.global_transform * g.get_aabb()).get_longest_axis_size() < SPAN or not g.visibility_parent.is_empty() or g.visibility_range_begin > 0.0: return false
+	if (g.global_transform * g.get_aabb()).get_longest_axis_size() < (NEAR_SPAN if O982 and g.has_meta(&"pop222") else SPAN) or not g.visibility_parent.is_empty() or g.visibility_range_begin > 0.0: return false
 	return g.visibility_range_end <= 0.0 or g.visibility_range_fade_mode == GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+
+func _split(g: MultiMeshInstance3D) -> void:
+	min_tris = 3400 if (g.global_transform * g.get_aabb()).get_longest_axis_size() >= SPAN else 5000
+	await super(g)
 
 func _far(m: Mesh) -> Mesh:
 	if m is TorusMesh or not m is ArrayMesh: return m      # plain spheres have theirs from sph557
