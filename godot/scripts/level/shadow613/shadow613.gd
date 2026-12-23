@@ -22,6 +22,10 @@ static var ON := not (OS.get_cmdline_user_args().has("--no-shadow613") or OS.get
 var log_on := OS.get_cmdline_user_args().has("--shadow613-log")
 var rows: Array = []             # [batch, the node that cast for it, its cast flag, holder of the patches]
 var done := false
+## o985: the list is made once. With no batch worth splitting `rows` stayed empty, so the list was made again for ever, this
+## script ticked to the end of the session and o738 waited its full 260 s for it. `--no-o985` = as before
+static var O985 := not OS.get_cmdline_user_args().has("--no-o985")
+var _listed := false
 var stats := { batches = 0, patches = 0, tris = 0, worst_ms = 0.0 }
 var _t := 0.0
 var _todo: Array = []
@@ -37,12 +41,13 @@ func _exit_tree() -> void:
 func _physics_process(dt: float) -> void:
 	_t += dt
 	if _t < 24.0: return
-	if _todo.is_empty() and _job.is_empty() and rows.is_empty():
+	if not _listed and _todo.is_empty() and _job.is_empty() and rows.is_empty():
 		for k in ["Pop222", "Draw506"]:          # they make the shadow twins this takes over
 			var n := get_parent().get_node_or_null(k)
 			if n != null and _t < 200.0 and (n.is_processing() if k == "Pop222" else n._state != 3): return
 		var S := get_parent().get_node_or_null("Shadow498")
 		if S != null: _todo = S.changed.filter(func(g): return is_instance_valid(g)).map(func(g): return g.get_instance_id())
+		_listed = O985
 	if _task >= 0:
 		if not WorkerThreadPool.is_task_completed(_task): return
 		WorkerThreadPool.wait_for_task_completion(_task); _task = -1
