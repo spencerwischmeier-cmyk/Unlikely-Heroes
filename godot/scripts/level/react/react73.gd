@@ -37,6 +37,7 @@ var puddles: Array = []        # react44 / react71 puddle items (found lazily)
 var stats := { ready = false, placed = 0, skipped = 0, awning = 0, chime = 0, bunting = 0, pot = 0, dips = 0, rings = 0, pops = 0, respawns = 0, dust = 0, leaf = 0, ripple = 0 }
 var respawn_after := RESPAWN
 var rng := RandomNumberGenerator.new()
+var _dice := preload("res://scripts/level/g995/g995.gd").new()
 var dust_zones: Array = []     # Rect2, or Vector3(x, z, radius)
 var leaf_zones: Array = []
 var _signs: Array = []
@@ -171,6 +172,7 @@ func _place(cl: Dictionary) -> void:
 		var kind: String = it[0]; var n: int = it[2]
 		if _phone and kind != "awning": n = int(ceil(n * (0.34 if not OS.get_cmdline_user_args().has("--no-perf79") else 0.5)))
 		for i in n:
+			_dice.deal(name, rng, cl.c, kind, it[1], i)      # g995: each prop its own dice
 			var ok := false
 			for attempt in 24:
 				var a := rng.randf() * TAU; var d := sqrt(rng.randf()) * float(cl.r)
