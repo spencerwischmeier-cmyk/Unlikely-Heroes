@@ -35,8 +35,10 @@ var _kept: Array = []        # [shape, body a, where it was, body b, where it wa
 var _at := 0
 var _host: StaticBody3D
 
+var _gone := false      # the level went during a wait (is_inside_tree() still says yes then)
 func _next() -> bool:
-	return await preload("res://scripts/level/o870/o870.gd").frame(self, true)
+	_gone = not await preload("res://scripts/level/o870/o870.gd").frame(self, true)
+	return not _gone
 
 func _late() -> bool: return Time.get_ticks_usec() - _t0 > SLICE
 
@@ -172,7 +174,7 @@ func _build() -> void:
 	_t0 = Time.get_ticks_usec()
 	for g in L.gates.values(): _mark(g)
 	var ps: Array = await _prints(Game.main)
-	if not is_inside_tree(): return      # the level went meanwhile
+	if _gone: return
 	var grid := {}; var pairs := {}
 	for i in ps.size():
 		if i % 16 == 0 and _late():
