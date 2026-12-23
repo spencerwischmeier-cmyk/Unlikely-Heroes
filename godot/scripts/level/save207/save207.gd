@@ -118,6 +118,7 @@ static func mend(d: Dictionary) -> Dictionary:
 	if not (d["unlocked"] as Dictionary).has("arc_lancer"): d["unlocked"]["arc_lancer"] = true
 	var n = d.get("nuts", 0)
 	d["nuts"] = maxi(0, int(n) if (n is int or n is float) else (int(n) if n is String and n.is_valid_float() else 0))
+	F888.mend(d)
 	if not (d.get("level") is String) or d.level == "": d["level"] = "skyharbor"
 	var cp = d.get("checkpoint_pos")
 	if cp != null:
@@ -135,7 +136,6 @@ static func mend(d: Dictionary) -> Dictionary:
 				if not (sj[id] is Array): sj.erase(id)
 			elif not (sj[id] is Dictionary): sj.erase(id)
 	preload("res://scripts/level/f850/f850.gd").mend(d)     # f850: a beat whose cutscene was cut off is due again
-	F888.mend(d)
 	preload("res://scripts/level/save497/save497.gd").mend(d)     # save497: the keys added since 12-21
 	preload("res://scripts/level/prog288/prog288.gd").mend(d)     # prog288: old vault nibs join the spendable ones
 	return d
