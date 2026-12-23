@@ -10,9 +10,9 @@ extends RefCounted
 ##            he can stay for minutes), others have only two or three places to go to. They walked to and fro between two ends
 ##            without a pause, for up to 160 s: now they mostly stand, look about, and only now and then take a few steps.
 ##   KEEPERS  a stall's keeper changed ends every 12 s or so; they stay longer at each.
-##   FIRM     somebody standing was shoved along by every walker who came by, turning and shuffling on the spot for up to 3.6 s.
-##            l795 had stopped that for the panic; now in freed areas too (l763.share, l763.ease): the walker goes round, and is
-##            only given way to when held up. A stall's keeper in his lane never gives way (calm172: as somebody at a prop).
+##   PASSING  somebody standing was shoved along by every walker who came by, turning and shuffling on the spot for up to 3.6 s, and
+##            the walker held up. calm172 kept any two 1.15 m apart; a walker now passes a stander at PASS_GAP (as l827 does at
+##            props and in gaps), and l795's rule of not shoving a stander counts in freed areas too (l763.share, l763.ease).
 ## For calm or freed people only: the panic is as it was.
 const Device := preload("res://scripts/device.gd")
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-l1006") and not Device.phone()
@@ -25,6 +25,7 @@ const ROUND_R := 1.6
 const EASE := 0.7            # m/s
 const COST_AT := 24.0
 const COST_BY := 8.0
+const PASS_GAP := 0.8       # m
 const PEN := 24              # cells (1 m), as l916's SMALL
 const SAME_R := 1.5          # m
 const PEN_WALK := 0.2        # share of the stops there that end in a walk
@@ -147,6 +148,6 @@ static func pen(c, p: Dictionary) -> bool:
 static func stay(p: Dictionary, secs: float) -> float:
 	return secs * 1.8 if ON and p.get("keeper", false) and p.get("lib", false) else secs
 
-## calm172: a keeper at their stall stays put
-static func stands(p: Dictionary) -> bool:
-	return ON and p.get("keeper", false) and p.get("lib", false) and p.state == "react"
+## l763.ease (calm172's spacing): a walker beside somebody who stands, close but clear of them
+static func lets_by(a: Dictionary, b: Dictionary, dd: float) -> bool:
+	return ON and dd >= PASS_GAP and (a.state == "walk") != (b.state == "walk") and a.get("lib", false) and b.get("lib", false)

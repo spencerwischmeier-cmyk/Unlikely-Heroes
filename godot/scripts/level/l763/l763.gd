@@ -112,6 +112,7 @@ static func _taken(c, p: Dictionary, at: Vector3) -> bool:
 
 ## calm172: two people standing a little too close ease apart (m this frame, for the pair)
 static func ease(a: Dictionary, b: Dictionary, dd: float, move: float, dt: float) -> float:
+	if L1006.lets_by(a, b, dd): return 0.0
 	if not ON795 or ((a.get("lib", false) or b.get("lib", false)) and not L1006.ON) or dd < 0.6 or a.state == "walk" or b.state == "walk": return move
 	return minf(move, 0.5 * dt)
 

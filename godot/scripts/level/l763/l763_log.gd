@@ -268,6 +268,9 @@ func _what(s: Dictionary) -> String:
 	var w := "clip=%s x%.2f" % [s.clip, s.ap.speed_scale]
 	if String(s.get("pair", "")) != "": w += " with " + String(s.pair)
 	if String(s.get("solid", "")) != "": w += " in " + String(s.solid)
+	if s.h.size() > 1:      # what they did in the last 3 s: way gone, all turning, turning left over
+		var l: Array = s.h[-1]; var b := _back(s.h, 3.0)
+		if not b.is_empty(): w += " 3s=%.1fm/%d/%d" % [l[3] - b[3], roundi(rad_to_deg(l[4] - b[4])), roundi(rad_to_deg(l[5] - b[5]))]
 	var p = _person(s)
 	if p != null:
 		w += " st=%s react=%s t=%.1f sp=%.1f role=%s lib=%s act=%s near=%s off=%s pi=%d/%d want=%s" % [p.state, p.react, p.t, p.speed, p.role, p.get("lib", false), p.active, p.near, p.off, p.pi, p.path.size(), p.want_path]
