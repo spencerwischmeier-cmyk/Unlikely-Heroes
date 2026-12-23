@@ -13,6 +13,7 @@ extends Node
 ## One row per spell: time, area, kind, how long, who (system, species, id), place, distance, on screen, what they were doing.
 const NEAR := 45.0
 const P245 := preload("res://scripts/level/roam245/roam245_probe.gd")
+const U371 := preload("res://scripts/level/use371/use371.gd")
 const STEPS := ["run", "walk", "sneak", "gait"]
 const GEST := ["hop", "wave", "shout", "cower"]
 var out := ""
@@ -27,6 +28,7 @@ var area := ""
 var settle := 0.0
 var spots: Array = []       # l827
 var spot_t := 0.0
+var goals := OS.get_cmdline_user_args().has("--l763-goals")      # l915: every stop, and what they went there for
 var watched := {}      # area -> person seconds
 var counts := {}       # area:kind -> [spells, seconds]
 var scan_t := 0.0
@@ -111,6 +113,16 @@ func _process(dt: float) -> void:
 			continue
 		_one(s, at, r.global_rotation.y, dt, cam, pp)
 
+## l915: --l763-goals
+func _goal(p: Dictionary, at: Vector3) -> void:
+	var src := "random"
+	if p.has("u371"): src = "prop:" + String(U371.inst.spots[int(p.u371)].kind)
+	elif p.has("l495"): src = "chat"
+	elif p.has("l495c"): src = "crate"
+	elif p.get("tipper", false): src = "tip"
+	elif p.pi < p.path.size(): src = "gave up"
+	print("[l763-goal] t=%.1f %s id=%d at=%.2f,%.2f src=%s keeper=%s home=%.1f,%.1f,%.1f,%.1f" % [t, area, p.node.get_instance_id(), at.x, at.z, src, p.get("keeper", false), p.home.position.x, p.home.position.y, p.home.size.x, p.home.size.y])
+
 ## l827: --l763-at
 func _spots(dt: float) -> void:
 	if spots.is_empty() or crowd == null: return
@@ -174,6 +186,7 @@ func _one(s: Dictionary, at: Vector3, yaw: float, dt: float, cam: Camera3D, pp: 
 		if _net(hm, at) < 0.1:
 			if s.stops.is_empty() or (s.stops[s.stops.size() - 1][1] as Vector3).distance_to(at) > 1.5:
 				s.stops.append([t, at])
+				if goals and p != null: _goal(p, at)
 				if s.stops.size() > 6: s.stops.pop_front()
 	var pace := false
 	if s.stops.size() == 6 and t - float(s.stops[0][0]) < 100.0:
