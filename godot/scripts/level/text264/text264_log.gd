@@ -76,8 +76,49 @@ func _surface(ci: CanvasItem) -> String:
 		n = n.get_parent()
 	return String(ci.name)
 
+## a799: text of two different surfaces drawn over each other, by pair: [frames in a row, longest run in s, first s, px, both rects]
+var laps := {}
+var _lap_f := 0
+func _laps(vis: Rect2) -> void:
+	_lap_f += 1
+	if _lap_f % 4 != 0: return
+	var a := []
+	for it in frame:
+		if not is_instance_valid(it[0]) or not (it[0] as CanvasItem).is_visible_in_tree() or _scrolled(it[0]): continue
+		var r: Rect2 = it[1]
+		if absf(r.get_center().x) < 1.0 or absf(r.position.x) < 1.0: continue
+		var ci: CanvasItem = it[0]
+		var al := ci.self_modulate.a; var q: Node = ci
+		while q is CanvasItem: al *= (q as CanvasItem).modulate.a; q = q.get_parent()
+		if al < 0.35: continue
+		a.append([_surface(ci), ci.get_global_transform_with_canvas() * r, String(it[2])])
+	var h = Game.hud
+	if h != null and h.sub_a > 0.5 and h.sub_text != "" and (h.subs as CanvasItem).is_visible_in_tree():
+		var fs := 34 if h.sub_large else 25
+		var wr: float = h.A497.sub_wrap() if h.sub_large else 620.0
+		if h.S322.on: wr = h.S322.balanced_width(h.body, h.sub_text, wr, fs)
+		var sz: Vector2 = h.body.get_multiline_string_size(h.sub_text, HORIZONTAL_ALIGNMENT_CENTER, wr, fs)
+		var c: Control = h.subs; var w := minf(wr, sz.x) + 56.0
+		a.append(["SUBBOX", c.get_global_transform_with_canvas() * Rect2(520 - w * 0.5, 160.0 - sz.y - 28.0, w, sz.y + 28.0), String(h.sub_text)])
+	var now := {}
+	for i in a.size():
+		for j in range(i + 1, a.size()):
+			if a[i][0] == a[j][0]: continue
+			if "subs" in String(a[i][0]) and a[j][0] == "SUBBOX" or "subs" in String(a[j][0]) and a[i][0] == "SUBBOX": continue
+			var x: Rect2 = (a[i][1] as Rect2).intersection((a[j][1] as Rect2).grow(-2.0))
+			if x.size.x < 4.0 or x.size.y < 5.0: continue
+			var k := "%s\t%s\t%s\t%s" % [a[i][0], a[i][2], a[j][0], a[j][2]]
+			now[k] = true
+			if not laps.has(k): laps[k] = [0.0, 0.0, t, 0, "", t]
+			var l: Array = laps[k]
+			if l[0] < 0.0: l[0] = 0.0; l[5] = t
+			l[0] = t - float(l[5])
+			if l[0] >= l[1]: l[1] = l[0]; l[3] = int(x.get_area()); l[4] = "%s %s" % [Rect2i(a[i][1]), Rect2i(a[j][1])]
+	for k in laps: if not now.has(k): laps[k][0] = -1.0
+
 func _process(dt: float) -> void:
 	t += dt
+	_laps(get_viewport().get_visible_rect())
 	var vis := get_viewport().get_visible_rect()
 	for it in frame:
 		if not is_instance_valid(it[0]): continue
@@ -190,6 +231,8 @@ func _write() -> void:
 		if e.off > 1.0: fl += " OFF %d" % int(e.off)
 		if e.box > 3.0: fl += " BOX %d" % int(e.box)
 		f.store_line("D\t%.1f\t%s\t%d\t%d\t%s\t%s" % [e.first, e.surf, e.size, int(e.w), fl.strip_edges(), String(e.text).replace("\n", "\\n")])
+	f.store_line("## text over text of another surface: longest s, first s, px2, rects, surface, text, surface, text")
+	for k in laps: if laps[k][1] > 0.25: f.store_line("L\t%.1f\t%.1f\t%d\t%s\t%s" % [laps[k][1], laps[k][2], laps[k][3], laps[k][4], String(k).replace("\n", " ")])
 	f.store_line("## HUD text state")
 	var sk := states.keys(); sk.sort_custom(func(a, b): return states[a] < states[b])
 	for k in sk: f.store_line("S\t%.1f\t%s" % [states[k], k])
