@@ -25,4 +25,5 @@ static func lods(arr: Array) -> Dictionary:
 		var li := im.get_surface_lod_indices(0, l)
 		if L511.area(v, li) < full * L511.KEEP: break
 		out[im.get_surface_lod_size(0, l)] = li
+	if L511.G1028.on(): L511.Flat.mend(arr, out)      # g1028: flat faces stay flat
 	return out

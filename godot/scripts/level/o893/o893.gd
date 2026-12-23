@@ -7,7 +7,9 @@ extends RefCounted
 const S500 := preload("res://scripts/level/smooth500/smooth500.gd")
 ## model -> how far off each version may be, in the model's own units: the engine takes it once that is under a pixel.
 ## At 1920 wide and a field of view of 90 degrees: robots (scale 0.58 to 0.75) from 20-26 m and 33-43 m on, trusses (16 to 21) from 70-90 and 170-220 m
-const OFF := { "docks/dock_bot": [0.036, 0.060], "docks/truss": [0.0045, 0.011] }
+## g1028: the robots' versions now come at 48-62 m and 80-103 m: at 26 m the emblem and the eyes went out in one step, at 44 m half the arms
+static var OFF: Dictionary = { "docks/dock_bot": [0.085, 0.14], "docks/truss": [0.0045, 0.011] } if preload("res://scripts/level/g1028/g1028.gd").on() else \
+		{ "docks/dock_bot": [0.036, 0.060], "docks/truss": [0.0045, 0.011] }
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-o893") and preload("res://scripts/device.gd").tier() == "pc"
 static var _keep: Array = []      # the meshes stay loaded, or a second level load would bring the plain ones back
 
