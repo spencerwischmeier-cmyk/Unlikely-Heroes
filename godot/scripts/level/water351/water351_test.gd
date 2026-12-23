@@ -89,7 +89,8 @@ func _run() -> void:
 		_check("a shot into the garden water (hits its floor under the water) splashes", W.shot(gc - Vector3(0, 0.2, 0), Vector3.UP))
 	pl.global_position = Vector3(c.x, fl, c.z) + Vector3(0, 0, 3.0); await _f(8)
 	# 7. a bot rolling through, a bot dropping in, a person walking through
-	var fake := Node3D.new(); fake.add_to_group("bots"); Game.level.add_child(fake)
+	var like := GDScript.new(); like.source_code = "extends Node3D\nvar dead := false\n"; like.reload()      # ears326 asks every bot if it is dead
+	var fake := Node3D.new(); fake.set_script(like); fake.add_to_group("bots"); Game.level.add_child(fake)
 	var b0: int = st.bots
 	for i in 20:
 		fake.global_position = Vector3(c.x, fl + 0.3, c.z) + ax * (-0.9 + i * 0.09)

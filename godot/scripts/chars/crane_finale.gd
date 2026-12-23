@@ -118,7 +118,7 @@ func setup(b: Node3D) -> void:
 			magnets.append(m)
 			_log("magnet %s at %s" % ["east" if s > 0 else "west", at.snapped(Vector3(0.1, 0.1, 0.1))])
 	if kit_has("counterweight") and Game.level:
-		bridge = Game.level.find_child("ArenaBridge", true, false)
+		bridge = preload("res://scripts/level/spike532/spike532.gd").named(Game.level, "ArenaBridge") if preload("res://scripts/level/o731/o731.gd").ON else Game.level.find_child("ArenaBridge", true, false)
 		if bridge: trolley = bridge.get_node_or_null("Trolley")
 		if trolley:
 			for ch in trolley.get_children():
@@ -477,9 +477,9 @@ func _short() -> void:
 	var top: Vector3 = boss.tip.global_position
 	for i in 6:
 		var u := (i + 1) / 6.0
-		get_tree().create_timer(u * 0.35).timeout.connect(func(): if is_instance_valid(self): FX.sparks(m.lerp(top, u), Color(1, 0.8, 1.0), 8, 4.0))
+		get_tree().create_timer(u * 0.35, not preload("res://scripts/level/f939/f939.gd").ON).timeout.connect(func(): if is_instance_valid(self): FX.sparks(m.lerp(top, u), Color(1, 0.8, 1.0), 8, 4.0))
 	_count("petal punch shorted the magnet")
-	get_tree().create_timer(0.36).timeout.connect(func(): if is_instance_valid(self): hit(6.0, "short", 2.2, "SHORTED!", BLOOM))
+	get_tree().create_timer(0.36, not preload("res://scripts/level/f939/f939.gd").ON).timeout.connect(func(): if is_instance_valid(self): hit(6.0, "short", 2.2, "SHORTED!", BLOOM))
 
 # ------------------------------------------------------------------ end
 func cab_struck() -> void:
@@ -756,7 +756,7 @@ class Counterweight extends Piece:
 			if bot.dead or not bot.has_method("center"): continue
 			var bc: Vector3 = bot.center()
 			if Vector2(bc.x - g.x, bc.z - g.z).length() < kit.CW_R and bc.y < kit.floor_y + 4.0:
-				bot.set_meta("env_ms", Time.get_ticks_msec())     # an ENVIRONMENTAL kill (systems/hazards.gd)
+				bot.set_meta("env_ms", preload("res://scripts/level/f939/f939.gd").ms())     # an ENVIRONMENTAL kill (systems/hazards.gd)
 				bot.damage(8.0, bc, Vector3.UP)
 		var pp: Vector3 = kit.player.global_position
 		if Vector2(pp.x - g.x, pp.z - g.z).length() < preload("res://scripts/level/hazard398/hazard398.gd").r(kit.CW_R, kit.CW_R - 0.4) and pp.y < kit.floor_y + 2.0:     # hazard398

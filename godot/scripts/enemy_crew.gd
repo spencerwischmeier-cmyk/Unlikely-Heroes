@@ -12,6 +12,7 @@ extends Node3D
 ## Rhythm (chars/foes21.gd, `--no-crew-rhythm`): the gaps between rivets vary round the same average and the
 ## next shooter is any crewmate but the last one, instead of strict turns on a metronome.
 
+const I856 := preload("res://scripts/level/i856/i856.gd")         # i856: landings answer the floor
 const Member := preload("res://scripts/enemy_crew_roller.gd")
 const Barricade := preload("res://scripts/crew_barricade.gd")
 const F495 := preload("res://scripts/level/foes495/foes495.gd")
@@ -73,9 +74,9 @@ func _all_down() -> void:
 	if dead: return
 	dead = true
 	var bs := barricades.duplicate()
-	get_tree().create_timer(1.5).timeout.connect(func():
+	get_tree().create_timer(1.5, not preload("res://scripts/level/f939/f939.gd").ON).timeout.connect(func():
 		for b in bs: if is_instance_valid(b): b.collapse())
-	get_tree().create_timer(2.0).timeout.connect(queue_free)
+	get_tree().create_timer(2.0, not preload("res://scripts/level/f939/f939.gd").ON).timeout.connect(queue_free)
 
 func _physics_process(dt: float) -> void:
 	if dead: return
@@ -188,6 +189,6 @@ func _start_build(lead: Node3D, n: Vector3) -> void:
 		b.global_position = hit.position
 		b.rotation.y = atan2(n.x, n.z)
 		barricades.append(b)
-		FX.puff(hit.position + Vector3(0, 0.2, 0), Color(1, 0.85, 0.6))
+		FX.puff(hit.position + Vector3(0, 0.2, 0), I856.tint(hit.position, Color(1, 0.85, 0.6)))
 	for m in members: m.build_t = BUILD_T
 	Snd.at("crane_move", line_c, -6, 0.1)

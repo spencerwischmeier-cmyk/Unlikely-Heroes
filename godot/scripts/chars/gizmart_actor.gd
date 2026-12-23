@@ -65,7 +65,22 @@ func mood(m: String, secs := 1.5) -> void:
 	if m in ["excited", "hello"]: hop = 1.0
 	if m == "excited" and is_inside_tree(): Snd.at("chars_gizmart_hop", global_position + Vector3(0, 1.5, 0), -4, 0.05)
 
+const O775 := preload("res://scripts/level/o775/o775.gd")     # o775: idle work left out
+const Rest736 := preload("res://scripts/level/o736/rest736.gd")
+var _rest: Rest736
+
 func _process(dt: float) -> void:
+	if not O775.ON or get_viewport() != get_tree().root: _live(dt); return
+	if _rest == null: _rest = Rest736.new(self, "Gizmart", _woken, func(): return [model], Vector3(0.6, 0.6, 0.6))
+	_rest.run(dt)
+
+## after a rest: most of the way to the face, sway and lean he would have by now
+func _woken(dt: float) -> void:
+	if dt > 0.1:
+		t += dt - 0.1; face_t -= dt - 0.1; blink = randf_range(0.3, 4.5); hop = maxf(0.0, hop - dt * 2.5); dt = 0.1
+	_live(dt)
+
+func _live(dt: float) -> void:
 	t += dt
 	face_t -= dt
 	if face_t <= 0.0: face = "idle"

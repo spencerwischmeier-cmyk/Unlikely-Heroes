@@ -389,6 +389,7 @@ func _show_title() -> void:
 	preload("res://scripts/level/press561/press561.gd").start(self)      # press561: the level's first searches run while the title is up
 
 func _start(continue_game: bool) -> void:
+	if preload("res://scripts/level/o730/o730.gd").hold(self, continue_game): return   # o730: the looks still to be drawn first, behind the loading screen
 	preload("res://scripts/level/title416/title416.gd").press(self)   # title416: the title view is kept for the dip
 	if OS.get_cmdline_user_args().has("--mem-log"): print("[mem] %s pressed" % ("Continue" if continue_game else "New Game"))   # web/memtest.js phase marker
 	Snd.play("ui_select", -4)
@@ -400,6 +401,8 @@ func _start(continue_game: bool) -> void:
 	else:
 		Game.reset_save()
 		Game.reset_data()
+	preload("res://scripts/level/f757/f757.gd").pressed(continue_game)     # f757: the panic is already on, or still to begin?
+	preload("res://scripts/level/g780/g780.gd").pressed()
 	if Game.combat and Game.combat.has_method("reload_from_save"): Game.combat.reload_from_save()
 	# systems that built their pieces before the save was read (spy cams ...) catch up
 	for c in get_parent().get_children():
@@ -425,6 +428,7 @@ func _start(continue_game: bool) -> void:
 	_release_intro(not continue_game)
 	if b299: preload("res://scripts/level/boot299/boot299.gd").hold_title(self, fade)
 	preload("res://scripts/level/title416/title416.gd").started(self, continue_game)   # title416: dip to black, cut unseen, HUD fades in
+	preload("res://scripts/level/o772/o772.gd").pressed(get_tree())   # o772: the first ticks a few a frame
 	Game.mem_mark("New Game set up")
 
 ## Continue: put Vesk back on the last checkpoint he touched (saves from before this existed start at the beginning).

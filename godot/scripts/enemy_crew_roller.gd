@@ -10,6 +10,7 @@ extends "res://scripts/enemy.gd"
 ##               `--no-unstick` off)
 
 const F914 := preload("res://scripts/level/f914/f914.gd")         # f914: gets off railings and posts
+const I856 := preload("res://scripts/level/i856/i856.gd")         # i856: landings answer the floor
 const G38Curve := preload("res://scripts/level/difficulty_curve.gd")   # gentle38: bump pause per zone row
 const Crew194 := preload("res://scripts/level/crew194/crew194.gd")      # crew194: one bump grace for the whole crew
 const T259 := preload("res://scripts/level/tell259/tell259.gd")         # tell259: a bump lands after a short grumble + lamp flick
@@ -127,14 +128,14 @@ func _physics_process(dt: float) -> void:
 	bump_cd -= dt; backoff = maxf(0.0, backoff - dt)
 	var on_floor := is_on_floor()
 	if on_floor and not landed:
-		landed = true; FX.puff(global_position + Vector3(0, 0.1, 0), Color(1, 0.85, 0.5)); Snd.at("land", global_position, -6)
+		landed = true; FX.puff(global_position + Vector3(0, 0.1, 0), I856.tint(global_position, Color(1, 0.85, 0.5))); Snd.at("land", global_position, -6); I856.land(self)
 	var flat := Vector3(velocity.x, 0, velocity.z)
 	if on_floor and stun <= 0.0:
 		var want := Vector3.ZERO
 		if has_goal:
 			var to := goal - global_position; to.y = 0
 			if to.length() > 0.35: want = to.normalized() * SPEED * speed_mul * clampf(to.length() / 1.2, 0.3, 1.0)
-			if to.length() > 1.0: want = wall_steer(want, dt)     # unstick: slide round a container in the way
+			if to.length() > 1.0: want = wall_steer(preload("res://scripts/level/f793/f793.gd").steer(self, want), dt)     # f793: a way round what's between it and its goal; unstick: slide round a container in the way
 			want = preload("res://scripts/level/close431/close431.gd").crew(self, want)     # close431: off its crewmates and out of Vesk's capsule
 		velocity.x = lerpf(velocity.x, want.x, 1.0 - exp(-4.0 * dt))
 		velocity.z = lerpf(velocity.z, want.z, 1.0 - exp(-4.0 * dt))

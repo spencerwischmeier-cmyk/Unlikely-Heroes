@@ -40,7 +40,7 @@ func _ready() -> void:
 	Game.bot_hit.connect(func(b, _a): if is_instance_valid(b): b.set_meta(&"fo345_hit", _now()))
 
 func _now() -> float:
-	return Time.get_ticks_msec() / 1000.0
+	return preload("res://scripts/level/f939/f939.gd").sec()
 
 func _space() -> PhysicsDirectSpaceState3D:
 	return get_viewport().get_world_3d().direct_space_state

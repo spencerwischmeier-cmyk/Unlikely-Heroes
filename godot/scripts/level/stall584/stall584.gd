@@ -179,12 +179,13 @@ static func _fish(st: SurfaceTool, eye: SurfaceTool, xf: Transform3D, size: floa
 	var one := J535._tool(); one.set_smooth_group(0)
 	var at := func(i: int, s: int) -> Vector3:
 		var a := TAU * (s % S) / S; var h: float = H[i] * 0.058; return Vector3(-0.125 + 0.23 * T[i], cos(a) * h * 0.58, sin(a) * h + 0.004 * sin(T[i] * PI))
+	var out: bool = preload("res://scripts/level/g932/g932.gd").ON      # g932: they were wound inside out
 	for i in T.size() - 1:
 		for s in S:
-			for c in [[0, 0], [0, 1], [1, 1], [0, 0], [1, 1], [1, 0]]: one.set_uv(Vector2(T[i + c[0]], float(s + c[1]) / S)); one.add_vertex(at.call(i + c[0], s + c[1]))
+			for c in ([[0, 0], [1, 1], [0, 1], [0, 0], [1, 0], [1, 1]] if out else [[0, 0], [0, 1], [1, 1], [0, 0], [1, 1], [1, 0]]): one.set_uv(Vector2(T[i + c[0]], float(s + c[1]) / S)); one.add_vertex(at.call(i + c[0], s + c[1]))
 	one.set_smooth_group(-1)
 	for s in S:
-		for p: Vector3 in [Vector3(-0.129, 0, 0), at.call(0, s + 1), at.call(0, s)]: one.set_uv(Vector2.ZERO); one.add_vertex(p)
+		for p: Vector3 in ([Vector3(-0.129, 0, 0), at.call(0, s), at.call(0, s + 1)] if out else [Vector3(-0.129, 0, 0), at.call(0, s + 1), at.call(0, s)]): one.set_uv(Vector2.ZERO); one.add_vertex(p)
 	one.generate_normals(); one.index()
 	# tail, back fin, belly fin, side fin: thin leaves, thicker at the root
 	for f: Array in [[Vector3(0.098, 0, 0), Vector3(0.175, 0.004, -0.062), Vector3(0.142, 0.002, 0.0), Vector3(0.175, 0.004, 0.062)], [Vector3(-0.045, 0, -0.05), Vector3(-0.005, 0, -0.084), Vector3(0.045, 0, -0.068), Vector3(0.05, 0, -0.035)],

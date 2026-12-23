@@ -75,6 +75,10 @@ static func belt(frame: Node3D, len: float, width: float, side_h: float, top: Me
 
 static func _rubber(mat: StandardMaterial3D) -> void:
 	if not _cache.has("rubber"):
+		var O735 := preload("res://scripts/level/o735/o735.gd")     # o735: as files, compressed (PC)
+		var pa := O735.pic("rubber_a"); var pn := O735.pic("rubber_n")
+		if pa and pn: _cache.rubber = [pa, pn]
+	if not _cache.has("rubber"):
 		var W := 512; var H := 256
 		var im := Image.create(W, H, false, Image.FORMAT_RGB8); var hm := Image.create(W, H, false, Image.FORMAT_RGB8)
 		var rng := RandomNumberGenerator.new(); rng.seed = 545

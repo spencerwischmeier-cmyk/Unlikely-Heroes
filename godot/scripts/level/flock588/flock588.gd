@@ -5,6 +5,7 @@ extends RefCounted
 ## while between bursts of beats. Far birds never get thinner than about a pixel, so they stop blinking.
 ## g631: a wing seen edge-on had no thickness at all, so past 80 m or so a flock faded to a few specks. Its front and back edge now
 ## stay most of a pixel apart on screen (`--no-g631`).
+## air499 adds each bird's own drift and bank by matching the end of vertex() (its FAR_588): change both together.
 ## About 90 triangles a bird, one draw a flock as before, all motion in the shader. `--no-flock588` = the triangles.
 
 const Device := preload("res://scripts/device.gd")

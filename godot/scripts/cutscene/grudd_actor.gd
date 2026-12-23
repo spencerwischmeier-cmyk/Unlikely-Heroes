@@ -110,7 +110,7 @@ func set_holo(on: bool) -> void:
 	holo = on
 	if on and holo_mat == null:
 		holo_mat = ShaderMaterial.new()
-		var sh := Shader.new(); sh.code = HOLO_SHADER; holo_mat.shader = sh
+		holo_mat.shader = preload("res://scripts/level/o618/once618.gd").of(HOLO_SHADER)      # (o727 has drawn it behind the title)
 	_apply_mat(root, holo_mat if on else null)
 
 func _apply_mat(n: Node, m: Material) -> void:

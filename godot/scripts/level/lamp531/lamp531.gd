@@ -28,7 +28,7 @@ static func signal_light(ball: MeshInstance3D, r: float, foot: MeshInstance3D = 
 static func signal_lights(balls: MultiMeshInstance3D, r: float) -> void:
 	if not ON: return
 	_ribs(balls.material_override as StandardMaterial3D)
-	var g := MultiMeshInstance3D.new(); g.multimesh = balls.multimesh.duplicate(); g.multimesh.mesh = guard(r, Vector3.ZERO)
+	var g := MultiMeshInstance3D.new(); g.multimesh = preload("res://scripts/level/f755/f755.gd").copy(balls.multimesh); g.multimesh.mesh = guard(r, Vector3.ZERO)
 	g.material_override = steel(); g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; g.visibility_range_end = balls.visibility_range_end
 	balls.multimesh.mesh = lens(r)
 	balls.add_child(g)

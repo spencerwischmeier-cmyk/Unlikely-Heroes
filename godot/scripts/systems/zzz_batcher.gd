@@ -662,7 +662,10 @@ func _merge() -> void:
 				fetch_t = Time.get_ticks_usec()
 			_fetch(job)
 		t_fetch = Time.get_ticks_msec() - t0 - t_group
-		_tid = WorkerThreadPool.add_group_task(_build_job, jobs.size(), -1, true, "batcher")
+		# o924: one core stays free for the game while these run (0.7 s with every core taken gave a row of frames twice as long); `--no-o924` = all of them
+		var cores := OS.get_processor_count()
+		var share := cores - 1 if cores > 2 and Device.tier() == "pc" and not OS.get_cmdline_user_args().has("--no-o924") else -1
+		_tid = WorkerThreadPool.add_group_task(_build_job, jobs.size(), share, true, "batcher")
 		while not WorkerThreadPool.is_group_task_completed(_tid):
 			if not is_inside_tree(): break     # fix165: a reload took the scene out while the job ran
 			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
@@ -725,8 +728,13 @@ func _upload(job: Dictionary, root: Node3D, need: Dictionary, gone: Dictionary, 
 	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, job.out, [], job.get("lods", {}), fl)
 	am.surface_set_material(0, _batch_mat(g.mk, g.mat))
 	preload("res://scripts/level/draw498/draw498.gd").keep(am, job.out)   # draw505
+	const I831 := preload("res://scripts/level/i831/i831.gd")      # i831: shots ask for the pieces, not for the joined mesh's box
+	var cubes: Array[Transform3D] = []
+	if I831.usable() and (job.parts as Array).size() == (g.nodes as Array).size():
+		for k in (g.nodes as Array).size(): cubes.append_array(preload("res://scripts/level/i947/i947.gd").parts(g.nodes[k], _mesh_of(g.nodes[k]), job.parts[k][1]))
 	job.out = null; job.parts = []
 	var out := MeshInstance3D.new(); out.mesh = am; out.name = "Batch%d" % st.made
+	if not cubes.is_empty(): out.set_meta(I831.PARTS, cubes)
 	out.cast_shadow = src.cast_shadow; out.layers = src.layers; out.gi_mode = src.gi_mode
 	out.visibility_range_end = src.visibility_range_end
 	out.visibility_range_end_margin = src.visibility_range_end_margin

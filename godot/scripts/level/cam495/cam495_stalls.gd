@@ -13,7 +13,6 @@ const C495 := preload("res://scripts/level/cam495/cam495.gd")
 const C444 := preload("res://scripts/level/cam444/cam444.gd")
 const C220 := preload("res://scripts/level/cam220/cam220.gd")
 const H241 := preload("res://scripts/level/hitch241/hitch241.gd")
-const O953 := preload("res://scripts/level/o953/o953.gd")      # o953: its looks through the level are spread over frames
 const AREAS := ["terrace"]
 const GROW := 6.0
 const TOP := 3.5              # m over the terrace floor: a stall's canopy is the tallest piece passed
@@ -53,7 +52,7 @@ static func scan(L: Node) -> void:
 	if _rects.is_empty(): return
 	var found: Array = []
 	var groups: Array = []             # { par, box }: the bodies of one stall together
-	for b in await O953.list(L, "StaticBody3D"):
+	for b in L.find_children("*", "StaticBody3D", true, false):
 		if H241.busy():
 			await H241.wait()
 			if not is_instance_valid(L): return
@@ -80,8 +79,7 @@ static func scan(L: Node) -> void:
 		if not is_instance_valid(L): return
 	var listed := {}
 	for u in C220._units: for e in u.get("mm", []): if is_instance_valid(e.n): listed["%d:%d" % [(e.n as Object).get_instance_id(), e.i]] = true
-	if not is_instance_valid(L) or not L.is_inside_tree(): return       # (the level was left during the look before)
-	for n in await O953.list(L, "MultiMeshInstance3D"):
+	for n in L.find_children("*", "MultiMeshInstance3D", true, false):
 		if H241.busy():
 			await H241.wait()
 			if not is_instance_valid(L): return

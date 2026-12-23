@@ -26,6 +26,7 @@ extends "res://scripts/enemy.gd"
 
 const SPEED := 4.4
 const F914 := preload("res://scripts/level/f914/f914.gd")         # f914: gets off railings and posts
+const I856 := preload("res://scripts/level/i856/i856.gd")         # i856: landings answer the floor
 const F495 := preload("res://scripts/level/foes495/foes495.gd")
 const F228 := preload("res://scripts/level/foes228/foes228.gd")
 const E495 := preload("res://scripts/level/eanim495/eanim495.gd")   # eanim495: drawn motion helpers
@@ -227,9 +228,9 @@ func _tactics() -> void:
 	var cap := 1 if combat and int(combat.get("hull")) <= 2 else MAX_RUSH
 	# (the waiting ring is RUSH_R + 0.8 out: a slot opening must be able to pick up a roller prowling on it)
 	if committed: committed = me.length() < RUSH_R + 2.4
-	elif (me.length() < RUSH_R + 1.6 or (me.length() < 10.0 and preload("res://scripts/level/ai212/ai212.gd").stalled(self))) and rushing < cap and backoff <= 0.0 and Time.get_ticks_msec() - _last_commit > 650 and not F495.yields(self, my_a):     # foes495: one from another side first
+	elif (me.length() < RUSH_R + 1.6 or (me.length() < 10.0 and preload("res://scripts/level/ai212/ai212.gd").stalled(self))) and rushing < cap and backoff <= 0.0 and preload("res://scripts/level/f939/f939.gd").ms() - _last_commit > 650 and not F495.yields(self, my_a):     # foes495: one from another side first
 		F495.rush(self, my_a)     # foes495: its own way in
-		committed = true; _last_commit = Time.get_ticks_msec()     # (a beat between rushes: never two fuses at once)
+		committed = true; _last_commit = preload("res://scripts/level/f939/f939.gd").ms()     # (a beat between rushes: never two fuses at once)
 		A35.roller_turn(center())     # audio35: a little motor rev as it takes its turn
 
 func _launch(d: Vector3) -> void:
@@ -258,8 +259,8 @@ func _physics_process(dt: float) -> void:
 		"drop":
 			if is_on_floor():
 				state = "wake"; st_t = 0.45
-				FX.puff(global_position + Vector3(0, 0.1, 0), Color(1, 0.75, 0.7)); FX.ring(global_position + Vector3(0, 0.05, 0), Color(1, 0.6, 0.4), 0.5)
-				Snd.at("land", global_position, -6)
+				FX.puff(global_position + Vector3(0, 0.1, 0), I856.tint(global_position, Color(1, 0.75, 0.7))); FX.ring(global_position + Vector3(0, 0.05, 0), Color(1, 0.6, 0.4), 0.5)
+				Snd.at("land", global_position, -6); I856.land(self)
 				Snd.at("chars_roller_wake", global_position, -6, 0.12, 0.1)
 				pop = 1.0
 		"wake":
@@ -325,7 +326,7 @@ func _physics_process(dt: float) -> void:
 			if warn: warn.global_position = global_position + Vector3(0, 0.06, 0)
 			if fuse <= 0.0:
 				var hd := Vector2(to.x, to.z).length()
-				if hd < BLAST_R and absf(player.global_position.y - global_position.y) < 1.8: combat.hurt_player(1, global_position)
+				if hd < BLAST_R and absf(player.global_position.y - global_position.y) < 1.8 and not preload("res://scripts/level/f760/f760.gd").covered(self): combat.hurt_player(1, global_position)     # f760: not through solid cover on the Chief's deck
 				warn = null
 				die(true)
 				return
@@ -341,7 +342,7 @@ func _physics_process(dt: float) -> void:
 	if not O696.ON or up or high_on:
 		preload("res://scripts/level/ai212/ai212.gd").stranded(self, dt)
 		high_on = float(get_meta(&"a212_up", 0.0)) != 0.0     # ai212: carried off the fight deck (the pylon lift)
-	if is_on_floor() and not was and state == "chase": FX.puff(global_position + Vector3(0, 0.1, 0), Color(1, 0.75, 0.7))
+	if is_on_floor() and not was and state == "chase": FX.puff(global_position + Vector3(0, 0.1, 0), I856.tint(global_position, Color(1, 0.75, 0.7))); I856.land(self, 0.4)
 	if O696.CHECK:
 		var zp := global_position; var inside := in_zone()
 		clamp_to_zone()
@@ -490,7 +491,7 @@ func _return_blast(hit: Node3D) -> void:
 			var dmg := 8.0 if b.is_in_group("boss") else 3.0
 			b.damage(dmg, c, (b.center() - c).normalized())
 			if combat and not b.is_in_group("crate"): combat.damage_number(b.center(), dmg, b.dead)
-	if combat: combat.drop_nuts(c, nuts)
+	if combat: combat.drop_nuts(c, preload("res://scripts/level/f888/f888.gd").pay(nuts))
 	Game.bot_killed.emit(self, c, kind())
 	_burst()
 	FX.shake(0.9)

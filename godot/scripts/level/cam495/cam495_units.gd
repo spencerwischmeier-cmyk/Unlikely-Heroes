@@ -12,7 +12,6 @@ const C495 := preload("res://scripts/level/cam495/cam495.gd")
 const C220 := preload("res://scripts/level/cam220/cam220.gd")
 const STALLS := preload("res://scripts/level/cam495/cam495_stalls.gd")
 const H241 := preload("res://scripts/level/hitch241/hitch241.gd")
-const O953 := preload("res://scripts/level/o953/o953.gd")      # o953: its looks through the level are spread over frames
 const DWELL := 0.12
 const CELL := 16.0
 const MIN_D := 0.8
@@ -81,7 +80,7 @@ static func _scan(L: Node, id: int) -> void:
 		for k in isl: if isl[k] is Rect2: walk.append((isl[k] as Rect2).grow(3.0))
 	var groups := {}
 	var flats: Array = []            # thin sheets: a face laid on a piece (a fallen sign's front), hidden with the piece it lies on
-	for n in await O953.list(L, "MeshInstance3D"):
+	for n in L.find_children("*", "MeshInstance3D", true, false):
 		if H241.busy():
 			await H241.wait()
 			if not is_instance_valid(L) or _level != id: return       # the level was left while this waited
@@ -112,8 +111,7 @@ static func _scan(L: Node, id: int) -> void:
 			groups[k].ms.append(e[0])
 			break
 	# pieces drawn as a small multimesh (the mast's sign-in kiosk): one unit per instance, as cam220 has them in the fight areas
-	if not is_instance_valid(L) or not L.is_inside_tree() or _level != id: return       # (the level was left during the look before)
-	for n in await O953.list(L, "MultiMeshInstance3D"):
+	for n in L.find_children("*", "MultiMeshInstance3D", true, false):
 		if H241.busy():
 			await H241.wait()
 			if not is_instance_valid(L) or _level != id: return
@@ -140,11 +138,9 @@ static func _scan(L: Node, id: int) -> void:
 		if not _cells.has(ck): _cells[ck] = []
 		(_cells[ck] as Array).append(u)
 		count += 1
-	if not is_instance_valid(L) or not L.is_inside_tree() or _level != id: return       # (the level was left during the look before)
 	await STALLS.scan(L)
 	if not is_instance_valid(L) or _level != id: return
 	_state = 2
-	if O953.TWICE: O953.TWICE = false; O953.twice(L, new(), id)
 	if OS.get_cmdline_user_args().has("--cam187-log"): print("[cam495] %d loose props listed in %d cells" % [count, _cells.size()])
 
 ## a sign's board (its Label3D lettering would be left hanging in the air), a door

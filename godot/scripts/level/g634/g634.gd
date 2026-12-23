@@ -69,7 +69,7 @@ static func flush(parent: Node3D, steel: Material) -> void:
 	_near = null; _under = null; _sh = []
 
 static func _put(parent: Node3D, k, mat: Material, far: float, nm: String) -> void:
-	if not k.p.has("a"): return
+	if not k.has("a"): return
 	_node(parent, k.meshes().a, mat, far, nm)
 
 static func _node(parent: Node3D, m: Mesh, mat: Material, far: float, nm: String) -> void:
