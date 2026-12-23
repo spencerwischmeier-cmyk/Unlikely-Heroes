@@ -27,6 +27,7 @@ extends RefCounted
 
 const M := preload("res://scripts/mats.gd")
 const SkyW := preload("res://scripts/level/docks/sky.gd")
+const T721 := preload("res://scripts/level/truss721/truss721.gd")
 const G637 := preload("res://scripts/level/g637/g637.gd")   # g637: dressed stone (PC)
 const DIR := "res://models/routes/"
 
@@ -263,6 +264,8 @@ static func _railings() -> void:
 		var len := a.distance_to(b)
 		var n := maxi(1, int(ceil(len / spec[2] - 0.15)))
 		var stretch: float = len / (n * spec[2])
+		var at: Array = T721.railing_posts(a, b) if style == "freight" else []      # g744: posts clear of the gangway's frames
+		if not at.is_empty(): n = at.size() - 1
 		var d := (b - a) / len
 		var yaw := atan2(-d.y, d.x)
 		var out := _outward(a, b, y)
@@ -272,6 +275,7 @@ static func _railings() -> void:
 		var zone := style
 		for i in n:
 			var c := a.lerp(b, (i + 0.5) / n)
+			if not at.is_empty(): c = a + d * (at[i] + at[i + 1]) / 2.0; stretch = (at[i + 1] - at[i]) / spec[2]
 			put(zone, spec[0], xf(Vector3(c.x, y, c.y), yaw, Vector3(stretch, 1, 1)))
 			if style == "station" and i % (4 if d180() else 2) == 0:
 				var hs := hash(Vector2i(int(c.x * 10), int(c.y * 10)))
@@ -287,7 +291,7 @@ static func _railings() -> void:
 					fl += 1
 		for i in n + 1:
 			if style == "viaduct" and i % 3 != 0 and i != n: continue
-			var p := a.lerp(b, float(i) / n)
+			var p: Vector2 = a.lerp(b, float(i) / n) if at.is_empty() else a + d * at[i]
 			put(zone, spec[1], xf(Vector3(p.x, y, p.y), yaw))
 
 # ------------------------------------------------------------------ the Scrapline viaduct

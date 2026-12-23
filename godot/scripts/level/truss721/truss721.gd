@@ -8,6 +8,10 @@ const B574 := preload("res://scripts/level/berth574/berth574.gd")
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-truss721") and preload("res://scripts/device.gd").tier() == "pc"
 const FAR := 0.04          # the far version's step, as an edge length in metres
 const RUN := Vector3(3.0, -2.7, 0.0)      # a brace's slope
+## g744 (`--no-g744` = off): four of the six posts a side stood in a railing post or its foot, and four brackets in a post's foot.
+## The railing's posts now stand between the frames' feet, and the last brace is steeper, so that it lands before the railing ends.
+static var G744: bool = ON and not OS.get_cmdline_user_args().has("--no-g744")
+const RUN_LAST := Vector3(2.36, -2.7, 0.0)
 
 static var _made := {}
 
@@ -16,12 +20,21 @@ static func dress(posts: Array, top: MeshInstance3D, braces: Array, out: float) 
 	if not ON: return
 	if not _made.has("post"): _made.post = _post(); _made.top = _girder(top.mesh.size.x); _made.mat = _paint(posts[0].material_override)
 	var bk := "brace%d" % int(out)
-	if not _made.has(bk): _made[bk] = _brace(out)
+	if not _made.has(bk): _made[bk] = _brace(out, RUN)
+	if G744 and not _made.has(bk + "last"): _made[bk + "last"] = _brace(out, RUN_LAST)
 	top.mesh = _made.top; top.material_override = _made.mat
 	for i in posts.size():
 		posts[i].mesh = _made.post; posts[i].material_override = _made.mat; braces[i].material_override = _made.mat
-		braces[i].mesh = _made[bk]
+		braces[i].mesh = _made[bk + "last" if G744 and i == posts.size() - 1 else bk]
 		braces[i].transform = Transform3D(Basis.IDENTITY, posts[i].position - Vector3(0, 1.8, 0))
+
+## where the posts of the gangway's railing a-b stand, in metres from a; empty = evenly spaced as everywhere else.
+## The frames' posts stand on the even metres of x (24, 30 ...) and the brackets 3.67 m on, so the odd metres are clear.
+static func railing_posts(a: Vector2, b: Vector2) -> Array:
+	if not G744 or a.y != b.y or a.x != 22.5 or b.x != 57.5: return []
+	var at := [0.0]
+	for x in range(25, 56, 2): at.append(x - a.x)
+	return at + [b.x - a.x]
 
 ## the same yellow, on steel: the old paint had a dark seam printed across it that looked like plywood
 static func _paint(old: StandardMaterial3D) -> StandardMaterial3D:
@@ -96,10 +109,10 @@ static func _girder(len: float) -> ArrayMesh:
 	return _mesh(k, core)
 
 ## from the foot of its post: a channel bolted to a plate on the post's outer face, and to a bracket on the deck's edge
-static func _brace(o: float) -> ArrayMesh:
+static func _brace(o: float, run: Vector3) -> ArrayMesh:
 	var k := P532.Kit532.new()
-	var d := RUN.normalized(); var b := Basis(d, Vector3(-d.y, d.x, 0.0), Vector3.BACK)
-	var a := Vector3(0.04, 3.4, 0); var e := a + RUN * ((3.4 - 0.13) / 2.7)
+	var d := run.normalized(); var b := Basis(d, Vector3(-d.y, d.x, 0.0), Vector3.BACK)
+	var a := Vector3(0.04, 3.4, 0); var e := a + run * ((3.4 - 0.13) / 2.7)
 	var mid := (a + e) / 2 ; var len := a.distance_to(e) + 0.16; var z := 0.147 * o
 	k.boxt("a", Transform3D(b, mid + Vector3(0, 0, z)), Vector3(len, 0.13, 0.014), 0.004)
 	for s in [-1.0, 1.0]: _plate(k, Transform3D(b, mid + b.y * s * 0.058 + Vector3(0, 0, z + 0.034 * o)), Vector3(len, 0.014, 0.056))
