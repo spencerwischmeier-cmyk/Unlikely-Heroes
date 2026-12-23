@@ -8,6 +8,7 @@ extends Node
 ## checkpoint by 1.5 m. Only the spot moves: no bot is removed, the cover time (resp201 GRACE) and the wave timers are untouched, the
 ## respawn point itself (the checkpoint) is kept, and resp201 / respawn323 (deferred, they run after this) hop bots and face the fight
 ## from the new spot. Not in set pieces (they restart from their own start).
+const F999 := preload("res://scripts/level/fix343/f999.gd")
 const NEAR := 9.0
 const GAIN := 1.5
 const RINGS := [1.5, 3.0, 4.5]
@@ -40,9 +41,10 @@ func _on_respawn(at: Vector3) -> void:
 	var st = Game.story
 	if st != null and st.active and st.index >= 0 and st.index < st.zones.size() and st.zones[st.index].get("kind", "") == "setpiece": return
 	var bots := _live_bots()
-	if bots.is_empty(): return
+	var roomy: bool = F999.on() and Game.cam != null and ((st != null and st.active) or F999.at_cp(at))      # f999: also room for the camera
+	if bots.is_empty() and not roomy: return
 	var cur := rate(bots, at)
-	if cur.x >= NEAR: return
+	if cur.x >= NEAR and not roomy: return
 	var ss := pl.get_world_3d().direct_space_state
 	var fq := PhysicsRayQueryParameters3D.create(at + Vector3(0, 1.2, 0), at + Vector3(0, -1.5, 0)); fq.collision_mask = 1
 	var fh := ss.intersect_ray(fq)
@@ -50,6 +52,7 @@ func _on_respawn(at: Vector3) -> void:
 	var fat: Vector3 = fh.position
 	var best := at; var best_score := _score(cur, 0.0)
 	var best_r := cur
+	var spots: Array = []
 	for r in RINGS:
 		for k in DIRS:
 			var a: float = k * TAU / DIRS
@@ -58,8 +61,14 @@ func _on_respawn(at: Vector3) -> void:
 			if q == Vector3.INF: continue
 			var rr := rate(bots, q)
 			var sc := _score(rr, r)
+			spots.append([q, rr, sc])
 			if sc > best_score: best_score = sc; best = q; best_r = rr
-	if best == at or best_r.x < cur.x + GAIN: return
+	if best == at or best_r.x < cur.x + GAIN or cur.x >= NEAR:
+		if not roomy: return
+		best = at; best_r = cur
+	if roomy: best = F999.pick(ss, spots, best if best != at else fat, best_r, cur)
+	if best == at or best == fat: return
+	best_r = rate(bots, best)
 	if OS.get_cmdline_user_args().has("--fix343-spot-log"):
 		print("[fix343-spot] respawn at %s: nearest bot %.1f m (%d within 6) -> spot %s %.1f m (%d within 6)" % [at.snapped(Vector3(0.1, 0.1, 0.1)), cur.x, int(cur.y), best.snapped(Vector3(0.1, 0.1, 0.1)), best_r.x, int(best_r.y)])
 	pl.global_position = best; pl.velocity = Vector3.ZERO
