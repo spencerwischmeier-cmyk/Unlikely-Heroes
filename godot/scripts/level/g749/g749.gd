@@ -31,10 +31,26 @@ const EDITS := [
 	["	ROUGHNESS = mix(0.04, 0.5, foam);", "	ROUGHNESS = mix(mix(0.2, 0.04, near749), 0.5, foam);"],
 ]
 
+## o808 (`--no-o808` = off): the same picture, but the noise for the froth is worked out only where froth can be: within a line's
+## width of the stone (before, over the whole surface), and on the stream's crests.
+const EDITS808 := [
+	["(shore749.y > 1.5 ? smoothstep(0.45, 0.8, n2((p - flow * TIME * 0.7) * vec2(19.0))) : 1.0)", "(shore749.y > 1.5 && h0 > 0.78 && near749 > 0.0 && dot(flow, flow) > 0.0 ? smoothstep(0.45, 0.8, n2((p - flow * TIME * 0.7) * vec2(19.0))) : 1.0)"],
+	["""		vec2 q = p - flow * TIME * 0.7;
+		float br = mix(0.5, n2(q * 7.0 + TIME * 0.15) * 0.55 + n2(q * 26.0 - TIME * 0.4) * 0.45, near749);
+		float line = smoothstep(0.014 + br * 0.04 + px749 * 0.5, 0.0, sd - 0.012) * smoothstep(0.4, 0.62, br);
+""", """		float line = 0.0;
+		if (sd < 0.066 + px749 * 0.5) {      // the widest a line gets (br = 1)
+			vec2 q = p - flow * TIME * 0.7;
+			float br = mix(0.5, n2(q * 7.0 + TIME * 0.15) * 0.55 + n2(q * 26.0 - TIME * 0.4) * 0.45, near749);
+			line = smoothstep(0.014 + br * 0.04 + px749 * 0.5, 0.0, sd - 0.012) * smoothstep(0.4, 0.62, br);
+		}
+"""],
+]
+
 static func shader(code: String) -> String:
 	if not ON: return code
 	var out := code
-	for e: Array in EDITS:
+	for e: Array in EDITS + ([] if OS.get_cmdline_user_args().has("--no-o808") else EDITS808):
 		if out.count(e[0]) != 1: print("[g749] water_hd has changed at '%s', water left as it was" % String(e[0]).strip_edges()); return code
 		out = out.replace(e[0], e[1])
 	return out
