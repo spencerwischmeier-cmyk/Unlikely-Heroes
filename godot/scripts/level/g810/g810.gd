@@ -7,6 +7,7 @@ extends RefCounted
 ##   - containers and crate stacks on Piers A, B and C, in Container Row and the depot stood on a clean floor: grime gathers at their feet
 ## Pictures: textures/g810, made by g810_gen.py.
 const Device := preload("res://scripts/device.gd")
+const G935 := preload("res://scripts/level/g935/g935.gd")
 const FOOT := "g810_foot"      # group: pieces that may stand on the docks' floor; their meta of the same name is [middle of the base, size]
 const OUT := 0.5               # how far the grime reaches from a wall
 const IN := 0.2                # and in under the edge: a crate stack's lids stick out further than its foot
@@ -66,8 +67,7 @@ static func stands(n: Node3D, name_: String, base: Vector3, size: Vector3) -> vo
 ## called when the docks are laid out: `islands` = the docks' ground plans (Rect2), `space` = the physics world
 static func feet(L: Node3D, islands: Array, space: PhysicsDirectSpaceState3D) -> void:
 	if not on(): return
-	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var n := 0
+	var rings := []      # [node, where, half width, half depth]
 	for f: Node3D in L.get_tree().get_nodes_in_group(FOOT):
 		if not L.is_ancestor_of(f): continue
 		var d: Array = f.get_meta(FOOT); var x := f.global_transform; var p: Vector3 = x * (d[0] as Vector3)
@@ -75,7 +75,15 @@ static func feet(L: Node3D, islands: Array, space: PhysicsDirectSpaceState3D) ->
 		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3(0, 0.05, 0), p - Vector3(0, 0.12, 0)))
 		if hit.is_empty() or hit.collider is AnimatableBody3D or hit.normal.y < 0.99: continue
 		if not is_equal_approx(snappedf(hit.position.y, 0.05), roundf(hit.position.y)): continue      # on a rack, a ramp or another container
-		n += 1; _ring(st, space, Transform3D(x.basis.orthonormalized(), Vector3(p.x, hit.position.y + 0.03, p.z)), d[1].x * x.basis.x.length() / 2.0, d[1].z * x.basis.z.length() / 2.0)
+		rings.append([f, Transform3D(x.basis.orthonormalized(), Vector3(p.x, hit.position.y + 0.03, p.z)), d[1].x * x.basis.x.length() / 2.0, d[1].z * x.basis.z.length() / 2.0])
+	if G935.ON:
+		for i in G935.WAIT: await L.get_tree().process_frame      # g935: two crate stacks are taken away again just after the build
+		if not is_instance_valid(L) or not L.is_inside_tree(): return
+		space = L.get_world_3d().direct_space_state
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := 0
+	for r: Array in rings:
+		if is_instance_valid(r[0]): n += 1; _ring(st, space, r[1], r[2], r[3])
 	if n == 0: return
 	var mi := MeshInstance3D.new(); mi.name = "G810_foot"; mi.mesh = st.commit()
 	var m := _mat("foot", Color(0.035, 0.03, 0.035, 0.85), 1.0); m.vertex_color_use_as_albedo = true; m.render_priority = 2

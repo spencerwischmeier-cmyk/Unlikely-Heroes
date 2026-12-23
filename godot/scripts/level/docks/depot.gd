@@ -598,6 +598,7 @@ static func _berth(L: Node3D, A: Node3D) -> void:
 	# a gangway ramp up to it (walkable slope) with posts under the platform
 	var r0 := Vector3(113.2, 0.0, 30); var r1 := Vector3(119.6, 4.0, 30)
 	var ramp: MeshInstance3D = L.box((r0 + r1) / 2 - Vector3(0, 0.15, 0), Vector3(r0.distance_to(r1), 0.3, 2.6), M.deck(Color(0.78, 0.74, 0.7)))
+	preload("res://scripts/level/g935/g935.gd").steel(ramp)      # tread plate (PC)
 	ramp.rotation.z = atan2(r1.y - r0.y, r1.x - r0.x); B574.ramp(ramp, r0.distance_to(r1), 0.3, 2.6, L.mat_dark)
 	for pz in [27.4, 32.6]: B574.column(L.box(Vector3(120, 1.8, pz), Vector3(0.4, 3.6, 0.4), L.mat_dark, false), 0.4, 3.6)
 	L.railing(119.5, 27, 123, 27, 4.0); L.railing(119.5, 33, 123, 33, 4.0)

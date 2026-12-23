@@ -461,7 +461,7 @@ func _consider(g: GeometryInstance3D) -> void:
 		preload("res://scripts/level/g656/g656.gd").kerb(g as MeshInstance3D, island_at(Vector3(c.x, top, c.z))[0])      # g656: kerb stones, lapped steel (PC)
 		counts["curb"] = counts.get("curb", 0) + 1
 		return
-	g.material_override = mats[style]
+	g.material_override = preload("res://scripts/level/g935/g935.gd").floor_mat(g, mats[style], mats[TREAD])
 	if g is MeshInstance3D: (g as MeshInstance3D).set_surface_override_material(0, null)
 	var is_box := g is MeshInstance3D and (g as MeshInstance3D).mesh is BoxMesh
 	var axis_aligned := g.global_transform.basis.get_euler().length() < 0.01
