@@ -79,7 +79,7 @@ func _containers(late := false) -> void:
 			for i in mi.get_surface_override_material_count():
 				var m := mi.get_surface_override_material(i)
 				if m and _cmap.has(m):
-					mi.mesh = CMesh.get_mesh(); mi.set_surface_override_material(0, _cmap[m]); swapped += 1
+					mi.mesh = CMesh.get_mesh(); mi.set_surface_override_material(0, preload("res://scripts/level/g812/g812.gd").paint(mi, _cmap[m])); swapped += 1
 					break
 		elif node is MultiMeshInstance3D:
 			var mmi := node as MultiMeshInstance3D

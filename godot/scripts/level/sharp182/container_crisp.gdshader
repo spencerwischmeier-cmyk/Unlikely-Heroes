@@ -12,6 +12,11 @@ uniform vec3 half_ext = vec3(0.952, 0.53, 0.515);   // the mesh's half size in i
 uniform float frame_u = 0.05;                        // frame thickness in mesh units
 uniform float rust_amt = 0.8;
 uniform float streaks = 0.14;
+// g812: a painted colour band on each long side (a: +z, b: -z). Alpha 0 = none; _at = middle along x and y, half length, half height (m)
+uniform vec4 band_a : source_color = vec4(0.0);
+uniform vec4 band_a_at = vec4(0.0);
+uniform vec4 band_b : source_color = vec4(0.0);
+uniform vec4 band_b_at = vec4(0.0);
 
 varying vec3 lp;    // mesh-local position, in metres
 varying vec3 ln;    // mesh-local normal
@@ -97,6 +102,15 @@ void fragment() {
 		} else if (face != 1) {
 			float st = fbm(vec2(u * 9.0 + seed * 17.0, v * 0.6 + 4.0));
 			col *= 1.0 - streaks * smoothstep(0.55, 0.8, st) * (0.35 + 0.65 * smoothstep(-hv, hv, v));
+		}
+	}
+	if (face == 0 && !frame && !corner) {      // g812
+		vec4 bc = ln.z > 0.0 ? band_a : band_b;
+		if (bc.a > 0.0) {
+			vec4 at = ln.z > 0.0 ? band_a_at : band_b_at;
+			vec2 d = at.zw - abs(vec2(u, v) - at.xy);
+			float edge = min(d.x, d.y) + (vnoise(vec2(u, v) * 45.0) - 0.5) * 0.014;      // a hand-taped edge
+			col = mix(col, bc.rgb, bc.a * smoothstep(-0.5, 0.5, edge / max(fwidth(v), 1e-4)));
 		}
 	}
 	if (face != 1) col *= mix(0.82, 1.0, smoothstep(-hv, -hv + 0.5, v));
