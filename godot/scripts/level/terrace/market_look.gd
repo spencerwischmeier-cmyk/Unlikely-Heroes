@@ -15,6 +15,7 @@ extends RefCounted
 ## The area grade is the "market" entry in systems/area_mood.gd.
 ##   --no-market      skip all of it (and the market grade), for before/after shots
 
+const G1032 := preload("res://scripts/level/g1032/g1032.gd")
 const G901 := preload("res://scripts/level/g901/g901.gd")
 const M := preload("res://scripts/mats.gd")
 const TK := preload("res://scripts/level/terrace/tkit.gd")
@@ -259,7 +260,9 @@ static func _terrace() -> void:
 static func _bazaar() -> void:
 	# west side: a spice row along the rail and a stall facing the square
 	put("bazaar", "mk_spice_sacks", Vector3(-108.6, 0, 43.4), PI / 2)
-	put("bazaar", "mk_stall_spice", Vector3(-104.6, 0, 52.5), PI, { col = true, shrink = 0.9, lit = true })
+	if G1032.on():      # g1032: it stood 1.1 m inside the Lost & Found stall; now it fills the gap between the two
+		put("bazaar", "mk_stall_spice", Vector3(-103.76, 0, 52.5), PI, { col = true, shrink = 0.9, lit = true, scale = 0.84 })
+	else: put("bazaar", "mk_stall_spice", Vector3(-104.6, 0, 52.5), PI, { col = true, shrink = 0.9, lit = true })
 	put("bazaar", "mk_barrels", Vector3(-109.0, 0, 37.6), 0.3, { col = true })
 	put("bazaar", "mk_handcart", Vector3(-104.0, 0, 44.6), 0.15, { col = true, shrink = 0.8 })
 	# round the spice pyramid: everything dropped where it stood

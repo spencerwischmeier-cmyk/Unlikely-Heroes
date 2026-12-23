@@ -8,6 +8,7 @@ extends RefCounted
 ## From another area (FAR_M from the middle of the beds) the old flat meshes are drawn instead: there they look the same.
 ## Built once in code, no textures, no colliders. The shade in the throat and at the leaf roots is painted on the mesh.
 const Device := preload("res://scripts/device.gd")
+const G1032 := preload("res://scripts/level/g1032/g1032.gd")
 
 static var ON := not OS.get_cmdline_user_args().has("--no-bloom506")
 const FAR_M := 75.0      # the gardens are within 50 m of the middle of their beds
@@ -23,6 +24,7 @@ static func _h(a: float, b: float) -> float:
 ## a blade of rows [along, half width, height, edge lift, shade] from the middle outwards in direction `a`
 static func _blade(st: SurfaceTool, a: float, rows: Array, up: float) -> void:
 	var dir := Vector3(cos(a), 0, sin(a)); var side := Vector3(-sin(a), 0, cos(a))
+	var round_ := G1032.on()      # g1032: light runs over the blade's half instead of stopping at every fold
 	for i in rows.size() - 1:
 		var p: Array = rows[i]; var q: Array = rows[i + 1]
 		var pm := dir * float(p[0]) + Vector3(0, p[2], 0); var qm := dir * float(q[0]) + Vector3(0, q[2], 0)
@@ -40,6 +42,7 @@ static func _blade(st: SurfaceTool, a: float, rows: Array, up: float) -> void:
 				if flip: vs = [vs[0], vs[2], vs[1]]
 				for e in vs:
 					var g := float(e[1])
+					if round_: n = G1032.petal_normal(rows, i if e[0] == pm or e[0] == pe else i + 1, s, dir, side, up)
 					st.set_color(Color(g, g, g)); st.set_normal(n); st.add_vertex(e[0])
 
 static func head() -> ArrayMesh:

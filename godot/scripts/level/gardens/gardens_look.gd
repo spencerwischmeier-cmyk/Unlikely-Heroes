@@ -20,6 +20,7 @@ const Scatter := preload("res://scripts/level/layout/scatter.gd")
 const JK := preload("res://scripts/level/junkyard/junk_kit.gd")
 const G636 := preload("res://scripts/level/g636/g636.gd")   # g636: clipped hedges, stems, turf edges (PC)
 const G813 := preload("res://scripts/level/g813/g813.gd")   # g813: clover, grass feet, turf foot, stepping stones (PC)
+const G1032 := preload("res://scripts/level/g1032/g1032.gd")   # g1032: rose arches with their feet in the beds (PC)
 const LEAF_SHADER := "res://shaders/leaf_clump.gdshader"
 const GRASS_SHADER := "res://shaders/grass_tuft.gdshader"
 const SURF_SHADER := "res://shaders/garden_surface.gdshader"
@@ -47,6 +48,7 @@ static func build(L) -> void:
 	var extra := _tree_crowns(root)
 	extra.append_array(_sky_tree_canopy())
 	extra.append_array(_arch_garlands(root))
+	if G1032.on(): extra.append_array(G1032.arch_leaves(root))
 	var leaves := _foliage(K, root, extra)
 	_koi_pond(K, root)
 	var surf := _surfaces(K, root)
@@ -298,6 +300,7 @@ static func _tree_crowns(root: Node3D) -> Array:
 		var w := maxf(ab.size.x, ab.size.z)
 		# the kit's root sits under the layout spread's offset node: clumps go in its local space
 		var crown_c := root.to_local(Vector3(c.x, ab.position.y + ab.size.y * 0.7, c.z))
+		if G1032.on(): out.append_array(G1032.crown(root.to_local(Vector3(c.x, ab.position.y, c.z)), ab.size.y, out.size())); continue
 		var cr := w * 0.42
 		for k in 7:
 			var d := Vector3(rng.randf_range(-1, 1), rng.randf_range(-0.4, 0.8), rng.randf_range(-1, 1)).normalized() * cr * 0.55
