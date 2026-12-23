@@ -106,6 +106,7 @@ class Crate extends StaticBody3D:
 		var c := center()
 		FX.explosion(c, 0.55 if not big else 0.8, chunk_mats)
 		preload("res://scripts/level/g847/g847.gd").pieces(self, model, size)   # g847
+		preload("res://scripts/level/l917/l917.gd").ping(c, 1)     # l917: people beside it jump or look
 		FX.puff(c, Color(0.85, 0.75, 0.6))
 		FX.shake(0.3)
 		Snd.at("crate_break" if randf() < 0.5 else "crate_break_2", c, 0, 0.1, 0.0); Snd.at("sprocket_burst", c, -8, 0.1, 0.0)

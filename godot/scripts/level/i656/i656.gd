@@ -254,6 +254,7 @@ func _answer(e: Dictionary, dir: Vector3, power: float, at: Vector3) -> void:
 		if e.has("mm"): Fix499.drawn_mm(e.mm)
 	stats.answers += 1
 	L882.tipped(e, at)
+	if power > 0.45: preload("res://scripts/level/l917/l917.gd").ping(at, 0)     # l917: people beside it jump or look
 	kicked[e.name] = int(kicked.get(e.name, 0)) + 1
 	var w: Array = e.w
 	if w[0] == "sack" and power > 0.5 and not B394.in_fight(): FX.dust(at, 3, 0.45)
