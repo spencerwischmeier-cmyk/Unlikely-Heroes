@@ -112,6 +112,7 @@ static func _scan(L: Node, id: int) -> void:
 			groups[k].ms.append(e[0])
 			break
 	# pieces drawn as a small multimesh (the mast's sign-in kiosk): one unit per instance, as cam220 has them in the fight areas
+	if not is_instance_valid(L) or not L.is_inside_tree() or _level != id: return       # (the level was left during the look before)
 	for n in await O953.list(L, "MultiMeshInstance3D"):
 		if H241.busy():
 			await H241.wait()
@@ -139,6 +140,7 @@ static func _scan(L: Node, id: int) -> void:
 		if not _cells.has(ck): _cells[ck] = []
 		(_cells[ck] as Array).append(u)
 		count += 1
+	if not is_instance_valid(L) or not L.is_inside_tree() or _level != id: return       # (the level was left during the look before)
 	await STALLS.scan(L)
 	if not is_instance_valid(L) or _level != id: return
 	_state = 2
