@@ -520,6 +520,7 @@ func _physics_process(dt: float) -> void:
 			jump_buf = 0.0; velocity.y = BOOST; jumps = 2; jet_t = 0.35; jump_cut = true; long_jump = false
 			if Vector2(velocity.x, velocity.z).length() > 3.0 and aim_hold <= 0.0: flip_t = 0.42
 			Snd.play("double_jump", -3)
+		elif preload("res://scripts/level/s709/s709.gd").keep(self): pass   # s709: pressed during a ledge pull: kept for the landing on top, not a kick off it
 		elif not _no_wall_kick and wall_t > 0.0 and slam == 0:
 			_wall_kick()
 	jump_age += dt
@@ -530,6 +531,7 @@ func _physics_process(dt: float) -> void:
 	var gliding := not grounded and velocity.y < 0.0 and jump_held and jumps == 2
 	# a fresh press just above the floor is a jump for the landing (buffered), not the start of a glide
 	if gliding and jump_buf > 0.0 and not _no_flow and _air_height() < -velocity.y * 0.15 + 0.45: gliding = false
+	if gliding and preload("res://scripts/level/f853/f853.gd").no_glide(self): gliding = false   # f853: down onto the ledge first
 	var g := 0.35 if gliding else (0.7 if absf(velocity.y) < 2.5 else (1.25 if velocity.y < 0.0 else 1.0))
 	velocity.y -= GRAV * dt * g
 	if gliding: velocity.y = maxf(velocity.y, -glide_fall)
@@ -768,7 +770,7 @@ func _ledge_assist(wish: Vector3) -> void:
 	var x252 := preload("res://scripts/level/ledge252/ledge252.gd").lip(self, into, hit.position)   # ledge252: face goes on / guard curb
 	if x252 < 0.0: return
 	if preload("res://scripts/level/ledge359/ledge359.gd").deny(self, into, hit): return   # ledge359: only lips that look climbable
-	ledge_used = true; ledge_t = 0.16; ledge_dir = into
+	ledge_used = true; ledge_t = 0.16; ledge_dir = into; preload("res://scripts/level/f853/f853.gd").caught(hit.position.y, hit.collider)   # f853
 	if OS.get_cmdline_user_args().has("--trace"): print("   LEDGE h=%.2f at %s vy=%.2f jumps=%d" % [h, global_position, velocity.y, jumps])
 	velocity.y = sqrt(2.0 * GRAV * (h + 0.3 + x252)); jump_cut = true; long_jump = false
 	land_t = 0.25
@@ -1457,6 +1459,7 @@ func _keep_feet_up() -> void:
 	if sink > 0.0: skel.set_bone_pose_position(pv, skel.get_bone_pose_position(pv) + Vector3(0, sink, 0))
 
 # ---------- weapons in hand ----------
+const G784 := preload("res://scripts/level/g784/g784.gd")
 const WEAPON_MODELS := { arc_lancer = "res://models/wpn_lancer.glb", scatter_bloom = "res://models/wpn_scatter.glb", thump_lobber = "res://models/wpn_lobber.glb",
 	seeker_hive = "res://models/wpn_seeker.glb" }
 
@@ -1477,7 +1480,8 @@ func _build_weapons() -> void:
 		var m: Node3D = load(WEAPON_MODELS[id]).instantiate()
 		holder.add_child(m)
 		preload("res://scripts/level/gun506/gun506.gd").finish(m)     # gun506: worn paint and metal instead of flat plastic
-		_shadows(m)
+		if _dome: G784.finish(holder, m, id)     # g784: a handle where his hand is, parts that touch
+		_shadows(holder)
 		holder.set_meta("muzzle", m.find_child("muzzle_*", true, false))
 		holder.set_meta("lv", 0)
 		if _dome: m.scale = Vector3.ONE * 1.35   # the suit's big gauntlets dwarf Vesk-sized guns
@@ -1496,13 +1500,18 @@ func _build_weapons() -> void:
 func _weapon_look(holder: Node3D, id: String, lv: int) -> void:
 	holder.set_meta("lv", lv)
 	var c: Color = combat.weapon_color(id)
-	var m := StandardMaterial3D.new(); m.albedo_color = Color.BLACK; m.emission_enabled = true
-	m.emission = c; m.emission_energy_multiplier = 2.0 + lv * 1.2
+	var m: Material
+	if G784.ON: m = G784.glow(c, 2.0 + lv * 1.2)
+	else:
+		var sm := StandardMaterial3D.new(); sm.albedo_color = Color.BLACK; sm.emission_enabled = true
+		sm.emission = c; sm.emission_energy_multiplier = 2.0 + lv * 1.2
+		m = sm
 	for mi in holder.find_children("*", "MeshInstance3D", true, false):
 		var n := String(mi.name)
 		if n.contains("glow") or n.begins_with("petal") or n.begins_with("tip_") or n.begins_with("bomb_") or (lv >= 5 and (n.begins_with("shell") or n == "drum_band" or n == "pod_ring")):
 			mi.material_override = m
 	holder.set_meta("scale", 1.0 + 0.03 * (lv - 1) + (0.08 if lv >= 5 else 0.0))
+	G784.fit(holder)
 
 ## The gun bone's world transform, built from the animated hand and the gun bone's REST offset: some clip
 ## libraries carry stale sampled tracks on the non-deforming gun bone (the dome hero's put it ~22 m away).
@@ -1599,7 +1608,7 @@ func _weapon_old() -> void:
 	if lancer_fx.visible: _lancer_glow(Transform3D(b, t.origin), llv)
 
 func _lancer_glow(at: Transform3D, llv: int) -> void:
-	lancer_fx.global_transform = at
+	lancer_fx.global_transform = at if not (G784.ON and _dome) else G784.coils(weapon_models["arc_lancer"])      # g784: round the barrel, not beside it
 	var hot: float = combat.heat
 	for c in lancer_fx.get_children():
 		var mat: StandardMaterial3D = c.material_override
@@ -1634,6 +1643,7 @@ func _build_flames() -> void:
 		var outer := MeshInstance3D.new(); var om := CylinderMesh.new()
 		om.top_radius = 0.08; om.bottom_radius = 0.012; om.height = 0.75; om.radial_segments = 12; om.rings = 1
 		outer.mesh = om; outer.position.y = -0.37; outer.material_override = flame_mat_outer
+		preload("res://scripts/level/g964/g964.gd").flame(core, flame_mat_core); preload("res://scripts/level/g964/g964.gd").flame(outer, flame_mat_outer)      # g964: soft sides (PC)
 		for mi in [core, outer]:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			pivot.add_child(mi)

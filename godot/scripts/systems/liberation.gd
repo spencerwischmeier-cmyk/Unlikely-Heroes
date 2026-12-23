@@ -42,7 +42,10 @@ const AREAS := {
 }
 const SPECIES := {"frog": "cit_frog", "bird": "cit_bird", "mole": "cit_mole", "goat": "cit_goat"}
 const BARK := {"cit_frog": "frog", "cit_bird": "bird", "cit_mole": "mole", "cit_goat": "goat"}
+const L827 := preload("res://scripts/level/l827/l827.gd")
+const L763 := preload("res://scripts/level/l763/l763.gd")   # l763: the tipper stops where the floor ends, and gets their own patch back
 const WHO := {"frog": "dockhand", "bird": "traveler", "mole": "shopkeeper", "goat": "tourist"}
+const G710 := preload("res://scripts/level/g710/g710.gd")      # g710: people keep out of the stalls set back up
 const STALLS := ["res://models/market/mk_stall_fruit.glb", "res://models/market/mk_stall_pots.glb", "res://models/market/mk_stall_spice.glb"]
 const LUGGAGE := ["Chaos_suitcase_teal", "Chaos_suitcase_coral", "Chaos_suitcase_mustard", "Chaos_duffel"]
 const R234 := preload("res://scripts/level/return234/return234.gd")   # return234: a live return spread over a minute, out of view
@@ -82,6 +85,8 @@ var last_anim := ""
 var voice: AudioStreamPlayer3D
 var tipping := {}               # the tip in progress: { area, p, t, paid }
 var tip_check := 2.0
+const O742 := preload("res://scripts/level/o742/o742_tips.gd")
+var _gave_up: Array = []        # o742: citizens whose tip came to nothing (Vesk moved on)
 var rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
@@ -115,24 +120,24 @@ func _scan() -> void:
 	var n3: Array = []; var li3: Array = []
 	if S498.ON:      # spike498: the two searches a slice a frame
 		var w := S498.Walk.new(L, "Node3D")
-		while not w.step():
-			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+		while not w.step(G780.slice()):
+			if not await preload("res://scripts/level/o870/o870.gd").frame(self): return
 			if not is_instance_valid(L): return
 		n3 = w.out
 	else: n3 = L.find_children("*", "Node3D", true, false)
 	for c in n3:
-		if (H241.busy()) and not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+		if (H241.busy(G780.budget())) and not await preload("res://scripts/level/o870/o870.gd").frame(self): return
 		if is_instance_valid(c) and c.get_script() == ChaosS: _scan_chaos(c)
 	# lamps: every light that isn't a fire's, the sky city's or animated by its own system (checked on a second look)
 	if S498.ON:
 		var w := S498.Walk.new(L, "Light3D")
-		while not w.step():
-			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+		while not w.step(G780.slice()):
+			if not await preload("res://scripts/level/o870/o870.gd").frame(self): return
 			if not is_instance_valid(L): return
 		li3 = w.out
 	else: li3 = L.find_children("*", "Light3D", true, false)
 	for l in li3:
-		if (H241.busy()) and not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+		if (H241.busy(G780.budget())) and not await preload("res://scripts/level/o870/o870.gd").frame(self): return
 		if not is_instance_valid(l): continue
 		var li := l as Light3D
 		if li is DirectionalLight3D or li.light_energy <= 0.05 or _under_chaos_or_sky(li): continue
@@ -145,6 +150,7 @@ func _scan() -> void:
 			var a := area_at((b as Node3D).position)
 			if a != "": (beds.get_or_add(a, []) as Array).append(b)
 	_h241 = false
+	if G780.early(): _reread = true; poll_t = 1.0; _poll(); G780.done()      # g780: the areas freed before get their end state now, not up to 1 s later
 	if debug:
 		for a in AREAS:
 			print("[liberation] %s fires %d smoke %d columns %d flames %d signs %d luggage %d wrecks %d beds %d" % [a, fires.get(a, []).size(),
@@ -261,7 +267,7 @@ func _liberate(a: String, live: bool) -> void:
 		var li := f.light as OmniLight3D
 		if live: create_tween().tween_property(li, "light_energy", 0.0, 2.5).finished.connect(func(): li.visible = false)
 		else: li.visible = false
-	for s in smokes.get(a, []): _thin(s as GPUParticles3D)
+	for s in smokes.get(a, []): thin(s as GPUParticles3D)
 	for fv in columns.get(a, []):
 		var m := (fv as FogVolume).material as ShaderMaterial
 		var d0: float = m.get_shader_parameter("density") if m.get_shader_parameter("density") != null else 1.6
@@ -289,10 +295,10 @@ func _liberate(a: String, live: bool) -> void:
 				Snd.at("mast_relay_click", (lm.l as Node3D).global_position, -6.0))
 	pending.append([a, live])
 	if live and Game.hud and Game.hud.has_method("toast_small") and AREAS[a].title != "":
-		get_tree().create_timer(3.6).timeout.connect(func(): if Game.hud: Game.hud.toast_small("%s %s BREATHING AGAIN" % [AREAS[a].title, preload("res://scripts/level/text495/text495.gd").area_verb(AREAS[a].title)], Color(0.6, 1.0, 0.7)))
+		get_tree().create_timer(3.6, not preload("res://scripts/level/f973/f973.gd").ON).timeout.connect(func(): if Game.hud: Game.hud.toast_small("%s %s BREATHING AGAIN" % [AREAS[a].title, preload("res://scripts/level/text495/text495.gd").area_verb(AREAS[a].title)], Color(0.6, 1.0, 0.7)))
 
 ## smoke over a dead fire: fewer puffs, paler, a wisp
-func _thin(s: GPUParticles3D) -> void:
+static func thin(s: GPUParticles3D) -> void:
 	s.amount_ratio = 0.3
 	var pm := s.process_material as ParticleProcessMaterial
 	if pm and pm.color_ramp is GradientTexture1D:
@@ -312,12 +318,13 @@ func _reopen_stall(a: String, w: Array, live: bool) -> void:
 	var n: Node3D = (_stall_scenes[path] as PackedScene).instantiate()
 	L.add_child(n)
 	n.global_position = xf.origin
-	n.rotation.y = xf.basis.get_euler().y
+	n.rotation.y = G780.facing(xf)
 	ChaosS._fit(n, 2.6)
 	for mi in n.find_children("*", "GeometryInstance3D", true, false):
 		(mi as GeometryInstance3D).visibility_range_end = 120.0
 		if lite: (mi as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	n.set_meta("stall_for", a)
+	G710.opened(n)
 	if live and R234.stall(self, n, xf.origin): pass
 	elif live:
 		var s := n.scale
@@ -339,10 +346,15 @@ func _apply_lamp(lm: Dictionary) -> void:
 func _process(dt: float) -> void:
 	t += dt
 	if not scanned:
+		if G780.look_now(): scan_t = 0.0      # g780: a Continue looks at once, while the title still covers
 		scan_t -= dt
 		if scan_t <= 0.0 and Engine.get_process_frames() > 30 and Game.level and Game.level.is_inside_tree(): _scan()
 		return
 	if _h241: return
+	if _reread and t > 2.0:      # g780: a lamp still settling when an early look saw it is judged from here, as when the look came at 1.2 s
+		_reread = false
+		for c in lamp_probe: if is_instance_valid(c.l): c.base = (c.l as Light3D).light_energy
+		lamp_probe = lamp_probe.filter(func(c): return c.base > 0.05)
 	if lamp_probe.size() > 0 and t > 3.0: _settle_lamps()
 	poll_t -= dt
 	if poll_t <= 0.0:
@@ -375,6 +387,8 @@ func _poll() -> void:
 				for k in AREAS:
 					if (a == k or a == "all") and not lib.has(k): _liberate(k, false)
 
+const G780 := preload("res://scripts/level/g780/g780.gd")
+var _reread := false
 func _panic_on() -> bool:
 	var panic: Node = L.get_node_or_null("Panic") if L else null
 	return panic != null and (panic as Node3D).visible
@@ -386,14 +400,22 @@ func _find_crowd() -> void:
 
 ## lamps that kept their energy since the first look are ours to dim; anything that changed is someone else's
 func _settle_lamps() -> void:
+	var dim: Array = []
 	for c in lamp_probe:
 		if not is_instance_valid(c.l) or absf((c.l as Light3D).light_energy - c.base) > 0.001: continue
 		c.k = 1.0 if (lib.has(c.area) or not panic_on) else BROWN
 		c.ph = randf() * 10.0; c.sput = randf_range(2.0, 9.0)
 		lamps.append(c)
-		_apply_lamp(c)
+		if c.k < 1.0 and F757.resumed(): c.sput = maxf(c.sput, F757.EASE + 1.0); dim.append(c)      # f757: eased down
+		else: _apply_lamp(c)
+	if not dim.is_empty(): create_tween().tween_method(_dim.bind(dim), 1.0, BROWN, F757.EASE)
 	lamp_probe.clear()
 	if debug: print("[liberation] %d lamps" % lamps.size())
+
+## f757: after a Continue the browned-out lamps ease down (an area freed meanwhile has its own way back up)
+const F757 := preload("res://scripts/level/f757/f757.gd")
+func _dim(v: float, dim: Array) -> void:
+	for lm in dim: if not lib.has(lm.area): lm.k = v; _apply_lamp(lm)
 
 ## lamps near Vesk in areas the bots still hold sputter now and then (15 times a second, only the close ones)
 func _lamps(dt: float) -> void:
@@ -426,6 +448,7 @@ func _layer_for(island: String) -> int:
 
 func _flush_pending() -> void:
 	var list := pending.duplicate(); pending.clear()
+	G710.settle(crowd)
 	for e in list:
 		if e[0] == "keeper":
 			if e[3] and R234.keeper(self, e[1], e[2]): continue
@@ -531,6 +554,7 @@ func _greet(p: Dictionary, may_speak: bool) -> void:
 		for pre in ["lib_%s_thanks_%d", "panic_%s_cheer_%d"]:
 			var id: String = pre % [who, i]
 			if ResourceLoader.exists(Snd.vpath(id)): ids.append(id)
+	ids = preload("res://scripts/level/l858/l858.gd").fresh(ids)     # l858: after the boss, no fight cries and nothing twice in 150 s
 	if ids.is_empty(): return
 	_say(p, preload("res://scripts/level/repeat271/repeat271.gd").pick_line(ids, ids[rng.randi() % ids.size()]), -2.0)   # repeat271: no line twice in 90 s
 	voice_cd = rng.randf_range(6.0, 11.0)
@@ -570,14 +594,17 @@ func _tips(dt: float) -> void:
 	if best < 0 or bd > 1.2: return
 	var ring := Rect2(pp.x - 12, pp.z - 12, 24, 24)
 	var p: Dictionary = {}
-	for k in 4:
+	if O742.ON:      # o742: whoever gave up last time tries again, not one more citizen every time
+		p = O742.again(crowd, _gave_up, SPECIES[AREAS[a].who], best, ring, pp)
+		if p.is_empty() and O742.waiting(_gave_up, SPECIES[AREAS[a].who]) >= O742.MOST: return
+	for k in (4 if p.is_empty() else 0):
 		p = crowd._spawn({ layer = best, rect = ring }, "roam", SPECIES[AREAS[a].who])
 		if p.is_empty(): continue
-		if (p.pos as Vector3).distance_to(pp) > 6.0: break
+		if (p.pos as Vector3).distance_to(pp) > 6.0 and preload("res://scripts/level/l949/l949.gd").tip_ok(p.pos): break      # l949: out of sight
 		_drop_person(p); p = {}
 	if p.is_empty(): return
 	p.lib = true; p.area = a; p.area_home = p.home; p.tipper = true
-	tipping = { area = a, p = p, t = 0.0, path_t = 0.0, said = false, paid = false }
+	tipping = { area = a, home = p.home, p = p, t = 0.0, path_t = 0.0, said = false, paid = false }
 	if debug: print("[liberation] tip in %s from a %s" % [a, AREAS[a].who])
 
 ## a story fight or set piece is on, or a side job is running (the Pop-Up Gallery is in the docks): no tip now
@@ -601,13 +628,17 @@ func _tip_step(dt: float) -> void:
 	var d: float = (p.pos as Vector3).distance_to(pp)
 	if not tp.said:
 		if d > 34.0 or tp.t > 25.0 or _bots_near(pp, 18.0) or _busy():
-			p.tipper = false; tipping = {}; tip_check = 6.0; return   # Vesk moved on: another time
-		if d < 2.6 and preload("res://scripts/level/voice498/voice498.gd").citizen_ok() and not (Snd.voice_player and Snd.voice_player.playing and not OS.get_cmdline_user_args().has("--no-dodger199-voice")):   # dodger199: not over a cast line
+			L763.tip_over(p, tp)
+			if O742.ON: _gave_up.append(p)      # (still a tipper: the calm-life passes leave him alone until then)
+			else: p.tipper = false
+			tipping = {}; tip_check = 6.0; return   # Vesk moved on: another time
+		if (d < 2.6 or L763.tip_near(crowd, p, d)) and preload("res://scripts/level/voice498/voice498.gd").citizen_ok() and not (Snd.voice_player and Snd.voice_player.playing and not OS.get_cmdline_user_args().has("--no-dodger199-voice")):   # dodger199: not over a cast line
 			tp.said = true; tp.t = 0.0
 			crowd._react(p, "wave", 4.0)
 			var len := _say(p, preload("res://scripts/level/roam496/roam496.gd").tip_line(AREAS[tp.area].who, tp.area), 1.0)   # roam496: a thank-you when the thing is already found
 			tp.pay_at = clampf(len * 0.35, 0.8, 2.0)
 			return
+		if (d < 2.6 or L763.tip_near(crowd, p, d)) and L827.tip_wait(crowd, p): return      # l827: wait for a quiet moment standing
 		tp.path_t -= dt
 		if (tp.path_t <= 0.0 or p.state != "walk") and p.state != "cower" and tp.t > 0.6:
 			tp.path_t = 1.2
@@ -631,7 +662,7 @@ func _tip_step(dt: float) -> void:
 		if Game.hud and Game.hud.has_method("toast_small"): Game.hud.toast_small("A TIP FROM A GRATEFUL %s" % String(WHO[AREAS[tp.area].who]).to_upper(), Color(1.0, 0.85, 0.4))
 		if debug or test > 0: print("[liberation] tip paid in %s: %d sprockets" % [tp.area, n * 10])
 	if tp.paid and tp.t > tp.pay_at + 2.5:
-		p.tipper = false; crowd._react(p, "hop", 1.0); tipping = {}
+		L763.tip_over(p, tp); p.tipper = false; crowd._react(p, "hop", 1.0); tipping = {}
 
 # ------------------------------------------------------------------ headless check (--liberation-test=1|2)
 var _ts := 0

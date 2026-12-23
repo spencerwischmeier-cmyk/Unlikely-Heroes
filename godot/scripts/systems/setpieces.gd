@@ -215,7 +215,7 @@ func _physics_process(dt: float) -> void:
 ## Cuts to a camera at `from` looking at `look`, drifting to `to`/`look2` over `dur` s, then back to play.
 ## freeze: Vesk holds still meanwhile (not on the moving lift, where he must ride along).
 func _beat(from: Vector3, look: Vector3, to: Vector3, look2: Vector3, dur: float, freeze := true) -> void:
-	if not cams_on or Game.main == null: return
+	if not cams_on or Game.main == null or preload("res://scripts/level/f886/f886.gd").scene(): return   # f886: not over a cutscene
 	if beat_cam == null:
 		beat_cam = Camera3D.new(); beat_cam.name = "SetpieceCam"; beat_cam.fov = 62.0; beat_cam.far = 2500.0
 		Game.main.add_child(beat_cam)
@@ -237,6 +237,7 @@ func _tick_beat(dt: float) -> void:
 
 func _end_beat() -> void:
 	if beat.is_empty(): return
+	if preload("res://scripts/level/f886/f886.gd").scene(): beat = {}; return   # f886: a cutscene has the camera and Vesk now, and hands both back at its end
 	if beat.freeze and Game.player: Game.player.process_mode = Node.PROCESS_MODE_INHERIT
 	beat = {}
 	Game.input_locked = false

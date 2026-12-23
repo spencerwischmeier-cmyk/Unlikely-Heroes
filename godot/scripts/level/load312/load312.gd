@@ -22,7 +22,7 @@ static func start(early := false) -> void:     # load495: shot.gd calls it first
 	if L495.start(FileAccess.get_file_as_string(LIST).split("\n", false)): return   # load495: read once, in two parts
 	for p in FileAccess.get_file_as_string(LIST).split("\n", false):
 		if not ResourceLoader.exists(p) or ResourceLoader.has_cached(p): continue
-		if ResourceLoader.load_threaded_request(p, "", false) == OK: _req.append(p)
+		if preload("res://scripts/level/o838/o838.gd").ask(p, "", false) == OK: _req.append(p)
 	if LOG: print("[load312] %d script compiles requested in %d ms" % [_req.size(), Time.get_ticks_msec() - _t0])
 
 static func at_title() -> void:
@@ -42,7 +42,7 @@ static func at_title() -> void:
 		if r is Script and not (r as Script).can_instantiate(): _bad.append(p)   # a stale entry that no longer parses: off the list
 	if LOG: print("[load312] %d script requests released at the title (%d still loading then, %d failed)" % [_req.size(), waited, failed])
 	_req.clear()
-	preload("res://scripts/level/load614/load614.gd").later(_write)     # load614: listing the folders and writing the file waits for no one
+	preload("res://scripts/level/o838/o838.gd").later(_write)     # load614: listing the folders and writing the file waits for no one
 
 static func _write() -> void:
 	var out := PackedStringArray()

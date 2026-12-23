@@ -35,6 +35,15 @@ static var _want := ""
 static var _want_t := 0.0
 static var _want_last := 0.0   # last call that held for _want (a gap = the target went back: start over)
 
+## t946 (`--no-t946`): the gap has to be one of play too. The director looks every 0.2 s of play, which under about 5 fps is over 0.6 s of
+## real time: every look started the wait over, and the area music never changed
+static var t946 := not OS.get_cmdline_user_args().has("--no-t946")
+static var _play := 0.0
+static var _want_play := 0.0
+
+static func _gap() -> bool:
+	return _now() - _want_last > 0.6 and (not t946 or _play - _want_play > 0.6)
+
 static func _now() -> float:
 	return preload("res://scripts/level/f939/f939.gd").sec()
 
@@ -48,8 +57,8 @@ static func pick(d: Node, t: String, fade: float) -> Array:
 	if cur.begins_with("combat_") and t.begins_with("combat_") and bool(d.get("combat")): return [cur, fade]
 	# a new area theme has to stay wanted for a moment (both ends plain area themes)
 	if cur.begins_with("area_") and t.begins_with("area_") and t.trim_suffix("_calm") != cur.trim_suffix("_calm"):
-		if t != _want or _now() - _want_last > 0.6: _want = t; _want_t = _now()
-		_want_last = _now()
+		if t != _want or _gap(): _want = t; _want_t = _now()
+		_want_last = _now(); _want_play = _play
 		if m497 == "hold": return [cur, fade]
 		if m497 == "now" and _now() - _want_t >= 0.9: return [t, fade]
 		if _now() - _want_t < AREA_HOLD or preload("res://scripts/level/music495/music495.gd").stay(): return [cur, fade]   # music495: not a theme that only just came in
@@ -72,7 +81,8 @@ static func off_hold(_d: Node) -> float:
 
 var _sting_pos := 0.0
 var under := 0
-func _process(_dt: float) -> void:
+func _process(dt: float) -> void:
+	_play += dt
 	if not on: return
 	var sp: AudioStreamPlayer = Snd.sting_player
 	if sp == null or not sp.playing: _sting_pos = 0.0; return

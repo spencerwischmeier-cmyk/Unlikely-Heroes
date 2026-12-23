@@ -14,6 +14,7 @@ extends RefCounted
 ## MultiMeshes with shared materials; the phone tier gets fewer pieces and no shadows. No instance uniforms.
 ##   --no-look46   leave it out
 
+const I919 := preload("res://scripts/level/i919/i919.gd")
 const TK := preload("res://scripts/level/terrace/tkit.gd")
 const W516 := preload("res://scripts/level/wall516/wall516.gd")   # wall516: brick chimneys (PC)
 const Leaf := preload("res://scripts/level/leaf502/leaf502.gd")   # leaf502: real leaves in place of the green balls (PC)
@@ -48,6 +49,7 @@ static var _box: BoxShape3D
 static var _root: Node3D
 static var _keep: Array = []          # [Vector2 centre, radius]
 static var _labels: Array = []
+const G904 := preload("res://scripts/level/g904/g904.gd")
 const L614 := preload("res://scripts/level/load614/load614.gd")
 static var _near614 := L614.Near.new()
 static var _placed := {}              # kind -> [Vector3]
@@ -115,7 +117,7 @@ static func _shaft_mat() -> Material:
 	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	m.albedo_texture = t; m.vertex_color_use_as_albedo = true
+	m.albedo_texture = preload("res://scripts/level/g964/g964.gd").ray(t); m.vertex_color_use_as_albedo = true      # g964: soft ends too (PC)
 	_mats["shaft"] = m
 	return m
 
@@ -145,6 +147,7 @@ static func _drop() -> Mesh:
 # ------------------------------------------------------------------ batching
 static func _add(mesh: Mesh, mat: Material, xf: Transform3D, col := Color.WHITE, shadow := false) -> void:
 	if Market547.take(mesh, mat, xf, col, shadow): return      # market547: put up once its wall is found
+	if G904.on_steps(xf.origin): return      # g904: nothing grows out of a stair
 	var key := "%d_%d" % [mesh.get_instance_id(), mat.get_instance_id()]
 	if not _b.has(key): _b[key] = { mesh = mesh, mat = mat, xf = [], col = [], shadow = shadow }
 	var d: Dictionary = _b[key]
@@ -159,6 +162,7 @@ static func _flush(parent: Node3D) -> int:
 	var batches := 0
 	for key in _b:
 		var d: Dictionary = _b[key]
+		var kind := str(_mats.find_key(d.mat)); I919.floors(kind, d, _ray)      # i919: no stain without floor under it
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true
 		mm.mesh = d.mesh; mm.instance_count = d.xf.size()
 		for i in d.xf.size():

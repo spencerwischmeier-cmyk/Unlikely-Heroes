@@ -86,6 +86,12 @@ const FAR_D := 75.0
 var _skip_dt := 0.0
 static var _no_lod: bool = OS.get_cmdline_user_args().has("--no-life-lod")
 
+const O736 := preload("res://scripts/level/o736/o736.gd")     # o736: sleeps while nobody can see it
+const Rest736 := preload("res://scripts/level/o736/rest736.gd")
+var _r_swing := Rest736.new(self, "terrace fans, chimes and kites", _pose_swing, func(): return swingers.map(func(s): return s.node) + fans.map(func(f): return f.rotor).filter(func(n): return n != null), Vector3(2, 2, 2))
+var _r_gulls := Rest736.new(self, "terrace gulls", _pose_gulls, func(): return gulls.map(func(g): return g.node), Vector3(40, 3, 40))
+var _r_float := Rest736.new(self, "terrace balloons", _pose_float, func(): return floaters.map(func(f): return f.node), Vector3(5, 42, 5))
+
 func _process(dt: float) -> void:
 	_t += dt
 	if _mid == Vector3.INF:
@@ -94,17 +100,25 @@ func _process(dt: float) -> void:
 		for s_ in swingers: if is_instance_valid(s_.node): acc += (s_.node as Node3D).global_position; n_ += 1
 		for f in fans: acc += to_global(f.pos); n_ += 1
 		_mid = acc / n_ if n_ > 0 else global_position
+		for r in [_r_swing, _r_gulls, _r_float]: r.halves = _no_lod
 	var pl: Node3D = Game.player
 	if not _no_lod and pl and pl.global_position.distance_to(_mid) > FAR_D and Engine.get_process_frames() % 2 == 1:
 		kettle_t -= dt; _skip_dt += dt
 		return
-	for f in fans:
-		if f.rotor: (f.rotor as Node3D).rotate_y((dt + _skip_dt) * 11.0)
+	_r_swing.run(dt + _skip_dt)
 	_skip_dt = 0.0
+	_r_gulls.run(dt); _r_float.run(dt)
+	_rest_of(dt)
+
+func _pose_swing(dt: float) -> void:
+	for f in fans:
+		if f.rotor: (f.rotor as Node3D).rotate_y(dt * 11.0)
 	for s in swingers:
 		var n: Node3D = s.node
 		n.rotation.z = sin(_t * s.speed + s.phase) * s.amp
 		n.rotation.x = sin(_t * s.speed * 0.7 + s.phase * 1.3) * s.amp * 0.6
+
+func _pose_gulls(_dt: float) -> void:
 	for g in gulls:
 		var a: float = _t * g.speed + g.phase
 		var n: Node3D = g.node
@@ -113,11 +127,15 @@ func _process(dt: float) -> void:
 		var flap := sin(_t * 7.0 + g.phase * 4.0) * 0.6
 		(g.wings[0] as Node3D).rotation.z = flap
 		(g.wings[1] as Node3D).rotation.z = -flap
+
+func _pose_float(_dt: float) -> void:
 	for f in floaters:
 		var n: Node3D = f.node
 		var u := fposmod(_t * f.rise + f.phase, 1.0)
 		n.position = f.base + Vector3(sin(_t * 0.3 + f.phase * 5.0) * 2.0, u * 40.0, cos(_t * 0.25 + f.phase * 3.0) * 2.0)
 		n.scale = Vector3.ONE * (1.0 - u * 0.4) * (1.0 if u < 0.9 else (1.0 - u) * 10.0)
+
+func _rest_of(dt: float) -> void:
 	var p: Node3D = Game.player
 	var hp := p.global_position + Vector3(0, 0.9, 0) if p else Vector3(0, -999, 0)
 	for i in range(-1 if preload("res://scripts/level/perf495/perf495.gd").idle(self, sprockets, "node") else sprockets.size() - 1, -1, -1):     # perf495: none in reach or on screen

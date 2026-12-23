@@ -14,6 +14,7 @@ extends Node
 ## `--no-atmos508` = off (the shader's per_tower stays false: as main); `--atmos508-log` = census.
 const Device := preload("res://scripts/device.gd")
 const F := preload("res://scripts/level/flake265/flake265.gd")
+const A768 := preload("res://scripts/level/a768/a768.gd")
 const RING_C := Vector2(0, -10)     # sky.gd places the ring round (0, -10) in SkyWorld's frame
 
 var L
@@ -22,9 +23,11 @@ var stats := { towers = 0, instances = 0, hit = 0, blackout = 0, out = 0, back =
 var _a501: Node
 var _mms: Array = []                # the shafts' and setbacks' MultiMeshes
 var _mis: Array = []
+var _begun := false                 # the panic's first tick is past
 var _mat: ShaderMaterial
 var _tw: Array = []                 # towers: { d, goal, at, delay, v, inst: [[mm index, instance], ...] }
 var _tick := 0.0
+var _still := false                 # a768: reduced flashing, as last told to the shader
 var _log_t := 0.0
 var shown := true
 
@@ -145,13 +148,18 @@ func _process(dt: float) -> void:
 	if _mat and _mat != (_mis[0] as MultiMeshInstance3D).material_override:      # someone swapped the material (a copy): follow it
 		var m = (_mis[0] as MultiMeshInstance3D).material_override
 		if m is ShaderMaterial and (m as ShaderMaterial).shader and (m as ShaderMaterial).shader.code.contains("out508"):
-			_mat = m; _mat.set_shader_parameter("per_tower", shown); _mat.set_shader_parameter("bb_cut", bb_on())
+			_mat = m; _mat.set_shader_parameter("per_tower", shown); _mat.set_shader_parameter("bb_cut", bb_on()); _still = false
+	if A768.still() != _still:
+		_still = not _still
+		_mat.set_shader_parameter("bb_still", _still)
 	var state := String(_a501.get("_state"))
 	if state == "": return                                              # before the panic: as main
 	var ds: Array = _a501.get("_d")
 	var t501: float = _a501.get("_t")
 	var since: float = t501 - float(_a501.get("_t_panic"))
 	var out_n := 0; var back_n := 0
+	var was_out: bool = not _begun and state == "out" and preload("res://scripts/level/f757/f757.gd").resumed()
+	_begun = true
 	for t in _tw:
 		var dc: Dictionary = ds[int(t.d)]
 		var wave_t: float = dc.wave_t
@@ -165,6 +173,7 @@ func _process(dt: float) -> void:
 			goal = float(t.goal) if since >= float(t.at) else 0.0
 		var v: float = t.v
 		if snap: v = 0.0
+		elif was_out and wave_t < 0.0: v = goal                              # f757: a Continue: out already
 		elif goal > v: v = move_toward(v, goal, step / 2.5)
 		else: v = move_toward(v, goal, step / 1.5)
 		t.v = v

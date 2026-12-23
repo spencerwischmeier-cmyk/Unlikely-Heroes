@@ -191,6 +191,7 @@ func _say(p: Dictionary) -> void:
 	for i in range(1, 4):
 		for pre in ["lib_%s_thanks_%d", "panic_%s_cheer_%d"]:
 			if ResourceLoader.exists(Snd.vpath(pre % [who, i])): ids.append(pre % [who, i])
+	ids = preload("res://scripts/level/l858/l858.gd").fresh(ids)     # l858
 	if ids.is_empty(): return
 	if lib._say(p, R271.pick_line(ids, ids[rng.randi() % ids.size()]), -2.0) > 0.0:
 		lib.voice_cd = rng.randf_range(8.0, 13.0); stats.said += 1

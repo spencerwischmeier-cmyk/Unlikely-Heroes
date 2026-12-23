@@ -12,6 +12,7 @@ extends Node
 
 static var on: bool = not OS.get_cmdline_user_args().has("--no-ui125")
 
+const F861 := preload("res://scripts/level/f861/f861.gd")
 const HD := preload("res://scripts/ui/hud_draw.gd")
 const Device := preload("res://scripts/device.gd")
 static var _fc := {}
@@ -109,6 +110,9 @@ func _process(dt: float) -> void:
 	hud_a = move_toward(hud_a, 0.0 if modal else 1.0, dt * (9.0 if modal else 6.0))
 	var r: Control = hud.root
 	if absf(r.modulate.a - hud_a) > 0.001: r.modulate.a = hud_a
+	if F861.ON:      # f861: what hangs beside the root goes with it (dodger_ping's chip)
+		for c in hud.get_children():
+			if c is Control and c != r and absf(c.modulate.a - hud_a) > 0.001: c.modulate.a = hud_a
 
 # ---------------------------------------------------------------- debug stills
 func _snap(name: String) -> void:

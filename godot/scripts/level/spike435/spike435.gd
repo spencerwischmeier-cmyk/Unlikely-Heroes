@@ -54,6 +54,8 @@ class Walk extends RefCounted:
 	var _stack: Array = []
 	var _new := {}           # instance ids of the nodes added since the walk began
 	var done := false
+	const O870 := preload("res://scripts/level/o870/o870.gd")
+	var _no := -1            # the tick it was last sent away in
 	func _init(root: Node) -> void:
 		var ch := root.get_children()
 		for k in range(ch.size() - 1, -1, -1): _stack.append(ch[k].get_instance_id())
@@ -61,6 +63,7 @@ class Walk extends RefCounted:
 	func _added(n: Node) -> void:
 		_new[n.get_instance_id()] = true
 	func step(until: int, visit: Callable) -> bool:
+		if O870.not_yet(_no): _no = Engine.get_physics_frames(); return false      # o897: two shares a drawn frame, not eight
 		var n := 0
 		while not _stack.is_empty():
 			var id: int = _stack.pop_back()

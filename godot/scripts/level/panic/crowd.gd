@@ -30,9 +30,13 @@ const S490 := preload("res://scripts/level/small490/small490.gd")
 const C488 := preload("res://scripts/level/crowd488/crowd488.gd")   # crowd488: shoves keep off the props by edge cells
 const CL495 := preload("res://scripts/level/citlook495/citlook495.gd")   # citlook495: outfits, hats, sizes
 const CL496 := preload("res://scripts/level/citlook496/citlook496.gd")   # citlook496: how they walk
+const O776 := preload("res://scripts/level/o776/o776.gd")            # o776: rarer still
 const C498 := preload("res://scripts/level/crowd498/crowd498.gd")   # crowd498: cheaper while off screen
 const P500 := preload("res://scripts/level/perf500/perf500.gd")   # perf500: placed every drawn frame, so no smoothing
 const O620 := preload("res://scripts/level/o620/o620.gd")   # o620: people at rest cost next to nothing
+const L827 := preload("res://scripts/level/l827/l827.gd")   # l827: room to pass, round Vesk, gestures end
+const L916 := preload("res://scripts/level/l916/l916.gd")   # l916: only places that can be walked to
+const L763 := preload("res://scripts/level/l763/l763.gd")   # l763: nobody walks on the spot or hops for ever
 const SF493 := preload("res://scripts/level/sitfight493/sitfight493.gd")   # sitfight493: sitters get up before the fight reactions take them
 var d105: Dictionary = {}
 var _d105_t := 0.0
@@ -127,12 +131,17 @@ func _ready() -> void:
 	bark_player.max_distance = 45.0; bark_player.volume_db = -2.0
 	add_child(bark_player)
 
+func _exit_tree() -> void:
+	O869.stop()
+
 # ------------------------------------------------------------------ the walk grid
 func _scan(dt: float) -> bool:
 	var space := get_world_3d().direct_space_state
 	var budget := SCAN_PER_FRAME
 	for ly in layers:
 		var n: int = ly.w * ly.h
+		if O869.ON and ly.scan < n and budget > 0: budget = O869.scan(space, ray, ly, budget, CELL)      # o869: the same cells, less work round each
+		if preload("res://scripts/level/o801/o801.gd").ON: budget = _scan_cells(ly, space, budget)
 		while ly.scan < n and budget > 0:
 			var i: int = ly.scan
 			var cx := i % int(ly.w); var cz := i / int(ly.w)
@@ -147,11 +156,31 @@ func _scan(dt: float) -> bool:
 			ly.hgt[i] = hit.position.y if ok else ly.y
 			ly.scan += 1; budget -= 1
 		if ly.scan < n: return false
+	if O869.ON: return O869.finish(self)      # o869: the path grids on worker threads
 	for ly in layers:
 		if ly.astar == null:
 			_finish_layer(ly)
 			if preload("res://scripts/level/press561/press561.gd").ON and preload("res://scripts/level/press561/press561.gd").due(_tick_t): return false      # press561: the next layer's grid next tick
 	return true
+
+## o801: the same cells and rays as _scan's loop, with the layer's values and the ray at hand
+func _scan_cells(ly: Dictionary, space: PhysicsDirectSpaceState3D, budget: int) -> int:
+	const Belt := preload("res://scripts/level/belt295/belt295.gd")
+	var w: int = ly.w; var i: int = ly.scan; var end := mini(w * int(ly.h), i + budget); var y: float = ly.y
+	var x0: float = ly.rect.position.x; var z0: float = ly.rect.position.y
+	var walk: PackedByteArray = ly.walk; var hgt: PackedFloat32Array = ly.hgt; var r := ray
+	budget -= end - i
+	while i < end:
+		var at := Vector3(x0 + (i % w + 0.5) * CELL, y + 2.2, z0 + (i / w + 0.5) * CELL)
+		r.from = at; at.y = y - 0.8; r.to = at
+		var hit := space.intersect_ray(r)
+		walk[i] = 0; hgt[i] = y
+		if hit:
+			var hy: float = hit.position.y
+			if absf(hy - y) < 0.45 and hit.normal.y > 0.85 and Belt.walkable(hit): walk[i] = 1; hgt[i] = hy
+		i += 1
+	ly.scan = i; ly.walk = walk; ly.hgt = hgt
+	return budget
 
 func _finish_layer(ly: Dictionary) -> void:
 	var w: int = ly.w; var h: int = ly.h
@@ -228,11 +257,13 @@ func _floor_y(ly: Dictionary, p: Vector3) -> float:
 	return ly.hgt[c.y * ly.w + c.x]
 
 ## a random open (non-edge) cell inside r, or the zero cell (-1, -1) when there is none
+var _piece := 0      # l916: while a goal is picked for someone, the piece of floor they stand on
 func _random_cell(ly: Dictionary, r: Rect2, tries := 24) -> Vector2i:
 	for k in tries:
 		var p := Vector3(rng.randf_range(r.position.x, r.end.x), 0, rng.randf_range(r.position.y, r.end.y))
 		var c := _cell(ly, p)
 		if _walk_at(ly, c) == 1 and preload("res://scripts/level/trim530/vault574.gd").sealed(_world(ly, c)): continue      # vault574: nobody stands in the locked bank vault
+		if _piece > 0 and _walk_at(ly, c) == 1 and not L916.ok(ly, _piece, c): continue
 		if _walk_at(ly, c) == 1 and not (not d105.is_empty() and D105.blocked(self, _world(ly, c))): return c
 	return Vector2i(-1, -1)
 
@@ -399,6 +430,8 @@ func _react(p: Dictionary, what: String, dur: float) -> void:
 ## head off somewhere: evacuees to the queue (or the crowd by it), everyone else to a random spot of home
 func _go(p: Dictionary, run := true) -> void:
 	var ly: Dictionary = layers[p.layer]
+	_piece = L916.of(self, p)
+	if _piece > 0: L916.leave(self, p, p.home)
 	var to := Vector2i(-1, -1)
 	if p.role == "evac" and p.state != "flee":
 		var free := _free_slot()
@@ -420,7 +453,10 @@ func _go(p: Dictionary, run := true) -> void:
 				if c.x < 0: continue
 				var d := D364.flee_score(self, p, _world(ly, c), k)   # danger364: away from it, out of Vesk's line, spread out
 				if d > best: best = d; to = c
-		if to.x < 0: to = _random_cell(ly, area)
+		if to.x < 0: to = L827.pick(self, p, ly, area, _random_cell(ly, area))
+	if to.x < 0 and _piece > 0: to = _random_cell(ly, p.home, 96)
+	if to.x < 0 and _piece > 0: to = L916.near(self, p, ly)
+	_piece = 0
 	if to.x < 0:
 		_react(p, "look", 2.0); return
 	p.dest = to; p.want_path = true
@@ -442,6 +478,10 @@ func _free_slot() -> int:
 
 # ------------------------------------------------------------------ per frame
 var _tick_t := 0
+const O772 := preload("res://scripts/level/o772/o772.gd")
+const O869 := preload("res://scripts/level/o869/o869.gd")
+var _share := 0
+var _share_f := -1
 var _made := -1            # press561: people made so far (-1: the walk grid isn't done)
 var _todo561: Array = []
 func _physics_process(dt: float) -> void:
@@ -450,6 +490,9 @@ func _physics_process(dt: float) -> void:
 		t += dt
 		if t < 0.2: return        # let the level's bodies register first
 		_tick_t = Time.get_ticks_usec()
+		if O772.ON:      # o772: a slow frame makes up to 8 ticks at once, and each took its share of the grid: four shares a frame, so it is still done behind the black picture
+			_share = _share + 1 if _share_f == Engine.get_process_frames() else 1; _share_f = Engine.get_process_frames()
+			if _share > 4: return
 		if _made >= 0 or _scan(dt):
 			if _made < 0:
 				_made = 0; _todo561 = []
@@ -528,7 +571,7 @@ func _lod(p: Dictionary, d: float, dt: float) -> void:
 		p.adt = 0.0
 	if (off or not near) and p.active:
 		p.adt += dt
-		var ev := C498.EVERY if off else 2
+		var ev := O776.gap(C498.EVERY) if off else 2
 		if Engine.get_process_frames() % ev == p.phase % ev:
 			p.ap.advance(p.adt); p.adt = 0.0
 
@@ -578,6 +621,7 @@ func _step(p: Dictionary, dt: float, pp: Vector3) -> void:
 	match p.state:
 		"react", "cower":
 			p.t -= dt
+			L827.ease_off(self, p, dt)
 			_face(p, U371.face(p, (pp - p.pos) if d < 9.0 and p.state == "react" and not preload("res://scripts/level/afk301/afk301.gd").no_cheers() else Vector3.ZERO), dt, 3.0)     # afk301: they stop turning to a Vesk who isn't moving
 			if p.t <= 0.0: _go(p, true)
 		"walk":
@@ -587,6 +631,7 @@ func _step(p: Dictionary, dt: float, pp: Vector3) -> void:
 				path_budget -= 1
 				p.want_path = false
 				p.path = _path(layers[p.layer], p.pos, p.dest); p.pi = 0
+				L916.walk(self, p)
 				if P209.ON and P209.vet(self, p): return
 				if p.path.is_empty():
 					_leave_queue(p); _react(p, "look", 1.5); return
@@ -625,17 +670,20 @@ func _follow(p: Dictionary, dt: float) -> void:
 			if p.luggage: p.luggage.visible = false
 			_play(p, "idle")
 			return
+		if L763.elbow(self, p): return       # l795: not on top of someone who already stands there
 		var acts := ["look", "look", "shout", "hop", "wave", "cower", "idle"]
 		if p.role == "evac": acts = ["wave", "wave", "shout", "hop", "look"]
 		if calm: acts = ["hop", "wave", "hop", "idle"]
 		elif p.get("lib", false): acts = ["idle", "look", "wave", "idle", "hop", "look"]   # their area is liberated (liberation.gd)
+		acts = L763.acts(self, p, acts)
 		var act := D364.pick(self, p, acts)        # danger364: no waving by a bot; cower by cover
-		if not (act == "cower" and D364.to_cover(self, p)): _react(p, act, rng.randf_range(1.2, 3.5))
+		if not (act == "cower" and D364.to_cover(self, p)): _react(p, act, L763.stay(p, rng.randf_range(1.2, 3.5)))
 		return
 	var tgt: Vector3 = p.path[p.pi]
 	var v: Vector3 = tgt - p.pos; v.y = 0
-	if v.length() < 0.45:
+	if v.length() < 0.45 or L827.under_vesk(self, p, tgt, _pp):
 		p.pi += 1; return
+	if (p.get(&"o805", 0.0) <= t or not L763.O805) and L763.stalled(self, p, tgt, dt): return      # (o805: 8 looks a second each)
 	var step: Vector3 = v.normalized() * p.speed * dt
 	if _r31: step = _steer(p, v.normalized()) * p.speed * dt * _slow(p, v)
 	if P209.ON: step = P209.steer(self, p, step, dt)
@@ -670,6 +718,7 @@ func _steer(p: Dictionary, dir: Vector3) -> Vector3:
 	if ahead < 0.0: return dir
 	var side := Vector3(-dir.z, 0, dir.x)
 	if side.dot(dp) > 0.0: side = -side
+	side = L827.side(self, p, side, dir)
 	var w := clampf((2.4 - d) / 1.4, 0.0, 1.0) * (0.4 + ahead)
 	return (dir + side * w * 1.6).normalized()
 
@@ -705,7 +754,7 @@ func _separate(pp: Vector3) -> void:
 		if pd < 1.1 and absf(a.pos.y - pp.y) < 2.0:
 			push += (dp / maxf(pd, 0.05)) * (1.1 - pd) * 0.6
 			if a.state == "react" or a.state == "queue":
-				if a.anim != "cower" and a.anim != "hop": _play(a, "hop")
+				if a.anim != "cower" and a.anim != "hop" and L763.may_hop(self, a): _play(a, "hop")
 		for j in range(i + 1, n):
 			var b: Dictionary = people[j]
 			if not b.active or b.layer != a.layer or b.state == "gone" or b.state == "board": continue
@@ -748,7 +797,7 @@ func _separate_grid(pp: Vector3) -> void:
 		if pd < 1.1 and absf(a.pos.y - pp.y) < 2.0:
 			push += (dp / maxf(pd, 0.05)) * (1.1 - pd) * 0.6
 			if a.state == "react" or a.state == "queue":
-				if a.anim != "cower" and a.anim != "hop": _play(a, "hop")
+				if a.anim != "cower" and a.anim != "hop" and L763.may_hop(self, a): _play(a, "hop")
 			if _r31 and pd < 0.8:
 				# right inside him: out to 0.8 m at once, round him if straight back is not walkable
 				var away := (dp / pd) if pd > 0.05 else Vector3(cos(i), 0, sin(i))

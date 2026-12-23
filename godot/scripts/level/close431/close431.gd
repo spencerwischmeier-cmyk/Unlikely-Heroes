@@ -31,7 +31,7 @@ static func usable() -> bool:
 const PIN_T := 1.0
 static func pinned(b: CharacterBody3D, want: Vector3, dirn: Vector3, dist: float, dt: float) -> Vector3:
 	if not ON or not PC: return want
-	var now := Time.get_ticks_msec() / 1000.0
+	var now: float = preload("res://scripts/level/f973/f973.gd").sec()
 	var h: Dictionary = b.get_meta("c431", {})
 	var pp: Vector3 = b.player.global_position
 	if dist > 3.4 or dist < 1.9 or not b.is_on_floor():

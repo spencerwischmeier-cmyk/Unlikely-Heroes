@@ -99,7 +99,7 @@ func _prewarm() -> void:
 	for p in PRE_MODELS:
 		var q := Model54.path(p)
 		if not ResourceLoader.exists(q): continue
-		ResourceLoader.load_threaded_request(q)      # (spike294 / spawn304 asked for them already: returns at once)
+		preload("res://scripts/level/o838/o838.gd").ask(q)      # (spike294 / spawn304 asked for them already: returns at once)
 		while ResourceLoader.load_threaded_get_status(q) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 		if ResourceLoader.load_threaded_get_status(q) == ResourceLoader.THREAD_LOAD_LOADED: scenes.append(ResourceLoader.load_threaded_get(q))

@@ -7,6 +7,7 @@ extends RefCounted
 
 const P496 := preload("res://scripts/level/pad496/pad496.gd")
 const U495 := preload("res://scripts/level/ui495/ui495.gd")   # ui495: PC spacing / alignment fixes (--no-ui495)
+const O865 := preload("res://scripts/level/o865/o865.gd")   # o865: boxes that did not change are kept (--no-o865)
 const INK := Color(0.02, 0.035, 0.08, 0.96)          # outlines
 const PANEL_TOP := Color(0.16, 0.23, 0.38, 0.92)
 const PANEL_BOT := Color(0.035, 0.06, 0.13, 0.9)
@@ -45,7 +46,11 @@ static func _font(key: String, path: String, weight: int) -> Font:
 
 ## Points of a rounded rectangle, clockwise from the top-right corner. `skew` slants it like italics
 ## (x shifts by (pivot_y - y) * skew), so panels can lean forward.
+## The result may be shared (o865): draw it, don't change it.
 static func rrect(r: Rect2, rad: float, skew := 0.0, pivot_y := INF, seg := 6) -> PackedVector2Array:
+	return O865.box(r, rad, skew, pivot_y, seg) if O865.USE else rrect_new(r, rad, skew, pivot_y, seg)
+
+static func rrect_new(r: Rect2, rad: float, skew: float, pivot_y: float, seg: int) -> PackedVector2Array:
 	var pts := PackedVector2Array()
 	rad = clampf(rad, 0.0, minf(r.size.x, r.size.y) * 0.5)
 	var cs := [[Vector2(r.end.x - rad, r.position.y + rad), -PI / 2], [r.end - Vector2(rad, rad), 0.0],
@@ -71,34 +76,40 @@ static func _fade(c: Color, a: float) -> Color:
 static func panel(ci: CanvasItem, r: Rect2, accent: Color, rad := 14.0, skew := 0.0, alpha := 1.0, top := PANEL_TOP, bot := PANEL_BOT) -> void:
 	var py := r.get_center().y
 	if Engine.has_meta("t264"): Engine.get_meta("t264").pan(ci, r)   # text264 logger
-	ci.draw_colored_polygon(rrect(Rect2(r.position + Vector2(2, 5), r.size), rad, skew, py + 5), Color(0, 0, 0, 0.32 * alpha))
+	var g: Array = O865.panel(r, rad, skew, alpha, top, bot) if O865.USE else panel_new(r, rad, skew, alpha, top, bot)
+	ci.draw_colored_polygon(g[0], Color(0, 0, 0, 0.32 * alpha))
 	# ink edge, a brushed-metal rim lit from the top left, then a thin ink seam
-	var outer := rrect(r.grow(6.0), rad + 6.0, skew, py)
-	ci.draw_colored_polygon(outer, _fade(INK, alpha))
-	var rim := rrect(r.grow(4.5), rad + 4.5, skew, py)
-	ci.draw_polygon(rim, _metal_cols(rim, r.grow(4.5), alpha))
-	ci.draw_colored_polygon(rrect(r.grow(1.2), rad + 1.2, skew, py), _fade(INK, alpha))
-	var body := rrect(r, rad, skew, py)
-	var cols := PackedColorArray()
-	for p in body:
-		var t := clampf((p.y - r.position.y) / r.size.y, 0.0, 1.0)
-		cols.append(_fade(top.lerp(bot, t), alpha))
-	ci.draw_polygon(body, cols)
-	# sheen across the top third
-	var sh := Rect2(r.position + Vector2(4, 3), Vector2(r.size.x - 8, r.size.y * 0.36))
-	var sheen := rrect(sh, maxf(2.0, rad - 4.0), skew, py)
-	var sc := PackedColorArray()
-	for p in sheen:
-		var t := clampf((p.y - sh.position.y) / sh.size.y, 0.0, 1.0)
-		sc.append(Color(1, 1, 1, lerpf(0.16, 0.0, t) * alpha))
-	ci.draw_polygon(sheen, sc)
-	ci.draw_polyline(_closed(body), _fade(accent, 0.95 * alpha), 2.0, true)
-	ci.draw_polyline(_closed(outer), _fade(INK, alpha), 1.5, true)
+	ci.draw_colored_polygon(g[1], _fade(INK, alpha))
+	ci.draw_polygon(g[2], g[3])
+	ci.draw_colored_polygon(g[4], _fade(INK, alpha))
+	ci.draw_polygon(g[5], g[6])
+	ci.draw_polygon(g[7], g[8])      # sheen across the top third
+	ci.draw_polyline(g[9], _fade(accent, 0.95 * alpha), 2.0, true)
+	ci.draw_polyline(g[10], _fade(INK, alpha), 1.5, true)
 	# bright accent bar along the bottom edge
 	var bw := r.size.x - rad * 2.0
 	var by := r.end.y - 2.0
 	var bx := r.position.x + rad + (py - by) * skew
 	ci.draw_line(Vector2(bx, by), Vector2(bx + bw, by), _fade(accent, alpha), 3.0, true)
+
+## panel's shapes and shades: shadow, ink edge, rim + its colours, seam, body + colours, sheen + colours, body and edge outlines
+static func panel_new(r: Rect2, rad: float, skew: float, alpha: float, top: Color, bot: Color) -> Array:
+	var py := r.get_center().y
+	var outer := rrect_new(r.grow(6.0), rad + 6.0, skew, py, 6)
+	var rim := rrect_new(r.grow(4.5), rad + 4.5, skew, py, 6)
+	var body := rrect_new(r, rad, skew, py, 6)
+	var cols := PackedColorArray()
+	for p in body:
+		var t := clampf((p.y - r.position.y) / r.size.y, 0.0, 1.0)
+		cols.append(_fade(top.lerp(bot, t), alpha))
+	var sh := Rect2(r.position + Vector2(4, 3), Vector2(r.size.x - 8, r.size.y * 0.36))
+	var sheen := rrect_new(sh, maxf(2.0, rad - 4.0), skew, py, 6)
+	var sc := PackedColorArray()
+	for p in sheen:
+		var t := clampf((p.y - sh.position.y) / sh.size.y, 0.0, 1.0)
+		sc.append(Color(1, 1, 1, lerpf(0.16, 0.0, t) * alpha))
+	return [rrect_new(Rect2(r.position + Vector2(2, 5), r.size), rad, skew, py + 5, 6), outer, rim, _metal_cols(rim, r.grow(4.5), alpha),
+		rrect_new(r.grow(1.2), rad + 1.2, skew, py, 6), body, cols, sheen, sc, _closed(body), _closed(outer)]
 
 ## Brushed steel shading for rims: bright at the top left, dark at the bottom right, with a soft band.
 static func _metal_cols(pts: PackedVector2Array, bounds: Rect2, alpha: float) -> PackedColorArray:
