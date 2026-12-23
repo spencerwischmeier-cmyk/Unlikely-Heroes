@@ -12,6 +12,7 @@ extends RefCounted
 ## Shared pieces come from the Junkyard pass: junk_kit.gd (bevelled scrap + bales) and layout/chaos.gd (fire,
 ## smoke, embers, scorch, heat haze, FogVolume columns).
 
+const G1077 := preload("res://scripts/level/g1077/g1077.gd")
 const C94 := preload("res://scripts/level/card94/card94.gd")
 const K := preload("res://scripts/level/yard/yard_kit.gd")
 const JK := preload("res://scripts/level/junkyard/junk_kit.gd")
@@ -144,7 +145,7 @@ static func _fx(L: Node3D, c: Vector3) -> void:
 	C.column(c + Vector3(-3.0, y0 + 1.6, -44.0), 1.5, 40.0, 0.3)
 	# burning scrap at the foundry and the stage's back corners
 	for f in [[Vector3(-19.5, y0, -28.0), 1.3], [Vector3(21.0, y0, -30.0), 1.1],
-			[Vector3(-23.5, 0.0, -14.5), 0.9], [Vector3(31.5, 0.0, 15.5), 0.8]]:
+			[Vector3(-23.5, 0.0, -14.5) if not G1077.ON else Vector3(-21.1, y0, -24.7), 0.9], [Vector3(31.5, 0.0, 15.5), 0.8]]:
 		C.fire(c + f[0] + Vector3(0, 0.9, 0), f[1])
 	# a slow drift of embers over the whole stage, blown off the foundry
 	_ember_field(C, c + Vector3(0, 6, -6), Vector3(52, 12, 56))
@@ -204,7 +205,8 @@ static func _dress(L: Node3D, c: Vector3) -> void:
 				B.add("bale", "bale", JK.xform(p, Vector3(0, rng.randf_range(-0.06, 0.06) + (k % 2) * PI / 2, 0), Vector3(1.5, 1.2, 1.4)),
 					JK.PALETTE[rng.randi() % JK.PALETTE.size()])
 	# drums by the stage edges (outside the fighting floor)
-	for d in [Vector3(-23.6, 0, -12.6), Vector3(-23.2, 0, -11.2), Vector3(-24.0, 0, 13.2), Vector3(23.8, 0, -15.0), Vector3(23.4, 0, -16.2)]:
+	for d in [Vector3(-23.6, 0, -12.6), Vector3(-23.2, 0, -11.2), Vector3(-24.0, 0, 13.2), Vector3(23.8, 0, -15.0), Vector3(23.4, 0, -16.2)] if not G1077.ON \
+			else [Vector3(-22.1, y0, -24.0), Vector3(-20.2, y0, -24.1), Vector3(-22.0, y0, -25.4), Vector3(23.8, y0, -24.6), Vector3(23.0, y0, -25.6)]:
 		B.add("drum", "scrap", JK.xform(c + d + Vector3(0, 0.45, 0), Vector3(0, rng.randf() * TAU, 0), Vector3.ONE * 0.9),
 			JK.PALETTE[rng.randi() % JK.PALETTE.size()])
 	# chains and hooks hanging from the crane runways (they sway nothing; visual only)
