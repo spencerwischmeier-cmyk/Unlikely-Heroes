@@ -615,6 +615,7 @@ func _emitters_pass() -> void:
 				_attach(c, "relay_hum", -6.0, 5.0, 40.0, Vector3(0, 1.5, 0))
 
 # ------------------------------------------------------------------ hero
+static var A951_ON := not OS.get_cmdline_user_args().has("--no-a951")
 const SLIDES := ["slide_stone", "slide_metal", "slide_wood", "slide_gravel"]
 func _update_hero() -> void:
 	var pl := Game.player
@@ -624,6 +625,7 @@ func _update_hero() -> void:
 	var jp: float = pl.get("jet_power") if pl.get("jet_power") != null else 0.0
 	if get_tree().paused:      # player.gd holds these two while riding / gliding and stops updating once paused
 		Snd.loop("grind_loop", false); Snd.loop("glide", false)
+	elif A951_ON and not pl.can_process(): Snd.loop("glide", false)      # a951: nor while a cutscene or a setpiece camera holds Vesk still in the air
 	var jet_on := not paused and jp > 0.12 and not grounded
 	Snd.loop("jet_loop", jet_on, lerpf(-24.0, -10.0, clampf(jp, 0.0, 1.0)))
 	var jl: AudioStreamPlayer = Snd.loops.get("jet_loop")

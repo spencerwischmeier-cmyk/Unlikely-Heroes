@@ -14,3 +14,6 @@ static func build(L) -> void:
 		if String(a).begins_with("--a920="):
 			var g4: Node = load("res://scripts/level/a829/a920_probe.gd").new(); g4.name = "A920Probe"; L.add_child(g4)
 			return
+		if String(a).begins_with("--a951="):
+			var g5: Node = load("res://scripts/level/a829/a951_probe.gd").new(); g5.name = "A951Probe"; L.add_child(g5)
+			return
