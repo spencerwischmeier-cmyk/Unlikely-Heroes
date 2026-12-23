@@ -212,6 +212,7 @@ static func _apply_graphics(s: Dictionary, tree: SceneTree) -> void:
 	if sun:
 		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if sh[1] == 4 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 		sun.directional_shadow_max_distance = sh[2]
+		preload("res://scripts/level/g782/g782.gd").edges(s, sun)
 	var env: Environment = m.get("env")
 	if env:
 		env.sdfgi_enabled = int(s.gi) > 0
