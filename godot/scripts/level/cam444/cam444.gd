@@ -98,6 +98,7 @@ func _process(dt: float) -> void:
 	var was := _fight
 	_fight = pl != null and _in(pl.global_position) and _bots_near(pl.global_position)
 	if _fight and not was: _ft = 0.0
+	if O868.ON and not _pre and pl != null and _in(pl.global_position): _pre = true; if not _fight: _scan()      # o868: with short steps the look takes about a second, so it is done once as Vesk walks in, before the fight
 	if _fight:
 		_ft += 1.0
 		if _ft <= 1.0 or int(_ft) % 3 == 0: _scan()      # the fight's start, then every 3 s (late pieces: hazards, cover)
@@ -111,8 +112,11 @@ func _bots_near(p: Vector3) -> bool:
 ## scan588 (`--no-scan588` = the old way): this took 0.09 s in one frame on the cloud box, every 3 s of both fights. Now the
 ## search and the tests run a few ms a frame (the fight's first look 6 ms, later ones 2 ms) and the result goes in at once at the end.
 const S504 := preload("res://scripts/level/spike504/spike504.gd")
+const O868 := preload("res://scripts/level/o868/o868.gd")
 static var S588: bool = not OS.get_cmdline_user_args().has("--no-scan588")
 var _busy := false
+var _again := false     # o868: the fight began while the look at walking in was still going
+var _pre := false
 var _s_t0 := 0
 var _s_us := 0
 func _due() -> bool:
@@ -123,11 +127,15 @@ func _next() -> bool:
 	return true
 
 func _scan() -> void:
-	if _busy: return
+	if _busy: _again = true; return
 	_busy = true
 	_s_us = 6000 if _ft <= 1.0 else 2000
+	if O868.ON: _s_us = O868.FIRST_US if _ft <= 1.0 else O868.SLICE_US
+	var f0 := Engine.get_process_frames()
 	await _look()
+	if O868.LOG: print("[o868] cam444 look: %d frames, %d units, frame %d" % [Engine.get_process_frames() - f0, units.size(), f0])
 	_busy = false
+	if _again and O868.ON and is_inside_tree(): _again = false; _scan()
 
 func _look() -> void:
 	var L: Node = get_parent()

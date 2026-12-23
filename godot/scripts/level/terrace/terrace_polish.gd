@@ -37,6 +37,7 @@ var topiary_yaw := 0.0
 var feeder_at := Vector3.INF  # the pedal (on the dome floor, beside the pond)
 var pond_at := Vector3.INF
 
+const F1011 := preload("res://scripts/level/f1011/f1011.gd")   # f1011 (`--no-f1011`): finds the save already has, after Continue
 const KEY_STEAMER := "terrace:steamer"
 const KEY_PEPPER := "terrace:pepper"
 const KEY_TOPIARY := "gardens:topiary"
@@ -75,7 +76,13 @@ func _ready() -> void:
 	_glide_said = not lines or tier3.size.x <= 0.0
 	_swing_said = not lines or hooks.size.x <= 0.0
 	_draw_range.call_deferred()
+	F1011.add(self)
 	if OS.get_cmdline_user_args().has("--terrace-polish-test"): _self_test.call_deferred()
+
+## f1011: Continue has read the save
+func reload_from_save() -> void:
+	if _steamer and F1011.taken(KEY_STEAMER): _steamer.spent = true; _steamer.lid.visible = false
+	if _topiary and F1011.taken(KEY_TOPIARY): _topiary_seen = true; _topiary.spent = true; _topiary.roller.visible = false; _topiary.duck.visible = true
 
 ## the props are small: they stop drawing (and casting shadows) past 60 m, like the area's other small pieces
 func _draw_range() -> void:
@@ -292,8 +299,9 @@ func _self_test() -> void:
 		tg.damage(1.0, tg.center(), Vector3.FORWARD)
 		if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 4.0): return
 		print("[tp-test] hit %s: wallet %d -> %d, hull %d -> %d, keys %s" % [tg.name, n0, Game.nuts(), h0, Game.combat.hull if Game.combat else 0, _keys()])
-	print("[tp-test] done")
-	get_tree().quit()
+	var left := [KEY_STEAMER, KEY_PEPPER, KEY_TOPIARY, KEY_KOI].filter(func(k): return not _keys().has(k))      # t859: a verdict, not only a log
+	print("[tp-test] %s" % ("ALL PASS: every find paid" if left.is_empty() else "FAIL: never paid %s" % [left]))
+	get_tree().quit(0 if left.is_empty() else 1)
 
 func _keys() -> Array:
 	var out := []

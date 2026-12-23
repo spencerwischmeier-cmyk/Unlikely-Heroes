@@ -18,6 +18,7 @@ extends Node3D
 ## slides them round him when the cell behind them is not walkable. Costs one distance check per moving
 ## person. `--no-rails31-crowd` (or `--no-rails31`) leaves the old push only.
 
+const F887 := preload("res://scripts/level/f887/f887.gd")   # f887: people keep the right time on a slow PC
 const Device := preload("res://scripts/device.gd")
 const R31 := preload("res://scripts/systems/rails31.gd")
 const D105 := preload("res://scripts/level/docks105/fight_clear.gd")   # docks105: keep clear of an active fight and the camera line
@@ -29,10 +30,12 @@ const S490 := preload("res://scripts/level/small490/small490.gd")
 const C488 := preload("res://scripts/level/crowd488/crowd488.gd")   # crowd488: shoves keep off the props by edge cells
 const CL495 := preload("res://scripts/level/citlook495/citlook495.gd")   # citlook495: outfits, hats, sizes
 const CL496 := preload("res://scripts/level/citlook496/citlook496.gd")   # citlook496: how they walk
+const O776 := preload("res://scripts/level/o776/o776.gd")            # o776: rarer still
 const C498 := preload("res://scripts/level/crowd498/crowd498.gd")   # crowd498: cheaper while off screen
 const P500 := preload("res://scripts/level/perf500/perf500.gd")   # perf500: placed every drawn frame, so no smoothing
 const O620 := preload("res://scripts/level/o620/o620.gd")   # o620: people at rest cost next to nothing
 const L827 := preload("res://scripts/level/l827/l827.gd")   # l827: room to pass, round Vesk, gestures end
+const L916 := preload("res://scripts/level/l916/l916.gd")   # l916: only places that can be walked to
 const L763 := preload("res://scripts/level/l763/l763.gd")   # l763: nobody walks on the spot or hops for ever
 const SF493 := preload("res://scripts/level/sitfight493/sitfight493.gd")   # sitfight493: sitters get up before the fight reactions take them
 var d105: Dictionary = {}
@@ -128,12 +131,16 @@ func _ready() -> void:
 	bark_player.max_distance = 45.0; bark_player.volume_db = -2.0
 	add_child(bark_player)
 
+func _exit_tree() -> void:
+	O869.stop()
+
 # ------------------------------------------------------------------ the walk grid
 func _scan(dt: float) -> bool:
 	var space := get_world_3d().direct_space_state
 	var budget := SCAN_PER_FRAME
 	for ly in layers:
 		var n: int = ly.w * ly.h
+		if O869.ON and ly.scan < n and budget > 0: budget = O869.scan(space, ray, ly, budget, CELL)      # o869: the same cells, less work round each
 		if preload("res://scripts/level/o801/o801.gd").ON: budget = _scan_cells(ly, space, budget)
 		while ly.scan < n and budget > 0:
 			var i: int = ly.scan
@@ -149,6 +156,7 @@ func _scan(dt: float) -> bool:
 			ly.hgt[i] = hit.position.y if ok else ly.y
 			ly.scan += 1; budget -= 1
 		if ly.scan < n: return false
+	if O869.ON: return O869.finish(self)      # o869: the path grids on worker threads
 	for ly in layers:
 		if ly.astar == null:
 			_finish_layer(ly)
@@ -249,11 +257,13 @@ func _floor_y(ly: Dictionary, p: Vector3) -> float:
 	return ly.hgt[c.y * ly.w + c.x]
 
 ## a random open (non-edge) cell inside r, or the zero cell (-1, -1) when there is none
+var _piece := 0      # l916: while a goal is picked for someone, the piece of floor they stand on
 func _random_cell(ly: Dictionary, r: Rect2, tries := 24) -> Vector2i:
 	for k in tries:
 		var p := Vector3(rng.randf_range(r.position.x, r.end.x), 0, rng.randf_range(r.position.y, r.end.y))
 		var c := _cell(ly, p)
 		if _walk_at(ly, c) == 1 and preload("res://scripts/level/trim530/vault574.gd").sealed(_world(ly, c)): continue      # vault574: nobody stands in the locked bank vault
+		if _piece > 0 and _walk_at(ly, c) == 1 and not L916.ok(ly, _piece, c): continue
 		if _walk_at(ly, c) == 1 and not (not d105.is_empty() and D105.blocked(self, _world(ly, c))): return c
 	return Vector2i(-1, -1)
 
@@ -420,6 +430,8 @@ func _react(p: Dictionary, what: String, dur: float) -> void:
 ## head off somewhere: evacuees to the queue (or the crowd by it), everyone else to a random spot of home
 func _go(p: Dictionary, run := true) -> void:
 	var ly: Dictionary = layers[p.layer]
+	_piece = L916.of(self, p)
+	if _piece > 0: L916.leave(self, p, p.home)
 	var to := Vector2i(-1, -1)
 	if p.role == "evac" and p.state != "flee":
 		var free := _free_slot()
@@ -442,6 +454,9 @@ func _go(p: Dictionary, run := true) -> void:
 				var d := D364.flee_score(self, p, _world(ly, c), k)   # danger364: away from it, out of Vesk's line, spread out
 				if d > best: best = d; to = c
 		if to.x < 0: to = L827.pick(self, p, ly, area, _random_cell(ly, area))
+	if to.x < 0 and _piece > 0: to = _random_cell(ly, p.home, 96)
+	if to.x < 0 and _piece > 0: to = L916.near(self, p, ly)
+	_piece = 0
 	if to.x < 0:
 		_react(p, "look", 2.0); return
 	p.dest = to; p.want_path = true
@@ -463,6 +478,10 @@ func _free_slot() -> int:
 
 # ------------------------------------------------------------------ per frame
 var _tick_t := 0
+const O772 := preload("res://scripts/level/o772/o772.gd")
+const O869 := preload("res://scripts/level/o869/o869.gd")
+var _share := 0
+var _share_f := -1
 var _made := -1            # press561: people made so far (-1: the walk grid isn't done)
 var _todo561: Array = []
 func _physics_process(dt: float) -> void:
@@ -471,6 +490,9 @@ func _physics_process(dt: float) -> void:
 		t += dt
 		if t < 0.2: return        # let the level's bodies register first
 		_tick_t = Time.get_ticks_usec()
+		if O772.ON:      # o772: a slow frame makes up to 8 ticks at once, and each took its share of the grid: four shares a frame, so it is still done behind the black picture
+			_share = _share + 1 if _share_f == Engine.get_process_frames() else 1; _share_f = Engine.get_process_frames()
+			if _share > 4: return
 		if _made >= 0 or _scan(dt):
 			if _made < 0:
 				_made = 0; _todo561 = []
@@ -496,7 +518,7 @@ func _physics_process(dt: float) -> void:
 ## slow frame ran the whole crowd (and its O(n^2) separation) four or five times over.
 func _process(dt: float) -> void:
 	if not ready_ or paused: return
-	dt = minf(dt, 0.05)
+	dt = F887.cap(dt)
 	t += dt
 	var pl: Node3D = Game.player
 	var pp: Vector3 = pl.global_position if pl else Vector3(1e6, 0, 1e6)
@@ -549,7 +571,7 @@ func _lod(p: Dictionary, d: float, dt: float) -> void:
 		p.adt = 0.0
 	if (off or not near) and p.active:
 		p.adt += dt
-		var ev := C498.EVERY if off else 2
+		var ev := O776.gap(C498.EVERY) if off else 2
 		if Engine.get_process_frames() % ev == p.phase % ev:
 			p.ap.advance(p.adt); p.adt = 0.0
 
@@ -609,6 +631,7 @@ func _step(p: Dictionary, dt: float, pp: Vector3) -> void:
 				path_budget -= 1
 				p.want_path = false
 				p.path = _path(layers[p.layer], p.pos, p.dest); p.pi = 0
+				L916.walk(self, p)
 				if P209.ON and P209.vet(self, p): return
 				if p.path.is_empty():
 					_leave_queue(p); _react(p, "look", 1.5); return
@@ -647,6 +670,7 @@ func _follow(p: Dictionary, dt: float) -> void:
 			if p.luggage: p.luggage.visible = false
 			_play(p, "idle")
 			return
+		if L763.elbow(self, p): return       # l795: not on top of someone who already stands there
 		var acts := ["look", "look", "shout", "hop", "wave", "cower", "idle"]
 		if p.role == "evac": acts = ["wave", "wave", "shout", "hop", "look"]
 		if calm: acts = ["hop", "wave", "hop", "idle"]
@@ -659,7 +683,7 @@ func _follow(p: Dictionary, dt: float) -> void:
 	var v: Vector3 = tgt - p.pos; v.y = 0
 	if v.length() < 0.45 or L827.under_vesk(self, p, tgt, _pp):
 		p.pi += 1; return
-	if L763.stalled(self, p, tgt, dt): return
+	if (p.get(&"o805", 0.0) <= t or not L763.O805) and L763.stalled(self, p, tgt, dt): return      # (o805: 8 looks a second each)
 	var step: Vector3 = v.normalized() * p.speed * dt
 	if _r31: step = _steer(p, v.normalized()) * p.speed * dt * _slow(p, v)
 	if P209.ON: step = P209.steer(self, p, step, dt)

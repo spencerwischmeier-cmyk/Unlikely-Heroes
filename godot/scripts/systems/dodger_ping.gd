@@ -10,9 +10,10 @@ extends Node
 ##     dots toward it (and Dodger flies along it)
 ## The charge fills from fighting (hits, kills), exploring (distance covered, finds, new areas) and a slow
 ## trickle. The pip sits under the jet/dash strip in the HUD. First time it unlocks Dodger explains it.
-## Flags: `--no-dodger-ping` (off), `--ping-test` (headless check: prints [ping-test] PASS/FAIL and quits),
+## Flags: `--no-dodger-ping` (off), `--ping-test` (headless check: prints [ping-test] PASS/FAIL and quits; `--ping-test-break` = must fail),
 ## `--ping-full` (starts charged and unlocked, for screenshots).
 
+const F1011 := preload("res://scripts/level/f1011/f1011.gd")   # f1011: what counts as a find in free roam
 const R245 := preload("res://scripts/level/roam245/roam245.gd")   # roam245 (`--no-roam245`)
 const R495 := preload("res://scripts/level/roam495/roam495.gd")   # roam495 (`--no-roam495`)
 const W495 := preload("res://scripts/level/way495/way495.gd")   # way495 (`--no-way495`): the LOST? card's Ping lays the trail
@@ -235,12 +236,13 @@ func _ping() -> void:
 	if not (Snd.voice_player and Snd.voice_player.playing):
 		if trailed and not R245.level_done(): Snd.voice("dodger_pingTrail_1")   # (roam245: "going in circles" is for the story trail)
 		elif finds > 0: Snd.voice("dodger_pingFind_%d" % (randi() % 2 + 1))
-		elif randf() < 0.5 or uses == 1: Snd.voice("dodger_ping_%d" % (randi() % 3 + 1))
+		elif not F1011.quiet_ping(marked) and (randf() < 0.5 or uses == 1): Snd.voice("dodger_ping_%d" % (randi() % 3 + 1))
 	if Game.hud and Game.hud.has_method("toast_small"):
 		var bits := []
 		if marked > 0: bits.append("%d BOT%s MARKED" % [marked, "" if marked == 1 else "S"])
 		if stunned > 0: bits.append("%d STUNNED" % stunned)
 		if finds > 0: bits.append("%d FIND%s" % [finds, "" if finds == 1 else "S"])
+		if bits.is_empty() and not trailed: bits.append_array(F1011.places(get_tree(), o, REVEAL_R))     # f1011: the pins that are no finds
 		if trailed: bits.append("FOLLOW THE DOTS")
 		# in a boss fight the boss kit shows its own weak-point text, so skip the empty "all quiet" toast
 		if not (bits.is_empty() and not get_tree().get_nodes_in_group("boss").is_empty()):
@@ -287,7 +289,7 @@ func _reveal(o: Vector3) -> int:
 		for c in sec.caches:
 			if not c.get("open", true): n += _add_reveal(c.pos + Vector3(0, 0.6, 0), "star", Color(1.0, 0.85, 0.4), o)
 	for x in get_tree().get_nodes_in_group("ping_reveal"):
-		if x is Node3D and x.is_visible_in_tree() and x.get("dead") != true: n += _add_reveal(x.global_position, String(x.get_meta("ping_icon", "star")), PING_COL, o)
+		if x is Node3D and x.is_visible_in_tree() and x.get("dead") != true: n += _add_reveal(x.global_position, String(x.get_meta("ping_icon", "star")), PING_COL, o, F1011.counts(x))
 	# keep the nearest pins only, so a crowded spot can't push close finds off the list
 	if reveals.size() > MAX_PINS:
 		reveals.sort_custom(func(a, b): return R495.pin_order(a, o) < R495.pin_order(b, o))   # roam495: by distance; in free roam crates come last
@@ -510,6 +512,8 @@ func _draw_reveal(cam: Camera3D, r: Dictionary, tucked := false) -> void:
 	if not _on_screen(sp): return
 	var a := clampf(r.t / 0.8, 0.0, 1.0)
 	var pop := clampf(-r.born / 0.3, 0.0, 1.0)
+	var yields := preload("res://scripts/level/i674/i674.gd").pin_yields(sp, ui.get_viewport_rect().size)      # i674: small and faint over the middle of a fight
+	if yields: tucked = true; a *= 0.6
 	var k := 0.6 + 0.4 * pop + 0.25 * sin(pop * PI)
 	if tucked: k *= 0.6; a *= 0.7
 	var p := sp + Vector2(0, (-26 if not tucked else -16) + sin(t * 3.0) * 3.0)
@@ -647,17 +651,7 @@ func _selftest() -> void:
 	probe.queue_free()
 	# the trail: pretend Vesk has wandered
 	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 0.5): return
-	if _objective() != null:
-		stall_t = STALL_T + 1.0; charge = MAX
-		try_ping()
-		var pw := 0.0
-		while not pend.is_empty() and pw < 8.0:   # ping273: the route search runs on a worker thread
-			await get_tree().process_frame; pw += get_process_delta_time()
-		var shown := trail.filter(func(m): return m.visible).size()
-		print("[ping-test] trail dots=%d" % shown)
-		if shown < 2 and p.global_position.distance_to(_objective()) > 10.0: fails.append("no trail")
-	else:
-		print("[ping-test] (no objective now: trail check skipped)")
+	fails.append_array(await _trail_test(p))
 	# plaza178: the plaza Gizmart shows up as a "shop" pin from a few metres away
 	var gks := get_tree().get_nodes_in_group("ping_reveal").filter(func(n): return String(n.name).begins_with("Gizmart"))
 	if not _args.has("--no-plaza178"):
@@ -677,3 +671,75 @@ func _selftest() -> void:
 		DirAccess.remove_absolute(save_path)
 	print("[ping-test] %s %s" % ["PASS" if fails.is_empty() else "FAIL", ", ".join(fails)])
 	get_tree().quit(0 if fails.is_empty() else 1)
+
+## t725: the trail, on every leg of the story: Vesk stands in one zone and has wandered, the Ping has to lead to the next one.
+## `--no-bots` never starts the story, so there was no objective and this check skipped itself in every run. The zone list and the
+## index are set here and the story stays held: nothing is spawned, cleared or saved. `--ping-test-break` lays the trails the wrong way.
+func _trail_test(p: Node3D) -> Array:
+	const FR := preload("res://scripts/level/flake265/flake265.gd")
+	var st = Game.story
+	if st == null or Game.level == null or Game.level.zones.is_empty(): return ["no story to follow"]
+	var t := 0.0
+	while P273.on and P273.inst != null and not P273.inst.ready_ and t < 90.0:      # the walk map bakes after the Ping is unlocked
+		if not await FR.wait(self, 0.25): return []
+		t += 0.25
+	if P273.on and P273.inst != null and not P273.inst.ready_: return ["the walk map was not ready in 90 s"]
+	var was := [st.zones, st.index, st.active, st.is_physics_processing()]
+	st.set_physics_process(false); st.zones = Game.level.zones; st.active = false
+	var fails := []; var legs := 0; var short := 0
+	for i in range(1, st.zones.size()):
+		var a: Rect2 = st.zones[i - 1].rect
+		st.index = i
+		p.global_position = Vector3(a.get_center().x, float(st.zones[i - 1].get("y", 0.0)) + 0.6, a.get_center().y); p.velocity = Vector3.ZERO
+		if not await FR.wait(self, 0.8): return []
+		var w = _objective(); var nm := "%s -> %s" % [st.zones[i - 1].id, st.zones[i].id]
+		if w == null: fails.append("%s: no objective" % nm); continue
+		var from := p.global_position
+		for m in trail: m.visible = false
+		trail_n = 0; stall_t = STALL_T + 1.0; charge = MAX
+		if _args.has("--ping-test-break"): _lay_trail(from, from * 2.0 - (w as Vector3))
+		else: try_ping()
+		var pw := 0.0
+		while not pend.is_empty() and pw < 8.0:   # ping273: the route search runs on a worker thread
+			if not await FR.frame(self): return []
+			pw += get_process_delta_time()
+		var dots := trail.filter(func(m): return m.visible).map(func(m): return m.global_position)
+		var far := from.distance_to(w); var bad := []
+		if far < 6.0:
+			if not dots.is_empty(): bad.append("%d dots with the goal %.0f m away" % [dots.size(), far])
+			short += 1
+		else:
+			legs += 1
+			if dots.size() < 3: bad.append("only %d dots" % dots.size())
+			else:
+				if from.distance_to(dots[0]) > 5.0: bad.append("starts %.1f m from him" % from.distance_to(dots[0]))
+				for d: Vector3 in dots:
+					if not await _floor_by(p, d): bad.append("the dot at %s hangs over nothing" % d.snapped(Vector3.ONE * 0.1))
+				var gain := _way(from, w) - _way(dots[-1], w)
+				if gain < 4.0: bad.append("its end is no nearer the goal (%.1f m)" % gain)
+		print("[ping-test] trail %s: %s, %d dots, goal %.0f m away" % [nm, "ok" if bad.is_empty() else "BAD", dots.size(), far])
+		for b in bad: fails.append("trail %s: %s" % [nm, b])
+	print("[ping-test] trails: %d legs checked, %d with the goal at his feet" % [legs, short])
+	if legs < 8: fails.append("only %d story legs had a trail to check" % legs)
+	st.zones = was[0]; st.index = was[1]; st.active = was[2]; st.set_physics_process(was[3])
+	return fails
+
+## something to stand on within a step under the dot or beside it (a dot may sit over the slit between two ledges, or where a lift
+## stops: the lift gets 25 s to come by)
+func _floor_by(p: Node3D, d: Vector3) -> bool:
+	var q := PhysicsShapeQueryParameters3D.new(); var box := BoxShape3D.new(); box.size = Vector3(1.4, 1.4, 1.4)
+	q.shape = box; q.transform.origin = d + Vector3.DOWN * 0.75; q.collision_mask = 1; q.exclude = [p.get_rid()]
+	for k in 100:
+		if not p.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty(): return true
+		if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 0.25): return false
+	return false
+
+## metres from a to b along the walk map (as the crow flies when it knows no way)
+func _way(a: Vector3, b: Vector3) -> float:
+	var n: int = P273.inst.node_near(a, 3, 3.0, 2.0) if P273.on and P273.inst != null else -1
+	var g: int = P273.inst.node_near(b, 6, 10.0, 3.0) if n >= 0 else -1
+	var path = P273.inst._route(n, g, true) if g >= 0 else null
+	if not path is PackedInt32Array or path.size() < 2: return a.distance_to(b)
+	var m := 0.0; var at := a
+	for k in path: m += at.distance_to(P273.inst._pos(k)); at = P273.inst._pos(k)
+	return m + at.distance_to(b)

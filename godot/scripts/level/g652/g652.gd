@@ -119,6 +119,7 @@ var log_on := OS.get_cmdline_user_args().has("--g652-log")
 var _us := 0; var _fr := 0; var _st := 0
 
 func _ready() -> void:
+	load("res://scripts/level/g710/g710.gd").reset()      # another level's stalls
 	process_priority = 125      # everyone has been placed and turned this frame; before anim349
 
 func _process(dt: float) -> void:
@@ -139,6 +140,7 @@ func _run(dt: float) -> void:
 	scan_t -= dt
 	if scan_t <= 0.0:
 		scan_t = 0.5
+		if l107.get("crowd") != null: load("res://scripts/level/g710/g710.gd").check(l107.crowd)
 		var was := near; near = []
 		for r in l107.rigs:
 			if r.d < (700.0 if G703 else 400.0) and is_instance_valid(r.n): near.append(r); r.g652n = scan_n

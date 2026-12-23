@@ -93,8 +93,10 @@ static func gap(c, a: Dictionary, b: Dictionary, was: float) -> float:
 
 ## crowd._follow: true when Vesk stands on this path point (and the walker is at him already)
 static func under_vesk(c, p: Dictionary, tgt: Vector3, pp: Vector3) -> bool:
-	if not ON or not _calm(c, p) or p.get("tipper", false) or absf(p.pos.y - pp.y) > 2.0: return false
-	return Vector2(tgt.x - pp.x, tgt.z - pp.z).length() < ON_POINT and Vector2(p.pos.x - pp.x, p.pos.z - pp.z).length() < ON_POINT + 0.6
+	var at: Vector3 = p.pos
+	if not ON or absf(at.x - pp.x) > ON_POINT + 0.6 or absf(at.z - pp.z) > ON_POINT + 0.6: return false     # o922: nearly everybody is far off, ask that first
+	if not _calm(c, p) or p.get("tipper", false) or absf(at.y - pp.y) > 2.0: return false
+	return Vector2(tgt.x - pp.x, tgt.z - pp.z).length() < ON_POINT and Vector2(at.x - pp.x, at.z - pp.z).length() < ON_POINT + 0.6
 
 ## crowd._steer: the side to go round Vesk on (`side` is the one away from him)
 static func side(c, p: Dictionary, was: Vector3, dir: Vector3) -> Vector3:

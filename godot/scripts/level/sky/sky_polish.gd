@@ -26,6 +26,7 @@ var radio_at := Vector3.INF
 var radio_yaw := 0.0
 var gulls: Array = []               # [position, yaw] of the perched gulls (turbine breaker boxes)
 
+const F1011 := preload("res://scripts/level/f1011/f1011.gd")   # f1011 (`--no-f1011`): finds the save already has, after Continue
 const KEY_BOARD := "junk:crash_board"
 const KEY_CARDS := "docks:cards"
 const KEY_RADIO := "mast:radio"
@@ -52,7 +53,13 @@ func _ready() -> void:
 	_cards_done = cards_at == Vector3.INF or _data().get(KEY_CARDS, false)
 	for g in gulls: _make_gull(g[0], g[1])
 	if not _birds.is_empty(): Game.zone_entered.connect(_on_zone)
+	F1011.add(self)
 	if OS.get_cmdline_user_args().has("--sky-polish-test"): _self_test.call_deferred()
+
+## f1011: Continue has read the save
+func reload_from_save() -> void:
+	if F1011.taken(KEY_CARDS): _cards_done = true
+	if F1011.taken(KEY_BOARD) and is_instance_valid(_tally): _tally.visible = false; _zero.visible = true
 
 static func _data() -> Dictionary:
 	return Game.data.collected if Game.data and Game.data.get("collected") is Dictionary else {}
@@ -104,8 +111,9 @@ func _self_test() -> void:
 		if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 2.0): return
 		for x in _birds: if x.t >= 0.0: flown += 1
 	print("[skp-test] gulls %d, flown %d" % [_birds.size(), flown])
-	print("[skp-test] done")
-	get_tree().quit()
+	var left := [KEY_BOARD, KEY_CARDS, KEY_RADIO].filter(func(k): return not _keys().has(k))      # t859: a verdict, not only a log
+	print("[skp-test] %s" % ("ALL PASS: every find paid" if left.is_empty() else "FAIL: never paid %s" % [left]))
+	get_tree().quit(0 if left.is_empty() else 1)
 
 func _keys() -> Array:
 	var out := []

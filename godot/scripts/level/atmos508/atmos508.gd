@@ -23,6 +23,7 @@ var stats := { towers = 0, instances = 0, hit = 0, blackout = 0, out = 0, back =
 var _a501: Node
 var _mms: Array = []                # the shafts' and setbacks' MultiMeshes
 var _mis: Array = []
+var _begun := false                 # the panic's first tick is past
 var _mat: ShaderMaterial
 var _tw: Array = []                 # towers: { d, goal, at, delay, v, inst: [[mm index, instance], ...] }
 var _tick := 0.0
@@ -157,6 +158,8 @@ func _process(dt: float) -> void:
 	var t501: float = _a501.get("_t")
 	var since: float = t501 - float(_a501.get("_t_panic"))
 	var out_n := 0; var back_n := 0
+	var was_out: bool = not _begun and state == "out" and preload("res://scripts/level/f757/f757.gd").resumed()
+	_begun = true
 	for t in _tw:
 		var dc: Dictionary = ds[int(t.d)]
 		var wave_t: float = dc.wave_t
@@ -170,6 +173,7 @@ func _process(dt: float) -> void:
 			goal = float(t.goal) if since >= float(t.at) else 0.0
 		var v: float = t.v
 		if snap: v = 0.0
+		elif was_out and wave_t < 0.0: v = goal                              # f757: a Continue: out already
 		elif goal > v: v = move_toward(v, goal, step / 2.5)
 		else: v = move_toward(v, goal, step / 1.5)
 		t.v = v

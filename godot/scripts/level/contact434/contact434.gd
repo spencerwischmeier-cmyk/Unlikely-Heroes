@@ -72,11 +72,20 @@ func _flyers(cam: Camera3D) -> Array:
 	out.sort_custom(func(x, y): return (x[0] as Node3D).global_position.distance_squared_to(cam.global_position) < (y[0] as Node3D).global_position.distance_squared_to(cam.global_position))
 	return out.slice(0, MAX)
 
+const O736 := preload("res://scripts/level/o736/o736.gd")     # o736: sleeps while nobody can see it
+var _fl: Array = []; var _fl_n := 0
+## the same few flyers for 4 frames, unless one of them goes
+func _flyers_kept(cam: Camera3D) -> Array:
+	_fl_n -= 1
+	if _fl_n <= 0 or not _fl.all(func(e): return is_instance_valid(e[0]) and (e[0] as Node3D).is_visible_in_tree() and e[0].get("dead") != true):
+		_fl_n = 4; _fl = _flyers(cam)
+	return _fl
+
 func _process(dt: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null: return
 	_flip = 1 - _flip
-	var fl := _flyers(cam)
+	var fl := _flyers_kept(cam) if O736.ON else _flyers(cam)
 	var seen := {}
 	var space := get_viewport().world_3d.direct_space_state if get_viewport().world_3d else null
 	for i in MAX:

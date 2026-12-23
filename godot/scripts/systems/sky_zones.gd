@@ -56,6 +56,12 @@ func _ready() -> void:
 	Game.zone_cleared.connect(_on_cleared)
 	Snd.line_started.connect(func(id, _who, _txt): _line = String(id))
 	_setup.call_deferred()
+	preload("res://scripts/level/f1011/f1011.gd").add(self)
+
+## f1011: Continue has read the save: the turbines have power, so do their lamp runs
+func reload_from_save() -> void:
+	if not Game.is_complete("turbines"): return
+	for s in tb: if s.state == "idle": _online(s, true)
 
 func _log(s: String) -> void:
 	if log_on: print("[skyzones] ", s)
@@ -393,3 +399,4 @@ func _zap(src: Vector3, b: Node3D) -> void:
 	if is_instance_valid(b) and not b.dead:
 		Snd.at("hz_short_zap", b.global_position, -4)
 		b.die(false)
+		preload("res://scripts/level/f850/f850.gd").paid()     # f850: what it drops is in the save too, the zone's own save was 0.4 s ago

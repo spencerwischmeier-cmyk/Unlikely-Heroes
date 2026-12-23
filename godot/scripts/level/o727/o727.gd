@@ -16,25 +16,29 @@ const F690 := preload("res://scripts/level/flag690/flag690.gd")
 const SKINNED := "34359745559/3"       # the characters' bodies
 const LIST := """
 shader res://scripts/level/img495/img495_line.gdshader @34359738375/3
+shader res://scripts/level/rock608/rock608.gdshader @34359738391/3
+std shading_mode=1 texture_filter=3 texture_repeat @34359742465/3
+std cull_mode=2 shading_mode=1 emission_enabled normal_enabled ao_enabled texture_filter=3 texture_repeat roughness_texture_channel=1 @34896613399/3
+std cull_mode=2 shading_mode=1 emission_enabled normal_enabled ao_enabled texture_filter=3 texture_repeat roughness_texture_channel=1 @prim
 shader res://scripts/level/sharp182/deck_fill.gdshader @prim
 shader res://shaders/deck518.gdshader @prim
 shader res://shaders/grass_tuft.gdshader @34359738391/3
 shader res://shaders/tell508.gdshader @prim
-std cull_mode=2 shading_mode=1 emission_enabled normal_enabled rim_enabled ao_enabled texture_filter=3 texture_repeat distance_fade_mode=2 metallic_texture_channel=2 roughness_texture_channel=1 @34896613399/3
-std cull_mode=2 shading_mode=1 emission_enabled normal_enabled rim_enabled ao_enabled texture_filter=3 texture_repeat metallic_texture_channel=2 roughness_texture_channel=1 @34896613399/3
-std cull_mode=2 shading_mode=1 emission_enabled normal_enabled rim_enabled ao_enabled texture_filter=5 texture_repeat metallic_texture_channel=2 roughness_texture_channel=1 @34896613399/3
+std cull_mode=2 shading_mode=1 emission_enabled normal_enabled rim_enabled ao_enabled texture_filter=3 texture_repeat distance_fade_mode=2 roughness_texture_channel=1 @34896613399/3
+std cull_mode=2 shading_mode=1 emission_enabled normal_enabled rim_enabled ao_enabled texture_filter=3 texture_repeat roughness_texture_channel=1 @34896613399/3
+std cull_mode=2 shading_mode=1 emission_enabled normal_enabled rim_enabled ao_enabled texture_filter=5 texture_repeat roughness_texture_channel=1 @34896613399/3
 std cull_mode=2 shading_mode=1 emission_enabled texture_filter=3 texture_repeat @34359738375/3
-std cull_mode=2 shading_mode=1 normal_enabled ao_enabled texture_filter=3 texture_repeat distance_fade_mode=2 metallic_texture_channel=2 roughness_texture_channel=1 @34359738375/3
-std cull_mode=2 shading_mode=1 normal_enabled ao_enabled texture_filter=3 texture_repeat metallic_texture_channel=2 roughness_texture_channel=1 @34359742471/3
-std cull_mode=2 shading_mode=1 normal_enabled ao_enabled texture_filter=3 texture_repeat metallic_texture_channel=2 roughness_texture_channel=1 @34359745559/3
-std cull_mode=2 shading_mode=1 normal_enabled ao_enabled texture_filter=3 texture_repeat metallic_texture_channel=2 roughness_texture_channel=1 @34896613383/3
-std cull_mode=2 shading_mode=1 normal_enabled ao_enabled texture_filter=3 texture_repeat metallic_texture_channel=2 roughness_texture_channel=1 @34896613399/3
-std cull_mode=2 shading_mode=1 normal_enabled ao_enabled texture_filter=3 texture_repeat metallic_texture_channel=2 roughness_texture_channel=1 @prim
-std cull_mode=2 shading_mode=1 normal_enabled ao_enabled texture_filter=5 texture_repeat distance_fade_mode=2 metallic_texture_channel=2 roughness_texture_channel=1 @34359738375/3
-std cull_mode=2 shading_mode=1 normal_enabled ao_enabled texture_filter=5 texture_repeat distance_fade_mode=2 metallic_texture_channel=2 roughness_texture_channel=1 @prim
-std cull_mode=2 shading_mode=1 normal_enabled texture_filter=3 texture_repeat metallic_texture_channel=2 roughness_texture_channel=1 @34359742471/3
-std cull_mode=2 shading_mode=1 normal_enabled texture_filter=3 texture_repeat metallic_texture_channel=2 roughness_texture_channel=1 @34359745559/3
-std cull_mode=2 shading_mode=1 normal_enabled texture_filter=3 texture_repeat metallic_texture_channel=2 roughness_texture_channel=1 @34896613383/3
+std cull_mode=2 shading_mode=1 normal_enabled ao_enabled texture_filter=3 texture_repeat distance_fade_mode=2 roughness_texture_channel=1 @34359738375/3
+std cull_mode=2 shading_mode=1 normal_enabled ao_enabled texture_filter=3 texture_repeat roughness_texture_channel=1 @34359742471/3
+std cull_mode=2 shading_mode=1 normal_enabled ao_enabled texture_filter=3 texture_repeat roughness_texture_channel=1 @34359745559/3
+std cull_mode=2 shading_mode=1 normal_enabled ao_enabled texture_filter=3 texture_repeat roughness_texture_channel=1 @34896613383/3
+std cull_mode=2 shading_mode=1 normal_enabled ao_enabled texture_filter=3 texture_repeat roughness_texture_channel=1 @34896613399/3
+std cull_mode=2 shading_mode=1 normal_enabled ao_enabled texture_filter=3 texture_repeat roughness_texture_channel=1 @prim
+std cull_mode=2 shading_mode=1 normal_enabled ao_enabled texture_filter=5 texture_repeat distance_fade_mode=2 roughness_texture_channel=1 @34359738375/3
+std cull_mode=2 shading_mode=1 normal_enabled ao_enabled texture_filter=5 texture_repeat distance_fade_mode=2 roughness_texture_channel=1 @prim
+std cull_mode=2 shading_mode=1 normal_enabled texture_filter=3 texture_repeat roughness_texture_channel=1 @34359742471/3
+std cull_mode=2 shading_mode=1 normal_enabled texture_filter=3 texture_repeat roughness_texture_channel=1 @34359745559/3
+std cull_mode=2 shading_mode=1 normal_enabled texture_filter=3 texture_repeat roughness_texture_channel=1 @34896613383/3
 std cull_mode=2 shading_mode=1 normal_enabled uv1_triplanar texture_filter=5 texture_repeat @34359742471/3
 std cull_mode=2 shading_mode=1 normal_enabled uv1_triplanar texture_filter=5 texture_repeat @34896613383/3
 std cull_mode=2 shading_mode=1 texture_filter=3 texture_repeat @34359738375/3
@@ -94,6 +98,12 @@ func last(w) -> void:
 	if i496 != null:       # what the batcher merges out of object-mapped paint
 		for d: String in ["TRI", "TRI FADE"]:
 			var c := ShaderMaterial.new(); c.shader = i496._shader(d); w._want(c, null, w.PRIM)
+	const KEEL := preload("res://scripts/level/keel544/keel544.gd")
+	if KEEL.F821 and w.L.get_node_or_null("Keel544") != null:      # f821: the rock under the islands, swapped 2.5 s after the build: in play, when a press came at once
+		var rock := KEEL.shader(load("res://shaders/sky171_rock.gdshader"))
+		if rock != null:
+			var c := ShaderMaterial.new(); c.shader = rock
+			for lay: String in [w.PRIM, "34359738391/3", "34359742495/3"]: w._want(c, null, lay)
 	for code: String in [preload("res://scripts/cinema/loading_screen.gd").FRAME, preload("res://scripts/level/hurt495/hurt495.gd").EDGE_CODE, preload("res://scripts/cutscene/boss_card.gd").FREEZE_SHADER]: _flat(w, _mat(code))
 
 ## warm500 keeps the level's own material for a look. Where a pass has since switched that very material to another look (a roller's

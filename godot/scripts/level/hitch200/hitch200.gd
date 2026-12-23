@@ -90,14 +90,14 @@ func _build_queue() -> void:
 	for m in MODELS:
 		var p: String = Model54.path(m)
 		if ResourceLoader.exists(p):
-			ResourceLoader.load_threaded_request(p, "PackedScene")
+			preload("res://scripts/level/o838/o838.gd").ask(p, "PackedScene")
 			_queue.append(p)
 	for e in EXTRA:
 		if ResourceLoader.exists(e):
-			ResourceLoader.load_threaded_request(e, "PackedScene")
+			preload("res://scripts/level/o838/o838.gd").ask(e, "PackedScene")
 			_queue.append(e)
 	for sp in SCRIPTS:
-		ResourceLoader.load_threaded_request(sp)
+		preload("res://scripts/level/o838/o838.gd").ask(sp)
 		_queue.append(sp)
 	_state = 1
 

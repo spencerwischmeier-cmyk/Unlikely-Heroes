@@ -54,7 +54,7 @@ static func kit(name_: String) -> Dictionary:
 		_collect(scn, Transform3D.IDENTITY, by_mat, order, out.marks)
 		var am := ArrayMesh.new()
 		for m in order:
-			var st: SurfaceTool = by_mat[m]
+			var st: SurfaceTool = preload("res://scripts/level/g932/g932.gd").jars(path, am.get_surface_count(), by_mat[m])   # g932: pots and jars the right way out (PC)
 			st.commit(am)
 			am.surface_set_material(am.get_surface_count() - 1, _mat(m))
 			preload("res://scripts/level/draw506/draw506.gd").keep(am, st, _mat(m))   # draw506
@@ -150,6 +150,7 @@ static func flush() -> void:
 		mi.visibility_range_end_margin = 10.0
 		mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		root.add_child(mi)
+		if name_ == "mk_crate_spill": Chaos.G811.note(name_, mi, xfs)      # g811: loose things keep out of it
 		preload("res://scripts/level/draw506/draw506.gd").add(mi)   # draw506
 	batches.clear()
 

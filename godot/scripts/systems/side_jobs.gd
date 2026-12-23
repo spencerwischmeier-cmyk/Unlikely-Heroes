@@ -101,6 +101,7 @@ var npc: Node3D
 var npc_ap: AnimationPlayer
 var npc_anim := ""
 var npc_near := false
+var npc_near_at := 0.0  # l795: (t) when Vesk came up to her
 var npc_cd := 8.0       # (t) no Mabbet chatter before this
 var run := {}           # the running job: id, phase ("count" | "go"), t, ...
 var result := {}        # the card after a run: title, sub, col, t
@@ -388,6 +389,7 @@ func _build_npc() -> void:
 		var m: Node3D = (load(path) as PackedScene).instantiate(); npc.add_child(m)
 		npc_ap = m.find_child("AnimationPlayer", true, false)
 		if npc_ap:
+			preload("res://scripts/level/o776/o776.gd").mine(npc_ap, npc)      # o776: rests off screen
 			for a in npc_ap.get_animation_list(): npc_ap.get_animation(a).loop_mode = Animation.LOOP_LINEAR
 		# her shop apron, so she reads as someone in particular (jobs500: the one on her own model, not this box)
 		if J500.apron(): _mesh(_boxm(Vector3(0.5, 0.5, 0.05)), mats.yellow, Vector3(0, 0.75, 0.26), npc)
@@ -571,6 +573,19 @@ func _can_start() -> bool:
 	if J498.city(): return false
 	return true
 
+const O736 := preload("res://scripts/level/o736/o736.gd")     # o736: sleeps while nobody can see it
+const Rest736 := preload("res://scripts/level/o736/rest736.gd")
+var _r_plates := Rest736.new(self, "stamp arrows", _pose_plates, func(): return plates.map(func(p): return p.arrow), Vector3(1, 1, 1))
+var _r_cams := Rest736.new(self, "spy cams", _pose_cams, func(): return cams.map(func(c): return c.head_n), Vector3(1, 1, 1))
+
+func _pose_plates(dt: float) -> void:
+	for pl in plates:
+		if not pl.lit: (pl.arrow as Node3D).position.y = 3.0 + sin(t * 3.0) * 0.25; (pl.arrow as Node3D).rotation.y += dt * 2.0
+
+func _pose_cams(_dt: float) -> void:
+	for c in cams:
+		if not c.dead: c.head_n.rotation.y = sin(t * 0.7 + c.phase) * 0.9
+
 func _physics_process(dt: float) -> void:
 	t += dt
 	var p: Node3D = Game.player
@@ -594,11 +609,9 @@ func _physics_process(dt: float) -> void:
 		drone.global_position = (lay.courier.path[0] as Vector3) + Vector3(0, sin(t * 1.7) * 0.2, 0)
 		drone.rotation.y += dt * 0.4
 	for r in drone_rotors: (r as Node3D).rotation.y += dt * 40.0
-	for pl in plates:
-		if not pl.lit: (pl.arrow as Node3D).position.y = 3.0 + sin(t * 3.0) * 0.25; (pl.arrow as Node3D).rotation.y += dt * 2.0
+	_r_plates.run(dt)
 	# spy cams swivel, their lamps blink
-	for c in cams:
-		if not c.dead: c.head_n.rotation.y = sin(t * 0.7 + c.phase) * 0.9
+	_r_cams.run(dt)
 	var red_e := 1.0 + 5.0 * float(fmod(t, 1.2) < 0.25)
 	if mats.red.emission_energy_multiplier != red_e: mats.red.emission_energy_multiplier = red_e   # perf193: write on a change only
 	# first-time lines and the stallkeeper
@@ -635,8 +648,9 @@ func _near_lines(pp: Vector3) -> void:
 			var done: bool = record("cams").get("done", false)
 			if close and not done: Snd.bark("mabbet", "nag", 0.8); npc_cd = t + 30.0
 			elif not close and done and dn < 9.0: Snd.bark("mabbet", "bye", 0.8); npc_cd = t + 45.0
+		if close and not npc_near: npc_near_at = t
 		npc_near = close
-		_npc_play("wave" if dn < 6.0 and not record("cams").get("done", false) else ("hop" if dn < 6.0 else "idle"))
+		_npc_play(preload("res://scripts/level/l763/l763.gd").mabbet("wave" if dn < 6.0 and not record("cams").get("done", false) else ("hop" if dn < 6.0 else "idle"), t - npc_near_at))      # l795: with pauses
 		if dn < 6.0:
 			var to := pp - npc.global_position
 			npc.rotation.y = lerp_angle(npc.rotation.y, atan2(to.x, to.z), 0.3)

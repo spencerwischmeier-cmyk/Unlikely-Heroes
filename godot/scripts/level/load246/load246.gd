@@ -22,7 +22,7 @@ static func start() -> void:
 	for p in FileAccess.get_file_as_string(LIST).split("\n", false):
 		if not ResourceLoader.exists(p) or ResourceLoader.has_cached(p): continue
 		if L506.takes(p): continue     # load506: models, a few at a time
-		if ResourceLoader.load_threaded_request(p, "", false) == OK: _req.append(p)
+		if preload("res://scripts/level/o838/o838.gd").ask(p, "", false) == OK: _req.append(p)
 	L506.start()
 	if LOG: print("[load246] %d threaded loads requested in %d ms" % [_req.size(), Time.get_ticks_msec() - _t0])
 
@@ -38,7 +38,7 @@ static func at_title() -> void:
 	if LOG: print("[load246] %d preloads released at the title (%d still loading then)" % [_req.size(), waited])
 	_req.clear()
 	preload("res://scripts/level/load246/load246_fonts.gd").save_made()
-	preload("res://scripts/level/load614/load614.gd").later(_write)     # load614: on a worker
+	preload("res://scripts/level/o838/o838.gd").later(_write)     # load614: on a worker
 
 static func _write() -> void:
 	var out := PackedStringArray()

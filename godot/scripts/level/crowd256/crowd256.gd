@@ -27,6 +27,7 @@ extends Node
 ## Cost: per person within NEAR_D (24 m) a few vector operations and one or two animation player writes only when something
 ## changes; the grid is only read (4 lookups), nothing is raycast, nothing is allocated per frame, no lights, no instance uniforms.
 
+const F887 := preload("res://scripts/level/f887/f887.gd")   # f887: people keep the right time on a slow PC
 const Device := preload("res://scripts/device.gd")
 const O620 := preload("res://scripts/level/o620/o620.gd")   # o620: nobody at rest
 const CL496 := preload("res://scripts/level/citlook496/citlook496.gd")   # citlook496: strides per person, standing
@@ -76,7 +77,7 @@ func _ready() -> void:
 	process_priority = 120          # after the crowd (0), life107 (100) and crowd145 (110) have written this frame
 
 func _process(dt: float) -> void:
-	dt = minf(dt, 0.05)
+	dt = F887.cap(dt)
 	if dt <= 0.0: return
 	t += dt
 	if crowd == null or not is_instance_valid(crowd):

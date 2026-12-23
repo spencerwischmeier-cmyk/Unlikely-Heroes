@@ -8,14 +8,19 @@ const S := preload("res://scripts/level/snag320/snag320.gd")
 const AT := Vector3(-52.6, 8.8, 1.6)                    # the topiary's middle (final level coordinates)
 const FILL := AABB(Vector3(-53.2, 8.8, 2.1), Vector3(2.35, 3.0, 1.05))
 var _f := 0
+var _topiary := []            # o772: found under the title, null in it when there is none
+func find_topiary() -> void:
+	var here: Node = null
+	for t in get_parent().find_children("Topiary*", "StaticBody3D", true, false):
+		if (t as Node3D).global_position.distance_to(AT) < 0.4: here = t
+	_topiary = [here]
 
 func _physics_process(_dt: float) -> void:
 	_f += 1
 	if _f < 8: return
 	set_physics_process(false)
-	var here := false
-	for t in get_parent().find_children("Topiary*", "StaticBody3D", true, false):
-		if (t as Node3D).global_position.distance_to(AT) < 0.4: here = true
+	if _topiary.is_empty(): find_topiary()
+	var here: bool = is_instance_valid(_topiary[0])
 	if here:
 		var b := StaticBody3D.new(); b.name = "Stuck496Fill"; b.collision_layer = S.SLOT_LAYER; b.collision_mask = 0
 		var cs := CollisionShape3D.new(); var sh := BoxShape3D.new(); sh.size = FILL.size; cs.shape = sh

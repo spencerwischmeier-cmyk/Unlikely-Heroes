@@ -14,7 +14,7 @@ const SW := ["transparency", "blend_mode", "cull_mode", "depth_draw_mode", "no_d
 	"subsurf_scatter_transmittance_enabled", "backlight_enabled", "refraction_enabled", "detail_enabled", "detail_blend_mode", "detail_uv_layer", "uv1_triplanar", "uv1_world_triplanar",
 	"uv2_triplanar", "uv2_world_triplanar", "texture_filter", "texture_repeat", "disable_receive_shadows", "shadow_to_opacity", "billboard_mode", "billboard_keep_scale",
 	"grow", "fixed_size", "use_point_size", "use_particle_trails", "use_z_clip_scale", "use_fov_override", "proximity_fade_enabled", "distance_fade_mode", "alpha_antialiasing_mode", "stencil_mode",
-	"orm_texture", "metallic_texture_channel", "roughness_texture_channel", "ao_texture_channel", "refraction_texture_channel"]
+	"orm_texture", "roughness_texture_channel"]      # (t890: the other channels are numbers to the shader, godot/tools/look_rid.gd)
 var _t := 0.0
 var _next := 0.0
 var _lead := 6.0

@@ -220,6 +220,7 @@ func _process(dt: float) -> void:
 			var gap: float = L827.gap(cr, a, b, MIN_GAP)      # l827: closer in a narrow place, or nobody gets by
 			if dd >= gap: continue
 			var move := minf(gap - dd, step * 2.0)
+			move = L763.ease(a, b, dd, move, dt)      # l795: two standing people don't slide apart at a run
 			var qa: bool = a.state == "queue" or a.get("u371_on", false); var qb: bool = b.state == "queue" or b.get("u371_on", false)   # (use371: someone at a prop stays put)
 			if qa: _nudge(cr, b, L763.round_them(b, a, -dir * move))      # l763: a walker goes round them
 			elif qb: _nudge(cr, a, L763.round_them(a, b, dir * move))

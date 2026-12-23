@@ -512,6 +512,14 @@ func _debug_say(z: Dictionary) -> void:
 	var kind: String = z.get("kind", "")
 	print("[story-auto] zone %d %s (%s): %s" % [index, z.id, kind if kind != "" else "fight", z.get("objective", "")])
 
+## t800, `--story-auto-end=<s>`: the flow test quits by itself s game seconds after it reaches the boss arena (exit 0),
+## so a test run no longer waits for its time limit there, and one that never arrives can be told from one that did.
+func _debug_end() -> void:
+	for a in OS.get_cmdline_user_args():
+		if not a.begins_with("--story-auto-end="): continue
+		var tree := get_tree()
+		tree.create_timer(float(a.get_slice("=", 1))).timeout.connect(func() -> void: print("[story-auto] done"); tree.quit(0))
+
 ## Flow test (--story-auto): teleports the player into each zone, then throws its switches or
 ## destroys its bots, printing each step. Stops at the boss.
 func _debug_step(dt: float, z: Dictionary) -> void:
@@ -526,6 +534,7 @@ func _debug_step(dt: float, z: Dictionary) -> void:
 		var c: Vector2 = z.rect.get_center()
 		_debug_say(z)
 		if kind == "boss": debug_auto = false; print("[story-auto] teleporting into the boss arena, auto off")
+		if kind == "boss": _debug_end()
 		Game.player.global_position = Vector3(c.x, z.get("y", 0.0) + 0.3, c.y); Game.player.velocity = Vector3.ZERO
 		return
 	match kind:

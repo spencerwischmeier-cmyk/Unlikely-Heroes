@@ -22,6 +22,8 @@ const GROUND_COPIES := ["deck_fill", "arenafloor_ground"]
 
 const A671 := preload("res://scripts/level/a671/a671.gd")
 const I695 := preload("res://scripts/level/i695/i695.gd")
+const I830 := preload("res://scripts/level/i830/i830.gd")
+const I786 := preload("res://scripts/level/i786/i786.gd")
 static var enabled := not OS.get_cmdline_user_args().has("--no-surf221")
 static var last_why := ""
 static var _level: Object = null
@@ -38,11 +40,18 @@ static func surface_at(pl: Node3D) -> String:
 	var hit := pl.get_world_3d().direct_space_state.intersect_ray(q)
 	if hit.is_empty() or hit.collider == null: return ""
 	var c := cover_at(hit.position)
+	if I830.on_grate(hit.position):      # i830: the arena's floor grates (`--no-i830`)
+		last_why = "grate"
+		return "metal"
 	if not c.is_empty() and c.set != "":
 		last_why = "cover " + c.kind
 		return c.set
 	S.styles()
 	var up := slab_at(hit.position) == ""
+	var cloth := I786.set_at(hit.position, hit.collider) if up else ""     # i786: awnings, stall roofs, tarps (`--no-i786`)
+	if cloth != "":
+		last_why = "cloth"
+		return _playable(cloth)
 	if up:           # a671: up on a prop, not on a floor slab: the prop's own sound
 		var prop := A671.prop_at(hit.position)
 		if prop != "":
@@ -202,7 +211,7 @@ static func _index() -> void:
 
 ## the colour a mesh shows: its material's albedo, else its first surface's average vertex colour; alpha -1 when unknown
 static func colour_of(gi: GeometryInstance3D, m: Material) -> Color:
-	if m is BaseMaterial3D and not (m as BaseMaterial3D).vertex_color_use_as_albedo: return (m as BaseMaterial3D).albedo_color
+	if m is BaseMaterial3D and not (m as BaseMaterial3D).vertex_color_use_as_albedo: return preload("res://scripts/level/g750/g750.gd").tint(m)
 	if m is ShaderMaterial:
 		for p in ["albedo", "color", "tint", "base_color", "albedo_color", "col"]:
 			var v = (m as ShaderMaterial).get_shader_parameter(p)
