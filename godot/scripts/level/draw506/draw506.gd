@@ -139,6 +139,7 @@ func _physics_process(dt: float) -> void:     # (instances are written in physic
 ##     of its own in the shadow mesh instead of keeping the whole prop out
 static var ON738 := not OS.get_cmdline_user_args().has("--no-o738")
 const CUSTOM := Mesh.ARRAY_FORMAT_CUSTOM0 | Mesh.ARRAY_FORMAT_CUSTOM1 | Mesh.ARRAY_FORMAT_CUSTOM2 | Mesh.ARRAY_FORMAT_CUSTOM3
+const CUSTOM_PACKING := 0xFFF << Mesh.ARRAY_FORMAT_CUSTOM_BASE      # three bits each for the four custom channels
 var _need: Array = []
 func _list() -> void:
 	var seen := {}
@@ -248,7 +249,9 @@ func _put_up() -> void:
 			if e[0] != 0: am.surface_set_material(am.get_surface_count() - 1, _plain_mat(e[0]))
 		for s in (j[2] as PackedInt32Array).size():
 			if j[2][s] >= 0: continue
-			am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, j[1][s][2])
+			# (g1029: the arrays alone don't say how a custom channel is packed, the planters' leaves have one)
+			var packed: int = (j[0] as ArrayMesh).surface_get_format(s) & CUSTOM_PACKING if j[1][s][2][Mesh.ARRAY_CUSTOM0] != null else 0
+			am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, j[1][s][2], [], {}, packed)
 			am.surface_set_material(am.get_surface_count() - 1, (j[0] as Mesh).surface_get_material(s))
 		j[1] = am; j[3] = null
 		_made[j[0]] = am
