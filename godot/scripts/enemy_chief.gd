@@ -23,6 +23,7 @@ const REV_T := 0.9
 const CHARGE_T := 1.1
 const ORDER_T := 0.7
 const Kit := preload("res://scripts/chars/chief_kit.gd")
+const F760 := preload("res://scripts/level/f760/f760.gd")     # f760: no unfair hits
 
 var brain := "intro"       # intro, roam, fan_wind, fan, rev, charge, dazed, order, dying
 var brain_t := 1.2
@@ -152,6 +153,10 @@ func knock(v: Vector3) -> void:
 	velocity += v * 0.6
 	stun = maxf(stun, stagger_time)
 
+## f760: the single rivet over his panel leaves from his side of any cover too
+func _rivet_from() -> Vector3:
+	return F760.muzzle(self, super._rivet_from())
+
 ## The crew roller's rivet: one shot, or three in a fan for the chief's own attack.
 func _shoot() -> void:
 	if not fan: super._shoot(); return
@@ -159,6 +164,7 @@ func _shoot() -> void:
 	var muzzle: Node3D = model.find_child("crew_muzzle", true, false)
 	var from: Vector3 = muzzle.global_position if muzzle else center() + Vector3(0, 0.5, 0)
 	from.y = maxf(from.y, global_position.y + 1.4)
+	from = F760.muzzle(self, from)     # f760: from his side of any cover he stands against
 	var to := player.global_position + Vector3(0, 0.9, 0)
 	var d := to - from; d.y = 0
 	var side := Vector3(-d.z, 0, d.x).normalized()
@@ -216,6 +222,7 @@ func _brain(dt: float) -> void:
 		"rev":
 			has_goal = false; velocity.x *= 0.8; velocity.z *= 0.8
 			face_dir = charge_dir
+			if F760.ON and x495: x495.lane_follow()     # f760: Vesk can shove him about; his lane goes with him
 			# lane telegraph, pulsing brighter as it is about to go
 			var k := 1.0 - clampf(brain_t / REV_T, 0.0, 1.0)
 			lane_mat.albedo_color.a = 0.15 + 0.35 * k * (0.7 + 0.3 * preload("res://scripts/level/a11y495/a11y495.gd").wave(t, 25.0))

@@ -42,6 +42,7 @@ static var LOG := OS.get_cmdline_user_args().has("--chief495-log")
 var chief: Node3D
 var second := false            # the pair's second attack is under way (or just done)
 var brake := false             # this charge stops short
+var drawn_at := Vector3.ZERO   # f760: where he stood when the lane was drawn
 var run_len := 12.8            # how far this charge goes
 var wall := false              # it ends in something solid
 var bar: MeshInstance3D
@@ -136,13 +137,30 @@ func lane_set() -> void:
 		if stop < 1.0: brake = false                 # no room to run at all: an ordinary charge
 		else:
 			run_len = minf(run_len, stop); wall = false
+	_draw_lane()
+	if LOG: print("[chief495] lane %.1f m wall %s brake %s second %s" % [run_len, wall, brake, second])
+
+## the lane and its end bar, from where he stands
+func _draw_lane() -> void:
+	var dir: Vector3 = chief.charge_dir
 	var n := run_len + BODY
 	var at: Vector3 = chief.global_position
 	chief.lane.global_transform = Transform3D(Basis.looking_at(dir, Vector3.UP).scaled_local(Vector3(1, 1, n)), Vector3(at.x, at.y + 0.05, at.z) + dir * n * 0.5)
 	bar.global_transform = Transform3D(Basis.looking_at(dir, Vector3.UP), Vector3(at.x, at.y + 0.075, at.z) + dir * (n - 0.14))
 	bar_mat.albedo_color = Color(1.0, 0.72, 0.15, 0.85) if wall else Color(1.0, 0.25, 0.15, 0.6)
 	bar.visible = true
-	if LOG: print("[chief495] lane %.1f m wall %s brake %s second %s" % [run_len, wall, brake, second])
+	drawn_at = at
+
+## f760: he has been shoved (Vesk runs into him) since the lane was drawn: it starts from where he is now, the same way, and
+## ends where he'll really end up from here
+func lane_follow() -> void:
+	var at: Vector3 = chief.global_position
+	if Vector2(at.x - drawn_at.x, at.z - drawn_at.z).length() < 0.1: return
+	var far := run_len if brake else CHARGE_V * float(chief.CHARGE_T)
+	var free := _free(chief.charge_dir, far + 0.35)
+	if brake: run_len = clampf(free - 0.35, 0.3, far)
+	else: run_len = minf(far, free); wall = free < far - 0.05
+	_draw_lane()
 
 ## how far his body can go that way before something solid, or the edge of the fight, stops him
 func _free(dir: Vector3, far: float) -> float:
