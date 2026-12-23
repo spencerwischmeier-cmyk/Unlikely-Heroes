@@ -17,6 +17,7 @@ extends RefCounted
 ## shadows. No instance uniforms.
 ##   --no-look64   leave it out        --look64-stats   print counts and timing
 
+const I919 := preload("res://scripts/level/i919/i919.gd")
 const Air582 := preload("res://scripts/level/air582/air582.gd")      # hang things on what is drawn
 const H565 := preload("res://scripts/level/hover565/hover565.gd")
 const Vault574 := preload("res://scripts/level/trim530/vault574.gd")
@@ -187,6 +188,8 @@ static func _flush(parent: Node3D) -> int:
 	var batches := 0
 	for key in _b:
 		var d: Dictionary = _b[key]
+		var kind := str(_mats.find_key(d.mat)); I919.floors(kind, d, _ray)      # i919: no stain without floor under it
+		if I919.walls(kind, d): batches += 1; continue      # i919: painted on the walls instead
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true
 		mm.mesh = d.mesh; mm.instance_count = d.xf.size()
 		for i in d.xf.size():
@@ -200,6 +203,7 @@ static func _flush(parent: Node3D) -> int:
 		parent.add_child(mi)
 		batches += 1
 	_b.clear()
+	I919.G752.place(parent)
 	return batches
 
 static func _tf(pos: Vector3, size := Vector3.ONE, rot := Vector3.ZERO) -> Transform3D:

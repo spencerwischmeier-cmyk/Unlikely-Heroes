@@ -14,6 +14,7 @@ extends RefCounted
 ## MultiMeshes with shared materials; the phone tier gets fewer pieces and no shadows. No instance uniforms.
 ##   --no-look46   leave it out
 
+const I919 := preload("res://scripts/level/i919/i919.gd")
 const TK := preload("res://scripts/level/terrace/tkit.gd")
 const W516 := preload("res://scripts/level/wall516/wall516.gd")   # wall516: brick chimneys (PC)
 const Leaf := preload("res://scripts/level/leaf502/leaf502.gd")   # leaf502: real leaves in place of the green balls (PC)
@@ -159,6 +160,7 @@ static func _flush(parent: Node3D) -> int:
 	var batches := 0
 	for key in _b:
 		var d: Dictionary = _b[key]
+		var kind := str(_mats.find_key(d.mat)); I919.floors(kind, d, _ray)      # i919: no stain without floor under it
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true
 		mm.mesh = d.mesh; mm.instance_count = d.xf.size()
 		for i in d.xf.size():
