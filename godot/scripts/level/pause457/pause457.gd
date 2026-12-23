@@ -43,6 +43,11 @@ const DUE := 3.0
 static var F820: bool = not OS.get_cmdline_user_args().has("--no-f820")
 static var _since := 0      # ms, when the menu opened
 
+## t787: is the pause menu up? audio_director (it runs on under the menu) hangs no new looping sounds on things meanwhile
+static var _t787 := not OS.get_cmdline_user_args().has("--no-t787")
+static func under_menu() -> bool: return ON and _menu and _t787
+static func game_time() -> bool: return ON and _t787
+
 ## menus.open_pause, before it changes anything
 static func opened() -> void:
 	if not ON: return

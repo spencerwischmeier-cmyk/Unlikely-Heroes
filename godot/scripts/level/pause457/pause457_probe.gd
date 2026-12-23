@@ -26,6 +26,7 @@ const STATES := ["idle", "jump", "dash", "glide", "rail", "swing", "lift", "voic
 ## with the controls free) and the fight a few seconds on
 
 var only: Array = []
+## (`--pause457-break` moves Vesk under the menu on purpose, `--no-pause457` drops the pass: both must end FAILED)
 var control := OS.get_cmdline_user_args().has("--pause457-control")   # the same states and snapshots, no pause (what plain play does over the same ticks)
 var fails: Array = []
 var table := {}
@@ -84,6 +85,7 @@ func _snap() -> Dictionary:
 	var pz: Node = Game.level.find_child("PlazaLife", true, false) if Game.level else null
 	_vars(pz, "pa.", s)
 	s["engine.time_scale"] = Engine.time_scale
+	s[FRAMES] = Vector2i(Engine.get_process_frames(), Engine.get_physics_frames())
 	s["game.input_locked"] = Game.input_locked
 	if Game.combat and "pickups" in Game.combat:
 		s["combat.pickups_n"] = (Game.combat.pickups as Array).size()
@@ -127,11 +129,21 @@ static func _diff(a: Dictionary, b: Dictionary, tol := 0.0005, vtol := 0.001) ->
 # ---------------------------------------------------------------- the cycle
 ## UI-side keys that are meant to move while the menu is up (the menu's own duck and animation, real-time clocks)
 ## (cam._scan_t / _quiet_t: the threat scan's 0.15 s period, it fires on whichever tick it falls)
+## (cam._clear_t: how long the lens has been clear; any tick of play in which something squeezes the boom sets it to 0)
 ## (snd.sting_* / snd.impact: a music sting and the music ducks under it and under big hits; the music plays on under the menu, by design)
-const UI_KEYS := ["snd.impact", "snd.sting_", "cam._scan_t", "cam._quiet_t", "engine.time_scale", "snd.track", "snd.music_name", "snd.adaptive", "cam._sight", "snd.menu_amt", "snd.menu_duck", "bus.Music", "hud.", "cam.title", "snd._", "snd.duck", "fx.t_real",
-	"vesk.aim_point", "vesk._prev_hv", "vesk.jet_power", "cam._boom_v"]   # (the aim ray, last tick's speed, the jet's
+const UI_KEYS := ["snd.impact", "snd.sting_", "cam._scan_t", "cam._quiet_t", "cam._clear_t", "engine.time_scale", "snd.track", "snd.music_name", "snd.adaptive", "cam._sight", "snd.menu_amt", "snd.menu_duck", "bus.Music", "hud.", "cam.title", "snd._", "snd.duck", "fx.t_real",
+	"vesk.aim_point", "vesk._prev_hv", "vesk.jet_power", "cam._boom_v", "vesk._r637_at"]   # (the aim ray, last tick's speed, the jet's
 	# fall-off on the glide's tick and the boom spring's speed (per drawn frame, not per tick): they jump the same in a
-	# --pause457-control run, no pause; jet_power to the same digits)
+	# --pause457-control run, no pause; jet_power to the same digits. _r637_at: where he stood when the pads near him were last listed)
+## t787: a script variable that holds a frame number (when a cached answer was worked out: _r637_f, _aim_f, _sw_f) follows the engine's
+## frame count, which runs on under the menu. It is known by its value: within STAMP frames of the count, both before and after
+const FRAMES := "frames"
+const STAMP := 90
+func _stamp(k: String, a: Dictionary, b: Dictionary) -> bool:
+	if not (a.get(k) is int and b.get(k) is int) or not k.contains("_") or not k.ends_with("_f"): return false
+	for i in 2: if absi(int(a[k]) - a[FRAMES][i]) <= STAMP and absi(int(b[k]) - b[FRAMES][i]) <= STAMP: return true
+	return false
+
 func _ui(k: String) -> bool:
 	for p in UI_KEYS: if k.begins_with(p): return true
 	return false
@@ -162,6 +174,7 @@ func _cycle(st: String) -> void:
 		m._open_settings(); await _real_frames(15); m._close_settings()
 		if _during.is_valid(): _during.call(); _during = Callable()
 		await _real_frames(40)
+		if OS.get_cmdline_user_args().has("--pause457-break"): Game.player.global_position += Vector3(0.6, 0, 0)     # t787: the probe's own check: "frozen" and "state" must fail
 		sp = _snap()
 		if Snd.voice_player and Snd.voice_player.stream: print("[p457] %s paused: voice playing %s held %s at %.2f, subtitle %.2f s left" % [st, Snd.voice_player.playing, Snd.voice_player.stream_paused, Snd.voice_player.get_playback_position(), Game.hud.sub_t])
 		if OS.get_cmdline_user_args().has("--pause457-audio-list"):
@@ -179,7 +192,7 @@ func _cycle(st: String) -> void:
 	await _until(func(): return false, 1.0)
 	var s2 := _snap()
 	# ---- frozen while paused
-	var dp := _diff(s0, sp).filter(func(d): return not _ui(d[0]) and not str(d[0]).begins_with("audio.") and not str(d[0]).begins_with("bus.") and d[0] != "game.input_locked")
+	var dp := _diff(s0, sp).filter(func(d): return not _ui(d[0]) and not str(d[0]).begins_with("audio.") and not str(d[0]).begins_with("bus.") and d[0] != "game.input_locked" and d[0] != FRAMES)
 	for d in dp: print("[p457] DIFF %s paused %s %s -> %s" % [st, d[0], d[1], d[2]])
 	_check(st, "frozen", dp.is_empty(), "%d moved" % dp.size())
 	# ---- state after the resume: S1 is S0 plus the ticks that ran (each value at its own rate, read from S1 -> S2,
@@ -188,7 +201,7 @@ func _cycle(st: String) -> void:
 	var bad: Array = []
 	for d in _diff(s0, s1):
 		var k: String = d[0]
-		if _ui(k) or k.begins_with("audio.") or k.begins_with("bus.") or k == "input.held": continue
+		if _ui(k) or k == FRAMES or _stamp(k, s0, s1) or k.begins_with("audio.") or k.begins_with("bus.") or k == "input.held": continue
 		var x = d[1]; var y = d[2]
 		var z = s2.get(k, y)
 		var w = sm1.get(k, x)
@@ -234,7 +247,7 @@ func _cycle(st: String) -> void:
 		if not str(k).begins_with("audio.") or _menu_sound(k) or _plays_under_menu(k): continue
 		var b: Dictionary = sp[k]
 		var was: bool = s0.has(k) and (s0[k] as Dictionary).playing and absf(float(s0[k].pos) - float(b.pos)) < 0.3
-		if b.playing and not b.held and not was: abad.append("%s started under the menu (at %.2f)" % [k, b.pos])
+		if b.playing and not b.held and not was: abad.append("%s started under the menu (at %.2f, before %s)" % [k, b.pos, s0.get(k, "silent")])
 	for x in abad: print("[p457] DIFF %s audio %s" % [st, x])
 	_check(st, "audio", abad.is_empty(), str(abad.size()))
 	# ---- time scale: the hit-stop / slow-mo / knockout fall's time scale as it was (the menu runs at 1)
