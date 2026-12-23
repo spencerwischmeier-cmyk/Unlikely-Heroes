@@ -6,12 +6,14 @@ extends RefCounted
 ##   and a press before the catch still kicks. If the pull fails and he is still at the wall when it ends, the press kicks then.
 ## Probe: --input292-probe=<out> --input292-only=climbt (with --fixed-fps 60).
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-s709") and preload("res://scripts/device.gd").tier() == "pc"
+const F853 := preload("res://scripts/level/f853/f853.gd")   # f853: kept all the way to the landing
 const LAND := 0.30          # s from the end of the pull to his feet on top (measured 0.27)
 static var _tick := -9      # last physics tick that kept a press
 
 ## player.gd, the jump step, out of jumps: true = keep this press for the landing, no wall kick
 static func keep(p: CharacterBody3D) -> bool:
 	if not ON: return false
+	if F853.ON and F853.keep(p): return true
 	var now := Engine.get_physics_frames()
 	if p.ledge_used and p.ledge_t > 0.0:
 		p.jump_buf = p.ledge_t + LAND
