@@ -187,6 +187,8 @@ static func ring_tex(n: int, thick: float, dashed := true) -> Texture2D:
 ## a painted chevron arrow (points to +Y of the texture, which the floor quad maps to -Z before yaw)
 static func chevron_tex() -> Texture2D:
 	if _cache.has("chev"): return _cache["chev"]
+	var hd := G745.tex("chev") if G745.G814 else null
+	if hd: _cache["chev"] = hd; return hd
 	var S := 96
 	var img := Image.create(S, S, false, Image.FORMAT_RGBA8)
 	for y in S:
