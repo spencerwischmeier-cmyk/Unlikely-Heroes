@@ -24,6 +24,7 @@ static func _try() -> void:
 	for e: Dictionary in i656.things:
 		if not e.has("line") and e.w[1] in KINDS: work.append([e.inv, (e.boxes[0] as AABB).grow(-0.05)])
 	for w: MeshInstance3D in c.get_tree().get_nodes_in_group(&"l828_water"): work.append([w.global_transform.affine_inverse(), w.get_aabb()])
+	preload("res://scripts/level/l882/l882.gd").spots(i656.things)      # l882: lookout spots inside a prop
 	_run(c, work)
 
 static func _run(c: Node, work: Array) -> void:
