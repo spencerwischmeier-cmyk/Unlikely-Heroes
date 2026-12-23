@@ -650,7 +650,7 @@ static func mast(pos: Vector3, h: float, flag := "saffron") -> Vector3:
 	post(pos, h, 0.12, "wood_dark")
 	add(cyl_mesh(8), mat("brass"), tf(pos + Vector3(0, 0.15, 0), Vector3(0.45, 0.3, 0.45)))
 	add(sphere_mesh(), mat("brass"), tf(pos + Vector3(0, h + 0.1, 0), Vector3.ONE * 0.22), false)
-	add(cloth_mesh(), mat("flutter"), tf(pos + Vector3(0.45, h - 0.05, 0), Vector3(0.9, 0.55, 1), Vector3(0, 0, PI / 2)), false, CLOTH[flag])
+	add(cloth_mesh(), mat("flutter"), tf(pos + Vector3(preload("res://scripts/level/g996/g996.gd").FLAG_X, h - 0.05, 0), Vector3(0.9, 0.55, 1), Vector3(0, 0, PI / 2)), false, CLOTH[flag])
 	solid(pos + Vector3(0, h / 2, 0), Vector3(0.3, h, 0.3))
 	return pos + Vector3(0, h - 0.3, 0)
 

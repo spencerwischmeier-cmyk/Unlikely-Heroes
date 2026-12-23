@@ -211,6 +211,7 @@ static func _shophouses(L: Node3D) -> void:
 		if sm.has("sign"): label(h[4], Vector3(x, 0, 24.0) + (sm.sign as Vector3) + Vector3(0, 0, 0.02), 0.0, 72, 0.0062, h[5])
 	# awnings over the shopfronts that have no tree in front of them
 	put("houses", "mk_awning_saffron", Vector3(-77.4, 0, 24.0), 0.0)
+	preload("res://scripts/level/g996/g996.gd").vines()      # leaves over Bolt & Blossom's pergola
 	put("houses", "mk_awning_teal", Vector3(-66.3, 0, 24.0), 0.0, { scale = 1.0 })
 	# goods spilling out of the shops onto the terrace
 	put("houses", "mk_spice_sacks", Vector3(-77.6, 0, 25.0), 0.0)
