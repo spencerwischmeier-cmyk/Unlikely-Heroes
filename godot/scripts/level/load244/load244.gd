@@ -30,11 +30,9 @@ static func image(key: String, script_path: String) -> Image:
 	var p := _path(key, script_path)
 	if not FileAccess.file_exists(p): return null
 	var r = ResourceLoader.load(p, "Image", ResourceLoader.CACHE_MODE_IGNORE)
-	if r is Image: preload("res://scripts/level/f1004/f1004.gd").used(p)
 	return r if r is Image else null
 
 static func store(key: String, script_path: String, img: Image) -> void:
 	if not ON or img == null: return
 	DirAccess.make_dir_recursive_absolute(DIR)
 	ResourceSaver.save(img, _path(key, script_path))
-	preload("res://scripts/level/f1004/f1004.gd").used(_path(key, script_path))

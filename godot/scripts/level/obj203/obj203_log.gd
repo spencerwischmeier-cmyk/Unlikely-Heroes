@@ -50,7 +50,7 @@ func _process(_d: float) -> void:
 	_f += 1
 	if OS.get_cmdline_user_args().has("--obj203-test"):
 		if _f >= 150 and Game.story and Game.story.zones.size() > 0 and Game.player: _test(); set_process(false)
-		elif _f > 3000: print("[obj203-test] FAIL story never came up"); get_tree().quit()
+		elif _f > 3000: print("[obj203-test] FAIL story never came up"); get_tree().quit(1)
 		return
 	if _f != 150: return
 	var n := 0
@@ -80,7 +80,7 @@ func _test() -> void:
 	var gi := -1
 	for i in st.zones.size(): if st.zones[i].id == "yard_gate": gi = i
 	var fails := 0
-	if gi < 0 or wf == null: print("[obj203-test] FAIL no yard_gate zone / wayfinding gi=%d wf=%s zones=%d" % [gi, str(wf), st.zones.size()]); get_tree().quit(); return
+	if gi < 0 or wf == null: print("[obj203-test] FAIL no yard_gate zone / wayfinding gi=%d wf=%s zones=%d" % [gi, str(wf), st.zones.size()]); get_tree().quit(1); return
 	st.index = gi; st.active = false
 	var rail := Vector3(20.0, 20.5, -50.6)
 	var gate: Vector3 = wf._zone_goal(st.zones[gi])
@@ -103,4 +103,4 @@ func _test() -> void:
 	if not ok2: fails += 1
 	print("[obj203-test] %s sequential walk stays on the gate once past the rail" % ["PASS" if ok2 else "FAIL"])
 	print("[obj203-test] %s (%d fails)" % ["ALL PASS" if fails == 0 else "FAILED", fails])
-	get_tree().quit()
+	get_tree().quit(1 if fails else 0)

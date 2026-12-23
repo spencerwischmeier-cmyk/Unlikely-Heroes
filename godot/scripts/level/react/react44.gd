@@ -16,6 +16,7 @@ extends Node3D
 ## Existing SFX (Snd) and FX particles only. `--no-react44` turns all of it off; `--react-test` runs the headless
 ## check (react44_test.gd); `--react-log` prints placement and reaction counts.
 
+const G908 := preload("res://scripts/level/g908/g908.gd")     # g908: knocked props stay on the side they fell on
 const Props := preload("res://scripts/level/react/react44_props.gd")
 const PropSnd := preload("res://scripts/level/react/prop_sounds.gd")   # snd50: a sound per prop kind
 const Device := preload("res://scripts/device.gd")
@@ -508,7 +509,7 @@ func _step_knock1(it: Dictionary, dt: float) -> bool:
 			it.t += dt
 			it.v.y -= G * dt
 			var p: Vector3 = n.global_position + it.v * dt
-			var low: float = it.floor_y + (it.half if it.upright else minf(it.half, it.rad * 0.5))
+			var low: float = it.floor_y + (G908.foot(it, n) if G908.tips(it) else (it.half if it.upright else minf(it.half, it.rad * 0.5)))
 			var hs := Vector2(it.v.x, it.v.z).length()
 			# hard travel limit: never further than MAX_TRAVEL from home, whatever the frame rate did
 			var off := Vector3(p.x - it.home.x, 0, p.z - it.home.z)
@@ -542,14 +543,15 @@ func _step_knock1(it: Dictionary, dt: float) -> bool:
 		2:
 			# settle: ease to a resting pose (upright, or on its side when it has a side), then sleep
 			it.t += dt
-			var target := Quaternion(Vector3.UP, n.global_basis.get_euler().y)
+			if it.t <= dt * 1.5: it.g908q = G908.side(it, n) if G908.tips(it) else Quaternion(Vector3.UP, n.global_basis.get_euler().y)     # g908: on the side it is nearest to
+			var target: Quaternion = it.g908q if it.has("g908q") else Quaternion(Vector3.UP, n.global_basis.get_euler().y)
 			var q := n.global_basis.get_rotation_quaternion().slerp(target, 1.0 - exp(-14.0 * dt))
 			n.global_basis = Basis(q)
-			var py: float = it.floor_y + (it.half if it.upright else minf(it.half, it.rad * 0.5))
-			n.global_position.y = lerpf(n.global_position.y, py, 1.0 - exp(-14.0 * dt))
+			var py: float = it.floor_y + (G908.foot(it, n) if G908.tips(it) else (it.half if it.upright else minf(it.half, it.rad * 0.5)))
+			n.global_position.y = py if G908.tips(it) else lerpf(n.global_position.y, py, 1.0 - exp(-14.0 * dt))
 			if it.t > 0.35:
-				n.global_position.y = py
 				n.global_basis = Basis(target)
+				n.global_position.y = it.floor_y + G908.foot(it, n) if G908.tips(it) else py
 				if not _floor_at(n.global_position, it.floor_y):
 					# it came to rest somewhere odd (a lip, a slope): straight home instead
 					n.global_position = it.home; n.quaternion = it.home_q

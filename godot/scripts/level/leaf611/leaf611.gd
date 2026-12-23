@@ -15,8 +15,9 @@ static func square(mesh: Mesh, at: Vector3) -> String:
 static func ball(m: ArrayMesh, lods: Dictionary) -> void:
 	if ON: m.set_meta("leaf611", lods)
 
-## `parts` ([ball, place] each) as one surface of `to`, with the balls' lighter versions.
-static func join(to: ArrayMesh, parts: Array, mat: Material) -> void:
+## `parts` ([ball, place] each) as one surface of `to`, with the balls' lighter versions. `sized`: the size a version is good for shrinks
+## with the balls (o834's window boxes, 26 cm across).
+static func join(to: ArrayMesh, parts: Array, mat: Material, sized := false) -> void:
 	var v := PackedVector3Array(); var n := PackedVector3Array(); var col := PackedColorArray(); var full := PackedInt32Array(); var lods := {}
 	for p: Array in parts:
 		var a := (p[0] as ArrayMesh).surface_get_arrays(0); var xf: Transform3D = p[1]; var turn := xf.basis.inverse().transposed(); var base := v.size()
@@ -25,8 +26,9 @@ static func join(to: ArrayMesh, parts: Array, mat: Material) -> void:
 		for i: int in a[Mesh.ARRAY_INDEX]: full.append(i + base)
 		var own: Dictionary = p[0].get_meta("leaf611")
 		for e: float in own:
-			var ix: PackedInt32Array = lods.get(e, PackedInt32Array())
+			var at := snappedf(e * xf.basis.x.length(), 0.00001) if sized else e
+			var ix: PackedInt32Array = lods.get(at, PackedInt32Array())
 			for i: int in own[e]: ix.append(i + base)
-			lods[e] = ix
+			lods[at] = ix
 	var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = v; arr[Mesh.ARRAY_NORMAL] = n; arr[Mesh.ARRAY_COLOR] = col; arr[Mesh.ARRAY_INDEX] = full
 	to.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], lods); to.surface_set_material(to.get_surface_count() - 1, mat)

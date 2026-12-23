@@ -23,13 +23,6 @@ const DOWN := 5          # and for one old ring
 ## sky171's rock (its first surface: rings of `sides` corners from the top down) drawn finer; its caps are kept
 static func rock(old: Mesh, sides: int, seed_: int) -> Mesh:
 	if not ON: return old
-	# o929: kept on disk between launches (load614), named by the old rock's own corners
-	var said := [sides, seed_]
-	for i in old.get_surface_count(): said.append(old.surface_get_arrays(i))
-	var h := HashingContext.new(); h.start(HashingContext.HASH_MD5); h.update(var_to_bytes(said))
-	return preload("res://scripts/level/load614/load614_mesh.gd").mesh("g751 rock " + h.finish().hex_encode(), func() -> Mesh: return _rock(old, sides, seed_))
-
-static func _rock(old: Mesh, sides: int, seed_: int) -> Mesh:
 	var arr := old.surface_get_arrays(0)
 	var drawn: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 	var ix: PackedInt32Array = arr[Mesh.ARRAY_INDEX]

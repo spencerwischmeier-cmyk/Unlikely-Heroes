@@ -33,7 +33,9 @@ signal weapon_level_up(id: String, level: int)
 
 const W455 := preload("res://scripts/level/wrench455/wrench455.gd")
 const C24 := preload("res://scripts/combat24.gd")
+const O714 := preload("res://scripts/level/o714/o714.gd")   # o714: the cost of this tick (`--no-o714`)
 const A35 := preload("res://scripts/audio35.gd")   # audio35 (`--no-audio35`)
+const I674 := preload("res://scripts/level/i674/i674.gd")   # i674: words and numbers never fill the middle (`--no-i674`)
 const W25 := preload("res://scripts/weapons25.gd")
 const G38Curve := preload("res://scripts/level/difficulty_curve.gd")   # gentle38: per-level / per-zone curve (`--no-gentle38`)
 const M330 := preload("res://scripts/level/melee330/melee330.gd")   # melee330: the wrench hits what it passes (`--no-melee330`)
@@ -63,6 +65,8 @@ var shots_fired := 0
 var player: CharacterBody3D
 var nuts := 0
 var hull := _BASE_HULL
+var hull_given := 0          # f790: cells a bigger hull gave / didn't pay out again when the difficulty was changed
+var hull_owed := 0
 var invuln := 0.0
 var nut_chain := 0
 var nut_snd := 0   # collect324: collect sounds started (log counter)
@@ -307,7 +311,7 @@ func equip(id: String) -> bool:
 	tap_buf = 0.0
 	if C24.quick_draw:
 		# combat24: each weapon keeps its own refire timer; the one coming out is ready in 0.12 s at most
-		var now := Time.get_ticks_msec()
+		var now := preload("res://scripts/level/f939/f939.gd").ms()
 		ready_ms[current] = now + int(maxf(cool, 0.0) * 1000.0)
 		current = id
 		var carried := cool     # what the old shared timer would have carried over
@@ -344,6 +348,7 @@ func _add_xp(id: String, n: int) -> void:
 		if OS.get_cmdline_user_args().has("--no-lvup-show"): Snd.play("weapon_v5" if after >= 5 else "weapon_levelup", -2, 0.0)   # else systems/levelup_show.gd plays the moment and its sounds
 		Snd.bark("dodger" if randf() < 0.6 else "vesk", "levelup", 1.0)
 		if player: FX.ring(player.global_position + Vector3(0, 0.1, 0), weapon_color(id), 1.4)
+		if preload("res://scripts/level/f792/f792.gd").ON: _store()     # f792: the new level goes into this save, not the next one
 		Game.save()
 	_store()
 	_emit_status(id)
@@ -452,7 +457,7 @@ func _spawn(mesh: Mesh, mat: Material, pos: Vector3, dir: Vector3) -> MeshInstan
 ## player riding the heat bar doesn't hear the same grumble every few seconds.
 var heat_said := -99.0
 func heat_bark(chance: float) -> void:
-	var now := Time.get_ticks_msec() / 1000.0
+	var now := preload("res://scripts/level/f939/f939.gd").sec()
 	if now - heat_said < 20.0 or randf() > chance or (Snd.voice_player and Snd.voice_player.playing): return
 	heat_said = now
 	Snd.bark("vesk", "overheat")
@@ -837,7 +842,7 @@ func _seek_target(origin: Vector3, dir: Vector3, max_d: float, skip: Array) -> N
 func _hit(t: Node, dmg: float, point: Vector3, dir: Vector3, wpn: String) -> bool:
 	if t == null or t.dead: return false
 	var was_bot: bool = t.is_in_group("bots") or t.is_in_group("boss")
-	var now_ms := Time.get_ticks_msec()
+	var now_ms := preload("res://scripts/level/f939/f939.gd").ms()
 	if int(t.get_meta("cling_ms", 0)) > now_ms: dmg = snappedf(dmg * 1.2, 0.1)   # Static Cling: charged bots take more
 	var base := dmg
 	dmg = C24.cash_in(t, dmg, true)     # combat24: a rattled bot takes blaster hits harder
@@ -986,7 +991,7 @@ var no_turns := false
 
 func claim_aim(who: Node3D, dur: float) -> bool:
 	if no_turns: return true
-	var now := Time.get_ticks_msec()
+	var now := preload("res://scripts/level/f939/f939.gd").ms()
 	var id := who.get_instance_id()
 	for k in aimers.keys():
 		if aimers[k] < now or not is_instance_id_valid(k): aimers.erase(k)
@@ -1013,7 +1018,7 @@ func claim_aim(who: Node3D, dur: float) -> bool:
 ## True while `who` holds an aim turn (winding up a shot), for the HUD's off-screen warning.
 func is_aiming(who: Node) -> bool:
 	var id := who.get_instance_id()
-	return aimers.has(id) and aimers[id] >= Time.get_ticks_msec()
+	return aimers.has(id) and aimers[id] >= preload("res://scripts/level/f939/f939.gd").ms()
 
 func enemy_shot(from: Vector3, to: Vector3) -> void:
 	var dir := (to - from).normalized()
@@ -1026,7 +1031,7 @@ func enemy_shot(from: Vector3, to: Vector3) -> void:
 	X59.dress_shot(mi)   # fx59: outline, white-hot core and tail so shots read on every area's colours
 	shots.append({ node = mi, vel = dir * 17.0, life = 3.0 })
 	shots_fired += 1
-	last_shot_ms = Time.get_ticks_msec(); if OS.get_cmdline_user_args().has("--shot-log"): print("[shot] t=%.2f aimers %d" % [last_shot_ms / 1000.0, aimers.size()])
+	last_shot_ms = preload("res://scripts/level/f939/f939.gd").ms(); if OS.get_cmdline_user_args().has("--shot-log"): print("[shot] t=%.2f aimers %d" % [last_shot_ms / 1000.0, aimers.size()])
 	Snd.at("hornet_shot", from, -4, 0.1, 0.02)
 
 ## Sends an enemy shot back, homing on the nearest bot in front of Vesk (or straight back).
@@ -1083,30 +1088,34 @@ func hurt_player(n: int, from = null, force := false) -> void:
 		player.velocity += K318.push(player, k.normalized() * 6.0, "hit", from)   # knock318
 	if hull <= 0:
 		hull = 0
+		if preload("res://scripts/level/f885/f885.gd").patched(): return     # f885: knocked out under a cutscene
 		if Game.player_downed.get_connections().is_empty(): revive()
 		else: Game.player_downed.emit()
 
 func diff() -> Dictionary:
 	return DIFF[clampi(Game.difficulty, 0, DIFF.size() - 1)]
 
+const F790 := preload("res://scripts/level/f790/f790.gd")
 ## Re-reads Game.difficulty: resizes the hull (a bigger hull adds the extra cells, a smaller one trims).
 func apply_difficulty() -> void:
 	var want: int = diff().hull + hull_bonus
 	if want == max_hull: return
 	var old := max_hull
 	max_hull = want
-	if hull > 0: hull = clampi(hull + (want - old if want > old else 0), 1, max_hull)
+	if hull > 0: hull = F790.hull(self, old, want) if F790.ON else clampi(hull + (want - old if want > old else 0), 1, max_hull)
 	dmg_carry = 0.0
 	hull_changed.emit(hull, true)
 
 ## Back on your feet at the last checkpoint with a full hull.
 func revive() -> void:
+	F790.settled(self)
 	hull = max_hull; invuln = 1.5; dmg_carry = 0.0
 	hull_changed.emit(hull, true)
 	if player: player.respawn()
 
 func heal(n: int) -> void:
 	hull = mini(max_hull, hull + n); hull_changed.emit(hull, true)
+	if hull == max_hull: F790.settled(self)
 
 # ---------- sprockets, repair cells and ammo ----------
 func drop_nuts(pos: Vector3, n: int) -> void:
@@ -1155,6 +1164,7 @@ func float_text(pos: Vector3, text: String, color: Color, size := 44) -> void:
 	l.text = text; l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; l.no_depth_test = true
 	l.font_size = size; l.outline_size = 12; l.modulate = color; l.pixel_size = 0.006
 	add_child(l); l.global_position = pos
+	I674.popped(l, true)
 	var tw := create_tween().set_parallel().set_ignore_time_scale(true)
 	tw.tween_property(l, "global_position", pos + Vector3(0, 0.8, 0), 0.8).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 	tw.tween_property(l, "modulate:a", 0.0, 0.6).set_delay(0.35)
@@ -1171,6 +1181,7 @@ func damage_number(pos: Vector3, amount: float, kill: bool, hot := false) -> voi
 	l.modulate = Color(1, 0.85, 0.3) if kill else (Color(1.0, 0.62, 0.22) if hot else Color(1, 1, 1))
 	l.pixel_size = 0.006
 	add_child(l); l.global_position = pos + Vector3(randf_range(-0.3, 0.3), 0.4, randf_range(-0.3, 0.3))
+	I674.popped(l, false)
 	var tw := create_tween().set_parallel()
 	tw.tween_property(l, "global_position", l.global_position + Vector3(0, 1.2, 0), 0.7).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 	tw.tween_property(l, "modulate:a", 0.0, 0.7).set_delay(0.25)
@@ -1178,9 +1189,14 @@ func damage_number(pos: Vector3, amount: float, kill: bool, hot := false) -> voi
 
 func _physics_process(dt: float) -> void:
 	invuln -= dt
-	C24.tick(dt)
+	if O714.ON and C24._rattled.is_empty(): C24.clock += dt      # o714: (all tick() does then)
+	else: C24.tick(dt)
+	if O714.ON and bolts.is_empty() and shots.is_empty() and pickups.is_empty():
+		if not brambles.is_empty(): _step_brambles(dt)
+		return
 	var space := get_world_3d().direct_space_state
-	_step_projectiles(dt, space)
+	if not O714.ON or not bolts.is_empty(): _step_projectiles(dt, space)
+	if not O714.ON or not brambles.is_empty(): _step_brambles(dt)
 	# enemy shots
 	var hero_c := player.global_position + Vector3(0, 0.9, 0) if player else Vector3.ZERO
 	for i in range(shots.size() - 1, -1, -1):
@@ -1222,14 +1238,19 @@ func _physics_process(dt: float) -> void:
 				_close_call()
 		if hit_hero or hw or s.life <= 0.0:
 			if hit_hero: H495.launch = from - s.vel * (3.0 - s.life); hurt_player(1, from); H495.launch = Vector3.INF   # hurt495: the arrow points at who fired
+			elif hw: preload("res://scripts/level/i656/i656_rec.gd").enemy_shot(hw.position, s.vel)   # i798: a crate or barrel it ends on tips
 			FX.sparks(to, Color(1, 0.4, 0.25), 8, 4)
 			s.node.queue_free(); shots.remove_at(i); continue
 		s.node.global_position = to
+		preload("res://scripts/level/i656/i656_rec.gd").enemy_flight(s, dt)   # i825: a case or cone it flies through moves
 	# pickups
-	if player:
+	if player and (not O714.ON or not pickups.is_empty()):
 		var target := player.global_position + Vector3(0, 0.8, 0)
+		if _q_drop == null or _q_for != player.get_instance_id(): _kept_queries()
 		for i in range(pickups.size() - 1, -1, -1):
 			var p: Dictionary = pickups[i]
+			var was := []
+			if O714.CHECK: was = O714.drop_was(space, p, p.node.global_position, p.node.scale, (p.node.basis as Basis).orthonormalized().get_euler(), target, magnet, _no_c324, player, dt)
 			p.t += dt
 			var pos: Vector3 = p.node.global_position
 			var d := pos.distance_to(target)
@@ -1239,16 +1260,22 @@ func _physics_process(dt: float) -> void:
 			else:
 				p.vel.y -= 20.0 * dt
 			pos += p.vel * dt
-			var q := PhysicsRayQueryParameters3D.create(pos + Vector3(0, 0.3, 0), pos - Vector3(0, 0.12, 0)); q.collision_mask = 1
-			if not _no_c324 and player: q.exclude = [player.get_rid()]   # collect324: a drop over Vesk's head bounced off him and never arrived
+			var q := _q_drop      # (o714: kept) collect324: not Vesk: a drop over his head bounced off him and never arrived
+			if not O714.ON:
+				q = PhysicsRayQueryParameters3D.new(); q.collision_mask = 1
+				if not _no_c324 and player: q.exclude = [player.get_rid()]
+			q.from = pos + Vector3(0, 0.3, 0); q.to = pos - Vector3(0, 0.12, 0)
 			var g := space.intersect_ray(q)
 			if g and p.vel.y < 0:
 				if p.has("pull") and p.vel.y < -3.0: p.node.scale = Vector3(1.35, 0.6, 1.35)   # a squashy little bounce
 				pos.y = g.position.y + 0.12; p.vel.y = absf(p.vel.y) * (0.55 if p.has("pull") else 0.4); p.vel.x *= 0.7; p.vel.z *= 0.7
-			pos = preload("res://scripts/level/belt295/belt295.gd").ride(p, g, pos, dt)   # belt295: rides a running belt
-			if p.has("pull"): p.node.scale = p.node.scale.lerp(Vector3.ONE, 1.0 - exp(-12.0 * dt))
+			if not O714.ON or O714.belted(p, g): pos = preload("res://scripts/level/belt295/belt295.gd").ride(p, g, pos, dt)   # belt295: rides a running belt
+			if p.has("pull"):
+				var size: Vector3 = p.node.scale
+				if not O714.ON or not size.is_equal_approx(Vector3.ONE): p.node.scale = size.lerp(Vector3.ONE, 1.0 - exp(-12.0 * dt))
 			p.node.global_position = pos
 			p.node.rotation += p.spin * dt
+			if O714.CHECK: O714.note("drop", O714.drop_same(was, p), "%s %s, was %s" % [p.kind, [p.node.global_position, p.vel, p.node.scale, p.node.rotation], was])
 			if d < 0.75:
 				match p.kind:
 					"nut":
@@ -1277,13 +1304,32 @@ func _physics_process(dt: float) -> void:
 					continue
 				p.node.queue_free(); pickups.remove_at(i)
 
+## o714: the ray queries of the tick, kept (they are the same but for their ends)
+var _q_drop: PhysicsRayQueryParameters3D       # a drop's floor
+var _q_bolt: PhysicsRayQueryParameters3D       # a bolt's way
+var _q_for := 0                                # Vesk's instance id they leave out
+func _kept_queries() -> void:
+	_q_for = player.get_instance_id() if player else 0
+	_q_drop = PhysicsRayQueryParameters3D.new(); _q_drop.collision_mask = 1
+	_q_bolt = PhysicsRayQueryParameters3D.new(); _q_bolt.collision_mask = 1 | 4
+	if player:
+		_q_bolt.exclude = [player.get_rid()]
+		if not _no_c324: _q_drop.exclude = [player.get_rid()]
+
 func _step_projectiles(dt: float, space: PhysicsDirectSpaceState3D) -> void:
 	var spawn_after: Array = []
+	if _q_bolt == null or _q_for != (player.get_instance_id() if player else 0): _kept_queries()
 	for i in range(bolts.size() - 1, -1, -1):
 		var b: Dictionary = bolts[i]
 		if not is_instance_valid(b.node): bolts.remove_at(i); continue
 		b.life -= dt
 		var from: Vector3 = b.node.global_position
+		if O714.ON and b.life > 0.0 and b.kind != "bomb" and b.kind != "seeker" and not b.has("exclude"):      # o714: free flight
+			var fly: Vector3 = from + b.vel * dt
+			_q_bolt.from = from; _q_bolt.to = fly
+			var clear := space.intersect_ray(_q_bolt).is_empty()
+			if O714.CHECK: O714.note("bolt", clear == O714.bolt_was(space, b, from, fly, player).is_empty(), "%s at %s" % [b.kind, from])
+			if clear: b.node.global_position = fly; continue
 		match b.kind:
 			"bomb":
 				b.vel.y -= 22.0 * dt
@@ -1399,7 +1445,6 @@ func _step_projectiles(dt: float, space: PhysicsDirectSpaceState3D) -> void:
 			elif b.kind == "pellet" and b.wpn == "scatter_bloom" and level("scatter_bloom") >= 5: FX.sparks(to, GOLD, 2, 2)
 			b.node.queue_free(); bolts.remove_at(i)
 	for s in spawn_after: _spawn_bomb(s[0], s[1], s[2], true)
-	_step_brambles(dt)
 
 ## Homing Fuse: a falling bomb drifts sideways toward the nearest bot within 8 m.
 func _home_bomb(b: Dictionary, from: Vector3, dt: float) -> void:

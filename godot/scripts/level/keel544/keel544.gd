@@ -9,6 +9,8 @@ extends Node
 const Flake := preload("res://scripts/level/flake265/flake265.gd")
 const Islet := preload("res://scripts/level/islet543/islet543.gd")
 const O629 := preload("res://scripts/level/o629/o629.gd")
+const Once := preload("res://scripts/level/o618/once618.gd")
+static var F821: bool = not OS.get_cmdline_user_args().has("--no-f821")
 const FROM := ["void vertex() {\n	lp = VERTEX;",
 	"	float strata = 0.5 + 0.5 * sin(wp.y * 2.3 + n * 4.0);",
 	"	ALBEDO = c;"]
@@ -23,6 +25,7 @@ const TO := ["varying vec3 k544_n;\nvoid vertex() {\n	k544_n = normalize(MODEL_N
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(k_w - clamp(k_g, vec3(-1.1), vec3(1.1)) * 0.6), 0.0)).xyz);
 	float strata = mix(0.5, k_tone, 0.8);""",
 	"	c *= (1.0 - 0.12 * k_crack) * (0.8 + 0.5 * clamp(k_h, 0.0, 0.7));\n	ALBEDO = c;"]
+static var O923 := not OS.get_cmdline_user_args().has("--no-o923")
 static var _log := OS.get_cmdline_user_args().has("--keel544-log")
 
 func _ready() -> void:
@@ -30,7 +33,9 @@ func _ready() -> void:
 
 func _go() -> void:
 	if not await Flake.wait(self, 2.5): return
-	var src := get_parent().find_children("*", "Node", true, false).filter(func(n): return n.get_script() and n.get_script().resource_path.ends_with("/sky171.gd"))
+	# o923 (`--no-o923`): zzz_sky171.gd puts it right beside this node, so nothing else has to be asked (24,000 nodes in one tick, just after the title)
+	var one: Node = get_parent().get_node_or_null("Sky171") if O923 else null
+	var src: Array = [one] if one else get_parent().find_children("*", "Node", true, false).filter(func(n): return n.get_script() and n.get_script().resource_path.ends_with("/sky171.gd"))
 	var m: ShaderMaterial = src[0].get("_mat") if src.size() else null
 	if m == null or m.shader == null:
 		if _log: print("[keel544] no rock cones here")
@@ -49,5 +54,6 @@ static func shader(base: Shader) -> Shader:
 	# (these cones are smoother than the islets' faces: the joints would look drawn on, so they are fainter, and the ledges stronger)
 	var rock := src.substr(i, j - i).replace("ledge * 0.3 *", "ledge * 0.55 *").replace("- 0.25 * (1.0", "- 0.08 * (1.0").replace("- crack * 0.2 + grain * 0.12", "- crack * 0.05 + grain * 0.2")
 	code = code.replace("float hash(vec3 p)", rock + "float hash(vec3 p)")
+	if F821: return Once.of(code)      # f821: the very shader o727 has drawn during loading
 	var sh := Shader.new(); sh.code = code
 	return sh

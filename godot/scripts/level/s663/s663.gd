@@ -7,6 +7,7 @@ extends RefCounted
 ## Speed he brought himself stays, and nothing changes on the ground, off real walls, or with the stick at rest. Only where
 ## there is a ledge to climb the way he pushes.
 const S := preload("res://scripts/level/snag320/snag320.gd")
+const S722 := preload("res://scripts/level/s722/s722.gd")
 const CLIMB := 3.3             # m
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-s663")
 static var TAKEOFF: bool = not OS.get_cmdline_user_args().has("--no-s694")
@@ -32,7 +33,7 @@ static func _climb_ahead(p: CharacterBody3D, w: Vector3) -> bool:
 static func _filler(p: CharacterBody3D) -> bool:
 	for i in p.get_slide_collision_count():
 		var o := p.get_slide_collision(i).get_collider() as CollisionObject3D
-		if o != null and o.collision_layer == S.SLOT_LAYER: return true
+		if o != null and o.collision_layer == S.SLOT_LAYER and (not S722.ON or o.has_meta(S722.M)): return true      # s722: snag320's own were there before
 	return false
 
 ## player.gd, after the tick's move: hv_before = his level speed before it
@@ -54,6 +55,9 @@ static func after_slide(p: CharacterBody3D, hv_before: Vector3, wish: Vector3) -
 	var side := Vector3(-w.z, 0, w.x)
 	var now := p.velocity.dot(side)
 	var was := 0.0 if off_floor else hv_before.dot(side)
+	if S722.ON and not off_floor:      # s722: what the real corner behind the filler would have thrown him aside stays
+		var r := S722.real(p, hv_before, side)
+		if absf(r) > absf(was) and r * now > 0.0: was = r
 	# only what the filler added: no more across the stick than before the move
 	if absf(now) > absf(was) or now * was < 0.0:
 		var d := (was if now * was > 0.0 else 0.0) - now

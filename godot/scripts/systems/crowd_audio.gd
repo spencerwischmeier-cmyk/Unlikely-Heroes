@@ -113,16 +113,16 @@ func _update_walla(dt: float) -> void:
 		var p := _walla_player(n)
 		if p == null: continue
 		if k > 0.01:
-			if not p.playing: p.play(randf() * maxf(p.stream.get_length() - 1.0, 0.0))
+			if not preload("res://scripts/level/o737/o737.gd").on(p): p.play(randf() * maxf(p.stream.get_length() - 1.0, 0.0))
 			p.global_position = centre + Vector3(0, 1.4, 0)
 			p.volume_db = -3.0 + linear_to_db(k)
-		elif p.playing: p.stop()
+		elif preload("res://scripts/level/o737/o737.gd").on(p): p.stop()     # o737
 
 func _fade(dt: float) -> void:
 	walla_lin = move_toward(walla_lin, 0.0, dt * 0.5)
 	for n in walla:
 		var p: AudioStreamPlayer3D = walla[n]
-		if walla_lin <= 0.01 and p.playing: p.stop()
+		if walla_lin <= 0.01 and preload("res://scripts/level/o737/o737.gd").on(p): p.stop()
 
 # ------------------------------------------------------------------ reactions
 func _near(at: Vector3, r: float, skip := []) -> Dictionary:
@@ -188,4 +188,4 @@ func _check_clear(pp: Vector3) -> void:
 		var p := _near(pp, 30.0, used)
 		if p.is_empty(): break
 		used.append(p)
-		get_tree().create_timer(0.35 + i * 0.55).timeout.connect(_react.bind(p, "cheer", -1.0 - i * 2.0, "hop" if i % 2 else "wave"))
+		get_tree().create_timer(0.35 + i * 0.55, not preload("res://scripts/level/f939/f939.gd").ON).timeout.connect(_react.bind(p, "cheer", -1.0 - i * 2.0, "hop" if i % 2 else "wave"))

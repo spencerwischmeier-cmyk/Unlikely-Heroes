@@ -9,7 +9,7 @@ const GROUND := { deck = "metal", junk = "gravel", cobble = "stone", terracotta 
 const LOOK := [
 	["container", "metal"], ["scrap", "scrap"], ["bale", "scrap"], ["deck_fill", "concrete"], ["arenafloor_ground", "concrete"], ["painted_steel", "metal"],
 	["lawn", "grass"], ["leaf", "grass"], ["grass", "grass"], ["cloth", "cloth"], ["rubber", "rubber"], ["brass", "metal"], ["hazard", "metal"], ["tread", "metal"],
-	["flagstone", "stone"], ["cobble", "stone"], ["concrete", "concrete"], ["terracotta", "tile"], ["sandstone", "sand"], ["brick", "tile"], ["rock", "stone"],
+	["flagstone", "stone"], ["cobble", "stone"], ["concrete", "concrete"], ["terracotta", "tile"], ["sandstone", "sand"], ["plaster", "stone"], ["limestone", "stone"], ["brick", "tile"], ["rock", "stone"],
 	["plank", "wood"], ["wood", "wood"], ["junk", "gravel"], ["deck", "metal"],
 ]
 ## a model's or node's name -> kind, where the look says nothing

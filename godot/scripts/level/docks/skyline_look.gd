@@ -25,6 +25,7 @@ uniform bool billboards = true;
 uniform vec4 haze : source_color = vec4(0.86, 0.9, 0.96, 1.0);
 uniform bool per_tower = false;    // atmos508: INSTANCE_CUSTOM.r is this tower's share of windows out (a power cut)
 uniform bool bb_cut = false;       // atmos509: INSTANCE_CUSTOM.g is how far this tower's billboards have gone out (0 lit, 0-1 flickering, 1 dim)
+uniform bool bb_still = false;     // a768: reduced flashing, the billboards fade evenly instead of flickering
 
 const vec3 PAL[5] = { vec3(0.18, 0.62, 0.61), vec3(0.95, 0.70, 0.24), vec3(0.72, 0.27, 0.18), vec3(0.14, 0.25, 0.37), vec3(0.49, 0.31, 0.56) };
 
@@ -97,7 +98,7 @@ void fragment() {
 				em = bb * (1.0 - frame) * (0.9 + 0.8 * dusk);
 				if (bb509 > 0.0) {   // atmos509: flickers while it goes out or comes back, dim between
 					float on = step(bb509, hash(vec2(floor(TIME * 11.0), seed509 * 31.0)));
-					em *= bb509 > 0.999 ? 0.12 : mix(0.12, 1.0, on);
+					em *= bb509 > 0.999 ? 0.12 : mix(0.12, 1.0, bb_still ? 1.0 - bb509 : on);
 				}
 				rough = 0.4;
 			}

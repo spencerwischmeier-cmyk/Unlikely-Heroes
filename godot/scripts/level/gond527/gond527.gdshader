@@ -4,6 +4,7 @@ shader_type spatial;
 render_mode blend_mix, cull_back, diffuse_burley, specular_schlick_ggx;
 
 uniform float roof = 0.0;
+uniform float belly = 0.0;     // g874: 1 = the underside has a frame
 
 varying vec3 lp;
 varying vec3 ln;
@@ -81,6 +82,31 @@ void fragment() {
 		float chip = smoothstep(0.80, 0.88, n2 * 0.55 + 0.5 * max(seam, 1.0 - smoothstep(0.0, 0.07, abs(lp.y + 0.69))) + 0.12 * n1) * body * wall;
 		c = mix(c, vec3(0.5, 0.48, 0.46), chip); met = mix(met, 0.6, chip);
 		rough = mix(rough, 0.8, foot * 0.6 * body);
+		// g874: the belly, 1.9 x 2.3 m inside the bumper: a pressed pan with ribs, a hatch in a yellow frame, two worn skids
+		float bel = smoothstep(0.6, 0.85, -ln.y) * belly;
+		if (bel > 0.0) {
+			vec2 b = lp.xz; float bn = fbm(b * 3.1 + 5.0);
+			float pan = rbox(b, vec2(0.90, 1.10), 0.10);
+			float in_pan = 1.0 - smoothstep(-px, 0.0, pan);
+			float hatch = rbox(b, vec2(0.34, 0.40), 0.06);
+			float skid = abs(abs(b.x) - 0.64) - 0.055;
+			vec3 u = mix(vec3(0.20, 0.205, 0.22), vec3(0.37, 0.385, 0.41), in_pan) * (0.85 + 0.3 * bn);
+			float rz = abs(fract(b.y / 0.36) - 0.5) * 0.36;
+			float ribs = in_pan * smoothstep(0.02, 0.03, hatch);
+			u *= 1.0 + 0.28 * (1.0 - smoothstep(0.03, 0.03 + px, rz)) * ribs;
+			float groove = max(line(pan, 0.02, px), line(rz - 0.045, 0.016, px) * ribs);
+			u = mix(u, vec3(0.80, 0.60, 0.15) * (0.8 + 0.3 * bn), line(hatch - 0.03, 0.045, px));
+			groove = max(groove, line(hatch, 0.014, px));
+			float on = (1.0 - smoothstep(0.0, px, skid)) * (1.0 - smoothstep(1.02, 1.02 + px, abs(b.y)));
+			u = mix(u, vec3(0.58, 0.58, 0.59) * (0.75 + 0.4 * vn(vec2(b.x * 40.0, b.y * 2.0))), on);
+			groove = max(groove, line(skid, 0.022, px) * step(abs(b.y), 1.03));
+			vec2 bb = abs(b) - vec2(0.27, 0.33);
+			float bolt = 1.0 - smoothstep(0.018, 0.018 + px, length(bb));
+			u = mix(u, vec3(0.62, 0.62, 0.63), bolt);
+			u = mix(u, vec3(0.36, 0.25, 0.16), 0.45 * smoothstep(0.5, 0.8, bn) * (1.0 - on));
+			u *= 1.0 - 0.6 * groove;
+			c = mix(c, u, bel); met = mix(met, 0.35 + 0.4 * on, bel); rough = mix(rough, 0.6 - 0.2 * on, bel); dip = mix(dip, groove, bel);
+		}
 	} else {
 		c = vec3(0.16, 0.18, 0.21) * (0.9 + 0.25 * n1);
 		// pressed ribs across the lid, a gutter lip round it, dust on top

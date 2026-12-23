@@ -84,7 +84,7 @@ func _run() -> void:
 			seen[n] = true; landed += 1
 			var q := PhysicsRayQueryParameters3D.create(n.global_position + Vector3(0, 0.3, 0), n.global_position + Vector3(0, -3, 0)); q.collision_mask = 1
 			var h := get_viewport().get_world_3d().direct_space_state.intersect_ray(q)
-			if not h or absf(n.global_position.y - (h.position as Vector3).y) > 0.2:
+			if not h or absf(preload("res://scripts/level/g908/g908.gd").base(p, n) + 0.04 - (h.position as Vector3).y) > 0.2:
 				bad += 1
 				print("[debris236-test] bit off at %s floor %s g236 %s" % [n.global_position.snapped(Vector3(.01, .01, .01)), (h.position as Vector3).y if h else "none", p.get("g236", "-")])
 	_ok(landed == 0 or bad == 0, "scrap bits that landed rest on the floor under them (%d of %d off)" % [bad, landed])

@@ -7,6 +7,7 @@ extends RefCounted
 ##           down to earth along a slightly wavy line with rounded corners, short grass along the lip.
 ## Same places, sizes, colours and colliders. garden_kit and gardens_look draw the same random numbers as before, so nothing
 ## else moves. Everything repeats a few small meshes, so building it takes milliseconds.
+const G813 := preload("res://scripts/level/g813/g813.gd")
 const Device := preload("res://scripts/device.gd")
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-g636") and Device.tier() == "pc" and not Device.lite()
 static var LOG: bool = OS.get_cmdline_user_args().has("--g636-log")
@@ -209,19 +210,20 @@ static func lawns(K, root: Node3D) -> void:
 	var rim: ShaderMaterial = m.duplicate(); rim.set_shader_parameter("cut", 0.0)
 	# from the lawn out to the deck: [metres in from the foot, height over the lawn, green]. The lawn lies 25 mm over the deck.
 	const PROF := [[0.3, 0.002, 1.0], [0.16, 0.016, 1.0], [0.07, 0.02, 1.0], [0.025, 0.012, 0.8], [0.006, -0.004, 0.25], [0.0, -0.027, 0.0]]
+	var prof: Array = G813.PROF if G813.ON else PROF      # g813: a softer foot
 	var count := 0
 	for c in root.get_children():
 		if not (c is MeshInstance3D and (c as MeshInstance3D).material_override == K.lawn_mat and (c as MeshInstance3D).mesh is PlaneMesh): continue
 		var at: Vector3 = (c as MeshInstance3D).position; var sz: Vector2 = ((c as MeshInstance3D).mesh as PlaneMesh).size
 		var line := _outline(sz.x, sz.y, at.x)
-		var v := PackedVector3Array(); var n := PackedVector3Array(); var cl := PackedColorArray(); var ix := PackedInt32Array(); var w := PROF.size()
+		var v := PackedVector3Array(); var n := PackedVector3Array(); var cl := PackedColorArray(); var ix := PackedInt32Array(); var w := prof.size()
 		for i in line.size() + 1:
 			var e: Array = line[i % line.size()]; var o: Vector2 = e[1]
 			for j in w:
-				var q: Vector2 = e[0] - o * float(PROF[j][0]); v.append(Vector3(q.x, PROF[j][1], q.y))
-				var a: Array = PROF[maxi(j - 1, 0)]; var b: Array = PROF[mini(j + 1, w - 1)]
+				var q: Vector2 = e[0] - o * float(prof[j][0]); v.append(Vector3(q.x, prof[j][1], q.y))
+				var a: Array = prof[maxi(j - 1, 0)]; var b: Array = prof[mini(j + 1, w - 1)]
 				var sl := Vector2(float(a[1]) - float(b[1]), float(a[0]) - float(b[0])).normalized()
-				n.append(Vector3(o.x * sl.x, sl.y, o.y * sl.x).normalized()); cl.append(Color(PROF[j][2], 0, 0))
+				n.append(Vector3(o.x * sl.x, sl.y, o.y * sl.x).normalized()); cl.append(Color(prof[j][2], 0, 0))
 				if i > 0 and j > 0:
 					var k := i * w + j; ix.append_array([k, k - 1, k - w - 1, k, k - w - 1, k - w])
 		var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = v; arr[Mesh.ARRAY_NORMAL] = n; arr[Mesh.ARRAY_COLOR] = cl; arr[Mesh.ARRAY_INDEX] = ix

@@ -15,6 +15,7 @@ extends RefCounted
 ## The area grade is the "market" entry in systems/area_mood.gd.
 ##   --no-market      skip all of it (and the market grade), for before/after shots
 
+const G901 := preload("res://scripts/level/g901/g901.gd")
 const M := preload("res://scripts/mats.gd")
 const TK := preload("res://scripts/level/terrace/tkit.gd")
 const Chaos := preload("res://scripts/level/layout/chaos.gd")
@@ -145,7 +146,7 @@ static func flush() -> void:
 		mi.visibility_range_end = 220.0 if big else 80.0
 		# small goods are a lot of little triangles: the shadow pass skips them (SSAO grounds them)
 		if not big and not name_.begins_with("mk_hand") and not name_.begins_with("mk_cargo") and not name_.begins_with("mk_hover") and not name_.begins_with("mk_parasol") and not name_.begins_with("mk_crate_wall") and not name_.begins_with("mk_lamp"):
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if not G901.casts(mi, name_): mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF      # (g901: they do on the PC)
 		mi.visibility_range_end_margin = 10.0
 		mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		root.add_child(mi)

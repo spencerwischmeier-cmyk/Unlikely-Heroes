@@ -19,6 +19,8 @@ func _run() -> void:
 		_neon(L, calm)
 		_tail(calm)
 		_districts(L, calm)
+		_ring(L, calm)
+		_jets(calm)
 	Game.reduce_flash = was
 	print("[i678] ", "ALL PASS" if bad == 0 else "FAIL: %d" % bad)
 	get_tree().quit(1 if bad else 0)
@@ -35,6 +37,21 @@ static func _worst(lit: Array) -> int:
 		var n := 0
 		for k in range(i + 1, mini(i + 60, lit.size())): if lit[k] > lit[k - 1] + 0.1: n += 1
 		most = maxi(most, n)
+	return most
+
+## the most times it brightens and dims again (by a tenth) within any 60 steps
+static func _flashes(lit: Array) -> int:
+	var ends: Array = []; var lo: float = lit[0]; var hi := lo; var up := false
+	for i in lit.size():
+		var v: float = lit[i]
+		if up:
+			hi = maxf(hi, v)
+			if hi - v >= 0.1: up = false; lo = v; ends.append(i)
+		else:
+			lo = minf(lo, v)
+			if v - lo >= 0.1: up = true; hi = v
+	var most := 0
+	for e in ends: most = maxi(most, ends.filter(func(x): return x >= e and x < e + 60).size())
 	return most
 
 const Pylon := preload("res://scripts/level/hazards/pylon_kinds.gd")
@@ -88,3 +105,48 @@ func _districts(L: Node, calm: bool) -> void:
 	for r in rows: if r.max() - r.min() > 0.1: most = maxi(most, _worst(r))
 	for r in orbs: if not r.is_empty(): most = maxi(most, _worst(r))
 	_say("far city power cut", calm, rows.size() + orbs.size(), most)
+
+## a768: the far tower ring's power cut and return: its billboards (the shader's sum, skyline_look.gd) and atmos510's searchlights
+func _ring(L: Node, calm: bool) -> void:
+	var a := L.get_node_or_null("Atmos501"); var r := L.get_node_or_null("Atmos508"); var b := L.get_node_or_null("Atmos510")
+	if a == null or r == null or r._tw.is_empty(): _say("far billboards", calm, 0, 0); return
+	for t in r._tw: t.v = 0.0; t.sent = 0.0
+	for d in a._d: d.wave_t = -1.0
+	a._state = "out"; a._t_panic = a._t; a._settle = true
+	var boards: Array = []; var beams: Array = []; var roll: Array = []
+	for t in r._tw: boards.append([]); roll.append(0.0)
+	if b: for q in b._b: beams.append([])
+	for i in 3000:
+		if i == 1500: for d in a._d: d.wave_t = a._t          # the power comes back
+		a._process(DT); r._process(DT)
+		if b: b._process(DT)
+		var still: bool = r._mat.get_shader_parameter("bb_still") == true
+		for k in r._tw.size():
+			var g := clampf(float(r._tw[k].v) / maxf(0.01, float(r._tw[k].goal)), 0.0, 1.0)
+			if i % 5 == 0: roll[k] = randf()                      # (11 or 12 rolls a second)
+			boards[k].append(0.12 if g > 0.999 else lerpf(0.12, 1.0, 1.0 if g <= 0.0 else ((1.0 - g) if still else (1.0 if roll[k] >= g else 0.0))))
+		for k in beams.size(): beams[k].append(b._b[k].a)
+	for d in a._d: d.wave_t = -1.0
+	var most := 0
+	for x in boards: most = maxi(most, _flashes(x))
+	_say("far billboards", calm, boards.size(), most)
+	most = 0
+	for x in beams: most = maxi(most, _flashes(x))
+	_say("searchlights", calm, beams.size(), most)
+
+## a768: every Dodger's jets, calm and angry
+func _jets(calm: bool) -> void:
+	for mood in ["neutral", "angry"]:
+		var seen := 0; var most := 0
+		for d in get_tree().root.find_children("*", "Node3D", true, false):
+			if not ("jet_mats" in d) or (d.jet_mats as Array).is_empty() or not (d.jet_mats[0] is ShaderMaterial): continue
+			seen += 1
+			var was: String = d.face
+			d.emote(mood, 99.0)
+			var lit: Array = []
+			for i in 240:
+				d._process(DT)
+				lit.append(float((d.jet_mats[0] as ShaderMaterial).get_shader_parameter("power")))
+			d.emote(was, 0.0)
+			most = maxi(most, _flashes(lit))
+		_say("Dodger's jets, " + mood, calm, seen, most)

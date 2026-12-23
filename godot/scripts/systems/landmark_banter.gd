@@ -53,7 +53,7 @@ func _ready() -> void:
 	for sp in SPOTS.keys() + ["secret_flue", "secret_sign", "secret_twin", "secret_pop"]:
 		var ids := []
 		for i in range(1, 6):
-			if ResourceLoader.exists(Snd.vpath("banter_%s_%d" % [sp, i])): ids.append("banter_%s_%d" % [sp, i])
+			if ResourceLoader.exists("res://audio/voice/banter_%s_%d.ogg" % [sp, i]): ids.append("banter_%s_%d" % [sp, i])
 		if not ids.is_empty(): lines[sp] = ids
 	if not args.has("--no-intro37"):
 		for sp in I37:
@@ -61,7 +61,7 @@ func _ready() -> void:
 	Snd.line_started.connect(_on_line)
 
 func _now() -> float:
-	return Time.get_ticks_msec() / 1000.0
+	return preload("res://scripts/level/f939/f939.gd").sec()
 
 func _on_line(id: String, _sp: String, _t: String) -> void:
 	if id.begins_with("banter_") or (cur_spot != "" and (lines.get(cur_spot, []) as Array).has(id)): return   # (our own lines)

@@ -269,7 +269,7 @@ func _call(v: Dictionary, at: Vector3) -> void:
 	# the one existing vendor line: a mole shopkeeper in a freed area
 	if v.sp != "mole" or t < float(v.voice_t) or not _freed(at): return
 	var vid := "lib_mole_thanks_1"
-	if not ResourceLoader.exists(Snd.vpath(vid)): return
+	if not ResourceLoader.exists(Snd.vpath(vid)) or not preload("res://scripts/level/l858/l858.gd").rested(vid): return     # l858: not when it was just heard
 	var st: AudioStream = load(Snd.vpath(vid))
 	if not V176.world_ok("citizen", minf(st.get_length(), 3.0)): return
 	if _voice == null:
@@ -280,7 +280,7 @@ func _call(v: Dictionary, at: Vector3) -> void:
 	_voice.stream = st; _voice.volume_db = -5.0; _voice.pitch_scale = rng.randf_range(0.97, 1.04)
 	_voice.global_position = at + Vector3(0, 1.4, 0)
 	_voice.play()
-	v.voice_t = t + VOICE_CD
+	v.voice_t = t + VOICE_CD; preload("res://scripts/level/l858/l858.gd").said(vid)
 	stats.voice += 1
 	var pl: Node3D = Game.player
 	var txt: String = Snd.subtitle(vid) if Snd.has_method("subtitle") else ""

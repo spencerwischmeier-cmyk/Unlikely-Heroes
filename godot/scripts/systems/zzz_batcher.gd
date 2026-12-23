@@ -196,7 +196,7 @@ func _big(m: Mesh) -> bool:
 
 func _mergeable(mi: MeshInstance3D) -> bool:
 	if mi.mesh == null or not mi.visible or mi.skin != null: return false
-	if _big(mi.mesh): return false
+	if _big(mi.mesh) or mi.has_meta(&"o834"): return false      # o834: joined already, with lighter versions a merge would lose
 	if not (mi.mesh is ArrayMesh or mi.mesh is PrimitiveMesh): return false
 	if mi.mesh is ArrayMesh and (mi.mesh as ArrayMesh).get_blend_shape_count() > 0: return false
 	if mi.material_overlay != null or mi.visibility_range_begin > 0.0: return false
@@ -417,7 +417,6 @@ func _fetch(job: Dictionary) -> void:
 			parts.append([aa, to_local * _part_xf(g, k), _part_col(g, k)])
 	job.keys = keys
 	job.parts = parts if ok else []
-	job.thin = ok and not job.want_k and preload("res://scripts/level/f1007/f1007.gd").takes(g.mat, get_viewport())
 
 ## once a job is built: drop the vertex data no later job needs (web: only the surfaces still to be
 ## merged stay in memory, instead of every surface of the level at once; wasm memory never shrinks)
@@ -519,7 +518,6 @@ func _build_job(i: int) -> void:
 	if want_c: arr[Mesh.ARRAY_COLOR] = C
 	if want_k: arr[Mesh.ARRAY_TEX_UV2] = U2; arr[Mesh.ARRAY_CUSTOM0] = K0; arr[Mesh.ARRAY_CUSTOM1] = K1
 	arr[Mesh.ARRAY_INDEX] = I
-	if job.get("thin", false): job.thin = preload("res://scripts/level/f1007/f1007.gd").rods(arr)      # f1007: corners of thin bars
 	job.out = arr
 	job.lods = preload("res://scripts/level/lod556/lod556.gd").lods(arr)   # lod556: far versions (PC)
 
@@ -664,7 +662,10 @@ func _merge() -> void:
 				fetch_t = Time.get_ticks_usec()
 			_fetch(job)
 		t_fetch = Time.get_ticks_msec() - t0 - t_group
-		_tid = WorkerThreadPool.add_group_task(_build_job, jobs.size(), -1, true, "batcher")
+		# o924: one core stays free for the game while these run (0.7 s with every core taken gave a row of frames twice as long); `--no-o924` = all of them
+		var cores := OS.get_processor_count()
+		var share := cores - 1 if cores > 2 and Device.tier() == "pc" and not OS.get_cmdline_user_args().has("--no-o924") else -1
+		_tid = WorkerThreadPool.add_group_task(_build_job, jobs.size(), share, true, "batcher")
 		while not WorkerThreadPool.is_group_task_completed(_tid):
 			if not is_inside_tree(): break     # fix165: a reload took the scene out while the job ran
 			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
@@ -723,14 +724,17 @@ func _upload(job: Dictionary, root: Node3D, need: Dictionary, gone: Dictionary, 
 	# mem104 (phone heap): the batches are most of the level's vertex data, which the web build keeps in the wasm heap. Compressed
 	# attributes store positions as 16 bit within the batch's own box (~1 mm over a 64 m cell) and UVs as 16 bit: 20 instead of
 	# 28 bytes a vertex. (Kitbash batches carry CUSTOM data and stay as they are.)
-	if job.get("thin", false): fl = Mesh.ARRAY_CUSTOM_RGBA_HALF << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
 	if unroll and not no_mem104 and not job.want_k: fl |= Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES
 	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, job.out, [], job.get("lods", {}), fl)
 	am.surface_set_material(0, _batch_mat(g.mk, g.mat))
 	preload("res://scripts/level/draw498/draw498.gd").keep(am, job.out)   # draw505
+	const I831 := preload("res://scripts/level/i831/i831.gd")      # i831: shots ask for the pieces, not for the joined mesh's box
+	var cubes: Array[Transform3D] = []
+	if I831.usable() and (job.parts as Array).size() == (g.nodes as Array).size():
+		for k in (g.nodes as Array).size(): cubes.append_array(preload("res://scripts/level/i947/i947.gd").parts(g.nodes[k], _mesh_of(g.nodes[k]), job.parts[k][1]))
 	job.out = null; job.parts = []
 	var out := MeshInstance3D.new(); out.mesh = am; out.name = "Batch%d" % st.made
-	if job.get("thin", false): out.set_meta(&"f1007", true)
+	if not cubes.is_empty(): out.set_meta(I831.PARTS, cubes)
 	out.cast_shadow = src.cast_shadow; out.layers = src.layers; out.gi_mode = src.gi_mode
 	out.visibility_range_end = src.visibility_range_end
 	out.visibility_range_end_margin = src.visibility_range_end_margin

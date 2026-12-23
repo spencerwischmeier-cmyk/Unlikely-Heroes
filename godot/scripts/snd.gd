@@ -199,6 +199,7 @@ func _ready() -> void:
 	if not preload("res://scripts/level/sound496/sound496.gd").ON:
 		for n in preload("res://scripts/level/sound496/sound496.gd").FILES: streams.erase(n)
 	S497.files(streams, DIR)   # sound497: more takes of Vesk's moves, late clips re-cut
+	I786.files(streams)   # i786: the cloth steps, in or out
 	if OS.get_cmdline_user_args().has("--no-lazy-sfx"):
 		for n in streams.keys(): stream(n)
 	_build_groups()
@@ -293,6 +294,7 @@ static var SI433P = L614.dev("res://scripts/level/shotid433/shotid433_probe.gd")
 static var W455P = L614.dev("res://scripts/level/wrench455/wrench455_probe.gd")   # wrench455 probe hook
 const V401 := preload("res://scripts/level/vesksnd401/vesksnd401.gd")   # vesksnd401: Vesk's own sounds in the mix
 const S497 := preload("res://scripts/level/sound497/sound497.gd")   # sound497: Vesk's moves fit the floor
+const I786 := preload("res://scripts/level/i786/i786.gd")   # i786: a cloth footstep set
 const S498 := preload("res://scripts/level/sound498/sound498.gd")
 const U374 := preload("res://scripts/level/uisnd374/uisnd374.gd")   # uisnd374: UI/feedback sounds as one family   # boom368: big hits (attack, low end, space tail, distance, stagger)
 func play(n: String, db := 0.0, pitch_var := 0.06, gap := 0.03, pitch_base := 1.0) -> void:
@@ -302,6 +304,7 @@ func play(n: String, db := 0.0, pitch_var := 0.06, gap := 0.03, pitch_base := 1.
 	if not _ok(n, gap): return
 	if n == "nut_pickup": pitch_var = preload("res://scripts/level/grab400/grab400.gd").ladder(pitch_base, pitch_var); pitch_base = preload("res://scripts/level/grab400/grab400.gd").base   # grab400: one pitch ladder for every sprocket
 	db = U374.at_play(n, db, pitch_base); if db <= -100.0: return   # uisnd374: UI/feedback family level, one sound per action (+ logger)
+	db = preload("res://scripts/level/a889/a889.gd").at_play(n, db)   # a889: a menu click inside a cutscene
 	if F353.LOG: F353.hear(n, db)   # foley353: movement sound logger
 	if W455P and W455P.LOG: W455P.hear(n)   # wrench455 probe
 	var pitch := pitch_base + randf_range(-pitch_var, pitch_var)
@@ -314,7 +317,7 @@ func _play2(c: String, db: float, pitch: float, key: String) -> void:
 	if c == "" or not streams.has(c): return
 	var p: AudioStreamPlayer = _free_player(pool, key)
 	if audio20: db += FILE_TRIM.get(c, 0.0)
-	p.stream = stream(c); p.volume_db = db + U374.file_db(c) + V401.file_db(key, c) + S497.file_db(c); p.pitch_scale = pitch; p.set_meta("n", key); p.bus = V401.bus(key, U374.bus_for(key, c))   # vesksnd401: level inside the group, Vesk's panned bus
+	p.stream = stream(c); p.volume_db = db + U374.file_db(c) + V401.file_db(key, c) + S497.file_db(c) + I786.file_db(c); p.pitch_scale = pitch; p.set_meta("n", key); p.bus = V401.bus(key, U374.bus_for(key, c))   # vesksnd401: level inside the group, Vesk's panned bus
 	if W498.POOLS: W498.pool_play(p)   # phone498: long sounds stream on the web
 	p.play()
 	if V401.LOG: V401.heard(p, key, c)   # vesksnd401 logger
@@ -427,7 +430,7 @@ func _process(dt: float) -> void:
 	_duck_process(dt)
 	# a hold's silence ends on the clock, not on the clip (which a slow audio clock can stretch)
 	if _hold_until > 0.0 and voice_player and voice_player.playing and voice_player.stream is AudioStreamWAV \
-			and Time.get_ticks_msec() / 1000.0 >= _hold_until:
+			and preload("res://scripts/level/f939/f939.gd").menu_sec() >= _hold_until:
 		_hold_until = 0.0
 		voice_player.stop()
 		if not voice_queue.is_empty(): _voice_now(voice_queue.pop_front())
@@ -669,7 +672,7 @@ var _bark_last := {}
 func bark(who: String, kind: String, chance := 1.0) -> void:
 	if randf() > chance or (voice_player and voice_player.playing): return
 	var set_ := who + "_" + kind
-	var now := Time.get_ticks_msec() / 1000.0
+	var now := preload("res://scripts/level/f939/f939.gd").sec()
 	if audio20 and now - float(_bark_t.get(set_, -99.0)) < float(BARK_GAP.get(set_, 0.0)): return
 	_load_script()
 	var ids := []
@@ -700,7 +703,7 @@ var _hold_off := OS.get_cmdline_user_args().has("--no-voice-hold")
 ## (reset: the hold ends after `sec` from now, even if an earlier one ran longer)
 func hold_voice(sec: float, reset := false) -> void:
 	if _hold_off or sec <= 0.0: return
-	var now := Time.get_ticks_msec() / 1000.0
+	var now := preload("res://scripts/level/f939/f939.gd").menu_sec()
 	_hold_until = now + sec if reset else maxf(_hold_until, now + sec)
 	if snd_log: print("[hold] %.1f voice held until %.1f (%d queued)" % [now, _hold_until, voice_queue.size()])
 	_ensure_voice()
@@ -709,7 +712,7 @@ func hold_voice(sec: float, reset := false) -> void:
 
 ## drop a hold (a cutscene takes the floor, or the PA it was for did not go out)
 func release_hold() -> void:
-	if snd_log and _hold_until > 0.0: print("[hold] %.1f released" % (Time.get_ticks_msec() / 1000.0))
+	if snd_log and _hold_until > 0.0: print("[hold] %.1f released" % (preload("res://scripts/level/f939/f939.gd").menu_sec()))
 	_hold_until = 0.0
 	if voice_player and voice_player.playing and voice_player.stream is AudioStreamWAV: voice_player.stop()
 	if voice_player and not voice_player.playing and not voice_queue.is_empty(): _voice_now(voice_queue.pop_front())
@@ -720,7 +723,7 @@ func talking() -> bool:
 
 ## the rest of a hold as silence on the voice player (a tiny 8-bit, 4 kHz clip); false if there is none left
 func _play_hold() -> bool:
-	var rem := _hold_until - Time.get_ticks_msec() / 1000.0
+	var rem := _hold_until - preload("res://scripts/level/f939/f939.gd").menu_sec()
 	if rem <= 0.05: return false
 	if H517.ON: H517.play(voice_player, rem); return true   # hold517: one kept clip, a new one waits for the mixer
 	var w := AudioStreamWAV.new()
