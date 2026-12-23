@@ -22,6 +22,14 @@ const FAR := [
 	["Spread_mast/MastPylon", "", 140.0, 150.0, 1.6],
 	["StaticBatches", "Batch", 140.0, 150.0, 1.6],      # only the ones wider than WIDE
 ]
+## g844 (`--no-g844` leaves these out): what still went early while the thing it stands on stayed
+const FAR844 := [
+	["RoutesLook", "Route_viaduct_rt_parapet", 140.0, 150.0, 1.6],      # and its posts; heavy, but its far versions are at work from 40 m on
+	["RoutesLook", "Route_viaduct_rt_pylon_", 140.0, 150.0, 1.6],
+	["RoutesLook", "Route_viaduct_rt_lamp_twin", 140.0, 150.0, 1.6],
+	["RoutesLook", "Route_viaduct_rt_banner_", 140.0, 150.0, 1.6],
+	["DocksLook", "Docks_dk_mooring_post", 140.0, 150.0, 1.6],
+]
 const WIDE := 30.0         # m: the mast's steel is one joined piece of 38 m; the other batches stay
 const MARKS := ["Look46", "Look52", "Look64", "Look68"]      # every group of flat quads in these
 const MARK_K := 1.5
@@ -43,7 +51,7 @@ func _process(dt: float) -> void:
 			var w: Node = L.get_node_or_null(k)
 			if w and not w.done: return
 	_disc(L.get_node_or_null("Look52/L52_disc") as GeometryInstance3D)
-	for e: Array in FAR:
+	for e: Array in FAR + ([] if OS.get_cmdline_user_args().has("--no-g844") else FAR844):
 		var root: Node = L.get_node_or_null(e[0])
 		if root:
 			for g in root.get_children():
