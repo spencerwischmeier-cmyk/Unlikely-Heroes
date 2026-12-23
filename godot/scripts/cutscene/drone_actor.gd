@@ -69,6 +69,8 @@ var aperture := 1.0
 var squint := 0.0
 var jet_lean := Vector2.ZERO
 var jet_kick := 0.0
+var jet_pw := 0.0             # jet power this frame, before jet_max
+var jet_max := 99.0           # the longest his flames may get (jet power); l765 sets it in fights
 var _jet_holders: Array = []
 
 func _ready() -> void:
@@ -200,8 +202,9 @@ func _process(dt: float) -> void:
 	for h in _jet_holders: (h as Node3D).rotation = Vector3(jet_lean.x, 0, jet_lean.y)
 	if face == "sad" and fmod(t, 1.7) < 0.12: pw *= 0.15        # sad: the jets sputter
 	if face == "angry": pw *= 0.8 + 0.5 * absf(sin(t * 23.0))    # angry: the jets roar in hard pulses
+	jet_pw = pw
 	for f in jets:
-		(f as Node3D).scale = Vector3(1.0, maxf(0.001, pw * randf_range(0.8, 1.15)), 1.0)
+		(f as Node3D).scale = Vector3(1.0, maxf(0.001, minf(pw, jet_max) * randf_range(0.8, 1.15)), 1.0)
 		(f as Node3D).visible = pw > 0.02
 	for jm in jet_mats:
 		var ja := clampf(pw, 0.0, 1.0) * randf_range(0.45, 0.85)

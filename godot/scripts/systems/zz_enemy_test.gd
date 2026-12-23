@@ -102,6 +102,12 @@ var strobe := {}          # source -> [jumps > 2, biggest jump]
 var strobe_last := {}     # material / light instance id -> last value
 var strobe_seen := {}     # ids sampled this frame (a shared material counts once)
 
+## l765: Dodger up and flying, as the story's launch leaves him. Setting only his state left his jets cold and his eye dim for the whole fight.
+func _fly(dg: Node) -> void:
+	dg.set("state", "follow")
+	var dr: Node3D = dg.get("drone")
+	if dr: dr.set("tilt", Vector3.ZERO); dr.set("hover", 1.0); dr.set("dim", 0.0)
+
 func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a == "--enemy-test": mode = "boss"
@@ -159,7 +165,7 @@ func _setup() -> void:
 		"boss", "boss2", "tour":
 			# by the Crane Yard Dodger always flies with Vesk (so his ping works as it does in the story)
 			var dg: Node = Game.main.get_node_or_null("Dodger")
-			if dg and dg.get("state") == "crashed": dg.set("state", "follow")
+			if dg and dg.get("state") == "crashed": _fly(dg)
 			boss = CraneBot.new(); boss.combat = Game.combat; boss.player = Game.player
 			if flags.has("spec"): boss.spec = CraneSpec.apply_flags(CraneSpec.by_id(String(flags.spec)))     # (boss33)
 			boss.spawn_roller = func(p: Vector3): Game.main.spawn_bot("roller", p, arena)
@@ -186,7 +192,7 @@ func _setup() -> void:
 				deck = pr; deck_y = py
 				_place_player(deck_spot, PI * 0.5)
 				var dg: Node = Game.main.get_node_or_null("Dodger")
-				if dg and dg.get("state") == "crashed": dg.set("state", "follow")
+				if dg and dg.get("state") == "crashed": _fly(dg)
 				Game.main.spawn_bot("chief", Vector3(pc.x + 1.0, py, pc.y - 2.0), pr)
 				arena = pr.grow(1.5)     # (the autoplayer's edge rule: the deck is railed, only 10.5 m across)
 			else:
@@ -408,7 +414,7 @@ func _zone_setup() -> void:
 	Game.zone_cleared.connect(func(id): if id == zone_id: zone_done = true)
 	Game.zone_entered.connect(func(id): if id == zone_id: zone_t0 = float(n) / Engine.physics_ticks_per_second)
 	var dg: Node = Game.main.get_node_or_null("Dodger")
-	if dg and dg.get("state") == "crashed" and zone_id not in ["junkyard"]: dg.set("state", "follow")
+	if dg and dg.get("state") == "crashed" and zone_id not in ["junkyard"]: _fly(dg)
 
 func _zone_step() -> void:
 	var st: Node = Game.story

@@ -31,6 +31,7 @@ const LENS_MIN := 1.7           # closest he comes to the camera
 const Pass495 := preload("res://scripts/level/dodger495/dodger495.gd")
 const Pass497 := preload("res://scripts/level/dodger497/dodger497.gd")
 const Fix354 := preload("res://scripts/level/fix354/fix354.gd")   # fix354: out of the scenery that has no collider (fly339's map)
+const L765 := preload("res://scripts/level/l765/l765.gd")
 
 var d: Node                     # systems/dodger.gd
 var phone := Device.phone()
@@ -416,6 +417,7 @@ func _orient(dt: float, pl: Node3D) -> void:
 	var jl := Vector2(clampf(-_acc_s.dot(aheadv) * 0.02, -0.5, 0.5) + fl, clampf(_acc_s.dot(sidev) * 0.02, -0.5, 0.5) - fl)
 	drone.jet_lean = drone.jet_lean.lerp(jl, 1.0 - exp(-9.0 * dt))
 	drone.jet_kick = maxf(0.0, drone.jet_kick - dt * 2.5) + clampf(_acc_s.length() * 0.008, 0.0, 0.4) * dt * 6.0
+	drone.jet_max = L765.longest(drone, fight_k)   # l765: no long flames over the fight
 
 func _tick_look(dt: float, pl: Node3D) -> void:
 	_chirp_cd -= dt
@@ -551,5 +553,5 @@ func rest() -> void:
 	var drone: Node3D = d.drone
 	if drone == null: return
 	drone.pose_pos = Vector3.ZERO; drone.pose_rot = Vector3.ZERO; drone.aperture = 1.0; drone.squint = 0.0
-	drone.jet_lean = Vector2.ZERO; drone.jet_kick = 0.0
+	drone.jet_lean = Vector2.ZERO; drone.jet_kick = 0.0; drone.jet_max = 99.0
 	act = ""; hide_t = 0.0; hide_k = 0.0; idle_t = 0.0; poi_on = false; poi_k = 0.0
