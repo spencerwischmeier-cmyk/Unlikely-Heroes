@@ -323,7 +323,7 @@ static func _arena(L, life) -> void:
 	# the stage mark under the boss drop point and hazard edging
 	var ring := MeshInstance3D.new(); var tm := TorusMesh.new(); tm.inner_radius = 4.6; tm.outer_radius = 5.4; tm.rings = 48
 	ring.mesh = tm; ring.material_override = K.mat("hazard"); ring.scale = Vector3(1, 0.03, 1); ring.position = Vector3(0, 0.03, -102)
-	L.add_child(ring)
+	ring.name = "StageRing"; L.add_child(ring)
 	for z in [-81.2, -112.8]: K.stripe(L, Vector3(0, 0, z), Vector2(42, 0.8))
 	# floor grates with a hot glow under them, and oil stains: the stage is a working deck
 	for g in [Vector3(-14, 0, -84.5), Vector3(14, 0, -84.5), Vector3(-17, 0, -97), Vector3(17, 0, -97), Vector3(-14, 0, -109.5), Vector3(14, 0, -109.5)]:
