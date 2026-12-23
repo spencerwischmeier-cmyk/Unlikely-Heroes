@@ -9,7 +9,7 @@ const Device := preload("res://scripts/device.gd")
 const ROOM := 0.72         # m from his chest to the lens
 const CHEST := 1.2         # m over his feet
 const AHEAD := 0.1        # s of his rise looked ahead
-const SHORT := 1.3         # m: a longer boom can't bring the lens this near
+const SHORT := 2.0         # m: a longer boom ends behind him even when the pivot leans ahead (his run, a fight)
 const UP := 30.0           # 1/s
 const DOWN := 6.0
 const MOST := 2.0
@@ -21,17 +21,16 @@ static var _q := PhysicsShapeQueryParameters3D.new()
 ## `now` = the lift in hand; returns the next one
 static func lift(rig: Node3D, p: Node3D, vy: float, boom: float, now: float, dt: float, ex: Array[RID]) -> float:
 	var want := 0.0
+	var lens: Vector3 = rig.global_position + (rig.pitch_node as Node3D).global_basis.z * boom
 	if boom < SHORT:
-		var lens: Vector3 = rig.global_position + (rig.pitch_node as Node3D).global_basis.z * boom
 		var chest := p.global_position + Vector3(0, CHEST + maxf(vy, 0.0) * AHEAD, 0)
 		var side2 := Vector2(lens.x - chest.x, lens.z - chest.z).length_squared()
-		if side2 < ROOM * ROOM:
-			want = clampf(chest.y + sqrt(ROOM * ROOM - side2) - lens.y, 0.0, MOST)
-			if want > 0.0:
-				_ball.radius = 0.16
-				_q.shape = _ball; _q.collision_mask = 1; _q.exclude = ex
-				_q.transform = Transform3D(Basis(), lens); _q.motion = Vector3(0, want, 0)
-				var r := rig.get_world_3d().direct_space_state.cast_motion(_q)
-				if r.size() > 0: want *= r[0]
+		if side2 < ROOM * ROOM: want = clampf(chest.y + sqrt(ROOM * ROOM - side2) - lens.y, 0.0, MOST)
 	if want <= 0.0 and now < 0.002: return 0.0
-	return lerpf(now, want, 1.0 - exp(-(UP if want > now else DOWN) * dt))
+	var next := lerpf(now, want, 1.0 - exp(-(UP if want > now else DOWN) * dt))
+	# never up into anything, the way back down included (he may have moved under a roof by then)
+	_ball.radius = 0.16
+	_q.shape = _ball; _q.collision_mask = 1; _q.exclude = ex
+	_q.transform = Transform3D(Basis(), lens); _q.motion = Vector3(0, next, 0)
+	var r := rig.get_world_3d().direct_space_state.cast_motion(_q)
+	return next * r[0] if r.size() > 0 else next
