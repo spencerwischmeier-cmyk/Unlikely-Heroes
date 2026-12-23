@@ -8,6 +8,7 @@ extends Node
 ##   POP   slid off by a take-over instead (ph "pop": 0.25 s under a cower / run clip)
 ##   STAY  still on the seat or wall 3 s after the drop
 ##   SNAP  their body (the model node) moved more than 0.25 m in one frame, net of the holder's own walk
+##         (run with `--fixed-fps 60` before the `--`: on a slow machine a frame is long enough to trip this)
 ##   PANIC within 6 s: cowering, or walking off at run speed (4+ m/s), or gone
 ## The next trial waits 25 s after the last bot is gone. PASS: every trial has someone followed, no POP, STAY or SNAP,
 ## and everyone followed reaches PANIC.
