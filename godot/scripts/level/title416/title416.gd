@@ -15,6 +15,7 @@ extends RefCounted
 ##    theme now carries on under the loading screen until the intro's own cue.
 ##  - The intro's end: the HUD fades in as the letterbox opens instead of popping on.
 ## Shared edits: two hook lines in menus._start (press at the top, started at the end).
+const O1073 := preload("res://scripts/level/o1073/o1073.gd")
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-title416")
 const DIP := 0.22         # s, title -> black
 const REVEAL := 0.45      # s, black -> level
@@ -72,10 +73,11 @@ static func _run(m: Node, cont: bool) -> void:
 	var hud_was: bool = Game.hud != null and Game.hud.visible
 	_hud_hide()
 	_log("press %s" % ("continue" if cont else "new"))
+	var clock := O1073.new()      # o1073: the dip and the reveal by the wall clock
 	var t := 0.0
 	while t < DIP:
 		await tree.process_frame
-		t += tree.root.get_process_delta_time()
+		t += clock.step(tree)
 		cover.modulate.a = clampf(t / DIP, 0.0, 1.0)
 	cover.modulate.a = 1.0
 	await tree.process_frame
@@ -83,6 +85,7 @@ static func _run(m: Node, cont: bool) -> void:
 		if is_instance_valid(game_cam) and hold.current: game_cam.current = true
 		hold.queue_free()
 	_log("black, camera cut")
+	if cont: O1073.black()
 	if not is_instance_valid(m):   # (menus freed by a Quit to Title / reload mid-move: nothing left to reveal)
 		if is_instance_valid(layer): layer.queue_free()
 		return
@@ -91,7 +94,7 @@ static func _run(m: Node, cont: bool) -> void:
 	var black := 0.0
 	while true:
 		await tree.process_frame
-		black += tree.root.get_process_delta_time()
+		black += clock.step(tree)
 		if not is_instance_valid(layer): return
 		var ls := _loading()
 		if ls != null:
@@ -101,7 +104,7 @@ static func _run(m: Node, cont: bool) -> void:
 		if not is_instance_valid(m) or str(m.get("state")) == "title":   # (back on the title: nothing to reveal)
 			layer.queue_free(); return
 		var gone: bool = not is_instance_valid(tr) or not tr.visible or tr.modulate.a < 0.98
-		if gone and black >= MIN_BLACK: break
+		if gone and black >= MIN_BLACK and not (cont and clock.building()): break
 		if black > 4.0: break   # (never hold black past boot299's own cap)
 	var cs2: Node = Game.main.get_node_or_null("Cutscenes")
 	var cut_on: bool = cs2 != null and str(cs2.get("playing")) not in ["", "<null>"]
@@ -111,7 +114,7 @@ static func _run(m: Node, cont: bool) -> void:
 	while t < REVEAL:
 		await tree.process_frame
 		if not is_instance_valid(layer): return
-		t += tree.root.get_process_delta_time()
+		t += clock.step(tree)
 		cover.modulate.a = 1.0 - clampf(t / REVEAL, 0.0, 1.0)
 		if not shown and t >= REVEAL * 0.6 and hud_was: shown = true; _hud_show()
 	layer.queue_free()

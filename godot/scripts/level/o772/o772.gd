@@ -15,14 +15,18 @@ const STEPS := 2
 const SINGLE := 10      # the first ones, one a frame: the floor dressing and the grass are one tick each
 
 static var _easing := false
+static var _black := false      # o1073: nothing to be seen, more ticks a frame
+static func black(steps: int) -> void:
+	if _easing: _black = true; Engine.max_physics_steps_per_frame = steps
+
 ## menus._start, last line
 static func pressed(tree: SceneTree) -> void:
 	if not ON or _easing or Engine.max_physics_steps_per_frame <= STEPS: return
-	_easing = true
+	_easing = true; _black = false
 	var was := Engine.max_physics_steps_per_frame
 	Engine.max_physics_steps_per_frame = 1
 	for i in TICKS:
 		await tree.physics_frame
-		if i == SINGLE: Engine.max_physics_steps_per_frame = STEPS
+		if i == SINGLE and not _black: Engine.max_physics_steps_per_frame = STEPS
 	Engine.max_physics_steps_per_frame = was
 	_easing = false
