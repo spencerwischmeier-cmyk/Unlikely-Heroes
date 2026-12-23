@@ -9,6 +9,7 @@ extends "res://scripts/enemy.gd"
 ##   Unstick     rolling into a container or wall on its way, it slides along it (enemy.gd wall_steer(),
 ##               `--no-unstick` off)
 
+const F914 := preload("res://scripts/level/f914/f914.gd")         # f914: gets off railings and posts
 const I856 := preload("res://scripts/level/i856/i856.gd")         # i856: landings answer the floor
 const G38Curve := preload("res://scripts/level/difficulty_curve.gd")   # gentle38: bump pause per zone row
 const Crew194 := preload("res://scripts/level/crew194/crew194.gd")      # crew194: one bump grace for the whole crew
@@ -140,6 +141,7 @@ func _physics_process(dt: float) -> void:
 		velocity.z = lerpf(velocity.z, want.z, 1.0 - exp(-4.0 * dt))
 	velocity.y -= 25.0 * dt
 	move_and_slide()
+	F914.settle(self, dt)
 	if not O696.ON or not in_zone(): clamp_to_zone()
 	# rolling + facing
 	var sp := flat.length()
