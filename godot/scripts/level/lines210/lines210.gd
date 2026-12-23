@@ -22,7 +22,7 @@ static var deferred: Array = [] # [id, zone index] asked during a cutscene, said
 static var _cs: Node
 
 static func now() -> float:
-	return Time.get_ticks_msec() / 1000.0
+	return preload("res://scripts/level/f939/f939.gd").sec()
 
 ## voice176 priority for this id, or -1 to leave it to voice176
 static func prio(id: String) -> int:

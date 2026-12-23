@@ -39,7 +39,7 @@ func _ready() -> void:
 	process_priority = -50      # before systems/dodger.gd runs the follow this frame
 	if do_calls: Game.combat_event.connect(func(kind, _at): ev[String(kind)] = _now())
 
-func _now() -> float: return Time.get_ticks_msec() * 0.001
+func _now() -> float: return preload("res://scripts/level/f939/f939.gd").sec()
 
 ## the combat event a queued Dodger call answers ("dodger_<voice kind>[First]_<n>", systems/dodger.gd CALL_VOICE)
 func _kind_of(id: String) -> String:

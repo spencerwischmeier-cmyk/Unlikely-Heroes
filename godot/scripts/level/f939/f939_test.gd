@@ -45,6 +45,7 @@ func _process(dt: float) -> void:
 			get_tree().create_timer(3.0, not preload("res://scripts/level/f939/f939.gd").ON).timeout.connect(func(): fired[0] = Time.get_ticks_msec())
 		1:
 			if t < 1.0: return
+			for b in get_tree().get_nodes_in_group("bots"): Game.combat.aimers[b.get_instance_id()] = preload("res://scripts/level/f939/f939.gd").ms() + 5000; break     # one enemy is taking aim
 			a.merge(_look()); at = Time.get_ticks_msec(); step = 2
 			Game.main.get_node("Menus").open_pause()
 			_say("paused: %s" % a)
@@ -55,6 +56,9 @@ func _process(dt: float) -> void:
 		3:
 			if t < 0.3: return
 			step = 4
+			var turns := 0
+			for k in Game.combat.aimers: if Game.combat.is_aiming(instance_from_id(k)): turns += 1
+			_say("enemies still holding their turn to shoot: %d of %d" % [turns, Game.combat.aimers.size()])
 			var b := _look()
 			_say("resumed after %.0f s: %s" % [secs, b])
 			_say("fight clock went on by %.1f s, people's by %.1f, the hold for the loudspeaker had %.1f s left of %.1f" % [b.card - a.card, b.life - a.life, b.hold, a.hold])
