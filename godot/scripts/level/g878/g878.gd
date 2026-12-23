@@ -1,7 +1,7 @@
 extends RefCounted
 ## g878 (`--no-g878` = as before; PC only): small things standing inside each other, all areas. Builds on g811 (terrace only).
-##   tidy    thirteen things the panic dropped lay inside a neighbour (a suitcase in a duffel bag, sandbags in rubble, a cone in a
-##           rock). Each lies a step aside now (10 to 120 cm); found by comparing the drawn shapes of 21,000 small things
+##   tidy    nineteen things (six more with g905) the panic dropped lay inside a neighbour (a suitcase in a duffel bag, sandbags in rubble, a cone in a
+##           rock). Each lies a step aside now (0.3 to 2.3 m); found by comparing the drawn shapes of 21,000 small things
 ##   react   React44's and React73's loose things step aside in every area, not only on the terrace, and keep out of the
 ##           wheelbarrow that stands in the gardens (g811.gd asks here)
 ## Places only: nothing new, no colliders, no random draws.
@@ -14,10 +14,11 @@ static var LOG: bool = OS.get_cmdline_user_args().has("--g878-log")
 const MOVE := {
 	Chaos_scatter_docks = { sandbags = { 0: Vector3(0.85, 0, 0.85) }, suitcase_mustard = { 0: Vector3(0, 0, -0.5) }, duffel = { 0: Vector3(0.28, 0, 0.28) } },
 	Chaos_scatter_west = { duffel = { 9: Vector3(-0.37, 0, 0.15) }, suitcase_teal = { 13: Vector3(-0.3, 0, 0) } },
-	Chaos_approach = { duffel = { 3: Vector3(-0.6, 0, 0) } },
-	Chaos_scrapline = { duffel = { 2: Vector3(0.23, 0, -0.55), 9: Vector3(0.21, 0, -0.21), 11: Vector3(0.49, 0, 0.49) } },
+	Chaos_approach = { duffel = { 3: Vector3(-0.6, 0, 0) }, suitcase_mustard = { 1: Vector3(-0.21, 0, 0.21) } },
+	Chaos_scrapline = { duffel = { 2: Vector3(0.23, 0, -0.55), 9: Vector3(0.21, 0, -0.21), 11: Vector3(0.49, 0, 0.49) }, suitcase_teal = { 6: Vector3(1.41, 0, -1.41) } },
 	Chaos_market = { suitcase_teal = { 1: Vector3(-0.19, 0, 0.46) }, cone = { 0: Vector3(0.5, 0, 0) } },
-	Chaos_gangway = { cone = { 0: Vector3(0.4, 0, 0), 1: Vector3(-0.28, 0, -0.28) } },
+	Chaos_gangway = { "cone": { 0: Vector3(0.4, 0, 0), 1: Vector3(-0.28, 0, -0.28) }, "kit/crate_small": { 3: Vector3(1.4, 0, 0), 4: Vector3(0.28, 0, -1.06), 5: Vector3(2.22, 0, -0.6) } },      # g905: a pile of boxes in each other and in a container
+	Chaos_balloon_line = { duffel = { 2: Vector3(0.43, 0, 0.25) } },
 }
 ## [place, radius]: things React44 and React73 can't see because they have no collider
 const TAKEN := [[Vector3(-64.2, 9.0, 1.3), 1.0], [Vector3(-61.0, 9.0, 2.3), 1.5], [Vector3(-62.6, 9.0, 3.3), 0.8], [Vector3(-65.6, 9.0, 2.4), 1.0]]      # the wheelbarrow, the greenhouse, the hedge, the sacks and the rake
