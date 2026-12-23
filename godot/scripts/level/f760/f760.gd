@@ -45,7 +45,7 @@ static func on_deck(p: Vector3) -> bool:
 
 ## enemy_roller.gd: is Vesk covered from this Roller's blast?
 static func covered(b: Node3D) -> bool:
-	return ON and on_deck(b.global_position) and walled(mid(b))
+	return ON and (on_deck(b.global_position) or load("res://scripts/level/f1043/f1043.gd").arena(b)) and walled(mid(b))
 
 ## enemy_chief.gd: where a rivet leaves from
 static func muzzle(b: Node3D, m: Vector3) -> Vector3:
