@@ -386,6 +386,7 @@ func _person_step(it: Dictionary, dt: float, pp: Vector3, d: float, frame: int) 
 				clip = "wave" if it.kind != "chat" else "look"; face = atan2(pp.x - it.pos.x, pp.z - it.pos.z)
 		if it.kind == "water" and d < 3.0: clip = "look"; face = atan2(pp.x - it.pos.x, pp.z - it.pos.z)
 		if it.kind == "chat" and it.greet <= 0.0 and d >= 8.0: clip = it.base
+	clip = preload("res://scripts/level/l763/l763.gd").shouter(clip, t, it.ph) if not scared and it.cheer == "" else clip      # l763
 	if Life77.held(it) and not scared:       # life77: a greeting, a cheer or a duck from a fight
 		clip = it.h77c; face = it.h77f; want_off = 0.0
 	if it.kind == "stall" or it.kind == "chat" or it.kind == "peek" or it.kind == "water":

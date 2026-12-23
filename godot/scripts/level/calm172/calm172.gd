@@ -23,6 +23,7 @@ const KEEP_STORY := 0.5      # at most this share of the luggage goes
 const WRECK_LINE := 3.5      # a toppled stall this close to the walking line goes
 const O620 := preload("res://scripts/level/o620/o620.gd")   # o620: positions side by side
 const F360 := preload("res://scripts/level/farlife360/farlife360.gd")
+const L763 := preload("res://scripts/level/l763/l763.gd")
 const MIN_GAP := 1.15
 const HERO_GAP := 0.95
 const SPACING_R := 30.0      # people within this of Vesk are checked
@@ -217,8 +218,8 @@ func _process(dt: float) -> void:
 			var dir := dv / dd if dd > 0.01 else Vector2(cos(i * 2.4 + j), sin(i * 2.4 + j))
 			var move := minf(MIN_GAP - dd, step * 2.0)
 			var qa: bool = a.state == "queue" or a.get("u371_on", false); var qb: bool = b.state == "queue" or b.get("u371_on", false)   # (use371: someone at a prop stays put)
-			if qa: _nudge(cr, b, -dir * move)
-			elif qb: _nudge(cr, a, dir * move)
+			if qa: _nudge(cr, b, L763.round_them(b, a, -dir * move))      # l763: a walker goes round them
+			elif qb: _nudge(cr, a, L763.round_them(a, b, dir * move))
 			else:
 				_nudge(cr, a, F360.give2(a, b, dir * move * 0.5))     # farlife360: a walker steps round a stander, not shoves it along
 				_nudge(cr, b, F360.give2(b, a, -dir * move * 0.5))

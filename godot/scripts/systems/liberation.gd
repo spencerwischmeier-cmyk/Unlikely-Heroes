@@ -42,6 +42,7 @@ const AREAS := {
 }
 const SPECIES := {"frog": "cit_frog", "bird": "cit_bird", "mole": "cit_mole", "goat": "cit_goat"}
 const BARK := {"cit_frog": "frog", "cit_bird": "bird", "cit_mole": "mole", "cit_goat": "goat"}
+const L763 := preload("res://scripts/level/l763/l763.gd")   # l763: the tipper stops where the floor ends, and gets their own patch back
 const WHO := {"frog": "dockhand", "bird": "traveler", "mole": "shopkeeper", "goat": "tourist"}
 const G710 := preload("res://scripts/level/g710/g710.gd")      # g710: people keep out of the stalls set back up
 const STALLS := ["res://models/market/mk_stall_fruit.glb", "res://models/market/mk_stall_pots.glb", "res://models/market/mk_stall_spice.glb"]
@@ -601,7 +602,7 @@ func _tips(dt: float) -> void:
 		_drop_person(p); p = {}
 	if p.is_empty(): return
 	p.lib = true; p.area = a; p.area_home = p.home; p.tipper = true
-	tipping = { area = a, p = p, t = 0.0, path_t = 0.0, said = false, paid = false }
+	tipping = { area = a, home = p.home, p = p, t = 0.0, path_t = 0.0, said = false, paid = false }
 	if debug: print("[liberation] tip in %s from a %s" % [a, AREAS[a].who])
 
 ## a story fight or set piece is on, or a side job is running (the Pop-Up Gallery is in the docks): no tip now
@@ -625,10 +626,11 @@ func _tip_step(dt: float) -> void:
 	var d: float = (p.pos as Vector3).distance_to(pp)
 	if not tp.said:
 		if d > 34.0 or tp.t > 25.0 or _bots_near(pp, 18.0) or _busy():
+			L763.tip_over(p, tp)
 			if O742.ON: _gave_up.append(p)      # (still a tipper: the calm-life passes leave him alone until then)
 			else: p.tipper = false
 			tipping = {}; tip_check = 6.0; return   # Vesk moved on: another time
-		if d < 2.6 and preload("res://scripts/level/voice498/voice498.gd").citizen_ok() and not (Snd.voice_player and Snd.voice_player.playing and not OS.get_cmdline_user_args().has("--no-dodger199-voice")):   # dodger199: not over a cast line
+		if (d < 2.6 or L763.tip_near(crowd, p, d)) and preload("res://scripts/level/voice498/voice498.gd").citizen_ok() and not (Snd.voice_player and Snd.voice_player.playing and not OS.get_cmdline_user_args().has("--no-dodger199-voice")):   # dodger199: not over a cast line
 			tp.said = true; tp.t = 0.0
 			crowd._react(p, "wave", 4.0)
 			var len := _say(p, preload("res://scripts/level/roam496/roam496.gd").tip_line(AREAS[tp.area].who, tp.area), 1.0)   # roam496: a thank-you when the thing is already found
@@ -657,7 +659,7 @@ func _tip_step(dt: float) -> void:
 		if Game.hud and Game.hud.has_method("toast_small"): Game.hud.toast_small("A TIP FROM A GRATEFUL %s" % String(WHO[AREAS[tp.area].who]).to_upper(), Color(1.0, 0.85, 0.4))
 		if debug or test > 0: print("[liberation] tip paid in %s: %d sprockets" % [tp.area, n * 10])
 	if tp.paid and tp.t > tp.pay_at + 2.5:
-		p.tipper = false; crowd._react(p, "hop", 1.0); tipping = {}
+		L763.tip_over(p, tp); p.tipper = false; crowd._react(p, "hop", 1.0); tipping = {}
 
 # ------------------------------------------------------------------ headless check (--liberation-test=1|2)
 var _ts := 0

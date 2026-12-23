@@ -1,0 +1,213 @@
+extends Node
+## l763 logger (`--l763-log=<out.tsv>`): townsfolk in free roam, on a finished save (roam495_probe.gd `--roam495-make`, use a
+## copy): `--auto-continue --no-cutscenes --save=X --l763-log=out.tsv [--l763-areas=plaza,docks] [--l763-secs=50]`, or live after a
+## boss kill. Vesk stands at two spots by people in each area for `secs`; everyone with a skeleton within NEAR m is watched:
+##   FROZEN   shown, the clip's time stood still for 1.5 s
+##   GLIDE    travelled over 0.4 m/s for 0.6 s in a clip without steps
+##   MARCH    a clip with steps, but under 0.15 m covered in 1.5 s
+##   JITTER   over 1 m of way in 3 s for under 0.3 m gained, or over 400 degrees of turning for under 60
+##   GESTURE  one canned gesture (hop, wave, shout, cower) for over 6 s on end
+##   REPEAT   the same gesture begun 5 times in 20 s
+##   PACE     six stops in a row at the same two spots within 100 s
+##   NOPATH   a crowd person in state "walk" that gained under 0.3 m in 4 s
+## One row per spell: time, area, kind, how long, who (system, species, id), place, distance, on screen, what they were doing.
+const NEAR := 45.0
+const P245 := preload("res://scripts/level/roam245/roam245_probe.gd")
+const STEPS := ["run", "walk", "sneak", "gait"]
+const GEST := ["hop", "wave", "shout", "cower"]
+var out := ""
+var areas: Array = ["junkyard", "plaza", "docks", "terrace", "gardens", "mast", "yard"]
+var secs := 50.0
+var t := 0.0
+var f: FileAccess
+var who := {}          # AnimationPlayer instance id -> record
+var crowd: Node = null
+var by_node := {}      # node instance id -> crowd person
+var area := ""
+var settle := 0.0
+var watched := {}      # area -> person seconds
+var counts := {}       # area:kind -> [spells, seconds]
+var scan_t := 0.0
+
+func _ready() -> void:
+	process_priority = 90000
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--l763-log="): out = a.substr(11)
+		if a.begins_with("--l763-areas="): areas = Array(a.substr(13).split(","))
+		if a.begins_with("--l763-secs="): secs = a.substr(12).to_float()
+	f = FileAccess.open(out, FileAccess.WRITE)
+	f.store_line("t\tarea\tkind\tsecs\twho\tpos\tdist\tseen\twhat")
+	_run.call_deferred()
+
+func _wait(s: float) -> void:
+	await get_tree().create_timer(s, false).timeout
+
+func _run() -> void:
+	while not (Game.story != null and Game.is_complete("yard") and not Game.input_locked): await _wait(0.5)
+	await _wait(12.0)
+	crowd = Game.level.get_node_or_null("Panic/Crowd")
+	var pr := P245.new()
+	for a in areas:
+		var z := {}
+		for q in Game.story.zones: if q.id == a: z = q
+		if z.is_empty(): print("[l763] no zone ", a); continue
+		var mid: Vector3 = pr._floor_spot(z)
+		for k in 2:
+			var to := mid if k == 0 else _by_people(mid)
+			Game.player.global_position = to; Game.player.velocity = Vector3.ZERO
+			area = a; settle = 3.0
+			_close_all()
+			await _wait(secs)
+	pr.free()
+	_close_all()
+	_summary()
+	get_tree().quit()
+
+## the crowd person with the most others within 12 m, among those within 60 m of mid: stand 3 m from them
+func _by_people(mid: Vector3) -> Vector3:
+	var best := mid; var bn := -1
+	for p in crowd.people:
+		if p.state == "gone" or p.pos.distance_to(mid) > 60.0 or p.pos.distance_to(mid) < 14.0: continue
+		var n := 0
+		for q in crowd.people: if q.state != "gone" and q.pos.distance_to(p.pos) < 12.0: n += 1
+		if n > bn: bn = n; best = p.pos + Vector3(0, 0.3, 0)
+	return best
+
+func _scan() -> void:
+	by_node.clear()
+	if crowd: for p in crowd.people: by_node[p.node.get_instance_id()] = p
+	for ap in get_tree().root.find_children("*", "AnimationPlayer", true, false):
+		var id: int = ap.get_instance_id()
+		if who.has(id) or (Game.player and Game.player.is_ancestor_of(ap)): continue
+		var root: Node3D = ap.get_node_or_null(ap.root_node) as Node3D
+		if root == null or root.find_children("*", "Skeleton3D", true, false).is_empty(): continue
+		var sys := str(root.get_path()).trim_prefix("/root/Main/").get_slice("/", 0)
+		if sys == "Level": sys = "/".join(str(root.get_path()).trim_prefix("/root/Main/Level/").split("/").slice(0, 2))
+		who[id] = { ap = ap, root = root, sys = sys, h = [], acts = [], stops = [], on = {}, clip = "", at = -1.0, still = 0.0, gest = 0.0, halt = 0.0 }
+
+func _process(dt: float) -> void:
+	if get_tree().paused: return
+	t += dt
+	if area == "": return
+	scan_t -= dt
+	if scan_t <= 0.0: scan_t = 2.0; _scan()
+	settle -= dt
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or settle > 0.0: return
+	var pp: Vector3 = Game.player.global_position
+	for id in who.keys():
+		var s: Dictionary = who[id]
+		if not is_instance_valid(s.ap) or not is_instance_valid(s.root): who.erase(id); continue
+		var r: Node3D = s.root
+		var at := r.global_position
+		if not r.is_visible_in_tree() or at.distance_to(pp) > NEAR:
+			if not s.h.is_empty(): _close(s); s.h = []; s.acts = []; s.stops = []; s.still = 0.0; s.gest = 0.0; s.halt = 0.0
+			continue
+		_one(s, at, r.global_rotation.y, dt, cam, pp)
+
+func _one(s: Dictionary, at: Vector3, yaw: float, dt: float, cam: Camera3D, pp: Vector3) -> void:
+	watched[area] = float(watched.get(area, 0.0)) + dt
+	var ap: AnimationPlayer = s.ap
+	var clip := String(ap.current_animation)
+	var pos := ap.current_animation_position if clip != "" else -1.0
+	s.still = float(s.still) + dt if clip == s.clip and pos == s.at else 0.0
+	var gest := GEST.any(func(g): return clip.contains(g))
+	s.gest = float(s.gest) + dt if gest and clip == s.clip else 0.0
+	if gest and clip != s.clip:
+		s.acts.append([t, clip])
+		while t - float(s.acts[0][0]) > 20.0: s.acts.pop_front()
+	if clip != s.clip: s.clip_t = t
+	var ct: float = t - float(s.get("clip_t", t))      # how long this clip has run: the windows below lie inside it
+	s.clip = clip; s.at = pos
+	var h: Array = s.h
+	var l: Array = h[h.size() - 1] if not h.is_empty() else [t, at, yaw, 0.0, 0.0, 0.0]
+	var d := Vector2(at.x - l[1].x, at.z - l[1].z).length()
+	var tn := angle_difference(l[2], yaw)
+	h.append([t, at, yaw, float(l[3]) + d, float(l[4]) + absf(tn), float(l[5]) + tn])
+	while t - float(h[0][0]) > 4.1: h.pop_front()
+	var steps := STEPS.any(func(g): return clip.contains(g))
+	var info := { at = at, dist = at.distance_to(pp), seen = cam.is_position_in_frustum(at + Vector3(0, 0.9, 0)) }
+	_mark(s, "FROZEN", float(s.still) > 1.5, info)
+	var a6 := _back(h, 0.6); var a15 := _back(h, 1.5); var a3 := _back(h, 3.0); var a4 := _back(h, 4.0)
+	_mark(s, "GLIDE", ct > 0.8 and not a6.is_empty() and not steps and _net(a6, at) > 0.24, info)
+	_mark(s, "MARCH", ct > 1.5 and not a15.is_empty() and steps and _net(a15, at) < 0.15 and ap.speed_scale > 0.2, info)
+	var last: Array = h[h.size() - 1]
+	_mark(s, "JITTER", not a3.is_empty() and ((last[3] - a3[3] > 1.0 and _net(a3, at) < 0.3) or (last[4] - a3[4] > TAU * 400.0 / 360.0 and absf(last[5] - a3[5]) < PI / 3.0)), info)
+	_mark(s, "GESTURE", float(s.gest) > 6.0, info)
+	_mark(s, "REPEAT", s.acts.filter(func(x): return x[1] == clip).size() >= 5, info)
+	var p = _person(s)
+	var wk: bool = p != null and p.state == "walk"
+	s.walk_t = float(s.get("walk_t", 0.0)) + dt if wk else 0.0
+	_mark(s, "NOPATH", s.walk_t > 4.0 and not a4.is_empty() and _net(a4, at) < 0.3, info)
+	# stops: 1 s without moving, after having moved off
+	var hm := _back(h, 1.0)
+	if not hm.is_empty():
+		if _net(hm, at) < 0.1:
+			if s.stops.is_empty() or (s.stops[s.stops.size() - 1][1] as Vector3).distance_to(at) > 1.5:
+				s.stops.append([t, at])
+				if s.stops.size() > 6: s.stops.pop_front()
+	var pace := false
+	if s.stops.size() == 6 and t - float(s.stops[0][0]) < 100.0:
+		pace = true
+		for k in range(2, 6): if (s.stops[k][1] as Vector3).distance_to(s.stops[k - 2][1]) > 1.5: pace = false
+	_mark(s, "PACE", pace, info)
+
+func _back(h: Array, sec: float) -> Array:
+	if h.is_empty() or t - float(h[0][0]) < sec: return []
+	var lo := 0; var hi := h.size() - 1
+	while lo < hi:
+		var m := (lo + hi + 1) / 2
+		if t - float(h[m][0]) >= sec: lo = m
+		else: hi = m - 1
+	return h[lo]
+
+func _net(a: Array, at: Vector3) -> float:
+	return Vector2(at.x - a[1].x, at.z - a[1].z).length()
+
+func _person(s: Dictionary):
+	var n: Node = s.root
+	for k in 3:
+		if n == null: return null
+		if by_node.has(n.get_instance_id()): return by_node[n.get_instance_id()]
+		n = n.get_parent()
+	return null
+
+func _mark(s: Dictionary, kind: String, now: bool, info: Dictionary) -> void:
+	if now:
+		if not s.on.has(kind): s.on[kind] = { t0 = t, info = info, what = _what(s), seen = 0, n = 0 }
+		s.on[kind].n += 1
+		if info.seen: s.on[kind].seen += 1
+	elif s.on.has(kind): _end(s, kind)
+
+func _what(s: Dictionary) -> String:
+	var w := "clip=%s x%.2f" % [s.clip, s.ap.speed_scale]
+	var p = _person(s)
+	if p != null:
+		w += " st=%s react=%s t=%.1f sp=%.1f role=%s lib=%s act=%s near=%s off=%s pi=%d/%d want=%s" % [p.state, p.react, p.t, p.speed, p.role, p.get("lib", false), p.active, p.near, p.off, p.pi, p.path.size(), p.want_path]
+		for k in ["u371", "sl", "l495", "l495c", "keeper", "tipper", "s490", "creep"]: if p.has(k): w += " " + k
+	return w
+
+func _end(s: Dictionary, kind: String) -> void:
+	var o: Dictionary = s.on[kind]
+	s.on.erase(kind)
+	var dur: float = t - float(o.t0)
+	var i: Dictionary = o.info
+	f.store_line("%.1f\t%s\t%s\t%.1f\t%s#%d\t%s\t%.0f\t%d%%\t%s" % [o.t0, area, kind, dur, s.sys, s.root.get_instance_id() % 100000 if is_instance_valid(s.root) else 0, (i.at as Vector3).snapped(Vector3.ONE * 0.1), i.dist, 100 * o.seen / maxi(1, o.n), o.what])
+	var c: Array = counts.get_or_add(area + "\t" + kind, [0, 0.0])
+	c[0] += 1; c[1] += dur
+
+func _close(s: Dictionary) -> void:
+	for k in s.on.keys(): _end(s, k)
+
+func _close_all() -> void:
+	for id in who:
+		var s: Dictionary = who[id]
+		if is_instance_valid(s.ap): _close(s)
+		s.on = {}; s.h = []; s.acts = []; s.stops = []; s.still = 0.0; s.gest = 0.0
+	f.flush()
+
+func _summary() -> void:
+	for a in watched: print("[l763] %s watched %.0f person s" % [a, watched[a]])
+	var ks := counts.keys(); ks.sort()
+	for k in ks: print("[l763] %s\t%d spells\t%.0f s" % [k, counts[k][0], counts[k][1]])
+	print("[l763] done")

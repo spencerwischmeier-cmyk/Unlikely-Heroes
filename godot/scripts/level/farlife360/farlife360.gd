@@ -28,6 +28,7 @@ const CL496 := preload("res://scripts/level/citlook496/citlook496.gd")   # citlo
 const D364 := preload("res://scripts/level/danger364/danger364.gd")
 const O620 := preload("res://scripts/level/o620/o620.gd")   # o620: people at rest
 const C498 := preload("res://scripts/level/crowd498/crowd498.gd")   # crowd498: cheaper while off screen
+const L763 := preload("res://scripts/level/l763/l763.gd")
 static func a(f: String) -> bool: return OS.get_cmdline_user_args().has(f)
 static var ON := not a("--no-farlife360")
 var on_stride := not a("--no-farlife360-stride")
@@ -52,7 +53,7 @@ static func give(x: Dictionary, y: Dictionary, kx: Vector3) -> Vector3:
 	if not on_push: return kx
 	var sx: bool = x.state == "react" or x.state == "cower" or D364.holding(x)    # (danger364: one stopped to look is standing too)
 	var sy: bool = y.state == "react" or y.state == "cower" or D364.holding(y)
-	if sx == sy: return kx
+	if sx == sy: return kx + L763.head_on(x, y, kx)      # l763: two walkers head on
 	if sx and y.state == "walk": return kx * (STILL_SHARE * 2.0)
 	if sy and x.state == "walk":
 		var h := Vector3(sin(float(x.yaw)), 0.0, cos(float(x.yaw)))
@@ -87,7 +88,7 @@ func _process(dt: float) -> void:
 	for p in O620.awake(crowd):
 		if O620.ON and p.active:
 			if p.near and p.d620 < C256_OWN and p.has("c256") and p.has("f360"): p.own620 = 1; continue      # o620: crowd256 has the feet, nothing here is used
-			if p.own620 == 2 and not p.state in WALKS: continue      # ... and people standing need no ground speed until they walk
+			if p.own620 == 2 and not p.state in WALKS and not L763.bent(p): continue      # ... and people standing need no ground speed until they walk
 		var ap: AnimationPlayer = p.ap
 		if ap == null or p.state == "gone": continue
 		var n: Node3D = p.node
@@ -121,11 +122,11 @@ func _process(dt: float) -> void:
 			if O620.CHECK: p.old620 = p.get("old620", 0.0) + pdt
 			if (fr + int(r.ph)) % FAR_EVERY == 0 and ((fr + int(r.ph)) % (FAR_EVERY * 4) == 0 or not C498.off(n.position)):      # crowd498: hardly ever off screen
 				ap.advance(r.adt); r.adt = 0.0; n_far += 1; p.old620 = 0.0
-		elif O620.ON and not r.far and r.v < 0.01 and p.active and not p.state in WALKS: p.own620 = 2; continue
+		elif O620.ON and not r.far and r.v < 0.01 and p.active and not p.state in WALKS and not L763.bent(p): p.own620 = 2; continue
 		elif r.far:
 			r.far = false; r.adt = 0.0                 # crowd.gd has it again (it set active and the callback mode itself)
 		# STRIDE past crowd256's range: the species' own stride, the same rule crowd256 uses near
-		if on_stride and not p.near and p.state in WALKS:
+		if on_stride and not p.near and (p.state in WALKS or L763.bent(p)):
 			var cn := CL496.step(p, r.v, pdt)
 			var strides: Dictionary = CL496.strides(p, C256.STRIDE.get(p.get("species", ""), {}))
 			if strides.has(cn) and String(ap.current_animation) == cn:
