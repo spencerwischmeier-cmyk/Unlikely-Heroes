@@ -109,7 +109,13 @@ func _row(place: String, kd: String, want: String, old: String, now: String, u: 
 	var key := "%s\tdrawn %s\t%s -> %s\t%s\t%s\t%s" % [place, kd, old, now, "ok" if now == want else ("-" if want == "" else "WRONG"), "" if u.is_empty() else _nm(u.node), why + _box(p)]
 	if not rows.has(key): rows[key] = [0, "%s %s %s" % [isle, p.snappedf(0.1), _nm(col)]]
 	rows[key][0] += 1
-	if _all: print("[i695-at] %s %s %s | drawn %.3f over it, %s" % [p.snappedf(0.01), _nm(col), key.replace("\t", " | "), 0.0 if u.is_empty() else u.y - p.y, "" if u.is_empty() else F.S._key(u.mat)])
+	if _all: print("[i695-at] %s %s %s | drawn %.3f over it, %s" % [p.snappedf(0.01), _nm(col), key.replace("\t", " | "), 0.0 if u.is_empty() else u.y - p.y, "" if u.is_empty() else F.S._key(u.mat)] + _shot(p, col))
+
+## (`--i695-shot`) what a bolt into the ground there meets, and whether it leaves a scorch mark (a glowing look takes none)
+func _shot(p: Vector3, col: Node) -> String:
+	if not OS.get_cmdline_user_args().has("--i695-shot"): return ""
+	const HS := preload("res://scripts/level/hitsurf381/hitsurf381.gd"); const I336 := preload("res://scripts/level/impactfx336/impactfx336.gd")
+	return " | shot %s%s" % [HS.surf(col, p, I336.resolve(col, p), Vector3.UP), " no mark" if HS.flags_at(p, Vector3.UP) & (HS.GLOW | HS.SIGN) else ""]
 
 ## what the game's box lookup took for the ground there
 func _box(p: Vector3) -> String:

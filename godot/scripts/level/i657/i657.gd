@@ -8,6 +8,7 @@ extends Node
 ## His own landing puff took the colour of the floor he had left; now it is the floor he comes down on.
 ## Hooks: kick216._surface() and _pre_step(). Dev: `--i657-log`, `--i657-probe`, `--i657-test`, `--i657-shots=<prefix>`.
 const Device := preload("res://scripts/device.gd")
+const I830 := preload("res://scripts/level/i830/i830.gd")
 const D := preload("res://scripts/level/i657/i657_drawn.gd")
 const S435 := preload("res://scripts/level/spike435/spike435.gd")
 const READY_F := 460             # after the areas, the batcher and the look passes
@@ -70,7 +71,7 @@ func _ask(p: Vector3) -> String:
 	var now := Time.get_ticks_msec()
 	if p.distance_squared_to(_at) < 0.01 and now - _t < 1000: return _kind
 	var t0 := Time.get_ticks_usec()
-	var u := drawn.boxed(p)
+	var u := {kind = "metal"} if I830.on_grate(p) else drawn.boxed(p)
 	_at = p; _t = now; _kind = "" if u.is_empty() else String(u.kind)
 	t0 = Time.get_ticks_usec() - t0
 	stats.asked += 1; stats.us += t0; stats.worst = maxi(stats.worst, t0)
