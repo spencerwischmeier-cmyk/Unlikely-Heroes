@@ -9,6 +9,7 @@ extends "res://scripts/enemy.gd"
 ##   Unstick     rolling into a container or wall on its way, it slides along it (enemy.gd wall_steer(),
 ##               `--no-unstick` off)
 
+const I856 := preload("res://scripts/level/i856/i856.gd")         # i856: landings answer the floor
 const G38Curve := preload("res://scripts/level/difficulty_curve.gd")   # gentle38: bump pause per zone row
 const Crew194 := preload("res://scripts/level/crew194/crew194.gd")      # crew194: one bump grace for the whole crew
 const T259 := preload("res://scripts/level/tell259/tell259.gd")         # tell259: a bump lands after a short grumble + lamp flick
@@ -126,7 +127,7 @@ func _physics_process(dt: float) -> void:
 	bump_cd -= dt; backoff = maxf(0.0, backoff - dt)
 	var on_floor := is_on_floor()
 	if on_floor and not landed:
-		landed = true; FX.puff(global_position + Vector3(0, 0.1, 0), Color(1, 0.85, 0.5)); Snd.at("land", global_position, -6)
+		landed = true; FX.puff(global_position + Vector3(0, 0.1, 0), I856.tint(global_position, Color(1, 0.85, 0.5))); Snd.at("land", global_position, -6); I856.land(self)
 	var flat := Vector3(velocity.x, 0, velocity.z)
 	if on_floor and stun <= 0.0:
 		var want := Vector3.ZERO
