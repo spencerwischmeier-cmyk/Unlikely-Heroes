@@ -8,6 +8,7 @@ extends RefCounted
 ## Same stains, sizes and colours otherwise; no random draws, so no other dressing moves. Puddles and light pools are not touched.
 const Device := preload("res://scripts/device.gd")
 const G752 := preload("res://scripts/level/g752/g752.gd")
+const G1077 := preload("res://scripts/level/g1077/g1077.gd")
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-i919")
 static var LOG: bool = OS.get_cmdline_user_args().has("--i919-log")
 const KINDS := ["blot", "decal_blot", "decal_slab", "decal_crack", "decal_speck"]
@@ -25,7 +26,7 @@ static func walls(kind: String, d: Dictionary) -> bool:
 
 ## one batch of floor stains (`d.xf` with `d.col`), before it is built. `ray` = the look's own _ray
 static func floors(kind: String, d: Dictionary, ray: Callable) -> void:
-	if not on() or not KINDS.has(kind) or d.mesh is QuadMesh: return
+	if not on() or not (KINDS.has(kind) or kind == "decal_slab810" and G1077.ON) or d.mesh is QuadMesh: return      # g1077: g810's patches too
 	var xf := []; var col := []
 	for i in d.xf.size():
 		stats.seen += 1
