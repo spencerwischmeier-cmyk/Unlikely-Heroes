@@ -10,6 +10,7 @@ extends RefCounted
 const Device := preload("res://scripts/device.gd")
 const M := preload("res://scripts/mats.gd")
 const J500 := preload("res://scripts/level/jobs500/jobs500.gd")
+const G847 := preload("res://scripts/level/g847/g847.gd")      # g847: round parts shaded round
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-pick505") and Device.tier() == "pc"
 static var _m := {}
 
@@ -21,7 +22,7 @@ static func dark() -> Material: return _once("dark", func(): return M.std(Color(
 
 ## a flat part in the XY plane: `prof` = [radius, half thickness] from the bore out; `rim` = the outline's radius at an
 ## angle, joined on after the last profile ring with a bevel of `bv`; `ang` = the angles the outline is cut at
-static func _plate(prof: Array, rim: Callable, ang: PackedFloat32Array, half: float, bv: float) -> ArrayMesh:
+static func _plate(prof: Array, rim: Callable, ang: PackedFloat32Array, half: float, bv: float, disc := false) -> ArrayMesh:
 	var vs := PackedVector3Array(); var ns := PackedVector3Array()
 	var quad := func(a: Vector3, b: Vector3, c: Vector3, d: Vector3, out: Vector3) -> void:
 		for t in [[a, b, c], [a, c, d]]:
@@ -30,6 +31,11 @@ static func _plate(prof: Array, rim: Callable, ang: PackedFloat32Array, half: fl
 			n = n.normalized()
 			var ok := n.dot(out) >= 0.0
 			for p in (t if ok else [t[0], t[2], t[1]]): vs.append(p); ns.append(n if ok else -n)
+	# g847: a band of a ring: its corners' normals turn with the ring (`n0` at the first angle, `n1` at the second)
+	var band := func(a: Vector3, b: Vector3, c: Vector3, d: Vector3, n0: Vector3, n1: Vector3) -> void:
+		var ok := (c - a).cross(b - a).dot(n0 + n1) >= 0.0
+		for k in ([0, 1, 2, 0, 2, 3] if ok else [2, 1, 0, 3, 2, 0]):
+			vs.append([a, b, c, d][k]); ns.append((n0 if k == 0 or k == 3 else n1).normalized())
 	for i in ang.size():
 		var a0 := ang[i]; var a1: float = ang[(i + 1) % ang.size()] + (TAU if i == ang.size() - 1 else 0.0)
 		var d0 := Vector3(cos(a0), sin(a0), 0); var d1 := Vector3(cos(a1), sin(a1), 0); var mid := (d0 + d1).normalized()
@@ -38,13 +44,22 @@ static func _plate(prof: Array, rim: Callable, ang: PackedFloat32Array, half: fl
 			var z := Vector3(0, 0, s)
 			for k in prof.size() - 1:
 				var p: Array = prof[k]; var q: Array = prof[k + 1]
+				if G847.ON and q[0] > p[0]:
+					var up := z * float(q[0] - p[0]); var tilt := float(p[1] - q[1])
+					band.call(d0 * p[0] + z * p[1], d1 * p[0] + z * p[1], d1 * q[0] + z * q[1], d0 * q[0] + z * q[1], up + d0 * tilt, up + d1 * tilt)
+					continue
 				quad.call(d0 * p[0] + z * p[1], d1 * p[0] + z * p[1], d1 * q[0] + z * q[1], d0 * q[0] + z * q[1], z)
 			var l: Array = prof[-1]
 			quad.call(d0 * l[0] + z * l[1], d1 * l[0] + z * l[1], d1 * (r1 - bv) + z * half, d0 * (r0 - bv) + z * half, z)
+			if G847.ON and disc:
+				band.call(d0 * (r0 - bv) + z * half, d1 * (r1 - bv) + z * half, d1 * r1 + z * (half - bv), d0 * r0 + z * (half - bv), z + d0, z + d1)
+				continue
 			quad.call(d0 * (r0 - bv) + z * half, d1 * (r1 - bv) + z * half, d1 * r1 + z * (half - bv), d0 * r0 + z * (half - bv), z + mid)
-		quad.call(d0 * r0 + Vector3(0, 0, half - bv), d1 * r1 + Vector3(0, 0, half - bv), d1 * r1 - Vector3(0, 0, half - bv), d0 * r0 - Vector3(0, 0, half - bv), mid)
+		if G847.ON and disc: band.call(d0 * r0 + Vector3(0, 0, half - bv), d1 * r1 + Vector3(0, 0, half - bv), d1 * r1 - Vector3(0, 0, half - bv), d0 * r0 - Vector3(0, 0, half - bv), d0, d1)
+		else: quad.call(d0 * r0 + Vector3(0, 0, half - bv), d1 * r1 + Vector3(0, 0, half - bv), d1 * r1 - Vector3(0, 0, half - bv), d0 * r0 - Vector3(0, 0, half - bv), mid)
 		if prof[0][0] > 0.0:
-			quad.call(d0 * prof[0][0] + Vector3(0, 0, prof[0][1]), d1 * prof[0][0] + Vector3(0, 0, prof[0][1]), d1 * prof[0][0] - Vector3(0, 0, prof[0][1]), d0 * prof[0][0] - Vector3(0, 0, prof[0][1]), -mid)
+			if G847.ON: band.call(d0 * prof[0][0] + Vector3(0, 0, prof[0][1]), d1 * prof[0][0] + Vector3(0, 0, prof[0][1]), d1 * prof[0][0] - Vector3(0, 0, prof[0][1]), d0 * prof[0][0] - Vector3(0, 0, prof[0][1]), -d0, -d1)
+			else: quad.call(d0 * prof[0][0] + Vector3(0, 0, prof[0][1]), d1 * prof[0][0] + Vector3(0, 0, prof[0][1]), d1 * prof[0][0] - Vector3(0, 0, prof[0][1]), d0 * prof[0][0] - Vector3(0, 0, prof[0][1]), -mid)
 	var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = vs; a[Mesh.ARRAY_NORMAL] = ns
 	var am := ArrayMesh.new(); am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); return am
 
@@ -69,12 +84,12 @@ static func nut() -> Mesh:
 	return _once("nut", func():
 		var ang := _even(24)
 		var hexr := func(a: float) -> float: return 0.147 / cos(wrapf(a, -PI / 6.0, PI / 6.0))
-		return _plate([[0.07, 0.045], [0.082, 0.058], [0.13, 0.058]], hexr, ang, 0.048, 0.008))
+		return _plate([[0.07, 0.045], [0.08, 0.054], [0.114, 0.054], [0.12, 0.048]] if G847.ON else [[0.07, 0.045], [0.082, 0.058], [0.13, 0.058]], hexr, ang, 0.048, 0.008))
 
 static func washer() -> Mesh:
 	return _once("washer", func():
 		var ang := _even(48)
-		return _plate([[0.16, 0.044], [0.172, 0.056], [0.205, 0.056], [0.215, 0.042], [0.34, 0.042], [0.365, 0.056]], func(_a: float) -> float: return 0.42, ang, 0.056, 0.014))
+		return _plate([[0.16, 0.044], [0.172, 0.056], [0.205, 0.056], [0.215, 0.042], [0.34, 0.042], [0.365, 0.056]], func(_a: float) -> float: return 0.42, ang, 0.056, 0.014, true))
 
 static func _bend(x: float, y: float) -> Vector3: return Vector3(x, y, 0.05 * sin(y * 4.4 + 0.5) + 0.16 * maxf(0.0, x + y - 0.36) - 0.012)
 
