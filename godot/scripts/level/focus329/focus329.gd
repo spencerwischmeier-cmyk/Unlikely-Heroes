@@ -17,15 +17,19 @@ extends Node
 ##  - START  (f849, `--no-f849` = off) A cutscene that began while the window was away (the opening, after its loading screen)
 ##           played to nobody. It holds on its first frame now. And a mouse button held as the window went, let go outside it,
 ##           read as down for good, so the scene skipped itself on return: a skip needs a new press after that.
+##  - NEXT   (f1038, `--no-f1038` = off) A line still queued as a scene began could start while away (story495's beat_over lets the queue go on
+##           after a timer that runs under a pause), so its subtitle came and went unseen. It waits for the return now.
 ## Fine already: play, fights, the boss, menus, the title and slow-mo all come back as they were. No held keys; no
 ## catch-up burst after a 3 s frozen window (Godot runs at most 8 physics ticks a frame, and bots move on physics).
 
 static var F849: bool = not OS.get_cmdline_user_args().has("--no-f849")
+static var F1038: bool = not OS.get_cmdline_user_args().has("--no-f1038")
 static var _on := -1
 static func on() -> bool:
 	if _on < 0: _on = 0 if OS.get_cmdline_user_args().has("--no-focus329") else 1
 	return _on == 1
 
+static var holding := false     # f1038: a cutscene is held right now, so no line may start (snd.gd, _voice_now)
 var focused := true
 var held_cut: Node = null      # the cutscene node held while away
 var paused_by_us := false
@@ -33,6 +37,7 @@ var mouse_at_out := Input.MOUSE_MODE_VISIBLE
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	holding = false
 	if not on(): set_process_input(false)
 
 func _cs() -> Node:
@@ -52,6 +57,7 @@ func _notification(what: int) -> void:
 			held_cut.process_mode = Node.PROCESS_MODE_ALWAYS
 			if Snd.voice_player: Snd.voice_player.stream_paused = false
 		held_cut = null
+		if holding: holding = false; Snd.voice_go_on()
 		if paused_by_us: get_tree().paused = false
 		paused_by_us = false
 
@@ -60,7 +66,7 @@ func _hold(cs: Node) -> void:
 	if cs == null or str(cs.playing) == "": return
 	if F849: cs.hold_wait = true; cs.skip_hold = 0.0
 	if bool(cs.get("skipping")) or float(cs.get("seek")) > 0.0 or _loading(cs): return
-	held_cut = cs
+	held_cut = cs; holding = F1038
 	cs.process_mode = Node.PROCESS_MODE_DISABLED
 	if not get_tree().paused: get_tree().paused = true; paused_by_us = true
 	if Snd.voice_player: Snd.voice_player.stream_paused = true
