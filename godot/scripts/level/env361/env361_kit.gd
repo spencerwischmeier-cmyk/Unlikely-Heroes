@@ -5,6 +5,7 @@ extends RefCounted
 ## outward horizontal normal, `u` runs along the face (u = UP x n), `w` x `h` its size. Local (a, b, c) = along, up, out.
 ## Pieces stand at most ~0.45 m off the face, so they never block a route or the camera's view of the play space.
 
+const G936 := preload("res://scripts/level/g936/g936.gd")
 const K := preload("res://scripts/level/yard/look52_kit.gd")
 const Y := preload("res://scripts/level/yard/yard_kit.gd")
 const R496 := preload("res://scripts/level/react496/react496_rec.gd")   # react496: which batch instances make up a pipe, a vent, a shutter
@@ -249,7 +250,8 @@ static func cable(B, W: Wall, a0: float, b0: float, a1: float, b1: float, sag :=
 
 ## a window `ww` x `wh` with sill and, optionally, shutters, a flower box or a small awning
 static func window(B, W: Wall, a: float, b: float, ww: float, wh: float, lit := false, shutters := false, flowers := false, awning := Color(0, 0, 0, 0), trim := Color(0.93, 0.9, 0.82)) -> void:
-	var gm := window_mat(lit)
+	var gm: Material = G936.pane(lit) if G936.ON else null
+	if gm == null: gm = window_mat(lit)
 	quad(B, W, "win_%s" % lit, gm, a, b, ww, wh, 0.045)
 	if G657.on(): _shade(B, W, "panel", a, b, ww + (0.74 if shutters else 0.2), wh + (0.0 if shutters else 0.2))
 	var tm := paint("trim_" + trim.to_html(false), trim, 0.75)

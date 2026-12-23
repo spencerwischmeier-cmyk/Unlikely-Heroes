@@ -20,6 +20,7 @@ extends RefCounted
 const I919 := preload("res://scripts/level/i919/i919.gd")
 const G935 := preload("res://scripts/level/g935/g935.gd")   # the notice boards' places (PC)
 const G960 := preload("res://scripts/level/g960/g960.gd")   # fittings have their wall behind them (PC)
+const G936 := preload("res://scripts/level/g936/g936.gd")
 const Air582 := preload("res://scripts/level/air582/air582.gd")      # hang things on what is drawn
 const H565 := preload("res://scripts/level/hover565/hover565.gd")
 const Vault574 := preload("res://scripts/level/trim530/vault574.gd")
@@ -613,7 +614,7 @@ static func _vent(T: Transform3D) -> void:
 	_add(_hang(), _decal("streak"), T * _tf(Vector3(0.1, y - 0.25, 0.01), Vector3(0.6, 0.9, 1)), Color(0.25, 0.2, 0.15, 0.5))
 
 static func _conduit(T: Transform3D, hp: float) -> void:
-	var x := _rng.randf_range(-0.5, 0.5)
+	var x := _rng.randf_range(-0.5, 0.5); T = G936.aside(T, x)
 	var pts := func(q: float) -> Array: return [Vector2(x - 0.2, 0.85), Vector2(x + 0.2, 0.85), Vector2(x - 0.12, q - 0.17), Vector2(x + 1.33, q - 0.17)]
 	hp = G960.lower(T, hp, 2.3, pts, _space)
 	T = G960.hold("conduit", T, pts.call(hp), _space)
@@ -626,7 +627,7 @@ static func _conduit(T: Transform3D, hp: float) -> void:
 	_add(TK.cyl_mesh(6), _tint(), T * _tf(Vector3(x + 0.7, hp - 0.2, 0.06), Vector3(0.05, 1.3, 0.05), Vector3(0, 0, PI / 2)), Color(0.12, 0.12, 0.13))
 
 static func _notice(T: Transform3D, later: Array) -> void:
-	var x := _rng.randf_range(-0.6, 0.6)
+	var x := _rng.randf_range(-0.6, 0.6); T = G936.aside(T, x)
 	var roll := []      # each note: sideways, turn
 	for i in 4: roll.append([_rng.randf_range(-0.05, 0.05), _rng.randf_range(-0.12, 0.12)])
 	var hang := _hang_notice.bind(T, x, roll, L272.drop)
