@@ -14,6 +14,7 @@ extends Node3D
 const Device := preload("res://scripts/device.gd")
 const K := preload("res://scripts/level/yard/look52_kit.gd")
 const M := preload("res://scripts/mats.gd")
+const G967 := preload("res://scripts/level/g967/g967.gd")
 const ZONE := 1 << 10
 
 static var ON := not OS.get_cmdline_user_args().has("--no-bounds395")
@@ -136,7 +137,7 @@ func _kerb(ss: PhysicsDirectSpaceState3D, B, x: Transform3D, size: Vector3) -> v
 
 ## the real edge: step out from the floor point until the collision floor drops away; a flat strip just inside it
 func _rims(ss: PhysicsDirectSpaceState3D, B) -> void:
-	for a in RIM_AT:
+	for a in RIM_AT + G967.rims():
 		var p := Vector3(a[0][0], a[0][1], a[0][2])
 		var d := Vector3(a[1][0], 0, a[1][2]).normalized()
 		var s := 0.0
@@ -149,6 +150,7 @@ func _rims(ss: PhysicsDirectSpaceState3D, B) -> void:
 			y = (hit.position as Vector3).y
 			s += 0.05
 		if rim == Vector3.INF: continue
+		d = G967.square(ss, rim, d, y)
 		# one strip per stretch of edge: a second spot on the same edge (same way out, strips would overlap) is skipped
 		var dup := false
 		for o in rim_done:

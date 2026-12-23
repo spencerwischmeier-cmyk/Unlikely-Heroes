@@ -52,6 +52,14 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--beat-tour="): _tour.call_deferred(a.substr(12))
 
+## f1037: Continue has just read the save (menus.gd): a beat it has seen is over, and what stood there for it is gone
+func reload_from_save() -> void:
+	if not preload("res://scripts/level/f1037/f1037.gd").ON: return
+	for b in beats:
+		if seen(b.id) and not b.get("_staled", false) and b.get("stale") is Callable:
+			b["_staled"] = true
+			(b.stale as Callable).call()
+
 func _place(pos: Vector3, yaw: float, pitch := -0.08) -> void:
 	var pl: Node3D = Game.player
 	pl.global_position = pos; pl.velocity = Vector3.ZERO

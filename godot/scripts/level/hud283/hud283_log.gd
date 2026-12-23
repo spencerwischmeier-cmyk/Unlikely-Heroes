@@ -137,8 +137,11 @@ func content(h, k: String) -> Rect2:
 				a *= 1.0 - h.obj_k
 			if a > 0.01:
 				var tw: float = h.body.get_string_size(h.obj_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x
+				var tw18: float = h.body.get_string_size(h.obj_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
+				if tw > 540.0 and tw18 <= 540.0: tw = tw18
 				var two := tw > 540.0
-				var card := Rect2(8, 14, clampf((540.0 if two else tw) + 92.0, 260.0, 640.0) + 22.0, 82.0 if two else 54.0)
+				if two: tw = h.P496.even(h.body, h.obj_text, 540.0, 18)      # a1047: as drawn, not the full 540
+				var card := Rect2(8, 14, clampf(tw + 92.0, 260.0, 640.0) + 22.0, 82.0 if two else 54.0)
 				r = card if not r.has_area() else r.merge(card)
 			return r
 		"subs":

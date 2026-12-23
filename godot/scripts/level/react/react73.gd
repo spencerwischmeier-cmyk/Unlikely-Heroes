@@ -29,6 +29,9 @@ const RESPAWN := 30.0
 static func on() -> bool:
 	return not OS.get_cmdline_user_args().has("--no-react73")
 
+const F1036 := preload("res://scripts/level/f1036/f1036.gd")   # f1036: a prop taken away while it is still listed
+var _left1036 := 0             # frames until the lists are looked through (0: nothing left)
+func left1036() -> void: _left1036 = 1
 var items: Array = []          # every reactive thing (Dictionary)
 var near: Array = []
 var active: Array = []         # things that are moving
@@ -38,6 +41,7 @@ var stats := { ready = false, placed = 0, skipped = 0, awning = 0, chime = 0, bu
 var respawn_after := RESPAWN
 const G811 := preload("res://scripts/level/g811/g811.gd")
 var rng := RandomNumberGenerator.new()
+var _dice := preload("res://scripts/level/g995/g995.gd").new()
 var dust_zones: Array = []     # Rect2, or Vector3(x, z, radius)
 var leaf_zones: Array = []
 var _signs: Array = []
@@ -172,6 +176,7 @@ func _place(cl: Dictionary) -> void:
 		var kind: String = it[0]; var n: int = it[2]
 		if _phone and kind != "awning": n = int(ceil(n * (0.34 if not OS.get_cmdline_user_args().has("--no-perf79") else 0.5)))
 		for i in n:
+			_dice.deal(name, rng, cl.c, kind, it[1], i)      # g995: each prop its own dice
 			var ok := false
 			for attempt in 24:
 				var a := rng.randf() * TAU; var d := sqrt(rng.randf()) * float(cl.r)
@@ -283,12 +288,16 @@ func _make_pot(p: Vector3, sub: String) -> void:
 
 func _reg(it: Dictionary) -> void:
 	items.append(it)
+	F1036.watch(self, it)
 
 # ---------------------------------------------------------------- per-frame
 func _process(dt: float) -> void:
 	if items.is_empty() or _off: return
 	var pl = Game.player
 	if pl == null or not is_instance_valid(pl): return
+	if _left1036 > 0:
+		_left1036 -= 1
+		if _left1036 == 0 and F1036.tidy(self): _left1036 = F1036.AGAIN
 	_t += dt
 	var pp: Vector3 = pl.global_position
 	_near_t -= dt

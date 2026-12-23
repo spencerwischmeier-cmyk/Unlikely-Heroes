@@ -51,7 +51,7 @@ static func paint(L: Node3D, key: String, rects: Array) -> bool:
 		_quad(st, [c - a - b, c + a - b, c + a + b, c - a + b], [Vector2(u, 0), Vector2(u + a.length() * 2.0 / tile, 0), Vector2(u + a.length() * 2.0 / tile, 1), Vector2(u, 1)])
 	st.generate_tangents()
 	var mi := MeshInstance3D.new(); mi.name = "G810_" + key; mi.mesh = st.commit(); mi.material_override = _mat(key, Color.WHITE, 0.8)
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; L.add_child(mi)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; preload("res://scripts/level/g875/g875.gd").mark(mi, mi.material_override); L.add_child(mi)
 	return true
 
 static func _quad(st: SurfaceTool, p: Array, uv: Array, col := [Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE]) -> void:
@@ -87,7 +87,7 @@ static func feet(L: Node3D, islands: Array, space: PhysicsDirectSpaceState3D) ->
 	if n == 0: return
 	var mi := MeshInstance3D.new(); mi.name = "G810_foot"; mi.mesh = st.commit()
 	var m := _mat("foot", Color(0.035, 0.03, 0.035, 0.85), 1.0); m.vertex_color_use_as_albedo = true; m.render_priority = 2
-	mi.material_override = m; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; L.add_child(mi)
+	mi.material_override = m; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; preload("res://scripts/level/g875/g875.gd").mark(mi, mi.material_override); L.add_child(mi)
 	if OS.get_cmdline_user_args().has("--g810-log"): print("[g810] feet: ", n, ", triangles: ", mi.mesh.get_faces().size() / 3)
 
 ## a band of grime round a w by d base, in pieces of about 0.6 m; none where the floor ends

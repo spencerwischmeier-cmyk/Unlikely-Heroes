@@ -40,3 +40,4 @@ func _downed() -> void:
 	if Resp201.late_unlock() and not scene: await Resp201.unlock_after(self, 0.3)   # resp201: once the picture is back (not if a cutscene took the lock)
 	if tw2.is_running() or not preload("res://scripts/level/cpfeel404/cpfeel404.gd").ON: await tw2.finished   # cpfeel404: a hitch at the fade-in could end it during unlock_after's wait, and then this waited forever (busy stuck: the next knockout never came)
 	busy = false
+	if preload("res://scripts/level/f1041/f1041.gd").down(): _downed()     # f1041: knocked out again while this one was still fading

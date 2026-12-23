@@ -284,6 +284,7 @@ func _welder(r: Rect2, y: float) -> void:
 func _bird(r: Rect2, y: float, lo: float, hi: float) -> void:
 	var p = _perch(r, y, lo, hi)
 	if p == null: return
+	p = preload("res://scripts/level/l1045/l1045.gd").perch(p, items.filter(func(i): return i.k == "bird").map(func(i): return i.perch))   # l1045: on what is drawn
 	if not shared.has("bird_parts"):
 		var s := SphereMesh.new(); s.radius = 0.5; s.height = 1.0; s.radial_segments = 8; s.rings = 4
 		shared["bird_parts"] = s

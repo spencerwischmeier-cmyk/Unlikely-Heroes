@@ -15,6 +15,7 @@ const G901 := preload("res://scripts/level/g901/g901.gd")
 const O610 := preload("res://scripts/level/o610/o610.gd")
 const D498 := preload("res://scripts/level/draw498/draw498.gd")
 const L572 := preload("res://scripts/level/lod572/lod572.gd")   # far versions
+const O1023 := preload("res://scripts/level/o1023/o1023.gd")
 const O612 := preload("res://scripts/level/o612/o612.gd")
 const Device := preload("res://scripts/device.gd")
 static var _on := -1
@@ -54,6 +55,8 @@ static func keep(m: ArrayMesh, st: SurfaceTool, mat: Material) -> void:
 ## a surface added to a kit's mesh afterwards (front503's window panes)
 static func keep_more(m: ArrayMesh, a: Array, mat: Material) -> void:
 	if not _kept.has(m) or _kept[m] == null: return
+	if F1005 and a[Mesh.ARRAY_CUSTOM0] is PackedByteArray and G630._rods.has(m.get_instance_id()):      # f1005: g630's own values: only its shaders read them, no shadow does
+		a = a.duplicate(); a[Mesh.ARRAY_CUSTOM0] = null
 	var plain: bool = mat is StandardMaterial3D and mat.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED
 	_kept[m].append([a[Mesh.ARRAY_VERTEX], a[Mesh.ARRAY_INDEX], null if plain else a])
 
@@ -83,8 +86,21 @@ static func put(mm: MultiMesh, i: int, xf: Transform3D) -> void:
 	if t != null: (t as MultiMesh).set_instance_transform(i, xf)
 
 func _exit_tree() -> void:
+	O1023.codes_done()
 	if _tid >= 0: WorkerThreadPool.wait_for_group_task_completion(_tid); _tid = -1
+	if F1005: _hand_on()
 	for r in _rows: _twin.erase((r[1] as MultiMesh).get_instance_id())
+
+## f1005 (`--no-f1005` = off): the kits keep their meshes over a reload, but their corners were let go with the plan. A quit to the title
+## before all shadow meshes were up left the rest of them out for good: those props cast surface by surface for the whole session.
+static var F1005 := not OS.get_cmdline_user_args().has("--no-f1005")
+const G630 := preload("res://scripts/level/g630/g630.gd")
+func _hand_on() -> void:
+	if _fill and _s > 0 and not _need.is_empty(): _kept[_need.back()] = null      # half read (_ahead): read again from its first surface
+	for j: Array in _jobs:
+		if j[3] == null or _made.has(j[0]): continue      # up already
+		_kept[j[0]] = j[1]
+		if not (j[5] as Array).is_empty(): O612._old[(j[0] as Mesh).get_instance_id()] = j[5]
 
 func _physics_process(dt: float) -> void:     # (instances are written in physics ticks: warn419)
 	match _state:
@@ -97,6 +113,7 @@ func _physics_process(dt: float) -> void:     # (instances are written in physic
 			_state = 1
 		4:                           # o738: a mesh or two a tick
 			if not _need.is_empty(): _ahead(); return
+			if O1023.ON and not O1023.codes_ready(_adds): return      # o1023: the shaders read before the plan, a little a tick
 			_plan()
 			_state = 1
 		1:
@@ -122,6 +139,7 @@ func _physics_process(dt: float) -> void:     # (instances are written in physic
 ##     of its own in the shadow mesh instead of keeping the whole prop out
 static var ON738 := not OS.get_cmdline_user_args().has("--no-o738")
 const CUSTOM := Mesh.ARRAY_FORMAT_CUSTOM0 | Mesh.ARRAY_FORMAT_CUSTOM1 | Mesh.ARRAY_FORMAT_CUSTOM2 | Mesh.ARRAY_FORMAT_CUSTOM3
+const CUSTOM_PACKING := 0xFFF << Mesh.ARRAY_FORMAT_CUSTOM_BASE      # three bits each for the four custom channels
 var _need: Array = []
 func _list() -> void:
 	var seen := {}
@@ -182,7 +200,7 @@ func _plan() -> void:
 			how.append(c)
 		if m.get_surface_count() - own - seen.size() < 2: _made[m] = null; continue
 		todo.append([m, _kept[m], how, [], by[m], O612.old_of(m)])
-	_kept.clear(); O612.forget()
+	_kept.clear(); O612.forget(); O1023.codes_done()
 	_todo = todo
 	_jobs.append_array(todo)
 	if not todo.is_empty(): _tid = WorkerThreadPool.add_group_task(_join, todo.size(), -1, false, "draw506")
@@ -197,7 +215,7 @@ static func _cull(m: Material) -> int:
 			or s.grow or s.billboard_mode != BaseMaterial3D.BILLBOARD_DISABLED or s.no_depth_test: return -1
 		return s.cull_mode
 	if m is ShaderMaterial and m.shader != null:
-		var c := D498.plain_code(m.shader.code)
+		var c := O1023.code(m.shader.code) if O1023.ON else D498.plain_code(m.shader.code)
 		return c if c < D498.DITHERS else -1
 	return -1
 
@@ -231,7 +249,9 @@ func _put_up() -> void:
 			if e[0] != 0: am.surface_set_material(am.get_surface_count() - 1, _plain_mat(e[0]))
 		for s in (j[2] as PackedInt32Array).size():
 			if j[2][s] >= 0: continue
-			am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, j[1][s][2])
+			# (g1029: the arrays alone don't say how a custom channel is packed, the planters' leaves have one)
+			var packed: int = (j[0] as ArrayMesh).surface_get_format(s) & CUSTOM_PACKING if j[1][s][2][Mesh.ARRAY_CUSTOM0] != null else 0
+			am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, j[1][s][2], [], {}, packed)
 			am.surface_set_material(am.get_surface_count() - 1, (j[0] as Mesh).surface_get_material(s))
 		j[1] = am; j[3] = null
 		_made[j[0]] = am

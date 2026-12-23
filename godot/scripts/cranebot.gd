@@ -74,6 +74,7 @@ const B495 := preload("res://scripts/level/boss495/boss495.gd")   # boss495: att
 const P39 := preload("res://scripts/systems/progress39.gd")   # ux39: JUMP! / GRIND! as big HUD words on touch screens
 var NAME := "CRANE BOT"          # (from spec: these were consts before boss33)
 var BOSS_HP := 200.0
+const F1043 := preload("res://scripts/level/f1043/f1043.gd")
 const BOOM := 10.0
 const JIB_Z := 1.4             # where the ripped-off jib sits on the turret (it reaches JIB_Z + BOOM)
 const JIB_UP := 3.4            # jib height while idle in phase 2 (harmless, Vesk runs under it)
@@ -838,9 +839,9 @@ func _fight(dt: float, hero: Vector3, hero_flat: Vector3, to_hero: Vector3, hd: 
 		position.z = clampf(position.z, area.position.y + 3, area.end.y - 3)
 	if fin and phase == 1: position = fin.keep_clear(position)
 	if state not in ["sweep_wind", "sweep", "sweep_end", "stunned", "jib_stuck"]:
-		var aim := lock if (state == "slam" and st_t < 0.4) else hero_flat
+		var aim := lock if (state == "slam" and st_t < 0.4) or F1043.falling(state) else hero_flat
 		var want_turn := atan2(aim.x - position.x, aim.z - position.z)
-		turn_yaw += angle_difference(turn_yaw, want_turn) * (1.0 - exp(-(3.5 if state == "slam" else 2.5) * speed * dt))
+		turn_yaw += angle_difference(turn_yaw, want_turn) * (1.0 - exp(-F1043.steer(state, st_t, 3.5 if state == "slam" else 2.5) * speed * dt))
 	# cab strike: Vesk grinds the track rail all the way up
 	if phase == 2 and not rail.locked and player.get("riding") and player.get("rail") == rail:
 		if float(player.get("rail_off")) >= float(rail.length) - 0.9: _cab_strike()
@@ -854,8 +855,9 @@ func _fight(dt: float, hero: Vector3, hero_flat: Vector3, to_hero: Vector3, hd: 
 				var l := off.length()
 				var min_r := 0.8 + BOOM * cos(1.1)
 				if l < min_r: lock = Vector3(position.x, 0, position.z) + (off / l if l > 0.01 else Vector3(sin(turn_yaw), 0, cos(turn_yaw))) * min_r
+				lock = F1043.ring(lock, position)      # f1043: the ring lies where the magnet can land
 			var reach := clampf(Vector2(lock.x - position.x, lock.z - position.z).length(), 4.0, 10.5)
-			pitch += (minf(1.1, acos(clampf((reach - 0.8) / BOOM, -1, 1))) - pitch) * (1.0 - exp(-6.0 * dt))
+			pitch += (minf(1.1, acos(clampf((reach - 0.8) / BOOM, -1, 1))) - pitch) * (1.0 - exp(-F1043.steer(state, st_t, 6.0) * dt))
 			warn.global_position = Vector3(lock.x, position.y + 0.05, lock.z)
 			warn_mat.albedo_color.a = (0.5 + preload("res://scripts/level/a11y495/a11y495.gd").wave(t, 20.0) * 0.2) if st_t > 0.4 else 0.95
 			for c in crates: c.charge = 1.0 if _in_pull(c, lock) else 0.0

@@ -37,6 +37,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	process_physics_priority = -1000000
 	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--pause457-by="): by = a.substr(14)
 		if a.begins_with("--pause457-probe="): only = Array(a.substr(17).split(",", false))
 	_run.call_deferred()
 
@@ -167,6 +168,12 @@ func _cycle(st: String) -> void:
 	var r_close := r_open
 	if control:
 		await get_tree().physics_frame
+	elif by != "":      # f1062: the shop or the level-up card stops the game instead of the menu
+		if not await _other(st): return
+		sp = _sp
+		r_close = Time.get_ticks_usec()
+		while get_tree().paused: await get_tree().physics_frame
+		await get_tree().physics_frame
 	else:
 		m.open_pause()
 		await _real_frames(20)
@@ -276,7 +283,39 @@ func _cycle(st: String) -> void:
 		var said := await _until(func(): return Snd.voice_player.stream != null and Snd.voice_player.stream.resource_path == Snd.vpath(_timer_line) and Snd.voice_player.playing, 15.0)
 		_check(st, "line asked for under the menu plays after the resume", said, "accepted %.2f s" % _timer_secs)
 
+## f1062: `--pause457-by=shop` / `=card`: Gizmart's counter, or the level-up card, in each of the moments
+var by := ""
+var _sp := {}
+func _system(file: String) -> Node:
+	for n in Game.main.get_children(): if n.get_script() and str(n.get_script().resource_path).get_file() == file: return n
+	return null
+
+func _other(st: String) -> bool:
+	if by == "shop":
+		var g: Node = _system("gizmart.gd")
+		if g == null or g.kiosks.is_empty(): _check(st, "shop found", false); return false
+		g._open(0)
+		await _real_frames(90)
+		if _during.is_valid(): _during.call(); _during = Callable()
+		await _real_frames(120)
+		_sp = _snap()
+		g._close()
+		return true
+	var lv: Node = _system("levelup_show.gd")
+	if lv == null: _check(st, "card found", false); return false
+	lv.play("arc_lancer", 2)
+	await _real_frames(2)
+	if not get_tree().paused: _check(st, "card stops the game", false); return false
+	await _real_frames(60)
+	if _during.is_valid(): _during.call(); _during = Callable()
+	_sp = _snap()
+	var t := Time.get_ticks_msec()
+	while get_tree().paused and Time.get_ticks_msec() - t < 15000: _sp = _snap(); await _real_frames(5)
+	_check(st, "card ends", not get_tree().paused, "%.1f s" % ((Time.get_ticks_msec() - t) / 1000.0))
+	return true
+
 func _menu_sound(k: String) -> bool:
+	if by != "" and (k.contains("lvup") or k.contains("gizmart") or k.contains("cutaway")): return true
 	return k.contains("ui_") or k.contains("pause_in")
 ## plays on under the pause menu by design: the music (muffled) and the ambience beds of the always-running
 ## directors (they dip); Snd.menu_duck / audio_director handle those

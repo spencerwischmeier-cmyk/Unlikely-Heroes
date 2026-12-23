@@ -24,6 +24,7 @@ static func mat() -> ShaderMaterial:
 
 ## Many small leaves in one mesh, with lighter versions for further off
 class Leaves:
+	static var WIDE: bool = preload("res://scripts/level/g1028/g1028.gd").on()
 	var v := PackedVector3Array(); var n := PackedVector3Array(); var c := PackedColorArray(); var u := PackedVector2Array()
 	var near := PackedInt32Array(); var mid := PackedInt32Array(); var far := PackedInt32Array()
 
@@ -45,7 +46,7 @@ class Leaves:
 				_add(p + t * l * 0.7 + b * s * w * 0.72 + up * w * 0.22, nr, col, Vector2(sway * 0.8, rnd))])
 		var e := _add(p + t * l - up * l * 0.14, lit, tip, Vector2(sway, rnd))
 		var ml: int = side[0][0]; var mr: int = side[1][0]; var ul: int = side[0][1]; var ur: int = side[1][1]
-		var two := [a, ul, e, a, e, ur]
+		var two := [a, ml, e, a, e, mr] if WIDE else [a, ul, e, a, e, ur]      # g1028: over the widest corners, so a lighter leaf covers nearly what the full one does
 		if only_far: far.append_array(two); return
 		var mb := _add(p + t * l * 0.5 + up * l * 0.02, lit, col * 0.8, Vector2(sway * 0.5, rnd))      # the middle rib, darker
 		near.append_array([a, ml, mb, ml, ul, mb, ul, e, mb, e, ur, mb, ur, mr, mb, mr, a, mb])
@@ -57,7 +58,7 @@ class Leaves:
 		arr[Mesh.ARRAY_VERTEX] = v; arr[Mesh.ARRAY_NORMAL] = n; arr[Mesh.ARRAY_COLOR] = c; arr[Mesh.ARRAY_TEX_UV] = u; arr[Mesh.ARRAY_INDEX] = near
 		var m := ArrayMesh.new()
 		var lods := { MID: mid }
-		if not far.is_empty(): lods[FAR] = far
+		if not far.is_empty(): lods[FAR * (2.0 if WIDE else 1.0)] = far      # g1028: the few big leaves from about 80 m, not 40
 		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], lods)
 		return m
 

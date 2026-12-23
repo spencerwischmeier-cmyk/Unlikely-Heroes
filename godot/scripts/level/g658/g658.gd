@@ -8,6 +8,7 @@ extends Node3D
 static var ON := not OS.get_cmdline_user_args().has("--no-g658")
 const MAX_DROP := 4.6      # a lamp higher than this lights nothing you'd notice in daylight
 const MAX_WALL := 1.2
+const G1029 := preload("res://scripts/level/g1029/g1029.gd")
 const FLOOR_E := 0.32
 const WALL_E := 0.5
 
@@ -319,7 +320,9 @@ func _ready() -> void:
 func _lamp(l: Array) -> void:
 	var p := Vector3(l[0], l[1], l[2]); var tint := _tint(l)
 	var many := minf(1.0 + 0.12 * (l[5] - 1), 1.4)
+	if G1029.gone(p): return
 	var h := _ground(p)
+	if h.is_empty(): h = G1029.beside(self, l)      # g1029: posts at the edge of a deck
 	if not h.is_empty():
 		var d := clampf(p.y - h.position.y, 0.6, MAX_DROP)
 		var r := clampf(d * 1.05 + 0.5, 1.2, 3.4)

@@ -144,7 +144,7 @@ static func looks(n: GeometryInstance3D) -> Array:
 			if m: out.append([m, f])
 	return out
 
-static func layout(me: Mesh, s: int) -> String: return load("res://scripts/level/warm500/warm500.gd").layout(me, s)
+static func layout(me: Mesh, s: int) -> String: return load("res://scripts/level/o1021/o1021.gd").same(load("res://scripts/level/warm500/warm500.gd").layout(me, s))
 
 static func key(m: Material) -> String:
 	if m is ShaderMaterial:

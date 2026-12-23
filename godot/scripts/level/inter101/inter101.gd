@@ -51,6 +51,8 @@ func _exit_tree() -> void:
 
 const H241 := preload("res://scripts/level/hitch241/hitch241.gd")
 var _g241: Array = []
+const O952 := preload("res://scripts/level/o952/o952.gd")
+var _looking := false
 
 func _physics_process(_dt: float) -> void:
 	_frames += 1
@@ -65,7 +67,15 @@ func _physics_process(_dt: float) -> void:
 
 func _find_gulls() -> void:
 	# hitch241: the full level walk (~30 ms) only every 10th look; between, only the nodes that have a gulls list
-	if _g241.is_empty() or _frames % 300 == 0 or not H241.ON: _g241 = L.find_children("*", "Node3D", true, false).filter(func(x): return "gulls" in x)
+	if O952.ON and (_g241.is_empty() or _frames % 300 == 0):      # o952: that walk in slices
+		if _looking: return
+		_looking = true
+		var got: Variant = await O952.having(self, L, "gulls")
+		_looking = false
+		if got == null: return
+		_g241 = got
+		if not _gulls.is_empty(): return
+	elif _g241.is_empty() or _frames % 300 == 0 or not H241.ON: _g241 = L.find_children("*", "Node3D", true, false).filter(func(x): return "gulls" in x)
 	for n in _g241:
 		if is_instance_valid(n) and "gulls" in n and n.gulls is Array and not (n.gulls as Array).is_empty() and typeof(n.gulls[0]) == TYPE_DICTIONARY and n.gulls[0].has("wl"):
 			for g in n.gulls: _gulls.append(g)

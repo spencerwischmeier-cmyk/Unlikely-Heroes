@@ -251,9 +251,7 @@ func popups() -> Dictionary:
 		var c: Control = sm[i]
 		out["small%d" % i] = _xf_rect(c, Rect2(Vector2.ZERO, c.size))
 	if hud.banner_t > 0.0 and hud.banner_title != "":
-		var tw: float = hud.head.get_string_size(hud.banner_title, HORIZONTAL_ALIGNMENT_LEFT, -1, 56).x
-		var sw: float = hud.body.get_string_size(hud.banner_sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x if hud.banner_sub != "" else 0.0
-		var w := maxf(tw, sw) + 120.0
+		var w: float = hud.banner_w()
 		var h := 116.0 if hud.banner_sub != "" else 84.0
 		out["banner"] = _xf_rect(hud.banner, Rect2(640.0 - w * 0.5, 10, w, h))
 	var fr := _fr()

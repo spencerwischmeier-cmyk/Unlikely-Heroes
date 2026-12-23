@@ -94,6 +94,7 @@ static func kit(path: String) -> Dictionary:
 		am = preload("res://scripts/level/gate599/gate599.gd").shape(full, am)   # gate599: the Lantern Bridge's gateways (PC)
 		preload("res://scripts/level/o612/o612.gd").remember(full, was, am)   # o612: the old model is the far version
 		preload("res://scripts/level/front502/front503.gd").kit(full, am, order.map(func(m): return m.resource_name))   # rooms behind the windows (PC)
+		preload("res://scripts/level/room615/room615.gd").kit(full, am, order.map(func(m): return m.resource_name))   # room615: the ticket booth's and the gantry cab's rooms (PC)
 		preload("res://scripts/level/barge548/barge548.gd").kit(full, am, order.map(func(m): return m.resource_name))   # the balloon barge's plated hull (PC)
 		preload("res://scripts/level/pad549/pad549.gd").kit(full, am, order.map(func(m): return m.resource_name))   # the landing pads' hoppers, right way up (PC)
 		preload("res://scripts/level/shed556/shed556.gd").kit(full, am, order.map(func(m): return m.resource_name))   # the docks warehouses: boards, sides and a back (PC)
@@ -197,9 +198,10 @@ static func flush() -> void:
 			mi.visibility_range_end_margin = 10.0
 			mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 			# the small dressing (rails, flowers) skips the shadow pass; the structure casts
-			if path.contains("flowers") or path.contains("rail_") or path.contains("post") or path.contains("parapet") \
+			if (path.contains("flowers") or path.contains("rail_") or path.contains("post") or path.contains("parapet") \
 					or path.contains("pennant") or path.contains("head") or path.contains("arm") or path.contains("signal") or path.contains("garden_lamp") \
-					or path.contains("queue") or path.contains("poster") or path.contains("mk_"):
+					or path.contains("queue") or path.contains("poster") or path.contains("mk_")) \
+					and not preload("res://scripts/level/g1029/g1029.gd").casts(path):
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			root.add_child(mi)
 			preload("res://scripts/level/draw506/draw506.gd").add(mi)   # draw506
@@ -307,6 +309,7 @@ static func _viaduct() -> void:
 	var rng := RandomNumberGenerator.new(); rng.seed = 7070
 	var bm := BoxMesh.new(); bm.size = Vector3(1, 1, 1)
 	var stone: Material = _mat(_stone_named("k_stone_d9c4a4"))
+	preload("res://scripts/level/g967/g967.gd").dress(stone)
 	var mmx: Array = []
 	for e in [[72.4, -1.0], [66.6, 1.0]]:
 		var z0: float = e[0]; var dir: float = e[1]

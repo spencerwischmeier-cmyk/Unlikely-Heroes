@@ -167,6 +167,8 @@ func _adopt() -> void:
 
 func _init_bird(b: Dictionary) -> void:
 	var n: Node3D = b.n
+	var l1045: Vector3 = preload("res://scripts/level/l1045/l1045.gd").place(b.home)      # l1045: on what is drawn
+	if l1045 != b.home: b.home = l1045; n.global_position = l1045
 	b.pos = b.home; b.at = b.home; b.home_yaw = n.rotation.y
 	b.par_yaw = (n.get_parent() as Node3D).global_rotation.y if n.get_parent() is Node3D else 0.0
 	b.vel = Vector3.ZERO; b.tt = 0.0; b.flap = rng.randf() * TAU; b.fold = 1.0; b.cyc = rng.randf() * 3.0
@@ -226,7 +228,8 @@ func _add_new() -> void:
 		_init_bird(b)
 		mine.append(b)
 		stats.added += 1
-	for e in SPOTS.SPARE:
+	for e0 in SPOTS.SPARE:
+		var e: Vector3 = preload("res://scripts/level/l1045/l1045.gd").place(e0)
 		spots.append({ p = e as Vector3, area = _area(e as Vector3), by = null, home = false })
 	_built = true
 

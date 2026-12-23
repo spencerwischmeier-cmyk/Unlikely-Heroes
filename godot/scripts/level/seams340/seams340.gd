@@ -11,14 +11,20 @@ extends Node
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-seams340")
 const INK := Color(0.02, 0.03, 0.06)
 static var _faded := false
+const F1036 := preload("res://scripts/level/f1036/f1036.gd")
 
 ## Quit to title: true = "wait, fading first" (the callable runs again once the screen is black)
 static func hold_quit(menus: Node, again: Callable) -> bool:
 	if not ON or _faded: return false
 	var tree := menus.get_tree()
 	var old := tree.root.get_node_or_null("Seams340Black")
-	if old: return true   # (already fading: a second click does nothing)
+	var was := {}; var shade := 0.0
+	if old:
+		if not F1036.stale(old): return true   # (already fading: a second click does nothing)
+		was = old.buses; shade = (old.get_child(0) as ColorRect).color.a   # f1036: the quit before is still lifting its black
+		tree.root.remove_child(old); old.queue_free()
 	var b := _black(tree)
+	(b.get_child(0) as ColorRect).color.a = shade
 	var tw := b.create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 	tw.tween_property(b.get_child(0), "color:a", 1.0, 0.25)
 	# the level's sounds (SFX with its Amb/World children, and voice) fade with the picture instead of being cut
@@ -27,8 +33,8 @@ static func hold_quit(menus: Node, again: Callable) -> bool:
 	for bus in ["SFX", "Voice"]:
 		var i := AudioServer.get_bus_index(bus)
 		if i < 0: continue
-		keep[bus] = AudioServer.get_bus_volume_db(i)
-		tw.parallel().tween_method(func(v: float): AudioServer.set_bus_volume_db(i, v), keep[bus], -60.0, 0.25)
+		keep[bus] = was.get(bus, AudioServer.get_bus_volume_db(i))
+		tw.parallel().tween_method(func(v: float): AudioServer.set_bus_volume_db(i, v), AudioServer.get_bus_volume_db(i), -60.0, 0.25)
 	b.set("buses", keep)
 	tw.tween_callback(func():
 		_faded = true

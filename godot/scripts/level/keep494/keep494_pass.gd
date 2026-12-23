@@ -14,7 +14,7 @@ func _scan() -> void:
 	if K.log_on: print("[keep494] first pass: %s" % K.stats)
 
 func _on_added(n: Node) -> void:
-	if (n is CPUParticles3D or n is GPUParticles3D) and n.get_parent() != FX: _later.call_deferred(n)
+	if (n is CPUParticles3D or n is GPUParticles3D) and n.get_parent() != FX: preload("res://scripts/level/f1037/f1037.gd").later(_later, n)     # f1037
 
 ## once its builder has set it up (the same frame, deferred)
 func _later(n: Node) -> void:

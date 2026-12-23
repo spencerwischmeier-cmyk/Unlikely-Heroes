@@ -119,7 +119,7 @@ func flush() -> void:
 		mi.visibility_range_end = 280.0 if big else 110.0
 		mi.visibility_range_end_margin = 10.0
 		mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-		if not big: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if not big and not preload("res://scripts/level/g1029/g1029.gd").casts(path): mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
 		preload("res://scripts/level/look_trim.gd").tune(mi, big)   # phones: shorter, no fade
 		preload("res://scripts/level/draw506/draw506.gd").add(mi)   # draw506

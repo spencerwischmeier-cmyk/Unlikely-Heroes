@@ -22,10 +22,12 @@ static func tipped(e: Dictionary, from: Vector3) -> void:
 ## l828, once i656's list and the crowd's grid are ready
 static func spots(things: Array) -> int:
 	if not ON or not U371.ON or U371.inst == null: return 0
+	const O1016 := preload("res://scripts/level/o1016/o1016.gd")
+	var near := O1016.by_cell(things) if O1016.ON else {}       # o1016: a spot asks the few things around it, not all of them
 	var n := 0
 	for s: Dictionary in U371.inst.spots:
 		if s.kind == "bench": continue
-		for e: Dictionary in things:
+		for e: Dictionary in (near.get(O1016.cell(s.pos), []) if O1016.ON else things):
 			if e.has("line") or not e.w[1] in ["props", "sacks", "light"] or (e.at as Vector3).distance_squared_to(s.pos) > (float(e.rad) + 0.5) * (float(e.rad) + 0.5): continue
 			if absf(float(e.low_y) - float(s.pos.y)) < 0.5 and _off(e, s.pos) < INSIDE: s.rest_until = 1e12; n += 1; break
 	return n

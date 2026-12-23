@@ -8,6 +8,7 @@ extends Node
 const S := preload("res://scripts/level/step204/step204.gd")
 const FR := preload("res://scripts/level/flake265/flake265.gd")
 static var ON := not OS.get_cmdline_user_args().has("--no-a671")
+const I1046 := preload("res://scripts/level/i1046/i1046.gd")
 const CELL := 8.0
 const SLICE_US := 4000       # of looking through the level, a frame
 const LOW := 0.25           # nothing lower than this over a prop's foot counts as standing on it
@@ -65,7 +66,7 @@ static func kind_of(gi: Node, L: Node) -> String:
 		var nm := String(n.name)
 		if not nm.begins_with("@"):
 			nm = nm.rstrip("0123456789").trim_suffix("_body").trim_prefix("Mesh_").trim_prefix("Market_bazaar_").trim_prefix("Market_terrace_").trim_prefix("Docks_").trim_suffix("_")
-			if KINDS.has(nm): return KINDS[nm]
+			if KINDS.has(nm): return I1046.step(nm, KINDS[nm])      # i1046: loot crates are boards
 		n = n.get_parent()
 	# the market kit's own timber (counters, shelves) and raised tiled steps: its pieces carry a look but no name
 	if gi is MultiMeshInstance3D and gi.get_parent() and String(gi.get_parent().name) == "MarketTerrace":

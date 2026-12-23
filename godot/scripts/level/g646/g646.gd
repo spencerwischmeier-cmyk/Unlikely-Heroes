@@ -44,6 +44,7 @@ func add(mesh: Mesh, xf: Transform3D, far: ShaderMaterial) -> void:
 	RenderingServer.instance_geometry_set_cast_shadows_setting(r, RenderingServer.SHADOW_CASTING_SETTING_OFF)
 	# (measured to the middle of the piece: the biggest is about 3 m across)
 	RenderingServer.instance_geometry_set_visibility_range(r, 0.0, NEAR + 2.0, 0.0, 0.0, RenderingServer.VISIBILITY_RANGE_FADE_DISABLED)
+	preload("res://scripts/level/g993/g993.gd").twin(r)
 	rids.append(r); meshes.append(mesh)
 
 func _process(dt: float) -> void:

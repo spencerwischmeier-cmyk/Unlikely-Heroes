@@ -17,6 +17,7 @@ extends Node3D
 ## Flags: --no-life77 (off), --life77-test (headless check, areas/zzzzz_life77.gd + life77_test.gd), --life77-debug.
 
 const Device := preload("res://scripts/device.gd")
+const L1044 := preload("res://scripts/level/l1044/l1044.gd")   # l1044: they duck in place, no slide
 const LibS := preload("res://scripts/systems/liberation.gd")
 const S83 := preload("res://scripts/level/snd83/snd83.gd")
 const GROUP := "ambient_citizens"
@@ -134,7 +135,7 @@ func _scan() -> void:
 			if away.length() < 0.1: away = Vector3(dx, 0, dz)
 			away = away.normalized()
 			if e.kind != "flinch": stats.flinches += 1
-			_start(e, "cower", atan2(away.x, away.z), 1.6, "flinch", away * 0.8)
+			_start(e, "cower", atan2(away.x, away.z), 1.6, "flinch", L1044.step(away * 0.8))      # l1044
 			continue
 		if e.kind == "flinch": continue          # holds until it runs out, then goes back
 		# a calm greeting
@@ -244,7 +245,7 @@ func _cheer_voice(e: Dictionary) -> void:
 	voice.stream = load(Snd.vpath(id))
 	voice.volume_db = -3.0 + preload("res://scripts/level/vo282/vo282.gd").db(id); voice.pitch_scale = randf_range(0.97, 1.05)   # vo282
 	voice.global_position = (e.n as Node3D).global_position + Vector3(0, 1.4, 0)
-	voice.play()
+	voice.play(); preload("res://scripts/level/l978/l978.gd").spoke(voice, id)     # l978: the others know, also when it is too far off for a subtitle
 	voice_gap = now() + randf_range(7.0, 12.0)
 	stats.cheers += 1
 	var txt: String = preload("res://scripts/level/a11y500/a11y500.gd").words(id, Snd.subtitle(id) if Snd.has_method("subtitle") else "")   # a11y500: the cheers' words too

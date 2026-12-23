@@ -35,6 +35,13 @@ func _bind(pl: Node) -> void:
 				var glass: bool = m is ShaderMaterial and (m as ShaderMaterial).shader != null and (m as ShaderMaterial).shader.resource_path.get_file().begins_with(GLASS)
 				_pieces.append([g, glass])
 
+static var O985 := not OS.get_cmdline_user_args().has("--no-o985")
+static var CHECK985 := OS.get_cmdline_user_args().has("--o985-check")      # looks anyway and counts what a skipped look would have missed
+const REACH := 2.8               # m from his middle to the furthest corner of any piece or gun (2.14 measured)
+var _some := true                # something was faded at the last full look
+var checks985 := 0
+var misses985 := 0
+
 func _process(_dt: float) -> void:
 	var pl = Game.player
 	var cam := get_viewport().get_camera_3d()
@@ -44,6 +51,10 @@ func _process(_dt: float) -> void:
 	var b := Game.level.get_node_or_null("Body414") if Game.level else null
 	if b and "_fmin" in b: mn = float(b.get("_fmin")); mx = float(b.get("_fmax"))
 	var c := cam.global_position
+	# o985: nothing of his reaches further than REACH from his middle, so a lens beyond that and the fade range fades nothing.
+	# One full look after the last fade puts everything back first.
+	var far: bool = O985 and not _some and c.distance_squared_to((pl as Node3D).global_position + Vector3(0, 1.0, 0)) > (mx + REACH) ** 2
+	if far and not CHECK985: return
 	var any := false
 	for e in _pieces:
 		var g: GeometryInstance3D = e[0]
@@ -64,4 +75,9 @@ func _process(_dt: float) -> void:
 			var hid := g.has_meta(&"c462_hid")
 			if k >= HIDE_K and not hid: g.set_meta(&"c462_hid", true); LH.hide(g)
 			elif k < HIDE_K - 0.1 and hid: g.remove_meta(&"c462_hid"); LH.show(g)
+	_some = any
+	if far:
+		checks985 += 1
+		if any: misses985 += 1
+		if checks985 % 1000 == 0: print("[o985] cam462: %d looks skipped, %d of them would have faded something" % [checks985, misses985])
 	if any: faded += 1

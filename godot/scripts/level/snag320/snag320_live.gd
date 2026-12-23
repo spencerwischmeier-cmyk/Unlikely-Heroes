@@ -13,12 +13,7 @@ func _physics_process(_dt: float) -> void:
 	_f += 1
 	if O610.AB: O610.ab()
 	if _f < 8 or Game.main == null: return
-	if _f == 8:
-		var t0 := Time.get_ticks_usec()
-		var n := S.fill(get_parent(), Game.main, _follow)
-		var more := S497.new(); more.name = "Stuck497"; more.follow = _follow; get_parent().add_child(more)
-		if " --snag320-" in " " + " ".join(OS.get_cmdline_user_args()):
-			print("[snag320] filled %d narrow slots (%d beside covers) in %.1f ms" % [n, _follow.size(), (Time.get_ticks_usec() - t0) / 1000.0])
+	if _f == 8: _fill()
 	var here: bool = Game.player != null and is_instance_valid(Game.player)
 	if here and (Game.player.collision_mask & S.SLOT_LAYER) == 0: Game.player.collision_mask |= S.SLOT_LAYER
 	if O610.ON and here and _f % 12 != 0:
@@ -36,6 +31,17 @@ func _physics_process(_dt: float) -> void:
 		i -= 1
 
 	if _f == 40 and OS.get_cmdline_user_args().has("--snag320-who"): _who()
+
+func _fill() -> void:
+	var found: Variant = null
+	if S.O1051.ON:      # o1051: the search in shares; the fillers then go in together, as before
+		found = await S.slots_shared(Game.main, self)
+		if found == null: return
+	var t0 := Time.get_ticks_usec()
+	var n := S.fill(get_parent(), Game.main, _follow, found)
+	var more := S497.new(); more.name = "Stuck497"; more.follow = _follow; get_parent().add_child(more)
+	if " --snag320-" in " " + " ".join(OS.get_cmdline_user_args()):
+		print("[snag320] filled %d narrow slots (%d beside covers) in %.1f ms" % [n, _follow.size(), (Time.get_ticks_usec() - t0) / 1000.0])
 
 ## o610: between the full rounds (every 12th tick) only the ones near him
 var _nears := O610.Near.new()

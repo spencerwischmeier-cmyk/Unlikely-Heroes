@@ -15,6 +15,7 @@ const F := preload("res://scripts/level/fly339/fly339.gd")
 const S447 := preload("res://scripts/level/spike447/spike447.gd")
 const O731 := preload("res://scripts/level/o731/o731.gd")
 const BODY := 0.12
+const F968 := preload("res://scripts/level/f968/f968.gd")   # small, thin and low drawn things, which the map leaves out
 const LAG := 2.6            # m from Vesk's head past which step() lets him through (a fight leash: far is 3.5 m in dodger235's probe)
 const DIAG := 0.0            # the corner points of his box (cells only count where a triangle's samples fell)
 static var _off := Vector3.ZERO         # smoothed offset applied to the goal
@@ -31,7 +32,7 @@ static func on() -> bool:
 
 ## his body against the map: the cell he is in, the six cells a ball of BODY would touch on the axes, and the eight corners
 static func _taken(m: Node, p: Vector3) -> bool:
-	if m.blocked_at(p, BODY): return true
+	if m.blocked_at(p, BODY) or F968.hit(p): return true
 	if DIAG > 0.0:
 		for sx in [-DIAG, DIAG]:
 			for sy in [-DIAG, DIAG]:
@@ -219,7 +220,7 @@ static func _taken447(cols: Dictionary, p: Vector3) -> bool:
 	q = p + Vector3(0, 0, BODY)
 	if _cell447(cols, x, y, floori(q.z / v)): return true
 	q = p + Vector3(0, 0, -BODY)
-	return _cell447(cols, x, y, floori(q.z / v))
+	return _cell447(cols, x, y, floori(q.z / v)) or F968.hit(p)
 
 static func _cell447(cols: Dictionary, x: int, y: int, z: int) -> bool:
 	var b := y + F.YOFF

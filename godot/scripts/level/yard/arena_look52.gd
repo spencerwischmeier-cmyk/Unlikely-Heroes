@@ -11,6 +11,7 @@ const AL := preload("res://scripts/level/yard/arena_look.gd")
 const K := preload("res://scripts/level/yard/yard_kit.gd")
 const S554 := preload("res://scripts/level/stage554/stage554.gd")
 const G783 := preload("res://scripts/level/g783/g783.gd")
+const G1030 := preload("res://scripts/level/g1030/g1030.gd")
 const F668 := preload("res://scripts/level/f668/f668.gd")      # the back corners
 
 static func build(L: Node3D, host: Node3D) -> int:
@@ -129,7 +130,7 @@ static func _scars(c: Vector3, D) -> void:
 		var p: Vector3 = sp[0]; var s: float = sp[1]; var yaw := rng.randf() * TAU
 		D.add("soot", Kit.uquad(), Kit.decal_mat("soot", Kit.soot_tex(), Color(1, 1, 1, 1)), Kit.floor_tf(p + Vector3(0, 0.03, 0), s * 1.3, s, yaw))
 		var v := i % 3
-		D.add("crack%d" % v, Kit.uquad(), Kit.decal_mat("crack%d" % v, Kit.crack_tex(v), Color(1.4, 0.8, 0.5, 0.9), true), Kit.floor_tf(p + Vector3(0, 0.038, 0), s * 0.95, s * 0.95, yaw))
+		D.add("crack%d" % v, Kit.uquad(), Kit.decal_mat("crack%d" % v, G1030.tex("crack%d" % v) if G1030.on() else Kit.crack_tex(v), Color(1.4, 0.8, 0.5, 0.9), true), Kit.floor_tf(p + Vector3(0, 0.038, 0), s * 0.95, s * 0.95, yaw))
 		i += 1
 
 # ------------------------------------------------------------------ floor markings (flat, no colliders)
@@ -137,7 +138,7 @@ static func _markings(c: Vector3, S, D) -> void:
 	var P := c + Vector3(0, 0, -5)
 	D.add("dring", Kit.uquad(), Kit.decal_mat("dring", Kit.ring_tex(34, 0.04), Color(0.96, 0.78, 0.28, 0.55)), Kit.floor_tf(P + Vector3(0, 0.032, 0), 22.4, 22.4))
 	D.add("rring", Kit.uquad(), Kit.decal_mat("rring", Kit.ring_tex(1, 0.035, false), Color(0.9, 0.3, 0.18, 0.45)), Kit.floor_tf(P + Vector3(0, 0.032, 0), 14.0, 14.0))
-	D.add("cring", Kit.uquad(), Kit.decal_mat("cring", Kit.ring_tex(16, 0.16), Color(0.96, 0.78, 0.28, 0.4)), Kit.floor_tf(c + Vector3(0, 0.032, 6.0), 5.0, 5.0))
+	D.add("cring", Kit.uquad(), Kit.decal_mat("cring", Kit.ring_tex(16, 0.16), Color(0.96, 0.78, 0.28, 0.4)), Kit.floor_tf(c + Vector3(0, 0.032, G1030.MARK_Z if G1030.on() else 6.0), 5.0, 5.0))
 	# corner brackets round the four cover blocks
 	var br_m := Kit.flat_mat("bracket", Color(0.95, 0.78, 0.25, 0.7), 0.9, 0.0, true)
 	for q in [Vector2(-10, -9), Vector2(10, -9), Vector2(-10, 9), Vector2(10, 9)]:
@@ -152,6 +153,8 @@ static func _markings(c: Vector3, S, D) -> void:
 		var x: float = ([-19.45, -14.2, -12.1] if Kit.G745.G814 else [-18.0, -15.6, -13.2])[k]      # g814: a grate fills -18.5 to -15.5
 		D.add("chev", Kit.uquad(), Kit.decal_mat("chev", Kit.chevron_tex(), Color(0.96, 0.78, 0.28, 0.75 - k * 0.12)), Kit.floor_tf(c + Vector3(x, 0.034, 0), 1.7, 1.7, -PI / 2))
 	# a glowing slag seam along the back edge of the stage
-	if F668.ON:
+	if G1030.on():
+		for x in (F668.SEAM if F668.ON else [[-20.0, 20.0]]): S.add("slag_seam", Kit.ubox(), G1030.seam(), Kit.tf(c + Vector3((x[0] + x[1]) * 0.5, 0.03, -16.45), Vector3(x[1] - x[0], 0.03, 0.18)))
+	elif F668.ON:
 		for x in F668.SEAM: S.add("glow_molten", Kit.ubox(), K.mat("glow_molten"), Kit.tf(c + Vector3((x[0] + x[1]) * 0.5, 0.03, -16.45), Vector3(x[1] - x[0], 0.03, 0.12)))
 	else: S.add("glow_molten", Kit.ubox(), K.mat("glow_molten"), Kit.tf(c + Vector3(0, 0.03, -16.45), Vector3(40.0, 0.03, 0.12)))

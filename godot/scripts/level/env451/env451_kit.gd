@@ -37,7 +37,7 @@ static func pennant(B, host: Node3D, p: Vector3, h: float, col: Color) -> Node3D
 	B.add("pn_knob", Kit.usph(), Kit.paint("pnknob451", Color(0.85, 0.66, 0.25), 0.4, 0.5), Transform3D(Basis().scaled(Vector3(0.12, 0.12, 0.12)), p + Vector3(0, h + 0.04, 0)))
 	if _flag_mesh == null:
 		_flag_mesh = QuadMesh.new(); _flag_mesh.size = Vector2(1.5, 0.6); _flag_mesh.subdivide_width = 3
-	var pivot := Node3D.new(); pivot.name = "E451_flag"; host.add_child(pivot)
+	var pivot := Node3D.new(); pivot.name = "E451_flag"; host.add_child(pivot, preload("res://scripts/level/f968/f968.gd").ON)     # f968: a readable name (E451_flag2 ...), or the wind finds only the first one of an area
 	pivot.global_position = p + Vector3(0, h - 0.32, 0)
 	var mi := MeshInstance3D.new(); mi.mesh = G872.pennant(col) if G872.ON else _flag_mesh; mi.material_override = G872.cloth() if G872.ON else _flag_mat(col)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if Kit.Img.wanted("shadows") else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.visibility_range_end = 110.0
@@ -65,7 +65,7 @@ static func anemometer(B, host: Node3D, p: Vector3, h := 1.6) -> Node3D:
 		st.generate_normals()
 		_rotor_mesh = st.commit()
 		_rotor_mat = StandardMaterial3D.new(); _rotor_mat.albedo_color = Color(0.9, 0.36, 0.2); _rotor_mat.roughness = 0.5; _rotor_mat.metallic = 0.2
-	var pivot := Node3D.new(); pivot.name = "E451_anemo"; host.add_child(pivot)
+	var pivot := Node3D.new(); pivot.name = "E451_anemo"; host.add_child(pivot, preload("res://scripts/level/f968/f968.gd").ON)     # f968: a readable name (E451_flag2 ...), or the wind finds only the first one of an area
 	pivot.global_position = p + Vector3(0, h, 0)
 	var mi := MeshInstance3D.new(); mi.mesh = _rotor_mesh; mi.material_override = _rotor_mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.visibility_range_end = 90.0
