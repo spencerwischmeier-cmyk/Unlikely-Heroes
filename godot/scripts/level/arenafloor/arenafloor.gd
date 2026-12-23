@@ -94,11 +94,16 @@ static func _cracks(host: Node3D, c: Vector3, spot: Vector3) -> int:
 		if absf(p.x - c.x) > 19.0 or absf(p.z - c.z) > 14.5: continue
 		var v := 1 + i % 3
 		var s := rng.randf_range(4.5, 7.0)
-		B.add("afc%d" % v, Kit.uquad(), _mat_crack("afc%d" % v, Tex.crack(v, false)), Kit.floor_tf(p + Vector3(0, 0.02 + 0.0005 * i, 0), s, s, -a + PI * 0.5))
+		B.add("afc%d" % v, Kit.uquad(), _mat_crack("afc%d" % v, _run(v)), Kit.floor_tf(p + Vector3(0, 0.02 + 0.0005 * i, 0), s, s, -a + PI * 0.5))
 		n += 1
 	B.flush(host, false, 140.0)
 	return n
 
+
+## a long crack's picture (g783: the same crack, sharp)
+static func _run(v: int) -> Texture2D:
+	var hd := preload("res://scripts/level/g783/g783.gd").tex("afc%d" % v)
+	return hd if hd else Tex.crack(v, false)
 
 static func _mat_crack(key: String, tex: Texture2D) -> StandardMaterial3D:
 	var m := Kit.decal_mat(key, tex, Color(1, 1, 1, 1), false, 0.95)

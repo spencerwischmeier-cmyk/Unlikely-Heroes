@@ -9,6 +9,7 @@ extends RefCounted
 ##   Arena (x -22..22, z -114..-80)     boss stage: overhead crane, crowd stands, the foundry behind it
 ## Geometry lives in _build_crane_yard() in level_skyharbor.gd; this file dresses it and adds the life.
 
+const G783 := preload("res://scripts/level/g783/g783.gd")
 const K := preload("res://scripts/level/yard/yard_kit.gd")
 const G609 := preload("res://scripts/level/guard609/guard609.gd")     # guard609: the guard booth up close (PC)
 const G635 := preload("res://scripts/level/g635/g635.gd")      # crane and gantry steel up close (PC)
@@ -327,10 +328,12 @@ static func _arena(L, life) -> void:
 	for g in [Vector3(-14, 0, -84.5), Vector3(14, 0, -84.5), Vector3(-17, 0, -97), Vector3(17, 0, -97), Vector3(-14, 0, -109.5), Vector3(14, 0, -109.5)]:
 		K.bx(L, g + Vector3(0, 0.015, 0), Vector3(3.0, 0.03, 2.0), "dark")
 		for i in 6: K.bx(L, g + Vector3(-1.25 + i * 0.5, 0.035, 0), Vector3(0.12, 0.03, 1.8), "steel")
-		K.bx(L, g + Vector3(0, 0.02, 0), Vector3(2.8, 0.02, 1.8), "glow_molten")
+		var glow := K.bx(L, g + Vector3(0, 0.02, 0), Vector3(2.8, 0.02, 1.8), "glow_molten")
+		if G783.on(): glow.material_override = G783.slag()
 	for o in [Vector3(-6, 0, -90), Vector3(7, 0, -108), Vector3(4, 0, -88), Vector3(-9, 0, -104)]:
 		var st := K.cy(L, o + Vector3(0, 0.012, 0), randf_range(0.8, 1.5), 0.01, "cable", Vector3.ZERO, 16)
 		st.scale = Vector3(1.0, 1.0, randf_range(0.6, 1.0))
+		if G783.on(): G783.oil(st, (st.mesh as CylinderMesh).top_radius)
 	for x in [-20.8, 20.8]: K.stripe(L, Vector3(x, 0, -97), Vector2(0.8, 30))
 	# overhead crane: runway girders on lattice towers, a travelling bridge with a trolley and a hanging load
 	for x in [-24.5, 24.5]:
