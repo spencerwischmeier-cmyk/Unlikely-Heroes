@@ -62,6 +62,7 @@ signal half
 
 const R507 := preload("res://scripts/level/rail507/rail507.gd")      # the wrecked jib's rail up close (PC)
 const MagnetCrate := preload("res://scripts/magnet_crate.gd")
+const G931 := preload("res://scripts/level/g931/g931.gd")     # g931: he falls on the floor, not into it
 const O696 := preload("res://scripts/level/o696/o696.gd")   # o696: glows written on a change, idle parts not called
 const Finale := preload("res://scripts/chars/crane_finale.gd")
 const Polish := preload("res://scripts/chars/crane_polish.gd")
@@ -555,7 +556,7 @@ func _big_hit(amount: float) -> void:
 	FX.shake(0.4 + k * 0.6)
 	var c := center() + Vector3(0, 0.6, 0)
 	FX.sparks(c, Color(1, 0.85, 0.5), int(10 + 10 * k), 6.0)
-	ScrapBurst.burst(get_parent(), c, 0.9, skin_mats, int(clampf(amount * 0.6, 3, 8)))
+	ScrapBurst.burst(get_parent(), c, 0.9, G931.paint(self, skin_mats), int(clampf(amount * 0.6, 3, 8)))
 	Snd.at("boss_armor_clang", c, -2.0 + k * 2.0, 0.1, 0.08)
 	if amount >= 6.0 and state == "spray" and st_t > 0.15:
 		state = "idle"; st_t = 1.1; sprays = 0
@@ -794,6 +795,7 @@ func _physics_process(dt: float) -> void:
 			_arena_lip(dt)
 	_damage_fx(dt)
 	_pose(dt, hero)
+	G931.hold_jib(self)
 
 # ---------- intro: drop out of the sky, roar ----------
 func _intro(dt: float, to_hero: Vector3) -> void:
@@ -1290,7 +1292,7 @@ func _dying(dt: float) -> bool:
 			hiccup_t = randf_range(0.45, 0.7)
 			rock_v += Vector2(randf_range(-3.0, -1.5), randf_range(-2.5, 2.5))
 			FX.explosion(center() + Vector3(randf_range(-1, 1), 0.8, randf_range(-1, 1)), 0.6)
-			ScrapBurst.burst(get_parent(), center() + Vector3(0, 0.8, 0), 1.0, skin_mats, 4)
+			ScrapBurst.burst(get_parent(), center() + Vector3(0, 0.8, 0), 1.0, G931.paint(self, skin_mats), 4)
 			Snd.at("chars_crane_hurt", center(), -2, 0.15, 0.3); Snd.at("boss_hiccup", center(), 0, 0.12, 0.2)
 	rotation.z = sin(t * 30.0) * 0.03 + (0.0 if k < 2.2 else (k - 2.2) * 0.22)
 	turn_yaw += dt * (0.5 + k * 0.8)
@@ -1298,7 +1300,9 @@ func _dying(dt: float) -> bool:
 	else: jib_h = maxf(0.4, jib_h - dt * 2.0)
 	var D407 := preload("res://scripts/level/death407/death407.gd")     # death407: the eye sputters out instead of staying lit more and more
 	Game.glow(eye_mat, D407.crane_eye(k, t) if D407.ON else (8.0 if sin(t * 22.0) > 0.3 - k * 0.3 else 0.0))
+	G931.lean(self)
 	_pose(dt, player.global_position)
+	G931.hold_jib(self)
 	if st_t <= 0.0:
 		var at := center()
 		FX.death_burst(at, 2.6, flash_mats.slice(0, 2), Color(1, 0.75, 0.3)); FX.explosion(position + Vector3(0, 1, 0), 2.0)
@@ -1308,10 +1312,12 @@ func _dying(dt: float) -> bool:
 		if not no_feel:
 			# the cab blows off the turret and the magnet drops, tumbling with the scrap
 			for n in [cab_model, mag_model]: if n and is_instance_valid(n): thrown.append(n)
+			if cab_model: cab_model.set_meta(&"g931", true)
 			cab_model = null; mag_model = null
 			FX.ring(position + Vector3(0, 0.1, 0), Color(1, 0.8, 0.4), 3.0)
 			FX.slow(0.4, 0.5)
-		ScrapBurst.burst(get_parent(), at, 2.4, skin_mats, 26, thrown)
+		var scrap := ScrapBurst.burst(get_parent(), at, 2.4, G931.paint(self, skin_mats), 26, thrown)
+		if not no_feel: G931.wreck(self, scrap)
 		for c in crates: if is_instance_valid(c): c.smash(true)
 		crates.clear()
 		rotation.z = 0.0
