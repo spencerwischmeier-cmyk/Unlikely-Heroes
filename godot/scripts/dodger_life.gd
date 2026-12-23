@@ -126,8 +126,9 @@ func _objective() -> Vector3:
 	var r: Rect2 = st.zones[i].rect
 	return Vector3(r.get_center().x, float(st.zones[i].get("y", 0.0)) + 2.0, r.get_center().y)
 
+static var F851 := not OS.get_cmdline_user_args().has("--no-f851")
 func _ok() -> bool:
-	return d.state == "follow" and d.drone != null
+	return d.state == "follow" and d.drone != null and (d.drone.is_inside_tree() or not F851)      # f851: a find picked up in the level's first ticks: he isn't in it yet
 
 ## a body beat: "roll" | "hop" | "spin" | "flinch" | "cheer" | "peek" | "curious" | "duck" | "point"
 ## ("cheer" is also the happy loop after a fight). Each one emits d.reacted(kind, position).
