@@ -78,7 +78,7 @@ func _gun(id: String) -> Dictionary:
 
 func play(id: String, lv: int) -> void:
 	var v5 := lv >= 5
-	var quiet := Game.input_locked or get_tree().paused or Game.player == null
+	var quiet := Game.input_locked or get_tree().paused or Game.player == null or preload("res://scripts/level/f1041/f1041.gd").down()     # f1041: not over a knockout
 	if quiet:
 		Snd.play("lvup_v5" if v5 else "lvup_build", -2, 0.0, 0.0)
 		return
