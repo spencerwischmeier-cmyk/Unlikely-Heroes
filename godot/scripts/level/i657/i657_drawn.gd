@@ -8,7 +8,7 @@ const BIG := 260                 # cells: a piece that covers more is kept in a 
 const MAX_FACES := 40000
 ## i762 (`--no-i762` = off): the garden's grass blades are nothing to stand on even where sway300 gave them their own copy of the shader
 ## (no file name left to know them by: on the conservatory's stone pool rim the blades beside it answered, and it had grass steps);
-## and where the piece on top has no kind, the piece it is built together with answers (the climbable hives: comb under a sheet roof)
+## and where the piece on top has no kind, the piece it is built together with answers (the climbable hives: comb under a sheet roof; the pool's basin inside its stone rim)
 static var MEND: bool = not OS.get_cmdline_user_args().has("--no-i762")
 
 var grid := {}                   # Vector2i -> [index into the arrays below]
@@ -104,9 +104,15 @@ func boxed(p: Vector3) -> Dictionary:
 	if best >= 0 and bk == "" and MEND: bk = _built_with(p, best)
 	return {} if best < 0 else { node = instance_from_id(ids[best]), kind = bk, flat = flat, k = best }
 
-## the kind of the smallest named piece round `p` that shares piece k's solid body; "" = it stands alone, or none has a kind
+## the kind of the mesh piece k hangs on, else of the smallest named piece round `p` that shares its solid body; "" = it stands
+## alone, or none has a kind
 func _built_with(p: Vector3, k: int) -> String:
 	var body := (instance_from_id(ids[k]) as Node).get_parent()
+	if body is MeshInstance3D and (body as MeshInstance3D).mesh != null and wanted(body):
+		var pm := body as MeshInstance3D; var pb := pm.global_transform * pm.mesh.get_aabb()
+		if not pb.grow(0.05).has_point(p): return ""
+		var pk := KIND.of(pm, pm.mesh, material(pm, pm.mesh, 0), pb.size.y)
+		return pk if pk != "-" else ""
 	if not body is CollisionObject3D: return ""
 	var bk := ""; var bv := INF
 	for o: int in grid.get(Vector2i(floori(p.x / CELL), floori(p.z / CELL)), []):
