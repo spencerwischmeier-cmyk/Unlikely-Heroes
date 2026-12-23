@@ -37,6 +37,7 @@ var topiary_yaw := 0.0
 var feeder_at := Vector3.INF  # the pedal (on the dome floor, beside the pond)
 var pond_at := Vector3.INF
 
+const F1011 := preload("res://scripts/level/f1011/f1011.gd")   # f1011 (`--no-f1011`): finds the save already has, after Continue
 const KEY_STEAMER := "terrace:steamer"
 const KEY_PEPPER := "terrace:pepper"
 const KEY_TOPIARY := "gardens:topiary"
@@ -75,7 +76,13 @@ func _ready() -> void:
 	_glide_said = not lines or tier3.size.x <= 0.0
 	_swing_said = not lines or hooks.size.x <= 0.0
 	_draw_range.call_deferred()
+	F1011.add(self)
 	if OS.get_cmdline_user_args().has("--terrace-polish-test"): _self_test.call_deferred()
+
+## f1011: Continue has read the save
+func reload_from_save() -> void:
+	if _steamer and F1011.taken(KEY_STEAMER): _steamer.spent = true; _steamer.lid.visible = false
+	if _topiary and F1011.taken(KEY_TOPIARY): _topiary_seen = true; _topiary.spent = true; _topiary.roller.visible = false; _topiary.duck.visible = true
 
 ## the props are small: they stop drawing (and casting shadows) past 60 m, like the area's other small pieces
 func _draw_range() -> void:

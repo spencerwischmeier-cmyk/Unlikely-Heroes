@@ -405,6 +405,7 @@ func _start(continue_game: bool) -> void:
 	# systems that built their pieces before the save was read (spy cams ...) catch up
 	for c in get_parent().get_children():
 		if c != Game.combat and c.has_method("reload_from_save"): c.reload_from_save()
+	if continue_game: preload("res://scripts/level/f1011/f1011.gd").loaded(get_tree())     # f1011: the finds in the level that were built before the save was read
 	Game.add_nuts(0)
 	var col := get_parent().get_node_or_null("Collectibles")
 	if col and col.has_method("refresh"): col.refresh()

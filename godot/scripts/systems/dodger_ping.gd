@@ -13,6 +13,7 @@ extends Node
 ## Flags: `--no-dodger-ping` (off), `--ping-test` (headless check: prints [ping-test] PASS/FAIL and quits),
 ## `--ping-full` (starts charged and unlocked, for screenshots).
 
+const F1011 := preload("res://scripts/level/f1011/f1011.gd")   # f1011: what counts as a find in free roam
 const R245 := preload("res://scripts/level/roam245/roam245.gd")   # roam245 (`--no-roam245`)
 const R495 := preload("res://scripts/level/roam495/roam495.gd")   # roam495 (`--no-roam495`)
 const W495 := preload("res://scripts/level/way495/way495.gd")   # way495 (`--no-way495`): the LOST? card's Ping lays the trail
@@ -235,12 +236,13 @@ func _ping() -> void:
 	if not (Snd.voice_player and Snd.voice_player.playing):
 		if trailed and not R245.level_done(): Snd.voice("dodger_pingTrail_1")   # (roam245: "going in circles" is for the story trail)
 		elif finds > 0: Snd.voice("dodger_pingFind_%d" % (randi() % 2 + 1))
-		elif randf() < 0.5 or uses == 1: Snd.voice("dodger_ping_%d" % (randi() % 3 + 1))
+		elif not F1011.quiet_ping(marked) and (randf() < 0.5 or uses == 1): Snd.voice("dodger_ping_%d" % (randi() % 3 + 1))
 	if Game.hud and Game.hud.has_method("toast_small"):
 		var bits := []
 		if marked > 0: bits.append("%d BOT%s MARKED" % [marked, "" if marked == 1 else "S"])
 		if stunned > 0: bits.append("%d STUNNED" % stunned)
 		if finds > 0: bits.append("%d FIND%s" % [finds, "" if finds == 1 else "S"])
+		if bits.is_empty() and not trailed: bits.append_array(F1011.places(get_tree(), o, REVEAL_R))     # f1011: the pins that are no finds
 		if trailed: bits.append("FOLLOW THE DOTS")
 		# in a boss fight the boss kit shows its own weak-point text, so skip the empty "all quiet" toast
 		if not (bits.is_empty() and not get_tree().get_nodes_in_group("boss").is_empty()):
@@ -287,7 +289,7 @@ func _reveal(o: Vector3) -> int:
 		for c in sec.caches:
 			if not c.get("open", true): n += _add_reveal(c.pos + Vector3(0, 0.6, 0), "star", Color(1.0, 0.85, 0.4), o)
 	for x in get_tree().get_nodes_in_group("ping_reveal"):
-		if x is Node3D and x.is_visible_in_tree() and x.get("dead") != true: n += _add_reveal(x.global_position, String(x.get_meta("ping_icon", "star")), PING_COL, o)
+		if x is Node3D and x.is_visible_in_tree() and x.get("dead") != true: n += _add_reveal(x.global_position, String(x.get_meta("ping_icon", "star")), PING_COL, o, F1011.counts(x))
 	# keep the nearest pins only, so a crowded spot can't push close finds off the list
 	if reveals.size() > MAX_PINS:
 		reveals.sort_custom(func(a, b): return R495.pin_order(a, o) < R495.pin_order(b, o))   # roam495: by distance; in free roam crates come last

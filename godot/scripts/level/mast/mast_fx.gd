@@ -52,6 +52,7 @@ func _ready() -> void:
 		var p := AudioStreamPlayer3D.new(); p.unit_size = 10.0; p.max_distance = 110.0; p.bus = "SFX"
 		add_child(p); players.append(p)
 	if level: last_target = level.dish_target
+	F1011.add(self)
 	# the broadcast hum: low and sour until the dish is aligned, then it swells (see _dish)
 	if level and level.dish_pivot:
 		hum = loop_at("mast_dish_hum", Vector3.ZERO, -13.0, 7.0, 70.0)
@@ -107,6 +108,7 @@ func gust_named(n: String) -> Dictionary:
 		if g.name == n: return g
 	return {}
 
+const F1011 := preload("res://scripts/level/f1011/f1011.gd")   # f1011 (`--no-f1011`): finds the save already has, after Continue
 const P193 := preload("res://scripts/level/perf193/perf193.gd")
 var _p193_gust := -1.0
 static var W728 := not OS.get_cmdline_user_args().has("--no-w728")
@@ -149,6 +151,12 @@ func _wind(dt: float) -> void:
 		sock.rotation.x = lerpf(sock.rotation.x, droop, 1.0 - exp(-6.0 * dt))
 
 # ---------------------------------------------------------------- sprockets
+## f1011: Continue has read the save: those taken before are gone (mast_build.sprocket() made them on the title's blank data)
+func reload_from_save() -> void:
+	for i in range(sprockets.size() - 1, -1, -1):
+		if not Game.is_collected("mast_sprocket", sprockets[i].id): continue
+		(sprockets[i].node as Node3D).queue_free(); sprockets.remove_at(i)
+
 func _sprockets(dt: float) -> void:
 	if preload("res://scripts/level/perf495/perf495.gd").idle(self, sprockets, "node"): return     # perf495: none in reach or on screen
 	var p: Node3D = Game.player
