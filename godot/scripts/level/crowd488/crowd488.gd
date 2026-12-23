@@ -86,6 +86,7 @@ const BOX := 0.8
 const BODY := 0.45          # the narrow test: a body (0.4 m) and a little
 const SLICE_US := 1500
 const P495 := preload("res://scripts/level/phone495/phone495.gd")      # phone495: phones: not in fights, sliced rebuild
+const O866 := preload("res://scripts/level/o866/o866.gd")
 const S447 := preload("res://scripts/level/spike447/spike447.gd")
 const U371 := preload("res://scripts/level/use371/use371.gd")
 const L492 := preload("res://scripts/level/left492/left492.gd")
@@ -270,8 +271,15 @@ func _rebuild() -> bool:
 		ly.astar = null
 		crowd._finish_layer(ly)
 	_fin.pop_front()
+	if O866.ON and not _fin.is_empty(): _repath(li)
 	_note(t_in)
 	return _fin.is_empty()
+
+## o866: the other layers take a frame or more each, and this layer's walkers kept their old paths through the cells just
+## blocked until the last one was in (crowd145-test caught it now and then); as clip231._repath_layer does for its own
+func _repath(li: int) -> void:
+	for p in crowd.people:
+		if int(p.layer) == li and p.state == "walk": p.want_path = true
 
 func _tail() -> void:
 	for li in _soft_by:
