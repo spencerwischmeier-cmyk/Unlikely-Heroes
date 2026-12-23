@@ -23,6 +23,7 @@ extends Node
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-use371")
 static var inst: Node = null
 static var DBG: bool = OS.get_cmdline_user_args().has("--use371-debug")
+const L1083 := preload("res://scripts/level/l1083/l1083.gd")
 const L827 := preload("res://scripts/level/l827/l827.gd")
 const L916 := preload("res://scripts/level/l916/l916.gd")   # l916: only places that can be walked to
 static var T1012: bool = not OS.get_cmdline_user_args().has("--no-t1012") and not preload("res://scripts/device.gd").phone()
@@ -418,6 +419,7 @@ static func arrive(c: Node, p: Dictionary) -> bool:
 		p.pi = 0; p.u371_last = true
 		return true
 	p.erase("u371_last")
+	if L1083.astray(p, to.length()): _release(p); return false
 	if SL().ON and SL().arrive(c, p, s): return true        # sitlean373: sit on a bench, lean on a rail
 	var kd: Dictionary = KINDS.get(s.kind if s.kind != "queue" else "vending")
 	var dur: float = inst.rng.randf_range(kd.dur.x, kd.dur.y)
