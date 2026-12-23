@@ -74,6 +74,10 @@ func _ready() -> void:
 	var which := "all"
 	for a in OS.get_cmdline_user_args(): if a.begins_with("--traverse="): which = a.substr(11)
 	order = cases.keys() if which == "all" else which.split(",")
+	for a in OS.get_cmdline_user_args():      # t800: `--trav-part=2/3` = the second third of the cases, in the same order
+		if not a.begins_with("--trav-part="): continue
+		var k := int(a.substr(12).get_slice("/", 0)); var n := int(a.substr(12).get_slice("/", 1))
+		order = Array(order).slice(order.size() * (k - 1) / n, order.size() * k / n)
 	for i in level.rails.size(): level.set_rail_locked(i, false)
 	for g in level.gates.keys(): level.open_gate(g)
 
