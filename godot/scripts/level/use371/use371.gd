@@ -23,6 +23,7 @@ extends Node
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-use371")
 static var inst: Node = null
 static var DBG: bool = OS.get_cmdline_user_args().has("--use371-debug")
+const L827 := preload("res://scripts/level/l827/l827.gd")
 const USE_P := 0.4              # chance a calm person heads for a prop rather than a random cell
 const REACH := 26.0             # m: spots further than this from the person are not picked
 const MIN_GAP := 1.25
@@ -374,6 +375,7 @@ func _pick(p: Dictionary) -> Vector2i:
 		if s.kind == "queue": continue
 		if not home.has_point(Vector2(s.pos.x, s.pos.z)): continue
 		if (s.pos as Vector3).distance_to(p.pos) > REACH: continue
+		if L827.taken(crowd, p, s): continue      # l827: somebody stands right beside it
 		free.append(i)
 	# a busy vending machine: join its line instead
 	for i in spots.size():

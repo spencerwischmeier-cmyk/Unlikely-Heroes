@@ -9,7 +9,7 @@ extends RefCounted
 ##            that is open floor, skip points he stands on, give up on him sooner (AT_VESK_S), and the next goal is not
 ##            straight through him.
 ##   PROP     spots by one prop can be nearer than 1.15 m to each other: the second one to arrive was pushed off for 6 s. A
-##            walker passes someone at a prop, or someone next to Vesk, at PASS_GAP.
+##            walker passes someone at a prop, or someone next to Vesk, at PASS_GAP, and nobody heads for a spot with somebody right beside it.
 ##   TIPPER   the grateful citizen reached Vesk, but he or somebody else was talking: they jogged on the spot until it was
 ##            quiet. They stand and look at him.
 ##   GESTURE  one wave, hop or shout went on for up to 17 s when a long stop (a chat partner on the way, a prop) had begun in
@@ -21,6 +21,7 @@ const PASS_GAP := 0.8
 const GEST_S := 4.0
 const GEST := ["hop", "wave", "shout"]
 const ON_POINT := 1.25       # m from Vesk: a path point nobody can stand on
+const BESIDE := 0.95         # m: too near for somebody else to stand
 const AT_VESK_S := 1.3
 const SIDE_S := 1.5          # a side round Vesk is kept this long
 
@@ -63,6 +64,15 @@ static func patience(c, p: Dictionary, was: float) -> float:
 ## clock never ran out
 static func gained(p: Dictionary, w: Dictionary) -> bool:
 	return not ON or (p.pos as Vector3).distance_to(w.at) > 0.5
+
+## use371._pick: somebody is standing beside this spot, or in its cell on the way there (not for the drinks machines' lines)
+static func taken(c, p: Dictionary, s: Dictionary) -> bool:
+	if not ON or s.kind == "vending": return false
+	var mid: Vector3 = c._world(c.layers[int(s.layer)], s.cell)
+	for q in c.people:
+		if q.state != "react" or q.layer != s.layer or is_same(q, p): continue
+		if minf(Vector2(q.pos.x - s.pos.x, q.pos.z - s.pos.z).length(), Vector2(q.pos.x - mid.x, q.pos.z - mid.z).length()) < BESIDE: return true
+	return false
 
 ## calm172: how far apart these two keep (they are closer than `was` now)
 static func gap(c, a: Dictionary, b: Dictionary, was: float) -> float:
