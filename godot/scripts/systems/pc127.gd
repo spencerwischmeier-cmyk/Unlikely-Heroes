@@ -231,4 +231,4 @@ static func apply(vsync: int, fps_cap: int) -> void:
 		if a.begins_with("--vsync="): has_v = true
 		elif a.begins_with("--max-fps="): has_f = true
 	if not has_v: DisplayServer.window_set_vsync_mode(VSYNC_MODES[clampi(vsync, 0, VSYNC_MODES.size() - 1)])
-	if not has_f: Engine.max_fps = FPS_CAPS[clampi(fps_cap, 0, FPS_CAPS.size() - 1)]
+	if not has_f: Engine.max_fps = FPS_CAPS[clampi(fps_cap, 0, FPS_CAPS.size() - 1)]; preload("res://scripts/level/o729/o729.gd").player(Engine.max_fps)   # o729: the cap to go back to when the menu closes
