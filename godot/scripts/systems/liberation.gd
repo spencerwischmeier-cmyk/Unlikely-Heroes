@@ -541,7 +541,7 @@ func _say(p: Dictionary, id: String, db := 0.0) -> float:
 	if not ResourceLoader.exists(path) or not preload("res://scripts/level/bark388/bark388.gd").world_ok(id): return 0.0   # bark388
 	voice.stream = load(path); voice.volume_db = db + preload("res://scripts/level/vo282/vo282.gd").db(id); voice.pitch_scale = rng.randf_range(0.97, 1.04)
 	voice.global_position = (p.pos as Vector3) + Vector3(0, 1.5, 0)
-	voice.play()
+	voice.play(); preload("res://scripts/level/l978/l978.gd").spoke(voice, id)     # l978: the others know
 	var txt: String = preload("res://scripts/level/a11y500/a11y500.gd").words(id, Snd.subtitle(id) if Snd.has_method("subtitle") else "")   # a11y500: the cheers' words too
 	if txt != "" and Game.player and preload("res://scripts/level/a11y500/a11y500.gd").heard(voice, (p.pos as Vector3).distance_to(Game.player.global_position), db):   # a11y500: was < 12 m
 		Snd.line_started.emit(id, WHO.get(BARK.get(p.species, ""), "citizen"), txt)

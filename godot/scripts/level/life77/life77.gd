@@ -244,7 +244,7 @@ func _cheer_voice(e: Dictionary) -> void:
 	voice.stream = load(Snd.vpath(id))
 	voice.volume_db = -3.0 + preload("res://scripts/level/vo282/vo282.gd").db(id); voice.pitch_scale = randf_range(0.97, 1.05)   # vo282
 	voice.global_position = (e.n as Node3D).global_position + Vector3(0, 1.4, 0)
-	voice.play()
+	voice.play(); preload("res://scripts/level/l978/l978.gd").spoke(voice, id)     # l978: the others know, also when it is too far off for a subtitle
 	voice_gap = now() + randf_range(7.0, 12.0)
 	stats.cheers += 1
 	var txt: String = preload("res://scripts/level/a11y500/a11y500.gd").words(id, Snd.subtitle(id) if Snd.has_method("subtitle") else "")   # a11y500: the cheers' words too
