@@ -17,6 +17,17 @@ func _run() -> void:
 	while U.inst == null or not U.inst.ready_ or SL.inst == null or not SL.inst.built: await _wait(0.5)
 	await _wait(6.0)
 	crowd = U.inst.crowd
+	if OS.get_cmdline_user_args().has("--l1083-stalls"):      # only those who stand, the market first: they are hidden far from him
+		for at in [Vector3(-90, 0.3, 46), Vector3(-72, 0.3, 45), Vector3(-66, 9.1, -8), Vector3(-72, 9.1, -40)]:
+			Game.player.global_position = at; Game.player.velocity = Vector3.ZERO
+			await _wait(4.0)
+			print("L1083 AT ", at); _stalls()
+			for p in crowd.people:
+				if p.get("keeper", false) and p.pos.distance_to(at) < 40.0:
+					var foot := 9e9
+					for v in _body(p.node): foot = minf(foot, v.y)
+					print("L1083 KEEPER %s %s %s %s | feet over their floor %.1f cm" % [p.species, p.pos.snapped(Vector3.ONE * 0.1), p.state, p.anim, (foot - p.pos.y) * 100.0])
+		await _done(); return
 	_bench()
 	print("L1083 bench cells ", bench.size(), " top ", bench.values().max())
 	var by := {}
