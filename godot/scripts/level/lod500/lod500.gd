@@ -15,6 +15,7 @@ const Device := preload("res://scripts/device.gd")
 static var ON := not OS.get_cmdline_user_args().has("--no-lod500")
 var min_tris := 4000          # (min_tris, wait_s, _range_ok, _far and _added are zone585's hooks)
 const MAX_CELL := 200.0       # m
+var max_cell := MAX_CELL       # (o740 counts the copies' own scale and may go wider)
 var wait_s := 26.0            # s: after the level's look passes (mat362 waits for 24)
 const STILL := 6.0            # s its transforms must stay the same before it is taken
 
@@ -53,7 +54,9 @@ func _process(dt: float) -> void:
 	var c: Array = cand.pop_back()
 	var g := instance_from_id(int(c[0])) as MultiMeshInstance3D
 	if g and g.is_inside_tree() and _fits(g):
-		if _mark(g) != int(c[1]): stats.moved += 1
+		if _mark(g) != int(c[1]):
+				stats.moved += 1
+				if log_on: print("[lod500] left, it moves: %s" % Game.level.get_path_to(g))
 		else:
 			_busy = true
 			await _split(g)
@@ -113,7 +116,10 @@ func _split(g: MultiMeshInstance3D) -> void:
 	var mm := g.multimesh
 	var hs := _holders(mm)
 	for h in hs: if h[0].hid: stats.held += 1; return           # (the camera is hiding a piece this moment: leave the group)
-	if mm.get_reference_count() > 2 + hs.size(): stats.held += 1; return      # the node, `mm`, and cam254's
+	if mm.get_reference_count() > 2 + hs.size():      # the node, `mm`, and cam254's
+		stats.held += 1
+		if log_on: print("[lod500] left, %d others hold it: %s" % [mm.get_reference_count() - 2 - hs.size(), Game.level.get_path_to(g)])
+		return
 	await _next()
 	if not is_instance_valid(g) or not g.is_inside_tree(): return
 	var place := g.global_transform
@@ -134,7 +140,7 @@ func _split(g: MultiMeshInstance3D) -> void:
 			cells[k].append(i)
 		if cells.size() < 2 or tr * mm.instance_count / cells.size() >= min_tris: break
 		size *= 1.4
-	if size > MAX_CELL: return                  # (the sky's domes and glowing rings: far versions broke the thin rings up)
+	if size > max_cell: return                  # (the sky's domes and glowing rings: far versions broke the thin rings up)
 	await _next()
 	var mesh := _far(mm.mesh)
 	await _next()
@@ -167,6 +173,7 @@ func _split(g: MultiMeshInstance3D) -> void:
 	hs = _holders(mm)
 	ok = ok and not hs.any(func(h): return h[0].hid) and mm.get_reference_count() <= 2 + hs.size() and hs.all(func(h): return spot.has(h[1][1])) and mm.buffer == buf
 	if not ok:
+		if log_on: print("[lod500] left, it changed meanwhile: %s" % Game.level.get_path_to(g))
 		for n in made: n.free()
 		stats.held += 1; return
 	for n in made: g.add_child(n)
