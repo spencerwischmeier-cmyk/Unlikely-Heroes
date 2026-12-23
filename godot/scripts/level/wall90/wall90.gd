@@ -24,6 +24,8 @@ static func _noise(seed_: int, freq: float, octaves := 4) -> FastNoiseLite:
 ## seamless 256 px grime albedo around 0.9 (multiplied), plus a bump-derived normal; built once
 static func _build() -> void:
 	if _tx.has("a"): return
+	var fine := preload("res://scripts/level/g871/g871.gd").grime()     # g871: the same, with grain instead of 1 cm lumps (`--no-g871`)
+	if not fine.is_empty(): _tx["a"] = fine[0]; _tx["n"] = fine[1]; return
 	var O735 := preload("res://scripts/level/o735/o735.gd")     # o735: as files, compressed (PC)
 	var pa := O735.pic("grime_a"); var pn := O735.pic("grime_n")
 	if pa and pn: _tx["a"] = pa; _tx["n"] = pn; return
@@ -33,7 +35,7 @@ static func _build() -> void:
 	if ca and cn: _tx["a"] = ImageTexture.create_from_image(ca); _tx["n"] = ImageTexture.create_from_image(cn); return
 	var _t244 := Time.get_ticks_msec()
 	var blot := _noise(11, 0.012, 3)   # blotches, a few cm to a hand across
-	var fine := _noise(23, 0.09, 2)    # grain
+	var grain := _noise(23, 0.09, 2)    # grain
 	var spk := _noise(37, 0.22, 1)     # edge-wear speckle
 	var img := Image.create(s, s, true, Image.FORMAT_RGB8)
 	var bump := Image.create(s, s, false, Image.FORMAT_L8)
@@ -41,7 +43,7 @@ static func _build() -> void:
 		for x in s:
 			# seamless: blend noise sampled at wrapped positions
 			var b := _wrap(blot, x, y, s)
-			var f := _wrap(fine, x, y, s)
+			var f := _wrap(grain, x, y, s)
 			var p := _wrap(spk, x, y, s)
 			var v := 0.9 + b * 0.09 + f * 0.05 - maxf(0.0, p - 0.45) * 0.3
 			v = clampf(v, 0.0, 1.0)
