@@ -217,7 +217,7 @@ func _put_up() -> void:
 	t.visibility_range_begin = g.visibility_range_begin; t.visibility_range_begin_margin = g.visibility_range_begin_margin
 	t.visibility_range_end = g.visibility_range_end; t.visibility_range_end_margin = g.visibility_range_end_margin
 	t.visibility_range_fade_mode = g.visibility_range_fade_mode
-	if g.has_meta(&"g901"): G901.cheap(g, t)      # g901: small goods, close by and in simple shapes only
+	if g.has_meta(&"g901"): t.lod_bias = G901.BIAS      # g901: small goods cast from their simpler shapes
 	g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	g.add_child(t)
 	_twin[a.get_instance_id()] = b
@@ -286,8 +286,7 @@ func _look() -> void:
 	var t: MultiMeshInstance3D = r[3]
 	var b := t.multimesh
 	if b.visible_instance_count != a.visible_instance_count: b.visible_instance_count = a.visible_instance_count
-	var end: float = G901.reach(g) if g.has_meta(&"g901") else g.visibility_range_end      # g901
-	if t.visibility_range_end != end: t.visibility_range_end = end
+	if t.visibility_range_end != g.visibility_range_end: t.visibility_range_end = g.visibility_range_end
 	if r.size() == 4 and O610.ON:      # o610: once per batch, so the engine keeps both in memory from here on
 		if a.instance_count > 0: a.get_instance_transform(0); b.get_instance_transform(0)
 		r.append(true)
