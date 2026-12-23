@@ -426,6 +426,7 @@ func _build() -> void:
 	# each area is built at its original coordinates, tagged, and pushed out from the plaza by Spread.apply()
 	# (scripts/level/layout/spread.gd); the routes between areas are built after that (areas/w_routes.gd)
 	preload("res://scripts/level/smooth500/smooth500.gd").warm(self)   # smooth500: rounded props lose their chipped shading before anything copies them
+	preload("res://scripts/level/crease746/crease746.gd").warm()   # crease746: the same for seven models with flat sides
 	preload("res://scripts/level/flush515/flush515.gd").warm()   # flush515: no two paints fighting for the same face inside a model
 	Spread.reset()
 	Spread.begin(self, "junk"); _build_junkyard(); Spread.end(self); Game.mem_mark("level junkyard")
