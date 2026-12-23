@@ -1,6 +1,7 @@
 extends Node
-## i879 dev: bakes i879.gd's table (`--i879-bake`, needs a renderer: manager/i762/xv.sh bake --i879-bake). About a minute. Run it again
-## when a model with several materials changes; `--i879-check` only counts the meshes the table doesn't know.
+## i879 dev: bakes i879.gd's table (`--i879-bake`, needs a renderer: manager/i762/xv.sh bake --i879-bake). About a minute from nothing.
+## Run it again when a model with several materials changes: it adds the meshes the table doesn't know and keeps the others (i918: so
+## one table fits builds with and without a change; delete the file first to start afresh). `--i879-check` only counts them.
 const I657 := preload("res://scripts/level/i657/i657.gd")
 const I831 := preload("res://scripts/level/i831/i831.gd")
 const I879 := preload("res://scripts/level/i879/i879.gd")
@@ -13,7 +14,7 @@ func _ready() -> void:
 func _run() -> void:
 	while I657.inst == null or not I657.inst.ready_: if not await F265.frame(self): return
 	for i in 300: if not await F265.frame(self): return
-	var d: RefCounted = I657.inst.drawn; var seen := {}; var out := {}; var ints := 0; var missing := 0; var known := 0
+	var d: RefCounted = I657.inst.drawn; var seen := {}; var out := I879._table.duplicate(); var ints := 0; var had := out.size(); var missing := 0; var known := 0
 	var t0 := Time.get_ticks_msec(); var bake := OS.get_cmdline_user_args().has("--i879-bake")
 	for k in d.ids.size():
 		var gi := instance_from_id(d.ids[k]) as GeometryInstance3D
@@ -31,7 +32,7 @@ func _run() -> void:
 	print("[i879] the table knows %d meshes of %d" % [known, known + missing])
 	if bake:
 		var r := Resource.new(); r.set_meta(&"t", out)
-		print("[i879] baked %d meshes, %d cells, %d ms, save %s" % [out.size(), ints, Time.get_ticks_msec() - t0, error_string(ResourceSaver.save(r, I879.SURFACES, ResourceSaver.FLAG_COMPRESS))])
+		print("[i879] baked %d meshes, %d cells, on top of %d, %d ms, save %s" % [out.size() - had, ints, had, Time.get_ticks_msec() - t0, error_string(ResourceSaver.save(r, I879.SURFACES, ResourceSaver.FLAG_COMPRESS))])
 	get_tree().quit()
 
 func L_path(n: Node) -> String: return String(Game.main.get_path_to(n)).right(90)
