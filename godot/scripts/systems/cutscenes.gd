@@ -122,6 +122,7 @@ var skip_hold := 0.0
 ## last quarter second darkened the picture again over the running game and left `seek` set.
 var f788 := not OS.get_cmdline_user_args().has("--no-f788")
 var skip_fade: Tween
+var hold_wait := false  # f849: the window was away: a skip needs a new press (the mouse button let go outside still reads as down)
 var ending := false      # the scene is over and the game is coming back: too late to skip
 var i37 := not OS.get_cmdline_user_args().has("--no-intro37")
 var hint_keep := 0.0     # intro37: seconds the skip prompt stays fully lit
@@ -394,7 +395,8 @@ func _skip_input(dt: float) -> void:
 	if skipping or ct < 0.5 or f788 and (ending or rehearsing): return
 	var held := Input.is_action_pressed("jump") or Input.is_action_pressed("pause") or Input.is_action_pressed("ui_accept") \
 		or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
-	if held:
+	if not held: hold_wait = false
+	if held and not hold_wait:
 		skip_hold += dt; hint_a = 1.0
 		if skip_hold >= SKIP_HOLD: _skip()
 	else:
@@ -404,7 +406,7 @@ func _skip_input(dt: float) -> void:
 func _input(e: InputEvent) -> void:
 	if playing == "" or e.is_echo(): return
 	if e.is_action("jump") or e.is_action("pause") or e.is_action("ui_accept") or e is InputEventMouseButton:
-		if e.is_pressed(): hint_a = 1.0
+		if e.is_pressed(): hint_a = 1.0; hold_wait = false
 		get_viewport().set_input_as_handled()
 
 ## Speaker look-at and talk amounts.

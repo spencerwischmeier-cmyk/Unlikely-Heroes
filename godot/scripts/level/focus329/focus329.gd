@@ -14,9 +14,13 @@ extends Node
 ##           where nothing can pause) also fired the blaster. That click now only grabs the mouse.
 ##  - LATE   Focus lost while nothing can pause (the knockout's black, a locked ride) left the fight running while
 ##           away: 20 s away cost 2 hull and a wave. Now the pause menu opens the moment it can, if focus is still away.
+##  - START  (f849, `--no-f849` = off) A cutscene that began while the window was away (the opening, after its loading screen)
+##           played to nobody. It holds on its first frame now. And a mouse button held as the window went, let go outside it,
+##           read as down for good, so the scene skipped itself on return: a skip needs a new press after that.
 ## Fine already: play, fights, the boss, menus, the title and slow-mo all come back as they were. No held keys; no
 ## catch-up burst after a 3 s frozen window (Godot runs at most 8 physics ticks a frame, and bots move on physics).
 
+static var F849: bool = not OS.get_cmdline_user_args().has("--no-f849")
 static var _on := -1
 static func on() -> bool:
 	if _on < 0: _on = 0 if OS.get_cmdline_user_args().has("--no-focus329") else 1
@@ -40,12 +44,7 @@ func _notification(what: int) -> void:
 		if not focused: return
 		focused = false; freed = true
 		mouse_at_out = Input.mouse_mode
-		var cs := _cs()
-		if cs and str(cs.playing) != "" and not bool(cs.get("skipping")) and float(cs.get("seek")) <= 0.0 and not _loading(cs):
-			held_cut = cs
-			cs.process_mode = Node.PROCESS_MODE_DISABLED
-			if not get_tree().paused: get_tree().paused = true; paused_by_us = true
-			if Snd.voice_player: Snd.voice_player.stream_paused = true
+		_hold(_cs())
 	elif what == NOTIFICATION_APPLICATION_FOCUS_IN:
 		if focused: return
 		focused = true
@@ -55,6 +54,16 @@ func _notification(what: int) -> void:
 		held_cut = null
 		if paused_by_us: get_tree().paused = false
 		paused_by_us = false
+
+## stop the cutscene that plays, if one can be stopped now
+func _hold(cs: Node) -> void:
+	if cs == null or str(cs.playing) == "": return
+	if F849: cs.hold_wait = true; cs.skip_hold = 0.0
+	if bool(cs.get("skipping")) or float(cs.get("seek")) > 0.0 or _loading(cs): return
+	held_cut = cs
+	cs.process_mode = Node.PROCESS_MODE_DISABLED
+	if not get_tree().paused: get_tree().paused = true; paused_by_us = true
+	if Snd.voice_player: Snd.voice_player.stream_paused = true
 
 ## the intro's loading screen: behind it the scene's silent rehearsal runs on its own coroutine (not on the cutscene
 ## clock), so a hold there would only stall the bar and let the real start slip out under it
@@ -92,6 +101,7 @@ func _process(_dt: float) -> void:
 	var st := str(m.state) if m else ""
 	if _was_menu == "pause" and st == "": freed = false
 	_was_menu = st
+	if F849 and not focused and held_cut == null: _hold(_cs())
 	# a held cutscene keeps its voice still, even if a line is started meanwhile (play() clears stream_paused)
 	if held_cut and Snd.voice_player and Snd.voice_player.playing: Snd.voice_player.stream_paused = true
 	# focus went while nothing could pause (the knockout's black, a lift's locked ride...): pause the moment it can,
