@@ -93,7 +93,7 @@ static func flags_of(mi: MeshInstance3D, bb: AABB) -> int:
 static func look_of(m: Material) -> Array:
 	if m is BaseMaterial3D:
 		var b := m as BaseMaterial3D
-		return [b.albedo_color, b.metallic, b.roughness]
+		return [preload("res://scripts/level/g750/g750.gd").tint(b), b.metallic, b.roughness]
 	if m is ShaderMaterial and (m as ShaderMaterial).shader:
 		var sm := m as ShaderMaterial
 		var col = null; var met := 0.0; var rough := 0.8

@@ -202,7 +202,7 @@ static func _index() -> void:
 
 ## the colour a mesh shows: its material's albedo, else its first surface's average vertex colour; alpha -1 when unknown
 static func colour_of(gi: GeometryInstance3D, m: Material) -> Color:
-	if m is BaseMaterial3D and not (m as BaseMaterial3D).vertex_color_use_as_albedo: return (m as BaseMaterial3D).albedo_color
+	if m is BaseMaterial3D and not (m as BaseMaterial3D).vertex_color_use_as_albedo: return preload("res://scripts/level/g750/g750.gd").tint(m)
 	if m is ShaderMaterial:
 		for p in ["albedo", "color", "tint", "base_color", "albedo_color", "col"]:
 			var v = (m as ShaderMaterial).get_shader_parameter(p)

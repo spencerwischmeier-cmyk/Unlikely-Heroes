@@ -70,9 +70,9 @@ static func mat(kind: String) -> Material:
 		"wood": m = M.surface("wood", Color(0.78, 0.6, 0.42), 0.0, 0.7, 0.8)
 		"plank": m = M.surface("wood", Color(0.66, 0.5, 0.36), 0.0, 0.75, 0.8, true)
 		"brass": m = M.brass()
-		"dark": m = M.surface("paint", Color(0.2, 0.22, 0.25), 0.8, 0.45, 0.6)
+		"dark": m = M.G750.add(M.surface("paint", Color(0.2, 0.22, 0.25), 0.8, 0.45, 0.6))
 		"rust": m = M.surface("paint", Color(0.55, 0.32, 0.18), 0.5, 0.75, 0.4, true) if X129.off else M.surface("deck", Color(0.5, 0.3, 0.18), 0.5, 0.75, 0.2, true)   # fix129: plated deck texture, not a flat salmon block
-		"rust_obj": m = M.surface("paint", Color(0.6, 0.36, 0.2), 0.5, 0.72, 0.6)
+		"rust_obj": m = M.G750.add(M.surface("paint", Color(0.6, 0.36, 0.2), 0.5, 0.72, 0.6))
 		"chain": m = M.std(Color(0.3, 0.3, 0.32), 0.9, 0.45)
 		"rope": m = M.std(Color(0.55, 0.45, 0.3), 0.0, 0.9)
 		"bulb": m = M.glow(Color(1.0, 0.72, 0.38), 4.0)
