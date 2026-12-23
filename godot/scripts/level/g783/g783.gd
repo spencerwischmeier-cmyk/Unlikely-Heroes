@@ -25,7 +25,7 @@ static func slag() -> ShaderMaterial:
 ## `st`: a flat disc of radius `r` (its own scale makes it an ellipse). The stain fills about 3/4 of its picture
 static func oil(st: MeshInstance3D, r: float) -> void:
 	var pm := PlaneMesh.new(); pm.size = Vector2.ONE * r * 2.6
-	var m := Kit.decal_mat("oil", load("res://textures/ground/decals/oil1.png"), Color(1, 1, 1, 0.92), false, 0.4)
+	var m := Kit.decal_mat("oil", load("res://textures/ground/decals/oil1.png"), Color(1, 1, 1, 0.92))      # g815: matt; at 0.4 it glared white facing the sun
 	m.render_priority = 0      # under the paint and the cracks
 	st.mesh = pm; st.material_override = m; st.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
