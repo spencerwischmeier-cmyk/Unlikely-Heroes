@@ -20,6 +20,7 @@ const STALE := 10.0
 static var asked := {}          # promoted id -> when it was asked for
 static var deferred: Array = [] # [id, zone index] asked during a cutscene, said after it
 static var _cs: Node
+const F911 := preload("res://scripts/level/f911/f911.gd")   # f911: the lines that wait are in the save too (`--no-f911`)
 
 static func now() -> float:
 	return Time.get_ticks_msec() / 1000.0
@@ -46,23 +47,27 @@ static func blocked(id: String, interrupt: bool) -> bool:
 	if not on or interrupt or not _cut_playing(): return false
 	var V176 = load("res://scripts/level/voice176/voice176.gd")
 	var story: bool = V176._story_set().has(id)
-	if story and Game.story: deferred.append([id, int(Game.story.index)])
+	if story and Game.story: deferred.append([id, int(Game.story.index)]); F911.waiting(deferred)
 	if log_on: print("[l210] BLOCK %s during cutscene '%s'%s" % [id, _cs.playing, " (said after it)" if story else ""])
 	return true
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	Game.cutscene_finished.connect(_after_cut)
+	F911.fresh(deferred)
+	Snd.line_started.connect(func(id, _who, _text): F911.started(id))
 
 func _after_cut(_id: String) -> void:
 	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 0.6): return
-	var due := deferred.duplicate(); deferred.clear()
+	var due: Array = F911.due(deferred).duplicate(); deferred.clear()
 	for d in due:
 		if Game.story and int(Game.story.index) == int(d[1]) and not _cut_playing():
 			if log_on: print("[l210] AFTER-CUT %s" % d[0])
-			Game.say(d[0])
+			F911.asked(d, true); Game.say(d[0])
+		elif not _cut_playing(): F911.asked(d, false)
 
-func _process(_dt: float) -> void:
+func _process(dt: float) -> void:
+	F911.tick(dt)
 	if asked.is_empty(): return
 	var t := now()
 	for id in Snd.voice_queue.duplicate():
