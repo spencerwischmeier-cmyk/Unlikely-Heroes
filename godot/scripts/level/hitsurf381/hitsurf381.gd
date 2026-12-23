@@ -4,6 +4,7 @@ extends RefCounted
 ## sparks (spark_n). See /mnt/project-files/manager/hitsurf381/report.md.
 const S204 := preload("res://scripts/level/step204/step204.gd")
 const I336 := preload("res://scripts/level/impactfx336/impactfx336.gd")
+const I830 := preload("res://scripts/level/i830/i830.gd")
 const X496 := preload("res://scripts/level/fx496/fx496.gd")
 const I656 := preload("res://scripts/level/i656/i656_rec.gd")
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-hitsurf381")
@@ -188,6 +189,8 @@ static func class_of(mi: MeshInstance3D) -> String:
 static func surf(col: Object, p: Vector3, now: String, n := Vector3.ZERO) -> String:
 	last_surf = now; _ls_pos = p; _ls_f = Engine.get_physics_frames()
 	if not ON: return now
+	var fl830 := I830.floor_at(col, p, n)      # i830: a floor answers as it steps, not as the nearest joined steel
+	if fl830 != "": last_surf = fl830; return fl830
 	var a := _at(p, n)
 	if int(a[0]) & GLASS: stats.glass += 1; last_surf = "glass"; return "glass"
 	var own := I656.made_of(p, n)      # i798: crates, barrels, carts, goods: as they are drawn
@@ -261,6 +264,7 @@ static func mark(col: Object, p: Vector3, n: Vector3, s: String, msz: float, spa
 		var cg := curve_err(space, p, n, msz)
 		if cg.x <= 0.04 and cg.y >= 0.9 and not (flags_at(p, n) & SIGN): X496.mark(col, p, n, s, msz)   # fx496: cracks, on a flat pane
 		return 0.0
+	if I830.on_grate(p): return 0.0      # i830: half of it would lie on air
 	var fl := flags_at(p, n)
 	if fl & GLOW: stats.mark_glow += 1; return 0.0
 	if fl & SIGN: stats.mark_sign += 1; return 0.0
