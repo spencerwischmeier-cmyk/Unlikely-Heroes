@@ -6,6 +6,7 @@ extends Node
 ##   --l765-look=<dir>   (xvfb, gl_compatibility) every --l765-every=6 s of a fight the game is held and drawn four times: as it is, without
 ##       Dodger, without his flames, with his old shell. Saves the pictures and poses.jsonl; look.py scores them, l765_bench.gd draws the poses again.
 ##       --l765-n=<shots> then quits; --l765-worst: only frames with a tall flame
+##       Headless it saves the poses alone, in a minute; l765_bench.gd then draws them on Forward+
 ##   --l765-cut=<file>   with --l765-look: also saves the level round the fight (what is drawn within 75 m) for the bench
 const P := preload("res://scripts/level/dodger497/dodger497.gd")
 const D483 := preload("res://scripts/level/dodge483/dodge483.gd")
@@ -108,6 +109,7 @@ func write() -> void:
 		area_uncut = [_pct(area0, 0.5), _pct(area0, 0.95), _pct(area0, 1.0)], tall_uncut = [_pct(tall0, 0.5), _pct(tall0, 0.95), _pct(tall0, 1.0)] }))
 
 func _grab(f: String) -> void:
+	if DisplayServer.get_name() == "headless": return      # (headless: the poses only, for l765_bench.gd)
 	for k in 2: await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(f)

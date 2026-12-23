@@ -13,8 +13,8 @@ def edge(a, m):
     w = cv2.blur(out.astype(np.float32), (13, 13)); bg = cv2.blur(a * out[..., None].astype(np.float32), (13, 13)) / np.maximum(w, 1e-4)[..., None]
     ok = (inn > 0) & (w > 0.02); de = np.linalg.norm(a - bg, axis=2)[ok]
     return de.mean(), np.abs(a - bg)[..., 0][ok].mean(), (de < 10).mean()
-for f in sorted(glob.glob(d + "/*_a.png")):
-    p = f[:-6]; a, none, nojet, old = (lab(p + s) for s in ("_a.png", "_none.png", "_nojet.png", "_old.png"))
+for f in sorted(glob.glob(d + "/*_old.png")):
+    p = f[:-8]; a, none, nojet, old = (lab(p + s) for s in ("_a.png", "_none.png", "_nojet.png", "_old.png"))
     diff = (np.linalg.norm(nojet - none, axis=2) > 4).astype(np.uint8)
     n, lb, st, _ = cv2.connectedComponentsWithStats(cv2.morphologyEx(diff, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8)))
     if n < 2: continue
