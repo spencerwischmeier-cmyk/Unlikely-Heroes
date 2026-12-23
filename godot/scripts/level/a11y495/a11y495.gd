@@ -61,6 +61,10 @@ static func muzzle(f: Dictionary) -> void:
 		var k := pop_e(1.0)
 		m.albedo_color = Color(c.r * k, c.g * k, c.b * k, c.a)
 
+## a1047 (`--no-a1047`): and the short lamp that lights the floor and Vesk beside that flash; it blinked in full at the fire rate
+static var _a1047: bool = not OS.get_cmdline_user_args().has("--no-a1047")
+static func muzzle_lamp(e: float) -> float:
+	return pop_e(e) if _a1047 else e
 ## a shot lamp's stutter, how far it dims (react167.gd, 14 a second); reduced, one dip that fades back
 static func stutter(low: bool) -> float:
 	return 0.5 if calm() else (0.85 if low else 0.15)

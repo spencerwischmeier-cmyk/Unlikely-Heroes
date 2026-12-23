@@ -29,7 +29,8 @@ func _obj_r(text: String) -> Rect2:
 	var tw := _w(h.body, text, 21)
 	if tw > 540.0 and _w(h.body, text, 18) <= 540.0: tw = _w(h.body, text, 18)
 	var two := tw > 540.0
-	return _rect(h.objective, Rect2(8, 14, clampf((540.0 if two else tw) + 92.0, 260.0, 640.0) + 22.0, 82.0 if two else 54.0))
+	if two: tw = h.P496.even(h.body, text, 540.0, 18)      # a1047: as drawn, not the full 540
+	return _rect(h.objective, Rect2(8, 14, clampf(tw + 92.0, 260.0, 640.0) + 22.0, 82.0 if two else 54.0))
 func _subs_r(text: String) -> Rect2:
 	var fs := 34 if h.sub_large else 25
 	var wrap: float = S322.balanced_width(h.body, text, A497.sub_wrap() if h.sub_large else 620.0, fs)
@@ -43,6 +44,7 @@ func _row(surf: String, text: String, r: Rect2, fl: Array, note := "") -> void:
 	if r.has_area():
 		if not vis.grow(0.5).encloses(r): fl.append("CUT off the screen")
 		if surf != "objective" and r.intersects(_obj_r(Texts.LONG_OBJECTIVE)): fl.append("OVER objective")
+		if surf == "banner" and r.intersects(_obj_r(Texts.WIDE_OBJECTIVE)): fl.append("OVER the widest objective")
 		if r.intersects(_boss_r()): fl.append("OVER boss bar")
 		if r.intersects(_rect(h.weapon, Rect2(8, 26, 376, 100))): fl.append("OVER weapon card")
 		if surf != "subtitle" and r.intersects(_subs_r(Texts.LONG_LINE)): fl.append("OVER subtitle")
@@ -123,7 +125,10 @@ func _toasts() -> void:
 	for c in h.toast_box.get_children(): h.toast_box.remove_child(c); c.queue_free()
 
 func _banner(title: String, sub: String) -> void:
-	var w := maxf(_w(h.head, title, 56), _w(h.body, sub, 22)) + 120.0
+	var w := maxf(_w(h.head, title, 56), _w(h.body, sub, A497.fs(22, 28))) + 120.0
+	h.banner_title = title; h.banner_sub = sub; h.obj_text = Texts.WIDE_OBJECTIVE; h.obj_k = 0.0      # a1047: it gives way to an open objective
+	h.I674.card = Rect2(30, 14, _w(h.body, Texts.WIDE_OBJECTIVE, 21) + 92.0, 54)
+	h.banner_t = 0.0; h.I674.settle(h); h.banner_t = 2.0; h.I674.settle(h)
 	_row("banner", "%s // %s" % [title, sub], _rect(h.banner, Rect2(640 - w * 0.5, 10, w, 116.0 if sub != "" else 84.0)), [])
 
 func _objective(s: String) -> void:

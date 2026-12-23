@@ -19,6 +19,23 @@ static var _low := ["", 0]     # weapon that is low, ms when it got low
 static func on() -> bool: return ON and Device.tier() == "pc" and not Device.lite()
 static func banner_y() -> float: return BANNER_Y if on() else 286.0
 
+## a1047 (`--no-a1047`): at LARGE a long card reached the corner of a long, open objective. While both are up it hangs just under that
+## one, and stays there until it goes. `card`: what the objective last drew when it was open, in its own units.
+static var card := Rect2()
+static var _low_card := false
+static var A1047: bool = not OS.get_cmdline_user_args().has("--no-a1047")
+static func settle(h: CanvasLayer) -> void:
+	if not on() or not A1047: return
+	if h.banner_t <= 0.0: _low_card = false
+	var y := BANNER_Y
+	if h.banner_t > 0.0 and preload("res://scripts/level/a11y497/a11y497.gd").big():
+		var b: Control = h.banner; var k: float = b.scale.y; var o: Control = h.objective
+		var under: float = o.offset_top + card.end.y * o.scale.y + 8.0 - 10.0 * k      # (the card starts 10 down in its panel)
+		if not _low_card and h.obj_text != "" and h.obj_k < 1.0 and under > BANNER_Y:
+			_low_card = h.root.size.x * 0.5 - h.banner_w() * 0.5 * k < o.offset_left + card.end.x * o.scale.x + 8.0
+		if _low_card: y = maxf(y, under)
+	if not is_equal_approx(h.banner.offset_top, y): h.banner.offset_top = y; h.banner.offset_bottom = y + 150.0
+
 ## true while the LOW AMMO plate may stand under the crosshair for weapon `id`
 static func low_plate(id: String) -> bool:
 	if not on(): return true

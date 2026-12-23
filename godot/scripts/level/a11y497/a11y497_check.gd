@@ -10,7 +10,7 @@ const Texts := preload("res://scripts/level/a11y496/a11y496_texts.gd")
 const HudLog := "res://scripts/level/hud283/hud283_log.gd"   # mem616: a dev script, loaded only when its flag is given
 const A497 := preload("res://scripts/level/a11y497/a11y497.gd")
 const WINDOWS := [Vector2i(1280, 720), Vector2i(1920, 1080), Vector2i(2560, 1440)]
-const SCENES := ["fight", "boss", "quiet", "job", "piece", "stamp", "report", "low"]
+const SCENES := ["fight", "boss", "quiet", "quiet_wide", "job", "piece", "stamp", "report", "low"]
 const MIN := 13.8
 var h
 var log_node: Node
@@ -111,9 +111,9 @@ func _hold(sc: String) -> void:
 	var c = h.combat
 	h.h93.wpn_idle = 0.0; h.h93.vit_idle = 0.0; h.h93.wpn_a = 1.0; h.h93.vit_a = 1.0; h.wallet_idle = 0.0
 	h.nut_gain_t = -1.0; h.wpn_pop = 0.0; h.t = 1.0; h.hull_pop = 0.0; h.vig_a = 0.0
-	var quiet := sc == "quiet"
-	h.obj_text = Texts.LONG_OBJECTIVE if quiet else "Smash the relay clamps (1 of 3 online)"
-	if not sc in ["fight", "boss", "quiet"]: h.sub_t = 0.0; h.sub_a = 0.0      # (an idle bark)
+	var quiet := sc.begins_with("quiet")
+	h.obj_text = (Texts.WIDE_OBJECTIVE if sc == "quiet_wide" else Texts.LONG_OBJECTIVE) if quiet else "Smash the relay clamps (1 of 3 online)"
+	if not sc in ["fight", "boss"] and not quiet: h.sub_t = 0.0; h.sub_a = 0.0      # (an idle bark)
 	h.obj_t = 4.0 if quiet else 50.0; h.obj_k = 0.0 if quiet else 1.0
 	if nodes.has("ping"): nodes.ping.pip_a = 0.0 if quiet else 1.0; nodes.ping.charge = nodes.ping.MAX if sc == "boss" else nodes.ping.MAX * 0.5
 	if sc in ["fight", "boss"]:
@@ -131,7 +131,7 @@ func _hold(sc: String) -> void:
 		"boss":
 			h.set_boss("CRANE BOT", 0.2); h.boss_a = 1.0; h.boss_intro = 3.0; h.boss_hit = 0.0; h.banner_t = 0.0; h.boss_shards.clear()
 			_sub("SKYHARBOR AUTHORITY", Texts.LONG_LINE)
-		"quiet":
+		"quiet", "quiet_wide":
 			h.ext_prompt = "E   SHOP AT GIZMART"; h.prompt_a = 1.0; h.prompt_text = h.ext_prompt
 			h.banner_title = "THE CITY IS YOURS"; h.banner_sub = "Skyharbor is free. Explore as long as you like."; h.banner_t = 2.0
 			h.save_t = 1.5
@@ -161,7 +161,7 @@ func _scene(sc: String) -> void:
 	if h.h93: h.h93._layout()
 	var tt: Array = { "fight": [["+12 SEEKER HIVE AMMO", ""], ["+25 SPROCKETS", ""]], "boss": [["+12 SEEKER HIVE AMMO", ""], ["+25 SPROCKETS", ""]],
 		"quiet": [["RED RING = BOOM", "Step out of the ring, or swing first (F): the wrench bats the Roller back at its friends."], ["LUCKY WASHER  1/3", ""]],
-		"report": [["GIZMART RESTOCKED", "SPARK WRENCH, SCRAP MAGNET, RATCHET HANDLE, HULL PLATE MK II"]] }.get(sc, [])
+		"report": [["GIZMART RESTOCKED", "SPARK WRENCH, SCRAP MAGNET, RATCHET HANDLE, HULL PLATE MK II"]] }.get("quiet" if sc == "quiet_wide" else sc, [])
 	for x in tt: (h.toast_now(x[0], x[1], Color(1, 0.8, 0.3), 90.0).get_meta("d") as Dictionary).born = -10.0      # (slid in)
 	for k in 26:
 		if k == 20: texts.clear()
