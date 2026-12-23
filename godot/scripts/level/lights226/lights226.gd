@@ -176,6 +176,8 @@ func _scan(pre_users = null, pre_lights = null, pre_labels = null) -> void:
 
 var _busy: Array = []       # perf495
 var _busy_on := false
+const O775 := preload("res://scripts/level/o775/o775.gd")     # o775: idle work left out
+var _third := 0
 var _near_lamps: Array = []; var _near_n := -1      # perf501
 const O736 := preload("res://scripts/level/o736/o736.gd")     # o736: sleeps while nobody can see it
 var _lit: Array = []; var _lit_n := -1; var _lit_f := 0
@@ -215,8 +217,12 @@ func _process(dt: float) -> void:
 	var again: Array = _near_lamps if P501.ON and fast_skip and _near_n == lamps.size() else lamps     # perf501: only those in range between the passes
 	if O736.ON and cam and P501.ON and fast_skip and _near_n == lamps.size(): again = _lit_lamps(cam)
 	if P501.CHECK and fast_skip and _near_n == lamps.size(): P501.count("lamps", lamps.filter(func(e): return e.near) == _near_lamps)
+	var turn := -1
+	_third = (_third + 1) % 3
 	for e in again:
 		if fast_skip and not e.near: continue   # perf289: a far lamp is left alone; it is looked at on the 0.5 s pass
+		turn += 1
+		if fast_skip and O775.ON and turn % 3 != _third and not e.worn: continue
 		if e.released or not is_instance_valid(e.l): continue   # (freed: a typed var would error)
 		var l: Light3D = e.l
 		if absf(l.light_energy - float(e.last)) > 0.0005: _release_lamp(e); continue   # someone else drives it
@@ -237,7 +243,10 @@ func _process(dt: float) -> void:
 		l.light_energy = float(e.base) * k; e.last = l.light_energy
 	if P501.ON and check: _near_lamps = lamps.filter(func(e): return e.get("near", false)); _near_n = lamps.size(); _lit_n = -1
 	if check or not P495.ON: _busy_on = false      # perf495: every window on the 0.5 s pass, the busy ones between
+	turn = -1
 	for e in (_busy if _busy_on else mats):
+		turn += 1
+		if _busy_on and O775.ON and turn % 3 != _third: continue
 		# perf289: far and settled until its next change: the old pass would only have found nothing to do
 		if fast_skip and not e.near and t <= float(e.next) and t - float(e.t0) >= float(e.dur):
 			if P289.CHECK and not e.get("released", false):
