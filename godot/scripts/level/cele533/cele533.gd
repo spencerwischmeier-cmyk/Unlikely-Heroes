@@ -49,6 +49,7 @@ static func glow(ball: MeshInstance3D, col: Color, burst: bool) -> void:
 static func badge(ring: MeshInstance3D, size: float) -> void:
 	if not ON: return
 	ring.mesh = cog(size * 0.105, size * 0.2, size * 0.09, 10)
+	if absf(ring.rotation.x) < 0.01: ring.rotation.x = PI / 2; ring.scale = Vector3(1, 0.25, 1)      # pick505's own cog stood upright already; this one lies flat, and stuck out of the crate like a shelf
 
 ## A tail behind a climbing firework.
 static func rocket(ball: MeshInstance3D, col: Color) -> void:
