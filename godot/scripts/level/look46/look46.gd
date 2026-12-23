@@ -48,6 +48,7 @@ static var _box: BoxShape3D
 static var _root: Node3D
 static var _keep: Array = []          # [Vector2 centre, radius]
 static var _labels: Array = []
+const G904 := preload("res://scripts/level/g904/g904.gd")
 const L614 := preload("res://scripts/level/load614/load614.gd")
 static var _near614 := L614.Near.new()
 static var _placed := {}              # kind -> [Vector3]
@@ -145,6 +146,7 @@ static func _drop() -> Mesh:
 # ------------------------------------------------------------------ batching
 static func _add(mesh: Mesh, mat: Material, xf: Transform3D, col := Color.WHITE, shadow := false) -> void:
 	if Market547.take(mesh, mat, xf, col, shadow): return      # market547: put up once its wall is found
+	if G904.on_steps(xf.origin): return      # g904: nothing grows out of a stair
 	var key := "%d_%d" % [mesh.get_instance_id(), mat.get_instance_id()]
 	if not _b.has(key): _b[key] = { mesh = mesh, mat = mat, xf = [], col = [], shadow = shadow }
 	var d: Dictionary = _b[key]

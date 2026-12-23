@@ -20,6 +20,7 @@ extends Node3D
 ## run with --no-title --no-capture --no-bots).
 
 const M := preload("res://scripts/mats.gd")
+const G904 := preload("res://scripts/level/g904/g904.gd")      # g904: one floor to a stair
 const DIR := "res://textures/ground/"
 const LAYERS := ["deck", "junk", "cobble", "terracotta", "flagstone", "planks", "tread", "concrete", "side", "sandstone"]
 enum { DECK, JUNK, COBBLE, TERRA, FLAG, PLANKS, TREAD, CONCRETE, CURB, SAND, TIMBER }
@@ -389,7 +390,7 @@ func style_at(p: Vector3) -> int:
 	if isl[0] == "": return DECK
 	var s := name_style(isl[0])
 	if s == COBBLE and p.y > float(isl[1]) + 2.5: s = TERRA   # the plaza's upper decks and rooftops: tiles
-	return s
+	return G904.kind(p, { SAND = SAND, TERRA = TERRA }, s)
 
 # ------------------------------------------------------------------ reskin
 func _is_deck(m: Material) -> bool:

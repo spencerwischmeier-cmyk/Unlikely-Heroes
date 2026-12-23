@@ -209,7 +209,7 @@ static func _bazaar(L: Node3D) -> void:
 	TK.sail((a + d) / 2, mid, (c + d) / 2 + Vector3(0, -0.3, 0), d, TK.CLOTH.plum, 0.35)
 	TK.post(Vector3(-65, 0, 42.8), 7.4, 0.12, "wood_dark")
 	TK.solid(Vector3(-65, 1.0, 42.8), Vector3(0.4, 2.0, 0.4))
-	TK.lantern_string(a + Vector3(0, -1.2, 0), Vector3(-76.75, 5.2, 30.4), 0.6)
+	TK.lantern_string(a + Vector3(0, -1.2, 0), TK.G904.string_end(Vector3(-76.75, 5.2, 30.4)), 0.6)
 	TK.lantern_string(b + Vector3(0, -1.2, 0), Vector3(-56, 4.4, 30.4), 0.5)
 	TK.lantern_string(d + Vector3(0, -1.0, 0), c + Vector3(0, -1.0, 0), 1.1)
 	TK.lantern_string(c + Vector3(0, -1.0, 0), Vector3(-50.5, 4.4, 47.0), 0.8)

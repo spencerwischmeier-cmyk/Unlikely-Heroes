@@ -17,6 +17,7 @@ const G656 := preload("res://scripts/level/g656/g656.gd")     # g656: worn stone
 const R608 := preload("res://scripts/level/rock608/rock608.gd")     # rock608: laid sandstone on PC
 static var _meshes := {}
 const G811 := preload("res://scripts/level/g811/g811.gd")      # g811: post feet, rocks under the decks
+const G904 := preload("res://scripts/level/g904/g904.gd")      # g904: stairs up close, railing feet
 const H691 := preload("res://scripts/level/heap691/heap691.gd")     # heap691: slatted crates, framed stalls, turned tables, woven rugs (PC)
 const L611 := preload("res://scripts/level/leaf611/leaf611.gd")
 static var _batches := {}
@@ -300,7 +301,9 @@ static func cliff(a: Vector2, b: Vector2, y0: float, y1: float, side: Vector2, o
 			var u := (i + 0.5 + (_hash3(Vector3(i, y, li)) - 0.5) * 0.3) / n
 			var p := a.lerp(b, u) + side * (push + out * 0.5 * (0.6 + _hash3(Vector3(y, i, a.x)) * 0.5))
 			var w := len / n * (1.25 + _hash3(Vector3(i, li, 3)) * 0.3)
-			rock(Vector3(p.x, y + h / 2, p.y), Vector3(w, h * 1.15, out * (0.8 + _hash3(Vector3(li, i, 9)) * 0.5)), yaw + (_hash3(Vector3(i, li, y)) - 0.5) * 0.2, -1, "rock", true)
+			var c := Vector3(p.x, y + h / 2, p.y)
+			var fit := G904.ledge(c, Vector3(w, h * 1.15, out))      # g904: not through the stairs
+			rock(Vector3(fit[0], c.y, c.z), Vector3(fit[1], h * 1.15, out * (0.8 + _hash3(Vector3(li, i, 9)) * 0.5)), yaw + (_hash3(Vector3(i, li, y)) - 0.5) * 0.2, int(_hash3(c) * 3.0) % 3, "rock", true)
 		y += h; li += 1
 
 ## an upside-down rocky mountain under a floating shelf: centre, radii on x/z, top height and depth
@@ -499,6 +502,7 @@ static func rail_fence(a: Vector3, b: Vector3) -> void:
 	for i in n + 1:
 		var p := a.lerp(b, float(i) / n)
 		post(p, 1.05, 0.07, "wood_dark")
+		G904.shoe(load("res://scripts/level/terrace/tkit.gd"), p, 0.07)
 		add(sphere_mesh(), mat("brass"), tf(p + Vector3(0, 1.1, 0), Vector3.ONE * 0.14), false)
 	add(box_mesh(), mat("wood"), tf((a + b) / 2 + Vector3(0, 1.0, 0), Vector3(0.12, 0.1, len), Vector3(0, yaw, 0)))
 	add(box_mesh(), mat("wood_dark"), tf((a + b) / 2 + Vector3(0, 0.55, 0), Vector3(0.06, 0.06, len), Vector3(0, yaw, 0)), false)
