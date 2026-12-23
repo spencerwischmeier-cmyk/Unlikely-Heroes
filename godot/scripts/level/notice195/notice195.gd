@@ -75,7 +75,7 @@ func _ready() -> void:
 		Game.boss_started.connect(func(_n): boss = true)
 		Game.boss_defeated.connect(func(_n): boss = false)
 
-static func now() -> float: return Time.get_ticks_msec() * 0.001
+static func now() -> float: return preload("res://scripts/level/f939/f939.gd").sec()
 
 func _nodes() -> bool:
 	var lv := get_parent()
@@ -259,7 +259,7 @@ func _jump_copy(pp: Vector3) -> void:
 		if not _ready_to(_key(r), 20.0, 3) or not _spend(): continue
 		# a beat later, as if they had just seen it
 		var rr: Dictionary = r
-		get_tree().create_timer(rng.randf_range(0.25, 0.5)).timeout.connect(func():
+		get_tree().create_timer(rng.randf_range(0.25, 0.5), not preload("res://scripts/level/f939/f939.gd").ON).timeout.connect(func():
 			if not is_instance_valid(_key(rr)) or fights: return
 			if rr.has("p") and not _crowd_ok(rr.p): return
 			if rr.has("e") and not _amb_ok(rr.e): return

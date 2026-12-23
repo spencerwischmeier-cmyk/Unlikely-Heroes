@@ -194,7 +194,7 @@ func _dish(dt: float) -> void:
 		play_at("mast_crank", to_local(dp.global_position), 2.0)
 		var wdp: WeakRef = weakref(dp)     # fix165: weak (a lambda capturing a freed node errors when called)
 		for k in 3:
-			get_tree().create_timer(0.15 * k).timeout.connect(func():
+			get_tree().create_timer(0.15 * k, not preload("res://scripts/level/f939/f939.gd").ON).timeout.connect(func():
 				var d: Node3D = wdp.get_ref()
 				if d == null: return     # story152: the scene was rebuilt (Quit to Title) under the timer
 				FX.sparks(d.global_position + Vector3(randf_range(-1.5, 1.5), randf_range(-2.0, -0.5), randf_range(-1.5, 1.5)), Color(1, 0.7, 0.3), 14, 5.0))
@@ -220,7 +220,7 @@ func _dish(dt: float) -> void:
 			FX.shake(0.8)
 			var wdp2: WeakRef = weakref(dp)
 			for k in 3:
-				get_tree().create_timer(0.18 * k).timeout.connect(func(): var d: Node3D = wdp2.get_ref(); if d != null: FX.ring(d.global_position, Color(0.3, 0.95, 1.0), 2.5 + k * 1.5))
+				get_tree().create_timer(0.18 * k, not preload("res://scripts/level/f939/f939.gd").ON).timeout.connect(func(): var d: Node3D = wdp2.get_ref(); if d != null: FX.ring(d.global_position, Color(0.3, 0.95, 1.0), 2.5 + k * 1.5))
 			FX.sparks(dp.global_position, Color(0.5, 1.0, 1.0), 30, 9.0)
 			if hum:
 				var tw := create_tween().set_parallel()

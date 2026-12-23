@@ -19,7 +19,7 @@ static var ev := {}             # event -> time (s): hurt, fall, ko, kill, find,
 static var cat_t := {}          # category -> last time one played
 static var _hooked := false
 static var _probe := Callable()      # the first of our listeners: still connected = all are
-static func now() -> float: return Time.get_ticks_msec() / 1000.0
+static func now() -> float: return preload("res://scripts/level/f939/f939.gd").sec()
 
 ## (the level's node: keeps the ride / level-up watch current every frame)
 func _ready() -> void:

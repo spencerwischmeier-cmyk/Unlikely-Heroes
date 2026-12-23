@@ -74,9 +74,9 @@ func _all_down() -> void:
 	if dead: return
 	dead = true
 	var bs := barricades.duplicate()
-	get_tree().create_timer(1.5).timeout.connect(func():
+	get_tree().create_timer(1.5, not preload("res://scripts/level/f939/f939.gd").ON).timeout.connect(func():
 		for b in bs: if is_instance_valid(b): b.collapse())
-	get_tree().create_timer(2.0).timeout.connect(queue_free)
+	get_tree().create_timer(2.0, not preload("res://scripts/level/f939/f939.gd").ON).timeout.connect(queue_free)
 
 func _physics_process(dt: float) -> void:
 	if dead: return

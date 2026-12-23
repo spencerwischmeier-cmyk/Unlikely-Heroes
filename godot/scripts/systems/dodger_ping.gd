@@ -353,7 +353,7 @@ func _lay_trail(from: Vector3, to_in := Vector3.INF, route_in: Variant = null) -
 	if dr and dr.has_method("ping_zip"):
 		var lead: Vector3 = trail[mini(3, trail_n - 1)].global_position + Vector3(0, 1.2, 0)
 		var wd: WeakRef = weakref(dr)     # fix165: weak, a lambda capturing a freed node errors when it is called
-		get_tree().create_timer(0.8).timeout.connect(func(): var d = wd.get_ref(); if d != null: d.ping_zip(lead, 1.4))
+		get_tree().create_timer(0.8, not preload("res://scripts/level/f939/f939.gd").ON).timeout.connect(func(): var d = wd.get_ref(); if d != null: d.ping_zip(lead, 1.4))
 	stall_t = 0.0; nudged = false
 	return true
 

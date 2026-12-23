@@ -85,7 +85,7 @@ func _start(s: Dictionary, r: Rect2, p: Vector3) -> void:
 	if not (vc and vc.has_method("leads") and vc.leads("skirmish")) and randf() < 0.7: Snd.bark("dodger", "spawn")
 	if log_on: print("[skirmish] %s started: %s" % [s.id, s.bots])
 	if OS.get_cmdline_user_args().has("--skirmish-test"):
-		get_tree().create_timer(4.0).timeout.connect(func():
+		get_tree().create_timer(4.0, not preload("res://scripts/level/f939/f939.gd").ON).timeout.connect(func():
 			for b in bots: if is_instance_valid(b) and not b.dead: b.die(false))
 
 func _tick_active(pl: Node3D) -> void:

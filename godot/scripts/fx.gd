@@ -124,7 +124,7 @@ func _emit(pos: Vector3, mesh: Mesh, mat: Material, amount: int, life: float, sp
 	else: p.restart()
 	preload("res://scripts/level/smoke383/smoke383.gd").fx(p, mat, life)   # smoke383: smoke/dust bursts drift with wind225 (`--no-smoke383`)
 	X482.watch(p)   # fx482: hidden on the frame its particles die (dead billboard particles are drawn full size)
-	get_tree().create_timer(life + 0.2).timeout.connect(_done.bind(p))
+	get_tree().create_timer(life + 0.2, not preload("res://scripts/level/f939/f939.gd").ON).timeout.connect(_done.bind(p))
 	return p
 
 func _done(p: CPUParticles3D) -> void:
@@ -252,7 +252,7 @@ func death_burst(pos: Vector3, scale := 1.0, chunk_mats: Array = [], color := Co
 	if not X495.ON: ring(pos + Vector3(0, -0.3, 0), color, scale * (1.4 if X135.off else 0.55))
 	for i in 2:
 		var off := Vector3(randf_range(-0.6, 0.6), randf_range(0.1, 0.7), randf_range(-0.6, 0.6)) * scale
-		get_tree().create_timer(0.12 + i * 0.13).timeout.connect(func(): sparks(pos + off, Color(1, 0.7, 0.3), 10, 5.0 * scale))
+		get_tree().create_timer(0.12 + i * 0.13, not preload("res://scripts/level/f939/f939.gd").ON).timeout.connect(func(): sparks(pos + off, Color(1, 0.7, 0.3), 10, 5.0 * scale))
 
 ## A trail puff for something falling in flames.
 func smoke_trail(pos: Vector3, scale := 1.0) -> void:

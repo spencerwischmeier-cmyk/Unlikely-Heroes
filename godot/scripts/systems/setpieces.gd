@@ -383,7 +383,7 @@ func _drum_caught() -> void:
 	_say("respawn_1")
 	_log("drum caught Vesk at x %.1f" % pl.global_position.x)
 	var r := run
-	get_tree().create_timer(1.1).timeout.connect(func():
+	get_tree().create_timer(1.1, not preload("res://scripts/level/f939/f939.gd").ON).timeout.connect(func():
 		if not is_same(run, r): return
 		_tp(lay.drum.start, PI / 2)
 		_finish(false))
