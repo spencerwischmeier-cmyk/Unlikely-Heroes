@@ -21,6 +21,7 @@ const Mod := preload("res://scripts/level/crowd123/crowd123_mod.gd")
 const FC := preload("res://scripts/level/docks105/fight_clear.gd")
 const LensHide := preload("res://scripts/level/cam146/lens_hide.gd")
 const Life77 := preload("res://scripts/level/life77/life77.gd")
+const L1044 := preload("res://scripts/level/l1044/l1044.gd")   # l1044: who waits out a fight ducks, not slides
 
 static func a(f: String) -> bool: return OS.get_cmdline_user_args().has(f)
 static func on() -> bool: return not a("--no-crowd123")
@@ -359,9 +360,11 @@ func _drive(e: Dictionary, dt: float, active: bool, pp: Vector3) -> bool:
 		"wait":
 			# stands at the clear spot and watches, then goes home once the fight is over
 			var face := atan2(pp.x - gp.x, pp.z - gp.z)
+			var duck := L1044.ducks(e.c)      # l1044: a bot right by them
+			if duck: face = e.c.face
 			n.rotation.y = lerp_angle(n.rotation.y, face, 1.0 - exp(-5.0 * dt))
-			_hold(e, "look", face)
-			_play(e, "look")
+			_hold(e, "cower" if duck else "look", face)
+			_play(e, "cower" if duck else "look")
 			if not active and clear_t > 1.5: e.st = "back"
 			else:
 				e.wait += dt
