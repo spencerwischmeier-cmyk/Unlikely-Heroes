@@ -104,6 +104,7 @@ static func kit(path: String) -> Dictionary:
 		if preload("res://scripts/level/draw506/draw506.gd")._kept.has(am): kept506 = am      # g637 hands draw506's corners on itself
 		am = preload("res://scripts/level/tower593/tower593.gd").dress(full, am)      # tower593: rolled steel (PC); before anything that makes far versions of `am`
 		am = preload("res://scripts/level/g635/g635.gd").dress(full, am)      # g635: the goliath gantry's legs (PC)
+		am = preload("res://scripts/level/g1075/g1075.gd").dress(full, am)      # g1075: arms that hold the cable car towers' rope rollers (PC)
 		out.mesh = preload("res://scripts/level/lod511/lod511.gd").far(am)   # lod511: far versions
 		scn.free()
 	else:
@@ -525,6 +526,7 @@ static func _cableway() -> void:
 	var top := _pylon("cableway", foot, hp.y + 0.22, 2.4)
 	_arm("cableway", Vector3(foot.x, hp.y + 0.22, foot.z), hp)
 	light(top + Vector3(0, 0.5, 0), warm, 1.0, 6.0)
+	preload("res://scripts/level/g1075/g1075.gd").ropes(root, kit("rt_cable_tower").mesh, life_on())   # g1075: the ropes' ends held (PC)
 	# pennants on the haul rope (not over the stalled car)
 	var n := 18
 	var names := ["rt_pennant_a", "rt_pennant_b", "rt_pennant_c"]
