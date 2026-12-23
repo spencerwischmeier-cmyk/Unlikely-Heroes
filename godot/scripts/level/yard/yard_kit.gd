@@ -4,6 +4,7 @@ extends RefCounted
 
 const C94 := preload("res://scripts/level/card94/card94.gd")
 const M := preload("res://scripts/mats.gd")
+const G1060 := preload("res://scripts/level/g1060/g1060.gd")   # g1060: molten things keep their orange (`--no-g1060`)
 const T550 := preload("res://scripts/level/truss550/truss550.gd")
 
 static var _mats := {}
@@ -32,8 +33,8 @@ static func mat(key: String) -> Material:
 		"glow_red": m = M.glow(Color(1, 0.18, 0.12), 5.0)
 		"glow_amber": m = M.glow(Color(1, 0.62, 0.15), 4.0)
 		"glow_white": m = M.glow(Color(1, 0.93, 0.78), 6.0)
-		"glow_molten": m = M.glow(Color(1, 0.42, 0.08), 7.0)
-		"glow_hot": m = M.glow(Color(1, 0.75, 0.3), 9.0)
+		"glow_molten": m = M.glow(Color(1, 0.42, 0.08), G1060.glow(7.0))
+		"glow_hot": m = M.glow(Color(1, 0.75, 0.3), G1060.stream(9.0))
 		"glow_green": m = M.glow(Color(0.4, 1, 0.45), 4.0)
 		"glow_cyan": m = M.glow(Color(0.25, 0.94, 1.0), 4.0)
 		"cable": m = M.std(Color(0.08, 0.08, 0.09), 0.2, 0.7)
