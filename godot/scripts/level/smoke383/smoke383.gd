@@ -258,7 +258,7 @@ func _scan435() -> void:
 			_adopt(n)
 		elif n is FogVolume: fogs.append(n.get_instance_id())
 	while not w.step(Time.get_ticks_usec() + S435.SLICE_US, visit):
-		if not await preload("res://scripts/level/o870/o870.gd").share(self): return
+		if not await preload("res://scripts/level/o870/o870.gd").frame(self, true): return
 		if L == null or not is_instance_valid(L): return
 	if S435.CHECK:
 		var old: Array = []
@@ -277,7 +277,7 @@ func _scan() -> void:
 	for p in L.find_children("*", "GeometryInstance3D", true, false):
 		if is_instance_valid(p) and (p is GPUParticles3D or p is CPUParticles3D): _adopt(p)
 		k += 1
-		if k % 400 == 0 and not await preload("res://scripts/level/o870/o870.gd").share(self): return
+		if k % 400 == 0 and not await preload("res://scripts/level/o870/o870.gd").frame(self, true): return
 	for fv in L.find_children("*", "FogVolume", true, false): if is_instance_valid(fv): _adopt(fv)
 	if _log: print("[smoke383] frame %d: %s" % [_frames, stats])
 

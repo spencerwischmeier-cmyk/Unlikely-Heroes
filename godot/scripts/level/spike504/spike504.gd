@@ -102,9 +102,9 @@ static func _walk(owner: Node, L: Node, classes: Array, out: Array, physics: boo
 	if LOG: print("[spike504] %s searched %s in %d frames, worst %.1f ms" % [_name(owner), classes, frames, worst / 1000.0])
 	return true
 
-## the next share's turn (o870: at most two of them in the frame after a long one)
+## the next share's turn (o870, o897: with the other searches', out of one purse)
 static func _next(owner: Node, physics: bool) -> bool:
-	return await preload("res://scripts/level/o870/o870.gd").share(owner) if physics else await F.frame(owner)
+	return await preload("res://scripts/level/o870/o870.gd").frame(owner, physics)
 
 static func _match(n: Node, classes: Array, out: Array) -> void:
 	for i in classes.size(): if n.is_class(classes[i]): out[i].append(n)

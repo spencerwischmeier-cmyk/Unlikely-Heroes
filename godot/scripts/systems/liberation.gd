@@ -116,23 +116,23 @@ func _scan() -> void:
 	if S498.ON:      # spike498: the two searches a slice a frame
 		var w := S498.Walk.new(L, "Node3D")
 		while not w.step():
-			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+			if not await preload("res://scripts/level/o870/o870.gd").frame(self): return
 			if not is_instance_valid(L): return
 		n3 = w.out
 	else: n3 = L.find_children("*", "Node3D", true, false)
 	for c in n3:
-		if (H241.busy()) and not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+		if (H241.busy()) and not await preload("res://scripts/level/o870/o870.gd").frame(self): return
 		if is_instance_valid(c) and c.get_script() == ChaosS: _scan_chaos(c)
 	# lamps: every light that isn't a fire's, the sky city's or animated by its own system (checked on a second look)
 	if S498.ON:
 		var w := S498.Walk.new(L, "Light3D")
 		while not w.step():
-			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+			if not await preload("res://scripts/level/o870/o870.gd").frame(self): return
 			if not is_instance_valid(L): return
 		li3 = w.out
 	else: li3 = L.find_children("*", "Light3D", true, false)
 	for l in li3:
-		if (H241.busy()) and not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+		if (H241.busy()) and not await preload("res://scripts/level/o870/o870.gd").frame(self): return
 		if not is_instance_valid(l): continue
 		var li := l as Light3D
 		if li is DirectionalLight3D or li.light_energy <= 0.05 or _under_chaos_or_sky(li): continue

@@ -250,7 +250,7 @@ func _breathe() -> bool:
 	var us := Time.get_ticks_usec()
 	if us - _slice < 4000: return true
 	stats.place_ms += int((us - _slice) / 1000.0)
-	if not await preload("res://scripts/level/o870/o870.gd").share(self): return false
+	if not await preload("res://scripts/level/o870/o870.gd").frame(self, true): return false
 	_slice = Time.get_ticks_usec()
 	return true
 

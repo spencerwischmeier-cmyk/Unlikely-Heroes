@@ -226,7 +226,7 @@ func _lanterns() -> void:
 	var ts := Time.get_ticks_usec()
 	for node in nodes:
 		if L501.ON and Time.get_ticks_usec() - ts > L501.SLICE_US:
-			if not await FL.frame(self): return
+			if not await preload("res://scripts/level/o870/o870.gd").frame(self): return
 			ts = Time.get_ticks_usec()
 		if not is_instance_valid(node): continue
 		var gi := node as GeometryInstance3D

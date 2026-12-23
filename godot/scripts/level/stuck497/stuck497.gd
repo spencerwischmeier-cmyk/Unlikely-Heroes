@@ -36,7 +36,7 @@ var _at := 0
 var _host: StaticBody3D
 
 func _next() -> void:
-	if not await preload("res://scripts/level/o870/o870.gd").share(self): return
+	if not await preload("res://scripts/level/o870/o870.gd").frame(self, true): return
 
 func _late() -> bool: return Time.get_ticks_usec() - _t0 > SLICE
 

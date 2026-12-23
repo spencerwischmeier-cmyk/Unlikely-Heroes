@@ -53,7 +53,7 @@ var _t0 := 0
 ## spike504: once a slice is used up, wait a physics frame (false: `l` is gone, or this node left the tree)
 func _go_on(l) -> bool:
 	if S504.ON and S504.due(_t0):
-		if not await preload("res://scripts/level/o870/o870.gd").share(self): return false
+		if not await preload("res://scripts/level/o870/o870.gd").frame(self, true): return false
 		_t0 = Time.get_ticks_usec()
 	return is_instance_valid(l) and l.is_inside_tree()
 

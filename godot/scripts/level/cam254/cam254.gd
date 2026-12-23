@@ -94,7 +94,7 @@ func _over() -> bool:
 var _dead := false
 var _nf := 0
 func _next() -> bool:
-	if _dead or not await preload("res://scripts/level/flake265/flake265.gd").frame(self): _dead = true; return false
+	if _dead or not await preload("res://scripts/level/o870/o870.gd").frame(self): _dead = true; return false
 	_fs = Time.get_ticks_usec(); _nf += 1
 	return true
 

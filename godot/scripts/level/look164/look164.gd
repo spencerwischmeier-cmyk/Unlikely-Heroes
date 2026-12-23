@@ -40,7 +40,7 @@ func _process(_dt: float) -> void:
 	set_process(false)
 	var st := [get_tree().root.get_node("Main")]
 	while not st.is_empty():
-		if (H241.busy()) and not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return   # hitch241: the walk spread over frames
+		if (H241.busy()) and not await preload("res://scripts/level/o870/o870.gd").frame(self): return   # hitch241: the walk spread over frames
 		var nv: Variant = st.pop_back()
 		if not is_instance_valid(nv): continue
 		var n: Node = nv

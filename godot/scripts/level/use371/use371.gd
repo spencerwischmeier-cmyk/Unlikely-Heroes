@@ -220,7 +220,7 @@ func _build() -> void:
 	while not stack.is_empty():
 		if Time.get_ticks_usec() - step0 > 1500:
 			build_ms = maxf(build_ms, (Time.get_ticks_usec() - step0) / 1000.0)
-			if not await preload("res://scripts/level/o870/o870.gd").share(self): return
+			if not await preload("res://scripts/level/o870/o870.gd").frame(self, true): return
 			step0 = Time.get_ticks_usec()
 		if not is_inside_tree() or is_queued_for_deletion(): return     # the level is being freed (a reload): stop
 		var n = stack.pop_back()          # (untyped: a node in the stack may have been freed between slices)
@@ -244,7 +244,7 @@ func _build() -> void:
 		# a little at a time: no frame spends more than ~1.5 ms on this
 		if Time.get_ticks_usec() - step0 > 1500:
 			build_ms = maxf(build_ms, (Time.get_ticks_usec() - step0) / 1000.0)
-			if not await preload("res://scripts/level/o870/o870.gd").share(self): return
+			if not await preload("res://scripts/level/o870/o870.gd").frame(self, true): return
 			step0 = Time.get_ticks_usec()
 		var cands: Array = []          # [pos, face]
 		var long_x: bool = float(pr.hx) >= float(pr.hz)
