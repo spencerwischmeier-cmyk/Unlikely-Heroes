@@ -124,7 +124,7 @@ static func _seg_d2(q: Vector3, a: Vector3, b: Vector3) -> float:
 static func pick(c, p: Dictionary, acts: Array) -> String:
 	if ON and p.get("d364_cv", false): return "cower"
 	if ON and not c.calm and danger_at(c, p.pos) != Vector3.INF: return SCARED_ACTS[int(_h(p, 3) * SCARED_ACTS.size()) % SCARED_ACTS.size()]
-	return acts.pick_random()
+	return preload("res://scripts/level/l949/l949.gd").aim(c, p, acts.pick_random())      # l949: at somebody
 
 ## NEAREST COVER (crowd._follow, cower picked): someone about to cower in the open runs first to the nearest spot beside
 ## something solid (a blocked walk cell: wall, stall, crate stack) within 6 m, on the side away from the danger when there is

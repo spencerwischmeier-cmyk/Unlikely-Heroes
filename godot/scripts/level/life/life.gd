@@ -106,7 +106,7 @@ func _refresh() -> void:
 		var calm: bool = _calm_cache[z]
 		var want: bool = dist < r and (calm or not d.get("calm", false))
 		if g.root == null:
-			if want and ready and not g.failed:
+			if want and ready and not g.failed and preload("res://scripts/level/l949/l949.gd").scene_ok(g, dist, t):      # l949: not in view
 				if preload("res://scripts/level/hitch241/hitch241.gd").busy():   # hitch241: the rest next frame
 					# life513: another pass can start that clock first in every frame for up to a minute after a load, and then
 					# no spot was ever built: people, cart and flags beside Vesk stayed missing. One gets through every WAIT_S.

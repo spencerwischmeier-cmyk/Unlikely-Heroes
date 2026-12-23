@@ -378,7 +378,7 @@ func _drive(e: Dictionary, dt: float, active: bool, pp: Vector3) -> bool:
 			if e.wait <= 0.0:
 				n.visible = false; n.set_meta("c123h", true); e.st = "hid"
 		"hid":
-			if not active and clear_t > 1.5:
+			if not active and clear_t > 1.5 and preload("res://scripts/level/l949/l949.gd").back(e, gp, clear_t):      # l949: one by one, out of sight
 				n.visible = true; n.remove_meta("c123h")
 				return _release(e)
 	return true

@@ -17,6 +17,7 @@ extends Node3D
 
 const F887 := preload("res://scripts/level/f887/f887.gd")   # f887: people keep the right time on a slow PC
 const G518 := preload("res://scripts/level/gate518/gate518.gd")
+const L949 := preload("res://scripts/level/l949/l949.gd")   # l949: who is shown 24 m below stays shown when Vesk jumps
 const B513 := preload("res://scripts/level/bird513/bird513.gd")   # a bird in flight stays in sight however high it climbs (PC)
 const Device := preload("res://scripts/device.gd")
 const S83 := preload("res://scripts/level/snd83/snd83.gd")
@@ -331,7 +332,7 @@ func _process(dt: float) -> void:
 			continue
 		var d: float = (it.pos as Vector3).distance_to(pp)
 		var n: Node3D = it.n
-		var far := d > ACT or (absf((it.pos as Vector3).y - pp.y) > 24.0 and not B513.aloft(it))
+		var far := d > ACT or (absf((it.pos as Vector3).y - pp.y) > (24.0 if not n.visible else L949.far_y()) and not B513.aloft(it))
 		if far or G518.shut(it):     # gate518: not shown before their zone is won
 			if n.visible: n.visible = false
 			if d > ACT + 12.0: it.z620 = 4 + (frame + int(n.get_instance_id())) % 4

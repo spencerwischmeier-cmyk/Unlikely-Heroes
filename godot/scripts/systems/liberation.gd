@@ -600,7 +600,7 @@ func _tips(dt: float) -> void:
 	for k in (4 if p.is_empty() else 0):
 		p = crowd._spawn({ layer = best, rect = ring }, "roam", SPECIES[AREAS[a].who])
 		if p.is_empty(): continue
-		if (p.pos as Vector3).distance_to(pp) > 6.0: break
+		if (p.pos as Vector3).distance_to(pp) > 6.0 and preload("res://scripts/level/l949/l949.gd").tip_ok(p.pos): break      # l949: out of sight
 		_drop_person(p); p = {}
 	if p.is_empty(): return
 	p.lib = true; p.area = a; p.area_home = p.home; p.tipper = true
