@@ -29,6 +29,6 @@ static func made(key: String, src: String, ff: FontFile) -> void:
 static func save_made() -> void:
 	for p in _made:
 		DirAccess.make_dir_recursive_absolute(p.get_base_dir())
-		if ResourceSaver.save(_made[p], p) == OK: preload("res://scripts/level/f1004/f1004.gd").tidy(p)
+		ResourceSaver.save(_made[p], p)
 	if L.LOG and not _made.is_empty(): print("[load246] saved %d sign fonts with their glyphs" % _made.size())
 	_made.clear()

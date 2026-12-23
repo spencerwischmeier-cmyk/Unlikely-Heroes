@@ -35,4 +35,4 @@ static func image(key: String, script_path: String) -> Image:
 static func store(key: String, script_path: String, img: Image) -> void:
 	if not ON or img == null: return
 	DirAccess.make_dir_recursive_absolute(DIR)
-	if ResourceSaver.save(img, _path(key, script_path)) == OK: preload("res://scripts/level/f1004/f1004.gd").tidy(_path(key, script_path))
+	ResourceSaver.save(img, _path(key, script_path))
