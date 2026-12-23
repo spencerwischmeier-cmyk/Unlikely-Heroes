@@ -18,7 +18,13 @@ static func pay_range(big: bool) -> Vector2i:
 	if OS.get_cmdline_user_args().has("--old-crate-pay"): return OLD_BIG if big else OLD_SMALL
 	return BIG_NUTS if big else SMALL_NUTS
 
+## o835 (`--no-o835` = off, PC only): crates at rest share their materials, so the graphics card draws all crates of a size in one go.
+## Each had its own copies only for the hit flash, which made every crate some seven draws of its own. A crate gets its own
+## copies when it is hit and gives them back when the flash is over.
 class Crate extends StaticBody3D:
+	static var O835: bool = not OS.get_cmdline_user_args().has("--no-o835") and preload("res://scripts/device.gd").tier() == "pc"
+	static var _rest := {}                 # id of a model's material -> [that material, the resting copy all crates share]
+	static var _brass: StandardMaterial3D  # the badges' material
 	var dead := false
 	var hp := 1.0
 	var size := 1.0
@@ -26,6 +32,7 @@ class Crate extends StaticBody3D:
 	var model: Node3D
 	var flash_mats: Array = []
 	var chunk_mats: Array = []
+	var slots: Array = []              # o835: [mesh instance, surface, shared copy] of what flashes; flash_mats is empty at rest
 	var flash := 0.0
 	var wob := 0.0
 
@@ -42,15 +49,23 @@ class Crate extends StaticBody3D:
 				if m is StandardMaterial3D:
 					if chunk_mats.size() < 2: chunk_mats.append(m)
 					if not (m as StandardMaterial3D).emission_enabled:
-						var c := (m as StandardMaterial3D).duplicate() as StandardMaterial3D
-						c.emission_enabled = true; c.emission = Color(1, 0.85, 0.5); c.emission_energy_multiplier = 0.0
-						(mi as MeshInstance3D).set_surface_override_material(s, c); flash_mats.append(c)
+						var c: StandardMaterial3D = _rest[m.get_instance_id()][1] if O835 and _rest.has(m.get_instance_id()) else null
+						if c == null:
+							c = (m as StandardMaterial3D).duplicate() as StandardMaterial3D
+							c.emission_enabled = true; c.emission = Color(1, 0.85, 0.5); c.emission_energy_multiplier = 0.0
+							if O835: _rest[m.get_instance_id()] = [m, c]
+						(mi as MeshInstance3D).set_surface_override_material(s, c)
+						if O835: slots.append([mi, s, c])
+						else: flash_mats.append(c)
 		var cs := CollisionShape3D.new(); var sh := BoxShape3D.new(); sh.size = Vector3.ONE * size
 		cs.shape = sh; cs.position.y = size / 2; add_child(cs)
 		# a brass sprocket badge on two faces so the crate reads as "break me"
 		var tm := TorusMesh.new(); tm.inner_radius = size * 0.12; tm.outer_radius = size * 0.2; tm.ring_segments = 6; tm.rings = 8
-		var bm := StandardMaterial3D.new(); bm.albedo_color = Color(1.0, 0.76, 0.24); bm.metallic = 1.0; bm.roughness = 0.25
-		bm.emission_enabled = true; bm.emission = Color(1.0, 0.6, 0.1); bm.emission_energy_multiplier = 0.8
+		var bm := _brass if O835 else null
+		if bm == null:
+			bm = StandardMaterial3D.new(); bm.albedo_color = Color(1.0, 0.76, 0.24); bm.metallic = 1.0; bm.roughness = 0.25
+			bm.emission_enabled = true; bm.emission = Color(1.0, 0.6, 0.1); bm.emission_energy_multiplier = 0.8
+			if O835: _brass = bm
 		for sz in [-1.0, 1.0]:
 			var mi := MeshInstance3D.new(); mi.mesh = tm; mi.material_override = bm
 			mi.position = Vector3(0, size * 0.5, sz * (size * 0.5 + 0.02)); mi.rotation.x = PI / 2; mi.scale = Vector3(1, 0.25, 1)
@@ -59,12 +74,23 @@ class Crate extends StaticBody3D:
 			preload("res://scripts/level/g847/g847.gd").badge(mi, size, sz)   # g847: upright
 			add_child(mi)
 
+	## o835: its own materials for the flash, or the shared ones again
+	func _own(on: bool) -> void:
+		if on == not flash_mats.is_empty(): return
+		flash_mats.clear()
+		for s: Array in slots:
+			if not is_instance_valid(s[0]) or (on and (s[0] as MeshInstance3D).get_surface_override_material(s[1]) != s[2]): continue
+			var c: StandardMaterial3D = s[2].duplicate() if on else s[2]
+			(s[0] as MeshInstance3D).set_surface_override_material(s[1], c)
+			if on: flash_mats.append(c)
+
 	func center() -> Vector3:
 		return global_position + Vector3(0, size / 2, 0)
 
 	func damage(amount: float, point: Vector3, dir: Vector3) -> bool:
 		if dead: return false
 		hp -= amount; flash = 1.0; wob = 1.0
+		if O835 and hp > 0.0: _own(true)
 		set_process(true)
 		FX.hit_sparks(point, dir, Color(1, 0.85, 0.55), 5)
 		Snd.at("melee_hit", point, -12, 0.2, 0.05)
@@ -101,7 +127,9 @@ class Crate extends StaticBody3D:
 		if model:
 			var s := 1.0 + wob * 0.12
 			model.scale = Vector3(s, 2.0 - s, s)
-		if flash <= 0.0 and wob <= 0.0: set_process(false)
+		if flash <= 0.0 and wob <= 0.0:
+			set_process(false)
+			if O835: _own(false)
 
 var crates: Array = []
 
