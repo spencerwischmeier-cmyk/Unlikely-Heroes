@@ -27,7 +27,7 @@ static func rock(old: Mesh, sides: int, seed_: int) -> Mesh:
 	var said := [sides, seed_]
 	for i in old.get_surface_count(): said.append(old.surface_get_arrays(i))
 	var h := HashingContext.new(); h.start(HashingContext.HASH_MD5); h.update(var_to_bytes(said))
-	return preload("res://scripts/level/load614/load614_mesh.gd").kept("g751 rock " + h.finish().hex_encode(), func() -> Mesh: return _rock(old, sides, seed_))
+	return preload("res://scripts/level/load614/load614_mesh.gd").mesh("g751 rock " + h.finish().hex_encode(), func() -> Mesh: return _rock(old, sides, seed_))
 
 static func _rock(old: Mesh, sides: int, seed_: int) -> Mesh:
 	var arr := old.surface_get_arrays(0)
