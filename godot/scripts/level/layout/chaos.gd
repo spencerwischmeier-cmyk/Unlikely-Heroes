@@ -166,12 +166,22 @@ func barricade(a: Vector3, b: Vector3, rng: RandomNumberGenerator, gap_u := 0.5,
 func crashed_skycar(pos: Vector3, yaw: float, rng: RandomNumberGenerator, fire_ := true) -> void:
 	var car := model("res://models/panic/skycar.glb", pos + Vector3(0, 0.55, 0), yaw, 1.0, Vector2(rng.randf_range(0.18, 0.35), rng.randf_range(-0.4, 0.4)))
 	if car: _fit(car, 4.2)
-	# i880: the car is 4.2 m long along its own X (the block lay across it: shots stopped beside the car and went through its nose)
-	box_collider(pos + Vector3(0, 0.8, 0), Vector3(2.2, 1.6, 4.0), yaw if OS.get_cmdline_user_args().has("--no-i880") else yaw + PI / 2)
+	box_collider(pos + Vector3(0, 0.8, 0), Vector3(2.2, 1.6, 4.0), yaw)
+	if not OS.get_cmdline_user_args().has("--no-i880"): _along(get_child(-1), yaw + PI / 2)
 	prop("rubble", pos + Vector3(cos(yaw) * 1.8, 0, -sin(yaw) * 1.8), rng.randf() * TAU, 0.8)
 	if fire_:
 		fire(pos + Vector3(0, 1.2, 0), 1.0)
 		smoke(pos + Vector3(0, 1.8, 0), 1.2, true)
+
+## i880: the car is 4.2 m long along its own X and its block lay across it: shots stopped beside the car and went through its nose. Turned
+## once the level is dressed (turned during the build it moved dirt and loose things all over: they share one row of random numbers) and Vesk is not beside it
+func _along(block: Node3D, yaw: float) -> void:
+	const F265 := preload("res://scripts/level/flake265/flake265.gd")
+	if not is_inside_tree(): await tree_entered
+	if not await F265.wait(self, 8.0, false): return
+	while is_instance_valid(block) and Game.player != null and Game.player.global_position.distance_to(block.global_position) < 6.0:
+		if not await F265.wait(self, 1.0, false): return
+	if is_instance_valid(block): block.rotation.y = yaw
 
 ## scale a model so its longest side is `size` metres, resting on its pivot
 static func _fit(n: Node3D, size: float) -> void:
