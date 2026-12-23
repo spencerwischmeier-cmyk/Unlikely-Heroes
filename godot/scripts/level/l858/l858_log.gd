@@ -1,11 +1,11 @@
 extends "res://scripts/level/roam496/roam496_probe.gd"
 ## l858 dev probe: who talks while Vesk strolls through every area after the boss. On a copy of a finished save (roam495's
-## `--roam495-make`): `--auto-continue --no-cutscenes --save=<copy> --l858-walk=<seconds> [--l858-from=<0..6>] [--seed=N]`, in real time (no
+## `--roam495-make`): `--auto-continue --no-cutscenes --save=<copy> --l858-walk=<seconds> [--l858-from=<0..6>] [--l858-areas=docks,terrace] [--seed=N]`, in real time (no
 ## --fixed-fps: the sound runs on the clock). He walks Ping's routes from spot to spot, stands a while, looks at people and shops.
 ## Rows: V     seconds, area, line, player, metres away, what the line's script says
 ##       OVER  two voices that can both be heard at once for more than 0.3 s
 ##       SAME  the same line again within 120 s
-const AREAS := ["junkyard", "plaza", "docks", "terrace", "gardens", "mast_climb", "yard"]
+var AREAS := ["junkyard", "plaza", "docks", "terrace", "gardens", "mast_climb", "yard"]
 var secs := 600.0
 var first := 0
 var area := ""
@@ -21,6 +21,7 @@ var _voiced := 0.0
 func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--l858-walk="): secs = float(a.substr(12))
+		if a.begins_with("--l858-areas="): AREAS = Array(a.substr(13).split(","))      # l978: only these
 		if a.begins_with("--l858-from="): first = int(a.substr(12))
 	process_physics_priority = -55
 	for k in ["AudioStreamPlayer", "AudioStreamPlayer3D"]: _ps.append_array(get_tree().root.find_children("*", k, true, false))
