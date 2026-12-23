@@ -110,18 +110,56 @@ static func _ball(J: Node, r: float, at: Vector3, to: Node3D) -> void:
 
 ## Small shapes gathered per material.
 class Shapes500:
-	var p := {}; var n := {}; var ix := {}
+	# o739: on a launch that keeps shapes on disk the calls below are only written down (as bytes, so what the caller does with
+	# its arrays afterwards can't change them) and drawn when the finished meshes are not in the file yet, or when somebody
+	# reads or adds to the corners (p, n, ix) himself.
+	const Kept := preload("res://scripts/level/load614/load614_mesh.gd")
+	var _p := {}; var _n := {}; var _x := {}
+	var p: Dictionary:
+		get:
+			if _rec: _play()
+			return _p
+	var n: Dictionary:
+		get:
+			if _rec: _play()
+			return _n
+	var ix: Dictionary:
+		get:
+			if _rec: _play()
+			return _x
+	var _rec: bool = Kept.noting()
+	var _said: Array = []      # the calls so far
+	var _names := {}           # the materials they draw in
+
+	func _note(m: String, call: Array) -> void: _said.append(var_to_bytes(call)); _names[m] = true
+
+	func _play() -> void:
+		_rec = false
+		for b: PackedByteArray in _said: _run(bytes_to_var(b))
+		_said = []
+
+	func _run(c: Array) -> void:
+		match c[0]:
+			"box": box(c[1], c[2], c[3], c[4], c[5])
+			"turn": turn(c[1], c[2], c[3], c[4])
+			"tube": tube(c[1], c[2], c[3], c[4])
+			"blade": blade(c[1], c[2])
+			"grid": _grid(c[1], c[2], c[3], c[4])
+
+	## has anything been drawn in material `m`?
+	func has(m: String) -> bool: return _names.has(m) if _rec else _p.has(m)
 
 	func _grid(m: String, vs: PackedVector3Array, ns: PackedVector3Array, cols: int) -> void:
-		if not p.has(m): p[m] = PackedVector3Array(); n[m] = PackedVector3Array(); ix[m] = PackedInt32Array()
-		var b: int = p[m].size()
-		p[m].append_array(vs); n[m].append_array(ns)
-		var q: PackedInt32Array = ix[m]
+		if _rec: _note(m, ["grid", m, vs, ns, cols]); return
+		if not _p.has(m): _p[m] = PackedVector3Array(); _n[m] = PackedVector3Array(); _x[m] = PackedInt32Array()
+		var b: int = _p[m].size()
+		_p[m].append_array(vs); _n[m].append_array(ns)
+		var q: PackedInt32Array = _x[m]
 		for r in vs.size() / cols - 1:
 			for c in cols - 1:
 				var a := b + r * cols + c
 				_tri(q, vs, ns, b, a, a + 1, a + cols + 1); _tri(q, vs, ns, b, a, a + cols + 1, a + cols)
-		ix[m] = q
+		_x[m] = q
 
 	## wound to face the way its normals point; slivers dropped
 	func _tri(q: PackedInt32Array, vs: PackedVector3Array, ns: PackedVector3Array, b: int, i: int, j: int, k: int) -> void:
@@ -132,6 +170,7 @@ class Shapes500:
 
 	## a box with rounded edges and flat faces
 	func box(m: String, at: Vector3, size: Vector3, r: float, seg := 2) -> void:
+		if _rec: _note(m, ["box", m, at, size, r, seg]); return
 		var hs := size * 0.5
 		r = minf(r, minf(hs.x, minf(hs.y, hs.z)) * 0.98)
 		var inner := hs - Vector3.ONE * r
@@ -151,6 +190,7 @@ class Shapes500:
 
 	## a profile of [radius, height] turned about Y; edges sharper than 35 degrees stay crisp
 	func turn(m: String, prof: Array, xf: Transform3D, seg := 16) -> void:
+		if _rec and prof.size() > 1: _note(m, ["turn", m, prof, xf, seg]); return
 		var up := 1.0      # which side is out: a profile walks up the outside, or from the rim in over the top
 		for i in prof.size() - 1:
 			var a := Vector2(prof[i][0], prof[i][1]); var b := Vector2(prof[i + 1][0], prof[i + 1][1])
@@ -172,6 +212,7 @@ class Shapes500:
 			_grid(m, vs, ns, seg + 1)
 
 	func tube(m: String, pts: Array, r: float, seg := 8) -> void:
+		if _rec: _note(m, ["tube", m, pts, r, seg]); return
 		var c := Curve3D.new(); c.bake_interval = 0.03
 		for i in pts.size():
 			var t: Vector3 = ((pts[mini(i + 1, pts.size() - 1)] as Vector3) - pts[maxi(i - 1, 0)]) / 6.0
@@ -190,6 +231,7 @@ class Shapes500:
 
 	## one rotor blade: narrow at the hub, widest past the middle, twisted, rounded tip
 	func blade(m: String, s: float) -> void:
+		if _rec: _note(m, ["blade", m, s]); return
 		for side in [1.0, -1.0]:
 			var vs := PackedVector3Array(); var ns := PackedVector3Array()
 			for st in [[0.03, 0.022, 0.5], [0.09, 0.032, 0.42], [0.18, 0.042, 0.28], [0.27, 0.038, 0.18], [0.3, 0.026, 0.15], [0.31, 0.008, 0.14]]:
@@ -200,9 +242,14 @@ class Shapes500:
 			_grid(m, vs, ns, 3)
 
 	func meshes() -> Dictionary:
+		if _rec and not _said.is_empty(): return Kept.meshes("s500", _said, _draw)
+		return _draw()
+
+	func _draw() -> Dictionary:
+		if _rec: _play()
 		var out := {}
-		for m in p:
+		for m in _p:
 			var a := []; a.resize(Mesh.ARRAY_MAX)
-			a[Mesh.ARRAY_VERTEX] = p[m]; a[Mesh.ARRAY_NORMAL] = n[m]; a[Mesh.ARRAY_INDEX] = ix[m]
+			a[Mesh.ARRAY_VERTEX] = _p[m]; a[Mesh.ARRAY_NORMAL] = _n[m]; a[Mesh.ARRAY_INDEX] = _x[m]
 			var am := ArrayMesh.new(); am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); out[m] = am
 		return out

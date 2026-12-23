@@ -84,6 +84,8 @@ static func tops(ps: Array) -> Array:
 		if p.size() > 3: ab = ab.grow(p[3]) if ab.size.y >= 0.02 else AABB(ab.position + Vector3(0, p[3], 0), ab.size)
 		if ab.size.x * ab.size.z < 0.01: continue
 		out.append([ab.end.y, ab.position.x, ab.end.x, ab.position.z, ab.end.z])
+	const O739 := preload("res://scripts/level/o739/o739.gd")
+	if O739.ON: return O739.by_first(out)   # o739: the engine's own sort, same order
 	out.sort_custom(func(a, b): return a[0] < b[0])
 	return out
 
