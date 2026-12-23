@@ -200,7 +200,7 @@ const TIPS := { "junkyard": "job:stamps", "plaza": "sec_twin", "docks": "w2", "t
 static func tip_line(who: String, area: String) -> String:
 	var k: String = TIPS.get(area, "")
 	var got: bool = bool(Jobs.record(k.substr(4)).get("gold", false)) if k.begins_with("job:") else k != "" and Game.is_collected("washer", k)
-	return "lib_%s_thanks_1" % who if ON and got else "lib_%s_tip_%s" % [who, area]
+	return preload("res://scripts/level/l978/l978.gd").thanks(who) if ON and got else "lib_%s_tip_%s" % [who, area]
 
 # ---------------------------------------------------------------- pads and gates
 func _process(_dt: float) -> void:
