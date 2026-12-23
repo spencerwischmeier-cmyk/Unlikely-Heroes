@@ -5,6 +5,7 @@ extends RefCounted
 ## with the very shader objects g630 will use. Off with `--no-o631`.
 const G630 := preload("res://scripts/level/g630/g630.gd")
 const FR := preload("res://scripts/level/flake265/flake265.gd")
+const O1021 := preload("res://scripts/level/o1021/o1021.gd")
 const LOD511 := preload("res://scripts/level/lod511/lod511.gd")
 var _node: Node = null
 var _pieces: Array = []      # [piece, mesh, may pop222 fade it]
@@ -16,8 +17,8 @@ func piece(w, g: GeometryInstance3D, me: Mesh) -> void:
 
 func last(w) -> void:
 	if _node == null: return
-	var frames := 0
-	while frames < 900 and not (LOD511.pending.is_empty() and G630._jobs.values().all(func(j: Dictionary) -> bool: return WorkerThreadPool.is_task_completed(j.task))):
+	var frames := 0; var t0 := Time.get_ticks_msec()
+	while (frames < 900 or O1021.ON and Time.get_ticks_msec() - t0 < O1021.WAIT_MS) and not (LOD511.pending.is_empty() and G630._jobs.values().all(func(j: Dictionary) -> bool: return WorkerThreadPool.is_task_completed(j.task))):
 		LOD511.settle()          # (it hands its meshes on to g630, and rests while the title is up)
 		frames += 1
 		if not await FR.frame(w): return
@@ -25,6 +26,7 @@ func last(w) -> void:
 	_node._crisp = _node.get_parent().get_node_or_null("Img496")
 	var pop: Node = _node.get_parent().get_node_or_null("Pop222")
 	var met := {}
+	if O1021.ON: _pieces = _pieces.filter(func(e: Array) -> bool: return typeof(e[0]) == TYPE_NIL or is_instance_valid(e[0]))      # (a piece freed meanwhile equals null, and stopped the whole pass with an error)
 	for e: Array in _pieces: met[e[1].get_instance_id()] = true
 	for id: int in G630._jobs: if not met.has(id): _pieces.append([null, G630._jobs[id].mesh, false])      # (hung up later)
 	for e: Array in _pieces:
@@ -40,6 +42,7 @@ func last(w) -> void:
 			if e[2] and pop != null: _look(w, _faded(m, pop, w), lay)
 			if e[0] is MultiMeshInstance3D: _line(w, _faded(m, pop, w) if e[2] and pop != null else m, lay)
 	_pieces.clear()
+	if O1021.ON and is_instance_valid(_node): O1021.rods(w, _node)
 
 func _look(w, m: Material, lay: String) -> void:
 	if m == null: return
