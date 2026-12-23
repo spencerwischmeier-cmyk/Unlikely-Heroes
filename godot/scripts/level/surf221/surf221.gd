@@ -22,6 +22,7 @@ const GROUND_COPIES := ["deck_fill", "arenafloor_ground"]
 
 const A671 := preload("res://scripts/level/a671/a671.gd")
 const I695 := preload("res://scripts/level/i695/i695.gd")
+const I786 := preload("res://scripts/level/i786/i786.gd")
 static var enabled := not OS.get_cmdline_user_args().has("--no-surf221")
 static var last_why := ""
 static var _level: Object = null
@@ -43,6 +44,10 @@ static func surface_at(pl: Node3D) -> String:
 		return c.set
 	S.styles()
 	var up := slab_at(hit.position) == ""
+	var cloth := I786.set_at(hit.position, hit.collider) if up else ""     # i786: awnings, stall roofs, tarps (`--no-i786`)
+	if cloth != "":
+		last_why = "cloth"
+		return _playable(cloth)
 	if up:           # a671: up on a prop, not on a floor slab: the prop's own sound
 		var prop := A671.prop_at(hit.position)
 		if prop != "":
