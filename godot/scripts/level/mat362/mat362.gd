@@ -78,18 +78,28 @@ func _again() -> void:
 	await _pass(l, S504.ON)
 	if log_on: print("[mat362] again: %d pieces, %s" % [l.size(), counts])
 
+## o863 (`--no-o863` = as before): most of the 18,000 pieces of the 24 s look wear paint that has been looked at. That is asked first now, and whose
+## child a piece is only for the others, once per parent. It was asked of every piece by name, 2 ms a frame for 80 frames, often in the first fight.
+static var O863 := not OS.get_cmdline_user_args().has("--no-o863")
+func _skip_near(n: Node, near: Dictionary) -> bool:      # near: parent's id -> its answer, for one frame's share
+	var p := n.get_parent(); var id := p.get_instance_id()
+	if not near.has(id): near[id] = p != Game.level and _skip(p)
+	return near[id] or _skip_one(n)
+
 func _pass(list: Array, by_time := false) -> void:
+	var near := {}
 	var t0 := Time.get_ticks_usec()
 	for i in list.size():
 		if by_time:
 			if S504.due(t0):
 				if not await S504.F.frame(self): return
-				t0 = Time.get_ticks_usec()
-		elif i % 1500 == 1499: await get_tree().process_frame
+				t0 = Time.get_ticks_usec(); near.clear()
+		elif i % 1500 == 1499: await get_tree().process_frame; near.clear()
 		var n = list[i]
+		if O863 and UNSTRETCH.is_empty() and is_instance_valid(n) and n.material_override and done.has(n.material_override): continue      # (most of them)
 		if not is_instance_valid(n) or not n.is_inside_tree() or not (n is MeshInstance3D or n is MultiMeshInstance3D): continue
-		if Game.level == null or not Game.level.is_ancestor_of(n): continue
-		if _skip(n): continue
+		if Game.level == null or not O863 and not Game.level.is_ancestor_of(n): continue
+		if not O863 and _skip(n): continue
 		var mesh: Mesh = (n as MeshInstance3D).mesh if n is MeshInstance3D else ((n as MultiMeshInstance3D).multimesh.mesh if (n as MultiMeshInstance3D).multimesh else null)
 		if mesh == null: continue
 		var mats: Array = []
@@ -98,6 +108,10 @@ func _pass(list: Array, by_time := false) -> void:
 			for s in mesh.get_surface_count():
 				var m: Material = (n as MeshInstance3D).get_active_material(s) if n is MeshInstance3D else mesh.surface_get_material(s)
 				if m: mats.append(m)
+		if O863:
+			var fresh := false
+			for m in mats: if not done.has(m): fresh = true; break
+			if not fresh or not Game.level.is_ancestor_of(n) or _skip_near(n, near): continue
 		for m in mats:
 			if done.has(m): continue
 			if gtime < 24.0 and not _left and Tex143.waiting(m):      # (tex500: tex143 gives it its texture first)
@@ -116,15 +130,19 @@ func _pass(list: Array, by_time := false) -> void:
 func _skip(n: Node) -> bool:
 	var o := n
 	while o and o != Game.level:
-		if o is CharacterBody3D or o is Label3D: return true
-		var nm := String(o.name)
-		for w in SKIP_NODE:
-			if nm.contains(w): return true
-		var s: Script = o.get_script()
-		if s:
-			var p := s.resource_path.get_file()
-			if p.contains("enemy") or p.contains("player") or p.contains("dodger") or p.contains("crowd") or p.contains("citizen") or p.contains("sign") or p.contains("cutscene"): return true
+		if _skip_one(o): return true
 		o = o.get_parent()
+	return false
+
+func _skip_one(o: Node) -> bool:
+	if o is CharacterBody3D or o is Label3D: return true
+	var nm := String(o.name)
+	for w in SKIP_NODE:
+		if nm.contains(w): return true
+	var s: Script = o.get_script()
+	if s:
+		var p := s.resource_path.get_file()
+		if p.contains("enemy") or p.contains("player") or p.contains("dodger") or p.contains("crowd") or p.contains("citizen") or p.contains("sign") or p.contains("cutscene"): return true
 	return false
 
 func _fix(b: StandardMaterial3D, n: Node) -> void:
