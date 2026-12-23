@@ -11,6 +11,7 @@ extends RefCounted
 ## Same places, same collision; all of it is done while the level is built, nothing runs per frame.
 static var ON: bool = preload("res://scripts/device.gd").tier() == "pc" and not OS.get_cmdline_user_args().has("--no-g813")
 const TAG := "// g813"
+const O1017 := preload("res://scripts/level/o1017/o1017.gd")
 const MOVE := 0.2
 const GAP := 0.05
 const SMALLEST := 0.62
@@ -105,10 +106,12 @@ static func stones(root: Node3D) -> void:
 	for i in mm.instance_count:
 		var x := mm.get_instance_transform(i); var s := x.basis.get_scale()
 		xf.append(x); home.append(x.origin); r.append(maxf(s.x, s.z) * 0.97)
+	var t0 := Time.get_ticks_usec()
+	var near: Array[PackedInt32Array] = O1017.near(home, r, GAP, MOVE) if O1017.ON else ([] as Array[PackedInt32Array])      # o1017: only those that can touch
 	for step in 40:
 		var moved := false
 		for i in xf.size():
-			for j in range(i + 1, xf.size()):
+			for j: int in (near[i] if O1017.ON else range(i + 1, xf.size())):
 				var d := xf[j].origin - xf[i].origin
 				if absf(d.y) > 0.3: continue
 				d.y = 0.0; var lack := r[i] + r[j] + GAP - d.length()
@@ -128,3 +131,4 @@ static func stones(root: Node3D) -> void:
 		r[i] *= k
 		xf[i].basis = xf[i].basis.scaled_local(Vector3(k, 1.0 if k > 0.0 else 0.0, k))
 	for i in xf.size(): mm.set_instance_transform(i, xf[i])
+	if O1017.LOG: print("[o1017] stones %.1f ms, %s" % [(Time.get_ticks_usec() - t0) / 1000.0, str(xf).md5_text()])
