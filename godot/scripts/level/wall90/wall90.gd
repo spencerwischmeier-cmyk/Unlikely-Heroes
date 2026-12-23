@@ -24,6 +24,9 @@ static func _noise(seed_: int, freq: float, octaves := 4) -> FastNoiseLite:
 ## seamless 256 px grime albedo around 0.9 (multiplied), plus a bump-derived normal; built once
 static func _build() -> void:
 	if _tx.has("a"): return
+	var O735 := preload("res://scripts/level/o735/o735.gd")     # o735: as files, compressed (PC)
+	var pa := O735.pic("grime_a"); var pn := O735.pic("grime_n")
+	if pa and pn: _tx["a"] = pa; _tx["n"] = pn; return
 	var s := 256
 	var L244 := preload("res://scripts/level/load244/load244.gd")   # load244: drawn on an earlier run (same recipe)
 	var ca := L244.image("wall90_a", "res://scripts/level/wall90/wall90.gd"); var cn := L244.image("wall90_n", "res://scripts/level/wall90/wall90.gd")
