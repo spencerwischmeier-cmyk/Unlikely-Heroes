@@ -30,6 +30,7 @@ const SWING_R := 4.5
 const SWING_LOOK_R := 10.0
 const JUMP_R := 7.0
 const HOPE_R := 7.0
+const L1065 := preload("res://scripts/level/l1065/l1065.gd")
 const KID_R := 6.5
 const KID_LEASH := 6.0          # m past the kid's loop
 const KID_SPEED := 4.6          # m/s
@@ -410,8 +411,8 @@ func _kid_drive(dt: float, pp: Vector3) -> void:
 			if t > kid.until:
 				kid.phase = "back"; stats.kid_back += 1
 		"back":
-			tgt = loop_pos; spd = KID_SPEED
-			if Vector2(tgt.x - cur.x, tgt.z - cur.z).length() < 0.25:
+			tgt = L1065.back(kid, cur, loop_pos) if L1065.ON else loop_pos; spd = KID_SPEED
+			if Vector2(loop_pos.x - cur.x, loop_pos.z - cur.z).length() < 0.25:
 				# home: hand the kid back to its loop, running again
 				w.h77 = 0.0
 				n.position = loop_pos
@@ -427,6 +428,7 @@ func _kid_drive(dt: float, pp: Vector3) -> void:
 		var nxt := cur + mv.normalized() * step
 		kid.probe = cur + mv.normalized() * minf(mv.length(), 1.0)     # checked in _physics_process (the space is only readable there)
 		if kid.ok or kid.phase == "back":
+			if L1065.ON and kid.phase == "go": L1065.out(kid, cur)
 			kid.pos = nxt
 			kid.yaw = float(kid.yaw) + clampf(angle_difference(float(kid.yaw), atan2(mv.x, mv.z)), -7.0 * dt, 7.0 * dt)
 			_kid_play("run", clampf(step / dt / (5.0 * maxf(n.scale.x, 0.6)), 0.4, 1.6))
