@@ -1460,6 +1460,7 @@ func _keep_feet_up() -> void:
 
 # ---------- weapons in hand ----------
 const G784 := preload("res://scripts/level/g784/g784.gd")
+const G1086 := preload("res://scripts/level/g1086/g1086.gd")
 const WEAPON_MODELS := { arc_lancer = "res://models/wpn_lancer.glb", scatter_bloom = "res://models/wpn_scatter.glb", thump_lobber = "res://models/wpn_lobber.glb",
 	seeker_hive = "res://models/wpn_seeker.glb" }
 
@@ -1486,6 +1487,7 @@ func _build_weapons() -> void:
 		holder.set_meta("lv", 0)
 		if _dome: m.scale = Vector3.ONE * 1.35   # the suit's big gauntlets dwarf Vesk-sized guns
 		weapon_models[id] = holder
+	if _dome: G1086.build(self)      # g1086: the wrench he swings
 	# Arc Lancer level glow: coils that brighten with each level (gold and crackling at V5)
 	lancer_fx = Node3D.new(); lancer_fx.top_level = true; lancer_fx.visible = false; body.add_child(lancer_fx)
 	for i in 2:
@@ -1532,8 +1534,8 @@ func _update_weapon(dt: float) -> void:
 	if O637.ON and GP417.ON and _dome and _gun_hand >= 0:
 		_weapon_new()
 		if O637.CHECK: _weapon_check()
-		return
-	_weapon_old()
+	else: _weapon_old()
+	G1086.step(self, dt)
 
 ## o637: _weapon_old for the dome hero: the hand and the body read once, a holder touched only when it changes
 func _weapon_new() -> void:
