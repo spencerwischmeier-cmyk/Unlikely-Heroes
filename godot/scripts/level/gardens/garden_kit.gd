@@ -887,6 +887,7 @@ void fragment() {
 	EMISSION = base * vec3(1.0, 0.6, 0.15) * (1.0 - rim) * 0.08;
 }
 """
+	_comb.code = preload("res://scripts/level/g813/g813.gd").comb(_comb.code)      # g813: true six-sided cells
 	return _comb
 
 static func _lawn_shader() -> Shader:

@@ -19,6 +19,7 @@ const Chaos := preload("res://scripts/level/layout/chaos.gd")
 const Scatter := preload("res://scripts/level/layout/scatter.gd")
 const JK := preload("res://scripts/level/junkyard/junk_kit.gd")
 const G636 := preload("res://scripts/level/g636/g636.gd")   # g636: clipped hedges, stems, turf edges (PC)
+const G813 := preload("res://scripts/level/g813/g813.gd")   # g813: clover, grass feet, turf foot, stepping stones (PC)
 const LEAF_SHADER := "res://shaders/leaf_clump.gdshader"
 const GRASS_SHADER := "res://shaders/grass_tuft.gdshader"
 const SURF_SHADER := "res://shaders/garden_surface.gdshader"
@@ -49,6 +50,7 @@ static func build(L) -> void:
 	var leaves := _foliage(K, root, extra)
 	_koi_pond(K, root)
 	var surf := _surfaces(K, root)
+	G813.shaders(); G813.stones(root)
 	G636.lawns(K, root)
 	_grass_seed(L, K, root)
 	_mist(L)
@@ -454,7 +456,7 @@ static func _grass_seed(L: Node3D, K, root: Node3D) -> void:
 				var xf := mm.get_instance_transform(i)
 				var s := xf.basis.get_scale()
 				var gp := root.global_transform * xf.origin
-				pave.append([Vector2(gp.x, gp.z), maxf(s.x, s.z) * (0.6 if c.name == "MM_stone" else 1.0) + 0.15])
+				pave.append([Vector2(gp.x, gp.z), maxf(s.x, s.z) * (0.6 if c.name == "MM_stone" else 1.0) + 0.15 + (G813.CLEAR if G813.ON else 0.0)])
 	var seeder := GrassSeeder.new(); seeder.name = "GardenGrass"
 	seeder.lawns = lawns; seeder.pave = pave
 	L.add_child(seeder)            # world space: the tufts are placed at the raycast hits
