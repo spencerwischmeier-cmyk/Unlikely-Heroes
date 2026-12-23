@@ -61,9 +61,9 @@ func _physics_process(_dt: float) -> void:
 	_f += 1
 	if _done or _f % 20 != 0: return
 	if _f < 3000 and not _ready_to_thin(): return
-	_done = true
 	set_physics_process(false)
-	_thin()
+	await _thin()
+	_done = true      # (after o952's slices: plaza178 and props211 go on from what the thinning left)
 
 ## the scatter and the reactive-prop passes (they place a few clusters per physics frame) have finished
 func _ready_to_thin() -> bool:
