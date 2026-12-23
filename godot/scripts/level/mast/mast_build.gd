@@ -29,6 +29,7 @@ const LAUNCH := Vector3(42.4, 23.0, -49.8)     # where the hook chain to the dec
 const HOOK1 := Vector3(37.8, 29.4, -47.0)
 const HOOK2 := Vector3(29.2, 29.4, -41.9)
 const RING_Y := 16.2                           # maintenance ring round the tower
+const G872 := preload("res://scripts/level/g872/g872.gd")      # two loot crates clear of the generator and the sign (PC)
 const G809 := preload("res://scripts/level/g809/g809.gd")            # feet under the bare lattices (PC)
 const T586 := preload("res://scripts/level/truss586/truss586.gd")   # rolled steel sections, joints and feet (PC)
 const G634 := preload("res://scripts/level/g634/g634.gd")            # joists, bolts and grating on the decks (PC)
@@ -706,7 +707,7 @@ static func _pylon(L: Node3D, fx: Node3D) -> void:
 	L.railing(P1.end.x, LIFT.z + 2.0, P1.end.x, P1.end.y, P1_Y)
 	L.checkpoints.append({ pos = Vector3(40.0, P1_Y + 0.1, -49.0), r = 2.2 })
 	L.label("RELAY PYLON", Vector3(c1.x - 1.0, P1_Y, c1.y + 1.5), 3.2, Color(0.75, 0.98, 1))
-	L.crate_spots.append(Vector3(38.8, P1_Y, -55.6)); L.crate_spots.append(Vector3(46.6, P1_Y, -47.6))
+	for at in G872.crates([Vector3(38.8, P1_Y, -55.6), Vector3(46.6, P1_Y, -47.6)]): L.crate_spots.append(at)
 	L.prop("generator", Vector3(39.6, P1_Y, -55.2), PI * 0.5)
 	L.prop("barrel", Vector3(46.8, P1_Y, -56.0), 0.0)
 	L.prop("barrel", Vector3(46.0, P1_Y, -56.2), 0.7)
