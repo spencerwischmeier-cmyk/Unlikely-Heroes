@@ -9,6 +9,8 @@ extends Node3D
 const Flake := preload("res://scripts/level/flake265/flake265.gd")
 const R608 := preload("res://scripts/level/rock608/rock608.gd")
 const E422 := preload("res://scripts/level/env422/env422_air.gd")
+static var G994 := not OS.get_cmdline_user_args().has("--no-g994")
+static var _far := 0
 static var _log := OS.get_cmdline_user_args().has("--g743-log")
 static var _meshes := {}      # kept over a reload
 const GALLERY := Rect2(11, -57, 18, 18)      # the Signal Mast's gallery deck, 5 m above its east landing
@@ -32,7 +34,7 @@ func _ready() -> void:
 		worst = maxi(worst, Time.get_ticks_usec() - t1)
 		if not await Flake.frame(self): return
 	var t2 := Time.get_ticks_usec(); var m := _spikes()
-	if _log: print("[g743] rock: %d keels (worst %d us), %d spikes in new stone (%d us)" % [n, worst, m, Time.get_ticks_usec() - t2])
+	if _log: print("[g743] rock: %d keels (worst %d us), %d spikes in new stone, %d of them out of the far stand-ins (%d us)" % [n, worst, m, _far, Time.get_ticks_usec() - t2])
 
 func _keel(mi: MeshInstance3D) -> bool:
 	if mi == null or mi.mesh == null: return false
@@ -97,17 +99,22 @@ func _spikes() -> int:
 	if B == null: return 0
 	var n := 0
 	for g in B.get_children():
-		if not (g is MultiMeshInstance3D) or not String(g.name).begins_with("UnderSpikes_") or g.multimesh == null: continue
+		var far := G994 and String(g.name).begins_with("Far732_UnderSpikes_")      # g994: o732's one draw for the far squares
+		if not (g is MultiMeshInstance3D) or not (far or String(g.name).begins_with("UnderSpikes_")) or g.multimesh == null: continue
 		var mm: MultiMesh = g.multimesh; var rest := []; var ours := {}      # stone's name -> [[place, colour], ...]
 		for i in mm.instance_count:
 			var x := mm.get_instance_transform(i); var at: Vector3 = g.global_transform * x.origin; var top := at.y + x.basis.y.length() * 0.5
 			var m := stone(at) if top > 6.0 and top < 10.0 else null; var e := [x, mm.get_instance_color(i) if mm.use_colors else Color.WHITE]
 			if m == null: rest.append(e); continue
 			if not ours.has(m.resource_name): ours[m.resource_name] = [m]
-			ours[m.resource_name].append(e); n += 1
+			ours[m.resource_name].append(e); n += 1 if not far else 0
+		if far:      # the spikes in new stone leave it, or they turned back to the old rock from 30 m off
+			if ours.is_empty(): continue
+			g.multimesh = _some(mm, rest); _far += mm.instance_count - rest.size(); continue
 		for k: String in ours:
 			var twin := g.duplicate() as MultiMeshInstance3D; twin.name = "%s_%s" % [g.name, k]
 			twin.material_override = ours[k][0]; twin.multimesh = _some(mm, ours[k].slice(1)); g.add_sibling(twin)
+			if G994: twin.visibility_parent = NodePath()      # drawn at any distance, nobody stands in for them
 		if rest.is_empty(): g.visible = false
 		elif not ours.is_empty(): g.multimesh = _some(mm, rest)
 	return n
