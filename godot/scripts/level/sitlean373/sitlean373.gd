@@ -179,6 +179,10 @@ static func solve_seat(fit: Dictionary, k: float, sl: Dictionary) -> Vector2:
 		if yb < -90.0: yb = seat_h - k * float(fit.get("seat", 0.3))
 	return Vector2(yb, float(sl.back_d) - zb)
 
+## where they sit on the bench of spot `s`, as solve_seat says it (l1083: with the bench's real front edge)
+static func seat_for(p: Dictionary, clip: String, k: float, s: Dictionary) -> Vector2:
+	return preload("res://scripts/level/l1083/l1083.gd").seat(solve_seat(_fit(p, clip), k, s.sl), p.species, clip, k, s.sl, float(inst.geom.back_z), float(s.prop.hx) / 0.98)
+
 ## a leaning body's distance toward the wall from the stand spot (world metres), or NAN when this wall won't do.
 ## `walls`: [height, distance to the wall from the spot] pairs (rays at the person's height bands)
 static func solve_lean(fit: Dictionary, k: float, walls: Array) -> float:
@@ -205,7 +209,7 @@ static func arrive(c: Node, p: Dictionary, s: Dictionary) -> bool:
 	var k: float = (p.node as Node3D).scale.y
 	if s.kind == "bench":
 		var clip: String = SEATS.bench[inst.rng.randi() % SEATS.bench.size()]
-		var off := solve_seat(_fit(p, clip), k, s.sl)
+		var off := seat_for(p, clip, k, s)
 		# where the body goes, in the world: on the seat (so it's right wherever exactly they stopped)
 		var sl: Dictionary = s.sl
 		var zb: float = float(sl.back_d) - off.y
