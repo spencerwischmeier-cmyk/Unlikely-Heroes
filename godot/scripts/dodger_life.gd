@@ -31,6 +31,7 @@ const LENS_MIN := 1.7           # closest he comes to the camera
 const Pass495 := preload("res://scripts/level/dodger495/dodger495.gd")
 const Pass497 := preload("res://scripts/level/dodger497/dodger497.gd")
 const Fix354 := preload("res://scripts/level/fix354/fix354.gd")   # fix354: out of the scenery that has no collider (fly339's map)
+const F884 := preload("res://scripts/level/f884/f884.gd")
 const L765 := preload("res://scripts/level/l765/l765.gd")
 
 var d: Node                     # systems/dodger.gd
@@ -183,7 +184,7 @@ func follow(dt: float) -> void:
 	_blocked_t -= dt
 	if _blocked_t > 0.0 and not zipping and Pass495.ON and p.distance_to(head) > 18.0: _blocked_t = 0.0; _trail.fill(head)   # dodger495: Vesk respawned while he was caught on a wall: pop back (below), don't chase the old path
 	if _blocked_t > 0.0 and not zipping: goal = _around(p, goal)
-	if p.distance_to(goal) > 16.0 and not zipping:
+	if not zipping and (p.distance_to(goal) > 16.0 or F884.cut_off(self, p, head, dt)):   # f884: or under a floor he can't get through
 		FX.puff(goal, Color(0.6, 0.9, 1.0)); drone.global_position = goal; d.vel = Vector3.ZERO; return
 	# a soft spring, a touch under-damped so he swings in and settles instead of locking on; it is fed most
 	# of Vesk's own velocity, so he keeps up on a run and only lags (and swings) on starts, stops and turns
@@ -267,7 +268,7 @@ func _goal(dt: float, pl: Node3D, head: Vector3) -> Vector3:
 	var off := g - head
 	if off.length() < FACE_MIN: g = head + (off.normalized() if off.length() > 0.01 else right * side) * FACE_MIN
 	g = preload("res://scripts/level/dodge464/dodge464.gd").final(self, head, g)   # dodge464: still on a threat after the clamps? slide off it, in frame
-	g = preload("res://scripts/level/dodge483/dodge483.gd").final(self, head, g, _clamp(head, Fix354.goal(self, head, g, dt)))   # fix354: out of scenery with no collider (then the collider clamp); dodge483: off Vesk's aim line
+	g = preload("res://scripts/level/dodge483/dodge483.gd").final(self, head, g, _clamp(head, F884.goal(self, head, Fix354.goal(self, head, g, dt), dt)))   # fix354: out of scenery with no collider (then the collider clamp); f884: where the player can see him; dodge483: off Vesk's aim line
 	return Pass497.settle(self, head, g, dt)   # dodger497: he keeps a spot that is in nobody's way
 
 func _right() -> Vector3:
