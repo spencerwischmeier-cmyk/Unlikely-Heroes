@@ -9,13 +9,15 @@ extends Node
 ##   WIRES    the plank bridges' hand ropes and the mast's cables twang: the belly of the line shivers, its ends stay put
 ## What sets them off: his shots, the wrench, dashes and hard landings beside them. Every piece ends exactly where it was.
 ## Existing sounds and effects only. No colliders, lights or new props; no cover, route, reward or damage changes.
-## `--no-i656-lamps|light|sacks|wires` = off one by one; `--i656-log`; `--i656-test`; `--i656-cost`; `--i656-shots=<prefix>`.
+##   PROPS    (i761) crates, barrels, carts and market goods tip and settle; its list is in scripts/level/i761/i761.gd
+## `--no-i656-lamps|light|sacks|wires|props` = off one by one; `--i656-log`; `--i656-test`; `--i656-cost`; `--i656-shots=<prefix>`.
 const REC := preload("res://scripts/level/i656/i656_rec.gd")
 const D506 := preload("res://scripts/level/draw506/draw506.gd")   # its put() moves an instance and its shadow
 const Fix499 := preload("res://scripts/level/fix499/fix499.gd")
 const S435 := preload("res://scripts/level/spike435/spike435.gd")
 const AE := preload("res://scripts/systems/ambient_emitters.gd")
 const B394 := preload("res://scripts/level/break394/break394.gd")
+const I761 := preload("res://scripts/level/i761/i761.gd")         # more props, `--no-i761`
 
 const READY_F := 440             # the areas, the batcher and the look passes have placed everything by now
 const SLICE_US := 350
@@ -48,7 +50,9 @@ const LINE := {                  # the size is how far the belly moves, as a sha
 	"rope": ["line", "wires", 0.4, 24.0, 3.0, "a35_rail_wobble", -13.0, 0.5],
 	"cable": ["line", "wires", 0.22, 30.0, 2.4, "a35_rail_wobble", -11.0, 0.7],
 }
-const PREFIX := ["Route_", "Docks_", "Mast_", "Market_", "Chaos_"]
+const PREFIX := ["Route_", "Docks_", "Mast_", "Market_", "Chaos_", "Yard_"]
+## what is looked for: WANT, and i761's crates, barrels, carts and goods
+static var ALL: Dictionary = WANT.merged(I761.BATCHES) if I761.on() else WANT
 
 static func part(n: String) -> bool: return REC.on() and not OS.get_cmdline_user_args().has("--no-i656-" + n)
 
@@ -86,14 +90,21 @@ func _visit(d: Node) -> void:
 		for p: String in PREFIX:
 			if nm.begins_with(p):
 				var k := model_of(nm.substr(p.length()))
-				if k != "" and part(WANT[k][1]): _todo.append([d.get_instance_id(), k])
+				if k != "" and part(ALL[k][1]): _todo.append([d.get_instance_id(), k])
 				return
-	elif d is MeshInstance3D and d.has_meta(&"i656") and part("wires"): _line(d)
+	elif d is MeshInstance3D:
+		if d.has_meta(&"i656"):
+			if part("wires"): _line(d)
+		elif I761.on() and part("props"):
+			var k := I761.model(d)
+			if k != "": _single(d, k)
 
 static func model_of(rest: String) -> String:
-	if WANT.has(rest): return rest
+	if ALL.has(rest): return rest
+	var f := rest.find("_models_") if I761.on() else -1          # "barge_res__models_market_mk_jars_glb"
+	if f >= 0: rest = rest.substr(f + 8).trim_suffix("_glb")
 	var u := rest.find("_")          # "viaduct_rt_lamp_twin", "terrace_mk_sacks": the zone comes first
-	return rest.substr(u + 1) if u > 0 and WANT.has(rest.substr(u + 1)) else ""
+	return rest.substr(u + 1) if u > 0 and ALL.has(rest.substr(u + 1)) else ""
 
 func _batch(id: int, k: String) -> void:
 	var g := instance_from_id(id) as MultiMeshInstance3D
@@ -111,7 +122,7 @@ func _batch(id: int, k: String) -> void:
 			if i >= xs.size(): continue
 			x = xs[i]
 			if _shrunk(x): continue
-		_thing(k, WANT[k], g, x, _boxes(WANT[k][0], box), { mm = mm, i = i, node = g })
+		_thing(k, ALL[k], g, x, _boxes(ALL[k][0], box), { mm = mm, i = i, node = g })
 
 ## where a hit counts: the whole box, or for a post its stem and its head
 static func _boxes(kind: String, b: AABB) -> Array:
@@ -119,6 +130,11 @@ static func _boxes(kind: String, b: AABB) -> Array:
 	var c := b.get_center(); var head := b.size.y * 0.3
 	var stem := AABB(Vector3(-0.16, b.position.y, -0.16), Vector3(0.32, b.size.y, 0.32))
 	return [stem, AABB(Vector3(b.position.x, b.end.y - head, b.position.z), Vector3(b.size.x, head, b.size.z)) if c.y > 0.0 else b]
+
+## i761: a prop with a mesh node of its own
+func _single(mi: MeshInstance3D, k: String) -> void:
+	Fix499.drawn(mi)
+	_thing(k.get_file().get_basename(), I761.MODELS[k], mi, mi.global_transform, _boxes("rock", mi.mesh.get_aabb()), { mi = mi, node = mi, loc = mi.transform })
 
 func _line(mi: MeshInstance3D) -> void:
 	var m: Array = mi.get_meta(&"i656")
@@ -133,7 +149,7 @@ func _thing(nm: String, w: Array, g: Node3D, x: Transform3D, boxes: Array, more:
 	if e.has("line"):
 		e.at = ((e.a as Vector3) + (e.b as Vector3)) * 0.5; e.rad = (e.a as Vector3).distance_to(e.b) * 0.5 + 0.5
 	else:
-		var wx := g.global_transform * x
+		var wx := x if e.has("mi") else g.global_transform * x
 		e.inv = wx.affine_inverse()
 		var bb: AABB = wx * ((boxes[0] as AABB).merge(boxes[-1]))
 		e.at = bb.get_center(); e.rad = bb.size.length() * 0.5
@@ -202,7 +218,9 @@ func _answer(e: Dictionary, dir: Vector3, power: float, at: Vector3) -> void:
 		var now: Transform3D = (e.mm as MultiMesh).get_instance_transform(e.i)
 		if _shrunk(now): return                     # the camera or the clean-up has taken it away
 		e.x = now
+	var soft := 0.0
 	e.cd = _clock + (0.65 if e.w[0] == "bag" else 0.3)
+	if e.w[1] == "props" and B394.in_fight(): e.cd = _clock + 0.6; soft = 4.0      # i761: cover under fire doesn't drum over the fight
 	var d := Vector3(dir.x, 0, dir.z)
 	d = d.normalized() if d.length() > 0.05 else Vector3.FORWARD
 	e.amp = clampf(power, 0.2, 1.0) * (0.6 if Game.calm() else 1.0); e.t = 0.0
@@ -215,7 +233,8 @@ func _answer(e: Dictionary, dir: Vector3, power: float, at: Vector3) -> void:
 	kicked[e.name] = int(kicked.get(e.name, 0)) + 1
 	var w: Array = e.w
 	if w[0] == "sack" and power > 0.5 and not B394.in_fight(): FX.dust(at, 3, 0.45)
-	if _voice_f != _frames and AE.play3(w[5], at, float(w[6]) - 6.0 * (1.0 - power), w[7], 0.07, 0.12): _voice_f = _frames     # one new voice a frame
+	if w.size() > 8 and power > 0.5: FX.sparks(at, Color(1.0, 0.85, 0.5), 4, 3.0)      # i761: the electrics
+	if _voice_f != _frames and AE.play3(w[5], at, float(w[6]) - 6.0 * (1.0 - power) - soft, w[7], 0.07, 0.12): _voice_f = _frames     # one new voice a frame
 
 # ------------------------------------------------------------------ per frame
 func _process(dt: float) -> void:
@@ -271,6 +290,10 @@ func _pose(e: Dictionary, dt: float) -> bool:
 	if e.has("line"):
 		(e.line as MeshInstance3D).global_transform = e.x if over else _belly(e) * (e.x as Transform3D)
 		return not over
+	if e.has("mi"):
+		if over: (e.mi as MeshInstance3D).transform = e.loc
+		else: (e.mi as MeshInstance3D).global_transform = _move(e, e.x) * (e.x as Transform3D)
+		return not over
 	var mm: MultiMesh = e.mm
 	if not _dummy:
 		if _shrunk(mm.get_instance_transform(e.i)): e.wait = true; return true      # taken away in mid-swing: whoever did puts back what it saw then,
@@ -289,6 +312,7 @@ static func _about(b: Basis, p: Vector3) -> Transform3D: return Transform3D(b, p
 func _move(e: Dictionary, wx: Transform3D) -> Transform3D:
 	var w: Array = e.w; var k := float(w[2]) * (e.z as Vector2).x
 	match String(w[0]):
+		"rock": return I761.rock(e.boxes[0], wx, e.dir, k)
 		"post", "flat": return _about(Basis(Vector3.UP.cross(e.dir).normalized(), k), wx * Vector3(0, (e.boxes[0] as AABB).position.y, 0))
 		"sack": return _about(Basis.from_scale(Vector3(1.0 + k * 0.5, 1.0 - k, 1.0 + k * 0.5)), wx.origin)
 	var u := float(e.t) / 0.36; var v := (float(e.t) - 0.36) / 0.26        # a bag: up, down and one small bounce

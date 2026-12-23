@@ -46,6 +46,11 @@ func _hold(p: Vector3) -> void:
 	pl.global_position = p; pl.velocity = Vector3.ZERO; pl.grounded = true; pl.reset_physics_interpolation()
 	Game.cam.snap(pl)
 
+func _names() -> Array:
+	var o: Array = R.ALL.keys() + R.LINE.keys()
+	if R.I761.on(): for m: String in R.I761.MODELS: if not o.has(m.get_file().get_basename()): o.append(m.get_file().get_basename())
+	return o
+
 ## hold him there until the near list has him
 func _go(p: Vector3) -> void:
 	_hold(p); await _secs(0.35)
@@ -67,6 +72,7 @@ func _drawn(nm: String):
 ## where it is drawn now (headless can't read that back)
 func _now(e: Dictionary) -> Transform3D:
 	if e.has("mm") and DisplayServer.get_name() != "headless": return (e.mm as MultiMesh).get_instance_transform(e.i)
+	if e.has("mi"): return (e.mi as Node3D).global_transform
 	return (e.line as Node3D).global_transform if e.has("line") else e.x
 
 ## how far a corner of the thing is from its place, from the move i656 works out
@@ -75,7 +81,7 @@ func _off(e: Dictionary) -> float:
 	if e.has("line"):
 		var mid: Vector3 = (e.at as Vector3) - Vector3(0, e.low, 0)
 		return ((e.line as Node3D).global_transform * (e.x as Transform3D).affine_inverse() * mid).distance_to(mid)
-	var wx: Transform3D = (e.node as Node3D).global_transform * (e.x as Transform3D)
+	var wx: Transform3D = e.x if e.has("mi") else (e.node as Node3D).global_transform * (e.x as Transform3D)
 	m = R._move(e, wx) if e.live else Transform3D.IDENTITY
 	var b: AABB = e.boxes[-1]; var d := 0.0
 	for i in 8: d = maxf(d, (m * (wx * b.get_endpoint(i))).distance_to(wx * b.get_endpoint(i)))
@@ -89,10 +95,11 @@ func _test() -> void:
 		if e.has("line"): print("[i656-test]   %s %s to %s, hangs %.2f m" % [e.name, e.a.snappedf(0.1), e.b.snappedf(0.1), e.low])
 		else: print("[i656-test]   %s at %s box %s" % [e.name, e.at.snappedf(0.1), str(((e.boxes[0] as AABB).merge(e.boxes[-1])))]); c.erase(e.name)
 	c = R.counts()
-	for k in R.WANT: _check("found: %s (%d)" % [k, int(c.get(k, 0))], int(c.get(k, 0)) > 0)
+	for k in R.ALL: _check("found: %s (%d)" % [k, int(c.get(k, 0))], int(c.get(k, 0)) > 0)
+	for k in R.I761.MODELS if R.I761.on() else {}: _check("found: %s (%d)" % [k.get_file(), int(c.get(k.get_file().get_basename(), 0))], int(c.get(k.get_file().get_basename(), 0)) > 0)
 	for k in R.LINE: _check("found: %s (%d)" % [k, int(c.get(k, 0))], int(c.get(k, 0)) > 0)
 	_check("no collider in the pass", R.find_children("*", "CollisionObject3D", true, false).is_empty())
-	for k in R.WANT.keys() + R.LINE.keys():
+	for k in _names():
 		var e = await _drawn(k)
 		_check("%s: one of them is drawn" % k, e != null)
 		if e == null: continue
@@ -110,7 +117,7 @@ func _test() -> void:
 		e.z = Vector2(1, 0); var m: Transform3D = R._belly(e); e.z = Vector2.ZERO
 		_check("%s: its ends stay put" % k, (m * (e.a as Vector3)).distance_to(e.a) < 0.001 and (m * (e.b as Vector3)).distance_to(e.b) < 0.001)
 	# real shots through combat's own list, from any of four sides (one can be blocked by what stands there)
-	for k in R.WANT.keys() + R.LINE.keys():
+	for k in _names():
 		var n := 0; var got := 0
 		for e in R.things:
 			if e.name != k or n >= 3: continue
@@ -178,9 +185,11 @@ func _save(tag: String) -> void:
 
 func _shots() -> void:
 	for cl in get_tree().root.find_children("*", "CanvasLayer", true, false): (cl as CanvasLayer).visible = false
-	var cam := Camera3D.new(); cam.fov = 45.0; L.add_child(cam)
+	var cam := Camera3D.new(); cam.fov = 45.0; cam.far = 45.0; L.add_child(cam)
 	print("[i656-shots] ", R.counts())
-	for w in [["rt_garden_lamp", 5], ["mk_lamp_post", 5], ["sandbags", 3], ["duffel", 6], ["cone", 4], ["rope", 2], ["cable", 2]]:      # name, frames to the peak at 30 fps
+	var list := [["rt_garden_lamp", 5], ["mk_lamp_post", 5], ["sandbags", 3], ["duffel", 6], ["cone", 4], ["rope", 2], ["cable", 2]]      # name, frames to the peak at 30 fps
+	if OS.get_cmdline_user_args().has("--i761-shots"): list = [["crates", 3], ["barrels", 3], ["luggage_cart", 3], ["mk_jars", 3], ["mk_handcart", 4], ["dk_crates_b", 3], ["hazard_barrier", 3], ["ms_junction", 2]]
+	for w in list:
 		var e = _first(w[0])
 		if e == null: continue
 		var c: Vector3 = e.at; var r := clampf(float(e.rad), 0.6, 4.0)
