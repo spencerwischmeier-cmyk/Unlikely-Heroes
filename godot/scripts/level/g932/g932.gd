@@ -38,16 +38,16 @@ static func jars(path: String, s: int, st: SurfaceTool) -> SurfaceTool:
 		var p: int = part[idx[t]]; var c: Vector3 = mid[p] / num[p]
 		vol[p] = vol.get(p, 0.0) - (pts[idx[t]] - c).dot((pts[idx[t + 1]] - c).cross(pts[idx[t + 2]] - c))
 	var out := SurfaceTool.new(); out.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var uv = arr[Mesh.ARRAY_TEX_UV]; var col = arr[Mesh.ARRAY_COLOR]
+	var uv = arr[Mesh.ARRAY_TEX_UV]; var col = arr[Mesh.ARRAY_COLOR]; var tang = arr[Mesh.ARRAY_TANGENT]
 	for t in range(0, idx.size(), 3):
 		for side in (2 if vol[part[idx[t]]] < 0.0 else 1):
 			for k: int in ([0, 1, 2] if side == 0 else [0, 2, 1]):
 				var i := idx[t + k]
 				if col: out.set_color(col[i])
 				if uv: out.set_uv(uv[i])
+				if tang: out.set_tangent(Plane(tang[i * 4], tang[i * 4 + 1], tang[i * 4 + 2], tang[i * 4 + 3]))
 				out.set_normal(nrm[i] if side == 0 else -nrm[i]); out.add_vertex(pts[i])
 	out.index()
-	if arr[Mesh.ARRAY_TANGENT]: out.generate_tangents()
 	return out
 
 ## which connected part each corner belongs to (corners in the same place are joined)
