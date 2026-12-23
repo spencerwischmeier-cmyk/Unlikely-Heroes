@@ -23,6 +23,7 @@ const GOAL_R := 1.3
 const BODY_R := 0.8
 const ROUND_R := 1.6
 const EASE := 0.7            # m/s
+const APART_S := 0.05
 const COST_AT := 24.0
 const COST_BY := 8.0
 const PASS_GAP := 0.8       # m
@@ -34,20 +35,30 @@ const PEN_WALK := 0.2        # share of the stops there that end in a walk
 static func look(c, dt: float) -> void:
 	if not ON: return
 	var s: Dictionary = c.l1006
+	var todo: PackedVector3Array = s.get("todo", PackedVector3Array())
+	for k in mini(3, todo.size()):          # a few a frame
+		_cost(c, todo[-1]); todo.remove_at(todo.size() - 1)
+	s.todo = todo
 	s.t = float(s.get("t", 0.0)) - dt
 	if s.t > 0.0: return
 	s.t = LOOK_S
+	var at := PackedVector3Array()
+	for g in [GROUP, POSTS]:
+		for n: Node3D in c.get_tree().get_nodes_in_group(g):
+			if n.is_visible_in_tree(): at.append(n.global_position.snapped(Vector3.ONE * 0.1))
+	var grids: Array = c.layers.map(func(ly): return ly.get("astar"))
+	var same: bool = s.has("grids") and grids.size() == s.grids.size()
+	for i in (grids.size() if same else 0): if not is_same(grids[i], s.grids[i]): same = false
+	if same and at == s.at: return      # (nearly always: they stand in one place)
+	s.at = at; s.grids = grids; s.todo = at.duplicate()
 	var by := {}                 # cell of the world (1 m) -> places of the people within 2 cells of it
-	for n: Node3D in c.get_tree().get_nodes_in_group(GROUP) + c.get_tree().get_nodes_in_group(POSTS):
-		if not n.is_visible_in_tree(): continue
-		var at := n.global_position
-		var k := Vector2i(floori(at.x), floori(at.z))
+	for w in at:
+		var k := Vector2i(floori(w.x), floori(w.z))
 		for dz in range(-2, 3):
 			for dx in range(-2, 3):
 				var q := k + Vector2i(dx, dz)
-				if by.has(q): (by[q] as Array).append(at)
-				else: by[q] = [at]
-		_cost(c, at)
+				if by.has(q): (by[q] as Array).append(w)
+				else: by[q] = [w]
 	s.by = by
 
 ## the nearest of them to `at`, or INF
@@ -110,18 +121,25 @@ static func round_them(c, p: Dictionary, step: Vector3) -> Vector3:
 ## crowd._process, after the crowd's own spacing
 static func apart(c, dt: float) -> void:
 	if not ON: return
+	var s: Dictionary = c.l1006
+	s.a_t = float(s.get("a_t", 0.0)) + dt
+	if s.a_t < APART_S or not s.has("by"): return
+	dt = s.a_t; s.a_t = 0.0
+	var by: Dictionary = s.by
 	for p: Dictionary in c.people:
+		var o: Vector3 = p.pos
+		if not by.has(Vector2i(floori(o.x), floori(o.z))): continue
 		if not p.active or (p.state != "walk" and p.state != "react") or p.get("u371_on", false) or not _calm(c, p): continue
-		var q := _by(c, p.pos)
+		var q := _by(c, o)
 		if q == Vector3.INF: continue
-		var v := Vector3(p.pos.x - q.x, 0.0, p.pos.z - q.z)
+		var v := Vector3(o.x - q.x, 0.0, o.z - q.z)
 		var d := v.length()
 		if d >= BODY_R: continue
 		v = v / d if d > 0.02 else Vector3(sin(float(p.yaw)), 0.0, cos(float(p.yaw)))
 		var ly: Dictionary = c.layers[p.layer]
 		var m := minf(BODY_R - d, EASE * dt)
 		for turn in [0.0, 1.1, -1.1]:
-			var np: Vector3 = p.pos + v.rotated(Vector3.UP, turn) * m
+			var np: Vector3 = o + v.rotated(Vector3.UP, turn) * m
 			if c._walk_at(ly, c._cell(ly, np)) != 0: p.pos = np; break
 
 ## the last four places they set out from: the same two in turn?
