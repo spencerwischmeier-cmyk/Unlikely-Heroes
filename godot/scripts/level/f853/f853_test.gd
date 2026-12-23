@@ -6,7 +6,8 @@ extends Node
 ##   jump   he landed on top and jumped from there      kick   a wall kick
 ##   lost   nothing came of it (he stands on top)       fell   he never got on top
 ## f1078: `--f1078-plain=1` = no extra press, only: does the climb get him up? With `--f853-ledges=1000 --f1078-apart=1.2` every
-## ledge of the level is climbed. `--f1078-yaw=25` = at an angle, `--f1078-step=3` = every third tick only, `--f1078-low=2.0` = lower ledges too.
+## ledge of the level is climbed. `--f1078-yaw=25` = at an angle, `--f1078-step=3` = every third tick only, `--f1078-low=2.0` = lower ledges too,
+## `--f1078-dash=30` = a dash that many ticks after the catch.
 
 const AFTER := 150          # ticks watched after the press
 
@@ -98,9 +99,11 @@ func _climb(e: Dictionary, back: float, second: int, press: int) -> Dictionary:
 	_fwd(true)
 	var last_t: float = P.ledge_t
 	var end: int = maxi(press, 90) + AFTER
-	var vy0 := 0.0
+	var vy0 := 0.0; var dash := int(_arg("--f1078-dash", "0"))
 	for i in end:
 		if i == 0 or i == second or i == press: _key(true)
+		if dash > 0 and r.catch_ >= 0 and i == int(r.catch_) + dash: Input.action_press("dash")
+		if dash > 0 and r.catch_ >= 0 and i == int(r.catch_) + dash + 6: Input.action_release("dash")
 		if i == second - 6 or i == second + 8 or press >= 0 and i == press + 8: _key(false)
 		await get_tree().physics_frame
 		if _trace: print("[f853t] %d y %.2f vy %.2f j%d held %s g %s buf %.2f ledge %.2f wall %s/%.2f off %.2f" % [i, P.global_position.y - y0, P.velocity.y, P.jumps, Input.is_action_pressed("jump"), P.grounded, P.jump_buf, P.ledge_t, P.is_on_wall(), P.wall_t, (e.lip - P.global_position).dot(e.into)])
@@ -130,7 +133,7 @@ func _ledge(n: int, e: Dictionary) -> void:
 				if r.fail: ln += " blocked"; continue
 				if r.catch_ >= 0 and r.top < 0: drop += 1
 				if r.top >= 0: got += 1
-				ln += " [c%d t%d k%d rose %.2f in %.1f end %.2f]" % [r.catch_, r.top, r.kick, r.high, r.off, P.global_position.y - e.lip.y]
+				ln += " [c%d t%d k%d rose %.2f in %.1f went %.1f end %.2f]" % [r.catch_, r.top, r.kick, r.high, r.off, (P.global_position - e.lip).dot(e.into), P.global_position.y - e.lip.y]
 		print("[f1078] %s %s up %d dropped %d %s" % ["DROP" if drop > 0 else "ok", name_, got, drop, ln])
 		return
 	for back: float in [0.9, 0.4]:
