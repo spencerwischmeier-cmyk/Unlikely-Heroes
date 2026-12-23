@@ -15,6 +15,7 @@ extends Node3D
 ## (Device.scale), phone people cast no shadows, far people animate every few frames.
 ## Flags: --no-life48 (all), --no-life48-people, --no-life48-bots, --no-life48-birds, --life48-log (prints what was placed).
 
+const F887 := preload("res://scripts/level/f887/f887.gd")   # f887: people keep the right time on a slow PC
 const G518 := preload("res://scripts/level/gate518/gate518.gd")
 const L949 := preload("res://scripts/level/l949/l949.gd")   # l949: who is shown 24 m below stays shown when Vesk jumps
 const B513 := preload("res://scripts/level/bird513/bird513.gd")   # a bird in flight stays in sight however high it climbs (PC)
@@ -22,6 +23,8 @@ const Device := preload("res://scripts/device.gd")
 const S83 := preload("res://scripts/level/snd83/snd83.gd")
 const Life77 := preload("res://scripts/level/life77/life77.gd")   # life77: the people stand in the "ambient_citizens" group
 const O620 := preload("res://scripts/level/o620/o620.gd")   # o620: far things
+const O776 := preload("res://scripts/level/o776/o776.gd")
+const L977 := preload("res://scripts/level/l977/l977.gd")   # l977: the spice and pots stalls get their keepers
 const C498 := preload("res://scripts/level/crowd498/crowd498.gd")   # crowd498: cheaper while off screen
 const SPECIES := {frog = "res://models/citizens/cit_frog.glb", bird = "res://models/citizens/cit_bird.glb",
 	mole = "res://models/citizens/cit_mole.glb", goat = "res://models/citizens/cit_goat.glb"}
@@ -79,9 +82,11 @@ func _plan() -> void:
 	if _flag("--no-life48-people"):
 		# Market: stalls and the lanes between them (terrace x -80..-58, bazaar x -110..-80, y 0)
 		jobs.append(func(): _person("mole", Vector3(-71.0, 0, 41.9), PI, "idle", "stall", 1, 0))
-		jobs.append(func(): _person("goat", Vector3(-104.6, 0, 53.9 if preload("res://scripts/level/closeup392/closeup392.gd").ON else 53.6), 0.0, "idle", "stall", 2, 0))   # closeup392 fix-back: out of the spice stall's drawn canopy (0.35 m clear)
+		if L977.ON: jobs.append(func(): pass)      # l977: comes last
+		else: jobs.append(func(): _person("goat", Vector3(-104.6, 0, 53.9 if preload("res://scripts/level/closeup392/closeup392.gd").ON else 53.6), 0.0, "idle", "stall", 2, 0))   # closeup392 fix-back: out of the spice stall's drawn canopy (0.35 m clear)
 		jobs.append(func(): _person("frog", Vector3(-82.9, 0, 45.3 if preload("res://scripts/level/closeup392/closeup392.gd").ON else 44.9), -PI / 2, "idle", "stall", 3, 0))   # closeup392 fix-back: out of the cloth stall's drawn counter (0.4 m clear)
-		jobs.append(func(): _person("bird", Vector3(-89.6, 0, 51.6), 0.0, "idle", "peek", 0, 0))
+		if L977.ON: jobs.append(func(): pass)
+		else: jobs.append(func(): _person("bird", Vector3(-89.6, 0, 51.6), 0.0, "idle", "peek", 0, 0))
 		jobs.append(func(): _person("goat", Vector3(-66.8, 0, 36.0), 2.0, "shout", "chat", 2, 0))
 		jobs.append(func(): _person("frog", Vector3(-65.2, 0, 35.4), -1.2, "look", "chat", 1, 0))
 		# Gardens: two gardeners watering
@@ -93,6 +98,7 @@ func _plan() -> void:
 		for i in Device.scale(4, 2): jobs.append(func(): _bird(Rect2(-84, 25, 28, 24), 0.0, 1.4, 4.2))    # terrace canopies and rails
 		for i in Device.scale(3, 1): jobs.append(func(): _bird(Rect2(-112, 30, 30, 24), 0.0, 1.4, 4.2))   # bazaar
 		for i in Device.scale(4, 2): jobs.append(func(): _bird(Rect2(-90, -30, 50, 30), 8.8, 0.5, 3.0))   # garden hedges and beds
+	if L977.ON and _flag("--no-life48-people"): jobs.append(func(): L977.keepers(self))
 
 # ------------------------------------------------------------------ picking spots
 func _space() -> PhysicsDirectSpaceState3D: return get_world_3d().direct_space_state
@@ -301,7 +307,7 @@ func _process(dt: float) -> void:
 		wait -= dt; return
 	if not jobs.is_empty():
 		(jobs.pop_front() as Callable).call(); return
-	dt = minf(dt, 0.05)
+	dt = F887.cap(dt)
 	t += dt
 	var pl: Node3D = Game.player
 	if pl == null or not is_instance_valid(pl): return
@@ -360,7 +366,7 @@ func _person_step(it: Dictionary, dt: float, pp: Vector3, d: float, frame: int) 
 			it.adt = 0.0
 		if off or not near:
 			it.adt += dt
-			if frame % (6 if off else 3) == it.ph: ap.advance(it.adt); it.adt = 0.0
+			if frame % (O776.gap(6) if off else 3) == it.ph: ap.advance(it.adt); it.adt = 0.0
 	var scared := _near_bot(it.pos, 14.0)
 	var want_off := 0.0
 	var face := it.yaw as float
@@ -387,6 +393,7 @@ func _person_step(it: Dictionary, dt: float, pp: Vector3, d: float, frame: int) 
 				clip = "wave" if it.kind != "chat" else "look"; face = atan2(pp.x - it.pos.x, pp.z - it.pos.z)
 		if it.kind == "water" and d < 3.0: clip = "look"; face = atan2(pp.x - it.pos.x, pp.z - it.pos.z)
 		if it.kind == "chat" and it.greet <= 0.0 and d >= 8.0: clip = it.base
+	clip = preload("res://scripts/level/l763/l763.gd").shouter(clip, t, it.ph) if not scared and it.cheer == "" else clip      # l763
 	if Life77.held(it) and not scared:       # life77: a greeting, a cheer or a duck from a fight
 		clip = it.h77c; face = it.h77f; want_off = 0.0
 	if it.kind == "stall" or it.kind == "chat" or it.kind == "peek" or it.kind == "water":

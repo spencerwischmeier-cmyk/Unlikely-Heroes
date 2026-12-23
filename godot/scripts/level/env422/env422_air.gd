@@ -111,6 +111,7 @@ static func butterflies() -> CPUParticles3D:
 	ci.colors = PackedColorArray([Color(1.0, 0.95, 0.88), Color(1.0, 0.78, 0.25), Color(0.98, 0.62, 0.3), Color(0.55, 0.78, 1.0), Color(1.0, 0.95, 0.88)])
 	p.color_initial_ramp = ci
 	p.color_ramp = _alpha_ramp(Color(1, 1, 1), [0.0, 1.0, 1.0, 0.0], [0.0, 0.08, 0.92, 1.0])
+	preload("res://scripts/level/g743/g743.gd").butterflies(p)      # g743: real wings on PC
 	return p
 
 ## a bee: a hard little dark body with an amber band (alpha scissor, so it reads as a speck, not a smudge)

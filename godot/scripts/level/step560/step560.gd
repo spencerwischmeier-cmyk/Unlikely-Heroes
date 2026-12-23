@@ -9,7 +9,7 @@ const Device := preload("res://scripts/device.gd")
 const P532 := preload("res://scripts/level/plot532/plot532.gd")
 const M := preload("res://scripts/mats.gd")
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-step560") and Device.tier() == "pc"
-const F265 := preload("res://scripts/level/flake265/flake265.gd")
+const F265 := preload("res://scripts/level/o838/o838.gd")      # o838: flake265.frame(), and said at once when the game closes
 const STONE := 8.0      # ground.gd's masonry side
 const TALL := 0.75      # a lower one is a slab
 const POST := 0.17
@@ -25,9 +25,10 @@ static func run(L: Node3D, on: Node) -> void:
 		var b: MeshInstance3D = instance_from_id(id)
 		return {id = id, size = (b.mesh as BoxMesh).size, turn = int(absf(b.global_position.x) * 7.0 + absf(b.global_position.z) * 3.0), out = null})
 	var task := WorkerThreadPool.add_group_task(func(i: int) -> void: jobs[i].out = body(jobs[i].size, jobs[i].turn), jobs.size(), 1, true)
+	var got: Callable = preload("res://scripts/level/f756/f756.gd").hold(on, func() -> void: WorkerThreadPool.wait_for_group_task_completion(task))   # f756: also when the level goes
 	while not WorkerThreadPool.is_group_task_completed(task):
 		if not await F265.frame(on): break
-	WorkerThreadPool.wait_for_group_task_completion(task)
+	got.call()
 	var worst := 0
 	for j in jobs:
 		if not is_instance_valid(L) or not is_instance_valid(on): return
@@ -83,7 +84,7 @@ static func _dress(b: MeshInstance3D, k) -> void:
 	for m in k.p:
 		var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = k.p[m]; a[Mesh.ARRAY_NORMAL] = k.n[m]; a[Mesh.ARRAY_INDEX] = k.ix[m]
 		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); am.surface_set_material(am.get_surface_count() - 1, mats[m])
-	b.mesh = am; b.material_override = null
+	b.mesh = preload("res://scripts/level/o834/o834.gd").far(am); b.material_override = null
 
 static var _mats := {}
 static func _dark() -> Material:

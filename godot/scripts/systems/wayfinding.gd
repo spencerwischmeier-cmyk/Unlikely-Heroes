@@ -166,11 +166,12 @@ void fragment() {
 	ALPHA = clamp(a * fade * 1.8 * soft, 0.0, 0.9);
 }
 """
+	_shaft_shader.code = preload("res://scripts/level/g964/g964.gd").shaft(_shaft_shader.code)      # g964: no hard sides (PC)
 	return _shaft_shader
 
 func _build_beacons() -> void:
 	var sh := CylinderMesh.new(); sh.top_radius = 0.9; sh.bottom_radius = 1.3; sh.height = 34.0
-	sh.radial_segments = 10; sh.rings = 1; sh.cap_top = false; sh.cap_bottom = false
+	sh.radial_segments = preload("res://scripts/level/g964/g964.gd").segs(10); sh.rings = 1; sh.cap_top = false; sh.cap_bottom = false
 	var gem := SphereMesh.new(); gem.radius = 0.6; gem.height = 1.7; gem.radial_segments = 4; gem.rings = 2
 	var ring := TorusMesh.new(); ring.inner_radius = 1.45; ring.outer_radius = 1.7; ring.rings = 24; ring.ring_segments = 4
 	for i in MAX_BEACONS:

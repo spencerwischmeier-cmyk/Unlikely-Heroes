@@ -23,6 +23,8 @@ extends Node
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-use371")
 static var inst: Node = null
 static var DBG: bool = OS.get_cmdline_user_args().has("--use371-debug")
+const L827 := preload("res://scripts/level/l827/l827.gd")
+const L916 := preload("res://scripts/level/l916/l916.gd")   # l916: only places that can be walked to
 const USE_P := 0.4              # chance a calm person heads for a prop rather than a random cell
 const REACH := 26.0             # m: spots further than this from the person are not picked
 const MIN_GAP := 1.25
@@ -220,7 +222,7 @@ func _build() -> void:
 	while not stack.is_empty():
 		if Time.get_ticks_usec() - step0 > 1500:
 			build_ms = maxf(build_ms, (Time.get_ticks_usec() - step0) / 1000.0)
-			if not await F265.frame(self, true): return
+			if not await preload("res://scripts/level/o870/o870.gd").frame(self, true): return
 			step0 = Time.get_ticks_usec()
 		if not is_inside_tree() or is_queued_for_deletion(): return     # the level is being freed (a reload): stop
 		var n = stack.pop_back()          # (untyped: a node in the stack may have been freed between slices)
@@ -244,7 +246,7 @@ func _build() -> void:
 		# a little at a time: no frame spends more than ~1.5 ms on this
 		if Time.get_ticks_usec() - step0 > 1500:
 			build_ms = maxf(build_ms, (Time.get_ticks_usec() - step0) / 1000.0)
-			if not await F265.frame(self, true): return
+			if not await preload("res://scripts/level/o870/o870.gd").frame(self, true): return
 			step0 = Time.get_ticks_usec()
 		var cands: Array = []          # [pos, face]
 		var long_x: bool = float(pr.hx) >= float(pr.hz)
@@ -374,6 +376,8 @@ func _pick(p: Dictionary) -> Vector2i:
 		if s.kind == "queue": continue
 		if not home.has_point(Vector2(s.pos.x, s.pos.z)): continue
 		if (s.pos as Vector3).distance_to(p.pos) > REACH: continue
+		if L827.taken(crowd, p, s): continue      # l827: somebody stands right beside it
+		if crowd._piece > 0 and not L916.ok(crowd.layers[p.layer], crowd._piece, s.cell): continue
 		free.append(i)
 	# a busy vending machine: join its line instead
 	for i in spots.size():
@@ -383,6 +387,7 @@ func _pick(p: Dictionary) -> Vector2i:
 		if h.who == null: continue
 		if q.q > 1 and spots[i - 1].who == null: continue
 		if not home.has_point(Vector2(q.pos.x, q.pos.z)) or (q.pos as Vector3).distance_to(p.pos) > REACH: continue
+		if crowd._piece > 0 and not L916.ok(crowd.layers[p.layer], crowd._piece, q.cell): continue
 		free.append(i)
 	if free.is_empty(): return Vector2i(-1, -1)
 	var i2: int = free[rng.randi() % free.size()]

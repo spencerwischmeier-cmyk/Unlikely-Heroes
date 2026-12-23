@@ -40,7 +40,7 @@ static func _build() -> void:
 	for i in v.size(): uv[i].y = clampf(0.5 - v[i].y / 2.4, 0.0, 1.0); v[i].y -= 1.2
 	arr[Mesh.ARRAY_TEX_UV] = uv; arr[Mesh.ARRAY_VERTEX] = v; arr[Mesh.ARRAY_TANGENT] = null
 	var f := ArrayMesh.new(); f.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); _kept.flame = f
-	var fire := ShaderMaterial.new(); fire.shader = load("res://shaders/evac525.gdshader"); _kept.fire = fire
+	var fire := ShaderMaterial.new(); fire.shader = preload("res://scripts/level/g964/g964.gd").engine(load("res://shaders/evac525.gdshader")); _kept.fire = fire
 
 ## The bridge under `bridge`, `span` long toward -Z, walkway at y 0, rails at 0.9.
 static func ramp(bridge: Node3D, span: float, deck: Material, rail: Material) -> void:

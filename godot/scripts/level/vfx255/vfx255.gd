@@ -66,12 +66,25 @@ func _ready() -> void:
 	_first = true
 	await _scan_level()      # (not sliced: no wait)
 	_first = false
+	if G933: _hazards()
 	get_tree().node_added.connect(_added)          # emitters made later (FX's pool, bursts, events): one check each
 	for w in [4.0, 12.0]:                          # late builders that set their particles up after adding them
 		if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, w): return
 		if not is_inside_tree(): return
 		if not await _scan_level(preload("res://scripts/level/load498/load498.gd").ON): return
+		if G933: _hazards()
 	if log_on: print("[vfx255] %s" % stats)
+
+## g933 (`--no-g933`): the fight-space hazards hang beside the level, not in it, and were built before node_added was watched, so the
+## garden's sprinklers and geyser kept hard-edged spray where it meets grass, planters and paving
+static var G933: bool = not OS.get_cmdline_user_args().has("--no-g933")
+func _hazards() -> void:
+	for c in L.get_parent().get_children():
+		var s := c.get_script() as Script
+		if s == null or s.resource_path.get_file() != "hazards.gd": continue
+		var at := c.get("root") as Node      # its pieces hang on a node of their own under Main
+		if at == null: continue
+		for k in ["CPUParticles3D", "GPUParticles3D"]: for n in at.find_children("*", k, true, false): _node(n, false)
 
 func _process(dt: float) -> void:
 	_clock += dt

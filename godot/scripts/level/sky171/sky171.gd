@@ -60,6 +60,7 @@ func _cones() -> void:
 		var big := maxf(cm.top_radius, cm.bottom_radius); var small := minf(cm.top_radius, cm.bottom_radius)
 		if big < 0.8 or cm.height < 0.8 or small > big * 0.8: continue    # posts, pipes, drums: not cones
 		inst.mesh = _rock_mesh(cm.top_radius, cm.bottom_radius, cm.height, int(hash(inst.global_position.snappedf(0.05))))
+		if district and SOLID: inst.mesh = preload("res://scripts/level/g751/g751.gd").rock(inst.mesh, 14, int(hash(inst.global_position.snappedf(0.05))) & 0xffff)      # g751: a finer outline
 		inst.material_override = _mat
 		stats.cones += 1
 	# below84's rim spikes (one multimesh of 5-sided cones, tinted purple by the under-island ambient): same rock, softer mesh

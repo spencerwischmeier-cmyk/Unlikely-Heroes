@@ -65,19 +65,27 @@ func _title_test() -> void:
 	var m := get_parent().get_node("Menus")
 	var cs := get_parent().get_node("Cutscenes")
 	print("[title-test] state=", m.state, " paused=", get_tree().paused, " held=", m.held_intro, " cut playing='", cs.playing, "'")
+	var bad := []      # t859: a verdict, not only a log
+	if not get_tree().paused: bad.append("the title does not hold the game")
 	m._start(false)
 	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 0.5): return
 	print("[title-test] after start: state=", m.state, " paused=", get_tree().paused, " cut playing='", cs.playing, "' locked=", Game.input_locked)
+	if get_tree().paused: bad.append("start leaves the game held")
 	cs._skip()
 	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 3.0): return
 	print("[title-test] after skip: cut playing='", cs.playing, "' locked=", Game.input_locked, " objective story index=", Game.story.index)
+	if cs.playing != "" or Game.input_locked: bad.append("the skip leaves the cutscene or the lock on")
 	m.open_pause()
+	if not get_tree().paused: bad.append("pause does not hold the game")
 	print("[title-test] paused: state=", m.state, " tree paused=", get_tree().paused)
 	m._open_settings(); m._set_opt("music", 40.0); m._close_settings()
 	print("[title-test] music bus db=", AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Music")), " sfx bus of pool[0]=", Snd.pool[0].bus)
 	m.close_pause()
+	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 0.5): return      # (flake277: the game goes on at the next tick)
 	print("[title-test] resumed: state=", m.state, " tree paused=", get_tree().paused)
-	get_tree().quit()
+	if get_tree().paused: bad.append("closing pause leaves the game held")
+	print("[title-test] %s" % ("ALL PASS" if bad.is_empty() else "FAILED: %s" % [bad]))
+	get_tree().quit(0 if bad.is_empty() else 1)
 
 # ---------------------------------------------------------------- --multi-shot=<prefix>
 ## Saves several screenshots in one run: <prefix>_crate.png (a crate breaking, jet flames, HUD),

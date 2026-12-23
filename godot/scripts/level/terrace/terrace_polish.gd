@@ -292,8 +292,9 @@ func _self_test() -> void:
 		tg.damage(1.0, tg.center(), Vector3.FORWARD)
 		if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 4.0): return
 		print("[tp-test] hit %s: wallet %d -> %d, hull %d -> %d, keys %s" % [tg.name, n0, Game.nuts(), h0, Game.combat.hull if Game.combat else 0, _keys()])
-	print("[tp-test] done")
-	get_tree().quit()
+	var left := [KEY_STEAMER, KEY_PEPPER, KEY_TOPIARY, KEY_KOI].filter(func(k): return not _keys().has(k))      # t859: a verdict, not only a log
+	print("[tp-test] %s" % ("ALL PASS: every find paid" if left.is_empty() else "FAIL: never paid %s" % [left]))
+	get_tree().quit(0 if left.is_empty() else 1)
 
 func _keys() -> Array:
 	var out := []

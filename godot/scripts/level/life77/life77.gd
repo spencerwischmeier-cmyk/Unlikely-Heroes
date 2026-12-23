@@ -24,7 +24,7 @@ const GREET_R := 8.0
 const AWAY_CLIPS := ["wave", "wave", "hop", "look"]
 
 static func on() -> bool: return not OS.get_cmdline_user_args().has("--no-life77")
-static func now() -> float: return Time.get_ticks_msec() * 0.001
+static func now() -> float: return preload("res://scripts/level/f939/f939.gd").sec()
 
 ## owners ask this about their own record: is a reaction holding this person?
 static func held(it: Dictionary) -> bool: return float(it.get("h77", 0.0)) > now()
@@ -233,6 +233,7 @@ func _cheer_voice(e: Dictionary) -> void:
 			var id: String = pre % [e.sp, i]
 			if not voice_cache.has(id): voice_cache[id] = ResourceLoader.exists(Snd.vpath(id))
 			if voice_cache[id]: ids.append(id)
+	ids = preload("res://scripts/level/l858/l858.gd").fresh(ids)     # l858
 	if ids.is_empty(): return
 	if voice == null:
 		voice = AudioStreamPlayer3D.new(); voice.bus = "World"; voice.unit_size = 7.0; voice.max_distance = 40.0

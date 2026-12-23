@@ -8,7 +8,7 @@ static var ON := not a("--no-danger364")
 ## recent blasts (FX.explosion calls boom(): bot deaths, bombs, hazard blasts, the Crane Bot's slams), kept ~6 s
 static var booms: Array = []          # [time_s, pos, scale]
 
-static func now() -> float: return Time.get_ticks_msec() / 1000.0
+static func now() -> float: return preload("res://scripts/level/f939/f939.gd").sec()
 
 ## fx.gd hook (one line in FX.explosion): remember a blast for the crowd (and the logger), whatever ON is
 static func boom(pos: Vector3, scale: float) -> void:

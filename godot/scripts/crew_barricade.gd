@@ -72,6 +72,7 @@ func smash(quiet := false) -> void:
 	collision_layer = 0
 	var c := center()
 	FX.explosion(c, 0.6, flash_mats.slice(0, 1))
+	if not quiet: preload("res://scripts/level/l917/l917.gd").ping(c, 1)     # l917: people beside it jump or look
 	ScrapBurst.burst(get_parent(), c, 1.3, flash_mats.slice(0, 2), 9)
 	FX.puff(c, Color(1, 0.85, 0.6))
 	if not quiet:

@@ -29,6 +29,8 @@ const LAUNCH := Vector3(42.4, 23.0, -49.8)     # where the hook chain to the dec
 const HOOK1 := Vector3(37.8, 29.4, -47.0)
 const HOOK2 := Vector3(29.2, 29.4, -41.9)
 const RING_Y := 16.2                           # maintenance ring round the tower
+const G872 := preload("res://scripts/level/g872/g872.gd")      # two loot crates clear of the generator and the sign (PC)
+const G809 := preload("res://scripts/level/g809/g809.gd")            # feet under the bare lattices (PC)
 const T586 := preload("res://scripts/level/truss586/truss586.gd")   # rolled steel sections, joints and feet (PC)
 const G634 := preload("res://scripts/level/g634/g634.gd")            # joists, bolts and grating on the decks (PC)
 const HELIX_Y0 := 20.3                         # spiral catwalk round the spire: bottom (by the deck) ...
@@ -400,7 +402,7 @@ static func _spire(L: Node3D, fx: Node3D) -> void:
 	var s := SPIRE
 	lattice(root, s, 8.0, 44.0, 1.7, 0.5, 12, 0.18, 0.07, [mats.red, mats.white], mats.steel)
 	collider(root, s + Vector3(0, 11.5, 0), Vector3(1.7, 7.0, 1.7))
-	boxm(root, s + Vector3(0, 8.15, 0), Vector3(2.2, 0.3, 2.2), mats.steel)
+	boxm(root, s + Vector3(0, 8.15, 0), Vector3(2.2, 0.3, 2.2), mats.steel); G809.feet(root, s + Vector3(0, 8.295, 0), 1.7, 0.18, mats.steel)
 	# the whip on top and its beacons
 	cylm(root, s + Vector3(0, 46.5, 0), 0.03, 0.1, 5.0, mats.white, 8)
 	beacon(fx, root, s + Vector3(0, 49.1, 0), 0.32, true, 0.75, 0.0)
@@ -705,7 +707,7 @@ static func _pylon(L: Node3D, fx: Node3D) -> void:
 	L.railing(P1.end.x, LIFT.z + 2.0, P1.end.x, P1.end.y, P1_Y)
 	L.checkpoints.append({ pos = Vector3(40.0, P1_Y + 0.1, -49.0), r = 2.2 })
 	L.label("RELAY PYLON", Vector3(c1.x - 1.0, P1_Y, c1.y + 1.5), 3.2, Color(0.75, 0.98, 1))
-	L.crate_spots.append(Vector3(38.8, P1_Y, -55.6)); L.crate_spots.append(Vector3(46.6, P1_Y, -47.6))
+	for at in G872.crates([Vector3(38.8, P1_Y, -55.6), Vector3(46.6, P1_Y, -47.6)]): L.crate_spots.append(at)
 	L.prop("generator", Vector3(39.6, P1_Y, -55.2), PI * 0.5)
 	L.prop("barrel", Vector3(46.8, P1_Y, -56.0), 0.0)
 	L.prop("barrel", Vector3(46.0, P1_Y, -56.2), 0.7)
@@ -756,7 +758,7 @@ static func _pylon(L: Node3D, fx: Node3D) -> void:
 	beacon(fx, root, Vector3(LIFT.x - 2.05, P2_Y + 3.3, LIFT.z - 2.05), 0.16, false, 1.4, 0.5, Color(1, 0.75, 0.15))
 	# a mini lattice crown on P2 with a beacon and a small dish, windsock and flags
 	var cr := Vector3(P2.position.x + 0.7, 0, P2.position.y + 0.7)
-	lattice(root, cr, P2_Y, P2_Y + 6.0, 1.0, 0.4, 3, 0.12, 0.05, [mats.red, mats.white], mats.steel)
+	lattice(root, cr, P2_Y, P2_Y + 6.0, 1.0, 0.4, 3, 0.12, 0.05, [mats.red, mats.white], mats.steel); G809.feet(root, cr + Vector3(0, P2_Y - 0.005, 0), 1.0, 0.12, mats.steel)
 	collider(root, cr + Vector3(0, P2_Y + 1.5, 0), Vector3(1.0, 3.0, 1.0))
 	beacon(fx, root, cr + Vector3(0, P2_Y + 6.4, 0), 0.25, true, 0.75, 0.1)
 	var sd := Kit.place(root, "dish_small", cr + Vector3(0, P2_Y + 4.0, 0.3), 0.6, 1.0, false)

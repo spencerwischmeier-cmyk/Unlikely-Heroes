@@ -391,6 +391,15 @@ const TEST_STEPS := [["arrive", {"area": "plaza"}], ["idle", {"area": "docks"}],
 	["fight_start", {}], ["fight_end", {}], ["idle", {}], ["streak", {}], ["fight_end", {}]]
 func _test_step(dt: float) -> void:
 	test_t += dt
+	if test_i >= TEST_STEPS.size() and ((pend.is_empty() and cur.is_empty()) or test_t > 90.0):      # t859: a verdict and an end (it ran until it was stopped)
+		var mute := []
+		for s in TEST_STEPS:
+			var said: bool = log.any(func(e): return String(e[1]).begins_with(s[0]))
+			if not said and not preload("res://scripts/level/bark388/bark388.gd").l61_ok(s[0]): continue      # bark388 keeps it for a real fight; there is none here
+			if not said and not mute.has(s[0]): mute.append(s[0])
+		print("[lines61] test %s; counts %s" % ["ALL PASS: every category was said" if mute.is_empty() else "FAILED: never said %s" % [mute], counts])
+		test = false; get_tree().quit(0 if mute.is_empty() else 1)
+		return
 	if test_t < 6.0 or test_i >= TEST_STEPS.size() or pend.size() > 1 or not cur.is_empty(): return
 	test_t = 5.0
 	var s: Array = TEST_STEPS[test_i]; test_i += 1
@@ -398,4 +407,5 @@ func _test_step(dt: float) -> void:
 	for k in chat_ok: chat_ok[k] = 0.0
 	quiet_until = 0.0
 	_say(s[0], c)
+	for p in pend: p.ttl = maxf(float(p.ttl), 30.0)      # (they queue behind each other here: a fight's first line would be too late)
 	if test_i >= TEST_STEPS.size(): print("[lines61] test: all categories queued; log ", log)

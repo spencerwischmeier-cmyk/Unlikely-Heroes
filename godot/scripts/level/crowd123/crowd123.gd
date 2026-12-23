@@ -14,6 +14,7 @@ extends Node3D
 ## Cost: a list of the people near the lens at 10 Hz, the capped few per frame; the posture modifier only on the nearest people
 ## (Device.scale); nothing is allocated per frame. No lights, no instance uniforms.
 
+const F887 := preload("res://scripts/level/f887/f887.gd")   # f887: people keep the right time on a slow PC
 const O620 := preload("res://scripts/level/o620/o620.gd")   # o620: nobody at rest
 const Device := preload("res://scripts/device.gd")
 const Mod := preload("res://scripts/level/crowd123/crowd123_mod.gd")
@@ -27,6 +28,7 @@ static func lens_on() -> bool: return on() and not a("--no-crowd123-lens")
 static func posture_on() -> bool: return on() and not a("--no-crowd123-posture")
 static func fight_on() -> bool: return on() and not a("--no-crowd123-fight")
 
+const O868 := preload("res://scripts/level/o868/o868.gd")
 const LENS_R := 0.6            # m from the lens to a body surface
 const BODY_R := 0.5            # m, the body radius (times scale)
 const LINE_R := 0.55           # m, a body this close to the lens-to-Vesk line hides
@@ -98,7 +100,7 @@ func _near_people() -> Array:
 	return all if all.is_empty() or _lens.distance_squared_to(_vesk) > 1600.0 else O620.awake(crowd)
 
 func _process(dt: float) -> void:
-	dt = minf(dt, 0.05)
+	dt = F887.cap(dt)
 	if dt <= 0.0: return
 	t += dt
 	var pl: Node3D = Game.player
@@ -137,7 +139,9 @@ func _scan(pl: Node3D) -> void:
 		var g := (n as Node3D).global_position
 		var dx := g.x - _lens.x; var dz := g.z - _lens.z
 		if dx * dx + dz * dz < r2 and absf(g.y - _lens.y) < 7.0: cand.append(n)
+	var t0 := Time.get_ticks_usec()
 	if posture_on(): _scan_mods(pl)
+	if O868.LOG: O868.lap("people", t0)
 
 # ------------------------------------------------------------------ lens
 ## does this person's body touch the lens (or stand in the line to Vesk)?
@@ -208,6 +212,7 @@ func _scan_mods(pl: Node3D) -> void:
 	# switch everyone off, then the nearest `mod_max` on (a modifier is created once and kept)
 	for e in mods: e.want = false
 	var k := 0
+	var made := 0; var t0 := Time.get_ticks_usec()
 	for it in near:
 		if k >= mod_max: break
 		var n: Node3D = it[1]
@@ -218,6 +223,8 @@ func _scan_mods(pl: Node3D) -> void:
 			n.set_meta("c123", e)
 		e.ap = it[2]; e.p = it[3]
 		if e.m == null and not e.fail:
+			if O868.ON and made > 0 and Time.get_ticks_usec() - t0 > O868.PEOPLE_US: k += 1; continue     # o868: nearest first, the rest a tenth of a second later
+			made += 1
 			var sks := n.find_children("*", "Skeleton3D", true, false)
 			if sks.is_empty(): e.fail = true
 			else:

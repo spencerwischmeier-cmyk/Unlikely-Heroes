@@ -73,6 +73,7 @@ static func pop(R: Node, it: Dictionary, dir: Vector3) -> bool:
 	n.visible = false
 	R.stats.pops += 1
 	var p: Vector3 = n.global_position + Vector3(0, 0.25, 0)
+	preload("res://scripts/level/l917/l917.gd").ping(p, 0)     # l917: people beside it jump or look
 	answer(R, String(it.sub), p, dir, it.col)
 	R._wake(it)
 	return true

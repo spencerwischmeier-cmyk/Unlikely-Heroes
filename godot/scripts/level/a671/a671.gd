@@ -44,7 +44,7 @@ func _index() -> void:
 	var t0 := Time.get_ticks_usec()
 	for gi in L.find_children("*", "GeometryInstance3D", true, false):
 		if Time.get_ticks_usec() - t0 > SLICE_US:
-			if not await FR.frame(self): return
+			if not await preload("res://scripts/level/o870/o870.gd").frame(self): return
 			t0 = Time.get_ticks_usec()
 		if not is_instance_valid(gi): continue       # (merged or taken away since the list was made)
 		var set := kind_of(gi, L)

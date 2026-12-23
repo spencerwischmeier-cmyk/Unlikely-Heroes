@@ -205,6 +205,7 @@ func _build_laundry(a496: Node) -> void:
 
 func _mi(host: Node3D, mm: MultiMesh, mat: Material, nm: String) -> void:
 	var mi := MultiMeshInstance3D.new(); mi.name = nm; mi.multimesh = mm; mi.material_override = mat
+	if preload("res://scripts/level/f755/f755.gd").ON: preload("res://scripts/level/fix499/fix499.gd").drawn(mi)     # f755: the washing and its posts are placed in _process
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	host.add_child(mi)
 
@@ -481,7 +482,14 @@ func _gull_mesh() -> ArrayMesh:
 	for p in v: st.set_normal(Vector3.UP); st.add_vertex(p)
 	return st.commit()
 
+const Atmos495 := preload("res://scripts/level/atmos495/atmos495.gd")
+const B588 := preload("res://scripts/level/flock588/flock588.gd")
+
 func _gull_mat() -> Material:
+	if Atmos495.t859():      # t859: flock588's bird (the old shader searched for below is no longer there)
+		var b := B588.material()
+		b.set_shader_parameter("col", GULL_COL_498 if A498 else Color(0.78, 0.78, 0.76))
+		return b
 	var sw: Node = L.find_child("SkyWorld", false, false)
 	if sw == null: return null
 	for c in sw.get_children():
@@ -508,7 +516,7 @@ func _build_gulls() -> void:
 	if mat == null:
 		if log_on: print("[atmos497] gulls: no SkyWorld gull material, skipped")
 		return
-	var mesh := _gull_mesh()
+	var mesh := B588.mesh() if Atmos495.t859() else _gull_mesh()
 	var rng := RandomNumberGenerator.new(); rng.seed = 497003
 	var c2 := rect.get_center()
 	var rad := Vector2(clampf(rect.size.x * 0.4, 18.0, 45.0), clampf(rect.size.y * 0.4, 18.0, 45.0))

@@ -90,7 +90,7 @@ static func ring_angle(b: Node3D, pp: Vector3, a: float, r: float) -> float:
 ## where it is (called only while it waits, a few times a second; a gap in the calls means it rushed or stopped waiting)
 static func stalled(b: Node3D) -> bool:
 	if _off: return false
-	var now := Time.get_ticks_msec() / 1000.0
+	var now: float = preload("res://scripts/level/f973/f973.gd").sec()      # f973: a pause is no gap
 	if now - float(b.get_meta("a212_last", -9.0)) > 0.6: b.set_meta("a212_since", now)
 	b.set_meta("a212_last", now)
 	return now - float(b.get_meta("a212_since", now)) > 5.0

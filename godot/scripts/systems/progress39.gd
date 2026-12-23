@@ -214,7 +214,7 @@ static func draw_row(ci: CanvasItem, size: Vector2, r: Dictionary, head: Font, b
 				draw_nib(ci, c, 13, Color(0.6, 0.66, 0.76), 0.8)
 			HD.icon(ci, "lock", Vector2(rx - 10 - n * 30, 80), 11, Color(0.75, 0.8, 0.88))
 		if done:
-			var sc := Vector2(bx - 34, cy)
+			var sc := Vector2(bx - 34, cy) if not preload("res://scripts/level/f861/f861.gd").ON else Vector2(bx - 54, cy - 3)      # f861: clear of the bar
 			ci.draw_set_transform(sc, -0.22, Vector2.ONE)
 			var sr := Rect2(-52, -20, 104, 40)
 			ci.draw_rect(sr, Color(0.25, 1.0, 0.45, 0.95), false, 4.0)

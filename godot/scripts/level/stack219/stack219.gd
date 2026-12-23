@@ -42,7 +42,7 @@ static var _releasing := false
 static var _V176 = null
 
 static func now() -> float:
-	return Time.get_ticks_msec() / 1000.0
+	return preload("res://scripts/level/f939/f939.gd").sec()
 
 static func _prio(id: String) -> int:
 	if _V176 == null: _V176 = load("res://scripts/level/voice176/voice176.gd")
