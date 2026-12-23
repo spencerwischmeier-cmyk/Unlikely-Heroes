@@ -55,7 +55,8 @@ static var _heard := {}
 ## one line of `ids` for a citizen to say: not one heard in the last LINE_WINDOW s if any other is fresh, else the
 ## least recently heard. `fallback` is the caller's own random pick (used as is when off).
 static func pick_line(ids: Array, fallback: String) -> String:
-	if off or ids.size() <= 1: return fallback
+	if off: return fallback
+	if ids.size() <= 1: load("res://scripts/level/l858/l858.gd").said(fallback); return fallback     # l858: the last fresh line counts as heard too
 	var now := _now()
 	var fresh := ids.filter(func(i): return now - float(_heard.get(i, -999.0)) >= LINE_WINDOW)
 	var id: String

@@ -227,6 +227,7 @@ func _setup() -> void:
 	if all == null: return
 	spots = all
 	await _place()
+	if _gone: return
 	stats.place_ms += int((Time.get_ticks_usec() - _slice) / 1000.0)
 	all = await F506.water(self, L)
 	if all == null: return
@@ -246,11 +247,12 @@ func _hidden(s: Dictionary) -> bool:
 ## lower the floating decals, move puddles off steps / walls / props / roofed floors to a clear spot close by
 var _slice := 0
 ## sliced: at most ~4 ms of placement rays in one frame
+var _gone := false      # the level went during a wait (is_inside_tree() still says yes then)
 func _breathe() -> bool:
 	var us := Time.get_ticks_usec()
 	if us - _slice < 4000: return true
 	stats.place_ms += int((us - _slice) / 1000.0)
-	if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return false
+	if not await preload("res://scripts/level/o870/o870.gd").frame(self, true): _gone = true; return false
 	_slice = Time.get_ticks_usec()
 	return true
 
@@ -271,6 +273,7 @@ func _place() -> void:
 			if not pr.begins_with("floats") and not pr.begins_with("sinks"): bad = true
 		if bad:
 			var best: Dictionary = await _find_spot(space, s, taken, (s.c as Vector3).y - r.gap_max)
+			if _gone: return
 			if best.is_empty():
 				_set_spot(s, null, 0.0, row_marks); stats.hidden += 1
 				if log_on: print("[water351] hid %s at %s: %s" % [s.src, s.c, r.probs])
@@ -291,6 +294,7 @@ func _place() -> void:
 		var r := audit(space, s)
 		if r.wall != "" or r.miss > 0 or r.spread > 0.06:
 			var best: Dictionary = await _find_spot(space, s, taken, (s.c as Vector3).y - r.gap_max)
+			if _gone: return
 			if best.is_empty(): _set_spot(s, null, 0.0, row_marks); stats.hidden += 1
 			else:
 				_set_spot(s, best.c, best.k, row_marks); stats.moved += 1

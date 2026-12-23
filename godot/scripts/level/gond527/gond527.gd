@@ -14,6 +14,6 @@ static func node(root: Node) -> void:
 		if mi == null: continue
 		if not _mats.has(k[0]):
 			var m := ShaderMaterial.new(); m.shader = preload("res://scripts/level/gond527/gond527.gdshader")
-			m.set_shader_parameter("roof", k[1])
+			m.set_shader_parameter("roof", k[1]); m.set_shader_parameter("belly", 1.0 if preload("res://scripts/level/g874/g874.gd").ON else 0.0)
 			_mats[k[0]] = m
 		mi.material_override = _mats[k[0]]

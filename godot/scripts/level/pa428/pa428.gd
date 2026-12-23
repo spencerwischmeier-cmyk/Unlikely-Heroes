@@ -45,7 +45,7 @@ func _add(k: String, p) -> void:
 static func cast_busy() -> bool:
 	if Snd.voice_player != null and Snd.voice_player.playing: return true
 	if not Snd.voice_queue.is_empty(): return true
-	return float(Snd.get("_hold_until")) > Time.get_ticks_msec() / 1000.0
+	return float(Snd.get("_hold_until")) > preload("res://scripts/level/f939/f939.gd").menu_sec()
 
 func _process(dt: float) -> void:
 	_find_t -= dt

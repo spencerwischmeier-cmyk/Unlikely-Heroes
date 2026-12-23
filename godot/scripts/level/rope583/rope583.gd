@@ -8,6 +8,7 @@ extends RefCounted
 
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-rope583") and preload("res://scripts/device.gd").tier() == "pc"
 const J535 := preload("res://scripts/level/jib535/jib535.gd")
+const Kept := preload("res://scripts/level/load614/load614_mesh.gd")   # o739
 const BOARDS := 6
 
 static var _kept := {}
@@ -64,10 +65,19 @@ static func rope(host: Node3D, a: Vector3, b: Vector3, sag: float, thick: float,
 ## the floor, and two ropes hold it down.
 static func tarp(n: Node3D, size: Vector3, cloth: Material, cord: Material) -> bool:
 	if not ON: return false
-	const S := 96; const R := 22; var ph := size.x * 7.0 + size.z * 3.0
+	var key := "rope583 tarp " + var_to_str(size)
+	var mi := MeshInstance3D.new(); mi.mesh = Kept.kept(key, _cloth.bind(size)); mi.material_override = cloth; n.add_child(mi)
+	var ti := MeshInstance3D.new(); ti.mesh = Kept.kept(key + " ties", _ties.bind(size)); ti.material_override = cord; n.add_child(ti)
+	return true
+
+const ROUND := 96
+const OUTW := 22
+## where the tarp lies: i = 0 (its middle) .. OUTW (its hem), s = 0 .. ROUND round it
+static func _lie(size: Vector3) -> Callable:
+	var ph := size.x * 7.0 + size.z * 3.0
 	var lumps := [[Vector2(-0.2, 0.12), 0.2, 0.2], [Vector2(0.2, -0.1), 0.24, 0.17], [Vector2(0.05, 0.25), 0.16, 0.1]]
-	var at := func(i: float, s: float) -> Vector3:
-		var t := i / R; var a := TAU * s / S; var c := cos(a); var d := sin(a)
+	return func(i: float, s: float) -> Vector3:
+		var t := i / OUTW; var a := TAU * s / ROUND; var c := cos(a); var d := sin(a)
 		var sq := pow(pow(absf(c), 3.6) + pow(absf(d), 3.6), -1.0 / 3.6)                       # a rounded rectangle
 		var top := clampf(t / 0.55, 0.0, 1.0); var side := clampf((t - 0.55) / 0.45, 0.0, 1.0)
 		var r := 0.4 * top + 0.075 * smoothstep(0.0, 0.5, side) + 0.075 * side * side
@@ -78,21 +88,24 @@ static func tarp(n: Node3D, size: Vector3, cloth: Material, cord: Material) -> b
 		var out := 1.0 + 0.045 * fold
 		y += 0.02 * fold * side
 		return Vector3(x * out * size.x, maxf(y * size.y, 0.012 + 0.01 * (fold + 2.0) * side), z * out * size.z)
-	var st := J535._tool(); st.set_smooth_group(0)
-	for i in R:
-		for s in S:
+
+static func _cloth(size: Vector3) -> Mesh:
+	var at := _lie(size); var st := J535._tool(); st.set_smooth_group(0)
+	for i in OUTW:
+		for s in ROUND:
 			for c in [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]:
-				var p: Vector3 = at.call(i + c[0], (s + c[1]) % S); st.set_uv(Vector2(p.x + p.y * 0.3, p.z + p.y * 0.7)); st.add_vertex(p)
+				var p: Vector3 = at.call(i + c[0], (s + c[1]) % ROUND); st.set_uv(Vector2(p.x + p.y * 0.3, p.z + p.y * 0.7)); st.add_vertex(p)
 	st.generate_normals(); st.index(); st.generate_tangents()
-	var mi := MeshInstance3D.new(); mi.mesh = st.commit(); mi.material_override = cloth; n.add_child(mi)
-	var ties := J535._tool()
-	for s: float in [S * 0.115, S * 0.385]:
+	return st.commit()
+
+static func _ties(size: Vector3) -> Mesh:
+	var at := _lie(size); var ties := J535._tool()
+	for s: float in [ROUND * 0.115, ROUND * 0.385]:
 		var line: Array[Vector3] = []
-		for i in range(R, 0, -1): line.append(at.call(i, s) + Vector3(0, 0.02, 0))
-		for i in R + 1: line.append(at.call(i, s + S * 0.5) + Vector3(0, 0.02, 0))
+		for i in range(OUTW, 0, -1): line.append(at.call(i, s) + Vector3(0, 0.02, 0))
+		for i in OUTW + 1: line.append(at.call(i, s + ROUND * 0.5) + Vector3(0, 0.02, 0))
 		_laid(ties, _even(line, 0.09), 0.02)
-	var ti := MeshInstance3D.new(); ti.mesh = ties.commit(); ti.material_override = cord; n.add_child(ti)
-	return true
+	return ties.commit()
 
 ## A sawn board lying along x: ends cut a little askew, edges worn round, a split at one end, two nails at each.
 static func _board(sz: Vector3, v: int) -> Mesh:

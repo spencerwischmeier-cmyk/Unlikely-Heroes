@@ -24,6 +24,7 @@ const I101 := preload("res://scripts/level/inter101/inter101.gd")   # inter101: 
 const W138 := preload("res://scripts/level/weapon138/weapon138.gd")   # weapon138: gun spring, bolt head glow, impact pops
 const R167 := preload("res://scripts/level/react167/react167.gd")
 const I91 := preload("res://scripts/level/inter91/inter91.gd")   # inter91: shots that hit the world answer back
+const F887 := preload("res://scripts/level/f887/f887.gd")   # f887: the flash is seen at any frame rate
 const A297 := preload("res://scripts/level/aim297/aim297.gd")   # aim297: the flash stays on the gun when the bolt starts elsewhere
 const S218 := preload("res://scripts/level/splash218/splash218.gd")
 const I336 := preload("res://scripts/level/impactfx336/impactfx336.gd")   # impactfx336: impacts by what was hit (`--no-impactfx336`)
@@ -214,7 +215,7 @@ func _fire_sound(id: String, lv: int, kind: String) -> void:
 			Snd.play("scatter_fire", -4, 0.05, 0.0, down)
 			if lv >= 4: Snd.play("explode_sub", -15, 0.05, 0.1)
 			if Snd.has_sound("scatter_rack"):
-				get_tree().create_timer(0.3 - 0.015 * lv).timeout.connect(func(): Snd.play("scatter_rack", -10 + lv, 0.05, 0.1))
+				get_tree().create_timer(0.3 - 0.015 * lv, not preload("res://scripts/level/f939/f939.gd").ON).timeout.connect(func(): Snd.play("scatter_rack", -10 + lv, 0.05, 0.1))
 		"thump_lobber":
 			Snd.play("lobber_fire", -3, 0.06, 0.0, down)
 			if lv >= 3: Snd.play("explode_sub", -17 + lv, 0.05, 0.1)
@@ -349,13 +350,14 @@ func _process(dt: float) -> void:
 	for id in flashes:
 		var f: Dictionary = flashes[id]
 		if not f.root.visible: continue
-		f.t += dt
+		f.t += F887.first(f.t, dt)
 		var k: float = clampf(f.t / f.dur, 0.0, 1.0)
 		if k >= 1.0: f.root.visible = false; continue
 		f.root.scale = Vector3.ONE * f.size * (1.0 + 0.4 * k) * (1.0 - k * k)
 	if flash_light and flash_light.visible:
-		flash_light_t -= dt
-		flash_light.light_energy *= preload("res://scripts/level/fps338/fps338.gd").decay(0.6, dt)   # fps338: the same fade at any frame rate
+		var ldt: float = F887.first(0.07 - flash_light_t, dt)
+		flash_light_t -= ldt
+		flash_light.light_energy *= preload("res://scripts/level/fps338/fps338.gd").decay(0.6, ldt)   # fps338: the same fade at any frame rate
 		if flash_light_t <= 0.0: flash_light.visible = false
 	for m in marks:
 		if not m.node.visible: continue

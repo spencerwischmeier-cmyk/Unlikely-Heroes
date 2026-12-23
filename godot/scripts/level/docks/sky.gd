@@ -12,6 +12,7 @@ const F586 := preload("res://scripts/level/far586/far586.gd")
 const D541 := preload("res://scripts/level/dome541/dome541.gd")
 const N552 := preload("res://scripts/level/nav552/nav552.gd")
 const Skyline := preload("res://scripts/level/docks/skyline_look.gd")
+const L764 := preload("res://scripts/level/l764/l764.gd")      # flocks clear of the towers; what the take-off ships keep clear of
 
 const CLOUD_SEA := """
 shader_type spatial;
@@ -156,6 +157,13 @@ static func _towers(root: Node3D) -> void:
 	if Skyline.on():   # window grids, palette bands, billboards and aircraft lights in one shader (skyline_look.gd)
 		body_mat = Skyline.material(0); spire_mat = Skyline.material(1)
 	if D541.on(): D541.mesh(dome)
+	if L764.ON:      # half its size each way round its middle
+		var round := []
+		for e in bodies + tapers + spires: var t: Transform3D = e[0]; round.append(Transform3D(Basis().scaled(Vector3(t.basis.x.x, t.basis.y.y * 0.5, t.basis.z.z)), t.origin))
+		var caps := domes.map(func(e): return e[0])
+		round.append_array(caps)
+		root.set_meta("l764_round", round)
+		root.set_meta("l764_solid", caps)      # sky208 misses these
 	root.set_meta("towers", [bodies, tapers])      # tower514 wraps cloud round them where they go through the cloud layers
 	_mm(root, cyl, body_mat, bodies)
 	_mm(root, taper, body_mat, tapers)
@@ -299,7 +307,8 @@ static func _birds(root: Node3D, A: Node3D) -> void:
 	var fl := [[Vector3(40, 26, 10), Vector2(45, 30), 3.0, 0.07, 12], [Vector3(-10, 34, -40), Vector2(60, 40), 4.0, -0.05, 9],
 		[Vector3(-30, 22, 60), Vector2(35, 45), 3.0, 0.08, 10], [Vector3(95, 30, 30), Vector2(40, 28), 2.5, -0.09, 14],
 		[Vector3(70, 18, -60), Vector2(30, 30), 2.0, 0.1, 8], [Vector3(0, 60, 0), Vector2(160, 140), 6.0, 0.03, 16]]
-	for f in fl:
+	for fi in fl.size():
+		var f: Array = fl[fi]
 		var n := Node3D.new(); root.add_child(n)
 		var items := []
 		for k in int(f[4]):
@@ -309,7 +318,7 @@ static func _birds(root: Node3D, A: Node3D) -> void:
 		var mm := _mm(n, bird, mat, items, true)
 		mm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		preload("res://scripts/level/g640/g640.gd").flock(mm)
-		A.flocks.append({ node = n, c = f[0], r = f[1], h = f[2], w = f[3], ph = rng.randf() * TAU })
+		A.flocks.append({ node = n, c = (f[0] as Vector3) + L764.up("d%d" % fi), r = f[1], h = f[2], w = f[3], ph = rng.randf() * TAU })
 		A.horns.append({ node = n, every = 26.0, t = rng.randf_range(4.0, 20.0), sound = "docks_birds", db = -8.0, near = 45.0 })
 
 ## A far sky-lighthouse: a tall banded tower whose lamp sweeps a soft beam round the sky.
@@ -317,6 +326,8 @@ static func _lighthouse(root: Node3D, A: Node3D, base: Vector3) -> void:
 	var white := M.std(Color(0.92, 0.9, 0.86), 0.3, 0.5)
 	var red := M.std(Color(0.8, 0.28, 0.2), 0.3, 0.5)
 	var h := 0.0
+	if L764.ON:
+		for m in ["l764_round", "l764_solid"]: (root.get_meta(m) as Array).append(Transform3D(Basis().scaled(Vector3(8.0, 54.0, 8.0)), base + Vector3(0, 54.0, 0)))
 	if F586.on():
 		F586.lighthouse(root, base); h = 96.0
 	for k in (0 if F586.on() else 6):

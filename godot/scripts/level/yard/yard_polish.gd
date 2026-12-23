@@ -111,8 +111,9 @@ func _self_test() -> void:
 		pl.global_position = Vector3(perch.get_center().x, perch_y + 0.1, perch.get_center().y); pl.velocity = Vector3.ZERO
 		if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 9.0): return
 		print("[yp-test] perch: wallet %d -> %d, keys %s at %s" % [n0, Game.nuts(), _keys(), pl.global_position.snapped(Vector3(0.1, 0.1, 0.1))])
-	print("[yp-test] done")
-	get_tree().quit()
+	var left := [KEY_PHONE, KEY_PERCH, KEY_CLOCK, KEY_UNIT, KEY_BOX].filter(func(k): return not _keys().has(k))      # t859: a verdict, not only a log
+	print("[yp-test] %s" % ("ALL PASS: every find paid" if left.is_empty() else "FAIL: never paid %s" % [left]))
+	get_tree().quit(0 if left.is_empty() else 1)
 
 func _keys() -> Array:
 	var out := []

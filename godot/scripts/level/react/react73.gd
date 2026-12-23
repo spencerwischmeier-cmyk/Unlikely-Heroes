@@ -36,6 +36,7 @@ var plan: Array = []           # [{c, r, items: [[kind, sub, n], ...]}]
 var puddles: Array = []        # react44 / react71 puddle items (found lazily)
 var stats := { ready = false, placed = 0, skipped = 0, awning = 0, chime = 0, bunting = 0, pot = 0, dips = 0, rings = 0, pops = 0, respawns = 0, dust = 0, leaf = 0, ripple = 0 }
 var respawn_after := RESPAWN
+const G811 := preload("res://scripts/level/g811/g811.gd")
 var rng := RandomNumberGenerator.new()
 var _dice := preload("res://scripts/level/g995/g995.gd").new()
 var dust_zones: Array = []     # Rect2, or Vector3(x, z, radius)
@@ -185,7 +186,7 @@ func _place(cl: Dictionary) -> void:
 				if close: continue
 				if kind == "pot":
 					if not _free_box(p + Vector3(0, 0.4, 0), Vector3(0.9, 0.7, 0.9)): continue
-					_make_pot(p, it[1])
+					_make_pot(G811.apart(it[1], p, _pot_spot.bind(cl.c.y)), it[1])      # g811: not inside a cone
 				else:
 					var ws := _wall_spot(p, fy, 2.0 if kind == "awning" else 1.2)
 					if ws.is_empty() or _near_sign(ws.pos, fy): continue
@@ -198,6 +199,10 @@ func _place(cl: Dictionary) -> void:
 						(items.pop_back().h as Node).queue_free(); stats[kind] -= 1; stats.placed -= 1
 				here.append(p); ok = true; stats.placed += 1; break
 			if not ok: stats.skipped += 1
+
+func _pot_spot(p: Vector3, want_y: float) -> float:
+	var y := _floor(p, want_y)
+	return y if y != INF and _free_box(Vector3(p.x, y + 0.4, p.z), Vector3(0.9, 0.7, 0.9)) else INF
 
 # ---------------------------------------------------------------- the things
 func _holder(pos: Vector3, n: Vector3) -> Node3D:
@@ -620,7 +625,7 @@ func _burst(kind: String, pos: Vector3, dir: Vector3, col: Color) -> void:
 	p.global_position = pos
 	p.restart(); p.emitting = true
 	var wp: WeakRef = weakref(p)     # fix165: weak, a lambda capturing a freed node errors when it is called
-	get_tree().create_timer(p.lifetime + 0.15).timeout.connect(func(): var q = wp.get_ref(); if q != null: q.emitting = false; q.visible = false)
+	get_tree().create_timer(p.lifetime + 0.15, not preload("res://scripts/level/f939/f939.gd").ON).timeout.connect(func(): var q = wp.get_ref(); if q != null: q.emitting = false; q.visible = false)
 
 const G654 := preload("res://scripts/level/g654/g654.gd")
 func _ripple(pos: Vector3, size: float, water: bool) -> void:

@@ -85,6 +85,8 @@ var flyby_a := Vector3.ZERO
 var flyby_b := Vector3.ZERO
 var flyby_k := 0.0
 
+const O803 := preload("res://scripts/level/o803/o803.gd")     # o803: the first look for sound players from a list
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	Snd.director = self
@@ -105,6 +107,7 @@ func _ready() -> void:
 	Game.boss_health.connect(_on_boss_health)
 	Game.boss_defeated.connect(func(n: String): if n == "CRANE BOT": calm = true)
 	get_tree().node_added.connect(_on_node_added)
+	O803.begin(get_tree())     # o803: the players already there; the rest are noted as they come
 	for t in [0.5, 3.0]: get_tree().create_timer(t).timeout.connect(_route_all.bind(t > 1.0))
 	if args.has("--audio-test"): _self_test.call_deferred()
 	for a in args: if a.begins_with("--audio-mix="): _mix_capture.call_deferred(a.substr(12))
@@ -115,6 +118,7 @@ func _ready() -> void:
 ## sliders, the reverb and the dialogue duck: route them into the mix.
 func _on_node_added(n: Node) -> void:
 	if n is AudioStreamPlayer3D or n is AudioStreamPlayer:
+		O803.note(n)
 		_route.call_deferred(n)
 	elif n is CharacterBody3D and n.get_script() and (n.get_script() as Script).resource_path.ends_with("enemy_hornet.gd"):
 		_hornet_hum.call_deferred(n)
@@ -131,6 +135,9 @@ func _route_all(later := false) -> void:
 			var got: Variant = await preload("res://scripts/level/load501/load501.gd").all(get_tree().root, k, self)
 			if got == null: return
 			for n in got: if is_instance_valid(n): _route(n)
+		return
+	if O803.ON and not later:      # o803: from the list, no search
+		for n in O803.take(get_tree()): _route(n)
 		return
 	for n in get_tree().root.find_children("*", "AudioStreamPlayer3D", true, false): _route(n)
 	for n in get_tree().root.find_children("*", "AudioStreamPlayer", true, false): _route(n)
@@ -369,7 +376,7 @@ func _update_combat(dt: float) -> void:
 		combat_t = combat_t + dt if near == 0 else 0.0
 		if combat_t > 5.0 + M239.off_hold(self):
 			combat = false; combat_t = 0.0
-			var now := Time.get_ticks_msec() / 1000.0
+			var now := preload("res://scripts/level/f939/f939.gd").sec()
 			# the fight ended because the bots got scrapped (not a zone clear, not running away): a little "phew"
 			if Snd.adaptive and now - last_kill_t < 7.0 and now - last_clear_t > 10.0: Snd.sting("sting_calm", -5.0, preload("res://scripts/level/musicint389/musicint389.gd").end_duck(5.0))   # musicint389
 
@@ -387,7 +394,7 @@ func _on_zone_cleared(id: String) -> void:
 			if z.get("id", "") == id: kind = z.get("kind", "")
 	if kind == "boss" or kind == "reach": return
 	Snd.sting("sting_clear", 0.0, preload("res://scripts/level/musicint389/musicint389.gd").end_duck(9.0))   # musicint389: the fight theme resolves under it
-	last_clear_t = Time.get_ticks_msec() / 1000.0
+	last_clear_t = preload("res://scripts/level/f939/f939.gd").sec()
 	combat_t = maxf(combat_t, 3.5)   # let the combat music go soon after
 
 ## the boss fight's music turns furious at half health
@@ -430,7 +437,7 @@ func _on_zone_entered(id: String) -> void:
 
 func _on_bot_killed(_bot: Node, pos: Vector3, _kind: String) -> void:
 	Snd.at("bot_die", pos, -3.0, 0.1, 0.05)
-	last_kill_t = Time.get_ticks_msec() / 1000.0
+	last_kill_t = preload("res://scripts/level/f939/f939.gd").sec()
 	Snd.play("kill_tick", -13.0, 0.04, 0.04)
 
 # ------------------------------------------------------------------ ambience
@@ -606,6 +613,7 @@ func _emitters_pass() -> void:
 	if Game.main:
 		var dg: Node = Game.main.get_node_or_null("Dodger")
 		if dg and dg.get("drone") != null: _attach(dg.drone, "drone_hum", -18.0, 2.0, 16.0)
+		if A979_ON and _dodger_hum == null and dg and dg.get("drone") != null: _dodger_hum = dg.drone.get_node_or_null("SndLoop")
 		var gz: Node = Game.main.get_node_or_null("Gizmart")
 		if gz and "kiosks" in gz:
 			for k in gz.kiosks:
@@ -615,15 +623,25 @@ func _emitters_pass() -> void:
 				_attach(c, "relay_hum", -6.0, 5.0, 40.0, Vector3(0, 1.5, 0))
 
 # ------------------------------------------------------------------ hero
+static var A979_ON := not OS.get_cmdline_user_args().has("--no-a979")
+var _dodger_hum: AudioStreamPlayer3D = null
+var _hum_db := INF      # its level while it is hushed; INF: not hushed
+static var A951_ON := not OS.get_cmdline_user_args().has("--no-a951")
 const SLIDES := ["slide_stone", "slide_metal", "slide_wood", "slide_gravel"]
 func _update_hero() -> void:
 	var pl := Game.player
 	var paused := get_tree().paused or Game.input_locked
+	# a979: the flying Dodger is hidden during a cutscene, right by its cameras: his hover hum goes with him
+	if _dodger_hum != null and is_instance_valid(_dodger_hum):
+		if _dodger_hum.is_visible_in_tree():
+			if _hum_db != INF: _dodger_hum.volume_db = _hum_db; _hum_db = INF
+		elif _hum_db == INF: _hum_db = _dodger_hum.volume_db; _dodger_hum.volume_db = -80.0
 	var grounded: bool = pl.get("grounded") == true
 	var riding: bool = pl.get("riding") == true
 	var jp: float = pl.get("jet_power") if pl.get("jet_power") != null else 0.0
 	if get_tree().paused:      # player.gd holds these two while riding / gliding and stops updating once paused
 		Snd.loop("grind_loop", false); Snd.loop("glide", false)
+	elif A951_ON and not pl.can_process(): Snd.loop("glide", false)      # a951: nor while a cutscene or a setpiece camera holds Vesk still in the air
 	var jet_on := not paused and jp > 0.12 and not grounded
 	Snd.loop("jet_loop", jet_on, lerpf(-24.0, -10.0, clampf(jp, 0.0, 1.0)))
 	var jl: AudioStreamPlayer = Snd.loops.get("jet_loop")

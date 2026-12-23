@@ -35,6 +35,11 @@ var _kept: Array = []        # [shape, body a, where it was, body b, where it wa
 var _at := 0
 var _host: StaticBody3D
 
+var _gone := false      # the level went during a wait (is_inside_tree() still says yes then)
+func _next() -> bool:
+	_gone = not await preload("res://scripts/level/o870/o870.gd").frame(self, true)
+	return not _gone
+
 func _late() -> bool: return Time.get_ticks_usec() - _t0 > SLICE
 
 ## [body, footprint (world xz, convex), bottom, top, bounds, body id, thin (a rail)]
@@ -42,7 +47,9 @@ func _prints(root: Node) -> Array:
 	var out: Array = []; var stack: Array = [root]; var i := 0
 	while not stack.is_empty():
 		i += 1
-		if i % 64 == 0 and _late(): await get_tree().physics_frame; _t0 = Time.get_ticks_usec()
+		if i % 64 == 0 and _late():
+			if not await _next(): return []
+			_t0 = Time.get_ticks_usec()
 		var it = stack.pop_back()
 		if not is_instance_valid(it): continue
 		var n: Node = it
@@ -166,9 +173,13 @@ func _build() -> void:
 	for i in START: await get_tree().physics_frame
 	_t0 = Time.get_ticks_usec()
 	for g in L.gates.values(): _mark(g)
-	var ps: Array = await _prints(Game.main); var grid := {}; var pairs := {}
+	var ps: Array = await _prints(Game.main)
+	if _gone: return
+	var grid := {}; var pairs := {}
 	for i in ps.size():
-		if i % 16 == 0 and _late(): await get_tree().physics_frame; _t0 = Time.get_ticks_usec()
+		if i % 16 == 0 and _late():
+			if not await _next(): return
+			_t0 = Time.get_ticks_usec()
 		var b: Array = ps[i]
 		var bb: Rect2 = (b[4] as Rect2).grow(GAP1 * 0.5)
 		for x in range(floori(bb.position.x / CELL), floori(bb.end.x / CELL) + 1):
@@ -182,7 +193,9 @@ func _build() -> void:
 				grid[k].append(i)
 	var n := 0; var mem := 0
 	for pr in pairs:
-		if _late(): await get_tree().physics_frame; _t0 = Time.get_ticks_usec()
+		if _late():
+			if not await _next(): return
+			_t0 = Time.get_ticks_usec()
 		var a: Array = ps[pr.x]; var b: Array = ps[pr.y]
 		if not is_instance_valid(a[0]) or not is_instance_valid(b[0]): continue
 		var m0 := OS.get_static_memory_usage()
@@ -244,7 +257,7 @@ func _pair(L: Node3D, a: Array, b: Array, log_on: bool) -> bool:
 		v3.append(Vector3(hull[i].x - m.x, 0, hull[i].y - m.y)); v3.append(Vector3(hull[i].x - m.x, y1 - y0, hull[i].y - m.y))
 	var on := _host
 	if on == null or ha or hb:
-		on = StaticBody3D.new(); on.name = "Stuck497Fill"; on.set_meta("snag320", true)
+		on = StaticBody3D.new(); on.name = "Stuck497Fill"; on.set_meta("snag320", true); on.set_meta("stuck497", true)
 		on.collision_layer = S.SLOT_LAYER; on.collision_mask = 0
 		L.add_child(on); S.bodies.append(on)
 		if ha or hb: follow.append([on, a[0] if ha else b[0]])

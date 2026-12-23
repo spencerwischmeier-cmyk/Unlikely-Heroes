@@ -16,11 +16,13 @@ extends Node3D
 ## Existing SFX (Snd) and FX particles only. `--no-react44` turns all of it off; `--react-test` runs the headless
 ## check (react44_test.gd); `--react-log` prints placement and reaction counts.
 
+const G908 := preload("res://scripts/level/g908/g908.gd")     # g908: knocked props stay on the side they fell on
 const Props := preload("res://scripts/level/react/react44_props.gd")
 const PropSnd := preload("res://scripts/level/react/prop_sounds.gd")   # snd50: a sound per prop kind
 const Device := preload("res://scripts/device.gd")
 
 const P499 := preload("res://scripts/level/perf499/perf499.gd")
+const G811 := preload("res://scripts/level/g811/g811.gd")
 const G := 18.0
 const R274 := preload("res://scripts/level/rest274/rest274.gd")
 const NEAR_R := 30.0
@@ -53,6 +55,7 @@ var p79 := not OS.get_cmdline_user_args().has("--no-perf79")
 func _init() -> void:
 	name = "React44"
 	rng.seed = 4404
+	G811.fresh()
 
 ## clusters: { c: Vector3 (final coordinates, y = floor), r: radius, items: [[kind, sub, count], ...] }
 func add_cluster(c: Vector3, r: float, its: Array) -> void:
@@ -100,13 +103,20 @@ func _place(cl: Dictionary) -> void:
 				for q in placed_here:
 					if q.distance_to(p) < (0.7 if kind in ["knock", "bend"] else 2.0): tooclose = true; break
 				if tooclose: continue
-				var item := Props.make(kind, self, p, yaw, rng, sub)
+				var at := p      # g811: beside what already stands there; the dice below still go by p
+				if kind in ["knock", "bend", "drum"]: at = G811.apart(sub if sub else kind, p, func(q: Vector3) -> float: return _spot(q, p.y, f, kind))
+				var item := Props.make(kind, self, at, yaw, rng, sub)
 				if item.is_empty(): continue
-				_register(item, p.y)
+				_register(item, at.y)
 				placed_here.append(p)
 				ok = true; stats.placed += 1; stats.by[item.sub] = stats.by.get(item.sub, 0) + 1
 				break
 			if not ok: stats.skipped += 1
+
+## the floor at p for a thing of this kind, INF when it doesn't fit there
+func _spot(p: Vector3, want_y: float, f: float, kind: String) -> float:
+	var y := _floor(p, want_y)
+	return y if y != INF and _clear(Vector3(p.x, y, p.z), f, kind) else INF
 
 func _register(item: Dictionary, floor_y: float) -> void:
 	item.floor_y = floor_y
@@ -501,7 +511,7 @@ func _step_knock1(it: Dictionary, dt: float) -> bool:
 			it.t += dt
 			it.v.y -= G * dt
 			var p: Vector3 = n.global_position + it.v * dt
-			var low: float = it.floor_y + (it.half if it.upright else minf(it.half, it.rad * 0.5))
+			var low: float = it.floor_y + (G908.foot(it, n) if G908.tips(it) else (it.half if it.upright else minf(it.half, it.rad * 0.5)))
 			var hs := Vector2(it.v.x, it.v.z).length()
 			# hard travel limit: never further than MAX_TRAVEL from home, whatever the frame rate did
 			var off := Vector3(p.x - it.home.x, 0, p.z - it.home.z)
@@ -535,14 +545,15 @@ func _step_knock1(it: Dictionary, dt: float) -> bool:
 		2:
 			# settle: ease to a resting pose (upright, or on its side when it has a side), then sleep
 			it.t += dt
-			var target := Quaternion(Vector3.UP, n.global_basis.get_euler().y)
+			if it.t <= dt * 1.5: it.g908q = G908.side(it, n) if G908.tips(it) else Quaternion(Vector3.UP, n.global_basis.get_euler().y)     # g908: on the side it is nearest to
+			var target: Quaternion = it.g908q if it.has("g908q") else Quaternion(Vector3.UP, n.global_basis.get_euler().y)
 			var q := n.global_basis.get_rotation_quaternion().slerp(target, 1.0 - exp(-14.0 * dt))
 			n.global_basis = Basis(q)
-			var py: float = it.floor_y + (it.half if it.upright else minf(it.half, it.rad * 0.5))
-			n.global_position.y = lerpf(n.global_position.y, py, 1.0 - exp(-14.0 * dt))
+			var py: float = it.floor_y + (G908.foot(it, n) if G908.tips(it) else (it.half if it.upright else minf(it.half, it.rad * 0.5)))
+			n.global_position.y = py if G908.tips(it) else lerpf(n.global_position.y, py, 1.0 - exp(-14.0 * dt))
 			if it.t > 0.35:
-				n.global_position.y = py
 				n.global_basis = Basis(target)
+				n.global_position.y = it.floor_y + G908.foot(it, n) if G908.tips(it) else py
 				if not _floor_at(n.global_position, it.floor_y):
 					# it came to rest somewhere odd (a lip, a slope): straight home instead
 					n.global_position = it.home; n.quaternion = it.home_q

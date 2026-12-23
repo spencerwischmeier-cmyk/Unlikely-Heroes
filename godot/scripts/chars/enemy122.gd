@@ -179,5 +179,5 @@ static func pop_tell(b: Node3D) -> bool:
 	preload("res://scripts/level/eanim495/eanim495.gd").fall(b, null, 0.13)     # eanim495: shot down in mid-air
 	tw.tween_property(m, "scale", s0 * Vector3(1.22, 0.74, 1.22), 0.06).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tw.tween_property(m, "scale", s0 * Vector3(0.82, 1.3, 0.82), 0.07).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.tween_callback(func(): b._burst(true); b.queue_free())
+	tw.tween_callback(preload("res://scripts/level/o802/o802.gd").end.bind(b))     # o802
 	return true
