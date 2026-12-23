@@ -24,6 +24,7 @@ extends Node
 ## Only existing reactions (the systems' own kick / hit / pop / ring / dip), sounds and FX. No new props.
 ## `--no-props211` turns it all off; `--no-props211-melee|bump|walls|tails` one at a time; `--props211-log` prints counts.
 const RUN_MIN := 6.0
+const F1036 := preload("res://scripts/level/f1036/f1036.gd")   # f1036: a prop taken away while it is still listed
 const W486 := preload("res://scripts/level/whiff486/whiff486.gd")   # whiff486: the finisher doesn't clang on a whiff
 const STAND := ["drum", "sheet", "vend"]
 static func a(f: String) -> bool: return OS.get_cmdline_user_args().has(f)
@@ -121,6 +122,7 @@ func _swing(pl, sys: Array) -> void:
 		for it in (R.near as Array).duplicate():
 			if it.kind == "puddle": continue
 			if it.has("node") and it.node != null and not is_instance_valid(it.node): continue
+			if F1036.gone(it): continue
 			if it.kind in ["knock", "pot"] and not (it.node as Node3D).visible: continue
 			var c := centre(it)
 			var d := c - origin
@@ -148,7 +150,7 @@ func _poke(R: Node, it: Dictionary, dir: Vector3, power: float, at: Vector3, mel
 		"chime", "bunting":
 			R._ring(it, dir, power)
 		"awning":
-			if not melee: return false
+			if not melee or F1036.gone(it): return false
 			R._awning_kick(it, power, 1.0 if dir.dot((it.h as Node3D).global_transform.basis.x) > 0.0 else -1.0)
 		_: return false
 	return true

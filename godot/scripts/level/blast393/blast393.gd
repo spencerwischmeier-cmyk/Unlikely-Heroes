@@ -26,6 +26,7 @@ extends Node
 ## Reduced flashing (Game.calm()) and a low screen-shake setting soften it. Hooks: FX.explosion and Snd.at (one line each)
 ## and Game.slam_landed. `--blast393-log` prints each blast and what it moved; `--blast393-shots=<prefix>` stills;
 ## `--blast393-cost` paired timing (blast393_shots.gd).
+const F1036 := preload("res://scripts/level/f1036/f1036.gd")   # f1036: a prop taken away while it is still listed
 const Device := preload("res://scripts/device.gd")
 
 const N := 3
@@ -313,7 +314,7 @@ func _pick_props(s: Dictionary) -> Array:
 		if R == null or not (R.get("near") is Array): continue
 		for it in (R.near as Array):
 			if not (it is Dictionary): continue
-			if it.has("node") and it.node != null and not is_instance_valid(it.node): continue
+			if F1036.gone(it): continue
 			var kind := String(it.get("kind", ""))
 			if not kind in ["knock", "swing", "puddle", "chime", "bunting", "awning", "pot"]: continue
 			var p: Vector3 = (it.node as Node3D).global_position if kind in ["knock", "pot"] and it.get("node") else it.get("home", Vector3.INF)

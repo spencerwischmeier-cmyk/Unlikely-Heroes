@@ -32,6 +32,9 @@ const FOOT := { knock = 0.5, bend = 0.5, puddle = 1.0, lamp = 0.5, bell = 0.5, b
 static func on() -> bool:
 	return not OS.get_cmdline_user_args().has("--no-react44")
 
+const F1036 := preload("res://scripts/level/f1036/f1036.gd")   # f1036: a prop taken away while it is still listed
+var _left1036 := 0             # frames until the lists are looked through (0: nothing left)
+func left1036() -> void: _left1036 = 1
 var items: Array = []          # every prop (Dictionary, see react44_props.gd)
 var near: Array = []           # items within NEAR_R of Vesk (rebuilt a few times a second)
 var active: Array = []         # items that are moving right now
@@ -122,6 +125,7 @@ func _register(item: Dictionary, floor_y: float) -> void:
 		item.up = item.sub in ["tuft", "shrub", "drum", "sheet", "vend"]
 		item.base_basis = (item.node as Node3D).basis
 	items.append(item)
+	F1036.watch(self, item)
 	if item.has("can"): item.can.floor_y = floor_y
 
 func _floor(p: Vector3, want_y: float) -> float:
@@ -166,6 +170,9 @@ func _process(dt: float) -> void:
 	if items.is_empty(): return
 	var pl = Game.player
 	if pl == null or not is_instance_valid(pl): return
+	if _left1036 > 0:
+		_left1036 -= 1
+		if _left1036 == 0 and F1036.tidy(self): _left1036 = F1036.AGAIN
 	var pp: Vector3 = pl.global_position
 	_near_t -= dt
 	if _near_t <= 0.0:
@@ -326,7 +333,7 @@ func hit(it: Dictionary, dir: Vector3, power: float, at: Vector3, quiet := false
 				var c: Dictionary = it.can
 				var cn: Node3D = c.node
 				cn.visible = true; cn.global_position = c.home; cn.global_rotation = Vector3.ZERO
-				if not items.has(c): items.append(c)
+				if not items.has(c): items.append(c); F1036.watch(self, c)
 				c.state = 0; c.cd = 0.0
 				kick(c, ((it.front as Vector3) + Vector3(rng.randf_range(-0.3, 0.3), 0, rng.randf_range(-0.3, 0.3))).normalized(), 0.55)
 				_snd("debris", -10, 0.3)
