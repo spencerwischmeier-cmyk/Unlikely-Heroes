@@ -658,7 +658,7 @@ func _follow(p: Dictionary, dt: float) -> void:
 	var v: Vector3 = tgt - p.pos; v.y = 0
 	if v.length() < 0.45:
 		p.pi += 1; return
-	if L763.stalled(self, p, tgt, dt): return
+	if (p.get(&"o805", 0.0) <= t or not L763.O805) and L763.stalled(self, p, tgt, dt): return      # (o805: 8 looks a second each)
 	var step: Vector3 = v.normalized() * p.speed * dt
 	if _r31: step = _steer(p, v.normalized()) * p.speed * dt * _slow(p, v)
 	if P209.ON: step = P209.steer(self, p, step, dt)

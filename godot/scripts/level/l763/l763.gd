@@ -19,6 +19,8 @@ extends RefCounted
 ## The panic is untouched: STALL, HOPS and SHOUT only for calm or freed people. Phones keep the old behaviour.
 const Device := preload("res://scripts/device.gd")
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-l763") and not Device.phone()
+static var O805: bool = not OS.get_cmdline_user_args().has("--no-o805")
+const LOOK_S := 0.125
 const STALL_S := 1.6
 const GIVE_UP_S := 3.2
 const PARTY_S := 75.0
@@ -30,7 +32,12 @@ static func _calm(c, p: Dictionary) -> bool:
 	return (c.calm or p.get("lib", false)) and p.flee_from == Vector3.ZERO and p.role != "evac"
 
 ## crowd._follow, before the step: true when this walker stopped trying
+## o805: looked at LOOK_S apart instead of every step (0.11-0.17 ms a frame in the cloud for some 25 walkers, most of this piece's cost)
 static func stalled(c, p: Dictionary, tgt: Vector3, dt: float) -> bool:
+	if O805:
+		var gap: float = c.t - float(p.get(&"o805", 0.0)) + LOOK_S      # since the last look; someone who stood in between starts afresh
+		dt = gap if gap < LOOK_S * 3.0 else dt
+		p.o805 = c.t + LOOK_S
 	if not ON or not _calm(c, p) or p.get("tipper", false): return false
 	var d := Vector2(tgt.x - p.pos.x, tgt.z - p.pos.z).length()
 	var w: Dictionary = p.get_or_add("l763", {pi = -1, tgt = tgt, best = d, t = 0.0, skip = false, at = p.pos})
