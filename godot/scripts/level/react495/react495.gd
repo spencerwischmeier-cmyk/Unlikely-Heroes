@@ -509,7 +509,7 @@ func _flight(a: Vector3, b: Vector3, vel: Vector3, ended: bool) -> void:
 	var ab := b - a; var l := ab.length()
 	if l < 0.01 or l > 20.0: return
 	var dir := vel.normalized()
-	I656.flight(a, b, dir)   # i656: lamps, sacks and wires
+	I656.flight(a, b, dir, ended)   # i656: lamps, sacks and wires
 	for e in near:
 		if e.cd > 0.0: continue
 		var c := _low(e)

@@ -14,6 +14,8 @@ static func fly(r: Node, s: Dictionary, dt: float) -> void:
 	var todo: Array = s.i825
 	while not todo.is_empty() and float(todo[-1][0]) <= float(s.i825_t):
 		var c: Array = todo.pop_back(); r._answer(c[1], s.vel, I798.ENEMY, c[2])
+		var v := (s.vel as Vector3).normalized()       # i881: and throws its own chips, once a third of a second (load: the two files need each other)
+		load("res://scripts/level/i881/i881.gd").through(r, c[1], c[2] - v * 0.3, c[2] + v * (float(c[1].rad) * 2.0 + 0.3), false)
 
 ## what is on its way: [seconds from now, the thing, where it is hit], the first one last. Ropes and cables are left out, and so is what the
 ## shooter stands in

@@ -12,6 +12,7 @@ extends Node
 ##   PROPS    (i761) crates, barrels, carts and market goods tip and settle; its list is in scripts/level/i761/i761.gd
 ## `--no-i656-lamps|light|sacks|wires|props` = off one by one; `--i656-log`; `--i656-test`; `--i656-cost`; `--i656-shots=<prefix>`.
 const REC := preload("res://scripts/level/i656/i656_rec.gd")
+const I881 := preload("res://scripts/level/i881/i881.gd")   # chips from what a shot flies through
 const L882 := preload("res://scripts/level/l882/l882.gd")   # birds on it take off
 const D506 := preload("res://scripts/level/draw506/draw506.gd")   # its put() moves an instance and its shadow
 const Fix499 := preload("res://scripts/level/fix499/fix499.gd")
@@ -165,9 +166,12 @@ func counts() -> Dictionary:
 	return o
 
 # ------------------------------------------------------------------ what Vesk does
-func flight(a: Vector3, b: Vector3, dir: Vector3) -> void:
+func flight(a: Vector3, b: Vector3, dir: Vector3, over := false) -> void:
+	var c := I881.end_of(a, b) if over and I881.on() else b      # i881: up to where it really ended
 	for e in near:
-		if e.cd > _clock or not _crosses(e, a, b): continue
+		if not _crosses(e, a, b): continue
+		if c != Vector3.INF: I881.through(self, e, a, c, over)
+		if e.cd > _clock: continue
 		_answer(e, dir, 1.0, (e.at as Vector3).clamp(a.min(b), a.max(b)))
 
 func _crosses(e: Dictionary, a: Vector3, b: Vector3) -> bool:
@@ -195,7 +199,9 @@ func _dist(e: Dictionary, p: Vector3) -> float:
 	for bx: AABB in e.boxes: d = minf(d, (l - l.clamp(bx.position, bx.end)).length() * (e.x as Transform3D).basis.x.length())
 	return d
 
-func shot(p: Vector3, n: Vector3) -> void: _strike(p, -n, 0.3, 1.0)
+func shot(p: Vector3, n: Vector3) -> void:
+	if I881.on(): I881.ended(p, made_of(p, n) != "")
+	_strike(p, -n, 0.3, 1.0)
 func enemy_shot(p: Vector3, dir: Vector3) -> void: _strike(p, dir, 0.3, I798.ENEMY)
 
 ## i798: the surface of the thing that was hit at p ("" = none of these, or not known)
@@ -270,8 +276,10 @@ func _tick(dt: float) -> void:
 		var q: Array = _todo.pop_back(); _batch(q[0], q[1]); return
 	if not stats.ready:
 		stats.ready = true
+		I881.list(things)
 		load("res://scripts/level/l828/l828.gd")._try()
 		if log_on: print("[i656] ready at frame ", _frames, ": ", counts())
+	I881.read(_frames)
 	_clock += dt
 	var pl = Game.player
 	if pl != null and is_instance_valid(pl):

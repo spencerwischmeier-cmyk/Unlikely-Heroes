@@ -13,8 +13,8 @@ static func line(mi: MeshInstance3D, a: Vector3, b: Vector3, sag: float, kind: S
 	if on(): mi.set_meta(&"i656", [a, b, kind, sag])
 
 ## react495: one step of a shot's flight
-static func flight(a: Vector3, b: Vector3, dir: Vector3) -> void:
-	if inst != null and is_instance_valid(inst): inst.flight(a, b, dir)
+static func flight(a: Vector3, b: Vector3, dir: Vector3, over := false) -> void:
+	if inst != null and is_instance_valid(inst): inst.flight(a, b, dir, over)
 
 ## i798: what the thing hit here is made of ("" = none of i656's)
 static func made_of(p: Vector3, n: Vector3) -> String:

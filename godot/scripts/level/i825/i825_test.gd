@@ -26,6 +26,7 @@ func _test() -> void:
 	for k in open: print("[i825] %s: %d of %d moved" % [k, int(moved.get(k, 0)), open[k]])
 	_check("an enemy's shot moves what it flies through (%d kinds)" % open.size(), not I825.on() or (open.size() > 8 and open.keys().all(func(k): return int(moved.get(k, 0)) == open[k])))
 	_check("it flies on and ends where it did (%d shots)" % ends, bad == 0)
+	print("[i881] %d of these threw their own chips" % int(load("res://scripts/level/i881/i881.gd").stats.through))
 	# the cost: the place with the most things near
 	var best = null; var most := 0
 	for e in R.things:
