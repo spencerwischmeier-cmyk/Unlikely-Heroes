@@ -19,6 +19,7 @@ static var _meshes := {}
 const G811 := preload("res://scripts/level/g811/g811.gd")      # g811: post feet, rocks under the decks
 const H691 := preload("res://scripts/level/heap691/heap691.gd")     # heap691: slatted crates, framed stalls, turned tables, woven rugs (PC)
 const L611 := preload("res://scripts/level/leaf611/leaf611.gd")
+const G902 := preload("res://scripts/level/g902/g902.gd")
 static var _batches := {}
 
 const CLOTH := {
@@ -318,12 +319,13 @@ static func under_rock(c: Vector2, rx: float, rz: float, top: float, depth: floa
 		var a := i * TAU / n
 		rock(Vector3(c.x + cos(a) * rx * 0.92, top - 0.9, c.y + sin(a) * rz * 0.92), Vector3(3.2, 1.8, 3.2) * (0.8 + _hash3(Vector3(i, 2, c.x)) * 0.5), a)
 
-## moss and little bushes on a rock top (decor only)
-static func moss(pos: Vector3, r := 1.0) -> void:
+## moss and little bushes on a rock top (decor only); none nearer to the middle than `clear`
+static func moss(pos: Vector3, r := 1.0, clear := 0.0) -> void:
 	for i in 5:
 		var a := i * 1.7 + pos.x
 		var p := pos + Vector3(cos(a), 0, sin(a)) * r * (0.2 + _hash3(Vector3(i, pos.x, pos.z)) * 0.7)
 		var s := r * (0.45 + _hash3(Vector3(pos.z, i, 1)) * 0.5)
+		if clear > 0.0: var o := G902.beside(p, pos, clear, s); p = o[0]; s = o[1]      # g902: none inside a fan
 		add(sphere_mesh(), mat("moss" if i % 2 else "leaf_dark"), tf(p, Vector3(s, s * 0.55, s)), false)
 
 # ------------------------------------------------------------------ cloth, ropes and lights
