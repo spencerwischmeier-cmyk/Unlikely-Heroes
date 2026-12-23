@@ -4,6 +4,8 @@ extends Node3D
 ## holding-pen release, the arena doors and the crowd, and crates dropping from the arena crane during the boss.
 
 const K := preload("res://scripts/level/yard/yard_kit.gd")
+const O736 := preload("res://scripts/level/o736/o736.gd")     # o736: sleeps while nobody can see it
+const Rest736 := preload("res://scripts/level/o736/rest736.gd")
 const H352 := preload("res://scripts/level/hinge352/hinge352.gd")
 const B198 := preload("res://scripts/level/boss198/boss198.gd")   # boss198: crate drops wait for a gap in the boss's attacks
 
@@ -343,9 +345,40 @@ func release_pen() -> void:
 	get_tree().create_timer(2.5).timeout.connect(func(): announce("yard_pen_1", true))
 
 # ---------------------------------------------------------------- per frame
+var _r_trolleys := Rest736.new(self, "yard trolleys", _pose_trolleys, _trolley_nodes, Vector3(24, 12, 24))
+var _r_chains := Rest736.new(self, "yard chains and bridge crane", _pose_chains, func(): return chains.map(func(c): return c.hooks).reduce(func(a, b): return a + b, []) + sliders.map(func(s): return s.node), Vector3(3, 1, 3), _chain_way)
+var _r_sway := Rest736.new(self, "yard banners and beacons", _pose_sway, func(): return swayers.map(func(s): return s.node) + beacons, Vector3(1.5, 1.5, 1.5))
+var _r_patrols := Rest736.new(self, "yard work crews", _pose_patrols, func(): return patrols.map(func(p): return p.node), Vector3(2, 1, 2), _patrol_way)
+var _r_fans := Rest736.new(self, "yard crowd", _pose_fans, func(): return fans.map(func(f): return f.node).filter(func(n): return is_instance_valid(n)), Vector3(1, 1.5, 1))
+
+func _chain_way() -> Array:
+	var out := []
+	for c in chains: out.append_array([to_global(c.a), to_global(c.b)])
+	for c in sliders:
+		var par := (c.node as Node3D).get_parent_node_3d()
+		out.append_array([par.to_global(c.a), par.to_global(c.b)])
+	return out
+
+func _patrol_way() -> Array:
+	var out := []
+	for pa in patrols:
+		for p in pa.pts: out.append((pa.node as Node3D).get_parent_node_3d().to_global(p))
+	return out
+
+func _trolley_nodes() -> Array:
+	var out := []
+	for tr in trolleys:
+		out.append(tr.node)
+		for c in tr.cables: out.append(c[0])
+	return out
+
 func _process(dt: float) -> void:
 	t += dt
 	if belt_mat: belt_mat.uv1_offset.x = fmod(belt_mat.uv1_offset.x + dt * 1.8 * 0.25, 1.0)
+	_r_trolleys.run(dt); _r_chains.run(dt); _r_sway.run(dt); _r_patrols.run(dt)
+	_machines(dt)
+
+func _pose_trolleys(_dt: float) -> void:
 	for tr in trolleys:
 		var b: Node3D = tr.body
 		if not is_instance_valid(b): continue
@@ -359,6 +392,8 @@ func _process(dt: float) -> void:
 			cb.look_at_from_position((top + bot) * 0.5, top, Vector3.RIGHT)
 			cb.rotate_object_local(Vector3.RIGHT, PI / 2)
 			cb.scale = Vector3(1, top.distance_to(bot), 1)
+
+func _pose_chains(_dt: float) -> void:
 	for ch in chains:
 		var k: int = ch.hooks.size()
 		for i in k:
@@ -370,9 +405,13 @@ func _process(dt: float) -> void:
 	for s in sliders:
 		var u := 0.5 - 0.5 * cos(t / s.period * TAU)
 		s.node.position = s.a.lerp(s.b, u)
+
+func _pose_sway(dt: float) -> void:
 	for b in beacons: b.rotation.y += dt * 4.0
 	for sw in swayers:
 		sw.node.rotation = sw.rot + Vector3(sin(t * 1.1 + sw.phase) * 0.06, 0, sin(t * 0.7 + sw.phase) * 0.03)
+
+func _pose_patrols(dt: float) -> void:
 	for pa in patrols:
 		pa.d = fmod(pa.d + dt * pa.speed, pa.total * 2.0)
 		var back: bool = pa.d >= pa.total
@@ -386,6 +425,8 @@ func _process(dt: float) -> void:
 				pa.node.rotation.y = atan2(dir.x, dir.z)
 				break
 			dd -= seg
+
+func _machines(dt: float) -> void:
 	for w in welders:
 		w.t -= dt
 		if w.t <= 0.0:
@@ -405,6 +446,11 @@ func _process(dt: float) -> void:
 		ladle.rotation.z = -tilt * 0.75
 		pour.visible = tilt > 0.6
 		pour_sparks.emitting = pour.visible
+	if boss_on or boss_seen: _pose_fans(dt)       # (jumping, and some climb down onto the arena floor)
+	else: _r_fans.run(dt)
+	_gates_and_calls(dt)
+
+func _pose_fans(dt: float) -> void:
 	for f in fans:
 		var n: Node3D = f.node
 		if not is_instance_valid(n): continue
@@ -413,6 +459,8 @@ func _process(dt: float) -> void:
 		if f.get("free", false): amp = 0.3; spd = 7.0
 		n.position.y = f.base + maxf(0.0, sin(t * spd + f.phase)) * amp
 		if f.get("free", false): n.rotation.y += dt * 1.5
+
+func _gates_and_calls(dt: float) -> void:
 	for d in doors:
 		var want := 0.0 if level and level.gates.has(d.id) else 1.0
 		if want > d.open:
@@ -427,12 +475,18 @@ func _process(dt: float) -> void:
 		if l is OmniLight3D:
 			l.light_color = Color(1, 0.2, 0.1) if alarm_on else Color(1, 0.4, 0.25)
 			l.light_energy = (2.0 + 2.0 * maxf(0.0, sin(t * 8.0))) if alarm_on else 2.0
+	_pose_search(dt)
+	_arena_and_calls(dt)
+
+func _pose_search(_dt: float) -> void:
 	for sl in searchlights:
 		var n: Node3D = sl.node
 		var target: Vector3 = sl.target + Vector3(sin(t * 0.4) * 9.0, 0, cos(t * 0.31) * 7.0)
 		if pen_open: target = sl.target + Vector3(sin(t * 3.0) * 10.0, 0, cos(t * 2.3) * 8.0)
 		n.look_at(target, Vector3.UP)
 		n.rotate_object_local(Vector3.UP, PI)
+
+func _arena_and_calls(dt: float) -> void:
 	if arena_bridge and not arena_bridge.has_meta("finale"):   # the boss finale kit drives it during the fight
 		var u := 0.5 - 0.5 * cos(t / 34.0 * TAU)
 		arena_bridge.position.z = lerpf(-108.0, -86.0, u)
