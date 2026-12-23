@@ -14,12 +14,17 @@ uniform float flutter = 0.025;
 uniform float translucency = 0.3;
 uniform vec3 sun_tint : source_color = vec3(1.0, 0.86, 0.45);
 uniform float leaf_width = 0.2;
+uniform vec2 g778_fade = vec2(0.0, -1.0);   // m from the main camera: starts to thin out, gone (y < 0: never)
+varying flat float g778_k;
 
 varying vec3 tint;
 varying vec2 info;
 varying vec3 wpos;
 
 void vertex() {
+	// g778: how much of this clump is still there (1 = all), by its distance from the main camera, in shadow passes too
+	float g778_d = distance(MODEL_MATRIX[3].xyz, MAIN_CAM_INV_VIEW_MATRIX[3].xyz);
+	g778_k = g778_fade.y > 0.0 ? clamp((g778_fade.y - g778_d) / max(0.01, g778_fade.y - g778_fade.x), 0.0, 1.0) : 1.0;
 	tint = COLOR.rgb;
 	info = UV2;
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -43,6 +48,8 @@ float leaf(vec2 uv, vec2 base, float a, float len, float wid) {
 }
 
 void fragment() {
+	// g778: thin out pixel by pixel in the distance as pop222 does (the engine's own fade does nothing on an alpha scissor)
+	if (g778_k < 1.0 && fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715)))) >= g778_k) discard;
 	float rnd = info.y;
 	vec2 uv = UV;
 	if (rnd > 0.5) uv.x = 1.0 - uv.x;
