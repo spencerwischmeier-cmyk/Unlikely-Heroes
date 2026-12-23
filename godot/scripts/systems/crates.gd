@@ -114,9 +114,12 @@ func _place() -> void:
 	if Game.level == null: return
 	var spots = Game.level.get("crate_spots")
 	if not (spots is Array): return
+	const G907 := preload("res://scripts/level/g907/g907.gd")
+	G907.tidy(spots)   # g907: not inside a robot, a bale or a wall
 	var rng := RandomNumberGenerator.new(); rng.seed = 4242
 	for p in spots:
 		crates.append(spawn(p, rng.randf() < 0.35, rng.randf() * TAU))
+	G907.check(crates)
 
 func spawn(pos: Vector3, big := false, yaw := 0.0) -> Node3D:
 	var c := Crate.new(); c.big = big; c.name = "Crate%d" % crates.size()
