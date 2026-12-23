@@ -1222,6 +1222,7 @@ func _physics_process(dt: float) -> void:
 				_close_call()
 		if hit_hero or hw or s.life <= 0.0:
 			if hit_hero: H495.launch = from - s.vel * (3.0 - s.life); hurt_player(1, from); H495.launch = Vector3.INF   # hurt495: the arrow points at who fired
+			elif hw: preload("res://scripts/level/i656/i656_rec.gd").enemy_shot(hw.position, s.vel)   # i798: a crate or barrel it ends on tips
 			FX.sparks(to, Color(1, 0.4, 0.25), 8, 4)
 			s.node.queue_free(); shots.remove_at(i); continue
 		s.node.global_position = to

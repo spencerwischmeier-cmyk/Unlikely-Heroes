@@ -18,6 +18,7 @@ const S435 := preload("res://scripts/level/spike435/spike435.gd")
 const AE := preload("res://scripts/systems/ambient_emitters.gd")
 const B394 := preload("res://scripts/level/break394/break394.gd")
 const I761 := preload("res://scripts/level/i761/i761.gd")         # more props, `--no-i761`
+const I798 := preload("res://scripts/level/i798/i798.gd")         # what they are made of, `--no-i798`
 
 const READY_F := 440             # the areas, the batcher and the look passes have placed everything by now
 const SLICE_US := 350
@@ -122,7 +123,7 @@ func _batch(id: int, k: String) -> void:
 			if i >= xs.size(): continue
 			x = xs[i]
 			if _shrunk(x): continue
-		_thing(k, ALL[k], g, x, _boxes(ALL[k][0], box), { mm = mm, i = i, node = g })
+		_thing(k, I798.row(k, ALL[k]), g, x, _boxes(ALL[k][0], box), { mm = mm, i = i, node = g })
 
 ## where a hit counts: the whole box, or for a post its stem and its head
 static func _boxes(kind: String, b: AABB) -> Array:
@@ -134,7 +135,7 @@ static func _boxes(kind: String, b: AABB) -> Array:
 ## i761: a prop with a mesh node of its own
 func _single(mi: MeshInstance3D, k: String) -> void:
 	Fix499.drawn(mi)
-	_thing(k.get_file().get_basename(), I761.MODELS[k], mi, mi.global_transform, _boxes("rock", mi.mesh.get_aabb()), { mi = mi, node = mi, loc = mi.transform })
+	_thing(k.get_file().get_basename(), I798.row(k.get_file().get_basename(), I761.MODELS[k]), mi, mi.global_transform, _boxes("rock", mi.mesh.get_aabb()), { mi = mi, node = mi, loc = mi.transform })
 
 func _line(mi: MeshInstance3D) -> void:
 	var m: Array = mi.get_meta(&"i656")
@@ -152,7 +153,7 @@ func _thing(nm: String, w: Array, g: Node3D, x: Transform3D, boxes: Array, more:
 		var wx := x if e.has("mi") else g.global_transform * x
 		e.inv = wx.affine_inverse()
 		var bb: AABB = wx * ((boxes[0] as AABB).merge(boxes[-1]))
-		e.at = bb.get_center(); e.rad = bb.size.length() * 0.5
+		e.at = bb.get_center(); e.rad = bb.size.length() * 0.5; e.low_y = bb.position.y + 0.05      # (the box was grown by that)
 	things.append(e)
 
 static func _shrunk(x: Transform3D) -> bool: return x.basis.x.length_squared() < 0.0001
@@ -194,6 +195,20 @@ func _dist(e: Dictionary, p: Vector3) -> float:
 	return d
 
 func shot(p: Vector3, n: Vector3) -> void: _strike(p, -n, 0.3, 1.0)
+func enemy_shot(p: Vector3, dir: Vector3) -> void: _strike(p, dir, 0.3, I798.ENEMY)
+
+## i798: the surface of the thing that was hit at p ("" = none of these, or not known)
+func made_of(p: Vector3, n: Vector3) -> String:
+	var pl = Game.player
+	var far: bool = pl == null or (pl.global_position as Vector3).distance_squared_to(p) > (NEAR_R - 5.0) * (NEAR_R - 5.0)
+	var best := ""; var bd := I798.REACH
+	for e in (things if far else near):
+		var c: Vector3 = e.at; var r: float = float(e.rad) + I798.REACH
+		if c.distance_squared_to(p) > r * r or not I798.MADE.has(e.name) or not is_instance_valid(e.node): continue
+		if n.y > 0.7 and p.y < e.low_y + 0.06: continue          # the floor under it
+		var d := _dist(e, p)
+		if d < bd: bd = d; best = I798.MADE[e.name]
+	return best
 
 ## the thing nearest to a blow answers it (one blow, one thing)
 func _strike(p: Vector3, dir: Vector3, r: float, power: float) -> void:

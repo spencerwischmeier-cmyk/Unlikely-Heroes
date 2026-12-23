@@ -142,6 +142,26 @@ func _test() -> void:
 		elif w == "dash": pl.dash_t = 0.2; pl.velocity = Vector3(0, 0, 12); await _frames(3); pl.dash_t = 0.0
 		else: pl.grounded = false; pl.velocity = Vector3(0, -16, 0); await _frames(3); pl.grounded = true; pl.velocity = Vector3.ZERO; await _frames(3)
 		_check("%s beside sandbags sets them off" % w, R.stats.answers > a0)
+	# i798: a hit on one answers as what it is drawn as, also from far off; an enemy's shot tips what it ends on
+	if R.I798.on():
+		for k: String in R.I798.MADE:
+			var e = _first(k)
+			if e == null: continue
+			var bx: AABB = e.boxes[0]; var top: Vector3 = (e.inv as Transform3D).affine_inverse() * (bx.get_center() + Vector3(0, bx.size.y * 0.5, 0))
+			await _go((e.at as Vector3) + Vector3(5, 0, 0)); var a: String = R.made_of(top, Vector3.UP)
+			await _go((e.at as Vector3) + Vector3(60, 0, 0)); var b: String = R.made_of(top, Vector3.UP)
+			_check("%s is made of %s (%s near, %s far)" % [k, R.I798.MADE[k], a, b], a == R.I798.MADE[k] and b == a)
+			_check("%s: its floor is not it" % k, R.made_of((e.at as Vector3) * Vector3(1, 0, 1) + Vector3(0, e.low_y, 0), Vector3.UP) == "")
+		for k in ["mk_crate_stack", "mk_barrels", "barrels"]:
+			var e = _first(k); var hit := false
+			for d: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.BACK, Vector3.FORWARD]:
+				var from := (e.at as Vector3) + d * 3.0 + Vector3(0, 0.2, 0)
+				await _go(from + d * 4.0); var k0: int = int(R.kicked.get(k, 0))
+				var nd := MeshInstance3D.new(); L.add_child(nd); nd.global_position = from
+				Game.combat.shots.append({ node = nd, vel = -d * 17.0, life = 3.0 })
+				await _secs(0.35)
+				if int(R.kicked.get(k, 0)) > k0: hit = true; break
+			_check("%s: an enemy's shot tips it" % k, hit)
 	# nothing near: nothing answers
 	await _go(Vector3(0, 60, 0)); var a1: int = R.stats.answers
 	R.shot(Vector3(0, 60, 0), Vector3.UP); R.flight(Vector3(0, 60, 0), Vector3(1, 60, 0), Vector3.RIGHT)
