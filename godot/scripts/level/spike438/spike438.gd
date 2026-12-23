@@ -68,6 +68,7 @@ static func has_tris(mesh: Mesh) -> int:
 ## mem319.faces() a slice at a time (the same reads, the same snapping, in the same order; fly339's spike427 reader).
 class Faces extends RefCounted:
 	var mesh: Mesh
+	var given = null        # o866: the surfaces' arrays, already read
 	var out := PackedVector3Array()
 	var _s := 0
 	var _i := 0
@@ -82,7 +83,7 @@ class Faces extends RefCounted:
 			if _v == null:
 				if (mesh is ArrayMesh and (mesh as ArrayMesh).surface_get_primitive_type(_s) != Mesh.PRIMITIVE_TRIANGLES) or mesh is PointMesh:
 					_s += 1; continue
-				var a := mesh.surface_get_arrays(_s)
+				var a: Array = mesh.surface_get_arrays(_s) if given == null else given[_s]
 				if a.is_empty(): _s += 1; continue
 				var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 				var idx = a[Mesh.ARRAY_INDEX]

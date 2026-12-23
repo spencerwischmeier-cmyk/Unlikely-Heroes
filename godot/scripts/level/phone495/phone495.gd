@@ -89,8 +89,12 @@ class Grid extends RefCounted:
 	var n_read := 0
 	var tris := 0
 	var peak := 0
+	var fed = null                  # o866: the next meshes' finished chunks, in `plan`'s order (null: read them here)
+	var fed_n := 0
+	var plan := PackedInt32Array()  # o866: a c._work index for each mesh read to come
+	var uses: Array = []            # o866: the meshes of each tile { mesh index: true }
 
-	func step(c: Node, until: int) -> bool:
+	func step(c: Object, until: int) -> bool:
 		if phase == "index":
 			if not _index(c, until): return false
 			phase = "build"
@@ -113,12 +117,13 @@ class Grid extends RefCounted:
 				phase = "cells"; ci = 0
 			if phase == "cells":
 				if not _cells(c, job, until): return false
-				next.clear()
-				if ji + 1 < jobs.size(): for w in jobs[ji + 1][2]: next[mi[w]] = true
+				next = {}
+				if not uses.is_empty(): next = uses[ji + 1] if ji + 1 < uses.size() else {}
+				elif ji + 1 < jobs.size(): for w in jobs[ji + 1][2]: next[mi[w]] = true
 				for m in shapes.keys():
 					if next.has(m): continue
 					for e in shapes[m]: tris -= int(e[1])
-					dead.append(shapes[m]); shapes.erase(m)
+					dead.append_array(shapes[m]); shapes.erase(m)
 				phase = "free"
 			if phase == "free":
 				while not c._bodies.is_empty():
@@ -134,7 +139,7 @@ class Grid extends RefCounted:
 		return true
 
 	## each piece to the tiles it reaches, by clip231's own reach rule for the layer
-	func _index(c: Node, until: int) -> bool:
+	func _index(c: Object, until: int) -> bool:
 		var lys: Array = c.crowd.layers
 		while tiles.size() < lys.size():
 			if Time.get_ticks_usec() >= until: return false
@@ -183,6 +188,17 @@ class Grid extends RefCounted:
 		tiles.clear(); culls.clear(); wi = 0
 		return true
 
+	## o866: the reads _build will do: a tile's meshes, but for the ones the tile before it leaves in
+	func _plan() -> void:
+		var had := {}
+		for j in jobs:
+			var here := {}
+			for w in j[2]:
+				if here.has(mi[w]): continue
+				here[mi[w]] = true
+				if not had.has(mi[w]): plan.append(w)
+			had = here; uses.append(here)
+
 	func _any(ly: Dictionary, r: Rect2i) -> bool:
 		for z in range(r.position.y, r.end.y):
 			for x in range(r.position.x, r.end.x):
@@ -190,11 +206,15 @@ class Grid extends RefCounted:
 		return false
 
 	## phonemem344._build438 for one tile's pieces
-	func _build(c: Node, list: Array, until: int) -> bool:
+	func _build(c: Object, list: Array, until: int) -> bool:
 		while wi < list.size():
 			if Time.get_ticks_usec() >= until: return false
 			var w: int = list[wi]
 			var m: int = mi[w]
+			if not shapes.has(m) and fed != null:
+				if (fed as Array).is_empty(): return false
+				shapes[m] = (fed as Array).pop_front(); fed_n += 1; n_read += 1; k = 0
+				for e in shapes[m]: tris += int(e[1])
 			if not shapes.has(m):
 				if reader == null: reader = S438.Faces.new(meshes[m]); n_read += 1
 				if not (reader as S438.Faces).step(until): return false
@@ -226,14 +246,14 @@ class Grid extends RefCounted:
 		return true
 
 	## the tile's cells, asked as phonemem344 asks them
-	func _cells(c: Node, job: Array, until: int) -> bool:
+	func _cells(c: Object, job: Array, until: int) -> bool:
 		var ds := PhysicsServer3D.space_get_direct_state(c._space)
 		var ly: Dictionary = c.crowd.layers[job[0]]
 		var o: Vector2 = (ly.rect as Rect2).position
 		var r: Rect2i = job[1]
 		var mid: float = (float(c.BAND_LO) + float(c.BAND_HI)) * 0.5
 		while ci < r.get_area():
-			if ci % 16 == 0 and Time.get_ticks_usec() >= until: return false
+			if ci % 4 == 0 and Time.get_ticks_usec() >= until: return false
 			var x := r.position.x + ci % r.size.x; var z := r.position.y + ci / r.size.x
 			var i := z * int(ly.w) + x
 			ci += 1

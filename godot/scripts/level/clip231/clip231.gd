@@ -74,6 +74,8 @@ func _cit_walk() -> bool:
 const S435 := preload("res://scripts/level/spike435/spike435.gd")
 const S438 := preload("res://scripts/level/spike438/spike438.gd")
 const P495 := preload("res://scripts/level/phone495/phone495.gd")      # phone495: phones: not in fights, sliced rebuild
+const O866 := preload("res://scripts/level/o866/o866.gd")            # o866: the grid's heavy part on a worker thread
+var _o866 := false
 const PM344 := preload("res://scripts/level/phonemem344/phonemem344.gd")
 var _cw_new := {}            # instance ids of nodes added since the walk began
 var _cw_snap: Array = []     # (--spike427-check: _citizens() when the walk began)
@@ -242,6 +244,7 @@ var _cur := RID()
 ## soak258: a quit-to-title (scene reload) or quit while the grid work is still running left the private physics
 ## space and its bodies behind (Jolt RIDs, one set per reload): free them with the node.
 func _exit_tree() -> void:
+	O866.end(self)
 	if _cur.is_valid() and not _bodies.has(_cur): PhysicsServer3D.free_rid(_cur)
 	_cur = RID()
 	for b in _bodies: PhysicsServer3D.free_rid(b)
@@ -427,6 +430,7 @@ func _skip(g: GeometryInstance3D, mesh: Mesh) -> bool:
 ## BAND_HI above its floor (0.8 m wide, so a cell is only blocked when the thing is well inside it).
 ## True when done and the grids are rebuilt.
 func _grid_step() -> bool:
+	if not _o866 and PM344.ON: _o866 = true; O866.begin(self)
 	if preload("res://scripts/level/phonemem344/phonemem344.gd").ON: return preload("res://scripts/level/phonemem344/phonemem344.gd").grid_step(self)   # phonemem344: one crowd layer at a time
 	if _cells_done: return _grid_tail()
 	var lys: Array = crowd.layers
@@ -513,7 +517,7 @@ func _grid_tail() -> bool:
 	if log_on: print("[clip231] crowd: %d people stepped out of blocked cells" % moved)
 	if log_on: print("[clip231] grid hash %s" % _grid_hash(lys))
 	if log_on: print("[clip231] crowd grid at %.1f s: %d meshes sampled, cells blocked per layer %s, %d ms (%d ms of work, longest frame %.1f ms in %s; longest step %.1f ms, %s)" % [Time.get_ticks_msec() / 1000.0, _work.size(), _blocked, Time.get_ticks_msec() - _t0, _cpu_us / 1000, _max_us / 1000.0, _max_ph, _max_op / 1000.0, _max_what])
-	if log_on: print("[clip231] crowd grid took %d frames" % (Engine.get_process_frames() - _f0))
+	if log_on: print("[clip231] crowd grid took %d frames, %d of them over 2 ms" % [Engine.get_process_frames() - _f0, _over])
 	if O638.ON: O638.let_go(_work); _work = []      # o638: some 100,000 little lists, freed a few a frame
 	_work.clear(); _hit_cells.clear(); _reach.clear()
 	return true
@@ -525,7 +529,9 @@ var _max_us := 0
 var _max_ph := ""
 var _max_op := 0            # the longest single step inside a slice (us) and what it was
 var _max_what := ""
+var _over := 0              # frames whose slice took over 2 ms
 func _note(us: int, ph: String) -> void:
+	if us > 2000: _over += 1
 	if us > _max_us: _max_us = us; _max_ph = ph
 const S447 := preload("res://scripts/level/spike447/spike447.gd")
 var _rb447 = null                       # spike447: the layer being rebuilt (its own copy of the grid till it is done)
