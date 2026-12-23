@@ -7,7 +7,6 @@ extends Node
 ## values per node, bones, blend shapes and extra corner data.
 ## A MultiMesh's versions are picked without its copies' own scale, so a group whose mesh got versions here takes that scale as lod_bias.
 const L511 := preload("res://scripts/level/lod511/lod511.gd")
-const O894 := preload("res://scripts/level/o894/shapes894.gd")      # o894: the engine's own round shapes too
 const Device := preload("res://scripts/device.gd")
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-o834b") and not OS.get_cmdline_user_args().has("--no-o834")
 const WORTH := 3000      # triangles x copies
@@ -15,7 +14,7 @@ const STILL := 6.0       # s a mesh must stay the same
 var log_on := OS.get_cmdline_user_args().has("--o834b-log")
 var t := 0.0
 var done := false
-var stats := { meshes = 0, versions = 0, groups = 0, moved = 0, own = 0, shapes = 0, worst_ms = 0.0 }
+var stats := { meshes = 0, versions = 0, groups = 0, moved = 0, own = 0, worst_ms = 0.0 }
 var given: Array = []      # the meshes that got versions (for the checks)
 var _step := 0             # 0 wait, 1 walk, 2 wait for the still ones, 3 hand over and fill in
 var _stack: Array = []     # node ids: nodes may go between frames
@@ -61,49 +60,37 @@ func _exit_tree() -> void:      # nothing is left running when the level goes
 func _look(n: Object) -> void:
 	if not n is Node: return
 	for c in n.get_children(): _stack.append(c.get_instance_id())
-	var m: Mesh = null; var k := 1
-	if n is MeshInstance3D: m = n.mesh
-	elif n is MultiMeshInstance3D and n.multimesh: m = n.multimesh.mesh; k = n.multimesh.visible_instance_count if n.multimesh.visible_instance_count >= 0 else n.multimesh.instance_count
-	if m == null or k == 0 or n.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY and not O894.ON or n is MeshInstance3D and n.skin != null: return
+	var m: ArrayMesh = null; var k := 1
+	if n is MeshInstance3D: m = n.mesh as ArrayMesh
+	elif n is MultiMeshInstance3D and n.multimesh: m = n.multimesh.mesh as ArrayMesh; k = n.multimesh.visible_instance_count if n.multimesh.visible_instance_count >= 0 else n.multimesh.instance_count
+	if m == null or k == 0 or n.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY or n is MeshInstance3D and n.skin != null: return
 	var id := m.get_instance_id()
 	if not _use.has(id):
-		if not m is ArrayMesh:
-			var s := O894.recipe(m) if O894.ON else []
-			_use[id] = [0, [], hash(s), O894.count(s)] if not s.is_empty() else [0, [], 0, 0]
-			if s.is_empty(): return
-		elif m.resource_path.contains(".glb") or m.resource_path.contains(".gltf") or m.get_blend_shape_count() > 0 or L511.made.has(id): _use[id] = [0, [], 0, 0]; return
-		else:
-			var tr := 0
-			for i in m.get_surface_count():
-				if m.surface_get_primitive_type(i) != Mesh.PRIMITIVE_TRIANGLES: tr = 0; break
-				var x: int = m.surface_get_array_index_len(i); tr += (x if x > 0 else m.surface_get_array_len(i)) / 3
-			_use[id] = [0, [], _mark(m), tr]
+		if m.resource_path.contains(".glb") or m.resource_path.contains(".gltf") or m.get_blend_shape_count() > 0 or L511.made.has(id): _use[id] = [0, [], 0, 0]; return
+		var tr := 0
+		for i in m.get_surface_count():
+			if m.surface_get_primitive_type(i) != Mesh.PRIMITIVE_TRIANGLES: tr = 0; break
+			var x := m.surface_get_array_index_len(i); tr += (x if x > 0 else m.surface_get_array_len(i)) / 3
+		_use[id] = [0, [], _mark(m), tr]
 	_use[id][0] += k; _use[id][1].append(n.get_instance_id())
 
-static func _mark(m: Mesh) -> int:
-	if not m is ArrayMesh: return hash(O894.recipe(m))
+static func _mark(m: ArrayMesh) -> int:
 	var a := [m.get_aabb(), m.get_surface_count()]
 	for i in m.get_surface_count(): a.append(m.surface_get_array_len(i))
 	return hash(a)
 
 func _hand(id: int) -> void:
-	var m := instance_from_id(id) as Mesh
+	var m := instance_from_id(id) as ArrayMesh
 	if m == null: return
 	if _mark(m) != _use[id][2]: stats.moved += 1; return
 	for nid in _use[id][1]:
 		var n := instance_from_id(nid) as GeometryInstance3D
 		if n and _own_values(n.material_override) or n is MeshInstance3D and n.mesh == m and range(n.get_surface_override_material_count()).any(func(i): return _own_values(n.get_surface_override_material(i))): stats.own += 1; return
-	if not m is ArrayMesh:
-		if _own_values(m.material): stats.own += 1; return
-		var recipe := O894.recipe(m)
-		var shape := { id = id, arrs = [], lods = [], any = false, task = -1, old = [] }
-		shape.task = WorkerThreadPool.add_task(func() -> void: shape.arrs = [O894.make(recipe)]; L511._simplify(shape), false, "o894"); _jobs.append(shape); stats.meshes += 1
-		return
 	var arrs := []
 	for i in m.get_surface_count():
 		if not (RenderingServer.mesh_get_surface(m.get_rid(), i).get("lods", []) as Array).is_empty(): return
 		if _own_values(m.surface_get_material(i)): stats.own += 1; return
-		var a: Array = m.surface_get_arrays(i)
+		var a := m.surface_get_arrays(i)
 		for c in [Mesh.ARRAY_CUSTOM0, Mesh.ARRAY_CUSTOM1, Mesh.ARRAY_CUSTOM2, Mesh.ARRAY_CUSTOM3, Mesh.ARRAY_BONES]: if a[c] != null: return
 		arrs.append(a)
 	var job := { id = id, arrs = arrs, lods = [], any = false, task = -1, old = [] }
@@ -121,7 +108,7 @@ func _own_values(m: Material) -> bool:
 	return false
 
 func _fill(j: Dictionary) -> void:
-	var m := instance_from_id(j.id) as Mesh
+	var m := instance_from_id(j.id) as ArrayMesh
 	if m == null or not j.any or m.get_surface_count() != j.lods.size() or _mark(m) != _use[j.id][2]: return
 	var own := []       # materials set on the nodes themselves go when their mesh is emptied
 	for id in _use[j.id][1]:
@@ -129,8 +116,7 @@ func _fill(j: Dictionary) -> void:
 		if n is MeshInstance3D and n.mesh == m:
 			for i in n.get_surface_override_material_count(): if n.get_surface_override_material(i): own.append([n, i, n.get_surface_override_material(i)])
 		elif n is MultiMeshInstance3D and n.lod_bias == 1.0: _groups.append(id)
-	if m is PrimitiveMesh: O894.fill(m, j); stats.versions += 1; stats.shapes += 1; given.append(weakref(m)); return
-	var keep := []; var box: AABB = m.custom_aabb; var sh: Mesh = m.shadow_mesh
+	var keep := []; var box := m.custom_aabb; var sh := m.shadow_mesh
 	for i in j.lods.size(): keep.append([m.surface_get_material(i), m.surface_get_name(i), m.surface_get_format(i) & Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES])
 	m.clear_surfaces()
 	for i in j.lods.size():
