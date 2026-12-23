@@ -23,6 +23,7 @@ extends Node
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-use371")
 static var inst: Node = null
 static var DBG: bool = OS.get_cmdline_user_args().has("--use371-debug")
+const L916 := preload("res://scripts/level/l916/l916.gd")   # l916: only places that can be walked to
 const USE_P := 0.4              # chance a calm person heads for a prop rather than a random cell
 const REACH := 26.0             # m: spots further than this from the person are not picked
 const MIN_GAP := 1.25
@@ -374,6 +375,7 @@ func _pick(p: Dictionary) -> Vector2i:
 		if s.kind == "queue": continue
 		if not home.has_point(Vector2(s.pos.x, s.pos.z)): continue
 		if (s.pos as Vector3).distance_to(p.pos) > REACH: continue
+		if crowd._piece > 0 and not L916.ok(crowd.layers[p.layer], crowd._piece, s.cell): continue
 		free.append(i)
 	# a busy vending machine: join its line instead
 	for i in spots.size():
@@ -383,6 +385,7 @@ func _pick(p: Dictionary) -> Vector2i:
 		if h.who == null: continue
 		if q.q > 1 and spots[i - 1].who == null: continue
 		if not home.has_point(Vector2(q.pos.x, q.pos.z)) or (q.pos as Vector3).distance_to(p.pos) > REACH: continue
+		if crowd._piece > 0 and not L916.ok(crowd.layers[p.layer], crowd._piece, q.cell): continue
 		free.append(i)
 	if free.is_empty(): return Vector2i(-1, -1)
 	var i2: int = free[rng.randi() % free.size()]

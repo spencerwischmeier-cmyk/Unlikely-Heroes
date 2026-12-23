@@ -32,6 +32,7 @@ const CL496 := preload("res://scripts/level/citlook496/citlook496.gd")   # citlo
 const C498 := preload("res://scripts/level/crowd498/crowd498.gd")   # crowd498: cheaper while off screen
 const P500 := preload("res://scripts/level/perf500/perf500.gd")   # perf500: placed every drawn frame, so no smoothing
 const O620 := preload("res://scripts/level/o620/o620.gd")   # o620: people at rest cost next to nothing
+const L916 := preload("res://scripts/level/l916/l916.gd")   # l916: only places that can be walked to
 const L763 := preload("res://scripts/level/l763/l763.gd")   # l763: nobody walks on the spot or hops for ever
 const SF493 := preload("res://scripts/level/sitfight493/sitfight493.gd")   # sitfight493: sitters get up before the fight reactions take them
 var d105: Dictionary = {}
@@ -228,11 +229,13 @@ func _floor_y(ly: Dictionary, p: Vector3) -> float:
 	return ly.hgt[c.y * ly.w + c.x]
 
 ## a random open (non-edge) cell inside r, or the zero cell (-1, -1) when there is none
+var _piece := 0      # l916: while a goal is picked for someone, the piece of floor they stand on
 func _random_cell(ly: Dictionary, r: Rect2, tries := 24) -> Vector2i:
 	for k in tries:
 		var p := Vector3(rng.randf_range(r.position.x, r.end.x), 0, rng.randf_range(r.position.y, r.end.y))
 		var c := _cell(ly, p)
 		if _walk_at(ly, c) == 1 and preload("res://scripts/level/trim530/vault574.gd").sealed(_world(ly, c)): continue      # vault574: nobody stands in the locked bank vault
+		if _piece > 0 and _walk_at(ly, c) == 1 and not L916.ok(ly, _piece, c): continue
 		if _walk_at(ly, c) == 1 and not (not d105.is_empty() and D105.blocked(self, _world(ly, c))): return c
 	return Vector2i(-1, -1)
 
@@ -399,6 +402,8 @@ func _react(p: Dictionary, what: String, dur: float) -> void:
 ## head off somewhere: evacuees to the queue (or the crowd by it), everyone else to a random spot of home
 func _go(p: Dictionary, run := true) -> void:
 	var ly: Dictionary = layers[p.layer]
+	_piece = L916.of(self, p)
+	if _piece > 0: L916.leave(self, p, p.home)
 	var to := Vector2i(-1, -1)
 	if p.role == "evac" and p.state != "flee":
 		var free := _free_slot()
@@ -421,6 +426,9 @@ func _go(p: Dictionary, run := true) -> void:
 				var d := D364.flee_score(self, p, _world(ly, c), k)   # danger364: away from it, out of Vesk's line, spread out
 				if d > best: best = d; to = c
 		if to.x < 0: to = _random_cell(ly, area)
+	if to.x < 0 and _piece > 0: to = _random_cell(ly, p.home, 96)
+	if to.x < 0 and _piece > 0: to = L916.near(self, p, ly)
+	_piece = 0
 	if to.x < 0:
 		_react(p, "look", 2.0); return
 	p.dest = to; p.want_path = true
@@ -587,6 +595,7 @@ func _step(p: Dictionary, dt: float, pp: Vector3) -> void:
 				path_budget -= 1
 				p.want_path = false
 				p.path = _path(layers[p.layer], p.pos, p.dest); p.pi = 0
+				L916.walk(self, p)
 				if P209.ON and P209.vet(self, p): return
 				if p.path.is_empty():
 					_leave_queue(p); _react(p, "look", 1.5); return
