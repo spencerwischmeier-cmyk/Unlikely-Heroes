@@ -199,6 +199,7 @@ func _ready() -> void:
 	if not preload("res://scripts/level/sound496/sound496.gd").ON:
 		for n in preload("res://scripts/level/sound496/sound496.gd").FILES: streams.erase(n)
 	S497.files(streams, DIR)   # sound497: more takes of Vesk's moves, late clips re-cut
+	I786.files(streams)   # i786: the cloth steps, in or out
 	if OS.get_cmdline_user_args().has("--no-lazy-sfx"):
 		for n in streams.keys(): stream(n)
 	_build_groups()
@@ -293,6 +294,7 @@ static var SI433P = L614.dev("res://scripts/level/shotid433/shotid433_probe.gd")
 static var W455P = L614.dev("res://scripts/level/wrench455/wrench455_probe.gd")   # wrench455 probe hook
 const V401 := preload("res://scripts/level/vesksnd401/vesksnd401.gd")   # vesksnd401: Vesk's own sounds in the mix
 const S497 := preload("res://scripts/level/sound497/sound497.gd")   # sound497: Vesk's moves fit the floor
+const I786 := preload("res://scripts/level/i786/i786.gd")   # i786: a cloth footstep set
 const S498 := preload("res://scripts/level/sound498/sound498.gd")
 const U374 := preload("res://scripts/level/uisnd374/uisnd374.gd")   # uisnd374: UI/feedback sounds as one family   # boom368: big hits (attack, low end, space tail, distance, stagger)
 func play(n: String, db := 0.0, pitch_var := 0.06, gap := 0.03, pitch_base := 1.0) -> void:
@@ -314,7 +316,7 @@ func _play2(c: String, db: float, pitch: float, key: String) -> void:
 	if c == "" or not streams.has(c): return
 	var p: AudioStreamPlayer = _free_player(pool, key)
 	if audio20: db += FILE_TRIM.get(c, 0.0)
-	p.stream = stream(c); p.volume_db = db + U374.file_db(c) + V401.file_db(key, c) + S497.file_db(c); p.pitch_scale = pitch; p.set_meta("n", key); p.bus = V401.bus(key, U374.bus_for(key, c))   # vesksnd401: level inside the group, Vesk's panned bus
+	p.stream = stream(c); p.volume_db = db + U374.file_db(c) + V401.file_db(key, c) + S497.file_db(c) + I786.file_db(c); p.pitch_scale = pitch; p.set_meta("n", key); p.bus = V401.bus(key, U374.bus_for(key, c))   # vesksnd401: level inside the group, Vesk's panned bus
 	if W498.POOLS: W498.pool_play(p)   # phone498: long sounds stream on the web
 	p.play()
 	if V401.LOG: V401.heard(p, key, c)   # vesksnd401 logger
