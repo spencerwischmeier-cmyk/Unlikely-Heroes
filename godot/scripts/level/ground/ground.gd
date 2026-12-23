@@ -334,6 +334,7 @@ func _make_mats() -> void:
 		puddles = 0.0, oil = 0.0, moss = 0.1, edge_grime = 0.45, grime_col = Color(0.36, 0.22, 0.16), nrm_depth = 1.2 })
 	mats[CURB] = _mat({ layer = 8.0, side_layer = 8.0, tile_m = 3.2, side_m = 3.2, edge_grime = 0.0, variation = 0.5,
 		tint = Color(1.0, 0.96, 0.9), side_tint = Color(1.0, 0.96, 0.9) })
+	preload("res://scripts/level/g873/g873.gd").apply(mats)
 
 # ------------------------------------------------------------------ which area a floor belongs to
 static func name_style(n: String) -> int:
