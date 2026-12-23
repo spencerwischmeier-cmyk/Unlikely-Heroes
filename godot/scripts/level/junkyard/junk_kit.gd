@@ -51,6 +51,7 @@ static func _pit_tex() -> Texture2D:
 static func scrap_shader_mat(rust := 0.7, chip := 0.85) -> ShaderMaterial:
 	var sm := ShaderMaterial.new(); sm.shader = load(G647.shader())
 	sm.set_shader_parameter("pit_nrm", _pit_tex()); sm.set_shader_parameter("rust", rust); sm.set_shader_parameter("chip", chip)
+	if G647.on() and not OS.get_cmdline_user_args().has("--no-g841"): sm.set_shader_parameter("g841", 1.0)      # long beams, pipes and plates keep round dents
 	return sm
 static var _aabbs := {}
 
