@@ -21,6 +21,7 @@ extends Node3D
 ## beat-and-glide by climb instead of flapping nonstop, and face and bank along their real path.
 ## PC tier only (Device.lite(): off). `--no-birds377` off. Shared files: one line each in life48.gd (skip the item it
 ## flies), life163.gd (no own flush for a gull it flies) and weapon_feel.gd (shot_at).
+const F887 := preload("res://scripts/level/f887/f887.gd")   # f887: people keep the right time on a slow PC
 const B513 := preload("res://scripts/level/bird513/bird513.gd")   # bird shapes (PC)
 const S498 := preload("res://scripts/level/spike498/spike498.gd")
 const SRC := preload("res://scripts/level/birds377/birds377_src.gd")
@@ -231,7 +232,7 @@ var _names := {}
 func _process(dt: float) -> void:
 	var pl: Node3D = Game.player
 	if pl == null or not is_instance_valid(pl) or not pl.is_inside_tree(): return
-	dt = minf(dt, 0.05)
+	dt = F887.cap(dt)
 	t += dt
 	if not _built:
 		if t < 3.0: return

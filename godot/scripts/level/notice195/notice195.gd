@@ -16,6 +16,7 @@ extends Node3D
 ## PC-only already (life43 `lite = false`). Fight-time crowd panic is not touched (crowd.gd's threat/cower logic runs as before).
 ## Flags: --no-notice195 (all off; --no-notice195-swing|jump|hopeful|kids one by one), --notice195-test (headless check),
 ## --notice195-debug (prints counts every 5 s).
+const F887 := preload("res://scripts/level/f887/f887.gd")   # f887: people keep the right time on a slow PC
 const Device := preload("res://scripts/device.gd")
 const Life77 := preload("res://scripts/level/life77/life77.gd")
 const LibS := preload("res://scripts/systems/liberation.gd")
@@ -182,7 +183,7 @@ func _physics_process(dt: float) -> void:
 	kid.ok = _kid_clear(kid.probe)
 
 func _process(dt: float) -> void:
-	dt = minf(dt, 0.05)
+	dt = F887.cap(dt)
 	if dt <= 0.0: return
 	t += dt
 	var pl: Node3D = Game.player

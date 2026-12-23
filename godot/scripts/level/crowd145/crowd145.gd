@@ -11,6 +11,7 @@ extends Node3D
 ## Cost: one comparison of a short path per walking crowd person per frame (a new path is rare); the ambient list at 4 Hz and a few
 ## vector operations per travelling person within 30 m. No lights, no instance uniforms, nothing allocated per frame.
 
+const F887 := preload("res://scripts/level/f887/f887.gd")   # f887: people keep the right time on a slow PC
 const Device := preload("res://scripts/device.gd")
 const Life77 := preload("res://scripts/level/life77/life77.gd")
 const CL496 := preload("res://scripts/level/citlook496/citlook496.gd")   # citlook496: how they walk
@@ -38,7 +39,7 @@ func _ready() -> void:
 	process_priority = 110          # after the crowd, life107 and the owners have written this frame
 
 func _process(dt: float) -> void:
-	dt = minf(dt, 0.05)
+	dt = F887.cap(dt)
 	if dt <= 0.0: return
 	t += dt
 	if path_on(): _paths()

@@ -12,6 +12,7 @@ extends Node
 ## Rules: own RNG; the crowd's records are only asked for a pose through crowd._react, as liberation and notice195 do.
 ## `--w653-log` prints; `--w653-test` is the check (w653_test.gd).
 
+const F887 := preload("res://scripts/level/f887/f887.gd")   # f887: people keep the right time on a slow PC
 const Device := preload("res://scripts/device.gd")
 const Mod := preload("res://scripts/level/w652/pose_mod.gd")
 const Poses := preload("res://scripts/level/w652/poses.gd")
@@ -57,7 +58,7 @@ func _exit_tree() -> void:
 	if inst == self: inst = null
 
 func _process(dt: float) -> void:
-	dt = minf(dt, 0.05)
+	dt = F887.cap(dt)
 	t += dt
 	for i in range(acts.size() - 1, -1, -1):
 		if not _act(acts[i], dt): acts.remove_at(i)

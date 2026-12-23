@@ -23,6 +23,7 @@ extends Node
 ## Cost: per shown crowd person a few vector operations a frame and one speed_scale write; the far people's advance() at a
 ## quarter rate. Measured paired with perf193 (this node) in the report.
 
+const F887 := preload("res://scripts/level/f887/f887.gd")   # f887: people keep the right time on a slow PC
 const C256 := preload("res://scripts/level/crowd256/crowd256.gd")
 const CL496 := preload("res://scripts/level/citlook496/citlook496.gd")   # citlook496: strides per person, standing
 const D364 := preload("res://scripts/level/danger364/danger364.gd")
@@ -73,7 +74,7 @@ func _ready() -> void:
 	process_priority = 125          # after the crowd (0), life107 (100), crowd145 (110) and crowd256 (120)
 
 func _process(dt: float) -> void:
-	dt = minf(dt, 0.05)
+	dt = F887.cap(dt)
 	if dt <= 0.0: return
 	if crowd == null or not is_instance_valid(crowd):
 		var lv := get_parent()

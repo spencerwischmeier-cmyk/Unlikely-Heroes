@@ -14,6 +14,7 @@ extends Node
 ## The koi already dart from him (react167). There are no cats in level 1, so there is nothing to change for them.
 ## The events are birds377's own list (one place that decides what counts as a fright). PC only, as birds377 is.
 ## `--no-w654` = off; one part off: `--no-w654-wary|flocks|wind|flutter`. Test: w654_test.gd.
+const F887 := preload("res://scripts/level/f887/f887.gd")   # f887: people keep the right time on a slow PC
 const Device := preload("res://scripts/device.gd")
 const B377 := preload("res://scripts/level/birds377/birds377.gd")
 const I101 := preload("res://scripts/level/inter101/inter101.gd")
@@ -58,7 +59,7 @@ func _process(dt: float) -> void:
 	B = B377.inst
 	var pl: Node3D = Game.player
 	if B == null or not is_instance_valid(B) or not B._built or pl == null or not is_instance_valid(pl) or not pl.is_inside_tree(): return
-	dt = minf(dt, 0.05)
+	dt = F887.cap(dt)
 	_f += 1
 	_cry -= dt
 	var pp := pl.global_position

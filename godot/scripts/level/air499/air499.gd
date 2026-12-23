@@ -10,6 +10,7 @@ extends Node3D
 ##          into it, beats with glides between, and a lift when wind225's gust passes. No script time, nothing new drawn.
 ## Cost (as air497): birds past their distance do nothing, out of the picture every 8th frame, far off every 2nd, always
 ## by the time that has passed. Needs air496 (its checks); no colliders, no lights, nothing additive.
+const F887 := preload("res://scripts/level/f887/f887.gd")   # f887: people keep the right time on a slow PC
 const Device := preload("res://scripts/device.gd")
 const W225 := preload("res://scripts/level/wind225/wind225.gd")
 const W365 := preload("res://scripts/level/windsnd365/windsnd365.gd")
@@ -161,7 +162,7 @@ func _process(dt: float) -> void:
 	var t0 := Time.get_ticks_usec(); _step(dt); us += Time.get_ticks_usec() - t0
 
 func _step(dt: float) -> void:
-	_t += minf(dt, 0.05); _turn += 1
+	_t += F887.cap(dt); _turn += 1
 	var fresh := false
 	for i in _due.size():
 		if _due[i] > _turn: continue

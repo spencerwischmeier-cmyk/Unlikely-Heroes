@@ -14,6 +14,7 @@ extends Node3D
 ## Cost: a list of the people near the lens at 10 Hz, the capped few per frame; the posture modifier only on the nearest people
 ## (Device.scale); nothing is allocated per frame. No lights, no instance uniforms.
 
+const F887 := preload("res://scripts/level/f887/f887.gd")   # f887: people keep the right time on a slow PC
 const O620 := preload("res://scripts/level/o620/o620.gd")   # o620: nobody at rest
 const Device := preload("res://scripts/device.gd")
 const Mod := preload("res://scripts/level/crowd123/crowd123_mod.gd")
@@ -98,7 +99,7 @@ func _near_people() -> Array:
 	return all if all.is_empty() or _lens.distance_squared_to(_vesk) > 1600.0 else O620.awake(crowd)
 
 func _process(dt: float) -> void:
-	dt = minf(dt, 0.05)
+	dt = F887.cap(dt)
 	if dt <= 0.0: return
 	t += dt
 	var pl: Node3D = Game.player

@@ -5,6 +5,7 @@ extends Node3D
 ## the flocks sleep when Vesk is far. Phones get fewer cars and one flock. Off with `--no-life70-sky`
 ## (`--life70-calm` / `--life70-panic` force the traffic state).
 
+const F887 := preload("res://scripts/level/f887/f887.gd")   # f887: people keep the right time on a slow PC
 const Device := preload("res://scripts/device.gd")
 const S83 := preload("res://scripts/level/snd83/snd83.gd")
 const Props := preload("res://scripts/level/life/life_props.gd")
@@ -126,7 +127,7 @@ func _process(dt: float) -> void:
 			1: _make_flocks()
 			2: _make_flags()
 		_step += 1; return
-	dt = minf(dt, 0.05); t += dt
+	dt = F887.cap(dt); t += dt
 	var pp := pl.global_position
 	_chk -= dt
 	if _chk <= 0.0: _chk = 0.7; calm = _calm_now()

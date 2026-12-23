@@ -20,6 +20,7 @@ extends Node
 
 static var ON := not OS.get_cmdline_user_args().has("--no-life495")
 static var inst: Node = null
+const F887 := preload("res://scripts/level/f887/f887.gd")   # f887: people keep the right time on a slow PC
 const Device := preload("res://scripts/device.gd")
 const U371 := preload("res://scripts/level/use371/use371.gd")
 const D364 := preload("res://scripts/level/danger364/danger364.gd")
@@ -337,7 +338,7 @@ func _leave(p: Dictionary) -> void:
 # ------------------------------------------------------------------ per frame
 func _process(dt: float) -> void:
 	if not ON: return
-	dt = minf(dt, 0.05)
+	dt = F887.cap(dt)
 	var t0 := Time.get_ticks_usec() if cost else 0
 	t += dt
 	if crowd == null or not is_instance_valid(crowd):

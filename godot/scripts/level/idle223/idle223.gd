@@ -12,6 +12,7 @@ extends Node3D
 ##   neighbour pair that still plays the same clip within a few hundredths of a loop gets one of them moved on.
 ## Cheap: the people list is read 4 times a second, at most 3 ray sets of 12 rays per read (1 on phones), one cached ray query.
 ## Flags: --no-idle223 (off), --idle223-debug (prints what it did).
+const F887 := preload("res://scripts/level/f887/f887.gd")   # f887: people keep the right time on a slow PC
 const Device := preload("res://scripts/device.gd")
 static func on() -> bool: return not OS.get_cmdline_user_args().has("--no-idle223")
 
@@ -28,7 +29,7 @@ func _ready() -> void:
 	ray.collision_mask = 1
 
 func _process(dt: float) -> void:
-	dt = minf(dt, 0.05)
+	dt = F887.cap(dt)
 	var pl: Node3D = Game.player
 	if pl == null or not is_instance_valid(pl): return
 	var pp := pl.global_position

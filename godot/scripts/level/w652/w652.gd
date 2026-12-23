@@ -17,6 +17,7 @@ extends Node
 ## Cost: a list twice a second, per-frame work only for people in a habit or holding a tool within REACH.
 ## `--w652-log` prints each habit; `--w652-test` is the check (w652_test.gd).
 
+const F887 := preload("res://scripts/level/f887/f887.gd")   # f887: people keep the right time on a slow PC
 const Device := preload("res://scripts/device.gd")
 const L77 := preload("res://scripts/level/life77/life77.gd")
 const Props := preload("res://scripts/level/life/life_props.gd")
@@ -67,7 +68,7 @@ func _process(dt: float) -> void:
 	if stats.frames % 1800 == 0: print("[w652] %.1f us a frame, %s" % [stats.us / 1800.0, stats]); stats.us = 0
 
 func _tick(dt: float) -> void:
-	dt = minf(dt, 0.05)
+	dt = F887.cap(dt)
 	t += dt
 	if l43 == null or not is_instance_valid(l43):
 		l43 = get_parent().get_node_or_null("Life43")

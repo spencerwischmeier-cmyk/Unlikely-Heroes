@@ -18,6 +18,7 @@ extends Node3D
 ## slides them round him when the cell behind them is not walkable. Costs one distance check per moving
 ## person. `--no-rails31-crowd` (or `--no-rails31`) leaves the old push only.
 
+const F887 := preload("res://scripts/level/f887/f887.gd")   # f887: people keep the right time on a slow PC
 const Device := preload("res://scripts/device.gd")
 const R31 := preload("res://scripts/systems/rails31.gd")
 const D105 := preload("res://scripts/level/docks105/fight_clear.gd")   # docks105: keep clear of an active fight and the camera line
@@ -474,7 +475,7 @@ func _physics_process(dt: float) -> void:
 ## slow frame ran the whole crowd (and its O(n^2) separation) four or five times over.
 func _process(dt: float) -> void:
 	if not ready_ or paused: return
-	dt = minf(dt, 0.05)
+	dt = F887.cap(dt)
 	t += dt
 	var pl: Node3D = Game.player
 	var pp: Vector3 = pl.global_position if pl else Vector3(1e6, 0, 1e6)

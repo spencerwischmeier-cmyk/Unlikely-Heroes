@@ -15,6 +15,7 @@ extends Node3D
 ## (Device.scale), phone people cast no shadows, far people animate every few frames.
 ## Flags: --no-life48 (all), --no-life48-people, --no-life48-bots, --no-life48-birds, --life48-log (prints what was placed).
 
+const F887 := preload("res://scripts/level/f887/f887.gd")   # f887: people keep the right time on a slow PC
 const G518 := preload("res://scripts/level/gate518/gate518.gd")
 const B513 := preload("res://scripts/level/bird513/bird513.gd")   # a bird in flight stays in sight however high it climbs (PC)
 const Device := preload("res://scripts/device.gd")
@@ -300,7 +301,7 @@ func _process(dt: float) -> void:
 		wait -= dt; return
 	if not jobs.is_empty():
 		(jobs.pop_front() as Callable).call(); return
-	dt = minf(dt, 0.05)
+	dt = F887.cap(dt)
 	t += dt
 	var pl: Node3D = Game.player
 	if pl == null or not is_instance_valid(pl): return

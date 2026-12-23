@@ -588,7 +588,7 @@ func _physics_process(dt: float) -> void:
 			if vy_before < -3.0: Snd.play("land", lerpf(-10.0, 0.0, clampf(-vy_before / 20.0, 0, 1)))
 			elif coyote < -0.3: S497.touch()   # sound497: down out of a glide
 			long_jump = false
-		jumps = 0; coyote = 0.12 if _no_flow else 0.15
+		jumps = 0; coyote = (0.12 if _no_flow else 0.15) + preload("res://scripts/level/f887/f887.gd").late(self)
 		carry_t = 0.0
 	elif was_grounded and velocity.y <= 0.0:
 		jumps = 1   # walked off a ledge (coyote time still allows a jump)
@@ -1178,7 +1178,7 @@ func _step_rail(dt: float) -> void:
 			off += preload("res://scripts/level/grind495/grind495.gd").snap(self, before - global_position, tan, dt)   # grind495: caught short of the start, ease the skip forward too
 			vis_off = (vis_off + off).limit_length(1.6)
 	velocity = tan * rail_dir * rail_speed
-	grounded = true; jumps = 0; coyote = preload("res://scripts/level/jump333/jump333.gd").rail_coyote()   # jump333: 0.15 like the ground
+	grounded = true; jumps = 0; coyote = preload("res://scripts/level/jump333/jump333.gd").rail_coyote() + preload("res://scripts/level/f887/f887.gd").late(self)   # jump333: 0.15 like the ground (f887: a frame more on a slow PC)
 	if Vector2(velocity.x, velocity.z).length() > 2.0:
 		# camera polish: you can look around on a rail; it swings back behind the ride after a short idle
 		var idle_k: float = clampf((cam.look_idle - 0.5) / 0.8, 0.0, 1.0) if cam.get("polish") else 1.0

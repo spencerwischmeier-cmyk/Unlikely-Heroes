@@ -17,6 +17,7 @@ extends Node
 ## Existing sounds and effects only. No colliders, lights or instance uniforms; no cover, route, reward or damage changes.
 ## `--no-react496-pipes|vents|shutters|bin|bell|beads|birds` = off one by one; `--react496-log`; `--react496-test`;
 ## `--react496-cost`; `--react496-shots=<prefix>`.
+const F887 := preload("res://scripts/level/f887/f887.gd")   # f887: people keep the right time on a slow PC
 const D506 := preload("res://scripts/level/draw506/draw506.gd")   # its put() moves an instance and its shadow
 const Device := preload("res://scripts/device.gd")
 const AE := preload("res://scripts/systems/ambient_emitters.gd")
@@ -297,7 +298,7 @@ func _birds(p: Vector3, r0: float, r1: float) -> void:
 # ------------------------------------------------------------------ per frame
 func _process(dt: float) -> void:
 	var t0 := Time.get_ticks_usec()
-	_tick(minf(dt, 0.05))
+	_tick(F887.cap(dt))
 	us = Time.get_ticks_usec() - t0
 
 func _tick(dt: float) -> void:
