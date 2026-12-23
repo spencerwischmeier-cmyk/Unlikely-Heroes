@@ -23,7 +23,7 @@ var done := false
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	t0 = Time.get_ticks_msec()
-	todo = M495.BPM.keys().filter(func(t): return not Snd.tracks.has(t) and Snd.has_music(t))
+	todo = M495.BPM.keys().filter(func(t): return not Snd.tracks.has(t) and Snd.has_music(t) and not preload("res://scripts/level/o1052/o1052.gd").mine(t))   # o1052 sets the area themes up
 	# the fight themes first: they start on the busiest frame
 	todo.sort_custom(func(a, b): return a.begins_with("combat_") and not b.begins_with("combat_"))
 
