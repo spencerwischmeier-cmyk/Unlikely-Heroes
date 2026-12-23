@@ -9,15 +9,17 @@ extends RefCounted
 const L614 := preload("res://scripts/level/load614/load614.gd")
 const ResDir := preload("res://scripts/level/phone495/res_dir.gd")
 const O739 := preload("res://scripts/level/o739/o739.gd")
+const O772 := preload("res://scripts/level/o772/o772.gd")
 const DIR := "user://load614/"
 static var HEADLESS: bool = OS.get_cmdline_user_args().has("--load614-headless")     # tests: use it without a screen too
 static var CHECK: bool = OS.get_cmdline_user_args().has("--load614-check")           # draw every kept mesh again and compare
-static var _state := 0           # 0 not started, 1 being read, 2 in use, 3 over (mesh() only draws)
+static var _state := 0           # 0 not started, 1 being read, 2 in use, 3 over (mesh() only draws), 4 the first seconds of play (o772)
 static var _task := -1
 static var _path := ""
 static var _stamp := ""
 static var _have := {}           # key -> [[surface data, index into mats or -1], ...]
 static var _new := 0
+static var _play := {}           # o772: the same for the shapes first asked for in play
 static var stats := { hit = 0, drawn = 0, refused = 0, us = 0, bad = 0 }
 
 static func on() -> bool:
@@ -65,10 +67,16 @@ static func _read() -> void:
 	_stamp = _make_stamp()
 	if L614.LOG: print("[load614] sources read in %d ms%s" % [Time.get_ticks_msec() - t0, "" if _stamp != "" else ": no stamp, nothing is kept"])
 	var f := FileAccess.open(_path, FileAccess.READ)
-	if f == null or _stamp == "": return
-	if f.get_length() < 8 or f.get_pascal_string() != _stamp: return
+	if _stamp == "": return
+	_have = _load(f)
+	if O772.ON: _play = _load(FileAccess.open(_play_path(), FileAccess.READ))
+
+static func _load(f: FileAccess) -> Dictionary:
+	if f == null or f.get_length() < 8 or f.get_pascal_string() != _stamp: return {}
 	var v = f.get_var()
-	if v is Dictionary and f.get_error() == OK: _have = v
+	return v if v is Dictionary and f.get_error() == OK else {}
+
+static func _play_path() -> String: return _path.replace("shapes_", "play_")
 
 static func mesh(key: String, make: Callable, mats: Array = []) -> Mesh:
 	if _state == 0 or _state == 3 or OS.get_thread_caller_id() != OS.get_main_thread_id(): return make.call()
@@ -94,7 +102,7 @@ static func mesh(key: String, make: Callable, mats: Array = []) -> Mesh:
 
 ## o739: true while calls may be written down instead of drawn (jobs500's Shapes500)
 static func noting() -> bool:
-	return O739.ON and (_state == 1 or _state == 2) and OS.get_thread_caller_id() == OS.get_main_thread_id()
+	return O739.ON and _state in [1, 2, 4] and OS.get_thread_caller_id() == OS.get_main_thread_id()
 
 ## o739: mesh() for the shapes that piece added
 static func kept(key: String, make: Callable) -> Mesh: return mesh(key, make) if O739.ON else make.call()
@@ -178,6 +186,16 @@ static func at_title() -> void:
 	if L614.LOG or CHECK: print("[load614] shapes: %d from disk in %d ms, %d drawn, %d of them not kept%s" % [stats.hit, stats.us / 1000, stats.drawn, stats.refused, ", check: %d different" % stats.bad if CHECK else ""])
 	if _new > 0: WorkerThreadPool.add_task(_write.bind(_have, _path, _stamp), false, "load614")
 	_have = {}
+	if not O772.ON: return
+	_state = 4; _have = _play; _play = {}; _new = 0; stats = { hit = 0, drawn = 0, refused = 0, us = 0, bad = 0 }
+	(Engine.get_main_loop() as SceneTree).create_timer(O772.PLAY, false).timeout.connect(_end_play)     # (the title pauses it)
+
+## o772: the level has settled: from here on a shape is drawn when it is needed, as before
+static func _end_play() -> void:
+	_state = 3
+	if L614.LOG or CHECK: print("[load614] in play: %d from disk in %d ms, %d drawn, %d of them not kept%s" % [stats.hit, stats.us / 1000, stats.drawn, stats.refused, ", check: %d different" % stats.bad if CHECK else ""])
+	if _new > 0: WorkerThreadPool.add_task(_write.bind(_have, _play_path(), _stamp), false, "load614")
+	_have = {}
 
 static func _write(have: Dictionary, path: String, stamp: String) -> void:
 	DirAccess.make_dir_recursive_absolute(DIR)
@@ -189,7 +207,7 @@ static func _write(have: Dictionary, path: String, stamp: String) -> void:
 	if not ok or DirAccess.rename_absolute(ProjectSettings.globalize_path(tmp), ProjectSettings.globalize_path(path)) != OK:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(tmp)); return
 	if L614.LOG: print("[load614] %d shapes written, %.1f MB" % [have.size(), size / 1048576.0])
-	var old: Array = Array(DirAccess.get_files_at(DIR)).filter(func(n: String) -> bool: return DIR + n != path)      # runs on other switches: the two newest stay
+	var old: Array = Array(DirAccess.get_files_at(DIR)).filter(func(n: String) -> bool: return DIR + n != path and n.get_slice("_", 0) == path.get_file().get_slice("_", 0))      # runs on other switches: the two newest stay
 	old.sort_custom(func(a: String, b: String) -> bool: return FileAccess.get_modified_time(DIR + a) > FileAccess.get_modified_time(DIR + b))
 	for n in old.slice(2): DirAccess.remove_absolute(ProjectSettings.globalize_path(DIR + n))
 

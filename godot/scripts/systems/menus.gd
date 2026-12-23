@@ -425,6 +425,7 @@ func _start(continue_game: bool) -> void:
 	_release_intro(not continue_game)
 	if b299: preload("res://scripts/level/boot299/boot299.gd").hold_title(self, fade)
 	preload("res://scripts/level/title416/title416.gd").started(self, continue_game)   # title416: dip to black, cut unseen, HUD fades in
+	preload("res://scripts/level/o772/o772.gd").pressed(get_tree())   # o772: the first ticks a few a frame
 	Game.mem_mark("New Game set up")
 
 ## Continue: put Vesk back on the last checkpoint he touched (saves from before this existed start at the beginning).

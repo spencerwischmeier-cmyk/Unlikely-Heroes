@@ -10,6 +10,7 @@ extends Node
 ## `--no-press561`: the old way. `--press561-check`: the short cuts are compared with the full comparisons.
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-press561")
 static var CHECK: bool = OS.get_cmdline_user_args().has("--press561-check")
+const O772 := preload("res://scripts/level/o772/o772.gd")      # four more searches
 const TITLE_AGE := 1.5      # s the level has been up under the title before the searches run
 
 ## true once `ms` have gone since `t0` (ticks usec)
@@ -38,6 +39,10 @@ func _process(dt: float) -> void:
 		5: preload("res://scripts/level/grab400/grab400.gd").owner_of("DocksAnim")      # (one walk finds all four)
 		6: _call(L, "water351/water351.gd", func(n): if n._crowd == null: n._crowd = n._find_crowd())
 		7: _call(L, "emit347/emit347.gd", func(n): if not n._ae_found: n._find_aes())
+		8 when O772.ON: _call(L, "inter101/inter101.gd", func(n): if n._crates.is_empty(): n._find_crates())
+		9 when O772.ON: _call(L, "inter101/inter101.gd", func(n): if n._gulls.is_empty(): n._find_gulls())
+		10 when O772.ON: _call(L, "react167/react167.gd", func(n): if n._koi_src == null: n._find_koi())
+		11 when O772.ON: _call(L, "stuck496/stuck496.gd", func(n): if n._topiary.is_empty(): n.find_topiary())
 		_: queue_free()
 
 func _call(L: Node, script: String, fn: Callable) -> void:

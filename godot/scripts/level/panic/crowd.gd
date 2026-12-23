@@ -441,6 +441,9 @@ func _free_slot() -> int:
 
 # ------------------------------------------------------------------ per frame
 var _tick_t := 0
+const O772 := preload("res://scripts/level/o772/o772.gd")
+var _share := 0
+var _share_f := -1
 var _made := -1            # press561: people made so far (-1: the walk grid isn't done)
 var _todo561: Array = []
 func _physics_process(dt: float) -> void:
@@ -449,6 +452,9 @@ func _physics_process(dt: float) -> void:
 		t += dt
 		if t < 0.2: return        # let the level's bodies register first
 		_tick_t = Time.get_ticks_usec()
+		if O772.ON:      # o772: a slow frame makes up to 8 ticks at once, and each took its share of the grid: four shares a frame, so it is still done behind the black picture
+			_share = _share + 1 if _share_f == Engine.get_process_frames() else 1; _share_f = Engine.get_process_frames()
+			if _share > 4: return
 		if _made >= 0 or _scan(dt):
 			if _made < 0:
 				_made = 0; _todo561 = []
