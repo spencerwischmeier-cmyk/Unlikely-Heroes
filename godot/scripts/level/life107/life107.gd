@@ -110,7 +110,9 @@ func _process(dt: float) -> void:
 	var o836: bool = O836.ON and P193.ON
 	if o836:
 		if _due.size() > rigs.size() or pp.distance_squared_to(_pp836) > 400.0: _due.clear()      # (he was put somewhere else)
-		_due.resize(rigs.size()); _pp836 = pp
+		if _due.size() != rigs.size(): _due.resize(rigs.size()); _due_new = true      # (o1071)
+		_pp836 = pp
+	if O1071.ON and o836 and O620.ON and not O620.CHECK and not O836.CHECK: _loop71(dt, pp); return      # o1071
 	for i in rigs.size():
 		if o836 and t < _due[i]:      # o836: too far away to be in reach yet
 			if O836.CHECK and is_instance_valid(rigs[i].n) and rigs[i].n.is_inside_tree(): V836.count("life107 person", Vector2(rigs[i].n.global_position.x - pp.x, rigs[i].n.global_position.z - pp.z).length() > far_r)
@@ -145,13 +147,203 @@ func _process(dt: float) -> void:
 				if o836: _wait(i, r, gp, pp)
 			continue
 		_step(r, rdt, pp, bots)
-	# drop records of freed people now and then
+	_tidy()
+
+## drop records of freed people now and then
+func _tidy() -> void:
 	if Engine.get_process_frames() % 300 == 0:
 		var alive: Array = []
 		for r in rigs:
 			if is_instance_valid(r.n): alive.append(r)
 		rigs = alive; _due.clear()
 	stats.mods = n_mod
+
+# ------------------------------------------------------------------ o1071: the same, for less (see o1071.gd). A change to _step, _yaw, _pose or _gaze belongs here too
+const O1071 := preload("res://scripts/level/o1071/o1071.gd")
+const C506 := preload("res://scripts/level/crowd506/crowd506.gd")
+var _soon := PackedInt32Array()      # those of rigs that may be due before _soon_t
+var _soon_t := -1.0
+var _due_new := true
+var _soon_of: Array = []             # rigs, as _soon was made from it (closeup392 puts another list in its place)
+var _edt := -1.0                     # the frame time the easings below are for
+var _e26 := 0.0; var _e14 := 0.0
+var _pdt := -1.0
+var _e7 := 0.0; var _e16 := 0.0; var _e65 := 0.0; var _e8 := 0.0
+
+func _loop71(dt: float, pp: Vector3) -> void:
+	if not is_same(_soon_of, rigs): _soon_of = rigs; _due.clear(); _due.resize(rigs.size()); _soon_t = -1.0
+	if t >= _soon_t or _due_new:
+		_due_new = false; _soon_t = t + O1071.SOON; _soon.clear()
+		for i in _due.size(): if _due[i] < _soon_t: _soon.append(i)
+	var far2 := far_r * far_r
+	if O1071.CHECK:
+		for i in rigs.size():
+			if t < _due[i] and is_instance_valid(rigs[i].n) and rigs[i].n.is_inside_tree() and rigs[i].n.visible:
+				var gap := far_r - Vector2(rigs[i].n.global_position.x - pp.x, rigs[i].n.global_position.z - pp.z).length()
+				if gap > 0.0: O1071.note("m inside his reach and not looked at", gap)
+	for i in _soon:
+		if t < _due[i]: continue
+		var r: Dictionary = rigs[i]
+		if not is_instance_valid(r.n): continue
+		var n: Node3D = r.n
+		var p = r.p
+		if not n.visible or not n.is_inside_tree():
+			if n.is_inside_tree() and (p == null or p.state != "gone"):
+				var g2 := n.global_position
+				if Vector2(g2.x - pp.x, g2.z - pp.z).length_squared() > (far_r + 12.0) * (far_r + 12.0): _wait(i, r, g2, pp)
+			continue
+		var rdt := dt
+		if p != null and C506.ON and p.has("dt506"):
+			if p.rest506: continue
+			rdt = F887.cap(p.dt506)
+		var gp := n.global_position
+		var dx := gp.x - pp.x; var dz := gp.z - pp.z
+		var d2 := dx * dx + dz * dz
+		r.d = d2
+		if d2 > far2 or absf(gp.y - pp.y) > 25.0:
+			if not r.asleep or (r.mod != null and r.mod.active): _sleep(r)
+			if d2 > far2: _wait(i, r, gp, pp)      # (from the edge on: again after the shortest time he could take to get here)
+			continue
+		if not O1071.CHECK: _step71(r, n, p, rdt, pp)
+		else: O1071.both(_step.bind(r, rdt, pp, bots), _step71.bind(r, n, p, rdt, pp), r, self)
+	_tidy(); stats.mods = n_mod
+
+func _step71(r: Dictionary, n: Node3D, p, dt: float, pp: Vector3) -> void:
+	var near: bool = r.d < mod_r * mod_r and n_mod < mod_max
+	if r.asleep:
+		r.asleep = false; r.snap = true; stats.snaps += 1
+		r.sy = n.rotation.y; r.tgt = r.sy; r.w = r.sy; r.om = 0.0
+		r.vis = n.position; r.vt = n.position; r.vv = Vector3.ZERO; r.v = 0.0; r.pv = 0.0
+		r.pvx = n.position.x; r.pvz = n.position.z; r.erase("still71")
+	if dt != _edt: _edt = dt; _e26 = exp(-26.0 * dt); _e14 = 1.0 - exp(-14.0 * dt)
+	if p != null:
+		var cur_pos := n.position
+		if not (r.has("still71") and cur_pos == r.vw):
+			if not cur_pos.is_equal_approx(r.vw): r.vt = cur_pos
+			var tgt: Vector3 = r.vt; var vis: Vector3 = r.vis
+			var x := Vector3(vis.x - tgt.x, 0, vis.z - tgt.z)
+			if x.length_squared() > 2.25 or absf(tgt.y - vis.y) > 1.0 or p.state == "gone":
+				vis = tgt; r.vv = Vector3.ZERO; r.snap = true; stats.snaps += 1
+			else:
+				var vv: Vector3 = r.vv
+				var tmp := (vv + 26.0 * x) * dt
+				vv = (vv - 26.0 * tmp) * _e26
+				vis = tgt + (x + tmp) * _e26
+				vis.y = tgt.y
+				r.vv = vv
+			if cur_pos != vis: n.position = vis
+			r.vis = vis
+			r.vw = n.position
+			var v0: float = r.v
+			if not r.snap: r.v = lerpf(v0, Vector2(vis.x - r.pvx, vis.z - r.pvz).length() / dt, _e14)
+			r.pvx = vis.x; r.pvz = vis.z
+			r.pv = r.v
+			r.moving = r.v > 0.35
+			if r.v < 0.0001 and x.length_squared() < 1e-10 and (r.vv as Vector3).length_squared() < 1e-10: r.still71 = true
+			else: r.erase("still71")
+	# turning
+	var cur := n.rotation.y
+	if absf(angle_difference(cur, r.w)) > 0.0002: r.tgt = cur
+	if r.om != 0.0 or r.sy != r.tgt or r.w != cur: _turn71(r, n, cur, dt)
+	r.snap = false
+	# clip
+	var ap: AnimationPlayer = r.ap
+	if ap != null:
+		var cn: String = p.anim if p != null else ap.current_animation
+		if cn != r.clip or not r.has("ref71"):
+			if cn != r.clip:
+				r.clip = cn
+				if LOOPS.has(cn) and not (p != null and CL496.own_phase(p)) and ap.current_animation_length > 0.0: ap.seek(randf() * ap.current_animation_length, false)
+			r.ref71 = float(REFS.get(cn, 0.0)) if p != null else 0.0
+			r.pk71 = 1.0 if cn == "" or LOOPS.has(cn) or cn.begins_with("walk") else 0.0
+		if r.ref71 > 0.0 and (p.state == "walk" or p.state == "board" or p.state == "queue"):
+			ap.speed_scale = clampf(r.v / (r.ref71 * maxf(n.scale.x, 0.5) * r.stride), 0.12, 2.2)
+	if p != null and (p.state == "walk" or r.pstate != p.state): _pace(r, p, dt)
+	# the pose layer
+	var m = r.mod
+	if not near or (p.off if p != null else C498.off(n.global_position)):
+		if m != null and m.active: m.active = false
+		return
+	if m == null:
+		if r.mod_fail: return
+		if F615.ON and _made615 >= 2: return
+		_made615 += 1
+		m = _make_mod(r)
+		if m == null: return
+	if not m.active: m.active = true
+	n_mod += 1
+	_pose71(r, m, n, dt, pp)
+
+func _turn71(r: Dictionary, n: Node3D, cur: float, dt: float) -> void:
+	var sy: float = r.sy; var om: float = r.om
+	var err := angle_difference(sy, r.tgt)
+	if r.snap and absf(err) > 1.2: sy = r.tgt; om = 0.0
+	else:
+		var mw := MAXW_WALK if r.moving else MAXW_IDLE
+		om = move_toward(om, clampf(err * 9.0, -mw, mw), YAW_ACC * dt)
+		var step := om * dt
+		if absf(step) >= absf(err): step = err; om = 0.0
+		sy = wrapf(sy + step, -PI, PI)
+	r.sy = sy; r.om = om
+	if cur != Vector3(0, sy, 0).y: n.rotation.y = sy; r.w = n.rotation.y
+	else: r.w = cur
+
+func _pose71(r: Dictionary, m, n: Node3D, dt: float, pp: Vector3) -> void:
+	if dt != _pdt: _pdt = dt; _e7 = 1.0 - exp(-7.0 * dt); _e16 = 1.0 - exp(-1.6 * dt); _e65 = 1.0 - exp(-6.5 * dt); _e8 = 1.0 - exp(-8.0 * dt)
+	var moving: bool = r.moving
+	var v: float = r.v
+	var lean: float = lerpf(r.lean, clampf(v / 5.0, 0.0, 1.2) * 0.1, _e7)
+	var bank: float = lerpf(r.bank, clampf(-r.om * 0.012 * clampf(v / 3.0, 0.0, 1.0), -0.1, 0.1), _e7)
+	r.lean = lean; r.bank = bank
+	r.sw_t -= dt
+	if r.sw_t <= 0.0:
+		r.sw_t = randf_range(2.5, 7.0); r.sw_to = randf_range(-0.035, 0.035)
+	var sway: float = lerpf(r.sw_a, 0.0 if moving else r.sw_to, _e16)
+	r.sw_a = sway
+	var breath := 0.0
+	if not moving:
+		sway += sin(t * r.sf * 1.7 + r.sph) * 0.008
+		breath = sin(t * 1.5 + r.sph) * 0.006
+	# gaze
+	if r.gv or r.gt - dt <= 0.0: _gaze(r, dt, pp, bots, moving)
+	else: r.gt -= dt
+	var hy: float; var hp: float
+	if r.gn: hy = lerpf(r.hy, r.gy, _e65); hp = lerpf(r.hp, r.gp, _e65)
+	else: hy = lerpf(r.hy, 0.0, _e65); hp = lerpf(r.hp, 0.0, _e65)
+	r.hy = hy; r.hp = hp
+	var nod := 0.0
+	if r.chat: nod = _chat71(r, dt, moving)
+	elif r.gest != 0.0: r.gest = lerpf(r.gest, 0.0, _e8)
+	var pk: float = r.pk71 if r.has("pk71") else 1.0
+	m.lean = clampf(lean + breath, -0.1, 0.1) * pk
+	m.bank = bank * pk
+	m.sway = sway * pk
+	m.gaze_yaw = hy * pk
+	m.gaze_pitch = clampf(hp + nod, -0.2, 0.2) * pk
+	m.tilt = sin(t * 0.37 + r.ph) * (0.009 if moving else 0.03) * pk
+	m.gest = r.gest * pk
+	m.twist = 0.0
+
+## chatters: nod while the other talks, a hand now and then. Gives the nod
+func _chat71(r: Dictionary, dt: float, moving: bool) -> float:
+	var nod := 0.0; var gt := 0.0
+	if not moving:
+		r.nod_t -= dt
+		if r.nod_t <= 0.0: r.nod_t = randf_range(3.0, 8.0); r.nod = 1.0
+		if r.nod > 0.0:
+			r.nod = maxf(r.nod - dt / 1.1, 0.0)
+			nod = sin((1.0 - r.nod) * TAU * 2.0) * 0.12 * sin((1.0 - r.nod) * PI)
+		r.gest_t -= dt
+		if r.gest_t <= 0.0:
+			var talking: bool = r.clip == "idle" or r.clip == "look"
+			r.gest_t = randf_range(5.0, 12.0) if talking else 2.0
+			r.gest_v = 1.0 if talking else 0.0
+			r.gest_len = randf_range(1.4, 2.6)
+		if r.gest_v > 0.0:
+			r.gest_v -= dt / r.gest_len
+			gt = minf(sin(clampf(1.0 - r.gest_v, 0.0, 1.0) * PI) * 2.5, 1.0) * (0.8 + 0.2 * sin(t * 7.0 + r.ph))
+	r.gest = lerpf(r.gest, gt, _e8)
+	return nod
 
 const O836 := preload("res://scripts/level/o836/o836.gd")
 const V836 := preload("res://scripts/level/o836/view836.gd")
