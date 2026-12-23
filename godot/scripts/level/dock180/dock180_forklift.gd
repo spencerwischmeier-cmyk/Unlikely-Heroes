@@ -56,7 +56,25 @@ func _physics_process(_dt: float) -> void:
 	print("[dock180] forklifts re-planned: %d wreck(s) %s, detour points per forklift %s, %d ms" % [circles.size(), str(circles), str(per), Time.get_ticks_msec() - t0])
 
 ## crashed sky cars dropped by the panic scatter / chaos pass (scene models, no collider)
+const O1020 := preload("res://scripts/level/o1020/o1020.gd")
+var _cars := {}       # a chaos group's id -> [how many children it had, the ids of the sky cars among them]
 func _wrecks() -> Array:
+	if not O1020.ON: return _wrecks_all()
+	var out := []
+	for ch: Node in (P193.chaos_groups(L) if P193.ON else L.find_children("Chaos_*", "Node3D", true, false)):
+		var e: Array = _cars.get(ch.get_instance_id(), [-1, []])
+		if e[0] != ch.get_child_count():
+			e = [ch.get_child_count(), []]
+			for c in ch.get_children(): if c is Node3D and (c as Node3D).scene_file_path.ends_with("skycar.glb"): e[1].append(c.get_instance_id())
+			_cars[ch.get_instance_id()] = e
+		for id: int in e[1]:
+			var c := instance_from_id(id) as Node3D
+			if c == null or not c.is_visible_in_tree(): continue
+			out.append([snappedf(c.global_position.x, 0.1), snappedf(c.global_position.z, 0.1)])
+	if O1020.CHECK: O1020.count("dock180", out == _wrecks_all())
+	return out
+
+func _wrecks_all() -> Array:
 	var out := []
 	for ch in (P193.chaos_groups(L) if P193.ON else L.find_children("Chaos_*", "Node3D", true, false)):
 		for c in ch.get_children():

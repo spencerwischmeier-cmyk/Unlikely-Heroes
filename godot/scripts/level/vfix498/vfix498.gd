@@ -33,8 +33,25 @@ func _ready() -> void:
 	super()
 	process_priority = 50      # after the scripts that move and show things
 
+const O1020 := preload("res://scripts/level/o1020/o1020.gd")
+var _jobs: Array = []       # o1020: what _look() found to go through: [what to do, its list, how far]
+func _later(what: Callable, list: Array, of := func(x): return x) -> void:
+	if not O1020.ON:
+		for x in list: what.call(of.call(x))
+	elif not _jobs.any(func(j): return is_same(j[1], list)): _jobs.append([what, list, 0, of])
+
+var _kids := -1
+var _chaos: Array = []
+
+func _some(n: int) -> void:
+	while n > 0 and not _jobs.is_empty():
+		var j: Array = _jobs[0]
+		if j[2] >= j[1].size(): _jobs.pop_front(); continue
+		(j[0] as Callable).call(j[3].call(j[1][j[2]])); j[2] += 1; n -= 1
+
 func _process(dt: float) -> void:
 	_t += dt
+	if not _jobs.is_empty(): _some(24)
 	_scan -= dt
 	if _scan <= 0.0 and _t > 5.0:
 		_scan = 2.0
@@ -50,11 +67,12 @@ func _process(dt: float) -> void:
 ## pieces the level adds late (people come in over the first seconds, the shuttle with the panic)
 func _look() -> void:
 	if _on("haze"):
-		for c in L.get_children():
-			var s: Script = c.get_script()
-			if s and String(s.resource_path).ends_with("layout/chaos.gd"):
-				for h in c.get_children():
-					if h is GeometryInstance3D: _fade(h)
+		if not O1020.ON or _kids != L.get_child_count():      # (o1020: the level's children are asked for their script when there are new ones)
+			_kids = L.get_child_count()
+			_chaos = L.get_children().filter(func(c): return c.get_script() and String(c.get_script().resource_path).ends_with("layout/chaos.gd"))
+		for c in _chaos:
+			if is_instance_valid(c):
+				_later(func(h): if is_instance_valid(h) and h is GeometryInstance3D: _fade(h), c.get_children())
 	var panic := L.get_node_or_null("Panic")
 	if _on("shuttle") and panic:
 		var ev := panic.get_node_or_null("Evac")
@@ -73,13 +91,13 @@ func _look() -> void:
 			for key in ["items", "gulls"]:
 				var a = p.get(key)
 				if a is Array:
-					for it in a: _hook(it.n)
+					_later(_hook, a, func(it): return it.n)
 			var fl = p.get("flags")
 			if fl is Array:
-				for f in fl: _hook(f)
+				_later(_hook, fl)
 		var crowd := panic.get_node_or_null("Crowd") if panic else null
 		if crowd and crowd.get("people") is Array:
-			for q in crowd.people: _hook(q.node)
+			_later(_hook, crowd.people, func(q): return q.node)
 	if _life43 == null:
 		_life43 = L.get_node_or_null("Life43")
 		if _life43 and _on("shown"): _life43.child_entered_tree.connect(_made)

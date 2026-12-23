@@ -125,9 +125,12 @@ func _ready() -> void:
 	if off or Device.phone(): set_physics_process(false); return      # (the fillers take 2.3 MB, a third of the phone build's memory margin)
 	_build()
 
+const O1020 := preload("res://scripts/level/o1020/o1020.gd")
+static var O1020_K: int = 2 if O1020.ON else 1
 func _physics_process(_dt: float) -> void:
+	if O1020.ON and Engine.get_physics_frames() % 2 == 1: return      # (every second tick, twice as many)
 	if O610.ON and Game.player != null and is_instance_valid(Game.player): _near_look(); return
-	for k in mini(24, _kept.size()):
+	for k in mini(24 * O1020_K, _kept.size()):
 		_at = (_at + 1) % _kept.size()
 		_look(_kept[_at])
 
@@ -150,10 +153,10 @@ func _near_look() -> void:
 	if _nears.stale(Game.player.global_position, n):
 		for i in n: _nears.add(i, (_kept[i][0] as Node3D).global_position)
 	var m := _nears.ids.size()
-	for k in mini(m, ceili(m * 24.0 / n)):
+	for k in mini(m, ceili(m * 24.0 * O1020_K / n)):
 		_na = (_na + 1) % m
 		_look(_kept[_nears.ids[_na]])
-	for k in 2:
+	for k in 2 * O1020_K:
 		_at = (_at + 1) % n
 		_look(_kept[_at])
 	if O610.CHECK: _check(n)
