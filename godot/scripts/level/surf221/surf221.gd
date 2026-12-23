@@ -22,6 +22,7 @@ const GROUND_COPIES := ["deck_fill", "arenafloor_ground"]
 
 const A671 := preload("res://scripts/level/a671/a671.gd")
 const I695 := preload("res://scripts/level/i695/i695.gd")
+const I830 := preload("res://scripts/level/i830/i830.gd")
 const I786 := preload("res://scripts/level/i786/i786.gd")
 static var enabled := not OS.get_cmdline_user_args().has("--no-surf221")
 static var last_why := ""
@@ -39,6 +40,9 @@ static func surface_at(pl: Node3D) -> String:
 	var hit := pl.get_world_3d().direct_space_state.intersect_ray(q)
 	if hit.is_empty() or hit.collider == null: return ""
 	var c := cover_at(hit.position)
+	if I830.on_grate(hit.position):      # i830: the arena's floor grates (`--no-i830`)
+		last_why = "grate"
+		return "metal"
 	if not c.is_empty() and c.set != "":
 		last_why = "cover " + c.kind
 		return c.set
