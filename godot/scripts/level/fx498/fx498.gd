@@ -92,7 +92,8 @@ static func shape(p: CPUParticles3D, pos: Vector3) -> void:
 	if not _pts.is_empty():
 		p.set_meta(&"fx498", true)
 		var rel := PackedVector3Array()
-		for q in _pts: rel.append(q - pos)
+		var off: Vector3 = preload("res://scripts/level/g1061/g1061.gd").shift      # g1061: the glow cards stand nearer the lens than their bursts
+		for q in _pts: rel.append(q + off - pos)
 		p.emission_shape = CPUParticles3D.EMISSION_SHAPE_POINTS
 		p.emission_points = rel
 		p.amount *= rel.size()

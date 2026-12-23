@@ -3,6 +3,7 @@ extends Node3D
 ## death bursts, and telegraphs (ground warning rings that fill up before an attack lands).
 ## Autoloaded as FX. Short-lived one-shot CPUParticles3D, pooled and reused (see _emit).
 
+const G1061 := preload("res://scripts/level/g1061/g1061.gd")
 const X59 := preload("res://scripts/systems/fx59.gd")
 const X129 := preload("res://scripts/level/fix129/fix129.gd")
 const X482 := preload("res://scripts/level/fx482/fx482.gd")   # fx482: dead/unborn burst particles drawn at the burst point
@@ -139,7 +140,9 @@ func sparks(pos: Vector3, color := Color(0.7, 0.98, 1.0), n := 12, speed := 6.0)
 	if X498.join("sparks", pos, [color, n, speed]): return   # fx498
 	_emit(pos, _spark_mesh, _bill(color, 3.0), n, 0.35, Vector2(speed * 0.3, speed), Vector3(0, -12, 0), Vector2(0.6, 1.4))
 	X495.real()   # fx495: the glow at its own 0.6 m
-	_emit(pos, _fire_mesh, _bill(color, 2.0), 1, 0.12, Vector2.ZERO, Vector3.ZERO, Vector2(0.6, 0.6))
+	var at := G1061.off_wall(self, pos); G1061.shift = at - pos
+	_emit(at, _fire_mesh, G1061.halo(_bill(color, 2.0)), 1, 0.12, Vector2.ZERO, Vector3.ZERO, Vector2(0.6, 0.6))
+	G1061.shift = Vector3.ZERO
 
 func puff(pos: Vector3, color := Color(0.85, 0.9, 1.0)) -> void:
 	S430.at(pos)   # shake430: where a shake in the same moment came from
