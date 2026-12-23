@@ -91,7 +91,7 @@ func _build() -> void:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = Color(0.22, 0.24, 0.3); m.roughness = 1.0; m.metallic = 0.0
 	_mm = MultiMesh.new(); _mm.transform_format = MultiMesh.TRANSFORM_3D; _mm.mesh = mesh
-	var light: Mesh = preload("res://scripts/level/o740/o740.gd").far_ship()      # o740: 900 faces instead of 16,131
+	var light: Mesh = preload("res://scripts/level/o740/o740.gd").far_ship()      # o740: 1,996 faces instead of 16,131
 	if light: _mm.mesh = light
 	_mm.instance_count = SHIPS
 	_mi = MultiMeshInstance3D.new(); _mi.name = "Atmos500Ships"; _mi.multimesh = _mm
