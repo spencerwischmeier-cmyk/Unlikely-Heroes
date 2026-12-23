@@ -10,6 +10,7 @@ extends RefCounted
 ##  - glowing parts keep their level colour and brightness steps, but darken toward their edges, so a coil reads as round.
 ## The hand sits at the same place in the gun's frame in every pose (gunpose417's socket), measured by g784_bench --measure.
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-g784") and preload("res://scripts/device.gd").tier() == "pc"
+const G1061 := preload("res://scripts/level/g1061/g1061.gd")
 const GLOW := preload("res://shaders/g784_glow.gdshader")
 const FORWARD := { thump_lobber = 0.13, seeker_hive = 0.15 }      # m; both muzzles stay behind the Arc Lancer's
 const SUIT := 1.35                             # the dome hero's guns are drawn this much larger (player.gd)
@@ -35,6 +36,7 @@ static func finish(holder: Node3D, gun: Node3D, id: String) -> void:
 	_part(hand, "g784_mount", _mount, _paint(guard))
 	for old: Node3D in [grip, guard]: old.get_parent().remove_child(old); old.free()
 	gun.position.z = FORWARD.get(id, 0.0)
+	G1061.finish(gun, id)      # g1061: a solid horn, a straight pod, round drums
 	match id:
 		"scatter_bloom":
 			for mi: MeshInstance3D in gun.find_children("*", "MeshInstance3D", true, false):

@@ -202,6 +202,7 @@ func _ready() -> void:
 	Game.bot_killed.connect(func(_b, pos, _k): if randf() < 0.25: drop_ammo(pos + Vector3(0, 0.3, 0)))
 	bolt_mesh = CapsuleMesh.new(); bolt_mesh.radius = 0.05; bolt_mesh.height = 1.0
 	pellet_mesh = SphereMesh.new(); pellet_mesh.radius = 0.07; pellet_mesh.height = 0.14; pellet_mesh.radial_segments = 8; pellet_mesh.rings = 4
+	G1061.pellet(pellet_mesh)      # g1061: round (PC)
 	bomb_mesh = SphereMesh.new(); bomb_mesh.radius = 0.2; bomb_mesh.height = 0.4
 	drone_mesh = PrismMesh.new(); drone_mesh.size = Vector3(0.16, 0.26, 0.08)
 	bolt_mat = _glow(Color(0.6, 0.98, 1.0), 8.0)
@@ -545,7 +546,7 @@ func _fire_scatter(muzzle: Vector3, dir: Vector3) -> bool:
 	if Tune.on("bloom_slug") and bloom_shots % 4 == 0:   # Seed Slug: every fourth shot
 		var sm := _spawn(pellet_mesh, gold_mat, muzzle, dir); sm.scale = Vector3.ONE * 2.2
 		bolts.append({ node = sm, vel = dir * 70.0, life = 0.7, dmg = 2.5 + 0.2 * (lv - 1), wpn = "scatter_bloom", kind = "pellet", pierce = 1, slug = true })
-	var fl := _spawn(pellet_mesh, gold_mat if v5 else pellet_mat, muzzle, Vector3.ZERO); fl.scale = Vector3.ONE * 4.0
+	var fl := _spawn(pellet_mesh, gold_mat if v5 else pellet_mat, muzzle, Vector3.ZERO); fl.scale = Vector3.ONE * G1061.BALL
 	_light(fl, weapon_color("scatter_bloom"), 4.0, 5.0)
 	var tw := fl.create_tween(); tw.tween_property(fl, "scale", Vector3.ONE * 0.1, 0.09); tw.tween_callback(fl.queue_free)
 	FX.sparks(muzzle, weapon_color("scatter_bloom"), 14 if v5 else 8, 7.0)
@@ -1134,6 +1135,7 @@ func drop_nuts(pos: Vector3, n: int) -> void:
 			spin = Vector3(randf_range(-10, 10), randf_range(-10, 10), 0), pull = 0.55 + float(i) * 0.06 + randf_range(0.0, 0.15)})
 
 const P505 := preload("res://scripts/level/pick505/pick505.gd")
+const G1061 := preload("res://scripts/level/g1061/g1061.gd")
 var _cell_mesh: Mesh
 var _ammo_cap: CylinderMesh
 func drop_cell(pos: Vector3) -> void:

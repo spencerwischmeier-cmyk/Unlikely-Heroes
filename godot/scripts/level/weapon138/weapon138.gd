@@ -53,7 +53,7 @@ func _glow(c: Color, e: float) -> StandardMaterial3D:
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	m.albedo_color = Color(c.r * e, c.g * e, c.b * e, 1.0); m.albedo_texture = _soft
+	m.albedo_color = Color(c.r * e, c.g * e, c.b * e, 1.0); m.albedo_texture = preload("res://scripts/level/g1061/g1061.gd").soft(_soft)
 	_mats[key] = m
 	return m
 
@@ -120,7 +120,7 @@ func _pop(pos: Vector3, c: Color, size: float, life: float) -> void:
 	var p: Dictionary = pops[pop_i]; pop_i = (pop_i + 1) % pops.size()
 	var mi: MeshInstance3D = p.node
 	mi.material_override = _glow(c, 2.4)
-	mi.global_position = pos; mi.scale = Vector3.ONE * size; mi.visible = true
+	mi.global_position = preload("res://scripts/level/g1061/g1061.gd").off_wall(self, pos); mi.scale = Vector3.ONE * size; mi.visible = true
 	p.t = 0.0; p.life = life; p.size = size
 
 func _on_hit(kill: bool) -> void:
