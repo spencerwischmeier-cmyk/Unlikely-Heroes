@@ -406,4 +406,5 @@ func _test_step(dt: float) -> void:
 	for k in chat_ok: chat_ok[k] = 0.0
 	quiet_until = 0.0
 	_say(s[0], c)
+	for p in pend: p.ttl = maxf(float(p.ttl), 30.0)      # (they queue behind each other here: a fight's first line would be too late)
 	if test_i >= TEST_STEPS.size(): print("[lines61] test: all categories queued; log ", log)
