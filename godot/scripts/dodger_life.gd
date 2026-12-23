@@ -209,6 +209,7 @@ func follow(dt: float) -> void:
 	if d.vel.length() > 30.0: d.vel = d.vel.normalized() * 30.0
 	var np: Vector3 = p + d.vel * dt
 	if not zipping: np += Pass497.carry(self, p, head, pl, dt)   # dodger497: carried round Vesk with the view's turn
+	if not zipping: np += preload("res://scripts/level/l1066/l1066.gd").step(self, p, head, goal, dt, Pass497._k)   # l1066: the same in calm play, and off Vesk
 	# never in his face, even mid-swing
 	var off := np - head
 	if off.length() < FACE_MIN * 0.85 and not zipping:
