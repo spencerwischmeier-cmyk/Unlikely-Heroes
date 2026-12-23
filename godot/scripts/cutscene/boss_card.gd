@@ -92,7 +92,7 @@ func setup(c: Node, b: Node, d: Dictionary) -> void:
 	freeze.stretch_mode = TextureRect.STRETCH_SCALE
 	freeze.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	freeze.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	mat = ShaderMaterial.new(); mat.shader = Shader.new(); mat.shader.code = FREEZE_SHADER
+	mat = ShaderMaterial.new(); mat.shader = preload("res://scripts/level/o618/once618.gd").of(FREEZE_SHADER)      # (o727 has drawn it behind the title)
 	mat.set_shader_parameter("px", Vector2(img.get_width(), img.get_height()))
 	freeze.material = mat
 	add_child(freeze)
