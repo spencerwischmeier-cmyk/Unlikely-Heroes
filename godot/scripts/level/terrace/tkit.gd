@@ -16,6 +16,7 @@ const T541 := preload("res://scripts/level/tkit541/tkit541.gd")     # tkit541: s
 const G656 := preload("res://scripts/level/g656/g656.gd")     # g656: worn stone treads (PC)
 const R608 := preload("res://scripts/level/rock608/rock608.gd")     # rock608: laid sandstone on PC
 static var _meshes := {}
+const G811 := preload("res://scripts/level/g811/g811.gd")      # g811: post feet, rocks under the decks
 const H691 := preload("res://scripts/level/heap691/heap691.gd")     # heap691: slatted crates, framed stalls, turned tables, woven rugs (PC)
 const L611 := preload("res://scripts/level/leaf611/leaf611.gd")
 static var _batches := {}
@@ -277,6 +278,7 @@ static func block(pos: Vector3, size: Vector3, m: String, collide := true, rot :
 
 static func post(pos: Vector3, h: float, r := 0.08, m := "brass") -> void:
 	add(cyl_mesh(8), mat(m), tf(pos + Vector3(0, h / 2, 0), Vector3(r * 2, h, r * 2)))
+	G811.post(load("res://scripts/level/terrace/tkit.gd"), pos, h, r)
 
 static func rock(pos: Vector3, size: Vector3, yaw := 0.0, kind := -1, m := "rock", in_face := false) -> void:
 	if kind < 0: kind = int(_hash3(pos) * 3.0) % 3
@@ -303,7 +305,7 @@ static func cliff(a: Vector2, b: Vector2, y0: float, y1: float, side: Vector2, o
 
 ## an upside-down rocky mountain under a floating shelf: centre, radii on x/z, top height and depth
 static func under_rock(c: Vector2, rx: float, rz: float, top: float, depth: float, m := "rock") -> void:
-	add(rock_mesh(3), mat(m), tf(Vector3(c.x, top - depth / 2, c.y), Vector3(rx * 2, depth, rz * 2), Vector3(0, _hash3(Vector3(c.x, 0, c.y)) * TAU, 0)))
+	add(rock_mesh(3), mat(m), tf(Vector3(c.x, top - depth / 2 - G811.sink(rock_mesh(3), depth), c.y), Vector3(rx * 2, depth, rz * 2), Vector3(0, _hash3(Vector3(c.x, 0, c.y)) * TAU, 0)))
 	# a few smaller hanging spikes around it
 	for i in 4:
 		var a := i * TAU / 4 + _hash3(Vector3(c.x, i, c.y)) * 1.2
@@ -574,6 +576,7 @@ static func stall(pos: Vector3, yaw: float, c1: String, c2: String, text: String
 			add(G503.pick("jar%d" % (i % 2), cyl_mesh(8)), mat(["pot", "brass", "teal", "pot", "terracotta"][(i + int(sh_y * 3)) % 5]), T * tf(jar, Vector3(0.24, 0.28 + 0.06 * (i % 2), 0.24)), false)
 	for p in [Vector3(-1.45, 0, 0.85), Vector3(1.45, 0, 0.85), Vector3(-1.45, 0, -1.05), Vector3(1.45, 0, -1.05)]:
 		add(cyl_mesh(8), mat("brass"), T * tf(p + Vector3(0, 1.4 if p.z > 0 else 1.55, 0), Vector3(0.1, 2.8 if p.z > 0 else 3.1, 0.1)))
+		G811.foot(load("res://scripts/level/terrace/tkit.gd"), T * p, 0.05)
 	# striped awning sloping down to the front, with a scalloped valance
 	for i in 6:
 		var x := -1.5 + 0.25 + i * 0.5
