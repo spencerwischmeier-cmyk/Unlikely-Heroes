@@ -16,25 +16,29 @@ const F690 := preload("res://scripts/level/flag690/flag690.gd")
 const SKINNED := "34359745559/3"       # the characters' bodies
 const LIST := """
 shader res://scripts/level/img495/img495_line.gdshader @34359738375/3
+shader res://scripts/level/rock608/rock608.gdshader @34359738391/3
+std shading_mode=1 texture_filter=3 texture_repeat @34359742465/3
+std cull_mode=2 shading_mode=1 emission_enabled normal_enabled ao_enabled texture_filter=3 texture_repeat roughness_texture_channel=1 @34896613399/3
+std cull_mode=2 shading_mode=1 emission_enabled normal_enabled ao_enabled texture_filter=3 texture_repeat roughness_texture_channel=1 @prim
 shader res://scripts/level/sharp182/deck_fill.gdshader @prim
 shader res://shaders/deck518.gdshader @prim
 shader res://shaders/grass_tuft.gdshader @34359738391/3
 shader res://shaders/tell508.gdshader @prim
-std cull_mode=2 shading_mode=1 emission_enabled normal_enabled rim_enabled ao_enabled texture_filter=3 texture_repeat distance_fade_mode=2 metallic_texture_channel=2 roughness_texture_channel=1 @34896613399/3
-std cull_mode=2 shading_mode=1 emission_enabled normal_enabled rim_enabled ao_enabled texture_filter=3 texture_repeat metallic_texture_channel=2 roughness_texture_channel=1 @34896613399/3
-std cull_mode=2 shading_mode=1 emission_enabled normal_enabled rim_enabled ao_enabled texture_filter=5 texture_repeat metallic_texture_channel=2 roughness_texture_channel=1 @34896613399/3
+std cull_mode=2 shading_mode=1 emission_enabled normal_enabled rim_enabled ao_enabled texture_filter=3 texture_repeat distance_fade_mode=2 roughness_texture_channel=1 @34896613399/3
+std cull_mode=2 shading_mode=1 emission_enabled normal_enabled rim_enabled ao_enabled texture_filter=3 texture_repeat roughness_texture_channel=1 @34896613399/3
+std cull_mode=2 shading_mode=1 emission_enabled normal_enabled rim_enabled ao_enabled texture_filter=5 texture_repeat roughness_texture_channel=1 @34896613399/3
 std cull_mode=2 shading_mode=1 emission_enabled texture_filter=3 texture_repeat @34359738375/3
-std cull_mode=2 shading_mode=1 normal_enabled ao_enabled texture_filter=3 texture_repeat distance_fade_mode=2 metallic_texture_channel=2 roughness_texture_channel=1 @34359738375/3
-std cull_mode=2 shading_mode=1 normal_enabled ao_enabled texture_filter=3 texture_repeat metallic_texture_channel=2 roughness_texture_channel=1 @34359742471/3
-std cull_mode=2 shading_mode=1 normal_enabled ao_enabled texture_filter=3 texture_repeat metallic_texture_channel=2 roughness_texture_channel=1 @34359745559/3
-std cull_mode=2 shading_mode=1 normal_enabled ao_enabled texture_filter=3 texture_repeat metallic_texture_channel=2 roughness_texture_channel=1 @34896613383/3
-std cull_mode=2 shading_mode=1 normal_enabled ao_enabled texture_filter=3 texture_repeat metallic_texture_channel=2 roughness_texture_channel=1 @34896613399/3
-std cull_mode=2 shading_mode=1 normal_enabled ao_enabled texture_filter=3 texture_repeat metallic_texture_channel=2 roughness_texture_channel=1 @prim
-std cull_mode=2 shading_mode=1 normal_enabled ao_enabled texture_filter=5 texture_repeat distance_fade_mode=2 metallic_texture_channel=2 roughness_texture_channel=1 @34359738375/3
-std cull_mode=2 shading_mode=1 normal_enabled ao_enabled texture_filter=5 texture_repeat distance_fade_mode=2 metallic_texture_channel=2 roughness_texture_channel=1 @prim
-std cull_mode=2 shading_mode=1 normal_enabled texture_filter=3 texture_repeat metallic_texture_channel=2 roughness_texture_channel=1 @34359742471/3
-std cull_mode=2 shading_mode=1 normal_enabled texture_filter=3 texture_repeat metallic_texture_channel=2 roughness_texture_channel=1 @34359745559/3
-std cull_mode=2 shading_mode=1 normal_enabled texture_filter=3 texture_repeat metallic_texture_channel=2 roughness_texture_channel=1 @34896613383/3
+std cull_mode=2 shading_mode=1 normal_enabled ao_enabled texture_filter=3 texture_repeat distance_fade_mode=2 roughness_texture_channel=1 @34359738375/3
+std cull_mode=2 shading_mode=1 normal_enabled ao_enabled texture_filter=3 texture_repeat roughness_texture_channel=1 @34359742471/3
+std cull_mode=2 shading_mode=1 normal_enabled ao_enabled texture_filter=3 texture_repeat roughness_texture_channel=1 @34359745559/3
+std cull_mode=2 shading_mode=1 normal_enabled ao_enabled texture_filter=3 texture_repeat roughness_texture_channel=1 @34896613383/3
+std cull_mode=2 shading_mode=1 normal_enabled ao_enabled texture_filter=3 texture_repeat roughness_texture_channel=1 @34896613399/3
+std cull_mode=2 shading_mode=1 normal_enabled ao_enabled texture_filter=3 texture_repeat roughness_texture_channel=1 @prim
+std cull_mode=2 shading_mode=1 normal_enabled ao_enabled texture_filter=5 texture_repeat distance_fade_mode=2 roughness_texture_channel=1 @34359738375/3
+std cull_mode=2 shading_mode=1 normal_enabled ao_enabled texture_filter=5 texture_repeat distance_fade_mode=2 roughness_texture_channel=1 @prim
+std cull_mode=2 shading_mode=1 normal_enabled texture_filter=3 texture_repeat roughness_texture_channel=1 @34359742471/3
+std cull_mode=2 shading_mode=1 normal_enabled texture_filter=3 texture_repeat roughness_texture_channel=1 @34359745559/3
+std cull_mode=2 shading_mode=1 normal_enabled texture_filter=3 texture_repeat roughness_texture_channel=1 @34896613383/3
 std cull_mode=2 shading_mode=1 normal_enabled uv1_triplanar texture_filter=5 texture_repeat @34359742471/3
 std cull_mode=2 shading_mode=1 normal_enabled uv1_triplanar texture_filter=5 texture_repeat @34896613383/3
 std cull_mode=2 shading_mode=1 texture_filter=3 texture_repeat @34359738375/3
