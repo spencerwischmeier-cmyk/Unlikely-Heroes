@@ -14,12 +14,19 @@ const M := preload("res://scripts/mats.gd")
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-g655") and preload("res://scripts/device.gd").tier() == "pc"
 const NEAR := 40.0
 const FAR := 110.0
+## g844 (`--no-g844` = off): the drum went at FAR (176 m on a PC) and left a hole between the crane's tower and its jib, and the deck edges
+## with it. They stay for longer now, and have far versions.
+const L511 := preload("res://scripts/level/lod511/lod511.gd")
+static var G844: bool = not OS.get_cmdline_user_args().has("--no-g844")
+static var DRUM_FAR := 185.0 if G844 else FAR
+static var EDGE_FAR := 160.0 if G844 else FAR
 const I := Transform3D.IDENTITY
 static var _cache := {}
 
 static func _keep(key: String, make: Callable) -> Mesh:
 	if not _cache.has(key):
 		var k := P532.Kit532.new(); make.call(k); _cache[key] = k.meshes().a
+		if G844: L511.far(_cache[key])
 	return _cache[key]
 
 static func _add(parent: Node3D, mesh: Mesh, mat: Material, xf: Transform3D, far: float) -> void:
@@ -93,11 +100,11 @@ static func edges(L: Node3D, r: Rect2, y: float, sides: Array, dark: Material) -
 		var yaw: float = { n = PI, s = 0.0, e = PI / 2, w = -PI / 2 }[e[0]]
 		var at: Vector3 = { n = Vector3(mid, y, r.position.y), s = Vector3(mid, y, r.end.y), e = Vector3(r.end.x, y, mid), w = Vector3(r.position.x, y, mid) }[e[0]]
 		var xf := Transform3D(Basis(Vector3.UP, yaw), at)
-		_add(L, _keep("edge%.1f" % len, _edge.bind(len)), dark, xf, FAR); _add(L, _keep("edgeb%.1f" % len, _edge_bolts.bind(len)), dark, xf, NEAR)
+		_add(L, _keep("edge%.1f" % len, _edge.bind(len)), dark, xf, EDGE_FAR); _add(L, _keep("edgeb%.1f" % len, _edge_bolts.bind(len)), dark, xf, NEAR)
 	for x: float in [r.position.x, r.end.x]:
 		for z: float in [r.position.y, r.end.y]:
 			if sides.any(func(e): return (e[0] == "n" and z == r.position.y or e[0] == "s" and z == r.end.y) and (absf(e[1] - x) < 0.1 or absf(e[2] - x) < 0.1)):
-				_add(L, _keep("shoe", _shoe), dark, Transform3D(Basis.IDENTITY, Vector3(x, y, z)), FAR)
+				_add(L, _keep("shoe", _shoe), dark, Transform3D(Basis.IDENTITY, Vector3(x, y, z)), EDGE_FAR)
 
 ## along x, the drop toward +z; the striped lip is 0.3 x 0.22 round (y -0.08), the light strip under it at -0.28
 static func _edge(k, len: float) -> void:
@@ -131,9 +138,9 @@ static func drum(piv: Node3D, height: float, s: float, dark: Material) -> void:
 	if not ON: return
 	var xf := Transform3D(Basis.from_scale(Vector3.ONE * (height / 12.0)), Vector3((0.3027 - 0.33) * s, 0, 0))
 	var navy := M.paint(Color(0.17, 0.19, 0.24)); var white := M.paint(Color(0.83, 0.85, 0.87)); var orange := M.paint(Color(0.8, 0.33, 0.06))
-	_add(piv, _keep("drum_navy", _navy), navy, xf, FAR); _add(piv, _keep("drum_white", _white), white, xf, FAR)
-	_add(piv, _keep("drum_orange", func(k): k.turn("a", [[3.2, 2.17], [3.235, 2.18], [3.235, 2.7], [3.2, 2.71]], I, 64)), orange, xf, FAR)
-	_add(piv, _keep("drum_ring", _ring), dark, xf, FAR); _add(piv, _keep("drum_bolts", _drum_bolts), dark, xf, NEAR)
+	_add(piv, _keep("drum_navy", _navy), navy, xf, DRUM_FAR); _add(piv, _keep("drum_white", _white), white, xf, DRUM_FAR)
+	_add(piv, _keep("drum_orange", func(k): k.turn("a", [[3.2, 2.17], [3.235, 2.18], [3.235, 2.7], [3.2, 2.71]], I, 64)), orange, xf, DRUM_FAR)
+	_add(piv, _keep("drum_ring", _ring), dark, xf, DRUM_FAR); _add(piv, _keep("drum_bolts", _drum_bolts), dark, xf, NEAR)
 
 static func _navy(k) -> void:
 	k.turn("a", [[3.26, 0.0], [3.3, 0.02], [3.3, 0.18], [3.27, 0.21], [3.12, 0.22], [3.12, 0.97], [3.19, 0.99], [3.19, 1.17], [3.12, 1.19], [3.12, 1.97]], I, 64)

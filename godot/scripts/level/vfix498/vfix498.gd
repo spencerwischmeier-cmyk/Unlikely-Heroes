@@ -138,6 +138,7 @@ func _run_ends() -> void:
 ## time left, 2 s at most), and the ferries are picked out once
 var _hooks := []            # [hook, a, run's length, sleep]
 var _hooks_of := 0
+var _woke736 := 0
 var _ferries := []
 var _ferries_n := -1
 func _run_ends2() -> void:
@@ -147,6 +148,10 @@ func _run_ends2() -> void:
 			_hooks_of = _yard.get_instance_id(); _hooks.clear()
 			for ch in _yard.chains:
 				for h in ch.hooks: _hooks.append([h, ch.a, (ch.a as Vector3).distance_to(ch.b), 0.0])
+		var woke: int = _yard._r_chains.wakes      # o736: the chain stood still out of the picture and has caught up: look at every hook again
+		if woke != _woke736:
+			_woke736 = woke
+			for e in _hooks: e[3] = 0.0
 		for e in _hooks:
 			if e[3] > 0.0:
 				e[3] -= dt

@@ -45,7 +45,7 @@ static func _gap() -> bool:
 	return _now() - _want_last > 0.6 and (not t946 or _play - _want_play > 0.6)
 
 static func _now() -> float:
-	return Time.get_ticks_msec() / 1000.0
+	return preload("res://scripts/level/f939/f939.gd").sec()
 
 ## audio_director._update_music: [track, fade] to use instead of (t, fade); track == Snd.track = no change now
 static func pick(d: Node, t: String, fade: float) -> Array:

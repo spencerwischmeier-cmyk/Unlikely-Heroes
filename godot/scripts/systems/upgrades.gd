@@ -134,7 +134,7 @@ func _restock_toast(zone: String) -> void:
 		if preload("res://scripts/level/text495/text495.gd").on: Game.hud.toast("GIZMART RESTOCKED", ", ".join(names), Color(0.55, 1.0, 0.45), 2.6)   # text495: four names ran 244 px off the screen as a title
 		else: Game.hud.toast_small("GIZMART RESTOCKED: " + ", ".join(names), Color(0.55, 1.0, 0.45))
 		return 1.9
-	get_tree().create_timer(4.0).timeout.connect(func(): preload("res://scripts/systems/teach.gd").request("restock_" + zone, show, { prio = 3, ttl = 40.0, persist = false }))
+	get_tree().create_timer(4.0, not preload("res://scripts/level/f939/f939.gd").ON).timeout.connect(func(): preload("res://scripts/systems/teach.gd").request("restock_" + zone, show, { prio = 3, ttl = 40.0, persist = false }))
 
 func _restock_log(zone: String) -> void:
 	for id in ITEMS:

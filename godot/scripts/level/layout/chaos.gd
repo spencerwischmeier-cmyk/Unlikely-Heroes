@@ -31,6 +31,9 @@ var center := Vector3.ZERO
 var radius := 60.0
 var t := 0.0
 
+const G811 := preload("res://scripts/level/g811/g811.gd")      # g811: loose things keep out of each other
+const G878 := preload("res://scripts/level/g878/g878.gd")      # g878: and what was dropped lies beside its neighbour, not in it
+
 static func make(level: Node3D, name_: String) -> Node3D:
 	var c: Node3D = load("res://scripts/level/layout/chaos.gd").new()
 	c.name = "Chaos_" + name_
@@ -86,13 +89,24 @@ func prop(name_: String, pos: Vector3, yaw := 0.0, scale_ := 1.0, tilt := Vector
 	if am == null: return
 	var b := Basis.from_euler(Vector3(tilt.x, yaw, tilt.y)).scaled(Vector3.ONE * scale_)
 	var xf := Transform3D(b, pos)
-	if not batch.has(name_): batch[name_] = []
-	batch[name_].append(xf)
+	if not _past_end:
+		if not batch.has(name_): batch[name_] = []
+		batch[name_].append(xf)
 	if collide:
 		var ab: AABB = W515.box.get(name_, am.get_aabb())   # wreck515: the collider stays as it was
 		var sb := StaticBody3D.new(); var cs := CollisionShape3D.new(); var sh := BoxShape3D.new()
 		sh.size = ab.size * 0.9; cs.shape = sh; cs.position = ab.get_center()
 		sb.add_child(cs); sb.transform = xf; add_child(sb)
+		if _past_end: _drop_later(sb)
+
+## g744: a barricade piece past the end of its bridge isn't drawn, but its solid body stays until the level is dressed: look64 and
+## others look for free ground with dice of their own, and one body less sent half of the plaza's and docks' small things elsewhere
+var _past_end := false
+const DRESSED := 20.0        # s of game time; the last passes that place things are done about 10 s in
+func _drop_later(sb: StaticBody3D) -> void:
+	if not is_inside_tree(): await tree_entered
+	await get_tree().create_timer(DRESSED, false).timeout
+	if is_instance_valid(sb): sb.queue_free()
 
 ## a solid scene prop (not batched), e.g. the skycar or a docks model; returns the node
 func model(path: String, pos: Vector3, yaw := 0.0, scale_ := 1.0, tilt := Vector2.ZERO) -> Node3D:
@@ -111,6 +125,7 @@ func flush() -> void:
 	var lo := Vector3(INF, INF, INF); var hi := -lo
 	for k in batch:
 		var xfs: Array = batch[k]
+		G878.tidy(self, k, xfs)
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.mesh = mesh_of(k); mm.instance_count = xfs.size()
 		for i in xfs.size():
@@ -120,7 +135,7 @@ func flush() -> void:
 		mi.set_meta("xfs", xfs)   # where each one is (systems/liberation.gd tidies some away; the dummy renderer can't read them back)
 		mi.visibility_range_end = 150.0; mi.visibility_range_end_margin = 10.0
 		mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-		add_child(mi)
+		add_child(mi); G811.note(k, mi, xfs)
 		preload("res://scripts/level/draw506/draw506.gd").add(mi)   # draw506
 	batch.clear()
 	if lo.x < INF:
@@ -139,6 +154,10 @@ func luggage(c: Vector3, r: float, n: int, rng: RandomNumberGenerator) -> void:
 		var lift := 0.2 if lie else 0.0
 		prop(k, p + Vector3(0, lift, 0), rng.randf() * TAU, rng.randf_range(0.9, 1.1), tilt)
 
+## g744 (PC, `--no-g744` = off): on three of the four bridges a barricade's last piece stood past its end, hanging in the air
+## outside the railing (the Freight Gangway's sandbags through the last yellow brace, a sawhorse on the viaduct and the approach).
+static var G744: bool = not OS.get_cmdline_user_args().has("--no-g744") and preload("res://scripts/device.gd").tier() == "pc"
+
 ## a barricade somebody started and gave up on: sawhorses, sandbags and cones from a to b with a gap
 func barricade(a: Vector3, b: Vector3, rng: RandomNumberGenerator, gap_u := 0.5, gap_w := 2.6) -> void:
 	var d := b - a; var len := d.length(); var yaw := atan2(d.x, d.z) + PI / 2
@@ -150,12 +169,14 @@ func barricade(a: Vector3, b: Vector3, rng: RandomNumberGenerator, gap_u := 0.5,
 		if absf(mid - len * gap_u) < gap_w * 0.5 + 1.0: u += 0.8; continue
 		var p := a + dir * mid
 		var pick := i % 4
+		_past_end = G744 and mid > len
 		if pick == 0 or pick == 2: prop("sawhorse", p, yaw + rng.randf_range(-0.15, 0.15), 1.0, Vector2.ZERO, true)
 		elif pick == 1: prop("sandbags", p, yaw + rng.randf_range(-0.1, 0.1), 1.0, Vector2.ZERO, true)
 		else:
 			prop("sandbags", p + Vector3(0, 0, 0), yaw, 0.9, Vector2.ZERO, true)
 			prop("cone", p + dir * 0.9 + Vector3(0.3, 0, 0), 0.0, 1.0, Vector2(0, 1.4) if rng.randf() < 0.4 else Vector2.ZERO)
 		u += 2.1; i += 1
+	_past_end = false
 	# the leftover pile they never got to
 	var pile := a + dir * (len * gap_u) + dir.cross(Vector3.UP) * 2.2
 	prop("sandbags", pile, yaw + 0.4, 0.8)
@@ -167,21 +188,10 @@ func crashed_skycar(pos: Vector3, yaw: float, rng: RandomNumberGenerator, fire_ 
 	var car := model("res://models/panic/skycar.glb", pos + Vector3(0, 0.55, 0), yaw, 1.0, Vector2(rng.randf_range(0.18, 0.35), rng.randf_range(-0.4, 0.4)))
 	if car: _fit(car, 4.2)
 	box_collider(pos + Vector3(0, 0.8, 0), Vector3(2.2, 1.6, 4.0), yaw)
-	if not OS.get_cmdline_user_args().has("--no-i880"): _along(get_child(-1), yaw + PI / 2)
 	prop("rubble", pos + Vector3(cos(yaw) * 1.8, 0, -sin(yaw) * 1.8), rng.randf() * TAU, 0.8)
 	if fire_:
 		fire(pos + Vector3(0, 1.2, 0), 1.0)
 		smoke(pos + Vector3(0, 1.8, 0), 1.2, true)
-
-## i880: the car is 4.2 m long along its own X and its block lay across it: shots stopped beside the car and went through its nose. Turned
-## once the level is dressed (turned during the build it moved dirt and loose things all over: they share one row of random numbers) and Vesk is not beside it
-func _along(block: Node3D, yaw: float) -> void:
-	const F265 := preload("res://scripts/level/flake265/flake265.gd")
-	if not is_inside_tree(): await tree_entered
-	if not await F265.wait(self, 8.0, false): return
-	while is_instance_valid(block) and Game.player != null and Game.player.global_position.distance_to(block.global_position) < 6.0:
-		if not await F265.wait(self, 1.0, false): return
-	if is_instance_valid(block): block.rotation.y = yaw
 
 ## scale a model so its longest side is `size` metres, resting on its pivot
 static func _fit(n: Node3D, size: float) -> void:

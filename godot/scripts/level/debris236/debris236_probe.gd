@@ -116,7 +116,7 @@ func _scrap() -> void:
 			if absf(v.y) > 0.001 or Vector2(v.x, v.z).length() > 0.8: continue     # landed (scrap_burst zeroes v.y on a slow landing)
 			var id := n.get_instance_id()
 			if _sb_flag.has(id): continue
-			var pos := n.global_position
+			var pos := n.global_position; pos.y = preload("res://scripts/level/g908/g908.gd").base(p, n) + 0.04     # g908: its lowest point
 			var h := _ray_down(pos + Vector3(0, 0.3, 0), pos + Vector3(0, -3.0, 0))
 			if not h or pos.y - (h.position as Vector3).y > 0.3:
 				_sb_flag[id] = true; c.scrap_float += 1

@@ -39,7 +39,7 @@ static func _grace_ms() -> int:
 ## The bump check for one roller: false while the crew's shared grace runs (it nudges Vesk out instead).
 static func can_bump(m: Node3D) -> bool:
 	if not on(): return true
-	var now := Time.get_ticks_msec()
+	var now := preload("res://scripts/level/f939/f939.gd").ms()
 	if now - _last_bump_ms >= _grace_ms(): return true
 	_nudge(m)
 	return false
@@ -47,7 +47,7 @@ static func can_bump(m: Node3D) -> bool:
 ## After a bump landed: start the crew's grace, shove Vesk clear and roll the roller back.
 static func bumped(m: Node3D, dp: Vector3) -> void:
 	if not on(): return
-	_last_bump_ms = Time.get_ticks_msec()
+	_last_bump_ms = preload("res://scripts/level/f939/f939.gd").ms()
 	m.set("bump_cd", BUMP_GRACE)
 	m.set("backoff", 0.8)
 	var pl: CharacterBody3D = Game.player

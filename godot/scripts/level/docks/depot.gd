@@ -512,9 +512,12 @@ static func _warehouse(L: Node3D, A: Node3D) -> void:
 	looper(L, A, "dock_bot", 1.3, [Vector3(95, 0, 24.5), Vector3(102, 0, 24.5), Vector3(102, 0, 27), Vector3(95, 0, 27)], 1.2, 0.0, Vector3(0.9, 1.2, 0.9))
 	# painted floor lanes, pallets of stock along the walls and slogan banners off the trusses
 	var lane := _m("lane", func(): return M.paint(Color(0.98, 0.78, 0.15)))
-	for zl in [26.5, 34.6]: L.box(Vector3(98, 0.02, zl), Vector3(26, 0.04, 0.25), lane, false)
-	for xl in [86.5, 109.5]: L.box(Vector3(xl, 0.02, 30.5), Vector3(0.25, 0.04, 8.0), lane, false)
-	L.box(Vector3(98, 0.02, 22.8), Vector3(10, 0.04, 2.4), M.hazard(), false)
+	var g810 := preload("res://scripts/level/g810/g810.gd")      # painted on, not boxes (PC)
+	var flat: bool = g810.paint(L, "lane", [[Vector3(98, 0.03, 26.5), 26.0, 0.25], [Vector3(98, 0.03, 34.6), 26.0, 0.25], [Vector3(86.5, 0.031, 30.5), 0.25, 8.0], [Vector3(109.5, 0.031, 30.5), 0.25, 8.0]]) \
+		and g810.paint(L, "mat", [[Vector3(98, 0.03, 22.8), 10.0, 2.4]])
+	for zl in [] if flat else [26.5, 34.6]: L.box(Vector3(98, 0.02, zl), Vector3(26, 0.04, 0.25), lane, false)
+	for xl in [] if flat else [86.5, 109.5]: L.box(Vector3(xl, 0.02, 30.5), Vector3(0.25, 0.04, 8.0), lane, false)
+	if not flat: L.box(Vector3(98, 0.02, 22.8), Vector3(10, 0.04, 2.4), M.hazard(), false)
 	for c in [Vector3(86.4, 0, 15.8), Vector3(90.5, 0, 44.6), Vector3(103.5, 0, 38.8), Vector3(100.5, 0, 15.8), Vector3(97.0, 0, 15.6)]:
 		DocksDressing.place(L, "crates", c, randf() * TAU, randf_range(1.2, 1.8), true)
 	DocksDressing.place(L, "barrels", Vector3(92, 0, 41.2), 0.3, 1.2, true)
@@ -556,7 +559,7 @@ static func _rack(L: Node3D, p: Vector3) -> void:
 		if not fine: L.box(p + Vector3(0, y, 0), Vector3(5.6, 0.12, 1.8), shelf, false)
 		if randf() < 0.85: DocksDressing.place(L, "crates", p + Vector3(randf_range(-1.6, 1.6), y + 0.06, 0), randf() * TAU, 1.1, false)
 	var sb := StaticBody3D.new(); var cs := CollisionShape3D.new(); var sh := BoxShape3D.new()
-	sh.size = Vector3(5.6, 4.0, 1.8); cs.shape = sh; sb.add_child(cs); sb.position = p + Vector3(0, 2.0, 0); L.add_child(sb)
+	sh.size = Vector3(5.6, 4.0, 1.8); cs.shape = sh; sb.add_child(cs); sb.position = p + Vector3(0, 2.0, 0); sb.set_meta("g960_open", true); L.add_child(sb)      # g960: open shelves, no wall
 
 ## a wall along z at x with door gaps [[z0, z1], ...]; a lintel above each gap
 static func _wall_x(L: Node3D, x: float, z0: float, z1: float, h: float, gaps: Array, mat: Material) -> void:
@@ -595,6 +598,7 @@ static func _berth(L: Node3D, A: Node3D) -> void:
 	# a gangway ramp up to it (walkable slope) with posts under the platform
 	var r0 := Vector3(113.2, 0.0, 30); var r1 := Vector3(119.6, 4.0, 30)
 	var ramp: MeshInstance3D = L.box((r0 + r1) / 2 - Vector3(0, 0.15, 0), Vector3(r0.distance_to(r1), 0.3, 2.6), M.deck(Color(0.78, 0.74, 0.7)))
+	preload("res://scripts/level/g935/g935.gd").steel(ramp)      # tread plate (PC)
 	ramp.rotation.z = atan2(r1.y - r0.y, r1.x - r0.x); B574.ramp(ramp, r0.distance_to(r1), 0.3, 2.6, L.mat_dark)
 	for pz in [27.4, 32.6]: B574.column(L.box(Vector3(120, 1.8, pz), Vector3(0.4, 3.6, 0.4), L.mat_dark, false), 0.4, 3.6)
 	L.railing(119.5, 27, 123, 27, 4.0); L.railing(119.5, 33, 123, 33, 4.0)

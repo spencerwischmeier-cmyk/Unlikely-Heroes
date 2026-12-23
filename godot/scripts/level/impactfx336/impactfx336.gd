@@ -36,7 +36,7 @@ const WORDS := [
 	["flatbed", "metal"], ["forklift", "metal"], ["barrel", "metal"], ["bollard", "metal"], ["vent_stack", "metal"], ["lamp_post", "metal"],
 	["generator", "metal"], ["turbine", "metal"], ["antenna", "metal"], ["water_tower", "metal"], ["gantry", "metal"], ["control_hut", "metal"],
 	["vault", "metal"], ["dish", "metal"], ["shack", "metal"], ["grate", "metal"], ["girder", "metal"],
-	["sandstone", "stone"], ["fountain", "stone"], ["chimney", "stone"], ["rock", "stone"], ["planter", "stone"], ["brick", "stone"],
+	["sandstone", "stone"], ["plaster", "stone"], ["limestone", "stone"], ["fountain", "stone"], ["chimney", "stone"], ["rock", "stone"], ["planter", "stone"], ["brick", "stone"],
 	["crate", "wood"], ["wood", "wood"], ["plank", "wood"], ["timber", "wood"], ["bench", "wood"], ["porch_chair", "wood"],
 	["cable_spool", "wood"], ["tea_house", "wood"], ["spice_stall", "wood"], ["pier", "wood"], ["boardwalk", "wood"],
 ]
@@ -63,7 +63,7 @@ static func index_slices(n: Node) -> void:
 	var found: Variant = await preload("res://scripts/level/load501/load501.gd").walk(Game.level, _look, n)
 	if found == null: return
 	var all: Array = found
-	if preload("res://scripts/level/load498/load498.gd").ON and not await preload("res://scripts/level/flake265/flake265.gd").frame(n): return
+	if preload("res://scripts/level/load498/load498.gd").ON and not await preload("res://scripts/level/o838/o838.gd").frame(n): return
 	var k := 0
 	var ts := Time.get_ticks_usec()
 	for gi in all:
@@ -85,7 +85,7 @@ static func index_slices(n: Node) -> void:
 				if not _grid.has(key): _grid[key] = []
 				(_grid[key] as Array).append(rec if SHARE else [bb.grow(0.15), cl, v])
 		if preload("res://scripts/level/load498/load498.gd").due(ts, k % 800 == 0):
-			if not await preload("res://scripts/level/flake265/flake265.gd").frame(n): return
+			if not await preload("res://scripts/level/o838/o838.gd").frame(n): return
 			ts = Time.get_ticks_usec()
 	ready = true
 	print("[impactfx336] index %d meshes, %d cells" % [all.size(), _grid.size()])

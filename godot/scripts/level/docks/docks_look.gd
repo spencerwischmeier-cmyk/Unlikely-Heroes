@@ -114,8 +114,20 @@ func blimp(home: Vector3, post: Vector3) -> void:
 	n_props += 2
 	blimps.append([mi, rope, home, post, yaw, randf() * TAU])
 
+const O775 := preload("res://scripts/level/o775/o775.gd")     # o775: idle work left out
+const Rest736 := preload("res://scripts/level/o736/rest736.gd")
+var _r_blimps: Rest736
+var _r_cranes: Rest736
+
 func _process(dt: float) -> void:
 	t += dt
+	if not O775.ON: _pose_blimps(dt); _pose_cranes(dt); return
+	if _r_blimps == null:
+		_r_blimps = Rest736.new(self, "dock blimps", _pose_blimps, func(): return blimps.map(func(b): return b[0]) + blimps.map(func(b): return b[1]), Vector3(1.5, 1.5, 1.5))
+		_r_cranes = Rest736.new(self, "dock cranes", _pose_cranes, func(): return cranes.map(func(c): return c[0]), Vector3(20, 1, 20))
+	_r_blimps.run(dt); _r_cranes.run(dt)
+
+func _pose_blimps(_dt: float) -> void:
 	for b in blimps:
 		var mi: Node3D = b[0]; var rope: Node3D = b[1]
 		var ph: float = b[5]
@@ -129,6 +141,8 @@ func _process(dt: float) -> void:
 		var up := (nose - a).normalized()
 		var side := up.cross(Vector3.FORWARD if absf(up.z) < 0.9 else Vector3.RIGHT).normalized()
 		rope.global_basis = Basis(side, up, side.cross(up)).orthonormalized().scaled_local(Vector3(1, ln, 1))
+
+func _pose_cranes(_dt: float) -> void:
 	for c in cranes:
 		var mi: Node3D = c[0]
 		# slew out, hold, slew back: a smoothed sine reads like a driver at work

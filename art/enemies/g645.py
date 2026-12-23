@@ -1,6 +1,6 @@
 """g645: bakes the bots' close-up finish (PC) from the paint and shape already there, as art/citizens/g644.py does for citizens.
 
-For the roller (also the Plated Roller), the work crew bot (also the Crew Chief) and the hornet, in godot/models/citizens/looks/
+For the roller (also the Plated Roller), the work crew bot (also the Crew Chief), the hornet and (g753) the Crane Bot, in godot/models/citizens/looks/
 (web/build.sh leaves that folder out):
   g645_<kind>_normal.webp 2048 px: the old normals plus paint that stands proud where it has chipped off, a sprayed surface,
                          shallow dents, scratches, cast grain on the dark plates and a brushed look on bare metal
@@ -26,12 +26,14 @@ sys.path.insert(0, os.path.join(ROOT, "art", "citizens"))
 from g644 import noise, raster, save, shade, sm, spread, unit, up, C
 
 N, M = 2048, 1024
-KINDS = {"roller": 2, "crew_roller": 2, "hornet": 3}
+KINDS = {"roller": 2, "crew_roller": 2, "hornet": 3, "crane_base": 1, "crane_cab": 1, "crane_magnet": 1}
+SCALE = {"crane_base": 2.4, "crane_cab": 2., "crane_magnet": 2.}      # g753: bigger machines, seen from further off: dents and scratches this much bigger
+SMALL = {"crane_magnet": 2}                                          # normals saved this much smaller
 CHIP = .0011                # how thick the paint is, in meters
 
 
 def pictures(k):
-    d = open(os.path.join(ROOT, "godot", "models", k + ".glb"), "rb").read()
+    d = open(os.path.join(ROOT, "godot", "models", "chars" if k.startswith("crane_") else "", k + ".glb"), "rb").read()
     n = struct.unpack("<I", d[12:16])[0]
     j = json.loads(d[20:20 + n]); b = d[28 + n:]
     out = []
@@ -39,6 +41,25 @@ def pictures(k):
         v = j["bufferViews"][j["images"][i]["bufferView"]]; o = v.get("byteOffset", 0)
         out.append(np.asarray(Image.open(io.BytesIO(b[o:o + v["byteLength"]])).convert("RGB"), np.float32))
     return out
+
+
+def chips(pic, p, ao, hit):
+    """g753, the Crane Bot's chassis: chips, scuffs and grime painted into broad clean panels, like the ones on his jib and legs"""
+    f = lambda c, seed: noise(p / c, seed).reshape(N, N)
+    col = np.stack([up(pic[..., i], N) for i in range(3)], -1)
+    lab = C.to_lab(col.astype(float)); paint = np.clip((np.hypot(lab[..., 1], lab[..., 2]) - 14) / 14, 0, 1)
+    seam = np.clip(.95 - up(ao, N), 0, .5)
+    n = f(.045, 80) + .45 * f(.016, 81) + .55 * f(.22, 82) + .8 * seam
+    chip = sm(.62, .74, n); edge = sm(.52, .62, n) * (1 - chip)       # bare dark steel, with a pale rim of primer
+    grime = np.clip(.5 * f(.3, 83) + .3 * f(.09, 84) + 1.1 * seam, 0, 1)
+    scr = scratches(p, 60).reshape(N, N)
+    col = col * (1 - .38 * (grime * paint)[..., None]) * (1 + .16 * (scr * paint)[..., None])
+    w = (edge * paint * .45)[..., None]; col = col * (1 - w) + np.array([205, 168, 120]) * w
+    w = (chip * paint * .92)[..., None]; col = col * (1 - w) + (np.array([58, 48, 44]) * (1 + .25 * f(.012, 85)[..., None])) * w
+    ed = ndi.distance_transform_edt(~hit, return_distances=False, return_indices=True)
+    col = np.clip(col[ed[0], ed[1]], 0, 255)
+    print("   chips on %.1f %% of the paint" % (100 * (chip * paint)[hit].sum() / paint[hit].sum()))
+    return col
 
 
 def scratches(p, seed):
@@ -58,6 +79,7 @@ def bake(d, k):
     for i in range(KINDS[k]):
         g = lambda part, t, c: np.fromfile(os.path.join(d, "%s%d_%s.bin" % (k, i, part)), t).reshape(-1, c)
         v, n, t, uv, tri = g("v", "<f4", 3), g("n", "<f4", 3), g("t", "<f4", 4), g("uv", "<f4", 2), g("i", "<i4", 3)
+        v = v / SCALE.get(k, 1)
         a, h = raster(uv, tri, np.hstack([v, n, t]), size)
         A[h] = a[h]; hit |= h
         b, h = raster(uv, tri, np.hstack([v, n]), 512)
@@ -67,6 +89,9 @@ def bake(d, k):
     tan = unit(A[..., 6:9] - nor * (A[..., 6:9] * nor).sum(-1, keepdims=True))
     bit = np.cross(nor, tan) * np.sign(A[..., 9:10])
     pic, mr, old = pictures(k)
+    if k == "crane_base":
+        col = chips(pic, pos.reshape(-1, 3), spread(ao, h5), hit); save(col, os.path.join(ROOT, "godot", "models", "citizens", "looks", "g645_%s_color.webp") % k)
+        pic = col.reshape(M, 2, M, 2, 3).mean((1, 3)).astype(np.float32)
     lab = C.to_lab(pic.astype(float)); mr = mr / 255; old = old / 127.5 - 1
     rough, metal = mr[..., 1], mr[..., 2]
     chroma, L = np.hypot(lab[..., 1], lab[..., 2]), lab[..., 0]
@@ -110,7 +135,8 @@ def bake(d, k):
     keep = ~off; nx = np.where(keep, nx[ed[0], ed[1]], 0); ny = np.where(keep, ny[ed[0], ed[1]], 0)
     out = os.path.join(ROOT, "godot", "models", "citizens", "looks", "g645_%s_%s.webp")
     img = np.stack([nx * 127.5 + 127.5, ny * 127.5 + 127.5, np.full_like(nx, 255)], -1)
-    save(img, out % (k, "normal"))
+    q = SMALL.get(k, 1)
+    save(img.reshape(N // q, q, N // q, q, 3).mean((1, 3)) if q > 1 else img, out % (k, "normal"))
 
     ao = spread(ao, h5)
     small = lambda a: a.reshape(N, N)[ed[0], ed[1]].reshape(M, 2, M, 2).mean((1, 3))

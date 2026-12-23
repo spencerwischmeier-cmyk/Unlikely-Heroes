@@ -54,6 +54,7 @@ static func crisp(src: StandardMaterial3D) -> ShaderMaterial:
 	if _cache.has(src): return _cache[src]
 	var m := ShaderMaterial.new(); m.shader = preload("res://scripts/level/rust585/rust585.gd").patch(load(SHADER))   # ragged rust (PC)
 	m.set_shader_parameter("tint", src.albedo_color)
+	m.set_shader_parameter("belly", 1.0 if preload("res://scripts/level/g874/g874.gd").ON else 0.0)
 	_cache[src] = m
 	return m
 
@@ -79,7 +80,7 @@ func _containers(late := false) -> void:
 			for i in mi.get_surface_override_material_count():
 				var m := mi.get_surface_override_material(i)
 				if m and _cmap.has(m):
-					mi.mesh = CMesh.get_mesh(); mi.set_surface_override_material(0, _cmap[m]); swapped += 1
+					mi.mesh = CMesh.get_mesh(); mi.set_surface_override_material(0, preload("res://scripts/level/g812/g812.gd").paint(mi, _cmap[m])); swapped += 1
 					break
 		elif node is MultiMeshInstance3D:
 			var mmi := node as MultiMeshInstance3D

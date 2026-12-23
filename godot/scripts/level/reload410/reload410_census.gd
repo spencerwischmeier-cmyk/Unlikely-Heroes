@@ -209,7 +209,8 @@ func _bad(h: Dictionary) -> bool:
 ## than the ordinary churn of a level (a few freed pickups, bots), or all it holds is freed
 func _stale(x: Dictionary, y: Dictionary) -> bool:
 	var fy := int(y.get("freed", 0)) + int(y.get("out_tree", 0)); var fx := int(x.get("freed", 0)) + int(x.get("out_tree", 0))
-	return (fy > 0 and fy >= int(y.get("objs", 0))) or fy > fx * 2 + 4
+	var spare: bool = int(x.get("out_tree", 0)) > 0 and int(x.get("out_tree", 0)) == int(x.get("objs", 0)) and int(y.get("out_tree", 0)) == int(x.get("out_tree", 0)) and int(y.get("freed", 0)) == 0      # t859: all off the tree on the first load too: parts made ahead (o638's cranks)
+	return (fy > 0 and fy >= int(y.get("objs", 0)) and not spare) or fy > fx * 2 + 4
 
 func _print_census(c: Dictionary) -> void:
 	var bad := 0
@@ -251,6 +252,7 @@ func _finish() -> void:
 		for r in rows.slice(0, 140): print("[reload410]   %s" % r[1])
 	var f := FileAccess.open("user://reload410_census.json", FileAccess.WRITE)
 	if f: f.store_string(JSON.stringify(L, " ")); f.close()
+	print("[reload410] %s" % ("ALL PASS" if fails == 0 else "FAILED"))
 	print("[reload410] DONE %d stale holders in later loads (%.0f s)" % [fails, (Time.get_ticks_msec() - int(st.t0)) / 1000.0])
 	Game.remove_meta(KEY)
 	get_tree().quit(0 if fails == 0 else 1)

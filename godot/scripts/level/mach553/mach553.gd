@@ -39,7 +39,7 @@ static func _vent(b: T.Build) -> void:
 	for k in 8:
 		var n := Vector3(sin((k + 0.5) * TAU / 8.0), 0, cos((k + 0.5) * TAU / 8.0))
 		b.bolt(dark, n * 0.519 + Vector3(0, 2.86, 0), n, 0.02)
-	b.lathe(drum, [Vector2(0.415, 0.36), Vector2(0.47, 0.345), Vector2(0.52, 0.345), Vector2(0.52, 0.3)], 40)
+	b.lathe(drum, preload("res://scripts/level/g932/g932.gd").up([Vector2(0.415, 0.36), Vector2(0.47, 0.345), Vector2(0.52, 0.345), Vector2(0.52, 0.3)]), 40)   # g932
 	for k in 12:
 		var n := Vector3(sin((k + 0.5) * TAU / 12.0), 0, cos((k + 0.5) * TAU / 12.0))
 		b.bolt(dark, n * 0.495 + Vector3(0, 0.345, 0), Vector3.UP, 0.018)

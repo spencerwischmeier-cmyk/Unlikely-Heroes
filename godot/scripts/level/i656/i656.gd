@@ -11,6 +11,7 @@ extends Node
 ## Existing sounds and effects only. No colliders, lights or new props; no cover, route, reward or damage changes.
 ##   PROPS    (i761) crates, barrels, carts and market goods tip and settle; its list is in scripts/level/i761/i761.gd
 ## `--no-i656-lamps|light|sacks|wires|props` = off one by one; `--i656-log`; `--i656-test`; `--i656-cost`; `--i656-shots=<prefix>`.
+const F887 := preload("res://scripts/level/f887/f887.gd")   # f887: people keep the right time on a slow PC
 const REC := preload("res://scripts/level/i656/i656_rec.gd")
 const I881 := preload("res://scripts/level/i881/i881.gd")   # chips from what a shot flies through
 const L882 := preload("res://scripts/level/l882/l882.gd")   # birds on it take off
@@ -253,6 +254,7 @@ func _answer(e: Dictionary, dir: Vector3, power: float, at: Vector3) -> void:
 		if e.has("mm"): Fix499.drawn_mm(e.mm)
 	stats.answers += 1
 	L882.tipped(e, at)
+	if power > 0.45: preload("res://scripts/level/l917/l917.gd").ping(at, 0)     # l917: people beside it jump or look
 	kicked[e.name] = int(kicked.get(e.name, 0)) + 1
 	var w: Array = e.w
 	if w[0] == "sack" and power > 0.5 and not B394.in_fight(): FX.dust(at, 3, 0.45)
@@ -262,7 +264,7 @@ func _answer(e: Dictionary, dir: Vector3, power: float, at: Vector3) -> void:
 # ------------------------------------------------------------------ per frame
 func _process(dt: float) -> void:
 	var t0 := Time.get_ticks_usec()
-	_tick(minf(dt, 0.05))
+	_tick(F887.cap(dt))
 	us = Time.get_ticks_usec() - t0
 
 func _tick(dt: float) -> void:

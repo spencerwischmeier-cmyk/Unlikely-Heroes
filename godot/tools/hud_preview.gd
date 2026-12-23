@@ -110,6 +110,7 @@ func _ready() -> void:
 	Game.data.collected = {"skyharbor:washer:w1": true, "skyharbor:page:p1": true, "skyharbor:page:p2": true}
 	hud = Hud.new(); hud.combat = combat; hud.player = player; add_child(hud)
 	Game.hud = hud
+	if OS.get_cmdline_user_args().has("--large"): hud.sub_large = true      # o865: Large text
 	await get_tree().process_frame
 	combat.nuts_changed.emit(1240)
 	match state:

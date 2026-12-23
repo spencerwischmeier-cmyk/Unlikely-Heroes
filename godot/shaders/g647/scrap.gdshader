@@ -11,10 +11,12 @@ uniform float grime = 0.75;
 uniform float pit_depth = 0.5;
 uniform sampler2D pit_nrm : hint_normal, filter_linear_mipmap, repeat_enable;
 uniform float pit_scale = 2.5;
+uniform float g841 = 0.0;      // 1 = a long beam's dents are not stretched with it
 
 varying vec3 wpos;
 varying vec3 wnrm;
 varying vec4 tint;
+varying vec2 uvm;
 
 float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float noise(vec3 x) {
@@ -28,6 +30,11 @@ void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wnrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	tint = COLOR;
+	// UV is in metres of the unstretched piece. Along an axis the piece is stretched, the dents repeat that much more often
+	vec3 sc = max(vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz)), vec3(1.0));
+	vec3 at = abs(TANGENT); vec3 ab = abs(BINORMAL);
+	vec2 k = vec2(at.x > max(at.y, at.z) ? sc.x : (at.y > at.z ? sc.y : sc.z), ab.x > max(ab.y, ab.z) ? sc.x : (ab.y > ab.z ? sc.y : sc.z));
+	uvm = UV * mix(vec2(1.0), k, g841);
 }
 
 // x = paint gone, y = rust, z = height in millimetres. `k` 1 up close .. 0 far off, `f` the same for the finest grain
@@ -82,7 +89,7 @@ void fragment() {
 	ROUGHNESS = clamp(mix(0.38 + 0.2 * n1 + film, 0.26 + 0.16 * grain, chipm) + rr * 0.5 + up * 0.1, 0.05, 1.0);
 	CLEARCOAT = (1.0 - chipm) * (1.0 - rr) * 0.35;
 	CLEARCOAT_ROUGHNESS = 0.35;
-	NORMAL_MAP = texture(pit_nrm, UV * pit_scale).rgb;
+	NORMAL_MAP = texture(pit_nrm, uvm * pit_scale).rgb;
 	NORMAL_MAP_DEPTH = pit_depth * (mix(0.3, 0.12, k) + rr * mix(1.4, 0.8, k) + chipm * mix(0.4, 0.15, k));
 	if (k > 0.01) {      // the thickness of the paint and the rust, from the heights right next to this spot
 		vec3 n = normalize(wnrm);

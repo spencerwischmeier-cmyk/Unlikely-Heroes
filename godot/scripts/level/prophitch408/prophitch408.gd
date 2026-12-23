@@ -96,7 +96,7 @@ func _process(_dt: float) -> void:
 			var n := 0
 			while _asked < _todo.size() and n < 4:
 				var j: Array = _todo[_asked]; _asked += 1
-				if j[1] is String: ResourceLoader.load_threaded_request(j[1]); n += 1
+				if j[1] is String: preload("res://scripts/level/o838/o838.gd").ask(j[1]); n += 1
 			_acct(t0, "request")
 			return
 		# collect the loaded files a few a frame, then start the decode on a frame of its own

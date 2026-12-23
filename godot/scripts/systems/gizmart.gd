@@ -166,7 +166,7 @@ func _open(i: int, pause := true) -> void:
 	if fresh:
 		Snd.bark("gizmart", "restock"); hello_cd = 20.0
 		info_text = "NEW STOCK! Gizmart restocks as Skyharbor gets less broken."
-	elif hello_cd <= 0.0: Snd.bark("gizmart", "hello"); hello_cd = 20.0
+	elif hello_cd <= 0.0 and not preload("res://scripts/level/l858/l858.gd").citizen_talks(): Snd.bark("gizmart", "hello"); hello_cd = 20.0     # l858: not over a citizen's thank-you
 	if rows.size() > 0: rows[0].button.grab_focus()
 	E495.opened(self, fresh)
 
@@ -186,7 +186,7 @@ func _close() -> void:
 	Game.input_locked = false
 	Input.mouse_mode = prev_mouse
 	Snd.play("ui_back", -4)
-	if not (Snd.voice_player and Snd.voice_player.playing): Snd.bark("gizmart", "bye")
+	if not (Snd.voice_player and Snd.voice_player.playing) and not preload("res://scripts/level/l858/l858.gd").citizen_talks(): Snd.bark("gizmart", "bye")     # l858
 
 ## A blurb with its "{fire}" button worded for the device in hand (hint_devices.gd's rule: touch, pad, keyboard),
 ## e.g. "Click again" / "Pull RT again" / "Tap FIRE again". The token may start a sentence or sit mid-sentence.
@@ -600,6 +600,7 @@ func _draw_panel() -> void:
 			HD.text(ci, font, Vector2(ax - 20, ay + 6), "MORE STOCK", 17, GREEN, 2, 4)
 		if scroll.scroll_vertical > 2:
 			var ay2 := ROWS_Y - 10.0 - bob
+			if preload("res://scripts/level/f861/f861.gd").ON and not Tune.is_off(): ax = r.size.x - 222.0      # f861: beside the nib chip, not on its count
 			ci.draw_colored_polygon(PackedVector2Array([Vector2(ax - 11, ay2 + 6), Vector2(ax + 11, ay2 + 6), Vector2(ax, ay2 - 7)]), GREEN)
 	var info_col := Color(0.88, 1, 0.88)
 	if info_text.begins_with("You need") or info_text.begins_with("Not enough"): info_col = Color(1, 0.6, 0.5)
