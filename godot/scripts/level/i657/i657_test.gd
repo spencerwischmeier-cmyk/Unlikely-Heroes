@@ -13,6 +13,7 @@ var prefix := ""
 var fails := 0
 var _landed := ""       # the colour of his own puff in the step he landed
 var spots := {}          # kind -> [[place, the old answer]]
+var agreed := {}         # the same, where the old rule said the same
 
 func _ready() -> void:
 	L = get_parent()
@@ -31,10 +32,17 @@ func _frames(n: int) -> void:
 	for i in n: if not await F265.frame(self, true): return
 
 func _run() -> void:
-	while Game.player == null or L.get_node_or_null("I657") == null or not L.get_node("I657").ready_: if not await F265.frame(self): return
+	for i in 9000:      # t787: with i657 off (no node: it is hung up before this test) it never comes: that is a failure, not a wait
+		if L.get_node_or_null("I657") == null: break
+		if Game.player != null and L.get_node_or_null("I657") != null and L.get_node("I657").ready_: break
+		if not await F265.frame(self): return
+	if L.get_node_or_null("I657") == null or not L.get_node("I657").ready_:
+		_check("the index of drawn pieces is there", false); get_tree().quit(1); return
 	pl = Game.player; K = L.get_node("Kick216"); I = L.get_node("I657")
 	_check("index ready at frame %d, %d drawn pieces" % [I._frames, I.drawn.ids.size()], I.drawn.ids.size() > 5000)
 	await _find()
+	# t787: a kind the footsteps name right everywhere by now (tile) is still tried, on the spots where both rules agree
+	for k: String in MUST: if not spots.has(k) and agreed.has(k): spots[k] = agreed[k]
 	if prefix != "": await _stills(); get_tree().quit(); return
 	var n0: Dictionary = I.stats.duplicate()
 	for k: String in KINDS:
@@ -62,6 +70,9 @@ func _find() -> void:
 	var sp: PhysicsDirectSpaceState3D = get_viewport().world_3d.direct_space_state
 	var body := PhysicsShapeQueryParameters3D.new(); body.shape = CapsuleShape3D.new(); body.collision_mask = 1; body.exclude = [pl.get_rid()]
 	body.shape.radius = 0.8; body.shape.height = 5.0
+	# t787: and nothing low beside his feet either (it caught only what stands over 0.9 m): he landed on the rim of the loft's fan, not the tiles
+	var low := PhysicsShapeQueryParameters3D.new(); low.shape = CylinderShape3D.new(); low.collision_mask = 1; low.exclude = [pl.get_rid()]
+	low.shape.radius = 0.7; low.shape.height = 0.9
 	var isl: Dictionary = L.islands
 	for k: String in isl:
 		var r: Rect2 = isl[k]; var top := float(L.heights.get(k, 0.0)) + 10.0
@@ -76,7 +87,8 @@ func _find() -> void:
 					var p: Vector3 = h.position; y = p.y - 0.3
 					if (h.normal as Vector3).y < 0.95: continue
 					body.transform.origin = p + Vector3(0, 3.4, 0)
-					if not sp.intersect_shape(body, 1).is_empty(): continue
+					low.transform.origin = p + Vector3(0, 0.55, 0)
+					if not sp.intersect_shape(body, 1).is_empty() or not sp.intersect_shape(low, 1).is_empty(): continue
 					var kd := String(I._ask(p))
 					if not K.LOOK.has(kd) or (spots.get(kd, []) as Array).size() >= 6: continue
 					var same := true          # the same all round his feet, or he slides onto something else
@@ -84,7 +96,11 @@ func _find() -> void:
 					if not same: continue
 					pl.global_position = p + Vector3(0, 0.02, 0); Snd.director.cur_island = k
 					I.ready_ = false; var old: String = K._surface(); I.ready_ = true
-					if old == kd or old == "water": continue
+					if old == "water": continue
+					if old == kd:
+						if not agreed.has(kd): agreed[kd] = []
+						if agreed[kd].size() < 4: agreed[kd].append([p, old])
+						continue
 					if not spots.has(kd): spots[kd] = []
 					spots[kd].append([p, old])
 				z += 1.5
