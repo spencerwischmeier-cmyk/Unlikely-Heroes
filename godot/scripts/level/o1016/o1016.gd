@@ -4,6 +4,8 @@ extends RefCounted
 ##          20 s after a load. Now each asks the props near it: by_cell() below.
 ##   chief  as the Crew Chief drops in, chief423 lists what stands on his deck: up to nine searches of the whole level and every rivet
 ##          of it, about 80 ms in one frame. Now one search, SLICE_US a frame (chief_finds, Turn): done well before he lands.
+##   i881   (not a long frame) quitting while it reads the small props' shapes, for a few seconds after a load, crashed the game as
+##          it closed. It waits for the one it has begun (i881._end).
 const F := preload("res://scripts/level/o838/o838.gd")       # frame() ends with its node
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-o1016") and preload("res://scripts/device.gd").tier() == "pc"
 const CELL := 4.0
