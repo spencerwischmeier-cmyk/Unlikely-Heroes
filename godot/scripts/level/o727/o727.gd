@@ -73,6 +73,7 @@ std transparency=1 blend_mode=1 vertex_color_use_as_albedo texture_filter=3 text
 std transparency=1 cull_mode=2 depth_draw_mode=2 shading_mode=1 vertex_color_use_as_albedo texture_filter=5 texture_repeat @prim
 std transparency=1 depth_draw_mode=2 shading_mode=1 vertex_color_use_as_albedo vertex_color_is_srgb normal_enabled texture_filter=5 texture_repeat @prim
 std transparency=1 depth_draw_mode=2 shading_mode=1 vertex_color_use_as_albedo texture_filter=5 texture_repeat @34359738399/3
+std cull_mode=2 shading_mode=1 texture_filter=3 texture_repeat distance_fade_mode=2 @prim
 std transparency=1 cull_mode=2 vertex_color_use_as_albedo texture_filter=5 texture_repeat billboard_keep_scale proximity_fade_enabled distance_fade_mode=1 @prim
 std transparency=1 shading_mode=1 normal_enabled texture_filter=3 @prim
 std transparency=1 vertex_color_use_as_albedo texture_filter=3 texture_repeat billboard_mode=3 billboard_keep_scale distance_fade_mode=1 @prim
