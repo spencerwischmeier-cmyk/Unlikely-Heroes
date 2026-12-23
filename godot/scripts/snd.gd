@@ -679,6 +679,7 @@ func bark(who: String, kind: String, chance := 1.0) -> void:
 	var ids := []
 	var pre := "%s_%s_" % [who, kind]
 	for k in script_lines: if k.begins_with(pre): ids.append(k)
+	ids = load("res://scripts/level/l1082/l1082.gd").fit(ids)     # l1082: no talk of bots with none left
 	if audio20 and ids.size() > 1: ids.erase(_bark_last.get(set_, ""))
 	if ids.size() > 0:
 		var id: String = preload("res://scripts/level/dodgerctx405/dodgerctx405.gd").pick(ids)   # dodgerctx405: an unheard line of the set first
