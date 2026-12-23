@@ -265,7 +265,7 @@ func _process(dt: float) -> void:
 	if S500.ON and P193.ON: near = _near500.pick(_units, lens, NEAR)     # spike500: picked a slice a frame
 	else: near = P193.near_units(P238.coarse(_units, lens) if P238.ON else _units, lens, NEAR) if P193.ON else _units     # perf193: only the units near the lens
 	if S500.CHECK: S500.check_near(near, _units, lens, NEAR)
-	if S500.tris != null: S500.tris.step()
+	if S500.tris != null: S500.tris.step(); S500.tris.tidy(_units, lens, NEAR, dt)     # o718: far ones are let go
 	if _chk != null: _chk.before(self)
 	if o6: near = O636.awake(near)
 	for u in near:
