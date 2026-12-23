@@ -204,6 +204,7 @@ func _build_laundry(a496: Node) -> void:
 
 func _mi(host: Node3D, mm: MultiMesh, mat: Material, nm: String) -> void:
 	var mi := MultiMeshInstance3D.new(); mi.name = nm; mi.multimesh = mm; mi.material_override = mat
+	if preload("res://scripts/level/f755/f755.gd").ON: preload("res://scripts/level/fix499/fix499.gd").drawn(mi)     # f755: the washing and its posts are placed in _process
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	host.add_child(mi)
 
