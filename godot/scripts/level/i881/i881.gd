@@ -12,6 +12,7 @@ static func on() -> bool: return not OFF and I798.on()
 
 const M319 := preload("res://scripts/level/mem319/mem319.gd")
 ## the small things a shot flies through -> what they are made of. The cases had no surface in i798's list
+const F1036 := preload("res://scripts/level/f1036/f1036.gd")   # f1036: a job nobody picks up before the game closes
 const KINDS := ["cone", "duffel", "sandbags", "sawhorse", "mk_jars", "mk_baskets", "mk_stools", "mk_crate_spill", "mk_crate_fruit", "mk_sacks", "mk_spice_sacks",
 	"mk_rug_rolls", "mk_tarp_pile"]
 const CASES := { "suitcase_teal": "cloth", "suitcase_coral": "cloth", "suitcase_mustard": "cloth" }
@@ -80,9 +81,8 @@ static func read(frame: int) -> void:
 	if f.size() < 3: return
 	var o := { tm = TriangleMesh.new(), ok = false }
 	_job = [WorkerThreadPool.add_task(func(): o.ok = o.tm.create_from_faces(f)), k[0], o]
-	var root := (Engine.get_main_loop() as SceneTree).root; var end := Callable(load("res://scripts/level/i881/i881.gd"), "_end")
-	if preload("res://scripts/level/o1016/o1016.gd").ON and not root.tree_exited.is_connected(end): root.tree_exited.connect(end)
+	F1036.at_quit(finish)
 
-## o1016: the game closes: a job nobody comes back for is freed by the engine after GDScript itself is gone, and it crashes there
-static func _end() -> void:
-	if not _job.is_empty(): WorkerThreadPool.wait_for_task_completion(_job[0]); _job = []
+## the game closes with one still out (f1036)
+static func finish() -> void:
+	if not _job.is_empty(): WorkerThreadPool.wait_for_task_completion(_job[0]); _job = []; _todo.clear()

@@ -197,7 +197,7 @@ static func _end_play() -> void:
 	if L614.LOG or CHECK: print("[load614] in play: %d from disk in %d ms, %d drawn, %d of them not kept%s" % [stats.hit, stats.us / 1000, stats.drawn, stats.refused, ", check: %d different" % stats.bad if CHECK else ""])
 	if _new > 0:
 		var task := WorkerThreadPool.add_task(_write.bind(_have, _play_path(), _stamp), false, "load614")
-		if O1018: preload("res://scripts/level/f756/f756.gd").track(task)
+		if O1018 or preload("res://scripts/level/f1036/f1036.gd").ON: preload("res://scripts/level/f756/f756.gd").track(task)
 	_have = {}
 
 static func _write(have: Dictionary, path: String, stamp: String) -> void:

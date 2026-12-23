@@ -5,6 +5,9 @@
 ##       "Trying to cast a freed object" for each one near Vesk (props211.gd `_swing`, `_poke`). A blast could do the same (blast393.gd).
 ##       So did every shot, landing and run past one, frame after frame, for as long as it stayed listed: the prop systems (react44, react71,
 ##       react73) now hear when a prop leaves the tree and take it off their lists before they use them again. Nothing runs while none leaves.
+## CLOSING  The game aborted as it closed, about once in 60 times. i881 has the search trees of 40 small props built on a worker thread, one
+##       every 8 frames; closed before the last one was picked up, the engine threw that job away after it had taken GDScript down, and the job
+##       held the last reference to the script (i881.gd: now picked up at the quit). load614's list of shapes met in play is waited for too.
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-f1036")
 
 ## True when `cover` (Seams340Black) belongs to a quit from a level that is already gone.
@@ -43,3 +46,9 @@ static func tidy(R: Node) -> bool:
 		for i in range(L.size() - 1, -1, -1):
 			if gone(L[i]): L.remove_at(i)
 	return out
+
+## Runs a script's static function once, when the game closes (the root leaves the tree only then), while scripts still work.
+static func at_quit(f: Callable) -> void:
+	if not ON: return
+	var root := (Engine.get_main_loop() as SceneTree).root
+	if not root.tree_exited.is_connected(f): root.tree_exited.connect(f)
