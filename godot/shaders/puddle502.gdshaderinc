@@ -6,6 +6,7 @@ uniform float edge = 0.8;
 uniform vec3 tint : source_color = vec3(0.05, 0.07, 0.085);
 uniform float body = 0.62;       // how much the water hides of the floor, looking straight down
 uniform float film = 0.0;        // oil: a thin colour film
+uniform float film1033 = 0.0;    // g1033: 1 = its colours in narrow, duller bands, as a film on dark oil has them
 uniform float lip_k = 1.0;       // g646: how bright the water's lip is (on the PC renderer it read as a white outline)
 uniform float near_out = 0.0;    // g646: inside this many metres the twin with the mirror takes over (0 = draw everywhere)
 uniform float damp654 = 0.0;     // g654: 1 = damp floor all round, fading out unevenly
@@ -65,7 +66,9 @@ void fragment() {
 	vec3 col = mix(tint, vec3(0.0024, 0.002, 0.0028), oil654);
 	if (film_ > 0.0) {
 		float ph = vn(wp * 2.2) * 5.0 + vn(wp * 6.0) * 1.6 + nv * 3.0;
+		ph += film1033 * (vn(wp * 3.1 + 11.0) * 6.0 + vn(wp * 15.0) * 0.7);
 		vec3 rb = 0.5 + 0.5 * cos(6.2832 * (ph * 0.35 + vec3(0.0, 0.33, 0.67)));
+		rb = mix(rb, vec3(dot(rb, vec3(0.33))) * 0.7, 0.45 * film1033);
 		col = mix(col, rb * 0.13, film_ * deep * smoothstep(0.1, 0.6, vn(wp * 1.1 + 3.0)));
 	}
 	float lip = water * (1.0 - smoothstep(0.02, 0.09 + aa, s));      // the water's lip catches a little light
