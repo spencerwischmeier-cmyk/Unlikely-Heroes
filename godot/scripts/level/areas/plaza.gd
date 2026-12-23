@@ -12,6 +12,7 @@ extends RefCounted
 const M := preload("res://scripts/mats.gd")
 const Look501 := preload("res://scripts/level/look501/look501.gd")
 const O834 := preload("res://scripts/level/o834/o834.gd")
+const I947 := preload("res://scripts/level/i947/i947.gd")
 const G503 := preload("res://scripts/level/goods503/goods503.gd")
 const C94 := preload("res://scripts/level/card94/card94.gd")
 const LIFE := preload("res://scripts/level/plaza/plaza_life.gd")
@@ -882,8 +883,8 @@ static func _merge_static() -> void:
 		var gk: Variant = C325.merge_key(mi, m)   # cam325: each shop's awning cloth merges on its own (a camera unit)
 		if not groups.has(gk):
 			var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
-			groups[gk] = [st, false, m, []]
-		groups[gk][0].append_from(mi.mesh, 0, root_inv * mi.global_transform)
+			groups[gk] = [st, false, m, [], [] as Array[Transform3D]]
+		groups[gk][0].append_from(mi.mesh, 0, root_inv * mi.global_transform); I947.add(groups[gk][4], mi.mesh, root_inv * mi.global_transform)
 		if mi.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF: groups[gk][1] = true
 		mi.mesh = null
 		groups[gk][3].append(mi)
@@ -892,7 +893,7 @@ static func _merge_static() -> void:
 		var m: Material = groups[gk][2]
 		var out := MeshInstance3D.new(); out.name = "PlazaMerged"
 		out.mesh = groups[gk][0].commit(); out.material_override = m
-		C325.merged(out, gk)
+		C325.merged(out, gk); I947.note(out, groups[gk][4])
 		out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if groups[gk][1] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		L.add_child(out)
 		for mi: MeshInstance3D in groups[gk][3]: mi.set_meta(&"drawn_in", out.get_instance_id())     # i695: its collider still tells what is drawn
