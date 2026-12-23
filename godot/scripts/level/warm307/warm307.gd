@@ -63,6 +63,7 @@ static func add(root: Node3D) -> int:
 	if cb:
 		for k in ["bolt_mat", "gold_mat", "shot_mat"]:
 			if cb.get(k) is Material: mats.append([cb.get("bolt_mesh"), cb.get(k), false])
+		if preload("res://scripts/level/g997/g997.gd").ON: mats.append([cb.get("bolt_mesh"), preload("res://scripts/level/g997/g997.gd").arc(), false])     # g997: the jumping spark
 		var lc: Color = cb.weapon_color("arc_lancer") if cb.has_method("weapon_color") else Color(0.6, 0.98, 1.0)
 		var W138 = load("res://scripts/level/weapon138/weapon138.gd")
 		if W138.I != null: mats.append([W138.I.get("_quad"), W138.I._glow(lc, 1.0), false])          # the lancer bolt's head glow

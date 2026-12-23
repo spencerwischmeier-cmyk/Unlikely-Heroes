@@ -5,6 +5,7 @@ render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabl
 uniform vec3 color : source_color = vec3(1.0, 0.38, 0.12);
 uniform float energy = 3.0;
 uniform float still = 0.0;                                                      // i678: 1 with flashing reduced: the ripple holds still
+uniform float calm = 0.0;                                                       // g997: 1: dimmer within 2.6 m of the lens
 
 varying flat vec3 axis;
 
@@ -18,5 +19,6 @@ void fragment() {
 	float run = 0.75 + 0.25 * sin(UV.x * 50.0 + sin(v * 9.0) * 2.0) * sin(v * 26.0 - TIME * 60.0 * (1.0 - still));
 	float hot = mid * mid * (1.0 - smoothstep(0.0, 0.45, v));
 	ALBEDO = mix(color, vec3(1.0, 0.8, 0.5), hot) * energy;
-	ALPHA = clamp(mid * body * run * 1.4, 0.0, 1.0) * smoothstep(0.15, 0.7, length(VERTEX));   // clear of the lens, as cam269 does
+	float past = calm * (1.0 - smoothstep(0.55, 0.9, abs(dot(axis, VIEW))));      // flying past, not at the lens
+	ALPHA = mix(1.0, smoothstep(0.3, 2.6, length(VERTEX)), past) * clamp(mid * body * run * 1.4, 0.0, 1.0) * smoothstep(0.15, 0.7, length(VERTEX));   // clear of the lens, as cam269 does
 }
