@@ -303,6 +303,7 @@ static func tarp(L: Node3D, pos: Vector3, size: Vector3, yaw: float, c: Color) -
 			n.add_child(lump)
 	var sb := StaticBody3D.new(); var cs := CollisionShape3D.new(); var sh := BoxShape3D.new(); sh.size = size * Vector3(0.95, 1.0, 0.95)
 	cs.shape = sh; cs.position.y = size.y / 2; sb.add_child(cs); n.add_child(sb)
+	sb.set_meta(&"step_set", "cloth")     # i786: his steps sound like the cloth, not the junk under it
 
 ## A rusty sign board on two posts with chunky lettering (both sides readable).
 static func sign(L: Node3D, text: String, pos: Vector3, yaw: float, w: float, h: float, lift: float, c := Color(1.0, 0.86, 0.5), board := Color(0.5, 0.3, 0.18), text_scale := 0.32) -> Node3D:
