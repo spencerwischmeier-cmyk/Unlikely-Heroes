@@ -89,7 +89,8 @@ void fragment() {
 	}
 	float reach = 1.0;
 	if (slim > 0.0 && half_s.x > 0.0) { vec3 o = half_s + abs(lnrm) * 100.0; reach = clamp(min(min(o.x, o.y), o.z) * slim / 0.16, 0.1, 1.0); }
-	float edge_w = 1.0 - smoothstep(0.0, 0.16 * reach, edge_d / fit + (n2 - 0.5) * 0.12 * reach);
+	fit = min(fit, reach);      // g812/g876's band and g967's are the same idea: the narrower one, not both on top of each other
+	float edge_w = 1.0 - smoothstep(0.0, 0.16, edge_d / fit + (n2 - 0.5) * 0.12);
 	float chipm = smoothstep(0.45, 0.62, edge_w * chip + (n2 - 0.5) * 0.5 + (n1 - 0.5) * 0.3);
 	float ding = smoothstep(0.88, 0.95, noise(wpos * vec3(17.0, 4.0, 17.0) + 3.0)) * 0.85 * chip;
 	// nothing knocks paint off an underside, and bare metal on dark paint reads as snow
