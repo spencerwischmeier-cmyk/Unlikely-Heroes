@@ -725,8 +725,13 @@ func _upload(job: Dictionary, root: Node3D, need: Dictionary, gone: Dictionary, 
 	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, job.out, [], job.get("lods", {}), fl)
 	am.surface_set_material(0, _batch_mat(g.mk, g.mat))
 	preload("res://scripts/level/draw498/draw498.gd").keep(am, job.out)   # draw505
+	const I831 := preload("res://scripts/level/i831/i831.gd")      # i831: shots ask for the pieces, not for the joined mesh's box
+	var cubes: Array[Transform3D] = []
+	if I831.usable() and (job.parts as Array).size() == (g.nodes as Array).size():
+		for k in (g.nodes as Array).size(): cubes.append(I831.part(_mesh_of(g.nodes[k]), job.parts[k][1]))
 	job.out = null; job.parts = []
 	var out := MeshInstance3D.new(); out.mesh = am; out.name = "Batch%d" % st.made
+	if not cubes.is_empty(): out.set_meta(I831.PARTS, cubes)
 	out.cast_shadow = src.cast_shadow; out.layers = src.layers; out.gi_mode = src.gi_mode
 	out.visibility_range_end = src.visibility_range_end
 	out.visibility_range_end_margin = src.visibility_range_end_margin

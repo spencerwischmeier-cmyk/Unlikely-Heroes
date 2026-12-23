@@ -5,6 +5,7 @@ extends RefCounted
 const S204 := preload("res://scripts/level/step204/step204.gd")
 const I336 := preload("res://scripts/level/impactfx336/impactfx336.gd")
 const I830 := preload("res://scripts/level/i830/i830.gd")
+const I831 := preload("res://scripts/level/i831/i831.gd")
 const X496 := preload("res://scripts/level/fx496/fx496.gd")
 const I656 := preload("res://scripts/level/i656/i656_rec.gd")
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-hitsurf381")
@@ -191,6 +192,8 @@ static func surf(col: Object, p: Vector3, now: String, n := Vector3.ZERO) -> Str
 	if not ON: return now
 	var fl830 := I830.floor_at(col, p, n)      # i830: a floor answers as it steps, not as the nearest joined steel
 	if fl830 != "": last_surf = fl830; return fl830
+	var d831 := I831.at(col, p, n)                    # i831: a wall or prop answers as the piece drawn there
+	if d831 != "": last_surf = d831; return d831
 	var a := _at(p, n)
 	if int(a[0]) & GLASS: stats.glass += 1; last_surf = "glass"; return "glass"
 	var own := I656.made_of(p, n)      # i798: crates, barrels, carts, goods: as they are drawn
