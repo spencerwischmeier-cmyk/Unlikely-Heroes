@@ -47,7 +47,9 @@ const ZERO := Vector3(0.0001, 0.0001, 0.0001)
 
 static func a(f: String) -> bool: return OS.get_cmdline_user_args().has(f)
 static func on() -> bool: return not a("--no-cam187") and not Device.phone()
-static func on188() -> bool: return not a("--no-cam188")
+const O898 := preload("res://scripts/level/o898/o898.gd")
+static var _on188 := not a("--no-cam188")
+static func on188() -> bool: return _on188 if O898.ON else not a("--no-cam188")      # o898: asked for every prop, every frame
 
 var log_on := a("--cam187-log")
 var awnings: Array = []             # { ms: Array, box: AABB, name: String }
@@ -268,6 +270,9 @@ func _process(dt: float) -> void:
 	if S500.tris != null: S500.tris.step()
 	if _chk != null: _chk.before(self)
 	if o6: near = O636.awake(near)
+	var o8 := O898.ON      # o898: what is the same for all of them, once
+	var py := _pl.global_position.y
+	var head := O898.line(lens, _pl.global_position, 1.55); var chest := O898.line(lens, _pl.global_position, 1.0)
 	for u in near:
 		if o6 and float(u.get("_o6", 0.0)) > O636.way: continue
 		if u.has("c495"):      # cam495: its props only matter between the lens and him, or right at the lens
@@ -276,7 +281,7 @@ func _process(dt: float) -> void:
 				if o6: O636.rest495(u, u.box)
 				continue
 		var bx: AABB = P193.unit_box(u) if P193.ON else _box(u)
-		if o6: O636.moved(u, bx)
+		if o6 and not (o8 and u.get("box") == bx): O636.moved(u, bx)
 		u.box = bx
 		if S500.tris != null and not u.has("_q500") and bx.size != Vector3.ZERO and bx.grow(float(u.get("near", NEAR)) + S500.Tris.AHEAD).has_point(lens): S500.tris.want(u)
 		if bx.size == Vector3.ZERO or not bx.grow(u.get("near", NEAR)).has_point(lens):
@@ -284,7 +289,7 @@ func _process(dt: float) -> void:
 			continue
 		var key := _key(u)
 		var held: bool = hid.has(key)
-		if not held and _stands_on(bx): continue
+		if not held and not (o8 and py < bx.end.y - 0.35) and _stands_on(bx): continue
 		if not dirs_ready:
 			dirs_ready = true
 			_dirs.clear()
@@ -306,8 +311,10 @@ func _process(dt: float) -> void:
 						hits += 1
 						if TOP_RAYS.has(di): top += 1
 		var need: int = u.get("need", POST_N if u.has("thin") else COVER_N)
-		var canopy: bool = on188() and not u.has("blk") and not u.has("thin") and top >= TOP_N and bx.position.y > lens.y - 0.3
-		var want: bool = inside or hits >= need or canopy or C495U.covers(self, u, key, bx, lens, held)
+		var canopy: bool = top >= TOP_N and on188() and not u.has("blk") and not u.has("thin") and bx.position.y > lens.y - 0.3
+		var want: bool = inside or hits >= need or canopy
+		if not want and not (o8 and (head == lens or bx.intersects_segment(lens, head) == null or bx.intersects_segment(lens, chest) == null)):
+			want = C495U.covers(self, u, key, bx, lens, held)
 		if _chk != null: _chk.look(self, u, bx, lens, dv, [key, inside, hits, top, want])
 		if want:     # cam495: or it hides Vesk altogether
 			_hit[key] = true

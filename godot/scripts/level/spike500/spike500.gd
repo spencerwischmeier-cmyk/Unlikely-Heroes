@@ -12,6 +12,7 @@ extends RefCounted
 ## What cam187 does with a unit is untouched. `--spike500-check` looks every frame for a unit in reach of the lens that the near list doesn't have.
 const S498 := preload("res://scripts/level/spike498/spike498.gd")
 const P193 := preload("res://scripts/level/perf193/perf193.gd")
+const O898 := preload("res://scripts/level/o898/o898.gd")
 const O636 := preload("res://scripts/level/o636/o636.gd")
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-spike500") and S498.Device.tier() == "pc" and not OS.has_feature("web")
 static var CHECK := OS.get_cmdline_user_args().has("--spike500-check")
@@ -80,9 +81,11 @@ class Near extends RefCounted:
 			if kept is AABB and (kept as AABB).size != Vector3.ZERO and not (kept as AABB).grow(WIDE).has_point(_at2) and _still(u):
 				if O636.ON and not u.has("_o6m"): u._o6n = _way + minf(O636.gap(kept, reach + MARGIN, _at2), O636.FAR)
 				continue
-			var bx := P193.unit_box(u)
-			if O636.ON: O636.moved(u, bx)
-			u.box = bx
+			var bx := O898.kept(u) if O898.ON else AABB()      # o898: it is where it was
+			if bx.size == Vector3.ZERO or u.get("box") != bx:
+				bx = P193.unit_box(u)
+				if O636.ON: O636.moved(u, bx)
+				u.box = bx
 			if bx.size != Vector3.ZERO and bx.grow(reach + MARGIN).has_point(_at2): _next.append(u)
 			elif O636.ON and bx.size != Vector3.ZERO and not u.has("_o6m"): u._o6n = _way + minf(O636.gap(bx, reach + MARGIN, _at2), O636.FAR)
 			if end >= 0 and Time.get_ticks_usec() >= end: return false
