@@ -5,6 +5,7 @@ extends Node
 ## there next, a boss's from the step before its fight, and what is over or far away goes KEEP s after it was last heard. The fight themes stay:
 ## they start on the busiest frame.
 ##   ahead     step() reads what want() lists on worker threads and sets it up silent (Snd.ready_track), one player at a time
+##   title     both ways out of the title are ready: New Game's area, and the area the save stands in
 ##   surprise  Vesk somewhere nobody expected: Snd.set_track keeps the old theme going the moment the file takes to come in
 ##   twice     prophitch408 unpacks the most-used effects; the packed files they came from were kept beside them for nothing
 ## Hooks: snd.gd set_track; spike294.gd and music519.gd leave these files out. A theme that was let go starts from its beginning.
@@ -49,7 +50,7 @@ static func later(p: String) -> bool:
 ## Snd.set_track: true = its files are on their way, the theme that plays goes on until then
 static func wait(t: String, fade: float, db: float) -> bool:
 	_next = []
-	if not mine(t) or me == null or Snd.tracks.has(t) or _in(t): return false
+	if not mine(t) or me == null or Snd.tracks.has(t) or Snd.track == "title" or _in(t): return false      # (leaving the title: at once, as before)
 	_next = [t, fade, db]
 	return true
 
@@ -72,6 +73,10 @@ func want() -> Array:
 	var d = Snd.director
 	if d == null or not is_instance_valid(d) or Game.level == null or not is_instance_valid(Game.level): return out
 	if d.island_count != Game.level.islands.size(): d._map_islands()
+	if Snd.track == "title":
+		var s := _saved()
+		if s != "": out.append(s)
+	else: _save_t = "?"
 	var A673: GDScript = load("res://scripts/level/a673/a673.gd")      # (not at the top: Snd reads this file before the level's scripts)
 	var areas := {}
 	if Game.player != null and is_instance_valid(Game.player): areas[d._locate(Game.player.global_position)] = true
@@ -93,6 +98,21 @@ func want() -> Array:
 		if d.calm or d.calm_areas.has(a) or A673.freed(a): t += "_calm"
 		if not out.has(t): out.append(t)
 	return out.filter(func(t): return Snd.has_music(t))
+
+## the theme Continue starts on: the area of the save's checkpoint, calm once the save has freed it (read once a title)
+var _save_t := "?"
+func _saved() -> String:
+	if _save_t != "?": return _save_t
+	_save_t = ""
+	if not FileAccess.file_exists(Game.SAVE_PATH): return ""
+	var d = JSON.parse_string(FileAccess.get_file_as_string(Game.SAVE_PATH))
+	if not (d is Dictionary and d.get("checkpoint_pos") is Array and (d.checkpoint_pos as Array).size() == 3 and d.get("completed") is Dictionary): return ""
+	var a: String = Snd.director._locate(Vector3(float(d.checkpoint_pos[0]), float(d.checkpoint_pos[1]), float(d.checkpoint_pos[2])))
+	if a == "": return ""
+	var has := func(z: String) -> bool: return bool(d.completed.get("%s:%s" % [d.get("level", Game.data.level), z], false))
+	var A: Dictionary = load("res://scripts/systems/liberation.gd").AREAS
+	_save_t = "area_" + a + ("_calm" if has.call("yard") or (A.has(a) and has.call(A[a].zone)) else "")
+	return _save_t
 
 func _process(dt: float) -> void:
 	if not _next.is_empty() and _in(_next[0]):
