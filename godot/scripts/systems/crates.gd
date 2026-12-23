@@ -149,12 +149,12 @@ func _place() -> void:
 	for p in spots:
 		crates.append(spawn(p, rng.randf() < 0.35, rng.randf() * TAU))
 	G907.check(crates)
-		preload("res://scripts/level/f969/f969.gd").place(crates[-1])   # f969
 
 func spawn(pos: Vector3, big := false, yaw := 0.0) -> Node3D:
 	var c := Crate.new(); c.big = big; c.name = "Crate%d" % crates.size()
 	Game.level.add_child(c)
 	c.global_position = pos; c.rotation.y = yaw
+	preload("res://scripts/level/f969/f969.gd").place(c)   # f969
 	return c
 
 func _crate_test() -> void:

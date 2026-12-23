@@ -3,7 +3,7 @@ extends RefCounted
 ##       the gardens' west lane was half inside the hedge: it stands against the hedge now, one step east, out of the way
 ##       of the drop to the secret ledge. The two on the stalled tram's roof had its vents and its pantograph in them:
 ##       each stands square in a clear bay of the same roof, clear of where a jump from the mail sacks lands.
-##       Same number, order, size and pay; crates.gd calls place() on every crate it puts down.
+##       Same number, order, size and pay; crates.gd calls place() on every crate as it is put down.
 ## Off: --no-f969.
 
 static var ON := not ("--no-f969" in OS.get_cmdline_user_args())
