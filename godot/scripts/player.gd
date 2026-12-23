@@ -531,6 +531,7 @@ func _physics_process(dt: float) -> void:
 	var gliding := not grounded and velocity.y < 0.0 and jump_held and jumps == 2
 	# a fresh press just above the floor is a jump for the landing (buffered), not the start of a glide
 	if gliding and jump_buf > 0.0 and not _no_flow and _air_height() < -velocity.y * 0.15 + 0.45: gliding = false
+	if gliding and preload("res://scripts/level/f853/f853.gd").no_glide(self): gliding = false   # f853: down onto the ledge first
 	var g := 0.35 if gliding else (0.7 if absf(velocity.y) < 2.5 else (1.25 if velocity.y < 0.0 else 1.0))
 	velocity.y -= GRAV * dt * g
 	if gliding: velocity.y = maxf(velocity.y, -glide_fall)
@@ -769,7 +770,7 @@ func _ledge_assist(wish: Vector3) -> void:
 	var x252 := preload("res://scripts/level/ledge252/ledge252.gd").lip(self, into, hit.position)   # ledge252: face goes on / guard curb
 	if x252 < 0.0: return
 	if preload("res://scripts/level/ledge359/ledge359.gd").deny(self, into, hit): return   # ledge359: only lips that look climbable
-	ledge_used = true; ledge_t = 0.16; ledge_dir = into
+	ledge_used = true; ledge_t = 0.16; ledge_dir = into; preload("res://scripts/level/f853/f853.gd").caught(hit.position.y)   # f853
 	if OS.get_cmdline_user_args().has("--trace"): print("   LEDGE h=%.2f at %s vy=%.2f jumps=%d" % [h, global_position, velocity.y, jumps])
 	velocity.y = sqrt(2.0 * GRAV * (h + 0.3 + x252)); jump_cut = true; long_jump = false
 	land_t = 0.25
