@@ -85,6 +85,8 @@ var flyby_a := Vector3.ZERO
 var flyby_b := Vector3.ZERO
 var flyby_k := 0.0
 
+const O803 := preload("res://scripts/level/o803/o803.gd")     # o803: the first look for sound players from a list
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	Snd.director = self
@@ -105,6 +107,7 @@ func _ready() -> void:
 	Game.boss_health.connect(_on_boss_health)
 	Game.boss_defeated.connect(func(n: String): if n == "CRANE BOT": calm = true)
 	get_tree().node_added.connect(_on_node_added)
+	O803.begin(get_tree())     # o803: the players already there; the rest are noted as they come
 	for t in [0.5, 3.0]: get_tree().create_timer(t).timeout.connect(_route_all.bind(t > 1.0))
 	if args.has("--audio-test"): _self_test.call_deferred()
 	for a in args: if a.begins_with("--audio-mix="): _mix_capture.call_deferred(a.substr(12))
@@ -115,6 +118,7 @@ func _ready() -> void:
 ## sliders, the reverb and the dialogue duck: route them into the mix.
 func _on_node_added(n: Node) -> void:
 	if n is AudioStreamPlayer3D or n is AudioStreamPlayer:
+		O803.note(n)
 		_route.call_deferred(n)
 	elif n is CharacterBody3D and n.get_script() and (n.get_script() as Script).resource_path.ends_with("enemy_hornet.gd"):
 		_hornet_hum.call_deferred(n)
@@ -131,6 +135,9 @@ func _route_all(later := false) -> void:
 			var got: Variant = await preload("res://scripts/level/load501/load501.gd").all(get_tree().root, k, self)
 			if got == null: return
 			for n in got: if is_instance_valid(n): _route(n)
+		return
+	if O803.ON and not later:      # o803: from the list, no search
+		for n in O803.take(get_tree()): _route(n)
 		return
 	for n in get_tree().root.find_children("*", "AudioStreamPlayer3D", true, false): _route(n)
 	for n in get_tree().root.find_children("*", "AudioStreamPlayer", true, false): _route(n)
