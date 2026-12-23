@@ -5,7 +5,7 @@ extends RefCounted
 ##           vault's wheel left its leaf and the bar left its lock that way, and neither swung or went away any more. cam254 now notes what
 ##           it took and from where (took()), and the lock gets its pieces back before it opens (home()).
 ##   MOVERS  The same had happened to the four jet flames of the hauler parked in the junkyard (put out when it was built, they lay flat in its nozzles), to a mast sprocket (still drawn
-##           after it was taken, standing still before) and to parts of the turning things on the mast and the shop's swinging lamps (they stood still). A piece
+##           after it was taken, standing still before) and to parts of the turning things on the mast, two robot arms and the two banners by the bank (they stood still). A piece
 ##           whose old parent moves, is hidden or goes now follows it (watch()): a few parents are looked at each frame. The body it was
 ##           moved under keeps an empty handle, so the camera still hides the piece with the prop (g659's company).
 ##   LUNCH   The two crew bots on their break flee with their lunch box, and a save that has seen it was to have no box. It looked at the save
