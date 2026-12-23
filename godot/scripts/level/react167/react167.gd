@@ -188,9 +188,19 @@ func _step_pads(pp: Vector3) -> void:
 			_pad_seen.erase(key)
 
 # ------------------------------------------------------------------ koi
+const O952 := preload("res://scripts/level/o952/o952.gd")
+var _looking := false
 func _find_koi() -> void:
-	for n in L.find_children("*", "Node3D", true, false):
-		if "koi" in n and n.koi is Array and not (n.koi as Array).is_empty() and typeof(n.koi[0]) == TYPE_DICTIONARY and n.koi[0].has("tail"):
+	var all: Variant
+	if O952.ON:      # o952: the walk through the level in slices
+		if _looking: return
+		_looking = true
+		all = await O952.having(self, L, "koi")
+		_looking = false
+		if all == null: return
+	else: all = L.find_children("*", "Node3D", true, false)
+	for n in all:
+		if is_instance_valid(n) and "koi" in n and n.koi is Array and not (n.koi as Array).is_empty() and typeof(n.koi[0]) == TYPE_DICTIONARY and n.koi[0].has("tail"):
 			_koi_src = n
 			stats.koi_n = (n.koi as Array).size()
 			return
