@@ -14,10 +14,14 @@ extends RefCounted
 ##            quiet. They stand and look at him.
 ##   GESTURE  one wave, hop or shout went on for up to 17 s when a long stop (a chat partner on the way, a prop) had begun in
 ##            it. After GEST_S they stand easy.
+##   PACE     (l883, `--no-l883`) with goals picked at random, now and then someone walked to and fro between the same two
+##            places: nobody goes straight back to within BACK_R of where they stood before.
 ## Calm or freed people only; the panic is untouched. Phones keep the old behaviour.
 const Device := preload("res://scripts/device.gd")
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-l827") and not Device.phone()
+static var BACK_ON: bool = not OS.get_cmdline_user_args().has("--no-l883")
 const PASS_GAP := 0.8
+const BACK_R := 2.5
 const GEST_S := 4.0
 const GEST := ["hop", "wave", "shout"]
 const ON_POINT := 1.25       # m from Vesk: a path point nobody can stand on
@@ -42,8 +46,12 @@ static func narrow(c, ly: Dictionary, at: Vector2i) -> bool:
 ## crowd._go: another cell of their home when the first one is in a gap
 static func pick(c, p: Dictionary, ly: Dictionary, area: Rect2, to: Vector2i) -> Vector2i:
 	if not ON or to.x < 0 or not _calm(c, p): return to
+	var last: Vector3 = p.get("l827_at", Vector3.INF)
+	p.l827_at = p.pos
 	for k in 6:
-		if not narrow(c, ly, to) and not _through_vesk(p, c._world(ly, to), c._pp): return to
+		var w: Vector3 = c._world(ly, to)
+		var back := BACK_ON and last != Vector3.INF and Vector2(w.x - last.x, w.z - last.z).length() < BACK_R
+		if not back and not narrow(c, ly, to) and not _through_vesk(p, w, c._pp): return to
 		var n: Vector2i = c._random_cell(ly, area)
 		if n.x < 0: return to
 		to = n
