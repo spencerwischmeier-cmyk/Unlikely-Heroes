@@ -158,6 +158,8 @@ class Walk extends RefCounted:
 	var _st: Array = []         # [instance id, depth], the next one last
 	var _done := false
 	var _was: Array = []        # (--spike498-check)
+	const O870 := preload("res://scripts/level/o870/o870.gd")
+	var _no := -1               # the tick it was last sent away in
 
 	func _init(L: Node, c: String, pat := "*") -> void:
 		cls = c; pattern = pat; _root = L.get_instance_id()
@@ -171,6 +173,7 @@ class Walk extends RefCounted:
 
 	func step(us := SLICE_US) -> bool:
 		if _done: return true
+		if O870.not_yet(_no): _no = Engine.get_physics_frames(); return false      # o897: two shares a drawn frame, not eight
 		var until := Time.get_ticks_usec() + us
 		while not _st.is_empty():
 			var e: Array = _st.pop_back()

@@ -31,6 +31,9 @@ var center := Vector3.ZERO
 var radius := 60.0
 var t := 0.0
 
+const G811 := preload("res://scripts/level/g811/g811.gd")      # g811: loose things keep out of each other
+const G878 := preload("res://scripts/level/g878/g878.gd")      # g878: and what was dropped lies beside its neighbour, not in it
+
 static func make(level: Node3D, name_: String) -> Node3D:
 	var c: Node3D = load("res://scripts/level/layout/chaos.gd").new()
 	c.name = "Chaos_" + name_
@@ -122,6 +125,7 @@ func flush() -> void:
 	var lo := Vector3(INF, INF, INF); var hi := -lo
 	for k in batch:
 		var xfs: Array = batch[k]
+		G878.tidy(self, k, xfs)
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.mesh = mesh_of(k); mm.instance_count = xfs.size()
 		for i in xfs.size():
@@ -131,7 +135,7 @@ func flush() -> void:
 		mi.set_meta("xfs", xfs)   # where each one is (systems/liberation.gd tidies some away; the dummy renderer can't read them back)
 		mi.visibility_range_end = 150.0; mi.visibility_range_end_margin = 10.0
 		mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-		add_child(mi)
+		add_child(mi); G811.note(k, mi, xfs)
 		preload("res://scripts/level/draw506/draw506.gd").add(mi)   # draw506
 	batch.clear()
 	if lo.x < INF:

@@ -16,6 +16,7 @@ var t0 := 0.0
 var ev := []           # {t, id, sp, text, L, cast, vend, win:[box, open, close, why, by], ...}
 var hud_cur := {}      # {text, open, e}
 var cut_cur := {}
+var line_cur := {}      # i675: the shout line over the box
 var vp_path := ""
 var vp_ev := -1
 var _w := 0.0
@@ -44,8 +45,7 @@ func _on_line(id: String, sp: String, text: String) -> void:
 	var e := {t = t, id = id, sp = sp, text = text, L = L, cast = cast, vend = t + L, win = [], cut_ctx = Game.hud != null and Game.hud._cut_on,
 		subs_on = Game.hud != null and Game.hud.subtitles}
 	ev.append(e)
-	if vp_ev >= 0: ev[vp_ev].vend = minf(ev[vp_ev].vend, t)   # the cast player moved on to this line
-	vp_ev = -1
+	if cast and vp_ev >= 0: ev[vp_ev].vend = minf(ev[vp_ev].vend, t)   # the cast player moved on to this line
 	if cast: vp_path = vp.stream.resource_path; vp_ev = ev.size() - 1
 
 func _find(text: String, t: float) -> int:
@@ -67,6 +67,7 @@ func _process(_dt: float) -> void:
 	if h:
 		var vis: String = h.sub_text if (h.sub_t > 0.0 and h.subtitles and not h._cut_on and h.sub_text != "") else ""
 		hud_cur = _track("hud", hud_cur, vis, t)
+		line_cur = _track("line", line_cur, S.I675.text if S.I675.alpha(S.now()) > 0.0 and h.subtitles and not h._cut_on else "", t)   # i675
 	var cs: Node = Game.main.get_node_or_null("Cutscenes") if Game.main else null
 	if cs and "sub_rt" in cs and cs.sub_rt:
 		var cvis := ""

@@ -288,6 +288,7 @@ func _tail() -> void:
 		for ci in _soft_by[li]: if ly.walk[ci] != 0: sb[ci] = 1
 		ly["soft488"] = sb
 	_spots()
+	preload("res://scripts/level/l828/l828.gd").grid_done(crowd)
 	var lys: Array = crowd.layers
 	var moved := 0
 	for p in crowd.people:
@@ -301,6 +302,7 @@ func _tail() -> void:
 				var w: Vector3 = crowd._world(ly, c)
 				p.pos = Vector3(w.x, p.pos.y, w.z); p.node.position = p.pos; moved += 1
 		if p.state == "walk": p.want_path = true
+	preload("res://scripts/level/l916/l916.gd").grid_done(crowd)      # l916: which places can be reached from where
 	if log_on:
 		var per := {}
 		for li in _by_layer: per[li] = (_by_layer[li] as PackedInt32Array).size()

@@ -53,7 +53,7 @@ func _ready() -> void:
 	Game.combat_event.connect(_on_event)
 
 func _now() -> float:
-	return Time.get_ticks_msec() / 1000.0
+	return preload("res://scripts/level/f939/f939.gd").sec()
 
 func _fight_zone(id: String) -> bool:
 	var s: Node = Game.story
@@ -78,7 +78,7 @@ func finish_fight(title: String) -> void:
 	if off or not in_fight: return
 	in_fight = false; count_t = 2.6     # the last sprockets still flying in count too
 	stamp = { best = fight_best, nuts = fight_nuts, style = fight_style, title = title }
-	get_tree().create_timer(1.3).timeout.connect(_show_stamp)
+	get_tree().create_timer(1.3, not preload("res://scripts/level/f939/f939.gd").ON).timeout.connect(_show_stamp)
 
 func _on_nuts(total: int) -> void:
 	if last_total >= 0 and total > last_total:

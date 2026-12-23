@@ -379,7 +379,7 @@ static func _door_post() -> ArrayMesh:
 
 static func _finial() -> ArrayMesh:
 	var s := P532.Kit532.new()
-	s.turn("f", [[0.34, -0.33], [0.33, -0.27], [0.26, -0.22], [0.16, -0.18], [0.11, -0.1], [0.15, -0.06], [0.165, -0.02], [0.15, 0.02], [0.09, 0.06], [0.075, 0.12], [0.11, 0.19], [0.17, 0.24], [0.18, 0.27], [0.0, 0.28]], Transform3D.IDENTITY, 32)
+	s.turn("f", ([[0.0, -0.33]] if preload("res://scripts/level/g932/g932.gd").ON else []) + [[0.34, -0.33], [0.33, -0.27], [0.26, -0.22], [0.16, -0.18], [0.11, -0.1], [0.15, -0.06], [0.165, -0.02], [0.15, 0.02], [0.09, 0.06], [0.075, 0.12], [0.11, 0.19], [0.17, 0.24], [0.18, 0.27], [0.0, 0.28]], Transform3D.IDENTITY, 32)      # g932: closed below, you look up at it from inside the dome
 	return s.meshes()["f"]
 
 ## the entrance arch: posts with a base and collars, a moulded beam with ball ends. The board and its letters are left alone.

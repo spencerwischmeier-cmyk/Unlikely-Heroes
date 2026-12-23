@@ -141,7 +141,7 @@ func _process(dt: float) -> void:
 		s[i] += v[i] * dt
 	for p in pops:
 		if not p.node.visible: continue
-		p.t += dt
+		p.t += preload("res://scripts/level/f887/f887.gd").first(p.t, dt)
 		var k: float = p.t / p.life
 		if k >= 1.0: p.node.visible = false
 		else: p.node.scale = Vector3.ONE * p.size * (1.0 + 0.6 * k) * (1.0 - k * k)

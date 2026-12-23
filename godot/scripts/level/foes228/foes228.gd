@@ -247,7 +247,7 @@ static func crew(c: Node3D, lead: CharacterBody3D, dt: float) -> bool:
 			if not I367.ON and w.build_t <= 0.0 and w.shoot_t < 0.0:   # idle367: the draws above stay (same global RNG); members hammer on their own clocks
 				w.build_t = 1.0
 				for k in 3:
-					get_tree_of(c).create_timer(0.15 + 0.3 * k).timeout.connect(func():
+					get_tree_of(c).create_timer(0.15 + 0.3 * k, not preload("res://scripts/level/f939/f939.gd").ON).timeout.connect(func():
 						if is_instance_valid(w) and not w.dead and not off:
 							Snd.at("melee_hit", w.global_position + Vector3(0, 0.8, 0), -16, 0.2, 0.05)
 							FX.sparks(w.global_position + w.face_dir * 0.8 + Vector3(0, 0.6, 0), Color(1, 0.8, 0.4), 3, 2.5))

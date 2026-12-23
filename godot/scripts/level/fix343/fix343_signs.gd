@@ -12,6 +12,12 @@ var hides := 0
 
 func _ready() -> void: process_priority = 138     # after cam187 (135), before cam293's lettering follow (140)
 
+const O736 := preload("res://scripts/level/o736/o736.gd")
+var _near: Array = []
+var _wait := 0.0
+var _at := Vector3.INF
+var _at2 := Vector3.INF
+var _of := -1
 func _process(dt: float) -> void:
 	if not is_inside_tree() or Game.level == null or not is_instance_valid(Game.level) or not Game.level.is_inside_tree() or Game.level.is_queued_for_deletion(): return     # (a level rebuild / reload: its signs are being freed)
 	var cam := get_viewport().get_camera_3d()
@@ -23,7 +29,17 @@ func _process(dt: float) -> void:
 		lens2 = arm.global_transform * Vector3(0, 0, arm.spring_length)
 	var vs := Vector2.ZERO
 	var dirs: Array = []
-	for u in C293._signs:
+	var units: Array = C293._signs
+	if O736.ON:       # o736: only the signs the lens could be at before the next look round
+		_wait -= dt
+		if _wait <= 0.0 or lens.distance_squared_to(_at) > 9.0 or lens2.distance_squared_to(_at2) > 9.0 or _of != units.size():
+			_wait = 0.25; _at = lens; _at2 = lens2; _of = units.size(); _near.clear()
+			for u in units:
+				if u.ms.is_empty() or not is_instance_valid(u.ms[0]) or not (u.ms[0] as Node).is_inside_tree(): continue
+				var b := _box(u).grow(NEAR + 4.0)
+				if b.has_point(lens) or b.has_point(lens2) or held.has((u.ms[0] as Node).get_instance_id()): _near.append(u)
+		units = _near
+	for u in units:
 		if u.ms.is_empty() or not is_instance_valid(u.ms[0]) or not (u.ms[0] as Node).is_inside_tree(): continue
 		var k: int = (u.ms[0] as Node).get_instance_id()     # (soak495: its id, never the node)
 		var bx := _box(u)

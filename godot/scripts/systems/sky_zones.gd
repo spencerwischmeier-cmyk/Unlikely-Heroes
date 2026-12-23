@@ -393,3 +393,4 @@ func _zap(src: Vector3, b: Node3D) -> void:
 	if is_instance_valid(b) and not b.dead:
 		Snd.at("hz_short_zap", b.global_position, -4)
 		b.die(false)
+		preload("res://scripts/level/f850/f850.gd").paid()     # f850: what it drops is in the save too, the zone's own save was 0.4 s ago

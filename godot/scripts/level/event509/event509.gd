@@ -178,7 +178,8 @@ static func _bell(m: Dictionary) -> void:
 	_clear(m.swing)
 	_put("bell", m.swing, func(s):
 		s.turn("brass", [[0.36, -0.74], [0.4, -0.76], [0.43, -0.75], [0.42, -0.71], [0.35, -0.62], [0.31, -0.5], [0.285, -0.36], [0.26, -0.25], [0.2, -0.18], [0.1, -0.145], [0.0, -0.14]], Transform3D.IDENTITY, 32)
-		s.turn("brass", [[0.0, -0.18], [0.18, -0.21], [0.235, -0.28], [0.27, -0.45], [0.3, -0.6], [0.36, -0.74]].map(func(p): return [p[0], -p[1]]), Transform3D(Basis(Vector3.RIGHT, PI), Vector3.ZERO), 32)      # its inside
+		if preload("res://scripts/level/g932/g932.gd").ON: s.turn("brass", [[0.0, -0.18], [0.18, -0.21], [0.235, -0.28], [0.27, -0.45], [0.3, -0.6], [0.36, -0.74]], Transform3D.IDENTITY, 32)      # its inside (g932: it faced out, so the sky showed through)
+		else: s.turn("brass", [[0.0, -0.18], [0.18, -0.21], [0.235, -0.28], [0.27, -0.45], [0.3, -0.6], [0.36, -0.74]].map(func(p): return [p[0], -p[1]]), Transform3D(Basis(Vector3.RIGHT, PI), Vector3.ZERO), 32)      # its inside
 		for y in [-0.64, -0.3]: _ring(s, "brass", Transform3D(Basis.IDENTITY, Vector3(0, y, 0)), 0.36 if y < -0.5 else 0.272, 0.012)
 		s.turn("dark", [[0.05, -0.16], [0.05, -0.08], [0.03, -0.04], [0.03, 0.02], [0.0, 0.02]], Transform3D.IDENTITY, 12)
 		s.tube("dark", [Vector3(0, -0.2, 0), Vector3(0, -0.5, 0), Vector3(0, -0.76, 0)], 0.016, 8)

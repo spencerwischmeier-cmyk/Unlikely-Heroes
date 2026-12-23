@@ -15,6 +15,7 @@ static var LIE := {0: Transform3D(Basis(Vector3.BACK, -PI / 2), Vector3.ZERO), 2
 class Kit532 extends J500.Shapes500:
 	## a flat-sided shape with rounded corners. prof: [size (1 = R to the corner), height], bottom to top; first corner at +z
 	func prism(m: String, sides: int, R: float, prof: Array, at := Vector3.ZERO, yaw := 0.0, rc := 0.12) -> void:
+		if _rec and prof.size() > 1: _note(m, ["prism", m, sides, R, prof, at, yaw, rc]); return
 		var pts := []      # [point, normal] round the outline
 		for k in sides:
 			for s in 5:
@@ -34,17 +35,30 @@ class Kit532 extends J500.Shapes500:
 
 	## a rounded box standing anywhere
 	func boxt(m: String, xf: Transform3D, size: Vector3, r: float) -> void:
+		if _rec: _note(m, ["boxt", m, xf, size, r]); return
 		var t := J500.Shapes500.new(); t.box(m, Vector3.ZERO, size, r)
 		add(t, xf)
 
 	## another set of shapes, moved
 	func add(t: J500.Shapes500, xf: Transform3D) -> void:
+		if _rec and t._rec:      # o739: t's calls, moved
+			for m in t._names: _names[m] = true
+			_said.append(var_to_bytes(["add", t._said, xf])); return
+		if _rec: _play()
 		for m in t.p:
 			if not p.has(m): p[m] = PackedVector3Array(); n[m] = PackedVector3Array(); ix[m] = PackedInt32Array()
 			var b: int = p[m].size()
 			for v in t.p[m]: p[m].append(xf * v)
 			for v in t.n[m]: n[m].append((xf.basis * v).normalized())
 			for i in t.ix[m]: ix[m].append(b + i)
+
+	func _run(c: Array) -> void:      # o739
+		match c[0]:
+			"prism": prism(c[1], c[2], c[3], c[4], c[5], c[6], c[7])
+			"boxt": boxt(c[1], c[2], c[3], c[4])
+			"add":
+				var t := Kit532.new(); t._rec = true; t._said = c[1]; t._play(); add(t, c[2])
+			_: super(c)
 
 static func _put(to: Node3D, ms: Dictionary, mats: Dictionary, at := Transform3D.IDENTITY) -> void:
 	for k in ms:

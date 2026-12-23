@@ -159,7 +159,7 @@ func setpiece_reset(z: Dictionary) -> void:
 	if active and index < zones.size() and zones[index] == z: active = false
 
 func _now() -> float:
-	return Time.get_ticks_msec() / 1000.0
+	return preload("res://scripts/level/f973/f973.gd").sec()
 
 func current_id() -> String:
 	return zones[index].id if index >= 0 and index < zones.size() else ""
@@ -257,14 +257,14 @@ func _begin(z: Dictionary) -> void:
 		cue_wait = 14.0
 		var on_line := func(id, _sp, _t): if id == cue: cue_wait = -1.0
 		Snd.line_started.connect(on_line)
-		get_tree().create_timer(15.0).timeout.connect(func(): if Snd.line_started.is_connected(on_line): Snd.line_started.disconnect(on_line))
+		get_tree().create_timer(15.0, not preload("res://scripts/level/f939/f939.gd").ON).timeout.connect(func(): if Snd.line_started.is_connected(on_line): Snd.line_started.disconnect(on_line))
 	var here: String = z.get("objective_here", "")
 	if here != "": Game.objective_set.emit(z.id, here)
 	if z.has("name") and not cut_lines:
 		var sub: String = here if here != "" else z.get("objective", "")
 		var wait := _clear_banner_at + 2.4 - _now() if z.get("banner_after_clear", false) else 0.0
 		if wait > 0.05:
-			get_tree().create_timer(wait).timeout.connect(func(): if active and current_id() == z.id: Game.hud.show_banner(z.name, sub))
+			get_tree().create_timer(wait, not preload("res://scripts/level/f939/f939.gd").ON).timeout.connect(func(): if active and current_id() == z.id: Game.hud.show_banner(z.name, sub))
 		else: Game.hud.show_banner(z.name, sub)
 	match z.get("kind", ""):
 		"reach":
@@ -482,7 +482,7 @@ func _clear(z: Dictionary) -> void:
 		if ld > 0.0 and not (z.get("clear_lines", []) as Array).is_empty() and z.get("kind", "") == "":
 			var lines: Array = z.get("clear_lines", [])
 			preload("res://scripts/level/story495/story495.gd").clear_due(ld)   # story495: the next zone and the story beats wait for this talk
-			get_tree().create_timer(ld).timeout.connect(func(): for l in lines: Game.say(l))
+			get_tree().create_timer(ld, not preload("res://scripts/level/f939/f939.gd").ON).timeout.connect(func(): for l in lines: Game.say(l))
 		else:
 			for l in z.get("clear_lines", []): Game.say(l)
 	if z.get("kind", "") == "relay": Game.boss_defeated.emit("SIGNAL RELAY")

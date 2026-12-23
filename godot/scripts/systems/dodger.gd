@@ -269,7 +269,7 @@ static var _no_call_voice := OS.get_cmdline_user_args().has("--no-call-voice")
 
 func _on_combat_event(kind: String, _at: Vector3) -> void:
 	if _no_calls or state != "follow" or not CALLS.has(kind): return
-	var now := Time.get_ticks_msec() / 1000.0
+	var now := preload("res://scripts/level/f939/f939.gd").sec()
 	if now < float(call_cd.get(kind, -1.0)): return
 	var first := not calls_seen.has(kind) and not preload("res://scripts/level/truth302/truth302.gd").first_heard("dodger_%sFirst" % CALL_VOICE.get(kind, kind))   # truth302: not the whole lesson again after Continue
 	# a moment Vesk reacts to as well: they take turns leading (systems/vesk_calls.gd); on his turn Dodger
@@ -278,7 +278,7 @@ func _on_combat_event(kind: String, _at: Vector3) -> void:
 		var vc: Node = Game.main.get_node_or_null("VeskCalls")
 		if vc and vc.has_method("leads") and vc.leads(VESK_SHARED[kind]):
 			call_cd[kind] = now + float(CALL_GAP.get(kind, 10.0))
-			if randf() < 0.4: get_tree().create_timer(3.4).timeout.connect(_follow_up.bind(kind))
+			if randf() < 0.4: get_tree().create_timer(3.4, not preload("res://scripts/level/f939/f939.gd").ON).timeout.connect(_follow_up.bind(kind))
 			return
 	if not first and kind not in ["boss_quake", "boss_deck"] and randf() > 0.6: return
 	# a warning always gets through; chatter waits for a quiet moment
@@ -288,7 +288,7 @@ func _on_combat_event(kind: String, _at: Vector3) -> void:
 		var rk := "retry_" + kind
 		if (kind == "boss_phase2" or (first and kind.ends_with("_seen"))) and int(call_cd.get(rk, 0)) < (4 if kind == "boss_phase2" else 16):
 			call_cd[rk] = int(call_cd.get(rk, 0)) + 1
-			get_tree().create_timer(1.2).timeout.connect(_on_combat_event.bind(kind, _at))
+			get_tree().create_timer(1.2, not preload("res://scripts/level/f939/f939.gd").ON).timeout.connect(_on_combat_event.bind(kind, _at))
 		return
 	call_cd[kind] = now + float(CALL_GAP.get(kind, 10.0)); calls_seen[kind] = true
 	var set_: Array = CALLS[kind][0 if first else 1]

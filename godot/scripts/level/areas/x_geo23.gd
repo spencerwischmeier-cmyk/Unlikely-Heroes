@@ -31,6 +31,7 @@ const MastBuild := preload("res://scripts/level/mast/mast_build.gd")
 const S := preload("res://scripts/level/layout/spread.gd")
 const RailBar := preload("res://scripts/level/rail_bar.gd")
 const P32 := preload("res://scripts/polish32.gd")
+const T891 := preload("res://scripts/level/t891/t891.gd")      # the way on to the spiral catwalk
 
 static func on() -> bool:
 	return not OS.get_cmdline_user_args().has("--no-geo23")
@@ -46,7 +47,7 @@ static func build(L) -> void:
 ## bar, cyan glow line, posts), with a solid collider. Posts at a and/or b on request (a railing that carries
 ## on from an existing one leaves its first post out). hc: collider height (taller where a fall from above
 ## could otherwise land on the top bar and topple off).
-static func rail(L, a: Vector3, b: Vector3, post_a := true, post_b := true, root: Node3D = null, hc := 1.1) -> void:
+static func rail(L, a: Vector3, b: Vector3, post_a := true, post_b := true, root: Node3D = null, hc := 1.1, upright := false) -> void:
 	var par: Node3D = root if root else L
 	var d := b - a
 	var len := d.length()
@@ -70,6 +71,7 @@ static func rail(L, a: Vector3, b: Vector3, post_a := true, post_b := true, root
 	var sb := StaticBody3D.new(); var cs := CollisionShape3D.new(); var sh := BoxShape3D.new()
 	sh.size = Vector3(0.25, hc, len); cs.shape = sh; sb.add_child(cs); par.add_child(sb)
 	sb.transform = Transform3D(bs, mid + Vector3(0, hc * 0.5, 0))
+	if upright: cs.shape = T891.upright(a, b, 0.25, hc); sb.transform = Transform3D.IDENTITY
 
 ## a striped boom bar (level/rail_bar.gd) across a locked rail's mouth: pivot post at `pivot` (floor
 ## point), the arm reaching w metres along the node's -x (yaw turns it), solid while the rail is locked
@@ -125,7 +127,7 @@ static func _mast(L) -> void:
 	rail(L, pl, p1, false, true, root)
 	var a1 := a0 + step
 	var p2 := Vector3(spire.x + cos(a1) * ro, B.HELIX_Y0 + (B.HELIX_Y1 - B.HELIX_Y0) / 18.0, spire.z + sin(a1) * ro)
-	rail(L, p1, p2, false, false, root)
+	rail(L, p1, p2, false, false, root, 1.1, T891.ON)      # t891: its tilted collider shut the way on to the catwalk
 	# far side: along the bridge to its end, then in to the bottom step's inner corner (closes the back of it)
 	var t_end := blen + 0.15
 	var p3 := d0 + u * t_end - left * off; p3.y = B.HELIX_Y0
