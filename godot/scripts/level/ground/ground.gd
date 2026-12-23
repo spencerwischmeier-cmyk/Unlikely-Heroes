@@ -23,6 +23,7 @@ const M := preload("res://scripts/mats.gd")
 const G904 := preload("res://scripts/level/g904/g904.gd")      # g904: one floor to a stair
 const G963 := preload("res://scripts/level/g963/g963.gd")      # g963: raised steel wears steel
 const DIR := "res://textures/ground/"
+const G1033 := preload("res://scripts/level/g1033/g1033.gd")      # g1033: tread plate with separate studs
 const LAYERS := ["deck", "junk", "cobble", "terracotta", "flagstone", "planks", "tread", "concrete", "side", "sandstone"]
 enum { DECK, JUNK, COBBLE, TERRA, FLAG, PLANKS, TREAD, CONCRETE, CURB, SAND, TIMBER }
 ## style names (TIMBER reuses the planks texture with a warm lacquered-timber tint)
@@ -235,7 +236,7 @@ func _make_arrays() -> void:
 	var mi: Image
 	if L614.ON and OS.get_name() != "Web":     # load614: read here as before, unpacked by the workers side by side
 		var raws: Array[Image] = []
-		for l in LAYERS: raws.append(_read(DIR + l + "_albedo.png", size)); raws.append(_read(DIR + l + "_normal.png", size))
+		for l in LAYERS: raws.append(_read(G1033.dir(l, DIR) + l + "_albedo.png", size)); raws.append(_read(G1033.dir(l, DIR) + l + "_normal.png", size))
 		raws.append(_read(DIR + "macro.png", 512))
 		var done: Array = []; done.resize(raws.size())
 		var last := raws.size() - 1
@@ -245,8 +246,8 @@ func _make_arrays() -> void:
 		mi = done[last]
 	else:
 		for l in LAYERS:
-			a.append(_img(DIR + l + "_albedo.png", size))
-			n.append(_img(DIR + l + "_normal.png", size))
+			a.append(_img(G1033.dir(l, DIR) + l + "_albedo.png", size))
+			n.append(_img(G1033.dir(l, DIR) + l + "_normal.png", size))
 		mi = _img(DIR + "macro.png", 512)
 	alb_arr = Texture2DArray.new(); alb_arr.create_from_images(a)
 	nrm_arr = Texture2DArray.new(); nrm_arr.create_from_images(n)
@@ -277,7 +278,7 @@ static func _stored(t: Texture2D) -> Image:
 func _compressed_layers(suffix: String) -> Array[Image]:
 	var out: Array[Image] = []
 	for l in LAYERS:
-		var path: String = DIR + l + suffix + ".png"
+		var path: String = G1033.dir(l, DIR) + l + suffix + ".png"
 		if not ResourceLoader.exists(path): return [] as Array[Image]
 		var t = load(path)
 		if not (t is Texture2D): return [] as Array[Image]

@@ -53,6 +53,7 @@ static func mesh_of(name_: String) -> ArrayMesh:
 	var by_mat := {}   # Material -> SurfaceTool
 	var order: Array = []
 	W515.dress(root, name_)   # wreck515: finished parts on PC
+	preload("res://scripts/level/g1033/g1033.gd").crumbs(root, name_)   # g1033: bits of concrete round a heap of it (PC)
 	_collect(root, Transform3D.IDENTITY, by_mat, order)
 	var am := ArrayMesh.new()
 	for m in order:
