@@ -17,6 +17,7 @@ extends Node
 ## once, with a card) they lead on to the next one to beat, never back to the pad he just used, and the objective takes a new best time.
 ## Hooks: roam495.gd (objective, ping_target, rows, _busy_job), yard_life.gd, liberation.gd. Looks, sounds and card style come from side_jobs.gd.
 ## `--roam496-log` prints runs. Probe: `--roam496-probe[=out]` (roam496_probe.gd).
+const O958 := preload("res://scripts/level/o958/o958.gd")       # o958: the card's still parts are kept (`--no-o958`)
 const O611 := preload("res://scripts/level/o611/o611.gd")
 const HD := preload("res://scripts/ui/hud_draw.gd")
 const Jobs := preload("res://scripts/systems/side_jobs.gd")
@@ -452,7 +453,17 @@ func grow() -> float:
 		return clampf(0.62 / maxf(minf(win.x / 1600.0, win.y / 900.0), 0.01), 1.0, 1.4)
 	return A497.card() if A497 else 1.0
 
+## the parts of the running card that stay the same (o958)
+func _card_face(ci: Control, cx: float, gr: float, title: String) -> void:
+	var r := Rect2(cx - 260.0, 22, 520.0, 84.0)
+	if gr != 1.0: ci.draw_set_transform(Vector2(cx, 22) * (1.0 - gr), 0.0, Vector2(gr, gr))
+	HD.panel(ci, r, GOLD, 16, 0.0, 0.95)
+	var bc := Vector2(r.position.x + 44, r.get_center().y)
+	HD.badge(ci, bc, 26, GOLD); HD.icon(ci, "flag", bc, 15, GOLD)
+	HD.text(ci, J.head, Vector2(r.position.x + 82, r.position.y + 36), title, 24, Color(1, 0.88, 0.5), 0, 6)
+
 func _draw_over() -> void:
+	if get_tree().paused or run.is_empty(): O958.gone(over)
 	if get_tree().paused: return
 	var vp := over.get_viewport_rect().size
 	var cx := vp.x * 0.5
@@ -460,11 +471,10 @@ func _draw_over() -> void:
 	var gr := grow()
 	if not run.is_empty():
 		var r := Rect2(cx - 260.0, 22, 520.0, 84.0)
-		if gr != 1.0: over.draw_set_transform(Vector2(cx, 22) * (1.0 - gr), 0.0, Vector2(gr, gr))
-		HD.panel(over, r, GOLD, 16, 0.0, 0.95)
-		var bc := Vector2(r.position.x + 44, r.get_center().y)
-		HD.badge(over, bc, 26, GOLD); HD.icon(over, "flag", bc, 15, GOLD)
-		HD.text(over, head, Vector2(r.position.x + 82, r.position.y + 36), def(run.id).name, 24, Color(1, 0.88, 0.5), 0, 6)
+		if O958.ON:
+			O958.face(over, [run.id, cx, gr], _card_face.bind(cx, gr, String(def(run.id).name)))
+			if gr != 1.0: over.draw_set_transform(Vector2(cx, 22) * (1.0 - gr), 0.0, Vector2(gr, gr))
+		else: _card_face(over, cx, gr, String(def(run.id).name))
 		_clock(head, Vector2(r.end.x - 22, r.position.y + 50), Jobs.fmt_time(run.t) if run.phase == "go" else "READY", 36)
 		HD.text(over, body, Vector2(r.position.x + 82, r.position.y + 64), status(), 16, Color(0.86, 0.93, 1.0), 0, 4)
 		over.draw_set_transform(Vector2.ZERO)
