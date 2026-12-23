@@ -512,9 +512,12 @@ static func _warehouse(L: Node3D, A: Node3D) -> void:
 	looper(L, A, "dock_bot", 1.3, [Vector3(95, 0, 24.5), Vector3(102, 0, 24.5), Vector3(102, 0, 27), Vector3(95, 0, 27)], 1.2, 0.0, Vector3(0.9, 1.2, 0.9))
 	# painted floor lanes, pallets of stock along the walls and slogan banners off the trusses
 	var lane := _m("lane", func(): return M.paint(Color(0.98, 0.78, 0.15)))
-	for zl in [26.5, 34.6]: L.box(Vector3(98, 0.02, zl), Vector3(26, 0.04, 0.25), lane, false)
-	for xl in [86.5, 109.5]: L.box(Vector3(xl, 0.02, 30.5), Vector3(0.25, 0.04, 8.0), lane, false)
-	L.box(Vector3(98, 0.02, 22.8), Vector3(10, 0.04, 2.4), M.hazard(), false)
+	var g810 := preload("res://scripts/level/g810/g810.gd")      # painted on, not boxes (PC)
+	var flat: bool = g810.paint(L, "lane", [[Vector3(98, 0.03, 26.5), 26.0, 0.25], [Vector3(98, 0.03, 34.6), 26.0, 0.25], [Vector3(86.5, 0.031, 30.5), 0.25, 8.0], [Vector3(109.5, 0.031, 30.5), 0.25, 8.0]]) \
+		and g810.paint(L, "mat", [[Vector3(98, 0.03, 22.8), 10.0, 2.4]])
+	for zl in [] if flat else [26.5, 34.6]: L.box(Vector3(98, 0.02, zl), Vector3(26, 0.04, 0.25), lane, false)
+	for xl in [] if flat else [86.5, 109.5]: L.box(Vector3(xl, 0.02, 30.5), Vector3(0.25, 0.04, 8.0), lane, false)
+	if not flat: L.box(Vector3(98, 0.02, 22.8), Vector3(10, 0.04, 2.4), M.hazard(), false)
 	for c in [Vector3(86.4, 0, 15.8), Vector3(90.5, 0, 44.6), Vector3(103.5, 0, 38.8), Vector3(100.5, 0, 15.8), Vector3(97.0, 0, 15.6)]:
 		DocksDressing.place(L, "crates", c, randf() * TAU, randf_range(1.2, 1.8), true)
 	DocksDressing.place(L, "barrels", Vector3(92, 0, 41.2), 0.3, 1.2, true)
