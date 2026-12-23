@@ -11,3 +11,4 @@ static func build(L) -> void:
 		var sh: Node = load("res://scripts/level/sitlean373/sitlean373_shots.gd").new(); sh.name = "SitLean373Shots"; L.add_child(sh)
 	if args.has("--no-sitlean373") or args.has("--no-use371"): return
 	var n: Node = load("res://scripts/level/sitlean373/sitlean373.gd").new(); n.name = "SitLean373"; L.add_child(n)
+	if args.has("--l1083-probe"): root.add_child.call_deferred(load("res://scripts/level/l1083/l1083_probe.gd").new())
