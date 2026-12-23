@@ -40,6 +40,7 @@ var plan: Array = []           # clusters not placed yet
 var stats := { placed = 0, skipped = 0, hits = 0, tumbles = 0, splashes = 0, ready = false, by = {} }   # by: placed, per sub
 var _log := OS.get_cmdline_user_args().has("--react-log")
 var rng := RandomNumberGenerator.new()
+var _dice := preload("res://scripts/level/g995/g995.gd").new()
 var _near_t := 0.0
 var _rest_t := 0.0
 var _frames := 0
@@ -83,6 +84,7 @@ func _place(cl: Dictionary) -> void:
 		# perf79: on phone every other cluster skips its puddles, lamps and banners (extra nodes, meshes and materials)
 		if _phone and p79 and kind in ["puddle", "lamp", "banner"] and _cl_i % 2 == 1: continue
 		for i in n:
+			_dice.deal(name, rng, cl.c, kind, sub, i)      # g995: each prop its own dice
 			var ok := false
 			for attempt in 10:
 				var a := rng.randf() * TAU; var d := sqrt(rng.randf()) * float(cl.r)
