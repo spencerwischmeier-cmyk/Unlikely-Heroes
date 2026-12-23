@@ -164,10 +164,11 @@ func _run() -> void:
 	pl.global_position = Vector3(0, -400, 0)
 	# (atmos508) `--atmos495-ring=<bearing>,<bearing>..` (degrees) with `--atmos495-ring-y=<m>`: views from above the
 	# middle of the sky city's tower ring, out along each bearing, instead of the zone views
-	var ring := ""; var ring_y := 70.0
+	var ring := ""; var ring_y := 70.0; var ring_tilt := -7.0
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--atmos495-ring="): ring = a.get_slice("=", 1)
 		if a.begins_with("--atmos495-ring-y="): ring_y = float(a.get_slice("=", 1))
+		if a.begins_with("--atmos495-ring-tilt="): ring_tilt = float(a.get_slice("=", 1))   # (atmos510) look up from the islands' level
 	if ring != "":
 		var sw := L.find_child("SkyWorld", false, false) as Node3D
 		var c: Vector3 = sw.to_global(Vector3(0, ring_y, -10)) if sw else Vector3(0, ring_y, 0)
@@ -181,7 +182,7 @@ func _run() -> void:
 		for b in ring.split(","):
 			var r := deg_to_rad(float(b))
 			var o: Vector3 = (sw.global_transform.basis * Vector3(sin(r), 0, -cos(r))) if sw else Vector3(sin(r), 0, -cos(r))
-			if not await _shot("ring_%s" % b, c, o, -7.0): return
+			if not await _shot("ring_%s" % b, c, o, ring_tilt): return
 		var dn := FileAccess.open(dir + "/done.txt", FileAccess.WRITE); dn.store_string("done\n"); dn.close()
 		get_tree().quit(0); return
 	var zs: Array = Game.level.zones if Game.level and "zones" in Game.level else []
