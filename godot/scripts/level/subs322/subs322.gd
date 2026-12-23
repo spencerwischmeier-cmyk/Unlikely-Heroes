@@ -28,7 +28,7 @@ static var shown_voice_end := 0.0
 static var _gap_for := ""
 static var pending := []     # lines waiting for the box, oldest first
 
-static func now() -> float: return Time.get_ticks_msec() / 1000.0
+static func now() -> float: return preload("res://scripts/level/f939/f939.gd").menu_sec()     # f939: a held line keeps its box
 
 static func need(text: String) -> float: return maxf(MIN_S, text.length() / CPS)
 

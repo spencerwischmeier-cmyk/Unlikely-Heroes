@@ -24,7 +24,7 @@ const GREET_R := 8.0
 const AWAY_CLIPS := ["wave", "wave", "hop", "look"]
 
 static func on() -> bool: return not OS.get_cmdline_user_args().has("--no-life77")
-static func now() -> float: return Time.get_ticks_msec() * 0.001
+static func now() -> float: return preload("res://scripts/level/f939/f939.gd").sec()
 
 ## owners ask this about their own record: is a reaction holding this person?
 static func held(it: Dictionary) -> bool: return float(it.get("h77", 0.0)) > now()

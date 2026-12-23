@@ -128,6 +128,6 @@ func _crate_test() -> void:
 	var f := Vector3(sin(p.face_yaw), 0, cos(p.face_yaw))
 	var c := spawn(p.global_position + f * 3.0, true, 0.3)
 	var c2 := spawn(p.global_position + f * 3.2 + Vector3(-f.z, 0, f.x) * 1.8, false, 0.8)
-	get_tree().create_timer(1.6).timeout.connect(func():
+	get_tree().create_timer(1.6, not preload("res://scripts/level/f939/f939.gd").ON).timeout.connect(func():
 		if is_instance_valid(c): c.damage(5.0, c.center(), f)
 		if is_instance_valid(c2): c2.damage(0.5, c2.center(), f))

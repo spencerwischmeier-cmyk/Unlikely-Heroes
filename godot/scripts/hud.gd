@@ -325,13 +325,13 @@ func _zone_started(_id: String) -> void:
 	var nm := ""
 	var st = Game.story
 	if st and "zones" in st and st.index >= 0 and st.index < st.zones.size(): nm = str(st.zones[st.index].get("name", ""))
-	zone_run = { name = nm, kills = 0, hits = 0, start = Time.get_ticks_msec(), nuts = nuts }
+	zone_run = { name = nm, kills = 0, hits = 0, start = preload("res://scripts/level/f939/f939.gd").ms(), nuts = nuts }
 
 func _zone_done(_id: String) -> void:
 	if zone_run.is_empty(): return
 	if zone_run.kills > 0 or int(zone_run.get("downs", 0)) > 0:     # death407: a fight with no kills of Vesk's still gets its card
 		res = zone_run.duplicate()
-		res.secs = (Time.get_ticks_msec() - zone_run.start) / 1000.0
+		res.secs = (preload("res://scripts/level/f939/f939.gd").ms() - zone_run.start) / 1000.0
 		res.nuts = maxi(0, nuts - int(zone_run.nuts))
 		res_len = RES_TIME if h93 == null else 5.0
 		if h93 == null: res_t = res_len

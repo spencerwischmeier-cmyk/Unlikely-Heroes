@@ -96,13 +96,13 @@ func _apply(lk: Dictionary, open_: bool, animate: bool) -> void:
 			if open_ and H352.ON: to = H352.swing_to(leaf, float(leaf.get_meta("shut_yaw")), float(lk.get("hinge", 1)) * 1.9)   # hinge352: stop short of the wall
 			if animate and H352.ON:      # hinge352: a heavy door eases in and out (no jolt, no overshoot) and creaks as it goes
 				leaf.create_tween().tween_property(leaf, "rotation:y", to, 1.6).set_delay(0.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-				if open_: get_tree().create_timer(0.5).timeout.connect(func(): if is_instance_valid(leaf): preload("res://scripts/level/docks/anim.gd").Snd3.at(leaf, "junkyard_creak", leaf.global_position + Vector3(0, 1.2, 0), -6.0, 40.0))
+				if open_: get_tree().create_timer(0.5, not preload("res://scripts/level/f939/f939.gd").ON).timeout.connect(func(): if is_instance_valid(leaf): preload("res://scripts/level/docks/anim.gd").Snd3.at(leaf, "junkyard_creak", leaf.global_position + Vector3(0, 1.2, 0), -6.0, 40.0))
 			elif animate: leaf.create_tween().tween_property(leaf, "rotation:y", to, 1.6).set_delay(0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 			else: leaf.rotation.y = to
 	var late := open_ and animate and H352.ON and door != null    # hinge352: the doorway stays solid until the leaf is mostly open
 	for cs in lk.get("blockers", []):
 		if not is_instance_valid(cs): continue
-		if late: get_tree().create_timer(1.05).timeout.connect(func(): if is_instance_valid(cs) and lk.get("open_now", false): (cs as CollisionShape3D).set_deferred("disabled", true))
+		if late: get_tree().create_timer(1.05, not preload("res://scripts/level/f939/f939.gd").ON).timeout.connect(func(): if is_instance_valid(cs) and lk.get("open_now", false): (cs as CollisionShape3D).set_deferred("disabled", true))
 		else: (cs as CollisionShape3D).set_deferred("disabled", open_)
 	for n in lk.get("display", []):
 		if is_instance_valid(n): (n as Node3D).visible = not open_
@@ -183,7 +183,7 @@ func _quip(lk: Dictionary) -> void:
 		for i in beat.size():
 			var line: Array = beat[i]
 			if i == 0: dur = _say_line(line)
-			else: get_tree().create_timer(dur + 0.25).timeout.connect(func(): _say_line(line))
+			else: get_tree().create_timer(dur + 0.25, not preload("res://scripts/level/f939/f939.gd").ON).timeout.connect(func(): _say_line(line))
 		return dur + 1.0
 	Teach.request(key, show, { prio = 2, ttl = 4.0, persist = n == 0 })
 

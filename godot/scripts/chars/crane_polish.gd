@@ -381,4 +381,4 @@ func on_dying() -> void:
 
 func on_dead() -> void:
 	if Snd.has_voice("bp_vesk_clockout"):
-		get_tree().create_timer(0.9, true, false, true).timeout.connect(Game.say.bind("bp_vesk_clockout", true))
+		get_tree().create_timer(0.9, not preload("res://scripts/level/f939/f939.gd").ON, false, true).timeout.connect(Game.say.bind("bp_vesk_clockout", true))

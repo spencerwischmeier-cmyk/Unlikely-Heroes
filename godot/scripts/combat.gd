@@ -452,7 +452,7 @@ func _spawn(mesh: Mesh, mat: Material, pos: Vector3, dir: Vector3) -> MeshInstan
 ## player riding the heat bar doesn't hear the same grumble every few seconds.
 var heat_said := -99.0
 func heat_bark(chance: float) -> void:
-	var now := Time.get_ticks_msec() / 1000.0
+	var now := preload("res://scripts/level/f939/f939.gd").sec()
 	if now - heat_said < 20.0 or randf() > chance or (Snd.voice_player and Snd.voice_player.playing): return
 	heat_said = now
 	Snd.bark("vesk", "overheat")
