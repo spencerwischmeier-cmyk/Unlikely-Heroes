@@ -17,6 +17,7 @@ extends RefCounted
 ## shadows. No instance uniforms.
 ##   --no-look64   leave it out        --look64-stats   print counts and timing
 
+const G935 := preload("res://scripts/level/g935/g935.gd")   # the notice boards' places (PC)
 const Air582 := preload("res://scripts/level/air582/air582.gd")      # hang things on what is drawn
 const H565 := preload("res://scripts/level/hover565/hover565.gd")
 const Vault574 := preload("res://scripts/level/trim530/vault574.gd")
@@ -429,6 +430,7 @@ static func _dress(sc: Dictionary) -> void:
 		var ex: Array[RID] = []
 		for sb in _root.find_children("*", "StaticBody3D", true, false): ex.append((sb as StaticBody3D).get_rid())
 		bur = L272.buried_walls(_space, walls, ex)
+	var boards := []      # g935: they are hung last, clear of the rest
 	for i in order:
 		var w: Dictionary = walls[i]
 		L272.drop = (not bur.is_empty() and bool(bur[i])) or bool(w.air)
@@ -452,7 +454,7 @@ static func _dress(sc: Dictionary) -> void:
 		elif wcaps.conduit > 0 and h >= 2.6 and roll < 0.54 and not _near("conduit", wp, 5.5) and not _by_label(wp, 3.0):
 			_conduit(T, minf(h, 3.6)); wcaps.conduit -= 1; _note("conduit", wp); dressed = true
 		elif wcaps.notice > 0 and roll < 0.6 and not _near("notice", wp, 6.0) and not _by_label(wp, 3.0):
-			_notice(T); wcaps.notice -= 1; _note("notice", wp); dressed = true
+			_notice(T, boards); wcaps.notice -= 1; _note("notice", wp); dressed = true
 		elif roll > 0.62 and roll <= 0.8 and not _near("furn", wp, 3.6) and not _by_label(wp, 3.6):
 			var done := false
 			if plaza:
@@ -481,6 +483,7 @@ static func _dress(sc: Dictionary) -> void:
 		if wcaps.kerb > 0 and h >= 2.4 and not _near("kerb", wp, 2.6) and not _by_label(wp, 2.0):
 			_kerb(T)
 			wcaps.kerb -= 1; _note("kerb", wp)
+	for b: Callable in boards: b.call()
 	# ---- the floor away from walls: lamp posts, bollards (plaza), nothing in the open (docks keep lanes clear)
 	if plaza:
 		var lamps := int(5 * S); var bolls := int(12 * S)
@@ -605,15 +608,25 @@ static func _conduit(T: Transform3D, hp: float) -> void:
 	_add(TK.cyl_mesh(6), _tint(), T * _tf(Vector3(x - 0.12, 2.2, 0.06), Vector3(0.05, 2.2, 0.05)), Color(0.12, 0.12, 0.13))
 	_add(TK.cyl_mesh(6), _tint(), T * _tf(Vector3(x + 0.7, hp - 0.2, 0.06), Vector3(0.05, 1.3, 0.05), Vector3(0, 0, PI / 2)), Color(0.12, 0.12, 0.13))
 
-static func _notice(T: Transform3D) -> void:
+static func _notice(T: Transform3D, later: Array) -> void:
 	var x := _rng.randf_range(-0.6, 0.6)
+	var roll := []      # each note: sideways, turn
+	for i in 4: roll.append([_rng.randf_range(-0.05, 0.05), _rng.randf_range(-0.12, 0.12)])
+	var hang := _hang_notice.bind(T, x, roll, L272.drop)
+	if G935.ON: later.append(hang)
+	else: hang.call()
+
+static func _hang_notice(T: Transform3D, x0: float, roll: Array, drop: bool) -> void:
+	L272.drop = drop
+	var x := x0 if drop else G935.board_x(T, x0, _placed, _space)
+	if is_nan(x): return
 	if Trim530.on(): Trim530.board(_k(), T, x)
 	else:
 		_add(TK.box_mesh(), TK.mat("wood_dark"), T * _tf(Vector3(x, 1.6, 0.03), Vector3(0.9, 0.7, 0.05)), Color.WHITE, true)
 	var cols := [Color(0.96, 0.9, 0.7), Color(0.95, 0.6, 0.45), Color(0.6, 0.82, 0.85)]
 	for i in 4:
-		var c: Color = cols[(i + int(absf(x * 10.0))) % 3]
-		var at := _tf(Vector3(x - 0.3 + (i % 2) * 0.3 + _rng.randf_range(-0.05, 0.05), 1.7 - (i / 2) * 0.3, 0.07), Vector3.ONE if Trim530.on() else Vector3(0.24, 0.26, 0.01), Vector3(0, 0, _rng.randf_range(-0.12, 0.12)))
+		var c: Color = cols[(i + int(absf(x0 * 10.0))) % 3]
+		var at := _tf(Vector3(x + G935.note_x(i % 2, roll[i][0]), 1.7 - (i / 2) * 0.3, 0.07), Vector3.ONE if Trim530.on() else Vector3(0.24, 0.26, 0.01), Vector3(0, 0, roll[i][1]))
 		_add(Trim530.paper() if Trim530.on() else TK.box_mesh(), _tint(), T * at, c)
 
 ## a low kerb strip along the wall foot, painted in hazard or soft pastel
