@@ -8,6 +8,7 @@ extends RefCounted
 ## mesh with vertex colours on life_props' one material, so there are no extra draws.
 const Device := preload("res://scripts/device.gd")
 const O638 := preload("res://scripts/level/o638/o638.gd")
+const G743 := preload("res://scripts/level/g743/g743.gd")
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-life513")
 static var _meshes := {}
 static var _own: StandardMaterial3D
@@ -33,6 +34,7 @@ static func open(key: String) -> void:
 	_lin = not (key.begins_with("wheel_") or key.begins_with("pipe_"))
 
 static func part(key: String, k: int, p: Array) -> void:
+	if key == "ladder" and G743.ON: return      # g743: a whole new ladder, built in close()
 	var sz: Vector3 = p[1]; var xf: Transform3D = p[2]; var col: Color = p[3]
 	match p[0]:
 		"box":
@@ -54,7 +56,9 @@ static func part(key: String, k: int, p: Array) -> void:
 			else: _ball(Vector3.ONE * sz.x, xf, col)
 
 static func close(key: String) -> ArrayMesh:
-	if key == "ladder": _ladder_extra()
+	if key == "ladder":
+		if G743.ON: G743.ladder(_box, _cyl)
+		else: _ladder_extra()
 	if key == "cart": _cart_extra()
 	var a := []; a.resize(Mesh.ARRAY_MAX)
 	a[Mesh.ARRAY_VERTEX] = _v; a[Mesh.ARRAY_NORMAL] = _n; a[Mesh.ARRAY_COLOR] = _c

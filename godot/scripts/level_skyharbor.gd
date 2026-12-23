@@ -137,6 +137,7 @@ func island(name_: String, r: Rect2, y := 0.0, tint := Color(1, 1, 1), thick := 
 	var top := y - thick
 	var under := cyl(Vector3(c.x, top - rad * 0.85, c.y), rad, rad * 0.22, rad * 1.7, mat_dark, 8)
 	under.scale = Vector3(r.size.x / min(r.size.x, r.size.y), 1, r.size.y / min(r.size.x, r.size.y))
+	under.add_to_group("g743_keel")      # g743 gives it broken rock layers on PC
 	cyl(Vector3(c.x, top - rad * 1.7, c.y), rad * 0.3, rad * 0.3, 0.6, glow_cyan)
 	if rad > 4.0:
 		var lamp_ := OmniLight3D.new()

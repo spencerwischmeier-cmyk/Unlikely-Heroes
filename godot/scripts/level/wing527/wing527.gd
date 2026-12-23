@@ -65,6 +65,9 @@ static func butterfly(b: Dictionary, mat: Material) -> void:
 	_hide(b.n)
 	for i in 2:
 		_hide(b.wings[i]); _put(b.wings[i], _butterfly_wing(col, -1.0 if i == 0 else 1.0), _thin_mat())
+	_put(b.n, body(), B513.mat())
+
+static func body() -> Mesh:
 	if not _cache.has("bb"):
 		var s := B513.Hide513.new(); var dk := Color(0.16, 0.12, 0.1)
 		s.loft([[Vector3(0, 0, 0.1), 0.0, 0.0], [Vector3(0, 0, 0.09), 0.008, 0.008], [Vector3(0, 0.002, 0.045), 0.014, 0.013], [Vector3(0, 0.004, 0.01), 0.009, 0.009], [Vector3(0, 0.006, -0.02), 0.018, 0.017], [Vector3(0, 0.006, -0.045), 0.01, 0.01],
@@ -72,7 +75,7 @@ static func butterfly(b: Dictionary, mat: Material) -> void:
 		for sd in [-1.0, 1.0]:
 			s.loft([[Vector3(sd * 0.005, 0.016, -0.066), 0.0016, 0.0016], [Vector3(sd * 0.02, 0.034, -0.1), 0.0013, 0.0013], [Vector3(sd * 0.034, 0.042, -0.125), 0.0012, 0.0012], [Vector3(sd * 0.037, 0.043, -0.131), 0.0036, 0.0036], [Vector3(sd * 0.04, 0.043, -0.136), 0.0, 0.0]], func(_i, _t): return dk, 5)
 		_cache.bb = s.mesh()
-	_put(b.n, _cache.bb, B513.mat())
+	return _cache.bb
 
 static func _blot(p: Vector3, seed_: float) -> float:      # soft patches, the same every launch
 	return sin(p.x * 19.0 + seed_ * 3.1) * 0.35 + sin(p.z * 13.0 + seed_ * 5.7) + sin(p.z * 23.0 + p.x * 11.0 + seed_) * 0.45

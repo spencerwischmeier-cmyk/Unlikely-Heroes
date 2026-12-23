@@ -27,6 +27,7 @@ static func dress(name_: String, old: ArrayMesh) -> ArrayMesh:
 		for z: float in [2.8, -2.8]: s.add(truck, Transform3D(Basis.IDENTITY, Vector3(0, 0, z)))
 		_roof(s, at.cx_steel, s.solid[at.cx_dark], s.solid[at.cx_steel], s.solid[at.cx_tram_teal]); _belly(s, at.cx_steel, s.solid[at.cx_dark], s.solid[at.cx_steel])
 		return s.mesh(old), preload("res://scripts/level/load614/load614_mesh.gd").mats(old))
+	preload("res://scripts/level/g743/g743.gd").tram(out, at.cx_dark, at.cx_steel)      # g743: paint, rust and oil on the running gear
 	_shadows(old, out)
 	return out
 
