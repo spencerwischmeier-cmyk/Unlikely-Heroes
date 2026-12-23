@@ -132,7 +132,7 @@ static func at_title() -> void:
 	if _state != 2: return
 	_state = 3
 	if L614.LOG or CHECK: print("[load614] shapes: %d from disk in %d ms, %d drawn, %d of them not kept%s" % [stats.hit, stats.us / 1000, stats.drawn, stats.refused, ", check: %d different" % stats.bad if CHECK else ""])
-	if _new > 0: WorkerThreadPool.add_task(_write.bind(_have, _path, _stamp), false, "load614")
+	if _new > 0: preload("res://scripts/level/f756/f756.gd").track(WorkerThreadPool.add_task(_write.bind(_have, _path, _stamp), false, "load614"))   # f756: a quit waits for it
 	_have = {}
 
 static func _write(have: Dictionary, path: String, stamp: String) -> void:

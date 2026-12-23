@@ -72,6 +72,7 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	if inst == self: inst = null
+	if _task >= 0 and F756.ON: _stop = true; WorkerThreadPool.wait_for_task_completion(_task); _task = -1     # f756: the search reads this node
 
 func _process(dt: float) -> void:
 	if ready_: _watch_gates(dt); return
@@ -468,7 +469,7 @@ func _find(a: int, b: int, max_exp: int, want_partial: bool) -> PackedInt32Array
 	var t_end := Time.get_ticks_msec() + 2500
 	last_best = a
 	while _hs > 0 and ex < max_exp:
-		if (ex & 255) == 255 and Time.get_ticks_msec() > t_end: break
+		if (ex & 255) == 255 and (_stop or Time.get_ticks_msec() > t_end): break
 		var u := _heap_pop()
 		if _seen[u] != 0: continue
 		_seen[u] = 1; ex += 1
@@ -496,6 +497,8 @@ func _find(a: int, b: int, max_exp: int, want_partial: bool) -> PackedInt32Array
 var _banned := {}                 # a * 1048576 + b: hops a ray found blocked
 var _cache := {}                  # "a:b" -> PackedInt32Array (empty: no route)
 var _task := -1
+const F756 := preload("res://scripts/level/f756/f756.gd")
+var _stop := false                # the level is going: end the search
 var _job := ""
 var _job_a := -1
 var _job_b := -1

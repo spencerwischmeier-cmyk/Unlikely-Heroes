@@ -47,7 +47,7 @@ class Near:
 
 ## housekeeping at the title that nothing on screen waits for: on a worker thread (`--no-load614`: at once, as before)
 static func later(what: Callable) -> void:
-	if ON and OS.get_name() != "Web" and DisplayServer.get_name() != "headless": WorkerThreadPool.add_task(what, false, "load614")
+	if ON and OS.get_name() != "Web" and DisplayServer.get_name() != "headless": preload("res://scripts/level/f756/f756.gd").track(WorkerThreadPool.add_task(what, false, "load614"))   # f756: a quit waits for it
 	else: what.call()
 
 ## true when nothing on the command line can be asking for a test
