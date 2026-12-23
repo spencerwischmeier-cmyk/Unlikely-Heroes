@@ -7,6 +7,7 @@ extends RefCounted
 const Device := preload("res://scripts/device.gd")
 const P532 := preload("res://scripts/level/plot532/plot532.gd")
 const J500 := preload("res://scripts/level/jobs500/jobs500.gd")
+const O895 := preload("res://scripts/level/o895/o895.gd")
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-tree549") and Device.tier() == "pc"
 static var _nz: FastNoiseLite
 
@@ -24,7 +25,7 @@ static func run(K, G) -> void:
 		var p: Vector3 = c.position
 		if m == K.bark_mat:
 			if cm == K._trunk: continue                         # branches: done with their pads
-			if cm.height > 40.0: c.mesh = trunk(cm.bottom_radius, cm.top_radius, cm.height, 16.0 - p.y if cm.height > 47.0 else 15.0 - p.y, p.x)
+			if cm.height > 40.0: c.mesh = O895.trunk(trunk(cm.bottom_radius, cm.top_radius, cm.height, 16.0 - p.y if cm.height > 47.0 else 15.0 - p.y, p.x), 113, 29); O895.own(c)
 			elif cm.height > 10.0: c.mesh = root_mesh(cm.bottom_radius, cm.top_radius, cm.height, p.x + p.z)
 			elif is_equal_approx(cm.height, 0.6): c.mesh = slab(cm.top_radius, cm.bottom_radius, cm.height, p.z)
 			elif is_equal_approx(cm.height, 0.5): c.mesh = slab(cm.top_radius, cm.bottom_radius, cm.height, p.y)
@@ -318,12 +319,12 @@ static func _ropes(K, G) -> void:
 		for i in n + 1:
 			var u := float(i) / n; var z := lerpf(z0, z1, u) - mid.z; var sag := sin(u * PI)
 			hand.append(Vector3(0, 1.05 - sag * 0.25, z)); bear.append(Vector3(-sx * 0.25, -0.122 - sag * 0.12, z))
-		rope(s, "r", hand, 0.03); rope(s, "r", bear, 0.028)
+		rope(s, "r", hand, 0.03); rope(s, "r", bear, 0.028); var laid := [[hand, 0.03, false], [bear, 0.028, false]]
 		for k in 5:
 			var u := k / 4.0; var y := 1.05 - sin(u * PI) * 0.25; var z := lerpf(z0, z1, u) - mid.z; var coil := PackedVector3Array()
 			for i in 73: coil.append(Vector3(cos(TAU * i / 18.0) * 0.082, y - 0.055 + i / 72.0 * 0.11, z + sin(TAU * i / 18.0) * 0.082))
-			rope(s, "r", coil, 0.016)
-		K.mesh(s.meshes()["r"], b.mat, mid + Vector3(sx * 0.95, 0, 0)).name = "T549_rope"
+			rope(s, "r", coil, 0.016); laid.append([coil, 0.016, true])
+		var mi: MeshInstance3D = K.mesh(O895.ropes(s.meshes()["r"], laid), b.mat, mid + Vector3(sx * 0.95, 0, 0)); mi.name = "T549_rope"; O895.own(mi)
 
 # ------------------------------------------------------------------ dome and arch
 static func _dome(K, holder: Node3D, G) -> void:
