@@ -195,6 +195,7 @@ static func _flush(parent: Node3D) -> int:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if d.shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.visibility_range_end = 120.0; mi.visibility_range_end_margin = 8.0
 		Trim.tune(mi, false)
+		preload("res://scripts/level/g875/g875.gd").mark(mi, d.mat)
 		parent.add_child(mi)
 		batches += 1
 	_b.clear()
