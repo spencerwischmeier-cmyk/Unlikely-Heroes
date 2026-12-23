@@ -26,6 +26,7 @@ var radio_at := Vector3.INF
 var radio_yaw := 0.0
 var gulls: Array = []               # [position, yaw] of the perched gulls (turbine breaker boxes)
 
+const F1011 := preload("res://scripts/level/f1011/f1011.gd")   # f1011 (`--no-f1011`): finds the save already has, after Continue
 const KEY_BOARD := "junk:crash_board"
 const KEY_CARDS := "docks:cards"
 const KEY_RADIO := "mast:radio"
@@ -52,7 +53,13 @@ func _ready() -> void:
 	_cards_done = cards_at == Vector3.INF or _data().get(KEY_CARDS, false)
 	for g in gulls: _make_gull(g[0], g[1])
 	if not _birds.is_empty(): Game.zone_entered.connect(_on_zone)
+	F1011.add(self)
 	if OS.get_cmdline_user_args().has("--sky-polish-test"): _self_test.call_deferred()
+
+## f1011: Continue has read the save
+func reload_from_save() -> void:
+	if F1011.taken(KEY_CARDS): _cards_done = true
+	if F1011.taken(KEY_BOARD) and is_instance_valid(_tally): _tally.visible = false; _zero.visible = true
 
 static func _data() -> Dictionary:
 	return Game.data.collected if Game.data and Game.data.get("collected") is Dictionary else {}

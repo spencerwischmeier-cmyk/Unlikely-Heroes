@@ -36,6 +36,7 @@ var box_at := Vector3.INF
 var box_yaw := 0.0
 var gate_isl := Rect2()
 
+const F1011 := preload("res://scripts/level/f1011/f1011.gd")   # f1011 (`--no-f1011`): finds the save already has, after Continue
 const KEY_PHONE := "pylon:phone"
 const KEY_PERCH := "pylon:perch"
 const KEY_CLOCK := "yard:clock"
@@ -73,7 +74,16 @@ func _ready() -> void:
 	_perch_done = perch.size.x <= 0.0 or _data().get(KEY_PERCH, false)
 	if not _perch_done: _make_tin()
 	_unit_done = unit_at == Vector3.INF or _data().get(KEY_UNIT, false)
+	F1011.add(self)
 	if OS.get_cmdline_user_args().has("--yard-polish-test"): _self_test.call_deferred()
+
+## f1011: Continue has read the save
+func reload_from_save() -> void:
+	if F1011.taken(KEY_PERCH):
+		_perch_done = true
+		if is_instance_valid(_tin): _tin.queue_free()
+		_tin = null
+	if F1011.taken(KEY_UNIT): _unit_done = true
 
 static func _data() -> Dictionary:
 	return Game.data.collected if Game.data and Game.data.get("collected") is Dictionary else {}
