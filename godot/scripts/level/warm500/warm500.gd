@@ -25,6 +25,7 @@ const O698 := preload("res://scripts/level/o631/o698.gd")
 const O631 := preload("res://scripts/level/o631/o631.gd")
 const G661 := preload("res://scripts/level/g661/g661.gd")
 const SWAY := preload("res://scripts/level/sway300/sway300.gd")
+const MOTION := preload("res://scripts/level/o731/motion731.gd")   # o731b: the programs that move the particles
 const PER_FRAME := 1       # looks added to the view a frame (each may take a while on a PC's very first launch)
 const KEEP := 4            # frames each one is drawn
 const SLICE_US := 100000   # of looking through the level, a frame: 2-4 of the first frames after the build, behind the title or the loading screen
@@ -67,6 +68,7 @@ var L: Node3D
 var _args := OS.get_cmdline_user_args()
 var _bat: Node              # zzz_batcher
 var _todo: Array = []       # [material, mesh]
+var _motion: Array = []     # motion731's
 var _found := 0
 var _seen := {}
 var _tins := {}             # the containers' plain paints
@@ -119,6 +121,7 @@ func _run() -> void:
 		var ok: bool = e[1] and (s == null or n == L or POP.ALLOW.has(String(s.resource_path).get_file()))
 		if n is GeometryInstance3D:
 			_sway(n)
+			MOTION.look(n, _motion)
 			if _o631 != null and not O698.ON: _o631.piece(self, n, pop)      # (o698: in a walk of its own, below)
 			if _s300 != null: _damp(n)
 			if ok and s == null: _predict(n, pop)
@@ -313,6 +316,8 @@ func _draw(turn = null) -> int:
 	preload("res://scripts/level/warm307/warm307.gd").match_view(vp)
 	var root := Node3D.new(); root.position = Vector3(40, -3000, 0); vp.add_child(root)   # (spawn304's view is at x = 0)
 	var cam := Camera3D.new(); cam.position = Vector3(0, 0, 4.0); cam.far = 30.0; root.add_child(cam); cam.current = true
+	await MOTION.draw(self, root, _motion)
+	if not is_inside_tree(): return 0
 	var frames := 0
 	var live: Array = []
 	while not _todo.is_empty() or not live.is_empty() or turn != null and turn.busy:
