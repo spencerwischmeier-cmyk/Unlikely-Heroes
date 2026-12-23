@@ -41,6 +41,8 @@ static func _load_hd() -> void:
 
 static func _pit_tex() -> Texture2D:
 	if _mats.has("_pit"): return _mats["_pit"]
+	var fine: Texture2D = preload("res://scripts/level/g752/g752.gd").pit()
+	if fine != null: _mats["_pit"] = fine; return fine
 	var nt := NoiseTexture2D.new(); nt.width = 256; nt.height = 256; nt.seamless = true; nt.as_normal_map = true; nt.bump_strength = 6.0
 	var fn := FastNoiseLite.new(); fn.noise_type = FastNoiseLite.TYPE_CELLULAR; fn.frequency = 0.05; fn.fractal_octaves = 3
 	nt.noise = fn

@@ -22,6 +22,7 @@ const JK := preload("res://scripts/level/junkyard/junk_kit.gd")
 const Yard546 := preload("res://scripts/level/trim530/yard546.gd")
 const Trim := preload("res://scripts/level/look_trim.gd")
 const Device := preload("res://scripts/device.gd")
+const G752 := preload("res://scripts/level/g752/g752.gd")
 const React := preload("res://scripts/level/areas/x_react44.gd")
 const LifeData := preload("res://scripts/level/life/life_data.gd")
 
@@ -181,6 +182,7 @@ static func _flush(parent: Node3D) -> int:
 	var batches := 0
 	for key in _b:
 		var d: Dictionary = _b[key]
+		if G752.paints() and d.mesh is QuadMesh and G752.take(str(_mats.find_key(d.mat)), d.mat, d.mesh, d.xf, d.col): batches += 1; continue     # painted on the walls instead
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true
 		mm.mesh = d.mesh; mm.instance_count = d.xf.size()
 		for i in d.xf.size():
@@ -195,6 +197,7 @@ static func _flush(parent: Node3D) -> int:
 		parent.add_child(mi)
 		batches += 1
 	_b.clear()
+	G752.place(parent)
 	return batches
 
 static func _tf(pos: Vector3, size := Vector3.ONE, rot := Vector3.ZERO) -> Transform3D:
@@ -801,7 +804,9 @@ static func _tracks() -> void:
 					var q: Vector3 = hit.position + side * s * tw + dirv * step * 0.5
 					var g := _ray(q + Vector3(0, 3, 0), q + Vector3(0, -2, 0))
 					if g.is_empty() or g.normal.y < 0.95: continue
-					_add(_flat(), _decal("track"), Transform3D(Basis.from_euler(rot) * Basis.from_scale(Vector3(0.62, 1, step * 1.05)), g.position + Vector3(0, 0.054, 0)), Color(0.04, 0.035, 0.035, 0.85))
+					var strip := Transform3D(Basis.from_euler(rot) * Basis.from_scale(Vector3(0.62, 1, step * 1.05)), g.position + Vector3(0, 0.054, 0))
+					if not G752.lies(strip, hit.position.y, _ray): continue
+					_add(_flat(), _decal("track"), strip, Color(0.04, 0.035, 0.035, 0.85))
 			_note("track", hit.position)
 			yaw += _rng.randf_range(-0.12, 0.12)
 			dirv = Vector3(sin(yaw), 0, -cos(yaw))
