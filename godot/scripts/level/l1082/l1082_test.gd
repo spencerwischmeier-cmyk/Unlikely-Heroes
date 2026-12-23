@@ -4,6 +4,7 @@ extends Node
 const L := preload("res://scripts/level/l1082/l1082.gd")
 const V498 := preload("res://scripts/level/voice498/voice498.gd")
 const L858 := preload("res://scripts/level/l858/l858.gd")
+const V176 := preload("res://scripts/level/voice176/voice176.gd")
 const L978 := preload("res://scripts/level/l978/l978.gd")
 const L61 := preload("res://scripts/systems/lines61.gd")
 var _fails := 0
@@ -30,7 +31,7 @@ func _go() -> void:
 		_heard.clear()
 		for i in 14: await _bark(s[0], s[1])
 		_row("%s %s: %s is not said" % s, not _heard.has(s[2]), "%d said" % _heard.size())
-		_row("%s %s still speaks" % [s[0], s[1]], not _heard.is_empty())
+		_row("%s %s still speaks" % [s[0], s[1]], _heard.size() >= 6)
 	for id in ["dodger_hurt_3", "l61_worry_2_1", "vesk_hurt_5"]: _row("%s is held back" % id, L.untrue(id))
 	for id in ["dodger_ping_1", "l61_worry_1_1", "vesk_hurt_1", "l61_idle_1_1"]: _row("%s may be said" % id, not L.untrue(id))
 	var b := Node3D.new(); b.add_to_group("bots"); add_child(b); b.global_position = Game.player.global_position + Vector3(8, 0, 0)
@@ -55,6 +56,7 @@ func _go() -> void:
 func _bark(who: String, kind: String) -> void:
 	var set_ := who + "_" + kind
 	Snd._ensure_voice(); Snd.voice_queue.clear(); Snd.voice_player.stop(); Snd._bark_t.erase(set_); Snd._bark_last.erase(set_)
+	V176._until = -99.0; V176._last_start.clear(); V176._hist.clear(); V176._world_t.erase("amb_until")     # its limit on talk per minute
 	for id in Snd.script_lines: if id.begins_with(set_ + "_"): preload("res://scripts/level/repeat271/repeat271.gd")._heard.erase(id)
 	Snd.bark(who, kind)
 	if Snd._bark_last.has(set_): _heard.append(Snd._bark_last[set_])
