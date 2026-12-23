@@ -61,14 +61,15 @@ const ROOM := { shrub = 0.5, drum = 0.45, sheet = 0.45, pumpkin = 0.3 }
 static var _piles: Array = []      # [kind, drawn node, its places in the node] of what the panic dropped
 static var _still: Array = []      # [place, radius] of those near the terrace, read when first asked for (the spread moves the nodes)
 static var _there: Array = []      # [place, radius] of the loose things put down so far
+static var _cells := {}            # both lists by 5 m square of floor (o929: going through all of them for each new thing took 1.7 s of the load)
 
 ## a new level's loose things begin
 static func fresh() -> void:
-	_there.clear(); _still.clear()
+	_there.clear(); _still.clear(); _cells.clear()
 	_piles = _piles.filter(func(p: Array) -> bool: return is_instance_valid(p[1]) and not (p[1] as Node).is_queued_for_deletion())
 
 static func note(kind: String, node: Node3D, places: Array) -> void:
-	if ON: _piles.append([kind, node, places]); _still.clear()
+	if ON: _piles.append([kind, node, places]); _still.clear(); _cells.clear()
 
 static func _read() -> void:
 	for p in _piles:
@@ -78,12 +79,26 @@ static func _read() -> void:
 			var at := x * q.origin
 			if G878.ON or AREA.has_point(at): _still.append([at, WIDE.get(p[0], 0.42)])
 	if G878.ON: _still.append_array(G878.TAKEN)
+	_cells.clear()
+	for t in _still + _there: _file(t)
 	if LOG: print("[g811] %d dropped things" % _still.size())
 
 ## those of them that matter within 5 m of p
 static func _near(p: Vector3) -> Array:
 	if _still.is_empty(): _read()
-	return (_still + _there).filter(func(t: Array) -> bool: return absf(t[0].x - p.x) < 5.0 and absf(t[0].z - p.z) < 5.0)
+	var c := _cell(p); var out := []
+	for x in 3:
+		for z in 3:
+			for t in _cells.get(c + Vector2i(x - 1, z - 1), []):
+				if absf(t[0].x - p.x) < 5.0 and absf(t[0].z - p.z) < 5.0: out.append(t)
+	return out
+
+static func _cell(p: Vector3) -> Vector2i: return Vector2i(floori(p.x / 5.0), floori(p.z / 5.0))
+
+static func _file(t: Array) -> void:
+	var c := _cell(t[0])
+	if not _cells.has(c): _cells[c] = []
+	_cells[c].append(t)
 
 static func _gap(p: Vector3, r: float, near: Array) -> float:
 	var g := INF
@@ -108,7 +123,7 @@ static func apart(kind: String, p: Vector3, free: Callable) -> Vector3:
 				best = Vector3(q.x, y, q.z); found = true; break
 			if found: break
 		if LOG: print("[g811] %s %s -> %s" % [kind, p, best if found else "stays"])
-	_there.append([best, r])
+	_there.append([best, r]); _file(_there.back())
 	return best
 
 # ------------------------------------------------------------------ the wrecked stall's counter
