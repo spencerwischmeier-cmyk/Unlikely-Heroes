@@ -83,7 +83,7 @@ func piece(w, g: GeometryInstance3D, pop: Node) -> void:
 		if sm != null and sm.shader != null and sm.shader.code.contains("hint_screen_texture"):
 			var far := FAR508.far_code(sm.shader.code)
 			if far != "": w._want(_with(sm, ONCE.of(far)), me, lay)
-		if not SWIM._by_world(m) or not _moves(g): continue
+		if not SWIM._by_world(m) or sm == null and not _moves(g): continue
 		if sm == null: w._want(SWIM.own(m, Vector3.ONE), me, lay); continue
 		w._want(_with(sm, SWIM.shader(sm.shader.code)), me, lay)
 		if g.visibility_range_end * w.WIDEN < w.POP.MIN_END or pop == null or not w.POP.SHADERS.has(String(sm.shader.resource_path).get_file()): continue
@@ -91,6 +91,7 @@ func piece(w, g: GeometryInstance3D, pop: Node) -> void:
 		if c != null: w._want(_with(sm, SWIM.shader(c.shader.code)), me, lay)
 	_rs.piece(w, g, me)
 
+## (paint shaders are wanted for pieces that seem still too: another script may move them, as the arena bridge's trolley, and it is two looks more)
 ## a part of a moving body or of something with a script of its own: it may move (a wrong guess costs four frames behind the title)
 func _moves(n: Node) -> bool:
 	var p := n.get_parent()
