@@ -8,6 +8,7 @@ extends Node
 ## (cells reopened) when he is far and nobody holds one. A carrier taken by a scare puts the crate down where they are.
 ## One shared box mesh and material (code-built, like life43's props), no lights, no bodies.
 
+const F887 := preload("res://scripts/level/f887/f887.gd")   # f887: people keep the right time on a slow PC
 const U371 := preload("res://scripts/level/use371/use371.gd")
 const Device := preload("res://scripts/device.gd")
 const WAKE := 60.0
@@ -45,7 +46,7 @@ func _calm_zone(z: Dictionary) -> bool:
 
 # ------------------------------------------------------------------ crates: made near Vesk, freed far
 func _process(dt: float) -> void:
-	dt = minf(dt, 0.05)
+	dt = F887.cap(dt)
 	t += dt
 	if crowd == null or not crowd.ready_ or crowd.paused: return
 	_chk -= dt
