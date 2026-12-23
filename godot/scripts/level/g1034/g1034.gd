@@ -6,7 +6,7 @@ extends RefCounted
 ## moved. g630 already holds rods inside joined props at a pixel; the batches are handed to it here with the arrays they were just
 ## built from, so nothing is read back from the graphics card and the search runs on its worker tasks.
 const G630 := preload("res://scripts/level/g630/g630.gd")
-const MAX_CORNERS := 20000      # g630 fills the mesh again in one go: a bigger one would show as a slow frame
+const MAX_CORNERS := 8000       # the search takes time while the level loads: the bigger ones are mostly detailed props, half the time for a few rods
 
 ## The second part is for windows under 900 lines tall: aa280 took its pixel from the 1600x900 the menus are laid out in, whatever the
 ## window's real height, so at 720 lines its rails were held at 0.8 of a pixel and broke up. Taller screens keep what they had.
