@@ -80,6 +80,7 @@ static func scan(L: Node) -> void:
 		if not is_instance_valid(L): return
 	var listed := {}
 	for u in C220._units: for e in u.get("mm", []): if is_instance_valid(e.n): listed["%d:%d" % [(e.n as Object).get_instance_id(), e.i]] = true
+	if not is_instance_valid(L) or not L.is_inside_tree(): return       # (the level was left during the look before)
 	for n in await O953.list(L, "MultiMeshInstance3D"):
 		if H241.busy():
 			await H241.wait()
