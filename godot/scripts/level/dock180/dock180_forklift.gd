@@ -5,7 +5,11 @@ extends Node
 ##  - each loop is re-planned round whatever is in the way: static colliders (swept-box queries) and the crashed sky car
 ##    models the panic scatter drops (they have no collider), with an A* detour on a 0.5 m grid and string-pulling. The
 ##    plan is redone whenever a new wreck appears; with nothing in the way the loop stays the old rectangle.
+## f1064 (`--no-f1064` = off): the three little dock bots too. Two of them drove through crates and a counter on their way.
 ## `--no-dock180` leaves it out (built by dock180.gd).
+static var F1064 := not OS.get_cmdline_user_args().has("--no-f1064")
+const BIG := [Vector3(1.5, 1.5, 1.5), 1.0]         # what must be free round a forklift, and the height of its middle
+const SMALL := [Vector3(1.2, 0.8, 1.2), 0.7]       # and round a dock bot
 const Anim := preload("res://scripts/level/docks/anim.gd")
 const P193 := preload("res://scripts/level/perf193/perf193.gd")
 const CELL := 0.5
@@ -20,15 +24,15 @@ var _sig := ""
 var _frame := 0
 
 func _ready() -> void:
-	_shape.size = Vector3(1.5, 1.5, 1.5)
 	for r in A.get("loopers"):
 		var n: Node3D = r.node
-		if n.find_child("D_forklift", false, false) == null: continue
-		r["yaw_off"] = PI / 2.0                    # the model's forks and load are at -X: forward is -X
+		var bot: bool = F1064 and n.find_child("D_dock_bot", false, false) != null and n.get_children().any(func(c: Node) -> bool: return c is AnimatableBody3D)
+		if n.find_child("D_forklift", false, false) == null and not bot: continue
+		if not bot: r["yaw_off"] = PI / 2.0        # the model's forks and load are at -X: forward is -X
 		var par := n.get_parent() as Node3D
 		var base := []
 		for p in (r.pts as PackedVector3Array): base.append(par.global_transform * p)
-		recs.append({ r = r, base = base })
+		recs.append({ r = r, base = base, room = SMALL if bot else BIG })
 	set_physics_process(not recs.is_empty())
 
 func _physics_process(_dt: float) -> void:
@@ -76,12 +80,13 @@ func _on() -> bool:
 	_t0 = Time.get_ticks_usec()
 	return true
 
+var _mid := 1.0
 func _blocked(p: Vector2) -> bool:
 	if _gone: return false      # (the level is going: run out quickly, nothing is kept)
 	for c in _circles:
 		if p.distance_to(Vector2(c[0], c[1])) < CAR_R + 0.8: return true
 	var q := PhysicsShapeQueryParameters3D.new()
-	q.shape = _shape; q.transform = Transform3D(Basis(), Vector3(p.x, 1.0, p.y)); q.exclude = _ex
+	q.shape = _shape; q.transform = Transform3D(Basis(), Vector3(p.x, _mid, p.y)); q.exclude = _ex
 	q.collide_with_areas = false
 	return not (A as Node3D).get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
 
@@ -133,6 +138,7 @@ func _route(a: Vector2, b: Vector2) -> Array:
 
 func _plan(rec: Dictionary) -> int:
 	var r: Dictionary = rec.r
+	_shape.size = rec.room[0]; _mid = rec.room[1]
 	var n: Node3D = r.node
 	var par := n.get_parent() as Node3D
 	var base: Array = rec.base
