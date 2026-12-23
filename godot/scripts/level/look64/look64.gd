@@ -19,6 +19,7 @@ extends RefCounted
 
 const I919 := preload("res://scripts/level/i919/i919.gd")
 const G935 := preload("res://scripts/level/g935/g935.gd")   # the notice boards' places (PC)
+const G960 := preload("res://scripts/level/g960/g960.gd")   # fittings have their wall behind them (PC)
 const Air582 := preload("res://scripts/level/air582/air582.gd")      # hang things on what is drawn
 const H565 := preload("res://scripts/level/hover565/hover565.gd")
 const Vault574 := preload("res://scripts/level/trim530/vault574.gd")
@@ -267,7 +268,7 @@ static func build(L: Node3D) -> void:
 	if L.get_world_3d() == null: return
 	_space = L.get_world_3d().direct_space_state
 	var t0 := Time.get_ticks_msec()
-	_box = BoxShape3D.new(); _b.clear(); _n = 0; _placed.clear()
+	_box = BoxShape3D.new(); _b.clear(); _n = 0; _placed.clear(); G960.at.clear()
 	_scale = 0.6 if Device.phone() else 1.0
 	_rng.seed = 6464
 	_root = Node3D.new(); _root.name = "Look64"; L.add_child(_root)
@@ -365,7 +366,7 @@ static func _scan(r: Rect2) -> Dictionary:
 					if hh.is_empty(): break
 					hgt += 1.0
 				if hgt >= 2.0:
-					walls.append({ p = w.position, n = wn, fy = p.y, h = hgt, air = Air582.no_wall(w.collider) })
+					walls.append({ p = w.position, n = wn, fy = p.y, h = hgt, air = Air582.no_wall(w.collider) or G960.open(w.collider) })
 				else:
 					var beyond: Vector3 = w.position - wn * 1.6
 					if _ray(beyond + Vector3(0, 0.5, 0), beyond + Vector3(0, -1.5, 0)).is_empty():
@@ -439,6 +440,7 @@ static func _dress(sc: Dictionary) -> void:
 		var w: Dictionary = walls[i]
 		L272.drop = (not bur.is_empty() and bool(bur[i])) or bool(w.air)
 		if L272.drop: L272.stats.buried += 1
+		var drop: bool = L272.drop
 		var p: Vector3 = w.p; var n: Vector3 = w.n; var fy: float = w.fy; var h: float = w.h
 		if _by_label(p, 2.4) or _kept(p): continue
 		var wp := Vector3(p.x, fy, p.z)
@@ -473,6 +475,7 @@ static func _dress(sc: Dictionary) -> void:
 				elif k2 == 2 and wcaps.barrel > 0: done = _barrels(T, wp, n); wcaps.barrel -= int(done)
 				elif wcaps.planter > 0: done = _planter(T, wp, n); wcaps.planter -= int(done)
 			if done: _note("furn", wp)
+		L272.drop = drop      # g960 may have left a fitting out
 		# wear on every wall
 		if wcaps.streak > 0 and not dressed and _rng.randf() < 0.5 and not _near("streak", wp, 1.8):
 			var len := _rng.randf_range(1.4, minf(h, 3.6))
@@ -545,6 +548,7 @@ static func _dress(sc: Dictionary) -> void:
 
 # ---- wall pieces (T: origin on the wall at floor level, +z out of the wall, +y up)
 static func _pipe(T: Transform3D, hp: float) -> void:
+	T = G960.hold("pipe", T, [Vector2(-0.12, 0.4), Vector2(0.12, 0.4), Vector2(-0.12, hp - 0.1), Vector2(0.12, hp - 0.1)], _space)
 	var m := TK.mat("iron")
 	if Wire606.on(): Wire606.drain(_k(), T, hp)
 	else: _add(TK.cyl_mesh(8), m, T * _tf(Vector3(0, hp / 2, 0.14), Vector3(0.13, hp, 0.13)))
@@ -561,6 +565,7 @@ static func _pipe(T: Transform3D, hp: float) -> void:
 ## a flower box on brackets under a window height, with a painted sill over it
 static func _window_box(T: Transform3D, h: float) -> void:
 	var y := clampf(1.25 + _rng.randf() * 0.6, 1.2, h - 1.4)
+	T = G960.hold("sill", T, [Vector2(-0.52, y), Vector2(0.52, y), Vector2(-0.56, y + 1.03), Vector2(0.56, y + 1.03)], _space)
 	var cols := [Color(1, 0.45, 0.55), Color(1, 0.82, 0.25), Color(0.8, 0.5, 0.95), Color(0.98, 0.95, 0.9)]
 	if Trim530.on(): Trim530.window_box(_k(), T, y)
 	else:
@@ -577,6 +582,9 @@ static func _window_box(T: Transform3D, h: float) -> void:
 
 static func _shutters(T: Transform3D, h: float) -> void:
 	var y := clampf(1.9, 1.6, h - 1.1)
+	var pts := func(q: float) -> Array: return [Vector2(-0.48, q - 0.6), Vector2(0.48, q - 0.6), Vector2(-0.8, q + 0.72), Vector2(0.8, q + 0.72)]
+	y = G960.lower(T, y, 1.5, pts, _space)
+	T = G960.hold("shutter", T, pts.call(y), _space)
 	var c: Color = [Color(0.2, 0.55, 0.58), Color(0.75, 0.32, 0.25), Color(0.3, 0.4, 0.6), Color(0.85, 0.7, 0.3)][(int(absf(T.origin.x * 2.0 + T.origin.z)) + 1) % 4]
 	if Trim530.on(): Trim530.shutters(_k(), T, y, c); return
 	for s in [-1, 1]:
@@ -586,6 +594,7 @@ static func _shutters(T: Transform3D, h: float) -> void:
 
 static func _wall_lamp(T: Transform3D) -> void:
 	var y := 2.5
+	T = G960.hold("lamp", T, [Vector2(0, y - 0.05), Vector2(0, y + 0.2)], _space)
 	if Wire606.on(): Wire606.wall_lamp(_k(), T, y)
 	else:
 		_add(TK.box_mesh(), TK.mat("iron"), T * _tf(Vector3(0, y + 0.1, 0.15), Vector3(0.06, 0.06, 0.3)))
@@ -596,6 +605,7 @@ static func _wall_lamp(T: Transform3D) -> void:
 
 static func _vent(T: Transform3D) -> void:
 	var y := 0.9 + _rng.randf() * 0.8
+	T = G960.hold("vent", T, [Vector2(-0.33, y - 0.23), Vector2(0.33, y - 0.23), Vector2(-0.33, y + 0.23), Vector2(0.33, y + 0.23)], _space)
 	if Trim530.on(): Trim530.vent(_k(), T, y)
 	else:
 		_add(TK.box_mesh(), TK.mat("iron"), T * _tf(Vector3(0, y, 0.14), Vector3(0.7, 0.5, 0.28)), Color.WHITE, true)
@@ -604,6 +614,9 @@ static func _vent(T: Transform3D) -> void:
 
 static func _conduit(T: Transform3D, hp: float) -> void:
 	var x := _rng.randf_range(-0.5, 0.5)
+	var pts := func(q: float) -> Array: return [Vector2(x - 0.2, 0.85), Vector2(x + 0.2, 0.85), Vector2(x - 0.12, q - 0.17), Vector2(x + 1.33, q - 0.17)]
+	hp = G960.lower(T, hp, 2.3, pts, _space)
+	T = G960.hold("conduit", T, pts.call(hp), _space)
 	if Trim530.on(): Trim530.fuse_box(_k(), T, x, Color(0.34, 0.4, 0.42))
 	else:
 		_add(TK.box_mesh(), _tint(), T * _tf(Vector3(x, 1.1, 0.12), Vector3(0.45, 0.55, 0.2)), Color(0.34, 0.4, 0.42), true)
@@ -622,7 +635,7 @@ static func _notice(T: Transform3D, later: Array) -> void:
 
 static func _hang_notice(T: Transform3D, x0: float, roll: Array, drop: bool) -> void:
 	L272.drop = drop
-	var x := x0 if drop else G935.board_x(T, x0, _placed, _space)
+	var x := x0 if drop else G935.board_x(T, x0, G960.at if G960.ON else _placed, _space)
 	if is_nan(x): return
 	if Trim530.on(): Trim530.board(_k(), T, x)
 	else:

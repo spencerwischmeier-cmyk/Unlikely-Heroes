@@ -559,7 +559,7 @@ static func _rack(L: Node3D, p: Vector3) -> void:
 		if not fine: L.box(p + Vector3(0, y, 0), Vector3(5.6, 0.12, 1.8), shelf, false)
 		if randf() < 0.85: DocksDressing.place(L, "crates", p + Vector3(randf_range(-1.6, 1.6), y + 0.06, 0), randf() * TAU, 1.1, false)
 	var sb := StaticBody3D.new(); var cs := CollisionShape3D.new(); var sh := BoxShape3D.new()
-	sh.size = Vector3(5.6, 4.0, 1.8); cs.shape = sh; sb.add_child(cs); sb.position = p + Vector3(0, 2.0, 0); L.add_child(sb)
+	sh.size = Vector3(5.6, 4.0, 1.8); cs.shape = sh; sb.add_child(cs); sb.position = p + Vector3(0, 2.0, 0); sb.set_meta("g960_open", true); L.add_child(sb)      # g960: open shelves, no wall
 
 ## a wall along z at x with door gaps [[z0, z1], ...]; a lintel above each gap
 static func _wall_x(L: Node3D, x: float, z0: float, z1: float, h: float, gaps: Array, mat: Material) -> void:
