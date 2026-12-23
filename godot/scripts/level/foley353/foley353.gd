@@ -20,6 +20,11 @@ var up := [false, false]
 var peak := [0.0, 0.0]
 var own := [99.0, 99.0]       # each foot's height while it last stood
 var plants: Array = []        # [t, foot] (logging)
+## t823 (`--no-t823` = off): in a skid or a dash the clips fade through each other and a foot dips up to 6 cm under the floor. That dip
+## was taken for the foot's floor, and with a floor so low none of that foot's next steps counted: silent for up to 1.5 s
+static var MEND: bool = not OS.get_cmdline_user_args().has("--no-t823")
+var _odd := false             # in a skid or a dash
+var _own0 := [99.0, 99.0]     # each foot's floor from before it
 
 func _ready() -> void:
 	inst = self
@@ -66,13 +71,23 @@ func _physics_process(dt: float) -> void:
 	if not g: _vy_air = minf(_vy_air, pl.velocity.y) if not _was_g else pl.velocity.y
 	if g and not _was_g:
 		_land_t = t_now()
-		for i in 2: up[i] = false; own[i] = 99.0
+		for i in 2: up[i] = false; own[i] = 99.0; _own0[i] = 99.0
 	_was_g = g
 	# each foot's own floor: its low point while it last stood (a first step uses the lower foot's recent low point)
 	var hn := [0.0, 0.0]
 	for i in 2:
 		hn[i] = (skel.get_bone_global_pose(feet[i]).origin.y - rest) * sc
 		lo[i] = minf(lo[i] + dt * 0.03, hn[i])
+	if MEND:
+		var odd: bool = float(pl.get("dash_t")) > 0.0 or String(pl.get("cur_anim")) in ["m/stop", "dash"]
+		if odd and not _odd: _own0 = own.duplicate()
+		elif _odd and not odd:
+			for i in 2:
+				if _own0[i] > 9.0 or own[i] > _own0[i] - 0.02: continue
+				own[i] = _own0[i]; lo[i] = _own0[i]
+				up[i] = hn[i] > own[i] + (PLANT if up[i] else ARM)
+				peak[i] = maxf(peak[i], hn[i])
+		_odd = odd
 	var ref := minf(lo[0], lo[1])
 	var m495 = pl.get("m495")          # move495: places his feet, and says when one comes down
 	var skid: bool = m495 != null and m495.ok and String(pl.get("cur_anim")) == "m/stop"
@@ -98,7 +113,7 @@ func _physics_process(dt: float) -> void:
 		for i in 2:
 			if m495.feet[i].landed:
 				m495.feet[i].landed = false
-				if t_now() - _planted[i] > 0.1:
+				if t_now() - _planted[i] > (0.2 if MEND else 0.1):      # t823: at a stop one foot could sound twice 0.13 s apart
 					if skid and m495.mode == "stand": _due[i] = t_now()
 					elif t_now() - _land_t < 0.6: _due[i] = t_now() + SETTLE
 			if _due[i] > 0.0 and t_now() >= _due[i]:
