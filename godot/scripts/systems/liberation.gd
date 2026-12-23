@@ -121,23 +121,23 @@ func _scan() -> void:
 	if S498.ON:      # spike498: the two searches a slice a frame
 		var w := S498.Walk.new(L, "Node3D")
 		while not w.step(G780.slice()):
-			if not await preload("res://scripts/level/o870/o870.gd").frame(self): return
+			if not await G780.turn(self): return
 			if not is_instance_valid(L): return
 		n3 = w.out
 	else: n3 = L.find_children("*", "Node3D", true, false)
 	for c in n3:
-		if (H241.busy(G780.budget())) and not await preload("res://scripts/level/o870/o870.gd").frame(self): return
+		if (H241.busy(G780.budget())) and not await G780.turn(self): return
 		if is_instance_valid(c) and c.get_script() == ChaosS: _scan_chaos(c)
 	# lamps: every light that isn't a fire's, the sky city's or animated by its own system (checked on a second look)
 	if S498.ON:
 		var w := S498.Walk.new(L, "Light3D")
 		while not w.step(G780.slice()):
-			if not await preload("res://scripts/level/o870/o870.gd").frame(self): return
+			if not await G780.turn(self): return
 			if not is_instance_valid(L): return
 		li3 = w.out
 	else: li3 = L.find_children("*", "Light3D", true, false)
 	for l in li3:
-		if (H241.busy(G780.budget())) and not await preload("res://scripts/level/o870/o870.gd").frame(self): return
+		if (H241.busy(G780.budget())) and not await G780.turn(self): return
 		if not is_instance_valid(l): continue
 		var li := l as Light3D
 		if li is DirectionalLight3D or li.light_energy <= 0.05 or _under_chaos_or_sky(li): continue
@@ -348,7 +348,7 @@ func _process(dt: float) -> void:
 	if not scanned:
 		if G780.look_now(): scan_t = 0.0      # g780: a Continue looks at once, while the title still covers
 		scan_t -= dt
-		if scan_t <= 0.0 and Engine.get_process_frames() > 30 and Game.level and Game.level.is_inside_tree(): _scan()
+		if scan_t <= 0.0 and (Engine.get_process_frames() > 30 or preload("res://scripts/level/o1073/o1073.gd").ON and G780.look_now()) and Game.level and Game.level.is_inside_tree(): _scan()
 		return
 	if _h241: return
 	if _reread and t > 2.0:      # g780: a lamp still settling when an early look saw it is judged from here, as when the look came at 1.2 s
