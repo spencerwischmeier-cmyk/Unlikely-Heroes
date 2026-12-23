@@ -18,7 +18,9 @@ const SHADE := Color(1, 0.8, 0)
 const ROD := Color(0.5, 1, 0)
 const DARK := Color(0, 0.8, 0)
 const HOLE := Color(0, 0.25, 0)
-const LOD_ERR := 0.007                 # how far the old shape is off, in the mesh's own units: swaps at roughly 15 to 20 m
+## how far the old shape is off, in the mesh's own units: swaps at roughly 15 to 20 m, with g1028 at about 60 m, where a rib is
+## a pixel wide (the ribs and door bars used to vanish in one step, while still 4 pixels wide)
+static var LOD_ERR := 0.02 if preload("res://scripts/level/g1028/g1028.gd").on() else 0.007
 
 ## `half` is the mesh space's half size, `far` the old mesh.
 static func make(half: Vector3, far: ArrayMesh) -> ArrayMesh:
