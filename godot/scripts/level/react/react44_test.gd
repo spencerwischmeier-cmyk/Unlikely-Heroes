@@ -16,9 +16,17 @@ func _ready() -> void:
 const FIX327_DOC := "react327: --no-react327 runs the old steps"
 var FIX327: bool = not OS.get_cmdline_user_args().has("--no-react327")
 
+## t823: how much of a 60th of a second the last frame took, at most 1. The waits below count these, not frames: 25 frames are
+## 0.4 s at 60 a second but 0.17 s at 144, shorter than the 0.3 s react44 takes to list the props near Vesk, so a fast machine
+## landed beside a puddle that wasn't listening yet. At 60 frames a second or fewer nothing changed.
+func _sixtieth() -> float:
+	return clampf(get_process_delta_time() * 60.0, 0.01, 1.0)
+
 func _frames(n: int) -> void:
-	for i in n:
+	var c := 0.0
+	while c < n - 0.001:
 		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+		c += _sixtieth()
 
 func _near_item(pred: Callable, from: Vector3) -> Dictionary:
 	var best := {}; var bd := 1e9
@@ -82,8 +90,10 @@ func _run() -> void:
 	pl.global_position = kp - dir * 4.0 + Vector3(0, 0.1, 0)
 	await _frames(40)
 	var hits0: int = R.stats.hits
-	for i in 30:
-		pl.global_position += dir * 0.28
+	var c := 0.0
+	while c < 29.999:
+		var st := _sixtieth(); c += st
+		pl.global_position += dir * 0.28 * st
 		pl.velocity = dir * 16.0; pl.dash_t = 0.1; pl.since_dash = 0.0; pl.grounded = true
 		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	var moved: bool = (kn.node as Node3D).global_position.distance_to(kn.home) > 0.15
@@ -94,8 +104,10 @@ func _run() -> void:
 	pl.global_position = (tf.home as Vector3) - dir * 3.0 + Vector3(0, 0.1, 0)
 	await _frames(40)
 	var bent := false
-	for i in 24:
-		pl.global_position += dir * 0.25
+	c = 0.0
+	while c < 23.999:
+		var st := _sixtieth(); c += st
+		pl.global_position += dir * 0.25 * st
 		pl.velocity = dir * 15.0; pl.dash_t = 0.1; pl.since_dash = 0.0
 		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 		if (tf.D as Vector2).length() > 0.05: bent = true
@@ -132,8 +144,10 @@ func _run() -> void:
 		Game.combat.bolts.append({ node = nd, vel = sd * 55.0, life = 0.3, dmg = 1.0, wpn = "scatter_bloom", kind = "pellet", pierce = 0, o = nd.global_position })
 		var h0: int = R.stats.hits
 		var swung := false
-		for i in 20:
+		c = 0.0
+		while c < 19.999:
 			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+			c += _sixtieth()
 			if (it.D as Vector2).length() > 0.02 or (it.W as Vector2).length() > 0.05: swung = true
 		print("[react-test] shot at %s: swung %s" % [sub, swung])
 		if not swung:   # phone426: name what stood in the bolt's path (the same ray and mask as combat's bolts)
@@ -161,8 +175,10 @@ func _run() -> void:
 	_check("vending machine drops a can", (vend.can.node as Node3D).visible and vend.can.state != 0)
 	# --- everything settles (sleeps) and nothing is left past its travel limit or off its floor
 	var settled := false
-	for i in 900:
+	c = 0.0
+	while c < 899.999:
 		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+		c += _sixtieth()
 		if R.active.is_empty(): settled = true; break
 	_check("everything settles and sleeps (active %d, resting %d)" % [R.active.size(), R.resting.size()], settled)
 	for it in R.active: print("[react-test] still active: ", it.sub, " state ", it.get("state"), " D ", it.get("D"), " W ", it.get("W"), " v ", it.get("v"), " t ", it.get("t"))

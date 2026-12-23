@@ -55,6 +55,11 @@ func _ready() -> void:
 	if hook: C["swing"] = [[0.0, "swing", "", 0.0], [1.3, "press", "jump", 1.0], [1.35, "release", "jump", 0.0], [1.35, "press", "move_forward", 1.0], [2.6, "release", "move_forward", 0.0], [4.5, "end", "", 0.0]]
 	var only := ""
 	for a in OS.get_cmdline_user_args(): if a.begins_with("--vesk278-only="): only = a.substr(15)
+	# t823: `--vesk278-shift=<s>`: every key but the first comes that much later, so a stop or a turn meets another part of the stride
+	var late := 0.0
+	for a in OS.get_cmdline_user_args(): if a.begins_with("--vesk278-shift="): late = float(a.substr(16))
+	if late != 0.0:
+		for k in C: C[k] = (C[k] as Array).map(func(s: Array) -> Array: return s if float(s[0]) == 0.0 else [float(s[0]) + late] + s.slice(1))
 	for r in reps:
 		for k in C: if only == "" or (only.split(",") as Array).has(k): cases.append([k, C[k]])
 	print("[vesk278] drive: spot %s yaw %.2f hook %s, %d cases" % [spot, yaw, hook.global_position if hook else "none", cases.size()])

@@ -230,6 +230,9 @@ func _truth() -> Array:
 			if k > 0: vk = (hk - float(rows[k - 1][6 + i])) / maxf(float(rows[k][0]) - float(rows[k - 1][0]), 1e-4)
 			if peak > m + 0.07 and (hk < m + 0.015 or (hk < m + 0.05 and peak - hk > 0.05 and vk > -0.02)):
 				var r: Array = rows[k]
+				# t823: a foot that is up again 2 cm within 33 ms only brushed past the floor while one clip faded into the next
+				# (the start of a skid, the end of a dash): no footfall
+				if hk >= m + 0.015 and range(k, mini(k + 5, n)).any(func(q: int) -> bool: return float(rows[q][6 + i]) > hk + 0.02): k += 1; continue
 				out.append([r[0], i, r[1], r[2], r[4]])
 				peak = -INF
 				# skip the stance
@@ -263,9 +266,9 @@ func _summary() -> void:
 			lines.append("LANDSTEP t %.3f %s db %.1f" % [e[0], e[1], e[2]])
 		else: steps.append(e)
 	var moving_plants: Array = plants.filter(func(p): return p[2] and float(p[3]) > 0.6 and String(p[4]) in LOCO)
-	var in_step := 0; var late := 0; var air := 0; var still := 0; var dbl := 0; var missed := 0; var early := 0; var under := 0
+	var in_step := 0; var late := 0; var air := 0; var still := 0; var dbl := 0; var missed := 0; var early := 0; var under := 0; var pair := 0
 	var offs: Array = []
-	var prev := -9.0
+	var prev := -9.0; var prev_foot := -2
 	for e in steps:
 		var t: float = e[0]
 		var r := _row_at(t)
@@ -280,8 +283,9 @@ func _summary() -> void:
 		else: late += 1
 		if not bool(r[1]): air += 1
 		if float(r[2]) < 0.3: still += 1
-		if t - prev < 0.15: dbl += 1
-		prev = t
+		# t823: _plant's own rule: two feet down 0.12 s apart are two steps (a quick step into a stop); one foot twice in 0.15 s never is
+		if t - prev < (0.15 if int(e[4]) == prev_foot else 0.119): dbl += 1
+		prev = t; prev_foot = int(e[4])
 		lines.append("STEP t %.3f %s db %.1f | grounded %s hs %.2f clip %s | nearest plant %+.0f ms" % [t, e[1], e[2], r[1], r[2], r[4], best * 1000.0])
 	for p in moving_plants:
 		var t: float = p[0]
@@ -298,6 +302,9 @@ func _summary() -> void:
 		for e in steps:
 			if int(e[4]) == int(p[1]) and float(e[0]) < t and t - float(e[0]) <= EARLY: own_step = true; break
 		if hit or nearland: continue
+		# t823: _plant plays one sound for two feet down within 0.12 s, so the second one is no missing step (at a full run they are 0.24 s apart)
+		if steps.any(func(e): return t - float(e[0]) > 0.0 and t - float(e[0]) < 0.12):
+			pair += 1; lines.append("PAIR t %.3f %s: right after the other foot" % [t, "L" if p[1] == 0 else "R"]); continue
 		if covered.any(func(c): return int(c[1]) == int(p[1]) and absf(float(c[0]) - t) <= 0.06):
 			under += 1; lines.append("COVERED t %.3f %s: by the turn skid" % [t, "L" if p[1] == 0 else "R"]); continue
 		if own_step: early += 1; lines.append("EARLY t %.3f %s: its step came first" % [t, "L" if p[1] == 0 else "R"])
@@ -321,8 +328,8 @@ func _summary() -> void:
 			lines.append("SND t %.3f %s db %.1f | grounded %s hs %.2f vy %.1f clip %s" % [e[0], e[1], e[2], r[1] if r else "?", r[2] if r else 0.0, r[3] if r else 0.0, r[4] if r else "?"])
 	offs.sort()
 	var med: float = offs[offs.size() / 2] if not offs.is_empty() else 0.0
-	var summ := "[foley353] SUMMARY %s | steps %d, within 30 ms of a plant %d, off %d, airborne %d, standing %d, doubles (<150 ms) %d | moving plants %d, silent %d, early (60-100 ms) %d, under a skid %d | median offset %+.0f ms | landings %d (floor layer %d)" % [
-		"ON" if ON else "OFF", steps.size(), in_step, late, air, still, dbl, moving_plants.size(), missed, early, under, med * 1000.0, lands.size(), land_steps]
+	var summ := "[foley353] SUMMARY %s | steps %d, within 30 ms of a plant %d, off %d, airborne %d, standing %d, doubles %d | moving plants %d, silent %d, early (60-100 ms) %d, under a skid %d | median offset %+.0f ms | landings %d (floor layer %d) | with the other foot %d" % [
+		"ON" if ON else "OFF", steps.size(), in_step, late, air, still, dbl, moving_plants.size(), missed, early, under, med * 1000.0, lands.size(), land_steps, pair]
 	print(summ)
 	lines.insert(0, summ)
 	if a("--foley353-test"):

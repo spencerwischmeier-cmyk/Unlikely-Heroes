@@ -13,9 +13,15 @@ func _check(name_: String, ok: bool) -> void:
 func _ready() -> void:
 	_run.call_deferred()
 
+## t823: waits in 60ths of a second, not in frames (react44_test.gd says why)
+func _sixtieth() -> float:
+	return clampf(get_process_delta_time() * 60.0, 0.01, 1.0)
+
 func _frames(n: int) -> void:
-	for i in n:
+	var c := 0.0
+	while c < n - 0.001:
 		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+		c += _sixtieth()
 
 func _area_items(rect: Rect2, pred: Callable) -> Array:
 	var out := []
@@ -64,8 +70,10 @@ func _run() -> void:
 		var kp: Vector3 = it.home
 		pl.global_position = kp - dir * 4.0 + Vector3(0, 0.1, 0)
 		await _frames(40)
-		for i in 30:
-			pl.global_position += dir * 0.28
+		var c := 0.0
+		while c < 29.999:
+			var st := _sixtieth(); c += st
+			pl.global_position += dir * 0.28 * st
 			pl.velocity = dir * 16.0; pl.dash_t = 0.1; pl.since_dash = 0.0; pl.grounded = true
 			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 		var moved: float = (it.node as Node3D).global_position.distance_to(it.home)
@@ -102,8 +110,10 @@ func _run() -> void:
 	R.shock(pud[0].home + Vector3(0.5, 0, 0), 0.8)
 	_check("a landing splashes a puddle", R.stats.splashes > s0)
 	var settled := false
-	for i in 900:
+	var c2 := 0.0
+	while c2 < 899.999:
 		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+		c2 += _sixtieth()
 		if R.active.is_empty(): settled = true; break
 	_check("everything settles and sleeps (active %d)" % R.active.size(), settled)
 	print("[react71-test] %s (%d failed)" % ["ALL PASS" if _fails == 0 else "FAILED", _fails])
