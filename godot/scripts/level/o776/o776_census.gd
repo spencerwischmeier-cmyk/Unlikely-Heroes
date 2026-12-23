@@ -5,7 +5,9 @@ extends Node
 ## With `--o776-ab` it times instead: o776 goes off and on every 51 frames, 20 times at each place, and the mean time of a whole frame is
 ## printed for both (the first 3 frames of a block are left out). Run it on an idle machine.
 const LOG := preload("res://scripts/level/draw309/draw309_log.gd")
-const V := preload("res://scripts/level/o732/o732_census.gd")
+const VIEWS := { start = [Vector3(0, 0.5, 91), PI], plaza = [Vector3(0, 0.1, 40), PI], docks = [Vector3(39, 0.1, 24), PI],
+	pier_c = [Vector3(64, 6.1, -38), -PI / 2], terrace = [Vector3(-32, 0.1, 40), -PI / 2], gardens = [Vector3(-23, 8.9, -36), PI / 2],
+	dish = [Vector3(17, 20.1, -31), -PI * 0.75], yard = [Vector3(0, 0.1, -62), PI] }     # (draw309's places)
 const O776 := preload("res://scripts/level/o776/o776.gd")
 const FRAMES := 120
 const BLOCK := 51
@@ -50,8 +52,8 @@ func _process(dt: float) -> void:
 		if ab: _print_ab()
 		else: _write()
 	_at += 1; _t = wait
-	if _at >= V.VIEWS.size(): f.close(); print("[o776] CENSUS done"); set_process(false); get_tree().quit(); return
-	var v: Array = V.VIEWS.values()[_at]
+	if _at >= VIEWS.size(): f.close(); print("[o776] CENSUS done"); set_process(false); get_tree().quit(); return
+	var v: Array = VIEWS.values()[_at]
 	var d := Vector3(sin(v[1]), 0, cos(v[1]))
 	if is_instance_valid(Game.player): Game.player.global_position = v[0]; Game.player.set("velocity", Vector3.ZERO)
 	cam.look_at_from_position((v[0] as Vector3) - d * 5.5 + Vector3.UP * 2.6, (v[0] as Vector3) + d * 8.0 + Vector3.UP * 1.2)
@@ -69,7 +71,7 @@ func _print_ab() -> void:
 		for i in n: sum += a[i]
 		s += " %s %.3f ms (median %.3f)" % ["on" if on else "off", sum / n / 1000.0, a[a.size() / 2] / 1000.0]
 		_us[on] = []
-	print("[o776] AB %s%s" % [V.VIEWS.keys()[_at], s])
+	print("[o776] AB %s%s" % [VIEWS.keys()[_at], s])
 	O776.ON = true
 
 func _hook() -> void:
@@ -96,4 +98,4 @@ func _write() -> void:
 		var r: Array = rows[id]; var n := instance_from_id(id)
 		if n != null: (n.skeleton_updated if n is Skeleton3D else n.mixer_updated).disconnect(_up.bind(id))
 		var d: float = r[6].global_position.distance_to(cam.global_position) if is_instance_valid(r[6]) and r[6].is_inside_tree() else -1.0
-		f.store_line("%s\t%s\t%s\t%s\t%d\t%d\t%d\t%d\t%.0f\t%d" % [V.VIEWS.keys()[_at], r[0], r[1], r[2], r[3], r[4], r[5], FRAMES, d, r[7]])
+		f.store_line("%s\t%s\t%s\t%s\t%d\t%d\t%d\t%d\t%.0f\t%d" % [VIEWS.keys()[_at], r[0], r[1], r[2], r[3], r[4], r[5], FRAMES, d, r[7]])
