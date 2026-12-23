@@ -63,6 +63,8 @@ var shots_fired := 0
 var player: CharacterBody3D
 var nuts := 0
 var hull := _BASE_HULL
+var hull_given := 0          # f790: cells a bigger hull gave / didn't pay out again when the difficulty was changed
+var hull_owed := 0
 var invuln := 0.0
 var nut_chain := 0
 var nut_snd := 0   # collect324: collect sounds started (log counter)
@@ -1089,24 +1091,27 @@ func hurt_player(n: int, from = null, force := false) -> void:
 func diff() -> Dictionary:
 	return DIFF[clampi(Game.difficulty, 0, DIFF.size() - 1)]
 
+const F790 := preload("res://scripts/level/f790/f790.gd")
 ## Re-reads Game.difficulty: resizes the hull (a bigger hull adds the extra cells, a smaller one trims).
 func apply_difficulty() -> void:
 	var want: int = diff().hull + hull_bonus
 	if want == max_hull: return
 	var old := max_hull
 	max_hull = want
-	if hull > 0: hull = clampi(hull + (want - old if want > old else 0), 1, max_hull)
+	if hull > 0: hull = F790.hull(self, old, want) if F790.ON else clampi(hull + (want - old if want > old else 0), 1, max_hull)
 	dmg_carry = 0.0
 	hull_changed.emit(hull, true)
 
 ## Back on your feet at the last checkpoint with a full hull.
 func revive() -> void:
+	F790.settled(self)
 	hull = max_hull; invuln = 1.5; dmg_carry = 0.0
 	hull_changed.emit(hull, true)
 	if player: player.respawn()
 
 func heal(n: int) -> void:
 	hull = mini(max_hull, hull + n); hull_changed.emit(hull, true)
+	if hull == max_hull: F790.settled(self)
 
 # ---------- sprockets, repair cells and ammo ----------
 func drop_nuts(pos: Vector3, n: int) -> void:
