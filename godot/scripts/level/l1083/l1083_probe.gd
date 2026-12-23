@@ -17,6 +17,7 @@ func _run() -> void:
 	while U.inst == null or not U.inst.ready_ or SL.inst == null or not SL.inst.built: await _wait(0.5)
 	await _wait(6.0)
 	crowd = U.inst.crowd
+	if OS.get_cmdline_user_args().has("--l1083-shove"): await _shove(); await _done(); return
 	if OS.get_cmdline_user_args().has("--l1083-stalls"):      # only those who stand, the market first: they are hidden far from him
 		for at in [Vector3(-90, 0.3, 46), Vector3(-72, 0.3, 45), Vector3(-66, 9.1, -8), Vector3(-72, 9.1, -40)]:
 			Game.player.global_position = at; Game.player.velocity = Vector3.ZERO
@@ -27,7 +28,7 @@ func _run() -> void:
 					var foot := 9e9
 					for v in _body(p.node): foot = minf(foot, v.y)
 					print("L1083 KEEPER %s %s %s %s | feet over their floor %.1f cm" % [p.species, p.pos.snapped(Vector3.ONE * 0.1), p.state, p.anim, (foot - p.pos.y) * 100.0])
-		await _done(); return
+		await _angler(); await _done(); return
 	_bench()
 	print("L1083 bench cells ", bench.size(), " top ", bench.values().max())
 	var by := {}
@@ -194,3 +195,54 @@ func _stalls() -> void:
 		if not hit.is_empty(): w = str((hit.collider as Node).get_path()).right(60)
 		var ap: AnimationPlayer = n.find_child("AnimationPlayer", true, false)
 		print("L1083 STAND %s %s | feet over floor %.1f cm | clip %s | on %s" % [str(n.get_path()).trim_prefix("/root/Main/Level/"), n.global_position.snapped(Vector3.ONE * 0.1), (foot - hit.position.y) * 100.0 if not hit.is_empty() else -999.0, ap.current_animation if ap else "-", w])
+
+## w652's angler on his bucket: how far the lowest part of him over it is from its top
+func _angler() -> void:
+	var w := get_tree().root.find_child("W652", true, false)
+	for n in get_tree().root.find_children("*", "", true, false):
+		if n.get_script() != null and String(n.get_script().resource_path).ends_with("w652/w652.gd"): w = n
+	Game.player.global_position = Vector3(68, 0.4, 24.4); Game.player.velocity = Vector3.ZERO      # his pier (life_data)
+	await _wait(6.0)
+	if w == null or not ("people" in w): print("L1083 no w652"); return
+	for g in w.l43.groups:
+		if String(g.d.k) == "fisher": print("L1083 angler's spot: built %s failed %s, Vesk at %s, kinds known %s" % [g.root != null, g.get("failed", false), Game.player.global_position.snapped(Vector3.ONE * 0.1), w.people.values().map(func(r: Dictionary) -> String: return r.k)])
+	for id in w.people:
+		var r: Dictionary = w.people[id]
+		if r.k != "fisher": continue
+		if r.stool == null: print("L1083 ANGLER no bucket"); continue
+		Game.player.global_position = (r.n as Node3D).global_position + Vector3(0, 0.3, 4.0); Game.player.velocity = Vector3.ZERO
+		await _wait(2.0)
+		w._sit(r); r.h = "sit"; r.t = 0.0; r.dur = 40.0; r.w = 1.0; r.cut = false
+		await _wait(6.0)
+		var box := AABB(); var first := true
+		for mi: MeshInstance3D in ([r.stool] + (r.stool as Node).find_children("*", "MeshInstance3D", true, false)).filter(func(x: Node) -> bool: return x is MeshInstance3D):
+			var b := mi.global_transform * mi.get_aabb(); box = b if first else box.merge(b); first = false
+		var c := box.get_center(); var low := 9e9; var foot := 9e9
+		var deep := 0; var all := 0; var mid := Vector3.ZERO      # what of him is under the pier's boards, and where
+		for v in _body(r.n):
+			foot = minf(foot, v.y); all += 1
+			if v.y < (r.n as Node3D).global_position.y - 0.05: deep += 1; mid += (r.n as Node3D).to_local(v)
+			if Vector2(v.x - c.x, v.z - c.z).length() < 0.13: low = minf(low, v.y)
+		print("L1083 angler: %d of %d points under the boards, middle %s from where he stands" % [deep, all, mid / maxf(deep, 1.0)])
+		print("L1083 ANGLER %s %s %s clip %s | over his bucket %.1f cm, feet over the floor %.1f cm, bucket's foot %.1f cm" % [r.it.sp, (r.n as Node3D).global_position.snapped(Vector3.ONE * 0.1), r.sat, r.it.clip, (low - box.end.y) * 100.0, (foot - (r.n as Node3D).global_position.y) * 100.0, (box.position.y - (r.n as Node3D).global_position.y) * 100.0])
+
+## whoever sits or leans has their place in the crowd moved 9 m away, then gets up: how far does the body jump in one frame?
+func _shove() -> void:
+	Game.player.global_position = Vector3(0, 0.3, 34); Game.player.velocity = Vector3.ZERO
+	var seen := {}
+	for i in 60 * 120:
+		await get_tree().process_frame
+		for p in crowd.people:
+			if not p.has("sl") or p.sl.ph != "on" or seen.has(p.node): continue
+			seen[p.node] = true
+			var m: Node3D = p.sl.m; var mode: String = p.sl.mode; var at := m.global_position; var worst := 0.0
+			p.pos += Vector3(8, 0, 4); (p.node as Node3D).position = p.pos
+			for k in 5: await get_tree().physics_frame
+			preload("res://scripts/level/sitlean373/sitlean373.gd").stand(p, true)
+			for k in 60:
+				var was := m.global_position
+				await get_tree().physics_frame
+				worst = maxf(worst, was.distance_to(m.global_position))
+			print("L1083 SHOVE %s %s: worst step %.2f m a tick, ends %.1f m from the seat" % [p.species, mode, worst, at.distance_to(m.global_position)])
+			break
+		if seen.size() >= 5: return
