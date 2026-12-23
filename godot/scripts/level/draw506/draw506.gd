@@ -91,6 +91,11 @@ func _physics_process(dt: float) -> void:     # (instances are written in physic
 			_t += dt
 			var d := get_parent().get_node_or_null("Draw498")
 			if _t < 20.0 or (d != null and d._state != 3 and _t < 200.0): return
+			if ON738: _list(); _state = 4; return
+			_plan()
+			_state = 1
+		4:                           # o738: a mesh or two a tick
+			if not _need.is_empty(): _ahead(); return
 			_plan()
 			_state = 1
 		1:
@@ -108,6 +113,44 @@ func _physics_process(dt: float) -> void:     # (instances are written in physic
 					return
 				_put_up()
 		3: _look()
+
+## o738: the placed meshes, to be looked at before the plan: a mesh a kit swapped in is read here, a little a tick, instead of all of them in one frame, and
+## two kinds the plan would leave casting every surface are completed:
+##   - a mesh reshaped without a swap() (suitcases, the fish stall): read as it is now
+##   - a surface that got a shader of its own after it was kept (the wind in the stalls' cloth): its arrays are read back, so it stays a surface
+##     of its own in the shadow mesh instead of keeping the whole prop out
+static var ON738 := not OS.get_cmdline_user_args().has("--no-o738")
+const CUSTOM := Mesh.ARRAY_FORMAT_CUSTOM0 | Mesh.ARRAY_FORMAT_CUSTOM1 | Mesh.ARRAY_FORMAT_CUSTOM2 | Mesh.ARRAY_FORMAT_CUSTOM3
+var _need: Array = []
+func _list() -> void:
+	var seen := {}
+	for id in _adds:
+		var g := instance_from_id(id) as MultiMeshInstance3D
+		if g == null or g.multimesh == null or not (g.multimesh.mesh is ArrayMesh): continue
+		var m := g.multimesh.mesh as ArrayMesh
+		if seen.has(m) or _made.has(m): continue
+		seen[m] = true
+		if not _kept.has(m) and (m.get_surface_count() < 3 or m.get_blend_shape_count() > 0): continue
+		_need.append(m)
+
+## two surfaces a tick: each read waits for the graphics card
+var _s := 0
+var _fill := false
+func _ahead() -> void:
+	var m: ArrayMesh = _need.back()
+	var n := m.get_surface_count()
+	if _s == 0 and _kept.get(m) == null: _kept[m] = []; _fill = true
+	if not _fill and (_kept[m] as Array).size() != n: _s = n
+	var reads := 0
+	while _s < n and reads < 2:
+		if _fill or (_kept[m][_s][2] == null and _cull(m.surface_get_material(_s)) < 0 and m.surface_get_format(_s) & CUSTOM == 0):
+			reads += 1
+			var a := m.surface_get_arrays(_s)
+			if a.size() <= Mesh.ARRAY_INDEX or not (a[Mesh.ARRAY_VERTEX] is PackedVector3Array): _s = n; break      # nothing to read (headless)
+			if _fill: keep_more(m, a, m.surface_get_material(_s))
+			else: _kept[m][_s][2] = a
+		_s += 1
+	if _s >= n: _need.pop_back(); _s = 0; _fill = false
 
 ## which meshes are worth it: at least two surfaces fewer
 func _plan() -> void:
@@ -284,7 +327,7 @@ func _look() -> void:
 	var t: MultiMeshInstance3D = r[3]
 	var b := t.multimesh
 	if b.visible_instance_count != a.visible_instance_count: b.visible_instance_count = a.visible_instance_count
-	if t.visibility_range_end != g.visibility_range_end: t.visibility_range_end = g.visibility_range_end
+	if not t.has_meta(&"o738") and t.visibility_range_end != g.visibility_range_end: t.visibility_range_end = g.visibility_range_end
 	if r.size() == 4 and O610.ON:      # o610: once per batch, so the engine keeps both in memory from here on
 		if a.instance_count > 0: a.get_instance_transform(0); b.get_instance_transform(0)
 		r.append(true)
