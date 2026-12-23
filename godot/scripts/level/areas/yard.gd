@@ -325,6 +325,7 @@ static func _arena(L, life) -> void:
 	for z in [-81.2, -112.8]: K.stripe(L, Vector3(0, 0, z), Vector2(42, 0.8))
 	# floor grates with a hot glow under them, and oil stains: the stage is a working deck
 	for g in [Vector3(-14, 0, -84.5), Vector3(14, 0, -84.5), Vector3(-17, 0, -97), Vector3(17, 0, -97), Vector3(-14, 0, -109.5), Vector3(14, 0, -109.5)]:
+		preload("res://scripts/level/i830/i830.gd").grate(L, g)
 		K.bx(L, g + Vector3(0, 0.015, 0), Vector3(3.0, 0.03, 2.0), "dark")
 		for i in 6: K.bx(L, g + Vector3(-1.25 + i * 0.5, 0.035, 0), Vector3(0.12, 0.03, 1.8), "steel")
 		K.bx(L, g + Vector3(0, 0.02, 0), Vector3(2.8, 0.02, 1.8), "glow_molten")
