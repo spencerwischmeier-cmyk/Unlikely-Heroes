@@ -731,7 +731,7 @@ func _upload(job: Dictionary, root: Node3D, need: Dictionary, gone: Dictionary, 
 	const I831 := preload("res://scripts/level/i831/i831.gd")      # i831: shots ask for the pieces, not for the joined mesh's box
 	var cubes: Array[Transform3D] = []
 	if I831.usable() and (job.parts as Array).size() == (g.nodes as Array).size():
-		for k in (g.nodes as Array).size(): cubes.append(I831.part(_mesh_of(g.nodes[k]), job.parts[k][1]))
+		for k in (g.nodes as Array).size(): cubes.append_array(preload("res://scripts/level/i947/i947.gd").parts(g.nodes[k], _mesh_of(g.nodes[k]), job.parts[k][1]))
 	job.out = null; job.parts = []
 	var out := MeshInstance3D.new(); out.mesh = am; out.name = "Batch%d" % st.made
 	if not cubes.is_empty(): out.set_meta(I831.PARTS, cubes)
