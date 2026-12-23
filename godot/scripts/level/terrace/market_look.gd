@@ -204,7 +204,7 @@ static func _shophouses(L: Node3D) -> void:
 	TK.vines(Vector3(-80, -1.1, 19.1), Vector3(-58, -1.1, 19.1), Vector3(0, 0, -1), 0.8)
 	for h in HOUSES:
 		var x: float = h[1]
-		put("houses", h[0], Vector3(x, 0, 24.0), 0.0, { lit = true, energy = 1.1, range = 5.0 })
+		put("houses", h[0], Vector3(x, 0, 24.0) + preload("res://scripts/level/g1027/g1027.gd").house(h[0]), 0.0, { lit = true, energy = 1.1, range = 5.0 })   # g1027
 		var H: float = 3.1 * h[3]
 		var sb := StaticBody3D.new(); var cs := CollisionShape3D.new(); var sh := BoxShape3D.new()
 		sh.size = Vector3(h[2], H + 1.0, 4.4); cs.shape = sh; sb.add_child(cs)

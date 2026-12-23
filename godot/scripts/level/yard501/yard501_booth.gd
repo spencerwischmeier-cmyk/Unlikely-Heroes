@@ -20,8 +20,9 @@ static func build(L: Node3D) -> void:
 	add.call(Vector3(0, 1.15, -1.5), Vector3(2.82, 0.05, 0.028), seam)
 	# east: the counter window (the old glass sits at x 1.52..1.58, y 1.2..2.2, z -1.1..1.1)
 	add.call(Vector3(1.505, 1.7, 0), Vector3(0.02, 1.0, 2.2), pane)
-	for y in [1.16, 2.24]: add.call(Vector3(1.54, y, 0), Vector3(0.1, 0.08, 2.36), dark)
-	for z in [-1.14, 0.0, 1.14]: add.call(Vector3(1.54, 1.7, z), Vector3(0.1 if z != 0.0 else 0.09, 1.0, 0.08 if z != 0.0 else 0.05), dark)
+	var bar := 0.108 if preload("res://scripts/level/g1027/g1027.gd").ON else 0.1      # g1027: 4 mm clear of the notice frame beside it
+	for y in [1.16, 2.24]: add.call(Vector3(1.54, y, 0), Vector3(bar, 0.08, 2.36), dark)
+	for z in [-1.14, 0.0, 1.14]: add.call(Vector3(1.54, 1.7, z), Vector3(bar if z != 0.0 else 0.09, 1.0, 0.08 if z != 0.0 else 0.05), dark)
 	add.call(Vector3(1.545, 1.1, 0), Vector3(0.12, 0.04, 2.5), seam)
 	# south: the door, with a small window, a kick plate and a handle
 	add.call(Vector3(0.35, 1.21, 1.5), Vector3(1.12, 2.14, 0.03), dark)
