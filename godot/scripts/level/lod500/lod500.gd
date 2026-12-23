@@ -212,7 +212,7 @@ func _split(g: MultiMeshInstance3D) -> void:
 		var b := PackedFloat32Array()
 		for j in ids.size():
 			b.append_array(buf.slice(ids[j] * st, (ids[j] + 1) * st))
-			spot[ids[j]] = [m2, j]
+			spot[ids[j]] = [m2, j, bufs.size()]
 		m2.buffer = b; bufs.append(b)
 		var n := MultiMeshInstance3D.new(); n.name = "Patch%d_%d" % [k.x, k.y]
 		for p in ["layers", "cast_shadow", "material_override", "material_overlay", "transparency", "extra_cull_margin", "lod_bias", "gi_mode", "ignore_occlusion_culling", "sorting_offset", "sorting_use_aabb_center", "physics_interpolation_mode"]: n.set(p, g.get(p))
@@ -231,6 +231,7 @@ func _split(g: MultiMeshInstance3D) -> void:
 		if is_instance_valid(g) and g.is_inside_tree() and g.multimesh == mm: _again(g, "changed while it was cut")
 		return
 	for n in made: g.add_child(n)
+	for h in hs: if h[0].hid: _whole(bufs[spot[h[1][1]][2]], spot[h[1][1]][1] * st, h[1][2])
 	_bufs = bufs; _added(g, made); _bufs = []
 	for h in hs:
 		var s: Array = spot[h[1][1]]
@@ -240,6 +241,12 @@ func _split(g: MultiMeshInstance3D) -> void:
 	left.erase(g.get_instance_id())
 	stats.groups += 1; stats.patches += cells.size(); stats.tris += tr * mm.instance_count
 	if log_on: print("[lod500] %s: %d x %d tris in %d patches of %.0f m%s" % [Game.level.get_path_to(g), mm.instance_count, tr, cells.size(), size, "" if mesh == mm.mesh else ", far versions made"])
+
+## o982 beside o732: a piece the camera hides this moment is tiny in its square (its handle puts it back), but the stand-in for far away
+## has no handle, so it gets the piece in full
+static func _whole(b: PackedFloat32Array, at: int, x: Transform3D) -> void:
+	for r in 3:
+		b[at + r * 4] = x.basis.x[r]; b[at + r * 4 + 1] = x.basis.y[r]; b[at + r * 4 + 2] = x.basis.z[r]; b[at + r * 4 + 3] = x.origin[r]
 
 ## the same mesh with far versions (itself if it has them, or the simplifier finds none)
 func _far(m: Mesh) -> Mesh:
