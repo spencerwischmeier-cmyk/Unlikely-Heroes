@@ -21,6 +21,7 @@ const Device := preload("res://scripts/device.gd")
 const S83 := preload("res://scripts/level/snd83/snd83.gd")
 const Life77 := preload("res://scripts/level/life77/life77.gd")   # life77: the people stand in the "ambient_citizens" group
 const O620 := preload("res://scripts/level/o620/o620.gd")   # o620: far things
+const L977 := preload("res://scripts/level/l977/l977.gd")   # l977: the spice and pots stalls get their keepers
 const C498 := preload("res://scripts/level/crowd498/crowd498.gd")   # crowd498: cheaper while off screen
 const SPECIES := {frog = "res://models/citizens/cit_frog.glb", bird = "res://models/citizens/cit_bird.glb",
 	mole = "res://models/citizens/cit_mole.glb", goat = "res://models/citizens/cit_goat.glb"}
@@ -78,9 +79,11 @@ func _plan() -> void:
 	if _flag("--no-life48-people"):
 		# Market: stalls and the lanes between them (terrace x -80..-58, bazaar x -110..-80, y 0)
 		jobs.append(func(): _person("mole", Vector3(-71.0, 0, 41.9), PI, "idle", "stall", 1, 0))
-		jobs.append(func(): _person("goat", Vector3(-104.6, 0, 53.9 if preload("res://scripts/level/closeup392/closeup392.gd").ON else 53.6), 0.0, "idle", "stall", 2, 0))   # closeup392 fix-back: out of the spice stall's drawn canopy (0.35 m clear)
+		if L977.ON: jobs.append(func(): pass)      # l977: comes last
+		else: jobs.append(func(): _person("goat", Vector3(-104.6, 0, 53.9 if preload("res://scripts/level/closeup392/closeup392.gd").ON else 53.6), 0.0, "idle", "stall", 2, 0))   # closeup392 fix-back: out of the spice stall's drawn canopy (0.35 m clear)
 		jobs.append(func(): _person("frog", Vector3(-82.9, 0, 45.3 if preload("res://scripts/level/closeup392/closeup392.gd").ON else 44.9), -PI / 2, "idle", "stall", 3, 0))   # closeup392 fix-back: out of the cloth stall's drawn counter (0.4 m clear)
-		jobs.append(func(): _person("bird", Vector3(-89.6, 0, 51.6), 0.0, "idle", "peek", 0, 0))
+		if L977.ON: jobs.append(func(): pass)
+		else: jobs.append(func(): _person("bird", Vector3(-89.6, 0, 51.6), 0.0, "idle", "peek", 0, 0))
 		jobs.append(func(): _person("goat", Vector3(-66.8, 0, 36.0), 2.0, "shout", "chat", 2, 0))
 		jobs.append(func(): _person("frog", Vector3(-65.2, 0, 35.4), -1.2, "look", "chat", 1, 0))
 		# Gardens: two gardeners watering
@@ -92,6 +95,7 @@ func _plan() -> void:
 		for i in Device.scale(4, 2): jobs.append(func(): _bird(Rect2(-84, 25, 28, 24), 0.0, 1.4, 4.2))    # terrace canopies and rails
 		for i in Device.scale(3, 1): jobs.append(func(): _bird(Rect2(-112, 30, 30, 24), 0.0, 1.4, 4.2))   # bazaar
 		for i in Device.scale(4, 2): jobs.append(func(): _bird(Rect2(-90, -30, 50, 30), 8.8, 0.5, 3.0))   # garden hedges and beds
+	if L977.ON and _flag("--no-life48-people"): jobs.append(func(): L977.keepers(self))
 
 # ------------------------------------------------------------------ picking spots
 func _space() -> PhysicsDirectSpaceState3D: return get_world_3d().direct_space_state
