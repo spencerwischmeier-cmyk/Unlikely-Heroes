@@ -83,6 +83,8 @@ var last_anim := ""
 var voice: AudioStreamPlayer3D
 var tipping := {}               # the tip in progress: { area, p, t, paid }
 var tip_check := 2.0
+const O742 := preload("res://scripts/level/o742/o742_tips.gd")
+var _gave_up: Array = []        # o742: citizens whose tip came to nothing (Vesk moved on)
 var rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
@@ -581,7 +583,10 @@ func _tips(dt: float) -> void:
 	if best < 0 or bd > 1.2: return
 	var ring := Rect2(pp.x - 12, pp.z - 12, 24, 24)
 	var p: Dictionary = {}
-	for k in 4:
+	if O742.ON:      # o742: whoever gave up last time tries again, not one more citizen every time
+		p = O742.again(crowd, _gave_up, SPECIES[AREAS[a].who], best, ring, pp)
+		if p.is_empty() and O742.waiting(_gave_up, SPECIES[AREAS[a].who]) >= O742.MOST: return
+	for k in (4 if p.is_empty() else 0):
 		p = crowd._spawn({ layer = best, rect = ring }, "roam", SPECIES[AREAS[a].who])
 		if p.is_empty(): continue
 		if (p.pos as Vector3).distance_to(pp) > 6.0: break
@@ -612,7 +617,9 @@ func _tip_step(dt: float) -> void:
 	var d: float = (p.pos as Vector3).distance_to(pp)
 	if not tp.said:
 		if d > 34.0 or tp.t > 25.0 or _bots_near(pp, 18.0) or _busy():
-			p.tipper = false; tipping = {}; tip_check = 6.0; return   # Vesk moved on: another time
+			if O742.ON: _gave_up.append(p)      # (still a tipper: the calm-life passes leave him alone until then)
+			else: p.tipper = false
+			tipping = {}; tip_check = 6.0; return   # Vesk moved on: another time
 		if d < 2.6 and preload("res://scripts/level/voice498/voice498.gd").citizen_ok() and not (Snd.voice_player and Snd.voice_player.playing and not OS.get_cmdline_user_args().has("--no-dodger199-voice")):   # dodger199: not over a cast line
 			tp.said = true; tp.t = 0.0
 			crowd._react(p, "wave", 4.0)
