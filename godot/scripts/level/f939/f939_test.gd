@@ -53,12 +53,12 @@ func _process(dt: float) -> void:
 			if Time.get_ticks_msec() - at < secs * 1000.0: return
 			step = 3; t = 0.0
 			Game.main.get_node("Menus").close_pause(); at = Time.get_ticks_msec()
-		3:
-			if t < 0.3: return
-			step = 4
 			var turns := 0
 			for k in Game.combat.aimers: if Game.combat.is_aiming(instance_from_id(k)): turns += 1
 			_say("enemies still holding their turn to shoot: %d of %d" % [turns, Game.combat.aimers.size()])
+		3:
+			if t < 0.3: return
+			step = 4
 			var b := _look()
 			_say("resumed after %.0f s: %s" % [secs, b])
 			_say("fight clock went on by %.1f s, people's by %.1f, the hold for the loudspeaker had %.1f s left of %.1f" % [b.card - a.card, b.life - a.life, b.hold, a.hold])
