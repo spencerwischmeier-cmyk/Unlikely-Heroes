@@ -10,6 +10,12 @@ extends Node
 ##   REPEAT   the same gesture begun 5 times in 20 s
 ##   PACE     six stops in a row at the same two spots within 100 s
 ##   NOPATH   a crowd person in state "walk" that gained under 0.3 m in 4 s
+## l795, during the panic: `--l763-panic` (a new game: `--no-title --no-cutscenes --no-bots`) stands in each area before anything is
+## freed; `--l763-fight` (`--enemy-test=zone --story-from=<area> --et-bot --et-god`) watches the fight in that area. Both add:
+##   RUNSPOT  a crowd person in state "walk" with a path, in a clip with steps, under 0.3 m from where they were 1 s ago
+##   WALL     moving, on a cell the walk grid calls blocked, for over 0.5 s (queue slots left out)
+##   THROUGH  two crowd people on the move within 0.35 m of each other for over 0.4 s
+##   BOT      within 0.9 m of a live bot for over 0.3 s
 ## One row per spell: time, area, kind, how long, who (system, species, id), place, distance, on screen, what they were doing.
 const NEAR := 45.0
 const P245 := preload("res://scripts/level/roam245/roam245_probe.gd")
@@ -28,6 +34,9 @@ var settle := 0.0
 var watched := {}      # area -> person seconds
 var counts := {}       # area:kind -> [spells, seconds]
 var scan_t := 0.0
+var panic := false     # --l763-panic
+var fight := false     # --l763-fight
+var over := false      # ... and it ended
 
 func _ready() -> void:
 	process_priority = 90000
@@ -35,6 +44,9 @@ func _ready() -> void:
 		if a.begins_with("--l763-log="): out = a.substr(11)
 		if a.begins_with("--l763-areas="): areas = Array(a.substr(13).split(","))
 		if a.begins_with("--l763-secs="): secs = a.substr(12).to_float()
+		if a == "--l763-panic": panic = true
+		if a == "--l763-fight": fight = true
+		if a.begins_with("--story-from=") and OS.get_cmdline_user_args().has("--l763-fight"): areas = [a.substr(13)]
 	f = FileAccess.open(out, FileAccess.WRITE)
 	f.store_line("t\tarea\tkind\tsecs\twho\tpos\tdist\tseen\twhat")
 	_run.call_deferred()
@@ -43,13 +55,14 @@ func _wait(s: float) -> void:
 	await get_tree().create_timer(s, false).timeout
 
 func _run() -> void:
-	while not (Game.story != null and Game.is_complete("yard") and not Game.input_locked): await _wait(0.5)
-	await _wait(12.0)
+	while not (Game.story != null and (panic or fight or Game.is_complete("yard")) and not Game.input_locked and Game.player != null): await _wait(0.5)
+	if not fight: await _wait(12.0)
 	crowd = Game.level.get_node_or_null("Panic/Crowd")
+	if fight: await _fight(); return
 	var pr := P245.new()
 	for a in areas:
 		var z := {}
-		for q in Game.story.zones: if q.id == a: z = q
+		for q in (Game.level.zones if panic else Game.story.zones): if q.id == a: z = q
 		if z.is_empty(): print("[l763] no zone ", a); continue
 		var mid: Vector3 = pr._floor_spot(z)
 		for k in 2:
@@ -61,6 +74,18 @@ func _run() -> void:
 	pr.free()
 	_close_all()
 	_summary()
+	get_tree().quit()
+
+## the fight in one zone, from its first wave to a few seconds after the last
+func _fight() -> void:
+	while crowd.get("ready_") != true or not Game.story.active or Game.story.current_id() != areas[0]: await _wait(0.1)
+	area = areas[0]; settle = 2.0
+	Game.zone_cleared.connect(func(id): if id == areas[0]: over = true)
+	var t1 := t
+	while not over and t - t1 < secs: await _wait(0.5)
+	await _wait(4.0)
+	print("[l763] fight %s: %s after %.0f s" % [areas[0], "cleared" if over else "still on", t - t1])
+	_close_all(); _summary()
 	get_tree().quit()
 
 ## the crowd person with the most others within 12 m, among those within 60 m of mid: stand 3 m from them
@@ -139,6 +164,7 @@ func _one(s: Dictionary, at: Vector3, yaw: float, dt: float, cam: Camera3D, pp: 
 	var wk: bool = p != null and p.state == "walk"
 	s.walk_t = float(s.get("walk_t", 0.0)) + dt if wk else 0.0
 	_mark(s, "NOPATH", s.walk_t > 4.0 and not a4.is_empty() and _net(a4, at) < 0.3, info)
+	if (panic or fight) and p != null: _panic(s, p, at, dt, steps, wk, info)
 	# stops: 1 s without moving, after having moved off
 	var hm := _back(h, 1.0)
 	if not hm.is_empty():
@@ -151,6 +177,26 @@ func _one(s: Dictionary, at: Vector3, yaw: float, dt: float, cam: Camera3D, pp: 
 		pace = true
 		for k in range(2, 6): if (s.stops[k][1] as Vector3).distance_to(s.stops[k - 2][1]) > 1.5: pace = false
 	_mark(s, "PACE", pace, info)
+
+func _panic(s: Dictionary, p: Dictionary, at: Vector3, dt: float, steps: bool, wk: bool, info: Dictionary) -> void:
+	var h: Array = s.h
+	var a1 := _back(h, 1.0); var a05 := _back(h, 0.5)
+	s.run_t = float(s.get("run_t", 0.0)) + dt if wk and steps and not p.want_path else 0.0
+	_mark(s, "RUNSPOT", float(s.run_t) > 1.0 and not a1.is_empty() and _net(a1, at) < 0.3, info)
+	var moving: bool = wk and not a05.is_empty() and _net(a05, at) > 0.15
+	var ly: Dictionary = crowd.layers[p.layer]
+	var blocked: bool = moving and crowd._walk_at(ly, crowd._cell(ly, p.pos)) == 0 and not crowd.queue_slots.any(func(q): return q.distance_to(p.pos) < 2.0)
+	s.wall_t = float(s.get("wall_t", 0.0)) + dt if blocked else 0.0
+	_mark(s, "WALL", float(s.wall_t) > 0.5, info)
+	var thr := false
+	if moving:
+		for q in crowd.people:
+			if not is_same(q, p) and q.layer == p.layer and q.state != "gone" and q.pos.distance_squared_to(p.pos) < 0.1225: thr = true; break
+	s.thr_t = float(s.get("thr_t", 0.0)) + dt if thr else 0.0
+	_mark(s, "THROUGH", float(s.thr_t) > 0.4, info)
+	var nb: bool = crowd.bots.any(func(b): return absf(b.y - p.pos.y) < 1.5 and Vector2(b.x - p.pos.x, b.z - p.pos.z).length() < 0.9)
+	s.bot_t = float(s.get("bot_t", 0.0)) + dt if nb else 0.0
+	_mark(s, "BOT", float(s.bot_t) > 0.3, info)
 
 func _back(h: Array, sec: float) -> Array:
 	if h.is_empty() or t - float(h[0][0]) < sec: return []
@@ -184,6 +230,10 @@ func _what(s: Dictionary) -> String:
 	var p = _person(s)
 	if p != null:
 		w += " st=%s react=%s t=%.1f sp=%.1f role=%s lib=%s act=%s near=%s off=%s pi=%d/%d want=%s" % [p.state, p.react, p.t, p.speed, p.role, p.get("lib", false), p.active, p.near, p.off, p.pi, p.path.size(), p.want_path]
+		var nb := []
+		for q in crowd.people:
+			if not is_same(q, p) and q.layer == p.layer and q.state != "gone" and q.pos.distance_to(p.pos) < 1.4: nb.append("%s%.2f" % [q.state, q.pos.distance_to(p.pos)])
+		w += " lag=%.2f nb=%s" % [s.root.global_position.distance_to(p.pos), nb]
 		for k in ["u371", "sl", "l495", "l495c", "keeper", "tipper", "s490", "creep"]: if p.has(k): w += " " + k
 	return w
 

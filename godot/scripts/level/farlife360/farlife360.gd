@@ -54,7 +54,7 @@ static func give(x: Dictionary, y: Dictionary, kx: Vector3) -> Vector3:
 	var sx: bool = x.state == "react" or x.state == "cower" or D364.holding(x)    # (danger364: one stopped to look is standing too)
 	var sy: bool = y.state == "react" or y.state == "cower" or D364.holding(y)
 	if sx == sy: return kx + L763.head_on(x, y, kx)      # l763: two walkers head on
-	if sx and y.state == "walk": return kx * (STILL_SHARE * 2.0)
+	if sx and y.state == "walk": return kx * (L763.share(x, y, STILL_SHARE) * 2.0)      # l795: none of it unless they overlap
 	if sy and x.state == "walk":
 		var h := Vector3(sin(float(x.yaw)), 0.0, cos(float(x.yaw)))
 		var side := Vector3(-h.z, 0.0, h.x)

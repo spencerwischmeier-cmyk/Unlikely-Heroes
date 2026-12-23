@@ -625,6 +625,7 @@ func _follow(p: Dictionary, dt: float) -> void:
 			if p.luggage: p.luggage.visible = false
 			_play(p, "idle")
 			return
+		if L763.elbow(self, p): return       # l795: not on top of someone who already stands there
 		var acts := ["look", "look", "shout", "hop", "wave", "cower", "idle"]
 		if p.role == "evac": acts = ["wave", "wave", "shout", "hop", "look"]
 		if calm: acts = ["hop", "wave", "hop", "idle"]

@@ -100,6 +100,7 @@ var npc: Node3D
 var npc_ap: AnimationPlayer
 var npc_anim := ""
 var npc_near := false
+var npc_near_at := 0.0  # l795: (t) when Vesk came up to her
 var npc_cd := 8.0       # (t) no Mabbet chatter before this
 var run := {}           # the running job: id, phase ("count" | "go"), t, ...
 var result := {}        # the card after a run: title, sub, col, t
@@ -634,8 +635,9 @@ func _near_lines(pp: Vector3) -> void:
 			var done: bool = record("cams").get("done", false)
 			if close and not done: Snd.bark("mabbet", "nag", 0.8); npc_cd = t + 30.0
 			elif not close and done and dn < 9.0: Snd.bark("mabbet", "bye", 0.8); npc_cd = t + 45.0
+		if close and not npc_near: npc_near_at = t
 		npc_near = close
-		_npc_play("wave" if dn < 6.0 and not record("cams").get("done", false) else ("hop" if dn < 6.0 else "idle"))
+		_npc_play(preload("res://scripts/level/l763/l763.gd").mabbet("wave" if dn < 6.0 and not record("cams").get("done", false) else ("hop" if dn < 6.0 else "idle"), t - npc_near_at))      # l795: with pauses
 		if dn < 6.0:
 			var to := pp - npc.global_position
 			npc.rotation.y = lerp_angle(npc.rotation.y, atan2(to.x, to.z), 0.3)

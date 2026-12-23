@@ -217,6 +217,7 @@ func _process(dt: float) -> void:
 			if a.state == "queue" and b.state == "queue": continue
 			var dir := dv / dd if dd > 0.01 else Vector2(cos(i * 2.4 + j), sin(i * 2.4 + j))
 			var move := minf(MIN_GAP - dd, step * 2.0)
+			move = L763.ease(a, b, dd, move, dt)      # l795: two standing people don't slide apart at a run
 			var qa: bool = a.state == "queue" or a.get("u371_on", false); var qb: bool = b.state == "queue" or b.get("u371_on", false)   # (use371: someone at a prop stays put)
 			if qa: _nudge(cr, b, L763.round_them(b, a, -dir * move))      # l763: a walker goes round them
 			elif qb: _nudge(cr, a, L763.round_them(a, b, dir * move))

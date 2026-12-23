@@ -25,6 +25,7 @@ const Life77 := preload("res://scripts/level/life77/life77.gd")   # life77: the 
 const SPECIES := {"frog": "cit_frog", "bird": "cit_bird", "mole": "cit_mole", "goat": "cit_goat"}
 
 var groups: Array = []
+const L763 := preload("res://scripts/level/l763/l763.gd")   # l795
 var t := 0.0
 var _chk := 0.5
 var _scenes := {}
@@ -269,7 +270,9 @@ func _b_chat(g: Dictionary, d: Dictionary) -> void:
 	g.p.who = [a, b]
 
 func _t_chat(p: Dictionary, calm: bool, dt: float) -> void:
-	if not calm: return
+	if not calm:
+		for a in p.who: _clip(a, L763.hiding(self, a, t))      # l795
+		return
 	for a in p.who:
 		a.t -= dt
 		if a.t <= 0.0:
@@ -288,7 +291,7 @@ func _t_vendor(g: Dictionary, p: Dictionary, calm: bool, dt: float) -> void:
 	var aw: Node3D = p.awning
 	aw.rotation.z = sin(t * 2.1 + g.at.x) * 0.035 + sin(t * 5.3) * 0.01
 	aw.rotation.x = sin(t * 1.4 + g.at.z) * 0.03 + 0.2
-	if not calm: return
+	if not calm: _clip(p.who, L763.hiding(self, p.who, t)); return      # l795
 	var v: Dictionary = p.who
 	v.t -= dt
 	if v.t <= 0.0:
@@ -329,7 +332,7 @@ func _b_ladder(g: Dictionary, d: Dictionary) -> void:
 	g.p.who = w; g.p.phase = 0.0; g.p.beat = 0.0; g.p.mode = 0
 
 func _t_ladder(g: Dictionary, p: Dictionary, calm: bool, dt: float) -> void:
-	if not calm: return
+	if not calm: _clip(p.who, L763.hiding(self, p.who, t)); return      # l795
 	var w: Dictionary = p.who
 	p.phase -= dt
 	if p.phase <= 0.0:

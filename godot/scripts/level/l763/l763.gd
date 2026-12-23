@@ -16,11 +16,25 @@ extends RefCounted
 ##   TIPPER   the grateful citizen with a tip has to come within 2.6 m; with Vesk standing off the walk grid they jogged on the
 ##            spot at its edge. They speak from there now (up to 4.5 m), and go back to their own patch afterwards: they
 ##            kept a 4 x 4 m home where Vesk had stood and paced in it for good.
-## The panic is untouched: STALL, HOPS and SHOUT only for calm or freed people. Phones keep the old behaviour.
+## HOPS and SHOUT are for calm or freed people only. Phones keep the old behaviour.
+## l795 (`--no-l795` = off): the same during the panic (`--l763-panic`, `--l763-fight`).
+##   STALL    a runner boxed in by Vesk in a narrow place jogged at him for up to 16 s. They give up sooner than calm people
+##            (P_SKIP_S, P_GIVE_UP_S), take a scared look and run somewhere else.
+##   ELBOW    whoever stops where someone already stands takes a few more steps to the nearest free floor; two standing people too
+##            close ease apart slowly, and a passer-by goes round a stander without moving them. They were shoved about, sliding in a
+##            standing clip.
+##   HIDING   the people crouching on Dock Plaza and the docks (life43) never moved while the city panicked: with no bot near they
+##            put their head up for a look now and then.
+##   MABBET   the stallkeeper waved (or hopped, once her job was done) for as long as Vesk stood by: a wave, then a rest.
 const Device := preload("res://scripts/device.gd")
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-l763") and not Device.phone()
+static var ON795: bool = ON and not OS.get_cmdline_user_args().has("--no-l795")
 const STALL_S := 1.6
 const GIVE_UP_S := 3.2
+const P_SKIP_S := 0.7
+const P_GIVE_UP_S := 1.5
+const ELBOW := 1.15          # m, calm172's MIN_GAP
+const ELBOW_R := 3           # cells
 const PARTY_S := 75.0
 const HOP_S := 9.0
 const GEST := ["hop", "wave", "shout"]
@@ -31,7 +45,9 @@ static func _calm(c, p: Dictionary) -> bool:
 
 ## crowd._follow, before the step: true when this walker stopped trying
 static func stalled(c, p: Dictionary, tgt: Vector3, dt: float) -> bool:
-	if not ON or not _calm(c, p) or p.get("tipper", false): return false
+	if not ON or p.get("tipper", false): return false
+	var scared := not _calm(c, p)
+	if scared and (not ON795 or c.calm): return false
 	var d := Vector2(tgt.x - p.pos.x, tgt.z - p.pos.z).length()
 	var w: Dictionary = p.get_or_add("l763", {pi = -1, tgt = tgt, best = d, t = 0.0, skip = false, at = p.pos})
 	if w.pi != p.pi or w.tgt != tgt:
@@ -42,15 +58,81 @@ static func stalled(c, p: Dictionary, tgt: Vector3, dt: float) -> bool:
 	elif d < float(w.best) - 0.25:
 		w.best = d; w.t = 0.0; w.skip = false; w.at = p.pos
 	w.t = float(w.t) + dt
-	if w.t > STALL_S and not w.skip:
+	if w.t > (P_SKIP_S if scared else STALL_S) and not w.skip:
 		w.skip = true
 		if p.pi + 1 < p.path.size() and _clear(c, p, p.path[p.pi + 1]): p.pi += 1; stats.skip += 1
-	if w.t < GIVE_UP_S: return false
+	if w.t < (P_GIVE_UP_S if scared else GIVE_UP_S): return false
 	p.erase("l763"); stats.gave_up += 1
 	preload("res://scripts/level/use371/use371.gd")._release(p)
 	p.erase("l495_last")
+	if scared:
+		c._leave_queue(p)
+		c._react(p, preload("res://scripts/level/danger364/danger364.gd").pick(c, p, ["look", "look", "cower", "shout"]), c.rng.randf_range(0.6, 1.3))
+		return true
 	c._react(p, "look", c.rng.randf_range(1.0, 2.2))
 	return true
+
+## crowd._follow, at the end of a walk with nothing special there: true when they walk on to free floor close by
+static func elbow(c, p: Dictionary) -> bool:
+	if not ON795 or p.role == "evac" or p.get("d364_cv", false): return false
+	var n: int = p.get("l795_n", 0)
+	p.l795_n = 0
+	if n >= 2 or not _taken(c, p, p.pos): return false
+	var ly: Dictionary = c.layers[p.layer]
+	var me: Vector2i = c._cell(ly, p.pos)
+	var h := Vector3(sin(float(p.yaw)), 0.0, cos(float(p.yaw)))
+	var best := Vector3.INF; var bs := INF
+	for dz in range(-ELBOW_R, ELBOW_R + 1):
+		for dx in range(-ELBOW_R, ELBOW_R + 1):
+			var cc := me + Vector2i(dx, dz)
+			if c._walk_at(ly, cc) != 1: continue
+			var w: Vector3 = c._world(ly, cc)
+			var v := Vector3(w.x - p.pos.x, 0.0, w.z - p.pos.z)
+			var s := v.length() - v.normalized().dot(h)      # near, and rather onward than back
+			if v.length() < 0.6 or s >= bs or _taken(c, p, w) or not _clear(c, p, w): continue
+			bs = s; best = w
+	if best == Vector3.INF: return false
+	p.l795_n = n + 1
+	p.dest = c._cell(ly, best); p.path = PackedVector3Array([best]); p.pi = 0
+	return true
+
+## somebody else (or Vesk) stands at `at`, or is about to stop there
+static func _taken(c, p: Dictionary, at: Vector3) -> bool:
+	if Vector2(c._pp.x - at.x, c._pp.z - at.z).length() < ELBOW and absf(c._pp.y - at.y) < 2.0: return true
+	for q in c.people:
+		if q.layer != p.layer or q.state == "gone" or is_same(q, p): continue
+		var o: Vector3 = q.pos
+		if q.state == "walk":
+			if q.path.is_empty() or q.pi < q.path.size() - 1: continue
+			o = q.path[q.path.size() - 1]
+		if absf(o.x - at.x) < ELBOW and absf(o.z - at.z) < ELBOW and Vector2(o.x - at.x, o.z - at.z).length() < ELBOW: return true
+	return false
+
+## calm172: two people standing a little too close ease apart (m this frame, for the pair)
+static func ease(a: Dictionary, b: Dictionary, dd: float, move: float, dt: float) -> float:
+	if not ON795 or dd < 0.6 or a.state == "walk" or b.state == "walk": return move
+	return minf(move, 0.5 * dt)
+
+## farlife360.give: what a stander gives way to a walker. Every passer-by slid them along a little, up to 1.5 s at a time; now only
+## one who walks right into them does
+static func share(x: Dictionary, y: Dictionary, was: float) -> float:
+	if not ON795: return was
+	return was if Vector2(x.pos.x - y.pos.x, x.pos.z - y.pos.z).length() < 0.55 else 0.0
+
+## life43: what someone who hides does at time t (each at their own moments)
+static func hiding(life: Node, who: Dictionary, t: float) -> String:
+	if not ON795: return "cower"
+	var u := fmod(t + float(who.rate) * 97.0, 15.0)
+	if u > 2.8: return "cower"
+	var c := life.get_parent().get_node_or_null("Panic/Crowd")
+	if c != null:
+		for b in c.bots: if (b as Vector3).distance_squared_to((who.node as Node3D).global_position) < 625.0: return "cower"
+	return "look"
+
+## side_jobs: Mabbet's clip, `near_t` s after Vesk came up
+static func mabbet(clip: String, near_t: float) -> String:
+	if not ON795 or clip == "idle": return clip
+	return clip if fmod(near_t, 14.0) < 3.0 else "idle"
 
 ## open floor all the way to a path point
 static func _clear(c, p: Dictionary, to: Vector3) -> bool:
