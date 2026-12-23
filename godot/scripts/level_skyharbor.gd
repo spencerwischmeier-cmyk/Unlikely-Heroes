@@ -73,6 +73,7 @@ var glow_warm := M.glow(Color(1.0, 0.63, 0.19), 3.0)
 func _ready() -> void:
 	preload("res://scripts/level/seam501/seam501.gd").warm()   # seam501: whole roller and work crew bodies before anyone spawns
 	preload("res://scripts/level/g645/g645.gd").warm()   # g645: their paint and metal up close
+	preload("res://scripts/level/g753/g753.gd").warm()   # g753: the Crane Bot's shell, the same
 	Y501.lips_reset()
 	_build()
 	_debug_start()

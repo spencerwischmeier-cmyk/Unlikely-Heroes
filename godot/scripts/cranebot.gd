@@ -286,6 +286,7 @@ func _skin() -> void:
 		if n is MeshInstance3D: (n as MeshInstance3D).visible = false
 	for n in magnet.get_children():
 		if n is MeshInstance3D and (n as MeshInstance3D).material_override != mag_mat: (n as MeshInstance3D).visible = false
+	preload("res://scripts/level/g753/g753.gd").warm()     # g753: any part of his shell the level load could not finish
 	base_model = _skin_model("res://models/chars/crane_base.glb", self, Vector3.ZERO, Vector3(1.15, 0.7, 0.9))
 	cab_model = _skin_model("res://models/chars/crane_cab.glb", turn, Vector3(0, -0.02, -0.25), Vector3.ONE * 1.25)
 	mag_model = _skin_model("res://models/chars/crane_magnet.glb", magnet, Vector3(0, 0.72, 0), Vector3.ONE * 1.0)
